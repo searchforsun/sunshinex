@@ -126,7 +126,7 @@ export interface SnapshotResponse {
   /** 队列暂停态（「中断同时暂停队列」）：真=轮收束不自动发出,面板显示暂停横幅;
    *  可选防旧 daemon（无此字段=未暂停面） */
   queuePaused?: boolean;
-  team?: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number }>;
+  team?: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number; externalAgent?: string }>;
   /** 在飞子智能体标签（spawn/后台任务子代不在 team 名册）:悬空 run 封口与 team.busy
    *  取并集——在飞子代不得被误封「已停止」。可选防旧 daemon（无此字段=只按 team.busy 封） */
   subagents?: string[];
@@ -474,6 +474,8 @@ export interface SessionTaskRow {
   label: string;
   /** 任务名(exec 的 purpose);缺省=无名任务,显示回落 label(命令原文) */
   title?: string;
+  /** 外置智能体条目 id（后台 spawn external 参数; 子智能体页产品图标路由） */
+  externalAgent?: string;
   status: string;
   /** 取消类型:仅 stopped 行可能携带——manual 人为取消/agent agent 自主
    *  取消/cascade 连带停止/interrupt 异常中断(重启自愈,中断唤醒唯一源) */
@@ -588,6 +590,9 @@ export interface SettingsView {
    *  （apiKey 随条目回显 + apiKeyPresent 布尔）、activeBatch/activeStream=首启用生效条目名
    *  （null=该引擎无可用端点；语音输入门禁=两者皆 null 时开关强制关） */
   voiceModels?: VoiceModelsView;
+  /** externalAgents 回显（外置智能体设置页数据源，可选防旧 daemon）——恒全局档（channels 同
+   *  裁定）：entries=解析归一条目、presets=七家预置缺省值数组（GUI 新建预填）、warnings=装载告警单 */
+  externalAgents?: ExternalAgentsView;
   warnings?: string[];
 }
 
@@ -629,6 +634,72 @@ export interface VoiceModelOpInput {
     enabled?: boolean;
   };
   enabled?: boolean;
+}
+
+/* ---- external-agents（外置智能体，spec §6/§7）：恒全局档（op 无 scope/root 参数）---- */
+
+/** GET /settings externalAgents.entries 行形（主仓 ExternalAgentSpec 同构镜像）：解析归一条目
+ *  （approval 缺省归 'ask'、enabled 缺省 true、env 值已在解析面做过 ~/$ENV: 展开） */
+export interface ExternalAgentEntryView {
+  id: string;
+  name: string;
+  description?: string;
+  transport: 'cli' | 'acp';
+  command: string;
+  args: string[];
+  dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+  approval: 'ask' | 'deny' | 'allow';
+  env?: Record<string, string>;
+  loginHint?: string;
+  probeArgs?: string[];
+  enabled: boolean;
+}
+
+/** GET /settings externalAgents.presets 行形（主仓 ExternalAgentPreset 同构）：七家预置缺省值
+ *  数组（GUI 新建预填；preset 键名不在行内——GUI 侧以命令名对位预置 id） */
+export interface ExternalAgentPresetView {
+  name: string;
+  transport: 'cli' | 'acp';
+  command: string;
+  args: string[];
+  dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+  loginHint: string;
+}
+
+/** GET /settings externalAgents 块（外置智能体设置页数据源） */
+export interface ExternalAgentsView {
+  entries: ExternalAgentEntryView[];
+  presets: ExternalAgentPresetView[];
+  warnings: string[];
+}
+
+/** PUT /settings/external-agents/op 请求体（主仓 handleExternalAgentsOp 契约镜像）：op 四值，
+ *  恒写全局档（voice-models op 同构差异：无 scope/root 参数）；add|update 携 entry 补丁
+ *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；响应恒 {ok:true} */
+export interface ExternalAgentsOpInput {
+  op: 'add' | 'update' | 'remove' | 'setEnabled';
+  id: string;
+  entry?: {
+    preset?: string;
+    name?: string;
+    description?: string;
+    command?: string;
+    args?: string[];
+    env?: Record<string, string>;
+    dialect?: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+    approval?: 'ask' | 'deny' | 'allow';
+    loginHint?: string;
+    probeArgs?: string[];
+  };
+  enabled?: boolean;
+}
+
+/** POST /settings/external-agents/probe 应答（主仓 ExternalAgentProbeResult 状态闭集同构）：
+ *  失败即结果非错误码（登录态不预判——运行时报错 + loginHint 呈现归 GUI 面） */
+export interface ExternalAgentProbeView {
+  status: 'ok' | 'not_installed' | 'handshake_failed' | 'error';
+  detail?: string;
+  version?: string;
 }
 
 /** /voice-stream 流式语音通道（GUI↔daemon 归一契约客户端面）：send=文本帧（start/stop JSON），
@@ -720,6 +791,12 @@ export interface AgentEntryView {
   memory?: boolean;
   isolation?: string;
   executor?: string;
+  /** `executor: external:<id>` 的 id 提取（GUI 执行器下拉回显） */
+  externalAgent?: string;
+  /** 角色专属模型覆写（GUI 模型下拉回显） */
+  model?: string;
+  /** 角色专属思考强度覆写（GUI 模型控件强度条回显；缺省=跟随主对话） */
+  effort?: string;
   source: 'project' | 'global';
   shadowed: boolean;
   bodyPreview: string;
@@ -748,6 +825,12 @@ export interface AgentFrontmatterInput {
   memory?: boolean;
   isolation?: string;
   executor?: string;
+  /** 角色专属模型覆写（model id；缺省=跟随主对话，2026-12-19 用户裁定「预设智能体选模型」） */
+  model?: string;
+  /** 角色专属思考强度覆写（七档闭集单行；缺省=跟随主对话档） */
+  effort?: string;
+  /** 显式启停（upsert 整写面携带——缺行会丢既有 enabled:false，2026-12-19 预设行开关） */
+  enabled?: boolean;
 }
 
 /** PUT /settings/agents 请求体（T5 表单端点、Task 15 扩 op 四值 enable|disable——agents

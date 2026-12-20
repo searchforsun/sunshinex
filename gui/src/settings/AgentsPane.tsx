@@ -1,24 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Bot, Pencil } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import type { AgentEntryView, AgentFrontmatterInput, AgentsOpInput, AgentsView, BuiltinRole } from '../connection';
-import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard, Switch } from './components';
+import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
+import { SubagentModelControl } from './SubagentModelControl';
+import type { ModelMenuChoice } from '../model-menu';
 import { swrGet } from '../swr-cache';
+import { externalLogoOf } from '../ext-agent-logos';
+import { AGENT_ID_RE } from './ExternalAgentsPane';
+import { SourceBadge } from './SourceBadge';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
 /**
  * Task 23 AgentsPane（Phase F 第二面板）：一屏式卡片列表——写面统一走
  * PUT /settings/agents 的 op 四值（经 conn.putAgentOp）。
  *
- * 结构（T21 共享组件 verbatim 消费，McpPane 参照实现同款）：工具栏三件套（ScopeSelect 作用域
- * 下拉+SearchBar（200ms 防抖过滤 id/name/description，弹性）+「+ New」钮一行）；主体
- * ul.sx-rc-list × ResourceCard（title=id/subtitle=name/chips=memory·isolation·executor 属性
- * +shadowed 标注/badge=SourceBadge/折叠详情=bodyPreview）；增改 → EditorModal 居中模态（id
- * 编辑态锁定，写作用域随壳；字段面=ModalField 表单行+共享 Select 闭集，规则见下方 JSX 点位注）。
+ * 结构（2026-12-19 自定义卡二改,外置智能体横卡同构）：工具栏三件套（ScopeSelect 作用域
+ * 下拉+SearchBar（200ms 防抖过滤 id/name/description，弹性）+「+ New」钮一行）；预设段=ul.sx-agent-builtins
+ * 横行（模型下拉+启停开关同行居中）;自定义段=ul.sx-rc-list × 自建 li.sx-rc（外置智能体页同构横卡:
+ * logo 28px 槽——外置条目出产品原厂 logo/其余 lucide Bot + 中列两行（行1 id·名·SourceBadge;行2 属性
+ * chips+描述内联,零「详情」折叠零 bodyPreview）+ 右侧动作图标簇（Edit/Delete sx-iconbtn）+开关置最右;
+ * shadowed 卡灰显）;增改 → EditorModal 居中模态（id 编辑态锁定，写作用域随壳；字段面=ModalField
+ * 表单行+共享 Select 闭集,模型=SubagentModelControl 复用,规则见下方 JSX 点位注）。
  *
  * 作用域语义（壳下发：scope + onScopeChange，状态留壳）：scope='project'（缺省，有 root 时）
  * 读两级清单（项目先全局后）；scope='global' 仅全局；root='' 恒强制 global。卡可写判据
@@ -35,10 +43,11 @@ export interface AgentsPaneConn {
   putAgentOp(input: AgentsOpInput): Promise<void>;
   /** G8d-T3 正文全文（agent.md frontmatter 后正文；编辑播种升级面） */
   agentBody(scope: 'project' | 'global', id: string, root?: string): Promise<{ body: string }>;
+  /** 外置智能体启用清单（执行器下拉选项源——id+名，2026-12-19 用户裁定「执行器=外置实例」） */
+  externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>>;
+  /** 模型菜单选项清单（预设行与编辑器 SubagentModelControl 源——providers choices 原行,结构满足 ModelMenuChoice） */
+  agentModelMenu(): Promise<ModelMenuChoice[]>;
 }
-
-/** id 安全面（daemon AGENT_ID_RE 同款：id 拼目录路径——路径分隔/点开头一律拒） */
-const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** daemon bodyPreview 截断帽（subagent.ts slice(0,200) 同款）：长度触帽即原文可能被截——编辑守卫判据 */
 const BODY_PREVIEW_CAP = 200;
@@ -53,6 +62,12 @@ interface AgentFormState {
   memory: boolean;
   isolation: string;
   executor: string;
+  /** 角色专属模型覆写（''=跟随主对话；仅执行器=默认时生效，spec §4.6 模型下拉） */
+  model: string;
+  /** 角色专属思考强度覆写（''=跟随主对话档；仅执行器=默认时生效，与 model 同门） */
+  effort: string;
+  /** 显式启停（upsert 整写面必携——缺行会丢既有 enabled:false 复活条目；编辑播种取条目现值） */
+  enabled: boolean;
   body: string;
   /** 编辑播种的正文原文——save 守卫判「用户是否已改写」的基线 */
   readonly seededBody: string;
@@ -61,8 +76,8 @@ interface AgentFormState {
 }
 
 /** 抽屉会话态：add=新增（source=写作用域=壳 scope）；edit=编辑某卡（source=卡 source——可写卡
- *  的 source 与壳作用域一致，见 canWrite） */
-type DrawerState = { mode: 'add' | 'edit'; source: 'project' | 'global'; id: string };
+ *  的 source 与壳作用域一致，见 canWrite）；name=卡显示名（标题「编辑 <名>」用，2026-12-19 用户裁定） */
+type DrawerState = { mode: 'add' | 'edit'; source: 'project' | 'global'; id: string; name: string };
 
 interface AgentsPaneProps {
   readonly conn: AgentsPaneConn;
@@ -89,6 +104,27 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [form, setForm] = useState<AgentFormState | null>(null);
   const [formError, setFormError] = useState('');
+  /** 外置智能体清单（执行器下拉选项源+卡 logo 路由源）与模型菜单（预设行+编辑器共用）——挂载即拉,零轮询 */
+  const [extList, setExtList] = useState<Array<{ id: string; name: string; description?: string; command: string }>>([]);
+  const [modelChoices, setModelChoices] = useState<ModelMenuChoice[]>([]);
+  useEffect(() => {
+    conn.externalAgentsList().then(setExtList, () => {});
+    conn.agentModelMenu().then(setModelChoices, () => {});
+  }, [conn]);
+
+  /** 预设行写面（全局覆写 upsert 单点——目录注册制遮蔽内建,spec §4.6）：patch.model/effort/enabled
+   *  显式携现值防整写丢键（upsert 缺行=键不落,enabled:false 行会被丢;''=跟随主对话=键不落） */
+  const writeBuiltinOverride = (b: BuiltinRole, patch: { model?: string; effort?: string; enabled: boolean }): void => {
+    const frontmatter: AgentFrontmatterInput = { name: b.name, enabled: patch.enabled };
+    if (patch.model !== undefined && patch.model !== '') frontmatter.model = patch.model;
+    if (patch.effort !== undefined && patch.effort !== '') frontmatter.effort = patch.effort;
+    runOp({ op: 'upsert', scope: 'global', id: b.role, frontmatter, body: b.framing });
+  };
+
+  /** 预设行现值源（全局覆写行——model/enabled 的当前值;无覆写=跟随/启用） */
+  const overrideOf = (role: string): AgentEntryView | undefined =>
+    (data?.view.entries ?? []).find((e) => e.id === role && e.source === 'global' && e.shadowed !== true);
+
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/runOp 写回收口 */
   const { myScope, load, loadError, actionError, saving, setSaving, runOp } = useResourcePane<{ builtins: BuiltinRole[]; view: AgentsView }, AgentsOpInput>({
     root,
@@ -140,8 +176,8 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
   const openDrawer = (e: AgentEntryView | null): void => {
     setFormError('');
     if (e === null) {
-      setForm({ editing: false, id: '', name: '', description: '', memory: false, isolation: '', executor: '', body: '', seededBody: '', bodyFull: false });
-      setDrawer({ mode: 'add', source: myScope, id: '' });
+      setForm({ editing: false, id: '', name: '', description: '', memory: false, isolation: '', executor: '', model: '', effort: '', enabled: true, body: '', seededBody: '', bodyFull: false });
+      setDrawer({ mode: 'add', source: myScope, id: '', name: '' });
       return;
     }
     setForm({
@@ -152,11 +188,14 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       memory: e.memory === true,
       isolation: e.isolation ?? '',
       executor: e.executor ?? '',
+      model: e.model ?? '',
+      effort: e.effort ?? '',
+      enabled: e.enabled !== false,
       body: e.bodyPreview,
       seededBody: e.bodyPreview,
       bodyFull: false,
     });
-    const d: DrawerState = { mode: 'edit', source: e.source, id: e.id };
+    const d: DrawerState = { mode: 'edit', source: e.source, id: e.id, name: e.name };
     setDrawer(d);
     seedFullBody(d); // G8d-T3：全文装载升级（失败回退预览+行内提示）
   };
@@ -188,6 +227,9 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
     if (form.memory) frontmatter.memory = true;
     if (form.isolation.trim() !== '') frontmatter.isolation = form.isolation.trim();
     if (form.executor.trim() !== '') frontmatter.executor = form.executor.trim();
+    if (form.executor.trim() === '' && form.model.trim() !== '') frontmatter.model = form.model.trim();
+    if (form.executor.trim() === '' && form.effort.trim() !== '') frontmatter.effort = form.effort.trim();
+    if (!form.enabled) frontmatter.enabled = false; // 整写面恒携启停——缺行=复活既有停用条目
     setSaving(true);
     setFormError('');
     const scopeArg = drawer.source;
@@ -213,15 +255,28 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
   const builtins = (data?.builtins ?? []).filter((b) => match(`${b.role} ${b.name}`));
   const visible = (data?.view.entries ?? []).filter((e) => match(`${e.id} ${e.name} ${e.description ?? ''}`));
 
-  /** 卡 chips：memory/isolation/executor 属性 + 遮蔽标注（shadowed 沿现数据） */
+  /** 卡 chips：memory/isolation/executor 属性 + 遮蔽标注（shadowed 沿现数据;外置归属由产品
+   *  logo 承载,2026-12-19 用户裁定 `外置:<id>` chip 退役） */
   const chipsOf = (e: AgentEntryView): ReactNode => (
     <>
       {e.memory === true && <span className="sx-chip">memory</span>}
       {e.isolation !== undefined && <span className="sx-chip">{`isolation:${e.isolation}`}</span>}
-      {e.executor !== undefined && <span className="sx-chip">{`executor:${e.executor}`}</span>}
+      {e.executor !== undefined && e.externalAgent === undefined && <span className="sx-chip">{`executor:${e.executor}`}</span>}
+      {e.model !== undefined && <span className="sx-chip">{`model:${e.model}`}</span>}
       {e.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
     </>
   );
+
+  /** 卡 icon：外置执行条目出产品原厂 logo（externalAgent id → extList command 对位 → 预置 logo;
+   *  custom/表外=undefined）,其余 lucide Bot 兜底——28px 槽(sx-agent-row-icon),外置智能体页卡头同构 */
+  const iconOfEntry = (e: AgentEntryView): JSX.Element => {
+    if (e.externalAgent !== undefined) {
+      const command = extList.find((x) => x.id === e.externalAgent)?.command;
+      const logo = command !== undefined ? externalLogoOf(command) : undefined;
+      if (logo !== undefined) return <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />;
+    }
+    return <Bot size={28} strokeWidth={1.5} aria-hidden="true" />;
+  };
 
   return (
     <section className="sx-settings-form" aria-label="settings pane agents">
@@ -234,22 +289,45 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       {data !== null && (
         <>
           <h3 className="sx-settings-sec">
-            {t('Built-in roles (read-only)', '内建角色(只读)')}
+            {t('Preset agents', '预设智能体')}
           </h3>
-          {builtins.length === 0 && <EmptyState text={t('No built-in roles match.', '无匹配的内建角色。')} />}
+          {builtins.length === 0 && <EmptyState text={t('No preset agents match.', '无匹配的预设智能体。')} />}
           <ul className="sx-agent-builtins">
-            {builtins.map((b) => (
-              <li key={b.role} className="sx-agent-builtin">
-                <div className="sx-agent-head">
-                  <span className="sx-agent-id">{b.role}</span>
-                  <span className="sx-agent-name">{b.name}</span>
-                </div>
-                <p className="sx-agent-desc">{b.framing}</p>
-              </li>
-            ))}
+            {builtins.map((b) => {
+              const ov = overrideOf(b.role);
+              const curModel = ov?.model ?? '';
+              const curEffort = ov?.effort ?? '';
+              const curEnabled = ov?.enabled ?? true;
+              return (
+                <li key={b.role} className="sx-agent-builtin">
+                  <div className="sx-agent-builtin-main">
+                    {/* 行1=名+描述（去 role id；窄宽描述折行）——与智能体页自定义卡/外置卡同构 */}
+                    <div className="sx-agent-head sx-agent-builtin-head">
+                      <span className="sx-agent-name">{b.name}</span>
+                      <span className="sx-agent-desc" title={b.framing}>{b.framing}</span>
+                    </div>
+                  </div>
+                  {/* 右列:模型/强度选择器（复用 SubagentModelControl,缺省=跟随主对话）+启停开关同行居中
+                      ——全局覆写 upsert 携现值防丢键（2026-12-19 用户裁定） */}
+                  <div className="sx-agent-builtin-acts">
+                    <SubagentModelControl
+                      value={curModel}
+                      effort={curEffort}
+                      choices={modelChoices}
+                      disabled={saving}
+                      ariaLabel={`${t('Model', '模型')} ${b.name}`}
+                      onPickModel={(m) => writeBuiltinOverride(b, { model: m, effort: curEffort, enabled: curEnabled })}
+                      onPickEffort={(ef) => writeBuiltinOverride(b, { model: curModel, effort: ef, enabled: curEnabled })}
+                      onFollow={() => writeBuiltinOverride(b, { model: '', effort: '', enabled: curEnabled })}
+                    />
+                    <Switch on={curEnabled} onToggle={() => writeBuiltinOverride(b, { model: curModel, effort: curEffort, enabled: !curEnabled })} ariaLabel={`${t('Enable', '启用')} ${b.name}`} />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           <h3 className="sx-settings-sec">
-            {t('Registered (agents directory)', '已注册(agents 目录)')}
+            {t('Custom agents', '自定义智能体')}
           </h3>
           {(data.view.entries.length === 0 || visible.length === 0) && (
             <EmptyState text={data.view.entries.length === 0 ? t('No custom agents.', '无自定义智能体。') : t('No matches.', '无匹配结果。')} />
@@ -260,37 +338,45 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
               const toggle = switchOf(e);
               const globalTip = t('Switch to Global scope to edit', '切到全局作用域可编辑');
               return (
-                <ResourceCard
-                  key={`${e.source}:${e.id}`}
-                  title={e.id}
-                  subtitle={e.name}
-                  chips={chipsOf(e)}
-                  badge={{ source: e.source }}
-                  enabled={typeof e.enabled === 'boolean' ? e.enabled : undefined}
-                  onToggle={toggle}
-                  actions={
-                    <>
-                      <button
-                        type="button"
-                        aria-label={`${t('Edit', '编辑')} ${e.id}(${scopeTag(e.source)})`}
-                        disabled={!writable || saving}
-                        data-tip={writable ? undefined : globalTip}
-                        onClick={() => openDrawer(e)}
-                      >
-                        {t('Edit', '编辑')}
-                      </button>
-                      <ConfirmDeleteButton
-                        ariaLabel={`${t('Delete', '删除')} ${e.id}(${scopeTag(e.source)})`}
-                        disabled={!writable || saving}
-                        dataTip={writable ? undefined : globalTip}
-                        onConfirm={() => runOp(opFor(e, 'delete'))}
-                      />
-                    </>
-                  }
-                >
-                  {e.description !== undefined && <p className="sx-agent-desc">{e.description}</p>}
-                  <pre>{e.bodyPreview}</pre>
-                </ResourceCard>
+                <li key={`${e.source}:${e.id}`} className={`sx-rc sx-rc-row${e.shadowed ? ' shadowed' : ''}`}>
+                  <span className="sx-agent-row-icon" aria-hidden="true">
+                    {iconOfEntry(e)}
+                  </span>
+                  <div className="sx-ext-mid">
+                    <div className="sx-ext-line1">
+                      <span className="sx-rc-title">{e.name}</span>
+                      <SourceBadge source={e.source} />
+                    </div>
+                    <div className="sx-ext-line2">
+                      {chipsOf(e)}
+                      {e.description !== undefined && (
+                        <span className="sx-agent-desc" title={e.description}>
+                          {e.description}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="sx-rc-head-acts">
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
+                      aria-label={`${t('Edit', '编辑')} ${e.id}(${scopeTag(e.source)})`}
+                      disabled={!writable || saving}
+                      data-tip={writable ? undefined : globalTip}
+                      onClick={() => openDrawer(e)}
+                    >
+                      <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                    <ConfirmDeleteButton
+                      icon
+                      ariaLabel={`${t('Delete', '删除')} ${e.id}(${scopeTag(e.source)})`}
+                      dataTip={writable ? undefined : globalTip}
+                      disabled={!writable || saving}
+                      onConfirm={() => runOp(opFor(e, 'delete'))}
+                    />
+                  </span>
+                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} />}
+                </li>
               );
             })}
           </ul>
@@ -302,7 +388,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       {drawer !== null && form !== null && (
         <EditorModal
           open
-          title={drawer.mode === 'add' ? t('New agent', '新增智能体') : t(`Edit ${drawer.id}`, `编辑 ${drawer.id}`)}
+          title={drawer.mode === 'add' ? t('New agent', '新增智能体') : t(`Edit ${drawer.name}`, `编辑 ${drawer.name}`)}
           onClose={() => {
             setDrawer(null);
             setForm(null);
@@ -311,10 +397,10 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
         >
           {/*  弹窗字段面改 ModalField 表单行(标签行+控件行纵向,对齐主设置面);
               isolation/executor 原生自由输入换共享 Select(闭集=daemon 写面枚举守卫同域:
-              isolation 仅 worktree、executor 仅 internal-team|external-cli——catalog/agents.ts
+              isolation 仅 worktree、executor 仅 external:<agent-id>——catalog/agents.ts
               写面即拒越型值;''=Unset 显式项保「清空即键不落」提交形状零变化) */}
           <ModalField label={t('Id', '标识')}>
-            <input className="sx-setting-input" aria-label="agent id" value={form.id} readOnly={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="writer" spellCheck={false} />
+            <input className="sx-setting-input" aria-label="agent id" value={form.id} readOnly={form.editing} disabled={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="writer" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Name', '名称')}>
             <input className="sx-setting-input" aria-label="agent name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} spellCheck={false} />
@@ -339,17 +425,38 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
             />
           </ModalField>
           <ModalField label={t('Executor', '执行器')}>
+            {/* 2026-12-19 用户裁定语义重定义:默认（内置智能体）+ 外置实例（{logo}{名称}{描述}）——
+             *  external:<id> 派发路由外置 runner（指令 roleLine 作前置简报） */}
             <Select
               ariaLabel="agent executor"
               value={form.executor}
               options={[
-                { v: '', l: t('Default', '默认') },
-                { v: 'internal-team', l: 'internal-team' },
-                { v: 'external-cli', l: 'external-cli' },
+                { v: '', l: t('Default (built-in agent)', '默认（内置智能体）'), desc: t('Runs in this harness with the model below', '在本 harness 内以下方模型运行') },
+                ...extList.map((x) => ({
+                  v: `external:${x.id}`,
+                  l: x.name,
+                  desc: x.description,
+                  leading: <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: externalLogoOf(x.command) ?? '' }} />,
+                })),
               ]}
               onChange={(v) => setForm({ ...form, executor: v })}
             />
           </ModalField>
+          {form.executor === '' && (
+            <ModalField label={t('Model', '模型')}>
+              {/* 角色专属模型/强度覆写（缺省=跟随主对话;外置执行器的模型归外置 agent 自身管,不在此列）。
+                  2026-12-19 复用 SubagentModelControl(主对话同款 ModelMenu:provider 分组/搜索/强度条)——
+                  effort 与 model 同门落 frontmatter（upsert 整写面三键透传） */}
+              <SubagentModelControl
+                value={form.model}
+                effort={form.effort}
+                choices={modelChoices}
+                onPickModel={(m) => setForm({ ...form, model: m })}
+                onPickEffort={(ef) => setForm({ ...form, effort: ef })}
+                onFollow={() => setForm({ ...form, model: '', effort: '' })}
+              />
+            </ModalField>
+          )}
           <ModalField label={t('Instructions', '指令正文')}>
             <textarea aria-label="agent body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={6} spellCheck={false} />
           </ModalField>

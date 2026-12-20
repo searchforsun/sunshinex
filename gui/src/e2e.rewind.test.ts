@@ -155,7 +155,10 @@ describe('编辑发送全链路:真 daemon + App(2026-11-05)', () => {
       expect(fs.readFileSync(path.join(root, 'a.txt'), 'utf8')).toBe('v1');
       expect(fs.existsSync(path.join(root, 'b.txt'))).toBe(false);
 
-      expect([...container.querySelectorAll('.sx-tab')].some((t) => (t.textContent ?? '').includes('b.txt'))).toBe(false);
+      await waitFor(
+        () => expect([...container.querySelectorAll('.sx-tab')].some((t) => (t.textContent ?? '').includes('b.txt'))).toBe(false),
+        { timeout: 10_000 },
+      );
 
       const res = await fetch(`http://127.0.0.1:${s.port}/sessions?root=${encodeURIComponent(root)}`);
       const rows = (await res.json()) as Array<{ id: string; title?: string; firstUser?: string }>;

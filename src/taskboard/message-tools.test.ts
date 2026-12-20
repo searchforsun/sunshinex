@@ -271,3 +271,35 @@ test('限流闸:leader→teammate 豁免（主 agent 协调当前执行体恒不
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+// ===== 外部成员禁收消息闸（spec §4.5 收窄形态：外部 teammate 零 inbox 注入,落档即死信——
+// 收件人解析后按 teammate 实例 isExternal 点名拒并引导板任务通道） =====
+
+test('外部成员收件拒:recipientTeammate 解析 isExternal → INVALID_ARG 引导 create_agent_team_task;不落档;内部成员不受影响', async () => {
+  const tmp = tmpdir('sunshinex-tb-msgtool-ext-');
+  try {
+    const inbox = new FileInbox(path.join(tmp, 'inbox'));
+    const tool = makeSendMessageTool({
+      inbox,
+      knownRecipients: () => ['ext1', 'w2'],
+      from: () => 'leader',
+      recipientTeamId: (n) => (n === 'ext1' || n === 'w2' ? 'team-a' : undefined),
+      recipientTeammate: (n) => (n === 'ext1' ? { isExternal: () => true } : n === 'w2' ? { isExternal: () => false } : undefined),
+    });
+    await assert.rejects(
+      tool.executor({ to: 'ext1', text: 'hi' }),
+      (e: unknown) =>
+        isInvalidArg(e) &&
+        /"ext1" is an external teammate — it does not take messages; assign work with create_agent_team_task/.test(e.message),
+      '外部成员收件应点名拒并引导板任务通道',
+    );
+    assert.equal(fs.existsSync(path.join(tmp, 'inbox', 'ext1.jsonl')), false, '被拒消息不得落档');
+    // 对照:内部成员照常可达(闸只命中 isExternal),lead 收件人(非 teammate)不触闸
+    const out = (await tool.executor({ to: 'w2', text: 'internal ok' })) as { stdout: string };
+    assert.match(out.stdout, /^message m1 delivered to w2$/, '内部成员收件不受影响');
+    const lead = (await tool.executor({ to: 'leader', text: 'to lead' })) as { stdout: string };
+    assert.match(lead.stdout, /delivered to leader/, 'lead 收件人不受影响');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

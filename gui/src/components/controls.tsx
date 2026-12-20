@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { RefObject } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -23,6 +24,10 @@ export interface SelectOption {
   /** 行级平台/类别图标（「卡片和下拉选项选中都显示对应平台的图标」——
    *  通道平台选择消费;可选,缺席行零变化) */
   readonly icon?: LucideIcon;
+  /** 行首自定义标记（任意节点——品牌 svg 内联等,leading 优先于 icon 渲染;可选） */
+  readonly leading?: ReactNode;
+  /** 行第二行描述（灰字小号——外置智能体执行器下拉 {图标}{名称}{描述} 形态;可选） */
+  readonly desc?: string;
 }
 
 /** 弹层翻转测量单点（Select/MultiSelect 共用,原两份逐字克隆收敛;
@@ -174,7 +179,8 @@ export function Select(props: {
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKey}
       >
-        {/* 当值平台图标(「选中显示对应平台的图标」;缺席行零变化) */}
+        {/* 当值平台图标(「选中显示对应平台的图标」;缺席行零变化);leading 自定义标记优先 */}
+        {current?.leading !== undefined && <span className="sx-dd-opt-leading" aria-hidden="true">{current.leading}</span>}
         {CurrentIcon !== undefined && <CurrentIcon size={14} strokeWidth={1.75} aria-hidden="true" className="sx-dd-opt-icon" />}
         <span className={`sx-dd-value${current === undefined ? ' placeholder' : ''}`}>{current?.l ?? placeholder ?? ''}</span>
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
@@ -196,8 +202,12 @@ export function Select(props: {
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o.v)}
                 >
+                  {o.leading !== undefined && <span className="sx-dd-opt-leading" aria-hidden="true">{o.leading}</span>}
                   {OptIcon !== undefined && <OptIcon size={14} strokeWidth={1.75} aria-hidden="true" className="sx-dd-opt-icon" />}
-                  <span className="sx-dd-opt-label">{o.l}</span>
+                  <span className="sx-dd-opt-body">
+                    <span className="sx-dd-opt-label">{o.l}</span>
+                    {o.desc !== undefined && <span className="sx-dd-opt-desc">{o.desc}</span>}
+                  </span>
                   {o.v === value && <span className="sx-dd-opt-check" aria-hidden="true">✓</span>}
                 </button>
               </li>

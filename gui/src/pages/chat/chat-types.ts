@@ -10,6 +10,14 @@ import type { PinEntry } from '../../sidebar/pin-store';
 /** Chat 公开类型面:ChatSink/ChatProps——宿主 type-import 回引。
  *  工具条渲染全走内核条目 name/input/result/status 直映,本文件不持工具条结构类型。 */
 
+/** 生成期写入进度(tool-args 帧投影):write/edit 入参在途行数与目标路径——流区进度行,
+ *  真实工具行(tool-call 出牌)到达即替换。瞬态呈现态,不入转录投影 */
+export interface ToolProgress {
+  tool: string;
+  path?: string;
+  lines: number;
+}
+
 export interface ChatSink {
   /** 本会话帧(已过 App 侧 sessionId 过滤;seq 供种子竞态窗过滤) */
   on(e: SessionEvent, seq: number): void;
@@ -107,8 +115,8 @@ export interface ChatProps {
   board?: TaskBoardState;
   /** 队名解析材料(get_agent_team_board/create_agent_team 链接;App 注入投影 teams) */
   teams?: readonly import('../../projection').BoardTeamRef[];
-  /** 存活成员($ 面板「本会话成员」段):App 注入投影 team */
-  members?: ReadonlyArray<{ name: string; busy: boolean }>;
+  /** 存活成员($ 面板「本会话成员」段):App 注入投影 team（externalAgent=外置队友产品图标键） */
+  members?: ReadonlyArray<{ name: string; busy: boolean; externalAgent?: string }>;
   /** G14.174 待办批次上抛(每批 todo_write 一卡:时间/关联轮次输入/条目;App 经 services 供待办页签) */
   onTodoBatches?: (batches: TodoBatch[]) => void;
   /** 成员转录 leader 链接定位信号(nonce 变更即滚动高亮):toLeader=该成员发来的消息气泡,

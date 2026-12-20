@@ -23,8 +23,6 @@ export interface BoardTask {
   /** 取消类型(「只是后台标记,用户无感知」):仅 cancelled 态可能携带——
    *  interrupt=重启自愈/agent=agent_team_task_stop/manual=GUI 板停止钮/cascade=rewind 连带 */
   cancelReason?: string;
-  /** 执行体路由提示(P2):internal=子智能体 fork(缺省)/external-cli=外部 CLI 执行体 */
-  executorHint?: 'internal' | 'external-cli';
   createdAt: number;
   updatedAt: number;
   artifact?: { conclusion?: string; tokens?: number; durationMs?: number };
@@ -37,7 +35,7 @@ export interface TaskBoardState {
 }
 
 export type BoardEvent =
-  | { t: 'task-created'; taskId: string; title: string; spec: string; dependsOn: string[]; teamId: string; retryOf?: string; executorHint?: 'internal' | 'external-cli'; ts: number }
+  | { t: 'task-created'; taskId: string; title: string; spec: string; dependsOn: string[]; teamId: string; retryOf?: string; ts: number }
   | { t: 'dependency-added'; taskId: string; dependsOn: string; ts: number }
   | { t: 'assigned'; taskId: string; assignee: string; ts: number }
   | { t: 'status-changed'; taskId: string; from: TaskStatus; to: TaskStatus; ts: number; note?: string; conclusion?: string; tokens?: number; durationMs?: number; by?: string; reason?: string };
@@ -81,7 +79,6 @@ export function applyBoardEvent(state: TaskBoardState, ev: BoardEvent): TaskBoar
         id: ev.taskId, title: ev.title, spec: ev.spec, status: 'pending', teamId: ev.teamId,
         dependsOn: [...ev.dependsOn], createdAt: ev.ts, updatedAt: ev.ts,
         ...(ev.retryOf !== undefined ? { retryOf: ev.retryOf } : {}),
-        ...(ev.executorHint !== undefined ? { executorHint: ev.executorHint } : {}),
       };
       return { tasks: { ...state.tasks, [ev.taskId]: task }, seq: Math.max(state.seq, Number(ev.taskId.slice(1)) || 0) };
     }

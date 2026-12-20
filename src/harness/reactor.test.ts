@@ -141,7 +141,7 @@ test('压缩闭环：摘要回流、重读最近文件、水位线截断旧 hist
   const context = new ContextManager(tmp, new FileStore(tmp));
   const reactor = new Reactor({ registry, safety, context, model: adapter });
 
-  const r = await reactor.run({ goal: 'x' }, { maxSteps: 3, budget: { total: 4500, reserve: 4100 } });
+  const r = await reactor.run({ goal: 'x' }, { maxSteps: 3, budget: { total: 4500, reserve: 4100, summaryTokenBudget: 2050, rereadTokenBudget: 2050 } });
   assert.equal(r.done, true);
   assert.ok(prompts.length >= 3, `应有 3 轮 prompt，实际 ${prompts.length}`);
   assert.ok(!prompts[0].includes('[Compacted summary'), '第 1 轮不应有摘要（无历史可压缩）');
@@ -175,7 +175,7 @@ test('压缩协调：折叠的链前缀裁出会话链，压缩块与链永不�
       context,
       model: { provider: 'capture', chat: textReplyToChatFace(async (p: string) => { prompts.push(p); return '{"done":true,"reply":"ok"}'; }) },
     });
-    const r = await reactor.run({ goal: 'x' }, { budget: { total: 3000, reserve: 2800 } });
+    const r = await reactor.run({ goal: 'x' }, { budget: { total: 3000, reserve: 2800, summaryTokenBudget: 1400, rereadTokenBudget: 1400 } });
     assert.equal(r.done, true);
     assert.equal(r.compactedUpTo, 2, '压缩水位 = 折叠步骤号（种子行 1..2 全折叠）');
     assert.ok(prompts[0].includes('[Compacted summary'), '压缩当轮即以收敛后上下文组装');
@@ -343,7 +343,7 @@ test('收敛环有界且滞回生效：压缩当轮生效、下一新步被门�
   // step2 est=348+191(tool-call 11+tool-result f×700 180)=539>474 滞回门（2-(-2)≥2）触发；
   //   chunks=[tool-call,tool-result] 191≤摘要预算 200 原样入摘要，收敛后 est=348+234(摘要含 checksum 头+trace 行)+180(重读 f)=762≤874 即止（records 1）；
   // step3 est=762+17(step2 新 history 行)=779≤874 无硬越限，滞回门（3-2=1<2）挡住，records 保持 1
-  const r = await reactor.run({ goal: 'g' }, { maxSteps: 3, budget: { total: 874, reserve: 400 } });
+  const r = await reactor.run({ goal: 'g' }, { maxSteps: 3, budget: { total: 874, reserve: 400, summaryTokenBudget: 200, rereadTokenBudget: 200 } });
   assert.equal(r.done, true);
   assert.equal(prompts.length, 3);
   assert.ok(prompts[1].includes('[Compacted summary'), '触发轮当轮以收敛后上下文组装');
@@ -382,7 +382,7 @@ test('硬越限旁路：est > total 时滞回被旁路立即压缩（环有界 f
   //   收敛后 est≤953 即止；step3 读 g 后 est>953 硬越限旁路——滞回门（3-2=1<2）闭合仍立即压缩：可丢块（上一轮摘要条目、hist2）
   //   按序丢尽，chunks 与 step2 不同构（→ 非 replay），records 2；
   // 收敛环有界：可丢块丢尽后 est≤953 环止（rounds=1，fail-bounded）
-  const r = await reactor.run({ goal: 'g' }, { maxSteps: 3, budget: { total: 953, reserve: 500 } });
+  const r = await reactor.run({ goal: 'g' }, { maxSteps: 3, budget: { total: 953, reserve: 500, summaryTokenBudget: 250, rereadTokenBudget: 250 } });
   assert.equal(r.done, true);
   assert.equal(prompts.length, 3);
   assert.equal(
@@ -820,7 +820,7 @@ test('模型驱动压缩：压缩块正文为模型六节摘要，链折叠语�
     const context = new ContextManager(tmp, new FileStore(tmp));
     const reactor = new Reactor({ registry, safety, context, model: adapter });
 
-    const r = await reactor.run({ goal: 'x' }, { maxSteps: 2, budget: { total: 4500, reserve: 4100 } });
+    const r = await reactor.run({ goal: 'x' }, { maxSteps: 2, budget: { total: 4500, reserve: 4100, summaryTokenBudget: 2050, rereadTokenBudget: 2050 } });
     assert.equal(r.done, true);
     assert.ok(prompts[1].includes('[Compacted summary'), '压缩当轮生效（收敛环语义不变）');
     assert.ok(prompts[1].includes('## Rationale'), '压缩块正文为模型六节摘要');

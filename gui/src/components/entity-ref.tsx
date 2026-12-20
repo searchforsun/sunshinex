@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { Bot, Cloud, Command, ListTodo, MessageSquare, MessagesSquare, Sparkles, SquareTerminal, Users } from 'lucide-react';
+import { Cloud, Command, ListTodo, MessageSquare, MessagesSquare, Sparkles, SquareTerminal, Users } from 'lucide-react';
+import { AgentLogo } from './agent-logo';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import { createPersistedRegistry } from './persisted-registry';
@@ -43,6 +44,8 @@ export interface EntityRef {
   readonly platform?: string;
   /** 所属工作区根（可选，用于辅助展示） */
   readonly root?: string;
+  /** 外置智能体条目 id（产品图标路由键；目录/live 成员带入） */
+  readonly externalAgent?: string;
 }
 
 /** 自定义拖拽 MIME（与 text/sunshinex-file 并列，互不干扰） */
@@ -423,7 +426,7 @@ export function entityComposerIcoClass(kind: EntityRefKind, platform?: string): 
 }
 
 /** 统一 14px 类型图标前缀（正文 / 用户气泡 / + 面板共用，满足 icon-min ≥ 14px） */
-export function EntityChipIcon({ kind, platform }: { kind: EntityRefKind; platform?: string }): JSX.Element {
+export function EntityChipIcon({ kind, platform, agent, external }: { kind: EntityRefKind; platform?: string; agent?: string; external?: string }): JSX.Element {
   switch (kind) {
     case 'sunx':
       return <SunxIcon size={14} strokeWidth={1.75} className="entity-chip-ico" />;
@@ -437,7 +440,7 @@ export function EntityChipIcon({ kind, platform }: { kind: EntityRefKind; platfo
       return <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
     case 'subagent':
     case 'member':
-      return <Bot size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
+      return <AgentLogo external={external} label={agent} size={14} className="entity-chip-ico" />;
     case 'team':
       return <Users size={14} strokeWidth={1.75} aria-hidden="true" className="entity-chip-ico" />;
     case 'board':
@@ -460,9 +463,10 @@ export function EntityChipIcon({ kind, platform }: { kind: EntityRefKind; platfo
 export function entityRefOfRefItem(item: RefItem): EntityRef {
   const label = item.name !== '' ? item.name : item.id;
   if (item.sym === '$') {
-    return item.section === 'Live members'
-      ? { kind: 'member', id: item.id, label }
-      : { kind: 'subagent', id: item.id, label };
+    const base = item.section === 'Live members'
+      ? { kind: 'member' as const, id: item.id, label }
+      : { kind: 'subagent' as const, id: item.id, label };
+    return item.externalAgent !== undefined ? { ...base, externalAgent: item.externalAgent } : base;
   }
   return item.section === 'Live tasks'
     ? { kind: 'board', id: item.id, label }
@@ -524,7 +528,7 @@ export function EntityLinkChip({
         }
       }}
     >
-      <EntityChipIcon kind={entity.kind} platform={entity.platform} />
+      <EntityChipIcon kind={entity.kind} platform={entity.platform} agent={entity.label !== '' ? entity.label : entity.id} external={entity.externalAgent} />
       <span className="file-link-name">{text}</span>
     </span>
   );

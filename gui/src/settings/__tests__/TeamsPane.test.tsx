@@ -49,7 +49,7 @@ const agentRow = (over: Partial<AgentEntryView> = {}): AgentEntryView => ({
  *  agentsView 恒答(成员选择器数据源) */
 const connOf = (
   initial: TeamEntryView[],
-  opts: { builtins?: BuiltinRole[]; agents?: AgentEntryView[]; warnings?: string[]; next?: TeamEntryView[]; opReject?: Error; fullBody?: string } = {},
+  opts: { builtins?: BuiltinRole[]; agents?: AgentEntryView[]; warnings?: string[]; next?: TeamEntryView[]; opReject?: Error; fullBody?: string; extList?: Array<{ id: string; name: string; description?: string; command: string }> } = {},
 ): {
   conn: TeamsPaneConn;
   teamsViewCalls: Array<string | undefined>;
@@ -83,6 +83,9 @@ const connOf = (
       agentsView(root?: string) {
         agentsViewCalls.push(root);
         return Promise.resolve({ builtins: opts.builtins ?? [], view: { entries: opts.agents ?? [], warnings: [] } });
+      },
+      externalAgentsList() {
+        return Promise.resolve(opts.extList ?? []);
       },
     },
     teamsViewCalls,

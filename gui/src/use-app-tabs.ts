@@ -35,6 +35,11 @@ export function useAppTabs(opts: {
   agentTeamsOn: boolean;
   sideSinksRef: MutableRefObject<Map<string, MutableRefObject<ChatSink | null>>>;
   sideParentRef: MutableRefObject<Map<string, string>>;
+  /** 外置智能体路由键查询（label → 条目 id）：agent 页签开档时定格进 params.extAgent——
+   *  标签条产品图标消费。ref 直读免依赖（活动桶高频整替,内联化会击穿 TabStripMemo） */
+  agentExtRef?: MutableRefObject<(label: string) => string | undefined>;
+  /** 用户意图下发失败上抛口（辅助会话草稿期模型/强度——透传 useSideChats） */
+  onOpError?: (err: unknown) => void;
   probe: ReturnType<typeof registryProbe>;
 }): {
   startSideChat: (insert?: string, insertContent?: string) => void;
@@ -75,7 +80,7 @@ export function useAppTabs(opts: {
   webPoolItems: WebPoolItem[];
   curSeatRef: MutableRefObject<string>;
 } {
-  const { connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, probe } = opts;
+  const { connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, onOpError, probe } = opts;
 
   /** tabStates 镜像:openTurndiffTab 等读面走 ref 免依赖——草稿直写
    *  (patchTabMeta 每击键 setTabStates)换掉回调身份会击穿 ChatMemo/TabStripMemo */
@@ -93,7 +98,7 @@ export function useAppTabs(opts: {
     openTabInSession('sidechat', insert !== undefined && insert !== '' ? { insert, insertContent } : {});
   });
   const { sideGoals, setSideGoals, upgradeSideChat, sideListing, sideReleased } = useSideChats({
-    connInstance, connRef, page, openSessionId, openRoot, tabStates, setTabStates, sideSinksRef, sideParentRef, probe,
+    connInstance, connRef, page, openSessionId, openRoot, tabStates, setTabStates, sideSinksRef, sideParentRef, onOpError, probe,
   });
 
   /** 右栏页签条回调簇(TabStripMemo 下发面) */
@@ -129,12 +134,19 @@ export function useAppTabs(opts: {
   /** 可刷新侧栏打开信号:正文/顶栏每次 open 递增,页签据此主动拉一次 */
   const [panelRefreshNonce, setPanelRefreshNonce] = useState<number | undefined>(undefined);
   const openTabInSession = useCallback((type: TabTypeId, params: TabParams = {}): void => {
+    // 外置子智能体路由键定格（agent 页签开档/重开即刷新 params）:活动桶 label→条目 id——
+    // ref 直读零依赖（桶高频整替不入 useCallback 依赖,防击穿 TabStripMemo/ChatMemo）
+    let p2 = params;
+    if (type === 'agent' && p2.extAgent === undefined) {
+      const ext = opts.agentExtRef?.current(p2.label ?? '');
+      if (ext !== undefined) p2 = { ...p2, extAgent: ext };
+    }
     // 欢迎页全局草稿:无会话(欢迎页)写 '@welcome' 草稿座——临时会话思想:发出去
     // (欢迎页建席,openSession 第 4 参)才整座继承到新会话;开既有会话零交集(继承门见 openSession)
     const seat = isWelcome ? WELCOME_TAB_SEAT : openSessionId;
     // G14.38:程序化开标签即展开右栏(默认折叠下 write/diff/目录跳转/卡片开面板均可见)
     setTabStates((st) => setCollapsed(st, seat, false));
-    setTabStates((s) => openTab(s, seat, type, params, probe));
+    setTabStates((s) => openTab(s, seat, type, p2, probe));
     // 带刷新钮的侧栏:打开即刷一次(keep-alive 常挂时仅切激活不会重挂载)
     if (REFRESHABLE_TAB_TYPES.has(type)) setPanelRefreshNonce(Date.now());
     // isWelcome 必入依赖:进欢迎页不清 openSessionId——chat→welcome 若 openSessionId 不变,

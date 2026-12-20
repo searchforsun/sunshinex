@@ -5,11 +5,12 @@
 // （taskSpec 字段），到点 fork 派发由宿主 fire 回调统一执行（subagent.forkDispatch 同款路径）。
 // 仅 sunx 会话注册（harness/index.ts kind 分叉）；接缝缺席（测试直构 Harness）= NOT_SUPPORTED 确定降级。
 import { CodedToolError, RegisteredTool, jsonAbsent } from '../tools';
+import { requireSpawnLabel } from '../subagent';
 
 /** 定时调度 arm 接缝（宿主注入，harness/index.ts opts.schedule 透传）：id 铸造权在宿主
  *  （sched-<n> 会话内单调——账面寻址键），返回被替换旧调度 id 供回执说明替换语义 */
 export interface ScheduleArmSeam {
-  arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string };
+  arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string };
 }
 
 /** timing 归一单点（两工具共用）：二选一必填（双填/双缺 INVALID_ARG）；delay_seconds 须正数；
@@ -93,13 +94,14 @@ export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['spec', 'agent_id', 'label', 'delay_seconds', 'at_iso'],
+      required: ['spec', 'agent_id', 'label', 'delay_seconds', 'at_iso', 'external'],
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched executor: goal, key facts, paths, constraints, and ACCEPTANCE criteria (it cannot see this conversation)' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the future dispatch; JSON null = inline subagent' },
         label: { type: 'string', description: 'Required short descriptive name for the scheduled task (dispatch ledger label and wake-note title)' },
         delay_seconds: { type: ['number', 'null'], description: 'Dispatch after this many seconds; mutually exclusive with at_iso — pass exactly one, the other JSON null' },
         at_iso: { type: ['string', 'null'], description: 'Dispatch at an absolute ISO-8601 timestamp; mutually exclusive with delay_seconds — pass exactly one, the other JSON null' },
+        external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents: the future dispatch runs in that product outside this harness — it receives ONLY the spec (clean context already; no session snapshot either way) and reports via the task log; null (default) = built-in fork dispatch' },
       },
     },
     name: 'schedule_task',
@@ -109,14 +111,16 @@ export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
     fullObservation: true,
     executor: async (input) => {
       if (arm === undefined) throw new CodedToolError('NOT_SUPPORTED', 'scheduling requires the timer seam (not wired in this assembly)');
-      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; delay_seconds?: unknown; at_iso?: unknown };
+      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; delay_seconds?: unknown; at_iso?: unknown; external?: unknown };
       const spec = typeof raw.spec === 'string' ? raw.spec.trim() : '';
       if (spec === '') throw new CodedToolError('INVALID_ARG', 'spec is required: a self-contained brief for the future dispatch (the executor cannot see this conversation)');
-      const label = typeof raw.label === 'string' ? raw.label.trim() : '';
-      if (label === '') throw new CodedToolError('INVALID_ARG', 'label is required: pass a short descriptive name for the scheduled task (what it does)');
+      const label = requireSpawnLabel(raw.label).trim();
+      // external 归一（null 字面缺席约定同 agent_id）：空串/null 字面 → 缺席（内建 fork）；id 决议留到点
+      // 派发 forkDispatch validateSpawnInput（条目清单实时读盘——arm 面无 runner 接缝不预检）
+      const external = !jsonAbsent(raw.external) && typeof raw.external === 'string' && raw.external.trim().length > 0 ? raw.external.trim() : undefined;
       const note = label;
       const fireAt = parseScheduleFireAt(raw, Date.now());
-      const r = arm.arm({ fireAt, note, taskSpec: spec });
+      const r = arm.arm({ fireAt, note, taskSpec: spec, ...(external !== undefined ? { external } : {}) });
       return { exitCode: 0, stdout: scheduleReceipt('task', r.id, fireAt, note, r.replacedId), stderr: '', timedOut: false };
     },
   };

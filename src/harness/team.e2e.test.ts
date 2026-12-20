@@ -7,9 +7,6 @@
 //   done 路径 tokensUsed=0,经 Harness 帽永不触发):stub teammate 每任务 tokens 10 + teamTokenCap 15
 //   → 3 任务恰 2 执行 1 pending + summaryLines 含 exhausted;真 Teammate 注入后 kick,claim 前置
 //   拦下空手而归(在场也不抢)。
-// ③ 外部同现(spec §8「与内部无感同现」):真 TaskBoard + stub externalExecutor + 真 Teammate,
-//   executorHint 'external-cli' 任务与普通 teammate 任务并行 create——delegation kind 'external-cli'
-//   vs 'subagent' 两事件流共存一收集器,两任务终态 success。
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
@@ -30,7 +27,6 @@ import { FileStore } from '../storage/adapter';
 import type { TaskRegistry } from './tasks';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult, SessionEvent } from '../types';
-import type { ExternalExecutorLike } from '../taskboard/executors/external-cli';
 
 // env scrub(终审 Item 1):用例①装配真 Harness,team 帽经 SUNSHINEX_TEAM_TOKEN_CAP 进环境即生效——
 // 开发机若设此变量,7 任务会在两笔回写后被帽拦下,pending 悬置假失败。beforeEach 删、afterEach 恢复
@@ -86,8 +82,8 @@ interface BoardRig {
 }
 
 /** 直构 TaskBoard 装配(用例②③):stub worker(tokens 10)+ 真 TeamRegistry 可再注册真 Teammate,
- * 可选 teamTokenCap / externalExecutor 注入;真 Teammate(计数 fake 模型)工厂同 teammate.test.ts 口径 */
-function makeBoardRig(tmp: string, opts?: { teamTokenCap?: number; externalExecutor?: ExternalExecutorLike; useStubWorker?: boolean }): BoardRig {
+ * 可选 teamTokenCap 注入;真 Teammate(计数 fake 模型)工厂同 teammate.test.ts 口径 */
+function makeBoardRig(tmp: string, opts?: { teamTokenCap?: number; useStubWorker?: boolean }): BoardRig {
   const events: SessionEvent[] = [];
   const workCalls: string[] = [];
   const registry = { submit: () => ({ id: 'b1', stop: () => {} }), append: () => {}, finish: () => {}, list: () => [], get: () => undefined } as unknown as TaskRegistry;
@@ -135,7 +131,6 @@ function makeBoardRig(tmp: string, opts?: { teamTokenCap?: number; externalExecu
     onEvent: (e) => events.push(e),
     now: (() => { let n = 1000; return () => ++n; })(),
     ...(opts?.teamTokenCap !== undefined ? { teamTokenCap: opts.teamTokenCap } : {}),
-    ...(opts?.externalExecutor !== undefined ? { externalExecutor: opts.externalExecutor } : {}),
   });
   boardRef = board;
   board.init();
@@ -304,57 +299,3 @@ test('e2e team 帽排队复证:cap 15 × 每任务 10 tokens——恰 2 执行 1
   }
 });
 
-test('e2e 外部同现:external-cli 任务与 teammate 任务并行——kind external-cli / subagent 两事件流共存一收集器', async () => {
-  const tmp = tmpdir('sunshinex-team-e2e-3-');
-  let rig: BoardRig | undefined;
-  try {
-    const externalCalls: string[] = [];
-    const externalExecutor: ExternalExecutorLike = {
-      run: async (task) => {
-        externalCalls.push(task.id);
-        return { ok: true, reply: `external ${task.id} conclusion`, tokens: 3 };
-      },
-    };
-    rig = makeBoardRig(tmp, { externalExecutor, useStubWorker: false });
-    // 真 teammate 在场(注册即 kick,空板自然收兵):普通任务(无 executorHint)由其 claim 消化
-    const tm = rig.makeTeammate('w-ext');
-    assert.ok(rig.team.register(tm).ok);
-    tm.kick();
-    // 并行 create:external-cli 任务 + 普通 teammate 任务(spec §8「与内部无感同现」)
-    const e1 = rig.board.create({ teamId: rig.teamId, title: 'EXT', spec: 'external work via cli', executor: 'external-cli' });
-    const i1 = rig.board.create({ teamId: rig.teamId, title: 'INT', spec: 'internal work via teammate' });
-    assert.ok(e1.ok && i1.ok, '两任务创建应成功');
-    const extId = e1.value.taskId;
-    const intId = i1.value.taskId;
-    const done = await until(() => {
-      const s = rig!.board.snapshot();
-      return s.tasks[extId]?.status === 'success' && s.tasks[intId]?.status === 'success';
-    }, 5_000, 50);
-    assert.ok(done, '两任务均达 success');
-    // external 执行体恰被 external 任务触达(executorHint 路由接管)
-    assert.deepEqual(externalCalls, [extId], 'external executor 恰执行 EXT');
-    assert.deepEqual(rig.workCalls, []);
-    // delegation 口径:external 任务 kind 'external-cli',teammate 任务 kind 'subagent',共存一 events 收集器
-    const extStarted = rig.events.find((e) => e.type === 'delegation-started' && p(e).delegationId === extId);
-    const intStarted = rig.events.find((e) => e.type === 'delegation-started' && p(e).delegationId === intId);
-    assert.ok(extStarted && intStarted, '两条 delegation-started 共存一收集器');
-    assert.equal(p(extStarted!).kind, 'external-cli');
-    assert.equal(p(extStarted!).label, extId);
-    assert.equal(p(intStarted!).kind, 'subagent');
-    assert.equal(p(intStarted!).label, 'w-ext', 'teammate 委派 label = 名字(Ctrl+B 执行体视角)');
-    assert.equal(p(intStarted!).title, 'INT', '委派带当前任务标题(「名 · 任务」后缀数据源)');
-    const extEnded = rig.events.find((e) => e.type === 'delegation-ended' && p(e).delegationId === extId);
-    assert.ok(extEnded, 'external delegation-ended 在场');
-    assert.equal(p(extEnded!).kind, 'external-cli');
-    assert.equal(p(extEnded!).status, 'done');
-    const s = rig.board.snapshot();
-    assert.equal(s.tasks[extId]!.status, 'success');
-    assert.equal(s.tasks[intId]!.status, 'success');
-    assert.equal(s.tasks[extId]!.artifact?.conclusion, `external ${extId} conclusion`, 'external 结论经强制回写并入 artifact');
-    // teammate 转录事件打标(payload.subagent)与 external 生命周期事件同流共存
-    assert.ok(rig.events.some((e) => typeof p(e).subagent === 'string' && p(e).subagent === 'w-ext'), 'teammate 转录标在场');
-  } finally {
-    rig?.team.stopAll();
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});

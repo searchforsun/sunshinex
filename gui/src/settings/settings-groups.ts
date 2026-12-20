@@ -54,6 +54,9 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroupDef> = [
     advanced: true,
     items: [
       { id: 'agents', title: { en: 'Agents', zh: '智能体' } },
+      // 外置智能体(external-agents Task 12,spec §6):七家预置产品横卡+快速添加行——
+      // 恒全局档(op 无 scope/root 参数),agents 之后 teams 之前
+      { id: 'external-agents', title: { en: 'External agents', zh: '外置智能体' } },
       { id: 'teams', title: { en: 'Agent Teams', zh: '智能体团队' } },
     ],
   },

@@ -127,3 +127,20 @@ export function reciteEveryEnv(env: NodeJS.ProcessEnv = process.env): number {
  *  maxChain 缺省与 prompts/shared.ts SUNX_LOOP_LINE 提示词行同源引用——消「提示词 ~10 × 控制器 10」
  *  双源漂移（harness 不反向 import session 层，常量归本单点）。数值语义见 wake.ts（合批窗口另置） */
 export const WAKE_MAX_CHAIN_DEFAULT = 10;
+
+/** 外部进程并发帽（外部 agent spec §5.1，缺省 10——外部进程是本机资源，帽防失控非限能力）：
+ *  SUNSHINEX_EXTERNAL_CONCURRENT 正整数生效，未设/空串/非数字/≤0 归缺省（软旋钮口径同
+ *  modelTimeoutMsEnv——误配不炸装配，并发帽有保守缺省可兜）；消费点 ExternalAgentRunner
+ *  构造缺省（src/harness/external-agents/runner.ts） */
+export const EXTERNAL_CONCURRENT_DEFAULT = 10;
+
+export function externalConcurrentEnv(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.SUNSHINEX_EXTERNAL_CONCURRENT;
+  if (raw === undefined || raw.trim() === '') return EXTERNAL_CONCURRENT_DEFAULT;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : EXTERNAL_CONCURRENT_DEFAULT;
+}
+
+/** 外置 agent 单轮 deadline 缺省（30min，§11 失控保底量级——命令缺省 1800s 同量级；显式 budget.deadlineAt
+ *  优先）：消费点 spawn external 分流（src/harness/subagent.ts） */
+export const EXTERNAL_AGENT_DEFAULT_DEADLINE_MS = 30 * 60_000;

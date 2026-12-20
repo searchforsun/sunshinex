@@ -88,7 +88,7 @@ export type JournalEvent =
   /** 定时调度机制行(sunx P2 Task 3):arm 落未触发态行、到点触发/被替换落 firedAt 终态行——
    *  attach 重布防回放(未触发 re-arm,R7 停机跨越=补发一次注明延迟;已触发跳过)。reduceSegRows 读面
    *  (reduceWakeScheduleRows),reduceJournal 忽略(机制行非转录);旧档无此行=行为不变 */
-  | { t: 'wake-schedule'; id: string; fireAt: number; note: string; taskSpec?: string; firedAt?: number }
+  | { t: 'wake-schedule'; id: string; fireAt: number; note: string; taskSpec?: string; external?: string; firedAt?: number }
   /** 挂起持久化机制行（sunx P2 Task 4）：suspend 入口落 pending-open（pid/kind/req 原件）、
    *  resolve/deny 出口落 pending-resolve（pid+结果摘要）——审计①+attach 回放未决转恢复轮素材②
    *  （reducePendingRows 读面,reduceJournal 忽略——机制行非转录;旧档无此行=行为不变） */

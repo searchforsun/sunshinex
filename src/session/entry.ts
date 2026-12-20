@@ -119,6 +119,9 @@ export interface KernelEntry {
   restored?: true;
   /** thinking:段耗时秒(封段时首尾 ts 差取整) */
   seconds?: number;
+  /** thinking:最近一条思考增量 ts(流式中随增量前移)——封段秒数=首增量→本字段(真实思考时长),
+   *  端点攒块的静默参数生成窗不计入;缺省回落封段时刻(旧行为) */
+  streamTs?: number;
   /** 三态生命周期(渲染中立 spec §7):pending=已发射未执行/running=执行或流式中;done 以缺省
    *  承载(终态行字段省略——journal 轻量,undefined 即 done)。失败不设第四态:result.ok 承载 ✗ */
   status?: 'pending' | 'running' | 'done';
@@ -286,7 +289,10 @@ function sealSeg(s: KernelState, now: number): KernelState {
   if (idx < 0) return { ...s, openSeg: -1 };
   const cur = s.entries[idx]!;
   if (cur.kind !== 'assistant' && cur.kind !== 'thinking') return { ...s, openSeg: -1 };
-  const seconds = cur.kind === 'thinking' && now > cur.ts ? Math.max(1, Math.ceil((now - cur.ts) / 1000)) : undefined;
+  // thinking 计秒=首增量→最近增量(真实思考时长):攒块端点的静默参数生成窗不计入
+  // (streamTs 随增量前移);缺省回落封段时刻(旧行为)
+  const end = cur.kind === 'thinking' && typeof cur.streamTs === 'number' && cur.streamTs > cur.ts ? cur.streamTs : now;
+  const seconds = cur.kind === 'thinking' && end > cur.ts ? Math.max(1, Math.ceil((end - cur.ts) / 1000)) : undefined;
   return { ...s, entries: replaceAt(s.entries, idx, { ...cur, status: undefined, ...(seconds !== undefined ? { seconds } : {}) }), openSeg: -1 };
 }
 
@@ -442,10 +448,10 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
         const idx = findEntryIndexBySeq(state.entries, state.openSeg);
         const cur = idx >= 0 ? state.entries[idx]! : undefined;
         if (cur !== undefined && cur.kind === 'thinking') {
-          return { ...state, entries: replaceAt(state.entries, idx, { ...cur, md: cur.md + text }) };
+          return { ...state, entries: replaceAt(state.entries, idx, { ...cur, md: cur.md + text, streamTs: e.ts }) };
         }
       }
-      return openSegEntry(state, e.ts, { ts: e.ts, kind: 'thinking', md: text, status: 'running' });
+      return openSegEntry(state, e.ts, { ts: e.ts, kind: 'thinking', md: text, status: 'running', streamTs: e.ts });
     }
     case 'tool-call': {
       const sealed = sealSeg(state, e.ts);
@@ -723,6 +729,16 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
     case 'catalog-changed':
       // GUI 旁路直播(后台账本/清单变点):不产转录条目、不承担段边界——中途收口不得拆流式正文
       return state;
+    case 'tool-args': {
+      // 生成期入参进度(write/edit 在途行数):不产转录条目。**首片 delta=思考→出牌的相变边界**
+      // (对标 Anthropic content_block_stop:OpenAI 兼容流无显式思考结束帧,任一工具首片 delta 即
+      // 等价边界——他方 Agent 同款语义)——封开放的 thinking 段,「思考了 Ns」=真实思考时长;
+      // 开启段是 assistant 正文时不封(防拆流式正文);此后续帧 openSeg=-1 自然免套
+      const openIdx = state.openSeg >= 0 ? state.entries.findIndex((e) => e.seq === state.openSeg) : -1;
+      const open = openIdx >= 0 ? state.entries[openIdx] : undefined;
+      if (open !== undefined && open.kind === 'thinking') return sealSeg(state, e.ts);
+      return state;
+    }
     default: {
       // 非流内事件(route/approval 系/task 系/delegation 系)一律先封流式段
       // ——collector G14.213 同构:不产条目的事件也承担段边界职责;model-end 流内

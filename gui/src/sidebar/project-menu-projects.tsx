@@ -202,7 +202,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               </li>
             )}
             {rows !== null && shownWorkspaces.length === 0 && (
-              <li className="home-empty">{t('No projects yet', '暂无项目')}</li>
+              <li className="no-sessions">{t('No projects yet', '暂无项目')}</li>
             )}
             {actionError !== '' && (
               <li className="home-error" role="alert">

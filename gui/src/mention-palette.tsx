@@ -12,7 +12,9 @@ import { zoomScale } from './ui-zoom';
 import { t } from './i18n';
 import { FileIcon } from './file-icon';
 import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
-import { Bot, Command, Sparkles, Users } from 'lucide-react';
+import { Command, Sparkles, Users } from 'lucide-react';
+import { AgentLogo, agentLogoMaskUrl } from './components/agent-logo';
+import { extAgentIdOfLabel, extAgentLogoOf, noteSubagentExternal } from './ext-agent-logos';
 import { splitMentionTokens } from './mention-lexer';
 import { useCopyFeedback } from './use-copy-feedback';
 import { TipButton } from './pages/chat/RunFooter';
@@ -139,7 +141,7 @@ export function FilePalette({
               onMouseEnter={() => onHover(gi)}
               onClick={() => onPickEntity?.(row)}
             >
-              <EntityChipIcon kind={row.ref.kind} platform={row.ref.platform} />
+              <EntityChipIcon kind={row.ref.kind} platform={row.ref.platform} agent={row.ref.label !== '' ? row.ref.label : row.ref.id} />
               <span className="file-palette-name">{row.label}</span>
               {row.sub !== undefined && <span className="file-palette-dir">{row.sub}</span>}
             </button>
@@ -236,7 +238,7 @@ export function RefPalette({
                   本会话任务=清单——与实体芯片图标语言统一；插入 token 仍为 `$id `/`#id `(契约不变) */}
               <span className={`ref-palette-sym ref-palette-sym-${item.sym === '$' ? 'agent' : 'team'}`} aria-hidden="true">
                 {item.sym === '$' ? (
-                  <Bot size={14} strokeWidth={1.75} />
+                  <AgentLogo external={item.externalAgent} label={item.id} size={14} />
                 ) : item.section === 'Live tasks' ? (
                   <ListTodo size={14} strokeWidth={1.75} />
                 ) : (
@@ -270,12 +272,18 @@ export function refKindOf(token: string): 'team' | 'task' | undefined {
   return refKinds.get(token);
 }
 export function setRefLabels(
-  agents: ReadonlyArray<{ id: string; name: string }>,
+  agents: ReadonlyArray<{ id: string; name: string; externalAgent?: string }>,
   teams: ReadonlyArray<{ id: string; name: string }>,
   liveTeams: ReadonlyArray<{ id: string; name: string }> = [],
   liveTasks: ReadonlyArray<{ id: string; title: string }> = [],
-  liveMembers: ReadonlyArray<{ id: string; name: string }> = [],
+  liveMembers: ReadonlyArray<{ id: string; name: string; externalAgent?: string }> = [],
 ): void {
+  for (const e of [...agents, ...liveMembers]) {
+    if (e.externalAgent !== undefined && e.externalAgent !== '') {
+      noteSubagentExternal(e.id, e.externalAgent);
+      if (e.name !== '') noteSubagentExternal(e.name, e.externalAgent);
+    }
+  }
   refLabels.clear();
   refIds.clear();
   refKinds.clear();
@@ -438,6 +446,10 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
         if (composer === true) {
           const open = getEntityOpenHandler();
           const icoCls = entityComposerIcoClass(entity.kind, entity.platform);
+          const prodSvg = entity.kind === 'subagent' || entity.kind === 'member'
+            ? extAgentLogoOf(entity.externalAgent ?? extAgentIdOfLabel(entity.id) ?? extAgentIdOfLabel(entity.label))
+            : undefined;
+          const prodMask = prodSvg !== undefined ? agentLogoMaskUrl(prodSvg) : undefined;
           return (
             <span
               key={i}
@@ -447,7 +459,11 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
               onClick={open !== null ? (e) => { e.preventDefault(); e.stopPropagation(); open(entity); } : undefined}
               onMouseDown={(e) => e.preventDefault()}
             >
-              <span className={`hn-ref-pad ${icoCls}`} aria-hidden="true">
+              <span
+                className={`hn-ref-pad ${icoCls}`}
+                style={prodMask !== undefined ? { WebkitMaskImage: prodMask, maskImage: prodMask } : undefined}
+                aria-hidden="true"
+              >
                 <span className="hn-ref-at">⟦</span>
                 {pad}
               </span>
@@ -509,9 +525,10 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           </span>
         );
       }
-      const Icon = sym === '$' ? Bot : Users;
       const name = label !== undefined ? label : body;
       if (composer === true) {
+        const prodSvg = sym === '$' ? extAgentLogoOf(extAgentIdOfLabel(id) ?? extAgentIdOfLabel(label) ?? extAgentIdOfLabel(body)) : undefined;
+        const prodMask = prodSvg !== undefined ? agentLogoMaskUrl(prodSvg) : undefined;
         return (
           <span
             key={i}
@@ -520,7 +537,11 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
             onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
             style={open !== null ? { cursor: 'pointer' } : undefined}
           >
-            <span className="hn-sym-t hn-ico-mask" aria-hidden="true">{sym}</span>
+            <span
+              className="hn-sym-t hn-ico-mask"
+              style={prodMask !== undefined ? { WebkitMaskImage: prodMask, maskImage: prodMask } : undefined}
+              aria-hidden="true"
+            >{sym}</span>
             {name}
           </span>
         );
@@ -533,7 +554,9 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
           onMouseDown={open !== null ? (e) => e.preventDefault() : undefined}
           style={open !== null ? { cursor: 'pointer' } : undefined}
         >
-          <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+          <span className="hn-sym-ico" aria-hidden="true">
+            {sym === '$' ? <AgentLogo label={id} size={14} /> : <Users size={14} strokeWidth={1.75} />}
+          </span>
           {name}
         </span>
       );

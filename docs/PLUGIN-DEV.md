@@ -158,8 +158,8 @@ settings 语义键（两级：全局 `~/.sunshinex/settings.json` 与项目级 `
 }
 ```
 
-  1. `merged = { ...configDefaults, ...settings config }`（用户值覆盖缺省）；**内置插件只有开关**：settings 遗留 config（含遗留 disabledTools）对内置插件一律不生效（merged 取缺省空档）——配置面仅用户级插件承载；
-  2. **disabledTools（仅用户级插件）**：settings config 串数组（工具短名）→ 装配期 client 逐工具不注册（模型不可见）；坏形净化为 undefined = 全量放行。内置插件不生效（见上条）；
+  1. `merged = { ...configDefaults, ...settings config }`（用户值覆盖缺省）；**内置插件只有开关**：配置面仅用户级插件承载，内置插件的 merged 恒取缺省空档（settings 侧写给内置插件的 config/disabledTools 键无消费面）；
+  2. **disabledTools（仅用户级插件）**：settings config 串数组（工具短名）→ 装配期 client 逐工具不注册（模型不可见）；坏形净化为 undefined = 全量放行。内置插件无此消费面（见上条）；
   3. `configArgs` 逐键展开：值 `undefined` → 整键跳过；模板含 `{value}` → 替换为 `String(值)`；模板含 `{dataDir}` → 替换为项目 data 目录绝对路径；不含 `{value}`/`{dataDir}` → 仅当值为布尔 `true` 才追加纯旗标（非 true 不落参，防字符串误当旗标）。**静态 `args` 同样做 `{dataDir}` 展开**（截图等输出目录落会话数据目录的承载方式）；
   4. `configEnv`：值 `String(值)` 注入 env。
 

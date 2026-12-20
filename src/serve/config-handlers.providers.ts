@@ -1,6 +1,6 @@
 import * as http from 'node:http';
-import * as path from 'node:path';
 import type { ConfigHandlerIo } from './config-handlers';
+import { effectiveProjectRoot } from './remote-config';
 import { sendCatalogWriteError } from './config-handlers';
 // Task 16 providers 写面：op 端点收口 catalog 单点（读面 GET /settings 同源 listProviders——留宿主）
 import { listProviders, modelAdd, modelMove, modelRemove, removeProvider, setEnabledProvider, setProviderApiKey, upsertProvider, type ProviderModelInput, type ProviderUpsertPatch } from '../catalog/providers';
@@ -89,7 +89,7 @@ export async function handleProvidersOp(io: ConfigHandlerIo, req: http.IncomingM
     return;
   }
   // global 恒忽略 root（定位面——与其余配置写面同裁定）；project 必有（上方守卫）
-  const root = scope === 'project' ? path.resolve(rootRaw as string) : null;
+  const root = scope === 'project' ? effectiveProjectRoot(rootRaw as string) : null;
   try {
     switch (op) {
       case 'add':

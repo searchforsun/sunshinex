@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { formatAgentCard, formatTeamCard, formatTeamsIndex, loadTeams, resolveTeam } from './teams';
-import { listAgentDefs } from './subagent';
+import { AgentRegistry, listAgentDefs } from './subagent';
 
 function fixture(): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'teams-'));
@@ -113,4 +113,43 @@ test('listAgentDefs: 内建可被目录同名遮蔽（就近层序 project > glo
   assert.ok(!defs.some((d) => d.id === 'off')); // enabled:false 剔除
   fs.rmSync(root, { recursive: true, force: true });
   fs.rmSync(ghome, { recursive: true, force: true });
+});
+
+test('D136 内建角色 enabled:false 停用：快照面 tombstone 剔除 + 停用不遮蔽低层 enabled 同 id', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentdefs-tomb-'));
+  const ghome = fs.mkdtempSync(path.join(os.tmpdir(), 'agentdefs-tomb-home-'));
+  const write = (base: string, id: string, md: string) => {
+    const dir = path.join(base, id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'agent.md'), md);
+  };
+  const project = path.join(root, '.sunshinex', 'agents');
+  const global = path.join(ghome, 'agents');
+  // ① 内建 planner 无目录条目 + tester 显式停用：tester 从清单剔除（tombstone），planner 兜底仍在
+  write(project, 'tester', '---\nname: Tester\ndescription: t\nenabled: false\n---\noff duty');
+  let defs = listAgentDefs(root, ghome);
+  assert.ok(defs.some((d) => d.id === 'planner'), '无目录条目的内建兜底不误伤');
+  assert.ok(!defs.some((d) => d.id === 'tester'), '内建角色 enabled:false = 显式停用（换回 skip 旧实现：内建兜底残留即红）');
+  // ② 停用不遮蔽低层同 id：全局 tester enabled 条目在册时，项目停用不删全局条目
+  write(global, 'tester', '---\nname: 全局测试\ndescription: g\n---\nglobal framing');
+  defs = listAgentDefs(root, ghome);
+  assert.equal(defs.find((d) => d.id === 'tester')!.name, '全局测试', '停用先于遮蔽——低层 enabled 同 id 生效');
+  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(ghome, { recursive: true, force: true });
+});
+
+test('D136 注册表面：内建角色 enabled:false tombstone 拦兜底回退（resolve/has 如实不存在）', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'registry-tomb-'));
+  const emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'registry-tomb-home-'));
+  const dir = path.join(root, '.sunshinex', 'agents', 'planner');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'agent.md'), '---\nname: Planner\ndescription: p\nenabled: false\n---\noff duty');
+  const reg = new AgentRegistry();
+  reg.registerBuiltins();
+  reg.loadAgents(root, emptyHome);
+  assert.throws(() => reg.resolve('planner'), /Subagent not found: planner/, '停用内建不回落兜底（换回 skip 旧实现：回落 Planner 即红）');
+  assert.equal(reg.has('planner'), false);
+  assert.equal(reg.resolve('developer').name, 'Developer', '未停用角色的兜底不受影响');
+  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(emptyHome, { recursive: true, force: true });
 });

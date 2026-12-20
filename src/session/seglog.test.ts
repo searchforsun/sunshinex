@@ -33,7 +33,7 @@ function kernelEventsToRows(events: KernelEvent[]): Record<string, unknown>[] {
     }
     if (e.t === 'seg-close') {
       const en = e.entry;
-      rows.push({ t: 'seg', kind: en.kind, md: en.md, ts: en.ts, seq: en.seq, ...(en.seconds !== undefined ? { seconds: en.seconds } : {}) });
+      rows.push({ t: 'seg', kind: en.kind, md: en.md, ts: en.ts, seq: en.seq, ...(en.seconds !== undefined ? { seconds: en.seconds } : {}), ...(en.kind === 'thinking' && en.streamTs !== undefined ? { streamTs: en.streamTs } : {}) });
       continue;
     }
     if (e.t === 'seg-update') {

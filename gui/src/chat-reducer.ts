@@ -577,6 +577,7 @@ function patchTailTokenEntries(
 export function applyChatEvent(s: ChatState, e: SessionEvent): ChatState {
   if (typeof e.payload?.subagent === 'string') return s; // 子智能体事件另轨(Agents 标签,G8d):主流零条目零计数
   if (e.type === 'queue') return s; // P5 队列面事件(UseSessionEvents 截收 setQueued):不入转录投影(防御——default 分支会把当边界误闭合开启段)
+  // tool-args 不截收:流入内核归约——首片 delta=思考→出牌相变边界,据以封思考段(与 daemon reducer 同语义)
   return applySubagentChatEvent(s, e);
 }
 

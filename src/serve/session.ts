@@ -8,8 +8,8 @@ import type { KernelRuntime } from '../session/runtime';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, AskUserAnswer, ContextItem, SessionEvent, SunxPeerRef, TodoItem } from '../types';
-import { compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
+import type { ApprovalDecision, AskUserAnswer, ContextItem, HistoryStep, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import { chainToHistoryItems, compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
 import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
 import { t } from '../i18n';
@@ -37,6 +37,8 @@ import { resolvePromptSlot } from '../harness/prompts/registry';
 import type { PlanDecision } from '../harness/plan-flow';
 import { writePlanDoc } from '../session/journal';
 import { listChanges, diffChangeSets } from './session-changes';
+import { effectiveProjectRoot } from './remote-config';
+import { isRemoteRoot } from '../config/root-scheme';
 import { lineDiffCounts } from '../harness/tools/write-diffstat';
 import type { Artifact, ChangeFile, TurnFileChange } from '../types';
 import { mergeRunArtifacts, type AggregatedArtifact } from './artifacts-handlers';
@@ -113,7 +115,7 @@ interface SessionSnapshot {
   delegations: Delegation[];
   status: 'idle' | 'running';
   lastSeq: number;
-  team: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number }>;
+  team: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number; externalAgent?: string }>;
   /** 在飞子智能体标签（spawn/后台任务子代——不在 team 名册）:GUI 悬空 run 封口的
    *  第二权威（与 team.busy 并集），防在飞子代被误封「已停止」；重启后恒空=悬空轮照旧封口 */
   subagents: string[];
@@ -327,7 +329,7 @@ export class SessionRuntime {
   scheduleSeq = 0;
 
   /** 定时/唤醒族薄委托（D126 批G 迁 session-wake——控制器与登记态在宿主,函数面迁出,文档随迁） */
-  private armSchedule(input: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string } {
+  private armSchedule(input: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string } {
     return armScheduleOn(this, input);
   }
 
@@ -670,6 +672,11 @@ export class SessionRuntime {
   private assemble(): KernelRuntime {
     const rt = createKernelRuntime({
       root: this.opts.root,
+      // 远程配置面（spec R1 装配读五件）：ssh:// root → 配置镜像读根（建席前 session-handlers 已
+      // 预拉）——configRoot 接缝喂 prompts/plan-doc 等槽位与 AGENTS.md 族读取；本地 root 缺席该参
+      // （configRoot 缺省=base,零变化）。记忆/存储域不经此缝（spec §4:记忆域 projects data 已本地,
+      // 不在远程配置面——MemoryPipeline 根恒本地语义）
+      ...(isRemoteRoot(this.opts.root) ? { configRoot: effectiveProjectRoot(this.opts.root) } : {}),
       model: this.opts.model,
       // plan-arm 态内核闲置于 acceptEdits——替换旧 plan→dontAsk 假映射,内核档位恒三档（spec §3.2）
       mode: this.currentMode === 'plan' ? 'acceptEdits' : this.currentMode,
@@ -711,7 +718,7 @@ ${this.sessionCharter ?? ''}` }
       // 定时调度接缝（sunx P2 Task 3）：schedule_wakeup/schedule_task 的 arm 出口——
       // 宿主 TimerController 承载（id 铸造+机制行落档+被替换终态行都在会话）；仅 sunx 装配注入
       // （standard 字节不变——工具不注册+缝缺席双保险）
-      ...(this.sessionKind === 'sunx' ? { schedule: { arm: (rec: { fireAt: number; note: string; taskSpec?: string }) => this.armSchedule(rec) } } : {}),
+      ...(this.sessionKind === 'sunx' ? { schedule: { arm: (rec: { fireAt: number; note: string; taskSpec?: string; external?: string }) => this.armSchedule(rec) } } : {}),
       // 定时任务创建工具接缝：宿主 daemon 的 ScheduleEngine 出口——接缝在场即注册
       // create_scheduled_task（标准/sunx 会话同源；CLI/TUI 不注入=工具缺席）
       ...(this.opts.scheduleCreate !== undefined ? { scheduleCreate: this.opts.scheduleCreate } : {}),
@@ -1182,9 +1189,12 @@ ${this.sessionCharter ?? ''}` }
     let compacting = false;
     if (wake === undefined) {
       const ctx = this.runtimeImpl.harness.context;
-      const pendingItems: ContextItem[] = [];
-      if (planNote !== undefined) pendingItems.push({ kind: 'history', content: `note -> ${planNote}` });
-      pendingItems.push({ kind: 'history', content: `task -> ${goal}` });
+      // 待追加行估算走 chainToHistoryItems 单点格式器（与真实入链行同构，格式器演进不漂）
+      const pendingSteps: HistoryStep[] = [
+        ...(planNote !== undefined ? [{ step: 0, action: 'note' as const, observation: planNote }] : []),
+        { step: 0, action: 'task' as const, observation: goal },
+      ];
+      const pendingItems: ContextItem[] = chainToHistoryItems(pendingSteps);
       const applyMessage = (): void => {
         if (planNote !== undefined) {
           // 计划模式:read-only 覆盖在座(调研期强制只读;批准落档时退出)+提示 note(退出/批准结果都回喂模型)
@@ -1750,6 +1760,7 @@ ${this.sessionCharter ?? ''}` }
       ...(this.forkedFromInfo() !== undefined ? { forkedFrom: this.forkedFromInfo() } : {}),
       team: this.runtimeImpl.harness.team.aliveNames().map((name) => {
         const tm = this.runtimeImpl.harness.team.get(name);
+        const extId = tm?.externalAgentId();
         return {
           name,
           busy: tm?.isBusy() ?? false,
@@ -1757,6 +1768,7 @@ ${this.sessionCharter ?? ''}` }
             ? { teamId: this.runtimeImpl.harness.team.teamIdOf(name)! }
             : {}),
           ...(tm !== undefined && tm.createdAt > 0 ? { createdAt: tm.createdAt } : {}),
+          ...(extId !== undefined ? { externalAgent: extId } : {}),
         };
       }),
       teams: this.runtimeImpl.harness.agentTeams.list(),

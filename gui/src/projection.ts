@@ -27,7 +27,7 @@ export interface SessionProjection {
   board: TaskBoardState;
   sessionTodos: TodoItem[];
   delegations: Delegation[];
-  team: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number }>;
+  team: Array<{ name: string; busy: boolean; teamId?: string; createdAt?: number; externalAgent?: string }>;
   /** 快照 teams：智能体团队一队一卡的标题 */
   teams: BoardTeamRef[];
 }
@@ -61,7 +61,7 @@ export function applyTeamNameEvent(teams: readonly BoardTeamRef[], e: SessionEve
   return teams as BoardTeamRef[];
 }
 
-export type TeamMemberRef = { name: string; busy: boolean; teamId?: string; createdAt?: number };
+export type TeamMemberRef = { name: string; busy: boolean; teamId?: string; createdAt?: number; externalAgent?: string };
 
 /** 后台任务账本行(与 connection SessionTaskRow 对齐;live 事件无 outputTail,保留既有尾) */
 export type BgTaskRow = {
@@ -70,6 +70,8 @@ export type BgTaskRow = {
   label: string;
   /** 任务名(exec 的 purpose);缺省显示回落 label */
   title?: string;
+  /** 外置智能体条目 id（后台 spawn external 参数） */
+  externalAgent?: string;
   status: string;
   /** 取消类型(仅 stopped 行):manual/agent/cascade/interrupt */
   stopReason?: string;
@@ -96,11 +98,13 @@ export function applyBgTaskEvent(rows: readonly BgTaskRow[], e: SessionEvent): B
   const exitCode = typeof p.exitCode === 'number' ? p.exitCode : undefined;
   const idx = rows.findIndex((r) => r.id === id);
   const prev = idx >= 0 ? rows[idx] : undefined;
+  const externalAgent = typeof p.externalAgent === 'string' && p.externalAgent !== '' ? p.externalAgent : prev?.externalAgent;
   const next: BgTaskRow = {
     id,
     kind,
     label,
     ...(title !== undefined ? { title } : {}),
+    ...(externalAgent !== undefined ? { externalAgent } : {}),
     status,
     ...(stopReason !== undefined ? { stopReason } : {}),
     startedAt,
@@ -125,12 +129,14 @@ export function applyTeamMemberEvent(members: readonly TeamMemberRef[], e: Sessi
     const teamId = typeof p.teamId === 'string' && p.teamId !== '' ? p.teamId : undefined;
     const createdAt = typeof p.createdAt === 'number' ? p.createdAt : e.ts;
     const busy = p.busy === true;
+    const externalAgent = typeof p.externalAgent === 'string' && p.externalAgent !== '' ? p.externalAgent : undefined;
     const idx = members.findIndex((m) => m.name === name);
     const next: TeamMemberRef = {
       name,
       busy,
       ...(teamId !== undefined ? { teamId } : {}),
       ...(createdAt > 0 ? { createdAt } : {}),
+      ...(externalAgent !== undefined ? { externalAgent } : {}),
     };
     if (idx < 0) return [...members, next];
     const out = [...members];

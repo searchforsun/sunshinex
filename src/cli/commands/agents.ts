@@ -2,7 +2,7 @@
  * sunshinex agents 子命令族（Task 18，Phase D 第二批 catalog CLI 族）：
  *   list [--scope=global|project] [--root <dir>] [--json]
  *   add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree]
- *        [--executor=internal-team|external-cli] [--body-file=<path>]
+ *        [--executor=external:<agent-id>] [--body-file=<path>]
  *   remove|enable|disable <id>
  * 读写全走 catalog 单点（listAgents / upsertAgent / removeAgent / setAgentEnabled），CLI 零自管盘上
  * 形态；两级视图（全局 → 项目新家）在 list 标注 scope/shadowed/enabled（--json
@@ -24,10 +24,10 @@ import { AGENTS_FLAG_KEYS, entryArg, resolveTarget, runCatalogWrite } from './ca
 function printUsage(): void {
   console.error(t(
     'Usage: sunshinex agents list [--scope=global|project] [--root <dir>] [--json]'
-    + ' | add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=internal-team|external-cli] [--body-file=<path>]'
+    + ' | add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<path>]'
     + ' | remove|enable|disable <id>',
     '用法：sunshinex agents list [--scope=global|project] [--root <目录>] [--json]'
-    + ' | add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=internal-team|external-cli] [--body-file=<路径>]'
+    + ' | add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<路径>]'
     + ' | remove|enable|disable <id>',
   ));
 }

@@ -1,5 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { AlarmClock, Bot, Clock, RefreshCw, Square } from 'lucide-react';
+import { AlarmClock, Clock, RefreshCw, Square } from 'lucide-react';
+import { AgentLogo } from '../components/agent-logo';
+import { extAgentIdOfLabel } from '../ext-agent-logos';
 import type { TaskBoardState, Delegation, BoardTask } from '../projection';
 import { t } from '../i18n';
 import { dateStampMs, fmtDurMs, markJumpHighlight, withMinSpin } from '../ui-util';
@@ -26,6 +28,7 @@ export interface TeamMemberRef {
   readonly busy: boolean;
   readonly teamId?: string;
   readonly createdAt?: number;
+  readonly externalAgent?: string;
 }
 
 interface TaskBoardTabProps {
@@ -59,7 +62,7 @@ function agentOfTask(task: BoardTask, delegations: readonly Delegation[]): Deleg
 /** 执行体显示名：优先板态 executedBy/assignee（成员名）；委派 label 与 task id 同文时不当作智能体名 */
 function agentDisplayName(task: BoardTask, d: Delegation | undefined): string {
   const by = task.executedBy;
-  if (typeof by === 'string' && by !== '' && by !== 'external-cli') return by;
+  if (typeof by === 'string' && by !== '') return by;
   if (typeof task.assignee === 'string' && task.assignee !== '') return task.assignee;
   if (d === undefined) return '';
   if (d.label === task.id) return '';
@@ -120,7 +123,7 @@ function membersOfTeam(
   const names = new Set<string>();
   for (const task of tasks) {
     if (typeof task.assignee === 'string' && task.assignee !== '') names.add(task.assignee);
-    if (typeof task.executedBy === 'string' && task.executedBy !== '' && task.executedBy !== 'external-cli') {
+    if (typeof task.executedBy === 'string' && task.executedBy !== '') {
       names.add(task.executedBy);
     }
   }
@@ -190,6 +193,9 @@ function TaskCard({
     () => membersOfTeam(group.teamId, members, group.tasks, teamCount),
     [group.teamId, group.tasks, members, teamCount],
   );
+  /** 成员/任务执行体名 -> 外置条目 id(成员名册/会话路由表双源;内置=undefined) */
+  const externalOf = (name: string): string | undefined =>
+    members.find((m) => m.name === name)?.externalAgent ?? extAgentIdOfLabel(name);
   // 成员定位（$ 子智能体点击）：成员行只挂 Members 视图,先切视图
   // （命中判定在父层 findHit；不命中本队成员也无害——该卡只是展示成员名册）
   useEffect(() => {
@@ -248,7 +254,7 @@ function TaskCard({
                   <span className={`tb-status-dot${m.busy ? ' task-status-running' : ' task-status-pending'}`} aria-hidden="true" />
                   <span className="tb-task-title">{m.name}</span>
                   <span className="tb-task-agent">
-                    <Bot size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <AgentLogo external={m.externalAgent ?? externalOf(m.name)} size={14} />
                     {m.busy ? t('busy', '忙碌') : t('idle', '空闲')}
                   </span>
                   {typeof m.createdAt === 'number' && m.createdAt > 0 && (
@@ -282,7 +288,7 @@ function TaskCard({
                   <span className={`tb-task-title${task.status === 'cancelled' ? ' tb-struck' : ''}`}>{title}</span>
                   {agentName !== '' && (
                     <span className="tb-task-agent">
-                      <Bot size={14} strokeWidth={1.75} aria-hidden="true" />
+                      <AgentLogo external={externalOf(agentName)} size={14} />
                       {agentName}
                     </span>
                   )}
@@ -338,6 +344,7 @@ function TaskCard({
                   if (task === undefined) return undefined;
                   return taskDurationMs(task, now);
                 }}
+                externalOf={externalOf}
                 focusId={focusTaskId}
                 focusNonce={focus?.nonce}
                 onTaskOpen={(taskId) => {

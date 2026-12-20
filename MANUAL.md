@@ -39,7 +39,7 @@ npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.
 | `sunshinex run <dir> --goal="..."` | 标准验收修正环（非 done 退出码 1） |
 | `sunshinex pipeline <dir> --goal="..." [--yes]` | 五节点流水线 gate 审批（`--yes` 跳过交互直接批准） |
 | `sunshinex serve [目录] [--port=N] [--token=T] [--manual]` | 启动 GUI daemon（HTTP+WebSocket，浏览器访问 GUI；缺省绑定回环且免鉴权，显式 `--token` 才启用鉴权、`--port` 缺省 7788、`--manual` 预选会话以 acceptEdits 权限档装配；详见 [MANUAL-GUI](MANUAL-GUI.md)）。安全口径：回环绑定为第一道（不对外监听）；免鉴权档下浏览器侧其他页面可发跨站简单 POST 触及 daemon 全部端点（含打开编辑器等本机操作）——单用户本机工具的登记接受面；不可信同机环境请启用 `--token` |
-| `sunshinex skills install <git-url \| owner/repo \| 本地目录> [--force]` | 安装技能到全局技能根 `~/.sunshinex/skills`（同名已存在缺省跳过，`--force` 覆盖） |
+| `sunshinex skills install <git-url \| owner/repo \| 本地目录> [--as <集合名>] [--force]` / `sunshinex skills remove <集合名>` | 集合安装/卸载：不带 `--as` 时技能逐个装入全局技能根 `~/.sunshinex/skills`（同名已存在缺省跳过，`--force` 覆盖）；带 `--as` 时整目录作为插件集合落 `~/.sunshinex/plugins/<集合名>/`（技能以 `<集合名>:<技能id>` 全名注册，`remove` 卸载整集合） |
 | `sunshinex kb-index [目录]` | 构建知识库索引（对目录内 md/txt 走计费 embedding；缺省当前工作区，`node_modules` 与隐藏目录跳过；`kb_search` 检索源，见第二节 KB 配置） |
 | `sunshinex plugins list [--root <目录>] \| enable\|disable <id> [--scope=global\|project]` | 插件清单与启停：两级装载结果（id / 版本 / 来源 / 启用态 / 贡献面 / 告警），见 6.4 |
 | `sunshinex plugins validate <目录>` | 校验插件目录 manifest（错误 / 告警逐行上屏，exit code 判过；开发面，详见 `docs/PLUGIN-DEV.md`） |
@@ -54,7 +54,7 @@ npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.
 | 命令族 | 子命令 | 说明 |
 | --- | --- | --- |
 | `sunshinex mcp` | `list` / `add <名> --command=<命令> [--arg=a]… [--env=K=V]…` 或 `--url=<地址>` / `remove` / `enable` / `disable` / `test <名>` / `approve` / `deny <名>` | MCP 服务器登记表增删改查；`test` 探活（握手 + tools/list）；`approve`/`deny` 写项目批准阀（见第二节 mcp.json）；项目级 `add` 会提示首次装载需批准 |
-| `sunshinex agents` | `list` / `add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=internal-team\|external-cli] [--body-file=<路径>]` / `remove` / `enable` / `disable <id>` | 子智能体目录管理；启停写 agent.md 的 `enabled` 行（见 5.3） |
+| `sunshinex agents` | `list` / `add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<条目id>] [--body-file=<路径>]` / `remove` / `enable` / `disable <id>` | 子智能体目录管理；启停写 agent.md 的 `enabled` 行（见 5.3） |
 | `sunshinex plugins` | `list [--root <目录>]` / `validate <目录>` / `enable` / `disable <id> [--scope=global\|project]` | 插件清单 / manifest 校验 / 启停（写 settings `plugins` 键，见 6.4） |
 | `sunshinex providers` | `list` / `add <名> --base-url=<地址> --models=m1,m2,…` / `set <名>`（增量更新，同 add 字段）/ `remove` / `key <名>`（隐藏输入写条目 apiKey）/ `test <名>`（探测 `<baseUrl>/models`）| 模型提供方管理；模型行二级：`providers model add\|remove\|move <源> <模型> [--tier=small\|medium\|large] [--direction=up\|down]`——清单序即缺省序（首位=默认模型），`--tier` 标注档位路由 |
 | `sunshinex skills` | `list [--scope=all\|project\|global] [--json]`（另有 `install` 见上表） | 沿来源链列技能（project/user/learned/plugin 分组 + 遮蔽标注） |
@@ -183,11 +183,17 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "globalAgents": "",                                // 全局约定 AGENTS.md 所在目录
   "shell": "",                                       // 命令执行 shell（POSIX 兼容）；Windows 留空自动探测 Git Bash，无则 PowerShell，末位 cmd 兜底
   // "voiceInput": "on",                              // 语音输入总闸：on 且下方 voiceModels 有 enabled 生效条目时输入框显语音钮（GUI 设置·语音输入页可改）；留空 = off；无任何语音模型配置时开关强制关
-  // "voiceModels": [                                 // 语音模型清单（STT 端点，机器级全局档；GUI 设置·语音输入页卡片+弹窗编辑；取首个 enabled 条目生效，零默认回退）
-  //   { "name": "glm", "baseUrl": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-asr-2512", "apiKey": "", "mode": "batch", "params": { "language": "zh" } },
-  //   { "name": "realtime", "baseUrl": "https://api.openai.com/v1", "model": "gpt-4o-mini-transcribe", "apiKey": "", "mode": "stream" }
+  // "voiceModels": [                                 // 语音模型清单（STT 端点；项目级键在场即整键遮蔽全局，providers 同律；GUI 设置·语音输入页卡片+弹窗编辑；stream/batch 双模式各自取首个 enabled 条目生效，零默认回退）
+  //   { "name": "asr-a", "baseUrl": "https://<stt-端点-a>/v1", "model": "<asr-模型-a>", "apiKey": "", "mode": "batch", "params": { "language": "zh" } },
+  //   { "name": "asr-b", "baseUrl": "https://<stt-端点-b>/v1", "model": "<asr-模型-b>", "apiKey": "", "mode": "stream" }
   // ]
   // ↑ mode: stream（缺省）=边说边出字，需 OpenAI Realtime 兼容端点（不兼容即提示不支持并降级备用引擎，不做厂商适配；GUI 配置后自动兼容性测试，不兼容则 toast 提示并禁用该条目）；batch=整段上传 OpenAI 兼容 /audio/transcriptions；params 为额外请求参数（batch 并入 multipart，stream 映射 language/prompt/vadThreshold/vadSilenceMs）；apiKey 三态=缺席保留/空串清空/值设置；密钥恒 daemon 侧出站零回显
+
+  // "externalAgents": [                                // 外置智能体清单（外部 coding CLI/ACP agent，机器级全局档，无项目作用域；GUI 设置·外置智能体页可改，详见下方专节）
+  //   { "id": "codex", "preset": "codex" },            // 预置条目最小形态（command/args/dialect/loginHint 等随预置表缺省展开，盘上只落最小形态）
+  //   { "id": "codex-work", "preset": "codex", "env": { "OPENAI_API_KEY": "$ENV:CODEX_WORK_KEY" }, "approval": "ask" },  // 同 preset 多实例（id 即条目身份，自由命名）；env 值支持 ~ 与 $ENV:NAME 展开
+  //   { "id": "myagent", "command": "myagent", "args": ["run", "{prompt}"], "dialect": "text", "probeArgs": ["--version"] }  // 自定义条目：无 preset 时 command 必备；占位 {prompt}=argv 直传、{promptFile}=临时简报文件、皆无=stdin 投递；dialect 闭集 text|claude-stream-json|codex-jsonl|acp
+  // ]
 
   // ── 权限规则与信任目录（deny/allow 语法见「六、权限模式与审批」）──
   "permissions": {
@@ -231,6 +237,38 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 - 缓存路由键自动派生：请求体默认带 `prompt_cache_key`（模型名 + 稳定段摘要，非明文；同配置会话归同一自动缓存分组）。端点 400/422 点名该参数即自动省略并记忆（后续请求形态回旧版，用户无感）。`params` 里显式声明 `prompt_cache_key` 时以其为准，自动派生让位。
 - 空串等价未配置；密钥内联进各自配置项（providers 条目 `apiKey`、通道条目 `secret`、语义键 `embeddingApiKey` / `websearchApiKey`）。
 - JSON 写错或 `version` 非 1：启动即报错并指出文件路径；未知键告警后忽略。
+
+### 外置智能体（externalAgents）
+
+外置智能体 = 会话内把一项任务整体派给外部 coding CLI / ACP agent 执行：模型经 `spawn` 工具 `external` 参数选中条目（`schedule_task` / `dispatch_task` 的 `external` 参数同理），简报原文即外部进程的全部上下文（零会话快照、零本仓工具面），产物按方言实时翻译成卡片 token 流、终报作为观察回写主链。清单恒全局档（settings.json `externalAgents` 键，无项目作用域——项目档声明本机命令属供应链攻击面，整键忽略）。GUI 设置·外置智能体页：**快速添加**行七家预置 logo 点一下即建最小条目、横卡列表逐条 **Test** 探测、弹窗编辑命令/参数/env/审批（custom 条目才开放 dialect 四值闭集下拉）。
+
+七家预置（条目写 `{ "id": "<自定id>", "preset": "<表键>" }` 即展开缺省再逐键覆盖；同 preset 可多条目多实例）：
+
+| preset | 名称 | 命令 | 登录提示（探测失败时卡片展示） |
+|---|---|---|---|
+| `codex` | Codex | `codex exec --json -` | `codex login` |
+| `claude-code` | Claude Code | `claude -p --output-format stream-json --verbose` | `claude auth login` |
+| `opencode` | OpenCode | `opencode run {prompt}` | `opencode auth login` |
+| `dsh` | DeepSeek Harness | `dsh --profile acp`（ACP） | `dsh-acp login`（或设 `DEEPSEEK_API_KEY`） |
+| `antigravity` | Antigravity | `antigravity acp --process-per-session`（ACP） | 首个会话内 Google 登录 |
+| `grok` | Grok Build | `grok acp`（ACP） | Grok 设置内登录（或 env key） |
+| `glm` | GLM Agent | `glm-acp-agent`（ACP） | 设 GLM API key |
+
+配置示例（`codex` 预置 + 同 preset 第二实例 + 自定义条目）：
+
+```jsonc
+"externalAgents": [
+  { "id": "codex", "preset": "codex" },
+  { "id": "codex-work", "preset": "codex", "env": { "OPENAI_API_KEY": "$ENV:CODEX_WORK_KEY" } },
+  { "id": "myagent", "command": "myagent", "args": ["run", "{prompt}"], "dialect": "text", "probeArgs": ["--version"] }
+]
+```
+
+- prompt 投递：args 占位 `{prompt}` = argv 直传、`{promptFile}` = 临时简报文件路径（用后即删）、皆无 = stdin 投递；acp 传输无占位概念（JSON-RPC 会话投递）。env 值支持 `~` 与 `$ENV:NAME` 间接引用（多账号/多端点隔离）——盘上恒保存引用原文，运行期派发时才展开注入（设置页编辑回写不实化密钥；`$ENV:` 引用缺席环境变量时装载告警、运行期按空串展开）。
+- 探测：设置页条目 Test 钮，状态闭集 `ok`（cli 版本行 / acp initialize 握手成功，版本号随状态点提示）/ `not_installed`（命令缺席）/ `handshake_failed`（acp 握手不成）/ `error`；失败态卡片整行换 `loginHint` 登录指引——登录态不预判。
+- `approval` 键：`ask`（缺省）/ `deny` / `allow`，acp 传输审批路由（`ask` 经问询卡放行，headless 无问询接缝时按 deny 兜底）；cli 传输不受影响。
+- 并发帽：`SUNSHINEX_EXTERNAL_CONCURRENT`（正整数，缺省 10）——全部外置条目共享同一执行槽，排队等待计入各自 deadline。
+- 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部 CLI 会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；其余条目无 `resumeArgs` = 不可续跑；且仅 cli 传输条目可续跑（acp/text 方言不产出 session id，acp 条目手配 resumeArgs 亦不支持）。
 
 ### MCP 服务器（mcp.json）
 
@@ -296,7 +334,7 @@ mode: append
 
 | 入口 | 操作 |
 | --- | --- |
-| GUI 设置页 | 「上下文与记忆」组「提示词策略」面板：作用域下拉（全局/各项目）+ 筛选 + 「在会话中定制」；行卡=标题+槽位 id+一行说明，编辑/恢复默认右置（恢复默认仅覆盖在座渲染）；「编辑」开居中弹窗直接改正文（重新读取弃改回磁盘现值，保存即生效——mode 分段已退役，裸正文保存恒按追加组装，replace 语义手写 frontmatter 即可）（见 [MANUAL-GUI](MANUAL-GUI.md)） |
+| GUI 设置页 | 「上下文与记忆」组「提示词策略」面板：作用域下拉（全局/各项目）+ 筛选 + 「在会话中定制」；行卡=标题+槽位 id+一行说明，编辑/恢复默认右置（恢复默认仅覆盖在座渲染）；「编辑」开居中弹窗直接改正文（重新读取弃改回磁盘现值，保存即生效——编辑器保存裸正文恒按追加组装；replace 语义在正文头手写 frontmatter 承载）（见 [MANUAL-GUI](MANUAL-GUI.md)） |
 | 手编文件 | 按上表位置自建覆盖档（GUI 面板透出文件路径） |
 | 让 Agent 代写 | 会话里说「帮我定制记忆提取策略」——Agent 反向问清需求后直接落盘覆盖档；GUI 面板「在会话中定制」按钮给出同款开场白 |
 
@@ -306,9 +344,9 @@ mode: append
 
 v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处（文件/键名更替，配置数据零损失）：
 
-- 项目指令文件名为 `AGENTS.md`（全局级 `~/.sunshinex/AGENTS.md`、项目级 `<项目>/AGENTS.md`，见第三节目录树）：旧名 `SUNSHINE.md` 不再被识别，文件名不改即静默不装载——更名为 `AGENTS.md` 即恢复装载。
-- 压缩偏好的入口是提示词槽位 `compaction.md`（两级位置与 `mode: append | replace` 语义见上文「提示词策略」节）：`AGENTS.md` 内旧 `## Compact Instructions` 段落不再被机器消费、落为普通文本，压缩偏好请移入 `compaction.md` 覆盖档。
-- 全局约定目录的语义键为 `globalAgents`、环境变量为 `SUNSHINEX_GLOBAL_AGENTS`（二者均指 `AGENTS.md` 所在目录，缺省 `~/.sunshinex`）：旧名 `globalSunshine` / `SUNSHINEX_GLOBAL_SUNSHINE` 不再被识别（语义键按未知键同判——告警不生效），改写新名即生效。
+- 项目指令文件名为 `AGENTS.md`（全局级 `~/.sunshinex/AGENTS.md`、项目级 `<项目>/AGENTS.md`，见第三节目录树）：文件名即装载判据，`SUNSHINE.md` 等其他名字按普通文件处理——更名为 `AGENTS.md` 即装载。
+- 压缩偏好的入口是提示词槽位 `compaction.md`（两级位置与 `mode: append | replace` 语义见上文「提示词策略」节）：`AGENTS.md` 内 `## Compact Instructions` 段落按普通正文处理，压缩偏好请移入 `compaction.md` 覆盖档。
+- 全局约定目录的语义键为 `globalAgents`、环境变量为 `SUNSHINEX_GLOBAL_AGENTS`（二者均指 `AGENTS.md` 所在目录，缺省 `~/.sunshinex`）：`globalSunshine` / `SUNSHINEX_GLOBAL_SUNSHINE` 按未知键同判（告警不生效），改写新名即生效。
 
 ## 三、目录与文件
 
@@ -361,7 +399,7 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 ```
 
 - 技能标准形态统一为 `{根}/skills/{id}/SKILL.md`，正文前 frontmatter 写 `name` 与 `description`。
-- 技能生效顺序：项目级 > 全局级 > 学习级（沉淀产物垫底）。
+- 技能生效顺序：项目级 > 全局级 > 学习级（沉淀产物垫底）> 插件（链尾；插件技能以 `<插件id>:<技能id>` 全名注册，裸名沿链解析）。
 - 文件读取缺省全盘开放；写入信任项目根与已登记信任目录，越界写走审批或拒绝（详见第六节）。
 
 **配置实时同步（serve/GUI）**：`sunshinex serve` 运行期间监听全局 `~/.sunshinex/`（settings.json / mcp.json / agents / plugins / teams / prompts）与各活跃项目的 `.sunshinex/`（settings / mcp / skills / agents / teams / prompts）及 `.agents/.claude/.codex` 兼容技能根的 skills/；文件改动（手编、CLI 写、另一窗口 GUI 写）经 300ms 防抖合并后以 WS `config-changed` 帧广播，打开中的设置页自动刷新（≤1s）；daemon 自身的结构化写做回环抑制，不产生多余刷新。CLI 与 TUI 是一次性进程不做监听——它们写盘后由 GUI 跟上，GUI 写后 CLI / TUI 下次读盘即见。settings.json 变更额外触发模型层热重载（providers 清单原地换芯，新任务即刻按新配置装配）。监听不可用（网络盘 / 权限）时降级为打开页面即读，功能不阻塞。
@@ -449,9 +487,10 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 - 展开状态跨窗口缩放保留；`/resume` 恢复后回落折叠。
 - 预算护栏：子智能体不设 token 硬顶（护栏交给步数与墙钟），需要限时配 `subagentTokenCap`（独享值，不继承主链剩余）；步数上限与主链同源（`maxSteps`）。
 - 模型与思考强度：设置页「上下文与限额 → 子智能体与团队」的「子智能体模型」选择器（语义键 `subagentModel` / `subagentReasoningEffort`）可单独指定子智能体所用模型与思考强度；两项留空时默认跟随主对话（主对话当前模型与主会话思考强度）。
-- 自定义角色：项目级放 `<项目>/.sunshinex/agents/{id}/agent.md`，全局级放 `~/.sunshinex/agents/{id}/agent.md`（frontmatter `name`、正文写职责）；可声明 `isolation: worktree` 获得独立工作树（见 5.5）。frontmatter 可选 `enabled`（缺省 `true`；`false` = 从注册表剔除，等同不存在，`/agents` 面板仍可见可再启用）。两级装载序 后装遮蔽：全局 → 项目新家（同名就近遮蔽）。启停与增删改：`/agents` 面板或 `sunshinex agents` 子命令。
+- 自定义角色：项目级放 `<项目>/.sunshinex/agents/{id}/agent.md`，全局级放 `~/.sunshinex/agents/{id}/agent.md`（frontmatter `name`、正文写职责）；可声明 `isolation: worktree` 获得独立工作树（见 5.5）。frontmatter 可选 `enabled`（缺省 `true`；`false` = 从注册表剔除，等同不存在，`/agents` 面板仍可见可再启用）、`model` / `effort`（角色专属模型/思考强度覆写，缺省跟随主对话——设置页预设行与编辑器均可改）。两级装载序 后装遮蔽：全局 → 项目新家（同名就近遮蔽）。启停与增删改：`/agents` 面板或 `sunshinex agents` 子命令。
 - 追加消息（续跑）：`spawn` / `dispatch_task` 传 `resume: <卡片名或后台任务 id>`，指向本会话已终态的子智能体——新任务追加到该执行体的累计上下文（上轮简报、工具轨迹、结论）之后续跑，不新开实例；适合对同一份工作上下文做迭代打磨/修复/追加。还在跑的目标会被拒绝（先等终态，如 `task_wait`），未知名会带回可续跑清单。相互独立的任务不要带 `resume`（保持上下文隔离）；每轮结论照常回写主链一行。
-- 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；frontmatter `executor: external-cli` 交外部 CLI 执行体。
+- 外置执行体：`spawn` 传 `external: <条目id>` 把任务整体派给外部 coding CLI/ACP agent 执行（简报即全部上下文，零本仓工具面；终报回写主链）——条目配置与预置表见「二、配置」外置智能体专节。
+- 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；agent.md frontmatter `executor: external:<条目id>` = 外置成员（每个任务起独立外部进程执行，统一走 ExternalAgentRunner，见「二、配置」外置智能体专节）。
 
 ### 5.4 会话回退与分叉（/rewind · /fork）
 
@@ -515,12 +554,12 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 | 开 | 「创建智能体团队成员 reviewer」（模型走 `create_agent_teammate`）；或指定 `.sunshinex/agents/{id}/agent.md` 注册角色作框定（项目级/全局级见 5.3） |
 | 看 | `Ctrl+B` → `Enter` 转录（行 = `名字 · 当前任务`；转录内每轮任务为灰底内容带，`✉` 行为成员间交流） |
 | 打断当前任务 | 转录页两次 `Ctrl+C`（只打断这一个任务，成员保留续认领）；或 `agent_team_task_stop <板任务 id>` / `agent_team_task_stop <成员名>` |
-| 消息 | 成员间可互发（`send_agent_team_message`），转录可见 |
+| 消息 | 成员间可互发（`send_agent_team_message`），转录可见；外置成员（`executor: external:<条目id>`）不收消息（无收件箱，发往它的消息直接报错） |
 | 看板对照 | `Ctrl+B` 行 = `名字 · 当前任务`；`Ctrl+T` 行 = 任务 + 状态符号 + 执行者 |
 
 **预算帽**：环境变量 `SUNSHINEX_TEAM_TOKEN_CAP=<tokens>`；用满后新任务排队，提示 `team budget exhausted`。
 
-**外部执行体**：「交给 claude code 做」→ 只显示起止与结论；停法同上；机器无 claude 命令则任务失败并注明。
+**外部执行体**：`executor: external:<条目id>` 的成员（见 5.3 与「二、配置」外置智能体专节）——任务派给外部 coding CLI/ACP agent 独立进程执行，只显示起止与结论；停法同上；命令缺席/握手失败等任务失败并注明（失败态带该条目 `loginHint` 登录指引）。
 
 **流水线**：`sunshinex pipeline <目录> --goal="目标"`（计划→开发→测试→评审→交付，交付前 `y/n`；`--yes` 跳过交互直接批准）。
 
@@ -595,7 +634,7 @@ known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类�
 | GUI | 设置页「插件」卡片开关（平台不支持置灰；manifest 非法的插件在 pane 尾以告警徽标列出） |
 | 手编 settings.json | `plugins` 语义键（见第二节字段表）：`"plugins": { "<id>": { "enabled": true, "config": {} } }`；两级文件项目遮蔽全局，未配置的插件用 manifest `defaultEnabled`（缺省关） |
 
-用户级插件 `config` 原样透传（装配期与 manifest 缺省合并后展开为启动参数/环境变量），`configSchema` 各键含义见设置页展示；内置插件只有开关（settings 遗留 config 一律不生效，设置页内置卡无配置入口）。
+用户级插件 `config` 原样透传（装配期与 manifest 缺省合并后展开为启动参数/环境变量），`configSchema` 各键含义见设置页展示；内置插件只有开关（配置面仅用户级插件承载，设置页内置卡无配置入口）。
 
 **安全与信任模型**：插件作者在 manifest 里对工具自声明三类风险，审批按声明驱动（`permissions.deny` 规则可随时覆盖，规则写法 `mcp__<server>__*`）：
 
@@ -605,7 +644,7 @@ known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类�
 | `confirm` | 读但隐私敏感 / 高频 | 走常规审批，选 `a` 本会话一次放行 |
 | `observe` | 纯只读 | 各档位直放 |
 
-未声明安全类别的插件工具走常规 MCP 审批——fail-closed 兜底，如 computer-use 的 `wait`/`wait_for` 即未声明（纯延时/轮询无直接 IO 副作用，仍照走审批）；总开关 = 插件开关——禁用即工具不存在。**安装第三方插件 = 信任其进程**（以你的用户身份运行），只装可信来源；内置插件缺省全部关闭，显式开启才生效。
+未声明安全类别的插件工具走常规 MCP 审批——fail-closed 兜底，如 computer-use 的 `wait`/`wait_for` 即未声明（纯延时/轮询无直接 IO 副作用，仍照走审批）；总开关 = 插件开关——禁用即工具不存在。**安装第三方插件 = 信任其进程**（以你的用户身份运行），只装可信来源；内置插件缺省状态随各自 manifest `defaultEnabled`（`sunshinex` 缺省启用、`browser-use`/`computer-use` 缺省关闭），未缺省启用的显式开启才生效。
 
 ## 七、中断与运行控制
 
@@ -633,6 +672,8 @@ known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类�
 | `P` | 暂停自动发送：暂停态收口补跑跳过，队列条目待发不自跑（面板标已暂停） |
 | `R` | 恢复自动发送：解除暂停，idle 即刻按序补跑 / running 轮收束接力 |
 | `Ctrl+↑` / `Ctrl+↓` | 上移 / 下移重排 |
+
+**插入发送让路**：置首条注入成功即广播让路信号——执行期阻塞工具（`task_wait`、spawn 竞态等待等）收到即刻让路转后台（回执注明 `moved to background (user inserted a message)`），在途任务不丢，插入消息不等收口直接进当前轮。
 
 队列随会话存档：`/resume` 恢复未投递排队行；serve 模式下 daemon 重启队列保留。
 

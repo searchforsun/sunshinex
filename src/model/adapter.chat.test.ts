@@ -154,6 +154,29 @@ test('chatStream：tool_calls 增量聚合（index 分片乱序到达按 index �
   }
 });
 
+test('chatStream：onToolArgs 生成期快照——每批 tool_calls delta 回传累积串（未闭合合法态；语义面仍以轮终为权威）', async () => {
+  const m = mockSse([
+    frame({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'write', arguments: '{"path":"a.md",' } }] } }] }),
+    frame({ choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"content":"l1\\nl2"' } }] } }] }),
+    frame({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }),
+    'data: [DONE]\n\n',
+  ]);
+  const snaps: Array<Array<{ index: number; name?: string; args: string }>> = [];
+  try {
+    const r = await adapter().chatStream({ messages: [{ role: 'user', content: 'go' }], tools }, () => {}, {
+      onToolArgs: (calls) => snaps.push(calls),
+    });
+    assert.equal(r.finish, 'tool_calls');
+    assert.equal(snaps.length, 2, '每批增量一次快照');
+    assert.deepEqual(snaps[0], [{ index: 0, name: 'write', args: '{"path":"a.md",' }]);
+    assert.deepEqual(snaps[1], [{ index: 0, name: 'write', args: '{"path":"a.md","content":"l1\\nl2"' }]);
+    // 语义面不变：轮终聚合 toolCalls 与快照通道互不干扰
+    assert.deepEqual(r.toolCalls, [{ id: 'c1', name: 'write', argsJson: '{"path":"a.md","content":"l1\\nl2"' }]);
+  } finally {
+    m.restore();
+  }
+});
+
 test('chatStream：finish=stop → content 即 reply、toolCalls 空', async () => {
   const m = mockSse([
     frame({ choices: [{ delta: { content: 'final answer' } }] }),

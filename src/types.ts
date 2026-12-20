@@ -317,6 +317,9 @@ export interface SubagentSpawnInput {
    * 在场 = 不 fork 新实例——新任务行尾追到该执行体的累计步（RunResult.steps 含种子行）作种子续跑，
    * 复用其上下文；在飞/未知名 fail-fast（不静默降级为新建） */
   resume?: string;
+  /** 外置智能体 id（settings externalAgents）；缺省=内置 fork。
+   * 在场 = 零 fork 分流——简报原文直投外部进程（无会话快照/无本会话工具），终报即工具观察 */
+  external?: string;
 }
 
 /** 模型路由决策留痕（tier + reason + 实际承载适配器，随 run 结果可观测） */
@@ -338,6 +341,9 @@ type SessionEventType =
   | 'user'
   // G14.100 runmeta 帧:run 收尾元数据广播(实时轮尾汇总条;journal 落档同步 pump)
   | 'runmeta'
+  // 生成期工具入参进度帧(reactor 节流发射;write/edit 在途行数与目标路径):呈现面瞬态旁路——
+  // 不产转录条目(reducer no-op 不封段)、零 journal;GUI 流区进度行,tool-call 出牌即替换
+  | 'tool-args'
   // P5 等待队列变更帧(spec §12):队列任何变更广播全量列表(payload.items)——TUI/GUI 实时识别,
   // 退役快照轮询;不经 pump 主链(旁路帧:不喂转录内核/影子投影,防边界误闭合)
   | 'queue'
@@ -552,8 +558,17 @@ export interface ToolBackend {
   readonly name: string;
   exec(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>>;
   /** 后台执行（后台任务线）：提交即返回 pid；stdout/stderr 经 onData 增量回调，进程退出经 onExit 回调（exitCode 语义同 exec）。
-   *  平台形态（spawn/detached/进程组收割）只允许落 ProcessSandbox 本文件（CLAUDE.md §14） */
-  execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void }): Promise<Result<{ pid: number }>>;
+   *  input 在场即一次性 stdin 投递（write→end 收口，stdio[0] 换 pipe）；缺省行为零变化。
+   *  env 在场即合并注入子进程环境（外置 agent 条目 env 透传——多账号/多端点隔离；合并式不吞宿主环境）。
+   *  平台形态（spawn/detached/进程组收割）只允许落 ProcessSandbox 本文件（AGENTS.md §13） */
+  execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; input?: string; env?: Record<string, string> }): Promise<Result<{ pid: number }>>;
+  /** 交互执行（外部 agent acp 传输的执行底座）：stdio 三管道常开，返回 pid 与常开 stdin——ACP 等协议
+   *  对子进程多次往返写 stdin，execBackground 的一次性投递承载不了。收割复用 killBackground。
+   *  env 在场即合并注入子进程环境（外置 agent acp 条目 env 透传，cli 面同律——多账号/多端点隔离；
+   *  合并式不吞宿主环境）；缺席继承宿主环境。
+   *  可选成员——SshBackend 不实现（远程通道无本地交互管道形态），缺席即 acp 传输在 ssh root 报
+   *  NOT_SUPPORTED 的判据；平台形态收敛 ProcessSandbox 单文件（AGENTS.md §13） */
+  execInteractive?(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; env?: Record<string, string> }): Promise<Result<{ pid: number; stdin: NodeJS.WritableStream }>>;
   /** 按进程组/进程树终止后台任务（task_stop 单点后端） */
   killBackground?(pid: number): void;
   /** 读文件（异步化裁定见接口头注）：utf8 串；缺档/权限按实现抛原始错误（SshBackend 归一缺档

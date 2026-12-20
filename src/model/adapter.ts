@@ -39,6 +39,10 @@ export interface UsageHooks {
   onFirstDelta?: () => void;
   /** 思考增量（SSE reasoning_content / reasoning 键）；端点不回传则永不触发 */
   onReasoning?: (delta: string) => void;
+  /** 工具入参增量（生成期流式，write/edit 在途进度呈现用）：每批 tool_calls delta 拼装后回传
+   *  当前累积快照（index 升序；args=该分片已拼得的原始 JSON 串——未闭合属合法态，语义面仍以
+   *  轮终 ChatResult.toolCalls 为唯一权威）。仅流式路触发；节流在消费侧 */
+  onToolArgs?: (calls: Array<{ index: number; name?: string; args: string }>) => void;
 }
 
 export interface ModelAdapter {
@@ -361,6 +365,10 @@ export class OpenAIAdapter implements ModelAdapter {
                 if (tc.function?.name !== undefined) shard.name = tc.function.name;
                 if (tc.function?.arguments !== undefined) shard.args += tc.function.arguments;
                 shards.set(tc.index, shard);
+              }
+              if (toolShards.length > 0 && hooks?.onToolArgs !== undefined) {
+                // 生成期快照（串引用传递零拷贝；节流在消费侧）：index 升序全量分片
+                hooks.onToolArgs([...shards.entries()].sort((a, b) => a[0] - b[0]).map(([index, s]) => ({ index, ...(s.name !== undefined ? { name: s.name } : {}), args: s.args })));
               }
               if (choice?.finish_reason === 'tool_calls') finish = 'tool_calls';
               const cached = extractCacheTokens(ev);

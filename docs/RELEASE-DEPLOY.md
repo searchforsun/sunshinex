@@ -12,7 +12,7 @@
 | GUI e2e 单跑 | `pnpm --dir gui run test:e2e` | pretest 先构建 dist-gui；主仓 dist 须先在 |
 | 桌面壳 | `pnpm --filter sunshinex-shell run test`；冒烟 `pnpm shell:smoke` | 冒烟 = electron 真启动→加载→有序退，退出码判过 |
 | 真实模型 e2e | `node scripts/e2e-real.mjs` | 手动门（花真金 token）：真适配器/流式/工具链/安全链全链唯此能验；需 providers 条目 apiKey 已配密钥 |
-| 长任务基准集 | `node scripts/eval-run.mjs [--only <id>] [--variant <目录>:<标签>]… [--replicate <n>] [--dry-run]` | 手动门：6 固定任务量化完成率与干预次数，脚本验盘为权威判定；多臂消融协议见 `docs/REVIEW-PROTOCOL.md` |
+| 长任务基准集 | `node scripts/eval-run.mjs [--only <id>] [--variant <目录>:<标签>]… [--replicate <n>] [--dry-run]` | 手动门：6 固定任务量化完成率与干预次数，脚本验盘为权威判定；多臂消融协议见 `docs/REVIEW-PROTOCOL.md`；`SUNSHINEX_EVAL_CLI` env=测试缝（bench.test 假 CLI 驱动臂循环真执行路径，零真金——生产面不设走 dist 入口） |
 
 ## 联调（serve / GUI dev）
 

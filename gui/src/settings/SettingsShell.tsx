@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, Settings, SlidersHorizontal, Cpu, Radio, Database, Keyboard,
   Gauge, Brain, BookOpen, ScrollText, Terminal, Sparkles, Plug, Puzzle,
-  Bot, Users, ShieldCheck, Braces, Server, MessageSquareText, Mic,
+  Bot, BotMessageSquare, Users, ShieldCheck, Braces, Server, MessageSquareText, Mic,
 } from 'lucide-react';
 import { t } from '../i18n';
 import { chatMaxFor, THREAD_FILL_MAX_PX } from '../thread-width';
@@ -19,6 +19,8 @@ import { PluginsPane } from './PluginsPane';
 import type { PluginsPaneConn } from './PluginsPane';
 import { AgentsPane } from './AgentsPane';
 import type { AgentsPaneConn } from './AgentsPane';
+import { ExternalAgentsPane } from './ExternalAgentsPane';
+import type { ExternalAgentsPaneConn } from './ExternalAgentsPane';
 import { GlobalRulesPane } from './GlobalRulesPane';
 import type { GlobalRulesPaneConn } from './GlobalRulesPane';
 import { PromptsPane } from './PromptsPane';
@@ -102,7 +104,7 @@ import type { SettingsCreatePane } from './create-in-chat';
  *  TeamsPaneConn(teams 三端点:teamsView/putTeamOp/teamBody——成员多选数据源复用
  *  AgentsPaneConn.agentsView)。 remote-workspace-ssh T13 并入 RemoteHostsPaneConn
  *  (remote 主机 CRUD+test 五方法,channels 并集先例同款——T11 Connection 已落,结构满足零新造) */
-export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, VoicePaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, PromptsPaneConn, ConfigChangedSource, RemoteHostsPaneConn, Omit<RawPaneConn, 'settings'> {
+export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, VoicePaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, ExternalAgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, PromptsPaneConn, ConfigChangedSource, RemoteHostsPaneConn, Omit<RawPaneConn, 'settings'> {
   /** GET /workspaces:工作区注册表扫描(T2;行含 slug+root——root 缺档历史行不可选) */
   workspaces(): Promise<WorkspaceRow[]>;
   /** GET/POST /cache(存储页):缓存清点与受控清理 */
@@ -137,6 +139,7 @@ const NAV_ICONS: Record<string, typeof SlidersHorizontal> = {
   mcp: Plug,
   plugins: Puzzle,
   agents: Bot,
+  'external-agents': BotMessageSquare,
   teams: Users,
   permissions: ShieldCheck,
   raw: Braces,
@@ -320,6 +323,10 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         return <PluginsPane key="plugins" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.plugins} />;
       case 'agents':
         return <AgentsPane key="agents" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.agents} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('agents') : undefined} />;
+      case 'external-agents':
+        // 外置智能体(external-agents Task 12,spec §6):页面即全局——externalAgents 恒全局档,
+        // providers/voice 即全局先例,不下发 root/scope;refreshTick.settings=op 写内 notify 帧
+        return <ExternalAgentsPane key="external-agents" conn={conn} refreshTick={refreshTick.settings} />;
       case 'global-rules':
         // 全局规范:全局 AGENTS.md 编辑器——仅全局作用域,无 root/下拉
         return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick['agents-doc']} />;

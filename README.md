@@ -12,7 +12,7 @@
 
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.9-339933?logo=nodedotjs&logoColor=white)](docs/PLATFORM.md)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/PLATFORM.md)
-[![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.1.0)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](AGENTS.md)
 [![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](AGENTS.md)
 
@@ -57,6 +57,7 @@
 | **定时任务** | 到点自动派发；「每隔 N」周期；自然语言创建 |
 | **IM 通道** | 飞书 / Telegram 机器人双向收发与远程命令 |
 | **多 Agent 编排** | 任务板 + 审批门 + 长驻 teammate；崩溃可恢复 |
+| **外置智能体** | 任务整派外部 coding CLI/ACP agent（Codex、Claude Code、OpenCode 等七家预置）；续跑与安装探测 |
 | **长任务可靠** | 验收修正环 + 消息排队 + resume / rewind / fork；Worktree 隔离 |
 | **生产级安全** | 权限三档 + 审批三态 + Landlock；隧道鉴权；SSH 指纹钉扎 |
 | **记忆与知识库** | 三级记忆 + 学习技能沉淀 + 向量检索 + 联网工具 |
@@ -89,7 +90,7 @@ graph LR
 
 ```bash
 # ① GitHub Release 直装（推荐）
-npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.0/sunshinex-agent-1.0.0.tgz
+npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.1.0/sunshinex-agent-1.1.0.tgz
 
 # ② npm registry
 npm install -g sunshinex-agent
@@ -144,7 +145,7 @@ sunshinex --mode=acceptEdits   # 权限模式（read-only / acceptEdits / full-a
 | `docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md` | 手机远程访问·自定义域名（Cloudflare 命名隧道）永久链接配置 |
 | `docs/RELEASE-DEPLOY.md` | 测试分层 · 联调 · 桌面端部署与重装 · 发版链 |
 | `docs/DEPS-LEDGER.md` | 依赖台账（收敛边界与回退预案） |
-| `docs/GUI-STYLE.md` | 交互面构建规范 · 组件选型登记 · GUI 风格铁律九条 |
+| `docs/GUI-STYLE.md` | 交互面构建规范 · 组件选型登记 · GUI 风格铁律十条 |
 | `docs/REPO-MAP.md` | 仓库目录地图（全树逐目录职责） |
 | `docs/VERIFY-GUI.md` | GUI 验证手册（gui-verify CLI + 功能地图） |
 | `docs/REVIEW-PROTOCOL.md` | 对抗评审与盲测消融双协议（对抗评审四要件 · 盲测预注册与 promote/trim/reject） |

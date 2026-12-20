@@ -385,6 +385,7 @@ export function handleSessionTasks(io: SessionHandlerIo, res: http.ServerRespons
     kind: t2.kind,
     label: t2.label,
     ...(t2.title !== undefined ? { title: t2.title } : {}),
+    ...(t2.externalAgent !== undefined ? { externalAgent: t2.externalAgent } : {}),
     status: t2.status,
     ...(t2.stopReason !== undefined ? { stopReason: t2.stopReason } : {}), // 取消类型
     startedAt: t2.startedAt,
@@ -590,6 +591,7 @@ export function handleSessionModelGet(io: SessionHandlerIo, res: http.ServerResp
   io.send(res, 200, {
     current: sw.currentId() ?? (envDefault !== '' ? envDefault : undefined),
     choices: sw.choices().map((c) => ({ id: c.id, model: c.model, ...(c.displayName !== undefined ? { displayName: c.displayName } : {}), baseUrl: c.baseUrl, effort: c.reasoningEffort, contextWindow: c.contextWindow, supportsImages: c.supportsImages })),
+    ...(session.effort !== undefined ? { effort: session.effort } : {}),
   });
 }
 

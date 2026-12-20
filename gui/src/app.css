@@ -508,7 +508,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 .sx-tree-row.sx-tree-ignored .sx-tree-crumb-dir, .sx-tree-row.sx-tree-ignored .sx-tree-crumb-sep { color: var(--fg-tertiary); }
 /* 高级 raw 编辑告警条(2026-12-01 用户裁定「线框报错去掉边框线」:warn 边退役,纯色文字) */.sx-raw-warnings { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: var(--radius-md); color: var(--warn); font-size: calc(14px * var(--fz)); }.sx-raw-warnings p { margin: 0; }
 /* 退役 Home 遗留行(ProjectMenu 组列表/装配占位/模态内错误行暗色化);.no-sessions 单一定义
-   在侧栏归档区段(2026-10-22 裁定缩进 x=34 与「显示更多」对齐) */.home-loading, .home-empty, .sessions-loading { list-style: none; padding: 4px 12px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.home-error { list-style: none; padding: 4px 12px; color: var(--err); font-size: calc(14px * var(--fz)); }.modal-body .home-error { padding: 0; margin: 8px 0 0; }
+   在侧栏归档区段(2026-10-22 裁定缩进 x=34 与「显示更多」对齐) */.home-loading, .sessions-loading { list-style: none; padding: 4px 12px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.home-error { list-style: none; padding: 4px 12px; color: var(--err); font-size: calc(14px * var(--fz)); }.modal-body .home-error { padding: 0; margin: 8px 0 0; }
 
 /* ===== G8f 可读性与层次(用户对标第二轮):命名/侧栏排版/欢迎态/设置卡式化 ===== */
 
@@ -566,13 +566,14 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   border-color: var(--border-strong);
 }
 
-/* G14.115 RECENTS 尾行分页控件(显示更多/收起):列表行同款弱化字,hover 反白 */.recent-more {
+/* G14.115 RECENTS 尾行分页控件(显示更多/收起):列表行同款弱化字,hover 反白;左缘与「暂无群组/暂无项目」同列(x=38) */
+.recent-more {
   list-style: none;
-  margin: 2px 10px 4px 14px;
-  padding: 5px 6px;
-  color: var(--fg-secondary);
+  margin: 2px 0 4px 0;
+  padding: 5px 6px 5px 34px;
+  color: var(--fg-tertiary);
   font-size: calc(14px * var(--fz));
-  text-align: center;
+  text-align: left;
   border-radius: var(--radius-sm);
   cursor: pointer;
   user-select: none;
@@ -1720,6 +1721,10 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    不再随 pre 滚走露出方形裁切边;滚动条(全局 8px 细条)收在圆角框内 */
 .thinking-scroll { max-height: 320px; overflow-y: auto; margin-top: 4px; background: var(--surface-code); border-radius: var(--radius-md); }.thinking-scroll .thinking-detail { margin: 0; background: transparent; border-radius: 0; }
 /* 系统行图标(§4):图标前置列+md 体;末元素 margin 收口随之内移一层 */.entry-md.has-icon { display: flex; align-items: flex-start; gap: 6px; }.entry-icon { flex: none; margin-top: 2px; color: var(--fg-tertiary); }.entry-md-body { min-width: 0; flex: 1; }.entry-md-body > :last-child { margin-bottom: 0; }.entry > .entry-md:last-child > .entry-md-body > :last-child { margin-bottom: 0; }
+/* 流式在途尾块同口径收口:正文末块在 .entry-stream-tail-md 包裹层内,上面的直子形式够不到
+   ——段距(--f-para-gap 16px)幽灵悬在正文与后续思考/工具/进度行之间,运行态行距被加高,
+   封口(包裹层卸下)即上跳;尾内末元素同值归零,流式态与封口态参考底一致 */
+.entry-stream-tail-md > :last-child { margin-bottom: 0; }
 
 /* 代码块卡(§5.2):禁折行横滚+头部栏;复制钮 hover 浮现。外距 16 上下(2026-11-04 用户裁定:
 块底与后续内容贴太近分不清归属——块级卡与 .table-wrap 同档 16px) */.code-block { margin: 16px 0; background: var(--surface-code); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; }.code-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 6px 0 12px; }.code-lang { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg-icon); }.code-head .sx-tip { opacity: 0; transition: opacity var(--dur-basic) var(--ease-enter); }.code-block:hover .code-head .sx-tip, .code-head .sx-tip:focus-visible { opacity: 1; }.code-block pre { margin: 0; padding: 12px 14px; background: transparent; border: none; border-radius: 0; overflow-x: auto; }.code-block pre code { display: block; font: var(--f-code, 12.5px)/1.7 var(--font-mono); white-space: pre; overflow-wrap: normal; background: transparent; border-radius: 0; padding: 0; } /* G14.213 显式复位:嵌入面(.files-md 等)行内 code 规则不得渗入块代码——底色恒由本卡承担 */
@@ -2046,10 +2051,17 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .chat-unit:has(.entry-tool) + .chat-unit .entry-assistant .entry-md-body > :first-child,
 .chat-unit:has(.seg-collapse) + .chat-unit .entry-assistant .entry-md-body > :first-child { margin-top: 0; }
 /* 正文后接工具/思考/折叠段:下边距收口(跨块)。注意 :has 不可嵌套(:has(+ .chat-unit:has(...))
-   是非法选择器,浏览器整条忽略)——改用相对选择器 + .chat-unit > .entry-xxx(主题仍是下一块内的行) */
-.chat-unit:has(> .entry-assistant):has(+ .chat-unit > .entry-tool) > .entry-assistant,
-.chat-unit:has(> .entry-assistant):has(+ .chat-unit > .entry-thinking) > .entry-assistant,
+   是非法选择器,浏览器整条忽略)——执行段壳(.seg-collapse)是块直子,工具/思考行恒在壳内,
+   单个壳变体即覆盖全部执行段形态 */
 .chat-unit:has(> .entry-assistant):has(+ .chat-unit > .seg-collapse) > .entry-assistant { padding-bottom: 0; }
+/* 流尾状态行(影子行/转圈行)在位期间预收口:两行是 .chat 直子而非块,上面的块命中要等出牌
+   才首奏——4px 收口留到出牌帧发生,正文本体上跳=「正在写入→写入闪一下」;状态行在位即同值
+   收口,出牌前后参考底一致,原地接棒零移。虚拟窗尾 spacer 隔在末块与状态行之间,直子命中形式
+   够不到(2026-12-19 探针实证影子期 pb 恒 4px)——~ 跨 spacer 变体补齐,直子形式留给非虚拟态 */
+.chat-unit:has(> .entry-assistant):has(+ .write-progress-row) > .entry-assistant,
+.chat-unit:has(> .entry-assistant):has(+ .run-live-line) > .entry-assistant,
+.chat-unit:has(> .entry-assistant):has(+ .chat-spacer ~ .write-progress-row) > .entry-assistant,
+.chat-unit:has(> .entry-assistant):has(+ .chat-spacer ~ .run-live-line) > .entry-assistant { padding-bottom: 0; }
 
 /* G14.216b 段后正文首元素收口:标题 md 首行自带 12px 顶 margin 叠加段距,思考/工具行→正文
    视觉断裂(截图实测 ~24px)——首元素顶边距归零+段后 padding-top 收口,恢复 8px 行距意图;
@@ -2295,6 +2307,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   color: var(--fg-tertiary); font-size: calc(14px * var(--fz));
   font-variant-numeric: tabular-nums;
 }
+/* 生成期影子工具行:同吃 .chat 8px flex gap(margin 0)——真实行=出牌新块的首行,块顶=行盒顶,
+   距上一块底同为 8px;正文底由上方流尾预收口钉住,影子行顶=出牌后行顶,零跳变
+   (旧 -2px 补偿基于「条目 pb 4」的错误模型,2026-12-19 实测 pb=0 退役) */
 
 /* 左菜单拖宽把手同右栏款(G14.50 起):8px 命中区,高亮 2px 细线 */.sx-menu-resizer { position: relative; background: transparent; }.sx-menu-resizer::before { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; }.sx-menu-resizer:hover::before, .sx-menu-resizer.active::before { background: color-mix(in srgb, var(--fg) 40%, transparent); }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: transparent; }
 
@@ -2865,12 +2880,12 @@ input.sx-setting-input { width: 100%; }
 .sx-toast-warn { color: var(--warn); }
 .sx-toast-warn.sx-toast { border-color: color-mix(in srgb, var(--warn) 35%, var(--border)); }
 .sx-dd-opt {
-  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 8px;
   padding: 6px 10px; border-radius: var(--radius-sm); text-align: left;
   color: var(--fg); font-size: calc(14px * var(--fz));
 }
 .sx-dd-opt:hover, .sx-dd-opt.active { background: color-mix(in srgb, var(--fg) 8%, transparent); }
-.sx-dd-opt-check { flex: none; color: var(--accent); font-size: calc(14px * var(--fz)); }
+.sx-dd-opt-check { flex: none; margin-left: auto; color: var(--accent); font-size: calc(14px * var(--fz)); }
 .sx-combo-pop { max-height: 220px; }
 /* MultiSelect 勾选框(2026-11-22 聊天命令多选):几何方框构造,勾选 accent 面白勾,未选描边空盒 */
 .sx-dd-multi-box { flex: none; width: 14px; height: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; }
@@ -6415,3 +6430,92 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 纵向假条(2026-12-15 用户实测):CSS zoom 域下 monaco 滚动条可见性失同步,短内容仍画满高条——
    弹窗面(内容短/滚轮能力不受 bar 显示影响)整杆隐藏;RawPane 长内容保留真条 */
 .sx-editor-modal-fields .sx-json-editor-host .scrollbar.vertical { display: none !important; }
+
+/* ===== 外置智能体设置页(external-agents Task 12;2026-12-19 截图评审七改):一行一 agent 横卡 + 快速添加行(令牌全沿用,零新色值——R5) ===== */
+/* 外置智能体横卡(自建 li,VoicePane 同款):logo 列固定宽 + 中列两行(名·id/详情内联) + 右侧动作簇+开关 */
+.sx-ext .sx-rc { flex-direction: row; align-items: center; gap: 12px; }
+.sx-ext .sx-rc-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
+/* 中列两行:行1 名·id;行2 详情内联(description 一句+probe 状态点+核心命令,单行收缩供省略生效)。
+   类名自持(无 .sx-ext 前缀)——智能体页自定义卡同构复用同两行骨架 */
+.sx-ext-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-ext-line1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sx-ext-line2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sx-ext-line2 .sx-chip, .sx-ext-line2 .sx-shadow-tag { flex: none; }
+.sx-ext-line2 .sx-agent-desc { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 行1 名+描述（无 id/·，过窄描述折行）；行2 状态点+核心命令（过窄命令折行，不截断） */
+.sx-ext .sx-ext-line1 { flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.sx-ext .sx-ext-line1 .sx-rc-title { flex: none; }
+.sx-ext .sx-ext-line1 .sx-ext-desc { flex: 1 1 8em; min-width: 0; color: var(--fg-secondary); white-space: normal; overflow-wrap: anywhere; }
+.sx-ext .sx-ext-cmdline { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; }
+.sx-ext .sx-ext-cmdline .sx-api-dot { margin-top: 0.45em; }
+.sx-ext .sx-ext-cmd { font-family: var(--font-mono); color: var(--fg-secondary); white-space: normal; overflow-wrap: anywhere; flex: 1; min-width: 0; }
+.sx-ext .sx-ext-line2 .sx-error-banner { margin: 0; }
+/* 右侧动作簇(Test/Edit/Delete 图标)+enabled 开关置卡头最右(VoicePane 同款 sx-rc-head-acts 令牌) */
+.sx-ext .sx-rc-head-acts { margin-left: auto; flex: none; }
+/* 原厂 logo:40px 盒,官方 glyph fill=currentColor 随主题换色(缺省暗色下黑 glyph 不可见——img 隔离文档不吃宿主 color,故 ?raw 内联) */
+.sx-ext-logo { display: inline-flex; flex: none; color: inherit; }
+.sx-ext-logo svg { width: 40px; height: 40px; display: block; }
+/* 行内产品标（子智能体/团队成员/芯片/气泡）：槽尺寸由 style width/height 给定 */
+.sx-ext-logo.sx-ext-logo-inline { display: inline-flex; flex: none; vertical-align: -0.15em; }
+.sx-ext-logo.sx-ext-logo-inline svg { width: 100%; height: 100%; display: block; }
+.sx-ext .sx-rc-icon .sx-ext-logo svg { width: 40px; height: 40px; }
+/* 探测状态点:项目 api-dot 规范(6px,语音卡同款几何)——ok=绿/auth_required=黄/其余=红(仅 sx-ext 域扩展色) */
+.sx-ext .sx-api-dot.warn { background: var(--warn); }
+.sx-ext .sx-api-dot.err { background: var(--err); }
+/* 快速添加行:七家预置 logo 一字排开点一下即建 + Custom 入口(空态与列表顶部同位) */
+.sx-ext-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sx-ext-add-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 40px; height: 40px; padding: 0; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); cursor: pointer; }
+.sx-ext-add-btn:hover:not(:disabled) { border-color: var(--border-strong); }
+.sx-ext-add-btn:disabled { opacity: 0.5; cursor: default; }
+.sx-ext-add-btn .sx-ext-logo svg { width: 24px; height: 24px; }
+/* 智能体页自定义卡(2026-12-19 五改,外置智能体横卡同构):横排——logo 28px 槽 + 中列两行
+   (行1 id·名·来源徽标;行2 属性 chips+描述内联,零「详情」折叠) + 右侧动作图标簇(Edit/Delete)+开关置最右;
+   被项目遮蔽卡灰显(原 .sx-agent-card.shadowed 随 ResourceCard 卡退役,灰显语义迁 .sx-rc 通用行) */
+.sx-rc.shadowed { opacity: 0.5; }
+.sx-rc.sx-rc-row { flex-direction: row; align-items: center; gap: 12px; }
+.sx-agent-row-icon { width: 28px; height: 28px; flex: none; display: grid; place-items: center; color: var(--fg-secondary); }
+.sx-agent-row-icon .sx-ext-logo svg { width: 28px; height: 28px; }
+.sx-agent-row-icon svg { width: 28px; height: 28px; display: block; }
+/* 团队成员选择卡头图标(外置条目=产品 logo/其余=Bot,16px 随卡名行) */
+.sx-agent-card-logo { display: inline-flex; flex: none; align-items: center; align-self: center; color: inherit; }
+.sx-agent-card-logo svg { width: 16px; height: 16px; display: block; }
+/* 子智能体页签外置产品图标(替换类型 Bot,16px 同槽;fill=currentColor 随页签色) */
+.sx-tab-logo { display: inline-flex; flex: none; align-items: center; color: inherit; }
+.sx-tab-logo svg { width: 16px; height: 16px; display: block; }
+/* 子智能体转录页外置品牌行(转录开头 logo+产品名,内置 fork 零渲染;G14.202 页头退役裁定不回退——仅外置补一行) */
+/* 外置轮首品牌行：与主对话 sealed run 行同款(14px/secondary/padding/border-bottom)，
+   仅多产品前缀；整行可点折叠，chevron hover 才显（主对话 .entry-run.sealed .run-chev 同款） */
+.sx-agent-ext-brand { display: flex; align-items: center; gap: 6px; padding: 2px 8px 6px; border-bottom: 1px solid var(--border); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+.sx-agent-ext-brand.sx-agent-ext-brand-round { margin-bottom: 2px; }
+button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border-left: 0; border-right: 0; font-family: inherit; text-align: left; }
+.sx-agent-ext-brand-toggle { cursor: pointer; }
+.sx-agent-ext-brand-toggle:hover { color: var(--fg-secondary); }
+.sx-agent-ext-brand-logo { display: inline-flex; flex: none; align-items: center; color: inherit; }
+.sx-agent-ext-brand-logo svg { width: 14px; height: 14px; display: block; }
+.sx-agent-ext-brand-status { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sx-agent-ext-brand-chev { display: inline-flex; align-items: center; opacity: 0; color: var(--fg-icon); transition: opacity var(--dur-basic) var(--ease-enter); }
+.sx-agent-ext-brand-toggle:hover .sx-agent-ext-brand-chev,
+.sx-agent-ext-brand-toggle:focus-visible .sx-agent-ext-brand-chev { opacity: 1; }
+.sx-ext-add-custom { width: auto; padding: 0 10px; }
+/* env 键值行(值掩码 SecretInput;移除钮同族 sx-iconbtn):键/值两输入框等宽(1fr 1fr,2026-12-19 用户裁定) */
+.sx-ext-env-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 6px; width: 100%; }
+.sx-ext-env-row > * { min-width: 0; }
+.sx-ext-env-row .sx-setting-input { width: 100%; }
+/* 预设智能体行(2026-12-19 三改):整行横排——内容左列(名/描述)+右列 acts(模型/强度选择器+开关同行居中);
+   选择器钉宽 200px(窄行允许收缩,触发钮下限 180px)防宽控件挤压;开关左距 12px(截图黏连修复) */
+.sx-agent-builtin { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px; }
+.sx-agent-builtin .sx-agent-builtin-main { flex: 1 1 260px; min-width: 0; }
+/* 预设卡行1=名+描述（无 role id）；窄宽描述折行 */
+.sx-agent-builtin .sx-agent-builtin-head { flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.sx-agent-builtin .sx-agent-builtin-head .sx-agent-name { flex: none; }
+.sx-agent-builtin .sx-agent-builtin-head .sx-agent-desc { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+.sx-agent-builtin-acts { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; }
+.sx-agent-builtin-acts .sx-setting-model-picker { width: 200px; min-width: 0; }
+.sx-agent-builtin-acts .sx-setting-model-trigger { min-width: 180px; max-width: 100%; }
+.sx-agent-builtin-acts .sx-switch { margin-left: 12px; }
+/* Select 行首品牌标记+两行选项(名称/描述)——外置智能体执行器下拉 {图标}{名称}{描述} 形态(通用扩展,缺席行零变化) */
+.sx-dd-opt-leading { display: inline-flex; flex: none; color: inherit; align-items: center; }
+.sx-dd-opt-leading svg { width: 16px; height: 16px; display: block; }
+.sx-dd-trigger .sx-dd-opt-leading svg { width: 14px; height: 14px; }
+.sx-dd-opt-body { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.sx-dd-opt-desc { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

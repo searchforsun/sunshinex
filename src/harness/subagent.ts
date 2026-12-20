@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { AgentRole, ModelTier, OutputStyle, ReasoningEffort, SessionEvent, SessionKind, SubagentSpawnInput } from '../types';
 import { parseEffort } from '../config/effort';
+import { EXTERNAL_AGENT_DEFAULT_DEADLINE_MS } from '../config/termination-config';
 import { Result, ok, fail } from '../result';
 import { Reactor, StepRecord } from './reactor';
 import { CodedToolError, RegisteredTool, ToolRegistry, jsonAbsent } from './tools';
@@ -31,6 +32,9 @@ import { makeTaskWaitTool } from './tools/task-wait';
 import { makeAskQuestionTool } from './tools/builtin';
 import type { ModelAdapter, ModelRouter } from '../model/adapter';
 import type { AskUserSeam } from '../types';
+import type { ExternalAgentSpec } from '../config/external-agents';
+import type { ExternalAgentRunner } from './external-agents/runner';
+import { unknownExternalAgentMessage } from './external-agents/runner';
 
 export { ROLE_PRESETS, parseAgentFrontmatter, listAgentDefs };
 
@@ -60,9 +64,18 @@ interface AgentDef {
   memory?: boolean;
   /** 隔离声明（规格 2026-09-23-subagent-worktree-isolation D2）：frontmatter `isolation: worktree`；缺省无 */
   isolation?: 'worktree';
-  /** 执行体路由声明（P2 spec §5）：frontmatter `executor: internal-team | external-cli`——internal-team =
-   *  spawn 该角色时建长驻 teammate 而非 fork；缺省（含内建预设）undefined = 普通 fork */
-  executor?: 'internal-team' | 'external-cli';
+  /** 执行体路由声明（2026-12-19 语义重定义）：`external:<id>` = 该角色派发路由到外置智能体
+   *  （id = externalAgents 条目 id）；缺省（含内建预设）
+   *  undefined = 内置 fork */
+  executor?: string;
+  /** `executor: external:<id>` 的 id 提取单点（spawn 路由消费——指令 roleLine 作前置简报首行，§4.3） */
+  externalAgent?: string;
+  /** 角色专属模型覆写（model id，2026-12-19 用户裁定「预设智能体选模型」）：派发该角色时子 Reactor
+   *  用此模型（优先于 SUNSHINEX_SUBAGENT_MODEL 与父跟随）；缺省=既有链 */
+  model?: string;
+  /** 角色专属思考强度覆写（七档闭集，解析面已归一）：派发该角色时子 Reactor 用此档
+   *  （优先于 SUNSHINEX_SUBAGENT_REASONING_EFFORT 与父跟随）；缺省=既有链 */
+  effort?: string;
 }
 
 /** 注册表：四角色内建注册 + agents/{id}/agent.md 装配期一次性加载（fail-fast，运行期零增删）。
@@ -70,6 +83,10 @@ interface AgentDef {
 export class AgentRegistry {
   private defs = new Map<string, AgentDef>();
   private builtins = new Map<string, { name: string; framing: string }>();
+  /** 内建角色显式停用 tombstone（D136）：同名 agent.md `enabled:false` = 删内建兜底——
+   *  「停用不遮蔽低层同 id」语义保留：tombstone 仅在 defs 无同 id 时生效（低层 enabled 条目
+   *  照常入 defs 遮蔽内建，停用层不拦） */
+  private disabledBuiltins = new Set<string>();
 
   registerBuiltins(): void {
     for (const role of Object.keys(ROLE_PRESETS) as AgentRole[]) {
@@ -102,37 +119,36 @@ export class AgentRegistry {
       if (!fs.existsSync(file)) continue;
       const md = fs.readFileSync(file, 'utf8');
       const meta = parseAgentFrontmatter(md);
-      if (!meta.enabled) continue; // enabled:false 装配期剔除（静默——用户停用是选择非错误）
-      this.defs.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}) });
+      if (!meta.enabled) {
+        // enabled:false 装配期剔除（静默——用户停用是选择非错误）：内建角色记 tombstone 删兜底
+        //（D136 停用语义兑现），非内建条目直接剔除；剔除先于遮蔽——停用条目不写 defs，
+        // 低层（更早装载层）enabled 同 id 照常入册生效
+        if (entry.name in ROLE_PRESETS) this.disabledBuiltins.add(entry.name);
+        continue;
+      }
+      this.defs.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}), ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}), ...(meta.model !== undefined ? { model: meta.model } : {}), ...(meta.effort !== undefined ? { effort: meta.effort } : {}) });
     }
   }
 
   resolve(id: string): AgentDef {
     // B-P1 批二遮蔽化（spec §5.5）：目录注册（global→project 就近）先于内建兜底——同名 agent.md
-    // 覆盖预设角色；两者皆无 → throw（fail-fast 语义零变）
+    // 覆盖预设角色；tombstone（D136）拦停用内建的兜底回退；两者皆无 → throw（fail-fast 语义零变）
     const def = this.defs.get(id);
     if (def) {
       return def;
     }
     const b = this.builtins.get(id);
-    if (b) {
+    if (b && !this.disabledBuiltins.has(id)) {
       return { id, name: b.name, description: b.framing, framing: b.framing };
     }
     throw new Error(`Subagent not found: ${id}`);
   }
 
   has(id: string): boolean {
-    return this.builtins.has(id) || this.defs.has(id);
+    return (this.builtins.has(id) && !this.disabledBuiltins.has(id)) || this.defs.has(id);
   }
 }
 
-/** 可选点入参归一单点：两病同收——①模型按 schema「null」描述把字面量当字符串传（agent_id:"null" 等），
- *  ②严格守约端点按 enum:['worktree',null] 必发真 JSON null（schema 约定 null=缺席标记非值）；
- *  一并归一回键缺席语义——防 "null" 走注册表查询报 not found、防真 null 过校验报
- *  "Unknown isolation: null" 被观察行原样回流成同参重试死循环。
- *  幂等多层防御（C6）：registry 剥真 JSON null（tools.ts stripNullInputArgs，第一道）→ 本函数归一字符串/null
- *  字面量（第二道）→ 执行入口（validateSpawnInput / runSubagent / spawnBackground）再各归一一次，纯为防御性
- *  幂等（任一层漏过不致坏）——权威层在本函数，重复归一非漂移 */
 /** 名称必传错误文案单点（2026-12-17 用户裁定「内部调用也要加上姓名 required…都要加上 name/label，
  *  当前不用做兼容适配」）：label 缺席/空白即 INVALID_ARG，不回退 agent_id 与缺省名 */
 export const LABEL_REQUIRED_MSG =
@@ -146,6 +162,13 @@ export function requireSpawnLabel(label: unknown): string {
   return label;
 }
 
+/** 可选点入参归一单点：两病同收——①模型按 schema「null」描述把字面量当字符串传（agent_id:"null" 等），
+ *  ②严格守约端点按 enum:['worktree',null] 必发真 JSON null（schema 约定 null=缺席标记非值）；
+ *  一并归一回键缺席语义——防 "null" 走注册表查询报 not found、防真 null 过校验报
+ *  "Unknown isolation: null" 被观察行原样回流成同参重试死循环。
+ *  幂等多层防御（C6）：registry 剥真 JSON null（tools.ts stripNullInputArgs，第一道）→ 本函数归一字符串/null
+ *  字面量（第二道）→ 执行入口（validateSpawnInput / runSubagent / spawnBackground）再各归一一次，纯为防御性
+ *  幂等（任一层漏过不致坏）——权威层在本函数，重复归一非漂移 */
 export function normalizeSpawnInput(input: SubagentSpawnInput): SubagentSpawnInput {
   const rawLabel: unknown = input.label;
   return {
@@ -155,6 +178,7 @@ export function normalizeSpawnInput(input: SubagentSpawnInput): SubagentSpawnInp
     label: typeof rawLabel === 'string' && !jsonAbsent(rawLabel) ? rawLabel : '',
     isolation: input.isolation !== undefined && jsonAbsent(input.isolation) ? undefined : input.isolation,
     resume: input.resume !== undefined && jsonAbsent(input.resume) ? undefined : input.resume,
+    external: input.external !== undefined && jsonAbsent(input.external) ? undefined : input.external,
   };
 }
 
@@ -175,9 +199,7 @@ export function resolveSpawnSpec(
   if (!input.agent_id && !input.prompt && !opts?.taskLine) {
     throw new Error('agent_id and prompt are both missing');
   }
-  if (typeof input.label !== 'string' || input.label.trim() === '') {
-    throw new Error(LABEL_REQUIRED_MSG);
-  }
+  const label = requireSpawnLabel(input.label);
   const roleLine = input.agent_id
     ? (() => {
         const def = registry.resolve(input.agent_id!);
@@ -188,7 +210,7 @@ export function resolveSpawnSpec(
     opts?.taskLine ??
     input.prompt ??
     'Continue the current task per your role framing.';
-  return { roleLine, taskLine, label: input.label };
+  return { roleLine, taskLine, label };
 }
 
 /* ---------- 执行半边 ---------- */
@@ -263,6 +285,8 @@ interface SubagentRunnerDeps {
   /** 子智能体模型覆写解析（settings.subagentModel → 已构建适配器；daemon/TUI 由 ModelSwitcher.adapterFor 注入）。
    *  缺席/未知 id = 回退主对话模型（默认跟随主对话） */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
+  /** 外置智能体执行单元（external 分流用）：缺席 = external 入参按 unknown 拒（未接线装配确定降级） */
+  externalRunner?: ExternalAgentRunner;
 }
 
 /** 子智能体生命周期唯一权威：spawn 工具与 graph 节点都是薄入口，只传参不拼装（防两处拼装漂移）。
@@ -327,14 +351,17 @@ export class SubagentRunner {
   }
 
   /** 子智能体运行面解析：模型（settings.subagentModel 覆写 > 父对话模型）与思考强度
-   *  （settings.subagentReasoningEffort 覆写 > 父对话显式强度 > 父模型缺省档）——缺省跟随主对话 */
-  private resolveChildRuntime(parent?: { model?: ModelAdapter; effort?: ReasoningEffort }): { model: ModelAdapter; router?: ModelRouter; effort?: ReasoningEffort } {
-    const configuredModel = (process.env.SUNSHINEX_SUBAGENT_MODEL ?? '').trim();
+   *  （角色 agent.md effort 覆写 > settings.subagentReasoningEffort 覆写 > 父对话显式强度 > 父模型缺省档）
+   *  ——缺省跟随主对话 */
+  private resolveChildRuntime(parent?: { model?: ModelAdapter; effort?: ReasoningEffort }, agentModel?: string, agentEffort?: string): { model: ModelAdapter; router?: ModelRouter; effort?: ReasoningEffort } {
+    // 模型优先级（2026-12-19 用户裁定「预设智能体选模型」）：角色 agent.md model > SUNSHINEX_SUBAGENT_MODEL > 父跟随
+    const configuredModel = agentModel ?? (process.env.SUNSHINEX_SUBAGENT_MODEL ?? '').trim();
     const override = configuredModel !== '' ? this.deps.resolveSubagentModel?.(configuredModel) : undefined;
     const parentModel = parent?.model ?? this.deps.model;
     const router = override === undefined ? this.deps.router : undefined;
+    // 强度优先级（effort 链，2026-12-19 用户裁定）：角色 agent.md effort > SUNSHINEX_SUBAGENT_REASONING_EFFORT > 父对话显式强度 > 父模型缺省档
     const configuredEffort = parseEffort(process.env.SUNSHINEX_SUBAGENT_REASONING_EFFORT);
-    const effort = configuredEffort ?? parent?.effort ?? parentModel.resolveEffort?.();
+    const effort = parseEffort(agentEffort) ?? configuredEffort ?? parent?.effort ?? parentModel.resolveEffort?.();
     return {
       model: override ?? parentModel,
       ...(router !== undefined ? { router } : {}),
@@ -387,6 +414,18 @@ export class SubagentRunner {
     return this.rootProvider?.() ?? this.deps.root ?? null;
   }
 
+  /** 隔离意图判定单点（fork 块与外置分流共用，防两处谓词漂移；D2 双通道：入参优先于 agent.md frontmatter 声明）。
+   *  registry 解析 throw（未知名）吞为 false——声明面缺失按无隔离（D3 同族静默） */
+  private wantsIsolation(input: SubagentSpawnInput): boolean {
+    if (input.isolation === 'worktree') return true;
+    if (input.agent_id === undefined) return false;
+    try {
+      return this.agents.resolve(input.agent_id)?.isolation === 'worktree';
+    } catch {
+      return false;
+    }
+  }
+
   /** 隔离树收口单点（规格 D4）：干净树自动删（含分支，零链行）；有改动/登记缺失 → 保留 + 路径提示（结论/补丁行前注）；
    * 收口失败逐项容忍，尽力而为 */
   private settleSubagentTree(iso?: { name: string; tree: string }): string | undefined {
@@ -433,13 +472,17 @@ export class SubagentRunner {
   }
 
   /** spawn 输入面校验（fail-fast，禁静默）：双缺 INVALID_ARG、tools 未知名 INVALID_ARG（T2 起两段式开通，background 分支放行）。
+   *  external 分支（spec §5）：+resume 合法（2026-12-19 用户裁定，§4.6/§5.7——三态校验薄委托
+   *  externalRunner.validateResume：在飞 INVALID_STATE / 未登记 INVALID_ARG 带键清单 / 条目无 resumeArgs
+   *  INVALID_ARG 明示，validate 面零登记状态副本，run() 持槽后幂等重校验）；agent_id 同传合法（2026-12-18 放宽裁定：
+   *  框定拼简报首行）；条目决议经 externalRunner.resolve 实时读盘（disabled 当 unknown），miss 列可用清单。
    *  校验前先过 normalizeSpawnInput（null 字面量归一,机理见该函数注） */
   validateSpawnInput(rawInput: SubagentSpawnInput): void {
     const input = normalizeSpawnInput(rawInput);
     if (!input.agent_id && !input.prompt) {
       throw new CodedToolError('INVALID_ARG', 'agent_id and prompt are both missing');
     }
-    // 名称必传(2026-12-17 用户裁定):内部/外部调用统一校验,无回退兼容
+    // 名称必传(单点见 LABEL_REQUIRED_MSG):内部/外部调用统一校验,无回退兼容
     requireSpawnLabel(input.label);
     if (input.isolation !== undefined && input.isolation !== 'worktree') {
       throw new CodedToolError('INVALID_ARG', `Unknown isolation: ${String(input.isolation)} (only 'worktree')`);
@@ -447,6 +490,16 @@ export class SubagentRunner {
     // resume 类型守卫（数字/对象等非字符串字面会绕过 jsonAbsent 归一，直落 runSubagent .trim() 即 TypeError）
     if (input.resume !== undefined && typeof input.resume !== 'string') {
       throw new CodedToolError('INVALID_ARG', `resume must be a string (finished subagent label or background task id), got: ${typeof input.resume}`);
+    }
+    if (input.external !== undefined) {
+      const ext = this.deps.externalRunner;
+      if (ext === undefined || ext.resolve(input.external) === undefined) {
+        throw new CodedToolError('INVALID_ARG', unknownExternalAgentMessage(input.external, ext?.enabledIds() ?? []));
+      }
+      if (input.resume !== undefined) {
+        const v = ext.validateResume(input.external, input.resume);
+        if (!v.ok) throw new CodedToolError(v.error.code, v.error.message);
+      }
     }
   }
 
@@ -491,16 +544,23 @@ export class SubagentRunner {
     // dispatch 与 schedule 到点派发经 forkDispatch 恒走 clean）
     // 追加消息同步预检：resume 目标在提交任务前先过三态校验——在飞/未知名在工具
     // 回执面内联 fail-fast（模型当轮即可换键重试），不等到异步终态才从任务日志里发现；异步 runSubagent
-    // 内的二次校验为幂等防御（提交与起跑间隙目标态不会 terminal→非 terminal，仅防极端淘汰竞态）
+    // 内的二次校验为幂等防御（提交与起跑间隙目标态不会 terminal→非 terminal，仅防极端淘汰竞态）。
+    // external+resume（§4.6/§5.7）三态薄委托 externalRunner.validateResume（外部登记面归 runner 单点）；
+    // 未接线装配跳过预检（runSubagent 分流面既有 NOT_SUPPORTED/unknown 路径收口）
     const resumeKey = input.resume !== undefined ? input.resume.trim() : undefined;
     if (resumeKey !== undefined && resumeKey !== '') {
-      const resumed = this.lookupResumable(resumeKey);
-      if (!resumed.ok) throw new CodedToolError(resumed.error.code, resumed.error.message);
+      if (input.external !== undefined && this.deps.externalRunner !== undefined) {
+        const v = this.deps.externalRunner.validateResume(input.external, resumeKey);
+        if (!v.ok) throw new CodedToolError(v.error.code, v.error.message);
+      } else if (input.external === undefined) {
+        const resumed = this.lookupResumable(resumeKey);
+        if (!resumed.ok) throw new CodedToolError(resumed.error.code, resumed.error.message);
+      }
     }
     const clean = opts?.clean === true;
-    // 名称必传(2026-12-17 用户裁定):内部/外部调用统一必传 label,不回退 agent_id/缺省名
+    // 名称必传(单点见 LABEL_REQUIRED_MSG):内部/外部调用统一必传 label,不回退 agent_id/缺省名
     const label = requireSpawnLabel(input.label);
-    const task = ledger.submit({ kind: 'subagent', label, ownerRun: ledger.currentOwner() });
+    const task = ledger.submit({ kind: 'subagent', label, ...(input.external !== undefined ? { externalAgent: input.external } : {}), ownerRun: ledger.currentOwner() });
     const name = label; // 任务名直随回执(模型/GUI 免转录反推)
     const budget = this.getBudget?.();
     const effectiveBudget = budget !== undefined && opts?.tier !== undefined ? { ...budget, tier: opts.tier } : budget;
@@ -571,7 +631,7 @@ export class SubagentRunner {
     const ledger = this.deps.tasks;
     if (ledger === undefined) return undefined;
     const label = requireSpawnLabel(input.label);
-    const task = ledger.submit({ kind: 'subagent', label, ownerRun: ledger.currentOwner() });
+    const task = ledger.submit({ kind: 'subagent', label, ...(input.external !== undefined ? { externalAgent: input.external } : {}), ownerRun: ledger.currentOwner() });
     task.stop = () => abort.abort();
     const resumeKey = input.resume !== undefined ? input.resume.trim() : undefined;
     ledger.append(task.id, `[moved to background: user inserted a message]${resumeKey !== undefined && resumeKey !== '' ? ` [resume:${resumeKey}]` : ''} ${input.agent_id ?? 'inline'}: ${input.prompt ?? ''}\n`);
@@ -603,10 +663,21 @@ export class SubagentRunner {
     if (!budget) {
       return fail('INVALID_STATE', 'Subagent budget source not attached');
     }
-    const childRuntime = this.resolveChildRuntime(opts?.parent ?? this.parentContextSnapshot());
+    // 入参归一单点（顶部一次，spec 解析与 external 分流共用——单一权威防双重归一漂移，机理见 normalizeSpawnInput 注）
+    const normalized = normalizeSpawnInput(input);
+    // 目标角色定义（agent_id 在场时）：executor: external:<id> 路由 + 角色模型覆写的单一来源。
+    // 未知 agent_id 在此吞错（resolveSpawnSpec 随后给出权威 INVALID_ARG，文案口径不双份）
+    const targetDef = (() => {
+      try {
+        return normalized.agent_id !== undefined ? this.agents.resolve(normalized.agent_id) : undefined;
+      } catch {
+        return undefined;
+      }
+    })();
+    const childRuntime = this.resolveChildRuntime(opts?.parent ?? this.parentContextSnapshot(), targetDef?.model, targetDef?.effort);
     let spec: { roleLine?: string; taskLine: string; label: string };
     try {
-      spec = resolveSpawnSpec(this.agents, normalizeSpawnInput(input), { taskLine: opts?.taskLine });
+      spec = resolveSpawnSpec(this.agents, normalized, { taskLine: opts?.taskLine });
     } catch (e) {
       return fail('INVALID_ARG', e instanceof Error ? e.message : String(e));
     }
@@ -616,6 +687,67 @@ export class SubagentRunner {
         'CONCURRENCY_LIMIT',
         `Subagent concurrency limit reached (${SUBAGENT_CONCURRENCY_LIMIT})`,
       );
+    }
+    // 外置分流（spec §5/§5.1，零 fork）：不建种子历史、不派生子注册表、不占 fork 在飞计数 this.inFlight
+    // （外置 runner 自带并发信号量）——并发护栏与 delegation 事件序归 fork 专用，同名消歧计数面
+    // （inFlightLabels）两通道共用。位置钉死在 fork 并发护栏之后、在飞计数/delegation 事件面之前——
+    // 护栏对两通道同样生效。agent_id 在场 = 角色框定拼简报首行（2026-12-18 放宽裁定）；deadline 缺省
+    // EXTERNAL_AGENT_DEFAULT_DEADLINE_MS（§11 失控保底量级）。worktree 隔离继承（§5.1 禁静默丢参）：
+    // 意图判定与 fork 块同一谓词单点（wantsIsolation，D2 双通道），建树调用形态与 D3 降级逐字对齐 fork 块
+    // （非 git 仓/root 缺席 → 静默无树，cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded）；树收口走
+    // settleSubagentTree 既有单点（finally 收口，运行终态即收口）。本路径禁 appendChain（零主链写入不变量）
+    // ——脏树保留说明拼 reply 正文尾随工具观察回流；失败路径 note 丢失可接受（失败全文即观察）
+    const externalId = normalized.external ?? targetDef?.externalAgent;
+    if (externalId !== undefined) {
+      const ext = this.deps.externalRunner;
+      if (ext === undefined) return fail('NOT_SUPPORTED', 'external agents are not wired in this assembly');
+      const brief = spec.roleLine !== undefined ? `${spec.roleLine}\n\n${spec.taskLine}` : spec.taskLine;
+      const rootCwd = this.forkRoot() ?? this.deps.root ?? process.cwd();
+      // 同名并发消歧（fork 路径同款规格 §7）：外置通道 label 直入 runner activeKeys/resumeSessions
+      // 键空间——同 label 并发会单键双删/续跑登记覆写，后到者按在飞计数加 #N 后缀（与 fork 共用同一
+      // 计数面，inFlightNames 展开口径一致）；护栏在先、计数增减包住整轮
+      const n = this.inFlightLabels.get(label) ?? 0;
+      const finalLabel = n > 0 ? `${label}#${n + 1}` : label;
+      this.inFlightLabels.set(label, n + 1);
+      let iso: { name: string; tree: string } | undefined;
+      let runResult: Result<{ reply: string; tokens: number }> | undefined;
+      let keptNote: string | undefined;
+      try {
+        if (this.wantsIsolation(normalized) && this.deps.root !== undefined && isRepo(this.deps.root)) {
+          const created = createWorktree(this.deps.root, dataDirReal(this.deps.root), subagentTreeName(finalLabel));
+          if (created.ok) iso = { name: created.value.name, tree: created.value.path };
+          else if (created.error.code !== 'WORKTREE_NOT_A_REPO') {
+            return fail('INCOMPLETE', `[${finalLabel}] isolation failed (${created.error.code})`);
+          }
+        }
+        // external+resume（§4.6/§5.7）：resume 键随 normalized 入参线程进 runner（三态校验在 validate 面
+        // 薄委托过一次，runner 持槽后幂等重校验）；taskId 随行=ok 终态双键登记的第二键（§5.7）
+        const resumeKey = normalized.resume !== undefined && normalized.resume.trim() !== '' ? normalized.resume.trim() : undefined;
+        try {
+          runResult = await ext.run({
+            id: externalId,
+            label: finalLabel,
+            prompt: brief,
+            ...(resumeKey !== undefined ? { resume: resumeKey } : {}),
+            ...(opts?.taskId !== undefined ? { taskId: opts.taskId } : {}),
+            ...(iso !== undefined ? { cwd: iso.tree } : { cwd: rootCwd }),
+            deadlineAt: budget.deadlineAt ?? Date.now() + EXTERNAL_AGENT_DEFAULT_DEADLINE_MS,
+            ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
+            ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
+          });
+        } finally {
+          keptNote = this.settleSubagentTree(iso);
+        }
+      } finally {
+        const left = (this.inFlightLabels.get(label) ?? 1) - 1;
+        if (left <= 0) this.inFlightLabels.delete(label);
+        else this.inFlightLabels.set(label, left);
+      }
+      if (runResult === undefined || !runResult.ok) {
+        // 失败透传（keptNote 丢失可接受：错误全文即工具观察；belt 分支防 runner 契约外无值返回）
+        return runResult ?? fail('INCOMPLETE', `[${finalLabel}] external runner ended without a result`);
+      }
+      return ok({ reply: keptNote !== undefined ? `${runResult.value.reply}\n\n${keptNote}` : runResult.value.reply, tokens: runResult.value.tokens });
     }
     // 追加消息：resume 在场 = 种子改取目标累计步（复用上下文续跑），不再 fork 新实例；
     // 三态 fail-fast（在飞 INVALID_STATE / 未知名 INVALID_ARG 带可续跑清单），早退先于在飞计数（零计数污染）
@@ -663,17 +795,10 @@ export class SubagentRunner {
           },
         });
       }
-      // D2 双通道声明（入参优先于 frontmatter）；D3 静默兜底——root 缺失或非 git 仓 → iso 静默置空，
-      // 零链行、主工作区执行（隔离是增强非承诺）；是仓但建树失败 → fail-bounded 补丁行回链，父任务不炸
-      const declaredByAgent = (() => {
-        if (input.agent_id === undefined) return false;
-        try {
-          return this.agents.resolve(input.agent_id)?.isolation === 'worktree';
-        } catch {
-          return false;
-        }
-      })();
-      const wantsIso = input.isolation === 'worktree' || declaredByAgent;
+      // D2 双通道声明（入参优先于 frontmatter，谓词单点 wantsIsolation——fork 与外置分流共用）；D3 静默兜底——
+      // root 缺失或非 git 仓 → iso 静默置空，零链行、主工作区执行（隔离是增强非承诺）；是仓但建树失败 →
+      // fail-bounded 补丁行回链，父任务不炸
+      const wantsIso = this.wantsIsolation(input);
       let iso: { name: string; tree: string } | undefined;
       if (wantsIso && this.deps.root !== undefined && isRepo(this.deps.root)) {
         const created = createWorktree(this.deps.root, dataDirReal(this.deps.root), subagentTreeName(finalLabel));
@@ -815,13 +940,21 @@ export class SubagentRunner {
  * 同轮 tools 数组批量并行由 reactor 并行闸门放行（subagent 类非 bash）；本身无直接 IO 副作用
  * （guard manual 分支免审批），子智能体内部每个工具调用独立过安全链。
  * 单一职责:spawn 只产一次性 fork 子智能体——长驻 teammate 经独立的
- * create_agent_teammate 动词创建(两个动词两份契约,防重量级通道被顺手误选) */
-export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
+ * create_agent_teammate 动词创建(两个动词两份契约,防重量级通道被顺手误选)。
+ * externals（装配期可选注入）：外置 agent 实例清单——description 尾部条件拼装配期常量清单
+ * （tools 数组整场冻结,清单按 id 字母序确定性展开,零运行期读盘）；缺省/空清单零尾巴 */
+export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentSpec[]): RegisteredTool {
+  const externalLine = externals !== undefined && externals.length > 0
+    ? `\n\nConfigured external agents — pick one per task via the external parameter:\n${
+        [...externals].sort((a, b) => a.id.localeCompare(b.id))
+          .map((s) => `- ${s.id} (${s.name})${s.description !== undefined ? `: ${s.description}` : ''}`)
+          .join('\n')}`
+    : '';
   return {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume'],
+      required: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume', 'external'],
       properties: {
         prompt: { type: ['string', 'null'], description: 'Self-contained subtask brief: goal, key facts, paths, constraints, acceptance (the subagent receives your brief plus a frozen session snapshot taken at dispatch — write the brief so it stands alone)' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role; null spawns an inline subagent' },
@@ -829,17 +962,18 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
         tools: { type: ['array', 'null'], items: { type: 'string' }, description: 'Optional child tool-name allowlist; null defaults to the parent surface minus spawn' },
         background: { type: ['boolean', 'null'], description: 'null/false (default) = synchronous dispatch: blocks until the subagent finishes and returns its final report inline — best for quick subtasks whose result you need right away in this turn. true = asynchronous background spawn: returns a task id immediately while the subagent runs in the background and writes its conclusion to the task log — good for long-running subtasks or work you do not need to block on' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: "Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)" },
-        resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a subagent that already finished in this session, by its card label or background task id: instead of forking a fresh instance, the executor reruns with its retained context (its prior brief, tool work and conclusions) as the prefix and your prompt appended as the next task — use it for iterative refinement, fixes and follow-ups on the same working context; a still-running target is rejected (wait for it to finish first) and an unknown key is rejected with the resumable list; null (default) = fresh fork' },
+        resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a subagent that already finished in this session, by its card label or background task id: instead of forking a fresh instance, the executor reruns with its retained context (its prior brief, tool work and conclusions) as the prefix and your prompt appended as the next task — use it for iterative refinement, fixes and follow-ups on the same working context; a still-running target is rejected (wait for it to finish first) and an unknown key is rejected with the resumable list; for external agents, resume re-invokes the same CLI session via its native resume flag (requires the entry to support it); null (default) = fresh fork' },
+        external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents (e.g. "codex"): runs your prompt in that product outside this harness — it receives ONLY the prompt (no session snapshot, no tools from this session) and returns its final report as the observation; null (default) = built-in fork subagent' },
       },
     },
     name: SPAWN_TOOL_NAME,
     description:
-      `Spawn one or more subagents. By default (background=null/false) each call runs synchronously and returns the final report inline — ideal for quick subtasks needed in this turn; independent subtasks can be grouped in ONE round to run concurrently (in-flight cap ${SUBAGENT_CONCURRENCY_LIMIT}). Set background=true for long-running or non-blocking subtasks: it returns a task id immediately and writes its conclusion to the task log; collect the conclusion later via task_wait or by reading the task log. Each spawn must carry a self-contained prompt (goal, key facts, paths, constraints, acceptance) — the subagent works from the brief plus a frozen session snapshot taken at dispatch, so the brief must stand alone; agent_id references a registered agent or preset role. Positioning: a one-shot fork executes one self-contained task and finishes — the default for ordinary subtasks. For follow-up work that benefits from a subagent's prior run (refine, fix, extend its previous output), set resume to that finished subagent's label or task id: the same executor reruns with its retained context instead of starting over — independent tasks must NOT set resume (keep their contexts separate).`,
+      `Spawn one or more subagents. By default (background=null/false) each call runs synchronously and returns the final report inline — ideal for quick subtasks needed in this turn; independent subtasks can be grouped in ONE round to run concurrently (in-flight cap ${SUBAGENT_CONCURRENCY_LIMIT}). Set background=true for long-running or non-blocking subtasks: it returns a task id immediately and writes its conclusion to the task log; collect the conclusion later via task_wait or by reading the task log. Each spawn must carry a self-contained prompt (goal, key facts, paths, constraints, acceptance) — the subagent works from the brief plus a frozen session snapshot taken at dispatch, so the brief must stand alone; agent_id references a registered agent or preset role. Positioning: a one-shot fork executes one self-contained task and finishes — the default for ordinary subtasks. For follow-up work that benefits from a subagent's prior run (refine, fix, extend its previous output), set resume to that finished subagent's label or task id: the same executor reruns with its retained context instead of starting over — independent tasks must NOT set resume (keep their contexts separate).${externalLine}`,
     category: 'subagent',
     fullObservation: true,
     executor: async (input, runtimeSafety) => {
       const spec = normalizeSpawnInput(input as unknown as SubagentSpawnInput);
-      // 名称必传(2026-12-17 用户裁定):无名义分派=INVALID_ARG,模型当轮补名重试
+      // 名称必传(单点见 LABEL_REQUIRED_MSG):无名义分派=INVALID_ARG,模型当轮补名重试
       requireSpawnLabel(spec.label);
       runner.validateSpawnInput(spec);
       const asOutcome = (r: Result<{ reply: string; tokens: number }>): { exitCode: number; stdout: string; stderr: string; timedOut: boolean } =>
@@ -892,16 +1026,18 @@ export function makeSpawnTool(runner: SubagentRunner): RegisteredTool {
  *  结论只经台账终态唤醒轮回流） */
 export function forkDispatch(
   runner: SubagentRunner,
-  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string },
+  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string; external?: string },
 ): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } {
   const specInput: SubagentSpawnInput = {
     prompt: typeof input.spec === 'string' && input.spec.length > 0 ? input.spec : undefined,
     ...(typeof input.agent_id === 'string' && input.agent_id.length > 0 ? { agent_id: input.agent_id } : {}),
-    // 名称必传(2026-12-17 用户裁定):内部调用方同样必传 label,不回落缺省名
+    // 名称必传(单点见 LABEL_REQUIRED_MSG):内部调用方同样必传 label,不回落缺省名
     label: requireSpawnLabel(input.label),
     ...(input.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
     // 追加消息：resume 指向会话内已终态分派（label 或任务 id）——复用其累计步续跑
     ...(typeof input.resume === 'string' && input.resume.trim().length > 0 ? { resume: input.resume.trim() } : {}),
+    // 外置分流（spec §5）：external 在场=零 fork 外置执行（validateSpawnInput 决议条目）——dispatch 与到点派发同源携带
+    ...(typeof input.external === 'string' && input.external.length > 0 ? { external: input.external } : {}),
   };
   const spec = normalizeSpawnInput(specInput);
   runner.validateSpawnInput(spec);
@@ -923,7 +1059,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume'],
+      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume', 'external'],
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched subagent: goal, key facts, file paths, constraints, and ACCEPTANCE criteria. The worker sees ONLY this brief in a clean context — no session snapshot, no charter; anything not stated here is unknown to it' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the subagent; null = inline subagent' },
@@ -931,6 +1067,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         tier: { type: ['string', 'null'], enum: ['small', 'medium', 'large', null], description: 'Optional model tier override for this dispatch only; null inherits the session tier' },
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: 'Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)' },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a previously dispatched subagent of this session, by its task id (from the dispatch receipt) or card label: the worker reruns with its retained context (prior brief, tool work, conclusion) as the prefix and this spec appended as the next task — use for iterative refinement on the same working context; a still-running target is rejected (wait for its terminal wake first) and an unknown key is rejected with the resumable list; null (default) = fresh one-shot worker' },
+        external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents: dispatches to that product outside this harness — it receives ONLY the spec (clean context already; no session snapshot either way) and reports via the task log; null (default) = built-in fork dispatch' },
       },
     },
     name: 'dispatch_task',
@@ -939,13 +1076,13 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     category: 'subagent',
     fullObservation: true,
     executor: async (input) => {
-      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown };
+      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown; external?: unknown };
       // resume 归一：非字符串字面（数字/对象等）INVALID_ARG；空串/null 字面 → 缺席语义（新建一次性 worker）
       if (raw.resume !== undefined && !jsonAbsent(raw.resume) && typeof raw.resume !== 'string') {
         throw new CodedToolError('INVALID_ARG', `resume must be a string (task id or label), got: ${typeof raw.resume}`);
       }
       const resume = typeof raw.resume === 'string' && raw.resume.trim().length > 0 ? raw.resume.trim() : undefined;
-      // 名称必传(同 spawn 面,2026-12-17 用户裁定):缺名义分派直接 INVALID_ARG,模型当轮补名重试
+      // 名称必传(同 spawn 面,单点见 LABEL_REQUIRED_MSG):缺名义分派直接 INVALID_ARG,模型当轮补名重试
       const label = requireSpawnLabel(raw.label);
       const specInput: SubagentSpawnInput = {
         prompt: typeof raw.spec === 'string' && raw.spec.length > 0 ? raw.spec : undefined,
@@ -966,6 +1103,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         ...(raw.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
         ...(tier !== undefined ? { tier } : {}),
         ...(resume !== undefined ? { resume } : {}),
+        ...(typeof raw.external === 'string' && raw.external.length > 0 ? { external: raw.external } : {}),
       });
       return { exitCode: 0, stdout: `${started.taskId} started in background — ${started.name} (output: ${started.outputFilePath})${started.wakeHint ?? ''}`, stderr: '', timedOut: false };
     },

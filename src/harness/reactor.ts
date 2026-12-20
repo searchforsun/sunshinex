@@ -7,9 +7,10 @@ import { ToolRegistry } from './tools';
 import { RunLedger } from './ledger';
 import { SafetyChain } from './security/chain';
 import { BatchRunner } from './batch-runner';
+import { toolArgsProgressOf } from './tool-args-progress';
 import { stableSegmentOf } from './prompts/shared';
 import { entityContainersLineAssembled } from './entity-containers';
-import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction } from './context';
+import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction, type AutoCompactionBudget } from './context';
 import { envWorkdirLine } from './prompts/shared';
 import { buildMessages, formatToolCallLine, PHASE_ACTION, TOOL_CALL_ACTION, TOOL_RESULT_ACTION } from './context/messages';
 import { resolveMemoryConfig } from '../config/memory-config';
@@ -46,7 +47,7 @@ export interface RunResult {
 /** 显式限额：maxSteps/tokenCap/deadlineAt 为硬边界，budget 仅用于上下文窗口压缩判定（两量纲） */
 export interface ReactorLimits {
   maxSteps?: number;
-  budget?: { total: number; reserve: number };
+  budget?: AutoCompactionBudget;
   /** 累计 token 硬上限（与编排层 maxTokens 同量纲） */
   tokenCap?: number;
   /** 绝对截止时刻（ms epoch） */
@@ -226,8 +227,8 @@ export class Reactor {
     // 压缩参拼装单点：主动压缩（滞回门收敛环）与反应式压缩（端点超长兜底）两入口共用同一份第四参
     // （预算对半、折链水位按种子链行数实时求值、摘要模型=当轮 adapter）
     const compactOpts = () => ({
-      summaryTokenBudget: Math.floor(budget.reserve / 2),
-      rereadTokenBudget: Math.floor(budget.reserve / 2),
+      summaryTokenBudget: budget.summaryTokenBudget,
+      rereadTokenBudget: budget.rereadTokenBudget,
       // 折链计数=未折余量（口径见上方游标与 foldOf 注）
       chainFoldedCount: foldOf(compactedUpToStep) - trimmedRows,
       summaryModel: adapter,
@@ -371,6 +372,9 @@ export class Reactor {
         const reqStart = Date.now();
         let roundGenMs = 0;
         let roundTtftMs: number | undefined;
+        // 生成期工具入参进度门（write/edit 在途行数）：250ms 节流 + 值变才发——解析成本只落在
+        // 非节流帧；呈现面瞬态旁路（零链面零 journal），前缀缓存零影响（与 token/reasoning 同族）
+        const progressGate = new Map<number, { ms: number; lines: number; path?: string }>();
         const outcome = await this.chatRound(adapter, steps, step, compactedUpToStep, {
           onCache: (c) => {
             if (c > 0) cacheHitTokens = cacheBase + c;
@@ -400,6 +404,23 @@ export class Reactor {
             this.emit('usage', undefined, { tokens: t, turnTotal: tokensUsed, cacheHitTotal: cacheHitTokens, promptTotal: promptTokens, completionTotal: completionUsed, genMsTotal: Math.round(genMs), ttftMsTotal: Math.round(ttftMs), ttftRoundsTotal: ttftRounds });
           },
           onReasoning: (t) => this.emit('reasoning', t),
+          onToolArgs: (calls) => {
+            const now = Date.now();
+            for (const c of calls) {
+              const prog = toolArgsProgressOf(c.name ?? '', c.args);
+              const gate = progressGate.get(c.index);
+              if (gate === undefined) {
+                // 相变边界帧：任一工具的首片 delta=思考→出牌相变（不依赖 write/edit，reducer 据此封思考段）
+                progressGate.set(c.index, { ms: now, lines: prog.lines ?? -1, ...(prog.path !== undefined ? { path: prog.path } : {}) });
+                this.emit('tool-args', undefined, { index: c.index, ...(c.name !== undefined ? { tool: c.name } : {}), ...(prog.path !== undefined ? { path: prog.path } : {}), ...(prog.lines !== undefined ? { lines: prog.lines } : {}) });
+                continue;
+              }
+              if (prog.lines === undefined) continue; // 非进度工具后续帧：边界已发，无进度可报
+              if (now - gate.ms < 250 || (gate.lines === prog.lines && gate.path === prog.path)) continue;
+              progressGate.set(c.index, { ms: now, lines: prog.lines, ...(prog.path !== undefined ? { path: prog.path } : {}) });
+              this.emit('tool-args', undefined, { index: c.index, ...(c.name !== undefined ? { tool: c.name } : {}), ...(prog.path !== undefined ? { path: prog.path } : {}), lines: prog.lines });
+            }
+          },
         }, opts?.effort, this.deps.signal, promote);
         if (outcome.done) {
           done = true;

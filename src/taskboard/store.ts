@@ -96,6 +96,8 @@ export interface TeammateRosterRecord {
   framing: string;
   /** 创建时刻(ms)；旧档缺省=0，GUI 不显示 */
   createdAt: number;
+  /** 外部 CLI agent id（spec §4.5 收窄形态）：restore 据此重挂外部执行缝；缺省=内置 Reactor 成员（旧档缺席合法态） */
+  externalId?: string;
 }
 
 interface TeammateRosterStoreBackend {
@@ -125,7 +127,13 @@ function parseTeammateRosterRecord(v: unknown): TeammateRosterRecord | undefined
   const o = v as Record<string, unknown>;
   if (typeof o.name !== 'string' || typeof o.teamId !== 'string' || typeof o.framing !== 'string') return undefined;
   const createdAt = typeof o.createdAt === 'number' && Number.isFinite(o.createdAt) ? o.createdAt : 0;
-  return { name: o.name, teamId: o.teamId, framing: o.framing, createdAt };
+  return {
+    name: o.name,
+    teamId: o.teamId,
+    framing: o.framing,
+    createdAt,
+    ...(typeof o.externalId === 'string' && o.externalId !== '' ? { externalId: o.externalId } : {}),
+  };
 }
 
 /** 板事件存储接缝：磁盘 TeamStore 与会话未绑定前的 MemoryTeamStore 共用。 */

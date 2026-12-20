@@ -1,3 +1,4 @@
+
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AgentsPane } from '../AgentsPane';
@@ -7,7 +8,8 @@ import type { Connection, AgentEntryView, BuiltinRole } from '../../connection';
 /**
  * Task 23 AgentsPane 重构桩测(卡片化+enabled 开关+编辑弹窗+SearchBar):
  * conn 全桩(agentsView/putAgentOp/agentBody 三面,不出网),用例沿 task brief——
- * ①卡片渲染(id/name/badge/chips/shadowed 标/正文折叠/builtins 只读卡/warnings;行无 enabled
+ * ①卡片渲染(2026-12-19 自定义卡二改:logo 槽/id·名·徽标同行/chips+描述内联,零「详情」折叠零
+ *   bodyPreview/shadowed 灰显/外置条目产品 logo/builtins 预设卡+模型下拉/开关/warnings;自定义行无 enabled
  *   字段=daemon 未富化 → 开关不渲染的 gating 契约);②启停开关 op 形状(enable/disable,
  *   project 带 root/global 省参);③编辑提交形状(EditorModal 居中模态:upsert scope=卡 source;id 编辑态锁定;
  *   截断守卫兜底仍在);④SearchBar 搜索过滤(200ms 防抖);⑤refreshTick 变化触发重拉;
@@ -27,7 +29,6 @@ const row = (over: Partial<AgentEntryView> = {}): AgentEntryView => ({
   description: 'writes code',
   memory: true,
   isolation: 'worktree',
-  executor: 'internal-team',
   source: 'project',
   shadowed: false,
   bodyPreview: 'You are a developer.',
@@ -35,10 +36,11 @@ const row = (over: Partial<AgentEntryView> = {}): AgentEntryView => ({
 });
 
 /** conn 桩:三面调用记录(agentsView 首答 initial,重拉答 next——未给 next 重拉仍答 initial;
- *  putAgentOp 可编程拒;agentBody 缺省拒——G8d 全文装载失败回退预览面,给 body 则答全文) */
+ *  putAgentOp 可编程拒;agentBody 缺省拒——G8d 全文装载失败回退预览面,给 body 则答全文;
+ *  extList=外置清单(卡产品 logo 路由源)) */
 const connOf = (
   initial: AgentEntryView[],
-  opts: { builtins?: BuiltinRole[]; warnings?: string[]; next?: AgentEntryView[]; opReject?: Error; fullBody?: string } = {},
+  opts: { builtins?: BuiltinRole[]; warnings?: string[]; next?: AgentEntryView[]; opReject?: Error; fullBody?: string; extList?: Array<{ id: string; name: string; description?: string; command: string }> } = {},
 ): {
   conn: AgentsPaneConn;
   agentsViewCalls: Array<string | undefined>;
@@ -67,6 +69,12 @@ const connOf = (
           ? Promise.resolve({ body: opts.fullBody })
           : Promise.reject(new Error(`/settings/agents/body -> 404`));
       },
+      externalAgentsList() {
+        return Promise.resolve(opts.extList ?? []);
+      },
+      agentModelMenu() {
+        return Promise.resolve([]);
+      },
     },
     agentsViewCalls,
     opCalls,
@@ -75,7 +83,7 @@ const connOf = (
 };
 
 describe('AgentsPane(卡片化+启停)', () => {
-  it('卡片渲染:id 标题/名字副题/来源徽标/属性 chips/shadowed 标/正文折叠/builtins 只读卡/warnings;行无 enabled 字段 → 开关不渲染(gating 契约)', async () => {
+  it('卡片渲染(外置智能体横卡同构):logo 槽(Bot 兜底)/id 标题·名·来源徽标同行/属性 chips+描述内联(零「详情」折叠零 bodyPreview)/shadowed 灰显/builtins 预设卡+模型下拉/开关/warnings;自定义行无 enabled 字段 → 开关不渲染(gating 契约)', async () => {
     const { conn, agentsViewCalls } = connOf(
       [row(), row({ id: 'shared', name: 'Shared G', description: undefined, memory: undefined, isolation: undefined, executor: undefined, source: 'global', shadowed: true, bodyPreview: '全局版。' })],
       {
@@ -84,22 +92,51 @@ describe('AgentsPane(卡片化+启停)', () => {
       },
     );
     const { container } = render(<AgentsPane conn={conn} root="/w/proj" />);
-    expect(await screen.findByText('dev')).toBeDefined(); // 卡标题=id(注册表键)
-    expect(screen.getByText('Developer')).toBeDefined(); // 副题=name
+    expect(await screen.findByText('Developer')).toBeDefined(); // 卡标题=name(去 id)
+    expect(screen.queryByText('dev')).toBeNull(); // id 不再上屏
     expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉
     expect(screen.getByText('Global')).toBeDefined();
-    expect(screen.getByText('writes code')).toBeDefined(); // 描述行
+    expect(screen.getByText('writes code')).toBeDefined(); // 描述内联(行2 chips 后)
     expect(screen.getByText('memory')).toBeDefined(); // 属性 chips
     expect(screen.getByText('isolation:worktree')).toBeDefined();
-    expect(screen.getByText('executor:internal-team')).toBeDefined();
     expect(screen.getByText('Shadowed by project')).toBeDefined(); // shadowed 标注沿现数据
-    expect(screen.getByText('Builder')).toBeDefined(); // builtins 只读卡(role/name/framing)
-    expect(screen.getByText('builder')).toBeDefined();
+    expect(screen.getByText('Builder')).toBeDefined(); // 预设智能体卡(name+framing 同行)
+    expect(screen.getByText('implements plan steps')).toBeDefined();
+    expect(screen.queryByText('builder')).toBeNull(); // role id 不再上屏
+    // 预设行右侧:模型下拉（跟随主对话）+启停开关（2026-12-19 用户裁定）——自定义卡行不带 enabled
+    // 字段仍零开关(gating 契约只对自定义卡;预设行走全局覆写,恒渲染)
+    expect(screen.getByLabelText('Model Builder')).toBeDefined();
+    expect(screen.getByRole('switch', { name: 'Enable Builder' })).not.toBeNull();
+    expect(screen.getByText('Preset agents')).toBeDefined();
+    expect(screen.getByText('Custom agents')).toBeDefined();
+    const devLi = container.querySelectorAll('ul.sx-rc-list > li')[0]!;
+    expect(devLi.querySelector('button[role="switch"]')).toBeNull();
     expect(screen.getByText(/frontmatter parse failed/)).toBeDefined(); // warnings 告警条
-    expect(screen.getByText('You are a developer.')).toBeDefined(); // 正文折叠(details 默认展开渲染于 DOM)
     expect(agentsViewCalls).toEqual(['/w/proj']); // 读面带参(project 作用域两级清单)
-    // gating 契约:行不带 enabled 字段(现 daemon 未富化)→ 开关不渲染(诚实休眠,富化后自动点亮)
-    expect(container.querySelector('button[role="switch"]')).toBeNull();
+    // gating 契约(自定义卡):行不带 enabled 字段 → 卡内零开关(诚实休眠,富化后自动点亮);
+    // 预设行恒带模型下拉+启停开关(全局覆写,2026-12-19 用户裁定)
+    expect(container.querySelector('ul.sx-rc-list > li button[role="switch"]')).toBeNull();
+    expect(container.querySelector('.sx-agent-builtins button[role="switch"]')).not.toBeNull();
+    // 2026-12-19 二改卡形:logo 槽 28px(Bot 兜底 svg 在场)+行内描述,零「详情」折叠零 bodyPreview
+    expect(devLi.querySelector('.sx-agent-row-icon svg')).not.toBeNull();
+    expect(devLi.querySelector('.sx-ext-line2 .sx-agent-desc')?.textContent).toBe('writes code');
+    expect(devLi.querySelector('details')).toBeNull();
+    expect(devLi.querySelector('pre')).toBeNull();
+    expect(devLi.querySelector('.sx-rc-head-acts .sx-iconbtn')).not.toBeNull(); // Edit 图标钮簇
+  });
+
+  it('外置执行条目卡出产品原厂 logo(externalAgent id → command 对位);custom/表外=Bot 兜底', async () => {
+    const { conn } = connOf(
+      [row({ id: 'cc', name: 'Claude Dev', executor: undefined, memory: undefined, isolation: undefined, externalAgent: 'cc-1' }), row({ id: 'plain', name: 'Plain', executor: undefined, memory: undefined, isolation: undefined })],
+      { extList: [{ id: 'cc-1', name: 'Claude Code', command: 'claude' }] },
+    );
+    const { container } = render(<AgentsPane conn={conn} root="/w/proj" />);
+    expect(await screen.findByText('Claude Dev')).toBeDefined();
+    const lis = container.querySelectorAll('ul.sx-rc-list > li');
+    // 外置条目:预置 logo 内联 svg(claude 官方原标);非外置:Bot 兜底(lucide svg)
+    expect(lis[0]!.querySelector('.sx-agent-row-icon .sx-ext-logo svg')).not.toBeNull();
+    expect(lis[1]!.querySelector('.sx-agent-row-icon .sx-ext-logo')).toBeNull();
+    expect(lis[1]!.querySelector('.sx-agent-row-icon svg')).not.toBeNull();
   });
 
   it('启停开关 op 形状:enabled:true 卡切停 → {op:disable, scope:project, root, id};重拉后再切 → {op:enable,…}', async () => {
@@ -129,11 +166,12 @@ describe('AgentsPane(卡片化+启停)', () => {
     const { conn, opCalls, agentsViewCalls, bodyCalls } = connOf([row({ bodyPreview: 'short body', isolation: undefined, executor: undefined })], { fullBody: 'full body text' });
     render(<AgentsPane conn={conn} root="/w/proj" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit dev(Project)' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit dev' });
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Developer' }); // 2026-12-19 标题显名称(非 id)
     expect(dialog).toBeDefined();
     const idInput = screen.getByLabelText('agent id') as HTMLInputElement;
     expect(idInput.value).toBe('dev');
     expect(idInput.readOnly).toBe(true); // id 编辑态锁定(目录名)
+    expect(idInput.disabled).toBe(true); // 编辑态同时 disabled(灰显禁用,值仍留 state)
     fireEvent.change(screen.getByLabelText('agent name'), { target: { value: 'Dev renamed' } });
     fireEvent.change(screen.getByLabelText('agent description'), { target: { value: '  docs  ' } });
     fireEvent.change(screen.getByLabelText('agent body'), { target: { value: '正文内容' } });
@@ -160,7 +198,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     const { conn, opCalls } = connOf([row({ description: undefined, bodyPreview: 'x'.repeat(200) })]);
     render(<AgentsPane conn={conn} root="/w/proj" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit dev(Project)' }));
-    await screen.findByRole('dialog', { name: 'Edit dev' });
+    await screen.findByRole('dialog', { name: 'Edit Developer' });
     fireEvent.click(screen.getByText('Save'));
     expect(await screen.findByRole('alert')).toBeDefined(); // 截断守卫行内示错
     expect(opCalls).toEqual([]); // 零 op 落盘
@@ -187,7 +225,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     );
   });
 
-  it('isolation/executor 共享 Select(2026-10-30 弹窗对齐主设置面):弹层点选 worktree/external-cli → frontmatter 落值;Unset 显式项 → 键不落(与原清空输入同提交形状)', async () => {
+  it('isolation/executor 共享 Select:弹层点选 worktree → frontmatter 落值;默认执行器/Unset 显式项 → 键不落', async () => {
     const { conn, opCalls } = connOf([]);
     render(<AgentsPane conn={conn} root="/w/proj" />);
     fireEvent.click(await screen.findByRole('button', { name: '+ New' }));
@@ -197,14 +235,16 @@ describe('AgentsPane(卡片化+启停)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'agent isolation' })); // 共享 Select trigger(aria-label)
     expect(document.querySelector('.sx-editor-modal-backdrop .sx-dd-pop')).not.toBeNull(); // 弹层在弹窗内渲染(z 修正回归保护)
     fireEvent.click(screen.getByRole('option', { name: 'worktree' }));
+    // 执行器语义(2026-12-19 重定义):默认（内置智能体）+ 外置实例 external:<id>;选默认 → executor/model 键不落
     fireEvent.click(screen.getByRole('button', { name: 'agent executor' }));
-    fireEvent.click(screen.getByRole('option', { name: 'external-cli' }));
+    fireEvent.click(screen.getByRole('option', { name: /Default \(built-in agent\)/ }));
     fireEvent.click(screen.getByRole('button', { name: 'agent isolation' })); // 重开:回退未设置(2cd5913 起未设置项显「Default/默认」)
     fireEvent.click(screen.getByRole('option', { name: 'Default' }));
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
       expect(opCalls).toEqual([
-        { op: 'upsert', scope: 'project', root: '/w/proj', id: 'writer', frontmatter: { name: 'Writer', executor: 'external-cli' }, body: '' },
+        // 重开 isolation 选 Default（键不落语义保留）——frontmatter 仅 name;executor/model 缺省键不落
+        { op: 'upsert', scope: 'project', root: '/w/proj', id: 'writer', frontmatter: { name: 'Writer' }, body: '' },
       ]),
     );
   });
@@ -212,20 +252,20 @@ describe('AgentsPane(卡片化+启停)', () => {
   it('搜索过滤:SearchBar 200ms 防抖后按 id/name 过滤,清空恢复', async () => {
     const { conn } = connOf([row(), row({ id: 'writer', name: 'Scribe', description: undefined })]);
     render(<AgentsPane conn={conn} root="/w/proj" />);
-    expect(await screen.findByText('dev')).toBeDefined();
+    expect(await screen.findByText('Developer')).toBeDefined();
     vi.useFakeTimers();
     try {
       fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'scri' } });
       act(() => {
         vi.advanceTimersByTime(200);
       });
-      expect(screen.queryByText('dev')).toBeNull(); // 不匹配卡滤除
-      expect(screen.getByText('writer')).toBeDefined();
+      expect(screen.queryByText('Developer')).toBeNull(); // 不匹配卡滤除
+      expect(screen.getByText('Scribe')).toBeDefined();
       fireEvent.change(screen.getByLabelText('Search'), { target: { value: '' } });
       act(() => {
         vi.advanceTimersByTime(200);
       });
-      expect(screen.getByText('dev')).toBeDefined(); // 清空恢复
+      expect(screen.getByText('Developer')).toBeDefined(); // 清空恢复
     } finally {
       vi.useRealTimers();
     }
@@ -234,7 +274,7 @@ describe('AgentsPane(卡片化+启停)', () => {
   it('refreshTick 变化触发重拉(config-changed 外部改动信号)', async () => {
     const { conn, agentsViewCalls } = connOf([row()]);
     const { rerender } = render(<AgentsPane conn={conn} root="/w/proj" refreshTick={0} />);
-    await screen.findByText('dev');
+    await screen.findByText('Developer');
     expect(agentsViewCalls).toEqual(['/w/proj']);
     rerender(<AgentsPane conn={conn} root="/w/proj" refreshTick={1} />);
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj', '/w/proj']));
@@ -244,7 +284,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     const { conn, agentsViewCalls } = connOf([row({ source: 'global' })]);
     const raised: string[] = [];
       const { rerender } = render(<AgentsPane conn={conn} root="/w/proj" scope="project" onScopeChange={(v) => raised.push(v)} />);
-    await screen.findByText('dev');
+    await screen.findByText('Developer');
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj']));
     fireEvent.click(screen.getByRole('button', { name: 'Settings scope' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));

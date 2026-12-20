@@ -1,7 +1,5 @@
 // 翻译单点迁移口径镜像断言(G3 Task 2):boardEventFrom 自 tui/session.ts 逐字迁至本模块——
 // 六事件型翻译与既有口径逐字段镜像(迁移不改语义,session.board.test/mirror.test 零改动全绿为胜利判据)。
-// 现状口径钉边界(G2 终审 minor 登记):TaskBoard 发射的 task-created 载荷带 executorHint,
-// 翻译侧不携带(投影无需路由提示,消费面为 P2 派发路由)——断言按现状镜像,现状是什么就什么。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boardEventFrom } from './translate';
@@ -9,8 +7,8 @@ import type { SessionEvent } from '../types';
 import type { TaskBoardState } from './model';
 import { applyBoardEvent, emptyBoard } from './model';
 
-test('task-created 翻译:title/spec/dependsOn/ts 逐字段;载荷 executorHint 不携带(现状口径)', () => {
-  const ev = boardEventFrom({ type: 'task-created', ts: 100, payload: { taskId: 't1', title: 'A', spec: 'do A', dependsOn: ['t0'], executorHint: 'external-cli' } });
+test('task-created 翻译:title/spec/dependsOn/ts 逐字段', () => {
+  const ev = boardEventFrom({ type: 'task-created', ts: 100, payload: { taskId: 't1', title: 'A', spec: 'do A', dependsOn: ['t0'] } });
   assert.deepEqual(ev, { t: 'task-created', taskId: 't1', title: 'A', spec: 'do A', dependsOn: ['t0'], teamId: '', ts: 100 });
   assert.deepEqual(
     boardEventFrom({ type: 'task-created', ts: 100, payload: { taskId: 't1', title: 'A', spec: 'do A', dependsOn: [], teamId: 'tm1', retryOf: 't0' } }),

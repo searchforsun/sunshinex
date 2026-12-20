@@ -42,7 +42,6 @@ import { InboxCursorStore } from '../taskboard/inbox-cursors';
 import { deriveTeammateRegistry } from '../taskboard/teammate-tools';
 import { makeSendMessageTool } from '../taskboard/message-tools';
 import { FileInbox } from '../taskboard/file-inbox';
-import { ExternalCliExecutor } from '../taskboard/executors/external-cli';
 import { fail, ok, Result } from '../result';
 import { MemoryPipeline } from './memory/pipeline';
 import { writeMemoryFact } from './memory/extractor';
@@ -59,6 +58,8 @@ import { pluginMcpServers } from '../config/plugins';
 import { loadPermissions } from '../config/permissions';
 import { resolveImageHistoryLimit } from '../config/image-history';
 import { agentTeamsEnabled } from '../config/agent-teams';
+import { loadExternalAgents, type ExternalAgentSpec } from '../config/external-agents';
+import { ExternalAgentRunner, unknownExternalAgentMessage } from './external-agents/runner';
 import * as fs from 'fs';
 import { isRemoteRoot } from '../config/root-scheme';
 import { McpHost } from './mcp/client';
@@ -119,7 +120,7 @@ export interface HarnessOptions {
    *  宿主（serve/session.ts）持 TimerController（单活跃调度位+id 铸造+journal 机制行落档），
    *  harness 只透传。缺省不注册=工具执行期 NOT_SUPPORTED 确定降级（dispatch team 缝先例） */
   schedule?: {
-    arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string };
+    arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string };
   };
   /** send_channel_message 接缝（spec §6;「补上 send_channel_message」）：
    *  通道绑定会话的主动推送出口（daemon lifecycleIo channelSendFor 按 sessionId 注入）——
@@ -191,6 +192,8 @@ export interface HarnessOptions {
   /** 子智能体模型覆写解析接缝：settings.subagentModel → 已构建适配器。缺省若 model 本身是
    *  ModelSwitcher 则取其 adapterFor（daemon/TUI 公共路径）；缺席=子智能体跟随主对话模型 */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
+  /** 外置 agent 清单测试注入口：在场=整体替换 loadExternalAgents（runner 决议与 spawn 描述注入同源）；缺席=全局 settings */
+  externalAgents?: ExternalAgentSpec[];
   /** 插入发送让路面（front 置首转后台）：会话装配注入，单发 Reactor 同源透传；缺席=无让路面 */
   promote?: PromoteGate;
 }
@@ -221,7 +224,7 @@ export class Harness {
   /** 稳定段 kind 装配口径（sunx 提示词面,构造期缓存——run 级常量）：'sunx' = 身份槽替换 + 编排章程行 */
   private readonly stableKind?: SessionKind;
   /** 定时调度 arm 缝镜像（同上；缺席=调度两件执行期 NOT_SUPPORTED 确定降级） */
-  private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string } };
+  private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string } };
   /** 跨 Sunx 对等消息缝镜像（缺席=两件不注册——TUI/CLI/子面零工具面变化） */
   private readonly sunxPeersOpt?: SunxPeersSeam;
   readonly skills: SkillsFacade;
@@ -399,6 +402,7 @@ export class Harness {
             kind: task.kind,
             label: task.label,
             ...(task.title !== undefined ? { title: task.title } : {}),
+            ...(task.externalAgent !== undefined ? { externalAgent: task.externalAgent } : {}),
             status: task.status,
             ...(task.stopReason !== undefined ? { stopReason: task.stopReason } : {}), // 取消类型
             startedAt: task.startedAt,
@@ -459,7 +463,9 @@ export class Harness {
     // 与 reactor announce 逐字同形；两个开关逐项消费时求值（/memory on|off 与 --learn 语义贯通）
     this.pipeline = new MemoryPipeline({
       model: this.model,
-      root: configRoot,
+      // 记忆/存储域根（remote-config-plane 规格 §4：记忆域不在远程配置面,projects data 已本地）——
+      // 恒工作区根语义,不经 configRoot 缝（configRoot=远端镜像读根时记忆落盘随镜像会被 pull 覆写）
+      root: base,
       // 持久化域目录（sunx P3）：记忆提取/整理与容量提醒面随域——缺席=既有推导
       dataDir: opts.dataDir,
       notify: (source, text) => {
@@ -596,6 +602,17 @@ export class Harness {
       settle: (r: SettlePayload) => this.pipeline.enqueue({ kind: 'learned', ...r }),
       settleMemory: (r: SettlePayload) => this.pipeline.enqueue({ kind: 'memory', ...r }),
     };
+    // 外置 agent（spec §5）：runner 恒构造（resolve 每次实时读盘,配置变更下轮即生效）；描述注入用装配期
+    // 清单（tools 数组整场冻结,启用集确定性展开）。opts.externalAgents 注入=整体替换 loadExternalAgents
+    // （runner load 与描述清单同源,测试钉决议源）；ask 接缝透传 = ACP 审批路由（§5.4）
+    const externalEntries = opts.externalAgents ?? loadExternalAgents().entries;
+    const externalEnabled = externalEntries.filter((e) => e.enabled);
+    const externalRunner = new ExternalAgentRunner({
+      sandbox: this.sandbox,
+      ...(dataDir !== undefined ? { dataDir } : {}),
+      ...(opts.ask !== undefined ? { ask: opts.ask } : {}),
+      ...(opts.externalAgents !== undefined ? { load: () => ({ entries: opts.externalAgents!, warnings: [] }) } : {}),
+    });
     // 子智能体执行单元：注册表/安全链/上下文/模型同源装配（registry 实例于工具装配点前 hoist 构造——同上引用同名局部）
     this.runner = new SubagentRunner(
       {
@@ -605,6 +622,7 @@ export class Harness {
         model: this.model,
         root: base,
         rootProvider: () => this.safety.activeRoot,
+        externalRunner,
         tasks: this.tasks,
         ledger,
         ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
@@ -661,7 +679,7 @@ export class Harness {
         this.memoryRoster = [...this.memoryRoster.filter((r) => r.name !== rec.name), rec];
       }
     };
-    const mountTeammate = (name: string, framing: string, teamId: string, createdAt?: number): Result<{ name: string }> => {
+    const mountTeammate = (name: string, framing: string, teamId: string, createdAt?: number, externalId?: string): Result<{ name: string }> => {
       if (this.agentTeams.get(teamId) === undefined) {
         return fail('INVALID_ARG', `unknown teamId: ${teamId}; create a team with create_agent_team first`);
       }
@@ -674,6 +692,8 @@ export class Harness {
         framing,
         teamId,
         ...(createdAt !== undefined && createdAt > 0 ? { createdAt } : {}),
+        // 外部成员(spec §4.5 收窄形态):externalId 在场=收窄形态 Teammate——单任务执行缝换外部 runner
+        ...(externalId !== undefined ? { externalId } : {}),
         deps: {
           safety: this.safety,
           model: this.model,
@@ -684,20 +704,25 @@ export class Harness {
           // 板任务台账：execute 内 submit(label=板 id 本名)——agent_team_task_wait/stop 可等可停；成员实体本身不进账本
           tasks: this.tasks,
           // 回合边界注入(T3 agent-message):worker 每轮 execute 前 drainInbox——与 send_agent_team_message
-          // 两面共用同一 FileInbox 实例,leader↔teammate 消息闭环单点
-          inbox: this.inbox,
-          inboxCursors: this.inboxCursors,
+          // 两面共用同一 FileInbox 实例,leader↔teammate 消息闭环单点。外部成员零注入(收窄形态不收消息,
+          // drainInbox 按缺席零操作——不是旗标;send_agent_team_message 收件闸另行点名拒)
+          ...(externalId === undefined ? { inbox: this.inbox, inboxCursors: this.inboxCursors } : {}),
+          // 外部执行缝(spec §4.5 收窄形态):externalId 在场才注入 runner(内置成员零此键)
+          ...(externalId !== undefined ? { externalRunner } : {}),
           ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
           // 路由 ask(P2 Task 1,fork deriveChildRegistry 同语义):装配真实接缝在座才透传——headless 装配
           // (opts.ask 缺省=工具注册面落 headlessAskStub)不透传,成员面维持剔除旧制;归因(label=成员名,
           // taskId=板任务 id)由 teammate.execute 逐任务带上,经本闭包转交 deriveTeammateRegistry
-          // (P2 Task 2 收敛:6 位置参 → opts 对象,行为逐字节等价)
+          // (P2 Task 2 收敛:6 位置参 → opts 对象,行为逐字节等价)。外部成员保留注入但 execute 缝不触
+          // (零派生面构建——外部进程无工具可给)
           registryFactory: (b: ToolRegistry, askedBy?: { label: string; taskId?: string }) => deriveTeammateRegistry(b, this.taskboard, {
             messageTool: makeSendMessageTool({
               inbox: this.inbox,
               ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
               from: () => name,
               ...teammateSendTargets(this.team, teamId, name),
+              // 外部成员禁收消息闸(spec §4.5):收件人 teammate 实例经注册表解析,isExternal 点名拒
+              recipientTeammate: (n) => this.team.get(n),
               // 发送方限流闸：teammate→teammate 平级互发受窗（leader 双向豁免）
               rateGuard: this.teamMsgRateGuard,
             }),
@@ -717,27 +742,42 @@ export class Harness {
       });
       const registered = this.team.register(tm);
       if (!registered.ok) return registered;
-      persistRoster({ name, teamId, framing, createdAt: tm.createdAt });
+      persistRoster({ name, teamId, framing, createdAt: tm.createdAt, ...(externalId !== undefined ? { externalId } : {}) });
       // teammate 定位:长驻执行体是「声明」不是任务——无生命周期、不进任务
       // 账本(账本只承载有生命周期的工作单元,假 running 态即语义污染,task_wait 等待面随之纯净);
       // 存活面=TeamRegistry(退出链 team.stopAll() 收口),打断走 agent_team_task_stop 按名寻址
       tm.kick(); // 建即起 claim 循环(「claims unassigned tasks」承诺即时生效;空板自然收兵零开销)
       return ok({ name });
     };
-    this.restoreTeammate = (rec) => mountTeammate(rec.name, rec.framing, rec.teamId, rec.createdAt);
+    this.restoreTeammate = (rec) => mountTeammate(rec.name, rec.framing, rec.teamId, rec.createdAt, rec.externalId);
     this.teamAdapter = {
       spawn: (input: SubagentSpawnInput, teamId: string): Result<{ name: string }> => {
-        // 名称必传(2026-12-17 用户裁定「内部调用也要加上姓名 required」):team 通道同口径,不回退 agent_id/'worker'
+        // 名称必传(裁定单点见 subagent LABEL_REQUIRED_MSG):team 通道同口径,不回退 agent_id/'worker'
         let name: string;
         try {
           name = requireSpawnLabel(input.label);
         } catch (e) {
           return fail('INVALID_ARG', e instanceof Error ? e.message : String(e));
         }
+        // 外部成员(spec §4.5 收窄形态):external 在场=收窄形态——条目实时决议校验(配置变更下轮生效),
+        // 框定留空(外部进程无角色行,简报=任务 title+spec),prompt/agent_id 均可省
+        if (input.external !== undefined) {
+          if (externalRunner.resolve(input.external) === undefined) {
+            return fail('INVALID_ARG', unknownExternalAgentMessage(input.external, externalRunner.enabledIds()));
+          }
+          return mountTeammate(name, '', teamId, undefined, input.external);
+        }
         let framing: string;
         if (input.agent_id !== undefined) {
           try {
             const def = agents.resolve(input.agent_id);
+            // agent.md executor: external:<id> 语义与 spawn 分流一致：角色定义即外置成员（外部进程零框定）
+            if (def.externalAgent !== undefined) {
+              if (externalRunner.resolve(def.externalAgent) === undefined) {
+                return fail('INVALID_ARG', unknownExternalAgentMessage(def.externalAgent, externalRunner.enabledIds()));
+              }
+              return mountTeammate(name, '', teamId, undefined, def.externalAgent);
+            }
             framing = `Your role: ${def.name} (${def.id}); duties: ${def.framing}`;
           } catch (e) {
             return fail('INVALID_ARG', e instanceof Error ? e.message : String(e));
@@ -751,20 +791,14 @@ export class Harness {
     // spawn 注册附带呈现元数据（D26/J1）：调用行动词迁自 tui/tool-verbs 旧 VERBS 表；display 为纯
     // 呈现数据（模型面 schema 只取 name/description/parameters，零影响）。工厂文件（subagent.ts 等）
     // 不在 J1 改动清单，故在注册点附加
-    this.tools.register({ ...makeSpawnTool(this.runner), display: { verb: 'SPAWN' } });
-    // TaskBoard:会话内单物理板;init 只恢复不 kick;leader 工具面;team 预算帽缺省不设;
-    // external-cli 执行体路由(无环:executors 零 board 反向引用)
+    this.tools.register({ ...makeSpawnTool(this.runner, externalEnabled), display: { verb: 'SPAWN' } });
+    // TaskBoard:会话内单物理板;init 只恢复不 kick;leader 工具面;team 预算帽缺省不设
     this.agentTeams = new AgentTeamRegistry(new MemoryAgentTeamStore());
     this.taskboard = new TaskBoard({
       store: this.memoryBoardStore,
       registry: this.tasks,
       team: this.team,
       agentTeams: this.agentTeams,
-      externalExecutor: new ExternalCliExecutor({
-        sandbox: this.sandbox,
-        registry: this.tasks,
-        ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
-      }),
       ...(teamTokenCapEnv() !== undefined ? { teamTokenCap: teamTokenCapEnv() } : {}),
       ...(opts.onEvent ? { onEvent: opts.onEvent } : {}),
     });
@@ -801,7 +835,7 @@ export class Harness {
         parameters: {
           type: 'object',
           additionalProperties: false,
-          required: ['teamId', 'name', 'prompt', 'agent_id'],
+          required: ['teamId', 'name', 'prompt', 'agent_id', 'external'],
           properties: {
             teamId: { type: 'string', description: 'teamId from create_agent_team; this teammate only claims that team\'s tasks.' },
             name: { type: 'string', description: 'Unique display name among living teammates on the team.' },
@@ -814,27 +848,34 @@ export class Harness {
               description:
                 'Registered agent/preset id for framing, or JSON null when using prompt. Do not invent ids or pass the string "null".',
             },
+            external: {
+              type: ['string', 'null'],
+              description:
+                'External CLI agent id from Settings → External agents: this teammate runs each claimed board task in that product (one process per task, brief = task title+spec); no inbox, does not participate in member messaging; null (default) = built-in Reactor teammate',
+            },
           },
         },
         description:
-          'Register a long-lived teammate on a team (teamId from create_agent_team). Call before create_agent_team_task: board tasks run when this teammate claims unassigned work or is assigned. Usual call: teamId + name + prompt, agent_id JSON null. Teammates keep context across tasks and run one task at a time; interrupt the current task with agent_team_task_stop (member stays). One-shot subtasks outside the board: use spawn.',
+          'Register a long-lived teammate on a team (teamId from create_agent_team). Call before create_agent_team_task: board tasks run when this teammate claims unassigned work or is assigned. Usual call: teamId + name + prompt, agent_id JSON null. Pass external=<configured external agent id> (with prompt/agent_id JSON null) to run each claimed task in that external CLI product instead. Teammates keep context across tasks and run one task at a time; interrupt the current task with agent_team_task_stop (member stays). One-shot subtasks outside the board: use spawn.',
         category: 'task',
         fullObservation: true,
         executor: async (input) => {
-          const raw = input as { teamId?: unknown; name?: unknown; prompt?: unknown; agent_id?: unknown };
+          const raw = input as { teamId?: unknown; name?: unknown; prompt?: unknown; agent_id?: unknown; external?: unknown };
           const teamId = typeof raw.teamId === 'string' ? raw.teamId.trim() : '';
           const name = typeof raw.name === 'string' ? raw.name.trim() : '';
           const prompt = typeof raw.prompt === 'string' && !jsonAbsent(raw.prompt, true) ? raw.prompt : undefined;
           const agentId = typeof raw.agent_id === 'string' && !jsonAbsent(raw.agent_id, true) ? raw.agent_id.trim() : undefined;
+          const external = typeof raw.external === 'string' && !jsonAbsent(raw.external, true) ? raw.external.trim() : undefined;
           if (teamId === '') throw new CodedToolError('INVALID_ARG', 'teamId is required');
           if (name === '') throw new CodedToolError('INVALID_ARG', 'name is required');
-          if (!prompt && !agentId) {
+          // 收窄形态(spec §4.5):external 在场即放行(prompt/agent_id 均可省——外部成员无角色行,简报=任务 title+spec)
+          if (!prompt && !agentId && !external) {
             throw new CodedToolError(
               'INVALID_ARG',
-              'prompt or agent_id is required: pass a non-empty prompt with agent_id JSON null (usual), or a real registered agent_id',
+              'prompt, agent_id or external is required: pass a non-empty prompt with agent_id JSON null (usual), a real registered agent_id, or an external agent id from Settings → External agents',
             );
           }
-          const r = this.teamAdapter.spawn({ prompt, agent_id: agentId, label: name }, teamId);
+          const r = this.teamAdapter.spawn({ prompt, agent_id: agentId, external, label: name }, teamId);
           if (!r.ok) return { exitCode: 1, stdout: r.error.message, stderr: '', timedOut: false };
           // 成员名册直播(与 create_agent_team → team-created 同形):GUI 队卡「成员」栏不靠快照轮询
           const tm = this.team.get(r.value.name);
@@ -845,6 +886,7 @@ export class Harness {
               teamId,
               createdAt: tm?.createdAt ?? Date.now(),
               busy: tm?.isBusy() ?? false,
+              ...(external !== undefined ? { externalAgent: external } : {}),
             },
             ts: Date.now(),
           });
@@ -869,6 +911,8 @@ export class Harness {
         knownRecipients: () => this.team.aliveNames(),
         from: () => LEADER_RECIPIENT,
         recipientTeamId: (name) => this.team.teamIdOf(name),
+        // 外部成员禁收消息闸(spec §4.5):收件人 teammate 实例经注册表解析,isExternal 点名拒
+        recipientTeammate: (name) => this.team.get(name),
         // 限流闸透传：leader 面豁免在 message-tools 内判——主 agent 协调当前
         // 执行体恒不限流,闸单实例两面共享与 teammate 面同账本（键含队 id 不串账）
         rateGuard: this.teamMsgRateGuard,

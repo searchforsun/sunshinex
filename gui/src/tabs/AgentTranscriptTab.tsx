@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react';
-import { ArrowDown, Check, Copy } from 'lucide-react';
+import { ArrowDown, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { t } from '../i18n';
 import { chaseScrollBottom, fmtTokens, messageTimeMs } from '../ui-util';
 import type { AgentActivity } from './agent-activity';
@@ -7,7 +7,7 @@ import type { TaskBoardState } from '../projection';
 import type { Connection } from '../connection';
 import { ChatEntryView, CollapsibleBubble, ThinkingEntryView, ToolEntryView } from '../pages/Chat';
 import { PlainUserText } from '../pages/chat/entry-user-bubble';
-import { RunEntryView } from '../pages/chat/EntryViews';
+import { RunEntryView, runElapsed } from '../pages/chat/EntryViews';
 import { TipButton } from '../pages/chat/RunFooter';
 import { ToolSegBlock } from '../pages/chat/ToolGroups';
 import { useCopyFeedback } from '../use-copy-feedback';
@@ -15,6 +15,7 @@ import { runFooterMapOf, taskNameResolverOf, teamNameResolverOf } from '../pages
 import { collapsedHiddenKeys, isMidRunInsert, useAutoCollapseRuns } from '../pages/chat/use-chat-fold';
 import { SelActionsOverlay } from '../pages/chat/SelActionsOverlay';
 import { useUsageStats } from '../usage-stats';
+import { extAgentCommandOf, extAgentIdOfLabel, externalLogoOf, externalPresetNameOf } from '../ext-agent-logos';
 import type { ChatEntry } from '../chat-reducer';
 
 /**
@@ -99,8 +100,66 @@ const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, 
   );
 });
 
+/** 外置智能体轮首品牌行：产品图标+产品名+状态耗时（运行中/已运行）；含工具/思考行时整行可点展开/折叠 */
+function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
+  logo: string;
+  name: string | undefined;
+  run: ChatEntry;
+  hasProcess: boolean;
+  collapsed: boolean;
+  onToggle: () => void;
+}): JSX.Element {
+  const [, setTick] = useState(0);
+  const streaming = run.streaming === true;
+  useEffect(() => {
+    if (!streaming) return;
+    const h = setInterval(() => setTick((v) => v + 1), 1_000);
+    return () => clearInterval(h);
+  }, [streaming]);
+  const sec = run.seconds !== undefined
+    ? run.seconds
+    : streaming && run.ts !== undefined
+      ? Math.max(0, Math.round((Date.now() - run.ts) / 1000))
+      : undefined;
+  const dur = sec !== undefined ? runElapsed(sec) : undefined;
+  const status = streaming
+    ? dur !== undefined ? t(`Running ${dur}`, `运行中 ${dur}`) : t('Running', '运行中')
+    : dur !== undefined ? t(`Worked for ${dur}`, `已运行 ${dur}`) : t('Worked', '已运行');
+  const inner = (
+    <>
+      <span className="sx-agent-ext-brand-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />
+      {name !== undefined && <span className="sx-agent-ext-brand-name">{name}</span>}
+      <span className="sx-agent-ext-brand-status">{status}</span>
+      {hasProcess && (
+        <span className="sx-agent-ext-brand-chev" aria-hidden="true">
+          {collapsed ? <ChevronRight size={14} strokeWidth={1.75} /> : <ChevronDown size={14} strokeWidth={1.75} />}
+        </span>
+      )}
+    </>
+  );
+  if (hasProcess) {
+    return (
+      <button
+        type="button"
+        className="sx-agent-ext-brand sx-agent-ext-brand-round sx-agent-ext-brand-toggle"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? t('Expand tool and thinking rows', '展开工具与思考行') : t('Collapse tool and thinking rows', '收起工具与思考行')}
+        onClick={onToggle}
+      >
+        {inner}
+      </button>
+    );
+  }
+  return <div className="sx-agent-ext-brand sx-agent-ext-brand-round">{inner}</div>;
+}
+
 export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, task, focusTaskId, onOpenFile, onOpenDiff, onOpenAgent, onOpenLeader, onOpenTask, onInsertMain, onSideAsk }: AgentTranscriptTabProps): JSX.Element {
   const usageOn = useUsageStats(); // 用量统计开关(子智能体面同口径):关=运行行隐步数+tokens
+  // 外置产品品牌行(G14.202 页头已退役,此处仅外置条目在转录开头补一行 logo+产品名——内置 fork 零渲染):
+  // 活动卡 externalAgent(runner 事件盖戳) → id → command → 预置 logo;custom/表外=undefined → 零行
+  const extCommand = extAgentCommandOf(activities?.externalAgent ?? extAgentIdOfLabel(activities?.label));
+  const extLogo = extCommand !== undefined ? externalLogoOf(extCommand) : undefined;
+  const extName = extCommand !== undefined ? externalPresetNameOf(extCommand) : undefined;
   const member = activities?.label ?? '';
   const leaderTo = onOpenLeader !== undefined ? (m: { text: string }): void => onOpenLeader({ member, text: m.text, dir: 'toLeader' }) : undefined;
   const leaderFrom = onOpenLeader !== undefined ? (m: { from: string; text: string }): void => onOpenLeader({ member, text: m.text, dir: 'fromLeader' }) : undefined;
@@ -186,7 +245,37 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
   /** G14.2xx 工具/思考段 = 主对话 ToolSegBlock 同件:同类型相邻已完成工具行聚合并可平级展开
    *  (buildSegNodes 单点),非同类行/思考行天然切断;closed=轮折叠态(主对话 G14.31 同款,
    *  hiddenKeys 折叠区间内的工具/思考行进 seg-collapse 平滑容器) */
+  /** 轮次（run 条）是否含工具/思考行：品牌行右侧 chevron 仅此时出（点击折叠/展开该轮过程行） */
+  const processByRun = useMemo(() => {
+    const m = new Map<string, boolean>();
+    let cur: string | null = null;
+    for (const e of entries) {
+      if (e.kind === 'run') {
+        cur = e.key;
+        m.set(e.key, false);
+      } else if (e.kind === 'tool' || e.kind === 'thinking') {
+        if (cur !== null) m.set(cur, true);
+      } else if (e.kind === 'user') {
+        cur = null;
+      }
+    }
+    return m;
+  }, [entries]);
+  const hasAnyRun = useMemo(() => entries.some((e) => e.kind === 'run'), [entries]);
+  /** 旧档/无 run 外部转录回落：单品牌行（置于任务气泡后/首个输出前） */
+  const brandFallbackEl: JSX.Element | null = extLogo !== undefined ? (
+    <div key="ext-brand-fallback" className="sx-agent-ext-brand">
+      <span className="sx-agent-ext-brand-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: extLogo }} />
+      {extName !== undefined && <span className="sx-agent-ext-brand-name">{extName}</span>}
+    </div>
+  ) : null;
   const nodes: JSX.Element[] = [];
+  let fallbackBrandPlaced = hasAnyRun || brandFallbackEl === null;
+  const placeFallbackBrand = (): void => {
+    if (fallbackBrandPlaced) return;
+    nodes.push(brandFallbackEl!);
+    fallbackBrandPlaced = true;
+  };
   let seg: ChatEntry[] = [];
   const flushSeg = (): void => {
     if (seg.length === 0) return;
@@ -233,6 +322,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       || e.kind === 'thinking'
       || ((e.kind === 'assistant' || e.kind === 'user' || e.kind === 'notice') && hiddenKeys.has(e.key))
     ) {
+      if (e.kind !== 'user') placeFallbackBrand(); // 旧档无 run：品牌行=输出首行(任务气泡之后)
       if (seg.length > 0 && hiddenKeys.has(seg[0]!.key) !== hiddenKeys.has(e.key)) flushSeg(); // 运行中折叠留出的末条另起段
       seg.push(e);
       continue;
@@ -246,17 +336,33 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       );
       continue;
     }
-    // G14.2xx b run 条走 RunEntryView(主对话同件:streaming=运行中秒针行,sealed=已运行 Xs;
-    // 自带 border-bottom 分割线);sealed 行=轮折叠开关(collapsed/onToggle 主对话同款)
+    // 外置智能体每轮以产品品牌行为轮首（图标+产品名+耗时+过程行折叠 chevron）；
+    // 内置 fork 仍走 RunEntryView（已运行 Xs 行）。
     if (e.kind === 'run') {
-      nodes.push(
-        <RunEntryView key={e.key} entry={e} collapsed={collapsedRuns.has(e.key)} onToggle={toggleRun} />,
-      );
+      if (extLogo !== undefined) {
+        nodes.push(
+          <ExtRoundBrand
+            key={`ext-round:${e.key}`}
+            logo={extLogo}
+            name={extName}
+            run={e}
+            hasProcess={processByRun.get(e.key) === true}
+            collapsed={collapsedRuns.has(e.key)}
+            onToggle={() => toggleRun(e.key)}
+          />,
+        );
+      } else {
+        nodes.push(
+          <RunEntryView key={e.key} entry={e} collapsed={collapsedRuns.has(e.key)} onToggle={toggleRun} />,
+        );
+      }
       continue;
     }
+    placeFallbackBrand(); // 旧档无 run：品牌行=输出首行
     nodes.push(<ChatEntryView key={e.key} entry={e} footerRun={runFooterByEntry.get(e.key)} onOpenFile={onOpenFile} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />);
   }
   flushSeg();
+  placeFallbackBrand(); // 仅任务气泡/空输出兜底
 
   return (
     <div className="sx-agent-page" aria-label="agent transcript">
@@ -264,15 +370,25 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       <SelActionsOverlay containerRef={bodyRef} onInsert={onInsertMain ?? (() => {})} onSideAsk={onSideAsk} />
       <div className="sx-agent-page-body sx-agent-thread chat" ref={bodyRef} onScroll={onScroll}>
         {userText !== '' && (
-          <TranscriptUserBubble text={userText} copied={copied === 'ok'} onCopy={() => copyText(userText)} onOpenFile={onOpenFile} />
+          <TranscriptUserBubble
+            text={userText}
+            ts={entries.find((e) => typeof e.ts === 'number' && e.ts > 0)?.ts}
+            copied={copied === 'ok'}
+            onCopy={() => copyText(userText)}
+            onOpenFile={onOpenFile}
+          />
         )}
         {activities === undefined || entries.length === 0 ? (
-          userText === '' ? (
-            <div className="board-empty-state" role="status">
-              <p className="board-empty-title">{t('No agent activity', '无活动记录')}</p>
-              <p className="board-empty-hint">{t('This agent produced no activity in the session (or the stream was reset after a refresh).', '该子智能体的活动流在本会话内未产生（或页面刷新后已重置）。')}</p>
-            </div>
-          ) : null
+          <>
+            {/* 外置品牌行:任务气泡之后、正文上侧(2026-12-19 用户裁定) */}
+            {brandFallbackEl}
+            {userText === '' ? (
+              <div className="board-empty-state" role="status">
+                <p className="board-empty-title">{t('No agent activity', '无活动记录')}</p>
+                <p className="board-empty-hint">{t('This agent produced no activity in the session (or the stream was reset after a refresh).', '该子智能体的活动流在本会话内未产生（或页面刷新后已重置）。')}</p>
+              </div>
+            ) : null}
+          </>
         ) : (
           nodes
         )}

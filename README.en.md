@@ -12,7 +12,7 @@ Built for complex, long-running coding tasks · TUI / GUI / CLI with phone acces
 
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.9-339933?logo=nodedotjs&logoColor=white)](docs/PLATFORM.md)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/PLATFORM.md)
-[![Release](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.1.0)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](AGENTS.md)
 [![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](AGENTS.md)
 
@@ -57,6 +57,7 @@ Built for complex, long-running coding tasks · TUI / GUI / CLI with phone acces
 | **Scheduled tasks** | Auto-dispatch on schedule; "every N" cadence; create tasks in natural language |
 | **IM channels** | Feishu / Telegram bots with two-way delivery and remote commands |
 | **Multi-agent** | Task board + approval gates + resident teammates; crash-recoverable |
+| **External agents** | Dispatch whole tasks to external coding CLI / ACP agents (Codex, Claude Code, OpenCode and four more presets); session resume and install probing |
 | **Long-task reliability** | Verify-fix loop + message queue + resume / rewind / fork; worktree isolation |
 | **Production security** | Three permission modes + three-state approval + Landlock; tunnel auth; SSH fingerprint pinning |
 | **Memory & knowledge** | Three-level memory + learned skills + vector search + web tools |
@@ -89,7 +90,7 @@ Layering: `graph → loop → harness → model / storage`; CLI / TUI / GUI shar
 
 ```bash
 # ① Install straight from GitHub Release (recommended)
-npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.0/sunshinex-agent-1.0.0.tgz
+npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.1.0/sunshinex-agent-1.1.0.tgz
 
 # ② npm registry
 npm install -g sunshinex-agent

@@ -9,7 +9,6 @@ import {
 import type { TeamStoreBackend } from './store';
 import type { TeamRegistry } from './teammate';
 import type { AgentTeamRegistry } from './team-registry';
-import type { ExternalExecutorLike } from './executors/external-cli';
 
 const RESTART_RUNNING_NOTE = 'interrupted by restart (execution lost — recreate the task if needed)';
 const RESTART_PENDING_NOTE = 'no live executors after restart — recreate the task if needed';
@@ -38,15 +37,13 @@ export function isUserAbort(code?: string, message?: string): boolean {
 }
 
 /** TaskBoard 协调器:创建/依赖/指派/停止 + 事件发射 + event sourcing + 批量并行派发。
- *  内部任务只经 teammate 认领/指派执行(与临时 fork 解耦);external-cli 为独立执行体。
+ *  任务只经 teammate 认领/指派执行(与临时 fork 解耦;外置 agent 经外置成员走统一 runner)。
  *  派发 pending→running;回写 running→success|failed|cancelled。init 只恢复不 kick。 */
 export interface TaskBoardDeps {
   store: TeamStoreBackend;
   registry: TaskRegistry;
   onEvent?: (e: SessionEvent) => void;
   now?: () => number;
-  /** 单任务执行预算上限(ms),缺省 30 分钟 */
-  taskTimeoutMs?: number;
   /** 未终态任务限流,缺省 64 */
   maxOpenTasks?: number;
   /** 容量退避重派间隔(ms):并发护栏拒绝后等多少再重派,缺省 1000(测试可注入短值) */
@@ -58,12 +55,9 @@ export interface TaskBoardDeps {
   agentTeams?: AgentTeamRegistry;
   /** team 预算帽(缺省不设):整板累计 tokens 上限,超帽 drain/claim 双前置拦截——任务留 pending 不失败 */
   teamTokenCap?: number;
-  /** external-cli 执行体:executorHint 'external-cli' 的任务路由至此;缺席则内部任务仍只走认领 */
-  externalExecutor?: ExternalExecutorLike;
 }
 
 const DEFAULT_MAX_OPEN = 64;
-const DEFAULT_TASK_TIMEOUT_MS = 30 * 60 * 1000;
 const DEFAULT_RETRY_DELAY_MS = 1000;
 
 export class TaskBoard {
@@ -86,13 +80,11 @@ export class TaskBoard {
   private readonly closedLedgers = new Set<string>();
   private readonly now: () => number;
   private readonly maxOpen: number;
-  private readonly taskTimeoutMs: number;
   private readonly retryDelayMs: number;
 
   constructor(private readonly deps: TaskBoardDeps) {
     this.now = deps.now ?? Date.now;
     this.maxOpen = deps.maxOpenTasks ?? DEFAULT_MAX_OPEN;
-    this.taskTimeoutMs = deps.taskTimeoutMs ?? DEFAULT_TASK_TIMEOUT_MS;
     this.retryDelayMs = deps.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
   }
 
@@ -179,7 +171,6 @@ export class TaskBoard {
     spec: string;
     dependsOn?: string[];
     assignee?: string;
-    executor?: 'internal' | 'external-cli';
     retryOf?: string;
   }): Result<{ taskId: string }> {
     if (typeof input.title !== 'string' || input.title.length === 0 || typeof input.spec !== 'string' || input.spec.length === 0) {
@@ -224,7 +215,6 @@ export class TaskBoard {
     const ev: BoardEvent = {
       t: 'task-created', taskId, title: input.title, spec: input.spec, dependsOn: deps, teamId: input.teamId, ts: this.now(),
       ...(input.retryOf !== undefined ? { retryOf: input.retryOf } : {}),
-      ...(input.executor !== undefined ? { executorHint: input.executor } : {}),
     };
     this.applyAndPersist(ev);
     if (input.assignee !== undefined && input.assignee.length > 0) {
@@ -235,7 +225,6 @@ export class TaskBoard {
     this.emit('task-created', {
       taskId, title: input.title, spec: input.spec, dependsOn: deps, teamId: input.teamId,
       ...(input.retryOf !== undefined ? { retryOf: input.retryOf } : {}),
-      ...(input.executor !== undefined ? { executorHint: input.executor } : {}),
       ...(teamMeta !== undefined ? { teamName: teamMeta.name, teamCreatedAt: teamMeta.createdAt } : {}),
     });
     this.kick();
@@ -311,9 +300,7 @@ export class TaskBoard {
     this.applyAndPersist({ t: 'status-changed', taskId, from, to: 'cancelled', ts: this.now(), note: 'stopped', reason });
     this.emit('task-status-changed', { taskId, from, status: 'cancelled', note: 'stopped', reason });
     this.emitBlockedDownstream(taskId);
-    if (from === 'running' && task.executedBy === 'external-cli') {
-      this.deps.externalExecutor?.stop?.(taskId);
-    } else if (from === 'running' && task.executedBy !== undefined) {
+    if (from === 'running' && task.executedBy !== undefined) {
       this.deps.team?.get(task.executedBy)?.interruptCurrent();
     }
     // 停止=释放执行槽,与 finishExecution 终态路径同样重派:成员随后的回写因已终态
@@ -428,12 +415,8 @@ export class TaskBoard {
     }
   }
 
-  /** 内部任务只经 teammate 指派/认领;无活成员或指派未命中则留 pending(claimDeferred 防 drain 空转)。禁临时 fork。 */
+  /** 任务只经 teammate 指派/认领;无活成员或指派未命中则留 pending(claimDeferred 防 drain 空转)。禁临时 fork。 */
   private async executeOne(task: BoardTask): Promise<void> {
-    if (task.executorHint === 'external-cli' && this.deps.externalExecutor !== undefined) {
-      await this.executeExternal(task, this.deps.externalExecutor);
-      return;
-    }
     const team = this.deps.team;
     if (team !== undefined) {
       const tm = task.assignee !== undefined ? team.get(task.assignee) : undefined;
@@ -452,30 +435,6 @@ export class TaskBoard {
       }
     }
     this.claimDeferred = true;
-  }
-
-  private async executeExternal(task: BoardTask, executor: ExternalExecutorLike): Promise<void> {
-    if (!this.markClaimed(task.id, 'external-cli')) return;
-    const delegationId = task.id; // 统一 id:委派标识=板 id 本名
-    this.emit('delegation-started', { delegationId, kind: 'external-cli', label: delegationId });
-    const startedAt = this.now();
-    let r: { ok: boolean; reply: string; tokens: number };
-    try {
-      r = await executor.run({ id: task.id, title: task.title, spec: task.spec }, { deadlineAt: Date.now() + this.taskTimeoutMs });
-    } catch (e) {
-      r = { ok: false, reply: e instanceof Error ? e.message : String(e), tokens: 0 };
-    }
-    const durationMs = this.now() - startedAt;
-    if (this.state.tasks[task.id]?.status === 'cancelled') {
-      this.emit('delegation-ended', { delegationId, kind: 'external-cli', status: 'skipped', tokens: r.tokens });
-      return;
-    }
-    if (r.ok) {
-      this.finishExecution(task.id, { ok: true, by: 'external-cli', reply: r.reply, tokens: r.tokens, durationMs });
-    } else {
-      this.finishExecution(task.id, { ok: false, by: 'external-cli', durationMs, error: { code: 'EXTERNAL', message: r.reply } });
-    }
-    this.emit('delegation-ended', { delegationId, kind: 'external-cli', status: r.ok ? 'done' : 'failed', tokens: r.tokens });
   }
 
   /** running → success|failed|cancelled。已是终态则幂等成功,不改状态、不重复记账。 */

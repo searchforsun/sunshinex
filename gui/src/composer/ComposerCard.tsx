@@ -26,6 +26,9 @@ import {
  * 恒透明(单绘制无叠影),组字段由调用面经 onCompositionRange 回抛在高亮层压平为普通前景段
  * (既有芯片全程保留);组字下划线由浏览器装饰层绘制,不受透明字影响。
  */
+/** 组字期 Enter 探测的 palette 挂载选择器（keydown 预检与 compositionEnd 复查共用——新增面板两处同步改） */
+const PALETTE_MOUNT_SELECTOR = '.file-palette, .ref-palette, .cmd-palette, .sx-group-palette';
+
 interface ComposerCardProps {
   /** textarea aria-label(查询锚) */
   label: string;
@@ -306,7 +309,7 @@ export function ComposerCard({
             // 组字期 Chromium 可能报 key='Process',物理键位仍可由 code 识别
             if ((e.key === 'Enter' || e.code === 'Enter') && !e.shiftKey && e.nativeEvent.isComposing) {
               imeEnterPendingRef.current =
-                e.currentTarget.closest('.sx-composer')?.querySelector('.file-palette, .ref-palette, .cmd-palette, .sx-group-palette') !== null;
+                e.currentTarget.closest('.sx-composer')?.querySelector(PALETTE_MOUNT_SELECTOR) !== null;
             }
             onKeyDown(e);
           }}
@@ -331,7 +334,7 @@ export function ComposerCard({
               const el = e.currentTarget;
               window.setTimeout(() => {
                 const root = el.closest('.sx-composer');
-                if (root === null || root.querySelector('.file-palette, .ref-palette, .cmd-palette, .sx-group-palette') === null) return;
+                if (root === null || root.querySelector(PALETTE_MOUNT_SELECTOR) === null) return;
                 el.focus();
                 el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
               }, 0);

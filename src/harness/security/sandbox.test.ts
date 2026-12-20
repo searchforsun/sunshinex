@@ -325,3 +325,94 @@ test('exec timeoutToBackground：正常快速命令语义不变', async () => {
   assert.equal(r.value.timedOut, false);
   assert.equal(r.value.stdout.trim(), 'fast-ok');
 });
+
+/**
+ * 外部 agent cli/acp 传输的执行底座（stdin 面）：ACP 等协议需要对子进程写 stdin——execBackground
+ * 缺省 stdio[0]='ignore'（无 stdin 管道）承载不了，input 一次性投递与 execInteractive 常开管道由此承接。
+ * 断言前提对 shell 中立（§14）：经 node -e 读 stdin（JS 串无 $/反引号，双引号内的 > 不落 shell 重定向，
+ * 跨 Git Bash/POSIX sh/PowerShell 回落面语义一致）。
+ */
+test('execBackground input：stdin 写入后收口，子进程回读投递内容', async () => {
+  const sb = new ProcessSandbox();
+  const chunks: string[] = [];
+  let exited: (() => void) | undefined;
+  const done = new Promise<void>((r) => { exited = r; });
+  const r = await sb.execBackground(`node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log('got:'+d.trim()))"`, {
+    input: 'hello-prompt\n',
+    onData: (d) => chunks.push(d),
+    onExit: () => exited?.(),
+  });
+  assert.ok(r.ok, `提交应成功，实际 ${r.ok ? '' : r.error.code}`);
+  await done;
+  assert.match(chunks.join(''), /got:hello-prompt/);
+});
+
+/**
+ * 外部 agent 条目 env 透传面（多账号/多端点隔离，CLAUDE_CONFIG_DIR 类）：env 合并式注入——
+ * 不吞宿主环境（node 命令本身经宿主 PATH 解析即隐证，注入变量显式断言）。
+ * 断言前提对 shell 中立（§14）：node -e 读环境变量（JS 串无 $/反引号，跨 shell 面语义一致）。
+ */
+test('execBackground env：条目 env 合并注入，子进程可见注入变量', async () => {
+  const sb = new ProcessSandbox();
+  const chunks: string[] = [];
+  let exitCode = -1;
+  let exited: (() => void) | undefined;
+  const done = new Promise<void>((r) => { exited = r; });
+  const r = await sb.execBackground(`node -e "console.log('V='+process.env.__SUNX_TEST_ENV)"`, {
+    env: { __SUNX_TEST_ENV: 'x' },
+    onData: (d) => chunks.push(d),
+    onExit: (code) => { exitCode = code; exited?.(); },
+  });
+  assert.ok(r.ok, `提交应成功，实际 ${r.ok ? '' : r.error.code}`);
+  await done;
+  assert.equal(exitCode, 0);
+  assert.match(chunks.join(''), /V=x/, '注入变量子进程可见');
+});
+
+test('execInteractive：常开 stdin 双向——写入一行读回显，随后收割不留孤儿', async () => {
+  const sb = new ProcessSandbox();
+  let pid = 0;
+  const p = new Promise<string>((res, rej) => {
+    void sb.execInteractive!(`node -e "process.stdin.on('data',c=>console.log('echo:'+c.toString().trim()))"`, {
+      onData: (d) => { if (d.includes('echo:')) res(d.trim()); },
+      onExit: () => {},
+    }).then((rr) => {
+      if (!rr.ok) { rej(new Error(`提交应成功，实际 ${rr.error.code}`)); return; }
+      assert.ok(rr.value.pid > 0, '应返回存活子进程 pid');
+      pid = rr.value.pid;
+      rr.value.stdin.write('ping\n');
+    }, rej);
+  });
+  try {
+    assert.match(await p, /^echo:ping$/);
+  } finally {
+    // 交互进程 stdin 常开不会自退：断言后按树收割（成败皆收），不留孤儿
+    sb.killBackground(pid);
+  }
+});
+
+/**
+ * acp 条目 env 透传面（多账号/多端点隔离，DEEPSEEK_API_KEY 类）：execInteractive env 合并式注入与
+ * execBackground 同式——不吞宿主环境（node 命令本身经宿主 PATH 解析即隐证，注入变量显式断言）。
+ */
+test('execInteractive env：条目 env 合并注入，子进程可见注入变量', async () => {
+  const sb = new ProcessSandbox();
+  const chunks: string[] = [];
+  let pid = 0;
+  let exited: (() => void) | undefined;
+  const done = new Promise<void>((r) => { exited = r; });
+  try {
+    const r = await sb.execInteractive(`node -e "console.log('V='+process.env.__SUNX_TEST_ENV)"`, {
+      env: { __SUNX_TEST_ENV: 'y' },
+      onData: (d) => chunks.push(d),
+      onExit: () => exited?.(),
+    });
+    assert.ok(r.ok, `提交应成功，实际 ${r.ok ? '' : r.error.code}`);
+    pid = r.value.pid;
+    await done;
+    assert.match(chunks.join(''), /V=y/, '注入变量子进程可见');
+  } finally {
+    // 交互进程 stdin 常开不会自退：子进程自退后 killBackground 幂等，成败皆收不留孤儿
+    sb.killBackground(pid);
+  }
+});

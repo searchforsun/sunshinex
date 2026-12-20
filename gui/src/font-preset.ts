@@ -1,6 +1,7 @@
 /**
  * 字体预设(全局管线版):四预设风格发散——default 紧凑(系统黑体,出厂)/
- * serif 衬线阅读(宋体·Georgia)/mono 终端等宽(Cascadia 全局)/roomy 宽松(黑体+现代等宽+大行距)。
+ * serif 衬线阅读(宋体·Georgia)/mono 终端等宽(系统无衬线界面+系统等宽代码/终端，ChatGPT 默认观感)/
+ * roomy 宽松(黑体+现代等宽+大行距)。
  *
  * 全局管线:预设落根内联字族与排版令牌——--font-ui(界面字族,全 GUI 无衬线位消费)/
  * --font-mono(等宽字族)/--f-base-lh(body 基础行高);字号不归预设(
@@ -21,7 +22,7 @@ import { notifyUiPref } from './ui-pref-sync';
 
 const KEY = 'sunshinex.font-preset';
 
-const SANS = `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif`;
+const SANS = `-apple-system, ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif`;
 const SERIF = `Georgia, 'Times New Roman', 'Source Han Serif SC', 'Noto Serif SC', 'SimSun', serif`;
 // mono 栈补 CJK 回退(「选择图片字体是全局漏网之鱼」):等宽栈全为拉丁字族,
 // 中文字符落到浏览器缺省(Windows=宋体衬线)即「字体逃逸」——generic 前插雅黑,CJK 走黑体、拉丁仍等宽
@@ -45,16 +46,16 @@ const PRESETS: Record<FontPreset, Record<string, string>> = {
     '--f-think-lh': '1.7',
   },
   mono: {
-    '--font-ui': MODERN_MONO,
-    '--font-mono': MODERN_MONO,
+    '--font-ui': SANS,
+    '--font-mono': SYSTEM_MONO,
     '--f-base-lh': '1.6',
-    '--f-para-gap': '13px',
-    '--f-body-lh': '1.65',
+    '--f-para-gap': '16px',
+    '--f-body-lh': '1.75',
     '--f-tool': '14px',
-    '--f-tool-lh': '1.5',
-    '--f-code-lh': '1.55',
+    '--f-tool-lh': '1.55',
+    '--f-code-lh': '1.6',
     '--f-code-pad': '8px 12px',
-    '--f-think-lh': '1.6',
+    '--f-think-lh': '1.7',
   },
   roomy: {
     '--font-ui': SANS,

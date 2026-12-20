@@ -27,10 +27,12 @@ import { ComposerPlusPanel } from '../composer/ComposerPlusPanel';
  */
 export function SideChatComposer(props: {
   readonly conn: Connection;
+  /** 主会话 id：草稿复用主对话模型清单/当前模型与思考强度（fork 后才换到 side 会话） */
+  readonly sessionId?: string;
   readonly root?: string;
   readonly insert?: string;
   readonly busy: boolean;
-  readonly onSend: (text: string) => void;
+  readonly onSend: (text: string, selection?: { model?: string; effort?: string }) => void;
   /** 「辅助对话的 @ 只有文件,应该对标主对话」：后台命令/团队任务实体组
    *  数据源(registry 自 services 透传;缺省=仅会话+文件组,旧桩面零变化) */
   readonly bgTasks?: readonly BgTaskRow[];
@@ -47,7 +49,7 @@ export function SideChatComposer(props: {
   /** 草稿文本变更上报(组件内 400ms 防抖→App patchTabMeta params.draftText→gui-state 写透) */
   readonly onTextChange?: (text: string) => void;
 }): JSX.Element {
-  const { conn, root, insert, insertContent, busy, onSend, bgTasks, board, initialText, draftRefContents, onTextChange, onRefContentsChange } = props;
+  const { conn, sessionId, root, insert, insertContent, busy, onSend, bgTasks, board, initialText, draftRefContents, onTextChange, onRefContentsChange } = props;
   const [text, setText] = useState(initialText !== undefined && initialText !== '' ? initialText : (insert ?? ''));
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const composingRef = useRef(false);
@@ -86,27 +88,50 @@ export function SideChatComposer(props: {
   });
   // pills=真组件复用(「和会话中的输入框一样,只去掉上下文圈;不要手搓」):
   // ComposerPillsLeft/Right 原件,本地态+空会话 ID(持久化调用静默失败=纯样式复用零逻辑改动);
-  // ctxInfo 恒 null=无上下文圆环(未 fork 无共享 ctx);modelInfo 本地构造(conn.settings 缺省模型)
+  // ctxInfo 恒 null=无上下文圆环(未 fork 无共享 ctx);modelInfo/强度复用主会话 sessionModel 数据面
   const [pillOpen, setPillOpen] = useState<'mode' | 'model' | 'plus' | null>(null);
   const [sessMode, setSessMode] = useState<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>('full-access');
-  const [modelInfo, setModelInfo] = useState<{ current?: string; choices: Array<{ id: string; model: string; baseUrl: string; effort?: string; supportsImages?: boolean }> } | null>(null);
-  const [sessEffort, setSelEffort] = useState<string | undefined>('medium');
-  // 模型清单(「新加的模型不在模型列表」同类面):挂载拉取 + config-changed
-  // settings/providers 帧重拉(daemon 收帧前已热载共享切换器)——曾只挂载快照一次,设置页加模型后滞留旧清单
+  const [modelInfo, setModelInfo] = useState<Awaited<ReturnType<Connection['sessionModel']>> | null>(null);
+  const [sessEffort, setSelEffort] = useState<string | undefined>(undefined);
+  // 模型清单/当前模型/强度(「复用主对话模型选择」):主会话 sessionModel 同源(displayName/supportsImages/effort 齐全);
+  // 无会话 id/旧桩面回退 settings.providers.choices 同字段映射;settings/providers 帧重拉同主对话
   const cfgTicks = useConfigChanged(conn);
   useEffect(() => {
-    conn.settings().then(
-      (view) => {
-        //  「去掉默认模型,用第一个 provider 的第一个 model」
-        const def = view.providers.choices[0]?.id;
-        setModelInfo({
-          current: def,
-          choices: view.providers.choices.map((c) => ({ id: c.id, model: c.id, baseUrl: '' })),
-        });
+    let alive = true;
+    const fromSettings = (): Promise<Awaited<ReturnType<Connection['sessionModel']>> | null> => {
+      if (typeof conn.settings !== 'function') return Promise.resolve(null);
+      return conn.settings().then(
+        (view) => ({
+          current: view.providers.choices[0]?.id,
+          choices: view.providers.choices.map((c) => ({
+            id: c.id,
+            model: c.model,
+            ...(c.displayName !== undefined ? { displayName: c.displayName } : {}),
+            baseUrl: c.baseUrl,
+            ...(c.reasoningEffort !== undefined ? { effort: c.reasoningEffort } : {}),
+            ...(c.contextWindow !== undefined ? { contextWindow: c.contextWindow } : {}),
+            ...(c.supportsImages !== undefined ? { supportsImages: c.supportsImages } : {}),
+          })),
+        }),
+        () => null,
+      );
+    };
+    const load: Promise<Awaited<ReturnType<Connection['sessionModel']>> | null> =
+      sessionId !== undefined && sessionId !== '' && typeof conn.sessionModel === 'function'
+        ? conn.sessionModel(sessionId).catch(() => null).then((info) => info ?? fromSettings())
+        : fromSettings();
+    load.then(
+      (info) => {
+        if (!alive || info === null) return;
+        setModelInfo(info);
+        setSelEffort(info.effort);
       },
       () => undefined,
     );
-  }, [conn, cfgTicks.settings, cfgTicks.providers]);
+    return () => {
+      alive = false;
+    };
+  }, [conn, sessionId, cfgTicks.settings, cfgTicks.providers]);
   // pills/+ 面板外点收(Chat.tsx 495 同款:面板内点与 + 钮自持,弹层内点不收——模型连选+强度不闪收)
   useEffect(() => {
     if (pillOpen === null) return;
@@ -174,7 +199,11 @@ export function SideChatComposer(props: {
     // 键面/点击面插的是名称,不还原则模型收到裸名称,主链契约破坏）
     const trimmed = expandEntityRefs(expandRefContents(expandFileRefs(expandRefNames(text, refEntries), root, resolveFileRef), refContentsRef.current), entityRefsRef.current).trim();
     if (trimmed === '') return;
-    onSend(trimmed);
+    const selection = {
+      ...(modelInfo?.current !== undefined ? { model: modelInfo.current } : {}),
+      ...(sessEffort !== undefined ? { effort: sessEffort } : {}),
+    };
+    onSend(trimmed, Object.keys(selection).length > 0 ? selection : undefined);
   };
   /** $/# 行选中：统一实体 chip 插入（协议统一；与主对话/编辑卡同单点） */
   const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {

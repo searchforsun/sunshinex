@@ -30,7 +30,7 @@ export { TurnUndoContext } from './turn-undone-context';
 export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry | undefined; onFork?: (runKey: string) => void }): JSX.Element {
   const { status, copy } = useCopyFeedback();
   const usageOn = useUsageStats(); // 用量统计开关:关=隐步数+tokens,时刻保留
-  const time = run?.endedTs !== undefined ? messageTimeMs(run.endedTs) : undefined;
+  const time = run?.endedTs !== undefined ? messageTimeMs(run.endedTs) : run?.ts !== undefined ? messageTimeMs(run.ts) : undefined;
   // 「token 速度显示到每轮花费 tokens 后面」:纯解码速度(解码窗=genMs−ttftMs),
   // 一位小数;TTFT 单独拆开(二轮裁定)随行显示平均首字延迟。任一元缺场(旧档/端点不回 completion_tokens)
   // 各自整项隐藏
@@ -45,7 +45,7 @@ export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry 
         onClick={() => copy(text)}
       />
       {onFork !== undefined && run !== undefined && <TipButton tip={t('Fork', '分叉')} label="fork session" icon={<GitFork size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={() => onFork(run.key)} />}
-      {(run?.steps !== undefined || run?.tokens !== undefined) && (
+      {(run?.steps !== undefined || run?.tokens !== undefined || time !== undefined) && (
         <span className="run-stats">
           {usageOn && run?.steps !== undefined && <span>{t(`${run.steps} steps`, `${run.steps} 步`)}</span>}
           {usageOn && run?.tokens !== undefined && <span>{fmtTokens(run.tokens)}</span>}

@@ -9,6 +9,8 @@ import type {
   ConfigChangedInfo,
   DirPickerResp,
   DiffResp,
+  ExternalAgentsOpInput,
+  ExternalAgentProbeView,
   FileResp,
   GuiAskAnswer,
   GuiPlanDecision,
@@ -238,7 +240,7 @@ export interface Connection {
   recentSessions(): Promise<Array<SessionRow & { root: string; slug: string }>>;
   /** GET /session/:id/model：模型 pill 数据源(G10-C4;choices 空=不可切;无缺省标记位——
    *  spec §15 T11:providers 列表唯一事实源,服务端恒切 choices[0],契约面随服务端收窄) */
-  sessionModel(id: string): Promise<{ current?: string; choices: Array<{ id: string; model: string; displayName?: string; baseUrl: string; effort?: string; contextWindow?: number; supportsImages?: boolean }> }>;
+  sessionModel(id: string): Promise<{ current?: string; effort?: string; choices: Array<{ id: string; model: string; displayName?: string; baseUrl: string; effort?: string; contextWindow?: number; supportsImages?: boolean }> }>;
   /** 模型总结会话标题(G10-C7):text=首条用户消息;daemon 一次 chat 调用回 ≤20 字标题(503=模型未接线) */
   sessionTitle(id: string, text: string): Promise<{ title: string }>;
   /** 会话名持久化(G14.16 标题统一流):POST /session/:id/rename 落旁车 meta——顶栏/侧栏同源 */
@@ -519,6 +521,13 @@ export interface Connection {
   /** POST /settings/voice-models/probe {name}：语音模型兼容性探测（配置后自动测试）——OpenAI 标准
    *  协议断言（stream=Realtime 握手 session.updated；batch=转写路由），失败即结果 {ok:false,error} */
   probeVoiceModel(name: string): Promise<{ ok: boolean; error?: string }>;
+  /** PUT /settings/external-agents/op：外置智能体单条目操作（voice-models op 同构；恒写全局档
+   *  ——op 无 scope/root 参数）；add|update 携 entry 补丁（add 必备 preset 或 command 其一）；
+   *  成功 200 {ok:true} */
+  putExternalAgentsOp(input: ExternalAgentsOpInput): Promise<void>;
+  /** POST /settings/external-agents/probe {id}：外置智能体安装态探测（设置页测试钮）——cli=版本行
+   *  / acp=initialize 握手，被动零副作用；状态闭集失败即结果非错误码 */
+  probeExternalAgent(id: string): Promise<ExternalAgentProbeView>;
   /** /voice-stream（语音输入·真流式引擎通道）：OpenAI Realtime 归一契约客户端面——send=文本帧
    *  （start/stop），sendAudio=PCM16 分片，onMessage=下行 JSON（ready/partial/final/error），
    *  onClose=终局。错误帧后服务端即关连接，GUI 走引擎降级链 */
@@ -545,6 +554,11 @@ export interface Connection {
    *  input 原文即请求体（global 省 root 不留空串伪参）；400=纯请求形状、
    *  409=写面（hint 引流 raw 编辑面），以 HTTP 失败抛错；成功 200 {ok:true} */
   putAgentOp(input: AgentsOpInput): Promise<void>;
+  /** 外置智能体启用清单（AgentsPane 执行器下拉选项源——id+名+描述+command,仅 enabled） */
+  externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>>;
+  /** 模型菜单选项清单（AgentsPane 预设行与编辑器 SubagentModelControl 源——providers choices 原行,
+   *  ProviderChoice 结构满足 ModelMenuChoice） */
+  agentModelMenu(): Promise<import('./model-menu').ModelMenuChoice[]>;
   /** GET /settings/agents/body?scope=&id=&root=（G8d T3，AgentsPane 编辑全文装载）：agent.md
    *  frontmatter 后正文全文（bodyPreview 200 帽不适用）；root 缺省省查询参（scope=global 忽略
    *  root）；404（缺文件）/400（坏 id·scope=project 缺 root·畸形 frontmatter）以 HTTP 失败抛错 */

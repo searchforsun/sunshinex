@@ -1,16 +1,28 @@
 import { textReplyToChatFace } from '../model/chat-stub';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Harness } from './index';
-import { CodedToolError } from './tools';
+import { CodedToolError, ToolRegistry } from './tools';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
-import { forkDispatch, makeDispatchTool, normalizeSpawnInput, SubagentRunner } from './subagent';
+import { AgentRegistry, forkDispatch, makeDispatchTool, makeSpawnTool, normalizeSpawnInput, SubagentRunner } from './subagent';
 import { WAKE_HINT } from './tasks';
+import { readRegistry } from './worktree';
 import type { ModelTier, SubagentSpawnInput } from '../types';
+import { builtinTools } from './tools/builtin';
+import { SafetyChain } from './security/chain';
+import { SecurityGuard } from './security/guard';
+import { PolicyEngine } from './security/policy';
+import { ProcessSandbox } from './security/sandbox';
+import { ContextManager } from './context';
+import { FileStore } from '../storage/adapter';
+import type { ExternalAgentRunner, ExternalRunRequest } from './external-agents/runner';
+import type { ExternalAgentSpec } from '../config/external-agents';
+import { ok, type Result } from '../result';
 
 const SPAWN_ENVELOPE = JSON.stringify({ tool: 'spawn', input: { prompt: '子任务：产出报告', label: 'w' } });
 
@@ -218,3 +230,475 @@ test('forkDispatch 名称必传：内部调用缺名/空白 label 即 INVALID_AR
   );
   assert.equal(spawned, false, '拒绝先于 spawnBackground');
 });
+
+/* ---------- external 分流（外置智能体 spec §5：零 fork、简报即全部上下文）测试脚手架 ---------- */
+
+const EXT_CODEX: ExternalAgentSpec = { id: 'codex', name: 'Codex', transport: 'cli', command: 'codex', args: ['exec', '--json', '-'], dialect: 'codex-jsonl', enabled: true };
+
+/** 外置 runner fake 形态（brief 同款）：run/resolve/enabledIds/validateResume 四件，Result 域同形直返 */
+type FakeExternalRunner = {
+  resolve?: (id: string) => ExternalAgentSpec | undefined;
+  enabledIds?: () => string[];
+  run?: (req: ExternalRunRequest) => Promise<Result<{ reply: string; tokens: number }>>;
+  validateResume?: (id: string, resume: string) => Result<void>;
+};
+
+interface ExtHarness {
+  tmp: string;
+  safety: SafetyChain;
+  registry: ToolRegistry;
+  context: ContextManager;
+  makeRunner(ext: FakeExternalRunner, opts?: { root?: string; onEvent?: (e: unknown) => void; agentsRoot?: string }): SubagentRunner;
+}
+
+function makeExtHarness(tmp: string): ExtHarness {
+  const store = new FileStore(path.join(tmp, '.data'));
+  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'full-access'), new ProcessSandbox(), tmp);
+  const registry = new ToolRegistry();
+  for (const t of builtinTools(safety, tmp)) registry.register(t);
+  const context = new ContextManager(tmp, store);
+  const reg = new AgentRegistry();
+  reg.registerBuiltins();
+  return {
+    tmp,
+    safety,
+    registry,
+    context,
+    makeRunner: (ext, opts) => {
+      // agentsRoot：目录注册制 agent.md 装载（frontmatter isolation 声明用例；两 rooted 依赖与 fork 测试同源）
+      if (opts?.agentsRoot !== undefined) reg.loadAgents(opts.agentsRoot);
+      const runner = new SubagentRunner(
+        {
+          registry,
+          safety,
+          context,
+          model: new ScriptedAdapter([]),
+          ...(opts?.root !== undefined ? { root: opts.root } : {}),
+          ...(opts?.onEvent !== undefined ? { onEvent: opts.onEvent as never } : {}),
+          externalRunner: ext as unknown as ExternalAgentRunner,
+        },
+        reg,
+      );
+      runner.attachParent(() => ({ maxSteps: 10 }));
+      return runner;
+    },
+  };
+}
+
+/* ---------- 外置分流 worktree 隔离继承夹具（worktree-isolation.test 同款形态镜像） ---------- */
+
+function git(cwd: string, ...args: string[]): void {
+  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+  assert.equal(r.status, 0, `git ${args.join(' ')} failed: ${r.stderr}`);
+}
+
+function makeRepo(): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ext-repo-'));
+  git(root, '-c', 'init.defaultBranch=main', 'init', '-q');
+  fs.writeFileSync(path.join(root, 'README.md'), 'demo\n');
+  git(root, '-c', 'user.email=t@local', '-c', 'user.name=t', 'add', '.');
+  git(root, '-c', 'user.email=t@local', '-c', 'user.name=t', 'commit', '-q', '-m', 'init');
+  return root;
+}
+
+/** unborn HEAD：是仓但无提交（建树应 WORKTREE_GIT_FAIL，非 NOT_A_REPO） */
+function makeUnbornRepo(): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ext-unborn-'));
+  git(root, '-c', 'init.defaultBranch=main', 'init', '-q');
+  return root;
+}
+
+/** env 钉扎骨架：数据目录重定向（worktree 登记/收口面随域）+ finally 逐项还原 */
+function withIso(fn: (tmp: string) => Promise<void>): Promise<void> {
+  return (async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ext-iso-'));
+    const prev = process.env.SUNSHINEX_DATA_DIR;
+    process.env.SUNSHINEX_DATA_DIR = tmp;
+    try {
+      await fn(tmp);
+    } finally {
+      if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prev;
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  })();
+}
+
+/** registry.derive 计数剥点：外置分流必须零 fork——派生子注册表一旦发生即被点名 */
+function spyDerive(registry: ToolRegistry): { calls(): number } {
+  let n = 0;
+  const orig = registry.derive.bind(registry);
+  (registry as { derive: unknown }).derive = (...args: Parameters<ToolRegistry['derive']>) => {
+    n++;
+    return orig(...args);
+  };
+  return { calls: () => n };
+}
+
+test('external 分流:不建种子历史(registry.derive 零调用),回写走外部 runner', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const deriveSpy = spyDerive(h.registry);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner(
+      {
+        resolve: (id: string) => (id === 'codex' ? EXT_CODEX : undefined),
+        enabledIds: () => ['codex'],
+        run: async (req: ExternalRunRequest) => {
+          calls.push(req);
+          return ok({ reply: 'ext-done', tokens: 5 });
+        },
+      },
+      { root: h.tmp },
+    );
+    const before = Date.now();
+    const r = await runner.runSubagent({ external: 'codex', prompt: 'brief text', label: 'L' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+    assert.equal(r.ok, true, `外置分流应成功：${JSON.stringify(r)}`);
+    assert.deepEqual(r.ok ? r.value : null, { reply: 'ext-done', tokens: 5 });
+    assert.equal(calls.length, 1, '恰一次外部 runner 调用');
+    assert.equal(calls[0]!.id, 'codex');
+    assert.equal(calls[0]!.prompt, 'brief text', '简报原文直投（零快照零包装）');
+    assert.equal(calls[0]!.label, 'L');
+    assert.equal(calls[0]!.cwd, h.tmp, 'cwd 取装配根（deps.root）');
+    assert.equal(calls[0]!.signal, undefined, '缺省零信号透传');
+    assert.equal(calls[0]!.onEvent, undefined, '缺省零事件透传');
+    assert.ok(calls[0]!.deadlineAt >= before + 30 * 60_000 - 200, 'deadline 缺省回退 now+30min（长任务缺省量级）');
+    assert.equal(deriveSpy.calls(), 0, '零 fork:子注册表派生不得发生');
+    assert.equal(h.context.chainView().length, 0, '外置分流零主链写入（私有步骤不回链）');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('external 分流:signal/onEvent 透传;deadline 显式预算优先', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-passthru-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const seenEvents: unknown[] = [];
+    const ac = new AbortController();
+    const runner = h.makeRunner(
+      {
+        resolve: () => EXT_CODEX,
+        run: async (req: ExternalRunRequest) => {
+          calls.push(req);
+          return ok({ reply: 'x', tokens: 0 });
+        },
+      },
+      { onEvent: (e) => seenEvents.push(e) },
+    );
+    await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L' } as SubagentSpawnInput,
+      { budget: { maxSteps: 10, deadlineAt: 12345 }, signal: ac.signal },
+    );
+    assert.equal(calls[0]!.deadlineAt, 12345, '显式预算 deadline 优先于 30min 缺省');
+    assert.equal(calls[0]!.signal, ac.signal, '父中断信号透传');
+    assert.equal(typeof calls[0]!.onEvent, 'function', 'deps.onEvent 在场即透传（方言翻译事件出口）');
+    assert.ok(seenEvents.length === 0, '透传的是出口引用，外部 runner 未发事件则主链零事件');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('external+agent_id:角色框定拼简报首行(prompt=roleLine+空行+taskLine)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-role-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner({
+      resolve: () => EXT_CODEX,
+      run: async (req: ExternalRunRequest) => {
+        calls.push(req);
+        return ok({ reply: 'x', tokens: 0 });
+      },
+    });
+    const r = await runner.runSubagent({ external: 'codex', agent_id: 'reviewer', prompt: 'brief text', label: 'L' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+    assert.equal(r.ok, true);
+    assert.ok(
+      calls[0]!.prompt.startsWith('Your role: Reviewer (reviewer); duties: convention, logic and security review'),
+      `框定行拼简报首行，实际：${calls[0]!.prompt}`,
+    );
+    assert.ok(calls[0]!.prompt.includes('\n\nbrief text'), '框定行与简报以空行分隔');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('校验:external+resume 放行(三态薄委托 runner.validateResume) / 未知 id / 禁用 id 各 INVALID_ARG(决议经 runner.resolve 实时读盘)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-validate-'));
+  try {
+    const h = makeExtHarness(tmp);
+    // 实时读盘形态：resolve 闭包持可变清单（同 runner.test 实时决议口径）——禁用 id 剔出启用清单即当未知
+    let enabled = true;
+    const runner = h.makeRunner({
+      resolve: (id: string) => (id === 'codex' && enabled ? EXT_CODEX : undefined),
+      enabledIds: () => (enabled ? ['codex'] : []),
+      validateResume: (id: string, resume: string) => (id === 'codex' && resume === 'w' ? { ok: true, value: undefined } : { ok: false, error: { code: 'INVALID_STATE', message: '"zz" is still running — wait for it to finish (task_wait) before resuming' } }),
+    });
+    // external+resume 合法（2026-12-19 用户裁定逆转原拒绝，spec §4.6/§5.7）：三态校验归 runner 单点
+    assert.doesNotThrow(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', resume: 'w' } as SubagentSpawnInput),
+      'external+resume 放行',
+    );
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', resume: 'zz' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_STATE' && /still running/.test(e.message),
+      'runner 三态错误码/文案原样上抛（validate 零状态副本）',
+    );
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'ghost' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /unknown external agent "ghost"; configured: codex/.test(e.message),
+      '未知 id 拒并列可用清单',
+    );
+    enabled = false; // 禁用后实时读盘：同 id 立即当未知
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /unknown external agent "codex"; configured: \(none\)/.test(e.message),
+      '禁用 id 当未知（enabled 过滤 + 空清单 (none)）',
+    );
+    // agent_id 同传合法（2026-12-18 放宽裁定：框定拼简报）
+    enabled = true;
+    assert.doesNotThrow(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', agent_id: 'reviewer' } as SubagentSpawnInput),
+      'external+agent_id 合法',
+    );
+    // 未接线装配：externalRunner 缺席 → 同归 unknown with (none)
+    const bare = new SubagentRunner({ registry: h.registry, safety: h.safety, context: h.context, model: new ScriptedAdapter([]) }, new AgentRegistry());
+    assert.throws(
+      () => bare.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex' } as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /unknown external agent "codex"; configured: \(none\)/.test(e.message),
+      '未接线装配拒',
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('external+resume 分流:resume/taskId 线程进 runner 请求(双键登记第二键源)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-resume-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner({
+      resolve: () => EXT_CODEX,
+      enabledIds: () => ['codex'],
+      validateResume: () => ({ ok: true, value: undefined }),
+      run: async (req: ExternalRunRequest) => {
+        calls.push(req);
+        return ok({ reply: 'ext-next', tokens: 3 });
+      },
+    });
+    const r = await runner.runSubagent(
+      { external: 'codex', prompt: 'next round brief', label: 'L', resume: 'w' } as SubagentSpawnInput,
+      { budget: { maxSteps: 10 }, taskId: 'task-7' },
+    );
+    assert.equal(r.ok, true, `external+resume 分流应成功:${JSON.stringify(r)}`);
+    assert.equal(calls[0]!.resume, 'w', 'resume 键线程进 runner 请求（normalized 入参单点）');
+    assert.equal(calls[0]!.taskId, 'task-7', '后台任务 id 透传（runner 双键登记第二键）');
+    assert.equal(calls[0]!.prompt, 'next round brief', '简报即下一轮指令，零快照语义不变');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('normalize:external null/"null" 字面量归一缺席', () => {
+  assert.equal(normalizeSpawnInput({ label: 'x', external: null } as unknown as SubagentSpawnInput).external, undefined, '真 JSON null 归一缺席');
+  assert.equal(normalizeSpawnInput({ label: 'x', external: 'null' } as SubagentSpawnInput).external, undefined, '字面 "null" 归一缺席');
+  assert.equal(normalizeSpawnInput({ label: 'x', external: 'codex' } as SubagentSpawnInput).external, 'codex', '真实 id 原样保留');
+});
+
+test('spawn schema:resume 属性描述补外部续跑一句(装配期常量,§5.7 模型侧可见性)', () => {
+  const tool = makeSpawnTool({} as unknown as SubagentRunner);
+  const resume = tool.parameters!.properties!.resume as { description: string };
+  assert.ok(
+    resume.description.includes('for external agents, resume re-invokes the same CLI session via its native resume flag (requires the entry to support it)'),
+    `resume 描述补续跑一句，实际：${resume.description.slice(-200)}`,
+  );
+  // description 主体为装配期常量：不含时变字段（两次构造逐字节一致）
+  assert.equal(makeSpawnTool({} as unknown as SubagentRunner).description, tool.description);
+});
+
+test('spawn schema:external 属性 + required 数组尾;描述尾装配期实例清单(注入时)/零尾巴(缺省)', () => {
+  const tool = makeSpawnTool({} as unknown as SubagentRunner);
+  const p = tool.parameters!;
+  assert.ok(p.required!.includes('external'), 'external 进 required（strict 口径可选项 null 联合）');
+  assert.equal(p.required![p.required!.length - 1], 'external', '追加在 required 数组尾');
+  assert.deepEqual((p.properties!.external as { type: unknown }).type, ['string', 'null'], 'external 为 string|null 联合');
+  assert.ok(!tool.description.includes('Configured external agents'), '缺省装配零实例清单尾巴');
+  const externals: ExternalAgentSpec[] = [
+    { id: 'zz', name: 'ZZ', transport: 'cli', command: 'zz', args: [], dialect: 'text', enabled: true },
+    { id: 'aa', name: 'AA', description: 'runs review', transport: 'cli', command: 'aa', args: [], dialect: 'text', enabled: true },
+  ];
+  const tool2 = makeSpawnTool({} as unknown as SubagentRunner, externals);
+  assert.ok(
+    tool2.description.includes('Configured external agents — pick one per task via the external parameter:'),
+    '描述尾注入装配期实例清单头',
+  );
+  const aaAt = tool2.description.indexOf('- aa (AA): runs review');
+  const zzAt = tool2.description.indexOf('- zz (ZZ)');
+  assert.ok(aaAt > 0 && zzAt > aaAt, '每实例一行、按 id 字母序、含 description 用途说明');
+});
+
+test('装配:externalAgents 注入 → spawn 描述携带实例清单;校验决议走注入清单（替换 loadExternalAgents）', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-assembly-'));
+  try {
+    const h = new Harness({ root: tmp, mode: 'full-access', model: new ScriptedAdapter([]), learnSkills: false, externalAgents: [EXT_CODEX] });
+    const spawn = h.tools.get('spawn');
+    assert.ok(spawn, 'spawn 应已注册');
+    assert.ok(spawn!.description.includes('- codex (Codex)'), '装配期清单进描述尾');
+    await assert.rejects(
+      spawn!.executor({ prompt: 'x', label: 'x', external: 'ghost' }),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /configured: codex/.test(e.message),
+      '校验决议走注入清单（非全局档）',
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+/* ---------- external 分流 worktree 隔离继承（F1 评审修复：禁静默丢参，spec §5.1） ---------- */
+
+test('external 分流:isolation=worktree 继承——cwd=专属树,干净树 finally 收口自动删（零 fork 计数/零链行不变量保持）', () =>
+  withIso(async (tmp) => {
+    const repo = makeRepo();
+    try {
+      const h = makeExtHarness(tmp);
+      const calls: ExternalRunRequest[] = [];
+      const runner = h.makeRunner(
+        {
+          resolve: () => EXT_CODEX,
+          run: async (req: ExternalRunRequest) => {
+            calls.push(req);
+            return ok({ reply: 'ext-done', tokens: 1 });
+          },
+        },
+        { root: repo },
+      );
+      const r = await runner.runSubagent({ external: 'codex', prompt: 'p', label: 'extw', isolation: 'worktree' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+      assert.equal(r.ok, true, `外置隔离运行应成功：${r.ok ? '' : r.error.message}`);
+      const tree = calls[0]!.cwd;
+      assert.match(path.basename(tree!), /^subagent-extw-[a-z0-9]{4}$/, `cwd 应为专属树：${tree}`);
+      assert.ok(tree!.startsWith(path.join(repo, '.git', 'sunshinex', 'worktrees') + path.sep), `树应落项目内 worktrees 下：${tree}`);
+      assert.equal(fs.existsSync(tree!), false, '干净树 finally 收口自动删');
+      assert.equal(readRegistry(tmp).length, 0, '收口登记应移除');
+      assert.equal(r.ok ? r.value.reply : '', 'ext-done', '干净收口零 note：reply 原样');
+      assert.equal(h.context.chainView().length, 0, '外置路径零主链写入（含隔离面）');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }));
+
+test('external 分流:非 git 根 isolation=worktree → D3 静默降级 cwd=主工作区（零 throw 零链行）', () =>
+  withIso(async (tmp) => {
+    const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ext-nogit-'));
+    try {
+      const h = makeExtHarness(tmp);
+      const calls: ExternalRunRequest[] = [];
+      const runner = h.makeRunner(
+        {
+          resolve: () => EXT_CODEX,
+          run: async (req: ExternalRunRequest) => {
+            calls.push(req);
+            return ok({ reply: 'x', tokens: 0 });
+          },
+        },
+        { root: plain },
+      );
+      const r = await runner.runSubagent({ external: 'codex', prompt: 'p', label: 'ngw', isolation: 'worktree' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+      assert.equal(r.ok, true, 'D3 静默降级不炸');
+      assert.equal(calls[0]!.cwd, plain, '静默兜底：cwd=主工作区');
+      assert.equal(readRegistry(tmp).length, 0, '零树登记');
+      assert.equal(h.context.chainView().length, 0, '零隔离链行（静默）');
+    } finally {
+      fs.rmSync(plain, { recursive: true, force: true });
+    }
+  }));
+
+test('external 分流:agent.md frontmatter isolation 声明 → 建树（D2 声明通道与 fork 同谓词）', () =>
+  withIso(async (tmp) => {
+    const repo = makeRepo();
+    try {
+      fs.mkdirSync(path.join(repo, '.sunshinex', 'agents', 'extiso'), { recursive: true });
+      fs.writeFileSync(
+        path.join(repo, '.sunshinex', 'agents', 'extiso', 'agent.md'),
+        '---\nname: Ext Iso\ndescription: isolation probe agent\nisolation: worktree\n---\nDo isolated work.',
+      );
+      const h = makeExtHarness(tmp);
+      const calls: ExternalRunRequest[] = [];
+      const runner = h.makeRunner(
+        {
+          resolve: () => EXT_CODEX,
+          run: async (req: ExternalRunRequest) => {
+            calls.push(req);
+            return ok({ reply: 'x', tokens: 0 });
+          },
+        },
+        { root: repo, agentsRoot: repo },
+      );
+      const r = await runner.runSubagent({ external: 'codex', agent_id: 'extiso', prompt: 'p', label: 'declw' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+      assert.equal(r.ok, true, `声明通道应建树成功：${r.ok ? '' : r.error.message}`);
+      assert.match(path.basename(calls[0]!.cwd!), /^subagent-declw-[a-z0-9]{4}$/, `frontmatter 声明应派生专属树：${calls[0]!.cwd}`);
+      assert.equal(fs.existsSync(calls[0]!.cwd!), false, '干净树收口自动删');
+      assert.equal(readRegistry(tmp).length, 0, '登记应移除');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }));
+
+test('external 分流:脏树保留说明拼 reply 正文尾（禁 appendChain——本路径零链行不变量）', () =>
+  withIso(async (tmp) => {
+    const repo = makeRepo();
+    try {
+      const h = makeExtHarness(tmp);
+      const runner = h.makeRunner(
+        {
+          resolve: () => EXT_CODEX,
+          run: async (req: ExternalRunRequest) => {
+            // 外置进程在树内留改动（真实写文件——fake 即外部 CLI 的替身）
+            fs.writeFileSync(path.join(req.cwd!, 'work.txt'), 'trace\n', 'utf8');
+            return ok({ reply: 'ext-dirty-done', tokens: 2 });
+          },
+        },
+        { root: repo },
+      );
+      const r = await runner.runSubagent({ external: 'codex', prompt: 'p', label: 'dirtyw', isolation: 'worktree' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+      assert.equal(r.ok, true, `脏树路径应成功：${r.ok ? '' : r.error.message}`);
+      const reply = r.ok ? r.value.reply : '';
+      assert.ok(reply.startsWith('ext-dirty-done'), `reply 正文在前：${reply}`);
+      assert.match(reply, /worktree kept for inspection: .+subagent-dirtyw-[a-z0-9]{4}$/, `保留说明拼 reply 尾（零链行承载）：${reply}`);
+      const reg = readRegistry(tmp);
+      const kept = reg.find((e) => e.keptReason === 'dirty');
+      assert.ok(kept !== undefined, `脏树应保留登记：${JSON.stringify(reg)}`);
+      assert.equal(kept!.branch, `worktree-${kept!.name}`, '分支沿统一规则');
+      assert.ok(fs.existsSync(kept!.path), '脏树本体保留');
+      assert.equal(h.context.chainView().length, 0, '零链行（kept note 走 reply 面）');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }));
+
+test('external 分流:建树硬失败（unborn HEAD）→ fail INCOMPLETE 零链行（不仿 fork 补丁行——外置路径禁写链）', () =>
+  withIso(async (tmp) => {
+    const repo = makeUnbornRepo();
+    try {
+      const h = makeExtHarness(tmp);
+      let ran = false;
+      const runner = h.makeRunner(
+        {
+          resolve: () => EXT_CODEX,
+          run: async () => {
+            ran = true;
+            return ok({ reply: 'x', tokens: 0 });
+          },
+        },
+        { root: repo },
+      );
+      const r = await runner.runSubagent({ external: 'codex', prompt: 'p', label: 'fbw', isolation: 'worktree' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+      assert.ok(!r.ok && r.error.code === 'INCOMPLETE' && /isolation failed/.test(r.error.message), `建树硬失败应 fail-bounded：${JSON.stringify(r)}`);
+      assert.equal(ran, false, '建树失败不得拉起外部进程');
+      assert.equal(readRegistry(tmp).length, 0, '失败路径零树登记');
+      assert.equal(h.context.chainView().length, 0, '外置路径零链行（失败面走工具观察回流）');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }));

@@ -20,6 +20,7 @@ function withDetector(fn: (det: DriftDetector, state: { proj: string | null; glo
       globalPath: path.join(tmp, 'global-AGENTS.md'),
       readSunxStrategy: () => null,
     readMemoryIndex: () => state.mem,
+    readExternalAgents: () => '',
     };
     fn(new DriftDetector(deps), state);
   } finally {
@@ -51,7 +52,7 @@ test('exportSig/restoreBaselines: 基线随快照走——回种后 detect 不�
   // deps 桩:readProjectAgents 可变
   let disk = 'v1';
   const d = new DriftDetector({ root: os.tmpdir(), readGlobalAgents: () => null, readProjectAgents: () => disk, globalPath: '/g', readSunxStrategy: () => null,
-    readMemoryIndex: () => '' });
+    readMemoryIndex: () => '', readExternalAgents: () => '' });
   assert.deepEqual(d.detect(), []); // 构造基线=磁盘,无漂移
   disk = 'v2';
   assert.equal(d.detect().length, 1); // 变更检出,基线前进
@@ -93,7 +94,7 @@ test('[skills] 设置开关停用与文件移除分列:停用→disabled 行(不
     const fooDir = mk('foo');
     const barDir = mk('bar');
     const det = new DriftDetector({ root: tmp, readGlobalAgents: () => null, readProjectAgents: () => null, globalPath: '/g', readSunxStrategy: () => null,
-    readMemoryIndex: () => '' });
+    readMemoryIndex: () => '', readExternalAgents: () => '' });
     assert.deepEqual(det.detect(), []);
     process.env.SUNSHINEX_DISABLED_SKILLS = fooDir;
     const off = det.detect();

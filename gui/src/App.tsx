@@ -43,6 +43,7 @@ import { useAppRewind } from './use-app-rewind';
 import { useHeavyTabLru } from './use-heavy-tab-lru';
 import { OPEN_SETTINGS_PANE_EVENT, prefetchEditorIcons } from './ui-util';
 import { cacheClearResultText, clearCacheAll } from './cache-clear';
+import { noteSubagentExternal, resetSubagentExternals } from './ext-agent-logos';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
@@ -174,6 +175,11 @@ function AppShell(): JSX.Element {
   /** G8d/G14.2xx 子智能体活动聚合按会话分桶+LRU(use-agent-projections 单点;onEvent 归约与
    *  services.agentActivities 消费) */
   const { agentActivitiesBySession, bumpActs, dropPendingFolds, flushActsNow } = useAgentBuckets();
+  /** 外置子智能体路由键查询（label → 条目 id）：useAppTabs 开 agent 页签时定格 params.extAgent。
+   *  ref 直读免依赖——活动桶高频整替，查询身份进 useAppTabs useCallback 依赖会击穿 TabStripMemo */
+  const agentExtRef = useRef<(label: string) => string | undefined>(() => undefined);
+  agentExtRef.current = (label: string): string | undefined =>
+    openSessionId !== '' ? agentActivitiesBySession[openSessionId]?.[label]?.externalAgent : undefined;
   /** G14.2xx b 转录内存缓存(use-agent-projections 单点):Chat 卸载写回/重挂缓存直渲 */
   const { chatMemGet, chatMemPut } = useChatMemory((key) => runningIds.has(key)); // TTL 豁免:运行中会话不剔(60min)
   /** Chat 消费面身份恒定:Chat 卸载写回 effect 以它为依赖,每渲染新对象=每帧 cleanup 写回一次 */
@@ -206,6 +212,21 @@ function AppShell(): JSX.Element {
     }
     return { running, done };
   }, [subagentRows, bgTasks]);
+  // 会话切换清 label 路由表（跨会话同名 label 可指向不同条目,不清端则旧映射误标产品图标）——
+  // 声明序在下方三个回填 effect 之前,同提交内先清后填
+  useEffect(() => {
+    resetSubagentExternals();
+  }, [openSessionId]);
+  // 重载恢复面：同步子智能体行/后台账本/团队名册 -> label 路由表（实体芯片/消息气泡等只持名字的面）
+  useEffect(() => {
+    for (const r of subagentRows) if (r.externalAgent !== undefined) noteSubagentExternal(r.name, r.externalAgent);
+  }, [subagentRows]);
+  useEffect(() => {
+    for (const r of bgTasks) if (r.externalAgent !== undefined) noteSubagentExternal(r.label, r.externalAgent);
+  }, [bgTasks]);
+  useEffect(() => {
+    for (const m of projection.team) if (m.externalAgent !== undefined) noteSubagentExternal(m.name, m.externalAgent);
+  }, [projection.team]);
   /** 记忆/学习技能清单变点(catalog-changed 递增 → 对应页签重拉) */
   const [catalogTick, setCatalogTick] = useState({ memory: 0, learned: 0 });
   /** G14.176 create_agent_team_task 行点开的定位信号(任务板滚动高亮对应卡) */
@@ -571,7 +592,7 @@ function AppShell(): JSX.Element {
     sunxPeerFocus, focusSunxPeer, clearSunxPeerFocus,
     openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenMenuIds, closeTabInSession, closeDockTab,
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
-  } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, probe: PROBE });
+  } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, agentExtRef, onOpError: showOpError, probe: PROBE });
 
   /** 应用级导航历史(use-nav-history 单点,技术债 D53 批D 外提):记录/回放/控制面/
    *  Alt+←/→ 键面一条链一个文件(navLock 回放抑制/零过期闭包语义随码);落点动词注入

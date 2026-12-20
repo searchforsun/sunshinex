@@ -9,11 +9,11 @@ import { CodedToolError } from '../tools';
 
 /** arm 缝桩：记录载荷、返回可编程被替换者 */
 function armStub(replacedId?: string) {
-  const calls: Array<{ fireAt: number; note: string; taskSpec?: string }> = [];
+  const calls: Array<{ fireAt: number; note: string; taskSpec?: string; external?: string }> = [];
   return {
     calls,
     seam: {
-      arm: (rec: { fireAt: number; note: string; taskSpec?: string }) => {
+      arm: (rec: { fireAt: number; note: string; taskSpec?: string; external?: string }) => {
         calls.push(rec);
         return { id: 'sched-9', ...(replacedId !== undefined ? { replacedId } : {}) };
       },
@@ -85,5 +85,23 @@ describe('schedule_task', () => {
     await assert.rejects(() => exec({ spec: 's', label: 'x', delay_seconds: null, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG');
     const bare = executorOf(makeScheduleTaskTool());
     await assert.rejects(() => bare({ spec: 's', label: 'x', delay_seconds: 5, at_iso: null }), (e: unknown) => e instanceof CodedToolError && e.code === 'NOT_SUPPORTED');
+  });
+
+  test('external 随调度位落缝：外置 agent id 存档；null/空串/缺席=缺席（内建 fork）；schema 进 required 尾', async () => {
+    const { seam, calls } = armStub();
+    const tool = makeScheduleTaskTool(seam);
+    const exec = executorOf(tool);
+    await exec({ spec: 's', label: 'x', delay_seconds: 3600, at_iso: null, external: 'codex' });
+    assert.equal(calls[0]!.external, 'codex', 'external 随载荷落缝（到点 fire 输入透传由 session-wake 单测钉）');
+    await exec({ spec: 's', label: 'y', delay_seconds: 3600, at_iso: null, external: null });
+    assert.equal(calls[1]!.external, undefined, 'null 字面=缺席（null 归一缺席约定）');
+    await exec({ spec: 's', label: 'z', delay_seconds: 3600, at_iso: null, external: '' });
+    assert.equal(calls[2]!.external, undefined, '空串=缺席');
+    await exec({ spec: 's', label: 'w', delay_seconds: 3600, at_iso: null });
+    assert.equal(calls[3]!.external, undefined, '缺席=内建 fork（零字段）');
+    const params = (tool.parameters ?? {}) as { required?: string[]; properties: Record<string, { type?: unknown }> };
+    assert.ok(params.required!.includes('external'), 'external 进 required（可选项 null 联合进 required）');
+    assert.equal(params.required![params.required!.length - 1], 'external', '追加在 required 数组尾');
+    assert.deepEqual(params.properties.external?.type, ['string', 'null'], 'external 为 string|null 联合');
   });
 });

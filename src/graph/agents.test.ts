@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { makeRoleAgent } from './agents';
+import { makeRoleAgent, makeExternalAgent } from './agents';
 import { ROLE_PRESETS } from '../harness/subagent';
 import { GraphDeps, GraphTermination } from './engine';
-import { GraphContext, LoopContext } from '../types';
+import { GraphContext, LoopContext, SubagentSpawnInput } from '../types';
+import { ok, fail } from '../result';
 import { agentNode } from '../loop/nodes';
 import { ModelAdapter, ScriptedAdapter } from '../model/adapter';
 import { ContextManager } from '../harness/context';
@@ -179,4 +180,51 @@ test('回归矩阵：同层并发 fork 共享主链快照基线（尾追前逐�
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('graph external 节点：零 fork 直达 runner（入参 {external,label}、无 agent_id），结论回 reply，失败转 failed', async () => {
+  const calls: Array<{ input: SubagentSpawnInput; opts: { taskLine?: string; budget?: { maxSteps: number; tokenCap?: number; deadlineAt?: number; tier?: string } } }> = [];
+  const fakeRunner = {
+    runSubagent: async (
+      input: SubagentSpawnInput,
+      opts?: { taskLine?: string; budget?: { maxSteps: number; tokenCap?: number; deadlineAt?: number; tier?: string } },
+    ) => {
+      calls.push({ input, opts: opts ?? {} });
+      return ok({ reply: 'r', tokens: 42 });
+    },
+  };
+  const deps = { runner: fakeRunner } as unknown as GraphDeps;
+  const node = makeExternalAgent('codex', 'dev', deps);
+  assert.equal(node.id, 'dev');
+  assert.equal(node.kind, 'agent');
+  const startedAt = Date.now();
+  const ctx = {
+    iteration: 0,
+    state: { goal: 'build the checkout flow' },
+    tokensUsed: 0,
+    startedAt,
+    termination: graphTerm(),
+    results: {},
+  } as GraphContext;
+  const out = await node.run(ctx, deps, {});
+  assert.equal(out.status, 'pass');
+  assert.equal(out.reply, 'r');
+  assert.equal(out.tokens, 42);
+  assert.equal(calls.length, 1, '单次 runner 调用（零 fork 直达）');
+  assert.deepEqual(calls[0].input, { external: 'codex', label: 'dev' });
+  assert.equal('agent_id' in calls[0].input, false, 'external 节点不解析注册表角色（零 agent_id）');
+  assert.equal(calls[0].opts.taskLine, 'Current instruction: build the checkout flow');
+  assert.equal(calls[0].opts.budget?.maxSteps, 400, '缺省 maxSteps 走 reactorMaxStepsEnv() ?? 400');
+  assert.equal(calls[0].opts.budget?.tokenCap, undefined, 'token 硬顶缺省不设（与 spawn 通道同口径）');
+  assert.equal(calls[0].opts.budget?.deadlineAt, startedAt + 60_000, 'deadline = ctx.startedAt + termination.timeoutMs');
+  assert.equal(calls[0].opts.budget?.tier, undefined);
+
+  // 失败分支：runSubagent fail → status 'failed'，tokens 0
+  const failRunner = { runSubagent: async () => fail('INVALID_STATE', 'boom') };
+  const failDeps = { runner: failRunner } as unknown as GraphDeps;
+  const failNode = makeExternalAgent('codex', 'dev2', failDeps);
+  const bad = await failNode.run(ctx, failDeps, {});
+  assert.equal(bad.status, 'failed');
+  assert.equal(bad.tokens, 0);
+  assert.equal(bad.nodeId, 'dev2');
 });

@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { Reactor } from './reactor';
 import type { ModelAdapter } from '../model/adapter';
-import type { ChatRequest, ChatResult } from '../types';
+import type { ChatRequest, ChatResult, SessionEvent } from '../types';
 import { ProcessSandbox } from './security/sandbox';
 import { SecurityGuard } from './security/guard';
 import { PolicyEngine } from './security/policy';
@@ -382,4 +382,65 @@ test('fork 作用域零主链回写不变量:run 全程(含轮边界)chainView �
   await reactor.run({ goal: 'g' }, { scope: 'fork' });
   assert.equal(midRunLen, base, 'fork run 途中主链零增长');
   assert.equal(context.chainView().length, base, 'fork run 收束后主链零增长(既有不变量)');
+});
+
+/** 生成期入参进度桩：首轮 chatStream 期逐批回传累积快照（模拟 write/edit 长参数流式生成），次轮 stop 收束 */
+class ProgressStub implements ModelAdapter {
+  readonly provider = 'openai';
+  private round = 0;
+  constructor(private fire: (hooks: unknown) => void, private tool = 'write', private argsJson = '{"path":"a.md","content":"l1\\nl2\\nl3"}') {}
+  async chat(): Promise<ChatResult> {
+    return stop('unused');
+  }
+  async chatStream(_req: ChatRequest, _onDelta: (t: string) => void, hooks?: unknown): Promise<ChatResult> {
+    this.round += 1;
+    if (this.round === 1) this.fire(hooks);
+    if (this.round > 1) return stop('done');
+    return { finish: 'tool_calls', content: '', toolCalls: [{ id: 'c1', name: this.tool, argsJson: this.argsJson }] };
+  }
+}
+
+test('生成期 tool-args 进度事件:onToolArgs 累积快照节流发射(250ms+值变门),tool-call 出牌不误清语义面', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reactor-progress-'));
+  const store = new FileStore(tmp);
+  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'full-access'), new ProcessSandbox(), tmp);
+  const registry = new ToolRegistry();
+  for (const t of builtinTools(safety, tmp)) registry.register(t);
+  const context = new ContextManager(tmp, store);
+  const events: SessionEvent[] = [];
+  // 同拍三批快照(行数递增):仅首批发射(250ms 门),后两批被节流——节流拆掉即 3 发必红
+  const adapter = new ProgressStub((hooks) => {
+    const h = hooks as { onToolArgs?: (calls: Array<{ index: number; name?: string; args: string }>) => void };
+    h.onToolArgs?.([{ index: 0, name: 'write', args: '{"path":"a.md","content":"l1' }]);
+    h.onToolArgs?.([{ index: 0, name: 'write', args: '{"path":"a.md","content":"l1\\nl2' }]);
+    h.onToolArgs?.([{ index: 0, name: 'write', args: '{"path":"a.md","content":"l1\\nl2\\nl3' }]);
+  });
+  const reactor = new Reactor({ registry, safety, context, model: adapter, onEvent: (e) => events.push(e) });
+  await reactor.run({ goal: 'g' }, { maxSteps: 3 });
+  const progress = events.filter((e) => e.type === 'tool-args');
+  assert.equal(progress.length, 1, `250ms 节流后仅首批发射,实际 ${progress.length} 发`);
+  assert.deepEqual(progress[0]!.payload, { index: 0, tool: 'write', path: 'a.md', lines: 1 });
+  // 语义面不受进度通道影响:write 真实出牌落盘 + stop 收束
+  assert.equal(fs.existsSync(path.join(tmp, 'a.md')), true, 'tool-call 语义面照常执行落盘');
+});
+
+test('生成期 tool-args 进度事件 edit 面:newString 字段行数发射,edit 出牌语义面照常', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reactor-progress-edit-'));
+  fs.writeFileSync(path.join(tmp, 'b.ts'), 'old body\n');
+  const store = new FileStore(tmp);
+  const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'full-access'), new ProcessSandbox(), tmp);
+  const registry = new ToolRegistry();
+  for (const t of builtinTools(safety, tmp)) registry.register(t);
+  const context = new ContextManager(tmp, store);
+  const events: SessionEvent[] = [];
+  const adapter = new ProgressStub((hooks) => {
+    const h = hooks as { onToolArgs?: (calls: Array<{ index: number; name?: string; args: string }>) => void };
+    h.onToolArgs?.([{ index: 0, name: 'edit', args: '{"path":"b.ts","oldString":"old body","newString":"new\\nbody\\nhere"}' }]);
+  }, 'edit', '{"path":"b.ts","oldString":"old body","newString":"new\\nbody\\nhere","replaceAll":false}');
+  // 进度面独立于执行面:edit 未预读会被先读守卫拒(NOT_READ),进度帧照常发射——本测只钉进度面
+  const reactor = new Reactor({ registry, safety, context, model: adapter, onEvent: (e) => events.push(e) });
+  await reactor.run({ goal: 'g' }, { maxSteps: 3 });
+  const progress = events.filter((e) => e.type === 'tool-args' && e.payload?.tool === 'edit');
+  assert.equal(progress.length, 1, 'edit 进度帧照常发射');
+  assert.deepEqual(progress[0]!.payload, { index: 0, tool: 'edit', path: 'b.ts', lines: 3 });
 });

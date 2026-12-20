@@ -1,6 +1,7 @@
 import { SESSION_DELETED_EVENT, SESSION_ARCHIVED_EVENT, SESSION_ARCHIVE_CHANGED_EVENT } from './session-events';
 import { t } from './i18n';
 import { createConnectionTransport, DEFAULT_BACKOFF_BASE_MS } from './connection-transport';
+import type { ModelMenuChoice } from './model-menu';
 
 export { toWsUrl } from './connection-transport';
 export * from './connection-types';
@@ -14,6 +15,8 @@ import type {
   ConnectionState,
   DirPickerResp,
   DiffResp,
+  ExternalAgentsOpInput,
+  ExternalAgentProbeView,
   FileResp,
   GuiAskAnswer,
   GuiPlanDecision,
@@ -959,6 +962,15 @@ export function createConnection(opts: ConnectionOpts): Connection {
     probeVoiceModel(name: string): Promise<{ ok: boolean; error?: string }> {
       return postJson('/settings/voice-models/probe', { name });
     },
+    putExternalAgentsOp(input: ExternalAgentsOpInput): Promise<void> {
+      // input 原文即请求体（putVoiceModelsOp 同款——externalAgents 恒全局档，op 无 scope/root 参数）
+      return putOp('/settings/external-agents/op', input);
+    },
+    /** 外置智能体安装态探测（设置页测试钮）：cli=版本行 / acp=initialize 握手，被动零副作用；
+     *  状态闭集见主仓 ExternalAgentProbeResult（失败即结果非错误码） */
+    probeExternalAgent(id: string): Promise<ExternalAgentProbeView> {
+      return postJson('/settings/external-agents/probe', { id });
+    },
     /** 语音输入真流式通道：/voice-stream WS（bearer subprotocol 鉴权同事件面浏览器路径；
      *  root 省参=全局档）。协议归一契约见主仓 voice-stream.ts 头注 */
     openVoiceStream(root?: string): VoiceStreamChannel {
@@ -1016,6 +1028,15 @@ export function createConnection(opts: ConnectionOpts): Connection {
     putAgent(input: { root?: string; scope: 'project' | 'global'; op: 'upsert' | 'delete'; id: string; frontmatter?: AgentFrontmatterInput; body?: string }): Promise<void> {
       // op 族端点(agents 唯一写面,op 字段随身)——错误组装走 putOp(error/hint 透出)
       return putOp('/settings/agents', input);
+    },
+    /** 外置智能体启用清单（执行器下拉选项源——id+名,仅 enabled） */
+    externalAgentsList(): Promise<Array<{ id: string; name: string; description?: string; command: string }>> {
+      return this.settings(undefined).then((v) => (v.externalAgents?.entries ?? []).filter((e) => e.enabled !== false).map((e) => ({ id: e.id, name: e.name, ...(e.description !== undefined ? { description: e.description } : {}), command: e.command })));
+    },
+    /** 模型菜单选项清单（预设行与编辑器 SubagentModelControl 源——providers choices 原行直供,
+     *  ProviderChoice 结构满足 ModelMenuChoice:id/model/displayName/effort 位/视觉位） */
+    agentModelMenu(): Promise<ModelMenuChoice[]> {
+      return this.settings(undefined).then((v) => v.providers.choices);
     },
     putAgentOp(input: AgentsOpInput): Promise<void> {
       // input 原文即请求体（putAgent/putMcpOp 同款——scope=global 省参不留 root 空串伪参）。

@@ -881,7 +881,7 @@ describe('对话流渲染:会话播种基线 + 事件续推(md/gfm)', () => {
     expect(document.querySelector('.entry-assistant.streaming')).not.toBeNull();
     fire(conn, ev('done', 'widget **done**')); // 终稿=已累积(流即原文 md)
     expect(document.querySelector('.entry-assistant.streaming')).toBeNull();
-    expect(document.querySelector('.entry-assistant')?.textContent).toBe('widget done'); // done 整段 markdown 终渲染
+    expect(document.querySelector('.entry-assistant')?.textContent).toContain('widget done'); // done 整段 markdown 终渲染(行内附轮 meta——steps/时刻并入助手条,正文在位断言+下行 strong 渲染证明)
     expect(document.querySelector('.entry-assistant strong')?.textContent).toBe('done');
   });
 
@@ -911,7 +911,7 @@ describe('对话流渲染:会话播种基线 + 事件续推(md/gfm)', () => {
     act(() => conn.opts.onReset());
     await waitFor(() => expect(conn.snapshotCalls.length).toBe(seedCallsBefore + 1));
     await waitFor(() => expect(screen.getByText('首轮答复')).toBeDefined());
-    expect(document.querySelector('.entry-assistant')?.textContent).toBe('首轮答复'); // 旧流内容已清(重置投影)
+    expect(document.querySelector('.entry-assistant')?.textContent).toContain('首轮答复'); // 旧流内容已清(重置投影;行内附轮 meta 同上,正文在位断言)
     expect(screen.queryByText('旧流内容')).toBeNull();
   });
 
@@ -2040,8 +2040,9 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     conn.settingsView = settingsViewOf([...generalRows, { key: 'contextWindow', value: '100000', source: 'project', envOverride: false }]);
     openSettings();
     // 面板拉取:settings(root=openRoot)
-    // 前缀=App 语言同步 + agentTeams 解析(全局/项目) + 面板拉取 + Chat 终端下栏显能拉取(2026-11-10 terminalDock)
-    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a']));
+    // 前缀=App 语言同步 + agentTeams 解析(全局/项目) + 外置条目预取(settings(undefined),a67a56e4
+    // App 级 AgentLogo 路由源) + 面板拉取 + Chat 终端下栏显能拉取(2026-11-10 terminalDock)
+    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a']));
     // 行渲染:select 触发钮显当值标签(en→English);text 行值 = 行 value ?? 缺省空(default 行空串)
     expect(screen.getByLabelText('language').textContent).toContain('English');
     // 来源徽标类名:仅 env/project 有 chip;global/default 无徽标不占位(SettingsForm 渲染条件)
@@ -2064,8 +2065,8 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     await waitFor(() => expect(conn.putSettingsCalls).toEqual([['global', '', { projectsDir: '/home/u/other' }]]));
     // toast 出现(sx-toast,3s 自隐——测试窗内恒在场)
     expect(screen.getByText(/Applied — takes effect|已生效：新建会话起/)).toBeDefined();
-    // 保存成功后重拉 settings(切 pane 各 +1:Paths 挂载/保存重拉 = 8)
-    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a']));
+    // 保存成功后重拉 settings(切 pane 各 +1:Paths 挂载/保存重拉;外置条目预取一席全局,见上)
+    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a']));
     // select 换项自动保存(project 桶:language source=project;回通用页)
     fireEvent.click(screen.getByRole('button', { name: 'General' }));
     await screen.findByLabelText('language');
@@ -2109,12 +2110,12 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     conn.settingsView = settingsViewOf([{ key: 'language', value: 'slow-a', source: 'global', envOverride: false }]);
     conn.holdSettings(); // A(通用面板)首笔应答悬挂(单发门:后续直通)
     openSettings();
-    // 前缀=语言同步+agentTeams+Chat 终端下栏显能拉取;末项=通用面板拉取(被 hold)
-    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a']));
+    // 前缀=语言同步+agentTeams+外置条目预取(全局)+Chat 终端下栏显能拉取;末项=通用面板拉取(被 hold)
+    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a']));
     // 快切「记忆」:B 应答直通落定(通用卸载,language 行不在场)
     conn.settingsView = settingsViewOf([{ key: 'autoMemory', value: 'on', source: 'default', envOverride: false }]);
     fireEvent.click(screen.getByRole('button', { name: 'Memory' }));
-    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a']));
+    await waitFor(() => expect(conn.settingsCalls).toEqual(['', '', '', '', '', '/w/root-a', '/w/root-a', '/w/root-a', '/w/root-a']));
     // 切回「通用」:C 应答直通落定(fast-b)
     conn.settingsView = settingsViewOf([{ key: 'language', value: 'fast-b', source: 'global', envOverride: false }]);
     fireEvent.click(screen.getByRole('button', { name: 'General' }));

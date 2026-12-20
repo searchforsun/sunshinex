@@ -4,6 +4,12 @@ declare module '*?worker' {
   export default workerConstructor;
 }
 
+/** vite ?raw 资源（外置智能体原厂 logo SVG 原文——?raw 内联渲染,文件内 fill=currentColor 随主题换色） */
+declare module '*.svg?raw' {
+  const content: string;
+  export default content;
+}
+
 /** 桌面壳桥（D33 单点声明：shell main 经 contextBridge 注入；浏览器态缺席） */
 /** 托盘动作(形状与 shell/src/lib/lifecycle.ts TrayAction 逐字对齐) */
 type SxTrayAction =

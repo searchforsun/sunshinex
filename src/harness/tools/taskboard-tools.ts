@@ -87,7 +87,7 @@ export function makeTaskBoardTools(
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['teamId', 'title', 'spec', 'dependsOn', 'assignee', 'executor', 'retryOf'],
+      required: ['teamId', 'title', 'spec', 'dependsOn', 'assignee', 'retryOf'],
       properties: {
         teamId: { type: 'string', description: 'teamId from create_agent_team.' },
         title: { type: 'string', description: 'Required short descriptive title naming the board task (what it does)' },
@@ -103,11 +103,6 @@ export function makeTaskBoardTools(
         assignee: {
           type: ['string', 'null'],
           description: 'Living teammate name on this team, or JSON null so any idle teammate may claim it. A busy assignee queues the task (one task at a time per teammate).',
-        },
-        executor: {
-          type: ['string', 'null'],
-          enum: ['internal', 'external-cli', null],
-          description: '"internal" (default) = teammates claim/assign; "external-cli" = external CLI. JSON null = internal.',
         },
         retryOf: {
           type: ['string', 'null'],
@@ -127,16 +122,14 @@ export function makeTaskBoardTools(
         dependsOn?: string[] | null;
         assignee?: string | null;
         teamId?: string | null;
-        executor?: string | null;
         retryOf?: string | null;
       };
-      const executor = raw.executor === 'internal' || raw.executor === 'external-cli' ? raw.executor : undefined;
       const retryOf = typeof raw.retryOf === 'string' && !jsonAbsent(raw.retryOf, true) ? raw.retryOf.trim() : undefined;
       const assignee = typeof raw.assignee === 'string' && !jsonAbsent(raw.assignee, true) ? raw.assignee.trim() : undefined;
       const dependsOn = Array.isArray(raw.dependsOn)
         ? raw.dependsOn.map(String).filter((d) => d !== '' && !jsonAbsent(d, true))
         : undefined;
-      // 名称必传(2026-12-17 用户裁定「名称不是必传的直接报错给模型」):空标题落板=看板只显
+      // 名称必传(裁定单点见 subagent LABEL_REQUIRED_MSG):空标题落板=看板只显
       // taskId 不可辨——缺省即 INVALID_ARG 让模型当轮补名重试
       const title = String(raw.title ?? '').trim();
       if (title === '') {
@@ -148,7 +141,6 @@ export function makeTaskBoardTools(
         spec: String(raw.spec ?? ''),
         dependsOn,
         assignee,
-        executor,
         ...(retryOf !== undefined ? { retryOf } : {}),
       });
       if (!r.ok) throw new CodedToolError('INVALID_ARG', r.error.message);

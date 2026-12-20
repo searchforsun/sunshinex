@@ -22,6 +22,7 @@ import type { Inbox } from './inbox';
 import type { InboxCursorStore } from './inbox-cursors';
 import { isUserAbort, type TaskBoard } from './board';
 import type { BoardTask } from './model';
+import type { ExternalAgentRunner, ExternalRunResult } from '../harness/external-agents/runner';
 
 /** 队伍缺省帽(8):主链上下文带宽是共享资源,teammate 转录都进
  *  同一条事件流;实际帽经环境变量 SUNSHINEX_MAX_TEAMMATES 可调(termination-config 单点解析) */
@@ -59,9 +60,13 @@ export interface TeammateDeps {
   /** 持久化域目录(注入缝):own ContextManager 记忆引导随域(实际写入面经
    *  derive 共享闭包落 Harness 装配域);缺席=resolveDataDir(root) 既有推导(字节不变) */
   dataDir?: string;
-  /** 稳定段数据域事实行源(系统上下文说明两个地址):成员稳定段与主链同面
+   /** 稳定段数据域事实行源(系统上下文说明两个地址):成员稳定段与主链同面
    *  (workspace+data 双地址行);channels 域同给。与 dataDir(memory 域注入)分立 */
   segmentDataDir?: string;
+  /** 外部 teammate 执行缝(spec §4.5 收窄形态):claim 循环/台账/delegation/回板机制全保留,
+   *  单任务执行从 Reactor fork 换外部 runner 进程。与 opts.externalId 成对在场才生效(仅其一场=内置旧制);
+   *  外部成员零 inbox 注入(收窄形态不收消息,drainInbox 按缺席零操作) */
+  externalRunner?: ExternalAgentRunner;
 }
 
 /** teammate 注册表:帽可配(缺省 DEFAULT_MAX_TEAMMATES,SUNSHINEX_MAX_TEAMMATES 覆盖)+ 名字索引 + 存活聚合(派发路由的退化判据) */
@@ -158,13 +163,17 @@ export class Teammate {
   private assignedQueue: BoardTask[] = [];
   /** inbox 消费位点:已消费的最大 ts;poll 取严格大于此值。构造时从 inboxCursors 读回,drain 推进后写回 */
   private inboxCursor: number;
+  /** 外部 CLI agent id(spec §4.5 收窄形态):在场=每任务执行走 deps.externalRunner 进程
+   *  (零 own chain 预置、零 Reactor、零派生工具面——简报即全部上下文,无链记忆可承) */
+  private readonly externalId: string | undefined;
 
-  constructor(opts: { name: string; framing: string; teamId: string; deps: TeammateDeps; createdAt?: number }) {
+  constructor(opts: { name: string; framing: string; teamId: string; deps: TeammateDeps; createdAt?: number; externalId?: string }) {
     this.name = opts.name;
     this.teamId = opts.teamId;
     this.createdAt = opts.createdAt !== undefined && opts.createdAt > 0 ? opts.createdAt : Date.now();
     this.framing = opts.framing;
     this.deps = opts.deps;
+    this.externalId = opts.externalId;
     // dataDir 随持久化域(注入缝):缺席=既有推导
     this.ctx = new ContextManager(opts.deps.root, opts.deps.store, undefined, opts.deps.dataDir !== undefined ? { dataDir: opts.deps.dataDir } : undefined);
     this.taskTimeoutMs = opts.deps.taskTimeoutMs ?? 30 * 60 * 1000;
@@ -174,6 +183,16 @@ export class Teammate {
   /** 已停观测(TeamRegistry.hasAlive / executeOne 派发路由判据) */
   get stopped(): boolean {
     return this.stoppedFlag;
+  }
+
+  /** 外部成员观测(send_message 收件闸/装配与恢复面):externalId 在场即外部收窄形态 */
+  isExternal(): boolean {
+    return this.externalId !== undefined;
+  }
+
+  /** 外置智能体条目 id 只读面（名册快照/呈现面产品图标路由） */
+  externalAgentId(): string | undefined {
+    return this.externalId;
   }
 
   isBusy(): boolean {
@@ -290,12 +309,6 @@ export class Teammate {
     this.currentTaskAbort = taskAbort;
     const ledger = this.deps.tasks?.submit({ kind: 'subagent', label: task.id, boardDispatch: true });
     if (ledger !== undefined) ledger.stop = () => taskAbort.abort();
-    // own chain 预置:首任务前 role 行(角色框定),每任务前 task 行(自包含指令)——seed 经 Reactor 缺省取 own chain
-    if (!this.framed) {
-      this.framed = true;
-      this.ctx.appendChain([{ action: 'role', observation: this.framing }]);
-    }
-    this.ctx.appendChain([{ action: 'task', observation: `Task ${task.id}: ${task.title}\n${task.spec}` }]);
     // delegation 生命周期事件(与 P1 executeOne 同形,delegationId=板 id 本名对齐台账口径):直接走 deps.onEvent,
     // 不带转录标——生命周期归会话公共面,transcript 才按 teammate 归属
     const delegationId = task.id;
@@ -322,6 +335,57 @@ ${task.spec}` },
     const tagger = (e: SessionEvent): void => {
       this.deps.onEvent?.({ ...e, payload: { ...(e.payload ?? {}), subagent: this.name } });
     };
+    // 外部 teammate 执行缝(spec §4.5 收窄形态):认领/台账/delegation 事件全保留,单任务执行换外部
+    // runner 进程——零 own chain 预置(外部进程无链记忆,简报=任务 title+spec 即全部上下文)、零 Reactor
+    // fork、零派生工具面;终态回板照 Reactor 路径同款收口(ok→done;信号中止/user-abort→cancelled;
+    // 其余 fail→failed;runner 实现炸错同 Reactor catch 形态 THROWN/cancelled),无链故零闭合行
+    if (this.externalId !== undefined && this.deps.externalRunner !== undefined) {
+      let r: Result<ExternalRunResult>;
+      try {
+        r = await this.deps.externalRunner.run({
+          id: this.externalId,
+          label: this.name,
+          prompt: `Task ${task.id}: ${task.title}\n${task.spec}`,
+          cwd: this.deps.root,
+          deadlineAt: startedAt + this.taskTimeoutMs,
+          signal: taskAbort.signal,
+          onEvent: tagger,
+        });
+      } catch (e) {
+        // throw-guard（下方 Reactor 分支 catch 同构）：外部 runner 实现炸错（throw 非 Result fail）
+        // 不炸 claim 循环——信号已中止回写 cancelled，否则 failed code THROWN；外部成员无链，零闭合行
+        const message = e instanceof Error ? e.message : String(e);
+        this.writeFailure(task.id, ledger?.id, taskAbort.signal, 'THROWN', message, Date.now() - startedAt);
+        this.endDelegation(task.id, emitDelegation, 0);
+        this.currentTaskAbort = undefined;
+        return;
+      }
+      const reportBase = {
+        by: this.name,
+        ...(r.ok ? { reply: r.value.reply, tokens: r.value.tokens } : {}),
+        durationMs: Date.now() - startedAt,
+      };
+      if (r.ok) this.deps.board.finishExecution(task.id, { ok: true, ...reportBase }, ledger?.id);
+      else {
+        const message = r.error.message;
+        const cancel = taskAbort.signal.aborted || isUserAbort(r.error.code, message);
+        this.deps.board.finishExecution(task.id, {
+          ok: false,
+          ...(cancel ? { terminal: 'cancelled' as const } : {}),
+          ...reportBase,
+          error: { code: cancel ? 'ABORTED' : r.error.code, message },
+        }, ledger?.id);
+      }
+      this.endDelegation(task.id, emitDelegation, r.ok ? r.value.tokens : 0);
+      this.currentTaskAbort = undefined;
+      return;
+    }
+    // own chain 预置:首任务前 role 行(角色框定),每任务前 task 行(自包含指令)——seed 经 Reactor 缺省取 own chain
+    if (!this.framed) {
+      this.framed = true;
+      this.ctx.appendChain([{ action: 'role', observation: this.framing }]);
+    }
+    this.ctx.appendChain([{ action: 'task', observation: `Task ${task.id}: ${task.title}\n${task.spec}` }]);
     // 逐任务 Reactor:fork 作用域(零主链回写);不传 runner——两 reactor 共享 runner 会互相覆盖
     // attachParent 挂载位(reactor.ts run 起止挂摘),teammate 自身不持 spawn 预算源(T3 派生面落地同点评估)
     // 路由 ask 归因(P2 Task 1):label=成员名,taskId=板任务 id——registryFactory 闭包转交

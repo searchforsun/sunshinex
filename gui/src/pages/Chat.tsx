@@ -7,6 +7,7 @@ import type { ChatState } from '../chat-reducer';
 import { pathBasename } from '../ui-util';
 import type { CmdItem } from '../CommandPalette';
 import { t } from '../i18n';
+import { setExtAgentEntries } from '../ext-agent-logos';
 
 /**
  * T4δ Chat 页(会话维对话面;叙事史与批序全录 docs/superpowers/plans/2026-10-17-chat-split-plan.md
@@ -69,7 +70,7 @@ import { useChatLocate } from './chat/use-chat-locate';
 export { ToolEntryView } from './chat/ToolEntry';
 export type { TodoBatch } from './chat/ToolEntry';
 export type { ChatSink, ChatProps } from './chat/chat-types';
-import type { ChatProps } from './chat/chat-types';
+import type { ChatProps, ToolProgress } from './chat/chat-types';
 import type { ComposerEnv } from './chat/edit-composer';
 
 
@@ -88,6 +89,15 @@ import type { ComposerEnv } from './chat/edit-composer';
 /** G14.95 slash 面板令牌解析:原语下沉 mention.ts(与 atomicRange 同族单点),原路径再导出保消费方 */
 
 export function Chat({ conn, active = true, sessionId, connState, opening = false, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, onSubagents, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, bgTasks, subagentCounts, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
+  // 外置智能体注册表一次性回灌（settings 读 daemon 侧缓存,廉价;子智能体页签/转录头 logo 路由消费——
+  // 失败静默:呈现面回落 lucide Bot,主面零牵连）
+  useEffect(() => {
+    if (typeof conn.settings !== 'function') return; // 测试桩/旁路面:无设置面即跳过(use-chat-terminal-dock 同款守卫)
+    conn.settings(undefined).then(
+      (v) => setExtAgentEntries((v.externalAgents?.entries ?? []).map((e) => ({ id: e.id, command: e.command }))),
+      () => {},
+    );
+  }, [conn]);
   /** G14.213 滚动位存档键:journal 档案 id(稳定)优先,缺省回落 sessionId(测试桩/旁路面) */
   const archiveKey = journalId !== undefined && journalId !== '' ? journalId : sessionId;
   /** 通道会话信息(系列):journalId 命中绑定档 → 空态平台图标 hero、
@@ -263,6 +273,9 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** 命令乐观回显登记面(「同步命令先显气泡再出结果」):提交侧派发即登记,重播种
    *  快照缺行时补显本地回显条、行已在(journal 落)则清——乐观气泡跨 900ms 对账 reseed 存续 */
   const pendingCmdEchoRef = useRef<{ sessionId: string; text: string; ts: number } | null>(null);
+  /** 生成期写入进度(tool-args 帧投影):write/edit 入参在途行数——流区进度行,
+   *  真实工具行出牌即替换;瞬态呈现态不进转录投影(use-session-events 截收) */
+  const [toolProgress, setToolProgress] = useState<ToolProgress | null>(null);
   /** 会话事件 hook(D32 批C):播种门/种子窗缓冲/挂起卡/事件分流 sink 装配 + G5 idle 清卡——
    *  投影态与队列/pill 设定器注入(G6 工具 input 旁路暂存 P11 T7 退役);行为零变化(Chat.test 为锚) */
   const { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho } = useSessionEvents({
@@ -281,6 +294,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     setChat,
     setQueued,
     setQueuePaused,
+    setToolProgress,
     setSessMode,
     setSessEffort,
     setArchived,
@@ -865,6 +879,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         running={runLive}
         liveSteps={liveSteps}
         liveTokens={liveTokens}
+        toolProgress={toolProgress ?? undefined}
         onOpenImage={setLightboxSrc}
       />
             {/*  固定长纵向滚动条(「长度应该固定,不像现在抖动分段」):仅主对话挂载

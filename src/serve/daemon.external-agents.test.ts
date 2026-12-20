@@ -1,0 +1,261 @@
+/** external-agents serve 面钉（Task 11，spec §7）：GET /settings externalAgents 块（entries/presets/
+ *  warnings 回显，codex preset 在场）+ op 写端点全链（add→update→setEnabled→remove 逐写读盘断言；
+ *  注释档 409 引流 raw / 坏形状 400 / 手编重复 id 409 'duplicate external agent id'）+ probe 状态
+ *  闭集（cli 条目 command 指 tmp fake 脚本 → ok+version；缺席命令 → not_installed；未知 id 404）
+ *  + acp initialize 握手核心单测（fake sandbox 注入——daemon 级无法假 execInteractive，探测核心
+ *  probeExternalAgent 导出即为此缝）。夹具沿 daemon.config-changed.test 惯例：HOME 改道 tmp（全局档
+ *  钉 tmpHome/.sunshinex）、SUNSHINEX_DATA_DIR 钉 tmp，结束全量复位 + tmp 清理。 */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { GuiDaemon } from './daemon';
+import { ScriptedAdapter } from '../model/adapter';
+import { EXTERNAL_AGENT_PRESETS } from '../config/external-agents';
+import { probeExternalAgent } from './config-handlers.external-agents';
+import { ok } from '../result';
+import type { ToolBackend } from '../types';
+
+interface Ctx {
+  http: string;
+  H: Record<string, string>;
+  /** 全局 settings.json 落位（tmpHome/.sunshinex/settings.json——写断言直读盘） */
+  settingsPath: string;
+  readDoc(): Record<string, unknown>;
+}
+
+/** 装配样板（daemon.config-changed.test withConfigDaemon 同款）：tmp HOME + SUNSHINEX_DATA_DIR，
+ *  token 固定 test-token、port 0；收口序 daemon close → env 复位 → tmp 清理 */
+async function withDaemon(fn: (ctx: Ctx) => Promise<void>): Promise<void> {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-serve-ext-'));
+  const globalDir = path.join(tmp, 'home', '.sunshinex');
+  fs.mkdirSync(globalDir, { recursive: true });
+  const prevHome = process.env.HOME;
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  process.env.HOME = path.join(tmp, 'home');
+  process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  try {
+    const daemon = new GuiDaemon({ model: new ScriptedAdapter([]) });
+    const s = await daemon.start({ port: 0, token: 'test-token' });
+    const settingsPath = path.join(globalDir, 'settings.json');
+    try {
+      await fn({
+        http: `http://127.0.0.1:${s.port}`,
+        H: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+        settingsPath,
+        readDoc: () => JSON.parse(fs.readFileSync(settingsPath, 'utf8')) as Record<string, unknown>,
+      });
+    } finally {
+      await s.close();
+    }
+  } finally {
+    if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prevData;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+const opFetch = async (http: string, H: Record<string, string>, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> => {
+  const r = await fetch(`${http}/settings/external-agents/op`, { method: 'PUT', headers: H, body: JSON.stringify(body) });
+  return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+};
+
+test('GET /settings externalAgents 块:entries+presets+warnings 回显,codex preset 在场', async () => {
+  await withDaemon(async ({ http, H }) => {
+    const r = await fetch(`${http}/settings`, { headers: H });
+    assert.equal(r.status, 200);
+    const body = (await r.json()) as Record<string, unknown>;
+    const block = body['externalAgents'] as { entries: unknown[]; presets: Array<Record<string, unknown>>; warnings: string[] };
+    assert.ok(block !== undefined && typeof block === 'object', 'externalAgents 块在场');
+    assert.deepEqual(block.entries, [], '空档 entries 空');
+    assert.deepEqual(block.warnings, []);
+    assert.ok(Array.isArray(block.presets) && block.presets.length >= 7, '七家预置全量在场');
+    assert.deepEqual(
+      block.presets.find((p) => p['name'] === 'Codex'),
+      EXTERNAL_AGENT_PRESETS['codex'],
+      'codex preset 与预置表逐键同形',
+    );
+  });
+});
+
+test('op:add→update→setEnabled→remove 全链落盘;注释 409;坏形状 400;手编重复 id 409', async () => {
+  await withDaemon(async ({ http, H, settingsPath, readDoc }) => {
+    const extArr = (): Array<Record<string, unknown>> => readDoc()['externalAgents'] as Array<Record<string, unknown>>;
+
+    // add（preset 条目：盘上最小键 {id, preset} + 覆盖键——多实例 id 自由命名,spec §3.3）
+    let r = await opFetch(http, H, { op: 'add', id: 'claude-work', entry: { preset: 'claude-code', description: 'work account' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(extArr(), [{ id: 'claude-work', preset: 'claude-code', description: 'work account' }]);
+
+    // update：增量手术,未提字段不动
+    r = await opFetch(http, H, { op: 'update', id: 'claude-work', entry: { env: { CLAUDE_CONFIG_DIR: '~/.claude-work' } } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(extArr(), [
+      { id: 'claude-work', preset: 'claude-code', description: 'work account', env: { CLAUDE_CONFIG_DIR: '~/.claude-work' } },
+    ]);
+
+    // setEnabled：false 落盘 / true 删键归缺省
+    r = await opFetch(http, H, { op: 'setEnabled', id: 'claude-work', enabled: false });
+    assert.equal(r.status, 200);
+    assert.equal(extArr()[0]!['enabled'], false);
+    r = await opFetch(http, H, { op: 'setEnabled', id: 'claude-work', enabled: true });
+    assert.equal(r.status, 200);
+    assert.equal(extArr()[0]!['enabled'], undefined, 'enabled=true 删键归默认');
+
+    // add 第二条（自填形态:无 preset 必带 command）
+    r = await opFetch(http, H, { op: 'add', id: 'mycli', entry: { command: 'mycli', args: ['run'] } });
+    assert.equal(r.status, 200);
+    assert.equal(extArr().length, 2);
+
+    // remove → 回单条；remove 缺失 → 409 INVALID
+    r = await opFetch(http, H, { op: 'remove', id: 'claude-work' });
+    assert.equal(r.status, 200);
+    assert.equal(extArr().length, 1);
+    assert.equal(extArr()[0]!['id'], 'mycli');
+    r = await opFetch(http, H, { op: 'remove', id: 'nope' });
+    assert.equal(r.status, 409);
+
+    // 请求形状 400（坏 op / 缺 id / entry 非对象 / setEnabled 非布尔）
+    for (const [body, needle] of [
+      [{ op: 'bogus', id: 'x' }, 'op must be'],
+      [{ op: 'add', id: '' }, 'id required'],
+      [{ op: 'add', id: 'x' }, 'entry must be an object'],
+      [{ op: 'setEnabled', id: 'x', enabled: 'yes' }, 'enabled must be a boolean'],
+    ] as Array<[Record<string, unknown>, string]>) {
+      const bad = await opFetch(http, H, body);
+      assert.equal(bad.status, 400, `400 for ${JSON.stringify(body)}`);
+      assert.ok(String(bad.body['error']).includes(needle));
+    }
+
+    // 注释档 → 409 引流 raw（结构化写不毁注释）
+    fs.writeFileSync(settingsPath, '{\n  // user note\n  "version": 1\n}\n', 'utf8');
+    r = await opFetch(http, H, { op: 'add', id: 'x', entry: { command: 'x' } });
+    assert.equal(r.status, 409);
+    assert.ok(String(r.body['hint'] ?? '').includes('raw'), 'COMMENTS hint 引流 raw');
+
+    // 手编档两条同 id → 409 'duplicate external agent id'（写面唯一内容校验,spec §3.3）
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({ version: 1, externalAgents: [{ id: 'd', command: 'a' }, { id: 'd', command: 'b' }] }) + '\n',
+      'utf8',
+    );
+    r = await opFetch(http, H, { op: 'update', id: 'd', entry: { description: 'x' } });
+    assert.equal(r.status, 409);
+    assert.equal(r.body['error'], 'duplicate external agent id');
+  });
+});
+
+test('op update:preset 转档清 stale dialect(patch 未提 dialect 删键归 preset 单源;显式 dialect 保留)', async () => {
+  await withDaemon(async ({ http, H, readDoc }) => {
+    const extArr = (): Array<Record<string, unknown>> => readDoc()['externalAgents'] as Array<Record<string, unknown>>;
+    // 自填条目带显式 text 方言落盘（装载面显式盘键覆盖 preset 缺省——stale 键的病灶形态）
+    let r = await opFetch(http, H, { op: 'add', id: 'mycli', entry: { command: 'mycli', dialect: 'text' } });
+    assert.equal(r.status, 200);
+    assert.equal(extArr()[0]!['dialect'], 'text');
+    // 转用 preset（patch 未提 dialect）→ stale 显式 dialect 键删除（codex 预置方言 codex-jsonl 归
+    // preset 单源，不被残留 text 静默压住）
+    r = await opFetch(http, H, { op: 'update', id: 'mycli', entry: { preset: 'codex' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(extArr(), [{ id: 'mycli', command: 'mycli', preset: 'codex' }], 'stale dialect 键已删（preset 即方言单源）');
+    // 显式 patch.dialect 在场 → 照常落键（用户显式覆盖仍有效）
+    r = await opFetch(http, H, { op: 'update', id: 'mycli', entry: { preset: 'codex', dialect: 'text' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(extArr(), [{ id: 'mycli', command: 'mycli', preset: 'codex', dialect: 'text' }], '显式 dialect 保留');
+  });
+});
+
+test('probe:cli 条目 command 指 fake 脚本 → ok+version;缺席命令 → not_installed;未知 id 404', async () => {
+  await withDaemon(async ({ http, H, settingsPath }) => {
+    // fake 可执行 = node 跑 tmp 脚本（跨平台确定：PATH 上 node 必在,sh 转义经 shellQuote 单点）
+    const fakeJs = path.join(path.dirname(settingsPath), 'fake-agent.js').replace(/\\/g, '/');
+    fs.writeFileSync(fakeJs, "console.log('1.2.3');\n", 'utf8');
+    let r = await opFetch(http, H, { op: 'add', id: 'fake-cli', entry: { command: 'node', args: [], probeArgs: [fakeJs], dialect: 'text' } });
+    assert.equal(r.status, 200);
+    r = await opFetch(http, H, { op: 'add', id: 'ghost', entry: { command: 'sunshinex-no-such-probe-cmd' } });
+    assert.equal(r.status, 200);
+
+    const probe = async (id: string): Promise<{ status: number; body: Record<string, unknown> }> => {
+      const pr = await fetch(`${http}/settings/external-agents/probe`, { method: 'POST', headers: H, body: JSON.stringify({ id }) });
+      return { status: pr.status, body: (await pr.json()) as Record<string, unknown> };
+    };
+    const good = await probe('fake-cli');
+    assert.equal(good.status, 200);
+    assert.equal(good.body['status'], 'ok');
+    assert.equal(good.body['version'], '1.2.3', '版本取 stdout 首行');
+
+    const ghost = await probe('ghost');
+    assert.equal(ghost.status, 200);
+    assert.equal(ghost.body['status'], 'not_installed');
+
+    const missing = await probe('nobody');
+    assert.equal(missing.status, 404);
+  });
+});
+
+/* ---------- probe 核心单测（fake sandbox 注入缝——acp 握手 daemon 级无法假管道） ---------- */
+
+interface FakeAcpScript {
+  /** initialize 帧写出后回的 JSON-RPC 行（正常 result 帧 / error 帧二选一） */
+  respond?: string;
+  /** 在场 = 不回帧直接退（exit code）→ 握手失败 */
+  exit?: number;
+}
+
+/** fake sandbox：execInteractive 记住接线并回 {pid:4321, stdin}；stdin 首写（initialize 帧）后按脚本回帧/退出 */
+function fakeAcpSandbox(script: FakeAcpScript): {
+  backend: ToolBackend;
+  killed: number[];
+  frames(): string[];
+  ended(): boolean;
+} {
+  let wired: { onData?: (c: string) => void; onExit?: (c: number) => void } | undefined;
+  const frames: string[] = [];
+  let ended = false;
+  const stdin = {
+    on: () => {},
+    write: (frame: string) => {
+      frames.push(frame);
+      queueMicrotask(() => {
+        if (wired === undefined) return;
+        if (script.exit !== undefined) wired.onExit?.(script.exit);
+        else wired.onData?.(script.respond + '\n');
+      });
+      return true;
+    },
+    end: () => { ended = true; },
+  };
+  const killed: number[] = [];
+  const backend = {
+    name: 'fake-acp',
+    execInteractive: async (_cmd: string, opts?: { onData?: (c: string) => void; onExit?: (c: number) => void }) => {
+      wired = opts;
+      return ok({ pid: 4321, stdin: stdin as unknown as NodeJS.WritableStream });
+    },
+    killBackground: (pid: number) => { killed.push(pid); },
+  } as unknown as ToolBackend;
+  return { backend, killed, frames: () => frames, ended: () => ended };
+}
+
+test('probe acp 握手:initialize 响应→ok+收割(pid+stdin end);先退/错误帧→handshake_failed', async () => {
+  const entry = { transport: 'acp' as const, command: 'fake-agent', args: ['acp'], probeArgs: undefined };
+
+  // 正常响应：ok；收割两件套（killBackground(pid) + stdin.end）随 finally 收口
+  const good = fakeAcpSandbox({ respond: '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}' });
+  const goodResult = await probeExternalAgent(entry, good.backend);
+  assert.equal(goodResult.status, 'ok');
+  assert.deepEqual(good.frames(), ['{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}\n'], '只发 initialize 一帧');
+  assert.deepEqual(good.killed, [4321]);
+  assert.equal(good.ended(), true);
+
+  // error 帧响应 → handshake_failed
+  const errored = fakeAcpSandbox({ respond: '{"jsonrpc":"2.0","id":1,"error":{"code":-32600,"message":"no"}}' });
+  const erroredResult = await probeExternalAgent(entry, errored.backend);
+  assert.equal(erroredResult.status, 'handshake_failed');
+
+  // 响应前先退 → handshake_failed（detail 带 exit code）
+  const exited = fakeAcpSandbox({ exit: 3 });
+  const exitedResult = await probeExternalAgent(entry, exited.backend);
+  assert.equal(exitedResult.status, 'handshake_failed');
+  assert.ok(String(exitedResult.detail).includes('3'));
+});

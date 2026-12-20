@@ -44,7 +44,7 @@ export interface KernelRuntimeOpts {
   /** 定时调度接缝：schedule_wakeup/schedule_task 的 arm 出口——
    *  透传 buildHarness schedule seam（宿主 TimerController 承载）；缺省不注入=执行期 NOT_SUPPORTED */
   schedule?: {
-    arm(rec: { fireAt: number; note: string; taskSpec?: string }): { id: string; replacedId?: string };
+    arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string };
   };
   /** 定时任务创建接缝：create_scheduled_task 工具的宿出口（daemon ScheduleEngine）。
    *  缺省不注入=工具不注册（TUI/CLI 无 daemon 调度器；场景不适用即诚实缺席） */

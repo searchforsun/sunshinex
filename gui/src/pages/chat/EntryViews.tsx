@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, systemIconOf } from './entry-notice';
 import type { Components } from 'react-markdown';
-import { AlertCircle, Bot, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
+import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
+import { AgentLogo } from '../../components/agent-logo';
 import { t, getLanguage } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
 import { commandRunningLabel } from './ToolEntry';
@@ -82,9 +83,9 @@ function useThrottledValue(value: string, ms: number): string {
  *  与 token 工具留 Chat 原路径消费。行为零变化(Chat.test 转录组为锚)。 */
 
 /** 秒数格式(G14.118 中文单位,扩时日档):<60s 「34秒」;≥60s 「5分 20秒」;≥1h 「6小时 1分」;
- *  ≥1d 「2天 3小时」(状态行/尾条共用;en 恒英文单位)——长任务(361分)不再挤在分钟档。
- *  导出:等待模型待态行(MessageList pending)共用同一格式 */
-function runElapsed(seconds: number): string {
+ *  ≥1d 「2天 3小时」(运行态行/外置轮品牌行共用;en 恒英文单位)——长任务(361分)不再挤在分钟档。
+ *  导出:外置轮品牌行(AgentTranscriptTab)复用同一格式 */
+export function runElapsed(seconds: number): string {
   if (seconds < 60) return t(`${seconds}s`, `${seconds}秒`);
   if (seconds < 3600) return t(`${Math.floor(seconds / 60)}m ${seconds % 60}s`, `${Math.floor(seconds / 60)}分 ${seconds % 60}秒`); // G14.185b 分秒之间加间隙
   if (seconds < 86_400) {
@@ -264,6 +265,13 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry }: { en
   /** 展开体内滚贴底闩:仅距底 <4 重贴;上翻/滚轮即放手——流式 md 增长不得抵消用户阅读位 */
   const bodyStickRef = useRef(true);
   const streaming = entry.streaming === true;
+  /** 思考流静默检测:最近一条思考增量时刻(md 变化即增量)。静默 >3s 视为思考已完成——
+   *  行就地定格「思考了 N秒」(N=首增量→最近增量,与内核封口 streamTs 同口径),不再走表;
+   *  端点攒块的静默参数生成窗不被盖进思考计时(与封口数字一致,接棒零跳变) */
+  const lastDeltaRef = useRef(Date.now());
+  useEffect(() => {
+    lastDeltaRef.current = Date.now();
+  }, [entry.md]);
   useEffect(() => {
     if (!streaming) return;
     const h = setInterval(() => setTick((v) => v + 1), 1_000); // G14.37:流式秒针——头部持续计数
@@ -276,6 +284,8 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry }: { en
   }, [open, streaming, entry.md]);
   // G14.37 流式两件套:头部秒数持续计数 / 内容右向流动窗(G14.52:速率显示去——思考行占满整行)
   const elapsed = streaming && entry.ts !== undefined ? Math.max(1, Math.round((Date.now() - entry.ts) / 1000)) : undefined;
+  const quiet = streaming && Date.now() - lastDeltaRef.current > 3_000;
+  const quietSeconds = Math.max(1, Math.ceil(Math.max(0, lastDeltaRef.current - (entry.ts ?? lastDeltaRef.current)) / 1000));
   const flow = streaming ? entry.md.slice(-220) : ''; // G14.79:加宽尾窗,宽行下思考内容充满整行
   return (
     <div className={`entry entry-thinking${open ? ' open' : ''}${streaming ? ' streaming' : ''}`}>
@@ -293,7 +303,11 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry }: { en
       >
         <Brain size={14} strokeWidth={1.75} aria-hidden="true" />
         <span className="thinking-label">
-          {streaming ? (
+          {streaming && quiet ? (
+            /* 思考流静默=思考已完成:就地定格「思考了 N秒」(真实思考时长,不再走表)——
+               与内核封口(streamTs 口径)同值,接棒零跳变 */
+            t(`Thought for ${quietSeconds}s`, `思考了 ${quietSeconds}秒`)
+          ) : streaming ? (
             /* 流光文字(思考行与执行行同语言);秒数向上取整最少 1s(
                「思考最少 1s,向上取整」——亚秒/0 值不再显 0 秒) */
             <span className="exec-running-text">{t(`Thinking ${Math.max(1, Math.ceil(elapsed ?? 0))}s`, `思考中 ${Math.max(1, Math.ceil(elapsed ?? 0))}秒`)}</span>
@@ -303,7 +317,7 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry }: { en
             t('Thought', '思考')
           )}
         </span>
-        {streaming && !open && flow !== '' && (
+        {streaming && !open && !quiet && flow !== '' && (
           <span className="thinking-flow" aria-hidden="true">
             {flow}
           </span>
@@ -433,7 +447,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
               className="agent-msg-from"
               onClick={() => onOpenLeader({ from: 'leader', text: msg.text })}
             >
-              <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+              <AgentLogo label={fromLabel} size={16} />
               <span>{fromLabel}</span>
             </button>
           ) : !fromLeader && onOpenAgent !== undefined ? (
@@ -442,12 +456,12 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
               className="agent-msg-from"
               onClick={() => onOpenAgent(msg.from, msg.from)}
             >
-              <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+              <AgentLogo label={fromLabel} size={16} />
               <span>{fromLabel}</span>
             </button>
           ) : (
             <span className="agent-msg-from">
-              <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+              <AgentLogo label={fromLabel} size={16} />
               <span>{fromLabel}</span>
             </span>
           )}

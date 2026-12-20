@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { applyCodeFontSize, applyUiFontSize, readCodeFontSize, readUiFontSize } from './font-size';
-import { applyFontPreset } from './font-preset';
+import { applyFontPreset, presetVars } from './font-preset';
 
 describe('界面字号/代码字号(2026-11-07 外观两项)', () => {
   const root = document.documentElement.style;
@@ -33,5 +33,15 @@ describe('界面字号/代码字号(2026-11-07 外观两项)', () => {
     applyFontPreset('default');
     expect(root.getPropertyValue('--f-code')).toBe('14px');
     expect(root.getPropertyValue('--f-base-size')).toBe('15px');
+  });
+
+  it('mono 预设复用 ChatGPT 默认排版：系统无衬线界面 + 系统等宽代码/终端', () => {
+    const v = presetVars('mono');
+    expect(v['--font-ui']).toContain('ui-sans-serif');
+    expect(v['--font-ui']).toContain('Segoe UI');
+    expect(v['--font-ui']).not.toContain('Cascadia Mono');
+    expect(v['--font-mono']).toContain('ui-monospace');
+    expect(v['--font-mono']).not.toContain('Cascadia Mono');
+    expect(v['--f-body-lh']).toBe('1.75');
   });
 });

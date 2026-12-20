@@ -33,7 +33,7 @@ export function assembleBoardTasks(
 ): Result<Map<string, string>> {
   const idMap = new Map<string, string>();
   for (const s of specs) {
-    const r = board.create({ teamId, title: s.title, spec: s.spec, executor: 'internal' });
+    const r = board.create({ teamId, title: s.title, spec: s.spec });
     if (!r.ok) return fail(r.error.code, `create ${s.id}: ${r.error.message}`);
     idMap.set(s.id, r.value.taskId);
   }
@@ -82,7 +82,7 @@ export function runPipelineAssembly(
 }
 
 /** 板路径 settle 预算：复用 termination.timeoutMs（缺省 24h）但 min 上限 10min 防挂——板收敛靠
- *  轮询推进，单任务墙钟另由 board 的 taskTimeoutMs（缺省 30min）兜底，总帽只防 CLI 无限等。
+ *  轮询推进，单任务墙钟另由 teammate 的 taskTimeoutMs（缺省 30min）兜底，总帽只防 CLI 无限等。
  *  驱动循环内 settle 以短片轮询，上游 success 解锁下游。 */
 const SETTLE_TOTAL_MS = Math.min(DEFAULT_TERMINATION.timeoutMs, 10 * 60 * 1000);
 const SETTLE_SLICE_MS = 200;
