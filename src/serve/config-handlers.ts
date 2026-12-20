@@ -54,7 +54,7 @@ import { CatalogWriteError, writeJsonAtomic } from '../catalog/io';
 // 词法叶单点（mode 解析与「已带 frontmatter」判定——registry/catalog 同源零第二词法）
 import { listPromptSlots } from '../catalog/prompts';
 import { isRemoteRoot } from '../config/root-scheme';
-import { ensureRemoteMirror, mirrorDirFor, resolveConfigRoot, unlinkThrough, writeThrough } from './remote-config';
+import { effectiveProjectRoot, ensureRemoteMirror, mirrorDirFor, resolveConfigRoot, unlinkThrough, writeThrough } from './remote-config';
 import { PROMPT_SLOTS, promptOverridePath } from '../harness/prompts/registry';
 import type { PromptSlotId, PromptSlotMode } from '../harness/prompts/registry';
 import { FRONTMATTER_RE, parseFrontmatterKV } from '../frontmatter';
@@ -103,7 +103,7 @@ export interface ConfigHandlerIo {
 export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
-  const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
+  const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : undefined;
   const selfFilled = new Set(getSelfFilledSlots());
   const projectSlots = root !== undefined ? fileSlots(loadProjectSettings(root)) : new Set<string>();
   const globalSlots = fileSlots(loadGlobalSettings());
@@ -201,6 +201,16 @@ export async function handleSettingsPut(io: ConfigHandlerIo, req: http.IncomingM
       return;
     }
   }
+  // 远程配置面（spec R1）：ssh project scope 冷镜像预拉——空/残镜像直写会以近空 settings 写穿远端。
+  // fail-closed：远端不可达=写面拒绝（502 上屏,不静默继续——写空镜像=下一次 pull 覆写远端的方向性事故）
+  if (scope === 'project' && typeof rootRaw === 'string' && isRemoteRoot(rootRaw)) {
+    try {
+      await ensureRemoteMirror(rootRaw);
+    } catch (e) {
+      io.send(res, 502, { error: `remote mirror pull failed: ${e instanceof Error ? e.message : String(e)}` });
+      return;
+    }
+  }
   const root = typeof rootRaw === 'string' && rootRaw.length > 0 ? effectiveProjectRoot(rootRaw) : undefined;
   const target = scope === 'global' ? loadGlobalSettings() : loadProjectSettings(root!);
   let raw: string | null = null;
@@ -226,7 +236,12 @@ export async function handleSettingsPut(io: ConfigHandlerIo, req: http.IncomingM
     return;
   }
   writeJsonAtomic(target, applied.text); // 原子写单点（catalog/io，D60）
-  writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target);
+  try {
+    await writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target, raw);
+  } catch (e) {
+    io.send(res, 502, { error: `remote write-through failed: ${e instanceof Error ? e.message : String(e)}` });
+    return;
+  }
   io.reloadSettingsChain(root);
   io.send(res, 200, { ok: true });
 }
@@ -355,7 +370,7 @@ export async function handleSettingsRawPut(io: ConfigHandlerIo, req: http.Incomi
 export function handleMcpGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
-  const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
+  const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : undefined;
   const entries = listMcpServers(root ?? null).entries;
   const ordered =
     root === undefined
@@ -467,6 +482,16 @@ export async function handleMcpPut(io: ConfigHandlerIo, req: http.IncomingMessag
     }
     record[r.name] = row; // 输入原样（含 env/headers 全值与未知字段——写面不擅自裁剪）
   }
+  // 远程配置面（spec R1）：ssh root 冷镜像预拉——空/残镜像直写会以近空 mcp.json 写穿远端。
+  // fail-closed 同 settings PUT（502 上屏,不静默继续）
+  if (isRemoteRoot(rootRaw)) {
+    try {
+      await ensureRemoteMirror(rootRaw);
+    } catch (e) {
+      io.send(res, 502, { error: `remote mirror pull failed: ${e instanceof Error ? e.message : String(e)}` });
+      return;
+    }
+  }
   const root = effectiveProjectRoot(rootRaw);
   const target = path.join(root, '.sunshinex', 'mcp.json');
   // 409 守卫：既有文件注释/畸形（T2 同款；mcp 装载面严格 JSON，注释文件会被静默读空——结构化写
@@ -502,7 +527,12 @@ export async function handleMcpPut(io: ConfigHandlerIo, req: http.IncomingMessag
   }
   obj['mcpServers'] = record; // 整块替换（mcpServers 键以外顶层键原样保留，与 T2 settings PUT 同语义）
   writeJsonAtomic(target, JSON.stringify(obj, null, 2) + '\n'); // 原子写单点（catalog/io，D60）
-  writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target);
+  try {
+    await writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target, raw);
+  } catch (e) {
+    io.send(res, 502, { error: `remote write-through failed: ${e instanceof Error ? e.message : String(e)}` });
+    return;
+  }
   io.send(res, 200, { ok: true }); // 不触发 settings reload——mcp 装配期语义
 }
 
@@ -666,7 +696,7 @@ export async function handlePermissionsOp(io: ConfigHandlerIo, req: http.Incomin
 export function handlePluginsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
-  const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
+  const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : undefined;
   // settings 畸形 JSON/version≠1 时 parseSettingsFile fail-fast 抛错：清单面是尽力而为视图，
   // 不让异常穿透成 500（与 PUT 面「结构化写不越权处置畸形文件」的 409 对称裁量）——回空清单 +
   // 顶层告警点名装载失败（原因随告警透出，设置页 pane 尾可见），零盘上副作用
@@ -777,6 +807,16 @@ export async function handlePluginsPut(io: ConfigHandlerIo, req: http.IncomingMe
     return;
   }
   const rootRaw = body?.root;
+  // 远程配置面（spec R1）：ssh project scope 冷镜像预拉——空/残镜像直写会以近空 plugins 键写穿远端。
+  // fail-closed 同 settings PUT（502 上屏,不静默继续）
+  if (typeof rootRaw === 'string' && isRemoteRoot(rootRaw)) {
+    try {
+      await ensureRemoteMirror(rootRaw);
+    } catch (e) {
+      io.send(res, 502, { error: `remote mirror pull failed: ${e instanceof Error ? e.message : String(e)}` });
+      return;
+    }
+  }
   const root = typeof rootRaw === 'string' && rootRaw.length > 0 ? effectiveProjectRoot(rootRaw) : undefined;
   const target = root !== undefined ? loadProjectSettings(root) : loadGlobalSettings();
   // 409 守卫（readStrictSettingsRootForWrite 单点，D108）——先于 404 定位：定位器 parseSettingsFile
@@ -819,8 +859,14 @@ export async function handlePluginsPut(io: ConfigHandlerIo, req: http.IncomingMe
   pluginsMap[id] = record;
   obj['plugins'] = pluginsMap;
   // 原子写：同目录 tmp + rename（rename 在两平台均原子替换目标）；.sunshinex 目录缺则递归建
+  const prevText = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null; // 写穿失败回滚源
   writeJsonAtomic(target, JSON.stringify(obj, null, 2) + '\n'); // 原子写单点（catalog/io，D60）
-  writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target);
+  try {
+    await writeThroughIfRemote(typeof rootRaw === 'string' ? rootRaw : '', target, prevText);
+  } catch (e) {
+    io.send(res, 502, { error: `remote write-through failed: ${e instanceof Error ? e.message : String(e)}` });
+    return;
+  }
   if (root !== undefined) io.reloadSettingsChain(root); // plugins 键随 settings 链生效；无 root 无项目锚不 reload
   io.send(res, 200, { ok: true });
 }
@@ -888,7 +934,7 @@ export async function handleChannelsPut(io: ConfigHandlerIo, req: http.IncomingM
 export function handleAgentsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
-  const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
+  const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : undefined;
   const projectRoot = root ?? path.join(os.tmpdir(), newId('agents-empty')); // 统一随机单点:旧 randomUUID 裸拼退役
   io.send(res, 200, { builtins: builtinAgentRoles(), view: loadAgentsView(projectRoot, userConfigDir()) });
 }
@@ -1208,7 +1254,7 @@ export function handleTeamsBodyGet(io: ConfigHandlerIo, req: http.IncomingMessag
 export function handleMemoryStatsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, sunxDataDir?: string): void {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
-  const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
+  const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : undefined;
   io.send(res, 200, root !== undefined ? memoryStats(root, sunxDataDir) : { entries: 0, lastWriteAt: null });
 }
 
@@ -1313,22 +1359,22 @@ function promptsRootError(scope: 'project' | 'global', rootParam: string | null)
   return undefined;
 }
 
-/** 项目 root → 配置读取根单点（configRoot 接缝,端点侧）：ssh:// root → 镜像目录（本地绝对路径,
- *  端点 fs 面零远端逻辑）；本地 root → path.resolve 原语义 */
-function effectiveProjectRoot(rootParam: string): string {
-  return isRemoteRoot(rootParam) ? resolveConfigRoot(rootParam) : path.resolve(rootParam);
-}
-
-/** 镜像写穿（configRoot 接缝写面,remote-config-plane 规格 §2.2）：target 落在镜像目录内
- *  时 fire-and-forget 写穿远端（远端权威——写穿失败仅 console,镜像已有新值,下次 pull 会同步远端）；
- *  本地 root 不动。content 由调用方从 target 读回（调用方刚写完,内容即最新） */
-function writeThroughIfRemote(rootRaw: string, target: string): void {
+/** 镜像写穿（configRoot 接缝写面,remote-config-plane 规格 §2.2/§3 远端权威）：target 落在镜像
+ *  目录内时 await 写穿远端——失败抛出，调用方回滚镜像+502 整体失败（假成功不落：镜像与远端
+ *  恒一致，下次 pull 不会以远端旧值覆写本地新值）；本地 root 不动。content 由调用方从 target
+ *  读回（调用方刚写完,内容即最新）。回滚=调用方职责（prevContent 形参在座时失败还原） */
+async function writeThroughIfRemote(rootRaw: string, target: string, prevContent: string | null): Promise<void> {
   if (!isRemoteRoot(rootRaw)) return;
   const rel = path.relative(mirrorDirFor(rootRaw), target).replace(/\\/g, '/');
   if (rel.startsWith('..')) return;
-  writeThrough(rootRaw, rel, fs.readFileSync(target, 'utf8')).catch((e: unknown) => {
-    console.error(`[remote-config] write-through failed: ${e instanceof Error ? e.message : String(e)}`);
-  });
+  try {
+    await writeThrough(rootRaw, rel, fs.readFileSync(target, 'utf8'));
+  } catch (e) {
+    // 回滚镜像=远端旧值（raw=null 为「原无此文件」）：镜像与远端一致,GUI 下次读不见幽灵新值
+    if (prevContent !== null) writeJsonAtomic(target, prevContent);
+    else fs.rmSync(target, { force: true });
+    throw e instanceof Error ? e : new Error(String(e));
+  }
 }
 
 /** GET /prompts?root=<abs|空>（spec §7 清单端点，GUI PromptsPane 槽位菜单数据源）：行=listPromptSlots

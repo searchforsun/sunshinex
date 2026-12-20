@@ -966,6 +966,19 @@ describe('G8c T2 /settings 端点', () => {
     });
   });
 
+  test('⑬-b settings PUT ssh root：远端不可达 fail-closed 502（静默继续=写空镜像→下次 pull 覆写远端的方向性事故,D135⑤）', async () => {
+    await withSettingsDaemon(async ({ base }) => {
+      const r = await fetch(`${base}/settings`, {
+        method: 'PUT',
+        headers: AUTH,
+        body: JSON.stringify({ scope: 'project', root: 'ssh://no-such-host-gui-verify-zz9x/workspace', updates: { language: 'zh-CN' } }),
+      });
+      assert.equal(r.status, 502, `远端不可达应 502 fail-closed`);
+      const b = (await r.json()) as { error: string };
+      assert.match(b.error, /remote mirror pull failed/, '502 错误面=镜像预拉失败(非笼统 500)');
+    });
+  });
+
   test('⑭ GET ?root=项目:项目键 source=project 覆盖 global 同键;槽缺但项目文件有值→project/null', async () => {
     await withSettingsDaemon(async ({ base, tmp, home }) => {
       const writeGlobal = (json: unknown): void =>

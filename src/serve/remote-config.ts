@@ -14,6 +14,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { resolveDataDir } from '../config/data-dir';
+import { writeJsonAtomic } from '../storage/atomic';
 import { remoteChannelReadyOf, remoteJoin } from './remote-route';
 import { isRemoteRoot, remoteRootPathStrict as strictRoot } from '../config/root-scheme';
 import type { RemoteChannel } from '../types';
@@ -36,6 +37,13 @@ export function mirrorDirFor(root: string): string {
  *  远端逻辑）；本地 root 原样。调用方约定：ssh 分支在写前自行 write-through（本函数只管读根）。 */
 export function resolveConfigRoot(root: string): string {
   return isRemoteRoot(root) ? mirrorDirFor(root) : root;
+}
+
+/** 端点 project 定位根单点（读写两族共用）：远端→配置镜像读根（resolveConfigRoot），本地→
+ *  path.resolve（本地分支行为逐字节不变——R1 不变量）。config-handlers/skills/providers 端点族
+ *  的 root 归一统一走此单点（裸 path.resolve 对 ssh root 产垃圾本地路径=R2 断线根因）。 */
+export function effectiveProjectRoot(rootParam: string): string {
+  return isRemoteRoot(rootParam) ? resolveConfigRoot(rootParam) : path.resolve(rootParam);
 }
 
 /** 目录树内是否存在文件（空目录壳不算已拉取） */
@@ -131,14 +139,15 @@ export async function ensureRemoteMirror(root: string, opts?: ChannelOpts): Prom
 }
 
 /** write-through（spec §3 远端权威）：先写远端（sftpWrite）成功后落镜像——远端失败抛出（镜像与
- *  GUI 均不见新值）；rel 相对远端根（如 `.sunshinex/prompts/<slot>.md`） */
+ *  GUI 均不见新值）；rel 相对远端根（如 `.sunshinex/prompts/<slot>.md`）。镜像落盘走同目录
+ *  tmp+rename 原子单点（writeJsonAtomic 文本原子写复用——直写 fs 会被并发读面读到半档） */
 export async function writeThrough(root: string, rel: string, content: string, opts?: ChannelOpts): Promise<void> {
   const ch = await channelOf(root, opts?.channel);
   const remotePath = remoteJoin(strictRoot(root), rel);
   await ch.sftpWrite(remotePath, Buffer.from(content, 'utf8'));
   const mirror = path.join(mirrorDirFor(root), rel);
   fs.mkdirSync(path.dirname(mirror), { recursive: true });
-  fs.writeFileSync(mirror, content, 'utf8');
+  writeJsonAtomic(mirror, content);
 }
 
 /** unlink-through：先删远端（缺档容忍=幂等删）成功后删镜像；远端删除失败抛出（镜像保留=一致性） */

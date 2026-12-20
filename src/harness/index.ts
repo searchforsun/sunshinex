@@ -463,7 +463,9 @@ export class Harness {
     // 与 reactor announce 逐字同形；两个开关逐项消费时求值（/memory on|off 与 --learn 语义贯通）
     this.pipeline = new MemoryPipeline({
       model: this.model,
-      root: configRoot,
+      // 记忆/存储域根（remote-config-plane 规格 §4：记忆域不在远程配置面,projects data 已本地）——
+      // 恒工作区根语义,不经 configRoot 缝（configRoot=远端镜像读根时记忆落盘随镜像会被 pull 覆写）
+      root: base,
       // 持久化域目录（sunx P3）：记忆提取/整理与容量提醒面随域——缺席=既有推导
       dataDir: opts.dataDir,
       notify: (source, text) => {

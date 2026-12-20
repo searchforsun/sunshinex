@@ -37,6 +37,8 @@ import { resolvePromptSlot } from '../harness/prompts/registry';
 import type { PlanDecision } from '../harness/plan-flow';
 import { writePlanDoc } from '../session/journal';
 import { listChanges, diffChangeSets } from './session-changes';
+import { effectiveProjectRoot } from './remote-config';
+import { isRemoteRoot } from '../config/root-scheme';
 import { lineDiffCounts } from '../harness/tools/write-diffstat';
 import type { Artifact, ChangeFile, TurnFileChange } from '../types';
 import { mergeRunArtifacts, type AggregatedArtifact } from './artifacts-handlers';
@@ -670,6 +672,11 @@ export class SessionRuntime {
   private assemble(): KernelRuntime {
     const rt = createKernelRuntime({
       root: this.opts.root,
+      // 远程配置面（spec R1 装配读五件）：ssh:// root → 配置镜像读根（建席前 session-handlers 已
+      // 预拉）——configRoot 接缝喂 prompts/plan-doc 等槽位与 AGENTS.md 族读取；本地 root 缺席该参
+      // （configRoot 缺省=base,零变化）。记忆/存储域不经此缝（spec §4:记忆域 projects data 已本地,
+      // 不在远程配置面——MemoryPipeline 根恒本地语义）
+      ...(isRemoteRoot(this.opts.root) ? { configRoot: effectiveProjectRoot(this.opts.root) } : {}),
       model: this.opts.model,
       // plan-arm 态内核闲置于 acceptEdits——替换旧 plan→dontAsk 假映射,内核档位恒三档（spec §3.2）
       mode: this.currentMode === 'plan' ? 'acceptEdits' : this.currentMode,

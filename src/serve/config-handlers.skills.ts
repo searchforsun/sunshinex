@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import { urlOf } from './daemon-wire';
+import { effectiveProjectRoot } from './remote-config';
 import type { ConfigHandlerIo } from './config-handlers';
 // sunx P2 Task 6：品性模板只读清单（catalog/sunx 单点两级宽容视图——无写面，弹窗挑选数据源）
 import { listSunxTemplates } from '../catalog/sunx';
@@ -34,7 +35,7 @@ import {
 export function handleSunxTemplatesGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
-  const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : null;
+  const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : null;
   const listing = listSunxTemplates(root);
   io.send(res, 200, {
     entries: listing.entries.map((e) => ({
@@ -97,7 +98,7 @@ function enrichSkillsGroups(groups: SkillsGroup[], anchor: string | undefined, s
 export function handleSkillsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
-  const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
+  const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : undefined;
   // scope=all(设置·技能页「项目筛选」视图):user 全局 + 注册项目域全枚举(project 组与 learned
   // 组逐域归属项目名;root 入场仅作当前项目组置首锚——设置页 root 可能为空,枚举不依赖它)
   if (url.searchParams.get('scope') === 'all') {
@@ -131,7 +132,7 @@ export function handleSkillsBodyGet(io: ConfigHandlerIo, req: http.IncomingMessa
     return;
   }
   const rootParam = url.searchParams.get('root');
-  const root = rootParam !== null && rootParam.length > 0 ? path.resolve(rootParam) : undefined;
+  const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : undefined;
   const groups = [
     ...enrichSkillsGroups([loadUserSkillsGroup(), ...loadCrossProjectSkillGroups(root)], root, ['user']),
     ...(root !== undefined ? enrichSkillsGroups(loadSkillsGrouped(root), root, ['project', 'user', 'learned']) : []),
@@ -160,7 +161,7 @@ export function handleSkillResolveGet(io: ConfigHandlerIo, req: http.IncomingMes
     io.send(res, 400, { error: 'root required' });
     return;
   }
-  io.send(res, 200, resolveEffectiveSkill(path.resolve(rootParam), id));
+  io.send(res, 200, resolveEffectiveSkill(effectiveProjectRoot(rootParam), id));
 }
 
 /** POST /settings/skills/rm {root, id}（学习技能删除面,GUI 学习技能页签/TUI /skills-rm
