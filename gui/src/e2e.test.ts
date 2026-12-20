@@ -1747,7 +1747,7 @@ describe('G8c 场景②:MCP 探测失败态 + 智能体增删改——bad 卡测
       );
 
       // —— 智能体面(导航项):「+ 新增」→ 弹窗 id/name(写作用域=壳 scope,project 缺省)→ 保存 →
-      //    ResourceCard 清单含 e2e-agent(T21 骨架:.sx-rc title=id,副题=name)——
+      //    卡片清单含 E2E（.sx-rc title=name；id 落操作按钮 aria 面）——
       fireEvent.click(screen.getByRole('button', { name: bi('Agents', '智能体') }));
       await screen.findByLabelText('settings pane agents', {}, { timeout: 5_000 });
       fireEvent.click(screen.getByRole('button', { name: bi('+ New', '+ 新增') }));
@@ -1755,8 +1755,8 @@ describe('G8c 场景②:MCP 探测失败态 + 智能体增删改——bad 卡测
       fireEvent.change(screen.getByLabelText('agent id'), { target: { value: 'e2e-agent' } });
       fireEvent.change(screen.getByLabelText('agent name'), { target: { value: 'E2E' } });
       fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
-      await waitFor(() => expect(container.querySelector('.sx-rc')?.textContent).toContain('e2e-agent'), { timeout: 10_000 });
-      expect(container.querySelector('.sx-rc')?.textContent).toContain('E2E'); // name 面同卡在场
+      await waitFor(() => expect(container.querySelector('.sx-rc .sx-rc-title')?.textContent).toBe('E2E'), { timeout: 10_000 });
+      expect(screen.getByRole('button', { name: /^(?:Delete|删除) e2e-agent\((?:Project|项目)\)$/ })).toBeDefined(); // id 落操作按钮 aria 面
 
       // —— 删除(两段式确认原地两击;op:delete)→ 清单空(「无自定义智能体。」空态回归)——
       fireEvent.click(screen.getByRole('button', { name: /^(?:Delete|删除) e2e-agent\((?:Project|项目)\)$/ }));
