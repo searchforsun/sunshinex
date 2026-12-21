@@ -15,6 +15,7 @@ import { isMemoryPath, MemoryScope } from '../memory/paths';
 import { isWithin } from '../../paths';
 import { Result, fail } from '../../result';
 import { landlockWrap } from './landlock';
+import { seatbeltWrap } from './seatbelt';
 import { childEnvOf } from './env-strip';
 import { DEFAULT_ALLOWED_HOSTS, LOOPBACK_HOSTS } from './net-rules';
 import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
@@ -509,9 +510,10 @@ export class SafetyChain {
   /**
    * 代理变量合并注入（隔离路线 3 注入单点，childEnvOf 之后覆写——宿主既有代理变量一并中和）：
    * policy on（networkPolicyEnabled，opt-in 红线复核⑦——off 时零行为变化）+ 代理端口在座
-   * （装配期 startNetProxy 回填；off/远程会话恒 null）双闸齐备才注入。八字段：HTTP(S)_PROXY
+   * （装配期 startNetProxy 回填；off/远程会话恒 null）双闸齐备才注入。十字段：HTTP(S)_PROXY
    * 大小写四名 = 代理 URL；NO_PROXY/no_proxy 显式清空（空串覆写，防宿主继承旁路直连）；
-   * ALL_PROXY/all_proxy 同 URL 覆写（防 socks 绕行）。ssh 流（复核⑦用户面单一开关后半）：
+   * ALL_PROXY/all_proxy 同 URL 覆写（防 socks 绕行）；npm_config_proxy/npm_config_https_proxy
+   * 同 URL 覆写（npm 优先读这两名，不覆写即代理面在 npm 域静默旁路）。ssh 流（复核⑦用户面单一开关后半）：
    * GIT_SSH_COMMAND 未设时经 sshProxyHelper 探测命中注入 ProxyCommand（用户已设即尊重）。
    * 三消费链（前台 run/runLocal、后台 envAll）自动携带零消费方改动；full-access 豁免继承
    * execEnvLocal 前置分支（该档永不见代理 env——一期零削弱红线延续）。
@@ -528,6 +530,8 @@ export class SafetyChain {
       https_proxy: url,
       ALL_PROXY: url,
       all_proxy: url,
+      npm_config_proxy: url,
+      npm_config_https_proxy: url,
       NO_PROXY: '',
       no_proxy: '',
     };
@@ -538,8 +542,20 @@ export class SafetyChain {
     return merged;
   }
 
-  /** RuntimeSafetyGate 视图：后台分支 landlock 包装（前台在 run 内联；registry 注入的 gate 即链实例，fork 克隆自动携带） */
+  /** RuntimeSafetyGate 视图：exec 围栏包装（前台在 run 内联；registry 注入的 gate 即链实例，fork 克隆自动携带）。
+   *  平台分派（隔离路线 2 终审接线；红线裁定修订两轮 2026-12-21）：darwin 分支闸序——
+   *  ① networkPolicyEnabled() 前置：policy off 返回 null 不包裹（deny 形态 profile 含 deny network*，
+   *  包裹即全网络阻断，违反「policy off 与一期逐字节一致」红线）；② policy on → seatbeltWrap，
+   *  形态随档：full-access → 'open' file-only（零网络段=网络全开放——一期零削弱红线，低档反而更受限
+   *  即倒挂；文件围栏保留=landlock 对等），其余档 → 'deny' 一体形态（deny network* + 代理端口 loopback
+   *  放行正是 seatbeltProfile 现契约；端口箱缺席窗=fail-closed，装配面注已登记接受面）。
+   *  非 darwin = 既有 landlockWrap 路径逐字节不变（landlock 无网络段，不受本红线约束）。 */
   async execWrap(_cmd: string): Promise<ExecOpts['wrap'] | null> {
+    if (process.platform === 'darwin') {
+      if (!networkPolicyEnabled()) return null;
+      const networkMode = this.guard.mode === 'full-access' ? 'open' : 'deny';
+      return seatbeltWrap(this.landlockWritableRoots(), this.networkProxyPort.value, networkMode);
+    }
     return landlockWrap(this.landlockWritableRoots());
   }
 

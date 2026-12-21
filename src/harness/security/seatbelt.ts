@@ -48,17 +48,28 @@ export async function seatbeltUsable(): Promise<boolean> {
 }
 
 /**
- * 组装 profile 文本（纯函数，string in → string out，不经 fs——跨平台可断言）。
- * 段语义（deny 类 + 范围化 allow 覆写是 Chromium 系 profile 标准形，deny 类内 scoped allow 生效）：
- * (version 1) + (allow default) + (deny network*)；proxyPort 非 null 时追加 127.0.0.1/::1 两行
- * loopback network-outbound 放行（null = 纯文件围栏形态，零放行行）；(deny file-write*) 后每可写根一行
- * (allow file-write* (subpath "<root>"))，/dev/null 为标准运行面（stdout/stderr 丢弃通道）恒放行。
+ * 组装 profile 文本（纯函数，string in → string out，不经 fs——跨平台可断言）。三形态契约
+ * （deny 类 + 范围化 allow 覆写是 Chromium 系 profile 标准形，deny 类内 scoped allow 生效）：
+ * (version 1) + (allow default) 打底；网络段随 networkMode（缺省 'deny' 保既有两形态逐字节）：
+ * - 'deny'（缺省）：+ (deny network*)；proxyPort 非 null 时追加 127.0.0.1/::1 两行 loopback
+ *   network-outbound 放行（null = 端口缺席 fail-closed 窗，零放行行）。
+ * - 'open'：零网络段——无 deny network* 行、无 outbound 行，网络全开放（full-access 一期零削弱
+ *   红线：低档反而更受限即倒挂）；文件围栏与 landlock 对等保留（landlock 在 full-access 亦包裹文件面）。
+ * 其后 (deny file-write*) + 每可写根一行 (allow file-write* (subpath "<root>"))，/dev/null 为
+ * 标准运行面（stdout/stderr 丢弃通道）恒放行——两网络形态共用同一段。
  */
-export function seatbeltProfile(writableRoots: readonly string[], proxyPort: number | null): string {
-  const lines = ['(version 1)', '(allow default)', '(deny network*)'];
-  if (proxyPort !== null) {
-    lines.push(`(allow network-outbound (to ip * 127.0.0.1 ${proxyPort}))`);
-    lines.push(`(allow network-outbound (to ip * ::1 ${proxyPort}))`);
+export function seatbeltProfile(
+  writableRoots: readonly string[],
+  proxyPort: number | null,
+  networkMode: 'deny' | 'open' = 'deny',
+): string {
+  const lines: string[] = ['(version 1)', '(allow default)'];
+  if (networkMode !== 'open') {
+    lines.push('(deny network*)');
+    if (proxyPort !== null) {
+      lines.push(`(allow network-outbound (to ip * 127.0.0.1 ${proxyPort}))`);
+      lines.push(`(allow network-outbound (to ip * ::1 ${proxyPort}))`);
+    }
   }
   lines.push('(deny file-write*)');
   for (const root of writableRoots) lines.push(`(allow file-write* (subpath "${root}"))`);
@@ -69,12 +80,17 @@ export function seatbeltProfile(writableRoots: readonly string[], proxyPort: num
 /**
  * 组装 sandbox-exec argv 前缀；关闭/不可用/无有效可写根 → null，调用方原样 spawn（不阻断）。
  * 契约：探测为进程级，成功即固化；失败可重探（见 seatbeltUsable）。根集过滤 landlockWrap 同款：
- * trim + 长度防线 + fs.existsSync + 去重保序，每次 exec 包装都取当前根集快照。
+ * trim + 长度防线 + fs.existsSync + 去重保序，每次 exec 包装都取当前根集快照。networkMode 透传
+ * seatbeltProfile（chain 侧按档位分派：full-access → 'open' file-only 零削弱，见 execWrap 注）。
  */
-export async function seatbeltWrap(writableRoots: string[], proxyPort: number | null): Promise<SeatbeltWrap | null> {
+export async function seatbeltWrap(
+  writableRoots: string[],
+  proxyPort: number | null,
+  networkMode: 'deny' | 'open' = 'deny',
+): Promise<SeatbeltWrap | null> {
   if (!sandboxEnabled()) return null;
   if (!(await seatbeltUsable())) return null;
   const roots = [...new Set(writableRoots.map((r) => r.trim()).filter((r) => r.length > 1 && fs.existsSync(r)))];
   if (roots.length === 0) return null;
-  return { file: SANDBOX_EXEC, args: ['-p', seatbeltProfile(roots, proxyPort)] };
+  return { file: SANDBOX_EXEC, args: ['-p', seatbeltProfile(roots, proxyPort, networkMode)] };
 }

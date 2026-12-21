@@ -1078,6 +1078,18 @@ export class SessionController {
         : t(`failed to add directory: ${r.message}`, `信任目录添加失败：${r.message}`), r.ok ? undefined : 'error');
       return;
     }
+    if (cmd === '/add-host') {
+      const arg = text.slice(cmd.length).trim();
+      if (arg === '') {
+        this.pushNotice(t('/add-host requires a host name', '/add-host 需要主机名'), 'error');
+        return;
+      }
+      const r = this.runtime.harness.addAdditionalHost(arg);
+      this.pushNotice(r.ok
+        ? t(`allowed network host added: ${r.message}`, `网络放行域名已添加：${r.message}`)
+        : t(`failed to add host: ${r.message}`, `网络放行域名添加失败：${r.message}`), r.ok ? undefined : 'error');
+      return;
+    }
     if (cmd === '/tasks') {
       // 后台任务表（规格 D7，对标 CC /tasks）：id/kind/status/label + 输出路径；模型可 read 查看输出、task_wait 等待到终态、task_stop 停止
       const list = this.runtime.harness.tasks.list();

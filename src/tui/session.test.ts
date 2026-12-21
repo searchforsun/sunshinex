@@ -248,7 +248,7 @@ test('会话控制器：/help 列出全部内置命令（SLASH_COMMANDS 同源�
     const ctrl = new SessionController({ root: tmp, model: new ScriptedAdapter([]) });
     await ctrl.submit('/help');
     const text = ctrl.getState().messages.filter((m) => m.role === 'system').map((m) => m.text).join('\n');
-    for (const c of ['/help', '/init', '/status', '/tasks', '/skill', '/new', '/resume', '/rewind', '/fork', '/compact', '/context', '/plan', '/goal', '/model', '/model-tier', '/model-effort', '/add-dir', '/kb-index', '/memory', '/memory-add', '/memory-rm', '/memory-gc', '/memory-on', '/memory-off']) {
+    for (const c of ['/help', '/init', '/status', '/tasks', '/skill', '/new', '/resume', '/rewind', '/fork', '/compact', '/context', '/plan', '/goal', '/model', '/model-tier', '/model-effort', '/add-dir', '/add-host', '/kb-index', '/memory', '/memory-add', '/memory-rm', '/memory-gc', '/memory-on', '/memory-off']) {
       assert.ok(text.includes(c), `missing ${c}`);
     }
     // 反向断言（批A D1）：/help 逐命令一行的文案里，每个 '/' 起始行的命令 token 必须 ∈ SLASH_COMMANDS——

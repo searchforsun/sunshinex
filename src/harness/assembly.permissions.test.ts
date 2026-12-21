@@ -59,3 +59,27 @@ test('addAdditionalDir：运行期扩目录读写放行，缺失路径报错', (
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('addAdditionalHost：运行期授权口——合法主机 trim 入列视图，空白/含空白字符/含斜杠形态拒绝', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-asm3-home-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-asm3-root-'));
+  const prevHome = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    const h = new Harness({ root, mode: 'acceptEdits' });
+    // 轻校验三拒（trim 后非空 + 不含空白与 `/`；域名域无路径语义）：零落列
+    assert.equal(h.addAdditionalHost('   ').ok, false, 'trim 后空拒绝');
+    assert.equal(h.addAdditionalHost('a b.example.com').ok, false, '含空白拒绝');
+    assert.equal(h.addAdditionalHost('a/b.example.com').ok, false, '含 / 拒绝');
+    assert.equal(h.safety.additionalHostsView().length, 0, '非法输入零落列');
+    // 合法：trim 落列，additionalHostsView 与全集视图（代理 hosts 回调真身）同步可见
+    const ok = h.addAdditionalHost('  registry.internal  ');
+    assert.equal(ok.ok, true);
+    assert.deepEqual([...h.safety.additionalHostsView()], ['registry.internal'], 'trim 归一落列');
+    assert.ok(h.safety.defaultNetHostsView().includes('registry.internal'), '授权进全集视图（hosts 回调现场求值即生效）');
+  } finally {
+    if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

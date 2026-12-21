@@ -62,6 +62,45 @@ test('profile 对抗：多可写根逐根在册——前缀碰撞根各得本名
   assert.equal(subpaths.length, 4, 'subpath 行恰为三根 + /dev/null（前缀碰撞根不折叠）');
 });
 
+// ─── 终审修复波 round 2（full-access 零削弱裁定）：'open' 第三形态 ───
+// full-access 档 darwin profile 转 file-only：网络段全无（网络全开放——低档反而更受限即倒挂），
+// 文件围栏与 landlock 对等保留（landlock 在 full-access 亦包裹文件面）。
+test("profile open 形态：全文零 network 字样（deny network* 与 outbound 行全无），proxyPort 在座亦不出现；file-write 段与 deny 形态逐字节一致", () => {
+  const open = seatbeltProfile(['/w1', '/w2'], 8080, 'open');
+  assert.equal(open.includes('network'), false, 'open 形态全文零 network 字样（含端口在座）');
+  const openLines = open.split('\n');
+  assert.ok(openLines.includes('(deny file-write*)'));
+  assert.ok(openLines.includes('(allow file-write* (subpath "/w1"))'));
+  assert.ok(openLines.includes('(allow file-write* (subpath "/w2"))'));
+  assert.ok(openLines.includes('(allow file-write* (subpath "/dev/null"))'));
+  const subpaths = openLines.filter((l) => l.includes('subpath'));
+  assert.equal(subpaths.length, 3, 'subpath 行恰为两根 + /dev/null');
+  // 文件围栏段与 deny 形态逐字节一致（网络段之外的行同序同文）
+  const denyProfile = seatbeltProfile(['/w1', '/w2'], null).split('\n');
+  const fileSeg = (ls: string[]): string[] => ls.filter((l) => l.includes('file-write'));
+  assert.deepEqual(fileSeg(openLines), fileSeg(denyProfile), 'open 与 deny 形态的 file-write 段逐字节一致');
+  // 缺省参 = 'deny'：两参调用与显式 'deny' 同文（既有两形态零漂移）
+  assert.equal(seatbeltProfile(['/w1'], 8080), seatbeltProfile(['/w1'], 8080, 'deny'), '缺省 networkMode 与显式 deny 同文（既有形态逐字节保真）');
+});
+
+test('wrap open 形态透传：networkMode=open 经 seatbeltWrap 落 argv profile', async () => {
+  configureSeatbeltExists(() => true);
+  resetSeatbeltProbe();
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'seatbelt-fixture-open-'));
+  try {
+    const root = path.join(base, 'r');
+    fs.mkdirSync(root);
+    const wrap = await seatbeltWrap([root], 8080, 'open');
+    assert.notEqual(wrap, null);
+    assert.equal(wrap!.file, '/usr/bin/sandbox-exec');
+    assert.deepEqual(wrap!.args, ['-p', seatbeltProfile([root], 8080, 'open')], 'networkMode 透传 seatbeltProfile');
+  } finally {
+    configureSeatbeltExists(null);
+    resetSeatbeltProbe();
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 // 偏差说明：简报字面根 /a 在本环境不存在，会被 seatbeltWrap 的 fs.existsSync 过滤剔除
 // （landlock.test.ts 同款先例）。改用运行期 mkdtemp 自建存在路径，断言语义不变。
 test('wrap 成功形态：darwin+exists 真 → sandbox-exec -p profile（args 恰为 [-p, profile]）', async () => {

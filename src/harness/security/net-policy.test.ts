@@ -19,11 +19,11 @@ import { ProcessSandbox } from './sandbox';
  * 红线锚：① opt-in（policy 缺省 off——端口在座也不注入）；④ full-access 豁免（一期零削弱延续）。
  */
 
-/** 代理变量全名单（注入八字段）：夹具清场与还原共用同一清单防漂移 */
-const PROXY_NAMES = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'NO_PROXY', 'no_proxy', 'ALL_PROXY', 'all_proxy'] as const;
+/** 代理变量全名单（注入十字段）：夹具清场与还原共用同一清单防漂移 */
+const PROXY_NAMES = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'NO_PROXY', 'no_proxy', 'ALL_PROXY', 'all_proxy', 'npm_config_proxy', 'npm_config_https_proxy'] as const;
 
 /**
- * 代理注入夹具：policy 槽 + 代理八字段 + GIT_SSH_COMMAND 全量保存/清场/还原——宿主环境自带
+ * 代理注入夹具：policy 槽 + 代理十字段 + GIT_SSH_COMMAND 全量保存/清场/还原——宿主环境自带
  * 代理变量（企业网络常态）会污染「不见代理变量」类断言，清场是断言前提；restore in finally。
  */
 async function withNetPolicyChain(mode: 'acceptEdits' | 'full-access', fn: (chain: SafetyChain) => Promise<void>): Promise<void> {
@@ -60,31 +60,33 @@ test('net-policy ①：policy off（缺省红线）→ 端口在座也不注入�
   });
 });
 
-test('net-policy ②：policy on + 端口在座 → 前台 run 子进程见代理八字段注入', async () => {
+test('net-policy ②：policy on + 端口在座 → 前台 run 子进程见代理十字段注入', async () => {
   await withNetPolicyChain('acceptEdits', async (c) => {
     process.env.SUNSHINEX_NETWORK_POLICY = 'on';
     c.setNetworkProxyPort(34567);
-    const probe = `node -e "console.log('H='+(process.env.HTTP_PROXY??'')+'|S='+(process.env.HTTPS_PROXY??'')+'|L='+(process.env.http_proxy??'')+'|U='+(process.env.https_proxy??'')+'|N='+(process.env.NO_PROXY??'')+'|M='+(process.env.no_proxy??'')+'|A='+(process.env.ALL_PROXY??'')+'|B='+(process.env.all_proxy??''))"`;
+    const probe = `node -e "console.log('H='+(process.env.HTTP_PROXY??'')+'|S='+(process.env.HTTPS_PROXY??'')+'|L='+(process.env.http_proxy??'')+'|U='+(process.env.https_proxy??'')+'|N='+(process.env.NO_PROXY??'')+'|M='+(process.env.no_proxy??'')+'|A='+(process.env.ALL_PROXY??'')+'|B='+(process.env.all_proxy??'')+'|P='+(process.env.npm_config_proxy??'')+'|Q='+(process.env.npm_config_https_proxy??''))"`;
     const r = await c.run(probe);
     assert.ok(r.ok, JSON.stringify(r));
     assert.equal(
       r.value.stdout.trim(),
-      'H=http://127.0.0.1:34567|S=http://127.0.0.1:34567|L=http://127.0.0.1:34567|U=http://127.0.0.1:34567|N=|M=|A=http://127.0.0.1:34567|B=http://127.0.0.1:34567',
-      '八字段齐：HTTP(S)_PROXY 大小写四名 = 代理 URL，NO_PROXY 双名显式清空，ALL_PROXY 双名同 URL',
+      'H=http://127.0.0.1:34567|S=http://127.0.0.1:34567|L=http://127.0.0.1:34567|U=http://127.0.0.1:34567|N=|M=|A=http://127.0.0.1:34567|B=http://127.0.0.1:34567|P=http://127.0.0.1:34567|Q=http://127.0.0.1:34567',
+      '十字段齐：HTTP(S)_PROXY 大小写四名 = 代理 URL，NO_PROXY 双名显式清空，ALL_PROXY 与 npm_config(_https)_proxy 四名同 URL（npm 优先读后两名）',
     );
   });
 });
 
-test('net-policy ③：宿主预设 socks/corp 代理 → 注入覆写中和（防继承绕过与 socks 绕行）', async () => {
+test('net-policy ③：宿主预设 socks/corp 代理（含 npm 两名）→ 注入覆写中和（防继承绕过与 socks/npm 绕行）', async () => {
   await withNetPolicyChain('acceptEdits', async (c) => {
     process.env.SUNSHINEX_NETWORK_POLICY = 'on';
     process.env.ALL_PROXY = 'socks5://x';
     process.env.HTTPS_PROXY = 'http://corp-proxy:8080';
+    process.env.npm_config_proxy = 'http://corp-npm:8080';
+    process.env.npm_config_https_proxy = 'socks5://hostile-npm';
     c.setNetworkProxyPort(34567);
-    const probe = `node -e "console.log('A='+(process.env.ALL_PROXY??'')+'|S='+(process.env.HTTPS_PROXY??'')+'|N='+(process.env.NO_PROXY??''))"`;
+    const probe = `node -e "console.log('A='+(process.env.ALL_PROXY??'')+'|S='+(process.env.HTTPS_PROXY??'')+'|N='+(process.env.NO_PROXY??'')+'|P='+(process.env.npm_config_proxy??'')+'|Q='+(process.env.npm_config_https_proxy??''))"`;
     const r = await c.run(probe);
     assert.ok(r.ok, JSON.stringify(r));
-    assert.equal(r.value.stdout.trim(), 'A=http://127.0.0.1:34567|S=http://127.0.0.1:34567|N=', '预设值被同 URL 覆写，不残留 socks/corp 形态');
+    assert.equal(r.value.stdout.trim(), 'A=http://127.0.0.1:34567|S=http://127.0.0.1:34567|N=|P=http://127.0.0.1:34567|Q=http://127.0.0.1:34567', '预设值被同 URL 覆写，不残留 socks/corp 形态（npm 两名同覆）');
   });
 });
 
@@ -146,13 +148,13 @@ test('net-policy 后台链：execEnvLocal 经 execBackground envAll 携带代理
 });
 
 // ─── Task 9 对抗扩组（brief ②③）───────────────────────────────────────────────
-// ② 中和矩阵抽样面已由 Task 6 ③ 钉死（ALL_PROXY/HTTPS_PROXY 两名）；本组补全量八字段敌意预设与
+// ② 中和矩阵抽样面已由 Task 6 ③ 钉死（ALL_PROXY/HTTPS_PROXY 两名）；本组补全量十字段敌意预设与
 // 凭据剥离面边界。③ 授权闭环：additionalHosts 装配面 → hosts 视图 → 真代理 CONNECT 拒→放。
 
-test('net-policy ⑥：宿主八字段全套敌意预设 → 子进程所见全为注入值（继承绕行零余量）', async () => {
+test('net-policy ⑥：宿主十字段全套敌意预设 → 子进程所见全为注入值（继承绕行零余量）', async () => {
   await withNetPolicyChain('acceptEdits', async (c) => {
     process.env.SUNSHINEX_NETWORK_POLICY = 'on';
-    // 全量敌意预设（Task 6 ③ 只覆写两名的抽样，此处钉八字段全集）：socks/corp 形态混装 +
+    // 全量敌意预设（Task 6 ③ 只覆写两名的抽样，此处钉十字段全集）：socks/corp 形态混装 +
     // NO_PROXY='*' 通配继承——继承的 NO_PROXY='*' 是最危险的直连豁免旁路（进程按它整段豁免代理），
     // 注入必须压成空串而非保留
     process.env.HTTP_PROXY = 'socks5://hostile-a';
@@ -161,16 +163,18 @@ test('net-policy ⑥：宿主八字段全套敌意预设 → 子进程所见全�
     process.env.https_proxy = 'http://corp-b:8080';
     process.env.ALL_PROXY = 'socks5://hostile-c';
     process.env.all_proxy = 'http://corp-c:8080';
+    process.env.npm_config_proxy = 'http://corp-npm:8080';
+    process.env.npm_config_https_proxy = 'socks5://hostile-npm';
     process.env.NO_PROXY = '*';
     process.env.no_proxy = '127.0.0.1,localhost';
     c.setNetworkProxyPort(34567);
-    const probe = `node -e "console.log('H='+(process.env.HTTP_PROXY??'')+'|S='+(process.env.HTTPS_PROXY??'')+'|L='+(process.env.http_proxy??'')+'|U='+(process.env.https_proxy??'')+'|A='+(process.env.ALL_PROXY??'')+'|B='+(process.env.all_proxy??'')+'|N='+(process.env.NO_PROXY??'')+'|M='+(process.env.no_proxy??''))"`;
+    const probe = `node -e "console.log('H='+(process.env.HTTP_PROXY??'')+'|S='+(process.env.HTTPS_PROXY??'')+'|L='+(process.env.http_proxy??'')+'|U='+(process.env.https_proxy??'')+'|A='+(process.env.ALL_PROXY??'')+'|B='+(process.env.all_proxy??'')+'|P='+(process.env.npm_config_proxy??'')+'|Q='+(process.env.npm_config_https_proxy??'')+'|N='+(process.env.NO_PROXY??'')+'|M='+(process.env.no_proxy??''))"`;
     const r = await c.run(probe);
     assert.ok(r.ok, JSON.stringify(r));
     assert.equal(
       r.value.stdout.trim(),
-      'H=http://127.0.0.1:34567|S=http://127.0.0.1:34567|L=http://127.0.0.1:34567|U=http://127.0.0.1:34567|A=http://127.0.0.1:34567|B=http://127.0.0.1:34567|N=|M=',
-      '八字段敌意预设全被注入值覆写：socks/corp 形态零残留、NO_PROXY 通配/点名继承双名压空',
+      'H=http://127.0.0.1:34567|S=http://127.0.0.1:34567|L=http://127.0.0.1:34567|U=http://127.0.0.1:34567|A=http://127.0.0.1:34567|B=http://127.0.0.1:34567|P=http://127.0.0.1:34567|Q=http://127.0.0.1:34567|N=|M=',
+      '十字段敌意预设全被注入值覆写：socks/corp 形态零残留（npm 两名同覆）、NO_PROXY 通配/点名继承双名压空',
     );
   });
 });

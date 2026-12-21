@@ -288,3 +288,15 @@ test('⑨advisory 诚实锚（§5.5）：代理在座且未列主机——经代
     });
   });
 });
+
+test('⑩listen 错误 reject 前置：占用端口 startNetProxy → promise reject（fail-fast 不静默挂起）', async () => {
+  await withProxy(() => [], async (occupiedPort) => {
+    // 显式端口注入口传在座占用端口：listen 失败应经 promise reject 上抛（EADDRINUSE），
+    // 而非吞错后挂起在 listen 回调上（终审 Fix 5——reject 监听先于 listen() 挂）
+    await assert.rejects(
+      () => startNetProxy({ hosts: () => [], port: occupiedPort }),
+      (err: Error) => (err as NodeJS.ErrnoException).code === 'EADDRINUSE',
+      '占用端口 listen 失败应 reject 且错误码 EADDRINUSE',
+    );
+  });
+});

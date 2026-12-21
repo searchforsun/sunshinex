@@ -206,7 +206,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   // ── 安全语义键 ────────────────────────────────────────
   "readFence": "off",                                // 开启后信任域外读取也需审批（acceptEdits 档）/ 拒绝（其余档）
   "sandbox": "on",                                   // Linux 下 exec 经 Landlock 内核围栏；off 一键关
-  "isolation": "",                                   // 隔离口径声明 landlock|container|host；留空自动探测（selfcheck 上屏）
+  "isolation": "",                                   // 隔离口径声明 landlock|seatbelt|container|host；留空自动探测（selfcheck 上屏）
   // "networkPolicy": "on",                           // exec 网络出站策略总闸：on = 启用（子进程出站经本地过滤代理，按 loopback + 缺省注册表 + 上方 permissions.additionalHosts 白名单放行，未列目的地拒绝并提示扩名单）；留空/其余值 = off（opt-in 缺省关，行为零变化）
 
   // ── 插件 ──────────────────────────────────────────────
@@ -443,6 +443,7 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 | `/model-tier` | 切换模型档位：选择卡三档即选即切（当前档标注，对后续任务生效）；各档实际选中的模型 = providers models 条目的 `tier` 标注（同档取第一，无标注回缺省模型） |
 | `/model-effort` | 切换思考强度：选择卡七档 + default，回执实际生效档 |
 | `/add-dir <目录>` | 向会话追加信任目录（读写同项目根，本会话内生效；另见 6.1 的 `--add-dir` 与配置面） |
+| `/add-host <主机>` | 网络出口策略运行期授权口：追加放行主机名进白名单（`networkPolicy=on` 时 exec 出站按名单放行；代理 hosts 回调现场求值，即时生效无需重启代理） |
 | `/kb-index [目录]` | 构建知识库索引（缺省当前工作区；对目录内 md/txt 走计费 embedding，完成后 `kb_search` 本会话即时可用；同 `sunshinex kb-index`） |
 | `/compact [关注点]` | 立即压缩上下文，可指定优先保留的内容；接近窗口上限时也会自动压缩 |
 | `/context` | 上下文构成报表：各段（系统提示词稳定段 / AGENTS.md 指令 / 技能清单 / 记忆索引 / 压缩摘要 / 会话链 / 待注入技能块）的估算 token 大小与占窗口比例，会话链再按动作细分（task / reply / tool-call / tool-result…）；只读观测，不改变上下文 |

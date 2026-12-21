@@ -271,6 +271,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
           sel('isolation', [
             { v: 'auto', l: 'auto', lz: '自动' },
             { v: 'landlock', l: 'Landlock' },
+            { v: 'seatbelt', l: 'Seatbelt' },
             { v: 'container', l: 'container', lz: '容器' },
             { v: 'host', l: 'host', lz: '宿主机' },
           ]),

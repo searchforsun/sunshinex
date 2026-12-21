@@ -372,6 +372,12 @@ export class Harness {
     if (!this.safety.isRemote && networkPolicyEnabled()) {
       void startNetProxy({ hosts: () => this.safety.defaultNetHostsView() })
         .then((proxy) => {
+          // disposed 旗（dispose×启动回填竞态收口）：回填前查旗——dispose 已收口（端口已摘、
+          // 既有句柄已关）则直接关新句柄，不回填端口（防 dispose 后端口箱复活出代理变量）
+          if (this.disposed) {
+            void proxy.close();
+            return;
+          }
           this.netProxy = proxy;
           this.safety.setNetworkProxyPort(proxy.port);
         })
@@ -1081,6 +1087,15 @@ export class Harness {
     }
   }
 
+  /** /add-host 运行期通道（隔离路线 3 授权口）：trim 后非空且不含空白与 `/`（基本主机名形态，轻校验
+   *  对齐 addAdditionalDir 深度）即并入链面附加主机集——hosts 回调现场求值，授权即时生效无需重启代理 */
+  addAdditionalHost(host: string): { ok: boolean; message: string } {
+    const normalized = host.trim();
+    if (normalized === '' || /\s|\//.test(normalized)) return { ok: false, message: normalized };
+    this.safety.addAdditionalHost(normalized);
+    return { ok: true, message: normalized };
+  }
+
   /** 活动根只读视图（worktree 会话；null=主工作区缺省态） */
   get activeRoot(): string | null {
     return this.safety.activeRoot;
@@ -1089,9 +1104,14 @@ export class Harness {
   /** 本地过滤代理句柄（网络出口策略装配面）：policy off/远程会话/启动失败恒 null；dispose 收口 */
   private netProxy: NetProxyHandle | null = null;
 
-  /** 运行时收口：摘链面端口并关本地过滤代理（幂等——off/远程/已收口恒 no-op）。
+  /** 终态旗（dispose×启动回填竞态）：dispose 置位后，装配期 startNetProxy 的迟到的回填不再落端口箱
+   *  （回填前查旗，新句柄直接 close——见构造期 .then 回填处） */
+  private disposed = false;
+
+  /** 运行时收口：置终态旗、摘链面端口并关本地过滤代理（幂等——off/远程/已收口恒 no-op）。
    *  消费面：SessionRuntime.disposeRuntime（reset/teardown/close 共用内脏收口单点） */
   async dispose(): Promise<void> {
+    this.disposed = true;
     const proxy = this.netProxy;
     this.netProxy = null;
     this.safety.setNetworkProxyPort(null);

@@ -6,7 +6,7 @@
  * - 强制力 advisory 口径（§5.5 引导级）：代理 env 可被目标进程绕过（`--noproxy '*'` / unset / 原生 socket 直连），
  *   可绕性如实标注——作引导与观测用，不作无人值守免批依据，不冒充内核围栏。
  * - `hosts` 回调逐请求现场求值（landlockWritableRoots 同款纪律）：授权变更即时生效，无需重启代理。
- * - 监听恒 `listen(0, '127.0.0.1')`：只收本机回环，端口不外指。
+ * - 监听恒 `listen(port, '127.0.0.1')`（port 缺省 0 系统分配；显式端口仅测试注入口）：只收本机回环，端口不外指。
  * - 被动监听面 `unref()`（Task 6 复核①裁定）：不保活事件循环——宿主进程保活归调用方
  *   （daemon 自身 HTTP server / TUI 显式 exit / CLI run 自然排空），代理收口归 dispose/close。
  * - server 'error' 恒挂监听（execBackground stdin EPIPE belt 同款先例）：无监听的 error 事件会击穿宿主进程。
@@ -18,6 +18,8 @@ import { hostAllowed, normalizeHost } from './net-rules';
 export interface NetProxyOptions {
   /** 每次判定现场调用：返回当前生效的域名规则表（`*` / `**.suffix` / `*.suffix` / 精确）。 */
   hosts: () => readonly string[];
+  /** 显式监听端口（测试注入口）：缺省 0 系统分配；占用端口 listen 失败经 promise reject 上抛（不静默挂起） */
+  port?: number;
 }
 
 export interface NetProxyHandle {
@@ -196,9 +198,18 @@ export async function startNetProxy(opts: NetProxyOptions): Promise<NetProxyHand
     track(socket);
     handleConnect(opts, req, socket, head);
   });
-  // belt：无监听的 server 'error' 会击穿宿主进程（execBackground stdin EPIPE 同款先例）
+  // listen 错误 reject 前置：错误监听先于 listen() 挂 reject（占用端口等失败经 promise reject
+  // 上抛，startNetProxy 不静默挂起）；监听成功后再换 belt 吞错——无监听的 server 'error'
+  // 会击穿宿主进程（execBackground stdin EPIPE 同款先例）
+  await new Promise<void>((resolve, reject) => {
+    const failFast = (err: Error): void => reject(err);
+    server.once('error', failFast);
+    server.listen(opts.port ?? 0, '127.0.0.1', () => {
+      server.removeListener('error', failFast);
+      resolve();
+    });
+  });
   server.on('error', () => {});
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
   // 被动监听面 unref（Task 6 复核①裁定）：监听 socket 不保活事件循环——daemon 由自身 HTTP server
   // 保活不受影响；CLI run/pipeline 自然排空即退（policy on 不再悬挂收口）；服务面（监听/转发）与
   // close/dispose 语义不变（unref 只摘保活标记，句柄仍可 close）

@@ -19,7 +19,15 @@ import { configureLandlockLoader, resetLandlockProbe } from './security/landlock
 import { ok } from '../result';
 import type { RuntimeSafetyGate, ToolBackend } from '../types';
 
-test('后台 exec：链侧 execWrap 经 gateView 透传进后台分支（fake loader，无真实内核探针）', async () => {
+// darwin 宿主 skip 护栏（chain.test execWrap 分派锚同款纪律，读模块装载期存档真值）：用例 1 与 3 驱动真
+// execWrap——闸序修订（round 1/2）后 policy off 在 darwin 返回 null（不包裹），「wrap 到达 exec 分支」断言
+// 在 darwin 开发机本地必红；用例 2 走 gateView.run 闭包视图零触碰，不设护栏
+const hostPlatform = process.platform;
+const darwinSkip = hostPlatform === 'darwin'
+  ? 'darwin 宿主：policy off 下 execWrap 返回 null（不包裹），wrap 到达断言不成立——landlock 形态锚归非 darwin 宿主'
+  : false;
+
+test('后台 exec：链侧 execWrap 经 gateView 透传进后台分支（fake loader，无真实内核探针）', { skip: darwinSkip }, async () => {
   const seen: Array<{ cwd?: string; wrap?: { file: string; args: string[] } }> = [];
   const real = new ProcessSandbox();
   const spyBackend: ToolBackend = {
@@ -110,7 +118,7 @@ test('前台 exec（D19-a）：经 gateView.run 执行——fake 链视图记录
   }
 });
 
-test('前台 exec（D19-a）：隔离子链经 gateView.run 取链侧 landlock 围栏——可写根锚专属树、不含主根', async () => {
+test('前台 exec（D19-a）：隔离子链经 gateView.run 取链侧 landlock 围栏——可写根锚专属树、不含主根', { skip: darwinSkip }, async () => {
   const seen: Array<{ cwd?: string; wrap?: { file: string; args: string[] } }> = [];
   const real = new ProcessSandbox();
   const spyBackend: ToolBackend = {

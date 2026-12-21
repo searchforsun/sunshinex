@@ -293,6 +293,7 @@ export function slashHelp(): string[] {
     t('  /plugins       plugins panel: list / enable|disable <id>', '  /plugins       插件面板：清单/启停'),
     t('  /providers     model providers panel (read-only, edit via CLI)', '  /providers     模型提供方面板（只读，编辑走 CLI）'),
     t('  /add-dir <dir>  extend trusted directories (read+write, this session)', '  /add-dir <dir>  扩展信任目录（读写，本会话内生效）'),
+    t('  /add-host <host>  add an allowed network host (live, this session)', '  /add-host <主机>  添加网络放行域名（运行期生效，本会话内）'),
     t('  /kb-index [dir] build the knowledge-base index (md/txt, billed embedding)', '  /kb-index [目录] 构建知识库索引（md/txt，走计费 embedding）'),
     t('  /memory        list persistent memories', '  /memory        列出持久记忆'),
     t('  /memory-add    add a memory: /memory-add <text>', '  /memory-add    添加记忆：/memory-add <内容>'),
