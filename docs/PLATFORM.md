@@ -22,7 +22,7 @@
 4. 包管理器统一 pnpm（`packageManager` 钉版，corepack 启用后自动对齐版本）；`.npmrc` 已将 store 固定在仓内 `.pnpm-store`，依赖安装与缓存随仓库走。
 5. GUI 面（可选）：`node-pty` 为原生模块，六平台/架构 prebuilds 随包分发（缺失才回落 node-gyp 编译；serve 与终端标签依赖）；桌面端安装包经 `pnpm shell:dist` 产出（esbuild daemon 束 + node-pty 预编译产物装配，见 `scripts/prepare-pty-resource.mjs`）。打包与安装包冒烟不在 CI，在发版链 `scripts/release.mjs`：`shell:dist` 出 NSIS win-x64 单安装包 → `scripts/shell-dist-smoke.mjs` 静默装冒烟门禁（win-only，跨架构包由对应平台冒烟）；打包矩阵当前仅 Windows。
 6. 内置插件（可选启用）：两插件束均单文件内联（依赖内联，目标机零补装——npm 打包恒剔除 node_modules 亦无碍；browser-use 含宿主束 host.js 即 manifest 启动入口）；浏览器形态按环境定：桌面端内置侧栏页签 / serve 系统默认浏览器 / TUI·CLI 无头（系统已装 Chrome 通道）；computer-use 仅 Windows（持久 PowerShell worker 执行器）。
-7. Linux 沙箱（可选）：Landlock 写围栏依赖 optionalDependencies `@deepseek-ai/node-addon-landlock-run`（缺失不阻断安装）；包缺失/内核不支持自动降级直跑，`SUNSHINEX_SANDBOX=off` 一键关；隔离三态 `landlock | container | host` auto 探测，`selfcheck` 上屏 `isolation`（known-issue 见 MANUAL）。
+7. Linux 沙箱（可选）：Landlock 写围栏依赖 optionalDependencies `@deepseek-ai/node-addon-landlock-run`（缺失不阻断安装）；包缺失/内核不支持自动降级直跑，`SUNSHINEX_SANDBOX=off` 一键关；隔离三态 `landlock | container | host` auto 探测，`selfcheck` 上屏 `isolation`（known-issue 见 MANUAL）。Windows 上 `selfcheck` 另有 `isolation hint:` 行——wsl2/docker 可用性引导探测（`detectWindowsContainerHint` 单点 sandbox.ts），仅作引导不改执行口径（执行面恒 host + ask 兜底）。
 
 平台契约的机器强制（声明即须可执行）：
 

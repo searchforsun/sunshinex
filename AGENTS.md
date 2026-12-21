@@ -160,6 +160,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 - Landlock exec 写围栏 Linux-only（内核 ABI 探测），macOS/Windows 为 host 口径（ask 兜底）；隔离三态 `landlock | container | host`，auto 探测、selfcheck 上屏；`SUNSHINEX_SANDBOX=off` 一键关
 - 新增平台相关行为须在本节登记差异与结论，并同步复核 docs/PLATFORM.md
 - 测试命令对 shell 中立：断言前提以脚本文件或跨 shell 命令承载；shell 语义用例集中 `security/sandbox.test.ts`
+- Windows WSL2/Docker 可用性探测仅作 selfcheck 引导上屏（`isolation hint:` 行，`detectWindowsContainerHint` 单点 sandbox.ts）；执行面恒 host 口径 + ask 兜底（诚实降级，spec 2026-12-21 路线 4），容器后端同接口预留
 
 ## 14. 语言规范：外观双语、提示词恒英文
 
@@ -193,3 +194,5 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 现行豁免登记 | 6 处——R1×5（`cli/index.ts` 入口分发经 runTui 进 TUI、`cli/commands/selfcheck.ts` 冒烟消费 tui/selfcheck-smoke、`serve/commands.ts` 命令清单数据面居 tui/slash-commands、`serve/session-handlers.ts` restoreSession 三位点共用函数居 tui/session-snapshots（§10 钦定）、`session/journal.ts` type-only 留档残留（D80①））+ R5×1（`gui/src/pages/Files.tsx` 棋盘格 conic-gradient 渐变，2026-10-26 用户裁定视觉形态） | 豁免随收敛清退、登记册见各行 `arch-check-allow` 标注 |
 | §2 低频操作段 / §5 依赖台账 / §12 构建规范与铁律 / §3 全树 | `docs/RELEASE-DEPLOY.md` / `docs/DEPS-LEDGER.md` / `docs/GUI-STYLE.md` / `docs/REPO-MAP.md` | 正文只留指针，搬家零删减 |
 | 实证验收纪律六条（§9） | 无法机检 | 本节承载 |
+| 子进程 env 凭据剥离 / full-access 豁免（spec 2026-12-21 路线 1） | `src/harness/security/env-strip.test.ts` + `chain.test.ts` env 用例 | 观测面 = selfcheck `env-strip :` 行；外置 agent 面不消费 |
+| full-access 切档 confirm 门 / 恢复 notice（spec 2026-12-21 路线 5） | `src/serve/session-handlers.test.ts` + `gui/src/i18n-notice.test.ts` | TUI 确认卡随 commands-plan 测试锚 |
