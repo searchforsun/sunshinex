@@ -653,6 +653,9 @@ export interface RuntimeSafetyGate {
   execCommandAllowed(cmd: string): { allowed: true } | { allowed: false; reason: string };
   /** 后台 exec 分支的 landlock 包装（spec 5.4；前台经 run 转发在链内取围栏；缺省无围栏） */
   execWrap?(cmd: string): Promise<{ file: string; args: string[] } | null>;
+  /** 后台 exec 分支的 env 剥离出口（spec 2026-12-21 路线 1）：本地执行面返回剥凭据 env
+   *  （整替换语义，经 execBackground envAll）；full-access 豁免/远程会话返 undefined；缺省无剥离 */
+  execEnv?(): Record<string, string> | undefined;
   /** 前台 exec 执行面转发（D19-a）：判界+landlock 包装在链内 run 单点——隔离子链（withRoot 克隆）的
    *  写围栏随执行期链锚专属树，不再锚闭包装配链（其可写根恒主根）；缺省回落调用方闭包链（旧行为） */
   run?(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>>;

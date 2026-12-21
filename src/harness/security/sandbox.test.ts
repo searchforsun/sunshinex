@@ -430,3 +430,42 @@ test('exec env 整体替换：传 env 即替换子进程环境，缺省继承宿
     delete process.env.__SX_ENVSTRIP_SECRET;
   }
 });
+
+/**
+ * 后台剥离通道两契约分立（spec 隔离路线 1）：envAll 整替换（链侧注入的剥离 env，宿主 SECRET
+ * 不可见）与 env 条目合并（外置 agent 契约，不吞宿主环境，SECRET 仍可见）。
+ * 断言前提对 shell 中立（§14）：node -e 读环境变量。
+ */
+test('execBackground envAll 整替换：条目合并 env 契约不变，envAll 在场即替换', async () => {
+  process.env.__SX_ENVSTRIP_SECRET = 'hostval';
+  const sb = new ProcessSandbox();
+  try {
+    // envAll：整替换——宿主 SECRET 不可见
+    const aChunks: string[] = [];
+    let aExited: (() => void) | undefined;
+    const aDone = new Promise<void>((r) => { aExited = r; });
+    const ra = await sb.execBackground(`node -e "console.log('K='+(process.env.__SX_A??'')+'|S='+(process.env.__SX_ENVSTRIP_SECRET??''))"`, {
+      envAll: { __SX_A: 'all' },
+      onData: (c) => aChunks.push(c),
+      onExit: () => aExited?.(),
+    });
+    assert.ok(ra.ok, `提交应成功，实际 ${ra.ok ? '' : ra.error.code}`);
+    await aDone;
+    assert.match(aChunks.join(''), /K=all\|S=/, 'envAll 整替换下注入变量可见');
+    assert.doesNotMatch(aChunks.join(''), /S=hostval/, 'envAll 整替换下宿主 SECRET 不可见');
+    // env（条目合并，外置 agent 契约）：宿主 SECRET 仍可见 + 条目注入可见
+    const bChunks: string[] = [];
+    let bExited: (() => void) | undefined;
+    const bDone = new Promise<void>((r) => { bExited = r; });
+    const rb = await sb.execBackground(`node -e "console.log('K='+(process.env.__SX_B??'')+'|S='+(process.env.__SX_ENVSTRIP_SECRET??''))"`, {
+      env: { __SX_B: 'merged' },
+      onData: (c) => bChunks.push(c),
+      onExit: () => bExited?.(),
+    });
+    assert.ok(rb.ok, `提交应成功，实际 ${rb.ok ? '' : rb.error.code}`);
+    await bDone;
+    assert.match(bChunks.join(''), /K=merged\|S=hostval/, '条目合并契约不变：注入变量与宿主 SECRET 皆可见');
+  } finally {
+    delete process.env.__SX_ENVSTRIP_SECRET;
+  }
+});

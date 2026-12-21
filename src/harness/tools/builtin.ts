@@ -260,10 +260,14 @@ export function builtinTools(
           if (tasks === undefined) throw new CodedToolError('NOT_SUPPORTED', 'background execution requires a task registry (not wired in this assembly)');
           if (runBackend.execBackground === undefined) throw new CodedToolError('NOT_SUPPORTED', 'background exec requires a backend with execBackground');
           const wrap = gateView.execWrap !== undefined ? await gateView.execWrap(cmd) : null;
+          // execEnv 取自视图参数而非 gateView（链本体不携 execEnv，gateView 并集访问无此成员）：缺省无剥离——
+          // 直调桩无视图回落即旧行为（同 promote 取面）
+          const execEnv = runtimeSafety?.execEnv !== undefined ? runtimeSafety.execEnv() : undefined;
           const task = tasks.submit({ kind: 'exec', label: execLabel(cmd), title, ownerRun: tasks.currentOwner() });
           const started = await runBackend.execBackground(cmd, {
             cwd: gateView.execCwd(),
             ...(wrap !== null ? { wrap } : {}),
+            ...(execEnv !== undefined ? { envAll: execEnv } : {}),
             onData: (chunk) => tasks.append(task.id, chunk),
             onExit: (code) => tasks.finish(task.id, code === 0 ? 'done' : 'failed', { exitCode: code }),
           });

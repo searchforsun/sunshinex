@@ -177,6 +177,7 @@ export class ToolRegistry {
         execCwd: () => (hostLocal ? safety.execCwdLocal() : safety.execCwd()),
         execCommandAllowed: (cmd: string) => safety.execCommandAllowed(cmd),
         execWrap: async (cmd: string) => (hostLocal ? null : (await safety.execWrap(cmd)) ?? null),
+        execEnv: () => (hostLocal || !safety.isRemote ? safety.execEnvLocal() : undefined),
         run: (cmd: string, opts?: ExecOpts) => (hostLocal ? safety.runLocal(cmd, opts) : safety.run(cmd, opts)),
         ...(promote !== undefined ? { promote } : {}),
       };

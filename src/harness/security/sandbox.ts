@@ -180,7 +180,7 @@ export class ProcessSandbox implements ToolBackend {
    *  致任务目录删除类清理（测试夹具、worktree 清扫）EPERM；非 detached 形态进程树与 Node 同组收敛、
    *  退出即释放句柄，win32 收割语义由 killBackground 的 taskkill /T /F 按进程树承载，不依赖 detached。
    */
-  async execBackground(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; input?: string; env?: Record<string, string> }): Promise<Result<{ pid: number }>> {
+  async execBackground(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; /** 整环境替换（spec 隔离路线 1：后台任务剥离通道，链侧注入）——在场即整体替换，与条目合并 env 互斥单出 */ envAll?: Record<string, string>; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; input?: string; env?: Record<string, string> }): Promise<Result<{ pid: number }>> {
     const shell = resolveShell();
     const file = opts?.wrap !== undefined ? opts.wrap.file : shell.file;
     const args = opts?.wrap !== undefined
@@ -188,8 +188,8 @@ export class ProcessSandbox implements ToolBackend {
       : [...shell.args, cmd];
     const child = spawn(file, args, {
       cwd: opts?.cwd,
-      // 外置 agent 条目 env 透传——多账号/多端点隔离（CLAUDE_CONFIG_DIR 类），合并式不吞宿主环境
-      env: opts?.env !== undefined ? { ...process.env, ...opts.env } : process.env,
+      // envAll 整替换（后台任务剥离通道）＞ env 条目合并注入（外置 agent 面契约，不吞宿主环境）＞ 继承宿主
+      env: opts?.envAll !== undefined ? opts.envAll : opts?.env !== undefined ? { ...process.env, ...opts.env } : process.env,
       stdio: opts?.input !== undefined ? ['pipe', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
