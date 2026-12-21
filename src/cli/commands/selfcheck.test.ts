@@ -105,6 +105,23 @@ test('selfcheck：isolation 行 auto 探测不可用 → 非 landlock 口径（�
   }
 });
 
+test('selfcheck：isolation 行四态格式兼容——显式 seatbelt 声明原样上屏（既有 indexOf 位次锚不破坏）', () => {
+  const f = makeFixture('seatbelt');
+  try {
+    const r = runSelfcheck(f, writePreload(f.home, 'ok'), { SUNSHINEX_ISOLATION: 'seatbelt', SUNSHINEX_SANDBOX: 'on' });
+    assert.equal(r.status, 0, `selfcheck 退出码非 0，stderr：${r.stderr}`);
+    const out = r.stdout ?? '';
+    const shellAt = out.indexOf('shell   :');
+    const isoAt = out.indexOf('isolation :');
+    assert.ok(shellAt >= 0, 'shell 行在位（与既有两例同构的锚点）');
+    assert.ok(isoAt > shellAt, 'isolation 行在 shell 行之后上屏（位次锚与三态时代一致）');
+    const expected = 'isolation : seatbelt';
+    assert.ok(out.includes(expected), `期望「${expected}」未上屏，实际片段：${JSON.stringify(out.slice(Math.max(0, isoAt - 40), isoAt + 80))}`);
+  } finally {
+    cleanup(f);
+  }
+});
+
 test('selfcheck：permissions 装配告警上屏——形状非法走 warnings 通道（permissions warn: 行）', () => {
   const f = makeFixture('warn');
   try {

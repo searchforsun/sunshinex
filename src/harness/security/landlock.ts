@@ -47,7 +47,7 @@ export function resetLandlockProbe(): void {
 }
 
 /** 成功探测进程级固化（Promise 常驻短路）；失败只返回不落缓存，下次调用重探（见 resetLandlockProbe 契约注释） */
-async function usable(): Promise<boolean> {
+export async function usable(): Promise<boolean> {
   if (probeCache !== null) return probeCache;
   const verdict = await (async () => {
     const mod = await loader();
@@ -90,17 +90,4 @@ export async function landlockWrap(writableRoots: string[]): Promise<LandlockWra
   // /dev/null 是标准运行面（git 等命令的 stdout/stderr 丢弃通道），older ABI partial enforcement 下
   // 允许列表不含它即被拦（实测 fatal: could not open '/dev/null'）；设备文件不承载任何工作区数据通道
   return { file: mod.launcherPath(), args: mod.grantArgs({ readOnly: ['/'], readWrite: [...roots, '/dev/null'] }) };
-}
-
-/** 隔离口径解析（spec 5.5）：SUNSHINEX_ISOLATION 显式声明优先，auto = landlock 探测 → 容器标记 → host */
-export async function resolveIsolation(): Promise<'landlock' | 'container' | 'host'> {
-  const override = process.env.SUNSHINEX_ISOLATION;
-  if (override === 'landlock' || override === 'container' || override === 'host') return override;
-  if (await usable()) return 'landlock';
-  try {
-    if (fs.existsSync('/.dockerenv')) return 'container';
-  } catch {
-    /* 探测失败按 host 口径 */
-  }
-  return 'host';
 }

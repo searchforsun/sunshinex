@@ -4,6 +4,8 @@ import * as path from 'path';
 import { ExecOpts, ExecResult, ToolBackend } from '../../types';
 import { Result, ok, fail } from '../../result';
 import { escapeRegExp } from '../../textmatch';
+import { usable } from './landlock';
+import { seatbeltUsable } from './seatbelt';
 
 /** process 执行后端：命令与文件 IO 的统一执行面；Docker/SSH 后端同接口预留，1D 不实现。
  *  文件三面异步化（远程工作区 spec，types.ts ToolBackend 头注同记）：readFile/
@@ -468,4 +470,24 @@ export function detectWindowsContainerHint(platform: NodeJS.Platform = process.p
     if (exists(path.join(dir, 'docker.exe'))) return 'docker';
   }
   return null;
+}
+
+/**
+ * 隔离口径解析（spec 5.5 分级的探测承载；§13 平台判别收敛本文件，resolveShellFor/detectWindowsContainerHint
+ * 先例）：SUNSHINEX_ISOLATION 显式声明闭集优先（'landlock' | 'seatbelt' | 'container' | 'host'），
+ * auto = landlock 探测 → seatbelt 探测 → /.dockerenv 容器标记 → host。四态即围栏分级——前两级按平台
+ * 各自探测（landlock=linux、seatbelt=darwin，探测细节归各自围栏模块单点），平台间判别序落本单点；
+ * 依赖单向 sandbox→landlock+seatbelt，零环。
+ */
+export async function resolveIsolation(): Promise<'landlock' | 'seatbelt' | 'container' | 'host'> {
+  const override = process.env.SUNSHINEX_ISOLATION;
+  if (override === 'landlock' || override === 'seatbelt' || override === 'container' || override === 'host') return override;
+  if (await usable()) return 'landlock';
+  if (await seatbeltUsable()) return 'seatbelt';
+  try {
+    if (fs.existsSync('/.dockerenv')) return 'container';
+  } catch {
+    /* 探测失败按 host 口径 */
+  }
+  return 'host';
 }

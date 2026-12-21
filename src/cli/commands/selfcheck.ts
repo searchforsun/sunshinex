@@ -5,8 +5,8 @@ import { codeReviewTemplate } from '../../loop/templates';
 import { StubAdapter } from '../../model/adapter';
 import { resolveKbEnv } from '../../config/env';
 import { loadMcpServers } from '../../config';
-import { resolveShell, detectWindowsContainerHint } from '../../harness/security/sandbox';
-import { resolveIsolation, sandboxEnabled } from '../../harness/security/landlock';
+import { resolveShell, detectWindowsContainerHint, resolveIsolation } from '../../harness/security/sandbox';
+import { sandboxEnabled } from '../../harness/security/landlock';
 import { strippedEnvKeys } from '../../harness/security/env-strip';
 // arch-check-allow(R1): selfcheck 冒烟消费 TUI 冒烟常驻件（呈现面自检执行体在 tui/selfcheck-smoke；cli 是执行面入口非引擎上游层）
 import { selfcheckTuiSmoke } from '../../tui/selfcheck-smoke';
