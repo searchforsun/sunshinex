@@ -78,8 +78,10 @@ import type { SettingsCreatePane } from './create-in-chat';
  * 于当前打开的会话项目)。壳层状态 targetRoot('' = 全局;缺省=当前打开项目 root)替换旧
  * scope 二值;下发给资源 pane 的换发内容=scope(按 targetRoot 推导)+ root=targetRoot +
  * scopeOptions(选项清单)+ onScopeChange(上抛新 targetRoot 字符串)——pane 读写逻辑零改动,
- * 仅壳层换发内容变。五 SettingsForm 简单页与权限/高级两页维持快照 root 语义(非资源页,不随
- * 下拉)。注册表拉取失败时保留缺省选项面(全局+当前打开项目),不阻塞设置态。
+ * 仅壳层换发内容变。五 SettingsForm 简单页与高级(Raw)页维持快照 root 语义(非资源页,不随
+ * 下拉);权限页 2026-12-21 起入目标选择器形态——快照锚致项目区不显示锚的是哪个项目也无入口
+ * 切换(用户报障),换发改 targetRoot 同资源页。注册表拉取失败时保留缺省选项面(全局+当前
+ * 打开项目),不阻塞设置态。
  *  (五条修正):①Skills 工具栏合并为**项目下拉**(全部项目|全局|项目们)
  * ——'all' 态壳层不感知(壳不下发 root,SkillsPane 自持 scope=all 拉取);全局/项目两态仍上抛
  * 同步本壳 targetRoot。④提供方页即全局(模型/提供方全局豁免)——本壳不再向 ProvidersPane
@@ -291,7 +293,8 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
    *  下发(pane 工具栏 ScopeSelect 上抛,状态回写本壳)。
    *  目标选择器:五资源 pane 换发内容改 root=targetRoot + scope(按 targetRoot
    *  推导)+ scopeOptions(注册项目清单)+ onScopeChange(targetRoot 字符串)——pane 读写逻辑
-   *  零改动;四 SettingsForm 简单页与权限/高级两页维持快照 root(非资源页,不随下拉) */
+   *  零改动;四 SettingsForm 简单页与高级页维持快照 root(非资源页,不随下拉;权限页
+   *  同日入目标选择器形态,见壳头注) */
   const renderPane = (): JSX.Element => {
     // 哨兵在途(2026-12-18 用户报障「每次进入提示词页都报 root must be an absolute workspace
     // path: default,选一次下拉才正常」根因):锚未解析前 targetRoot 仍是字面 'default',直接
@@ -345,7 +348,9 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         // 两态经 onScopeChange 同步本壳
         return <SkillsPane key="skills" conn={conn} scopeConn={conn} title={t('Skills', '技能')} onScopeChange={onTargetChange} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
       case 'permissions':
-        return <PermissionsPane key="permissions" conn={conn} root={snapshotRoot} title={t('Permissions', '权限')} scope={scope} refreshTick={refreshTick.permissions} />;
+        // 权限页入目标选择器形态(2026-12-21):root/scopeConn/onScopeChange 同资源页换发——
+        // 项目区随下拉目标读写(root='' 全局态项目列按 pane 既有 canWrite 退只读)
+        return <PermissionsPane key="permissions" conn={conn} root={targetRoot} title={t('Permissions', '权限')} scope={scope} scopeConn={conn} onScopeChange={onTargetChange} refreshTick={refreshTick.permissions} />;
       case 'shortcuts':
         // 快捷键说明页(纯静态文档面,无连接面/读写)
         return <ShortcutsPane key="shortcuts" />;

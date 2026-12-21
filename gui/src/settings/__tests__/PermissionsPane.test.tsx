@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PermissionsPane } from '../PermissionsPane';
 import type { PermissionsPaneConn } from '../PermissionsPane';
+import type { ScopeSelectConn } from '../components';
 import type { PermissionOpInput, PermissionsBlocks, SettingsView } from '../../connection';
 
 /**
@@ -28,10 +29,10 @@ const viewOf = (over: { merged?: PermissionsBlocks; project?: PermissionsBlocks;
 });
 
 /** conn 桩:settings 调用记录;首答 initial,重拉答 next(未给重拉仍答 initial);
- *  putPermissionOp 记录后可编程拒——拒绝路径同样断言 op 形状 */
+ *  putPermissionOp 记录后可编程拒——拒绝路径同样断言 op 形状;dirpicker 可选注入(浏览钮用例) */
 const connOf = (
   initial: SettingsView,
-  opts: { next?: SettingsView; opReject?: Error } = {},
+  opts: { next?: SettingsView; opReject?: Error; dirpicker?: PermissionsPaneConn['dirpicker'] } = {},
 ): { conn: PermissionsPaneConn; settingsCalls: Array<string | undefined>; opCalls: PermissionOpInput[] } => {
   const settingsCalls: Array<string | undefined> = [];
   const opCalls: PermissionOpInput[] = [];
@@ -47,6 +48,7 @@ const connOf = (
         if (opts.opReject !== undefined) return Promise.reject(opts.opReject);
         return Promise.resolve();
       },
+      ...(opts.dirpicker !== undefined ? { dirpicker: opts.dirpicker } : {}),
     },
     settingsCalls,
     opCalls,
@@ -154,5 +156,85 @@ describe('PermissionsPane(结构化增删)', () => {
     expect(settingsCalls).toEqual(['/w/proj']);
     rerender(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" refreshTick={1} />);
     await waitFor(() => expect(settingsCalls).toEqual(['/w/proj', '/w/proj']));
+  });
+
+  it('说明条与双语列表标签上屏;scopeConn 缺席不出目标选择器', async () => {
+    const { conn } = connOf(viewOf());
+    render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" />);
+    expect(
+      await screen.findByText('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.'),
+    ).toBeDefined();
+    expect(screen.getByText('Effective view')).toBeDefined(); // merged 徽标改名
+    expect(screen.getAllByText('Deny').length).toBe(3); // merged/project/global 三列各一 dt
+    expect(screen.getAllByText('Allow').length).toBe(3);
+    expect(screen.getAllByText('Trusted directories').length).toBe(3);
+    expect(screen.queryByLabelText('Settings scope')).toBeNull();
+  });
+
+  it('目标选择器:ScopeSelect 在座,弹层选「全局」上抛 onScopeChange("")', async () => {
+    const onScopeChange = vi.fn();
+    const scopeConn = {
+      workspaces: async () => [{ slug: 'proj', root: '/w/proj', name: 'proj', kind: 'local' }],
+    } as unknown as ScopeSelectConn;
+    const { conn } = connOf(viewOf());
+    render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" scopeConn={scopeConn} onScopeChange={onScopeChange} />);
+    const trigger = await screen.findByLabelText('Settings scope');
+    await act(async () => {}); // workspaces 挂载拉取落定(消 setRows 越界告警)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Global' }));
+    expect(onScopeChange).toHaveBeenCalledTimes(1);
+    expect(onScopeChange).toHaveBeenCalledWith('');
+  });
+
+  it('规则校验:syntax/lead-slash/empty-spec 告警随草稿实时出现与消失,不自动提交', async () => {
+    const { conn, opCalls } = connOf(viewOf());
+    render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" />);
+    const input = (await screen.findByLabelText('add deny (project)')) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Bash(git *' } });
+    expect(screen.getByText('Not a Tool(specifier) rule — it never matches anything')).toBeDefined();
+    fireEvent.change(input, { target: { value: 'Bash(git *)' } });
+    expect(screen.queryByText('Not a Tool(specifier) rule — it never matches anything')).toBeNull();
+    fireEvent.change(input, { target: { value: 'Read(/docs/**)' } });
+    expect(screen.getByText('Path rules never start with / — use repo-relative (docs/**) or drive-absolute (D:/docs/**)')).toBeDefined();
+    fireEvent.change(input, { target: { value: 'Bash()' } });
+    expect(screen.getByText('Empty specifier matches every action of this tool')).toBeDefined();
+    expect(opCalls).toEqual([]); // 校验面零副作用
+  });
+
+  it('additionalDirs 相对路径软提示;绝对路径无提示', async () => {
+    const { conn } = connOf(viewOf());
+    render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" />);
+    const input = (await screen.findByLabelText('add additionalDirs (project)')) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'foo/bar' } });
+    expect(screen.getByText('Prefer an absolute path (relative paths resolve against the daemon working directory)')).toBeDefined();
+    fireEvent.change(input, { target: { value: 'D:\\abs' } });
+    expect(screen.queryByText('Prefer an absolute path (relative paths resolve against the daemon working directory)')).toBeNull();
+  });
+
+  it('存量死规则 chip 挂 ⚠(data-tip 带原因);合法规则 chip 无标记', async () => {
+    const { conn } = connOf(viewOf({ project: blocks(['Read(/docs/**)', 'Bash(git *)']) }));
+    const { container } = render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" />);
+    await screen.findByText('Read(/docs/**)');
+    const warns = container.querySelectorAll('.sx-perm-chip-warn');
+    expect(warns.length).toBe(1);
+    expect(warns[0]!.getAttribute('data-tip')).toContain('never start with');
+    expect(container.textContent).toContain('Bash(git *)');
+  });
+
+  it('信任目录浏览钮:DirPicker 确认回填草稿沿 add 管道提交;弹窗随确认关闭', async () => {
+    const { conn, opCalls } = connOf(viewOf(), { dirpicker: async () => ({ path: '/w', parent: '', dirs: ['extra'] }) });
+    render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" />);
+    fireEvent.click(await screen.findByLabelText('browse additionalDirs (project)'));
+    expect(await screen.findByRole('dialog', { name: 'choose directory' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose this directory' }));
+    const input = screen.getByLabelText('add additionalDirs (project)') as HTMLInputElement;
+    expect(input.value).toBe('/w'); // 草稿回填(confirm 抛 current.path)
+    expect(screen.queryByRole('dialog', { name: 'choose directory' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('+ Add additionalDirs (project)'));
+    await waitFor(() =>
+      expect(opCalls).toEqual([{ op: 'add', scope: 'project', root: '/w/proj', list: 'additionalDirs', value: '/w' }]),
+    );
   });
 });

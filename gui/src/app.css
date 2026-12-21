@@ -322,6 +322,9 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .sx-perm-chip-x { margin-left: 5px; border: none; background: none; color: inherit; cursor: pointer; padding: 0 1px; font-size: calc(14px * var(--fz)); line-height: 1; }
 .sx-perm-addrow { margin-top: 4px; }
 .sx-perm-addrow .sx-setting-input { flex: 1; min-width: 0; width: auto; padding: 2px 6px; font-size: calc(14px * var(--fz)); font-family: var(--font-ui); }
+/* 规则校验告警(2026-12-21):草稿行下告警条 + 存量死规则 chip ⚠(语义 warn 档,L9;随 dd 字号不另设命中盒) */
+.sx-perm-warn { display: block; margin-top: 2px; color: var(--warn); font-size: calc(14px * var(--fz)); }
+.sx-perm-chip-warn { margin-left: 3px; color: var(--warn); font-size: calc(14px * var(--fz)); line-height: 1; cursor: default; }
 
 /* 高级 raw 编辑器(等宽;控制行) */.sx-raw-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }.sx-raw-controls label { display: flex; align-items: center; gap: 4px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-raw-controls select { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 6px; font: inherit; }.sx-raw-controls button { padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.sx-raw-controls button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.sx-raw-hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 
