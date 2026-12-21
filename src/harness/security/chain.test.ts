@@ -365,3 +365,25 @@ test('围栏⑰：写 ~/.sunshinex/sunx/Other/sunx.md 恒拒（大写非 kebab �
     assertHardDeny(chain.evaluate('Write', { path: target }), target, 'sunx 模板大写 id');
   });
 });
+
+test('chain.run env 剥离：acceptEdits 剥凭据形态进子进程，full-access 豁免继承宿主', async () => {
+  process.env.__SX_TEST_TOKEN = 'sekret';
+  process.env.__SX_TEST_KEEP = '1';
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-chain-envstrip-'));
+  const guard = new SecurityGuard(new PolicyEngine(), 'acceptEdits');
+  const chain = new SafetyChain(guard, new ProcessSandbox(), root);
+  const probe = `node -e "console.log('T='+(process.env.__SX_TEST_TOKEN??'')+'|K='+(process.env.__SX_TEST_KEEP??''))"`;
+  try {
+    const r1 = await chain.run(probe);
+    assert.ok(r1.ok, JSON.stringify(r1));
+    assert.match(r1.value.stdout, /T=\|K=1/, 'acceptEdits：凭据形态被剥，普通变量保留');
+    guard.setBaseMode('full-access');
+    const r2 = await chain.run(probe);
+    assert.ok(r2.ok, JSON.stringify(r2));
+    assert.match(r2.value.stdout, /T=sekret\|K=1/, 'full-access 豁免：宿主 env 全量继承（零削弱红线）');
+  } finally {
+    delete process.env.__SX_TEST_TOKEN;
+    delete process.env.__SX_TEST_KEEP;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

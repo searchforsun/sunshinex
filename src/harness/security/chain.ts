@@ -15,6 +15,7 @@ import { isMemoryPath, MemoryScope } from '../memory/paths';
 import { isWithin } from '../../paths';
 import { Result, fail } from '../../result';
 import { landlockWrap } from './landlock';
+import { childEnvOf } from './env-strip';
 import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 需要路径边界校验的工具（安全链规范名；单一权威在 modes.ts，与 guard 共用防漂移） */
@@ -482,7 +483,18 @@ export class SafetyChain {
     const gate = this.execCommandAllowed(cmd);
     if (!gate.allowed) return Promise.resolve(fail('EXEC_OUT_OF_TREE', gate.reason));
     const cwd = opts?.cwd ?? this.execCwdLocal();
-    return this.localBackend.exec(cmd, { ...opts, cwd });
+    const env = this.execEnvLocal();
+    return this.localBackend.exec(cmd, { ...opts, cwd, ...(env !== undefined ? { env } : {}) });
+  }
+
+  /** env 凭据剥离出口（spec 2026-12-21-exec-isolation-analysis 路线 1）：denylist 剥凭据形态
+   *  +SUNSHINEX_*（childEnvOf 单点）；full-access 档豁免（该档无 ask 通道，剥离=凭据类命令
+   *  以裸报错失败的静默假失败——spec 路线 5 语义钉死）。本地执行面出口：远程 backend 不消费
+   *  （跨机 env 无意义，run 内分流），外置 agent 面不经本出口（产品自沙箱假定）。
+   *  消费面：前台 run/runLocal 内联注入 + 后台分支经 RuntimeSafetyGate.execEnv（tools.ts 视图） */
+  execEnvLocal(): Record<string, string> | undefined {
+    if (this.guard.mode === 'full-access') return undefined;
+    return childEnvOf(process.env);
   }
 
   /** RuntimeSafetyGate 视图：后台分支 landlock 包装（前台在 run 内联；registry 注入的 gate 即链实例，fork 克隆自动携带） */
@@ -621,7 +633,8 @@ export class SafetyChain {
     const gate = this.execCommandAllowed(cmd);
     if (!gate.allowed) return Promise.resolve(fail('EXEC_OUT_OF_TREE', gate.reason));
     const wrap = await this.execWrap(cmd);
-    return this.backend.exec(cmd, { ...opts, ...(wrap !== null ? { wrap } : {}) });
+    const env = this.isRemote === true ? undefined : this.execEnvLocal();
+    return this.backend.exec(cmd, { ...opts, ...(wrap !== null ? { wrap } : {}), ...(env !== undefined ? { env } : {}) });
   }
 
   /** 活动根（worktree 会话）：切换时防御性 realpath 沿构造先例；null=缺省（既有语义逐字节保持） */
