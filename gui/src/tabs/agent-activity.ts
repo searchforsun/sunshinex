@@ -2,15 +2,21 @@ import type { SessionEvent } from '../../../src/types';
 import { applySubagentChatEvent, initialChatState, type ChatState } from '../chat-reducer';
 
 /**
- * G8d 子智能体活动聚合 reducer（纯函数，task-3）：payload.subagent 标签流 → 按 label 聚卡。
- * App 事件分流单点把「子智能体事件（标签在场）」与「delegation 起止（label 命中既有卡）」投到
+ * G8d 子智能体活动聚合 reducer（纯函数，task-3）：payload.subagent 标签流 → 按聚卡键聚卡。
+ * App 事件分流单点把「子智能体事件（标签在场）」与「delegation 起止（键命中既有卡）」投到
  * 本归约——agent 只读转录页（registry 'agent'，services.agentActivities）只读消费。聚合口径
  * 对齐 TUI ChildPanel（src/tui/child-panel.ts 子智能体面板；gui 侧零 import 独立实现，两轨防形态漂移）。
  *
+ * 聚卡键（2026-12-21「不同 id 相同 label 并进同一转录」根修）：后台/dispatch 路径的子智能体
+ * 事件随行携带 payload.subagentTaskId（=账本 taskId，分派级唯一，harness subagent.ts 盖戳）→
+ * 按其聚卡——顺序同 label 重复分派（同名消歧 #N 后缀只在在飞期生效，收口归零后裸 label 复用）
+ * 不再并卡；同步 fork/旧帧无 id 回落 label（在飞并发同名的 #N 消歧 wire 已保证唯一）。
+ *
  * 裁定记录：
- * - 建卡：子智能体事件首见 label 即建 running 卡（零先见 delegation 也行——delegation 事件无
- *   subagent 标签，不能作为建卡信号；delegation-started/ended 仅当 payload.label 命中既有卡
- *   时改状态：started → running（同名再派复活）、ended → done·failed→error（Runner 权威终语））。
+ * - 建卡：子智能体事件首见键即建 running 卡（零先见 delegation 也行——delegation 事件无
+ *   subagent 标签，不能作为建卡信号；delegation-started/ended 仅当键（payload.taskId ?? 
+ *   payload.label）命中既有卡时改状态：started → running（同名再派复活）、ended → 
+ *   done·failed→error（Runner 权威终语））。
  * - status：error 粘滞（子链 error 先发、done 必发是 reactor 收尾口径——done 不覆写 error）；
  *   running 态 done → done；delegation-ended 无条件落终态（后到的权威终语）。
  * - tokens：沿用 chat onUsage 口径的 turnTotal 水位增量——卡内以 tokens 既有值自持水位
@@ -36,8 +42,14 @@ export interface AgentActivity {
   seenMessageIds?: readonly string[];
 }
 
-/** 聚合态：key = payload.subagent 标签 */
+/** 聚合态：key = 聚卡键（subagentTaskId ?? subagent 标签，见文件头根修注） */
 export type AgentActivities = Readonly<Record<string, AgentActivity>>;
+
+/** 聚卡键单点：后台/dispatch 事件随行 subagentTaskId（=账本 taskId）优先，同步 fork/旧帧回落标签 */
+function cardKeyOf(p: { subagentTaskId?: unknown } | undefined, label: string): string {
+  const id = p?.subagentTaskId;
+  return typeof id === 'string' && id !== '' ? id : label;
+}
 
 /** turnTotal 水位累计（chat onUsage 同口径增量；回退/等值原卡返回） */
 function bumpTokens(card: AgentActivity, payload: Record<string, unknown> | undefined): AgentActivity {
@@ -59,23 +71,24 @@ function messageIdOf(e: SessionEvent): string {
   return typeof id === 'string' && id.length > 0 ? id : '';
 }
 
-/** 收件消息落入 label 的转录。同 messageId 已投影则原引用返回（agent-message 与 drain step 双通道）。 */
-function projectInbound(s: AgentActivities, label: string, e: SessionEvent): AgentActivities {
+/** 收件消息落入 key（聚卡键）的转录。同 messageId 已投影则原引用返回（agent-message 与 drain step 双通道）。
+ *  displayLabel=首见建卡的显示名（id 键卡与标签键不同源时随行补正，缺省=键本身） */
+function projectInbound(s: AgentActivities, key: string, e: SessionEvent, displayLabel = key): AgentActivities {
   const id = messageIdOf(e);
-  const prev = s[label];
+  const prev = s[key];
   if (prev !== undefined && id !== '' && (prev.seenMessageIds?.includes(id) ?? false)) return s;
-  const base: AgentActivity = prev ?? { label, status: 'running', tokens: 0, chat: initialChatState() };
+  const base: AgentActivity = prev ?? { label: displayLabel, status: 'running', tokens: 0, chat: initialChatState() };
   // 外置盖戳随卡承载（零 chat 变化也要落——首帧即可能只带路由键）
   const extId = extAgentIdOf(e);
   const card = extId !== undefined && base.externalAgent !== extId ? { ...base, externalAgent: extId } : base;
   const tagged: SessionEvent = e.type === 'agent-message'
-    ? { ...e, payload: { ...(e.payload ?? {}), subagent: label } }
+    ? { ...e, payload: { ...(e.payload ?? {}), subagent: key } }
     : e;
   const chat = applySubagentChatEvent(card.chat, tagged);
   const grew = chat.entries.length > card.chat.entries.length;
   if (chat === card.chat && card === base) return s;
   const seenMessageIds = id !== '' && grew ? [...(card.seenMessageIds ?? []), id] : card.seenMessageIds;
-  return { ...s, [label]: { ...card, chat, ...(seenMessageIds !== undefined && seenMessageIds.length > 0 ? { seenMessageIds } : {}) } };
+  return { ...s, [key]: { ...card, chat, ...(seenMessageIds !== undefined && seenMessageIds.length > 0 ? { seenMessageIds } : {}) } };
 }
 
 /** 外置智能体条目 id 提取单点（runner 盖戳 payload.externalAgent；非串/空串=内置 fork） */
@@ -103,14 +116,16 @@ export function sealOrphanAgentRuns(
 ): AgentActivities {
   let next = s;
   let changed = false;
-  for (const [label, card] of Object.entries(s)) {
-    if (busyNames.has(label)) continue;
+  for (const [key, card] of Object.entries(s)) {
+    if (busyNames.has(card.label)) continue;
     if (card.status !== 'running' && card.chat.status !== 'running') continue;
     next = applyAgentEvent(next, {
       type: 'done',
       text: '',
       ts: Date.now(),
-      payload: { subagent: label, stopReason: 'interrupted' },
+      // 合成 done 按**卡键**寻卡(id 键卡携带 subagentTaskId 回路;label 键卡原样)——
+      // 只带标签会让 applyAgentEvent 按 label 重算键,miss 后误建新卡
+      payload: { subagent: card.label, ...(key !== card.label ? { subagentTaskId: key } : {}), stopReason: 'interrupted' },
     });
     changed = true;
   }
@@ -118,7 +133,7 @@ export function sealOrphanAgentRuns(
 }
 
 export function applyAgentEvent(s: AgentActivities, e: SessionEvent): AgentActivities {
-  const p = e.payload as { subagent?: unknown; label?: unknown; status?: unknown; turnTotal?: unknown; ok?: unknown; tool?: unknown; input?: unknown; taskBand?: unknown; to?: unknown } | undefined;
+  const p = e.payload as { subagent?: unknown; subagentTaskId?: unknown; label?: unknown; taskId?: unknown; status?: unknown; turnTotal?: unknown; ok?: unknown; tool?: unknown; input?: unknown; taskBand?: unknown; to?: unknown } | undefined;
   if (e.type === 'agent-message') {
     const to = typeof p?.to === 'string' ? p.to : '';
     // lead 的气泡在主会话;队友转录只收发给自己的
@@ -127,20 +142,25 @@ export function applyAgentEvent(s: AgentActivities, e: SessionEvent): AgentActiv
   }
   const label = p?.subagent;
   if (typeof label !== 'string' || label.length === 0) {
-    // delegation 系（无 subagent 标签）：payload.label 命中既有卡才改状态；其余/未命中原引用
+    // delegation 系（无 subagent 标签）：键（payload.taskId ?? payload.label）命中既有卡才改状态；
+    // 其余/未命中原引用（delegation 载荷带 taskId=账本 id——与子智能体帧的 subagentTaskId 同源）
     if (e.type !== 'delegation-started' && e.type !== 'delegation-ended') return s;
-    const lbl = p?.label;
-    if (typeof lbl !== 'string' || s[lbl] === undefined) return s;
+    const lbl = typeof p?.label === 'string' ? p.label : '';
+    if (lbl === '') return s;
+    const tid = p?.taskId;
+    const key = typeof tid === 'string' && tid !== '' ? tid : lbl;
+    if (s[key] === undefined) return s;
     const status: AgentActivity['status'] = e.type === 'delegation-started' ? 'running' : p?.status === 'failed' ? 'error' : 'done';
-    if (s[lbl]!.status === status) return s;
-    return { ...s, [lbl]: { ...s[lbl]!, status } };
+    if (s[key]!.status === status) return s;
+    return { ...s, [key]: { ...s[key]!, status } };
   }
-  const card0: AgentActivity = s[label] ?? { label, status: 'running', tokens: 0, chat: initialChatState() };
+  const key = cardKeyOf(p, label);
+  const card0: AgentActivity = s[key] ?? { label, status: 'running', tokens: 0, chat: initialChatState() };
   // 外置盖戳随卡承载（仅路由键变化的帧也要落——withChat 守卫对 card0 判等,盖戳帧不被零变化透传吞掉）
   const extId = extAgentIdOf(e);
   const card = extId !== undefined && card0.externalAgent !== extId ? { ...card0, externalAgent: extId } : card0;
   if (e.type === 'queue') return s; // 队列面事件不入转录投影(主对话 applyChatEvent 同款防御——防误闭合开启段)
-  if (isInboundStep(e)) return projectInbound(s, label, e);
+  if (isInboundStep(e)) return projectInbound(s, key, e, label);
   // G14.2xx 同源归约:凡动卡的子智能体事件都过一遍 chat-reducer 内核投影(与主对话唯一实现
   // 同源),产全量字段条目;未动卡的事件原引用返回(投影亦幂等,省一次)。
   // G14.2xx b:零变化透传下沉到 withChat——卡未动且投影零变化(applySubagentChatEvent
@@ -148,7 +168,7 @@ export function applyAgentEvent(s: AgentActivities, e: SessionEvent): AgentActiv
   const withChat = (next: AgentActivity): AgentActivities => {
     const chat = applySubagentChatEvent(next.chat, e);
     if (chat === next.chat && next === card0) return s;
-    return { ...s, [label]: { ...next, chat } };
+    return { ...s, [key]: { ...next, chat } };
   };
   switch (e.type) {
     case 'tool-call': {

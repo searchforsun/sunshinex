@@ -25,18 +25,24 @@ import type { Connection } from '../connection';
 
 const sinkRef = { current: null as ChatSink | null };
 
-function mountWithQueue(submitImpl: () => Promise<void>): { sessionSubmit: ReturnType<typeof vi.fn>; sessionInterrupt: ReturnType<typeof vi.fn>; cancelSteer: ReturnType<typeof vi.fn> } {
+function mountWithQueue(
+  submitImpl: () => Promise<void | { compacting?: boolean }>,
+  opts?: { interruptImpl?: () => Promise<void>; alwaysRunning?: boolean },
+): { sessionSubmit: ReturnType<typeof vi.fn>; sessionInterrupt: ReturnType<typeof vi.fn>; cancelSteer: ReturnType<typeof vi.fn>; sessionSteer: ReturnType<typeof vi.fn> } {
   let snapCount = 0;
   const sessionSubmit = vi.fn(submitImpl);
-  const sessionInterrupt = vi.fn(() => Promise.resolve());
+  const sessionInterrupt = vi.fn(opts?.interruptImpl ?? (() => Promise.resolve()));
   const cancelSteer = vi.fn(() => Promise.resolve());
+  const queuedRow = { seq: 7, text: '排队的一条' };
   const conn = {
     sessionSnapshot: () => {
       snapCount += 1;
-      // 首拍=挂载播种（running+队列一行）;此后 idle(pauseAndSend 等 idle 窗即出)
+      // 首拍=挂载播种（running+队列一行）;此后 idle(pauseAndSend 等 idle 窗即出);
+      // alwaysRunning=收束窗永不结束（暂停闸用例）——openRun>=0 使 Chat 真入运行态
+      // (P10 status 读内核游标,快照 status 字段已退役),停止钮才在座可点
       return Promise.resolve(
-        snapCount <= 1
-          ? { messages: [], status: 'running', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [{ seq: 7, text: '排队的一条' }] }
+        snapCount <= 1 || opts?.alwaysRunning === true
+          ? { messages: [], status: 'running', ...(opts?.alwaysRunning === true ? { openRun: 1 } : {}), board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [queuedRow] }
           : { messages: [], status: 'idle', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [] },
       );
     },
@@ -58,7 +64,7 @@ function mountWithQueue(submitImpl: () => Promise<void>): { sessionSubmit: Retur
     sessionContext: vi.fn(() => Promise.resolve({ parts: [], chainByAction: [], total: 0, window: 1, free: 1 })),
   } as unknown as Connection;
   render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
-  return { sessionSubmit, sessionInterrupt, cancelSteer };
+  return { sessionSubmit, sessionInterrupt, cancelSteer, sessionSteer: conn.sessionSteer as ReturnType<typeof vi.fn> };
 }
 
 describe('D30 pauseAndSend 吞错收口（判别用例）', () => {
@@ -78,6 +84,34 @@ describe('D30 pauseAndSend 吞错收口（判别用例）', () => {
     expect(sessionInterrupt).toHaveBeenCalled();
   });
 
+  it('点击「Now」用户气泡立即落位(乐观回显先行)——中断未收束、submit 未发生时气泡已在(卡住过渡根修)', async () => {
+    let releaseInterrupt: () => void = () => undefined;
+    const { sessionSubmit } = mountWithQueue(() => Promise.resolve(), {
+      interruptImpl: () =>
+        new Promise<void>((res) => {
+          releaseInterrupt = res;
+        }),
+    });
+    await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
+    fireEvent.click(screen.getByText('Now'));
+    // 中断在途(收束窗未结束)、提交未发生:气泡已经落位——「会话停了但气泡未出」的死过渡不再有
+    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
+    expect(sessionSubmit).not.toHaveBeenCalled();
+    releaseInterrupt();
+  });
+
+  it('转圈期点停止:消息重回队列(sessionSteer)+乐观气泡撤回,零提交(假发送防线)', async () => {
+    const { sessionSubmit, sessionSteer } = mountWithQueue(() => Promise.resolve(), { alwaysRunning: true });
+    await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
+    fireEvent.click(screen.getByText('Now'));
+    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
+    // 运行中停止钮联动队列暂停(暂停竞窗裁定):送出闸早退→气泡撤回+原条重回队列
+    fireEvent.click(screen.getByRole('button', { name: 'stop' }));
+    await waitFor(() => expect(sessionSteer).toHaveBeenCalledWith('s1', '排队的一条', undefined));
+    await waitFor(() => expect(document.querySelector('.entry-user')).toBeNull());
+    expect(sessionSubmit).not.toHaveBeenCalled();
+  });
+
   it('submit 成功路径:无 error 条,队列条目本地移除', async () => {
     const { cancelSteer } = mountWithQueue(() => Promise.resolve());
     await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
@@ -88,6 +122,18 @@ describe('D30 pauseAndSend 吞错收口（判别用例）', () => {
       await new Promise((r) => setTimeout(r, 80));
     });
     expect(screen.queryByText(/run in progress/)).toBeNull();
+  });
+
+  it('压缩路径:乐观气泡让位——submit 回执 compacting=true 撤回点击气泡,daemon user 帧压缩完成后落气泡', async () => {
+    const { sessionSubmit } = mountWithQueue(() => Promise.resolve({ compacting: true }));
+    await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
+    fireEvent.click(screen.getByText('Now'));
+    await waitFor(() => expect(sessionSubmit).toHaveBeenCalled());
+    // 点击即落的气泡随 compacting 回执撤回(气泡不抢在压缩提示前面,submitText 同一裁定)
+    await waitFor(() => expect(document.querySelector('.entry-user')).toBeNull());
+    // daemon 压缩完成后广播 user 帧落气泡
+    act(() => sinkRef.current!.on({ type: 'user', text: '排队的一条', ts: Date.now() } as never, 5));
+    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
   });
 });
 

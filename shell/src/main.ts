@@ -8,6 +8,7 @@ import { appUrl, LOOPBACK } from './lib/app-url';
 import { parseSmokeArgv } from './lib/smoke';
 import { readDebugPort, verifyDebugPort } from './lib/debug-port';
 import { pickTrayRecents, resolveUiLang, resolveUiLangFromSetting, SHOW_ACCELERATOR, shouldHideOnClose, trayMenu, untitledSession } from './lib/lifecycle';
+import { canOpenExternal } from './lib/open-external';
 import type { TrayAction, TrayRecent, UiLang } from './lib/lifecycle';
 import { TRAY_ICON_DATA_URL } from './lib/tray-icon';
 import { PRODUCT_LOGO_DATA_URL } from './lib/product-logo';
@@ -373,12 +374,10 @@ if (!app.requestSingleInstanceLock()) {
 
     // 「在系统浏览器打开」（2026-10-25 用户报障:该钮走 window.open 落进 Electron 子窗,不是系统
     // 默认浏览器）:renderer 经 preload 桥调 shell.openExternal——由 OS 默认浏览器承接(用户配置
-    // 的 Chrome)。仅放行 http(s),其余协议(向 shell 交给系统的 file:/自定义协议面)不外抛。
+    // 的 Chrome)。放行面白名单单点 lib/open-external(http(s) + file: 文档类),其余协议不外抛。
     ipcMain.handle('shell:open-external', async (_event, url: unknown): Promise<{ ok: boolean }> => {
-      if (typeof url !== 'string' || url === '') return { ok: false };
+      if (typeof url !== 'string' || !canOpenExternal(url)) return { ok: false };
       try {
-        const u = new URL(url);
-        if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false };
         await shell.openExternal(url);
         return { ok: true };
       } catch {

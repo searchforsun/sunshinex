@@ -13,6 +13,7 @@ import type { AskPick } from './PendingCards';
 import { PlanCard } from './PlanCard';
 import { entityRefOfRefItem, insertEntityChip, insertEntityPick, type EntityRef } from '../../components/entity-ref';
 import { fileHit, FilePalette, rankFileHits, RefPalette, slashTokenAt, type AtEntityRow } from './mention';
+import type { SubagentRun } from '../../components/use-session-picks';
 import { refTokenAt } from '../../ref-palette';
 import type { RefEntries, RefPal } from '../../ref-palette';
 import { ComposerPillsLeft, ComposerPillsRight } from './ComposerPills';
@@ -78,6 +79,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
   journalId?: string;
   bgCommands?: readonly EntityRef[];
+  /** 临时分配的子智能体运行实例（+ 面板分区数据源） */
+  subagentRuns?: readonly SubagentRun[];
   /** @ 面板实体组（会话/后台命令/板任务,已按 query 过滤;子智能体与团队由 $/# 承载） */
   atEntityRows?: readonly AtEntityRow[];
   onPickAtEntityRow?: (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }) => void;
@@ -155,7 +158,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
     addImageFiles, imgHint, modelSupportsImages, input, setInput, inputRef, running, seeding, opening = false, composerKeys,
     setCompRange, refPal, setRefPal, refPanelItems, refEntries, refActive, setRefActive, filePal, setFilePal,
     filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, loadRefEntries,
-    pillOpen, setPillOpen, pickRelRef, slashPanelItems, cmdActive, setCmdActive, renderHighlightSpans,
+    pillOpen, setPillOpen, pickRelRef, slashPanelItems, cmdActive, setCmdActive, renderHighlightSpans, subagentRuns,
     onInputClick, terminalDockEnabled, dockOpen, setDockOpen, ctxInfo, refreshCtx, runCount, steps, tokens,
     cacheTokens, modelInfo, setModelInfo, send, interrupt, awaitModelSince, dockLift,
   } = props;
@@ -332,6 +335,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                 root={root}
                 currentJournalId={props.journalId}
                 bgCommands={props.bgCommands}
+                runtimeSubagents={subagentRuns}
                 onAttachImages={addImageFiles}
                 onInsertEntity={(ref) => {
                   insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: props.entityRefsRef.current });

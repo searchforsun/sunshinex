@@ -72,7 +72,7 @@ export function useChatRefEntries(opts: {
   board?: TaskBoardState;
   members?: ReadonlyArray<{ name: string; busy: boolean; externalAgent?: string }>;
   onOpenTask?: (taskRef: string) => void;
-  onOpenAgent?: (label: string, agentTitle: string, task?: string) => void;
+  onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void;
 }): {
   refPal: RefPal | null;
   setRefPal: Dispatch<SetStateAction<RefPal | null>>;

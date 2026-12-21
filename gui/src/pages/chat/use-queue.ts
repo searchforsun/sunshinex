@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Connection } from '../../connection';
 import type { ChatState } from '../../chat-reducer';
-import { appendUserMessage, applyChatEvent } from '../../chat-reducer';
+import { appendUserMessage, applyChatEvent, removeLastUserMessage } from '../../chat-reducer';
 
 /** 队列面 hook（D32 批B 拆分自 Chat.tsx）：steering 排队 chips 的状态与动作——refreshQueued 快照
  *  回显、pauseAndSend「暂停当前轮并立即发送」、排队条目的本地增删与折叠。会话流可见化（setChat）
@@ -66,14 +66,17 @@ export function useQueue(
     void conn.queueResume(sessionId).then(() => refreshQueued(), () => {});
   }, [conn, sessionId, refreshQueued]);
   /** G14.83 暂停当前轮并立即发送本条:撤队列→中断当前 run→等 idle→作为新任务提交。
-   *  G14.89 本地回显用户气泡(与 submitText 同款)——submit 无回显帧时气泡不缺席。
-   *  行不本地摘除(「立即也要 loading 直到气泡显示出来」):SteerQueue 行
-   *  即转转圈 ghost(文本载荷自带,见 SteerQueue inflight),气泡落出(entryTexts 命中)才撤——
-   *  与插入同款可视契约。暂停竞窗(「暂停时正常恢复,和插入时一样,避免
-   *  状态死锁」, 插入同款裁定对齐):转圈期用户点停止(停止钮联动队列暂停)→
-   *  不送出,原条重回队列(展开档原样回填免二次展开,快照重拉归队),转圈由暂停态统一解除 */
+   *  用户气泡点击即乐观落位(2026-12-22 卡住过渡根修):中断收束窗(亚秒~在途模型调用秒级,
+   *  等 idle 窗放宽到 10s)里旧 run 停止态与新气泡之间不再有「会话已停、气泡未出」的
+   *  死过渡;SteerQueue 行转圈亦随气泡落位(entryTexts 命中)即刻撤。三路在此基线收口:
+   *  ①暂停竞窗(「暂停时正常恢复,和插入时一样,避免状态死锁」,插入同款裁定):转圈期点停止
+   *  (停止钮联动队列暂停)→不送出,原条重回队列+撤回乐观气泡(removeLastUserMessage);
+   *  ②压缩(compacting=true)→撤回乐观气泡让位压缩提示,daemon 压缩完成后广播 user 帧落气泡
+   *  (气泡不抢在压缩提示前面,submitText 同一裁定);③提交失败→气泡保留+error 条可见化
+   *  (与 submitText 失败回显同形,静默即消息无声丢失) */
   const pauseAndSend = useCallback(
     async (q: { seq: number; text: string; images?: string[] }): Promise<void> => {
+      setChat((c) => appendUserMessage(c, q.text, undefined, q.images)); // 点击即落气泡(乐观回显,见上注)
       await conn.cancelSteer(sessionId, q.seq).catch(() => {}); // 撤队列失败不阻断:条目仍在本地+快照重拉自纠,重复撤幂等
       await conn.sessionInterrupt(sessionId).catch(() => {}); // 中断失败不阻断:下方 snapshot 等 idle 兜底,仍未停则 submit 409 倒 error 条
       //  立即暂停:run 信号已穿透前台阻塞面(exec 收割/模型中止/task_wait 穿透),
@@ -86,22 +89,22 @@ export function useQueue(
         if (snap !== undefined && snap.status === 'idle') break;
         await new Promise((r) => setTimeout(r, 250));
       }
-      // 提交闸:转圈期队列被暂停(停止钮联动)→ 不送出重回队列
+      // 提交闸:转圈期队列被暂停(停止钮联动)→ 不送出重回队列;点击时的乐观气泡一并撤回
+      // (消息没发出去,气泡留着即假发送)
       if (queuePausedRef.current === true) {
+        setChat((c) => removeLastUserMessage(c, q.text));
         await conn.sessionSteer(sessionId, q.text, q.images).catch(() => {});
         refreshQueued();
         return;
       }
-      const echo = (): void => {
-        setChat((c) => appendUserMessage(c, q.text, undefined, q.images));
-      };
       try {
         const res = await conn.sessionSubmit(sessionId, expandFileRefs(q.text, root, resolveFileRef), q.images);
-        // compacting=true：daemon 先压缩、压缩完成后广播 user 帧落气泡（气泡不抢在压缩提示前面）
-        if (res?.compacting !== true) echo();
+        // compacting=true：daemon 先压缩、压缩完成后广播 user 帧落气泡——撤掉点击时的乐观气泡,
+        // 气泡不抢在压缩提示前面;非压缩路径气泡已在座(点击时乐观回显),不再重复落
+        if (res?.compacting === true) setChat((c) => removeLastUserMessage(c, q.text));
       } catch (err: unknown) {
-        // 提交失败必须可见(409=上一 run 未及退出/网络失败)——静默即「暂停并发送」的消息无声丢失
-        echo();
+        // 提交失败必须可见(409=上一 run 未及退出/网络失败)——静默即「暂停并发送」的消息无声丢失;
+        // 乐观气泡保留(消息意图已在,错误条补失败事实)
         setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
       }
     },

@@ -37,26 +37,26 @@ export function setTierOn(rt: SessionRuntime, tier: string): boolean {
   const v = parseTier(tier);
   if (v === undefined) return false;
   rt.tier = v;
-  persistSelectionOn(rt, { tier: v }); // G14.2xx 选择即刻落 meta（与 model/effort 同口径——D82 批A 前 tier 无持久锚,重启回落缺省）
+  rt.persistSelection({ tier: v }); // G14.2xx 选择即刻落 meta（与 model/effort 同口径——D82 批A 前 tier 无持久锚,重启回落缺省）
   return true;
 }
 
 export function clearTierOn(rt: SessionRuntime): void {
   rt.tier = undefined;
-  persistSelectionOn(rt, { tier: undefined });
+  rt.persistSelection({ tier: undefined });
 }
 
 export function setEffortOn(rt: SessionRuntime, effort: string): boolean {
   const v = parseEffort(effort);
   if (v === undefined) return false;
   rt.effort = v;
-  persistSelectionOn(rt, { effort: v }); // G14.2xx 选择即刻落 meta(attach 回放,重启不回落缺省)
+  rt.persistSelection({ effort: v }); // G14.2xx 选择即刻落 meta(attach 回放,重启不回落缺省)
   return true;
 }
 
 export function clearEffortOn(rt: SessionRuntime): void {
   rt.effort = undefined;
-  persistSelectionOn(rt, { effort: undefined });
+  rt.persistSelection({ effort: undefined });
 }
 
 /** 运行中模型切换（G10-C1b）：switchTo 单点;unknown id 幂等 false 不动现状。切换 daemon 级生效。
@@ -72,7 +72,8 @@ export function setModelOn(rt: SessionRuntime, id: string | undefined): boolean 
   if (!sw.switchTo(id)) return false;
   const next = sw.currentId();
   if (next === prev) return true;
-  if (id !== undefined) persistSelectionOn(rt, { model: id });
+  // 切回缺省主模型也落 meta 摘键：否则重启 attach 按旧 meta.model 复活上一个选择
+  rt.persistSelection({ model: id });
   rt.pendingModelNotice = {
     from: rt.pendingModelNotice?.from ?? (prev ?? 'default model'),
     to: next ?? 'default model',
@@ -80,11 +81,12 @@ export function setModelOn(rt: SessionRuntime, id: string | undefined): boolean 
   return true;
 }
 
-/** G14.2xx 会话选择面持久化单点(model/effort/mode):即改即写 meta 旁车——公共持久化口径
- *  (CLAUDE.md §13),重启/重开 attach 时回放,不再回落装配缺省;journal 未附(无 id)跳过。
- *  调用面 = 宿主同名薄委托（setMode/setModel/tier/effort 族）+ 拆分件 session-approval
- *  landPlanDecisionOn 批准落档（D116 批2,D126 批C 本件迁入后两面共用）
- */
+/** G14.2xx 会话选择面持久化底写(model/effort/mode):即改即写 meta 旁车——公共持久化口径
+ *  (CLAUDE.md §13),重启/重开 attach 时回放,不再回落装配缺省。
+ *  调用面 = SessionRuntime.persistSelection（journal 未铸期间先暂存,建档即 flush）+
+ *  拆分件 session-approval landPlanDecisionOn 批准落档。本函数是裸写底层,新调用一律走
+ *  rt.persistSelection 以覆盖 standard 会话惰性建档前的选择暂存。 */
+
 export function persistSelectionOn(rt: SessionRuntime, patch: { model?: string; effort?: string; tier?: string; mode?: SessionMode }): void {
   const journalId = rt.journal?.currentId;
   if (journalId === undefined) return;

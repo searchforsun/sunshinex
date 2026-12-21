@@ -79,6 +79,10 @@ export interface TabServices {
   readonly bgTasks?: readonly import('../projection').BgTaskRow[];
   /** 手动刷新后台任务(GET /tasks → 整替 App bgTasks) */
   readonly onRefreshBgTasks?: () => Promise<void>;
+  /** 四面板(bg/subagent/memory/learned)定位信号消费回收:定位 effect 消费成功(nonce 消费制)
+   *  即调——App 侧清位,信号一次性;旧 focus 不再随行数据更新/页签重挂复燃
+   *  (「莫名高亮+滚动被拽回」根修配套)。可选(旧装配/测试桩缺省=不清位,nonce 闸仍生效) */
+  readonly onPanelFocusConsumed?: (kind: 'bg' | 'subagent' | 'memory' | 'learned') => void;
 }
 
 export interface TabRenderProps {
@@ -203,11 +207,15 @@ const fileTabOf = (p: TabRenderProps): ((path: string) => void) =>
 function AgentTabConnected(props: { p: TabRenderProps }): JSX.Element {
   const agentActivities = useAgentActivities();
   const { p } = props;
+  // 查卡键=聚卡键(activityKey=subagentTaskId,后台/dispatch 分派级唯一)优先,label 兜底
+  // (同步 fork/旧档按标签聚卡;id 档 miss 再回落标签卡——防 id 建档前开档空页)
+  const key = p.params.activityKey ?? p.params.label ?? '';
+  const acts = agentActivities[key] ?? (p.params.activityKey !== undefined ? agentActivities[p.params.label ?? ''] : undefined);
   return (
     <AgentTranscriptTab
       conn={p.conn}
       sessionId={p.sessionId}
-      activities={agentActivities[p.params.label ?? '']}
+      activities={acts}
       board={p.services.board}
       teams={p.services.teams}
       task={p.params.task}
@@ -218,7 +226,7 @@ function AgentTabConnected(props: { p: TabRenderProps }): JSX.Element {
       // read 行点击开文件标签/write ⇄ 开 diff/spawn 名开转录/create_agent_team_task 名定位任务板)
       onOpenFile={fileTabOf(p)}
       onOpenDiff={(callId, path) => p.openTab('diff', { callId, path })}
-      onOpenAgent={(label2, agentTitle, task2) => p.openTab('agent', { label: label2, agentTitle, task: task2 })}
+      onOpenAgent={(label2, agentTitle, task2, activityKey) => p.openTab('agent', { label: label2, agentTitle, task: task2, ...(activityKey !== undefined ? { activityKey } : {}) })}
       onOpenLeader={p.services.onOpenLeader}
       onOpenTask={p.services.onOpenTask}
     />
@@ -313,6 +321,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         teams={p.services.teams}
         members={[...p.services.team]}
         focus={p.services.taskFocus}
+        // 板成员=teammate,label 即身份——无 activityKey 位(后台分派 id 键仅 spawn/dispatch 链)
         onOpenAgent={(label, agentTitle, task, focusTaskId) => p.openTab('agent', { label, agentTitle, task, focusTaskId })}
         onStopTask={p.services.onStopTask}
         onRefresh={p.services.refreshBoard === undefined ? undefined : () => p.services.refreshBoard!(p.sessionId)}
@@ -325,8 +334,9 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     group: 'session',
     // G14.164 子智能体只读转录页:title=开档时定格的显示名(开档面传入;raw label 不上屏——页头 G14.202 去除)
     title: (params) => params.agentTitle ?? params.label ?? 'agent',
-    // by label 多实例:同 agent 重开=聚焦,异 agent 并存;被动入口(菜单不列)
-    resolveKey: (params) => params.label ?? '',
+    // by 聚卡键多实例(activityKey=后台分派唯一 id 优先,label 兜底):同分派重开=聚焦,
+    // 同 label 异分派(顺序重复派发)各开各档——「不同 id 相同 label 并进同一转录」根修
+    resolveKey: (params) => params.activityKey ?? params.label ?? '',
     singleton: false,
     // 4A-5:接线壳订阅 AgentActivitiesContext(activities 不再经 services 下发)
     render: (p) => <AgentTabConnected p={p} />,
@@ -345,6 +355,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         sessionId={p.sessionId}
         openTab={p.openTab}
         focus={p.bgFocus}
+        onFocusConsumed={() => p.services.onPanelFocusConsumed?.('bg')}
         rows={(p.services.bgTasks ?? []).filter((r) => r.kind === 'exec')}
         onRefresh={p.services.onRefreshBgTasks}
         refreshNonce={p.panelRefreshNonce}
@@ -376,7 +387,8 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
             })),
         ]}
         focus={p.subagentFocus}
-        openSubagent={(label, external) => p.openTab('agent', { label, agentTitle: label, ...(external !== undefined ? { extAgent: external } : {}) })}
+        onFocusConsumed={() => p.services.onPanelFocusConsumed?.('subagent')}
+        openSubagent={(label, external, activityKey) => p.openTab('agent', { label, agentTitle: label, ...(activityKey !== undefined ? { activityKey } : {}), ...(external !== undefined ? { extAgent: external } : {}) })}
         onRefresh={p.services.onRefreshBgTasks}
         refreshNonce={p.panelRefreshNonce}
       />
@@ -393,6 +405,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         conn={p.conn}
         root={p.root}
         focus={p.memoryFocus}
+        onFocusConsumed={() => p.services.onPanelFocusConsumed?.('memory')}
         refreshNonce={p.panelRefreshNonce}
         catalogNonce={(p.catalogTick?.memory ?? 0) > 0 ? p.catalogTick!.memory : undefined}
       />
@@ -409,6 +422,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         conn={p.conn}
         root={p.root}
         focus={p.learnedFocus}
+        onFocusConsumed={() => p.services.onPanelFocusConsumed?.('learned')}
         refreshNonce={p.panelRefreshNonce}
         catalogNonce={(p.catalogTick?.learned ?? 0) > 0 ? p.catalogTick!.learned : undefined}
       />
@@ -568,14 +582,14 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
 /** 辅助对话草稿页(首条发送才 fork):表层=主对话同款 ComposerCard+原提示语,
    底层=发送时才升级(fork 主对话整档→挂真 Chat→首条自动提交)。busy 防重入;失败落
    composer 行内错误条保草稿 */
-function SideChatDraft({ uid, sessionId, insert, insertContent, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; sessionId: string; insert?: string; insertContent?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string, selection?: { model?: string; effort?: string }) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
+function SideChatDraft({ uid, sessionId, insert, insertContent, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; sessionId: string; insert?: string; insertContent?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
   // 「辅助会话完全复制主对话输入框的能力」:交互面移交 SideChatComposer
   // (芯片高亮/五面守卫/@ / 命令、$# 三面板/insert-ref 片段通道;文本展开在组件内完成后回调);
   // 空态居中「辅助会话」标题+说明行。pills 复用主会话 sessionModel 数据面(模型清单/强度),
   // 草稿态只改本地选择,fork 时随首条落到新 side 会话(升级后真 Chat 自带全量 pills)
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const send = (v: string, selection?: { model?: string; effort?: string }): void => {
+  const send = (v: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }): void => {
     if (busy || v.trim() === '') return;
     setBusy(true);
     setErr('');

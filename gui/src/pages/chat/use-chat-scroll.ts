@@ -26,19 +26,35 @@ export function syncOverflowAnchor(el: HTMLElement, stick: boolean): void {
   if (el.style.overflowAnchor !== want) el.style.overflowAnchor = want;
 }
 
-/** 视口顶内容锚(虚拟窗口块包装 data-unit-key):块 key + 块顶相对视口偏移(负值);
- *  无块包装(jsdom 回退/降级面)回 undefined——存档退化为只记距底(D62 批K 自 Chat.tsx 平迁) */
-export function chatAnchorOf(el: HTMLElement): { key: string; off: number } | undefined {
+/** 视口顶内容锚(DOM 实测,与高度模型无关;虚拟窗口块包装 .chat-unit[data-unit-key]):首个底边
+ *  越过视口顶的已挂块 → 块 key + 块顶相对视口偏移(未取整——回钉量与记锚同一口径量,亚像素不丢)。
+ *  无块包装(jsdom 回退/降级面)回 undefined */
+export function unitAnchorAtTop(el: HTMLElement): { key: string; off: number } | undefined {
   const cTop = el.getBoundingClientRect().top;
   for (const child of el.children) {
     if (!(child instanceof HTMLElement) || !child.classList.contains('chat-unit')) continue;
     const r = child.getBoundingClientRect();
     if (r.bottom > cTop) {
       const key = child.dataset.unitKey ?? '';
-      return key === '' ? undefined : { key, off: Math.round((r.top - cTop) / zoomScale()) };
+      return key === '' ? undefined : { key, off: (r.top - cTop) / zoomScale() };
     }
   }
   return undefined;
+}
+
+/** 存档口径锚(取整落 localStorage;负值=块顶在视口顶之上):视口顶内容锚的派生——存档退化为只记
+ *  距底时回 undefined(D62 批K 自 Chat.tsx 平迁) */
+export function chatAnchorOf(el: HTMLElement): { key: string; off: number } | undefined {
+  const a = unitAnchorAtTop(el);
+  return a === undefined ? undefined : { key: a.key, off: Math.round(a.off) };
+}
+
+/** 锚块回钉量(阅读位校正单点):锚块当前盒位移 − 记锚时偏移 = 视口顶内容自记锚以来被真实挪了多少
+ *  (挂载/卸载换 spacer、上方块长高、块间 flex gap 都在其中;模型估算校正不产生 DOM 位移,自然为 0)。
+ *  |量|≤1 视为未位移(回 0) */
+export function anchorDelta(el: HTMLElement, node: HTMLElement, anchor: { key: string; off: number }): number {
+  const d = (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale() - anchor.off;
+  return Math.abs(d) > 1 ? d : 0;
 }
 
 /** 滚动跟随/存档恢复/mermaid 补归底/dock 高度实测四 effects(D32 第六批批F-5 自 Chat.tsx 平移,

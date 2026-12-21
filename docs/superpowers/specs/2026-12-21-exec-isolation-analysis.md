@@ -47,7 +47,7 @@
 |---|---|---|
 | 权限档 | `read-only / acceptEdits / full-access` 三档（modes.ts:9） | guard 只读闸门/写分支 |
 | 规则引擎 | PolicyEngine 三态 deny → ask → allow，不匹配缺省 ask（policy.ts:24）；Bash 以命令文本为 specifier（guard.ts:270），支持 `Bash(glob)` 规则与会话级 always 登记（guard.ts:262） | settings permissions |
-| 命令硬底线 | 破坏性命令黑名单 `dd/fdisk/shutdown/reboot/poweroff/halt` + `curl|sh` 下载执行管道（modes.ts:27-30）；规则不可豁免、full-access 不豁免（guard.ts:55） | safety floor |
+| 命令硬底线 | 破坏性命令黑名单 `dd/fdisk/shutdown/reboot/poweroff/halt` + `curl|sh` 下载执行管道（modes.ts:27-30）；自进程/浏览器击杀底线（2026-12-21 用户报障追加：按 PID 杀自身/父进程、按映像名杀自身运行时或浏览器整族即拒——桌面端应用=浏览器=daemon 宿主同进程，命令面杀宿主=应用重启连坐；`BROWSER_PROCESS_IMAGES`，guard.test.ts 锚）；规则不可豁免、full-access 不豁免（guard.ts:55） | safety floor |
 | 路径判界 | realpath 归一防符号链接逃逸（字面∪real 双查）；settings.json/.git/记忆窄口/技能窄口/`~/.sunshinex` 写白名单/worktree 主根拒写/数据目录只读（chain.ts:246 `resolveSafe`） | spec 5.1 判定序 |
 | 审批升级 | ask 经 `guard.resolveAsk`（guard.ts:214）；asker 缺失宁停不误；`always` 登记会话放行 | spec 5.1 |
 | 出口脱敏 | 凭据模式集替换 `***`（chain.ts:67, maskText） | spec 2.3 |

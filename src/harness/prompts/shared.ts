@@ -5,6 +5,7 @@
  * 动态源（日期等）由消费点在调用时注入，模板本体零时变字段。
  */
 import type { OutputStyle, SessionKind } from '../../types';
+import { WAKE_MAX_CHAIN_DEFAULT, wakeMaxChainEnv } from '../../config/termination-config';
 
 /** 模板占位符填充：{{KEY}} → vars.KEY；未声明键原样保留（畸形占位符显式可见，不静默吞） */
 export function render(template: string, vars: Record<string, string>): string {
@@ -165,11 +166,13 @@ const SUNX_TURN_LINE =
 export const SUNX_WAKE_LINE =
   'task-notification notices are system notices, not user messages; continue the work that was waiting on that result.';
 
-/** 连续自动唤醒上限告知（防打转，spec：触顶后用户消息是唯一再启动源）。数值 `~10` 与
- *  session/wake.ts WAKE_MAX_CHAIN_DEFAULT（控制器 maxChain 缺省）同值——harness→session 值导入
- *  违 Q 类反向边、wake.ts 浏览器叶值导入恒零，双禁下不可单点化；同值由测试锚跨层断言（B-P1 批二裁定修订） */
-export const SUNX_LOOP_LINE =
-  'Chain at most ~10 auto-wakes without a user message; when nothing new is actionable, reply briefly and end the turn.';
+/** 连续自动唤醒上限告知（防打转，spec：触顶后用户消息是唯一再启动源）。数值=入参格式化
+ *  （纯函数，env 解析归 sunxCharterLines 单点）——缺省 10 与 session/wake.ts 控制器 maxChain
+ *  缺省同值（harness→session 值导入违 Q 类反向边、wake.ts 浏览器叶值导入恒零，双禁下不可
+ *  单点化；同值由测试锚跨层断言）。配置面=SUNSHINEX_MAX_WAKE_CHAIN（语义键 maxWakeChain） */
+export function sunxLoopLine(maxChain: number): string {
+  return `Chain at most ~${maxChain} auto-wakes without a user message; when nothing new is actionable, reply briefly and end the turn.`;
+}
 
 /** worker 覆写尾行：fork chain 通道的
  *  稳定段与 Sunx 逐字节同面（§17.2 前缀缓存裁定），身份行/编排章程随行——但子代工具面剔除
@@ -182,13 +185,17 @@ export const SUNX_WORKER_TAIL =
 
 /** 编排章程行组（stableSegmentOf 尾随追加槽位；身份行不在组内——它走槽位替换）。
  *  B-P1 批二（spec §5.1）：分解上限 / 问询指引两行迁出章程 → `sunx-strategy` 会话冻结槽内置默认
- *  （prompts/registry 单点引自 DEFAULT_SUNX_STRATEGY）——策略教条归可覆写槽位，章程只留物理机制 */
-export const SUNX_CHARTER_LINES: readonly string[] = [
-  SUNX_BRIEF_LINE,
-  SUNX_TURN_LINE,
-  SUNX_WAKE_LINE,
-  SUNX_LOOP_LINE,
-];
+ *  （prompts/registry 单点引自 DEFAULT_SUNX_STRATEGY）——策略教条归可覆写槽位，章程只留物理机制。
+ *  函数形态（非模块常量）：唤醒上限行随 SUNSHINEX_MAX_WAKE_CHAIN 解析——装配期求值=会话级常量
+ *  （§10 稳定段字节冻结：env 运行期不变，settings 改动「新建会话起」） */
+export function sunxCharterLines(): readonly string[] {
+  return [
+    SUNX_BRIEF_LINE,
+    SUNX_TURN_LINE,
+    SUNX_WAKE_LINE,
+    sunxLoopLine(wakeMaxChainEnv() ?? WAKE_MAX_CHAIN_DEFAULT),
+  ];
+}
 
 /** sunx-strategy 槽内置默认（spec §2 registry 单点回填源；registry 单点引自本文件）：分解上限指引
  *  + 问询（HITL）指引合并策略段——原章程双行句文逐字保留，合并为连贯策略段（批二 T4 拆分锚） */
@@ -204,7 +211,7 @@ export const DEFAULT_SUNX_STRATEGY = [
  *  前缀重写点，其余相邻帧「逐字节前缀稳定」不变量维持）。Reactor.stableSegment 与 Harness.stableSegment
  *  同一单点——禁第二处拼装（/context 构成观测消费）。
  *  kind 分叉（设计 §17.1 系统总章程层）：'sunx' = 身份槽单点替换
- *  （SUNX_IDENTITY_LINE）+ 编排章程行组尾随追加（SUNX_CHARTER_LINES，固定槽位）；其余形态恒走既有
+ *  （SUNX_IDENTITY_LINE）+ 编排章程行组尾随追加（sunxCharterLines()，固定槽位）；其余形态恒走既有
  *  数组原样——输出与分支引入前逐字节相同（回归锚：prompts/sunx-charter.test.ts golden 字面量）。 */
 export function stableSegmentOf(opts: {
   /** 输出样式分叉（交互面级 run 常量）：命中面 = 面专用行整行替代 MARKDOWN_LINE 槽位（零双份）；缺省 = 通用约定原文 */
@@ -257,7 +264,7 @@ export function stableSegmentOf(opts: {
     FILE_PATH_LINE,
     IMAGE_PLACEMENT_LINE,
     ENTITY_REF_LINE,
-    ...(sunx ? SUNX_CHARTER_LINES : []),
+    ...(sunx ? sunxCharterLines() : []),
     ...(opts.sunxWorkerTail ? [SUNX_WORKER_TAIL] : []),
   ].join('\n');
 }

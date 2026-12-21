@@ -45,6 +45,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
   openSunxInstance: (t: { journalId?: string; sessionId?: string; root: string }) => void;
   bgFocus: { id: string; nonce: number } | undefined;
   subagentFocus: { id: string; nonce: number } | undefined;
+  consumePanelFocus: (kind: 'bg' | 'subagent' | 'memory' | 'learned') => void;
   openTaskFocus: (ref: string) => void;
   setMenuDir: (v: { root: string; sessionId: string; locate?: string } | null) => void;
 } {
@@ -192,6 +193,14 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
     openTabInSession('subagents');
     if (id !== '') setSubagentFocus({ id, nonce: Date.now() });
   }, [openTabInSession]);
+  /** 定位信号消费回收(「莫名高亮+滚动被拽回」根修配套):四面板(bg/subagent/memory/learned)
+   *  定位 effect 消费成功即调——App 侧清位,信号一次性;旧 focus 不再随行数据更新/页签重挂复燃 */
+  const consumePanelFocus = useCallback((kind: 'bg' | 'subagent' | 'memory' | 'learned'): void => {
+    if (kind === 'bg') setBgFocus(undefined);
+    else if (kind === 'subagent') setSubagentFocus(undefined);
+    else if (kind === 'memory') setMemoryFocus(undefined);
+    else setLearnedFocus(undefined);
+  }, []);
   /** 工具行定位:开任务板页签 + focus。`bg:` 前缀=后台任务账本行(task_wait);
    *  `team:` 前缀=队卡定位；`member:` 前缀=队卡成员行定位（「$ 打开智能体团队
    *  要高亮显示蓝色」）；其余=板任务行高亮(create_agent_team_task/agent_team_task_wait 等) */
@@ -213,6 +222,6 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
   return {
     memoryFocus, openMemoryTab, learnedFocus, openLearnedTab, menuDir,
     openProjectDirectory, openDirectoryPath, openFileTab, openFileFromTree, openSunxInstance,
-    bgFocus, openTaskFocus, subagentFocus, setMenuDir,
+    bgFocus, openTaskFocus, subagentFocus, consumePanelFocus, setMenuDir,
   };
 }

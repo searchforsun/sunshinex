@@ -85,9 +85,9 @@ export function useWelcomeWorkspaces(
         setRows(withDefault);
         setPicked((p) => {
           if (p === '') return anchorRow?.root ?? 'default';
-          // 「欢迎页选择持久化」:持久化项目已注销(注册表无此根)→ 回默认,
-          // 不把失效路径留在选择条上(gitBranches 对失效根仍可答,项目下拉却选不中,成幽灵选择)
-          if (p !== 'default' && !usable.some((r) => r.root === p)) return anchorRow?.root ?? 'default';
+          // 「欢迎页选择持久化」:持久化项目仍在注册表或历史目录 → 保留;两者皆无(目录已删/已注销)
+          // 才回默认,不把失效路径留在选择条上(gitBranches 对失效根仍可答,项目下拉却选不中,成幽灵选择)
+          if (p !== 'default' && !usable.some((r) => r.root === p) && !readRecentDirs().includes(p)) return anchorRow?.root ?? 'default';
           return p;
         });
       },
@@ -107,10 +107,8 @@ export function useWelcomeWorkspaces(
       setPicked(presetRoot);
       refreshRows();
     } else if (presetSeq !== undefined && presetSeq > 0) {
-      // 显式新对话:持久选择清档+选默认锚(行表已在场用现值,否则 refreshRows 回填后由守卫落锚)
-      try { localStorage.setItem('sx-welcome:project', ''); } catch { /* 隐私模式忽略 */ }
-      const anchor = rows.find(isDefaultWorkspaceRow);
-      setPicked(anchor?.root ?? 'default');
+      // 「新对话」等无项目预选入口：保留上次选择的工作区（欢迎页项目持久化），仅静默回源
+      // 校验旧路径是否仍有效——不再清档回默认（2026-12-21 用户裁定）
       refreshRows();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

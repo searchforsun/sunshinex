@@ -177,26 +177,86 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
   return picks;
 }
 
+/** 临时分配的子智能体运行实例（sync spawn=转录派生 key；async=后台账本 id；externalAgent=外置产品图标键） */
+export interface SubagentRun {
+  readonly key: string;
+  readonly label: string;
+  readonly status?: string;
+  readonly ts?: number;
+  readonly externalAgent?: string;
+}
+
+/** 子智能体运行态本地化单点（+ / @ 两面板同词） */
+export function subagentStatusLabel(status: string | undefined): string {
+  if (status === 'running' || status === 'pending') return t('running', '运行中');
+  if (status === 'failed') return t('failed', '失败');
+  if (status === 'stopped') return t('stopped', '已停止');
+  return t('done', '已完成');
+}
+
+/** 运行实例清单单点（右栏子智能体页签 / + 面板 / @ 面板同源）：
+ *  同步 spawn（转录派生：key=entry key,name=label）与后台账本 spawn 行（key=task id,title 优先）
+ *  合并去重，按时间倒序（最新在上）。externalAgent 显式带入，供外置智能体产品图标路由。 */
+export function subagentRunsOf(
+  bgTasks: readonly BgTaskRow[] | null | undefined,
+  syncRows?: ReadonlyArray<{ key: string; name: string; status?: string; ts?: number; externalAgent?: string }>,
+): SubagentRun[] {
+  const out: SubagentRun[] = [];
+  const seen = new Set<string>();
+  for (const r of syncRows ?? []) {
+    if (r.key === '' || r.name === '' || seen.has(r.key)) continue;
+    seen.add(r.key);
+    out.push({
+      key: r.key,
+      label: r.name,
+      ...(r.status !== undefined ? { status: r.status } : {}),
+      ...(r.ts !== undefined ? { ts: r.ts } : {}),
+      ...(r.externalAgent !== undefined && r.externalAgent !== '' ? { externalAgent: r.externalAgent } : {}),
+    });
+  }
+  for (const r of bgTasks ?? []) {
+    if (r.kind !== 'subagent' || r.id === '' || seen.has(r.id)) continue;
+    seen.add(r.id);
+    const label = r.title !== undefined && r.title !== '' ? r.title : r.label;
+    out.push({
+      key: r.id,
+      label,
+      ...(r.status !== undefined ? { status: r.status } : {}),
+      ...(r.startedAt !== undefined ? { ts: r.startedAt } : {}),
+      ...(r.externalAgent !== undefined && r.externalAgent !== '' ? { externalAgent: r.externalAgent } : {}),
+    });
+  }
+  return out.sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
+}
+
 /** @ 面板实体候选桶排单点（Chat 与辅助对话草稿同源,G1 收敛——此前 19 行六桶装配两处逐字双写）:
- *  按组序桶排（项目→远程项目→SUNX[含群聊]→通道→后台命令→团队任务）,桶内保持最近活动序——
- *  分组断行连续,不因域交错拆成多段。子智能体不入桶（$ 承载） */
+ *  按组序桶排（项目→远程项目→SUNX[含群聊]→通道→临时分配子智能体→后台命令→团队任务）,桶内保持最近活动序——
+ *  分组断行连续,不因域交错拆成多段。子智能体定义仍由 $ 承载，临时分配实例入 @ 上下文候选 */
 export function atEntitiesOf(
   sessionPicks: readonly SessionPickItem[] | null,
   bgTasks: readonly BgTaskRow[] | null | undefined,
   board: TaskBoardState | null | undefined,
+  subagentRuns: readonly SubagentRun[] = subagentRunsOf(bgTasks),
 ): { ref: EntityRef; label: string; sub?: string }[] {
-  const rows: { ref: EntityRef; label: string; sub?: string }[][] = [[], [], [], [], [], []];
+  const rows: { ref: EntityRef; label: string; sub?: string }[][] = [[], [], [], [], [], [], []];
   const bucketOf = (k: EntityRef['kind']): number =>
-    k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : k === 'bg' ? 4 : 5;
+    k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : 0;
   for (const it of sessionPicks ?? []) {
     rows[bucketOf(it.ref.kind)].push({ ref: it.ref, label: it.ref.label, ...(it.source !== '' ? { sub: it.source } : {}) });
   }
+  for (const r of subagentRuns) {
+    rows[4].push({
+      ref: { kind: 'subagent', id: r.key, label: r.label, ...(r.externalAgent !== undefined && r.externalAgent !== '' ? { externalAgent: r.externalAgent } : {}) },
+      label: r.label,
+      sub: subagentStatusLabel(r.status),
+    });
+  }
   for (const r of bgTasks ?? []) {
     if (r.kind === 'subagent') continue;
-    rows[4].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
+    rows[5].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
   }
   for (const t of Object.values(board?.tasks ?? {})) {
-    rows[5].push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
+    rows[6].push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
   }
   return rows.flat();
 }

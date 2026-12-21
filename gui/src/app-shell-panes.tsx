@@ -145,7 +145,7 @@ export interface AppShellPanesProps {
   openFileTab: AppLinksReturn['openFileTab'];
   openDiffTab: (callId: string, path: string) => void;
   openTurndiffTab: (run: number, path: string) => void;
-  openAgentTab: (label: string, agentTitle?: string, task?: string, focusTaskId?: string) => void;
+  openAgentTab: (label: string, agentTitle?: string, task?: string, focusTaskId?: string, activityKey?: string) => void;
   openWebTab: (url: string) => void;
   runInTerminalStable: (command: string) => void;
   openTaskFocus: AppLinksReturn['openTaskFocus'];

@@ -77,8 +77,8 @@ function execPurposeOf(e: ChatEntry): string | undefined {
 
 /** 后台回执 → 任务 id 单点（D97 收敛：started/moved 正则原文件内 4 处且备选分支集已漂移）：
  *  回执恒裸 id 起头（根治后新形；统一 id 后旧形历史档 fallback 退役）。
- *  未命中 undefined */
-function backgroundTaskIdOf(receipt: string): string | undefined {
+ *  未命中 undefined。导出单点：spawn 行链接/等待行开转录档按回执 id 寻址（activityKey） */
+export function backgroundTaskIdOf(receipt: string): string | undefined {
   const hit =
     /^(\S+) started in background/.exec(receipt) ??
     /^(?!command )(\S+) moved to background/.exec(receipt);
@@ -95,7 +95,7 @@ function spawnNameOf(input: { label?: unknown } | undefined): string {
  *  后台命令必须命名,办公模式等待行因此可显任务名;无名 exec 仍不显,以免露命令原文)。
  *  kind 双值显式(「区分等待后台命令/等待子智能体」):spawn 腿落 'subagent',
  *  exec 腿落 'exec';undefined=未入映射(转录无出处,类型不可辨) */
-type WaitTaskRef = { name: string; prompt?: string; kind?: 'exec' | 'subagent' };
+type WaitTaskRef = { name: string; prompt?: string; kind?: 'exec' | 'subagent'; id?: string };
 
 export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string) => WaitTaskRef | undefined {
   const m = new Map<string, WaitTaskRef>();
@@ -104,7 +104,8 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
     const name = execPurposeOf(e);
     if (name === undefined) continue;
     const taskId = backgroundTaskIdOf(e.result?.text ?? e.result?.full ?? '');
-    if (taskId !== undefined) m.set(taskId, { name, kind: 'exec' });
+    if (taskId === undefined) continue;
+    m.set(taskId, { name, kind: 'exec', id: taskId });
   }
   for (const e of entries) {
     if (e.kind !== 'tool' || e.name !== 'spawn') continue;
@@ -112,7 +113,7 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
     const name = spawnNameOf(input);
     const taskId = backgroundTaskIdOf(e.result?.text ?? e.result?.full ?? '');
     if (name === '' || taskId === undefined) continue;
-    m.set(taskId, { name, kind: 'subagent', ...(typeof input.prompt === 'string' ? { prompt: input.prompt } : {}) });
+    m.set(taskId, { name, kind: 'subagent', id: taskId, ...(typeof input.prompt === 'string' ? { prompt: input.prompt } : {}) });
   }
   // dispatch_task 腿(「分派任务跳子智能体页/唤醒也是子智能体唤醒」):
   // dispatch=分派一次性子智能体(harness spawnBackground 单源 subagent.ts:536 kind:'subagent',
@@ -130,6 +131,7 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
     m.set(taskId, {
       name,
       kind: 'subagent',
+      id: taskId,
       ...(typeof input.spec === 'string' && input.spec !== '' ? { prompt: input.spec } : {}),
     });
   }

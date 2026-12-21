@@ -453,6 +453,29 @@ export function appendUserMessage(s: ChatState, text: string, ts?: number, image
   return applyChatEvent(s, { type: 'user', text, ts: ts ?? Date.now(), ...imgs });
 }
 
+/** 撤一条本地乐观回显（按文本匹配**最后一条** user 条目）。「立即发送」点击即落乐观气泡,
+ *  两路收口消费:①转圈期队列被暂停→消息重回队列,气泡留着即假发送;②submit 回执 compacting=true
+ *  →气泡让位压缩提示（daemon 压缩完成后广播 user 帧落气泡,与 submitText 同一裁定）。
+ *  机制同 use-session-events 的 dropOptimisticEchoDuplicate（entries+k.entries 对位 seq 摘除）;
+ *  无匹配原样返回（幂等——权威 user 帧已抢先落位时撤空操作无害） */
+export function removeLastUserMessage(s: ChatState, text: string): ChatState {
+  const needle = text.trim();
+  let dropIdx = -1;
+  for (let i = s.entries.length - 1; i >= 0; i -= 1) {
+    const en = s.entries[i];
+    if (en !== undefined && en.kind === 'user' && en.md.trim() === needle) {
+      dropIdx = i;
+      break;
+    }
+  }
+  if (dropIdx < 0) return s;
+  const dropped = s.entries[dropIdx];
+  const dropSeq = dropped !== undefined ? Number(dropped.key.slice(1)) : NaN;
+  const kEntries = Number.isFinite(dropSeq) ? s.k.entries.filter((ke) => ke.seq !== dropSeq) : s.k.entries;
+  const entries = s.entries.filter((_, i) => i !== dropIdx);
+  return { ...s, k: { ...s.k, entries: kEntries }, entries, structureVersion: s.structureVersion + 1 };
+}
+
 /** onResync 基线：snapshot.messages（内核条目）直 seed——转录投影零推导;计数器自 run meta 求和
  *  （G14.18:回放会话累计不从零起）。流式游标(P4 归位):快照携带内核 openRun/openSeg 直用——
  *  客户端从条目反推的派生块退役(推断只能近似「末 run+尾随部分段」,内核游标是精确权威);

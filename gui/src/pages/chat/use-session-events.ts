@@ -103,9 +103,9 @@ export function useSessionEvents(deps: {
   /** 队列暂停态播种（「中断同时暂停队列」）：快照 queuePaused 回填;
    *  可缺省（side-chat 等无暂停面板的调用方零破坏） */
   setQueuePaused?: Dispatch<SetStateAction<boolean>>;
-  /** 生成期写入进度(tool-args 帧投影):write/edit 在途行数流区进度行;可缺省
-   *  (side-chat 等旁路面零破坏)——tool-call(write/edit 出牌)/model-end/done/error 即清 */
-  setToolProgress?: Dispatch<SetStateAction<ToolProgress | null>>;
+  /** 生成期写入进度(tool-args 帧投影):write/edit 在途行数流区进度行(按调用逐条,数组);
+   *  可缺省(side-chat 等旁路面零破坏)——tool-call(write/edit 出牌)/model-end/done/error 即清 */
+  setToolProgress?: Dispatch<SetStateAction<ToolProgress[] | null>>;
   /** 会话 pill(snapshot 回显面) */
   setSessMode: Dispatch<SetStateAction<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>>;
   setSessEffort: Dispatch<SetStateAction<string | undefined>>;
@@ -604,15 +604,28 @@ export function useSessionEvents(deps: {
           const lines = typeof e.payload?.lines === 'number' ? e.payload.lines : -1;
           if (tool !== '' && lines >= 0) {
             const path = typeof e.payload?.path === 'string' ? e.payload.path : undefined;
-            setToolProgress?.({ tool, ...(path !== undefined && path !== '' ? { path } : {}), lines });
+            // 按调用逐条出(2026-12-21 用户裁定「立即弹出来 n 行正在编辑,后台发什么就显示什么」):
+            // 每个块 index 一行,首帧=行出生(逐条弹),后续帧原地更新(+N 随在途块递增,铁律 10)
+            const index = typeof e.payload?.index === 'number' ? e.payload.index : -1;
+            if (index >= 0) {
+              setToolProgress?.((prev) => {
+                const list = prev ?? [];
+                const at = list.findIndex((p) => p.index === index);
+                const item: ToolProgress = { tool, ...(path !== undefined && path !== '' ? { path } : {}), lines, index };
+                if (at < 0) return [...list, item];
+                const next = list.slice();
+                next[at] = item;
+                return next;
+              });
+            }
           }
         }
         if (e.type === 'model-end') setToolProgress?.(null); // 轮收束无出牌:进度行随清(防陈旧残行)
         // 终态帧立即冲刷(先按序落账排队帧,再投终态),其余帧按 STREAM_BATCH_MS 合批——见 streamQueueRef 注
         if (e.type === 'done' || e.type === 'error') {
-          flushStream();
-          progressClearPendingRef.current = false;
-          setToolProgress?.(null); // run 收束:进度行终清(与 model-end 双保险)
+    flushStream();
+    progressClearPendingRef.current = false;
+    setToolProgress?.(null); // run 收束:进度行终清(与 model-end 双保险)
           startTransition(() => setChat((c) => applyChatEvent(c, e)));
           scheduleTailAudit(); // 轮收束对账:帧洞自愈(见 tailAuditTimerRef 注——丢结构帧的错序不再留到手动重进)
           return;

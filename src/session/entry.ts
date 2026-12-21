@@ -523,9 +523,11 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
           const cur = sealed.entries[li]!;
           return { ...sealed, entries: replaceAt(sealed.entries, li, fill(cur, cur.name ?? PLACEHOLDER)) };
         }
-        // result 先到:占位条即刻入列(callId 留账,等 call 回填 name)——有 result 即终态,无 status
-        const next = appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', callId, result, ...(hasImgs ? { images: imgs } : {}) });
-        return { ...next, pending: [...next.pending, { seq: next.nextSeq - 1, callId, name: PLACEHOLDER }] };
+        // result 先到:占位条即刻入列(callId 留账,等 call 回填 name/input)——有 result 即终态,无 status;
+        // 动词取载荷 tool(拒绝/坏参调用零 call 帧,载荷名即行的唯一动词源;迟到 call 回填同名校验一致)
+        const verb = typeof e.payload?.tool === 'string' && e.payload.tool !== '' ? e.payload.tool : PLACEHOLDER;
+        const next = appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', callId, name: verb, result, ...(hasImgs ? { images: imgs } : {}) });
+        return { ...next, pending: [...next.pending, { seq: next.nextSeq - 1, callId, name: verb }] };
       }
       // 无 callId:FIFO 兜底配最老的无 callId 未配对条(pendingCalls 同口径)
       const consumed = consumePending(sealed, (p) => p.callId === undefined, fill);

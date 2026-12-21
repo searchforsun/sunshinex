@@ -46,7 +46,7 @@ export const pickAnswered = (p: AskPick | undefined): boolean => p !== undefined
 /** G4 问询卡(G14.91 受控化):选项卡片化(整卡可点,选中 accent 边+勾图标);Other=默认自由输入卡
  *  (✎+输入框合二为一,customIndex 占位项不再单列——底层 custom 答案恒可发);提交区在 dock 底部统一承载。
  *  G14.93 隐现内部化:溢出检测在卡内选项区——mask 只渐隐选项内容,外框恒完整 */
-export function AskCard({ req, pick, onPick, onOpenAgent, headRight, hideSource }: { req: GuiAskReq; pick: AskPick; onPick: (patch: Partial<AskPick>) => void; onOpenAgent?: (label: string, agentTitle: string, task?: string) => void; /** 问题行右侧槽（普通会话多题 ‹1/N› 放这） */ headRight?: ReactNode; /** 来源行上移后隐藏卡内原「来自子智能体」行（调用面自渲染在问题行上方） */ hideSource?: boolean }): JSX.Element {
+export function AskCard({ req, pick, onPick, onOpenAgent, headRight, hideSource }: { req: GuiAskReq; pick: AskPick; onPick: (patch: Partial<AskPick>) => void; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; /** 问题行右侧槽（普通会话多题 ‹1/N› 放这） */ headRight?: ReactNode; /** 来源行上移后隐藏卡内原「来自子智能体」行（调用面自渲染在问题行上方） */ hideSource?: boolean }): JSX.Element {
   const multiple = req.multiple === true;
   const selected = pick.labels;
   const [customFocused, setCustomFocused] = useState(false);

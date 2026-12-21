@@ -50,7 +50,7 @@ interface AgentTranscriptTabProps {
   readonly onInsertMain?: (text: string) => void;
   readonly onSideAsk?: (text: string) => void;
   readonly onOpenDiff?: (callId: string, p: string) => void;
-  readonly onOpenAgent?: (label: string, agentTitle: string, task?: string) => void;
+  readonly onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void;
   /** leader 链接点击→主对话定位(「定位到主对话对应发送位置,不打开页签」):
    *  toLeader=本成员发给 leader 的消息(主对话里该成员的消息气泡);fromLeader=leader 发来的消息
    *  (主对话里 leader 发出它的发送团队消息工具行) */

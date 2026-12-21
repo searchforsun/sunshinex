@@ -7,6 +7,7 @@ import { FileIcon } from '../../file-icon';
 import { ImageLightbox } from '../../ImageLightbox';
 import type { DiffResp } from '../../connection';
 import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { backgroundTaskIdOf } from './use-chat-derived';
 import { zhToolName } from '../../tool-names';
 import { stripAnsi } from '../../highlight';
 import { ReadImageBody } from './tool-entry-media';
@@ -51,8 +52,9 @@ export const ToolEntryView = memo(function ToolEntryView({
   callId?: string;
   onOpenFile?: (path: string) => void;
   onOpenDiff?: (callId: string, path: string) => void;
-  /** G14.171 spawn 行子智能体名=蓝色链接,点开对应 agent 只读标签页(App 注入 openTabInSession) */
-  onOpenAgent?: (label: string, agentTitle: string, task?: string) => void;
+  /** G14.171 spawn 行子智能体名=蓝色链接,点开对应 agent 只读标签页(App 注入 openTabInSession)。
+   *  activityKey=后台分派唯一 id(回执 taskId=wire subagentTaskId)——同 label 异分派各开各档 */
+  onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void;
   /** 任务名/队名链接:`bg:` 前缀=后台任务账本行;`team:` 前缀开指定队卡;其余开板高亮(App openTaskFocus) */
   onOpenTask?: (taskRef: string) => void;
   /** 成员转录面:发给 leader 的消息行点击 leader → 主对话定位该消息气泡(缺省=开队卡) */
@@ -124,6 +126,10 @@ export const ToolEntryView = memo(function ToolEntryView({
   /** G14.171 spawn 子智能体名(label 必传,无 agent_id 回退)——运行态文案与折叠行链接共用 */
   const spawnAgentName =
     toolName === 'spawn' && typeof input.label === 'string' && input.label !== '' ? input.label : '';
+  /** 后台 spawn/dispatch 分派 id(回执 `<id> started in background/moved to background` 单点解析)
+   *  ——折叠行链接第 4 参开档按分派级唯一键寻址(同 label 异分派各开各档);同步 spawn 无回执 id=undefined */
+  const spawnActivityKey =
+    toolName === 'spawn' || toolName === 'dispatch_task' ? backgroundTaskIdOf(resultText) : undefined;
   /** create_agent_teammate 成员名(name 必填)——与 spawn 同款:运行态文案+折叠行蓝色链接 */
   const teammateName =
     toolName === 'create_agent_teammate' && typeof input.name === 'string' && input.name !== '' ? input.name : '';
@@ -284,7 +290,7 @@ export const ToolEntryView = memo(function ToolEntryView({
               className="tool-file-base tool-agent-link"
               onClick={(e) => {
                 e.stopPropagation();
-                onOpenAgent(spawnAgentName, spawnAgentName, typeof input.prompt === 'string' ? input.prompt : undefined);
+                onOpenAgent(spawnAgentName, spawnAgentName, typeof input.prompt === 'string' ? input.prompt : undefined, spawnActivityKey);
               }}
             >
               {' '}{spawnAgentName}
@@ -513,7 +519,7 @@ export const ToolEntryView = memo(function ToolEntryView({
               e.stopPropagation(); // 不触发行展开
               // 任务说明禁止截断——开签 task 兜底仍传全量 prompt(与 harness
               // 现发的 taskBand 双通道;截断即「任务说明被拦腰砍」)
-              onOpenAgent(spawnAgentName, spawnAgentName, typeof input.prompt === 'string' ? input.prompt : undefined);
+              onOpenAgent(spawnAgentName, spawnAgentName, typeof input.prompt === 'string' ? input.prompt : undefined, spawnActivityKey);
             }}
           >
             {' '}{spawnAgentName}
@@ -612,7 +618,8 @@ export const ToolEntryView = memo(function ToolEntryView({
                 className="tool-file-base tool-agent-link tool-link-chip"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onOpenAgent(a.name, a.name, a.prompt);
+                  // a.id=账本 taskId(=wire subagentTaskId):转录档按分派级唯一键寻址
+                  onOpenAgent(a.name, a.name, a.prompt, a.kind === 'subagent' ? a.id : undefined);
                 }}
               >
                 {a.name}

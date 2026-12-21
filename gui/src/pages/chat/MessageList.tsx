@@ -16,7 +16,7 @@ import { platformMeta } from '../../channel-platforms';
 import { useUsageStats } from '../../usage-stats';
 import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate, unitIndexOfEntryOf } from './transcript-units';
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
-import { markProgBottom } from './use-chat-scroll';
+import { anchorDelta, markProgBottom, unitAnchorAtTop } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
 import { fileLabelOf, runningVerbOf } from './tool-entry-data';
 import { ToolIcon } from './tool-entry-icon';
@@ -91,7 +91,7 @@ export interface MessageListProps {
   readonly onOpenTodos?: (todos: Array<{ text: string; status: string }>, title?: string) => void;
   readonly onOpenFile?: (p: string) => void;
   readonly onOpenDiff?: (callId: string, p: string) => void;
-  readonly onOpenAgent?: (label: string, agentTitle: string, task?: string) => void;
+  readonly onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void;
   readonly onOpenTask?: (ref: string) => void;
   readonly taskNameOf: (id: string) => string;
   /** 后台任务 id → 子智能体(办公模式等待行链接转录页;use-chat-derived taskAgentResolverOf) */
@@ -164,9 +164,9 @@ export interface MessageListProps {
   readonly running: boolean;
   readonly liveSteps: number;
   readonly liveTokens: number;
-  /** 生成期写入进度(tool-args 帧投影):write/edit 在途行数流区进度行——真实工具行出牌即替换
-   *  (Chat 持态,tool-call/model-end/done 清);缺省=不渲染 */
-  readonly toolProgress?: ToolProgress;
+  /** 生成期写入进度(tool-args 帧投影):write/edit 在途行数流区进度行,按调用逐条(同轮 N 个
+   *  调用即 N 行)——真实工具行出牌即替换(Chat 持态,tool-call/model-end/done 清);缺省=不渲染 */
+  readonly toolProgresses?: ToolProgress[];
 }
 
 /** 虚拟块视图(滑动去重渲):滚动期 unit 对象与 renderUnit 回调恒稳(useCallback),
@@ -231,7 +231,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const usageOn = useUsageStats(); // 用量统计开关:关=运行状态行隐步数+tokens
   // P1 回调稳定化:宿主回调面(callIdOf/onOpen*/taskNameOf/toggleRun/submitText/onEntry*/onFork)
   // 经 propsRef 取用(见下方稳定化块),解构只留渲染直读面
-  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, onEntryToggleClick, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgress, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
+  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, onEntryToggleClick, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgresses, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
   /** D48 尾部窗口:窗口外更早条目折叠为头部「显示更早」行;切点回退见下方。
    *  初值恒为入口窗(视口级)——同步整段挂载缓存窗的成本在 DOM 挂载本身(实测 80 条富文本
    *  ≈214ms、500 条≈1075ms,元素树缓存命中也不省),首帧必须轻。「切回不要重分段」由
@@ -293,7 +293,13 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const opt = <T,>(wrapper: T, raw: T | undefined): T | undefined => (raw === undefined ? undefined : wrapper);
   const onOpenFileStable = useCallback((p: string) => propsRef.current.onOpenFile?.(p), []);
   const onOpenDiffStable = useCallback((callId: string, p: string) => propsRef.current.onOpenDiff?.(callId, p), []);
-  const onOpenAgentStable = useCallback((label: string, agentTitle: string, task?: string) => propsRef.current.onOpenAgent?.(label, agentTitle, task), []);
+  /** 折叠开合点击时间戳(收合动画分流用,见 ToolSegBlock data-instant):捕获层记一次再透传 */
+  const lastFoldClickRef = useRef(0);
+  const onEntryToggleClickStable = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
+    lastFoldClickRef.current = performance.now();
+    propsRef.current.onEntryToggleClick(e);
+  }, []);
+  const onOpenAgentStable = useCallback((label: string, agentTitle: string, task?: string, activityKey?: string) => propsRef.current.onOpenAgent?.(label, agentTitle, task, activityKey), []);
   const onOpenTaskStable = useCallback((ref: string) => propsRef.current.onOpenTask?.(ref), []);
   const onForkStable = useCallback((runKey: string) => propsRef.current.onFork?.(runKey), []);
   /** 可选回调在场判定同样走 ref(getter 零依赖稳定;返回值=包装或 undefined,两支引用各自恒定) */
@@ -850,7 +856,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
   if (stickTail !== null && rangeNow !== null) rangeRef.current = rangeNow;
   /** 记阅读锚(回弹根修):锚块已挂载时记**真实盒位**——模型偏移含估算,
    *  实测校正只让模型追赶、不产生真实 DOM 位移;以估算坐标为锚会在下一次回钉时把误差再补一遍。
-   *  锚块未挂载(极少,overscan 保证视口块恒挂)才回落模型坐标 */
+   *  模型所指块未挂载(模型误差:视口顶真实所在块与模型所指不符,或视口落在 spacer)退一级按 DOM
+   *  实测记视口顶所在已挂块(回钉才有真实位移可量);已挂块全在视口顶之上才回落模型坐标 */
   const setReadingAnchor = (): void => {
     if (LAYOUT_FREE || !virtualRef.current) return;
     const el = chatScrollRef.current;
@@ -862,9 +869,27 @@ export function MessageList(props: MessageListProps): JSX.Element {
     const node = unitElsRef.current.get(uu.key);
     if (node !== undefined && node.isConnected) {
       anchorRef.current = { key: uu.key, off: (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale() };
-    } else {
-      anchorRef.current = { key: uu.key, off: (off[at] ?? 0) - el.scrollTop };
+      return;
     }
+    anchorRef.current = unitAnchorAtTop(el) ?? { key: uu.key, off: (off[at] ?? 0) - el.scrollTop };
+  };
+  /** 阅读位回钉单点(块高实测 RO 回调与提交后 layout effect 共用):按锚块**真实盒位移**校正
+   *  scrollTop,锚块未挂载返回 false(调用方走各自兜底)。为何不用「实测−模型」算术补差:挂载使
+   *  可滚高度缩短、当前 scrollTop 越界时,浏览器在布局期已把 scrollTop 钳回合法区(视口内容已稳),
+   *  再按差值补=二次补差,视口被推进上方 spacer——白屏一帧(实机:模型停在展开高 4000、折叠实测 28,
+   *  钳位之后又补 −3972,视口顶露出 395px spacer);块间 flex gap 也不在高度模型内(每挂一块差 8px,
+   *  换界即跳)。真实盒位移对两者都精确 */
+  const pinReadingAnchor = (el: HTMLElement): boolean => {
+    const a = anchorRef.current;
+    if (a === null) return false;
+    const node = unitElsRef.current.get(a.key);
+    if (node === undefined || !node.isConnected) return false;
+    const delta = anchorDelta(el, node, a);
+    if (delta !== 0) {
+      el.scrollTop += delta;
+      scrollTopRef.current = el.scrollTop;
+    }
+    return true;
   };
   /** 视口覆盖补挂单点:量首末已挂块的真实盒位,视口没被
    *  已挂块铺满(上方缺口 fTop>0 / 下方缺口 lBot<clientHeight)就按模型偏移扩窗——只加块,
@@ -1114,15 +1139,31 @@ export function MessageList(props: MessageListProps): JSX.Element {
         const key = node.dataset.unitKey ?? '';
         if (key === '') continue;
         const h = en.contentRect.height;
-        if (!(h > 0.5)) continue;
         const old = pending.get(key) ?? heightsRef.current.get(key);
         if (old !== undefined && Math.abs(old - h) <= 0.5) continue;
+        // 0 高缺省不落账(空壳噪声);但已知高度真降到 0 必须落账——收合瞬时翻零(data-instant)
+        // 不落账=模型永停旧高,spacer 虚高整段收合高,视口顶空白直到下次模型刷新
+        if (!(h > 0.5) && !(old !== undefined && old - h > 0.5)) continue;
         const idx = unitIndexByKeyRef.current.get(key);
         // 贴底时流式块也即时落账:贴底期视口钉在底部,spacer 变化
         // 全在视口外(内容只向下长),不存在滚动期布局风暴;而不落账=模型停在估算,尾部切片
         // 按估算选块——已挂块真实高不足一屏时视口上方露出 spacer(运行轮白屏的直接来源)
         const stickNow = propsRef.current.chatStickRef?.current === true;
         if (idx !== undefined && !stickNow && isStreamingUnit(idx)) {
+          pending.set(key, h);
+          got = true;
+          continue;
+        }
+        // 折叠段收合/展开动画中(seg-collapse 的 grid 0fr 过渡逐帧改盒;动画在壳上——
+        // 块包装自身 getAnimations 不含子树过渡,须查壳):高度是瞬态——逐帧落账
+        // +setHeightVer=逐帧重切片反复装卸。动画期只按锚块**真实盒位移**回钉视口(不落账、
+        // 不触发重渲);瞬态高挂 pending 随停顿批量落账(终值帧会被 h>0.5 门滤掉,不挂
+        // pending=模型永停旧高),动画结束一次落账
+        const segShell = node.querySelector('.seg-collapse');
+        const segAnimating = (node.getAnimations?.() ?? []).length > 0
+          || ((segShell?.getAnimations?.() ?? []).length > 0);
+        if (idx !== undefined && segAnimating) {
+          if (el !== null && landingRef.current === 0) pinReadingAnchor(el);
           pending.set(key, h);
           got = true;
           continue;
@@ -1147,9 +1188,13 @@ export function MessageList(props: MessageListProps): JSX.Element {
         if (el !== null && stickNow2) {
           el.scrollTop = el.scrollHeight;
           markProgBottom(el);
-        } else if (above !== 0 && el !== null) {
-          el.scrollTop += above;
-          scrollTopRef.current = el.scrollTop;
+        } else if (el !== null && landingRef.current === 0) {
+          // 阅读位:锚块真实位移回钉(同帧、绘制前;提交后 layout effect 按同一锚复核,幂等);
+          // 无可用锚才退回算术增量。落点收敛期让路——scrollTop 由 landOnUnit 独占
+          if (!pinReadingAnchor(el) && above !== 0) {
+            el.scrollTop += above;
+            scrollTopRef.current = el.scrollTop;
+          }
         }
         setHeightVer((v) => v + 1);
       }
@@ -1196,11 +1241,13 @@ export function MessageList(props: MessageListProps): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ensureCovered 只读 ref/state 快照
   }, [range, units, offsets, stick, stickWiden]);
 
-  /** 阅读态内容锚回钉(虚拟窗口):块序列/高度变→按锚块**真实 DOM 位移**校正 scrollTop;
-   *  贴底/无锚不接管。按模型偏移 `offsets[anchor]-a.off` 回钉不可靠——模型对未实测块用估算值,
-   *  块挂载实测后模型追赶(实测-估算),但浏览器早已按真实高度排版,DOM 位移为 0;
-   *  按模型补差=把误差再推一遍。锚块已挂载时直接量它的盒位移:只有真实 DOM 变化(图片/字体/
-   *  代码高亮把内容撑高)才回钉,模型估算校正不再制造位移。锚块未挂载(极少)才回退模型坐标。 */
+  /** 阅读态内容锚回钉(虚拟窗口):块序列/高度/挂载区变→按锚块**真实 DOM 位移**校正 scrollTop
+   *  (提交后、绘制前);贴底/无锚不接管。按模型偏移 `offsets[anchor]-a.off` 回钉不可靠——模型对
+   *  未实测块用估算值,块挂载实测后模型追赶(实测-估算),但浏览器早已按真实高度排版,DOM 位移为 0;
+   *  按模型补差=把误差再推一遍。锚块已挂载时直接量它的盒位移(回钉单点 pinReadingAnchor):只有
+   *  真实 DOM 变化(图片/字体/代码高亮把内容撑高)才回钉,模型估算校正不再制造位移。
+   *  锚块未挂载(极少)才回退模型坐标。挂载区(range)入依赖:换界把 spacer 与真实排版互换,
+   *  重挂**已实测过**的块高度不变、RO 不交付(落账回调不进),只有本 effect 能在绘制前按锚复核 */
   useLayoutEffect(() => {
     const el = chatScrollRef.current;
     const pendingAbove = pendingAboveRef.current;
@@ -1209,15 +1256,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     if (landingRef.current !== 0) return; // 落点收敛接管(见 landingRef 注)
     const a = anchorRef.current;
     if (a !== null) {
-      const node = unitElsRef.current.get(a.key);
-      if (node !== undefined && node.isConnected) {
-        const delta = (node.getBoundingClientRect().top - el.getBoundingClientRect().top) / zoomScale() - a.off;
-        if (Math.abs(delta) > 1) {
-          el.scrollTop += delta;
-          scrollTopRef.current = el.scrollTop;
-        }
-        return;
-      }
+      if (pinReadingAnchor(el)) return;
       const idx = unitIndexByKeyRef.current.get(a.key);
       if (idx !== undefined) {
         const want = Math.max(0, (offsetsRef.current[idx] ?? 0) - a.off);
@@ -1232,7 +1271,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
       el.scrollTop += pendingAbove;
       scrollTopRef.current = el.scrollTop;
     }
-  }, [offsets, stick, chatScrollRef]);
+  }, [offsets, range, stick, chatScrollRef]);
   /** 块包装引用(稳定回调:同一节点不重挂则不重 observe) */
   const unitRefCb = useCallback((el: HTMLDivElement | null) => {
     if (el === null) return;
@@ -1256,6 +1295,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
           closed={hiddenKeys.has(segEntries[0]!.key)}
           taskAgentOf={taskAgentOfStable}
           runFolded={liveRunSegs.has(u.key)}
+          userFoldAtRef={lastFoldClickRef}
           renderTool={renderTool}
           renderThinking={renderThinking}
           renderAssistant={renderAssistant}
@@ -1579,7 +1619,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
       className="chat"
       aria-label="chat"
       ref={chatScrollRef}
-      onClickCapture={onEntryToggleClick}
+      onClickCapture={onEntryToggleClickStable}
       onWheel={(e) => {
         landingRef.current = 0; // 用户接管滚动:立即终止落点收敛,不与其抢 scrollTop
         onWheel(e);
@@ -1636,31 +1676,34 @@ export function MessageList(props: MessageListProps): JSX.Element {
         )}
         {/* G14.52 运行状态行:常驻流区末行(圆圈+步数+tokens),轮次完成/停止即隐;
             原「尾参挂最后一个工具行」只在工具执行期可见且左缘随工具行缩进不齐——独立成行对齐 */}
-        {toolProgress !== undefined && toolProgress.lines > 0 && (() => {
+        {(toolProgresses ?? []).filter((tp) => tp.lines > 0).map((tp) => {
           // 生成期影子工具行（GUI-STYLE 铁律 10 用户裁定「原地动态变化」）：与 write/edit 真实工具行
           // 同形同位（条目流末行=未来出牌位，转圈状态行之上）——图标+流光动词+文件图标+文件名+
           // 「+N -0」原地递增，tool-call 出牌即被同位真实行接棒（行形/左缘/字级全同，视觉只有数字定格）。
+          // 按调用逐条出（2026-12-21 用户裁定「立即弹出来 n 行正在编辑，后台发什么就显示什么」）：
+          // 每个块 index 一行，首帧=行出生逐条弹，后续帧原地更新；单值行逐块覆盖（=行被反复替换
+          // 错觉）与 ×N 计数形态均退役。
           // lines=0 不渲染：端点「首片只有路径+键名、内容整块末片才到」的形态下，+0 卡整窗是假预览。
           // 动词=「正在写入/正在编辑」(runningVerbOf 与真实行同源)：思考段已在边界帧封口,
           // 此行即「参数生成阶段」的正确表述,出牌后被同位真实行接棒
-          const label = fileLabelOf(toolProgress.path ?? '');
-          const verb = runningVerbOf(toolProgress.tool);
+          const label = fileLabelOf(tp.path ?? '');
+          const verb = runningVerbOf(tp.tool);
           return (
-            <div className="entry entry-tool write-progress-row" data-tool={toolProgress.tool} role="status" aria-label="write progress">
+            <div key={tp.index} className="entry entry-tool write-progress-row" data-tool={tp.tool} role="status" aria-label="write progress">
               <div className="tool-summary tool-summary-static">
-                <ToolIcon verb={toolProgress.tool} />
+                <ToolIcon verb={tp.tool} />
                 <span className="tool-verb exec-running">
                   <span className="exec-running-text">{t(verb[0], verb[1])}</span>
                 </span>
-                {toolProgress.path !== undefined && <FileIcon path={toolProgress.path} />}
+                {tp.path !== undefined && <FileIcon path={tp.path} />}
                 <span className="tool-file-base">{label.base}</span>
                 {label.dir !== '' && <span className="tool-file-rel">{' '}{label.dir}</span>}
-                <span className="tool-stat tool-stat-add">{' '}+{toolProgress.lines}</span>
+                <span className="tool-stat tool-stat-add">{' '}+{tp.lines}</span>
                 <span className="tool-stat tool-stat-del">{' '}-0</span>
               </div>
             </div>
           );
-        })()}
+        })}
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
             <span className="run-spinner" aria-hidden="true" />

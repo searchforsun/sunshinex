@@ -121,6 +121,62 @@ test('破坏性底线优先于显式 allow 规则', () => {
   assert.equal(g.preToolUse('Bash', { command: 'rm -rf x' }).allowed, false);
 });
 
+// 自进程/浏览器击杀底线（2026-12-21 用户报障「重启浏览器把应用带重启」结构闸）：桌面端应用=浏览器=
+// daemon 宿主同进程,网页端 GUI 页签住在用户浏览器里——按映像名整族杀或按 PID 杀自身/父进程即拒
+test('自进程击杀底线：三模式下按 PID 杀自身/父进程被拦截', () => {
+  for (const mode of ['acceptEdits', 'read-only', 'full-access'] as const) {
+    const g = new SecurityGuard(new PolicyEngine(), mode);
+    for (const cmd of [`taskkill /PID ${process.pid} /F`, `taskkill /T /F /PID ${process.ppid}`, `kill -9 ${process.pid}`, `kill ${process.ppid}`]) {
+      const r = g.preToolUse('Bash', { command: cmd });
+      assert.equal(r.allowed, false, `${mode}: ${cmd}`);
+      if (!r.allowed) assert.match(r.reason, /killing the host app .* blocked by safety floor/);
+    }
+  }
+});
+
+test('自进程击杀底线：按自身映像名杀被拦截', () => {
+  const own = path.basename(process.execPath).replace(/\.exe$/i, '');
+  const g = new SecurityGuard(new PolicyEngine(), 'full-access');
+  for (const cmd of [`taskkill /IM ${own}.exe /F`, `taskkill /IM ${own}`, `pkill ${own}`, `killall ${own}`]) {
+    assert.equal(g.preToolUse('Bash', { command: cmd }).allowed, false, cmd);
+  }
+});
+
+test('浏览器映像族击杀底线：按名整族杀被拦截（引号包裹同拦）', () => {
+  const g = new SecurityGuard(new PolicyEngine(), 'full-access');
+  for (const cmd of [
+    'taskkill /IM chrome.exe /F',
+    'taskkill /IM "msedge.exe"',
+    'taskkill -im firefox /f',
+    'pkill chrome',
+    'killall chromium',
+    'powershell -NoProfile -Command "Stop-Process -Name vivaldi"',
+  ]) {
+    assert.equal(g.preToolUse('Bash', { command: cmd }).allowed, false, cmd);
+  }
+});
+
+test('击杀底线不误伤：无亲缘 PID 与非受护映像放行', () => {
+  const g = new SecurityGuard(new PolicyEngine(), 'full-access');
+  for (const cmd of [
+    'taskkill /PID 999999 /F',
+    'taskkill /IM notepad.exe /F',
+    'pkill mydevserver',
+    'kill -9 12345',
+    'powershell -NoProfile -Command "Stop-Process -Name mything"',
+  ]) {
+    assert.equal(g.preToolUse('Bash', { command: cmd }).allowed, true, cmd);
+  }
+});
+
+test('击杀底线优先于显式 allow 规则', () => {
+  const p = new PolicyEngine();
+  p.add('allow', 'Bash(taskkill *)');
+  const g = new SecurityGuard(p, 'full-access');
+  assert.equal(g.preToolUse('Bash', { command: `taskkill /PID ${process.pid} /F` }).allowed, false);
+  assert.equal(g.preToolUse('Bash', { command: 'taskkill /IM chrome.exe /F' }).allowed, false);
+});
+
 test('todo_write 三模式放行（零 IO 副作用，规格 D4）；deny 规则仍先行', () => {
   const p = new PolicyEngine();
   p.add('deny', 'todo_write');

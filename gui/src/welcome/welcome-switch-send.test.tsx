@@ -120,6 +120,46 @@ describe('欢迎页「切换并发送」弹窗(2026-11-16 实测四反馈)', () 
 /** 远程工作区降级隐藏 + full-access 远程提示(remote-workspace-ssh Task 14,spec §9):
  *  worktree 隔离入口对远程 root 不渲染(harness T8 服务端单点拒,前端隐藏=双保险;分支 pill 不受
  *  影响——git 通道 T9 已支持远程);full-access 会话提示注明「将在远程机器执行」。 */
+describe('欢迎页选择持久与下发(模式/模型/强度/项目)', () => {
+  it('sx-welcome:mode 读回并随新会话下发;模型/强度落定后才 onOpened(含 acceptEdits 持久链)', async () => {
+    localStorage.setItem('sx-welcome:project', '/w/repo');
+    localStorage.setItem('sx-welcome:mode', 'read-only');
+    localStorage.setItem('sx-welcome:model', 'a/m1');
+    localStorage.setItem('sx-welcome:effort', 'high');
+    const conn = mkConn();
+    conn.settings = vi.fn(async () => ({ keys: [], providers: { choices: [{ id: 'a/m1', model: 'm1' }] } }));
+    const onOpened = vi.fn();
+    render(<WelcomeComposer conn={conn} onOpened={onOpened} />);
+    const goal = await screen.findByLabelText('welcome goal');
+    const pill = await screen.findByRole('button', { name: 'approval mode' });
+    expect(pill.textContent).toContain('Read-only');
+    fireEvent.change(goal, { target: { value: 'do it' } });
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    await waitFor(() => expect(onOpened).toHaveBeenCalledWith('s9', '/w/repo', 'do it', undefined));
+    expect(conn.setSessionModel).toHaveBeenCalledWith('s9', 'a/m1');
+    expect(conn.setSessionEffort).toHaveBeenCalledWith('s9', 'high');
+    expect(conn.setSessionMode).toHaveBeenCalledWith('s9', 'read-only');
+  });
+
+  it('欢迎页切换模式写 localStorage;项目选择切换写 sx-welcome:project', async () => {
+    localStorage.setItem('sx-welcome:project', '/w/repo');
+    const conn = mkConn();
+    conn.workspaces = vi.fn(async () => [
+      { slug: 'repo', root: '/w/repo', sessionCount: 0 },
+      { slug: 'other', root: '/w/other', sessionCount: 0 },
+    ]);
+    render(<WelcomeComposer conn={conn} onOpened={vi.fn()} />);
+    await screen.findByText('main');
+    fireEvent.click(await screen.findByRole('button', { name: 'approval mode' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Workspace edits/ }));
+    await waitFor(() => expect(localStorage.getItem('sx-welcome:mode')).toBe('acceptEdits'));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose workspace project' }));
+    const menu = await screen.findByRole('menu', { name: 'Projects' });
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'other' }));
+    await waitFor(() => expect(localStorage.getItem('sx-welcome:project')).toBe('/w/other'));
+  });
+});
+
 describe('欢迎页远程工作区降级隐藏(Task 14)', () => {
   it('远程 root:隔离 pill 不渲染,分支 pill 照常(git 通道已支持远程);本地 root:隔离 pill 在', async () => {
     localStorage.setItem('sx-welcome:project', 'ssh://h1/home/u/repo');
@@ -178,7 +218,7 @@ describe('欢迎页远程工作区降级隐藏(Task 14)', () => {
       // 守卫锚:worktree 参数恒 false——未修前 isolateArmed=true 会弹「将创建新分支」框,发送不发生
       expect(conn.newSession).toHaveBeenCalledWith('ssh://h1/home/remote-proj', undefined, false, undefined),
     );
-    expect(onOpened).toHaveBeenCalledWith('s9', 'ssh://h1/home/remote-proj', 'do it', undefined);
+    await waitFor(() => expect(onOpened).toHaveBeenCalledWith('s9', 'ssh://h1/home/remote-proj', 'do it', undefined));
   });
 
   it('full-access 本地:零远程注脚(菜单与 pill tip 均不注)', async () => {

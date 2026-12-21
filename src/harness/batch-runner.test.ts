@@ -58,7 +58,7 @@ function probe(name: string, category: 'read' | 'bash' | 'ask', body: () => Prom
   return { name, description: `test-only ${category} probe`, category, executor: async () => ({ exitCode: 0, stdout: await body(), stderr: '', timedOut: false }) };
 }
 
-test('P11 三态钉:同参超限批跳执行即零 running 帧(pending 直落 failed)', async () => {
+test('P11 出生钉:同参超限批跳执行即零 call 帧(result 携载荷动词直落 failed)', async () => {
   let n = 0;
   const registry = new ToolRegistry();
   registry.register(probe('probe_dup', 'read', async () => `dup-${++n}`));
@@ -69,7 +69,9 @@ test('P11 三态钉:同参超限批跳执行即零 running 帧(pending 直落 fa
   f.events.length = 0; // 前两轮事件清空,只看超限轮
   await f.runner.runBatch({ calls: same, argsOf: parseArgs(same), step: 3, ledger: f.ledger });
   const statuses = f.events.map((e) => e.payload.status);
-  assert.deepEqual(statuses, ['pending', 'pending', 'failed', 'failed'], '超限批:全批 pending 先行(调用行先行上屏契约)直落 failed,零 running(跳执行无中态)');
+  assert.deepEqual(statuses, ['failed', 'failed'], '超限批:零 call 帧(无执行起点即无行出生),结果直落 failed');
+  assert.deepEqual(f.events.filter((e) => e.type === 'tool-call').length, 0, '拒绝调用零 call 帧(批前预告退役;行名由 result 载荷 tool 承载)');
+  assert.ok(f.events.every((e) => e.payload.tool === 'probe_dup'), 'result 载荷随 tool 名(内核 result 先行立行的动词源)');
 });
 
 test('签名去重命中：集合口径签名（与出牌顺序无关）第 3 次整批拒绝且跳过执行，换参即新签名照常执行', async () => {
@@ -168,7 +170,8 @@ test('并发上限：批规模超 PARALLEL_TOOLS_LIMIT(16) 整批拒绝零执行
     f.rows.every((o) => o.includes('Parallel batch rejected: exceeds the limit of 16 tools; use fewer calls per round')),
     '拒绝行逐字节契约（上限常量同源拼装）',
   );
-  assert.equal(f.events.filter((e) => e.type === 'tool-call').length, 17, '拒绝路径同样先发 tool-call 挂起预告（TUI 实时性契约）');
+  assert.equal(f.events.filter((e) => e.type === 'tool-call').length, 0, '拒绝路径零 call 帧（行出生=执行起点，拒绝调用无执行起点；行名由 result 载荷承载）');
+  assert.equal(f.events.filter((e) => e.type === 'tool-result').length, 17, '逐调用回发 failed 结果');
 
   const boundary = Array.from({ length: 16 }, (_, i) => call('cap_probe', { i }));
   await f.runner.runBatch({ calls: boundary, argsOf: parseArgs(boundary), step: 2, ledger: f.ledger });
@@ -187,7 +190,7 @@ test('fullObservation 免截：声明整读特性的工具观察行整读；未�
   assert.equal(f.rows[1], 'C'.repeat(2000) + '\n...(truncated)', '未声明工具：既有 2000 截断语义原样');
 });
 
-test('P11 三态事件序:串行批每调用 pending→running→result;执行起点才有 running', async () => {
+test('P11 出生事件序:串行批每调用 running→result 两帧;行出生=执行起点(前一个完成后后一个才出生)', async () => {
   const r = new ToolRegistry();
   r.register(probe('probe_a', 'bash', async () => { await sleep(10); return 'a-ok'; }));
   r.register(probe('probe_b', 'read', async () => 'b-ok'));
@@ -195,8 +198,8 @@ test('P11 三态事件序:串行批每调用 pending→running→result;执行�
   const mixed = [call('probe_a', {}), call('probe_b', {})];
   await f.runner.runBatch({ calls: mixed, argsOf: parseArgs(mixed), step: 1, ledger: f.ledger });
   const statuses = f.events.map((e) => e.payload.status);
-  // 批前 pending 先行上屏双帧（既有 TUI 实时性契约，超限路径同款）；执行起点补发 running——每调用仍恰 pending→running→result 三帧
-  assert.deepEqual(statuses, ['pending', 'pending', 'running', 'completed', 'running', 'completed'], '串行批两调用各三帧(执行起点才有 running;pending 批前先行上屏)');
+  // 行出生=执行起点(批前 pending 预告退役):串行批内排队中的调用不上屏,前一个完成的瞬间后一个 running 帧出生
+  assert.deepEqual(statuses, ['running', 'completed', 'running', 'completed'], '串行批两调用各两帧(出生=执行起点;排队中零帧)');
 });
 
 test('归档恢复指针随身携带：超 2000 且尾带 [truncated · full output] 时截断不丢指针（旧实现切指针必红）', async () => {

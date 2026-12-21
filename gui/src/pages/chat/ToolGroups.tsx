@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { ChevronRight, FolderSearch, Globe, Hourglass, type LucideIcon } from 'lucide-react';
 import { t } from '../../i18n';
 import { waitClassOf } from './tool-entry-data';
@@ -201,6 +201,9 @@ interface ToolSegBlockProps {
    *  这个工具/思考行是什么形式」):该段不加简洁折叠层——末条工具/思考行按展开态本来的样子
    *  直接显示(工具行/思考行/逃逸行各是自己),不套「运行了命令 · 查阅了文件」汇总头 */
   runFolded?: boolean;
+  /** 折叠开合点击时间戳(MessageList 捕获层记录;收合动画分流:无近期点击的 closed
+   *  false→true=run 收束自动收合,瞬时完成;有近期点击=用户手动收合,走平滑过渡) */
+  userFoldAtRef?: MutableRefObject<number>;
   renderTool: (e: ChatEntry) => ReactNode;
   renderThinking: (e: ChatEntry) => ReactNode;
   renderAssistant: (e: ChatEntry) => ReactNode;
@@ -217,6 +220,7 @@ export const ToolSegBlock = memo(function ToolSegBlock({
   closed,
   taskAgentOf,
   runFolded,
+  userFoldAtRef,
   renderTool,
   renderThinking,
   renderAssistant,
@@ -332,13 +336,26 @@ export const ToolSegBlock = memo(function ToolSegBlock({
     );
   });
   const inner = <div className="seg-inner">{segNodes}</div>;
+  // run 收束的自动收合瞬时完成(closed false→true 那一拍 transition:none):0.3s 收合动画期
+  // 段盒在视口顶露空盒数帧=正文上方白屏一瞬(实机帧级复现;强制重绘截图无此帧=合成器呈现的
+  // 真实上屏)。分流依据=近期折叠点击(userFoldAtRef,MessageList 捕获层记):无点击=自动收合
+  // (瞬时;段块在收束拍才出生、一生无 runFolded,实例史不可作依据),有点击=用户手动收合走
+  // G14.73 平滑过渡。误抑制面=收束瞬间 600ms 内恰有无关点击,退回旧行为无害
+  const prevClosedRef = useRef(closed);
+  const instantClose = prevClosedRef.current === false
+    && closed === true
+    && performance.now() - (userFoldAtRef?.current ?? 0) > 600;
+  useEffect(() => {
+    prevClosedRef.current = closed;
+  });
+  const instant = instantClose || undefined;
   if (foldable) {
     //  结构重修:concise 折叠=ConciseFold 头+concise-body(单子链 grid 0fr/1fr——
     // 折叠类挂 seg-inner 多子容器上时 grid 行高只作用首行=空占位/相互覆盖)。
     //  「运行中不应自动显示具体命令」:运行中只显折叠头(流光即进度),
     // 点折叠头才展开段内工具/思考行;摘要随类别增长不闪隐(口径见上方 JSDoc)
     return (
-      <div className={`seg-collapse${closed ? '' : ' open'}`}>
+      <div className={`seg-collapse${closed ? '' : ' open'}`} data-instant={instant}>
         <div className="concise-wrap">
           <ConciseFold
             open={segOpen}
@@ -352,5 +369,5 @@ export const ToolSegBlock = memo(function ToolSegBlock({
       </div>
     );
   }
-  return <div className={`seg-collapse${closed ? '' : ' open'}`}>{inner}</div>;
+  return <div className={`seg-collapse${closed ? '' : ' open'}`} data-instant={instant}>{inner}</div>;
 }, segPropsEqual);

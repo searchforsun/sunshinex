@@ -45,6 +45,7 @@ vi.mock('../highlight', async (importOriginal) => {
 });
 import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { setLanguage } from '../../src/i18n';
+import { setExtAgentEntries } from '../ext-agent-logos';
 import * as highlightMock from '../highlight';
 import { Chat, expandFileRefs, rankFileHits, renderMentionSpans, tokenDeleteRange } from './Chat';
 import type { ReactElement, ReactNode } from 'react';
@@ -780,7 +781,7 @@ describe('系统行图标(G11 §4)', () => {
     expect(document.querySelector('.agent-msg-from')?.textContent).toBe('w1');
     expect(document.querySelector('.agent-msg-text')?.textContent).toBe('做完了');
     fireEvent.click(document.querySelector('.agent-msg-from')!);
-    expect(onOpenAgent).toHaveBeenCalledWith('w1', 'w1', undefined);
+    expect(onOpenAgent).toHaveBeenCalledWith('w1', 'w1', undefined, undefined);
   });
 });
 
@@ -1189,7 +1190,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     expect(link!.textContent).toContain('分析-内核架构');
     expect(rows[0]!.textContent).toMatch(/创建团队成员|Create team member/);
     fireEvent.click(link!);
-    expect(onOpenAgent).toHaveBeenCalledWith('分析-内核架构', '分析-内核架构', 'x');
+    expect(onOpenAgent).toHaveBeenCalledWith('分析-内核架构', '分析-内核架构', 'x', undefined);
     expect(rows[1]!.textContent).toMatch(/创建团队成员|Create team member/); // 无名:只出动词
     expect(rows[2]!.textContent).toContain('调研组');
     expect(rows[2]!.textContent).toMatch(/创建智能体团队|Create agent team/);
@@ -1812,7 +1813,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     expect(link).not.toBeNull();
     expect(link?.textContent).toContain('分析：架构与运行时装配');
     fireEvent.click(link!);
-    expect(onOpenAgent).toHaveBeenCalledWith('分析：架构与运行时装配', '分析：架构与运行时装配', 'x'); // G14.175 第三参=spawn prompt
+    expect(onOpenAgent).toHaveBeenCalledWith('分析：架构与运行时装配', '分析：架构与运行时装配', 'x', undefined); // G14.175 第三参=spawn prompt
     first.unmount();
     // 无 onOpenAgent(测试桩缺省):回落纯文本不渲染链接
     mountChat([]);
@@ -1830,7 +1831,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
     fire({ type: 'tool-call', text: 'spawn', ts: Date.now(), payload: { callId: 'sp3', input: { prompt: longPrompt, label: '评审' } } });
     fire({ type: 'tool-result', text: 'ok', ts: Date.now(), payload: { callId: 'sp3' } });
     fireEvent.click(document.querySelector('.tool-agent-link')!);
-    expect(onOpenAgent).toHaveBeenCalledWith('评审', '评审', longPrompt); // 尾段在场=未被 slice(0,2000) 截断
+    expect(onOpenAgent).toHaveBeenCalledWith('评审', '评审', longPrompt, undefined); // 尾段在场=未被 slice(0,2000) 截断
   });
 
   it('辅助对话自身记录随种子落屏(重开/重启恢复不清空)', async () => {
@@ -2349,6 +2350,34 @@ describe('@ 面板实体组(会话上下文)', () => {
     expect(sessionSubmit).not.toHaveBeenCalled();
   });
 
+  it('@ 面板临时分配子智能体(后台账本)入实体组；外置智能体出产品图标；点击插 subagent chip', async () => {
+    setLanguage('en');
+    setExtAgentEntries([{ id: 'claude-1', command: 'claude' }]);
+    try {
+      const conn = connOf([]);
+      render(
+        <Chat
+          conn={conn}
+          sessionId="s1"
+          connState="open"
+          onBack={() => {}}
+          sinkRef={sinkRef}
+          bgTasks={[{ id: 'task_sub1', kind: 'subagent', label: 'xalert raw', title: 'xalert分析 720', status: 'running', startedAt: 1, externalAgent: 'claude-1' }]}
+        />,
+      );
+      const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+      fireEvent.change(ta, { target: { value: '@xalert' } });
+      await screen.findByText('xalert分析 720');
+      expect([...document.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent)).toContain('Sub-agents');
+      const row = [...document.querySelectorAll('.file-palette-row')].find((el) => el.textContent?.includes('xalert分析 720'));
+      expect(row?.querySelector('.sx-ext-logo svg')).not.toBeNull();
+      fireEvent.click(row!);
+      expect(ta.value).toBe('⟦   xalert分析 720⟧ ');
+    } finally {
+      setExtAgentEntries([]);
+    }
+  });
+
   it('输入 @ 展示会话实体行(项目分组)且位于文件组之前', async () => {
     setLanguage('en');
     const conn = connOf([]);
@@ -2621,7 +2650,7 @@ describe('$/# 引用面板(agents-teams P1 Task 4,spec §3.2)', () => {
     if (disclosure !== null) fireEvent.click(disclosure);
     await screen.findByText('Dev X'); // 智能体/团队区数据异步落位(2026-12-09 行显名不显 id;分区提前恒显)
     const secs = (): Array<string | null> => [...document.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent);
-    expect(secs()).toContain('子智能体'); // 实体分组在座
+    expect(secs()).toContain('子智能体定义'); // 目录定义分区在座(临时分配实例另区)
     expect(secs()).toContain('智能体团队');
     const agentRow = [...document.querySelectorAll('.sx-plus-row')].find((el) => el.querySelector('.sx-plus-name')?.textContent === 'Dev X');
     fireEvent.click(agentRow!);
@@ -2783,13 +2812,32 @@ describe('leader 链接定位(2026-11-08 成员转录页点 leader → 主对话
     expect(document.querySelector('.write-progress-row')).toBeNull();
     // 二次生成期进度(edit 面:同形原地「+N -0」);model-end 轮收束无出牌:防陈旧残行
     fire({ type: 'tool-args', payload: { index: 0, tool: 'edit', path: 'b.ts', lines: 3 }, ts: Date.now() } as SessionEvent);
-    const editRow = document.querySelector('.write-progress-row');
-    expect(editRow).not.toBeNull();
-    expect(editRow!.getAttribute('data-tool')).toBe('edit');
-    expect(editRow!.textContent).toContain('Editing file');
-    expect(editRow!.textContent).toContain('b.ts');
-    expect(editRow!.textContent).toContain('+3');
+    const rows1 = document.querySelectorAll('.write-progress-row');
+    expect(rows1.length).toBe(1);
+    expect(rows1[0]!.getAttribute('data-tool')).toBe('edit');
+    expect(rows1[0]!.textContent).toContain('Editing file');
+    expect(rows1[0]!.textContent).toContain('b.ts');
+    expect(rows1[0]!.textContent).toContain('+3');
+    // 同轮第二个 write/edit 调用:影子行按调用逐条出(每 index 一行,帧到即弹)——
+    // 单值行逐块覆盖(=「行被反复替换」错觉)与 ×N 计数形态均退役
+    // (2026-12-21 用户裁定「立即弹出来 n 行正在编辑,后台发什么就显示什么」)
+    fire({ type: 'tool-args', payload: { index: 1, tool: 'edit', path: 'b.ts', lines: 9 }, ts: Date.now() } as SessionEvent);
+    const rows2 = document.querySelectorAll('.write-progress-row');
+    expect(rows2.length).toBe(2);
+    expect(rows2[0]!.textContent).toContain('+3'); // 首行原位保持(不被覆盖)
+    expect(rows2[1]!.textContent).toContain('+9'); // 新行追加(在途块行数动态,铁律 10)
+    // 在途块后续帧:原地更新不新增行(同 index upsert)
+    fire({ type: 'tool-args', payload: { index: 1, tool: 'edit', path: 'b.ts', lines: 12 }, ts: Date.now() } as SessionEvent);
+    const rows3 = document.querySelectorAll('.write-progress-row');
+    expect(rows3.length).toBe(2);
+    expect(rows3[1]!.textContent).toContain('+12');
     fire({ type: 'model-end', payload: { step: 1 }, ts: Date.now() });
+    // 轮收束清零:新一轮首块回到单行(计数/行清单随轮重启)
+    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'c.ts', lines: 5 }, ts: Date.now() } as SessionEvent);
+    const rows4 = document.querySelectorAll('.write-progress-row');
+    expect(rows4.length).toBe(1);
+    expect(rows4[0]!.textContent).toContain('+5');
+    fire({ type: 'model-end', payload: { step: 2 }, ts: Date.now() });
     expect(document.querySelector('.write-progress-row')).toBeNull();
   });
   it('生成期影子行 lines=0 不渲染(端点「首片只有路径+键名」形态下 +0 卡整窗是假预览)', async () => {

@@ -31,7 +31,7 @@ import { buildWakeNotice } from '../session/wake-host';
 import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../session/wake';
 import { TimerController } from '../session/timer';
 import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
-import { resolveRunWindow } from '../config/termination-config';
+import { resolveRunWindow, wakeMaxChainEnv } from '../config/termination-config';
 import { derivePlanName, parseNumberedSteps, planModeNote } from '../harness/plan-flow';
 import { resolvePromptSlot } from '../harness/prompts/registry';
 import type { PlanDecision } from '../harness/plan-flow';
@@ -310,11 +310,13 @@ export class SessionRuntime {
   current?: CurrentRun;
   /** 轮收尾观察者（一次性；run finally 清空——定时任务执行记录）。finally 内 current 清位后同步回调 */
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
-  /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象） */
+  /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象）。
+   *  连续唤醒上限随配置解析（SUNSHINEX_MAX_WAKE_CHAIN——实例构造即求值，新建会话起生效） */
   readonly wake = new WakeController({
     busy: () => this.current !== undefined,
     receipted: (id) => this.runtimeImpl.harness.tasks.isReceipted(id),
     fire: (tasks) => this.submitWake(tasks),
+    maxChain: wakeMaxChainEnv(),
     onLimit: () => this.pump({ type: 'notice', text: 'auto-wake limit reached (no user message in between)', ts: Date.now() }),
   });
 
@@ -503,6 +505,9 @@ export class SessionRuntime {
     this.sessionCharter = opts.charter;
     this.charterCurrent = opts.charter ?? null;
     this.currentMode = opts.mode ?? 'full-access';
+    // 非缺省创建档（acceptEdits/read-only）随会话出生落盘：standard 懒建档期先入暂存,
+    // 首条实质事件建档 flush 落 meta（此前 createSession opts.mode 只进内存,重启回落 full-access）
+    if (opts.mode !== undefined && opts.mode !== 'full-access') this.persistSelection({ mode: opts.mode });
     this.kernel = new SessionKernel({ onKernelEvent: (ev) => this.persistKernelEvent(ev) });
     this.runtimeImpl = this.assemble();
     this.bindStopAudit(this.runtimeImpl);
@@ -876,6 +881,7 @@ ${this.sessionCharter ?? ''}` }
     this.journal = journal;
     syncSessionStoresOn(this);
     hookJournalSinkOn(this);
+    this.flushPendingSelection(); // 附档即写暂存选择面（sunx/复附已有 journalId 场景）
   }
 
   /** 缓冲 journal 异步排空（4A-4）：在飞 appendFile 链等待面——daemon teardown 先 await 全会话
@@ -1623,10 +1629,27 @@ ${this.sessionCharter ?? ''}` }
     this.pump({ type: 'notice', text: 'session restored in full-access mode: commands run without confirmation', ts: Date.now() });
   }
 
+  /** journal 未铸期（standard 惰性建档）暂存的选择面补丁：建档/附档即 flush 写 meta——
+   *  建会话即选模型/强度/权限（欢迎页、通道配置、定时任务）不再因「尚无 journalId」静默丢失。 */
+  private pendingSelections: Array<{ model?: string; effort?: string; tier?: string; mode?: SessionMode }> = [];
+
   /** G14.2xx 会话选择面持久化薄委托（本体=拆分件 session-selection persistSelectionOn,D126 批C;
-   *  调用面=setMode/setModel/tier/effort 族+session-approval landPlanDecisionOn 批准落档（D116 批2 在案）） */
+   *  调用面=setMode/setModel/tier/effort 族+session-approval landPlanDecisionOn 批准落档（D116 批2 在案））；
+   *  无 journalId 时暂存,待 attachJournal/首次建档 flush。 */
   persistSelection(patch: { model?: string; effort?: string; tier?: string; mode?: SessionMode }): void {
+    if (this.journal?.currentId === undefined) {
+      this.pendingSelections.push(patch);
+      return;
+    }
     persistSelectionOn(this, patch);
+  }
+
+  /** 建档/附档后冲刷暂存选择面（幂等;无 journalId 时保留暂存等下次建档） */
+  flushPendingSelection(): void {
+    if (this.journal?.currentId === undefined || this.pendingSelections.length === 0) return;
+    const pending = this.pendingSelections;
+    this.pendingSelections = [];
+    for (const patch of pending) persistSelectionOn(this, patch);
   }
 
   /** G14.83 队列重排:from → to(拖拽排序);置首=插入发送(下一轮立即注入)——P5 走内核态 */

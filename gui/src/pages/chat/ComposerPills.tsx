@@ -17,6 +17,7 @@ import { VoiceWaveIndicator } from '../../composer/VoiceWaveIndicator';
 // ModeIcon 值回引宿主(调用期解绑,EntryViews 同款先例;Chat 原路径再导出保 WelcomeComposer 消费)
 import { ModeMenu, sessionModeLabel, sessionModeTip } from '../../composer/mode-menu';
 import { ModeIcon } from '../../composer/mode-menu';
+import { rememberWelcomeEffort, rememberWelcomeModel } from '../../welcome-prefs';
 
 /** composer 双 pill 簇(D32 第六批批F-1 自 Chat.tsx 平移,行为零变化):左=+附加面板/审批模式,
  *  右=上下文圆环/模型·强度 pill/发送·停止。开关态与动作回调 props 注入(setter 用 React
@@ -253,13 +254,20 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                   ariaLabel="session model menu"
                   onPick={(id, choiceEffort) => {
                     setModelInfo((m) => (m === null ? m : { ...m, current: id }));
-                    // 源自带档位强度(G13 反馈轮):切换即随名展示(快照回显前先乐观落)
-                    if (choiceEffort !== undefined) setSessEffort(choiceEffort);
+                    // 源自带档位强度(G13 反馈轮):切换即随名展示(快照回显前先乐观落)并落会话 meta——
+                    // 否则重开/切回会话时该模型默认强度未持久,强度回退缺省「medium」
+                    if (choiceEffort !== undefined) {
+                      setSessEffort(choiceEffort);
+                      conn.setSessionEffort(sessionId, choiceEffort).catch(() => {});
+                      rememberWelcomeEffort(choiceEffort);
+                    }
+                    rememberWelcomeModel(id);
                     // 乐观置选;失败不回滚——模型/强度属会话级低危偏好,权威态经下次会话快照/事件回填自纠
                     conn.setSessionModel(sessionId, id).catch(() => {});
                   }}
                   onEffort={(ev) => {
                     setSessEffort(ev);
+                    rememberWelcomeEffort(ev);
                     // 乐观置选;失败不回滚(同 model 口径)
                     conn.setSessionEffort(sessionId, ev).catch(() => {});
                   }}

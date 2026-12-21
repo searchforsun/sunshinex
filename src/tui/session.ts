@@ -26,7 +26,7 @@ import { skillMenuEntriesOn } from './commands-skills';
 import { setToolDisplayMeta } from './tool-verbs';
 import { describeIncomplete } from './stop-reason';
 import { ContextManager, compactSessionChain, sessionContextBreakdown } from '../harness/context';
-import { resolveRunWindow } from '../config/termination-config';
+import { resolveRunWindow, wakeMaxChainEnv } from '../config/termination-config';
 import { agentsInitGoal } from '../harness/agents-init';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -296,7 +296,8 @@ export class SessionController {
     );
   }
 
-  /** 唤醒控制器（bg-wake spec §3；与 daemon 同构——busy=运行态、fire=runWakeFlow、receipted=live 账本） */
+  /** 唤醒控制器（bg-wake spec §3；与 daemon 同构——busy=运行态、fire=runWakeFlow、receipted=live 账本）。
+   *  连续唤醒上限随配置解析（SUNSHINEX_MAX_WAKE_CHAIN——实例构造即求值，新建会话起生效） */
   private readonly wake = new WakeController({
     busy: () => this.runInFlight(),
     receipted: (id) => this.runtime.harness.tasks.isReceipted(id),
@@ -305,6 +306,7 @@ export class SessionController {
       void this.runWakeFlow(tasks);
       return true;
     },
+    maxChain: wakeMaxChainEnv(),
     onLimit: () => this.pushNotice(t('auto-wake limit reached (no user message in between)', '连续唤醒已达上限（期间无用户消息）')),
   });
   /** 唤醒轮标（Spinner 前缀，spec §6.5）：runWakeFlow 置位、closeTask 清空 */

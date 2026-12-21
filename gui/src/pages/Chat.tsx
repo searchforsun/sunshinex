@@ -44,7 +44,7 @@ import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
 import { expandEntityRefs, entityRefOfRefItem, insertEntityPick, type EntityRef } from '../components/entity-ref';
 import { filterAtEntities, setSlashIconResolver, type AtEntityRow } from './chat/mention';
-import { atEntitiesOf, useSessionPicks } from '../components/use-session-picks';
+import { atEntitiesOf, subagentRunsOf, useSessionPicks } from '../components/use-session-picks';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
@@ -273,9 +273,9 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** 命令乐观回显登记面(「同步命令先显气泡再出结果」):提交侧派发即登记,重播种
    *  快照缺行时补显本地回显条、行已在(journal 落)则清——乐观气泡跨 900ms 对账 reseed 存续 */
   const pendingCmdEchoRef = useRef<{ sessionId: string; text: string; ts: number } | null>(null);
-  /** 生成期写入进度(tool-args 帧投影):write/edit 入参在途行数——流区进度行,
+  /** 生成期写入进度(tool-args 帧投影):write/edit 入参在途行数,按调用逐条(数组)——流区进度行,
    *  真实工具行出牌即替换;瞬态呈现态不进转录投影(use-session-events 截收) */
-  const [toolProgress, setToolProgress] = useState<ToolProgress | null>(null);
+  const [toolProgresses, setToolProgresses] = useState<ToolProgress[] | null>(null);
   /** 会话事件 hook(D32 批C):播种门/种子窗缓冲/挂起卡/事件分流 sink 装配 + G5 idle 清卡——
    *  投影态与队列/pill 设定器注入(G6 工具 input 旁路暂存 P11 T7 退役);行为零变化(Chat.test 为锚) */
   const { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho } = useSessionEvents({
@@ -294,7 +294,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     setChat,
     setQueued,
     setQueuePaused,
-    setToolProgress,
+    setToolProgress: setToolProgresses,
     setSessMode,
     setSessEffort,
     setArchived,
@@ -366,6 +366,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
    *  (空名会让 hero/占位露「给  一个目标」) */
   const sunxLabel = kind === SESSION_KIND_SUNX ? (displayTitle.trim() !== '' ? displayTitle.trim() : 'Sunx') : undefined;
   const { modelInfo, setModelInfo, ctxInfo, refreshCtx, runCount } = useChatSessionInfo({ conn, sessionId, chat, active });
+  /** 会话模型接口回传的持久思考强度补种(snapshot 播种同源;modelInfo 先到而快照缺 effort 时归位) */
+  useEffect(() => {
+    if (modelInfo?.effort !== undefined) setSessEffort(modelInfo.effort);
+  }, [modelInfo?.effort]);
 
   /** 命令执行中(「命令运行态=可插入的运行态,可中断」):命令三态系统行未收终态
    *  (result 未到)即运行中——与 run 同权进 running(composer 显停止钮/插入占位,Enter 走 steer 排队;
@@ -430,11 +434,13 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     () => (bgTasks ?? []).filter((r) => r.kind !== 'subagent').map((r) => ({ kind: 'bg' as const, id: r.id, label: r.title ?? r.label })),
     [bgTasks],
   );
+  /** 临时分配的子智能体运行实例（右栏子智能体页签同源：同步 spawn 转录派生 + 后台账本 spawn） */
+  const subagentRuns = useMemo(() => subagentRunsOf(bgTasks, syncSubagentList), [bgTasks, syncSubagentList]);
 
-  /** @ 面板实体候选：会话域(use-session-picks 共享聚合)+后台命令+板任务——桶排单点 atEntitiesOf
-   *  （与＋面板/辅助对话草稿同源；子智能体与团队由 $/# 承载不入 @） */
+  /** @ 面板实体候选：会话域(use-session-picks 共享聚合)+临时分配子智能体+后台命令+板任务——
+   *  桶排单点 atEntitiesOf（与＋面板/辅助对话草稿同源；子智能体定义仍由 $ 承载） */
   const sessionPicks = useSessionPicks(conn, journalId);
-  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board), [sessionPicks, bgTasks, board]);
+  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board, subagentRuns), [sessionPicks, bgTasks, board, subagentRuns]);
   const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(row.ref, {
       ...anchor,
@@ -879,7 +885,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         running={runLive}
         liveSteps={liveSteps}
         liveTokens={liveTokens}
-        toolProgress={toolProgress ?? undefined}
+        toolProgresses={toolProgresses ?? undefined}
         onOpenImage={setLightboxSrc}
       />
             {/*  固定长纵向滚动条(「长度应该固定,不像现在抖动分段」):仅主对话挂载
@@ -926,6 +932,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         entityRefsRef={entityRefsRef}
         journalId={journalId}
         bgCommands={bgCommands}
+        subagentRuns={subagentRuns}
         atEntityRows={atEntityRows}
         onPickAtEntityRow={onPickAtEntityRowStable}
         pendingImages={pendingImages}

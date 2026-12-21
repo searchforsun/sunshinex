@@ -17,7 +17,7 @@ interface AskDockProps {
   readonly setAskPicks: Dispatch<SetStateAction<Record<string, AskPick>>>;
   readonly sendAsk: (pid: string, reply: { type: 'dismissed' } | { type: 'custom'; text: string } | { type: 'selected'; labels: string[] }) => void;
   /** 子智能体转录跳转(ask 路由):归因卡超链接回调,App 注入 openAgentTab */
-  readonly onOpenAgent?: (label: string, agentTitle: string, task?: string) => void;
+  readonly onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void;
 }
 
 export function AskDock(props: AskDockProps): JSX.Element {

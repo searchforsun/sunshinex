@@ -84,7 +84,8 @@ export interface AtEntityRow {
 /** 实体分组头（「不要分太多组：项目 / 远程项目 / SUNX / 通道」——
  *  会话域按落位域分四组,SUNX 群聊并入 SUNX 组(行自有群聊图标区分);后台命令/团队任务独立组） */
 export function atEntityHeadOf(kind: EntityRef['kind']): string {
-  return kind === 'bg' ? t('Background commands', '后台命令')
+  return kind === 'subagent' || kind === 'member' ? t('Sub-agents', '子智能体')
+    : kind === 'bg' ? t('Background commands', '后台命令')
     : kind === 'board' ? t('Team tasks', '团队任务')
     : kind === 'channel' ? t('Channels', '通道')
     : kind === 'remote' ? t('Remote projects', '远程项目')
@@ -141,7 +142,7 @@ export function FilePalette({
               onMouseEnter={() => onHover(gi)}
               onClick={() => onPickEntity?.(row)}
             >
-              <EntityChipIcon kind={row.ref.kind} platform={row.ref.platform} agent={row.ref.label !== '' ? row.ref.label : row.ref.id} />
+              <EntityChipIcon kind={row.ref.kind} platform={row.ref.platform} agent={row.ref.label !== '' ? row.ref.label : row.ref.id} external={row.ref.externalAgent} />
               <span className="file-palette-name">{row.label}</span>
               {row.sub !== undefined && <span className="file-palette-dir">{row.sub}</span>}
             </button>

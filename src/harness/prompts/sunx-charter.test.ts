@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { stableSegmentOf, IDENTITY_LINE, SUNX_IDENTITY_LINE, SUNX_WAKE_LINE, SUNX_LOOP_LINE, SUNX_CHARTER_LINES, SUNX_WORKER_TAIL } from './shared';
+import { stableSegmentOf, IDENTITY_LINE, SUNX_IDENTITY_LINE, SUNX_WAKE_LINE, sunxLoopLine, sunxCharterLines, SUNX_WORKER_TAIL } from './shared';
+import { WAKE_MAX_CHAIN_DEFAULT, wakeMaxChainEnv } from '../../config/termination-config';
 import { Harness } from '../index';
 
 /** Sunx 提示词面（2026-11-14 设计 §6/§17.1 + 2026-11-15 控制裁定）：总章程稳定段 kind 分叉。
@@ -43,9 +44,10 @@ test('stableSegmentOf: sunx 分支=身份槽整行替换 + 章程行组尾随追
   assert.equal(sunx[0], SUNX_IDENTITY_LINE, '身份槽单点替换（零双份）');
   assert.notEqual(sunx[0], IDENTITY_LINE, 'Sunx 身份行与 SunshineX 身份行不同值');
   assert.ok(sunx.includes(SUNX_WAKE_LINE), '唤醒语义告知行（常量单点）在场');
-  for (const line of SUNX_CHARTER_LINES) assert.ok(sunx.includes(line), '编排章程行逐行在场');
+  const charter = sunxCharterLines();
+  for (const line of charter) assert.ok(sunx.includes(line), '编排章程行逐行在场');
   assert.deepEqual(sunx.slice(1, base.length), base.slice(1), '身份槽之后的共享槽位与 standard 逐字节一致');
-  assert.deepEqual(sunx.slice(base.length), SUNX_CHARTER_LINES, '章程行组恒尾随（固定位置，前缀字节稳定）');
+  assert.deepEqual(sunx.slice(base.length), charter, '章程行组恒尾随（固定位置，前缀字节稳定）');
 });
 
 test('stableSegmentOf: sunxWorkerTail=段尾追 worker 覆写行——同面稳定段纯尾追（前缀连续），主链恒缺席（2026-11-16 二轮修剪）', () => {
@@ -84,8 +86,25 @@ test('Harness 装配透传：kind 到单发/Reactor 两处稳定段同源；char
   }
 });
 
-test('B-P1 批二 WAKE 同值锚：SUNX_LOOP_LINE 数值与 session/wake.ts 控制器缺省一致（双宿测试钉，跨层断言防漂移）', () => {
+test('B-P1 批二 WAKE 同值锚：章程行缺省数值与 session/wake.ts 控制器缺省一致（双宿测试钉，跨层断言防漂移）', () => {
   // 动态 require 避免生产 import 边（测试进程可跨层）
-  const { WAKE_MAX_CHAIN_DEFAULT } = require('../../session/wake');
-  assert.ok(SUNX_LOOP_LINE.includes(`~${WAKE_MAX_CHAIN_DEFAULT} auto-wakes`), '提示词行数值与控制器 maxChain 缺省同值');
+  const { WAKE_MAX_CHAIN_DEFAULT: WAKE_DEFAULT } = require('../../session/wake');
+  assert.equal(WAKE_DEFAULT, WAKE_MAX_CHAIN_DEFAULT, '双宿常量同值（浏览器包叶值导入恒零纪律下的测试锚）');
+  assert.ok(sunxLoopLine(WAKE_MAX_CHAIN_DEFAULT).includes(`~${WAKE_MAX_CHAIN_DEFAULT} auto-wakes`), '提示词行数值与控制器 maxChain 缺省同值');
+});
+
+test('唤醒上限随配置（SUNSHINEX_MAX_WAKE_CHAIN）：章程行数值随 env，未设=缺省 10；相邻帧稳定段内数值恒定（装配期求值=会话级常量）', () => {
+  const slot = 'SUNSHINEX_MAX_WAKE_CHAIN';
+  const saved = process.env[slot];
+  try {
+    assert.ok(sunxCharterLines().some((l) => l.includes(`~${WAKE_MAX_CHAIN_DEFAULT} auto-wakes`)), '未设=缺省值');
+    process.env[slot] = '25';
+    assert.equal(wakeMaxChainEnv(), 25, 'env 解析正整数生效');
+    const lines = sunxCharterLines();
+    assert.ok(lines.some((l) => l.includes('~25 auto-wakes')), '章程行数值随配置（控制器与提示词同源解析）');
+    assert.ok(!lines.some((l) => l.includes('~10 auto-wakes')), '配置后缺省值不残留');
+  } finally {
+    if (saved === undefined) delete process.env[slot];
+    else process.env[slot] = saved;
+  }
 });

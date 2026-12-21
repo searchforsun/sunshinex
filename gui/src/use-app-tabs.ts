@@ -59,7 +59,7 @@ export function useAppTabs(opts: {
   openTabInSession: (type: TabTypeId, params?: TabParams) => void;
   openDiffTab: (callId: string, path: string) => void;
   openTurndiffTab: (run: number, path: string) => void;
-  openAgentTab: (label: string, agentTitle?: string, task?: string, focusTaskId?: string) => void;
+  openAgentTab: (label: string, agentTitle?: string, task?: string, focusTaskId?: string, activityKey?: string) => void;
   leaderFocus: { member: string; text: string; dir: 'toLeader' | 'fromLeader'; nonce: number } | null;
   openLeaderBubble: (m: { member: string; text: string; dir: 'toLeader' | 'fromLeader' }) => void;
   /** 跨 Sunx 归因行定位信号(「点击气泡上蓝色 sunx 名字定位到对应发送气泡的
@@ -171,7 +171,7 @@ export function useAppTabs(opts: {
     }
     openTabInSession('turndiff', { run, path: norm });
   }, [openTabInSession, openSessionId]);
-  const openAgentTab = useCallback((label: string, agentTitle?: string, task?: string, focusTaskId?: string): void => { openTabInSession('agent', { label, agentTitle, task, focusTaskId }); }, [openTabInSession]);
+  const openAgentTab = useCallback((label: string, agentTitle?: string, task?: string, focusTaskId?: string, activityKey?: string): void => { openTabInSession('agent', { label, ...(agentTitle !== undefined ? { agentTitle } : {}), ...(task !== undefined ? { task } : {}), ...(focusTaskId !== undefined ? { focusTaskId } : {}), ...(activityKey !== undefined ? { activityKey } : {}) }); }, [openTabInSession]);
   /** 成员转录 leader 链接点击(「定位到主对话对应发送位置,不打开页签」):
    *  记 {member,text,dir,nonce} 下发 Chat——主对话滚到对应消息气泡/发送工具行并闪光 */
   const [leaderFocus, setLeaderFocus] = useState<{ member: string; text: string; dir: 'toLeader' | 'fromLeader'; nonce: number } | null>(null);

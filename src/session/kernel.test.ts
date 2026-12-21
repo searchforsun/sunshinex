@@ -131,6 +131,7 @@ test('③ 乱序:result 先到 call 后到 → 按 callId 归位同条(name 回�
   k.pump(ev('tool-result', 'file content here', { callId: 'x', ok: true, tool: 'read', status: 'completed' }, 100));
   assert.equal(k.replay().length, 1);
   assert.equal(k.replay()[0]!.md, '', 'tool md 恒空(字段单源)');
+  assert.equal(k.replay()[0]!.name, 'read', 'result 先行条立行即携载荷动词(拒绝/坏参调用零 call 帧,动词唯一源=result 载荷)');
   const seqBefore = k.replay()[0]!.seq;
   k.pump(ev('tool-call', 'read', { callId: 'x', input: { path: 'a.ts' }, status: 'pending' }, 200));
   const es = k.replay();

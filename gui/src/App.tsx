@@ -222,7 +222,11 @@ function AppShell(): JSX.Element {
     for (const r of subagentRows) if (r.externalAgent !== undefined) noteSubagentExternal(r.name, r.externalAgent);
   }, [subagentRows]);
   useEffect(() => {
-    for (const r of bgTasks) if (r.externalAgent !== undefined) noteSubagentExternal(r.label, r.externalAgent);
+    for (const r of bgTasks) {
+      if (r.externalAgent === undefined) continue;
+      noteSubagentExternal(r.label, r.externalAgent);
+      if (r.title !== undefined && r.title !== '') noteSubagentExternal(r.title, r.externalAgent);
+    }
   }, [bgTasks]);
   useEffect(() => {
     for (const m of projection.team) if (m.externalAgent !== undefined) noteSubagentExternal(m.name, m.externalAgent);
@@ -763,7 +767,7 @@ function AppShell(): JSX.Element {
   const {
     memoryFocus, openMemoryTab, learnedFocus, openLearnedTab, menuDir,
     openProjectDirectory, openDirectoryPath, openFileTab, openFileFromTree, openSunxInstance,
-    bgFocus, subagentFocus, openTaskFocus, setMenuDir,
+    bgFocus, subagentFocus, consumePanelFocus, openTaskFocus, setMenuDir,
   } = useAppLinks({ connInstance, connRef, openRoot, openSessionId, openSession, openTabInSession, openBoardTab, setTaskFocus, setMenuClosed, showOpError });
   /** 跨 Sunx 归因行点击（「点击气泡上蓝色 sunx 名字定位到对应发送气泡的轮次中」）：
    *  打开发送方实例（attachSunx 直寻址重开）+ 下发该轮定位信号——Chat 播种后滚到对应 run 并闪光； 
@@ -838,7 +842,7 @@ function AppShell(): JSX.Element {
   /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H);
    *  4A-5:mergedAgentActivities 自 services 解耦,经 AgentActivitiesContext 下发——子智能体桶
    *  高频整替只重渲染 'agent' 订阅页签,不再打穿全页签体 memo */
-  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
+  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, consumePanelFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
   const activeTab = tabState.tabs.find((t) => t.uid === tabState.activeUid) ?? null;
 
   /** 右栏开合(从 WindowControls 内联抽单点):搜索「操作」分类与窗控钮共用同一语义 */

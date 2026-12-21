@@ -37,7 +37,7 @@ test('三态事件面：model-start 先于工具事件、tool-call/tool-result �
     assert.equal(types.filter((t) => t === 'model-start').length, 2, '两个模型轮各发一次 model-start');
     assert.ok(types.indexOf('model-start') < types.indexOf('tool-call'), 'model-start 先于 tool-call');
     const call = events.find((e) => e.type === 'tool-call');
-    assert.equal(call?.payload?.status, 'pending');
+    assert.equal(call?.payload?.status, 'running', 'call 帧唯一形态=执行起点 running(行出生;批前 pending 预告退役)');
     assert.equal(call?.payload?.callId, 'step:1-idx:0');
     const result = events.find((e) => e.type === 'tool-result');
     assert.equal(result?.payload?.callId, 'step:1-idx:0', 'tool-result 与 tool-call 同 callId 配对');
@@ -60,9 +60,9 @@ test('三态事件面：并行批 callId 逐项独立', async () => {
       '{"done":true,"reply":"ok"}',
     ]), (e) => events.push(e)).run({ goal: '并行读' }, { maxSteps: 3 });
     const callIds = events.filter((e) => e.type === 'tool-call').map((e) => e.payload?.callId);
-    // P11 三帧:批前先行上屏双 pending,执行起点补发 running——每调用 pending+running 两次 tool-call(同 callId 幂等回填);
-    // 并发支 running 帧序确定:各回调首个 await 前的同步段按序跑完(r0 先于 r1)
-    assert.deepEqual(callIds, ['step:1-idx:0', 'step:1-idx:1', 'step:1-idx:0', 'step:1-idx:1']);
+    // 行出生=执行起点:每执行调用恰一帧 running 型 tool-call(批前 pending 预告退役);
+    // 并发支出生帧序确定:各回调首个 await 前的同步段按序跑完(r0 先于 r1)
+    assert.deepEqual(callIds, ['step:1-idx:0', 'step:1-idx:1']);
     const resultIds = events.filter((e) => e.type === 'tool-result').map((e) => e.payload?.callId);
     assert.deepEqual(resultIds, ['step:1-idx:0', 'step:1-idx:1'], '结果按调用序与 callId 成对');
   } finally {

@@ -186,6 +186,8 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 稳定段 golden / Sunx 章程 / 共享行钉长（§10） | `src/harness/prompts/*.test.ts`（sunx-charter / entity-ref-line 等） | |
 | daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
 | GUI 图标 ≥14px（GUI-STYLE 铁律 7） | `gui/src/icon-min.test.ts` | |
+| 虚拟窗口阅读位回钉按锚块真实盒位移（单点 `pinReadingAnchor`，不按「实测−模型」算术补差） | `gui/src/pages/chat/MessageList.vlist-pin.test.tsx`（RO 当拍 / 换界）+ `gui/src/pages/chat/use-chat-scroll.anchor.test.ts`（锚与回钉量） | 算术补差与浏览器布局期钳位叠加=视口被推进 spacer（白屏一帧） |
+| 段头/聚合头淡入动画只随 `data-enter` 播（虚拟窗重挂不重放）；折叠段收合侧 opacity 延迟一个高度时长；无近期折叠点击的 closed 翻转（run 收束自动收合）瞬时完成（`data-instant`） | `gui/src/fold-anim-gate.test.ts`（CSS 形态）+ `gui/src/pages/chat/ToolGroups.test.tsx`（点击分流） | 无闸时重挂重放 0.18s 淡入=快滚上翻视口顶空白一瞬；收合动画窗口=视口顶露空盒数帧（合成器呈现帧，强制重绘截图不可见） |
 | R1 分层反向边（§4） | `scripts/arch-check.mjs` + `src/arch-check.test.ts` | TECH-DEBT Q 类 tui 边族自此脚本化；目录级互引仍归 TECH-DEBT 人工轮 |
 | R2 ID 方言（§4） | 同上 | 前缀方言全表唯一登记见 src/ids.ts |
 | R3 提示词面动态源（§10） | 同上 | |
@@ -196,6 +198,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | §2 低频操作段 / §5 依赖台账 / §12 构建规范与铁律 / §3 全树 | `docs/RELEASE-DEPLOY.md` / `docs/DEPS-LEDGER.md` / `docs/GUI-STYLE.md` / `docs/REPO-MAP.md` | 正文只留指针，搬家零删减 |
 | 实证验收纪律六条（§9） | 无法机检 | 本节承载 |
 | 子进程 env 凭据剥离 / full-access 豁免（spec 2026-12-21 路线 1） | `src/harness/security/env-strip.test.ts` + `chain.test.ts` env 用例 | 观测面 = selfcheck `env-strip :` 行；外置 agent 面不消费 |
+| 命令面自进程/浏览器击杀底线（2026-12-21 用户报障「重启浏览器连坐应用重启」） | `src/harness/security/guard.test.ts`（自进程击杀/浏览器映像族用例）+ `modes.ts` `BROWSER_PROCESS_IMAGES` | 与破坏性命令底线同级：任何权限档生效、allow 规则不豁免；按 PID 杀自己拉起的进程不受影响 |
 | full-access 切档 confirm 门 / 恢复 notice（spec 2026-12-21 路线 5） | `src/serve/session-handlers.test.ts` + `gui/src/i18n-notice.test.ts` | TUI 确认卡随 session.plan 测试锚 |
 | 网络出口策略 opt-in / 域名 allowlist / 代理 env 注入（spec 2026-12-21 路线 3） | `src/harness/security/net-rules.test.ts` + `net-proxy.test.ts` + `net-policy.test.ts` + `chain.test.ts` 注入用例 | 观测面 = selfcheck `net-policy :` 行 advisory/enforced 如实分级；opt-in 红线 = off 时零代理变量注入 |
 | macOS Seatbelt 围栏（spec 2026-12-21 路线 2） | `src/harness/security/seatbelt.test.ts` + `sandbox.isolation.test.ts` + `chain.test.ts` execWrap 分派锚（闸序：policy off→null / on+full-access→file-only / on→deny 一体）+ `src/harness/net-policy-dispose.test.ts`（disposed 旗锚） | profile 三形态为契约（darwin 真机不可得）：deny（缺省）/ open（full-access file-only 零削弱）；macOS 眼验项登记 = sandbox-exec `--` 相容性 / deny-allow 覆写语义 / ssh helper 注入实测（docs/PLATFORM.md） |

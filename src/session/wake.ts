@@ -180,8 +180,8 @@ export interface WakeControllerOpts {
 
 /** 连续自动唤醒上限缺省：本叶值导入恒零
  *  （session/entry 经 GUI chat-reducer 进浏览器包，leader.test 守卫钉）——spec §5.2「单点到
- *  termination-config」在浏览器包纪律下不可行，改双宿 + 测试锚同值钉（SUNX_LOOP_LINE 含
- *  `~${WAKE_MAX_CHAIN_DEFAULT}` 由 harness 侧测试跨层断言）。导出仅供该测试锚消费 */
+ *  termination-config」在浏览器包纪律下不可行，改双宿 + 测试锚同值钉（两常量同值、提示词行
+ *  `~缺省` 形态由 harness 侧测试跨层断言）。导出仅供该测试锚消费 */
 export const WAKE_MAX_CHAIN_DEFAULT = 10;
 const WAKE_BATCH_MS_DEFAULT = 1500;
 

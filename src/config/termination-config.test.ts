@@ -16,6 +16,8 @@ import {
   COMPACTION_THRESHOLD_DEFAULT,
   COMPACTION_THRESHOLD_MIN,
   COMPACTION_THRESHOLD_MAX,
+  wakeMaxChainEnv,
+  WAKE_MAX_CHAIN_DEFAULT,
 } from './termination-config';
 
 test('未设/空串回 undefined，消费点取内置缺省', () => {
@@ -25,6 +27,7 @@ test('未设/空串回 undefined，消费点取内置缺省', () => {
   assert.equal(graphNodesEnv({}), undefined);
   assert.equal(mainTokenCapEnv({}), undefined);
   assert.equal(subagentTokenCapEnv({}), undefined);
+  assert.equal(wakeMaxChainEnv({}), undefined);
 });
 
 test('合法正整数生效', () => {
@@ -33,6 +36,7 @@ test('合法正整数生效', () => {
   assert.equal(graphNodesEnv({ SUNSHINEX_MAX_GRAPH_NODES: '2500' }), 2500);
   assert.equal(mainTokenCapEnv({ SUNSHINEX_MAX_TOKENS: '2000000' }), 2_000_000);
   assert.equal(subagentTokenCapEnv({ SUNSHINEX_SUBAGENT_TOKEN_CAP: '500000' }), 500_000);
+  assert.equal(wakeMaxChainEnv({ SUNSHINEX_MAX_WAKE_CHAIN: '25' }), 25);
 });
 
 test('零/负/小数/非法文本 fail-fast 抛错且 message 带槽名', () => {
@@ -52,6 +56,11 @@ test('零/负/小数/非法文本 fail-fast 抛错且 message 带槽名', () => 
     () => subagentTokenCapEnv({ SUNSHINEX_SUBAGENT_TOKEN_CAP: '-5' }),
     /SUNSHINEX_SUBAGENT_TOKEN_CAP/,
   );
+  assert.throws(() => wakeMaxChainEnv({ SUNSHINEX_MAX_WAKE_CHAIN: '2.5' }), /SUNSHINEX_MAX_WAKE_CHAIN/);
+});
+
+test('WAKE_MAX_CHAIN_DEFAULT=10：控制器缺省与提示词行缺省同源单点（session/wake.ts 双宿常量由 sunx-charter.test 跨层钉）', () => {
+  assert.equal(WAKE_MAX_CHAIN_DEFAULT, 10);
 });
 
 test('resolveRunWindow：当前模型窗口 > SUNSHINEX_CONTEXT_WINDOW > 200k 缺省（run 级窗口解析单点）', () => {

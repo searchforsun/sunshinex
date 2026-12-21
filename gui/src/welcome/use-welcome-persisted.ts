@@ -32,19 +32,59 @@ export function useWelcomePersistedModel(modelChoices: Array<{ id: string; effor
   selEffort: string;
   setSelEffort: (v: string) => void;
 } {
-  const [selModel, setSelModel] = useState<string | undefined>(() => localStorage.getItem('sx-welcome:model') ?? undefined);
-  const [selEffort, setSelEffort] = useState<string>(() => localStorage.getItem('sx-welcome:effort') ?? 'medium');
+  const [selModel, setSelModel] = useState<string | undefined>(() => {
+    try {
+      return localStorage.getItem('sx-welcome:model') ?? undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  const [selEffort, setSelEffort] = useState<string>(() => {
+    try {
+      return localStorage.getItem('sx-welcome:effort') ?? 'medium';
+    } catch {
+      return 'medium';
+    }
+  });
   useEffect(() => {
-    if (selModel !== undefined) localStorage.setItem('sx-welcome:model', selModel);
-    else localStorage.removeItem('sx-welcome:model');
+    try {
+      if (selModel !== undefined) localStorage.setItem('sx-welcome:model', selModel);
+      else localStorage.removeItem('sx-welcome:model');
+    } catch { /* 隐私模式写失败静默 */ }
   }, [selModel]);
   useEffect(() => {
-    localStorage.setItem('sx-welcome:effort', selEffort);
+    try {
+      localStorage.setItem('sx-welcome:effort', selEffort);
+    } catch { /* 隐私模式写失败静默 */ }
   }, [selEffort]);
   useEffect(() => {
     if (selModel !== undefined && modelChoices.length > 0 && !modelChoices.some((c) => c.id === selModel)) setSelModel(undefined);
   }, [modelChoices, selModel]);
   return { selModel, setSelModel, selEffort, setSelEffort };
+}
+
+/** 欢迎页权限档持久（同模型/强度/项目键族）：上次选择挂载即读回，发送建会话随档应用；
+ *  隐私模式读失败回落 full-access、写失败静默。 */
+export type WelcomeApprovalMode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
+const WELCOME_MODES: ReadonlyArray<WelcomeApprovalMode> = ['read-only', 'acceptEdits', 'full-access', 'plan'];
+export function useWelcomePersistedMode(): {
+  mode: WelcomeApprovalMode;
+  setMode: (v: WelcomeApprovalMode) => void;
+} {
+  const [mode, setMode] = useState<WelcomeApprovalMode>(() => {
+    try {
+      const raw = localStorage.getItem('sx-welcome:mode');
+      return raw !== null && (WELCOME_MODES as ReadonlyArray<string>).includes(raw) ? (raw as WelcomeApprovalMode) : 'full-access';
+    } catch {
+      return 'full-access';
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('sx-welcome:mode', mode);
+    } catch { /* 隐私模式写失败静默 */ }
+  }, [mode]);
+  return { mode, setMode };
 }
 
 /** 项目/分支/隔离三态选择持久（「切会话不回默认」）：三态变更即写

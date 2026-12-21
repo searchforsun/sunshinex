@@ -127,7 +127,7 @@ export const ChatTranscript = memo(function ChatTranscript(props: Omit<MessageLi
     && a.running === b.running
     && a.liveSteps === b.liveSteps
     && a.liveTokens === b.liveTokens
-    && a.toolProgress === b.toolProgress
+    && a.toolProgresses === b.toolProgresses
     && a.sideChat === b.sideChat
     && a.sunxName === b.sunxName
     && a.channelChat === b.channelChat

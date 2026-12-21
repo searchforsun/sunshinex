@@ -70,8 +70,9 @@ export function mergeTodoBatches(batches: ReadonlyArray<TodoBatch>): TodoBatch[]
 export type WaitClass = 'exec' | 'agent' | 'mixed' | 'any' | 'unknown';
 
 /** 后台任务 id → 转录映射引用(名/提示词/类别):exec=后台命令、subagent=子智能体、undefined kind=未入映射。
- *  等待行类型动词/聚合头分型/子智能体页共用此形 */
-export type TaskAgentRef = { name: string; prompt?: string; kind?: 'exec' | 'subagent' };
+ *  等待行类型动词/聚合头分型/子智能体页共用此形。id=映射键(账本 taskId=wire subagentTaskId)
+ *  随引用带出——等待行链接开转录档按其寻址(同 label 异分派各开各档) */
+export type TaskAgentRef = { name: string; prompt?: string; kind?: 'exec' | 'subagent'; id?: string };
 
 export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { kind?: string } | undefined) | undefined): WaitClass {
   if (!Array.isArray(taskIds) || taskIds.length === 0) return 'any';

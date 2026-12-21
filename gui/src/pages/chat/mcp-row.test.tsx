@@ -123,8 +123,9 @@ describe('后台 exec 任务名解析(purpose 优先,2026-11-07)', () => {
     expect(name('task_2e3f4a5b-6c7d-4e8f-9a01-223344556677')).toBe('sleep 99');
     expect(name('task_3f4a5b6c-7d8e-4f90-ab12-334455667788')).toBe('跑全量测试');
     const ref = taskAgentResolverOf(entries);
-    expect(ref('task_1d2e3f4a-5b6c-4d7e-8f90-112233445566')).toEqual({ name: '启动开发服务器', kind: 'exec' });
-    expect(ref('task_3f4a5b6c-7d8e-4f90-ab12-334455667788')).toEqual({ name: '跑全量测试', kind: 'exec' });
+    // id=映射键随引用带出(转录档按分派级唯一键寻址)
+    expect(ref('task_1d2e3f4a-5b6c-4d7e-8f90-112233445566')).toEqual({ name: '启动开发服务器', kind: 'exec', id: 'task_1d2e3f4a-5b6c-4d7e-8f90-112233445566' });
+    expect(ref('task_3f4a5b6c-7d8e-4f90-ab12-334455667788')).toEqual({ name: '跑全量测试', kind: 'exec', id: 'task_3f4a5b6c-7d8e-4f90-ab12-334455667788' });
     expect(ref('task_2e3f4a5b-6c7d-4e8f-9a01-223344556677')).toBeUndefined();
   });
 });

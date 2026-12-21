@@ -143,6 +143,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "maxSteps": 400,                                  // Reactor 单 run 步数上限
   "maxLoopIterations": 200,                         // Loop 修正环节点执行步上限
   "maxGraphNodes": 1000,                            // Graph 全链路节点步累计上限
+  // "maxWakeChain": 10,                            // 连续自动唤醒上限（两次用户消息之间后台任务自动续跑的轮数；触顶停链并提示，用户消息即归零）
   // "maxTokens": 2000000,                          // 主链单次提交 token 硬顶（累计用量量纲）；缺省不设——预算是兜底不是限制，护栏交给步数与墙钟
   // "subagentTokenCap": 1000000,                   // 子智能体 token 硬顶（独享值，不继承主链剩余）；缺省不设
   // "teamTokenCap": 1000000,                       // 团队 token 硬顶（主代理团队侧限额，用满后新任务排队，见 5.6）；缺省不设
@@ -613,7 +614,7 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 | 键 | 语义 |
 | --- | --- |
 | `sandbox` | Linux 下命令执行经 Landlock 内核围栏；`off` 一键关 |
-| `isolation` | 隔离口径 `landlock` / `container` / `host`，留空自动探测（selfcheck 上屏） |
+| `isolation` | 隔离口径 `landlock` / `seatbelt` / `container` / `host`，留空自动探测（selfcheck 上屏） |
 
 known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类命令在沙箱内失败，先设置 `SUNSHINEX_SANDBOX=off` 重试即可恢复，并向上游回报该环境信息。
 

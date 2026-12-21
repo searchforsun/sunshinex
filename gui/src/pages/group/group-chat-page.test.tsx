@@ -66,7 +66,7 @@ function makeConn(): Connection {
 
 describe('GroupChatPage', () => {
   // 模块级三 Map（房间缓存/滚动驻留/草稿）跨用例残留——统一开屏清档（复位缝,D114 批2）
-  beforeEach(() => { resetGroupChatCachesForTests(); });
+  beforeEach(() => { resetGroupChatCachesForTests(); localStorage.clear(); });
 
   it('渲染群名/右侧群主气泡/左侧成员气泡（发送行+首行引用）；送达组件不展示', async () => {
     const conn = makeConn();
@@ -412,5 +412,19 @@ describe('GroupChatPage', () => {
     fireEvent.change(input, { target: { value: '不存在的词' } });
     await waitFor(() => expect(conn.sunxGroupSearch).toHaveBeenCalledWith('grp_x', '不存在的词', 50));
     expect(await screen.findByText('无匹配结果')).toBeDefined();
+  });
+
+  it('模型/思考强度/权限选择按群持久(本地档):切换后写入,重挂同群恢复', async () => {
+    const conn = makeConn();
+    const first = render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    fireEvent.click(screen.getByRole('button', { name: '权限' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /工作区编辑/ }));
+    await waitFor(() => expect(localStorage.getItem('sx-group-selection:grp_x')).toContain('acceptEdits'));
+    first.unmount();
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    const pill = screen.getByRole('button', { name: '权限' });
+    expect(pill.textContent).toContain('工作区编辑');
   });
 });

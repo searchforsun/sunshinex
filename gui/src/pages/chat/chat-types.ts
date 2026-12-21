@@ -16,6 +16,10 @@ export interface ToolProgress {
   tool: string;
   path?: string;
   lines: number;
+  /** 工具流块序(消息内 tool_use 块 index):影子行按调用逐条出——同轮 N 个调用即 N 行,
+   *  帧到即弹(2026-12-21 用户裁定「立即弹出来 n 行正在编辑,后台发什么就显示什么」);
+   *  单值行逐块覆盖与 ×N 计数形态均退役(覆盖=行被反复替换错觉,计数不合项目风格) */
+  index: number;
 }
 
 export interface ChatSink {
@@ -85,8 +89,9 @@ export interface ChatProps {
   /** 轮次 checkpoint 通道(「每轮精确看到自己的改动」):改动条文件名点击 →
    *  本轮单文件 diff 页签(run+path 寻址;App 接 openTabInSession('turndiff',{run,path})) */
   onOpenTurnDiff?: (run: number, path: string) => void;
-  /** G14.171 spawn 行子智能体名=蓝色链接:点开对应 agent 只读标签页(App 接 openTabInSession('agent',{label,agentTitle})) */
-  onOpenAgent?: (label: string, agentTitle: string, task?: string) => void;
+  /** G14.171 spawn 行子智能体名=蓝色链接:点开对应 agent 只读标签页(App 接 openTabInSession('agent',{label,agentTitle}))。
+   *  activityKey=后台分派唯一 id(回执 taskId=wire subagentTaskId)——同 label 异分派各开各档 */
+  onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void;
   /** 浏览器工具联动(「浏览器默认直接打开侧栏的浏览器」):browser_navigate
    *  落条时上抛目标 url,App 开 web 页签跟随(判重/聚焦由 openTabInSession 承担);可选防桩免配 */
   onOpenWeb?: (url: string) => void;

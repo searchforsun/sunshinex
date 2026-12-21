@@ -45,6 +45,9 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   archiveRetentionDays: 'SUNSHINEX_ARCHIVE_RETENTION_DAYS',
   maxLoopIterations: 'SUNSHINEX_MAX_LOOP_ITERATIONS',
   maxGraphNodes: 'SUNSHINEX_MAX_GRAPH_NODES',
+  // 连续自动唤醒上限(2026-12-21):两次用户消息之间 WakeController 自动续跑轮数上限——触顶停链
+  // (notice「auto-wake limit reached」),用户消息归零;消费点两宿主构造+提示词告知行
+  maxWakeChain: 'SUNSHINEX_MAX_WAKE_CHAIN',
   maxTokens: 'SUNSHINEX_MAX_TOKENS',
   subagentTokenCap: 'SUNSHINEX_SUBAGENT_TOKEN_CAP',
   teamTokenCap: 'SUNSHINEX_TEAM_TOKEN_CAP',

@@ -37,6 +37,7 @@ import { capGroupCache, groupDrafts, useGroupRoom } from './use-group-room';
 import { useGroupVirtualWindow } from './use-group-virtual-window';
 import { useConfigChanged } from '../../use-config-changed';
 import { useGroupAskDock } from './use-group-ask-dock';
+import { readGroupSelection, writeGroupSelection } from './group-selection';
 
 /** 群三缓存（房间/滚动/草稿）+缓存帽+测试复位缝随 D114 批5 迁 use-group-room——此处再导出保
  *  既有导入面（group-chat-page.test 消费 resetGroupChatCachesForTests）。 */
@@ -91,13 +92,15 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [models, setModels] = useState<Array<{ id: string; model: string; displayName?: string }>>([]);
   /** config-changed tick(模型清单重拉信号——见 models effect 注) */
   const cfgTicks = useConfigChanged(conn);
-  const [model, setModel] = useState('');
-  const [mode, setMode] = useState<'' | 'read-only' | 'acceptEdits' | 'full-access'>('');
+  const [model, setModel] = useState(() => readGroupSelection(groupId).model);
+  const [mode, setMode] = useState<'' | 'read-only' | 'acceptEdits' | 'full-access'>(() => readGroupSelection(groupId).mode);
+  /** 选择面水合闸：按群读档的同一拍不把旧值写回（防切群瞬间清档） */
+  const selectionHydrateRef = useRef<string | null>(groupId);
   /** 模型/权限 pill 弹层（换主对话同件——ModeMenu 富行弹层） */
   const [settingsPop, setSettingsPop] = useState<'model' | 'mode' | null>(null);
   /** 思考强度（「模型选择怎么没有强度选择条」）：''=跟随成员各档（不透传），
    *  具体档随发送 body 逐目标 setEffort；滑条共享主对话 EffortSlider。 */
-  const [effort, setEffort] = useState('');
+  const [effort, setEffort] = useState(() => readGroupSelection(groupId).effort);
   /** 主对话同源动态限宽（「输入框用主对话动态三级宽度」）：
    *  群主列不在 .sx-main 内，App 的 RO 写不到——本列自挂同一 chatMaxFor 阶梯 RO。 */
   const mainRef = useRef<HTMLDivElement | null>(null);
@@ -148,8 +151,11 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   // 见其头注——同 deps 两 effect 按声明序执行,与原单 effect 内序语义等价）：
   useEffect(() => {
     setPlusOpen(false);
-    setModel('');
-    setMode('');
+    const sel = readGroupSelection(groupId);
+    setModel(sel.model);
+    setMode(sel.mode);
+    setEffort(sel.effort);
+    selectionHydrateRef.current = groupId;
     // 草稿驻留：回群恢复上次的输入与图片（提交通后 effect 落空值）
     const draft = groupDrafts.get(groupId);
     setInput(draft?.input ?? '');
@@ -161,6 +167,15 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       () => setSupported([...SUNX_GROUP_COMMANDS]),
     );
   }, [conn, groupId]);
+
+  // 选择面写档（模型/强度/权限按群持久）：读档同拍跳过；变化即落
+  useEffect(() => {
+    if (selectionHydrateRef.current === groupId) {
+      selectionHydrateRef.current = null;
+      return;
+    }
+    writeGroupSelection(groupId, { model, mode, effort });
+  }, [groupId, model, mode, effort]);
 
   // 模型清单(「新加的模型不在模型列表」):挂载/切群拉取 + config-changed
   // settings/providers 帧重拉(daemon 收帧前已热载共享切换器,refreshModelLayer 同口径)——独立 effect

@@ -39,7 +39,7 @@ import { WelcomeBranchMenu } from './welcome-branch-menu';
 import { WelcomeOverlays } from './welcome-overlays';
 import { useWelcomeTokenGuards } from './use-welcome-token-guards';
 import { useWelcomeSend } from './use-welcome-send';
-import { readPersistedIsolate, readPersistedProject, useOptsBarCut, useWelcomeDraft, useWelcomePersistedModel, useWelcomePersistedPicks } from './use-welcome-persisted';
+import { readPersistedIsolate, readPersistedProject, useOptsBarCut, useWelcomeDraft, useWelcomePersistedMode, useWelcomePersistedModel, useWelcomePersistedPicks } from './use-welcome-persisted';
 
 /** 欢迎页 composer 独立模块（D32 中口径件批App-1 自 App.tsx 平移,行为零变化;
  *  模块私有件转公开导出——消费方仅 App.tsx 一处）。 */
@@ -99,8 +99,8 @@ export function WelcomeComposer({
   const [hint, setHint] = useState('');
   /** 待发图片附件+灯箱源+attach 入口（useWelcomeImages 单点,D62 批G 外提;≤8 帽溢出提示经 setHint） */
   const { images, setImages, lightboxSrc, setLightboxSrc, attachImages } = useWelcomeImages(setHint);
-  /** 审批模式(G10-C16):新会话创建时带出;缺省 full-access(serve 缺省档;权限档改名对齐后端) */
-  const [mode, setMode] = useState<'read-only' | 'acceptEdits' | 'full-access' | 'plan'>('full-access');
+  /** 审批模式(G10-C16):新会话创建时带出;上次选择持久读回(缺省 full-access,serve 缺省档) */
+  const { mode, setMode } = useWelcomePersistedMode();
   const [modeOpen, setModeOpen] = useState(false);
   /** 工作区隔离(「新会话可选 git worktree 隔离」):pill 武装态随提交下发;
    *  首次开启弹说明框(益处/代价),armed 后再点即解除。仅 git 项目可开(gitBr 在场判定);

@@ -1,5 +1,6 @@
+import * as path from 'node:path';
 import { PolicyEngine } from './policy';
-import { READONLY_WHITELIST, PermissionMode, DESTRUCTIVE_COMMANDS, DESTRUCTIVE_PIPE, WRITE_TOOL_NAMES, READONLY_DENY } from './modes';
+import { READONLY_WHITELIST, PermissionMode, DESTRUCTIVE_COMMANDS, DESTRUCTIVE_PIPE, WRITE_TOOL_NAMES, READONLY_DENY, BROWSER_PROCESS_IMAGES } from './modes';
 import { resolveWebSearchEndpoint } from './websearch-endpoint';
 import { ApprovalDecision, ApprovalRequest } from '../../types';
 import { isWithin } from '../../paths';
@@ -54,6 +55,10 @@ export class SecurityGuard {
     if (decision === 'deny') return { allowed: false, reason: 'COMMAND_DENIED: deny rule matched' };
     if (tool === 'Bash' && this.isDestructiveCommand(specifier)) {
       return { allowed: false, reason: `COMMAND_DENIED: destructive command blocked by safety floor: ${specifier.slice(0, 80)}` };
+    }
+    // 自进程/浏览器击杀底线与破坏性命令同级：任何权限模式生效、allow 规则不豁免——免审批 ≠ 免策略
+    if (tool === 'Bash' && this.isSelfOrBrowserKill(specifier)) {
+      return { allowed: false, reason: `COMMAND_DENIED: killing the host app or the user's browser processes is blocked by safety floor (kill only processes you started, by their PID): ${specifier.slice(0, 80)}` };
     }
     // 类别硬底线与破坏性命令同级：先于 allow 规则求值，策略规则不可豁免；full-access 模式同样不豁免（免审批 ≠ 免策略）
     if (tool === 'WebFetch') {
@@ -320,6 +325,46 @@ export class SecurityGuard {
     if (base.startsWith('mkfs')) return true;
     if (DESTRUCTIVE_COMMANDS.includes(base)) return true;
     return DESTRUCTIVE_PIPE.test(cmd);
+  }
+
+  /** 自进程/浏览器击杀底线（2026-12-21 用户报障「重启浏览器把应用带重启」的结构闸）：桌面端应用=
+   *  内置浏览器=daemon 宿主同进程（shell/src/daemon.ts「壳主进程即 daemon 宿主」）,网页端 GUI 页签
+   *  住在用户浏览器里——按映像名整族杀或按 PID 杀自身/父进程都是不可逆自毁,浏览器工具面杀不到
+   *  （CDP facade 禁 Browser.close）,命令面由此闸封死。按 PID 杀自己拉起的进程不受影响（测试清理
+   *  等既有流零感知）。脚本语言/wmic/命令替换等绕行形态不逐个追——底线是防轻率误伤面,与 curl|sh
+   *  同口径（CC 同款诚实边界：safety floor isn't a security boundary） */
+  private isSelfOrBrowserKill(cmd: string): boolean {
+    const tokens = cmd.trim().split(/\s+/);
+    const first = tokens[0] ?? '';
+    const base = (first.split(/[\\/]/).pop() ?? first).toLowerCase();
+    const unquote = (t: string): string => t.replace(/^["']|["']$/g, '');
+    const imageOf = (t: string): string => unquote(t).toLowerCase().replace(/\.exe$/, '');
+    const ownPids = new Set([String(process.pid), String(process.ppid)]);
+    const ownImage = path.basename(process.execPath).toLowerCase().replace(/\.exe$/, '');
+    const protectedImage = (img: string): boolean => BROWSER_PROCESS_IMAGES.has(img) || img === ownImage;
+    if (base === 'taskkill') {
+      const targets = tokens.slice(1).map((t) => t.toLowerCase());
+      for (let i = 0; i < targets.length; i++) {
+        const t = targets[i] ?? '';
+        if ((t === '/pid' || t === '-pid') && ownPids.has(targets[i + 1] ?? '')) return true;
+        if ((t === '/im' || t === '-im') && protectedImage(imageOf(targets[i + 1] ?? ''))) return true;
+      }
+      return false;
+    }
+    if (base === 'kill') return tokens.slice(1).some((t) => ownPids.has(t));
+    if (base === 'pkill' || base === 'killall') {
+      return tokens.slice(1).some((t) => {
+        if (t.startsWith('-')) return false;
+        return protectedImage(imageOf(t));
+      });
+    }
+    if (/(?:^|[\\/])(?:powershell|pwsh)(?:\.exe)?$/i.test(first) || base === 'stop-process') {
+      const name = /-Name\s+["']?([^\s"']+)/i.exec(cmd);
+      if (name !== null && protectedImage(imageOf(name[1] ?? ''))) return true;
+      const id = /-Id\s+(\d+)/i.exec(cmd);
+      if (id !== null && ownPids.has(id[1] ?? '')) return true;
+    }
+    return false;
   }
 
   /** webfetch 卫生底线：URL 合法 → 仅 http/https（不做域名限制）；返回拒绝决策，放行返回 null */

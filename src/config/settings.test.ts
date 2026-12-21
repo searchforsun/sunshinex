@@ -284,9 +284,9 @@ test('language 槽（D9）：settings language:"zh" 填 SUNSHINEX_LANGUAGE；she
   }
 });
 
-test('SEMANTIC_KEYS 全表钉子：43 键、槽名规范、providers/channels 密钥不进表（密钥内联进条目，2026-11-22 推翻 D6）', () => {
+test('SEMANTIC_KEYS 全表钉子：44 键、槽名规范、providers/channels 密钥不进表（密钥内联进条目，2026-11-22 推翻 D6）', () => {
   const entries = Object.entries(SEMANTIC_KEYS);
-  assert.equal(entries.length, 43, '可配置变量全量语义化：新增/删除键必须同步本表与 MANUAL.md 模板（2026-11-21 增 archiveRetentionDays；2026-11-22 增 embeddingApiKey/websearchApiKey——env 分组退役，非 provider 密钥转正语义键；增 channelsDir——通道持久化容器目录，2026-11-22 用户裁定；2026-12-06 增 voiceInput——桌面语音输入，2026-12-05；2026-12-17 退 transcribeProvider/transcribeModel——voiceModels 结构化键取代；2026-12-17 增 subagentModel/subagentReasoningEffort——子智能体模型与思考强度覆写，留空=跟随主对话；2026-12-21 增 networkPolicy——exec 网络出站策略总闸，opt-in 红线：仅 on 启用，其余含缺席=关）');
+  assert.equal(entries.length, 44, '可配置变量全量语义化：新增/删除键必须同步本表与 MANUAL.md 模板（2026-11-21 增 archiveRetentionDays；2026-11-22 增 embeddingApiKey/websearchApiKey——env 分组退役，非 provider 密钥转正语义键；增 channelsDir——通道持久化容器目录，2026-11-22 用户裁定；2026-12-06 增 voiceInput——桌面语音输入，2026-12-05；2026-12-17 退 transcribeProvider/transcribeModel——voiceModels 结构化键取代；2026-12-17 增 subagentModel/subagentReasoningEffort——子智能体模型与思考强度覆写，留空=跟随主对话；2026-12-21 增 networkPolicy——exec 网络出站策略总闸，opt-in 红线：仅 on 启用，其余含缺席=关；增 maxWakeChain——连续自动唤醒上限，触顶停链 notice「auto-wake limit reached」随 GUI 语言渲染）');
   assert.equal(SEMANTIC_KEYS['voiceInput'], 'SUNSHINEX_VOICE_INPUT', '桌面语音输入总闸语义键（on 时输入框显语音钮，生效还需 voiceModels 有 enabled 条目，2026-12-05）');
   assert.equal(SEMANTIC_KEYS['transcribeProvider'], undefined, 'transcribeProvider 已退役（2026-12-17）：voiceModels 结构化键取代 providers 条目间接模式');
   assert.equal(SEMANTIC_KEYS['transcribeModel'], undefined, 'transcribeModel 已退役（2026-12-17）：条目 model 字段取代，零缺省模型');
@@ -310,6 +310,7 @@ test('SEMANTIC_KEYS 全表钉子：43 键、槽名规范、providers/channels �
   assert.equal(SEMANTIC_KEYS['maxSteps'], 'SUNSHINEX_MAX_STEPS', '长任务终止：Reactor 步数上限');
   assert.equal(SEMANTIC_KEYS['maxLoopIterations'], 'SUNSHINEX_MAX_LOOP_ITERATIONS', '长任务终止：Loop 修正环轮数上限');
   assert.equal(SEMANTIC_KEYS['maxGraphNodes'], 'SUNSHINEX_MAX_GRAPH_NODES', '长任务终止：Graph 节点步上限');
+  assert.equal(SEMANTIC_KEYS['maxWakeChain'], 'SUNSHINEX_MAX_WAKE_CHAIN', '长任务终止：连续自动唤醒上限（2026-12-21，触顶停链）');
   assert.equal(SEMANTIC_KEYS['maxTokens'], 'SUNSHINEX_MAX_TOKENS', '长任务终止：主链 token 硬顶（缺省不设，预算是兜底不是限制）');
   assert.equal(SEMANTIC_KEYS['compactionThreshold'], 'SUNSHINEX_COMPACTION_THRESHOLD', '长任务终止：上下文压缩阈值（% 占用，缺省 80，[10,95] 硬限）');
   assert.equal(SEMANTIC_KEYS['subagentTokenCap'], 'SUNSHINEX_SUBAGENT_TOKEN_CAP', '长任务终止：子智能体 token 硬顶（独享值，不继承主链剩余）');

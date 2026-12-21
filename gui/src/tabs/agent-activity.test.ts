@@ -248,3 +248,47 @@ describe('sealOrphanAgentRuns(重启后悬空 run 封口)', () => {
     expect(sealOrphanAgentRuns(sealed, new Set(['分析师']))).toBe(sealed); // 幂等
   });
 });
+
+describe('聚卡键 subagentTaskId(2026-12-21「不同 id 相同 label 并进同一转录」根修钉)', () => {
+  it('同 label 异 subagentTaskId 各自建卡——顺序重复分派(在飞 #N 消歧已归零后)不并卡', () => {
+    let s = applyAgentEvent({}, sub('model-start', 'xalert分析 1', undefined, { subagentTaskId: 'task_A' }));
+    s = applyAgentEvent(s, sub('token', 'xalert分析 1', '第一遍', { subagentTaskId: 'task_A' }));
+    s = applyAgentEvent(s, sub('model-start', 'xalert分析 1', undefined, { subagentTaskId: 'task_B' }));
+    s = applyAgentEvent(s, sub('token', 'xalert分析 1', '第二遍', { subagentTaskId: 'task_B' }));
+    expect(Object.keys(s).sort()).toEqual(['task_A', 'task_B']);
+    expect(s.task_A!.label).toBe('xalert分析 1'); // 显示名仍随标签
+    expect(s.task_B!.label).toBe('xalert分析 1');
+    // 转录互不串:各分派 token 只进各卡
+    expect(s.task_A!.chat.entries.some((e) => e.kind === 'assistant' && e.md === '第一遍')).toBe(true);
+    expect(s.task_A!.chat.entries.some((e) => e.kind === 'assistant' && e.md === '第二遍')).toBe(false);
+    expect(s.task_B!.chat.entries.some((e) => e.kind === 'assistant' && e.md === '第二遍')).toBe(true);
+  });
+
+  it('无 subagentTaskId 帧(同步 fork/旧档)回落 label 聚卡——既有行为不变', () => {
+    let s = applyAgentEvent({}, sub('model-start', 'sync1'));
+    s = applyAgentEvent(s, sub('token', 'sync1', 'x'));
+    expect(Object.keys(s)).toEqual(['sync1']);
+    expect(s.sync1!.label).toBe('sync1');
+  });
+
+  it('delegation 起止按 taskId 命中 id 键卡——同 label 的他卡不受干扰', () => {
+    let s = applyAgentEvent({}, sub('model-start', '同label', undefined, { subagentTaskId: 'task_A' }));
+    s = applyAgentEvent(s, sub('model-start', '同label', undefined, { subagentTaskId: 'task_B' }));
+    s = applyAgentEvent(s, ev('delegation-ended', undefined, { label: '同label', taskId: 'task_B', kind: 'background-task', status: 'done' }));
+    expect(s.task_A!.status).toBe('running'); // 只终结目标分派
+    expect(s.task_B!.status).toBe('done');
+    // started 复活同样按 taskId
+    s = applyAgentEvent(s, ev('delegation-started', undefined, { label: '同label', taskId: 'task_A', kind: 'background-task' }));
+    expect(s.task_A!.status).toBe('running');
+  });
+
+  it('sealOrphanAgentRuns 合成 done 按卡键回路:id 键卡封对卡,不误建 label 新卡', () => {
+    let s = applyAgentEvent({}, sub('model-start', 'w', undefined, { subagentTaskId: 'task_A' }));
+    expect(s.task_A!.chat.status).toBe('running');
+    const sealed = sealOrphanAgentRuns(s, new Set());
+    expect(Object.keys(sealed)).toEqual(['task_A']);
+    expect(sealed.task_A!.chat.status).toBe('idle');
+    expect(sealed.task_A!.status).toBe('done');
+    expect(sealed.w).toBeUndefined(); // 合成 done 未按卡键寻址时会误建 label 键新卡
+  });
+});

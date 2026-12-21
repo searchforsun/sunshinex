@@ -130,6 +130,11 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   maxSteps: { label: { en: 'Max steps', zh: '最大步数' }, en: 'Max reactor steps per run', zh: '单 run 最大 reactor 步数' },
   maxLoopIterations: { label: { en: 'Loop iterations', zh: '修正环轮数' }, en: 'Max verify-fix loop iterations', zh: '验收修正环最大轮数' },
   maxGraphNodes: { label: { en: 'Graph nodes', zh: '链路节点数' }, en: 'Max graph nodes per pipeline', zh: '全链路最大节点步数' },
+  maxWakeChain: {
+    label: { en: 'Auto-wake limit', zh: '自动唤醒上限' },
+    en: 'Max consecutive auto-wakes with no user message in between; the chain stops with an "auto-wake limit reached" notice, a user message resets it (default 10)',
+    zh: '两次用户消息之间连续自动唤醒的上限；触顶停链并提示「连续唤醒已达上限」，用户消息即归零（缺省 10）',
+  },
   readFence: { label: { en: 'Read fence', zh: '读审批围栏' }, en: 'Read-approval fence mode', zh: '读审批围栏模式' },
   sandbox: { label: { en: 'Sandbox', zh: '命令沙箱' }, en: 'Command sandbox policy', zh: '命令沙箱策略' },
   networkPolicy: {
@@ -258,7 +263,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     groups: [
       { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow'), num('maxTokens'), num('compactionThreshold', { min: 10, max: 95, step: 5, placeholder: '80' })] },
       { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap'), num('teamTokenCap'), sw('agentTeams')] },
-      { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps', { min: 1 }), num('maxLoopIterations', { min: 1 }), num('maxGraphNodes', { min: 1 })] },
+      { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps', { min: 1 }), num('maxLoopIterations', { min: 1 }), num('maxGraphNodes', { min: 1 }), num('maxWakeChain', { min: 1 })] },
       {
         title: { en: 'Safety fences', zh: '安全围栏' },
         fields: [

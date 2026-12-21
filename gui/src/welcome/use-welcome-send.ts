@@ -136,24 +136,29 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
       conn
         .newSession(target, mode === 'acceptEdits' ? 'acceptEdits' : undefined, isolateOn, treeBranch)
         .then(({ sessionId, worktree }) => {
-        // G14.10:欢迎页选定的模型/思考强度随会话创建下发(会话未建前无 /session/:id 面)
-        // 随建下发失败降级为缺省模型/强度继续开session(会话已建,回滚无意义);选择面下次可再切——
-        // 降级可见面=模型 pill 实际档位,非静默丢失(轻口径,D30 收口口径)
-        if (selModel !== undefined) void conn.setSessionModel(sessionId, selModel).catch(() => undefined);
-        if (selEffort !== undefined) void conn.setSessionEffort(sessionId, selEffort).catch(() => undefined);
-        // read-only 档建后补切(newSession mode 参数只收执行两档,spec §3.2;失败降级缺省档,
-        // 快照回显自纠——降级口径同上)。plan 档同族补切(task 10 置灰解除,spec §5.2): armed
-        // 提交经 planFlow 规划流程,批准落工作区编辑/拒绝保持
-        if (mode === 'read-only') void conn.setSessionMode(sessionId, 'read-only').catch(() => undefined);
-        if (mode === 'plan') void conn.setSessionMode(sessionId, 'plan').catch(() => undefined);
-        setImages([]); // 图片随首条消息接力发出（pendingGoal 携图）,草稿即清
-        try {
-          localStorage.removeItem('sx-draft:welcome');
-          localStorage.removeItem('sx-draft:welcome:refs');
-        } catch {
-          // 隐私模式写失败静默
-        }
-        onOpened(sessionId, worktree !== undefined ? worktree.path : target, g, imgs);
+        // G14.10:欢迎页选定的模型/思考强度随会话创建下发(会话未建前无 /session/:id 面)。
+        // 必须等选择面落定再打开会话:否则 Chat 挂载拉快照/模型清单与会话写档竞态,新会话
+        // 首屏/重开都可能停在缺省模型与强度(「欢迎页选的选择没跟随会话」)。
+        // 下发失败降级为缺省继续开会话(会话已建,回滚无意义);选择面下次可再切。
+        const applySelections: Array<Promise<unknown>> = [];
+        if (selModel !== undefined) applySelections.push(conn.setSessionModel(sessionId, selModel).catch(() => undefined));
+        if (selEffort !== undefined) applySelections.push(conn.setSessionEffort(sessionId, selEffort).catch(() => undefined));
+        // read-only 档建后补切(newSession mode 参数只收执行两档,spec §3.2);acceptEdits 已随
+        // newSession(mode) 下发(daemon 出生即落 meta);plan 档同族补切(spec §5.2)。
+        if (mode === 'read-only') applySelections.push(conn.setSessionMode(sessionId, 'read-only').catch(() => undefined));
+        if (mode === 'plan') applySelections.push(conn.setSessionMode(sessionId, 'plan').catch(() => undefined));
+        const finishOpen = (): void => {
+          setImages([]); // 图片随首条消息接力发出（pendingGoal 携图）,草稿即清
+          try {
+            localStorage.removeItem('sx-draft:welcome');
+            localStorage.removeItem('sx-draft:welcome:refs');
+          } catch {
+            // 隐私模式写失败静默
+          }
+          onOpened(sessionId, worktree !== undefined ? worktree.path : target, g, imgs);
+        };
+        if (applySelections.length > 0) void Promise.all(applySelections).then(finishOpen);
+        else finishOpen();
       })
       .catch((err: unknown) => {
         setBusy(false);

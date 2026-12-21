@@ -23,7 +23,7 @@ import type { TodoBatch, ChatSink } from './pages/Chat';
  *  mergedAgentActivities 亦外提为独立 memo 值经 AgentActivitiesContext 下发——子智能体桶整替
  *  不再换 services 引用身份,页签体 memo 不再被打穿)。
  */
-export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot }: {
+export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, consumePanelFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot }: {
   connRef: RefObject<Connection | null>;
   sessionRef: MutableRefObject<string>;
   chatSinkRef: MutableRefObject<ChatSink | null>;
@@ -42,6 +42,9 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
   setTodoBatches: Dispatch<SetStateAction<TodoBatch[]>>;
   taskFocus: { ref: string; nonce: number; kind?: 'task' | 'team' | 'agent' } | null;
   openTaskFocus: (ref: string) => void;
+  /** 四面板(bg/subagent/memory/learned)定位信号消费回收(App consumePanelFocus 透传;
+   *  useCallback 零依赖稳定——services useMemo 不因换引用重建) */
+  consumePanelFocus?: (kind: 'bg' | 'subagent' | 'memory' | 'learned') => void;
   todoLocateSig: { sig: string; nonce: number } | null;
   openLeaderBubble: (m: { member: string; text: string; dir: 'toLeader' | 'fromLeader' }) => void;
   refreshFromSnapshot: (snap: SnapshotResponse) => void;
@@ -154,6 +157,7 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
       // 同标题更新收敛同一待办，首写 key/ts 落定；末位=最近更新的待办）
       todoBatches: mergeTodoBatches([...seededTodoBatches, ...todoBatches]),
       taskFocus, onOpenTask: openTaskFocus, todoLocateSig,
+      onPanelFocusConsumed: consumePanelFocus,
       onOpenLeader: openLeaderBubble,
       refreshBoard,
       bgTasks,
@@ -162,7 +166,7 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
           ? Promise.resolve()
           : connRef.current.sessionTasks(openSessionId).then((rows) => setBgTasks(rows)),
     }),
-    [projection, stopTask, onTabMeta, openSessionId, todoBatches, seededTodoBatches, taskFocus, openTaskFocus, todoLocateSig, refreshBoard, bgTasks, openLeaderBubble],
+    [projection, stopTask, onTabMeta, openSessionId, todoBatches, seededTodoBatches, taskFocus, openTaskFocus, consumePanelFocus, todoLocateSig, refreshBoard, bgTasks, openLeaderBubble],
   );
   return { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot };
 }

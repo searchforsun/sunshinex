@@ -58,6 +58,10 @@ export interface TabParams {
   readonly draftRefContents?: string;
   /** G14.164 子智能体只读标签:payload.subagent 标签(委派行/工具行点开;同 agent 重开=聚焦) */
   readonly label?: string;
+  /** 聚卡键(2026-12-21「不同 id 同 label 并进同一转录」根修):后台/dispatch 分派的唯一 id
+   *  (=账本 taskId=子智能体帧 payload.subagentTaskId)——判重与活动卡查卡按其寻址,顺序
+   *  同 label 重复分派各开各档;缺席=同步 fork/旧档按 label 键(在飞并发同名由 wire #N 消歧) */
+  readonly activityKey?: string;
   /** G14.164 开档时定格的 agent 显示名(开档面解析齐备即带——任务板 assignee/title 命中或原始 label;标签条标题用) */
   readonly agentTitle?: string;
   /** G14.175 子智能体的用户输入(任务内容):spawn 行带 prompt、看板行带任务标题——无活动流时的正文兜底 */

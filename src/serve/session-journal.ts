@@ -73,6 +73,7 @@ export function ensureMintedWithBirthOn(rt: SessionRuntime): void {
   syncSessionStoresOn(rt); // journalId 此刻才有——团队/账本按会话根收养，须在首笔工具前完成
   persistSnapshotRowOn(rt);
   persistBirthMetaOn(rt); // sunx 出生 meta：kind/title(name)/charterRev:1——跟 birth 链路走,禁提前建档
+  rt.flushPendingSelection(); // 懒建档前暂存的选择面（mode/effort/model）随出生落 meta
   emitJournalMintedOn(rt);
 }
 
@@ -114,6 +115,7 @@ export function ensureSunxBirthOn(rt: SessionRuntime): void {
   if (rt.journal?.currentId === undefined) return;
   persistSnapshotRowOn(rt);
   persistBirthMetaOn(rt);
+  rt.flushPendingSelection(); // 出生即铸档：opts.mode/effort/运行期先置选择落 meta
   emitJournalMintedOn(rt);
 }
 

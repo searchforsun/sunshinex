@@ -53,6 +53,7 @@ export function BgTasksTab({
   sessionId,
   openTab,
   focus,
+  onFocusConsumed,
   rows: liveRows,
   onRefresh,
   refreshNonce,
@@ -61,6 +62,9 @@ export function BgTasksTab({
   sessionId: string;
   openTab?: (type: TabTypeId, params?: TabParams) => void;
   focus?: { id: string; nonce: number };
+  /** 定位信号消费回收(消费成功即调,App 侧清位):信号一次性——旧 focus 不再随行数据
+   *  更新/页签重挂复燃(「莫名高亮+滚动被拽回」根修配套) */
+  onFocusConsumed?: () => void;
   /** App 维护的 live 账本(bg-task 事件 + 开会话 GET) */
   rows: readonly BgTaskRow[];
   /** 手动/开签刷新:GET /tasks 整替(带回 outputTail) */
@@ -104,18 +108,24 @@ export function BgTasksTab({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [hasRunning]);
-  // task_wait 定位:滚至行(不加描边 flash——用户裁定「跳转不加边框」);exec 展开详情
+  // task_wait 定位:滚至行(不加描边 flash——用户裁定「跳转不加边框」);exec 展开详情。
+  // nonce 消费制(「莫名高亮+滚动被拽回」根修):每次 nonce 只定位一次——行数组身份随
+  // services/subagentRows 逐事件高频换新,deps 带 rows 仅为「数据未到等到场重试」,未消费
+  // nonce 才动作;消费成功即回调 onFocusConsumed 清 App 侧信号,此后行更新/页签重挂零复燃
+  const focusConsumedRef = useRef(-1);
   useEffect(() => {
-    if (focus === undefined) return;
+    if (focus === undefined || focus.nonce === focusConsumedRef.current) return;
     const row = liveRows.find((r) => r.id === focus.id);
     if (row === undefined) return;
+    focusConsumedRef.current = focus.nonce;
+    onFocusConsumed?.();
     if (row.kind !== 'subagent') {
       setExpanded((cur) => new Set(cur).add(focus.id));
     }
     const el = rowRefs.current.get(focus.id);
     el?.scrollIntoView({ block: 'center' });
     if (el !== null && el !== undefined) markJumpHighlight(el);
-  }, [focus, liveRows]);
+  }, [focus, liveRows, onFocusConsumed]);
   /** 运行时长:终态=endedAt,运行中=now 实时跳 */
   const durOf = (r: BgTaskRow): string => fmtDur(Math.max(0, (r.endedAt ?? now) - r.startedAt));
   const toggle = (id: string): void =>
@@ -282,12 +292,15 @@ export function MemoryTab({
   conn,
   root,
   focus,
+  onFocusConsumed,
   refreshNonce,
   catalogNonce,
 }: {
   conn: Connection;
   root: string;
   focus?: { slug: string; nonce: number };
+  /** 定位信号消费回收(后台命令页同语义):消费成功即调,App 侧清位——信号一次性不复燃 */
+  onFocusConsumed?: () => void;
   refreshNonce?: number;
   /** catalog-changed(memory) 递增 → 重拉清单 */
   catalogNonce?: number;
@@ -302,13 +315,19 @@ export function MemoryTab({
   /** 删除二段确认(共享 useArmDelete 单点,D93——settings ConfirmDeleteButton 同语义):首击武装(红),3s 内再击执行,超时解除 */
   const { armed: armSlug, arm: setArmSlug, disarm: clearArmSlug } = useArmDelete();
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  // 定位 nonce 消费制(后台命令页同款根修):deps 带 data 仅为「清单未拉到等到位重试」,
+  // 未消费 nonce 才动作;消费成功即回收信号(同 slug 重复点击由 nonce 递增保证重新触发)
+  const focusConsumedRef = useRef(-1);
   useEffect(() => {
-    if (focus === undefined || data === null) return;
-    setExpandedSlug(focus.slug);
+    if (focus === undefined || focus.nonce === focusConsumedRef.current || data === null) return;
     const li = rowRefs.current.get(focus.slug);
-    li?.scrollIntoView({ block: 'center' });
-    if (li !== null && li !== undefined) markJumpHighlight(li);
-  }, [focus, data]);
+    if (li === null || li === undefined) return;
+    focusConsumedRef.current = focus.nonce;
+    onFocusConsumed?.();
+    setExpandedSlug(focus.slug);
+    li.scrollIntoView({ block: 'center' });
+    markJumpHighlight(li);
+  }, [focus, data, onFocusConsumed]);
   const remove = (slug: string): void => {
     if (root === '') return;
     setDeleting(true);
@@ -401,12 +420,15 @@ export function LearnedSkillsTab({
   conn,
   root,
   focus,
+  onFocusConsumed,
   refreshNonce,
   catalogNonce,
 }: {
   conn: Connection;
   root: string;
   focus?: { slug: string; nonce: number };
+  /** 定位信号消费回收(后台命令页同语义):消费成功即调,App 侧清位——信号一次性不复燃 */
+  onFocusConsumed?: () => void;
   refreshNonce?: number;
   /** catalog-changed(learned) 递增 → 重拉清单 */
   catalogNonce?: number;
@@ -421,22 +443,32 @@ export function LearnedSkillsTab({
    *  行并滚至可见——数据在场的展开即时落,数据未到的等加载完成后落(useEffect 随 data/focus 重跑);
    *  nonce 防同 slug 重入不触发 */
   const listRef = useRef<HTMLUListElement | null>(null);
-  // 定位滚动单点（nonce 即时面/data 到场面两 effect 共用，D63 小对收敛）
-  const scrollToSkill = (slug: string): void => {
+  // 定位滚动单点（nonce 即时面/data 到场面两 effect 共用，D63 小对收敛）；nonce 消费制
+  // （后台命令页同款根修）：命中行点亮并回收信号后，清单重拉/页签重挂不再复燃旧 focus
+  const focusConsumedRef = useRef(-1);
+  const scrollToSkill = (slug: string): boolean => {
     const el = listRef.current?.querySelector(`[data-skill-id="${slug}"]`);
     el?.scrollIntoView({ block: 'center' });
-    if (el !== null && el !== undefined) markJumpHighlight(el);
+    if (el === null || el === undefined) return false;
+    markJumpHighlight(el);
+    return true;
   };
   useEffect(() => {
-    if (focus === undefined || focus.slug === '') return;
+    if (focus === undefined || focus.slug === '' || focus.nonce === focusConsumedRef.current) return;
     setExpandedId(focus.slug);
-    // 数据已到场即滚;未到场等列表挂载(useEffect 依赖 data)
-    scrollToSkill(focus.slug);
+    // 数据已到场即滚并消费;未到场等列表挂载(useEffect 依赖 data)后消费
+    if (scrollToSkill(focus.slug)) {
+      focusConsumedRef.current = focus.nonce;
+      onFocusConsumed?.();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce]);
   useEffect(() => {
-    if (focus === undefined || focus.slug === '' || data === null) return;
-    scrollToSkill(focus.slug);
+    if (focus === undefined || focus.slug === '' || focus.nonce === focusConsumedRef.current || data === null) return;
+    if (scrollToSkill(focus.slug)) {
+      focusConsumedRef.current = focus.nonce;
+      onFocusConsumed?.();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce, data]);
   /** 删除二段确认(与记忆行同语义,useArmDelete 单点,D93):首击武装(红),3s 内再击执行,超时解除 */
@@ -542,6 +574,7 @@ export function SubagentsTab({
   sessionId,
   rows,
   focus,
+  onFocusConsumed,
   openSubagent,
   onRefresh,
   refreshNonce,
@@ -550,7 +583,11 @@ export function SubagentsTab({
   sessionId: string;
   rows: ReadonlyArray<import('../pages/chat/use-chat-derived').SubagentListRow>;
   focus?: { id: string; nonce: number };
-  openSubagent?: (label: string, external?: string) => void;
+  /** 定位信号消费回收(后台命令页同语义):消费成功即调,App 侧清位——信号一次性不复燃 */
+  onFocusConsumed?: () => void;
+  /** activityKey=异步行账本 id(=wire subagentTaskId,分派级唯一)——同 label 异分派各开各档
+   *  (「不同 id 相同 label 并进同一转录」根修);同步行无 wire id 缺省=按 label 聚卡 */
+  openSubagent?: (label: string, external?: string, activityKey?: string) => void;
   /** 手动/开签刷新:GET /tasks 整替(App bgTasks;异步腿数据源) */
   onRefresh?: () => Promise<void>;
   refreshNonce?: number;
@@ -595,14 +632,20 @@ export function SubagentsTab({
       .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`));
   };
   const rowRefs = useRef(new Map<string, HTMLElement>());
+  // 行定位 nonce 消费制(后台命令页同款根修):deps 带 rows 仅为「数据未到等到场重试」,
+  // 未消费 nonce 才动作;消费成功即回收信号——行更新/页签重挂零复燃(不再拽滚动+常亮)
+  const focusConsumedRef = useRef(-1);
   useEffect(() => {
-    if (focus === undefined) return;
+    if (focus === undefined || focus.nonce === focusConsumedRef.current) return;
     const hit = rows.find((r) => r.key === focus.id) ?? rows.find((r) => r.name === focus.id);
-    const el = hit !== undefined ? rowRefs.current.get(hit.key) : rowRefs.current.get(focus.id);
+    if (hit === undefined) return;
+    focusConsumedRef.current = focus.nonce;
+    onFocusConsumed?.();
+    const el = rowRefs.current.get(hit.key);
     if (el === null || el === undefined) return;
     el.scrollIntoView({ block: 'center' });
     markJumpHighlight(el);
-  }, [focus, rows]);
+  }, [focus, rows, onFocusConsumed]);
   const chrono = [...rows].sort((a, b) => b.ts - a.ts); // 最新在上(与后台命令页同排序)
   const durOf = (r: import('../pages/chat/use-chat-derived').SubagentListRow): string =>
     fmtDur(Math.max(0, (r.endedAt ?? now) - r.ts));
@@ -635,11 +678,11 @@ export function SubagentsTab({
                   role="button"
                   tabIndex={0}
                   data-tip={r.prompt ?? r.name}
-                  onClick={() => openSubagent?.(r.name, ext)}
+                  onClick={() => openSubagent?.(r.name, ext, r.origin === 'async' ? r.key : undefined)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      openSubagent?.(r.name, ext);
+                      openSubagent?.(r.name, ext, r.origin === 'async' ? r.key : undefined);
                     }
                   }}
                 >

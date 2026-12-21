@@ -21,7 +21,7 @@ function useHarness(presetRoot: string | undefined, presetSeq: number, init = ''
 }
 
 describe('useWelcomeWorkspaces 预选意图', () => {
-  it('项目「+」预选该项目;新对话(无 preset、seq 递增)回默认工作区(2026-11-14 用户裁定「最近会话点新增,回不到默认工作区了」——翻案 11-12 保留档)', async () => {
+  it('项目「+」预选该项目;新对话(无 preset、seq 递增)保留上次选择的工作区(2026-12-21 用户裁定:欢迎页记住选择的项目工作区)', async () => {
     const { result, rerender } = renderHook(({ root, seq }: { root: string | undefined; seq: number }) => useHarness(root, seq), {
       initialProps: { root: undefined as string | undefined, seq: 0 },
     });
@@ -29,16 +29,16 @@ describe('useWelcomeWorkspaces 预选意图', () => {
     rerender({ root: '/w/proj-a', seq: 1 });
     await waitFor(() => expect(result.current).toBe('/w/proj-a'));
     rerender({ root: undefined, seq: 2 });
-    await waitFor(() => expect(result.current).toBe(DEFAULT_ROOT));
+    await waitFor(() => expect(result.current).toBe('/w/proj-a'));
   });
 
-  it('同一项目重复「+」(seq 递增)幂等保持;新对话入口回默认', async () => {
+  it('同一项目重复「+」(seq 递增)幂等保持;新对话入口保持当前项目', async () => {
     const { result, rerender } = renderHook(({ root, seq }: { root: string | undefined; seq: number }) => useHarness(root, seq), {
       initialProps: { root: '/w/proj-a' as string | undefined, seq: 1 },
     });
     await waitFor(() => expect(result.current).toBe('/w/proj-a'));
     rerender({ root: undefined, seq: 2 });
-    await waitFor(() => expect(result.current).toBe(DEFAULT_ROOT));
+    await waitFor(() => expect(result.current).toBe('/w/proj-a'));
     await act(async () => rerender({ root: '/w/proj-a', seq: 3 }));
     await waitFor(() => expect(result.current).toBe('/w/proj-a'));
   });

@@ -38,6 +38,8 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/, zh: '上下文已压缩（水位 $1 → $2 tokens）' },
   { re: /^Compacting context…?$/, zh: '上下文压缩中' },
   { re: /^Context compaction interrupted$/, zh: '上下文压缩已中断' },
+  // —— bg-wake 连续自动唤醒触顶（session.ts WakeController onLimit pump；措辞与 TUI t() 同源）——
+  { re: /^auto-wake limit reached \(no user message in between\)$/, zh: '连续唤醒已达上限（期间无用户消息）' },
   // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
   //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流

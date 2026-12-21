@@ -545,8 +545,8 @@ test('Reactor 支持一轮并行多个工具（非 exec）：Promise.all 执行�
   assert.ok(callRows.some((s) => s.observation.includes('[tool] grep')), '调用行带工具名');
   const callCount = events.filter((t) => t === 'tool-call').length;
   const resultCount = events.filter((t) => t === 'tool-result').length;
-  // P11 三帧:每执行调用 pending+running 两帧 tool-call(并行两调用 × 2)
-  assert.equal(callCount, 4, 'tool-call 事件应逐工具发射(三帧:pending+running)');
+  // 行出生=执行起点:每执行调用一帧 running 型 tool-call(并行两调用 × 1;批前 pending 预告退役)
+  assert.equal(callCount, 2, 'tool-call 事件应逐工具发射(出生=执行起点,单帧)');
   assert.equal(resultCount, 2, 'tool-result 事件应逐工具发射');
 });
 

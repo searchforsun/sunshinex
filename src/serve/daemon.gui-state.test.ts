@@ -19,7 +19,7 @@ class HangingAdapter implements ModelAdapter {
     });
   }
 }
-import { listSessions } from '../session/journal';
+import { listSessions, readSessionMeta } from '../session/journal';
 import { resolveDataDir } from '../config/data-dir';
 import { validSessionId } from './session-handlers';
 
@@ -331,6 +331,55 @@ test('gui-state 随域(终审 Minor):sunx 会话面私有态落域内 <sunx/<jid
     else process.env.HOME = prevHome;
     if (prevUserProfile === undefined) delete process.env.USERPROFILE;
     else process.env.USERPROFILE = prevUserProfile;
+    if (prevProjects === undefined) delete process.env.SUNSHINEX_PROJECTS_DIR;
+    else process.env.SUNSHINEX_PROJECTS_DIR = prevProjects;
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // win32 目录锁迟滞不挡断言
+    }
+  }
+});
+
+test('建会话即刻选择的 mode/effort 在首次建档落 meta,重启 attach 归位(此前 journal 未铸期选择被跳过)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-gs4-'));
+  const prevProjects = process.env.SUNSHINEX_PROJECTS_DIR;
+  process.env.SUNSHINEX_PROJECTS_DIR = path.join(tmp, 'projects');
+  delete process.env.SUNSHINEX_DATA_DIR;
+  try {
+    const root = path.join(tmp, 'root');
+    fs.mkdirSync(root, { recursive: true });
+    // —— daemon A:建 acceptEdits 会话 -> 首条消息前先设 effort=high -> 首 run 建档 -> 落 meta ——
+    const daemonA = new GuiDaemon({ model: new ScriptedAdapter(['{"done":true,"reply":"r1"}']) });
+    let handle = await daemonA.start({ port: 0, token: 'test-token' });
+    let base = `http://127.0.0.1:${handle.port}`;
+    let resp = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root, mode: 'acceptEdits' }) });
+    const { sessionId } = (await resp.json()) as { sessionId: string };
+    resp = await fetch(`${base}/session/${sessionId}/effort`, { method: 'POST', headers: AUTH, body: JSON.stringify({ effort: 'high' }) });
+    assert.equal(resp.status, 200);
+    resp = await fetch(`${base}/session/${sessionId}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: 'run' }) });
+    assert.equal(resp.status, 202);
+    await waitFor(() => daemonA.get(sessionId)!.status() === 'idle', 20_000);
+    const journalId = daemonA.get(sessionId)!.attachedJournalId!;
+    const meta = readSessionMeta(resolveDataDir(root), journalId);
+    assert.equal(meta.mode, 'acceptEdits', '建会话档落 meta(出生队列 flush)');
+    assert.equal(meta.effort, 'high', '首条消息前设的强度落 meta');
+    await handle.close();
+
+    // —— daemon B:attach 回放归位 ——
+    const daemonB = new GuiDaemon({ model: new ScriptedAdapter(['{"done":true,"reply":"r2"}']) });
+    handle = await daemonB.start({ port: 0, token: 'test-token' });
+    base = `http://127.0.0.1:${handle.port}`;
+    resp = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root }) });
+    const { sessionId: sid2 } = (await resp.json()) as { sessionId: string };
+    resp = await fetch(`${base}/session/${sid2}/attach`, { method: 'POST', headers: AUTH, body: JSON.stringify({ journalId }) });
+    assert.equal(resp.status, 200);
+    resp = await fetch(`${base}/session/${sid2}/snapshot`, { headers: { authorization: 'Bearer test-token' } });
+    const snap = (await resp.json()) as { mode?: string; effort?: string };
+    assert.equal(snap.mode, 'acceptEdits');
+    assert.equal(snap.effort, 'high');
+    await handle.close();
+  } finally {
     if (prevProjects === undefined) delete process.env.SUNSHINEX_PROJECTS_DIR;
     else process.env.SUNSHINEX_PROJECTS_DIR = prevProjects;
     try {

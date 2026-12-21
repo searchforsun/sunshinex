@@ -1694,18 +1694,23 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* G14.102 回答行:回答/自定义=accent 内容;skip=灰斜体;无前缀 */.tool-ask .ask-answer { display: flex; align-items: center; gap: 6px; margin-top: 2px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: calc(14px * var(--fz)); }.tool-ask .ask-answer .ask-answer-text { color: var(--fg); }.tool-ask .ask-answer.kind-answer .ask-answer-text, .tool-ask .ask-answer.kind-custom .ask-answer-text { color: var(--accent); }.tool-ask .ask-answer.kind-dismissed .ask-answer-text { color: var(--fg-tertiary); font-style: italic; }.tool-ask .ask-answer-icon { display: inline-flex; color: var(--accent); }.tool-ask .ask-answer-text { color: var(--fg); }
 
 /* G14.73:run 折叠段平滑容器——工具/思考段展开/收合都是 grid 高度过渡(禁瞬切);
-   closed=0fr+透明+不可聚焦,open=1fr;段内条目间距与主流区一致 */.seg-collapse {
+   closed=0fr+透明+不可聚焦,open=1fr;段内条目间距与主流区一致。
+   收合侧透明度延迟一个高度时长:收合中盒子还占着高,透明先走=该区域变背景色
+   （运行收尾段折叠时正文上方一瞬空白,实机帧级复现）;高度收完(overflow hidden 已裁净)
+   再走透明,收合全程内容可见只被裁剪 */.seg-collapse {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   visibility: hidden;
-  transition: grid-template-rows var(--dur-relaxed) var(--ease-enter), opacity var(--dur-relaxed) var(--ease-enter), visibility 0s var(--dur-relaxed);
+  transition: grid-template-rows var(--dur-relaxed) var(--ease-enter), opacity var(--dur-relaxed) var(--ease-enter) var(--dur-relaxed), visibility 0s var(--dur-relaxed);
 }.seg-collapse.open {
   grid-template-rows: 1fr;
   opacity: 1;
   visibility: visible;
   transition: grid-template-rows var(--dur-relaxed) var(--ease-enter), opacity var(--dur-relaxed) var(--ease-enter), visibility 0s;
 }.seg-collapse > * { min-height: 0; overflow: hidden; }.seg-inner { display: flex; flex-direction: column; gap: 16px; }
+/* run 收束自动收合瞬时完成(ToolSegBlock runFolded 翻转那一拍打点):无过渡=无收合动画窗口 */
+.seg-collapse[data-instant] { transition: none; }
 
 /* 智能定向(mouseover 委托打点,main.tsx):顶部空间不足翻下方;贴左右缘/容器缘对齐防出窗 */[data-tip].tip-below:not([data-tip=""]):hover::after { bottom: auto; top: calc(100% + 5px); }[data-tip].tip-left:not([data-tip=""]):hover::after { left: 0; transform: none; }[data-tip].tip-right:not([data-tip=""]):hover::after { left: auto; right: 0; transform: none; }.sx-tip-right::after { left: auto; right: 0; transform: none; }
 
@@ -2713,7 +2718,11 @@ html[data-theme='light'] .files-selbar button:hover { background: color-mix(in s
 /* 2026-11-16 用户实测「正文→折叠行/折叠行→内部首行行距偏窄」根修:工具/思考行垂直 slack=
    条目 2px+摘要 2px=4px,折叠头裸按钮原 2px=两处边界各短 2px——顶 4px 对齐行 slack;
    底 5px 另补「折叠段→正文」=5+8(.chat gap)+0.9(正文 p 半行距)≈14 基线 */
-.concise-fold { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 4px 8px 5px; border-radius: var(--radius-sm); border: none; background: transparent; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; animation: concise-fold-in var(--dur-basic, 0.18s) var(--ease-enter, ease); }
+.concise-fold { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 4px 8px 5px; border-radius: var(--radius-sm); border: none; background: transparent; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; }
+/* 段头淡入与块入场同闸(data-enter,见 sx-entry-in 注):虚拟窗重挂=全新 DOM,无闸时
+   0.18s 透明→1 每次重挂都重放——快滚上翻途中每批新挂段头从透明开始,视口顶
+   100-200ms 空白=「滚动到顶部白屏一瞬」(实机帧级复现:白带帧与 anims=1 op=0 逐帧对齐) */
+.chat .chat-unit[data-enter] .concise-fold { animation: concise-fold-in var(--dur-basic, 0.18s) var(--ease-enter, ease); }
 .concise-fold:hover, .concise-fold:focus-visible, .concise-fold.open { color: var(--fg-secondary); background: none; }
 .concise-fold-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .concise-fold .concise-chev { flex: none; color: inherit; opacity: 0; transition: opacity var(--dur-basic, 0.18s) var(--ease-enter, ease), transform var(--dur-basic, 0.18s) var(--ease-enter, ease); }
@@ -3103,7 +3112,9 @@ input.sx-setting-input { width: 100%; }
 .tool-group-head:hover, .tool-group-head:focus-visible, .tool-group-head.open { color: var(--fg-secondary); }
 /* hover 无底色(对齐工具行现行规范:胶囊底色已退役,仅提亮文字+chevron 显现) */
 .tool-group-head:hover, .tool-group-head:focus-visible { color: var(--fg); }
-.tool-group-label { font-size: calc(14px * var(--fz)); animation: tool-count-pop var(--dur-basic) var(--ease-enter); transform-origin: left center; }
+.tool-group-label { font-size: calc(14px * var(--fz)); transform-origin: left center; }
+/* 计数 pop 与段头淡入同闸:聚合头随块重挂时新 DOM 会重放动画,只认 data-enter(真正新条目) */
+.chat .chat-unit[data-enter] .tool-group-label { animation: tool-count-pop var(--dur-basic) var(--ease-enter); }
 @keyframes tool-count-pop { from { transform: scale(1.12); color: var(--fg); } }
 .tool-group-head .tool-chev { opacity: 1; }
 .tool-group-head.open .tool-chev { transform: rotate(90deg); }

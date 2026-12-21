@@ -6,7 +6,8 @@ import { cmdDescOf } from '../CommandPalette';
 import { IMAGE_ACCEPT } from '../images';
 import { FileIcon } from '../file-icon';
 import { EntityChipIcon, type EntityRef } from '../components/entity-ref';
-import { useSessionPicks, type SessionPicksConn } from '../components/use-session-picks';
+import { noteSubagentExternal } from '../ext-agent-logos';
+import { subagentStatusLabel, useSessionPicks, type SessionPicksConn, type SubagentRun } from '../components/use-session-picks';
 
 /**
  * 「+」附加面板(G12 统一 composer):浮在输入卡上方、与卡同宽(absolute left/right 0,锚
@@ -50,6 +51,7 @@ export function ComposerPlusPanel({
   onInsertEntity,
   currentJournalId,
   bgCommands,
+  runtimeSubagents,
   onAttachImages,
   excludeCommands,
   extraCommands,
@@ -67,6 +69,8 @@ export function ComposerPlusPanel({
   currentJournalId?: string;
   /** 当前会话后台命令清单（bgCommands 独立分区数据源；子智能体/团队引用由 $/# 面板承载） */
   bgCommands?: readonly EntityRef[];
+  /** 当前会话临时分配的子智能体运行实例（sync spawn + 后台账本 spawn 同源；与目录定义分区隔离） */
+  runtimeSubagents?: readonly SubagentRun[];
   /** 图片附件(置首区):文件选择承接(装载+钳制在调用面);未配不渲染附件区 */
   onAttachImages?: (files: File[]) => void;
   /** 命令区剔除项（群聊页 Sunx 无计划模式：'/plan' 不进 + 面板；普通会话缺省零变化） */
@@ -172,10 +176,17 @@ export function ComposerPlusPanel({
     void Promise.all([conn.agentsView(refRoot), conn.teamsView(refRoot)]).then(
       ([a, tv]) => {
         if (!alive) return;
-        setAgents([
+        const defs: Array<{ id: string; name: string; externalAgent?: string }> = [
           ...a.builtins.map((b) => ({ id: b.role, name: b.name })),
           ...a.view.entries.filter((e) => e.shadowed !== true).map((e) => ({ id: e.id, name: e.name, ...(e.externalAgent !== undefined ? { externalAgent: e.externalAgent } : {}) })),
-        ].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i));
+        ].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i);
+        for (const d of defs) {
+          if (d.externalAgent !== undefined && d.externalAgent !== '') {
+            noteSubagentExternal(d.id, d.externalAgent);
+            if (d.name !== '') noteSubagentExternal(d.name, d.externalAgent);
+          }
+        }
+        setAgents(defs);
         setTeams(tv.view.entries.filter((e) => e.shadowed !== true).map((e) => ({ id: e.id, name: e.name })));
       },
       () => {
@@ -318,15 +329,42 @@ export function ComposerPlusPanel({
           ))}
         </>
       )}
+      {/*  临时分配的子智能体运行实例（右栏子智能体页签同源：sync spawn + 后台账本 spawn）：
+          与下方目录定义分区隔离；外置智能体按 externalAgent 出官方产品图标（内置 Bot 兜底） */}
+      {onInsertEntity !== undefined && runtimeSubagents !== undefined && runtimeSubagents.length > 0 && (
+        <>
+          <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
+          {runtimeSubagents.map((r) => (
+            <button
+              key={`run:${r.key}`}
+              type="button"
+              role="menuitem"
+              className="sx-plus-row"
+              onClick={() => {
+                onInsertEntity({
+                  kind: 'subagent',
+                  id: r.key,
+                  label: r.label,
+                  ...(r.externalAgent !== undefined && r.externalAgent !== '' ? { externalAgent: r.externalAgent } : {}),
+                });
+              }}
+            >
+              <EntityChipIcon kind="subagent" agent={r.label} external={r.externalAgent} />
+              <span className="sx-plus-name">{r.label}</span>
+              {r.status !== undefined && <span className="sx-plus-desc">{subagentStatusLabel(r.status)}</span>}
+            </button>
+          ))}
+        </>
+      )}
       {/*  「+ 中已有子智能体和团队,将他们提前,后台命令单独分出」：
-          目录子智能体/智能体团队分区提前至会话区后（恒显,不再折叠）；行只显显示名——
+          目录子智能体定义/智能体团队分区提前至会话区后（恒显,不再折叠）；行只显显示名——
           id 不上屏(「用户不关心 id」)。 协议统一：点击插 ⟦  名称⟧ 实体
           chip（发送期展开 subagent:/team: mdlink，与气泡同件）。 */}
       {conn.agentsView !== undefined && (
         <>
-          <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
+          <div className="sx-plus-sec">{t('Sub-agent definitions', '子智能体定义')}</div>
           {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-          {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agents', '暂无子智能体')}</div>}
+          {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agent definitions', '暂无子智能体定义')}</div>}
           {agents?.map((a) => (
             <button
               key={`$${a.id}`}
@@ -334,8 +372,14 @@ export function ComposerPlusPanel({
               role="menuitem"
               className="sx-plus-row"
               onClick={() => {
-                if (onInsertEntity !== undefined) onInsertEntity({ kind: 'subagent', id: a.id, label: a.name !== '' ? a.name : a.id });
-                else onInsert(`$${a.id} `);
+                if (onInsertEntity !== undefined) {
+                  onInsertEntity({
+                    kind: 'subagent',
+                    id: a.id,
+                    label: a.name !== '' ? a.name : a.id,
+                    ...(a.externalAgent !== undefined && a.externalAgent !== '' ? { externalAgent: a.externalAgent } : {}),
+                  });
+                } else onInsert(`$${a.id} `);
               }}
             >
               <EntityChipIcon kind="subagent" agent={a.id} external={a.externalAgent} />
@@ -367,7 +411,7 @@ export function ComposerPlusPanel({
         </>
       )}
       {/* 后台命令独立分区：本会话运行实例 entity chip，点击开右栏后台命令页签；
-          子智能体运行实例不上 + （右栏子智能体页签承载,目录引用走上方分区/$/#） */}
+          子智能体运行实例在独立「临时分配的子智能体」区（与目录定义分区隔离） */}
       {onInsertEntity !== undefined && bgCommands !== undefined && bgCommands.length > 0 && (
         <>
           <div className="sx-plus-sec">{t('Background commands', '后台命令')}</div>
@@ -379,7 +423,7 @@ export function ComposerPlusPanel({
               className="sx-plus-row"
               onClick={() => onInsertEntity(ent)}
             >
-              <EntityChipIcon kind={ent.kind} platform={ent.platform} agent={ent.label} />
+              <EntityChipIcon kind={ent.kind} platform={ent.platform} agent={ent.label} external={ent.externalAgent} />
               <span className="sx-plus-name">{ent.label}</span>
             </button>
           ))}

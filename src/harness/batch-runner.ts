@@ -23,7 +23,7 @@ function writeLockKey(root: string, raw: unknown): string | null {
   }
 }
 
-/** 批次面事件旁路口（窄化为批次仅有的两类事件：tool-call 挂起预告 / tool-result 逐结果回发）——
+/** 批次面事件旁路口（窄化为批次仅有的两类事件：tool-call 执行起点帧（行出生）/ tool-result 逐结果回发）——
  *  只收函数不收 Reactor 实例，抽出件可独立钉测；ts 盖点由注入方（Reactor.emit）单点负责 */
 export type BatchEventEmit = (type: 'tool-call' | 'tool-result', text: string, payload: Record<string, unknown>) => void;
 
@@ -103,11 +103,10 @@ export class BatchRunner {
     const overDuplicated: boolean[] = calls.map(() => batchRejected);
     // 整批超限跳过实际执行，拒绝观察行统一在下方结果循环产出
 
-    // 调用行先行上屏（执行前发射：长工具执行中调用行即可见，TUI 实时性契约）
-    for (let i = 0; i < calls.length; i++) {
-      this.deps.emit('tool-call', calls[i].name, { input: argsOf[i] ?? {}, callId: callIds[i], status: 'pending' });
-    }
-
+    // 调用行出生=执行起点（2026-12-21 用户裁定「完成一个显示一个」：批前 pending 整批预告退役——
+    // 多编辑批在消息收口瞬间整批弹出=假进度；排队中的调用不上屏，前一个完成时后一个 running 帧即出生）。
+    // 长工具执行中调用行即可见的实时性契约由 running 帧原生承载；拒绝/坏参调用无执行起点，
+    // result 携 tool 名直接立行（内核 result 先行路径消费载荷动词）
     if (overLimit) {
       for (let i = 0; i < calls.length; i++) {
         this.deps.emit('tool-result', rejection.slice(0, 200), { ok: false, full: rejection, tool: calls[i].name, callId: callIds[i], status: 'failed' });
@@ -119,8 +118,8 @@ export class BatchRunner {
     const runOne = (c: ToolCallSpec, args: Record<string, unknown> | null) =>
       args === null ? null : this.deps.registry.execute(c.name, args, this.deps.safety, input.promote);
 
-    // P11 三态:执行起点补发 running(同 callId 二次 tool-call——内核按 pending 槽幂等回填升级,零新事件型);
-    // 超限重复/非法参调用跳执行、无执行起点,不发中态直落 result(Produced 契约:超限/非法参调用跳过 running)
+    // 执行起点发 running（行出生帧，同 callId 对迟到 pending 槽幂等回填升级，零新事件型）；
+    // 超限重复/非法参调用跳执行、无执行起点，不发中态直落 result（Produced 契约：拒绝/坏参调用零 call 帧）
     const emitRunning = (i: number, c: ToolCallSpec): void => {
       if (overDuplicated[i] || argsOf[i] === null) return;
       this.deps.emit('tool-call', c.name, { input: argsOf[i] ?? {}, callId: callIds[i], status: 'running' });
@@ -167,7 +166,7 @@ export class BatchRunner {
       await Promise.all(calls.map((c, i) => {
         if (overDuplicated[i]) { emitResult(i, c, argsOf[i], null); return Promise.resolve(); }
         const run = async (): Promise<void> => {
-          // running 帧在锁后发（P11 契约：执行起点才有 running——同路径排队等待不冒充执行中）
+          // running 帧（行出生）在锁后发：同路径排队等待不上屏——前一个写完成的瞬间后一个行才出生（「完成一个显示一个」的落点）
           emitRunning(i, c);
           const r = await runOne(c, argsOf[i]);
           results[i] = r;

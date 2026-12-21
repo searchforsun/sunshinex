@@ -186,3 +186,9 @@ describe('localizeNotice /status、中断泛式与透传兜底', () => {
 test('restore notice：full-access 恢复提示进模式表（防脱节锚）', () => {
   expect(localizeNotice('session restored in full-access mode: commands run without confirmation')).toBe('会话以完全访问档恢复：命令将不再逐条确认');
 });
+
+test('bg-wake 连续唤醒触顶 notice 进模式表（daemon session.ts WakeController onLimit；措辞与 TUI t() 同源，防脱节锚）', () => {
+  expect(localizeNotice('auto-wake limit reached (no user message in between)')).toBe('连续唤醒已达上限（期间无用户消息）');
+  setLanguage('en');
+  expect(localizeNotice('auto-wake limit reached (no user message in between)')).toBe('auto-wake limit reached (no user message in between)');
+});

@@ -123,9 +123,18 @@ export function reciteEveryEnv(env: NodeJS.ProcessEnv = process.env): number {
   return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
+/** 连续自动唤醒上限 env 解析（SUNSHINEX_MAX_WAKE_CHAIN 正整数生效，未设/空=undefined——宿主构造
+ *  透传 maxChain，控制器回落 WAKE_MAX_CHAIN_DEFAULT；口径同 maxSteps 族 fail-fast）。消费点：
+ *  两宿主 WakeController 构造（serve/session.ts、tui/session.ts）+ 提示词告知行
+ *  （harness/prompts/shared.ts sunxLoopLine——数值随配置，装配期求值=会话级常量） */
+export function wakeMaxChainEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+  return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_WAKE_CHAIN');
+}
+
 /** 连续自动唤醒上限缺省值（B-P1 批二 WAKE 单点化，spec §5.2）：session/wake.ts WakeController
- *  maxChain 缺省与 prompts/shared.ts SUNX_LOOP_LINE 提示词行同源引用——消「提示词 ~10 × 控制器 10」
- *  双源漂移（harness 不反向 import session 层，常量归本单点）。数值语义见 wake.ts（合批窗口另置） */
+ *  maxChain 缺省与 prompts/shared.ts 提示词告知行同源引用——消「提示词 ~10 × 控制器 10」
+ *  双源漂移（harness 不反向 import session 层，常量归本单点；wake.ts 浏览器包叶值导入恒零，
+ *  该文件自带同值常量+测试锚同值钉）。数值语义见 wake.ts（合批窗口另置） */
 export const WAKE_MAX_CHAIN_DEFAULT = 10;
 
 /** 外部进程并发帽（外部 agent spec §5.1，缺省 10——外部进程是本机资源，帽防失控非限能力）：

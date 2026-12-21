@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { Connection } from '../../connection';
 import { ComposerPillsLeft, ComposerPillsRight } from './ComposerPills';
 
@@ -64,6 +64,48 @@ function mountModelPill(current: string | undefined): void {
 }
 
 describe('ComposerPillsRight(模型 pill 菜单 current 判定,L-1 锚)', () => {
+  it('切模型带默认强度:同步落会话 effort 与欢迎页偏好(模型/强度双键)', () => {
+    localStorage.clear();
+    const setSessionModel = vi.fn().mockResolvedValue(undefined);
+    const setSessionEffort = vi.fn().mockResolvedValue(undefined);
+    const conn = { ...CONN, setSessionModel, setSessionEffort } as unknown as Connection;
+    render(
+      <ComposerPillsRight
+        pillOpen="model"
+        setPillOpen={() => {}}
+        conn={conn}
+        sessionId="s1"
+        ctxInfo={null}
+        refreshCtx={() => {}}
+        runCount={0}
+        steps={0}
+        tokens={0}
+        cacheTokens={0}
+        modelInfo={{
+          current: 'provider-a/glm-5.3-flash',
+          choices: [
+            { id: 'provider-a/glm-5.3-flash', model: 'glm-5.3-flash', baseUrl: 'https://a/v1' },
+            { id: 'provider-b/model-x', model: 'model-x', baseUrl: 'https://b/v1', effort: 'high' },
+          ],
+        }}
+        setModelInfo={() => {}}
+        sessEffort="medium"
+        setSessEffort={() => {}}
+        running={false}
+        input=""
+        send={() => {}}
+        interrupt={() => {}}
+        connState="open"
+        seeding={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: /model-x/ }));
+    expect(setSessionModel).toHaveBeenCalledWith('s1', 'provider-b/model-x');
+    expect(setSessionEffort).toHaveBeenCalledWith('s1', 'high');
+    expect(localStorage.getItem('sx-welcome:model')).toBe('provider-b/model-x');
+    expect(localStorage.getItem('sx-welcome:effort')).toBe('high');
+  });
+
   it('current=裸模型名而 choice id 带 provider 前缀:仍按 model 命中 current;pill 显示配置显示名', () => {
     mountModelPill('glm-5.3-flash');
     const hit = screen.getByRole('menuitem', { name: /GLM-5\.3-FLASH/ });

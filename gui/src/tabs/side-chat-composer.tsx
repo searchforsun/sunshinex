@@ -8,7 +8,7 @@ import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
 import { expandFileRefs, expandRefContents, fileHit, FilePalette, filterAtEntities, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../pages/chat/mention';
 import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../components/entity-ref';
-import { atEntitiesOf, useSessionPicks } from '../components/use-session-picks';
+import { atEntitiesOf, subagentRunsOf, useSessionPicks } from '../components/use-session-picks';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { slashItemsFor, useCommandPalette, skillEntityRef } from '../pages/chat/use-command-palette';
 import { useComposerKeys } from '../pages/chat/use-composer-keys';
@@ -32,7 +32,7 @@ export function SideChatComposer(props: {
   readonly root?: string;
   readonly insert?: string;
   readonly busy: boolean;
-  readonly onSend: (text: string, selection?: { model?: string; effort?: string }) => void;
+  readonly onSend: (text: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }) => void;
   /** 「辅助对话的 @ 只有文件,应该对标主对话」：后台命令/团队任务实体组
    *  数据源(registry 自 services 透传;缺省=仅会话+文件组,旧桩面零变化) */
   readonly bgTasks?: readonly BgTaskRow[];
@@ -75,7 +75,8 @@ export function SideChatComposer(props: {
   /** 辅助对话 @ 面板实体候选：会话域(use-session-picks 共享聚合,草稿未 fork 不排除自身)+
    *  后台命令+板任务——桶排单点 atEntitiesOf（与主对话同源） */
   const sessionPicks = useSessionPicks(conn, undefined);
-  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board), [sessionPicks, bgTasks, board]);
+  const subagentRuns = useMemo(() => subagentRunsOf(bgTasks), [bgTasks]);
+  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board, subagentRuns), [sessionPicks, bgTasks, board, subagentRuns]);
   /** insert-ref 片段通道(主对话圈选「添加到辅助会话」):token 落框+账本,芯片态恢复 */
   const { onInputClick } = useChatComposerSide({
     pickRelRef,
@@ -202,6 +203,7 @@ export function SideChatComposer(props: {
     const selection = {
       ...(modelInfo?.current !== undefined ? { model: modelInfo.current } : {}),
       ...(sessEffort !== undefined ? { effort: sessEffort } : {}),
+      ...(sessMode !== 'full-access' ? { mode: sessMode } : {}),
     };
     onSend(trimmed, Object.keys(selection).length > 0 ? selection : undefined);
   };
@@ -374,6 +376,7 @@ export function SideChatComposer(props: {
           conn={conn}
           root={root}
           bgCommands={bgCommands}
+          runtimeSubagents={subagentRuns}
           onInsertEntity={(ref) => {
             insertEntityChip(ref, { get: () => text, set: setText, ta: () => inputRef.current, ledger: entityRefsRef.current });
             setPillOpen(null);

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { ComposerPlusPanel } from './ComposerPlusPanel';
 import { applyDeveloperMode } from '../developer-mode';
 import { setExtAgentEntries } from '../ext-agent-logos';
+import type { EntityRef } from '../components/entity-ref';
 
 const conn = {
   commands: () => Promise.resolve({ commands: ['/help'], descriptions: {}, supported: ['/help'] }),
@@ -65,5 +66,34 @@ describe('+ 面板子智能体区产品图标', () => {
     expect(asdasRow?.querySelector('.sx-ext-logo svg')).not.toBeNull();
     const builderRow = rows.find((r) => r.textContent?.includes('Builder'));
     expect(builderRow?.querySelector('.sx-ext-logo')).toBeNull();
+  });
+});
+
+
+describe('+ 面板临时分配子智能体分区', () => {
+  it('运行时实例独立分区；外置产品标 vs 内置 Bot 区分；点击插 subagent 实体', async () => {
+    setExtAgentEntries([{ id: 'claude-1', command: 'claude' }]);
+    const picked: EntityRef[] = [];
+    const { container } = render(
+      <ComposerPlusPanel
+        conn={conn}
+        runtimeSubagents={[
+          { key: 'task_sub1', label: 'xalert分析 720', status: 'running', externalAgent: 'claude-1' },
+          { key: 'sync_1', label: '内置探索', status: 'done' },
+        ]}
+        onInsert={() => undefined}
+        onInsertEntity={(ref) => picked.push(ref)}
+      />,
+    );
+    await screen.findByText('xalert分析 720');
+    expect([...container.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent)).toContain('Sub-agents');
+    const rows = [...container.querySelectorAll('.sx-plus-row')];
+    const extRow = rows.find((r) => r.textContent?.includes('xalert分析 720'));
+    const builtinRow = rows.find((r) => r.textContent?.includes('内置探索'));
+    expect(extRow?.querySelector('.sx-ext-logo svg')).not.toBeNull();
+    expect(builtinRow?.querySelector('.sx-ext-logo')).toBeNull();
+    fireEvent.click(extRow!);
+    expect(picked).toEqual([{ kind: 'subagent', id: 'task_sub1', label: 'xalert分析 720', externalAgent: 'claude-1' }]);
+    setExtAgentEntries([]);
   });
 });
