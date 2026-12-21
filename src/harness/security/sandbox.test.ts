@@ -416,3 +416,17 @@ test('execInteractive env：条目 env 合并注入，子进程可见注入变�
     sb.killBackground(pid);
   }
 });
+
+test('exec env 整体替换：传 env 即替换子进程环境，缺省继承宿主（env 剥离通道）', async () => {
+  process.env.__SX_ENVSTRIP_SECRET = 'hostval';
+  const sb = new ProcessSandbox();
+  try {
+    // 传 env（只带 KEEP）→ 整体替换：宿主的 SECRET 不可见（缺省继承路径下它本可见）
+    const r = await sb.exec(`node -e "console.log('K='+(process.env.__SX_ENVSTRIP_KEEP??'')+'|S='+(process.env.__SX_ENVSTRIP_SECRET??''))"`, { env: { __SX_ENVSTRIP_KEEP: '1' } });
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.match(r.value.stdout, /K=1\|S=/);
+    assert.doesNotMatch(r.value.stdout, /S=hostval/);
+  } finally {
+    delete process.env.__SX_ENVSTRIP_SECRET;
+  }
+});

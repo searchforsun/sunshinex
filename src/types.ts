@@ -546,6 +546,10 @@ export interface ExecOpts {
   timeoutToBackground?: boolean;
   /** 插入转后台让路面（可选）:在途/新起前台 exec 在 pending 成真时提前转后台（不杀进程） */
   promote?: PromoteGate;
+  /** 子进程 env 整体替换（spec 2026-12-21-exec-isolation-analysis 路线 1）：由安全链注入（denylist
+   *  剥凭据+SUNSHINEX_*，full-access 豁免——链侧 execEnvLocal 单点）；undefined=继承宿主环境（旧行为）。
+   *  远程 backend 不消费本字段（跨机 env 无意义）；外置 agent 面走 execBackground 的条目合并 env，不经此处 */
+  env?: Record<string, string>;
   /** Landlock launcher 前缀（spec 5.4）：由安全链组装、ProcessSandbox 消费；缺省无围栏 */
   wrap?: { file: string; args: string[] };
 }

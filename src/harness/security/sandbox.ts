@@ -72,7 +72,7 @@ export class ProcessSandbox implements ToolBackend {
       // G14.2xx 立即停止：转后台**之前**仍在同步窗口——run 信号中止即强制收割(同步调用必须中止);
       // 已转后台则不追杀(后台任务独立于 run 存活,用户裁定)
       return new Promise((resolve) => {
-        const child = spawn(file, args, { cwd: opts?.cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+        const child = spawn(file, args, { cwd: opts?.cwd, ...(opts?.env !== undefined ? { env: opts.env } : {}), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
         let stdout = '';
         let stderr = '';
         let settled = false;
@@ -137,7 +137,7 @@ export class ProcessSandbox implements ToolBackend {
     }
     return new Promise((resolve) => {
       let abortedBySignal = false;
-      const child = execFile(file, args, { cwd: opts?.cwd, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
+      const child = execFile(file, args, { cwd: opts?.cwd, ...(opts?.env !== undefined ? { env: opts.env } : {}), timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
         if (abortedBySignal) {
           // G14.2xx 立即停止:被 run 信号收割的在途命令落 EXEC_ABORTED(非 ok/超时)——转录如实显「已中止」
           resolve(fail('EXEC_ABORTED', 'aborted by user'));
