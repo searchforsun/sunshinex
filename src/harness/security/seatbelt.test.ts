@@ -1,0 +1,123 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { sandboxEnabled } from './landlock';
+import { configureSeatbeltExists, resetSeatbeltProbe, seatbeltProfile, seatbeltUsable, seatbeltWrap } from './seatbelt';
+
+// profile 为纯函数（string in → string out），根串为任意字面量、不经 fs——跨平台可断言。
+// 断言口径：split('\n') 后整行精确匹配，不用宽松正则。
+test('profile 基础段：version 1 + allow default + deny network*；proxyPort null 时 network-outbound 两行缺席（纯文件围栏形态）', () => {
+  const profile = seatbeltProfile(['/w'], null);
+  const lines = profile.split('\n');
+  assert.equal(lines[0], '(version 1)');
+  assert.ok(lines.includes('(allow default)'));
+  assert.ok(lines.includes('(deny network*)'));
+  assert.equal(profile.includes('network-outbound'), false, 'proxyPort=null 时不得出现任何 network-outbound 放行行');
+});
+
+test('profile 网络段：proxyPort 给定时恰含 127.0.0.1 与 ::1 两行 loopback 放行', () => {
+  const lines = seatbeltProfile(['/w'], 8080).split('\n');
+  assert.ok(lines.includes('(allow network-outbound (to ip * 127.0.0.1 8080))'));
+  assert.ok(lines.includes('(allow network-outbound (to ip * ::1 8080))'));
+  // 仅代理端口例外：非该端口的放行行不得出现
+  const outbound = lines.filter((l) => l.includes('network-outbound'));
+  assert.deepEqual(outbound, [
+    '(allow network-outbound (to ip * 127.0.0.1 8080))',
+    '(allow network-outbound (to ip * ::1 8080))',
+  ]);
+});
+
+test('profile 写围栏段：deny file-write* + 每可写根一行 subpath + /dev/null 运行面', () => {
+  const lines = seatbeltProfile(['/w1', '/w2'], null).split('\n');
+  assert.ok(lines.includes('(deny file-write*)'));
+  assert.ok(lines.includes('(allow file-write* (subpath "/w1"))'));
+  assert.ok(lines.includes('(allow file-write* (subpath "/w2"))'));
+  assert.ok(lines.includes('(allow file-write* (subpath "/dev/null"))'));
+  const subpaths = lines.filter((l) => l.includes('subpath'));
+  assert.equal(subpaths.length, 3, 'subpath 行恰为两根 + /dev/null');
+});
+
+// 偏差说明：简报字面根 /a 在本环境不存在，会被 seatbeltWrap 的 fs.existsSync 过滤剔除
+// （landlock.test.ts 同款先例）。改用运行期 mkdtemp 自建存在路径，断言语义不变。
+test('wrap 成功形态：darwin+exists 真 → sandbox-exec -p profile（args 恰为 [-p, profile]）', async () => {
+  configureSeatbeltExists(() => true);
+  resetSeatbeltProbe();
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'seatbelt-fixture-'));
+  try {
+    const root = path.join(base, 'r');
+    fs.mkdirSync(root);
+    const wrap = await seatbeltWrap([root, root], 8080);
+    assert.notEqual(wrap, null);
+    assert.equal(wrap!.file, '/usr/bin/sandbox-exec');
+    assert.deepEqual(wrap!.args, ['-p', seatbeltProfile([root], 8080)]);
+  } finally {
+    configureSeatbeltExists(null);
+    resetSeatbeltProbe();
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('wrap 不可用降级：sandbox-exec 缺席（linux 形态注入）→ null；空根防线：根全不存在 → null', async () => {
+  configureSeatbeltExists(() => false);
+  resetSeatbeltProbe();
+  assert.equal(await seatbeltWrap(['/a'], null), null);
+  assert.equal(await seatbeltUsable(), false);
+  configureSeatbeltExists(() => true);
+  resetSeatbeltProbe();
+  assert.equal(await seatbeltWrap(['/definitely-not-exist-xyz'], null), null);
+});
+
+test('SUNSHINEX_SANDBOX=off 一键关（seam 可用亦不包装），env finally 还原', async () => {
+  configureSeatbeltExists(() => true);
+  resetSeatbeltProbe();
+  process.env.SUNSHINEX_SANDBOX = 'off';
+  try {
+    assert.equal(await seatbeltWrap(['/a'], null), null);
+    assert.equal(sandboxEnabled(), false);
+  } finally {
+    delete process.env.SUNSHINEX_SANDBOX;
+  }
+  assert.equal(sandboxEnabled(), true);
+});
+
+test('探测缓存契约：成功固化（exists 只探一次）、失败不缓存可重探、resetSeatbeltProbe 复位', async () => {
+  let okCalls = 0;
+  configureSeatbeltExists(() => {
+    okCalls++;
+    return true;
+  });
+  resetSeatbeltProbe();
+  try {
+    assert.equal(await seatbeltUsable(), true);
+    assert.equal(await seatbeltUsable(), true);
+    assert.equal(okCalls, 1, '成功结果 Promise 常驻固化——第二次不再调 exists');
+
+    let failCalls = 0;
+    configureSeatbeltExists(() => {
+      failCalls++;
+      return false;
+    });
+    resetSeatbeltProbe();
+    assert.equal(await seatbeltUsable(), false);
+    assert.equal(await seatbeltUsable(), false);
+    assert.equal(failCalls, 2, '失败结果不落缓存——每轮重探');
+
+    let resetCalls = 0;
+    configureSeatbeltExists(() => {
+      resetCalls++;
+      return true;
+    });
+    resetSeatbeltProbe();
+    await seatbeltUsable();
+    await seatbeltUsable();
+    assert.equal(resetCalls, 1);
+    resetSeatbeltProbe();
+    await seatbeltUsable();
+    assert.equal(resetCalls, 2, 'resetSeatbeltProbe 清缓存——复位后重探');
+  } finally {
+    configureSeatbeltExists(null);
+    resetSeatbeltProbe();
+  }
+});
