@@ -255,3 +255,36 @@ test('⑧被动监听面 unref：代理在座不保活事件循环，且服务�
     assert.deepEqual(tcpServers, [], `代理监听面应 unref（不保活事件循环）：${JSON.stringify(tcpServers)}`);
   });
 });
+
+// ─── Task 9 对抗扩组（brief ①补面）：advisory 诚实锚 ─────────────────────────────
+// 拒矩阵主腿（CONNECT/明文双形态 403 + hint 三键）已由用例 ①③ 钉死，不重复。本组补 brief ① 的
+// 「绕过面如实断言」：代理在座且主机未列时，绕开代理的原生 socket 直连**不被拦**（`--noproxy '*'` /
+// unset / 原生 socket 同语义）。此即 spec §5.5 advisory 的诚实含义——host 平台代理只是引导与观测面，
+// 不冒充内核围栏；内核拦绕过 = macOS Seatbelt 档（deny network*，seatbelt.test.ts 对抗组）。
+test('⑨advisory 诚实锚（§5.5）：代理在座且未列主机——经代理 403、原生直连不被拦（强制档=Seatbelt）', async () => {
+  await withTarget('direct-ok', async (targetPort) => {
+    await withProxy(() => [], async (proxyPort) => {
+      // 对照腿：同一 authority 经代理走 → 403（证过滤面在座且对此主机拒）
+      const denied = await openTunnel(proxyPort, `127.0.0.1:${targetPort}`);
+      assert.equal(denied.status, 403, '经代理同主机应拒——对照腿证代理过滤面活着');
+      await readUntilClose(denied.socket, denied.head);
+
+      // 直连腿：原生 socket 连同一目标 → 成功可达（advisory 行为锚，如实断言非假强制）
+      const raw = await new Promise<string>((resolve, reject) => {
+        const s = net.connect({ host: '127.0.0.1', port: targetPort });
+        let out = '';
+        s.setEncoding('utf8');
+        s.on('connect', () => s.write(`GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n`));
+        s.on('data', (chunk) => {
+          out += String(chunk);
+        });
+        s.on('close', () => resolve(out));
+        s.on('error', reject);
+      });
+      assert.ok(
+        raw.includes('direct-ok'),
+        `原生直连应可达——host 平台代理是 advisory 非强制（§5.5），内核拦绕过=Seatbelt 档：${JSON.stringify(raw)}`,
+      );
+    });
+  });
+});

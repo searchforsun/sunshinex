@@ -509,3 +509,37 @@ test('sshProxyHelper：POSIX 命中 nc（PATH 目录与固定位置），皆缺 
   assert.deepEqual(sshProxyHelper('darwin', {}, (p) => p === '/usr/local/bin/nc', 1), { command: 'nc -X connect -x 127.0.0.1:1 %h %p' });
   assert.equal(sshProxyHelper('linux', { PATH: '' }, () => false, 1234), null);
 });
+
+// ─── Task 9 对抗扩组（brief ④补面）：探测函数自身的平台/存在性矩阵补全 ───
+// 命中/未命中主腿已由上两组钉死。用户已设 GIT_SSH_COMMAND → 不注入的尊重腿在链面
+// （net-policy.test.ts ⑤ 子进程级断言——纯探测函数不读 GIT_SSH_COMMAND）。本组补两个对抗角：
+// 错平台 binary 不触发错探针（跨平台不串线）、mingw64/bin 反推的深浅两界安装布局。
+test('sshProxyHelper 跨平台不串线：win32 不认 nc、POSIX 不认 connect.exe（错平台 helper 在座不命中）', () => {
+  const dir = path.join(path.sep, 'tools');
+  assert.equal(
+    sshProxyHelper('win32', { PATH: dir }, (p) => p === path.join(dir, 'nc'), 34567),
+    null,
+    'win32 上 nc 在座不命中（connect.exe 才是 win 面 helper）',
+  );
+  assert.equal(
+    sshProxyHelper('linux', { PATH: dir }, (p) => p === path.join(dir, 'connect.exe'), 34567),
+    null,
+    'POSIX 上 connect.exe 在座不命中（nc 才是 POSIX 面 helper）',
+  );
+});
+
+test('sshProxyHelper：win32 mingw64/bin 反推两级界——git.exe 同目录挂 mingw64 与祖父级 mingw64 深布局皆命中', () => {
+  const dir = path.join(path.sep, 'git', 'cmd');
+  // 浅界（候选第 1 位 dir 本身）：git.exe 同目录下挂 mingw64/bin/connect.exe
+  assert.deepEqual(
+    sshProxyHelper('win32', { PATH: dir }, (p) => p === path.join(dir, 'git.exe') || p === path.join(dir, 'mingw64', 'bin', 'connect.exe'), 1),
+    { command: 'connect -H 127.0.0.1:1 %h %p' },
+  );
+  // 深界（候选第 3 位 dirname²）：git.exe 深挂两层，connect.exe 落 <祖父>\mingw64\bin
+  const deep = path.join(path.sep, 'opt', 'git', 'cmd', 'extra');
+  const grand = path.dirname(path.dirname(deep));
+  assert.deepEqual(
+    sshProxyHelper('win32', { PATH: deep }, (p) => p === path.join(deep, 'git.exe') || p === path.join(grand, 'mingw64', 'bin', 'connect.exe'), 1),
+    { command: 'connect -H 127.0.0.1:1 %h %p' },
+  );
+});

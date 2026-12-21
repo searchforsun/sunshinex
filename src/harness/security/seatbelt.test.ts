@@ -39,6 +39,29 @@ test('profile 写围栏段：deny file-write* + 每可写根一行 subpath + /de
   assert.equal(subpaths.length, 3, 'subpath 行恰为两根 + /dev/null');
 });
 
+// ─── Task 9 对抗扩组（brief ⑤补面）：纯文本对抗断言 ───
+// 拒/放主形态已由前三组钉死；本组补两个对抗角：scoped 放行不削弱全局拒（有代理端口时 deny network*
+// 仍在场、出网端口全文恰为代理端口）、前缀碰撞多根逐根在册不漏不串。
+test('profile 对抗：proxyPort 给定时 deny network* 仍在场（scoped 例外不削弱全局拒）+ 出网端口全文恰为代理端口', () => {
+  const profile = seatbeltProfile(['/w'], 8080);
+  const lines = profile.split('\n');
+  assert.ok(lines.includes('(deny network*)'), 'scoped loopback 放行不得削弱 deny network* 全局拒');
+  const outboundPorts = lines
+    .filter((l) => l.includes('network-outbound'))
+    .map((l) => l.match(/\(to ip \* \S+ (\d+)\)\)$/)?.[1]);
+  assert.deepEqual(outboundPorts, ['8080', '8080'], 'network-outbound 语境端口恰为代理端口×2（loopback 双行），零旁端口漏放');
+  assert.ok(!profile.includes('8079') && !profile.includes('8081'), '代理端口邻位零出现（不出现端口范围漂移）');
+});
+
+test('profile 对抗：多可写根逐根在册——前缀碰撞根各得本名一行（不漏不串），恰 N 根 + /dev/null', () => {
+  const lines = seatbeltProfile(['/w', '/w2', '/w/sub'], null).split('\n');
+  assert.ok(lines.includes('(allow file-write* (subpath "/w"))'));
+  assert.ok(lines.includes('(allow file-write* (subpath "/w2"))'));
+  assert.ok(lines.includes('(allow file-write* (subpath "/w/sub"))'));
+  const subpaths = lines.filter((l) => l.includes('subpath'));
+  assert.equal(subpaths.length, 4, 'subpath 行恰为三根 + /dev/null（前缀碰撞根不折叠）');
+});
+
 // 偏差说明：简报字面根 /a 在本环境不存在，会被 seatbeltWrap 的 fs.existsSync 过滤剔除
 // （landlock.test.ts 同款先例）。改用运行期 mkdtemp 自建存在路径，断言语义不变。
 test('wrap 成功形态：darwin+exists 真 → sandbox-exec -p profile（args 恰为 [-p, profile]）', async () => {
