@@ -8,6 +8,8 @@ import { loadMcpServers } from '../../config';
 import { resolveShell, detectWindowsContainerHint, resolveIsolation } from '../../harness/security/sandbox';
 import { sandboxEnabled } from '../../harness/security/landlock';
 import { strippedEnvKeys } from '../../harness/security/env-strip';
+import { networkPolicyEnabled } from '../../harness/security/chain';
+import { seatbeltUsable } from '../../harness/security/seatbelt';
 // arch-check-allow(R1): selfcheck 冒烟消费 TUI 冒烟常驻件（呈现面自检执行体在 tui/selfcheck-smoke；cli 是执行面入口非引擎上游层）
 import { selfcheckTuiSmoke } from '../../tui/selfcheck-smoke';
 import type { CliArgs } from '../index';
@@ -70,6 +72,17 @@ export async function runSelfcheck(_args: CliArgs): Promise<void> {
   // env 剥离口径上屏（spec 2026-12-21 路线 1 观测面）：只出名计数不出值——凭据值零落盘零上屏
   const strippedCount = strippedEnvKeys(process.env).length;
   console.log(`env-strip : ${h.security.mode === 'full-access' ? `off (full-access exempt)` : `on (${strippedCount} var${strippedCount === 1 ? '' : 's'} stripped)`}`);
+  // 网络策略姿态上屏（spec 2026-12-21 §5.5 强制力分级，路线 3 观测面）：opt-in 红线读 chain 单点 reader
+  // （严格 'on'，缺席=关）；on 时按强制面如实分级——seatbelt 探测命中且总闸在座（SUNSHINEX_SANDBOX=off
+  // 时 wrap 被总闸拦，强制面不在即报 enforced=虚假分级）= 内核强制档（deny network* 成对落地），
+  // 其余 on 形态 = advisory（代理 env 引导级可绕过，不作无人值守免批依据）。三态英文单语模板，
+  // 追加行不触既有行格式（selfcheck.test.ts 锚零变化）
+  const netPolicyPosture = !networkPolicyEnabled()
+    ? 'off'
+    : ((await seatbeltUsable()) && sandboxEnabled())
+      ? 'on (enforced: seatbelt)'
+      : 'on (advisory)';
+  console.log(`net-policy : ${netPolicyPosture}`);
   // kb 就绪行只反映真实装配（S1 修复前仅凭 env 解析即打印 ready——观测面与装配实况相反）。
   // 冒烟止于装配冒烟（构造 + load + 索引量上屏）：一次真实查询要走计费 embedding，代价不可控，不做查询冒烟
   if (kbError !== undefined) {
