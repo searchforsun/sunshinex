@@ -632,10 +632,17 @@ export async function handleSessionModel(io: SessionHandlerIo, req: http.Incomin
 export async function handleSessionMode(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
-  const mode = (parsed.body as { mode?: unknown }).mode;
+  const body = parsed.body as { mode?: unknown; confirm?: unknown };
+  const mode = body.mode;
   if (mode !== 'read-only' && mode !== 'acceptEdits' && mode !== 'full-access' && mode !== 'plan') return io.send(res, 400, { error: 'invalid mode' });
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
+  // full-access 切档二次确认（spec 2026-12-21-exec-isolation-analysis 路线 5）：运行期切进
+  // full-access 须 confirm 票据——确认语义落命令通道层（AGENTS.md §9），GUI/TUI 只收集 consent；
+  // 出生即 full-access（创建参数/meta 回放）不经本端点确认面（回放面发 restore notice）
+  if (mode === 'full-access' && session.currentMode !== 'full-access' && body.confirm !== true) {
+    return io.send(res, 409, { error: 'switching to full-access requires confirmation', needsConfirm: true });
+  }
   // Sunx 不支持计划模式：权限面三档；plan 仅在普通会话开放。
   if (session.sessionKind === 'sunx' && mode === 'plan') return io.send(res, 400, { error: 'plan mode is not supported for Sunx' });
   // setMode 异步化(终审修复:disarm 收口——切离 plan 先中止在途流程再实切)后本端点 await 等其落定,

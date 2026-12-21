@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { handleBranch, handleSessionRename, handleSessionTasks } from './session-handlers';
+import { handleBranch, handleSessionMode, handleSessionRename, handleSessionTasks } from './session-handlers';
 import { TaskRegistry } from '../harness/tasks';
 import { SessionJournal, copySessionStores, readSessionMeta, sessionsDir, writeSessionMeta } from '../session/journal';
 import { resolveDataDir } from '../config/data-dir';
@@ -153,4 +153,40 @@ test('handleSessionRename 的 [rename] 链注入只属手建 Sunx——通道会
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('handleSessionMode:运行期切进 full-access 无 confirm 票据 → 409 needsConfirm;带票据 → 200 且档位落定(隔离路线 5)', async () => {
+  const calls: string[] = [];
+  let status = 0;
+  let payload: object | undefined;
+  // 桩形态镜像同文件既有 handler 用例:plain object io + sessions Map + as never
+  const mkIo = (body: object) => {
+    const session = {
+      currentMode: 'acceptEdits' as const,
+      setMode: async (mode: string) => { calls.push(mode); return 'ok' as const; },
+    };
+    const sessions = new Map([['s1', session]]);
+    return {
+      readJson: async () => ({ ok: true, body }),
+      sessionFor: (_res: unknown, id: string) => sessions.get(id),
+      sessions,
+      send: (_res: unknown, s: number, p: object) => { status = s; payload = p; },
+    } as never;
+  };
+  const req = {} as never;
+  const res = {} as never;
+  // 无 confirm:409 + needsConfirm 票据,setMode 不得被调
+  await handleSessionMode(mkIo({ mode: 'full-access' }), req, res, 's1');
+  assert.equal(status, 409);
+  assert.equal((payload as { needsConfirm?: boolean }).needsConfirm, true, '409 体携带 needsConfirm 票据');
+  assert.equal(typeof (payload as { error?: string }).error, 'string', '409 体携带英文 error 字面量');
+  assert.deepEqual(calls, [], '无票据不落档');
+  // 带 confirm 票据:200 且 setMode 以 'full-access' 调用
+  await handleSessionMode(mkIo({ mode: 'full-access', confirm: true }), req, res, 's1');
+  assert.equal(status, 200);
+  assert.deepEqual(calls, ['full-access'], '票据在场,档位落定');
+  // 无关档不受门影响:read-only 无 confirm 照常 200
+  await handleSessionMode(mkIo({ mode: 'read-only' }), req, res, 's1');
+  assert.equal(status, 200);
+  assert.deepEqual(calls, ['full-access', 'read-only'], 'read-only 无需票据');
 });

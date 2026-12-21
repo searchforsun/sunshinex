@@ -403,20 +403,28 @@ test('⑥ 静态挂载：GET / 回 index.html（html mime）、/app.js 回 js mi
   });
 });
 
-test('⑦ POST /session/:id/mode 契约（spec §3.2）：新四值合法 200、旧值 400', async () => {
+test('⑦ POST /session/:id/mode 契约（spec §3.2）：新四值合法 200、旧值 400；full-access 运行期切档须 confirm 票据（隔离路线 5）', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
-    const postMode = async (m: string): Promise<Response> =>
+    const postMode = async (m: string, confirm?: boolean): Promise<Response> =>
       fetch(`${ctx.http}/session/${ctx.sid}/mode`, {
         method: 'POST',
         headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
-        body: JSON.stringify({ mode: m }),
+        body: JSON.stringify(confirm === undefined ? { mode: m } : { mode: m, confirm }),
       });
-    // 新四值（三权限档 + plan 流程标记）逐一合法
-    for (const m of ['read-only', 'acceptEdits', 'full-access', 'plan']) {
+    // 无关档（三权限档两档 + plan 流程标记）逐一合法——不经确认门
+    for (const m of ['read-only', 'acceptEdits', 'plan']) {
       const r = await postMode(m);
       assert.equal(r.status, 200, `mode=${m} 新值应 200`);
       assert.deepEqual(await r.json(), { ok: true, mode: m }, `mode=${m} 回显请求值`);
     }
+    // full-access 运行期切档（会话现处 acceptEdits）：无票据 409 needsConfirm（wire 契约），
+    // 带票据 200 落档——出生即 full-access 的会话不经本端点确认面
+    const noTicket = await postMode('full-access');
+    assert.equal(noTicket.status, 409, 'full-access 无票据应 409');
+    assert.deepEqual(await noTicket.json(), { error: 'switching to full-access requires confirmation', needsConfirm: true }, '409 票据面恒定文案');
+    const withTicket = await postMode('full-access', true);
+    assert.equal(withTicket.status, 200, 'full-access 带票据应 200');
+    assert.deepEqual(await withTicket.json(), { ok: true, mode: 'full-access' }, '带票据回显请求值');
     // 旧档名退役：fail-fast 400（manual→acceptEdits、dontAsk→full-access 已改名，不再静默收留）
     for (const legacy of ['manual', 'dontAsk']) {
       const r = await postMode(legacy);
