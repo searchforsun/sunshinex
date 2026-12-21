@@ -5,8 +5,9 @@ import { codeReviewTemplate } from '../../loop/templates';
 import { StubAdapter } from '../../model/adapter';
 import { resolveKbEnv } from '../../config/env';
 import { loadMcpServers } from '../../config';
-import { resolveShell } from '../../harness/security/sandbox';
+import { resolveShell, detectWindowsContainerHint } from '../../harness/security/sandbox';
 import { resolveIsolation, sandboxEnabled } from '../../harness/security/landlock';
+import { strippedEnvKeys } from '../../harness/security/env-strip';
 // arch-check-allow(R1): selfcheck 冒烟消费 TUI 冒烟常驻件（呈现面自检执行体在 tui/selfcheck-smoke；cli 是执行面入口非引擎上游层）
 import { selfcheckTuiSmoke } from '../../tui/selfcheck-smoke';
 import type { CliArgs } from '../index';
@@ -62,6 +63,13 @@ export async function runSelfcheck(_args: CliArgs): Promise<void> {
   // 隔离口径上屏（spec 5.5）：auto 语义 = 缺省探测（显式声明优先，此处只消费探测结果），真实内核探针不入库
   const isolation = await resolveIsolation();
   console.log(`isolation : ${isolation}${sandboxEnabled() ? '' : ' (sandbox off)'}`);
+  // Windows 容器引导（spec 2026-12-21 路线 4 诚实降级）：探测命中才上屏——执行面恒 host 口径，引导非切换；
+  // 独立条件行不动既有 isolation 行格式（selfcheck.test.ts 锚零变化）
+  const containerHint = detectWindowsContainerHint();
+  if (containerHint !== null) console.log(`isolation hint: ${containerHint} available — exec stays on host; see docs/PLATFORM.md for the container guide`);
+  // env 剥离口径上屏（spec 2026-12-21 路线 1 观测面）：只出名计数不出值——凭据值零落盘零上屏
+  const strippedCount = strippedEnvKeys(process.env).length;
+  console.log(`env-strip : ${h.security.mode === 'full-access' ? `off (full-access exempt)` : `on (${strippedCount} var${strippedCount === 1 ? '' : 's'} stripped)`}`);
   // kb 就绪行只反映真实装配（S1 修复前仅凭 env 解析即打印 ready——观测面与装配实况相反）。
   // 冒烟止于装配冒烟（构造 + load + 索引量上屏）：一次真实查询要走计费 embedding，代价不可控，不做查询冒烟
   if (kbError !== undefined) {

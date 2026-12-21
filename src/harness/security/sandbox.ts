@@ -450,3 +450,22 @@ export function windowsPowerShellCandidates(env: NodeJS.ProcessEnv): string[] {
 export function findWindowsPowerShell(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = fs.existsSync): string | undefined {
   return windowsPowerShellCandidates(env).find((c) => exists(c));
 }
+
+/**
+ * Windows 容器引导探测（spec 2026-12-21-exec-isolation-analysis 路线 4，纯逻辑可注入——平台分支
+ * 收敛本文件 §13）：wsl2 = wsl.exe 在位（SystemRoot 锚定，镜像 isWslBashLauncherDir 的
+ * 「主判据锚定 SystemRoot 不靠名字猜」口径）、docker = docker.exe 在 PATH。只报可用性供
+ * selfcheck 引导上屏——执行面不切换（诚实降级：host 口径与 ask 兜底不变，容器后端同接口预留）。
+ * 非 win32 恒 null。
+ */
+export function detectWindowsContainerHint(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = fs.existsSync): 'wsl2' | 'docker' | null {
+  if (platform !== 'win32') return null;
+  const systemRoot = env.SystemRoot ?? env.windir;
+  if (systemRoot !== undefined && systemRoot.length > 0 && exists(path.join(systemRoot, 'System32', 'wsl.exe'))) return 'wsl2';
+  const pathEnv = env.PATH ?? env.Path ?? '';
+  for (const dir of pathEnv.split(path.delimiter)) {
+    if (dir.length === 0) continue;
+    if (exists(path.join(dir, 'docker.exe'))) return 'docker';
+  }
+  return null;
+}

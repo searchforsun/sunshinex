@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import {
   ProcessSandbox,
+  detectWindowsContainerHint,
   findWindowsBash,
   findWindowsPowerShell,
   isWslBashLauncherDir,
@@ -468,4 +469,17 @@ test('execBackground envAll 整替换：条目合并 env 契约不变，envAll �
   } finally {
     delete process.env.__SX_ENVSTRIP_SECRET;
   }
+});
+
+test('detectWindowsContainerHint：wsl2 优先、docker 次之、非 win32 恒 null（纯函数注入）', () => {
+  const winRoot = path.join(path.sep, 'win');
+  const wslExe = path.join(winRoot, 'System32', 'wsl.exe');
+  // wsl2 优先
+  assert.equal(detectWindowsContainerHint('win32', { SystemRoot: winRoot, PATH: '' }, (p) => p === wslExe), 'wsl2');
+  // wsl 缺、docker 在 PATH
+  const dockerDir = path.join(path.sep, 'docker');
+  assert.equal(detectWindowsContainerHint('win32', { SystemRoot: winRoot, PATH: dockerDir }, (p) => p === path.join(dockerDir, 'docker.exe')), 'docker');
+  // 都缺 → null；非 win32 恒 null（即使文件在位）
+  assert.equal(detectWindowsContainerHint('win32', { SystemRoot: winRoot, PATH: '' }, () => false), null);
+  assert.equal(detectWindowsContainerHint('linux', { SystemRoot: winRoot, PATH: '' }, () => true), null);
 });
