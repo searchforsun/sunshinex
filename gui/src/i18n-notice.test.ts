@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, test, beforeEach } from 'vitest';
 import { localizeNotice } from './i18n-notice';
 import { setLanguage } from './i18n';
 
@@ -181,4 +181,8 @@ describe('localizeNotice /status、中断泛式与透传兜底', () => {
       'Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)',
     );
   });
+});
+
+test('restore notice：full-access 恢复提示进模式表（防脱节锚）', () => {
+  expect(localizeNotice('session restored in full-access mode: commands run without confirmation')).toBe('会话以完全访问档恢复：命令将不再逐条确认');
 });

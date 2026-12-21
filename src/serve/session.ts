@@ -1616,6 +1616,13 @@ ${this.sessionCharter ?? ''}` }
     return 'ok';
   }
 
+  /** attach 回放进 full-access 档的 restore notice（spec 2026-12-21-exec-isolation-analysis 路线 5）：
+   *  切档确认只在切档动作弹一次，恢复静默回放 + 一行 notice 告知档位（不重复弹卡，不卡无人值守）。
+   *  §14：daemon notice 英文单语字面量，渲染归前端（GUI 模式表 i18n-notice.ts / TUI 展示层 t()） */
+  noticeRestoredFullAccess(): void {
+    this.pump({ type: 'notice', text: 'session restored in full-access mode: commands run without confirmation', ts: Date.now() });
+  }
+
   /** G14.2xx 会话选择面持久化薄委托（本体=拆分件 session-selection persistSelectionOn,D126 批C;
    *  调用面=setMode/setModel/tier/effort 族+session-approval landPlanDecisionOn 批准落档（D116 批2 在案）） */
   persistSelection(patch: { model?: string; effort?: string; tier?: string; mode?: SessionMode }): void {
