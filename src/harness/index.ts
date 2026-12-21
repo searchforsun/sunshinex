@@ -22,7 +22,8 @@ import { PolicyEngine } from './security/policy';
 import { ProcessSandbox } from './security/sandbox';
 import { PermissionMode } from './security/modes';
 import { SessionEvent } from '../types';
-import { SafetyChain } from './security/chain';
+import { SafetyChain, networkPolicyEnabled } from './security/chain';
+import { startNetProxy, type NetProxyHandle } from './security/net-proxy';
 import { Reactor } from './reactor';
 import { stableSegmentOf } from './prompts/shared';
 import { resolvePromptSlot } from './prompts/registry';
@@ -360,7 +361,22 @@ export class Harness {
     this.safety = new SafetyChain(this.security, this.sandbox, base, undefined, opts.dataDir, opts.localBackend);
     this.safety.setPermissions(perms.config);
     this.safety.setAdditionalDirs([...perms.config.additionalDirs, ...(opts.addDirs ?? [])]);
+    this.safety.setAdditionalHosts(perms.config.additionalHosts);
     this.permissionWarningList = perms.warnings;
+    // 网络出口策略装配（隔离路线 3，opt-in 红线复核⑦）：仅 policy on 且本地会话起本地过滤代理——
+    // 远程会话 env 注入无消费面（链 run 分流 env=undefined）不起；off 恒不起（存量用户第一天
+    // 逐字节不受影响）。hosts 回调持链面视图现场求值（附加主机变更即时生效）。端口异步在座
+    // （亚秒窗）：窗内 exec 无代理变量=advisory 平台 fail-open（流量直连）、macOS seatbelt 强制档
+    // fail-closed（profile 无端口放行行=network* 全 deny）——台账裁定接受面。启动失败静默降级
+    // （引导面不阻断装配）；句柄留 netProxy 随 dispose 收口。
+    if (!this.safety.isRemote && networkPolicyEnabled()) {
+      void startNetProxy({ hosts: () => this.safety.defaultNetHostsView() })
+        .then((proxy) => {
+          this.netProxy = proxy;
+          this.safety.setNetworkProxyPort(proxy.port);
+        })
+        .catch(() => undefined);
+    }
     // 技能门面先于工具装配创建（skill 工具经它按 id 解析正文；纯构造无副作用）
     this.skills = createSkillsFacade(base);
     // 团队门面先于工具装配创建（team 工具经它按 id 解析章程，spec §3.3；纯构造无副作用——list/get/resolve 全惰性现读）
@@ -1068,6 +1084,18 @@ export class Harness {
   /** 活动根只读视图（worktree 会话；null=主工作区缺省态） */
   get activeRoot(): string | null {
     return this.safety.activeRoot;
+  }
+
+  /** 本地过滤代理句柄（网络出口策略装配面）：policy off/远程会话/启动失败恒 null；dispose 收口 */
+  private netProxy: NetProxyHandle | null = null;
+
+  /** 运行时收口：摘链面端口并关本地过滤代理（幂等——off/远程/已收口恒 no-op）。
+   *  消费面：SessionRuntime.disposeRuntime（reset/teardown/close 共用内脏收口单点） */
+  async dispose(): Promise<void> {
+    const proxy = this.netProxy;
+    this.netProxy = null;
+    this.safety.setNetworkProxyPort(null);
+    if (proxy !== null) await proxy.close();
   }
 }
 

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { GuardDecision, SecurityGuard } from './guard';
-import { ProcessSandbox } from './sandbox';
+import { ProcessSandbox, sshProxyHelper } from './sandbox';
 import { PATH_TOOL_NAMES, WRITE_TOOL_NAMES, READONLY_DENY } from './modes';
 import { matchAnyRule } from '../../config/permissions';
 import type { PermissionsConfig } from '../../config/permissions';
@@ -16,6 +16,7 @@ import { isWithin } from '../../paths';
 import { Result, fail } from '../../result';
 import { landlockWrap } from './landlock';
 import { childEnvOf } from './env-strip';
+import { DEFAULT_ALLOWED_HOSTS, LOOPBACK_HOSTS } from './net-rules';
 import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 
 /** 需要路径边界校验的工具（安全链规范名；单一权威在 modes.ts，与 guard 共用防漂移） */
@@ -79,6 +80,12 @@ export function maskText(text: string): string {
   let out = text;
   for (const re of MASK_PATTERNS) out = out.replace(re, '***');
   return out;
+}
+
+/** 网络出口策略总闸 reader（隔离路线 3，装配面与链面注入闸共用单点）：opt-in 红线（复核⑦）——
+ *  仅 'on' 启用，其余含缺席=关（settings.test.ts 钉子同语，读值形态以本单点为准） */
+export function networkPolicyEnabled(): boolean {
+  return process.env.SUNSHINEX_NETWORK_POLICY === 'on';
 }
 
 /** 统一安全链：guard 守门 → 路径边界 → 后端执行（mask 出口见 maskResult） */
@@ -448,6 +455,8 @@ export class SafetyChain {
     const child = new SafetyChain(this.guard, this.backend, root, this.memoryScope, this.dataDirOverride, this.localBackend);
     child.permissions = this.permissions;
     child.additionalDirs = this.additionalDirs;
+    child.additionalHosts = this.additionalHosts;
+    child.networkProxyPort = this.networkProxyPort;
     child.isolatedRootPath = root;
     try {
       child.isolatedRootReal = fs.existsSync(root) ? fs.realpathSync(root) : root;
@@ -494,7 +503,39 @@ export class SafetyChain {
    *  消费面：前台 run/runLocal 内联注入 + 后台分支经 RuntimeSafetyGate.execEnv（tools.ts 视图） */
   execEnvLocal(): Record<string, string> | undefined {
     if (this.guard.mode === 'full-access') return undefined;
-    return childEnvOf(process.env);
+    return this.mergeNetProxyEnv(childEnvOf(process.env));
+  }
+
+  /**
+   * 代理变量合并注入（隔离路线 3 注入单点，childEnvOf 之后覆写——宿主既有代理变量一并中和）：
+   * policy on（networkPolicyEnabled，opt-in 红线复核⑦——off 时零行为变化）+ 代理端口在座
+   * （装配期 startNetProxy 回填；off/远程会话恒 null）双闸齐备才注入。八字段：HTTP(S)_PROXY
+   * 大小写四名 = 代理 URL；NO_PROXY/no_proxy 显式清空（空串覆写，防宿主继承旁路直连）；
+   * ALL_PROXY/all_proxy 同 URL 覆写（防 socks 绕行）。ssh 流（复核⑦用户面单一开关后半）：
+   * GIT_SSH_COMMAND 未设时经 sshProxyHelper 探测命中注入 ProxyCommand（用户已设即尊重）。
+   * 三消费链（前台 run/runLocal、后台 envAll）自动携带零消费方改动；full-access 豁免继承
+   * execEnvLocal 前置分支（该档永不见代理 env——一期零削弱红线延续）。
+   */
+  private mergeNetProxyEnv(env: Record<string, string>): Record<string, string> {
+    const port = this.networkProxyPort.value;
+    if (!networkPolicyEnabled() || port === null) return env;
+    const url = `http://127.0.0.1:${port}`;
+    const merged: Record<string, string> = {
+      ...env,
+      HTTP_PROXY: url,
+      HTTPS_PROXY: url,
+      http_proxy: url,
+      https_proxy: url,
+      ALL_PROXY: url,
+      all_proxy: url,
+      NO_PROXY: '',
+      no_proxy: '',
+    };
+    if (process.env.GIT_SSH_COMMAND === undefined) {
+      const helper = sshProxyHelper(process.platform, process.env, (p) => fs.existsSync(p), port);
+      if (helper !== null) merged.GIT_SSH_COMMAND = `ssh -o ProxyCommand="${helper.command}"`;
+    }
+    return merged;
   }
 
   /** RuntimeSafetyGate 视图：后台分支 landlock 包装（前台在 run 内联；registry 注入的 gate 即链实例，fork 克隆自动携带） */
@@ -649,6 +690,13 @@ export class SafetyChain {
   private permissions: PermissionsConfig | undefined = undefined;
   private additionalDirs: string[] = [];
 
+  /** 网络策略链面（隔离路线 3）：附加放行主机（permissions.additionalHosts 装配注入 + /add-host
+   *  运行期通道，原地变更保引用，withRoot 克隆共享同一实例）与本地过滤代理端口持有箱（装配期
+   *  startNetProxy **异步**回填——克隆可能在端口在座前分叉，箱以引用共享使克隆即见后到端口；
+   *  value null=无注入——policy off/远程会话/收口摘除恒 null） */
+  private additionalHosts: string[] = [];
+  private networkProxyPort: { value: number | null } = { value: null };
+
   /** 隔离子链 exec 命令判界（规格 2026-09-23-subagent-worktree-isolation §5/D6，对标 CC v2.1.203）：
    * cwd 恒由程序锚树（execCwd），越树通道只剩命令文本——② git 指针参数越树拒；③ GIT_* 环境赋值/cd 越树拒；
    * 含运行期替换（$()`）/反引号）的 git 命令不可验证即拒（fail-closed）。非隔离子链零介入。
@@ -752,5 +800,35 @@ export class SafetyChain {
   /** D3 追加单个信任目录（/add-dir 运行期通道；与 settings/CLI 三面同源） */
   addAdditionalDir(dir: string): void {
     this.setAdditionalDirs([...this.additionalDirs, dir]);
+  }
+
+  /** 网络策略附加主机注入（permissions.additionalHosts 装配面）：trim + 去重 + 去空（域名域无
+   *  路径归一——大小写与后缀归一在匹配面 net-rules）；原地变更保引用，withRoot 克隆共享同一实例 */
+  setAdditionalHosts(hosts: string[]): void {
+    const normalized = [...new Set(hosts.map((h) => h.trim()).filter((h) => h.length > 0))];
+    this.additionalHosts.length = 0;
+    this.additionalHosts.push(...normalized);
+  }
+
+  /** 附加主机运行期追加单条（/add-host 通道；与 settings 装配面同源） */
+  addAdditionalHost(host: string): void {
+    this.setAdditionalHosts([...this.additionalHosts, host]);
+  }
+
+  /** 附加主机只读视图（装配/观测面消费） */
+  additionalHostsView(): readonly string[] {
+    return this.additionalHosts;
+  }
+
+  /** 出网规则全集（本地过滤代理 hosts 回调现场求值单点）：loopback 显式 allowlist（复核⑦）∪
+   *  缺省注册表 ∪ 附加主机——回调持有方改表即时生效，无需重启代理 */
+  defaultNetHostsView(): readonly string[] {
+    return [...LOOPBACK_HOSTS, ...DEFAULT_ALLOWED_HOSTS, ...this.additionalHosts];
+  }
+
+  /** 代理端口回填（装配期 startNetProxy 异步在座；收口摘除置 null——null=零注入）。
+   *  持有箱原地写值：withRoot 克隆共享同一箱引用，后到端口对克隆同样生效 */
+  setNetworkProxyPort(port: number | null): void {
+    this.networkProxyPort.value = port;
   }
 }

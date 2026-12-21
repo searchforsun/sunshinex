@@ -1861,5 +1861,8 @@ ${this.sessionCharter ?? ''}` }
     // 路径不终结（调度是会话资产随档存活——daemon 停机跨越重启补发,手册「定时随档保存重启生效」口径）
     await rt.harness.pipeline.drain();
     await rt.harness.mcpClose();
+    // 网络策略代理收口（隔离路线 3）：置尾——在跑后台任务停净后才关本地过滤代理（任务执行体
+    // 可能仍持代理出口）;幂等,policy off 恒 no-op
+    await rt.harness.dispose();
   }
 }

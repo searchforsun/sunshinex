@@ -7,6 +7,7 @@ import { SafetyChain } from './chain';
 import { SecurityGuard } from './guard';
 import { PolicyEngine } from './policy';
 import { ProcessSandbox } from './sandbox';
+import { DEFAULT_ALLOWED_HOSTS, LOOPBACK_HOSTS } from './net-rules';
 import { isWithin } from '../../paths';
 
 /** 平台能力探测：Windows 建 symlink 需管理员或开发者模式，无权限时测试跳过（断言目标与平台无关） */
@@ -385,5 +386,45 @@ test('chain.run env 剥离：acceptEdits 剥凭据形态进子进程，full-acce
     delete process.env.__SX_TEST_TOKEN;
     delete process.env.__SX_TEST_KEEP;
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ═══════════ 网络出口策略链面（隔离路线 3 Task 6）：additionalHosts 视图与代理端口 ═══════════
+
+test('additionalHosts 链面：setter/add/视图 + withRoot 克隆携带（克隆共享引用原地生效）', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-chain-hosts-'));
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-chain-hosts-tree-'));
+  const c = chain(root);
+  try {
+    // 缺省视图 = loopback 显式 allowlist（复核⑦）∪ 缺省注册表，无附加
+    assert.deepEqual([...c.defaultNetHostsView()], [...LOOPBACK_HOSTS, ...DEFAULT_ALLOWED_HOSTS]);
+    // setter 归一：trim + 去重 + 去空（域名域无路径归一；大小写原样保留——匹配面归一归 net-rules）
+    c.setAdditionalHosts(['  Example.COM  ', 'api.example.com', 'Example.COM', '', 'extra.example.org']);
+    assert.deepEqual([...c.additionalHostsView()], ['Example.COM', 'api.example.com', 'extra.example.org']);
+    assert.ok(c.defaultNetHostsView().includes('Example.COM'), '附加主机进 defaultNetHostsView 全集');
+    // 运行期追加单条（/add-host 通道）
+    c.addAdditionalHost('more.example.org');
+    assert.ok(c.additionalHostsView().includes('more.example.org'));
+    // 克隆族（withRoot 隔离子链）携带：视图与全集同源
+    const child = c.withRoot(tree);
+    assert.deepEqual([...child.additionalHostsView()], [...c.additionalHostsView()]);
+    assert.ok(child.defaultNetHostsView().includes('more.example.org'));
+    // 原地变更保引用：克隆后父面追加，子链即见（additionalDirs 同款语义）
+    c.addAdditionalHost('late.example.org');
+    assert.ok(child.additionalHostsView().includes('late.example.org'), '克隆共享同一实例，父面原地追加子链即见');
+    // 代理端口克隆携带（装配期端口**异步**回填——克隆先于端口在座分叉即本用例序）：子链 execEnv
+    // 注入同源（隔离子链出网也走代理）
+    process.env.SUNSHINEX_NETWORK_POLICY = 'on';
+    try {
+      c.setNetworkProxyPort(34567);
+      const env = child.execEnvLocal();
+      assert.ok(env !== undefined);
+      assert.equal(env.HTTP_PROXY, 'http://127.0.0.1:34567', 'withRoot 子链 execEnv 携带代理端口注入');
+    } finally {
+      delete process.env.SUNSHINEX_NETWORK_POLICY;
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(tree, { recursive: true, force: true });
   }
 });

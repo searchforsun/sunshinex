@@ -473,6 +473,39 @@ export function detectWindowsContainerHint(platform: NodeJS.Platform = process.p
 }
 
 /**
+ * ssh 代理 helper 探测（隔离路线 3，纯函数注入——平台/环境/存在性皆可注入便于跨平台断言）：
+ * 命中返回 ProxyCommand **值**（ssh 的 ProxyCommand 由其自身 shell 解析，裸名走对应 PATH），未命中
+ * null（调用方不注入，回退引导登记）。探测序（复核⑦用户面单一开关的承载前半）：
+ * win32 = Git for Windows `connect.exe`（PATH 目录直命中 → git.exe 所在目录两级祖先反推
+ * `<root>\mingw64\bin`，windowsBashCandidates PATH-walk 同构）→ 其余平台 = `nc`（PATH 目录 +
+ * `/usr/bin`、`/bin`、`/usr/local/bin` 固定位置）。注入闸（GIT_SSH_COMMAND 未设才注入）归链面单点。
+ */
+export function sshProxyHelper(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, exists: (p: string) => boolean, proxyPort: number): { command: string } | null {
+  const connectCommand = `connect -H 127.0.0.1:${proxyPort} %h %p`;
+  const ncCommand = `nc -X connect -x 127.0.0.1:${proxyPort} %h %p`;
+  const dirs = (env.PATH ?? '').split(path.delimiter).filter((d) => d.length > 0);
+  if (platform === 'win32') {
+    for (const dir of dirs) {
+      if (exists(path.join(dir, 'connect.exe'))) return { command: connectCommand };
+    }
+    for (const dir of dirs) {
+      if (!exists(path.join(dir, 'git.exe'))) continue;
+      for (const root of [dir, path.dirname(dir), path.dirname(path.dirname(dir))]) {
+        if (exists(path.join(root, 'mingw64', 'bin', 'connect.exe'))) return { command: connectCommand };
+      }
+    }
+    return null;
+  }
+  for (const dir of dirs) {
+    if (exists(path.join(dir, 'nc'))) return { command: ncCommand };
+  }
+  for (const fixed of ['/usr/bin/nc', '/bin/nc', '/usr/local/bin/nc']) {
+    if (exists(fixed)) return { command: ncCommand };
+  }
+  return null;
+}
+
+/**
  * 隔离口径解析（spec 5.5 分级的探测承载；§13 平台判别收敛本文件，resolveShellFor/detectWindowsContainerHint
  * 先例）：SUNSHINEX_ISOLATION 显式声明闭集优先（'landlock' | 'seatbelt' | 'container' | 'host'），
  * auto = landlock 探测 → seatbelt 探测 → /.dockerenv 容器标记 → host。四态即围栏分级——前两级按平台

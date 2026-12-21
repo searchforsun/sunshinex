@@ -11,6 +11,7 @@ import {
   isWslBashLauncherDir,
   resolveShell,
   resolveShellFor,
+  sshProxyHelper,
   windowsBashCandidates,
   windowsPowerShellCandidates,
 } from './sandbox';
@@ -482,4 +483,29 @@ test('detectWindowsContainerHint：wsl2 优先、docker 次之、非 win32 恒 n
   // 都缺 → null；非 win32 恒 null（即使文件在位）
   assert.equal(detectWindowsContainerHint('win32', { SystemRoot: winRoot, PATH: '' }, () => false), null);
   assert.equal(detectWindowsContainerHint('linux', { SystemRoot: winRoot, PATH: '' }, () => true), null);
+});
+
+// ═══════════ ssh 代理 helper 探测（隔离路线 3 Task 6；纯函数注入——平台/环境/存在性皆可断言）═══════════
+
+test('sshProxyHelper：win32 命中 connect.exe（PATH 直命中与 git.exe 反推 mingw64/bin 两形态），皆缺 null', () => {
+  const dir = path.join(path.sep, 'git', 'cmd');
+  const mingw = path.join(path.dirname(dir), 'mingw64', 'bin');
+  // 直接命中：PATH 目录上就是 connect.exe（mingw64/bin 挂 PATH 形态）
+  assert.deepEqual(
+    sshProxyHelper('win32', { PATH: dir }, (p) => p === path.join(dir, 'connect.exe'), 34567),
+    { command: 'connect -H 127.0.0.1:34567 %h %p' },
+  );
+  // 反推命中：目录上是 git.exe，connect.exe 落 <root>\mingw64\bin（windowsBashCandidates PATH-walk 同构）
+  assert.deepEqual(
+    sshProxyHelper('win32', { PATH: dir }, (p) => p === path.join(dir, 'git.exe') || p === path.join(mingw, 'connect.exe'), 34567),
+    { command: 'connect -H 127.0.0.1:34567 %h %p' },
+  );
+  // 皆未命中 → null（不注入，回退引导登记）
+  assert.equal(sshProxyHelper('win32', { PATH: dir }, () => false, 34567), null);
+});
+
+test('sshProxyHelper：POSIX 命中 nc（PATH 目录与固定位置），皆缺 null；端口入值', () => {
+  assert.deepEqual(sshProxyHelper('linux', { PATH: '/usr/bin' }, (p) => p === '/usr/bin/nc', 1234), { command: 'nc -X connect -x 127.0.0.1:1234 %h %p' });
+  assert.deepEqual(sshProxyHelper('darwin', {}, (p) => p === '/usr/local/bin/nc', 1), { command: 'nc -X connect -x 127.0.0.1:1 %h %p' });
+  assert.equal(sshProxyHelper('linux', { PATH: '' }, () => false, 1234), null);
 });
