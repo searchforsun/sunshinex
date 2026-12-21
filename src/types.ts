@@ -565,7 +565,7 @@ export interface ToolBackend {
    *  input 在场即一次性 stdin 投递（write→end 收口，stdio[0] 换 pipe）；缺省行为零变化。
    *  env 在场即合并注入子进程环境（外置 agent 条目 env 透传——多账号/多端点隔离；合并式不吞宿主环境）。
    *  平台形态（spawn/detached/进程组收割）只允许落 ProcessSandbox 本文件（AGENTS.md §13） */
-  execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; input?: string; env?: Record<string, string> }): Promise<Result<{ pid: number }>>;
+  execBackground?(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; input?: string; /** 整环境替换（spec 隔离路线 1：后台任务剥离通道，链侧注入）——在场即整体替换，与条目合并 env 互斥单出 */ envAll?: Record<string, string>; env?: Record<string, string> }): Promise<Result<{ pid: number }>>;
   /** 交互执行（外部 agent acp 传输的执行底座）：stdio 三管道常开，返回 pid 与常开 stdin——ACP 等协议
    *  对子进程多次往返写 stdin，execBackground 的一次性投递承载不了。收割复用 killBackground。
    *  env 在场即合并注入子进程环境（外置 agent acp 条目 env 透传，cli 面同律——多账号/多端点隔离；

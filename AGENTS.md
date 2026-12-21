@@ -195,4 +195,4 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | §2 低频操作段 / §5 依赖台账 / §12 构建规范与铁律 / §3 全树 | `docs/RELEASE-DEPLOY.md` / `docs/DEPS-LEDGER.md` / `docs/GUI-STYLE.md` / `docs/REPO-MAP.md` | 正文只留指针，搬家零删减 |
 | 实证验收纪律六条（§9） | 无法机检 | 本节承载 |
 | 子进程 env 凭据剥离 / full-access 豁免（spec 2026-12-21 路线 1） | `src/harness/security/env-strip.test.ts` + `chain.test.ts` env 用例 | 观测面 = selfcheck `env-strip :` 行；外置 agent 面不消费 |
-| full-access 切档 confirm 门 / 恢复 notice（spec 2026-12-21 路线 5） | `src/serve/session-handlers.test.ts` + `gui/src/i18n-notice.test.ts` | TUI 确认卡随 commands-plan 测试锚 |
+| full-access 切档 confirm 门 / 恢复 notice（spec 2026-12-21 路线 5） | `src/serve/session-handlers.test.ts` + `gui/src/i18n-notice.test.ts` | TUI 确认卡随 session.plan 测试锚 |
