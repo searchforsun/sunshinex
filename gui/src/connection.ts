@@ -363,8 +363,8 @@ export function createConnection(opts: ConnectionOpts): Connection {
     async setSessionEffort(id: string, effort?: string): Promise<void> {
       await post('/session/' + encodeURIComponent(id) + '/effort', { effort });
     },
-    async setSessionMode(id: string, mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan'): Promise<void> {
-      await post('/session/' + encodeURIComponent(id) + '/mode', { mode });
+    async setSessionMode(id: string, mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan', confirm?: boolean): Promise<void> {
+      await post('/session/' + encodeURIComponent(id) + '/mode', { mode, ...(confirm === true ? { confirm: true } : {}) });
     },
     async cancelSteer(id: string, seq: number): Promise<void> {
       await post('/session/' + encodeURIComponent(id) + '/steer/cancel', { seq });

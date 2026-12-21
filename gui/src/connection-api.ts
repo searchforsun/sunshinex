@@ -280,7 +280,9 @@ export interface Connection {
   setSessionModel(id: string, model?: string): Promise<void>;
   setSessionTier(id: string, tier?: 'small' | 'medium' | 'large'): Promise<void>;
   setSessionEffort(id: string, effort?: string): Promise<void>;
-  setSessionMode(id: string, mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan'): Promise<void>;
+  /** confirm 票据(full-access 切档,隔离路线 5):升 full-access 须 confirm=true——缺省 daemon
+   *  409 needsConfirm 权威门,GUI 确认弹窗收集后随发;降档/平移不带该键 */
+  setSessionMode(id: string, mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan', confirm?: boolean): Promise<void>;
   /** POST /session/:id/steer/cancel:撤回排队插话(G10-C1d) */
   cancelSteer(id: string, seq: number): Promise<void>;
   /** G14.83 排队条目重排(拖拽排序)/置首(插入发送=下一轮立即注入) */

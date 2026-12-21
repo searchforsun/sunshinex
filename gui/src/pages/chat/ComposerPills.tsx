@@ -1,4 +1,5 @@
 import { ArrowUp, ChevronDown, Mic, Square, SquareTerminal } from 'lucide-react';
+import { useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { ContextRing } from '../../context-ring';
@@ -8,6 +9,7 @@ import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
 import { baseModelName } from '../../ui-util';
 import { PlusAddIcon } from '../../components/project-row-ui';
+import { ModalShell } from '../../components/modal-shell';
 import { useDeveloperMode } from '../../developer-mode';
 import { useShortcutKeys } from '../../shortcuts/store';
 import { useVoiceInput } from '../../composer/use-voice-input';
@@ -39,6 +41,14 @@ interface PillsLeftProps {
 
 export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?: boolean; dockOpen?: boolean; onToggleDock?: () => void }): JSX.Element {
   const { pillOpen, setPillOpen, sessMode, setSessMode, conn, sessionId } = props;
+  // full-access 升档确认弹窗(隔离路线 5):升档先弹卡收 confirm 票据,确认才发送;
+  // 降档/其余档位不经弹窗(权威门在 daemon 409 needsConfirm,弹窗只做客户端意愿收集)
+  const [faConfirmOpen, setFaConfirmOpen] = useState(false);
+  const confirmFullAccess = (): void => {
+    setFaConfirmOpen(false);
+    setSessMode('full-access');
+    conn.setSessionMode(sessionId, 'full-access', true).catch(() => {});
+  };
   const modeLabel = sessionModeLabel(sessMode);
   // 悬浮提示与标签分叉(Task 14):远程 root 且 full-access 时 tip 追加「将在远程机器执行」注脚,
   // pill 标签仍裸模式名(窄栏塌缩面 tip 承载文案,同构不塌行)
@@ -79,6 +89,8 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                   remoteRoot={props.remoteRoot}
                   onPick={(m) => {
                     setPillOpen(null);
+                    // 升 full-access(当前非 full-access)先弹确认卡不发送;其余路径不变
+                    if (m === 'full-access' && sessMode !== 'full-access') { setFaConfirmOpen(true); return; }
                     setSessMode(m);
                     // 乐观置选;失败不回滚——模式属会话级低危偏好,权威态经下次会话快照/事件回填自纠
                     conn.setSessionMode(sessionId, m).catch(() => {});
@@ -98,6 +110,27 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
               >
                 <SquareTerminal size={16} strokeWidth={2} aria-hidden="true" />
               </button>
+            )}
+            {/* full-access 确认弹窗:形态镜像 rewind-confirm——portal 挂 body(chat-dock transform
+                收编 fixed 遮罩,就地渲染会被裁);确认钮反色实心(.primary),取消 ghost;
+                取消/Esc/遮罩都只关门,零请求 */}
+            {faConfirmOpen && (
+              <ModalShell
+                title={t('Enable full access?', '开启完全访问？')}
+                onClose={() => setFaConfirmOpen(false)}
+                modifier="sx-turn-confirm"
+                portal
+                closeButton={false}
+              >
+                <div className="sx-turn-confirm-body">
+                  <p>{t("The agent will run any command with your account's permissions, without asking.", 'AI 将以你的账户权限执行任意命令，不再逐条确认。')}</p>
+                  <p>{t('Local files and credentials can be read and sent out; some actions cannot be undone.', '本机文件与凭据可被读取并外发，部分操作无法撤销。')}</p>
+                </div>
+                <div className="sx-turn-confirm-actions">
+                  <button type="button" className="primary" onClick={confirmFullAccess}>{t('Enable full access', '开启完全访问')}</button>
+                  <button type="button" onClick={() => setFaConfirmOpen(false)}>{t('Cancel', '取消')}</button>
+                </div>
+              </ModalShell>
             )}
           </div>
   );
