@@ -7,15 +7,20 @@ import type { PermissionOpInput, PermissionsBlocks, SettingsView } from '../../c
 
 /**
  * Task 25 PermissionsPane 结构化增删桩测:conn 全桩(settings/putPermissionOp 两面,不出网),
- * 用例沿 task brief——①三列渲染(merged 恒只读汇总;project/global 列 deny/allow/additionalDirs
- * 三组 chips+输入行增删);②增删 op 形状(project 带 root、global 省参;add 值 trim);③去重门
+ * 用例沿 task brief——①三列渲染(merged 恒只读汇总;project/global 列 deny/allow/additionalDirs/
+ * additionalHosts 四组 chips+输入行增删);②增删 op 形状(project 带 root、global 省参;add 值 trim);③去重门
  * (输入空/已存在 → Add 禁用零 op);④错误面(op 拒 → 行内 alert,saving 复位可续操作);
  * ⑤root=''(仅全局):project 列只读;⑥refreshTick 变化触发重拉。
  * 测试基准语言钉 en(test-setup G14.104),断言单语 en。
  */
 
 /** blocks 构造器 */
-const blocks = (deny: string[] = [], allow: string[] = [], additionalDirs: string[] = []): PermissionsBlocks => ({ deny, allow, additionalDirs });
+const blocks = (deny: string[] = [], allow: string[] = [], additionalDirs: string[] = [], additionalHosts: string[] = []): PermissionsBlocks => ({
+  deny,
+  allow,
+  additionalDirs,
+  additionalHosts,
+});
 
 /** GET /settings 应答构造器(权限三面默认值,逐例覆写) */
 const viewOf = (over: { merged?: PermissionsBlocks; project?: PermissionsBlocks; global?: PermissionsBlocks } = {}): SettingsView => ({
@@ -56,7 +61,7 @@ const connOf = (
 };
 
 describe('PermissionsPane(结构化增删)', () => {
-  it('三列渲染:merged 只读汇总(纯文本,零增删件);project/global 列三组 chips+remove 钮+add 输入行', async () => {
+  it('三列渲染:merged 只读汇总(纯文本,零增删件);project/global 列四组 chips+remove 钮+add 输入行', async () => {
     const { conn, settingsCalls } = connOf(viewOf());
     const { container } = render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" />);
     expect(await screen.findByText('Bash(rm -rf /*)')).toBeDefined(); // project deny chip
@@ -64,8 +69,8 @@ describe('PermissionsPane(结构化增删)', () => {
     expect(screen.getByText('Read(**)')).toBeDefined(); // global allow chip
     expect(screen.getByText('/tmp/playground')).toBeDefined(); // global additionalDirs chip
     expect(settingsCalls).toEqual(['/w/proj']);
-    // 六条 add 输入行(3 列表 × project/global 两级)
-    for (const list of ['deny', 'allow', 'additionalDirs']) {
+    // 八条 add 输入行(4 列表 × project/global 两级)
+    for (const list of ['deny', 'allow', 'additionalDirs', 'additionalHosts']) {
       expect(screen.getByLabelText(`add ${list} (project)`)).toBeDefined();
       expect(screen.getByLabelText(`add ${list} (global)`)).toBeDefined();
     }
@@ -168,6 +173,7 @@ describe('PermissionsPane(结构化增删)', () => {
     expect(screen.getAllByText('Deny').length).toBe(3); // merged/project/global 三列各一 dt
     expect(screen.getAllByText('Allow').length).toBe(3);
     expect(screen.getAllByText('Trusted directories').length).toBe(3);
+    expect(screen.getAllByText('Allowed hosts').length).toBe(3);
     expect(screen.queryByLabelText('Settings scope')).toBeNull();
   });
 
@@ -213,12 +219,12 @@ describe('PermissionsPane(结构化增删)', () => {
     expect(screen.queryByText('Prefer an absolute path (relative paths resolve against the daemon working directory)')).toBeNull();
   });
 
-  it('存量死规则 chip 挂 ⚠(data-tip 带原因);合法规则 chip 无标记', async () => {
-    const { conn } = connOf(viewOf({ project: blocks(['Read(/docs/**)', 'Bash(git *)']) }));
+  it('存量死规则 chip 挂 ⚠(data-tip 带原因);合法规则 chip 无标记;additionalHosts 域名串零误报', async () => {
+    const { conn } = connOf(viewOf({ project: blocks(['Read(/docs/**)', 'Bash(git *)'], [], [], ['registry.internal', 'weird(paren.host']) }));
     const { container } = render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" />);
     await screen.findByText('Read(/docs/**)');
     const warns = container.querySelectorAll('.sx-perm-chip-warn');
-    expect(warns.length).toBe(1);
+    expect(warns.length).toBe(1); // 告警只属 deny/allow 规则串——additionalHosts 含括号不误报死规则
     expect(warns[0]!.getAttribute('data-tip')).toContain('never start with');
     expect(container.textContent).toContain('Bash(git *)');
   });

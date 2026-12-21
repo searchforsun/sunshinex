@@ -635,7 +635,7 @@ export async function handleMcpOp(io: ConfigHandlerIo, req: http.IncomingMessage
 
 /** PUT /settings/permissions/op {op:'add'|'remove', scope, root?, list, value}（Task 16，permissions
  *  单条目操作端点）：handler 是 catalog/permissions 写面（addPermission/removePermission）的薄封装 +
- *  sendCatalogWriteError 映射——settings permissions 键（deny/allow/additionalDirs 三数组）对应 scope
+ *  sendCatalogWriteError 映射——settings permissions 键（deny/allow/additionalDirs/additionalHosts 四数组）对应 scope
  *  文件对应数组的手术写（add 去重幂等、remove 缺失 INVALID），纪律与写通知全在 catalog 单点。
  *  错误语义沿 T15 裁定：400=纯请求形状错误（坏 op/scope/list、value 非字符串、project 缺 root——全部
  *  在入 catalog 前拦），409=内容/写面错误（value 空串/空白 → INVALID、注释/畸形文件 → COMMENTS/
@@ -661,8 +661,8 @@ export async function handlePermissionsOp(io: ConfigHandlerIo, req: http.Incomin
     return;
   }
   const list = body?.list;
-  if (list !== 'deny' && list !== 'allow' && list !== 'additionalDirs') {
-    io.send(res, 400, { error: 'list must be "deny" | "allow" | "additionalDirs"' });
+  if (list !== 'deny' && list !== 'allow' && list !== 'additionalDirs' && list !== 'additionalHosts') {
+    io.send(res, 400, { error: 'list must be "deny" | "allow" | "additionalDirs" | "additionalHosts"' });
     return;
   }
   // value 非字符串 = 请求形状（400）；空串/空白 = 内容（catalog INVALID → 409）——形状/内容分野与

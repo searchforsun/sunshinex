@@ -499,11 +499,12 @@ export interface SettingsKeyRow {
   envOverride: boolean;
 }
 
-/** permissions 单面（对齐主仓 PermissionsConfig）：deny/allow 命令规则 + additionalDirs 可达目录 */
+/** permissions 单面（对齐主仓 PermissionsConfig）：deny/allow 命令规则 + additionalDirs 可达目录 + additionalHosts 放行主机名 */
 export interface PermissionsBlocks {
   deny: string[];
   allow: string[];
   additionalDirs: string[];
+  additionalHosts: string[];
 }
 
 /** providers.choices 行（对齐主仓 ModelChoice 的 gui 只读投影——reasoningEffort 宽化为 string，
@@ -1004,7 +1005,7 @@ export type SkillResolveResp =
 
 /** PUT /settings/permissions/op 请求体（Task 16 单条目操作端点，Task 25 PermissionsPane 消费）：
  *  op add|remove 两值；scope 两级（'project' 必带 root——服务端 400 守卫，'global' 省参——服务端
- *  恒忽略）；list=目标数组键（settings permissions 三数组）；value=权限规则串。错误语义（T15
+ *  恒忽略）；list=目标数组键（settings permissions 四数组）；value=权限规则串。错误语义（T15
  *  裁定；hint 按 code 分流）：400=纯请求形状错误、409=内容/写面错误
  *  （注释 → COMMENTS {error, hint:'use raw editor'} 引流 raw 编辑面；value 空白/缺失条目 →
  *  INVALID {error} 无 hint）——均以 HTTP 失败抛错；成功 200 {ok:true}，add 幂等去重（已存在
@@ -1014,7 +1015,7 @@ export interface PermissionOpInput {
   scope: 'project' | 'global';
   /** scope='project' 必带（服务端 400 守卫）；'global' 缺省省参 */
   root?: string;
-  list: 'deny' | 'allow' | 'additionalDirs';
+  list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts';
   value: string;
 }
 

@@ -10,7 +10,7 @@ import type { PermissionOpInput, SettingsView } from '../connection';
 /**
  * G8c T9 权限面板(设置重构二轮,自 SkillsPermsPane 拆出;T25 结构化增删):
  * - conn.settings(root) 的 permissions {merged, project, global} 三列。merged 恒**只读汇总**
- *   (两级拼接去重视图态);project/global 两列的 deny/allow/additionalDirs 三组各为
+ *   (两级拼接去重视图态);project/global 两列的 deny/allow/additionalDirs/additionalHosts 四组各为
  *   **chips 列表 + 输入行增删**(→ PUT /settings/permissions/op,T16 handler 两 scope 皆可写:
  *   project 带 root、global 省参;add 幂等去重/remove 缺失 409)。
  * - 顶部 ScopeSelect 目标选择器(2026-12-21 资源页同款):壳下发 targetRoot + scopeConn +
@@ -45,18 +45,30 @@ const permLabel = (lv: (typeof PERM_LEVELS)[number]): string =>
   lv === 'merged' ? t('Effective view', '生效视图（只读）') : lv === 'project' ? t('Project', '项目') : t('Global', '全局');
 
 /** 列表双语标签+语义悬浮提示(渲染期 t() 求值——G14.213):tip 承载不可推导的命中效果(L52 保留面) */
-const permListLabel = (list: 'deny' | 'allow' | 'additionalDirs'): string =>
-  list === 'deny' ? t('Deny', '拒绝 (deny)') : list === 'allow' ? t('Allow', '允许 (allow)') : t('Trusted directories', '信任目录 (additionalDirs)');
-const permListTip = (list: 'deny' | 'allow' | 'additionalDirs'): string =>
+const permListLabel = (list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts'): string =>
+  list === 'deny'
+    ? t('Deny', '拒绝 (deny)')
+    : list === 'allow'
+      ? t('Allow', '允许 (allow)')
+      : list === 'additionalDirs'
+        ? t('Trusted directories', '信任目录 (additionalDirs)')
+        : t('Allowed hosts', '放行域名 (additionalHosts)');
+const permListTip = (list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts'): string =>
   list === 'deny'
     ? t('Matched actions are rejected; allow rules cannot override this list', '命中的操作直接拒绝，allow 抵消不了')
     : list === 'allow'
       ? t('Matched actions run without approval (hard safety floors still apply)', '命中的操作免审批直放（硬底线除外）')
-      : t('Additional trusted directories: reads inside are allowed, writes follow the permission mode', '追加信任目录：目录内读直放、写按当前权限档');
+      : list === 'additionalDirs'
+        ? t('Additional trusted directories: reads inside are allowed, writes follow the permission mode', '追加信任目录：目录内读直放、写按当前权限档')
+        : t('Outbound connections to matched hosts go through the proxy (networkPolicy on); forms: example.com / *.example.com / **.example.com. Changes apply to new sessions.', '命中域名的网络出站经代理放行（networkPolicy on 时）：example.com / *.example.com / **.example.com 三形。变更对新会话生效。');
 
-/** permissions 三数组键(deny/allow/additionalDirs;daemon PermissionConfig 同序) */
-const PERM_LISTS = ['deny', 'allow', 'additionalDirs'] as const;
+/** permissions 四数组键(deny/allow/additionalDirs/additionalHosts;daemon PermissionConfig 同序) */
+const PERM_LISTS = ['deny', 'allow', 'additionalDirs', 'additionalHosts'] as const;
 type PermList = (typeof PERM_LISTS)[number];
+
+/** 规则告警只属 deny/allow 两清单(Tool(specifier) 形态域);additionalDirs/additionalHosts
+ *  条目非工具规则——不走 ruleWarnKind(域名/路径串无该形态,误报死规则) */
+const isRuleList = (list: PermList): boolean => list === 'deny' || list === 'allow';
 
 /** 规则校验判定(纯函数,文案经 ruleWarnText 渲染期 t()):
  *  - 'syntax':含括号但非 Tool(specifier) 形态——parseRule(/^(\w+)\((.*)\)$/) 解析不出即
@@ -197,7 +209,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                       const dk = `${level}:${list}`;
                       const trimmed = (draft[dk] ?? '').trim();
                       const dup = values.includes(trimmed);
-                      const draftWarn = list === 'additionalDirs' ? null : ruleWarnKind(trimmed);
+                      const draftWarn = isRuleList(list) ? ruleWarnKind(trimmed) : null;
                       const dirWarn = list === 'additionalDirs' && trimmed !== '' && !looksAbsoluteDir(trimmed);
                       return (
                         <Fragment key={list}>
@@ -216,7 +228,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                               <span className="sx-agent-chips sx-perm-chips">
                                 {values.map((x) => {
                                   // 存量死规则 chip ⚠ 标记(规则列表专属;data-tip 带原因——图标钮强制面同款 L44)
-                                  const cwk = list === 'additionalDirs' ? null : ruleWarnKind(x);
+                                  const cwk = isRuleList(list) ? ruleWarnKind(x) : null;
                                   return (
                                     <span key={x} className={`sx-chip ${list === 'deny' ? 'sx-perm-deny' : list === 'allow' ? 'sx-perm-allow' : ''}`}>
                                       <span className="sx-perm-chip-text">{x}</span>
@@ -244,7 +256,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                     type="text"
                                     className="sx-setting-input"
                                     aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
-                                    placeholder={list === 'additionalDirs' ? t('Absolute directory path', '目录绝对路径') : t('Rule: Tool(specifier), e.g. Bash(pnpm test*)', '规则形态 Tool(specifier)，如 Bash(pnpm test*)')}
+                                    placeholder={list === 'additionalDirs' ? t('Absolute directory path', '目录绝对路径') : list === 'additionalHosts' ? t('example.com or *.example.com', 'example.com 或 *.example.com') : t('Rule: Tool(specifier), e.g. Bash(pnpm test*)', '规则形态 Tool(specifier)，如 Bash(pnpm test*)')}
                                     value={draft[dk] ?? ''}
                                     disabled={saving}
                                     spellCheck={false}

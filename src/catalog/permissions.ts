@@ -61,8 +61,8 @@ export function listPermissions(root: string | null): PermissionsView {
   };
 }
 
-/** 三清单名（settings permissions 键下的数组槽位） */
-type PermissionList = 'deny' | 'allow' | 'additionalDirs';
+/** 四清单名（settings permissions 键下的数组槽位） */
+type PermissionList = 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts';
 
 /** 写面目标文件落位 + project root 必备守卫（providers providerWriteFile 同款）：project 写落位 =
  *  装载读位（loadProjectSettings/loadGlobalSettings 单点） */
