@@ -114,6 +114,7 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
     deny: [...new Set([...globalPerms.deny, ...projectPerms.deny])],
     allow: [...new Set([...globalPerms.allow, ...projectPerms.allow])],
     additionalDirs: [...new Set([...globalPerms.additionalDirs, ...projectPerms.additionalDirs])],
+    additionalHosts: [...new Set([...globalPerms.additionalHosts, ...projectPerms.additionalHosts])],
   };
   // Task 16 起 providers 面增量消费 catalog listProviders 单点（含 tier/apiKeyEnv/apiKeyPresent/
   // choices 序——与写面/装配同源不漂移；root 缺省仅全局面 = listProviders(null)，globalProvidersOnly

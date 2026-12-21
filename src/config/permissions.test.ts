@@ -62,7 +62,7 @@ test('deny 数组元素非字符串：该键警告忽略', () => {
 test('两级均缺省：空配置零警告', () => {
   withHome((_home, root) => {
     const { config, warnings } = loadPermissions(root);
-    assert.deepEqual(config, { deny: [], allow: [], additionalDirs: [] });
+    assert.deepEqual(config, { deny: [], allow: [], additionalDirs: [], additionalHosts: [] });
     assert.equal(warnings.length, 0);
   });
 });

@@ -67,14 +67,14 @@ test('listPermissions：两级拼接去重合并不遮蔽 + project/global 分�
 
     // root:null 仅全局：project 面恒空（不伪造 cwd 相对读取）
     const rootless = listPermissions(null);
-    assert.deepEqual(rootless.project, { deny: [], allow: [], additionalDirs: [] }, 'root:null project 面恒空');
+    assert.deepEqual(rootless.project, { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, 'root:null project 面恒空');
     assert.deepEqual(rootless.merged, rootless.global, 'root:null merged = global');
 
     // 坏形状：permissions 键非对象 / 数组槽非字符串数组 → 告警跳过（读面宽容）
     writeJson(path.join(proj, '.sunshinex', 'settings.json'), { version: 1, permissions: ['not-an-object'] });
     const badKey = listPermissions(proj);
     assert.equal(badKey.warnings.length, 1, 'permissions 键形状坏 → 告警');
-    assert.deepEqual(badKey.project, { deny: [], allow: [], additionalDirs: [] }, '坏键按空');
+    assert.deepEqual(badKey.project, { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, '坏键按空');
     writeJson(path.join(proj, '.sunshinex', 'settings.json'), { version: 1, permissions: { deny: 'not-an-array' } });
     const badSlot = listPermissions(proj);
     assert.ok(badSlot.warnings.some((w) => w.includes('deny')), '数组槽形状坏 → 告警点名槽');

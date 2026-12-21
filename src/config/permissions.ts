@@ -14,6 +14,8 @@ export interface PermissionsConfig {
   deny: string[];
   allow: string[];
   additionalDirs: string[];
+  /** 追加放行主机名（networkPolicy on 时的出站白名单扩面）：**.suffix / *.suffix / 精确三形，net-rules 同款 */
+  additionalHosts: string[];
 }
 
 interface LoadedPermissions {
@@ -21,7 +23,7 @@ interface LoadedPermissions {
   warnings: string[];
 }
 
-const EMPTY: PermissionsConfig = { deny: [], allow: [], additionalDirs: [] };
+const EMPTY: PermissionsConfig = { deny: [], allow: [], additionalDirs: [], additionalHosts: [] };
 
 /** 单级 permissions 键读取（Task 16 起导出：catalog/permissions listPermissions 复用本单点拆
  *  project/global 两级——读面零解析逻辑收敛一处，两视图永不漂移；原调用方 loadPermissions 不变） */
@@ -51,6 +53,7 @@ export function readLevel(filePath: string, warnings: string[]): PermissionsConf
     deny: strArr(obj.deny, 'deny'),
     allow: strArr(obj.allow, 'allow'),
     additionalDirs: strArr(obj.additionalDirs, 'additionalDirs'),
+    additionalHosts: strArr(obj.additionalHosts, 'additionalHosts'),
   };
 }
 
@@ -63,6 +66,7 @@ export function loadPermissions(projectRoot: string): LoadedPermissions {
       deny: [...new Set(levels.flatMap((l) => l.deny))],
       allow: [...new Set(levels.flatMap((l) => l.allow))],
       additionalDirs: [...new Set(levels.flatMap((l) => l.additionalDirs))],
+      additionalHosts: [...new Set(levels.flatMap((l) => l.additionalHosts))],
     },
     warnings,
   };

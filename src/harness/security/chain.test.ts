@@ -303,7 +303,7 @@ test('围栏⑩：root 落 dataDir 子树布局写自己 root 内文件放行（
 
 test('围栏⑪：用户 allow 一条 data 路径后仍拒（硬底线·allow 不可放宽白名单）', () => {
   withFenceChain(({ chain, userCfg }) => {
-    chain.setPermissions({ deny: [], allow: ['Write(**/data/**)'], additionalDirs: [] });
+    chain.setPermissions({ deny: [], allow: ['Write(**/data/**)'], additionalDirs: [], additionalHosts: [] });
     const target = path.join(userCfg, 'projects', 'other-ws', 'data', 'x.md');
     const d = chain.evaluate('Write', { path: target });
     assert.equal(d.allowed, false, `allow 规则不得放宽白名单恒拒：${d.allowed ? 'unexpected allow' : d.reason}`);

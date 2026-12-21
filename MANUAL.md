@@ -199,13 +199,15 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "permissions": {
     "deny": ["Write(*.pem)", "Bash(rm -rf*)", "Read(**/.env)"],  // 命中即拒；两级合并取并集，项目级不可解除全局级
     "allow": ["Write(src/**)"],                                  // 命中免审批
-    "additionalDirs": ["../lib-shared"]                          // 信任目录：读写同项目根；运行期经 /add-dir、--add-dir 追加
+    "additionalDirs": ["../lib-shared"],                         // 信任目录：读写同项目根；运行期经 /add-dir、--add-dir 追加
+    "additionalHosts": ["**.corp.example.com", "registry.internal"]  // 追加放行主机名：networkPolicy=on 时 exec 出站白名单扩面（**.suffix 含 apex+子域 / *.suffix 仅子域 / 其余精确）；两级合并去重
   },
 
   // ── 安全语义键 ────────────────────────────────────────
   "readFence": "off",                                // 开启后信任域外读取也需审批（acceptEdits 档）/ 拒绝（其余档）
   "sandbox": "on",                                   // Linux 下 exec 经 Landlock 内核围栏；off 一键关
   "isolation": "",                                   // 隔离口径声明 landlock|container|host；留空自动探测（selfcheck 上屏）
+  // "networkPolicy": "on",                           // exec 网络出站策略总闸：on = 启用（子进程出站经本地过滤代理，按 loopback + 缺省注册表 + 上方 permissions.additionalHosts 白名单放行，未列目的地拒绝并提示扩名单）；留空/其余值 = off（opt-in 缺省关，行为零变化）
 
   // ── 插件 ──────────────────────────────────────────────
   "plugins": {                                       // 插件启用态与配置（见 6.4）；两级 per-id 项目遮蔽全局（同 id 记录整面替换，config 不深并）

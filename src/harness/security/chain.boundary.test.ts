@@ -110,7 +110,7 @@ test('D6：.git 任一段写拒（仓库 .git 目录与指针文件同护）', (
 
 test('D6：.git 硬底线先于用户 allow 规则（规则不可放宽）', () => {
   withChain('full-access', ({ chain, root }) => {
-    chain.setPermissions({ deny: [], allow: ['Write(**/.git/**)'], additionalDirs: [] });
+    chain.setPermissions({ deny: [], allow: ['Write(**/.git/**)'], additionalDirs: [], additionalHosts: [] });
     const d = chain.evaluate('Write', { path: path.join(root, '.git', 'config') });
     assert.equal(d.allowed, false);
   });
@@ -118,7 +118,7 @@ test('D6：.git 硬底线先于用户 allow 规则（规则不可放宽）', () 
 
 test('D5：用户 deny 命中即拒、allow 信任域外免批', () => {
   withChain('acceptEdits', ({ chain, root }) => {
-    chain.setPermissions({ deny: ['Write(**/.env)'], allow: ['Write(**/allow.txt)'], additionalDirs: [] });
+    chain.setPermissions({ deny: ['Write(**/.env)'], allow: ['Write(**/allow.txt)'], additionalDirs: [], additionalHosts: [] });
     assert.ok(!chain.evaluate('Write', { path: path.join(root, 'sub', '.env') }).allowed);
     const outside = path.join(path.dirname(root), 'allow.txt');
     assert.equal(chain.evaluate('Write', { path: outside }).allowed, true);
@@ -146,7 +146,7 @@ test('withRoot 克隆共享 permissions/additionalDirs；隔离链根外写恒�
     const trust = path.join(path.dirname(root), 'shared-dir');
     fs.mkdirSync(trust, { recursive: true });
     chain.setAdditionalDirs([trust]);
-    chain.setPermissions({ deny: ['Read(**/secret)'], allow: [], additionalDirs: [] });
+    chain.setPermissions({ deny: ['Read(**/secret)'], allow: [], additionalDirs: [], additionalHosts: [] });
     const child = chain.withRoot(tree);
     assert.equal(child.evaluate('Write', { path: path.join(trust, 'a.txt') }).allowed, true);
     assert.ok(!child.evaluate('Read', { path: path.join(tree, 'secret') }).allowed);

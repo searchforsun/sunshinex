@@ -76,6 +76,10 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   readFence: 'SUNSHINEX_READ_FENCE',
   sandbox: 'SUNSHINEX_SANDBOX',
   isolation: 'SUNSHINEX_ISOLATION',
+  // exec 网络出站策略总闸(2026-12-21 隔离路线 3):opt-in 红线——仅 'on' 启用(启用后 exec 子进程
+  // 出站经本地过滤代理按白名单放行:loopback + 缺省注册表 + permissions.additionalHosts);
+  // 其余值含缺席一律关(缺省零行为);消费面在 harness/security/chain 链集成
+  networkPolicy: 'SUNSHINEX_NETWORK_POLICY',
 };
 
 /** settings.json 解析产物：semantic=根级语义键原始值（形状裁决留给 flattenSettings）。env 透传分组

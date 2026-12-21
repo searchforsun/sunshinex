@@ -23,7 +23,7 @@ import { AGENT_ID_RE } from '../catalog/agents';
 // ---------- G8c T2：/settings 面模块级助手（只读视图的文件级拆解 + effective 判定 pure fn） ----------
 
 /** 空 permissions 面（坏形/缺级/缺键的统一缺省形态，与 permissions.ts readLevel 的 EMPTY 同构） */
-export const EMPTY_PERMISSIONS: PermissionsConfig = { deny: [], allow: [], additionalDirs: [] };
+export const EMPTY_PERMISSIONS: PermissionsConfig = { deny: [], allow: [], additionalDirs: [], additionalHosts: [] };
 
 /** 单文件语义槽集（G8c T2 /settings 来源判定）：parse→flatten 的槽键面。缺失/畸形按空——GET 是
  * 只读视图，畸形文件的 fail-fast 属装载链（CLI 入口）职责，daemon 不重复裁决只降级视图 */
@@ -50,7 +50,7 @@ export function fileWarnings(filePath: string): string[] {
 }
 
 /** 单文件 permissions 键简版读取（G8c T2）：形状校验沿 permissions.ts readLevel 同口径（对象 +
- *  三字符串数组），坏形/坏数组按空——daemon 需要两级分立视图而 permissions.ts 只出合并态 */
+ *  字符串数组槽位），坏形/坏数组按空——daemon 需要两级分立视图而 permissions.ts 只出合并态 */
 export function filePermissions(filePath: string): PermissionsConfig {
   try {
     const doc = parseSettingsFile(filePath);
@@ -60,7 +60,12 @@ export function filePermissions(filePath: string): PermissionsConfig {
     const obj = raw as Record<string, unknown>;
     const strArr = (v: unknown): string[] =>
       Array.isArray(v) && v.every((s) => typeof s === 'string') ? (v as string[]) : [];
-    return { deny: strArr(obj.deny), allow: strArr(obj.allow), additionalDirs: strArr(obj.additionalDirs) };
+    return {
+      deny: strArr(obj.deny),
+      allow: strArr(obj.allow),
+      additionalDirs: strArr(obj.additionalDirs),
+      additionalHosts: strArr(obj.additionalHosts),
+    };
   } catch {
     return EMPTY_PERMISSIONS;
   }

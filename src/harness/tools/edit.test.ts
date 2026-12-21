@@ -158,13 +158,13 @@ test('edit：read-only 档拒绝；规则名域——Edit(deny) 命中 edit、Wr
     if (!p.ok) assert.match(p.error.message, /read-only mode allows read-only/);
 
     const ruled = makeRegistry(root, { mode: 'full-access' });
-    ruled.safety.setPermissions({ deny: ['Edit(*.pem)'], allow: [], additionalDirs: [] });
+    ruled.safety.setPermissions({ deny: ['Edit(*.pem)'], allow: [], additionalDirs: [], additionalHosts: [] });
     const r1 = await ruled.registry.execute('edit', { path: 'cert.pem', oldString: 'key', newString: 'x', replaceAll: null }, ruled.safety);
     assert.ok(!r1.ok && /denied by user permissions rule/.test(r1.error.message), 'Edit(*.pem) deny 命中');
     const r2 = await ruled.registry.execute('edit', { path: 'free.txt', oldString: 'free', newString: 'busy', replaceAll: null }, ruled.safety);
     assert.ok(r2.ok, '非命中文件不受规则波及');
     const writeOnly = makeRegistry(root, { mode: 'full-access' });
-    writeOnly.safety.setPermissions({ deny: ['Write(**/*.pem)'], allow: [], additionalDirs: [] });
+    writeOnly.safety.setPermissions({ deny: ['Write(**/*.pem)'], allow: [], additionalDirs: [], additionalHosts: [] });
     const r3 = await writeOnly.registry.execute('edit', { path: 'cert.pem', oldString: 'key', newString: 'x', replaceAll: null }, writeOnly.safety);
     assert.ok(r3.ok, '规则按规范名域匹配——Write deny 不拦 edit（名域语义，与 MANUAL 6.2 三件套分列一致）');
   } finally {

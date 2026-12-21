@@ -1,6 +1,6 @@
 /**
- * catalog/permissions（Task 16）：settings.json permissions 键（deny/allow/additionalDirs 三字符串
- * 数组）的两级读视图 + 结构化写单点——/settings/permissions/op 端点（后续 CLI/GUI 同源）的数据基座。
+ * catalog/permissions（Task 16）：settings.json permissions 键（deny/allow/additionalDirs/
+ * additionalHosts 字符串数组）的两级读视图 + 结构化写单点——/settings/permissions/op 端点（后续 CLI/GUI 同源）的数据基座。
  * - 读面 listPermissions：沿 GET /settings 现形状 {merged, project, global}——merged=全局在前项目在后
  *   拼接去重（config/permissions loadPermissions 同口径合并不遮蔽：项目级不得解除全局 deny）、
  *   project/global 分立、root:null 仅全局（project 面恒空——不伪造 cwd 相对读取，providers 读面先例）。
@@ -34,7 +34,7 @@ import type { Scope } from './types';
 import { CatalogWriteError, finishCatalogWrite, readWritableDoc, requireProjectRoot, settingsPathOf } from './io';
 
 /** 空 permissions 面（坏形/缺级/缺键统一缺省形态，与 config/permissions EMPTY 同构） */
-const EMPTY: PermissionsConfig = { deny: [], allow: [], additionalDirs: [] };
+const EMPTY: PermissionsConfig = { deny: [], allow: [], additionalDirs: [], additionalHosts: [] };
 
 /** permissions 读面：root:null 仅全局（project 面恒空）；warnings=两级形状告警单（坏键/坏槽点名） */
 interface PermissionsView {
@@ -53,6 +53,7 @@ export function listPermissions(root: string | null): PermissionsView {
       deny: [...new Set([...globalPerms.deny, ...projectPerms.deny])],
       allow: [...new Set([...globalPerms.allow, ...projectPerms.allow])],
       additionalDirs: [...new Set([...globalPerms.additionalDirs, ...projectPerms.additionalDirs])],
+      additionalHosts: [...new Set([...globalPerms.additionalHosts, ...projectPerms.additionalHosts])],
     },
     project: projectPerms,
     global: globalPerms,

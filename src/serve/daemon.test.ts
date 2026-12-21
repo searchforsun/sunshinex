@@ -1033,9 +1033,9 @@ describe('G8c T2 /settings 端点', () => {
       const r = await fetch(`${base}/settings?root=${encodeURIComponent(proj)}`, { headers: AUTH });
       assert.equal(r.status, 200);
       const body = (await r.json()) as SettingsBody;
-      assert.deepEqual(body.permissions.global, { deny: ['Bash(rm*)'], allow: ['Read(*)'], additionalDirs: [] }, 'global 级原样');
-      assert.deepEqual(body.permissions.project, { deny: ['Bash(rm*)', 'Write(/secret/*)'], allow: [], additionalDirs: ['C:/extra'] }, 'project 级原样');
-      assert.deepEqual(body.permissions.merged, { deny: ['Bash(rm*)', 'Write(/secret/*)'], allow: ['Read(*)'], additionalDirs: ['C:/extra'] }, 'merged=两级拼接去重(loadPermissions 同口径)');
+      assert.deepEqual(body.permissions.global, { deny: ['Bash(rm*)'], allow: ['Read(*)'], additionalDirs: [], additionalHosts: [] }, 'global 级原样');
+      assert.deepEqual(body.permissions.project, { deny: ['Bash(rm*)', 'Write(/secret/*)'], allow: [], additionalDirs: ['C:/extra'], additionalHosts: [] }, 'project 级原样');
+      assert.deepEqual(body.permissions.merged, { deny: ['Bash(rm*)', 'Write(/secret/*)'], allow: ['Read(*)'], additionalDirs: ['C:/extra'], additionalHosts: [] }, 'merged=两级拼接去重(loadPermissions 同口径)');
       assert.deepEqual(body.providers.choices.map((c) => c.id), ['pp/pm1', 'pp/pm2'], '项目 providers 在场即整键遮蔽全局');
       assert.deepEqual(body.providers.apiKeyPresent, { pp: true }, '密钥在场性=布尔(条目 apiKey 在场;2026-11-22 内联裁定,值随 entries 回显)');
       assert.equal(body.providers.warnings.length, 1, '坏条目产出一条 warning');
