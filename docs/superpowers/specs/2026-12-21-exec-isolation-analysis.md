@@ -78,6 +78,12 @@
 
 参考来源（2026-12 调研）：Anthropic sandbox-runtime 开源公告；Claude Code「Securely deploying AI agents」官方文档；OpenAI「Building a safe, effective sandbox to enable Codex on Windows」工程博；Codex 平台沙箱实现解析（zread）；Gemini CLI sandboxing 官方文档；Google Cloud「Secure Gemini CLI」加固指南；nesbitt.io 包管理器沙箱对比；openai/codex#33356（Windows 沙箱 LSASS 句柄泄漏长会话坑）。
 
+**2026-12-21 live 复核**（一期计划执行时点实证，对本表增量；CC sandboxing 文档 lastModified 2026-12-14，Codex permissions 为现行 beta 页）：
+
+- **Claude Code**：四模式（default/acceptEdits/plan/bypassPermissions）之外新增 **auto mode**（分类器自动批准，含「沙箱外重跑不再问」的自动升级面）；Bash sandboxing 已产品化（`/sandbox`）并带 **auto-allow** 沙箱模式（沙箱内命令多数免批）；网络面 = 未放行目的地执行前先问；沙箱覆盖 macOS/Linux/WSL2，**Windows 原生仍无**（引导 WSL2）——本表相关行全部仍成立。官方口径显式降级：**「Bash sandboxing isn't a security boundary」——能选命令者（恶意仓库）可让命令在沙箱外重跑**；沙箱是防误伤面，注入级边界 = 容器/VM。
+- **Codex CLI**：老设置（approval_policy × sandbox_mode）之上已推 **permission profiles**（beta，Codex 0.138.0+，`default_permissions` + `[permissions.<name>]`）：文件系统规则（read/write/deny + `:minimal`/`:workspace_roots`/`:tmpdir` 路径宏 + `**/*.env` deny-read glob）∪ 网络规则（域名 allow/deny + 本地代理 127.0.0.1:3128 / SOCKS5 监听 + HTTP(S)_PROXY env 注入 + **本地/私网缺省拒、loopback 须显式 allowlist**——防 DNS rebinding）；`extends` 可组合，不可 extends `:danger-full-access`。平台面：macOS Seatbelt；Linux/WSL bubblewrap+seccomp（Landlock 兼容回退）；**原生 Windows 沙箱已落**（elevated = 专用低权沙箱用户 + 文件边界 + 防火墙规则为最强档；unelevated 弱网络隔离回退），不可强制的策略**拒绝运行**（fail-closed，非静默降级）。
+- 对本设计的修正与确认：①路线 3 的「本地代理 + 域名 allowlist + 代理 env 注入」已获两家现行实现**同构背书**（非 CC 一家路线），phase-2 立项依据更硬；②「loopback 恒放行」复核降级为 phase-2 待裁定——Codex 对本地/私网是缺省拒 + 显式 allowlist，phase-2 设计改为「loopback 显式 allowlist（缺省含 localhost/127.0.0.1）」，兼顾开发联调与 DNS rebinding 面；③§5.3③「爆炸半径封顶」按 Anthropic 自家口径收敛为「收窄」（见 §5.3 修订）；④`**/*.env` deny-read glob 列为 phase-2 候选（Landlock `readOnly:['/']` 凭据文件面的收窄杠杆，Codex 已验证该形态）；⑤**一期（env 剥离 / full-access 切档确认 / Windows 探测引导）与两家现行实践同构，零改动**——env 剥离对应 Codex `.env` deny-read 同方向的最小特权收窄，切档确认对应 bypassPermissions 的 safe-environment 确认与 `:danger-full-access` 的「intentional」口径，诚实降级对应 CC Windows 现状（WSL2 引导）；⑥**个性化权限配置面现状核实**：GUI PermissionsPane 已承载 deny/allow 命令规则（项目+全局两级、合并视图、Tool(specifier) 语法校验）+ additionalDirs（DirPicker）——命令族与目录维度可配。缺口两处——**网络维度规则**（域名 allowlist/禁网/loopback）随路线 3 与强制力同期落（§5.5：不先落无强制力的开关），**env 剥离 passthrough 白名单**升 settings 语义键列一期半候选（现有强制力即可兑现，用户裁定是否拉入）。四档权限模型保持粗姿态层，细粒度规则是引擎的输入层，两者正交（Codex profiles 同构：profiles 载细规则、档位独立存在）；⑦**phase-2 立项裁定（2026-12-21，用户）**：缺省姿态 = **opt-in 缺省关**——`networkPolicy` 语义键缺省 off，设置页/会话授权开启后 allowlist 生效（§6.3「auto 档缺省拒绝」原文由此修订：开启后才是缺省拒绝姿态；CC /sandbox 同款采用路径）；loopback = 显式 allowlist（缺省含 localhost/127.0.0.1，复核②落定）；ssh 流用户面**单一开关**——底层 helper 探测命中即注入 ProxyCommand、不命中回退 https 引导登记（细节归 docs/PLATFORM.md，不进用户面）；Linux 强制面评估后**一期不落码**（addon 网络段现路径-only 且属外部包、namespace 属重依赖）——Linux 与 Windows 同落 advisory 并如实标注，macOS 随路线 2 Seatbelt `deny network*` 即内核强制档（§5.5 分级落地形态）。
+
 ## 4. 差距评估（按严重度排序）
 
 1. **网络出口管控完全缺失（最大缺口，全平台）**。exec 命令全量继承 `process.env`（含模型 API key 等凭据），任意命令可外发数据；`DESTRUCTIVE_PIPE` 只拦 `curl|sh` 形态不拦数据外发；`maskText` 只管工具出口文本，管不了命令主动外发；Linux 开 Landlock 时 wrap 只授文件根、网络未收（grant 接口亦无网络段）。对手把网络当主攻面（Codex 缺省断网、CC 代理 allowlist），现状把它当不存在。**强制力分平台**：网络「缺省拒绝」只有在与内核拦绕过成对落地时才是围栏——Windows host 口径下 env 代理引导可绕（`--noproxy '*'` / `unset` / 原生 socket 直连），单落代理 = advisory-only，须如实标注（分级见 §5.5）。
@@ -107,7 +113,7 @@
 
 ### 5.3 反向账：收紧换回的能力
 
-围栏不是能力税，是自动化上限的解锁器：①审批率大幅下降（CC 沙箱开启后弹卡减少 84%）；②无人值守成为主场景——现状 full-access 无人值守=裸奔、acceptEdits 无人值守=卡审批等人，围栏让「后台任务+子智能体批量跑」有边界可依赖；③提示注入爆炸半径封顶（读到恶意 README → 外渗凭据这条链断掉）。
+围栏不是能力税，是自动化上限的解锁器：①审批率大幅下降（CC 沙箱开启后弹卡减少 84%，auto-allow/auto mode 是现行产品化形态）；②无人值守成为主场景——现状 full-access 无人值守=裸奔、acceptEdits 无人值守=卡审批等人，围栏让「后台任务+子智能体批量跑」有边界可依赖；③提示注入爆炸半径**收窄**——env 剥离断凭据出屋、网络围栏断外发通道，外渗链被拉长变窄；按 Anthropic 现行口径（§3 复核）沙箱本身是防误伤面非注入边界，注入级边界=容器级。
 
 ### 5.4 真损失域（设计不掉，显式框住）
 
@@ -131,34 +137,18 @@
 2. **macOS Seatbelt wrap**：`landlockWrap` 同构兄弟 + `resolveIsolation` 增态，复用 `wrap` 注入缝；profile 同时授 `deny network*` + 本地代理端口例外，为路线 3 的 macOS 强制面前置（sandbox-exec 已被 Apple 标记 deprecated，CC/Codex 同款在用，接受并登记）
 3. **网络出口策略（平台分档落地）**：代理 allowlist + 注册表白名单 + loopback 恒放行走 CC 路线；强制力分档——Linux 评估 addon 网络段（grant 接口现路径-only，landlock.ts:13）或 namespace 方案成对拦绕过，macOS 依赖路线 2，**Windows host = advisory-only，不作无人值守免批依据（§5.5）**；ssh ProxyCommand 注入或 https 引导；`additionalHosts` 会话授权通道（`additionalDirs` 先例）；新语义键落 `SEMANTIC_KEYS`（§7）
 4. **Windows 诚实降级**：对标 CC——探测 WSL2/Docker 可用时 `resolveIsolation` 报 container 并引导；AppContainer 原生沙箱列 roadmap（Codex 已验证可行，工程量大且有 LSASS 句柄泄漏类长会话坑）；「专用沙箱用户 + NTFS ACL」列 roadmap 中间态候选（Codex 组件之一，仍需 runner 服务承载登录，成本不低，列候选不承诺）
-5. **full-access 正名**：对标 `--dangerously-bypass` 语义，语义钉死「**豁免本分析新增的防御面、保留既有硬底线、现行行为零削弱**」——env 剥离（路线 1）与网络策略（路线 3）随档关闭（防御面随沙箱姿态走、与审批档解耦；该档无 ask 通道，防御面在场即静默假失败），既有面不动（六条破坏性命令黑名单保留，guard.ts:55 既有口径；Linux Landlock 写围栏保持现行行为）。切档弹窗二次确认即可（确认卡内容说全=三件事如实列明；只在切档动作弹一次，恢复会话静默回放既有口径 modes.ts:32-34 + notice 告知档位不重复弹——重复弹训练 alert fatigue 反稀释提醒价值，且卡无人值守；确认语义落命令通道层，TUI/GUI 同源渲染——AGENTS.md §9）。确认卡文案（业务影响口径，零底层词汇——沙箱/env/围栏/档位枚举名不上卡；外观双语 t(en, zh) 调用时求值——AGENTS.md §14）：
+5. **full-access 正名**：对标 `--dangerously-bypass` 语义，语义钉死「**豁免本分析新增的防御面、保留既有硬底线、现行行为零削弱**」——env 剥离（路线 1）与网络策略（路线 3）随档关闭（防御面随沙箱姿态走、与审批档解耦；该档无 ask 通道，防御面在场即静默假失败），既有面不动（六条破坏性命令黑名单保留，guard.ts:55 既有口径；Linux Landlock 写围栏保持现行行为）。切档弹窗二次确认即可（确认卡内容说全=三件事如实列明；只在切档动作弹一次，恢复会话静默回放既有口径 modes.ts:32-34 + notice 告知档位不重复弹——重复弹训练 alert fatigue 反稀释提醒价值，且卡无人值守；确认语义落命令通道层，TUI/GUI 同源渲染——AGENTS.md §9）。确认卡文案（两句话封顶——GUI-STYLE 铁律 10；业务影响口径、零底层词汇；外观双语 t(en, zh) 调用时求值——AGENTS.md §14）：
 
 ```text
-标题：开启「完全访问」？
-  开启后，AI 执行任何命令都不再逐条确认。它以你的账户权限运行——
-  能做你本人能做的一切事，部分操作无法撤销：
-  · 读取、修改、删除本机任意文件（不限于当前项目）；安装或更改软件
-  · 读取本机保存的凭据（密码、API 密钥等），并可能发送到网络
-  · 若读到恶意内容（网页或仓库中的注入指令），损失范围不再有边界
-  仍会拦截的仅剩少量明确危险操作：磁盘级写入、关机重启、下载脚本后直接执行。
-  建议仅在任务确需系统级权限时开启；日常任务使用默认模式（改动限当前项目，命令逐条确认）。
-  [确认开启完全访问] [取消]
+标题：开启完全访问？
+  AI 将以你的账户权限执行任意命令，不再逐条确认。
+  本机文件与凭据可被读取并外发，部分操作无法撤销。
+  [开启完全访问] [取消]
 
 Title: Enable full access?
-  Once enabled, the agent runs any command without asking. It runs with your
-  account's permissions — it can do anything you can, and some actions
-  cannot be undone:
-  · Read, modify, or delete any file on this machine (beyond this project);
-    install or change software
-  · Read credentials stored on this machine (passwords, API keys) and
-    potentially send them over the network
-  · If it encounters malicious content (injected instructions in a web page
-    or repo), there is no boundary on the damage
-  Only a few clearly dangerous operations remain blocked: disk-level writes,
-  shutdown/reboot, and piping downloaded scripts straight into execution.
-  Enable only for tasks that genuinely need system-wide access; for daily
-  work, prefer the default mode (changes limited to this project, each
-  command confirmed).
+  The agent will run any command with your account's permissions, without
+  asking. Local files and credentials can be read and sent out; some
+  actions cannot be undone.
   [Enable full access] [Cancel]
 ```
 
