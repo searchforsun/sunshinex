@@ -7,6 +7,8 @@
  *   可绕性如实标注——作引导与观测用，不作无人值守免批依据，不冒充内核围栏。
  * - `hosts` 回调逐请求现场求值（landlockWritableRoots 同款纪律）：授权变更即时生效，无需重启代理。
  * - 监听恒 `listen(0, '127.0.0.1')`：只收本机回环，端口不外指。
+ * - 被动监听面 `unref()`（Task 6 复核①裁定）：不保活事件循环——宿主进程保活归调用方
+ *   （daemon 自身 HTTP server / TUI 显式 exit / CLI run 自然排空），代理收口归 dispose/close。
  * - server 'error' 恒挂监听（execBackground stdin EPIPE belt 同款先例）：无监听的 error 事件会击穿宿主进程。
  */
 import * as http from 'node:http';
@@ -197,6 +199,10 @@ export async function startNetProxy(opts: NetProxyOptions): Promise<NetProxyHand
   // belt：无监听的 server 'error' 会击穿宿主进程（execBackground stdin EPIPE 同款先例）
   server.on('error', () => {});
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  // 被动监听面 unref（Task 6 复核①裁定）：监听 socket 不保活事件循环——daemon 由自身 HTTP server
+  // 保活不受影响；CLI run/pipeline 自然排空即退（policy on 不再悬挂收口）；服务面（监听/转发）与
+  // close/dispose 语义不变（unref 只摘保活标记，句柄仍可 close）
+  server.unref();
   const port = (server.address() as net.AddressInfo).port;
   return {
     port,

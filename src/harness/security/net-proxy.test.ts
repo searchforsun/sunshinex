@@ -241,3 +241,17 @@ test('⑦坏请求：相对 URI 回 400 JSON（英文单语）', async () => {
     assert.ok(!/[^\u0000-\u007f]/.test(bad.body), `400 文案应英文单语：${JSON.stringify(bad.body)}`);
   });
 });
+
+test('⑧被动监听面 unref：代理在座不保活事件循环，且服务面照常可达', async () => {
+  await withProxy(() => ['*'], async (proxyPort) => {
+    // 服务面不受 unref 影响：unref 只摘保活标记，监听/转发照常——'*' 全放行腿真请求，
+    // 上游 127.0.0.1:1 无服务连接失败 → 502 可读回执即证代理 server 在座且转发面活着
+    const ok = await viaProxy(proxyPort, 'GET', 'http://127.0.0.1:1/ping');
+    assert.equal(ok.status, 502);
+    // 保活面：unref 后 TCPServerWrap 退出活动资源表（net.Server 无 hasRef，资源表为可观测面；
+    // 本用例进程内代理是唯一 TCP server——runner 通信走 stdio pipe）
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const tcpServers = process.getActiveResourcesInfo().filter((r) => r === 'TCPServerWrap');
+    assert.deepEqual(tcpServers, [], `代理监听面应 unref（不保活事件循环）：${JSON.stringify(tcpServers)}`);
+  });
+});
