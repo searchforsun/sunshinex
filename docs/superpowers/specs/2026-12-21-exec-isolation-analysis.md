@@ -1,7 +1,7 @@
 # 工具执行环境与隔离安全分析
 
 - 日期：2026-12-21
-- 状态：分析文档（四轮收敛：现状盘点 → 行业对标 → 能力影响评估 → 强制力分级与能力保全修订）；路线 1/4/5 已立项一期 `docs/superpowers/plans/2026-12-21-exec-isolation-phase1.md`，路线 2/3（Seatbelt + 网络出口）二期另立
+- 状态：分析文档（四轮收敛：现状盘点 → 行业对标 → 能力影响评估 → 强制力分级与能力保全修订）；路线 1/4/5 一期已落地 `docs/superpowers/plans/2026-12-21-exec-isolation-phase1.md`，路线 2/3 二期已落地 `docs/superpowers/plans/2026-12-21-exec-isolation-phase2.md`；残留 roadmap：Windows AppContainer、Linux 内核段、env passthrough settings 键（一期半候选）
 - 关联：AGENTS.md §11（长任务取向）/ §13（平台兼容性目标）/ §9（实证验收纪律）；`docs/PLATFORM.md`（子进程执行收敛面）；`src/harness/security/`（chain / guard / policy / landlock / modes / sandbox / ssh-sandbox）
 
 ## 1. 背景与问题

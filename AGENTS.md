@@ -157,10 +157,11 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 - 版本下限 Node ≥ 22.9（engines 为准），实测基线 22 LTS 与 24.x
 - 路径一律 `path.join/resolve/relative` 禁手拼分隔符；子树包含判定一律走 `isWithin`（`src/paths.ts`）；命令执行收敛 `ProcessSandbox` 单点，平台分支只允许在该文件（登记例外见 `docs/PLATFORM.md` 子进程执行收敛面：工具型 git 直调、`serve/pty.ts` PTY 接缝与宿主侧生命周期/外设托管面）；pnpm scripts 零 shell 语法依赖（仅 `&&`）；glob 匹配与产物统一 `/` 分隔
 - 机器强制：CI 矩阵 ubuntu+windows × Node 22/24（fail-fast: false）；`.gitattributes`+`.editorconfig` 双管 LF 契约；子进程统一 `spawn(ComSpec, ['/c', cmd, ...])`，不用 `shell: true` 与 `args` 并用（DEP0190）
-- Landlock exec 写围栏 Linux-only（内核 ABI 探测），macOS/Windows 为 host 口径（ask 兜底）；隔离三态 `landlock | container | host`，auto 探测、selfcheck 上屏；`SUNSHINEX_SANDBOX=off` 一键关
+- Landlock exec 写围栏 Linux-only（内核 ABI 探测），macOS 为 Seatbelt 围栏、Windows 为 host 口径（ask 兜底）；隔离四态 `landlock | seatbelt | container | host`，auto 探测、selfcheck 上屏；`SUNSHINEX_SANDBOX=off` 一键关
 - 新增平台相关行为须在本节登记差异与结论，并同步复核 docs/PLATFORM.md
 - 测试命令对 shell 中立：断言前提以脚本文件或跨 shell 命令承载；shell 语义用例集中 `security/sandbox.test.ts`
 - Windows WSL2/Docker 可用性探测仅作 selfcheck 引导上屏（`isolation hint:` 行，`detectWindowsContainerHint` 单点 sandbox.ts）；执行面恒 host 口径 + ask 兜底（诚实降级，spec 2026-12-21 路线 4），容器后端同接口预留
+- 网络出口策略 opt-in 缺省关（`networkPolicy` 语义键）；本地过滤代理恒听回环 `127.0.0.1:0`（端口系统分配、只收回环不外指）；macOS Seatbelt 围栏 darwin 自包含（`security/seatbelt.ts` 单点，`resolveIsolation` 增 seatbelt 态）；ssh 代理 helper 探测（win32=`connect.exe`、POSIX=`nc`，`sshProxyHelper` 单点 sandbox.ts）未命中回退 https 引导；强制力如实分级——macOS enforced（Seatbelt `deny network*` + 代理端口例外成对落地）、Linux/Windows advisory（代理 env 可绕，不作无人值守免批依据），selfcheck `net-policy :` 行上屏（spec 2026-12-21 路线 2/3）
 
 ## 14. 语言规范：外观双语、提示词恒英文
 
@@ -196,3 +197,5 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 实证验收纪律六条（§9） | 无法机检 | 本节承载 |
 | 子进程 env 凭据剥离 / full-access 豁免（spec 2026-12-21 路线 1） | `src/harness/security/env-strip.test.ts` + `chain.test.ts` env 用例 | 观测面 = selfcheck `env-strip :` 行；外置 agent 面不消费 |
 | full-access 切档 confirm 门 / 恢复 notice（spec 2026-12-21 路线 5） | `src/serve/session-handlers.test.ts` + `gui/src/i18n-notice.test.ts` | TUI 确认卡随 session.plan 测试锚 |
+| 网络出口策略 opt-in / 域名 allowlist / 代理 env 注入（spec 2026-12-21 路线 3） | `src/harness/security/net-rules.test.ts` + `net-proxy.test.ts` + `net-policy.test.ts` + `chain.test.ts` 注入用例 | 观测面 = selfcheck `net-policy :` 行 advisory/enforced 如实分级；opt-in 红线 = off 时零代理变量注入 |
+| macOS Seatbelt 围栏（spec 2026-12-21 路线 2） | `src/harness/security/seatbelt.test.ts` + `sandbox.isolation.test.ts` | profile 文本为契约（darwin 真机不可得）；macOS 眼验项登记 = sandbox-exec `--` 相容性 / deny-allow 覆写语义 / ssh helper 注入实测（docs/PLATFORM.md） |
