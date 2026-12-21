@@ -74,6 +74,9 @@ export async function planAwaitDecisionOn(ctrl: SessionController, name: string,
 /** 计划卡裁决回填（无感化）：摘卡清反馈态 → 裁决回填（executor 恢复）。
  *  空反馈=放弃本轮:中断 run 回输入态——decide 回填与信号双通道汇于 executor 收尾 */
 export async function confirmPlanOn(ctrl: SessionController, yes: boolean, feedback?: string, mode?: PlanLandMode): Promise<void> {
+  // 任意裁决即拆武装位（路线 5，含 Esc 中断路径——防残留卡态）：先拆分发真值再同步渲染投影
+  ctrl.fullAccessConfirm = false;
+  if (ctrl.state.fullAccessConfirm === true) ctrl.state = { ...ctrl.state, fullAccessConfirm: false };
   if (!ctrl.pendingPlan) return;
   ctrl.pendingPlan = undefined;
   ctrl.planFeedbackMode = undefined;

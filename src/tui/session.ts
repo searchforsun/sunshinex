@@ -107,6 +107,7 @@ export class SessionController {
     delegations: [],
     board: emptyBoard(),
     task: initialTaskState(),
+    fullAccessConfirm: false,
   };
   private listeners = new Set<(s: TuiState) => void>();
   /** 消息全局单调序号（Static 区 key 唯一性来源）；/new 清空消息但不回绕——公开 = commands-session 恢复重放回填 nextSeq */
@@ -245,6 +246,24 @@ export class SessionController {
   /** 计划卡反馈输入态（n 进入,confirmPlan 提交出清）：公开 = 组件层 use-approval-keys 键面让位 +
    *  submit 入口拦截为 confirmPlan(false, text)（spec §4.3 拒绝反馈环） */
   planFeedbackMode?: boolean;
+  /** full-access 切档确认卡武装位（spec 2026-12-21-exec-isolation-analysis 路线 5）：plan 卡 f 路径
+   *  先武装确认卡不直接落档——确认语义与 GUI 弹窗同源（切档动作弹一次），两段式先例 = pauseConfirm。
+   *  键分发真值（use-approval-keys 武装态分发读、confirmPlanOn 任意裁决拆位）；渲染投影同名出 TuiState */
+  fullAccessConfirm = false;
+  /** 武装（use-approval-keys f 路径调用）：不落档，投影进 TuiState 并通知——App 确认卡替换计划卡 */
+  armFullAccessConfirm(): void {
+    this.fullAccessConfirm = true;
+    this.state = { ...this.state, fullAccessConfirm: true };
+    this.notify();
+  }
+  /** 确认卡裁决：true 才走 confirmPlan 落 full-access；false 拆卡回计划卡（不落档不丢弃计划）。
+   *  拆位同步投影并通知——pick(false) 不经 confirmPlanOn，回计划卡的重渲染由本点承载 */
+  async fullAccessPick(confirm: boolean): Promise<void> {
+    this.fullAccessConfirm = false;
+    this.state = { ...this.state, fullAccessConfirm: false };
+    this.notify();
+    if (confirm) await this.confirmPlan(true, undefined, 'full-access');
+  }
   /** 最近一次压缩事件时的 ctx 水位（自动压缩留痕 before → after 用；/compact 路径不消费） */
   private compactWatermark = 0;
   /** compact 事件序号（1-based）：一次压缩 = applyCompaction + trimChainFront 恰两条，留痕按序配对消歧 */
@@ -704,6 +723,7 @@ export class SessionController {
     this.taskStats = undefined;
     this.wakeLabel = undefined; // 唤醒轮标随收口清（bg-wake §6.5）：前缀只属唤醒轮 running 窗，后续轮不残留
     this.writeSidecarMeta(closingStats);
+    this.fullAccessConfirm = false; // 武装确认卡随状态出口清除（同 pauseConfirm 状态卫生）：不跨任务残留
     this.state = {
       ...this.state,
       status: 'idle',
@@ -711,6 +731,8 @@ export class SessionController {
       // 暂停确认卡随状态出口清除（2026-10-02 状态卫生）：挂卡期任务自然收尾不清即残留——空闲态
       // Ctrl+C 被 App「第二次确认」分支吞掉成死键（interrupt() 非 active 不清卡即 return）
       pauseConfirm: undefined,
+      // 武装确认卡投影随状态出口清除（路线 5，与控制器拆位同点同步）
+      fullAccessConfirm: false,
       // 唤醒轮标投影随收口清（bg-wake §6.5，字段清空同点）
       wakePrefix: undefined,
       // 生命周期清理（规格 §4.4）：已归档者本已离场；运行中子智能体（后台两段式）跨回合保留，done 归档收口
@@ -805,7 +827,8 @@ export class SessionController {
     } catch (e) {
       this.pushNotice(t(`Error: ${e instanceof Error ? e.message : String(e)}`, `发生错误：${e instanceof Error ? e.message : String(e)}`), 'error');
       this.flowSettle?.resolve();
-      this.state = { ...this.state, status: 'error', pauseConfirm: undefined }; // 同 closeTask 状态出口清卡
+      this.fullAccessConfirm = false; // 武装确认卡随状态出口清除（同 pauseConfirm 卫生口径）
+      this.state = { ...this.state, status: 'error', pauseConfirm: undefined, fullAccessConfirm: false }; // 同 closeTask 状态出口清卡
       this.notify();
       return; // error 态保留计时现场（sticky），下次提交进 running 时重置
     }
@@ -885,7 +908,8 @@ export class SessionController {
     } catch (e) {
       this.pushNotice(t(`Error: ${e instanceof Error ? e.message : String(e)}`, `发生错误：${e instanceof Error ? e.message : String(e)}`), 'error');
       this.flowSettle?.resolve();
-      this.state = { ...this.state, status: 'error', pauseConfirm: undefined }; // 同 closeTask 状态出口清卡
+      this.fullAccessConfirm = false; // 武装确认卡随状态出口清除（同 pauseConfirm 卫生口径）
+      this.state = { ...this.state, status: 'error', pauseConfirm: undefined, fullAccessConfirm: false }; // 同 closeTask 状态出口清卡
       this.notify();
       return;
     }
@@ -944,6 +968,7 @@ export class SessionController {
     this.wakeLabel = undefined; // 新会话起点：唤醒轮标一并清除（投影随下方 state 重建落位清除）
     this.state = { ...this.state, queuePaused: undefined }; // 新会话起点：队列暂停态一并清除(队列条目随内核换新已清)
     this.planArmed = false; // 新会话起点：计划模式武装随换新解除（/plan 三态,2026-11-03）
+    this.fullAccessConfirm = false; // 新会话起点：武装确认卡位随换新解除（同 planArmed 口径，投影随下方 state 重建落位）
     this.md.clear();
     this.state = {
       messages: [],
@@ -972,6 +997,7 @@ export class SessionController {
       ...(this.state.tier ? { tier: this.state.tier } : {}),
       ...(this.state.modelId !== undefined ? { modelId: this.state.modelId, modelLabel: this.state.modelLabel, modelWindow: this.state.modelWindow } : {}),
       live: undefined,
+      fullAccessConfirm: false,
     };
     this.childBufs.clear();
     this.childPrompts.clear();

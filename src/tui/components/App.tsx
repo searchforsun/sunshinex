@@ -181,7 +181,7 @@ export function App({
   // AskQuestion 问询卡：选择器/勾选/自由输入/筛选词状态与按键分支收编于 useQuestionKeys（D17-H2 模态拆件，行为零变化）
   const { qCursor, qPicked, qCustom, qText, qFilter, handleKey: handleQuestionKey } = useQuestionKeys({ controller, question: state.question });
   // 审批/plan 选择器：光标状态、转入归位与两卡按键分支收编于 useApprovalKeys（D17-H2 模态拆件，行为零变化）
-  const { aCursor: aCursorState, pCursor: pCursorState, handleKey: handleApprovalKey } = useApprovalKeys({ controller, status: state.status });
+  const { aCursor: aCursorState, pCursor: pCursorState, faCursor: faCursorState, handleKey: handleApprovalKey } = useApprovalKeys({ controller, status: state.status });
   const [buffer, setBuffer] = React.useState(store.buffer);
   const [cursor, setCursor] = React.useState(store.cursor);
   // 待发图片附件（图片功能，Ctrl+V 贴图；dataURL ≤8 张）：跨重挂经 retain 保留（buffer 同口径）
@@ -411,9 +411,11 @@ export function App({
    * 8. Esc 全局分流（App 保留）：暂停卡撤卡 → interrupt 可达即中断 → 输入非空=清空（空输入无操作，不退出）
    * 9. 审批卡 awaiting-approval（use-approval-keys，模态恒吞键）：y/a/n 快捷；Esc=deny；↑↓；
    *     Space/Enter=光标行裁决；数字 1-3 快选
-   * 10. plan 卡 awaiting-plan（use-approval-keys，模态恒吞键；键位随当前档自适应）：只读域 y=实施工作区编辑（缺省档）/ f=实施完全访问；可写域 y=实施当前档（无 f）/
-   *     n=进入反馈输入态（键面让位 composer——Enter 经 submit 入口拦截=confirmPlan(false,反馈文本=重新计划)、
-   *     Esc=全局中断位转 confirmPlan(false)=放弃本轮,harness 判定序信号优先）；↑↓；Space/Enter；1-3 快选
+ * 10. plan 卡 awaiting-plan（use-approval-keys，模态恒吞键；键位随当前档自适应）：武装确认卡在场（f 路径两段式,
+ *     路线 5）先裁决——y / Enter·Space 首项 / 1=开启（落 full-access），n / 次项 / 2=取消（回计划卡），其余键吞；
+ *     无武装=只读域 y=实施工作区编辑（缺省档）/ f=武装确认卡（切档确认弹一次）；可写域 y=实施当前档（无 f）/
+ *     n=进入反馈输入态（键面让位 composer——Enter 经 submit 入口拦截=confirmPlan(false,反馈文本=重新计划)、
+ *     Esc=全局中断位转 confirmPlan(false)=放弃本轮,harness 判定序信号优先）；↑↓；Space/Enter；数字快选（域定键数）
    * 11. Tab 分流（App 保留）：/ 前缀=斜杠补全（exact 词池内循环邻位+空格 / 补面板选中项+空格）；
    *     否则=expandAll+todoExpanded 同步翻转（store 先写）并 recordView
    * 12. Ctrl+O（App 保留）：latestFull 内容深度翻转并 recordView
@@ -632,7 +634,21 @@ export function App({
           hint={t('y approve once · a allow for session · n deny · esc deny', 'y 放行一次 · a 本会话放行 · n 拒绝 · Esc 拒绝')}
         />
       ) : null}
-      {state.status === 'awaiting-plan' ? (
+      {state.fullAccessConfirm === true ? (
+        // 武装确认卡（路线 5）：plan 卡 f 路径两段式——切档动作弹一次确认（与 GUI 弹窗同语义），
+        // 确认卡在场替换计划卡渲染（底层计划卡不摘,取消即原样回卡）
+        <OptionSelector
+          title={t('Full access', '完全访问')}
+          question={t("The agent will run any command with your account's permissions, without asking. Local files and credentials can be read and sent out; some actions cannot be undone.", 'AI 将以你的账户权限执行任意命令，不再逐条确认。本机文件与凭据可被读取并外发，部分操作无法撤销。')}
+          options={[
+            { label: t('Enable full access', '开启完全访问') },
+            { label: t('Cancel', '取消') },
+          ]}
+          cursor={faCursorState}
+          picked={[]}
+          hint={t('y enable · n cancel', 'y 开启 · n 取消')}
+        />
+      ) : state.status === 'awaiting-plan' ? (
         <OptionSelector
           title={t('Plan', '计划')}
           question={t('Execute this plan?', '执行这份计划？')}

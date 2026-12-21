@@ -162,6 +162,53 @@ test('/plan：裸 /plan=幂等武装/off 解除;运行中 <目标> 入队收口�
   }
 });
 
+test('f 路径武装确认卡：arm 不落档，pick(true) 才落 full-access，pick(false) 回计划卡', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan-fa-'));
+  try {
+    const ctrl = new SessionController({
+      root: tmp,
+      mode: 'acceptEdits',
+      model: new ScriptedAdapter([
+        { toolCalls: [{ name: 'exit_plan', args: { name: 'FA计划', doc: '# FA计划\n1. 步骤F' } }] },
+        '{"done":true,"reply":"步骤F 完成"}',
+        { toolCalls: [{ name: 'exit_plan', args: { name: 'FA计划二', doc: '# FA计划二\n1. 步骤G' } }] },
+      ]),
+    });
+    type GuardFace = { mode: string };
+    const guard = (ctrl as unknown as { runtime: { harness: { security: GuardFace } } }).runtime.harness.security;
+    await ctrl.submit('/plan 做一件事');
+    await waitFor(() => ctrl.getState().status === 'awaiting-plan', '计划卡挂起');
+    // ① arm：只挂确认卡不落档——武装位挂起、渲染投影同步、security.mode 未变
+    const modeOnCard = guard.mode;
+    ctrl.armFullAccessConfirm();
+    assert.equal(ctrl.fullAccessConfirm, true, '武装位挂起');
+    assert.equal(ctrl.getState().fullAccessConfirm, true, '渲染投影同步武装');
+    assert.equal(guard.mode, modeOnCard, 'arm 不落档——security.mode 未变');
+    // ② pick(true)：裁决即拆卡，才落 full-access
+    await ctrl.fullAccessPick(true);
+    assert.equal(ctrl.fullAccessConfirm, false, '裁决即拆武装位');
+    assert.equal(ctrl.getState().fullAccessConfirm, false, '渲染投影同步拆卡');
+    assert.equal(guard.mode, 'full-access', 'pick(true) 落 full-access');
+    await ctrl.waitIdle();
+    // ③ 重新 arm 后 pick(false)：拆卡回计划卡——mode 维持 arm 前档，计划不丢弃
+    await ctrl.submit('/plan 又一件事');
+    await waitFor(() => ctrl.getState().status === 'awaiting-plan', '第二张计划卡挂起');
+    const modeBeforeRearm = guard.mode;
+    ctrl.armFullAccessConfirm();
+    assert.equal(ctrl.fullAccessConfirm, true, '两段式可重复武装');
+    await ctrl.fullAccessPick(false);
+    assert.equal(ctrl.fullAccessConfirm, false, '取消即拆武装位');
+    assert.equal(ctrl.getState().fullAccessConfirm, false, '渲染投影同步拆卡');
+    assert.equal(guard.mode, modeBeforeRearm, 'pick(false) 不落档——mode 维持 arm 前档');
+    assert.equal(ctrl.getState().status, 'awaiting-plan', '回计划卡（状态仍在场）');
+    assert.ok(ctrl.pendingPlan !== undefined, '计划卡未丢弃（回计划卡）');
+    await ctrl.confirmPlan(false); // 收尾：放弃本轮回输入态
+    await ctrl.waitIdle();
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('/plan：批准落 acceptEdits——基档真切换(无感化:同 run 恢复,无换铸)', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plan-mode-'));
   try {

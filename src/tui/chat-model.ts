@@ -210,6 +210,10 @@ export interface TuiState {
   /** 暂停确认卡（第一次 Ctrl+C 挂起；瞬态不进 journal）：status 保持 running、abort 不触发——任务与子智能体
    *  继续跑，再按 Ctrl+C / 确认项才走 interrupt() 真正中断（「两次 Ctrl+C 确认暂停」） */
   pauseConfirm?: boolean;
+  /** full-access 切档确认卡武装位（spec 2026-12-21-exec-isolation-analysis 路线 5；瞬态不进 journal）：
+   *  plan 卡 f 路径武装的确认卡渲染投影（在场替换计划卡）——控制器同名字段=键分发真值，
+   *  本字段经 armFullAccessConfirm/fullAccessPick/confirmPlanOn 同步（pauseConfirm 同款状态出口清位） */
+  fullAccessConfirm: boolean;
   /** 等待队列暂停态（「中断不丢弃队列」；瞬态不进 journal）：中断保留队列并转暂停——
    *  暂停中不自动发送（收口补跑跳过），新提交空闲态直接发送/运行中继续排队；主动恢复（Ctrl+Q 面板 R）
    *  后继续按序自动发送 */
