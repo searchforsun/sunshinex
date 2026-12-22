@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+/**
+ * 设置页窄宽/高倍率布局守卫 (2026-12-22 用户实测):
+ * ① 收起图标栏下导航盒宽必须钉回 48(隐藏的组标题不再把 nav 撑宽,滚动条/hover 胶囊不外溢);
+ * ② 设置页顶部多选项工具栏(.sx-res-toolbar)随实际可用宽自动换行,子项可收缩不裁出视口。
+ */
+const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const rules: Array<{ sel: string; body: string }> = [];
+for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  rules.push({ sel: m[1].trim().replace(/\s+/g, ' '), body: m[2] });
+}
+const bodyOf = (sel: string): string =>
+  rules
+    .filter((r) => r.sel === sel || r.sel.split(',').some((part) => part.trim() === sel))
+    .map((r) => r.body)
+    .join(';');
+
+describe('设置页布局：窄栏导航与顶部工具栏', () => {
+  it('收图标态导航盒宽钉回,隐藏组标不撑宽/不外溢滚动条', () => {
+    const body = bodyOf('.sx-settings-collapsed .sx-settings-nav');
+    expect(body).toContain('min-width: 0');
+    expect(body).toContain('width: 100%');
+    expect(body).toContain('overflow-x: hidden');
+    expect(bodyOf('.sx-menu.sx-settings-menu.sx-settings-collapsed')).toContain('max-width: 48px');
+  });
+
+  it('资源页顶部工具栏支持自动换行且子项可收缩', () => {
+    expect(bodyOf('.sx-res-toolbar')).toContain('flex-wrap: wrap');
+    const search = bodyOf('.sx-res-toolbar > .sx-search-bar');
+    expect(search).toContain('min-width: 0');
+    const dd = bodyOf('.sx-res-toolbar > .sx-dd');
+    expect(dd).toContain('min-width: 0');
+    expect(dd).toContain('max-width: 100%');
+    expect(bodyOf('.sx-res-toolbar .sx-dd-fixed')).toContain('max-width: 100%');
+    expect(bodyOf('.sx-res-toolbar .sx-skills-filter')).toContain('min-width: 0');
+  });
+
+  it('Raw 页控制行同样支持换行', () => {
+    expect(bodyOf('.sx-raw-controls')).toContain('flex-wrap: wrap');
+  });
+});

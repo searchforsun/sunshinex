@@ -40,7 +40,7 @@ html[data-se-aa='1'] :is(.sx-expose-gate-step.active, .sx-expose-gate-step.info)
 .sx-expose-custom-entry button.sx-expose-custom-switch.on { background: var(--fg); border-color: var(--fg); }
 .sx-expose-custom-entry button.sx-expose-custom-switch.on .sx-expose-custom-switch-knob { left: 17px; background: var(--surface); }
 /* 配置弹窗行=对齐 .sx-card-form input 族（surface-soft 底/1px 线框/13px mono/30px 高） */
-.sx-expose-custom-pop { width: min(460px, 94vw); min-height: 0; height: auto; }
+.sx-expose-custom-pop { width: min(460px, calc(94vw / var(--ui-zoom, 1)), calc((100vw - 32px) / var(--ui-zoom, 1))); min-height: 0; height: auto; }
 .sx-expose-custom-pop .sx-editor-modal-head h3 { font-size: calc(14px * var(--fz)); }
 .sx-expose-custom-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 14px; }
 .sx-expose-custom-row { display: flex; flex-direction: column; gap: 4px; }
