@@ -77,7 +77,15 @@ function FontRow(): JSX.Element {
                   {t('正文预览。', '正文预览。')}
                 </span>
               </span>
-              <span className="sx-font-pv-tool">run pnpm test --filter gui</span>
+              <span
+                className="sx-font-pv-tool"
+                style={{
+                  fontFamily: v['--font-ui'] ?? DEFAULT_UI_FAMILY,
+                  fontWeight: v['--fw-body'] ?? DEFAULT_BODY_WEIGHT,
+                }}
+              >
+                run pnpm test --filter gui
+              </span>
               <span className="sx-font-pv-code">{'const x = 1;'}</span>
             </button>
           );

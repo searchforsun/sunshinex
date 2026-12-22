@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { applyCodeFontSize, applyUiFontSize, readCodeFontSize, readUiFontSize } from './font-size';
-import { applyFontPreset, presetVars } from './font-preset';
+import { applyFontPreset, DEFAULT_UI_FAMILY, presetVars } from './font-preset';
 
 describe('界面字号/代码字号(2026-11-07 外观两项)', () => {
   const root = document.documentElement.style;
@@ -40,7 +40,24 @@ describe('界面字号/代码字号(2026-11-07 外观两项)', () => {
     expect(v['--font-ui']).toContain('JetBrains Mono');
     expect(v['--font-ui']).toContain('monospace');
     expect(v['--font-mono']).toBeUndefined();
-    expect(v['--f-body-lh']).toBe('1.6');
-    expect(v['--f-para-gap']).toBe('12px');
+    expect(v['--f-body-lh']).toBe('1.55');
+    expect(v['--f-para-gap']).toBe('10px');
+  });
+
+  it('四预设区分轴:默认=Codex 系统字栈(空表回落),衬线/终端/宽松各自字族+节奏拉开', () => {
+    expect(presetVars('default')).toEqual({});
+    expect(DEFAULT_UI_FAMILY).toContain('-apple-system');
+    expect(DEFAULT_UI_FAMILY).toContain('Segoe UI');
+    expect(DEFAULT_UI_FAMILY).not.toContain('Inter');
+    expect(presetVars('serif')['--font-ui']).toContain('Georgia');
+    expect(presetVars('serif')['--fw-body']).toBe('500');
+    expect(presetVars('mono')['--font-ui']).toContain('JetBrains Mono');
+    expect(presetVars('roomy')['--font-ui']).toContain('Inter');
+    const lh = (p: 'default' | 'serif' | 'mono' | 'roomy'): number => Number(presetVars(p)['--f-body-lh'] ?? '1.6');
+    expect(lh('mono')).toBeLessThan(lh('default'));
+    expect(lh('serif')).toBeGreaterThan(lh('default'));
+    expect(lh('roomy')).toBeGreaterThan(lh('serif'));
+    expect(presetVars('serif')['--f-para-gap']).toBe('18px');
+    expect(presetVars('roomy')['--f-para-gap']).toBe('26px');
   });
 });

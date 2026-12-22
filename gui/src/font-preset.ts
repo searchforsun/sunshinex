@@ -1,12 +1,13 @@
 /**
  * 字体预设(全局管线版):四预设各持一个可见差异轴(2026-12-22 用户裁定「默认对标 Codex,
- * 其他三个各有特点」)——
- * default 出厂=Codex 对标:内置 Inter+JetBrains Mono(app.css @font-face,SIL OFL latin 子集,
- *   Söhne/Söhne Mono 的自由实现),中英文观感跨机器确定;
+ * 其他三个各有特点」;二轮按 Codex Desktop 实际字栈对齐默认并加宽三档区分度)——
+ * default 出厂=Codex 对标:界面走系统字栈(-apple-system/Segoe UI/苹方/雅黑),代码 Geist Mono
+ *   (Codex 缺省代码栈 "Geist Mono", ui-monospace, "SFMono-Regular";Geist Mono 内置 SIL OFL
+ *   latin 子集,跨机确定);
  * serif 衬线阅读:Georgia 拉丁+思源宋体,--fw-body 500 加重(宋体横画极细,14px Regular=
- *   细线廉价感;Georgia 无 Medium 面回落 400 不受累),1.8 行距阅读韵律;
- * mono 终端等宽:全界面等宽(--font-ui=等宽栈,终端脸)+紧凑行距/段距;
- * roomy 宽松:root 黑体脸+大行距(1.8/1.85)与疏段距(22px)。
+ *   细线廉价感;Georgia 无 Medium 面回落 400 不受累),1.9 正文行距+18px 段距书卷韵律;
+ * mono 终端等宽:全界面 JetBrains Mono 等宽(--font-ui=等宽栈,终端脸)+1.55 正文行距+10px 段距紧凑节奏;
+ * roomy 宽松:内置 Inter 界面字+2.0 正文行距+26px 疏段距(宽松疏朗)。
  *
  * 全局管线:预设落根内联字族与排版令牌——--font-ui(界面字族,全 GUI 无衬线位消费)/
  * --f-base-lh(body 基础行高)/--fw-body(body 基础字重,仅 serif 落);
@@ -15,7 +16,8 @@
  * 样式表缺省值接管=零漂移。
  *
  * 等宽面(--font-mono)不随预设::root 一套(app.css 单源),代码/终端观感全预设一致;
- * mono 预设的「终端脸」走 --font-ui=等宽栈同值(与 :root --font-mono 人工同源,勿单改一侧)。
+ * mono 预设的「终端脸」走内置 JetBrains Mono 栈(与 root 代码等宽栈 Geist Mono 分立——
+ * 预设只换 --font-ui 脸,代码等宽保持单源)。
  *
  * 覆盖面(「除浏览器外网页外全跟随」):聊天正文/思考/工具行、代码块卡、
  * 工具内 md/exec 命令、自绘 diff 行、文件 md 预览、Monaco 源码/DiffEditor、xterm 终端、
@@ -30,13 +32,15 @@ import { notifyUiPref } from './ui-pref-sync';
 
 const KEY = 'sunshinex.font-preset';
 
-// 全界面等宽栈(mono 预设的「终端脸」):与 app.css :root --font-mono 同值人工同源,勿单改一侧
-const MONO = `'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', menlo, consolas, 'Microsoft YaHei', monospace`;
-/** root 缺省界面字族/字重(app.css :root --font-ui 同值,人工同源):预设卡字格样本回落用——
- *  卡片是「该预设的标本」,样本值不得吃全局继承(激活非 default 预设时 body 已换族/换重,
- *  default 卡不显式钉值就会跟着变=标本污染,gui-verify font-preset 驱动器有断言) */
-export const DEFAULT_UI_FAMILY = `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif`;
+// 全界面等宽栈(mono 预设的「终端脸」):内置 JetBrains Mono 打头,generic 前插雅黑拦 CJK 宋体逃逸
+const MONO = `'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', menlo, consolas, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', monospace`;
+/** root 缺省界面字族/字重(app.css :root --font-ui 同值,人工同源):Codex 默认系统字栈;
+ *  预设卡字格样本回落用——卡片是「该预设的标本」,样本值不得吃全局继承(激活非 default 预设时
+ *  body 已换族/换重,default 卡不显式钉值就会跟着变=标本污染,gui-verify font-preset 驱动器有断言) */
+export const DEFAULT_UI_FAMILY = `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
 export const DEFAULT_BODY_WEIGHT = '400';
+// 宽松预设界面字:内置 Inter(拉丁)+系统 CJK 回退
+const INTER = `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
 // 衬线栈:CJK 衬线(思源系三个注册名,覆盖 Win/macOS/Linux 装机形态)列在 SimSun 前——
 // generic serif 在 zh Chromium 的兜底=宋体族,必须显式压住;SimSun 殿后兜底不可删
 const SERIF = `Georgia, 'Times New Roman', 'Source Han Serif SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'SimSun', serif`;
@@ -48,35 +52,36 @@ const PRESETS: Record<FontPreset, Record<string, string>> = {
   serif: {
     '--font-ui': SERIF,
     '--fw-body': '500',
-    '--f-base-lh': '1.75',
-    '--f-para-gap': '16px',
-    '--f-body-lh': '1.8',
+    '--f-base-lh': '1.85',
+    '--f-para-gap': '18px',
+    '--f-body-lh': '1.9',
     '--f-tool': '14px',
-    '--f-tool-lh': '1.55',
-    '--f-code-lh': '1.6',
-    '--f-code-pad': '8px 12px',
-    '--f-think-lh': '1.7',
+    '--f-tool-lh': '1.7',
+    '--f-code-lh': '1.7',
+    '--f-code-pad': '10px 14px',
+    '--f-think-lh': '1.85',
   },
   mono: {
     '--font-ui': MONO,
-    '--f-base-lh': '1.55',
-    '--f-para-gap': '12px',
-    '--f-body-lh': '1.6',
+    '--f-base-lh': '1.5',
+    '--f-para-gap': '10px',
+    '--f-body-lh': '1.55',
     '--f-tool': '14px',
-    '--f-tool-lh': '1.5',
-    '--f-code-lh': '1.5',
+    '--f-tool-lh': '1.4',
+    '--f-code-lh': '1.45',
     '--f-code-pad': '6px 8px',
-    '--f-think-lh': '1.55',
+    '--f-think-lh': '1.45',
   },
   roomy: {
-    '--f-base-lh': '1.8',
-    '--f-para-gap': '22px',
-    '--f-body-lh': '1.85',
+    '--font-ui': INTER,
+    '--f-base-lh': '1.9',
+    '--f-para-gap': '26px',
+    '--f-body-lh': '2',
     '--f-tool': '14px',
-    '--f-tool-lh': '1.6',
-    '--f-code-lh': '1.7',
-    '--f-code-pad': '10px 14px',
-    '--f-think-lh': '1.8',
+    '--f-tool-lh': '1.75',
+    '--f-code-lh': '1.8',
+    '--f-code-pad': '12px 16px',
+    '--f-think-lh': '1.9',
   },
 };
 

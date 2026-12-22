@@ -1,7 +1,15 @@
-/* ===== 内置字族(2026-12-22 用户裁定「默认对标 Codex」):Codex/ChatGPT 品牌字体=Söhne/Söhne Mono
-   (Klim 商业许可),取自由实现的同气质替代——Inter(界面拉丁)+JetBrains Mono(代码等宽),均 SIL OFL,
-   latin 子集可变字重(fontsource 分发,合成 88KB),CJK 字形两族皆缺省 → per-glyph 回落雅黑/苹方,
-   跨平台观感确定性不再依赖机器装机。文件 gui/src/assets/fonts/,vite 指纹打包。 */
+/* ===== 内置字族(2026-12-22 用户裁定「默认对标 Codex」;二轮按 Codex Desktop 实际字栈对齐):
+   默认界面=系统字栈(-apple-system/Segoe UI/苹方/雅黑),代码栈="Geist Mono", ui-monospace,
+   "SFMono-Regular"——Geist Mono 内置 SIL OFL latin 子集(跨机确定);Inter 留作宽松预设界面脸,
+   JetBrains Mono 留作终端等宽预设界面脸,均 SIL OFL latin 子集可变字重(fontsource 分发,合成
+   ~112KB),CJK 字形各族缺省 → per-glyph 回落雅黑/苹方。文件 gui/src/assets/fonts/,vite 指纹打包。 */
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./assets/fonts/geist-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 @font-face {
   font-family: 'Inter';
   src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
@@ -99,11 +107,12 @@
   --syntax-variable: #b897f4;
   --syntax-attr: #f9dc78;
   --syntax-name: #63a8f8;
-  /* 字体(内置字族打头——@font-face 见文件头注;generic 前插雅黑:等宽栈全拉丁,CJK 曾落浏览器
-     缺省宋体=「字体逃逸」,2026-10-31 用户裁定补中文回退;2026-12-22 用户裁定收敛全 GUI 一套
-     等宽栈——预设只经 --font-ui 换脸,等宽栈单源在本处,computed 消费面经 codeFontFamily 读取) */
-  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', menlo, consolas, 'Microsoft YaHei', monospace;
+  /* 字体(2026-12-22 用户裁定「默认对标 Codex」:界面=系统字栈,代码=Codex 实际代码栈 Geist Mono;
+     内置字族 @font-face 见文件头注;generic 前插雅黑/苹方:等宽栈全拉丁,CJK 曾落浏览器缺省宋体=
+     「字体逃逸」,2026-10-31 用户裁定补中文回退;等宽栈单源在本处,预设只经 --font-ui 换脸,
+     computed 消费面经 codeFontFamily 读取) */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, 'Microsoft YaHei', monospace;
   /* 字号(2026-11-07 用户裁定外观两项,font-size.ts 落内联覆写):界面字号=--f-base-size(缺省 14,
      对标 Codex)+--fz(=界面字号/14,全部固定 px 文字尺寸统一写作 calc(Npx * var(--fz)),只缩文字
      不动图标/布局);代码字号=--f-code(缺省 12;代码块/文件预览/差异视图/终端) */
@@ -202,7 +211,8 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    left:50%−w/2 位移公式,均因挤占/错位 composer 被裁撤 */
 /* 2026-10-24 用户裁定:窄视口(<780)左菜单浮层化——不占布局宽(240 菜单+281 抽屉会把 600 视口吃到 24px),
    ☰ 呼出(z 96)/遮罩点击即收;宽视口还原内联分栏。菜单拖宽手柄浮层态无意义,隐藏 */
-/* G12 左栏拖宽手柄:flex 件 + 负 margin 自覆盖在 nav 右缘(零布局占位),与右栏手柄同语言 */.sx-menu-resizer { flex: none; width: 8px; margin-left: -8px; cursor: col-resize; z-index: 5; user-select: none; }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
+/* G12 左栏拖宽手柄:flex 件 + 负 margin 自覆盖在 nav 右缘(零布局占位),与右栏手柄同语言；
+   z 高于抬层后的菜单(65)保 hover/拖拽可达(2026-12-22 用户实测「左侧菜单不支持调宽」) */.sx-menu-resizer { flex: none; width: 8px; margin-left: -8px; cursor: col-resize; z-index: 66; user-select: none; }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
 
 /* 标签条(T3 消费;G8d U-D21 圆润 polish) */.sx-tabstrip { display: flex; align-items: center; gap: 2px; padding: 4px 6px; overflow-x: auto; flex: none; }.sx-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-md); /* G14.103 */ color: var(--fg-secondary); white-space: nowrap; }.sx-tab:active { cursor: grabbing; } /* 2026-12-10 用户裁定「抓手只在点击拖动时显」:常态抓手退役(页签首语义=可点选),按下/拖动中 :active 仍显 grabbing */.sx-tab:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 /* 活动标签 pill:accent 15% 混色底+文字 --fg-0;G8d-T1 补(裁定③)加 accent 1px 描边——
@@ -3495,8 +3505,10 @@ input.sx-setting-input { width: 100%; }
 .sx-font-preset-name { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); } /* 名行与配色卡同形:名左、选中勾最右 */
 /* 预设卡预览=字格样本(2026-12-22 用户裁定「整齐感」+「区分度」):三行槽高钉死取包络,
    正文样张两行(拉丁/CJK 各一行)+预设真实行高/字族/字重内联——字族与行距差异在卡内可见
-   (终端密/衬线韵/宽松疏),槽高对齐使四卡横向严格成行;工具行随 --font-ui 预设字族,代码行=root 单源等宽栈四卡同族同宽 */
-.sx-font-pv { height: 54px; display: flex; align-items: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); padding: 2px 0; }
+   (终端密/衬线韵/宽松疏),槽高对齐使四卡横向严格成行;工具行=各卡预设字族/字重内联(不吃当前激活
+   全局 --font-ui,FontRow 钉标本),代码行=root 单源等宽栈四卡同族同宽;槽高按最大行距(宽松 2.0)×2行
+   留余量并随 --fz 缩放 */
+.sx-font-pv { height: calc(64px * var(--fz)); display: flex; align-items: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); padding: 2px 0; }
 .sx-font-pv-body { display: block; max-width: 100%; }
 .sx-font-pv-tool { font-family: var(--font-ui); font-size: calc(14px * var(--fz)); line-height: 1.55; color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-xs); padding: 3px 8px; align-self: flex-start; }
 .sx-font-pv-code { font-family: var(--font-mono); font-size: var(--f-code, 12px); line-height: 1.55; color: var(--fg-secondary); background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 6px 8px; align-self: stretch; }

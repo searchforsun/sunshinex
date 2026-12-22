@@ -18,6 +18,7 @@
 | unified 管线件（GUI）：remark-parse / remark-rehype / rehype-raw / rehype-sanitize / hast-util-to-jsx-runtime | markdown→hast→JSX 直拼管线（流式渲染面），收敛于 `md-render.tsx` 单点 | 回退 react-markdown 封装面 |
 | vscode-icons-js + @iconify-json/vscode-icons（GUI） | 文件树/工具行文件图标（离线 SVG 内联），收敛于 `gui/src/file-icon.tsx`（含 `ChatTopbar` 图标集消费） | 回落缺省文件图标 |
 | mermaid（GUI） | 会话流围栏图渲染，收敛于 `gui/src/Mermaid.tsx` | 回落原文 |
+| 内置字族资产（GUI）：Geist Mono / Inter / JetBrains Mono | SIL OFL 1.1 latin 子集可变字重 woff2（fontsource 分发，约 112KB），收敛于 `gui/src/assets/fonts/` + `app.css` @font-face；默认 Codex 对标用 Geist Mono 代码字，Inter/JetBrains Mono 服务宽松/终端预设界面脸 | 删 @font-face 与预设字族首项，回落系统字栈（观感随装机） |
 | @deepseek-ai/node-addon-landlock-run | exec 内核级写围栏（Linux-only），收敛于 `security/landlock.ts`；缺失/不支持静默降级不阻断 | `SUNSHINEX_SANDBOX=off` 回 JS 检查 |
 | ws | WS 服务/客户端面，收敛于 `serve/daemon-ws.ts`、`serve/cdp-facade.ts`、`serve/voice-stream.ts`、`serve/voice-models-probe.ts` 与 `scripts/gui-verify/lib.mjs`（CDP 驱动） | 退 HTTP 快照轮询（路径已在） |
 | node-pty | 终端标签 PTY 宿主，收敛于 `serve/pty.ts`（原生模块） | 终端降级不可用提示 |
