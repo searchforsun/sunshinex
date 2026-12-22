@@ -1622,13 +1622,6 @@ ${this.sessionCharter ?? ''}` }
     return 'ok';
   }
 
-  /** attach 回放进 full-access 档的 restore notice（spec 2026-12-21-exec-isolation-analysis 路线 5）：
-   *  切档确认只在切档动作弹一次，恢复静默回放 + 一行 notice 告知档位（不重复弹卡，不卡无人值守）。
-   *  §14：daemon notice 英文单语字面量，渲染归前端（GUI 模式表 i18n-notice.ts / TUI 展示层 t()） */
-  noticeRestoredFullAccess(): void {
-    this.pump({ type: 'notice', text: 'session restored in full-access mode: commands run without confirmation', ts: Date.now() });
-  }
-
   /** journal 未铸期（standard 惰性建档）暂存的选择面补丁：建档/附档即 flush 写 meta——
    *  建会话即选模型/强度/权限（欢迎页、通道配置、定时任务）不再因「尚无 journalId」静默丢失。 */
   private pendingSelections: Array<{ model?: string; effort?: string; tier?: string; mode?: SessionMode }> = [];

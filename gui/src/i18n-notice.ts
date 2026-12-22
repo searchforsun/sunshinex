@@ -26,8 +26,6 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Busy — leave plan mode when the session is idle$/, zh: '会话忙——空闲后再退出计划模式' },
   { re: /^Queued — planning will start when the current task finishes$/, zh: '已入队：当前任务收口后将先规划' },
   { re: /^Planning interrupted$/, zh: '规划已中断' },
-  // —— attach 回放 restore notice（session-lifecycle.ts 回放块 → SessionRuntime.noticeRestoredFullAccess）——
-  { re: /^session restored in full-access mode:/, zh: '会话以完全访问档恢复：命令将不再逐条确认' },
   // —— 挂起裁决诊断行（session.ts pump：approval/ask 回执提示）——
   { re: /^approval (\S+) resolved: allow$/, zh: '审批 $1 已裁决：允许' },
   { re: /^approval (\S+) resolved: deny$/, zh: '审批 $1 已裁决：拒绝' },

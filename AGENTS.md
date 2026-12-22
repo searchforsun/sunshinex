@@ -204,6 +204,6 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 实证验收纪律六条（§9） | 无法机检 | 本节承载 |
 | 子进程 env 凭据剥离 / full-access 豁免（spec 2026-12-21 路线 1） | `src/harness/security/env-strip.test.ts` + `chain.test.ts` env 用例 | 观测面 = selfcheck `env-strip :` 行；外置 agent 面不消费 |
 | 命令面自进程/浏览器击杀底线（2026-12-21 用户报障「重启浏览器连坐应用重启」） | `src/harness/security/guard.test.ts`（自进程击杀/浏览器映像族用例）+ `modes.ts` `BROWSER_PROCESS_IMAGES` | 与破坏性命令底线同级：任何权限档生效、allow 规则不豁免；按 PID 杀自己拉起的进程不受影响 |
-| full-access 切档 confirm 门 / 恢复 notice（spec 2026-12-21 路线 5） | `src/serve/session-handlers.test.ts` + `gui/src/i18n-notice.test.ts` | TUI 确认卡随 session.plan 测试锚 |
+| full-access 切档 confirm 门（spec 2026-12-21 路线 5） | `src/serve/session-handlers.test.ts` | TUI 确认卡随 session.plan 测试锚 |
 | 网络出口策略 opt-in / 域名 allowlist / 代理 env 注入（spec 2026-12-21 路线 3） | `src/harness/security/net-rules.test.ts` + `net-proxy.test.ts` + `net-policy.test.ts` + `chain.test.ts` 注入用例 | 观测面 = selfcheck `net-policy :` 行 advisory/enforced 如实分级；opt-in 红线 = off 时零代理变量注入 |
 | macOS Seatbelt 围栏（spec 2026-12-21 路线 2） | `src/harness/security/seatbelt.test.ts` + `sandbox.isolation.test.ts` + `chain.test.ts` execWrap 分派锚（闸序：policy off→null / on+full-access→file-only / on→deny 一体）+ `src/harness/net-policy-dispose.test.ts`（disposed 旗锚） | profile 三形态为契约（darwin 真机不可得）：deny（缺省）/ open（full-access file-only 零削弱）；macOS 眼验项登记 = sandbox-exec `--` 相容性 / deny-allow 覆写语义 / ssh helper 注入实测（docs/PLATFORM.md） |

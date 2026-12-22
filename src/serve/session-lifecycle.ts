@@ -431,10 +431,8 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
     // 附档的新会话(idle+plan 流程必不在途,复附有上 guard 拦),setMode 无 await 点直落换新,随后的
     // attachJournal 挂的就是换新后的运行时;带流程在途的 setMode 只经 mode 端点(async)行走
     const mode = meta.mode;
-    if (mode === 'read-only' || mode === 'acceptEdits' || mode === 'full-access') {
-      void session.setMode(mode);
-      if (mode === 'full-access') session.noticeRestoredFullAccess();
-    } else if (mode !== 'plan') console.warn(`[serve] session mode in meta not restorable: ${String(mode)} — falling back to default`);
+    if (mode === 'read-only' || mode === 'acceptEdits' || mode === 'full-access') void session.setMode(mode);
+    else if (mode !== 'plan') console.warn(`[serve] session mode in meta not restorable: ${String(mode)} — falling back to default`);
   }
   // 快照回种：落档快照直注入替代磁盘重读——前缀字节跨换铸逐位稳定;基线同拍
   // 回种,磁盘 diff 留给首条提交追尾。落点在 meta 回放（mode → setMode 换铸）**之后**:setMode 换新
