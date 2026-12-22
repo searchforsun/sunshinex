@@ -19,6 +19,7 @@ import { AskPager } from '../chat/AskPager';
 import { EffortChip } from '../../effort-slider';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { ModeIcon, ModeMenu, sessionModeLabel } from '../../composer/mode-menu';
+import { FullAccessConfirmDialog } from '../../composer/full-access-confirm';
 import { ModelMenu, modelLabelOf } from '../../model-menu';
 import { useVoiceInput } from '../../composer/use-voice-input';
 import { VoiceWaveIndicator } from '../../composer/VoiceWaveIndicator';
@@ -242,6 +243,8 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
   const voiceSolo = showVoice && !sending && !hasDraftContent;
   /** 语音快捷键展示（改键感知；用户清除=裸文案） */
   const voiceKeys = useShortcutKeys('composer.voice');
+  /** full-access 升档确认弹窗（隔离路线 5）：与其余选档入口同一张确认卡 */
+  const [faConfirmOpen, setFaConfirmOpen] = useState(false);
   if (side === 'left') {
     return (
       <div className="composer-pills">
@@ -281,10 +284,20 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
                 active: mode === '',
                 onPick: () => { setMode(''); setSettingsPop(null); },
               }}
-              onPick={(m) => { setMode(m as 'read-only' | 'acceptEdits' | 'full-access'); setSettingsPop(null); }} // allowPlan=false:plan 不可达
+              onPick={(m) => {
+                setSettingsPop(null);
+                if (m === 'full-access' && mode !== 'full-access') { setFaConfirmOpen(true); return; }
+                setMode(m as 'read-only' | 'acceptEdits' | 'full-access');
+              }} // allowPlan=false:plan 不可达
             />
           )}
         </span>
+        {faConfirmOpen && (
+          <FullAccessConfirmDialog
+            onCancel={() => setFaConfirmOpen(false)}
+            onConfirm={() => { setFaConfirmOpen(false); setMode('full-access'); }}
+          />
+        )}
       </div>
     );
   }

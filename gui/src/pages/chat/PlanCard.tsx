@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FullAccessConfirmDialog } from '../../composer/full-access-confirm';
 import ReactMarkdown from 'react-markdown';
 import { NotebookPen, ShieldCheck, Unlock } from 'lucide-react';
 import { t } from '../../i18n';
@@ -32,6 +33,8 @@ export interface PlanCardDecision {
  *  （/session/:id/file 数据目录已放行,零新端点）;path 缺席（未落盘/旧 daemon）降级纯文本 */
 export function PlanCard({ doc, name, path, onOpenFile, onDecide, mode = 'plan' }: { doc: string; items: string[]; name?: string; path?: string; onOpenFile?: (p: string) => void; onDecide: (d: PlanCardDecision) => void; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }): JSX.Element {
   const [feedback, setFeedback] = useState('');
+  /** full-access 升档确认弹窗（隔离路线 5）：只读域「完全访问下实施」先弹确认卡 */
+  const [faConfirmOpen, setFaConfirmOpen] = useState(false);
   const writable = mode === 'acceptEdits' || mode === 'full-access'; // 可写域=两键卡(实施=维持当前档)
   const sendRePlan = (): void => {
     const text = feedback.trim();
@@ -110,7 +113,7 @@ export function PlanCard({ doc, name, path, onOpenFile, onDecide, mode = 'plan' 
               <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
               <span className="btn-label">{t('Implement', '实施')}</span>
             </button>
-            <button type="button" className="primary" aria-label={t('Implement under full access', '在完全访问下实施')} data-tip={t('Implement under full access', '在完全访问下实施')} onClick={() => onDecide({ approved: true, mode: 'full-access' })}>
+            <button type="button" className="primary" aria-label={t('Implement under full access', '在完全访问下实施')} data-tip={t('Implement under full access', '在完全访问下实施')} onClick={() => setFaConfirmOpen(true)}>
               {/* 完全访问=黄图标警示(「图标显示黄色就可以」——整钮黄退役) */}
               <Unlock size={14} strokeWidth={2} aria-hidden="true" className="ico-warn" />
               <span className="btn-label">{t('Implement', '实施')}</span>
@@ -118,6 +121,12 @@ export function PlanCard({ doc, name, path, onOpenFile, onDecide, mode = 'plan' 
           </>
         )}
       </div>
+      {faConfirmOpen && (
+        <FullAccessConfirmDialog
+          onCancel={() => setFaConfirmOpen(false)}
+          onConfirm={() => { setFaConfirmOpen(false); onDecide({ approved: true, mode: 'full-access' }); }}
+        />
+      )}
     </div>
   );
 }

@@ -22,7 +22,13 @@ describe('PlanCard(计划确认卡 2026-11-03 重排;2026-11-04 按钮排布 取
     expect(screen.getAllByText(/^Implement$|^实施$/)).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: /Implement under workspace edits|在工作区编辑下实施/ }));
     expect(decisions[0]).toEqual({ approved: true, mode: 'acceptEdits' });
+    // 完全访问=升档，先弹确认卡（隔离路线 5）；取消零决策，确认才落档
     fireEvent.click(screen.getByRole('button', { name: /Implement under full access|在完全访问下实施/ }));
+    expect(decisions).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole('button', { name: /Cancel|取消/ }).at(-1)!);
+    expect(decisions).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /Implement under full access|在完全访问下实施/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enable full access|开启完全访问/ }));
     expect(decisions[1]).toEqual({ approved: true, mode: 'full-access' });
     expect(decisions).toHaveLength(2); // 取消/重新计划未被误触(四钮独立)
   });

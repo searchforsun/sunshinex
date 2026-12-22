@@ -4140,6 +4140,8 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 /* 回退二次确认弹窗(2026-11-05):遮罩/外壳沿用 sx-editor-modal,此处只收窄与排版 */
 .sx-turn-confirm { width: min(90vw, 460px); }
 .sx-turn-confirm-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; font-size: calc(14px * var(--fz)); color: var(--fg); min-height: 0; }
+/* full-access 确认弹窗正文=警示黄（2026-12-22 用户裁定「弹窗内加上黄色正文」） */
+.sx-turn-confirm-body.sx-fa-confirm-body { color: var(--warn); }
 .sx-turn-confirm-body p { margin: 0; line-height: 1.5; }
 .sx-turn-confirm-note { font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }
 /* 删除确认弹窗(2026-11-23 用户裁定「删除按钮颜色不对,位置也不对,取消在左侧」):
@@ -5172,8 +5174,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-schedule-target-pill { max-width: 280px; }
 .sx-schedule-target-pill .pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-schedule-target-mark { flex: none; }
-.sx-schedule-ws-anchor .sx-schedule-target-pop { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; width: min(340px, calc(100vw - 40px)); overflow-y: auto; overscroll-behavior: contain; }
-.sx-schedule-target-pop .branch-pop-filter { position: sticky; top: 0; z-index: 1; background: var(--surface-elevated); }
+.sx-schedule-ws-anchor .sx-schedule-target-pop { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; width: min(340px, calc(100vw - 40px)); overflow: hidden; overscroll-behavior: contain; }
+/* 筛选行固定在上方，仅列表区滚动（避免整层滚动时内容透出到顶部圆角/顶部留白） */
+.sx-schedule-target-pop .branch-pop-filter { flex: none; }
+.sx-schedule-target-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
 .sx-schedule-target-opt { display: flex; flex-direction: column; gap: 1px; min-width: 0; width: 100%; }
 .sx-schedule-target-opt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-schedule-target-opt-sub { color: var(--fg-tertiary); font-size: var(--sx-font); }
@@ -5284,6 +5288,9 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-schedule-records > .sx-schedule-error { padding: 14px 10px; }
 /* ===== 定时任务页(scheduled-tasks Task 10,spec §9.4;2026-11-20 设置页式布局):页顶空白拖拽条 + 内容区标题/筛选/操作 ===== */
 .sx-schedules-layer { position: fixed; top: 0; left: var(--menu-occ, 0px); right: 0; bottom: 0; z-index: 60; background: var(--surface); display: flex; flex-direction: column; }
+/* 菜单开合同步窗(2026-12-22 用户报障「开合左侧菜单透出其他会话正文」)：菜单入场/收起是
+   0.22s CSS 过渡，--menu-occ 瞬时——同步窗内 left 挂同速过渡跟随菜单宽度，不再露出底层会话 */
+.sx-schedules-layer.sx-menu-syncing { transition: left 0.22s var(--ease-enter); }
 .sx-schedule-page { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
   /* 2026-11-21 用户裁定：配置页文字受系统字号控制且不低于 14px；标签与侧栏菜单同字号 */
   --sx-font: max(var(--f-base-size, 14px), 14px); }

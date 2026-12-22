@@ -224,6 +224,8 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     await openAdvanced(); // 权限模式在高级折叠(2026-11-29 C 端化)
     fireEvent.click(screen.getByRole('button', { name: bi('Access mode', '权限模式') }));
     fireEvent.click(await screen.findByRole('option', { name: bi('Full access', '完全访问') }));
+    // 选完全访问先弹确认卡（隔离路线 5）：确认才落档显警示
+    fireEvent.click(await screen.findByRole('button', { name: bi('Enable full access', '开启完全访问') }));
     expect(
       await screen.findByText(
         bi(

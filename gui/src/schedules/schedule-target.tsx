@@ -100,20 +100,22 @@ export function TargetPickPop({
           onChange={(e) => onQuery(e.target.value)}
         />
       </div>
-      {rows.map((r) => {
-        const Icon = r.icon;
-        return (
-          <button key={r.id} type="button" role="menuitem" className={`sx-menuitem${pickedId !== undefined && r.id === pickedId ? ' active' : ''}`} onClick={() => onPick(r.id)}>
-            {Icon !== undefined && <Icon size={16} strokeWidth={1.75} aria-hidden="true" />}
-            <span className="sx-schedule-target-opt">
-              {/* 一主一副:标题含 ' · '=主 · 副拆段显形(副段小/暗) */}
-              <span className="sx-schedule-target-opt-title"><TwoPartLabel text={r.title} /></span>
-              {r.sub !== undefined && r.sub !== '' && <span className="sx-schedule-target-opt-sub">{r.sub}</span>}
-            </span>
-          </button>
-        );
-      })}
-      {rows.length === 0 && <div className="proj-empty">{empty}</div>}
+      <div className="sx-schedule-target-list">
+        {rows.map((r) => {
+          const Icon = r.icon;
+          return (
+            <button key={r.id} type="button" role="menuitem" className={`sx-menuitem${pickedId !== undefined && r.id === pickedId ? ' active' : ''}`} onClick={() => onPick(r.id)}>
+              {Icon !== undefined && <Icon size={16} strokeWidth={1.75} aria-hidden="true" />}
+              <span className="sx-schedule-target-opt">
+                {/* 一主一副:标题含 ' · '=主 · 副拆段显形(副段小/暗) */}
+                <span className="sx-schedule-target-opt-title"><TwoPartLabel text={r.title} /></span>
+                {r.sub !== undefined && r.sub !== '' && <span className="sx-schedule-target-opt-sub">{r.sub}</span>}
+              </span>
+            </button>
+          );
+        })}
+        {rows.length === 0 && <div className="proj-empty">{empty}</div>}
+      </div>
     </div>
   );
 }

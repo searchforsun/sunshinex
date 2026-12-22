@@ -9,6 +9,7 @@ import { ModalField } from '../components/modal-shell';
 import { MultiSelect, SecretInput, Select } from '../components/controls';
 import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
+import { FullAccessConfirmDialog } from '../composer/full-access-confirm';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
 
@@ -69,6 +70,8 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
   /** 「添加工作区项目…」入口(复用完整组件):创建弹窗(ProjectCreateDialog
    *  portal 叠顶;成功=收编选中+清单回源) */
   const [createOpen, setCreateOpen] = useState(false);
+  /** full-access 升档确认弹窗（隔离路线 5）：与其余选档入口同一张确认卡；只悬停不写表，确认才落 full-access */
+  const [faConfirmOpen, setFaConfirmOpen] = useState(false);
   const projRef = useRef<HTMLDivElement | null>(null);
   usePopOutsideClose(wsOpen, '.proj-pop', '.sx-sunx-ws-bar', () => setWsOpen(false));
   const wsPicked = form.rootText.trim();
@@ -259,7 +262,10 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
               { v: 'acceptEdits', l: t('Accept edits', '接受编辑') },
               { v: 'full-access', l: t('Full access', '完全访问') },
             ]}
-            onChange={(v) => setForm({ ...form, mode: v as ModeValue })}
+            onChange={(v) => {
+              if (v === 'full-access' && form.mode !== 'full-access') { setFaConfirmOpen(true); return; }
+              setForm({ ...form, mode: v as ModeValue });
+            }}
           />
           {form.mode === 'full-access' && (
             <p className="sx-provider-warn" role="alert">
@@ -348,6 +354,12 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             project.refreshRows();
           }}
           onCancel={() => setCreateOpen(false)}
+        />
+      )}
+      {faConfirmOpen && (
+        <FullAccessConfirmDialog
+          onCancel={() => setFaConfirmOpen(false)}
+          onConfirm={() => { setFaConfirmOpen(false); setForm({ ...form, mode: 'full-access' }); }}
         />
       )}
     </>

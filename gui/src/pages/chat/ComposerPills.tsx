@@ -9,7 +9,7 @@ import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
 import { baseModelName } from '../../ui-util';
 import { PlusAddIcon } from '../../components/project-row-ui';
-import { ModalShell } from '../../components/modal-shell';
+import { FullAccessConfirmDialog } from '../../composer/full-access-confirm';
 import { useDeveloperMode } from '../../developer-mode';
 import { useShortcutKeys } from '../../shortcuts/store';
 import { useVoiceInput } from '../../composer/use-voice-input';
@@ -112,26 +112,9 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                 <SquareTerminal size={16} strokeWidth={2} aria-hidden="true" />
               </button>
             )}
-            {/* full-access 确认弹窗:形态镜像 rewind-confirm——portal 挂 body(chat-dock transform
-                收编 fixed 遮罩,就地渲染会被裁);确认钮反色实心(.primary),取消 ghost;
-                取消/Esc/遮罩都只关门,零请求 */}
+            {/* full-access 确认弹窗:共享组件(其余选档入口同源);取消左、开启右;零请求 */}
             {faConfirmOpen && (
-              <ModalShell
-                title={t('Enable full access?', '开启完全访问？')}
-                onClose={() => setFaConfirmOpen(false)}
-                modifier="sx-turn-confirm"
-                portal
-                closeButton={false}
-              >
-                <div className="sx-turn-confirm-body">
-                  <p>{t("The agent will run any command with your account's permissions, without asking.", 'AI 将以你的账户权限执行任意命令，不再逐条确认。')}</p>
-                  <p>{t('Local files and credentials can be read and sent out; some actions cannot be undone.', '本机文件与凭据可被读取并外发，部分操作无法撤销。')}</p>
-                </div>
-                <div className="sx-turn-confirm-actions">
-                  <button type="button" className="primary" onClick={confirmFullAccess}>{t('Enable full access', '开启完全访问')}</button>
-                  <button type="button" onClick={() => setFaConfirmOpen(false)}>{t('Cancel', '取消')}</button>
-                </div>
-              </ModalShell>
+              <FullAccessConfirmDialog onCancel={() => setFaConfirmOpen(false)} onConfirm={confirmFullAccess} />
             )}
           </div>
   );

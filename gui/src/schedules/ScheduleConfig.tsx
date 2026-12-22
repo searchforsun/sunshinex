@@ -13,6 +13,7 @@ import { ComposerCard } from '../composer/ComposerCard';
 import { EffortChip } from '../effort-slider';
 import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
 import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
+import { FullAccessConfirmDialog } from '../composer/full-access-confirm';
 import { Select } from '../components/controls';
 import type { Connection, ScheduleDraft, ScheduleJobView, ScheduleMode, ScheduleTargetKind } from '../connection';
 import { SunxIcon } from '../sunx-icon';
@@ -74,6 +75,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [createOpen, setCreateOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
+  /** full-access 升档确认弹窗（隔离路线 5）：与其余选档入口同一张确认卡 */
+  const [faConfirmOpen, setFaConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [nextPreview, setNextPreview] = useState<number | null>(null);
@@ -649,8 +652,9 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     allowPlan={false}
                     ariaLabel="approval mode menu"
                     onPick={(m) => {
-                      if (m !== 'plan') setMode(m);
                       setModeOpen(false);
+                      if (m !== 'plan' && m === 'full-access' && mode !== 'full-access') { setFaConfirmOpen(true); return; }
+                      if (m !== 'plan') setMode(m);
                     }}
                   />
                 )}
@@ -696,6 +700,12 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
           }
         />
       </div>
+      {faConfirmOpen && (
+        <FullAccessConfirmDialog
+          onCancel={() => setFaConfirmOpen(false)}
+          onConfirm={() => { setFaConfirmOpen(false); setMode('full-access'); }}
+        />
+      )}
     </div>
   );
 }

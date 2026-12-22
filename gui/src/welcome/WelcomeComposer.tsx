@@ -19,6 +19,7 @@ import { useVoiceInput } from '../composer/use-voice-input';
 import { VoiceWaveIndicator } from '../composer/VoiceWaveIndicator';
 import { useShortcutKeys } from '../shortcuts/store';
 import { ModeMenu, sessionModeLabel, sessionModeTip } from '../composer/mode-menu';
+import { FullAccessConfirmDialog } from '../composer/full-access-confirm';
 import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeImages } from './use-welcome-images';
 import { ImageLightbox } from '../ImageLightbox';
@@ -102,6 +103,8 @@ export function WelcomeComposer({
   /** 审批模式(G10-C16):新会话创建时带出;上次选择持久读回(缺省 full-access,serve 缺省档) */
   const { mode, setMode } = useWelcomePersistedMode();
   const [modeOpen, setModeOpen] = useState(false);
+  /** full-access 升档确认弹窗（隔离路线 5）：欢迎页选档与其余入口同一张确认卡 */
+  const [faConfirmOpen, setFaConfirmOpen] = useState(false);
   /** 工作区隔离(「新会话可选 git worktree 隔离」):pill 武装态随提交下发;
    *  首次开启弹说明框(益处/代价),armed 后再点即解除。仅 git 项目可开(gitBr 在场判定);
    *  武装态持久(同项目/分支一族) */
@@ -712,8 +715,9 @@ export function WelcomeComposer({
                     ariaLabel="approval mode menu"
                     remoteRoot={pickedRemote}
                     onPick={(m) => {
-                      setMode(m);
                       setModeOpen(false);
+                      if (m === 'full-access' && mode !== 'full-access') { setFaConfirmOpen(true); return; }
+                      setMode(m);
                     }}
                   />
                 )}
@@ -795,6 +799,12 @@ export function WelcomeComposer({
             </>
           }
         />
+        {faConfirmOpen && (
+          <FullAccessConfirmDialog
+            onCancel={() => setFaConfirmOpen(false)}
+            onConfirm={() => { setFaConfirmOpen(false); setMode('full-access'); }}
+          />
+        )}
         {lightboxSrc !== undefined && <ImageLightbox src={lightboxSrc} onClose={() => setLightboxSrc(undefined)} />}
       </div>
     </div>
