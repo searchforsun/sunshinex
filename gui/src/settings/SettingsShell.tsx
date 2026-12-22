@@ -109,6 +109,10 @@ import type { SettingsCreatePane } from './create-in-chat';
 export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, VoicePaneConn, McpPaneConn, PluginsPaneConn, AgentsPaneConn, ExternalAgentsPaneConn, TeamsPaneConn, SkillsPaneConn, PermissionsPaneConn, GlobalRulesPaneConn, PromptsPaneConn, ConfigChangedSource, RemoteHostsPaneConn, Omit<RawPaneConn, 'settings'> {
   /** GET /workspaces:工作区注册表扫描(T2;行含 slug+root——root 缺档历史行不可选) */
   workspaces(): Promise<WorkspaceRow[]>;
+  /** 目录浏览(ProjectCreateDialog 三臂;RawPaneConn 缺省可选,ScopeSelect 作用域选择器要求必备) */
+  dirpicker(path?: string): Promise<import('../connection').DirPickerResp>;
+  /** 建项目(ProjectCreateDialog 三臂;ScopeSelect 作用域选择器「添加项目」消费) */
+  createWorkspace(body: { path?: string; remote?: { hostId: string; path: string } }): Promise<{ ok: true; root: string; slug: string }>;
   /** GET/POST /cache(存储页):缓存清点与受控清理 */
   cacheStatus(): Promise<CacheStatusResp>;
   clearCache(categories?: string[]): Promise<CacheClearResp>;

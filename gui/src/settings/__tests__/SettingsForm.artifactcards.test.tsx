@@ -6,7 +6,7 @@ import { applyArtifactCards } from '../../artifact-cards';
 import { setLanguage } from '../../i18n';
 
 const conn: SettingsFormConn = {
-  settings: () => Promise.resolve({ keys: [], permissions: { merged: { deny: [], allow: [], additionalDirs: [] }, project: { deny: [], allow: [], additionalDirs: [] }, global: { deny: [], allow: [], additionalDirs: [] } }, providers: { choices: [], apiKeyPresent: {}, warnings: [] } }),
+  settings: () => Promise.resolve({ keys: [], permissions: { merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] } }, providers: { choices: [], apiKeyPresent: {}, warnings: [] } }),
   putSettings: () => Promise.resolve(),
   memoryStats: () => Promise.resolve({ entries: 0, lastWriteAt: null }),
 };

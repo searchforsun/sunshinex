@@ -18,9 +18,9 @@ const keyRow = (key: string, over: Partial<SettingsKeyRow> = {}): SettingsKeyRow
 const viewOf = (keys: SettingsKeyRow[]): SettingsView => ({
   keys,
   permissions: {
-    merged: { deny: [], allow: [], additionalDirs: [] },
-    project: { deny: [], allow: [], additionalDirs: [] },
-    global: { deny: [], allow: [], additionalDirs: [] },
+    merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+    project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+    global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
   },
   providers: { choices: [], apiKeyPresent: {}, warnings: [] },
 });

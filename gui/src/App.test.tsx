@@ -544,7 +544,7 @@ function settingsViewOf(
   keys: SettingsKeyRow[],
   over: { permissions?: SettingsView['permissions']; providers?: SettingsView['providers'] } = {},
 ): SettingsView {
-  const emptyPerms = { deny: [], allow: [], additionalDirs: [] };
+  const emptyPerms = { deny: [], allow: [], additionalDirs: [], additionalHosts: [] };
   return {
     keys,
     permissions: over.permissions ?? { merged: emptyPerms, project: emptyPerms, global: emptyPerms },
@@ -1088,13 +1088,13 @@ describe('底部输入区:Enter 分流与 Stop(会话维 :id)', () => {
     expect(screen.queryByRole('button', { name: 'stop' })).toBeNull();
   });
 
-  it('submit 失败:error 条入列(HTTP 面错误不静默)', async () => {
+  it('submit 失败:error 条入列(HTTP 面错误不静默;busy 409 临界窗另行走队列不倒错条——Chat.pause-send 409 临界窗套件)', async () => {
     const { conn } = await enterChat();
     openConn(conn);
-    conn.submitReject = new Error('/session/s1/submit -> 409');
+    conn.submitReject = new Error('/session/s1/submit -> 500');
     type('will fail');
     pressEnter();
-    await waitFor(() => expect(screen.getByText('Error: /session/s1/submit -> 409')).toBeDefined()); // P10:error 前缀归渲染面
+    await waitFor(() => expect(screen.getByText('Error: /session/s1/submit -> 500')).toBeDefined()); // P10:error 前缀归渲染面
     expect(document.querySelector('.entry-error')).not.toBeNull();
   });
 

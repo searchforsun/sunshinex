@@ -46,7 +46,7 @@ function viewOf(over?: { entries?: VoiceModelEntry[]; activeBatch?: string | nul
     : undefined;
   return {
     keys: [{ key: 'voiceInput', value: over?.voiceInput ?? null, source: 'global', envOverride: false } as SettingsView['keys'][number]],
-    permissions: { merged: { deny: [], allow: [], additionalDirs: [] }, project: { deny: [], allow: [], additionalDirs: [] }, global: { deny: [], allow: [], additionalDirs: [] } },
+    permissions: { merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] } },
     providers: { choices: [], apiKeyPresent: {}, warnings: [] },
     voiceModels: vm,
     warnings: [],

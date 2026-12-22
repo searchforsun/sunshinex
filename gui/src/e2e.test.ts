@@ -26,6 +26,10 @@ import * as path from 'node:path';
 import { WebSocket as NodeWebSocket } from 'ws';
 import { createElement } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+// 真 daemon e2e=长任务面(§11 放宽取向):隔离跑单例 2~5s,全仓并行负载(20 worker 抢 CPU)下
+// 越默认 5s testTimeout 即假失败(「全量 4 跑 3 败」波动形态);单例超时按整链量级放宽,hook 同口径
+// (beforeAll 起 daemon 等健康在负载下可 >10s)。快面回归捕捉不受影响—— waitFor 断言仍 5s 细粒度
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 // 主仓 dist 直引(G2 装配裁定):gui pretest 先 clean+tsc 主仓,保证 dist 在场且新鲜——e2e 消费的
 // 就是发布形态(dist/serve/daemon + dist/model/adapter 的 ScriptedAdapter),非 TS 源旁路
 // @ts-expect-error dist 发布形态（tsc 不发声明；门禁收编 D63——被测 DOM/HTTP 面走 gui 侧真类型）

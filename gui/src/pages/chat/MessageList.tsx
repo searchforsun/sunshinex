@@ -231,7 +231,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const usageOn = useUsageStats(); // 用量统计开关:关=运行状态行隐步数+tokens
   // P1 回调稳定化:宿主回调面(callIdOf/onOpen*/taskNameOf/toggleRun/submitText/onEntry*/onFork)
   // 经 propsRef 取用(见下方稳定化块),解构只留渲染直读面
-  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, onEntryToggleClick, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgresses, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
+  // onEntryToggleClick 经 propsRef 稳定回调消费(onEntryToggleClickStable),解构面不再直取
+  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgresses, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
   /** D48 尾部窗口:窗口外更早条目折叠为头部「显示更早」行;切点回退见下方。
    *  初值恒为入口窗(视口级)——同步整段挂载缓存窗的成本在 DOM 挂载本身(实测 80 条富文本
    *  ≈214ms、500 条≈1075ms,元素树缓存命中也不省),首帧必须轻。「切回不要重分段」由
@@ -1150,20 +1151,6 @@ export function MessageList(props: MessageListProps): JSX.Element {
         // 按估算选块——已挂块真实高不足一屏时视口上方露出 spacer(运行轮白屏的直接来源)
         const stickNow = propsRef.current.chatStickRef?.current === true;
         if (idx !== undefined && !stickNow && isStreamingUnit(idx)) {
-          pending.set(key, h);
-          got = true;
-          continue;
-        }
-        // 折叠段收合/展开动画中(seg-collapse 的 grid 0fr 过渡逐帧改盒;动画在壳上——
-        // 块包装自身 getAnimations 不含子树过渡,须查壳):高度是瞬态——逐帧落账
-        // +setHeightVer=逐帧重切片反复装卸。动画期只按锚块**真实盒位移**回钉视口(不落账、
-        // 不触发重渲);瞬态高挂 pending 随停顿批量落账(终值帧会被 h>0.5 门滤掉,不挂
-        // pending=模型永停旧高),动画结束一次落账
-        const segShell = node.querySelector('.seg-collapse');
-        const segAnimating = (node.getAnimations?.() ?? []).length > 0
-          || ((segShell?.getAnimations?.() ?? []).length > 0);
-        if (idx !== undefined && segAnimating) {
-          if (el !== null && landingRef.current === 0) pinReadingAnchor(el);
           pending.set(key, h);
           got = true;
           continue;

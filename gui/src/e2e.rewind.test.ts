@@ -18,6 +18,8 @@ import * as path from 'node:path';
 import { WebSocket as NodeWebSocket } from 'ws';
 import { createElement } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+// 真 daemon e2e=长任务面(§11 放宽取向):全仓并行负载下越默认超时即假失败,放宽口径同 e2e.test.ts
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 // @ts-expect-error dist 发布形态(tsc 不发声明,同 e2e.test.ts)
 import { GuiDaemon } from '../../dist/serve/daemon';
 // @ts-expect-error dist 发布形态(tsc 不发声明,同 e2e.test.ts)

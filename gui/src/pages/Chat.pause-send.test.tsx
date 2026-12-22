@@ -137,6 +137,107 @@ describe('D30 pauseAndSend 吞错收口（判别用例）', () => {
   });
 });
 
+describe('409 临界窗转队列(2026-12-22 用户裁定:上一会话刚结束就发消息,不报错走排队)', () => {
+  it('idle 提交撞 busy 409 → steer 转队列承接:零错误条,消息进队列 chips', async () => {
+    setLanguage('en');
+    let snapCount = 0;
+    const sessionSubmit = vi.fn(() => Promise.reject(new Error('/session/s1/submit -> 409')));
+    const sessionSteer = vi.fn(() => Promise.resolve());
+    const conn = {
+      sessionSnapshot: () => {
+        snapCount += 1;
+        // 首拍=挂载播种(idle 无队列);此后=refreshQueued 重拉(steer 归队后行在座)
+        return Promise.resolve(
+          snapCount <= 1
+            ? { messages: [], status: 'idle', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [] }
+            : { messages: [], status: 'running', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [{ seq: 0, text: '临界窗消息' }] },
+        );
+      },
+      sessionSubmit,
+      sessionSteer,
+      sessionInterrupt: vi.fn(() => Promise.resolve()),
+      cancelSteer: vi.fn(() => Promise.resolve()),
+      queuePause: vi.fn(() => Promise.resolve()),
+      queueResume: vi.fn(() => Promise.resolve()),
+      whenOpen: vi.fn(async () => true),
+      state: () => 'open',
+      deleteSession: vi.fn(() => Promise.resolve()),
+      fetchDiff: vi.fn(() => Promise.resolve({ oldContent: '', newContent: '' })),
+      replyApproval: vi.fn(() => Promise.resolve()),
+      replyAsk: vi.fn(() => Promise.resolve()),
+      sessionModel: vi.fn(() => Promise.resolve({ current: undefined, choices: [] })),
+      setSessionModel: vi.fn(() => Promise.resolve()),
+      setSessionMode: vi.fn(() => Promise.resolve()),
+      setSessionEffort: vi.fn(() => Promise.resolve()),
+      runCommand: vi.fn(() => Promise.resolve()),
+      commands: vi.fn(() => Promise.resolve({ commands: [], descriptions: {}, supported: [] })),
+      skillsGroups: vi.fn(() => Promise.resolve({ groups: [] })),
+      sessionContext: vi.fn(() => Promise.resolve({ parts: [], chainByAction: [], total: 0, window: 1, free: 1 })),
+      settings: vi.fn(() => Promise.resolve({ keys: [], providers: { choices: [] } })),
+    } as unknown as Connection;
+    render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '临界窗消息' } });
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    // busy 409 → 静默转队列:steer 承接,错误条不出现
+    await waitFor(() => expect(sessionSteer).toHaveBeenCalledWith('s1', '临界窗消息', [])); // send 面 imgs=空数组原样透传(与运行中入队同口径)
+    expect(sessionSubmit).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByText('临界窗消息')).toBeTruthy()); // 队列 chips 归位
+    expect(document.querySelector('.entry-error')).toBeNull();
+    expect(document.querySelector('.entry-user')).toBeNull(); // 队列语义=还没发生,不落气泡
+  });
+
+  it('「立即发送」撞 busy 409 → 撤回乐观气泡+steer 转队列,零错误条', async () => {
+    setLanguage('en');
+    let snapCount = 0;
+    const sessionSubmit = vi.fn(() => Promise.reject(new Error('/session/s1/submit -> 409')));
+    const sessionSteer = vi.fn(() => Promise.resolve());
+    const conn = {
+      sessionSnapshot: () => {
+        snapCount += 1;
+        // 首拍=挂载播种(running+队列一行);第 2 拍=pauseAndSend 等 idle 窗(idle);第 3 拍=归队重拉
+        return Promise.resolve(
+          snapCount === 1
+            ? { messages: [], status: 'running', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [{ seq: 7, text: '排队的一条' }] }
+            : snapCount === 2
+              ? { messages: [], status: 'idle', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [] }
+              : { messages: [], status: 'running', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [{ seq: 7, text: '排队的一条' }] },
+        );
+      },
+      sessionSubmit,
+      sessionSteer,
+      sessionInterrupt: vi.fn(() => Promise.resolve()),
+      cancelSteer: vi.fn(() => Promise.resolve()),
+      queuePause: vi.fn(() => Promise.resolve()),
+      queueResume: vi.fn(() => Promise.resolve()),
+      whenOpen: vi.fn(async () => true),
+      state: () => 'open',
+      deleteSession: vi.fn(() => Promise.resolve()),
+      fetchDiff: vi.fn(() => Promise.resolve({ oldContent: '', newContent: '' })),
+      replyApproval: vi.fn(() => Promise.resolve()),
+      replyAsk: vi.fn(() => Promise.resolve()),
+      sessionModel: vi.fn(() => Promise.resolve({ current: undefined, choices: [] })),
+      setSessionModel: vi.fn(() => Promise.resolve()),
+      setSessionMode: vi.fn(() => Promise.resolve()),
+      setSessionEffort: vi.fn(() => Promise.resolve()),
+      runCommand: vi.fn(() => Promise.resolve()),
+      commands: vi.fn(() => Promise.resolve({ commands: [], descriptions: {}, supported: [] })),
+      skillsGroups: vi.fn(() => Promise.resolve({ groups: [] })),
+      sessionContext: vi.fn(() => Promise.resolve({ parts: [], chainByAction: [], total: 0, window: 1, free: 1 })),
+      settings: vi.fn(() => Promise.resolve({ keys: [], providers: { choices: [] } })),
+    } as unknown as Connection;
+    render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
+    fireEvent.click(screen.getByText('Now'));
+    await waitFor(() => expect(sessionSubmit).toHaveBeenCalled());
+    // 点击即落的乐观气泡随 409 转队列撤回;消息重回队列行
+    await waitFor(() => expect(document.querySelector('.entry-user')).toBeNull());
+    await waitFor(() => expect(sessionSteer).toHaveBeenCalledWith('s1', '排队的一条', undefined));
+    expect(document.querySelector('.entry-error')).toBeNull();
+    await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy()); // 队列行归位
+  });
+});
+
 describe('D30 欢迎页接力判别用例', () => {
   it('接力目标提交失败 → error 条可见（submitText 单点路径,用户气泡不缺席）', async () => {
     let snapCount = 0;
@@ -150,6 +251,8 @@ describe('D30 欢迎页接力判别用例', () => {
       sessionSteer: vi.fn(() => Promise.resolve()),
       sessionInterrupt: vi.fn(() => Promise.resolve()),
       cancelSteer: vi.fn(() => Promise.resolve()),
+      queuePause: vi.fn(() => Promise.resolve()),
+      queueResume: vi.fn(() => Promise.resolve()),
       whenOpen: vi.fn(async () => true), // 465e0c88 接力 whenOpen 门:FakeConn 最小桩(缺口归其线,共补)
       state: () => 'open', // 接力门判据 conn.state()==='open' 同批缺口
       commands: vi.fn(() => Promise.resolve({ commands: [], descriptions: {}, supported: [] })),
@@ -187,6 +290,8 @@ describe('D30 欢迎页接力判别用例', () => {
       sessionSteer: vi.fn(() => Promise.resolve()),
       sessionInterrupt: vi.fn(() => Promise.resolve()),
       cancelSteer: vi.fn(() => Promise.resolve()),
+      queuePause: vi.fn(() => Promise.resolve()),
+      queueResume: vi.fn(() => Promise.resolve()),
       whenOpen: vi.fn(async () => false), // 15s 超时档:连接持续未开
       state: () => 'connecting',
       commands: vi.fn(() => Promise.resolve({ commands: [], descriptions: {}, supported: [] })),

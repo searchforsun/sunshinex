@@ -41,7 +41,7 @@ function entryOf(over: Partial<ExternalAgentEntryView> = {}): ExternalAgentEntry
 function viewOf(entries: ExternalAgentEntryView[], warnings: string[] = []): SettingsView {
   return {
     keys: [] as SettingsView['keys'],
-    permissions: { merged: { deny: [], allow: [], additionalDirs: [] }, project: { deny: [], allow: [], additionalDirs: [] }, global: { deny: [], allow: [], additionalDirs: [] } },
+    permissions: { merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] } },
     providers: { choices: [], apiKeyPresent: {}, warnings: [] },
     externalAgents: { entries, presets: Object.values(EXTERNAL_AGENT_PRESETS), warnings },
     warnings: [],

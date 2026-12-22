@@ -150,14 +150,15 @@ test('createRuntime：未完成时返回结构化 stopReason（不再只有 done
 
 // ── 加固轮（判别性）：以下 3 条必须能区分「主链经 Loop 长任务模板」与「直连 harness.reactor」 ──
 
-/** 恒为工具调用的脚本：脚本耗尽后 ScriptedAdapter 重复末条（src/model/adapter.ts），故事件数即实际步数。
+/** 恒为工具调用的脚本：脚本耗尽后 ScriptedAdapter 重复末条（src/model/adapter.ts），故事件数即实际步数
+ *  （每执行调用恰 1 帧 tool-call：running=行出生帧，2026-12-21 裁定批前 pending 预告退役）。
  *  步数探针须用互异入参（400 个不同 pattern）：同参调用受程序性收敛护栏约束（同名同参最多执行 3 次、
  *  连续两轮整批全拒即强制收束），恒同参填充器会被提前收束而数不到 400 步 */
 const TOOL_CALLS_400 = Array.from({ length: 400 }, (_, i) => JSON.stringify({ tool: 'glob', input: { pattern: `p${i}` }, done: false }));
 TOOL_CALLS_400.push('{"done":true,"reply":"ok"}');
 
 test('createRuntime：maxSteps 钉死下传——显式 1 步恰 1 次工具事件；缺省不得在接缝处硬填', async () => {
-  // ① 显式 { maxSteps: 1 }：值必须抵达内层 Reactor（若下传丢失 → 落 200 步，事件数变 200）
+  // ① 显式 { maxSteps: 1 }：值必须抵达内层 Reactor（若下传丢失 → 落 Reactor 缺省 400 步，事件数变 400）
   const events: SessionEvent[] = [];
   const tmp1 = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-tuirt7-'));
   try {
@@ -169,9 +170,9 @@ test('createRuntime：maxSteps 钉死下传——显式 1 步恰 1 次工具事�
     await rt.runTask('一直调工具', { maxSteps: 1 });
     assert.equal(
       events.filter((e) => e.type === 'tool-call').length,
-      // P11 三帧:每执行调用恰 pending+running 两帧 tool-call(1 步 × 2)——丢失下传则脚本回放至 200 步、事件数暴涨
-      2,
-      'maxSteps:1 必须透传到内层 Reactor：恰 1 步(2 帧 tool-call)',
+      // 行出生帧协议：每执行调用恰 1 帧 tool-call(1 步 × 1)——丢失下传则脚本回放至 200 步、事件数暴涨
+      1,
+      'maxSteps:1 必须透传到内层 Reactor：恰 1 步(1 帧行出生 tool-call)',
     );
   } finally {
     fs.rmSync(tmp1, { recursive: true, force: true });
@@ -189,9 +190,9 @@ test('createRuntime：maxSteps 钉死下传——显式 1 步恰 1 次工具事�
     await rt.runTask('一直调工具');
     assert.equal(
       events2.filter((e) => e.type === 'tool-call').length,
-      // P11 三帧:400 步 × 每步 2 帧(pending+running)
-      800,
-      'maxSteps 缺省时应交给 Reactor 的 400 步（三帧协议 800 帧 tool-call；长任务终止参数线放宽 200→400；旧实现直连并硬填 12）',
+      // 行出生帧协议:400 步 × 每步 1 帧(执行起点 running)
+      400,
+      'maxSteps 缺省时应交给 Reactor 的 400 步(400 帧行出生 tool-call；长任务终止参数线放宽 200→400；旧实现直连并硬填 12)',
     );
   } finally {
     fs.rmSync(tmp2, { recursive: true, force: true });

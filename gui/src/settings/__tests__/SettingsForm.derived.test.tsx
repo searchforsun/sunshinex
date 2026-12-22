@@ -8,7 +8,7 @@ import { applyDeveloperMode } from '../../developer-mode';
 const keyRow = (key: string, over: Partial<SettingsKeyRow> = {}): SettingsKeyRow => ({ key, value: null, source: 'global', envOverride: false, ...over });
 const viewOf = (keys: SettingsKeyRow[]): SettingsView => ({
   keys,
-  permissions: { merged: { deny: [], allow: [], additionalDirs: [] }, project: { deny: [], allow: [], additionalDirs: [] }, global: { deny: [], allow: [], additionalDirs: [] } },
+  permissions: { merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] } },
   providers: { choices: [], apiKeyPresent: {}, warnings: [] },
 });
 const connOf = (view: SettingsView): SettingsFormConn => ({

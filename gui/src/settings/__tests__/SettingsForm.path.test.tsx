@@ -10,7 +10,7 @@ import type { SettingsKeyRow, SettingsView } from '../../connection';
 const keyRow = (key: string, value: string | null = null): SettingsKeyRow => ({ key, value, source: 'global', envOverride: false });
 const view: SettingsView = {
   keys: [keyRow('projectsDir', 'D:/old'), keyRow('globalAgents'), keyRow('shell')],
-  permissions: { merged: { deny: [], allow: [], additionalDirs: [] }, project: { deny: [], allow: [], additionalDirs: [] }, global: { deny: [], allow: [], additionalDirs: [] } },
+  permissions: { merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] } },
   providers: { choices: [], apiKeyPresent: {}, warnings: [] },
 };
 const connOf = (extra: Partial<SettingsFormConn> = {}): { conn: SettingsFormConn; put: ReturnType<typeof vi.fn> } => {

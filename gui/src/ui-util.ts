@@ -456,6 +456,13 @@ export function applyFilePick(
   return base;
 }
 
+/** daemon 提交面 busy 冲突判别（connection 裸抛格式单点 `<path> -> 409`）：上一 run 刚结束的
+ *  收束尾窗里 GUI 已视 idle 而 daemon 仍 busy,submit 撞 409——临界窗不倒错误条,转队列语义
+ *  (steer)承接的判据单点,submitText 与队列「立即发送」两路共用 */
+export function isSubmitBusy(err: unknown): boolean {
+  return err instanceof Error && err.message.endsWith('-> 409');
+}
+
 /** 跳转定位行级蓝亮(推翻「跳转定位不加闪光」旧裁定):
  *  跨页签跳转落点打 `.jump-hl` **整体蓝底**(非描边)3 秒——确认点击已生效+对应关系;
  *  ①点击被亮的行立即熄灭 ②重复点击触发点重新计时 ③**同一面板内同时只亮一行**

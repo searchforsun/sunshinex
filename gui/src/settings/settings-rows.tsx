@@ -7,7 +7,7 @@ import { applyTheme, currentTheme, readThemePref, watchSystemTheme, watchThemeCh
 import type { ThemePref } from '../theme';
 import { applyZoom, readZoomPref } from '../ui-zoom';
 import type { UiZoom } from '../ui-zoom';
-import { applyFontPreset, FONT_PRESET_CHOICES, presetVars, readFontPreset } from '../font-preset';
+import { applyFontPreset, DEFAULT_BODY_WEIGHT, DEFAULT_UI_FAMILY, FONT_PRESET_CHOICES, presetVars, readFontPreset } from '../font-preset';
 import type { FontPreset } from '../font-preset';
 import { palettesFor, readPalettePref, setPalettePref } from '../palette';
 import { applyCodeFontSize, applyUiFontSize, CODE_FONT_CHOICES, readCodeFontSize, readUiFontSize, UI_FONT_CHOICES } from '../font-size';
@@ -29,9 +29,10 @@ import type { Palette } from '../palette';
 /** 卡片选中勾(配色/字体预设卡名行最右):与下拉选项勾同一符号与 accent 色(.sx-dd-opt-check),全项目选中态一致 */
 const SELECTED_CHECK = <span className="sx-dd-opt-check sx-card-check" aria-hidden="true">✓</span>;
 
-/** 字体预设行:四预设卡片,每卡内嵌迷你实时预览(正文行/工具行/代码行
- *  按该预设的字号行高内联渲染),点击即全局生效并持久化(theme/ui-zoom 同通路)。GUI 本地偏好,
- *  非 settings 键。名单单源在 font-preset.ts FONT_PRESET_CHOICES(D55② 收敛,加预设只改彼处) */
+/** 字体预设行:四预设卡片,每卡内嵌迷你字格样本(正文两行样张+工具/代码行;字族/字重/行高
+ *  随预设内联,槽高包络钉死四卡横向严格成行——样式钉值见 app.css 字格样本注释),点击即全局
+ *  生效并持久化(theme/ui-zoom 同通路)。GUI 本地偏好,非 settings 键。名单单源在 font-preset.ts
+ *  FONT_PRESET_CHOICES(D55② 收敛,加预设只改彼处) */
 
 function FontRow(): JSX.Element {
   const [pref, setPref] = useState<FontPreset>(readFontPreset);
@@ -62,28 +63,22 @@ function FontRow(): JSX.Element {
                 {t(p.l.en, p.l.zh)}
                 {pref === p.v && SELECTED_CHECK}
               </span>
-              <span
-                className="sx-font-pv"
-                style={{ lineHeight: v['--f-body-lh'] ?? '1.6', fontSize: v['--f-base-size'], fontFamily: v['--font-ui'] }}
-              >
-                {t('Body text reads here. 正文预览。', 'Body text reads here. 正文预览。')}
+              <span className="sx-font-pv">
+                <span
+                  className="sx-font-pv-body"
+                  style={{
+                    fontFamily: v['--font-ui'] ?? DEFAULT_UI_FAMILY,
+                    fontWeight: v['--fw-body'] ?? DEFAULT_BODY_WEIGHT,
+                    lineHeight: v['--f-body-lh'] ?? '1.6',
+                  }}
+                >
+                  {t('Body text reads here.', 'Body text reads here.')}
+                  <br />
+                  {t('正文预览。', '正文预览。')}
+                </span>
               </span>
-              <span className="sx-font-pv-tool" style={{ fontSize: v['--f-tool'] ?? '14px', lineHeight: v['--f-tool-lh'] ?? 'normal' }}>
-                <span style={v['--font-mono'] !== undefined ? { fontFamily: v['--font-mono'] } : undefined}>run pnpm test --filter gui</span>
-              </span>
-              <span
-                className="sx-font-pv-code"
-                style={{
-                  fontSize: 'var(--f-code)',
-                  // 预览=md 代码块真实口径(对齐:行距 1.5/内距 0.6em 1em 为钉值,
-                  // 不随预设 --f-code-lh/pad 变——那两键现只服务 diff 面与 raw 编辑器)
-                  lineHeight: 1.5,
-                  padding: '0.6em 1em',
-                  fontFamily: v['--font-mono'],
-                }}
-              >
-                {'const x = 1;'}
-              </span>
+              <span className="sx-font-pv-tool">run pnpm test --filter gui</span>
+              <span className="sx-font-pv-code">{'const x = 1;'}</span>
             </button>
           );
         })}

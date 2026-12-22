@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Connection } from '../../connection';
 import type { ChatState } from '../../chat-reducer';
 import { appendUserMessage, applyChatEvent, removeLastUserMessage } from '../../chat-reducer';
+import { isSubmitBusy } from '../../ui-util';
 
 /** 队列面 hook（D32 批B 拆分自 Chat.tsx）：steering 排队 chips 的状态与动作——refreshQueued 快照
  *  回显、pauseAndSend「暂停当前轮并立即发送」、排队条目的本地增删与折叠。会话流可见化（setChat）
@@ -103,8 +104,15 @@ export function useQueue(
         // 气泡不抢在压缩提示前面;非压缩路径气泡已在座(点击时乐观回显),不再重复落
         if (res?.compacting === true) setChat((c) => removeLastUserMessage(c, q.text));
       } catch (err: unknown) {
-        // 提交失败必须可见(409=上一 run 未及退出/网络失败)——静默即「暂停并发送」的消息无声丢失;
-        // 乐观气泡保留(消息意图已在,错误条补失败事实)
+        // 临界窗 busy 409(同 submitText:收束尾窗撞 busy,2026-12-22 用户裁定「不报,走队列」)：
+        // 撤回乐观气泡+steer 转队列承接(轮收束 daemon 自动发出),队列 chips 即时归位;
+        // 其余失败(网络断等)必须可见——静默即「暂停并发送」的消息无声丢失,乐观气泡保留+错误条
+        if (isSubmitBusy(err)) {
+          setChat((c) => removeLastUserMessage(c, q.text));
+          await conn.sessionSteer(sessionId, q.text, q.images).catch(() => {});
+          refreshQueued();
+          return;
+        }
         setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
       }
     },

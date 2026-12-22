@@ -10,6 +10,8 @@ import { resolve } from 'node:path';
  * ② 折叠段收合侧 opacity 过渡延迟一个高度时长——收合中盒子还占高,透明先走=该区域
  *    提前变背景色(运行收尾段折叠时正文上方一瞬空白)。
  * jsdom 无布局无动画,行为面不可断言;此处锁选择器形态(规则↔锚点对照见 AGENTS.md §15)。
+ * 决策背景:RO 热路径禁动画探测(getAnimations 子树遍历+样式冲刷,真实长会话每次布局变更
+ * 全树扫一遍=整应用冻结,实机报障回退);run 收束白屏走 data-instant 瞬时收合根治,不靠探测。
  */
 const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8'); // vitest root=gui 工作区根
 

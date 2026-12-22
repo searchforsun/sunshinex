@@ -1,3 +1,21 @@
+/* ===== 内置字族(2026-12-22 用户裁定「默认对标 Codex」):Codex/ChatGPT 品牌字体=Söhne/Söhne Mono
+   (Klim 商业许可),取自由实现的同气质替代——Inter(界面拉丁)+JetBrains Mono(代码等宽),均 SIL OFL,
+   latin 子集可变字重(fontsource 分发,合成 88KB),CJK 字形两族皆缺省 → per-glyph 回落雅黑/苹方,
+   跨平台观感确定性不再依赖机器装机。文件 gui/src/assets/fonts/,vite 指纹打包。 */
+@font-face {
+  font-family: 'Inter';
+  src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('./assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 /* ===== G9 Codex 1:1 双主题令牌(spec docs/superpowers/specs/2026-10-08-codex-desktop-1to1-design.md §1.2;
    值源 audit §2;html[data-theme] 切换,缺省暗色,light 整块覆盖;派生 token(--fg-secondary 等)
    经 color-mix(var(--fg)…) 随主题自动) ===== */:root {
@@ -81,10 +99,11 @@
   --syntax-variable: #b897f4;
   --syntax-attr: #f9dc78;
   --syntax-name: #63a8f8;
-  /* 字体(--font-mono generic 前插雅黑:等宽栈全拉丁,CJK 曾落浏览器缺省宋体=「字体逃逸」,
-     2026-10-31 用户裁定与 font-preset.ts 预设栈同补中文回退) */
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', menlo, consolas, 'Liberation Mono', 'Microsoft YaHei', monospace;
+  /* 字体(内置字族打头——@font-face 见文件头注;generic 前插雅黑:等宽栈全拉丁,CJK 曾落浏览器
+     缺省宋体=「字体逃逸」,2026-10-31 用户裁定补中文回退;2026-12-22 用户裁定收敛全 GUI 一套
+     等宽栈——预设只经 --font-ui 换脸,等宽栈单源在本处,computed 消费面经 codeFontFamily 读取) */
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', menlo, consolas, 'Microsoft YaHei', monospace;
   /* 字号(2026-11-07 用户裁定外观两项,font-size.ts 落内联覆写):界面字号=--f-base-size(缺省 14,
      对标 Codex)+--fz(=界面字号/14,全部固定 px 文字尺寸统一写作 calc(Npx * var(--fz)),只缩文字
      不动图标/布局);代码字号=--f-code(缺省 12;代码块/文件预览/差异视图/终端) */
@@ -124,7 +143,7 @@
 * { box-sizing: border-box; }html, body, #root { height: 100%; margin: 0; }body {
   background: var(--surface-under);
   color: var(--fg);
-  font: var(--f-base-size, 14px)/var(--f-base-lh, 1.6) var(--font-ui); /* 字体预设全局管线:基础排版走根令牌(font-preset.ts),全 UI 字号行高自此派生 */
+  font: var(--fw-body, 400) var(--f-base-size, 14px)/var(--f-base-lh, 1.6) var(--font-ui); /* 字体预设全局管线:基础排版走根令牌(font-preset.ts),全 UI 字号行高自此派生;--fw-body 仅 serif 预设落 500(思源宋体 VF Medium 防小字号细线) */
 }button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
 /* 字体预设管线:原生 <select> 走 UA 控件字不随预设,显式继承(agents 表 scope 下拉等) */
 select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer-events: none; }:focus-visible { outline: 2px solid color-mix(in srgb, var(--fg) 55%, transparent); outline-offset: 1px; }
@@ -314,7 +333,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .sx-rc .sx-rc-body .sx-team-detail pre { margin: 0; padding: 8px 10px; width: 100%; box-sizing: border-box; background: var(--surface-code); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); color: var(--fg); font: calc(14px * var(--fz))/1.7 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
 .sx-card-actions button, .sx-add-button { padding: 2px 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.sx-card-actions button:hover:not(:disabled), .sx-add-button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.sx-add-button { align-self: flex-start; }.sx-card-form { background: var(--surface-elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }.sx-card-form h3 { margin: 0; font-size: calc(14px * var(--fz)); }.sx-card-form label { display: flex; flex-direction: column; gap: 2px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }.sx-card-form input, .sx-card-form select, .sx-card-form textarea { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-ui); }.sx-check-row { flex-direction: row !important; align-items: center; gap: 6px !important; }
 
-/* 技能+权限:三源组标 + 权限三列 */.sx-skills-group { display: flex; flex-direction: column; gap: 4px; }.sx-skills-src { align-self: flex-start; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 6px; }.sx-skills-src-project { color: var(--accent); border-color: var(--accent); }.sx-skills-src-user { color: var(--fg-secondary); }.sx-skills-src-learned { color: var(--warn); border-color: var(--warn); }.sx-skill-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.sx-skill-row { display: flex; gap: 8px; align-items: baseline; }.sx-skill-id { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg); }.sx-skill-desc { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-perms-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }.sx-perm-col { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; }.sx-perm-level { display: inline-block; font-size: calc(14px * var(--fz)); border-radius: var(--radius-sm); padding: 0 6px; margin-bottom: 6px; border: 1px solid var(--border); color: var(--fg-secondary); }.sx-perm-level-merged { color: var(--accent); border-color: var(--accent); }.sx-perm-level-project { color: var(--accent); border-color: var(--accent); }.sx-perm-level-global { color: var(--fg-secondary); }.sx-perm-rows { margin: 0; font-size: calc(14px * var(--fz)); }.sx-perm-rows dt { color: var(--fg-secondary); margin-top: 4px; }.sx-perm-rows dd { margin: 0; font-family: var(--font-mono); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.sx-perm-deny { color: var(--err); }.sx-perm-allow { color: var(--ok); }.sx-perm-empty { color: var(--fg-secondary); opacity: 0.6; font-style: italic; }.sx-perms-note { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+/* 技能+权限:三源组标 + 权限三列 */.sx-skills-group { display: flex; flex-direction: column; gap: 4px; }.sx-skills-src { align-self: flex-start; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 6px; }.sx-skills-src-project { color: var(--accent); border-color: var(--accent); }.sx-skills-src-user { color: var(--fg-secondary); }.sx-skills-src-learned { color: var(--warn); border-color: var(--warn); }.sx-skill-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.sx-skill-row { display: flex; gap: 8px; align-items: baseline; }.sx-skill-id { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg); }.sx-skill-desc { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-perms-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }.sx-perm-col { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; }.sx-perm-level { display: inline-block; font-size: calc(14px * var(--fz)); border-radius: var(--radius-sm); padding: 0 6px; margin-bottom: 6px; border: 1px solid var(--border); color: var(--fg-secondary); }.sx-perm-level-merged { color: var(--accent); border-color: var(--accent); }.sx-perm-level-project { color: var(--accent); border-color: var(--accent); }.sx-perm-level-global { color: var(--fg-secondary); }.sx-perm-rows { margin: 0; font-size: calc(14px * var(--fz)); }.sx-perm-rows dt { color: var(--fg-secondary); margin-top: 4px; }.sx-perm-rows dd { margin: 0; font-family: var(--font-mono); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.sx-perm-deny { color: var(--err); }.sx-perm-allow { color: var(--ok); }.sx-perm-empty { color: var(--fg-secondary); opacity: 0.6; font-style: italic; }.sx-perms-note { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-perms-scope > .sx-dd-fixed { width: 100%; }
 /* T25 权限结构化增删:merged 只读汇总逐值一行 + 可写列 chips(沿 .sx-chip/.sx-agent-chips 令牌)+ 增删行 */
 .sx-perm-merged-row { display: block; }
 .sx-perm-chips { margin-top: 2px; }
@@ -3466,18 +3485,22 @@ input.sx-setting-input { width: 100%; }
 .entry-thinking .thinking-summary, .entry-thinking .thinking-detail { line-height: var(--f-think-lh, 1.55); }
 /* 预设卡(设置行内 2×2 网格;迷你预览=该预设变量直映内联,选中=灰描边+soft 底,单色系) */
 .sx-font-ctl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sx-font-preset-card { display: flex; flex-direction: column; gap: 9px; text-align: left; padding: 14px 16px; min-height: 158px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; }
+.sx-font-preset-card { display: flex; flex-direction: column; gap: 9px; text-align: left; padding: 14px 16px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; }
 .sx-font-preset-card:hover:not(.active) { border-color: var(--border-strong); }
 .sx-font-preset-card.active { border-color: var(--border-strong); background: var(--surface-soft); }
 .sx-font-preset-name { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); } /* 名行与配色卡同形:名左、选中勾最右 */
-.sx-font-pv { font-size: calc(14px * var(--fz)); color: var(--fg-secondary); padding: 2px 0; }
-.sx-font-pv-tool { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-xs); padding: 3px 8px; align-self: flex-start; }
-.sx-font-pv-code { font-family: var(--font-mono); color: var(--fg-secondary); background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 5px 8px; align-self: stretch; }
+/* 预设卡预览=字格样本(2026-12-22 用户裁定「整齐感」+「区分度」):三行槽高钉死取包络,
+   正文样张两行(拉丁/CJK 各一行)+预设真实行高/字族/字重内联——字族与行距差异在卡内可见
+   (终端密/衬线韵/宽松疏),槽高对齐使四卡横向严格成行;工具/代码行=root 单源等宽栈四卡同族同宽 */
+.sx-font-pv { height: 54px; display: flex; align-items: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); padding: 2px 0; }
+.sx-font-pv-body { display: block; max-width: 100%; }
+.sx-font-pv-tool { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); line-height: 1.55; color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-xs); padding: 3px 8px; align-self: flex-start; }
+.sx-font-pv-code { font-family: var(--font-mono); font-size: var(--f-code, 12px); line-height: 1.55; color: var(--fg-secondary); background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 6px 8px; align-self: stretch; }
 /* 2026-10-26 用户裁定:预设卡单行横排(4 列等宽铺满行宽),预览文本单行省略不折行 */
 .sx-font-row.sx-setting-row { flex-direction: column; gap: 8px; }
 .sx-font-ctl { width: 100%; max-width: none; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); } /* 2026-10-30 用户裁定:预设卡自动布局——容器宽两列、窄单列(auto-fit 随宽自适应,4 列强排曾致预览文字挤压截断) */
 .sx-font-preset-card { min-width: 0; }
-.sx-font-pv, .sx-font-pv-tool, .sx-font-pv-code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-font-pv-body, .sx-font-pv-tool, .sx-font-pv-code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sx-font-pv-tool { max-width: 100%; min-width: 0; } /* fit-content 最小宽=整句 nowrap 文本,盒子撑出卡片致省略号不可见——钳回容器宽 */
 /* 配色主题行(2026-11-07 用户裁定「亮暗各四套,剪影一行四张」):卡片语言与字体预设卡同族——
    撤框靠面底区分(2026-11-07 用户裁定「边框高亮有毛刺,特殊背景色区分」同 3426 撤框轮三档

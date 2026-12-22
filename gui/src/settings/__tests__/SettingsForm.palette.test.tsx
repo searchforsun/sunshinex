@@ -13,9 +13,9 @@ import { applyTheme } from '../../theme';
 const view: SettingsView = {
   keys: [{ key: 'language', value: null, source: 'global', envOverride: false }],
   permissions: {
-    merged: { deny: [], allow: [], additionalDirs: [] },
-    project: { deny: [], allow: [], additionalDirs: [] },
-    global: { deny: [], allow: [], additionalDirs: [] },
+    merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+    project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+    global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
   },
   providers: { choices: [], apiKeyPresent: {}, warnings: [] },
 };

@@ -79,9 +79,9 @@ describe('swr-cache', () => {
       ],
       providers: { choices: [], apiKeyPresent: {}, warnings: [] },
       permissions: {
-        merged: { deny: [], allow: [], additionalDirs: [] },
-        project: { deny: [], allow: [], additionalDirs: [] },
-        global: { deny: [], allow: [], additionalDirs: [] },
+        merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+        project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+        global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
       },
       warnings: [],
     };

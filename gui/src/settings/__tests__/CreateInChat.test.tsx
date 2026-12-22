@@ -21,9 +21,9 @@ import type { SettingsView } from '../../connection-types';
 const settingsView = (): SettingsView => ({
   keys: [],
   permissions: {
-    merged: { deny: [], allow: [], additionalDirs: [] },
-    project: { deny: [], allow: [], additionalDirs: [] },
-    global: { deny: [], allow: [], additionalDirs: [] },
+    merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+    project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+    global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
   },
   providers: { choices: [], apiKeyPresent: {}, warnings: [] },
 });

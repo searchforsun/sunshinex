@@ -35,13 +35,12 @@ describe('界面字号/代码字号(2026-11-07 外观两项)', () => {
     expect(root.getPropertyValue('--f-base-size')).toBe('15px');
   });
 
-  it('mono 预设复用 ChatGPT 默认排版：系统无衬线界面 + 系统等宽代码/终端', () => {
+  it('mono 预设=终端等宽脸(2026-12-22 裁定):全界面等宽 + 紧凑行距段距;等宽面不归预设(--font-mono :root 单源)', () => {
     const v = presetVars('mono');
-    expect(v['--font-ui']).toContain('ui-sans-serif');
-    expect(v['--font-ui']).toContain('Segoe UI');
-    expect(v['--font-ui']).not.toContain('Cascadia Mono');
-    expect(v['--font-mono']).toContain('ui-monospace');
-    expect(v['--font-mono']).not.toContain('Cascadia Mono');
-    expect(v['--f-body-lh']).toBe('1.75');
+    expect(v['--font-ui']).toContain('JetBrains Mono');
+    expect(v['--font-ui']).toContain('monospace');
+    expect(v['--font-mono']).toBeUndefined();
+    expect(v['--f-body-lh']).toBe('1.6');
+    expect(v['--f-para-gap']).toBe('12px');
   });
 });

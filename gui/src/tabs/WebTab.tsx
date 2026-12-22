@@ -93,7 +93,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
     if (!builtin || bridge === undefined) return;
     return bridge((id) => {
       try {
-        if (wvRef.current?.getWebContentsId() === id) onActivateRef.current?.();
+        if (wvRef.current?.getWebContentsId?.() === id) onActivateRef.current?.();
       } catch { /* 未 attach */ }
     });
   }, [builtin]);
@@ -102,7 +102,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
     if (!builtin || bridge === undefined) return;
     return bridge((id) => {
       try {
-        if (wvRef.current?.getWebContentsId() === id) onCloseRef.current?.();
+        if (wvRef.current?.getWebContentsId?.() === id) onCloseRef.current?.();
       } catch { /* webview 未 attach:getWebContentsId 抛错,非本页签 */ }
     });
   }, [builtin]);
@@ -329,7 +329,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
       setWvTarget((prev) => (prev === null ? url : prev));
       setInput(url);
       setWvUrl(url); // 即时回显(did-navigate 事件后由 getURL 权威覆盖;外开钮即刻可用)
-      if (wvTarget !== null) wvRef.current?.loadURL(url);
+      if (wvTarget !== null) wvRef.current?.loadURL?.(url);
       onMetaRef.current(uid, { url, pageTitle: webPageName(url) });
       return;
     }
@@ -343,15 +343,15 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
   };
 
   const back = (): void => {
-    if (builtin) { wvRef.current?.goBack(); return; }
+    if (builtin) { wvRef.current?.goBack?.(); return; }
     setNav((n) => (n.index > 0 ? { ...n, index: n.index - 1 } : n));
   };
   const forward = (): void => {
-    if (builtin) { wvRef.current?.goForward(); return; }
+    if (builtin) { wvRef.current?.goForward?.(); return; }
     setNav((n) => (n.index < n.urls.length - 1 ? { ...n, index: n.index + 1 } : n));
   };
   const reload = (): void => {
-    if (builtin) { wvRef.current?.reload(); return; }
+    if (builtin) { wvRef.current?.reload?.(); return; }
     setNonce((v) => v + 1);
   };
   // window.open 在 Electron 里只开自家子窗,不是系统默认浏览器——

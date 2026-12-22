@@ -625,9 +625,9 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
         { key: 'apiKey', value: 'sk-env', source: 'env', envOverride: true },
       ],
       permissions: {
-        merged: { deny: ['Bash(rm:*)'], allow: ['Read'], additionalDirs: ['/tmp'] },
-        project: { deny: [], allow: ['Read'], additionalDirs: [] },
-        global: { deny: ['Bash(rm:*)'], allow: [], additionalDirs: ['/tmp'] },
+        merged: { deny: ['Bash(rm:*)'], allow: ['Read'], additionalDirs: ['/tmp'], additionalHosts: [] },
+        project: { deny: [], allow: ['Read'], additionalDirs: [], additionalHosts: [] },
+        global: { deny: ['Bash(rm:*)'], allow: [], additionalDirs: ['/tmp'], additionalHosts: [] },
       },
       providers: {
         choices: [

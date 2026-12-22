@@ -208,7 +208,7 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
   "readFence": "off",                                // 开启后信任域外读取也需审批（acceptEdits 档）/ 拒绝（其余档）
   "sandbox": "on",                                   // Linux 下 exec 经 Landlock 内核围栏；off 一键关
   "isolation": "",                                   // 隔离口径声明 landlock|seatbelt|container|host；留空自动探测（selfcheck 上屏）
-  // "networkPolicy": "on",                           // exec 网络出站策略总闸：on = 启用（子进程出站经本地过滤代理，按 loopback + 缺省注册表 + 上方 permissions.additionalHosts 白名单放行，未列目的地拒绝并提示扩名单）；留空/其余值 = off（opt-in 缺省关，行为零变化）
+  // "networkPolicy": "on",                           // exec 网络出站策略总闸。on 启用：子进程出站经本地过滤代理，按回环地址、缺省注册表和上方 permissions.additionalHosts 白名单放行，未列目的地一律拒绝并提示扩充名单。留空或其余值即为 off，opt-in 缺省关，行为零变化
 
   // ── 插件 ──────────────────────────────────────────────
   "plugins": {                                       // 插件启用态与配置（见 6.4）；两级 per-id 项目遮蔽全局（同 id 记录整面替换，config 不深并）

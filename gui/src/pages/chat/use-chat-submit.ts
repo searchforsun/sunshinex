@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import { applyChatEvent, appendUserMessage } from '../../chat-reducer';
+import { isSubmitBusy } from '../../ui-util';
 import { expandFileRefs, expandRefContents } from './mention';
 import { expandEntityRefs, type EntityRef } from '../../components/entity-ref';
 import { expandRefNames, type RefEntries } from '../../ref-palette';
@@ -135,6 +136,19 @@ const submitText = useCallback(
             refreshQueued();
           },
           (err: unknown) => {
+            // 临界窗收口(2026-12-22 用户裁定「上一个会话刚结束就发新消息撞 409,不报」)：
+            // GUI 已视 idle 而 daemon 仍在收束尾窗,busy 409 不倒错误条——转队列语义承接
+            // (steer 入队,轮收束 daemon 自动发出,user 回显帧落气泡;运行中入队不本地回显既有裁定)。
+            // steer 也失败(连接断/daemon 不可达)才回显+原样上抛,错误条照旧可见
+            if (isSubmitBusy(err)) {
+              return conn.sessionSteer(sessionId, trimmed, imgs).then(
+                () => refreshQueued(),
+                () => {
+                  optimisticEcho();
+                  throw err;
+                },
+              );
+            }
             optimisticEcho();
             throw err;
           },

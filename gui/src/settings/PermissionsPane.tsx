@@ -183,7 +183,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
     <section className="sx-settings-form sx-settings-body" aria-label={`settings pane ${title}`}>
       <h2>{title}</h2>
       {scopeConn !== undefined && (
-        <div>
+        <div className="sx-perms-scope">
           <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />
         </div>
       )}
@@ -270,7 +270,18 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                       type="button"
                                       aria-label={t(`browse ${list} (${level})`, `浏览 ${list} (${level})`)}
                                       disabled={saving}
-                                      onClick={() => setDirPickFor(level)}
+                                      onClick={() => {
+                                        // 桌面壳桥在座走系统目录对话框(镜像 SettingsForm path 行先探形态),浏览器态回落 DirPicker 本机浏览
+                                        const shell = window.sunshinex;
+                                        if (typeof shell?.pickFolder === 'function') {
+                                          const cur = draft[dk] ?? '';
+                                          void shell.pickFolder(cur !== '' ? cur : undefined).then((p) => {
+                                            if (p !== null && p !== '') setDraft((d) => ({ ...d, [dk]: p }));
+                                          });
+                                          return;
+                                        }
+                                        setDirPickFor(level);
+                                      }}
                                     >
                                       {t('Browse…', '浏览…')}
                                     </button>

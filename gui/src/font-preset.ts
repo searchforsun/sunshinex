@@ -1,13 +1,21 @@
 /**
- * 字体预设(全局管线版):四预设风格发散——default 紧凑(系统黑体,出厂)/
- * serif 衬线阅读(宋体·Georgia)/mono 终端等宽(系统无衬线界面+系统等宽代码/终端，ChatGPT 默认观感)/
- * roomy 宽松(黑体+现代等宽+大行距)。
+ * 字体预设(全局管线版):四预设各持一个可见差异轴(2026-12-22 用户裁定「默认对标 Codex,
+ * 其他三个各有特点」)——
+ * default 出厂=Codex 对标:内置 Inter+JetBrains Mono(app.css @font-face,SIL OFL latin 子集,
+ *   Söhne/Söhne Mono 的自由实现),中英文观感跨机器确定;
+ * serif 衬线阅读:Georgia 拉丁+思源宋体,--fw-body 500 加重(宋体横画极细,14px Regular=
+ *   细线廉价感;Georgia 无 Medium 面回落 400 不受累),1.8 行距阅读韵律;
+ * mono 终端等宽:全界面等宽(--font-ui=等宽栈,终端脸)+紧凑行距/段距;
+ * roomy 宽松:root 黑体脸+大行距(1.8/1.85)与疏段距(22px)。
  *
  * 全局管线:预设落根内联字族与排版令牌——--font-ui(界面字族,全 GUI 无衬线位消费)/
- * --font-mono(等宽字族)/--f-base-lh(body 基础行高);字号不归预设(
- * 界面字号/代码字号为外观独立两项,font-size.ts 独占 --f-base-size/--fz/--f-code);
+ * --f-base-lh(body 基础行高)/--fw-body(body 基础字重,仅 serif 落);
+ * 字号不归预设(界面字号/代码字号为外观独立两项,font-size.ts 独占 --f-base-size/--fz/--f-code);
  * 聊天正文的段距/工具/代码尺寸等既有 --f-* 细部令牌随预设同落。default 清空全部内联,
  * 样式表缺省值接管=零漂移。
+ *
+ * 等宽面(--font-mono)不随预设::root 一套(app.css 单源),代码/终端观感全预设一致;
+ * mono 预设的「终端脸」走 --font-ui=等宽栈同值(与 :root --font-mono 人工同源,勿单改一侧)。
  *
  * 覆盖面(「除浏览器外网页外全跟随」):聊天正文/思考/工具行、代码块卡、
  * 工具内 md/exec 命令、自绘 diff 行、文件 md 预览、Monaco 源码/DiffEditor、xterm 终端、
@@ -22,20 +30,24 @@ import { notifyUiPref } from './ui-pref-sync';
 
 const KEY = 'sunshinex.font-preset';
 
-const SANS = `-apple-system, ui-sans-serif, system-ui, 'Segoe UI', 'Microsoft YaHei', sans-serif`;
-const SERIF = `Georgia, 'Times New Roman', 'Source Han Serif SC', 'Noto Serif SC', 'SimSun', serif`;
-// mono 栈补 CJK 回退(「选择图片字体是全局漏网之鱼」):等宽栈全为拉丁字族,
-// 中文字符落到浏览器缺省(Windows=宋体衬线)即「字体逃逸」——generic 前插雅黑,CJK 走黑体、拉丁仍等宽
-const MODERN_MONO = `'Cascadia Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', consolas, 'Microsoft YaHei', monospace`;
-const SYSTEM_MONO = `ui-monospace, SFMono-Regular, 'SF Mono', menlo, consolas, 'Liberation Mono', 'Microsoft YaHei', monospace`;
+// 全界面等宽栈(mono 预设的「终端脸」):与 app.css :root --font-mono 同值人工同源,勿单改一侧
+const MONO = `'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', menlo, consolas, 'Microsoft YaHei', monospace`;
+/** root 缺省界面字族/字重(app.css :root --font-ui 同值,人工同源):预设卡字格样本回落用——
+ *  卡片是「该预设的标本」,样本值不得吃全局继承(激活非 default 预设时 body 已换族/换重,
+ *  default 卡不显式钉值就会跟着变=标本污染,gui-verify font-preset 驱动器有断言) */
+export const DEFAULT_UI_FAMILY = `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif`;
+export const DEFAULT_BODY_WEIGHT = '400';
+// 衬线栈:CJK 衬线(思源系三个注册名,覆盖 Win/macOS/Linux 装机形态)列在 SimSun 前——
+// generic serif 在 zh Chromium 的兜底=宋体族,必须显式压住;SimSun 殿后兜底不可删
+const SERIF = `Georgia, 'Times New Roman', 'Source Han Serif SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'SimSun', serif`;
 
 /** 预设→CSS 变量表(根内联;未列出的变量在切换时移除,回落样式表缺省)。
- *  --font-ui/--font-mono/--f-base-size/--f-base-lh=全局管线令牌;--f-*=聊天排版细部 */
+ *  --font-ui/--fw-body/--f-base-size/--f-base-lh=全局管线令牌;--f-*=聊天排版细部 */
 const PRESETS: Record<FontPreset, Record<string, string>> = {
   default: {},
   serif: {
     '--font-ui': SERIF,
-    '--font-mono': SYSTEM_MONO,
+    '--fw-body': '500',
     '--f-base-lh': '1.75',
     '--f-para-gap': '16px',
     '--f-body-lh': '1.8',
@@ -46,28 +58,25 @@ const PRESETS: Record<FontPreset, Record<string, string>> = {
     '--f-think-lh': '1.7',
   },
   mono: {
-    '--font-ui': SANS,
-    '--font-mono': SYSTEM_MONO,
-    '--f-base-lh': '1.6',
-    '--f-para-gap': '16px',
-    '--f-body-lh': '1.75',
+    '--font-ui': MONO,
+    '--f-base-lh': '1.55',
+    '--f-para-gap': '12px',
+    '--f-body-lh': '1.6',
     '--f-tool': '14px',
-    '--f-tool-lh': '1.55',
-    '--f-code-lh': '1.6',
-    '--f-code-pad': '8px 12px',
-    '--f-think-lh': '1.7',
+    '--f-tool-lh': '1.5',
+    '--f-code-lh': '1.5',
+    '--f-code-pad': '6px 8px',
+    '--f-think-lh': '1.55',
   },
   roomy: {
-    '--font-ui': SANS,
-    '--font-mono': MODERN_MONO,
-    '--f-base-lh': '1.75',
-    '--f-para-gap': '16px',
-    '--f-body-lh': '1.75',
+    '--f-base-lh': '1.8',
+    '--f-para-gap': '22px',
+    '--f-body-lh': '1.85',
     '--f-tool': '14px',
-    '--f-tool-lh': '1.55',
-    '--f-code-lh': '1.65',
+    '--f-tool-lh': '1.6',
+    '--f-code-lh': '1.7',
     '--f-code-pad': '10px 14px',
-    '--f-think-lh': '1.7',
+    '--f-think-lh': '1.8',
   },
 };
 
@@ -111,8 +120,8 @@ export function applyFontPreset(p: FontPreset): void {
   }
 }
 
-/** 终端字体规格(「终端可控也跟随预设」):family=当前生效 --font-mono
- *  (含 default 预设的 :root 缺省,computed 读取统一两源),size=--f-code 数值(px,失败 12)。
+/** 终端字体规格(「终端可控也跟随预设」):family=--font-mono
+ *  (:root 一套,预设不碰;computed 读取统一两源),size=--f-code 数值(px,失败 12)。
  *  xterm canvas 接 CSS 变量字符串不解析,须经此取实值。 */
 export function terminalFontSpec(): { family: string; size: number } {
   let family = '';
@@ -137,7 +146,7 @@ export function codeFontSize(): number {
   }
 }
 
-/** 代码等宽字族(Monaco/热更面):取当前生效 --font-mono(含 default 的 :root 缺省)。 */
+/** 代码等宽字族(Monaco/热更面):取 --font-mono(:root 一套,预设不碰)。 */
 export function codeFontFamily(): string {
   try {
     return getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim() || 'monospace';

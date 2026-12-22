@@ -47,9 +47,9 @@ const keyRow = (key: string, value: string | null): SettingsKeyRow => ({ key, va
 const viewOf = (providers: Partial<SettingsView['providers']> = {}): SettingsView => ({
   keys: [keyRow('tier', 'medium'), keyRow('reasoningEffort', null)],
   permissions: {
-    merged: { deny: [], allow: [], additionalDirs: [] },
-    project: { deny: [], allow: [], additionalDirs: [] },
-    global: { deny: [], allow: [], additionalDirs: [] } },
+    merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+    project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
+    global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] } },
   providers: {
     choices: [
       { id: 'p1/m1', provider: 'p1', model: 'm1', baseUrl: 'https://api.p1/v1' },
