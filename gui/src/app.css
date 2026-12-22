@@ -3194,10 +3194,12 @@ input.sx-setting-input { width: 100%; }
 /* ===== G14.2xx 左栏名称截断隐现(chrome 同形,同标签条):无省略号,溢出右缘渐隐(data-cut 由 ProjectMenu 量溢出打点) ===== */
 .sx-ws-name, .sx-session-row .session-summary { text-overflow: clip; }
 .sx-ws-name[data-cut], .sx-session-row .session-summary[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
-/* 悬停跑马灯(2026-12-22 用户裁定):JS 控制器(sidebar/title-marquee.ts)按溢出距离/固定速度
-   驱动内层 transform 匀速向左一圈,归位停 1s 再一圈;基础过渡负责移开时 0.18s 归位 */
+/* 悬停环形跑马灯(2026-12-22 用户裁定):JS 控制器(sidebar/title-marquee.ts)按一圈距离
+   (标题整宽+收尾字符间距)÷固定速度匀速向左走一圈后回原位停 1s 再走一圈;移开归位。
+   环形副本=data-marquee-copy 伪元素(末尾与下一标题开头留 --cut-marquee-gap 间距=2em) */
 .sx-session-row .session-summary-inner { display: block; white-space: nowrap; }
 .sx-session-row .session-summary[data-cut] .session-summary-inner { transition: transform 0.18s var(--ease-enter); transform: translateX(0); }
+.sx-session-row .session-summary-inner[data-marquee-copy]::after { content: attr(data-marquee-copy); margin-left: var(--cut-marquee-gap, 28px); }
 
 /* 2026-10-21 归档面:徽标/确认钮/侧栏归档区(两行式行+hover 动作) */
 
@@ -5170,7 +5172,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-schedule-target-pill { max-width: 280px; }
 .sx-schedule-target-pill .pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-schedule-target-mark { flex: none; }
-.sx-schedule-ws-anchor .sx-schedule-target-pop { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; width: min(340px, calc(100vw - 40px)); }
+.sx-schedule-ws-anchor .sx-schedule-target-pop { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; width: min(340px, calc(100vw - 40px)); overflow-y: auto; overscroll-behavior: contain; }
+.sx-schedule-target-pop .branch-pop-filter { position: sticky; top: 0; z-index: 1; background: var(--surface-elevated); }
 .sx-schedule-target-opt { display: flex; flex-direction: column; gap: 1px; min-width: 0; width: 100%; }
 .sx-schedule-target-opt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-schedule-target-opt-sub { color: var(--fg-tertiary); font-size: var(--sx-font); }

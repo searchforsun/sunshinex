@@ -20,6 +20,15 @@ export function clampedPopupShift(left: number, right: number, boundsLeft: numbe
   return 0;
 }
 
+/** 上开弹层默认最大高度（CSS px；与 branch-pop/tall 弹层同量级） */
+export const POPUP_MAX_HEIGHT = 320;
+
+/** 上开弹层可用高度（CSS px）：底边到应用边界顶的距离扣留白，再收进上限 */
+export function clampedPopupMaxHeight(bottom: number, boundsTop: number, maxHeight = POPUP_MAX_HEIGHT, gap = POPUP_EDGE_GAP, scale = 1): number {
+  const available = (bottom - boundsTop) / scale - gap;
+  return Math.max(0, Math.min(maxHeight, Math.floor(available)));
+}
+
 /**
  * 底部弹层(权限/上下文/模型)展开期动态收口（「不是调整覆盖关系,
  * 而是动态调整左右位置和宽度」）：

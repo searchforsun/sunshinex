@@ -1,7 +1,10 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { ComponentType } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { ScheduleJobView, ScheduleTargetKind } from '../connection';
 import { TwoPartLabel } from '../project-picker/ProjectSelect';
+import { clampedPopupMaxHeight, clampedPopupShift } from '../use-clamped-popup';
+import { zoomScale } from '../ui-zoom';
 
 /**
  * 定时任务指令落点选择件（ScheduleConfig 外提,D73 批）：落点三分类目录 + 目标行类型 +
@@ -55,8 +58,39 @@ export function TargetPickPop({
   readonly pickedId?: string;
   readonly onPick: (id: string) => void;
 }): JSX.Element {
+  const popRef = useRef<HTMLDivElement>(null);
+  /** 弹层向上展开：高度收进「锚点上方到应用边界」的可用空间并封顶（超出内部滚动），
+   *  横向越界时平移收回应用边界内（2026-12-22 用户实测「选择会话超出应用」）。 */
+  useLayoutEffect(() => {
+    const pop = popRef.current;
+    if (pop === null) return;
+    const clamp = (): void => {
+      const bound = pop.closest<HTMLElement>('.sx-main, .sx-schedules-layer');
+      const b = bound?.getBoundingClientRect();
+      const bTop = b?.top ?? 0;
+      const bLeft = b?.left ?? 0;
+      const bRight = b?.right ?? window.innerWidth;
+      const scale = zoomScale();
+      pop.style.maxHeight = '';
+      pop.style.transform = '';
+      const r = pop.getBoundingClientRect();
+      pop.style.maxHeight = `${clampedPopupMaxHeight(r.bottom, bTop, undefined, undefined, scale)}px`;
+      const after = pop.getBoundingClientRect();
+      const shift = clampedPopupShift(after.left, after.right, bLeft, bRight);
+      if (shift !== 0) pop.style.transform = `translateX(${Math.round(shift / scale)}px)`;
+    };
+    clamp();
+    window.addEventListener('resize', clamp);
+    const bound = pop.closest<HTMLElement>('.sx-main, .sx-schedules-layer');
+    const ro = bound !== null && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => clamp()) : null;
+    if (bound !== null) ro?.observe(bound);
+    return () => {
+      window.removeEventListener('resize', clamp);
+      ro?.disconnect();
+    };
+  }, []);
   return (
-    <div className="proj-pop sx-schedule-target-pop" role="menu" aria-label={ariaLabel}>
+    <div ref={popRef} className="proj-pop sx-schedule-target-pop" role="menu" aria-label={ariaLabel}>
       <div className="branch-pop-filter">
         <input
           autoFocus
