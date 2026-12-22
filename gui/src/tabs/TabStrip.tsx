@@ -186,7 +186,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   // 折叠钮退役——[|] 唯一渲染=固定窗控簇(页签条自有钮与收起迷你条
   // 双实现致切换变尺寸);本组件恒为展开态(App 仅在右栏展开时挂载)
   const stripStyle = disabled ? { opacity: 0.5 } : undefined;
-  const stripTitle = disabled ? '先从左侧选择会话' : undefined;
+  const stripTitle = disabled ? t('Select a session on the left first', '先从左侧选择会话') : undefined;
 
   return (
     <div className="sx-tabstrip" ref={rootRef} style={stripStyle} data-tip={stripTitle} data-drag-band>

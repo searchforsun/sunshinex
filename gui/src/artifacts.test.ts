@@ -14,13 +14,13 @@ describe('产物分类器与标签', () => {
     expect(isDeliverablePath('docs/a.md')).toBe(true);
     expect(isDeliverablePath('src/index.ts')).toBe(false);
   });
-  it('artifactKindLabel:file=类目·大写扩展名,url=网站,command=命令', () => {
-    expect(artifactKindLabel({ kind: 'file', path: 'docs/TECH-DEBT-LOG.md', source: 'write' })).toBe('文档 · MD');
-    expect(artifactKindLabel({ kind: 'file', path: 'shot.png', source: 'bash' })).toBe('图片 · PNG');
-    expect(artifactKindLabel({ kind: 'file', path: '数据.xlsx', source: 'bash' })).toBe('表格 · XLSX');
-    expect(artifactKindLabel({ kind: 'file', path: 'deck.pptx', source: 'write' })).toBe('演示 · PPTX');
-    expect(artifactKindLabel({ kind: 'url', url: 'http://localhost:7788', source: 'tool' })).toBe('网站');
-    expect(artifactKindLabel({ kind: 'command', command: 'python main.py', source: 'tool' })).toBe('命令');
+  it('artifactKindLabel:file=类目·大写扩展名,url=网站,command=命令(随界面语言)', () => {
+    expect(artifactKindLabel({ kind: 'file', path: 'docs/TECH-DEBT-LOG.md', source: 'write' })).toBe('Document · MD');
+    expect(artifactKindLabel({ kind: 'file', path: 'shot.png', source: 'bash' })).toBe('Image · PNG');
+    expect(artifactKindLabel({ kind: 'file', path: '数据.xlsx', source: 'bash' })).toBe('Spreadsheet · XLSX');
+    expect(artifactKindLabel({ kind: 'file', path: 'deck.pptx', source: 'write' })).toBe('Slides · PPTX');
+    expect(artifactKindLabel({ kind: 'url', url: 'http://localhost:7788', source: 'tool' })).toBe('Website');
+    expect(artifactKindLabel({ kind: 'command', command: 'python main.py', source: 'tool' })).toBe('Command');
   });
   it('artifactTitleOf:title 优先,缺省 file=基名/url=主机+路径/command=首段', () => {
     expect(artifactTitleOf({ kind: 'file', path: 'docs/a.md', source: 'write' })).toBe('a.md');

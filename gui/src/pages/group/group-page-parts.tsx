@@ -251,6 +251,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
         <button
           type="button"
           className="composer-pill composer-plus-btn"
+          data-pill-toggle="1"
           aria-label="add attachment"
           data-tip={t('Add', '添加')}
           onClick={() => { setMentionOpen(false); setSettingsPop(null); setPlusOpen((v) => !v); }}
@@ -261,6 +262,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
           <button
             type="button"
             className={`composer-pill${mode === 'full-access' ? ' mode-pill-warn' : ''}`}
+            data-pill-toggle="1"
             aria-label={t('Permission', '权限')}
             aria-expanded={settingsPop === 'mode'}
             data-tip={modeLabel}
@@ -307,6 +309,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
           <button
             type="button"
             className="composer-pill model-pill"
+            data-pill-toggle="1"
             aria-label={t('Model', '模型')}
             aria-expanded={settingsPop === 'model'}
             onClick={() => { setPlusOpen(false); setMentionOpen(false); setSettingsPop((v) => (v === 'model' ? null : 'model')); }}

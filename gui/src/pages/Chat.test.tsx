@@ -1887,8 +1887,9 @@ describe('G14.41 write 行 diffstat 保留', () => {
 describe('G14.177 顶栏动态计数按钮', () => {
   // 2026-11-17 开发者模式减法:普通态顶栏计数组整体收起,本块断言的是计数组自身语义
   // (团队开关/待办计数/收尾快照),按开发者模式装配;普通态收起由 ChatTopbar.developer-gate 专测钉住
-  beforeEach(() => applyDeveloperMode(true));
-  afterEach(() => applyDeveloperMode(false));
+  // 断言面按中文标签书写:显式钉 zh,afterEach 复位 en(不污染后续用例)
+  beforeEach(() => { setLanguage('zh'); applyDeveloperMode(true); });
+  afterEach(() => { applyDeveloperMode(false); setLanguage('en'); });
 
   it('agentTeamsOn=false → 团队任务计数钮不渲染(待办钮仍可显)', async () => {
     const onOpenTab = vi.fn();
@@ -2007,6 +2008,23 @@ describe('G14.177 顶栏动态计数按钮', () => {
     await flushed();
     expect(legacy.container.querySelector('.chat-dyn-btn')).toBeNull();
     legacy.unmount();
+  });
+
+  it('顶栏计数标签随语言(2026-12-22 i18n 排查):en 显 Todos/Sub-agents,不钉死中文', async () => {
+    setLanguage('en');
+    const seeds = [
+      { seq: 1, kind: 'tool', md: '', name: 'todo_write', input: { todos: [{ text: 'a', status: 'pending' }] }, result: { text: 'ok', ok: true } },
+    ] as never;
+    const { unmount } = render(
+      <Chat conn={connOf(seeds, 'idle')} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onOpenTab={() => {}} subagentCounts={{ running: 0, done: 2 }} />,
+    );
+    await flushed();
+    const labels = [...document.querySelectorAll('.chat-dyn-btn')].map((b) => b.textContent ?? '').join(' | ');
+    expect(labels).toContain('Todos');
+    expect(labels).toContain('Sub-agents');
+    expect(labels).not.toContain('待办');
+    expect(labels).not.toContain('子智能体');
+    unmount();
   });
 
   it('live 帧按 wire seq 幂等去重(2026-12-09 错序二轮):环形补发重放帧(同 seq)整帧弃,结构行不双应用', async () => {

@@ -342,7 +342,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       const el = e.target as HTMLElement | null;
       if (el === null) return;
       const inInputPal = el.closest('.proj-pop, .cmd-palette, .ref-palette, .sx-composer-inputwrap, .sx-group-more-wrap') !== null;
-      const onPillToggle = el.closest('[aria-label="add attachment"], [aria-label="权限"], [aria-label="模型"]') !== null;
+      const onPillToggle = el.closest('[data-pill-toggle]') !== null;
       if (inInputPal || onPillToggle) {
         // 输入框/输入类面板内:只收卡片 pill 弹层(+/权限/模型),输入类面板保持原样
         if (!onPillToggle) {

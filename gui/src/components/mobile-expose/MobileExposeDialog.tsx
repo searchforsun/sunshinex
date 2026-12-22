@@ -352,7 +352,7 @@ export function MobileExposeDialog(props: {
                       id="sx-expose-custom-token"
                       type={tokenVisible ? 'text' : 'password'}
                       value={tokenDraft}
-                      placeholder="eyJ…（整条安装命令也行）"
+                      placeholder={t('eyJ… (or paste the full install command)', 'eyJ…（整条安装命令也行）')}
                       spellCheck={false}
                       onChange={(e) => setTokenDraft(e.target.value)}
                     />

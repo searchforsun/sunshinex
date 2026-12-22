@@ -37,13 +37,13 @@ export interface DynBlock {
   state: 'running' | 'done';
 }
 
-const DYN_META: Record<DynBlockKind, { label: string; icon: typeof ListTodo; tab: 'tasks' | 'agents' | 'bgtasks' | 'plans' | 'subagents' }> = {
-  todo: { label: '待办', icon: ListTodo, tab: 'tasks' },
-  plan: { label: '计划', icon: NotebookPen, tab: 'plans' },
-  task: { label: '团队任务', icon: UsersRound, tab: 'agents' }, // 团队域=双人(Bot 归子智能体)
+const DYN_META: Record<DynBlockKind, { label: { en: string; zh: string }; icon: typeof ListTodo; tab: 'tasks' | 'agents' | 'bgtasks' | 'plans' | 'subagents' }> = {
+  todo: { label: { en: 'Todos', zh: '待办' }, icon: ListTodo, tab: 'tasks' },
+  plan: { label: { en: 'Plan', zh: '计划' }, icon: NotebookPen, tab: 'plans' },
+  task: { label: { en: 'Team tasks', zh: '团队任务' }, icon: UsersRound, tab: 'agents' }, // 团队域=双人(Bot 归子智能体)
   // 后台两枚分立(「区分后台命令/子智能体」;子智能体钮开子智能体页签)
-  bgcmd: { label: '后台命令', icon: SquareTerminal, tab: 'bgtasks' },
-  bgagent: { label: '子智能体', icon: Bot, tab: 'subagents' },
+  bgcmd: { label: { en: 'Background commands', zh: '后台命令' }, icon: SquareTerminal, tab: 'bgtasks' },
+  bgagent: { label: { en: 'Sub-agents', zh: '子智能体' }, icon: Bot, tab: 'subagents' },
 };
 
 /** 顶栏动态信息块(改版):最近两轮(中断轮额外回溯)每类「最后生效块」的终态——
@@ -70,13 +70,14 @@ function ChatDynButtons({ blocks, onOpenTab }: {
     <div className={`chat-dyn-buttons${tight ? ' tight' : ''}`} ref={wrapRef} role="group" aria-label="live counters">
       {blocks.map((b) => {
         const meta = DYN_META[b.kind];
+        const label = t(meta.label.en, meta.label.zh);
         const Prefix = meta.icon;
         return (
           <button
             key={b.kind}
             type="button"
             className={`chat-dyn-btn dyn-${b.state}`}
-            data-tip={b.state === 'running' ? `${meta.label}: ${t('Running', '运行中')}` : meta.label}
+            data-tip={b.state === 'running' ? `${label}: ${t('Running', '运行中')}` : label}
             onClick={() => onOpenTab?.(meta.tab)}
           >
             {/* 运行中=转圈替换前置图标(「不然太啰嗦」);非运行=前置图标原样 */}
@@ -86,7 +87,7 @@ function ChatDynButtons({ blocks, onOpenTab }: {
               <Prefix size={14} strokeWidth={1.75} aria-hidden="true" />
             )}
             {b.done > 0 ? `${b.done}/${b.count}` : b.count}
-            <span>{meta.label}</span>
+            <span>{label}</span>
           </button>
         );
       })}
