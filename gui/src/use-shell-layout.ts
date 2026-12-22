@@ -37,6 +37,8 @@ interface ShellLayout {
   /** 菜单浮窗(视口 <856 自动关,手动重开呈抽屉;设置页停靠例外——不转浮窗,见实现) */
   readonly menuFloating: boolean;
   readonly menuClosed: boolean;
+  /** 菜单开合同步窗(开关后 240ms 内真)：固定层让位挂同速过渡防闪动 */
+  readonly menuSyncing: boolean;
   readonly setMenuClosed: Dispatch<SetStateAction<boolean>>;
   /** 抽屉选中即收(会话/设置/新会话/目录;仅浮窗沿有效) */
   readonly closeMenuDrawer: () => void;
@@ -118,6 +120,15 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   const { menuWidth, startMenuResize } = useMenuResize(shellRef, () => sidebarOccupied, menuFloating, mainHidden);
   /** 菜单关闭态(手动点品牌收起/<856 自动关;顶栏 logo 重开) */
   const [menuClosed, setMenuClosed] = useState(false);
+  /** 菜单开合同步窗(2026-12-22 用户实测「开合菜单时右侧内容左右闪动」)：--menu-occ 是
+   *  瞬时值，让位侧(margin-left)跳变与菜单 0.22s CSS 动画两拍错位即左右闪动。开/关后
+   *  240ms 内置同步态供固定层挂同速过渡滑移；拖宽/视口变化不在窗内，零迟滞照旧 */
+  const [menuSyncing, setMenuSyncing] = useState(false);
+  useEffect(() => {
+    setMenuSyncing(true);
+    const t = window.setTimeout(() => setMenuSyncing(false), 240);
+    return () => window.clearTimeout(t);
+  }, [menuClosed]);
   const closeMenuDrawer = (): void => {
     if (menuFloating && !menuClosed) setMenuClosed(true);
   };
@@ -264,6 +275,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     sidebarFloating,
     menuFloating,
     menuClosed,
+    menuSyncing,
     setMenuClosed,
     closeMenuDrawer,
     menuRenderW,

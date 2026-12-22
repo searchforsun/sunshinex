@@ -1387,7 +1387,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 
 /* ===== G10-C5 设置页 Codex 同构(居中窄列/行式=标题+描述+右控件/分组 nav) ===== */.sx-settings-body { max-width: var(--chat-max, 720px); margin: 0 auto; width: 100%; } /* 2026-11-17 用户裁定「设置内容宽度像正文输入框一样动态调最大宽」:复用 .sx-main 的 --chat-max 阶梯限宽(同源同变量,随窗口/拖宽即时跟) */.sx-settings-group { padding: 10px 12px 2px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-settings-group-items { list-style: none; margin: 0; padding: 0; }.sx-setting-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 10px 0; }.sx-setting-row + .sx-setting-row { border-top: 1px solid var(--border-subtle); }.sx-setting-main { min-width: 0; }.sx-setting-title { display: flex; align-items: center; gap: 6px; }.sx-setting-desc { margin: 2px 0 0; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-setting-input { width: 240px; flex: none; }select.sx-setting-select { width: 240px; }
 
-/* ===== G10-C6 右栏两面板(后台任务/记忆) ===== */.insight-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 8px 4px; overflow: auto; } /* 2026-11-10 用户裁定:左右 12→4 增大使用面积,左对齐页签条图标、右对称(终端/浏览器/文件/辅助对话不入此容器) */ /* 2026-10-31 用户裁定「边距拓展」:水平 10→12px 与 todo-cards 原边距同宽 */.insight-tab > .todo-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; gap: 8px; } /* 2026-11-11 用户裁定:有边框卡片两侧各收 4px,刷新条不收 */ /* 消双层边距(insight-tab 内卡片流让 insight-tab 统一供 12px,滚动也归 tab) */.insight-tab > .taskboard-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; } /* 任务板刷新钮轮(2026-10-31):同 todo-cards 消双层边距 */.tb-board-bar { margin-bottom: -2px; }.insight-bar { display: flex; gap: 6px; flex: none; } /* 刷新点击反馈(2026-10-31 用户裁定「点击后转一下圈」):拉取在途图标自转,落定即停 */.sx-changes-act .sx-fetching { animation: sx-spin 0.9s linear infinite; }.bgtask-list, .mem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.bgtask-row, .mem-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }.bgtask-row:hover, .mem-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.bgtask-label, .mem-body { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.bgtask-status { flex: none; }.bgtask-running .bgtask-status { color: var(--fg); }.bgtask-done .bgtask-status { color: var(--ok); }.bgtask-failed .bgtask-status, .bgtask-stopped .bgtask-status { color: var(--err); }.mem-date { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-mono); font-variant-numeric: tabular-nums; } /* 2026-11-04 时标图标按 todo-card-time 配方(gap4 垂直居中) */
+/* ===== G10-C6 右栏两面板(后台任务/记忆) ===== */.insight-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 8px 4px; overflow: auto; } /* 2026-11-10 用户裁定:左右 12→4 增大使用面积,左对齐页签条图标、右对称(终端/浏览器/文件/辅助对话不入此容器) */ /* 2026-10-31 用户裁定「边距拓展」:水平 10→12px 与 todo-cards 原边距同宽 */.insight-tab > .todo-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; gap: 8px; } /* 2026-11-11 用户裁定:有边框卡片两侧各收 4px,刷新条不收 */ /* 消双层边距(insight-tab 内卡片流让 insight-tab 统一供 12px,滚动也归 tab) */.insight-tab > .taskboard-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; } /* 任务板刷新钮轮(2026-10-31):同 todo-cards 消双层边距 */.tb-board-bar { margin-bottom: -2px; }.insight-bar { display: flex; gap: 6px; flex: none; } /* 刷新点击反馈(2026-10-31 用户裁定「点击后转一下圈」):拉取在途图标自转,落定即停 */.sx-changes-act .sx-fetching { animation: sx-spin 0.9s linear infinite; }.bgtask-list, .mem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.bgtask-row, .mem-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }.bgtask-row:hover, .mem-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.bgtask-label, .mem-body { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.bgtask-status { flex: none; }.bgtask-running .bgtask-status { color: var(--fg); }.bgtask-done .bgtask-status { color: var(--ok); }.bgtask-failed .bgtask-status, .bgtask-stopped .bgtask-status { color: var(--err); }.mem-date { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); font-variant-numeric: tabular-nums; } /* 2026-11-04 时标图标按 todo-card-time 配方(gap4 垂直居中) */
 
 /* ===== G10 欢迎页项目 pill(select 叠透明层,Codex 下拉形) ===== */.welcome-project { position: relative; cursor: pointer; }.welcome-project-select {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -2389,8 +2389,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 2026-11-25「去掉和用户消息的绑定」:卡头 goal 位改为静态「当前待办」标签(原为用户气泡回链,
    userKey 定位面随裁撤退役),不用 accent 强调,与时间戳同层级 */
 .todo-card-goal { color: var(--fg-secondary); font-weight: 400; }
-/* 时间戳统一等宽(2026-11-11 用户裁定:主题即等宽,记忆日期也改 mono;dateStampMs 日期格式保留) */
-.todo-card-time { flex: none; display: inline-flex; align-items: center; gap: 3px; font: calc(14px * var(--fz)) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg-tertiary); }
+/* 右栏元信息(时间/进度/时长)跟随全局界面字族(2026-12-22 用户裁定「不要被当成代码字体」):
+   --font-ui + tabular-nums 保对齐;代码/命令/输出面仍留 --font-mono */
+.todo-card-time { flex: none; display: inline-flex; align-items: center; gap: 3px; font: calc(14px * var(--fz)) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--fg-tertiary); }
 .todo-card-time svg { flex: none; }
 .todo-card-list { padding: 4px 0 0 6px; }
 .tb-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 6px; /* 右内距同 .tb-task-main 水平 6px:队名行时标与下方任务行时标右沿对齐 */ }
@@ -2730,7 +2731,7 @@ html[data-theme='light'] .files-selbar button:hover { background: color-mix(in s
  * 结果区最大高度内部滚动(有界滚动语义同 DAG 面板)。2026-10-31 运行时长前移到图标后
  * (用户裁定「运行时间显示在开头」),与右缘创建时间分轴:时长=运行中语义,提亮一档 */
 .bg-cmd { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); }
-.bg-dur { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--fg-secondary); font: calc(14px * var(--fz)) var(--font-mono); font-variant-numeric: tabular-nums; }
+.bg-dur { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--fg-secondary); font: calc(14px * var(--fz)) var(--font-ui); font-variant-numeric: tabular-nums; }
 .bg-kind-icon { flex: none; color: var(--fg-icon); }
 /* 简洁模式段级折叠(2026-11-14 用户裁定):折叠头=交织双方形+类别动词总结(黑字同工具组头档);
    展开内层既有聚合=第二层;concise-hidden=grid 0fr 高度过渡(并入动画,向上收起观感) */
@@ -2772,7 +2773,7 @@ html[data-theme='light'] .files-selbar button:hover { background: color-mix(in s
 }
 
 /* G14.179 待办卡头进度:朴素文本(用户输入之前),不用彩色药丸 */
-.todo-card-count { flex: none; font: calc(14px * var(--fz)) var(--font-mono); color: var(--fg-tertiary); font-variant-numeric: tabular-nums; }
+.todo-card-count { flex: none; font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-tertiary); font-variant-numeric: tabular-nums; }
 
 /* ===== G14.181 用户气泡限高折叠(主对话/子智能体页共用):默认 168px,底部居中悬浮展开钮 ===== */
 .user-bubble-wrap { position: relative; max-width: 85%; margin-left: auto; min-width: 0; }.user-bubble-wrap .user-bubble { max-width: none; }
@@ -5295,11 +5296,15 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    （该伪影只见于呈现帧，CDP 截图不可见）。现层不动、菜单抬到层之上（.sx-menu z65），
    内容区让位改 .sx-schedule-page margin-left——与主区文档流同款重排，零透底 */
 .sx-schedules-layer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--surface); display: flex; flex-direction: column; }
+/* 开合同步窗：让位(margin-left)与菜单 0.22s 动画同速滑移，内容列跟坡连续不再左右闪动 */
+.sx-schedules-layer.sx-menu-syncing .sx-schedule-page { transition: margin-left 0.22s var(--ease-enter); }
 .sx-schedule-page { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; margin-left: var(--menu-occ, 0px);
   /* 2026-11-21 用户裁定：配置页文字受系统字号控制且不低于 14px；标签与侧栏菜单同字号 */
   --sx-font: max(var(--f-base-size, 14px), 14px); }
-/* 左菜单收起时的重开钮：与欢迎页同款浮动左上角（2026-11-20 用户裁定） */
-.sx-schedule-nav { position: absolute; top: 10px; left: 10px; z-index: 65; display: flex; align-items: center; }
+/* 左菜单收起时的重开钮：与欢迎页同款浮动左上角（2026-11-20 用户裁定）；
+   2026-12-22 用户实测「【|】与 −□× 没有上下对齐」：改占同一 40px 页顶带居中（旧 top:10
+   定位=钮心 26px，窗控钮心 20px，低 6px）——与 .sx-schedules-topbar/.sx-wincontrols 同带同心 */
+.sx-schedule-nav { position: absolute; top: 0; left: 10px; height: var(--toolbar-h); display: flex; align-items: center; z-index: 65; }
 /* 与 .sx-settings-topbar 同构：40px 空带只承载窗控(−□× 是全局 fixed 簇)+ 底部分割线；数据拖拽带 */
 .sx-schedules-topbar { flex: none; height: var(--toolbar-h); background: var(--surface); border-bottom: 1px solid var(--border); user-select: none; }
 .sx-schedules-scroll { flex: 1; min-height: 0; overflow-y: auto; }

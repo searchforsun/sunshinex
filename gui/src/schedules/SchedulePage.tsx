@@ -145,15 +145,17 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
     const h = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(h);
   }, []);
-  // 宽度阶梯（「整体宽度参考输入框的宽度，动态阶梯变换」）：与主对话同一
-  // chatMaxFor 策略，盯本层实时宽——输入框/内容列随窗口/菜单收展即时跟宽，不再钉死 980。
+  // 宽度阶梯（「整体宽度参考输入框的宽度，动态阶梯变换」）：与主对话同一 chatMaxFor 策略。
+  // 2026-12-22 用户实测「菜单打开时右侧 + 按钮左右闪动」根修：盯固定层(=窗口宽)而非本页——
+  // 页宽随菜单让位滑移逐帧变，RO 异步晚一拍=「让位先动、列宽下帧追赶修正」每帧振荡；
+  // 窗口宽与菜单无关，阶梯只在缩放窗口时重排，菜单开合期间列宽恒定（纯 CSS 同帧滑移零振荡）
   useEffect(() => {
     const el = pageRef.current;
     if (el === null || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       for (const e of entries) setChatMax(chatMaxFor(e.contentRect.width));
     });
-    ro.observe(el);
+    ro.observe(el.parentElement ?? el);
     return () => ro.disconnect();
   }, []);
   useEffect(() => {
