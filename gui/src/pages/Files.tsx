@@ -346,7 +346,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     <div className="files" aria-label="files">
       {load.file !== null ? (
         <>
-          {/* 顶部文件路径面包屑(VSCode 同形)+右上悬浮动作(md=预览切换+复制;hover 显形) */}
+          {/* 顶部文件路径面包屑(VSCode 同形)+⋯ 菜单(预览/换行/复制与路径复制全收口) */}
           <div className="files-head">
             <div className="files-breadcrumb" aria-label="file path">
               {segments.map((seg, i) => (
@@ -396,6 +396,42 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               y={pathMenu.y}
               onClose={() => setPathMenu(null)}
               items={[
+                // 预览/换行/复制三动作收进 ⋯ 菜单(2026-12-22 用户裁定:内容区右上悬浮三图标钮
+                // hover 在 Monaco/正文重渲面反复闪,嵌文中不再成立——菜单行=图标+文字)
+                ...(isMd
+                  ? [
+                      {
+                        id: 'preview-toggle',
+                        label: preview ? t('Source', '源码') : t('Preview', '预览'),
+                        icon: preview ? <CodeXml size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />,
+                        onSelect: () => setPreview((v) => !v),
+                      },
+                    ]
+                  : []),
+                ...(!isImage && !(isMd && preview)
+                  ? [
+                      {
+                        id: 'wrap-toggle',
+                        label: wrap ? t('Overflow scroll', '横向滚动') : t('Wrap long lines', '自动换行'),
+                        icon: <WrapText size={14} strokeWidth={1.75} className={wrap ? 'code-wrap-on' : undefined} />,
+                        active: wrap,
+                        onSelect: () => setWrap((v) => !v),
+                      },
+                    ]
+                  : []),
+                ...(!isImage
+                  ? [
+                      {
+                        id: 'copy-content',
+                        // 复制反馈=前置复制图标换 ✓(keepOpen 留显,全局同款)
+                        label: copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制'),
+                        icon: copied === 'ok' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />,
+                        keepOpen: true,
+                        onSelect: copyContent,
+                      },
+                    ]
+                  : []),
+                { id: 'path-sep', divider: true, label: '', onSelect: () => undefined },
                 {
                   id: 'copy-abs',
                   label: t('Copy absolute path', '复制绝对路径'),
@@ -458,48 +494,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               />
             </div>
           )}
-          {/* G14.134 动作钮(预览切换/复制)常驻内容区右上角——不在面包屑行、不靠 hover 显形 */}
-            <div className="files-actions">
-              {isMd && (
-                <button
-                  type="button"
-                  className="files-act"
-                  aria-label={preview ? 'show source' : 'preview markdown'}
-                  data-tip={preview ? t('Source', '源码') : t('Preview', '预览')}
-                  onClick={() => setPreview((v) => !v)}
-                >
-                  {preview ? <CodeXml size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />}
-                </button>
-              )}
-              {/*  「md 源文件增加整体换行按钮,和代码块换行一致」:md 源码视图
-                  同样可切自动换行(消费面=下方 Monaco wordWrap 同一 wrap 态);md 预览态不渲染
-                  (Monaco 不在座,开关无对象) */}
-              {!isImage && !(isMd && preview) && (
-                /* G14.2xx 自动换行(正文代码块同款交互):源码视图默认横向滚动,开启后 wordWrap 纵向排布(无横向滚动条) */
-                <button
-                  type="button"
-                  className="files-act"
-                  aria-label={wrap ? 'overflow scroll' : 'toggle word wrap'}
-                  data-tip={wrap ? t('Overflow scroll', '横向滚动') : t('Wrap long lines', '自动换行')}
-                  onClick={() => setWrap((v) => !v)}
-                >
-                  <WrapText size={14} strokeWidth={1.75} className={wrap ? 'code-wrap-on' : undefined} />
-                </button>
-              )}
-              {!isImage && (
-                <button
-                  type="button"
-                  className="files-act"
-                  aria-label={copied === 'ok' ? 'copied' : 'copy content'}
-                  data-tip={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
-                  onClick={copyContent}
-                >
-                  {/*  复制回显与正文代码块同款——点击后图标换 ✓(1.5s 自回),不只 tooltip 变字 */}
-                  {copied === 'ok' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />}
-                </button>
-              )}
-            </div>
-            {isImage ? (
+          {/* 预览/换行/复制三动作已收进 ⋯ 菜单(2026-12-22 用户裁定,见上方 items 注) */}
+          {isImage ? (
               /*  侧栏预览:棋盘格垫底铺满整个预览区(PS 画布口径),图片视口
                  双向居中其上——透明像素与图片范围由整面棋盘格衬出 */
               <div

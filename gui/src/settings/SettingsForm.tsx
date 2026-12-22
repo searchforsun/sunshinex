@@ -139,8 +139,8 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   sandbox: { label: { en: 'Sandbox', zh: '命令沙箱' }, en: 'Command sandbox policy', zh: '命令沙箱策略' },
   networkPolicy: {
     label: { en: 'Network policy', zh: '网络策略' },
-    en: 'Exec network egress policy master switch. When on, subprocess outbound traffic goes through the local filter proxy, which allows loopback addresses, well-known registry hosts, and the hosts listed in permissions.additionalHosts; everything else is rejected. When off, traffic stays direct — this is the default and behavior is unchanged',
-    zh: 'exec 网络出站策略总闸。开启后子进程出站经本地过滤代理，仅放行回环地址、常用注册表域名和放行域名清单中的主机，其余目的地一律拒绝。关闭即直连，为缺省状态，行为零变化。',
+    en: 'When on, subprocess traffic goes through the local filter proxy; only loopback and allowlisted hosts are reachable. Off is the default and keeps direct access',
+    zh: '开启后子进程出站经本地过滤代理，仅放行回环与放行域名清单中的主机。关闭即直连，为缺省状态。',
   },
   isolation: { label: { en: 'Isolation', zh: '隔离后端' }, en: 'Isolation backend', zh: '隔离后端' },
   autoMemory: { label: { en: 'Memory pipeline', zh: '记忆管线' }, en: 'Persistent memory pipeline', zh: '持久记忆管线' },

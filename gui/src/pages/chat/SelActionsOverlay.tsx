@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { t } from '../../i18n';
@@ -15,7 +15,10 @@ import { mintSnippetToken, refContentRegister } from './mention';
  *   落主对话 composer 折芯片(「正文也要 chip」;跨页签可达,子智能体转录页
  *   圈选也能送主对话);
  * - 辅助会话提问:onSideAsk 注入通道(宿主注入,缺席不渲染该钮)。
- * 显隐:mouseup 读选区(锚点须在容器内)/容器滚动即隐;Esc 显式关闭。条上 mousedown 保选区。
+ * 显隐:mouseup 读选区(锚点须在容器内)/容器滚动即隐;Esc 显式关闭;document mousedown
+ * 落容器外且不在条上即隐+selectionchange 坍缩/移出容器兜底——浮条悬在主区外时点击
+ * 右栏/侧栏等其他面,旧实现(只听容器 mouseup)不消失(2026-12-22 用户实测)。
+ * 条上 mousedown 保选区。横向夹持:条右沿越容器右缘即左移回主区(圈选贴右缘不再探进右栏)。
  */
 export function SelActionsOverlay(props: {
   readonly containerRef: MutableRefObject<HTMLElement | null>;
@@ -27,6 +30,8 @@ export function SelActionsOverlay(props: {
 }): JSX.Element | null {
   const { containerRef, enabled = true, insertLabel, onInsert, onSideAsk } = props;
   const [sel, setSel] = useState<{ top: number; left: number; text: string } | null>(null);
+  /** 浮条根(横向夹持量测面;document 收口面的「不在条上」豁免判据) */
+  const barRef = useRef<HTMLDivElement | null>(null);
   /** 选区复制回显（「添加到会话最右侧也增加一个复制按钮」）:项目既有
    *  TipButton+useCopyFeedback 单点（图标 Copy→Check,提示「复制/已复制」),正文纯复制出口 */
   const { status: copyStatus, copy: copySelection } = useCopyFeedback();
@@ -75,9 +80,46 @@ export function SelActionsOverlay(props: {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [enabled, containerRef]);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (enabled === false || el === null) return;
+    // 收口二(2026-12-22 用户实测「浮条超出主对话区域后,点击其他地方不消失」):
+    // ①document mousedown 落容器外且不在条上即隐——点击右栏/侧栏不触发容器 mouseup,
+    //   选区虽坍缩但旧实现无监听面;②selectionchange 坍缩/锚点移出容器兜底(键选/程序改选)。
+    // 条上 mousedown 照旧 preventDefault 保选区,不在收口面(按钮 onClick 先于卸载成立)
+    const onDocDown = (e: MouseEvent): void => {
+      if (e.target instanceof Element && !el.contains(e.target) && barRef.current?.contains(e.target) !== true) setSel(null);
+    };
+    const onSelChange = (): void => {
+      const s = window.getSelection();
+      if (s === null || s.isCollapsed) setSel(null);
+      else if (s.anchorNode !== null && !el.contains(s.anchorNode)) setSel(null);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('selectionchange', onSelChange);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('selectionchange', onSelChange);
+    };
+  }, [enabled, containerRef]);
+  // 横向夹持:条右沿越容器右缘即左移回主区(圈选贴主区右缘不再探进右栏;gBCR 视觉 px→
+  // 本地 px /zoomScale,ui-zoom 契约)。当拍渲染后量测修正(条宽随文案/语言变,不估算);
+  // 常规圈选零位移,已夹持位不回弹(overflow<=0 不写)
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const el = containerRef.current;
+    if (bar === null || el === null || sel === null) return;
+    const br = bar.getBoundingClientRect();
+    const overflow = br.right - el.getBoundingClientRect().right;
+    if (overflow > 0) {
+      const z = zoomScale();
+      bar.style.left = `${Math.max(8, (br.left - overflow - 8) / z)}px`;
+    }
+  }, [sel, containerRef]);
   if (sel === null) return null;
   return (
     <div
+      ref={barRef}
       className="files-selbar sel-actions-float"
       style={{ position: 'fixed', top: sel.top, left: sel.left }}
       onMouseDown={(e) => e.preventDefault()}

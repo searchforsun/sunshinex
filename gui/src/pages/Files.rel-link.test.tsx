@@ -38,8 +38,9 @@ describe('resolveHref：md 相对链接相对本文件目录解析', () => {
         onOpenFile={onOpenFile}
       />,
     );
-    // 切到 md 预览态（默认源码视图，链接芯片只在预览渲染）
-    fireEvent.click(await findByRole('button', { name: 'preview markdown' }));
+    // 切到 md 预览态（默认源码视图，链接芯片只在预览渲染;2026-12-22 预览切换收进 ⋯ 菜单）
+    fireEvent.click(await findByRole('button', { name: 'path actions' }));
+    fireEvent.click(await findByRole('menuitem', { name: 'Preview' }));
     const chip = await waitFor(() => {
       const el = document.querySelector('.files-md .file-link');
       expect(el).not.toBeNull();
