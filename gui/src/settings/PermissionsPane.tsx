@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
+import { FolderOpen } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
@@ -252,39 +253,58 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                             {editable && (
                               <>
                                 <span className="sx-card-actions sx-perm-addrow">
-                                  <input
-                                    type="text"
-                                    className="sx-setting-input"
-                                    aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
-                                    placeholder={list === 'additionalDirs' ? t('Absolute directory path', '目录绝对路径') : list === 'additionalHosts' ? t('example.com or *.example.com', 'example.com 或 *.example.com') : t('Rule: Tool(specifier), e.g. Bash(pnpm test*)', '规则形态 Tool(specifier)，如 Bash(pnpm test*)')}
-                                    value={draft[dk] ?? ''}
-                                    disabled={saving}
-                                    spellCheck={false}
-                                    onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') addValue(level, list); // Enter=提交(同 + Add)
-                                    }}
-                                  />
-                                  {list === 'additionalDirs' && conn.dirpicker !== undefined && (
-                                    <button
-                                      type="button"
-                                      aria-label={t(`browse ${list} (${level})`, `浏览 ${list} (${level})`)}
+                                  {list === 'additionalDirs' ? (
+                                    /* 目录行=内嵌文件夹图标形态(镜像 SettingsForm path 行):桌面壳桥在座走系统
+                                     * 目录对话框,浏览器态回落 DirPicker 本机浏览(桥探逻辑与 SettingsForm 同款) */
+                                    <span className="sx-setting-path">
+                                      <input
+                                        type="text"
+                                        className="sx-setting-input"
+                                        aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
+                                        placeholder={t('Absolute directory path', '目录绝对路径')}
+                                        value={draft[dk] ?? ''}
+                                        disabled={saving}
+                                        spellCheck={false}
+                                        onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') addValue(level, list); // Enter=提交(同 + Add)
+                                        }}
+                                      />
+                                      <button
+                                        type="button"
+                                        className="sx-setting-path-btn"
+                                        aria-label={t(`browse ${list} (${level})`, `浏览 ${list} (${level})`)}
+                                        data-tip={t('Choose folder', '选择文件夹')}
+                                        disabled={saving}
+                                        onClick={() => {
+                                          const shell = window.sunshinex;
+                                          if (typeof shell?.pickFolder === 'function') {
+                                            const cur = draft[dk] ?? '';
+                                            void shell.pickFolder(cur !== '' ? cur : undefined).then((p) => {
+                                              if (p !== null && p !== '') setDraft((d) => ({ ...d, [dk]: p }));
+                                            });
+                                            return;
+                                          }
+                                          setDirPickFor(level);
+                                        }}
+                                      >
+                                        <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+                                      </button>
+                                    </span>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      className="sx-setting-input"
+                                      aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
+                                      placeholder={list === 'additionalHosts' ? t('example.com or *.example.com', 'example.com 或 *.example.com') : t('Rule: Tool(specifier), e.g. Bash(pnpm test*)', '规则形态 Tool(specifier)，如 Bash(pnpm test*)')}
+                                      value={draft[dk] ?? ''}
                                       disabled={saving}
-                                      onClick={() => {
-                                        // 桌面壳桥在座走系统目录对话框(镜像 SettingsForm path 行先探形态),浏览器态回落 DirPicker 本机浏览
-                                        const shell = window.sunshinex;
-                                        if (typeof shell?.pickFolder === 'function') {
-                                          const cur = draft[dk] ?? '';
-                                          void shell.pickFolder(cur !== '' ? cur : undefined).then((p) => {
-                                            if (p !== null && p !== '') setDraft((d) => ({ ...d, [dk]: p }));
-                                          });
-                                          return;
-                                        }
-                                        setDirPickFor(level);
+                                      spellCheck={false}
+                                      onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') addValue(level, list); // Enter=提交(同 + Add)
                                       }}
-                                    >
-                                      {t('Browse…', '浏览…')}
-                                    </button>
+                                    />
                                   )}
                                   <button
                                     type="button"
