@@ -8,6 +8,7 @@ import { useSessionInfoCards } from '../session-info-cards';
 import { zoomScale } from '../ui-zoom';
 import { isTouchMode } from '../touch-hover';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
+import { startTitleMarquee } from './title-marquee';
 import { CardCopy, RemoteStatusBadge } from '../components/project-row-ui';
 import { Archive, Check, CircleHelp, Cloud, Clock, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin, Server } from 'lucide-react';
 import {
@@ -415,6 +416,20 @@ export function SessionRow(props: {
     hoverTimer.current = window.setTimeout(() => setHover(null), 140);
   };
   const hoverCancelClose = (): void => window.clearTimeout(hoverTimer.current);
+  /** 截断标题 hover 跑马灯(固定速度循环,title-marquee 控制器):移开/点击/拖拽/卸载即停并归位 */
+  const summaryInnerRef = useRef<HTMLSpanElement | null>(null);
+  const marqueeStopRef = useRef<(() => void) | null>(null);
+  const stopMarquee = (): void => {
+    marqueeStopRef.current?.();
+    marqueeStopRef.current = null;
+  };
+  useEffect(
+    () => () => {
+      marqueeStopRef.current?.();
+      marqueeStopRef.current = null;
+    },
+    [],
+  );
   // 侧栏加载到真实会话元数据时同步写入轻缓存（补齐自定义目录/协议兜底的精确类型与平台图标）
   const dragEntity = props.dragEntity;
   useEffect(() => {
@@ -436,6 +451,7 @@ export function SessionRow(props: {
         dragEntity !== undefined
           ? (e) => {
               hoverCancelClose();
+              stopMarquee();
               setHover(null);
               e.dataTransfer.setData(ENTITY_DRAG_MIME, serializeEntityDrag(dragEntity));
               e.dataTransfer.setData('text/plain', formatEntityMdLink(dragEntity));
@@ -445,6 +461,7 @@ export function SessionRow(props: {
       }
       onClick={() => {
         hoverCancelClose();
+        stopMarquee();
         setHover(null);
         if (props.busy) return;
         props.onOpen();
@@ -465,6 +482,11 @@ export function SessionRow(props: {
       <span className="session-summary" data-id={props.rowId}
         onMouseEnter={(e) => {
           if (isTouchMode()) return; // 触摸模式点击会话行即打开会话，不再弹悬浮卡避免与跳转/收抽屉冲突
+          const inner = summaryInnerRef.current;
+          if (inner !== null) {
+            stopMarquee();
+            marqueeStopRef.current = startTitleMarquee(e.currentTarget, inner);
+          }
           // 浮窗抽屉在座不弹信息卡（「抽屉浮窗下,不再展示侧栏 hover 信息」）：
           // 抽屉是临时悬浮层,卡(fixed z150)会越出抽屉右缘压住主区
           if (e.currentTarget.closest('.sx-shell.sx-menu-float') !== null) return;
@@ -472,11 +494,14 @@ export function SessionRow(props: {
           const menu = e.currentTarget.closest('.sx-menu');
           setHover({ top: r.top, height: r.height, menuRight: menu !== null ? menu.getBoundingClientRect().right : r.right });
         }}
-        onMouseLeave={hoverDelayClose}
+        onMouseLeave={() => {
+          stopMarquee();
+          hoverDelayClose();
+        }}
       >
-        {/* 悬停滚动走内层 transform(2026-12-18 用户实测「hover 左右抖动、变卡」):text-indent 是布局属性
+        {/* 悬停跑马灯走内层 transform(2026-12-18 用户实测「hover 左右抖动、变卡」):text-indent 是布局属性
             每帧触发行内重排,列表长时卡顿抖帧;内层块位移走合成器,父层 overflow 裁剪不变 */}
-        <span className="session-summary-inner">
+        <span className="session-summary-inner" ref={summaryInnerRef}>
           {props.label}
           {/* 行副段(一主一副;two-part-sub=12px 暗色,与 pill 副段/项目行 proj-own 同语言) */}
           {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}

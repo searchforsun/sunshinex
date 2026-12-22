@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplateEntry, WorkspaceRow } from '../connection';
-import { errText, openExternalUrl } from '../ui-util';
+import { openExternalUrl } from '../ui-util';
 import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
 import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
@@ -153,6 +153,8 @@ interface ProjectMenuProps {
    *  onOpenFailed(宿主清面+toast——抽屉已收,行内错误不可见)。可选=独立测试装配零破坏 */
   readonly onOpenPending?: (journalId: string, root: string) => void;
   readonly onOpenFailed?: (err: unknown) => void;
+  /** 侧栏动作失败统一上浮宿主 toast（菜单内不再画红色错误行；缺席=独立测试装配面静默） */
+  readonly onActionError?: (err: unknown) => void;
   /** G8c-T8 设置钮回调:App 开设置态(可选——未配时钮不渲染,免独立测试装配面死 UI) */
   readonly onOpenSettings?: () => void;
   /** 远程访问弹窗入口(远程暴露 Task 6:footer 手机图标钮,开 MobileExposeDialog;可选——未配时
@@ -219,13 +221,26 @@ function MenuKbd(props: { readonly id: ShortcutId }): JSX.Element | null {
 }
 
 export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
-  const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat, onOpenPending, onOpenFailed } = props;
+  const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat, onOpenPending, onOpenFailed, onActionError } = props;
   const recentVersion = props.recentVersion ?? 0;
   const pins = props.pins ?? [];
   const persistPins = props.persistPins ?? ((): void => undefined);
   const runningIds = props.runningIds ?? EMPTY_RUNNING;
-  /** 工作区清单装载错误（数据钩经此上报，状态归宿主） */
+  /** 工作区清单装载错误（数据钩经此上报，仅用于加载态收口；红字不上侧栏，统一 toast） */
   const [listError, setListError] = useState('');
+  const lastListErrorRef = useRef('');
+  const onListError = useCallback((message: string): void => {
+    setListError(message);
+    if (message === '') {
+      lastListErrorRef.current = '';
+      return;
+    }
+    if (message === lastListErrorRef.current) return;
+    lastListErrorRef.current = message;
+    onActionError?.(new Error(message.startsWith('-> 401')
+      ? t('Token expired — reopen the URL printed by `serve` (or append ?token=<new> to the address)', 'token 已失效——请重新打开 serve 启动时打印的链接(或在地址后追加 ?token=<新 token>)')
+      : message));
+  }, [onActionError]);
   /** 轮询/聚焦时展开组会话行同步重拉（宿主 reloadOpenGroups 声明序在后——ref 注入数据钩） */
   const refreshGroupsRef = useRef<() => void>(() => undefined);
   /** 左栏数据装载面(SWR 九族/装载/回写/订阅/轮询)收口 use-menu-data(D73 批) */
@@ -233,7 +248,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     rows, branchByRoot, setBranchByRoot, branchByRootRef, hostAddrById, hostStateById, hostNameById,
     recents, sunxGroups, openSlugs, setOpenSlugs, openSlugsRef, sessionsBySlug, setSessionsBySlug,
     sunxReload, channelReload, reloadSunx, reloadSunxGroups, reloadChannel, loadWorkspaces,
-  } = useMenuData(conn, refreshGroupsRef, setListError);
+  } = useMenuData(conn, refreshGroupsRef, onListError);
   /** 最近显形簇(开合/逐步显形)收口 use-menu-sections(D62 批J) */
   const { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse } = useMenuRecentsDisplay(recents);
   /** 「创建项目」弹窗(公共项目组件 Task B1):「添加工作区」入口公共化——浏览器态
@@ -249,7 +264,15 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const [sunxDefaultGroupId, setSunxDefaultGroupId] = useState<string | undefined>(undefined);
   /** attach/组内新建/添加工作区在途(按钮禁用防双发) */
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState('');
+  /** 侧栏动作失败统一上浮宿主 toast（侧栏不画红色错误行） */
+  const reportActionError = useCallback((err: unknown): void => {
+    onActionError?.(err);
+  }, [onActionError]);
+  /** 打开会话失败：宿主清过渡面+toast；独立装配面回落到动作错误通道 */
+  const reportOpenError = useCallback((err: unknown): void => {
+    if (onOpenFailed !== undefined) onOpenFailed(err);
+    else reportActionError(err);
+  }, [onOpenFailed, reportActionError]);
   /** 组内「+」的 mode 弹层挂哪组(slug;null = 收) */
   /** 分区折叠(G10-C18):PROJECTS/RECENTS 分区头可折叠(平滑过渡) */
   const [projectsOpen, setProjectsOpen] = useState(true);
@@ -316,8 +339,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     for (const el of root.querySelectorAll<HTMLElement>('.sx-ws-name, .session-summary')) {
       if (el.scrollWidth > el.clientWidth + 1) {
         el.setAttribute('data-cut', '');
-        // 悬停延迟滚动量(2026-12-17 用户裁定「鼠标放置超过一定时间自动向左滚动显示剩下内容」):
-        // CSS 以负 text-indent 滑出溢出量,滚动距离=此处实测
+        // 悬停跑马灯溢出量(2026-12-22 用户裁定):控制器按固定速度匀速滚出全文,
+        // 时长=此处实测溢出距离/速度
         el.style.setProperty('--cut-overflow', `${el.scrollWidth - el.clientWidth}px`);
       } else {
         el.removeAttribute('data-cut');
@@ -370,9 +393,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         }
         loadWorkspaces();
       },
-      (err: unknown) => setActionError(errText(err)),
+      reportActionError,
     );
-  }, [conn, loadWorkspaces, setGroupOpen]);
+  }, [conn, loadWorkspaces, setGroupOpen, reportActionError]);
 
   /** 拉指定组的会话列表(slug 守卫):应答到达时该组已收起/已移除则丢弃(慢应答竞态收口) */
   const loadSessions = useCallback(
@@ -466,7 +489,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   }, [loadArchived, reloadOpenGroups, reloadChannel, reloadSunx]);
 
   /** Attach 两步(daemon 形态对齐,Home 照搬):newSession(root) 装配壳 → attach(sessionId,
-   *  journalId) 播种恢复 → onOpenSession(sessionId, root);失败行内报错,busy 防双发。
+   *  journalId) 播种恢复 → onOpenSession(sessionId, root);失败上浮宿主 toast,busy 防双发。
    *  useCallback+busyRef(memo 分区判等面;busy 读 ref 免依赖抖动) */
   const busyRef = useRef(busy);
   busyRef.current = busy;
@@ -480,7 +503,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       return;
     }
     setBusy(true);
-    setActionError('');
     onOpenPending?.(journalId, root); // 冷开过渡面:先切会话面(关抽屉+主区 loading),attach 后台走
     conn
       .newSession(root)
@@ -495,18 +517,16 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         },
         (err: unknown) => {
           setBusy(false);
-          setActionError(err instanceof Error ? err.message : String(err));
-          onOpenFailed?.(err); // 抽屉已收,行内错误不可见:清过渡面+宿主 toast 上屏
+          reportOpenError(err); // 清过渡面+宿主 toast 上屏（侧栏不画红字错误行）
         },
       );
-  }, [conn, markSeen, markJournal, onOpenSession, loadWorkspaces, onOpenLiveSeat, onOpenPending, onOpenFailed]);
+  }, [conn, markSeen, markJournal, onOpenSession, loadWorkspaces, onOpenLiveSeat, onOpenPending, reportOpenError]);
   /** SUNX 条目点击链（sunx P3 Task 3 数据源改向）：attachSunx(journalId) 直寻址重开——域定位/
    *  壳铸造/attach 全链在 daemon 单点（不再 newSession(root)+attach 两步）。busy 防双发/已读压戳/
    *  journal 映射回填/onOpenSession 下发与 attachJournal 同拍；root 取应答真根（域旁车 meta.root） */
   const attachSunxJournal = useCallback((journalId: string, journalUpdatedAt?: number): void => {
     if (busyRef.current) return;
     setBusy(true);
-    setActionError('');
     onOpenPending?.(journalId, ''); // 冷开过渡面(sunx 域真根 attach 后才有,面只做通用 loading)
     conn
       .attachSunx(journalId)
@@ -518,14 +538,13 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         loadWorkspaces(); // 点会话即刷新(G10-C13:计数/最近区即时更新)
       }, (err: unknown) => {
         setBusy(false);
-        setActionError(errText(err));
-        onOpenFailed?.(err); // 同 attachJournal:抽屉已收,失败上抛宿主清面+toast
+        reportOpenError(err); // 同 attachJournal:清面+宿主 toast
       });
-  }, [conn, markSeen, markJournal, onOpenSession, loadWorkspaces, onOpenLiveSeat, onOpenPending, onOpenFailed]);
+  }, [conn, markSeen, markJournal, onOpenSession, loadWorkspaces, onOpenLiveSeat, onOpenPending, reportOpenError]);
   /** T6 行内归档(确认 morph 由分区组件行级 confirmId 承载):archiveSession 落库后重拉——
    *  组列表计数 + Recents(loadWorkspaces)、归档层列表(loadArchived,置顶行归档时归档层若
    *  开着需即时回显)与展开组会话行(loadSessions,归档行由服务端列表滤除,T2c)。失败经既有
-   *  actionError 通道上屏(终审 F4:不再静默,下次 30s/聚焦刷新自愈) */
+   *  动作错误通道上浮 toast(终审 F4:不再静默,下次 30s/聚焦刷新自愈) */
   const archiveRow = useCallback(
     (id: string, archived: boolean): void => {
       conn.archiveSession(id, archived).then(() => {
@@ -534,9 +553,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         reloadOpenGroups();
         reloadChannel(); // 通道组行即时归位/出列(域枚举 nonce 即时缝,项目式布局)
         reloadSunx(); // sunx 组行对称即时缝(归档 Sunx 专域行集同源 /sunx/sessions)
-      }, (err: unknown) => setActionError(errText(err)));
+      }, reportActionError);
     },
-    [conn, loadWorkspaces, loadArchived, reloadOpenGroups, reloadChannel, reloadSunx],
+    [conn, loadWorkspaces, loadArchived, reloadOpenGroups, reloadChannel, reloadSunx, reportActionError],
   );
 
   const unarchiveArchivedRow = useCallback(
@@ -547,9 +566,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         reloadOpenGroups(); // 已开组会话行即时回行(与 archiveRow 对称)
         reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
         reloadSunx(); // 「归档 Sunx」行集对称即时出列
-      }, (err: unknown) => setActionError(errText(err)));
+      }, reportActionError);
     },
-    [conn, loadArchived, loadWorkspaces, reloadOpenGroups, reloadChannel, reloadSunx],
+    [conn, loadArchived, loadWorkspaces, reloadOpenGroups, reloadChannel, reloadSunx, reportActionError],
   );
 
   /** 归档层行点击（「归档的sunx无法打开吗？又没有删除」/session/sun-…/attach 400）：
@@ -565,7 +584,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 置顶簇(行快照入列/撤钉/钉 id 集)收口 use-menu-sections(D62 批J) */
   const { pinSessionRow, unpinRow, pinnedIds } = useMenuPins(pins, persistPins, markSeen);
   /** 归档层红删除(二次确认 morph 后):受控删除会话档全家后重拉归档层/组计数/Recents;
-   *  真删时随删钉防悬挂钉,保存失败经 actionError 可见化(与 persistPins 同口径) */
+   *  真删时随删钉防悬挂钉,保存失败经动作错误 toast 可见化(与 persistPins 同口径) */
   const deleteArchivedRow = useCallback(
     (id: string): void => {
       conn.deleteSession(id).then(() => {
@@ -574,9 +593,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         persistPins(pins.filter((p) => p.id !== id)); // 真删防悬挂钉(钉档随会话档清除)
         reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
         reloadSunx(); // 「归档 Sunx」行集对称即时出列
-      }, (err: unknown) => setActionError(errText(err)));
+      }, reportActionError);
     },
-    [conn, loadArchived, loadWorkspaces, persistPins, pins, reloadChannel, reloadSunx],
+    [conn, loadArchived, loadWorkspaces, persistPins, pins, reloadChannel, reloadSunx, reportActionError],
   );
   const archivedIds = useMemo(() => new Set((archivedRows ?? []).map((r) => r.id)), [archivedRows]);
   /** 归档层行集按 scope 取源(「通道归档和 sunx 一样单独归档域」):sunx←
@@ -617,7 +636,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  重拉清单+回欢迎页预选(行为对齐现行 createWorkspace 后回源)。 */
   const addWorkspaceFromHead = useCallback((e: ReactMouseEvent<HTMLButtonElement>): void => {
     e.stopPropagation();
-    setActionError('');
     setCreateOpen(true);
   }, []);
   /** 组头 ⋯「重命名」(公共项目组件·组件二 C2):use-rename-workspace 单点弹窗(与 ProjectSelect
@@ -909,9 +927,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           archiveScope={archiveScope} // 归档层标题随域(「归档 Sunx ≠ 归档会话」)
           onExitArchive={exitArchiveView}
           onAddWorkspace={addWorkspaceFromHead}
-          actionError={actionError}
           rows={rows}
-          listError={listError}
+          loadingWorkspaces={rows === null && listError === ''}
           openSlugs={openSlugs}
           showAllBySlug={showAllBySlug}
           onGroupShowMore={groupShowMore}

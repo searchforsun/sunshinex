@@ -42,7 +42,7 @@ import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpIn
  * probeArgs 字段已从 GUI 退役（配置键保留供手编）。
  *
  * **编辑弹窗**：preset 下拉 → id（编辑态锁定）→ name/description/command/args → env 键值行
- * （键/值等宽）→ 审批 Select（选项 i18n 双语:询问/拒绝/允许）→ dialect Select（仅 custom 条目
+ * → 审批 Select（选项 i18n 双语:询问/拒绝/允许）→ dialect Select（仅 custom 条目
  * 显示,四值闭集,普通字段位——高级折叠已退役）。config-changed 订阅: refreshTick.settings 变化
  * 即重拉（写内 notify resource='settings',零轮询）。
  */
@@ -257,7 +257,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   const visible = entries.filter((e) => match(`${e.id} ${e.name} ${e.description ?? ''}`));
 
   /** 卡第二行（零折叠钮）：持久化状态点（项目点规范 sx-mcp-dot:绿 ok/黄 warn/红 err,未探测=灰）+
-   *  核心命令 mono（窄宽折行,不截断）。描述在第一行名后直接显示（2026-12-19 用户裁定:去 id 与 ·）。
+   *  核心命令（跟随 UI 字族,窄宽折行,不截断）。描述在第一行名后直接显示（2026-12-19 用户裁定:去 id 与 ·）。
    *  结果文案走 toast 不落卡内 */
   const detailOf = (e: ExternalAgentEntryView): JSX.Element => {
     const st = probeState[e.id];

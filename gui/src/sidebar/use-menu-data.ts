@@ -51,11 +51,11 @@ interface MenuData {
  * 左栏数据装载面（ProjectMenu 外提，D73 批）：SWR 缓存九族（工作区/分支/设备地址·状态·名称/
  * 最近会话/SUNX 群列/展开组集/组会话行）+loadWorkspaces 装载回调+回写六 effect+订阅编排
  * （sunx 群变更/通道变更/config-changed 300ms 合帧）+30s/聚焦/回显轮询。
- * 交互态（busy/actionError/listError/弹窗开合/分区折叠）与 rows→useMenuSearch→openSessions→
+ * 交互态（busy/listError/弹窗开合/分区折叠）与 rows→useMenuSearch→openSessions→
  * useMenuSeen 派生链由宿主持有，本钩只做数据面。
  * refreshGroupsRef=轮询/聚焦时展开组会话行同步重拉（宿主 reloadOpenGroups 经 ref 注入，
  * 避免数据钩与组交互回调的声明序环）；onListError=工作区清单装载失败的上屏通道
- * （listError 属宿主 UI 态，钩内只上报）。
+ * （listError 属宿主 UI 态，钩内只上报——宿主转 toast，侧栏不画红字）。
  */
 export function useMenuData(conn: MenuDataConn, refreshGroupsRef: MutableRefObject<() => void>, onListError: (message: string) => void): MenuData {
   const [rows, setRows] = useState<WorkspaceRow[] | null>(() => swrGet<WorkspaceRow[]>(conn, 'menu:workspaces') ?? null);

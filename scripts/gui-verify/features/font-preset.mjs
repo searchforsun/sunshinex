@@ -3,7 +3,7 @@
  * 真实用户路径：设置 → 通用·界面与外观 → 字体预设行 → 四卡字格样本断言 → 点选衬线 → 字重/字族断言 → 截图。
  * 判据源=font-preset.ts（MONO 单栈/--fw-body 500）+ settings-rows.tsx FontRow（内联只字族/字重）
  * + app.css 预览三行（版式钉死=字格样本）。
- * 断言：①四卡在场 ②四卡工具行 computed font-family 逐卡相等（--font-mono :root 单源=胶囊同宽）
+ * 断言：①四卡在场 ②四卡代码行 computed font-family 逐卡相等（--font-mono :root 单源）且工具行字族=各卡正文预设字族（--font-ui 随预设）
  * ③共享一行的卡（cardTop 分组）工具行/代码行 rect.top 组内相等（≤1px，槽高包络成行；
  * 列数随容器宽自适应（auto-fit minmax(230px,1fr)），判据按行动态分组、不假设列数）
  * ④预设个性（初始采样即可判，标本不吃全局继承）：默认卡正文=内置 Inter、终端卡正文=等宽栈
@@ -75,6 +75,7 @@ const sampleOf = (evalJs) =>
             'bodyWeight: cs(body).fontWeight,' +
             'bodyLH: parseFloat(cs(body).lineHeight),' +
             'toolFamily: cs(tool).fontFamily,' +
+            'codeFamily: cs(code).fontFamily,' +
             'toolTop: Math.round(tool.getBoundingClientRect().top * 10) / 10,' +
             'cardTop: Math.round(c.getBoundingClientRect().top * 10) / 10,' +
             'codeTop: Math.round(code.getBoundingClientRect().top * 10) / 10,' +
@@ -114,13 +115,18 @@ export async function drive(ctx) {
   await waitFontRow(evalJs, 8000);
   await waitRowVisible(evalJs, 5000);
 
-  // 3. mono 单栈：四卡工具行 computed font-family 逐卡相等（预设不落 --font-mono）
+  // 3. 字体预设管线：四卡代码行 computed font-family 逐卡相等（--font-mono :root 单源）；
+  //    四卡工具行字族=各自正文预设字族（--font-ui 随预设）
   const s = await sampleOf(evalJs);
-  const families = [...new Set(s.cards.map((c) => c.toolFamily))];
+  const families = [...new Set(s.cards.map((c) => c.codeFamily))];
   if (families.length !== 1) {
-    throw new Error(`mono 单栈破断：四卡工具行字族不一（${JSON.stringify(families)}）`);
+    throw new Error(`mono 单栈破断：四卡代码行字族不一（${JSON.stringify(families)}）`);
   }
-  log(`mono 单栈 ✓ 四卡工具行同族: ${families[0].slice(0, 60)}…`);
+  const toolDrift = s.cards.filter((c) => c.toolFamily !== c.bodyFamily);
+  if (toolDrift.length > 0) {
+    throw new Error(`工具行未跟随字体预设：${JSON.stringify(toolDrift.map((c) => ({ label: c.label, tool: c.toolFamily, body: c.bodyFamily })))}`);
+  }
+  log(`字体管线 ✓ 四卡代码行同族: ${families[0].slice(0, 60)}…；四卡工具行=正文预设字族`);
 
   // 4. 字格样本成行：cardTop 分组（20px 容差组键）=共享一行，组内工具行/代码行 rect.top 相等（≤1px）
   const byRow = new Map();

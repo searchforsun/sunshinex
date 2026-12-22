@@ -10,6 +10,7 @@ import { PlainUserText } from '../pages/chat/entry-user-bubble';
 import { RunEntryView, runElapsed } from '../pages/chat/EntryViews';
 import { TipButton } from '../pages/chat/RunFooter';
 import { ToolSegBlock } from '../pages/chat/ToolGroups';
+import { useViewScope } from '../pages/chat/row-view-memory';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { runFooterMapOf, taskNameResolverOf, teamNameResolverOf } from '../pages/chat/use-chat-derived';
 import { collapsedHiddenKeys, isMidRunInsert, useAutoCollapseRuns } from '../pages/chat/use-chat-fold';
@@ -154,6 +155,8 @@ function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
 }
 
 export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, task, focusTaskId, onOpenFile, onOpenDiff, onOpenAgent, onOpenLeader, onOpenTask, onInsertMain, onSideAsk }: AgentTranscriptTabProps): JSX.Element {
+  /** 视图展开态记忆作用域(虚拟窗重挂续态;实例隔离) */
+  const viewScope = useViewScope(sessionId);
   const usageOn = useUsageStats(); // 用量统计开关(子智能体面同口径):关=运行行隐步数+tokens
   // 外置产品品牌行(G14.202 页头已退役,此处仅外置条目在转录开头补一行 logo+产品名——内置 fork 零渲染):
   // 活动卡 externalAgent(runner 事件盖戳) → id → command → 预置 logo;custom/表外=undefined → 零行
@@ -285,12 +288,14 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
         key={`seg:${segEntries[0]!.key}`}
         seg={segEntries}
         closed={hiddenKeys.has(segEntries[0]!.key)}
+        foldScope={viewScope}
         renderTool={(e2) => (
           <ToolEntryView
             key={e2.key}
             entry={e2}
             conn={conn}
             sessionId={sessionId}
+            viewScope={viewScope}
             callId={e2.callId !== undefined && e2.callId.length > 0 ? e2.callId : undefined}
             onOpenFile={onOpenFile}
             onOpenDiff={onOpenDiff}
@@ -302,13 +307,13 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
             teams={teams}
           />
         )}
-        renderThinking={(e2) => <ThinkingEntryView key={e2.key} entry={e2} />}
-        renderAssistant={(e2) => <ChatEntryView key={e2.key} entry={e2} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />}
+        renderThinking={(e2) => <ThinkingEntryView key={e2.key} entry={e2} foldScope={viewScope} />}
+        renderAssistant={(e2) => <ChatEntryView key={e2.key} entry={e2} viewScope={viewScope} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />}
         renderEntry={(e2) => {
           if (e2.kind === 'user') {
             return <TranscriptUserBubble text={e2.md} insert entryKey={e2.key} ts={e2.ts} copied={copied === 'ok'} onCopy={() => copyText(e2.md)} onOpenFile={onOpenFile} />;
           }
-          return <ChatEntryView key={e2.key} entry={e2} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />;
+          return <ChatEntryView key={e2.key} entry={e2} viewScope={viewScope} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />;
         }}
       />,
     );
@@ -359,7 +364,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
       continue;
     }
     placeFallbackBrand(); // 旧档无 run：品牌行=输出首行
-    nodes.push(<ChatEntryView key={e.key} entry={e} footerRun={runFooterByEntry.get(e.key)} onOpenFile={onOpenFile} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />);
+    nodes.push(<ChatEntryView key={e.key} entry={e} viewScope={viewScope} footerRun={runFooterByEntry.get(e.key)} onOpenFile={onOpenFile} onOpenAgent={onOpenAgent} onOpenLeader={leaderFrom} onOpenDiff={onOpenDiff !== undefined ? (p) => onOpenDiff('', p) : undefined} />);
   }
   flushSeg();
   placeFallbackBrand(); // 仅任务气泡/空输出兜底

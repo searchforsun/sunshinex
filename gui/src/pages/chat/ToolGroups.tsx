@@ -1,7 +1,8 @@
-import { memo, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { memo, useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 import { ChevronRight, FolderSearch, Globe, Hourglass, type LucideIcon } from 'lucide-react';
 import { t } from '../../i18n';
 import { waitClassOf } from './tool-entry-data';
+import { useOpenMemory, useStringSetMemory } from './row-view-memory';
 import type { ChatEntry } from '../../chat-reducer';
 import { useConciseMode } from '../../concise-mode';
 
@@ -186,6 +187,7 @@ function segPropsEqual(prev: ToolSegBlockProps, next: ToolSegBlockProps): boolea
     && prev.closed === next.closed
     && prev.taskAgentOf === next.taskAgentOf
     && prev.runFolded === next.runFolded
+    && prev.foldScope === next.foldScope
     && prev.renderTool === next.renderTool
     && prev.renderThinking === next.renderThinking
     && prev.renderAssistant === next.renderAssistant
@@ -204,6 +206,8 @@ interface ToolSegBlockProps {
   /** 折叠开合点击时间戳(MessageList 捕获层记录;收合动画分流:无近期点击的 closed
    *  false→true=run 收束自动收合,瞬时完成;有近期点击=用户手动收合,走平滑过渡) */
   userFoldAtRef?: MutableRefObject<number>;
+  /** 展开态持久作用域(会话 id):提供时简洁折叠体/聚合组展开态跨虚拟窗重挂保持 */
+  foldScope?: string;
   renderTool: (e: ChatEntry) => ReactNode;
   renderThinking: (e: ChatEntry) => ReactNode;
   renderAssistant: (e: ChatEntry) => ReactNode;
@@ -221,6 +225,7 @@ export const ToolSegBlock = memo(function ToolSegBlock({
   taskAgentOf,
   runFolded,
   userFoldAtRef,
+  foldScope,
   renderTool,
   renderThinking,
   renderAssistant,
@@ -229,9 +234,10 @@ export const ToolSegBlock = memo(function ToolSegBlock({
   /** 简洁折叠面判定(段内含并入面工具行才加折叠层;逃逸行恒独立) */
   const concise = useConciseMode();
   const foldableEarly = concise && isConciseFoldableSeg(seg);
-  const nodes = buildSegNodes(seg, taskAgentOf);
-  /** 展开态（聚合头点击）：gkey 集合——键含首成员 key，计数增长键不变、展开态跨渲染保持 */
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const segKey = seg[0]?.key ?? '';
+  /** 展开态（聚合头点击）：gkey 集合——键含首成员 key，计数增长键不变、展开态跨渲染保持;
+   *  按会话+段首键持久(虚拟窗重挂续态) */
+  const [expanded, setExpanded] = useStringSetMemory(foldScope, `seg-groups:${segKey}`);
   /** 聚合头锚定 rAF 句柄（卸载清理；窗口自终止） */
   const anchorRafs = useRef<number[]>([]);
   /** 锚定中的滚动容器(贴底不滚 bug 修复面):卸载清理时同步摘旗用——rAF 循环可被
@@ -298,8 +304,15 @@ export const ToolSegBlock = memo(function ToolSegBlock({
    *  「运行中不应自动显示具体命令」:运行中只显折叠头,具体命令/思考行点折叠头才见 */
   const foldable = foldableEarly && runFolded !== true;
   /** 展开态跨渲染保持(「运行中展开=正常显示折叠行和阶段正文」:
-   *  折叠体默认收着,点折叠头才看段内工具/思考行) */
-  const [segOpen, setSegOpen] = useState(false);
+   *  折叠体默认收着,点折叠头才看段内工具/思考行);按会话+段首键持久(虚拟窗重挂续态) */
+  const [segOpen, setSegOpen] = useOpenMemory(foldScope, `seg-open:${segKey}`);
+  // 懒建隐藏子树:初始即收合(整段随轮折叠 closed)的新挂载不建段内行——段内可有数百
+  // 工具/思考行,虚拟窗滚回顶部重挂该段时一次性建满 DOM=主线程卡顿+顶部 spacer 空白帧
+  // (实机「滑到顶卡一下/用户气泡区白屏」)。首次整段展开才挂载,此后保持既有「挂载不回卸」
+  // 语义(收合过渡动画与二次展开零重挂)
+  const openedOnceRef = useRef(false);
+  if (!closed) openedOnceRef.current = true;
+  const nodes = openedOnceRef.current ? buildSegNodes(seg, taskAgentOf) : [];
   const segNodes = nodes.map((n) => {
     if (n.type === 'entry') {
       if (n.entry.kind === 'thinking') return renderThinking(n.entry);

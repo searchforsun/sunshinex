@@ -215,7 +215,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                   </button>
                 </span>
               </div>
-              {/* 信息竖排块:连接目标(用户@主机:端口,mono)/认证形态/远端系统(test 面 uname 探测
+              {/* 信息竖排块:连接目标(用户@主机:端口)/认证形态/远端系统(test 面 uname 探测
                   回填,缺省不显)/密钥路径(auth=key 且设了路径) */}
               <div className="sx-remote-host-info">
                 <div className="sx-remote-host-info-row">

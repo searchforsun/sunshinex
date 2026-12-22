@@ -29,7 +29,7 @@ node scripts/gui-verify.mjs drive font-preset
 1. 视口回读 dpr 钉 1440×900；幂等开设置；点「General/通用」导航项。
 2. 等四卡就绪（`.sx-font-preset-card` 计数=4）→ `scrollIntoView` 居中并可视落定
    （滚动先于采样——滚动早于面板渲染是静默 no-op）。
-3. **等宽单源断言**：四卡工具行 computed `font-family` 逐卡相等（`--font-mono` :root 单源）。
+3. **字体管线断言**：四卡代码行 computed `font-family` 逐卡相等（`--font-mono` :root 单源）；四卡工具行字族=各自正文预设字族（`--font-ui` 随预设）。
 4. **字格成行断言**：卡片按 rect.top 分组（20px 容差组键），共享一行的卡组内工具行/代码行
    `rect.top` 差 ≤1px。
 5. **预设个性断言**（初始采样即可判——标本不吃全局继承）：默认卡正文族含 Inter（内置字族真渲染）、

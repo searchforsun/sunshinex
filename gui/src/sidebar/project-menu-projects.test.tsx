@@ -34,9 +34,8 @@ function renderProjects(rows: WorkspaceRow[] | null, over: Partial<Parameters<ty
       onToggleProjects={() => undefined}
       busy={false}
       onAddWorkspace={() => undefined}
-      actionError=""
       rows={rows}
-      listError=""
+      loadingWorkspaces={rows === null}
       openSlugs={new Set(['rem', 'loc'])}
       sessionsBySlug={{}}
       showAllBySlug={{}}

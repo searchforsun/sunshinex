@@ -186,9 +186,13 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 稳定段 golden / Sunx 章程 / 共享行钉长（§10） | `src/harness/prompts/*.test.ts`（sunx-charter / entity-ref-line 等） | |
 | daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
 | GUI 图标 ≥14px（GUI-STYLE 铁律 7） | `gui/src/icon-min.test.ts` | |
+| 设置页 UI 字体跟随通用字体预设（`--font-ui`，代码样张/Monaco 保留等宽） | `gui/src/settings/__tests__/settings-font.test.ts` | 2026-12-22 用户裁定全量检查每个设置页/设置项 |
+| 侧栏截断会话标题 hover 1s 后匀速左滚一圈、瞬时归位、停 1s 循环，移开归位 | `gui/src/sidebar/session-title-marquee.test.ts` | data-cut/--cut-overflow 由 `ProjectMenu.markSideCut` 实测打点 |
 | 虚拟窗口阅读位回钉按锚块真实盒位移（单点 `pinReadingAnchor`，不按「实测−模型」算术补差） | `gui/src/pages/chat/MessageList.vlist-pin.test.tsx`（RO 当拍 / 换界）+ `gui/src/pages/chat/use-chat-scroll.anchor.test.ts`（锚与回钉量） | 算术补差与浏览器布局期钳位叠加=视口被推进 spacer（白屏一帧） |
 | 虚拟窗口块高落账只认挂载可见块的 RO 交付（卸载 / 隐藏驻留座 `display:none` 的 height=0 收尾丢弃） | `gui/src/pages/chat/MessageList.vlist-pin.test.tsx`（卸载归零 / 隐藏归零两例） | 卸载归零当真实收缩=高度表清零；滚回换界内容高与模型差几千 px=回钉拉回跳变（滚不到顶 + 滚动条上下闪） |
 | 段头/聚合头淡入动画只随 `data-enter` 播（虚拟窗重挂不重放）；折叠段收合侧 opacity 延迟一个高度时长；无近期折叠点击的 closed 翻转（run 收束自动收合）瞬时完成（`data-instant`） | `gui/src/fold-anim-gate.test.ts`（CSS 形态）+ `gui/src/pages/chat/ToolGroups.test.tsx`（点击分流） | 无闸时重挂重放 0.18s 淡入=快滚上翻视口顶空白一瞬；收合动画窗口=视口顶露空盒数帧（合成器呈现帧，强制重绘截图不可见） |
+| 折叠段隐藏子树懒建：初始即收合（`closed`）的新挂载不建段内工具/思考行；首次整段展开挂载后保持「挂载不回卸」 | `gui/src/pages/chat/concise-fold.test.tsx`（简洁 / 不折叠段两例） | 数百隐藏行随虚拟窗滚回顶部重挂一次性建满 DOM=主线程长帧（CPU 2x 实测 101ms），compositor 滚动期继续呈现旧 DOM=顶部 spacer 空白（滑到顶闪白 + 刻度跳转迟钝）；懒建后 23ms |
+| 段块展开态（简洁折叠体 + 聚合组）与行内展开态（工具行详情 / 思考全文 / 气泡展开 / 轮尾变更列表）跨虚拟窗重挂保持（`foldScope` / `row-view-memory` 会话作用域） | `gui/src/pages/chat/concise-fold.test.tsx`（重挂续态）+ `gui/src/pages/chat/row-view-memory.test.tsx` | 虚拟窗卸载滚出块会丢组件本地 state=前面展开某行滑动后自己折叠（与运行完成自动折叠无关） |
 | R1 分层反向边（§4） | `scripts/arch-check.mjs` + `src/arch-check.test.ts` | TECH-DEBT Q 类 tui 边族自此脚本化；目录级互引仍归 TECH-DEBT 人工轮 |
 | R2 ID 方言（§4） | 同上 | 前缀方言全表唯一登记见 src/ids.ts |
 | R3 提示词面动态源（§10） | 同上 | |

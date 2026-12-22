@@ -35,15 +35,15 @@ const sortRows = (rows: WorkspaceRow[], mode: WsSortMode): WorkspaceRow[] => {
 
 /** PROJECTS 区(D32 批PM-3 自 ProjectMenu 平移,行为零变化):分区头(折叠 + 添加工作区)
  *  + 工作区组列表(展开惰拉会话/组内行 attach)。纯渲染件,数据/动作 props 注入——
- *  分区折叠与添加工作区在途态(actionError/busy)留宿主。 */
+ *  分区折叠与添加工作区在途态(loadingWorkspaces/busy)留宿主；错误统一 toast 上浮，侧栏不画红字。 */
 interface ProjectsSectionProps {
   readonly projectsOpen: boolean;
   readonly onToggleProjects: () => void;
   readonly busy: boolean;
   readonly onAddWorkspace: (e: ReactMouseEvent<HTMLButtonElement>) => void;
-  readonly actionError: string;
   readonly rows: WorkspaceRow[] | null;
-  readonly listError: string;
+  /** 工作区清单首拉在途（无缓存且未失败） */
+  readonly loadingWorkspaces: boolean;
   /** 展开中的组 slug 集(「打开项目菜单不要自动关闭另一个项目的」:多组同开) */
   readonly openSlugs: ReadonlySet<string>;
   /** 组会话行按 slug 分桶(各组独立惰拉;拉取失败静默降级,下轮轮询自愈) */
@@ -96,7 +96,7 @@ interface ProjectsSectionProps {
 
 export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
-  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, actionError, rows, listError, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory, onOpenHostSettings } = props;
+  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, rows, loadingWorkspaces, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory, onOpenHostSettings } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
@@ -132,7 +132,6 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             </button>
           </span>
         </div>
-        {actionError !== '' && <p className="home-error">{actionError}</p>}
       </>
     );
   }
@@ -193,21 +192,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
         </div>
         <div className={`sx-collapse${projectsOpen ? ' open' : ''}`}>
           <ul className="workspace-list sx-groups" aria-label="workspace groups">
-            {rows === null && listError === '' && <li className="home-loading">{t('Loading workspaces…', '加载工作区…')}</li>}
-            {listError !== '' && (
-              <li className="home-error" role="alert">
-                {listError.startsWith('-> 401')
-                  ? t('Token expired — reopen the URL printed by `serve` (or append ?token=<new> to the address)', 'token 已失效——请重新打开 serve 启动时打印的链接(或在地址后追加 ?token=<新 token>)')
-                  : listError}
-              </li>
-            )}
+            {loadingWorkspaces && <li className="home-loading">{t('Loading workspaces…', '加载工作区…')}</li>}
             {rows !== null && shownWorkspaces.length === 0 && (
               <li className="no-sessions">{t('No projects yet', '暂无项目')}</li>
-            )}
-            {actionError !== '' && (
-              <li className="home-error" role="alert">
-                {actionError}
-              </li>
             )}
             {shownWorkspaces.map((row) => {
               const root = row.root; // const 捕获:root 收窄可入回调

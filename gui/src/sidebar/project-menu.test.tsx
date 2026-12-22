@@ -163,6 +163,21 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     rejectAttach(new Error('attach boom'));
     await waitFor(() => expect(onOpenFailed).toHaveBeenCalled());
     expect(onOpenSession).not.toHaveBeenCalled(); // 失败不打开(宿主清面+toast)
+    expect(document.querySelector('.home-error')).toBeNull(); // 侧栏不画红色报错文字
+  });
+
+  /** 2026-12-22 用户实测「不要在左侧菜单中显示任务红色报错文字」:动作/装载失败改走宿主 toast,
+   *  侧栏 DOM 零红字错误行。 */
+  it('工作区清单装载失败 → 走 onActionError toast,侧栏不画红字错误行', async () => {
+    const conn = makeConn();
+    (conn as unknown as { workspaces: unknown }).workspaces = vi.fn(async () => {
+      throw new Error('/workspaces -> 500');
+    });
+    const onActionError = vi.fn();
+    renderMenu(conn, { onActionError });
+    await waitFor(() => expect(onActionError).toHaveBeenCalled());
+    expect(document.querySelector('.home-error')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('「+ 添加工作区」:开「创建项目」弹窗(Task B1 公共化)→ 无桥回落内嵌 web 浏览 → 确认登记既有目录(只登记不建目录)', async () => {

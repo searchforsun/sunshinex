@@ -1,4 +1,5 @@
 import { useContext, useRef, useState } from 'react';
+import { useOpenMemory } from './row-view-memory';
 import type { ReactNode } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, GitFork, Undo2 } from 'lucide-react';
 import { t } from '../../i18n';
@@ -72,8 +73,11 @@ export function RunChangesBar({
   onRestore,
   onOpenTurn,
   onTurnRestore,
+  viewScope,
 }: {
   changes: ReadonlyArray<{ path: string; status: string; added: number | null; deleted: number | null; newLines?: number }>;
+  /** 展开态记忆作用域(视图实例;缺省不持久) */
+  viewScope?: string;
   /** 所属 run 条(本轮 diff 寻址/撤销寻址;缺省=旧装配回退 git 语义) */
   run?: Pick<ChatEntry, 'runSeq' | 'turn'>;
   onOpenDiff?: (path: string) => void;
@@ -82,9 +86,10 @@ export function RunChangesBar({
   onOpenTurn?: (run: number, path: string) => void;
   onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>;
 }): JSX.Element | null {
-  const [open, setOpen] = useState(false);
   const undoApi = useContext(TurnUndoContext);
   const journalId = undoApi.journalId;
+  /** 轮尾变更列表展开态跨虚拟窗重挂持久(按视图作用域+轮 seq) */
+  const [open, setOpen] = useOpenMemory(viewScope, `run-changes:${run?.runSeq ?? ''}`);
   const [restored, setRestored] = useState<ReadonlySet<string>>(() =>
     // 撤销持久化(「撤销后聚合行不应再出现」):重挂/切会话回来过滤已撤销行
     new Set(journalId !== '' && run?.runSeq !== undefined ? undonePaths(loadTurnUndone(), journalId, run.runSeq) : []),

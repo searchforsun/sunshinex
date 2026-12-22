@@ -10,7 +10,7 @@ import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
 /**
  * ExternalAgentsPane 直测(外置智能体设置页,plan Task 12 五场景 + 2026-12-19 截图评审七改+
  * 探测三改):conn 全桩零真出站。判别力:①卡片渲染(原厂 logo/行1=名+description/行2=状态点+命令
- * 持久化状态点(sx-mcp-dot)+命令行 mono,零「详情」折叠钮;probe 结果走项目三档 toast 不落卡内;
+ * 持久化状态点(sx-mcp-dot)+命令行(跟随 UI 字族),零「详情」折叠钮;probe 结果走项目三档 toast 不落卡内;
  * 开关置卡头最右;probe 失败态点 err 而非行替换);②快速添加行(七家 logo 一字排开,点一下建
  * {id:presetId,preset};id 已存在自动随机后缀 codex-<8hex>;Custom 入口 id 预填 custom-<8hex>);
  * ③编辑弹窗(类型锁定不可改——预置回显预置名/custom 恒自定义;id 编辑锁定;approval 下拉 i18n
@@ -84,7 +84,7 @@ beforeEach(() => {
 });
 
 describe('ExternalAgentsPane 卡片渲染', () => {
-  it('卡片:原厂 logo/行1 名+description(无 id·)/行2 状态点+命令 mono/零「详情」钮/开关置最右;probe 走 toast 不落卡内;失败点 err', async () => {
+  it('卡片:原厂 logo/行1 名+description(无 id·)/行2 状态点+命令/零「详情」钮/开关置最右;probe 走 toast 不落卡内;失败点 err', async () => {
     const conn = connOf(viewOf([
       entryOf(),
       entryOf({ id: 'claude-work', name: 'Claude Code', command: 'claude', args: ['-p'], dialect: 'claude-stream-json', description: 'work account', loginHint: 'claude auth login' }),

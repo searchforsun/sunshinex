@@ -70,4 +70,59 @@ describe('简洁模式折叠头恒在', () => {
     expect(c.querySelector('.seg-collapse')!.className).not.toContain('open');
     expect(c.querySelector('.seg-collapse.open')).toBeNull();
   });
+
+  it('初始即收合的新挂载不建隐藏行:展开折叠头按需挂载,收合后保持挂载(不重挂/平滑动画)', () => {
+    const seg = [tool('a', 'read', { path: 'a.ts' }), tool('b', 'exec', { command: 'ls' })];
+    const renderTool = (e: ChatEntry) => <ToolEntryView key={e.key} entry={e} conn={conn} sessionId="s" />;
+    const make = (closed: boolean) => (
+      <ToolSegBlock seg={seg} closed={closed} renderTool={renderTool} renderThinking={none} renderAssistant={none} />
+    );
+    const view = render(make(true));
+    // 虚拟窗滚回顶部重挂封口轮段:整段不可见,不建段内隐藏行(数百行一次性建满=主线程卡顿+顶部空白帧)
+    expect(view.container.querySelectorAll('.entry-tool')).toHaveLength(0);
+    view.rerender(make(false)); // 展开整段:行挂载(简洁折叠体仍收着,CSS 收起)
+    expect(view.container.querySelector('.concise-fold')).not.toBeNull();
+    expect(view.container.querySelectorAll('.entry-tool')).toHaveLength(2);
+    fireEvent.click(view.container.querySelector('.concise-fold') as HTMLButtonElement);
+    expect(view.container.querySelector('.concise-body')!.className).toContain('open');
+    fireEvent.click(view.container.querySelector('.concise-fold') as HTMLButtonElement); // 收合折叠体
+    expect(view.container.querySelector('.concise-body')!.className).not.toContain('open');
+    expect(view.container.querySelectorAll('.entry-tool')).toHaveLength(2); // 挂载不回卸
+  });
+
+  it('虚拟窗重挂续态:简洁折叠体/聚合组展开态跨卸载重挂保持(foldScope 会话域)', () => {
+    const seg = [
+      tool('p1', 'read', { path: 'a.ts' }),
+      tool('p2', 'read', { path: 'b.ts' }),
+      tool('p3', 'exec', { command: 'ls' }),
+    ];
+    const renderTool = (e: ChatEntry) => <ToolEntryView key={e.key} entry={e} conn={conn} sessionId="s" />;
+    const make = () => (
+      <ToolSegBlock seg={seg} closed={false} foldScope="persist-scope-1" renderTool={renderTool} renderThinking={none} renderAssistant={none} />
+    );
+    const first = render(make());
+    fireEvent.click(first.container.querySelector('.concise-fold') as HTMLButtonElement);
+    fireEvent.click(first.container.querySelector('.tool-group-head') as HTMLButtonElement);
+    expect(first.container.querySelector('.concise-body')!.className).toContain('open');
+    expect(first.container.querySelector('.tool-group-members')!.className).toContain('open');
+    first.unmount(); // 滚出虚拟窗
+    const second = render(make()); // 重挂(新组件实例)
+    expect(second.container.querySelector('.concise-fold')!.getAttribute('aria-expanded')).toBe('true');
+    expect(second.container.querySelector('.concise-body')!.className).toContain('open');
+    expect(second.container.querySelector('.tool-group-members')!.className).toContain('open');
+  });
+
+  it('不折叠段(全逃逸行)初始收合同样懒建:整段展开即挂载,再收合保持挂载', () => {
+    const seg = [tool('a', 'spawn', { prompt: 'x', label: '分析' }), tool('b', 'ask_question', { question: 'q' })];
+    const renderTool = (e: ChatEntry) => <ToolEntryView key={e.key} entry={e} conn={conn} sessionId="s" />;
+    const make = (closed: boolean) => (
+      <ToolSegBlock seg={seg} closed={closed} renderTool={renderTool} renderThinking={none} renderAssistant={none} />
+    );
+    const view = render(make(true));
+    expect(view.container.querySelectorAll('.entry-tool')).toHaveLength(0);
+    view.rerender(make(false));
+    expect(view.container.querySelectorAll('.entry-tool')).toHaveLength(2);
+    view.rerender(make(true));
+    expect(view.container.querySelectorAll('.entry-tool')).toHaveLength(2);
+  });
 });

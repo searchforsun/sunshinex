@@ -111,7 +111,7 @@ export interface ClosedTab {
 
 /** 单会话标签态:tabs 行序即标签条渲染序;width 只钳最小 440,无上限(clamp 于 setWidth;
  * G14.183 最小列宽=主对话/侧栏共用;G14.2xx 用户裁定:最大宽限制退役——三栏均只留最小宽钳制)。
- * recentClosed=最近关闭历史(新者在前,cap 10——closeTab 单点维护,reopenLastClosed 消费) */
+ * recentClosed=最近关闭历史(新者在前,cap 50——closeTab 单点维护,reopenLastClosed 消费) */
 export interface TabSessionState {
   readonly tabs: readonly TabInstance[];
   readonly activeUid: string | null;
@@ -209,8 +209,8 @@ export function openTab(
   return { ...states, [sessionId]: { ...cur, tabs: [...cur.tabs, tab], activeUid: uid } };
 }
 
-/** 最近关闭历史深度(新者在前;超出截尾——chrome 同量级) */
-const RECENT_CLOSED_CAP = 10;
+/** 最近关闭历史深度(新者在前;超出截尾——2026-12-22 用户裁定提高上限) */
+const RECENT_CLOSED_CAP = 50;
 
 /** 跨会话剔除某类型页签(开席 + recentClosed)——agentTeams 关闭时收口 agents 历史签/盘档残留;
  *  活动位若被剔则承继首个剩余签;全席无变化时原引用返回 */

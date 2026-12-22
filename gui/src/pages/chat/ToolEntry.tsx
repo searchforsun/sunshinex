@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react';
+import { useNumberSetMemory, useOpenMemory } from './row-view-memory';
 import { Fragment, memo, useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import type { ChatEntry } from '../../chat-reducer';
@@ -31,6 +32,7 @@ export const ToolEntryView = memo(function ToolEntryView({
   entry,
   conn,
   sessionId,
+  viewScope,
   callId,
   onOpenFile,
   onOpenDiff,
@@ -49,6 +51,8 @@ export const ToolEntryView = memo(function ToolEntryView({
   entry: ChatEntry;
   conn: Connection;
   sessionId: string;
+  /** 展开态记忆作用域(视图实例;缺省回落 sessionId) */
+  viewScope?: string;
   callId?: string;
   onOpenFile?: (path: string) => void;
   onOpenDiff?: (callId: string, path: string) => void;
@@ -75,9 +79,11 @@ export const ToolEntryView = memo(function ToolEntryView({
    *  到指定气泡」):journalId=目标实例,text=消息正文——App 打开目标会话并定位该条气泡 */
   onOpenSunxBubble?: (journalId: string, text: string) => void;
 }): JSX.Element {
-  const [expanded, setExpanded] = useState(false);
+  /** 行展开态跨虚拟窗重挂持久(视图作用域):展开详情后滚出窗口再回来不丢 */
+  const memScope = viewScope ?? sessionId;
+  const [expanded, setExpanded] = useOpenMemory(memScope, `tool:${entry.key}`);
   /** task_wait 逐目标行展开态(「两个任务要分开展开详情」):按目标序号各自开合 */
-  const [waitOpen, setWaitOpen] = useState<ReadonlySet<number>>(new Set());
+  const [waitOpen, setWaitOpen] = useNumberSetMemory(memScope, `tool-wait:${entry.key}`);
   /** 办公模式(ui-mode.ts):行不可展开(read 行整行开文件=跳转保留);文件行去 +/- 统计;非跳转行只显
    *  类动词头(「执行了命令」),命令/目标原文不显 */
   const office = useUiMode() === 'office';

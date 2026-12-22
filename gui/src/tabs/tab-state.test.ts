@@ -138,7 +138,7 @@ describe('tab-state 纯逻辑(spec §1 标签模型)', () => {
     expect(stripTabType(stripped, 'agents')).toBe(stripped); // 无变化原引用
   });
 
-  it('G14.2xx 标签搜索数据面:openTab 落 createdAt;closeTab 压 recentClosed 头部(cap 10);reopenClosed 按索引重开随弹随消', () => {
+  it('G14.2xx 标签搜索数据面:openTab 落 createdAt;closeTab 压 recentClosed 头部(cap 50);reopenClosed 按索引重开随弹随消', () => {
     let s = ensureSession({}, 's1', probe);
     s = openTab(s, 's1', 'file', { path: 'a.ts' }, probe);
     expect(typeof s.s1.tabs[0]!.createdAt).toBe('number'); // 弹窗相对时间面
@@ -155,14 +155,14 @@ describe('tab-state 纯逻辑(spec §1 标签模型)', () => {
     expect(s.s1.tabs.map((t) => t.params.path)).toContain('b.ts');
     // 索引越界 → 原引用返回
     expect(reopenClosed(s, 's1', 5, probe)).toBe(s);
-    // cap 10:关 12 个只留最近 10 条
+    // cap 50:关 55 个只留最近 50 条
     let c = ensureSession({}, 'c', probe);
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 55; i += 1) {
       c = openTab(c, 'c', 'file', { path: `f${i}.ts` }, probe);
       c = closeTab(c, 'c', c.c.tabs[c.c.tabs.length - 1]!.uid);
     }
-    expect(c.c.recentClosed).toHaveLength(10);
-    expect(c.c.recentClosed[0]!.params.path).toBe('f11.ts'); // 新者在前
+    expect(c.c.recentClosed).toHaveLength(50);
+    expect(c.c.recentClosed[0]!.params.path).toBe('f54.ts'); // 新者在前
   });
 });
 

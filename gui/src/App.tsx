@@ -171,7 +171,7 @@ function AppShell(): JSX.Element {
   }, []);
   /** 会话级操作失败提示(use-op-error 单点,技术债 D53 批E 外提):sx-toast 3s 自隐;
    *  showOpMessage=同槽正向提示(缓存清理释放量等) */
-  const { opError, showOpError, showOpMessage } = useOpError();
+  const { opError, opErrorTone, showOpError, showOpMessage } = useOpError();
   /** G8d/G14.2xx 子智能体活动聚合按会话分桶+LRU(use-agent-projections 单点;onEvent 归约与
    *  services.agentActivities 消费) */
   const { agentActivitiesBySession, bumpActs, dropPendingFolds, flushActsNow } = useAgentBuckets();
@@ -1075,6 +1075,7 @@ function AppShell(): JSX.Element {
     catalogTick,
     dev,
     opError,
+    opErrorTone,
     webPoolItems,
     curSeatRef,
     onTabMeta,
