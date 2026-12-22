@@ -1143,7 +1143,9 @@ export function MessageList(props: MessageListProps): JSX.Element {
         const old = pending.get(key) ?? heightsRef.current.get(key);
         if (old !== undefined && Math.abs(old - h) <= 0.5) continue;
         // 0 高缺省不落账(空壳噪声);但已知高度真降到 0 必须落账——收合瞬时翻零(data-instant)
-        // 不落账=模型永停旧高,spacer 虚高整段收合高,视口顶空白直到下次模型刷新
+        // 不落账=模型永停旧高。为何立即落账安全:已挂块的模型高只进 offsets,不改任何 spacer
+        // (顶部 spacer=块前缀和、底部=总高−块后缀和,同源同减),滚动中落账零布局抖动;反而
+        // 不落账=陈旧高在窗口边界换挂时 ±旧高振荡=「滚动条上下闪」(实机报障),立即落账即根治
         if (!(h > 0.5) && !(old !== undefined && old - h > 0.5)) continue;
         const idx = unitIndexByKeyRef.current.get(key);
         // 贴底时流式块也即时落账:贴底期视口钉在底部,spacer 变化

@@ -334,24 +334,29 @@ describe('ScheduleConfig 上下三段', () => {
     );
   });
 
-  it('底部 dock：工作区 pill（无＋）/权限 pill/与输入框同一枚模型 pill（模型菜单+强度滑块）；保存钮不在 dock', async () => {
+  it('底部 dock：工作区 pill（无＋）/权限 pill/模型 pill 缺省跟随当前会话（首项可来回切）；保存钮不在 dock', async () => {
     const { conn, createSchedule } = makeConn();
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByText(bi('Default workspace', '默认工作区'))).toBeDefined();
     expect(screen.queryByTitle(bi('Add workspace', '新增工作目录'))).toBeNull();
     expect(screen.getByText(bi('Full access', '完全访问'))).toBeDefined();
     const modelPill = screen.getByRole('button', { name: 'model' });
-    expect(modelPill.textContent).toContain('DeepSeek');
+    // 缺省=跟随当前会话（2026-12-22 用户裁定首项；存盘省略 model=执行不动目标会话内芯）
+    expect(modelPill.textContent).toMatch(/Follow current session|跟随当前会话/);
     expect(modelPill.querySelector('.model-effort-chip')?.textContent).toBe(effortLabel('medium'));
     fireEvent.click(modelPill);
-    expect(screen.getByRole('menu', { name: 'model menu' })).toBeDefined();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'glm-4.7' }));
+    const menu = screen.getByRole('menu', { name: 'model menu' });
+    expect(screen.getByRole('menuitem', { name: bi('Follow current session', '跟随当前会话') }).className).toContain('current');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'glm-4.7' }));
     expect(modelPill.textContent).toContain('glm-4.7');
+    // 选回跟随（弹层选中不收口——直接点首项）
+    fireEvent.click(screen.getByRole('menuitem', { name: bi('Follow current session', '跟随当前会话') }));
+    expect(modelPill.textContent).toMatch(/Follow current session|跟随当前会话/);
 
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '检查仓库' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(createSchedule).toHaveBeenCalledTimes(1));
-    expect(createSchedule.mock.calls[0]![0].model).toBe('glm-4.7');
+    expect(createSchedule.mock.calls[0]![0].model).toBeUndefined();
     expect(document.querySelector('.sx-composer-foot .sx-schedule-mode-pill')).not.toBeNull();
     expect(document.querySelector('.sx-composer-foot .sx-schedule-save')).toBeNull();
     expect(screen.getByRole('button', { name: bi('Create', '创建') })).toBeDefined();

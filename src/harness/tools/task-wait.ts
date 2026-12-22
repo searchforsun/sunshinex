@@ -37,12 +37,33 @@ function readTail(filePath: string, lines: number): string {
   }
 }
 
-/** 终态回执体（bg-wake 批C 导出）：宿主起轮处唤醒通知文复用单点（receiptBody(t, WAKE_HINT_RECEIPT_TOOL)） */
+/** 时刻格式化(观察面,精确到秒):本地 YYYY-MM-DD HH:MM:SS——跨日执行不歧义 */
+function fmtClock(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** 时长格式化(观察面,精确到秒):compact h/m/s(1h2m3s / 34m12s / 45s) */
+function fmtElapsed(ms: number): string {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}h${m}m${s}s`;
+  if (m > 0) return `${m}m${s}s`;
+  return `${s}s`;
+}
+
+/** 终态回执体（bg-wake 批C 导出）：宿主起轮处唤醒通知文复用单点（receiptBody(t, WAKE_HINT_RECEIPT_TOOL)）。
+ *  头行带开始/结束时刻与已运行时长（2026-12-22 用户裁定「等待任务返回的信息有必要加上开始时间,
+ *  和有结束时间,精确到 s」——模型不再乱猜执行时间;running 行 endedAt 缺席=elapsed 按 now 计） */
 export function receiptBody(t: BackgroundTask, againTool: string): string {
   const code = t.exitCode !== undefined ? `, exit ${t.exitCode}` : '';
   // 收口原因透出(异常结束也要支持唤醒):stopped 行带 manual/agent/cascade/interrupt
   const reason = t.status === 'stopped' && t.stopReason !== undefined ? `, ${t.stopReason}` : '';
-  const head = `${t.id} (${t.kind}) ${t.status}${code}${reason} — ${t.title ?? t.label}`; // 任务名优先
+  const times = `started ${fmtClock(t.startedAt)}${t.endedAt !== undefined ? `, ended ${fmtClock(t.endedAt)}` : ''}, elapsed ${fmtElapsed((t.endedAt ?? Date.now()) - t.startedAt)}`;
+  const head = `${t.id} (${t.kind}) ${t.status}${code}${reason} — ${t.title ?? t.label} (${times})`; // 任务名优先
   if (t.status === 'running') {
     return `${head} (still running; call ${againTool} again to continue waiting, or task_stop / agent_team_task_stop to cancel)`;
   }
@@ -197,7 +218,9 @@ function formatReceipt(
       bt.status === 'failed' || bt.status === 'cancelled'
         ? ' — terminal; to redo this work, create a new task with create_agent_team_task'
         : '';
-    lines.push(`${id} (board) ${bt.status} — ${bt.title}${hint}`);
+    // 板任务同样带时刻面(2026-12-22 用户裁定「各种后台命令/子智能体/团队任务获取任务信息
+    // 都带上时间」):创建=任务诞生,更新=末次状态变迁(派发/终态),elapsed=诞生至今
+    lines.push(`${id} (board) ${bt.status} — ${bt.title} (created ${fmtClock(bt.createdAt)}, updated ${fmtClock(bt.updatedAt)}, elapsed ${fmtElapsed(Date.now() - bt.createdAt)})${hint}`);
   }
   const total = result.tasks.length + boardWaitIds.length;
   const head = result.settled

@@ -266,6 +266,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
               // G14.2xx 查询变更即重置 active:残留箭头位在新命中集上会指向邻项(回车选中非目标)
               setFilePalActive(0);
               void loadWorkspaceFiles().then((files) => setFilePalFiles(files));
+              loadRefEntries(); // @ 面板子智能体定义组数据源(懒加载缓存,首次触发一次)
               setRefPal(null);
             } else if (rt !== null) {
               setRefPal(rt);

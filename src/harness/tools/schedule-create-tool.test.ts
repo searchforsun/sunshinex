@@ -169,20 +169,22 @@ describe('create_scheduled_task', () => {
     assert.equal(calls[0]!.targetJournalId, undefined, '缺省=每次新建');
     assert.match(r1.stdout, /opens a new session/);
 
-    // 项目身份 + target:'self' → project+自身 journal
+    // 项目身份 + target:'self' → project+自身 journal；模型缺省跟随当前会话（2026-12-22 用户裁定：不继承输入框）
     const execSelf = execOf(makeCreateScheduledTaskTool(seam, '/w/p', () => now, () => ({
-      effort: 'medium', mode: 'read-only',
+      model: 'glm-4.7', effort: 'medium', mode: 'read-only',
       target: { kind: 'project', journalId: 'self-jid', label: '迁移方案' },
     })));
     const r2 = await execSelf(input({ target: 'self' }));
     assert.equal(calls[1]!.target, 'project');
     assert.equal(calls[1]!.targetJournalId, 'self-jid');
     assert.equal(calls[1]!.targetLabel, '迁移方案');
+    assert.equal(calls[1]!.model, undefined, 'self 落点缺省跟随当前会话');
     assert.match(r2.stdout, /into this very session/);
 
-    // 项目身份 + 'new_session' 显式 → 同缺省
+    // 项目身份 + 'new_session' 显式 → 同缺省；新建落点仍继承输入框模型
     await execSelf(input({ target: 'new_session' }));
     assert.equal(calls[2]!.targetJournalId, undefined);
+    assert.equal(calls[2]!.model, 'glm-4.7');
 
     // 非法值 INVALID_ARG
     await assert.rejects(() => execSelf(input({ target: 'weird' })), (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG');
@@ -202,6 +204,7 @@ describe('create_scheduled_task', () => {
     assert.equal(calls[3]!.target, 'sunx');
     assert.equal(calls[3]!.targetJournalId, 'sx-jid');
     assert.equal(calls[3]!.targetGroupId, 'grp_default');
+    assert.equal(calls[3]!.model, undefined, 'sunx 落点恒当前会话 → 缺省跟随');
     assert.match(r3.stdout, /into this Sunx session/);
 
     // 通道身份：恒发绑定聊天（含平台快照）
@@ -213,6 +216,7 @@ describe('create_scheduled_task', () => {
     assert.equal(calls[4]!.target, 'channel');
     assert.equal(calls[4]!.targetChannelId, 'feishu-1');
     assert.equal(calls[4]!.targetPlatform, 'feishu');
+    assert.equal(calls[4]!.model, undefined, '通道落点恒当前会话 → 缺省跟随');
     assert.match(r4.stdout, /into this channel chat session/);
 
     // 身份缺席（TUI/CLI）：'self' INVALID_ARG；缺省=纯 project

@@ -89,6 +89,6 @@ describe('useQueue pauseAndSend 暂停竞窗闸(D140)', () => {
     await act(async () => {
       await r2.current.pauseAndSend({ seq: 2, text: '压缩通道' });
     });
-    expect(setChat2).toHaveBeenCalledTimes(2); // 两拍:点击乐观回显在座 → compacting 响应撤回(让位压缩提示;daemon 压缩完成广播 user 帧再落)
+    expect(setChat2).not.toHaveBeenCalled(); // compacting=true 零回显:气泡不抢在压缩提示前面,daemon 压缩完成广播 user 帧落
   });
 });

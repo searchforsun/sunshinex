@@ -2337,7 +2337,16 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
    *  无切换器 409 not switchable / 未知 id 400 unknown model(不动现状) */
   private handleModels(res: http.ServerResponse): void {
     const sw = this.model instanceof ModelSwitcher ? this.model : undefined;
-    this.send(res, 200, { choices: (sw?.choices() ?? []).map((c) => ({ id: c.id, model: c.model, ...(c.displayName !== undefined ? { displayName: c.displayName } : {}) })) });
+    // choices 全字段透出（显示名/缺省强度/视觉位）——SUNX 群聊等无会话面与主对话菜单同观感
+    this.send(res, 200, {
+      choices: (sw?.choices() ?? []).map((c) => ({
+        id: c.id,
+        model: c.model,
+        ...(c.displayName !== undefined ? { displayName: c.displayName } : {}),
+        ...(c.reasoningEffort !== undefined ? { effort: c.reasoningEffort } : {}),
+        ...(c.supportsImages !== undefined ? { supportsImages: c.supportsImages } : {}),
+      })),
+    });
   }
 
   private handleSessionModelGet(res: http.ServerResponse, id: string): void {

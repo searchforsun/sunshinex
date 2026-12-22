@@ -196,7 +196,7 @@ export function makeCreateScheduledTaskTool(
       '- week: weekdays=[1..7] (1=Mon..7=Sun) + at="HH:mm"\n' +
       '- month: day_of_month=1..31 + at="HH:mm"\n' +
       '- year: month=1..12 + day + at="HH:mm"\n' +
-      'All wall-clock times are the user’s local time. start_at (ISO-8601) is both the first allowed run and the recurrence anchor; JSON null = now. until (ISO-8601) is an inclusive deadline; JSON null = no deadline. name must be 1..80 chars. Workspace, model, permission mode, and thinking effort are inherited from the current input box and are NOT parameters of this tool — do not try to set them. Examples: 每天 9:00 → {unit:"day",every:1,at:"09:00"}; 每 30 分钟 → {unit:"minute",every:30}; 每周一三五 10:30 → {unit:"week",every:1,weekdays:[1,3,5],at:"10:30"}; 每月 1 号 9:00 → {unit:"month",every:1,dayOfMonth:1,at:"09:00"}. By default each trigger opens a NEW session in the workspace; pass target:"self" to submit into the current session instead. Use this when the user asks to create a recurring unattended task; for a single future wake-up inside this session use schedule_wakeup/schedule_task instead.',
+      'All wall-clock times are the user’s local time. start_at (ISO-8601) is both the first allowed run and the recurrence anchor; JSON null = now. until (ISO-8601) is an inclusive deadline; JSON null = no deadline. name must be 1..80 chars. Workspace, model, permission mode, and thinking effort are inherited from the current input box and are NOT parameters of this tool — do not try to set them. When the task submits into an existing session (target:"self", or a Sunx/channel session), the model follows that session’s own model by default. Examples: 每天 9:00 → {unit:"day",every:1,at:"09:00"}; 每 30 分钟 → {unit:"minute",every:30}; 每周一三五 10:30 → {unit:"week",every:1,weekdays:[1,3,5],at:"10:30"}; 每月 1 号 9:00 → {unit:"month",every:1,dayOfMonth:1,at:"09:00"}. By default each trigger opens a NEW session in the workspace; pass target:"self" to submit into the current session instead. Use this when the user asks to create a recurring unattended task; for a single future wake-up inside this session use schedule_wakeup/schedule_task instead.',
     category: 'task',
     display: { verb: 'SCHEDULE', targetFields: ['name'] },
     parameters: {
@@ -263,7 +263,6 @@ export function makeCreateScheduledTaskTool(
       // 工作区/权限/强度只从当前输入框继承（模型面没有对应参数，旧模型多发同名键也一律忽略）
       const root = defaultRoot ?? process.cwd();
       const inherited = defaults?.() ?? {};
-      const model = inherited.model;
       const effort = inherited.effort ?? 'medium';
       const mode = inherited.mode ?? 'full-access';
       const startAt = absent(raw.start_at, true) ? now() : parseIso(raw.start_at, 'start_at');
@@ -272,13 +271,18 @@ export function makeCreateScheduledTaskTool(
         throw new CodedToolError('INVALID_ARG', 'until must be after start_at');
       }
       const targetDefaults = inherited.target;
+      const resolved = resolveTarget(raw.target, targetDefaults);
+      // 落点=已有会话（self/sunx/通道）→ 缺省「跟随当前会话」（2026-12-22 用户裁定）：不带 model，
+      // 执行不动该会话内芯；新建会话落点仍继承输入框模型
+      const inExisting = resolved !== null && (resolved.targetJournalId !== undefined || resolved.target === 'channel');
+      const model = inExisting ? undefined : inherited.model;
       const draft: ScheduleCreateDraft = {
         name,
         prompt,
         root,
         // 落点解析：缺省=每次新建；显式 'self'=发本会话；
         // sunx/通道身份恒发自己（target 参数忽略）
-        ...(resolveTarget(raw.target, targetDefaults)),
+        ...(resolved ?? {}),
         ...(model !== undefined ? { model } : {}),
         effort,
         mode,
@@ -294,7 +298,7 @@ export function makeCreateScheduledTaskTool(
         `created scheduled task "${v.name}" (${v.id})`,
         `next run: ${when}`,
         `workspace: ${root}`,
-        `model: ${model ?? 'app default'}; effort: ${effort}; permission: ${mode}`,
+        `model: ${model ?? 'follows the target session (app default for new sessions)'}; effort: ${effort}; permission: ${mode}`,
         `cadence: ${cadenceText(recurrence)}`,
         draft.target === 'sunx'
           ? 'each trigger submits the task prompt into this Sunx session (no new session is created).'

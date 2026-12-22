@@ -43,6 +43,28 @@ function parentOf(path: string): string {
 /** 内置命令描述 zh 面已上移 CommandPalette.cmdDescOf 单源(两面板同数据源同口径,
  *  渲染期 t 求值随语言切换——原 getLanguage() 装载期取词在切换后滞后,一并退役) */
 
+/** 组内筛选行(「+ 中所有组超过一定数量都支持内部筛选」):>6 行现身,与会话/技能既有
+ *  筛选同款(.sx-plus-search);keydown stopPropagation=composer 键链不接管筛选输入 */
+function PlusGroupFilter(props: { label: string; placeholder: string; value: string; onValue: (v: string) => void }): JSX.Element {
+  return (
+    <div className="sx-plus-search-wrap">
+      <input
+        type="text"
+        className="sx-plus-search"
+        aria-label={props.label}
+        placeholder={props.placeholder}
+        value={props.value}
+        onChange={(e) => props.onValue(e.target.value)}
+        onKeyDown={(e) => e.stopPropagation()}
+      />
+    </div>
+  );
+}
+
+/** 组内筛选谓词单点(小写 includes:名称/说明/id 混查) */
+const groupHit = (q: string, ...fields: Array<string | undefined>): boolean =>
+  q === '' || fields.some((f) => (f ?? '').toLowerCase().includes(q));
+
 export function ComposerPlusPanel({
   conn,
   sessionId,
@@ -236,6 +258,13 @@ export function ComposerPlusPanel({
   const [sessionQuery, setSessionQuery] = useState('');
   /** 技能筛选(「技能下面也要添加一行筛选框」) */
   const [skillQuery, setSkillQuery] = useState('');
+  /** 组内筛选态(2026-12-22 裁定「+ 中所有组超过一定数量都支持内部筛选」):>6 行现身 */
+  const [runtimeQuery, setRuntimeQuery] = useState('');
+  const [defsQuery, setDefsQuery] = useState('');
+  const [teamQuery, setTeamQuery] = useState('');
+  const [bgQuery, setBgQuery] = useState('');
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [fileQuery, setFileQuery] = useState('');
   const filteredSessions = useMemo(() => {
     if (sessionPicks === null) return null;
     const q = sessionQuery.trim().toLowerCase();
@@ -298,17 +327,7 @@ export function ComposerPlusPanel({
         <>
           <div className="sx-plus-sec">{t('Sessions', '会话')}</div>
           {sessionPicks !== null && sessionPicks.length > 6 && (
-            <div className="sx-plus-search-wrap">
-              <input
-                type="text"
-                className="sx-plus-search"
-                aria-label={t('Filter sessions', '筛选会话')}
-                placeholder={t('Filter sessions…', '筛选会话…')}
-                value={sessionQuery}
-                onChange={(e) => setSessionQuery(e.target.value)}
-                onKeyDown={(e) => e.stopPropagation()}
-              />
-            </div>
+            <PlusGroupFilter label={t('Filter sessions', '筛选会话')} placeholder={t('Filter sessions…', '筛选会话…')} value={sessionQuery} onValue={setSessionQuery} />
           )}
           {filteredSessions === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
           {filteredSessions !== null && filteredSessions.length === 0 && (
@@ -334,7 +353,12 @@ export function ComposerPlusPanel({
       {onInsertEntity !== undefined && runtimeSubagents !== undefined && runtimeSubagents.length > 0 && (
         <>
           <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
-          {runtimeSubagents.map((r) => (
+          {runtimeSubagents.length > 6 && (
+            <PlusGroupFilter label={t('Filter sub-agents', '筛选子智能体')} placeholder={t('Filter sub-agents…', '筛选子智能体…')} value={runtimeQuery} onValue={setRuntimeQuery} />
+          )}
+          {runtimeSubagents
+            .filter((r) => groupHit(runtimeQuery.trim().toLowerCase(), r.label))
+            .map((r) => (
             <button
               key={`run:${r.key}`}
               type="button"
@@ -353,7 +377,7 @@ export function ComposerPlusPanel({
               <span className="sx-plus-name">{r.label}</span>
               {r.status !== undefined && <span className="sx-plus-desc">{subagentStatusLabel(r.status)}</span>}
             </button>
-          ))}
+            ))}
         </>
       )}
       {/*  「+ 中已有子智能体和团队,将他们提前,后台命令单独分出」：
@@ -365,7 +389,12 @@ export function ComposerPlusPanel({
           <div className="sx-plus-sec">{t('Sub-agent definitions', '子智能体定义')}</div>
           {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
           {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agent definitions', '暂无子智能体定义')}</div>}
-          {agents?.map((a) => (
+          {agents !== null && agents.length > 6 && (
+            <PlusGroupFilter label={t('Filter sub-agent definitions', '筛选子智能体定义')} placeholder={t('Filter sub-agent definitions…', '筛选子智能体定义…')} value={defsQuery} onValue={setDefsQuery} />
+          )}
+          {agents
+            ?.filter((a) => groupHit(defsQuery.trim().toLowerCase(), a.name, a.id))
+            .map((a) => (
             <button
               key={`$${a.id}`}
               type="button"
@@ -385,7 +414,7 @@ export function ComposerPlusPanel({
               <EntityChipIcon kind="subagent" agent={a.id} external={a.externalAgent} />
               <span className="sx-plus-name">{a.name}</span>
             </button>
-          ))}
+            ))}
         </>
       )}
       {conn.teamsView !== undefined && (
@@ -393,7 +422,12 @@ export function ComposerPlusPanel({
           <div className="sx-plus-sec">{t('Agent Teams', '智能体团队')}</div>
           {teams === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
           {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{t('No teams', '暂无团队')}</div>}
-          {teams?.map((tm) => (
+          {teams !== null && teams.length > 6 && (
+            <PlusGroupFilter label={t('Filter teams', '筛选团队')} placeholder={t('Filter teams…', '筛选团队…')} value={teamQuery} onValue={setTeamQuery} />
+          )}
+          {teams
+            ?.filter((tm) => groupHit(teamQuery.trim().toLowerCase(), tm.name, tm.id))
+            .map((tm) => (
             <button
               key={`#${tm.id}`}
               type="button"
@@ -407,7 +441,7 @@ export function ComposerPlusPanel({
               <EntityChipIcon kind="team" />
               <span className="sx-plus-name">{tm.name}</span>
             </button>
-          ))}
+            ))}
         </>
       )}
       {/* 后台命令独立分区：本会话运行实例 entity chip，点击开右栏后台命令页签；
@@ -415,7 +449,12 @@ export function ComposerPlusPanel({
       {onInsertEntity !== undefined && bgCommands !== undefined && bgCommands.length > 0 && (
         <>
           <div className="sx-plus-sec">{t('Background commands', '后台命令')}</div>
-          {bgCommands.map((ent) => (
+          {bgCommands.length > 6 && (
+            <PlusGroupFilter label={t('Filter background commands', '筛选后台命令')} placeholder={t('Filter background commands…', '筛选后台命令…')} value={bgQuery} onValue={setBgQuery} />
+          )}
+          {bgCommands
+            .filter((ent) => groupHit(bgQuery.trim().toLowerCase(), ent.label, ent.id))
+            .map((ent) => (
             <button
               key={`${ent.kind}:${ent.id}`}
               type="button"
@@ -426,7 +465,7 @@ export function ComposerPlusPanel({
               <EntityChipIcon kind={ent.kind} platform={ent.platform} agent={ent.label} external={ent.externalAgent} />
               <span className="sx-plus-name">{ent.label}</span>
             </button>
-          ))}
+            ))}
         </>
       )}
       {/*  裁定:命令/技能分区普通态收起(逃生面:/ 键盘直达不变;子智能体/团队已提前恒显) */}
@@ -442,7 +481,12 @@ export function ComposerPlusPanel({
       <div className="sx-plus-sec">{t('Commands', '命令')}</div>
       {cmds === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
       {cmds !== null && cmds.length === 0 && <div className="sx-plus-empty">{t('No commands', '暂无命令')}</div>}
-      {cmds?.map((c) => (
+      {cmds !== null && cmds.length > 6 && (
+        <PlusGroupFilter label={t('Filter commands', '筛选命令')} placeholder={t('Filter commands…', '筛选命令…')} value={cmdQuery} onValue={setCmdQuery} />
+      )}
+      {cmds
+        ?.filter((c) => groupHit(cmdQuery.trim().toLowerCase(), c.name, c.desc))
+        .map((c) => (
         <button
           key={c.name}
           type="button"
@@ -462,21 +506,11 @@ export function ComposerPlusPanel({
           <span className="sx-plus-name">{c.name.replace(/^\//, '')}</span>
           <span className="sx-plus-desc">{cmdDescOf(c.name, c.desc)}</span>
         </button>
-      ))}
+        ))}
       <div className="sx-plus-sec">{t('Skills', '技能')}</div>
       {/*  「技能下面也要添加一行筛选框」:清单 >6 行才弹(零噪音,会话区同口径) */}
       {skills !== null && skills.length > 6 && (
-        <div className="sx-plus-search-wrap">
-          <input
-            type="text"
-            className="sx-plus-search"
-            aria-label={t('Filter skills', '筛选技能')}
-            placeholder={t('Filter skills…', '筛选技能…')}
-            value={skillQuery}
-            onChange={(e) => setSkillQuery(e.target.value)}
-            onKeyDown={(e) => e.stopPropagation()}
-          />
-        </div>
+        <PlusGroupFilter label={t('Filter skills', '筛选技能')} placeholder={t('Filter skills…', '筛选技能…')} value={skillQuery} onValue={setSkillQuery} />
       )}
       {skills === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
       {skills !== null && skills.length === 0 && <div className="sx-plus-empty">{t('No skills', '暂无技能')}</div>}
@@ -510,13 +544,18 @@ export function ComposerPlusPanel({
             <>
               {/* G14.128 平铺索引:名+相对目录后缀(@ 同源),点击插入 @相对路径 */}
               {indexed.length === 0 && <div className="sx-plus-empty">{t('(empty)', '(空)')}</div>}
-              {indexed.map((f) => (
+              {indexed.length > 6 && (
+                <PlusGroupFilter label={t('Filter files', '筛选文件')} placeholder={t('Filter files…', '筛选文件…')} value={fileQuery} onValue={setFileQuery} />
+              )}
+              {indexed
+                .filter((f) => groupHit(fileQuery.trim().toLowerCase(), f.base, f.rel, f.dir))
+                .map((f) => (
                 <button key={f.rel} type="button" role="menuitem" className="sx-plus-row" onClick={() => onInsert(`@${f.rel} `)}>
                   <FileIcon path={f.rel} />
                   <span className="sx-plus-name">{f.base}</span>
                   {f.dir !== '' && <span className="sx-plus-desc">{f.dir}</span>}
                 </button>
-              ))}
+                ))}
             </>
           ) : (
             <>

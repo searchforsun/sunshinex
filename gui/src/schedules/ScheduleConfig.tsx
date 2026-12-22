@@ -54,9 +54,16 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const [effort, setEffort] = useState(job?.effort ?? 'medium');
   const [model, setModel] = useState<string | undefined>(job?.model);
   const [modelChoices, setModelChoices] = useState<Array<{ id: string; model?: string; displayName?: string; effort?: string; supportsImages?: boolean }>>([]);
-  const currentRaw = model ?? (defaultModel !== '' ? defaultModel : undefined);
+  /** 跟随当前会话（2026-12-22 用户裁定「跟随当前会话」首项）：model=undefined 存盘省略，
+   *  执行时不动目标会话内芯（新建会话=应用缺省模型） */
+  const modelFollow = model === undefined;
+  const currentRaw = model !== undefined ? model : defaultModel !== '' ? defaultModel : undefined;
   const currentModelChoice = currentChoiceOf(modelChoices, currentRaw) ?? (currentRaw === undefined ? modelChoices[0] : undefined);
-  const currentModelLabel = currentModelChoice !== undefined ? modelLabelOf(currentModelChoice) : baseModelName(currentRaw ?? modelChoices[0]?.id);
+  const currentModelLabel = modelFollow
+    ? t('Follow current session', '跟随当前会话')
+    : currentModelChoice !== undefined
+      ? modelLabelOf(currentModelChoice)
+      : baseModelName(currentRaw ?? modelChoices[0]?.id);
   const [mode, setMode] = useState<ScheduleMode>(job?.mode ?? 'full-access');
   const [picked, setPicked] = useState(job?.root ?? '');
   const [projOpen, setProjOpen] = useState(false);
@@ -659,7 +666,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 className="composer-pill model-pill sx-schedule-model-pill"
                 aria-label="model"
                 aria-expanded={modelOpen}
-                data-tip={model ?? defaultModel ?? modelChoices[0]?.id}
+                data-tip={modelFollow ? t('Follow current session', '跟随当前会话') : (model ?? defaultModel ?? modelChoices[0]?.id)}
                 onClick={() => setModelOpen((v) => !v)}
               >
                 {currentModelLabel}
@@ -670,8 +677,13 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 <ModelMenu
                   className="sx-schedule-model-pop"
                   choices={modelChoices}
-                  current={model ?? defaultModel}
+                  current={currentRaw}
                   effort={effort}
+                  leading={{
+                    label: t('Follow current session', '跟随当前会话'),
+                    active: modelFollow,
+                    onPick: () => setModel(undefined),
+                  }}
                   onPick={(id, e) => {
                     setModel(id);
                     if (e !== undefined) setEffort(e);

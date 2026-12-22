@@ -2378,6 +2378,37 @@ describe('@ 面板实体组(会话上下文)', () => {
     }
   });
 
+  it('@ 面板子智能体定义组(2026-12-22 用户裁定):目录条目独立「子智能体定义」分组,在临时分配实例之后', async () => {
+    setLanguage('en');
+    const conn = connOf([]);
+    const c = conn as unknown as Record<string, unknown>;
+    c.agentsView = vi.fn(() =>
+      Promise.resolve({
+        builtins: [{ role: 'planner', name: 'Planner' }],
+        view: { entries: [{ id: 'devx', name: 'Dev X', bodyPreview: '', shadowed: false, source: 'project' }], warnings: [] },
+      }),
+    );
+    c.teamsView = vi.fn(() => Promise.resolve({ view: { entries: [], warnings: [] } }));
+    render(
+      <Chat
+        conn={conn}
+        sessionId="s1"
+        connState="open"
+        onBack={() => {}}
+        sinkRef={sinkRef}
+        bgTasks={[{ id: 'task_run1', kind: 'subagent', label: 'raw-run', title: '临时实例甲', status: 'running', startedAt: 1 }]}
+      />,
+    );
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '@' } });
+    await screen.findByText('临时实例甲');
+    const heads = [...document.querySelectorAll('.sx-plus-sec')].map((el) => el.textContent);
+    expect(heads).toContain('Sub-agent definitions'); // 定义组独立成组(与临时分配实例分列)
+    expect(heads.indexOf('Sub-agent definitions')).toBeGreaterThan(heads.indexOf('Sub-agents')); // 实例在前定义在后
+    await screen.findByText('Planner'); // 内置角色入列
+    await screen.findByText('Dev X'); // 注册条目入列
+  });
+
   it('输入 @ 展示会话实体行(项目分组)且位于文件组之前', async () => {
     setLanguage('en');
     const conn = connOf([]);

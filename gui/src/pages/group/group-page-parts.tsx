@@ -208,7 +208,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
   setMode: (v: '' | 'read-only' | 'acceptEdits' | 'full-access') => void;
   effort: string;
   setEffort: (v: string) => void;
-  models: Array<{ id: string; model: string; displayName?: string }>;
+  models: Array<{ id: string; model: string; displayName?: string; effort?: string; supportsImages?: boolean }>;
   model: string;
   setModel: (v: string) => void;
   sending: boolean;
@@ -310,7 +310,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
                （不参与过滤、不随列表滚动）——模型+强度一并回归各成员自档（
                「点击跟随成员,去掉强度标识」）。选中不收口——外点/再点收（主对话同语义） */
             <ModelMenu
-              choices={models.map((m) => ({ id: m.id, model: m.model, ...(m.displayName !== undefined ? { displayName: m.displayName } : {}) }))}
+              choices={models} /* 全字段直传（display 名/视觉位/缺省强度）——与主对话同观感（2026-12-22 用户裁定） */
               current={model === '' ? undefined : model}
               effort={effort === '' ? 'medium' : effort}
               ariaLabel={t('Model', '模型')}

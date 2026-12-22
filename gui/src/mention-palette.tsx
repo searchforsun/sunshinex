@@ -74,11 +74,14 @@ export function rankFileHits(files: string[], query: string, cap = 12): string[]
     .map((x) => x.f);
 }
 
-/** @ 面板实体行（「@ 也能显示会话,后台命令,任务」；子智能体与团队由 $/# 承载不进 @） */
+/** @ 面板实体行（「@ 也能显示会话,后台命令,任务」；子智能体运行实例与定义分列两组）。
+ *  head=组头显式覆盖(缺省随 ref.kind 走 atEntityHeadOf)——运行实例(子智能体)与目录定义
+ *  (子智能体定义)同为 subagent kind,靠显式 head 拆成两组不合并 */
 export interface AtEntityRow {
   ref: EntityRef;
   label: string;
   sub?: string;
+  head?: string;
 }
 
 /** 实体分组头（「不要分太多组：项目 / 远程项目 / SUNX / 通道」——
@@ -129,10 +132,11 @@ export function FilePalette({
       {ents.map((row, gi) => {
         // 分组断行按**组头文案**判(「不要分太多组」):SUNX 群聊并入 SUNX 组,
         // 不会因 kind 交错把同头拆成多段
-        const showHead = gi === 0 || atEntityHeadOf(ents[gi - 1]!.ref.kind) !== atEntityHeadOf(row.ref.kind);
+        const headOf = (r: AtEntityRow): string => r.head ?? atEntityHeadOf(r.ref.kind);
+        const showHead = gi === 0 || headOf(ents[gi - 1]!) !== headOf(row);
         return (
           <Fragment key={`at-ent:${row.ref.kind}:${row.ref.id}`}>
-            {showHead && <div className="sx-plus-sec">{atEntityHeadOf(row.ref.kind)}</div>}
+            {showHead && <div className="sx-plus-sec">{headOf(row)}</div>}
             <button
               ref={gi === active ? activeRef : undefined}
               type="button"

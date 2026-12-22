@@ -307,4 +307,39 @@ describe('虚拟窗口阅读位回钉:RO 当拍按锚块真实盒位移', () => 
     expect(Math.abs(painted.replyOff - (before + 1700))).toBeLessThanOrEqual(1.5);
     expect(painted.gap).toBe(0);
   }, 30_000);
+
+  it('收合翻零立即落账:高度表当场修正,实测收敛后边界换挂不再 ±旧高振荡(滚动条上下闪根修)', async () => {
+    // 阅读态把工具段滚进挂载区并实测展开高(模型=2500)
+    realH.set(SEG_KEY, 2500);
+    const replyTop = (): number => {
+      const reply = container.querySelector('.chat-unit[data-unit-key="reply"]') as HTMLElement;
+      return reply.getBoundingClientRect().top + chat.scrollTop + 50;
+    };
+    layout.scroll(replyTop());
+    await layout.settle();
+    expect(container.querySelector(`.chat-unit[data-unit-key="${SEG_KEY}"]`)).not.toBeNull();
+    // 段收合(data-instant 瞬时翻零):RO 交付 h=0 当场落账(已挂块的模型高只进 offsets,
+    // 不改任何 spacer→落账零布局抖动)。不落账的反面=表永停旧高 2500,此后每次窗口边界
+    // 换挂(段挂↔spacer 互换)都按 ±2500 振荡一遍=「滚动条上下闪」。
+    // 首过新挂块的估算→实测收敛是虚拟列表固有的一过性,不算振荡;契约=实测过一遍后,
+    // 边界换挂 scrollHeight 必须稳定(±1)
+    realH.set(SEG_KEY, 0);
+    layout.scroll(chat.scrollTop - 60);
+    await layout.tick();
+    layout.flushRO();
+    // 第一遍:估算→实测收敛(顶部老块首挂,sh 自然变化)
+    layout.scroll(0);
+    await layout.settle();
+    layout.scroll(chat.scrollTop + 500);
+    await layout.settle();
+    // 第二遍:高度表已实测——边界换挂必须稳定
+    const shA = chat.scrollHeight;
+    layout.scroll(0);
+    await layout.settle();
+    const shOut = chat.scrollHeight;
+    layout.scroll(chat.scrollTop + 500);
+    await layout.settle();
+    expect(Math.abs(chat.scrollHeight - shA)).toBeLessThanOrEqual(1);
+    expect(Math.abs(shOut - shA)).toBeLessThanOrEqual(1);
+  }, 30_000);
 });

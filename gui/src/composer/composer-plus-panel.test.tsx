@@ -97,3 +97,29 @@ describe('+ 面板临时分配子智能体分区', () => {
     setExtAgentEntries([]);
   });
 });
+
+
+describe('+ 面板组内筛选(2026-12-22 裁定「所有组超过一定数量都支持内部筛选」)', () => {
+  it('子智能体定义 >6 行现身筛选框,输入即窄化', async () => {
+    applyDeveloperMode(true);
+    const entries = Array.from({ length: 8 }, (_, i) => ({ id: `agent-${i}`, name: `智能体 ${i}`, shadowed: false }));
+    const defsConn = {
+      ...conn,
+      agentsView: () =>
+        Promise.resolve({
+          builtins: [],
+          view: { entries: [...entries, { id: 'special-x', name: 'Special X', shadowed: false }], warnings: [] },
+        }),
+      teamsView: () => Promise.resolve({ view: { entries: [], warnings: [] } }),
+    } as unknown as Parameters<typeof ComposerPlusPanel>[0]['conn'];
+    const { container } = render(<ComposerPlusPanel conn={defsConn} onInsert={vi.fn()} />);
+    await screen.findByText('Special X');
+    expect(screen.getByLabelText('Filter sub-agent definitions')).toBeDefined(); // 9 行 >6 → 筛选框现身
+    const input = screen.getByLabelText('Filter sub-agent definitions') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'special' } });
+    const names = [...container.querySelectorAll('.sx-plus-name')].map((el) => el.textContent);
+    expect(names).toContain('Special X');
+    expect(names).not.toContain('智能体 0'); // 窄化生效
+    applyDeveloperMode(false);
+  });
+});

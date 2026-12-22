@@ -89,7 +89,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [plusOpen, setPlusOpen] = useState(false);
   const [images, setImages] = useState<string[]>([]);
   /** 模型/权限选择：空串=跟随成员；发送时随 body 透传，daemon 逐个 set */
-  const [models, setModels] = useState<Array<{ id: string; model: string; displayName?: string }>>([]);
+  const [models, setModels] = useState<Array<{ id: string; model: string; displayName?: string; effort?: string; supportsImages?: boolean }>>([]);
   /** config-changed tick(模型清单重拉信号——见 models effect 注) */
   const cfgTicks = useConfigChanged(conn);
   const [model, setModel] = useState(() => readGroupSelection(groupId).model);

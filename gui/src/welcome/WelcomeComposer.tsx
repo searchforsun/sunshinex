@@ -31,7 +31,7 @@ import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
 import { skillEntityRef } from '../pages/chat/use-command-palette';
-import { atEntitiesOf, useSessionPicks } from '../components/use-session-picks';
+import { atEntitiesOf, catalogAgentRowsOf, useSessionPicks } from '../components/use-session-picks';
 import { useWelcomeBranch } from './use-welcome-branch';
 import { WelcomeLogo } from '../components/welcome-logo';
 import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
@@ -129,8 +129,6 @@ export function WelcomeComposer({
   /** @ 面板实体候选（会话域；欢迎页与会话内 @ 同源——「@ 也要展示会话上下文」）：共享
    *  useSessionPicks 聚合 + 桶排单点；键盘/渲染与文件行共用同一全局游标（实体在前文件在后）。 */
   const sessionPicks = useSessionPicks(conn, undefined);
-  const atEntities: AtEntityRow[] = atEntitiesOf(sessionPicks, undefined, undefined);
-  const atEntityRows = filterAtEntities(atEntities, filePal?.query ?? '');
   const onPickAtEntity = (row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(row.ref, {
       ...anchor,
@@ -147,6 +145,9 @@ export function WelcomeComposer({
   const [refPal, setRefPal] = useState<RefPal | null>(null);
   const [refActive, setRefActive] = useState(0);
   const { refEntries, loadRefEntries } = useRefCatalog({ conn, root: picked });
+  // @ 面板实体候选=会话域桶排+子智能体定义组(运行实例与定义分列,head 显式拆组)
+  const atEntities: AtEntityRow[] = atEntitiesOf(sessionPicks, undefined, undefined, undefined, catalogAgentRowsOf(refEntries.agents));
+  const atEntityRows = filterAtEntities(atEntities, filePal?.query ?? '');
   // G14.211 @ 面板点外即收(与会话内 Chat 同构):焦点离开输入框后 Esc 不可达,点外须收口
   useEffect(() => {
     // 外点收语义声明(D49,各弹层各表其面):本组四个弹层(项目/分支/模型/plus)同为「容器外
@@ -440,6 +441,7 @@ export function WelcomeComposer({
               setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
               setFilePalActive(0); // G14.2xx 查询变更即重置 active(残留箭头位回车选中邻项)
               setRefPal(null); // 面板互斥(与 Chat 同款)
+              loadRefEntries(); // @ 面板子智能体定义组数据源(懒加载缓存)
               refreshFilePalFiles();
             } else if (rt !== null) {
               // $/# 引用面板触发(欢迎页与会话页同构)——锚符号+空 query 起手

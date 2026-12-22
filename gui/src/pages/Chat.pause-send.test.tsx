@@ -84,7 +84,7 @@ describe('D30 pauseAndSend 吞错收口（判别用例）', () => {
     expect(sessionInterrupt).toHaveBeenCalled();
   });
 
-  it('点击「Now」用户气泡立即落位(乐观回显先行)——中断未收束、submit 未发生时气泡已在(卡住过渡根修)', async () => {
+  it('点击「Now」=行转圈 loading(插入同款),真正停止提交后气泡才落位(2026-12-22 用户裁定)', async () => {
     let releaseInterrupt: () => void = () => undefined;
     const { sessionSubmit } = mountWithQueue(() => Promise.resolve(), {
       interruptImpl: () =>
@@ -94,21 +94,26 @@ describe('D30 pauseAndSend 吞错收口（判别用例）', () => {
     });
     await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
     fireEvent.click(screen.getByText('Now'));
-    // 中断在途(收束窗未结束)、提交未发生:气泡已经落位——「会话停了但气泡未出」的死过渡不再有
-    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
+    // 中断在途(收束窗未结束)、提交未发生:零气泡(转圈即状态,不落乐观回显,无补丁链)
+    await new Promise((r) => setTimeout(r, 60));
+    expect(document.querySelector('.entry-user')).toBeNull();
+    expect(document.querySelector('.run-spinner')).not.toBeNull(); // 行转圈(插入同款)
     expect(sessionSubmit).not.toHaveBeenCalled();
     releaseInterrupt();
+    // 真正停止+提交完成:气泡落位,转圈随 entryTexts 命中即撤
+    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.steer-row .run-spinner')).toBeNull());
   });
 
-  it('转圈期点停止:消息重回队列(sessionSteer)+乐观气泡撤回,零提交(假发送防线)', async () => {
+  it('转圈期点停止:消息重回队列(sessionSteer),零提交零气泡(假发送防线)', async () => {
     const { sessionSubmit, sessionSteer } = mountWithQueue(() => Promise.resolve(), { alwaysRunning: true });
     await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
     fireEvent.click(screen.getByText('Now'));
-    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
-    // 运行中停止钮联动队列暂停(暂停竞窗裁定):送出闸早退→气泡撤回+原条重回队列
+    // 运行中停止钮联动队列暂停(暂停竞窗裁定):送出闸早退→原条重回队列,全程零气泡
     fireEvent.click(screen.getByRole('button', { name: 'stop' }));
     await waitFor(() => expect(sessionSteer).toHaveBeenCalledWith('s1', '排队的一条', undefined));
-    await waitFor(() => expect(document.querySelector('.entry-user')).toBeNull());
+    await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy()); // 队列行归位
+    expect(document.querySelector('.entry-user')).toBeNull();
     expect(sessionSubmit).not.toHaveBeenCalled();
   });
 
@@ -124,16 +129,15 @@ describe('D30 pauseAndSend 吞错收口（判别用例）', () => {
     expect(screen.queryByText(/run in progress/)).toBeNull();
   });
 
-  it('压缩路径:乐观气泡让位——submit 回执 compacting=true 撤回点击气泡,daemon user 帧压缩完成后落气泡', async () => {
+  it('压缩路径:零本地回显(气泡不抢在压缩提示前面)——daemon user 帧压缩完成后落气泡,恰一条', async () => {
     const { sessionSubmit } = mountWithQueue(() => Promise.resolve({ compacting: true }));
     await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
     fireEvent.click(screen.getByText('Now'));
     await waitFor(() => expect(sessionSubmit).toHaveBeenCalled());
-    // 点击即落的气泡随 compacting 回执撤回(气泡不抢在压缩提示前面,submitText 同一裁定)
-    await waitFor(() => expect(document.querySelector('.entry-user')).toBeNull());
+    expect(document.querySelector('.entry-user')).toBeNull(); // compacting 零回显(submitText 同一裁定)
     // daemon 压缩完成后广播 user 帧落气泡
     act(() => sinkRef.current!.on({ type: 'user', text: '排队的一条', ts: Date.now() } as never, 5));
-    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
+    await waitFor(() => expect(document.querySelectorAll('.entry-user').length).toBe(1));
   });
 });
 
@@ -187,7 +191,7 @@ describe('409 临界窗转队列(2026-12-22 用户裁定:上一会话刚结束�
     expect(document.querySelector('.entry-user')).toBeNull(); // 队列语义=还没发生,不落气泡
   });
 
-  it('「立即发送」撞 busy 409 → 撤回乐观气泡+steer 转队列,零错误条', async () => {
+  it('「立即发送」撞 busy 409 → steer 转队列,零错误条零气泡', async () => {
     setLanguage('en');
     let snapCount = 0;
     const sessionSubmit = vi.fn(() => Promise.reject(new Error('/session/s1/submit -> 409')));
@@ -230,8 +234,8 @@ describe('409 临界窗转队列(2026-12-22 用户裁定:上一会话刚结束�
     await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
     fireEvent.click(screen.getByText('Now'));
     await waitFor(() => expect(sessionSubmit).toHaveBeenCalled());
-    // 点击即落的乐观气泡随 409 转队列撤回;消息重回队列行
-    await waitFor(() => expect(document.querySelector('.entry-user')).toBeNull());
+    // 409 转队列承接(轮收束 daemon 自动发出):全程零气泡(转圈语义,无乐观回显)
+    expect(document.querySelector('.entry-user')).toBeNull();
     await waitFor(() => expect(sessionSteer).toHaveBeenCalledWith('s1', '排队的一条', undefined));
     expect(document.querySelector('.entry-error')).toBeNull();
     await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy()); // 队列行归位

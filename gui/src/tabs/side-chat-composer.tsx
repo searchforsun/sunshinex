@@ -8,7 +8,7 @@ import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
 import { expandFileRefs, expandRefContents, fileHit, FilePalette, filterAtEntities, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../pages/chat/mention';
 import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../components/entity-ref';
-import { atEntitiesOf, subagentRunsOf, useSessionPicks } from '../components/use-session-picks';
+import { atEntitiesOf, catalogAgentRowsOf, subagentRunsOf, useSessionPicks } from '../components/use-session-picks';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
 import { slashItemsFor, useCommandPalette, skillEntityRef } from '../pages/chat/use-command-palette';
 import { useComposerKeys } from '../pages/chat/use-composer-keys';
@@ -76,7 +76,10 @@ export function SideChatComposer(props: {
    *  后台命令+板任务——桶排单点 atEntitiesOf（与主对话同源） */
   const sessionPicks = useSessionPicks(conn, undefined);
   const subagentRuns = useMemo(() => subagentRunsOf(bgTasks), [bgTasks]);
-  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board, subagentRuns), [sessionPicks, bgTasks, board, subagentRuns]);
+  const atEntities = useMemo<AtEntityRow[]>(
+    () => atEntitiesOf(sessionPicks, bgTasks, board, subagentRuns, catalogAgentRowsOf(refEntries.agents)),
+    [sessionPicks, bgTasks, board, subagentRuns, refEntries.agents],
+  );
   /** insert-ref 片段通道(主对话圈选「添加到辅助会话」):token 落框+账本,芯片态恢复 */
   const { onInputClick } = useChatComposerSide({
     pickRelRef,
@@ -284,6 +287,7 @@ export function SideChatComposer(props: {
       setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
       setFilePalActive(0);
       setRefPal(null);
+      loadRefEntries(); // @ 面板子智能体定义组数据源(懒加载缓存)
       void loadWorkspaceFiles().then(
         (files) => setFilePalFiles(files),
         () => setFilePalFiles([]),

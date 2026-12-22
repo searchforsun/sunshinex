@@ -197,8 +197,8 @@ export interface Connection {
   /** DELETE /channels/bindings/:key：解除绑定（journal 留盘；缺失 404 非幂等，写面从严）——
    *  key=`channelId:chatId` 绑定键，恒 encodeURIComponent（chatId 可含 ':' 等保留字） */
   /** GET /models：全局模型清单（daemon ModelSwitcher choices；单模型装配=空列）——
-   *  通道弹窗「默认模型」下拉数据源 */
-  models(): Promise<{ choices: Array<{ id: string; model: string; displayName?: string }> }>;
+   *  通道弹窗「默认模型」下拉数据源；choices 全字段透出（视觉位/缺省强度随主对话菜单） */
+  models(): Promise<{ choices: Array<{ id: string; model: string; displayName?: string; effort?: string; supportsImages?: boolean }> }>;
   deleteChannelBinding(key: string): Promise<{ ok: true }>;
   /** DELETE /channels/:id（「删除弹窗确认,真正的删除各种配置和目录」）：
    *  通道真删除——settings 条目移除+绑定解绑+在座释放+聊天域目录(im-<slug>-*)真删 */

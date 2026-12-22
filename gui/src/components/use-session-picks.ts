@@ -229,16 +229,33 @@ export function subagentRunsOf(
   return out.sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
 }
 
+/** @ 面板子智能体定义行（agents 目录投影：内置角色+注册条目;externalAgent 随行出产品图标）——
+ *  @ 实体组与临时分配实例分列两组（组头=子智能体定义,atEntitiesOf 内置桶） */
+export function catalogAgentRowsOf(
+  agents: ReadonlyArray<{ id: string; name: string; externalAgent?: string }>,
+): { ref: EntityRef; label: string; sub?: string }[] {
+  return agents.map((a) => ({
+    ref: {
+      kind: 'subagent' as const,
+      id: a.id,
+      label: a.name !== '' ? a.name : a.id,
+      ...(a.externalAgent !== undefined && a.externalAgent !== '' ? { externalAgent: a.externalAgent } : {}),
+    },
+    label: a.name !== '' ? a.name : a.id,
+  }));
+}
+
 /** @ 面板实体候选桶排单点（Chat 与辅助对话草稿同源,G1 收敛——此前 19 行六桶装配两处逐字双写）:
- *  按组序桶排（项目→远程项目→SUNX[含群聊]→通道→临时分配子智能体→后台命令→团队任务）,桶内保持最近活动序——
- *  分组断行连续,不因域交错拆成多段。子智能体定义仍由 $ 承载，临时分配实例入 @ 上下文候选 */
+ *  按组序桶排（项目→远程项目→SUNX[含群聊]→通道→临时分配子智能体→子智能体定义→后台命令→团队任务）,桶内保持最近活动序——
+ *  分组断行连续,不因域交错拆成多段。运行实例与目录定义分列两组(运行=子智能体,定义=子智能体定义,显式 head 拆组) */
 export function atEntitiesOf(
   sessionPicks: readonly SessionPickItem[] | null,
   bgTasks: readonly BgTaskRow[] | null | undefined,
   board: TaskBoardState | null | undefined,
   subagentRuns: readonly SubagentRun[] = subagentRunsOf(bgTasks),
-): { ref: EntityRef; label: string; sub?: string }[] {
-  const rows: { ref: EntityRef; label: string; sub?: string }[][] = [[], [], [], [], [], [], []];
+  catalogAgentRows: readonly { ref: EntityRef; label: string; sub?: string }[] = [],
+): { ref: EntityRef; label: string; sub?: string; head?: string }[] {
+  const rows: { ref: EntityRef; label: string; sub?: string; head?: string }[][] = [[], [], [], [], [], [], [], []];
   const bucketOf = (k: EntityRef['kind']): number =>
     k === 'session' ? 0 : k === 'remote' ? 1 : k === 'sunx' || k === 'group' ? 2 : k === 'channel' ? 3 : 0;
   for (const it of sessionPicks ?? []) {
@@ -251,12 +268,15 @@ export function atEntitiesOf(
       sub: subagentStatusLabel(r.status),
     });
   }
+  for (const d of catalogAgentRows) {
+    rows[5].push({ ...d, head: t('Sub-agent definitions', '子智能体定义') });
+  }
   for (const r of bgTasks ?? []) {
     if (r.kind === 'subagent') continue;
-    rows[5].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
+    rows[6].push({ ref: { kind: 'bg', id: r.id, label: r.title ?? r.label }, label: r.title ?? r.label });
   }
   for (const t of Object.values(board?.tasks ?? {})) {
-    rows[6].push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
+    rows[7].push({ ref: { kind: 'board', id: t.id, label: t.title }, label: t.title });
   }
   return rows.flat();
 }

@@ -9,13 +9,14 @@ import { applyFilePick, dropRefsOf } from '../../ui-util';
 import { zoomScale } from '../../ui-zoom';
 import { t } from '../../i18n';
 import { PlusAddIcon } from '../../components/project-row-ui';
-import { FilePalette, RefPalette, fileHit, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
+import { AtEntityRow, FilePalette, RefPalette, fileHit, filterAtEntities, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
 import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from '../../components/entity-ref';
 import { refPanelItems as buildRefPanelItems, refTokenAt } from '../../ref-palette';
 import type { RefItem, RefPal } from '../../ref-palette';
 import { slashItemsFor, useCommandPalette, skillEntityRef } from './use-command-palette';
 import { useComposerKeys } from './use-composer-keys';
 import { useRefCatalog } from '../../components/use-chat-ref-entries';
+import { atEntitiesOf, catalogAgentRowsOf } from '../../components/use-session-picks';
 import { useWorkspaceFiles } from './use-workspace-files';
 import type { Connection } from '../../connection';
 
@@ -73,6 +74,17 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
       pinTo: () => taRef.current,
     });
   }, [onChange, value]);
+  /** @ 实体行选中（定义/会话等实体组）：统一实体 chip 插入单点 */
+  const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
+    insertEntityPick(row.ref, {
+      ...anchor,
+      get: () => taRef.current?.value ?? value,
+      setText: onChange,
+      ledger: editEntityLedger.current,
+      close: () => setFilePal(null),
+      pinTo: () => taRef.current,
+    });
+  }, [onChange, value]);
   /** / 面板行选中：命令/技能实体 chip（协议统一） */
   const onPickSlashItem = useCallback((item: CmdItem, range: { from: number; caret: number }): void => {
     insertEntityPick(skillEntityRef(item), {
@@ -127,6 +139,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
     if (m !== null) {
       setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
       setFilePalActive(0);
+      loadRefEntries(); // @ 面板子智能体定义组数据源(懒加载缓存)
       void loadWorkspaceFiles().then((files) => setFilePalFiles(files));
       setRefPal(null);
     } else if (rt !== null) {
@@ -159,6 +172,9 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
   };
 
   /** 渲染期面板项(/ 命令+技能;$#/引用)——与键控面同源防漂移(Chat 同款) */
+  const atEntities: AtEntityRow[] = atEntitiesOf(null, undefined, undefined, undefined, catalogAgentRowsOf(refEntries.agents));
+  const atEntityRows = filterAtEntities(atEntities, filePal?.query ?? '');
+
   const slashPanelItems: CmdItem[] | null = (() => {
     const caret = taRef.current?.selectionStart ?? value.length;
     const items = slashItemsFor(cmdData, slashTokenAt(value, caret), skills ?? []);
@@ -184,11 +200,13 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
               onPickRefEntity(item, { atFrom: refPal.from, queryLen: refPal.query.length });
             }}
           />
-        ) : filePal !== null && value[filePal.from] === '@' && filePalFiles.some((f) => fileHit(f, filePal.query)) ? (
+        ) : filePal !== null && value[filePal.from] === '@' && (atEntityRows.length > 0 || filePalFiles.some((f) => fileHit(f, filePal.query))) ? (
           <FilePalette
             items={rankFileHits(filePalFiles, filePal.query)}
-            active={Math.min(filePalActive, 11)}
+            active={Math.min(filePalActive, atEntityRows.length + 11)}
             onHover={setFilePalActive}
+            entityRows={atEntityRows}
+            onPickEntity={(row) => onPickAtEntity(row, { atFrom: filePal.from, queryLen: filePal.query.length })}
             onPick={(p) => {
               // applyFilePick 单点(D86;pinTo 补齐 G14.211 光标钉——原面漏钉,同族对齐)
               applyFilePick(pickRelRef, onChange, { rel: p, atFrom: filePal.from, queryLen: filePal.query.length, close: () => setFilePal(null), pinTo: () => taRef.current });

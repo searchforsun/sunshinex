@@ -7,11 +7,11 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { TaskRegistry } from '../tasks';
+import { TaskRegistry, type BackgroundTask } from '../tasks';
 import { TaskBoard } from '../../taskboard/board';
 import { TeamStore } from '../../taskboard/store';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from '../../taskboard/team-registry';
-import { makeAgentTeamTaskWaitTool, makeTaskStatusTool, makeTaskWaitTool } from './task-wait';
+import { makeAgentTeamTaskWaitTool, makeTaskStatusTool, makeTaskWaitTool, receiptBody } from './task-wait';
 import { ToolRegistry } from '../tools';
 
 const stubSafety = {
@@ -864,4 +864,29 @@ test('task_wait timeout=0 窥视不参与 promote：pending 在场回执仍为 s
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+/** 回执头行时刻面(2026-12-22 用户裁定「等待任务返回加上开始/结束时间,精确到 s」):
+ *  running 行带 started(本地秒级时钟)+elapsed;终态行带 started+ended+elapsed——模型不再乱猜执行时间 */
+test('receiptBody 头行携带开始/结束时刻与已运行时长(秒级)', () => {
+  const base = Date.now();
+  const running: BackgroundTask = {
+    id: 'task_run1',
+    kind: 'subagent',
+    label: 'raw',
+    title: '日志分析-720',
+    status: 'running',
+    startedAt: base - 65_000,
+    outputFilePath: '/tmp/nonexistent.log',
+  };
+  const r = receiptBody(running, 'task_wait');
+  assert.match(r, /started \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}, elapsed 1m5s/, 'running 行=started+elapsed(秒级)');
+  assert.match(r, /still running/, '仍带续等指引');
+  assert.doesNotMatch(r, /ended /, 'running 行无结束时刻');
+
+  // exec 终态:回执尾读日志面(readTail 容错);subagent 终态会直读结论日志,桩路径不可用
+  const done: BackgroundTask = { ...running, kind: 'exec', status: 'done', exitCode: 0, endedAt: base };
+  const d = receiptBody(done, 'task_wait');
+  assert.match(d, /started \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}, ended \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}, elapsed 1m5s/, '终态行=started+ended+elapsed');
+  assert.match(d, /exit 0/, 'exit 码随行');
 });

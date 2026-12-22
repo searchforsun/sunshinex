@@ -44,7 +44,7 @@ import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
 import { expandEntityRefs, entityRefOfRefItem, insertEntityPick, type EntityRef } from '../components/entity-ref';
 import { filterAtEntities, setSlashIconResolver, type AtEntityRow } from './chat/mention';
-import { atEntitiesOf, subagentRunsOf, useSessionPicks } from '../components/use-session-picks';
+import { atEntitiesOf, catalogAgentRowsOf, subagentRunsOf, useSessionPicks } from '../components/use-session-picks';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
@@ -440,7 +440,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** @ 面板实体候选：会话域(use-session-picks 共享聚合)+临时分配子智能体+后台命令+板任务——
    *  桶排单点 atEntitiesOf（与＋面板/辅助对话草稿同源；子智能体定义仍由 $ 承载） */
   const sessionPicks = useSessionPicks(conn, journalId);
-  const atEntities = useMemo<AtEntityRow[]>(() => atEntitiesOf(sessionPicks, bgTasks, board, subagentRuns), [sessionPicks, bgTasks, board, subagentRuns]);
+  const atEntities = useMemo<AtEntityRow[]>(
+    () => atEntitiesOf(sessionPicks, bgTasks, board, subagentRuns, catalogAgentRowsOf(liveRefEntries.agents)),
+    [sessionPicks, bgTasks, board, subagentRuns, liveRefEntries.agents],
+  );
   const onPickAtEntity = useCallback((row: AtEntityRow, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(row.ref, {
       ...anchor,
