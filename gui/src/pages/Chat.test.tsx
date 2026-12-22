@@ -649,6 +649,20 @@ describe('run 状态行(G11 §1)', () => {
     expect(live).not.toContain('tokens'); // tokens 不在状态行
     expect(live).not.toContain('8.4k');
   });
+
+  it('模型请求重连显示次数，恢复正常后移除（运行态行与底部运行条同步）', async () => {
+    mountChat([]);
+    await flushed();
+    fire({ type: 'model-start', ts: Date.now() });
+    fire({ type: 'model-retry', text: 'HTTP 502', ts: Date.now(), payload: { attempt: 3, max: 10, delayMs: 4000, reason: 'HTTP 502' } });
+    expect(document.querySelector('.entry-run.live')?.textContent).toContain('Reconnecting 3/10');
+    expect(document.querySelector('.entry-run.live')?.textContent).toContain('HTTP 502');
+    expect(document.querySelector('.run-live-line')?.textContent).toContain('Reconnecting 3/10');
+    fire({ type: 'model-retry', ts: Date.now(), payload: { recovered: true } });
+    expect(document.querySelector('.entry-run.live')?.textContent).toContain('Working');
+    expect(document.querySelector('.entry-run.live')?.textContent).not.toContain('Reconnecting');
+    expect(document.querySelector('.run-live-line')?.textContent).not.toContain('Reconnecting');
+  });
 });
 
 describe('电脑控制徽标(2026-10-27)', () => {

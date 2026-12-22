@@ -20,9 +20,10 @@ export interface ScheduleCreateDraft {
   targetChannelId?: string;
   targetChatId?: string;
   targetPlatform?: string;
-  /** 固定模型 id（继承当前输入框；undefined=执行时用 daemon 默认模型） */
+  /** 固定模型 id（新建落点继承当前输入框；undefined=跟随目标会话/应用默认） */
   model?: string;
-  effort: ReasoningEffort;
+  /** 固定强度；undefined=跟随目标会话（新建落点继承输入框） */
+  effort?: ReasoningEffort;
   mode: ScheduleCreateMode;
   recurrence: {
     unit: ScheduleCadenceUnit;
@@ -263,7 +264,6 @@ export function makeCreateScheduledTaskTool(
       // 工作区/权限/强度只从当前输入框继承（模型面没有对应参数，旧模型多发同名键也一律忽略）
       const root = defaultRoot ?? process.cwd();
       const inherited = defaults?.() ?? {};
-      const effort = inherited.effort ?? 'medium';
       const mode = inherited.mode ?? 'full-access';
       const startAt = absent(raw.start_at, true) ? now() : parseIso(raw.start_at, 'start_at');
       const until = absent(raw.until, true) ? undefined : parseIso(raw.until, 'until');
@@ -272,10 +272,11 @@ export function makeCreateScheduledTaskTool(
       }
       const targetDefaults = inherited.target;
       const resolved = resolveTarget(raw.target, targetDefaults);
-      // 落点=已有会话（self/sunx/通道）→ 缺省「跟随当前会话」（2026-12-22 用户裁定）：不带 model，
-      // 执行不动该会话内芯；新建会话落点仍继承输入框模型
+      // 落点=已有会话（self/sunx/通道）→ 缺省「跟随当前会话」（2026-12-22 用户裁定）：模型与强度都不带，
+      // 执行不动该会话内芯；新建会话落点仍继承输入框模型/强度
       const inExisting = resolved !== null && (resolved.targetJournalId !== undefined || resolved.target === 'channel');
       const model = inExisting ? undefined : inherited.model;
+      const effort = inExisting ? undefined : (inherited.effort ?? 'medium');
       const draft: ScheduleCreateDraft = {
         name,
         prompt,
@@ -284,7 +285,7 @@ export function makeCreateScheduledTaskTool(
         // sunx/通道身份恒发自己（target 参数忽略）
         ...(resolved ?? {}),
         ...(model !== undefined ? { model } : {}),
-        effort,
+        ...(effort !== undefined ? { effort } : {}),
         mode,
         recurrence,
         startAt,
@@ -298,7 +299,7 @@ export function makeCreateScheduledTaskTool(
         `created scheduled task "${v.name}" (${v.id})`,
         `next run: ${when}`,
         `workspace: ${root}`,
-        `model: ${model ?? 'follows the target session (app default for new sessions)'}; effort: ${effort}; permission: ${mode}`,
+        `model: ${model ?? 'follows the target session (app default for new sessions)'}; effort: ${effort ?? 'follows the target session'}; permission: ${mode}`,
         `cadence: ${cadenceText(recurrence)}`,
         draft.target === 'sunx'
           ? 'each trigger submits the task prompt into this Sunx session (no new session is created).'

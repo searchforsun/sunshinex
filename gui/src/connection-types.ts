@@ -1141,7 +1141,7 @@ export interface ScheduleJobView extends ScheduleTargetFields {
   prompt: string;
   root: string;
   model?: string;
-  effort: string;
+  effort?: string;
   mode: ScheduleMode;
   recurrence: ScheduleRecurrence;
   startAt: number;
@@ -1161,7 +1161,7 @@ export interface ScheduleDraft extends ScheduleTargetFields {
   prompt: string;
   root: string;
   model?: string;
-  effort: string;
+  effort?: string;
   mode: ScheduleMode;
   recurrence: ScheduleRecurrence;
   startAt: number;

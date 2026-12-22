@@ -344,6 +344,7 @@ export function useSessionEvents(deps: {
           && cached.memSeat === sessionId
           && cached.entries.length >= next.entries.length
           && cached.entries[cached.entries.length - 1]?.kind !== 'error'
+          && cached.retry === undefined // 重连指示是瞬态：重播种清掉陈旧计数（无事件重放可依赖）
         );
         if (!skip) setChat(next);
         // G10 欢迎页接力:播种落定即提交 welcome 目标(一次性——done 回调清 App 态位)。

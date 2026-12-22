@@ -729,7 +729,8 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
     }
     case 'bg-task':
     case 'catalog-changed':
-      // GUI 旁路直播(后台账本/清单变点):不产转录条目、不承担段边界——中途收口不得拆流式正文
+    case 'model-retry':
+      // GUI 旁路直播(后台账本/清单变点/请求重连计数):不产转录条目、不承担段边界——中途收口不得拆流式正文
       return state;
     case 'tool-args': {
       // 生成期入参进度(write/edit 在途行数):不产转录条目。**首片 delta=思考→出牌的相变边界**

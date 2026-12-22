@@ -87,3 +87,19 @@ test('运行态单一化：spawn 类调用不出主链活动行（子智能体�
   assert.match(fm, /\[grep\] pattern/, '混合批：本链调用照常呈现');
   mixed.unmount();
 });
+
+test('Spinner 重连指示：替代轮换动词显示「重连中 n/10」与原因，正常后（无 retry）恢复动词', () => {
+  const retrying = render(
+    <Spinner startedAt={Date.now() - 3000} tokens={120} phase="thinking" retry={{ attempt: 3, max: 10, reason: 'HTTP 502' }} />,
+  );
+  const f = retrying.lastFrame() ?? '';
+  assert.match(f, /Reconnecting 3\/10/, '显示第几次重连/上限（英文面默认）');
+  assert.match(f, /HTTP 502/, '携带简短原因');
+  assert.ok(!/Pondering|Brewing|Weaving|Distilling/.test(f), '重连期不用普通动词掩盖状态');
+  retrying.unmount();
+  const normal = render(<Spinner startedAt={Date.now()} tokens={0} phase="thinking" />);
+  const f2 = normal.lastFrame() ?? '';
+  assert.ok(!f2.includes('Reconnecting'), '无重连指示时移除');
+  assert.match(f2, /Pondering|Brewing|Weaving|Distilling/);
+  normal.unmount();
+});

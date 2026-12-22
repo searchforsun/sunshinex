@@ -404,6 +404,13 @@ export class Reactor {
             this.emit('usage', undefined, { tokens: t, turnTotal: tokensUsed, cacheHitTotal: cacheHitTokens, promptTotal: promptTokens, completionTotal: completionUsed, genMsTotal: Math.round(genMs), ttftMsTotal: Math.round(ttftMs), ttftRoundsTotal: ttftRounds });
           },
           onReasoning: (t) => this.emit('reasoning', t),
+          onRetry: (info) => {
+            if (info === null) {
+              this.emit('model-retry', undefined, { recovered: true });
+              return;
+            }
+            this.emit('model-retry', info.reason, { attempt: info.attempt, max: info.max, delayMs: info.delayMs, reason: info.reason });
+          },
           onToolArgs: (calls) => {
             const now = Date.now();
             for (const c of calls) {

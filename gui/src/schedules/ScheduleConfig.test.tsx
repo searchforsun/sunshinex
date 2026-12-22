@@ -122,7 +122,7 @@ describe('ScheduleConfig 上下三段', () => {
     expect(body.name).toMatch(/Untitled scheduled task|未命名定时任务/);
     expect(body.prompt).toBe('检查仓库');
     expect(body.root).toBe('default');
-    expect(body.effort).toBe('medium');
+    expect(body.effort).toBeUndefined();
     expect(body.mode).toBe('full-access');
     expect(body.recurrence).toEqual({ unit: 'day', every: 1, at: '09:00' });
     expect(body.startAt).toBeGreaterThanOrEqual(before);
@@ -201,7 +201,8 @@ describe('ScheduleConfig 上下三段', () => {
     expect(screen.getByRole('button', { name: bi('Weekdays', '星期') }).textContent).toMatch(/Mon|周一/);
     expect(screen.getByRole('button', { name: bi('Hour', '小时') }).textContent).toContain('08');
     expect(screen.getByRole('button', { name: bi('Minute', '分钟') }).textContent).toContain('15');
-    expect(screen.getByRole('button', { name: 'model' }).querySelector('.model-effort-chip')?.textContent).toBe(effortLabel('low'));
+    // 跟随当前会话时不显示强度 chip（强度随目标会话；2026-12-22 用户裁定）
+    expect(screen.getByRole('button', { name: 'model' }).querySelector('.model-effort-chip')).toBeNull();
     expect(screen.getByText(bi('Workspace edits', '工作区编辑'))).toBeDefined();
     const expectStamp = (() => {
       const d = new Date(JOB_UNTIL);
@@ -219,7 +220,7 @@ describe('ScheduleConfig 上下三段', () => {
     expect(body.name).toBe('巡检二');
     expect(body.prompt).toBe('检查仓库');
     expect(body.root).toBe('D:/w/proj');
-    expect(body.effort).toBe('low');
+    expect(body.effort).toBeUndefined();
     expect(body.mode).toBe('acceptEdits');
     expect(body.recurrence).toEqual(job.recurrence);
     expect(body.startAt).toBeGreaterThan(job.startAt);
@@ -343,12 +344,13 @@ describe('ScheduleConfig 上下三段', () => {
     const modelPill = screen.getByRole('button', { name: 'model' });
     // 缺省=跟随当前会话（2026-12-22 用户裁定首项；存盘省略 model=执行不动目标会话内芯）
     expect(modelPill.textContent).toMatch(/Follow current session|跟随当前会话/);
-    expect(modelPill.querySelector('.model-effort-chip')?.textContent).toBe(effortLabel('medium'));
+    expect(modelPill.querySelector('.model-effort-chip')).toBeNull();
     fireEvent.click(modelPill);
     const menu = screen.getByRole('menu', { name: 'model menu' });
     expect(screen.getByRole('menuitem', { name: bi('Follow current session', '跟随当前会话') }).className).toContain('current');
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'glm-4.7' }));
     expect(modelPill.textContent).toContain('glm-4.7');
+    expect(modelPill.querySelector('.model-effort-chip')?.textContent).toBe(effortLabel('medium'));
     // 选回跟随（弹层选中不收口——直接点首项）
     fireEvent.click(screen.getByRole('menuitem', { name: bi('Follow current session', '跟随当前会话') }));
     expect(modelPill.textContent).toMatch(/Follow current session|跟随当前会话/);

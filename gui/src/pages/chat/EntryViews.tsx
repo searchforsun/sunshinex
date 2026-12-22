@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, systemIconOf } from './entry-notice';
+import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, systemIconOf } from './entry-notice';
 import type { Components } from 'react-markdown';
 import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
 import { AgentLogo } from '../../components/agent-logo';
@@ -9,7 +9,7 @@ import { commandRunningLabel } from './ToolEntry';
 import { messageTimeMs } from '../../ui-util';
 import type { Connection } from '../../connection';
 import { useCopyFeedback } from '../../use-copy-feedback';
-import type { ChatEntry } from '../../chat-reducer';
+import type { ChatEntry, ChatRetryNotice } from '../../chat-reducer';
 import type { WakeRef } from '../../../../src/session/entry';
 import { RunChangesBar, RunFooter, TipButton } from './RunFooter';
 import { ArtifactsStrip } from './ArtifactsStrip';
@@ -103,7 +103,7 @@ export function runElapsed(seconds: number): string {
  *  保留。memo 包裹:sealed 行 entry/tokens 双稳定→不随 token 帧重渲;tick 是组件内部 state 自驱动,
  *  memo 不影响;tokens 变化(usage 帧)仍重渲(期望行为)。种子历史无 run 条,重连后自下一轮
  *  model-start 恢复(spec §0) */
-export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, onOpenTask, taskAgentOf }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined }): JSX.Element {
+export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, onOpenTask, taskAgentOf, retry }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined; /** 模型请求自动重连指示（瞬态；有值替代 Working 显示次数，恢复后清空） */ retry?: ChatRetryNotice }): JSX.Element {
   const [, setTick] = useState(0);
   const streaming = entry.streaming === true;
   useEffect(() => {
@@ -242,7 +242,9 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
     >
       {runPrefix}
       {runPrefix !== undefined && <span className="run-sep">{t(', ', '，')}</span>}
-      <span className="run-status">{t('Working', '运行中')}</span>
+      <span className={`run-status${retry !== undefined ? ' run-retrying' : ''}`}>
+        {retry !== undefined ? retryNoticeText(retry) : t('Working', '运行中')}
+      </span>
       <span className="run-meta" aria-hidden="true">{runElapsed(elapsed)}</span>
       {onToggle !== undefined && (
         <span className="run-chev" aria-hidden="true">

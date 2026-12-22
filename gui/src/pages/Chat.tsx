@@ -889,6 +889,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         liveSteps={liveSteps}
         liveTokens={liveTokens}
         toolProgresses={toolProgresses ?? undefined}
+        retry={chat.retry}
         onOpenImage={setLightboxSrc}
       />
             {/*  固定长纵向滚动条(「长度应该固定,不像现在抖动分段」):仅主对话挂载

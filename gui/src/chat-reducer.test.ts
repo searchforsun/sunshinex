@@ -868,3 +868,28 @@ describe('沉淀系统通知延后到轮尾', () => {
     if (secondRunAt !== -1) expect(nAt).toBeLessThan(secondRunAt);
   });
 });
+
+describe('模型请求重连指示（model-retry 瞬态，不入条目/快照）', () => {
+  it('重连计数入态；recovered 清除；不产转录条目、不改 k', () => {
+    const s0 = applyChatEvent(initialChatState(), ev('model-start'));
+    const s1 = applyChatEvent(s0, ev('model-retry', 'HTTP 502', { attempt: 3, max: 10, delayMs: 4000, reason: 'HTTP 502' }));
+    expect(s1.retry).toEqual({ attempt: 3, max: 10, delayMs: 4000, reason: 'HTTP 502' });
+    expect(s1.entries).toHaveLength(s0.entries.length);
+    expect(s1.k).toBe(s0.k);
+    const s2 = applyChatEvent(s1, ev('model-retry', undefined, { recovered: true }));
+    expect(s2.retry).toBeUndefined();
+    expect(s2.entries).toHaveLength(s0.entries.length);
+    expect(s2.k).toBe(s0.k);
+  });
+
+  it('token/新轮/错误/完成兜底清空重连指示', () => {
+    const withRetry = () => applyChatEvent(
+      applyChatEvent(initialChatState(), ev('model-start')),
+      ev('model-retry', 'HTTP 503', { attempt: 1, max: 10, delayMs: 1000, reason: 'HTTP 503' }),
+    );
+    expect(applyChatEvent(withRetry(), ev('token', 'ok')).retry).toBeUndefined();
+    expect(applyChatEvent(withRetry(), ev('model-start')).retry).toBeUndefined();
+    expect(applyChatEvent(withRetry(), ev('error', 'boom')).retry).toBeUndefined();
+    expect(applyChatEvent(withRetry(), ev('done', 'ok')).retry).toBeUndefined();
+  });
+});

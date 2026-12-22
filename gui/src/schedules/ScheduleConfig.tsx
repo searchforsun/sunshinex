@@ -219,7 +219,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
       root: picked.trim() === '' ? 'default' : picked.trim(),
       ...targetFields,
       ...(model !== undefined ? { model } : {}),
-      effort,
+      ...(model !== undefined ? { effort } : {}),
       mode,
       recurrence: built.recurrence,
       startAt: built.startAt,
@@ -670,14 +670,14 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 onClick={() => setModelOpen((v) => !v)}
               >
                 {currentModelLabel}
-                <EffortChip effort={effort} />
+                {!modelFollow && <EffortChip effort={effort} />}
                 <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
               {modelOpen && (
                 <ModelMenu
                   className="sx-schedule-model-pop"
                   choices={modelChoices}
-                  current={currentRaw}
+                  current={model}
                   effort={effort}
                   leading={{
                     label: t('Follow current session', '跟随当前会话'),

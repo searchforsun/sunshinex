@@ -187,6 +187,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
 | GUI 图标 ≥14px（GUI-STYLE 铁律 7） | `gui/src/icon-min.test.ts` | |
 | 虚拟窗口阅读位回钉按锚块真实盒位移（单点 `pinReadingAnchor`，不按「实测−模型」算术补差） | `gui/src/pages/chat/MessageList.vlist-pin.test.tsx`（RO 当拍 / 换界）+ `gui/src/pages/chat/use-chat-scroll.anchor.test.ts`（锚与回钉量） | 算术补差与浏览器布局期钳位叠加=视口被推进 spacer（白屏一帧） |
+| 虚拟窗口块高落账只认挂载可见块的 RO 交付（卸载 / 隐藏驻留座 `display:none` 的 height=0 收尾丢弃） | `gui/src/pages/chat/MessageList.vlist-pin.test.tsx`（卸载归零 / 隐藏归零两例） | 卸载归零当真实收缩=高度表清零；滚回换界内容高与模型差几千 px=回钉拉回跳变（滚不到顶 + 滚动条上下闪） |
 | 段头/聚合头淡入动画只随 `data-enter` 播（虚拟窗重挂不重放）；折叠段收合侧 opacity 延迟一个高度时长；无近期折叠点击的 closed 翻转（run 收束自动收合）瞬时完成（`data-instant`） | `gui/src/fold-anim-gate.test.ts`（CSS 形态）+ `gui/src/pages/chat/ToolGroups.test.tsx`（点击分流） | 无闸时重挂重放 0.18s 淡入=快滚上翻视口顶空白一瞬；收合动画窗口=视口顶露空盒数帧（合成器呈现帧，强制重绘截图不可见） |
 | R1 分层反向边（§4） | `scripts/arch-check.mjs` + `src/arch-check.test.ts` | TECH-DEBT Q 类 tui 边族自此脚本化；目录级互引仍归 TECH-DEBT 人工轮 |
 | R2 ID 方言（§4） | 同上 | 前缀方言全表唯一登记见 src/ids.ts |

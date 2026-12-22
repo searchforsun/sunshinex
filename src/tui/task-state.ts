@@ -13,13 +13,28 @@ export interface ActiveCall {
   startedAt: number;
 }
 
+/** 模型请求自动重连指示（瞬态）：attempt=第几次重连（1-based），max=重连上限 */
+export interface RetryNotice {
+  attempt: number;
+  max: number;
+  reason?: string;
+}
+
 export interface LiveTaskState {
   phase: LiveTaskPhase;
   activeCalls: ActiveCall[];
+  retry?: RetryNotice;
 }
 
 export function initialTaskState(): LiveTaskState {
   return { phase: 'idle', activeCalls: [] };
+}
+
+function withoutRetry(s: LiveTaskState): LiveTaskState {
+  if (s.retry === undefined) return s;
+  const next = { ...s };
+  delete next.retry;
+  return next;
 }
 
 /** 事件流→活任务状态（单点纯函数，规格 §4.2）：只消费三态相关事件，其余零扰动返回原引用。
@@ -28,26 +43,42 @@ export function applyTaskState(s: LiveTaskState, e: SessionEvent, meta?: Readonl
   switch (e.type) {
     case 'model-start':
       return { phase: 'thinking', activeCalls: [] };
-    case 'token':
-      return s.phase === 'responding' ? s : { ...s, phase: 'responding' };
+    case 'model-retry': {
+      const p = e.payload ?? {};
+      if (p.recovered === true) return withoutRetry(s);
+      const attempt = typeof p.attempt === 'number' ? p.attempt : 0;
+      const max = typeof p.max === 'number' ? p.max : 0;
+      if (!(attempt > 0 && max > 0)) return s;
+      if (s.retry?.attempt === attempt && s.retry.max === max && s.retry.reason === (typeof p.reason === 'string' && p.reason.length > 0 ? p.reason : undefined)) return s;
+      const reason = typeof p.reason === 'string' && p.reason.length > 0 ? p.reason : undefined;
+      return { ...s, retry: { attempt, max, ...(reason !== undefined ? { reason } : {}) } };
+    }
+    case 'token': {
+      const clean = withoutRetry(s);
+      return clean.phase === 'responding' ? clean : { ...clean, phase: 'responding' };
+    }
+    case 'reasoning':
+      return withoutRetry(s);
     case 'tool-call': {
       const callId = typeof e.payload?.callId === 'string' ? e.payload.callId : '';
       if (callId.length === 0) return s;
-      if (s.activeCalls.some((c) => c.callId === callId)) return { ...s, phase: 'tool-pending' };
+      const clean = withoutRetry(s);
+      if (clean.activeCalls.some((c) => c.callId === callId)) return { ...clean, phase: 'tool-pending' };
       const call: ActiveCall = {
         callId,
         verb: e.text ?? '',
         target: toolCallLine(e.text ?? '', e.payload?.input, meta),
         startedAt: Date.now(),
       };
-      return { phase: 'tool-pending', activeCalls: [...s.activeCalls, call] };
+      return { phase: 'tool-pending', activeCalls: [...clean.activeCalls, call] };
     }
     case 'tool-result': {
       const callId = typeof e.payload?.callId === 'string' ? e.payload.callId : '';
       if (callId.length === 0) return s;
-      const activeCalls = s.activeCalls.filter((c) => c.callId !== callId);
-      if (activeCalls.length === s.activeCalls.length) return s;
-      if (activeCalls.length > 0) return { ...s, activeCalls };
+      const clean = withoutRetry(s);
+      const activeCalls = clean.activeCalls.filter((c) => c.callId !== callId);
+      if (activeCalls.length === clean.activeCalls.length) return clean;
+      if (activeCalls.length > 0) return { ...clean, activeCalls };
       return { phase: 'thinking', activeCalls };
     }
     case 'done':

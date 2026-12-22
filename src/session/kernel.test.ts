@@ -588,6 +588,22 @@ test('⓱ 段开 running:token/reasoning 开启段显 running,封段删字段', 
   assert.equal(k.replay()[1]!.status, undefined);
 });
 
+test('model-retry 瞬态事件：不产条目、不封开启段、零 kernel 事件', () => {
+  const emitted: Array<{ t: string }> = [];
+  const k = new SessionKernel({ onKernelEvent: (e) => emitted.push({ t: e.t }) });
+  pump(k, ev('model-start'), ev('token', 'half'));
+  emitted.length = 0;
+  pump(k, ev('model-retry', 'HTTP 502', { attempt: 3, max: 10, delayMs: 4000, reason: 'HTTP 502' }));
+  pump(k, ev('model-retry', undefined, { recovered: true }));
+  assert.equal(emitted.length, 0, '重连事件不触发内核段级事件/落档');
+  pump(k, ev('token', ' more'), ev('done', 'half more', { stopReason: 'done' }));
+  const es = k.replay();
+  const assistant = es.filter((e) => e.kind === 'assistant');
+  assert.equal(assistant.length, 1, '重连期间流式段不得被封裂');
+  assert.equal(assistant[0]!.md, 'half more');
+  assert.equal(es.some((e) => e.kind === 'error'), false, '重连事件不产错误条目');
+});
+
 test('⑯ 面事件透传落档:task-/delegation-/子智能体流发 shadow 事件,转录面零扰动', () => {
   const events: Array<{ t: string }> = [];
   const k = new SessionKernel({ onKernelEvent: (e) => events.push({ t: e.t }) });

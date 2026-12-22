@@ -178,3 +178,33 @@ test('ctx 事件：think 前发估算（exact:false），真实 usage.prompt_tok
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('事件流：模型请求重连钩子透传为 model-retry（计数 → recovered 清除）', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ev-retry-'));
+  try {
+    const events: SessionEvent[] = [];
+    const adapter: ModelAdapter = {
+      provider: 'retry-probe',
+      async chat() {
+        throw new Error('streaming path should be used');
+      },
+      async chatStream(_req, onDelta, hooks) {
+        hooks?.onRetry?.({ attempt: 1, max: 10, delayMs: 1000, reason: 'HTTP 502' });
+        hooks?.onRetry?.({ attempt: 2, max: 10, delayMs: 2000, reason: 'HTTP 502' });
+        hooks?.onRetry?.(null);
+        onDelta('ok');
+        return { finish: 'stop', content: 'ok', toolCalls: [] };
+      },
+    };
+    const r = await makeReactor(tmp, adapter, (e) => events.push(e)).run({ goal: 'g' }, { maxSteps: 2 });
+    assert.equal(r.done, true);
+    const retries = events.filter((e) => e.type === 'model-retry');
+    assert.equal(retries.length, 3, '两次重连 + 一次恢复清除');
+    assert.deepEqual(retries[0]?.payload, { attempt: 1, max: 10, delayMs: 1000, reason: 'HTTP 502' });
+    assert.match(retries[0]?.text ?? '', /HTTP 502/);
+    assert.equal(retries[1]?.payload?.attempt, 2);
+    assert.equal(retries[2]?.payload?.recovered, true);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

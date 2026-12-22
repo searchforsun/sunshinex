@@ -37,6 +37,10 @@ interface Frame {
 function installLayout(realH: Map<string, number>): {
   bind: (el: HTMLElement) => void;
   flushRO: () => Frame;
+  /** 模拟浏览器 RO 对目标(含已卸载节点)交付 height=0 的条目 */
+  deliverZero: (targets: Element[]) => void;
+  /** 模拟驻留座隐藏(display:none):容器 clientHeight=0 */
+  setHidden: (v: boolean) => void;
   replyOff: () => number;
   scroll: (top: number) => void;
   tick: () => Promise<void>;
@@ -44,6 +48,7 @@ function installLayout(realH: Map<string, number>): {
 } {
   let chat: HTMLElement | null = null;
   let requestedTop = 0;
+  let hidden = false;
   const roCbs: ResizeObserverCallback[] = [];
   const observed = new Set<Element>();
   const reported = new WeakMap<Element, number>();
@@ -90,7 +95,7 @@ function installLayout(realH: Map<string, number>): {
   });
   const bind = (el: HTMLElement): void => {
     chat = el;
-    Object.defineProperty(el, 'clientHeight', { get: () => CLIENT_H, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { get: () => (hidden ? 0 : CLIENT_H), configurable: true });
     Object.defineProperty(el, 'scrollHeight', { get: () => contentH(), configurable: true });
     Object.defineProperty(el, 'scrollTop', {
       get: () => topOf(),
@@ -125,6 +130,10 @@ function installLayout(realH: Map<string, number>): {
     if (entries.length > 0) for (const cb of [...roCbs]) cb(entries, {} as ResizeObserver);
     return frame();
   };
+  const deliverZero = (targets: Element[]): void => {
+    const entries = targets.map((t) => ({ target: t, contentRect: rect(0, 0) } as unknown as ResizeObserverEntry));
+    if (entries.length > 0) for (const cb of [...roCbs]) cb(entries, {} as ResizeObserver);
+  };
   const tick = async (): Promise<void> => {
     await act(async () => {
       await new Promise<void>((r) => {
@@ -134,6 +143,10 @@ function installLayout(realH: Map<string, number>): {
   };
   return {
     flushRO,
+    deliverZero,
+    setHidden: (v: boolean) => {
+      hidden = v;
+    },
     replyOff: () => frame().replyOff,
     bind,
     /** 用户滚动:写入并派发 scroll 事件 */
@@ -341,5 +354,58 @@ describe('虚拟窗口阅读位回钉:RO 当拍按锚块真实盒位移', () => 
     await layout.settle();
     expect(Math.abs(chat.scrollHeight - shA)).toBeLessThanOrEqual(1);
     expect(Math.abs(shOut - shA)).toBeLessThanOrEqual(1);
+  }, 30_000);
+
+  it('卸载节点的 RO 归零收尾交付不落账:高度表保持实测高,换界 spacer 不塌', async () => {
+    realH.set(SEG_KEY, 2500);
+    const replyTop = (): number => {
+      const reply = container.querySelector('.chat-unit[data-unit-key="reply"]') as HTMLElement;
+      return reply.getBoundingClientRect().top + chat.scrollTop + 50;
+    };
+    layout.scroll(replyTop());
+    await layout.settle();
+    const segNode = container.querySelector(`.chat-unit[data-unit-key="${SEG_KEY}"]`) as HTMLElement;
+    expect(segNode).not.toBeNull();
+    // 回贴底:长正文把工具段挤出尾部切片 → 卸载;顶 spacer 按实测 2500 计入
+    layout.scroll(0);
+    await layout.settle();
+    layout.scroll(1_000_000);
+    await layout.settle();
+    expect(container.querySelector(`.chat-unit[data-unit-key="${SEG_KEY}"]`)).toBeNull();
+    const shBefore = chat.scrollHeight;
+    // 模拟 Chrome RO 对卸载节点的收尾交付:target 已脱离文档、height=0(旧实现当真实收缩清零)
+    layout.deliverZero([segNode]);
+    await layout.tick();
+    expect(chat.scrollHeight).toBe(shBefore);
+  }, 30_000);
+
+  it('隐藏驻留座(容器 clientHeight=0)的 RO 归零交付不落账:切回后高度表仍为实测高', async () => {
+    realH.set(SEG_KEY, 2500);
+    const replyTop = (): number => {
+      const reply = container.querySelector('.chat-unit[data-unit-key="reply"]') as HTMLElement;
+      return reply.getBoundingClientRect().top + chat.scrollTop + 50;
+    };
+    layout.scroll(replyTop());
+    await layout.settle();
+    // 基线:段卸载后贴底内容高(含段实测 2500)
+    layout.scroll(0);
+    await layout.settle();
+    layout.scroll(1_000_000);
+    await layout.settle();
+    const shBottom = chat.scrollHeight;
+    layout.scroll(replyTop());
+    await layout.settle();
+    const seg2 = container.querySelector(`.chat-unit[data-unit-key="${SEG_KEY}"]`) as HTMLElement;
+    expect(seg2).not.toBeNull();
+    // 切到其他会话/隐藏驻留座:容器 display:none(clientHeight=0),RO 把全部挂载块交成 0 高
+    layout.setHidden(true);
+    layout.deliverZero([seg2]);
+    await layout.tick();
+    layout.setHidden(false);
+    layout.scroll(0);
+    await layout.settle();
+    layout.scroll(1_000_000);
+    await layout.settle();
+    expect(chat.scrollHeight).toBe(shBottom);
   }, 30_000);
 });

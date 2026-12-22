@@ -20,8 +20,8 @@ function mockFetch(script: Array<{ status: number; body: unknown }>): { bodies: 
 }
 
 function adapter(): OpenAIAdapter {
-  // retryDelayMs=1（O2 旋钮）:错误路径触发的重试退避零负担,测试只验语义不睡退避窗口
-  return new OpenAIAdapter({ provider: 'openai', apiKey: 'k', model: 'm', baseURL: 'http://x/v1', timeoutMs: 5000, retryDelayMs: 1 });
+  // retryDelayMs=0（测试旋钮）:错误路径触发的重试退避零负担,测试只验语义不睡退避窗口
+  return new OpenAIAdapter({ provider: 'openai', apiKey: 'k', model: 'm', baseURL: 'http://x/v1', timeoutMs: 5000, retryDelayMs: 0 });
 }
 
 /** effort 穿参便捷调用：经 chat 面（effort 为请求级字段），返回答复正文 */

@@ -63,7 +63,7 @@ export interface ScheduleJob extends ScheduleTargetFields {
   /** 固定模型 id（模型和强度复用输入框当前值）：undefined=执行时用 daemon
    *  当前默认模型；非 undefined=该任务每轮用此模型（per-session 适配器，不切全局选择） */
   model?: string;
-  effort: ReasoningEffort;
+  effort?: ReasoningEffort;
   mode: ScheduleMode;
   recurrence: Recurrence;
   startAt: number;
@@ -86,7 +86,8 @@ export interface ScheduleDraft extends ScheduleTargetFields {
   prompt: string;
   root: string;
   model?: string;
-  effort: ReasoningEffort;
+  /** 固定思考强度；undefined=跟随目标会话（新建会话用应用缺省） */
+  effort?: ReasoningEffort;
   mode: ScheduleMode;
   recurrence: Recurrence;
   startAt: number;
@@ -174,8 +175,9 @@ export function validateDraft(raw: unknown, now: number): { ok: true; value: Sch
   const modelRaw = typeof raw.model === 'string' ? raw.model.trim() : '';
   if (modelRaw.length > 200) return { ok: false, error: 'model id too long' };
   const model = modelRaw === '' ? undefined : modelRaw;
-  const effort = typeof raw.effort === 'string' ? (raw.effort.trim() as ReasoningEffort) : undefined;
-  if (effort === undefined || !['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) {
+  const effortRaw = typeof raw.effort === 'string' ? raw.effort.trim() : '';
+  const effort = effortRaw === '' ? undefined : (effortRaw as ReasoningEffort);
+  if (effort !== undefined && !['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) {
     return { ok: false, error: 'invalid effort' };
   }
   if (typeof raw.mode !== 'string' || !(MODES as readonly string[]).includes(raw.mode)) return { ok: false, error: 'invalid mode' };
@@ -211,7 +213,7 @@ export function validateDraft(raw: unknown, now: number): { ok: true; value: Sch
       prompt,
       root,
       ...(model !== undefined ? { model } : {}),
-      effort,
+      ...(effort !== undefined ? { effort } : {}),
       mode: raw.mode as ScheduleMode,
       recurrence: rec.value,
       startAt: raw.startAt,

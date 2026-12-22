@@ -1,7 +1,13 @@
 import { AlertCircle, Bot, Database, Info, MessageSquare, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ChatEntry } from '../../chat-reducer';
+import type { ChatEntry, ChatRetryNotice } from '../../chat-reducer';
 import { t } from '../../i18n';
+
+/** 重连指示文案单点（运行态行与底部运行条共用）：次数 + 可选原因，恢复后由状态清空移除 */
+export function retryNoticeText(retry: ChatRetryNotice): string {
+  const base = t(`Reconnecting ${retry.attempt}/${retry.max}`, `重连中 ${retry.attempt}/${retry.max}`);
+  return retry.reason !== undefined && retry.reason !== '' ? `${base} · ${retry.reason}` : base;
+}
 
 export function systemIconOf(entry: ChatEntry): ReactNode {
   if (entry.kind === 'error') return <AlertCircle size={14} strokeWidth={1.75} aria-hidden="true" />;

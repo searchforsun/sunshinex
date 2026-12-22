@@ -62,3 +62,19 @@ test('task-state：tool-call 的 ActiveCall 携带 target（spawn 活动行呈�
   s = applyTaskState(s, ev('tool-result', 'ok', { callId: 'step:1-idx:1', ok: true }));
   assert.equal(s.activeCalls.length, 0, '结果回程清行');
 });
+
+test('task-state：model-retry 记录第 n/10 次重连与原因；recovered/新轮/出错清除', () => {
+  let s = applyTaskState(initialTaskState(), ev('model-start', undefined, { step: 1 }));
+  s = applyTaskState(s, ev('model-retry', 'HTTP 502', { attempt: 3, max: 10, delayMs: 4000, reason: 'HTTP 502' }));
+  assert.deepEqual(s.retry, { attempt: 3, max: 10, reason: 'HTTP 502' });
+  assert.equal(s.phase, 'thinking', '重连期保持 thinking');
+  s = applyTaskState(s, ev('model-retry', undefined, { recovered: true }));
+  assert.equal(s.retry, undefined, '恢复正常后移除重连指示');
+  s = applyTaskState(s, ev('model-retry', 'network ECONNRESET', { attempt: 1, max: 10, delayMs: 1000, reason: 'network ECONNRESET' }));
+  s = applyTaskState(s, ev('token', 'ok'));
+  assert.equal(s.retry, undefined, '正文到达兜底清除');
+  assert.equal(s.phase, 'responding');
+  s = applyTaskState(s, ev('model-retry', 'HTTP 503', { attempt: 10, max: 10, delayMs: 30000, reason: 'HTTP 503' }));
+  s = applyTaskState(s, ev('done', 'ok', { step: 2 }));
+  assert.equal(s.retry, undefined, '轮收束清除');
+});

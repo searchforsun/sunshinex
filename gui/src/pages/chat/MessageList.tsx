@@ -8,7 +8,8 @@ import { zoomScale } from '../../ui-zoom';
 import type { Connection } from '../../connection';
 import { fmtTokens as fmtTokensShared, rAFConverge } from '../../ui-util';
 import { groupEntriesByDay } from '../../chat-groups';
-import type { ChatEntry } from '../../chat-reducer';
+import type { ChatEntry, ChatRetryNotice } from '../../chat-reducer';
+import { retryNoticeText } from './entry-notice';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { SunxMark } from '../../sunx-icon';
 import { WelcomeLogo } from '../../components/welcome-logo';
@@ -167,6 +168,8 @@ export interface MessageListProps {
   /** 生成期写入进度(tool-args 帧投影):write/edit 在途行数流区进度行,按调用逐条(同轮 N 个
    *  调用即 N 行)——真实工具行出牌即替换(Chat 持态,tool-call/model-end/done 清);缺省=不渲染 */
   readonly toolProgresses?: ToolProgress[];
+  /** 模型请求自动重连指示（model-retry 帧投影；瞬态，恢复后清空） */
+  readonly retry?: ChatRetryNotice;
 }
 
 /** 虚拟块视图(滑动去重渲):滚动期 unit 对象与 renderUnit 回调恒稳(useCallback),
@@ -232,7 +235,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   // P1 回调稳定化:宿主回调面(callIdOf/onOpen*/taskNameOf/toggleRun/submitText/onEntry*/onFork)
   // 经 propsRef 取用(见下方稳定化块),解构只留渲染直读面
   // onEntryToggleClick 经 propsRef 稳定回调消费(onEntryToggleClickStable),解构面不再直取
-  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgresses, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
+  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgresses, retry, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
   /** D48 尾部窗口:窗口外更早条目折叠为头部「显示更早」行;切点回退见下方。
    *  初值恒为入口窗(视口级)——同步整段挂载缓存窗的成本在 DOM 挂载本身(实测 80 条富文本
    *  ≈214ms、500 条≈1075ms,元素树缓存命中也不省),首帧必须轻。「切回不要重分段」由
@@ -1131,6 +1134,9 @@ export function MessageList(props: MessageListProps): JSX.Element {
       }
       const pending = pendingHeightsRef.current;
       const el = chatScrollRef.current;
+      // 隐藏驻留座(display:none)容器 clientHeight=0:全部块的高度测量归零,不是真实收缩——
+      // 整批丢弃,切回可见时 RO 再交付真实高(落账=高度表被清零,回滚换界内容高与模型差几千 px)
+      if (el !== null && el.clientHeight <= 0) return;
       const cTop = el !== null ? el.getBoundingClientRect().top : 0;
       let got = false;
       let applied = 0;
@@ -1139,10 +1145,13 @@ export function MessageList(props: MessageListProps): JSX.Element {
         const node = en.target as HTMLElement;
         const key = node.dataset.unitKey ?? '';
         if (key === '') continue;
+        // 已脱离文档的块:RO 卸载收尾会交付一条 height=0 条目,不是真实收缩,丢弃(剪枝已删表);
+        // 只有仍挂载在可见容器内的已知块真降到 0(收合瞬时翻零 data-instant)才落账
+        if (!node.isConnected) continue;
         const h = en.contentRect.height;
         const old = pending.get(key) ?? heightsRef.current.get(key);
         if (old !== undefined && Math.abs(old - h) <= 0.5) continue;
-        // 0 高缺省不落账(空壳噪声);但已知高度真降到 0 必须落账——收合瞬时翻零(data-instant)
+        // 0 高缺省不落账(空壳噪声);但挂载可见的已知块真降到 0 必须落账——收合瞬时翻零(data-instant)
         // 不落账=模型永停旧高。为何立即落账安全:已挂块的模型高只进 offsets,不改任何 spacer
         // (顶部 spacer=块前缀和、底部=总高−块后缀和,同源同减),滚动中落账零布局抖动;反而
         // 不落账=陈旧高在窗口边界换挂时 ±旧高振荡=「滚动条上下闪」(实机报障),立即落账即根治
@@ -1306,6 +1315,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
           taskAgentOf={taskAgentOfStable}
           collapsed={collapsedRuns.has(entry.key)}
           onToggle={toggleRunStable}
+          retry={entry.streaming === true ? retry : undefined}
         />
       );
     }
@@ -1352,7 +1362,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         sideChat={sideChat}
       />
     );
-  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable]);
+  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, retry, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable]);
   /** 刻度跳到未挂载条目(刻度全量模型):按全量索引扩挂载窗到覆盖该条(含切点
    *  隐藏行回退同口径);返回是否已覆盖(=可立即落点)。虚拟态:覆盖 ≠ 挂载——先落模型坐标
    *  (滚动事件驱动切片),渲染落定后由 landOnUnit 独占实测收敛(返回 true=刻度侧不再另开循环) */
@@ -1696,8 +1706,14 @@ export function MessageList(props: MessageListProps): JSX.Element {
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
             <span className="run-spinner" aria-hidden="true" />
-            {usageOn && <span>{t(`${liveSteps} steps`, `${liveSteps} 步`)}</span>}
-            {usageOn && <span>{fmtTokens(liveTokens)}</span>}
+            {retry !== undefined ? (
+              <span className="run-retrying">{retryNoticeText(retry)}</span>
+            ) : (
+              <>
+                {usageOn && <span>{t(`${liveSteps} steps`, `${liveSteps} 步`)}</span>}
+                {usageOn && <span>{fmtTokens(liveTokens)}</span>}
+              </>
+            )}
           </div>
         )}
     </main>

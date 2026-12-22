@@ -145,7 +145,7 @@ export class ScheduleExecutor {
       }
       // 强度边界（spec §6.6 防御）：非法/不可用档位 setEffort 返回 false——回落 medium，仍失败则
       // 保持会话缺省（提交链不因强度设置失败中断）
-      if (!session.setEffort(job.effort)) session.setEffort('medium');
+      if (job.effort !== undefined && !session.setEffort(job.effort)) session.setEffort('medium');
       session.ensureJournalMinted();
       journalId = session.attachedJournalId;
       if (journalId !== undefined) {
@@ -241,7 +241,7 @@ export class ScheduleExecutor {
         }
         // 强度边界（spec §6.6 防御，同建席链）：非法/不可用档位 setEffort 返回 false——回落 medium，
         // 仍失败则保持会话缺省（提交链不因强度设置失败中断）
-        if (!target.setEffort(job.effort)) target.setEffort('medium');
+        if (job.effort !== undefined && !target.setEffort(job.effort)) target.setEffort('medium');
         try {
           await target.setMode(job.mode);
         } catch {

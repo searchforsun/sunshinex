@@ -11,6 +11,15 @@ import { extractUsage, extractPromptTokens, extractCacheTokens, extractCompletio
 import { toWireMessages, toWireTools, parseChatResult } from './wire';
 import { resolveImageRefs } from './image-ref';
 import type { RequestParams } from './request-params';
+import {
+  MAX_REQUEST_RETRIES,
+  isRetryableHttpStatus,
+  isRetryableNetworkError,
+  networkErrorReason,
+  parseRetryAfter,
+  retryBackoffMs,
+  type ModelRetryInfo,
+} from './retry';
 
 /** 端点不支持 prompt_cache_key 的识别：400/422 且错误消息点名该参数（与 effort 探测同判据口径——
  *  网络/鉴权/限流/服务端错误不降级、照常抛出） */
@@ -43,6 +52,9 @@ export interface UsageHooks {
    *  当前累积快照（index 升序；args=该分片已拼得的原始 JSON 串——未闭合属合法态，语义面仍以
    *  轮终 ChatResult.toolCalls 为唯一权威）。仅流式路触发；节流在消费侧 */
   onToolArgs?: (calls: Array<{ index: number; name?: string; args: string }>) => void;
+  /** 请求自动重连旁路（瞬态呈现，不进链/提示词）：即将第 attempt 次重连时回调；
+   *  重连成功恢复后回调 null 以移除界面指示 */
+  onRetry?: (info: ModelRetryInfo | null) => void;
 }
 
 export interface ModelAdapter {
@@ -101,7 +113,7 @@ export interface LLMConfig {
   /** 该模型是否支持图片输入（providers supportsImages 声明；undefined = 未声明按支持放行——
    *  声明 false 且请求携带 images 时此处 fail-fast 报清晰错误，不再打无效请求） */
   supportsImages?: boolean;
-  /** O2 重试退避基值（毫秒,缺省 1000,指数 ×2 序列 1s/2s/4s）：测试/低延迟环境旋钮,生产恒缺省 */
+  /** 重试退避基值（毫秒，缺省 1000；指数 ×2 封顶 30s）：测试/低延迟环境旋钮，生产恒缺省 */
   retryDelayMs?: number;
   /** 自定义请求参数（providers models[].params 声明）：装配请求体时原样并入顶层——
    *  协议字段在参数之后装配，同名者以协议为准（写面已拒保留键，此处是结构兜底） */
@@ -152,18 +164,32 @@ export class OpenAIAdapter implements ModelAdapter {
     return this.effort;
   }
 
-  /** 请求体发送单点（超时/中断合并/错误形态统一 + O2 瞬时错自动重试）。重试面=瞬时网络错
-   *  （连接重置/拒绝/DNS）与 5xx/429，指数退避 retryDelayMs×2 序列、3 次上限不含初次（判据侧
-   *  MAX_JUDGE_RETRIES=3 同口径）；**不重试**：fatal 4xx（调用方按响应报错,错误面带端点 detail）、
-   *  本端硬顶超时（AbortError——重试即数倍最坏延迟,保持直抛）、外部中断（signal aborted）。
-   *  chat/chatStream/effort 探测三路经此单点同源受益 */
-  private async doFetch(body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
-    const MAX_RETRIES = 3;
+  /** 可中断退避：外部 Esc/Ctrl+C 能在等待重连窗口内即刻退出，不睡满退避时长 */
+  private async waitRetry(delayMs: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) throw new Error('Task interrupted');
+    if (delayMs <= 0) return;
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = (): void => {
+        clearTimeout(timer);
+        reject(new Error('Task interrupted'));
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, delayMs);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  /** 请求体发送单点（超时/中断合并/错误形态统一 + 瞬时错自动重连）。重试面=网络连接类错误、
+   *  408/409/425、429（限流，非配额/余额耗尽）、全部 5xx（含 529 过载），最多重连
+   *  MAX_REQUEST_RETRIES 次（不含初次），指数退避封顶 30s 并遵守 Retry-After；
+   *  **不重试**：fatal 4xx（含 402 余额不足、429 insufficient_quota/billing 族——错误面带端点
+   *  detail）、本端整轮硬超时（600s 含生成，重试即数倍最坏延迟，保持直抛）、外部中断。
+   *  chat/chatStream/effort 探测三路经此单点同源受益；重连次数经 hooks.onRetry 旁路呈现 */
+  private async doFetch(body: Record<string, unknown>, signal?: AbortSignal, hooks?: UsageHooks): Promise<Response> {
+    let retryActive = false;
     for (let attempt = 0; ; attempt++) {
-      if (attempt > 0) {
-        await new Promise((r) => setTimeout(r, this.retryDelayMs * 2 ** (attempt - 1)));
-        if (signal?.aborted) throw new Error('Task interrupted');
-      }
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
       // 外部中断 signal 与超时合并（AbortSignal.any，Node ≥20.3）：用户 Esc/Ctrl+C 即刻中止在途请求
@@ -180,14 +206,30 @@ export class OpenAIAdapter implements ModelAdapter {
         clearTimeout(timer);
         if (signal?.aborted) throw new Error('Task interrupted');
         if (e instanceof Error && e.name === 'AbortError') throw new Error('Model call timed out');
-        if (attempt < MAX_RETRIES) continue; // 瞬时网络错：退避重试
+        if (attempt < MAX_REQUEST_RETRIES && isRetryableNetworkError(e)) {
+          const retryAt = attempt + 1;
+          const delayMs = retryBackoffMs(this.retryDelayMs, retryAt);
+          retryActive = true;
+          hooks?.onRetry?.({ attempt: retryAt, max: MAX_REQUEST_RETRIES, delayMs, reason: networkErrorReason(e) });
+          await this.waitRetry(delayMs, signal);
+          continue;
+        }
         throw e;
       }
       clearTimeout(timer);
-      if ((resp.status >= 500 || resp.status === 429) && attempt < MAX_RETRIES) {
-        await resp.body?.cancel().catch(() => {}); // 释放连接,错误面由重试后的最终响应承担
+      // 429 需读响应体区分限流与余额/配额耗尽（clone 探测，原响应体零消费）
+      const detail = resp.status === 429 ? (await resp.clone().text().catch(() => '')).slice(0, 300) : '';
+      if (attempt < MAX_REQUEST_RETRIES && isRetryableHttpStatus(resp.status, detail)) {
+        const retryAt = attempt + 1;
+        const retryAfter = parseRetryAfter(resp.headers.get('retry-after'));
+        const delayMs = Math.max(retryBackoffMs(this.retryDelayMs, retryAt), retryAfter ?? 0);
+        retryActive = true;
+        hooks?.onRetry?.({ attempt: retryAt, max: MAX_REQUEST_RETRIES, delayMs, reason: `HTTP ${resp.status}` });
+        await resp.body?.cancel().catch(() => {}); // 释放连接，错误面由重试后的最终响应承担
+        await this.waitRetry(delayMs, signal);
         continue;
       }
+      if (retryActive) hooks?.onRetry?.(null); // 重连已恢复（或落到最终响应，后续由 error 通道呈现）
       return resp;
     }
   }
@@ -210,13 +252,13 @@ export class OpenAIAdapter implements ModelAdapter {
 
   /** effort 感知发送：显式档位按降级序列逐档试探（仅参数不支持类错误降级），探测结果缓存后直发生效档；
    *  全序列不支持则省略参数用模型默认。无 effort 配置时不带 reasoning_effort（缓存键连同自动路由见 doFetchWithCacheKey） */
-  private async sendWithEffort(base: Record<string, unknown>, effort: ReasoningEffort | undefined, signal?: AbortSignal): Promise<Response> {
-    if (!effort) return this.doFetchWithCacheKey(base, signal);
+  private async sendWithEffort(base: Record<string, unknown>, effort: ReasoningEffort | undefined, signal?: AbortSignal, hooks?: UsageHooks): Promise<Response> {
+    if (!effort) return this.doFetchWithCacheKey(base, signal, hooks);
     const cached = this.effortResolved?.requested === effort ? this.effortResolved.resolved : undefined;
-    if (cached) return this.doFetchWithCacheKey({ ...base, reasoning_effort: cached }, signal);
+    if (cached) return this.doFetchWithCacheKey({ ...base, reasoning_effort: cached }, signal, hooks);
     const seq = buildFallbackSequence(effort).filter((e) => !this.effortUnsupported.has(e));
     for (const e of seq) {
-      const resp = await this.doFetchWithCacheKey({ ...base, reasoning_effort: e }, signal);
+      const resp = await this.doFetchWithCacheKey({ ...base, reasoning_effort: e }, signal, hooks);
       if (resp.ok) {
         this.effortResolved = { requested: effort, resolved: e };
         return resp;
@@ -225,7 +267,7 @@ export class OpenAIAdapter implements ModelAdapter {
       if (!isUnsupportedEffortError(err)) throw err;
       this.effortUnsupported.add(e);
     }
-    return this.doFetchWithCacheKey(base, signal); // 全序列不支持：省略参数，用模型默认
+    return this.doFetchWithCacheKey(base, signal, hooks); // 全序列不支持：省略参数，用模型默认
   }
 
   /** 自动缓存路由键（OpenAI 标准 prompt_cache_key）：按请求静态前缀（首条 system 消息）摘要派生——
@@ -239,17 +281,17 @@ export class OpenAIAdapter implements ModelAdapter {
 
   /** 发送单点：附加自动缓存路由键。用户经 models[].params 显式声明 prompt_cache_key 时不覆盖；
    *  端点 400/422 点名该参数 → 置不支持并去掉键重发一次（之后形态回旧版）——与 effort 探测同口径 */
-  private async doFetchWithCacheKey(body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
+  private async doFetchWithCacheKey(body: Record<string, unknown>, signal?: AbortSignal, hooks?: UsageHooks): Promise<Response> {
     if (this.cacheKeyRejected || (this.params !== undefined && this.params['prompt_cache_key'] !== undefined)) {
-      return this.doFetch(body, signal);
+      return this.doFetch(body, signal, hooks);
     }
-    const resp = await this.doFetch({ ...body, prompt_cache_key: this.promptCacheKeyOf(body) }, signal);
+    const resp = await this.doFetch({ ...body, prompt_cache_key: this.promptCacheKeyOf(body) }, signal, hooks);
     if (resp.ok) return resp;
     // 克隆探测错误面：非 key 类失败原响应体零消费，照常交调用方报错
     const detail = (await resp.clone().text().catch(() => '')).slice(0, 300);
     if (!isUnsupportedCacheKeyError(resp.status, detail)) return resp;
     this.cacheKeyRejected = true;
-    return this.doFetch(body, signal);
+    return this.doFetch(body, signal, hooks);
   }
 
   /** 用量三钩子回传（cache → prompt → usage） */
@@ -281,7 +323,7 @@ export class OpenAIAdapter implements ModelAdapter {
         tool_choice: 'auto',
         ...(req.tools && req.tools.length > 0 ? { tools: toWireTools(req.tools) } : {}),
       };
-      const resp = await this.sendWithEffort(body, req.effort ?? this.effort, req.signal);
+      const resp = await this.sendWithEffort(body, req.effort ?? this.effort, req.signal, hooks);
       if (!resp.ok) throw await this.requestError(resp);
       const data = (await resp.json()) as unknown;
       const r = parseChatResult(data);
@@ -309,7 +351,7 @@ export class OpenAIAdapter implements ModelAdapter {
         tool_choice: 'auto',
         ...(req.tools && req.tools.length > 0 ? { tools: toWireTools(req.tools) } : {}),
       };
-      const resp = await this.sendWithEffort(body, req.effort ?? this.effort, req.signal);
+      const resp = await this.sendWithEffort(body, req.effort ?? this.effort, req.signal, hooks);
       if (!resp.ok || !resp.body) throw await this.requestError(resp);
       let full = '';
       let reasoningFull = ''; // 思考增量聚合（续轮回传载荷；非思考端点恒空串零穿参）

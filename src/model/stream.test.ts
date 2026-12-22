@@ -72,7 +72,7 @@ test('OpenAIAdapter.chatStream：跨 chunk 半帧正确缓冲', async () => {
 test('OpenAIAdapter.chatStream：非流式 HTTP 错误照常抛出', async () => {
   const srv = await startSse([], 500);
   try {
-    const a = new OpenAIAdapter({ provider: 'openai', baseURL: srv.url, apiKey: 'k' });
+    const a = new OpenAIAdapter({ provider: 'openai', baseURL: srv.url, apiKey: 'k', retryDelayMs: 0 });
     await assert.rejects(a.chatStream({ messages: [{ role: 'user', content: 'p' }] }, () => {}), /OpenAI request failed: 500/);
   } finally {
     srv.close();

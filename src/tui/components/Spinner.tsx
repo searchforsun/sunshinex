@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Box, Text } from 'ink';
 import { formatDuration, formatTokens } from '../format';
-import { ActiveCall, LiveTaskPhase } from '../task-state';
+import { ActiveCall, LiveTaskPhase, RetryNotice } from '../task-state';
 import { t } from '../../i18n';
 import { displayWidth, elideByWidth } from '../text-band';
 import { theme } from '../theme';
@@ -24,7 +24,7 @@ export function useSpinFrame(): string {
   return FRAMES[frame % FRAMES.length];
 }
 
-export function Spinner({ startedAt, tokens, label, steps, phase = 'thinking', calls = [], columns = 80, prefix }: {
+export function Spinner({ startedAt, tokens, label, steps, phase = 'thinking', calls = [], columns = 80, prefix, retry }: {
   startedAt: number;
   tokens: number;
   label?: string;
@@ -38,6 +38,8 @@ export function Spinner({ startedAt, tokens, label, steps, phase = 'thinking', c
   columns?: number;
   /** 唤醒轮前缀（bg-wake spec §6.5；可选，缺省不显示——既有调用方零破坏）：主行最前渲染 */
   prefix?: string;
+  /** 模型请求自动重连指示（可选）：有值即替代轮换动词显示「重连中 n/10」，恢复后由事件清空 */
+  retry?: RetryNotice;
 }): JSX.Element {
   const [frame, setFrame] = React.useState(0);
   React.useEffect(() => {
@@ -76,12 +78,16 @@ export function Spinner({ startedAt, tokens, label, steps, phase = 'thinking', c
       </Box>
     );
   }
+  const head = retry !== undefined
+    ? t(`Reconnecting ${retry.attempt}/${retry.max}`, `重连中 ${retry.attempt}/${retry.max}`)
+    : `${verb}…`;
   return (
     <Text color={theme.accent} dimColor>
       {prefix !== undefined && <Text>{prefix} </Text>}
       {glyph} {label ? `[${label}] ` : ''}
       <Text dimColor>
-        {verb}… ({formatDuration(secs)}
+        {head}
+        {retry?.reason !== undefined ? ` · ${retry.reason}` : ''} ({formatDuration(secs)}
         {typeof steps === 'number' && steps > 0 ? ` · step ${steps}` : ''} · ↑{formatTokens(tokens)} tokens)
       </Text>
     </Text>

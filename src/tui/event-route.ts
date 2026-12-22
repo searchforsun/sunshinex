@@ -56,6 +56,10 @@ export function routeSessionEvent(ctrl: SessionController, e: SessionEvent): voi
     case 'ctx':
       // P9 收编:ctx 水位唯一权威在内核统计面(stats 事件同步臂)——原始分支退役
       return;
+    case 'model-retry':
+      // 请求重连计数已由 applyTaskState 更新（不落转录/链）——立即通知重绘活动行
+      ctrl.notify();
+      return;
     case 'usage': {
       if (typeof e.payload?.turnTotal !== 'number') return; // 无数值载荷不更新
       // 轮首 miss 提示（观测小件）：本轮首个 usage 事件且 cache=0 且 prompt≥50k → 提示一次（只提示不归因展开）

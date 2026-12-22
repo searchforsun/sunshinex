@@ -1,4 +1,4 @@
-import type { SessionEvent, TurnFileChange, Artifact } from '../../src/types';
+import type { SessionEvent, TurnFileChange, Artifact, ModelRetryPayload } from '../../src/types';
 import { artifactKey } from '../../src/types';
 import { applySeed, applySubagentEvent, initialKernelState, isQuietNotice, type KernelEntry, type KernelState, type WakeRef } from '../../src/session/entry';
 import { localizeNotice } from './i18n-notice';
@@ -83,12 +83,22 @@ export interface ChatEntry {
   artifacts?: Artifact[];
 }
 
+/** 模型请求自动重连指示（瞬态展示态，不入内核/快照/journal；恢复或轮收束即清） */
+export interface ChatRetryNotice {
+  attempt: number;
+  max: number;
+  delayMs?: number;
+  reason?: string;
+}
+
 /** chat 投影状态：内核态 + 物化视图条目 + 状态栏三指标 */
 export interface ChatState {
   /** 内核态(P4):事件→转录投影唯一实现(src/session/entry) */
   k: KernelState;
   entries: ChatEntry[];
   status: 'idle' | 'running';
+  /** 模型请求重连计数（model-retry 瞬态事件投影；正常/失败/新轮即清） */
+  retry?: ChatRetryNotice;
   /** 会话累计 tokens（usage 事件续推；seed 自 run meta 求和） */
   tokens: number;
   steps: number;
@@ -571,14 +581,31 @@ function patchTailTokenEntries(
   return mapped;
 }
 
+/** 模型请求恢复/新轮/彻底失败时清掉重连指示的事件集 */
+const RETRY_CLEAR_EVENTS: ReadonlySet<SessionEvent['type']> = new Set([
+  'model-start', 'token', 'reasoning', 'tool-call', 'model-end', 'done', 'error',
+]);
+
 /** 事件面单点：内核归约(转录投影)+ 计数器归约会话统计 → 物化视图重映射。
  *  status: model-start 置 running(水位重置仅在 run 边界——model-start 每模型轮一次,run 内续轮
  *  不重置,否则多轮 run tokens 虚增)、done 回 idle;error 不动(G14.51:done 必发,收口让位) */
 export function applyChatEvent(s: ChatState, e: SessionEvent): ChatState {
   if (typeof e.payload?.subagent === 'string') return s; // 子智能体事件另轨(Agents 标签,G8d):主流零条目零计数
   if (e.type === 'queue') return s; // P5 队列面事件(UseSessionEvents 截收 setQueued):不入转录投影(防御——default 分支会把当边界误闭合开启段)
+  if (e.type === 'model-retry') {
+    const p = (e.payload ?? {}) as ModelRetryPayload;
+    if (p.recovered === true) return s.retry === undefined ? s : { ...s, retry: undefined };
+    const attempt = typeof p.attempt === 'number' ? p.attempt : 0;
+    const max = typeof p.max === 'number' ? p.max : 0;
+    if (!(attempt > 0 && max > 0)) return s;
+    const delayMs = typeof p.delayMs === 'number' ? p.delayMs : undefined;
+    const reason = typeof p.reason === 'string' && p.reason !== '' ? p.reason : undefined;
+    if (s.retry !== undefined && s.retry.attempt === attempt && s.retry.max === max && s.retry.delayMs === delayMs && s.retry.reason === reason) return s;
+    return { ...s, retry: { attempt, max, ...(delayMs !== undefined ? { delayMs } : {}), ...(reason !== undefined ? { reason } : {}) } };
+  }
+  const base = s.retry !== undefined && RETRY_CLEAR_EVENTS.has(e.type) ? { ...s, retry: undefined } : s;
   // tool-args 不截收:流入内核归约——首片 delta=思考→出牌相变边界,据以封思考段(与 daemon reducer 同语义)
-  return applySubagentChatEvent(s, e);
+  return applySubagentChatEvent(base, e);
 }
 
 /** 工具结果图片附带(插件体系图片通道 GUI 面):daemon tool-result 事件 payload.images

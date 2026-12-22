@@ -337,6 +337,9 @@ type SessionEventType =
   | 'token' | 'reasoning' | 'usage' | 'tool-call' | 'tool-result' | 'step'
   | 'route' | 'approval-request' | 'approval-resolved'
   | 'ctx' | 'done' | 'error' | 'notice' | 'model-start' | 'model-end'
+  // 模型请求自动重连瞬态旁路（网络/408/409/425/429/5xx 退避重试计数；recovered=true 清除指示）——
+  // 不进转录/链/journal，只供 TUI/GUI 运行态呈现
+  | 'model-retry'
   // G14.89 user 回显帧:仅 daemon 队列自动续发 pump(HTTP 提交路径不产——GUI 本地回显)
   | 'user'
   // G14.100 runmeta 帧:run 收尾元数据广播(实时轮尾汇总条;journal 落档同步 pump)
@@ -372,6 +375,16 @@ export interface SessionEvent {
   /** 结构化载荷：tool 名与输入摘要、RouteDecision、done 统计等 */
   payload?: Record<string, unknown>;
   ts: number;
+}
+
+/** model-retry 事件载荷：无 recovered 时表示第 attempt/max 次重连等待（delayMs/reason 供呈现），
+ *  recovered=true 表示已恢复正常（清除重连指示） */
+export interface ModelRetryPayload {
+  recovered?: true;
+  attempt?: number;
+  max?: number;
+  delayMs?: number;
+  reason?: string;
 }
 
 /** TaskBoard / 委派投影共享类型登记点（§3「新增共享类型一律在此登记」）：类型本体随域 reducer
