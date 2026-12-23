@@ -28,6 +28,15 @@ describe('桌面壳窗控过渡（最小化/隐藏/还原不卡）', () => {
     expect(main).toContain('setBackgroundColor(');
   });
 
+  it('窗口背景色跟随应用主题（暗色不露系统亮色白底）：palette 同步底层色 → preload → 主进程 win:theme-bg', () => {
+    expect(preload).toContain("ipcRenderer.send('win:theme-bg'");
+    expect(main).toContain("ipcMain.on('win:theme-bg'");
+    expect(main).toContain('appBackgroundColor');
+    const palette = readFileSync(join(repo, 'gui', 'src', 'palette.ts'), 'utf8');
+    expect(palette).toContain('setWindowBackground');
+    expect(palette).toContain('surfaceUnder');
+  });
+
   it('启动不清 HTTP cache：index.html no-cache + /assets/* 哈希 immutable 已防陈旧；清缓存会强制重下 ~3.5MB', () => {
     expect(main).not.toMatch(/await win\.webContents\.session\.clearCache\(\)/);
     const daemon = readFileSync(join(repo, 'src', 'serve', 'daemon.ts'), 'utf8');

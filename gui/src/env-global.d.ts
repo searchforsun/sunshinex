@@ -43,6 +43,8 @@ interface Window {
     close: () => void;
     /** 开机画面收口完成（index.html 收尾后调）：主进程撤 Win11 acrylic 玻璃材质回常态底色；旧壳缺席 ?. 跳过 */
     bootGlassDone?: () => void;
+    /** 应用主题底层色同步（palette.ts syncPalette 每次主题/配色落地调用）：桌面壳窗口背景随主题，最小化/还原不闪白；旧壳缺席 ?. 跳过 */
+    setWindowBackground?: (color: string) => void;
     /** 通知点击唤起主窗（win:focus-main → show+restore+focus；旧壳缺省=window.focus 兜底） */
     focusMain?: () => void;
     /** 抽屉程序化拖窗：旧壳无此方法 ?. 静默跳过 */

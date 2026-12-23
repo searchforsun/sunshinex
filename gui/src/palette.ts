@@ -155,6 +155,13 @@ export function syncPalette(): void {
     else root.style.setProperty(name, p.tokens[k]);
   }
   root.dataset.palette = p.id;
+  // 同步桌面壳窗口背景色=当前主题底层色（暗色不再沿用系统亮色白底，最小化/还原不露白屏）
+  try {
+    const shellWin = (window as unknown as { sunshinexWindow?: { setWindowBackground?: (bg: string) => void } }).sunshinexWindow;
+    shellWin?.setWindowBackground?.(p.tokens.surfaceUnder);
+  } catch {
+    /* 浏览器态/旧壳无桥：静默 */
+  }
 }
 
 /** 设置某模式的配色偏好;该模式正生效时即刻落根 */

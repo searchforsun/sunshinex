@@ -11,6 +11,10 @@ contextBridge.exposeInMainWorld('sunshinexWindow', {
   close: (): void => void ipcRenderer.send('win:close'),
   /** 开机画面收口完成(index.html __sxBootDone 收尾后调):主进程撤 Win11 acrylic 玻璃材质回常态底色 */
   bootGlassDone: (): void => void ipcRenderer.send('win:boot-glass-done'),
+  /** 应用主题底层色同步（gui palette.ts syncPalette）：主进程更新窗口 backgroundColor，避免最小化/还原露系统亮色白底 */
+  setWindowBackground: (color: string): void => {
+    if (typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color)) ipcRenderer.send('win:theme-bg', color);
+  },
   // 通知点击唤起主窗(渲染层 window.focus() 拉不回 hide/最小化窗,走主进程 show+focus)
   focusMain: (): void => void ipcRenderer.send('win:focus-main'),
   /** 抽屉程序化拖窗(2026-10-29):抽屉头 mousedown 发 drag-start(主进程跟随光标循环),

@@ -187,6 +187,10 @@ if (!app.requestSingleInstanceLock()) {
     }
     // 入口提示一行（沿 serve 惯例：port + token；回环字面量就地维护，见 lib/app-url.ts 头注）
     console.log(`[shell] daemon listening at http://${LOOPBACK}:${daemon.port} (token: ${daemon.token})`);
+    // 窗口背景跟随应用主题（renderer palette.ts 经 win:theme-bg 同步）：缺省按系统亮暗，
+    // 开机期玻璃蒙版在座时只记值不改色（win32 acrylic 需透明底），收口后落主题底层色
+    let appBackgroundColor = nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9';
+    let bootGlassActive = process.platform === 'win32';
 
     // 2026-10-23 用户裁定三连:①窗口/任务栏图标=产品 logo;②原生菜单(File/Edit/View/Window)退役;
     // ③无边框化——原生标题栏隐身,−□× 由 GUI 自绘(应用按钮样式,preload 桥 IPC;WCO 方块样式退役)
@@ -201,7 +205,7 @@ if (!app.requestSingleInstanceLock()) {
       // 材质仅开机期在场,开机画面收口后经 win:boot-glass-done 撤(见下方 IPC),常态走不透明合成
       ...(process.platform === 'win32'
         ? { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' as const }
-        : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9' }),
+        : { backgroundColor: appBackgroundColor }),
       minWidth: minWinWidth, // 物理px 下限=PHYSICAL_MIN_W(手调入口见上);极窄时主面 min-width 有视口守卫钳制不越界
       minHeight: 600,
       icon: nativeImage.createFromDataURL(PRODUCT_LOGO_DATA_URL),
@@ -261,10 +265,11 @@ if (!app.requestSingleInstanceLock()) {
     // 底色——材质整场挂载会让 DWM 模糊持续参与合成,拖慢最小化/还原/隐藏过渡
     ipcMain.on('win:boot-glass-done', () => {
       if (process.platform !== 'win32') return;
+      bootGlassActive = false;
       const w = mainWindow;
       if (w === undefined || w.isDestroyed()) return;
       try {
-        w.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9');
+        w.setBackgroundColor(appBackgroundColor);
       } catch (err) {
         console.error('[shell] reset background color failed:', err);
       }
@@ -272,6 +277,19 @@ if (!app.requestSingleInstanceLock()) {
         w.setBackgroundMaterial('none');
       } catch (err) {
         console.error('[shell] release boot glass material failed:', err);
+      }
+    });
+    // 渲染层主题/配色切换：更新窗口背景色（暗色主题不沿用系统亮色白底；最小化/还原不露白帧）
+    ipcMain.on('win:theme-bg', (_event, raw: unknown) => {
+      if (typeof raw !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(raw)) return;
+      appBackgroundColor = raw;
+      if (bootGlassActive) return;
+      const w = mainWindow;
+      if (w === undefined || w.isDestroyed()) return;
+      try {
+        w.setBackgroundColor(raw);
+      } catch (err) {
+        console.error('[shell] update background color failed:', err);
       }
     });
     // 通知点击唤起(2026-10-31 用户裁定「点击后要打开应用界面」):渲染层 Notification onclick 经桥
@@ -369,6 +387,17 @@ if (!app.requestSingleInstanceLock()) {
     };
     win.on('maximize', notifyMaximized);
     win.on('unmaximize', notifyMaximized);
+    // 还原/显示前重申当前主题底色（Windows DWM 切回窗面瞬间读 background color）
+    const reapplyBg = (): void => {
+      if (bootGlassActive) return;
+      try {
+        win.setBackgroundColor(appBackgroundColor);
+      } catch {
+        /* 窗销毁竞态忽略 */
+      }
+    };
+    win.on('show', reapplyBg);
+    win.on('restore', reapplyBg);
     // Web 标签持久分区登记（will-attach-webview 收集 persist:sx-*）——shell:clear-cache 逐分区清。
     // 启动不清 HTTP cache：daemon 静态面已给 index.html `cache-control: no-cache`、/assets/*（内容哈希）
     // immutable，旧 index 不会命中；每次启动 clearCache 只会强制重下 ~3.5MB 资源并触发 daemon 重新 gzip，
