@@ -5572,6 +5572,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-group-runpill .run-spinner { width: 12px; height: 12px; border-width: 2px; }
 .sx-group-runpill-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-group-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.sx-group-topbar .chat-title { gap: 8px; } /* 群聊顶栏群图标与群名略留呼吸;普通会话标题保持 5px 贴题 */
 .sx-shell.sx-desktop .sx-group-page .sx-group-topbar { padding-right: 144px; } /* 远程暴露 Task 7(批C) fix1(评审 M1 同机制站):站点C 窗控钮 min 32 → 簇左缘=W-142,让位 126→144(旧 126 仅覆盖旧簇 118) */
 .sx-shell:not(.sx-desktop) .sx-group-page .sx-group-topbar { padding-right: 44px; }
 /* 查询侧栏展开时主列右缘已在窗控簇左侧：顶栏不再让位窗控，⋯ 贴主列右缘 */
@@ -5610,10 +5611,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* Sunx 面板=群聊右栏（复用 SunxBoardTab/SUNX 总览卡面；groupId 过滤=群隔离）。
    边界对齐普通会话右栏（2026-11-27 二轮裁定「参考普通会话侧栏」）：左缘 1px 边界线；
    2026-11-28 三轮：拖宽加回（--sb-w+sx-resizer）。 */
-.sx-group-sunx-panel { width: var(--sb-w, 360px); min-width: 280px; border-left: 1px solid var(--border); background: var(--surface); }
+.sx-group-sunx-panel { width: var(--sb-w, 360px); border-left: 1px solid var(--border); background: var(--surface); }
 /* 群聊右侧双面板停靠态最小宽放宽到容得下顶栏三图标簇；左菜单让位后群页 100% 已不含菜单宽，
    max-width 不再二次减 --menu-occ（旧双扣致主对话永远到不了最小宽、拖宽被 CSS 上限卡死） */
-.sx-group-page .sx-sidebar { min-width: var(--group-side-min, 380px); max-width: calc(100% - var(--main-min-w, 340px)); }
+.sx-group-page .sx-sidebar { min-width: var(--group-side-min, 360px); max-width: calc(100% - var(--main-min-w, 340px)); }
 .sx-group-sunx-panel .insight-tab { flex: 1; min-height: 0; padding: 8px 6px; }
 .sx-group-sunx-panel .sx-sunxboard-grid { grid-template-columns: 1fr; padding: 2px 6px 4px; }
 .sx-group-sunx-panel .sx-sunxboard-card { max-width: none; }

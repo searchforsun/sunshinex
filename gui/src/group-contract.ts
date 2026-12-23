@@ -12,8 +12,8 @@ export const DEFAULT_PEER_RATE_LIMIT_PER_MINUTE = 5;
 export const DEFAULT_PEER_LOOP_DEPTH_CAP = 8;
 
 /** Sunx 群聊右侧双面板停靠态最小宽：须容纳面板头标题/X + 顶栏右缘三图标簇（3×32+2×8，
- *  右距 116）与窗控让位后的剩余空间；与 CSS .sx-group-page --group-side-min 同值 */
-export const GROUP_SIDE_MIN_WIDTH = 380;
+ *  右距 116）与窗控让位后的剩余空间；两个侧栏共用此单点，与 CSS --group-side-min 同值 */
+export const GROUP_SIDE_MIN_WIDTH = 360;
 
 /** 群 id 前缀（daemon `grp_` + 12 位 hex；与 journalId/sessionId 不撞前缀） */
 const GROUP_ID_PREFIX = 'grp_';
