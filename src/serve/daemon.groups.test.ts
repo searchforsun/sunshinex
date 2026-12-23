@@ -139,6 +139,18 @@ test('群组 HTTP：建群/归群/群列表/详情/房间/发送回执/命令/�
     assert.equal(hideGroup.group.hideMemberInteractions, true, '响应回读隐藏开关');
     const badHide = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ hideMemberInteractions: 'yes' }) });
     assert.equal(badHide.status, 400, '非布尔隐藏开关 400');
+    const loopSet = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ peerLoopDepthCap: 4 }) });
+    assert.equal(loopSet.status, 200, '回环次数配置写入');
+    const loopGroup = await loopSet.json() as { group: { peerLoopDepthCap?: number } };
+    assert.equal(loopGroup.group.peerLoopDepthCap, 4, '响应回读回环次数');
+    const dupSet = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ peerDuplicateGuard: false }) });
+    assert.equal(dupSet.status, 200, '重复拦截开关写入');
+    const dupGroup = await dupSet.json() as { group: { peerDuplicateGuard?: boolean } };
+    assert.equal(dupGroup.group.peerDuplicateGuard, false, '响应回读重复拦截开关');
+    const badLoop = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ peerLoopDepthCap: -1 }) });
+    assert.equal(badLoop.status, 400, '非法回环次数 400');
+    const badDup = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ peerDuplicateGuard: 'no' }) });
+    assert.equal(badDup.status, 400, '非法重复拦截开关 400');
     const delBusy = await fetch(`${base}/sunx/groups/${gid}`, { method: 'DELETE', headers: AUTH });
     assert.equal(delBusy.status, 409, '有成员不可删');
     const delDefault = await fetch(`${base}/sunx/groups/grp_default`, { method: 'DELETE', headers: AUTH });

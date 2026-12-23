@@ -5004,6 +5004,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    同级、独立弹窗;欢迎页 composer 零改动;P2 Task 6 增模板下拉——select 与 input/textarea 同款面) ===== */
 .sx-sunx-dialog { width: min(640px, 100%); display: flex; flex-direction: column; gap: 12px; }
 .sx-sunx-field { display: flex; flex-direction: column; gap: 4px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }
+.sx-group-settings-fields { display: flex; flex-direction: column; gap: 12px; }
 .sx-sunx-field > span:first-child { font-size: calc(14px * var(--fz)); }
 /* 表单控件=项目无边框软底语言（2026-11-21 用户裁定「新建 Sunx 弹窗也违反不要边框线 hover」）：
    surface-soft 填充、零边框，focus 只留光标不再变边框；直接子代限定，避免渗进工作目录弹层

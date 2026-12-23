@@ -49,6 +49,7 @@ import type {
   SkillResolveResp,
   SnapshotResponse,
   SunxGroupRow,
+  SunxGroupPatch,
   SunxTemplatesView,
   TeamsOpInput,
   TeamsView,
@@ -606,7 +607,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     renameSunxGroup(id: string, name: string) {
       return patchJson<{ ok: true; group: SunxGroupRow }>(`/sunx/groups/${encodeURIComponent(id)}`, { name });
     },
-    updateSunxGroup(id: string, patch: { name?: string; peerRateLimitPerMinute?: number | null; hideMemberInteractions?: boolean }) {
+    updateSunxGroup(id: string, patch: SunxGroupPatch) {
       return patchJson<{ ok: true; group: SunxGroupRow }>(`/sunx/groups/${encodeURIComponent(id)}`, patch);
     },
     async deleteSunxGroup(id: string): Promise<{ ok: true }> {

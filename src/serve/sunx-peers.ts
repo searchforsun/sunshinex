@@ -7,6 +7,7 @@
 // 三道护栏（限流/连环深度检测/排队重复检测——提示随工具回执透出）：
 // 发送方滑动窗限流（RateGuard）、目标方连环深度上限拒发（peerTurnDepth——多方环上任一节点到
 // 顶即断链）、排队重复拒发+队列深度随回执透出（queuedAhead——异步排队实时性可见）。
+// 限流上限/连环深度上限/重复拦截开关可按群配置（SunxGroupRecord.peer*，缺省 5/8/true）。
 import { readSessionMeta } from '../session/journal';
 import type { SteerItem } from '../session/kernel';
 import type { SunxPeerInfo, SunxPeerSendResult } from '../harness/tools/sunx-peer-tools';
@@ -14,9 +15,10 @@ import type { SunxPeerRef } from '../types';
 import { DEFAULT_GROUP_ID, appendRoomPeer, effectiveGroupIdOf, groupById, inferQuote, lastMessageAt, liveByJournal, scanSunxContainerSessions } from './sunx-groups';
 import type { RateGuard } from '../rate-guard';
 
-/** 连环深度上限：目标连续由对等消息触发的轮数到顶即拒收——发送方工具
- *  收到可读错误自然停链。与 WakeController maxChain=10 同量级（单节点自主活动人感安全水位） */
-const PEER_LOOP_DEPTH_CAP = 8;
+/** 连环深度缺省上限：目标连续由对等消息触发的轮数到顶即拒收——发送方工具
+ *  收到可读错误自然停链。与 WakeController maxChain=10 同量级（单节点自主活动人感安全水位）；
+ *  可按群配置覆盖（SunxGroupRecord.peerLoopDepthCap，0=不限制） */
+export const DEFAULT_PEER_LOOP_DEPTH_CAP = 8;
 
 /** 会话表最小结构面（daemon Map 直引用；测试注入轻量桩） */
 export interface PeersSessionLike {
@@ -162,16 +164,19 @@ export function deliverToTarget(
       return { ok: false, error: `cannot send_sunx_messages to ${to}: not in your group (see list_sunx_peers)` };
     }
   }
+  const groupConfig = groupById(opts?.groupId ?? effectiveGroupIdOf(meta));
   const name = displayName(target, target.dataDir, to);
   if (target.pendingSnapshot().length > 0) {
     return { ok: false, error: `cannot deliver to ${name}: awaiting input - answer its question in its session first` };
   }
   // 循环检测闸：目标连续对等触发轮数到顶即拒收——错误回发送方工具（模型面
-  // 可读），环在首个到顶节点关门。多方环/两方乒乓/级联同式覆盖（每节点深度都在涨）
-  if (target.peerTurnDepth() >= PEER_LOOP_DEPTH_CAP) {
+  // 可读），环在首个到顶节点关门。多方环/两方乒乓/级联同式覆盖（每节点深度都在涨）；
+  // 上限按群配置覆盖（缺省 8，0=不限制）
+  const loopCap = groupConfig?.peerLoopDepthCap ?? DEFAULT_PEER_LOOP_DEPTH_CAP;
+  if (loopCap > 0 && target.peerTurnDepth() >= loopCap) {
     return {
       ok: false,
-      error: `cannot deliver to ${name}: peer loop guard hit (${PEER_LOOP_DEPTH_CAP}+ peer-triggered turns in a row without user input, it stopped accepting peer messages) - do not keep messaging; summarize the state and report to the user, or send to the group id (owner channel) instead`,
+      error: `cannot deliver to ${name}: peer loop guard hit (${loopCap}+ peer-triggered turns in a row without user input, it stopped accepting peer messages) - do not keep messaging; summarize the state and report to the user, or send to the group id (owner channel) instead`,
     };
   }
   const quoteLine = opts?.quote !== undefined ? `> [${opts.quote.name}] ${opts.quote.text}\n` : '';
@@ -193,7 +198,8 @@ export function deliverToTarget(
       error: `cannot deliver to ${name} in realtime${meta} - send again without realtime=true to queue for later delivery, or retry when it is idle`,
     };
   }
-  if (queuedItems.some((it) => it.fromSunx?.id === from.id && it.text === body)) {
+  const duplicateGuard = groupConfig?.peerDuplicateGuard !== false;
+  if (duplicateGuard && queuedItems.some((it) => it.fromSunx?.id === from.id && it.text === body)) {
     return { ok: false, error: `an identical message from you is already queued at ${name} - it will be processed when its current run ends; do not resend` };
   }
   if (target.status() === 'idle') {

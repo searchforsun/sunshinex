@@ -4,8 +4,8 @@ import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'reac
 import {
   ArrowUp, Check, ChevronDown, Copy, Eye, EyeOff, Gauge, KanbanSquare, MessagesSquare, Mic, MoreHorizontal, PanelLeft, Search, Square, Users,
 } from 'lucide-react';
-import type { SunxGroupMemberRow } from '../../connection-types';
-import { DEFAULT_PEER_RATE_LIMIT_PER_MINUTE } from '../../group-contract';
+import type { SunxGroupMemberRow, SunxGroupPatch } from '../../connection-types';
+import { DEFAULT_PEER_LOOP_DEPTH_CAP, DEFAULT_PEER_RATE_LIMIT_PER_MINUTE } from '../../group-contract';
 
 /** ask 回答值形（与宿主同源：Connection.replyAsk 第二参） */
 type AskAnswer = Parameters<Connection['replyAsk']>[1];
@@ -33,7 +33,7 @@ import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 // D114 批6 拆分件（docs/TECH-DEBT-LOG.md D114；页面装配件）：群聊页四簇 JSX 组件化——
 // GroupTopbar（顶栏/⋯菜单/运行中速览/右缘钮对）、GroupAskDock（ask 单卡分页弹窗）、
 // GroupComposerPills（footLeft/footRight 权限·模型 pill 弹层簇+发送钮）、GroupDialogs
-// （改名/新建 SUNX/限流设置/灯箱对话框）。全部纯呈现（ownerCopied 唯一自管态,复制回执 1.2s 自隐）；
+// （改名/新建 SUNX/群聊设置/灯箱对话框）。全部纯呈现（ownerCopied 唯一自管态,复制回执 1.2s 自隐）；
 // 态权威留宿主（menuOpen 入 popsOpen 外点收口计算,settingsPop 跨 pill+外点 effect），经 props 注入。
 
 /** 未接语音面的 setter 垫片（useVoiceInput 钩子恒跑;垫片永不触达——setInput/inputRef 未齐备即不渲染语音钮） */
@@ -41,7 +41,7 @@ const noSetValue = (() => undefined) as Dispatch<SetStateAction<string>>;
 
 /** 群页顶栏：群图标+群名，⋯ 紧贴群名右侧；Sunx 面板/查询两钮
  *  固定窗控「—」左侧（.sx-group-topbar-right fixed），不随主列宽流动。 */
-export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, onOpenRate, hideMemberInteractions, onToggleInteractions, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
+export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, onOpenGroupSettings, hideMemberInteractions, onToggleInteractions, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
   groupId: string;
   groupName: string;
   /** 改名菜单预填源（宿主 detail.group.name 直传,组件不依赖 detail 整体） */
@@ -52,8 +52,8 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
   setNewSunxOpen: (v: boolean) => void;
   setNameDraft: (v: string) => void;
   setNameOpen: (v: boolean) => void;
-  /** 打开群聊级限流设置弹窗（宿主关菜单并置开态） */
-  onOpenRate: () => void;
+  /** 打开群聊设置弹窗（宿主关菜单并置开态） */
+  onOpenGroupSettings: () => void;
   /** 成员交互消息当前是否隐藏 */
   hideMemberInteractions: boolean;
   onToggleInteractions: () => void;
@@ -106,8 +106,8 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => { setMenuOpen(false); setNameDraft(renameSeed); setNameOpen(true); }}>
               <MessagesSquare size={14} strokeWidth={1.75} /> {t('Rename group', '编辑群名')}
             </button>
-            <button type="button" role="menuitem" className="sx-menuitem" onClick={onOpenRate}>
-              <Gauge size={14} strokeWidth={1.75} /> {t('Rate limit', '限流设置')}
+            <button type="button" role="menuitem" className="sx-menuitem" onClick={onOpenGroupSettings}>
+              <Gauge size={14} strokeWidth={1.75} /> {t('Group settings', '群聊设置')}
             </button>
             {/* 复制群主 ID（「不要下方 toast,和项目风格一样,前缀图标原地显√」）：
                 点击复制,前缀图标 Copy→Check 原地回执 1.2s */}
@@ -404,64 +404,124 @@ export function GroupMessagesEmpty({ groupName }: { groupName: string }): JSX.El
   );
 }
 
-/** 群聊级限流设置弹窗：本群成员私信发送上限（条/分钟，缺省 5；0=不限流；空=恢复缺省）。
- *  配置落群记录（peerRateLimitPerMinute），群主通道/用户回复恒豁免。 */
-function GroupRateLimitDialog({ current, onClose, onSave }: {
-  current: number | undefined;
+/** 群聊级设置弹窗：成员私信限流、回环次数、排队重复拦截、成员交互消息显隐。
+ *  配置落群记录；留空/清空数值=删除覆盖回缺省。 */
+function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialDuplicateGuard, hideInteractions: initialHideInteractions, onClose, onSave }: {
+  rateLimit: number | undefined;
+  loopDepthCap: number | undefined;
+  duplicateGuard: boolean;
+  hideInteractions: boolean;
   onClose: () => void;
-  onSave: (value: number | null) => Promise<void>;
+  onSave: (patch: SunxGroupPatch) => Promise<void>;
 }): JSX.Element {
-  const [draft, setDraft] = useState(String(current ?? DEFAULT_PEER_RATE_LIMIT_PER_MINUTE));
+  const [rateDraft, setRateDraft] = useState(rateLimit === undefined ? '' : String(rateLimit));
+  const [loopDraft, setLoopDraft] = useState(loopDepthCap === undefined ? '' : String(loopDepthCap));
+  const [duplicateGuard, setDuplicateGuard] = useState(initialDuplicateGuard);
+  const [hideInteractions, setHideInteractions] = useState(initialHideInteractions);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const parseLimit = (raw: string): number | null | undefined => {
+    const trimmed = raw.trim();
+    if (trimmed === '') return null;
+    const n = Number(trimmed);
+    return Number.isInteger(n) && n >= 0 && n <= 1000 ? n : undefined;
+  };
   const submit = async (): Promise<void> => {
     if (busy) return;
-    const raw = draft.trim();
-    let value: number | null;
-    if (raw === '') {
-      value = null; // 清空=删除覆盖回缺省
-    } else {
-      const n = Number(raw);
-      if (!Number.isInteger(n) || n < 0 || n > 1000) {
-        setError(t('Enter an integer between 0 and 1000', '请输入 0–1000 的整数'));
-        return;
-      }
-      value = n;
+    const rate = parseLimit(rateDraft);
+    const loop = parseLimit(loopDraft);
+    if (rate === undefined || loop === undefined) {
+      setError(t('Enter a whole number from 0 to 1000', '请输入 0 到 1000 的整数'));
+      return;
     }
     setBusy(true);
     setError('');
     try {
-      await onSave(value);
+      await onSave({
+        peerRateLimitPerMinute: rate,
+        peerLoopDepthCap: loop,
+        peerDuplicateGuard: duplicateGuard,
+        hideMemberInteractions: hideInteractions,
+      });
       setBusy(false);
     } catch (e) {
       setBusy(false);
       setError(e instanceof Error ? e.message : String(e));
     }
   };
+  const duplicateLabel = t('Block duplicate messages', '拦截重复消息');
+  const hideLabel = t('Hide member interactions', '隐藏成员交互消息');
   return createPortal(
     <div className="modal-overlay" onClick={() => { if (!busy) onClose(); }}>
-      <div className="modal-body rename-dialog" role="dialog" aria-label={t('Rate limit', '限流设置')} onClick={(e) => e.stopPropagation()}>
-        <div className="dirpicker-head">{t('Rate limit', '限流设置')}</div>
-        <label className="sx-sunx-field">
-          <span>{t('Member message rate limit (messages per minute)', '成员私信限流（条/分钟）')}</span>
-          <input
-            type="number"
-            min={0}
-            max={1000}
-            step={1}
-            aria-label={t('Member message rate limit', '成员私信限流')}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
-            autoFocus
-          />
-        </label>
-        <p className="mode-hint">
-          {t(
-            'Max private messages each member can send per minute in this group (all recipients combined). Default 5; 0 means unlimited; empty resets to default. The group owner channel is not limited.',
-            '本群内每个成员每分钟最多发送的私信条数（对所有收件人合计）。缺省 5，0 表示不限流，留空恢复缺省；群主通道不受限制。',
-          )}
-        </p>
+      <div className="modal-body rename-dialog" role="dialog" aria-label={t('Group settings', '群聊设置')} onClick={(e) => e.stopPropagation()}>
+        <div className="dirpicker-head">{t('Group settings', '群聊设置')}</div>
+        <div className="sx-group-settings-fields">
+          <label className="sx-sunx-field">
+            <span>{t('Member message rate limit', '成员私信限流')}</span>
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              step={1}
+              aria-label={t('Member message rate limit', '成员私信限流')}
+              placeholder={t(
+                `Default ${DEFAULT_PEER_RATE_LIMIT_PER_MINUTE} per minute, 0 means unlimited`,
+                `缺省每分钟 ${DEFAULT_PEER_RATE_LIMIT_PER_MINUTE} 条，0 不限流`,
+              )}
+              value={rateDraft}
+              onChange={(e) => setRateDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
+              autoFocus
+            />
+          </label>
+          <label className="sx-sunx-field">
+            <span>{t('Loop guard turns', '回环次数')}</span>
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              step={1}
+              aria-label={t('Loop guard turns', '回环次数')}
+              placeholder={t(
+                `Default ${DEFAULT_PEER_LOOP_DEPTH_CAP} turns, 0 means unlimited`,
+                `缺省 ${DEFAULT_PEER_LOOP_DEPTH_CAP} 轮，0 不限制`,
+              )}
+              value={loopDraft}
+              onChange={(e) => setLoopDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
+            />
+          </label>
+          <div className="sx-sunx-field">
+            <div className="sx-sunx-field-head">
+              <span>{duplicateLabel}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={duplicateGuard}
+                aria-label={duplicateLabel}
+                className={`sx-switch${duplicateGuard ? ' on' : ''}`}
+                onClick={() => setDuplicateGuard((v) => !v)}
+              >
+                <span className="knob" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <div className="sx-sunx-field">
+            <div className="sx-sunx-field-head">
+              <span>{hideLabel}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hideInteractions}
+                aria-label={hideLabel}
+                className={`sx-switch${hideInteractions ? ' on' : ''}`}
+                onClick={() => setHideInteractions((v) => !v)}
+              >
+                <span className="knob" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
         {error !== '' && <p className="dirpicker-error" role="alert">{error}</p>}
         <div className="dirpicker-foot">
           <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
@@ -473,17 +533,20 @@ function GroupRateLimitDialog({ current, onClose, onSave }: {
   );
 }
 
-/** 群页对话框（改名/新建 SUNX/限流设置/图片灯箱）：开关态权威在宿主，条件渲染随宿主传参。 */
-export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, rename, rateOpen, setRateOpen, rateLimit, saveRateLimit, newSunxOpen, setNewSunxOpen, conn, groupId, onClose, onOpenSession, lightbox, setLightbox }: {
+/** 群页对话框（改名/新建 SUNX/群聊设置/图片灯箱）：开关态权威在宿主，条件渲染随宿主传参。 */
+export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, rename, groupSettingsOpen, setGroupSettingsOpen, rateLimit, loopDepthCap, duplicateGuard, hideInteractions, saveGroupSettings, newSunxOpen, setNewSunxOpen, conn, groupId, onClose, onOpenSession, lightbox, setLightbox }: {
   nameOpen: boolean;
   setNameOpen: (v: boolean) => void;
   nameDraft: string;
   setNameDraft: (v: string) => void;
   rename: () => Promise<void> | void;
-  rateOpen: boolean;
-  setRateOpen: (v: boolean) => void;
+  groupSettingsOpen: boolean;
+  setGroupSettingsOpen: (v: boolean) => void;
   rateLimit: number | undefined;
-  saveRateLimit: (value: number | null) => Promise<void>;
+  loopDepthCap: number | undefined;
+  duplicateGuard: boolean;
+  hideInteractions: boolean;
+  saveGroupSettings: (patch: SunxGroupPatch) => Promise<void>;
   newSunxOpen: boolean;
   setNewSunxOpen: (v: boolean) => void;
   conn: Connection;
@@ -511,11 +574,14 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
         document.body,
       )}
 
-      {rateOpen && (
-        <GroupRateLimitDialog
-          current={rateLimit}
-          onClose={() => setRateOpen(false)}
-          onSave={saveRateLimit}
+      {groupSettingsOpen && (
+        <GroupSettingsDialog
+          rateLimit={rateLimit}
+          loopDepthCap={loopDepthCap}
+          duplicateGuard={duplicateGuard}
+          hideInteractions={hideInteractions}
+          onClose={() => setGroupSettingsOpen(false)}
+          onSave={saveGroupSettings}
         />
       )}
 

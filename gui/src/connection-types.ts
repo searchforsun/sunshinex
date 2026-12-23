@@ -284,7 +284,20 @@ export interface SunxGroupRow {
   updatedAt?: number;
   /** 群聊级成员私信限流上限（条/分钟，0=不限流；缺席=缺省 5） */
   peerRateLimitPerMinute?: number;
+  /** 群聊级连续对等轮数上限（0=不限制；缺席=缺省 8） */
+  peerLoopDepthCap?: number;
+  /** 排队重复消息拦截（缺席=true） */
+  peerDuplicateGuard?: boolean;
   /** 隐藏成员交互消息（成员↔成员私信镜像；缺席=false=显示） */
+  hideMemberInteractions?: boolean;
+}
+
+/** 群聊级设置局部更新载荷（PATCH /sunx/groups/:id） */
+export interface SunxGroupPatch {
+  name?: string;
+  peerRateLimitPerMinute?: number | null;
+  peerLoopDepthCap?: number | null;
+  peerDuplicateGuard?: boolean;
   hideMemberInteractions?: boolean;
 }
 

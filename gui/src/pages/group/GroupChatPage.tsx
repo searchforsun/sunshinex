@@ -10,7 +10,7 @@ import { ArrowDown, CornerUpLeft, Users, X } from 'lucide-react';
 import { newId } from '../../../../src/ids';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
-import type { SunxRoomTarget } from '../../connection-types';
+import type { SunxGroupPatch, SunxRoomTarget } from '../../connection-types';
 import { t, useLanguage } from '../../i18n';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
@@ -82,7 +82,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [newSunxOpen, setNewSunxOpen] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
-  const [rateOpen, setRateOpen] = useState(false);
+  const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [lightbox, setLightbox] = useState<string | undefined>(undefined);
   /** 「+」面板（「+ 中去掉文件，其他都可以」）：ComposerPlusPanel 无 session/root
@@ -333,10 +333,10 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     }
   }, [conn, groupId, nameDraft, onError]);
 
-  const saveRateLimit = useCallback(async (value: number | null): Promise<void> => {
-    const r = await conn.updateSunxGroup(groupId, { peerRateLimitPerMinute: value });
+  const saveGroupSettings = useCallback(async (patch: SunxGroupPatch): Promise<void> => {
+    const r = await conn.updateSunxGroup(groupId, patch);
     setDetail((d) => (d === null ? d : { ...d, group: r.group }));
-    setRateOpen(false);
+    setGroupSettingsOpen(false);
     window.dispatchEvent(new CustomEvent(GROUPS_CHANGED_EVENT));
   }, [conn, groupId]);
 
@@ -474,7 +474,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           setNewSunxOpen={setNewSunxOpen}
           setNameDraft={setNameDraft}
           setNameOpen={setNameOpen}
-          onOpenRate={() => { setMenuOpen(false); setRateOpen(true); }}
+          onOpenGroupSettings={() => { setMenuOpen(false); setGroupSettingsOpen(true); }}
           hideMemberInteractions={hideInteractions}
           onToggleInteractions={() => { void toggleHideInteractions(); }}
           sunxPanelOpen={sunxPanelOpen}
@@ -780,10 +780,13 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         nameDraft={nameDraft}
         setNameDraft={setNameDraft}
         rename={rename}
-        rateOpen={rateOpen}
-        setRateOpen={setRateOpen}
+        groupSettingsOpen={groupSettingsOpen}
+        setGroupSettingsOpen={setGroupSettingsOpen}
         rateLimit={detail?.group.peerRateLimitPerMinute}
-        saveRateLimit={saveRateLimit}
+        loopDepthCap={detail?.group.peerLoopDepthCap}
+        duplicateGuard={detail?.group.peerDuplicateGuard !== false}
+        hideInteractions={hideInteractions}
+        saveGroupSettings={saveGroupSettings}
         newSunxOpen={newSunxOpen}
         setNewSunxOpen={setNewSunxOpen}
         conn={conn}

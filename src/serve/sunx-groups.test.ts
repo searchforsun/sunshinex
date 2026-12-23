@@ -321,6 +321,28 @@ test('群聊级限流配置：updateGroup 设置/清除/校验；变更进详情
   assert.equal(updateGroup(gid, { peerRateLimitPerMinute: null }).ok, true, 'null 清除覆盖');
   assert.equal(groupById(gid)?.peerRateLimitPerMinute, undefined, '清除后回缺省（键删除）');
 
+  assert.notEqual(
+    groupDetailFingerprint({ ...base, peerLoopDepthCap: undefined }, []),
+    groupDetailFingerprint({ ...base, peerLoopDepthCap: 3 }, []),
+    '回环次数变化详情指纹必变',
+  );
+  const loopSet = updateGroup(gid, { peerLoopDepthCap: 3 });
+  assert.equal(loopSet.ok, true);
+  assert.equal(groupById(gid)?.peerLoopDepthCap, 3, '回环次数落盘');
+  assert.equal(updateGroup(gid, { peerLoopDepthCap: 0 }).ok, true, '0=不限制合法');
+  assert.equal(updateGroup(gid, { peerLoopDepthCap: -1 }).ok, false, '回环次数负值拒绝');
+  assert.equal(updateGroup(gid, { peerLoopDepthCap: null }).ok, true, '回环次数 null 清除覆盖');
+  assert.equal(groupById(gid)?.peerLoopDepthCap, undefined, '回环次数清除后回缺省');
+
+  assert.equal(updateGroup(gid, { peerDuplicateGuard: false }).ok, true, '重复拦截开关落盘');
+  assert.equal(groupById(gid)?.peerDuplicateGuard, false, '重复拦截可关闭');
+  assert.notEqual(
+    groupDetailFingerprint({ ...base, peerDuplicateGuard: undefined }, []),
+    groupDetailFingerprint({ ...base, peerDuplicateGuard: false }, []),
+    '重复拦截开关变化详情指纹必变',
+  );
+  assert.equal(updateGroup(gid, { peerDuplicateGuard: 'no' as never }).ok, false, '重复拦截非布尔拒绝');
+
   const hidden = updateGroup(gid, { hideMemberInteractions: true });
   assert.equal(hidden.ok, true);
   assert.equal(groupById(gid)?.hideMemberInteractions, true, '隐藏成员交互开关落盘');

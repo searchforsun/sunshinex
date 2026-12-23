@@ -8,6 +8,9 @@ export const DEFAULT_GROUP_ID = 'grp_default';
 /** 群聊级成员私信限流缺省（条/分钟）——权威在 src/rate-guard.ts DEFAULT_RATE_LIMIT（跨进程镜像） */
 export const DEFAULT_PEER_RATE_LIMIT_PER_MINUTE = 5;
 
+/** 群聊级回环次数缺省（连续对等触发轮数）——权威在 src/serve/sunx-peers.ts DEFAULT_PEER_LOOP_DEPTH_CAP */
+export const DEFAULT_PEER_LOOP_DEPTH_CAP = 8;
+
 /** 群 id 前缀（daemon `grp_` + 12 位 hex；与 journalId/sessionId 不撞前缀） */
 const GROUP_ID_PREFIX = 'grp_';
 

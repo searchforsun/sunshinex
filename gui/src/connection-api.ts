@@ -47,6 +47,7 @@ import type {
   SunxGroupDetail,
   SunxGroupMessagesResp,
   SunxGroupRow,
+  SunxGroupPatch,
   SunxGroupSearchHit,
   SunxGroupSendBody,
   SunxGroupSendResp,
@@ -147,8 +148,8 @@ export interface Connection {
   sunxGroups(): Promise<SunxGroupRow[]>;
   createSunxGroup(name: string): Promise<{ ok: true; group: SunxGroupRow }>;
   renameSunxGroup(id: string, name: string): Promise<{ ok: true; group: SunxGroupRow }>;
-  /** 群聊级设置（限流上限/隐藏成员交互等）：PATCH /sunx/groups/:id；null 清限流覆盖回缺省 */
-  updateSunxGroup(id: string, patch: { name?: string; peerRateLimitPerMinute?: number | null; hideMemberInteractions?: boolean }): Promise<{ ok: true; group: SunxGroupRow }>;
+  /** 群聊级设置（限流/回环/重复拦截/隐藏成员交互等）：PATCH /sunx/groups/:id；null 清数值覆盖回缺省 */
+  updateSunxGroup(id: string, patch: SunxGroupPatch): Promise<{ ok: true; group: SunxGroupRow }>;
   deleteSunxGroup(id: string): Promise<{ ok: true }>;
   sunxGroupDetail(id: string): Promise<SunxGroupDetail>;
   sunxGroupMessages(id: string, opts?: { after?: number; before?: number; limit?: number }): Promise<SunxGroupMessagesResp>;

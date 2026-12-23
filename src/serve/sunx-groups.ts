@@ -21,8 +21,13 @@ export interface SunxGroupRecord {
   createdAt: number;
   updatedAt?: number;
   /** 群聊级成员私信限流上限（条/分钟，0=不限流；缺省 5=RateGuard 缺省）——
-   *  仅拦同群实例间互发，群主房间通道/用户会话回复恒豁免；由群聊页 ⋯「限流设置」读写 */
+   *  仅拦同群实例间互发，群主房间通道/用户会话回复恒豁免；由群聊页 ⋯「群聊设置」读写 */
   peerRateLimitPerMinute?: number;
+  /** 群聊级连续对等轮数上限（0=不限制；缺省 8=PEER_LOOP_DEPTH_CAP）——目标连续由对等消息
+   *  触发的轮数到顶拒收（循环检测） */
+  peerLoopDepthCap?: number;
+  /** 群聊级排队重复消息拦截（缺省 true；false=同文重复不再拒发） */
+  peerDuplicateGuard?: boolean;
   /** 群聊页隐藏成员交互消息（成员↔成员私信镜像；缺省 false=显示。群主消息与成员回群主不变） */
   hideMemberInteractions?: boolean;
 }
@@ -83,19 +88,23 @@ function normalizeName(name: string): string | undefined {
   return n.length >= 1 && n.length <= 60 ? n : undefined;
 }
 
-/** 群聊级限流上限校验：非负整数且 ≤1000（0=不限流；缺省不落键） */
-function normalizePeerRateLimit(value: number): string | undefined {
+/** 群聊级数值控制校验：非负整数且 ≤1000（缺省不落键；0 语义由各字段定义） */
+function normalizePeerNumericLimit(value: number, field: string): string | undefined {
   if (!Number.isInteger(value) || value < 0 || value > 1000) {
-    return 'peerRateLimitPerMinute must be an integer between 0 and 1000';
+    return `${field} must be an integer between 0 and 1000`;
   }
   return undefined;
 }
 
-/** 群记录局部更新（名字/限流配置，单次读改写落盘）：校验先行，任一项非法整笔拒绝不落盘 */
+/** 群记录局部更新（名字/交互控制配置，单次读改写落盘）：校验先行，任一项非法整笔拒绝不落盘 */
 export interface SunxGroupPatch {
   name?: string;
   /** 限流上限（条/分钟）；null=清除覆盖回缺省 */
   peerRateLimitPerMinute?: number | null;
+  /** 连续对等轮数上限；null=清除覆盖回缺省 */
+  peerLoopDepthCap?: number | null;
+  /** 排队重复消息拦截开关 */
+  peerDuplicateGuard?: boolean;
   hideMemberInteractions?: boolean;
 }
 
@@ -108,8 +117,15 @@ export function updateGroup(
     return { ok: false, error: 'group name must be 1-60 chars' };
   }
   if (patch.peerRateLimitPerMinute !== undefined && patch.peerRateLimitPerMinute !== null) {
-    const err = normalizePeerRateLimit(patch.peerRateLimitPerMinute);
+    const err = normalizePeerNumericLimit(patch.peerRateLimitPerMinute, 'peerRateLimitPerMinute');
     if (err !== undefined) return { ok: false, error: err };
+  }
+  if (patch.peerLoopDepthCap !== undefined && patch.peerLoopDepthCap !== null) {
+    const err = normalizePeerNumericLimit(patch.peerLoopDepthCap, 'peerLoopDepthCap');
+    if (err !== undefined) return { ok: false, error: err };
+  }
+  if (patch.peerDuplicateGuard !== undefined && typeof patch.peerDuplicateGuard !== 'boolean') {
+    return { ok: false, error: 'peerDuplicateGuard must be a boolean' };
   }
   if (patch.hideMemberInteractions !== undefined && typeof patch.hideMemberInteractions !== 'boolean') {
     return { ok: false, error: 'hideMemberInteractions must be a boolean' };
@@ -123,6 +139,9 @@ export function updateGroup(
   if (nextName !== undefined) group.name = nextName;
   if (patch.peerRateLimitPerMinute === null) delete group.peerRateLimitPerMinute;
   else if (patch.peerRateLimitPerMinute !== undefined) group.peerRateLimitPerMinute = patch.peerRateLimitPerMinute;
+  if (patch.peerLoopDepthCap === null) delete group.peerLoopDepthCap;
+  else if (patch.peerLoopDepthCap !== undefined) group.peerLoopDepthCap = patch.peerLoopDepthCap;
+  if (patch.peerDuplicateGuard !== undefined) group.peerDuplicateGuard = patch.peerDuplicateGuard;
   if (patch.hideMemberInteractions !== undefined) group.hideMemberInteractions = patch.hideMemberInteractions;
   group.updatedAt = Date.now();
   writeGroups(file);
@@ -627,7 +646,7 @@ export function listGroupSummaries(): SunxGroupSummary[] {
  *  4B-4 修:ask pid 串入指纹——单次轮询隙内 ask A 应答并被 ask B 替换时 count 恒 1,仅靠条数
  *  指纹同 ⇒ rev 不动 ⇒ GUI 判等短路=旧 ask 卡滞留;pid 串折叠后换 pid 即指纹变（rev+1 刷详情）。 */
 export function groupDetailFingerprint(group: SunxGroupRecord, members: readonly SunxGroupMemberRow[]): string {
-  let fp = `${group.id}\u0000${group.name}\u0000${group.createdAt}\u0000${group.updatedAt ?? 0}\u0000${group.peerRateLimitPerMinute ?? ''}\u0000${group.hideMemberInteractions === true ? 1 : 0}`;
+  let fp = `${group.id}\u0000${group.name}\u0000${group.createdAt}\u0000${group.updatedAt ?? 0}\u0000${group.peerRateLimitPerMinute ?? ''}\u0000${group.peerLoopDepthCap ?? ''}\u0000${group.peerDuplicateGuard ?? ''}\u0000${group.hideMemberInteractions === true ? 1 : 0}`;
   for (const m of members) {
     fp += `\u0001${m.id}\u0001${m.name}\u0001${m.live ? 1 : 0}\u0001${m.running ? 1 : 0}\u0001${m.awaiting === true ? 1 : 0}`
       + `\u0001${m.archived === true ? 1 : 0}\u0001${m.updatedAt}\u0001${m.root}\u0001${m.runs ?? -1}\u0001${m.steps ?? -1}\u0001${m.asks?.length ?? 0}`

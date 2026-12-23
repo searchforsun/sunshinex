@@ -2119,8 +2119,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   private async handleSunxGroupPatch(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
     const parsed = await this.readJson(req);
     if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
-    const body = (parsed.body ?? {}) as { name?: unknown; peerRateLimitPerMinute?: unknown; hideMemberInteractions?: unknown };
-    const patch: { name?: string; peerRateLimitPerMinute?: number | null; hideMemberInteractions?: boolean } = {};
+    const body = (parsed.body ?? {}) as {
+      name?: unknown; peerRateLimitPerMinute?: unknown; peerLoopDepthCap?: unknown;
+      peerDuplicateGuard?: unknown; hideMemberInteractions?: unknown;
+    };
+    const patch: { name?: string; peerRateLimitPerMinute?: number | null; peerLoopDepthCap?: number | null; peerDuplicateGuard?: boolean; hideMemberInteractions?: boolean } = {};
     if (body.name !== undefined) {
       if (typeof body.name !== 'string') return this.send(res, 400, { error: 'group name required' });
       patch.name = body.name;
@@ -2132,14 +2135,33 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       }
       patch.peerRateLimitPerMinute = v === null ? null : v;
     }
+    if (body.peerLoopDepthCap !== undefined) {
+      const v = body.peerLoopDepthCap;
+      if (v !== null && typeof v !== 'number') {
+        return this.send(res, 400, { error: 'peerLoopDepthCap must be an integer between 0 and 1000' });
+      }
+      patch.peerLoopDepthCap = v === null ? null : v;
+    }
+    if (body.peerDuplicateGuard !== undefined) {
+      if (typeof body.peerDuplicateGuard !== 'boolean') {
+        return this.send(res, 400, { error: 'peerDuplicateGuard must be a boolean' });
+      }
+      patch.peerDuplicateGuard = body.peerDuplicateGuard;
+    }
     if (body.hideMemberInteractions !== undefined) {
       if (typeof body.hideMemberInteractions !== 'boolean') {
         return this.send(res, 400, { error: 'hideMemberInteractions must be a boolean' });
       }
       patch.hideMemberInteractions = body.hideMemberInteractions;
     }
-    if (patch.name === undefined && patch.peerRateLimitPerMinute === undefined && patch.hideMemberInteractions === undefined) {
-      return this.send(res, 400, { error: 'name, peerRateLimitPerMinute or hideMemberInteractions required' });
+    if (
+      patch.name === undefined &&
+      patch.peerRateLimitPerMinute === undefined &&
+      patch.peerLoopDepthCap === undefined &&
+      patch.peerDuplicateGuard === undefined &&
+      patch.hideMemberInteractions === undefined
+    ) {
+      return this.send(res, 400, { error: 'group setting required' });
     }
     const r = updateGroup(id, patch);
     if (!r.ok) return this.send(res, r.error === 'group not found' ? 404 : r.error === 'group name already exists' ? 409 : 400, { error: r.error });

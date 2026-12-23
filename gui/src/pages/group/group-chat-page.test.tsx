@@ -53,7 +53,10 @@ function makeConn(): Connection {
     })),
     sunxGroupSearch: vi.fn(async () => ({ results: [] })),
     renameSunxGroup: vi.fn(async () => ({ ok: true as const, group: { id: 'grp_x', name: '研发群' } })),
-    updateSunxGroup: vi.fn(async (_id: string, patch: { peerRateLimitPerMinute?: number | null; hideMemberInteractions?: boolean }) => ({
+    updateSunxGroup: vi.fn(async (_id: string, patch: {
+      peerRateLimitPerMinute?: number | null; peerLoopDepthCap?: number | null;
+      peerDuplicateGuard?: boolean; hideMemberInteractions?: boolean;
+    }) => ({
       ok: true as const,
       group: {
         id: 'grp_x',
@@ -61,6 +64,10 @@ function makeConn(): Connection {
         ...(patch.peerRateLimitPerMinute !== undefined && patch.peerRateLimitPerMinute !== null
           ? { peerRateLimitPerMinute: patch.peerRateLimitPerMinute }
           : {}),
+        ...(patch.peerLoopDepthCap !== undefined && patch.peerLoopDepthCap !== null
+          ? { peerLoopDepthCap: patch.peerLoopDepthCap }
+          : {}),
+        ...(patch.peerDuplicateGuard !== undefined ? { peerDuplicateGuard: patch.peerDuplicateGuard } : {}),
         ...(patch.hideMemberInteractions !== undefined ? { hideMemberInteractions: patch.hideMemberInteractions } : {}),
       },
     })),
@@ -425,18 +432,34 @@ describe('GroupChatPage', () => {
     expect(await screen.findByText('无匹配结果')).toBeDefined();
   });
 
-  it('群聊级限流设置:⋯ 菜单打开,默认显 5,保存写群配置并关闭弹窗', async () => {
+  it('群聊设置:⋯ 菜单打开,未配置显占位提示,保存全部控制项并关闭弹窗', async () => {
     const conn = makeConn();
     render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
     await screen.findByText('研发群');
     fireEvent.click(screen.getByRole('button', { name: 'group menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /限流设置/ }));
-    const input = screen.getByLabelText('成员私信限流') as HTMLInputElement;
-    expect(input.value).toBe('5'); // 未配置=显缺省
-    fireEvent.change(input, { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('menuitem', { name: /群聊设置/ }));
+    const rate = screen.getByLabelText('成员私信限流') as HTMLInputElement;
+    const loop = screen.getByLabelText('回环次数') as HTMLInputElement;
+    expect(rate.value).toBe(''); // 未配置=空值,缺省提示走占位符
+    expect(rate.placeholder).toContain('缺省每分钟 5 条');
+    expect(loop.value).toBe('');
+    expect(loop.placeholder).toContain('缺省 8 轮');
+    const duplicateSwitch = screen.getByRole('switch', { name: '拦截重复消息' });
+    const hideSwitch = screen.getByRole('switch', { name: '隐藏成员交互消息' });
+    expect(duplicateSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(hideSwitch.getAttribute('aria-checked')).toBe('false');
+    fireEvent.change(rate, { target: { value: '20' } });
+    fireEvent.change(loop, { target: { value: '12' } });
+    fireEvent.click(duplicateSwitch);
+    fireEvent.click(hideSwitch);
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await waitFor(() => expect(conn.updateSunxGroup).toHaveBeenCalledWith('grp_x', { peerRateLimitPerMinute: 20 }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: '限流设置' })).toBeNull());
+    await waitFor(() => expect(conn.updateSunxGroup).toHaveBeenCalledWith('grp_x', {
+      peerRateLimitPerMinute: 20,
+      peerLoopDepthCap: 12,
+      peerDuplicateGuard: false,
+      hideMemberInteractions: true,
+    }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '群聊设置' })).toBeNull());
   });
 
   it('隐藏成员交互消息:群配置开启时滤掉成员→成员私信镜像,群主/回群主消息保留', async () => {

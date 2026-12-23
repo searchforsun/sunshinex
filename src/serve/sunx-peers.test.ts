@@ -386,6 +386,43 @@ test('群聊级限流配置：按发送者所属群上限生效（跨目标合�
   assert.equal(deliverSunxPeerMessage(sessions, 's-c', 'limiter-b', 'm3', { rateGuard: guard }).ok, true, '0=不限流立即放行');
 });
 
+test('群聊级回环配置：按群上限拒发；0=不限制', () => {
+  const created = createGroup('回环配置群');
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  const gid = created.group.id;
+  const targetData = seedDomain('loop-peer', { title: 'Loop', groupId: gid });
+  const target = fakeSession({ jid: 'loop-peer', name: 'Loop', dataDir: targetData, depth: 3 });
+  const sessions = new Map<string, PeersSessionLike>([['s-l', target]]);
+  assert.equal(updateGroup(gid, { peerLoopDepthCap: 3 }).ok, true, '群配置回环上限 3');
+  const blocked = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'loop-peer', 'hi', { groupId: gid });
+  assert.equal(blocked.ok, false, '深度到群配置上限即拒发');
+  assert.match((blocked as { error: string }).error, /peer loop guard hit \(3\+/, '错误含群配置上限');
+  assert.equal(target.sent.length, 0, '拒发不投递');
+  assert.equal(updateGroup(gid, { peerLoopDepthCap: 0 }).ok, true, '群配置 0=不限制');
+  assert.equal(deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'loop-peer', 'hi', { groupId: gid }).ok, true, '0=不限制放行');
+  assert.equal(target.sent.length, 1);
+});
+
+test('群聊级重复拦截开关：默认拦截排队同文重复；关闭后放行', () => {
+  const created = createGroup('重复配置群');
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  const gid = created.group.id;
+  const targetData = seedDomain('dup-peer', { title: 'Dup', groupId: gid });
+  const body = peerBody({ id: 'caller-jid', name: 'Caller' }, 'hi there');
+  const q: SteerItem[] = [{ seq: 0, text: body, front: false, fromSunx: { id: 'caller-jid', name: 'Caller' } }];
+  const target = fakeSession({ jid: 'dup-peer', name: 'Dup', dataDir: targetData, st: 'running', queueItems: q });
+  const sessions = new Map<string, PeersSessionLike>([['s-d', target]]);
+  const refused = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'dup-peer', 'hi there', { groupId: gid });
+  assert.equal(refused.ok, false, '缺省拦截同文重复');
+  assert.match((refused as { error: string }).error, /already queued/, '错误提示已在队');
+  assert.equal(updateGroup(gid, { peerDuplicateGuard: false }).ok, true, '关闭重复拦截');
+  const allowed = deliverToTarget(sessions, { id: 'caller-jid', name: 'Caller' }, 'dup-peer', 'hi there', { groupId: gid });
+  assert.equal(allowed.ok, true, '关闭后同文重复放行');
+  assert.equal(target.queued.length, 1);
+});
+
 // ===== realtime 实时闸（2026-12-07 用户裁定「工具加特殊说明:发送消息是否需要对方实时收到;
 // 选择是,有排队则强制阻断,返回排队的信息」）：排队元数据出队（条数/来源方/己方条数）,
 // 其他 Sunx 消息内容零泄露（隔离口径——内容披露面=目标会话队列 chips,用户永远可见）=====
