@@ -5,7 +5,7 @@ import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
 import { WebSocket, WebSocketServer } from 'ws';
-import { BuiltinFacade } from './cdp-facade';
+import { BuiltinFacade, needsShowInactive } from './cdp-facade';
 
 /** 假「真实 CDP 端点」:HTTP /json/list 双 target(GUI 自身=blocked + 侧栏 webview=allowed)
  *  + ws 端点回显 getTargets 应答/attachedToTarget 事件(含 blocked)/createTarget 应答 */
@@ -259,4 +259,10 @@ test('会话连接被自动附加到不可见 target 时代为放行并脱附(�
   assert.deepEqual(own, ['Runtime.runIfWaitingForDebugger', 'Target.detachFromTarget'], '他会话 target 被放行并脱附');
   assert.equal(realReceived.some((m) => m.sessionId === 'auto.gui-1' && m.method === 'Runtime.runIfWaitingForDebugger'), true, 'GUI 自身页同样放行');
   ws.close();
+});
+
+test('needsShowInactive:最小化/隐藏(close 驻留)均须 showInactive 还原,正常可见不打扰', () => {
+  assert.equal(needsShowInactive({ isMinimized: () => true, isVisible: () => true }), true);
+  assert.equal(needsShowInactive({ isMinimized: () => false, isVisible: () => false }), true);
+  assert.equal(needsShowInactive({ isMinimized: () => false, isVisible: () => true }), false);
 });

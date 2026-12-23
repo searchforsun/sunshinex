@@ -43,7 +43,7 @@ interface FacadeOpts {
   /** agent 驱动某 target(导航/输入/截图)时让 GUI 切到对应侧栏页签——隐藏页签(display:none)的
    *  webview 停止绘制,截图黑屏;且用户看的页签与 agent 操作的页签须一致 */
   activateTab?: (targetId: string) => void;
-  /** agent 驱动时确保主窗可见:最小化窗口 Chromium 不出帧(截图超时/画面冻结),不抢焦点地还原 */
+  /** agent 驱动时确保主窗可见:最小化/隐藏窗口 Chromium 不出帧(截图超时/画面冻结),不抢焦点地还原 */
   ensureVisible?: () => void;
 }
 
@@ -384,6 +384,9 @@ export class BuiltinFacade {
   }
 }
 
+/** agent 驱动主窗前状态判定:最小化或 close→hide 驻留隐藏时 Chromium 不出帧,须 showInactive 还原 */
+export const needsShowInactive = (w: { isMinimized(): boolean; isVisible(): boolean }): boolean => w.isMinimized() || !w.isVisible();
+
 /** 壳内启动入口:electron 面就地 require(守护同进程假设);纯 node(npm 包字符串/缺包)降级 undefined。
  *  前置:壳以 --remote-debugging-port 开真实调试口(app.commandLine,main.ts 装配) */
 export function startBuiltinFacade(log?: (msg: string) => void): Promise<{ facade: BuiltinFacade; ws: string } | undefined> {
@@ -393,7 +396,7 @@ export function startBuiltinFacade(log?: (msg: string) => void): Promise<{ facad
   if (typeof electron !== 'object' || electron === null) return Promise.resolve(undefined);
   const et = electron as {
     app?: { getPath(name: string): string; commandLine?: { hasSwitch?(s: string): boolean } };
-    BrowserWindow?: { getAllWindows(): Array<{ isDestroyed(): boolean; isMinimized(): boolean; showInactive(): void; webContents: { getURL(): string; send(ch: string, ...a: unknown[]): void } }> };
+    BrowserWindow?: { getAllWindows(): Array<{ isDestroyed(): boolean; isMinimized(): boolean; isVisible(): boolean; showInactive(): void; webContents: { getURL(): string; send(ch: string, ...a: unknown[]): void } }> };
     webContents?: { fromDevToolsTargetId?(id: string): { id: number; session?: unknown } | undefined };
     session?: { fromPartition(partition: string): unknown };
   };
@@ -444,7 +447,7 @@ export function startBuiltinFacade(log?: (msg: string) => void): Promise<{ facad
   };
   const ensureVisible = (): void => {
     const gui = guiWindow();
-    if (gui !== undefined && gui.isMinimized()) gui.showInactive();
+    if (gui !== undefined && needsShowInactive(gui)) gui.showInactive();
   };
   const facade = new BuiltinFacade({ userDataDir: userData, localOriginPrefix: origin, log, openTab, belongs, closeTab, focusTab, activateTab, ensureVisible });
   return facade.start().then(() => ({ facade, ws: facade.endpoint })).catch((err) => {

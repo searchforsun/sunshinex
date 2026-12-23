@@ -63,6 +63,8 @@ interface ProjectsSectionProps {
   readonly onOpenDirectory: (root: string) => void;
   /** 会话行 hover tooltip 分支信息(root→current branch;ProjectMenu 缓存拉取) */
   readonly branchByRoot?: Record<string, string>;
+  /** 会话行 hover 按需拉分支（懒加载：未缓存的 root 首次悬停才发 gitBranches） */
+  readonly onNeedBranch?: (root: string) => void;
   /** 远程设备地址映射(hostId→档案 host 串 user@hostname/ip;公共项目组件 C3 hover 设备行数据源,
    *  ProjectMenu 按 remoteHosts join 合成;可选——缺席设备行只显主机名/通用标) */
   readonly hostAddrById?: Record<string, string>;
@@ -342,6 +344,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                               key={sr.id}
                               rowId={sr.id}
                               label={label}
+                              onNeedBranch={props.onNeedBranch}
                               info={{
                                 // 行根优先(树会话):隔离会话 sr.root=工作树路径,分支/地址都按真根取
                                 branch: root !== undefined ? props.branchByRoot?.[sr.root ?? root] ?? props.branchByRoot?.[root] : undefined,

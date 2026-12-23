@@ -270,19 +270,13 @@ export function createConnection(opts: ConnectionOpts): Connection {
         ? `?tail=${page.tail}`
         : `?before=${page.before}&limit=${page.limit}`;
     const resp = await getJson<SnapshotResponse & { lastSeq: number }>(`/session/${encodeURIComponent(id)}/snapshot${q}`);
-    if (opts?.bumpSeq === false) return resp;
-    if (gen === transport.generation()) {
-      // D124 根修（T4δ/G3 回复丢失实证链）:水位只抬到快照**实际交付**的最后一帧。
-      // resp.lastSeq=全流位置（含 assistant 段行等非 kernel-entry 帧——段行按设计走 WS 帧通道,
-      // daemon.contract ⑤ 契约钉其=已收帧最大 seq 供缺口判定,不可动）;若按它抬门,段行帧
-      // (seq ∈ (lastMsgSeq, lastSeq])被当重放全灭=回复永不到（4B-2 轻量对账下无自愈面）。
-      // 防双应用语义不变:水位=已应用内容末帧,≤ 丢(快照已含),> 投。
-      const lastMsgSeq = resp.messages !== undefined && resp.messages.length > 0
-        ? (resp.messages[resp.messages.length - 1]?.seq ?? resp.lastSeq)
-        : 0;
-      if (lastMsgSeq > (transport.lastSeqBySession.get(id) ?? 0)) {
-        transport.lastSeqBySession.set(id, lastMsgSeq);
-      }
+    if (opts?.bumpSeq !== false && gen === transport.generation() && resp.lastSeq > (transport.lastSeqBySession.get(id) ?? 0)) {
+      // 水位=快照的 wire 水位 resp.lastSeq（daemon 对该会话已分配的最大事件帧 seq）:snapshotResponse
+      // 同步读 kernel 状态与 lastSeqNum,≤ lastSeq 的帧效果已全在快照里故丢,> lastSeq 才投。
+      // 注意 messages[].seq 是**内核条目序号**（每会话持久化序号）,与 wire seq 不同域——拿它抬门会在
+      // daemon 重启后（wire seq 从 1 重计、内核 seq 续档很大）把首个 run 的低 seq 帧（model-start/
+      // 思考等）当旧帧丢弃=运行中行落到工具思考行之后（恢复会话首条消息错序根因）。
+      transport.lastSeqBySession.set(id, resp.lastSeq);
     }
     return resp;
   }

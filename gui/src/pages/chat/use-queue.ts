@@ -43,7 +43,7 @@ export function useQueue(
   }, [queuePaused]);
   /** G14.83 队列操作后同步 daemon 快照(seq 会重排) */
   const refreshQueued = useCallback((): void => {
-    conn.sessionSnapshot(sessionId).then(
+    conn.sessionSnapshot(sessionId, undefined, { bumpSeq: false }).then(
       (s2) => {
         setQueued(s2.queued ?? []);
         setQueuePaused(s2.queuePaused === true);
@@ -85,7 +85,7 @@ export function useQueue(
       // 转圈期暂停翻转即早退(送出闸下方改重回队列,免白等 10s)
       for (let i = 0; i < 40; i += 1) {
         if (queuePausedRef.current === true) break;
-        const snap = await conn.sessionSnapshot(sessionId).catch(() => undefined);
+        const snap = await conn.sessionSnapshot(sessionId, undefined, { bumpSeq: false }).catch(() => undefined);
         if (snap !== undefined && snap.status === 'idle') break;
         await new Promise((r) => setTimeout(r, 250));
       }

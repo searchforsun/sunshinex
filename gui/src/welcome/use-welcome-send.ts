@@ -63,6 +63,16 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
 } {
   const { conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot, isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef, filePalFiles, onOpened } = deps;
   const [busy, setBusy] = useState(false);
+  /** 同步在途锁：React state 要等下一次渲染才反映，连点/同拍双触发须靠 ref 先挡住（建会话幂等） */
+  const busyRef = useRef(false);
+  const beginBusy = (): void => {
+    busyRef.current = true;
+    setBusy(true);
+  };
+  const endBusy = (): void => {
+    busyRef.current = false;
+    setBusy(false);
+  };
   const [error, setError] = useState('');
   /** 发送前切换确认(「选择不切换,发送时统一落地」):非隔离+选了异于当前
    *  的分支 → 弹「切换并发送」(branchDiffStat 代价面;脏树带提交信息框) */
@@ -95,7 +105,7 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
     const target = picked !== '' ? picked : (presetRoot ?? '');
     // G14.124 @短写发送期展开为 md 绝对链接(与会话内 submitText 同口径)
     const g = expandedGoal(target);
-    if ((g === '' && images.length === 0) || target === '' || busy) return;
+    if ((g === '' && images.length === 0) || target === '' || busy || busyRef.current) return;
     // 切换确认弹窗在场(统计中/待确认)不重入:实测回环的引信——弹窗 onSend 曾指回
     // 本函数,拦截条件未变即重开弹窗重拉代价面,永远到不了 doSend(按钮「不可点击」观感根因)
     if (switchPending !== null) return;
@@ -127,12 +137,14 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
   /** 真实发送(switchBranch 在场=先提交并切换再建会话) */
   const doSend = (target: string, switchBranch: string | undefined, switchMessage: string | undefined): void => {
     const g = expandedGoal(target);
-    if ((g === '' && images.length === 0) || target === '' || busy) return;
+    if ((g === '' && images.length === 0) || target === '' || busy || busyRef.current) return;
     const imgs = images.length > 0 ? images : undefined;
     // 修复环 F1:发送单点远程守卫——远程根武装态不落请求(worktree 参数恒 false,载荷无 worktree)
     const isolateOn = isolate === true && !pickedRemote && gitBr !== null && gitBr.current !== '';
     const treeBranch = isolateOn && selectedBranch !== '' ? selectedBranch : undefined;
     const proceed = (): void => {
+      beginBusy();
+      setError('');
       conn
         .newSession(target, mode === 'acceptEdits' ? 'acceptEdits' : undefined, isolateOn, treeBranch)
         .then(({ sessionId, worktree }) => {
@@ -161,7 +173,7 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
         else finishOpen();
       })
       .catch((err: unknown) => {
-        setBusy(false);
+        endBusy();
         if ((err as { code?: unknown } | null)?.code === 'BRANCH_HELD') {
           setHeldBranch(treeBranch ?? '');
           setError('');
@@ -175,18 +187,17 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
       });
     };
     if (switchBranch !== undefined) {
-      setBusy(true);
+      beginBusy();
       setError('');
       (typeof conn.gitCommitCheckout === 'function'
         ? conn.gitCommitCheckout(target, switchBranch, false, switchMessage)
         : Promise.reject(new Error(t('Not supported', '不支持'))))
         .then(() => {
-          setBusy(false);
           setSwitchPending(null);
           proceed();
         })
         .catch((err: unknown) => {
-          setBusy(false);
+          endBusy();
           setSwitchPending(null); // 失败收弹窗:错误经 composer belowInput 回显(覆盖层之下不可见)
           setError(err instanceof Error ? err.message : String(err));
         });
@@ -199,7 +210,7 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
    *  失败时 doSend 自收弹窗,错误经 composer 错误条可见(弹窗覆盖层之下不可见) */
   const confirmSwitchSend = (): void => {
     const target = picked !== '' ? picked : (presetRoot ?? '');
-    if (switchPending === null || target === '' || busy) return;
+    if (switchPending === null || target === '' || busy || busyRef.current) return;
     void doSend(target, switchPending.branch, switchMsg);
   };
   sendRef.current = send;

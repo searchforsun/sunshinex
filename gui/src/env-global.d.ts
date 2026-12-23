@@ -41,6 +41,8 @@ interface Window {
     minimize: () => void;
     toggleMaximize: () => void;
     close: () => void;
+    /** 开机画面收口完成（index.html 收尾后调）：主进程撤 Win11 acrylic 玻璃材质回常态底色；旧壳缺席 ?. 跳过 */
+    bootGlassDone?: () => void;
     /** 通知点击唤起主窗（win:focus-main → show+restore+focus；旧壳缺省=window.focus 兜底） */
     focusMain?: () => void;
     /** 抽屉程序化拖窗：旧壳无此方法 ?. 静默跳过 */

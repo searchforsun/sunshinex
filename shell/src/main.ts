@@ -23,8 +23,10 @@ import type { ShellDaemon } from './daemon';
 try { fs.rmSync(path.join(app.getPath('userData'), 'DevToolsActivePort'), { force: true }); } catch { /* 尽力 */ }
 const debugPort = readDebugPort(app.getPath('userData'));
 app.commandLine.appendSwitch('remote-debugging-port', String(debugPort));
-// 侧栏 webview 遮挡/切后台后停画(DOM 存活、画面冻结/残留脏区):Windows 原生遮挡计算会把被盖住的
-// 窗口判为不可见并停合成——关掉;配合 backgroundThrottling:false 保持后台/被遮挡时照常绘制
+// 侧栏 webview 被遮挡后停画(DOM 存活、画面冻结/残留脏区):Windows 原生遮挡计算会把被盖住的窗口
+// 判为不可见并停合成——关掉,被遮挡时主窗仍按可见态照常绘制。主窗保持缺省节流(最小化/隐藏走
+// 系统可见性:停出帧、GUI 的 document.hidden 轮询暂停才生效——否则最小化后 rAF 仍全速空转拖垮
+// 窗控过渡);webview guest 单独 backgroundThrottling:false 保被遮挡/后台时照常绘制
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 // 全局 corner-shape:superellipse(1.5) 抗锯齿(2026-12-01):Skia GPU(Ganesh/Graphite) 对非正圆 SkPath
 // 降级为 4x/8x MSAA,低 DPR 桌面端 1px 边框串珠、深色钮毛刺;仅关闭 GPU 瓦片光栅化转多线程 CPU Skia
@@ -195,7 +197,8 @@ if (!app.requestSingleInstanceLock()) {
       // 不闪。按系统亮暗取色:外观缺省恒「跟随系统」
       // 启动画面玻璃蒙版权威口径：Win11 走 DWM acrylic 系统材质——窗口背景透明,开机画面
       // (index.html #boot 半透明暗罩+backdrop blur)磨砂后可见桌面;其余平台保持实底色(无系统
-      // 模糊的透明窗口会露出未处理的桌面)。gui 侧机制=index.html data-booting 挂/撤 body 透明
+      // 模糊的透明窗口会露出未处理的桌面)。gui 侧机制=index.html data-booting 挂/撤 body 透明;
+      // 材质仅开机期在场,开机画面收口后经 win:boot-glass-done 撤(见下方 IPC),常态走不透明合成
       ...(process.platform === 'win32'
         ? { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' as const }
         : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9' }),
@@ -207,7 +210,6 @@ if (!app.requestSingleInstanceLock()) {
         preload: path.join(__dirname, 'preload.cjs'),
         webviewTag: true, // M1 内置浏览器融合:GUI WebTab builtin 档以 <webview> 承载真实页面
         sandbox: false, // webview 标签不支持沙箱渲染器(实测:guest 创建瞬间渲染进程崩溃=全窗黑)
-        backgroundThrottling: false,
       },
     });
     mainWindow = win;
@@ -255,6 +257,23 @@ if (!app.requestSingleInstanceLock()) {
       else mainWindow.maximize();
     });
     ipcMain.on('win:close', () => mainWindow?.close());
+    // 开机玻璃蒙版收口(index.html 开机画面结束、body 回实底后回报):撤 Win11 acrylic 系统材质并回常态
+    // 底色——材质整场挂载会让 DWM 模糊持续参与合成,拖慢最小化/还原/隐藏过渡
+    ipcMain.on('win:boot-glass-done', () => {
+      if (process.platform !== 'win32') return;
+      const w = mainWindow;
+      if (w === undefined || w.isDestroyed()) return;
+      try {
+        w.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9');
+      } catch (err) {
+        console.error('[shell] reset background color failed:', err);
+      }
+      try {
+        w.setBackgroundMaterial('none');
+      } catch (err) {
+        console.error('[shell] release boot glass material failed:', err);
+      }
+    });
     // 通知点击唤起(2026-10-31 用户裁定「点击后要打开应用界面」):渲染层 Notification onclick 经桥
     // 唤起——hide-on-close/最小化窗 window.focus() 无效,须主进程 show+focus(focusMainWindow 破窗守卫)
     ipcMain.on('win:focus-main', () => focusMainWindow());
@@ -350,15 +369,15 @@ if (!app.requestSingleInstanceLock()) {
     };
     win.on('maximize', notifyMaximized);
     win.on('unmaximize', notifyMaximized);
-    // 2026-11-21 用户实测升级后仍见旧样式/旧工具名：同端口同 URL 的 dist-gui index.html 被 Chromium
-    // HTTP cache 命中，hash 资源不重新取。启动时先清 cache 再 load（壳升级一次后长期生效）。
     // Web 标签持久分区登记（will-attach-webview 收集 persist:sx-*）——shell:clear-cache 逐分区清。
+    // 启动不清 HTTP cache：daemon 静态面已给 index.html `cache-control: no-cache`、/assets/*（内容哈希）
+    // immutable，旧 index 不会命中；每次启动 clearCache 只会强制重下 ~3.5MB 资源并触发 daemon 重新 gzip，
+    // 把开机画面收口拖慢近 1s。需要手动清走设置页 shell:clear-cache。
     const webviewPartitions = new Set<string>();
     win.webContents.on('will-attach-webview', (_event, webPreferences, params) => {
       const p = typeof webPreferences.partition === 'string' && webPreferences.partition !== '' ? webPreferences.partition : params.partition;
       if (typeof p === 'string' && p.startsWith('persist:')) webviewPartitions.add(p);
     });
-    await win.webContents.session.clearCache();
     win.loadURL(appUrl(daemon.port, daemon.token)).catch((err) => console.error('[shell] loadURL failed:', err));
 
     // Web 标签「外开」（H2-T3）：window.open / target=_blank 一律放行为原生新窗（同 session——

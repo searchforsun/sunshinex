@@ -86,8 +86,8 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
   /** 智能体团队刷新:快照整替 board/teams/team/delegations(成员名册仅快照有——漏 team 即「暂无成员」) */
   const refreshBoard = useCallback((sessionId: string): Promise<void> => {
     if (connRef.current === null) return Promise.resolve();
-    // seq 门:快照可能早于在途帧——整替后重放更新的近期帧(直接整替曾吞掉刷新期间到达的增量)
-    return connRef.current.sessionSnapshot(sessionId).then((snap) => {
+    // 辅助拉取不动 wire seq 门（只读 board/team，不替换转录投影；抬门会吞同窗在途帧）
+    return connRef.current.sessionSnapshot(sessionId, undefined, { bumpSeq: false }).then((snap) => {
       if (sessionId === sessionRef.current) refreshFromSnapshot(snap);
     });
   }, [connRef, sessionRef, refreshFromSnapshot]);
@@ -115,7 +115,7 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
     for (const sid of sides) sideSeedDoneRef.current.add(sid);
     let alive = true;
     const conn = connRef.current;
-    void Promise.all(sides.map((sid) => conn.sessionSnapshot(sid).catch(() => null))).then((snaps) => {
+    void Promise.all(sides.map((sid) => conn.sessionSnapshot(sid, undefined, { bumpSeq: false }).catch(() => null))).then((snaps) => {
       if (!alive) return;
       for (const snap of snaps) if (snap !== null) mergeSideSnapshot(snap);
     });

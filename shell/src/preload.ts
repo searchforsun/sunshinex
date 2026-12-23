@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('sunshinexWindow', {
   minimize: (): void => void ipcRenderer.send('win:minimize'),
   toggleMaximize: (): void => void ipcRenderer.send('win:toggle-maximize'),
   close: (): void => void ipcRenderer.send('win:close'),
+  /** 开机画面收口完成(index.html __sxBootDone 收尾后调):主进程撤 Win11 acrylic 玻璃材质回常态底色 */
+  bootGlassDone: (): void => void ipcRenderer.send('win:boot-glass-done'),
   // 通知点击唤起主窗(渲染层 window.focus() 拉不回 hide/最小化窗,走主进程 show+focus)
   focusMain: (): void => void ipcRenderer.send('win:focus-main'),
   /** 抽屉程序化拖窗(2026-10-29):抽屉头 mousedown 发 drag-start(主进程跟随光标循环),

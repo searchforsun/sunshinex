@@ -687,7 +687,7 @@ export function useSessionEvents(deps: {
     let alive = true;
     const step = async (): Promise<void> => {
       for (let attempt = 0; attempt < 3; attempt += 1) {
-        const page = await conn.sessionSnapshot(sessionId, { before: h.oldestSeq, limit: 600 }).catch(() => undefined);
+        const page = await conn.sessionSnapshot(sessionId, { before: h.oldestSeq, limit: 600 }, { bumpSeq: false }).catch(() => undefined);
         if (!alive) return;
         if (page !== undefined) {
           setChat((c) => prependSeed(c, page.messages, { oldestSeq: page.oldestSeq ?? 0, hasMore: page.hasMore === true }));

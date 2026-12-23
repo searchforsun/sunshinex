@@ -390,6 +390,8 @@ export function SessionRow(props: {
   readonly onConfirm: () => void;
   /** 左侧菜单拖拽入输入框载荷（传值即 draggable，携带 text/sunshinex-entity） */
   readonly dragEntity?: EntityRef;
+  /** 信息卡分支懒加载：未缓存的 root 首次悬停才请求（避免启动时按工作区清单批量拉 git） */
+  readonly onNeedBranch?: (root: string) => void;
 }): JSX.Element {
   const dot =
     props.awaiting === true ? (
@@ -490,6 +492,9 @@ export function SessionRow(props: {
           // 浮窗抽屉在座不弹信息卡（「抽屉浮窗下,不再展示侧栏 hover 信息」）：
           // 抽屉是临时悬浮层,卡(fixed z150)会越出抽屉右缘压住主区
           if (e.currentTarget.closest('.sx-shell.sx-menu-float') !== null) return;
+          if (infoCards && props.info.branch === undefined && props.info.rootPath !== undefined && props.info.rootPath !== '') {
+            props.onNeedBranch?.(props.info.rootPath);
+          }
           const r = e.currentTarget.getBoundingClientRect();
           const menu = e.currentTarget.closest('.sx-menu');
           setHover({ top: r.top, height: r.height, menuRight: menu !== null ? menu.getBoundingClientRect().right : r.right });

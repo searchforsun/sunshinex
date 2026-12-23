@@ -27,8 +27,8 @@ type RecentRow = SessionRow & { root: string; slug: string };
 interface MenuData {
   rows: WorkspaceRow[] | null;
   branchByRoot: Record<string, string>;
-  setBranchByRoot: Dispatch<SetStateAction<Record<string, string>>>;
-  branchByRootRef: MutableRefObject<Record<string, string>>;
+  /** 会话行 hover 信息卡按需取分支（懒加载：不随工作区清单预拉，避免启动时 N 个工作区齐发 git） */
+  ensureBranch: (root: string) => void;
   hostAddrById: Record<string, string>;
   hostStateById: Record<string, HostState>;
   hostNameById: Record<string, string>;
@@ -76,6 +76,21 @@ export function useMenuData(conn: MenuDataConn, refreshGroupsRef: MutableRefObje
    *  忙时(会话运行中)同源 fetch 被重置=「Failed to fetch」+动作假卡。ref 直读即只拉一次 */
   const branchByRootRef = useRef(branchByRoot);
   branchByRootRef.current = branchByRoot;
+  const branchPendingRef = useRef<Set<string>>(new Set());
+  /** 分支信息按需加载单点：hover 触发、同 root 在途/已缓存不重拉；失败落 '' 负缓存防悬停重试风暴 */
+  const ensureBranch = useCallback((root: string): void => {
+    if (root === '' || branchByRootRef.current[root] !== undefined || branchPendingRef.current.has(root)) return;
+    branchPendingRef.current.add(root);
+    const remember = (value: string): void => {
+      if (branchByRootRef.current[root] !== undefined) return;
+      branchByRootRef.current = { ...branchByRootRef.current, [root]: value };
+      setBranchByRoot((m) => (m[root] === undefined ? { ...m, [root]: value } : m));
+    };
+    conn.gitBranches(root).then(
+      (r) => remember(r.current),
+      () => remember(''),
+    ).finally(() => { branchPendingRef.current.delete(root); });
+  }, [conn]);
   /** Recents 扁平最近会话(G10-C2;跨工作区,daemon 聚合) */
   const [recents, setRecents] = useState<RecentRow[] | null>(
     () => swrGet<RecentRow[]>(conn, 'menu:recents') ?? null,
@@ -143,15 +158,6 @@ export function useMenuData(conn: MenuDataConn, refreshGroupsRef: MutableRefObje
         // 浅等守卫——30s 轮询/聚焦刷新内容未变时保旧引用,下游 memo 分区零重渲
         setRows((prev) => (listShallowEqual(prev, list) ? prev : list));
         onListError('');
-        // 分支缓存补拉:每个未缓存的 root 一次(缓存守卫防风暴;失败落空串标记已试)
-        for (const w of list) {
-          const rt = w.root;
-          if (!rt || branchByRootRef.current[rt] !== undefined) continue;
-          conn.gitBranches(rt).then(
-            (r) => { if (r.current) setBranchByRoot((m) => (m[rt] === undefined ? { ...m, [rt]: r.current } : m)); },
-            () => setBranchByRoot((m) => ({ ...m, [rt]: '' })),
-          );
-        }
       },
       (err: unknown) => onListError(err instanceof Error ? err.message : String(err)),
     );
@@ -244,8 +250,7 @@ export function useMenuData(conn: MenuDataConn, refreshGroupsRef: MutableRefObje
   return {
     rows,
     branchByRoot,
-    setBranchByRoot,
-    branchByRootRef,
+    ensureBranch,
     hostAddrById,
     hostStateById,
     hostNameById,

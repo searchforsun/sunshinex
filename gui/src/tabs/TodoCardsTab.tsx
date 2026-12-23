@@ -37,7 +37,7 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
   const refresh = (): void => {
     if (refreshing) return;
     setRefreshing(true);
-    withMinSpin(conn.sessionSnapshot(sessionId))
+    withMinSpin(conn.sessionSnapshot(sessionId, undefined, { bumpSeq: false }))
       .then((snap) => setRefreshed(mergeTodoBatches(snap.todoBatches ?? [])))
       .catch(() => {})
       .finally(() => setRefreshing(false));

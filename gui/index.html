@@ -113,6 +113,7 @@
           window.setTimeout(function () {
             boot.remove();
             document.documentElement.removeAttribute('data-booting'); // 玻璃档收口：body 回实底
+            if (window.sunshinexWindow && window.sunshinexWindow.bootGlassDone) window.sunshinexWindow.bootGlassDone(); // 壳侧 acrylic 同步退场
           }, 460);
         };
         window.__sxBootDone = finish;

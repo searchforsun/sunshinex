@@ -150,7 +150,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const cfgTicks = useConfigChanged(conn);
   useEffect(() => {
     if (cfgTicks.settings === 0) return; // 初值零跳过(挂载播种由 use-session-events 承担)
-    conn.sessionSnapshot(sessionId, { tail: 1 }).then(
+    conn.sessionSnapshot(sessionId, { tail: 1 }, { bumpSeq: false }).then(
       (snap) => setSessEffort(snap.effort),
       () => undefined,
     );

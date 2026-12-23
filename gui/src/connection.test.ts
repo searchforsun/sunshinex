@@ -301,17 +301,18 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     });
     const ws = last();
     ws.openNow();
-    fetchQueue.push(ok(snap(7, [{ kind: 'user', md: '', ts: 1, seq: 7 }])));
+    // messages[].seq=4 是内核条目序号（与 wire seq 不同域）——水位只认快照 wire 水位 lastSeq=7
+    fetchQueue.push(ok(snap(7, [{ kind: 'user', md: '', ts: 1, seq: 4 }])));
     const resp = await conn.sessionSnapshot('s1');
     expect(resp.lastSeq).toBe(7);
     await flush();
-    ws.recv('s1', 7, ev('token', 1)); // ≤ 快照基线(末帧 seq=7=快照实际交付面) → 丢(种子替换投影后双应用防线)
+    ws.recv('s1', 7, ev('token', 1)); // ≤ 快照 wire 水位 7 → 丢（≤lastSeq 的帧效果已全在快照里,双应用防线）
     ws.recv('s1', 8, ev('token', 2)); // > → 投
     ws.recv('s2', 3, ev('token', 3)); // 他会话独立基线 → 投
     expect(seen).toEqual(['s1:8', 's2:3']);
   });
 
-  it('⑤d 水位只抬到快照实际交付末帧(D124 根修锚:resp.lastSeq=全流位置含 assistant 段行,段行走 WS 帧通道——按 lastSeq 抬门则段行帧 (lastMsgSeq,lastSeq] 被当重放全灭=T4δ/G3 回复永不到;换回按 lastSeq 抬本例 5..8 即灭)', async () => {
+  it('⑤d 快照水位只认 wire seq（resp.lastSeq）:messages[].seq 是内核条目序号,不得当 seq 门——daemon 重启恢复会话首轮帧错序回归锚', async () => {
     const seen: string[] = [];
     conn = createConnection({
       baseUrl: 'http://x',
@@ -322,14 +323,22 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     });
     const ws = last();
     ws.openNow();
-    // 段行离差形态:快照 lastSeq=8(全流含 seg 帧)而交付面 messages 末帧 seq=4(kernel entries 不含段行)
-    fetchQueue.push(ok(snap(8, [{ kind: 'user', md: '', ts: 1, seq: 4 }])));
+    // daemon 重启后恢复会话：快照 messages 已含内核序号 1..5，但本纪元 wire seq 尚未发帧（lastSeq=0）
+    fetchQueue.push(ok(snap(0, [{ kind: 'user', md: '', ts: 1, seq: 5 }])));
     await conn.sessionSnapshot('s1');
     await flush();
-    ws.recv('s1', 5, ev('token', 1)); // ∈ (4,8] 段行帧 → 投(旧实现按 lastSeq=8 抬门即灭)
-    ws.recv('s1', 8, ev('token', 2)); // 同窗边界帧 → 投
-    ws.recv('s1', 4, ev('token', 3)); // ≤ 交付末帧 4 → 丢(快照已含,防双应用)
-    expect(seen).toEqual(['s1:5', 's1:8']);
+    // 首轮 wire seq 从 1 重计：必须全投（拿内核序号 5 抬门会把 model-start 等低 seq 帧全灭→运行中行落工具行后）
+    ws.recv('s1', 1, ev('token', 1));
+    ws.recv('s1', 3, ev('model-start', 2));
+    ws.recv('s1', 5, ev('reasoning', 3));
+    expect(seen).toEqual(['s1:1', 's1:3', 's1:5']);
+    // 快照 wire 水位到场时仍按 lastSeq 过滤：≤8 已含快照丢,>8 投
+    fetchQueue.push(ok(snap(8, [{ kind: 'user', md: '', ts: 1, seq: 5 }])));
+    await conn.sessionSnapshot('s1');
+    await flush();
+    ws.recv('s1', 6, ev('token', 4)); // ≤8 → 丢（快照已含）
+    ws.recv('s1', 9, ev('token', 5)); // >8 → 投
+    expect(seen).toEqual(['s1:1', 's1:3', 's1:5', 's1:9']);
   });
 
   it('⑤c bumpSeq=false 辅助拉取不抬过滤基线(2026-11-04 根修锚:批准后 mode 轻同步拉快照若抬门,回执落定 executor 同拍恢复的在途 tool-result 帧被当重放吞=交稿行永卡提交中)', async () => {

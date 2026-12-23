@@ -245,7 +245,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const refreshGroupsRef = useRef<() => void>(() => undefined);
   /** 左栏数据装载面(SWR 九族/装载/回写/订阅/轮询)收口 use-menu-data(D73 批) */
   const {
-    rows, branchByRoot, setBranchByRoot, branchByRootRef, hostAddrById, hostStateById, hostNameById,
+    rows, branchByRoot, ensureBranch, hostAddrById, hostStateById, hostNameById,
     recents, sunxGroups, openSlugs, setOpenSlugs, openSlugsRef, sessionsBySlug, setSessionsBySlug,
     sunxReload, channelReload, reloadSunx, reloadSunxGroups, reloadChannel, loadWorkspaces,
   } = useMenuData(conn, refreshGroupsRef, onListError);
@@ -409,15 +409,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             if (before !== undefined && before !== null && listShallowEqual(before, list)) return prev;
             return { ...prev, [slug]: list };
           });
-          // 树会话行分支缓存补拉:隔离会话 sr.root=工作树路径,悬浮卡分支按真根取
-          for (const r of list) {
-            const rt = r.root;
-            if (rt === undefined || rt === '' || branchByRootRef.current[rt] !== undefined) continue;
-            conn.gitBranches(rt).then(
-              (b) => { if (b.current) setBranchByRoot((m) => (m[rt] === undefined ? { ...m, [rt]: b.current } : m)); },
-              () => setBranchByRoot((m) => ({ ...m, [rt]: '' })),
-            );
-          }
         },
         () => undefined, // 静默:导航面错误行退役,SWR 旧数据保留,下轮重拉自愈
       );
@@ -922,6 +913,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           {...(conn.renameWorkspace !== undefined ? { onRenameWorkspace } : {})}
           onOpenDirectory={onOpenDirectory}
           branchByRoot={branchByRoot}
+          onNeedBranch={ensureBranch}
           busy={busy}
           archiveMode={archiveOpen}
           archiveScope={archiveScope} // 归档层标题随域(「归档 Sunx ≠ 归档会话」)
