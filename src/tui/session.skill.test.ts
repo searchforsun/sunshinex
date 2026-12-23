@@ -75,7 +75,7 @@ function chainEntries(root: string): Array<{ action?: string; observation: strin
 
 /** 插件技能后的内置技能尾集：sunshinex:* 内置插件技能恒在册，
  *  按名码点排序恒尾随大写开头的夹具技能名（formatSkillsIndex 同比较器）。 */
-const BUILTIN_SKILL_NAMES = ['bro', 'interrogate', 'ketchup', 'reflect', 'reframe', 'sharpen', 'skill-creator', 'skill-installer'] as const; // 码点序(reflect<reframe)
+const BUILTIN_SKILL_NAMES = ['bro', 'interrogate', 'ketchup', 'plugin-creator', 'reflect', 'reframe', 'sharpen', 'skill-creator', 'skill-installer'] as const; // 码点序(reflect<reframe)
 
 test('/skill：选择卡列技能、选定即回填 /id 引用（零链上注入、无硬载回执）', async () => {
   await withRoot(async (root) => {

@@ -62,7 +62,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 - 标准形态 `{根}/skills/{id}/SKILL.md`（SKILL.md 优先、skill.md 兜底），frontmatter name/description/version+正文。**装载面仅限标准形态**——`rules/*.mdc`、裸 `AGENTS.md`、`commands/*.md` 均不装载
 - 装载优先级（右遮左，id 撞名就近遮蔽；resolve 仅 SKILL_NOT_FOUND 逐级回退、SKILL_PARAM_MISSING 就近不回退）：项目五根 `.sunshinex > .agents > .claude > .codex > .cursor` > 全局 `~/.sunshinex/skills/`（`SUNSHINEX_USER_SKILLS_DIR` 覆盖）> 学习级 > 插件链尾——根清单常量单点见 `src/harness/skills.ts`（`PROJECT_SKILL_ROOTS_ASC` / `USER_SKILL_ROOTS_ASC`），不在正文重复
-- 插件技能：插件技能注册为 `<插件id>:<技能id>` 全名（插件 id 前缀）；裸名沿链解析，唯一别名自动命中、跨插件撞名报 INVALID_ARG 列全名——解析单点 `parseSkillRef`（`src/harness/skills.ts`）。内置插件 `plugins/sunshinex/`（缺省启用，八种子技能）、`plugins/browser-use/` 与 `plugins/computer-use/`（缺省关闭）；安装包/npm 首启把三插件播种到 `~/.sunshinex/plugins/<插件id>/`；`sunshinex skills install <源> [--as <插件id>]` 插件安装落 `~/.sunshinex/plugins/<插件id>/`，`sunshinex skills remove <插件id>` 卸载
+- 插件技能：插件技能注册为 `<插件id>:<技能id>` 全名（插件 id 前缀）；裸名沿链解析，唯一别名自动命中、跨插件撞名报 INVALID_ARG 列全名——解析单点 `parseSkillRef`（`src/harness/skills.ts`）。内置插件 `plugins/sunshinex/`（缺省启用，九种子技能）、`plugins/browser-use/` 与 `plugins/computer-use/`（缺省关闭）；安装包/npm 首启把三插件播种到 `~/.sunshinex/plugins/<插件id>/`；`sunshinex skills install <源> [--as <插件id>]` 插件安装落 `~/.sunshinex/plugins/<插件id>/`，`sunshinex skills remove <插件id>` 卸载
 
 - 发现与加载（渐进披露）：name+description 清单由 `formatSkillsIndex` 注入会话冻结段，模型经 `skill` 工具按 id 加载正文。用户入口 = `/skill-id` 软引用与 `/skill` 选择卡；命令面仅内置命令
 - 技能启停：settings 语义键 `disabledSkills`（槽 `SUNSHINEX_DISABLED_SKILLS`）按 id 停用装载，停用条目不进清单注入（GUI 技能面板开关落点）
