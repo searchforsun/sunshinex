@@ -11,7 +11,8 @@ import type { DiffResp } from '../../connection';
 import { DiffLines } from '../../diff-lines';
 import { mdComponentsPlain, MarkdownCached } from './md-render';
 import { mcpToolParts } from '../../tool-names';
-import { parseAskAnswer, parseAskInput, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
+import { parseAskAnswer, parseAskInput, parseSkillResult, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
+import { SkillMeta } from '../../components/skill-meta';
 import { ToolImageThumb } from './tool-entry-media';
 
 /** 工具行展开体（D62 批B,自 ToolEntry.tsx 外提——宿主留折叠行+壳+拉取态）：按 toolName
@@ -164,9 +165,15 @@ export function ToolEntryBody({
       </div>
     );
   } else if (toolName === 'skill') {
-    body = (
+    const parsed = parseSkillResult(fullResult);
+    body = parsed.meta === null ? (
       <div className="tool-md">
         <MarkdownCached md={fullResult} components={mdComponentsPlain} />
+      </div>
+    ) : (
+      <div className="tool-md tool-skill">
+        <SkillMeta {...parsed.meta} />
+        {parsed.body !== '' && <MarkdownCached md={parsed.body} components={mdComponentsPlain} />}
       </div>
     );
   } else if (toolName === 'ask_question' && askInput !== null) {

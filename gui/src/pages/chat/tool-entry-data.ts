@@ -300,6 +300,46 @@ export function parseAskAnswer(result: string):
   return { kind: 'dismissed' };
 }
 
+/** skill 工具回执头元数据（skillHeader 同源）：首行 `[Skill] name (id=… v=…)` +
+ *  Description / Directory / File 行；正文自元数据块后空行起。旧档缺 Description/File 行时
+ *  仍可解析首行+Directory，正文原样保留。 */
+export interface SkillResultMeta {
+  readonly name?: string;
+  readonly id?: string;
+  readonly version?: string;
+  readonly description?: string;
+  readonly directory?: string;
+  readonly file?: string;
+}
+export function parseSkillResult(resultText: string): { meta: SkillResultMeta | null; body: string } {
+  const lines = resultText.split(/\r?\n/);
+  const head = /^\[Skill\] (.*) \(id=([^ ]*) v=([^)]*)\)$/.exec(lines[0] ?? '');
+  if (head === null) return { meta: null, body: resultText };
+  const meta: { name?: string; id?: string; version?: string; description?: string; directory?: string; file?: string } = {
+    name: head[1],
+    id: head[2],
+    version: head[3],
+  };
+  let i = 1;
+  for (; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (line === '') {
+      i += 1;
+      break;
+    }
+    if (line.startsWith('Description: ')) {
+      meta.description = line.slice('Description: '.length);
+    } else if (line.startsWith('Directory: ')) {
+      meta.directory = line.slice('Directory: '.length);
+    } else if (line.startsWith('File: ')) {
+      meta.file = line.slice('File: '.length);
+    } else {
+      break;
+    }
+  }
+  return { meta, body: lines.slice(i).join('\n') };
+}
+
 /** task_* 折叠行/运行态任务名解析单点（D62 批G 外提）：input.taskId 经 taskNameOf 链
  *  （board 直查→转录映射→短 id 兜底,G14.214/task_wait G14.172 同口径）；task_stop 完成态回执
  *  label 兜底。「停止行显示命令原文,不是后台任务名称」：

@@ -461,7 +461,7 @@ export function builtinTools(
         recordSkillUsage(root, id); // 最近使用排序源：硬载退役后唯一记账点（spec §4.3）
         // 正文整读（fullObservation）：SKILL.md 是策划物料、按需装载即全读——不走 fitOut 归档（恢复指针式
         // 二跳破坏「加载指令」语义）；超限上下文由反应式压缩兜底（§12）
-        return execOut(`${skillHeader(r.value.manifest)}\n\n${r.value.body}`);
+        return execOut(`${skillHeader(r.value.manifest, r.value.file)}\n\n${r.value.body}`);
       },
     },
     // team/agent 工具（spec §3.3）：接缝在场才注册（缺省不注册——graph/fork 等无接缝装配零变化）；

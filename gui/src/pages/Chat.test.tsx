@@ -280,6 +280,44 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
     expect(web?.getAttribute('href')).toBe('https://example.com'); // web 链接不受影响
   });
 
+  it('加载技能行:技能名蓝色链接打开 SKILL.md 文件页签;展开体显示描述/版本/目录元数据与正文', async () => {
+    const onOpenFile = vi.fn();
+    const dir = String.raw`C:\Users\u\.sunshinex\skills\cuckoo-helper`;
+    const file = String.raw`C:\Users\u\.sunshinex\skills\cuckoo-helper\SKILL.md`;
+    const full = [
+      '[Skill] Cuckoo Helper (id=cuckoo-helper v=0.1.0)',
+      'Description: 布谷鸟领域助手。',
+      `Directory: ${dir}`,
+      `File: ${file}`,
+      '',
+      '# Cuckoo',
+      '正文内容',
+    ].join('\n');
+    const { container } = render(
+      <Chat
+        conn={connOf([])}
+        sessionId="s1"
+        connState="open"
+        onBack={() => {}}
+        sinkRef={sinkRef}
+        onOpenFile={onOpenFile}
+      />,
+    );
+    await flushed();
+    fire({ type: 'tool-call', text: 'skill', ts: Date.now(), payload: { callId: 'sk1', input: { id: 'cuckoo-helper' } } });
+    fire({ type: 'tool-result', text: full, ts: Date.now(), payload: { callId: 'sk1' } });
+    const link = container.querySelector<HTMLElement>('.entry-tool .tool-agent-link');
+    expect(link?.textContent?.trim()).toBe('cuckoo-helper');
+    fireEvent.click(link!);
+    expect(onOpenFile).toHaveBeenCalledWith(file);
+    fireEvent.click(container.querySelector('.tool-summary')!);
+    expect(await screen.findByText('布谷鸟领域助手。')).toBeDefined();
+    expect(screen.getByText('v0.1.0')).toBeDefined();
+    expect(screen.getByText(dir)).toBeDefined();
+    expect(container.querySelector('.sx-skill-meta')).not.toBeNull();
+    expect(screen.getByText('正文内容')).toBeDefined();
+  });
+
   it('2026-11-04 用户裁定:气泡不做 md 格式化——md 链接原文显示,不渲染可点文件引用', async () => {
     const onOpenFile = vi.fn();
     render(

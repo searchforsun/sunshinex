@@ -404,11 +404,16 @@ export function formatSkillsIndex(manifests: SkillManifest[]): string | null {
 }
 
 /** 技能回执头行单点（skill 工具回执 / /skill 链注入两方同源，防格式漂移）：
- *  首行与既有格式逐字节一致（会话去重判据依赖 `(id=x v=` 前缀）；sourceRoot 在位时第二行携带来源目录——
- *  技能正文引用伴随文件（脚本/资源）时模型按此目录而非项目根解析 */
-export function skillHeader(m: SkillManifest): string {
-  const head = `[Skill] ${m.name} (id=${m.id} v=${m.version})`;
-  return m.sourceRoot !== undefined ? `${head}\nDirectory: ${m.sourceRoot}` : head;
+ *  首行与既有格式逐字节一致（会话去重判据依赖 `(id=x v=` 前缀）；sourceRoot 在位补 Directory，
+ *  sourceFile 在位补实际文件路径（SKILL.md/skill.md 大小写以磁盘为准，供 GUI 点击定位），
+ *  description 在位补 Description 元数据行（展开面/预览元数据展示同源） */
+export function skillHeader(m: SkillManifest, sourceFile?: string): string {
+  const lines = [`[Skill] ${m.name} (id=${m.id} v=${m.version})`];
+  const desc = m.description !== undefined ? m.description.replace(/\s+/g, ' ').trim() : '';
+  if (desc !== '') lines.push(`Description: ${desc}`);
+  if (m.sourceRoot !== undefined) lines.push(`Directory: ${m.sourceRoot}`);
+  if (sourceFile !== undefined) lines.push(`File: ${sourceFile}`);
+  return lines.join('\n');
 }
 
 /** 技能门面：装配根暴露 list/get/resolve 三能力（Harness.skills；skill 工具接缝消费） */
@@ -476,6 +481,8 @@ export function createSkillsFacade(root: string, opts?: SkillsLoadOpts): SkillsF
 interface ResolvedSkill {
   manifest: SkillManifest;
   body: string;
+  /** 实际命中的 SKILL.md/skill.md 绝对路径（大小写以磁盘为准，供 GUI 跳转文件页签） */
+  file: string;
 }
 
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
@@ -506,5 +513,5 @@ export function resolveSkill(skillsDir: string, id: string, params?: Record<stri
 
   const whitelist = manifest.params ?? [];
   const resolved = body.replace(PLACEHOLDER, (raw, name: string) => (whitelist.includes(name) ? provided[name] : raw));
-  return ok({ manifest, body: resolved });
+  return ok({ manifest, body: resolved, file });
 }

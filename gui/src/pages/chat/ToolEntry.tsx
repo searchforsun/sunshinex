@@ -7,7 +7,7 @@ import type { Connection } from '../../connection';
 import { FileIcon } from '../../file-icon';
 import { ImageLightbox } from '../../ImageLightbox';
 import type { DiffResp } from '../../connection';
-import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf, parseSkillResult } from './tool-entry-data';
 import { useSunxTargetName } from './use-sunx-target-name';
 import { backgroundTaskIdOf } from './use-chat-derived';
 import { zhToolName } from '../../tool-names';
@@ -122,6 +122,31 @@ export const ToolEntryView = memo(function ToolEntryView({
   const path = typeof input.path === 'string' && input.path !== '' ? input.path : undefined;
   const command = toolName === 'exec' && typeof input.command === 'string' && input.command !== '' ? input.command : undefined;
   const target = toolTargetOf(toolName, input);
+  /** skill 回执元数据(File=实际 SKILL.md/skill.md 路径;旧档无 File 行时回落 resolveSkill/目录拼接) */
+  const skillResultMeta = toolName === 'skill' ? parseSkillResult(resultText).meta : null;
+  const skillId = typeof input.id === 'string' && input.id !== '' ? input.id : skillResultMeta?.id ?? target ?? '';
+  const openSkillFile = (): void => {
+    if (onOpenFile === undefined) return;
+    if (skillResultMeta?.file !== undefined && skillResultMeta.file !== '') {
+      onOpenFile(skillResultMeta.file);
+      return;
+    }
+    const dir = skillResultMeta?.directory;
+    const fallback = dir !== undefined && dir !== ''
+      ? `${dir.replace(/[\\/]+$/, '')}${dir.includes('\\') ? '\\' : '/'}SKILL.md`
+      : undefined;
+    if (skillId !== '' && root !== undefined && root !== '' && typeof conn.resolveSkill === 'function') {
+      void conn.resolveSkill(skillId, root).then(
+        (r) => {
+          if (r.state === 'effective') onOpenFile(r.file);
+          else if (fallback !== undefined) onOpenFile(fallback);
+        },
+        () => { if (fallback !== undefined) onOpenFile(fallback); },
+      );
+      return;
+    }
+    if (fallback !== undefined) onOpenFile(fallback);
+  };
   /** 文件写入/编辑分型(G14):折叠=文件名+相对路径+diff stat,展开=diff 面板;read 分型:整行=打开文件标签 */
   const isWrite = (toolName === 'write' || toolName === 'edit') && path !== undefined;
   const isRead = toolName === 'read' && path !== undefined && onOpenFile !== undefined;
@@ -750,6 +775,25 @@ export const ToolEntryView = memo(function ToolEntryView({
       ) : command !== undefined ? (
         /* G14.50:展开态不重复命令文本(下方 $ 行已完整示出) */
         <span className="tool-file-base tool-cmd">{' '}{command}</span>
+      ) : !hideTargetWhileRunning && toolName === 'skill' ? (
+        /* 技能名=蓝链:点击打开实际命中的 skill.md/skill.md 文件页签(与 read/exit_plan 同款) */
+        target !== undefined ? (
+          onOpenFile !== undefined ? (
+            <span
+              role="button"
+              tabIndex={-1}
+              className="tool-file-base tool-agent-link"
+              onClick={(e) => {
+                e.stopPropagation();
+                openSkillFile();
+              }}
+            >
+              {' '}{target}
+            </span>
+          ) : (
+            <span className="tool-file-base tool-cmd">{' '}{target}</span>
+          )
+        ) : null
       ) : !hideTargetWhileRunning && target !== undefined ? (
         /* G14.168 目标字段(MCP 等未登记工具回退原名+目标) */
         <span className="tool-file-base tool-cmd">{' '}{target}</span>

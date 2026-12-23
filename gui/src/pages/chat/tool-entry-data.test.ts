@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fileLabelOf, splitWaitReceipts, taskOpNameOf, toolTargetOf, waitClassOf } from './tool-entry-data';
+import { fileLabelOf, parseSkillResult, splitWaitReceipts, taskOpNameOf, toolTargetOf, waitClassOf } from './tool-entry-data';
 import { zhToolName } from '../../tool-names';
 
 /** task_stop 折叠行任务名解析（2026-11-17 用户实测「停止行显示命令原文,不是后台任务名称」+
@@ -129,5 +129,28 @@ describe('splitWaitReceipts(2026-12-07 用户实测「两个任务要分开展�
     expect(map.has('ghost')).toBe(false);
     expect([...map.values()].join('\n')).not.toContain('all target tasks finished');
     expect(splitWaitReceipts('', ['x']).size).toBe(0);
+  });
+});
+
+
+describe('parseSkillResult(技能回执元数据拆段)', () => {
+  test('新头(Description/Directory/File)拆出 meta 与正文', () => {
+    const r = parseSkillResult([
+      '[Skill] Cuckoo (id=cuckoo v=0.1.0)',
+      'Description: 领域助手',
+      'Directory: C:/skills/cuckoo',
+      'File: C:/skills/cuckoo/SKILL.md',
+      '',
+      '# Cuckoo',
+      '正文',
+    ].join('\n'));
+    expect(r.meta).toMatchObject({ name: 'Cuckoo', id: 'cuckoo', version: '0.1.0', description: '领域助手', directory: 'C:/skills/cuckoo', file: 'C:/skills/cuckoo/SKILL.md' });
+    expect(r.body).toBe('# Cuckoo\n正文');
+  });
+  test('旧头无元数据列:首行+Directory 仍可解析,无法识别整串回落原文', () => {
+    const old = parseSkillResult(['[Skill] S (id=s v=1.0.0)', 'Directory: /p/s', '', 'body'].join('\n'));
+    expect(old.meta).toMatchObject({ name: 'S', id: 's', version: '1.0.0', directory: '/p/s' });
+    expect(old.body).toBe('body');
+    expect(parseSkillResult('plain text').meta).toBeNull();
   });
 });

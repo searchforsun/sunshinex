@@ -11,6 +11,8 @@ import { Select } from '../components/controls';
 import { SearchBar, Switch, ScopeSelect } from './components';
 import type { ScopeSelectConn } from './components';
 import { ModalShell } from '../components/modal-shell';
+import { SkillMeta } from '../components/skill-meta';
+import { parseFrontmatterKV } from '../../../src/frontmatter';
 
 /**
  * G8c T9 技能面板(设置·技能页):技能清单视图——工具栏(两件套)前端
@@ -61,6 +63,7 @@ const sourceFilterOptions = (): Array<{ v: SourceFilter; l: string }> =>
 
 interface SkillRow {
   readonly id: string;
+  readonly name?: string;
   readonly desc: string;
   readonly source: SkillsGroup['source'];
   /** 项目归属显示名('all' 视图的 project/learned 行;user 行无) */
@@ -103,14 +106,32 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
   const [disabledDirs, setDisabledDirs] = useState<ReadonlySet<string>>(new Set());
   const [envLocked, setEnvLocked] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  /** SKILL.md 弹窗:id+正文(null=加载中);Esc/遮罩/× 关闭 */
-  const [preview, setPreview] = useState<{ id: string; body: string | null } | null>(null);
-  const openPreview = (id: string, dir: string): void => {
-    if (conn.skillBody === undefined) return;
-    setPreview({ id, body: null });
-    conn.skillBody(dir, target === 'all' || target === '' ? undefined : target).then(
-      (r) => setPreview((p) => (p !== null && p.id === id ? { id, body: r.body.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, '') } : p)),
-      (err: unknown) => setPreview((p) => (p !== null && p.id === id ? { id, body: `> ${errText(err)}` } : p)),
+  /** SKILL.md 弹窗:id+元数据+正文(null=加载中);Esc/遮罩/× 关闭 */
+  const [preview, setPreview] = useState<{
+    id: string; name?: string; description?: string; version?: string; sourceDir?: string; body: string | null;
+  } | null>(null);
+  const openPreview = (row: SkillRow): void => {
+    if (conn.skillBody === undefined || row.sourceDir === undefined) return;
+    setPreview({
+      id: row.id,
+      ...(row.name !== undefined ? { name: row.name } : {}),
+      ...(row.desc !== '' ? { description: row.desc } : {}),
+      sourceDir: row.sourceDir,
+      body: null,
+    });
+    conn.skillBody(row.sourceDir, target === 'all' || target === '' ? undefined : target).then(
+      (r) => {
+        const kv = parseFrontmatterKV(r.body);
+        const body = r.body.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, '');
+        setPreview((p) => (p !== null && p.id === row.id ? {
+          ...p,
+          ...(kv.name !== undefined && kv.name !== '' ? { name: kv.name } : {}),
+          ...(kv.description !== undefined && kv.description !== '' ? { description: kv.description } : {}),
+          ...(kv.version !== undefined && kv.version !== '' ? { version: kv.version } : {}),
+          body,
+        } : p));
+      },
+      (err: unknown) => setPreview((p) => (p !== null && p.id === row.id ? { ...p, body: `> ${errText(err)}` } : p)),
     );
   };
 
@@ -176,6 +197,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
             seen.add(key);
             rows.push({
               id: s.id,
+              ...(s.name !== undefined ? { name: s.name } : {}),
               desc: s.description ?? s.name ?? '',
               source: g.source,
               ...(g.project !== undefined ? { project: g.project } : {}),
@@ -307,7 +329,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
                 />
               </div>
               {s.desc !== '' && (conn.skillBody !== undefined && s.sourceDir !== undefined ? (
-                <button type="button" className="sx-skill-desc sx-skill-desc-btn" data-tip={s.desc} onClick={() => openPreview(s.id, s.sourceDir!)}>
+                <button type="button" className="sx-skill-desc sx-skill-desc-btn" data-tip={s.desc} onClick={() => openPreview(s)}>
                   {s.desc}
                 </button>
               ) : (
@@ -323,15 +345,30 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
           </div>
         </section>
       ))}
-      {preview !== null && <SkillPreviewModal id={preview.id} body={preview.body} onClose={() => setPreview(null)} />}
+      {preview !== null && (
+        <SkillPreviewModal
+          id={preview.id}
+          name={preview.name}
+          description={preview.description}
+          version={preview.version}
+          sourceDir={preview.sourceDir}
+          body={preview.body}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </section>
   );
 }
 
-/** SKILL.md 预览弹窗(只读):宽 min(92vw,760px)、高 ≤80vh,正文区纵向滚动;frontmatter 已剥。
+/** SKILL.md 预览弹窗(只读):宽 min(92vw,760px)、高 ≤80vh,正文区纵向滚动;frontmatter 已剥但
+ *  元数据(版本/描述/目录)在正文上方独立呈现(与 skill 工具展开体同款 SkillMeta)。
  *  正文与侧栏 md 预览同源(files-md 排版+md-render 代码块/mermaid/表格),头部复制钮同侧栏 files-act 款。
  *  壳面走 ModalShell 组合（D96：原手写落焦+Esc+backdrop 退役） */
-function SkillPreviewModal({ id, body, onClose }: { id: string; body: string | null; onClose: () => void }): JSX.Element {
+function SkillPreviewModal({
+  id, name, description, version, sourceDir, body, onClose,
+}: {
+  id: string; name?: string; description?: string; version?: string; sourceDir?: string; body: string | null; onClose: () => void;
+}): JSX.Element {
   const { status: copied, copy } = useCopyFeedback();
   return (
     <ModalShell
@@ -347,6 +384,8 @@ function SkillPreviewModal({ id, body, onClose }: { id: string; body: string | n
       }
     >
       <div className="sx-skill-preview-body files-md">
+        <SkillMeta id={id} {...(name !== undefined ? { name } : {})} {...(version !== undefined ? { version } : {})}
+          {...(description !== undefined ? { description } : {})} {...(sourceDir !== undefined ? { directory: sourceDir } : {})} />
         {body === null ? (
           <p className="home-loading">{t('Loading…', '加载中…')}</p>
         ) : (

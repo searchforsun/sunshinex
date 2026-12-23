@@ -167,12 +167,16 @@ test('五项目根装载：.agents/.claude/.codex/.cursor 兼容根照常装载�
   });
 });
 
-test('skillHeader：首行与既有格式逐字节一致（会话去重判据依赖 id= 前缀），sourceRoot 在位补 Directory 行', () => {
+test('skillHeader：首行与既有格式逐字节一致（会话去重判据依赖 id= 前缀），sourceRoot/Directory 与 Description/File 元数据行', () => {
   const base = { id: 's', name: 'S', version: '1.0.0' };
   assert.equal(skillHeader(base as SkillManifest), '[Skill] S (id=s v=1.0.0)', '无来源目录回退既有形态');
   assert.equal(
     skillHeader({ ...base, sourceRoot: '/p/.claude/skills/s' } as SkillManifest),
     '[Skill] S (id=s v=1.0.0)\nDirectory: /p/.claude/skills/s',
+  );
+  assert.equal(
+    skillHeader({ ...base, description: 'desc line', sourceRoot: '/p/.claude/skills/s' } as SkillManifest, '/p/.claude/skills/s/SKILL.md'),
+    '[Skill] S (id=s v=1.0.0)\nDescription: desc line\nDirectory: /p/.claude/skills/s\nFile: /p/.claude/skills/s/SKILL.md',
   );
 });
 

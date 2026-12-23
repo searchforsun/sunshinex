@@ -59,6 +59,8 @@ test('skill 工具：按 id 加载正文（模型自主触发面）', async () =
   assert.equal(r.ok, true);
   if (r.ok) {
     assert.ok(r.value.stdout.includes('[Skill] Greet'), '头部标注技能名');
+    assert.ok(r.value.stdout.includes('Description: 问候用户'), '头部携带元数据 description');
+    assert.ok(r.value.stdout.includes('File: ') && r.value.stdout.toLowerCase().includes('skill.md'), '头部携带实际技能文件路径(大小写按平台磁盘命中)');
     assert.ok(r.value.stdout.includes('向用户问好，保持简洁。'), '正文原样返回');
   }
 });

@@ -247,9 +247,13 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 .workspace-item .ws-row-actions::before {
   content: ''; position: absolute; inset: -3px -8px -3px -30px;
   background: linear-gradient(90deg, transparent, var(--surface-under) 26px);
+  pointer-events: none; /* 渐隐垫纯装饰:悬停不得截胡下方组头按钮点击(点项目名无响应根因) */
 }
+/* 容器恒不接指针,仅悬停/聚焦态按钮各自接指针——行内空白与渐隐垫区的点击穿透到组头展开按钮 */
 .workspace-item:hover .ws-row-actions,
-.workspace-item:focus-within .ws-row-actions { opacity: 1; pointer-events: auto; }
+.workspace-item:focus-within .ws-row-actions { opacity: 1; }
+.workspace-item:hover .ws-row-actions > *,
+.workspace-item:focus-within .ws-row-actions > * { pointer-events: auto; }
 .ws-row-actions > * { position: relative; }
 /* 组头 active(当前会话所属组)底色退役(2026-12-08 用户裁定「sunshinex 的选中灰色背景」去掉)——
    G8e-T1 的 8% 灰底与各处 transparent 中和规则一并清出 */
@@ -2034,6 +2038,14 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 }.exec-prompt { color: var(--fg-tertiary); user-select: none; }
 /* exec 输出置灰档(2026-10-25 用户裁定:结果比命令行 70% 再灰一档,一眼区分命令与产出) */
 .tool-io-pre .exec-output { color: var(--fg-muted); }
+
+/* 技能元数据块(工具展开体/设置页预览共用):名称+id+版本 / 描述 / 落盘目录 */
+.sx-skill-meta { display: flex; flex-direction: column; gap: 5px; margin: 0 0 10px; padding: 0 0 9px; border-bottom: 1px solid var(--border-subtle); }
+.sx-skill-meta-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.sx-skill-meta-name { font-weight: 600; font-size: calc(14px * var(--fz)); color: var(--fg); }
+.sx-skill-meta-id, .sx-skill-meta-ver { font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); font-family: var(--font-ui); }
+.sx-skill-meta-desc { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sx-skill-meta-dir { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); overflow-wrap: anywhere; }
 /* ② skill 展开:SKILL.md 正文按 markdown 渲染(代码井面) */.tool-md {
   margin: 4px 0 2px; padding: 8px 12px;
   background: var(--surface-code); border-radius: var(--radius-md);

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SkillsPane } from '../SkillsPane';
 import type { SkillsPaneConn } from '../SkillsPane';
@@ -182,6 +182,19 @@ describe('SkillsPane(遮蔽标注)', () => {
     fireEvent.click(screen.getAllByRole('switch', { name: 'Load skill test-skill' })[0]);
     await waitFor(() => expect(puts).toHaveLength(2));
     expect(puts[1]['disabledSkills']).toBe(dirB);
+  });
+
+  it('技能预览弹窗显示元数据(描述/版本/目录)与正文', async () => {
+    const { conn } = connOf([{ source: 'user', skills: [row('alpha', { name: 'Alpha Name', description: '卡片描述', sourceDir: '/u/skills/alpha' })] }]);
+    conn.skillBody = vi.fn(async () => ({
+      body: ['---', 'name: Alpha Name', 'description: Frontmatter 描述', 'version: 2.3.0', '---', '# 正文标题', '正文内容'].join('\n'),
+    }));
+    const { container } = render(<SkillsPane conn={conn} title="Skills" />);
+    fireEvent.click(await screen.findByText('卡片描述'));
+    expect(await screen.findByText('Frontmatter 描述')).toBeDefined();
+    expect(screen.getByText('v2.3.0')).toBeDefined();
+    expect(container.querySelector('.sx-skill-meta-dir')?.textContent).toBe('/u/skills/alpha');
+    expect(screen.getByText('正文标题')).toBeDefined();
   });
 
   it('开关默认开(无 disabledSkills 配置)且 env 覆盖行禁编', async () => {
