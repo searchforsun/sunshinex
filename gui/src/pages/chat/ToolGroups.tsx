@@ -5,15 +5,7 @@ import { waitClassOf } from './tool-entry-data';
 import { useOpenMemory, useStringSetMemory } from './row-view-memory';
 import type { ChatEntry } from '../../chat-reducer';
 import { useConciseMode } from '../../concise-mode';
-
-/** 简洁模式段级折叠分类:逃逸面=spawn/团队全家/ask/exit_plan/task_stop
- *  (恒独立行);worktree/task_wait 并入折叠层。并入面=其余全部工具+思考行 */
-const CONCISE_ESCAPE = new Set([
-  'spawn', 'task_stop', 'agent_team_task_stop',
-  'create_agent_team', 'create_agent_teammate', 'send_agent_team_message',
-  'create_agent_team_task', 'get_agent_team_board', 'agent_team_task_wait',
-  'ask_question', 'exit_plan',
-]);
+import { CONCISE_ESCAPE, isConciseFoldableSeg } from './transcript-units';
 
 /** 并入面类别动词(总结头文案, 「不写数量」——只列类别动词,按首次出现排序去重) */
 const CONCISE_VERB: Record<string, [string, string]> = {
@@ -39,11 +31,6 @@ function conciseSummary(seg: ChatEntry[]): [string, string] {
   return [en.join(' · '), zh.join(' · ')];
 }
 
-/** 段含并入面工具行=折叠层成立(逃逸行恒独立)。ToolSegBlock 渲染面与 MessageList 的
- *  「末段/折叠轮末段」投影共用同一判据——轮尾常挂只含记忆/技能旁白的隐段,不是折叠行 */
-export function isConciseFoldableSeg(seg: readonly ChatEntry[]): boolean {
-  return seg.some((e) => e.kind === 'tool' && (e.name === undefined || !CONCISE_ESCAPE.has(e.name)));
-}
 
 /** 交织双方形图标(「折叠行前缀=两个正方形相互交织的形状」):前面方块吃
  *  surface 底色盖住后方方块一角=交织观感,两枚均 currentColor 描边随字体色 */

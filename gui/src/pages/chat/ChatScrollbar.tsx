@@ -12,7 +12,7 @@ import { zoomScale } from '../../ui-zoom';
  */
 
 const THUMB_MIN = 32;
-const SCROLL_SETTLE_MS = 140;
+const SCROLL_SETTLE_MS = 300;
 
 function thumbHeight(trackH: number, clientH: number, scrollH: number): number {
   return Math.max(THUMB_MIN, Math.round((clientH / scrollH) * trackH));
@@ -31,6 +31,9 @@ export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElemen
     let lastPinned = false;
     let scrolling = false;
     let frozenTh: number | null = null;
+    /** 滚动窗冻结的高度基准:滚动中流式/虚拟窗换界改 scrollHeight 时,thumb 位置仍按滚动起点
+     *  的 max 映射(只有用户滚动驱动位移),静默后一次重校——否则位置随每次内容增减来回跳 */
+    let frozenMax: number | null = null;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
     /** 进入滚动窗前的锚定值,静默后还原——避免长期污染 stick 路径的 syncOverflowAnchor */
     let savedAnchor: string | null = null;
@@ -49,14 +52,15 @@ export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElemen
 
     const writeThumb = (withPosition: boolean, relayout: boolean): void => {
       if (relayout) layoutTrack();
-      const max = box.scrollHeight - box.clientHeight;
+      const liveMax = box.scrollHeight - box.clientHeight;
       const trackH = track.clientHeight;
-      if (max <= 1 || box.scrollHeight <= 0) {
+      if (liveMax <= 1 || box.scrollHeight <= 0) {
         thumb.style.opacity = '0';
         return;
       }
       if (trackH <= THUMB_MIN) return;
-      if (withPosition) lastPinned = max - box.scrollTop <= 4;
+      if (withPosition) lastPinned = liveMax - box.scrollTop <= 4;
+      const max = scrolling && !lastPinned && frozenMax !== null ? frozenMax : liveMax;
       let th: number;
       if (scrolling && frozenTh !== null && !lastPinned) {
         th = frozenTh;
@@ -94,6 +98,7 @@ export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElemen
     const markScrolling = (): void => {
       if (!scrolling) {
         scrolling = true;
+        frozenMax = Math.max(0, box.scrollHeight - box.clientHeight);
         // 切断阅读态 overflow-anchor 回拉(历史 G14.211 auto × cv 水合 = 滚动中视口回退)
         savedAnchor = box.style.overflowAnchor;
         box.style.overflowAnchor = 'none';
@@ -101,6 +106,7 @@ export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElemen
       if (settleTimer !== null) clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
         scrolling = false;
+        frozenMax = null;
         settleTimer = null;
         if (savedAnchor !== null) {
           box.style.overflowAnchor = savedAnchor;
@@ -115,6 +121,10 @@ export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElemen
       requestSync(true, false);
     };
     box.addEventListener('scroll', onScroll, { passive: true });
+    // 滚轮手势起点即入滚动窗(跨滚轮齿间隔保持冻结:真实滚轮齿间距常 150-300ms,
+    // 仅靠 scroll 140ms 静默窗会在齿间解除冻结,流式内容高度变化逐帧改 thumb)
+    const onWheel = (): void => markScrolling();
+    box.addEventListener('wheel', onWheel, { passive: true });
 
     // 滚动窗内吞掉 MO/RO(非贴底):历史路径滚动中仍 layoutTrack/改长 = thumb 回退主因之一;
     // 贴底仍放行(冷加载粘底),但不重测轨道、不重判闩(scrollTop 滞后会误脱闩)
@@ -177,6 +187,7 @@ export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElemen
       if (settleTimer !== null) clearTimeout(settleTimer);
       if (savedAnchor !== null) box.style.overflowAnchor = savedAnchor;
       box.removeEventListener('scroll', onScroll);
+      box.removeEventListener('wheel', onWheel);
       ro?.disconnect();
       mo?.disconnect();
       thumb.removeEventListener('pointerdown', onDown);

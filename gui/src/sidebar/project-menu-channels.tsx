@@ -5,6 +5,7 @@ import { SessionRow as SessionRowView, useConfirmOutsideCancel } from './project
 import { platformMeta } from '../channel-platforms';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import type { ChannelSessionRow } from './use-menu-channels';
+import { sortSidebarSessions } from './sidebar-session-sort';
 
 /**
  * 侧栏「通道」分组(channels Task 13,spec §9.1;「整体布局对齐项目——一个
@@ -94,22 +95,18 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
     }
     const list = [...byKey.values()];
     // 组内按聊天聚排（「希望会话能通过聊天名称分组,但别再加第三层」）:
-    // 同一聊天的会话相邻成组——聊天按组内最新会话时间降序,聊天内按会话时间降序;零新增层级
+    // 同一聊天的会话相邻成组——先按侧栏统一会话序(24h 活跃按首次活跃定位,不随最新活动跳序),
+    // 再按首次出现的聊天分桶:聊天按组内最高序位排、聊天内保持统一序;零新增层级
     const chatKeyOf = (s: ChannelSessionRow): string => s.chatId ?? s.chatTitle ?? '';
     for (const g of list) {
       const byChat = new Map<string, ChannelSessionRow[]>();
-      for (const s of g.sessions) {
+      for (const s of sortSidebarSessions(g.sessions)) {
         const ck = chatKeyOf(s);
         const arr = byChat.get(ck);
         if (arr === undefined) byChat.set(ck, [s]);
         else arr.push(s);
       }
-      const chats = [...byChat.values()].map((rowsOfChat) => ({
-        latest: Math.max(...rowsOfChat.map((s) => s.updatedAt)),
-        rows: rowsOfChat.sort((a, b) => b.updatedAt - a.updatedAt),
-      }));
-      chats.sort((a, b) => b.latest - a.latest);
-      g.sessions = chats.flatMap((c) => c.rows);
+      g.sessions = [...byChat.values()].flat();
     }
     list.sort((a, b) => Math.max(...b.sessions.map((s) => s.updatedAt)) - Math.max(...a.sessions.map((s) => s.updatedAt)));
     return list;

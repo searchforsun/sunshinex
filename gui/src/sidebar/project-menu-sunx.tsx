@@ -10,6 +10,7 @@ import { Archive, ChevronRight, FolderPlus, MessagesSquare } from 'lucide-react'
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { SunxIcon } from '../sunx-icon';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
+import { sortSidebarSessions } from './sidebar-session-sort';
 import { DEFAULT_GROUP_ID } from '../group-contract';
 import {
   ENTITY_DRAG_MIME,
@@ -109,7 +110,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
     }
     for (const g of base) {
       if (sortMode === 'name') g.members.sort((a, b) => (a.title ?? a.id).localeCompare(b.title ?? b.id));
-      else g.members.sort((a, b) => b.updatedAt - a.updatedAt);
+      else g.members = sortSidebarSessions(g.members);
     }
     // 默认群组零成员即不渲染（「不要有默认群组的占位，不要有就兼容」）：
     // 默认群是虚拟桶（行 groupId 缺失=默认群），非用户新建的实体——空桶不再出组头+「暂无Sunx」

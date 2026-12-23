@@ -11,11 +11,12 @@ import { groupEntriesByDay } from '../../chat-groups';
 import type { ChatEntry, ChatRetryNotice } from '../../chat-reducer';
 import { retryNoticeText } from './entry-notice';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
+import { useConciseMode } from '../../concise-mode';
 import { SunxMark } from '../../sunx-icon';
 import { WelcomeLogo } from '../../components/welcome-logo';
 import { platformMeta } from '../../channel-platforms';
 import { useUsageStats } from '../../usage-stats';
-import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate, unitIndexOfEntryOf } from './transcript-units';
+import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate, unitExtent, unitIndexOfEntryOf } from './transcript-units';
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
 import { anchorDelta, markProgBottom, unitAnchorAtTop } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
@@ -239,6 +240,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgresses, retry, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
   /** 视图展开态记忆作用域(虚拟窗重挂续态;实例隔离) */
   const viewScope = useViewScope(sessionId);
+  const concise = useConciseMode();
   /** D48 尾部窗口:窗口外更早条目折叠为头部「显示更早」行;切点回退见下方。
    *  初值恒为入口窗(视口级)——同步整段挂载缓存窗的成本在 DOM 挂载本身(实测 80 条富文本
    *  ≈214ms、500 条≈1075ms,元素树缓存命中也不省),首帧必须轻。「切回不要重分段」由
@@ -466,7 +468,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   if (hiddenKeysSigRef.current === null || hiddenKeysSigRef.current.set !== hiddenKeys) hiddenKeysSigRef.current = { set: hiddenKeys, sig: setSignature(hiddenKeys) };
   const collapsedRunsSigRef = useRef<{ set: ReadonlySet<string>; sig: string } | null>(null);
   if (collapsedRunsSigRef.current === null || collapsedRunsSigRef.current.set !== collapsedRuns) collapsedRunsSigRef.current = { set: collapsedRuns, sig: setSignature(collapsedRuns) };
-  const structureKey = `${structureVersion}|${seedGen}|${hiddenKeysSigRef.current.sig}|${collapsedRunsSigRef.current.sig}`;
+  const structureKey = `${structureVersion}|${seedGen}|${hiddenKeysSigRef.current.sig}|${collapsedRunsSigRef.current.sig}|c${concise ? 1 : 0}`;
   /** 结构层日分组(4B-1 冻结面):骨架区间切片只在结构键/骨架变化时重建,visible 经 ref 取
    *  当拍快照(流式帧 visible 换新引用但结构键恒定——memo 不重跑,切片留在补丁链上) */
   const visibleRef = useRef(visible);
@@ -536,6 +538,12 @@ export function MessageList(props: MessageListProps): JSX.Element {
     spanCacheRef.current.clear();
     spanEntriesRef.current.clear();
   }
+  const spanConciseRef = useRef(concise);
+  if (spanConciseRef.current !== concise) {
+    spanConciseRef.current = concise;
+    spanCacheRef.current.clear();
+    spanEntriesRef.current.clear();
+  }
   /** 单组切片(组缓存命中校验成员引用,未变组零重切):结构层与补丁层共用单点 */
   const spansForGroup = useCallback((gi: number, g: DayGroup): UnitSpan[] => {
     const cache = spanCacheRef.current;
@@ -558,14 +566,14 @@ export function MessageList(props: MessageListProps): JSX.Element {
       }
     }
     if (spans === undefined || spans.length === 0) {
-      const fresh = dayUnitSpans(gi, g.entries, hiddenKeys, office, isCommandEntry, isOfficeHiddenNotice);
+      const fresh = dayUnitSpans(gi, g.entries, hiddenKeys, office, isCommandEntry, isOfficeHiddenNotice, concise);
       // 组重建但只有尾块变化时,未变块沿用旧 span 对象(UnitView memo bail-out)
       spans = oldSpans === undefined || oldEntries === undefined ? fresh : reuseUnchangedSpans(fresh, oldSpans, oldEntries, g.entries);
       cache.set(key, spans);
       entriesCache.set(key, g.entries);
     }
     return spans;
-  }, [hiddenKeys, office]);
+  }, [hiddenKeys, office, concise]);
   /** 组 → span 序号区间(补丁层定位该组在 units 中的落位;结构层构建时登记,补丁不越界) */
   const groupSpanRangeRef = useRef<Array<{ start: number; end: number }>>([]);
   const buildUnitsOf = useCallback((groups: readonly DayGroup[]): UnitSpan[] => {
@@ -833,7 +841,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         let acc = arr[i]!;
         for (let k = i; k < units.length; k += 1) {
           const u = units[k]!;
-          acc += heightsRef.current.get(u.key) ?? unitEstimate(u.kind, u.entryKind, u.est);
+          acc += unitExtent(u, heightsRef.current.get(u.key) ?? unitEstimate(u.kind, u.entryKind, u.est));
           arr[k + 1] = acc;
         }
         offsetsCacheRef.current = { units, heightVer, arr };

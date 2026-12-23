@@ -8,6 +8,7 @@ import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from '
 import { SessionRowMenu } from '../components/session-row-menu';
 import { FolderAddIcon } from '../components/project-row-ui';
 import { visibleWorkspaces } from './project-menu-util';
+import { sortSidebarSessions } from './sidebar-session-sort';
 import { wsName } from '../ui-util';
 import { ModalShell } from '../components/modal-shell';
 
@@ -203,8 +204,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               const groupOpen = openSlugs.has(row.slug);
               // G14.2xx 组内会话默认收窄:默认显 24h 内活跃(最多 10;活跃不足 10 有几条显几条),
               // 「显示更多」放全量、「收起」复位;当前打开的会话恒显(避免点开后从列表消失)
+              // 排序:24h 活跃会话按首次活跃(createdAt)定位,不随最新活动时间跳序(2026-12-23 用户裁定)
               const now24 = Date.now() - 24 * 60 * 60 * 1000;
-              const sorted24 = (groupSessions ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
+              const sorted24 = sortSidebarSessions(groupSessions ?? []);
               const activeN = sorted24.filter((sr) => sr.updatedAt >= now24).length;
               const defN = Math.min(10, Math.max(activeN, 1));
               const showAll = showAllBySlug[row.slug] === true;

@@ -66,8 +66,26 @@ export function estLines(md: string, cols: number = 88): number {
   }
   return lines;
 }
-/** 用户气泡列宽更窄(气泡限宽),每行半角宽取 72 */
-const estUser = (md: string): number => Math.max(96, 72 + estLines(md, 72) * EST_LINE_PX);
+/** 简洁模式段级折叠分类:逃逸面=spawn/团队全家/ask/exit_plan/task_stop
+ *  (恒独立行);worktree/task_wait 并入折叠层。并入面=其余全部工具+思考行 */
+export const CONCISE_ESCAPE = new Set([
+  'spawn', 'task_stop', 'agent_team_task_stop',
+  'create_agent_team', 'create_agent_teammate', 'send_agent_team_message',
+  'create_agent_team_task', 'get_agent_team_board', 'agent_team_task_wait',
+  'ask_question', 'exit_plan',
+]);
+/** 段含并入面工具行=折叠层成立(逃逸行恒独立) */
+export function isConciseFoldableSeg(seg: readonly ChatEntry[]): boolean {
+  return seg.some((e) => e.kind === 'tool' && (e.name === undefined || !CONCISE_ESCAPE.has(e.name)));
+}
+
+/** 用户气泡列宽更窄(气泡限宽),每行半角宽取 72;长文默认限高折叠(CollapsibleBubble
+ *  BUBBLE_MAX_HEIGHT=168+气泡内距/展开钮行实测块高 279)——按折叠后高度估算,与真实
+ *  排版一致;展开态由实测表覆盖(挂载即量) */
+const USER_BUBBLE_FOLDED_EST = 279;
+const estUser = (md: string): number => Math.min(USER_BUBBLE_FOLDED_EST, Math.max(96, 72 + estLines(md, 72) * EST_LINE_PX));
+/** 简洁模式折叠段默认只露折叠头(ConciseFold ~26px),段内工具/思考行体收着 */
+const CONCISE_FOLD_EST = 26;
 const estAssistant = (md: string, entryKind?: ChatEntry['kind']): number =>
   entryKind === 'notice' ? 48 : Math.max(150, 120 + estLines(md) * EST_LINE_PX);
 /** 折叠段:行数主导(每行 ≈30px),字符量只作小幅修正 */
@@ -96,6 +114,7 @@ export function dayUnitSpans(
   office: boolean,
   isCommand: (e: ChatEntry) => boolean,
   isOfficeHidden: (kind: ChatEntry['kind'], md: string) => boolean,
+  concise = false,
 ): UnitSpan[] {
   const out: UnitSpan[] = [];
   let segStart = -1;
@@ -106,7 +125,8 @@ export function dayUnitSpans(
     for (let k = segStart; k < end; k += 1) chars += entries[k]!.md.length;
     // 折叠态(随轮折叠)整段不可见=实际高 0(简洁折叠头已收在闭合折叠壳内,不再有
     // 「Worked」头行)——估 0;旧值 44 会在尾块未挂载时留一条 44px 空洞(运行状态行被顶远);
-    // 展开态按行+字符估
+    // 简洁模式下未折叠段只显折叠头(体收着)估 CONCISE_FOLD_EST;非简洁/展开体按行+字符估
+    const segEntries = entries.slice(segStart, end);
     out.push({
       key: `seg:${entries[segStart]!.key}`,
       kind: 'seg',
@@ -114,7 +134,7 @@ export function dayUnitSpans(
       start: segStart,
       end,
       label: '',
-      est: segHidden ? 0 : estSeg(end - segStart, chars),
+      est: segHidden ? 0 : (concise && isConciseFoldableSeg(segEntries)) ? CONCISE_FOLD_EST : estSeg(end - segStart, chars),
     });
     segStart = -1;
   };
@@ -160,7 +180,7 @@ export function unitIndexOfEntryOf(units: readonly UnitSpan[], dayGroups: Readon
  *  缺省常数仅作老调用面/日分隔兜底。值影响首帧切片与滚动条比例,偏差在块挂载测量后按
  *  「上方变化回钉」校正,不产生视觉跳动 */
 export function unitEstimate(kind: UnitKind, entryKind?: ChatEntry['kind'], est?: number): number {
-  if (est !== undefined && est > 0) return est;
+  if (est !== undefined && est >= 0) return est; // 显式 0(整段折叠不可见)有效,勿回落默认常数
   switch (kind) {
     case 'day':
       return 46;
@@ -179,14 +199,22 @@ export function unitEstimate(kind: UnitKind, entryKind?: ChatEntry['kind'], est?
   }
 }
 
-/** 前缀和(长度 n+1;offsets[i]=第 i 块顶部,offsets[n]=总高)。实测优先,缺省估算 */
+/** 块间纵向间距(.chat flex gap:8px)——高度模型必须计入:spacer 与已挂块互换时
+ *  实际占位=高+间距,漏计则每次换界差 8px×块数、回钉改 scrollTop=滚动条上下抖动 */
+export const UNIT_GAP = 8;
+/** 块在流内的占用(高+间距);整段折叠(seg 高 0)margin-top:-8px 抵消前一个 gap,占用 0 */
+export function unitExtent(u: UnitSpan, h: number): number {
+  return u.kind === 'seg' && u.est === 0 ? 0 : h + UNIT_GAP;
+}
+
+/** 前缀和(长度 n+1;offsets[i]=第 i 块顶部,offsets[n]=总高)。实测优先,缺省估算;含块间距 */
 export function prefixOffsets(units: readonly UnitSpan[], heights: ReadonlyMap<string, number>): number[] {
   const offsets = new Array<number>(units.length + 1);
   offsets[0] = 0;
   for (let i = 0; i < units.length; i += 1) {
     const u = units[i]!;
     const h = heights.get(u.key) ?? unitEstimate(u.kind, u.entryKind, u.est);
-    offsets[i + 1] = offsets[i]! + h;
+    offsets[i + 1] = offsets[i]! + unitExtent(u, h);
   }
   return offsets;
 }

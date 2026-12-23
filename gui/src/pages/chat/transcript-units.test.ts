@@ -66,8 +66,20 @@ describe('转录块模型:块划分(镜像 DayGroupBlock 聚合规则)', () => {
     const estA = byKey.get('a1')!.est!;
     expect(estA).toBeGreaterThan(150 + 500);
     expect(estA).toBeLessThan(1200);
-    expect(byKey.get('u1')!.est!).toBeGreaterThan(96 + 400);
+    // 用户气泡长文默认限高折叠(CollapsibleBubble max-height 168+气泡内距/展开钮行实测块高 279):
+    // 估算按折叠后高度,与真实排版一致——避免未挂载时 spacer 虚高数百 px、挂载换界回钉跳变
+    expect(byKey.get('u1')!.est!).toBe(279);
     expect(byKey.get('seg:t1')!.est).toBe(0); // 整段折叠=不可见(0 高;旧 44 会在尾部留空洞)
+    // 显式 0 估算生效(不回落默认常数 44)
+    expect(unitEstimate('seg', undefined, 0)).toBe(0);
+    // 简洁模式未折叠段只露折叠头(26) vs 非简洁/展开体按行数放大
+    const tools = [e('t2', 'tool'), e('t3', 'tool')];
+    (tools[0] as unknown as { name: string }).name = 'exec';
+    (tools[1] as unknown as { name: string }).name = 'read';
+    const spConcise = dayUnitSpans(0, tools, new Set(), false, isCmd, officeHidden, true);
+    const spFull = dayUnitSpans(0, tools, new Set(), false, isCmd, officeHidden, false);
+    expect(spConcise[0]!.est).toBe(26);
+    expect(spFull[0]!.est!).toBeGreaterThan(60);
     // 显式换行=行数直算;CJK/全角记 2 宽(50 字/行折成 2 视觉行)
     const ascii30 = Array.from({ length: 30 }, () => 'x'.repeat(60)).join('\n');
     const cjk30 = Array.from({ length: 30 }, () => '中'.repeat(50)).join('\n');
@@ -75,11 +87,14 @@ describe('转录块模型:块划分(镜像 DayGroupBlock 聚合规则)', () => {
     const byKey2 = new Map(sp2.map((s) => [s.key, s]));
     expect(byKey2.get('a2')!.est!).toBe(120 + 30 * 22);
     expect(byKey2.get('a3')!.est!).toBe(120 + 60 * 22);
-    // 前缀和吃 est;实测值仍优先
+    // 前缀和吃 est + 块间 flex gap(8);实测值仍优先
     const off = prefixOffsets(spans, new Map());
-    expect(off[2]! - off[1]!).toBe(byKey.get('a1')!.est);
+    expect(off[2]! - off[1]!).toBe(byKey.get('a1')!.est! + 8);
     const off2 = prefixOffsets(spans, new Map([['a1', 42]]));
-    expect(off2[2]! - off2[1]!).toBe(42);
+    expect(off2[2]! - off2[1]!).toBe(42 + 8);
+    // 整段折叠 seg 高 0:margin-top:-8 抵消前一个 gap,占用 0
+    const segHidden = dayUnitSpans(0, [e('t1', 'tool')], new Set(['t1']), false, isCmd, officeHidden);
+    expect(prefixOffsets(segHidden, new Map([['seg:t1', 0]]))).toEqual([0, 0]);
   });
 });
 
@@ -93,15 +108,16 @@ describe('转录块模型:高度前缀与视口切片', () => {
 
   it('实测优先、缺省估算;前缀和=块顶偏移', () => {
     const heights = new Map([['b', 200], ['c', 50]]);
-    expect(prefixOffsets(spans, heights)).toEqual([0, 46, 246, 296, 446]);
-    expect(prefixOffsets(spans, new Map())).toEqual([0, 46, 142, 186, 336]);
+    // 每块占用 = 高 + 块间距 8(a=46+8,b=200+8,c=50+8,d=150+8)
+    expect(prefixOffsets(spans, heights)).toEqual([0, 54, 262, 320, 478]);
+    expect(prefixOffsets(spans, new Map())).toEqual([0, 54, 158, 210, 368]);
     expect(unitEstimate('assistant', 'notice')).toBe(48);
   });
 
   it('切片含 overscan;底部贴底时取尾部;视口上方块不挂', () => {
-    const offsets = prefixOffsets(spans, new Map([['b', 200], ['c', 50]])); // [0,46,246,296,446]
-    // 视口 100,滚动到 150:可见块 = b(46-246) 与 c(246-296);overscan 0
-    expect(sliceRange(offsets, 150, 100, 0)).toEqual({ first: 1, last: 3 });
+    const offsets = prefixOffsets(spans, new Map([['b', 200], ['c', 50]])); // [0,54,262,320,478]
+    // 视口 100,滚动到 150:可见块 = b(54-262);overscan 0
+    expect(sliceRange(offsets, 150, 100, 0)).toEqual({ first: 1, last: 2 });
     // overscan 120:首块前探到 a(46+120>150→a 的 bottom 46 不大于 lo=30... lo=30 → a(bottom 46)>30 → first=0)
     expect(sliceRange(offsets, 150, 100, 120)).toEqual({ first: 0, last: 4 });
     // 贴底:scrollTop=346,视口 100 → 末块 d 覆盖 [296,446),top=346 落在 c 之后 → first=3

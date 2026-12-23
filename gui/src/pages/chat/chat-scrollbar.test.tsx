@@ -74,6 +74,28 @@ describe('ChatScrollbar', () => {
     expect(thumb.style.transform).toBe('translateY(250px)');
   });
 
+  it('滚动窗冻结高度基准:滚动中内容撑高不改非贴底 thumb 位置,静默后重校', async () => {
+    const { box } = stubBox();
+    const { thumb } = mount(box);
+    box.scrollTop = 750;
+    box.dispatchEvent(new Event('scroll'));
+    await flushFrame();
+    expect(thumb.style.height).toBe('75px');
+    expect(thumb.style.transform).toBe('translateY(113px)');
+
+    // 滚动窗内内容撑高(scrollHeight 2000→3000):高度基准/长度冻结,thumb 不随内容增减跳位
+    Object.defineProperty(box, 'scrollHeight', { value: 3000, configurable: true });
+    box.dispatchEvent(new Event('scroll'));
+    await flushFrame();
+    expect(thumb.style.height).toBe('75px');
+    expect(thumb.style.transform).toBe('translateY(113px)');
+
+    // 静默后全量重校:th=500/3000×300=50,y=750/2500×(300-50)=75
+    await new Promise((r) => setTimeout(r, 380));
+    expect(thumb.style.height).toBe('50px');
+    expect(thumb.style.transform).toBe('translateY(75px)');
+  });
+
   it('无溢出(scrollHeight≤clientHeight):thumb 隐藏', async () => {
     const { box } = stubBox();
     Object.defineProperty(box, 'scrollHeight', { value: 400, configurable: true });

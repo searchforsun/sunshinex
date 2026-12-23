@@ -193,6 +193,8 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 段头/聚合头淡入动画只随 `data-enter` 播（虚拟窗重挂不重放）；折叠段收合侧 opacity 延迟一个高度时长；无近期折叠点击的 closed 翻转（run 收束自动收合）瞬时完成（`data-instant`） | `gui/src/fold-anim-gate.test.ts`（CSS 形态）+ `gui/src/pages/chat/ToolGroups.test.tsx`（点击分流） | 无闸时重挂重放 0.18s 淡入=快滚上翻视口顶空白一瞬；收合动画窗口=视口顶露空盒数帧（合成器呈现帧，强制重绘截图不可见） |
 | 折叠段隐藏子树懒建：初始即收合（`closed`）的新挂载不建段内工具/思考行；首次整段展开挂载后保持「挂载不回卸」 | `gui/src/pages/chat/concise-fold.test.tsx`（简洁 / 不折叠段两例） | 数百隐藏行随虚拟窗滚回顶部重挂一次性建满 DOM=主线程长帧（CPU 2x 实测 101ms），compositor 滚动期继续呈现旧 DOM=顶部 spacer 空白（滑到顶闪白 + 刻度跳转迟钝）；懒建后 23ms |
 | 段块展开态（简洁折叠体 + 聚合组）与行内展开态（工具行详情 / 思考全文 / 气泡展开 / 轮尾变更列表）跨虚拟窗重挂保持（`foldScope` / `row-view-memory` 会话作用域） | `gui/src/pages/chat/concise-fold.test.tsx`（重挂续态）+ `gui/src/pages/chat/row-view-memory.test.tsx` | 虚拟窗卸载滚出块会丢组件本地 state=前面展开某行滑动后自己折叠（与运行完成自动折叠无关） |
+| 虚拟窗高度模型计入块间 flex gap（8px；整段折叠 seg 占用 0），估算对齐默认视觉态（简洁折叠段 26 / 长用户气泡限高 279 / 隐藏段显式 0 生效） | `gui/src/pages/chat/transcript-units.test.ts`（估算/间距/折叠）+ `gui/src/pages/chat/collapsible-bubble.test.tsx`（气泡首帧限高） | 估算/DOM 差量在换界回钉时改 scrollTop=滚动条上下抖（实机运行中轮次附近、折叠用户气泡）；模型与真实占位一致后回钉量趋零 |
+| 滚动条滚动窗冻结高度基准（非贴底 thumb 按滚动起点 max 映射，静默后重校） | `gui/src/pages/chat/chat-scrollbar.test.tsx`（滚动窗冻结） | 流式/虚拟窗换界改 scrollHeight 时 thumb 位置随内容增减跳=运行中滚动条上下抖 |
 | R1 分层反向边（§4） | `scripts/arch-check.mjs` + `src/arch-check.test.ts` | TECH-DEBT Q 类 tui 边族自此脚本化；目录级互引仍归 TECH-DEBT 人工轮 |
 | R2 ID 方言（§4） | 同上 | 前缀方言全表唯一登记见 src/ids.ts |
 | R3 提示词面动态源（§10） | 同上 | |

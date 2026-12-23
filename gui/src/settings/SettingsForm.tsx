@@ -680,13 +680,16 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
   return (
     <section className="sx-settings-form sx-settings-body" aria-label={`settings pane ${pane.id}`}>
       <h2>{t(pane.title.en, pane.title.zh)}</h2>
-      {pane.scopeSelect === true && scopeConn !== undefined && (
-        <div className="sx-settings-scope">
+      {/* T25 行过滤入口(四 SETTINGS_PANES 共用本引擎,一 pane 实例一过滤态):按行标签/键过滤;
+          scopeSelect 面板(上下文与限额/记忆)项目选择器与搜索同行(资源页工具栏 sx-res-toolbar 同构) */}
+      {pane.scopeSelect === true && scopeConn !== undefined ? (
+        <div className="sx-res-toolbar">
           <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />
+          <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
         </div>
+      ) : (
+        <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
       )}
-      {/* T25 行过滤入口(四 SETTINGS_PANES 共用本引擎,一 pane 实例一过滤态):按行标签/键过滤 */}
-      <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
       {pane.memoryOverview && stats !== null && (
         <div className="sx-card sx-memory-card">
           <p className="sx-memory-stats" aria-label="memory stats">

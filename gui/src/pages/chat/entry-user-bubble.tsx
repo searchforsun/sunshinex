@@ -132,9 +132,15 @@ export function CollapsibleBubble({ text, render, header, maxHeight = BUBBLE_MAX
   useLayoutEffect(() => {
     const el = innerRef.current;
     if (el === null) return;
-    // scrollHeight=内容全高(与 max-height/overflow 无关)——超过阈值才出浮钮
+    // scrollHeight=内容全高(与 max-height/overflow 无关)——超过阈值才出浮钮(阈值即限高本身:
+    // 限高自首帧常驻,超出即被裁,不再容忍 +8 的静默裁切)
     const measure = (): void => {
-      setClamped(el.scrollHeight > maxHeight + 8);
+      const h = el.scrollHeight;
+      // 隐藏驻留座(keep-alive 非活动页签 display:none)量得 0:跳过不清 clamped——
+      // 否则切走瞬间 clamped 被清 false,切回一帧撤掉限高滚动态/展开钮=长文溢出底框(展开残影);
+      // 隐藏挂载初始 0 同理保持 false,首帧由常驻限高 + CSS overflow hidden 兜住
+      if (h === 0) return;
+      setClamped(h > maxHeight);
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -142,7 +148,9 @@ export function CollapsibleBubble({ text, render, header, maxHeight = BUBBLE_MAX
     return () => ro.disconnect();
   }, [text, maxHeight]);
   const limited = clamped && !open;
-  useClampMotion(innerRef, open, maxHeight, 'maxHeight', clamped);
+  // 首帧即施加限高(激活态不随量测翻转):长文气泡初挂先按全文展开再缩到限高=同一帧内
+  // 高度巨变,虚拟窗回钉依瞬态高先推 scrollTop 再被 RO 拉回=滚动条上下抖
+  useClampMotion(innerRef, open, maxHeight, 'maxHeight');
   return (
     <div className="user-bubble-wrap">
       <div className={`user-bubble${open ? ' user-bubble-open' : ''}${header !== undefined ? ' user-bubble-headered' : ''}`}>
