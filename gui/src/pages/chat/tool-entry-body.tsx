@@ -11,7 +11,7 @@ import type { DiffResp } from '../../connection';
 import { DiffLines } from '../../diff-lines';
 import { mdComponentsPlain, MarkdownCached } from './md-render';
 import { mcpToolParts } from '../../tool-names';
-import { parseAskAnswer, parseAskInput, parseSunxSendReceipt, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
+import { parseAskAnswer, parseAskInput, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
 import { ToolImageThumb } from './tool-entry-media';
 
 /** 工具行展开体（D62 批B,自 ToolEntry.tsx 外提——宿主留折叠行+壳+拉取态）：按 toolName
@@ -34,6 +34,7 @@ export function ToolEntryBody({
   planFilePath,
   command,
   messageText,
+  sunxTargetName,
   onOpenImage,
 }: {
   entry: ChatEntry;
@@ -53,6 +54,8 @@ export function ToolEntryBody({
   planFilePath: string | undefined;
   command: string | undefined;
   messageText: string;
+  /** 跨 Sunx 投递目标名（程序按入参 ID 解析；空=查不到，只显 ID） */
+  sunxTargetName?: string;
   /** 回显图片点击开灯箱（宿主自持浮层态） */
   onOpenImage: (src: string) => void;
 }): JSX.Element {
@@ -147,9 +150,8 @@ export function ToolEntryBody({
   } else if (toolName === 'send_sunx_messages') {
     // 跨 Sunx 投递行展开体（「展开就是具体的 sunx 信息」）：目标实例（名称+寻址 id）
     // + 正文；回执不进体（折叠行已示目标名，投递态在 result 行）
-    const target = parseSunxSendReceipt(fullResult, typeof input.to === 'string' ? input.to : '');
-    const toId = target.id;
-    const toName = target.name;
+    const toId = typeof input.to === 'string' ? input.to : '';
+    const toName = sunxTargetName ?? '';
     const sent = typeof input.text === 'string' ? input.text : '';
     // 工具细节档（「展开颜色太亮了，应该只是工具行，不要和正文冲突」）：
     // 目标行 tertiary 小字、正文 secondary 13px——权重低于正文，不读成第二段对话

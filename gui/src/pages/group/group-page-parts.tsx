@@ -404,7 +404,7 @@ export function GroupMessagesEmpty({ groupName }: { groupName: string }): JSX.El
   );
 }
 
-/** 群聊级设置弹窗：成员私信限流、回环次数、排队重复拦截、成员交互消息显隐。
+/** 群聊级设置弹窗：成员私信限流、成员私信回环限流、排队重复拦截、成员交互消息显隐。
  *  配置落群记录；留空/清空数值=删除覆盖回缺省。 */
 function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialDuplicateGuard, hideInteractions: initialHideInteractions, onClose, onSave }: {
   rateLimit: number | undefined;
@@ -475,13 +475,13 @@ function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialD
             />
           </label>
           <label className="sx-sunx-field">
-            <span>{t('Loop guard turns', '回环次数')}</span>
+            <span>{t('Member message loop guard', '成员私信回环限流')}</span>
             <input
               type="number"
               min={0}
               max={1000}
               step={1}
-              aria-label={t('Loop guard turns', '回环次数')}
+              aria-label={t('Member message loop guard', '成员私信回环限流')}
               placeholder={t(
                 `Default ${DEFAULT_PEER_LOOP_DEPTH_CAP} turns, 0 means unlimited`,
                 `缺省 ${DEFAULT_PEER_LOOP_DEPTH_CAP} 轮，0 不限制`,

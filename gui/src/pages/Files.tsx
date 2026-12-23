@@ -334,7 +334,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     const end = Math.min(Math.max(start, initialLineEnd ?? start), count);
     clearLineFocus();
     ed.revealLineInCenter(start);
-    ed.setSelection({ startLineNumber: start, startColumn: 1, endLineNumber: end, endColumn: model.getLineMaxColumn(end) });
+    // 只打整行装饰高亮,不设文本选区——选区高亮在装饰熄灭后仍会残留(用户实测「高亮消失还有高亮」);
+    // 定位滚动由 revealLineInCenter 承担,装饰是唯一高亮载体(3s 自熄/点击即熄一并清干净)
     lineDecoRef.current = ed.deltaDecorations(
       lineDecoRef.current,
       [{ range: { startLineNumber: start, startColumn: 1, endLineNumber: end, endColumn: 1 }, options: { isWholeLine: true, className: 'files-line-focus' } }],

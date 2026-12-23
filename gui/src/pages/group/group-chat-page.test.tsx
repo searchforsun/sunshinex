@@ -439,7 +439,7 @@ describe('GroupChatPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'group menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /群聊设置/ }));
     const rate = screen.getByLabelText('成员私信限流') as HTMLInputElement;
-    const loop = screen.getByLabelText('回环次数') as HTMLInputElement;
+    const loop = screen.getByLabelText('成员私信回环限流') as HTMLInputElement;
     expect(rate.value).toBe(''); // 未配置=空值,缺省提示走占位符
     expect(rate.placeholder).toContain('缺省每分钟 5 条');
     expect(loop.value).toBe('');

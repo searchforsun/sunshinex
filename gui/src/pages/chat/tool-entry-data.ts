@@ -161,26 +161,6 @@ export function toolTargetOf(name: string, input: Record<string, unknown>): stri
   return `${flat.slice(0, 48)}…${flat.slice(-20)}`;
 }
 
-/** send_sunx_messages 投递回执解析（单点）：目标名为回执正文里的实例/群名，
- *  寻址 id 以入参 to 为准（现形回执不携带 id；旧形括号内 id 仅当 to 缺失时兜底）。
- *  现形三态：群目标 `message posted to the group room (<name>)`、排队
- *  `message queued at <name> behind N pending message(s) - …`、实时送达
- *  `message delivered to <name> - run started (real-time)`；兼容历史链行旧形
- *  `message delivered to <name> (<id>) - …`。运行中尚无回执=name 空串。 */
-export function parseSunxSendReceipt(resultText: string, toFallback: string): { id: string; name: string } {
-  const text = resultText.trim();
-  if (text === '') return { id: toFallback, name: '' };
-  const group = /^message posted to the group room \((.+)\)$/.exec(text);
-  if (group !== null) return { id: toFallback, name: group[1]!.trim() };
-  const queued = /^message queued at (.+?) behind \d+ pending message\(s\)(?: - |$)/.exec(text);
-  if (queued !== null) return { id: toFallback, name: queued[1]!.trim() };
-  const delivered = /^message delivered to (.+?) - run started(?: \(real-time\))?$/.exec(text);
-  if (delivered !== null) return { id: toFallback, name: delivered[1]!.trim() };
-  const legacy = /^message delivered to (.+?) \(([^)\s]+)\) - /.exec(text);
-  if (legacy !== null) return { id: toFallback !== '' ? toFallback : legacy[2]!, name: legacy[1]!.trim() };
-  return { id: toFallback, name: '' };
-}
-
 /** 各工具执行中标签(G14.13):「正在…」双语;未知工具回落 正在执行 */
 /** 斜杠命令运行态标签外窥(系统提示行三态渲染,EntryViews CommandEntryView 消费) */
 export function commandRunningLabel(name: string): string {

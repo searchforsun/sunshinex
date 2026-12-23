@@ -7,7 +7,8 @@ import type { Connection } from '../../connection';
 import { FileIcon } from '../../file-icon';
 import { ImageLightbox } from '../../ImageLightbox';
 import type { DiffResp } from '../../connection';
-import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf, parseSunxSendReceipt } from './tool-entry-data';
+import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { useSunxTargetName } from './use-sunx-target-name';
 import { backgroundTaskIdOf } from './use-chat-derived';
 import { zhToolName } from '../../tool-names';
 import { stripAnsi } from '../../highlight';
@@ -152,14 +153,11 @@ export const ToolEntryView = memo(function ToolEntryView({
     toolName === 'send_agent_team_message' && typeof input.to === 'string' && input.to !== '' ? input.to : '';
   const messageText =
     toolName === 'send_agent_team_message' && typeof input.text === 'string' ? input.text : '';
-  /** 跨 Sunx 投递行：折叠行=动词+目标实例蓝色名（点击跳目标会话该条气泡）；
-   *  目标名从投递回执解析（运行中尚未回执=只显动词） */
+  /** 跨 Sunx 投递行：入参 to 是稳定 ID，目标名由程序按 ID 查会话/群清单补全，不解析回执文本 */
   const sunxSendText = toolName === 'send_sunx_messages' && typeof input.text === 'string' ? input.text : '';
-  const sunxSendTarget = toolName === 'send_sunx_messages'
-    ? parseSunxSendReceipt(resultText, typeof input.to === 'string' ? input.to : '')
-    : { id: '', name: '' };
-  const sunxSendName = sunxSendTarget.name;
-  const sunxSendId = sunxSendTarget.id;
+  const sunxSendId = toolName === 'send_sunx_messages' && typeof input.to === 'string' ? input.to : '';
+  const sunxSendName = useSunxTargetName(conn, sunxSendId) ?? '';
+  const sunxSendLabel = sunxSendName !== '' ? sunxSendName : sunxSendId;
   /** 收件人=主会话 leader:点击开智能体团队定位该队(「发送团队消息两模式都可点」——
    *  成员收件人开其转录页) */
   const messageToLeader = messageTo === 'leader';
@@ -584,7 +582,7 @@ export const ToolEntryView = memo(function ToolEntryView({
         )
       ) : !hideTargetWhileRunning && toolName === 'send_sunx_messages' ? (
         /* 跨 Sunx 投递行：目标实例蓝色名（点击打开目标会话并定位该条气泡；正文进展开体） */
-        sunxSendName !== '' && onOpenSunxBubble !== undefined ? (
+        sunxSendLabel !== '' && onOpenSunxBubble !== undefined ? (
           <span
             role="button"
             tabIndex={-1}
@@ -594,10 +592,10 @@ export const ToolEntryView = memo(function ToolEntryView({
               onOpenSunxBubble(sunxSendId, sunxSendText);
             }}
           >
-            {' '}{sunxSendName}
+            {' '}{sunxSendLabel}
           </span>
         ) : (
-          <span className="tool-file-base tool-cmd">{sunxSendName !== '' ? ` ${sunxSendName}` : ''}</span>
+          <span className="tool-file-base tool-cmd">{sunxSendLabel !== '' ? ` ${sunxSendLabel}` : ''}</span>
         )
       ) : !hideTargetWhileRunning && officeAgentWaits.length > 0 ? (
         <span className="tool-link-list">
@@ -875,6 +873,7 @@ export const ToolEntryView = memo(function ToolEntryView({
               planFilePath={planFilePath}
               command={command}
               messageText={messageText}
+              sunxTargetName={sunxSendName}
               onOpenImage={setLightbox}
             />
           )}
