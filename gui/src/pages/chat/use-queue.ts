@@ -4,6 +4,14 @@ import type { ChatState } from '../../chat-reducer';
 import { appendUserMessage, applyChatEvent } from '../../chat-reducer';
 import { isSubmitBusy } from '../../ui-util';
 
+/** 队列在途条（立即/插入已点、气泡未落）：文本锚双职责——实际行转圈要求文本同源（seq 重排不错锁），
+ *  ghost 行（立即经 cancelSteer 帧摘除后）自带文本渲染到气泡落出 */
+export type QueueInflightKind = 'now' | 'insert';
+export interface QueueInflightEntry {
+  kind: QueueInflightKind;
+  text: string;
+}
+
 /** 队列面 hook（D32 批B 拆分自 Chat.tsx）：steering 排队 chips 的状态与动作——refreshQueued 快照
  *  回显、pauseAndSend「暂停当前轮并立即发送」、排队条目的本地增删与折叠。会话流可见化（setChat）
  *  与 @ 展开依赖由 Chat 注入；行为零变化（Chat.pause-send.test 为锚）。 */
@@ -14,6 +22,7 @@ export function useQueue(
   resolveFileRef: (name: string) => string | undefined,
   expandFileRefs: (text: string, root: string | undefined, resolve?: (name: string) => string | undefined) => string,
   setChat: React.Dispatch<React.SetStateAction<ChatState>>,
+  entryTexts: ReadonlySet<string>,
 ): {
   queued: Array<{ seq: number; text: string; images?: string[] }>;
   setQueued: React.Dispatch<React.SetStateAction<Array<{ seq: number; text: string; images?: string[] }>>>;
@@ -28,6 +37,10 @@ export function useQueue(
   resumeQueue: () => void;
   refreshQueued: () => void;
   pauseAndSend: (q: { seq: number; text: string; images?: string[] }) => Promise<void>;
+  /** 立即/插入在途条（loading 锚）：状态提在会话面而非 SteerQueue 内部——队列清空转圈期
+   *  SteerQueue 会卸载（dock 条件渲染），组件内 state 随卸载丢失=点击立即无 loading 根因 */
+  inflight: ReadonlyMap<number, QueueInflightEntry>;
+  markInflight: (seq: number, kind: QueueInflightKind, text: string) => void;
 } {
   /** 排队插话 chips(G10-C4;snapshot.queued 回显,撤回即本地移除);images=随行图片附件(快照直映) */
   const [queued, setQueued] = useState<Array<{ seq: number; text: string; images?: string[] }>>([]);
@@ -35,6 +48,30 @@ export function useQueue(
   const [queueFolded, setQueueFolded] = useState(false);
   /** 队列暂停态：快照播种 + 停止钮/横幅钮本地直置（权威态随快照重拉自纠） */
   const [queuePaused, setQueuePaused] = useState(false);
+  /** 在途条（立即/插入已点、气泡未落）：会话态持有——SteerQueue 随队列清空卸载不丢 loading */
+  const [inflight, setInflight] = useState<ReadonlyMap<number, QueueInflightEntry>>(() => new Map());
+  // 收口：文本命中正文（用户气泡落出）即撤转圈；插入另「队列文本面已无此条」即撤（帧摘除=已收编消费）；
+  // 立即帧摘除不清（ghost 行承载到气泡落出）；暂停态在途一律解除（插入/立即同款竞窗裁定）
+  useEffect(() => {
+    if (queuePaused) {
+      setInflight((prev) => (prev.size === 0 ? prev : new Map()));
+      return;
+    }
+    setInflight((prev) => {
+      if (prev.size === 0) return prev;
+      const queuedTexts = new Set(queued.map((x) => x.text));
+      const next = new Map<number, QueueInflightEntry>();
+      for (const [seq, p] of prev) {
+        if (entryTexts.has(p.text.trim())) continue;
+        if (p.kind === 'insert' && !queuedTexts.has(p.text)) continue;
+        next.set(seq, p);
+      }
+      return next.size === prev.size ? prev : next;
+    });
+  }, [queued, entryTexts, queuePaused]);
+  const markInflight = useCallback((seq: number, kind: QueueInflightKind, text: string): void => {
+    setInflight((s) => (s.has(seq) ? s : new Map(s).set(seq, { kind, text })));
+  }, []);
   /** 暂停态镜像（pauseAndSend 异步流提交闸读取）：pauseQueue/resumeQueue 即时同步（点击拍落 ref，
    *  免等 effect 帧），快照/横幅等 setState 路径走下方 effect 兜底镜像 */
   const queuePausedRef = useRef(false);
@@ -117,5 +154,5 @@ export function useQueue(
     },
     [conn, sessionId, root, resolveFileRef, expandFileRefs, setChat, refreshQueued],
   );
-  return { queued, setQueued, queueFolded, setQueueFolded, queuePaused, setQueuePaused, pauseQueue, resumeQueue, refreshQueued, pauseAndSend };
+  return { queued, setQueued, queueFolded, setQueueFolded, queuePaused, setQueuePaused, pauseQueue, resumeQueue, refreshQueued, pauseAndSend, inflight, markInflight };
 }

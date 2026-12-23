@@ -1,11 +1,12 @@
 import { ArrowUpToLine, ChevronDown, CornerDownRight, GripVertical, Image as ImageIcon, PenLine, Trash2 } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useRef } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import type { Connection } from '../../connection';
 import { RefTokenChip, rebuildPickTokens, renderMentionSpans, splitBrowserFences } from './mention';
 import { useDragSort } from '../../use-drag-sort';
 import { useAutoToast } from '../../use-auto-toast';
+import type { QueueInflightEntry, QueueInflightKind } from './use-queue';
 
 /** 排队 chips 条(D32 第六批批F-2 自 Chat.tsx 平移):折叠摘要行+拖拽排序清单,立即/插入/
  *  放回输入框编辑/删除四动作。内联编辑退役(队列编辑统一走输入框——
@@ -17,7 +18,8 @@ import { useAutoToast } from '../../use-auto-toast';
  *  避免状态死锁」:①转圈载荷带文本锚(kind+text)——立即行经 cancelSteer 队列帧摘除后转
  *  ghost 行(列表顶部,转圈持续),气泡落出(entryTexts 命中)才撤;seq 重排 recycled 行不再
  *  错锁(实际行转圈要求载荷文本与行文本同源);②暂停竞窗=转圈统一解除(插入
- *  同款),送出侧由 use-queue 提交闸重回队列。 */
+ *  同款),送出侧由 use-queue 提交闸重回队列。③在途状态由 useQueue 会话态持有并注入本组件
+ *  （队列仅余一条时点击立即→cancelSteer 清空队列→本组件卸载，组件内 state 会丢 loading） */
 interface SteerQueueProps {
   readonly queued: Array<{ seq: number; text: string; images?: string[] }>;
   readonly queueFolded: boolean;
@@ -34,45 +36,18 @@ interface SteerQueueProps {
   readonly setInput: Dispatch<SetStateAction<string>>;
   /** 放回输入框编辑时随行回填图片附件(composer 待发态,Chat 持有) */
   readonly setImages: Dispatch<SetStateAction<string[]>>;
-  /** 当前会话用户条文本集(防竞态):立即/插入后该条转圈直至文本命中正文 */
-  readonly entryTexts: ReadonlySet<string>;
+  /** 在途条（useQueue 持有——SteerQueue 卸载不丢） */
+  readonly inflight: ReadonlyMap<number, QueueInflightEntry>;
+  readonly markInflight: (seq: number, kind: QueueInflightKind, text: string) => void;
   /** 输入框占用(「输入框存在内容时点编辑→底部 toast 提示,不可编辑」):
    *  真=文本非空白或携图——「放回输入框编辑」改弹 toast 不回填(回填即静默顶掉用户已键内容) */
   readonly editBlocked?: boolean;
 }
 
 export function SteerQueue(props: SteerQueueProps): JSX.Element {
-  const { queued, queueFolded, queuePaused, onResumeQueue, setQueueFolded, setQueued, conn, sessionId, refreshQueued, pauseAndSend, setInput, setImages, entryTexts, editBlocked = false } = props;
+  const { queued, queueFolded, queuePaused, onResumeQueue, setQueueFolded, setQueued, conn, sessionId, refreshQueued, pauseAndSend, setInput, setImages, inflight, markInflight, editBlocked = false } = props;
   /** 编辑拦截 toast:3s 自隐(use-auto-toast 单点),sx-toast 底部居中形态 */
   const { toast: editToast, showToast: showEditToast } = useAutoToast<string>();
-  /** 在途条(立即/插入已点、气泡未落):seq → {kind, text} 文本锚载荷;任一在途=全部行动作锁定
-   *  (防连点竞态)。文本锚双职责:实际行转圈要求载荷文本与行文本同源(seq 重排 recycled 行
-   *  不再错锁);ghost 行(立即经 cancelSteer 帧摘除后)自带文本渲染,转圈钉到气泡落出 */
-  const [inflight, setInflight] = useState<ReadonlyMap<number, { kind: 'now' | 'insert'; text: string }>>(() => new Map());
-  // 收口:文本命中正文(用户气泡落出)即撤转圈(立即/插入同款);插入另「队列文本面已无此条」
-  // 即撤(帧摘除=已被收编消费)。立即的帧摘除**不**清转圈——ghost 行持续到气泡落出(
-  // 「loading 直到气泡显示出来」)。暂停横幅在场(「插入转圈过程中
-  // 点暂停,也要暂停发送重回队列,避免死锁」, 立即同裁)=在途一律解除转圈(送出侧
-  // use-queue 提交闸同步重回队列,行归队恢复四动作)
-  useEffect(() => {
-    if (queuePaused === true) {
-      setInflight((prev) => (prev.size === 0 ? prev : new Map()));
-      return;
-    }
-    setInflight((prev) => {
-      if (prev.size === 0) return prev;
-      const queuedTexts = new Set(queued.map((x) => x.text));
-      const next = new Map<number, { kind: 'now' | 'insert'; text: string }>();
-      for (const [seq, p] of prev) {
-        if (entryTexts.has(p.text.trim())) continue; // 气泡已落出
-        if (p.kind === 'insert' && !queuedTexts.has(p.text)) continue; // 插入:队列面已无此条=已被收编
-        next.set(seq, p); // 立即:帧摘除不清,ghost 行承载到气泡落出
-      }
-      return next.size === prev.size ? prev : next;
-    });
-  }, [queued, entryTexts, queuePaused]);
-  const markInflight = (seq: number, kind: 'now' | 'insert', text: string): void =>
-    setInflight((s) => (s.has(seq) ? s : new Map(s).set(seq, { kind, text })));
   const locked = inflight.size > 0;
   //  「拖动排序要顺滑」:拖动让位(共享 use-drag-sort)——行拖过时其余行按
   // 真实落点平滑滑开,松手清位移像素恒等零跳变;drop 仍走既有本地重排+conn.moveSteer 链
@@ -104,19 +79,22 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
           {editToast !== null && (
             <div className="sx-toast" role="status">{editToast}</div>
           )}
-          {/* G14.87 折叠摘要行:嵌条头部(欢迎页 options-bar 同形),折叠只留此行不推高 dock */}
-          <button
-            type="button"
-            className="steer-fold"
-            aria-expanded={!queueFolded}
-            onClick={() => setQueueFolded((v) => !v)}
-          >
-            <span>
-              {t('Queued', '排队')} · {queued.length}
-            </span>
-            <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className={queueFolded ? 'steer-fold-chev up' : 'steer-fold-chev'} />
-          </button>
-          {!queueFolded && (
+          {/* G14.87 折叠摘要行:嵌条头部(欢迎页 options-bar 同形),折叠只留此行不推高 dock；
+              队列清空只剩立即 ghost 转圈时隐藏 0 计数头与折叠态，ghost loading 恒可见 */}
+          {queued.length > 0 && (
+            <button
+              type="button"
+              className="steer-fold"
+              aria-expanded={!queueFolded}
+              onClick={() => setQueueFolded((v) => !v)}
+            >
+              <span>
+                {t('Queued', '排队')} · {queued.length}
+              </span>
+              <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className={queueFolded ? 'steer-fold-chev up' : 'steer-fold-chev'} />
+            </button>
+          )}
+          {(!queueFolded || queued.length === 0) && (
         <div
           className="steer-list"
           ref={listRef}

@@ -22,7 +22,7 @@ describe('useQueue 暂停/恢复时序(2026-12-17 用户实测)', () => {
       sessionSubmit: vi.fn(async () => ({})),
     } as unknown as Connection;
     const setChat = vi.fn() as unknown as React.Dispatch<React.SetStateAction<ChatState>>;
-    const { result } = renderHook(() => useQueue(conn, 's1', undefined, () => undefined, (text) => text, setChat));
+    const { result } = renderHook(() => useQueue(conn, 's1', undefined, () => undefined, (text) => text, setChat, new Set<string>()));
     act(() => { result.current.setQueuePaused(true); });
     expect(result.current.queuePaused).toBe(true);
     act(() => { result.current.resumeQueue(); });
@@ -54,7 +54,7 @@ describe('useQueue pauseAndSend 暂停竞窗闸(D140)', () => {
 
   it('等待 idle 期暂停翻转 → 不 submit、原条 sessionSteer 回队 + 快照重拉(提交闸)', async () => {
     const conn = makeConn(); // 快照恒 running——无闸则轮满 40×250ms 后照旧 submit
-    const { result } = renderHook(() => useQueue(conn, 's1', undefined, () => undefined, (t) => t, noopDispatch));
+    const { result } = renderHook(() => useQueue(conn, 's1', undefined, () => undefined, (t) => t, noopDispatch, new Set<string>()));
     const p = act(async () => {
       await result.current.pauseAndSend({ seq: 7, text: '排队的一条' });
     });
@@ -73,7 +73,7 @@ describe('useQueue pauseAndSend 暂停竞窗闸(D140)', () => {
     const conn = makeConn({
       sessionSnapshot: vi.fn(async () => ({ messages: [], status: 'idle', board: { tasks: [] }, delegations: [], team: [], pending: [], lastSeq: 0, queued: [] })),
     });
-    const { result } = renderHook(() => useQueue(conn, 's1', undefined, () => undefined, (t) => ` Expanded:${t}`, setChat as never));
+    const { result } = renderHook(() => useQueue(conn, 's1', undefined, () => undefined, (t) => ` Expanded:${t}`, setChat as never, new Set<string>()));
     await act(async () => {
       await result.current.pauseAndSend({ seq: 1, text: '直送的一条' });
     });
@@ -85,10 +85,60 @@ describe('useQueue pauseAndSend 暂停竞窗闸(D140)', () => {
       sessionSubmit: vi.fn(async () => ({ compacting: true })),
     });
     const setChat2 = vi.fn();
-    const { result: r2 } = renderHook(() => useQueue(conn2, 's1', undefined, () => undefined, (t) => t, setChat2 as never));
+    const { result: r2 } = renderHook(() => useQueue(conn2, 's1', undefined, () => undefined, (t) => t, setChat2 as never, new Set<string>()));
     await act(async () => {
       await r2.current.pauseAndSend({ seq: 2, text: '压缩通道' });
     });
     expect(setChat2).not.toHaveBeenCalled(); // compacting=true 零回显:气泡不抢在压缩提示前面,daemon 压缩完成广播 user 帧落
+  });
+});
+
+/** 在途 loading 状态上提会话态（2026-12-16 立即转圈契约）：队列清空时 SteerQueue 卸载，
+ *  状态若留在组件内会丢 loading；此处钉 useQueue 持有层的保留/收口规则。 */
+describe('useQueue inflight 在途条收口', () => {
+  const conn = {
+    sessionSnapshot: vi.fn(async () => ({ queued: [], status: 'idle' })),
+    cancelSteer: vi.fn(async () => undefined),
+    sessionInterrupt: vi.fn(async () => undefined),
+    sessionSteer: vi.fn(async () => undefined),
+    sessionSubmit: vi.fn(async () => ({})),
+    queuePause: vi.fn(async () => undefined),
+    queueResume: vi.fn(async () => undefined),
+  } as unknown as Connection;
+  const noopDispatch = vi.fn() as unknown as React.Dispatch<React.SetStateAction<ChatState>>;
+
+  it('立即条:队列帧清空后在途保留(ghost loading 不因 SteerQueue 卸载丢失),气泡落出(entryTexts 命中)才撤', () => {
+    const { result, rerender } = renderHook(
+      ({ entryTexts }: { entryTexts: ReadonlySet<string> }) =>
+        useQueue(conn, 's1', undefined, () => undefined, (t) => t, noopDispatch, entryTexts),
+      { initialProps: { entryTexts: new Set<string>() as ReadonlySet<string> } },
+    );
+    act(() => {
+      result.current.setQueued([{ seq: 0, text: '排队的一条' }]);
+      result.current.markInflight(0, 'now', '排队的一条');
+    });
+    expect(result.current.inflight.get(0)).toEqual({ kind: 'now', text: '排队的一条' });
+    act(() => { result.current.setQueued([]); });
+    expect(result.current.inflight.get(0)).toEqual({ kind: 'now', text: '排队的一条' }); // ghost 承载
+    rerender({ entryTexts: new Set(['排队的一条']) });
+    expect(result.current.inflight.size).toBe(0); // 气泡落出撤转圈
+  });
+
+  it('插入条随队列帧摘除即撤;暂停态清空全部在途(避免死锁)', () => {
+    const { result } = renderHook(() =>
+      useQueue(conn, 's1', undefined, () => undefined, (t) => t, noopDispatch, new Set<string>()),
+    );
+    act(() => {
+      result.current.setQueued([{ seq: 0, text: '插入条' }]);
+      result.current.markInflight(0, 'insert', '插入条');
+    });
+    expect(result.current.inflight.size).toBe(1);
+    act(() => { result.current.setQueued([]); });
+    expect(result.current.inflight.size).toBe(0); // 帧摘除=已收编消费
+
+    act(() => { result.current.markInflight(1, 'now', '立即条'); });
+    expect(result.current.inflight.size).toBe(1);
+    act(() => { result.current.setQueuePaused(true); });
+    expect(result.current.inflight.size).toBe(0); // 暂停态统一解除
   });
 });

@@ -235,9 +235,12 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     },
     [resolveFileRef, filesVer],
   );
+  /** 队列防竞态面:当前会话用户条文本集(trim)——useQueue 在途 loading 收口（气泡落出即撤）
+   *  与 SteerQueue 复用;4B-1 冻结化(useEntryTexts):流式内容帧零重算零换新 */
+  const entryTexts = useEntryTexts({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen });
   /** 队列面 hook(D32 批B):排队 chips 状态/折叠/refreshQueued/pauseAndSend——会话流可见化与 @ 展开
    *  依赖注入（resolveFileRef 此处已完成声明）；行为零变化（Chat.pause-send.test 为锚） */
-  const { queued, setQueued, queueFolded, setQueueFolded, queuePaused, setQueuePaused, pauseQueue, resumeQueue, refreshQueued, pauseAndSend } = useQueue(
+  const { queued, setQueued, queueFolded, setQueueFolded, queuePaused, setQueuePaused, pauseQueue, resumeQueue, refreshQueued, pauseAndSend, inflight, markInflight } = useQueue(
     conn,
     sessionId,
     root,
@@ -245,6 +248,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     // 排队(steer)路径同口径:ref token 先展开全量再走 @ 文件展开
     (text, r, resolve) => expandEntityRefs(expandRefContents(expandFileRefs(text, r, resolve), refContentsRef.current), entityRefsRef.current),
     setChat,
+    entryTexts,
   );
   const { cmdData: rawCmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady } = useCommandPalette(conn, root);
   // /fork 不入 Sunx 命令清单(「顺带关闭 fork 入口」:分叉出平行实例与
@@ -395,9 +399,6 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       }
     }
   }, [chat.entries, onOpenWeb]);
-  /** 队列防竞态面:当前会话用户条文本集(trim)——SteerQueue 立即/插入转圈直至
-   *  文本命中正文;4B-1 冻结化(useEntryTexts):流式内容帧零重算零换新 */
-  const entryTexts = useEntryTexts({ entries: chat.entries, structureVersion: chat.structureVersion, seedGen: chat.seedGen });
   // Win 完成通知卡(完成沿+窗口失焦才弹,点击聚焦窗口)收口 use-chat-notify(D62 批I)
   useChatNotify({ running, displayTitle });
   /** G14.63 运行状态行「本轮」口径:末个流式 run 的基线差值(会话累计−轮起点);无基线回退累计 */
@@ -915,7 +916,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         setQueueFolded={setQueueFolded}
         refreshQueued={refreshQueued}
         pauseAndSend={pauseAndSend}
-        entryTexts={entryTexts}
+        inflight={inflight}
+        markInflight={markInflight}
         atBottom={atBottom}
         chatScrollRef={chatScrollRef}
         askCards={askCards}

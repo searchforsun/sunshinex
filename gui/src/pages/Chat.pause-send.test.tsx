@@ -49,6 +49,8 @@ function mountWithQueue(
     sessionSubmit,
     sessionInterrupt,
     cancelSteer,
+    queuePause: vi.fn(() => Promise.resolve()),
+    queueResume: vi.fn(() => Promise.resolve()),
     whenOpen: vi.fn(async () => true), // 465e0c88 接力 whenOpen 门:FakeConn 最小桩(缺口归其线,共补)
     state: () => 'open', // 接力门判据 conn.state()==='open' 同批缺口
     sessionSteer: vi.fn(() => Promise.resolve()),
@@ -103,6 +105,28 @@ describe('D30 pauseAndSend 吞错收口（判别用例）', () => {
     // 真正停止+提交完成:气泡落位,转圈随 entryTexts 命中即撤
     await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
     await waitFor(() => expect(document.querySelector('.steer-row .run-spinner')).toBeNull());
+  });
+
+  it('立即单条队列：cancelSteer 队列帧清空后仍显示 ghost 转圈（SteerQueue 不卸载丢 loading）', async () => {
+    let releaseInterrupt: () => void = () => undefined;
+    mountWithQueue(() => Promise.resolve(), {
+      interruptImpl: () =>
+        new Promise<void>((res) => {
+          releaseInterrupt = res;
+        }),
+    });
+    await waitFor(() => expect(screen.getByText('排队的一条')).toBeTruthy());
+    fireEvent.click(screen.getByText('Now'));
+    // daemon 队列帧到达（cancelSteer 摘除唯一一条 → queued=[]）;中断仍在途
+    act(() => sinkRef.current!.on({ type: 'queue', payload: { items: [] }, ts: Date.now() } as never, 5));
+    await new Promise((r) => setTimeout(r, 40));
+    expect(screen.getByText('排队的一条')).toBeTruthy(); // ghost 行仍在
+    expect(screen.queryByText('Now')).toBeNull(); // 队列面已空（ghost 无四动作）
+    expect(document.querySelector('.run-spinner')).not.toBeNull(); // loading 不随队列清空/组件卸载丢失
+    expect(document.querySelector('.entry-user')).toBeNull(); // 尚未提交,无气泡
+    releaseInterrupt();
+    await waitFor(() => expect(document.querySelector('.entry-user')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.run-spinner')).toBeNull());
   });
 
   it('转圈期点停止:消息重回队列(sessionSteer),零提交零气泡(假发送防线)', async () => {

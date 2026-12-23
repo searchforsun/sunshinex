@@ -7,6 +7,7 @@ import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
 import { CommandPalette } from '../../CommandPalette';
 import type { CmdItem } from '../../CommandPalette';
 import { SteerQueue } from './SteerQueue';
+import type { QueueInflightEntry, QueueInflightKind } from './use-queue';
 import { AskDock } from './AskDock';
 import { ApprovalCard } from './PendingCards';
 import type { AskPick } from './PendingCards';
@@ -58,7 +59,9 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   setQueueFolded: Dispatch<SetStateAction<boolean>>;
   refreshQueued: () => void;
   pauseAndSend: (q: QueuedRow) => Promise<void>;
-  entryTexts: ReadonlySet<string>;
+  /** 立即/插入在途条（useQueue 持有）：队列清空后仍以 ghost 行显示 loading */
+  inflight: ReadonlyMap<number, QueueInflightEntry>;
+  markInflight: (seq: number, kind: QueueInflightKind, text: string) => void;
   atBottom: boolean;
   chatScrollRef: RefObject<HTMLElement | null>;
   askCards: Array<Extract<import('./use-session-events').PendingCard, { kind: 'ask' }>>;
@@ -152,7 +155,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
 }): JSX.Element {
   const {
     dockRef, conn, sessionId, root, sideChat, connState, queued, setQueued, queueFolded, setQueueFolded,
-    queuePaused, onResumeQueue, refreshQueued, pauseAndSend, entryTexts, atBottom, chatScrollRef, askCards, approvalCards, planCards,
+    queuePaused, onResumeQueue, refreshQueued, pauseAndSend, inflight, markInflight, atBottom, chatScrollRef, askCards, approvalCards, planCards,
     askPicks, setAskPicks, sendAsk, sendApproval, sendPlanApproval, onOpenAgent, onOpenFile, sessMode, sunxName, emptyChat,
     setSessMode, sessEffort, setSessEffort, refContentsRef, pendingImages, setPendingImages, setLightboxSrc,
     addImageFiles, imgHint, modelSupportsImages, input, setInput, inputRef, running, seeding, opening = false, composerKeys,
@@ -178,11 +181,15 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
             : emptyChat
               ? t('Describe the goal to begin', '描述目标即可开始')
               : t('Continue or ask for details', '继续交代或追问细节');
+  // 队列清空但「立即」仍在途(ghost 转圈期):保持 SteerQueue 挂载，loading 不因卸载丢失
+  const hasNowGhost = [...inflight.values()].some(
+    (p) => p.kind === 'now' && !queued.some((q) => q.text === p.text),
+  );
   return (
     <div className="chat-dock" ref={dockRef} style={dockLift > 0 ? { bottom: dockLift + 10 } : undefined}>
       <div className="chat-dock-fade" aria-hidden="true" />
       {/* G14.88 审批挂起时队列条隐藏(dock 整体让位确认框),确认/拒绝后恢复 */}
-      {queued.length > 0 && approvalCards.length === 0 && planCards.length === 0 && (
+      {(queued.length > 0 || hasNowGhost) && approvalCards.length === 0 && planCards.length === 0 && (
         <SteerQueue
           queued={queued}
           queueFolded={queueFolded}
@@ -196,7 +203,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
           pauseAndSend={pauseAndSend}
           setInput={setInput}
           setImages={setPendingImages}
-          entryTexts={entryTexts}
+          inflight={inflight}
+          markInflight={markInflight}
           editBlocked={input.trim() !== '' || pendingImages.length > 0}
         />
       )}
