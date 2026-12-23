@@ -251,16 +251,16 @@ export function effectiveKeyRow(
   selfFilled: ReadonlySet<string>,
   projectSlots: ReadonlySet<string>,
   globalSlots: ReadonlySet<string>,
+  env: NodeJS.ProcessEnv = process.env,
 ): { key: string; value: string | null; source: 'env' | 'project' | 'global' | 'default'; envOverride: boolean } {
-  const envValue = process.env[slot];
-  if (envValue !== undefined) {
-    if (!selfFilled.has(slot)) return { key, value: envValue, source: 'env', envOverride: true };
-    if (projectSlots.has(slot)) return { key, value: envValue, source: 'project', envOverride: false };
-    if (globalSlots.has(slot)) return { key, value: envValue, source: 'global', envOverride: false };
-    return { key, value: envValue, source: 'env', envOverride: false };
+  // 显式导出环境变量（非装载链自填）恒最优先；其余按所选根的有效 env 归因（项目文件 > 全局文件 > 缺省）
+  if (process.env[slot] !== undefined && !selfFilled.has(slot)) {
+    return { key, value: process.env[slot] ?? null, source: 'env', envOverride: true };
   }
-  if (projectSlots.has(slot)) return { key, value: null, source: 'project', envOverride: false };
-  if (globalSlots.has(slot)) return { key, value: null, source: 'global', envOverride: false };
+  const value = env[slot];
+  if (projectSlots.has(slot)) return { key, value: value ?? null, source: 'project', envOverride: false };
+  if (globalSlots.has(slot)) return { key, value: value ?? null, source: 'global', envOverride: false };
+  if (value !== undefined) return { key, value, source: 'env', envOverride: false };
   return { key, value: null, source: 'default', envOverride: false };
 }
 

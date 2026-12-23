@@ -4,6 +4,7 @@ import * as path from 'path';
 import { ExecOpts, ExecResult, ToolBackend } from '../../types';
 import { Result, ok, fail } from '../../result';
 import { escapeRegExp } from '../../textmatch';
+import { currentSettingsEnv } from '../../config/settings';
 import { usable } from './landlock';
 import { seatbeltUsable } from './seatbelt';
 
@@ -513,7 +514,7 @@ export function sshProxyHelper(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
  * 依赖单向 sandbox→landlock+seatbelt，零环。
  */
 export async function resolveIsolation(): Promise<'landlock' | 'seatbelt' | 'container' | 'host'> {
-  const override = process.env.SUNSHINEX_ISOLATION;
+  const override = currentSettingsEnv().SUNSHINEX_ISOLATION;
   if (override === 'landlock' || override === 'seatbelt' || override === 'container' || override === 'host') return override;
   if (await usable()) return 'landlock';
   if (await seatbeltUsable()) return 'seatbelt';

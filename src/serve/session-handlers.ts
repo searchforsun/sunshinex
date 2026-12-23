@@ -428,7 +428,7 @@ export function handleSessionContext(io: SessionHandlerIo, res: http.ServerRespo
     memory: parts.memory,
     compacted: ctx.compactedView(),
     chain: ctx.chainView(),
-    window: resolveRunWindow(session.runtime.harness.model),
+    window: resolveRunWindow(session.runtime.harness.model, session.runtime.settingsEnv),
     chainFrom: ctx.chainFromView(),
   });
   io.send(res, 200, b);

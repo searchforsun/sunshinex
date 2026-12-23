@@ -297,7 +297,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
    *  下发(pane 工具栏 ScopeSelect 上抛,状态回写本壳)。
    *  目标选择器:五资源 pane 换发内容改 root=targetRoot + scope(按 targetRoot
    *  推导)+ scopeOptions(注册项目清单)+ onScopeChange(targetRoot 字符串)——pane 读写逻辑
-   *  零改动;四 SettingsForm 简单页与高级页维持快照 root(非资源页,不随下拉;权限页
+   *  零改动;通用/路径与执行环境简单页与高级页维持快照 root(非资源页不随下拉;上下文与限额/记忆两页入项目选择器;权限页
    *  同日入目标选择器形态,见壳头注) */
   const renderPane = (): JSX.Element => {
     // 哨兵在途(2026-12-18 用户报障「每次进入提示词页都报 root must be an absolute workspace
@@ -309,7 +309,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
     const formDef = SETTINGS_PANES.find((p) => p.id === activePane);
     if (formDef !== undefined)
       return (
-        <SettingsForm key={formDef.id} conn={conn} root={snapshotRoot} pane={formDef} scope={scope} refreshTick={refreshTick.settings} onLanguageChanged={() => setLangTick((v) => v + 1)} />
+        <SettingsForm key={formDef.id} conn={conn} root={formDef.scopeSelect === true ? targetRoot : snapshotRoot} pane={formDef} scope={scope} scopeConn={formDef.scopeSelect === true ? conn : undefined} onScopeChange={formDef.scopeSelect === true ? onTargetChange : undefined} refreshTick={refreshTick.settings} onLanguageChanged={() => setLangTick((v) => v + 1)} />
       );
     switch (activePane) {
       case 'providers':

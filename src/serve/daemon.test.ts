@@ -1010,7 +1010,7 @@ describe('G8c T2 /settings 端点', () => {
       const rb = await fetch(`${base}/settings?root=${encodeURIComponent(projB)}`, { headers: AUTH });
       assert.equal(rb.status, 200);
       const rowb = ((await rb.json()) as SettingsBody).keys.find((k) => k.key === 'maxTokens')!;
-      assert.deepEqual(rowb, { key: 'maxTokens', value: null, source: 'project', envOverride: false }, '槽缺+文件有值→project/null(仅项目视图,不反写 env)');
+      assert.deepEqual(rowb, { key: 'maxTokens', value: '12345', source: 'project', envOverride: false }, '项目文件有值→按所选根解析直接进有效面(项目级语义键生效)');
     });
   });
 

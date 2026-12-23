@@ -4,6 +4,8 @@
  * 配置错误显式暴露，不静默吞。环境变量运行期不变，消费点 run/assemble 内解析一次
  * （对齐 CONTEXT_WINDOW / STRUCTURED_OUTPUT 先例）。
  */
+import { currentSettingsEnv } from './settings';
+
 function positiveIntOrUndefined(env: NodeJS.ProcessEnv, key: string): number | undefined {
   const raw = env[key];
   if (raw === undefined || raw.trim() === '') return undefined;
@@ -15,17 +17,17 @@ function positiveIntOrUndefined(env: NodeJS.ProcessEnv, key: string): number | u
 }
 
 /** Reactor 单 run 步数上限（缺省 400，见 src/harness/reactor.ts） */
-export function reactorMaxStepsEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function reactorMaxStepsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_STEPS');
 }
 
 /** Loop 修正环节点执行步上限（缺省 200，见 src/loop/templates.ts） */
-export function loopIterationsEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function loopIterationsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_LOOP_ITERATIONS');
 }
 
 /** Graph 全链路节点步累计上限（缺省 1000，见 src/graph/templates.ts） */
-export function graphNodesEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function graphNodesEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_GRAPH_NODES');
 }
 
@@ -44,7 +46,7 @@ export function compactionReserveFromThreshold(threshold: number): number {
   return (100 - threshold) / 100;
 }
 
-export function compactionThreshold(env: NodeJS.ProcessEnv = process.env): number {
+export function compactionThreshold(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   const raw = env.SUNSHINEX_COMPACTION_THRESHOLD;
   if (raw === undefined || raw.trim() === '') return COMPACTION_THRESHOLD_DEFAULT;
   const n = Number(raw);
@@ -60,43 +62,43 @@ export function compactionThreshold(env: NodeJS.ProcessEnv = process.env): numbe
 export const CONTEXT_WINDOW_DEFAULT = 200_000;
 
 /** 上下文窗口 tokens（缺省 200k，见 src/harness/reactor.ts：状态栏「上下文占用」分母与压缩占比共用基准） */
-export function contextWindowEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function contextWindowEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   return positiveIntOrUndefined(env, 'SUNSHINEX_CONTEXT_WINDOW');
 }
 
 /** 上下文窗口解析定值（env 覆盖 > 缺省 200k）：Reactor 预算与 /context 观测面同源取值，防两处 `?? 200_000` 漂移 */
-export function contextWindowTokens(env: NodeJS.ProcessEnv = process.env): number {
+export function contextWindowTokens(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   return contextWindowEnv(env) ?? CONTEXT_WINDOW_DEFAULT;
 }
 
 /** run 级窗口解析（当前模型窗口 > env > 缺省 200k）：适配器自带 contextWindow（/model 多源每模型配置，
  *  ModelAdapter 可选成员）优先——预算与观测分母随当前生效模型走；结构化参数避免 config→model 反向依赖。
  *  非法值（≤0/非有限数）视同未配置回退链（providers 解析面已告警拦截，此处只做防御） */
-export function resolveRunWindow(adapter?: { contextWindow?: number }): number {
+export function resolveRunWindow(adapter?: { contextWindow?: number }, env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   const w = adapter?.contextWindow;
-  return typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : contextWindowTokens();
+  return typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : contextWindowTokens(env);
 }
 
 /** 主链单 run token 硬上限（缺省不设——护栏只靠步数/墙钟，预算是兜底不是限制；见 src/loop/nodes.ts agentNode） */
-export function mainTokenCapEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function mainTokenCapEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_TOKENS');
 }
 
 /** 子智能体 token 硬上限（缺省不设，与父级剩余解耦——spawn/graph 两通道同口径；见 src/harness/reactor.ts spawn 预算源） */
-export function subagentTokenCapEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function subagentTokenCapEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   return positiveIntOrUndefined(env, 'SUNSHINEX_SUBAGENT_TOKEN_CAP');
 }
 
 /** team 预算帽（spec §5.6，缺省不设）：任务板整队 tokens 累计上限，超帽后 drain/claim 双前置拦截——
  *  任务留 pending 不失败；口径同 subagentTokenCapEnv（未设/空=undefined，非正整数 fail-fast 带槽名），
  *  消费点为 harness 装配处的 TaskBoard 注入（src/harness/index.ts） */
-export function teamTokenCapEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function teamTokenCapEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   return positiveIntOrUndefined(env, 'SUNSHINEX_TEAM_TOKEN_CAP');
 }
 
 /** teammate 数量帽（「4 太少」提额）：SUNSHINEX_MAX_TEAMMATES 正整数生效，
  *  未设/空 = 缺省 8（DEFAULT_MAX_TEAMMATES），非正整数 fail-fast 带槽名；消费点 TeamRegistry 构造缺省 */
-export function maxTeammatesEnv(env: NodeJS.ProcessEnv = process.env): number {
+export function maxTeammatesEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_TEAMMATES') ?? 8;
 }
 
@@ -105,7 +107,7 @@ export function maxTeammatesEnv(env: NodeJS.ProcessEnv = process.env): number {
  * 未设/空串/非正整数静默忽略回适配器内建 600s。**刻意不并入本文件 positiveIntOrUndefined 的
  * fail-fast 口径**（批F 裁决：装配根不打断启动，与 runtime.ts resolveEffortConfig 对非法 env 同宽；
  * 消费点为 runtime.buildModel/buildTierRouterFromChoices 与 model/catalog（/model 切换路径），装配期解析一次） */
-export function modelTimeoutMsEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function modelTimeoutMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   const raw = env.SUNSHINEX_MODEL_TIMEOUT_MS;
   if (raw === undefined || raw.trim() === '') return undefined;
   const n = Number(raw);
@@ -116,7 +118,7 @@ export function modelTimeoutMsEnv(env: NodeJS.ProcessEnv = process.env): number 
  * 未设/空/非法 = 0（**缺省关**——形态待长任务 A/B 小实验验证后再定缺省,HARNESS-BACKLOG O4）。
  * 刻意软旋钮口径（同 modelTimeoutMsEnv,不 fail-fast）：纯观测/提示增强,误配不应炸装配。
  * 消费点 reactor 步边界（每步解析一次,env 运行期不变先例同款） */
-export function reciteEveryEnv(env: NodeJS.ProcessEnv = process.env): number {
+export function reciteEveryEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   const raw = env.SUNSHINEX_RECITE_EVERY;
   if (raw === undefined || raw.trim() === '') return 0;
   const n = Number(raw);
@@ -127,7 +129,7 @@ export function reciteEveryEnv(env: NodeJS.ProcessEnv = process.env): number {
  *  透传 maxChain，控制器回落 WAKE_MAX_CHAIN_DEFAULT；口径同 maxSteps 族 fail-fast）。消费点：
  *  两宿主 WakeController 构造（serve/session.ts、tui/session.ts）+ 提示词告知行
  *  （harness/prompts/shared.ts sunxLoopLine——数值随配置，装配期求值=会话级常量） */
-export function wakeMaxChainEnv(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function wakeMaxChainEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
   return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_WAKE_CHAIN');
 }
 
@@ -143,7 +145,7 @@ export const WAKE_MAX_CHAIN_DEFAULT = 10;
  *  构造缺省（src/harness/external-agents/runner.ts） */
 export const EXTERNAL_CONCURRENT_DEFAULT = 10;
 
-export function externalConcurrentEnv(env: NodeJS.ProcessEnv = process.env): number {
+export function externalConcurrentEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   const raw = env.SUNSHINEX_EXTERNAL_CONCURRENT;
   if (raw === undefined || raw.trim() === '') return EXTERNAL_CONCURRENT_DEFAULT;
   const n = Number(raw);

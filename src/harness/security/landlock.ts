@@ -6,6 +6,7 @@
  * 故经 new Function 构造不经转译的真动态 import；本地结构类型避免编译期静态依赖（optionalDependencies 缺失可编译）。
  */
 import * as fs from 'fs';
+import { currentSettingsEnv } from '../../config/settings';
 
 interface LandlockModule {
   launcherPath(): string;
@@ -64,7 +65,7 @@ export async function usable(): Promise<boolean> {
 
 /** SUNSHINEX_SANDBOX（onOff，缺省 on） */
 export function sandboxEnabled(): boolean {
-  const v = process.env.SUNSHINEX_SANDBOX;
+  const v = currentSettingsEnv().SUNSHINEX_SANDBOX;
   if (v === 'off' || v === 'false') return false;
   return true;
 }

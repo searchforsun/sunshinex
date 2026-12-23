@@ -6,6 +6,7 @@ import type { ToolDisplayMeta } from '../harness/tools';
 import { makeCreateScheduledTaskTool } from '../harness/tools/schedule-create-tool';
 import type { ScheduleCreateDefaults, ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
+import { settingsEnvForRoot, runWithSettingsEnv } from '../config/settings';
 import { LoopDeps, LoopRunResult } from '../loop/engine';
 import type { BackgroundTask } from '../harness/tasks';
 import { DEFAULT_GOAL_TEMPLATE, longTaskTemplate, resolveTemplate } from '../loop/templates';
@@ -89,6 +90,9 @@ export type { RunOutcome };
 
 export interface KernelRuntime {
   harness: Harness;
+  /** 本会话根的有效 settings env（显式 env > 项目 settings > 全局 settings）：会话级语义键
+   *  （上下文与限额 / 记忆 等）按对应项目生效；runTask/runLoop 与装配期已绑定本作用域 */
+  readonly settingsEnv?: NodeJS.ProcessEnv;
   /** 呈现表：effective face 的 displayMeta 装配快照
    *  （sunx=白名单面 / standard=主链全量）。TUI 持有运行时的消费点显式注入本表（toolCallLine 第三参 /
    *  applyTaskState 透传）——混合 kind 两次 assemble 各自返回各自表互不覆盖；进程级 setToolDisplayMeta
@@ -105,7 +109,8 @@ export interface KernelRuntime {
  *  装配单点 buildHarness（root/kb 共用面收编于该单点，新增 Harness 接缝只改那一处）；差异面
  *  （ask/model/mode/onEvent/todos/addDirs）经 opts 注入，接缝语义逐一保留 */
 export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
-  const harness = buildHarness(opts.root, {
+  const settingsEnv = settingsEnvForRoot(opts.root);
+  const harness = runWithSettingsEnv(settingsEnv, () => buildHarness(opts.root, {
     ...(opts.onAskUser ? { ask: opts.onAskUser } : {}),
     ...(opts.plan ? { plan: opts.plan } : {}),
     ...(opts.schedule !== undefined ? { schedule: opts.schedule } : {}),
@@ -131,7 +136,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     ...(opts.backend !== undefined ? { backend: opts.backend } : {}),
     ...(opts.resolveSubagentModel !== undefined ? { resolveSubagentModel: opts.resolveSubagentModel } : {}),
     ...(opts.promote !== undefined ? { promote: opts.promote } : {}),
-  });
+  }));
   // 定时任务创建工具：接缝在场即注册（标准会话全量面/太阳面白名单各自生效），
   // 先于 face 派生——sunx 白名单面按 derive 快照取交集，晚注册不会进白名单面
   if (opts.scheduleCreate !== undefined) {
@@ -199,8 +204,11 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
 
   return {
     harness,
+    settingsEnv,
     toolDisplay,
-    runTask: async (goal, o) => {
+    // 会话 run 作用域绑定：整轮（模板/Reactor/工具/子智能体/记忆管线）在 settingsEnv 内执行——
+    // 上下文与限额 / 记忆 等语义键按本会话对应项目生效（并发会话各自作用域互不串槽）
+    runTask: (goal, o) => runWithSettingsEnv(settingsEnv, async () => {
       // 档位（run 级常量）：/model-tier 的会话级切换以逐次覆盖下传（缺省沿用装配点 tier）；scope 线程至 LoopDeps
       const runDeps = buildRunDeps(o);
       const tpl = longTaskTemplate(runDeps, o?.maxSteps !== undefined ? { agentMaxSteps: o.maxSteps } : {});
@@ -219,11 +227,11 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
         ...(r.stopReason !== undefined ? { stopReason: r.stopReason } : {}),
         ...(r.history !== undefined && r.history.length > 0 ? { history: r.history } : {}),
       };
-    },
-    runLoop: async (goal, o) => {
+    }),
+    runLoop: (goal, o) => runWithSettingsEnv(settingsEnv, async () => {
       const runDeps = buildRunDeps(o);
       const tpl = resolveTemplate(runDeps, o?.template ?? DEFAULT_GOAL_TEMPLATE);
       return tpl.engine.run(goal);
-    },
+    }),
   };
 }

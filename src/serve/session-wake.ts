@@ -69,8 +69,9 @@ export function fireScheduledOn(rt: SessionRuntime, rec: WakeScheduleRecord, lat
     const runner = rt.runtime.harness.runner;
     const idle = rt.current === undefined;
     if (idle) {
-      const tokenCap = subagentTokenCapEnv();
-      runner.attachParent(() => ({ maxSteps: reactorMaxStepsEnv() ?? 400, ...(tokenCap !== undefined ? { tokenCap } : {}) }));
+      const sessionEnv = rt.settingsEnv;
+      const tokenCap = subagentTokenCapEnv(sessionEnv);
+      runner.attachParent(() => ({ maxSteps: reactorMaxStepsEnv(sessionEnv) ?? 400, ...(tokenCap !== undefined ? { tokenCap } : {}) }));
     }
     try {
       // 名称必传(裁定单点见 subagent LABEL_REQUIRED_MSG):到点派发同样直传 label(rec.note=schedule_task label),

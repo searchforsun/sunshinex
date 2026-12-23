@@ -3,6 +3,7 @@
  * **不读 AGENTS.md**：该文件与 CLAUDE.md 同定位——项目规范、给模型的指令，不承载键值配置。
  * 非法值装配期 fail-fast（沿用 agents/MCP 装配纪律）——不做静默兜底，配置错误必须显式暴露。
  */
+import { currentSettingsEnv } from './settings';
 interface MemoryConfig {
   /** 陈述性记忆总开关（不注入 / 不提取 / 不整理 / 写被拒，四处贯通） */
   autoMemory: boolean;
@@ -56,7 +57,7 @@ export function setMemorySessionOverride(v: boolean | undefined): void {
   sessionAutoMemoryOverride = v;
 }
 
-export function resolveMemoryConfig(env: NodeJS.ProcessEnv = process.env): MemoryConfig {
+export function resolveMemoryConfig(env: NodeJS.ProcessEnv = currentSettingsEnv()): MemoryConfig {
   return {
     autoMemory: sessionAutoMemoryOverride ?? onOff('auto_memory', env.SUNSHINEX_AUTO_MEMORY, true),
     learnedSkills: onOff('learned_skills', env.SUNSHINEX_LEARNED_SKILLS, true),

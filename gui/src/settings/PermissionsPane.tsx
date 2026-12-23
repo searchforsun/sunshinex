@@ -10,8 +10,8 @@ import type { PermissionOpInput, SettingsView } from '../connection';
 
 /**
  * G8c T9 权限面板(设置重构二轮,自 SkillsPermsPane 拆出;T25 结构化增删):
- * - conn.settings(root) 的 permissions {merged, project, global} 三列。merged 恒**只读汇总**
- *   (两级拼接去重视图态);project/global 两列的 deny/allow/additionalDirs/additionalHosts 四组各为
+ * - conn.settings(root) 的 permissions project/global 两列(2026-12-23 用户裁定撤 merged 生效视图列
+ *   ——只读汇总冗余);两列的 deny/allow/additionalDirs/additionalHosts 四组各为
  *   **chips 列表 + 输入行增删**(→ PUT /settings/permissions/op,T16 handler 两 scope 皆可写:
  *   project 带 root、global 省参;add 幂等去重/remove 缺失 409)。
  * - 顶部 ScopeSelect 目标选择器(2026-12-21 资源页同款):壳下发 targetRoot + scopeConn +
@@ -40,10 +40,10 @@ export interface PermissionsPaneConn {
   dirpicker?: DirPickerConn['dirpicker'];
 }
 
-/** 权限三列级别徽标文案(标签渲染期 t() 求值——G14.213,模块常量不冻结文案) */
-const PERM_LEVELS = ['merged', 'project', 'global'] as const;
-const permLabel = (lv: (typeof PERM_LEVELS)[number]): string =>
-  lv === 'merged' ? t('Effective view', '生效视图（只读）') : lv === 'project' ? t('Project', '项目') : t('Global', '全局');
+/** 权限两列级别徽标文案(标签渲染期 t() 求值——G14.213,模块常量不冻结文案) */
+const PERM_LEVELS = ['project', 'global'] as const;
+type PermLevel = (typeof PERM_LEVELS)[number];
+const permLabel = (lv: PermLevel): string => (lv === 'project' ? t('Project', '项目') : t('Global', '全局'));
 
 /** 列表双语标签+语义悬浮提示(渲染期 t() 求值——G14.213):tip 承载不可推导的命中效果(L52 保留面) */
 const permListLabel = (list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts'): string =>
@@ -128,7 +128,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   /** 输入行草稿(键 `${level}:${list}` → 值;成功即清该行) */
   const [draft, setDraft] = useState<Record<string, string>>({});
   /** 信任目录浏览弹窗目标级(null=关闭;onConfirm 填回该级 additionalDirs 草稿) */
-  const [dirPickFor, setDirPickFor] = useState<Exclude<(typeof PERM_LEVELS)[number], 'merged'> | null>(null);
+  const [dirPickFor, setDirPickFor] = useState<PermLevel | null>(null);
   const r = root === '' ? undefined : root;
 
   const load = useCallback((): (() => void) => {
@@ -152,11 +152,11 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   useEffect(() => load(), [load, refreshTick]); // refreshTick 变化=外部改动信号 → 重拉(config-changed 订阅消费面)
 
   /** 写面守卫:global 恒可写(handler 两 scope 皆可写);project 需项目上下文(op 必带 root) */
-  const canWrite = (level: Exclude<(typeof PERM_LEVELS)[number], 'merged'>): boolean => level === 'global' || root !== '';
+  const canWrite = (level: PermLevel): boolean => level === 'global' || root !== '';
 
   /** op 写回收口单点(saving 门 → putPermissionOp → 成功重拉/失败行内错误条;saving 复位):
    *  input 原文即请求体——project 带 root、global 省参不留空串伪参(putMcpOp 同款) */
-  const runOp = (op: PermissionOpInput['op'], level: Exclude<(typeof PERM_LEVELS)[number], 'merged'>, list: PermList, value: string): void => {
+  const runOp = (op: PermissionOpInput['op'], level: PermLevel, list: PermList, value: string): void => {
     if (saving) return;
     setSaving(true);
     setActionError('');
@@ -174,7 +174,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   };
 
   /** 输入行提交:trim 后空白不发;重值门前置已拦(Add disabled)——此处幂等兜底 */
-  const addValue = (level: Exclude<(typeof PERM_LEVELS)[number], 'merged'>, list: PermList): void => {
+  const addValue = (level: PermLevel, list: PermList): void => {
     const value = (draft[`${level}:${list}`] ?? '').trim();
     if (value === '' || perms === null || perms[level][list].includes(value)) return;
     runOp('add', level, list, value);
@@ -198,10 +198,10 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
           </p>
           <div className="sx-perms-cols">
             {PERM_LEVELS.map((level) => {
-              const editable = level !== 'merged' && canWrite(level);
+              const editable = canWrite(level);
               return (
                 <div key={level} className="sx-perm-col">
-                  <span className={`sx-perm-level sx-perm-level-${level}`} data-tip={level === 'merged' ? t('Merged result of project + global rules', '项目 + 全局合并后的生效值') : undefined}>
+                  <span className={`sx-perm-level sx-perm-level-${level}`}>
                     {permLabel(level)}
                   </span>
                   <dl className="sx-perm-rows">
@@ -218,13 +218,6 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                           <dd>
                             {values.length === 0 ? (
                               <span className="sx-perm-empty">{t('(empty)', '(空)')}</span>
-                            ) : level === 'merged' ? (
-                              // merged 只读汇总:逐值一行(deny/allow 沿既有红绿着色)
-                              values.map((x) => (
-                                <span key={x} className={`sx-perm-merged-row ${list === 'deny' ? 'sx-perm-deny' : list === 'allow' ? 'sx-perm-allow' : ''}`}>
-                                  {x}
-                                </span>
-                              ))
                             ) : (
                               <span className="sx-agent-chips sx-perm-chips">
                                 {values.map((x) => {

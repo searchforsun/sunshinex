@@ -32,6 +32,7 @@ import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../se
 import { TimerController } from '../session/timer';
 import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
 import { resolveRunWindow, wakeMaxChainEnv } from '../config/termination-config';
+import { settingsEnvForRoot } from '../config/settings';
 import { derivePlanName, parseNumberedSteps, planModeNote } from '../harness/plan-flow';
 import { resolvePromptSlot } from '../harness/prompts/registry';
 import type { PlanDecision } from '../harness/plan-flow';
@@ -312,13 +313,7 @@ export class SessionRuntime {
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
   /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象）。
    *  连续唤醒上限随配置解析（SUNSHINEX_MAX_WAKE_CHAIN——实例构造即求值，新建会话起生效） */
-  readonly wake = new WakeController({
-    busy: () => this.current !== undefined,
-    receipted: (id) => this.runtimeImpl.harness.tasks.isReceipted(id),
-    fire: (tasks) => this.submitWake(tasks),
-    maxChain: wakeMaxChainEnv(),
-    onLimit: () => this.pump({ type: 'notice', text: 'auto-wake limit reached (no user message in between)', ts: Date.now() }),
-  });
+  readonly wake: WakeController;
 
   /** 定时调度控制器（sunx P2 Task 3）：会话级单活跃调度位——到点=fireScheduled 宿主接缝
    *  （组 notice+起轮/schedule_task 先派发，同一回调内完成）；busy 排队沿 WakeController 空闲判定模式。
@@ -505,6 +500,13 @@ export class SessionRuntime {
     this.sessionCharter = opts.charter;
     this.charterCurrent = opts.charter ?? null;
     this.currentMode = opts.mode ?? 'full-access';
+    this.wake = new WakeController({
+      busy: () => this.current !== undefined,
+      receipted: (id) => this.runtimeImpl.harness.tasks.isReceipted(id),
+      fire: (tasks) => this.submitWake(tasks),
+      maxChain: wakeMaxChainEnv(settingsEnvForRoot(opts.root)),
+      onLimit: () => this.pump({ type: 'notice', text: 'auto-wake limit reached (no user message in between)', ts: Date.now() }),
+    });
     // 非缺省创建档（acceptEdits/read-only）随会话出生落盘：standard 懒建档期先入暂存,
     // 首条实质事件建档 flush 落 meta（此前 createSession opts.mode 只进内存,重启回落 full-access）
     if (opts.mode !== undefined && opts.mode !== 'full-access') this.persistSelection({ mode: opts.mode });
@@ -815,6 +817,12 @@ ${this.sessionCharter ?? ''}` }
   }
 
   /** 运行时本体外窥（T2 attach 播种/T5 扩展消费；harness 公开面只在 teardown 消费） */
+  /** 本会话根的有效 settings env（显式 env > 项目 settings > 全局 settings）——模块拆分件与
+   *  观察面消费（runTask/runLoop 内部已由 createKernelRuntime 绑定同一作用域） */
+  get settingsEnv(): NodeJS.ProcessEnv {
+    return this.runtimeImpl.settingsEnv ?? settingsEnvForRoot(this.root);
+  }
+
   get runtime(): KernelRuntime {
     return this.runtimeImpl;
   }
@@ -1393,7 +1401,7 @@ ${this.sessionCharter ?? ''}` }
             seconds: (prev.seconds ?? 0) + seconds,
             ...(u !== undefined ? { cacheTokens: (prev.cacheTokens ?? 0) + u.cache, promptTokens: (prev.promptTokens ?? 0) + u.prompt } : {}),
             ...(this.runCtxUsed !== undefined ? { ctxUsed: this.runCtxUsed } : {}),
-            ctxWindow: resolveRunWindow(model),
+            ctxWindow: resolveRunWindow(model, this.settingsEnv),
             ...(model.label !== undefined ? { model: model.label } : { model: model.provider }),
             ...(this.effort !== undefined ? { effort: this.effort } : {}),
           });

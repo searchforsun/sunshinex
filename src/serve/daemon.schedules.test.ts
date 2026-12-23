@@ -435,7 +435,7 @@ test('POST /schedules 非法 draft 400', async () => {
   });
 });
 
-test('create_scheduled_task 工具：模型自然语言创建走同一 engine；effort/mode 继承当前会话输入框', async () => {
+test('create_scheduled_task 工具：模型自然语言创建走同一 engine；mode 继承当前会话输入框、self 落点强度跟随当前会话', async () => {
   const model = new ScriptedAdapter([
     {
       toolCalls: [
@@ -471,7 +471,7 @@ test('create_scheduled_task 工具：模型自然语言创建走同一 engine；
     });
     assert.equal(sub.status, 202);
 
-    type Job = { name: string; root: string; prompt: string; effort: string; mode: string; recurrence: Record<string, unknown> };
+    type Job = { name: string; root: string; prompt: string; effort?: string; mode: string; recurrence: Record<string, unknown> };
     let jobs: Job[] = [];
     const deadline = Date.now() + 10_000;
     while (jobs.length === 0) {
@@ -484,7 +484,7 @@ test('create_scheduled_task 工具：模型自然语言创建走同一 engine；
     assert.equal(jobs[0]!.prompt, '总结昨天以来的提交并给出风险提示');
     assert.equal(jobs[0]!.root, tmp, 'root 缺省=当前会话工作区');
     assert.deepEqual(jobs[0]!.recurrence, { unit: 'day', every: 1, at: '09:00' });
-    assert.equal(jobs[0]!.effort, 'high', 'effort 缺省继承当前输入框');
+    assert.equal(jobs[0]!.effort, undefined, 'self 落点缺省跟随当前会话（强度随目标会话）');
     assert.equal(jobs[0]!.mode, 'read-only', 'mode 缺省继承当前输入框');
     // 落点缺省=当前会话（2026-12-07 用户裁定「加上指定当前会话也是必然要做的事」）：
     // project + 调用会话自身的 journal id

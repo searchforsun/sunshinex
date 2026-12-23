@@ -7,7 +7,7 @@ import type { PermissionOpInput, PermissionsBlocks, SettingsView } from '../../c
 
 /**
  * Task 25 PermissionsPane 结构化增删桩测:conn 全桩(settings/putPermissionOp 两面,不出网),
- * 用例沿 task brief——①三列渲染(merged 恒只读汇总;project/global 列 deny/allow/additionalDirs/
+ * 用例沿 task brief——①两列渲染(project/global 列 deny/allow/additionalDirs/
  * additionalHosts 四组 chips+输入行增删);②增删 op 形状(project 带 root、global 省参;add 值 trim);③去重门
  * (输入空/已存在 → Add 禁用零 op);④错误面(op 拒 → 行内 alert,saving 复位可续操作);
  * ⑤root=''(仅全局):project 列只读;⑥refreshTick 变化触发重拉。
@@ -61,11 +61,10 @@ const connOf = (
 };
 
 describe('PermissionsPane(结构化增删)', () => {
-  it('三列渲染:merged 只读汇总(纯文本,零增删件);project/global 列四组 chips+remove 钮+add 输入行', async () => {
+  it('两列渲染:project/global 列四组 chips+remove 钮+add 输入行(无 merged 生效视图列)', async () => {
     const { conn, settingsCalls } = connOf(viewOf());
     const { container } = render(<PermissionsPane conn={conn} root="/w/proj" title="Permissions" />);
     expect(await screen.findByText('Bash(rm -rf /*)')).toBeDefined(); // project deny chip
-    expect(screen.getByText('Bash(curse *)')).toBeDefined(); // merged 只读汇总
     expect(screen.getByText('Read(**)')).toBeDefined(); // global allow chip
     expect(screen.getByText('/tmp/playground')).toBeDefined(); // global additionalDirs chip
     expect(settingsCalls).toEqual(['/w/proj']);
@@ -74,7 +73,7 @@ describe('PermissionsPane(结构化增删)', () => {
       expect(screen.getByLabelText(`add ${list} (project)`)).toBeDefined();
       expect(screen.getByLabelText(`add ${list} (global)`)).toBeDefined();
     }
-    // remove 钮只在 project/global chips 上(merged 只读——零 remove 钮命中 merged 值)
+    // remove 钮只在 project/global chips 上
     const removeLabels = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label]')].map((b) => b.getAttribute('aria-label'));
     expect(removeLabels).toContain('remove deny (project) Bash(rm -rf /*)');
     expect(removeLabels).toContain('remove allow (global) Read(**)');
@@ -169,11 +168,11 @@ describe('PermissionsPane(结构化增删)', () => {
     expect(
       await screen.findByText('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.'),
     ).toBeDefined();
-    expect(screen.getByText('Effective view')).toBeDefined(); // merged 徽标改名
-    expect(screen.getAllByText('Deny').length).toBe(3); // merged/project/global 三列各一 dt
-    expect(screen.getAllByText('Allow').length).toBe(3);
-    expect(screen.getAllByText('Trusted directories').length).toBe(3);
-    expect(screen.getAllByText('Allowed hosts').length).toBe(3);
+    expect(screen.queryByText('Effective view')).toBeNull(); // merged 生效视图列已撤(2026-12-23 用户裁定)
+    expect(screen.getAllByText('Deny').length).toBe(2); // project/global 两列各一 dt
+    expect(screen.getAllByText('Allow').length).toBe(2);
+    expect(screen.getAllByText('Trusted directories').length).toBe(2);
+    expect(screen.getAllByText('Allowed hosts').length).toBe(2);
     expect(screen.queryByLabelText('Settings scope')).toBeNull();
   });
 

@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { AgentRole, ModelTier, OutputStyle, ReasoningEffort, SessionEvent, SessionKind, SubagentSpawnInput } from '../types';
 import { parseEffort } from '../config/effort';
+import { currentSettingsEnv } from '../config/settings';
 import { EXTERNAL_AGENT_DEFAULT_DEADLINE_MS } from '../config/termination-config';
 import { Result, ok, fail } from '../result';
 import { Reactor, StepRecord } from './reactor';
@@ -355,12 +356,12 @@ export class SubagentRunner {
    *  ——缺省跟随主对话 */
   private resolveChildRuntime(parent?: { model?: ModelAdapter; effort?: ReasoningEffort }, agentModel?: string, agentEffort?: string): { model: ModelAdapter; router?: ModelRouter; effort?: ReasoningEffort } {
     // 模型优先级（2026-12-19 用户裁定「预设智能体选模型」）：角色 agent.md model > SUNSHINEX_SUBAGENT_MODEL > 父跟随
-    const configuredModel = agentModel ?? (process.env.SUNSHINEX_SUBAGENT_MODEL ?? '').trim();
+    const configuredModel = agentModel ?? (currentSettingsEnv().SUNSHINEX_SUBAGENT_MODEL ?? '').trim();
     const override = configuredModel !== '' ? this.deps.resolveSubagentModel?.(configuredModel) : undefined;
     const parentModel = parent?.model ?? this.deps.model;
     const router = override === undefined ? this.deps.router : undefined;
     // 强度优先级（effort 链，2026-12-19 用户裁定）：角色 agent.md effort > SUNSHINEX_SUBAGENT_REASONING_EFFORT > 父对话显式强度 > 父模型缺省档
-    const configuredEffort = parseEffort(process.env.SUNSHINEX_SUBAGENT_REASONING_EFFORT);
+    const configuredEffort = parseEffort(currentSettingsEnv().SUNSHINEX_SUBAGENT_REASONING_EFFORT);
     const effort = parseEffort(agentEffort) ?? configuredEffort ?? parent?.effort ?? parentModel.resolveEffort?.();
     return {
       model: override ?? parentModel,

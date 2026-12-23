@@ -9,7 +9,7 @@ import type { PermissionsConfig } from '../../config/permissions';
 import { ExecOpts, ExecResult, ToolBackend } from '../../types';
 import { dataDirReal, dirReal, resolveDataDir } from '../../config/data-dir';
 import { userConfigDir } from '../../config/env';
-import { loadGlobalSettings, loadProjectSettings } from '../../config/settings';
+import { loadGlobalSettings, loadProjectSettings, currentSettingsEnv } from '../../config/settings';
 import { resolveMemoryConfig } from '../../config/memory-config';
 import { isMemoryPath, MemoryScope } from '../memory/paths';
 import { isWithin } from '../../paths';
@@ -86,7 +86,7 @@ export function maskText(text: string): string {
 /** 网络出口策略总闸 reader（隔离路线 3，装配面与链面注入闸共用单点）：opt-in 红线（复核⑦）——
  *  仅 'on' 启用，其余含缺席=关（settings.test.ts 钉子同语，读值形态以本单点为准） */
 export function networkPolicyEnabled(): boolean {
-  return process.env.SUNSHINEX_NETWORK_POLICY === 'on';
+  return currentSettingsEnv().SUNSHINEX_NETWORK_POLICY === 'on';
 }
 
 /** 统一安全链：guard 守门 → 路径边界 → 后端执行（mask 出口见 maskResult） */
@@ -200,7 +200,7 @@ export class SafetyChain {
 
   /** D1 读围栏开关（SUNSHINEX_READ_FENCE，onOff，缺省关） */
   private readFenceEnabled(): boolean {
-    const v = process.env.SUNSHINEX_READ_FENCE;
+    const v = currentSettingsEnv().SUNSHINEX_READ_FENCE;
     if (v === 'on' || v === 'true') return true;
     if (v === 'off' || v === 'false') return false;
     return false;

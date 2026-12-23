@@ -3,9 +3,9 @@ import type { SettingsKeyRow, SettingsView } from '../connection';
 import { SourceBadge } from './SourceBadge';
 import { Combo, Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
-import { EmptyState, SearchBar, Switch } from './components';
+import { EmptyState, ScopeSelect, SearchBar, Switch } from './components';
 import { ArtifactCardsRow, ChangeCardsRow, CodeFontRow, SessionInfoCardsRow, ConciseModeRow, DarkBubblesRow, DarkCodeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
-import type { SettingsScope } from './components';
+import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { parseLanguage, setGuiLanguage, t } from '../i18n';
@@ -76,6 +76,8 @@ export interface SettingsPaneDef {
   readonly groups: readonly SettingsGroupDef[];
   /** 记忆面板:true = 顶部概览行(memoryStats 只读) */
   readonly memoryOverview?: boolean;
+  /** 项目作用域面板（上下文与限额 / 记忆）:顶部目标项目选择器 + 读写锚随所选作用域 */
+  readonly scopeSelect?: boolean;
 }
 
 /** 表单引擎连接面(结构满足即收,App 传整只 Connection) */
@@ -260,6 +262,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   {
     id: 'limits',
     title: { en: 'Context & limits', zh: '上下文与限额' },
+    scopeSelect: true,
     groups: [
       { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow'), num('maxTokens'), num('compactionThreshold', { min: 10, max: 95, step: 5, placeholder: '80' })] },
       { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap'), num('teamTokenCap'), sw('agentTeams')] },
@@ -289,6 +292,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     id: 'memory',
     title: { en: 'Memory', zh: '记忆' },
     memoryOverview: true,
+    scopeSelect: true,
     groups: [
       { title: { en: 'Pipeline switches', zh: '管线开关' }, fields: [sw('autoMemory'), sw('learnedSkills')] },
       { title: { en: 'Capacity & triggers', zh: '容量与触发' }, fields: [num('learnedSkillLimit'), num('memoryIdleKickMs')] },
@@ -337,6 +341,10 @@ interface SettingsFormProps {
   /** T21 设置壳注入:作用域(顶栏 ScopeSwitcher;'global'|'project')——可选,本任务零行为变化,
    *  T22+ 起解构消费(作用域感知的行读写锚切换) */
   readonly scope?: SettingsScope;
+  /** 目标选择器连接面（scopeSelect 面板用；壳直传 Connection，结构满足 ScopeSelectConn；缺席不出选择器） */
+  readonly scopeConn?: ScopeSelectConn;
+  /** 目标选择器上抛口（状态留壳层）：上抛新目标项目 root 字符串（'' = 全局） */
+  readonly onScopeChange?: (targetRoot: string) => void;
   /** T21 config-changed 订阅 tick(settings 资源计数——外部改动信号,变化即重拉;未消费可忽略) */
   readonly refreshTick?: number;
 }
@@ -367,7 +375,7 @@ function seedPaneFromView(view: SettingsView | undefined, pane: SettingsPaneDef)
   return { rows, values, models: modelsOf(view), choices: modelChoicesOf(view) };
 }
 
-export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFormProps): JSX.Element {
+export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, onScopeChange }: SettingsFormProps): JSX.Element {
   /** Task 3:开发者模式关(普通态)不渲染来源徽标——工程细节收起 */
   const dev = useDeveloperMode();
   const initial = seedPaneFromView(swrGet<SettingsView>(conn, `settings:view:${root}`), pane);
@@ -467,7 +475,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
       if (row === undefined || row === null || row.envOverride) continue;
       if (raw === (row.value ?? '')) continue; // 未变更不写
       const v = raw === '' ? null : numeric === true ? Number(raw) : raw;
-      pending.push({ key, v, isProject: row.source === 'project' });
+      // scopeSelect 面板（上下文与限额 / 记忆）按所选目标作用域写入（项目根→项目档，''=全局档）；
+      // 其余简单页维持来源归桶（改来源文件）
+      pending.push({ key, v, isProject: pane.scopeSelect === true ? root !== '' : row.source === 'project' });
     }
     if (pending.length === 0) return;
     setSaveError('');
@@ -670,6 +680,11 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged }: SettingsFo
   return (
     <section className="sx-settings-form sx-settings-body" aria-label={`settings pane ${pane.id}`}>
       <h2>{t(pane.title.en, pane.title.zh)}</h2>
+      {pane.scopeSelect === true && scopeConn !== undefined && (
+        <div className="sx-settings-scope">
+          <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />
+        </div>
+      )}
       {/* T25 行过滤入口(四 SETTINGS_PANES 共用本引擎,一 pane 实例一过滤态):按行标签/键过滤 */}
       <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
       {pane.memoryOverview && stats !== null && (

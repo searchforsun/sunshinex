@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { userConfigDir } from './env';
 import { t, setLanguage, parseLanguage } from '../i18n';
 
@@ -615,4 +616,52 @@ export function loadSettingsChain(projectRoot: string): void {
     ));
     process.exit(1);
   }
+}
+
+
+/** 会话级 settings env 作用域（项目级语义键按会话根生效）：AsyncLocalStorage 承载当前运行的
+ *  有效 env——并发会话各自绑自己的根，互不串槽。 */
+const settingsEnvStorage = new AsyncLocalStorage<NodeJS.ProcessEnv>();
+
+/** 当前作用域有效 env：会话运行/装配作用域内=该会话根解析结果；作用域外=process.env 原样（TUI/CLI 单根零变化） */
+export function currentSettingsEnv(): NodeJS.ProcessEnv {
+  const scoped = settingsEnvStorage.getStore();
+  if (scoped === undefined) return process.env;
+  // 显式导出环境变量实时叠加（运行期注入的显式 env 生效）；装载链自填槽不叠（避免锚项目串槽）
+  const live: NodeJS.ProcessEnv = { ...process.env };
+  for (const slot of selfFilledSlots) delete live[slot];
+  return { ...scoped, ...live };
+}
+
+/** 在指定 settings env 作用域内执行（会话装配/run 边界绑定） */
+export function runWithSettingsEnv<T>(env: NodeJS.ProcessEnv, fn: () => T): T {
+  return settingsEnvStorage.run(env, fn);
+}
+
+/**
+ * 按工作区根解析有效 settings env：显式导出环境变量 > 项目 settings > 全局 settings（与装载链
+ *  loadSettingsChain 同优先级；每个会话按自己的 root 取，不再共享 daemon 锚项目的一份 env）。
+ * 先剔除本进程装载链自填槽（锚链产物），再按全局→项目序落槽（项目覆盖全局）；远端根无本地项目文件只取全局。
+ */
+export function settingsEnvForRoot(root: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const slot of selfFilledSlots) delete env[slot];
+  const explicit = new Set(Object.keys(env));
+  const files = [loadGlobalSettings()];
+  if (root !== '' && !/^[a-z][a-z0-9+.-]*:\/\//i.test(root)) files.push(loadProjectSettings(root));
+  for (const file of files) {
+    let doc: SettingsDoc | null = null;
+    try {
+      doc = parseSettingsFile(file);
+    } catch {
+      continue; // 畸形文件警告/退出归装载链入口职责，本面跳过
+    }
+    if (doc === null) continue;
+    const { slots } = flattenSettings(doc);
+    for (const [slot, value] of Object.entries(slots)) {
+      if (explicit.has(slot)) continue;
+      env[slot] = value;
+    }
+  }
+  return env;
 }
