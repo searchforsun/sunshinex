@@ -44,7 +44,7 @@ test('稳定段携带 SKILLS_INSTALL_LINE 且相邻步前缀逐字节稳定', as
     const first = requests[0].messages[0]?.content ?? '';
     assert.ok(first.includes(SKILLS_INSTALL_LINE), '首步稳定段必须逐字节包含 SKILLS_INSTALL_LINE');
     assert.ok(!SKILLS_INSTALL_LINE.match(/[\u4e00-\u9fff]/), '政策行为英文单语（提示词恒英文）');
-    assert.ok(SKILLS_INSTALL_LINE.includes('~/.sunshinex/plugins/') && SKILLS_INSTALL_LINE.includes('<plugin-id>:<skill-id>'), '插件技能安装根与插件前缀 id 告知在场');
+    assert.ok(SKILLS_INSTALL_LINE.includes('skill-installer') && SKILLS_INSTALL_LINE.includes('.sunshinex/skills') && SKILLS_INSTALL_LINE.includes('settings.json'), '安装政策指针/技能根/settings 保护在场（细节归 skill-installer 正文）');
     if (requests.length > 1) {
       const second = requests[1].messages[0]?.content ?? '';
       // 相邻步稳定段逐字节一致：首个差异点只允许出现在尾部新增段
