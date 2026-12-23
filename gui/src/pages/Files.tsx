@@ -9,7 +9,7 @@ import { monacoLangOf, useSxTheme } from '../monaco-setup';
 import { monacoCodeFontOptions } from '../font-preset';
 import { t } from '../i18n';
 import { FileIcon } from '../file-icon';
-import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, remoteAbsOf, isWinAbs } from '../ui-util';
+import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, remoteAbsOf, isWinAbs, JUMP_HIGHLIGHT_MS } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { MdImageContext } from './chat/md-render';
 import { useCopyFeedback } from '../use-copy-feedback';
@@ -156,6 +156,28 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     monoRoRef.current?.disconnect();
     monoRoRef.current = null;
   }, []);
+  /** 文件行锚高亮与跳转落点同款：3s 自熄，点击文档内容立即熄灭（不再常驻） */
+  const lineDecoRef = useRef<string[]>([]);
+  const lineHlTimerRef = useRef<number | null>(null);
+  const clearLineFocus = useCallback((): void => {
+    if (lineHlTimerRef.current !== null) {
+      window.clearTimeout(lineHlTimerRef.current);
+      lineHlTimerRef.current = null;
+    }
+    const ed = editorRef.current;
+    if (ed === null || lineDecoRef.current.length === 0) return;
+    try {
+      lineDecoRef.current = ed.deltaDecorations(lineDecoRef.current, []);
+    } catch {
+      lineDecoRef.current = []; // 编辑器已卸载/销毁：仅清本地账本
+    }
+  }, []);
+  useEffect(() => () => {
+    if (lineHlTimerRef.current !== null) {
+      window.clearTimeout(lineHlTimerRef.current);
+      lineHlTimerRef.current = null;
+    }
+  }, []);
   // 字体预设热更:Monaco 数字面只在挂载取一次,切换预设须 updateOptions(字族/字号/行高)
   useEffect(() => {
     const apply = (): void => {
@@ -298,8 +320,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   }, [load.file?.path, lineNonce, initialLine]);
 
   /** 行段锚定位(「#L123/#L123-L235 可以定位到开头一行」):内容就绪后滚到
-   *  起始行并整段高亮(lineEnd 缺省=单行);lineNonce 换号=同段重复点击也重新定位 */
-  const lineDecoRef = useRef<string[]>([]);
+   *  起始行并整段高亮(lineEnd 缺省=单行);lineNonce 换号=同段重复点击也重新定位;
+   *  高亮 3s 自熄、点击文档内容即熄（与 markJumpHighlight 同节拍） */
   const [editorTick, setEditorTick] = useState(0);
   useEffect(() => {
     if (initialLine === undefined || initialLine <= 0) return;
@@ -310,14 +332,25 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     const count = model.getLineCount();
     const start = Math.min(Math.max(1, initialLine), count);
     const end = Math.min(Math.max(start, initialLineEnd ?? start), count);
+    clearLineFocus();
     ed.revealLineInCenter(start);
     ed.setSelection({ startLineNumber: start, startColumn: 1, endLineNumber: end, endColumn: model.getLineMaxColumn(end) });
     lineDecoRef.current = ed.deltaDecorations(
       lineDecoRef.current,
       [{ range: { startLineNumber: start, startColumn: 1, endLineNumber: end, endColumn: 1 }, options: { isWholeLine: true, className: 'files-line-focus' } }],
     );
+    lineHlTimerRef.current = window.setTimeout(() => {
+      lineHlTimerRef.current = null;
+      const cur = editorRef.current;
+      if (cur === null || lineDecoRef.current.length === 0) return;
+      try {
+        lineDecoRef.current = cur.deltaDecorations(lineDecoRef.current, []);
+      } catch {
+        lineDecoRef.current = [];
+      }
+    }, JUMP_HIGHLIGHT_MS);
     // editorTick=Monaco onMount 后自增(首开时 editorRef 尚未就绪,等挂载再定位)
-  }, [initialLine, initialLineEnd, lineNonce, load.file?.path, editorTick]);
+  }, [initialLine, initialLineEnd, lineNonce, load.file?.path, editorTick, clearLineFocus]);
 
   const segments = load.file !== null ? breadcrumbSegments(load.file.path, root) : [];
   const isMd = load.file !== null && /\.md$/i.test(load.file.path);
@@ -612,6 +645,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                     ed.onDidScrollChange(refresh);
                     // G14.152 编辑器失焦即隐藏(点击外部/他标签不再常驻;悬浮条 mousedown 已保焦不受影响)
                     ed.onDidBlurEditorText(hide);
+                    // 主动点击文档内容立即熄灭行锚高亮（与点击已亮行同款，不常驻）
+                    ed.onMouseDown(() => clearLineFocus());
                   }}
                   options={{
                     readOnly: true,

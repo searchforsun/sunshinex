@@ -496,7 +496,10 @@ export function lightFirstPanelRow(type: string, deadline: number = performance.
   requestAnimationFrame(() => lightFirstPanelRow(type, deadline));
 }
 
-export function markJumpHighlight(el: Element, ms = 3000): void {
+/** 跳转落点高亮时长（ms）：行级/面板行同节拍，3 秒自熄 + 点击即熄 */
+export const JUMP_HIGHLIGHT_MS = 3000;
+
+export function markJumpHighlight(el: Element, ms = JUMP_HIGHLIGHT_MS): void {
   const scope = el.closest('.insight-tab') ?? el.ownerDocument;
   const prev = jumpLit.get(scope);
   if (prev !== undefined) {
