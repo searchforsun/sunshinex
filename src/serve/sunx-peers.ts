@@ -227,7 +227,8 @@ export function deliverSunxPeerMessage(
   opts?: {
     ensureLive?: (journalId: string) => boolean;
     /** 发送方滑动窗限流闸（daemon 注入 RateGuard 单实例）：超窗返回错误文案不投递；
-     *  缺席（测试）=不限流。群目标（房间回写）同计——刷屏同样是发送方行为 */
+     *  缺席（测试）=不限流。上限按发送者所属群的 peerRateLimitPerMinute 覆盖（缺省 5/分，0=不限流）；
+     *  群目标（房间回写）恒豁免——止损汇报面 */
     rateGuard?: RateGuard;
     /** 要求实时送达（工具 realtime=true 透传）：目标忙/有排队即强制阻断并回排队元数据；
      *  群目标（房间回写）天然即时，忽略此旗 */
@@ -256,9 +257,15 @@ export function deliverSunxPeerMessage(
     return { ok: true, name: group.name, queued: false, kind: 'group' };
   }
 
-  // 发送方限流闸（仅拦实例间互发——群主通道已在上方先行放行）：窗口超限
-  // 即拒（错误模型面可读，escapeHint 指明逃生通道=用户会话答复或群主房间，止损路径永远畅通）
-  const rateError = opts?.rateGuard?.check(from.id, 'report to the user by ending your turn with a summary, or send to the group id (owner channel, not rate limited)');
+  // 发送方限流闸（仅拦实例间互发——群主通道已在上方先行放行）：窗口上限按所属群配置覆盖
+  // （缺省 5/分，0=不限流），发送方键含群 id 隔离不同群的计数；超限即拒（错误模型面可读，
+  // escapeHint 指明逃生通道=用户会话答复或群主房间，止损路径永远畅通）
+  const rateLimit = groupById(groupId)?.peerRateLimitPerMinute;
+  const rateError = opts?.rateGuard?.check(
+    `${groupId}\u0000${from.id}`,
+    'report to the user by ending your turn with a summary, or send to the group id (owner channel, not rate limited)',
+    rateLimit !== undefined ? { maxPerWindow: rateLimit } : undefined,
+  );
   if (rateError !== undefined) return { ok: false, error: rateError };
 
   const r = deliverToTarget(sessions, from, to, text, { ...(opts ?? {}), groupId });

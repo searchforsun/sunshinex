@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import {
-  ArrowUp, Check, ChevronDown, Copy, KanbanSquare, MessagesSquare, Mic, MoreHorizontal, PanelLeft, Search, Square, Users,
+  ArrowUp, Check, ChevronDown, Copy, Eye, EyeOff, Gauge, KanbanSquare, MessagesSquare, Mic, MoreHorizontal, PanelLeft, Search, Square, Users,
 } from 'lucide-react';
 import type { SunxGroupMemberRow } from '../../connection-types';
+import { DEFAULT_PEER_RATE_LIMIT_PER_MINUTE } from '../../group-contract';
 
 /** ask 回答值形（与宿主同源：Connection.replyAsk 第二参） */
 type AskAnswer = Parameters<Connection['replyAsk']>[1];
@@ -32,7 +33,7 @@ import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 // D114 批6 拆分件（docs/TECH-DEBT-LOG.md D114；页面装配件）：群聊页四簇 JSX 组件化——
 // GroupTopbar（顶栏/⋯菜单/运行中速览/右缘钮对）、GroupAskDock（ask 单卡分页弹窗）、
 // GroupComposerPills（footLeft/footRight 权限·模型 pill 弹层簇+发送钮）、GroupDialogs
-// （改名/新建 SUNX/灯箱三对话框）。全部纯呈现（ownerCopied 唯一自管态,复制回执 1.2s 自隐）；
+// （改名/新建 SUNX/限流设置/灯箱对话框）。全部纯呈现（ownerCopied 唯一自管态,复制回执 1.2s 自隐）；
 // 态权威留宿主（menuOpen 入 popsOpen 外点收口计算,settingsPop 跨 pill+外点 effect），经 props 注入。
 
 /** 未接语音面的 setter 垫片（useVoiceInput 钩子恒跑;垫片永不触达——setInput/inputRef 未齐备即不渲染语音钮） */
@@ -40,7 +41,7 @@ const noSetValue = (() => undefined) as Dispatch<SetStateAction<string>>;
 
 /** 群页顶栏：群图标+群名，⋯ 紧贴群名右侧；Sunx 面板/查询两钮
  *  固定窗控「—」左侧（.sx-group-topbar-right fixed），不随主列宽流动。 */
-export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
+export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, onOpenRate, hideMemberInteractions, onToggleInteractions, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
   groupId: string;
   groupName: string;
   /** 改名菜单预填源（宿主 detail.group.name 直传,组件不依赖 detail 整体） */
@@ -51,6 +52,11 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
   setNewSunxOpen: (v: boolean) => void;
   setNameDraft: (v: string) => void;
   setNameOpen: (v: boolean) => void;
+  /** 打开群聊级限流设置弹窗（宿主关菜单并置开态） */
+  onOpenRate: () => void;
+  /** 成员交互消息当前是否隐藏 */
+  hideMemberInteractions: boolean;
+  onToggleInteractions: () => void;
   sunxPanelOpen: boolean;
   setSunxPanelOpen: (upd: boolean | ((v: boolean) => boolean)) => void;
   searchOpen: boolean;
@@ -100,6 +106,9 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => { setMenuOpen(false); setNameDraft(renameSeed); setNameOpen(true); }}>
               <MessagesSquare size={14} strokeWidth={1.75} /> {t('Rename group', '编辑群名')}
             </button>
+            <button type="button" role="menuitem" className="sx-menuitem" onClick={onOpenRate}>
+              <Gauge size={14} strokeWidth={1.75} /> {t('Rate limit', '限流设置')}
+            </button>
             {/* 复制群主 ID（「不要下方 toast,和项目风格一样,前缀图标原地显√」）：
                 点击复制,前缀图标 Copy→Check 原地回执 1.2s */}
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => {
@@ -128,6 +137,16 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
         </button>
       ))}
       <div className="sx-group-topbar-right">
+        <button
+          type="button"
+          className="sx-iconbtn"
+          aria-label={t('Member interactions', '成员交互消息')}
+          aria-pressed={hideMemberInteractions}
+          data-tip={hideMemberInteractions ? t('Show member interactions', '显示成员交互消息') : t('Hide member interactions', '隐藏成员交互消息')}
+          onClick={onToggleInteractions}
+        >
+          {hideMemberInteractions ? <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" /> : <Eye size={16} strokeWidth={1.75} aria-hidden="true" />}
+        </button>
         <button
           type="button"
           className="sx-iconbtn"
@@ -385,13 +404,86 @@ export function GroupMessagesEmpty({ groupName }: { groupName: string }): JSX.El
   );
 }
 
-/** 群页三对话框（改名 portal/新建 SUNX/图片灯箱）：开关态权威在宿主，条件渲染随宿主传参。 */
-export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, rename, newSunxOpen, setNewSunxOpen, conn, groupId, onClose, onOpenSession, lightbox, setLightbox }: {
+/** 群聊级限流设置弹窗：本群成员私信发送上限（条/分钟，缺省 5；0=不限流；空=恢复缺省）。
+ *  配置落群记录（peerRateLimitPerMinute），群主通道/用户回复恒豁免。 */
+function GroupRateLimitDialog({ current, onClose, onSave }: {
+  current: number | undefined;
+  onClose: () => void;
+  onSave: (value: number | null) => Promise<void>;
+}): JSX.Element {
+  const [draft, setDraft] = useState(String(current ?? DEFAULT_PEER_RATE_LIMIT_PER_MINUTE));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (): Promise<void> => {
+    if (busy) return;
+    const raw = draft.trim();
+    let value: number | null;
+    if (raw === '') {
+      value = null; // 清空=删除覆盖回缺省
+    } else {
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 0 || n > 1000) {
+        setError(t('Enter an integer between 0 and 1000', '请输入 0–1000 的整数'));
+        return;
+      }
+      value = n;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await onSave(value);
+      setBusy(false);
+    } catch (e) {
+      setBusy(false);
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return createPortal(
+    <div className="modal-overlay" onClick={() => { if (!busy) onClose(); }}>
+      <div className="modal-body rename-dialog" role="dialog" aria-label={t('Rate limit', '限流设置')} onClick={(e) => e.stopPropagation()}>
+        <div className="dirpicker-head">{t('Rate limit', '限流设置')}</div>
+        <label className="sx-sunx-field">
+          <span>{t('Member message rate limit (messages per minute)', '成员私信限流（条/分钟）')}</span>
+          <input
+            type="number"
+            min={0}
+            max={1000}
+            step={1}
+            aria-label={t('Member message rate limit', '成员私信限流')}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
+            autoFocus
+          />
+        </label>
+        <p className="mode-hint">
+          {t(
+            'Max private messages each member can send per minute in this group (all recipients combined). Default 5; 0 means unlimited; empty resets to default. The group owner channel is not limited.',
+            '本群内每个成员每分钟最多发送的私信条数（对所有收件人合计）。缺省 5，0 表示不限流，留空恢复缺省；群主通道不受限制。',
+          )}
+        </p>
+        {error !== '' && <p className="dirpicker-error" role="alert">{error}</p>}
+        <div className="dirpicker-foot">
+          <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
+          <button type="button" className="primary" disabled={busy} onClick={() => { void submit(); }}>{t('Save', '保存')}</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** 群页对话框（改名/新建 SUNX/限流设置/图片灯箱）：开关态权威在宿主，条件渲染随宿主传参。 */
+export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, rename, rateOpen, setRateOpen, rateLimit, saveRateLimit, newSunxOpen, setNewSunxOpen, conn, groupId, onClose, onOpenSession, lightbox, setLightbox }: {
   nameOpen: boolean;
   setNameOpen: (v: boolean) => void;
   nameDraft: string;
   setNameDraft: (v: string) => void;
   rename: () => Promise<void> | void;
+  rateOpen: boolean;
+  setRateOpen: (v: boolean) => void;
+  rateLimit: number | undefined;
+  saveRateLimit: (value: number | null) => Promise<void>;
   newSunxOpen: boolean;
   setNewSunxOpen: (v: boolean) => void;
   conn: Connection;
@@ -417,6 +509,14 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
           </div>
         </div>,
         document.body,
+      )}
+
+      {rateOpen && (
+        <GroupRateLimitDialog
+          current={rateLimit}
+          onClose={() => setRateOpen(false)}
+          onSave={saveRateLimit}
+        />
       )}
 
       {newSunxOpen && (

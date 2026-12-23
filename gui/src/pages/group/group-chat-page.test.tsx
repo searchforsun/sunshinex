@@ -53,6 +53,17 @@ function makeConn(): Connection {
     })),
     sunxGroupSearch: vi.fn(async () => ({ results: [] })),
     renameSunxGroup: vi.fn(async () => ({ ok: true as const, group: { id: 'grp_x', name: '研发群' } })),
+    updateSunxGroup: vi.fn(async (_id: string, patch: { peerRateLimitPerMinute?: number | null; hideMemberInteractions?: boolean }) => ({
+      ok: true as const,
+      group: {
+        id: 'grp_x',
+        name: '研发群',
+        ...(patch.peerRateLimitPerMinute !== undefined && patch.peerRateLimitPerMinute !== null
+          ? { peerRateLimitPerMinute: patch.peerRateLimitPerMinute }
+          : {}),
+        ...(patch.hideMemberInteractions !== undefined ? { hideMemberInteractions: patch.hideMemberInteractions } : {}),
+      },
+    })),
     createSunxGroup: vi.fn(async () => ({ ok: true as const, group: { id: 'grp_y', name: '新群' } })),
     setSessionGroup: vi.fn(async () => ({ ok: true as const, groupId: 'grp_x' })),
     // Sunx 面板（群隔离）：本群未归档行上卡，外群/归档行滤除
@@ -412,6 +423,55 @@ describe('GroupChatPage', () => {
     fireEvent.change(input, { target: { value: '不存在的词' } });
     await waitFor(() => expect(conn.sunxGroupSearch).toHaveBeenCalledWith('grp_x', '不存在的词', 50));
     expect(await screen.findByText('无匹配结果')).toBeDefined();
+  });
+
+  it('群聊级限流设置:⋯ 菜单打开,默认显 5,保存写群配置并关闭弹窗', async () => {
+    const conn = makeConn();
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    fireEvent.click(screen.getByRole('button', { name: 'group menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /限流设置/ }));
+    const input = screen.getByLabelText('成员私信限流') as HTMLInputElement;
+    expect(input.value).toBe('5'); // 未配置=显缺省
+    fireEvent.change(input, { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(conn.updateSunxGroup).toHaveBeenCalledWith('grp_x', { peerRateLimitPerMinute: 20 }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '限流设置' })).toBeNull());
+  });
+
+  it('隐藏成员交互消息:群配置开启时滤掉成员→成员私信镜像,群主/回群主消息保留', async () => {
+    const base = makeConn();
+    const interaction: SunxRoomMessage = {
+      id: 'm3', seq: 3, ts: 1_728_000_000_200, kind: 'peer',
+      from: { id: 'jid_a', name: 'A', kind: 'sunx' },
+      to: { id: 'jid_b', name: 'B', kind: 'sunx' },
+      text: '成员私聊镜像',
+    };
+    const group = { id: 'grp_x', name: '研发群', hideMemberInteractions: true };
+    const conn = {
+      ...base,
+      sunxGroupDetail: vi.fn(async () => ({
+        group,
+        members: [{ id: 'jid_a', name: 'A', live: true, running: false, updatedAt: 2, root: 'D:/w' }],
+        owner: { id: 'grp_x', name: '群主', kind: 'group' as const },
+      })),
+      sunxGroupMessages: vi.fn(async () => ({ group, messages: [HUMAN, PEER, interaction], cursor: 3, hasMore: false })),
+    } as unknown as Connection;
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    expect(screen.getByRole('button', { name: '成员交互消息' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('成员私聊镜像')).toBeNull(); // 成员→成员镜像被隐藏
+    expect(screen.getByText('回复正文')).toBeDefined(); // 成员回群主保留
+  });
+
+  it('顶栏眼睛钮切换隐藏成员交互消息:写群配置', async () => {
+    const conn = makeConn();
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    const toggle = screen.getByRole('button', { name: '成员交互消息' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(conn.updateSunxGroup).toHaveBeenCalledWith('grp_x', { hideMemberInteractions: true }));
   });
 
   it('模型/思考强度/权限选择按群持久(本地档):切换后写入,重挂同群恢复', async () => {

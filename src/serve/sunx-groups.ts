@@ -20,6 +20,11 @@ export interface SunxGroupRecord {
   name: string;
   createdAt: number;
   updatedAt?: number;
+  /** 群聊级成员私信限流上限（条/分钟，0=不限流；缺省 5=RateGuard 缺省）——
+   *  仅拦同群实例间互发，群主房间通道/用户会话回复恒豁免；由群聊页 ⋯「限流设置」读写 */
+  peerRateLimitPerMinute?: number;
+  /** 群聊页隐藏成员交互消息（成员↔成员私信镜像；缺省 false=显示。群主消息与成员回群主不变） */
+  hideMemberInteractions?: boolean;
 }
 
 interface GroupsFile {
@@ -78,6 +83,52 @@ function normalizeName(name: string): string | undefined {
   return n.length >= 1 && n.length <= 60 ? n : undefined;
 }
 
+/** 群聊级限流上限校验：非负整数且 ≤1000（0=不限流；缺省不落键） */
+function normalizePeerRateLimit(value: number): string | undefined {
+  if (!Number.isInteger(value) || value < 0 || value > 1000) {
+    return 'peerRateLimitPerMinute must be an integer between 0 and 1000';
+  }
+  return undefined;
+}
+
+/** 群记录局部更新（名字/限流配置，单次读改写落盘）：校验先行，任一项非法整笔拒绝不落盘 */
+export interface SunxGroupPatch {
+  name?: string;
+  /** 限流上限（条/分钟）；null=清除覆盖回缺省 */
+  peerRateLimitPerMinute?: number | null;
+  hideMemberInteractions?: boolean;
+}
+
+export function updateGroup(
+  id: string,
+  patch: SunxGroupPatch,
+): { ok: true; group: SunxGroupRecord } | { ok: false; error: string } {
+  const nextName = patch.name !== undefined ? normalizeName(patch.name) : undefined;
+  if (patch.name !== undefined && nextName === undefined) {
+    return { ok: false, error: 'group name must be 1-60 chars' };
+  }
+  if (patch.peerRateLimitPerMinute !== undefined && patch.peerRateLimitPerMinute !== null) {
+    const err = normalizePeerRateLimit(patch.peerRateLimitPerMinute);
+    if (err !== undefined) return { ok: false, error: err };
+  }
+  if (patch.hideMemberInteractions !== undefined && typeof patch.hideMemberInteractions !== 'boolean') {
+    return { ok: false, error: 'hideMemberInteractions must be a boolean' };
+  }
+  const file = readGroups();
+  const group = file.groups.find((g) => g.id === id);
+  if (group === undefined) return { ok: false, error: 'group not found' };
+  if (nextName !== undefined && file.groups.some((g) => g.id !== id && g.name.toLowerCase() === nextName.toLowerCase())) {
+    return { ok: false, error: 'group name already exists' };
+  }
+  if (nextName !== undefined) group.name = nextName;
+  if (patch.peerRateLimitPerMinute === null) delete group.peerRateLimitPerMinute;
+  else if (patch.peerRateLimitPerMinute !== undefined) group.peerRateLimitPerMinute = patch.peerRateLimitPerMinute;
+  if (patch.hideMemberInteractions !== undefined) group.hideMemberInteractions = patch.hideMemberInteractions;
+  group.updatedAt = Date.now();
+  writeGroups(file);
+  return { ok: true, group };
+}
+
 /** 群列表（默认群惰性补种；按名称排序） */
 export function listGroups(): SunxGroupRecord[] {
   return [...readGroups().groups].sort((a, b) => a.name.localeCompare(b.name));
@@ -105,18 +156,7 @@ export function createGroup(name: string): { ok: true; group: SunxGroupRecord } 
 }
 
 export function renameGroup(id: string, name: string): { ok: true; group: SunxGroupRecord } | { ok: false; error: string } {
-  const n = normalizeName(name);
-  if (n === undefined) return { ok: false, error: 'group name must be 1-60 chars' };
-  const file = readGroups();
-  if (file.groups.some((g) => g.id !== id && g.name.toLowerCase() === n.toLowerCase())) {
-    return { ok: false, error: 'group name already exists' };
-  }
-  const group = file.groups.find((g) => g.id === id);
-  if (group === undefined) return { ok: false, error: 'group not found' };
-  group.name = n;
-  group.updatedAt = Date.now();
-  writeGroups(file);
-  return { ok: true, group };
+  return updateGroup(id, { name });
 }
 
 /** 删除群：默认群/有成员拒绝；空群连同 room 目录一起清 */
@@ -587,7 +627,7 @@ export function listGroupSummaries(): SunxGroupSummary[] {
  *  4B-4 修:ask pid 串入指纹——单次轮询隙内 ask A 应答并被 ask B 替换时 count 恒 1,仅靠条数
  *  指纹同 ⇒ rev 不动 ⇒ GUI 判等短路=旧 ask 卡滞留;pid 串折叠后换 pid 即指纹变（rev+1 刷详情）。 */
 export function groupDetailFingerprint(group: SunxGroupRecord, members: readonly SunxGroupMemberRow[]): string {
-  let fp = `${group.id}\u0000${group.name}\u0000${group.createdAt}\u0000${group.updatedAt ?? 0}`;
+  let fp = `${group.id}\u0000${group.name}\u0000${group.createdAt}\u0000${group.updatedAt ?? 0}\u0000${group.peerRateLimitPerMinute ?? ''}\u0000${group.hideMemberInteractions === true ? 1 : 0}`;
   for (const m of members) {
     fp += `\u0001${m.id}\u0001${m.name}\u0001${m.live ? 1 : 0}\u0001${m.running ? 1 : 0}\u0001${m.awaiting === true ? 1 : 0}`
       + `\u0001${m.archived === true ? 1 : 0}\u0001${m.updatedAt}\u0001${m.root}\u0001${m.runs ?? -1}\u0001${m.steps ?? -1}\u0001${m.asks?.length ?? 0}`

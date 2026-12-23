@@ -20,8 +20,8 @@ import { RateGuard } from '../rate-guard';
 import { fanoutGroupSend, type GroupsFanoutIo } from './groups-fanout';
 import {
   createGroup, deleteGroup, groupById, listGroupMembers,
-  listGroupSummaries, prepareGroupSend, readRoom, renameGroup, searchRoom,
-  groupDetailFingerprint, GroupDetailRevTracker,
+  listGroupSummaries, prepareGroupSend, readRoom, searchRoom,
+  groupDetailFingerprint, GroupDetailRevTracker, updateGroup,
 } from './sunx-groups';
 import { gitChangeRoutes, type GitChangeRouteIo } from './git-routes';
 import * as sessionAddressing from './session-addressing';
@@ -1365,7 +1365,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/sunx/groups', auth: true, run: async (_req, res) => this.handleSunxGroupsList(res) },
     { method: 'POST', path: '/sunx/groups', auth: true, run: (req, res) => this.handleSunxGroupCreate(req, res) },
     { method: 'GET', path: '/sunx/groups/:id', auth: true, run: async (_req, res, p) => this.handleSunxGroupDetail(res, p.id) },
-    { method: 'PATCH', path: '/sunx/groups/:id', auth: true, run: (req, res, p) => this.handleSunxGroupRename(req, res, p.id) },
+    { method: 'PATCH', path: '/sunx/groups/:id', auth: true, run: (req, res, p) => this.handleSunxGroupPatch(req, res, p.id) },
     { method: 'DELETE', path: '/sunx/groups/:id', auth: true, run: async (_req, res, p) => this.handleSunxGroupDelete(res, p.id) },
     { method: 'GET', path: '/sunx/groups/:id/messages', auth: true, run: async (req, res, p) => this.handleSunxGroupMessages(req, res, p.id) },
     { method: 'GET', path: '/sunx/groups/:id/search', auth: true, run: async (req, res, p) => this.handleSunxGroupSearch(req, res, p.id) },
@@ -2116,12 +2116,32 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.send(res, 200, { ok: true, group: r.group });
   }
 
-  private async handleSunxGroupRename(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+  private async handleSunxGroupPatch(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
     const parsed = await this.readJson(req);
     if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
-    const name = (parsed.body as { name?: unknown }).name;
-    if (typeof name !== 'string') return this.send(res, 400, { error: 'group name required' });
-    const r = renameGroup(id, name);
+    const body = (parsed.body ?? {}) as { name?: unknown; peerRateLimitPerMinute?: unknown; hideMemberInteractions?: unknown };
+    const patch: { name?: string; peerRateLimitPerMinute?: number | null; hideMemberInteractions?: boolean } = {};
+    if (body.name !== undefined) {
+      if (typeof body.name !== 'string') return this.send(res, 400, { error: 'group name required' });
+      patch.name = body.name;
+    }
+    if (body.peerRateLimitPerMinute !== undefined) {
+      const v = body.peerRateLimitPerMinute;
+      if (v !== null && typeof v !== 'number') {
+        return this.send(res, 400, { error: 'peerRateLimitPerMinute must be an integer between 0 and 1000' });
+      }
+      patch.peerRateLimitPerMinute = v === null ? null : v;
+    }
+    if (body.hideMemberInteractions !== undefined) {
+      if (typeof body.hideMemberInteractions !== 'boolean') {
+        return this.send(res, 400, { error: 'hideMemberInteractions must be a boolean' });
+      }
+      patch.hideMemberInteractions = body.hideMemberInteractions;
+    }
+    if (patch.name === undefined && patch.peerRateLimitPerMinute === undefined && patch.hideMemberInteractions === undefined) {
+      return this.send(res, 400, { error: 'name, peerRateLimitPerMinute or hideMemberInteractions required' });
+    }
+    const r = updateGroup(id, patch);
     if (!r.ok) return this.send(res, r.error === 'group not found' ? 404 : r.error === 'group name already exists' ? 409 : 400, { error: r.error });
     this.send(res, 200, { ok: true, group: r.group });
   }

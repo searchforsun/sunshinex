@@ -119,6 +119,13 @@ export function GroupQuoteLine({ text, mentions, mentionAll, onOpen, onOpenMembe
   );
 }
 
+/** 成员交互消息：成员→成员的私信镜像（kind='peer' 且 to 指向成员而非群主）。
+ *  群主消息、成员回群主（to.kind='group'/grp_ id）与命令回执不属于成员交互。 */
+export function isMemberInteractionMessage(m: SunxRoomMessage): boolean {
+  if (m.kind !== 'peer' || m.to === undefined) return false;
+  return m.to.kind !== 'group' && !isGroupChatId(m.to.id);
+}
+
 /** 成员消息来源行的「发送给」后缀：目标=群主用既有 SUNX badge，目标=成员用既有 Sunx 名称件。 */
 export function GroupTarget({ target, onOpenMember, text }: {
   target: SunxRoomPeerRef;

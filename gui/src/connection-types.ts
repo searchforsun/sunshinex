@@ -282,6 +282,10 @@ export interface SunxGroupRow {
   lastMessageAt?: number;
   createdAt?: number;
   updatedAt?: number;
+  /** 群聊级成员私信限流上限（条/分钟，0=不限流；缺席=缺省 5） */
+  peerRateLimitPerMinute?: number;
+  /** 隐藏成员交互消息（成员↔成员私信镜像；缺席=false=显示） */
+  hideMemberInteractions?: boolean;
 }
 
 export interface SunxGroupMemberRow {

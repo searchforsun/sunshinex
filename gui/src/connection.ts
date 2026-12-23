@@ -606,6 +606,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     renameSunxGroup(id: string, name: string) {
       return patchJson<{ ok: true; group: SunxGroupRow }>(`/sunx/groups/${encodeURIComponent(id)}`, { name });
     },
+    updateSunxGroup(id: string, patch: { name?: string; peerRateLimitPerMinute?: number | null; hideMemberInteractions?: boolean }) {
+      return patchJson<{ ok: true; group: SunxGroupRow }>(`/sunx/groups/${encodeURIComponent(id)}`, patch);
+    },
     async deleteSunxGroup(id: string): Promise<{ ok: true }> {
       await del(`/sunx/groups/${encodeURIComponent(id)}`);
       return { ok: true };

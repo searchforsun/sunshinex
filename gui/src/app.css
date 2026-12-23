@@ -1161,7 +1161,18 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   box-shadow: var(--elev-prominent);
   backdrop-filter: blur(16px);
   padding: 4px;
-}.sx-menu-pop .sx-menuitem { border-radius: var(--radius-sm); padding: 5px 10px; }.sx-toast {
+}.sx-menu-pop .sx-menuitem { border-radius: var(--radius-sm); padding: 5px 10px; }
+/* 全局顶栏 ⋯ 下拉框：宽度随内容展开并保底 180px，中英文条目单行不折行；窄应用（≤720px）回退允许换行 */
+.sx-menu-pop.sx-session-row-pop,
+.sx-menu-pop.sx-group-more-pop { width: max-content; min-width: 180px; max-width: calc(100vw - 24px); }
+.sx-session-row-pop .sx-menuitem,
+.sx-group-more-pop .sx-menuitem { white-space: nowrap; }
+@media (max-width: 720px) {
+  .sx-menu-pop.sx-session-row-pop,
+  .sx-menu-pop.sx-group-more-pop { width: auto; min-width: 0; max-width: calc(100vw - 16px); }
+  .sx-session-row-pop .sx-menuitem,
+  .sx-group-more-pop .sx-menuitem { white-space: normal; }
+}.sx-toast {
   background: var(--surface-elevated);
   border: none;
   border-radius: var(--radius-lg);
@@ -5565,6 +5576,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .chat-topbar .sx-iconbtn,
 .sx-group-topbar-right .sx-iconbtn,
 .sx-group-more-wrap .sx-iconbtn { width: 32px; height: 32px; }
+.sx-group-topbar-right .sx-iconbtn[aria-pressed='true'] { color: var(--accent); }
 /* 2026-11-28 十四轮「按钮挤在一起」：窗控实宽=3×32+2×2=100,右距 8 → 左缘 = right 108;
    簇右缘取 108+8(呼吸缝)=116(旧 98 会让搜索钮压进最小化 10px) */
 /* 2026-11-28 十七轮「面板/搜索与右侧水平对齐」：钮从 32 回 32 但顶距 7→4——窗控中线 y=20,

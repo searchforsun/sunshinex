@@ -7,7 +7,7 @@ import type { Connection } from '../../connection';
 import { FileIcon } from '../../file-icon';
 import { ImageLightbox } from '../../ImageLightbox';
 import type { DiffResp } from '../../connection';
-import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf } from './tool-entry-data';
+import { runningLabelOf, splitWaitReceipts, taskOpDepNameOf, taskOpNameOf, waitClassOf, toolTargetOf, toolPurposeOf, fileLabelOf, writeStatOf, parseSunxSendReceipt } from './tool-entry-data';
 import { backgroundTaskIdOf } from './use-chat-derived';
 import { zhToolName } from '../../tool-names';
 import { stripAnsi } from '../../highlight';
@@ -153,11 +153,13 @@ export const ToolEntryView = memo(function ToolEntryView({
   const messageText =
     toolName === 'send_agent_team_message' && typeof input.text === 'string' ? input.text : '';
   /** 跨 Sunx 投递行：折叠行=动词+目标实例蓝色名（点击跳目标会话该条气泡）；
-   *  目标名从投递回执「message delivered to <name> (<id>)」解析（运行中尚未回执=只显动词） */
+   *  目标名从投递回执解析（运行中尚未回执=只显动词） */
   const sunxSendText = toolName === 'send_sunx_messages' && typeof input.text === 'string' ? input.text : '';
-  const sunxSendReceipt = toolName === 'send_sunx_messages' ? /message delivered to (.+?) \(([^)\s]+)\)/.exec(resultText) : null;
-  const sunxSendName = sunxSendReceipt?.[1] ?? '';
-  const sunxSendId = sunxSendReceipt?.[2] ?? (typeof input.to === 'string' ? input.to : '');
+  const sunxSendTarget = toolName === 'send_sunx_messages'
+    ? parseSunxSendReceipt(resultText, typeof input.to === 'string' ? input.to : '')
+    : { id: '', name: '' };
+  const sunxSendName = sunxSendTarget.name;
+  const sunxSendId = sunxSendTarget.id;
   /** 收件人=主会话 leader:点击开智能体团队定位该队(「发送团队消息两模式都可点」——
    *  成员收件人开其转录页) */
   const messageToLeader = messageTo === 'leader';

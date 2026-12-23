@@ -121,6 +121,24 @@ test('群组 HTTP：建群/归群/群列表/详情/房间/发送回执/命令/�
 
     const renamed = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ name: '研发二群' }) });
     assert.equal(renamed.status, 200);
+    const rateSet = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ peerRateLimitPerMinute: 12 }) });
+    assert.equal(rateSet.status, 200, '群聊级限流配置写入');
+    const rateGroup = await rateSet.json() as { group: { peerRateLimitPerMinute?: number } };
+    assert.equal(rateGroup.group.peerRateLimitPerMinute, 12, '响应回读限流上限');
+    const detailAfterRate = await (await fetch(`${base}/sunx/groups/${gid}`, { headers: AUTH })).json() as { group: { peerRateLimitPerMinute?: number } };
+    assert.equal(detailAfterRate.group.peerRateLimitPerMinute, 12, '群详情携带限流上限');
+    const badRate = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ peerRateLimitPerMinute: -1 }) });
+    assert.equal(badRate.status, 400, '非法限流配置 400');
+    const clearedRate = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ peerRateLimitPerMinute: null }) });
+    assert.equal(clearedRate.status, 200, 'null 清除限流覆盖');
+    const clearedGroup = await clearedRate.json() as { group: { peerRateLimitPerMinute?: number } };
+    assert.equal(clearedGroup.group.peerRateLimitPerMinute, undefined, '清除后回缺省');
+    const hideSet = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ hideMemberInteractions: true }) });
+    assert.equal(hideSet.status, 200, '隐藏成员交互开关写入');
+    const hideGroup = await hideSet.json() as { group: { hideMemberInteractions?: boolean } };
+    assert.equal(hideGroup.group.hideMemberInteractions, true, '响应回读隐藏开关');
+    const badHide = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ hideMemberInteractions: 'yes' }) });
+    assert.equal(badHide.status, 400, '非布尔隐藏开关 400');
     const delBusy = await fetch(`${base}/sunx/groups/${gid}`, { method: 'DELETE', headers: AUTH });
     assert.equal(delBusy.status, 409, '有成员不可删');
     const delDefault = await fetch(`${base}/sunx/groups/grp_default`, { method: 'DELETE', headers: AUTH });

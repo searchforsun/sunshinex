@@ -5,6 +5,9 @@
 /** 默认群 id（daemon 存量实例无 meta.groupId 的读取兜底；不可删除，可改名） */
 export const DEFAULT_GROUP_ID = 'grp_default';
 
+/** 群聊级成员私信限流缺省（条/分钟）——权威在 src/rate-guard.ts DEFAULT_RATE_LIMIT（跨进程镜像） */
+export const DEFAULT_PEER_RATE_LIMIT_PER_MINUTE = 5;
+
 /** 群 id 前缀（daemon `grp_` + 12 位 hex；与 journalId/sessionId 不撞前缀） */
 const GROUP_ID_PREFIX = 'grp_';
 

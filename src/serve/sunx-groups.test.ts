@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { UNIFIED_ID_RE } from '../ids';
 import {
   DEFAULT_GROUP_ID, GroupDetailRevTracker, appendRoomCommand, appendRoomDelivery, appendRoomHuman, appendRoomPeer, createGroup, deleteGroup,
-  groupById, groupDetailFingerprint, inferQuote, lastMessageAt, listGroupMembers, listGroups, prepareGroupSend, readRoom, renameGroup, replyPreviewOf, roomPath, searchRoom,
+  groupById, groupDetailFingerprint, inferQuote, lastMessageAt, listGroupMembers, listGroups, prepareGroupSend, readRoom, renameGroup, replyPreviewOf, roomPath, searchRoom, updateGroup,
   type GroupLiveSession,
 } from './sunx-groups';
 import { enumerateContainerSessions } from './sessions-list-handlers';
@@ -294,4 +294,42 @@ test('groupDetailFingerprint：ask 换 pid（条数同）指纹必变——rev �
   assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [askA])), rev1, '指纹同 rev 原值（轮询判等短路不回归）');
   assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [askB])), rev1 + 1, 'ask A→B 换 pid:rev+1（修前恒等旧 ask 卡滞留）');
   assert.equal(tracker.revOf('grp_fp', groupDetailFingerprint(group, [noAsk])), rev1 + 2, 'ask 清除:rev+1（既有行为不回归）');
+});
+
+test('群聊级限流配置：updateGroup 设置/清除/校验；变更进详情指纹', () => {
+  const created = createGroup('限流配置群');
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  const gid = created.group.id;
+
+  const set = updateGroup(gid, { peerRateLimitPerMinute: 12 });
+  assert.equal(set.ok, true);
+  if (set.ok) assert.equal(set.group.peerRateLimitPerMinute, 12);
+  assert.equal(groupById(gid)?.peerRateLimitPerMinute, 12, '落盘读回');
+
+  const base = groupById(gid)!;
+  assert.notEqual(
+    groupDetailFingerprint(base, []),
+    groupDetailFingerprint({ ...base, peerRateLimitPerMinute: 20 }, []),
+    '限流字段变化详情指纹必变（rev 自增触发 GUI 刷新）',
+  );
+
+  assert.equal(updateGroup(gid, { peerRateLimitPerMinute: 0 }).ok, true, '0=不限流合法');
+  assert.equal(updateGroup(gid, { peerRateLimitPerMinute: -1 }).ok, false, '负值拒绝');
+  assert.equal(updateGroup(gid, { peerRateLimitPerMinute: 1.5 }).ok, false, '非整数拒绝');
+  assert.equal(updateGroup(gid, { peerRateLimitPerMinute: 1001 }).ok, false, '超上限拒绝');
+  assert.equal(updateGroup(gid, { peerRateLimitPerMinute: null }).ok, true, 'null 清除覆盖');
+  assert.equal(groupById(gid)?.peerRateLimitPerMinute, undefined, '清除后回缺省（键删除）');
+
+  const hidden = updateGroup(gid, { hideMemberInteractions: true });
+  assert.equal(hidden.ok, true);
+  assert.equal(groupById(gid)?.hideMemberInteractions, true, '隐藏成员交互开关落盘');
+  const afterHide = groupById(gid)!;
+  assert.notEqual(
+    groupDetailFingerprint(base, []),
+    groupDetailFingerprint({ ...afterHide, hideMemberInteractions: false }, []),
+    '隐藏开关变化详情指纹必变',
+  );
+  assert.equal(updateGroup(gid, { hideMemberInteractions: 'yes' as never }).ok, false, '非布尔值拒绝');
+  assert.equal(updateGroup('grp_missing', { peerRateLimitPerMinute: 5 }).ok, false, '未知群拒绝');
 });

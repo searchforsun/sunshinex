@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { resetTitleCacheForTests } from './pages/chat/use-chat-title';
 import { applyDeveloperMode } from './developer-mode';
+import { setLanguage } from './i18n';
 // monaco 真渲染需要浏览器布局——jsdom 挂 stub(内容经 DiffPanel 根 data-* 断言)
 vi.mock('monaco-editor', () => ({
   editor: { defineTheme: vi.fn(), setTheme: vi.fn() },
@@ -42,6 +43,7 @@ import { GuiDaemon } from '../../dist/serve/daemon';
  *  后例,地标按钮缺席与组起始态不定随跑次漂移(全量 4 跑 3 败实测) */
 beforeEach(() => {
   localStorage.clear();
+  setLanguage('en'); // 语言模块态同属跨例共享面（G8c 场景①切 zh 后后续用例按 en 断言）
   // 2026-11-17 模式派生默认(普通态=办公/简洁/用量关):本文件走完整工程链路,整文件以开发者模式装配
   applyDeveloperMode(true);
   resetTitleCacheForTests();

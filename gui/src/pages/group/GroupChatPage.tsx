@@ -14,7 +14,7 @@ import type { SunxRoomTarget } from '../../connection-types';
 import { t, useLanguage } from '../../i18n';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
-import { ALL_MENTION_TOKENS, GroupMessageRow, groupRailEntries, renderGroupHighlightOn } from './group-message-view';
+import { ALL_MENTION_TOKENS, GroupMessageRow, groupRailEntries, isMemberInteractionMessage, renderGroupHighlightOn } from './group-message-view';
 import { DESTRUCTIVE, SUNX_EXCLUDED_COMMANDS, SUNX_GROUP_COMMANDS } from './group-commands';
 import { SunxIcon } from '../../sunx-icon';
 import { ChatRail } from '../chat/ChatRail';
@@ -82,6 +82,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [newSunxOpen, setNewSunxOpen] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
+  const [rateOpen, setRateOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [lightbox, setLightbox] = useState<string | undefined>(undefined);
   /** 「+」面板（「+ 中去掉文件，其他都可以」）：ComposerPlusPanel 无 session/root
@@ -123,11 +124,16 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     activeSeq, atBottom, atBottomRef, poll, loadOlder, revealSeq, onScroll,
   } = useGroupRoom({ conn, groupId, searchOpen, scrollRef, nodeBySeq });
   const members = detail?.members ?? []; // 派生上提（send/palette deps 即时求值——先于两者 useCallback）
+  const hideInteractions = detail?.group.hideMemberInteractions === true;
+  const visibleMessages = useMemo(
+    () => (hideInteractions ? messages.filter((m) => !isMemberInteractionMessage(m)) : messages),
+    [messages, hideInteractions],
+  );
 
   // ===== 虚拟窗(D118 批2 单点 use-group-virtual-window):窗口切片/覆盖补挂/RO 实测/前插稳定/跳转桥随 hook,
   //    DOM refs(scrollRef/nodeBySeq)留宿主经 opts 注入(D114 批5 拆分纪律同款) =====
   const { offsets, totalH, virtualOn, firstMsg, lastMsg, rangeRef, onRowEl, scheduleViewport, revealSeqBridged } = useGroupVirtualWindow({
-    messages, atBottomRef, scrollRef, nodeBySeq, revealSeq, groupId,
+    messages: visibleMessages, atBottomRef, scrollRef, nodeBySeq, revealSeq, groupId,
   });
   // 三面板键链（@成员/「/」命令/$#引用,D114 批4 单点）：面板态+候选派生+点选/键链/外点收口
   // 全在拆分件 hook,宿主经 opts 注入成员表与 mentions/mentionAll 写面（send 守卫消费）
@@ -304,18 +310,35 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     }
   }, [conn, groupId, effort, images, input, mentionAll, members, mentions, mode, model, onError, poll, refEntries, replyTo, sending, supported]);
 
+  const toggleHideInteractions = useCallback(async (): Promise<void> => {
+    try {
+      const r = await conn.updateSunxGroup(groupId, { hideMemberInteractions: !hideInteractions });
+      setDetail((d) => (d === null ? d : { ...d, group: r.group }));
+      window.dispatchEvent(new CustomEvent(GROUPS_CHANGED_EVENT));
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    }
+  }, [conn, groupId, hideInteractions, onError]);
+
   const rename = useCallback(async (): Promise<void> => {
     const name = nameDraft.trim();
     if (name === '') return;
     try {
       const r = await conn.renameSunxGroup(groupId, name);
-      setDetail((d) => (d === null ? d : { ...d, group: { ...d.group, name: r.group.name } }));
+      setDetail((d) => (d === null ? d : { ...d, group: r.group }));
       setNameOpen(false);
       window.dispatchEvent(new CustomEvent(GROUPS_CHANGED_EVENT));
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     }
   }, [conn, groupId, nameDraft, onError]);
+
+  const saveRateLimit = useCallback(async (value: number | null): Promise<void> => {
+    const r = await conn.updateSunxGroup(groupId, { peerRateLimitPerMinute: value });
+    setDetail((d) => (d === null ? d : { ...d, group: r.group }));
+    setRateOpen(false);
+    window.dispatchEvent(new CustomEvent(GROUPS_CHANGED_EVENT));
+  }, [conn, groupId]);
 
   /** 群名显示层本地化（「重启后群聊名称回到英文」）：daemon 存档默认群名为
    *  英文 'Default group',isDefault 且未自定义改名时显示层直接本地化（侧栏同口径） */
@@ -370,7 +393,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
    *  刻度=仅群主消息（entryOf kind='user'）;紧随其后的第一条成员消息转 kind='assistant' 作回复
    *  预览（ChatRail 预览卡:亮行=pv-user 群主,暗行=pv-reply 回复首条）,后续成员消息不入刻度;
    *  DOM 锚 data-entry-key=m.id 同源,回复条锚=该成员气泡自身。 */
-  const railEntries = useMemo(() => groupRailEntries(messages), [messages]);
+  const railEntries = useMemo(() => groupRailEntries(visibleMessages), [visibleMessages]);
 
   /** 刻度当前位模型反查（ChatRail activeKeyAt 入参=判定线内容坐标）：视口 y=rect.top+(line−scrollTop),
    *  二分最后一只「群主」气泡——成员气泡也在 DOM 但不入刻度序列,不过滤则反查恒断档。
@@ -379,8 +402,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const railNodesCacheRef = useRef<{ rail: unknown; count: number; first: number; last: number; keys: Set<string>; nodes: Element[] }>({ rail: null, count: -1, first: -1, last: -1, keys: new Set(), nodes: [] });
   /** 反查上下文经 ref 取最新(虚拟窗):ChatRail 的滚动 effect 不以 activeKeyAt 为依赖,
    *  闭包会持旧回调——本回调恒等(读 ref),切片/模型变化经 ref 即时生效,缓存签名含挂载区间 */
-  const railCtxRef = useRef({ railEntries, messages, range: rangeRef.current });
-  railCtxRef.current = { railEntries, messages, range: rangeRef.current };
+  const railCtxRef = useRef({ railEntries, messages: visibleMessages, range: rangeRef.current });
+  railCtxRef.current = { railEntries, messages: visibleMessages, range: rangeRef.current };
   const railActiveKeyAt = useCallback((line: number): string | null => {
     const el = scrollRef.current;
     if (el === null) return null;
@@ -451,6 +474,9 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           setNewSunxOpen={setNewSunxOpen}
           setNameDraft={setNameDraft}
           setNameOpen={setNameOpen}
+          onOpenRate={() => { setMenuOpen(false); setRateOpen(true); }}
+          hideMemberInteractions={hideInteractions}
+          onToggleInteractions={() => { void toggleHideInteractions(); }}
           sunxPanelOpen={sunxPanelOpen}
           setSunxPanelOpen={setSunxPanelOpen}
           searchOpen={searchOpen}
@@ -473,7 +499,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           <ChatRail entries={railEntries} chatScrollRef={scrollRef} activeKeyAt={railActiveKeyAt} onReveal={railReveal} />
           {/* 初次装载（「进入群聊加载统一成会话冷开面」）：与普通会话冷开
               同款 spinner+文案（调大号），仅首屏空消息时覆盖；翻页加载不占用此面 */}
-          {loading && messages.length === 0 && (
+          {loading && visibleMessages.length === 0 && (
             <div className="chat-empty">
               <div className="sx-chat-opening-inline" role="status" aria-live="polite">
                 <span className="run-spinner" aria-hidden="true" />
@@ -481,7 +507,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
               </div>
             </div>
           )}
-          {!loading && messages.length === 0 && <GroupMessagesEmpty groupName={groupName} />}
+          {!loading && visibleMessages.length === 0 && <GroupMessagesEmpty groupName={groupName} />}
           {hasMore && (
             <button type="button" className="chat-earlier" onClick={() => { void loadOlder(); }}>
               {t('Load earlier', '加载更早')}
@@ -490,7 +516,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           {virtualOn && firstMsg > 0 && (
             <div className="chat-spacer" style={{ height: offsets[firstMsg] ?? 0 }} aria-hidden="true" />
           )}
-          {messages.slice(firstMsg, lastMsg).map((m) => (
+          {visibleMessages.slice(firstMsg, lastMsg).map((m) => (
             <GroupMessageRow
               key={m.id}
               msg={m}
@@ -506,7 +532,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
               onRowEl={onRowEl}
             />
           ))}
-          {virtualOn && lastMsg < messages.length && (
+          {virtualOn && lastMsg < visibleMessages.length && (
             <div className="chat-spacer" style={{ height: Math.max(0, totalH - (offsets[lastMsg] ?? totalH)) }} aria-hidden="true" />
           )}
         </div>
@@ -754,6 +780,10 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         nameDraft={nameDraft}
         setNameDraft={setNameDraft}
         rename={rename}
+        rateOpen={rateOpen}
+        setRateOpen={setRateOpen}
+        rateLimit={detail?.group.peerRateLimitPerMinute}
+        saveRateLimit={saveRateLimit}
         newSunxOpen={newSunxOpen}
         setNewSunxOpen={setNewSunxOpen}
         conn={conn}

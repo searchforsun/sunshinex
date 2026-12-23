@@ -38,3 +38,15 @@ test('发送方之间互相隔离:一方超限不影响另一方', () => {
   assert.match(g.check('a') ?? 'ok', /rate limited/);
   assert.equal(g.check('b'), undefined, '另一发送方独立计数');
 });
+
+test('每次调用可覆盖策略(群聊级配置):cap 覆盖生效;0=不限流并清旧计数', () => {
+  let now = 0;
+  const g = new RateGuard(() => now, 60_000, 1);
+  assert.equal(g.check('a'), undefined, '构造缺省 1 条放行');
+  assert.match(g.check('a') ?? 'ok', /cap 1/, '缺省继续拦截');
+  assert.equal(g.check('a', undefined, { maxPerWindow: 2 }), undefined, '群配置调高到 2 后旧窗口第 2 条放行');
+  assert.match(g.check('a', undefined, { maxPerWindow: 2 }) ?? 'ok', /cap 2/, '达 cap 2 后拒,错误含群配置上限');
+  assert.equal(g.check('a', undefined, { maxPerWindow: 0 }), undefined, '0=不限流');
+  assert.equal(g.check('a', undefined, { maxPerWindow: 0 }), undefined, '不限流持续放行');
+  assert.equal(g.check('a'), undefined, '关过限流后旧计数已清,恢复缺省 cap 1 时首条放行');
+});

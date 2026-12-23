@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import { listSunxPeers, deliverSunxPeerMessage, deliverToTarget } from './sunx-peers';
 import type { PeersSessionLike } from './sunx-peers';
 import { RateGuard } from '../rate-guard';
-import { createGroup, readRoom } from './sunx-groups';
+import { createGroup, readRoom, updateGroup } from './sunx-groups';
 import type { SteerItem } from '../session/kernel';
 import type { SunxPeerRef } from '../types';
 
@@ -360,6 +360,30 @@ test('发送方限流闸:窗口内超限拒发(错误可读);群主通道豁免;
   // guard 缺席（既有路径回归锚）：不限流
   const r4 = deliverSunxPeerMessage(sessions, 's-c', 'peer-rl', 'm4');
   assert.equal(r4.ok, true, '无 guard=不限流（直调既有形态不变）');
+});
+
+test('群聊级限流配置：按发送者所属群上限生效（跨目标合计），0=不限流；群主通道仍豁免', () => {
+  const created = createGroup('限流群');
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  const gid = created.group.id;
+  const callerData = seedDomain('limiter-caller', { groupId: gid });
+  const aData = seedDomain('limiter-a', { title: 'A', groupId: gid });
+  const bData = seedDomain('limiter-b', { title: 'B', groupId: gid });
+  const sessions = new Map<string, PeersSessionLike>([
+    ['s-c', fakeSession({ jid: 'limiter-caller', name: 'Caller', dataDir: callerData })],
+    ['s-a', fakeSession({ jid: 'limiter-a', name: 'A', dataDir: aData })],
+    ['s-b', fakeSession({ jid: 'limiter-b', name: 'B', dataDir: bData })],
+  ]);
+  const guard = new RateGuard(() => 1_000_000, 60_000, 5);
+  assert.equal(updateGroup(gid, { peerRateLimitPerMinute: 1 }).ok, true, '群配置 1 条/分');
+  assert.equal(deliverSunxPeerMessage(sessions, 's-c', 'limiter-a', 'm1', { rateGuard: guard }).ok, true);
+  const blocked = deliverSunxPeerMessage(sessions, 's-c', 'limiter-b', 'm2', { rateGuard: guard });
+  assert.equal(blocked.ok, false, '同群给不同成员发也合计到群上限，第 2 条被拒');
+  assert.match((blocked as { error: string }).error, /cap 1/, '错误含群配置上限');
+  assert.equal(deliverSunxPeerMessage(sessions, 's-c', gid, '向群主汇报', { rateGuard: guard }).ok, true, '群主通道恒豁免');
+  assert.equal(updateGroup(gid, { peerRateLimitPerMinute: 0 }).ok, true, '群配置 0=不限流');
+  assert.equal(deliverSunxPeerMessage(sessions, 's-c', 'limiter-b', 'm3', { rateGuard: guard }).ok, true, '0=不限流立即放行');
 });
 
 // ===== realtime 实时闸（2026-12-07 用户裁定「工具加特殊说明:发送消息是否需要对方实时收到;

@@ -11,7 +11,7 @@ import type { DiffResp } from '../../connection';
 import { DiffLines } from '../../diff-lines';
 import { mdComponentsPlain, MarkdownCached } from './md-render';
 import { mcpToolParts } from '../../tool-names';
-import { parseAskAnswer, parseAskInput, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
+import { parseAskAnswer, parseAskInput, parseSunxSendReceipt, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
 import { ToolImageThumb } from './tool-entry-media';
 
 /** 工具行展开体（D62 批B,自 ToolEntry.tsx 外提——宿主留折叠行+壳+拉取态）：按 toolName
@@ -147,9 +147,9 @@ export function ToolEntryBody({
   } else if (toolName === 'send_sunx_messages') {
     // 跨 Sunx 投递行展开体（「展开就是具体的 sunx 信息」）：目标实例（名称+寻址 id）
     // + 正文；回执不进体（折叠行已示目标名，投递态在 result 行）
-    const receipt = /message delivered to (.+?) \(([^)\s]+)\)/.exec(fullResult);
-    const toId = receipt?.[2] ?? (typeof input.to === 'string' ? input.to : '');
-    const toName = receipt?.[1] ?? '';
+    const target = parseSunxSendReceipt(fullResult, typeof input.to === 'string' ? input.to : '');
+    const toId = target.id;
+    const toName = target.name;
     const sent = typeof input.text === 'string' ? input.text : '';
     // 工具细节档（「展开颜色太亮了，应该只是工具行，不要和正文冲突」）：
     // 目标行 tertiary 小字、正文 secondary 13px——权重低于正文，不读成第二段对话
