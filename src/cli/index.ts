@@ -17,7 +17,7 @@ import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEY
 // arch-check-allow(R1): 入口分发边——CLI 交互模式经 runTui 进 TUI（AGENTS.md §3：cli/tui 双入口共用 entry-shared；互引禁约束的是共享代码放置，非入口分发）
 import { runTui } from '../tui/entry';
 import { loadSettingsChain } from '../config/settings';
-import { ensureGlobalBuiltinSunshinexPlugin } from '../config/builtin-plugin-install';
+import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
 import { parseLanguage, setLanguage, t } from '../i18n';
 import { EFFORT_ORDER } from '../model/adapter';
 import { readFileSync } from 'node:fs';
@@ -236,7 +236,7 @@ async function main(): Promise<void> {
   const projectRoot = process.cwd();
   loadSettingsChain(projectRoot);
   // 内置 sunshinex 技能包首启播种/升级到用户全局插件根（与 npm postinstall/安装包同源单点）
-  ensureGlobalBuiltinSunshinexPlugin();
+  ensureGlobalBuiltinPlugins();
   // flag 值校验先于语言设定与一切装配：非法值报错退出（错误文案固定 en——setLanguage 尚未执行的时序事实）
   assertValidFlagValues(args);
   // 界面语言：--language=en|zh > settings language 槽 > 缺省 en（zh 为全中文界面 + 中文模型侧提示词；

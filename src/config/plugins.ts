@@ -225,6 +225,10 @@ const REPO_ROOT_CANDIDATE = () => {
   return hit !== undefined ? path.dirname(hit) : path.dirname(BUILTIN_ROOT_CANDIDATES[0]!);
 };
 
+/** 受管播种标记：用户全局目录里的标记文件让装载面仍按内置插件语义识别（source=builtin：仅开关、
+ *  忽略遗留 config、GUI 内置双语名/无配置入口），物理路径则在用户全局根可查看 */
+export const BUNDLED_PLUGIN_MARKER = '.sunshinex-builtin';
+
 /** 随包内置插件根（dev/tgz=仓根 plugins/，安装包=resources/plugins）——首启安装器与装载面同源 */
 export function builtinPluginsRoot(): string {
   return path.join(REPO_ROOT_CANDIDATE(), 'plugins');
@@ -274,7 +278,9 @@ export function loadEffectivePlugins(projectRoot: string | undefined, opts: { bu
       const r = parsePluginManifest(dir);
       warnings.push(...r.warnings.map((w) => `[${source}:${d.name}] ${w}`));
       if (r.manifest === null) { warnings.push(...r.errors.map((e) => `[${source}:${d.name}] ${e}`)); continue; }
-      out.push({ manifest: r.manifest, dir, source, enabled: r.manifest.defaultEnabled === true, config: {}, platformSupported: (r.manifest.platforms ?? []).length === 0 || (r.manifest.platforms ?? []).includes(platform), warnings: r.warnings });
+      // 受管播种到用户全局根的随包内置插件保留内置语义（source=builtin），物理路径为用户全局根
+      const effectiveSource = source === 'user' && fs.existsSync(path.join(dir, BUNDLED_PLUGIN_MARKER)) ? 'builtin' : source;
+      out.push({ manifest: r.manifest, dir, source: effectiveSource, enabled: r.manifest.defaultEnabled === true, config: {}, platformSupported: (r.manifest.platforms ?? []).length === 0 || (r.manifest.platforms ?? []).includes(platform), warnings: r.warnings });
     }
     return out;
   };
@@ -282,9 +288,8 @@ export function loadEffectivePlugins(projectRoot: string | undefined, opts: { bu
   for (const p of scan(builtinRoot, 'builtin')) byId.set(p.manifest.id, p);
   for (const p of scan(userRoot, 'user')) {
     const prev = byId.get(p.manifest.id);
-    // 内置 sunshinex 技能包由安装器/首启播种到用户级根（sourceDir 指向 ~/.sunshinex/plugins/sunshinex）；
-    // 该同 id 覆盖是受管升级路径，不产出遮蔽告警
-    if (prev !== undefined && !(p.manifest.id === 'sunshinex' && prev.source === 'builtin')) warnings.push(`[user] 插件 ${p.manifest.id} 遮蔽内置版`);
+    // 受管播种的内置插件（marker→source=builtin）覆盖 resources 内置版属升级路径，不产出遮蔽告警
+    if (prev !== undefined && !(p.source === 'builtin' && prev.source === 'builtin')) warnings.push(`[user] 插件 ${p.manifest.id} 遮蔽内置版`);
     byId.set(p.manifest.id, p);
   }
   // 启用态：global ← project 两级合并（settings 语义键 plugins：{<id>:{enabled?,config?}}）

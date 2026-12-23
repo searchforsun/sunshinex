@@ -8,7 +8,7 @@ import { TeamsPane } from '../TeamsPane';
 import type { TeamsPaneConn } from '../TeamsPane';
 import { McpPane } from '../McpPane';
 import type { McpPaneConn } from '../McpPane';
-import { settingsCreateExample } from '../create-in-chat';
+import { SKILL_CREATOR_TOKEN, settingsCreateExample } from '../create-in-chat';
 import type { SettingsView } from '../../connection-types';
 
 /**
@@ -94,8 +94,9 @@ describe('设置资源页「在会话中创建」钮（参考定时任务同款�
     expect(screen.queryByRole('button', { name: 'Create in chat' })).toBeNull();
   });
 
-  it('提示词：技能面板直接引用 /skill-creator；其余面板钉全局作用域语义（en）', () => {
-    expect(settingsCreateExample('skills')).toBe('/skill-creator');
+  it('提示词：技能面板直接预填 skill-creator 实体 chip；其余面板钉全局作用域语义（en）', () => {
+    expect(SKILL_CREATOR_TOKEN).toBe('⟦   skill-creator⟧');
+    expect(settingsCreateExample('skills')).toBe(SKILL_CREATOR_TOKEN);
     for (const pane of ['agents', 'teams', 'mcp'] as const) {
       const text = settingsCreateExample(pane);
       expect(text.toLowerCase()).toContain('global');

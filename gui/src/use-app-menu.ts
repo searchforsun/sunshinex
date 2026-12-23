@@ -3,7 +3,8 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { t } from './i18n';
 import { setCollapsed, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import type { TabStates, TabTypeId, TabParams } from './tabs/tab-state';
-import { settingsCreateExample } from './settings/create-in-chat';
+import { SKILL_CREATOR_ENTITY, SKILL_CREATOR_TOKEN, settingsCreateExample } from './settings/create-in-chat';
+import { entityRefRegister } from './components/entity-ref';
 import type { SettingsCreatePane } from './settings/create-in-chat';
 import { useAppLinks } from './use-app-links';
 import { useNavHistory } from './use-nav-history';
@@ -132,6 +133,7 @@ export function useAppMenu(opts: {
     revealMain(); // 落主区欢迎面,主区覆盖态先唤起(同上)
     closeGroupChat();
     if (settingsOpen) closeSettings();
+    if (pane === 'skills') entityRefRegister(SKILL_CREATOR_TOKEN, SKILL_CREATOR_ENTITY);
     presetCompose(null, settingsCreateExample(pane));
     setPage('welcome');
     recordNav({ k: 'welcome' });

@@ -226,7 +226,7 @@ safety 三类 = 插件作者对所贡献工具的**自声明**风险类别；gua
 
 ## 9. 实例解构（仓内 `plugins/<id>/` 为完整实例）
 
-内置三插件是框架的完整实例：`plugins/browser-use/`、`plugins/computer-use/`（manifest + README）与 `plugins/sunshinex/`（八种子技能技能包，`defaultEnabled: true`；安装包/npm 首启播种到 `~/.sunshinex/plugins/sunshinex`，有效落点为用户全局根）。本节只做面向开发者的要点解构。
+内置三插件是框架的完整实例：`plugins/browser-use/`、`plugins/computer-use/`（manifest + README）与 `plugins/sunshinex/`（八种子技能技能包，`defaultEnabled: true`）；安装包/npm 首启把三插件播种到 `~/.sunshinex/plugins/<插件id>/`（有效落点为用户全局根，resources 种子源落位后移除）。本节只做面向开发者的要点解构。
 
 ### browser-use（包装现成 server）
 

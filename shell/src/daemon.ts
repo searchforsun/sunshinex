@@ -47,8 +47,8 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
     console.error('[shell] daemon entry missing loadSettingsChain export — settings chain skipped');
   }
   // 内置 sunshinex 技能包播种到 ~/.sunshinex/plugins/sunshinex（安装包形态：从 resources 种子源搬入用户目录）
-  if (typeof dm.ensureGlobalBuiltinSunshinexPlugin === 'function') {
-    dm.ensureGlobalBuiltinSunshinexPlugin();
+  if (typeof dm.ensureGlobalBuiltinPlugins === 'function') {
+    dm.ensureGlobalBuiltinPlugins();
   }
   await yieldLoop();
 

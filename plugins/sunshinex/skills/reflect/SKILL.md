@@ -1,6 +1,7 @@
 ---
 name: reflect
-description: Ledger audit on demand: mine the run ledger, tool-usage buckets and transcript for slot rewrite suggestions, skill-distillation candidates and tool-description fixes; write overrides only after user confirmation.
+description: >-
+  Ledger audit on demand: mine the run ledger, tool-usage buckets and transcript for slot rewrite suggestions, skill-distillation candidates and tool-description fixes; write overrides only after user confirmation.
 version: 1.0.0
 ---
 

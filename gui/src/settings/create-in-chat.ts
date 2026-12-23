@@ -1,4 +1,6 @@
 import { t } from '../i18n';
+import { ENTITY_TOKEN_PAD } from '../components/entity-ref';
+import type { EntityRef } from '../components/entity-ref';
 
 /**
  * 设置资源页「在会话中创建」示例提示词(参考定时任务同款入口):skills/agents/
@@ -9,11 +11,15 @@ import { t } from '../i18n';
  */
 export type SettingsCreatePane = 'skills' | 'agents' | 'teams' | 'mcp' | 'prompts';
 
+/** 技能创建预填实体：与技能面板选中插入同形（`⟦   skill-creator⟧` 实体 chip，发送期展开 skill: mdlink） */
+export const SKILL_CREATOR_ENTITY: EntityRef = { kind: 'skill', id: 'sunshinex:skill-creator', label: 'skill-creator' };
+export const SKILL_CREATOR_TOKEN = `⟦${ENTITY_TOKEN_PAD}skill-creator⟧`;
+
 export function settingsCreateExample(pane: SettingsCreatePane): string {
   switch (pane) {
     case 'skills':
-      // 技能创建直接引用内置 skill-creator 技能（一个引用即可，不附示例正文）
-      return '/skill-creator';
+      // 技能创建直接引用内置 skill-creator 技能（实体 chip 预填，一个引用即可，不附示例正文）
+      return SKILL_CREATOR_TOKEN;
     case 'agents':
       return t(
         'Create a new agent in the global agents directory (available to all projects): ask me for its name and role first, then create the agent config.',

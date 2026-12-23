@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "browser-use",
   "name": "浏览器操作",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "浏览器自动化:让模型打开和操作网页,自动完成点击、填表、截图等任务",
   "defaultEnabled": false,
   "mcpServers": {

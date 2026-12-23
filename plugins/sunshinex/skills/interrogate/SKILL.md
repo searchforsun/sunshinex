@@ -1,6 +1,7 @@
 ---
 name: interrogate
-description: Adversarial review: try to break a change or design; only findings proven by a run survive.
+description: >-
+  Adversarial review: try to break a change or design; only findings proven by a run survive.
 version: 1.0.0
 ---
 

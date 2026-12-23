@@ -43,7 +43,7 @@ sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [
 
 ## Built-in skills
 
-The built-in `sunshinex` plugin is installed into `~/.sunshinex/plugins/sunshinex/` by the app installer or npm install and is enabled by default (`sunshinex:*` ids). Do not place user skills in that managed directory; use `~/.sunshinex/skills/` or another plugin under `~/.sunshinex/plugins/<plugin-id>/`. Disable or re-enable built-ins in GUI settings or with `sunshinex plugins disable sunshinex --scope=global` / `enable`.
+The built-in `sunshinex`, `browser-use`, and `computer-use` plugins are installed into `~/.sunshinex/plugins/<plugin-id>/` by the app installer or npm install; `sunshinex` is enabled by default (`sunshinex:*` ids). Do not place user skills in that managed directory; use `~/.sunshinex/skills/` or another plugin under `~/.sunshinex/plugins/<plugin-id>/`. Disable or re-enable built-ins in GUI settings or with `sunshinex plugins disable sunshinex --scope=global` / `enable`.
 
 ## Rules
 
