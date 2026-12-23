@@ -613,7 +613,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
           /* 改名=弹窗(⋯ 菜单「重命名会话」触发),内联输入退役;
              编辑弹窗不点空白关闭(误触不丢草稿),关闭走取消/确认/Esc */
           <div className="modal-overlay">
-            <div className="modal-body rename-dialog">
+            <div className="modal-body rename-dialog" role="dialog" aria-modal="true" aria-label={t('Rename session', '重命名会话')}>
               <div className="dirpicker-head">{t('Rename session', '重命名会话')}</div>
               <input
                 className="chat-title-input"

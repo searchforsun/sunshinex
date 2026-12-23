@@ -59,6 +59,15 @@ export function WindowControls({
   );
 }
 
+/** 拖拽/双击最大化排除面：交互控件与弹窗/浮层——弹窗即使挂在 drag band 内（如顶栏改名弹窗）
+ *  也不得触发拖窗或双击最大化 */
+export function isWindowDragExcluded(target: Element | null): boolean {
+  return (
+    target === null ||
+    target.closest('button, input, textarea, select, [role="button"], [role="dialog"], [role="menu"], .modal-overlay, .sx-editor-modal-backdrop, .token-gate') !== null
+  );
+}
+
 /** 窗口程序化拖拽:拖拽面是 [data-drag-band]。按下后光标移动满 4px 才发 drag-start,
  *  纯点击不通知壳(壳侧 setPosition 在无边框窗上会改宽高)。mouseup 发 drag-end。
  *  双击拖拽面切换最大化。按钮、输入和弹层不进入拖拽。 */
@@ -71,7 +80,7 @@ export function useWindowDrag(): void {
     const onDown = (e: MouseEvent): void => {
       if (e.button !== 0) return;
       const t = e.target as HTMLElement | null;
-      if (t === null || t.closest('button, input, textarea, select, [role="button"], [role="dialog"], [role="menu"]') !== null) return;
+      if (t === null || isWindowDragExcluded(t)) return;
       if (t.closest('[data-drag-band]') === null) return;
       armed = true;
       sx = e.screenX;
@@ -90,7 +99,7 @@ export function useWindowDrag(): void {
     const onDbl = (e: MouseEvent): void => {
       if (e.button !== 0) return;
       const t = e.target as HTMLElement | null;
-      if (t === null || t.closest('button, input, textarea, select, [role="button"], [role="dialog"], [role="menu"]') !== null) return;
+      if (t === null || isWindowDragExcluded(t)) return;
       if (t.closest('[data-drag-band]') === null) return;
       winBridge()?.toggleMaximize?.();
     };
