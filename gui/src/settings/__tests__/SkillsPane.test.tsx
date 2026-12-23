@@ -83,9 +83,9 @@ describe('SkillsPane(遮蔽标注)', () => {
     const shadowed = container.querySelectorAll('.sx-skill-card.shadowed');
     expect(shadowed).toHaveLength(1);
     expect(shadowed[0].textContent).toContain('alpha');
-    expect(screen.getByText('Shadowed by project skill')).toBeDefined(); // 角标(字段在场才渲染)
+    expect(screen.getByText('Shadowed by project')).toBeDefined(); // 短提示(字段在场才渲染)
     // gating:无 shadowedBy 字段的卡零角标零灰显
-    expect(screen.queryByText('Shadowed by user skill')).toBeNull();
+    expect(screen.queryByText('Shadowed by global')).toBeNull();
     // 分节排序(项目节先于全局节)下卡片序不再固定——按类计数:非遮蔽卡 2 张(alpha 原生+solo)
     const plainCards = container.querySelectorAll('.sx-skill-card:not(.shadowed)');
     expect(plainCards).toHaveLength(2);

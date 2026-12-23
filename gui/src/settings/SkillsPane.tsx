@@ -284,7 +284,17 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
               <div className="sx-skill-head">
                 <span className="sx-skill-id" data-tip={s.sourceDir}>{s.id}</span>
                 {s.shadowedBy !== undefined && (
-                  <span className="sx-shadow-tag">{t(`Shadowed by ${s.shadowedBy} skill`, `被 ${s.shadowedBy} 同名技能遮蔽`)}</span>
+                  <span className="sx-shadow-tag">
+                    {s.shadowedBy === 'project'
+                      ? t('Shadowed by project', '被项目遮蔽')
+                      : s.shadowedBy === 'user'
+                        ? t('Shadowed by global', '被全局遮蔽')
+                        : s.shadowedBy === 'learned'
+                          ? t('Shadowed by learned', '被学习沉淀遮蔽')
+                          : s.shadowedBy === 'plugin'
+                            ? t('Shadowed by plugin', '被插件遮蔽')
+                            : t(`Shadowed by ${s.shadowedBy}`, `被${s.shadowedBy}遮蔽`)}
+                  </span>
                 )}
                 {/* 加载开关(「项目标签位置换开关,控制是否加载,默认开启」):
                     落点=sourceDir 绝对路径;env 覆盖行禁编(设置页惯例);写回=全局档 disabledSkills */}
