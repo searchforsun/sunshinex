@@ -140,11 +140,12 @@ describe('parseSkillResult(技能回执元数据拆段)', () => {
       'Description: 领域助手',
       'Directory: C:/skills/cuckoo',
       'File: C:/skills/cuckoo/SKILL.md',
+      'Metadata: {"kind":"prompt","params":{"source":"learned"}}',
       '',
       '# Cuckoo',
       '正文',
     ].join('\n'));
-    expect(r.meta).toMatchObject({ name: 'Cuckoo', id: 'cuckoo', version: '0.1.0', description: '领域助手', directory: 'C:/skills/cuckoo', file: 'C:/skills/cuckoo/SKILL.md' });
+    expect(r.meta).toMatchObject({ name: 'Cuckoo', id: 'cuckoo', version: '0.1.0', description: '领域助手', directory: 'C:/skills/cuckoo', file: 'C:/skills/cuckoo/SKILL.md', metadata: { kind: 'prompt', params: { source: 'learned' } } });
     expect(r.body).toBe('# Cuckoo\n正文');
   });
   test('旧头无元数据列:首行+Directory 仍可解析,无法识别整串回落原文', () => {

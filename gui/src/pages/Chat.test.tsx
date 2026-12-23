@@ -289,6 +289,7 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
       'Description: 布谷鸟领域助手。',
       `Directory: ${dir}`,
       `File: ${file}`,
+      'Metadata: {"kind":"prompt","params":{"source":"learned"}}',
       '',
       '# Cuckoo',
       '正文内容',
@@ -313,6 +314,8 @@ describe('Chat 会话流 Codex 形(B3b)', () => {
     fireEvent.click(container.querySelector('.tool-summary')!);
     expect(await screen.findByText('布谷鸟领域助手。')).toBeDefined();
     expect(screen.getByText('v0.1.0')).toBeDefined();
+    expect(screen.getByText('prompt')).toBeDefined();
+    expect(screen.getByText('source: learned')).toBeDefined();
     expect(screen.getByText(dir)).toBeDefined();
     expect(container.querySelector('.sx-skill-meta')).not.toBeNull();
     expect(screen.getByText('正文内容')).toBeDefined();

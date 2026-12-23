@@ -12,7 +12,7 @@ import { SearchBar, Switch, ScopeSelect } from './components';
 import type { ScopeSelectConn } from './components';
 import { ModalShell } from '../components/modal-shell';
 import { SkillMeta } from '../components/skill-meta';
-import { parseFrontmatterKV } from '../../../src/frontmatter';
+import { parseFrontmatterFields } from '../../../src/frontmatter';
 
 /**
  * G8c T9 技能面板(设置·技能页):技能清单视图——工具栏(两件套)前端
@@ -108,7 +108,8 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
   const [busyId, setBusyId] = useState<string | null>(null);
   /** SKILL.md 弹窗:id+元数据+正文(null=加载中);Esc/遮罩/× 关闭 */
   const [preview, setPreview] = useState<{
-    id: string; name?: string; description?: string; version?: string; sourceDir?: string; body: string | null;
+    id: string; name?: string; description?: string; version?: string; sourceDir?: string;
+    metadata?: Record<string, unknown>; body: string | null;
   } | null>(null);
   const openPreview = (row: SkillRow): void => {
     if (conn.skillBody === undefined || row.sourceDir === undefined) return;
@@ -121,13 +122,15 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
     });
     conn.skillBody(row.sourceDir, target === 'all' || target === '' ? undefined : target).then(
       (r) => {
-        const kv = parseFrontmatterKV(r.body);
+        const fields = parseFrontmatterFields(r.body);
+        const strOf = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
         const body = r.body.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, '');
         setPreview((p) => (p !== null && p.id === row.id ? {
           ...p,
-          ...(kv.name !== undefined && kv.name !== '' ? { name: kv.name } : {}),
-          ...(kv.description !== undefined && kv.description !== '' ? { description: kv.description } : {}),
-          ...(kv.version !== undefined && kv.version !== '' ? { version: kv.version } : {}),
+          ...(strOf(fields.name) !== undefined ? { name: strOf(fields.name) } : {}),
+          ...(strOf(fields.description) !== undefined ? { description: strOf(fields.description) } : {}),
+          ...(strOf(fields.version) !== undefined ? { version: strOf(fields.version) } : {}),
+          metadata: fields as Record<string, unknown>,
           body,
         } : p));
       },
@@ -352,6 +355,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
           description={preview.description}
           version={preview.version}
           sourceDir={preview.sourceDir}
+          metadata={preview.metadata}
           body={preview.body}
           onClose={() => setPreview(null)}
         />
@@ -365,9 +369,10 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
  *  正文与侧栏 md 预览同源(files-md 排版+md-render 代码块/mermaid/表格),头部复制钮同侧栏 files-act 款。
  *  壳面走 ModalShell 组合（D96：原手写落焦+Esc+backdrop 退役） */
 function SkillPreviewModal({
-  id, name, description, version, sourceDir, body, onClose,
+  id, name, description, version, sourceDir, metadata, body, onClose,
 }: {
-  id: string; name?: string; description?: string; version?: string; sourceDir?: string; body: string | null; onClose: () => void;
+  id: string; name?: string; description?: string; version?: string; sourceDir?: string;
+  metadata?: Record<string, unknown>; body: string | null; onClose: () => void;
 }): JSX.Element {
   const { status: copied, copy } = useCopyFeedback();
   return (
@@ -385,7 +390,8 @@ function SkillPreviewModal({
     >
       <div className="sx-skill-preview-body files-md">
         <SkillMeta id={id} {...(name !== undefined ? { name } : {})} {...(version !== undefined ? { version } : {})}
-          {...(description !== undefined ? { description } : {})} {...(sourceDir !== undefined ? { directory: sourceDir } : {})} />
+          {...(description !== undefined ? { description } : {})} {...(sourceDir !== undefined ? { directory: sourceDir } : {})}
+          {...(metadata !== undefined ? { metadata } : {})} />
         {body === null ? (
           <p className="home-loading">{t('Loading…', '加载中…')}</p>
         ) : (

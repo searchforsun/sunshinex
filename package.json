@@ -43,7 +43,8 @@
     "sqlite-vec": "^0.1.9",
     "ssh2": "^1.17.0",
     "string-width": "4.2.3",
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "yaml": "^2.9.1"
   },
   "optionalDependencies": {
     "@deepseek-ai/node-addon-landlock-run": "^0.1.1"

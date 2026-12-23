@@ -301,8 +301,8 @@ export function parseAskAnswer(result: string):
 }
 
 /** skill 工具回执头元数据（skillHeader 同源）：首行 `[Skill] name (id=… v=…)` +
- *  Description / Directory / File 行；正文自元数据块后空行起。旧档缺 Description/File 行时
- *  仍可解析首行+Directory，正文原样保留。 */
+ *  Description / Directory / File / Metadata(JSON 余下全量元数据) 行；正文自元数据块后空行起。
+ *  旧档缺 Description/File/Metadata 行时仍可解析首行+Directory，正文原样保留。 */
 export interface SkillResultMeta {
   readonly name?: string;
   readonly id?: string;
@@ -310,12 +310,14 @@ export interface SkillResultMeta {
   readonly description?: string;
   readonly directory?: string;
   readonly file?: string;
+  /** 全量 frontmatter 元数据其余键（kind/params/自定义键——JSON 编码行解码） */
+  readonly metadata?: Record<string, unknown>;
 }
 export function parseSkillResult(resultText: string): { meta: SkillResultMeta | null; body: string } {
   const lines = resultText.split(/\r?\n/);
   const head = /^\[Skill\] (.*) \(id=([^ ]*) v=([^)]*)\)$/.exec(lines[0] ?? '');
   if (head === null) return { meta: null, body: resultText };
-  const meta: { name?: string; id?: string; version?: string; description?: string; directory?: string; file?: string } = {
+  const meta: { name?: string; id?: string; version?: string; description?: string; directory?: string; file?: string; metadata?: Record<string, unknown> } = {
     name: head[1],
     id: head[2],
     version: head[3],
@@ -333,6 +335,13 @@ export function parseSkillResult(resultText: string): { meta: SkillResultMeta | 
       meta.directory = line.slice('Directory: '.length);
     } else if (line.startsWith('File: ')) {
       meta.file = line.slice('File: '.length);
+    } else if (line.startsWith('Metadata: ')) {
+      try {
+        const parsed: unknown = JSON.parse(line.slice('Metadata: '.length));
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) meta.metadata = parsed as Record<string, unknown>;
+      } catch {
+        /* 坏 Metadata 行忽略：其余头字段照常 */
+      }
     } else {
       break;
     }

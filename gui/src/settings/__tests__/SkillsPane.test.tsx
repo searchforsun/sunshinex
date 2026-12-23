@@ -187,12 +187,14 @@ describe('SkillsPane(遮蔽标注)', () => {
   it('技能预览弹窗显示元数据(描述/版本/目录)与正文', async () => {
     const { conn } = connOf([{ source: 'user', skills: [row('alpha', { name: 'Alpha Name', description: '卡片描述', sourceDir: '/u/skills/alpha' })] }]);
     conn.skillBody = vi.fn(async () => ({
-      body: ['---', 'name: Alpha Name', 'description: Frontmatter 描述', 'version: 2.3.0', '---', '# 正文标题', '正文内容'].join('\n'),
+      body: ['---', 'name: Alpha Name', 'description: >-', '  Frontmatter 描述', 'version: 2.3.0', 'kind: prompt', 'metadata:', '  ai-meego:', '    skill-type: disposal_skill', '---', '# 正文标题', '正文内容'].join('\n'),
     }));
     const { container } = render(<SkillsPane conn={conn} title="Skills" />);
     fireEvent.click(await screen.findByText('卡片描述'));
     expect(await screen.findByText('Frontmatter 描述')).toBeDefined();
     expect(screen.getByText('v2.3.0')).toBeDefined();
+    expect(screen.getByText('prompt')).toBeDefined();
+    expect(screen.getByText(/skill-type: disposal_skill/)).toBeDefined();
     expect(container.querySelector('.sx-skill-meta-dir')?.textContent).toBe('/u/skills/alpha');
     expect(screen.getByText('正文标题')).toBeDefined();
   });

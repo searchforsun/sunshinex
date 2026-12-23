@@ -2046,6 +2046,10 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-skill-meta-id, .sx-skill-meta-ver { font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); font-family: var(--font-ui); }
 .sx-skill-meta-desc { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sx-skill-meta-dir { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); overflow-wrap: anywhere; }
+.sx-skill-meta-extra { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.sx-skill-meta-row { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.sx-skill-meta-key { flex: none; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); }
+.sx-skill-meta-val { margin: 0; color: var(--fg-secondary); font-size: calc(12px * var(--fz)); white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 /* ② skill 展开:SKILL.md 正文按 markdown 渲染(代码井面) */.tool-md {
   margin: 4px 0 2px; padding: 8px 12px;
   background: var(--surface-code); border-radius: var(--radius-md);

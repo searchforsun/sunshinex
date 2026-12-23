@@ -8,6 +8,7 @@
 | 依赖 | 用途与收敛边界 | 回退预案 |
 |------|----------------|----------|
 | @modelcontextprotocol/sdk | MCP 客户端三传输，收敛于 `harness/mcp/client.ts` 接缝 | 自研最小 stdio JSON-RPC 客户端同接口 |
+| yaml | SKILL.md/agent/team frontmatter 标准 YAML 解析（块标量/嵌套元数据/锚点全量保留），收敛于 `src/frontmatter.ts` 单点；解析失败旧档回退行级宽容解析 | 回退现有行级解析器（非标准语法保真） |
 | ink + react | TUI 组件化渲染层（仅组件/入口），收敛于 `src/tui/` | 退原生 ANSI 最小面 |
 | sqlite-vec | KB 向量后端（`SUNSHINEX_KB_BACKEND=sqlite-vec`），收敛于 store 接缝 | local-json 缺省回退，禁静默切换 |
 | markdown-it | Markdown→IR，唯一消费=markdansi 表格网格回路 | IR 稳定，换解析实现不动渲染层 |

@@ -1,4 +1,5 @@
 import type { Result } from './result';
+import type { FrontmatterValue } from './frontmatter';
 
 /** 多角色子智能体 角色枚举 */
 export type AgentRole = 'planner' | 'developer' | 'tester' | 'reviewer';
@@ -105,6 +106,9 @@ export interface SkillManifest {
   /** 技能所在目录绝对路径（装载/解析时带上）：技能
    *  正文引用的伴随文件（脚本/资源）须按此目录解析，缺来源标注时模型按项目根解析找不到文件 */
   sourceRoot?: string;
+  /** frontmatter 全量元数据（原始键→值：含块标量折叠后的 description、kind/params 及任意自定义键；
+   *  GUI 展开体/预览元数据块全量展示，不丢非标准字段） */
+  metadata?: Record<string, FrontmatterValue>;
 }
 
 /** 智能体团队清单（teams/{id}/team.md 解析结果）：成员按 id 引用 agents 注册表，

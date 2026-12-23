@@ -6,20 +6,36 @@ import { projectsRoot, resolveDataDir, userSkillsDir } from '../config/data-dir'
 import { homeDir } from '../config/env';
 import { loadEffectivePlugins } from '../config/plugins';
 import { isRemoteRoot } from '../config/root-scheme';
-import { FRONTMATTER_RE, parseFrontmatterKV } from '../frontmatter';
+import { FRONTMATTER_RE, parseFrontmatterFields } from '../frontmatter';
+import type { FrontmatterValue } from '../frontmatter';
+import { parseFrontmatterKV } from '../frontmatter';
 
-export { parseFrontmatterKV };
+export { parseFrontmatterKV, parseFrontmatterFields };
 
-/** 解析 skill.md 的简易 frontmatter（--- 块内 key: value；params 为空格分隔的形参清单，kind 仅认 prompt） */
+/** 解析 skill.md 的 frontmatter（支持 YAML 折叠块 `description: >-` 与缩进嵌套元数据；
+ *  params 兼容空格分隔串/列表/缩进映射键；全量字段保留在 metadata 供 GUI 展示） */
 export function parseSkillFrontmatter(md: string): Omit<SkillManifest, 'id'> {
-  const out: Record<string, string> = { name: '', description: '', version: '0.1.0', ...parseFrontmatterKV(md) };
-  const params = out.params ? out.params.split(/\s+/).filter((p) => p.length > 0) : undefined;
+  const fields = parseFrontmatterFields(md);
+  const strOf = (v: FrontmatterValue | undefined): string => (typeof v === 'string' ? v : '');
+  const name = strOf(fields.name);
+  const description = strOf(fields.description);
+  const version = strOf(fields.version) || '0.1.0';
+  const rawParams = fields.params;
+  const params = typeof rawParams === 'string'
+    ? rawParams.split(/\s+/).filter((p) => p.length > 0)
+    : Array.isArray(rawParams)
+      ? rawParams.map((p) => (typeof p === 'string' ? p : JSON.stringify(p)))
+      : rawParams !== undefined && typeof rawParams === 'object'
+        ? Object.keys(rawParams)
+        : undefined;
+  const metadata: Record<string, FrontmatterValue> = { ...fields };
   return {
-    name: out.name,
-    description: out.description,
-    version: out.version,
-    ...(params !== undefined && { params }),
-    ...(out.kind === 'prompt' && { kind: 'prompt' as const }),
+    name,
+    description,
+    version,
+    ...(params !== undefined && params.length > 0 && { params }),
+    ...(fields.kind === 'prompt' && { kind: 'prompt' as const }),
+    ...(Object.keys(metadata).length > 0 && { metadata }),
   };
 }
 
@@ -397,7 +413,9 @@ export function formatSkillsIndex(manifests: SkillManifest[]): string | null {
   );
   return sorted
     .map((m) => {
-      const desc = m.description.length > 128 ? `${m.description.slice(0, 128)}…` : m.description;
+      // 描述压成单行（块标量可能带换行）：清单每条恒一行，防模型索引断行
+      const flat = m.description.replace(/\s+/g, ' ').trim();
+      const desc = flat.length > 128 ? `${flat.slice(0, 128)}…` : flat;
       return `- ${m.name} (id: ${m.id}): ${desc}`;
     })
     .join('\n');
@@ -413,6 +431,15 @@ export function skillHeader(m: SkillManifest, sourceFile?: string): string {
   if (desc !== '') lines.push(`Description: ${desc}`);
   if (m.sourceRoot !== undefined) lines.push(`Directory: ${m.sourceRoot}`);
   if (sourceFile !== undefined) lines.push(`File: ${sourceFile}`);
+  // 全量元数据（name/description/version 已上行头，其余字段含 kind/params/自定义键编码一行）
+  if (m.metadata !== undefined) {
+    const extra: Record<string, FrontmatterValue> = {};
+    for (const [k, v] of Object.entries(m.metadata)) {
+      if (k === 'name' || k === 'description' || k === 'version') continue;
+      extra[k] = v;
+    }
+    if (Object.keys(extra).length > 0) lines.push(`Metadata: ${JSON.stringify(extra)}`);
+  }
   return lines.join('\n');
 }
 

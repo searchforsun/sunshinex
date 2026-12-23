@@ -20,6 +20,69 @@ test('parseSkillFrontmatter：无 frontmatter 回默认值', () => {
   assert.equal(m.version, '0.1.0');
 });
 
+test('上下文技能清单：折叠块 description 经 loadSkills 解析进 formatSkillsIndex（动态命中不落 >-）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-'));
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  const prevUser = process.env.SUNSHINEX_USER_SKILLS_DIR;
+  const prevHome = process.env.HOME;
+  process.env.SUNSHINEX_DATA_DIR = path.join(dir, '.data');
+  process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(dir, 'global-skills-root');
+  process.env.HOME = path.join(dir, 'home');
+  try {
+    const skillDir = path.join(dir, '.sunshinex', 'skills', 'acs-cli');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), [
+      '---',
+      'name: acs-cli',
+      'description: >-',
+      '  Guides agents to install and use the acs-cli tool for ACS login and',
+      '  authenticated open-agent API calls.',
+      'metadata:',
+      '  ai-meego:',
+      '    skill-type: disposal_skill',
+      '---',
+      '# body',
+    ].join('\n'));
+    const list = loadSkills(dir, { builtinRoot: path.join(dir, 'no-builtin-plugins') });
+    const m = list.find((s) => s.id === 'acs-cli');
+    assert.equal(m?.description, 'Guides agents to install and use the acs-cli tool for ACS login and authenticated open-agent API calls.');
+    const index = formatSkillsIndex(list);
+    assert.ok(index !== null && index.includes('- acs-cli (id: acs-cli): Guides agents to install and use the acs-cli tool for ACS login and'));
+    assert.equal(index.includes('>-'), false);
+  } finally {
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;else process.env.SUNSHINEX_DATA_DIR = prevData;
+    if (prevUser === undefined) delete process.env.SUNSHINEX_USER_SKILLS_DIR;else process.env.SUNSHINEX_USER_SKILLS_DIR = prevUser;
+    if (prevHome === undefined) delete process.env.HOME;else process.env.HOME = prevHome;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('parseSkillFrontmatter：YAML 折叠块 description 与任意层缩进元数据全量保留', () => {
+  const md = [
+    '---',
+    'name: acs-cli',
+    'description: >-',
+    '  Guides agents to install and use the acs-cli tool for ACS login and',
+    '  authenticated open-agent API calls.',
+    'version: 0.1.0',
+    'kind: prompt',
+    'params:',
+    '  source: learned',
+    'metadata:',
+    '  ai-meego:',
+    '    skill-type: disposal_skill',
+    '---',
+    '# body',
+  ].join('\n');
+  const m = parseSkillFrontmatter(md);
+  assert.equal(m.description, 'Guides agents to install and use the acs-cli tool for ACS login and authenticated open-agent API calls.');
+  assert.equal(m.description.includes('>-'), false);
+  assert.equal(m.metadata?.kind, 'prompt');
+  assert.deepEqual(m.metadata?.params, { source: 'learned' });
+  assert.deepEqual(m.metadata?.metadata, { 'ai-meego': { 'skill-type': 'disposal_skill' } });
+  assert.deepEqual(m.params, ['source']);
+});
+
 test('loadSkills：扫描项目根 .sunshinex/skills/{id}/skill.md，无 skill.md 的目录被滤除，缺失目录返回空', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-'));
   const prevData = process.env.SUNSHINEX_DATA_DIR;
@@ -177,6 +240,10 @@ test('skillHeader：首行与既有格式逐字节一致（会话去重判据依
   assert.equal(
     skillHeader({ ...base, description: 'desc line', sourceRoot: '/p/.claude/skills/s' } as SkillManifest, '/p/.claude/skills/s/SKILL.md'),
     '[Skill] S (id=s v=1.0.0)\nDescription: desc line\nDirectory: /p/.claude/skills/s\nFile: /p/.claude/skills/s/SKILL.md',
+  );
+  assert.equal(
+    skillHeader({ ...base, description: 'desc', metadata: { name: 'S', description: 'desc', version: '1.0.0', kind: 'prompt', params: { source: 'learned' } } } as SkillManifest),
+    '[Skill] S (id=s v=1.0.0)\nDescription: desc\nMetadata: {"kind":"prompt","params":{"source":"learned"}}',
   );
 });
 
