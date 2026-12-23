@@ -880,3 +880,99 @@ test('纯并行批含 todo_write：整批并发执行，todo_write 不再触发�
   assert.ok(todoResult, '应发射 tool-result 事件');
   assert.ok(todoResult!.at - t0 < 800, `todo_write 结果应在并发路径下立即回程（<800ms），实际 ${todoResult!.at - t0}ms——串行旧口径下被慢调用拖过 1.2s`);
 });
+
+test('运行中阈值压缩：先发 /compact pending，完成后回执，再进下一步', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reactor-notice-'));
+  try {
+    fs.writeFileSync(path.join(tmp, 'big.txt'), 'A'.repeat(40000));
+    const events: SessionEvent[] = [];
+    const replies = ['{"tool":"read","input":{"path":"big.txt"},"done":false}', '{"done":true,"reply":"ok"}'];
+    let call = 0;
+    const adapter = { provider: 'capture', chat: textReplyToChatFace(async () => replies[Math.min(call++, replies.length - 1)]!) };
+    const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'acceptEdits'), new ProcessSandbox(), tmp);
+    const registry = new ToolRegistry();
+    for (const t of builtinTools(safety, tmp)) registry.register(t);
+    const context = new ContextManager(tmp, new FileStore(tmp));
+    const reactor = new Reactor({ registry, safety, context, model: adapter, onEvent: (e) => events.push(e) });
+    const r = await reactor.run({ goal: 'x' }, { maxSteps: 3, budget: { total: 3000, reserve: 2300, summaryTokenBudget: 350, rereadTokenBudget: 350 } });
+    assert.equal(r.done, true);
+    const pendingIdx = events.findIndex((e) => e.type === 'tool-call' && e.text === '/compact' && e.payload?.status === 'pending');
+    assert.ok(pendingIdx >= 0, '应先发 /compact pending 异步提示');
+    const callId = events[pendingIdx]!.payload?.callId;
+    assert.equal(typeof callId, 'string');
+    const resultIdx = events.findIndex((e, i) => i > pendingIdx && e.type === 'tool-result' && e.payload?.callId === callId);
+    assert.ok(resultIdx > pendingIdx, '配套 tool-result 回执');
+    assert.equal(events[resultIdx]!.payload?.status, 'completed');
+    assert.equal(events[resultIdx]!.payload?.ok, true);
+    assert.match(events[resultIdx]!.text ?? '', /^Context compacted \(ctx \d+ → \d+ tokens\)$/);
+    const priorToolResult = events.findIndex((e, i) => i < pendingIdx && e.type === 'tool-result');
+    assert.ok(priorToolResult >= 0, '压缩应发生在上一轮工具结果行之后（运行中步边界）');
+    const starts = events.map((e, i) => ({ e, i })).filter(({ e }) => e.type === 'model-start');
+    assert.ok(starts.length >= 2, '压缩后继续下一步');
+    assert.ok(resultIdx < starts[1]!.i, '压缩完成回执先于下一步 model-start');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('fork 作用域压缩走私有视图：不写父压缩块、不裁父链', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reactor-fork-private-'));
+  try {
+    const events: SessionEvent[] = [];
+    const prompts: string[] = [];
+    const adapter = { provider: 'capture', chat: textReplyToChatFace(async (p) => { prompts.push(p); return '{"done":true,"reply":"ok"}'; }) };
+    const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'acceptEdits'), new ProcessSandbox(), tmp);
+    const registry = new ToolRegistry();
+    for (const t of builtinTools(safety, tmp)) registry.register(t);
+    const context = new ContextManager(tmp, new FileStore(tmp));
+    context.appendChain([
+      { action: 'tool-result', observation: 'Y'.repeat(2000) },
+      { action: 'tool-result', observation: 'Z'.repeat(2000) },
+    ]);
+    const reactor = new Reactor({ registry, safety, context, model: adapter, onEvent: (e) => events.push(e) });
+    const r = await reactor.run({ goal: 'x' }, { scope: 'fork', budget: { total: 3000, reserve: 2800, summaryTokenBudget: 1400, rereadTokenBudget: 1400 } });
+    assert.equal(r.done, true);
+    assert.ok(prompts[0]!.includes('[Compacted summary'), 'fork 私有压缩生效于本 fork 视图');
+    assert.equal(context.compactionCount(), 0, '父压缩协调器零计数');
+    assert.equal(context.compactedView().length, 0, '父压缩块未被写入');
+    assert.equal(context.chainView().length, 2, '父链未被折叠');
+    const pendingIdx = events.findIndex((e) => e.type === 'tool-call' && e.text === '/compact' && e.payload?.status === 'pending');
+    assert.ok(pendingIdx >= 0);
+    const callId = events[pendingIdx]!.payload?.callId;
+    const resultIdx = events.findIndex((e, i) => i > pendingIdx && e.type === 'tool-result' && e.payload?.callId === callId);
+    assert.ok(resultIdx > pendingIdx && events[resultIdx]!.payload?.status === 'completed');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('反应式溢出压缩同样发 /compact pending/completed 事件对', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reactor-reactive-notice-'));
+  try {
+    const events: SessionEvent[] = [];
+    let calls = 0;
+    const adapter = {
+      provider: 'openai',
+      chat: async (): Promise<import('../types').ChatResult> => {
+        calls++;
+        if (calls === 1) throw new Error('maximum context length exceeded: prompt 900000 tokens');
+        return { finish: 'stop', content: 'ok', toolCalls: [] };
+      },
+    } satisfies ModelAdapter;
+    const safety = new SafetyChain(new SecurityGuard(new PolicyEngine(), 'acceptEdits'), new ProcessSandbox(), tmp);
+    const registry = new ToolRegistry();
+    for (const t of builtinTools(safety, tmp)) registry.register(t);
+    const context = new ContextManager(tmp, new FileStore(tmp));
+    const reactor = new Reactor({ registry, safety, context, model: adapter, onEvent: (e) => events.push(e) });
+    const r = await reactor.run({ goal: 'probe' });
+    assert.equal(r.stopReason, 'done');
+    const pendingIdx = events.findIndex((e) => e.type === 'tool-call' && e.text === '/compact' && e.payload?.status === 'pending');
+    assert.ok(pendingIdx >= 0);
+    const callId = events[pendingIdx]!.payload?.callId;
+    const resultIdx = events.findIndex((e, i) => i > pendingIdx && e.type === 'tool-result' && e.payload?.callId === callId && e.payload?.status === 'completed');
+    assert.ok(resultIdx > pendingIdx);
+    assert.match(events[resultIdx]!.text ?? '', /^Context compacted \(ctx \d+ → \d+ tokens\)$/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -63,6 +63,16 @@ test('task-state：tool-call 的 ActiveCall 携带 target（spawn 活动行呈�
   assert.equal(s.activeCalls.length, 0, '结果回程清行');
 });
 
+test('task-state：/compact 命令内联事件活动行呈压缩中标签，回执即清行', () => {
+  let s = initialTaskState();
+  s = applyTaskState(s, ev('tool-call', '/compact', { callId: 'cmd_1', input: {}, status: 'pending' }));
+  assert.equal(s.phase, 'tool-pending');
+  assert.equal(s.activeCalls.length, 1);
+  assert.equal(s.activeCalls[0]!.target, 'Compacting', '活动行走命令标签而非 /COMPACT 工具动词');
+  s = applyTaskState(s, ev('tool-result', 'Context compacted (ctx 10 → 3 tokens)', { callId: 'cmd_1', status: 'completed', ok: true }));
+  assert.equal(s.activeCalls.length, 0, '压缩完成回执清行');
+});
+
 test('task-state：model-retry 记录第 n/10 次重连与原因；recovered/新轮/出错清除', () => {
   let s = applyTaskState(initialTaskState(), ev('model-start', undefined, { step: 1 }));
   s = applyTaskState(s, ev('model-retry', 'HTTP 502', { attempt: 3, max: 10, delayMs: 4000, reason: 'HTTP 502' }));

@@ -9,6 +9,7 @@ import { crashWindowEntries, entriesToChainSteps } from '../session/seglog';
 import { collectRestorePlan, applyRestorePlan } from './session-snapshots';
 import { renderMd } from './md-ansi';
 import { toolCallLine } from './tool-verbs';
+import { isCommandToolEntry, commandRunningText, localizeCommandResultText } from './command-entry';
 import type { ToolDisplayMeta } from '../harness/tools';
 import type { ChatItem } from './chat-model';
 import { reduceSteerRows, reduceSegRows } from '../session/seglog';
@@ -134,6 +135,18 @@ export function entriesToChatItems(entries: readonly KernelEntry[], mdWidth: () 
       continue;
     }
     if (e.kind === 'tool') {
+      if (isCommandToolEntry(e)) {
+        // 斜杠命令内联条目按系统提示重建（与 live 投影同形；不落普通工具两行）
+        const ok = e.result?.ok ?? true;
+        items.push({
+          role: 'system',
+          text: e.result !== undefined ? localizeCommandResultText(e.name ?? '', e.result.text, ok) : commandRunningText(e.name ?? ''),
+          ts: e.ts,
+          seq,
+          ...(e.result !== undefined && !ok ? { level: 'error' as const } : {}),
+        });
+        continue;
+      }
       items.push({ role: 'tool', kind: 'call', text: toolCallLine(e.name ?? '…', e.input, meta), pending: false, callId: e.callId, ts: e.ts, seq });
       items.push({
         role: 'tool', kind: 'result', text: e.result?.text ?? '…', ok: e.result?.ok ?? true, callId: e.callId, ts: e.ts, seq: items.length + 2,

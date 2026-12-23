@@ -5603,11 +5603,17 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 面板头行顶置（2026-11-28 三轮裁定「SUNX/查询标题在顶栏同位显示,X 紧跟标题,下侧分割线」）：
    占 toolbar 条高,行下 1px 分割线;旧 padding-top 让位+面板内 sx-side-head 行一并退役。 */
 .sx-panel-head { flex: none; display: flex; align-items: center; gap: 6px; height: var(--toolbar-h); padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); }
-.sx-panel-head-title { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); letter-spacing: 0.5px; }
+/* 面板头右缘让位顶栏右侧三图标簇（desktop: 窗控 116 + 图标 112 + 缝 8；web: 贴右 12 + 图标 112 + 缝 8） */
+.sx-shell.sx-desktop .sx-group-page .sx-panel-head { padding-right: 236px; }
+.sx-shell:not(.sx-desktop) .sx-group-page .sx-panel-head { padding-right: 132px; }
+.sx-panel-head-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); letter-spacing: 0.5px; }
 /* Sunx 面板=群聊右栏（复用 SunxBoardTab/SUNX 总览卡面；groupId 过滤=群隔离）。
    边界对齐普通会话右栏（2026-11-27 二轮裁定「参考普通会话侧栏」）：左缘 1px 边界线；
    2026-11-28 三轮：拖宽加回（--sb-w+sx-resizer）。 */
 .sx-group-sunx-panel { width: var(--sb-w, 360px); min-width: 280px; border-left: 1px solid var(--border); background: var(--surface); }
+/* 群聊右侧双面板停靠态最小宽放宽到容得下顶栏三图标簇；左菜单让位后群页 100% 已不含菜单宽，
+   max-width 不再二次减 --menu-occ（旧双扣致主对话永远到不了最小宽、拖宽被 CSS 上限卡死） */
+.sx-group-page .sx-sidebar { min-width: var(--group-side-min, 380px); max-width: calc(100% - var(--main-min-w, 340px)); }
 .sx-group-sunx-panel .insight-tab { flex: 1; min-height: 0; padding: 8px 6px; }
 .sx-group-sunx-panel .sx-sunxboard-grid { grid-template-columns: 1fr; padding: 2px 6px 4px; }
 .sx-group-sunx-panel .sx-sunxboard-card { max-width: none; }

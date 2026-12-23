@@ -399,10 +399,17 @@ export function loadCrossProjectSkillGroups(root?: string, opts?: SkillsLoadOpts
   return [...out, ...pluginSkillGroups(root, opts?.builtinRoot)]; // 插件组尾随一份（全局资产，不随域枚举展开）
 }
 
-/** 仅 user 组（G8c T6 daemon 裁定）：无项目上下文（root 缺省）时的分组面——userSkillsDir 全局可扫
- *  仍出 user 组；project/learned 两段均 root 锚定，缺席即不出（空组不占位） */
+/** 仅 user 组（G8c T6 daemon 裁定）：无项目上下文（root 缺省）时的分组面——全局用户根链
+ *  （原生 userSkillsDir + HOME 四兼容根）与装载面 user 段同口径；project/learned 两段均 root 锚定，
+ *  缺席即不出（空组不占位） */
 export function loadUserSkillsGroup(): SkillsGroup {
-  return { source: 'user', skills: loadSkillsChain([userSkillsDir()]).map(skillRow) };
+  return { source: 'user', skills: loadSkillsChain(userSkillDirs()).map(skillRow) };
+}
+
+/** 无 root 全局面分组：全局用户根 + 全局启用的插件技能（插件是全局资产，root 缺省按全局插件配置
+ *  装载）；project/learned 锚定 root 不出。群聊/全局设置视图等无项目上下文面共用 */
+export function loadGlobalSkillGroups(root?: string, opts?: SkillsLoadOpts): SkillsGroup[] {
+  return [loadUserSkillsGroup(), ...pluginSkillGroups(root, opts?.builtinRoot)];
 }
 
 /** 技能清单格式化（对标 Claude Code 常驻技能清单）：每技能一行 `- name: description`，按 name 码点字典序排序（locale 无关，跨环境逐字节稳定——前置段冻结先例）；description 截 128 加省略号控预算；空清单返回 null（零条目零注入开销） */

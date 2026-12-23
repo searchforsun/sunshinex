@@ -729,6 +729,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             <GroupChatPage
               conn={connInstance}
               groupId={groupChatId}
+              root={openRoot}
               onClose={onCloseSunxGroupChat}
               /* 菜单关闭态呼出簇（「群组[页开]左侧菜单关闭没有《》【|】」）:
                  群页盖住会话顶栏的导航/菜单钮,页内自备同簇 */

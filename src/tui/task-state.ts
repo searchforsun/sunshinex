@@ -1,5 +1,6 @@
 import { SessionEvent } from '../types';
 import { toolCallLine } from './tool-verbs';
+import { commandActivityLabel } from './command-entry';
 import type { ToolDisplayMeta } from '../harness/tools';
 
 /** 活任务阶段（瞬态不落 journal，规格 §4）：idle=无任务、thinking=等待首 token/动作、responding=正文流式中、tool-pending=有未决调用、tool-awaiting=审批挂起 */
@@ -64,10 +65,11 @@ export function applyTaskState(s: LiveTaskState, e: SessionEvent, meta?: Readonl
       if (callId.length === 0) return s;
       const clean = withoutRetry(s);
       if (clean.activeCalls.some((c) => c.callId === callId)) return { ...clean, phase: 'tool-pending' };
+      const name = e.text ?? '';
       const call: ActiveCall = {
         callId,
-        verb: e.text ?? '',
-        target: toolCallLine(e.text ?? '', e.payload?.input, meta),
+        verb: name,
+        target: name.startsWith('/') ? commandActivityLabel(name) : toolCallLine(name, e.payload?.input, meta),
         startedAt: Date.now(),
       };
       return { phase: 'tool-pending', activeCalls: [...clean.activeCalls, call] };

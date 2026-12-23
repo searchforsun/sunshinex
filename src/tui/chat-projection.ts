@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { closeLiveBlock, sealLiveReply } from './md-stream';
 import { archiveChild } from './child-panel';
 import { toolCallLine } from './tool-verbs';
+import { isCommandToolEntry, localizeCommandResultText } from './command-entry';
 import { spawnBaseLabel } from './chat-model';
 import type { ChatItem } from './chat-model';
 import { isQuietNotice, type KernelEntry, type SessionStats } from '../session/entry';
@@ -79,6 +80,14 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
     const e = ev.entry;
     if (e.kind === 'tool') {
       sealLiveReply(ctrl); // 工具边界旁白封口:尾块先落静态区,工具行其后来(S2 起自原始面移此)
+      if (isCommandToolEntry(e)) {
+        // 斜杠命令内联条目（Reactor 自动压缩等）：运行态由底部活动行承载，静态区只落终态回执
+        if (e.result !== undefined && !ctrl.archivedToolSeqs.has(e.seq)) {
+          ctrl.archivedToolSeqs.add(e.seq);
+          ctrl.pushMsg('system', localizeCommandResultText(e.name ?? '', e.result.text, e.result.ok), e.result.ok ? undefined : { level: 'error' });
+        }
+        return;
+      }
       return archiveToolOpenOn(ctrl, e);
     }
     if (e.kind === 'notice') {
@@ -91,7 +100,15 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
     return; // run(状态栏)/assistant·thinking(流式面)/user(submit 本地回显)不入投影
   }
   if (ev.t === 'seg-update') {
-    archiveToolEntryOn(ctrl, ev.entry); // 发射面只产 tool 回填(P3 §3.1b)
+    const e = ev.entry;
+    if (isCommandToolEntry(e)) {
+      if (e.result !== undefined && !ctrl.archivedToolSeqs.has(e.seq)) {
+        ctrl.archivedToolSeqs.add(e.seq);
+        ctrl.pushMsg('system', localizeCommandResultText(e.name ?? '', e.result.text, e.result.ok), e.result.ok ? undefined : { level: 'error' });
+      }
+      return;
+    }
+    archiveToolEntryOn(ctrl, e); // 发射面只产 tool 回填(P3 §3.1b)
   }
 }
 
@@ -175,7 +192,9 @@ function persistKernelEventOn(ctrl: SessionController, ev: KernelEvent): void {
  *  P8:挂起面从内核推导（pendingTools——「在池即未回程」，种子条目天然不含）；登记 seq 防
  *  迟到 seg-update 二次定格 */
 export function flushPendingCallsOn(ctrl: SessionController): void {
-  const pend = ctrl.kernelPendingTools().filter((e) => !ctrl.archivedToolSeqs.has(e.seq));
+  const pending = ctrl.kernelPendingTools().filter((e) => !ctrl.archivedToolSeqs.has(e.seq));
+  const pend = pending.filter((e) => !isCommandToolEntry(e));
+  for (const e of pending) if (isCommandToolEntry(e)) ctrl.archivedToolSeqs.add(e.seq);
   if (pend.length === 0) return;
   const flushed: ChatItem[] = pend.map((e) => ({
     role: 'tool', text: toolCallLine(e.name ?? '…', e.input, ctrl.runtime.toolDisplay), ts: Date.now(), seq: ++ctrl.msgSeq,

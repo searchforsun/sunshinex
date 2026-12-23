@@ -7,9 +7,9 @@ import { t } from '../../i18n';
 import { SunxIcon } from '../../sunx-icon';
 import { SunxBoardTab } from '../../tabs/SunxBoardTab';
 import { fmtTime } from './group-message-view';
-import { MIN_TAB_WIDTH } from '../../tabs/tab-state';
 import { MAIN_MIN_WIDTH } from '../../thread-width';
 import { zoomScale } from '../../ui-zoom';
+import { GROUP_SIDE_MIN_WIDTH } from '../../group-contract';
 
 // D114 批5 拆分件（docs/TECH-DEBT-LOG.md D114；右侧双面板）：查询侧栏与 SUNX 面板自
 // GroupChatPage.tsx 迁出——两面板自管态（宽度/查询词/命中列/聚焦定时器）与拖宽件、活滤去抖
@@ -21,15 +21,23 @@ function startPanelResize(e: ReactMouseEvent<HTMLDivElement>, ref: MutableRefObj
   e.preventDefault();
   const el = e.currentTarget;
   el.classList.add('active');
+  const shell = ref.current?.closest('.sx-shell');
+  shell?.classList.add('sx-dragging', 'sx-sb-drag'); // 停用宽度过渡:逐帧跟手,不收尾橡皮筋
   const startX = e.clientX;
-  const cap = (): number => window.innerWidth / zoomScale() - MAIN_MIN_WIDTH;
+  /** 上界按群页实际可用宽（已扣左菜单 --menu-occ）算:满宽拖到主对话 MAIN_MIN_WIDTH 即停 */
+  const cap = (): number => {
+    const host = ref.current?.parentElement;
+    const avail = host !== undefined && host !== null && host.clientWidth > 0 ? host.clientWidth : window.innerWidth / zoomScale();
+    return Math.max(GROUP_SIDE_MIN_WIDTH, avail - MAIN_MIN_WIDTH);
+  };
   let next = width;
   const onMove = (ev: MouseEvent): void => {
-    next = Math.max(MIN_TAB_WIDTH, Math.min(cap(), width + (startX - ev.clientX) / zoomScale()));
+    next = Math.max(GROUP_SIDE_MIN_WIDTH, Math.min(cap(), width + (startX - ev.clientX) / zoomScale()));
     ref.current?.style.setProperty('--sb-w', `${next}px`);
   };
   const stop = (): void => {
     el.classList.remove('active');
+    shell?.classList.remove('sx-dragging', 'sx-sb-drag');
     window.removeEventListener('mousemove', onMove);
     window.removeEventListener('mouseup', stop);
     ref.current?.style.removeProperty('--sb-w');
@@ -51,7 +59,7 @@ export function GroupSunxPanel({ conn, groupId, onClose, onOpenMember, onOpenSes
   onOpenSession: (sessionId: string, root: string) => void;
 }): JSX.Element {
   /** SUNX 面板宽度（「拖动侧栏宽度要加回来」）：与查询侧栏同一 .sx-resizer 件 */
-  const [sunxPanelWidth, setSunxPanelWidth] = useState(360);
+  const [sunxPanelWidth, setSunxPanelWidth] = useState(GROUP_SIDE_MIN_WIDTH);
   const sunxPanelRef = useRef<HTMLElement | null>(null);
   return (
     <aside

@@ -264,10 +264,6 @@ export class SessionController {
     this.notify();
     if (confirm) await this.confirmPlan(true, undefined, 'full-access');
   }
-  /** 最近一次压缩事件时的 ctx 水位（自动压缩留痕 before → after 用；/compact 路径不消费） */
-  private compactWatermark = 0;
-  /** compact 事件序号（1-based）：一次压缩 = applyCompaction + trimChainFront 恰两条，留痕按序配对消歧 */
-  private compactEventSeq = 0;
   /** 任务轮首 miss 提示判定（规格 D 观测小件）：每任务轮首重置；提示一次后不再重复 */
   turnMissHinted = false; // 公开 = 拆分件 commands-plan 置位消费（D52；轮首 miss 判定单点语义不变）
   /** 裁决权注入（SessionOpts.asker）：挂起语义不变，回填后咨询并以其为最终裁决；公开 = 拆分件 approval 消费 */
@@ -405,20 +401,7 @@ export class SessionController {
     this.runtime.harness.context.onContextChange((c) => {
       if (c.kind === 'append') this.journal?.log({ t: 'chain', steps: c.steps });
       else if (c.kind === 'snap') this.persistSnapshotRow(); // 快照翻新（reloadContext：/init·/new·压缩）：新行落档,末行为准（2026-10-31 spec §2）
-      else if (c.kind === 'compact') {
-        this.journal?.log({ t: 'compact', chainFrom: c.chainFrom, compacted: c.compacted });
-        // 自动压缩消息流留痕（CC auto-compact 口径）：一次压缩 = applyCompaction + trimChainFront 两条 compact 事件，
-        // 以事件序号配对（重放按序覆盖同款语义）——成对第一/第二条都不上屏，第三条起（新一轮压缩首个事件）上屏；
-        // 消歧靠任务态：/compact 自带回执（handleSlash 分支），此处仅任务运行中（自动路径）补水位留痕
-        this.compactEventSeq++;
-        const isPairSecond = this.compactEventSeq % 2 === 0; // 一次压缩 = 恰两条事件；第二条=折链收口
-        if (isPairSecond && this.state.status === 'running') {
-          const before = this.compactWatermark;
-          const after = this.state.metrics.ctxUsed;
-          this.pushNotice(t(`Context compacted (ctx ${before} → ${after} tokens)`, `上下文已压缩（水位 ${before} → ${after} tokens）`));
-          this.compactWatermark = after;
-        }
-      }
+      else if (c.kind === 'compact') this.journal?.log({ t: 'compact', chainFrom: c.chainFrom, compacted: c.compacted });
     });
     if (opts.resumePicker) void resumeFlow(this);
     if (opts.continueLast) this.resumeLatest();

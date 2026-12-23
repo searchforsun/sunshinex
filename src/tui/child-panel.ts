@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import type { SessionEvent } from '../types';
 import { toolCallLine } from './tool-verbs';
+import { commandActivityLabel, commandRunningText, localizeCommandResultText, looksLikeCompactResult } from './command-entry';
 import { formatDuration, formatTokens } from './format';
 import { serializeMultiline, pairChildResults } from './chat-model';
 import type { ChildLiveState } from './chat-model';
@@ -115,12 +116,16 @@ export function onChildEvent(ctrl: SessionController, e: SessionEvent, label: st
       // 同 callId 幂等(「结果渲染到最后一个工具上」病根):执行起点补发 running(batch-runner
       // 同 callId 二次 tool-call)在转录面不重复追加——主链内核按 pending 槽幂等回填,子面板转录同规;
       // 双行入列时 pairChildResults 的 byId 后写覆盖前写,结果行挂到升级条、pending 条裸奔即错位病根
+      const name = e.text ?? '';
+      const isCommand = name.startsWith('/');
+      const callText = isCommand ? commandRunningText(name) : toolCallLine(name, e.payload?.input, ctrl.runtime.toolDisplay);
+      const activityTarget = isCommand ? commandActivityLabel(name) : callText;
       const duplicatedCall = callId !== '' && transcript.some((l) => l.kind === 'call' && l.callId === callId);
       transcript = duplicatedCall
         ? transcript
-        : [...transcript, { kind: 'call', text: toolCallLine(e.text ?? '', e.payload?.input, ctrl.runtime.toolDisplay), ...(callId ? { callId } : {}) }];
+        : [...transcript, { kind: 'call', text: callText, ...(callId ? { callId } : {}) }];
       const calls = callId
-        ? [...(child.calls ?? []).filter((c) => c.callId !== callId), { callId, target: toolCallLine(e.text ?? '', e.payload?.input, ctrl.runtime.toolDisplay), startedAt: Date.now() }]
+        ? [...(child.calls ?? []).filter((c) => c.callId !== callId), { callId, target: activityTarget, startedAt: Date.now() }]
         : child.calls;
       commitChild(ctrl, list, idx, { ...child, transcript, steps, tokens, calls, bufText: buf || undefined, bufThink, thinkStartedAt }, buf);
       return;
@@ -130,7 +135,11 @@ export function onChildEvent(ctrl: SessionController, e: SessionEvent, label: st
       flushBuf();
       closeThink();
       const callId = typeof e.payload?.callId === 'string' ? e.payload.callId : '';
-      transcript = [...transcript, { kind: 'result', text: e.text ?? '', ok: e.payload?.ok === true, ...(callId ? { callId } : {}) }];
+      const ok = e.payload?.ok === true;
+      const rawText = e.text ?? '';
+      // 子智能体事件不带工具名：压缩回执走特征识别，其余命令按调用行文本锚定 /compact
+      const commandName = looksLikeCompactResult(rawText) || transcript.some((l) => l.kind === 'call' && l.callId === callId && l.text === commandRunningText('/compact')) ? '/compact' : undefined;
+      transcript = [...transcript, { kind: 'result', text: commandName !== undefined ? localizeCommandResultText(commandName, rawText, ok) : rawText, ok, ...(callId ? { callId } : {}) }];
       const calls = callId ? (child.calls ?? []).filter((c) => c.callId !== callId) : child.calls;
       commitChild(ctrl, list, idx, { ...child, transcript, steps, tokens, calls, bufText: buf || undefined, bufThink, thinkStartedAt }, buf);
       return;

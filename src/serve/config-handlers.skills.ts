@@ -11,6 +11,7 @@ import {
   isSkillDisabled,
   learnedSkillsDir,
   loadCrossProjectSkillGroups,
+  loadGlobalSkillGroups,
   loadSkillsGrouped,
   loadUserSkillsGroup,
   removeLearnedSkill,
@@ -91,9 +92,9 @@ function enrichSkillsGroups(groups: SkillsGroup[], anchor: string | undefined, s
 
 /** GET /settings/skills?root=（G8c T6，Settings 页 Skills 清单数据源）：root 在场 → loadSkillsGrouped
  *  三组固定序（project/user/learned；组内沿装载序去重、跨组不去重——重复 id 是多源同名的事实呈现，
- *  遮蔽裁决属装配面 loadSkills，视图不预裁）。无 root = 仅 user 组（userSkillsDir 全局可扫；
+ *  遮蔽裁决属装配面 loadSkills，视图不预裁）。无 root = 全局面（全局用户根链 + 全局插件技能；
  *  project/learned 均 root 锚定缺席——空组不占位，与 /settings·/settings/mcp「无 root 仅全局面」
- *  同裁定，但 skills 的全局面是 userSkillsDir 而非 userConfigDir 文件）。
+ *  同裁定）。
  *  Task 25 富化：行补 sourceDir/shadowedBy（见 enrichSkillsGroups——catalog listSkills 消费单点） */
 export function handleSkillsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = urlOf(req);
@@ -106,7 +107,7 @@ export function handleSkillsGet(io: ConfigHandlerIo, req: http.IncomingMessage, 
     io.send(res, 200, { groups: markDisabledSkills(enrichSkillsGroups(groups, root, ['user'])) });
     return;
   }
-  const groups = enrichSkillsGroups(root !== undefined ? loadSkillsGrouped(root) : [loadUserSkillsGroup()], root, ['project', 'user', 'learned']);
+  const groups = enrichSkillsGroups(root !== undefined ? loadSkillsGrouped(root) : loadGlobalSkillGroups(), root, ['project', 'user', 'learned']);
   // learned 行附 body(学习技能内容原样展示;点击正文 学习|更新技能 →
   // 侧栏展开指定技能」):GUI 学习技能页展开行直读原文件(frontmatter+正文,落盘即所见);仅 learned
   // 组附(项目/user 用户资产不含正文投影,量控);读失败不落键(展开面退回 description 渲染)

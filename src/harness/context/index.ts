@@ -15,7 +15,7 @@ import { ContextWindow, ContextChunk } from './window';
 import { DriftDetector } from './drift-detector';
 import { ChainLedger } from './chain-ledger';
 import { CompactionCoordinator, runCompaction } from './compaction';
-import type { ApplyCompactionOpts, RunCompactionResult } from './compaction';
+import type { ApplyCompactionOpts, CompactionHost, RunCompactionResult } from './compaction';
 import { chainToHistoryItems, contextBreakdown } from './breakdown';
 import type { ContextBreakdown } from './breakdown';
 import { resolveRunWindow, compactionThreshold, compactionReserveFromThreshold } from '../../config/termination-config';
@@ -303,6 +303,34 @@ export class ContextManager {
     return this.compaction.compactedView();
   }
 
+  /** fork 私有压缩面：fork 子体只能压缩自己的上下文视图——独立窗口/协调器/压缩块，不写父级共享
+   *  compacted 块、不裁父链、不刷新共享快照（并发子体与父会话互不覆盖）。seedCompacted 复制父级
+   *  当前压缩块作为基线，fork 首帧与父前缀连续。 */
+  forkCompactionHost(seedCompacted: readonly ContextItem[] = []): PrivateCompactionHost {
+    const window = new ContextWindow();
+    const coordinator = new CompactionCoordinator({
+      window,
+      root: this.rootPath,
+      configRoot: this.configRoot,
+      archive: this.archive,
+      recentFiles: () => this.recentFiles(),
+      chainFrom: () => 0,
+      onCompact: () => {},
+    });
+    coordinator.restoreCompacted([...seedCompacted]);
+    return {
+      root: this.rootPath,
+      window,
+      archive: this.archive,
+      chainView: () => [],
+      foldableItems: (assembled) => this.foldableItems(assembled),
+      applyCompaction: (chunks, opts) => coordinator.apply(chunks, opts),
+      reloadContext: () => {},
+      trimChainFront: () => {},
+      compactedView: () => coordinator.compactedView(),
+    };
+  }
+
   /** 压缩水位只读视图（薄委托）：链前 N 行已折叠进压缩块（chainView 不含这部分） */
   chainFromView(): number {
     return this.ledger.fromView();
@@ -426,6 +454,9 @@ export class ContextManager {
 function memoryIndexText(root: string, dataDir?: string): string {
   return readMemoryIndex(memoryDir(root, dataDir));
 }
+
+/** fork 私有压缩宿主（runCompaction 消费面 + 私有压缩块读面） */
+export type PrivateCompactionHost = CompactionHost & { compactedView(): ContextItem[] };
 
 export interface AutoCompactionBudget {
   total: number;

@@ -10,7 +10,8 @@ import { BatchRunner } from './batch-runner';
 import { toolArgsProgressOf } from './tool-args-progress';
 import { stableSegmentOf } from './prompts/shared';
 import { entityContainersLineAssembled } from './entity-containers';
-import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction, type AutoCompactionBudget } from './context';
+import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction, type AutoCompactionBudget, type PrivateCompactionHost } from './context';
+import { newId } from '../ids';
 import { envWorkdirLine } from './prompts/shared';
 import { buildMessages, formatToolCallLine, PHASE_ACTION, TOOL_CALL_ACTION, TOOL_RESULT_ACTION } from './context/messages';
 import { resolveMemoryConfig } from '../config/memory-config';
@@ -188,6 +189,16 @@ export class Reactor {
     // fork 模型缺省基座：会话链视图即本 run 前缀（结构性 fork，不传 seed 即续接主链）；
     // 新步骤号自链尾续起，prompt 呈「稳定段 → 链前缀 history → 新步尾部追加」形态；guardrail 迭代计数只约束本 run 新增步
     const scope = opts?.scope ?? 'session';
+    // fork 私有压缩单写者：fork 子代（子智能体/图节点/队友）只压自己的上下文视图，不写共享压缩块/父链/快照
+    const forkCompaction: PrivateCompactionHost | undefined =
+      scope === 'fork' ? this.deps.context.forkCompactionHost(this.deps.context.compactedView()) : undefined;
+    const compactHost = forkCompaction ?? this.deps.context;
+    const compactWindow = forkCompaction?.window ?? this.deps.context.window;
+    const compactedView = (): ContextItem[] => (forkCompaction !== undefined ? forkCompaction.compactedView() : this.deps.context.compactedView());
+    const assembleFor = (history: ContextItem[]): ContextItem[] =>
+      forkCompaction !== undefined
+        ? [...this.deps.context.snapshotView(), ...forkCompaction.compactedView(), ...history]
+        : this.deps.context.assemble(history);
     // 插入让路面只对主链 session 作用域生效：fork 子代（子智能体/图节点/队友）执行期不透传（防子代内部工具误让路）
     const promote = scope === 'session' ? this.deps.promote : undefined;
     const seed = opts?.seedHistory ?? this.deps.context.chainView();
@@ -229,8 +240,8 @@ export class Reactor {
     const compactOpts = () => ({
       summaryTokenBudget: budget.summaryTokenBudget,
       rereadTokenBudget: budget.rereadTokenBudget,
-      // 折链计数=未折余量（口径见上方游标与 foldOf 注）
-      chainFoldedCount: foldOf(compactedUpToStep) - trimmedRows,
+      // 折链计数=未折余量（口径见上方游标与 foldOf 注）；fork 私有面不折主链
+      chainFoldedCount: forkCompaction !== undefined ? 0 : foldOf(compactedUpToStep) - trimmedRows,
       summaryModel: adapter,
     });
     let done = false;
@@ -325,30 +336,42 @@ export class Reactor {
         break;
       }
       // observe: 装配 → 估算 → 滞回门 → 收敛环（spec §2.2：压缩当轮即以收敛后上下文组装）
-      let items = this.deps.context.assemble(this.toHistory(steps, compactedUpToStep));
-      let est = this.deps.context.window.estimate(items);
+      let items = assembleFor(this.toHistory(steps, compactedUpToStep));
+      let est = compactWindow.estimate(items);
       const overThreshold = () =>
-        this.deps.context.window.shouldCompact({ total: budget.total, used: est.used, reserve: budget.reserve });
+        compactWindow.shouldCompact({ total: budget.total, used: est.used, reserve: budget.reserve });
       // 滞回门（跨步节流，环外判定一次）：≥2 新步开闸；est > total 硬越限应急旁路——保证全程 est ≤ total（C1）
       const gateOpen = step - lastCompactStep >= 2 || est.used > budget.total;
       if (gateOpen && overThreshold()) {
+        // 异步提示：压缩是带摘要模型调用的异步步骤，先发 /compact 命令行 pending 帧让界面亮起
+        // （与提交前置/主动 /compact 同形：GUI CommandEntryView / TUI 活动行消费），完成后回执再进下一步
+        const callId = newId('cmd');
+        const before = est.used;
+        this.emit('tool-call', '/compact', { input: {}, callId, status: 'pending' });
         // 收敛环（环内不受滞回限制）：压缩 → 重注入 → 重装配重估；续环条件为硬越限（est > total）越阈即止，至多 2 轮
         let rounds = 0;
-        do {
-          // 水位先算：折叠步骤号只依赖 steps/seed，与压缩结果无关（折链交由 runCompaction 统一执行）
-          compactedUpToStep = steps.length > 0 ? steps[steps.length - 1].step : seedLastStep;
-          // 压缩折链归 runCompaction 单点（chainFoldedCount=未折余量,compaction.ts 契约）——此处不手动
-          // trim:提前清空 chainView 会破坏 runCompaction 的归档切片与折叠选块（实测 4 钉红）;
-          // 非 replay 折链生效后按实际折量推进记账（replay 幂等重放不折链、不推进）
-          // 压缩协调单点：确定性选块 → 摘要（当前 run 模型，失败回退确定性）→ 门禁重注入 → 折链（防「链+压缩块」双份）
-          const compacted = await runCompaction(this.deps.context, items, compactOpts());
-          if (compacted.via !== 'replay') trimmedRows += compactOpts().chainFoldedCount;
-          this.ensureEnvFactInSteps(steps, scope, compactedUpToStep); // 折后本地 steps 补 env 行（本轮后续帧恒见当前工作目录）
-          lastCompactStep = step;
-          items = this.deps.context.assemble(this.toHistory(steps, compactedUpToStep));
-          est = this.deps.context.window.estimate(items);
-          rounds++;
-        } while (rounds < 2 && est.used > budget.total);
+        try {
+          do {
+            // 水位先算：折叠步骤号只依赖 steps/seed，与压缩结果无关（折链交由 runCompaction 统一执行）
+            compactedUpToStep = steps.length > 0 ? steps[steps.length - 1].step : seedLastStep;
+            // 压缩折链归 runCompaction 单点（chainFoldedCount=未折余量,compaction.ts 契约）——此处不手动
+            // trim:提前清空 chainView 会破坏 runCompaction 的归档切片与折叠选块（实测 4 钉红）;
+            // 非 replay 折链生效后按实际折量推进记账（replay 幂等重放不折链、不推进）
+            // 压缩协调单点：确定性选块 → 摘要（当前 run 模型，失败回退确定性）→ 门禁重注入 → 折链（防「链+压缩块」双份）
+            const compacted = await runCompaction(compactHost, items, compactOpts());
+            if (compacted.via !== 'replay') trimmedRows += compactOpts().chainFoldedCount;
+            this.ensureEnvFactInSteps(steps, scope, compactedUpToStep); // 折后本地 steps 补 env 行（本轮后续帧恒见当前工作目录）
+            lastCompactStep = step;
+            items = assembleFor(this.toHistory(steps, compactedUpToStep));
+            est = compactWindow.estimate(items);
+            rounds++;
+          } while (rounds < 2 && est.used > budget.total);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          this.emit('tool-result', msg, { callId, status: 'failed', ok: false });
+          throw e;
+        }
+        this.emit('tool-result', `Context compacted (ctx ${before} → ${est.used} tokens)`, { callId, status: 'completed', ok: true });
       }
 
       // 上下文占用水位旁路上屏：think 前为装配面估算（exact:false，只允许向上预告）；
@@ -375,7 +398,7 @@ export class Reactor {
         // 生成期工具入参进度门（write/edit 在途行数）：250ms 节流 + 值变才发——解析成本只落在
         // 非节流帧；呈现面瞬态旁路（零链面零 journal），前缀缓存零影响（与 token/reasoning 同族）
         const progressGate = new Map<number, { ms: number; lines: number; path?: string }>();
-        const outcome = await this.chatRound(adapter, steps, step, compactedUpToStep, {
+        const outcome = await this.chatRound(adapter, steps, step, compactedUpToStep, compactedView(), {
           onCache: (c) => {
             if (c > 0) cacheHitTokens = cacheBase + c;
           },
@@ -457,12 +480,24 @@ export class Reactor {
         if (isContextOverflowError(errMsg) && !reactiveUsed) {
           reactiveUsed = true;
           this.emit('error', 'Context overflow at the endpoint — compacting and retrying once');
-          const reactive = await runCompaction(this.deps.context, items, compactOpts());
+          const callId = newId('cmd');
+          const before = est.used;
+          this.emit('tool-call', '/compact', { input: {}, callId, status: 'pending' });
+          compactedUpToStep = steps.length > 0 ? steps[steps.length - 1].step : seedLastStep;
+          let reactive: Awaited<ReturnType<typeof runCompaction>>;
+          try {
+            reactive = await runCompaction(compactHost, items, compactOpts());
+          } catch (ce) {
+            const cmsg = ce instanceof Error ? ce.message : String(ce);
+            this.emit('tool-result', cmsg, { callId, status: 'failed', ok: false });
+            throw ce;
+          }
           if (reactive.via !== 'replay') trimmedRows += compactOpts().chainFoldedCount;
           this.ensureEnvFactInSteps(steps, scope, compactedUpToStep); // 折后本地 steps 补 env 行（同上）
           lastCompactStep = step;
           // 重试本步：步号由链尾派生（steps 未变则下轮同号），重建装配面后 continue
-          items = this.deps.context.assemble(this.toHistory(steps, compactedUpToStep));
+          items = assembleFor(this.toHistory(steps, compactedUpToStep));
+          this.emit('tool-result', `Context compacted (ctx ${before} → ${compactWindow.estimate(items).used} tokens)`, { callId, status: 'completed', ok: true });
           // 退位重试（轮边界入链后收窄）：只移除未入链的末步——已入链行在 append-only 主链上不可撤销
           // （截尾需新 journal 词汇,兜底不值得）；失败轮零产出（steps.length == appendedCount）则保留
           // 原末步、下轮步号顺延（guardrail 多计一轮,可接受）
@@ -629,6 +664,7 @@ export class Reactor {
     steps: StepRecord[],
     step: number,
     fromStep: number,
+    compacted: ContextItem[],
     hooks: UsageHooks,
     effort: ReasoningEffort | undefined,
     signal: AbortSignal | undefined,
@@ -639,7 +675,7 @@ export class Reactor {
     const messages = buildMessages({
       stableSegment: this.stableSegment(),
       snapshot: this.deps.context.snapshotView(),
-      compacted: this.deps.context.compactedView(),
+      compacted,
       // 压缩水位过滤：压缩点前的链行已折叠进压缩块，不得双份回流（runCompaction 契约）
       chain: steps.filter((s) => s.step > fromStep),
     }, this.deps.imageHistoryLimit ?? DEFAULT_IMAGE_HISTORY_LIMIT);

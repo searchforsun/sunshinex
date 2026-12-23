@@ -21,6 +21,8 @@ import { allMentionToken } from './group-message-view';
 
 export function useGroupInputPalette(opts: {
   conn: Connection;
+  /** 当前工作区 root（技能项目组来源；缺省=全局面） */
+  root?: string;
   input: string;
   setInput: Dispatch<SetStateAction<string>>;
   inputRef: MutableRefObject<HTMLTextAreaElement | null>;
@@ -63,7 +65,7 @@ export function useGroupInputPalette(opts: {
   paletteKeyDown: (e: ReactKeyboardEvent<HTMLTextAreaElement>) => boolean;
   closeInputPops: () => void;
 } {
-  const { conn, input, setInput, inputRef, members, setMentions, setMentionAll, entityLedger } = opts;
+  const { conn, root, input, setInput, inputRef, members, setMentions, setMentionAll, entityLedger } = opts;
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState('');
   const [mentionFrom, setMentionFrom] = useState<number | null>(null);
@@ -85,7 +87,7 @@ export function useGroupInputPalette(opts: {
   );
   /** 「/」面板（二轮裁定「换成主对话的，分命令/技能，命令带说明」）：复用
    *  useCommandPalette 数据面 + CommandPalette 渲染件；群控制命令并入、/plan 排除。 */
-  const { cmdData, cmdActive, setCmdActive, skills, reloadSkills } = useCommandPalette(conn);
+  const { cmdData, cmdActive, setCmdActive, skills, reloadSkills } = useCommandPalette(conn, root);
   /** 群控制命令也纳入粘贴反解析判据（命令面板清单不含群控制三条） */
   useEffect(() => {
     setKnownSlashCommands([...(cmdData?.commands ?? []), ...SUNX_GROUP_COMMANDS], skills.flatMap((s) => (s.pluginId !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));

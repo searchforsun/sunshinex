@@ -5,13 +5,13 @@
  * 查询侧栏=sx-sidebar + sx-resizer + sx-search-*（可拖宽）。房间数据靠 seq 游标轮询。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ArrowDown, CornerUpLeft, Users, X } from 'lucide-react';
 import { newId } from '../../../../src/ids';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
 import type { SunxGroupPatch, SunxRoomTarget } from '../../connection-types';
-import { DEFAULT_GROUP_ID } from '../../group-contract';
+import { DEFAULT_GROUP_ID, GROUP_SIDE_MIN_WIDTH } from '../../group-contract';
 import { t, useLanguage } from '../../i18n';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
@@ -48,6 +48,8 @@ const GROUPS_CHANGED_EVENT = 'sunx-groups-changed';
 interface GroupChatPageProps {
   conn: Connection;
   groupId: string;
+  /** 当前工作区 root（技能项目组来源；缺省=全局面） */
+  root?: string;
   onClose: () => void;
   /** 跳成员会话（「点击 sunx 含用户气泡,跳转后定位到发/收消息位置」）：runSeq=
    *  接收侧该轮定位（成员回复所属 run）;text=投递正文定位（主人气泡 @成员 / 成员消息的发送给目标
@@ -68,7 +70,7 @@ interface GroupChatPageProps {
 
 export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   useLanguage();
-  const { conn, groupId, onClose, onOpenMember, onOpenSession, onError, searchOpen, onSearchClose, onToggleSearch, menuClosed, onToggleMenu, nav } = props;
+  const { conn, groupId, root, onClose, onOpenMember, onOpenSession, onError, searchOpen, onSearchClose, onToggleSearch, menuClosed, onToggleMenu, nav } = props;
   /** 瞬态提示（移植主对话 showImgHint 同语义）：未知引用等非阻断信息,4s 自隐 */
   const [hint, setHint] = useState('');
   const [input, setInput] = useState('');
@@ -145,7 +147,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     slashItems, slashActive, setCmdActive, slashHidden, pickSlash,
     refPal, refActive, setRefActive, refItems, refEntries, refEntriesLoadedRef, pickRef,
     onInputClick, syncPalettesOnChange, paletteKeyDown, closeInputPops,
-  } = useGroupInputPalette({ conn, input, setInput, inputRef, members, setMentions, setMentionAll, entityLedger: entityLedgerRef });
+  } = useGroupInputPalette({ conn, root, input, setInput, inputRef, members, setMentions, setMentionAll, entityLedger: entityLedgerRef });
 
   // 瞬态提示自隐（4s）
   useEffect(() => {
@@ -468,7 +470,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     return true;
   }, [messages, revealSeqBridged]);
   return (
-    <div className={`sx-group-page${searchOpen ? ' searching' : ''}${sunxPanelOpen ? ' paneled' : ''}`} aria-label={t('Group chat', '群聊')}>
+    <div className={`sx-group-page${searchOpen ? ' searching' : ''}${sunxPanelOpen ? ' paneled' : ''}`} style={{ '--group-side-min': `${GROUP_SIDE_MIN_WIDTH}px` } as CSSProperties} aria-label={t('Group chat', '群聊')}>
       <div className="sx-group-main" ref={mainRef}>
         {/* 顶栏（D114 批6 拆分件）：⋯菜单/运行中速览/右缘钮对——ownerCopied 回执态随件自管,
             menuOpen 入 popsOpen 外点收口计算留宿主 */}
@@ -681,6 +683,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 {plusOpen && (
                   <ComposerPlusPanel
                     conn={conn}
+                    root={root}
                     currentJournalId={undefined}
                     excludeCommands={SUNX_EXCLUDED_COMMANDS}
                     extraCommands={SUNX_GROUP_COMMANDS}
