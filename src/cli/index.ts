@@ -17,6 +17,7 @@ import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEY
 // arch-check-allow(R1): 入口分发边——CLI 交互模式经 runTui 进 TUI（AGENTS.md §3：cli/tui 双入口共用 entry-shared；互引禁约束的是共享代码放置，非入口分发）
 import { runTui } from '../tui/entry';
 import { loadSettingsChain } from '../config/settings';
+import { ensureGlobalBuiltinSunshinexPlugin } from '../config/builtin-plugin-install';
 import { parseLanguage, setLanguage, t } from '../i18n';
 import { EFFORT_ORDER } from '../model/adapter';
 import { readFileSync } from 'node:fs';
@@ -110,10 +111,10 @@ export function usageText(): string {
                                           GUI daemon (HTTP control + WS events)
   sunshinex skills list [--scope=all|project|global] [--json]
                                           list skills along the source chain (project/user/learned/plugin, shadow marks)
-  sunshinex skills install <git-url | owner/repo | local-dir> [--as <name>] [--force]
-                                          install skills into the global skills root (~/.sunshinex/skills); --as installs the whole directory as a plugin collection
-  sunshinex skills remove <collection-name>
-                                          remove an installed skill collection (readback-guarded)
+  sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force]
+                                          install skills into the global skills root (~/.sunshinex/skills); --as <plugin-id> installs the whole directory as a plugin
+  sunshinex skills remove <plugin-id>
+                                          remove an installed skill plugin (readback-guarded)
   sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)
   sunshinex plugins list [--root <abs>] | validate <dir> | enable|disable <id> [--scope=global|project]
                                           list installed plugins / validate a plugin directory / toggle plugin enabled state
@@ -153,10 +154,10 @@ export function usageText(): string {
                                           GUI daemon（HTTP 控制面 + WS 事件流）
   sunshinex skills list [--scope=all|project|global] [--json]
                                           沿来源链列出技能（project/user/learned/plugin 分组，含遮蔽标注）
-  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <集合名>] [--force]
-                                          把技能安装到全局技能根（~/.sunshinex/skills）；--as 整目录作为插件集合安装
-  sunshinex skills remove <集合名>
-                                          卸载已安装的技能集合
+  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force]
+                                          把技能安装到全局技能根（~/.sunshinex/skills）；--as 整目录作为插件安装（落 ~/.sunshinex/plugins/<插件 id>/）
+  sunshinex skills remove <插件 id>
+                                          卸载已安装的技能插件
   sunshinex kb-index [目录]               构建知识库索引（对目录内 md/txt 走计费 embedding；kb_search 检索源）
   sunshinex plugins list [--root <绝对路径>] | validate <目录> | enable|disable <id> [--scope=global|project]
                                           列出已装载插件 / 校验插件目录 / 切换插件启用态（schema 错误退出码 1）
@@ -234,6 +235,8 @@ async function main(): Promise<void> {
   // 项目级先装、全局后装兜底——装载器只填缺省键，后装者仅补缺不覆盖，顺序即优先级
   const projectRoot = process.cwd();
   loadSettingsChain(projectRoot);
+  // 内置 sunshinex 技能包首启播种/升级到用户全局插件根（与 npm postinstall/安装包同源单点）
+  ensureGlobalBuiltinSunshinexPlugin();
   // flag 值校验先于语言设定与一切装配：非法值报错退出（错误文案固定 en——setLanguage 尚未执行的时序事实）
   assertValidFlagValues(args);
   // 界面语言：--language=en|zh > settings language 槽 > 缺省 en（zh 为全中文界面 + 中文模型侧提示词；

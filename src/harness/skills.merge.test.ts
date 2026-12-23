@@ -14,7 +14,7 @@ function makeRoot(): string {
 /** B-P1 内置插件隔离值：sunshinex 五技能随包启用（defaultEnabled true），清单长度按夹具标定的用例
  *  经停用槽排除内置贡献（facade.list 走 loadSkills(root) 无 opts 注入口，builtinRoot 隔离不可达）；
  *  路径按仓根 cwd 解析，normSkillDir 归一后命中 */
-const builtinDisabled = ['bro', 'sharpen', 'reframe', 'ketchup', 'interrogate', 'reflect'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
+const builtinDisabled = ['bro', 'sharpen', 'reframe', 'ketchup', 'interrogate', 'reflect', 'skill-creator', 'skill-installer'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
 
 /** 项目根技能：写 <root>/.sunshinex/skills/{id}/skill.md（三级根之项目级） */
 function writeUserSkill(root: string, id: string, name: string): void {

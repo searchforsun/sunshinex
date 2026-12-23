@@ -26,6 +26,7 @@ import {
   EntityLinkChip,
   entityLabelOfMention,
   getEntityOpenHandler,
+  knownSlashKind,
   lookupEntityRef,
   parseEntityHref,
   rebuildEntityTokens,
@@ -569,7 +570,8 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       // 命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关);
       // 气泡无镜像约束,渲染 14px 内联图标+词。
       const word = tk.text.slice(1);
-      const iconKind = slashIconResolver?.(word, tk.kind) ?? null;
+      // 解析器未命中时回落已注册命令/技能表（欢迎页无解析器；插件技能同时注册全名与裸名叶）
+      const iconKind = slashIconResolver?.(word, tk.kind) ?? knownSlashKind(word) ?? null;
       if (iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
       // 输入框(镜像宽度硬约束):图标 mask 画进透明 / 字形框——同 $/# 手法,padding+负 margin
       // 扩绘制盒到 10px(advance 不变);/ 字形仅 ~4.6px,右侧仍会压首字符 bearing ~2px。

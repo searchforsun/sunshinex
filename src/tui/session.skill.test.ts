@@ -75,7 +75,7 @@ function chainEntries(root: string): Array<{ action?: string; observation: strin
 
 /** 插件技能后的内置技能尾集：sunshinex:* 内置插件技能恒在册，
  *  按名码点排序恒尾随大写开头的夹具技能名（formatSkillsIndex 同比较器）。 */
-const BUILTIN_SKILL_NAMES = ['bro', 'interrogate', 'ketchup', 'reflect', 'reframe', 'sharpen'] as const; // 码点序(reflect<reframe)
+const BUILTIN_SKILL_NAMES = ['bro', 'interrogate', 'ketchup', 'reflect', 'reframe', 'sharpen', 'skill-creator', 'skill-installer'] as const; // 码点序(reflect<reframe)
 
 test('/skill：选择卡列技能、选定即回填 /id 引用（零链上注入、无硬载回执）', async () => {
   await withRoot(async (root) => {
@@ -88,7 +88,7 @@ test('/skill：选择卡列技能、选定即回填 /id 引用（零链上注入
     await waitFor(() => ctrl.getState().status === 'awaiting-question');
     const q = ctrl.getState().question;
     assert.ok(q, '选择卡挂起');
-    assert.equal(q!.filterable, undefined, '≤8 项不开筛选');
+    assert.equal(q!.filterable, true, '内置技能扩充后 2 夹具 + 8 内置 >8，启用筛选');
     // 插件技能面：项目技能夹具（大写名，码点序在前）+ 内置 sunshinex:* 技能尾集
     assert.deepEqual(
       q!.options.map((o) => o.label),
@@ -113,7 +113,7 @@ test('/skill：>8 技能全量选项 + filterable 标记（筛选在渲染层，
     await waitFor(() => ctrl.getState().status === 'awaiting-question');
     const q = ctrl.getState().question;
     assert.equal(q!.filterable, true, '>8 启用筛选');
-    // 9 夹具 + 5 内置 sunshinex:* 插件技能（在册技能恒含内置尾集）
+    // 9 夹具 + 内置 sunshinex:* 插件技能（在册技能恒含内置尾集）
     assert.equal(q!.options.length, 9 + BUILTIN_SKILL_NAMES.length, '全量直出、无 More… 导航行');
     assert.ok(!q!.options.some((o) => o.label === 'More…'), '会话层不注入导航行');
     ctrl.resolveAskAnswer({ type: 'dismissed' });

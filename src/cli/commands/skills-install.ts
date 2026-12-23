@@ -1,13 +1,13 @@
 /**
- * sunshinex skills install <来源> [--as <集合名>] [--force] / remove <集合名>
+ * sunshinex skills install <来源> [--as <插件 id>] [--force] / remove <插件 id>
  * 技能一键安装：单技能摊平到全局技能根（userSkillsDir，缺省 ~/.sunshinex/skills）；
- * 集合（带 plugin.json 或多技能目录）整体落 ~/.sunshinex/plugins/<集合名>/：
+ * 插件（带 plugin.json 或多技能目录）整体落 ~/.sunshinex/plugins/<插件 id>/：
  * - 来源形态：git URL（https://… 或 git@… ）、owner/repo 简写（缺省按 GitHub 展开为 https URL）、本地目录路径
  * - 仓库内技能目录定位序：skills/ → 项目标准技能根（.sunshinex/.agents/.claude/.codex/.cursor 下的 skills/，
  *   取装载根清单单点 PROJECT_SKILL_ROOTS_ASC）→ 仓库根自身
  *   直接含 {id}/SKILL.md 时整仓即技能集
  * - 落盘形态与装载器同口径：{目标}/skills/{id}/SKILL.md（SKILL.md 优先、skill.md 兜底）；同名已存在缺省跳过，
- *   --force 覆盖；id 与集合名走装载面单点 isValidSkillId（小写字母/数字/连字符 kebab），拒绝路径片段
+ *   --force 覆盖；id 与插件 id 走装载面单点 isValidSkillId（小写字母/数字/连字符 kebab），拒绝路径片段
  * 纯节点实现零 shell 语法：git 经 spawnSync 直调（.exe 免 shell，§14 启动形态）
  */
 import { spawnSync } from 'node:child_process';
@@ -78,12 +78,12 @@ export function installSkillsFromDir(skillDir: string, targetRoot: string, force
   return out;
 }
 
-// ─── B-P2 集合安装（spec 2026-12-14-dynamic-prompt-slots §9.3）：多技能目录或带 plugin.json 的源
-// 整体落 ~/.sunshinex/plugins/<集合名>/（插件语义:namespace 装载/停用/卸载一体）；单体模式（源仅一
+// ─── B-P2 插件安装（spec 2026-12-14-dynamic-prompt-slots §9.3）：多技能目录或带 plugin.json 的源
+// 整体落 ~/.sunshinex/plugins/<插件 id>/（插件语义:namespace 装载/停用/卸载一体）；单体模式（源仅一
 // 技能）沿既有摊平拷全局 skills 根逐字节不变。真装面在 runSkillsInstall 分流，本段为纯函数族。
 
-/** 内置插件集合 id（拒删/拒装——user 同名集合会遮蔽内置 sunshinex:* 种子，见 loadEffectivePlugins byId 覆盖序） */
-const BUILTIN_COLLECTION_ID = 'sunshinex';
+/** 内置插件 id（拒删/拒装——user 同名插件会遮蔽内置 sunshinex:* 种子，见 loadEffectivePlugins byId 覆盖序） */
+const BUILTIN_PLUGIN_ID = 'sunshinex';
 
 /** 读取来源根 plugin.json 的 manifest id（缺档/坏 JSON → undefined，宽容——合成路径接管） */
 export function readManifestId(sourceRoot: string): string | undefined {
@@ -97,7 +97,7 @@ export function readManifestId(sourceRoot: string): string | undefined {
   }
 }
 
-/** 定位面内的技能 id 计数（集合/单体分流判据：>1 或 manifest 在场 = 集合；=1 = 单体） */
+/** 定位面内的技能 id 计数（插件/单体分流判据：>1 或 manifest 在场 = 插件；=1 = 单体） */
 export function countLocatedSkills(sourceRoot: string, dirs: string[], layout: 'candidate' | 'flat-root'): number {
   if (layout === 'candidate') {
     return dirs.flatMap((d) => fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && isValidSkillId(e.name) && hasSkillFile(path.join(d, e.name))).map((e) => e.name)).length;
@@ -105,8 +105,8 @@ export function countLocatedSkills(sourceRoot: string, dirs: string[], layout: '
   return fs.readdirSync(sourceRoot, { withFileTypes: true }).filter((e) => e.isDirectory() && hasSkillFile(path.join(sourceRoot, e.name))).length;
 }
 
-/** 集合名解析单点（`--as` > 源 manifest id > 仓名/目录名）；非法字符与内置保留 id 以错误抛出（调用方打 stderr + exit 1） */
-export function resolveCollectionName(source: string, sourceRoot: string, manifestId: string | undefined, asFlag: string | undefined): string {
+/** 插件 id 解析单点（`--as` > 源 manifest id > 仓名/目录名）；非法字符与内置保留 id 以错误抛出（调用方打 stderr + exit 1） */
+export function resolvePluginName(source: string, sourceRoot: string, manifestId: string | undefined, asFlag: string | undefined): string {
   let raw = asFlag;
   if (raw === undefined || raw === '') {
     raw = manifestId;
@@ -124,20 +124,20 @@ export function resolveCollectionName(source: string, sourceRoot: string, manife
   const name = raw.trim();
   if (!isValidSkillId(name)) {
     throw new Error(t(
-      `Invalid collection name "${name}" — use --as <name> (lowercase letters, digits, single hyphens).`,
-      `集合名非法「${name}」——请用 --as <名称>（小写字母/数字/单连字符）`,
+      `Invalid plugin id "${name}" — use --as <plugin-id> (lowercase letters, digits, single hyphens).`,
+      `插件 id 非法「${name}」——请用 --as <插件 id>（小写字母/数字/单连字符）`,
     ));
   }
-  if (name === BUILTIN_COLLECTION_ID) {
+  if (name === BUILTIN_PLUGIN_ID) {
     throw new Error(t(
-      `Collection name "${name}" is reserved by the built-in sunshinex plugin — choose another name with --as.`,
-      `集合名「${name}」被内置 sunshinex 插件保留——请用 --as 另起名称`,
+      `Plugin id "${name}" is reserved by the built-in sunshinex plugin — choose another name with --as.`,
+      `插件 id「${name}」被内置 sunshinex 插件保留——请用 --as 另起名称`,
     ));
   }
   return name;
 }
 
-/** 枚举已装集合内的技能目录 id（manifest.skills 各相对目录下 {id}/ 技能目录；输出排序稳定） */
+/** 枚举已装插件内的技能目录 id（manifest.skills 各相对目录下 {id}/ 技能目录；输出排序稳定） */
 function listInstalledSkillIds(pluginDir: string): string[] {
   const manifestPath = path.join(pluginDir, 'plugin.json');
   const out = new Set<string>();
@@ -157,17 +157,17 @@ function listInstalledSkillIds(pluginDir: string): string[] {
   return [...out].sort();
 }
 
-/** 集合安装：整体落 plugins/<name>/——带 manifest 源 = 原样整拷（manifest.skills 声明的布局自含）；
+/** 插件安装：整体落 plugins/<name>/——带 manifest 源 = 原样整拷（manifest.skills 声明的布局自含）；
  *  无 manifest = 技能目录规范化进 <target>/skills/（candidate 布局整目录映射、flat-root 逐 {id} 映射）
  *  + 合成最小 plugin.json（manifestVersion 1 / defaultEnabled true）。target 在座缺省抛错，--force
- *  整目录替换。返回集合目录与技能 id 清单（输出面用）。 */
-export function installCollection(sourceRoot: string, pluginsDir: string, name: string, force: boolean): { dir: string; skills: string[] } {
+ *  整目录替换。返回插件目录与技能 id 清单（输出面用）。 */
+export function installPlugin(sourceRoot: string, pluginsDir: string, name: string, force: boolean): { dir: string; skills: string[] } {
   const target = path.join(pluginsDir, name);
   if (fs.existsSync(target)) {
     if (!force) {
       throw new Error(t(
-        `Collection already installed: ${target} (use --force to replace)`,
-        `集合已安装：${target}（--force 覆盖重装）`,
+        `Plugin already installed: ${target} (use --force to replace)`,
+        `插件已安装：${target}（--force 覆盖重装）`,
       ));
     }
     fs.rmSync(target, { recursive: true, force: true });
@@ -190,18 +190,18 @@ export function installCollection(sourceRoot: string, pluginsDir: string, name: 
     }
     fs.writeFileSync(
       path.join(target, 'plugin.json'),
-      // schema 必填字段(version/description)随合成补齐——缺任一 parsePluginManifest 拒档,集合装载不可见
-      `${JSON.stringify({ manifestVersion: 1, id: name, name, version: '1.0.0', description: `Skill collection: ${name}`, skills: ['skills'], defaultEnabled: true }, null, 2)}\n`,
+      // schema 必填字段(version/description)随合成补齐——缺任一 parsePluginManifest 拒档,插件装载不可见
+      `${JSON.stringify({ manifestVersion: 1, id: name, name, version: '1.0.0', description: `Skill plugin: ${name}`, skills: ['skills'], defaultEnabled: true }, null, 2)}\n`,
       'utf8',
     );
   }
   return { dir: target, skills: listInstalledSkillIds(target) };
 }
 
-/** 集合卸载（readback 确认归属防误删）：目标在座 + plugin.json 存在 + manifest.id 与请求名一致才删；
+/** 插件卸载（readback 确认归属防误删）：目标在座 + plugin.json 存在 + manifest.id 与请求名一致才删；
  *  内置 `sunshinex` 拒删；非本 CLI 语义的目录（缺 manifest / id 不匹配）拒删。 */
-export function removeCollection(pluginsDir: string, name: string): void {
-  if (name === BUILTIN_COLLECTION_ID) {
+export function removePlugin(pluginsDir: string, name: string): void {
+  if (name === BUILTIN_PLUGIN_ID) {
     throw new Error(t(
       `"${name}" is the built-in sunshinex plugin and cannot be removed.`,
       `「${name}」是内置 sunshinex 插件，不可删除`,
@@ -209,19 +209,19 @@ export function removeCollection(pluginsDir: string, name: string): void {
   }
   if (!isValidSkillId(name)) {
     throw new Error(t(
-      `Invalid collection name "${name}".`,
-      `集合名非法「${name}」`,
+      `Invalid plugin id "${name}".`,
+      `插件 id 非法「${name}」`,
     ));
   }
   const target = path.join(pluginsDir, name);
   if (!fs.existsSync(target)) {
-    throw new Error(t(`Collection not installed: ${target}`, `集合未安装：${target}`));
+    throw new Error(t(`Plugin not installed: ${target}`, `插件未安装：${target}`));
   }
   const manifestId = readManifestId(target);
   if (manifestId === undefined) {
     throw new Error(t(
-      `Refusing to remove: ${target} has no plugin.json (not a sunshinex collection).`,
-      `拒删：${target} 缺 plugin.json（非 sunshinex 集合目录）`,
+      `Refusing to remove: ${target} has no plugin.json (not a sunshinex plugin).`,
+      `拒删：${target} 缺 plugin.json（非 sunshinex 插件目录）`,
     ));
   }
   if (manifestId !== name) {
@@ -249,12 +249,12 @@ function shallowClone(url: string): string {
   return dest;
 }
 
-/** 命令入口：skills install <来源> [--as <集合名>] [--force]；集合/单体自动分流（B-P2,spec §9.3）——
- *  带 plugin.json 或多技能目录=集合模式整体落 plugins/<名>；源仅一技能=单体模式沿既有摊平拷全局
+/** 命令入口：skills install <来源> [--as <插件 id>] [--force]；插件/单体自动分流（B-P2,spec §9.3）——
+ *  带 plugin.json 或多技能目录=插件模式整体落 plugins/<名>；源仅一技能=单体模式沿既有摊平拷全局
  *  技能根（逐字节不变）。输出走外观通道（t() 双语），失败 exitCode=1 */
 export async function runSkillsInstall(args: CliArgs): Promise<void> {
   if (args.positional[0] !== 'install') {
-    console.error(t('Usage: sunshinex skills install <git-url | owner/repo | local-dir> [--as <name>] [--force]', '用法：sunshinex skills install <git-url | owner/repo | 本地目录> [--as <集合名>] [--force]'));
+    console.error(t('Usage: sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force]', '用法：sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force]'));
     process.exitCode = 1;
     return;
   }
@@ -293,11 +293,11 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
       process.exitCode = 1;
       return;
     }
-    // B-P2 集合/单体分流：带 manifest 或多技能=集合；单体（无 manifest 且恰一技能）沿既有摊平行为
+    // B-P2 插件/单体分流：带 manifest 或多技能=插件；单体（无 manifest 且恰一技能）沿既有摊平行为
     if (manifestId !== undefined || skillCount > 1) {
       let name: string;
       try {
-        name = resolveCollectionName(source, sourceRoot, manifestId, asFlag);
+        name = resolvePluginName(source, sourceRoot, manifestId, asFlag);
       } catch (e) {
         console.error(e instanceof Error ? e.message : String(e));
         process.exitCode = 1;
@@ -306,13 +306,13 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
       const pluginsDir = path.join(userConfigDir(), 'plugins');
       let result: { dir: string; skills: string[] };
       try {
-        result = installCollection(sourceRoot, pluginsDir, name, force);
+        result = installPlugin(sourceRoot, pluginsDir, name, force);
       } catch (e) {
         console.error(e instanceof Error ? e.message : String(e));
         process.exitCode = 1;
         return;
       }
-      console.log(t(`[skills] collection ${name} installed at ${result.dir}`, `[skills] 集合 ${name} 已安装到 ${result.dir}`));
+      console.log(t(`[skills] plugin ${name} installed at ${result.dir}`, `[skills] 插件 ${name} 已安装到 ${result.dir}`));
       console.log(t(
         `skills (${result.skills.length}): ${result.skills.join(', ')} — usable as /${name}:<id> (plugin-id prefix; disable via GUI plugins panel or plugins CLI)`,
         `技能 ${result.skills.length} 个：${result.skills.join('、')}——以 /${name}:<id> 使用（插件 id 前缀；可在 GUI 插件面板或 plugins CLI 停用）`,

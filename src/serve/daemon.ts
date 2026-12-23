@@ -1,5 +1,6 @@
 // 警告过滤必须首个 import（node:sqlite 实验横幅在 import 链内即发射）
 import '../warning-filter';
+export { ensureGlobalBuiltinSunshinexPlugin } from '../config/builtin-plugin-install';
 import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

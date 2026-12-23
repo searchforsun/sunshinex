@@ -15,7 +15,7 @@ import { createSkillsFacade, isSkillDisabled, loadSkillsGrouped, loadSkills } fr
 
 /** B-P1 内置插件隔离值：sunshinex 五技能随包启用（defaultEnabled true），本文件断言按夹具标定——
  *  内置贡献经停用槽（env 值尾随）或 builtinRoot 注入口（缺省语义用例）隔离，路径按仓根 cwd 解析 */
-const builtinDisabled = ['bro', 'sharpen', 'reframe', 'ketchup', 'interrogate', 'reflect'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
+const builtinDisabled = ['bro', 'sharpen', 'reframe', 'ketchup', 'interrogate', 'reflect', 'skill-creator', 'skill-installer'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
 
 /** 隔离环境:钉 data/user-skills/HOME 桩,保存/恢复 SUNSHINEX_DISABLED_SKILLS */
 function withIsoEnv(fn: (dir: string) => void): void {

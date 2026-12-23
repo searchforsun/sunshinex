@@ -65,7 +65,7 @@ src/
   storage/            # 本地 JSON 存储底座；archive.ts（归档读写单点）；atomic.ts（同目录 tmp+rename 原子写原语单点）
 gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）；@ 面板词法/调色板层（mention-lexer/mention-palette/ref-palette）与中性组件 components/（entity-ref、agent-logo 外置/内置智能体图标单点、persisted-registry、use-chat-ref-entries、use-session-picks、welcome-logo）；ext-agent-logos.ts（外置智能体呈现面单点：七家预置 logo/名称表+条目注册镜像+label 路由表）、assets/agents/（七家官方品牌 SVG，?raw 内联 currentColor）、assets/fonts/（内置字族 @font-face 源：Geist Mono+Inter+JetBrains Mono 可变字重 latin 子集 woff2，SIL OFL，font-preset 管线消费——默认 Codex 对标（系统界面字 + Geist Mono 代码字），Inter/JetBrains Mono 服务宽松/终端预设界面脸）
 shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；壳与主仓零编译期耦合）
-plugins/             # 插件工作区根（内置插件 plugin.json + schema 校验：browser-use/computer-use/sunshinex 六种子技能默认启用；用户级根 ~/.sunshinex/plugins/；指南 docs/PLUGIN-DEV.md）
+plugins/             # 插件工作区根（内置插件 plugin.json + schema 校验：browser-use/computer-use/sunshinex 八种子技能默认启用（首启播种到 ~/.sunshinex/plugins/sunshinex）；用户级根 ~/.sunshinex/plugins/；指南 docs/PLUGIN-DEV.md）
 scripts/             # 构建/门禁/验证脚本（clean-dist、run-tests、bundle-remote-server、ensure-vendor、sync-versions、eval-run、arch-check R1–R5、gui-verify/ CLI+lib+features 驱动器）
 docs/                # 规范与手册（RELEASE-DEPLOY、DEPS-LEDGER、GUI-STYLE、REPO-MAP、VERIFY-GUI + verify-gui/features、REVIEW-PROTOCOL、PLUGIN-DEV、PLATFORM、ROADMAP 等）
 .sunshinex/skills/    # 项目级技能目录（{id}/SKILL.md；.agents/.claude/.codex/.cursor 同形兼容根见 §6）

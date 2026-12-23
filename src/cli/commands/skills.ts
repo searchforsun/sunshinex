@@ -13,13 +13,13 @@ import CliTable3 from 'cli-table3';
 import * as path from 'node:path';
 import { userConfigDir } from '../../config/env';
 import { listSkills } from '../../catalog/skills';
-import { removeCollection } from './skills-install';
+import { removePlugin } from './skills-install';
 import { t } from '../../i18n';
 
 function printUsage(): void {
   console.error(t(
-    'Usage: sunshinex skills list [--scope=all|project|global] [--root <dir>] [--json] | sunshinex skills remove <collection-name>',
-    '用法：sunshinex skills list [--scope=all|project|global] [--root <目录>] [--json] | sunshinex skills remove <集合名>',
+    'Usage: sunshinex skills list [--scope=all|project|global] [--root <dir>] [--json] | sunshinex skills remove <plugin-id>',
+    '用法：sunshinex skills list [--scope=all|project|global] [--root <目录>] [--json] | sunshinex skills remove <插件 id>',
   ));
 }
 
@@ -84,7 +84,7 @@ function listCmd(args: string[]): number {
   return 0;
 }
 
-/** skills remove <集合名>（B-P2,spec §9.3）：删 ~/.sunshinex/plugins/<名>——readback 确认归属
+/** skills remove <插件 id>（B-P2,spec §9.3）：删 ~/.sunshinex/plugins/<名>——readback 确认归属
  *  （plugin.json manifest.id 须与请求名一致）防误删；内置 `sunshinex` 拒删；返回 exit code */
 function removeCmd(args: string[]): number {
   const name = args.find((a) => !a.startsWith('--'));
@@ -93,12 +93,12 @@ function removeCmd(args: string[]): number {
     return 1;
   }
   try {
-    removeCollection(path.join(userConfigDir(), 'plugins'), name);
+    removePlugin(path.join(userConfigDir(), 'plugins'), name);
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e));
     return 1;
   }
-  console.log(t(`[skills] collection removed: ${name}`, `[skills] 集合已删除：${name}`));
+  console.log(t(`[skills] plugin removed: ${name}`, `[skills] 插件已删除：${name}`));
   return 0;
 }
 

@@ -80,7 +80,7 @@ export const SESSION_RENEWAL_LINE =
 
 /** 技能安装政策行：模型可自助安装技能（项目级直接写标准形态；全局根可写），settings.json 两级受保护 */
 export const SKILLS_INSTALL_LINE =
-  'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill collections install as plugins via `sunshinex skills install <git-url|owner/repo|dir> [--as <collection>]` into ~/.sunshinex/plugins/<collection>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use plugin-prefixed ids <collection>:<skill-id>, are removed with `sunshinex skills remove <collection>`, and appear in the available skills list under those ids. settings.json files (project and global) are protected and never editable by you.';
+  'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill plugins install via `sunshinex skills install <git-url|owner/repo|dir> [--as <plugin-id>]` into ~/.sunshinex/plugins/<plugin-id>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use plugin-prefixed ids <plugin-id>:<skill-id>, are removed with `sunshinex skills remove <plugin-id>`, and appear in the available skills list under those ids. settings.json files (project and global) are protected and never editable by you.';
 
 /** 团队安装政策行（spec §5）：模型可自助预定义团队（members 引用 agents 注册表 id），
  *  settings.json 两级受保护与 SKILLS_INSTALL_LINE 同口径。用户侧双形：Markdown 链接 target

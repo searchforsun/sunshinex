@@ -15,9 +15,11 @@ import { applyArtifactCards, readArtifactCards } from './artifact-cards';
 import { applyConciseMode, readConciseMode } from './concise-mode';
 import { installTouchModeTracker, shouldShowTooltip } from './touch-hover';
 import { initPillsTightObserver, initPopClampObserver } from './dom-observers';
+import { installModalMotion } from './modal-motion';
 import './app.css';
 import './tool-io.css'; // 工具展开体 I/O 井统一单点(免触 app.css 用户在途编辑面)
 import './expose-gate.css'; // 远程连接门面微调(同上:单独成文件,不触 app.css 在途编辑面)
+import './modal-motion.css'; // 全局弹窗淡入/退场过渡(单点)
 import 'katex/dist/katex.min.css'; // 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
 
 /**
@@ -29,6 +31,7 @@ applyZoom(readZoomPref());
 applyFontPreset(readFontPreset());
 syncPalette(); // 配色先于挂载落根(data-theme 已由 index.html 引导落定)
 installSuperellipseAA(); // 超椭圆低 DPR 预抗锯齿补偿 / Electron CPU 光栅化标定(见 superellipse-aa.ts)
+installModalMotion(); // 全局弹窗打开/关闭过渡(退场残影单点，见 modal-motion.ts)
 applyUiFontSize(readUiFontSize());
 applyCodeFontSize(readCodeFontSize());
 applyUiMode(readUiMode());

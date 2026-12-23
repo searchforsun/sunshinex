@@ -2,8 +2,10 @@
   "manifestVersion": 1,
   "id": "sunshinex",
   "name": "Sunshinex built-in skills",
-  "version": "1.0.0",
-  "description": "Built-in skills shipped with sunshinex: demand shaping, adversarial review, catch-up briefs and ledger audit.",
-  "skills": ["skills"],
+  "version": "1.1.1",
+  "description": "Built-in skills shipped with sunshinex: demand shaping, adversarial review, catch-up briefs, ledger audit, skill authoring and skill installation.",
+  "skills": [
+    "skills"
+  ],
   "defaultEnabled": true
 }

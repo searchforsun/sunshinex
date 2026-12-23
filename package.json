@@ -20,7 +20,8 @@
     "prepublishOnly": "pnpm test && node dist/cli/index.js selfcheck",
     "version:sync": "node scripts/sync-versions.mjs",
     "gui:build": "pnpm build && pnpm --dir gui run build",
-    "bundle:remote": "node scripts/bundle-remote-server.mjs"
+    "bundle:remote": "node scripts/bundle-remote-server.mjs",
+    "postinstall": "node scripts/install-builtin-plugins.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -60,6 +61,7 @@
     "gui-dist",
     "MANUAL-GUI.md",
     "plugins",
-    "vendor/cloudflared/**"
+    "vendor/cloudflared/**",
+    "scripts/install-builtin-plugins.mjs"
   ]
 }

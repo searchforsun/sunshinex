@@ -63,7 +63,7 @@ sunshinex plugins list                                       # id/version/来源
 
 生效时机 = **下次会话装配**（运行中会话不热插拔，见 §6）。
 
-**发布约定**：`version` 走 semver 口径（展示与排序用，运行时不做严格 semver 校验）；目录内建议附 `README.md`（设置页详情入口、safety 声明理由）；分发可经 `sunshinex skills install <来源> [--as <集合名>]` 把集合落 `~/.sunshinex/plugins/<集合名>/`（§4.2），或直接放入用户级根。
+**发布约定**：`version` 走 semver 口径（展示与排序用，运行时不做严格 semver 校验）；目录内建议附 `README.md`（设置页详情入口、safety 声明理由）；分发可经 `sunshinex skills install <来源> [--as <插件id>]` 把插件落 `~/.sunshinex/plugins/<插件id>/`（§4.2），或直接放入用户级根。
 
 ## 3. manifest 规范全表（manifestVersion 1）
 
@@ -120,7 +120,7 @@ server 名即工具前缀段（`mcp__<server名>__<工具名>`）。撞名裁定
 - `skills` = 相对插件根的**目录数组**；每个目录内含 `{id}/SKILL.md`（frontmatter 与正文同主仓技能规范，见 AGENTS.md §6）。
 - 插件技能以 `<插件id>:<技能id>` 全名注册（跨插件同叶名共载不遮蔽）；裸名沿装载链解析为唯一别名，跨插件撞名报 INVALID_ARG 列全名清单。
 - 优先级整链最低：项目级五根（`.sunshinex` > `.agents` > `.claude` > `.codex` > `.cursor`）> 全局级 > 学习级 > 插件；扁平根 id 撞名就近遮蔽，被遮蔽者静默让位。
-- 仅 enabled 且平台可用的插件并入；目录缺失/为空静默跳过。集合形态（含多技能目录或 `plugin.json`）可用 `sunshinex skills install <来源> [--as <集合名>]` 安装到 `~/.sunshinex/plugins/<集合名>/`，`sunshinex skills remove <集合名>` 卸载。
+- 仅 enabled 且平台可用的插件并入；目录缺失/为空静默跳过。多技能目录或 `plugin.json` 形态可用 `sunshinex skills install <来源> [--as <插件id>]` 安装到 `~/.sunshinex/plugins/<插件id>/`，`sunshinex skills remove <插件id>` 卸载。
 
 ## 5. config 与 configSchema
 
@@ -226,7 +226,7 @@ safety 三类 = 插件作者对所贡献工具的**自声明**风险类别；gua
 
 ## 9. 实例解构（仓内 `plugins/<id>/` 为完整实例）
 
-内置三插件是框架的完整实例：`plugins/browser-use/`、`plugins/computer-use/`（manifest + README）与 `plugins/sunshinex/`（六种子技能技能包，`defaultEnabled: true`）。本节只做面向开发者的要点解构。
+内置三插件是框架的完整实例：`plugins/browser-use/`、`plugins/computer-use/`（manifest + README）与 `plugins/sunshinex/`（八种子技能技能包，`defaultEnabled: true`；安装包/npm 首启播种到 `~/.sunshinex/plugins/sunshinex`，有效落点为用户全局根）。本节只做面向开发者的要点解构。
 
 ### browser-use（包装现成 server）
 

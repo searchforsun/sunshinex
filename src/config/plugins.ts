@@ -225,6 +225,11 @@ const REPO_ROOT_CANDIDATE = () => {
   return hit !== undefined ? path.dirname(hit) : path.dirname(BUILTIN_ROOT_CANDIDATES[0]!);
 };
 
+/** 随包内置插件根（dev/tgz=仓根 plugins/，安装包=resources/plugins）——首启安装器与装载面同源 */
+export function builtinPluginsRoot(): string {
+  return path.join(REPO_ROOT_CANDIDATE(), 'plugins');
+}
+
 /** 装载产物：manifest + 落位与启用态裁决（spec §2 插件装载面）。
  *  - enabled：defaultEnabled 作初值，settings 语义键 plugins[id].enabled 在场即覆盖（两级合并见 loadEffectivePlugins）；
  *  - config：settings 语义键 plugins[id].config 原值（浅对象，缺省空对象；manifest 无 config 载体字段——settings 语义键是插件配置的唯一入口）；
@@ -252,7 +257,7 @@ export interface EffectivePlugin {
  *   settingsReader 注入的是**整个 settings 文档对象**（null = 该级缺档），语义键 `.plugins` 由本函数提取。
  */
 export function loadEffectivePlugins(projectRoot: string | undefined, opts: { builtinRoot?: string; userRoot?: string; settingsReader?: (scope: 'global' | 'project') => Record<string, unknown> | null; platform?: NodeJS.Platform } = {}): { plugins: EffectivePlugin[]; warnings: string[] } {
-  const builtinRoot = opts.builtinRoot ?? path.join(REPO_ROOT_CANDIDATE(), 'plugins');
+  const builtinRoot = opts.builtinRoot ?? builtinPluginsRoot();
   const userRoot = opts.userRoot ?? path.join(userConfigDir(), 'plugins');
   const platform = opts.platform ?? process.platform;
   const warnings: string[] = [];
@@ -261,6 +266,7 @@ export function loadEffectivePlugins(projectRoot: string | undefined, opts: { bu
     const out: EffectivePlugin[] = [];
     for (const d of fs.readdirSync(root, { withFileTypes: true })) {
       if (!d.isDirectory()) continue;
+      if (d.name.includes('.installing-')) continue; // 首启播种临时目录（原子换位残留/并发窗口）不视为插件
       const dir = path.join(root, d.name);
       // 目录缺 plugin.json = 非插件条目（如随包分发的 plugins/schema 校验 artifact），静默跳过不告警——
       // 内置根常驻非插件子目录，逐目录缺档告警会让每次装配（harness 构造期消费 warnings）制造固定噪声
@@ -274,7 +280,13 @@ export function loadEffectivePlugins(projectRoot: string | undefined, opts: { bu
   };
   const byId = new Map<string, EffectivePlugin>();
   for (const p of scan(builtinRoot, 'builtin')) byId.set(p.manifest.id, p);
-  for (const p of scan(userRoot, 'user')) { const prev = byId.get(p.manifest.id); if (prev !== undefined) warnings.push(`[user] 插件 ${p.manifest.id} 遮蔽内置版`); byId.set(p.manifest.id, p); }
+  for (const p of scan(userRoot, 'user')) {
+    const prev = byId.get(p.manifest.id);
+    // 内置 sunshinex 技能包由安装器/首启播种到用户级根（sourceDir 指向 ~/.sunshinex/plugins/sunshinex）；
+    // 该同 id 覆盖是受管升级路径，不产出遮蔽告警
+    if (prev !== undefined && !(p.manifest.id === 'sunshinex' && prev.source === 'builtin')) warnings.push(`[user] 插件 ${p.manifest.id} 遮蔽内置版`);
+    byId.set(p.manifest.id, p);
+  }
   // 启用态：global ← project 两级合并（settings 语义键 plugins：{<id>:{enabled?,config?}}）
   const read = (scope: 'global' | 'project'): Record<string, unknown> => {
     const doc = opts.settingsReader !== undefined ? opts.settingsReader(scope)

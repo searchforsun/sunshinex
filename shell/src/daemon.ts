@@ -46,6 +46,10 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
   } else {
     console.error('[shell] daemon entry missing loadSettingsChain export — settings chain skipped');
   }
+  // 内置 sunshinex 技能包播种到 ~/.sunshinex/plugins/sunshinex（安装包形态：从 resources 种子源搬入用户目录）
+  if (typeof dm.ensureGlobalBuiltinSunshinexPlugin === 'function') {
+    dm.ensureGlobalBuiltinSunshinexPlugin();
+  }
   await yieldLoop();
 
   // 多源多模型装配（2026-10-23 桌面「默认模型/无法选模型」根因修复）：壳侧 buildModel 是裸适配器

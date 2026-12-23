@@ -94,8 +94,9 @@ describe('设置资源页「在会话中创建」钮（参考定时任务同款�
     expect(screen.queryByRole('button', { name: 'Create in chat' })).toBeNull();
   });
 
-  it('提示词：四面板各一条且钉全局作用域语义（en）', () => {
-    for (const pane of ['skills', 'agents', 'teams', 'mcp'] as const) {
+  it('提示词：技能面板直接引用 /skill-creator；其余面板钉全局作用域语义（en）', () => {
+    expect(settingsCreateExample('skills')).toBe('/skill-creator');
+    for (const pane of ['agents', 'teams', 'mcp'] as const) {
       const text = settingsCreateExample(pane);
       expect(text.toLowerCase()).toContain('global');
       expect(text.length).toBeGreaterThan(0);

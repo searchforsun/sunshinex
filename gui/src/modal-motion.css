@@ -1,0 +1,33 @@
+/* 全局弹窗动效单点（见 modal-motion.ts）：淡入/淡出 + 卡片轻微上浮缩放；退场残影由脚本挂 .sx-modal-ghost */
+@keyframes sx-modal-veil-in { from { opacity: 0; } }
+@keyframes sx-modal-veil-out { to { opacity: 0; } }
+@keyframes sx-modal-card-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
+@keyframes sx-modal-card-out { to { opacity: 0; transform: translateY(4px) scale(0.985); } }
+
+.modal-overlay, .sx-editor-modal-backdrop {
+  animation: sx-modal-veil-in 160ms var(--ease-enter) both;
+}
+.modal-overlay > .modal-body,
+.modal-overlay > .sx-search-modal,
+.sx-editor-modal-backdrop > .sx-editor-modal {
+  animation: sx-modal-card-in 180ms var(--ease-enter) both;
+  transform-origin: center;
+}
+.sx-modal-ghost {
+  pointer-events: none !important;
+  animation: sx-modal-veil-out 140ms ease both !important;
+}
+.sx-modal-ghost > .modal-body,
+.sx-modal-ghost > .sx-search-modal,
+.sx-modal-ghost > .sx-editor-modal {
+  animation: sx-modal-card-out 140ms ease both !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .sx-editor-modal-backdrop,
+  .modal-overlay > .modal-body, .modal-overlay > .sx-search-modal,
+  .sx-editor-modal-backdrop > .sx-editor-modal,
+  .sx-modal-ghost, .sx-modal-ghost > .modal-body,
+  .sx-modal-ghost > .sx-search-modal, .sx-modal-ghost > .sx-editor-modal {
+    animation: none !important;
+  }
+}

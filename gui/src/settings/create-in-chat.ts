@@ -12,10 +12,8 @@ export type SettingsCreatePane = 'skills' | 'agents' | 'teams' | 'mcp' | 'prompt
 export function settingsCreateExample(pane: SettingsCreatePane): string {
   switch (pane) {
     case 'skills':
-      return t(
-        'Create a new skill in the global skills directory (available to all projects): ask me what it should do first, then write the SKILL.md.',
-        '帮我在全局创建一个新技能（对所有项目生效）：先问我这个技能的用途，再创建 SKILL.md。',
-      );
+      // 技能创建直接引用内置 skill-creator 技能（一个引用即可，不附示例正文）
+      return '/skill-creator';
     case 'agents':
       return t(
         'Create a new agent in the global agents directory (available to all projects): ask me for its name and role first, then create the agent config.',

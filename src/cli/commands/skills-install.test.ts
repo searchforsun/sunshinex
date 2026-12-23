@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { countLocatedSkills, installCollection, installSkillsFromDir, locateSkillDirs, hasSkillFile, readManifestId, removeCollection, resolveCollectionName } from './skills-install';
+import { countLocatedSkills, installPlugin, installSkillsFromDir, locateSkillDirs, hasSkillFile, readManifestId, removePlugin, resolvePluginName } from './skills-install';
 import { setPluginEnabled } from '../../catalog/plugins';
 import { listSkills } from '../../catalog/skills';
 import { loadSkills } from '../../harness/skills';
@@ -102,7 +102,7 @@ test('hasSkillFile：SKILL.md 优先、skill.md 兜底、皆缺为 false', () =>
   }
 });
 
-// ─── B-P2 集合安装（spec 2026-12-14-dynamic-prompt-slots §9.3）：集合/单体分流、命名解析、
+// ─── B-P2 插件安装（spec 2026-12-14-dynamic-prompt-slots §9.3）：插件/单体分流、命名解析、
 // 装载链全链证据（装→停→删）、内置保留 id 锚
 
 function makeMultiSource(): string {
@@ -135,24 +135,24 @@ function flatLocLayout(src: string): string {
   return locateSkillDirs(src).layout;
 }
 
-test('resolveCollectionName: --as > manifest id > 来源名三级;非法字符与保留 id 抛错', () => {
+test('resolvePluginName: --as > manifest id > 来源名三级;非法字符与保留 id 抛错', () => {
   const srcRoot = path.join(os.tmpdir(), 'sunshinex-name-root');
-  assert.equal(resolveCollectionName('x', srcRoot, 'mid', 'as-name'), 'as-name');
-  assert.equal(resolveCollectionName('x', srcRoot, 'manifest-id', undefined), 'manifest-id');
-  assert.equal(resolveCollectionName('https://github.com/obj/repo.git', srcRoot, undefined, undefined), 'repo');
-  assert.equal(resolveCollectionName('obj/repo', srcRoot, undefined, undefined), 'repo');
-  assert.equal(resolveCollectionName('some/dir/name', path.join(os.tmpdir(), 'name'), undefined, undefined), 'name');
-  assert.throws(() => resolveCollectionName('x', srcRoot, undefined, 'bad name!'), /Invalid collection name|--as/);
-  assert.throws(() => resolveCollectionName('x', srcRoot, undefined, 'Bad_Name'), /Invalid collection name|--as/, '集名与技能/插件 id 同规范（kebab）');
-  assert.throws(() => resolveCollectionName('x', srcRoot, undefined, 'sunshinex'), /reserved|保留/);
+  assert.equal(resolvePluginName('x', srcRoot, 'mid', 'as-name'), 'as-name');
+  assert.equal(resolvePluginName('x', srcRoot, 'manifest-id', undefined), 'manifest-id');
+  assert.equal(resolvePluginName('https://github.com/obj/repo.git', srcRoot, undefined, undefined), 'repo');
+  assert.equal(resolvePluginName('obj/repo', srcRoot, undefined, undefined), 'repo');
+  assert.equal(resolvePluginName('some/dir/name', path.join(os.tmpdir(), 'name'), undefined, undefined), 'name');
+  assert.throws(() => resolvePluginName('x', srcRoot, undefined, 'bad name!'), /Invalid plugin id|--as/);
+  assert.throws(() => resolvePluginName('x', srcRoot, undefined, 'Bad_Name'), /Invalid plugin id|--as/, '集名与技能/插件 id 同规范（kebab）');
+  assert.throws(() => resolvePluginName('x', srcRoot, undefined, 'sunshinex'), /reserved|保留/);
   fs.rmSync(srcRoot, { recursive: true, force: true });
 });
 
-test('installCollection: 无 manifest 多技能源规范化落 plugins/<名>/skills/ + 合成最小 plugin.json;--force 整目录替换;在座缺省抛错', () => {
+test('installPlugin: 无 manifest 多技能源规范化落 plugins/<名>/skills/ + 合成最小 plugin.json;--force 整目录替换;在座缺省抛错', () => {
   const src = makeMultiSource();
   const pluginsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plugins-'));
   try {
-    const r = installCollection(src, pluginsDir, 'mycoll', false);
+    const r = installPlugin(src, pluginsDir, 'mycoll', false);
     assert.equal(r.dir, path.join(pluginsDir, 'mycoll'));
     assert.deepEqual(r.skills, ['alpha', 'beta']);
     assert.equal(fs.existsSync(path.join(pluginsDir, 'mycoll', 'skills', 'alpha', 'SKILL.md')), true);
@@ -161,8 +161,8 @@ test('installCollection: 无 manifest 多技能源规范化落 plugins/<名>/ski
     assert.equal(manifest.id, 'mycoll');
     assert.deepEqual(manifest.skills, ['skills']);
     assert.equal(manifest.defaultEnabled, true);
-    assert.throws(() => installCollection(src, pluginsDir, 'mycoll', false), /already installed|--force/);
-    const r2 = installCollection(src, pluginsDir, 'mycoll', true);
+    assert.throws(() => installPlugin(src, pluginsDir, 'mycoll', false), /already installed|--force/);
+    const r2 = installPlugin(src, pluginsDir, 'mycoll', true);
     assert.deepEqual(r2.skills, ['alpha', 'beta']);
   } finally {
     fs.rmSync(src, { recursive: true, force: true });
@@ -170,7 +170,7 @@ test('installCollection: 无 manifest 多技能源规范化落 plugins/<名>/ski
   }
 });
 
-test('installCollection: 带 plugin.json 源原样整拷(名=manifest id);readManifestId 宽容', () => {
+test('installPlugin: 带 plugin.json 源原样整拷(名=manifest id);readManifestId 宽容', () => {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plug-src-'));
   const pluginsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-plugins-'));
   try {
@@ -179,9 +179,9 @@ test('installCollection: 带 plugin.json 源原样整拷(名=manifest id);readMa
     fs.writeFileSync(path.join(src, 'sk', 'one', 'SKILL.md'), '---\nname: one\n---\nbody\n');
     assert.equal(readManifestId(src), 'real-id');
     assert.equal(readManifestId(path.join(src, 'sk')), undefined);
-    const name = resolveCollectionName('x', src, readManifestId(src), undefined);
+    const name = resolvePluginName('x', src, readManifestId(src), undefined);
     assert.equal(name, 'real-id');
-    const r = installCollection(src, pluginsDir, name, false);
+    const r = installPlugin(src, pluginsDir, name, false);
     assert.equal(r.dir, path.join(pluginsDir, 'real-id'));
     assert.equal(fs.existsSync(path.join(pluginsDir, 'real-id', 'plugin.json')), true, 'verbatim:manifest 原样保留');
     assert.deepEqual(r.skills, ['one']);
@@ -191,17 +191,17 @@ test('installCollection: 带 plugin.json 源原样整拷(名=manifest id);readMa
   }
 });
 
-test('removeCollection: 内置拒删/缺档报错/manifest id 不匹配拒删/归属确认后删净', () => {
+test('removePlugin: 内置拒删/缺档报错/manifest id 不匹配拒删/归属确认后删净', () => {
   const pluginsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-rm-'));
   const src = makeMultiSource();
   try {
-    assert.throws(() => removeCollection(pluginsDir, 'sunshinex'), /built-in|不可删除/);
-    assert.throws(() => removeCollection(pluginsDir, 'nope'), /not installed|未安装/);
-    const r = installCollection(src, pluginsDir, 'mycoll', false);
+    assert.throws(() => removePlugin(pluginsDir, 'sunshinex'), /built-in|不可删除/);
+    assert.throws(() => removePlugin(pluginsDir, 'nope'), /not installed|未安装/);
+    const r = installPlugin(src, pluginsDir, 'mycoll', false);
     fs.writeFileSync(path.join(r.dir, 'plugin.json'), JSON.stringify({ manifestVersion: 1, id: 'other', skills: ['skills'] }), 'utf8');
-    assert.throws(() => removeCollection(pluginsDir, 'mycoll'), /does not match|不一致/);
-    const r2 = installCollection(src, pluginsDir, 'mycoll', true);
-    removeCollection(pluginsDir, 'mycoll');
+    assert.throws(() => removePlugin(pluginsDir, 'mycoll'), /does not match|不一致/);
+    const r2 = installPlugin(src, pluginsDir, 'mycoll', true);
+    removePlugin(pluginsDir, 'mycoll');
     assert.equal(fs.existsSync(r2.dir), false);
   } finally {
     fs.rmSync(src, { recursive: true, force: true });
@@ -209,7 +209,7 @@ test('removeCollection: 内置拒删/缺档报错/manifest id 不匹配拒删/�
   }
 });
 
-test('B-P2 全链证据(装→停→删):集合装后 loadSkills 见插件 id 前缀全名;插件停用后 loadSkills 剔除而 listSkills 只读展示 pluginEnabled:false;删除后归零', () => {
+test('B-P2 全链证据(装→停→删):插件装后 loadSkills 见插件 id 前缀全名;插件停用后 loadSkills 剔除而 listSkills 只读展示 pluginEnabled:false;删除后归零', () => {
   const src = makeMultiSource();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-chain-home-'));
   const proj = path.join(home, 'proj');
@@ -217,7 +217,7 @@ test('B-P2 全链证据(装→停→删):集合装后 loadSkills 见插件 id �
   const prevHome = process.env.HOME;
   process.env.HOME = home;
   try {
-    const r = installCollection(src, path.join(home, '.sunshinex', 'plugins'), 'mycoll', false);
+    const r = installPlugin(src, path.join(home, '.sunshinex', 'plugins'), 'mycoll', false);
     const ids = loadSkills(proj).map((s) => s.id);
     assert.ok(ids.includes('mycoll:alpha') && ids.includes('mycoll:beta'), '装:插件 id 前缀全名进装载链');
     const rows = listSkills(proj).entries.filter((e) => e.id.startsWith('mycoll:'));
@@ -228,7 +228,7 @@ test('B-P2 全链证据(装→停→删):集合装后 loadSkills 见插件 id �
     const offRows = listSkills(proj).entries.filter((e) => e.id.startsWith('mycoll:'));
     assert.equal(offRows.length, 2);
     assert.ok(offRows.every((e) => e.pluginEnabled === false), '停:只读展示行 pluginEnabled=false');
-    removeCollection(path.join(home, '.sunshinex', 'plugins'), 'mycoll');
+    removePlugin(path.join(home, '.sunshinex', 'plugins'), 'mycoll');
     assert.equal(fs.existsSync(r.dir), false);
     assert.equal(listSkills(proj).entries.filter((e) => e.id.startsWith('mycoll:')).length, 0, '删:清单归零');
   } finally {
