@@ -5542,7 +5542,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 品性字段头行(2026-12-16 用户裁定「写入默认品性」钮):标签左/钮右(sx-sunx-field);
    通道表单同款头行带左侧品性标题(2026-12-16 用户裁定「左侧应该有一个品性的标题名」,
    标签同 .sx-modal-field-name 字段名款)。文字钮=sx-add-button 既有胶囊族零新样式 */
-.sx-sunx-field-head { display: flex; align-items: center; justify-content: space-between; }
+.sx-sunx-field-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; } /* 固定头行高度:写入按钮惰拉到场不推动下方品性文本域(抖) */
 .sx-charter-head { display: flex; align-items: center; justify-content: space-between; }
 .sx-charter-head-label { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
 

@@ -13,6 +13,7 @@ import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { NewGroupDialog } from './NewGroupDialog';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { usePopOutsideClose } from '../use-pop-outside-close';
+import { swrGet, swrSet } from '../swr-cache';
 
 /**
  * 「新建 Sunx」弹窗——创建/编辑双模式(sunx P1 Task 6; 「编辑 Sunx 复用创建
@@ -106,11 +107,14 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   const [createOpen, setCreateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  /** 模板清单(创建模式):空数组=无模板态(写入钮隐藏) */
-  const [templates, setTemplates] = useState<SunxTemplateEntry[]>([]);
+  /** 模板清单(创建模式):空数组=无模板态(写入钮隐藏);首帧吃 SWR 缓存,重开不回退空清单闪钮 */
+  const [templates, setTemplates] = useState<SunxTemplateEntry[]>(() => swrGet<SunxTemplateEntry[]>(conn, 'sunxDialog:templates') ?? []);
   /** 群组字段（群组规格 §6.3）：groups=清单；groupId=选中；pop=下拉；query=筛选；
-   *  新建群组改为项目选择弹层同款的「新建群组…」行 → NewGroupDialog（样式重做） */
-  const [groups, setGroups] = useState<SunxGroupRow[]>([]);
+   *  新建群组改为项目选择弹层同款的「新建群组…」行 → NewGroupDialog（样式重做）
+   *  首帧优先吃左栏群清单缓存,避免打开瞬间把 groupId 原串当群名闪现 */
+  const cachedGroups = swrGet<SunxGroupRow[]>(conn, 'sunxDialog:groups') ?? swrGet<SunxGroupRow[]>(conn, 'menu:sunxGroups');
+  const [groups, setGroups] = useState<SunxGroupRow[]>(() => cachedGroups ?? []);
+  const [groupsLoaded, setGroupsLoaded] = useState(cachedGroups !== undefined);
   const [groupId, setGroupId] = useState('');
   const [groupPop, setGroupPop] = useState(false);
   const [groupQuery, setGroupQuery] = useState('');
@@ -156,16 +160,23 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   /** 群列表惰拉（创建/编辑群字段）：失败=默认群兜底，不阻塞提交 */
   useEffect(() => {
     if (!open) return;
-    if (conn.sunxGroups === undefined) return;
+    if (conn.sunxGroups === undefined) {
+      setGroupsLoaded(true);
+      return;
+    }
     let alive = true;
     conn.sunxGroups().then(
       (g) => {
         if (!alive) return;
         setGroups(g);
+        setGroupsLoaded(true);
+        swrSet(conn, 'sunxDialog:groups', g);
         setGroupId((prev) => prev !== '' ? prev : (g.find((x) => x.isDefault === true)?.id ?? g[0]?.id ?? DEFAULT_GROUP_ID));
       },
       () => {
-        if (alive) setGroupId((prev) => (prev !== '' ? prev : DEFAULT_GROUP_ID));
+        if (!alive) return;
+        setGroupsLoaded(true);
+        setGroupId((prev) => (prev !== '' ? prev : DEFAULT_GROUP_ID));
       },
     );
     return () => { alive = false; };
@@ -195,17 +206,19 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     };
   }, [open]);
 
-  /** 模板清单惰拉(创建模式):弹窗打开取一次,root=当前 picked;失败静默(清单空=写入钮隐藏) */
+  /** 模板清单惰拉(创建模式):弹窗打开取一次,root=当前 picked;失败静默(清单保持当前态)。
+   *  不回退空数组——picked 从空锚回源到默认工作区会触发二次取数,清空会闪隐「写入默认品性」钮 */
   useEffect(() => {
     if (!open || isEdit) return;
-    setTemplates([]);
     let alive = true;
     conn
       .sunxTemplates(picked.trim() === '' ? undefined : picked)
       .then((r) => {
-        if (alive) setTemplates(r.entries);
+        if (!alive) return;
+        setTemplates(r.entries);
+        swrSet(conn, 'sunxDialog:templates', r.entries);
       })
-      .catch(() => undefined); // 失败静默:清单保持空=选择器隐藏
+      .catch(() => undefined); // 失败静默:清单保持当前态
     return () => {
       alive = false;
     };
@@ -320,7 +333,12 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
 
   /** 群字段展示/筛选/行内创建（群组规格 §6.3） */
   const selectedGroup = groups.find((g) => g.id === groupId);
-  const groupLabel = selectedGroup?.name ?? (groupId === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : groupId);
+  const groupLabel = selectedGroup?.name
+    ?? (groupId === DEFAULT_GROUP_ID
+      ? t('Default group', '默认群组')
+      : groupsLoaded
+        ? groupId
+        : t('Loading…', '加载中…'));
   const filteredGroups = groups.filter((g) => g.name.toLowerCase().includes(groupQuery.trim().toLowerCase()));
 
   const submit = isEdit ? submitEdit : submitCreate;
