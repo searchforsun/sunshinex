@@ -5399,7 +5399,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-schedule-card.is-off .sx-schedule-name { color: var(--fg-secondary); }
 .sx-schedule-card.is-off .sx-schedule-prompt { color: var(--fg-secondary); }
 .sx-schedule-card .sx-menu-pop { top: 34px; right: 8px; }
-.sx-schedule-danger, .sx-menu-pop .sx-menuitem.sx-schedule-danger { color: var(--err); }
+.sx-schedule-danger, .sx-menu-pop .sx-menuitem.sx-schedule-danger, .sx-menu-pop .sx-menuitem.sx-menuitem-danger { color: var(--err); }
 /* 页面级空/加载态(无任务/加载中):大留白居中;记录页的紧凑空态由 .sx-schedule-records 覆写 */
 .sx-schedule-empty { padding: 48px 0; text-align: center; color: var(--fg-tertiary); font-size: var(--sx-font); }
 /* 页面级错误/notice 只作用于页根直子(配置/记录内部自带的 .sx-schedule-error 不被撑边距) */

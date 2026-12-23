@@ -1,7 +1,7 @@
 // 群聊页（2026-11-26 群组规格 §7）：群主/Sunx 均复用会话用户气泡、引用行、
 // composer 发送走 sunxGroupSend；送达/未送达组件不再展示。
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { setLanguage } from '../../i18n';
 import type { Connection } from '../../connection';
 import type { SunxRoomMessage } from '../../connection-types';
@@ -25,7 +25,7 @@ const PEER: SunxRoomMessage = {
   replyPreview: { from: { id: 'grp_x', name: '群主', kind: 'group' }, text: '@A 你好' },
 };
 
-function makeConn(): Connection {
+function makeConn(models: Array<{ id: string; model: string; effort?: string }> = [{ id: 'm1', model: 'm1' }]): Connection {
   const messages = [HUMAN, PEER];
   return {
     // 「/」面板（主对话同件）：命令清单+supported 面（群控制命令经 merged 并入仍需在清单内才显示）
@@ -34,7 +34,7 @@ function makeConn(): Connection {
       descriptions: {},
       supported: ['/status', '/compact', '/context', '/memory', '/delete', '/plan', '/stop', '/clear', '/continue'],
     })),
-    models: vi.fn(async () => ({ choices: [{ id: 'm1', model: 'm1' }] })),
+    models: vi.fn(async () => ({ choices: models })),
     sunxGroupDetail: vi.fn(async () => ({
       group: { id: 'grp_x', name: '研发群' },
       members: [{
@@ -72,6 +72,7 @@ function makeConn(): Connection {
       },
     })),
     createSunxGroup: vi.fn(async () => ({ ok: true as const, group: { id: 'grp_y', name: '新群' } })),
+    deleteSunxGroup: vi.fn(async () => ({ ok: true as const })),
     setSessionGroup: vi.fn(async () => ({ ok: true as const, groupId: 'grp_x' })),
     // Sunx 面板（群隔离）：本群未归档行上卡，外群/归档行滤除
     sunxSessions: vi.fn(async () => [
@@ -487,6 +488,29 @@ describe('GroupChatPage', () => {
     expect(screen.getByText('回复正文')).toBeDefined(); // 成员回群主保留
   });
 
+  it('删除群聊:⋯ 菜单打开二次确认,确认后调用 deleteSunxGroup 并关闭群聊页', async () => {
+    const conn = makeConn();
+    const onClose = vi.fn();
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={onClose} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    fireEvent.click(screen.getByRole('button', { name: 'group menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /删除群聊/ }));
+    const dialog = await screen.findByRole('dialog', { name: '删除群聊' });
+    expect(within(dialog).getByText(/全部成员和群聊数据/)).toBeDefined();
+    expect(conn.deleteSunxGroup).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: '删除群聊' }));
+    await waitFor(() => expect(conn.deleteSunxGroup).toHaveBeenCalledWith('grp_x'));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('默认群不提供删除群聊入口', async () => {
+    const conn = makeConn();
+    render(<GroupChatPage conn={conn} groupId="grp_default" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    fireEvent.click(screen.getByRole('button', { name: 'group menu' }));
+    expect(screen.queryByRole('menuitem', { name: /删除群聊/ })).toBeNull();
+  });
+
   it('顶栏眼睛钮切换隐藏成员交互消息:写群配置', async () => {
     const conn = makeConn();
     render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
@@ -509,5 +533,27 @@ describe('GroupChatPage', () => {
     await screen.findByText('研发群');
     const pill = screen.getByRole('button', { name: '权限' });
     expect(pill.textContent).toContain('工作区编辑');
+  });
+  it('模型 pill:选具体模型后显示思考强度(缺省中档;源自带强度随模型),选跟随成员隐藏', async () => {
+    const conn = makeConn([{ id: 'm1', model: 'm1', effort: 'high' }, { id: 'm2', model: 'm2' }]);
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    expect(document.querySelector('.model-pill .model-effort-chip')).toBeNull(); // 跟随成员不显档
+    fireEvent.click(screen.getByRole('button', { name: '模型' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'm1' }));
+    expect(document.querySelector('.model-pill .model-effort-chip')?.textContent).toBe('高');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'm2' }));
+    expect(document.querySelector('.model-pill .model-effort-chip')?.textContent).toBe('高'); // 无自带强度保留当前档
+    fireEvent.click(screen.getByRole('menuitem', { name: '跟随成员' }));
+    expect(document.querySelector('.model-pill .model-effort-chip')).toBeNull();
+  });
+
+  it('模型 pill:首次选无自带强度的模型默认显中档', async () => {
+    const conn = makeConn();
+    render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
+    await screen.findByText('研发群');
+    fireEvent.click(screen.getByRole('button', { name: '模型' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'm1' }));
+    expect(document.querySelector('.model-pill .model-effort-chip')?.textContent).toBe('中');
   });
 });

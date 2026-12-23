@@ -49,6 +49,8 @@ export function useAppMenu(opts: {
   openProjectDirectory: ReturnType<typeof useAppLinks>['openProjectDirectory'];
   openFileFromTree: ReturnType<typeof useAppLinks>['openFileFromTree'];
   setPage: Dispatch<SetStateAction<'welcome' | 'chat'>>;
+  /** 关群聊覆盖层：回欢迎页/新建对话类导航必须同步收群聊页，否则覆盖层继续挡住欢迎页 */
+  closeGroupChat: () => void;
 }): {
   toggleMenuStable: () => void;
   menuNav: { canBack: ReturnType<typeof useNavHistory>['navControls']['canBack']; canForward: ReturnType<typeof useNavHistory>['navControls']['canForward']; back: () => void; forward: () => void };
@@ -69,7 +71,7 @@ export function useAppMenu(opts: {
   openProjectDirectoryStable: (root: string) => void;
   openFileFromTreeStable: (filePath: string, root: string) => void;
 } {
-  const { page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage } = opts;
+  const { page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage, closeGroupChat } = opts;
 
   const toggleMenuStable = useStableCallback((): void => {
     const opening = menuClosed;
@@ -118,6 +120,7 @@ export function useAppMenu(opts: {
    *  create_scheduled_task 工具落档）——与 New chat 同路径，goal 走 preset 序号通道 */
   const createScheduleInChatStable = useStableCallback((): void => {
     revealMain(); // 落主区欢迎面,主区覆盖态先唤起(「开新对话类动作自动打开主对话」)
+    closeGroupChat();
     setSchedulesMain(false);
     presetCompose(null, scheduleCreateExample());
     setPage('welcome');
@@ -127,6 +130,7 @@ export function useAppMenu(opts: {
    *  对应面板示例提示词(默认全局作用域,见 settings/create-in-chat.ts) */
   const createSettingsInChatStable = useStableCallback((pane: SettingsCreatePane): void => {
     revealMain(); // 落主区欢迎面,主区覆盖态先唤起(同上)
+    closeGroupChat();
     if (settingsOpen) closeSettings();
     presetCompose(null, settingsCreateExample(pane));
     setPage('welcome');
@@ -147,6 +151,7 @@ export function useAppMenu(opts: {
   });
   const newChatFromMenu = useStableCallback((): void => {
     revealMain(); // 落主区欢迎面,主区覆盖态先唤起(「侧栏需要打开主对话的操作都加上」)
+    closeGroupChat();
     closeMenuDrawer();
     setSchedulesMain(false);
     presetCompose(null);
@@ -155,6 +160,7 @@ export function useAppMenu(opts: {
   });
   const composeInFromMenu = useStableCallback((root: string): void => {
     revealMain(); // 同上
+    closeGroupChat();
     closeMenuDrawer();
     setSchedulesMain(false);
     presetCompose(root);

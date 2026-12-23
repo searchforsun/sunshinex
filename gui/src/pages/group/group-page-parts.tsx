@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import {
-  ArrowUp, Check, ChevronDown, Copy, Eye, EyeOff, Gauge, KanbanSquare, MessagesSquare, Mic, MoreHorizontal, PanelLeft, Search, Square, Users,
+  ArrowUp, Check, ChevronDown, Copy, Eye, EyeOff, Gauge, KanbanSquare, MessagesSquare, Mic, MoreHorizontal, PanelLeft, Search, Square, Trash2, Users,
 } from 'lucide-react';
 import type { SunxGroupMemberRow, SunxGroupPatch } from '../../connection-types';
 import { DEFAULT_PEER_LOOP_DEPTH_CAP, DEFAULT_PEER_RATE_LIMIT_PER_MINUTE } from '../../group-contract';
+import { ModalShell } from '../../components/modal-shell';
 
 /** ask 回答值形（与宿主同源：Connection.replyAsk 第二参） */
 type AskAnswer = Parameters<Connection['replyAsk']>[1];
@@ -41,7 +42,7 @@ const noSetValue = (() => undefined) as Dispatch<SetStateAction<string>>;
 
 /** 群页顶栏：群图标+群名，⋯ 紧贴群名右侧；Sunx 面板/查询两钮
  *  固定窗控「—」左侧（.sx-group-topbar-right fixed），不随主列宽流动。 */
-export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, onOpenGroupSettings, hideMemberInteractions, onToggleInteractions, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
+export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, onOpenGroupSettings, canDeleteGroup, onOpenDelete, hideMemberInteractions, onToggleInteractions, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
   groupId: string;
   groupName: string;
   /** 改名菜单预填源（宿主 detail.group.name 直传,组件不依赖 detail 整体） */
@@ -54,6 +55,9 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
   setNameOpen: (v: boolean) => void;
   /** 打开群聊设置弹窗（宿主关菜单并置开态） */
   onOpenGroupSettings: () => void;
+  /** 非默认群可删除（默认群是存量兜底，不提供删除） */
+  canDeleteGroup: boolean;
+  onOpenDelete: () => void;
   /** 成员交互消息当前是否隐藏 */
   hideMemberInteractions: boolean;
   onToggleInteractions: () => void;
@@ -125,6 +129,14 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
             }}>
               {ownerCopied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} />} {t('Copy owner ID', '复制群主 ID')}
             </button>
+            {canDeleteGroup && (
+              <>
+                <div className="sx-menu-divider" role="separator" />
+                <button type="button" role="menuitem" className="sx-menuitem sx-menuitem-danger" onClick={() => { setMenuOpen(false); onOpenDelete(); }}>
+                  <Trash2 size={14} strokeWidth={1.75} /> {t('Delete group', '删除群聊')}
+                </button>
+              </>
+            )}
           </div>
         )}
       </span>
@@ -334,8 +346,8 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
             onClick={() => { setPlusOpen(false); setMentionOpen(false); setSettingsPop((v) => (v === 'model' ? null : 'model')); }}
           >
             <span className="pill-label">{modelLabel}</span>
-            {/* 思考强度随名（主对话 G13 同形）：''=跟随成员不显档,选档后 `模型 · effort` 同 pill */}
-            {effort !== '' && <EffortChip effort={effort} />}
+            {/* 思考强度随名（主对话 G13 同形）：跟随成员不显档；选了具体模型后按当前档（缺省中档）展示 */}
+            {(model !== '' || effort !== '') && <EffortChip effort={effort === '' ? 'medium' : effort} />}
             <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="pill-chevron" />
           </button>
           {settingsPop === 'model' && (
@@ -349,7 +361,11 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
               current={model === '' ? undefined : model}
               effort={effort === '' ? 'medium' : effort}
               ariaLabel={t('Model', '模型')}
-              onPick={(id) => { setModel(id); }}
+              onPick={(id, choiceEffort) => {
+                setModel(id);
+                const next = choiceEffort ?? (effort === '' ? 'medium' : effort);
+                if (next !== '') setEffort(next);
+              }}
               onEffort={(ev) => { setEffort(ev); }}
               leading={{ label: t('Follow members', '跟随成员'), active: model === '', onPick: () => { setModel(''); setEffort(''); } }}
             />
@@ -533,8 +549,49 @@ function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialD
   );
 }
 
-/** 群页对话框（改名/新建 SUNX/群聊设置/图片灯箱）：开关态权威在宿主，条件渲染随宿主传参。 */
-export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, rename, groupSettingsOpen, setGroupSettingsOpen, rateLimit, loopDepthCap, duplicateGuard, hideInteractions, saveGroupSettings, newSunxOpen, setNewSunxOpen, conn, groupId, onClose, onOpenSession, lightbox, setLightbox }: {
+/** 删除群聊二次确认弹窗：删除全部成员与群聊数据，不可恢复 */
+function GroupDeleteDialog({ onClose, onConfirm }: {
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}): JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm();
+      setBusy(false);
+    } catch (e) {
+      setBusy(false);
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <ModalShell
+      title={t('Delete group', '删除群聊')}
+      onClose={() => { if (!busy) onClose(); }}
+      modifier="sx-turn-confirm"
+      portal
+      closeButton={false}
+    >
+      <div className="sx-turn-confirm-body">
+        <p>{t('This deletes all members and group data. This cannot be undone.', '将删除该群聊的全部成员和群聊数据，无法恢复。')}</p>
+        {error !== '' && <p className="dirpicker-error" role="alert">{error}</p>}
+      </div>
+      <div className="sx-turn-confirm-actions">
+        <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
+        <button type="button" className="sx-danger-solid" disabled={busy} onClick={() => { void submit(); }}>
+          {busy ? t('Deleting…', '删除中…') : t('Delete group', '删除群聊')}
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
+
+/** 群页对话框（改名/新建 SUNX/群聊设置/删除群聊/图片灯箱）：开关态权威在宿主，条件渲染随宿主传参。 */
+export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, rename, groupSettingsOpen, setGroupSettingsOpen, rateLimit, loopDepthCap, duplicateGuard, hideInteractions, saveGroupSettings, deleteOpen, setDeleteOpen, confirmDeleteGroup, newSunxOpen, setNewSunxOpen, conn, groupId, onClose, onOpenSession, lightbox, setLightbox }: {
   nameOpen: boolean;
   setNameOpen: (v: boolean) => void;
   nameDraft: string;
@@ -547,6 +604,9 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
   duplicateGuard: boolean;
   hideInteractions: boolean;
   saveGroupSettings: (patch: SunxGroupPatch) => Promise<void>;
+  deleteOpen: boolean;
+  setDeleteOpen: (v: boolean) => void;
+  confirmDeleteGroup: () => Promise<void>;
   newSunxOpen: boolean;
   setNewSunxOpen: (v: boolean) => void;
   conn: Connection;
@@ -582,6 +642,13 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
           hideInteractions={hideInteractions}
           onClose={() => setGroupSettingsOpen(false)}
           onSave={saveGroupSettings}
+        />
+      )}
+
+      {deleteOpen && (
+        <GroupDeleteDialog
+          onClose={() => setDeleteOpen(false)}
+          onConfirm={confirmDeleteGroup}
         />
       )}
 

@@ -11,6 +11,7 @@ import { newId } from '../../../../src/ids';
 import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
 import type { SunxGroupPatch, SunxRoomTarget } from '../../connection-types';
+import { DEFAULT_GROUP_ID } from '../../group-contract';
 import { t, useLanguage } from '../../i18n';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
@@ -83,6 +84,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [nameOpen, setNameOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [lightbox, setLightbox] = useState<string | undefined>(undefined);
   /** 「+」面板（「+ 中去掉文件，其他都可以」）：ComposerPlusPanel 无 session/root
@@ -340,6 +342,12 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     window.dispatchEvent(new CustomEvent(GROUPS_CHANGED_EVENT));
   }, [conn, groupId]);
 
+  const confirmDeleteGroup = useCallback(async (): Promise<void> => {
+    await conn.deleteSunxGroup(groupId);
+    window.dispatchEvent(new CustomEvent(GROUPS_CHANGED_EVENT));
+    onClose();
+  }, [conn, groupId, onClose]);
+
   /** 群名显示层本地化（「重启后群聊名称回到英文」）：daemon 存档默认群名为
    *  英文 'Default group',isDefault 且未自定义改名时显示层直接本地化（侧栏同口径） */
   const groupName = detail === null
@@ -475,6 +483,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           setNameDraft={setNameDraft}
           setNameOpen={setNameOpen}
           onOpenGroupSettings={() => { setMenuOpen(false); setGroupSettingsOpen(true); }}
+          canDeleteGroup={groupId !== DEFAULT_GROUP_ID}
+          onOpenDelete={() => { setMenuOpen(false); setDeleteOpen(true); }}
           hideMemberInteractions={hideInteractions}
           onToggleInteractions={() => { void toggleHideInteractions(); }}
           sunxPanelOpen={sunxPanelOpen}
@@ -787,6 +797,9 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         duplicateGuard={detail?.group.peerDuplicateGuard !== false}
         hideInteractions={hideInteractions}
         saveGroupSettings={saveGroupSettings}
+        deleteOpen={deleteOpen}
+        setDeleteOpen={setDeleteOpen}
+        confirmDeleteGroup={confirmDeleteGroup}
         newSunxOpen={newSunxOpen}
         setNewSunxOpen={setNewSunxOpen}
         conn={conn}

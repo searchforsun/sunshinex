@@ -541,6 +541,7 @@ function AppShell(): JSX.Element {
   const leaveToWelcome = useStableCallback((): void => {
     setOpeningSession(null); // 回欢迎页=放弃在途冷开过渡面
     setSchedulesMain(false);
+    setGroupChatId(null); // 回欢迎页同步收群聊覆盖层
     // 回欢迎面落主区:主区被 [|] 覆盖时唤起(侧栏归档/删除当前会话触发
     // 本链时,欢迎页不能开在看不见的主区里)
     setMainHidden(false);
@@ -670,6 +671,7 @@ function AppShell(): JSX.Element {
     if (settingsOpen) closeSettings();
     if (a.kind === 'new-chat') {
       setMainHidden(false); // 新对话落主区欢迎面,主区覆盖态先唤起(同 menu 链)
+      setGroupChatId(null);
       presetCompose(null);
       setPage('welcome');
       recordNav({ k: 'welcome' });
@@ -800,7 +802,7 @@ function AppShell(): JSX.Element {
     openSettingsFromMenu, openSettingsPaneStable, openSchedulesFromMenu, openScheduleFromSearchStable,
     closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
-  } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage });
+  } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage, closeGroupChat: closeSunxGroupChat });
   // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单:「远程项目三个点下
   // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
   // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动

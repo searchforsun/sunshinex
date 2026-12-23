@@ -12,7 +12,7 @@ import { handleTranscribeRequest } from './transcribe';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
-import { bufferedSessionCount, listSessions, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
+import { bufferedSessionCount, listSessions, purgeSession, purgeSideJournals, readSessionMeta, sessionsDir, sideJournalsOf, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
 import { ARGLESS_COMMANDS, COMMAND_SUPPORT, FREE_TEXT_COMMANDS } from './session-commands';
 import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
@@ -22,6 +22,7 @@ import {
   createGroup, deleteGroup, groupById, listGroupMembers,
   listGroupSummaries, prepareGroupSend, readRoom, searchRoom,
   groupDetailFingerprint, GroupDetailRevTracker, updateGroup,
+  scanSunxContainerSessions, effectiveGroupIdOf, DEFAULT_GROUP_ID,
 } from './sunx-groups';
 import { gitChangeRoutes, type GitChangeRouteIo } from './git-routes';
 import * as sessionAddressing from './session-addressing';
@@ -74,7 +75,7 @@ import { handleCacheClear, handleCacheStatus } from './cache-handlers';
 import type { CacheHandlerIo } from './cache-handlers';
 import { WsHub } from './daemon-ws';
 import { startBuiltinFacade } from './cdp-facade';
-import { reapBuiltinBrowsers as reapBuiltinBrowsersHost, sweepOrphanBrowserState } from './builtin-browser';
+import { reapBuiltinBrowsers as reapBuiltinBrowsersHost, sweepOrphanBrowserState, purgeBrowserState } from './builtin-browser';
 import { ChannelsEngine } from './channels/engine';
 import { ChannelsBindingsStore, channelsBindingsFile } from './channels/store';
 import * as channelsHandlers from './channels/handlers';
@@ -2168,8 +2169,56 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.send(res, 200, { ok: true, group: r.group });
   }
 
-  private handleSunxGroupDelete(res: http.ServerResponse, id: string): void {
-    const r = deleteGroup(id, listGroupMembers(id, this.sessions, true).length);
+  private async handleSunxGroupDelete(res: http.ServerResponse, id: string): Promise<void> {
+    if (groupById(id) === undefined) return this.send(res, 404, { error: 'group not found' });
+    if (id === DEFAULT_GROUP_ID) return this.send(res, 409, { error: 'default group cannot be deleted' });
+    // 收集群内全部成员（含归档）及其域：先拆相关运行时，再清会话档与独占域目录（不可恢复）
+    const members: Array<{ id: string; dataDir: string }> = [];
+    const domains = new Set<string>();
+    for (const { r, meta, dataDir } of scanSunxContainerSessions()) {
+      if (effectiveGroupIdOf(meta) !== id) continue;
+      members.push({ id: r.id, dataDir });
+      domains.add(dataDir);
+    }
+    const memberIds = new Set(members.map((m) => m.id));
+    for (const [key, rt] of [...this.sessions.entries()]) {
+      const jid = rt.attachedJournalId;
+      if ((jid === undefined || !memberIds.has(jid)) && !domains.has(rt.dataDir)) continue;
+      this.denyPendingFor(key);
+      try {
+        await rt.teardown();
+      } catch {
+        /* 尽力收口，继续清理 */
+      }
+      this.sessions.delete(key);
+      this.unwatchProjectRoot(rt.root);
+      this.sealAndKillPtyFor(key, jid);
+      if (this.active === key) this.active = undefined;
+    }
+    const container = sunxContainerDir();
+    for (const m of members) {
+      const sideIds = sideJournalsOf(m.dataDir, m.id);
+      purgeSession(m.dataDir, m.id);
+      purgeSideJournals(m.dataDir, m.id);
+      purgeBrowserState(m.dataDir, m.id);
+      for (const sid of sideIds) purgeBrowserState(m.dataDir, sid);
+    }
+    for (const dataDir of domains) {
+      const slugDir = path.dirname(dataDir);
+      if (slugDir === container || !slugDir.startsWith(container + path.sep)) continue;
+      try {
+        fs.rmSync(slugDir, { recursive: true, force: true });
+      } catch {
+        /* 尽力清理 */
+      }
+    }
+    for (const job of [...this.scheduleEngine.list()]) {
+      if (job.target !== 'sunx') continue;
+      if ((job.targetJournalId !== undefined && memberIds.has(job.targetJournalId)) || job.targetGroupId === id) {
+        this.scheduleEngine.remove(job.id);
+      }
+    }
+    const r = deleteGroup(id);
     if (!r.ok) return this.send(res, r.error === 'group not found' ? 404 : 409, { error: r.error });
     this.send(res, 200, { ok: true });
   }

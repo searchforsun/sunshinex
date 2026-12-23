@@ -178,10 +178,9 @@ export function renameGroup(id: string, name: string): { ok: true; group: SunxGr
   return updateGroup(id, { name });
 }
 
-/** 删除群：默认群/有成员拒绝；空群连同 room 目录一起清 */
-export function deleteGroup(id: string, memberCount: number): { ok: true } | { ok: false; error: string } {
+/** 删除群记录与房间目录（默认群不可删）：成员会话及其域数据的清理由 daemon 编排（先拆运行时再清盘） */
+export function deleteGroup(id: string): { ok: true } | { ok: false; error: string } {
   if (id === DEFAULT_GROUP_ID) return { ok: false, error: 'default group cannot be deleted' };
-  if (memberCount > 0) return { ok: false, error: 'group has members' };
   const file = readGroups();
   const i = file.groups.findIndex((g) => g.id === id);
   if (i < 0) return { ok: false, error: 'group not found' };

@@ -42,12 +42,11 @@ test('默认群惰性补种；建群/重名/改名/删空群/默认群不可删'
   assert.equal(groupById(c.group.id)?.name, '研发二群');
   assert.equal(renameGroup(c.group.id, '默认群组').ok, false, '改名撞默认群');
 
-  assert.equal(deleteGroup(DEFAULT_GROUP_ID, 0).ok, false, '默认群不可删');
-  assert.equal(deleteGroup(c.group.id, 1).ok, false, '有成员 409');
+  assert.equal(deleteGroup(DEFAULT_GROUP_ID).ok, false, '默认群不可删');
 
   fs.mkdirSync(path.dirname(roomPath(c.group.id)), { recursive: true });
   fs.writeFileSync(roomPath(c.group.id), '', 'utf8');
-  assert.equal(deleteGroup(c.group.id, 0).ok, true, '空群可删');
+  assert.equal(deleteGroup(c.group.id).ok, true, '群记录与房间可删');
   assert.equal(groupById(c.group.id), undefined);
   assert.equal(fs.existsSync(roomPath(c.group.id)), false, '房间目录随群清');
 });

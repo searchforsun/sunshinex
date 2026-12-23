@@ -151,8 +151,14 @@ test('群组 HTTP：建群/归群/群列表/详情/房间/发送回执/命令/�
     assert.equal(badLoop.status, 400, '非法回环次数 400');
     const badDup = await fetch(`${base}/sunx/groups/${gid}`, { method: 'PATCH', headers: AUTH, body: JSON.stringify({ peerDuplicateGuard: 'no' }) });
     assert.equal(badDup.status, 400, '非法重复拦截开关 400');
-    const delBusy = await fetch(`${base}/sunx/groups/${gid}`, { method: 'DELETE', headers: AUTH });
-    assert.equal(delBusy.status, 409, '有成员不可删');
+    const delGroup = await fetch(`${base}/sunx/groups/${gid}`, { method: 'DELETE', headers: AUTH });
+    assert.equal(delGroup.status, 200, '删除群聊连同成员');
+    const afterDelDetail = await fetch(`${base}/sunx/groups/${gid}`, { headers: AUTH });
+    assert.equal(afterDelDetail.status, 404, '群记录已删');
+    const afterDelSessions = await (await fetch(`${base}/sunx/sessions`, { headers: AUTH })).json() as Array<{ id: string; groupId?: string }>;
+    assert.equal(afterDelSessions.some((r) => r.groupId === gid), false, '群成员会话已删');
+    assert.equal(fs.existsSync(path.join(tmp, 'sunx', aJid)), false, '成员域数据已删');
+    assert.equal(fs.existsSync(path.join(tmp, 'sunx-groups', gid)), false, '群房间数据已删');
     const delDefault = await fetch(`${base}/sunx/groups/grp_default`, { method: 'DELETE', headers: AUTH });
     assert.equal(delDefault.status, 409, '默认群不可删');
     const tmpGroup = await (await fetch(`${base}/sunx/groups`, { method: 'POST', headers: AUTH, body: JSON.stringify({ name: '临时群' }) })).json() as { group: { id: string } };

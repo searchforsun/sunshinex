@@ -401,7 +401,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                 type="button"
                 className="sx-iconbtn"
                 aria-label="path actions"
-                data-tip={t('Copy path', '复制路径')}
+                data-tip={t('More actions', '更多操作')}
                 onClick={(e) => {
                   e.stopPropagation();
                   const b = e.currentTarget.getBoundingClientRect();

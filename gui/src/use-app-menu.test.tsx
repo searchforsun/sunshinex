@@ -19,6 +19,7 @@ function Probe(props: {
   readonly page: 'welcome' | 'chat';
   readonly seats: ReadonlyArray<readonly [string, SeatHit]>;
   readonly onCloseDrawer: () => void;
+  readonly onCloseGroupChat: () => void;
   readonly onOpenSession: (...args: unknown[]) => void;
   readonly expose: (api: ReturnType<typeof useAppMenu>) => void;
 }): JSX.Element {
@@ -49,6 +50,7 @@ function Probe(props: {
     openProjectDirectory: vi.fn(),
     openFileFromTree: vi.fn(),
     setPage: vi.fn(),
+    closeGroupChat: props.onCloseGroupChat,
   });
   props.expose(api);
   return <div data-testid="probe" />;
@@ -64,6 +66,7 @@ describe('use-app-menu 抽屉态会话点击收抽屉(2026-12-02 用户裁定)',
         page="chat"
         seats={[['j1', { sessionId: 's1', root: '/w', kind: 'sunx' }]]}
         onCloseDrawer={onCloseDrawer}
+        onCloseGroupChat={vi.fn()}
         onOpenSession={onOpenSession}
         expose={(a) => { api = a; }}
       />,
@@ -82,11 +85,37 @@ describe('use-app-menu 抽屉态会话点击收抽屉(2026-12-02 用户裁定)',
         page="chat"
         seats={[]}
         onCloseDrawer={onCloseDrawer}
+        onCloseGroupChat={vi.fn()}
         onOpenSession={vi.fn()}
         expose={(a) => { api = a; }}
       />,
     );
     expect(api!.openLiveSeatStable('nope')).toBe(false);
     expect(onCloseDrawer).not.toHaveBeenCalled();
+  });
+});
+
+describe('use-app-menu 新对话/项目对话导航收群聊覆盖层', () => {
+  it('新对话、指定项目对话、在会话中创建(定时任务/设置)都先关群聊覆盖层', () => {
+    const onCloseGroupChat = vi.fn();
+    let api: ReturnType<typeof useAppMenu> | undefined;
+    render(
+      <Probe
+        page="welcome"
+        seats={[]}
+        onCloseDrawer={vi.fn()}
+        onCloseGroupChat={onCloseGroupChat}
+        onOpenSession={vi.fn()}
+        expose={(a) => { api = a; }}
+      />,
+    );
+    api!.newChatFromMenu();
+    expect(onCloseGroupChat).toHaveBeenCalledTimes(1);
+    api!.composeInFromMenu('D:/w/p1');
+    expect(onCloseGroupChat).toHaveBeenCalledTimes(2);
+    api!.createScheduleInChatStable();
+    expect(onCloseGroupChat).toHaveBeenCalledTimes(3);
+    api!.createSettingsInChatStable('prompts');
+    expect(onCloseGroupChat).toHaveBeenCalledTimes(4);
   });
 });
