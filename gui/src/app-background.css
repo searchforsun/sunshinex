@@ -47,7 +47,7 @@ html[data-app-bg] .sx-settings-overlay::before {
   opacity: var(--sx-app-bg-opacity, 0);
 }
 
-/* 覆盖式第一层面：列表面板（浮窗抽屉）、冷开过渡面、吸顶条、输入卡/挂起问答卡——理论上属于第一层，
+/* 覆盖式第一层面：列表面板（浮窗抽屉）、冷开过渡面、吸顶条、挂起问答卡——理论上属于第一层，
    但实现上盖在滚动内容之上；直接透明会把下层文字透出来，统一按第一层口径自持实底 + 视口对齐背景图层
    （实底挡字，独立背景图层继续显示背景图且与全窗底层对齐零接缝） */
 html[data-app-bg] .sx-shell.sx-menu-float .sx-menu,
@@ -67,12 +67,11 @@ html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { background: var
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { position: relative; }
 html[data-app-bg] .sx-shell.sx-menu-float .sx-menu::before,
 html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar::before,
+html[data-app-bg] .sx-sidechat::before,
 html[data-app-bg] .sx-chat-opening::before,
 html[data-app-bg] .sx-changes-bar::before,
-html[data-app-bg] .sx-composer::before,
 html[data-app-bg] .sx-group-ask-dock::before,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before,
-html[data-app-bg] .chat-dock-fade::before,
 html[data-app-bg] :is(.todo-card, .tb-card, .sx-sunxboard-card)::before {
   content: '';
   position: absolute;
@@ -88,12 +87,41 @@ html[data-app-bg] :is(.todo-card, .tb-card, .sx-sunxboard-card)::before {
   opacity: var(--sx-app-bg-opacity, 0);
 }
 
-/* 主对话输入区渐隐层：用同源背景图层 + mask 渐变替掉 surface 实色渐变（无矩形色块/无底部独立阴影，与背景图一体） */
-html[data-app-bg] .chat-dock-fade {
+/* 辅助会话整面（含欢迎页草稿态 .sx-sidechat-draft）自持实底 + 独立背景图层：与主对话同一套独立渲染口径，
+   不透出底层文字，背景图按视口 fixed 对齐不产生色块 */
+html[data-app-bg] .sx-sidechat {
+  position: relative;
   background: var(--surface);
   isolation: isolate;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 72%);
-  mask-image: linear-gradient(to bottom, transparent, #000 72%);
+}
+/* 输入卡独立渲染半透明背景图（欢迎页/会话/Sunx/辅助会话欢迎与对话态统一）：实底 +
+   局部背景图层（cover 按卡面自身裁切，不随整窗 fixed 背景融合），单层圆角裁剪无拼接缝 */
+html[data-app-bg] .sx-composer {
+  box-shadow: var(--elev-composer), inset 0 0 0 1px var(--border-subtle);
+}
+html[data-app-bg] .sx-composer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: var(--sx-app-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: var(--sx-app-bg-opacity, 0);
+}
+html[data-app-bg] .steer-queue { background: transparent; }
+/* 回到底部按钮：背景图上不再突兀实心圆，轻透面色 + 细边与背景稍作区分，hover 提亮 */
+html[data-app-bg] .jump-down {
+  background: color-mix(in srgb, var(--surface-elevated) 58%, transparent);
+  border-color: var(--border);
+  box-shadow: none;
+}
+html[data-app-bg] .jump-down:hover {
+  background: color-mix(in srgb, var(--surface-elevated) 78%, transparent);
+  border-color: var(--border-strong);
 }
 
 /* 第一层内容面：卡片保留 elevated 衬底 + 独立背景图；代码块/工具展开体/diff/mermaid/文件代码块透明直透背景图 */
@@ -110,14 +138,99 @@ html[data-app-bg] :is(
 ) {
   background-color: transparent;
 }
+/* Mermaid 中性节点底透明（node/cluster 形状 + 时序 actor/旅程与甘特分区/时间线节点等）；
+   语义色块保留：sequence note 黄底、gantt task 状态色（done/active/crit）、gitGraph 分支标签色、
+   饼图/象限/提交节点/旅程表情与角色等不动 */
+html[data-app-bg] .mermaid-svg svg .node :is(rect, polygon, ellipse, circle, path),
+html[data-app-bg] .mermaid-svg svg .cluster :is(rect, polygon, path),
+html[data-app-bg] .mermaid-svg svg :is(rect.actor, rect.journey-section, rect.section, rect.task[class*="task-type-"], path.node-bkg, rect.commit-label-bkg) {
+  fill: transparent !important;
+}
+/* 时间线节点原无描边：透明填充后补 1px 细边保轮廓 */
+html[data-app-bg] .mermaid-svg svg g.timeline-node path.node-bkg {
+  stroke: color-mix(in srgb, var(--fg) 18%, transparent);
+}
 html[data-app-bg] .code-block pre { background-color: transparent; }
+/* 工具展开体 I/O 井（tool-io-pre/tool-detail/tool-result/tool-md 等）：去掉 surface-code 实底斑块，改透明 + 1px 细边 */
+html[data-app-bg] :is(.entry-tool pre.tool-io-pre, .entry-tool .tool-io-pre, .entry-tool .tool-detail, .entry-tool .tool-result, .tool-md, .tool-io, .tool-exec-cmd) {
+  background: transparent;
+  border: 1px solid var(--border);
+}
+/* 文件页容器/代码主题容器（theme-presets 给 .files-body/.files-md 铺了代码底）同样透明 */
+html[data-app-bg] :is(.files-body, .files-md) { background-color: transparent !important; }
+html[data-app-bg] .files-path,
+html[data-app-bg] .files-load { background: transparent; }
+/* 首层遗漏补齐：记忆展开详情内容井、团队页签成员|任务|编排分段控件透出背景图 */
+html[data-app-bg] .mem-detail .mem-body-text { background: transparent; }
+html[data-app-bg] .view-toggle { background: transparent; }
+
+/* 侧栏各页签普查：纯白块改透明/轻亮度 + 1px 细边（之前无边框的补边） */
+html[data-app-bg] .welcome-options-bar {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+html[data-app-bg] .todo-card,
+html[data-app-bg] .tb-card,
+html[data-app-bg] .sx-sunxboard-card { border: 1px solid var(--border); }
+html[data-app-bg] .tb-dag-node {
+  background: color-mix(in srgb, var(--fg) 4%, transparent) !important;
+  border: 1px solid var(--border) !important;
+}
+html[data-app-bg] .tb-dag-node.clickable:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent) !important;
+  border-color: var(--border-strong) !important;
+}
+html[data-app-bg] .tb-dag-terminal {
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+}
+html[data-app-bg] .react-flow.tb-dag-reactflow {
+  --xy-controls-button-background-color: color-mix(in srgb, var(--fg) 4%, transparent);
+  --xy-controls-button-background-color-hover: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+html[data-app-bg] .tb-dag-reactflow .react-flow__controls,
+html[data-app-bg] .tb-dag-reactflow .react-flow__controls button { background: transparent; }
+html[data-app-bg] .tb-card .bg-output {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+html[data-app-bg] .sx-changes-act,
+html[data-app-bg] .sx-changes-commit,
+html[data-app-bg] .sx-changes-commit-msg,
+html[data-app-bg] .sx-changes-commit-foot button:not(.primary) { background: transparent; }
+html[data-app-bg] .sx-change.open .sx-change-row {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+html[data-app-bg] .sx-change.open .sx-change-row:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+html[data-app-bg] .sx-tree-searchhead {
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle);
+}
+html[data-app-bg] .sx-tree-filter {
+  background: transparent !important;
+  border: 1px solid var(--border);
+}
+html[data-app-bg] .sx-artifacts-tile {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+/* 右栏零标签空态快捷卡：去掉整块灰底，改透明 + 1px 细边透出背景图，hover 轻微提亮 */
+html[data-app-bg] .sx-tab-empty-card {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+html[data-app-bg] .sx-tab-empty-card:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
 /* 终端：dock 条/画布容器透明，xterm 透明主题（allowTransparency + theme 透明底） */
 html[data-app-bg] .terminal-dock-strip,
 html[data-app-bg] .terminal-dock-body { background: transparent; }
 html[data-app-bg] .sx-pty { background: transparent; }
 html[data-app-bg] .sx-pty .xterm,
 html[data-app-bg] .sx-pty .xterm-viewport,
-html[data-app-bg] .sx-pty .xterm-screen { background-color: transparent !important; }
+html[data-app-bg] .sx-pty .xterm-screen,
+html[data-app-bg] .sx-pty .xterm .xterm-scrollable-element { background-color: transparent !important; }
 /* 右侧页签条右上角 + 钮：首层显示背景图；sticky 贴右时仍实底挡滚动页签 */
 html[data-app-bg] .sx-strip-newtab { background: var(--surface); isolation: isolate; }
 html[data-app-bg] .sx-strip-newtab::after {
@@ -133,37 +246,17 @@ html[data-app-bg] .sx-strip-newtab::after {
   background-attachment: fixed;
   opacity: var(--sx-app-bg-opacity, 0);
 }
-/* Monaco 编辑器画布透明：文件源码与 diff 视图透出底层背景（行/选区块仍保留语法色） */
-html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor,
-html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor-background,
-html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor .margin,
-html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-diff-editor,
-html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-diff-editor .monaco-editor-background {
+/* Monaco 编辑器画布透明：文件源码、diff 视图与设置原始编辑 JSON 透出底层背景（行/选区块仍保留语法色） */
+html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,
+html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor-background,
+html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor .margin,
+html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-diff-editor,
+html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-diff-editor .monaco-editor-background {
   background-color: transparent !important;
 }
 
-/* 左栏项目行悬浮动作簇：旧 surface-under 渐隐垫在首层成一截白块；改首层同源背景图层 + 横向 mask 渐隐 */
-html[data-app-bg] .workspace-item .ws-row-actions {
-  right: 2px;
-  padding: 3px 8px 3px 30px;
-  background: var(--surface);
-  isolation: isolate;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30px);
-  mask-image: linear-gradient(90deg, transparent 0, #000 30px);
-}
-html[data-app-bg] .workspace-item .ws-row-actions::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: var(--sx-app-bg-image, none);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  opacity: var(--sx-app-bg-opacity, 0);
-}
+/* 左栏项目行悬浮动作簇：去掉 surface-under 渐隐垫与任何独立底色，图标簇直接浮于背景图上、与菜单一体 */
+html[data-app-bg] .workspace-item .ws-row-actions::before { content: none; }
 
 /* 定时任务配置页表单控件：首层透明直透背景图（边框保留可辨；亮色大分组规则含高特异 :not 链，!important 压过） */
 html[data-app-bg] .sx-schedule-name-input,
@@ -178,6 +271,23 @@ html[data-app-bg] .sx-settings-overlay :is(.sx-card, .sx-settings-card, .sx-mcp-
 html[data-app-bg] .sx-settings-overlay .sx-settings-card > .sx-card-head,
 html[data-app-bg] .sx-settings-overlay .sx-settings-sec { background: transparent; }
 html[data-app-bg] .sx-settings-overlay :is(.sx-setting-input, .sx-dd-trigger, .sx-raw-editor, .sx-bg-upload, .sx-search-input-wrap, select, .sx-card-form input, .sx-card-form select, .sx-card-form textarea) {
+  background: transparent !important;
+}
+/* 设置页文字钮/图标钮/徽标 chip：不再铺 surface 实底，仅保留描边或字色，融进背景图 */
+html[data-app-bg] .sx-settings-overlay :is(
+  .sx-add-button,
+  .sx-card-actions button:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid),
+  .sx-raw-controls button,
+  .sx-provider-model-actions button,
+  .sx-provider-paramrow button,
+  .sx-ext-add-btn,
+  .sx-chip,
+  .sx-skills-src,
+  .sx-perm-level,
+  .sx-team-body > summary,
+  .sx-rc-details > summary,
+  .sx-agent-body summary
+) {
   background: transparent !important;
 }
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv:not(.sx-theme-pv-appbg) { background: transparent; }
@@ -267,8 +377,8 @@ html[data-app-bg] .sx-settings-overlay .sx-theme-pv-font-tool { background: tran
 .sx-bg-opacity-val { flex: none; min-width: 3.6em; text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
 .sx-bg-error { margin: 0; color: var(--err); font-size: calc(14px * var(--fz)); }
 
-/* 预览框：统一外框内展示背景图 + 半透明 UI 剪影 */
-.sx-theme-pv-appbg { position: relative; padding: 0; overflow: hidden; }
+/* 预览框：统一外框内展示背景图 + 半透明 UI 剪影（剪影薄雾≤四分之一，背景图与透明度强度清晰可见） */
+.sx-theme-pv-appbg { position: relative; padding: 0; overflow: hidden; background: var(--surface); }
 .sx-bg-pv-layer {
   position: absolute;
   inset: 0;
@@ -284,7 +394,8 @@ html[data-app-bg] .sx-settings-overlay .sx-theme-pv-font-tool { background: tran
   flex-direction: column;
   gap: 7px;
   padding: 14px 10px;
-  background: color-mix(in srgb, var(--surface-under) 66%, transparent);
+  background: color-mix(in srgb, var(--surface-under) 24%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--fg) 7%, transparent);
 }
 .sx-bg-pv-side i { display: block; height: 6px; width: 74%; border-radius: 3px; background: color-mix(in srgb, var(--fg) 18%, transparent); }
 .sx-bg-pv-side i:first-child { width: 86%; height: 8px; }
@@ -296,7 +407,7 @@ html[data-app-bg] .sx-settings-overlay .sx-theme-pv-font-tool { background: tran
   justify-content: center;
   gap: 9px;
   padding: 16px 18px;
-  background: color-mix(in srgb, var(--surface) 66%, transparent);
+  background: color-mix(in srgb, var(--surface) 16%, transparent);
 }
 .sx-bg-pv-main i { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--fg) 28%, transparent); }
 .sx-bg-pv-main i:nth-child(1) { width: 68%; }

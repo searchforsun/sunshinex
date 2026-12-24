@@ -704,7 +704,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                     ...monacoCodeFontOptions(), // 字体预设:字号/字族/行高随 --f-code(热更见上)
                     wordWrap: wrap ? 'on' : 'off', // G14.2xx 自动换行:开启即纵向排布,横向滚动条消失
                     automaticLayout: false, //  改 RO 回调内同步手动 layout(onMount 内,零相位差见彼注);内建 automaticLayout 时序等同故无需开启
-                    renderLineHighlight: 'none',
+                    renderLineHighlight: 'line',
                     overviewRulerLanes: 0,
                     scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, useShadows: false },
                   }}

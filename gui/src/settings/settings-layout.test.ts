@@ -41,4 +41,13 @@ describe('设置页布局：窄栏导航与顶部工具栏', () => {
   it('Raw 页控制行同样支持换行', () => {
     expect(bodyOf('.sx-raw-controls')).toContain('flex-wrap: wrap');
   });
+
+  it('暗色设置卡对标亮色保留 1px 边框线（背景图透明面下可分界）', () => {
+    const dark = rules.find((r) => r.sel.startsWith("[data-theme='dark'] .sx-settings-main :is("));
+    expect(dark).toBeDefined();
+    for (const cls of ['.sx-card', '.sx-mcp-card', '.sx-agent-card', '.sx-agent-builtin', '.sx-provider-card', '.sx-rc', '.sx-perm-col', '.sx-shortcuts-group']) {
+      expect(dark!.sel).toContain(cls);
+    }
+    expect(dark!.body).toMatch(/border:\s*1px solid var\(--border\)/);
+  });
 });

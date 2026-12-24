@@ -552,7 +552,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         {/* 群聊输入区 = 会话 chat-dock 同款（「输入框样式和动态宽度」):
             卡面/浮层/脚底 pills/发送钮全走会话件，宽度随主列与查询侧栏动态收放。 */}
         <div className="chat-dock sx-group-dock">
-          <div className="chat-dock-fade" aria-hidden="true" />
           {/* 回到底部钮：发送钮正上方、输入框上侧，非贴底即显（主对话同件） */}
           {!atBottom && (
             <button

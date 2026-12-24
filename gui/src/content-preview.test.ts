@@ -40,5 +40,7 @@ describe('内容预览弹窗与 mermaid 预览层', () => {
     expect(appCss).toContain('.sx-shell > .sx-menu { border-right: 1px solid var(--border); }');
     expect(appCss).toContain('.sx-shell > .sx-main { border: none; border-right: 1px solid var(--border); border-radius: 0; }');
     expect(appCss).toContain('.sx-shell > .sx-sidebar { border: none; border-radius: 0; }');
+    expect(appCss).toContain('.sx-settings-overlay .sx-menu.sx-settings-menu { border-right: 1px solid var(--border); border-radius: 0; }');
+    expect(appCss).toContain('.sx-settings-overlay .sx-main.sx-settings-main { border: none; border-radius: 0; }');
   });
 });

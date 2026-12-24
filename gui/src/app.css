@@ -173,14 +173,14 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 /* 2026-12-09 用户裁定③:菜单浮窗抽屉同样可调宽——手柄解禁显示(抽屉右缘 flex 件,与分栏同位),
    帽=视口−24 在 use-menu-resize floatMode 单点(min 240);点外关闭带仍在(手柄命中区不越帽)。
    2026-12-09 用户实测「左菜单浮窗态不能拖宽」根修:抽屉态 nav 已 fixed 出流,壳级 flex 件
-   (margin-left:-8px)留在流内原位=手柄落在抽屉左缘外不可拖——改为 fixed 钉抽屉右缘
+   留在流内原位=手柄落在抽屉左缘外不可拖——改为 fixed 钉抽屉右缘
    (left=--menu-w−4,8px 命中区骑边),z 略高于抽屉(95)保 hover/拖拽可达 */
 .sx-shell.sx-menu-float .sx-menu-resizer {
   position: fixed;
   left: calc(var(--menu-w, 260px) - 4px);
   top: 0;
   bottom: 0;
-  margin-left: 0;
+  margin: 0;
   z-index: 96;
 }
 /* 浮窗抽屉态打开新建 Sunx / 新建群组 / 搜索弹窗时立即隐去左浮窗本体（保挂载让弹窗存续，放行内嵌搜索弹层） */
@@ -211,8 +211,8 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
    left:50%−w/2 位移公式,均因挤占/错位 composer 被裁撤 */
 /* 2026-10-24 用户裁定:窄视口(<780)左菜单浮层化——不占布局宽(240 菜单+281 抽屉会把 600 视口吃到 24px),
    ☰ 呼出(z 96)/遮罩点击即收;宽视口还原内联分栏。菜单拖宽手柄浮层态无意义,隐藏 */
-/* G12 左栏拖宽手柄:flex 件 + 负 margin 自覆盖在 nav 右缘(零布局占位),与右栏手柄同语言；
-   z 高于抬层后的菜单(65)保 hover/拖拽可达(2026-12-22 用户实测「左侧菜单不支持调宽」) */.sx-menu-resizer { flex: none; width: 8px; margin-left: -8px; cursor: col-resize; z-index: 66; user-select: none; }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
+/* G12 左栏拖宽手柄:flex 件 + 左右各 -4px 负边距骑在 nav 右缘分割线正中(零布局占位),与右栏手柄同语言；
+   z 高于抬层后的菜单(65)保 hover/拖拽可达(2026-12-22 用户实测「左侧菜单不支持调宽」) */.sx-menu-resizer { flex: none; width: 8px; margin-left: -4px; margin-right: -4px; cursor: col-resize; z-index: 66; user-select: none; }.sx-menu-resizer:hover, .sx-menu-resizer.active { background: color-mix(in srgb, var(--fg) 20%, transparent); }
 
 /* 标签条(T3 消费;G8d U-D21 圆润 polish) */.sx-tabstrip { display: flex; align-items: center; gap: 2px; padding: 4px 6px; overflow-x: auto; flex: none; }.sx-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-md); /* G14.103 */ color: var(--fg-secondary); white-space: nowrap; }.sx-tab:active { cursor: grabbing; } /* 2026-12-10 用户裁定「抓手只在点击拖动时显」:常态抓手退役(页签首语义=可点选),按下/拖动中 :active 仍显 grabbing */.sx-tab:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 /* 活动标签 pill:accent 15% 混色底+文字 --fg-0;G8d-T1 补(裁定③)加 accent 1px 描边——
@@ -492,6 +492,8 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
    显隐、不截获指针;本应用 Monaco 无内容 hover 面(无 LSP,诊断 hover 为纯文本可读),
    可交互 hover 缺失零代价(全局生效:文件预览/审阅 diff/JSON 编辑器同族面一并免疫) */
 .monaco-hover { pointer-events: none; }
+/* Monaco EditContext 输入代理节点承接当前行几何；Chromium 焦点环会沿当前行描出 1px 蓝框——显式摘除，当前行高亮由主题 accent 亮色底承担 */
+.monaco-editor .native-edit-context { outline: none !important; }
 /* G14.121 md 格式化预览面:prose 基础排版;mermaid/代码块组件自带样式 */.files-md { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 24px; font: calc(14px * var(--fz))/1.7 var(--font-ui); }.files-md h1, .files-md h2, .files-md h3, .files-md h4 { margin: 14px 0 10px; line-height: 1.35; } /* 2026-11-13 用户裁定「缩小一点标题的上行距」20→14 */.files-md ul, .files-md ol { margin: 10px 0; padding-left: 22px; }.files-md blockquote { margin: 8px 0; padding: 2px 12px; border-left: 3px solid var(--border); color: var(--fg-secondary); }.files-md a { color: var(--accent); }/* G14.213 行内限定(:not(pre)>code):灰底/内边距只上行内 code——块代码吃灰底则横滚露区无底(底色须归不滚动的 .code-block 卡) */.files-md :not(pre) > code { background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: var(--radius-xs); padding: 0 4px; font: var(--f-code, 12px) var(--font-mono); }.files-md table { border-collapse: collapse; margin: 12px 0; }.files-md th, .files-md td { border: 1px solid var(--border); padding: 8px 12px; } /* 2026-11-07 二轮 4→8 */.files-editor { flex: 1; min-height: 0; }
 /* 空态(裸开档):引导+路径输入(加载入口仅此处与错误态在场) */.files-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; }.files-hint { margin: 40px 0 12px; text-align: center; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }.files-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 24px; }.files-path { flex: 1; min-width: 0; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-mono); }.files-load { flex: none; padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.files-load:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.files-loading { flex: none; padding: 4px 12px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.files-notice { flex: none; margin: 8px 24px; color: var(--fg); font-size: calc(14px * var(--fz)); }
 /* 行段锚定位高亮(2026-11-14「#L40-L57 预览支持」):目标行整行淡 accent 底,读时一眼看到段 */
@@ -1446,8 +1448,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   padding-top: 28vh;
 }.welcome-hero { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--fg-secondary); }.welcome-logo { position: relative; display: inline-block; width: 100px; height: 100px; flex: none; color: var(--fg-secondary); }.welcome-logo > svg { position: absolute; left: 0; top: 0; width: 200%; height: 200%; transform: scale(0.5); transform-origin: 0 0; will-change: transform; filter: blur(0.4px); }@media (min-resolution: 2dppx) { .welcome-logo > svg { filter: none; } }.welcome-tagline { margin: 0; font-size: calc(28px * var(--fz)); font-weight: 500; color: var(--fg-secondary); letter-spacing: 0.01em; }.welcome-dock {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   bottom: 32px;
   width: min(calc(100% - 32px), calc(var(--chat-max) + 2px)); /* G14.2xx 与 .chat-dock 同式同锚:欢迎列=会话列逐像素同宽 */
   display: flex;
@@ -2280,18 +2283,16 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* G14.67:回归 2px 纯菜单底色包边(加深色违和,用户裁定);主对话四角统一 radius-lg
    (原本仅左上大圆角、其余直角,包边随异形圆角走显得歪);侧栏左缘免重。2026-10-24 用户裁定:
    主面四角=窗缘角,与客户端圆角对齐(--radius-win) */.sx-main { position: relative; border: 2px solid var(--surface-under); border-right-color: var(--border); /* 右缘=主对话/侧栏边界 2px 可辨(2026-11-10 用户裁定) */ border-radius: var(--radius-win); }
-/* G14.72/74:主对话滚动条延伸到面板底——composer 悬浮于流区之上(chat 通高);
-   dock=实心底(盖掉输入框下侧透出的内容)+上沿渐隐(标识下面还有内容)+回到底部钮 */.sx-main > .chat { padding-bottom: calc(var(--thread-gutter) + 132px); border-radius: var(--radius-md); }
-/* G14.74b:composer 居中限宽(与内容列对齐,不再全宽);渐隐层只盖内容列(不遮右缘滚动条);
-   去投影(投影会盖掉输入框以下的滚动条) */.chat-dock {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; z-index: 5;
-  /* G14.101 与正文列宽对齐(+2px 余量):原 +32px 每边多 16px,卡比正文宽一截 */
+/* 正文滚动区止于输入卡上檐：.chat 吃满剩余高度，.chat-dock 作 flex 静态底栏排在流区之后——
+   正文不再滑到输入卡下方，无需覆盖层挡字（无悬浮绝对定位/translate，背景视口对齐无拼接缝） */
+.sx-main > .chat { padding-bottom: var(--thread-gutter); border-radius: var(--radius-md); }
+/* G14.74b:composer 居中限宽(与内容列对齐,不再全宽);静态底栏自带底距 10px。
+   G14.101 与正文列宽对齐(+2px 余量):原 +32px 每边多 16px,卡比正文宽一截 */
+.chat-dock {
+  position: relative; flex: none; z-index: 5;
   width: min(calc(100% - 32px), calc(var(--chat-max) + 2px));
-}.chat-dock .chat-composer { width: 100%; max-width: none; margin: 0; }.chat-dock-fade {
-  position: absolute; left: 0; right: 0; top: -56px; bottom: -10px;
-  background: linear-gradient(to bottom, transparent, var(--surface) 72%);
-  pointer-events: none;
-}.jump-down {
+  margin: 0 auto 10px;
+}.chat-dock .chat-composer { width: 100%; max-width: none; margin: 0; }.jump-down {
   position: absolute; right: 12px; top: -46px; z-index: 2; /* 完全悬在输入框上侧,不重叠 */
   display: inline-flex; align-items: center; justify-content: center;
   width: 32px; height: 32px; border-radius: 999px;
@@ -4882,6 +4883,8 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
    同色不另立档 ④顶部筛选条(.sx-res-toolbar:项目/来源下拉+搜索框)整条=菜单灰(后置规则压
    下拉白) ⑤卡内行分隔线 var(--border) 档;弹窗维持灰井既有裁定 */
 [data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) { background: var(--surface-elevated); border: 1px solid var(--border); }
+/* 暗色同亮色补 1px 边线：背景图透出/面底透明时卡片与分组靠描边分界（智能体/技能/插件/提供商/权限等设置卡） */
+[data-theme='dark'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) { border: 1px solid var(--border); }
 [data-theme='light'] .sx-settings-main .sx-dd-trigger,
 [data-theme='light'] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) .sx-dd-trigger,
 [data-theme='light'] .sx-settings-main .sx-raw-controls select,
@@ -5687,9 +5690,8 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .tb-card.jump-hl, .tb-task-main.jump-hl { background: color-mix(in srgb, var(--accent) 14%, transparent) !important; box-shadow: none; }
 /* @ 面板键盘活行（2026-11-28 六轮「@ 支持上下选择」）：与 .sx-menu-pop 活行同底色 */
 .sx-group-palette .sx-menuitem.sx-menuitem-active { background: color-mix(in srgb, var(--fg) 8%, transparent); }
-/* 群聊主列不是 .sx-main，补会话流同款悬浮 dock 底距（2026-11-28 四轮裁定「气泡距离输入框
-   要增加一定距离」132→176px） */
-.sx-group-main > .chat.sx-group-chat { padding-bottom: calc(var(--thread-gutter) + 176px); }
+/* 群聊主列同会话：流区止于静态 dock 上檐，底部留同款呼吸距 */
+.sx-group-main > .chat.sx-group-chat { padding-bottom: var(--thread-gutter); }
 .sx-group-msg { position: relative; contain: layout style; } /* 2026-11-30 群聊卡顿轮:行级布局/样式包容(主对话 .chat-unit 同款)——单行变化不回灌整列表;不用 content-visibility(auto):paint containment 会把悬停弹层(成员 chip pop/引用行)按行盒截断(主对话 2026-10-26 同坑) */
 /* 引用区固定槽（2026-11-28 六轮裁定「像下方折叠按钮一样开辟固定区域,不是浮层;两侧弧度对齐
    气泡;滚动条不可显示到该区域」）：引用行移出滚动区（user-bubble-head 槽,气泡转 flex 列）——
@@ -6654,3 +6656,7 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-shell > .sx-menu { border-right: 1px solid var(--border); }
 .sx-shell > .sx-main { border: none; border-right: 1px solid var(--border); border-radius: 0; }
 .sx-shell > .sx-sidebar { border: none; border-radius: 0; }
+
+/* 设置页左栏/主区分隔线同口径：去掉 .sx-main 四周 surface-under 包裹白线与圆角弧，只留 1px 灰色竖线 */
+.sx-settings-overlay .sx-menu.sx-settings-menu { border-right: 1px solid var(--border); border-radius: 0; }
+.sx-settings-overlay .sx-main.sx-settings-main { border: none; border-radius: 0; }

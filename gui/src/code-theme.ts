@@ -18,6 +18,7 @@ export interface CodeTokens {
   readonly variable: string;
   readonly attr: string;
   readonly name: string;
+  readonly accent: string;
 }
 
 export interface CodeTheme {
@@ -92,6 +93,7 @@ function buildCodeTheme(
         fg,
         muted: mixHex(fg, bg, 0.62),
         border: mixHex(fg, bg, 0.12),
+        accent: p.accent,
         ...syn,
       },
     };
@@ -106,6 +108,7 @@ function buildCodeTheme(
       fg,
       muted: mixHex(fg, bg, 0.62),
       border: mixHex(fg, bg, 0.12),
+      accent: p.accent,
       ...syn,
     },
   };

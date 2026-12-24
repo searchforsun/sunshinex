@@ -6,6 +6,7 @@ import { currentPalette, mixHex, PALETTES } from './palette';
 import type { Palette } from './palette';
 import { CODE_THEMES, currentCodeTheme } from './code-theme';
 import type { CodeTheme } from './code-theme';
+import { monacoHighlightColors } from './monaco-highlight';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker';
 
 /**
@@ -40,6 +41,7 @@ function defineSxTheme(p: Palette): void {
       'diffEditor.removedLineBackground': `${err}${dark ? '15' : '12'}`,
       'diffEditorBorder': '#00000000',
       'scrollbarSlider.background': `${t.fg}22`,
+      ...monacoHighlightColors(t.accent, dark),
     },
   });
 }
@@ -74,6 +76,7 @@ function defineCodeTheme(p: CodeTheme): void {
       'diffEditor.removedLineBackground': `${err}${dark ? '15' : '12'}`,
       'diffEditorBorder': '#00000000',
       'scrollbarSlider.background': `${t.fg}22`,
+      ...monacoHighlightColors(t.accent, dark),
     },
   });
 }

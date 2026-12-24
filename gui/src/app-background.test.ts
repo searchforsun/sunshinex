@@ -103,25 +103,54 @@ describe('app-background 层级策略', () => {
     for (const sel of ['.sx-menu', '.sx-main', '.sx-sidebar', '.sx-tabbody', '.sx-group-page', '.sx-schedules-layer', '.sx-settings-overlay']) {
       expect(css).toContain(`html[data-app-bg] ${sel}`);
     }
-    // 输入卡/挂起问答卡是盖在滚动正文上的交互面：实底挡字 + 独立背景图层继续显示背景图（不得直接半透明）
+    // 输入卡/挂起问答卡自持实底 + 独立背景图：输入卡局部裁切渲染（不随整窗 fixed 背景融合）+ 细边
     expect(css).not.toContain('72%, transparent');
     expect(css).not.toContain('80%, transparent); }');
     expect(css).not.toContain('82%, transparent');
     expect(css).toMatch(/html\[data-app-bg\] \.sx-composer,\r?\nhtml\[data-app-bg\] \.sx-group-ask-dock,\r?\nhtml\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.pending-card \{[^}]*background: var\(--surface-elevated\);/);
+    const composerBefore = /html\[data-app-bg\] \.sx-composer::before \{([^}]*)\}/.exec(css);
+    expect(composerBefore).not.toBeNull();
+    expect(composerBefore![1]).toMatch(/background-size: cover;/);
+    expect(composerBefore![1]).not.toMatch(/background-attachment:\s*fixed/);
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-composer \{[^}]*inset 0 0 0 1px var\(--border-subtle\)/);
+    expect(css).not.toContain('.chat-dock-fade');
     expect(css).not.toContain('.sx-menu-foot'); // 底栏与侧栏同底色，不单独加半透明面
     expect(css).toContain('.code-block, .entry-tool .tool-detail');
+    expect(css).toMatch(/html\[data-app-bg\] :is\(\.entry-tool pre\.tool-io-pre,[^{]*\{[^}]*background: transparent;[^}]*border: 1px solid var\(--border\);/);
     expect(css).toContain('.mermaid-svg, .mermaid-pending.mermaid-draft');
+    expect(css).toMatch(/html\[data-app-bg\] \.mermaid-svg svg \.node :is\(rect, polygon, ellipse, circle, path\),\s*html\[data-app-bg\] \.mermaid-svg svg \.cluster :is\(rect, polygon, path\),\s*html\[data-app-bg\] \.mermaid-svg svg :is\(rect\.actor, rect\.journey-section, rect\.section, rect\.task\[class\*="task-type-"\], path\.node-bkg, rect\.commit-label-bkg\) \{\s*fill: transparent !important;/);
+    // 语义色块保留：时序 note、甘特 task、gitGraph 分支标签不作透明覆盖
+    expect(css).not.toMatch(/rect\.note/);
+    expect(css).not.toMatch(/rect\.branchLabelBkg/);
+    expect(css).not.toMatch(/[^-\w]rect\.task(?!\[)/);
+    expect(css).toMatch(/html\[data-app-bg\] \.mermaid-svg svg g\.timeline-node path\.node-bkg \{\s*stroke: color-mix\(in srgb, var\(--fg\) 18%, transparent\);/);
     expect(css).toContain('html[data-app-bg] .terminal-dock-strip,');
+    expect(css).toContain('html[data-app-bg] .sx-pty .xterm .xterm-scrollable-element { background-color: transparent !important; }');
     expect(css).toContain('html[data-app-bg] .sx-strip-newtab { background: var(--surface); isolation: isolate; }');
     expect(css).toContain('html[data-app-bg] .sx-strip-newtab::after');
-    expect(css).toContain('html[data-app-bg] .chat-dock-fade::before');
-    expect(css).toContain('mask-image: linear-gradient(to bottom, transparent, #000 72%);');
-    expect(css).toContain('html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor,');
+    // 辅助会话（含欢迎草稿态）自持独立背景图层；队列条透明融背景图
+    expect(css).toContain('html[data-app-bg] .sx-sidechat {');
+    expect(css).toContain('html[data-app-bg] .sx-sidechat::before,');
+    expect(css).toContain('html[data-app-bg] .steer-queue { background: transparent; }');
+    // 回到底部钮：背景图上轻透面色 + 细边（与背景稍作区分但不突兀），hover 提亮
+    expect(css).toMatch(/html\[data-app-bg\] \.jump-down \{[^}]*background: color-mix\(in srgb, var\(--surface-elevated\) 58%, transparent\);/);
+    expect(css).toMatch(/html\[data-app-bg\] \.jump-down \{[^}]*border-color: var\(--border\);/);
+    expect(css).toMatch(/html\[data-app-bg\] \.jump-down:hover \{[^}]*background: color-mix\(in srgb, var\(--surface-elevated\) 78%, transparent\)/);
+    expect(css).toContain('html[data-app-bg] :is(.files-body, .files-md) { background-color: transparent !important; }');
+    expect(css).toContain('html[data-app-bg] .mem-detail .mem-body-text { background: transparent; }');
+    expect(css).toContain('html[data-app-bg] .view-toggle { background: transparent; }');
+    // 侧栏各页签普查：DAG 节点/控件/团队卡输出/审查提交区/目录树头/产物图标瓦片等白块去底 + 细边
+    for (const sel of ['.welcome-options-bar', '.tb-dag-node', '.tb-dag-terminal', '.react-flow.tb-dag-reactflow', '.tb-card .bg-output', '.sx-changes-act', '.sx-changes-commit', '.sx-changes-commit-msg', '.sx-tree-searchhead', '.sx-tree-filter', '.sx-artifacts-tile', '.sx-tab-empty-card', '.files-path', '.files-load']) {
+      expect(css).toContain(sel);
+    }
+    expect(css).toContain('html[data-app-bg] .todo-card,');
+    expect(css).toContain('html[data-app-bg] .tb-dag-node.clickable:hover');
+    expect(css).toContain('html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,');
     // 覆盖式第一层面（浮窗抽屉/冷开过渡/吸顶条/输入卡/问答卡）自持实底+视口对齐背景图层，不透出下层文字
     expect(css).toContain('html[data-app-bg] .sx-shell.sx-menu-float .sx-menu');
     expect(css).toContain('html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar');
     expect(css).toMatch(/html\[data-app-bg\] \.sx-chat-opening,\r?\nhtml\[data-app-bg\] \.sx-changes-bar,\r?\nhtml\[data-app-bg\] \.sx-composer,/);
-    for (const sel of ['.sx-chat-opening::before', '.sx-changes-bar::before', '.sx-composer::before', '.sx-group-ask-dock::before', '.chat-dock:not(.sx-group-dock) .pending-card::before', '.sx-settings-overlay::before']) {
+    for (const sel of ['.sx-chat-opening::before', '.sx-changes-bar::before', '.sx-group-ask-dock::before', '.chat-dock:not(.sx-group-dock) .pending-card::before', '.sx-settings-overlay::before']) {
       expect(css).toContain(`html[data-app-bg] ${sel}`);
     }
     // 设置页：整页首层（含卡片/区块头/控件/其他预览框）透出自层背景图；仅背景效果预览豁免
@@ -130,12 +159,20 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] .sx-settings-overlay .sx-theme-pv:not(.sx-theme-pv-appbg)');
     expect(css).toContain('html[data-app-bg] .sx-settings-overlay .sx-theme-pv-code { background: transparent !important; }');
     expect(css).not.toContain('html[data-app-bg] .sx-settings-overlay .sx-menu { background: var(--surface-under); }');
-    // 侧栏项目行动作簇 / 定时任务配置表单控件首层透明透背景图
-    expect(css).toContain('html[data-app-bg] .workspace-item .ws-row-actions');
-    expect(css).toContain('html[data-app-bg] .workspace-item .ws-row-actions::before');
+    // 设置页文字钮/图标钮/徽标 chip/JSON 原始编辑器：透明融背景图
+    for (const sel of ['.sx-add-button', '.sx-card-actions button:not(.primary)', '.sx-raw-controls button', '.sx-provider-model-actions button', '.sx-provider-paramrow button', '.sx-ext-add-btn', '.sx-chip', '.sx-skills-src', '.sx-perm-level']) {
+      expect(css).toContain(sel);
+    }
+    expect(css).toContain('html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,');
+    // 侧栏项目行动作簇不再铺独立底（hover 与背景图一体）/ 定时任务配置表单控件首层透明透背景图
+    expect(css).toContain('html[data-app-bg] .workspace-item .ws-row-actions::before { content: none; }');
     expect(css).toContain('html[data-app-bg] .sx-schedule-name-input');
     expect(css).toContain('html[data-app-bg] .sx-schedule-every-input');
     expect(css).toContain('background-attachment: fixed;');
+    // 设置页背景示意图：剪影薄雾低浓度，背景图与透明度强度在预览框中清晰可见
+    expect(css).toMatch(/\.sx-theme-pv-appbg \{[^}]*background: var\(--surface\)/);
+    expect(css).toMatch(/\.sx-bg-pv-side \{[^}]*background: color-mix\(in srgb, var\(--surface-under\) 24%, transparent\)/);
+    expect(css).toMatch(/\.sx-bg-pv-main \{[^}]*background: color-mix\(in srgb, var\(--surface\) 16%, transparent\)/);
     const bgRules = css.split('\n').filter((l) => l.includes('html[data-app-bg]'));
     for (const opaque of ['.sx-menu-pop', '.sx-plus-panel', '.cmd-palette', '.ref-palette', '.file-palette', '.sx-dd-pop', '.modal-body', '.sx-web-frame', '.sx-preview-modal', '.sx-lightbox', '.mermaid-lightbox', '.sx-toast']) {
       expect(bgRules.some((l) => l.includes(opaque)), opaque).toBe(false);

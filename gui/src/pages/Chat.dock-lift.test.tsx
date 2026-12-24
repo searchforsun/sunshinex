@@ -6,11 +6,10 @@ import type { ChatSink } from './Chat';
 import type { Connection } from '../connection';
 
 /**
- * 2026-11-18 用户实测回归「输入框怎么跑下面了,终端打开输入框跟随上移动」:keep-alive 座位壳
- * (.sx-chat-seat display:contents)让终端下栏不再是 .sx-main 直子,旧 CSS
- * `.sx-main:has(> .terminal-dock) .chat-dock` 抬升规则恒失配 → composer 压回下栏之上。
- * 修复后抬升走 Chat 的 dockShown → ChatComposerDock.dockLift 内联 bottom(=下栏高+10 呼吸缝),
- * 与 DOM 层级解耦。本测钉住两条:下栏在座=抬升;下栏关=回落 10px 缺省。
+ * 终端下栏与输入卡共存（2026-12-24 改静态底栏后口径）：.chat 吃满剩余高度、.chat-dock 为
+ * flex 静态底栏，终端下栏壳排在其后——同属 .sx-main 纵向 flex 流（keep-alive 座位壳
+ * display:contents 展平），DOM 序天然保证输入卡在下栏上方且留 10px 呼吸缝，不再依赖
+ * absolute + 内联 bottom 抬升，也不再存在遮字覆盖层 .chat-dock-fade。
  * TerminalDock 以桩替身(xterm/pty 装配属 terminal-dock.test.tsx 测面)。
  */
 
@@ -73,7 +72,7 @@ function mountChat(): void {
 }
 
 describe('终端下栏在座 → composer 抬升(keep-alive 座位壳回归)', () => {
-  it('下栏开:composer 底边抬到下栏高+10 呼吸缝(不再压在下栏上)', async () => {
+  it('下栏开:composer 作静态底栏排在终端下栏之前,无内联 bottom/无遮字覆盖层', async () => {
     dockState.open = true;
     mountChat();
     const dock = await waitFor(() => {
@@ -81,12 +80,18 @@ describe('终端下栏在座 → composer 抬升(keep-alive 座位壳回归)', (
       if (el === null) throw new Error('chat-dock not mounted');
       return el;
     });
-    // settings 拉取(terminalDock=on)+ 高度上报(缺省 260)落定后抬升 270
-    await waitFor(() => expect(dock.style.bottom).toBe('270px'));
+    const shell = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('.terminal-dock-shell');
+      if (el === null) throw new Error('terminal-dock-shell not mounted');
+      return el;
+    });
     expect(document.querySelector('.terminal-dock')).not.toBeNull(); // 下栏桩真在座
+    expect(dock.style.bottom).toBe('');
+    expect(dock.compareDocumentPosition(shell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.chat-dock-fade')).toBeNull();
   });
 
-  it('下栏关:composer 无内联 bottom(CSS 缺省 10px 贴底)', async () => {
+  it('下栏关:composer 仍为静态底栏,无覆盖层/内联 bottom', async () => {
     dockState.open = false;
     mountChat();
     const dock = await waitFor(() => {
@@ -94,9 +99,9 @@ describe('终端下栏在座 → composer 抬升(keep-alive 座位壳回归)', (
       if (el === null) throw new Error('chat-dock not mounted');
       return el;
     });
-    // 显能落定后再断言(关闭档不抬升,内联 bottom 恒空)
     await act(async () => {});
     expect(dock.style.bottom).toBe('');
     expect(document.querySelector('.terminal-dock')).toBeNull();
+    expect(document.querySelector('.chat-dock-fade')).toBeNull();
   });
 });
