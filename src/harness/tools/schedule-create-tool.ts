@@ -189,7 +189,7 @@ export function makeCreateScheduledTaskTool(
   return {
     name: 'create_scheduled_task',
     description:
-      'Create a recurring scheduled task (定时任务) that runs fully unattended. At each trigger the app creates a NEW ordinary session in the chosen workspace and submits `prompt` as if the user had sent it, so the prompt must be self-contained (that session cannot see this conversation). Cadence is structured: unit=minute|hour|day|weekday|week|month|year, every=N (>=1), plus:\n' +
+      'Create a recurring scheduled task that runs fully unattended. At each trigger the app creates a NEW ordinary session in the chosen workspace and submits `prompt` as if the user had sent it, so the prompt must be self-contained (that session cannot see this conversation). Cadence is structured: unit=minute|hour|day|weekday|week|month|year, every=N (>=1), plus:\n' +
       '- minute: every N minutes anchored at start_at (at ignored)\n' +
       '- hour: every N hours; at="HH:mm" anchors the minute of the hour (e.g. at "09:30" = :30 every hour)\n' +
       '- day: at="HH:mm" daily\n' +
@@ -197,7 +197,7 @@ export function makeCreateScheduledTaskTool(
       '- week: weekdays=[1..7] (1=Mon..7=Sun) + at="HH:mm"\n' +
       '- month: day_of_month=1..31 + at="HH:mm"\n' +
       '- year: month=1..12 + day + at="HH:mm"\n' +
-      'All wall-clock times are the user’s local time. start_at (ISO-8601) is both the first allowed run and the recurrence anchor; JSON null = now. until (ISO-8601) is an inclusive deadline; JSON null = no deadline. name must be 1..80 chars. Workspace, model, permission mode, and thinking effort are inherited from the current input box and are NOT parameters of this tool — do not try to set them. When the task submits into an existing session (target:"self", or a Sunx/channel session), the model follows that session’s own model by default. Examples: 每天 9:00 → {unit:"day",every:1,at:"09:00"}; 每 30 分钟 → {unit:"minute",every:30}; 每周一三五 10:30 → {unit:"week",every:1,weekdays:[1,3,5],at:"10:30"}; 每月 1 号 9:00 → {unit:"month",every:1,dayOfMonth:1,at:"09:00"}. By default each trigger opens a NEW session in the workspace; pass target:"self" to submit into the current session instead. Use this when the user asks to create a recurring unattended task; for a single future wake-up inside this session use schedule_wakeup/schedule_task instead.',
+      'All wall-clock times are the user’s local time. start_at (ISO-8601) is both the first allowed run and the recurrence anchor; JSON null = now. until (ISO-8601) is an inclusive deadline; JSON null = no deadline. name must be 1..80 chars. Workspace, model, permission mode, and thinking effort are inherited from the current input box and are NOT parameters of this tool — do not try to set them. When the task submits into an existing session (target:"self", or a Sunx/channel session), the model follows that session’s own model by default. Examples: daily at 09:00 -> {unit:"day",every:1,at:"09:00"}; every 30 minutes -> {unit:"minute",every:30}; Mon/Wed/Fri at 10:30 -> {unit:"week",every:1,weekdays:[1,3,5],at:"10:30"}; 1st of each month at 09:00 -> {unit:"month",every:1,day_of_month:1,at:"09:00"}. By default each trigger opens a NEW session in the workspace; pass target:"self" to submit into the current session instead. Use this when the user asks to create a recurring unattended task; for a single future wake-up inside this session use schedule_wakeup/schedule_task instead.',
     category: 'task',
     display: { verb: 'SCHEDULE', targetFields: ['name'] },
     parameters: {

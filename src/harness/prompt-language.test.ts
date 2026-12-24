@@ -17,6 +17,7 @@ const SCOPES: Record<string, string[]> = {
   B1: [
     'src/harness/tools.ts',
     'src/harness/tools/builtin.ts',
+    'src/harness/tools/schedule-create-tool.ts',
     'src/harness/tools/output-archive.ts',
     'src/harness/tools/websearch.ts',
     'src/harness/context/index.ts',

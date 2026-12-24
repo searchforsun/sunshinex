@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Select } from '../components/controls';
 import { Switch } from './components';
@@ -23,6 +23,7 @@ import { applyDeveloperMode, readDeveloperMode } from '../developer-mode';
 import { applyChangeCards, readChangeCards } from '../change-cards';
 import { applySessionInfoCards, readSessionInfoCards } from '../session-info-cards';
 import type { Palette } from '../palette';
+import { APP_BG_EVENT, APP_BG_PRESETS, appBgImageFor, fileToBackgroundDataUrl, readAppBgCustom, readAppBgOpacity, readAppBgPreset, setAppBgCustom, setAppBgOpacity, setAppBgPreset } from '../app-background';
 
 /** 外观特例行族(SettingsForm 外提,D62 批J):外观/配色/放缩/字体预设/字号/暗色面/用量统计/
  *  简洁模式/界面模式/开发者模式十二枚行组件+配色剪影+选中勾——GUI 本地偏好行,非 settings 键;
@@ -264,6 +265,103 @@ function CodeThemeRow(): JSX.Element {
         <div>{'  '}<span style={{ color: tks.keyword }}>return</span> <span style={{ color: tks.string }}>&quot;code theme preview&quot;</span>;</div>
         <div>{'  '}<span style={{ color: tks.comment }}>{'// comment / number '}</span><span style={{ color: tks.literal }}>42</span></div>
         <div>{'}'}</div>
+      </div>
+    </div>
+  );
+}
+
+/** 全局底层背景图行：JetBrains 风底层图片 + 透明度，预置/自定义上传 + 透明面预览 */
+function AppBackgroundRow(): JSX.Element {
+  const [preset, setPreset] = useState<string>(readAppBgPreset);
+  const [opacity, setOpacity] = useState<number>(readAppBgOpacity);
+  const [custom, setCustom] = useState<string>(readAppBgCustom);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    const sync = (): void => {
+      setPreset(readAppBgPreset());
+      setOpacity(readAppBgOpacity());
+      setCustom(readAppBgCustom());
+    };
+    window.addEventListener(APP_BG_EVENT, sync);
+    return () => window.removeEventListener(APP_BG_EVENT, sync);
+  }, []);
+  const options = [
+    { v: 'none', l: t('None', '无') },
+    ...APP_BG_PRESETS.map((p) => ({ v: p.id, l: t(p.en, p.zh) })),
+    ...(custom !== '' ? [{ v: 'custom', l: t('Custom image', '自定义图片') }] : []),
+  ];
+  const image = appBgImageFor(preset, custom);
+  const onUpload = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file === undefined) return;
+    setBusy(true);
+    setError('');
+    void fileToBackgroundDataUrl(file).then(
+      (dataUrl) => {
+        const stored = setAppBgCustom(dataUrl);
+        setCustom(dataUrl);
+        setPreset('custom');
+        if (!stored) setError(t('Image is too large to persist; active for this session only.', '图片过大无法持久保存，仅本次会话生效。'));
+      },
+      () => setError(t('Failed to read image.', '读取图片失败。')),
+    ).finally(() => setBusy(false));
+  };
+  return (
+    <div className="sx-setting-row sx-theme-preview-row" data-setting-key="appbackground">
+      <div className="sx-theme-head">
+        <div className="sx-setting-main">
+          <div className="sx-setting-title"><span className="sx-setting-label">{t('Background image', '背景图片')}</span></div>
+          <p className="sx-setting-desc">
+            {t('Global bottom background image with adjustable opacity; choose a preset or upload your own image.', '全局底层背景图片，可调节透明度；支持预置图片与上传自定义图片。')}
+          </p>
+        </div>
+        <div className="sx-setting-ctl sx-bg-ctl">
+          <Select
+            ariaLabel="Background image"
+            value={preset}
+            options={options}
+            onChange={(id) => {
+              setPreset(id);
+              setError('');
+              setAppBgPreset(id);
+            }}
+          />
+          <button type="button" className="sx-bg-upload" disabled={busy} onClick={() => fileRef.current?.click()}>
+            {busy ? t('Reading…', '读取中…') : t('Upload image', '上传图片')}
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" className="sx-bg-file-input" onChange={onUpload} aria-label="upload background image" />
+        </div>
+      </div>
+      <div className="sx-bg-opacity-row">
+        <span>{t('Opacity', '透明度')}</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={opacity}
+          aria-label="background opacity"
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            setOpacity(v);
+            setAppBgOpacity(v);
+          }}
+        />
+        <span className="sx-bg-opacity-val">{opacity}%</span>
+      </div>
+      {error !== '' && <p className="sx-bg-error" role="alert">{error}</p>}
+      <div className="sx-theme-pv sx-theme-pv-appbg" aria-label="background preview">
+        {image !== '' && (
+          <div className="sx-bg-pv-layer" style={{ backgroundImage: `url("${image}")`, opacity: opacity / 100 }} aria-hidden="true" />
+        )}
+        <div className="sx-bg-pv-mock" aria-hidden="true">
+          <div className="sx-bg-pv-side"><i /><i /><i /><i /></div>
+          <div className="sx-bg-pv-main"><i /><i /><i /><i /></div>
+        </div>
+        {image === '' && <span className="sx-bg-pv-empty">{t('No background image', '未设置背景图片')}</span>}
       </div>
     </div>
   );
@@ -515,7 +613,7 @@ const UiFontRow = (): JSX.Element => (
 const CodeFontSizeRow = (): JSX.Element => (
   <FontSizeRow
     label={t('Code font size', '代码字号')}
-    desc={t('Adjust the default size of code blocks, file previews, and diff views.', '调整代码块、文件预览和差异视图的默认字号。')}
+    desc={t('Adjust the size of code blocks, file previews, and diff views.', '调整代码块、文件预览和差异视图的字号。')}
     aria="code font size"
     choices={CODE_FONT_CHOICES}
     read={readCodeFontSize}
@@ -531,6 +629,7 @@ export {
   CodeFontSizeRow,
   BubbleThemeRow,
   CodeThemeRow,
+  AppBackgroundRow,
   ConciseModeRow,
   DeveloperModeRow,
   FontRow,

@@ -26,6 +26,9 @@ export const SEMANTIC_KEYS: Readonly<Record<string, string>> = {
   language: 'SUNSHINEX_LANGUAGE',
   contextWindow: 'SUNSHINEX_CONTEXT_WINDOW',
   compactionThreshold: 'SUNSHINEX_COMPACTION_THRESHOLD',
+  // 工具输出截断阈值：单次工具输出字符上限 / 截断预览保留字符数（设置·上下文与限额）
+  toolOutputLimit: 'SUNSHINEX_TOOL_OUTPUT_LIMIT',
+  toolOutputPreview: 'SUNSHINEX_TOOL_OUTPUT_PREVIEW',
   autoMemory: 'SUNSHINEX_AUTO_MEMORY',
   agentTeams: 'SUNSHINEX_AGENT_TEAMS',
   learnedSkills: 'SUNSHINEX_LEARNED_SKILLS',

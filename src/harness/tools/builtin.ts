@@ -14,7 +14,7 @@ import { formatTeamCard, formatAgentCard, TeamsFacade } from '../teams';
 import { recordSkillUsage } from '../skills/usage';
 import { ReadGuard } from './read-guard';
 import { resolveWebSearchProvider, WebSearchProvider } from './websearch';
-import { ToolOutputArchive, PREVIEW_CHARS, TOOL_OUTPUT_CHAR_LIMIT } from './output-archive';
+import { ToolOutputArchive } from './output-archive';
 import { TaskRegistry, wakeHintSuffix, type BackgroundTask } from '../tasks';
 import { MemoryWriteSeam } from '../memory/writer';
 import { MemoryScope } from '../memory/paths';
@@ -161,10 +161,9 @@ export function builtinTools(
   const { kb, webSearch, archive, skills, memory, memoryWrite, ask, writeSnapshot, artifacts, activeRoot, todos, tasks, readGuard, plan, teams, agents, channelSend } = opts;
   // 出口预算统一管线：注册了 archive 的工具出口过 fit；未注册保持现行行为（逐字节不变）
   const fitOut = (tool: string, out: string): string => (archive ? archive.fit(tool, out) : out);
-  /** 出口预算说明后缀(「工具截断字符数要在描述里说明,避免 agent 多次试错」):
-   *  数字从 output-archive 常量派生(单点),描述面不再只写「oversized 会截断」而无量级——
-   *  agent 可据此首轮就规划「读大文件用行区间 / 长输出转 grep 收窄」 */
-  const budgetNote = `output limit ${TOOL_OUTPUT_CHAR_LIMIT} chars: beyond that the output is truncated to the first ${PREVIEW_CHARS} chars and the full text is saved to disk (path shown in the result)`;
+  /** 出口预算说明后缀：阈值可配置（设置·上下文与限额展示默认值），工具描述只保留语义不重复数字；
+   *  agent 仍可据此口径首轮规划「读大文件用行区间 / 长输出转 grep 收窄」 */
+  const budgetNote = 'oversized output is truncated to a preview and the full text is saved to disk (path shown in the result)';
   const backend = safety.backend;
 
   /** 写族落盘共用尾段（D41 留座清偿：write/edit 两执行器同构序列收敛）：记忆闸门 → 影子快照
@@ -348,7 +347,7 @@ export function builtinTools(
         additionalProperties: false,
         required: ['path', 'range', 'host'],
         properties: {
-          path: { type: 'string', description: 'Absolute file path (required — always pass the full absolute path to avoid workspace ambiguity; the UI displays it relative to the workspace automatically)' },
+          path: { type: 'string', description: 'File path — absolute preferred; relative paths resolve from the project root (the UI displays it relative to the workspace automatically)' },
           range: { type: ['string', 'null'], description: 'Optional line range, 1-based inclusive: "L100-125" lines 100-125; "L100" or "L100-" from line 100 to EOF; "L-20" first 20 lines; null reads the whole file' },
           host: {
             type: ['string', 'null'],
@@ -474,7 +473,7 @@ export function builtinTools(
         additionalProperties: false,
         required: ['path', 'content'],
         properties: {
-          path: { type: 'string', description: 'Absolute file path (required — always pass the full absolute path to avoid workspace ambiguity; the UI displays it relative to the workspace automatically)' },
+          path: { type: 'string', description: 'File path — absolute preferred; relative paths resolve from the project root (the UI displays it relative to the workspace automatically)' },
           content: { type: 'string', description: 'Full file content to write' },
         },
       },
@@ -495,7 +494,7 @@ export function builtinTools(
         additionalProperties: false,
         required: ['path', 'oldString', 'newString', 'replaceAll'],
         properties: {
-          path: { type: 'string', description: 'Absolute file path (required — always pass the full absolute path to avoid workspace ambiguity; the UI displays it relative to the workspace automatically)' },
+          path: { type: 'string', description: 'File path — absolute preferred; relative paths resolve from the project root (the UI displays it relative to the workspace automatically)' },
           oldString: { type: 'string', description: 'Exact current text to replace, matched literally (no regex, no fuzzy matching); it must appear exactly once in the file unless replaceAll is true' },
           newString: { type: 'string', description: 'Exact replacement text; empty string deletes the matched text' },
           replaceAll: { type: ['boolean', 'null'], description: 'Replace every occurrence instead of requiring a unique match' },
@@ -648,7 +647,7 @@ export function builtinTools(
       },
       name: 'webfetch',
       description:
-        `Fetch a URL and return the raw response body (HTML pages come back as raw HTML markup, not extracted text; use grep/read on the saved file to extract content when needed); input { url }, http/https only (protocol floor enforced by the security guard); request times out after 30s and the download is hard-capped at 2 MB; non-2xx responses fail with WEBFETCH_HTTP_<status>; ${budgetNote}`,
+        `Fetch a URL and return the raw response body (HTML pages come back as raw HTML markup, not extracted text — extract from the returned markup; if truncated, read the saved-file path shown in the result); input { url }, http/https only (protocol floor enforced by the security guard); request times out after 30s and the download is hard-capped at 2 MB; non-2xx responses fail with WEBFETCH_HTTP_<status>; ${budgetNote}`,
       category: 'network',
       display: { verb: 'FETCH', targetFields: ['url'] },
       executor: async (input: ToolInput) => {

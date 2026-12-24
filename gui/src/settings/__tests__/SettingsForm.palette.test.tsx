@@ -61,7 +61,7 @@ describe('SettingsForm 外观与功能分组', () => {
     const appearance = labelsIn('Appearance');
     expect(appearance).toEqual([
       'Language', 'UI zoom', 'UI font size', 'Code font size',
-      'Interface theme', 'Color theme', 'UI font', 'Code font', 'Bubble theme', 'Code theme',
+      'Interface theme', 'Color theme', 'UI font', 'Code font', 'Bubble theme', 'Code theme', 'Background image',
     ]);
     const funcs = labelsIn('Functionality');
     expect(funcs).toEqual([

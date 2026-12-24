@@ -138,6 +138,17 @@ test('read range 非法参数报 INVALID_ARG（非 L 形态 / 止行小于起行
   assert.ok(!swapped.ok && swapped.error?.code === 'INVALID_ARG');
 });
 
+test('read/write/edit 路径参数描述统一：绝对优先，相对按项目根解析', () => {
+  const { registry } = registryWith(tmpdir());
+  for (const name of ['read', 'write', 'edit']) {
+    const props = registry.get(name)?.parameters?.properties as Record<string, { description?: string }> | undefined;
+    const desc = props?.path?.description ?? '';
+    assert.ok(desc.includes('absolute preferred'), `${name} 描述标记绝对优先`);
+    assert.ok(desc.includes('relative paths resolve from the project root'), `${name} 描述说明相对锚项目根`);
+    assert.ok(!desc.includes('Absolute file path (required'), `${name} 不再宣称绝对必填`);
+  }
+});
+
 test('read range 越界钳制（start 越界到 1、end 越界到文件尾），越界仍返回已有内容', async () => {
   const root = tmpdir();
   fs.writeFileSync(path.join(root, 'a.txt'), 'a\nb\nc');

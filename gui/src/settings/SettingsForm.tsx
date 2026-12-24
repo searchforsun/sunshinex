@@ -4,7 +4,7 @@ import { SourceBadge } from './SourceBadge';
 import { Combo, Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
 import { EmptyState, ScopeSelect, SearchBar, Switch } from './components';
-import { ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
+import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
@@ -15,6 +15,7 @@ import { DirPicker, type DirPickerConn } from './DirPicker';
 import { useDeveloperMode } from '../developer-mode';
 import { SubagentModelControl } from './SubagentModelControl';
 import type { ModelMenuChoice } from '../model-menu';
+import { SETTINGS_DEFAULTS } from './settings-defaults';
 
 /**
  * G8c T8 通用键值表单引擎(设置自动保存轮):mount/effect 拉 conn.settings(root)→按 pane 分组
@@ -71,6 +72,7 @@ export interface SettingsGroupDef {
   readonly codeFontRow?: boolean;
   readonly bubbleThemeRow?: boolean;
   readonly codeThemeRow?: boolean;
+  readonly appBackgroundRow?: boolean;
   readonly developerRow?: boolean;
 }
 
@@ -110,22 +112,32 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   tier: { label: { en: 'Model tier', zh: '模型档位' }, en: 'Default model tier', zh: '缺省模型档位' },
   reasoningEffort: { label: { en: 'Reasoning effort', zh: '思考强度' }, en: 'Reasoning effort for requests', zh: '请求思考强度' },
   baseUrl: { label: { en: 'API base URL', zh: 'API 地址' }, en: 'OpenAI-compatible API base URL', zh: 'OpenAI 兼容 API 地址' },
-  contextWindow: { label: { en: 'Context window', zh: '上下文窗口' }, en: 'Model context window (tokens)', zh: '模型上下文窗口(tokens)' },
+  contextWindow: { label: { en: 'Context window', zh: '上下文窗口' }, en: 'Model context window in tokens', zh: '模型上下文窗口，单位为 tokens' },
   compactionThreshold: {
     label: { en: 'Compaction threshold', zh: '上下文压缩阈值' },
-    en: 'Auto-compact when context usage reaches this percent (10–95, default 80%)',
-    zh: '上下文占用达到该百分比即自动压缩（10–95，默认 80%）',
+    en: 'Auto-compact when context usage reaches this percent, valid from 10 to 95',
+    zh: '上下文占用达到该百分比时自动压缩，可设 10 到 95',
+  },
+  toolOutputLimit: {
+    label: { en: 'Tool output limit', zh: '工具输出上限' },
+    en: 'Max characters in a single tool result. Longer output is truncated to the preview length and the full text is saved to disk',
+    zh: '单次工具结果的字符上限。超出时截断为预览长度，并将全文保存到磁盘',
+  },
+  toolOutputPreview: {
+    label: { en: 'Truncated preview length', zh: '截断预览长度' },
+    en: 'Leading characters kept in context when a tool result exceeds the limit. Cannot exceed the limit above',
+    zh: '工具结果超限时保留在上下文中的开头字符数。不得超过上方上限',
   },
   maxTokens: { label: { en: 'Max tokens', zh: '单请求上限' }, en: 'Hard cap on tokens per request', zh: '单请求 token 硬顶' },
   subagentModel: {
     label: { en: 'Subagent model', zh: '子智能体模型' },
-    en: 'Model and reasoning effort for subagents — defaults to following the main conversation',
-    zh: '子智能体使用的模型与思考强度，默认跟随主对话',
+    en: 'Model and reasoning effort for subagents',
+    zh: '子智能体使用的模型与思考强度',
   },
   subagentReasoningEffort: {
     label: { en: 'Subagent reasoning effort', zh: '子智能体思考强度' },
-    en: 'Reasoning effort for subagents — defaults to following the main conversation',
-    zh: '子智能体思考强度，默认跟随主对话',
+    en: 'Reasoning effort for subagents',
+    zh: '子智能体思考强度',
   },
   subagentTokenCap: { label: { en: 'Subagent cap', zh: '子智能体上限' }, en: 'Token cap for subagents', zh: '子智能体 token 上限' },
   teamTokenCap: { label: { en: 'Team cap', zh: '团队上限' }, en: 'Token cap for the team registry', zh: '团队注册表 token 上限' },
@@ -139,22 +151,22 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   maxGraphNodes: { label: { en: 'Graph nodes', zh: '链路节点数' }, en: 'Max graph nodes per pipeline', zh: '全链路最大节点步数' },
   maxWakeChain: {
     label: { en: 'Auto-wake limit', zh: '自动唤醒上限' },
-    en: 'Max consecutive auto-wakes with no user message in between, default 10',
-    zh: '两次用户消息之间连续自动唤醒的上限，缺省 10',
+    en: 'Max consecutive auto-wakes with no user message in between',
+    zh: '两次用户消息之间连续自动唤醒的上限',
   },
   readFence: { label: { en: 'Read fence', zh: '读审批围栏' }, en: 'Read-approval fence mode', zh: '读审批围栏模式' },
   sandbox: { label: { en: 'Sandbox', zh: '命令沙箱' }, en: 'Command sandbox policy', zh: '命令沙箱策略' },
   networkPolicy: {
     label: { en: 'Network policy', zh: '网络策略' },
-    en: 'When on, subprocess traffic goes through the local filter proxy; only loopback and allowlisted hosts are reachable. Off is the default and keeps direct access',
-    zh: '开启后子进程出站经本地过滤代理，仅放行回环与放行域名清单中的主机。关闭即直连，为缺省状态。',
+    en: 'When on, subprocess traffic goes through the local filter proxy and only loopback and allowlisted hosts are reachable. Off connects directly',
+    zh: '开启后子进程出站经本地过滤代理，仅放行回环与放行域名清单中的主机。关闭即直连',
   },
   isolation: { label: { en: 'Isolation', zh: '隔离后端' }, en: 'Isolation backend', zh: '隔离后端' },
   autoMemory: { label: { en: 'Memory pipeline', zh: '记忆管线' }, en: 'Persistent memory pipeline', zh: '持久记忆管线' },
   learnedSkills: { label: { en: 'Learned skills', zh: '技能沉淀' }, en: 'Learned skills pipeline', zh: '学习技能沉淀管线' },
   terminalDock: { label: { en: 'Terminal', zh: '终端' }, en: 'Terminal dock under the chat composer', zh: '主对话输入框下方的内嵌终端下栏' },
   learnedSkillLimit: { label: { en: 'Skill capacity', zh: '技能容量' }, en: 'Learned skill capacity', zh: '学习技能容量上限' },
-  memoryIdleKickMs: { label: { en: 'Memory idle kick', zh: '记忆空闲触发' }, en: 'Idle kick for memory pipeline (ms)', zh: '记忆管线空闲触发(ms)' },
+  memoryIdleKickMs: { label: { en: 'Memory idle kick', zh: '记忆空闲触发' }, en: 'Idle kick for memory pipeline in milliseconds', zh: '记忆管线空闲触发间隔，单位为毫秒' },
   stepDigestMaxSteps: { label: { en: 'Digest max steps', zh: '摘要归纳步数' }, en: 'Digest: max steps summarized', zh: '摘要:最大归纳步数' },
   stepDigestItemChars: { label: { en: 'Digest item chars', zh: '摘要单条预算' }, en: 'Digest: per-item char budget', zh: '摘要:单条字符预算' },
   stepDigestTotalChars: { label: { en: 'Digest total chars', zh: '摘要总预算' }, en: 'Digest: total char budget', zh: '摘要:总字符预算' },
@@ -168,8 +180,8 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   websearchEndpoint: { label: { en: 'Search endpoint', zh: '搜索端点' }, en: 'Web search endpoint', zh: '网页搜索端点' },
   archiveRetentionDays: {
     label: { en: 'Archive retention', zh: '归档保留天数' },
-    en: 'Archived sessions older than this many days are purged daily, 0 keeps them forever, default 30',
-    zh: '归档超过该天数的会话每日自动清理，0 为永不清理，缺省 30 天',
+    en: 'Archived sessions older than this many days are purged daily. 0 keeps them forever',
+    zh: '归档超过该天数的会话每日自动清理。0 表示永不清理',
   },
 };
 
@@ -218,20 +230,15 @@ const sel = (key: string, options: readonly SettingsOption[]): SettingsFieldDef 
 /** 布尔开关行:on/off 二态键统一换 Switch——未设置按 SELECT_DEFAULT_VALUES 默认档显态 */
 const sw = (key: string): SettingsFieldDef => ({ key, control: 'switch' });
 /* 未设置显默认值(占位=默认选项的本地化标签,渲染期 t 求值随语言切换;
- *  存值仍=清空删键):键→默认选项的 value(在 options 集里按值找回双语标签) */
-const SELECT_DEFAULT_VALUES: Record<string, string> = {
-  tier: 'medium',
-  reasoningEffort: 'medium',
-  readFence: 'off',
-  sandbox: 'off',
-  networkPolicy: 'off',
-  isolation: 'auto',
-  kbBackend: 'local-json',
-  autoMemory: 'on',
-  learnedSkills: 'on',
-  agentTeams: 'on',
-  terminalDock: 'off',
-  websearchProvider: 'bing-html',
+ *  存值仍=清空删键):键→默认选项的 value 由 SETTINGS_DEFAULTS 单点派生 */
+const SELECT_DEFAULT_VALUES: Record<string, string> = Object.fromEntries(
+  Object.entries(SETTINGS_DEFAULTS).flatMap(([key, def]) => (def.value !== undefined ? [[key, def.value] as const] : [])),
+);
+
+/** 默认值占位文案，单点取自 SETTINGS_DEFAULTS，渲染期 t 求值 */
+const defaultPlaceholderOf = (key: string): string | undefined => {
+  const d = SETTINGS_DEFAULTS[key];
+  return d === undefined ? undefined : t(d.en, d.zh);
 };
 const modelCombo = (key: string): SettingsFieldDef => ({ key, control: 'combo' });
 /** 子智能体模型/强度联合选择器行：主键=模型，extraKeys[0]=思考强度覆写（两者缺省空=跟随主对话） */
@@ -245,7 +252,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: { en: 'General', zh: '通用' },
     groups: [
       { title: { en: 'Developer', zh: '开发者' }, developerRow: true, fields: [] },
-      { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, zoomRow: true, fields: [sel('language', [
+      { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', [
         { v: 'en', l: 'English' },
         { v: 'zh-CN', l: '简体中文' },
       ])] },
@@ -270,7 +277,14 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: { en: 'Context & limits', zh: '上下文与限额' },
     scopeSelect: true,
     groups: [
-      { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow'), num('maxTokens'), num('compactionThreshold', { min: 10, max: 95, step: 5, placeholder: '80' })] },
+      { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow'), num('maxTokens'), num('compactionThreshold', { min: 10, max: 95, step: 5 })] },
+      {
+        title: { en: 'Tool output', zh: '工具输出' },
+        fields: [
+          num('toolOutputLimit', { min: 1, step: 1000 }),
+          num('toolOutputPreview', { min: 1, step: 500 }),
+        ],
+      },
       { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap'), num('teamTokenCap'), sw('agentTeams')] },
       { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps', { min: 1 }), num('maxLoopIterations', { min: 1 }), num('maxGraphNodes', { min: 1 }), num('maxWakeChain', { min: 1 })] },
       {
@@ -529,6 +543,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
     const value = values[fd.key] ?? '';
     const disabled = row.envOverride || (fd.extraKeys ?? []).some((k) => rows?.[k]?.envOverride === true);
     const title = disabled ? t('Overridden by env — read-only', 'env 覆盖中,改文件不生效') : undefined;
+    const placeholder = fd.placeholder ?? defaultPlaceholderOf(fd.key);
     if (fd.control === 'model') {
       const effortKey = fd.extraKeys?.[0];
       const effort = effortKey !== undefined ? (values[effortKey] ?? '') : '';
@@ -566,7 +581,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
           options={opts}
           disabled={disabled}
           title={title}
-          placeholder={(() => { const dv = SELECT_DEFAULT_VALUES[fd.key]; const def = dv !== undefined ? base.find((o) => o.v === dv) : undefined; return def !== undefined ? t(def.l, def.lz ?? def.l) : t('Unset', '未设置'); })()}
+          placeholder={(() => { const dv = SELECT_DEFAULT_VALUES[fd.key]; const def = dv !== undefined ? base.find((o) => o.v === dv) : undefined; return def !== undefined ? t(def.l, def.lz ?? def.l) : placeholder ?? t('Unset', '未设置'); })()}
           onChange={(v) => {
             setValues((vals) => ({ ...vals, [fd.key]: v }));
             persistField(fd, v); // 换项即存(自动生效轮)
@@ -599,7 +614,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
           suggestions={models}
           disabled={disabled}
           title={title}
-          placeholder={fd.placeholder}
+          placeholder={placeholder}
           onChange={(v) => setValues((vals) => ({ ...vals, [fd.key]: v }))}
           onCommit={(v) => persistField(fd, v)}
         />
@@ -635,7 +650,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
             className="sx-setting-input"
             aria-label={fd.key}
             value={value}
-            placeholder={fd.placeholder}
+            placeholder={placeholder}
             disabled={pathDisabled}
             data-tip={pathTip}
             onChange={(e) => setValues((vals) => ({ ...vals, [fd.key]: e.target.value }))}
@@ -665,7 +680,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
         className="sx-setting-input"
         aria-label={fd.key}
         value={value}
-        placeholder={fd.placeholder}
+        placeholder={placeholder}
         min={fd.min}
         max={fd.max}
         step={fd.step}
@@ -709,7 +724,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       {rows !== null &&
         pane.groups.map((g) => {
           const visible = g.fields.filter((fd) => rows[fd.key] !== undefined && rowMatches(fd, q));
-          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.functionalRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
+          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.functionalRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.appBackgroundRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
           /** 通用键值行渲染单点(字段行与 terminalDock 特例共用):标题+来源徽标+说明+右控件 */
           const renderField = (fd: SettingsFieldDef): JSX.Element => {
             const row = rows[fd.key]!;
@@ -760,6 +775,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                 {g.codeFontRow && q === '' && <CodeFontRow />}
                 {g.bubbleThemeRow && q === '' && <BubbleThemeRow />}
                 {g.codeThemeRow && q === '' && <CodeThemeRow />}
+                {g.appBackgroundRow && q === '' && <AppBackgroundRow />}
                 {visible.filter((fd) => fd.key !== 'language' && fd.key !== 'terminalDock').map(renderField)}
               </div>
             </div>

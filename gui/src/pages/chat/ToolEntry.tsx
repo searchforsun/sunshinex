@@ -138,6 +138,8 @@ export const ToolEntryView = memo(function ToolEntryView({
     };
   }, [expanded, entrySeq, fetchedFull, entry.result?.full, conn, sessionId]);
   const resultText = entry.result?.full ?? (expanded ? fetchedFull : undefined) ?? entry.result?.text ?? '';
+  /** 折叠态展开体仍常挂 DOM（grid 0fr 仅视觉收起）：长观测先渲染短文本，展开后再渲染完整观测（与 agent 同长度） */
+  const bodyResultText = expanded || resultText.length <= 4096 ? resultText : (entry.result?.text ?? '');
   const path = typeof input.path === 'string' && input.path !== '' ? input.path : undefined;
   const command = toolName === 'exec' && typeof input.command === 'string' && input.command !== '' ? input.command : undefined;
   const target = toolTargetOf(toolName, input);
@@ -928,7 +930,7 @@ export const ToolEntryView = memo(function ToolEntryView({
               toolName={toolName}
               input={input}
               executing={executing}
-              resultText={resultText}
+              resultText={bodyResultText}
               isWrite={isWrite}
               diff={diff}
               path={path}

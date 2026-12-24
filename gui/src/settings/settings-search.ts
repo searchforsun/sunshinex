@@ -56,6 +56,10 @@ const SPECIAL_ROWS: Record<string, { label: BiText; desc: BiText }> = {
     label: { en: 'Code theme', zh: '代码主题' },
     desc: { en: 'Code block and diff colors (follows light/dark interface theme)', zh: '代码块与 diff 配色（跟随界面主题自动切换）' },
   },
+  appbackground: {
+    label: { en: 'Background image', zh: '背景图片' },
+    desc: { en: 'Global bottom background image with adjustable opacity; presets or custom upload', zh: '全局底层背景图片，可调节透明度；支持预置图与自定义上传' },
+  },
 };
 
 /** 面板标题 = 设置导航同源(SETTINGS_GROUPS 单点);缺失回落面板自身标题 */
@@ -95,6 +99,7 @@ function buildIndex(): SettingsSearchItem[] {
         [group.codeFontRow, 'codefont'],
         [group.bubbleThemeRow, 'bubbletheme'],
         [group.codeThemeRow, 'codetheme'],
+        [group.appBackgroundRow, 'appbackground'],
       ] as const) {
         if (flag !== true) continue;
         const s = SPECIAL_ROWS[key]!;

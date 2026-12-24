@@ -4,6 +4,7 @@ import { Result } from '../result';
 import { ToolRegistry } from './tools';
 import { SafetyChain } from './security/chain';
 import { PARALLEL_TOOLS_LIMIT } from './prompts/shared';
+import { toolOutputLimit } from '../config/tool-output';
 
 /** 批次重复上限：同一批次集合签名最多执行 2 次（首次 + 原样重试一次），超限整批程序性拒绝——防模型同批死循环空烧（与稳定段异常收敛行配套） */
 const MAX_IDENTICAL_CALLS = 2;
@@ -131,6 +132,7 @@ export class BatchRunner {
     const results: (Result<ExecResult> | null)[] = new Array(calls.length).fill(null);
     const obsOf: string[] = new Array(calls.length);
     const imgsOf: (string[] | undefined)[] = new Array(calls.length);
+    const observationLimit = toolOutputLimit();
     const emitResult = (i: number, c: ToolCallSpec, args: Record<string, unknown> | null, r: Result<ExecResult> | null): void => {
       const obs = overDuplicated[i]
         ? 'Repeated identical batch rejected: this exact set of calls already ran ' +
@@ -138,7 +140,7 @@ export class BatchRunner {
           ' times and was skipped this round (not executed)'
         : args === null || r === null
           ? 'Tool call "' + c.name + '" arguments are not valid JSON: ' + c.argsJson.slice(0, 200) + ' — fix the arguments and retry'
-          : describe(r, this.deps.registry.get(c.name)?.fullObservation === true);
+          : describe(r, this.deps.registry.get(c.name)?.fullObservation === true, observationLimit);
       // 图片提取（图片通道二）：成功态取 ExecResult.images、失败态取失败载荷随行 images（CodedToolError 经 registry catch 透传）；
       // 超限重复/坏参分支 r 恒 null → imgs 恒 undefined；空数组归一 undefined——事件/链行两口径仅非空携带（避免空数组噪音）
       const raw = r === null ? undefined : r.ok ? r.value.images : (r.error as { images?: string[] | undefined }).images;
@@ -198,16 +200,17 @@ export class BatchRunner {
   }
 }
 
-/** 执行结果→观察行：stdout/stderr 兜底 ok、超 2000 截断且随身携带归档恢复指针（fitOut 的指针排在
- *  预览之后，截断时必须保留——模型据此 read 回全文，指针被切=归档机制对模型不可见）；fullObservation
+/** 执行结果→观察行：stdout/stderr 兜底 ok；未声明 fullObservation 的工具按出口预算上限截断
+ *  （与工具出口归档同源 toolOutputLimit——fitOut 已把超限输出换成预览+归档指针，正常路径不触达；
+ *  仅未接归档的工具兜底），截断时保留尾部归档恢复指针（模型据此 read 回全文）；fullObservation
  *  工具（skill 全文/子智能体结论/回执）免截——语义面模型必须整读，超限走反应式压缩（§12）；
  *  失败行 code 前缀去重（仅批次面消费，随抽件搬移） */
-function describe(r: Result<ExecResult>, fullObservation: boolean): string {
+function describe(r: Result<ExecResult>, fullObservation: boolean, limit: number): string {
   if (r.ok) {
     const out = r.value.stdout || r.value.stderr || 'ok';
-    if (fullObservation || out.length <= 2000) return out;
+    if (fullObservation || out.length <= limit) return out;
     const marker = /\n\[truncated[^\n]*\]$/.exec(out);
-    return out.slice(0, 2000) + (marker ? marker[0] : '\n...(truncated)');
+    return out.slice(0, limit) + (marker ? marker[0] : '\n...(truncated)');
   }
   return r.error.message.startsWith(r.error.code) ? r.error.message : `${r.error.code}: ${r.error.message}`;
 }

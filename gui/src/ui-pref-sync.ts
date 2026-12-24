@@ -15,7 +15,7 @@ type UiPrefConn = {
 
 /** 偏好键全集（布尔族段自 ui-pref-boolean 注册表生成——D84：新增布尔偏好只写工厂一份 spec，
  *  本文件与宿主 appliers 零新增；非布尔键仍字面量登记） */
-type PrefKey = 'uiZoom' | 'theme' | 'fontPreset' | 'paletteLight' | 'paletteDark' | 'uiFontSize' | 'codeFontSize' | 'uiMode' | 'developerMode' | 'shortcuts' | 'codeFont' | 'bubbleThemeLight' | 'bubbleThemeDark' | 'codeThemeLight' | 'codeThemeDark' | BooleanPrefKey;
+type PrefKey = 'uiZoom' | 'theme' | 'fontPreset' | 'paletteLight' | 'paletteDark' | 'uiFontSize' | 'codeFontSize' | 'uiMode' | 'developerMode' | 'shortcuts' | 'codeFont' | 'bubbleThemeLight' | 'bubbleThemeDark' | 'codeThemeLight' | 'codeThemeDark' | 'appBgPreset' | 'appBgOpacity' | BooleanPrefKey;
 
 const LOCAL_KEYS: Record<PrefKey, string> = {
   uiZoom: 'sunshinex.ui-zoom',
@@ -33,6 +33,8 @@ const LOCAL_KEYS: Record<PrefKey, string> = {
   bubbleThemeDark: 'sunshinex.bubble-theme-dark',
   codeThemeLight: 'sunshinex.code-theme-light',
   codeThemeDark: 'sunshinex.code-theme-dark',
+  appBgPreset: 'sunshinex.app-bg-preset',
+  appBgOpacity: 'sunshinex.app-bg-opacity',
   ...booleanLocalKeys(),
 };
 
@@ -49,7 +51,7 @@ let applyingRemote = false;
 let appliers: UiPrefAppliers | null = null;
 
 /** palette:配色偏好已由 flush 写入本地层,回调只需按当前模式重落根 */
-type UiPrefAppliers = { zoom: (v: string) => void; theme: (v: string) => void; fontPreset: (v: string) => void; palette: () => void; uiFontSize: (v: string) => void; codeFontSize: (v: string) => void; uiMode: (v: string) => void; codeFont: (v: string) => void; bubbleThemeLight: () => void; bubbleThemeDark: () => void; codeThemeLight: () => void; codeThemeDark: () => void; usageStats: (v: string) => void; artifactCards: (v: string) => void; conciseMode: (v: string) => void; developerMode: (v: string) => void; changeCards: (v: string) => void; sessionInfoCards: (v: string) => void; shortcuts: (v: string) => void };
+type UiPrefAppliers = { zoom: (v: string) => void; theme: (v: string) => void; fontPreset: (v: string) => void; palette: () => void; uiFontSize: (v: string) => void; codeFontSize: (v: string) => void; uiMode: (v: string) => void; codeFont: (v: string) => void; bubbleThemeLight: () => void; bubbleThemeDark: () => void; codeThemeLight: () => void; codeThemeDark: () => void; appBgPreset: () => void; appBgOpacity: () => void; usageStats: (v: string) => void; artifactCards: (v: string) => void; conciseMode: (v: string) => void; developerMode: (v: string) => void; changeCards: (v: string) => void; sessionInfoCards: (v: string) => void; shortcuts: (v: string) => void };
 
 /** 远程值落地分发单点(收敛——此前 flush 内逐键 if 链;D84:布尔族段自
  *  工厂注册表生成,新增布尔偏好三登记点全部归一):Record<键,…> 使 LOCAL_KEYS 加键而本表漏配
@@ -70,6 +72,8 @@ const APPLY_REMOTE: Record<PrefKey, (a: UiPrefAppliers, v: string) => void> = {
   bubbleThemeDark: (a) => a.bubbleThemeDark(),
   codeThemeLight: (a) => a.codeThemeLight(),
   codeThemeDark: (a) => a.codeThemeDark(),
+  appBgPreset: (a) => a.appBgPreset(),
+  appBgOpacity: (a) => a.appBgOpacity(),
   ...booleanRemoteDispatch(),
 };
 

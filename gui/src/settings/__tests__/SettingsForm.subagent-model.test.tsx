@@ -62,7 +62,7 @@ describe('SettingsForm 子智能体模型选择器', () => {
     expect(await screen.findByText('Subagent model')).toBeDefined();
     const trigger = screen.getByRole('button', { name: 'subagentModel' });
     expect(trigger.textContent).toContain('Follow main conversation');
-    expect(screen.getByText('Model and reasoning effort for subagents — defaults to following the main conversation')).toBeDefined();
+    expect(screen.getByText('Model and reasoning effort for subagents')).toBeDefined();
     fireEvent.click(trigger);
     const menu = await screen.findByRole('menu', { name: 'Subagent model' });
     expect(menu).toBeDefined();

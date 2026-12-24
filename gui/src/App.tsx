@@ -1089,6 +1089,8 @@ function AppShell(): JSX.Element {
   };
   return (
     <>
+      {/* 全局底层背景图（主题·外观）：固定底层，半透明面透出；设置页可换预置/上传/调透明度 */}
+      <div className="sx-app-backdrop" aria-hidden="true" />
       {/* 4A-5 子智能体活动下发面:mergedAgentActivities 经 Context 供 'agent' 页签订阅(AppShellPanes
           树内),Provider 随 AppShellPanes 同域——无 Provider 的旧装配/测试桩落空桶缺省 */}
       <AgentActivitiesContext.Provider value={mergedAgentActivities}>

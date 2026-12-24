@@ -10,7 +10,8 @@ import { PolicyEngine } from '../security/policy';
 import { ProcessSandbox } from '../security/sandbox';
 import { SafetyChain } from '../security/chain';
 import { builtinTools } from './builtin';
-import { createToolOutputArchive, PREVIEW_CHARS } from './output-archive';
+import { createToolOutputArchive } from './output-archive';
+import { TOOL_OUTPUT_PREVIEW_DEFAULT } from '../../config/tool-output-limits';
 import { Harness } from '../index';
 
 /** 本地随机端口 mock server：不发真实外网 */
@@ -43,6 +44,14 @@ function safetyFor(root: string): SafetyChain {
   return new SafetyChain(new SecurityGuard(new PolicyEngine(), 'full-access'), new ProcessSandbox(), root);
 }
 
+test('webfetch 描述如实：原始 HTML 在结果里提取，不指向不存在的 saved file', () => {
+  const { registry } = registryFor();
+  const desc = registry.get('webfetch')?.description ?? '';
+  assert.match(desc, /raw HTML markup/);
+  assert.match(desc, /if truncated, read the saved-file path shown in the result/i, '仅截断时提示落盘路径');
+  assert.equal(/use grep\/read on the saved file/i.test(desc), false, '不默认要求找 saved file');
+});
+
 test('webfetch：http 端点抓取成功', async () => {
   const srv = await startServer('hello sunshine');
   try {
@@ -65,7 +74,7 @@ test('webfetch：正文超出口预算截断落盘（统一预算取代旧 100k 
     for (const t of builtinTools(safetyFor(root), root, { archive })) registry.register(t);
     const r = await registry.execute('webfetch', { url: srv.url }, safetyFor(root));
     assert.ok(r.ok);
-    assert.ok(r.value.stdout.startsWith('x'.repeat(PREVIEW_CHARS)));
+    assert.ok(r.value.stdout.startsWith('x'.repeat(TOOL_OUTPUT_PREVIEW_DEFAULT)));
     const m = r.value.stdout.match(/\[truncated · full output: (.+)\]/);
     assert.ok(m, '含落盘路径提示');
     assert.equal(fs.readFileSync(m![1], 'utf8').length, 150_000);

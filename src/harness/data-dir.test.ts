@@ -7,7 +7,7 @@ import { Harness } from './index';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest } from '../types';
-import { TOOL_OUTPUT_CHAR_LIMIT } from './tools/output-archive';
+import { TOOL_OUTPUT_LIMIT_DEFAULT } from '../config/tool-output-limits';
 import { resolveDataDir } from '../config/data-dir';
 
 /** 装配面契约（对标 ~/.claude/projects/<项目>）：缺省数据落全局按工作区隔离，工作区零残留 */
@@ -96,7 +96,7 @@ test('Harness：dataDir 注入——tasks 日志/tool-outputs 归档/write 快�
     assert.equal(path.dirname(t.outputFilePath), path.join(domain, 'tasks'), '任务日志应落注入域');
     assert.ok(fs.existsSync(t.outputFilePath), '任务日志建档即存在');
     // ② 工具输出归档：read 超限全文落 <domain>/tool-outputs（恢复指针同源）
-    fs.writeFileSync(path.join(root, 'huge.txt'), 'h'.repeat(TOOL_OUTPUT_CHAR_LIMIT + 5_000));
+    fs.writeFileSync(path.join(root, 'huge.txt'), 'h'.repeat(TOOL_OUTPUT_LIMIT_DEFAULT + 5_000));
     const r = await h.tools.execute('read', { path: 'huge.txt' }, h.safety);
     assert.ok(r.ok, `read 应成功：${r.ok ? '' : r.error.message}`);
     if (r.ok) {
@@ -148,7 +148,7 @@ test('Harness：dataDir 缺席——tasks 日志/tool-outputs 归档/memory 全�
     const t = h.tasks.submit({ kind: 'exec', label: 'probe' });
     assert.equal(path.dirname(t.outputFilePath), path.join(def, 'tasks'), '任务日志落既有缺省推导');
     assert.ok(fs.existsSync(t.outputFilePath), '任务日志建档即存在');
-    fs.writeFileSync(path.join(root, 'huge.txt'), 'h'.repeat(TOOL_OUTPUT_CHAR_LIMIT + 5_000));
+    fs.writeFileSync(path.join(root, 'huge.txt'), 'h'.repeat(TOOL_OUTPUT_LIMIT_DEFAULT + 5_000));
     const r = await h.tools.execute('read', { path: 'huge.txt' }, h.safety);
     assert.ok(r.ok, `read 应成功：${r.ok ? '' : r.error.message}`);
     if (r.ok) {

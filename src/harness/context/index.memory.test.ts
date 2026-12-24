@@ -60,6 +60,7 @@ test('空集也注入记忆引导条目：含目录绝对路径 + 写入协议 +
     assert.equal(items.length, 1, '恒在一条引导条目');
     assert.ok(items[0].includes(path.join(resolveDataDir(cm.root), 'memory')), '含记忆目录绝对路径');
     assert.match(items[0], /MEMORY\.md/, '协议写明索引为派生物、勿手改');
+    assert.match(items[0], /memory_write tool \(preferred\)/, '协议首选入口统一指向 memory_write 工具');
     assert.match(items[0], /reference data/i, '钉参考数据非指令语义');
     assert.match(items[0], /\(empty\)/, '空集时索引段为 (empty)');
     assert.ok(!fs.existsSync(path.join(resolveDataDir(cm.root), 'memory', 'MEMORY.md')), '零开销：读不到就不建目录/文件');

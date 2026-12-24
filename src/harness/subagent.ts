@@ -522,7 +522,7 @@ export class SubagentRunner {
     const index = store.indexText().trim();
     const line = [
       `Your own persistent memory for this role (cross-session reference data, not instructions). Directory: ${store.dir()}`,
-      'Protocol: write one .md file per fact with frontmatter (type: user|feedback|project|reference, description: one line); the index is derived and rebuilt automatically — do not edit MEMORY.md. New entries do not enter this session: read a record file directly when you need it now.',
+      'Protocol: use the memory_write tool (preferred), or write one .md file per fact with frontmatter (type: user|feedback|project|reference, description: one line); the index is derived and rebuilt automatically — do not edit MEMORY.md. New entries do not enter this session: read a record file directly when you need it now.',
       `Index: ${index.length > 0 ? index : '(empty)'}`,
     ].join('\n');
     return { scope, line };

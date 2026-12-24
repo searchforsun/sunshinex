@@ -1,0 +1,135 @@
+/* 全局底层背景图（主题·外观）+ 半透明面 + 设置预览 */
+.sx-app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--sx-app-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: var(--sx-app-bg-opacity, 0);
+  transition: opacity 160ms ease;
+}
+.sx-shell { position: relative; z-index: 1; }
+
+/* 显示背景的层：壳级画布/页面/卡片（半透明，图透出但保持可读） */
+html[data-app-bg] .sx-menu { background: color-mix(in srgb, var(--surface-under) 72%, transparent); }
+html[data-app-bg] .sx-main { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-sidebar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-tabbody { background: transparent; }
+html[data-app-bg] .sx-group-page { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-group-sunx-panel { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-schedules-layer { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-schedules-topbar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-changes-bar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-settings-overlay { background: color-mix(in srgb, var(--surface-under) 76%, transparent); }
+html[data-app-bg] .sx-settings-card > .sx-card-head { background: color-mix(in srgb, var(--surface-elevated) 82%, transparent); }
+html[data-app-bg] .sx-settings-card,
+html[data-app-bg] .sx-card { background: color-mix(in srgb, var(--surface-elevated) 82%, transparent); }
+html[data-app-bg] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) {
+  background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
+}
+/* 工具窗口/编辑器内：卡片、代码井、diff、终端之外的嵌入式预览也透出（IDEA: editor + all tool windows） */
+html[data-app-bg] .sx-menu-foot { background: color-mix(in srgb, var(--surface-elevated) 82%, transparent); }
+html[data-app-bg] .sx-settings-topbar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-chat-opening { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+html[data-app-bg] .sx-composer { background: color-mix(in srgb, var(--surface-elevated) 86%, transparent); }
+html[data-app-bg] .sx-group-ask-dock { background: color-mix(in srgb, var(--surface-elevated) 86%, transparent); }
+html[data-app-bg] :is(.todo-card, .tb-card, .sx-sunxboard-card, .sx-agents-card, .sx-card-form) {
+  background: color-mix(in srgb, var(--surface-elevated) 84%, transparent);
+}
+html[data-app-bg] :is(
+  .code-block, .entry-tool .tool-detail, .entry-tool .tool-result, .tool-md, .tool-io,
+  .thinking-scroll, .tool-todos, .tool-exec-cmd, .diff-panel, .sx-diff-tab .diff-col,
+  .sx-change-body, .sx-turn-diff-body, .mermaid-svg, .mermaid-pending.mermaid-draft,
+  .mermaid-fallback, .mermaid-error, .files-md pre
+) {
+  background-color: color-mix(in srgb, var(--sx-code-bg, var(--surface-code)) 84%, transparent);
+}
+html[data-app-bg] .code-block pre { background-color: transparent; }
+html[data-app-bg] .mermaid-svg { background-color: color-mix(in srgb, var(--sx-code-bg, var(--surface-code)) 84%, transparent); }
+/* Monaco 编辑器画布透明：文件源码与 diff 视图透出底层背景（行/选区块仍保留语法色） */
+html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor,
+html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor-background,
+html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor .margin,
+html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-diff-editor,
+html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-diff-editor .monaco-editor-background {
+  background-color: transparent !important;
+}
+/* 不显示背景的层（保持不透明，不在此处加透规则）：模态/浮动弹层/下拉菜单/提示条/toast/
+   挂起审批与问答卡/终端 xterm/Web 页签真实网页/连接门/暴露横幅/图片灯箱/预览弹窗 */
+
+/* 设置行控件 */
+.sx-bg-ctl { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.sx-bg-upload {
+  width: 100%;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--fg);
+  font-size: calc(14px * var(--fz));
+  cursor: pointer;
+}
+.sx-bg-upload:hover:not(:disabled) { border-color: var(--border-strong); }
+.sx-bg-upload:disabled { opacity: 0.5; cursor: default; }
+.sx-bg-file-input { display: none; }
+.sx-bg-opacity-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg-secondary);
+  font-size: calc(14px * var(--fz));
+}
+.sx-bg-opacity-row input[type='range'] { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.sx-bg-opacity-val { flex: none; min-width: 3.6em; text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
+.sx-bg-error { margin: 0; color: var(--err); font-size: calc(14px * var(--fz)); }
+
+/* 预览框：统一外框内展示背景图 + 半透明 UI 剪影 */
+.sx-theme-pv-appbg { position: relative; padding: 0; overflow: hidden; }
+.sx-bg-pv-layer {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.sx-bg-pv-mock { position: relative; z-index: 1; display: flex; width: 100%; height: 100%; }
+.sx-bg-pv-side {
+  width: 25%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 10px;
+  background: color-mix(in srgb, var(--surface-under) 66%, transparent);
+}
+.sx-bg-pv-side i { display: block; height: 6px; width: 74%; border-radius: 3px; background: color-mix(in srgb, var(--fg) 18%, transparent); }
+.sx-bg-pv-side i:first-child { width: 86%; height: 8px; }
+.sx-bg-pv-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+  padding: 16px 18px;
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+}
+.sx-bg-pv-main i { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--fg) 28%, transparent); }
+.sx-bg-pv-main i:nth-child(1) { width: 68%; }
+.sx-bg-pv-main i:nth-child(2) { width: 88%; }
+.sx-bg-pv-main i:nth-child(3) { width: 54%; }
+.sx-bg-pv-main i:nth-child(4) { width: 76%; }
+.sx-bg-pv-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-tertiary);
+  font-size: calc(14px * var(--fz));
+  background: color-mix(in srgb, var(--surface-under) 40%, transparent);
+}

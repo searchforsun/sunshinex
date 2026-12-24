@@ -11,6 +11,8 @@ import { SecurityGuard } from './security/guard';
 import { PolicyEngine } from './security/policy';
 import { SafetyChain } from './security/chain';
 import type { ToolCallSpec } from '../types';
+import { TOOL_OUTPUT_LIMIT_DEFAULT } from '../config/tool-output-limits';
+import { runWithSettingsEnv } from '../config/settings';
 
 // 测试卫生：数据目录钉文件私有目录（SafetyChain 装配读全局区，reactor 系测试同款先例）
 process.env.SUNSHINEX_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-batch-data-'));
@@ -178,16 +180,34 @@ test('并发上限：批规模超 PARALLEL_TOOLS_LIMIT(16) 整批拒绝零执行
   assert.equal(exec, 16, '边界规模（=上限）照常执行');
 });
 
-test('fullObservation 免截：声明整读特性的工具观察行整读；未声明对照仍 2000 截断（判别力：免截实现抹平差异必红）', async () => {
-  const long = 'C'.repeat(6000);
+test('观察行预算对齐出口预算：阈值内整读、超阈值截断；fullObservation 免截（判别力：旧 2000 硬帽必红）', async () => {
+  const within = 'C'.repeat(6000);
+  const over = 'E'.repeat(TOOL_OUTPUT_LIMIT_DEFAULT + 500);
   const r = new ToolRegistry();
-  r.register({ ...probe('report_full', 'read', async () => long), fullObservation: true });
-  r.register(probe('plain_long', 'read', async () => long));
+  r.register({ ...probe('report_full', 'read', async () => over), fullObservation: true });
+  r.register(probe('plain_within', 'read', async () => within));
+  r.register(probe('plain_over', 'read', async () => over));
   const f = makeFixture(r);
-  const calls = [call('report_full', {}), call('plain_long', {})];
+  const calls = [call('report_full', {}), call('plain_within', {}), call('plain_over', {})];
   await f.runner.runBatch({ calls, argsOf: parseArgs(calls), step: 1, ledger: f.ledger });
-  assert.equal(f.rows[0], long, '声明工具：6000 字符结论逐字节整读进链行（skill/子智能体结论语义面）');
-  assert.equal(f.rows[1], 'C'.repeat(2000) + '\n...(truncated)', '未声明工具：既有 2000 截断语义原样');
+  assert.equal(f.rows[0], over, '声明工具：超阈值仍整读（skill/子智能体结论语义面）');
+  assert.equal(f.rows[1], within, '未声明工具：阈值内原样进链（2000-30000 不再静默截断）');
+  assert.equal(f.rows[2], 'E'.repeat(TOOL_OUTPUT_LIMIT_DEFAULT) + '\n...(truncated)', '未声明工具：超阈值截断并标明');
+});
+
+test('观察行预算随 toolOutputLimit 配置生效（settings env 作用域）', async () => {
+  const row = await runWithSettingsEnv(
+    { ...process.env, SUNSHINEX_TOOL_OUTPUT_LIMIT: '500', SUNSHINEX_TOOL_OUTPUT_PREVIEW: '100' },
+    async () => {
+      const r = new ToolRegistry();
+      r.register(probe('configured', 'read', async () => 'X'.repeat(2500)));
+      const f = makeFixture(r);
+      const calls = [call('configured', {})];
+      await f.runner.runBatch({ calls, argsOf: parseArgs(calls), step: 1, ledger: f.ledger });
+      return f.rows[0];
+    },
+  );
+  assert.equal(row, 'X'.repeat(500) + '\n...(truncated)');
 });
 
 test('P11 出生事件序:串行批每调用 running→result 两帧;行出生=执行起点(前一个完成后后一个才出生)', async () => {
@@ -202,15 +222,15 @@ test('P11 出生事件序:串行批每调用 running→result 两帧;行出生=�
   assert.deepEqual(statuses, ['running', 'completed', 'running', 'completed'], '串行批两调用各两帧(出生=执行起点;排队中零帧)');
 });
 
-test('归档恢复指针随身携带：超 2000 且尾带 [truncated · full output] 时截断不丢指针（旧实现切指针必红）', async () => {
-  const out = 'D'.repeat(2600) + '\n[truncated · full output: C:/tmp/tool-outputs/1-read-abc.txt]';
+test('归档恢复指针随身携带：超预算且尾带 [truncated · full output] 时截断不丢指针（旧实现切指针必红）', async () => {
+  const out = 'D'.repeat(TOOL_OUTPUT_LIMIT_DEFAULT + 600) + '\n[truncated · full output: C:/tmp/tool-outputs/1-read-abc.txt]';
   const r = new ToolRegistry();
   r.register(probe('arch_out', 'read', async () => out));
   const f = makeFixture(r);
   const calls = [call('arch_out', {})];
   await f.runner.runBatch({ calls, argsOf: parseArgs(calls), step: 1, ledger: f.ledger });
   const row = f.rows[0];
-  assert.ok(row.startsWith('D'.repeat(2000)), '正文截到 2000');
+  assert.ok(row.startsWith('D'.repeat(TOOL_OUTPUT_LIMIT_DEFAULT)), '正文截到阈值上限');
   assert.match(row, /\[truncated · full output: C:\/tmp\/tool-outputs\/1-read-abc\.txt\]$/, '恢复指针在行尾幸存——模型据此 read 回全文');
   assert.ok(!row.includes('...(truncated)'), '有归档指针时不再叠加裸截断标记');
 });

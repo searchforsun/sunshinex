@@ -225,4 +225,11 @@ describe('create_scheduled_task', () => {
     await execBare(input());
     assert.equal(calls[5]!.target, undefined);
   });
+
+  test('工具描述英文单语且示例字段与 schema 同形(day_of_month 非 dayOfMonth)', () => {
+    const tool = makeCreateScheduledTaskTool(seamStub().seam);
+    assert.equal(/[\u4e00-\u9fff]/.test(tool.description), false, '工具描述英文单语(无中文示例)');
+    assert.ok(tool.description.includes('day_of_month:1'), 'month 示例使用 schema 字段名 day_of_month');
+    assert.ok(!tool.description.includes('dayOfMonth'), '示例不混入 camelCase 字段名');
+  });
 });

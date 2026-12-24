@@ -7,6 +7,7 @@ import { swrGet, swrSet } from '../swr-cache';
 import { cacheClearResultText, clearCacheAll } from '../cache-clear';
 import { useAutoToast } from '../use-auto-toast';
 import { KEY_DESCRIPTIONS } from './SettingsForm';
+import { SETTINGS_DEFAULTS } from './settings-defaults';
 
 /**
  * 存储面板(归档保留期/缓存清理 spec §7.1):两卡——①归档会话保留天数(语义键
@@ -175,7 +176,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
                 aria-label="archiveRetentionDays"
                 min={0}
                 step={1}
-                placeholder="30"
+                placeholder={(() => { const d = SETTINGS_DEFAULTS.archiveRetentionDays; return d !== undefined ? t(d.en, d.zh) : undefined; })()}
                 value={value}
                 disabled={row?.envOverride === true}
                 data-tip={row?.envOverride === true ? t('Overridden by env — read-only', 'env 覆盖中,改文件不生效') : undefined}

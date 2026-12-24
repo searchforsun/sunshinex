@@ -39,7 +39,7 @@ test('skill 工具：登记为 read 类（可参与并行批）', () => {
 test('skill 工具：正文整读——超 2000 与超 30k 归档上限均逐字节全量返回（旧实现两处截断必红）', async () => {
   const { root, safety, registry } = fixture();
   const mid = '中'.repeat(4000); // 12k chars：旧链 fitOut 放行但 describe 截 2000
-  const huge = 'H'.repeat(35_000); // 超 TOOL_OUTPUT_CHAR_LIMIT：旧链 fitOut 归档+预览
+  const huge = 'H'.repeat(35_000); // 超 TOOL_OUTPUT_LIMIT_DEFAULT：旧链 fitOut 归档+预览
   writeSkill(root, 'mid-skill', 'name: Mid\ndescription: 长\nversion: 1.0.0', mid);
   writeSkill(root, 'huge-skill', 'name: Huge\ndescription: 巨\nversion: 1.0.0', huge);
   const r1 = await registry.execute('skill', { id: 'mid-skill' }, safety);

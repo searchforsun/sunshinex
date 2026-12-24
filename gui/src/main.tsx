@@ -12,6 +12,7 @@ import { applyUiMode, readUiMode } from './ui-mode';
 import { applyCodeFont, readCodeFont } from './code-font';
 import { applyBubbleTheme } from './bubble-theme';
 import { applyCodeTheme } from './code-theme';
+import { applyAppBackground } from './app-background';
 import { applyUsageStats, readUsageStats } from './usage-stats';
 import { applyArtifactCards, readArtifactCards } from './artifact-cards';
 import { applyConciseMode, readConciseMode } from './concise-mode';
@@ -24,6 +25,7 @@ import './expose-gate.css'; // 远程连接门面微调(同上:单独成文件,�
 import './modal-motion.css'; // 全局弹窗淡入/退场过渡(单点)
 import './theme-presets.css'; // 配色/字体/代码/气泡预设（下拉 + 预览）
 import './content-preview.css'; // md 表格操作钮 + 全局表格/代码预览弹窗
+import './app-background.css'; // 全局底层背景图片 + 半透明面
 import 'katex/dist/katex.min.css'; // 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
 
 /**
@@ -43,6 +45,7 @@ initGuiLanguage(); // 启动语言先于挂载(localStorage 缓存→浏览器�
 applyCodeFont(readCodeFont());
 applyBubbleTheme();
 applyCodeTheme();
+applyAppBackground();
 applyUsageStats(readUsageStats());
 applyArtifactCards(readArtifactCards());
 applyConciseMode(readConciseMode()); // 用量统计显隐(默认开;关=圆环弹层留百分比/轮尾与运行行隐步数 tokens/会话卡隐轮次步数)
