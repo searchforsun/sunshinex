@@ -82,7 +82,7 @@ describe('SettingsForm 外观与功能分组', () => {
     await screen.findByText('Color theme');
     expect(screen.getByRole('button', { name: 'Color theme' }).textContent).toContain('Default');
     const lightNames = optionNames('Color theme');
-    expect(lightNames).toHaveLength(19);
+    expect(lightNames).toHaveLength(21);
     expect(lightNames).toContain('Night Owl');
     expect(lightNames).toContain('Flexoki');
     expect(lightNames).not.toContain('Mist');
@@ -98,7 +98,7 @@ describe('SettingsForm 外观与功能分组', () => {
     await waitFor(() => expect(document.documentElement.dataset.palette).toBe('dark-default'));
     expect(screen.getByRole('button', { name: 'Color theme' }).textContent).toContain('Default');
     const darkNames = optionNames('Color theme');
-    expect(darkNames).toHaveLength(19);
+    expect(darkNames).toHaveLength(21);
     expect(darkNames.slice(0, 5)).toEqual(['Default', 'VS Code', 'GitHub', 'One', 'Solarized']);
 
     act(() => applyTheme('light'));
@@ -110,9 +110,9 @@ describe('SettingsForm 外观与功能分组', () => {
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Bubble theme');
     const bubbleNames = optionNames('Bubble theme');
-    expect(bubbleNames).toHaveLength(13);
+    expect(bubbleNames).toHaveLength(22);
     expect(bubbleNames.slice(0, 3)).toEqual(['Default', 'Black', 'Blue']);
-    expect(optionNames('Code theme')).toHaveLength(22);
+    expect(optionNames('Code theme')).toHaveLength(24);
     expect(optionNames('Code theme')).toContain('VS Code Dark');
 
     fireEvent.click(screen.getByRole('button', { name: 'Bubble theme' }));
@@ -135,11 +135,11 @@ describe('SettingsForm 外观与功能分组', () => {
     expect(document.documentElement.dataset.codeTheme).toBe('light-dracula');
   });
 
-  it('代码字体下拉含默认选项（18 套），选中即改 --font-mono 与预览字族', async () => {
+  it('代码字体下拉含默认选项（20 套），选中即改 --font-mono 与预览字族', async () => {
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Code font');
     const names = optionNames('Code font');
-    expect(names).toHaveLength(18);
+    expect(names).toHaveLength(20);
     expect(names.slice(0, 2)).toEqual(['Default', 'Geist Mono']);
     fireEvent.click(screen.getByRole('button', { name: 'Code font' }));
     fireEvent.click(screen.getByRole('option', { name: 'Fira Code' }));

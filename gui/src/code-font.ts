@@ -34,6 +34,8 @@ export const CODE_FONT_PRESETS: readonly CodeFontPreset[] = [
   { id: 'victor-mono', en: 'Victor Mono', zh: 'Victor Mono', family: `'Victor Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
   { id: 'maple-mono', en: 'Maple Mono', zh: 'Maple Mono', family: `'Maple Mono', 'Maple Mono Normal', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
   { id: 'monaspace', en: 'Monaspace', zh: 'Monaspace', family: `'Monaspace Neon', 'Monaspace Argon', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'commit-mono', en: 'Commit Mono', zh: 'Commit Mono', family: `'Commit Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'intel-one-mono', en: 'Intel One Mono', zh: 'Intel One Mono', family: `'Intel One Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
   { id: 'system-mono', en: 'System Mono', zh: '系统等宽', family: `ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
 ];
 

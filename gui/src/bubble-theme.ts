@@ -42,10 +42,19 @@ const COLOR_SPECS: ReadonlyArray<{
   dark: readonly [string, string];
 }> = [
   { id: 'blue', en: 'Blue', zh: '蓝色', light: ['#e6efff', '#1e3a8a'], dark: ['#162a4a', '#dbeafe'] },
+  { id: 'sky', en: 'Sky', zh: '天蓝', light: ['#e2f2ff', '#0c4a6e'], dark: ['#112b3d', '#d4ecff'] },
+  { id: 'indigo', en: 'Indigo', zh: '靛蓝', light: ['#e8eaff', '#312e81'], dark: ['#1d2146', '#e0e7ff'] },
   { id: 'purple', en: 'Purple', zh: '紫色', light: ['#f1e9ff', '#4c1d95'], dark: ['#2d2145', '#ede9fe'] },
-  { id: 'green', en: 'Green', zh: '绿色', light: ['#e6f6ec', '#14532d'], dark: ['#173225', '#dcfce7'] },
+  { id: 'lavender', en: 'Lavender', zh: '薰衣草', light: ['#f3f0ff', '#5b21b6'], dark: ['#29213f', '#ede9fe'] },
   { id: 'pink', en: 'Pink', zh: '粉色', light: ['#fdeaf3', '#831843'], dark: ['#3f1d30', '#fce7f3'] },
+  { id: 'rose', en: 'Rose', zh: '玫瑰', light: ['#ffe9ef', '#881337'], dark: ['#3d1a24', '#ffe4e6'] },
+  { id: 'coral', en: 'Coral', zh: '珊瑚', light: ['#ffeae3', '#7c2d12'], dark: ['#3b211a', '#ffedd5'] },
+  { id: 'peach', en: 'Peach', zh: '蜜桃', light: ['#fff0df', '#9a3412'], dark: ['#3a2818', '#ffedd5'] },
   { id: 'amber', en: 'Amber', zh: '琥珀', light: ['#fff3dc', '#78350f'], dark: ['#3b2a12', '#fef3c7'] },
+  { id: 'lemon', en: 'Lemon', zh: '柠檬', light: ['#fff8d9', '#713f12'], dark: ['#362f14', '#fef9c3'] },
+  { id: 'lime', en: 'Lime', zh: '青柠', light: ['#eefbe0', '#365314'], dark: ['#23311a', '#ecfccb'] },
+  { id: 'green', en: 'Green', zh: '绿色', light: ['#e6f6ec', '#14532d'], dark: ['#173225', '#dcfce7'] },
+  { id: 'emerald', en: 'Emerald', zh: '翡翠', light: ['#e0f7ee', '#064e3b'], dark: ['#113229', '#d1fae5'] },
   { id: 'teal', en: 'Teal', zh: '青色', light: ['#e0f5f4', '#134e4a'], dark: ['#123335', '#ccfbf1'] },
   { id: 'graphite', en: 'Graphite', zh: '石墨', light: ['#eceef2', '#1f2937'], dark: ['#2b3038', '#e5e7eb'] },
 ];
@@ -60,7 +69,7 @@ const CROSS_SPECS: Record<ThemeMode, ReadonlyArray<{ id: string; en: string; zh:
   ],
   dark: [
     { id: 'light-blue', en: 'Light Blue', zh: '浅蓝', bg: '#dbeafe', fg: '#1e3a8a' },
-    { id: 'lavender', en: 'Lavender', zh: '浅紫', bg: '#ede9fe', fg: '#4c1d95' },
+    { id: 'lilac', en: 'Lilac', zh: '丁香紫', bg: '#ede9fe', fg: '#4c1d95' },
     { id: 'mint', en: 'Mint', zh: '浅绿', bg: '#dcfce7', fg: '#14532d' },
     { id: 'cream', en: 'Cream', zh: '奶油黄', bg: '#fef3c7', fg: '#78350f' },
   ],

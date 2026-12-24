@@ -8,7 +8,7 @@ import { notifyUiPref } from './ui-pref-sync';
 export type FontPreset =
   | 'default' | 'serif' | 'noto-serif' | 'roomy' | 'mono' | 'geist-ui' | 'system-mono-ui'
   | 'inter' | 'geist-sans' | 'segoe-ui' | 'pingfang' | 'yahei' | 'noto-sans' | 'roboto'
-  | 'source-sans' | 'ibm-plex-sans' | 'misans' | 'lxgw-wenkai';
+  | 'source-sans' | 'ibm-plex-sans' | 'misans' | 'lxgw-wenkai' | 'lora' | 'atkinson-legible';
 
 const KEY = 'sunshinex.font-preset';
 
@@ -22,6 +22,8 @@ const GEIST_SANS = `'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Pin
 const IBM_PLEX_SANS = `'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
 const MISANS = `'MiSans', 'MiSans Latin', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
 const LXGW_WENKAI = `'LXGW WenKai', 'LXGW WenKai Screen', 'Noto Serif SC', 'Songti SC', 'SimSun', serif`;
+const LORA = `'Lora', Georgia, 'Noto Serif SC', 'Songti SC', 'SimSun', serif`;
+const ATKINSON = `'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif`;
 const SERIF = `Georgia, 'Times New Roman', 'Source Han Serif SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'SimSun', serif`;
 const NOTO_SERIF = `'Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'SimSun', serif`;
 const SEGOE_UI = `'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif`;
@@ -63,6 +65,8 @@ const PRESETS: Record<FontPreset, Record<string, string>> = {
   'ibm-plex-sans': { '--font-ui': IBM_PLEX_SANS },
   misans: { '--font-ui': MISANS },
   'lxgw-wenkai': { '--font-ui': LXGW_WENKAI },
+  lora: { '--font-ui': LORA },
+  'atkinson-legible': { '--font-ui': ATKINSON },
 };
 
 const ALL_VARS = [...new Set(Object.values(PRESETS).flatMap((v) => Object.keys(v)))];
@@ -86,6 +90,8 @@ export const FONT_PRESET_CHOICES: ReadonlyArray<{ v: FontPreset; l: { en: string
   { v: 'ibm-plex-sans', l: { en: 'IBM Plex Sans', zh: 'IBM Plex Sans' } },
   { v: 'misans', l: { en: 'MiSans', zh: '小米 MiSans' } },
   { v: 'lxgw-wenkai', l: { en: 'LXGW WenKai', zh: '霞鹜文楷' } },
+  { v: 'lora', l: { en: 'Lora', zh: 'Lora' } },
+  { v: 'atkinson-legible', l: { en: 'Atkinson Hyperlegible', zh: 'Atkinson Hyperlegible' } },
 ];
 
 export function readFontPreset(): FontPreset {

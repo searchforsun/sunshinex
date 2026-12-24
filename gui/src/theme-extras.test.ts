@@ -19,20 +19,20 @@ describe('主题预设（气球/代码/字体）', () => {
   });
 
   it('配色/气泡/代码主题亮暗成对且 id 唯一；气泡按颜色命名、代码与字体精选', () => {
-    expect(bubbleThemesFor('light')).toHaveLength(13);
-    expect(bubbleThemesFor('dark')).toHaveLength(13);
+    expect(bubbleThemesFor('light')).toHaveLength(22);
+    expect(bubbleThemesFor('dark')).toHaveLength(22);
     expect(bubbleThemesFor('light').slice(-4).map((t) => t.name.en)).toEqual(['Navy', 'Deep Purple', 'Forest', 'Wine']);
-    expect(bubbleThemesFor('dark').slice(-4).map((t) => t.name.en)).toEqual(['Light Blue', 'Lavender', 'Mint', 'Cream']);
-    expect(bubbleThemesFor('light').map((t) => t.name.en)).toEqual(['Default', 'Black', 'Blue', 'Purple', 'Green', 'Pink', 'Amber', 'Teal', 'Graphite', 'Navy', 'Deep Purple', 'Forest', 'Wine']);
+    expect(bubbleThemesFor('dark').slice(-4).map((t) => t.name.en)).toEqual(['Light Blue', 'Lilac', 'Mint', 'Cream']);
+    expect(bubbleThemesFor('light').map((t) => t.name.en)).toEqual(['Default', 'Black', 'Blue', 'Sky', 'Indigo', 'Purple', 'Lavender', 'Pink', 'Rose', 'Coral', 'Peach', 'Amber', 'Lemon', 'Lime', 'Green', 'Emerald', 'Teal', 'Graphite', 'Navy', 'Deep Purple', 'Forest', 'Wine']);
     expect(bubbleThemesFor('dark')[1]!.name.en).toBe('White');
     expect(new Set(BUBBLE_THEMES.map((t) => t.id)).size).toBe(BUBBLE_THEMES.length);
-    expect(codeThemesFor('light')).toHaveLength(22);
+    expect(codeThemesFor('light')).toHaveLength(24);
     expect(codeThemesFor('light').slice(-4).map((t) => t.name.en)).toEqual(['VS Code Dark', 'One Dark', 'Monokai Dark', 'Dracula Dark']);
-    expect(codeThemesFor('dark')).toHaveLength(22);
+    expect(codeThemesFor('dark')).toHaveLength(24);
     expect(codeThemesFor('dark').slice(-4).map((t) => t.name.en)).toEqual(['VS Code Light', 'GitHub Light', 'Solarized Light', 'One Light']);
     expect(new Set(CODE_THEMES.map((t) => t.id)).size).toBe(CODE_THEMES.length);
-    expect(CODE_FONT_PRESETS).toHaveLength(18);
-    expect(FONT_PRESET_CHOICES).toHaveLength(18);
+    expect(CODE_FONT_PRESETS).toHaveLength(20);
+    expect(FONT_PRESET_CHOICES).toHaveLength(20);
     // 反色气泡亮/暗各一枚且置前（亮色=黑底，暗色=浅底）
     expect(bubbleThemesFor('light')[1]!.id).toBe('light-inverse');
     expect(bubbleThemesFor('light')[1]!.tokens.bg).toBe('#111111');
