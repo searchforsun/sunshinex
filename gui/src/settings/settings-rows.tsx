@@ -9,11 +9,13 @@ import { applyZoom, readZoomPref } from '../ui-zoom';
 import type { UiZoom } from '../ui-zoom';
 import { applyFontPreset, DEFAULT_BODY_WEIGHT, DEFAULT_UI_FAMILY, FONT_PRESET_CHOICES, presetVars, readFontPreset } from '../font-preset';
 import type { FontPreset } from '../font-preset';
-import { palettesFor, readPalettePref, setPalettePref } from '../palette';
+import { palettesFor, currentPalette, readPalettePref, setPalettePref } from '../palette';
 import { applyCodeFontSize, applyUiFontSize, CODE_FONT_CHOICES, readCodeFontSize, readUiFontSize, UI_FONT_CHOICES } from '../font-size';
 import { applyUiMode, useUiMode } from '../ui-mode';
 import type { UiMode } from '../ui-mode';
-import { applyDarkBubbles, applyDarkCode, readDarkBubbles, readDarkCode } from '../dark-surfaces';
+import { CODE_FONT_PRESETS, applyCodeFont, codeFontPresetOf, readCodeFont } from '../code-font';
+import { bubbleThemesFor, bubbleThemeOf, readBubbleTheme, setBubbleTheme } from '../bubble-theme';
+import { codeThemesFor, codeThemeOf, readCodeTheme, setCodeTheme } from '../code-theme';
 import { applyUsageStats, readUsageStats } from '../usage-stats';
 import { applyArtifactCards, readArtifactCards } from '../artifact-cards';
 import { applyConciseMode, readConciseMode } from '../concise-mode';
@@ -26,70 +28,50 @@ import type { Palette } from '../palette';
  *  简洁模式/界面模式/开发者模式十二枚行组件+配色剪影+选中勾——GUI 本地偏好行,非 settings 键;
  *  各行读偏好+生效+持久化通路自包含,主表单(SettingsForm)按组开关旗标装配。 */
 
-/** 卡片选中勾(配色/字体预设卡名行最右):与下拉选项勾同一符号与 accent 色(.sx-dd-opt-check),全项目选中态一致 */
-const SELECTED_CHECK = <span className="sx-dd-opt-check sx-card-check" aria-hidden="true">✓</span>;
-
-/** 字体预设行:四预设卡片,每卡内嵌迷你字格样本(正文两行样张+工具/代码行;字族/字重/行高
- *  随预设内联,槽高包络钉死四卡横向严格成行——样式钉值见 app.css 字格样本注释),点击即全局
- *  生效并持久化(theme/ui-zoom 同通路)。GUI 本地偏好,非 settings 键。名单单源在 font-preset.ts
- *  FONT_PRESET_CHOICES(D55② 收敛,加预设只改彼处) */
-
+/** 界面字体行（下拉 + 样张预览）：20 套字体族/排版节奏，常用在前 */
 function FontRow(): JSX.Element {
   const [pref, setPref] = useState<FontPreset>(readFontPreset);
+  useEffect(() => {
+    const sync = (): void => setPref(readFontPreset());
+    window.addEventListener('sunshinex:font-preset', sync);
+    return () => window.removeEventListener('sunshinex:font-preset', sync);
+  }, []);
+  const v = presetVars(pref);
   return (
-    <div className="sx-setting-row sx-font-row" data-setting-key="font">
-      <div className="sx-setting-main">
-        <div className="sx-setting-title">
-          <span className="sx-setting-label">{t('Font preset', '字体预设')}</span>
+    <div className="sx-setting-row sx-theme-preview-row" data-setting-key="font">
+      <div className="sx-theme-head">
+        <div className="sx-setting-main">
+          <div className="sx-setting-title"><span className="sx-setting-label">{t('UI font', '界面字体')}</span></div>
+          <p className="sx-setting-desc">{t('Font family and typography rhythm for interface text.', '界面文字的字族与排版节奏。')}</p>
         </div>
-        <p className="sx-setting-desc">{t('Body / thinking / tool / code typography', '正文/思考/工具/代码的字体排版')}</p>
+        <div className="sx-setting-ctl">
+          <Select
+            ariaLabel="UI font"
+            value={pref}
+            options={FONT_PRESET_CHOICES.map((p) => ({ v: p.v, l: t(p.l.en, p.l.zh) }))}
+            onChange={(id) => {
+              const next = id as FontPreset;
+              setPref(next);
+              applyFontPreset(next);
+            }}
+          />
+        </div>
       </div>
-      <div className="sx-setting-ctl sx-font-ctl">
-        {FONT_PRESET_CHOICES.map((p) => {
-          const v = presetVars(p.v);
-          return (
-            <button
-              key={p.v}
-              type="button"
-              className={`sx-font-preset-card${pref === p.v ? ' active' : ''}`}
-              aria-pressed={pref === p.v}
-              aria-label={t(p.l.en, p.l.zh)}
-              onClick={() => {
-                setPref(p.v);
-                applyFontPreset(p.v);
-              }}
-            >
-              <span className="sx-font-preset-name">
-                {t(p.l.en, p.l.zh)}
-                {pref === p.v && SELECTED_CHECK}
-              </span>
-              <span className="sx-font-pv">
-                <span
-                  className="sx-font-pv-body"
-                  style={{
-                    fontFamily: v['--font-ui'] ?? DEFAULT_UI_FAMILY,
-                    fontWeight: v['--fw-body'] ?? DEFAULT_BODY_WEIGHT,
-                    lineHeight: v['--f-body-lh'] ?? '1.6',
-                  }}
-                >
-                  {t('Body text reads here.', 'Body text reads here.')}
-                  <br />
-                  {t('正文预览。', '正文预览。')}
-                </span>
-              </span>
-              <span
-                className="sx-font-pv-tool"
-                style={{
-                  fontFamily: v['--font-ui'] ?? DEFAULT_UI_FAMILY,
-                  fontWeight: v['--fw-body'] ?? DEFAULT_BODY_WEIGHT,
-                }}
-              >
-                run pnpm test --filter gui
-              </span>
-              <span className="sx-font-pv-code">{'const x = 1;'}</span>
-            </button>
-          );
-        })}
+      <div
+        className="sx-theme-pv sx-theme-pv-font"
+        style={{ fontFamily: v['--font-ui'] ?? DEFAULT_UI_FAMILY, fontWeight: v['--fw-body'] ?? DEFAULT_BODY_WEIGHT, lineHeight: v['--f-body-lh'] ?? '1.7' }}
+      >
+        <div className="sx-theme-pv-font-body">
+          {t('The quick brown fox jumps over the lazy dog.', 'The quick brown fox jumps over the lazy dog.')}
+          <br />
+          {t('Font preview: clear, restrained, readable.', '界面字体预览：清晰、克制、易读。')}
+        </div>
+        <div
+          className="sx-theme-pv-font-tool"
+          style={{ fontFamily: v['--font-ui'] ?? DEFAULT_UI_FAMILY, fontWeight: v['--fw-body'] ?? DEFAULT_BODY_WEIGHT }}
+        >
+          run pnpm test --filter gui
+        </div>
       </div>
     </div>
   );
@@ -134,48 +116,154 @@ function PaletteSilhouette({ p }: { p: Palette }): JSX.Element {
   );
 }
 
-/** 配色主题行:亮/暗各四套,只列当前生效模式那一组(外观切换即换组,
- *  system 跟随系统同经 data-theme 观察);点击即生效,亮暗偏好分记。GUI 本地偏好,非 settings 键 */
+/** 配色主题行：当前亮/暗模式各 20 套，下拉选择 + 剪影预览；切换界面主题自动换组 */
 function PaletteRow(): JSX.Element {
   const [, setTick] = useState(0);
   useEffect(() => watchThemeChange(() => setTick((n) => n + 1)), []);
   const mode = currentTheme();
   const active = readPalettePref(mode);
+  const current = currentPalette();
   return (
-    <div className="sx-setting-row sx-palette-row" data-setting-key="palette">
-      <div className="sx-setting-main">
-        <div className="sx-setting-title">
-          <span className="sx-setting-label">{t('Color theme', '配色主题')}</span>
+    <div className="sx-setting-row sx-theme-preview-row" data-setting-key="palette">
+      <div className="sx-theme-head">
+        <div className="sx-setting-main">
+          <div className="sx-setting-title"><span className="sx-setting-label">{t('Color theme', '配色主题')}</span></div>
+          <p className="sx-setting-desc">
+            {mode === 'light'
+              ? t('Colors for light mode (follows interface theme)', '亮色模式下的界面配色（跟随界面主题自动切换）')
+              : t('Colors for dark mode (follows interface theme)', '暗色模式下的界面配色（跟随界面主题自动切换）')}
+          </p>
         </div>
-        <p className="sx-setting-desc">
-          {mode === 'light'
-            ? t('Colors for light mode', '亮色模式下的界面配色')
-            : t('Colors for dark mode', '暗色模式下的界面配色')}
-        </p>
+        <div className="sx-setting-ctl">
+          <Select
+            ariaLabel="Color theme"
+            value={active}
+            options={palettesFor(mode).map((p) => ({ v: p.id, l: t(p.name.en, p.name.zh) }))}
+            onChange={(id) => {
+              setPalettePref(mode, id);
+              setTick((n) => n + 1);
+            }}
+          />
+        </div>
       </div>
-      <div className="sx-setting-ctl sx-palette-ctl" role="radiogroup" aria-label={t('Color theme', '配色主题')}>
-        {palettesFor(mode).map((p) => {
-          const on = p.id === active;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              className={`sx-palette-card${on ? ' active' : ''}`}
-              onClick={() => {
-                setPalettePref(mode, p.id);
-                setTick((n) => n + 1);
-              }}
-            >
-              <PaletteSilhouette p={p} />
-              <span className="sx-palette-name">
-                {t(p.name.en, p.name.zh)}
-                {on && SELECTED_CHECK}
-              </span>
-            </button>
-          );
-        })}
+      <div className="sx-theme-pv sx-theme-pv-palette">
+        <PaletteSilhouette p={current} />
+      </div>
+    </div>
+  );
+}
+
+/** 代码字体行：20 套等宽字体栈（下拉 + 代码样张预览） */
+function CodeFontRow(): JSX.Element {
+  const [id, setId] = useState<string>(readCodeFont);
+  useEffect(() => {
+    const sync = (): void => setId(readCodeFont());
+    window.addEventListener('sunshinex:font-preset', sync);
+    return () => window.removeEventListener('sunshinex:font-preset', sync);
+  }, []);
+  const preset = codeFontPresetOf(id);
+  return (
+    <div className="sx-setting-row sx-theme-preview-row" data-setting-key="codefont">
+      <div className="sx-theme-head">
+        <div className="sx-setting-main">
+          <div className="sx-setting-title"><span className="sx-setting-label">{t('Code font', '代码字体')}</span></div>
+          <p className="sx-setting-desc">{t('Monospace font family for code blocks, file preview, diff, terminal and editors.', '代码块、文件预览、diff、终端与编辑器使用的等宽字族。')}</p>
+        </div>
+        <div className="sx-setting-ctl">
+          <Select
+            ariaLabel="Code font"
+            value={preset.id}
+            options={CODE_FONT_PRESETS.map((p) => ({ v: p.id, l: t(p.en, p.zh) }))}
+            onChange={(next) => {
+              setId(next);
+              applyCodeFont(next);
+            }}
+          />
+        </div>
+      </div>
+      <div className="sx-theme-pv sx-theme-pv-codefont" style={{ fontFamily: preset.family }}>
+        <div><span className="tok-op">const</span> answer = <span className="tok-num">42</span>;</div>
+        <div><span className="tok-cmd">function</span> greet(name: <span className="tok-str">string</span>) {'{ return `hi ${name}`; }'}</div>
+        <div><span className="tok-cmt">{'// code font preview 0123456789'}</span></div>
+      </div>
+    </div>
+  );
+}
+
+/** 气泡主题行：当前亮/暗模式各 20 套（下拉 + 气泡预览，跟随界面主题自动切换） */
+function BubbleThemeRow(): JSX.Element {
+  const [, setTick] = useState(0);
+  useEffect(() => watchThemeChange(() => setTick((n) => n + 1)), []);
+  const mode = currentTheme();
+  const id = readBubbleTheme(mode);
+  const theme = bubbleThemeOf(mode, id);
+  return (
+    <div className="sx-setting-row sx-theme-preview-row" data-setting-key="bubbletheme">
+      <div className="sx-theme-head">
+        <div className="sx-setting-main">
+          <div className="sx-setting-title"><span className="sx-setting-label">{t('Bubble theme', '气泡主题')}</span></div>
+          <p className="sx-setting-desc">{t('User message bubble style; follows the light/dark interface theme automatically.', '用户消息气泡主题；随界面主题自动切换亮/暗变体。')}</p>
+        </div>
+        <div className="sx-setting-ctl">
+          <Select
+            ariaLabel="Bubble theme"
+            value={id}
+            options={bubbleThemesFor(mode).map((p) => ({ v: p.id, l: t(p.name.en, p.name.zh) }))}
+            onChange={(next) => {
+              setBubbleTheme(mode, next);
+              setTick((n) => n + 1);
+            }}
+          />
+        </div>
+      </div>
+      <div className="sx-theme-pv sx-theme-pv-bubble">
+        <div
+          className="sx-theme-pv-bubble-user"
+          style={{ background: theme.tokens.bg, color: theme.tokens.fg }}
+        >
+          {t('Bubble theme preview: how does this reply look?', '气泡主题预览：这条消息看起来怎么样？')}
+        </div>
+        <div className="sx-theme-pv-bubble-bot">{t('Assistant response stays on the page surface.', '助手回复保持页面背景色。')}</div>
+      </div>
+    </div>
+  );
+}
+
+/** 代码主题行：当前亮/暗模式各 20 套（下拉 + 代码块预览，跟随界面主题自动切换） */
+function CodeThemeRow(): JSX.Element {
+  const [, setTick] = useState(0);
+  useEffect(() => watchThemeChange(() => setTick((n) => n + 1)), []);
+  const mode = currentTheme();
+  const id = readCodeTheme(mode);
+  const theme = codeThemeOf(mode, id);
+  const tks = theme.tokens;
+  return (
+    <div className="sx-setting-row sx-theme-preview-row" data-setting-key="codetheme">
+      <div className="sx-theme-head">
+        <div className="sx-setting-main">
+          <div className="sx-setting-title"><span className="sx-setting-label">{t('Code theme', '代码主题')}</span></div>
+          <p className="sx-setting-desc">{t('Code block, file preview and diff colors; follows the light/dark interface theme automatically.', '代码块、文件预览与 diff 配色；随界面主题自动切换亮/暗变体。')}</p>
+        </div>
+        <div className="sx-setting-ctl">
+          <Select
+            ariaLabel="Code theme"
+            value={id}
+            options={codeThemesFor(mode).map((p) => ({ v: p.id, l: t(p.name.en, p.name.zh) }))}
+            onChange={(next) => {
+              setCodeTheme(mode, next);
+              setTick((n) => n + 1);
+            }}
+          />
+        </div>
+      </div>
+      <div
+        className="sx-theme-pv sx-theme-pv-code"
+        style={{ background: tks.bg, color: tks.fg, borderColor: tks.border }}
+      >
+        <div><span style={{ color: tks.keyword }}>function</span> <span style={{ color: tks.name }}>demo</span><span style={{ color: tks.fg }}>(</span><span style={{ color: tks.variable }}>value</span><span style={{ color: tks.fg }}>) {'{'}</span></div>
+        <div>{'  '}<span style={{ color: tks.keyword }}>return</span> <span style={{ color: tks.string }}>&quot;code theme preview&quot;</span>;</div>
+        <div>{'  '}<span style={{ color: tks.comment }}>{'// comment / number '}</span><span style={{ color: tks.literal }}>42</span></div>
+        <div>{'}'}</div>
       </div>
     </div>
   );
@@ -312,26 +400,6 @@ function DarkSurfaceRow({ label, desc, aria, read, apply }: {
   );
 }
 
-const DarkBubblesRow = (): JSX.Element => (
-  <DarkSurfaceRow
-    label={t('Dark bubbles', '暗色气泡')}
-    desc={t('In light theme, user bubbles use dark-theme colors.', '亮色模式下，用户气泡使用暗色主题的颜色。')}
-    aria="dark bubbles"
-    read={readDarkBubbles}
-    apply={applyDarkBubbles}
-  />
-);
-
-const DarkCodeRow = (): JSX.Element => (
-  <DarkSurfaceRow
-    label={t('Dark code', '暗色代码')}
-    desc={t('In light theme, code blocks, file previews, and tool-row diff previews use dark-theme colors.', '亮色模式下，代码块、文件预览和工具行 diff 预览使用暗色主题的颜色。')}
-    aria="dark code"
-    read={readDarkCode}
-    apply={applyDarkCode}
-  />
-);
-
 /** 用量统计行(「设置页加开关,gui 控制显示步数轮次和 tokens」):
  *  关=上下文弹层只留百分比(首行总量恒显,轮次/步数行隐)、轮尾与运行状态行隐步数+tokens
  *  (时刻保留)、会话悬停卡/tooltip 隐轮次步数;主对话与子智能体面同口径 */
@@ -444,7 +512,7 @@ const UiFontRow = (): JSX.Element => (
   />
 );
 
-const CodeFontRow = (): JSX.Element => (
+const CodeFontSizeRow = (): JSX.Element => (
   <FontSizeRow
     label={t('Code font size', '代码字号')}
     desc={t('Adjust the default size of code blocks, file previews, and diff views.', '调整代码块、文件预览和差异视图的默认字号。')}
@@ -460,9 +528,10 @@ export {
   ChangeCardsRow,
   SessionInfoCardsRow,
   CodeFontRow,
+  CodeFontSizeRow,
+  BubbleThemeRow,
+  CodeThemeRow,
   ConciseModeRow,
-  DarkBubblesRow,
-  DarkCodeRow,
   DeveloperModeRow,
   FontRow,
   FontSizeRow,

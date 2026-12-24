@@ -11,9 +11,9 @@ describe('palette 配色主题', () => {
     document.documentElement.dataset.theme = 'light';
   });
 
-  it('亮暗各四套,id 唯一', () => {
-    expect(palettesFor('light')).toHaveLength(4);
-    expect(palettesFor('dark')).toHaveLength(4);
+  it('亮暗各 20 套,id 唯一', () => {
+    expect(palettesFor('light')).toHaveLength(20);
+    expect(palettesFor('dark')).toHaveLength(20);
     expect(new Set(PALETTES.map((p) => p.id)).size).toBe(PALETTES.length);
   });
 

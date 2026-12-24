@@ -41,8 +41,20 @@ const SPECIAL_ROWS: Record<string, { label: BiText; desc: BiText }> = {
     desc: { en: 'Colors of the interface', zh: '界面配色' },
   },
   font: {
-    label: { en: 'Font preset', zh: '字体预设' },
-    desc: { en: 'Body / thinking / tool / code typography', zh: '正文/思考/工具/代码的字体排版' },
+    label: { en: 'UI font', zh: '界面字体' },
+    desc: { en: 'Font family and typography rhythm for interface text', zh: '界面文字的字族与排版节奏' },
+  },
+  codefont: {
+    label: { en: 'Code font', zh: '代码字体' },
+    desc: { en: 'Monospace font family for code blocks, previews and terminal', zh: '代码块、预览与终端的等宽字族' },
+  },
+  bubbletheme: {
+    label: { en: 'Bubble theme', zh: '气泡主题' },
+    desc: { en: 'User message bubble style (follows light/dark interface theme)', zh: '用户消息气泡主题（跟随界面主题自动切换）' },
+  },
+  codetheme: {
+    label: { en: 'Code theme', zh: '代码主题' },
+    desc: { en: 'Code block and diff colors (follows light/dark interface theme)', zh: '代码块与 diff 配色（跟随界面主题自动切换）' },
   },
 };
 
@@ -80,6 +92,9 @@ function buildIndex(): SettingsSearchItem[] {
         [group.zoomRow, 'zoom'],
         [group.paletteRow, 'palette'],
         [group.fontRow, 'font'],
+        [group.codeFontRow, 'codefont'],
+        [group.bubbleThemeRow, 'bubbletheme'],
+        [group.codeThemeRow, 'codetheme'],
       ] as const) {
         if (flag !== true) continue;
         const s = SPECIAL_ROWS[key]!;

@@ -1,103 +1,123 @@
 /**
- * 配色主题(「亮色四套 + 暗色四套,配色设置统一」):外观亮/暗之下的二级
- * 选择——亮色、暗色各记一份偏好(localStorage['sunshinex.palette-light'|'sunshinex.palette-dark']),
- * 生效配色 = 当前 data-theme 所对应那一份。
- *
- * 单源:本表是全部界面配色的唯一取值面——根节点 CSS 令牌(内联覆写 app.css 双主题块的基础色,
- * 派生令牌 --fg-secondary/--border 等经 color-mix(var(--fg)) 随之自动)、设置页剪影、Monaco/
- * xterm/Mermaid(画布面读不了 CSS 变量)共读此处。default 两套与 app.css :root/[data-theme=light]
- * 同值,切回 default 清空内联=样式表接管零漂移。
- *
- * 切换信号:applyPalette 落 html[data-palette](生效配色 id),watchThemeChange 同时观察
- * data-theme/data-palette,画布面无需另订阅。
+ * 配色主题（「亮/暗各 20 套，跟随界面主题自动切换」）：每套主题成对定义亮色/暗色令牌；
+ * 选中 id 分别按当前亮/暗模式记忆（paletteLight/paletteDark），界面主题切换即自动使用对应变体。
+ * 单源：本表是界面配色的唯一取值面；根节点 CSS 令牌与 Monaco/xterm/Mermaid 同源。
  */
-
 import { notifyUiPref } from './ui-pref-sync';
 
-type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'light' | 'dark';
 
-interface PaletteTokens {
-  /** 主面(对话区) */
+export interface PaletteTokens {
   readonly surface: string;
-  /** 底层(侧栏/页面底) */
   readonly surfaceUnder: string;
-  /** 浮起面(卡片/输入框/弹层) */
   readonly surfaceElevated: string;
   readonly surfaceSoft: string;
-  /** 代码井/终端底 */
   readonly surfaceCode: string;
-  /** Monaco/Mermaid 画布底 */
   readonly editor: string;
   readonly fg: string;
-  /** 实心按钮(底=fg)上的字色 */
   readonly fgOnSolid: string;
-  /** 链接/焦点/信息色 */
   readonly accent: string;
 }
 
 export interface Palette {
   readonly id: string;
+  /** 成对主题 slug（亮/暗共享，同 slug 一对） */
+  readonly family: string;
   readonly mode: ThemeMode;
   readonly name: { readonly en: string; readonly zh: string };
   readonly tokens: PaletteTokens;
 }
 
-export const PALETTES: readonly Palette[] = [
-  {
-    id: 'light-default',
-    mode: 'light',
-    name: { en: 'Default', zh: '默认' },
-    tokens: { surface: '#fdfdfd', surfaceUnder: '#f9f9f9', surfaceElevated: '#ffffff', surfaceSoft: '#f2f2f2', surfaceCode: '#fcfcfc', editor: '#fcfcfc', fg: '#1a1c1f', fgOnSolid: '#ffffff', accent: '#339cff' }, /* surface/under/code 同步纯白页与 Codex gray-50/gray-25:xterm 画布/取值侧读不了 CSS 变量,令牌面与 app.css 同进退;surfaceSoft 由 #ececec 提亮一档 */
-  },
-  {
-    id: 'light-mist',
-    mode: 'light',
-    name: { en: 'Mist', zh: '雾蓝' },
-    tokens: { surface: '#f3f5f9', surfaceUnder: '#e9edf3', surfaceElevated: '#ffffff', surfaceSoft: '#edf1f7', surfaceCode: '#e8ecf2', editor: '#f9fafc', fg: '#172033', fgOnSolid: '#ffffff', accent: '#2b6be0' },
-  },
-  {
-    id: 'light-sage',
-    mode: 'light',
-    name: { en: 'Sage', zh: '鼠尾草' },
-    tokens: { surface: '#f2f5f0', surfaceUnder: '#e7ece4', surfaceElevated: '#fbfcfa', surfaceSoft: '#edf1ea', surfaceCode: '#e6ebe2', editor: '#f8faf6', fg: '#1d261f', fgOnSolid: '#ffffff', accent: '#3d8058' },
-  },
-  {
-    id: 'light-solarized',
-    mode: 'light',
-    name: { en: 'Solarized', zh: '日晒' },
-    tokens: { surface: '#f8f1dd', surfaceUnder: '#eee8d5', surfaceElevated: '#fdf6e3', surfaceSoft: '#f3eddf', surfaceCode: '#eee8d5', editor: '#fdf6e3', fg: '#073642', fgOnSolid: '#fdf6e3', accent: '#268bd2' },
-  },
-  {
-    id: 'dark-default',
-    mode: 'dark',
-    name: { en: 'Default', zh: '默认' },
-    tokens: { surface: '#181818', surfaceUnder: '#131313', surfaceElevated: '#212121', surfaceSoft: '#303030', surfaceCode: '#101010', editor: '#101010', fg: '#dfdfdf', fgOnSolid: '#0d0d0d', accent: '#339cff' },
-  },
-  {
-    id: 'dark-nord',
-    mode: 'dark',
-    name: { en: 'Nord', zh: '北境' },
-    tokens: { surface: '#181d27', surfaceUnder: '#12161e', surfaceElevated: '#212836', surfaceSoft: '#2d3644', surfaceCode: '#10141b', editor: '#10141b', fg: '#dfe6f1', fgOnSolid: '#181d27', accent: '#88c0d0' },
-  },
-  {
-    id: 'dark-mocha',
-    mode: 'dark',
-    name: { en: 'Mocha', zh: '摩卡' },
-    tokens: { surface: '#181826', surfaceUnder: '#12121e', surfaceElevated: '#232336', surfaceSoft: '#2e2e44', surfaceCode: '#11111b', editor: '#11111b', fg: '#cdd6f4', fgOnSolid: '#181826', accent: '#cba6f7' },
-  },
-  {
-    id: 'dark-gruvbox',
-    mode: 'dark',
-    name: { en: 'Gruvbox', zh: '暖棕' },
-    tokens: { surface: '#201e1b', surfaceUnder: '#191714', surfaceElevated: '#2a2724', surfaceSoft: '#36322e', surfaceCode: '#14120f', editor: '#14120f', fg: '#e4dcc0', fgOnSolid: '#201e1b', accent: '#fabd2f' },
-  },
+export interface PaletteTheme {
+  readonly family: string;
+  readonly name: { readonly en: string; readonly zh: string };
+  readonly light: PaletteTokens;
+  readonly dark: PaletteTokens;
+}
+
+function tokens(mode: ThemeMode, surface: string, under: string, elevated: string, soft: string, code: string, fg: string, accent: string): PaletteTokens {
+  return { surface, surfaceUnder: under, surfaceElevated: elevated, surfaceSoft: soft, surfaceCode: code, editor: code, fg, fgOnSolid: mode === 'light' ? '#ffffff' : '#0d0d0d', accent };
+}
+
+const SPECS: ReadonlyArray<{ family: string; en: string; zh: string; light: readonly [string, string, string, string, string, string, string]; dark: readonly [string, string, string, string, string, string, string] }> = [
+  { family: 'default', en: 'Default', zh: '默认',
+    light: ['#fdfdfd', '#f9f9f9', '#ffffff', '#f2f2f2', '#fcfcfc', '#1a1c1f', '#339cff'],
+    dark: ['#181818', '#131313', '#212121', '#303030', '#101010', '#dfdfdf', '#339cff'] },
+  { family: 'vscode', en: 'VS Code', zh: 'VS Code',
+    light: ['#ffffff', '#f3f3f3', '#ffffff', '#ececec', '#f5f5f5', '#1f1f1f', '#007acc'],
+    dark: ['#1e1e1e', '#181818', '#252526', '#2d2d30', '#1b1b1b', '#d4d4d4', '#007acc'] },
+  { family: 'github', en: 'GitHub', zh: 'GitHub',
+    light: ['#ffffff', '#f6f8fa', '#ffffff', '#eaeef2', '#f6f8fa', '#1f2328', '#0969da'],
+    dark: ['#0d1117', '#010409', '#161b22', '#21262d', '#0d1117', '#e6edf3', '#58a6ff'] },
+  { family: 'one', en: 'One', zh: 'One',
+    light: ['#fafafa', '#f0f0f0', '#ffffff', '#e5e5e6', '#f5f5f5', '#383a42', '#4078f2'],
+    dark: ['#282c34', '#21252b', '#2c313a', '#3a3f4b', '#1f232a', '#abb2bf', '#61afef'] },
+  { family: 'solarized', en: 'Solarized', zh: '日晒',
+    light: ['#f8f1dd', '#eee8d5', '#fdf6e3', '#f3eddf', '#eee8d5', '#073642', '#268bd2'],
+    dark: ['#002b36', '#00212b', '#073642', '#28525d', '#001f27', '#93a1a1', '#268bd2'] },
+  { family: 'nord', en: 'Nord', zh: '北境',
+    light: ['#eef1f6', '#e5e9f0', '#f7f9fc', '#d8dee9', '#e9edf3', '#2e3440', '#5e81ac'],
+    dark: ['#181d27', '#12161e', '#212836', '#2d3644', '#10141b', '#dfe6f1', '#88c0d0'] },
+  { family: 'gruvbox', en: 'Gruvbox', zh: '暖棕',
+    light: ['#fbf1c7', '#f2e5bc', '#fbf1c7', '#ebdbb2', '#f2e5bc', '#3c3836', '#b57614'],
+    dark: ['#201e1b', '#191714', '#2a2724', '#36322e', '#14120f', '#e4dcc0', '#fabd2f'] },
+  { family: 'monokai', en: 'Monokai', zh: 'Monokai',
+    light: ['#f8f8f2', '#f0f0ea', '#ffffff', '#e8e8e2', '#f5f5ef', '#272822', '#f92672'],
+    dark: ['#272822', '#1e1f1c', '#2f302a', '#3e3d32', '#1f201d', '#f8f8f2', '#f92672'] },
+  { family: 'dracula', en: 'Dracula', zh: 'Dracula',
+    light: ['#f7f7fb', '#ececf5', '#ffffff', '#e3e3ee', '#f2f2f8', '#282a36', '#bd93f9'],
+    dark: ['#282a36', '#1e1f29', '#343746', '#44475a', '#20222c', '#f8f8f2', '#bd93f9'] },
+  { family: 'catppuccin', en: 'Catppuccin', zh: 'Catppuccin',
+    light: ['#eff1f5', '#e6e9ef', '#ffffff', '#dce0e8', '#e9ecf2', '#4c4f69', '#1e66f5'],
+    dark: ['#1e1e2e', '#181825', '#313244', '#45475a', '#181825', '#cdd6f4', '#cba6f7'] },
+  { family: 'tokyo-night', en: 'Tokyo Night', zh: '东京夜色',
+    light: ['#f2f5ff', '#e9edf9', '#ffffff', '#dfe5f5', '#eef1fa', '#1a1b26', '#3457d5'],
+    dark: ['#1a1b26', '#16161e', '#24283b', '#2f3549', '#16161e', '#c0caf5', '#7aa2f7'] },
+  { family: 'rose-pine', en: 'Rosé Pine', zh: '玫瑰松',
+    light: ['#fffaf3', '#faf4ed', '#fffaf3', '#f2e9e1', '#faf4ed', '#575279', '#907aa9'],
+    dark: ['#191724', '#1f1d2e', '#26233a', '#403d52', '#1f1d2e', '#e0def4', '#c4a7e7'] },
+  { family: 'ayu', en: 'Ayu', zh: 'Ayu',
+    light: ['#fcfcfc', '#f3f4f5', '#ffffff', '#e8eaed', '#f7f8fa', '#5c6166', '#ff9940'],
+    dark: ['#0f1419', '#0b0f14', '#131920', '#1f2933', '#0b0f14', '#e6e1cf', '#ff9940'] },
+  { family: 'material', en: 'Material', zh: 'Material',
+    light: ['#fafafa', '#f0f0f0', '#ffffff', '#e7e7e7', '#f5f5f5', '#212121', '#2196f3'],
+    dark: ['#263238', '#1e272c', '#2e3b42', '#37474f', '#1c2429', '#eeffff', '#82aaff'] },
+  { family: 'everforest', en: 'Everforest', zh: '森野',
+    light: ['#fdf6e3', '#f4f0d9', '#fffbef', '#eae4cc', '#f7f2e0', '#5c6a72', '#8da101'],
+    dark: ['#2d353b', '#232a2e', '#343f44', '#3d484d', '#232a2e', '#d3c6aa', '#a7c080'] },
+  { family: 'kanagawa', en: 'Kanagawa', zh: '神奈川',
+    light: ['#f2f0ee', '#e8e5e1', '#fbfaf8', '#ddd8d2', '#eeece8', '#54546d', '#7e9cd8'],
+    dark: ['#1f1f28', '#16161d', '#2a2a37', '#363646', '#16161d', '#dcd7ba', '#7e9cd8'] },
+  { family: 'mist', en: 'Mist', zh: '雾蓝',
+    light: ['#f3f5f9', '#e9edf3', '#ffffff', '#edf1f7', '#e8ecf2', '#172033', '#2b6be0'],
+    dark: ['#1a1f2b', '#141923', '#242c3b', '#303a4d', '#121722', '#dce4f2', '#6f9df5'] },
+  { family: 'sage', en: 'Sage', zh: '鼠尾草',
+    light: ['#f2f5f0', '#e7ece4', '#fbfcfa', '#edf1ea', '#e6ebe2', '#1d261f', '#3d8058'],
+    dark: ['#1a201c', '#141a16', '#242d27', '#303d35', '#111713', '#dce8df', '#78b890'] },
+  { family: 'mocha', en: 'Mocha', zh: '摩卡',
+    light: ['#f4f1ec', '#e9e3d9', '#fffdf9', '#eee8de', '#f0ebe2', '#2b2620', '#b07a3c'],
+    dark: ['#181826', '#12121e', '#232336', '#2e2e44', '#11111b', '#cdd6f4', '#cba6f7'] },
+  { family: 'high-contrast', en: 'High contrast', zh: '高对比',
+    light: ['#ffffff', '#f2f2f2', '#ffffff', '#e6e6e6', '#f5f5f5', '#000000', '#005fcc'],
+    dark: ['#000000', '#0a0a0a', '#141414', '#262626', '#050505', '#ffffff', '#66b3ff'] },
 ];
 
-const DEFAULT_ID: Record<ThemeMode, string> = { light: 'light-default', dark: 'dark-default' };
+export const PALETTE_THEMES: readonly PaletteTheme[] = SPECS.map((s) => ({
+  family: s.family,
+  name: { en: s.en, zh: s.zh },
+  light: tokens('light', ...s.light),
+  dark: tokens('dark', ...s.dark),
+}));
+
+export const PALETTES: readonly Palette[] = PALETTE_THEMES.flatMap((t) => [
+  { id: `light-${t.family}`, family: t.family, mode: 'light' as const, name: t.name, tokens: t.light },
+  { id: `dark-${t.family}`, family: t.family, mode: 'dark' as const, name: t.name, tokens: t.dark },
+]);
+
+const DEFAULT_FAMILY: Record<ThemeMode, string> = { light: 'default', dark: 'default' };
 const KEYS: Record<ThemeMode, string> = { light: 'sunshinex.palette-light', dark: 'sunshinex.palette-dark' };
 const SYNC_KEYS = { light: 'paletteLight', dark: 'paletteDark' } as const;
 
-/** 令牌 → CSS 变量名(app.css 双主题块的基础色;派生令牌不列,经 color-mix 自动跟随) */
 const CSS_VARS: ReadonlyArray<[keyof PaletteTokens, string]> = [
   ['surface', '--surface'],
   ['surfaceUnder', '--surface-under'],
@@ -113,16 +133,15 @@ export function palettesFor(mode: ThemeMode): readonly Palette[] {
   return PALETTES.filter((p) => p.mode === mode);
 }
 
-function byId(mode: ThemeMode, id: string | null): Palette {
-  return PALETTES.find((p) => p.mode === mode && p.id === id) ?? PALETTES.find((p) => p.id === DEFAULT_ID[mode])!;
+function byId(mode: ThemeMode, id: string): Palette {
+  return PALETTES.find((p) => p.mode === mode && p.id === id) ?? PALETTES.find((p) => p.id === `${mode}-${DEFAULT_FAMILY[mode]}`)!;
 }
 
-/** 该模式下的偏好配色 id(非法/缺失回落 default) */
 export function readPalettePref(mode: ThemeMode): string {
   try {
-    return byId(mode, localStorage.getItem(KEYS[mode])).id;
+    return byId(mode, localStorage.getItem(KEYS[mode]) ?? '').id;
   } catch {
-    return DEFAULT_ID[mode];
+    return `${mode}-${DEFAULT_FAMILY[mode]}`;
   }
 }
 
@@ -130,26 +149,19 @@ function modeNow(): ThemeMode {
   return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 }
 
-/** 当前生效配色(data-theme 对应模式的偏好) */
 export function currentPalette(): Palette {
-  const mode = modeNow();
-  return byId(mode, readPalettePref(mode));
+  return byId(modeNow(), readPalettePref(modeNow()));
 }
 
-/** Monaco 生效配色(「暗色代码」面):亮色主题 + data-code-dark 在座 → 用暗色偏好配色
- *  (画布读不了 CSS 变量面;CSS 变量面由 app.css data-code-dark 覆写块承担)。dark-surfaces 只
- *  读 dataset 不回 import 本模块,无环 */
 export function effectivePalette(): Palette {
-  return document.documentElement.dataset.codeDark === '1' && modeNow() === 'light'
-    ? byId('dark', readPalettePref('dark'))
-    : currentPalette();
+  return currentPalette();
 }
 
-/** 按当前 data-theme 落生效配色(applyTheme 每次切换模式后调用;default 清空内联回落样式表) */
 export function syncPalette(): void {
   const p = currentPalette();
   const root = document.documentElement;
-  const isDefault = p.id === DEFAULT_ID[p.mode];
+  const defaultId = `${p.mode}-${DEFAULT_FAMILY[p.mode]}`;
+  const isDefault = p.id === defaultId;
   for (const [k, name] of CSS_VARS) {
     if (isDefault) root.style.removeProperty(name);
     else root.style.setProperty(name, p.tokens[k]);
@@ -164,22 +176,26 @@ export function syncPalette(): void {
   }
 }
 
-/** 设置某模式的配色偏好;该模式正生效时即刻落根 */
 export function setPalettePref(mode: ThemeMode, id: string): void {
   const p = byId(mode, id);
   notifyUiPref(SYNC_KEYS[mode], p.id);
   try {
     localStorage.setItem(KEYS[mode], p.id);
   } catch {
-    /* 隐私模式等持久化失败:仅内存态生效,不阻断 */
+    /* 隐私模式等持久化失败：仅内存态生效，不阻断 */
   }
   syncPalette();
 }
 
-/** 色值混合(画布面派生色:mix(a, b, t) = a×t + b×(1−t),#rrggbb) */
+/** 色值混合（画布面派生色：mix(a, b, t) = a×t + b×(1−t)，#rrggbb） */
 export function mixHex(a: string, b: string, t: number): string {
   const pa = parseInt(a.slice(1), 16);
   const pb = parseInt(b.slice(1), 16);
   const ch = (shift: number): number => Math.round(((pa >> shift) & 255) * t + ((pb >> shift) & 255) * (1 - t));
   return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** 某模式下的指定配色（供语义主题/预览读取） */
+export function paletteTokenOf(mode: ThemeMode, id: string): PaletteTokens {
+  return byId(mode, id).tokens;
 }

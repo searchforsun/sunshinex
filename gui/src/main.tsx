@@ -9,7 +9,9 @@ import { syncPalette } from './palette';
 import { installSuperellipseAA } from './superellipse-aa';
 import { applyCodeFontSize, applyUiFontSize, readCodeFontSize, readUiFontSize } from './font-size';
 import { applyUiMode, readUiMode } from './ui-mode';
-import { applyDarkBubbles, applyDarkCode, readDarkBubbles, readDarkCode } from './dark-surfaces';
+import { applyCodeFont, readCodeFont } from './code-font';
+import { applyBubbleTheme } from './bubble-theme';
+import { applyCodeTheme } from './code-theme';
 import { applyUsageStats, readUsageStats } from './usage-stats';
 import { applyArtifactCards, readArtifactCards } from './artifact-cards';
 import { applyConciseMode, readConciseMode } from './concise-mode';
@@ -20,6 +22,7 @@ import './app.css';
 import './tool-io.css'; // 工具展开体 I/O 井统一单点(免触 app.css 用户在途编辑面)
 import './expose-gate.css'; // 远程连接门面微调(同上:单独成文件,不触 app.css 在途编辑面)
 import './modal-motion.css'; // 全局弹窗淡入/退场过渡(单点)
+import './theme-presets.css'; // 配色/字体/代码/气泡预设（下拉 + 预览）
 import 'katex/dist/katex.min.css'; // 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
 
 /**
@@ -36,8 +39,9 @@ applyUiFontSize(readUiFontSize());
 applyCodeFontSize(readCodeFontSize());
 applyUiMode(readUiMode());
 initGuiLanguage(); // 启动语言先于挂载(localStorage 缓存→浏览器语言;真源=daemon settings,装配后覆写,见 i18n.ts)
-applyDarkBubbles(readDarkBubbles());
-applyDarkCode(readDarkCode());
+applyCodeFont(readCodeFont());
+applyBubbleTheme();
+applyCodeTheme();
 applyUsageStats(readUsageStats());
 applyArtifactCards(readArtifactCards());
 applyConciseMode(readConciseMode()); // 用量统计显隐(默认开;关=圆环弹层留百分比/轮尾与运行行隐步数 tokens/会话卡隐轮次步数)

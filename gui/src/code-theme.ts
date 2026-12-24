@@ -1,0 +1,155 @@
+/**
+ * 代码主题（亮/暗各 20 套，跟随界面主题自动切换）：代码块、文件预览、diff、行内代码等代码面底色与
+ * 语法高亮令牌；选中项按模式分别持久化（codeThemeLight/codeThemeDark），界面主题切换即自动换用变体。
+ */
+import { notifyUiPref } from './ui-pref-sync';
+import { mixHex, PALETTE_THEMES, type PaletteTokens, type ThemeMode } from './palette';
+
+export interface CodeTokens {
+  readonly bg: string;
+  readonly surface: string;
+  readonly fg: string;
+  readonly muted: string;
+  readonly border: string;
+  readonly comment: string;
+  readonly keyword: string;
+  readonly literal: string;
+  readonly string: string;
+  readonly variable: string;
+  readonly attr: string;
+  readonly name: string;
+}
+
+export interface CodeTheme {
+  readonly id: string;
+  readonly mode: ThemeMode;
+  readonly name: { readonly en: string; readonly zh: string };
+  readonly tokens: CodeTokens;
+}
+
+function syntaxOf(mode: ThemeMode, p: PaletteTokens): Pick<CodeTokens, 'comment' | 'keyword' | 'literal' | 'string' | 'variable' | 'attr' | 'name'> {
+  if (mode === 'light') {
+    return {
+      comment: mixHex(p.fg, p.surfaceCode, 0.52),
+      keyword: p.accent,
+      literal: mixHex(p.accent, '#ac4f23', 0.55),
+      string: mixHex(p.accent, '#3a843f', 0.6),
+      variable: mixHex(p.accent, '#643cae', 0.55),
+      attr: mixHex(p.accent, '#b8802b', 0.55),
+      name: mixHex(p.accent, '#1f4e94', 0.5),
+    };
+  }
+  return {
+    comment: mixHex(p.fg, p.surfaceCode, 0.52),
+    keyword: p.accent,
+    literal: mixHex(p.accent, '#f1a275', 0.55),
+    string: mixHex(p.accent, '#83d197', 0.6),
+    variable: mixHex(p.accent, '#b897f4', 0.55),
+    attr: mixHex(p.accent, '#f9dc78', 0.55),
+    name: mixHex(p.accent, '#63a8f8', 0.5),
+  };
+}
+
+const DEFAULT_SYNTAX_LIGHT = {
+  comment: '#4f4f4f',
+  keyword: '#ab4f7a',
+  literal: '#ac4f23',
+  string: '#3a843f',
+  variable: '#643cae',
+  attr: '#b8802b',
+  name: '#1f4e94',
+} as const;
+const DEFAULT_SYNTAX_DARK = {
+  comment: '#b9b9b9',
+  keyword: '#f8a6c8',
+  literal: '#f1a275',
+  string: '#83d197',
+  variable: '#b897f4',
+  attr: '#f9dc78',
+  name: '#63a8f8',
+} as const;
+
+export const CODE_THEMES: readonly CodeTheme[] = PALETTE_THEMES.flatMap((t) => {
+  const make = (mode: ThemeMode, p: PaletteTokens): CodeTheme => {
+    const isDefault = t.family === 'default';
+    const bg = isDefault ? (mode === 'light' ? '#f9f9f9' : '#101010') : p.surfaceCode;
+    const surface = isDefault ? (mode === 'light' ? '#ffffff' : '#181818') : p.surface;
+    const fg = p.fg;
+    const syn = isDefault ? (mode === 'light' ? DEFAULT_SYNTAX_LIGHT : DEFAULT_SYNTAX_DARK) : syntaxOf(mode, p);
+    return {
+      id: `${mode}-${t.family}`,
+      mode,
+      name: t.name,
+      tokens: {
+        bg,
+        surface,
+        fg,
+        muted: mixHex(fg, bg, 0.62),
+        border: mixHex(fg, bg, 0.12),
+        ...syn,
+      },
+    };
+  };
+  return [make('light', t.light), make('dark', t.dark)];
+});
+
+const KEYS: Record<ThemeMode, string> = { light: 'sunshinex.code-theme-light', dark: 'sunshinex.code-theme-dark' };
+const SYNC_KEYS: Record<ThemeMode, 'codeThemeLight' | 'codeThemeDark'> = { light: 'codeThemeLight', dark: 'codeThemeDark' };
+
+export function codeThemesFor(mode: ThemeMode): readonly CodeTheme[] {
+  return CODE_THEMES.filter((t) => t.mode === mode);
+}
+
+function modeNow(): ThemeMode {
+  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+}
+
+export function codeThemeOf(mode: ThemeMode, id: string): CodeTheme {
+  return CODE_THEMES.find((t) => t.mode === mode && t.id === id) ?? CODE_THEMES.find((t) => t.id === `${mode}-default`)!;
+}
+
+export function readCodeTheme(mode: ThemeMode): string {
+  try {
+    return codeThemeOf(mode, localStorage.getItem(KEYS[mode]) ?? '').id;
+  } catch {
+    return `${mode}-default`;
+  }
+}
+
+export function currentCodeTheme(): CodeTheme {
+  const mode = modeNow();
+  return codeThemeOf(mode, readCodeTheme(mode));
+}
+
+export function applyCodeTheme(): void {
+  const theme = currentCodeTheme();
+  const t = theme.tokens;
+  const root = document.documentElement;
+  root.dataset.codeTheme = theme.id;
+  const vars: Record<string, string> = {
+    '--sx-code-bg': t.bg,
+    '--sx-code-surface': t.surface,
+    '--sx-code-fg': t.fg,
+    '--sx-code-muted': t.muted,
+    '--sx-code-border': t.border,
+    '--syntax-comment': t.comment,
+    '--syntax-keyword': t.keyword,
+    '--syntax-literal': t.literal,
+    '--syntax-string': t.string,
+    '--syntax-variable': t.variable,
+    '--syntax-attr': t.attr,
+    '--syntax-name': t.name,
+  };
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+}
+
+export function setCodeTheme(mode: ThemeMode, id: string): void {
+  const theme = codeThemeOf(mode, id);
+  notifyUiPref(SYNC_KEYS[mode], theme.id);
+  try {
+    localStorage.setItem(KEYS[mode], theme.id);
+  } catch {
+    /* 隐私模式写失败静默 */
+  }
+  applyCodeTheme();
+}

@@ -1,0 +1,92 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { applyTheme } from './theme';
+import { applyBubbleTheme, bubbleThemeOf, bubbleThemesFor, BUBBLE_THEMES, readBubbleTheme, setBubbleTheme } from './bubble-theme';
+import { applyCodeTheme, codeThemeOf, codeThemesFor, CODE_THEMES, currentCodeTheme, readCodeTheme, setCodeTheme } from './code-theme';
+import { applyCodeFont, CODE_FONT_PRESETS, codeFontPresetOf, readCodeFont } from './code-font';
+import { FONT_PRESET_CHOICES, readFontPreset, applyFontPreset } from './font-preset';
+
+/**
+ * 亮/暗各 20 套的颜色性主题（配色/气泡/代码）+ 独立代码字体/界面字体预设：
+ * 模式切换自动切变体，亮暗偏好分记，持久化键与根数据集单一。
+ */
+describe('主题预设（气球/代码/字体）', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute('style');
+    delete document.documentElement.dataset.bubbleTheme;
+    delete document.documentElement.dataset.codeTheme;
+    applyTheme('light');
+  });
+
+  it('配色/气泡/代码主题亮暗各 20 套且 id 唯一', () => {
+    expect(bubbleThemesFor('light')).toHaveLength(20);
+    expect(bubbleThemesFor('dark')).toHaveLength(20);
+    expect(new Set(BUBBLE_THEMES.map((t) => t.id)).size).toBe(BUBBLE_THEMES.length);
+    expect(codeThemesFor('light')).toHaveLength(20);
+    expect(codeThemesFor('dark')).toHaveLength(20);
+    expect(new Set(CODE_THEMES.map((t) => t.id)).size).toBe(CODE_THEMES.length);
+    expect(CODE_FONT_PRESETS).toHaveLength(20);
+    expect(FONT_PRESET_CHOICES).toHaveLength(20);
+  });
+
+  it('气泡主题按模式分记；切暗色自动用暗色变体并保留亮色选择', () => {
+    setBubbleTheme('light', 'light-nord');
+    expect(readBubbleTheme('light')).toBe('light-nord');
+    expect(document.documentElement.dataset.bubbleTheme).toBe('light-nord');
+    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('light', 'light-nord').tokens.bg);
+
+    applyTheme('dark');
+    expect(document.documentElement.dataset.bubbleTheme).toBe('dark-default');
+    setBubbleTheme('dark', 'dark-gruvbox');
+    expect(readBubbleTheme('dark')).toBe('dark-gruvbox');
+    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('dark', 'dark-gruvbox').tokens.bg);
+
+    applyTheme('light');
+    expect(document.documentElement.dataset.bubbleTheme).toBe('light-nord');
+    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('light', 'light-nord').tokens.bg);
+  });
+
+  it('代码主题按模式分记；切暗色自动用暗色变体并保留亮色选择', () => {
+    setCodeTheme('light', 'light-dracula');
+    expect(currentCodeTheme().id).toBe('light-dracula');
+    expect(document.documentElement.dataset.codeTheme).toBe('light-dracula');
+    expect(document.documentElement.style.getPropertyValue('--sx-code-bg')).toBe(codeThemeOf('light', 'light-dracula').tokens.bg);
+
+    applyTheme('dark');
+    expect(document.documentElement.dataset.codeTheme).toBe('dark-default');
+    setCodeTheme('dark', 'dark-tokyo-night');
+    expect(readCodeTheme('dark')).toBe('dark-tokyo-night');
+    expect(document.documentElement.style.getPropertyValue('--syntax-keyword')).toBe(codeThemeOf('dark', 'dark-tokyo-night').tokens.keyword);
+
+    applyTheme('light');
+    expect(document.documentElement.dataset.codeTheme).toBe('light-dracula');
+    expect(document.documentElement.style.getPropertyValue('--sx-code-bg')).toBe(codeThemeOf('light', 'light-dracula').tokens.bg);
+  });
+
+  it('非法持久化值回退默认；apply 函数幂等', () => {
+    localStorage.setItem('sunshinex.bubble-theme-light', 'nope');
+    localStorage.setItem('sunshinex.code-theme-light', 'light-unknown');
+    localStorage.setItem('sunshinex.code-font', 'nope');
+    localStorage.setItem('sunshinex.font-preset', 'nope');
+    expect(readBubbleTheme('light')).toBe('light-default');
+    expect(readCodeTheme('light')).toBe('light-default');
+    expect(readCodeFont()).toBe('geist-mono');
+    expect(readFontPreset()).toBe('default');
+    applyBubbleTheme();
+    applyCodeTheme();
+    expect(document.documentElement.dataset.bubbleTheme).toBe('light-default');
+    expect(document.documentElement.dataset.codeTheme).toBe('light-default');
+  });
+
+  it('代码字体独立于界面字体：各自改自己的 CSS 变量', () => {
+    applyCodeFont('fira-code');
+    expect(readCodeFont()).toBe('fira-code');
+    expect(document.documentElement.style.getPropertyValue('--font-mono')).toContain('Fira Code');
+    expect(document.documentElement.style.getPropertyValue('--font-ui')).toBe('');
+
+    applyFontPreset('serif');
+    expect(document.documentElement.style.getPropertyValue('--font-ui')).toContain('Georgia');
+    expect(document.documentElement.style.getPropertyValue('--font-mono')).toContain('Fira Code');
+    expect(codeFontPresetOf('fira-code').family).toBe(CODE_FONT_PRESETS.find((p) => p.id === 'fira-code')!.family);
+  });
+});

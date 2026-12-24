@@ -3,6 +3,9 @@ import type { Connection } from './connection';
 import { parseLanguage, setGuiLanguage } from './i18n';
 import { applyFontPreset, type FontPreset } from './font-preset';
 import { applyTheme, type ThemePref } from './theme';
+import { applyCodeFont } from './code-font';
+import { applyBubbleTheme } from './bubble-theme';
+import { applyCodeTheme } from './code-theme';
 import { syncPalette } from './palette';
 import { applyCodeFontSize, applyUiFontSize, CODE_FONT_CHOICES, UI_FONT_CHOICES } from './font-size';
 import { applyUiMode } from './ui-mode';
@@ -62,6 +65,11 @@ export function useAppearanceSync(connInstance: Connection | null, authTick = 0)
       },
       developerMode: (v) => applyDeveloperMode(v === '1'),
       shortcuts: applyShortcutOverridesRemote, // 快捷键注册表:公共档权威整表回灌
+      codeFont: (v) => applyCodeFont(v),
+      bubbleThemeLight: applyBubbleTheme,
+      bubbleThemeDark: applyBubbleTheme,
+      codeThemeLight: applyCodeTheme,
+      codeThemeDark: applyCodeTheme,
       ...booleanPrefAppliers(),
     });
   }, [connInstance, authTick]);

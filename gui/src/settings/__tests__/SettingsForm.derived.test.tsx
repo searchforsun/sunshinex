@@ -30,7 +30,7 @@ describe('通用页外观行的模式分层', () => {
     render(<SettingsForm conn={connOf(view)} root="" pane={PANE} />);
     expect(await screen.findByText('Developer mode')).toBeDefined();
     for (const label of ['Interface mode', 'Concise mode', 'Usage stats', 'Change cards', 'Session info card', 'Terminal']) expect(screen.queryByText(label)).toBeNull();
-    expect(screen.getByText('Dark bubbles')).toBeDefined(); // 纯外观行仍在
+    expect(screen.getByText('Bubble theme')).toBeDefined(); // 纯外观行仍在
   });
 
   it('开发者模式行恢复,改动卡紧随产物卡、终端行紧随简洁模式', async () => {

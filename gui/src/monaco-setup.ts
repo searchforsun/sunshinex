@@ -2,8 +2,10 @@ import { loader } from '@monaco-editor/react';
 import { useEffect, useState } from 'react';
 import * as monaco from 'monaco-editor';
 import { watchThemeChange } from './theme';
-import { currentPalette, effectivePalette, mixHex, PALETTES } from './palette';
+import { currentPalette, mixHex, PALETTES } from './palette';
 import type { Palette } from './palette';
+import { CODE_THEMES, currentCodeTheme } from './code-theme';
+import type { CodeTheme } from './code-theme';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker.js?worker';
 
 /**
@@ -42,6 +44,40 @@ function defineSxTheme(p: Palette): void {
   });
 }
 
+/** 代码主题 → monaco 主题（代码块/文件预览/diff 视图跟随代码主题） */
+function defineCodeTheme(p: CodeTheme): void {
+  const t = p.tokens;
+  const dark = p.mode === 'dark';
+  const ok = dark ? '#40c977' : '#00a240';
+  const err = dark ? '#ff6764' : '#e02e2a';
+  monaco.editor.defineTheme(`sx-code-${p.id}`, {
+    base: dark ? 'vs-dark' : 'vs',
+    inherit: true,
+    rules: [
+      { token: '', foreground: t.fg.slice(1), background: t.bg.slice(1) },
+      { token: 'comment', foreground: t.comment.slice(1), fontStyle: 'italic' },
+      { token: 'keyword', foreground: t.keyword.slice(1) },
+      { token: 'string', foreground: t.string.slice(1) },
+      { token: 'number', foreground: t.literal.slice(1) },
+      { token: 'variable', foreground: t.variable.slice(1) },
+      { token: 'type', foreground: t.name.slice(1) },
+      { token: 'attribute.name', foreground: t.attr.slice(1) },
+    ],
+    colors: {
+      'editor.background': t.bg,
+      'editor.foreground': t.fg,
+      'editorLineNumber.foreground': t.muted,
+      'editorGutter.background': t.bg,
+      'diffEditor.insertedTextBackground': `${ok}22`,
+      'diffEditor.removedTextBackground': `${err}22`,
+      'diffEditor.insertedLineBackground': `${ok}${dark ? '15' : '12'}`,
+      'diffEditor.removedLineBackground': `${err}${dark ? '15' : '12'}`,
+      'diffEditorBorder': '#00000000',
+      'scrollbarSlider.background': `${t.fg}22`,
+    },
+  });
+}
+
 /** sx-<配色 id> 主题定义（幂等）+ worker 环境（非浏览器环境跳过） */
 let appliedMonacoTheme = ''; // 全局重主题去重单点(「切主题回正文卡」):setTheme 是
 // monaco 全局操作且不因同名短路——hook、@monaco-editor/react 的 theme prop 每编辑器实例各调一次
@@ -52,6 +88,7 @@ function ensureMonaco(): void {
   }
   if (themesDefined) return;
   for (const p of PALETTES) defineSxTheme(p);
+  for (const p of CODE_THEMES) defineCodeTheme(p);
   const rawSetTheme = monaco.editor.setTheme.bind(monaco.editor);
   monaco.editor.setTheme = (name: string): void => {
     if (appliedMonacoTheme === name) return;
@@ -61,15 +98,14 @@ function ensureMonaco(): void {
   themesDefined = true;
 }
 
-/** 主题跟随 hook：mount 即定义主题并对齐生效配色；亮暗/配色切换经 watchThemeChange 单点实时重渲。
- *  取值走 effectivePalette 单点——亮色主题+「暗色代码」开时文件源码视图随暗色偏好配色。
+/** 主题跟随 hook：mount 即定义主题并对齐生效代码主题；亮暗/配色/代码主题切换经 watchThemeChange 单点实时重渲。
  *  setTheme 走 ensureMonaco 的同值短路补丁(见上),多编辑器实例不再重复全局重主题 */
 export function useSxTheme(): string {
-  const [theme, setTheme] = useState<string>(() => `sx-${effectivePalette().id}`);
+  const [theme, setTheme] = useState<string>(() => `sx-code-${currentCodeTheme().id}`);
   useEffect(() => {
     ensureMonaco();
     const apply = (): void => {
-      const next = `sx-${effectivePalette().id}`;
+      const next = `sx-code-${currentCodeTheme().id}`;
       setTheme(next);
       monaco.editor.setTheme(next);
     };

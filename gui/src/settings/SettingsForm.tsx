@@ -4,7 +4,7 @@ import { SourceBadge } from './SourceBadge';
 import { Combo, Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
 import { EmptyState, ScopeSelect, SearchBar, Switch } from './components';
-import { ArtifactCardsRow, ChangeCardsRow, CodeFontRow, SessionInfoCardsRow, ConciseModeRow, DarkBubblesRow, DarkCodeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
+import { ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
@@ -66,6 +66,9 @@ export interface SettingsGroupDef {
   readonly zoomRow?: boolean;
   readonly fontRow?: boolean;
   readonly paletteRow?: boolean;
+  readonly codeFontRow?: boolean;
+  readonly bubbleThemeRow?: boolean;
+  readonly codeThemeRow?: boolean;
   readonly developerRow?: boolean;
 }
 
@@ -240,7 +243,8 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: { en: 'General', zh: '通用' },
     groups: [
       { title: { en: 'Developer', zh: '开发者' }, developerRow: true, fields: [] },
-      { title: { en: 'Appearance', zh: '界面与外观' }, themeRow: true, zoomRow: true, paletteRow: true, fontRow: true, fields: [sel('language', [
+      { title: { en: 'Theme', zh: '主题' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, fields: [] },
+      { title: { en: 'Non-theme', zh: '非主题' }, zoomRow: true, fields: [sel('language', [
         { v: 'en', l: 'English' },
         { v: 'zh-CN', l: '简体中文' },
       ]), sw('terminalDock')] },
@@ -703,7 +707,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       {rows !== null &&
         pane.groups.map((g) => {
           const visible = g.fields.filter((fd) => rows[fd.key] !== undefined && rowMatches(fd, q));
-          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.paletteRow || g.fontRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
+          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
           /** 通用键值行渲染单点(字段行与 terminalDock 特例共用):标题+来源徽标+说明+右控件 */
           const renderField = (fd: SettingsFieldDef): JSX.Element => {
             const row = rows[fd.key]!;
@@ -734,14 +738,16 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
               <div className="sx-card-rows">
                 {g.developerRow && q === '' && <DeveloperModeRow />}
                 {g.themeRow && q === '' && <ThemeRow />}
-                {/*  语言行置第二项(紧随主题,先于放缩/字体)。
-                     「非开发者模式下办公模式/简洁模式/用量统计/终端都是关的,没有用且冲突」:
+                {g.paletteRow && q === '' && <PaletteRow />}
+                {g.fontRow && q === '' && <FontRow />}
+                {g.codeFontRow && q === '' && <CodeFontRow />}
+                {g.bubbleThemeRow && q === '' && <BubbleThemeRow />}
+                {g.codeThemeRow && q === '' && <CodeThemeRow />}
+                {/*  语言行置首;「非开发者模式下办公模式/简洁模式/用量统计/终端都是关的,没有用且冲突」:
                     普通态隐藏 uimode/usagestats/concisemode/terminaldock 四行(取值由模式派生,见各模块) */}
-                {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['uimode', 'darkbubbles', 'darkcode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'concisemode', 'terminaldock', 'zoom', 'uifont', 'codefont'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : []), ...(g.paletteRow && q === '' ? ['palette' as const] : []), ...(g.fontRow && q === '' ? ['font' as const] : []), ...visible.filter((fd) => fd.key !== 'language' && fd.key !== 'terminalDock')].map((fd) => {
+                {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['uimode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'concisemode', 'terminaldock', 'zoom', 'uifont', 'codefontsize'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : []), ...visible.filter((fd) => fd.key !== 'language' && fd.key !== 'terminalDock')].map((fd) => {
                   if (fd === 'zoom') return <ZoomRow key="zoom" />;
                   if (fd === 'uimode') return <UiModeRow key="uimode" />;
-                  if (fd === 'darkbubbles') return <DarkBubblesRow key="darkbubbles" />;
-                  if (fd === 'darkcode') return <DarkCodeRow key="darkcode" />;
                   if (fd === 'usagestats') return <UsageStatsRow key="usagestats" />;
                   if (fd === 'artifactcards') return <ArtifactCardsRow key="artifactcards" />;
                   if (fd === 'changecards') return <ChangeCardsRow key="changecards" />;
@@ -749,9 +755,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                   if (fd === 'concisemode') return <ConciseModeRow key="concisemode" />;
                   if (fd === 'terminaldock') return dockDef !== undefined ? renderField(dockDef) : null;
                   if (fd === 'uifont') return <UiFontRow key="uifont" />;
-                  if (fd === 'codefont') return <CodeFontRow key="codefont" />;
-                  if (fd === 'palette') return <PaletteRow key="palette" />;
-                  if (fd === 'font') return <FontRow key="font" />;
+                  if (fd === 'codefontsize') return <CodeFontSizeRow key="codefontsize" />;
                   return renderField(fd);
                 })}
               </div>

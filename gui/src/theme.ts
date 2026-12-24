@@ -5,6 +5,8 @@ export type ThemePref = 'system' | 'light' | 'dark';
 
 import { notifyUiPref } from './ui-pref-sync';
 import { syncPalette } from './palette';
+import { applyBubbleTheme } from './bubble-theme';
+import { applyCodeTheme } from './code-theme';
 
 const KEY = 'sunshinex.theme';
 
@@ -28,6 +30,8 @@ export function applyTheme(pref: ThemePref): void {
   const dark = pref === 'dark' || (pref === 'system' && systemDark());
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   syncPalette(); // 配色随模式换套(亮/暗各记一份偏好,见 palette.ts)
+  applyBubbleTheme();
+  applyCodeTheme();
   try {
     localStorage.setItem(KEY, pref);
   } catch {
@@ -56,6 +60,6 @@ export function currentTheme(): 'dark' | 'light' {
  *  data-code-dark=「暗色代码」开关在座/摘除,monaco 文件视图随之换暗色偏好配色):返回退订函数 */
 export function watchThemeChange(onChange: () => void): () => void {
   const obs = new MutationObserver(onChange);
-  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette', 'data-code-dark'] });
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette', 'data-code-theme', 'data-bubble-theme'] });
   return () => obs.disconnect();
 }
