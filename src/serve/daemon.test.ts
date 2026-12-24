@@ -961,8 +961,17 @@ describe('G8c T2 /settings 端点', () => {
       assert.deepEqual(row('language'), { key: 'language', value: 'env-lang', source: 'env', envOverride: true }, '真导出=env 最优先+禁编徽标');
       assert.deepEqual(row('tier'), { key: 'tier', value: 'global-tier', source: 'global', envOverride: false }, '全局文件键自填→global');
       assert.deepEqual(row('contextWindow'), { key: 'contextWindow', value: '160000', source: 'global', envOverride: false }, '数字键 String 归一后回显');
-      assert.deepEqual(row('maxSteps'), { key: 'maxSteps', value: null, source: 'default', envOverride: false }, '未配置=default+null（model 键 2026-10-28 退役，抽查键换 maxSteps）');
-      assert.deepEqual(row('teamTokenCap'), { key: 'teamTokenCap', value: null, source: 'default', envOverride: false }, 'G8c 终审 C:teamTokenCap 收编语义键面(GET 报行——曾 env-only 致面板静默省略)');
+      assert.deepEqual(row('maxSteps'), { key: 'maxSteps', value: '400', source: 'default', envOverride: false }, '未配置=default+实际默认值 400（设置页展示实际值而非占位符）');
+      assert.deepEqual(row('teamTokenCap'), { key: 'teamTokenCap', value: '0', source: 'default', envOverride: false }, 'teamTokenCap 收编语义键面；默认 0=不限制为实际值');
+      assert.deepEqual(row('maxTokens'), { key: 'maxTokens', value: '0', source: 'default', envOverride: false }, 'maxTokens 默认 0=不限制');
+      assert.deepEqual(row('projectsDir'), { key: 'projectsDir', value: path.join(home, '.sunshinex', 'projects'), source: 'default', envOverride: false }, '目录默认返回运行环境实际绝对路径');
+      assert.deepEqual(row('sunxDir'), { key: 'sunxDir', value: path.join(home, '.sunshinex', 'sunx'), source: 'default', envOverride: false });
+      assert.deepEqual(row('channelsDir'), { key: 'channelsDir', value: path.join(home, '.sunshinex', 'channels'), source: 'default', envOverride: false });
+      assert.deepEqual(row('userSkillsDir'), { key: 'userSkillsDir', value: path.join(home, '.sunshinex', 'skills'), source: 'default', envOverride: false });
+      assert.deepEqual(row('globalAgents'), { key: 'globalAgents', value: path.join(home, '.sunshinex'), source: 'default', envOverride: false });
+      assert.deepEqual(row('kbBackend'), { key: 'kbBackend', value: 'local-json', source: 'default', envOverride: false }, '下拉项默认返回实际选项值');
+      assert.equal(row('shell').source, 'default');
+      assert.ok((row('shell').value ?? '').length > 0, 'shell 默认返回实际解析路径');
     });
   });
 

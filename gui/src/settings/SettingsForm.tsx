@@ -15,7 +15,6 @@ import { DirPicker, type DirPickerConn } from './DirPicker';
 import { useDeveloperMode } from '../developer-mode';
 import { SubagentModelControl } from './SubagentModelControl';
 import type { ModelMenuChoice } from '../model-menu';
-import { SETTINGS_DEFAULTS } from './settings-defaults';
 
 /**
  * G8c T8 通用键值表单引擎(设置自动保存轮):mount/effect 拉 conn.settings(root)→按 pane 分组
@@ -35,12 +34,19 @@ import { SETTINGS_DEFAULTS } from './settings-defaults';
  * 一 pane 实例一过滤态;过滤激活时特例行(theme/zoom/font)一并滤除,全不命中显空态。
  */
 
+interface BiText {
+  readonly en: string;
+  readonly zh: string;
+}
+
 interface SettingsFieldDef {
   readonly key: string;
   /** text/number=自由输入;select=闭集弹层;combo=自由文本+动态建议;path=文本+右侧选择钮(pick 定目录/文件);
-   *  switch=布尔开关(「有开关的下拉都换开关,默认值开或关」——未设置显 SELECT_DEFAULT_VALUES 默认档,拨动写 on/off);
+   *  switch=布尔开关(「有开关的下拉都换开关,默认值开或关」——按服务端实际值显态,拨动写 on/off);
    *  model=子智能体模型+思考强度选择器（复用主对话 ModelMenu，主键存模型，extraKeys[0] 存强度覆写） */
   readonly control: 'text' | 'number' | 'select' | 'combo' | 'path' | 'switch' | 'model';
+  /** 空值时的输入提示（示例/语义；不承载实际默认值——实际值由后端 source=default 行给出） */
+  readonly placeholder?: BiText;
   /** 随主控件联合读写但不单列一行行的附加键（如 subagentModel 的 subagentReasoningEffort） */
   readonly extraKeys?: readonly string[];
   /** path 控件选择对象:dir=目录(桌面壳原生对话框,浏览器态回落应用内目录浏览)/file=文件(仅桌面壳) */
@@ -49,7 +55,6 @@ interface SettingsFieldDef {
   readonly options?:
     | readonly SettingsOption[]
     | ((ctx: { models: readonly string[] }) => readonly SettingsOption[]);
-  readonly placeholder?: string;
   /** number 控件的硬限（输入面与 HTML min/max 属性同源；服务端仍有同款校验兜底） */
   readonly min?: number;
   readonly max?: number;
@@ -128,19 +133,19 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
     en: 'Leading characters kept in context when a tool result exceeds the limit. Cannot exceed the limit above',
     zh: '工具结果超限时保留在上下文中的开头字符数。不得超过上方上限',
   },
-  maxTokens: { label: { en: 'Max tokens', zh: '单请求上限' }, en: 'Hard cap on tokens per request', zh: '单请求 token 硬顶' },
+  maxTokens: { label: { en: 'Max tokens', zh: '单请求上限' }, en: 'Hard cap on tokens per request. 0 means no limit', zh: '单请求 token 硬顶。0 表示不限制' },
   subagentModel: {
     label: { en: 'Subagent model', zh: '子智能体模型' },
-    en: 'Model and reasoning effort for subagents',
-    zh: '子智能体使用的模型与思考强度',
+    en: 'Model and reasoning effort for subagents. Empty follows the main conversation',
+    zh: '子智能体使用的模型与思考强度。留空跟随主对话',
   },
   subagentReasoningEffort: {
     label: { en: 'Subagent reasoning effort', zh: '子智能体思考强度' },
     en: 'Reasoning effort for subagents',
     zh: '子智能体思考强度',
   },
-  subagentTokenCap: { label: { en: 'Subagent cap', zh: '子智能体上限' }, en: 'Token cap for subagents', zh: '子智能体 token 上限' },
-  teamTokenCap: { label: { en: 'Team cap', zh: '团队上限' }, en: 'Token cap for the team registry', zh: '团队注册表 token 上限' },
+  subagentTokenCap: { label: { en: 'Subagent cap', zh: '子智能体上限' }, en: 'Token cap for subagents. 0 means no limit', zh: '子智能体 token 上限。0 表示不限制' },
+  teamTokenCap: { label: { en: 'Team cap', zh: '团队上限' }, en: 'Token cap for the team registry. 0 means no limit', zh: '团队注册表 token 上限。0 表示不限制' },
   agentTeams: {
     label: { en: 'Agent teams', zh: '智能体团队' },
     en: 'When off, hides the Agent teams tab and does not inject team tools',
@@ -174,10 +179,10 @@ export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string 
   kbDataDir: { label: { en: 'KB data directory', zh: '知识库数据目录' }, en: 'Knowledge-base data directory', zh: '知识库数据目录' },
   sunxDir: { label: { en: 'Sunx data directory', zh: 'Sunx 数据目录' }, en: 'Sunx persistence container directory', zh: 'Sunx 持久化容器目录' },
   channelsDir: { label: { en: 'Channels data directory', zh: '通道数据目录' }, en: 'Channels persistence container directory', zh: '通道持久化容器目录' },
-  embeddingBaseUrl: { label: { en: 'Embedding API URL', zh: 'Embedding API 地址' }, en: 'Embedding API base URL', zh: 'Embedding API 地址' },
-  embeddingModel: { label: { en: 'Embedding model', zh: 'Embedding 模型' }, en: 'Embedding model id', zh: 'Embedding 模型 id' },
+  embeddingBaseUrl: { label: { en: 'Embedding API URL', zh: 'Embedding API 地址' }, en: 'Embedding API base URL. Empty falls back to the main model endpoint', zh: 'Embedding API 地址。留空回退主模型端点' },
+  embeddingModel: { label: { en: 'Embedding model', zh: 'Embedding 模型' }, en: 'Embedding model id. Empty falls back to the main model', zh: 'Embedding 模型 id。留空回退主模型' },
   websearchProvider: { label: { en: 'Search provider', zh: '搜索提供方' }, en: 'Web search provider', zh: '网页搜索提供方' },
-  websearchEndpoint: { label: { en: 'Search endpoint', zh: '搜索端点' }, en: 'Web search endpoint', zh: '网页搜索端点' },
+  websearchEndpoint: { label: { en: 'Search endpoint', zh: '搜索端点' }, en: 'Web search endpoint. Empty uses the provider built-in endpoint', zh: '网页搜索端点。留空使用提供方内置端点' },
   archiveRetentionDays: {
     label: { en: 'Archive retention', zh: '归档保留天数' },
     en: 'Archived sessions older than this many days are purged daily. 0 keeps them forever',
@@ -214,33 +219,28 @@ const modelChoicesOf = (view: SettingsView): ModelMenuChoice[] =>
     provider: c.provider,
   }));
 
-/** select 未设置项(置顶;清值=存 null 删键,与 text 行空串同语义) */
-const text = (key: string, placeholder?: string): SettingsFieldDef => ({ key, control: 'text', ...(placeholder !== undefined ? { placeholder } : {}) });
+const ABS_DIR_PH: BiText = { en: 'Absolute directory path', zh: '目录绝对路径' };
+const NO_LIMIT_PH: BiText = { en: '0 = no limit', zh: '0 = 不限制' };
+const ex = (n: number): BiText => ({ en: `e.g. ${n}`, zh: `如 ${n}` });
+
+/** 文本行(清值=存 null 删键) */
+const text = (key: string, placeholder: BiText): SettingsFieldDef => ({ key, control: 'text', placeholder });
 /** 路径行(目录/文件地址行右侧放选择钮,点开系统资源管理器选取) */
-const dirPath = (key: string): SettingsFieldDef => ({ key, control: 'path', pick: 'dir' });
-const filePath = (key: string): SettingsFieldDef => ({ key, control: 'path', pick: 'file' });
-const num = (key: string, limits?: { min?: number; max?: number; step?: number; placeholder?: string }): SettingsFieldDef => ({
+const dirPath = (key: string, placeholder: BiText = ABS_DIR_PH): SettingsFieldDef => ({ key, control: 'path', pick: 'dir', placeholder });
+const filePath = (key: string, placeholder: BiText): SettingsFieldDef => ({ key, control: 'path', pick: 'file', placeholder });
+const num = (key: string, limits: { min?: number; max?: number; step?: number }, placeholder: BiText): SettingsFieldDef => ({
   key,
   control: 'number',
-  ...(limits ?? {}),
+  min: 0,
+  placeholder,
+  ...limits,
 });
 /** 闭集选项(lz=中文标签,渲染期 t 求值——选项标签曾于模块加载期 t() 冻结,切中文后仍显英文) */
 type SettingsOption = SelectOption & { readonly lz?: string };
 const sel = (key: string, options: readonly SettingsOption[]): SettingsFieldDef => ({ key, control: 'select', options });
-/** 布尔开关行:on/off 二态键统一换 Switch——未设置按 SELECT_DEFAULT_VALUES 默认档显态 */
+/** 布尔开关行:on/off 二态键统一换 Switch——按服务端实际值显态 */
 const sw = (key: string): SettingsFieldDef => ({ key, control: 'switch' });
-/* 未设置显默认值(占位=默认选项的本地化标签,渲染期 t 求值随语言切换;
- *  存值仍=清空删键):键→默认选项的 value 由 SETTINGS_DEFAULTS 单点派生 */
-const SELECT_DEFAULT_VALUES: Record<string, string> = Object.fromEntries(
-  Object.entries(SETTINGS_DEFAULTS).flatMap(([key, def]) => (def.value !== undefined ? [[key, def.value] as const] : [])),
-);
-
-/** 默认值占位文案，单点取自 SETTINGS_DEFAULTS，渲染期 t 求值 */
-const defaultPlaceholderOf = (key: string): string | undefined => {
-  const d = SETTINGS_DEFAULTS[key];
-  return d === undefined ? undefined : t(d.en, d.zh);
-};
-const modelCombo = (key: string): SettingsFieldDef => ({ key, control: 'combo' });
+const modelCombo = (key: string, placeholder: BiText): SettingsFieldDef => ({ key, control: 'combo', placeholder });
 /** 子智能体模型/强度联合选择器行：主键=模型，extraKeys[0]=思考强度覆写（两者缺省空=跟随主对话） */
 const subagentModelPicker = (key: string, effortKey: string): SettingsFieldDef => ({ key, control: 'model', extraKeys: [effortKey] });
 
@@ -267,9 +267,9 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     groups: [
       {
         title: { en: 'Paths', zh: '路径' },
-        fields: [dirPath('projectsDir'), dirPath('sunxDir'), dirPath('channelsDir'), dirPath('userSkillsDir'), dirPath('globalAgents')], // 语义键 sunxDir（SUNSHINEX_SUNX_DIR 写槽）：容器切换对新建 Sunx 生效，既有域不迁移
+        fields: [dirPath('projectsDir'), dirPath('sunxDir'), dirPath('channelsDir'), dirPath('userSkillsDir'), dirPath('globalAgents', { en: 'Directory holding AGENTS.md', zh: 'AGENTS.md 所在目录' })], // 语义键 sunxDir（SUNSHINEX_SUNX_DIR 写槽）：容器切换对新建 Sunx 生效，既有域不迁移
       },
-      { title: { en: 'Command execution', zh: '命令执行' }, fields: [filePath('shell')] },
+      { title: { en: 'Command execution', zh: '命令执行' }, fields: [filePath('shell', { en: 'Shell executable path', zh: 'Shell 可执行文件路径' })] },
     ],
   },
   {
@@ -277,16 +277,16 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: { en: 'Context & limits', zh: '上下文与限额' },
     scopeSelect: true,
     groups: [
-      { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow'), num('maxTokens'), num('compactionThreshold', { min: 10, max: 95, step: 5 })] },
+      { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow', { min: 1 }, ex(128000)), num('maxTokens', { min: 0 }, NO_LIMIT_PH), num('compactionThreshold', { min: 10, max: 95, step: 5 }, ex(75))] },
       {
         title: { en: 'Tool output', zh: '工具输出' },
         fields: [
-          num('toolOutputLimit', { min: 1, step: 1000 }),
-          num('toolOutputPreview', { min: 1, step: 500 }),
+          num('toolOutputLimit', { min: 1, step: 1000 }, ex(20000)),
+          num('toolOutputPreview', { min: 1, step: 500 }, ex(4000)),
         ],
       },
-      { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap'), num('teamTokenCap'), sw('agentTeams')] },
-      { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps', { min: 1 }), num('maxLoopIterations', { min: 1 }), num('maxGraphNodes', { min: 1 }), num('maxWakeChain', { min: 1 })] },
+      { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap', { min: 0 }, NO_LIMIT_PH), num('teamTokenCap', { min: 0 }, NO_LIMIT_PH), sw('agentTeams')] },
+      { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps', { min: 1 }, ex(300)), num('maxLoopIterations', { min: 1 }, ex(100)), num('maxGraphNodes', { min: 1 }, ex(500)), num('maxWakeChain', { min: 1 }, ex(5))] },
       {
         title: { en: 'Safety fences', zh: '安全围栏' },
         fields: [
@@ -315,8 +315,8 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     scopeSelect: true,
     groups: [
       { title: { en: 'Pipeline switches', zh: '管线开关' }, fields: [sw('autoMemory'), sw('learnedSkills')] },
-      { title: { en: 'Capacity & triggers', zh: '容量与触发' }, fields: [num('learnedSkillLimit'), num('memoryIdleKickMs')] },
-      { title: { en: 'Turn digests', zh: '轮次摘要' }, fields: [num('stepDigestMaxSteps'), num('stepDigestItemChars'), num('stepDigestTotalChars')] },
+      { title: { en: 'Capacity & triggers', zh: '容量与触发' }, fields: [num('learnedSkillLimit', { min: 1, max: 1000 }, ex(30)), num('memoryIdleKickMs', { min: 1 }, ex(60000))] },
+      { title: { en: 'Turn digests', zh: '轮次摘要' }, fields: [num('stepDigestMaxSteps', { min: 1 }, ex(10)), num('stepDigestItemChars', { min: 1 }, ex(80)), num('stepDigestTotalChars', { min: 1 }, ex(1000))] },
     ],
   },
   {
@@ -333,7 +333,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
           dirPath('kbDataDir'),
         ],
       },
-      { title: { en: 'Embedding', zh: 'Embedding' }, fields: [text('embeddingBaseUrl'), modelCombo('embeddingModel')] },
+      { title: { en: 'Embedding', zh: 'Embedding' }, fields: [text('embeddingBaseUrl', { en: 'https://api.example.com/v1', zh: 'https://api.example.com/v1' }), modelCombo('embeddingModel', { en: 'text-embedding-3-small', zh: 'text-embedding-3-small' })] },
       {
         title: { en: 'Web search', zh: '网页搜索' },
         fields: [
@@ -342,7 +342,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
             { v: 'duckduckgo', l: 'duckduckgo' },
             { v: 'bing', l: 'bing' },
           ]),
-          text('websearchEndpoint'),
+          text('websearchEndpoint', { en: 'https://search.example.com', zh: 'https://search.example.com' }),
         ],
       },
     ],
@@ -543,7 +543,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
     const value = values[fd.key] ?? '';
     const disabled = row.envOverride || (fd.extraKeys ?? []).some((k) => rows?.[k]?.envOverride === true);
     const title = disabled ? t('Overridden by env — read-only', 'env 覆盖中,改文件不生效') : undefined;
-    const placeholder = fd.placeholder ?? defaultPlaceholderOf(fd.key);
+    const placeholder = fd.placeholder !== undefined ? t(fd.placeholder.en, fd.placeholder.zh) : undefined;
     if (fd.control === 'model') {
       const effortKey = fd.extraKeys?.[0];
       const effort = effortKey !== undefined ? (values[effortKey] ?? '') : '';
@@ -581,7 +581,6 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
           options={opts}
           disabled={disabled}
           title={title}
-          placeholder={(() => { const dv = SELECT_DEFAULT_VALUES[fd.key]; const def = dv !== undefined ? base.find((o) => o.v === dv) : undefined; return def !== undefined ? t(def.l, def.lz ?? def.l) : placeholder ?? t('Unset', '未设置'); })()}
           onChange={(v) => {
             setValues((vals) => ({ ...vals, [fd.key]: v }));
             persistField(fd, v); // 换项即存(自动生效轮)
@@ -590,8 +589,8 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       );
     }
     if (fd.control === 'switch') {
-      // 未设置=按默认档显态(SELECT_DEFAULT_VALUES 单点;拨动写显式 on/off,daemon 口径)
-      const on = value === '' ? SELECT_DEFAULT_VALUES[fd.key] !== 'off' : value === 'on';
+      // 值由服务端返回实际生效值(缺省即默认值)；拨动写显式 on/off
+      const on = value === 'on';
       return (
         <Switch
           on={on}
@@ -612,9 +611,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
           ariaLabel={fd.key}
           value={value}
           suggestions={models}
+          placeholder={placeholder}
           disabled={disabled}
           title={title}
-          placeholder={placeholder}
           onChange={(v) => setValues((vals) => ({ ...vals, [fd.key]: v }))}
           onCommit={(v) => persistField(fd, v)}
         />
@@ -674,6 +673,20 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
         </div>
       );
     }
+    const commitNumber = (raw: string): void => {
+      const trimmed = raw.trim();
+      if (trimmed === '') {
+        setValues((vals) => ({ ...vals, [fd.key]: '' }));
+        persistField(fd, '');
+        return;
+      }
+      const parsed = Number(trimmed);
+      const min = fd.min ?? 0;
+      const max = fd.max ?? Number.POSITIVE_INFINITY;
+      const normalized = Number.isFinite(parsed) ? String(Math.min(max, Math.max(min, Math.trunc(parsed)))) : String(min);
+      setValues((vals) => ({ ...vals, [fd.key]: normalized }));
+      persistField(fd, normalized);
+    };
     return (
       <input
         type={fd.control === 'number' ? 'number' : 'text'}
@@ -681,13 +694,16 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
         aria-label={fd.key}
         value={value}
         placeholder={placeholder}
-        min={fd.min}
-        max={fd.max}
-        step={fd.step}
+        min={fd.control === 'number' ? (fd.min ?? 0) : undefined}
+        max={fd.control === 'number' ? fd.max : undefined}
+        step={fd.control === 'number' ? (fd.step ?? 1) : undefined}
         disabled={disabled}
         data-tip={title}
         onChange={(e) => setValues((vals) => ({ ...vals, [fd.key]: e.target.value }))}
-        onBlur={(e) => persistField(fd, e.target.value)} // 失焦即存(自动生效轮)
+        onBlur={(e) => {
+          if (fd.control === 'number') commitNumber(e.target.value);
+          else persistField(fd, e.target.value); // 失焦即存(自动生效轮)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); // Enter=提交(同失焦)
         }}

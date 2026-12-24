@@ -5,6 +5,7 @@ import { extAgentIdOf } from '../ext-agent-logos';
 import type { TaskBoardState, Delegation, BoardTask } from '../projection';
 import { t } from '../i18n';
 import { dateStampMs, fmtDurMs, markJumpHighlight, withMinSpin } from '../ui-util';
+import { BusyContent } from '../components/busy';
 /** DAG 视图懒载面(React Flow + dagre)。节点与列表行共用五态点色与停钮。 */
 const TaskDag = lazy(() => import('./TaskDag'));
 
@@ -41,7 +42,7 @@ interface TaskBoardTabProps {
   /** 点击任务/节点/成员跳对应子智能体只读页签(第 4 参=板任务 id,转录页定位到该任务气泡) */
   readonly onOpenAgent?: (label: string, agentTitle: string, task?: string, focusTaskId?: string) => void;
   /** pending|running 停止（App 注入 conn.boardStop） */
-  readonly onStopTask?: (taskId: string) => void;
+  readonly onStopTask?: (taskId: string) => void | Promise<unknown>;
   /** 工具行点开的定位信号：kind=task 高亮任务行并切到任务栏；kind=team 高亮队卡（ref=teamId 或队名） */
   readonly focus?: { ref: string; nonce: number; kind?: 'task' | 'team' | 'agent' } | null;
   /** 顶部刷新：sessionSnapshot 拉权威 board/teams/team。返回 Promise 期间钮转圈 */
@@ -163,12 +164,14 @@ function TaskCard({
   teamCount: number;
   teamCreatedAt?: number;
   onOpenAgent?: (label: string, agentTitle: string, task?: string, focusTaskId?: string) => void;
-  onStopTask?: (taskId: string) => void;
+  onStopTask?: (taskId: string) => void | Promise<unknown>;
   focus?: { ref: string; nonce: number; kind?: 'task' | 'team' | 'agent' } | null;
 }): JSX.Element {
   const [view, setView] = useState<CardView>('tasks');
   /** 停止二段确认武装态(「点击按钮变红边框」):首击红边武装,3s 内再击执行 */
   const [armedStop, setArmedStop] = useState<string | null>(null);
+  /** 停止在途任务 id（确认后按钮原地 loading） */
+  const [stopping, setStopping] = useState<string | null>(null);
   const hasRunning = group.tasks.some((x) => x.status === 'running');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -308,20 +311,29 @@ function TaskCard({
                 {STOPPABLE.has(task.status) && (
                   <button
                     type="button"
-                    className={`tb-stop${armedStop === task.id ? ' arm' : ''}`}
+                    className={`tb-stop${armedStop === task.id || stopping === task.id ? ' arm' : ''}`}
                     aria-label={`${t('Stop', '停止')} ${task.id}`}
+                    aria-busy={stopping === task.id}
                     data-tip={armedStop === task.id ? t('Click again to confirm', '再次点击确认') : t('Stop', '停止')}
+                    disabled={stopping !== null}
                     onClick={() => {
+                      if (stopping !== null) return;
                       if (armedStop === task.id) {
                         setArmedStop(null);
-                        onStopTask?.(task.id);
+                        const result = onStopTask?.(task.id);
+                        if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+                          setStopping(task.id);
+                          void Promise.resolve(result).catch(() => undefined).finally(() => setStopping(null));
+                        }
                       } else {
                         setArmedStop(task.id);
                         setTimeout(() => setArmedStop((cur) => (cur === task.id ? null : cur)), 3000);
                       }
                     }}
                   >
-                    <Square size={14} strokeWidth={2} aria-hidden="true" />
+                    <BusyContent busy={stopping === task.id}>
+                      <Square size={14} strokeWidth={2} aria-hidden="true" />
+                    </BusyContent>
                   </button>
                 )}
               </li>

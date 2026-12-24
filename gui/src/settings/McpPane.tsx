@@ -8,6 +8,7 @@ import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
+import { BusyContent } from '../components/busy';
 import { swrGet } from '../swr-cache';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
@@ -143,6 +144,14 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     setProbing([]);
     autoProbed.current.clear();
   }, [fetchKey]);
+
+  /** 卡片审批/拒绝等文本动作在途槽位（按钮原地 loading 图标） */
+  const [acting, setActing] = useState('');
+  const runAction = (key: string, op: McpOpInput): void => {
+    if (saving) return;
+    setActing(key);
+    void runOp(op).finally(() => setActing(''));
+  };
 
   const probe = useCallback(
     (name: string): void => {
@@ -534,19 +543,32 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                     <button
                       type="button"
                       aria-label={`${t('Test connection', '测试连接')} ${s.name}`}
+                      aria-busy={probing.includes(s.name)}
                       disabled={probing.includes(s.name)}
                       onClick={() => probe(s.name)}
                     >
-                      {t('Test', '测试')}
+                      <BusyContent busy={probing.includes(s.name)}>{t('Test', '测试')}</BusyContent>
                     </button>
                     {gate && (
-                      <button type="button" aria-label={`${t('Approve', '批准')} ${s.name}`} disabled={saving} onClick={() => runOp(opFor(s, 'approve'))}>
-                        {t('Approve', '批准')}
+                      <button
+                        type="button"
+                        aria-label={`${t('Approve', '批准')} ${s.name}`}
+                        aria-busy={acting === `approve:${s.name}`}
+                        disabled={saving}
+                        onClick={() => runAction(`approve:${s.name}`, opFor(s, 'approve'))}
+                      >
+                        <BusyContent busy={acting === `approve:${s.name}`}>{t('Approve', '批准')}</BusyContent>
                       </button>
                     )}
                     {gate && s.approval === 'pending' && (
-                      <button type="button" aria-label={`${t('Deny', '拒绝')} ${s.name}`} disabled={saving} onClick={() => runOp(opFor(s, 'deny'))}>
-                        {t('Deny', '拒绝')}
+                      <button
+                        type="button"
+                        aria-label={`${t('Deny', '拒绝')} ${s.name}`}
+                        aria-busy={acting === `deny:${s.name}`}
+                        disabled={saving}
+                        onClick={() => runAction(`deny:${s.name}`, opFor(s, 'deny'))}
+                      >
+                        <BusyContent busy={acting === `deny:${s.name}`}>{t('Deny', '拒绝')}</BusyContent>
                       </button>
                     )}
                     <button
@@ -579,6 +601,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
           title={drawer.mode === 'add' ? t('Add MCP server', '添加 MCP 服务器') : t(`Edit ${drawer.original}`, `编辑 ${drawer.original}`)}
           onClose={() => setDrawer(null)}
           onSubmit={submitDrawer}
+          busy={saving}
         >
           {drawer.mode === 'edit' && drawer.seedNote !== '' && <p className="sx-mcp-hint">{drawer.seedNote}</p>}
           {/* 顶部说明撤除(「mcp 去掉顶部多余描述」):打码/源码优先等实现口径
@@ -597,7 +620,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
           ) : (
             <>
           <ModalField label={t('Name', '名称')}>
-            <input className="sx-setting-input" aria-label={t('Name', '名称')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label={t('Name', '名称')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="filesystem" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Transport', '传输')}>
             <Select
@@ -613,11 +636,11 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
           </ModalField>
           {form.transport === 'stdio' ? (
             <ModalField label={t('Command', '命令')}>
-              <input className="sx-setting-input" aria-label={t('Command', '命令')} value={form.command} onChange={(e) => setForm({ ...form, command: e.target.value })} spellCheck={false} />
+              <input className="sx-setting-input" aria-label={t('Command', '命令')} value={form.command} onChange={(e) => setForm({ ...form, command: e.target.value })} placeholder="npx" spellCheck={false} />
             </ModalField>
           ) : (
             <ModalField label="URL">
-              <input className="sx-setting-input" aria-label="URL" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} spellCheck={false} />
+              <input className="sx-setting-input" aria-label="URL" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://example.com/mcp" spellCheck={false} />
             </ModalField>
           )}
           <ModalField label={t('Arguments (one per line)', '参数(每行一个)')}>
@@ -626,6 +649,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
               value={form.argsText}
               onChange={(e) => setForm({ ...form, argsText: e.target.value })}
               rows={3}
+              placeholder={'-y\n@modelcontextprotocol/server-filesystem'}
               spellCheck={false}
             />
           </ModalField>
@@ -637,6 +661,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                   aria-label={t('Env key', '环境键')}
                   value={r.k}
                   onChange={(e) => setForm({ ...form, envRows: form.envRows.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)) })}
+                  placeholder="API_KEY"
                   spellCheck={false}
                 />
                 <input
@@ -644,6 +669,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                   aria-label={t('Env value', '环境值')}
                   value={r.v}
                   onChange={(e) => setForm({ ...form, envRows: form.envRows.map((x, j) => (j === i ? { ...x, v: e.target.value } : x)) })}
+                  placeholder={t('Value', '值')}
                   spellCheck={false}
                 />
                 <button

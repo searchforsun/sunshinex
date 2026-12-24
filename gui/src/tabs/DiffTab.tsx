@@ -5,6 +5,7 @@ import { Check, ChevronDown, ChevronUp, GitBranch, GitCommitVertical, Loader2, P
 import { DiffLines } from '../diff-lines';
 import { FileIcon } from '../file-icon';
 import { t } from '../i18n';
+import { BusyContent } from '../components/busy';
 import type { Connection } from '../connection';
 import type { TabParams } from './tab-state';
 import { ChangeStat, changeCounts } from '../change-stat';
@@ -443,6 +444,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                   type="button"
                   className="primary"
                   disabled={busy !== null || commitMsg.trim() === ''}
+                  aria-busy={busy === 'commit'}
                   onClick={() =>
                     run('commit', () => conn.commitChanges(sessionId, commitMsg, true), undefined, () => { // 成功只走图标 √ 闪 2s,不落大占位提示(同推送口径)
                       setCommitMsg('');
@@ -451,7 +453,9 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                     })
                   }
                 >
-                  {busy === 'commit' ? t('Committing…', '提交中…') : t('Commit', '提交')}
+                  <BusyContent busy={busy === 'commit'}>
+                    {busy === 'commit' ? t('Committing…', '提交中…') : t('Commit', '提交')}
+                  </BusyContent>
                 </button>
               </div>
             </div>

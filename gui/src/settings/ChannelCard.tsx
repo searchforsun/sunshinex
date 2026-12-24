@@ -2,6 +2,7 @@ import { Pencil, PlugZap, ShieldCheck, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
 import { platformMeta, supportsPermissionCheck } from '../channel-platforms';
 import { Switch } from './components';
+import { BusyContent } from '../components/busy';
 import { allowLabel, displayNameOf, modeLabel, platformLabel } from './channel-drafts';
 import type { ChannelDraft } from './channel-drafts';
 import type { ChannelHealthRowMsg } from '../connection-api';
@@ -13,12 +14,14 @@ import type { ChannelHealthRowMsg } from '../connection-api';
  * 删除=单击开**确认弹窗**（「删除增加弹窗确认,不是原地二次确认」——
  * 真删除该应用+相关会话记录+数据目录,弹窗文案明示不可恢复）。
  */
-export function ChannelCard({ d, healthRow, busy, onDelete, onTest, onEdit, onToggle, onCheckPermissions }: {
+export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTest, onEdit, onToggle, onCheckPermissions }: {
   readonly d: ChannelDraft;
   /** 健康轮询行(状态点数据源;缺行=未连接态) */
   readonly healthRow: ChannelHealthRowMsg | undefined;
   /** 写面在途门(单通道在途:保存/删除/试连/Switch 共用——禁再发) */
   readonly busy: boolean;
+  /** 当前卡片在途动作（仅该图标钮原地 loading，其余仅禁用） */
+  readonly pendingAction?: 'test' | 'permissions' | null;
   /** 删除钮(单击=宿主开确认弹窗,非原地确认) */
   readonly onDelete: () => void;
   readonly onTest: () => void;
@@ -54,22 +57,28 @@ export function ChannelCard({ d, healthRow, busy, onDelete, onTest, onEdit, onTo
             type="button"
             className="sx-iconbtn"
             aria-label={`${t('Test connection', '测试连接')} ${d.id}`}
+            aria-busy={pendingAction === 'test'}
             data-tip={t('Test connection', '测试连接')}
             disabled={busy}
             onClick={onTest}
           >
-            <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+            <BusyContent busy={pendingAction === 'test'}>
+              <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+            </BusyContent>
           </button>
           {/* 权限自检钮（「卡片一个按钮,弹窗说明」）:裸图标必带 hover 提示 */}
           <button
             type="button"
             className="sx-iconbtn"
             aria-label={`${t('Check permissions', '检查权限')} ${d.id}`}
+            aria-busy={pendingAction === 'permissions'}
             data-tip={t('Check permissions', '检查权限')}
             disabled={busy || !supportsPermissionCheck(d.platform)}
             onClick={onCheckPermissions}
           >
-            <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+            <BusyContent busy={pendingAction === 'permissions'}>
+              <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+            </BusyContent>
           </button>
           <button
             type="button"

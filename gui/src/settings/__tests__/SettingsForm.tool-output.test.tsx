@@ -13,8 +13,8 @@ function makeConn(initial: { limit?: string | null; preview?: string | null } = 
   put: ReturnType<typeof vi.fn>;
 } {
   const keys: SettingsKeyRow[] = [
-    { key: 'toolOutputLimit', value: initial.limit ?? null, source: 'default', envOverride: false },
-    { key: 'toolOutputPreview', value: initial.preview ?? null, source: 'default', envOverride: false },
+    { key: 'toolOutputLimit', value: initial.limit ?? String(TOOL_OUTPUT_LIMIT_DEFAULT), source: 'default', envOverride: false },
+    { key: 'toolOutputPreview', value: initial.preview ?? String(TOOL_OUTPUT_PREVIEW_DEFAULT), source: 'default', envOverride: false },
   ];
   const view: SettingsView = {
     keys,
@@ -42,14 +42,16 @@ function makeConn(initial: { limit?: string | null; preview?: string | null } = 
 }
 
 describe('SettingsForm 工具输出阈值', () => {
-  it('上下文与限额页展示工具输出上限/预览长度，未设置时占位显示默认值', async () => {
+  it('上下文与限额页直接显示实际值，placeholder 仅作示例提示；描述不重复默认值', async () => {
     setLanguage('en');
     const { conn } = makeConn();
     render(<SettingsForm conn={conn} root="" pane={limitsPane} />);
     const limit = (await screen.findByLabelText('toolOutputLimit')) as HTMLInputElement;
     const preview = screen.getByLabelText('toolOutputPreview') as HTMLInputElement;
-    expect(limit.placeholder).toBe(String(TOOL_OUTPUT_LIMIT_DEFAULT));
-    expect(preview.placeholder).toBe(String(TOOL_OUTPUT_PREVIEW_DEFAULT));
+    expect(limit.value).toBe(String(TOOL_OUTPUT_LIMIT_DEFAULT));
+    expect(preview.value).toBe(String(TOOL_OUTPUT_PREVIEW_DEFAULT));
+    expect(limit.placeholder).toBe('e.g. 20000');
+    expect(preview.placeholder).toBe('e.g. 4000');
     expect(screen.getByText('Tool output limit')).toBeDefined();
     expect(screen.getByText('Truncated preview length')).toBeDefined();
     expect(screen.getByText('Max characters in a single tool result. Longer output is truncated to the preview length and the full text is saved to disk')).toBeDefined();
@@ -68,5 +70,16 @@ describe('SettingsForm 工具输出阈值', () => {
     fireEvent.change(preview, { target: { value: '12000' } });
     fireEvent.blur(preview);
     await waitFor(() => expect(put).toHaveBeenCalledWith('global', undefined, { toolOutputPreview: 12000 }));
+  });
+
+  it('数字输入低于下限（含 -1）按 min 钳制后保存', async () => {
+    setLanguage('en');
+    const { conn, put } = makeConn();
+    render(<SettingsForm conn={conn} root="" pane={limitsPane} />);
+    const limit = (await screen.findByLabelText('toolOutputLimit')) as HTMLInputElement;
+    fireEvent.change(limit, { target: { value: '-1' } });
+    fireEvent.blur(limit);
+    await waitFor(() => expect(limit.value).toBe('1'));
+    expect(put).toHaveBeenCalledWith('global', undefined, { toolOutputLimit: 1 });
   });
 });

@@ -61,7 +61,7 @@ describe('StoragePane(存储页)', () => {
   it('保留天数行/上次自动清理/缓存分类行渲染', async () => {
     const spy = connOf(viewOf([keyRow('archiveRetentionDays', { value: '30' })]), cacheOf());
     renderPane(spy);
-    expect(await screen.findByLabelText('archiveRetentionDays')).toHaveProperty('value', '30');
+    expect(await screen.findByLabelText('archiveRetentionDays')).toMatchObject({ value: '30', placeholder: '0 = keep forever' });
     expect(screen.getByText('Last auto-clean')).toBeDefined();
     // 总占用在卡头「清理缓存」左侧(不再单立行)
     expect(screen.getByText('14 B')).toBeDefined();

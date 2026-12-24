@@ -5,6 +5,7 @@ import { SunxMark } from '../sunx-icon';
 import type { DirPickerResp, SunxTemplateEntry } from '../connection';
 import type { SunxGroupRow } from '../connection-types';
 import { t } from '../i18n';
+import { BusyContent } from '../components/busy';
 import { DEFAULT_GROUP_ID } from '../group-contract';
 import { isRemoteRoot } from '../root-scheme';
 import { errText, isDefaultWorkspacePath, openSettingsPane, pathBasename } from '../ui-util';
@@ -553,14 +554,16 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           <button type="button" disabled={busy} onClick={onClose}>
             {t('Cancel', '取消')}
           </button>
-          <button type="button" className="primary" disabled={!canSubmit} onClick={submit}>
-            {busy
-              ? isEdit
-                ? t('Saving…', '保存中…')
-                : t('Creating…', '创建中…')
-              : isEdit
-                ? t('Save', '保存')
-                : t('Create', '创建')}
+          <button type="button" className="primary" disabled={!canSubmit} aria-busy={busy} onClick={submit}>
+            <BusyContent busy={busy}>
+              {busy
+                ? isEdit
+                  ? t('Saving…', '保存中…')
+                  : t('Creating…', '创建中…')
+                : isEdit
+                  ? t('Save', '保存')
+                  : t('Create', '创建')}
+            </BusyContent>
           </button>
         </footer>
         {groupDialogOpen && (

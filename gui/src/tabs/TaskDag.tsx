@@ -7,6 +7,7 @@ import { AgentLogo } from '../components/agent-logo';
 import type { BoardTask } from '../projection';
 import { t } from '../i18n';
 import { fmtDurMs } from '../ui-util';
+import { BusyContent } from '../components/busy';
 import '@xyflow/react/dist/style.css';
 
 /**
@@ -56,13 +57,13 @@ interface TaskDagProps {
   /** 任务节点点击上抛(仅 agentOf 命中的节点会触发) */
   readonly onTaskOpen?: (taskId: string) => void;
   /** pending|running 节点 hover 停止 */
-  readonly onStopTask?: (taskId: string) => void;
+  readonly onStopTask?: (taskId: string) => void | Promise<unknown>;
   /** 正文点任务定位：命中节点居中并 flash */
   readonly focusId?: string;
   readonly focusNonce?: number;
 }
 
-const DagStopContext = createContext<((taskId: string) => void) | undefined>(undefined);
+const DagStopContext = createContext<((taskId: string) => void | Promise<unknown>) | undefined>(undefined);
 
 /** 任务图 → { nodes, edges }(纯函数):dagre LR 分层布局,START→根任务/汇点→END 补起止;
  *  布局坐标为 dagre 中心点,转 React Flow 左上角落位;width/height 显式给出(免实测,jsdom 亦可渲) */
@@ -171,6 +172,7 @@ export function layoutTaskDag(
  *  节点名恒单行截断——hover 全名走 data-tip。 */
 function TaskNode({ data, selected }: NodeProps<Node<TaskNodeData, 'task'>>): JSX.Element {
   const onStopTask = useContext(DagStopContext);
+  const [stopping, setStopping] = useState(false);
   const stoppable = data.status === 'pending' || data.status === 'running';
   return (
     <div
@@ -187,14 +189,23 @@ function TaskNode({ data, selected }: NodeProps<Node<TaskNodeData, 'task'>>): JS
             type="button"
             className="tb-stop"
             aria-label={`${t('Stop', '停止')} ${data.id}`}
+            aria-busy={stopping}
             data-tip={t('Stop', '停止')}
+            disabled={stopping}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
-              onStopTask?.(data.id);
+              if (stopping) return;
+              const result = onStopTask?.(data.id);
+              if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+                setStopping(true);
+                void Promise.resolve(result).catch(() => undefined).finally(() => setStopping(false));
+              }
             }}
           >
-            <Square size={14} strokeWidth={2} aria-hidden="true" />
+            <BusyContent busy={stopping}>
+              <Square size={14} strokeWidth={2} aria-hidden="true" />
+            </BusyContent>
           </button>
         )}
       </div>

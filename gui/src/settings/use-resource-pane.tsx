@@ -110,7 +110,7 @@ export function useResourcePane<TData, TOp>(opts: {
   readonly saving: boolean;
   readonly setSaving: Dispatch<SetStateAction<boolean>>;
   /** op 写回收口：saving 门 → put → 成功重拉（失败 saving 复位+actionError errText 行内） */
-  readonly runOp: (input: TOp) => void;
+  readonly runOp: (input: TOp) => Promise<void>;
 } {
   const { root, scope, refreshTick } = opts;
   const [loadError, setLoadError] = useState('');
@@ -150,11 +150,11 @@ export function useResourcePane<TData, TOp>(opts: {
 
   /** op 写回收口：saving 门 → put → 成功重拉（失败 saving 复位+行内错误条；409 hint 由
    *  errText 呈现 status 行） */
-  const runOp = (input: TOp): void => {
-    if (saving) return;
+  const runOp = (input: TOp): Promise<void> => {
+    if (saving) return Promise.resolve();
     setSaving(true);
     setActionError('');
-    putRef
+    return putRef
       .current(input)
       .then(() => {
         setSaving(false);

@@ -60,10 +60,10 @@ export function useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef
   projectNameOfOpenRoot: string | undefined;
 } {
   /** 任务板停钮：pending|running → boardStop。失败倒 Chat error 条。 */
-  const stopTask = useCallback((taskId: string): void => {
+  const stopTask = useCallback((taskId: string): Promise<void> => {
     const conn = connRef.current;
-    if (conn === null) return;
-    void conn.boardStop(sessionRef.current, taskId).catch((err: unknown) => {
+    if (conn === null) return Promise.resolve();
+    return conn.boardStop(sessionRef.current, taskId).catch((err: unknown) => {
       chatSinkRef.current?.on(
         { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() },
         Number.MAX_SAFE_INTEGER,

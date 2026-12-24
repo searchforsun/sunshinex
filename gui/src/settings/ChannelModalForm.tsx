@@ -136,7 +136,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             />
           </ModalField>
           <ModalField label={t('App secret', 'App Secret')}>
-            <SecretInput ariaLabel={t('App secret', 'App Secret')} value={form.secret} onChange={(v) => setForm({ ...form, secret: v })} />
+            <SecretInput ariaLabel={t('App secret', 'App Secret')} value={form.secret} placeholder={t('Enter app secret', '输入 App Secret')} onChange={(v) => setForm({ ...form, secret: v })} />
           </ModalField>
         </>
       )}
@@ -146,6 +146,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             ariaLabel={t('Bot Token', 'Bot Token')}
             value={form.secret}
             autoComplete="new-password"
+            placeholder="123456:ABC-DEF..."
             onChange={(v) => setForm({ ...form, secret: v })}
           />
         </ModalField>

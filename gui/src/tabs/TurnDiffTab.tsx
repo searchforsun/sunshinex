@@ -4,6 +4,7 @@ import { pathBasename, withMinSpin } from '../ui-util';
 import { DiffLines } from '../diff-lines';
 import { FileIcon } from '../file-icon';
 import { t } from '../i18n';
+import { BusyContent } from '../components/busy';
 import { notifyGitChanged } from '../pages/chat/use-live-changes';import type { Connection } from '../connection';
 import type { TabParams } from './tab-state';
 
@@ -140,9 +141,12 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
                       : t('Revert this file to its state before this turn', '撤销本轮改动(恢复到本轮之前)')
               }
               disabled={busy || stale || restored}
+              aria-busy={busy}
               onClick={undo}
             >
-              <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              <BusyContent busy={busy}>
+                <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              </BusyContent>
             </button>
           )}
         </span>

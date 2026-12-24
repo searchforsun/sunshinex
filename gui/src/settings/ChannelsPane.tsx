@@ -6,6 +6,7 @@ import { swrGet, swrSet } from '../swr-cache';
 import { CHANNEL_PLATFORMS, supportsPermissionCheck } from '../channel-platforms';
 import { EditorModal, EmptyState, ErrorBanner } from './components';
 import { ModalShell } from '../components/modal-shell';
+import { BusyContent } from '../components/busy';
 import { ChannelCard } from './ChannelCard';
 import { ChannelModalForm } from './ChannelModalForm';
 import { ChannelQuickCreate } from './ChannelQuickCreate';
@@ -122,6 +123,8 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   const [actionError, setActionError] = useState('');
   /** 写面在途门(单通道在途:保存/删除/试连/Switch 共用——禁再发) */
   const [savingId, setSavingId] = useState('');
+  /** 试连在途通道 id（卡头测试图标原地 loading；与通用写门分开，避免开关等操作误亮） */
+  const [testingId, setTestingId] = useState('');
   /** 测试结果 toast(居中 toast 3s 自隐;四档色——成功绿/异常红,四档
    *  提示色规范见 CLAUDE.md;useAutoToast 单点,D113——原手写 timer 克隆退役) */
   const { toast: testToast, showToast } = useAutoToast<{ tone: 'ok' | 'warn' | 'err'; text: string }>();
@@ -322,15 +325,18 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   const testOnly = (id: string): void => {
     if (savingId !== '') return;
     setSavingId(id);
+    setTestingId(id);
     setActionError('');
     conn
       .testChannel(id)
       .then((r) => {
         setSavingId('');
+        setTestingId('');
         recordTest(id, r);
       })
       .catch((err: unknown) => {
         setSavingId('');
+        setTestingId('');
         recordTest(id, { ok: false, error: errText(err) });
       });
   };
@@ -527,6 +533,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             d={d}
             healthRow={health.find((r) => r.id === d.id)}
             busy={busy}
+            pendingAction={testingId === d.id ? 'test' : permAsk?.id === d.id && permAsk.loading ? 'permissions' : undefined}
             onDelete={() => askDelete(d)}
             onTest={() => testOnly(d.id)}
             onCheckPermissions={() => checkPermissions(d.id, displayNameOf(d))}
@@ -548,6 +555,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             : t(`Edit bot channel · ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`, `编辑机器人通道 · ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`)}
           onClose={() => setModal(null)}
           onSubmit={() => submitChannel()}
+          busy={savingId !== ''}
           modifier="sx-channel-add" // 新增/编辑恒钉同高(「弹窗高度要固定,不要上下抖动」+「编辑也要同高度,不要变低」)
         >
           {modal.mode === 'add' && (
@@ -619,8 +627,8 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             <button type="button" disabled={savingId === delAsk.id} onClick={() => setDelAsk(null)}>
               {t('Cancel', '取消')}
             </button>
-            <button type="submit" form="sx-channel-del-form" className="sx-danger-solid" disabled={savingId === delAsk.id}>
-              {savingId === delAsk.id ? t('Deleting…', '删除中…') : t('Delete', '删除')}
+            <button type="submit" form="sx-channel-del-form" className="sx-danger-solid" disabled={savingId === delAsk.id} aria-busy={savingId === delAsk.id}>
+              <BusyContent busy={savingId === delAsk.id}>{savingId === delAsk.id ? t('Deleting…', '删除中…') : t('Delete', '删除')}</BusyContent>
             </button>
           </div>
         </ModalShell>

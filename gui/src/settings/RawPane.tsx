@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { Select } from '../components/controls';
 import { t } from '../i18n';
 import { useRawEditor } from '../use-raw-editor';
+import { BusyContent } from '../components/busy';
 import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import type { SettingsScope } from './components';
 
@@ -127,8 +128,8 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
           placeholder={t(RAW_EXAMPLES[file].en, RAW_EXAMPLES[file].zh)}
         />
         <div className="sx-save-bar">
-          <button type="button" className="sx-settings-save" disabled={ed.saving || !ed.loaded} onClick={ed.save}>
-            {t('Verify & save', '验证并保存')}
+          <button type="button" className="sx-settings-save" disabled={ed.saving || !ed.loaded} aria-busy={ed.saving} onClick={ed.save}>
+            <BusyContent busy={ed.saving}>{t('Verify & save', '验证并保存')}</BusyContent>
           </button>
         </div>
         {ed.saveError !== '' && <p className="home-error" role="alert">{ed.saveError}</p>}

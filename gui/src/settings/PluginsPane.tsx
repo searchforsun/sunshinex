@@ -376,6 +376,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
             setForm(null);
           }}
           onSubmit={submitDrawer}
+          busy={saving}
         >
           <ModalTabs
             tabs={[
@@ -472,6 +473,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
                   className="sx-setting-input"
                   aria-label={k}
                   value={value}
+                  placeholder={s.type === 'number' ? '0' : t('Enter value', '输入值')}
                   spellCheck={false}
                   onChange={(e) => setForm({ ...form, values: { ...form.values, [k]: e.target.value } })}
                 />

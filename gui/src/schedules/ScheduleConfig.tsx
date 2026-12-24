@@ -15,6 +15,7 @@ import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
 import { ModeMenu, sessionModeLabel } from '../composer/mode-menu';
 import { FullAccessConfirmDialog } from '../composer/full-access-confirm';
 import { Select } from '../components/controls';
+import { BusyContent } from '../components/busy';
 import type { Connection, ScheduleDraft, ScheduleJobView, ScheduleMode, ScheduleTargetKind } from '../connection';
 import { SunxIcon } from '../sunx-icon';
 import { CADENCE_OPTIONS, buildWhen, formatStamp, pad2, whenOf, whenSummary } from './cycle';
@@ -271,8 +272,8 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
             <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
             {t('Back', '返回')}
           </button>
-          <button type="button" className="sx-schedule-save" disabled={busy || !canSave} onClick={save}>
-            {job !== undefined ? t('Save', '保存') : t('Create', '创建')}
+          <button type="button" className="sx-schedule-save" disabled={busy || !canSave} aria-busy={busy} onClick={save}>
+            <BusyContent busy={busy}>{job !== undefined ? t('Save', '保存') : t('Create', '创建')}</BusyContent>
           </button>
         </div>
       </div>

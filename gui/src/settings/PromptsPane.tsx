@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
 import { useRawEditor } from '../use-raw-editor';
+import { BusyContent } from '../components/busy';
 import { EditorModal, EmptyState, ErrorBanner } from './components';
 import type { SettingsScope } from './components';
 import { ResourceToolbar } from './use-resource-pane';
@@ -77,6 +78,8 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
   const [sel, setSel] = useState<string | null>(null);
   /** 恢复默认 toast（保存 toast 走 ed.toast,同一 sx-toast 槽位 paneToast 优先示出） */
   const { toast: paneToast, showToast } = useAutoToast<string>();
+  /** 恢复默认在途槽位（行级 loading 图标） */
+  const [restoring, setRestoring] = useState('');
   /** read 代计数（伴随面 stale 守卫——useRawEditor 代守卫只护 content/loaded） */
   const readGenRef = useRef(0);
 
@@ -147,6 +150,8 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
 
   /** 「恢复默认」：DELETE 删覆盖档（daemon 404 严格面;钮仅覆盖在座渲染,理论不 404）+ toast */
   const restoreDefault = (row: PromptSlotRow): void => {
+    if (restoring !== '') return;
+    setRestoring(row.id);
     conn
       .promptDelete(row.id, { scope: myScope, ...(scopeRoot === undefined ? {} : { root: scopeRoot }) })
       .then(() => {
@@ -154,7 +159,8 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
         reloadRows();
         if (sel === row.id) setSel(null); // 选中槽被恢复:弹窗随读面换新（builtin 回显）,收起防陈旧写
       })
-      .catch(() => showToast(t('Restore failed — the override file may already be gone', '恢复失败——覆盖档可能已被移除')));
+      .catch(() => showToast(t('Restore failed — the override file may already be gone', '恢复失败——覆盖档可能已被移除')))
+      .finally(() => setRestoring(''));
   };
 
   const selRow = sel !== null ? rows?.find((r) => r.id === sel) : undefined;
@@ -203,9 +209,11 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
                         恢复默认在编辑左;前缀图标同裁定(Pencil/RotateCcw,
                         sx-create-in-chat 行内 flex 族复用) */}
                     {row.overrides.some((o) => o.scope === myScope) && (
-                      <button type="button" className="sx-add-button sx-create-in-chat" onClick={() => restoreDefault(row)}>
-                        <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
-                        {t('Restore default', '恢复默认')}
+                      <button type="button" className="sx-add-button sx-create-in-chat" disabled={restoring !== ''} aria-busy={restoring === row.id} onClick={() => restoreDefault(row)}>
+                        <BusyContent busy={restoring === row.id}>
+                          <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
+                          {t('Restore default', '恢复默认')}
+                        </BusyContent>
                       </button>
                     )}
                     <button type="button" className="sx-add-button sx-create-in-chat" onClick={() => setSel(row.id)}>
@@ -232,6 +240,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
           title={selRow !== undefined ? t(selRow.titleEn, selRow.titleZh) : sel}
           onClose={() => setSel(null)}
           onSubmit={ed.save}
+          busy={ed.saving}
         >
           <div className="sx-raw-controls">
             {/* 前缀图标:RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
@@ -246,6 +255,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
             className="sx-raw-editor"
             ref={ed.editorRef}
             value={ed.content}
+            placeholder={t('Write the prompt policy text here', '在此填写提示词策略正文')}
             onChange={(e) => ed.setContent(e.target.value)}
             rows={14}
             spellCheck={false}

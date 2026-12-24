@@ -5,6 +5,7 @@ import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import { whenOf, whenSummary } from './cycle';
 import type { ScheduleJobView, ScheduleTargetKind } from '../connection';
+import { BusyContent } from '../components/busy';
 
 /**
  * 列表卡(scheduled-tasks Task 10,spec §9.4):恒四行——首行开关+名称+⋯ 菜单、
@@ -16,6 +17,8 @@ interface ScheduleCardProps {
   readonly job: ScheduleJobView;
   readonly now: number;
   readonly busy: boolean;
+  /** 菜单动作在途：run=立即执行中 / delete=删除中（对应菜单项原地 loading） */
+  readonly pendingAction?: 'run' | 'delete' | null;
   readonly menuOpen: boolean;
   readonly confirmDelete: boolean;
   readonly focus: boolean;
@@ -59,7 +62,7 @@ function targetOf(job: ScheduleJobView): { kind: ScheduleTargetKind; label: stri
 }
 
 export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
-  const { job, now, busy, menuOpen, confirmDelete, focus } = props;
+  const { job, now, busy, pendingAction = null, menuOpen, confirmDelete, focus } = props;
   // 周期说明（「左下角最前面补充调度的周期」）：由 recurrence 反推四档口径
   const summary = whenSummary(whenOf({ recurrence: job.recurrence, startAt: job.startAt }));
   const target = targetOf(job);
@@ -100,9 +103,11 @@ export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
         </button>
         {menuOpen && (
           <div className="sx-menu-pop" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="sx-menuitem" onClick={props.onRun}>
-              <Play size={14} strokeWidth={1.75} />
-              {t('Run now', '立即执行')}
+            <button type="button" className="sx-menuitem" disabled={pendingAction !== null} aria-busy={pendingAction === 'run'} onClick={props.onRun}>
+              <BusyContent busy={pendingAction === 'run'}>
+                <Play size={14} strokeWidth={1.75} />
+                {t('Run now', '立即执行')}
+              </BusyContent>
             </button>
             <button type="button" className="sx-menuitem" onClick={props.onRecords}>
               <History size={14} strokeWidth={1.75} />
@@ -115,10 +120,14 @@ export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
             <button
               type="button"
               className={`sx-menuitem${confirmDelete ? ' sx-schedule-danger' : ''}`}
+              disabled={pendingAction !== null}
+              aria-busy={pendingAction === 'delete'}
               onClick={props.onDelete}
             >
-              <Trash2 size={14} strokeWidth={1.75} />
-              {confirmDelete ? t('Confirm delete', '确认删除') : t('Delete', '删除')}
+              <BusyContent busy={pendingAction === 'delete'}>
+                <Trash2 size={14} strokeWidth={1.75} />
+                {confirmDelete ? t('Confirm delete', '确认删除') : t('Delete', '删除')}
+              </BusyContent>
             </button>
           </div>
         )}

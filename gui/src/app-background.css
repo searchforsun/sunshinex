@@ -13,31 +13,84 @@
 }
 .sx-shell { position: relative; z-index: 1; }
 
-/* 显示背景的层：壳级画布/页面/卡片（半透明，图透出但保持可读） */
-html[data-app-bg] .sx-menu { background: color-mix(in srgb, var(--surface-under) 72%, transparent); }
-html[data-app-bg] .sx-main { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-sidebar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-tabbody { background: transparent; }
-html[data-app-bg] .sx-group-page { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-group-sunx-panel { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-schedules-layer { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-schedules-topbar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-changes-bar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-settings-overlay { background: color-mix(in srgb, var(--surface-under) 76%, transparent); }
-html[data-app-bg] .sx-settings-card > .sx-card-head { background: color-mix(in srgb, var(--surface-elevated) 82%, transparent); }
-html[data-app-bg] .sx-settings-card,
-html[data-app-bg] .sx-card { background: color-mix(in srgb, var(--surface-elevated) 82%, transparent); }
-html[data-app-bg] .sx-settings-main :is(.sx-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group) {
-  background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
+/* 第一层画布全部透明：背景图统一在 body 底色上按设定透明度透出（IDEA: editor + all tool windows） */
+html[data-app-bg] body { background: var(--surface); }
+html[data-app-bg] .sx-menu,
+html[data-app-bg] .sx-main,
+html[data-app-bg] .sx-sidebar,
+html[data-app-bg] .sx-tabbody,
+html[data-app-bg] .sx-group-sunx-panel,
+html[data-app-bg] .sx-schedules-topbar,
+html[data-app-bg] .sx-settings-topbar { background: transparent; }
+
+/* 全屏蒙版页（Sunx 群聊/定时任务/设置页）：作为第一层自带实底 + 独立背景图层，遮住下层正文同时继续透出背景图 */
+html[data-app-bg] .sx-group-page,
+html[data-app-bg] .sx-schedules-layer,
+html[data-app-bg] .sx-settings-overlay {
+  background: var(--surface);
+  isolation: isolate;
 }
-/* 工具窗口/编辑器内：卡片、代码井、diff、终端之外的嵌入式预览也透出（IDEA: editor + all tool windows） */
-html[data-app-bg] .sx-menu-foot { background: color-mix(in srgb, var(--surface-elevated) 82%, transparent); }
-html[data-app-bg] .sx-settings-topbar { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-chat-opening { background: color-mix(in srgb, var(--surface) 70%, transparent); }
-html[data-app-bg] .sx-composer { background: color-mix(in srgb, var(--surface-elevated) 86%, transparent); }
-html[data-app-bg] .sx-group-ask-dock { background: color-mix(in srgb, var(--surface-elevated) 86%, transparent); }
+html[data-app-bg] .sx-settings-overlay { background: var(--surface-under); }
+html[data-app-bg] .sx-group-page::before,
+html[data-app-bg] .sx-schedules-layer::before,
+html[data-app-bg] .sx-settings-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--sx-app-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  opacity: var(--sx-app-bg-opacity, 0);
+}
+
+/* 覆盖式第一层面：列表面板（浮窗抽屉）、冷开过渡面、吸顶条、输入卡/挂起问答卡——理论上属于第一层，
+   但实现上盖在滚动内容之上；直接透明会把下层文字透出来，统一按第一层口径自持实底 + 视口对齐背景图层
+   （实底挡字，独立背景图层继续显示背景图且与全窗底层对齐零接缝） */
+html[data-app-bg] .sx-shell.sx-menu-float .sx-menu,
+html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar,
+html[data-app-bg] .sx-chat-opening,
+html[data-app-bg] .sx-changes-bar,
+html[data-app-bg] .sx-composer,
+html[data-app-bg] .sx-group-ask-dock,
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card {
+  background: var(--surface);
+  isolation: isolate;
+}
+html[data-app-bg] .sx-shell.sx-menu-float .sx-menu { background: var(--surface-under); }
+html[data-app-bg] .sx-composer,
+html[data-app-bg] .sx-group-ask-dock,
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { background: var(--surface-elevated); }
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { position: relative; }
+html[data-app-bg] .sx-shell.sx-menu-float .sx-menu::before,
+html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar::before,
+html[data-app-bg] .sx-chat-opening::before,
+html[data-app-bg] .sx-changes-bar::before,
+html[data-app-bg] .sx-composer::before,
+html[data-app-bg] .sx-group-ask-dock::before,
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: var(--sx-app-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  opacity: var(--sx-app-bg-opacity, 0);
+}
+
+/* 工具窗口/编辑器内部：卡片半透明；代码井/diff 半透明；终端画布透明（Web 页签真实网页保持不透明） */
+html[data-app-bg] .sx-card,
+html[data-app-bg] .sx-settings-card { background: color-mix(in srgb, var(--surface-elevated) 78%, transparent); }
 html[data-app-bg] :is(.todo-card, .tb-card, .sx-sunxboard-card, .sx-agents-card, .sx-card-form) {
-  background: color-mix(in srgb, var(--surface-elevated) 84%, transparent);
+  background: color-mix(in srgb, var(--surface-elevated) 80%, transparent);
 }
 html[data-app-bg] :is(
   .code-block, .entry-tool .tool-detail, .entry-tool .tool-result, .tool-md, .tool-io,
@@ -45,10 +98,15 @@ html[data-app-bg] :is(
   .sx-change-body, .sx-turn-diff-body, .mermaid-svg, .mermaid-pending.mermaid-draft,
   .mermaid-fallback, .mermaid-error, .files-md pre
 ) {
-  background-color: color-mix(in srgb, var(--sx-code-bg, var(--surface-code)) 84%, transparent);
+  background-color: color-mix(in srgb, var(--sx-code-bg, var(--surface-code)) 82%, transparent);
 }
 html[data-app-bg] .code-block pre { background-color: transparent; }
-html[data-app-bg] .mermaid-svg { background-color: color-mix(in srgb, var(--sx-code-bg, var(--surface-code)) 84%, transparent); }
+html[data-app-bg] .mermaid-svg { background-color: color-mix(in srgb, var(--sx-code-bg, var(--surface-code)) 82%, transparent); }
+/* 终端画布透明（xterm allowTransparency + theme 透明底色；.sx-pty 容器本身透明） */
+html[data-app-bg] .sx-pty { background: transparent; }
+html[data-app-bg] .sx-pty .xterm,
+html[data-app-bg] .sx-pty .xterm-viewport,
+html[data-app-bg] .sx-pty .xterm-screen { background-color: transparent !important; }
 /* Monaco 编辑器画布透明：文件源码与 diff 视图透出底层背景（行/选区块仍保留语法色） */
 html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor,
 html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-editor-background,
@@ -57,13 +115,26 @@ html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-diff-editor,
 html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-diff-editor .monaco-editor-background {
   background-color: transparent !important;
 }
-/* 不显示背景的层（保持不透明，不在此处加透规则）：模态/浮动弹层/下拉菜单/提示条/toast/
-   挂起审批与问答卡/终端 xterm/Web 页签真实网页/连接门/暴露横幅/图片灯箱/预览弹窗 */
+
+/* 设置页：页面外底/菜单/顶栏透出自层背景图；区块卡片与代码井保持实底，表单可读且不透字 */
+html[data-app-bg] .sx-settings-overlay :is(.sx-card, .sx-settings-card, .sx-mcp-card, .sx-agent-card, .sx-agent-builtin, .sx-provider-card, .sx-rc, .sx-perm-col, .sx-shortcuts-group, .sx-card-form) {
+  background: var(--surface-elevated);
+}
+html[data-app-bg] .sx-settings-overlay .sx-settings-card > .sx-card-head { background: var(--surface-elevated); }
+html[data-app-bg] .sx-settings-overlay :is(.code-block, .files-md pre, .mermaid-svg, .entry-tool .tool-detail) {
+  background-color: var(--sx-code-bg, var(--surface-code));
+}
+/* 不显示背景的层（保持不透明/原状）：模态/浮动弹层/下拉菜单/提示条/toast/挂起审批与问答卡/
+   Web 页签真实网页/连接门/暴露横幅/图片灯箱/预览弹窗 */
 
 /* 设置行控件 */
 .sx-bg-ctl { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .sx-bg-upload {
   width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 5px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -74,6 +145,7 @@ html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-diff-editor .monaco-ed
 }
 .sx-bg-upload:hover:not(:disabled) { border-color: var(--border-strong); }
 .sx-bg-upload:disabled { opacity: 0.5; cursor: default; }
+.sx-bg-upload svg { width: 14px; height: 14px; flex: none; }
 .sx-bg-file-input { display: none; }
 .sx-bg-opacity-row {
   display: flex;
@@ -82,7 +154,57 @@ html[data-app-bg] :is(.files-editor, .diff-panel) .monaco-diff-editor .monaco-ed
   color: var(--fg-secondary);
   font-size: calc(14px * var(--fz));
 }
-.sx-bg-opacity-row input[type='range'] { flex: 1; min-width: 80px; accent-color: var(--accent); }
+.sx-bg-opacity-row input[type='range'] {
+  flex: 1;
+  min-width: 80px;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  accent-color: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.sx-bg-opacity-row input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0,
+    var(--accent) var(--sx-bg-pct, 0%),
+    color-mix(in srgb, var(--fg) 15%, transparent) var(--sx-bg-pct, 0%),
+    color-mix(in srgb, var(--fg) 15%, transparent) 100%
+  );
+}
+.sx-bg-opacity-row input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-elevated);
+}
+.sx-bg-opacity-row input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+.sx-bg-opacity-row input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.sx-bg-opacity-row input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-elevated);
+}
 .sx-bg-opacity-val { flex: none; min-width: 3.6em; text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
 .sx-bg-error { margin: 0; color: var(--err); font-size: calc(14px * var(--fz)); }
 

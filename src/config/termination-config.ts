@@ -79,21 +79,31 @@ export function resolveRunWindow(adapter?: { contextWindow?: number }, env: Node
   return typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : contextWindowTokens(env);
 }
 
-/** 主链单 run token 硬上限（缺省不设——护栏只靠步数/墙钟，预算是兜底不是限制；见 src/loop/nodes.ts agentNode） */
+/** 预算帽解析：0 = 不限制（返回 undefined）；正整数生效；负数/小数/非法文本 fail-fast 带槽名 */
+function tokenCapOrUndefined(env: NodeJS.ProcessEnv, key: string): number | undefined {
+  const raw = env[key];
+  if (raw === undefined || raw.trim() === '') return undefined;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) {
+    throw new Error(`Invalid ${key}: ${raw} (expect non-negative integer; 0 = no limit)`);
+  }
+  return n === 0 ? undefined : n;
+}
+
+/** 主链单 run token 硬上限（缺省不设=0；0 表示不限制——护栏靠步数与墙钟，预算是兜底不是限制） */
 export function mainTokenCapEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
-  return positiveIntOrUndefined(env, 'SUNSHINEX_MAX_TOKENS');
+  return tokenCapOrUndefined(env, 'SUNSHINEX_MAX_TOKENS');
 }
 
-/** 子智能体 token 硬上限（缺省不设，与父级剩余解耦——spawn/graph 两通道同口径；见 src/harness/reactor.ts spawn 预算源） */
+/** 子智能体 token 硬上限（缺省不设=0；0 表示不限制，与父级剩余解耦——spawn/graph 两通道同口径） */
 export function subagentTokenCapEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
-  return positiveIntOrUndefined(env, 'SUNSHINEX_SUBAGENT_TOKEN_CAP');
+  return tokenCapOrUndefined(env, 'SUNSHINEX_SUBAGENT_TOKEN_CAP');
 }
 
-/** team 预算帽（spec §5.6，缺省不设）：任务板整队 tokens 累计上限，超帽后 drain/claim 双前置拦截——
- *  任务留 pending 不失败；口径同 subagentTokenCapEnv（未设/空=undefined，非正整数 fail-fast 带槽名），
- *  消费点为 harness 装配处的 TaskBoard 注入（src/harness/index.ts） */
+/** team 预算帽（缺省不设=0；0 表示不限制）：任务板整队 tokens 累计上限，超帽后 drain/claim 双前置拦截——
+ *  任务留 pending 不失败；消费点为 harness 装配处的 TaskBoard 注入（src/harness/index.ts） */
 export function teamTokenCapEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number | undefined {
-  return positiveIntOrUndefined(env, 'SUNSHINEX_TEAM_TOKEN_CAP');
+  return tokenCapOrUndefined(env, 'SUNSHINEX_TEAM_TOKEN_CAP');
 }
 
 /** teammate 数量帽（「4 太少」提额）：SUNSHINEX_MAX_TEAMMATES 正整数生效，

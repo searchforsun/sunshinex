@@ -7,6 +7,7 @@ import {
 import type { SunxGroupMemberRow, SunxGroupPatch } from '../../connection-types';
 import { DEFAULT_PEER_LOOP_DEPTH_CAP, DEFAULT_PEER_RATE_LIMIT_PER_MINUTE } from '../../group-contract';
 import { ModalShell } from '../../components/modal-shell';
+import { BusyContent } from '../../components/busy';
 
 /** ask 回答值形（与宿主同源：Connection.replyAsk 第二参） */
 type AskAnswer = Parameters<Connection['replyAsk']>[1];
@@ -541,7 +542,9 @@ function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialD
         {error !== '' && <p className="dirpicker-error" role="alert">{error}</p>}
         <div className="dirpicker-foot">
           <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
-          <button type="button" className="primary" disabled={busy} onClick={() => { void submit(); }}>{t('Save', '保存')}</button>
+          <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={() => { void submit(); }}>
+            <BusyContent busy={busy}>{t('Save', '保存')}</BusyContent>
+          </button>
         </div>
       </div>
     </div>,
@@ -582,8 +585,8 @@ function GroupDeleteDialog({ onClose, onConfirm }: {
       </div>
       <div className="sx-turn-confirm-actions">
         <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
-        <button type="button" className="sx-danger-solid" disabled={busy} onClick={() => { void submit(); }}>
-          {busy ? t('Deleting…', '删除中…') : t('Delete group', '删除群聊')}
+        <button type="button" className="sx-danger-solid" disabled={busy} aria-busy={busy} onClick={() => { void submit(); }}>
+          <BusyContent busy={busy}>{busy ? t('Deleting…', '删除中…') : t('Delete group', '删除群聊')}</BusyContent>
         </button>
       </div>
     </ModalShell>
@@ -617,17 +620,28 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
   lightbox: string | undefined;
   setLightbox: (v: string | undefined) => void;
 }): JSX.Element {
+  const [renaming, setRenaming] = useState(false);
+  const submitRename = (): void => {
+    if (renaming) return;
+    const result = rename();
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setRenaming(true);
+      void Promise.resolve(result).catch(() => undefined).finally(() => setRenaming(false));
+    }
+  };
   return (
     <>
       {nameOpen && createPortal(
-        <div className="modal-overlay" onClick={() => setNameOpen(false)}>
+        <div className="modal-overlay" onClick={() => { if (!renaming) setNameOpen(false); }}>
           <div className="modal-body rename-dialog" role="dialog" aria-label={t('Rename group', '编辑群名')} onClick={(e) => e.stopPropagation()}>
             <div className="dirpicker-head">{t('Rename group', '编辑群名')}</div>
             {/* 编辑群名（「和编辑会话名一致,不要前缀图标」）：裸输入框 */}
-            <input className="chat-title-input" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void rename(); }} autoFocus />
+            <input className="chat-title-input" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submitRename(); }} autoFocus />
             <div className="dirpicker-foot">
-              <button type="button" onClick={() => setNameOpen(false)}>{t('Cancel', '取消')}</button>
-              <button type="button" className="primary" onClick={() => { void rename(); }}>{t('Save', '保存')}</button>
+              <button type="button" disabled={renaming} onClick={() => setNameOpen(false)}>{t('Cancel', '取消')}</button>
+              <button type="button" className="primary" disabled={renaming} aria-busy={renaming} onClick={submitRename}>
+                <BusyContent busy={renaming}>{t('Save', '保存')}</BusyContent>
+              </button>
             </div>
           </div>
         </div>,

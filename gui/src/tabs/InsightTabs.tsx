@@ -16,6 +16,7 @@ import { ClampBlock } from '../clamp-block';
 import { highlightCommand, stripAnsi } from '../highlight';
 import { useFetch } from '../use-fetch';
 import { BoardEmptyState, TabRefreshButton, useArmDelete } from './tab-bits';
+import { BusyContent } from '../components/busy';
 
 /**
  * G10-C6 右栏两面板(spec §7 映射:/tasks /memory 的 GUI 承载;/context 面板未挂载已清,承载归会话流):
@@ -149,11 +150,15 @@ export function BgTasksTab({
   const [actError, setActError] = useState('');
   /** 二段确认武装态(「点击按钮变红边框」):首击武装,3s 内再击执行——useArmDelete 单点(D93) */
   const { armed: armedId, arm: setArmedId, disarm: clearArmed } = useArmDelete();
+  const [stopping, setStopping] = useState('');
   const stopTask = (e: React.MouseEvent, id: string): void => {
     e.stopPropagation();
-    conn.taskStop(sessionId, id)
+    if (stopping !== '') return;
+    setStopping(id);
+    void conn.taskStop(sessionId, id)
       .then(() => { setActError(''); return onRefresh?.(); })
-      .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`));
+      .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`))
+      .finally(() => setStopping(''));
   };
   const rows = [...liveRows].sort((a, b) => b.startedAt - a.startedAt);
   return (
@@ -212,9 +217,11 @@ export function BgTasksTab({
                   {r.status === 'running' && typeof conn.taskStop === 'function' && (
                     <button
                       type="button"
-                      className={`sx-changes-act bg-act${armedId === r.id ? ' arm' : ''}`}
+                      className={`sx-changes-act bg-act${armedId === r.id || stopping === r.id ? ' arm' : ''}`}
                       aria-label={`stop ${r.id}`}
+                      aria-busy={stopping === r.id}
                       data-tip={armedId === r.id ? t('Click again to confirm', '再次点击确认') : t('Stop', '停止')}
+                      disabled={stopping !== ''}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (armedId === r.id) {
@@ -225,7 +232,9 @@ export function BgTasksTab({
                         }
                       }}
                     >
-                      <Square size={14} strokeWidth={2} aria-hidden="true" />
+                      <BusyContent busy={stopping === r.id}>
+                        <Square size={14} strokeWidth={2} aria-hidden="true" />
+                      </BusyContent>
                     </button>
                   )}
                   {/* 耗时右侧(「时间放右侧,创建时间之前」):开头位退役 */}
@@ -311,7 +320,7 @@ export function MemoryTab({
     refreshNonce,
     catalogNonce,
   });
-  const [deleting, setDeleting] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
   /** 删除二段确认(共享 useArmDelete 单点,D93——settings ConfirmDeleteButton 同语义):首击武装(红),3s 内再击执行,超时解除 */
   const { armed: armSlug, arm: setArmSlug, disarm: clearArmSlug } = useArmDelete();
@@ -330,15 +339,15 @@ export function MemoryTab({
     markJumpHighlight(li);
   }, [focus, data, onFocusConsumed]);
   const remove = (slug: string): void => {
-    if (root === '') return;
-    setDeleting(true);
+    if (root === '' || deleting !== null) return;
+    setDeleting(slug);
     conn
       .removeMemory(root, [slug])
       .then(() => {
         if (expandedSlug === slug) setExpandedSlug(null);
         reload();
       })
-      .finally(() => setDeleting(false));
+      .finally(() => setDeleting(null));
   };
   return (
     <div className="insight-tab">
@@ -382,12 +391,14 @@ export function MemoryTab({
                 <span className="mem-date"><Clock size={14} strokeWidth={1.75} aria-hidden="true" />{m.modified.slice(0, 10)}</span>
                 <button
                   type="button"
-                  className={`sx-changes-act mem-del${armSlug === m.slug ? ' arm' : ''}`}
+                  className={`sx-changes-act mem-del${armSlug === m.slug || deleting === m.slug ? ' arm' : ''}`}
                   aria-label={armSlug === m.slug ? `confirm delete ${m.slug}` : `delete ${m.slug}`}
+                  aria-busy={deleting === m.slug}
                   data-tip={armSlug === m.slug ? t('Click again to confirm', '再次点击确认') : t('Delete', '删除')}
-                  disabled={deleting}
+                  disabled={deleting !== null}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (deleting !== null) return;
                     if (armSlug === m.slug) {
                       remove(m.slug);
                       clearArmSlug();
@@ -396,7 +407,9 @@ export function MemoryTab({
                     }
                   }}
                 >
-                  <Trash2 size={14} strokeWidth={1.75} />
+                  <BusyContent busy={deleting === m.slug}>
+                    <Trash2 size={14} strokeWidth={1.75} />
+                  </BusyContent>
                 </button>
               </div>
               {expandedSlug === m.slug && (
@@ -474,17 +487,17 @@ export function LearnedSkillsTab({
   }, [focus?.nonce, data]);
   /** 删除二段确认(与记忆行同语义,useArmDelete 单点,D93):首击武装(红),3s 内再击执行,超时解除 */
   const { armed: armId, arm: setArmId, disarm: clearArmId } = useArmDelete();
-  const [deleting, setDeleting] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
   // 删除失败可见化(D30 口径:无 catch=unhandled rejection+零反馈;InsightTabs 停止失败横幅同款)
   const [actError, setActError] = useState('');
   const learned = (data?.groups ?? []).filter((g) => g.source === 'learned').flatMap((g) => g.skills);
   const remove = (id: string): void => {
-    if (root === '') return;
-    setDeleting(true);
+    if (root === '' || deleting !== null) return;
+    setDeleting(id);
     conn.skillsRemove(root, id)
       .then(() => { setActError(''); return reload(); })
       .catch((err: unknown) => setActError(`${t('Delete failed', '删除失败')}: ${err instanceof Error ? err.message : String(err)}`))
-      .finally(() => setDeleting(false));
+      .finally(() => setDeleting(null));
   };
   return (
     <div className="insight-tab">
@@ -521,12 +534,14 @@ export function LearnedSkillsTab({
                 {s.createdMs !== undefined && <span className="mem-date"><Clock size={14} strokeWidth={1.75} aria-hidden="true" />{new Date(s.createdMs).toISOString().slice(0, 10)}</span>}
                 <button
                   type="button"
-                  className={`sx-changes-act mem-del${armId === s.id ? ' arm' : ''}`}
+                  className={`sx-changes-act mem-del${armId === s.id || deleting === s.id ? ' arm' : ''}`}
                   aria-label={armId === s.id ? `confirm delete ${s.id}` : `delete ${s.id}`}
+                  aria-busy={deleting === s.id}
                   data-tip={armId === s.id ? t('Click again to confirm', '再次点击确认') : t('Delete', '删除')}
-                  disabled={deleting}
+                  disabled={deleting !== null}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (deleting !== null) return;
                     if (armId === s.id) {
                       remove(s.id);
                       clearArmId();
@@ -535,7 +550,9 @@ export function LearnedSkillsTab({
                     }
                   }}
                 >
-                  <Trash2 size={14} strokeWidth={1.75} />
+                  <BusyContent busy={deleting === s.id}>
+                    <Trash2 size={14} strokeWidth={1.75} />
+                  </BusyContent>
                 </button>
               </div>
               {expandedId === s.id && (
@@ -624,13 +641,17 @@ export function SubagentsTab({
   }, [focus?.nonce]);
   /** 停止失败可见化(后台命令页同款) */
   const [actError, setActError] = useState('');
+  const [stopping, setStopping] = useState('');
   /** 二段确认武装态(后台命令页同款):首击武装,3s 内再击执行 */
   const { armed: armedId, arm: setArmedId, disarm: clearArmed } = useArmDelete();
   const stopRow = (e: React.MouseEvent, r: import('../pages/chat/use-chat-derived').SubagentListRow): void => {
     e.stopPropagation();
+    if (stopping !== '') return;
+    setStopping(r.key);
     const op = r.origin === 'async' ? conn.taskStop(sessionId, r.key) : conn.sessionInterrupt(sessionId);
-    op.then(() => { setActError(''); return onRefresh?.(); })
-      .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`));
+    void op.then(() => { setActError(''); return onRefresh?.(); })
+      .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`))
+      .finally(() => setStopping(''));
   };
   const rowRefs = useRef(new Map<string, HTMLElement>());
   // 行定位 nonce 消费制(后台命令页同款根修):deps 带 rows 仅为「数据未到等到场重试」,
@@ -695,9 +716,11 @@ export function SubagentsTab({
                   {running && (
                     <button
                       type="button"
-                      className={`sx-changes-act bg-act${armedId === r.key ? ' arm' : ''}`}
+                      className={`sx-changes-act bg-act${armedId === r.key || stopping === r.key ? ' arm' : ''}`}
                       aria-label={`stop ${r.key}`}
+                      aria-busy={stopping === r.key}
                       data-tip={armedId === r.key ? t('Click again to confirm', '再次点击确认') : r.origin === 'sync' ? t('Stop (interrupts the running turn)', '停止（将中止本轮运行）') : t('Stop', '停止')}
+                      disabled={stopping !== ''}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (armedId === r.key) {
@@ -708,7 +731,9 @@ export function SubagentsTab({
                         }
                       }}
                     >
-                      <Square size={14} strokeWidth={2} aria-hidden="true" />
+                      <BusyContent busy={stopping === r.key}>
+                        <Square size={14} strokeWidth={2} aria-hidden="true" />
+                      </BusyContent>
                     </button>
                   )}
                   <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RestorePlan } from '../../connection';
 import { t } from '../../i18n';
 import { ModalShell } from '../../components/modal-shell';
+import { BusyContent } from '../../components/busy';
 
 /** 回退二次确认弹窗:取消 / 回退会话 / 回退会话和文件。挂 body——转录行在 content-visibility
  *  容器内,fixed 遮罩会被裁。文件清单为空或拉取失败时「和文件」置灰(没有可回退的记录) */
@@ -14,6 +15,7 @@ export function TurnConfirmDialog({ resend, loadPlan, onCancel, onConfirm }: {
 }): JSX.Element {
   const [files, setFiles] = useState<RestorePlan['files'] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [acting, setActing] = useState<'session' | 'files' | null>(null);
   const busyRef = useRef(false);
   const loadPlanRef = useRef(loadPlan);
   useEffect(() => {
@@ -38,9 +40,11 @@ export function TurnConfirmDialog({ resend, loadPlan, onCancel, onConfirm }: {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
+    setActing(restoreFiles ? 'files' : 'session');
     void onConfirm(restoreFiles).finally(() => {
       busyRef.current = false;
       setBusy(false);
+      setActing(null);
     });
   };
   const title = resend ? t('Rewind and resend?', '回退并重新发送?') : t('Rewind to this turn?', '回退到这一轮?');
@@ -72,8 +76,12 @@ export function TurnConfirmDialog({ resend, loadPlan, onCancel, onConfirm }: {
       <div className="sx-turn-confirm-actions">
         <button type="button" disabled={busy} onClick={cancel}>{t('Cancel', '取消')}</button>
         {/* 确认/继续钮=反色实心(.primary),取消=同色系 ghost */}
-        <button type="button" className="primary" disabled={busy} onClick={() => confirm(false)}>{t('Rewind session', '回退会话')}</button>
-        <button type="button" className="primary" disabled={busy || files === null || files.length === 0} onClick={() => confirm(true)}>{t('Rewind session and files', '回退会话和文件')}</button>
+        <button type="button" className="primary" disabled={busy} aria-busy={busy && acting === 'session'} onClick={() => confirm(false)}>
+          <BusyContent busy={busy && acting === 'session'}>{t('Rewind session', '回退会话')}</BusyContent>
+        </button>
+        <button type="button" className="primary" disabled={busy || files === null || files.length === 0} aria-busy={busy && acting === 'files'} onClick={() => confirm(true)}>
+          <BusyContent busy={busy && acting === 'files'}>{t('Rewind session and files', '回退会话和文件')}</BusyContent>
+        </button>
       </div>
     </ModalShell>
   );

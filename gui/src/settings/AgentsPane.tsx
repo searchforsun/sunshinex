@@ -394,6 +394,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
             setForm(null);
           }}
           onSubmit={submitDrawer}
+          busy={saving}
         >
           {/*  弹窗字段面改 ModalField 表单行(标签行+控件行纵向,对齐主设置面);
               isolation/executor 原生自由输入换共享 Select(闭集=daemon 写面枚举守卫同域:
@@ -403,10 +404,10 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
             <input className="sx-setting-input" aria-label="agent id" value={form.id} readOnly={form.editing} disabled={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="writer" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Name', '名称')}>
-            <input className="sx-setting-input" aria-label="agent name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label="agent name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Writer" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Description', '描述')}>
-            <input className="sx-setting-input" aria-label="agent description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label="agent description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('One-line role for the model to pick this agent', '一句话职责，供模型选用该智能体')} spellCheck={false} />
           </ModalField>
           {/* 与团队弹窗同形(「智能体也要一致,中文 i18n,开关」):开关左置+中文标签 */}
           <div className="sx-switch-row sx-switch-row-lead">
@@ -458,7 +459,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
             </ModalField>
           )}
           <ModalField label={t('Instructions', '指令正文')}>
-            <textarea aria-label="agent body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={6} spellCheck={false} />
+            <textarea aria-label="agent body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={6} placeholder={t('Role, responsibilities and working style', '角色、职责与工作方式')} spellCheck={false} />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>

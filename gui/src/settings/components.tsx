@@ -8,6 +8,7 @@ import { isDefaultWorkspacePath } from '../ui-util';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
 import { ModalShell } from '../components/modal-shell';
+import { BusyContent } from '../components/busy';
 import { ProjectSelect, projectRowIcon, projectRowLabel, type ProjectSelectConn, type ProjectSelectRow } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
 import { usePopOutsideClose } from '../use-pop-outside-close';
@@ -377,6 +378,7 @@ interface EditorModalProps {
   readonly titleIcon?: ReactNode;
   readonly onClose: () => void;
   readonly onSubmit: () => void;
+  readonly busy?: boolean;
   readonly children?: ReactNode;
   /** 透传 ModalShell 修饰类(尺寸/行为覆写钩子;缺省无) */
   readonly modifier?: string;
@@ -386,7 +388,7 @@ interface EditorModalProps {
  *  组合(D96)+form 体 Save/Cancel 尾栏;尺寸  加宽:min(92vw,680px)/max-height
  *  84vh 内滚动(app.css 覆写段)。modifier:透传 ModalShell 修饰类——通道新增弹窗
  *  固定高防抖(sx-channel-add)用 */
-export function EditorModal({ open, title, onClose, onSubmit, children, modifier }: EditorModalProps): JSX.Element | null {
+export function EditorModal({ open, title, onClose, onSubmit, busy = false, children, modifier }: EditorModalProps): JSX.Element | null {
   if (!open) return null;
   return (
     <ModalShell title={title} onClose={onClose} backdropClose={false} modifier={modifier}>
@@ -394,16 +396,19 @@ export function EditorModal({ open, title, onClose, onSubmit, children, modifier
         className="sx-editor-modal-body"
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy) return;
           onSubmit();
         }}
       >
         <div className="sx-editor-modal-fields">{children}</div>
         <div className="sx-card-actions sx-editor-modal-actions">
           {/* 按钮位（「取消等在左侧,确认保存等在右侧」）：取消左/保存右,容器 space-between */}
-          <button type="button" onClick={onClose}>
+          <button type="button" disabled={busy} onClick={onClose}>
             {t('Cancel', '取消')}
           </button>
-          <button type="submit" className="primary">{t('Save', '保存')}</button>
+          <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
+            <BusyContent busy={busy}>{t('Save', '保存')}</BusyContent>
+          </button>
         </div>
       </form>
     </ModalShell>
@@ -437,7 +442,7 @@ interface ConfirmDeleteButtonProps {
   readonly ariaLabel: string;
   readonly disabled?: boolean;
   readonly dataTip?: string;
-  readonly onConfirm: () => void;
+  readonly onConfirm: () => void | Promise<unknown>;
 }
 
 /** 两段式删除确认钮(「删除按钮应该有二次确认,原地显示确认红按钮」):
@@ -446,8 +451,10 @@ interface ConfirmDeleteButtonProps {
  *  无弹窗无遮罩。aria-label 恒定不变段,accessible name 稳定 */
 export function ConfirmDeleteButton({ ariaLabel, disabled, dataTip, onConfirm, icon = false }: ConfirmDeleteButtonProps & { icon?: boolean }): JSX.Element {
   const [armed, setArmed] = useState(false);
+  const [pending, setPending] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
+  const mounted = useRef(true);
   const disarm = (): void => {
     setArmed(false);
     if (timer.current !== null) {
@@ -455,10 +462,39 @@ export function ConfirmDeleteButton({ ariaLabel, disabled, dataTip, onConfirm, i
       timer.current = null;
     }
   };
-  useEffect(() => () => disarm(), []); // 卸载兜底:在途计时器不泄漏(含换段/关闭弹窗)
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      disarm();
+    };
+  }, []); // 卸载兜底:在途计时器不泄漏(含换段/关闭弹窗)
   useEffect(() => {
     if (armed) btnRef.current?.focus(); // 武装即落焦:Enter=确认;点击他处=失焦解除
   }, [armed]);
+  const runConfirm = (): void => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    let result: void | Promise<unknown>;
+    try {
+      result = onConfirm();
+    } catch (err) {
+      disarm();
+      throw err;
+    }
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setPending(true);
+      Promise.resolve(result).catch(() => undefined).finally(() => {
+        if (!mounted.current) return;
+        setPending(false);
+        setArmed(false);
+      });
+      return;
+    }
+    disarm();
+  };
   return (
     <button
       ref={btnRef}
@@ -466,21 +502,24 @@ export function ConfirmDeleteButton({ ariaLabel, disabled, dataTip, onConfirm, i
       className={`${armed ? 'sx-del-confirm' : ''}${icon ? ' sx-del-iconbtn' : ''}`.trim() || undefined}
       aria-label={ariaLabel}
       data-tip={dataTip}
-      disabled={disabled}
+      disabled={disabled === true || pending}
+      aria-busy={pending}
       onClick={() => {
+        if (disabled === true || pending) return;
         if (armed) {
-          disarm();
-          onConfirm();
+          runConfirm();
           return;
         }
         setArmed(true);
         timer.current = setTimeout(disarm, DELETE_CONFIRM_MS);
       }}
       onBlur={() => {
-        if (armed) disarm();
+        if (armed && !pending) disarm();
       }}
     >
-      {icon ? <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> : armed ? t('Confirm delete', '确认删除') : t('Delete', '删除')}
+      <BusyContent busy={pending}>
+        {icon ? <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> : armed ? t('Confirm delete', '确认删除') : t('Delete', '删除')}
+      </BusyContent>
     </button>
   );
 }

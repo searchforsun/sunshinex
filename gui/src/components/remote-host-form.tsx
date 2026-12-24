@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { SecretInput, Select } from './controls';
+import { BusyContent } from './busy';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
 
 /**
@@ -289,7 +290,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
           <SecretInput
             ariaLabel={t('SSH password', 'SSH 密码')}
             value={secret}
-            placeholder={secretKeep ? t(SECRET_KEEP_HINT.en, SECRET_KEEP_HINT.zh) : undefined}
+            placeholder={secretKeep ? t(SECRET_KEEP_HINT.en, SECRET_KEEP_HINT.zh) : t('Enter password', '输入密码')}
             onChange={setSecret}
             autoComplete="new-password"
           />
@@ -301,7 +302,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
           <SecretInput
             ariaLabel={t('Key passphrase (optional)', '密钥口令(可选)')}
             value={secret}
-            placeholder={secretKeep ? t(SECRET_KEEP_HINT.en, SECRET_KEEP_HINT.zh) : undefined}
+            placeholder={secretKeep ? t(SECRET_KEEP_HINT.en, SECRET_KEEP_HINT.zh) : t('Optional key passphrase', '可选密钥口令')}
             onChange={setSecret}
           />
         </div>
@@ -323,14 +324,16 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
             {t('Cancel', '取消')}
           </button>
         )}
-        <button type="button" className="primary" disabled={busy} onClick={submit}>
-          {editing
-            ? busy
-              ? t('Saving…', '保存中…')
-              : t('Save', '保存')
-            : busy
-              ? t('Adding…', '添加中…')
-              : t('Add and test', '添加并测试')}
+        <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={submit}>
+          <BusyContent busy={busy}>
+            {editing
+              ? busy
+                ? t('Saving…', '保存中…')
+                : t('Save', '保存')
+              : busy
+                ? t('Adding…', '添加中…')
+                : t('Add and test', '添加并测试')}
+          </BusyContent>
         </button>
       </div>
     </div>

@@ -308,9 +308,7 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
                         ariaLabel={`${t('Delete', '删除')} ${e.name}`}
                         dataTip={t('Delete', '删除')}
                         disabled={saving}
-                        onConfirm={() => {
-                          void runOp({ op: 'remove', name: e.name });
-                        }}
+                        onConfirm={() => runOp({ op: 'remove', name: e.name })}
                       />
                       <button
                         type="button"
@@ -384,6 +382,7 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
           title={modal.mode === 'edit' ? t('Edit voice model', '编辑语音模型') : t('Add voice model', '添加语音模型')}
           onClose={() => setModal(null)}
           onSubmit={saveForm}
+          busy={saving}
         >
           <ModalField label={t('Name', '名称')}>
             <input
@@ -391,6 +390,7 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
               aria-label={t('Name', '名称')}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Whisper"
               spellCheck={false}
             />
           </ModalField>
@@ -417,6 +417,7 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
               aria-label={t('Model ID', '模型标识')}
               value={form.model}
               onChange={(e) => setForm({ ...form, model: e.target.value })}
+              placeholder="whisper-1"
               spellCheck={false}
             />
           </ModalField>
@@ -425,6 +426,7 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
               ariaLabel={t('API key', 'API 密钥')}
               value={form.apiKey}
               autoComplete="new-password"
+              placeholder="sk-..."
               onChange={(v) => setForm({ ...form, apiKey: v })}
             />
           </ModalField>

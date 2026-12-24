@@ -6,6 +6,7 @@ import { swrGet, swrSet } from '../swr-cache';
 import { ScopeSelect } from './components';
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { DirPicker, type DirPickerConn } from './DirPicker';
+import { BusyContent } from '../components/busy';
 import type { PermissionOpInput, SettingsView } from '../connection';
 
 /**
@@ -125,6 +126,8 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   const [actionError, setActionError] = useState('');
   /** op 串行门(T22 同款):在途写禁后续 op,成功/失败复位 */
   const [saving, setSaving] = useState(false);
+  /** 在途操作槽位（对应 add/remove 按钮原地 loading） */
+  const [acting, setActing] = useState('');
   /** 输入行草稿(键 `${level}:${list}` → 值;成功即清该行) */
   const [draft, setDraft] = useState<Record<string, string>>({});
   /** 信任目录浏览弹窗目标级(null=关闭;onConfirm 填回该级 additionalDirs 草稿) */
@@ -159,16 +162,19 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   const runOp = (op: PermissionOpInput['op'], level: PermLevel, list: PermList, value: string): void => {
     if (saving) return;
     setSaving(true);
+    setActing(`${op}:${level}:${list}${op === 'remove' ? `:${value}` : ''}`);
     setActionError('');
     conn
       .putPermissionOp({ op, scope: level, ...(level === 'project' ? { root } : {}), list, value })
       .then(() => {
         setSaving(false);
+        setActing('');
         if (op === 'add') setDraft((d) => ({ ...d, [`${level}:${list}`]: '' })); // 草稿清空(成功才清,失败保留可改再发)
         load();
       })
       .catch((err: unknown) => {
         setSaving(false);
+        setActing('');
         setActionError(errText(err));
       });
   };
@@ -232,10 +238,11 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                           type="button"
                                           className="sx-perm-chip-x"
                                           aria-label={`${t('remove', '移除')} ${list} (${level}) ${x}`}
+                                          aria-busy={acting === `remove:${level}:${list}:${x}`}
                                           disabled={saving}
                                           onClick={() => runOp('remove', level, list, x)}
                                         >
-                                          ×
+                                          <BusyContent busy={acting === `remove:${level}:${list}:${x}`} size={12}>×</BusyContent>
                                         </button>
                                       )}
                                     </span>
@@ -302,10 +309,11 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                   <button
                                     type="button"
                                     aria-label={t(`+ Add ${list} (${level})`, `+ 添加 ${list} (${level})`)}
+                                    aria-busy={acting === `add:${level}:${list}`}
                                     disabled={saving || trimmed === '' || dup}
                                     onClick={() => addValue(level, list)}
                                   >
-                                    +
+                                    <BusyContent busy={acting === `add:${level}:${list}`}>+</BusyContent>
                                   </button>
                                 </span>
                                 {/* 校验告警行:实时随草稿(不阻断 Add——告警可能是有意保留) */}

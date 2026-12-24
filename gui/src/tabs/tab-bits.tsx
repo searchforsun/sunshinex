@@ -14,7 +14,7 @@ import { t } from '../i18n';
 
 export function TabRefreshButton({ onClick, fetching }: { onClick: () => void; fetching: boolean }): JSX.Element {
   return (
-    <button type="button" className="sx-changes-act" aria-label="refresh" data-tip={t('Refresh', '刷新')} onClick={onClick}>
+    <button type="button" className="sx-changes-act" aria-label="refresh" aria-busy={fetching} data-tip={t('Refresh', '刷新')} disabled={fetching} onClick={onClick}>
       <RefreshCw size={14} strokeWidth={1.75} className={fetching ? 'sx-fetching' : undefined} />
     </button>
   );

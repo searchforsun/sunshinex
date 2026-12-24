@@ -11,6 +11,7 @@ import type { Connection } from '../connection';
 import { t } from '../i18n';
 import { mintSnippetToken } from '../pages/chat/mention';
 import { watchThemeChange } from '../theme';
+import { APP_BG_EVENT } from '../app-background';
 import { Check, Copy } from 'lucide-react';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { TipButton } from '../pages/chat/RunFooter';
@@ -87,6 +88,12 @@ const xtermThemeFor = (p: Palette, background?: string): ITheme => ({
   ...(p.mode === 'light' ? XTERM_ANSI_LIGHT : {}),
 });
 
+/** 全局背景开启时终端画布透出底层（allowTransparency + 透明背景色）；关闭时恢复主题实底 */
+function terminalThemeFor(background?: string): ITheme {
+  const base = xtermThemeFor(effectivePalette(), background);
+  return document.documentElement.dataset.appBg === '1' ? { ...base, background: 'rgba(0, 0, 0, 0)' } : base;
+}
+
 export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAllocated, draft = false, draftRoot = '', onSideAsk, background }: TerminalTabProps): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   /** jsdom 守卫落定面:无布局 → 降级(降级时 pty 已分配记账,关标签链照常 kill) */
@@ -112,7 +119,7 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
    *  缺省井色建——prop 到达即重涂 options.theme */
   useEffect(() => {
     if (termRef.current === null || background === undefined) return;
-    termRef.current.options.theme = xtermThemeFor(effectivePalette(), background);
+    termRef.current.options.theme = terminalThemeFor(background);
   }, [background]);
 
   useEffect(() => {
@@ -229,10 +236,10 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
           const fontSpec = terminalFontSpec(); // 字体预设管线(「终端可控也跟随」):family=--font-mono 生效值,size=--f-code——canvas 接 CSS 变量字符串不解析,经 computed 取实值
           // scrollOnEraseInDisplay:清屏(ED2)把屏上内容推进滚动区而非抹除——新壳启动即发清屏,不开则
           // 回种的历史屏一出现就被抹掉(Windows Terminal/PuTTY 同款 cls 语义)
-          termRef.current = term = new Terminal({ theme: xtermThemeFor(effectivePalette(), backgroundRef.current), fontFamily: fontSpec.family, fontSize: fontSpec.size, scrollOnEraseInDisplay: true });
+          termRef.current = term = new Terminal({ theme: terminalThemeFor(backgroundRef.current), allowTransparency: true, fontFamily: fontSpec.family, fontSize: fontSpec.size, scrollOnEraseInDisplay: true });
           // 主题热随:html[data-theme] 变更即换 theme,存活的 pty 不重连
           const unwatch = watchThemeChange(() => {
-            if (term !== null) term.options.theme = xtermThemeFor(effectivePalette(), background);
+            if (term !== null) term.options.theme = terminalThemeFor(backgroundRef.current);
           });
           unwatchTheme?.(); // 回退重装配覆写前先退订上一轮(观察器滞留面)
           unwatchTheme = unwatch;
@@ -348,12 +355,17 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
       term.options.fontSize = spec.size;
       syncSize();
     };
+    const onAppBg = (): void => {
+      if (term !== null) term.options.theme = terminalThemeFor(backgroundRef.current);
+    };
     window.addEventListener('sunshinex:font-preset', onFontPreset);
+    window.addEventListener(APP_BG_EVENT, onAppBg);
     return () => {
       cancelled = true;
       unwatchTheme?.();
       unwatchTheme = null;
       window.removeEventListener('sunshinex:font-preset', onFontPreset);
+      window.removeEventListener(APP_BG_EVENT, onAppBg);
       cleanupExtra.current?.();
       cleanupExtra.current = null;
       observer?.disconnect();

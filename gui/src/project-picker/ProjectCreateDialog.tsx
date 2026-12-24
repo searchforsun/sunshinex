@@ -4,6 +4,7 @@ import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { t } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
 import { ModalField, ModalShell } from '../components/modal-shell';
+import { BusyContent } from '../components/busy';
 import { NAME_MAX } from './use-rename-workspace';
 import { RemoteHostForm } from '../components/remote-host-form';
 import { DirBrowsePanel } from './DirBrowsePanel';
@@ -362,8 +363,8 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
         <button type="button" disabled={busy} onClick={onCancel}>
           {t('Cancel', '取消')}
         </button>
-        <button type="button" className="primary" disabled={busy || folder === ''} onClick={submit}>
-          {busy ? t('Creating…', '创建中…') : t('Create project', '创建项目')}
+        <button type="button" className="primary" disabled={busy || folder === ''} aria-busy={busy} onClick={submit}>
+          <BusyContent busy={busy}>{busy ? t('Creating…', '创建中…') : t('Create project', '创建项目')}</BusyContent>
         </button>
       </footer>
       {/* 「选择文件夹」浏览弹窗(独立弹窗+「显示文件区域,footer 取消/

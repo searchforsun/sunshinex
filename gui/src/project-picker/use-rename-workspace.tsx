@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { errText, pathBasename } from '../ui-util';
 import { t } from '../i18n';
 import { ModalField, ModalShell } from '../components/modal-shell';
+import { BusyContent } from '../components/busy';
 import { parseRemoteRoot } from '../root-scheme';
 import { Cloud, FolderOpen, Monitor } from 'lucide-react';
 
@@ -159,8 +160,8 @@ export function useRenameWorkspace(
           <button type="button" disabled={busy} onClick={() => setTarget(null)}>
             {t('Cancel', '取消')}
           </button>
-          <button type="button" className="primary" disabled={busy} onClick={submit}>
-            {busy ? t('Saving…', '保存中…') : t('Save', '保存')}
+          <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={submit}>
+            <BusyContent busy={busy}>{busy ? t('Saving…', '保存中…') : t('Save', '保存')}</BusyContent>
           </button>
         </footer>
       </ModalShell>

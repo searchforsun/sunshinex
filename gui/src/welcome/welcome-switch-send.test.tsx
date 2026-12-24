@@ -89,6 +89,8 @@ describe('欢迎页「切换并发送」弹窗(2026-11-16 实测四反馈)', () 
     expect(screen.queryByText(/may block the switch/)).toBeNull(); // 统计中不再误示未提交文案
     const primary = screen.getByRole('button', { name: 'Counting…' });
     expect((primary as HTMLButtonElement).disabled).toBe(true); // 待数盲确认禁令
+    expect(primary.querySelector('.sx-busy-icon')).not.toBeNull(); // 原地 loading 图标
+
     expect((screen.getByRole('button', { name: 'send' }) as HTMLButtonElement).disabled).toBe(true); // 弹窗在场发送钮禁用
     expect(resolveStat).not.toBeNull();
     resolveStat!({ files: 3, added: 9, deleted: 2, dirty: 1, dirtyAdded: 4, dirtyDeleted: 1, missing: false });

@@ -7,7 +7,7 @@ import { swrGet, swrSet } from '../swr-cache';
 import { cacheClearResultText, clearCacheAll } from '../cache-clear';
 import { useAutoToast } from '../use-auto-toast';
 import { KEY_DESCRIPTIONS } from './SettingsForm';
-import { SETTINGS_DEFAULTS } from './settings-defaults';
+import { BusyContent } from '../components/busy';
 
 /**
  * 存储面板(归档保留期/缓存清理 spec §7.1):两卡——①归档会话保留天数(语义键
@@ -46,7 +46,8 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
   const [row, setRow] = useState<SettingsKeyRow | null>(() => cachedRow);
   const [value, setValue] = useState(() => cachedRow?.value ?? '');
   const [cache, setCache] = useState<CacheStatusResp | null>(() => swrGet<CacheStatusResp>(conn, 'settings:cacheStatus') ?? null);
-  const [busy, setBusy] = useState(false);
+  const [busyKey, setBusyKey] = useState('');
+  const busy = busyKey !== '';
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState('');
   /** toast 3s 自隐（useAutoToast 单点，D113）；引用型单清确认计时器独立（确认窗口 3.5s 语义不同） */
@@ -123,7 +124,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
    *  ——并行组合与文案走 cache-clear 共享单点(与 App.clearCacheNow 同源) */
   const clear = (ids: string[] | undefined): void => {
     if (busy) return;
-    setBusy(true);
+    setBusyKey(ids === undefined ? 'all' : ids.join(','));
     setConfirmId(null);
     clearCacheAll(conn, ids)
       .then(async (r) => {
@@ -131,7 +132,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
         load();
       })
       .catch((err: unknown) => setSaveError(errText(err)))
-      .finally(() => setBusy(false));
+      .finally(() => setBusyKey(''));
   };
 
   /** 引用型单清二次确认:首点置确认态(3.5s 复位),再点执行 */
@@ -176,12 +177,17 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
                 aria-label="archiveRetentionDays"
                 min={0}
                 step={1}
-                placeholder={(() => { const d = SETTINGS_DEFAULTS.archiveRetentionDays; return d !== undefined ? t(d.en, d.zh) : undefined; })()}
                 value={value}
+                placeholder={t('0 = keep forever', '0 = 永不清理')}
                 disabled={row?.envOverride === true}
                 data-tip={row?.envOverride === true ? t('Overridden by env — read-only', 'env 覆盖中,改文件不生效') : undefined}
                 onChange={(e) => setValue(e.target.value)}
-                onBlur={(e) => persistRetention(e.target.value)}
+                onBlur={(e) => {
+                  const trimmed = e.target.value.trim();
+                  const normalized = trimmed === '' ? '' : String(Math.max(0, Math.trunc(Number.isFinite(Number(trimmed)) ? Number(trimmed) : 0)));
+                  setValue(normalized);
+                  persistRetention(normalized);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                 }}
@@ -218,11 +224,14 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
               type="button"
               className="sx-storage-btn sx-storage-head-btn"
               disabled={busy}
+              aria-busy={busyKey === 'all'}
               data-tip={t('Clear all safe caches + browser HTTP cache', '清理全部安全缓存与浏览器 HTTP 缓存')}
               onClick={() => clear(undefined)}
             >
-              <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('Clear cache', '清理缓存')}
+              <BusyContent busy={busyKey === 'all'}>
+                <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                {t('Clear cache', '清理缓存')}
+              </BusyContent>
             </button>
           </div>
         </div>
@@ -246,10 +255,13 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
                     aria-label={`clear ${c.id}`}
                     data-tip={c.safe || confirmId === c.id ? undefined : t('Click again within 3.5s to confirm', '3.5 秒内再次点击确认')}
                     disabled={busy}
+                    aria-busy={busyKey === c.id}
                     onClick={() => (c.safe ? clear([c.id]) : clearWithConfirm(c.id))}
                   >
-                    <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {confirmId === c.id ? t('Confirm clear', '确认清理') : t('Clear', '清理')}
+                    <BusyContent busy={busyKey === c.id}>
+                      <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                      {confirmId === c.id ? t('Confirm clear', '确认清理') : t('Clear', '清理')}
+                    </BusyContent>
                   </button>
                 </div>
               </div>
@@ -270,18 +282,21 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
                   className="sx-storage-btn"
                   aria-label="clear http-cache"
                   disabled={busy}
+                  aria-busy={busyKey === 'http-cache'}
                   onClick={() => {
-                    setBusy(true);
+                    setBusyKey('http-cache');
                     void (window.sunshinexWindow?.clearHttpCache?.() ?? Promise.resolve({ ok: true }))
                       .catch(() => undefined)
                       .finally(() => {
-                        setBusy(false);
+                        setBusyKey('');
                         bumpToast(t('Browser cache cleared', '浏览器缓存已清'));
                       });
                   }}
                 >
-                  <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Clear', '清理')}
+                  <BusyContent busy={busyKey === 'http-cache'}>
+                    <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Clear', '清理')}
+                  </BusyContent>
                 </button>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
+import { BusyContent } from '../components/busy';
 
 /**
  * 会话改名弹窗(侧栏双击/顶栏菜单共用形态):标题输入 + 取消/确认;Enter 提交、Esc 取消。
@@ -54,8 +55,8 @@ export function SessionRenameDialog(props: {
           <button type="button" disabled={busy} onClick={props.onCancel}>
             {t('Cancel', '取消')}
           </button>
-          <button type="button" className="primary" disabled={busy || draft.trim() === ''} onClick={submit}>
-            {t('Confirm', '确认')}
+          <button type="button" className="primary" disabled={busy || draft.trim() === ''} aria-busy={busy} onClick={submit}>
+            <BusyContent busy={busy}>{t('Confirm', '确认')}</BusyContent>
           </button>
         </div>
       </div>

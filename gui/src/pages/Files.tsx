@@ -62,18 +62,49 @@ interface LoadState {
 
 const EMPTY_LOAD: LoadState = { file: null, error: null, loading: false };
 
-/** G14.119 面包屑分段：path 在工作区内 → [工作区目录名, ...相对段]；区外 → 绝对段（原样）。
- *  win/posix 双分隔归一后再比对（daemon 回路径分隔符随平台）。 */
-function breadcrumbSegments(path: string, root: string | undefined): string[] {
+/** 面包屑项：label=显示段；dir=该段为目录时的绝对(或相对)目录路径（末段文件无 dir） */
+export interface FilesBreadcrumbItem { readonly label: string; readonly dir?: string; }
+
+/** G14.119 面包屑分段（并带目录路径供点击定位）：path 在工作区内 → [工作区目录名, ...相对段]；
+ *  区外 → 绝对段（原样）。win/posix 双分隔归一后再比对（daemon 回路径分隔符随平台）。 */
+export function breadcrumbItems(path: string, root: string | undefined): FilesBreadcrumbItem[] {
   const norm = path.replace(/\\/g, '/');
+  const sep = path.includes('\\') ? '\\' : '/';
   if (root !== undefined && root !== '') {
     const rootNorm = root.replace(/\\/g, '/').replace(/\/+$/, '');
     if (norm === rootNorm || norm.startsWith(rootNorm + '/')) {
       const ws = rootNorm.split('/').filter(Boolean).pop() ?? rootNorm;
-      return [ws, ...norm.slice(rootNorm.length + 1).split('/').filter(Boolean)];
+      const rootBase = root.replace(/[\\/]+$/, '') || root;
+      const rootSep = root.includes('\\') ? '\\' : '/';
+      const rel = norm === rootNorm ? '' : norm.slice(rootNorm.length + 1);
+      const relParts = rel.split('/').filter(Boolean);
+      const items: FilesBreadcrumbItem[] = [];
+      let cur = rootBase;
+      items.push({ label: ws, ...(relParts.length > 0 ? { dir: cur } : {}) });
+      relParts.forEach((part, idx) => {
+        cur = cur === '' ? part : `${cur}${rootSep}${part}`;
+        const isLast = idx === relParts.length - 1;
+        items.push({ label: part, ...(isLast ? {} : { dir: cur }) });
+      });
+      return items;
     }
   }
-  return norm.split('/').filter(Boolean);
+  const parts = norm.split('/').filter(Boolean);
+  let cur = norm.startsWith('//') ? '//' : norm.startsWith('/') ? '/' : '';
+  return parts.map((part, idx) => {
+    const isLast = idx === parts.length - 1;
+    if (cur === '' || cur.endsWith('/')) cur = `${cur}${part}`;
+    else cur = `${cur}/${part}`;
+    let dirNorm = cur;
+    if (idx === 0 && /^[a-zA-Z]:$/.test(part) && !isLast) dirNorm = `${part}/`;
+    const dir = isLast ? undefined : (sep === '\\' ? dirNorm.replace(/\//g, '\\') : dirNorm);
+    return { label: part, ...(dir !== undefined ? { dir } : {}) };
+  });
+}
+
+/** 目录路径补尾分隔符：registry 文件开签按尾斜杠识别目录并转 openDirectoryPath（左树定位/区外外开） */
+function dirOpenPath(dir: string): string {
+  return /[\\/]$/.test(dir) ? dir : `${dir}${dir.includes('\\') ? '\\' : '/'}`;
 }
 
 /** G14.125 md 内相对 href → 绝对路径（相对当前 md 所在目录解析，支持 ./ 与 ../；绝对 href 原样）。
@@ -354,7 +385,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     // editorTick=Monaco onMount 后自增(首开时 editorRef 尚未就绪,等挂载再定位)
   }, [initialLine, initialLineEnd, lineNonce, load.file?.path, editorTick, clearLineFocus]);
 
-  const segments = load.file !== null ? breadcrumbSegments(load.file.path, root) : [];
+  const breadcrumb = load.file !== null ? breadcrumbItems(load.file.path, root) : [];
   const isMd = load.file !== null && /\.md$/i.test(load.file.path);
   /** 侧栏预览:图片扩展名(type=image 载荷)→ dataURL 直显替代源码视图 */
   const isImage = load.file !== null && load.file.type === 'image' && typeof load.file.mime === 'string' && typeof load.file.data === 'string';
@@ -384,16 +415,27 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
           {/* 顶部文件路径面包屑(VSCode 同形)+⋯ 菜单(预览/换行/复制与路径复制全收口) */}
           <div className="files-head">
             <div className="files-breadcrumb" aria-label="file path">
-              {segments.map((seg, i) => (
-                <span key={`${seg}:${i}`} className="files-crumb">
+              {breadcrumb.map((item, i) => (
+                <span key={`${item.label}:${i}`} className="files-crumb">
                   {i > 0 && <ChevronRight size={14} strokeWidth={1.75} className="files-crumb-sep" aria-hidden="true" />}
                   {/*  末段文件名前补回文件图标(面包屑曾一度丢失) */}
-                  {i === segments.length - 1 && i > 0 && load.file !== null && (
+                  {i === breadcrumb.length - 1 && i > 0 && load.file !== null && (
                     <span className="files-crumb-ico" aria-hidden="true">
                       <FileIcon path={load.file.path} />
                     </span>
                   )}
-                  <span className={i === segments.length - 1 ? 'files-crumb-name' : 'files-crumb-seg'}>{seg}</span>
+                  {item.dir !== undefined && onOpenFile !== undefined ? (
+                    <button
+                      type="button"
+                      className="files-crumb-seg files-crumb-dir"
+                      aria-label={t(`Open folder ${item.label}`, `打开文件夹 ${item.label}`)}
+                      onClick={() => onOpenFile(dirOpenPath(item.dir!))}
+                    >
+                      {item.label}
+                    </button>
+                  ) : (
+                    <span className={i === breadcrumb.length - 1 ? 'files-crumb-name' : 'files-crumb-seg'}>{item.label}</span>
+                  )}
                 </span>
               ))}
             </div>

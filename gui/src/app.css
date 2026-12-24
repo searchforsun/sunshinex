@@ -479,7 +479,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   padding: 6px 12px; border-bottom: 1px solid var(--border-subtle);
   font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary);
   mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
-}.files-crumb { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }.files-crumb-sep { color: var(--fg-tertiary); }.files-crumb-seg { color: var(--fg-secondary); white-space: nowrap; }.files-crumb-name { color: var(--fg); font-weight: 600; white-space: nowrap; } /* 2026-10-28 用户裁定:路径隐现=横向裁剪淡出,末段长文件名禁折行(实测折三行顶出版面) */ /* 2026-11-04 末段文件图标回归(面包屑曾丢失;13px 与分隔箭头同档) */.files-crumb-ico { display: inline-flex; align-items: center; }.files-crumb-ico svg, .files-crumb-ico img { width: 13px; height: 13px; }
+}.files-crumb { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }.files-crumb-sep { color: var(--fg-tertiary); }.files-crumb-seg { color: var(--fg-secondary); white-space: nowrap; }.files-crumb-dir { border: none; background: transparent; padding: 0; font: inherit; color: var(--fg-secondary); cursor: pointer; border-radius: var(--radius-xs); }.files-crumb-dir:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }.files-crumb-name { color: var(--fg); font-weight: 600; white-space: nowrap; } /* 2026-10-28 用户裁定:路径隐现=横向裁剪淡出,末段长文件名禁折行(实测折三行顶出版面) */ /* 2026-11-04 末段文件图标回归(面包屑曾丢失;13px 与分隔箭头同档) */.files-crumb-ico { display: inline-flex; align-items: center; }.files-crumb-ico svg, .files-crumb-ico img { width: 13px; height: 13px; }
 .files-head { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 10px; /* 2026-12-10 用户裁定「页签下一行右侧图标不要太靠边,增加边距」:动作钮(…/外部打开)与面板右缘留 10px */ }.files-head-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }.files-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }.files-act {
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px;
@@ -1233,11 +1233,11 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    translateY(-50%) 未被复位=卡上移半高盖顶栏;提双类选择器压回 */
 .sx-sess-card.sx-title-meta-pop { transform: none; max-width: min(320px, calc(100vw - 24px)); } /* 宽度 JS 固定 280 落 inline(侧栏卡同口径;2026-12-10 用户裁定「固定宽度,放不下才缩窄」),此处只留视口帽兜底 */
 
-/* ===== G10-C3c mermaid 围栏渲染 ===== */.mermaid-svg { margin: 4px 0; padding: 8px 10px; background: var(--surface-code); border-radius: var(--radius-md); overflow-x: auto; text-align: center; }.mermaid-svg svg { display: inline-block; margin: 0 auto; } /* G14.106 默认居中 */.mermaid-svg svg { max-width: 100%; }/* 流式草稿:软源码(无代码卡底/无头栏),闭合后换成 SVG */.mermaid-pending.mermaid-draft { margin: 4px 0; padding: 32px 10px; background: var(--surface-code); border: 1px dashed var(--border); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; } /* 流式草稿/成图在途:转圈占位(2026-11-07 用户裁定「改转圈,圈对图要够大,无文案」)——容器与成图卡同形,替换零跳变 */.mermaid-pending-spin { width: 24px; height: 24px; flex: none; animation: sx-spin 1s linear infinite; } /* SVG 圆环(2026-11-07 实测:界面放缩栅格化下 border 环 24px 走样成圆角方,12px 不触发——SVG 路径绘制与 border-radius 不同链,任何缩放下恒正圆) */
+/* ===== G10-C3c mermaid 围栏渲染 ===== */.mermaid-svg { margin: 4px 0; padding: 8px 10px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); overflow-x: auto; text-align: center; }.mermaid-svg svg { display: inline-block; margin: 0 auto; background: transparent !important; } /* G14.106 默认居中 */.mermaid-svg svg { max-width: 100%; }/* 流式草稿:软源码(无代码卡底/无头栏),闭合后换成 SVG */.mermaid-pending.mermaid-draft { margin: 4px 0; padding: 32px 10px; background: var(--surface-code); border: 1px dashed var(--border); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; } /* 流式草稿/成图在途:转圈占位(2026-11-07 用户裁定「改转圈,圈对图要够大,无文案」)——容器与成图卡同形,替换零跳变 */.mermaid-pending-spin { width: 24px; height: 24px; flex: none; animation: sx-spin 1s linear infinite; } /* SVG 圆环(2026-11-07 实测:界面放缩栅格化下 border 环 24px 走样成圆角方,12px 不触发——SVG 路径绘制与 border-radius 不同链,任何缩放下恒正圆) */
 .mermaid-pending-spin circle { fill: none; stroke-width: 2.5; }
 .mermaid-pending-spin-track { stroke: var(--fg-tertiary); opacity: 0.45; }
-.mermaid-pending-spin-arc { stroke: var(--fg); stroke-linecap: round; stroke-dasharray: 45 63; } /* r=10 周长 62.8:亮弧≈45(约 258°),余为轨道 */.mermaid-fallback { margin: 4px 0; padding: 8px 10px; background: var(--surface-code); border: none; border-radius: var(--radius-md); font: calc(12px * var(--fz))/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-/* G14.94 渲染失败:红色错误消息 + 源代码同框(修复有据) */.mermaid-error { margin: 4px 0; padding: 8px 10px; background: var(--surface-code); border-radius: var(--radius-md); }.mermaid-error-msg { margin-bottom: 8px; padding-bottom: 8px; color: var(--err); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; } /* G14.106 只红文字,框默认 */.mermaid-error .mermaid-fallback { margin: 0; padding: 0; background: transparent; border: none; border-radius: 0; }.mermaid-error .mermaid-fallback { margin: 0; padding: 0; background: transparent; }
+.mermaid-pending-spin-arc { stroke: var(--fg); stroke-linecap: round; stroke-dasharray: 45 63; } /* r=10 周长 62.8:亮弧≈45(约 258°),余为轨道 */.mermaid-fallback { margin: 4px 0; padding: 8px 10px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); font: calc(12px * var(--fz))/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* G14.94 渲染失败:红色错误消息 + 源代码同框(修复有据) */.mermaid-error { margin: 4px 0; padding: 8px 10px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); }.mermaid-error-msg { margin-bottom: 8px; padding-bottom: 8px; color: var(--err); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; } /* G14.106 只红文字,框默认 */.mermaid-error .mermaid-fallback { margin: 0; padding: 0; background: transparent; border: none; border-radius: 0; }.mermaid-error .mermaid-fallback { margin: 0; padding: 0; background: transparent; }
 
 /* ===== G10-C4 composer pills 与排队 chips ===== */.composer-pills { display: flex; align-items: center; gap: 4px; position: relative; }.composer-pill {
   display: inline-flex; align-items: center; gap: 4px;
@@ -1794,7 +1794,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .entry-stream-tail-md > :last-child { margin-bottom: 0; }
 
 /* 代码块卡(§5.2):禁折行横滚+头部栏;复制钮 hover 浮现。外距 16 上下(2026-11-04 用户裁定:
-块底与后续内容贴太近分不清归属——块级卡与 .table-wrap 同档 16px) */.code-block { margin: 16px 0; background: var(--surface-code); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; }.code-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 6px 0 12px; }.code-lang { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg-icon); }.code-head .sx-tip { opacity: 0; transition: opacity var(--dur-basic) var(--ease-enter); }.code-block:hover .code-head .sx-tip, .code-head .sx-tip:focus-visible { opacity: 1; }.code-block pre { margin: 0; padding: 12px 14px; background: transparent; border: none; border-radius: 0; overflow-x: auto; }.code-block pre code { display: block; font: var(--f-code, 12.5px)/1.7 var(--font-mono); white-space: pre; overflow-wrap: normal; background: transparent; border-radius: 0; padding: 0; } /* G14.213 显式复位:嵌入面(.files-md 等)行内 code 规则不得渗入块代码——底色恒由本卡承担 */
+块底与后续内容贴太近分不清归属——块级卡与 .table-wrap 同档 16px) */.code-block { margin: 16px 0; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }.code-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 6px 0 12px; }.code-lang { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg-icon); }.code-head .sx-tip { opacity: 0; transition: opacity var(--dur-basic) var(--ease-enter); }.code-block:hover .code-head .sx-tip, .code-head .sx-tip:focus-visible { opacity: 1; }.code-block pre { margin: 0; padding: 12px 14px; background: transparent; border: none; border-radius: 0; overflow-x: auto; }.code-block pre code { display: block; font: var(--f-code, 12.5px)/1.7 var(--font-mono); white-space: pre; overflow-wrap: normal; background: transparent; border-radius: 0; padding: 0; } /* G14.213 显式复位:嵌入面(.files-md 等)行内 code 规则不得渗入块代码——底色恒由本卡承担 */
 /* 4C-2 长尾折叠条(>300 行围栏预览尾钮):concise-fold 同语言(无底/灰字档,hover 亮),贴 pre 底全宽 */
 .code-foot { display: block; width: 100%; text-align: center; padding: 6px 8px; border: none; border-top: 1px solid var(--border-subtle); background: transparent; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; }
 .code-foot:hover, .code-foot:focus-visible { color: var(--fg-secondary); background: color-mix(in srgb, var(--fg) 4%, transparent); }
@@ -1814,17 +1814,18 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   display: flex; align-items: center; justify-content: center;
   animation: sx-fade-in var(--dur-basic) var(--ease-enter);
 }
-/* G14.117/G14.120 显示区域=最大范围(填满让位后区域),内容居中适配、缩放只作用于内容 */.mermaid-lightbox-body {
+/* G14.117/G14.120 显示区域=最大范围(填满让位后区域),内容居中适配、缩放只作用于内容;
+   底色=图卡同源 UI 代码面(与 mermaid 图内标签底同族),固定铺满面板不随缩放/拖动移动 */.mermaid-lightbox-body {
   position: relative;
   width: 100%; height: 100%; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
-  padding: 16px; background: var(--surface-elevated);
+  padding: 16px; background: var(--surface-code);
   border-radius: var(--radius-lg); box-shadow: var(--elev-prominent);
 }.mermaid-inline { display: contents; } /* G14.122 克隆源宿(布局零扰动) */.mermaid-lb-pan {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center;
   transform-origin: center center; user-select: none; /* G14.123 去 will-change:合成层拉伸是模糊源 */
-}.mermaid-lb-pan .mermaid-svg { background: transparent; margin: 0; padding: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: visible; /* 壳绝不裁剪:hidden/auto 会成为随内容平移的固定裁剪窗,svg 超出壳的带区永不可见(拖动只是移窗)——裁剪只属于不动的 .mermaid-lightbox-body;基础规则 overflow-x:auto 在此一并禁用 */ }.mermaid-lb-pan .mermaid-svg svg { max-width: 100%; max-height: 100%; width: auto; height: auto; background: transparent !important; }.mermaid-lb-actions {
+}.mermaid-lb-pan .mermaid-svg { background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; margin: 0; padding: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: visible; /* 壳绝不裁剪:hidden/auto 会成为随内容平移的固定裁剪窗,svg 超出壳的带区永不可见(拖动只是移窗)——裁剪只属于不动的 .mermaid-lightbox-body;基础规则 overflow-x:auto 在此一并禁用。!important 压过代码主题/全局背景对 .mermaid-svg 的着底与描边——克隆壳在浮层内必须透明无框,否则其圆角底色随拖动/缩放露边=背景色偏差 */ }.mermaid-lb-pan .mermaid-svg svg { max-width: 100%; max-height: 100%; width: auto; height: auto; background: transparent !important; }.mermaid-lb-actions {
   position: absolute; top: 10px; right: 10px; z-index: 3;
   display: inline-flex; align-items: center; gap: 6px;
 }.mermaid-lb-actions button {
@@ -6642,3 +6643,8 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-dd-trigger .sx-dd-opt-leading svg { width: 14px; height: 14px; }
 .sx-dd-opt-body { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .sx-dd-opt-desc { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* 按钮原地 loading：保留原内容尺寸占位，在途只显示旋转图标（内容留 DOM 保住可访问名） */
+.sx-busy-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: inherit; }
+.sx-busy-content { display: inline-flex; align-items: center; justify-content: center; gap: inherit; opacity: 0; }
+.sx-busy-icon { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
+.sx-busy-icon svg { animation: sx-spin 0.9s linear infinite; }

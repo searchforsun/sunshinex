@@ -85,6 +85,8 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
   const [menuId, setMenuId] = useState('');
   const [confirmId, setConfirmId] = useState('');
   const [busyId, setBusyId] = useState('');
+  /** 菜单异步动作在途（立即执行/确认删除：按钮原地 loading，菜单保持到落定） */
+  const [acting, setActing] = useState<{ id: string; kind: 'run' | 'delete' } | null>(null);
   const [focusId, setFocusId] = useState('');
   const [chatMax, setChatMax] = useState<number | null>(null);
   const pageRef = useRef<HTMLDivElement | null>(null);
@@ -263,10 +265,13 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
       .finally(() => setBusyId(''));
   };
   const runNow = (job: ScheduleJobView): void => {
-    setMenuId('');
+    if (acting !== null) return;
     clearConfirm();
-    conn.runScheduleNow(job.id).then(
+    setActing({ id: job.id, kind: 'run' });
+    void conn.runScheduleNow(job.id).then(
       () => {
+        setActing(null);
+        setMenuId('');
         // 成功提示改为上部居中 toast（普通 info），不再行内状态条
         setNotice(t('Triggered once', '已触发一次执行'));
         if (runReloadTimer.current !== null) clearTimeout(runReloadTimer.current);
@@ -275,11 +280,16 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
           reload();
         }, 700);
       },
-      (e: unknown) => setError(errText(e)),
+      (e: unknown) => {
+        setActing(null);
+        setMenuId('');
+        setError(errText(e));
+      },
     );
   };
   const remove = (job: ScheduleJobView): void => {
     if (confirmId !== job.id) {
+      if (acting !== null) return;
       if (confirmTimer.current !== null) clearTimeout(confirmTimer.current);
       setConfirmId(job.id);
       confirmTimer.current = setTimeout(() => {
@@ -288,11 +298,20 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
       }, 2600);
       return;
     }
+    if (acting !== null) return;
     clearConfirm();
-    setMenuId('');
-    conn.deleteSchedule(job.id).then(
-      () => setJobs((list) => (list ?? []).filter((j) => j.id !== job.id)),
-      (e: unknown) => setError(errText(e)),
+    setActing({ id: job.id, kind: 'delete' });
+    void conn.deleteSchedule(job.id).then(
+      () => {
+        setActing(null);
+        setMenuId('');
+        setJobs((list) => (list ?? []).filter((j) => j.id !== job.id));
+      },
+      (e: unknown) => {
+        setActing(null);
+        setMenuId('');
+        setError(errText(e));
+      },
     );
   };
   const saved = (job: ScheduleJobView): void => {
@@ -432,9 +451,10 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
                     key={job.id}
                     job={job}
                     now={now}
-                    busy={busyId !== ''}
+                    busy={busyId !== '' || acting !== null}
+                    pendingAction={acting?.id === job.id ? acting.kind : undefined}
                     menuOpen={menuId === job.id}
-                    confirmDelete={confirmId === job.id}
+                    confirmDelete={confirmId === job.id || (acting?.id === job.id && acting.kind === 'delete')}
                     focus={focusId === job.id}
                     cardRef={(el) => {
                       if (el !== null) cardRefs.current.set(job.id, el);

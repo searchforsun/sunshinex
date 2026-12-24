@@ -7,6 +7,12 @@ import type { ModelChoice } from '../config/providers';
 import type { PermissionsConfig } from '../config/permissions';
 import type { McpServerConfig } from '../types';
 import { memoryDir } from '../harness/memory/store';
+import { userConfigDir, resolveKbEnv } from '../config/env';
+import { sunxContainerDir, channelsContainerDir, userSkillsDir, projectSlug } from '../config/data-dir';
+import { CONTEXT_WINDOW_DEFAULT, COMPACTION_THRESHOLD_DEFAULT, WAKE_MAX_CHAIN_DEFAULT } from '../config/termination-config';
+import { TOOL_OUTPUT_LIMIT_DEFAULT, TOOL_OUTPUT_PREVIEW_DEFAULT } from '../config/tool-output-limits';
+import { resolveShellFor } from '../harness/security/sandbox';
+import { resolveWebSearchEndpoint } from '../harness/security/websearch-endpoint';
 // upsert frontmatter 面（校验后形态）已随 renderAgentMd 迁入 catalog/agents（Task 6 写面收口）——
 // type-only 引用（编译期擦除，运行时零依赖；AGENT_ID_RE 亦已上收 catalog/agents 单点——Task 15
 // 依 T6 评审移交消除 catalog→serve 运行时依赖倒置，消费方改从 catalog import）
@@ -239,12 +245,97 @@ export function parseTeamFrontmatterInput(raw: unknown): TeamFrontmatterInput {
   };
 }
 
+/** 设置项默认实际值（source=default 时的展示/生效真实值；路径取当前运行环境绝对路径）。
+ *  null = 无固定默认值（空白语义项由控制面展示「跟随主对话/主模型」等语义）。 */
+export function defaultSettingValue(key: string, env: NodeJS.ProcessEnv = process.env, root?: string): string | null {
+  switch (key) {
+    case 'language':
+      return 'en';
+    case 'contextWindow':
+      return String(CONTEXT_WINDOW_DEFAULT);
+    case 'compactionThreshold':
+      return String(COMPACTION_THRESHOLD_DEFAULT);
+    case 'toolOutputLimit':
+      return String(TOOL_OUTPUT_LIMIT_DEFAULT);
+    case 'toolOutputPreview':
+      return String(TOOL_OUTPUT_PREVIEW_DEFAULT);
+    case 'maxSteps':
+      return '400';
+    case 'maxLoopIterations':
+      return '200';
+    case 'maxGraphNodes':
+      return '1000';
+    case 'maxWakeChain':
+      return String(WAKE_MAX_CHAIN_DEFAULT);
+    case 'maxTokens':
+    case 'subagentTokenCap':
+    case 'teamTokenCap':
+      return '0';
+    case 'autoMemory':
+    case 'learnedSkills':
+    case 'agentTeams':
+      return 'on';
+    case 'terminalDock':
+    case 'voiceInput':
+    case 'readFence':
+    case 'networkPolicy':
+      return 'off';
+    case 'sandbox':
+      return 'on';
+    case 'isolation':
+      return 'auto';
+    case 'kbBackend':
+      return 'local-json';
+    case 'websearchProvider':
+      return 'bing-html';
+    case 'learnedSkillLimit':
+      return '50';
+    case 'memoryIdleKickMs':
+      return '300000';
+    case 'stepDigestMaxSteps':
+      return '20';
+    case 'stepDigestItemChars':
+      return '120';
+    case 'stepDigestTotalChars':
+      return '1500';
+    case 'archiveRetentionDays':
+      return '30';
+    case 'projectsDir':
+      return path.join(userConfigDir(), 'projects');
+    case 'sunxDir':
+      return sunxContainerDir();
+    case 'channelsDir':
+      return channelsContainerDir();
+    case 'userSkillsDir':
+      return userSkillsDir();
+    case 'globalAgents':
+      return userConfigDir();
+    case 'shell':
+      return resolveShellFor(process.platform, env).file;
+    case 'kbDataDir': {
+      const dataOverride = env.SUNSHINEX_DATA_DIR;
+      if (dataOverride !== undefined && dataOverride.length > 0) return path.join(path.resolve(dataOverride), 'kb');
+      const projectsOverride = env.SUNSHINEX_PROJECTS_DIR;
+      const base = projectsOverride !== undefined && projectsOverride.length > 0 ? path.resolve(projectsOverride) : path.join(userConfigDir(), 'projects');
+      return path.join(base, projectSlug(root ?? process.cwd()), 'data', 'kb');
+    }
+    case 'embeddingBaseUrl':
+      return resolveKbEnv(env).embeddingBaseUrl ?? null;
+    case 'embeddingModel':
+      return resolveKbEnv(env).embeddingModel ?? null;
+    case 'websearchEndpoint':
+      return resolveWebSearchEndpoint(env);
+    default:
+      return null;
+  }
+}
+
 /** /settings keys 行（G8c T2 effective 判定 pure fn）：
  *  - 槽在 env 且非自填 → 'env'+envOverride（真导出恒最优先，GUI 禁编+徽标）
  *  - 槽在 env 且自填 → root 项目文件有值 'project'、否则全局文件有值 'global'、否则 'env' 不带
  *    envOverride（窄缝：链来自其他 root 的项目文件，本视图无从归因，只能如实报 env 面值）
- *  - 槽缺 → 文件链同判定（project/global），都无 → 'default'；value 恒取 env 槽（槽缺即 null——
- *    文件有值但未装载的键如实报「有配置但未生效」，不伪装 effective 值） */
+ *  - 槽缺 → 文件链同判定（project/global），都无 → 'default'；default 行 value 落该项默认实际值
+ *    （GUI 按实际值渲染，不依赖占位提示）；文件有值但未装载的窄缝仍如实 value=null */
 export function effectiveKeyRow(
   key: string,
   slot: string,
@@ -252,6 +343,7 @@ export function effectiveKeyRow(
   projectSlots: ReadonlySet<string>,
   globalSlots: ReadonlySet<string>,
   env: NodeJS.ProcessEnv = process.env,
+  root?: string,
 ): { key: string; value: string | null; source: 'env' | 'project' | 'global' | 'default'; envOverride: boolean } {
   // 显式导出环境变量（非装载链自填）恒最优先；其余按所选根的有效 env 归因（项目文件 > 全局文件 > 缺省）
   if (process.env[slot] !== undefined && !selfFilled.has(slot)) {
@@ -261,7 +353,7 @@ export function effectiveKeyRow(
   if (projectSlots.has(slot)) return { key, value: value ?? null, source: 'project', envOverride: false };
   if (globalSlots.has(slot)) return { key, value: value ?? null, source: 'global', envOverride: false };
   if (value !== undefined) return { key, value, source: 'env', envOverride: false };
-  return { key, value: null, source: 'default', envOverride: false };
+  return { key, value: defaultSettingValue(key, env, root), source: 'default', envOverride: false };
 }
 
 // ---------- G8c T6：/settings/skills + /settings/memory-stats 面模块级助手 ----------

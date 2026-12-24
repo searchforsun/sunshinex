@@ -111,7 +111,7 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
   // 有效值按所选根解析（显式 env > 项目 settings > 全局 settings）：上下文与限额 / 记忆 等语义键
   // 按项目区分——root 对应项目文件的值直接进有效面（不再只看 daemon 锚链装载过的槽）
   const readEnv = settingsEnvForRoot(root ?? '');
-  const keys = Object.entries(SEMANTIC_KEYS).map(([key, slot]) => effectiveKeyRow(key, slot, selfFilled, projectSlots, globalSlots, readEnv));
+  const keys = Object.entries(SEMANTIC_KEYS).map(([key, slot]) => effectiveKeyRow(key, slot, selfFilled, projectSlots, globalSlots, readEnv, root));
   const globalPerms = filePermissions(loadGlobalSettings());
   const projectPerms = root !== undefined ? filePermissions(loadProjectSettings(root)) : EMPTY_PERMISSIONS;
   const merged: PermissionsConfig = {

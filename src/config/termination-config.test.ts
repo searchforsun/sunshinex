@@ -26,7 +26,9 @@ test('未设/空串回 undefined，消费点取内置缺省', () => {
   assert.equal(loopIterationsEnv({}), undefined);
   assert.equal(graphNodesEnv({}), undefined);
   assert.equal(mainTokenCapEnv({}), undefined);
+  assert.equal(mainTokenCapEnv({ SUNSHINEX_MAX_TOKENS: '0' }), undefined, '0 表示不限制');
   assert.equal(subagentTokenCapEnv({}), undefined);
+  assert.equal(subagentTokenCapEnv({ SUNSHINEX_SUBAGENT_TOKEN_CAP: '0' }), undefined, '0 表示不限制');
   assert.equal(wakeMaxChainEnv({}), undefined);
 });
 
@@ -51,11 +53,11 @@ test('零/负/小数/非法文本 fail-fast 抛错且 message 带槽名', () => 
     () => graphNodesEnv({ SUNSHINEX_MAX_GRAPH_NODES: '0' }),
     /SUNSHINEX_MAX_GRAPH_NODES/,
   );
-  assert.throws(() => mainTokenCapEnv({ SUNSHINEX_MAX_TOKENS: '0' }), /SUNSHINEX_MAX_TOKENS/);
   assert.throws(
     () => subagentTokenCapEnv({ SUNSHINEX_SUBAGENT_TOKEN_CAP: '-5' }),
     /SUNSHINEX_SUBAGENT_TOKEN_CAP/,
   );
+  assert.throws(() => mainTokenCapEnv({ SUNSHINEX_MAX_TOKENS: '-1' }), /SUNSHINEX_MAX_TOKENS/);
   assert.throws(() => wakeMaxChainEnv({ SUNSHINEX_MAX_WAKE_CHAIN: '2.5' }), /SUNSHINEX_MAX_WAKE_CHAIN/);
 });
 

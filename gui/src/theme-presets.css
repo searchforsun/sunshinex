@@ -99,9 +99,6 @@ html[data-code-theme] :is(.code-block, .files-body, .entry-tool .tool-detail, .s
   --fg-tertiary: var(--sx-code-muted);
   --fg-muted: var(--sx-code-muted);
   --fg-icon: var(--sx-code-fg);
-  --border: var(--sx-code-border);
-  --border-subtle: var(--sx-code-border);
-  --border-strong: var(--sx-code-border);
 }
 html[data-code-theme] :is(.files-md pre, .tool-md pre, .code-block pre) { background: var(--sx-code-bg); color: var(--sx-code-fg); }
 html[data-code-theme] .mermaid-block {

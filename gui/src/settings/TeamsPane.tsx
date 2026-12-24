@@ -8,6 +8,7 @@ import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
+import { BusyContent } from '../components/busy';
 import { ClampBlock } from '../clamp-block';
 import { swrGet } from '../swr-cache';
 import { externalLogoOf } from '../ext-agent-logos';
@@ -148,6 +149,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
   /** 卡面章程详情全文缓存(详情展开=320px 固定高纵滚,编辑器同高)——
    *  key=`${source}:${id}`;展开首拍拉 teamBody 全文,失败回退 bodyPreview(防重拉循环) */
   const [bodyMap, setBodyMap] = useState<Record<string, string>>({});
+  /** 详情全文拉取在途键（按钮原地 loading） */
+  const [detailBusy, setDetailBusy] = useState('');
   /** 详情展开键(「左右还是没对齐」:details display:contents 的匿名内容盒使
    *  展开面宽度算错=右侧留白——改显式展开态,详情面板作为卡片内整宽块渲染) */
   const [openKey, setOpenKey] = useState<string>('');
@@ -361,18 +364,22 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                         type="button"
                         className="sx-team-details-btn"
                         aria-expanded={openKey === `${e.source}:${e.id}`}
+                        aria-busy={detailBusy === `${e.source}:${e.id}`}
                         onClick={() => {
                           const key = `${e.source}:${e.id}`;
                           setOpenKey((cur) => (cur === key ? '' : key));
-                          if (bodyMap[key] !== undefined) return;
+                          if (bodyMap[key] !== undefined || detailBusy === key) return;
+                          setDetailBusy(key);
                           conn.teamBody(e.source, e.id, root === '' ? undefined : root).then(
                             (r) => setBodyMap((m) => ({ ...m, [key]: r.body })),
                             () => setBodyMap((m) => ({ ...m, [key]: e.bodyPreview })),
-                          );
+                          ).finally(() => setDetailBusy(''));
                         }}
                       >
-                        {t('Details', '详情')}
-                        <ChevronDown size={16} strokeWidth={2} className={`sx-disc-chev${openKey === `${e.source}:${e.id}` ? ' open' : ''}`} aria-hidden="true" />
+                        <BusyContent busy={detailBusy === `${e.source}:${e.id}`}>
+                          {t('Details', '详情')}
+                          <ChevronDown size={16} strokeWidth={2} className={`sx-disc-chev${openKey === `${e.source}:${e.id}` ? ' open' : ''}`} aria-hidden="true" />
+                        </BusyContent>
                       </button>
                     </>
                   }
@@ -402,15 +409,16 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
             setForm(null);
           }}
           onSubmit={submitDrawer}
+          busy={saving}
         >
           <ModalField label={t('Id', '标识')}>
             <input className="sx-setting-input" aria-label="team id" value={form.id} readOnly={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="core-team" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Name', '名称')}>
-            <input className="sx-setting-input" aria-label="team name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label="team name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Core team" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Description', '描述')}>
-            <input className="sx-setting-input" aria-label="team description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label="team description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('One-line team purpose', '一句话说明团队用途')} spellCheck={false} />
           </ModalField>
           <ModalField label={t('Version', '版本')}>
             <input className="sx-setting-input" aria-label="team version" value={form.version} placeholder="0.1.0" onChange={(e) => setForm({ ...form, version: e.target.value })} spellCheck={false} />
@@ -480,7 +488,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
           {/* 启用开关已移卡行（2026-12-19 用户裁定）——弹窗不再出该字段;保存播种 form.enabled
            *  （edit=卡现值,add=true）防整写重置 */}
           <ModalField label={t('Charter', '章程')}>
-            <textarea aria-label="team body" className="sx-team-body-editor" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} spellCheck={false} />
+            <textarea aria-label="team body" className="sx-team-body-editor" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={t('Team charter: goals, workflow and handoff rules', '团队章程：目标、流程与交接规则')} spellCheck={false} />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>

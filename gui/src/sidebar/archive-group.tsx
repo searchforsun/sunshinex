@@ -3,6 +3,7 @@ import { ArchiveRestore, CircleHelp, Folder, MessagesSquare, Trash2 } from 'luci
 import { t, useLanguage } from '../i18n';
 import { pathBasename, relTime } from '../ui-util';
 import { RECENT_VISIBLE_DEFAULT, RECENT_VISIBLE_STEP, rowRunning, useConfirmOutsideCancel } from './project-menu-util';
+import { BusyContent } from '../components/busy';
 
 /** 归档会话层(点项目组头归档钮后,侧栏下侧整层替换为归档列表——
  *  覆盖项目组与最近会话,无独立分组头;组头 X 退出。跨工作区聚合行(GET /sessions/archived):
@@ -37,7 +38,7 @@ interface ArchiveSectionProps {
   /** 撤销归档(宿主落库+重拉归档行/组计数/展开组) */
   readonly onUnarchive: (id: string) => void;
   /** 受控删除(已归档态才可删;宿主 deleteSession 真清+重拉) */
-  readonly onDelete: (id: string) => void;
+  readonly onDelete: (id: string) => void | Promise<unknown>;
   /** 运行态判定上下文(与最近会话行同口径:本会话看 GUI 运行集,他会话看行标注);缺省不显运行态 */
   readonly activeSessionId?: string;
   readonly runningIds?: ReadonlySet<string>;
@@ -51,6 +52,8 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
   const { rows, busy, scope = 'session', onOpenSession, onUnarchive, onDelete, activeSessionId = '', runningIds, journalOfSession } = props;
   /** 行内删除确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
+  /** 真删除在途行 id（确认红钮原地 loading，成功行随之消失） */
+  const [deletingId, setDeletingId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消删除确认(用户裁定)
   /** 尾部分页(最大显示条数+「显示更多」;同 RECENTS 10/步进 10 档) */
   const [limit, setLimit] = useState(RECENT_VISIBLE_DEFAULT);
@@ -103,20 +106,33 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
               <span className="sx-archive-slug">{r.rootLabel ?? pathBasename(r.root)}</span>
               {/* 动作钮常驻第二行右缘(非 hover 显隐) */}
               <span className="session-row-actions">
-                {confirmId === r.id ? (
-                  // 二次确认统一形态:删除图标原地红底 18px 盒(白 14px 图形)
+                {confirmId === r.id || deletingId === r.id ? (
+                  // 二次确认统一形态:删除图标原地红底 18px 盒(白 14px 图形);点击执行后在途转圈
                   <button
                     type="button"
                     className="sx-arm"
                     aria-label={`${t('Confirm delete', '确认删除')} ${r.id}`}
+                    aria-busy={deletingId === r.id}
                     data-tip={t('Confirm delete', '确认删除')}
+                    disabled={deletingId === r.id}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setConfirmId('');
-                      onDelete(r.id);
+                      if (deletingId === r.id) return;
+                      const result = onDelete(r.id);
+                      if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+                        setDeletingId(r.id);
+                        void Promise.resolve(result).catch(() => undefined).finally(() => {
+                          setDeletingId('');
+                          setConfirmId((cur) => (cur === r.id ? '' : cur));
+                        });
+                      } else {
+                        setConfirmId('');
+                      }
                     }}
                   >
-                    <Trash2 size={14} strokeWidth={2} />
+                    <BusyContent busy={deletingId === r.id}>
+                      <Trash2 size={14} strokeWidth={2} />
+                    </BusyContent>
                   </button>
                 ) : (
                   <>

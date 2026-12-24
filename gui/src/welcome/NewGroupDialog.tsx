@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MessagesSquare } from 'lucide-react';
 import { t } from '../i18n';
+import { BusyContent } from '../components/busy';
 
 export interface NewGroupConn {
   createSunxGroup?(name: string): Promise<{ ok: true; group: { id: string; name: string } }>;
@@ -94,9 +95,10 @@ export function NewGroupDialog(props: {
             type="button"
             className="primary"
             disabled={busy || name.trim() === '' || conn.createSunxGroup === undefined}
+            aria-busy={busy}
             onClick={() => { void submit(); }}
           >
-            {busy ? t('Creating…', '创建中…') : t('Create', '创建')}
+            <BusyContent busy={busy}>{busy ? t('Creating…', '创建中…') : t('Create', '创建')}</BusyContent>
           </button>
         </footer>
       </div>

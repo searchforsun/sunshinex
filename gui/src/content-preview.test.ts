@@ -19,6 +19,20 @@ describe('内容预览弹窗与 mermaid 预览层', () => {
     const m = /\.mermaid-lightbox\s*\{[^}]*z-index:\s*(\d+)/.exec(appCss);
     expect(m).not.toBeNull();
     expect(Number(m![1])).toBeGreaterThanOrEqual(120);
+    expect(appCss).toMatch(/\.mermaid-lightbox-body\s*\{[^}]*background:\s*var\(--surface-code\)/);
+    expect(appCss).toMatch(/\.mermaid-lb-pan \.mermaid-svg\s*\{[^}]*background:\s*transparent !important/);
+    expect(appCss).toMatch(/\.mermaid-lb-pan \.mermaid-svg\s*\{[^}]*border:\s*none !important/);
+    expect(appCss).toMatch(/\.mermaid-lb-pan \.mermaid-svg\s*\{[^}]*border-radius:\s*0 !important/);
     expect(appCss).toMatch(/\.mermaid-lb-pan \.mermaid-svg svg\s*\{[^}]*background:\s*transparent !important/);
+    expect(appCss).toMatch(/\.mermaid-svg\s*\{[^}]*border:\s*1px solid var\(--border\)/);
+    expect(appCss).toMatch(/\.mermaid-svg svg\s*\{[^}]*background:\s*transparent !important/);
+  });
+
+  it('代码/表格边线一致；表格操作钮位于表格上方右上角；弹窗表格对齐正文且支持 code', () => {
+    expect(appCss).toMatch(/\.code-block\s*\{[^}]*border:\s*1px solid var\(--border\)/);
+    expect(previewCss).toMatch(/\.table-actions\s*\{[^}]*justify-content:\s*flex-end/);
+    expect(previewCss).toMatch(/\.sx-preview-table th\s*\{[^}]*background:\s*transparent/);
+    expect(previewCss).toContain('.sx-preview-table :not(pre) > code');
+    expect(previewCss).not.toMatch(/\.sx-preview-table th,\s*\.sx-preview-table td\s*\{[^}]*border-right/);
   });
 });

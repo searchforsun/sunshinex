@@ -657,15 +657,19 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 归档层红删除(二次确认 morph 后):受控删除会话档全家后重拉归档层/组计数/Recents;
    *  真删时随删钉防悬挂钉,保存失败经动作错误 toast 可见化(与 persistPins 同口径) */
   const deleteArchivedRow = useCallback(
-    (id: string): void => {
-      conn.deleteSession(id).then(() => {
-        loadArchived();
-        loadWorkspaces();
-        persistPins(pins.filter((p) => p.id !== id)); // 真删防悬挂钉(钉档随会话档清除)
-        reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
-        reloadSunx(); // 「归档 Sunx」行集对称即时出列
-      }, reportActionError);
-    },
+    (id: string): Promise<void> =>
+      conn.deleteSession(id).then(
+        () => {
+          loadArchived();
+          loadWorkspaces();
+          persistPins(pins.filter((p) => p.id !== id)); // 真删防悬挂钉(钉档随会话档清除)
+          reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
+          reloadSunx(); // 「归档 Sunx」行集对称即时出列
+        },
+        (err: unknown) => {
+          reportActionError(err);
+        },
+      ),
     [conn, loadArchived, loadWorkspaces, persistPins, pins, reloadChannel, reloadSunx, reportActionError],
   );
   const archivedIds = useMemo(() => new Set((archivedRows ?? []).map((r) => r.id)), [archivedRows]);

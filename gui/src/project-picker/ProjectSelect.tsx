@@ -12,6 +12,7 @@ import { splitHostField } from '../components/remote-host-form';
 import { SessionRowMenu } from '../components/session-row-menu';
 import { useRenameWorkspace, workspaceEditSnapshot } from './use-rename-workspace';
 import { ModalShell } from '../components/modal-shell';
+import { BusyContent } from '../components/busy';
 
 /**
  * 项目选择下拉(公共项目组件·组件二 Task C2)——自 welcome/welcome-project-pop.tsx
@@ -193,7 +194,7 @@ export function ProjectSelect({
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
   /** 删除项目弹窗态(④):refs=null=拉取中;会话/通道承载在场=删除钮不渲染 */
-  const [deleteDlg, setDeleteDlg] = useState<{ slug: string; name: string; refs: { sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> } | null; error: string } | null>(null);
+  const [deleteDlg, setDeleteDlg] = useState<{ slug: string; name: string; refs: { sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> } | null; error: string; deleting?: boolean } | null>(null);
   useEffect(() => {
     if (deleteDlg === null || deleteDlg.refs !== null || conn?.workspaceRefs === undefined) return;
     let alive = true;
@@ -453,18 +454,21 @@ export function ProjectSelect({
                   <button
                     type="button"
                     className="sx-danger-solid"
-                    disabled={deleteDlg.refs === null}
+                    disabled={deleteDlg.refs === null || deleteDlg.deleting === true}
+                    aria-busy={deleteDlg.deleting === true}
                     onClick={() => {
+                      if (deleteDlg.refs === null || deleteDlg.deleting === true) return;
+                      setDeleteDlg({ ...deleteDlg, deleting: true, error: '' });
                       conn?.deleteWorkspace?.(deleteDlg.slug).then(
                         () => {
                           setDeleteDlg(null);
                           onRemoved?.();
                         },
-                        (e: unknown) => setDeleteDlg({ ...deleteDlg, error: e instanceof Error ? e.message : String(e) }),
+                        (e: unknown) => setDeleteDlg({ ...deleteDlg, deleting: false, error: e instanceof Error ? e.message : String(e) }),
                       );
                     }}
                   >
-                    {t('Delete workspace project', '删除工作区项目')}
+                    <BusyContent busy={deleteDlg.deleting === true}>{t('Delete workspace project', '删除工作区项目')}</BusyContent>
                   </button>
                 </>
               );

@@ -6,6 +6,7 @@ import { swrGet } from '../swr-cache';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, SearchBar, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
+import { BusyContent } from '../components/busy';
 import { resourceCacheKey, useResourcePane } from './use-resource-pane';
 import { randomUuid } from '../../../src/ids';
 import { useAutoToast } from '../use-auto-toast';
@@ -151,8 +152,11 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
   });
 
   /** 快速添加:点一下即建 {id: nextId(presetId), entry:{preset}}（零弹窗;缺省展开属装载面） */
+  const [addingPreset, setAddingPreset] = useState('');
   const quickAdd = (presetId: string): void => {
-    runOp({ op: 'add', id: nextId(presetId, data?.entries ?? []), entry: { preset: presetId } });
+    if (saving || addingPreset !== '') return;
+    setAddingPreset(presetId);
+    void runOp({ op: 'add', id: nextId(presetId, data?.entries ?? []), entry: { preset: presetId } }).finally(() => setAddingPreset(''));
   };
 
   /** 弹窗打开:add=空表单;edit=卡字段播种（id 锁定;preset 按 command 对位回显） */
@@ -300,11 +304,14 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
             type="button"
             className="sx-ext-add-btn"
             aria-label={`${t('Add', '添加')} ${p.name}`}
+            aria-busy={addingPreset === p.id}
             data-tip={`${t('Add', '添加')} ${p.name}`}
-            disabled={saving}
+            disabled={saving || addingPreset !== ''}
             onClick={() => quickAdd(p.id)}
           >
-            <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.svg }} />
+            <BusyContent busy={addingPreset === p.id}>
+              <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.svg }} />
+            </BusyContent>
           </button>
         ))}
         <button type="button" className="sx-ext-add-btn sx-ext-add-custom" aria-label={t('Custom external agent', '自定义外置智能体')} data-tip={t('Custom', '自定义')} disabled={saving} onClick={() => openForm(null)}>
@@ -372,6 +379,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
           title={form.editing ? t(`Edit ${form.originalId}`, `编辑 ${form.originalId}`) : t('New external agent', '新增外置智能体')}
           onClose={() => setForm(null)}
           onSubmit={submitForm}
+          busy={saving}
         >
           <ModalField label={t('Type', '类型')}>
             {/* 类型锁定（2026-12-19 用户裁定:编辑不可更改;custom 创建恒「自定义」不支持切预置——
@@ -408,7 +416,7 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
             {form.envRows.map((row, i) => (
               <div key={i} className="sx-ext-env-row">
                 <input className="sx-setting-input" aria-label={t('Env key', '变量名')} value={row.key} onChange={(e) => setForm({ ...form, envRows: form.envRows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)) })} placeholder="API_KEY" spellCheck={false} />
-                <SecretInput ariaLabel={t('Env value', '变量值')} value={row.value} autoComplete="off" onChange={(v) => setForm({ ...form, envRows: form.envRows.map((r, j) => (j === i ? { ...r, value: v } : r)) })} />
+                <SecretInput ariaLabel={t('Env value', '变量值')} value={row.value} autoComplete="off" placeholder={t('Value', '值')} onChange={(v) => setForm({ ...form, envRows: form.envRows.map((r, j) => (j === i ? { ...r, value: v } : r)) })} />
                 <button
                   type="button"
                   className="sx-iconbtn"

@@ -13,7 +13,9 @@ describe('AppBackgroundRow 背景图片行', () => {
   it('下拉选预置图 + 滑块调透明度 + 渲染预览层', () => {
     render(<AppBackgroundRow />);
     expect(screen.getByText('No background image')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Upload image' }).querySelector('svg')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Background image' }));
+    expect(screen.getByRole('option', { name: 'Select image' })).toBeDefined();
     fireEvent.click(screen.getByRole('option', { name: 'Aurora' }));
     expect(readAppBgPreset()).toBe('aurora');
     expect(document.documentElement.dataset.appBg).toBe('1');
@@ -24,6 +26,7 @@ describe('AppBackgroundRow 背景图片行', () => {
     expect(readAppBgOpacity()).toBe(60);
     expect(layer.style.opacity).toBe('0.6');
     expect(screen.getByText('60%')).toBeDefined();
+    expect(range.style.getPropertyValue('--sx-bg-pct')).toBe('60%');
   });
 
   it('上传自定义图片后切到 custom 并显示预览', async () => {

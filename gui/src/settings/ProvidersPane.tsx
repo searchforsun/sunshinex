@@ -605,15 +605,16 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
           title={providerModal.mode === 'add' ? t('New provider', '新增提供方') : t(`Edit ${providerModal.original ?? ''}`, `编辑 ${providerModal.original ?? ''}`)}
           onClose={() => setProviderModal(null)}
           onSubmit={submitProvider}
+          busy={saving}
         >
           <ModalField label={t('Name', '名称')}>
-            <input className="sx-setting-input" aria-label={t('Name', '名称')} value={providerForm.name} onChange={(e) => setProviderForm({ ...providerForm, name: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label={t('Name', '名称')} value={providerForm.name} onChange={(e) => setProviderForm({ ...providerForm, name: e.target.value })} placeholder="openai" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Base URL', 'Base URL')}>
-            <input className="sx-setting-input" aria-label={t('Base URL', 'Base URL')} value={providerForm.baseUrl} onChange={(e) => setProviderForm({ ...providerForm, baseUrl: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label={t('Base URL', 'Base URL')} value={providerForm.baseUrl} onChange={(e) => setProviderForm({ ...providerForm, baseUrl: e.target.value })} placeholder="https://api.openai.com/v1" spellCheck={false} />
           </ModalField>
           <ModalField label={t('API key', 'API 密钥')}>
-            <SecretInput ariaLabel={t('API key', 'API 密钥')} value={providerForm.apiKey} autoComplete="new-password" onChange={(v) => setProviderForm({ ...providerForm, apiKey: v })} />
+            <SecretInput ariaLabel={t('API key', 'API 密钥')} value={providerForm.apiKey} autoComplete="new-password" placeholder="sk-..." onChange={(v) => setProviderForm({ ...providerForm, apiKey: v })} />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>
@@ -625,18 +626,19 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
           title={modelModal.mode === 'add' ? t('New model', '新建模型') : t(`Edit ${modelModal.original ?? ''}`, `编辑 ${modelModal.original ?? ''}`)}
           onClose={() => setModelModal(null)}
           onSubmit={submitModel}
+          busy={saving}
         >
           <ModalField label={t('Model ID', '模型标识')} hint={t('Sent to the API as the model parameter', '作为 model 参数传给 API')}>
-            <input className="sx-setting-input" aria-label={t('Model ID', '模型标识')} value={modelForm.model} onChange={(e) => setModelForm({ ...modelForm, model: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label={t('Model ID', '模型标识')} value={modelForm.model} onChange={(e) => setModelForm({ ...modelForm, model: e.target.value })} placeholder="gpt-4o-mini" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Display name', '显示名称')} hint={t('Shown in lists; falls back to the model ID', '列表展示用，缺省显示模型标识')}>
-            <input className="sx-setting-input" aria-label={t('Display name', '显示名称')} value={modelForm.displayName} onChange={(e) => setModelForm({ ...modelForm, displayName: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label={t('Display name', '显示名称')} value={modelForm.displayName} onChange={(e) => setModelForm({ ...modelForm, displayName: e.target.value })} placeholder="GPT-4o mini" spellCheck={false} />
           </ModalField>
           <ModalField label={t('Context tokens', '上下文 tokens')}>
-            <input className="sx-setting-input" aria-label={t('Context tokens', '上下文 tokens')} value={modelForm.contextWindow} onChange={(e) => setModelForm({ ...modelForm, contextWindow: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label={t('Context tokens', '上下文 tokens')} value={modelForm.contextWindow} onChange={(e) => setModelForm({ ...modelForm, contextWindow: e.target.value })} placeholder={t('e.g. 128000', '如 128000')} spellCheck={false} />
           </ModalField>
           <ModalField label={t('Max output tokens', '最大输出 tokens')}>
-            <input className="sx-setting-input" aria-label={t('Max output tokens', '最大输出 tokens')} value={modelForm.maxOutputTokens} onChange={(e) => setModelForm({ ...modelForm, maxOutputTokens: e.target.value })} spellCheck={false} />
+            <input className="sx-setting-input" aria-label={t('Max output tokens', '最大输出 tokens')} value={modelForm.maxOutputTokens} onChange={(e) => setModelForm({ ...modelForm, maxOutputTokens: e.target.value })} placeholder={t('e.g. 8192', '如 8192')} spellCheck={false} />
           </ModalField>
           <ModalField label={t('Input types', '支持输入类型')}>
             <div className="sx-model-inputtypes">
@@ -669,7 +671,7 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
           </ModalField>
           <ModalField label={t('More parameters (JSON)', '更多参数（JSON）')}>
             {/* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」) */}
-            <JsonSourceEditor label={t('More parameters', '更多参数')} value={modelForm.paramsText} onChange={(v) => setModelForm({ ...modelForm, paramsText: v })} height={140} />
+            <JsonSourceEditor label={t('More parameters', '更多参数')} value={modelForm.paramsText} onChange={(v) => setModelForm({ ...modelForm, paramsText: v })} height={140} placeholder={'{ "temperature": 0.7 }'} />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>

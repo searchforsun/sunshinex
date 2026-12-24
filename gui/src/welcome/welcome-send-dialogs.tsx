@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
+import { BusyContent } from '../components/busy';
 
 /** D62 批E 自 WelcomeComposer 平移的三个全局 portal 对话框:
  *  JSX 与宿主原段逐字等价,输入面全经 props 注入零闭包依赖;状态与发送编排仍宿主自持。 */
@@ -62,8 +63,10 @@ export function WelcomeSwitchDialog({
           <button type="button" disabled={busy} onClick={onClose}>
             {t('Cancel', '取消')}
           </button>
-          <button type="button" className="primary" disabled={busy || counting} onClick={onSend}>
-            {counting ? t('Counting…', '统计中…') : t('Switch and send', '切换并发送')}
+          <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={onSend}>
+            <BusyContent busy={counting || busy}>
+              {counting ? t('Counting…', '统计中…') : t('Switch and send', '切换并发送')}
+            </BusyContent>
           </button>
         </div>
       </div>
@@ -121,8 +124,8 @@ export function WelcomeIsoBranchDialog({
           <button type="button" disabled={busy} onClick={onPickAnother}>
             {t('Pick another branch', '重选分支')}
           </button>
-          <button type="button" className="primary" disabled={busy} onClick={() => onCreate(newBranch.trim())}>
-            {t('Create branch and isolate', '创建分支并隔离')}
+          <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={() => onCreate(newBranch.trim())}>
+            <BusyContent busy={busy}>{t('Create branch and isolate', '创建分支并隔离')}</BusyContent>
           </button>
         </div>
       </div>
@@ -183,9 +186,10 @@ export function WelcomeHeldBranchDialog({
             type="button"
             className="primary"
             disabled={busy}
+            aria-busy={busy}
             onClick={() => onCreate(newBranch.trim())}
           >
-            {t('Create branch and isolate', '创建分支并隔离')}
+            <BusyContent busy={busy}>{t('Create branch and isolate', '创建分支并隔离')}</BusyContent>
           </button>
         </div>
       </div>

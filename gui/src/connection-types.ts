@@ -508,9 +508,9 @@ export interface SessionTaskRow {
 
 // ---------- G8c T7：设置面类型（gui 侧契约声明，字段形与 daemon T2-T6 应答同形；不引服务端类型） ----------
 
-/** GET /settings keys 行（T2，对齐 daemon effectiveKeyRow 产物）：value 恒取 env 槽（槽缺即
- *  null——文件有值但未装载的键如实报「有配置但未生效」）；source 四态 effective 归因；
- *  envOverride=true 表示真导出环境变量覆盖文件面（GUI 禁编+徽标） */
+/** GET /settings keys 行（T2，对齐 daemon effectiveKeyRow 产物）：source=default 时 value 为
+ *  当前运行环境解析出的默认实际值（路径为绝对路径）；null 仅剩「文件有值但未装载」窄缝；
+ *  source 四态 effective 归因；envOverride=true 表示真导出环境变量覆盖文件面（GUI 禁编+徽标） */
 export interface SettingsKeyRow {
   key: string;
   value: string | null;

@@ -52,8 +52,8 @@ function getCmd(args: string[]): number {
   const selfFilled = new Set(getSelfFilledSlots());
   const projectSlots = fileSlots(loadProjectSettings(target.root ?? process.cwd()));
   const globalSlots = fileSlots(loadGlobalSettings());
-  const row = effectiveKeyRow(key, SEMANTIC_KEYS[key]!, selfFilled, projectSlots, globalSlots);
-  // 单行数据面（语言中立）：`key=value (source: …)`；value null = 文件有配置但链未生效的窄缝，如实报 <unset>
+  const row = effectiveKeyRow(key, SEMANTIC_KEYS[key]!, selfFilled, projectSlots, globalSlots, process.env, target.root ?? process.cwd());
+  // 单行数据面（语言中立）：`key=value (source: …)`；source=default 的 value 为默认实际值；null 仅剩配置未生效窄缝
   const override = row.envOverride ? ', env override' : '';
   console.log(`${key}=${row.value ?? '<unset>'} (source: ${row.source}${override})`);
   return 0;

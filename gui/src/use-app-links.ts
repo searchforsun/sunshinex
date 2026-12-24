@@ -91,8 +91,10 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
   const openDirectoryPath = useCallback((raw: string): void => {
     if (connInstance === null) return;
     const cleaned = cleanPathInput(raw);
+    const stripped = cleaned.replace(/[\\/]+$/, '');
+    // 盘符根/POSIX 根只留尾分隔符（C:\ 去掉尾成 C:，isAbs/外开路径均失效）
     const abs = isAbsPath(cleaned)
-      ? cleaned.replace(/[\\/]+$/, '') || cleaned
+      ? (stripped === '' || /^[a-zA-Z]:$/.test(stripped) ? cleaned : stripped)
       : joinWsPath(openRoot || '', cleaned).replace(/[\\/]+$/, '');
     if (abs === '') return;
     void connInstance

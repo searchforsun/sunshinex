@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { normalizeMarkdownLinkPaths } from './md-link-paths';
 import { buildMdComponents, renderMdCached } from './pages/chat/md-render';
 
@@ -15,6 +15,21 @@ describe('markdown Windows 路径链接保护', () => {
     const inline = 'see `[x](D:\\a\\.b)` text';
     expect(normalizeMarkdownLinkPaths(inline)).toBe(inline);
     expect(normalizeMarkdownLinkPaths('[ref]: D:\\a\\.b')).toBe('[ref]: D:%5Ca%5C.b');
+  });
+
+  it('表格预览弹窗内点击文件链接：跳转文件并自动关闭弹窗', async () => {
+    const onOpen = vi.fn();
+    const md = `| 产物 |
+| --- |
+| [meegle-ops-story.md](${win}) |`;
+    render(<>{renderMdCached(md, buildMdComponents(onOpen))}</>);
+    fireEvent.click(screen.getByRole('button', { name: 'preview table' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Table preview' });
+    const link = dialog.querySelector('.file-link') as HTMLElement;
+    expect(link).not.toBeNull();
+    fireEvent.click(link);
+    expect(onOpen).toHaveBeenCalledWith(win);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('渲染管线还原完整 Windows 路径并可点击跳转', () => {

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
 import { LruMap } from '../../lru-map';
-import { Check, Copy, Eye, Maximize2, Square, WrapText, X } from 'lucide-react';
+import { Check, Copy, Maximize2, Square, WrapText, X } from 'lucide-react';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -493,13 +493,13 @@ function MdTable({ children }: { children?: ReactNode }): JSX.Element {
     return [head, sep, ...rows.slice(1).map((r) => `| ${pad(r).join(' | ')} |`)].join('\n');
   };
   return (
-    <div className="table-wrap">
+    <div className="table-block">
       <span className="table-actions">
         <TipButton
           className="sx-tip-right"
           tip={t('Preview table', '预览表格')}
           label="preview table"
-          icon={<Eye size={14} strokeWidth={1.75} aria-hidden="true" />}
+          icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => setOpen(true)}
         />
         <TipButton
@@ -510,12 +510,20 @@ function MdTable({ children }: { children?: ReactNode }): JSX.Element {
           onClick={() => copy(serialize())}
         />
       </span>
-      <div className="table-scroll">
-        <table ref={tableRef}>{children}</table>
+      <div className="table-wrap">
+        <div className="table-scroll">
+          <table ref={tableRef}>{children}</table>
+        </div>
       </div>
       {open && (
         <PreviewModal title={t('Table preview', '表格预览')} onClose={() => setOpen(false)} copyText={serialize()}>
-          <div className="sx-preview-table">
+          <div
+            className="sx-preview-table"
+            onClickCapture={(e) => {
+              const target = e.target as HTMLElement | null;
+              if (target?.closest('.file-link') != null) setOpen(false);
+            }}
+          >
             <table>{children}</table>
           </div>
         </PreviewModal>
@@ -604,7 +612,7 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
             className="sx-tip-right"
             tip={t('Preview', '预览')}
             label="preview code"
-            icon={<Eye size={14} strokeWidth={1.75} aria-hidden="true" />}
+            icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => setPreviewOpen(true)}
           />
           <TipButton

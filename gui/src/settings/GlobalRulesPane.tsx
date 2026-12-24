@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { t } from '../i18n';
 import { useRawEditor } from '../use-raw-editor';
+import { BusyContent } from '../components/busy';
 
 /**
  * 全局规范面板（编码分组）——**形态对标「高级」raw 面**（sx-raw-card 卡、
@@ -60,8 +61,8 @@ export function GlobalRulesPane({ conn, refreshTick }: GlobalRulesPaneProps): JS
           placeholder={t(EXAMPLE.en, EXAMPLE.zh)}
         />
         <div className="sx-save-bar">
-          <button type="button" className="sx-settings-save" disabled={ed.saving || !ed.loaded} onClick={ed.save}>
-            {t('Save', '保存')}
+          <button type="button" className="sx-settings-save" disabled={ed.saving || !ed.loaded} aria-busy={ed.saving} onClick={ed.save}>
+            <BusyContent busy={ed.saving}>{t('Save', '保存')}</BusyContent>
           </button>
         </div>
         {ed.saveError !== '' && <p className="home-error" role="alert">{ed.saveError}</p>}

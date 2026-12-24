@@ -7,6 +7,7 @@ import { localizeNotice } from '../i18n-notice';
 import { EmptyState, ErrorBanner } from './components';
 import { ModalShell } from '../components/modal-shell';
 import { RemoteHostForm } from '../components/remote-host-form';
+import { BusyContent } from '../components/busy';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
 
 /**
@@ -184,11 +185,14 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                     type="button"
                     className="sx-iconbtn"
                     aria-label={`${t('Rebuild connection', '重建连接')} ${h.name}`}
+                    aria-busy={busyId === h.id}
                     data-tip={t('Rebuild connection', '重建连接')}
                     disabled={busyId !== null}
                     onClick={() => testHost(h)}
                   >
-                    <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <BusyContent busy={busyId === h.id}>
+                      <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </BusyContent>
                   </button>
                   <button
                     type="button"
@@ -332,8 +336,8 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                 <button type="button" disabled={confirmDlg.busy} onClick={() => setConfirmDlg(null)}>
                   {t('Cancel', '取消')}
                 </button>
-                <button type="button" className="sx-danger-solid" disabled={confirmDlg.busy} onClick={confirmDelete}>
-                  {confirmDlg.busy ? t('Deleting…', '删除中…') : t('Delete', '删除')}
+                <button type="button" className="sx-danger-solid" disabled={confirmDlg.busy} aria-busy={confirmDlg.busy} onClick={confirmDelete}>
+                  <BusyContent busy={confirmDlg.busy}>{confirmDlg.busy ? t('Deleting…', '删除中…') : t('Delete', '删除')}</BusyContent>
                 </button>
               </>
             )}

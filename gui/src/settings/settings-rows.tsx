@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { ImagePlus } from 'lucide-react';
 import { Select } from '../components/controls';
 import { Switch } from './components';
 import { t } from '../i18n';
@@ -288,7 +289,7 @@ function AppBackgroundRow(): JSX.Element {
     return () => window.removeEventListener(APP_BG_EVENT, sync);
   }, []);
   const options = [
-    { v: 'none', l: t('None', '无') },
+    { v: 'none', l: t('Select image', '选择图片') },
     ...APP_BG_PRESETS.map((p) => ({ v: p.id, l: t(p.en, p.zh) })),
     ...(custom !== '' ? [{ v: 'custom', l: t('Custom image', '自定义图片') }] : []),
   ];
@@ -330,6 +331,7 @@ function AppBackgroundRow(): JSX.Element {
             }}
           />
           <button type="button" className="sx-bg-upload" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <ImagePlus size={14} strokeWidth={1.75} aria-hidden="true" />
             {busy ? t('Reading…', '读取中…') : t('Upload image', '上传图片')}
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="sx-bg-file-input" onChange={onUpload} aria-label="upload background image" />
@@ -344,6 +346,7 @@ function AppBackgroundRow(): JSX.Element {
           step={1}
           value={opacity}
           aria-label="background opacity"
+          style={{ '--sx-bg-pct': `${opacity}%` } as CSSProperties}
           onChange={(e) => {
             const v = Number(e.target.value);
             setOpacity(v);

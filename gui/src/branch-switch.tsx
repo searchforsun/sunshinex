@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from './i18n';
+import { BusyContent } from './components/busy';
 
 /** 分支切换单点(「每次切换都弹确认,说明代价」):
  *  选中分支(切换/新建)即拉代价面(branchDiffStat:numstat 汇总+未提交改动数/±行数)弹确认框——
@@ -93,12 +94,16 @@ export function useBranchSwitch(opts: {
                   {t('Cancel', '取消')}
                 </button>
                 {dirty && typeof conn.gitCommitCheckout === 'function' ? (
-                  <button type="button" className="primary" disabled={busy || counting} onClick={() => run(true)}>
-                    {counting ? t('Counting…', '统计中…') : busy ? t('Committing…', '提交中…') : t('Commit and switch', '提交并切换')}
+                  <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={() => run(true)}>
+                    <BusyContent busy={counting || busy}>
+                      {counting ? t('Counting…', '统计中…') : busy ? t('Committing…', '提交中…') : t('Commit and switch', '提交并切换')}
+                    </BusyContent>
                   </button>
                 ) : (
-                  <button type="button" className="primary" disabled={busy || counting} onClick={() => run(false)}>
-                    {counting ? t('Counting…', '统计中…') : busy ? t('Switching…', '切换中…') : t('Switch', '切换')}
+                  <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={() => run(false)}>
+                    <BusyContent busy={counting || busy}>
+                      {counting ? t('Counting…', '统计中…') : busy ? t('Switching…', '切换中…') : t('Switch', '切换')}
+                    </BusyContent>
                   </button>
                 )}
               </div>

@@ -4,6 +4,7 @@ import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
 import { ModalShell } from '../../components/modal-shell';
+import { BusyContent } from '../../components/busy';
 import { useCopyFeedback } from '../../use-copy-feedback';
 
 /**
@@ -87,13 +88,15 @@ export function MobileExposeDialog(props: {
   /** token 明文显示（「回显+眼睛显示，类似 api_key」）：弹窗打开时回灌已存
    *  token，缺省密码态遮蔽，行内眼睛钮切换明文 */
   const [tokenVisible, setTokenVisible] = useState(false);
+  const [savingCustom, setSavingCustom] = useState(false);
   const saveCustom = (): void => {
-    if (onSaveCustomHost === undefined) return;
+    if (onSaveCustomHost === undefined || savingCustom) return;
     // token 兼容整条安装命令（「只给参数」形态：CF 后台给的是
     // `cloudflared-…exe service install eyJ…` 整条——从中抠出 eyJ 开头的 token 段，用户不用手抠）
     const rawToken = tokenDraft.trim();
     const extracted = /eyJ[A-Za-z0-9_-]{20,}/.exec(rawToken);
     const token = extracted !== null ? extracted[0] : rawToken;
+    setSavingCustom(true);
     void onSaveCustomHost(hostDraft.trim(), token).then((err) => {
       if (err === null) {
         setConfigNote(null);
@@ -101,7 +104,7 @@ export function MobileExposeDialog(props: {
         return;
       }
       setConfigNote({ kind: 'err', text: err });
-    });
+    }).finally(() => setSavingCustom(false));
   };
   /** 开关二次确认的执行臂（confirmAsk 收口单点）：落状态位成功即在已开启态联动刷新连接（enable
    *  重生——命名/快速双模式切换靠 respawn 落地）；远程访问未开启（off）时只落开关位，不意外拉起隧道 */
@@ -375,8 +378,10 @@ export function MobileExposeDialog(props: {
                 )}
               </div>
               <div className="sx-card-actions sx-editor-modal-actions">
-                <button type="button" onClick={() => setCustomOpen(false)}>{t('Cancel', '取消')}</button>
-                <button type="button" className="primary" onClick={saveCustom}>{t('Save', '保存')}</button>
+                <button type="button" disabled={savingCustom} onClick={() => setCustomOpen(false)}>{t('Cancel', '取消')}</button>
+                <button type="button" className="primary" disabled={savingCustom} aria-busy={savingCustom} onClick={saveCustom}>
+                  <BusyContent busy={savingCustom}>{t('Save', '保存')}</BusyContent>
+                </button>
               </div>
             </ModalShell>
           )}
