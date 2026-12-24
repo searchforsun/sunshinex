@@ -279,7 +279,7 @@ export function builtinTools(
           // 回执格式(「为什么加了 task 前缀,为什么没有直接获取到任务名」根治):
           //   裸 id 起头(不冠 task 名词——模型照抄「task <id>」当 taskId 曾致 INVALID_ARG 误报重试),
           //   随行携任务名(title=purpose,缺省回落 label=命令原文)
-          return execOut(`${task.id} started in background — ${task.title ?? task.label} (output: ${task.outputFilePath}); poll that file (it ends with [exit N] when the command finishes) or block with task_wait${wakeHintSuffix(tasks)}`);
+          return execOut(`${task.id} started in background — ${task.title ?? task.label} (output: ${task.outputFilePath}; ends with [exit N]); poll the output file or call task_wait${wakeHintSuffix(tasks)}`);
         }
         // 前台超时转后台（规格 D5，对标 CC）：账本在场且非 sleep 开头时带 timeoutToBackground，到点不杀进程、登记转后台
         const wantsBg = tasks !== undefined && !/^\s*sleep(?=\s|$)/.test(cmd.trim());
@@ -578,7 +578,7 @@ export function builtinTools(
         },
       },
       name: 'grep',
-      description: 'Regex search (preferred over exec grep for any search); for a file path emit raw matching lines; for a directory search recursively and emit relativePath:line:line',
+      description: 'Regex search (preferred over exec grep for any search); for a file path emit raw matching lines; for a directory search recursively and emit relativePath:line:line; directory searches skip node_modules, .git, and dist and stop after 200 matching lines',
       category: 'read',
       display: { verb: 'GREP', targetFields: ['pattern'] },
       executor: async (input: ToolInput) => {
@@ -625,7 +625,7 @@ export function builtinTools(
         },
       },
       name: 'glob',
-      description: `List files under the project root matching a glob pattern (preferred over exec ls/find for directory listing); returned paths are relative to the project root (feed them back with the project root prepended for absolute access); ${budgetNote} — narrow the pattern rather than listing a whole tree`,
+      description: `List files under the project root matching a glob pattern (preferred over exec ls/find for directory listing; skips node_modules, .git, and dist); returned paths are relative to the project root (feed them back with the project root prepended for absolute access); ${budgetNote} — narrow the pattern rather than listing a whole tree`,
       category: 'read',
       display: { verb: 'GLOB', targetFields: ['pattern'] },
       executor: async (input: ToolInput) => {
@@ -841,7 +841,7 @@ export function builtinTools(
     },
     name: 'worktree',
     description:
-      'Manage the session worktree: create forks an isolated git worktree from the current HEAD and switches the session working root to it (original workspace files stay untouched); exit returns to the main workspace; list shows registered worktrees with branch and dirty status. Runs exclusively on its own (never batched with other tools).',
+      'Manage the session worktree: create forks an isolated git worktree from the current HEAD and switches the session working root to it (original workspace files stay untouched); while a worktree is active, file writes are confined to the worktree root and writing to the original workspace root is rejected - call exit first to edit the main workspace; list shows registered worktrees with branch and dirty status. Runs exclusively on its own (never batched with other tools).',
     category: 'worktree',
     display: { verb: 'WORKTREE', targetFields: ['name'] },
     executor: async (input) => {
@@ -1042,7 +1042,7 @@ function execOut(stdout: string, stderr = ''): ExecResult {
 function backgroundMovedOut(ledger: TaskRegistry, task: BackgroundTask, viaInsert: boolean): ExecResult {
   ledger.append(task.id, viaInsert ? '[moved to background: user inserted a message]\n' : '[moved to background after timeout]\n');
   const lead = viaInsert ? `${task.id} moved to background (user inserted a message)` : `${task.id} moved to background after timeout`;
-  return execOut(`${lead} — ${task.title ?? task.label} (output: ${task.outputFilePath}); the command keeps running (not killed) — poll that file (it ends with [exit N] when done) or block with task_wait${wakeHintSuffix(ledger)}`);
+  return execOut(`${lead} — ${task.title ?? task.label} (output: ${task.outputFilePath}); still running (not killed), ends with [exit N] — poll the output file or call task_wait${wakeHintSuffix(ledger)}`);
 }
 
 /** ask_question 工具工厂(AskQuestion 线 T2;子智能体路由抽出单点):问询即用户交互通道本身

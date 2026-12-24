@@ -6,14 +6,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stableSegmentOf, workDirLine, dataDirLine } from './shared';
 
-test('dataDirLine:双地址+内容清单（sessions/tasks/memory/runs/skills/images-cache）,无冗余分离说明', () => {
-  const line = dataDirLine('D:\\proj\\demo', 'D:\\sunshinex\\D-demo\\data');
+test('dataDirLine:双地址+内容清单（sessions/tasks/memory/runs/skills/images-cache）+只读/两窄口可写规则,无冗余分离说明', () => {
+  const dataDir = 'D:\\sunshinex\\D-demo\\data';
+  const line = dataDirLine('D:\\proj\\demo', dataDir);
   assert.ok(line.includes('Working workspace (project root): D:\\proj\\demo'), 'workspace 地址（原工作区）');
   assert.ok(line.includes('session data directory: D:\\sunshinex\\D-demo\\data'), '数据域地址');
   assert.ok(!line.includes('separate'), '两地址并列陈述，无冗余分离说明（用户二轮裁定）');
   for (const dir of ['sessions/', 'tasks/', 'memory/', 'runs/', 'skills/', 'images-cache/']) {
     assert.ok(line.includes(`${dir} =`), `内容清单应含 ${dir}`);
   }
+  assert.ok(line.includes('The data directory is read-only'), '数据目录只读规则');
+  assert.ok(line.includes(`only ${dataDir}/memory/** and ${dataDir}/skills/** are writable`), '仅 memory/** 与 skills/** 可写窄口');
+  assert.ok(line.includes('Write project files and temporary files inside the project workspace'), '项目/临时文件写工作区指引');
   assert.ok(line.includes('Read or grep the data directory directly'), '工具直达指引（审计/找回场景）');
 });
 

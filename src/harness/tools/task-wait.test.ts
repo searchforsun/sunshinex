@@ -127,6 +127,23 @@ test('task_wait 未知 id：INVALID_ARG 附现存任务清单', async () => {
   }
 });
 
+test('task_wait 未知 id 清单截帽：超 8 条附 (+N more)（防整台账撑爆观察面）', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-taskwait-cap-'));
+  try {
+    const tasks = new TaskRegistry(path.join(root, 'data'));
+    for (let i = 0; i < 11; i += 1) tasks.submit({ kind: 'exec', label: `t${i}` });
+    const r = await makeRegistry(tasks).execute('task_wait', { taskIds: ['b999'], timeoutSeconds: 60 }, stubSafety);
+    assert.equal(r.ok, false);
+    if (!r.ok) {
+      assert.equal(r.error.code, 'INVALID_ARG');
+      assert.match(r.error.message, /Unknown task id: b999/);
+      assert.match(r.error.message, /\(\+3 more\)/, '超 8 条截帽附余量');
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('task_wait 空数组：INVALID_ARG', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-taskwait-tool-'));
   try {

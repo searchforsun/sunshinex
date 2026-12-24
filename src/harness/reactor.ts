@@ -8,6 +8,7 @@ import { RunLedger } from './ledger';
 import { SafetyChain } from './security/chain';
 import { BatchRunner } from './batch-runner';
 import { toolArgsProgressOf } from './tool-args-progress';
+import type { ToolArgsProgress } from './tool-args-progress';
 import { stableSegmentOf } from './prompts/shared';
 import { entityContainersLineAssembled } from './entity-containers';
 import { autoCompactionBudget, chainToHistoryItems, ContextManager, ensureEnvWorkdirFact, runCompaction, type AutoCompactionBudget, type PrivateCompactionHost } from './context';
@@ -143,6 +144,19 @@ export function buildStepDigest(
 }
 
 /** 最小 Reactor：observe → think → act → observe 线性循环（chat 消息视图单通道） */
+/** 生成期 write/edit 入参快照 → 部分 input（pending tool-call 行初始态；后续增量经 tool-args 追加） */
+function partialToolInput(toolName: string, prog: ToolArgsProgress): Record<string, unknown> {
+  const input: Record<string, unknown> = {};
+  if (prog.path !== undefined) input.path = prog.path;
+  if (toolName === 'write') {
+    if (prog.text !== undefined) input.content = prog.text;
+  } else if (toolName === 'edit') {
+    if (prog.oldText !== undefined) input.oldString = prog.oldText;
+    if (prog.text !== undefined) input.newString = prog.text;
+  }
+  return input;
+}
+
 export class Reactor {
   /** 批次执行器（H5 抽件）：签名去重/串并政策/扇出/逐结果回发的执行面单点；Reactor 只持引用，消息装配不进批次面 */
   private readonly batches: BatchRunner;
@@ -379,6 +393,13 @@ export class Reactor {
       // 事件为旁路遥测不进提示词，前缀缓存零影响
       this.emit('ctx', undefined, { used: est.used, exact: false });
 
+      // 生成期已出生 pending 的 write/edit 调用（callId→名）：异常/中断/终稿轮未执行时统一收口，不留僵尸运行行
+      const pendingStreamCalls = new Map<string, string>();
+      const closePendingStreamCalls = (reason: string): void => {
+        if (pendingStreamCalls.size === 0) return;
+        for (const [cid, tool] of pendingStreamCalls) this.emit('tool-result', reason, { callId: cid, ok: false, tool, status: 'failed' });
+        pendingStreamCalls.clear();
+      };
       // think：chat 消息视图单通道（tools 字段下发、tool_calls 结构化动作）；错误经本 try 统一兜底（中断/超长反应式压缩/model-error）。
       try {
         // usage 为 per-request 全量值：聚合用「基线 + 本请求覆盖」而非盲目累加——
@@ -397,7 +418,7 @@ export class Reactor {
         let roundTtftMs: number | undefined;
         // 生成期工具入参进度门（write/edit 在途行数）：250ms 节流 + 值变才发——解析成本只落在
         // 非节流帧；呈现面瞬态旁路（零链面零 journal），前缀缓存零影响（与 token/reasoning 同族）
-        const progressGate = new Map<number, { ms: number; lines: number; path?: string }>();
+        const progressGate = new Map<number, { ms: number; lines: number; path?: string; textLen: number; oldLen: number; callId?: string }>();
         const outcome = await this.chatRound(adapter, steps, step, compactedUpToStep, compactedView(), {
           onCache: (c) => {
             if (c > 0) cacheHitTokens = cacheBase + c;
@@ -436,23 +457,70 @@ export class Reactor {
           },
           onToolArgs: (calls) => {
             const now = Date.now();
-            for (const c of calls) {
-              const prog = toolArgsProgressOf(c.name ?? '', c.args);
-              const gate = progressGate.get(c.index);
+            for (let ord = 0; ord < calls.length; ord += 1) {
+              const c = calls[ord]!;
+              const name = c.name ?? '';
+              const prog = toolArgsProgressOf(name, c.args);
+              const isProgress = name === 'write' || name === 'edit';
+              const callId = `step:${step}-idx:${ord}`;
+              let gate = progressGate.get(c.index);
               if (gate === undefined) {
                 // 相变边界帧：任一工具的首片 delta=思考→出牌相变（不依赖 write/edit，reducer 据此封思考段）
-                progressGate.set(c.index, { ms: now, lines: prog.lines ?? -1, ...(prog.path !== undefined ? { path: prog.path } : {}) });
+                gate = { ms: now, lines: prog.lines ?? -1, ...(prog.path !== undefined ? { path: prog.path } : {}), textLen: 0, oldLen: 0 };
+                progressGate.set(c.index, gate);
                 this.emit('tool-args', undefined, { index: c.index, ...(c.name !== undefined ? { tool: c.name } : {}), ...(prog.path !== undefined ? { path: prog.path } : {}), ...(prog.lines !== undefined ? { lines: prog.lines } : {}) });
+                if (isProgress && prog.path !== undefined) {
+                  // 行出生提前到生成期（三态 pending）：与批次运行同 callId，执行/结果原位更新不换行
+                  gate.callId = callId;
+                  gate.textLen = prog.text?.length ?? 0;
+                  gate.oldLen = prog.oldText?.length ?? 0;
+                  pendingStreamCalls.set(callId, name);
+                  this.emit('tool-call', name, { input: partialToolInput(name, prog), callId, status: 'pending' });
+                }
                 continue;
               }
-              if (prog.lines === undefined) continue; // 非进度工具后续帧：边界已发，无进度可报
-              if (now - gate.ms < 250 || (gate.lines === prog.lines && gate.path === prog.path)) continue;
-              progressGate.set(c.index, { ms: now, lines: prog.lines, ...(prog.path !== undefined ? { path: prog.path } : {}) });
-              this.emit('tool-args', undefined, { index: c.index, ...(c.name !== undefined ? { tool: c.name } : {}), ...(prog.path !== undefined ? { path: prog.path } : {}), lines: prog.lines });
+              if (!isProgress) continue; // 非进度工具后续帧：边界已发，无进度可报
+              if (gate.callId === undefined) {
+                if (prog.path === undefined) continue;
+                gate.callId = callId;
+                gate.ms = now;
+                gate.lines = prog.lines ?? -1;
+                gate.path = prog.path;
+                gate.textLen = prog.text?.length ?? 0;
+                gate.oldLen = prog.oldText?.length ?? 0;
+                pendingStreamCalls.set(callId, name);
+                this.emit('tool-call', name, { input: partialToolInput(name, prog), callId, status: 'pending' });
+                this.emit('tool-args', undefined, { index: c.index, tool: name, path: prog.path, ...(prog.lines !== undefined ? { lines: prog.lines } : {}) });
+                continue;
+              }
+              if (prog.lines === undefined && prog.text === undefined && prog.oldText === undefined) continue;
+              const textLen = prog.text?.length ?? 0;
+              const oldLen = prog.oldText?.length ?? 0;
+              const lines = prog.lines ?? -1;
+              if (lines === gate.lines && prog.path === gate.path && textLen === gate.textLen && oldLen === gate.oldLen) continue;
+              if (now - gate.ms < 250) continue;
+              const textDelta = prog.text !== undefined && textLen > gate.textLen ? prog.text.slice(gate.textLen) : '';
+              const oldDelta = prog.oldText !== undefined && oldLen > gate.oldLen ? prog.oldText.slice(gate.oldLen) : '';
+              gate.ms = now;
+              gate.lines = lines;
+              if (prog.path !== undefined) gate.path = prog.path;
+              gate.textLen = textLen;
+              gate.oldLen = oldLen;
+              this.emit('tool-args', undefined, {
+                index: c.index,
+                tool: name,
+                callId: gate.callId,
+                ...(prog.path !== undefined ? { path: prog.path } : {}),
+                ...(prog.lines !== undefined ? { lines: prog.lines } : {}),
+                ...(textDelta !== '' ? { textDelta } : {}),
+                ...(oldDelta !== '' ? { oldTextDelta: oldDelta } : {}),
+              });
             }
           },
         }, opts?.effort, this.deps.signal, promote);
         if (outcome.done) {
+          closePendingStreamCalls('Tool call cancelled before execution');
+          pendingStreamCalls.clear();
           done = true;
           reply = outcome.reply;
           // G14.83:终稿轮思考原文/时长上抛——链写回时挂 reply 行(刷新回放 Thought 行不丢)
@@ -468,13 +536,16 @@ export class Reactor {
         // 插进历史中段(后续轮行+reply 在其后落链)——下次 run 从该位置起整段历史失效;统一延迟到收束
         // 块尾(reply 行之后)=链尾纯尾追,翻转零失效。本轮内事实可见性=工具回执行;压缩折后=steps 注入
         appendNewSteps();
+        pendingStreamCalls.clear();
       } catch (e) {
         // 用户中断在途模型调用：静默转入中断终态，不 emit error（中断回执由会话层统一发）
         if (this.deps.signal?.aborted) {
+          closePendingStreamCalls('Interrupted');
           stopReason = 'interrupted';
           break;
         }
         const errMsg = e instanceof Error ? e.message : String(e);
+        closePendingStreamCalls(errMsg);
         // 反应式压缩兜底（规格 F 项，对标 reactive_compact）：端点超长拒绝（本地估算偏差）→
         // 压缩 + 重试本步一次（reactiveUsed 单发射门）；重试请求前缀与失败请求不同 = 合法重写点语义
         if (isContextOverflowError(errMsg) && !reactiveUsed) {

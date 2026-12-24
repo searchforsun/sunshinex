@@ -3,7 +3,7 @@
 // 分域拒识：task_stop 遇板 id → INVALID_ARG 点名 agent_team_task_stop；对称拒识纯台账 id。
 // 终态幂等回执当前态，不重复 abort。成员按名只打断当前任务，成员继续存活并领取后续板任务。
 import { CodedToolError, RegisteredTool } from '../tools';
-import type { BackgroundTask, TaskRegistry, TaskStopReason } from '../tasks';
+import { capList, type BackgroundTask, type TaskRegistry, type TaskStopReason } from '../tasks';
 import type { TeamRegistry } from '../../taskboard/teammate';
 import { BOARD_TERMINAL } from '../../taskboard/model';
 import type { TaskBoard } from '../../taskboard/board';
@@ -102,11 +102,10 @@ export function makeTaskStopTool(tasks: TaskRegistry, board?: TaskBoard): Regist
       if (task === undefined) {
         const ledger = tasks
           .list()
-          .map((t) => `${t.id} (${t.kind}, ${t.status}) ${t.title ?? t.label}`)
-          .join('; ');
+          .map((t) => `${t.id} (${t.kind}, ${t.status}) ${t.title ?? t.label}`);
         throw new CodedToolError(
           'INVALID_ARG',
-          `Unknown task id: ${rawId}. Stoppable now: ${ledger === '' ? '(none)' : ledger}. Board task ids and teammate names use agent_team_task_stop.`,
+          `Unknown task id: ${rawId}. Stoppable now: ${capList(ledger)}. Board task ids and teammate names use agent_team_task_stop.`,
         );
       }
       if (task.status === 'running') {
@@ -169,12 +168,10 @@ export function makeAgentTeamTaskStopTool(tasks: TaskRegistry, team: TeamRegistr
       }
       const mates = team.aliveNames().map((n) => `${n} (teammate, interrupt by name)`);
       const boardList = Object.values(board.snapshot().tasks)
-        .map((t) => `${t.id} (board, ${t.status}) ${t.title}`)
-        .join('; ');
-      const surface = [...mates, boardList].filter((x) => x !== '').join('; ');
+        .map((t) => `${t.id} (board, ${t.status}) ${t.title}`);
       throw new CodedToolError(
         'INVALID_ARG',
-        `Unknown task id: ${rawId}. Stoppable now: ${surface === '' ? '(none)' : surface}`,
+        `Unknown task id: ${rawId}. Stoppable now: ${capList([...mates, ...boardList])}`,
       );
     },
   };

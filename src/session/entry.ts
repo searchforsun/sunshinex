@@ -733,14 +733,39 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       // GUI 旁路直播(后台账本/清单变点/请求重连计数):不产转录条目、不承担段边界——中途收口不得拆流式正文
       return state;
     case 'tool-args': {
-      // 生成期入参进度(write/edit 在途行数):不产转录条目。**首片 delta=思考→出牌的相变边界**
+      // 生成期入参进度(write/edit 在途文本/行数):**首片 delta=思考→出牌的相变边界**
       // (对标 Anthropic content_block_stop:OpenAI 兼容流无显式思考结束帧,任一工具首片 delta 即
       // 等价边界——他方 Agent 同款语义)——封开放的 thinking 段,「思考了 Ns」=真实思考时长;
-      // 开启段是 assistant 正文时不封(防拆流式正文);此后续帧 openSeg=-1 自然免套
-      const openIdx = state.openSeg >= 0 ? state.entries.findIndex((e) => e.seq === state.openSeg) : -1;
-      const open = openIdx >= 0 ? state.entries[openIdx] : undefined;
-      if (open !== undefined && open.kind === 'thinking') return sealSeg(state, e.ts);
-      return state;
+      // 开启段是 assistant 正文时不封(防拆流式正文);后续帧 openSeg=-1 自然免套。
+      // 已由生成期 pending tool-call 出生的 write/edit 条目按 callId 原位追加流式字段增量，
+      // 展开体直接随增量更新 diff 行；未出生(无 callId/条目不在)则仅走思考封段。
+      const tool = typeof e.payload?.tool === 'string' ? e.payload.tool : '';
+      const callId = typeof e.payload?.callId === 'string' && e.payload.callId !== '' ? e.payload.callId : undefined;
+      let next = state;
+      if (callId !== undefined && (tool === 'write' || tool === 'edit')) {
+        const idx = next.entries.findIndex((x) => x.kind === 'tool' && x.callId === callId && x.result === undefined);
+        if (idx >= 0) {
+          const cur = next.entries[idx]!;
+          const input: Record<string, unknown> = { ...(cur.input ?? {}) };
+          const path = typeof e.payload?.path === 'string' && e.payload.path !== '' ? e.payload.path : undefined;
+          if (path !== undefined) input.path = path;
+          const textDelta = typeof e.payload?.textDelta === 'string' ? e.payload.textDelta : '';
+          const oldDelta = typeof e.payload?.oldTextDelta === 'string' ? e.payload.oldTextDelta : '';
+          if (tool === 'write' && textDelta !== '') {
+            input.content = `${typeof input.content === 'string' ? input.content : ''}${textDelta}`;
+          } else if (tool === 'edit') {
+            if (oldDelta !== '') input.oldString = `${typeof input.oldString === 'string' ? input.oldString : ''}${oldDelta}`;
+            if (textDelta !== '') input.newString = `${typeof input.newString === 'string' ? input.newString : ''}${textDelta}`;
+          }
+          if (path !== undefined || textDelta !== '' || oldDelta !== '') {
+            next = { ...next, entries: replaceAt(next.entries, idx, { ...cur, name: tool, input }) };
+          }
+        }
+      }
+      const openIdx = next.openSeg >= 0 ? next.entries.findIndex((e) => e.seq === next.openSeg) : -1;
+      const open = openIdx >= 0 ? next.entries[openIdx] : undefined;
+      if (open !== undefined && open.kind === 'thinking') return sealSeg(next, e.ts);
+      return next;
     }
     default: {
       // 非流内事件(route/approval 系/task 系/delegation 系)一律先封流式段

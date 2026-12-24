@@ -7,7 +7,7 @@
 // task_status：task_wait 恒窥视变体（timeout 固定 0），仅 sunx 会话注册。
 import * as fs from 'fs';
 import { CodedToolError, RegisteredTool } from '../tools';
-import type { BackgroundTask, TaskRegistry } from '../tasks';
+import { capList, type BackgroundTask, type TaskRegistry } from '../tasks';
 import type { TaskBoard } from '../../taskboard/board';
 import { BOARD_TERMINAL, type TaskStatus } from '../../taskboard/model';
 import type { PromoteGate } from '../../types';
@@ -324,18 +324,17 @@ export function makeTaskWaitTool(
         if (kindRejected.length > 0) {
           throw new CodedToolError(
             'INVALID_ARG',
-            `task_wait on this face only accepts exec background work; not waitable: ${kindRejected.join(', ')}. Board/orchestration waits belong to agent_team_task_wait.`,
+            `task_wait on this face only accepts exec background work; not waitable: ${capList(kindRejected)}. Board/orchestration waits belong to agent_team_task_wait.`,
           );
         }
         if (unknown.length > 0) {
           const waitable = tasks
             .list()
             .filter(kindOk)
-            .map((t) => `${t.id} (${t.kind}, ${t.status}) ${t.label}`)
-            .join('; ');
+            .map((t) => `${t.id} (${t.kind}, ${t.status}) ${t.label}`);
           throw new CodedToolError(
             'INVALID_ARG',
-            `Unknown task id: ${unknown.join(', ')}. Waitable now — tasks: ${waitable === '' ? '(none)' : waitable}. Board task ids use agent_team_task_wait.`,
+            `Unknown task id: ${unknown.join(', ')}. Waitable now — tasks: ${capList(waitable)}. Board task ids use agent_team_task_wait.`,
           );
         }
       }
@@ -468,8 +467,8 @@ export function makeTaskStatusTool(
           else unknown.push(rawId);
         }
         if (unknown.length > 0) {
-          const known = tasks.list().map((t) => `${t.id} (${t.kind}, ${t.status}) ${t.label}`).join('; ');
-          throw new CodedToolError('INVALID_ARG', `Unknown task id: ${unknown.join(', ')}. Known tasks — ${known === '' ? '(none)' : known}`);
+          const known = tasks.list().map((t) => `${t.id} (${t.kind}, ${t.status}) ${t.label}`);
+          throw new CodedToolError('INVALID_ARG', `Unknown task id: ${unknown.join(', ')}. Known tasks — ${capList(known)}`);
         }
       }
       // 恒窥视：timeout 固定 0（waitMixed 0 档=非阻塞快照）；无板无信号（peek 无阻塞期可中断）
@@ -555,11 +554,10 @@ export function makeAgentTeamTaskWaitTool(
         }
         if (unknown.length > 0) {
           const boardList = Object.values(boardTasks)
-            .map((t) => `${t.id} (board, ${t.status}) ${t.title}`)
-            .join('; ');
+            .map((t) => `${t.id} (board, ${t.status}) ${t.title}`);
           throw new CodedToolError(
             'INVALID_ARG',
-            `Unknown task id: ${unknown.join(', ')}. Waitable now — board: ${boardList === '' ? '(none)' : boardList}`,
+            `Unknown task id: ${unknown.join(', ')}. Waitable now — board: ${capList(boardList)}`,
           );
         }
       }

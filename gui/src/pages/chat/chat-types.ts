@@ -10,18 +10,6 @@ import type { PinEntry } from '../../sidebar/pin-store';
 /** Chat 公开类型面:ChatSink/ChatProps——宿主 type-import 回引。
  *  工具条渲染全走内核条目 name/input/result/status 直映,本文件不持工具条结构类型。 */
 
-/** 生成期写入进度(tool-args 帧投影):write/edit 入参在途行数与目标路径——流区进度行,
- *  真实工具行(tool-call 出牌)到达即替换。瞬态呈现态,不入转录投影 */
-export interface ToolProgress {
-  tool: string;
-  path?: string;
-  lines: number;
-  /** 工具流块序(消息内 tool_use 块 index):影子行按调用逐条出——同轮 N 个调用即 N 行,
-   *  帧到即弹(2026-12-21 用户裁定「立即弹出来 n 行正在编辑,后台发什么就显示什么」);
-   *  单值行逐块覆盖与 ×N 计数形态均退役(覆盖=行被反复替换错觉,计数不合项目风格) */
-  index: number;
-}
-
 export interface ChatSink {
   /** 本会话帧(已过 App 侧 sessionId 过滤;seq 供种子竞态窗过滤) */
   on(e: SessionEvent, seq: number): void;

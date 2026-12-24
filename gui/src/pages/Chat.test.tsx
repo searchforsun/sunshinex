@@ -2930,69 +2930,60 @@ describe('leader 链接定位(2026-11-08 成员转录页点 leader → 主对话
     expect(document.querySelector('.entry-locate')).toBeNull();
     r.unmount();
   });
-  it('生成期影子工具行:tool-args 投影同形原地「+N -0」,首片封思考段(相变边界,他方 Agent 同款);出牌即替换;run 收束终清', async () => {
+  it('生成期写入行=真实三态工具行:入参增量同条目更新、可展开看流式 diff;执行完成原位不换行', async () => {
     mountChat([{ seq: 1, ts: DAY1, kind: 'user', md: '写个文件' }]);
     await flushed();
-    // 思考流式开启(「思考中」)
     fire({ type: 'reasoning', text: 'thinking about it', ts: Date.now() } as SessionEvent);
     const think = document.querySelector('.entry-thinking');
     expect(think).not.toBeNull();
     expect(think!.className).toContain('streaming');
-    expect(think!.textContent).toMatch(/Thinking|思考中/);
-    // 首片 tool-args:影子行上屏 + 思考段封口(相变边界——「思考了 Ns」=真实思考时长)
-    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'docs/design.md', lines: 89 }, ts: Date.now() } as SessionEvent);
+    // 首片 tool-args 封思考段；pending tool-call 出生真实工具行（later skill: 正常三态）
+    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'docs/design.md', lines: 1 }, ts: Date.now() } as SessionEvent);
     const thinkSealed = document.querySelector('.entry-thinking');
     expect(thinkSealed!.className).not.toContain('streaming');
     expect(thinkSealed!.textContent).toMatch(/Thought for|思考了/);
-    const row = document.querySelector('.write-progress-row');
-    expect(row).not.toBeNull();
-    expect(row!.getAttribute('data-tool')).toBe('write');
-    expect(row!.querySelector('.tool-verb.exec-running')).not.toBeNull(); // 流光动词与运行行同源
-    expect(row!.querySelector('.tool-stat-add')).not.toBeNull();
-    expect(row!.textContent).toContain('Writing file');
-    expect(row!.textContent).toContain('design.md');
-    expect(row!.textContent).toContain('+89');
-    expect(row!.textContent).toContain('-0');
-    // write 真实工具行出牌:影子行让位(并行他工具出牌不清——仍以 write/edit 为准)
-    fire({ type: 'tool-call', text: 'write', payload: { callId: 'c1', input: { path: 'docs/design.md', content: 'x' }, status: 'pending' }, ts: Date.now() });
-    expect(document.querySelector('.write-progress-row')).toBeNull();
-    // 二次生成期进度(edit 面:同形原地「+N -0」);model-end 轮收束无出牌:防陈旧残行
-    fire({ type: 'tool-args', payload: { index: 0, tool: 'edit', path: 'b.ts', lines: 3 }, ts: Date.now() } as SessionEvent);
-    const rows1 = document.querySelectorAll('.write-progress-row');
-    expect(rows1.length).toBe(1);
-    expect(rows1[0]!.getAttribute('data-tool')).toBe('edit');
-    expect(rows1[0]!.textContent).toContain('Editing file');
-    expect(rows1[0]!.textContent).toContain('b.ts');
-    expect(rows1[0]!.textContent).toContain('+3');
-    // 同轮第二个 write/edit 调用:影子行按调用逐条出(每 index 一行,帧到即弹)——
-    // 单值行逐块覆盖(=「行被反复替换」错觉)与 ×N 计数形态均退役
-    // (2026-12-21 用户裁定「立即弹出来 n 行正在编辑,后台发什么就显示什么」)
-    fire({ type: 'tool-args', payload: { index: 1, tool: 'edit', path: 'b.ts', lines: 9 }, ts: Date.now() } as SessionEvent);
-    const rows2 = document.querySelectorAll('.write-progress-row');
-    expect(rows2.length).toBe(2);
-    expect(rows2[0]!.textContent).toContain('+3'); // 首行原位保持(不被覆盖)
-    expect(rows2[1]!.textContent).toContain('+9'); // 新行追加(在途块行数动态,铁律 10)
-    // 在途块后续帧:原地更新不新增行(同 index upsert)
-    fire({ type: 'tool-args', payload: { index: 1, tool: 'edit', path: 'b.ts', lines: 12 }, ts: Date.now() } as SessionEvent);
-    const rows3 = document.querySelectorAll('.write-progress-row');
-    expect(rows3.length).toBe(2);
-    expect(rows3[1]!.textContent).toContain('+12');
-    fire({ type: 'model-end', payload: { step: 1 }, ts: Date.now() });
-    // 轮收束清零:新一轮首块回到单行(计数/行清单随轮重启)
-    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'c.ts', lines: 5 }, ts: Date.now() } as SessionEvent);
-    const rows4 = document.querySelectorAll('.write-progress-row');
-    expect(rows4.length).toBe(1);
-    expect(rows4[0]!.textContent).toContain('+5');
-    fire({ type: 'model-end', payload: { step: 2 }, ts: Date.now() });
-    expect(document.querySelector('.write-progress-row')).toBeNull();
+    fire({ type: 'tool-call', text: 'write', payload: { callId: 'step:1-idx:0', input: { path: 'docs/design.md', content: 'line1' }, status: 'pending' }, ts: Date.now() });
+    let rows = document.querySelectorAll('.entry-tool[data-tool="write"]');
+    expect(rows.length).toBe(1);
+    const row = rows[0]!;
+    expect(row.querySelector('.tool-verb.exec-running')).not.toBeNull();
+    expect(row.textContent).toContain('Writing file');
+    expect(row.textContent).toContain('design.md');
+    expect(row.querySelector('.tool-stat-add')?.textContent?.trim()).toBe('+1');
+    expect(row.querySelector('.tool-stat-del')?.textContent?.trim()).toBe('-0');
+    // 流式中展开：当前入参即出 diff 行
+    fireEvent.click(row.querySelector('.tool-summary')!);
+    expect(row.classList.contains('open')).toBe(true);
+    expect(row.querySelector('.diff-line.add')?.textContent).toContain('line1');
+    // 后续增量（同 callId textDelta）：同一行原地更新，不新增行、不丢展开态
+    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', callId: 'step:1-idx:0', path: 'docs/design.md', lines: 2, textDelta: '\nline2' }, ts: Date.now() } as SessionEvent);
+    rows = document.querySelectorAll('.entry-tool[data-tool="write"]');
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.classList.contains('open')).toBe(true);
+    expect(rows[0]!.textContent).toContain('line2');
+    expect(rows[0]!.querySelector('.tool-stat-add')?.textContent?.trim()).toBe('+2');
+    // 执行起点/结果同 callId 原位更新：同一行，保持展开，完成态统计以回执为准
+    fire({ type: 'tool-call', text: 'write', payload: { callId: 'step:1-idx:0', input: { path: 'docs/design.md', content: 'line1\nline2' }, status: 'running' }, ts: Date.now() });
+    fire({ type: 'tool-result', text: 'written +2 -0', payload: { callId: 'step:1-idx:0', ok: true, tool: 'write' }, ts: Date.now() });
+    rows = document.querySelectorAll('.entry-tool[data-tool="write"]');
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.textContent).toContain('+2');
+    expect(rows[0]!.classList.contains('open')).toBe(true);
+    expect(rows[0]!.querySelector('.diff-lines')?.textContent).toContain('line2');
   });
-  it('生成期影子行 lines=0 不渲染(端点「首片只有路径+键名」形态下 +0 卡整窗是假预览)', async () => {
-    mountChat([{ seq: 1, ts: DAY1, kind: 'user', md: '写个文件' }]);
+  it('生成期多编辑调用：按 callId 各自成行原地追加，展开可见替换 diff', async () => {
+    mountChat([{ seq: 1, ts: DAY1, kind: 'user', md: '改文件' }]);
     await flushed();
-    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'docs/design.md', lines: 0 }, ts: Date.now() } as SessionEvent);
-    expect(document.querySelector('.write-progress-row')).toBeNull();
-    // 行数 >0 才上屏
-    fire({ type: 'tool-args', payload: { index: 0, tool: 'write', path: 'docs/design.md', lines: 7 }, ts: Date.now() } as SessionEvent);
-    expect(document.querySelector('.write-progress-row')).not.toBeNull();
+    fire({ type: 'tool-call', text: 'edit', payload: { callId: 'step:1-idx:0', input: { path: 'b.ts', oldString: 'old\nline', newString: 'new' }, status: 'pending' }, ts: Date.now() });
+    fire({ type: 'tool-call', text: 'edit', payload: { callId: 'step:1-idx:1', input: { path: 'b.ts', oldString: 'a', newString: 'b' }, status: 'pending' }, ts: Date.now() });
+    expect(document.querySelectorAll('.entry-tool[data-tool="edit"]').length).toBe(2);
+    fire({ type: 'tool-args', payload: { index: 0, tool: 'edit', callId: 'step:1-idx:0', path: 'b.ts', lines: 2, textDelta: '\nline2' }, ts: Date.now() });
+    const row0 = document.querySelectorAll('.entry-tool[data-tool="edit"]')[0]!;
+    expect(row0.textContent).toContain('Editing file');
+    expect(row0.querySelector('.tool-stat-add')?.textContent?.trim()).toBe('+2');
+    expect(row0.querySelector('.tool-stat-del')?.textContent?.trim()).toBe('-2');
+    fireEvent.click(row0.querySelector('.tool-summary')!);
+    expect(row0.querySelector('.diff-line.del')?.textContent).toContain('old');
+    expect(row0.querySelector('.diff-line.add')?.textContent).toContain('new');
   });
 });

@@ -1,4 +1,4 @@
-import type { RewindOps, ToolProgress } from './chat-types';
+import type { RewindOps } from './chat-types';
 import type { ComposerEnv } from './edit-composer';
 import type { MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -20,9 +20,6 @@ import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRan
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
 import { anchorDelta, markProgBottom, unitAnchorAtTop } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
-import { fileLabelOf, runningVerbOf } from './tool-entry-data';
-import { ToolIcon } from './tool-entry-icon';
-import { FileIcon } from '../../file-icon';
 import type { UnitSpan } from './transcript-units';
 function fmtTokens(n: number): string {
   return fmtTokensShared(n);
@@ -167,9 +164,6 @@ export interface MessageListProps {
   readonly running: boolean;
   readonly liveSteps: number;
   readonly liveTokens: number;
-  /** 生成期写入进度(tool-args 帧投影):write/edit 在途行数流区进度行,按调用逐条(同轮 N 个
-   *  调用即 N 行)——真实工具行出牌即替换(Chat 持态,tool-call/model-end/done 清);缺省=不渲染 */
-  readonly toolProgresses?: ToolProgress[];
   /** 模型请求自动重连指示（model-retry 帧投影；瞬态，恢复后清空） */
   readonly retry?: ChatRetryNotice;
 }
@@ -237,7 +231,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   // P1 回调稳定化:宿主回调面(callIdOf/onOpen*/taskNameOf/toggleRun/submitText/onEntry*/onFork)
   // 经 propsRef 取用(见下方稳定化块),解构只留渲染直读面
   // onEntryToggleClick 经 propsRef 稳定回调消费(onEntryToggleClickStable),解构面不再直取
-  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, toolProgresses, retry, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
+  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, retry, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
   /** 视图展开态记忆作用域(虚拟窗重挂续态;实例隔离) */
   const viewScope = useViewScope(sessionId);
   const concise = useConciseMode();
@@ -1692,34 +1686,6 @@ export function MessageList(props: MessageListProps): JSX.Element {
         )}
         {/* G14.52 运行状态行:常驻流区末行(圆圈+步数+tokens),轮次完成/停止即隐;
             原「尾参挂最后一个工具行」只在工具执行期可见且左缘随工具行缩进不齐——独立成行对齐 */}
-        {(toolProgresses ?? []).filter((tp) => tp.lines > 0).map((tp) => {
-          // 生成期影子工具行（GUI-STYLE 铁律 10 用户裁定「原地动态变化」）：与 write/edit 真实工具行
-          // 同形同位（条目流末行=未来出牌位，转圈状态行之上）——图标+流光动词+文件图标+文件名+
-          // 「+N -0」原地递增，tool-call 出牌即被同位真实行接棒（行形/左缘/字级全同，视觉只有数字定格）。
-          // 按调用逐条出（2026-12-21 用户裁定「立即弹出来 n 行正在编辑，后台发什么就显示什么」）：
-          // 每个块 index 一行，首帧=行出生逐条弹，后续帧原地更新；单值行逐块覆盖（=行被反复替换
-          // 错觉）与 ×N 计数形态均退役。
-          // lines=0 不渲染：端点「首片只有路径+键名、内容整块末片才到」的形态下，+0 卡整窗是假预览。
-          // 动词=「正在写入/正在编辑」(runningVerbOf 与真实行同源)：思考段已在边界帧封口,
-          // 此行即「参数生成阶段」的正确表述,出牌后被同位真实行接棒
-          const label = fileLabelOf(tp.path ?? '');
-          const verb = runningVerbOf(tp.tool);
-          return (
-            <div key={tp.index} className="entry entry-tool write-progress-row" data-tool={tp.tool} role="status" aria-label="write progress">
-              <div className="tool-summary tool-summary-static">
-                <ToolIcon verb={tp.tool} />
-                <span className="tool-verb exec-running">
-                  <span className="exec-running-text">{t(verb[0], verb[1])}</span>
-                </span>
-                {tp.path !== undefined && <FileIcon path={tp.path} />}
-                <span className="tool-file-base">{label.base}</span>
-                {label.dir !== '' && <span className="tool-file-rel">{' '}{label.dir}</span>}
-                <span className="tool-stat tool-stat-add">{' '}+{tp.lines}</span>
-                <span className="tool-stat tool-stat-del">{' '}-0</span>
-              </div>
-            </div>
-          );
-        })}
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
             <span className="run-spinner" aria-hidden="true" />

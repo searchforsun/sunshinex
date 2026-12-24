@@ -135,7 +135,7 @@ export class ExternalAgentRunner {
     }
     const hit = this.resumeSessions.get(key);
     if (hit === undefined) {
-      return fail('INVALID_ARG', `no finished external run matched resume="${key}" (use a previous external run's label or background task id).${this.resumeHint()}. keys are per external agent — resume must target the entry that ran the task`);
+      return fail('INVALID_ARG', `no finished external run matched resume="${key}"; use a previous external run's label or background task id.${this.resumeHint()}; keys are per external agent — resume must target the entry that ran the task`);
     }
     const spec = this.resolve(id);
     if (spec !== undefined && spec.transport === 'acp' && spec.resumeArgs !== undefined) {

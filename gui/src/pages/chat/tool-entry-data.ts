@@ -168,12 +168,6 @@ export function commandRunningLabel(name: string): string {
   return t(pair[0], pair[1]);
 }
 
-/** 生成期影子行动词(工具行 RUNNING_LABELS 同源——write/edit 在途预览行与正式工具行同一套动词;
- *  双语对原样返回,调用面走 t() 求值) */
-export function runningVerbOf(toolName: string): [string, string] {
-  return RUNNING_LABELS[toolName] ?? ['Running', '正在执行'];
-}
-
 const RUNNING_LABELS: Record<string, [string, string]> = {
   // 斜杠命令三态行(「命令执行与工具行三态一致」):/cmd 名即工具名
   '/compact': ['Compacting context', '上下文压缩中'],

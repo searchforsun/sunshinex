@@ -78,15 +78,24 @@ const TASK_FOCUS_LINE =
 export const SESSION_RENEWAL_LINE =
   'In long sessions, growing context can erode quality — when the work warrants it, suggest the user start a fresh session and offer a handoff note.';
 
-/** 技能安装政策行：模型可自助安装技能（项目级直接写标准形态；全局根可写），settings.json 两级受保护 */
+/** 技能安装政策行：模型可自助安装技能（项目级直接写标准形态；全局根可写） */
 export const SKILLS_INSTALL_LINE =
-  'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill plugins install via `sunshinex skills install <git-url|owner/repo|dir> [--as <plugin-id>]` into ~/.sunshinex/plugins/<plugin-id>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use plugin-prefixed ids <plugin-id>:<skill-id>, are removed with `sunshinex skills remove <plugin-id>`, and appear in the available skills list under those ids. settings.json files (project and global) are protected and never editable by you.';
+  'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill plugins install via `sunshinex skills install <git-url|owner/repo|dir> [--as <plugin-id>]` into ~/.sunshinex/plugins/<plugin-id>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use plugin-prefixed ids <plugin-id>:<skill-id>, are removed with `sunshinex skills remove <plugin-id>`, and appear in the available skills list under those ids.';
 
-/** 团队安装政策行（spec §5）：模型可自助预定义团队（members 引用 agents 注册表 id），
- *  settings.json 两级受保护与 SKILLS_INSTALL_LINE 同口径。用户侧双形：Markdown 链接 target
- *  team:<team-id>（GUI 实体 chip 展开形）或 #<team-id> 软引用（TUI 输入形） */
+/** 智能体定义政策行：模型可自助定义 agent.md（项目/全局两级）；新写入的 agent 在下一会话可用
+ *  （当前会话 agents 清单是冻结快照）。用户侧 `$<id>` 软引用（对标 SKILLS_INSTALL_LINE） */
+export const AGENTS_INSTALL_LINE =
+  'To define an agent, write <root>/agents/<id>/agent.md (frontmatter: name/description/version; body = role framing) under the project agents root (.sunshinex/agents) or the global agents root (~/.sunshinex/agents); users reference an agent as "$<id>"; a newly written agent becomes usable in a new session.';
+
+/** 团队安装政策行（spec §5）：模型可自助预定义团队（members 引用 agents 注册表 id）。
+ *  用户侧双形：Markdown 链接 target team:<team-id>（GUI 实体 chip 展开形）或 #<team-id> 软引用（TUI 输入形） */
 export const TEAMS_INSTALL_LINE =
-  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> or a "#team-id" tag. settings.json files (project and global) are protected and never editable by you.';
+  'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> or a "#team-id" tag.';
+
+/** 写保护硬边界（跨 write/edit 工具通用；技能/团队行尾旧重复句收编于此）：
+ *  settings.json 两级保护、.git/** 硬保护、~/.sunshinex 六面白名单——稳定段一行，避免 agent 试错 */
+export const WRITE_BOUNDARY_LINE =
+  'Write-protected paths: settings.json and .git/** are not writable (use exec git for git state changes); ~/.sunshinex is writable only under skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, and AGENTS.md.';
 
 /** 工作目录环境事实行（路线一静态化：恒报装配根——worktree 翻转事实改由链尾 env 行
  *  承载（envWorkdirLine 尾追 supersedes），本行回会话级常量零重写，前缀缓存纪律闭合。
@@ -107,9 +116,10 @@ export function envWorkdirLine(activeRoot: string | null, mainRoot: string): str
 /** 数据域事实行（「说明两个地址：当前项目在 X、数据目录在 Y 及其内容；workspace
  *  即原来的工作区」）：workspace 地址=静态装配根（原工作区），数据域地址=resolveDataDir 产物；两个
  *  地址并列陈述不加冗余说明（用户二轮裁定「没必要多余说明」）；内容清单给全（sessions 会话原文/tasks
- *  任务日志/memory/runs/skills/图片缓存），审计与找回场景模型可直接 read/grep。文案恒英文单语（§15 写链面） */
+ *  任务日志/memory/runs/skills/图片缓存），审计与找回场景模型可直接 read/grep；数据域写面规则同步
+ *  入行（只读，仅 memory/** 与 skills/** 两窄口可写；项目/临时文件写工作区）。文案恒英文单语（§15 写链面） */
 export function dataDirLine(workspace: string, dataDir: string): string {
-  return `Working workspace (project root): ${workspace} — session data directory: ${dataDir}; contains sessions/ = conversation journals (jsonl transcripts), tasks/ = background task logs, memory/ = agent memory, runs/ = run cost ledgers, skills/ = learned skills, images-cache/ = spilled images. Read or grep the data directory directly for audit and recovery.`;
+  return `Working workspace (project root): ${workspace} — session data directory: ${dataDir}; contains sessions/ = conversation journals (jsonl transcripts), tasks/ = background task logs, memory/ = agent memory, runs/ = run cost ledgers, skills/ = learned skills, images-cache/ = spilled images. The data directory is read-only; only ${dataDir}/memory/** and ${dataDir}/skills/** are writable. Write project files and temporary files inside the project workspace. Read or grep the data directory directly for audit and recovery.`;
 }
 
 /** 文件引用路径行（G14.129）：回复中提及文件一律输出 Markdown 链接，链接文本=文件名；
@@ -249,7 +259,9 @@ export function stableSegmentOf(opts: {
     TASK_FOCUS_LINE,
     SESSION_RENEWAL_LINE,
     SKILLS_INSTALL_LINE,
+    AGENTS_INSTALL_LINE,
     TEAMS_INSTALL_LINE,
+    WRITE_BOUNDARY_LINE,
     workDirLine(opts.root ?? opts.contextRoot),
     // 数据域事实行（「说明两个地址：当前项目在 X、数据目录在 Y 及其内容文件夹；
     // workspace 即原来的工作区，两者分开」）：数据域=root 确定性推导（resolveDataDir），会话级常量→

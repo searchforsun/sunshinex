@@ -153,7 +153,7 @@ export class AgentRegistry {
 /** 名称必传错误文案单点（2026-12-17 用户裁定「内部调用也要加上姓名 required…都要加上 name/label，
  *  当前不用做兼容适配」）：label 缺席/空白即 INVALID_ARG，不回退 agent_id 与缺省名 */
 export const LABEL_REQUIRED_MSG =
-  'label is required: pass a short descriptive name (what it does, e.g. "review auth middleware") — do not pass null';
+  'label is required: pass a short descriptive name for what it does; do not pass null';
 
 /** 名称必传校验单点：非空字符串（trim 后）才放行；空值抛 CodedToolError('INVALID_ARG') */
 export function requireSpawnLabel(label: unknown): string {
@@ -992,7 +992,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
         const started = runner.spawnBackground(spec);
         return {
           exitCode: 0,
-          stdout: `${started.taskId} moved to background (user inserted a message) — ${started.name} (output: ${started.outputFilePath}); the subagent keeps running (not stopped) — poll that file or block with task_wait${started.wakeHint ?? ''}`,
+          stdout: `${started.taskId} moved to background (user inserted a message) — ${started.name} (output: ${started.outputFilePath}); still running (not stopped) — poll the output file or call task_wait${started.wakeHint ?? ''}`,
           stderr: '',
           timedOut: false,
         };
@@ -1013,7 +1013,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
       if (adopted === undefined) return asOutcome(await run); // 无账本无法接管：保持阻塞兜底
       return {
         exitCode: 0,
-        stdout: `${adopted.taskId} moved to background (user inserted a message) — ${adopted.name} (output: ${adopted.outputFilePath}); the subagent keeps running (not stopped) — poll that file or block with task_wait${adopted.wakeHint ?? ''}`,
+        stdout: `${adopted.taskId} moved to background (user inserted a message) — ${adopted.name} (output: ${adopted.outputFilePath}); still running (not stopped) — poll the output file or call task_wait${adopted.wakeHint ?? ''}`,
         stderr: '',
         timedOut: false,
       };

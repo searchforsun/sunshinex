@@ -61,6 +61,8 @@ test('T4-1 装配后工具清单含 worktree，类别 worktree，description 恒
     assert.ok(t, 'worktree 工具应已注册');
     assert.equal(t && t.category, 'worktree', '类别应登记为 worktree（并行闸门与 read-only 闸门的判定键）');
     assert.ok(t && /^[\x20-\x7E]+$/.test(t.description), `description 恒英文单语：${t && t.description.slice(0, 40)}`);
+    assert.ok(t.description.includes('file writes are confined to the worktree root'), 'description 告知活动树写面限制（避免写主根试错）');
+    assert.ok(t.description.includes('call exit first to edit the main workspace'), 'description 给出回主工作区编辑的出口');
   }));
 
 test('T4-2 create 端到端：观察含路径与分支；glob 锚树/write 相对路径落 worktree（活动根生效）', () =>

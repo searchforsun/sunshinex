@@ -420,6 +420,11 @@ test('生成期 tool-args 进度事件:onToolArgs 累积快照节流发射(250ms
   const progress = events.filter((e) => e.type === 'tool-args');
   assert.equal(progress.length, 1, `250ms 节流后仅首批发射,实际 ${progress.length} 发`);
   assert.deepEqual(progress[0]!.payload, { index: 0, tool: 'write', path: 'a.md', lines: 1 });
+  // 行出生提前到生成期：pending tool-call 与后续批次执行同 callId（原地三态，不另起一行）
+  const pending = events.find((e) => e.type === 'tool-call' && e.text === 'write' && e.payload?.status === 'pending');
+  assert.ok(pending !== undefined, '生成期应发射 pending write tool-call 行');
+  assert.equal(pending.payload?.callId, 'step:1-idx:0');
+  assert.deepEqual(pending.payload?.input, { path: 'a.md', content: 'l1' });
   // 语义面不受进度通道影响:write 真实出牌落盘 + stop 收束
   assert.equal(fs.existsSync(path.join(tmp, 'a.md')), true, 'tool-call 语义面照常执行落盘');
 });

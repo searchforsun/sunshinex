@@ -143,7 +143,8 @@ export class SessionKernel {
       if (entry.kind === 'assistant' || entry.kind === 'thinking') {
         if (this.state.openSeg !== entry.seq) this.emit({ t: 'seg-close', entry }); // 开启中的增量拼接不发(落档等闭合)
       } else if (entry.kind === 'tool') {
-        this.emit({ t: 'seg-update', entry });
+        // 生成期 pending 入参增量仅更新实时投影，不逐 250ms 落档；执行/结果同条目更新再落档
+        if (entry.status !== 'pending') this.emit({ t: 'seg-update', entry });
       }
       // run 条 meta 填充(runmeta 行既有持久化路径)与其余 kind 不变异,不另发
     }

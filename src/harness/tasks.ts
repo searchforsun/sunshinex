@@ -387,7 +387,14 @@ export class TaskRegistry {
 
 /** 分派回执唤醒提示（bg-wake spec §4.2，已裁定）：可选出路非指令——不否定 task_wait，只告知「提前收轮等唤醒」 */
 export const WAKE_HINT =
-  ' You need not wait for it within this turn: if nothing else depends on it right now, finish your current work, reply, and end the turn — you will be woken automatically when it completes.';
+  ' You need not wait for it this turn: if nothing else depends on it now, finish your current work, reply, and end the turn — you will be woken automatically when it completes.';
+
+/** 错误回执长清单截帽（防整台账/整板清单撑爆观察面）：超帽附 (+N more)，完整清单走 task_status / board 工具 */
+export function capList(items: readonly string[], max = 8): string {
+  if (items.length === 0) return '(none)';
+  if (items.length <= max) return items.join('; ');
+  return `${items.slice(0, max).join('; ')} (+${items.length - max} more)`;
+}
 
 /** task_wait 回执再引工具名（宿主起轮处 receiptBody 调用复用，避免裸串漂移） */
 export const WAKE_HINT_RECEIPT_TOOL = 'task_wait';

@@ -2142,9 +2142,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    才首奏——4px 收口留到出牌帧发生,正文本体上跳=「正在写入→写入闪一下」;状态行在位即同值
    收口,出牌前后参考底一致,原地接棒零移。虚拟窗尾 spacer 隔在末块与状态行之间,直子命中形式
    够不到(2026-12-19 探针实证影子期 pb 恒 4px)——~ 跨 spacer 变体补齐,直子形式留给非虚拟态 */
-.chat-unit:has(> .entry-assistant):has(+ .write-progress-row) > .entry-assistant,
 .chat-unit:has(> .entry-assistant):has(+ .run-live-line) > .entry-assistant,
-.chat-unit:has(> .entry-assistant):has(+ .chat-spacer ~ .write-progress-row) > .entry-assistant,
 .chat-unit:has(> .entry-assistant):has(+ .chat-spacer ~ .run-live-line) > .entry-assistant { padding-bottom: 0; }
 
 /* G14.216b 段后正文首元素收口:标题 md 首行自带 12px 顶 margin 叠加段距,思考/工具行→正文

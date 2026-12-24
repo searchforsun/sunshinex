@@ -70,7 +70,7 @@ import { useChatLocate } from './chat/use-chat-locate';
 export { ToolEntryView } from './chat/ToolEntry';
 export type { TodoBatch } from './chat/ToolEntry';
 export type { ChatSink, ChatProps } from './chat/chat-types';
-import type { ChatProps, ToolProgress } from './chat/chat-types';
+import type { ChatProps } from './chat/chat-types';
 import type { ComposerEnv } from './chat/edit-composer';
 
 
@@ -277,9 +277,6 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** 命令乐观回显登记面(「同步命令先显气泡再出结果」):提交侧派发即登记,重播种
    *  快照缺行时补显本地回显条、行已在(journal 落)则清——乐观气泡跨 900ms 对账 reseed 存续 */
   const pendingCmdEchoRef = useRef<{ sessionId: string; text: string; ts: number } | null>(null);
-  /** 生成期写入进度(tool-args 帧投影):write/edit 入参在途行数,按调用逐条(数组)——流区进度行,
-   *  真实工具行出牌即替换;瞬态呈现态不进转录投影(use-session-events 截收) */
-  const [toolProgresses, setToolProgresses] = useState<ToolProgress[] | null>(null);
   /** 会话事件 hook(D32 批C):播种门/种子窗缓冲/挂起卡/事件分流 sink 装配 + G5 idle 清卡——
    *  投影态与队列/pill 设定器注入(G6 工具 input 旁路暂存 P11 T7 退役);行为零变化(Chat.test 为锚) */
   const { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho } = useSessionEvents({
@@ -298,7 +295,6 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     setChat,
     setQueued,
     setQueuePaused,
-    setToolProgress: setToolProgresses,
     setSessMode,
     setSessEffort,
     setArchived,
@@ -889,7 +885,6 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         running={runLive}
         liveSteps={liveSteps}
         liveTokens={liveTokens}
-        toolProgresses={toolProgresses ?? undefined}
         retry={chat.retry}
         onOpenImage={setLightboxSrc}
       />

@@ -133,7 +133,7 @@ export function makeTaskBoardTools(
       // taskId 不可辨——缺省即 INVALID_ARG 让模型当轮补名重试
       const title = String(raw.title ?? '').trim();
       if (title === '') {
-        throw new CodedToolError('INVALID_ARG', 'title is required: pass a short descriptive name for the board task (what it does) — do not pass null');
+        throw new CodedToolError('INVALID_ARG', 'title is required: pass a short descriptive name for the board task; do not pass null');
       }
       const r = board.create({
         teamId: String(raw.teamId ?? ''),

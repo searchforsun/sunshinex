@@ -771,3 +771,31 @@ test('⑮ tool-args 首片=思考→出牌相变边界:封开放 thinking 段且
   assert.equal(reply!.status, 'running', 'assistant 正文段不被进度帧拆口(开启段 running)');
   assert.equal(reply!.md, '正文还在流');
 });
+
+
+test('⑯ tool-args 流式增量按 callId 原位追加 pending write/edit 入参(不新建条目)', () => {
+  let s = reduce(initialKernelState(), ev('tool-call', 'write', { callId: 'c1', status: 'pending', input: { path: 'a.md', content: 'l1' } }, 1000));
+  s = reduce(s, ev('tool-args', undefined, { index: 0, tool: 'write', callId: 'c1', path: 'a.md', textDelta: '\nl2' }, 1100));
+  const tools = s.entries.filter((e) => e.kind === 'tool');
+  assert.equal(tools.length, 1, '增量更新不新建工具条');
+  assert.deepEqual(tools[0]!.input, { path: 'a.md', content: 'l1\nl2' });
+  assert.equal(tools[0]!.status, 'pending', '生成期保持 pending 三态');
+
+  let s2 = reduce(initialKernelState(), ev('tool-call', 'edit', { callId: 'e1', status: 'pending', input: { path: 'b.ts', oldString: 'old', newString: 'n' } }, 1000));
+  s2 = reduce(s2, ev('tool-args', undefined, { index: 0, tool: 'edit', callId: 'e1', textDelta: '2', oldTextDelta: '-more' }, 1100));
+  const e = s2.entries.find((x) => x.callId === 'e1');
+  assert.deepEqual(e!.input, { path: 'b.ts', oldString: 'old-more', newString: 'n2' });
+});
+
+test('⑰ 生成期 pending 入参增量不逐帧落档(只更新投影;执行/结果落档)', () => {
+  const k = new SessionKernel();
+  const evs: KernelEvent[] = [];
+  const k2 = new SessionKernel({ onKernelEvent: (x) => evs.push(x) });
+  pump(k2, ev('tool-call', 'write', { callId: 'c1', status: 'pending', input: { path: 'a.md', content: 'l1' } }, 1000));
+  const before = evs.length;
+  pump(k2, ev('tool-args', undefined, { index: 0, tool: 'write', callId: 'c1', textDelta: '\nl2' }, 1100));
+  assert.equal(evs.length, before, 'pending 增量不发 seg-update');
+  assert.deepEqual(k2.replay().find((x) => x.callId === 'c1')!.input, { path: 'a.md', content: 'l1\nl2' });
+  // 无事件泄漏的对照内核
+  void k;
+});

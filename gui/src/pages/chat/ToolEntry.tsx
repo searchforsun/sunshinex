@@ -29,6 +29,25 @@ import { officeSingleLabel } from './office-summary';
 /** P1 行级 memo(Task 3):entry 身份由 chat-reducer WeakMap 视图缓存保证(未变行引用恒定),
  *  MessageList 侧回调经 ref 稳定化——token 帧重渲染时本组件 props 全等即 bail-out,
  *  行体(含 exec 高亮 highlightCode 调用)零执行。导出名不变(AgentTranscriptTab 等消费面无感) */
+/** 流式 write/edit 折叠行实时行数（写入=新增行数；编辑=旧/新行数成对） */
+function streamingWriteStat(toolName: string, input: Record<string, unknown>): { added?: string; removed?: string } {
+  const count = (s: unknown): number | undefined => {
+    if (typeof s !== 'string' || s === '') return undefined;
+    const lines = s.split('\n');
+    return s.endsWith('\n') ? lines.length - 1 : lines.length;
+  };
+  if (toolName === 'write') {
+    const n = count(input.content);
+    return n !== undefined ? { added: `+${n}`, removed: '-0' } : {};
+  }
+  const added = count(input.newString);
+  const removed = count(input.oldString);
+  return {
+    ...(added !== undefined ? { added: `+${added}` } : {}),
+    ...(removed !== undefined ? { removed: `-${removed}` } : {}),
+  };
+}
+
 export const ToolEntryView = memo(function ToolEntryView({
   entry,
   conn,
@@ -154,7 +173,6 @@ export const ToolEntryView = memo(function ToolEntryView({
    *  普通 read 文件行维持「整行=打开文件标签」既有面 */
   const isReadImage = toolName === 'read' && path !== undefined && resultText.trim().startsWith('[image]');
   const fileLabel = path !== undefined ? fileLabelOf(path, root) : undefined;
-  const stat = isWrite ? writeStatOf(resultText) : {};
   /** G14.171 spawn 子智能体名(label 必传,无 agent_id 回退)——运行态文案与折叠行链接共用 */
   const spawnAgentName =
     toolName === 'spawn' && typeof input.label === 'string' && input.label !== '' ? input.label : '';
@@ -260,6 +278,8 @@ export const ToolEntryView = memo(function ToolEntryView({
   /** P11 全工具双态:executing 读三态 status(md 占位 `…` 判定退役)——pending/running=执行中
    *  (流光+「正在…」),done(缺省终态)=各型折叠行 */
   const executing = entry.status === 'pending' || entry.status === 'running';
+  const resultStat = isWrite ? writeStatOf(resultText) : {};
+  const stat = isWrite && executing && resultStat.added === undefined ? streamingWriteStat(toolName, input) : resultStat;
   const runningLabel = runningLabelOf({ toolName, input, spawnAgentName, teammateName, teamName, messageTo, messageToLabel, target, taskOpName, planName });
 
 
@@ -267,7 +287,9 @@ export const ToolEntryView = memo(function ToolEntryView({
    *  (面板已不在场),重展开重拉;已缓存(diff≠undefined)不重拉 */
   useEffect(() => {
     if (!expanded || isWrite !== true || diff !== undefined) return;
+    if (executing) return; // 生成/执行期直接吃 input 部分 diff 预览；结果落定后再拉冻结快照
     if (callId === undefined && path === undefined) return; // 两无:无从寻快照(理论不可达)
+    if (typeof conn.fetchDiff !== 'function') return; // 测试桩/旧 daemon：回落 input 侧 diff
     // G14.4:种子回放行无 callId——占位 id + path 随参,daemon 按 journal snapshots 行回退真 pre-image
     const cid = callId ?? 'replay';
     let alive = true;
@@ -282,7 +304,7 @@ export const ToolEntryView = memo(function ToolEntryView({
     return () => {
       alive = false;
     };
-  }, [expanded, isWrite, callId, diff, conn, sessionId]);
+  }, [expanded, isWrite, executing, callId, diff, conn, sessionId]);
 
   /** 折叠行主体(G14 分型;运行态=流光动词标签+目标内容同行——spawn/skill/
  *  taskOp 的流光标签已含目标名故不重示):文件工具=文件名+相对路径(+stat);exec=完整命令;其余=动词+目标 */

@@ -65,6 +65,17 @@ test('grep 目录级 glob 过滤：仅命中匹配文件', async () => {
   }
 });
 
+test('grep/glob 描述告知搜索范围:跳过 node_modules/.git/dist, grep 200 命中上限', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-grepdesc-'));
+  const { registry } = setup(root);
+  const grep = registry.get('grep');
+  const glob = registry.get('glob');
+  assert.ok(grep && glob, 'grep/glob 已注册');
+  assert.match(grep.description, /skip node_modules, \.git, and dist/, 'grep 描述含跳过集');
+  assert.match(grep.description, /stop after 200 matching lines/, 'grep 描述含 200 命中上限');
+  assert.match(glob.description, /skips node_modules, \.git, and dist/, 'glob 描述含跳过集');
+});
+
 test('grep 目录级截断：200 命中上限 + truncated 标记', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-greptrunc-'));
   const lines: string[] = [];
