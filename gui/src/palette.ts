@@ -1,5 +1,5 @@
 /**
- * 配色主题（「亮/暗各 20 套，跟随界面主题自动切换」）：每套主题成对定义亮色/暗色令牌；
+ * 配色主题（跟随界面主题自动切换）：业界流行主题成对定义亮色/暗色令牌，去除近义冗余；
  * 选中 id 分别按当前亮/暗模式记忆（paletteLight/paletteDark），界面主题切换即自动使用对应变体。
  * 单源：本表是界面配色的唯一取值面；根节点 CSS 令牌与 Monaco/xterm/Mermaid 同源。
  */
@@ -79,24 +79,21 @@ const SPECS: ReadonlyArray<{ family: string; en: string; zh: string; light: read
   { family: 'ayu', en: 'Ayu', zh: 'Ayu',
     light: ['#fcfcfc', '#f3f4f5', '#ffffff', '#e8eaed', '#f7f8fa', '#5c6166', '#ff9940'],
     dark: ['#0f1419', '#0b0f14', '#131920', '#1f2933', '#0b0f14', '#e6e1cf', '#ff9940'] },
-  { family: 'material', en: 'Material', zh: 'Material',
-    light: ['#fafafa', '#f0f0f0', '#ffffff', '#e7e7e7', '#f5f5f5', '#212121', '#2196f3'],
-    dark: ['#263238', '#1e272c', '#2e3b42', '#37474f', '#1c2429', '#eeffff', '#82aaff'] },
   { family: 'everforest', en: 'Everforest', zh: '森野',
     light: ['#fdf6e3', '#f4f0d9', '#fffbef', '#eae4cc', '#f7f2e0', '#5c6a72', '#8da101'],
     dark: ['#2d353b', '#232a2e', '#343f44', '#3d484d', '#232a2e', '#d3c6aa', '#a7c080'] },
   { family: 'kanagawa', en: 'Kanagawa', zh: '神奈川',
     light: ['#f2f0ee', '#e8e5e1', '#fbfaf8', '#ddd8d2', '#eeece8', '#54546d', '#7e9cd8'],
     dark: ['#1f1f28', '#16161d', '#2a2a37', '#363646', '#16161d', '#dcd7ba', '#7e9cd8'] },
-  { family: 'mist', en: 'Mist', zh: '雾蓝',
-    light: ['#f3f5f9', '#e9edf3', '#ffffff', '#edf1f7', '#e8ecf2', '#172033', '#2b6be0'],
-    dark: ['#1a1f2b', '#141923', '#242c3b', '#303a4d', '#121722', '#dce4f2', '#6f9df5'] },
-  { family: 'sage', en: 'Sage', zh: '鼠尾草',
-    light: ['#f2f5f0', '#e7ece4', '#fbfcfa', '#edf1ea', '#e6ebe2', '#1d261f', '#3d8058'],
-    dark: ['#1a201c', '#141a16', '#242d27', '#303d35', '#111713', '#dce8df', '#78b890'] },
-  { family: 'mocha', en: 'Mocha', zh: '摩卡',
-    light: ['#f4f1ec', '#e9e3d9', '#fffdf9', '#eee8de', '#f0ebe2', '#2b2620', '#b07a3c'],
-    dark: ['#181826', '#12121e', '#232336', '#2e2e44', '#11111b', '#cdd6f4', '#cba6f7'] },
+  { family: 'night-owl', en: 'Night Owl', zh: '夜猫',
+    light: ['#f6f7f9', '#eef1f5', '#ffffff', '#e7ebf1', '#f1f4f8', '#1f2937', '#2563eb'],
+    dark: ['#011627', '#01111d', '#0b2942', '#1d3b53', '#01111d', '#d6deeb', '#82aaff'] },
+  { family: 'synthwave', en: "Synthwave '84", zh: '合成波',
+    light: ['#fff7fb', '#f9edf5', '#ffffff', '#f3e1ef', '#faf0f7', '#2d1b3d', '#d926a9'],
+    dark: ['#241b2f', '#1b1425', '#2f2440', '#3a2b4f', '#1a1325', '#f4eee1', '#ff7edb'] },
+  { family: 'flexoki', en: 'Flexoki', zh: 'Flexoki',
+    light: ['#fffcf0', '#f2f0e5', '#ffffff', '#e6e4d9', '#f7f5ed', '#100f0f', '#205ea6'],
+    dark: ['#100f0f', '#0a0a09', '#1c1b1a', '#282726', '#0b0b0a', '#cecdc3', '#4385be'] },
   { family: 'high-contrast', en: 'High contrast', zh: '高对比',
     light: ['#ffffff', '#f2f2f2', '#ffffff', '#e6e6e6', '#f5f5f5', '#000000', '#005fcc'],
     dark: ['#000000', '#0a0a0a', '#141414', '#262626', '#050505', '#ffffff', '#66b3ff'] },

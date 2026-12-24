@@ -11,24 +11,24 @@ describe('palette 配色主题', () => {
     document.documentElement.dataset.theme = 'light';
   });
 
-  it('亮暗各 20 套,id 唯一', () => {
-    expect(palettesFor('light')).toHaveLength(20);
-    expect(palettesFor('dark')).toHaveLength(20);
+  it('亮暗成对、id 唯一（去除近义冗余后为业界流行集合）', () => {
+    expect(palettesFor('light').length).toBeGreaterThanOrEqual(15);
+    expect(palettesFor('light')).toHaveLength(palettesFor('dark').length);
     expect(new Set(PALETTES.map((p) => p.id)).size).toBe(PALETTES.length);
   });
 
   it('缺省/非法偏好回落 default', () => {
     expect(readPalettePref('light')).toBe('light-default');
-    localStorage.setItem('sunshinex.palette-dark', 'light-mist');
+    localStorage.setItem('sunshinex.palette-dark', 'light-nord');
     expect(readPalettePref('dark')).toBe('dark-default');
   });
 
   it('亮暗偏好分记,生效配色随 data-theme;default 清空内联', () => {
-    setPalettePref('light', 'light-mist');
+    setPalettePref('light', 'light-flexoki');
     setPalettePref('dark', 'dark-nord');
     const root = document.documentElement;
-    expect(root.dataset.palette).toBe('light-mist');
-    expect(root.style.getPropertyValue('--accent')).toBe('#2b6be0');
+    expect(root.dataset.palette).toBe('light-flexoki');
+    expect(root.style.getPropertyValue('--accent')).toBe('#205ea6');
     applyTheme('dark');
     expect(currentPalette().id).toBe('dark-nord');
     expect(root.style.getPropertyValue('--surface')).toBe('#181d27');
@@ -36,14 +36,14 @@ describe('palette 配色主题', () => {
     expect(root.style.getPropertyValue('--surface')).toBe('');
     expect(root.dataset.palette).toBe('dark-default');
     applyTheme('light');
-    expect(root.dataset.palette).toBe('light-mist');
+    expect(root.dataset.palette).toBe('light-flexoki');
   });
 
   it('syncPalette 幂等', () => {
-    setPalettePref('light', 'light-sage');
+    setPalettePref('light', 'light-flexoki');
     syncPalette();
     syncPalette();
-    expect(document.documentElement.style.getPropertyValue('--fg')).toBe('#1d261f');
+    expect(document.documentElement.style.getPropertyValue('--fg')).toBe('#100f0f');
   });
 
   it('default 两套与 app.css 双主题块同值(单源防漂移)', () => {

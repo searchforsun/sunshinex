@@ -1,5 +1,5 @@
 /**
- * 代码字体预设（与界面字体独立）：默认 + 20 套等宽字体栈，常用在前；控制 --font-mono，
+ * 代码字体预设（与界面字体独立）：默认 + 常见流行等宽字体栈，去除系统回退近义冗余；控制 --font-mono，
  * 联动代码块、Monaco、xterm、Mermaid、raw 编辑器与 diff；持久走 localStorage + /app/gui-state。
  */
 import { notifyUiPref } from './ui-pref-sync';
@@ -32,11 +32,8 @@ export const CODE_FONT_PRESETS: readonly CodeFontPreset[] = [
   { id: 'inconsolata', en: 'Inconsolata', zh: 'Inconsolata', family: `inconsolata, ui-monospace, consolas, ${CJK_FALLBACK}` },
   { id: 'hack', en: 'Hack', zh: 'Hack', family: `hack, ui-monospace, consolas, ${CJK_FALLBACK}` },
   { id: 'victor-mono', en: 'Victor Mono', zh: 'Victor Mono', family: `'Victor Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'noto-sans-mono', en: 'Noto Sans Mono', zh: 'Noto Sans Mono', family: `'Noto Sans Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'dejavu-sans-mono', en: 'DejaVu Sans Mono', zh: 'DejaVu Sans Mono', family: `'DejaVu Sans Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'liberation-mono', en: 'Liberation Mono', zh: 'Liberation Mono', family: `'Liberation Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'lucida-console', en: 'Lucida Console', zh: 'Lucida Console', family: `'Lucida Console', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'courier-new', en: 'Courier New', zh: 'Courier New', family: `'Courier New', courier, ui-monospace, ${CJK_FALLBACK}` },
+  { id: 'maple-mono', en: 'Maple Mono', zh: 'Maple Mono', family: `'Maple Mono', 'Maple Mono Normal', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'monaspace', en: 'Monaspace', zh: 'Monaspace', family: `'Monaspace Neon', 'Monaspace Argon', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
   { id: 'system-mono', en: 'System Mono', zh: '系统等宽', family: `ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
 ];
 

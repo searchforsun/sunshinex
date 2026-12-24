@@ -77,43 +77,47 @@ describe('SettingsForm 外观与功能分组', () => {
     }
   });
 
-  it('颜色主题亮暗各 20 套，点击即生效；切界面主题自动换组且偏好保留', async () => {
+  it('颜色主题亮暗成对，点击即生效；切界面主题自动换组且偏好保留', async () => {
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Color theme');
     expect(screen.getByRole('button', { name: 'Color theme' }).textContent).toContain('Default');
     const lightNames = optionNames('Color theme');
-    expect(lightNames).toHaveLength(20);
+    expect(lightNames).toHaveLength(19);
+    expect(lightNames).toContain('Night Owl');
+    expect(lightNames).toContain('Flexoki');
+    expect(lightNames).not.toContain('Mist');
     expect(lightNames.slice(0, 5)).toEqual(['Default', 'VS Code', 'GitHub', 'One', 'Solarized']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Color theme' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Sage' }));
-    expect(document.documentElement.dataset.palette).toBe('light-sage');
-    expect(document.documentElement.style.getPropertyValue('--surface')).toBe('#f2f5f0');
-    expect(screen.getByRole('button', { name: 'Color theme' }).textContent).toContain('Sage');
+    fireEvent.click(screen.getByRole('option', { name: 'Flexoki' }));
+    expect(document.documentElement.dataset.palette).toBe('light-flexoki');
+    expect(document.documentElement.style.getPropertyValue('--surface')).toBe('#fffcf0');
+    expect(screen.getByRole('button', { name: 'Color theme' }).textContent).toContain('Flexoki');
 
     act(() => applyTheme('dark'));
     await waitFor(() => expect(document.documentElement.dataset.palette).toBe('dark-default'));
     expect(screen.getByRole('button', { name: 'Color theme' }).textContent).toContain('Default');
     const darkNames = optionNames('Color theme');
-    expect(darkNames).toHaveLength(20);
+    expect(darkNames).toHaveLength(19);
     expect(darkNames.slice(0, 5)).toEqual(['Default', 'VS Code', 'GitHub', 'One', 'Solarized']);
 
     act(() => applyTheme('light'));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Color theme' }).textContent).toContain('Sage'));
-    expect(document.documentElement.dataset.palette).toBe('light-sage');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Color theme' }).textContent).toContain('Flexoki'));
+    expect(document.documentElement.dataset.palette).toBe('light-flexoki');
   });
 
-  it('气泡主题与代码主题亮暗各 20 套，预览随下拉即时换色', async () => {
+  it('气泡主题按颜色命名且亮暗成对，代码主题精选，预览随下拉即时换色', async () => {
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Bubble theme');
     const bubbleNames = optionNames('Bubble theme');
-    expect(bubbleNames).toHaveLength(20);
-    expect(bubbleNames.slice(0, 2)).toEqual(['Default', 'Black']);
-    expect(optionNames('Code theme')).toHaveLength(20);
+    expect(bubbleNames).toHaveLength(13);
+    expect(bubbleNames.slice(0, 3)).toEqual(['Default', 'Black', 'Blue']);
+    expect(optionNames('Code theme')).toHaveLength(22);
+    expect(optionNames('Code theme')).toContain('VS Code Dark');
 
     fireEvent.click(screen.getByRole('button', { name: 'Bubble theme' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Nord' }));
-    expect(document.documentElement.dataset.bubbleTheme).toBe('light-nord');
+    fireEvent.click(screen.getByRole('option', { name: 'Blue' }));
+    expect(document.documentElement.dataset.bubbleTheme).toBe('light-blue');
     const bubblePv = document.querySelector('.sx-theme-pv-bubble-user') as HTMLElement;
     expect(bubblePv.style.background).not.toBe('');
 
@@ -127,15 +131,15 @@ describe('SettingsForm 外观与功能分组', () => {
     await waitFor(() => expect(document.documentElement.dataset.bubbleTheme).toBe('dark-default'));
     expect(document.documentElement.dataset.codeTheme).toBe('dark-default');
     act(() => applyTheme('light'));
-    await waitFor(() => expect(document.documentElement.dataset.bubbleTheme).toBe('light-nord'));
+    await waitFor(() => expect(document.documentElement.dataset.bubbleTheme).toBe('light-blue'));
     expect(document.documentElement.dataset.codeTheme).toBe('light-dracula');
   });
 
-  it('代码字体下拉含默认选项（21 套），选中即改 --font-mono 与预览字族', async () => {
+  it('代码字体下拉含默认选项（18 套），选中即改 --font-mono 与预览字族', async () => {
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Code font');
     const names = optionNames('Code font');
-    expect(names).toHaveLength(21);
+    expect(names).toHaveLength(18);
     expect(names.slice(0, 2)).toEqual(['Default', 'Geist Mono']);
     fireEvent.click(screen.getByRole('button', { name: 'Code font' }));
     fireEvent.click(screen.getByRole('option', { name: 'Fira Code' }));

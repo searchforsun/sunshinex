@@ -32,11 +32,11 @@ describe('FontRow 下拉与样张', () => {
     expect(pv().style.fontFamily).toContain('Inter');
   });
 
-  it('20 套预设、常用六项置前且标签无括号注释', () => {
+  it('流行字体预设、常用六项置前且标签无括号注释', () => {
     render(<FontRow />);
     fireEvent.click(screen.getByRole('button', { name: 'UI font' }));
     const opts = screen.getAllByRole('option').map((o) => (o.textContent ?? '').replace('✓', ''));
-    expect(opts).toHaveLength(20);
+    expect(opts).toHaveLength(18);
     expect(opts.slice(0, 7)).toEqual(['Default', 'Serif reading', 'Noto Serif', 'Roomy', 'Terminal mono', 'Geist Mono', 'System mono']);
     expect(opts.join('|')).not.toContain('(');
     expect(opts.join('|')).not.toContain('（');

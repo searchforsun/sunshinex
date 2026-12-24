@@ -28,7 +28,7 @@ import type { Palette } from '../palette';
  *  简洁模式/界面模式/开发者模式十二枚行组件+配色剪影+选中勾——GUI 本地偏好行,非 settings 键;
  *  各行读偏好+生效+持久化通路自包含,主表单(SettingsForm)按组开关旗标装配。 */
 
-/** 界面字体行（下拉 + 样张预览）：20 套字体族/排版节奏，常用在前 */
+/** 界面字体行（下拉 + 样张预览）：流行字体族/排版节奏，常用在前 */
 function FontRow(): JSX.Element {
   const [pref, setPref] = useState<FontPreset>(readFontPreset);
   useEffect(() => {
@@ -116,7 +116,7 @@ function PaletteSilhouette({ p }: { p: Palette }): JSX.Element {
   );
 }
 
-/** 配色主题行：当前亮/暗模式各 20 套，下拉选择 + 剪影预览；切换界面主题自动换组 */
+/** 配色主题行：当前亮/暗模式各一套，下拉选择 + 剪影预览；切换界面主题自动换组 */
 function PaletteRow(): JSX.Element {
   const [, setTick] = useState(0);
   useEffect(() => watchThemeChange(() => setTick((n) => n + 1)), []);
@@ -153,7 +153,7 @@ function PaletteRow(): JSX.Element {
   );
 }
 
-/** 代码字体行：默认 + 20 套等宽字体栈（下拉 + 代码样张预览） */
+/** 代码字体行：默认 + 流行等宽字体栈（下拉 + 代码样张预览） */
 function CodeFontRow(): JSX.Element {
   const [id, setId] = useState<string>(readCodeFont);
   useEffect(() => {
@@ -190,7 +190,7 @@ function CodeFontRow(): JSX.Element {
   );
 }
 
-/** 气泡主题行：当前亮/暗模式各 20 套（下拉 + 气泡预览，跟随界面主题自动切换） */
+/** 气泡主题行：颜色命名预设（下拉 + 气泡预览，跟随界面主题自动切换） */
 function BubbleThemeRow(): JSX.Element {
   const [, setTick] = useState(0);
   useEffect(() => watchThemeChange(() => setTick((n) => n + 1)), []);
@@ -229,7 +229,7 @@ function BubbleThemeRow(): JSX.Element {
   );
 }
 
-/** 代码主题行：当前亮/暗模式各 20 套（下拉 + 代码块预览，跟随界面主题自动切换） */
+/** 代码主题行：当前亮/暗模式各一套（下拉 + 代码块预览，跟随界面主题自动切换） */
 function CodeThemeRow(): JSX.Element {
   const [, setTick] = useState(0);
   useEffect(() => watchThemeChange(() => setTick((n) => n + 1)), []);

@@ -1,5 +1,5 @@
 /**
- * 界面字体预设（20 套，常用在前）：只控制 --font-ui 与界面排版节奏，不再影响代码等宽字体
+ * 界面字体预设（常用在前，去除近义系统字体冗余）：只控制 --font-ui 与界面排版节奏，不影响代码等宽字体
  * （代码字体独立见 code-font.ts，控制 --font-mono）；持久走 localStorage + /app/gui-state 双写。
  * 覆盖聊天正文/思考/工具行、设置页、文件 md 预览等界面文字面；Monaco/xterm 经事件热更。
  */
@@ -7,8 +7,8 @@ import { notifyUiPref } from './ui-pref-sync';
 
 export type FontPreset =
   | 'default' | 'serif' | 'noto-serif' | 'roomy' | 'mono' | 'geist-ui' | 'system-mono-ui'
-  | 'inter' | 'segoe-ui' | 'pingfang' | 'yahei' | 'noto-sans' | 'roboto' | 'ubuntu'
-  | 'arial' | 'helvetica' | 'verdana' | 'georgia' | 'charter' | 'source-sans';
+  | 'inter' | 'geist-sans' | 'segoe-ui' | 'pingfang' | 'yahei' | 'noto-sans' | 'roboto'
+  | 'source-sans' | 'ibm-plex-sans' | 'misans' | 'lxgw-wenkai';
 
 const KEY = 'sunshinex.font-preset';
 
@@ -18,6 +18,10 @@ const SYSTEM_MONO_UI = `ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consol
 export const DEFAULT_UI_FAMILY = `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
 export const DEFAULT_BODY_WEIGHT = '400';
 const INTER = `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
+const GEIST_SANS = `'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
+const IBM_PLEX_SANS = `'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
+const MISANS = `'MiSans', 'MiSans Latin', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif`;
+const LXGW_WENKAI = `'LXGW WenKai', 'LXGW WenKai Screen', 'Noto Serif SC', 'Songti SC', 'SimSun', serif`;
 const SERIF = `Georgia, 'Times New Roman', 'Source Han Serif SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'SimSun', serif`;
 const NOTO_SERIF = `'Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'SimSun', serif`;
 const SEGOE_UI = `'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif`;
@@ -25,12 +29,6 @@ const PINGFANG = `'PingFang SC', 'Hiragino Sans GB', -apple-system, BlinkMacSyst
 const YAHEI = `'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`;
 const NOTO_SANS = `'Noto Sans SC', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif`;
 const ROBOTO = `'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-const UBUNTU = `'Ubuntu', 'Ubuntu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-const ARIAL = `Arial, 'Helvetica Neue', Helvetica, 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-const HELVETICA = `'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-const VERDANA = `Verdana, Geneva, 'PingFang SC', 'Microsoft YaHei', sans-serif`;
-const GEORGIA = `Georgia, 'Times New Roman', 'Songti SC', 'SimSun', serif`;
-const CHARTER = `Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, 'Songti SC', serif`;
 const SOURCE_SANS = `'Source Sans 3', 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif`;
 
 /** 预设 → CSS 变量表；带节奏的档位同时落行高/段距 */
@@ -55,18 +53,16 @@ const PRESETS: Record<FontPreset, Record<string, string>> = {
   'geist-ui': { '--font-ui': GEIST_UI },
   'system-mono-ui': { '--font-ui': SYSTEM_MONO_UI },
   inter: { '--font-ui': INTER },
+  'geist-sans': { '--font-ui': GEIST_SANS },
   'segoe-ui': { '--font-ui': SEGOE_UI },
   pingfang: { '--font-ui': PINGFANG },
   yahei: { '--font-ui': YAHEI },
   'noto-sans': { '--font-ui': NOTO_SANS },
   roboto: { '--font-ui': ROBOTO },
-  ubuntu: { '--font-ui': UBUNTU },
-  arial: { '--font-ui': ARIAL },
-  helvetica: { '--font-ui': HELVETICA },
-  verdana: { '--font-ui': VERDANA },
-  georgia: { '--font-ui': GEORGIA },
-  charter: { '--font-ui': CHARTER },
   'source-sans': { '--font-ui': SOURCE_SANS },
+  'ibm-plex-sans': { '--font-ui': IBM_PLEX_SANS },
+  misans: { '--font-ui': MISANS },
+  'lxgw-wenkai': { '--font-ui': LXGW_WENKAI },
 };
 
 const ALL_VARS = [...new Set(Object.values(PRESETS).flatMap((v) => Object.keys(v)))];
@@ -80,18 +76,16 @@ export const FONT_PRESET_CHOICES: ReadonlyArray<{ v: FontPreset; l: { en: string
   { v: 'geist-ui', l: { en: 'Geist Mono', zh: 'Geist Mono' } },
   { v: 'system-mono-ui', l: { en: 'System mono', zh: '系统等宽界面' } },
   { v: 'inter', l: { en: 'Inter', zh: 'Inter' } },
+  { v: 'geist-sans', l: { en: 'Geist', zh: 'Geist' } },
   { v: 'segoe-ui', l: { en: 'Segoe UI', zh: 'Segoe UI' } },
   { v: 'pingfang', l: { en: 'PingFang SC', zh: '苹方' } },
   { v: 'yahei', l: { en: 'Microsoft YaHei', zh: '微软雅黑' } },
   { v: 'noto-sans', l: { en: 'Noto Sans', zh: '思源黑体' } },
   { v: 'roboto', l: { en: 'Roboto', zh: 'Roboto' } },
-  { v: 'ubuntu', l: { en: 'Ubuntu', zh: 'Ubuntu' } },
-  { v: 'arial', l: { en: 'Arial', zh: 'Arial' } },
-  { v: 'helvetica', l: { en: 'Helvetica Neue', zh: 'Helvetica Neue' } },
-  { v: 'verdana', l: { en: 'Verdana', zh: 'Verdana' } },
-  { v: 'georgia', l: { en: 'Georgia', zh: 'Georgia' } },
-  { v: 'charter', l: { en: 'Charter', zh: 'Charter' } },
   { v: 'source-sans', l: { en: 'Source Sans', zh: '思源黑体 Source Sans' } },
+  { v: 'ibm-plex-sans', l: { en: 'IBM Plex Sans', zh: 'IBM Plex Sans' } },
+  { v: 'misans', l: { en: 'MiSans', zh: '小米 MiSans' } },
+  { v: 'lxgw-wenkai', l: { en: 'LXGW WenKai', zh: '霞鹜文楷' } },
 ];
 
 export function readFontPreset(): FontPreset {

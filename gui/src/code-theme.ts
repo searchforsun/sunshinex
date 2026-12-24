@@ -1,5 +1,5 @@
 /**
- * 代码主题（亮/暗各 20 套，跟随界面主题自动切换）：代码块、文件预览、diff、行内代码等代码面底色与
+ * 代码主题（亮/暗成对、跟随界面主题自动切换）：代码块、文件预览、diff、行内代码等代码面底色与
  * 语法高亮令牌；选中项按模式分别持久化（codeThemeLight/codeThemeDark），界面主题切换即自动换用变体。
  */
 import { notifyUiPref } from './ui-pref-sync';
@@ -69,16 +69,22 @@ const DEFAULT_SYNTAX_DARK = {
   name: '#63a8f8',
 } as const;
 
-export const CODE_THEMES: readonly CodeTheme[] = PALETTE_THEMES.flatMap((t) => {
-  const make = (mode: ThemeMode, p: PaletteTokens): CodeTheme => {
-    const isDefault = t.family === 'default';
-    const bg = isDefault ? (mode === 'light' ? '#f9f9f9' : '#101010') : p.surfaceCode;
-    const surface = isDefault ? (mode === 'light' ? '#ffffff' : '#181818') : p.surface;
-    const fg = p.fg;
-    const syn = isDefault ? (mode === 'light' ? DEFAULT_SYNTAX_LIGHT : DEFAULT_SYNTAX_DARK) : syntaxOf(mode, p);
+function buildCodeTheme(
+  slot: ThemeMode,
+  src: ThemeMode,
+  t: (typeof PALETTE_THEMES)[number],
+  suffix?: { en: string; zh: string },
+): CodeTheme {
+  const p = t[src];
+  const isDefault = t.family === 'default';
+  const bg = isDefault ? (src === 'light' ? '#f9f9f9' : '#101010') : p.surfaceCode;
+  const surface = isDefault ? (src === 'light' ? '#ffffff' : '#181818') : p.surface;
+  const fg = p.fg;
+  const syn = isDefault ? (src === 'light' ? DEFAULT_SYNTAX_LIGHT : DEFAULT_SYNTAX_DARK) : syntaxOf(src, p);
+  if (slot === src) {
     return {
-      id: `${mode}-${t.family}`,
-      mode,
+      id: `${slot}-${t.family}`,
+      mode: slot,
       name: t.name,
       tokens: {
         bg,
@@ -89,9 +95,48 @@ export const CODE_THEMES: readonly CodeTheme[] = PALETTE_THEMES.flatMap((t) => {
         ...syn,
       },
     };
+  }
+  return {
+    id: `${slot}-x-${src}-${t.family}`,
+    mode: slot,
+    name: suffix === undefined ? t.name : { en: `${t.name.en} ${suffix.en}`, zh: `${t.name.zh}${suffix.zh}` },
+    tokens: {
+      bg,
+      surface,
+      fg,
+      muted: mixHex(fg, bg, 0.62),
+      border: mixHex(fg, bg, 0.12),
+      ...syn,
+    },
   };
-  return [make('light', t.light), make('dark', t.dark)];
-});
+}
+
+/** 跨极性补充：亮色界面可选少量暗色代码主题，暗色界面可选少量亮色代码主题 */
+const CROSS_THEMES: Record<ThemeMode, ReadonlyArray<{ family: string; en: string; zh: string }>> = {
+  light: [
+    { family: 'vscode', en: 'Dark', zh: ' 暗色' },
+    { family: 'one', en: 'Dark', zh: ' 暗色' },
+    { family: 'monokai', en: 'Dark', zh: ' 暗色' },
+    { family: 'dracula', en: 'Dark', zh: ' 暗色' },
+  ],
+  dark: [
+    { family: 'vscode', en: 'Light', zh: ' 亮色' },
+    { family: 'github', en: 'Light', zh: ' 亮色' },
+    { family: 'solarized', en: 'Light', zh: ' 亮色' },
+    { family: 'one', en: 'Light', zh: ' 亮色' },
+  ],
+};
+
+const BASE_CODE_FAMILIES = PALETTE_THEMES.filter((t) => t.family !== 'high-contrast');
+const BY_FAMILY = new Map(PALETTE_THEMES.map((t) => [t.family, t]));
+
+export const CODE_THEMES: readonly CodeTheme[] = [
+  ...BASE_CODE_FAMILIES.flatMap((t) => [buildCodeTheme('light', 'light', t), buildCodeTheme('dark', 'dark', t)]),
+  ...(['light', 'dark'] as const).flatMap((slot) => {
+    const src: ThemeMode = slot === 'light' ? 'dark' : 'light';
+    return CROSS_THEMES[slot].map((c) => buildCodeTheme(slot, src, BY_FAMILY.get(c.family)!, { en: c.en, zh: c.zh }));
+  }),
+];
 
 const KEYS: Record<ThemeMode, string> = { light: 'sunshinex.code-theme-light', dark: 'sunshinex.code-theme-dark' };
 const SYNC_KEYS: Record<ThemeMode, 'codeThemeLight' | 'codeThemeDark'> = { light: 'codeThemeLight', dark: 'codeThemeDark' };

@@ -1,6 +1,7 @@
 /**
- * 气泡主题（亮/暗各 20 套，跟随界面主题自动切换）：每套主题有独立亮色/暗色气泡令牌，
- * 选中项按模式分别持久化（bubbleThemeLight/bubbleThemeDark），界面主题切换即自动换用对应变体。
+ * 气泡主题（亮/暗成对、按真实颜色命名，跟随界面主题自动切换）：默认跟随界面配色，
+ * 黑色/白色为高对比相反色，其余为常见色相；亮色界面另含深色气泡（藏青/深紫/墨绿/酒红），
+ * 暗色界面另含浅色气泡（浅蓝/浅紫/浅绿/奶油黄）；选中项按模式分别持久化。
  */
 import { notifyUiPref } from './ui-pref-sync';
 import { currentPalette, mixHex, PALETTE_THEMES, type ThemeMode } from './palette';
@@ -23,12 +24,47 @@ function bubbleTokensFrom(fg: string, surface: string, mode: ThemeMode): BubbleT
   return { bg, fg, muted: mixHex(fg, bg, 0.58) };
 }
 
+function bubbleTokens(bg: string, fg: string): BubbleTokens {
+  return { bg, fg, muted: mixHex(fg, bg, 0.58) };
+}
+
 const INVERSE_TOKENS: Record<ThemeMode, BubbleTokens> = {
   light: { bg: '#111111', fg: '#fafafa', muted: '#a3a3a3' },
   dark: { bg: '#f4f4f5', fg: '#18181b', muted: '#52525b' },
 };
 
-const EXCLUDED_FAMILIES = new Set(['default', 'high-contrast']);
+/** 颜色命名气泡主题（亮/暗各一对 bg/fg）；色相覆盖蓝/紫/绿/粉/琥珀/青/石墨，避免近义重复 */
+const COLOR_SPECS: ReadonlyArray<{
+  id: string;
+  en: string;
+  zh: string;
+  light: readonly [string, string];
+  dark: readonly [string, string];
+}> = [
+  { id: 'blue', en: 'Blue', zh: '蓝色', light: ['#e6efff', '#1e3a8a'], dark: ['#162a4a', '#dbeafe'] },
+  { id: 'purple', en: 'Purple', zh: '紫色', light: ['#f1e9ff', '#4c1d95'], dark: ['#2d2145', '#ede9fe'] },
+  { id: 'green', en: 'Green', zh: '绿色', light: ['#e6f6ec', '#14532d'], dark: ['#173225', '#dcfce7'] },
+  { id: 'pink', en: 'Pink', zh: '粉色', light: ['#fdeaf3', '#831843'], dark: ['#3f1d30', '#fce7f3'] },
+  { id: 'amber', en: 'Amber', zh: '琥珀', light: ['#fff3dc', '#78350f'], dark: ['#3b2a12', '#fef3c7'] },
+  { id: 'teal', en: 'Teal', zh: '青色', light: ['#e0f5f4', '#134e4a'], dark: ['#123335', '#ccfbf1'] },
+  { id: 'graphite', en: 'Graphite', zh: '石墨', light: ['#eceef2', '#1f2937'], dark: ['#2b3038', '#e5e7eb'] },
+];
+
+/** 跨极性气泡：亮色界面可选的深色气泡 / 暗色界面可选的浅色气泡 */
+const CROSS_SPECS: Record<ThemeMode, ReadonlyArray<{ id: string; en: string; zh: string; bg: string; fg: string }>> = {
+  light: [
+    { id: 'navy', en: 'Navy', zh: '藏青', bg: '#1e3a8a', fg: '#eff6ff' },
+    { id: 'deep-purple', en: 'Deep Purple', zh: '深紫', bg: '#4c1d95', fg: '#f5f3ff' },
+    { id: 'forest', en: 'Forest', zh: '墨绿', bg: '#14532d', fg: '#f0fdf4' },
+    { id: 'wine', en: 'Wine', zh: '酒红', bg: '#7f1d1d', fg: '#fef2f2' },
+  ],
+  dark: [
+    { id: 'light-blue', en: 'Light Blue', zh: '浅蓝', bg: '#dbeafe', fg: '#1e3a8a' },
+    { id: 'lavender', en: 'Lavender', zh: '浅紫', bg: '#ede9fe', fg: '#4c1d95' },
+    { id: 'mint', en: 'Mint', zh: '浅绿', bg: '#dcfce7', fg: '#14532d' },
+    { id: 'cream', en: 'Cream', zh: '奶油黄', bg: '#fef3c7', fg: '#78350f' },
+  ],
+};
 
 export const BUBBLE_THEMES: readonly BubbleTheme[] = (['light', 'dark'] as const).flatMap((mode) => {
   const base = PALETTE_THEMES[0]!;
@@ -44,15 +80,19 @@ export const BUBBLE_THEMES: readonly BubbleTheme[] = (['light', 'dark'] as const
     name: mode === 'light' ? { en: 'Black', zh: '黑色' } : { en: 'White', zh: '白色' },
     tokens: INVERSE_TOKENS[mode],
   };
-  const others = PALETTE_THEMES.filter((t) => !EXCLUDED_FAMILIES.has(t.family)).map((t): BubbleTheme => ({
-    id: `${mode}-${t.family}`,
+  const colors = COLOR_SPECS.map((c): BubbleTheme => ({
+    id: `${mode}-${c.id}`,
     mode,
-    name: t.name,
-    tokens: mode === 'light'
-      ? { bg: mixHex(t.light.accent, t.light.surfaceElevated, 0.16), fg: t.light.fg, muted: mixHex(t.light.fg, mixHex(t.light.accent, t.light.surfaceElevated, 0.16), 0.58) }
-      : { bg: mixHex(t.dark.accent, t.dark.surfaceSoft, 0.18), fg: t.dark.fg, muted: mixHex(t.dark.fg, mixHex(t.dark.accent, t.dark.surfaceSoft, 0.18), 0.58) },
+    name: { en: c.en, zh: c.zh },
+    tokens: bubbleTokens(c[mode][0], c[mode][1]),
   }));
-  return [defaultTheme, inverseTheme, ...others];
+  const cross = CROSS_SPECS[mode].map((c): BubbleTheme => ({
+    id: `${mode}-${c.id}`,
+    mode,
+    name: { en: c.en, zh: c.zh },
+    tokens: bubbleTokens(c.bg, c.fg),
+  }));
+  return [defaultTheme, inverseTheme, ...colors, ...cross];
 });
 
 const KEYS: Record<ThemeMode, string> = { light: 'sunshinex.bubble-theme-light', dark: 'sunshinex.bubble-theme-dark' };

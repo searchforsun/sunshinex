@@ -6,7 +6,7 @@ import { applyCodeFont, CODE_FONT_PRESETS, codeFontPresetOf, readCodeFont } from
 import { FONT_PRESET_CHOICES, readFontPreset, applyFontPreset } from './font-preset';
 
 /**
- * 亮/暗各 20 套的颜色性主题（配色/气泡/代码）+ 独立代码字体/界面字体预设：
+ * 颜色性主题（配色/气泡/代码）与独立代码字体/界面字体预设：每类按业界流行与区分度精选，
  * 模式切换自动切变体，亮暗偏好分记，持久化键与根数据集单一。
  */
 describe('主题预设（气球/代码/字体）', () => {
@@ -18,15 +18,21 @@ describe('主题预设（气球/代码/字体）', () => {
     applyTheme('light');
   });
 
-  it('配色/气泡/代码主题亮暗各 20 套且 id 唯一', () => {
-    expect(bubbleThemesFor('light')).toHaveLength(20);
-    expect(bubbleThemesFor('dark')).toHaveLength(20);
+  it('配色/气泡/代码主题亮暗成对且 id 唯一；气泡按颜色命名、代码与字体精选', () => {
+    expect(bubbleThemesFor('light')).toHaveLength(13);
+    expect(bubbleThemesFor('dark')).toHaveLength(13);
+    expect(bubbleThemesFor('light').slice(-4).map((t) => t.name.en)).toEqual(['Navy', 'Deep Purple', 'Forest', 'Wine']);
+    expect(bubbleThemesFor('dark').slice(-4).map((t) => t.name.en)).toEqual(['Light Blue', 'Lavender', 'Mint', 'Cream']);
+    expect(bubbleThemesFor('light').map((t) => t.name.en)).toEqual(['Default', 'Black', 'Blue', 'Purple', 'Green', 'Pink', 'Amber', 'Teal', 'Graphite', 'Navy', 'Deep Purple', 'Forest', 'Wine']);
+    expect(bubbleThemesFor('dark')[1]!.name.en).toBe('White');
     expect(new Set(BUBBLE_THEMES.map((t) => t.id)).size).toBe(BUBBLE_THEMES.length);
-    expect(codeThemesFor('light')).toHaveLength(20);
-    expect(codeThemesFor('dark')).toHaveLength(20);
+    expect(codeThemesFor('light')).toHaveLength(22);
+    expect(codeThemesFor('light').slice(-4).map((t) => t.name.en)).toEqual(['VS Code Dark', 'One Dark', 'Monokai Dark', 'Dracula Dark']);
+    expect(codeThemesFor('dark')).toHaveLength(22);
+    expect(codeThemesFor('dark').slice(-4).map((t) => t.name.en)).toEqual(['VS Code Light', 'GitHub Light', 'Solarized Light', 'One Light']);
     expect(new Set(CODE_THEMES.map((t) => t.id)).size).toBe(CODE_THEMES.length);
-    expect(CODE_FONT_PRESETS).toHaveLength(21);
-    expect(FONT_PRESET_CHOICES).toHaveLength(20);
+    expect(CODE_FONT_PRESETS).toHaveLength(18);
+    expect(FONT_PRESET_CHOICES).toHaveLength(18);
     // 反色气泡亮/暗各一枚且置前（亮色=黑底，暗色=浅底）
     expect(bubbleThemesFor('light')[1]!.id).toBe('light-inverse');
     expect(bubbleThemesFor('light')[1]!.tokens.bg).toBe('#111111');
@@ -35,20 +41,20 @@ describe('主题预设（气球/代码/字体）', () => {
   });
 
   it('气泡主题按模式分记；切暗色自动用暗色变体并保留亮色选择', () => {
-    setBubbleTheme('light', 'light-nord');
-    expect(readBubbleTheme('light')).toBe('light-nord');
-    expect(document.documentElement.dataset.bubbleTheme).toBe('light-nord');
-    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('light', 'light-nord').tokens.bg);
+    setBubbleTheme('light', 'light-blue');
+    expect(readBubbleTheme('light')).toBe('light-blue');
+    expect(document.documentElement.dataset.bubbleTheme).toBe('light-blue');
+    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('light', 'light-blue').tokens.bg);
 
     applyTheme('dark');
     expect(document.documentElement.dataset.bubbleTheme).toBe('dark-default');
-    setBubbleTheme('dark', 'dark-gruvbox');
-    expect(readBubbleTheme('dark')).toBe('dark-gruvbox');
-    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('dark', 'dark-gruvbox').tokens.bg);
+    setBubbleTheme('dark', 'dark-purple');
+    expect(readBubbleTheme('dark')).toBe('dark-purple');
+    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('dark', 'dark-purple').tokens.bg);
 
     applyTheme('light');
-    expect(document.documentElement.dataset.bubbleTheme).toBe('light-nord');
-    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('light', 'light-nord').tokens.bg);
+    expect(document.documentElement.dataset.bubbleTheme).toBe('light-blue');
+    expect(document.documentElement.style.getPropertyValue('--sx-bubble-bg')).toBe(bubbleThemeOf('light', 'light-blue').tokens.bg);
   });
 
   it('代码主题按模式分记；切暗色自动用暗色变体并保留亮色选择', () => {

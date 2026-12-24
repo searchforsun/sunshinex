@@ -109,11 +109,40 @@ test('writeTopics 整目录重建：旧页清退；空归属主题不写；空�
 test('restore 不清退 topics/（派生物不入快照，回滚后主题段仍可解析）', () => {
   withStore((store) => {
     store.add({ type: 'project', description: 'fact one', body: 'body one' });
-    store.writeTopics([{ name: 'T', description: 'd', summary: 's', slugs: ['fact-one'] }]);
+    store.add({ type: 'project', description: 'fact two', body: 'body two' });
+    store.writeTopics([{ name: 'T', description: 'd', summary: 's', slugs: ['fact-one', 'fact-two'] }]);
     const bak = store.backup();
     store.remove('fact-one');
     store.restore(bak);
     assert.ok(fs.existsSync(path.join(store.dir(), TOPICS_DIR, 'T.md')), 'topics 在场');
     assert.ok(store.indexText().includes('topics/T.md'));
+  });
+});
+
+test('remove 同步清理上层索引：主题页 slugs 行与记录链接行移除该条目，同主题其他条目保留', () => {
+  withStore((store) => {
+    store.add({ type: 'project', description: 'fact one', body: 'body one' });
+    store.add({ type: 'project', description: 'fact two', body: 'body two' });
+    store.add({ type: 'user', description: 'prefers pnpm', body: 'use pnpm' });
+    store.writeTopics([{ name: 'T', description: 'd', summary: 'Overview.', slugs: ['fact-one', 'fact-two'] }]);
+    assert.ok(store.remove('fact-one').ok);
+    const page = fs.readFileSync(path.join(store.dir(), TOPICS_DIR, 'T.md'), 'utf8');
+    assert.match(page, /slugs: fact-two\n/, 'frontmatter slugs 行去掉被删条目');
+    assert.ok(!page.includes('fact-one.md'), '主题页不再含被删条目链接');
+    assert.ok(page.includes('fact-two.md'), '同主题其他条目链接保留');
+    assert.ok(page.includes('Overview.'), '综述正文保留');
+    assert.ok(!store.indexText().includes('fact-one'), 'MEMORY.md 索引不再含被删条目');
+    assert.ok(store.indexText().includes('topics/T.md'), '主题页仍有归属，主题段保留');
+  });
+});
+
+test('remove 清空主题最后归属 → 主题页删除且 MEMORY.md 主题段同步清退', () => {
+  withStore((store) => {
+    store.add({ type: 'project', description: 'fact one', body: 'body one' });
+    store.add({ type: 'user', description: 'prefers pnpm', body: 'use pnpm' });
+    store.writeTopics([{ name: 'T', description: 'd', summary: 's', slugs: ['fact-one'] }]);
+    store.remove('fact-one');
+    assert.ok(!fs.existsSync(path.join(store.dir(), TOPICS_DIR, 'T.md')), '空归属主题页删除');
+    assert.equal(store.indexText(), '# Memory Index\n\n- [prefers pnpm](prefers-pnpm.md)：use pnpm\n', '索引回退散条形态');
   });
 });

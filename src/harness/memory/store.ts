@@ -318,9 +318,52 @@ export class MemoryStore {
     if (!fs.existsSync(file)) return fail('MEMORY_NOT_FOUND', `no such memory: ${slug}`);
     const existing = this.list().find((r) => r.slug === slug);
     fs.rmSync(file);
+    this.pruneTopicRefs(slug);
     this.rebuildIndex();
     this.appendLog('remove', { slug, prevDigest: existing ? bodyDigest(existing.body) : undefined });
     return ok(undefined);
+  }
+
+  /** 删除条目时同步清退上层 Wiki 索引引用：主题页 slugs 行与记录链接行里移除该 slug；
+   *  归属清空的主题页整页删除（其 MEMORY.md `## Topics` 行随 rebuildIndex 一并消失）。
+   *  主题页是派生物，读/写失败旁路不阻断记录删除本身。 */
+  private pruneTopicRefs(slug: string): void {
+    const dir = path.join(this.dirPath, TOPICS_DIR);
+    let names: string[];
+    try {
+      names = fs.readdirSync(dir).filter((n) => n.endsWith('.md'));
+    } catch {
+      return;
+    }
+    const linkFragment = `](../${slug}.md)`;
+    for (const file of names) {
+      const p = path.join(dir, file);
+      let raw: string;
+      try {
+        raw = fs.readFileSync(p, 'utf8');
+      } catch {
+        continue;
+      }
+      const parsed = parseMemoryFrontmatter(raw, { lenient: false });
+      if (parsed === null) continue;
+      const slugs = (parsed.meta.slugs ?? '').split(',').map((s) => s.trim()).filter((s) => isSafeSlug(s));
+      if (!slugs.includes(slug) && !raw.includes(linkFragment)) continue;
+      const remaining = slugs.filter((s) => s !== slug);
+      try {
+        if (remaining.length === 0) {
+          fs.rmSync(p);
+          continue;
+        }
+        const updated = raw
+          .replace(/^slugs:.*$/m, `slugs: ${remaining.join(', ')}`)
+          .split('\n')
+          .filter((line) => !line.includes(linkFragment))
+          .join('\n');
+        fs.writeFileSync(p, updated);
+      } catch {
+        // 派生物写失败旁路：下次整理重建主题页
+      }
+    }
   }
 
   /**
