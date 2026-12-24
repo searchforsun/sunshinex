@@ -7,6 +7,7 @@ import { notifyUiPref } from './ui-pref-sync';
 import { syncPalette } from './palette';
 import { applyBubbleTheme } from './bubble-theme';
 import { applyCodeTheme } from './code-theme';
+import { applyAppBackground } from './app-background';
 
 const KEY = 'sunshinex.theme';
 
@@ -32,6 +33,7 @@ export function applyTheme(pref: ThemePref): void {
   syncPalette(); // 配色随模式换套(亮/暗各记一份偏好,见 palette.ts)
   applyBubbleTheme();
   applyCodeTheme();
+  applyAppBackground(); // 预置背景图按亮/暗取对应版本（自定义图原样）
   try {
     localStorage.setItem(KEY, pref);
   } catch {

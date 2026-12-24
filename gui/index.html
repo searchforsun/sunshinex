@@ -43,6 +43,9 @@
         -webkit-backdrop-filter: blur(30px) saturate(1.35);
       }
       html[data-booting][data-theme='light'] #boot { background: rgba(249, 249, 249, 0.55); }
+      /* 开机画面半透只透窗口 acrylic/桌面，不透出已挂载的应用内容：booting 全程隐藏 #root，
+         收口移除 data-booting 时应用面直接接位（boot 淡出期间也不透底层界面） */
+      html[data-booting] #root { visibility: hidden; }
       #boot.boot-out { opacity: 0; pointer-events: none; }
       /* 2× 超采样 + 极轻预滤消除 1x 屏倾斜椭圆轨道在 Graphite 4x MSAA 下的锯齿（高分屏撤滤镜） */
       .boot-mark { position: relative; width: 84px; height: 84px; opacity: 0.92; }

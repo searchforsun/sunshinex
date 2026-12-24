@@ -446,6 +446,9 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
     setTabStates((s) => patchTabMeta(s, sideSeatRef.current, uid2, { draftRefContents: json }));
   }, [setTabStates]);
   const sideReadyStable = useCallback((id: string) => sideReleasedRef.current.has(id), []);
+  /** ChatMemo 回调恒稳：内联箭头随 AppShell 重渲换新会击穿 memo（menuDir 等任一 App 态变更 =
+   *  全对话树重渲染，正文文件 chip 闪帧/抖动） */
+  const onPendingGoalDoneStable = useCallback((): void => setWelcomeGoal(null), [setWelcomeGoal]);
   const [groupSearchOpen, setGroupSearchOpen] = useState(false);
   useEffect(() => {
     setGroupSearchOpen(false);
@@ -621,7 +624,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                       onSideAsk={startSideChat}
                       onTodoLocate={todoLocateStable}
                       pendingGoal={welcomeGoal ?? undefined}
-                      onPendingGoalDone={() => setWelcomeGoal(null)}
+                      onPendingGoalDone={onPendingGoalDoneStable}
                       root={openRoot}
                       onTodos={setSessionTodos}
                       onRenamed={bumpRecent}

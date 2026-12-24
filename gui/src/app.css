@@ -6648,3 +6648,9 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-busy-content { display: inline-flex; align-items: center; justify-content: center; gap: inherit; opacity: 0; }
 .sx-busy-icon { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
 .sx-busy-icon svg { animation: sx-spin 0.9s linear infinite; }
+
+/* 三栏壳分隔线收口：去掉主面/侧栏四周 surface-under 包裹线与四角弧度，只保留 1px 灰色竖向分隔线
+   （左菜单右缘 + 主面右缘；浮窗抽屉自有圆角描边由更高特异性规则保留） */
+.sx-shell > .sx-menu { border-right: 1px solid var(--border); }
+.sx-shell > .sx-main { border: none; border-right: 1px solid var(--border); border-radius: 0; }
+.sx-shell > .sx-sidebar { border: none; border-radius: 0; }

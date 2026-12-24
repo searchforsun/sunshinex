@@ -278,6 +278,7 @@ function AppBackgroundRow(): JSX.Element {
   const [custom, setCustom] = useState<string>(readAppBgCustom);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [, setThemeTick] = useState(0);
   const fileRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     const sync = (): void => {
@@ -286,7 +287,12 @@ function AppBackgroundRow(): JSX.Element {
       setCustom(readAppBgCustom());
     };
     window.addEventListener(APP_BG_EVENT, sync);
-    return () => window.removeEventListener(APP_BG_EVENT, sync);
+    // 主题切换同步预览：预置图亮/暗变体随 data-theme 切换即时换样张
+    const unwatch = watchThemeChange(() => setThemeTick((v) => v + 1));
+    return () => {
+      window.removeEventListener(APP_BG_EVENT, sync);
+      unwatch();
+    };
   }, []);
   const options = [
     { v: 'none', l: t('Select image', '选择图片') },

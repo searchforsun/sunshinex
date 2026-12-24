@@ -66,13 +66,20 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
   /** 目录树入左菜单层:menuDir={root,sessionId,locate?} 驱动 ProjectMenu 目录视图;
    *  locate=相对目录,树打开后逐层展开定位;sessionId 由 ensureSessionForRoot 落值 */
   const [menuDir, setMenuDir] = useState<{ root: string; sessionId: string; locate?: string } | null>(null);
+  /** menuDir 镜像：openProjectDirectory 闭包读当值而不入依赖——menuDir 变更（点面包屑/目录树定位）
+   *  不得换新 openProjectDirectory → openDirectoryPath → DirOpenerContext/onOpenFile 引用，
+   *  否则正文所有 ChatEntryView 因 context 变更重渲染、buildMdComponents 重建导致文件 chip 抖动 */
+  const menuDirRef = useRef(menuDir);
+  menuDirRef.current = menuDir;
   /** 组头/正文目录链:ensureSession → 左菜单目录视图;locate 相对路径则树内展开定位 */
   const openProjectDirectory = useCallback((root: string, locate?: string): void => {
     if (connInstance === null || root === '') return;
     setMenuClosed(false);
-    // 同项目目录视图已开:只换 locate(避免重拉建席)
-    if (menuDir !== null && menuDir.root === root) {
-      setMenuDir({ ...menuDir, locate });
+    // 同项目目录视图已开:只换 locate(避免重拉建席;同 locate 不落新态免空重渲染)
+    const current = menuDirRef.current;
+    if (current !== null && current.root === root) {
+      if (current.locate === locate) return;
+      setMenuDir({ ...current, locate });
       return;
     }
     void Promise.resolve()
@@ -86,7 +93,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
       .then(({ sessionId }) => Promise.resolve(sessionId).then((sid) => setMenuDir({ root, sessionId: sid, locate })))
       .catch(showOpError);
     // eslint 不入依赖(setMenuClosed/setMenuDir 恒稳;connInstance 由连接生命周期持有)
-  }, [connInstance, menuDir, setMenuClosed, showOpError]);
+  }, [connInstance, setMenuClosed, showOpError]);
   /** 目录路径:在册项目 → 左侧树定位该项目+相对路径;否则按用户默认打开方式(资源管理器/vscode…)外开 */
   const openDirectoryPath = useCallback((raw: string): void => {
     if (connInstance === null) return;

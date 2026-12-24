@@ -37,6 +37,11 @@ describe('桌面壳窗控过渡（最小化/隐藏/还原不卡）', () => {
     expect(palette).toContain('surfaceUnder');
   });
 
+  it('开机画面半透只透 acrylic/桌面：booting 全程隐藏应用内容 #root（含 boot 淡出期），收口直接交接', () => {
+    expect(indexHtml).toContain('html[data-booting] #root { visibility: hidden; }');
+    expect(indexHtml).not.toContain('#boot.boot-out ~ #root');
+  });
+
   it('启动不清 HTTP cache：index.html no-cache + /assets/* 哈希 immutable 已防陈旧；清缓存会强制重下 ~3.5MB', () => {
     expect(main).not.toMatch(/await win\.webContents\.session\.clearCache\(\)/);
     const daemon = readFileSync(join(repo, 'src', 'serve', 'daemon.ts'), 'utf8');

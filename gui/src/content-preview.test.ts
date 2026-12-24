@@ -35,4 +35,10 @@ describe('内容预览弹窗与 mermaid 预览层', () => {
     expect(previewCss).toContain('.sx-preview-table :not(pre) > code');
     expect(previewCss).not.toMatch(/\.sx-preview-table th,\s*\.sx-preview-table td\s*\{[^}]*border-right/);
   });
+
+  it('三栏分隔线收口：主面/侧栏去掉四周包裹线与圆角，仅保留 1px 灰色竖向分隔线', () => {
+    expect(appCss).toContain('.sx-shell > .sx-menu { border-right: 1px solid var(--border); }');
+    expect(appCss).toContain('.sx-shell > .sx-main { border: none; border-right: 1px solid var(--border); border-radius: 0; }');
+    expect(appCss).toContain('.sx-shell > .sx-sidebar { border: none; border-radius: 0; }');
+  });
 });
