@@ -558,7 +558,11 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   white-space: nowrap;
   font-weight: 600;
   color: var(--fg);
-}.sx-group-head { gap: 8px; }.sx-count {
+}.sx-group-head { gap: 8px; }
+/* 折叠项目组运行中蓝点(2026-12-24 用户裁定):名称后紧跟 6px accent 圆点;有圆点时名称不撑满,圆点贴名 */
+.sx-ws-running-dot { flex: none; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; corner-shape: initial; background: var(--accent); display: inline-block; }
+.sx-group-head:has(.sx-ws-running-dot) .sx-ws-name { flex: 0 1 auto; }
+.sx-count {
   min-width: 20px;
   text-align: center;
   font-size: calc(14px * var(--fz));

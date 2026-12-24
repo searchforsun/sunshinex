@@ -3,7 +3,8 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplateEntry, WorkspaceRow } from '../connection';
 import { openExternalUrl } from '../ui-util';
 import { t } from '../i18n';
-import { SESSION_ARCHIVE_CHANGED_EVENT } from '../session-events';
+import { SESSION_ARCHIVE_CHANGED_EVENT, SESSION_RENAMED_EVENT } from '../session-events';
+import type { SessionRenamedDetail } from '../session-events';
 import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
@@ -18,6 +19,8 @@ import type { NavControls } from '../nav-history';
 import {
   listShallowEqual,
 } from './project-menu-util';
+import type { SessionEditTarget } from './project-menu-util';
+import { SessionRenameDialog } from './session-rename-dialog';
 import { useMenuSeen } from './use-menu-seen';
 import { useMenuSearch } from './use-menu-search';
 import { useMenuSunx } from './use-menu-sunx';
@@ -113,6 +116,8 @@ export interface ProjectMenuConn {
   editCharter(id: string, text: string): Promise<{ ok: true; charterRev: number }>;
   /** POST /session/:id/rename {title}(sunx 改名):显示名+尾追同步(daemon 侧) */
   renameSession(id: string, title: string): Promise<{ ok: true; title: string }>;
+  /** POST /sessions/attach-by-id {journalId}:双击侧栏编辑按 journal 拿运行时 sessionId(热命中或建壳 attach,不切 GUI 会话) */
+  attachById?(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
   /** T6 归档/撤销(Connection 结构化子集):侧栏行归档钮落库面(归档行由服务端列表滤除) */
   archiveSession(id: string, archived: boolean): Promise<void>;
   /** 置顶档(GUI 专属,GET/PUT /app/pins;userConfigDir/gui/pins.json)。kind=sunx 形态
@@ -260,6 +265,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   const [sunxOpen, setSunxOpen] = useState(false);
   /** 「新建群组」弹窗（SUNX 组头） */
   const [newGroupOpen, setNewGroupOpen] = useState(false);
+  /** 侧栏双击编辑:普通会话改名弹窗目标 / Sunx 编辑弹窗目标(runtime sessionId 已解) */
+  const [renameTarget, setRenameTarget] = useState<SessionEditTarget | null>(null);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [sunxEditTarget, setSunxEditTarget] = useState<(SessionEditTarget & { sessionId: string }) | null>(null);
   /** 从群行新 Sunx 进入时预填的群；顶部快捷区/总览页=undefined（默认群） */
   const [sunxDefaultGroupId, setSunxDefaultGroupId] = useState<string | undefined>(undefined);
   /** attach/组内新建/添加工作区在途(按钮禁用防双发) */
@@ -574,6 +583,77 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   }, [archiveScope, attachSunxJournal, attachJournal]);
   /** 置顶簇(行快照入列/撤钉/钉 id 集)收口 use-menu-sections(D62 批J) */
   const { pinSessionRow, unpinRow, pinnedIds } = useMenuPins(pins, persistPins, markSeen);
+  /** 双击编辑后的侧栏全量即时缝(Recents/展开组/SUNX/通道/归档行) */
+  const refreshAfterEdit = useCallback((): void => {
+    loadWorkspaces();
+    reloadOpenGroups();
+    reloadSunx();
+    reloadChannel();
+    loadArchived();
+  }, [loadWorkspaces, reloadOpenGroups, reloadSunx, reloadChannel, loadArchived]);
+  const runtimeIdForTarget = useCallback((target: SessionEditTarget): string | null => {
+    if (activeSessionId !== '' && journalOfSession.get(activeSessionId) === target.id) return activeSessionId;
+    return target.liveSessionId !== undefined && target.liveSessionId !== '' ? target.liveSessionId : null;
+  }, [activeSessionId, journalOfSession]);
+  /** journalId → 运行时 sessionId(rename/charter 端点寻址):已活跃/在座直用,否则 attach 链解析 */
+  const resolveEditSessionId = useCallback(async (target: SessionEditTarget): Promise<string> => {
+    const known = runtimeIdForTarget(target);
+    if (known !== null) return known;
+    if (typeof conn.attachById === 'function') {
+      const r = await conn.attachById(target.id);
+      return r.sessionId;
+    }
+    if (target.kind === 'sunx') {
+      const r = await conn.attachSunx(target.id);
+      return r.sessionId;
+    }
+    const created = await conn.newSession(target.root ?? 'default');
+    const attached = await conn.attach(created.sessionId, target.id);
+    return attached.sessionId;
+  }, [runtimeIdForTarget, conn]);
+  /** 侧栏行双击入口:Sunx→编辑 Sunx 弹窗(先解出运行时 id);普通/通道会话→改名弹窗 */
+  const openSessionEdit = useCallback((target: SessionEditTarget): void => {
+    const groupId = target.groupId ?? (target.kind === 'sunx' ? (sunxRows ?? []).find((r) => r.id === target.id)?.groupId : undefined);
+    const t = groupId !== undefined ? { ...target, groupId } : target;
+    if (t.kind === 'sunx') {
+      const known = runtimeIdForTarget(t);
+      if (known !== null) {
+        setSunxEditTarget({ ...t, sessionId: known });
+        return;
+      }
+      void resolveEditSessionId(t).then(
+        (sessionId) => setSunxEditTarget({ ...t, sessionId }),
+        (err: unknown) => reportActionError(err),
+      );
+      return;
+    }
+    setRenameBusy(false);
+    setRenameTarget(t);
+  }, [runtimeIdForTarget, resolveEditSessionId, reportActionError, sunxRows]);
+  const confirmRename = useCallback(async (draft: string): Promise<void> => {
+    const target = renameTarget;
+    if (target === null || renameBusy) return;
+    const next = draft.trim();
+    if (next === '') return;
+    if (next === target.label.trim()) {
+      setRenameTarget(null);
+      return;
+    }
+    setRenameBusy(true);
+    try {
+      const sessionId = await resolveEditSessionId(target);
+      await conn.renameSession(sessionId, next);
+      setRenameBusy(false);
+      setRenameTarget(null);
+      refreshAfterEdit();
+      window.dispatchEvent(new CustomEvent<SessionRenamedDetail>(SESSION_RENAMED_EVENT, {
+        detail: { sessionId, journalId: target.id, title: next },
+      }));
+    } catch (err) {
+      setRenameBusy(false);
+      reportActionError(err);
+    }
+  }, [renameTarget, renameBusy, resolveEditSessionId, conn, refreshAfterEdit, reportActionError]);
   /** 归档层红删除(二次确认 morph 后):受控删除会话档全家后重拉归档层/组计数/Recents;
    *  真删时随删钉防悬挂钉,保存失败经动作错误 toast 可见化(与 persistPins 同口径) */
   const deleteArchivedRow = useCallback(
@@ -713,7 +793,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  若等 effect 里再设抑制态,收起前会先画出一帧可见抽屉(用户实测「侧栏闪一下」)。改为一开即锁
    *  modalUsedRef(渲染期判定,永不主动清):抽屉收起即卸载,下次打开自然是新实例;弹窗在座与
    *  收起动画全程 visibility:hidden,不再闪 */
-  const modalCovering = props.floating === true && (sunxOpen || newGroupOpen || searchOpen || createOpen);
+  const modalCovering = props.floating === true && (sunxOpen || sunxEditTarget !== null || renameTarget !== null || newGroupOpen || searchOpen || createOpen);
   const wasModalCoveringRef = useRef(false);
   const modalUsedRef = useRef(false);
   if (modalCovering) modalUsedRef.current = true;
@@ -854,6 +934,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           isUnseen={isUnseen}
           busy={busy}
           onAttach={attachSunxFromRow}
+          onEditRow={openSessionEdit}
           onArchiveRow={archiveRow}
           onNewGroup={() => setNewGroupOpen(true)}
           onNewSunxInGroup={openNewSunxDialog}
@@ -880,6 +961,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           isUnseen={isUnseen}
           busy={busy}
           onAttach={attachJournal}
+          onEditRow={openSessionEdit}
           onArchiveRow={archiveRow} // 行内归档(项目式布局:通道会话行=项目会话行同款归档链)
           onOpenArchive={() => {
             setArchiveScope('channel'); // 归档通道专域(「和 sunx 一样单独归档」)
@@ -900,6 +982,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           journalOfSession={journalOfSession}
           isUnseen={isUnseen}
           onOpenSession={attachJournal}
+          onEditRow={openSessionEdit}
           onUnpin={unpinRow}
           onArchiveRow={archiveRow}
           archivedIds={archivedIds}
@@ -935,6 +1018,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           onToggleGroup={toggleGroup}
           onComposeIn={onComposeIn}
           onAttach={attachJournal}
+          onEditRow={openSessionEdit}
           onArchiveRow={archiveRow}
           onOpenArchived={() => {
             setArchiveScope('session'); // 通用归档层(回归会话域)
@@ -972,6 +1056,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
               isUnseen={isUnseen}
               busy={busy}
               onAttach={attachJournal}
+              onEditRow={openSessionEdit}
               onArchiveRow={archiveRow}
               pinnedIds={pinnedIds}
               onPinRow={pinSessionRow}
@@ -1000,6 +1085,40 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             conn={conn}
             onOpenSession={openCreatedSunx}
             defaultGroupId={sunxDefaultGroupId}
+          />
+        )}
+        {/* 侧栏双击编辑:普通会话改名弹窗 */}
+        {renameTarget !== null && (
+          <SessionRenameDialog
+            key={renameTarget.id}
+            initialTitle={renameTarget.label}
+            busy={renameBusy}
+            onCancel={() => {
+              if (!renameBusy) setRenameTarget(null);
+            }}
+            onConfirm={(title) => void confirmRename(title)}
+          />
+        )}
+        {/* 侧栏双击编辑:Sunx 复用创建弹窗编辑态(名称/品性/群组) */}
+        {sunxEditTarget !== null && (
+          <NewSunxDialog
+            open
+            edit={{
+              sessionId: sunxEditTarget.sessionId,
+              name: sunxEditTarget.label,
+              ...(sunxEditTarget.root !== undefined && sunxEditTarget.root !== '' ? { root: sunxEditTarget.root } : {}),
+              ...(sunxEditTarget.groupId !== undefined && sunxEditTarget.groupId !== '' ? { groupId: sunxEditTarget.groupId } : {}),
+            }}
+            conn={conn}
+            onClose={() => setSunxEditTarget(null)}
+            onEdited={(name) => {
+              const target = sunxEditTarget;
+              setSunxEditTarget(null);
+              refreshAfterEdit();
+              window.dispatchEvent(new CustomEvent<SessionRenamedDetail>(SESSION_RENAMED_EVENT, {
+                detail: { sessionId: target.sessionId, journalId: target.id, title: name },
+              }));
+            }}
           />
         )}
         {newGroupOpen && (

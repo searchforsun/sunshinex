@@ -146,6 +146,27 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     await waitFor(() => expect(row.closest('.sx-session-row')!.querySelector('.sx-session-dot.unseen')).toBeNull());
   });
 
+  it('侧栏会话行双击打开改名弹窗(不打开会话);确认后调 renameSession 并刷新列表', async () => {
+    const conn = makeConn();
+    conn.recentSessions = vi.fn(async () => [
+      { id: 'j1', firstUser: 'demo goal', updatedAt: FIXED_TS, root: 'D:/w/p1', slug: 'p1', liveSessionId: 'live-j1' },
+    ] as never);
+    const onOpenSession = vi.fn();
+    renderMenu(conn, { onOpenSession });
+    const row = await screen.findByText('demo goal');
+    fireEvent.doubleClick(row);
+    const dialog = await screen.findByRole('dialog', { name: 'Rename session' });
+    expect(onOpenSession).not.toHaveBeenCalled();
+    const input = within(dialog).getByLabelText('Session title') as HTMLInputElement;
+    expect(input.value).toBe('demo goal');
+    fireEvent.change(input, { target: { value: '新标题' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(conn.renameSession).toHaveBeenCalledWith('live-j1', '新标题'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rename session' })).toBeNull());
+    expect(onOpenSession).not.toHaveBeenCalled();
+    await waitFor(() => expect(conn.recentSessions).toHaveBeenCalledTimes(2)); // mount + 改名后刷新
+  });
+
   it('冷开过渡面(2026-12-02):冷点会话 attach 在途先发 onOpenPending(先切面后加载);失败上抛 onOpenFailed 且不打开', async () => {
     const conn = makeConn();
     let rejectAttach!: (e: unknown) => void;
@@ -553,6 +574,25 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     fireEvent.click(await screen.findByText('编排一'));
     await waitFor(() => expect(conn.attachSunx).toHaveBeenCalledWith('sx-j1'));
     await waitFor(() => expect(open).toHaveBeenCalledWith('sx-live-sx-j1', 'D:/w/p1', 'sx-j1', 'sunx')); // journalId 随行 + 形态 kind
+  });
+
+  it('SUNX 行双击打开「编辑 Sunx」弹窗;保存走 renameSession/editCharter 端点并刷新', async () => {
+    const conn = makeSunxConn();
+    conn.sunxSessions = vi.fn(async () => [
+      { id: 'sx-j1', title: '编排一', updatedAt: 5, kind: 'sunx', root: 'D:/w/p1', liveSessionId: 's-live-1' },
+    ] as never);
+    conn.sessionCharter = vi.fn(async () => ({ text: '出生品性', charterRev: 1 }));
+    const onOpenSession = vi.fn();
+    renderMenu(conn, { onOpenSession });
+    fireEvent.doubleClick(await screen.findByText('编排一'));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Sunx' });
+    expect(onOpenSession).not.toHaveBeenCalled();
+    await waitFor(() => expect((within(dialog).getByLabelText('Charter') as HTMLTextAreaElement).value).toBe('出生品性'));
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: '编排改名' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(conn.renameSession).toHaveBeenCalledWith('s-live-1', '编排改名'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit Sunx' })).toBeNull());
+    expect(onOpenSession).not.toHaveBeenCalled();
   });
 
   it('SUNX 组头看板入口退役（2026-11-27）：不再渲染 sunx board 钮（面板收敛到群聊顶栏）', async () => {

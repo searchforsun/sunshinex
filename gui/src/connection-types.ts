@@ -173,6 +173,8 @@ export interface WorkspaceRow {
   hostId?: string;
   /** remote 行:主机显示名(HostStore 档案查;空串=「主机已删」占位渲染判据) */
   hostName?: string;
+  /** 该项目域当前有运行中会话(折叠态蓝点;旧 daemon 缺省=false 客户端实时兜底) */
+  running?: boolean;
 }
 
 // ─── 远程主机面（remote-workspace-ssh Task 11，spec §4/§9；字段形与 serve remote/handlers.ts 应答同形，gui 不跨层引 serve 类型） ─────────────────────────

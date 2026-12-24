@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { Archive, ChevronRight, Settings } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
 import { SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
+import type { SessionEditTarget } from './project-menu-util';
 import { platformMeta } from '../channel-platforms';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import type { ChannelSessionRow } from './use-menu-channels';
@@ -34,6 +35,8 @@ interface ChannelsSectionProps {
   readonly busy: boolean;
   /** 条目点击链:宿主注入 attachJournal(root, journalId) 两步链(行 root=域目录直寻址) */
   readonly onAttach: (root: string, journalId: string, journalUpdatedAt?: number) => void;
+  /** 双击会话行打开重命名/编辑弹窗 */
+  readonly onEditRow?: (row: SessionEditTarget) => void;
   /** 行内归档(ProjectsSection T6 同款:宿主落库+宿主重拉;确认 morph 由本组件 confirmId 承载) */
   readonly onArchiveRow: (id: string, archived: boolean) => void;
   /** 归档通道层入口(「通道归档和 sunx 一样单独归档」:组头归档箱钮→宿主
@@ -59,7 +62,7 @@ const workspaceOf = (domainDir: string | undefined): string | undefined => {
 
 export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSectionProps): JSX.Element | null {
   useLanguage(); // memo 响应面:语言同步(en→zh)强制重渲染,区块头标签随 t() 调用时求值归位
-  const { rows, channels, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, onOpenArchive, onOpenSettings, hostAddrById, hostStateById, hostNameById } = props;
+  const { rows, channels, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, onOpenArchive, onOpenSettings, hostAddrById, hostStateById, hostNameById, onEditRow } = props;
   /** 分区折叠(本组件自持) */
   const [open, setOpen] = useState(true);
   /** 通道组开合(项目式布局:缺省全展开,收起集自持——与项目 openSlugs 缺省收起刻意
@@ -263,6 +266,10 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                             if (busy) return;
                             onAttach(sr.root, sr.id, sr.updatedAt); // 条目点击=attach(root, journalId) 直寻址链
                           }}
+                          onEdit={onEditRow !== undefined ? () => onEditRow({
+                            id: sr.id, label, root: sr.root, kind: sr.kind ?? 'channel',
+                            ...(sr.liveSessionId !== undefined ? { liveSessionId: sr.liveSessionId } : {}),
+                          }) : undefined}
                           confirmId={confirmId}
                           onArm={() => setConfirmId(sr.id)}
                           onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}

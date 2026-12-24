@@ -4,6 +4,7 @@ import { t, useLanguage } from '../i18n';
 import { ChevronRight, SquarePen } from 'lucide-react';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { RECENT_VISIBLE_DEFAULT, SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
+import type { SessionEditTarget } from './project-menu-util';
 import { sortSidebarSessions } from './sidebar-session-sort';
 
 /** RECENTS 区(D32 批PM-4 自 ProjectMenu 平移,行为零变化):分区头(折叠 + 默认工作区✎)
@@ -28,6 +29,8 @@ interface RecentsSectionProps {
   readonly isUnseen: (id: string, updatedAt: number) => boolean;
   readonly busy: boolean;
   readonly onAttach: (root: string, journalId: string, journalUpdatedAt?: number) => void;
+  /** 双击会话行打开编辑弹窗(普通会话改名 / Sunx 编辑 Sunx) */
+  readonly onEditRow?: (row: SessionEditTarget) => void;
   /** T6 行内归档(落库 + 宿主重拉;确认 morph 由本组件行级 confirmId 承载) */
   readonly onArchiveRow: (id: string, archived: boolean) => void;
   /** 置顶(GUI 专属):已钉 journalId 集(列表滤除)+ 行 hover 状态点位置顶钮。
@@ -43,7 +46,7 @@ interface RecentsSectionProps {
 
 export const RecentsSection = memo(function RecentsSection(props: RecentsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
-  const { recentsOpen, onToggleRecents, onNewChat, recents, recentLimit, onShowMore, onCollapse, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, pinnedIds, onPinRow } = props;
+  const { recentsOpen, onToggleRecents, onNewChat, recents, recentLimit, onShowMore, onCollapse, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, pinnedIds, onPinRow, onEditRow } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
@@ -129,6 +132,12 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                 unseen={isUnseen(r.id, r.updatedAt)}
                 busy={busy}
                 onOpen={() => onAttach(r.root, r.id)}
+                onEdit={onEditRow !== undefined ? () => onEditRow({
+                  id: r.id, label, root: r.root,
+                  ...(r.kind !== undefined ? { kind: r.kind } : {}),
+                  ...(r.groupId !== undefined ? { groupId: r.groupId } : {}),
+                  ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}),
+                }) : undefined}
                 pin={{ onPin: () => onPinRow({ id: r.id, root: r.root, title: r.title ?? r.firstUser ?? '', updatedAt: r.updatedAt, ...(r.kind !== undefined ? { kind: r.kind } : {}) }) }}
                 confirmId={confirmId}
                 onArm={() => setConfirmId(r.id)}

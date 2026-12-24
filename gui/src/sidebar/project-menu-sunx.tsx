@@ -10,6 +10,7 @@ import { Archive, ChevronRight, FolderPlus, MessagesSquare } from 'lucide-react'
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { SunxIcon } from '../sunx-icon';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
+import type { SessionEditTarget } from './project-menu-util';
 import { sortSidebarSessions } from './sidebar-session-sort';
 import { DEFAULT_GROUP_ID } from '../group-contract';
 import {
@@ -48,6 +49,8 @@ interface SunxSectionProps {
   readonly isUnseen: (id: string, updatedAt: number) => boolean;
   readonly busy: boolean;
   readonly onAttach: (root: string, journalId: string, journalUpdatedAt?: number) => void;
+  /** 双击 Sunx 行打开「编辑 Sunx」弹窗 */
+  readonly onEditRow?: (row: SessionEditTarget) => void;
   readonly onArchiveRow: (id: string, archived: boolean) => void;
   readonly onNewGroup?: () => void;
   readonly onNewSunxInGroup?: (groupId: string) => void;
@@ -73,7 +76,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
   useLanguage();
   const {
     rows, groups = null, activeSessionId, runningIds, journalOfSession, isUnseen, busy,
-    onAttach, onArchiveRow, onNewGroup, onNewSunxInGroup, onOpenGroupChat, activeSunxGroupId, onOpenArchive,
+    onAttach, onArchiveRow, onNewGroup, onNewSunxInGroup, onOpenGroupChat, activeSunxGroupId, onOpenArchive, onEditRow,
   } = props;
   const [sortMode, setSortMode] = useState<'updated' | 'name'>('updated');
   const [sortOpen, setSortOpen] = useState(false);
@@ -299,6 +302,10 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                         unseen={isUnseen(sr.id, sr.updatedAt)}
                         busy={busy}
                         onOpen={() => onAttach(sr.root, sr.id, sr.updatedAt)}
+                        onEdit={onEditRow !== undefined ? () => onEditRow({
+                          id: sr.id, label, root: sr.root, kind: 'sunx', groupId: g.id,
+                          ...(sr.liveSessionId !== undefined ? { liveSessionId: sr.liveSessionId } : {}),
+                        }) : undefined}
                         confirmId={confirmId}
                         onArm={() => setConfirmId(sr.id)}
                         onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}

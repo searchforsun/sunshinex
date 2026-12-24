@@ -363,10 +363,23 @@ function SessionHoverCard(props: {
   return createPortal(card, document.body);
 }
 
+/** 侧栏会话双击编辑目标(journal 寻址;普通会话→改名弹窗,Sunx→编辑 Sunx 弹窗) */
+export interface SessionEditTarget {
+  readonly id: string;
+  readonly label: string;
+  readonly root?: string;
+  readonly kind?: string;
+  readonly groupId?: string;
+  readonly liveSessionId?: string;
+}
+
+/** 双击判定窗(单击延迟打开会话;在此期间收到 dblclick 则取消打开改为编辑) */
+export const SESSION_DOUBLE_CLICK_DELAY_MS = 220;
+
 /** 会话行（项目组行/最近会话行两组共用，D41 G6b 收敛；DOM 以 RECENTS 形为准）：置顶钮（pin 未传
  *  =不渲染）+运行/未读状态点+标题（悬浮卡贴标题）+相对时间+归档确认 morph。open 已在
  *  调用方闭包好各自寻址形（组行 3 参/recents 2 参）与 root 缺省守卫。
- *  行布局与最近会话完全同款；编辑 Sunx 唯一入口=顶栏 ⋯ 菜单 */
+ *  行布局与最近会话完全同款；双击行打开编辑弹窗(普通会话改名 / Sunx 编辑 Sunx) */
 export function SessionRow(props: {
   readonly rowId: string;
   readonly label: string;
@@ -384,6 +397,8 @@ export function SessionRow(props: {
   readonly unseen: boolean;
   readonly busy: boolean;
   readonly onOpen: () => void;
+  /** 双击行:打开编辑弹窗(普通会话改名 / Sunx 编辑 Sunx;缺省=无编辑态,点击即时打开) */
+  readonly onEdit?: () => void;
   readonly pin?: { onPin: () => void };
   readonly confirmId: string;
   readonly onArm: () => void;
@@ -425,10 +440,19 @@ export function SessionRow(props: {
     marqueeStopRef.current?.();
     marqueeStopRef.current = null;
   };
+  /** 单击延迟(有双击编辑面时生效):等待双击窗结束再打开会话,双击则取消打开改走编辑 */
+  const clickTimerRef = useRef<number | undefined>(undefined);
+  const clearClickTimer = (): void => {
+    if (clickTimerRef.current !== undefined) {
+      window.clearTimeout(clickTimerRef.current);
+      clickTimerRef.current = undefined;
+    }
+  };
   useEffect(
     () => () => {
       marqueeStopRef.current?.();
       marqueeStopRef.current = null;
+      if (clickTimerRef.current !== undefined) window.clearTimeout(clickTimerRef.current);
     },
     [],
   );
@@ -454,6 +478,7 @@ export function SessionRow(props: {
           ? (e) => {
               hoverCancelClose();
               stopMarquee();
+              clearClickTimer();
               setHover(null);
               e.dataTransfer.setData(ENTITY_DRAG_MIME, serializeEntityDrag(dragEntity));
               e.dataTransfer.setData('text/plain', formatEntityMdLink(dragEntity));
@@ -466,7 +491,25 @@ export function SessionRow(props: {
         stopMarquee();
         setHover(null);
         if (props.busy) return;
-        props.onOpen();
+        if (props.onEdit === undefined) {
+          props.onOpen();
+          return;
+        }
+        clearClickTimer();
+        clickTimerRef.current = window.setTimeout(() => {
+          clickTimerRef.current = undefined;
+          props.onOpen();
+        }, SESSION_DOUBLE_CLICK_DELAY_MS);
+      }}
+      onDoubleClick={(e) => {
+        if (props.onEdit === undefined) return;
+        if ((e.target as HTMLElement | null)?.closest('button') != null) return;
+        e.preventDefault();
+        clearClickTimer();
+        hoverCancelClose();
+        stopMarquee();
+        setHover(null);
+        props.onEdit();
       }}
     >
       {props.pin !== undefined && (

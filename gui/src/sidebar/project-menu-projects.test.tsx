@@ -128,3 +128,37 @@ describe('项目空态(可见集判据)', () => {
     expect(screen.queryByText('暂无项目')).toBeNull();
   });
 });
+
+describe('项目折叠运行蓝点(2026-12-24 用户裁定)', () => {
+  it('折叠态:项目下存在运行会话时名称后显蓝点;展开态不显', () => {
+    const runningRow: WorkspaceRow = { ...localRow, running: true };
+    const collapsed = renderProjects([runningRow], { openSlugs: new Set() });
+    const head = collapsed.container.querySelector('[data-root="D:/w/loc"]')!;
+    const dot = head.querySelector('.sx-ws-running-dot');
+    expect(dot).not.toBeNull();
+    expect(head.querySelector('.sx-ws-name')!.nextElementSibling).toBe(dot); // 紧跟项目名后
+    expect(dot!.getAttribute('aria-label')).toBe('运行中会话');
+    collapsed.unmount();
+    const expanded = renderProjects([runningRow], { openSlugs: new Set(['loc']) });
+    expect(expanded.container.querySelector('.sx-ws-running-dot')).toBeNull();
+  });
+
+  it('折叠态客户端实时兜底:组内已载运行行/当前运行会话也显蓝点', () => {
+    const byRows = renderProjects([localRow], {
+      openSlugs: new Set(),
+      sessionsBySlug: { loc: [{ ...sess('j1'), liveSessionId: 'live-1' }] },
+    });
+    expect(byRows.container.querySelector('.sx-ws-running-dot')).not.toBeNull();
+    byRows.unmount();
+    const byActive = renderProjects([
+      { ...localRow, running: false },
+      { slug: 'loc2', root: 'D:/w/loc2', mtime: 2, sessionCount: 1, kind: 'local', running: false },
+    ], {
+      openSlugs: new Set(),
+      activeRoot: 'D:/w/loc2',
+      activeSessionId: 'live-2',
+      runningIds: new Set(['live-2']),
+    });
+    expect(byActive.container.querySelector('[data-root="D:/w/loc2"] .sx-ws-running-dot')).not.toBeNull();
+  });
+});

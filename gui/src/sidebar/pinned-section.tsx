@@ -1,8 +1,9 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Archive, CircleHelp, PinOff } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
 import { relTime } from '../ui-util';
-import { rowRunning, useConfirmOutsideCancel } from './project-menu-util';
+import { rowRunning, SESSION_DOUBLE_CLICK_DELAY_MS, useConfirmOutsideCancel } from './project-menu-util';
+import type { SessionEditTarget } from './project-menu-util';
 import type { PinEntry } from './pin-store';
 import { isRemoteRoot } from '../root-scheme';
 import {
@@ -28,6 +29,8 @@ interface PinnedSectionProps {
   readonly journalOfSession: ReadonlyMap<string, string>;
   readonly isUnseen: (id: string, updatedAt: number) => boolean;
   readonly onOpenSession: (root: string, journalId: string, updatedAt?: number) => void;
+  /** 双击置顶行打开重命名/编辑弹窗 */
+  readonly onEditRow?: (row: SessionEditTarget) => void;
   readonly onUnpin: (id: string) => void;
   /** 行尾归档(落库+宿主重拉;hover 槽确认 morph,点外部取消) */
   readonly onArchiveRow: (id: string, archived: boolean) => void;
@@ -40,9 +43,17 @@ interface PinnedSectionProps {
 
 export const PinnedSection = memo(function PinnedSection(props: PinnedSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
-  const { pins, busy, activeSessionId, runningIds, journalOfSession, isUnseen, onOpenSession, onUnpin, onArchiveRow, archivedIds, liveJournals } = props;
+  const { pins, busy, activeSessionId, runningIds, journalOfSession, isUnseen, onOpenSession, onEditRow, onUnpin, onArchiveRow, archivedIds, liveJournals } = props;
   /** 行内归档确认 morph:存确认中的行 id('' = 无) */
   const [confirmId, setConfirmId] = useState('');
+  const clickTimerRef = useRef<number | undefined>(undefined);
+  const clearClickTimer = (): void => {
+    if (clickTimerRef.current !== undefined) {
+      window.clearTimeout(clickTimerRef.current);
+      clickTimerRef.current = undefined;
+    }
+  };
+  useEffect(() => clearClickTimer, []);
   useConfirmOutsideCancel(confirmId, () => setConfirmId(''));
   // 已归档会话不显于置顶分组(整行滤除;归档集未拉到前原样显)
   const visiblePins = archivedIds === undefined ? pins : pins.filter((p) => !archivedIds.has(p.id));
@@ -65,6 +76,7 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
               className="sx-pin-item"
               draggable
               onDragStart={(e) => {
+                clearClickTimer();
                 const hint = lookupSessionMetaHint(p.id);
                 const kind: EntityRef['kind'] =
                   p.kind === 'sunx'
@@ -87,7 +99,26 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
                 e.dataTransfer.effectAllowed = 'copy';
               }}
               onClick={() => {
-                if (!busy) onOpenSession(p.root, p.id, p.updatedAt);
+                if (onEditRow === undefined) {
+                  if (!busy) onOpenSession(p.root, p.id, p.updatedAt);
+                  return;
+                }
+                clearClickTimer();
+                clickTimerRef.current = window.setTimeout(() => {
+                  clickTimerRef.current = undefined;
+                  if (!busy) onOpenSession(p.root, p.id, p.updatedAt);
+                }, SESSION_DOUBLE_CLICK_DELAY_MS);
+              }}
+              onDoubleClick={(e) => {
+                if (onEditRow === undefined) return;
+                if ((e.target as HTMLElement | null)?.closest('button') != null) return;
+                e.preventDefault();
+                clearClickTimer();
+                onEditRow({
+                  id: p.id, label: p.title || p.id, root: p.root,
+                  ...(p.kind !== undefined ? { kind: p.kind } : {}),
+                  ...(live?.liveSessionId !== undefined ? { liveSessionId: live.liveSessionId } : {}),
+                });
               }}
             >
               {/* hover:取消置顶显于状态点位(与普通行置顶钮同款钮座,字形对齐 PinOff) */}

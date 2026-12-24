@@ -187,6 +187,8 @@ export interface WorkspaceRow {
   /** 移除(隐藏)标记(「移除项目不影响项目选择下拉框」):行在隐藏档→true;
    *  侧栏项目组渲染层滤除,下拉/选择器照常可见(服务端不再滤除) */
   hidden?: boolean;
+  /** 该项目域当前有运行中会话(侧栏折叠态蓝点数据源;运行态按 session.dataDir 归域) */
+  running?: boolean;
 }
 
 
@@ -1977,6 +1979,19 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       // 通道配置投影(项目引用面 /workspace/refs 数据源):loadChannels 全局档单点,
       // root==='auto'(聊天专属域)=不指向任何项目,折 undefined 过滤
       channelRoots: () => loadChannels().value.map((c) => ({ id: c.id, name: c.name ?? '', platform: c.platform, root: c.root === 'auto' ? undefined : c.root })),
+      // 折叠项目组运行中蓝点:遍历在座会话,按 dataDir 归属工作区域匹配(工作树会话归主项目 dataDir)
+      hasRunningSession: (dataDir) => {
+        const target = path.resolve(dataDir);
+        for (const s of this.sessions.values()) {
+          if (s.status() !== 'running') continue;
+          try {
+            if (path.resolve(s.dataDir) === target) return true;
+          } catch {
+            /* 单会话 dataDir 异常不影响其余判定 */
+          }
+        }
+        return false;
+      },
     };
   }
 

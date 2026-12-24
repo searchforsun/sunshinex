@@ -107,6 +107,8 @@ interface WorkspaceRow {
   name?: string;
   /** 2026-12-18 默认锚行只读标记(①b 锚用) */
   isDefault?: boolean;
+  /** 2026-12-24 折叠项目组运行蓝点标记(①c 锚用) */
+  running?: boolean;
 }
 
 test('① GET /workspaces：createSession 落 workspace.json（root 反解）；历史工作区无档 slug-only；sessionCount=sessions jsonl 数；无 token 401', async () => {
@@ -181,6 +183,24 @@ test('①b GET /workspaces isDefault 只读标记（2026-12-18 统一收敛）�
     assert.ok(legacyAnchor, '历史 slug-only 行在场');
     assert.equal(legacyAnchor.root, undefined, '历史 slug-only 锚行不降级出 root');
     assert.equal(legacyAnchor.isDefault, false, '历史 slug-only 锚行不判默认');
+  });
+});
+
+test('①c GET /workspaces running 标记（2026-12-24 用户裁定折叠项目组运行蓝点）：运行会话所在项目 running=true，空闲项目无标记', { timeout: 30_000 }, async () => {
+  await withDaemon(new HangingAdapter(), async (ctx) => {
+    const { base, tmp, daemon } = ctx;
+    const runRoot = path.join(tmp, 'root-run');
+    const idleRoot = path.join(tmp, 'root-idle');
+    fs.mkdirSync(runRoot, { recursive: true });
+    fs.mkdirSync(idleRoot, { recursive: true });
+    const sid = await ctx.newSession(runRoot);
+    await ctx.newSession(idleRoot);
+    const sub = await fetch(`${base}/session/${sid}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: '长任务' }) });
+    assert.equal(sub.status, 202, 'submit 受理');
+    await waitFor(() => daemon.get(sid)!.status() === 'running', 3000);
+    const rows = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
+    assert.equal(rows.find((r) => r.root === path.resolve(runRoot))?.running, true, '运行会话所在项目 running=true');
+    assert.equal(rows.find((r) => r.root === path.resolve(idleRoot))?.running, undefined, '空闲项目无 running 标记');
   });
 });
 

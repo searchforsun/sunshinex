@@ -81,7 +81,6 @@ html[data-bubble-theme] .entry-user .user-bubble {
   background: var(--sx-bubble-bg, var(--bubble-user));
   color: var(--sx-bubble-fg, var(--fg));
 }
-html[data-bubble-theme] .user-bubble :is(a, .file-link) { color: inherit; }
 html[data-bubble-theme]:not([data-bubble-theme$='-default']) .entry-user .user-bubble {
   --fg: var(--sx-bubble-fg);
   --fg-secondary: var(--sx-bubble-muted);

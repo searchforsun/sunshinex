@@ -13,3 +13,11 @@ export interface SessionArchiveChange {
   readonly id: string;
   readonly archived: boolean;
 }
+/** 会话改名成功窗口事件(侧栏双击编辑→顶栏即时同名同步;detail={sessionId?,journalId,title}) */
+export const SESSION_RENAMED_EVENT = 'sx-session-renamed';
+export interface SessionRenamedDetail {
+  /** 运行时会话 id(编辑器解析所得;与 Chat 当前 sessionId 比对命中时同步顶栏) */
+  readonly sessionId?: string;
+  readonly journalId: string;
+  readonly title: string;
+}

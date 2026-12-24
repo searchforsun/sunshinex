@@ -49,6 +49,8 @@ export interface WorkspaceHandlerIo {
    *  配置的 {id,name,platform,root(root==='auto' 折 undefined)};daemon 侧 loadChannels() 单点。
    *  缺席=引用面通道段恒空（旧桩降级） */
   channelRoots?(): Array<{ id: string; name: string; platform: string; root?: string }>;
+  /** 工作区域是否有运行中会话(/workspaces 行 running 蓝点数据源):daemon 侧按在座会话 dataDir 归域 */
+  hasRunningSession?(dataDir: string): boolean;
 }
 
 /** POST /workspace/locate {token, roots?}(G14.69 原生选择定位):浏览器 File System Access
@@ -458,6 +460,7 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
     // 默认锚点工作区只读标记(2026-12-18 统一收敛):root 末段走 isDefaultWorkspaceSlug 单点;
     // 每行恒显式布尔(默认锚 true/普通行 false)——GUI 默认工作区判定只读本字段,不再各面自拼 basename
     const isDefault = root !== undefined && isDefaultWorkspaceSlug(path.basename(root.replace(/[\\/]+$/, '')));
+    const running = io.hasRunningSession?.(dataDir) === true;
     // createdAt=注册目录创建时刻(birthtime;项目排序「创建时间」维度的数据面)
     rows.push({
       ...(root !== undefined ? { root } : {}),
@@ -472,6 +475,7 @@ export function handleWorkspaces(io: WorkspaceHandlerIo, res: http.ServerRespons
       sessionCount,
       createdAt: st.birthtimeMs,
       ...(isHidden ? { hidden: true } : {}),
+      ...(running ? { running: true } : {}),
     });
   }
   rows.sort((a, b) => b.mtime - a.mtime);

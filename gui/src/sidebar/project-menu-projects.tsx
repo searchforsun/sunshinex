@@ -5,6 +5,7 @@ import { t, useLanguage } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
 import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, Settings, SquarePen, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
+import type { SessionEditTarget } from './project-menu-util';
 import { SessionRowMenu } from '../components/session-row-menu';
 import { FolderAddIcon } from '../components/project-row-ui';
 import { visibleWorkspaces } from './project-menu-util';
@@ -81,6 +82,8 @@ interface ProjectsSectionProps {
   readonly onToggleGroup: (row: WorkspaceRow) => void;
   readonly onComposeIn: (root: string) => void;
   readonly onAttach: (root: string, journalId: string, journalUpdatedAt?: number) => void;
+  /** 双击会话行打开重命名/编辑弹窗 */
+  readonly onEditRow?: (row: SessionEditTarget) => void;
   /** T6 行内归档(落库 + 宿主重拉;确认 morph 由本组件行级 confirmId 承载) */
   readonly onArchiveRow: (id: string, archived: boolean) => void;
   /** T6 归档页入口(组头归档箱钮;可选——未配时钮不渲染) */
@@ -99,7 +102,7 @@ interface ProjectsSectionProps {
 
 export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
-  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, rows, loadingWorkspaces, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory, onOpenHostSettings } = props;
+  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, rows, loadingWorkspaces, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onEditRow, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory, onOpenHostSettings } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
@@ -204,6 +207,15 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               // 本组数据/开合态(多组同开:各行只读自己的桶,互不串档)
               const groupSessions = sessionsBySlug[row.slug] ?? null;
               const groupOpen = openSlugs.has(row.slug);
+              // 折叠态运行中蓝点:daemon /workspaces 域级标记 + 客户端实时兜底(当前运行会话/已载组行)
+              const isRowRunning = (sr: SessionRow): boolean => {
+                const active = activeSessionId !== '' && (sr.liveSessionId === activeSessionId || journalOfSession.get(activeSessionId) === sr.id);
+                return active ? runningIds.has(activeSessionId) : sr.liveSessionId !== undefined && sr.liveSessionId !== activeSessionId;
+              };
+              const groupHasRunning =
+                row.running === true ||
+                (root !== undefined && activeRoot === root && activeSessionId !== '' && runningIds.has(activeSessionId)) ||
+                (groupSessions ?? []).some(isRowRunning);
               // G14.2xx 组内会话默认收窄:默认显 24h 内活跃(最多 10;活跃不足 10 有几条显几条),
               // 「显示更多」放全量、「收起」复位;当前打开的会话恒显(避免点开后从列表消失)
               // 排序:24h 活跃会话按首次活跃(createdAt)定位,不随最新活动时间跳序(2026-12-23 用户裁定)
@@ -252,6 +264,14 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                         )}
                       </span>
                       <span className="ws-slug sx-ws-name">{wsName(row)}</span>
+                      {!groupOpen && groupHasRunning && (
+                        <span
+                          className="sx-ws-running-dot"
+                          role="img"
+                          aria-label={t('Running session', '运行中会话')}
+                          data-tip={t('This project has a running session', '该项目有运行中的会话')}
+                        />
+                      )}
                       {(() => {
                         const alias = (row.hostName ?? '').trim();
                         const addr = row.hostId !== undefined ? props.hostAddrById?.[row.hostId] : undefined;
@@ -370,6 +390,12 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                                 if (root === undefined) return;
                                 onAttach(sr.root !== undefined && sr.root !== '' ? sr.root : root, sr.id, sr.updatedAt);
                               }}
+                              onEdit={onEditRow !== undefined ? () => onEditRow({
+                                id: sr.id, label,
+                                root: sr.root !== undefined && sr.root !== '' ? sr.root : root,
+                                ...(sr.kind !== undefined ? { kind: sr.kind } : {}),
+                                ...(sr.liveSessionId !== undefined ? { liveSessionId: sr.liveSessionId } : {}),
+                              }) : undefined}
                               pin={root !== undefined ? {
                                 onPin: () => onPinRow({ id: sr.id, root, title: sr.title ?? sr.firstUser ?? '', updatedAt: sr.updatedAt, ...(sr.kind !== undefined ? { kind: sr.kind } : {}) }),
                               } : undefined}

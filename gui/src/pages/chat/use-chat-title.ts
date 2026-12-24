@@ -3,6 +3,8 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import type { ChatEntry } from '../../chat-reducer';
 import { t } from '../../i18n';
+import { SESSION_RENAMED_EVENT } from '../../session-events';
+import type { SessionRenamedDetail } from '../../session-events';
 
 /** 会话标题内存缓存(键=会话 id):重挂载首帧即显已知名,不等回读往返 */
 const titleCache = new Map<string, string>();
@@ -50,6 +52,15 @@ useEffect(() => {
 }, [sessionId, title]);
 const [titleEditing, setTitleEditing] = useState(false);
 const [titleDraft, setTitleDraft] = useState('');
+  // 侧栏双击编辑改名成功:目标即本会话时顶栏即时同名(标题缓存随 title effect 写回)
+  useEffect(() => {
+    const onRenamed = (e: Event): void => {
+      const d = (e as CustomEvent<SessionRenamedDetail>).detail;
+      if (d !== undefined && d.sessionId !== undefined && d.sessionId === sessionId) setTitle(d.title);
+    };
+    window.addEventListener(SESSION_RENAMED_EVENT, onRenamed);
+    return () => window.removeEventListener(SESSION_RENAMED_EVENT, onRenamed);
+  }, [sessionId]);
 // P11 T7:内核 user md 恒裸文(v3 直透)——剥 `> ` 前缀的防御分支退役(摘要即原文)
 const firstUserText = entries.find((e) => e.kind === 'user')?.md ?? '';
 const displayTitle = fixedTitle ?? title ?? (!titleLoaded ? '' : firstUserText !== '' ? firstUserText : t('New session', '新会话'));
