@@ -132,6 +132,8 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] .sx-sidechat {');
     expect(css).toContain('html[data-app-bg] .sx-sidechat::before,');
     expect(css).toContain('html[data-app-bg] .steer-queue { background: transparent; }');
+    expect(css).toContain("html[data-app-bg] input[type='number']::-webkit-inner-spin-button,");
+    expect(css).toMatch(/html\[data-app-bg\] input\[type='number'\] \{ appearance: textfield; -moz-appearance: textfield; \}/);
     // 回到底部钮：背景图上轻透面色 + 细边（与背景稍作区分但不突兀），hover 提亮
     expect(css).toMatch(/html\[data-app-bg\] \.jump-down \{[^}]*background: color-mix\(in srgb, var\(--surface-elevated\) 58%, transparent\);/);
     expect(css).toMatch(/html\[data-app-bg\] \.jump-down \{[^}]*border-color: var\(--border\);/);
@@ -140,7 +142,7 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] .mem-detail .mem-body-text { background: transparent; }');
     expect(css).toContain('html[data-app-bg] .view-toggle { background: transparent; }');
     // 侧栏各页签普查：DAG 节点/控件/团队卡输出/审查提交区/目录树头/产物图标瓦片等白块去底 + 细边
-    for (const sel of ['.welcome-options-bar', '.tb-dag-node', '.tb-dag-terminal', '.react-flow.tb-dag-reactflow', '.tb-card .bg-output', '.sx-changes-act', '.sx-changes-commit', '.sx-changes-commit-msg', '.sx-tree-searchhead', '.sx-tree-filter', '.sx-artifacts-tile', '.sx-tab-empty-card', '.files-path', '.files-load']) {
+    for (const sel of ['.welcome-options-bar', '.tb-dag-node', '.tb-dag-terminal', '.react-flow.tb-dag-reactflow', '.tb-card .bg-output', '.sx-changes-act', '.sx-changes-commit', '.sx-changes-commit-msg', '.sx-tree-searchhead', '.sx-tree-filter', '.sx-group-search .sx-search-input-wrap', '.sx-artifacts-tile', '.sx-tab-empty-card', '.files-path', '.files-load']) {
       expect(css).toContain(sel);
     }
     expect(css).toContain('html[data-app-bg] .todo-card,');

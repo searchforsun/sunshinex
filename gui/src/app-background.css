@@ -113,6 +113,13 @@ html[data-app-bg] .sx-composer::before {
   opacity: var(--sx-app-bg-opacity, 0);
 }
 html[data-app-bg] .steer-queue { background: transparent; }
+/* 背景图模式下数字输入原生上下箭头在透明底上呈灰块：隐藏原生 spinner（键盘上下键步进仍可用） */
+html[data-app-bg] input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+html[data-app-bg] input[type='number']::-webkit-inner-spin-button,
+html[data-app-bg] input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
 /* 回到底部按钮：背景图上不再突兀实心圆，轻透面色 + 细边与背景稍作区分，hover 提亮 */
 html[data-app-bg] .jump-down {
   background: color-mix(in srgb, var(--surface-elevated) 58%, transparent);
@@ -210,6 +217,10 @@ html[data-app-bg] .sx-tree-searchhead {
 html[data-app-bg] .sx-tree-filter {
   background: transparent !important;
   border: 1px solid var(--border);
+}
+/* 群聊查询侧栏首层：关键词输入行去灰底透明透出背景图（边框保留） */
+html[data-app-bg] .sx-group-search .sx-search-input-wrap {
+  background: transparent;
 }
 html[data-app-bg] .sx-artifacts-tile {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
