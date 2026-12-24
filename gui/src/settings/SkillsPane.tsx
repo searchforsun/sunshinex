@@ -1,3 +1,4 @@
+import { normalizeMarkdownLinkPaths } from '../md-link-paths';
 import { useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Check, Copy, SquarePen } from 'lucide-react';
@@ -396,7 +397,7 @@ function SkillPreviewModal({
           <p className="home-loading">{t('Loading…', '加载中…')}</p>
         ) : (
           <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={mdComponentsPlain}>
-            {body}
+            {normalizeMarkdownLinkPaths(body)}
           </ReactMarkdown>
         )}
       </div>

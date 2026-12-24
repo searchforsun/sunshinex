@@ -1,3 +1,4 @@
+import { normalizeMarkdownLinkPaths } from '../md-link-paths';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { AlarmClock, Check, Clock, Copy, Database, Sparkles, Square, SquareTerminal, Trash2 } from 'lucide-react';
@@ -547,7 +548,7 @@ export function LearnedSkillsTab({
                   ) : (
                     <ClampBlock className="mem-body-text mem-body-md">
                       <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl}>
-                        {s.description ?? t('(no description)', '(无描述)')}
+                        {normalizeMarkdownLinkPaths(s.description ?? t('(no description)', '(无描述)'))}
                       </ReactMarkdown>
                     </ClampBlock>
                   )}

@@ -18,6 +18,7 @@ import { t } from '../../i18n';
 import { highlightFence } from '../../highlight';
 import { zoomScale } from '../../ui-zoom';
 import { normRel, openExternalUrl } from '../../ui-util';
+import { normalizeMarkdownLinkPaths } from '../../md-link-paths';
 import { Mermaid } from '../../Mermaid';
 import { FileIcon } from '../../file-icon';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -113,7 +114,7 @@ const mdHastCache = new LruMap<string, unknown>(MD_HAST_CACHE_MAX);
 function hastOf(md: string): unknown {
   let tree = mdHastCache.get(md);
   if (tree === undefined) {
-    tree = mdProcessor.runSync(mdProcessor.parse(md));
+    tree = mdProcessor.runSync(mdProcessor.parse(normalizeMarkdownLinkPaths(md)));
     mdHastCache.set(md, tree);
   }
   return tree;
@@ -144,7 +145,7 @@ function toJsxOpts(components: Components): Parameters<typeof toJsxRuntime>[1] {
  *  draft=true(流式尾块)绕缓存——逐批新串不进窗口,但 processor 单例仍省装配 */
 export const MarkdownCached = memo(function MarkdownCached({ md, components, draft = false }: { md: string; components: Components; draft?: boolean }): JSX.Element {
   if (md === '') return <></>;
-  const tree = draft ? mdProcessor.runSync(mdProcessor.parse(md)) : hastOf(md);
+  const tree = draft ? mdProcessor.runSync(mdProcessor.parse(normalizeMarkdownLinkPaths(md))) : hastOf(md);
   return <>{toJsxRuntime(tree as Parameters<typeof toJsxRuntime>[0], toJsxOpts(components))}</>;
 });
 

@@ -1,3 +1,4 @@
+import { normalizeMarkdownLinkPaths } from '../../md-link-paths';
 import { useState } from 'react';
 import { FullAccessConfirmDialog } from '../../composer/full-access-confirm';
 import ReactMarkdown from 'react-markdown';
@@ -71,7 +72,7 @@ export function PlanCard({ doc, name, path, onOpenFile, onDecide, mode = 'plan' 
             预览通道(buildMdComponents 全量组件+files-md 排版),替代原 tool-md/mdComponentsPlain */}
         <div className="files-md">
           <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents((p) => { if (onOpenFile !== undefined) onOpenFile(p); })}>
-            {doc}
+            {normalizeMarkdownLinkPaths(doc)}
           </ReactMarkdown>
         </div>
       </div>

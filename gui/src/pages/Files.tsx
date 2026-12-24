@@ -12,6 +12,7 @@ import { FileIcon } from '../file-icon';
 import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, remoteAbsOf, isWinAbs, JUMP_HIGHLIGHT_MS } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { MdImageContext } from './chat/md-render';
+import { normalizeMarkdownLinkPaths } from '../md-link-paths';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { TipButton } from './chat/RunFooter';
 import { SessionRowMenu } from '../components/session-row-menu';
@@ -559,7 +560,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   urlTransform={keepUrl}
                   components={previewComponents}
                 >
-                  {load.file.content}
+                  {normalizeMarkdownLinkPaths(load.file.content)}
                 </ReactMarkdown>
                 </MdImageContext.Provider>
               </div>
