@@ -13,7 +13,8 @@ import { Harness } from '../index';
 
 /** golden 基线：stableSegmentOf({ contextRoot: '/r' }) 的逐字节输出（2026-11-15 捕获自 a9ac7120 态源码；
  *  2026-11-23 随 SESSION_RENEWAL_LINE 长会话提示行插入 TASK_FOCUS 之后同步；
- *  2026-12-09 随 ASYNC_WAKE_POLICY_LINE 异步事件驱动行插入 PARALLEL_POLICY 之后同步） */
+ *  2026-12-09 随 ASYNC_WAKE_POLICY_LINE 异步事件驱动行插入 PARALLEL_POLICY 之后同步；
+ *  2026-12-24 随 SOURCE_CITATION_LINE 来源举证行插入 ENTITY_REF_LINE 之后同步） */
 const GOLDEN_STANDARD = [
   'You are the SunshineX agent: complete tasks by calling tools.',
   'Use Markdown for the final reply.',
@@ -33,6 +34,7 @@ const GOLDEN_STANDARD = [
   'When referencing a file in your reply, always output a Markdown link with the file name as the link text: for files inside the project workspace use a target relative to the project root with a leading ./ (for example [file.tsx](./src/file.tsx)); for files outside the workspace use the absolute path as the target (for example [notes.txt](D:/data/notes.txt)). The UI renders such links as clickable file references.',
   'When showing images in your reply with Markdown image syntax (![alt](path)), place them together at the end of the reply, after all the text, using the same path rules as file links; do not insert images between paragraphs.',
   'Reference entities (kinds session/sunx/channel/group/subagent/team/member/board/bg/skill/cmd) as Markdown links with the display name as text and the <kind>:<id> target — in your replies and user messages alike. Plain paths are files. To inspect an id: glob the entity data containers for <id>.jsonl (tasks: <id>.log); team data: teams/<session_id>/ in the session data dir (board.json).',
+  'When your final reply relies on web sources, end it with a sources section listing the URL of every source you actually used as a Markdown link, using the page title or site name as the link text; never list unused or unverified URLs.',
 ].join('\n');
 
 test('stableSegmentOf: kind 缺席与显式 standard 输出与基线逐字节相同（golden 回归锚）', () => {

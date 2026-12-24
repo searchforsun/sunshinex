@@ -141,6 +141,11 @@ export const IMAGE_PLACEMENT_LINE =
 export const ENTITY_REF_LINE =
   'Reference entities (kinds session/sunx/channel/group/subagent/team/member/board/bg/skill/cmd) as Markdown links with the display name as text and the <kind>:<id> target — in your replies and user messages alike. Plain paths are files. To inspect an id: glob the entity data containers for <id>.jsonl (tasks: <id>.log); team data: teams/<session_id>/ in the session data dir (board.json).';
 
+/** 来源举证行：最终答复依赖网页来源时末尾列出来源超链接（Markdown 链接；仅列实际使用并核实的 URL，
+ *  不编造未访问链接）；与 webfetch/websearch 等来源工具无关的通用输出约定，落稳定段单点 */
+export const SOURCE_CITATION_LINE =
+  'When your final reply relies on web sources, end it with a sources section listing the URL of every source you actually used as a Markdown link, using the page title or site name as the link text; never list unused or unverified URLs.';
+
 /** 实体数据容器事实行：会话/任务原始文件的落位根随环境可自定义
  *  （SUNSHINEX_PROJECTS_DIR/SUNSHINEX_SUNX_DIR/SUNSHINEX_CHANNELS_DIR）——四根由消费点运行时
  *  解析后传入,会话级常量进稳定段（字节冻结）;id→源文件 glob 取回的数据源。恒英文单语 */
@@ -276,6 +281,7 @@ export function stableSegmentOf(opts: {
     FILE_PATH_LINE,
     IMAGE_PLACEMENT_LINE,
     ENTITY_REF_LINE,
+    SOURCE_CITATION_LINE,
     ...(sunx ? sunxCharterLines() : []),
     ...(opts.sunxWorkerTail ? [SUNX_WORKER_TAIL] : []),
   ].join('\n');
