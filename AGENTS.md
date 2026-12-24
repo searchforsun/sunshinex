@@ -187,7 +187,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
 | GUI 图标 ≥14px（GUI-STYLE 铁律 7） | `gui/src/icon-min.test.ts` | |
 | 设置页 UI 字体跟随通用字体预设（`--font-ui`，代码样张/Monaco 保留等宽） | `gui/src/settings/__tests__/settings-font.test.ts` | 2026-12-22 用户裁定全量检查每个设置页/设置项 |
-| 设置页样式细节：技能预览代码块统一应用代码底（不随代码主题头白体灰）、技能分组头随流滚动不吸顶、权限页说明行 tertiary+1.5 行高 | `gui/src/settings/__tests__/settings-page-layout.test.ts` | 2026-12-24 用户报障三项 |
+| 设置页样式细节：技能预览代码块统一应用代码底（不随代码主题头白体灰）、所有设置页分组头/卡片头/技能分组头随流滚动不吸顶（避免滚动标题果冻效应）、权限页说明行 tertiary+1.5 行高 | `gui/src/settings/__tests__/settings-page-layout.test.ts` | 2026-12-24 用户报障/裁定 |
 | 滚动条轨道在圆角容器内收：纵向上下 10px、横向左右 10px（md 表格等 22px 圆弧容器 thumb 不顶进圆角区） | `gui/src/scrollbar-inset.test.ts` | 2026-12-24 用户裁定横向同纵向口径 |
 | 显式「新对话」入口回默认工作区（清写 `sx-welcome:project` 持久档；挂载恢复/切会话返回仍保留上次项目） | `gui/src/welcome/use-welcome-workspaces.test.tsx` + `gui/src/welcome/welcome-switch-send.test.tsx` | 2026-12-24 用户报障「最近会话的新对话，右侧项目选择不切默认工作区」 |
 | 目录树 git 忽略目录整棵子树灰显（ignored 折叠映射向子层继承 `sx-tree-ignored`） | `gui/src/tabs/DirectoryTab.test.tsx` | 2026-12-24 用户裁定「git 排除的子目录从上到下都是灰色」 |

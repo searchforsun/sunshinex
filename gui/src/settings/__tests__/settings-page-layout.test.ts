@@ -25,6 +25,12 @@ describe('设置页样式回归', () => {
     expect(body).not.toContain('top: 0');
   });
 
+  it.each(['.sx-settings-sec {', '.sx-settings-card > .sx-card-head {'])('设置页标题 %s 不吸顶(所有设置页标题随流滚动)', (sel) => {
+    const body = blockOf(appCss, sel);
+    expect(body).not.toContain('position: sticky');
+    expect(body).not.toContain('top: 0');
+  });
+
   it('权限页说明行与其他设置页提示同档:tertiary 灰 + 1.5 行高', () => {
     const body = blockOf(appCss, '.sx-perms-note {');
     expect(body).toContain('color: var(--fg-tertiary)');

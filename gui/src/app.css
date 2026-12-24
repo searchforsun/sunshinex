@@ -5487,21 +5487,18 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-tree-searchhead { flex: none; background: var(--surface-under); padding-top: 2px; }
 .sx-tree-searchhead .sx-search-cats { padding: 0 8px 6px; }
 
-/* 设置页分组头吸顶(分类置顶;设置面滚动容器=全宽 .sx-settings-main) */
+/* 设置页分组头/卡片头随流滚动(2026-12-24 用户裁定:同技能分组头,去掉所有设置页标题吸顶,
+   避免上下滚动时被下一节推走产生果冻弹动) */
 .sx-settings-sec {
-  position: sticky; top: 0; z-index: 2;
   display: flex; align-items: baseline; gap: 8px;
   margin: 4px 0 0; padding: 6px 0;
   background: var(--surface); color: var(--fg-secondary);
   font-size: calc(14px * var(--fz)); font-weight: 600;
 }
-/* 技能分组头不吸顶(2026-12-24 用户报障「上下滑动技能页分组行上下果冻效应」:随流滚动,避免 sticky 顶住
-   后被下一节推走的往复弹动) */
 .sx-skill-section-head {
   box-sizing: border-box; padding: 6px 0; margin: 0 0 8px;
 }
 .sx-settings-card > .sx-card-head {
-  position: sticky; top: 0; z-index: 2;
   background: var(--surface-elevated);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
