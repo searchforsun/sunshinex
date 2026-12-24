@@ -23,6 +23,7 @@ import './tool-io.css'; // 工具展开体 I/O 井统一单点(免触 app.css �
 import './expose-gate.css'; // 远程连接门面微调(同上:单独成文件,不触 app.css 在途编辑面)
 import './modal-motion.css'; // 全局弹窗淡入/退场过渡(单点)
 import './theme-presets.css'; // 配色/字体/代码/气泡预设（下拉 + 预览）
+import './content-preview.css'; // md 表格操作钮 + 全局表格/代码预览弹窗
 import 'katex/dist/katex.min.css'; // 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
 
 /**

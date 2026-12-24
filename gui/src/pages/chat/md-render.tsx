@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
 import { LruMap } from '../../lru-map';
-import { Check, Copy, Maximize2, Square, WrapText } from 'lucide-react';
+import { Check, Copy, Eye, Maximize2, Square, WrapText, X } from 'lucide-react';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -417,6 +417,112 @@ export function buildUserMdComponents(onOpenFile: ((p: string) => void) | undefi
   };
 }
 
+/** 全局内容预览弹窗（表格/代码块共用）：portal 挂 body，点遮罩/Esc 关闭；头部含复制与关闭 */
+function PreviewModal({
+  title,
+  onClose,
+  copyText,
+  extraActions,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  copyText?: string;
+  extraActions?: ReactNode;
+  children: ReactNode;
+}): JSX.Element {
+  const { status, copy } = useCopyFeedback();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return createPortal(
+    <div className="sx-preview-overlay" onClick={onClose}>
+      <div className="sx-preview-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="sx-preview-head">
+          <span className="sx-preview-title">{title}</span>
+          <span className="sx-preview-actions">
+            {copyText !== undefined && (
+              <TipButton
+                className="sx-tip-right"
+                tip={status === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+                label="copy preview content"
+                icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+                onClick={() => copy(copyText)}
+              />
+            )}
+            {extraActions}
+            <button
+              type="button"
+              className="sx-tip sx-tip-right"
+              aria-label={t('Close', '关闭')}
+              data-tip={t('Close', '关闭')}
+              onClick={onClose}
+            >
+              <X size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </span>
+        </div>
+        <div className="sx-preview-body">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** md 表格容器：右上角预览/复制；预览弹全局窗，复制输出 Markdown 表格文本 */
+function MdTable({ children }: { children?: ReactNode }): JSX.Element {
+  const tableRef = useRef<HTMLTableElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const { status, copy } = useCopyFeedback();
+  const serialize = (): string => {
+    const table = tableRef.current;
+    if (table === null) return '';
+    const rows = [...table.querySelectorAll('tr')].map((tr) =>
+      [...tr.querySelectorAll('th, td')].map((cell) => (cell.textContent ?? '').replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|')),
+    );
+    if (rows.length === 0) return '';
+    const cols = Math.max(...rows.map((r) => r.length));
+    const pad = (r: string[]): string[] => [...r, ...Array<string>(Math.max(0, cols - r.length)).fill('')];
+    const head = `| ${pad(rows[0]!).join(' | ')} |`;
+    const sep = `| ${Array<string>(cols).fill('---').join(' | ')} |`;
+    return [head, sep, ...rows.slice(1).map((r) => `| ${pad(r).join(' | ')} |`)].join('\n');
+  };
+  return (
+    <div className="table-wrap">
+      <span className="table-actions">
+        <TipButton
+          className="sx-tip-right"
+          tip={t('Preview table', '预览表格')}
+          label="preview table"
+          icon={<Eye size={14} strokeWidth={1.75} aria-hidden="true" />}
+          onClick={() => setOpen(true)}
+        />
+        <TipButton
+          className="sx-tip-right"
+          tip={status === 'ok' ? t('Copied', '已复制') : t('Copy table', '复制表格')}
+          label="copy table"
+          icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+          onClick={() => copy(serialize())}
+        />
+      </span>
+      <div className="table-scroll">
+        <table ref={tableRef}>{children}</table>
+      </div>
+      {open && (
+        <PreviewModal title={t('Table preview', '表格预览')} onClose={() => setOpen(false)} copyText={serialize()}>
+          <div className="sx-preview-table">
+            <table>{children}</table>
+          </div>
+        </PreviewModal>
+      )}
+    </div>
+  );
+}
+
 type MdComponentsOpts = {
   /** 围栏未闭合:mermaid 流式 live 试渲(节流成图随流生长,失败保留上一帧成图/无帧中性占位) */
   mermaidDraft?: boolean;
@@ -447,11 +553,7 @@ export function buildMdComponents(
       return <CodeBlock code={code} lang={m?.[1]} />;
     },
     table(props: { children?: ReactNode }) {
-      return (
-        <div className="table-wrap">
-          <table>{props.children}</table>
-        </div>
-      );
+      return <MdTable>{props.children}</MdTable>;
     },
     // 正文支持显示图片:web/data 直通;工作区路径经 MdImageContext 解析为
     // dataURL(合理尺寸上限+点击开灯箱预览;解析失败回落文件 chip)
@@ -483,6 +585,8 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
   const [wrap, setWrap] = useState(false);
   // 4C-2 折叠态(块实例私有,重挂复位):false=未手动展开(>阈值行时吃预览截断)
   const [expanded, setExpanded] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewWrap, setPreviewWrap] = useState(false);
   const { status, copy } = useCopyFeedback();
   const lines = useMemo(() => code.split('\n'), [code]);
   const collapsed = lines.length > CODE_COLLAPSE_THRESHOLD && !expanded;
@@ -495,6 +599,13 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
       <div className="code-head">
         <span className="code-lang">{lang ?? ''}</span>
         <span className="code-head-actions">
+          <TipButton
+            className="sx-tip-right"
+            tip={t('Preview', '预览')}
+            label="preview code"
+            icon={<Eye size={14} strokeWidth={1.75} aria-hidden="true" />}
+            onClick={() => setPreviewOpen(true)}
+          />
           <TipButton
             className="sx-tip-right"
             tip={wrap ? t('Overflow scroll', '横向滚动') : t('Wrap long lines', '自动换行')}
@@ -518,6 +629,26 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
         <button type="button" className="code-foot" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
           {expanded ? t('Collapse', '收起') : t(`Collapsed, ${lines.length} lines · Expand all`, `已折叠，共 ${lines.length} 行 · 展开全部`)}
         </button>
+      )}
+      {previewOpen && (
+        <PreviewModal
+          title={lang !== undefined && lang !== '' ? `${lang} · ${t('Code preview', '代码预览')}` : t('Code preview', '代码预览')}
+          onClose={() => setPreviewOpen(false)}
+          copyText={code}
+          extraActions={(
+            <TipButton
+              className="sx-tip-right"
+              tip={previewWrap ? t('Overflow scroll', '横向滚动') : t('Wrap long lines', '自动换行')}
+              label="toggle preview wrap"
+              icon={<WrapText size={14} strokeWidth={1.75} aria-hidden="true" className={previewWrap ? 'code-wrap-on' : undefined} />}
+              onClick={() => setPreviewWrap((v) => !v)}
+            />
+          )}
+        >
+          <pre className={previewWrap ? 'sx-preview-code wrap' : 'sx-preview-code'}>
+            <code className="hljs" dangerouslySetInnerHTML={{ __html: highlightFence(code, lang) }} />
+          </pre>
+        </PreviewModal>
       )}
     </div>
   );

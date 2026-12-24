@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import { useState } from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
@@ -21,7 +21,10 @@ function useHarness(presetRoot: string | undefined, presetSeq: number, init = ''
 }
 
 describe('useWelcomeWorkspaces 预选意图', () => {
-  it('项目「+」预选该项目;新对话(无 preset、seq 递增)保留上次选择的工作区(2026-12-21 用户裁定:欢迎页记住选择的项目工作区)', async () => {
+  beforeEach(() => localStorage.clear());
+
+  it('项目「+」预选该项目;显式新对话(无 preset、seq 递增)回默认工作区并清写持久档', async () => {
+    localStorage.setItem('sx-welcome:project', '/w/proj-a');
     const { result, rerender } = renderHook(({ root, seq }: { root: string | undefined; seq: number }) => useHarness(root, seq), {
       initialProps: { root: undefined as string | undefined, seq: 0 },
     });
@@ -29,17 +32,31 @@ describe('useWelcomeWorkspaces 预选意图', () => {
     rerender({ root: '/w/proj-a', seq: 1 });
     await waitFor(() => expect(result.current).toBe('/w/proj-a'));
     rerender({ root: undefined, seq: 2 });
-    await waitFor(() => expect(result.current).toBe('/w/proj-a'));
+    await waitFor(() => expect(result.current).toBe(DEFAULT_ROOT));
+    expect(localStorage.getItem('sx-welcome:project')).toBe('');
   });
 
-  it('同一项目重复「+」(seq 递增)幂等保持;新对话入口保持当前项目', async () => {
+  it('同一项目重复「+」(seq 递增)幂等保持;显式新对话回默认', async () => {
     const { result, rerender } = renderHook(({ root, seq }: { root: string | undefined; seq: number }) => useHarness(root, seq), {
       initialProps: { root: '/w/proj-a' as string | undefined, seq: 1 },
     });
     await waitFor(() => expect(result.current).toBe('/w/proj-a'));
     rerender({ root: undefined, seq: 2 });
-    await waitFor(() => expect(result.current).toBe('/w/proj-a'));
+    await waitFor(() => expect(result.current).toBe(DEFAULT_ROOT));
     await act(async () => rerender({ root: '/w/proj-a', seq: 3 }));
+    await waitFor(() => expect(result.current).toBe('/w/proj-a'));
+  });
+
+  it('显式新对话首挂(行表未到位)先落哨兵,回源后归位默认锚根', async () => {
+    localStorage.setItem('sx-welcome:project', '/w/proj-a');
+    const { result } = renderHook(() => useHarness(undefined, 1, '/w/proj-a'));
+    await waitFor(() => expect(result.current).toBe(DEFAULT_ROOT));
+    expect(localStorage.getItem('sx-welcome:project')).toBe('');
+  });
+
+  it('挂载恢复仍在册的持久化项目(切会话/重开不强制回默认)', async () => {
+    localStorage.setItem('sx-welcome:project', '/w/proj-a');
+    const { result } = renderHook(() => useHarness(undefined, 0, '/w/proj-a'));
     await waitFor(() => expect(result.current).toBe('/w/proj-a'));
   });
 

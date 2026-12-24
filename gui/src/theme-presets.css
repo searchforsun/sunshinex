@@ -91,7 +91,7 @@ html[data-bubble-theme]:not([data-bubble-theme$='-default']) .entry-user .user-b
 }
 
 /* 代码主题令牌消费（代码块/文件预览/工具 diff/行内代码/计划书） */
-html[data-code-theme] :is(.code-block, .files-body, .files-md, .entry-tool .tool-detail, .sx-diff-tab .diff-col, .sx-change-body, .sx-turn-diff-body, .mermaid-svg, .mermaid-pending, .mermaid-fallback, .mermaid-error, .plan-card-doc) {
+html[data-code-theme] :is(.code-block, .files-body, .entry-tool .tool-detail, .sx-diff-tab .diff-col, .sx-change-body, .sx-turn-diff-body, .mermaid-svg, .mermaid-pending, .mermaid-fallback, .mermaid-error) {
   background: var(--sx-code-bg);
   color: var(--sx-code-fg);
   --fg: var(--sx-code-fg);
@@ -103,9 +103,7 @@ html[data-code-theme] :is(.code-block, .files-body, .files-md, .entry-tool .tool
   --border-subtle: var(--sx-code-border);
   --border-strong: var(--sx-code-border);
 }
-html[data-code-theme] .files-md.files-md { background: var(--sx-code-surface); }
 html[data-code-theme] :is(.files-md pre, .tool-md pre, .code-block pre) { background: var(--sx-code-bg); color: var(--sx-code-fg); }
-html[data-code-theme] .plan-card-doc .code-block { background: var(--sx-code-surface); }
 html[data-code-theme] .mermaid-block {
   --fg: var(--sx-code-fg);
   --fg-secondary: var(--sx-code-muted);
@@ -125,11 +123,14 @@ html[data-code-theme] .sx-skill-preview .files-md.files-md {
   --border-subtle: unset;
   --border-strong: unset;
 }
-html[data-code-theme] .sx-skill-preview .files-md pre { background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); }
-html[data-code-theme] :is(.code-block, .files-body, .files-md, .entry-tool .tool-detail, .sx-diff-tab .diff-col, .sx-change-body, .sx-turn-diff-body, .plan-card-doc)::-webkit-scrollbar-thumb {
+html[data-code-theme] .sx-skill-preview .files-md pre { background: transparent; color: var(--fg); }
+/* 技能预览代码块整块吃应用主题 --surface-code(头栏/代码体同底;2026-12-24 用户报障「代码块内部背景不一致」:
+   原豁免只重置 .files-md 容器与 pre,块容器仍吃代码主题 --sx-code-bg,头白体灰) */
+html[data-code-theme] .sx-skill-preview .files-md .code-block { background: var(--surface-code); border-color: var(--border-subtle); }
+html[data-code-theme] :is(.code-block, .files-body, .entry-tool .tool-detail, .sx-diff-tab .diff-col, .sx-change-body, .sx-turn-diff-body)::-webkit-scrollbar-thumb {
   background-color: color-mix(in srgb, var(--sx-code-fg) 35%, transparent);
 }
-html[data-code-theme] :is(.code-block, .files-body, .files-md, .entry-tool .tool-detail, .sx-diff-tab .diff-col, .sx-change-body, .sx-turn-diff-body, .plan-card-doc)::-webkit-scrollbar-thumb:hover {
+html[data-code-theme] :is(.code-block, .files-body, .entry-tool .tool-detail, .sx-diff-tab .diff-col, .sx-change-body, .sx-turn-diff-body)::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--sx-code-fg) 45%, transparent);
 }
 @container (max-width: 467px) {

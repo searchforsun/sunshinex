@@ -851,13 +851,53 @@ describe('代码块 CodeBlock(G11 §5.2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'copy code' }));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('const a = 1;');
   });
+
+  it('预览钮位于换行钮左侧；点击开全局预览弹窗展示完整代码，Esc 关闭', async () => {
+    const lines = Array.from({ length: 305 }, (_, i) => `const v${i} = ${i};`);
+    mountChat([{ seq: 1, ts: DAY1, kind: 'assistant', md: ['```ts', ...lines, '```'].join('\n') }]);
+    await waitFor(() => expect(document.querySelector('.code-block')).not.toBeNull());
+    const actions = [...document.querySelectorAll('.code-head-actions button')].map((b) => b.getAttribute('aria-label'));
+    expect(actions).toEqual(['preview code', 'toggle code wrap', 'copy code']);
+    fireEvent.click(screen.getByRole('button', { name: 'preview code' }));
+    const dialog = await screen.findByRole('dialog', { name: 'ts · Code preview' });
+    expect(dialog.querySelector('.sx-preview-code')?.textContent).toContain('const v304 = 304;');
+    // 弹窗右上角动作：复制、换行、退出；换行钮切换代码折行
+    const modalActions = [...dialog.querySelectorAll('.sx-preview-actions button')].map((b) => b.getAttribute('aria-label'));
+    expect(modalActions).toEqual(['copy preview content', 'toggle preview wrap', 'Close']);
+    expect(dialog.querySelector('.sx-preview-code')?.classList.contains('wrap')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'toggle preview wrap' }));
+    expect(dialog.querySelector('.sx-preview-code')?.classList.contains('wrap')).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });
 
 describe('表格容器(G11 §5.3)', () => {
-  it('md 表格包进 .table-wrap 横滚容器', async () => {
+  it('md 表格包进 .table-wrap 横滚容器，右上角带预览与复制钮', async () => {
     const md = ['| a | b |', '| --- | --- |', '| 1 | 2 |'].join('\n');
     mountChat([{ seq: 1, ts: DAY1, kind: 'assistant', md }]);
     await waitFor(() => expect(document.querySelector('.table-wrap table')).not.toBeNull());
+    expect(document.querySelector('.table-actions')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'preview table' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'copy table' })).toBeDefined();
+  });
+
+  it('表格复制输出 Markdown，预览开全局弹窗展示完整表格', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn(() => Promise.resolve()) },
+      configurable: true,
+    });
+    const md = ['| Name | Value |', '| --- | --- |', '| alpha | 1 |', '| beta | 2 |'].join('\n');
+    mountChat([{ seq: 1, ts: DAY1, kind: 'assistant', md }]);
+    await waitFor(() => expect(document.querySelector('.table-wrap table')).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'copy table' }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('| Name | Value |\n| --- | --- |\n| alpha | 1 |\n| beta | 2 |');
+    fireEvent.click(screen.getByRole('button', { name: 'preview table' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Table preview' });
+    expect(dialog.textContent).toContain('alpha');
+    expect(dialog.textContent).toContain('beta');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
 

@@ -84,10 +84,10 @@ export function useWelcomeWorkspaces(
           : [{ slug: 'default', root: 'default', sessionCount: 0, isDefault: true }, ...deduped];
         setRows(withDefault);
         setPicked((p) => {
-          if (p === '') return anchorRow?.root ?? 'default';
+          if (p === '' || p === 'default') return anchorRow?.root ?? 'default';
           // 「欢迎页选择持久化」:持久化项目仍在注册表或历史目录 → 保留;两者皆无(目录已删/已注销)
           // 才回默认,不把失效路径留在选择条上(gitBranches 对失效根仍可答,项目下拉却选不中,成幽灵选择)
-          if (p !== 'default' && !usable.some((r) => r.root === p) && !readRecentDirs().includes(p)) return anchorRow?.root ?? 'default';
+          if (!usable.some((r) => r.root === p) && !readRecentDirs().includes(p)) return anchorRow?.root ?? 'default';
           return p;
         });
       },
@@ -99,16 +99,16 @@ export function useWelcomeWorkspaces(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conn]);
   /** 预选工作区(G10-C16):项目行「+」带来的 preset——每次入口(seq 递增)即选中(用户仍可在条上切换);
-   *  「新对话」入口(无 preset,seq 递增)回默认工作区(「最近会话点新增,会话回不到
-   *  默认工作区了？？」——翻「保留当前选择」旧档:持久化仍管切会话/重开,唯显式新对话
-   *  入口强制回默认,持久档同步清写);同拍回源项目列表 */
+   *  显式「新对话」(无 preset、seq 递增)回默认工作区并清写持久档——持久化仍管挂载恢复与切会话返回,
+   *  唯显式新对话强制落默认锚;同拍回源项目列表 */
   useEffect(() => {
     if (presetRoot !== undefined && presetRoot !== '') {
       setPicked(presetRoot);
       refreshRows();
     } else if (presetSeq !== undefined && presetSeq > 0) {
-      // 「新对话」等无项目预选入口：保留上次选择的工作区（欢迎页项目持久化），仅静默回源
-      // 校验旧路径是否仍有效——不再清档回默认（2026-12-21 用户裁定）
+      try { localStorage.setItem('sx-welcome:project', ''); } catch { /* 隐私模式忽略 */ }
+      const anchor = rows.find(isDefaultWorkspaceRow);
+      setPicked(anchor?.root ?? 'default');
       refreshRows();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

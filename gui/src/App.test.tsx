@@ -20,6 +20,7 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import type { SessionEvent } from '../../src/types';
 import { App } from './App';
 import { setLanguage } from './i18n';
+import { SKILL_CREATOR_TOKEN } from './settings/create-in-chat';
 import { emptyBoard, applyBoardEvent } from './projection';
 import { highlightCode } from './highlight';
 import type { SnapshotTranscriptEntry } from './chat-reducer';
@@ -2027,11 +2028,11 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
     expect(await screen.findByLabelText('settings pane Skills')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Create in chat' }));
-    // 退层:设置覆盖层撤除 → 欢迎页;输入框预填技能示例提示词(en 钉语言断言全局语义)
+    // 退层:设置覆盖层撤除 → 欢迎页;输入框预填 skill-creator 实体芯片 token
     await waitFor(() => expect(document.querySelector('.sx-settings-overlay')).toBeNull());
     expect(screen.getByLabelText('welcome')).toBeDefined();
     const ta = screen.getByLabelText('welcome goal') as HTMLTextAreaElement;
-    expect(ta.value).toContain('global skills directory');
+    expect(ta.value).toBe(SKILL_CREATOR_TOKEN);
     unmount();
   });
 

@@ -158,6 +158,29 @@ describe('欢迎页选择持久与下发(模式/模型/强度/项目)', () => {
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'other' }));
     await waitFor(() => expect(localStorage.getItem('sx-welcome:project')).toBe('/w/other'));
   });
+
+  it('显式新对话(presetSeq 递增)回默认工作区:已挂载与首挂两面均清退上次项目', async () => {
+    const defaultRoot = '/tmp/sunshinex-default';
+    const workspaces = vi.fn(async () => [
+      { slug: 'default', root: defaultRoot, isDefault: true, sessionCount: 0 },
+      { slug: 'repo', root: '/w/repo', sessionCount: 0 },
+    ]);
+    localStorage.setItem('sx-welcome:project', '/w/repo');
+    const conn = mkConn();
+    conn.workspaces = workspaces;
+    const { rerender, unmount } = render(<WelcomeComposer conn={conn} presetSeq={0} onOpened={vi.fn()} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Choose workspace project' }).textContent).toContain('repo'));
+    rerender(<WelcomeComposer conn={conn} presetSeq={1} onOpened={vi.fn()} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Choose workspace project' }).textContent).toContain('Default workspace'));
+    await waitFor(() => expect(localStorage.getItem('sx-welcome:project')).toBe(defaultRoot));
+    unmount();
+
+    // 从会话页回欢迎页=欢迎页重挂(presetSeq 已在递增态):同样落默认锚,不读回上次项目
+    localStorage.setItem('sx-welcome:project', '/w/repo');
+    render(<WelcomeComposer conn={conn} presetSeq={2} onOpened={vi.fn()} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Choose workspace project' }).textContent).toContain('Default workspace'));
+    await waitFor(() => expect(localStorage.getItem('sx-welcome:project')).toBe(defaultRoot));
+  });
 });
 
 describe('欢迎页远程工作区降级隐藏(Task 14)', () => {

@@ -187,6 +187,9 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
 | GUI 图标 ≥14px（GUI-STYLE 铁律 7） | `gui/src/icon-min.test.ts` | |
 | 设置页 UI 字体跟随通用字体预设（`--font-ui`，代码样张/Monaco 保留等宽） | `gui/src/settings/__tests__/settings-font.test.ts` | 2026-12-22 用户裁定全量检查每个设置页/设置项 |
+| 设置页样式细节：技能预览代码块统一应用代码底（不随代码主题头白体灰）、技能分组头随流滚动不吸顶、权限页说明行 tertiary+1.5 行高 | `gui/src/settings/__tests__/settings-page-layout.test.ts` | 2026-12-24 用户报障三项 |
+| 滚动条轨道在圆角容器内收：纵向上下 10px、横向左右 10px（md 表格等 22px 圆弧容器 thumb 不顶进圆角区） | `gui/src/scrollbar-inset.test.ts` | 2026-12-24 用户裁定横向同纵向口径 |
+| 显式「新对话」入口回默认工作区（清写 `sx-welcome:project` 持久档；挂载恢复/切会话返回仍保留上次项目） | `gui/src/welcome/use-welcome-workspaces.test.tsx` + `gui/src/welcome/welcome-switch-send.test.tsx` | 2026-12-24 用户报障「最近会话的新对话，右侧项目选择不切默认工作区」 |
 | 侧栏截断会话标题 hover 1s 后按固定速度做环形跑马灯（标题整宽+2em 收尾间距走完一圈回到原位，停 1s 再一圈），移开归位 | `gui/src/sidebar/session-title-marquee.test.tsx` | data-cut/--cut-overflow 由 `ProjectMenu.markSideCut` 实测打点；环形副本走 CSS `::after` 伪元素 |
 | 侧栏会话行双击打开编辑弹窗（普通/通道会话→改名弹窗；Sunx→编辑 Sunx）；双击判定窗内单击不打开会话 | `gui/src/sidebar/project-menu.test.tsx` | 会话改名弹窗 `session-rename-dialog.tsx`；Sunx 复用 `NewSunxDialog` 编辑态；改名事件同步顶栏 |
 | 项目组折叠态存在运行中会话→项目名后显 accent 蓝点（展开态不显） | `gui/src/sidebar/project-menu-projects.test.tsx` + `src/serve/daemon.workspace.test.ts` | `/workspaces` 行 `running` 域级标记 + 客户端 active/runningIds 兜底 |
