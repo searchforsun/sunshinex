@@ -1159,12 +1159,13 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   background: var(--surface-elevated); border-radius: var(--radius-lg);
   box-shadow: var(--elev-prominent); backdrop-filter: blur(16px); padding: 4px;
   display: flex; flex-direction: column;
+  font-family: var(--font-ui);
 }
 /* 2026-11-03 用户裁定:滚动收敛到内容层,脚行钉底恒显 */
 .sx-plus-scroll { overflow-y: auto; min-height: 0; }
 .sx-plus-panel .sx-plus-foot { flex: none; }
 /* 高度不足(上方空间 < 满高):整体下移覆盖输入框,不再向上裁切(2026-11-10 用户裁定) */
-.sx-plus-panel.cover { bottom: 40px; }.sx-plus-sec { padding: 6px 10px 2px; font-size: calc(14px * var(--fz)); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--fg-tertiary); }.sx-plus-row { display: flex; align-items: center; gap: 8px; /* 2026-10-26 baseline→center:图标与文字垂直居中对齐(用户截图「选择图片」图标显高) */ width: 100%; text-align: left; padding: 5px 10px; border-radius: var(--radius-sm); color: var(--fg); }.sx-plus-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.sx-plus-name { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); flex: none; }.sx-plus-desc { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.sx-plus-empty { padding: 4px 10px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
+.sx-plus-panel.cover { bottom: 40px; }.sx-plus-sec { padding: 6px 10px 2px; font-size: calc(14px * var(--fz)); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--fg-tertiary); }.sx-plus-row { display: flex; align-items: center; gap: 8px; /* 2026-10-26 baseline→center:图标与文字垂直居中对齐(用户截图「选择图片」图标显高) */ width: 100%; text-align: left; padding: 5px 10px; border-radius: var(--radius-sm); color: var(--fg); }.sx-plus-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }.sx-plus-name { font-family: inherit; font-size: calc(14px * var(--fz)); flex: none; }.sx-plus-desc { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.sx-plus-empty { padding: 4px 10px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
 
 /* ===== G9-B5 打磨收尾(spec §5):弹层浮面制/动效统一/reduced-motion ===== */.sx-menu-pop {
   border: none;
@@ -1265,7 +1266,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* + 面板末行快捷键提示(2026-11-03 用户裁定):@ 添加文件/选命令技能 与 Ctrl+V 粘贴图片,分割线脚行 */
 .sx-plus-foot { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 2px 12px; padding: 6px 8px 4px; border-top: 1px solid var(--border-subtle); color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); } /* 2026-11-03 用户裁定:三条贴左成簇,不两端散开;2026-11-05 加 $/# 两 chips 后窄面板溢出截断——flex-wrap 换行,行距 2px 列距 12px */
 .sx-plus-foot .sx-plus-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.sx-plus-foot kbd { font: calc(14px * var(--fz)) var(--font-mono); background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: var(--radius-xs); padding: 1px 4px; color: var(--fg-secondary); }
+.sx-plus-foot kbd { font: calc(14px * var(--fz)) var(--font-ui); background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: var(--radius-xs); padding: 1px 4px; color: var(--fg-secondary); }
 
 /* TeamsPane 章程详情/编辑同高(2026-11-05 用户裁定:320px 固定高+纵向滚动,展示与编辑一致) */
 .sx-team-body summary { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); cursor: pointer; }
@@ -1313,6 +1314,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   background: var(--surface-elevated); border: 1px solid var(--border);
   border-radius: var(--radius-lg); box-shadow: var(--elev-prominent);
   padding: 4px; display: flex; flex-direction: column; gap: 1px;
+  font-family: var(--font-ui);
 }.file-palette-row {
   display: flex; align-items: center; gap: 8px;
   padding: 5px 8px; border-radius: var(--radius-sm);
@@ -1328,6 +1330,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   background: var(--surface-elevated); border: 1px solid var(--border);
   border-radius: var(--radius-lg); box-shadow: var(--elev-prominent);
   padding: 4px; display: flex; flex-direction: column; gap: 1px;
+  font-family: var(--font-ui);
 }
 /* 空态引导行(2026-11-05 用户实测:零目录时静默隐藏=弹了等于没弹——池空指路设置面,非交互行) */
 .ref-palette-empty { padding: 8px 10px; font-size: calc(14px * var(--fz)); line-height: 1.5; color: var(--fg-tertiary); }
@@ -1410,10 +1413,11 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   max-height: 280px; overflow-y: auto;
   background: var(--surface-elevated); border-radius: var(--radius-lg); /* G14.103 */
   box-shadow: var(--elev-prominent); padding: 4px;
+  font-family: var(--font-ui);
 }.cmd-item {
   display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left;
   padding: 4px 10px; border-radius: var(--radius-sm); color: var(--fg);
-}.cmd-item.active { background: color-mix(in srgb, var(--fg) 8%, transparent); }.cmd-item.disabled { color: var(--fg-tertiary); cursor: default; }.cmd-item.disabled .cmd-name { text-decoration: line-through; }.cmd-name { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); flex: none; }.cmd-desc { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}.cmd-item.active { background: color-mix(in srgb, var(--fg) 8%, transparent); }.cmd-item.disabled { color: var(--fg-tertiary); cursor: default; }.cmd-item.disabled .cmd-name { text-decoration: line-through; }.cmd-name { font-family: inherit; font-size: calc(14px * var(--fz)); flex: none; }.cmd-desc { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* (G12:composer 的 position:relative 收进 .sx-composer 单源) */
 
 /* ===== G10-C5 设置页 Codex 同构(居中窄列/行式=标题+描述+右控件/分组 nav) ===== */.sx-settings-body { max-width: var(--chat-max, 720px); margin: 0 auto; width: 100%; } /* 2026-11-17 用户裁定「设置内容宽度像正文输入框一样动态调最大宽」:复用 .sx-main 的 --chat-max 阶梯限宽(同源同变量,随窗口/拖宽即时跟) */.sx-settings-group { padding: 10px 12px 2px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-settings-group-items { list-style: none; margin: 0; padding: 0; }.sx-setting-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 10px 0; }.sx-setting-row + .sx-setting-row { border-top: 1px solid var(--border-subtle); }.sx-setting-main { min-width: 0; }.sx-setting-title { display: flex; align-items: center; gap: 6px; }.sx-setting-desc { margin: 2px 0 0; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-setting-input { width: 240px; flex: none; }select.sx-setting-select { width: 240px; }
@@ -1869,14 +1873,19 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 }.run-changes-row:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); } /* 2026-11-13 用户实测「hover 不显」:行 hover 原 5% 叠卡底 4% 仅差 1% 肉眼不可辨,提到菜单 hover 同族 9% */
 .run-changes-row.clickable { cursor: pointer; }
 .run-changes-name {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   border: none; background: transparent; color: var(--fg);
   font-size: calc(14px * var(--fz)); cursor: pointer; padding: 0; white-space: nowrap;
 }
 /* 文件名非链接(2026-11-11 用户裁定「去掉蓝色高亮下划线」),整行点击开页签 */.run-changes-name:hover { color: var(--fg); }
-.run-changes-row .run-changes-stat { margin-left: -2px; } /* ± 跟随文件名(2026-11-11 用户裁定「+1 -0 跟随到文件后面」) */
-.run-changes-dir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }.run-changes-undo-row {
+.run-changes-row .run-changes-stat { flex: none; }
+/* 行内顺序=文件名→目录→±(2026-12-24 用户裁定 ± 放到目录后);空间不足时目录先缩空,
+   目录耗尽后才缩文件名(flex-shrink 权重差),± 恒定显示 */
+.run-changes-dir { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
+.run-changes-dir:empty { display: none; }
+.run-changes-undo-row {
   border: none; background: transparent; color: var(--fg-tertiary);
-  font-size: calc(14px * var(--fz)); cursor: pointer; padding: 2px 6px; border-radius: var(--radius-sm); flex: none;
+  font-size: calc(14px * var(--fz)); cursor: pointer; padding: 2px 6px; border-radius: var(--radius-sm); flex: none; margin-left: auto;
   opacity: 0;
   transition: opacity 0.12s ease;
 }.run-changes-row:hover .run-changes-undo-row { opacity: 1; }.run-changes-undo-row:hover { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
@@ -4389,7 +4398,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
   padding: 5px 10px; border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--surface); color: var(--fg);
-  font-size: calc(14px * var(--fz)); outline: none;
+  font: calc(14px * var(--fz)) var(--font-ui); outline: none;
 } /* 焦点态不加 accent 描边(2026-12-09 用户裁定「不要蓝色边框线,不符合项目风格」) */
 
 /* 2026-11-07 用户裁定「原生三角原始,换现代交互」:设置卡折叠条(详情/章程/探针等 details

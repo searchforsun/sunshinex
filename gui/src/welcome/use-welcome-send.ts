@@ -33,6 +33,8 @@ interface WelcomeSendDeps {
   readonly entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
   readonly filePalFiles: string[];
   readonly onOpened: (sessionId: string, root: string, goal: string, images?: string[]) => void;
+  /** 草稿清档单点(useWelcomeDraft 持有定时器/内存态——发送成功清档并取消在途落盘) */
+  readonly clearDraft?: () => void;
 }
 
 /**
@@ -61,7 +63,7 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
   isoNewName: string;
   setIsoNewName: Dispatch<SetStateAction<string>>;
 } {
-  const { conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot, isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef, filePalFiles, onOpened } = deps;
+  const { conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot, isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef, filePalFiles, onOpened, clearDraft } = deps;
   const [busy, setBusy] = useState(false);
   /** 同步在途锁：React state 要等下一次渲染才反映，连点/同拍双触发须靠 ref 先挡住（建会话幂等） */
   const busyRef = useRef(false);
@@ -161,11 +163,14 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
         if (mode === 'plan') applySelections.push(conn.setSessionMode(sessionId, 'plan').catch(() => undefined));
         const finishOpen = (): void => {
           setImages([]); // 图片随首条消息接力发出（pendingGoal 携图）,草稿即清
-          try {
-            localStorage.removeItem('sx-draft:welcome');
-            localStorage.removeItem('sx-draft:welcome:refs');
-          } catch {
-            // 隐私模式写失败静默
+          if (clearDraft !== undefined) clearDraft(); // 清档+取消在途定时落盘(防发送后旧草稿复活)
+          else {
+            try {
+              localStorage.removeItem('sx-draft:welcome');
+              localStorage.removeItem('sx-draft:welcome:refs');
+            } catch {
+              // 隐私模式写失败静默
+            }
           }
           onOpened(sessionId, worktree !== undefined ? worktree.path : target, g, imgs);
         };

@@ -228,10 +228,10 @@ export function RunChangesBar({
               >
                 <FileIcon path={c.path} />
                 <span className="run-changes-name">{base}</span>
+                <span className="run-changes-dir">{dir}</span>
                 <span className="run-changes-stat">
                   <ChangeStat {...changeCounts(c)} />
                 </span>
-                <span className="run-changes-dir">{dir}</span>
                 <button
                   type="button"
                   className={`run-changes-undo-row${isArmed ? ' arm' : ''}`}

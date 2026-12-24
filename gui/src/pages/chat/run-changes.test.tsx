@@ -38,4 +38,11 @@ describe('RunChangesBar 冻结面', () => {
     expect(container.querySelector('.run-changes-head .run-changes-stat')!.textContent).toBe('+3-0');
     unmount();
   });
+
+  it('文件行顺序=文件名 → 目录 → ±(± 显示在目录后)', () => {
+    const { container } = renderBar([f('src/main/java/controller/TestController.java', 0, 23)]);
+    const row = container.querySelector('.run-changes-row')!;
+    const order = Array.from(row.querySelectorAll('.run-changes-name, .run-changes-dir, .run-changes-stat')).map((el) => el.className);
+    expect(order).toEqual(['run-changes-name', 'run-changes-dir', 'run-changes-stat']);
+  });
 });

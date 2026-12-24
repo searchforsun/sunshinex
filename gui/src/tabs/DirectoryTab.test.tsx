@@ -108,6 +108,31 @@ describe('DirectoryTab(左菜单 dirview 承载的目录树;原 G8b 目录标签
     expect(dt2.setData).toHaveBeenCalledWith('text/sunshinex-file', '/w/root-a/dirA/');
   });
 
+  it('git 忽略目录整棵子树灰显:ignored 折叠映射下子目录/文件继承 sx-tree-ignored', async () => {
+    const { conn, openTabCalls } = stubConn();
+    conn.treeByPath = {
+      '': { entries: [{ name: '.agents', kind: 'dir' }, { name: 'src', kind: 'dir' }] },
+      '.agents': { entries: [{ name: 'skills', kind: 'dir' }] },
+      '.agents/skills': { entries: [{ name: 'foo.md', kind: 'file' }] },
+      src: { entries: [{ name: 'main.ts', kind: 'file' }] },
+    };
+    (conn as unknown as { gitStatus: () => Promise<{ branch: string; map: Record<string, string> }> }).gitStatus = vi.fn(async () => ({
+      branch: 'main',
+      map: { '.agents': 'ignored' },
+    }));
+    mountTab(conn, 's1', openTabCalls);
+    await waitFor(() => expect(screen.getByRole('button', { name: '.agents' }).className).toContain('sx-tree-ignored'));
+    click('.agents');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'skills' })).toBeDefined());
+    expect(screen.getByRole('button', { name: 'skills' }).className).toContain('sx-tree-ignored');
+    click('skills');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'foo.md' })).toBeDefined());
+    expect(screen.getByRole('button', { name: 'foo.md' }).className).toContain('sx-tree-ignored');
+    click('src');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'main.ts' })).toBeDefined());
+    expect(screen.getByRole('button', { name: 'main.ts' }).className).not.toContain('sx-tree-ignored');
+  });
+
   it('truncated 标记:桩返 truncated:true → 行尾「…已截断」;子层拉失败 → 行内错误消息', async () => {
     const { conn, openTabCalls } = stubConn();
     conn.treeByPath = { '': { entries: [{ name: 'dirA', kind: 'dir' }], truncated: true } };

@@ -5,7 +5,7 @@
  * pages/tabs/composer/welcome 四域共用件。词法层=mention-lexer,呈现宿主组装面=各域 composer;
  * 用户气泡包装（renderUserMd）与群聊成员令牌留 mention.tsx 域内。
  */
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { zoomScale } from './ui-zoom';
@@ -614,7 +614,9 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
 const PANEL_W = 300;
 const PANEL_H = 300;
 
-export function RefTokenChip({ inner, isTerm, content, composer }: { inner: string; isTerm: boolean; content: string; composer?: boolean }): JSX.Element {
+/** memo:高亮层每键重建 token 树,chip props(inner/isTerm/content/composer)在打字帧恒定——
+ *  不 memo 则每枚芯片每键重跑 hooks/portal 树 */
+export const RefTokenChip = memo(function RefTokenChip({ inner, isTerm, content, composer }: { inner: string; isTerm: boolean; content: string; composer?: boolean }): JSX.Element {
   const [tip, setTip] = useState<{ x: number; y: number; h: number; w: number; below: boolean } | null>(null);
   /** 片段复制回显（「文本/终端/网页片段最右侧增加复制按钮,使用项目已有的」）:
    *  复用项目既有 TipButton+useCopyFeedback 单点（图标 Copy→Check,提示「复制/已复制」） */
@@ -721,7 +723,7 @@ export function RefTokenChip({ inner, isTerm, content, composer }: { inner: stri
       {panel}
     </>
   );
-}
+});
 
 /** ref 全文注册表(会话级,insert-ref 落账同步写):气泡/队列等无账本 prop 的渲染面 hover 取数源。
  *  重载自愈:Chromium reload 以表单恢复把 composer 里的 ⟦token⟧ 文本带回来,而注册表是模块内存

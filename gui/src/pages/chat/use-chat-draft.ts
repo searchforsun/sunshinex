@@ -97,8 +97,13 @@ export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initia
     if (!dirtyRef.current) oldestDirtyAtRef.current = now;
     dirtyRef.current = true;
     if (flushTimerRef.current !== null) clearTimeout(flushTimerRef.current);
-    if (now - lastFlushAtRef.current > DRAFT_COOLDOWN_MS || now - oldestDirtyAtRef.current > DRAFT_MAXAGE_MS) flush();
-    else flushTimerRef.current = setTimeout(flush, DRAFT_SETTLE_MS);
+    // 按键帧零同步 I/O:旧「冷却直写 / 连打满 2s 直写」仍在 setInput 的 effect 内同步跑
+    // setItem(+ 带芯片时全量 JSON.stringify)——首键/周期帧必卡。统一交 setTimeout 排到
+    // 事件处理之外(冷却到期用 0ms 保持「停手即落档」语义;连打按 settle/maxage 夹逼)
+    const cooldownExpired = now - lastFlushAtRef.current > DRAFT_COOLDOWN_MS;
+    const maxageLeft = DRAFT_MAXAGE_MS - (now - oldestDirtyAtRef.current);
+    const delay = cooldownExpired ? 0 : Math.max(0, Math.min(DRAFT_SETTLE_MS, maxageLeft));
+    flushTimerRef.current = setTimeout(flush, delay);
   }, [input, archiveKey, refContentsRef]);
   // 卸载冲刷:换会话/关座前把未落盘草稿写掉(同键紧邻重挂的读档面由 draftMem 镜像兜——
   // 新实例 initializer 在 render 期先跑,早于本实例 cleanup)

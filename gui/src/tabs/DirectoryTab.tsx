@@ -541,8 +541,9 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     );
   };
 
-  /** 递归渲染一层(G14.2xx 起过滤面由 renderSearch 承担,此函数恒全量渲染) */
-  const renderLevel = (dirPath: string, depth: number): JSX.Element => {
+  /** 递归渲染一层(G14.2xx 起过滤面由 renderSearch 承担,此函数恒全量渲染);
+   *  inheritedIgnored=祖先目录已被 git 忽略 → 整棵子树继承灰显(ignored 折叠映射不带子项) */
+  const renderLevel = (dirPath: string, depth: number, inheritedIgnored = false): JSX.Element => {
     const st = nodes.get(dirPath);
     if (st === undefined) return <></>;
     if (st.status === 'loading') {
@@ -569,7 +570,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
           // ignored → 整行暗淡;文件 → 尾缀状态徽标(M/U/D/R)
           const relNorm = p.split('\\').join('/');
           const gst = gitMap[relNorm] ?? (e.kind === 'dir' ? gitMap[relNorm + '/'] : undefined);
-          const dimmed = gst === 'ignored';
+          const dimmed = inheritedIgnored || gst === 'ignored';
           const badge = gst === 'modified' ? 'M' : gst === 'untracked' ? 'U' : gst === 'deleted' ? 'D' : gst === 'renamed' ? 'R' : null;
           // G14.143 目录级聚合状态:自身 untracked(整目录新)优先,否则取祖先聚合(modified 压 untracked)
           const dirGitSt = e.kind === 'dir' ? (gst === 'untracked' ? 'untracked' : dirGit[relNorm]) : undefined;
@@ -624,7 +625,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
                   {badge !== null && <span className={`sx-tree-badge st-${gst}`}>{badge}</span>}
                 </button>
               )}
-              {e.kind === 'dir' && expanded.has(p) ? renderLevel(p, depth + 1) : null}
+              {e.kind === 'dir' && expanded.has(p) ? renderLevel(p, depth + 1, dimmed) : null}
             </Fragment>
           );
         })}

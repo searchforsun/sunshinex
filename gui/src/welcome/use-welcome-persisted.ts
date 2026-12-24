@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { entityRefRegister } from '../components/entity-ref';
 import type { EntityRef } from '../components/entity-ref';
@@ -161,15 +161,23 @@ export function useOptsBarCut(deps: [string, unknown, string, string]): React.Re
 }
 
 
+/** 欢迎页草稿落盘节奏(与 use-chat-draft 同契约):停手 400ms 批量写,连续输入满 2s 强制落一次;
+ *  按键帧零同步 I/O——旧实现每键 setItem×2(+ 带芯片时实体账本)+ 每渲染读盘/JSON 解析两个账本,
+ *  与已根治的会话草稿同一类问题 */
+const WELCOME_DRAFT_SETTLE_MS = 400;
+const WELCOME_DRAFT_MAXAGE_MS = 2000;
+
 /** 欢迎页草稿与引用账本持久化域（WelcomeComposer 外提，D73 批八）：goal 草稿档
  *  （sx-draft:welcome，重启恢复）+ 外部预填（定时任务「在会话中创建」，seq 递增写）
  *  + @文件记账/实体引用两账本回灌（sx-draft:welcome:refs/entities，芯片/短写展开依赖）
- *  + goal 变更即落档。发送清档在 use-welcome-send；面板/守卫经返回的 refs 记账。 */
+ *  + 停顿批量落档。发送清档走返回的 clearDraft（use-welcome-send 消费）；面板/守卫经返回的
+ *  refs 记账。 */
 export function useWelcomeDraft(presetGoal: { seq: number; text: string } | undefined): {
   goal: string;
   setGoal: Dispatch<SetStateAction<string>>;
   pickRelRef: MutableRefObject<Map<string, string>>;
   entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
+  clearDraft: () => void;
 } {
   const [goal, setGoal] = useState<string>(() => {
     try {
@@ -190,35 +198,92 @@ export function useWelcomeDraft(presetGoal: { seq: number; text: string } | unde
   /** G14.126 @文件名 记账:选中面板行时 basename → 相对路径(发送期展开解析) */
   const pickRelRef = useRef(new Map<string, string>());
   const entityRefsRef = useRef(new Map<string, EntityRef>());
-  // @引用与实体引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)
-  try {
-    const rawPicks = localStorage.getItem('sx-draft:welcome:refs');
-    if (rawPicks !== null) {
-      for (const [k, v] of JSON.parse(rawPicks) as Array<[string, string]>) pickRelRef.current.set(k, v);
-    }
-    const rawEnts = localStorage.getItem('sx-draft:welcome:entities');
-    if (rawEnts !== null) {
-      for (const [k, v] of JSON.parse(rawEnts) as Array<[string, EntityRef]>) {
-        entityRefsRef.current.set(k, v);
-        entityRefRegister(k, v);
-      }
-    }
-  } catch {
-    // 档损坏即弃
-  }
-
-  // 草稿持久化(「重启后所有输入框内容不丢失」):goal 变更即落;
-  // @引用账本随渲染全量序列化(set 分散在事件/面板各处,量小代价可忽略)
-  useEffect(() => {
+  // @引用与实体引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)——挂载一次(渲染期同步读盘
+  // 逐渲染执行=每键付一次 localStorage 往返+JSON 解析,与 use-chat-draft 同款病)
+  const hydratedRef = useRef(false);
+  if (!hydratedRef.current) {
+    hydratedRef.current = true;
     try {
-      localStorage.setItem('sx-draft:welcome', goal);
+      const rawPicks = localStorage.getItem('sx-draft:welcome:refs');
+      if (rawPicks !== null) {
+        for (const [k, v] of JSON.parse(rawPicks) as Array<[string, string]>) pickRelRef.current.set(k, v);
+      }
+      const rawEnts = localStorage.getItem('sx-draft:welcome:entities');
+      if (rawEnts !== null) {
+        for (const [k, v] of JSON.parse(rawEnts) as Array<[string, EntityRef]>) {
+          entityRefsRef.current.set(k, v);
+          entityRefRegister(k, v);
+        }
+      }
+    } catch {
+      // 档损坏即弃
+    }
+  }
+  const goalRef = useRef(goal);
+  goalRef.current = goal;
+  const dirtyRef = useRef(false);
+  const oldestDirtyAtRef = useRef(0);
+  const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flush = useCallback((): void => {
+    if (flushTimerRef.current !== null) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+    if (!dirtyRef.current) return;
+    dirtyRef.current = false;
+    oldestDirtyAtRef.current = 0;
+    const text = goalRef.current;
+    try {
+      localStorage.setItem('sx-draft:welcome', text);
       localStorage.setItem('sx-draft:welcome:refs', JSON.stringify([...pickRelRef.current]));
-      if (goal.includes('⟦')) {
+      if (text.includes('⟦')) {
         localStorage.setItem('sx-draft:welcome:entities', JSON.stringify([...entityRefsRef.current]));
       }
     } catch {
       // 隐私模式写失败静默
     }
-  }, [goal]);
-  return { goal, setGoal, pickRelRef, entityRefsRef };
+  }, []);
+  const clearDraft = useCallback((): void => {
+    if (flushTimerRef.current !== null) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+    dirtyRef.current = false;
+    oldestDirtyAtRef.current = 0;
+    try {
+      localStorage.removeItem('sx-draft:welcome');
+      localStorage.removeItem('sx-draft:welcome:refs');
+      localStorage.removeItem('sx-draft:welcome:entities');
+    } catch {
+      // 隐私模式写失败静默
+    }
+  }, []);
+  // 草稿持久化(「重启后所有输入框内容不丢失」):停手 400ms 写,连续输入按 2s 硬上限夹逼——
+  // 定时器在事件处理之外落盘,按键帧零同步 I/O
+  useEffect(() => {
+    dirtyRef.current = true;
+    const now = Date.now();
+    if (oldestDirtyAtRef.current === 0) oldestDirtyAtRef.current = now;
+    if (flushTimerRef.current !== null) clearTimeout(flushTimerRef.current);
+    const maxageLeft = WELCOME_DRAFT_MAXAGE_MS - (now - oldestDirtyAtRef.current);
+    const delay = Math.max(0, Math.min(WELCOME_DRAFT_SETTLE_MS, maxageLeft));
+    flushTimerRef.current = setTimeout(() => {
+      flushTimerRef.current = null;
+      flush();
+    }, delay);
+    return () => {
+      if (flushTimerRef.current !== null) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+    };
+  }, [goal, flush]);
+  // 卸载冲刷(路由切走/开会话):未落盘草稿不留失;发送成功路径先 clearDraft,此处 dirty=false 不复活
+  useEffect(
+    () => () => {
+      if (dirtyRef.current) flush();
+    },
+    [flush],
+  );
+  return { goal, setGoal, pickRelRef, entityRefsRef, clearDraft };
 }

@@ -317,12 +317,13 @@ export function ComposerCard({
           onPaste={handlePaste}
           onCompositionStart={(e) => {
             compStartRef.current = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
-            onCompositionRange?.({ start: compStartRef.current, end: compStartRef.current });
+            // 无高亮层(纯文本)时组字范围无人消费:不上抛即不触发宿主额外 state/重渲染
+            if (highlight !== undefined) onCompositionRange?.({ start: compStartRef.current, end: compStartRef.current });
             onCompositionGuard?.(e);
           }}
           onCompositionUpdate={(e) => {
             const start = compStartRef.current;
-            if (start !== null) onCompositionRange?.({ start, end: start + e.data.length });
+            if (start !== null && highlight !== undefined) onCompositionRange?.({ start, end: start + e.data.length });
           }}
           onCompositionEnd={(e) => {
             const pendingEnter = imeEnterPendingRef.current;

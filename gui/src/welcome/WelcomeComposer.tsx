@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { useUiMode } from '../ui-mode';
 import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Mic, Monitor, Square } from 'lucide-react';
@@ -85,7 +85,7 @@ export function WelcomeComposer({
   // 挂载即恢复上次选择(「项目/分支/隔离持久化,切会话不回默认」;失效根由 useWelcomeWorkspaces 回源校验回落默认)
   const [picked, setPicked] = useState<string>(readPersistedProject);
   // 草稿与引用账本持久化域(goal 档/预填/两账本回灌/变更落档)收口 useWelcomeDraft(D73 批八)
-  const { goal, setGoal, pickRelRef, entityRefsRef } = useWelcomeDraft(presetGoal);
+  const { goal, setGoal, pickRelRef, entityRefsRef, clearDraft } = useWelcomeDraft(presetGoal);
 
   /** 占位分档(文案轮):办公模式去技术提示(@ /),只留目标邀请——办公用户不关心语法 */
   const officeMode = useUiMode() === 'office';
@@ -128,6 +128,17 @@ export function WelcomeComposer({
   /** G14.121 @ 文件面板:光标前 @token 触发;数据= picked 工作区索引(mtime 倒序);选中插 @相对路径 */
   const [filePal, setFilePal] = useState<{ query: string; from: number } | null>(null);
   const { files: filePalFiles, refresh: refreshFilePalFiles } = useWelcomeFiles(conn, picked);
+  /** basename → 路径索引:高亮层每个 @token 每键都要解析;旧实现 filePalFiles.find 线性扫全表
+   *  (大工作区万级文件 × 多枚 token = 每键数万次 pathBasename)。建表一次 O(n),之后 O(1)
+   *  (与会话面 useWorkspaceFiles.baseIndexRef 同口径) */
+  const fileBaseIndex = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const f of filePalFiles) {
+      const b = pathBasename(f);
+      if (!m.has(b)) m.set(b, f);
+    }
+    return m;
+  }, [filePalFiles]);
   const [filePalActive, setFilePalActive] = useState(0);
   /** @ 面板实体候选（会话域；欢迎页与会话内 @ 同源——「@ 也要展示会话上下文」）：共享
    *  useSessionPicks 聚合 + 桶排单点；键盘/渲染与文件行共用同一全局游标（实体在前文件在后）。 */
@@ -235,7 +246,7 @@ export function WelcomeComposer({
   } = useWelcomeSend({
     conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot,
     isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef,
-    filePalFiles, onOpened,
+    filePalFiles, onOpened, clearDraft,
   });
   /** 选项条窄宽隐现(「过窄自动隐现工作区/分支名,不换行不超视口」):
    *  名字 span 溢出打 data-cut=右缘 14px 渐隐(同页签隐现口径);条级不打点不裁剪——分支弹层
@@ -411,7 +422,7 @@ export function WelcomeComposer({
           onRemoveImage={(i) => setImages((cur) => cur.filter((_, idx) => idx !== i))}
           onImageOpen={setLightboxSrc}
           onPasteFiles={attachImages}
-          highlight={hasMentionTokens(goal) ? renderMentionSpans(goal, (n) => pickRelRef.current.get(n) ?? filePalFiles.find((f) => pathBasename(f) === n), undefined, undefined, true, null, entityRefsRef.current) : undefined}
+          highlight={hasMentionTokens(goal) ? renderMentionSpans(goal, (n) => pickRelRef.current.get(n) ?? fileBaseIndex.get(n), undefined, undefined, true, null, entityRefsRef.current) : undefined}
           onDropEntity={(ref) => {
             insertEntityChip(ref, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: entityRefsRef.current });
           }}

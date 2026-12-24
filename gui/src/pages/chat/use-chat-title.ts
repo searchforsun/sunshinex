@@ -83,12 +83,14 @@ const adoptTitle = useCallback((v: string): void => {
   setTitle(v);
   onRenamedRef.current?.();
 }, []);
-const commitTitle = (): void => {
+/** 提交改名(依赖稳定:ChatTopbar memo 判等面——草稿打字帧 titleDraft/displayTitle 不变,
+ *  该回调须保引用恒稳,否则顶栏 memo 每键失效) */
+const commitTitle = useCallback((): void => {
   setTitleEditing(false);
   const v = titleDraft.trim();
   if (v === '' || v === displayTitle) return;
   applyTitle(v);
-};
+}, [titleDraft, displayTitle, applyTitle]);
 /** 挂载回读(一次):服务端有名→采用;GET 落定前 titleLoaded 门关着——总结调用不抢跑,
  *  改名标题恒压过模型总结(免 GET/总结竞争互覆)。GET 未知会话 404 静默(Chat 仅挂于 live 会话) */
 useEffect(() => {

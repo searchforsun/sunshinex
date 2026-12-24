@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Icon, addCollection } from '@iconify/react';
 import { getIconForFile } from 'vscode-icons-js';
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
@@ -42,7 +43,9 @@ export function hasFileTypeIcon(path: string): boolean {
   return iconIdOf(path.split(/[\\/]+/).filter(Boolean).pop() ?? path) !== 'vscode-icons:default-file';
 }
 
-export function FileIcon({
+/** memo:高亮层每键重建 renderMentionSpans 树,chip 图标 props(path/folder/open/size)在打字帧
+ *  恒定——不 memo 则每个文件 token 每键重走 Iconify 图标解析/渲染(多 token 草稿按键延迟线性涨) */
+export const FileIcon = memo(function FileIcon({
   path,
   folder,
   open,
@@ -63,4 +66,4 @@ export function FileIcon({
         : 'vscode-icons:default-folder'
       : iconIdOf(path.split(/[\\/]+/).filter(Boolean).pop() ?? path);
   return <Icon icon={icon} width={size} height={size} aria-hidden="true" style={{ flex: 'none' }} />;
-}
+});
