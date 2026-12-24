@@ -70,7 +70,10 @@ const click = (name: string): void => {
   fireEvent.click(screen.getByRole('button', { name }));
 };
 
-beforeEach(cleanup);
+beforeEach(() => {
+  cleanup();
+  localStorage.clear(); // 目录展开态按项目持久化:用例间隔离
+});
 
 describe('DirectoryTab(左菜单 dirview 承载的目录树;原 G8b 目录标签簇)', () => {
   it('mount 拉 root → 展开 dirA 惰拉单层 → 点文件行走 openTab(file);收起保留缓存零重拉', async () => {
@@ -131,6 +134,50 @@ describe('DirectoryTab(左菜单 dirview 承载的目录树;原 G8b 目录标签
     click('src');
     await waitFor(() => expect(screen.getByRole('button', { name: 'main.ts' })).toBeDefined());
     expect(screen.getByRole('button', { name: 'main.ts' }).className).not.toContain('sx-tree-ignored');
+  });
+
+  it('项目名头行与搜索头固定在滚动区外,滑动目录树不隐藏项目名', async () => {
+    const { conn, openTabCalls } = stubConn();
+    conn.treeByPath = { '': { entries: [{ name: 'dirA', kind: 'dir' }] } };
+    const { container } = render(
+      <DirectoryTab conn={conn} sessionId="s1" root="/w/root-a" openTab={(type, params) => openTabCalls.push([type, params])} />,
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'dirA' })).toBeDefined());
+    const tree = container.querySelector('.sx-tree')!;
+    expect(Array.from(tree.children).slice(0, 2).map((el) => el.className)).toEqual(['sx-tree-head', 'sx-tree-searchhead']);
+    const scroll = Array.from(tree.children).find((el) => el.classList.contains('sx-tree-scroll'))!;
+    expect(scroll).toBeDefined();
+    expect(scroll.querySelector('.sx-tree-head')).toBeNull();
+    expect(scroll.querySelector('.sx-tree-searchhead')).toBeNull();
+    expect(scroll.querySelector('.sx-tree-row')).not.toBeNull();
+  });
+
+  it('目录展开态按项目持久化:返回重开自动恢复展开并加载已展开层;其他项目不继承', async () => {
+    const { conn, openTabCalls } = stubConn();
+    conn.treeByPath = {
+      '': { entries: [{ name: '.agents', kind: 'dir' }] },
+      '.agents': { entries: [{ name: 'skills', kind: 'dir' }] },
+      '.agents/skills': { entries: [{ name: 'foo.md', kind: 'file' }] },
+    };
+    const open = (sessionId: string, root: string) => (
+      <DirectoryTab conn={conn} sessionId={sessionId} root={root} openTab={(type, params) => openTabCalls.push([type, params])} />
+    );
+    const first = render(open('s1', '/w/root-a'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '.agents' })).toBeDefined());
+    click('.agents');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'skills' })).toBeDefined());
+    click('skills');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'foo.md' })).toBeDefined());
+    first.unmount();
+    const second = render(open('s2', '/w/root-a'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'foo.md' })).toBeDefined());
+    expect(screen.getByRole('button', { name: '.agents' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'skills' }).getAttribute('aria-expanded')).toBe('true');
+    second.unmount();
+    render(open('s3', '/w/root-b'));
+    await waitFor(() => expect(screen.getByRole('button', { name: '.agents' })).toBeDefined());
+    expect(screen.getByRole('button', { name: '.agents' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'foo.md' })).toBeNull();
   });
 
   it('truncated 标记:桩返 truncated:true → 行尾「…已截断」;子层拉失败 → 行内错误消息', async () => {

@@ -9,6 +9,7 @@ import { joinWsPath } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { SearchCatBar, useSearchListNav } from '../search-kit';
 import { useLiveGitChanges } from '../pages/chat/use-live-changes';
+import { readDirViewExpanded, writeDirViewExpanded } from './dirview-expanded-store';
 
 /**
  * G8b 目录标签体(T7):会话 root 的逐层惰拉树——G14.7 对齐 VSCode 资源管理器:
@@ -93,7 +94,11 @@ const chainOf = (rel: string): string[] => {
 
 export function DirectoryTab({ conn, sessionId, root, openTab, locate }: DirectoryTabProps): JSX.Element {
   const [nodes, setNodes] = useState<ReadonlyMap<string, NodeState>>(INITIAL_NODES);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => INITIAL_EXPANDED);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => readDirViewExpanded(root));
+  /** 当前展开态归属的项目 root(根切换首帧写效应不把旧展开集写进新项目档) */
+  const expandedRootRef = useRef(root ?? '');
+  /** 作用域快照:StrictMode 二次执行同作用域不重复重置/重拉 */
+  const mountScopeRef = useRef<{ conn: Connection; root: string | undefined; sessionId: string; dev: 'session' | 'local' } | null>(null);
   /** G14.7 文件过滤(VSCode「搜索文件」同位):非空 = 全层级服务端搜索(命中面替代树面) */
   const [filter, setFilter] = useState('');
   /** 刷新在途(全局刷新按钮都要转圈) */
@@ -304,15 +309,39 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     };
   }, [refetchLayer, gitRefresh]);
 
-  /** mount/会话切换拉 root:整体重置(层缓存+展开集+过滤)再拉新会话 root;设备切换同款重置 */
+  /** 目录树展开态按项目 root 持久化(返回重开续看;刷新/全部折叠清空展开态同步清档) */
   useEffect(() => {
+    if (dev !== 'session' || root === undefined || root === '') return;
+    if (expandedRootRef.current !== root) return;
+    writeDirViewExpanded(root, expanded);
+  }, [dev, root, expanded]);
+
+  /** mount/会话切换拉 root:整体重置(层缓存+展开集+过滤)再拉新会话 root;设备切换同款重置;
+   *  首挂/切项目/切回会话设备恢复该项目持久化的展开目录并拉取对应层 */
+  useEffect(() => {
+    const prev = mountScopeRef.current;
+    const first = prev === null;
+    const connChanged = prev !== null && prev.conn !== conn;
+    const rootChanged = prev !== null && prev.root !== root;
+    const sessionChanged = prev !== null && prev.sessionId !== sessionId;
+    const devChanged = prev !== null && prev.dev !== dev;
+    if (!first && !connChanged && !rootChanged && !sessionChanged && !devChanged) return;
+    mountScopeRef.current = { conn, root, sessionId, dev };
     setNodes(INITIAL_NODES);
-    setExpanded(INITIAL_EXPANDED);
     setFilter('');
     absByRelRef.current = {};
+    expandedRootRef.current = dev === 'session' ? (root ?? '') : '';
     gitRefresh();
     fetchRoot();
-  }, [conn, sessionId, dev, setNode, gitRefresh, fetchRoot]);
+    const restore = dev === 'session' && (first || rootChanged || devChanged || connChanged);
+    if (restore) {
+      const saved = readDirViewExpanded(root);
+      setExpanded(saved);
+      for (const dir of saved) fetchLayer(dir);
+    } else {
+      setExpanded(INITIAL_EXPANDED);
+    }
+  }, [conn, sessionId, dev, root, setNode, gitRefresh, fetchRoot, fetchLayer]);
 
   /** 会话切换回会话设备(此电脑浏览不跨会话续留——每台设备是会话维的临视面) */
   useEffect(() => {
@@ -722,7 +751,9 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
           />
         )}
       </div>
-      {search.status === 'idle' ? renderLevel('', 0) : renderSearch()}
+      <div className="sx-tree-scroll">
+        {search.status === 'idle' ? renderLevel('', 0) : renderSearch()}
+      </div>
     </div>
   );
 }

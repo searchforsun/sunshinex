@@ -191,6 +191,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 滚动条轨道在圆角容器内收：纵向上下 10px、横向左右 10px（md 表格等 22px 圆弧容器 thumb 不顶进圆角区） | `gui/src/scrollbar-inset.test.ts` | 2026-12-24 用户裁定横向同纵向口径 |
 | 显式「新对话」入口回默认工作区（清写 `sx-welcome:project` 持久档；挂载恢复/切会话返回仍保留上次项目） | `gui/src/welcome/use-welcome-workspaces.test.tsx` + `gui/src/welcome/welcome-switch-send.test.tsx` | 2026-12-24 用户报障「最近会话的新对话，右侧项目选择不切默认工作区」 |
 | 目录树 git 忽略目录整棵子树灰显（ignored 折叠映射向子层继承 `sx-tree-ignored`） | `gui/src/tabs/DirectoryTab.test.tsx` | 2026-12-24 用户裁定「git 排除的子目录从上到下都是灰色」 |
+| 目录树滑动时项目名头行/搜索头固定不滚（仅 `.sx-tree-scroll` 内树行滚动）；展开态按项目 root 持久化（返回重开自动恢复展开并拉层，其他项目不继承） | `gui/src/tabs/DirectoryTab.test.tsx` + `gui/src/tabs/directory-tree-layout.test.ts` | 2026-12-24 用户裁定「滑动不隐藏项目名称行；返回记录当前展开目录，再次打开不用逐层打开」 |
 | 轮尾文件改动行顺序=文件名→目录→±；空间不足时目录先省略、后文件名，± 恒显 | `gui/src/pages/chat/run-changes.test.tsx` + `gui/src/pages/chat/run-changes-layout.test.ts` | 2026-12-24 用户裁定「± 显示到目录后，长度不够时先隐藏目录名后文件名」 |
 | 侧栏截断会话标题 hover 1s 后按固定速度做环形跑马灯（标题整宽+2em 收尾间距走完一圈回到原位，停 1s 再一圈），移开归位 | `gui/src/sidebar/session-title-marquee.test.tsx` | data-cut/--cut-overflow 由 `ProjectMenu.markSideCut` 实测打点；环形副本走 CSS `::after` 伪元素 |
 | 侧栏会话行双击打开编辑弹窗（普通/通道会话→改名弹窗；Sunx→编辑 Sunx）；双击判定窗内单击不打开会话 | `gui/src/sidebar/project-menu.test.tsx` | 会话改名弹窗 `session-rename-dialog.tsx`；Sunx 复用 `NewSunxDialog` 编辑态；改名事件同步顶栏 |
