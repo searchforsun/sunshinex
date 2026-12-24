@@ -1,32 +1,88 @@
-/* 主题区下拉 + 预览框（配色/界面字体/代码字体/气泡主题/代码主题） */
+/* 外观区下拉 + 预览框（配色/界面字体/代码字体/气泡主题/代码主题）：所有预览框统一尺寸、边框与圆弧 */
 .sx-theme-preview-row.sx-setting-row { flex-direction: column; align-items: stretch; gap: 8px; }
 .sx-theme-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .sx-theme-head .sx-setting-main { min-width: 0; flex: 1; }
 .sx-theme-head .sx-setting-ctl { flex: none; width: 300px; max-width: 46%; }
-.sx-theme-pv { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; background: var(--surface-under); overflow: hidden; }
-.sx-theme-pv-palette .sx-pal-sil { width: min(280px, 100%); }
-.sx-theme-pv-font { display: flex; flex-direction: column; gap: 4px; color: var(--fg); }
+.sx-theme-pv {
+  box-sizing: border-box;
+  width: 100%;
+  height: 132px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-under);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+/* 配色剪影：统一框内左上对齐，等比缩放 */
+.sx-theme-pv-palette { align-items: flex-start; }
+.sx-theme-pv-palette .sx-pal-sil { height: 104px; width: auto; max-width: 100%; aspect-ratio: 16 / 10; flex: none; }
+
+/* 界面字体预览 */
+.sx-theme-pv-font { color: var(--fg); gap: 4px; }
 .sx-theme-pv-font-body { font-size: calc(14px * var(--fz)); line-height: 1.7; }
-.sx-theme-pv-font-tool { align-self: flex-start; padding: 3px 8px; border-radius: var(--radius-xs); background: var(--surface-soft); color: var(--fg-secondary); font-size: calc(13px * var(--fz)); }
-.sx-theme-pv-codefont { font-size: var(--f-code, 12px); line-height: 1.6; padding: 8px 10px; border-radius: var(--radius-xs); background: var(--sx-code-bg, var(--surface-code)); color: var(--sx-code-fg, var(--fg)); border: 1px solid var(--sx-code-border, var(--border)); }
-.sx-theme-pv-bubble { display: flex; flex-direction: column; gap: 8px; }
-.sx-theme-pv-bubble-user { align-self: flex-end; max-width: 78%; padding: 7px 11px; border-radius: 14px 14px 4px 14px; background: var(--sx-bubble-bg, var(--bubble-user)); color: var(--sx-bubble-fg, var(--fg)); font-size: calc(14px * var(--fz)); }
-.sx-theme-pv-bubble-bot { align-self: flex-start; padding: 6px 10px; border-radius: 12px 12px 12px 4px; background: var(--surface-soft); color: var(--fg-secondary); font-size: calc(13px * var(--fz)); }
-.sx-theme-pv-code { display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; border-radius: var(--radius-xs); background: var(--sx-code-bg, var(--surface-code)); border: 1px solid var(--sx-code-border, var(--border)); color: var(--sx-code-fg, var(--fg)); font-size: var(--f-code, 12px); line-height: 1.6; font-family: var(--font-mono); }
-.sx-theme-pv-code .pv-c { color: var(--syntax-comment); font-style: italic; }
-.sx-theme-pv-code .pv-k { color: var(--syntax-keyword); }
-.sx-theme-pv-code .pv-s { color: var(--syntax-string); }
-.sx-theme-pv-code .pv-n { color: var(--syntax-literal); }
-.sx-theme-pv-code .pv-v { color: var(--syntax-variable); }
+.sx-theme-pv-font-tool {
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-soft);
+  color: var(--fg-secondary);
+  font-size: calc(13px * var(--fz));
+}
+
+/* 代码字体预览：字体仅由字族变化体现，外观与其它预览框同一外框 */
+.sx-theme-pv-codefont {
+  font-size: var(--f-code, 12px);
+  line-height: 1.6;
+  color: var(--fg);
+}
+.sx-theme-pv-codefont .tok-op { color: var(--syntax-keyword); }
+.sx-theme-pv-codefont .tok-num { color: var(--syntax-literal); }
+.sx-theme-pv-codefont .tok-cmd { color: var(--syntax-name); }
+.sx-theme-pv-codefont .tok-str { color: var(--syntax-string); }
+.sx-theme-pv-codefont .tok-cmt { color: var(--syntax-comment); font-style: italic; }
+
+/* 气泡主题预览：对齐真实对话样式（用户右对齐圆角气泡 + 助手正文无气泡） */
+.sx-theme-pv-bubble { gap: 8px; }
+.sx-theme-pv-bubble-user {
+  align-self: flex-end;
+  max-width: 80%;
+  padding: 8px 12px;
+  border-radius: var(--radius-composer);
+  font-size: calc(14px * var(--fz));
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.sx-theme-pv-bubble-bot {
+  align-self: flex-start;
+  max-width: 100%;
+  color: var(--fg);
+  font-size: calc(14px * var(--fz));
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* 代码主题预览：底色/语法色随所选代码主题，外框与其它预览框统一 */
+.sx-theme-pv-code {
+  background: var(--sx-code-bg, var(--surface-code));
+  color: var(--sx-code-fg, var(--fg));
+  font-family: var(--font-mono);
+  font-size: var(--f-code, 12px);
+  line-height: 1.6;
+}
 
 /* 气泡主题令牌消费（覆盖 .entry-user .user-bubble 等既有背景/前景规则） */
 html[data-bubble-theme] .user-bubble,
 html[data-bubble-theme] .entry-user .user-bubble {
-  background: var(--sx-bubble-bg);
-  color: var(--sx-bubble-fg);
+  background: var(--sx-bubble-bg, var(--bubble-user));
+  color: var(--sx-bubble-fg, var(--fg));
 }
 html[data-bubble-theme] .user-bubble :is(a, .file-link) { color: inherit; }
-html[data-bubble-theme] .entry-user .user-bubble {
+html[data-bubble-theme]:not([data-bubble-theme$='-default']) .entry-user .user-bubble {
   --fg: var(--sx-bubble-fg);
   --fg-secondary: var(--sx-bubble-muted);
   --fg-tertiary: var(--sx-bubble-muted);

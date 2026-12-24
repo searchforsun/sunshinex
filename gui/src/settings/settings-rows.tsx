@@ -14,7 +14,7 @@ import { applyCodeFontSize, applyUiFontSize, CODE_FONT_CHOICES, readCodeFontSize
 import { applyUiMode, useUiMode } from '../ui-mode';
 import type { UiMode } from '../ui-mode';
 import { CODE_FONT_PRESETS, applyCodeFont, codeFontPresetOf, readCodeFont } from '../code-font';
-import { bubbleThemesFor, bubbleThemeOf, readBubbleTheme, setBubbleTheme } from '../bubble-theme';
+import { bubbleThemesFor, effectiveBubbleTokens, readBubbleTheme, setBubbleTheme } from '../bubble-theme';
 import { codeThemesFor, codeThemeOf, readCodeTheme, setCodeTheme } from '../code-theme';
 import { applyUsageStats, readUsageStats } from '../usage-stats';
 import { applyArtifactCards, readArtifactCards } from '../artifact-cards';
@@ -130,8 +130,8 @@ function PaletteRow(): JSX.Element {
           <div className="sx-setting-title"><span className="sx-setting-label">{t('Color theme', '配色主题')}</span></div>
           <p className="sx-setting-desc">
             {mode === 'light'
-              ? t('Colors for light mode (follows interface theme)', '亮色模式下的界面配色（跟随界面主题自动切换）')
-              : t('Colors for dark mode (follows interface theme)', '暗色模式下的界面配色（跟随界面主题自动切换）')}
+              ? t('Colors for light mode, following the interface theme automatically', '亮色模式下的界面配色，跟随界面主题自动切换')
+              : t('Colors for dark mode, following the interface theme automatically', '暗色模式下的界面配色，跟随界面主题自动切换')}
           </p>
         </div>
         <div className="sx-setting-ctl">
@@ -153,7 +153,7 @@ function PaletteRow(): JSX.Element {
   );
 }
 
-/** 代码字体行：20 套等宽字体栈（下拉 + 代码样张预览） */
+/** 代码字体行：默认 + 20 套等宽字体栈（下拉 + 代码样张预览） */
 function CodeFontRow(): JSX.Element {
   const [id, setId] = useState<string>(readCodeFont);
   useEffect(() => {
@@ -196,7 +196,7 @@ function BubbleThemeRow(): JSX.Element {
   useEffect(() => watchThemeChange(() => setTick((n) => n + 1)), []);
   const mode = currentTheme();
   const id = readBubbleTheme(mode);
-  const theme = bubbleThemeOf(mode, id);
+  const tokens = effectiveBubbleTokens(mode, id);
   return (
     <div className="sx-setting-row sx-theme-preview-row" data-setting-key="bubbletheme">
       <div className="sx-theme-head">
@@ -219,7 +219,7 @@ function BubbleThemeRow(): JSX.Element {
       <div className="sx-theme-pv sx-theme-pv-bubble">
         <div
           className="sx-theme-pv-bubble-user"
-          style={{ background: theme.tokens.bg, color: theme.tokens.fg }}
+          style={{ background: tokens.bg, color: tokens.fg }}
         >
           {t('Bubble theme preview: how does this reply look?', '气泡主题预览：这条消息看起来怎么样？')}
         </div>
@@ -258,7 +258,7 @@ function CodeThemeRow(): JSX.Element {
       </div>
       <div
         className="sx-theme-pv sx-theme-pv-code"
-        style={{ background: tks.bg, color: tks.fg, borderColor: tks.border }}
+        style={{ background: tks.bg, color: tks.fg }}
       >
         <div><span style={{ color: tks.keyword }}>function</span> <span style={{ color: tks.name }}>demo</span><span style={{ color: tks.fg }}>(</span><span style={{ color: tks.variable }}>value</span><span style={{ color: tks.fg }}>) {'{'}</span></div>
         <div>{'  '}<span style={{ color: tks.keyword }}>return</span> <span style={{ color: tks.string }}>&quot;code theme preview&quot;</span>;</div>

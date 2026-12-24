@@ -1,17 +1,21 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SettingsForm, SETTINGS_PANES } from '../SettingsForm';
 import type { SettingsFormConn } from '../SettingsForm';
 import type { SettingsView } from '../../connection';
 import { applyTheme } from '../../theme';
+import { applyDeveloperMode } from '../../developer-mode';
 
 /**
- * 主题区行为桩测：接口主题为总开关（system/light/dark，无预览）；配色/界面字体/代码字体/
- * 气泡主题/代码主题均为下拉 + 预览；配色/气泡/代码主题按当前亮暗模式显示 20 套且随界面主题换组。
+ * 外观/功能分组桩测：外观区=界面主题总开关 + 配色/字体/代码/气泡/代码主题下拉预览 + 语言/放缩/字号；
+ * 功能区=模式/统计/各类卡片/简洁/终端；配色与代码主题亮暗各 20 套，气泡含反色且置前。
  */
 
 const view: SettingsView = {
-  keys: [{ key: 'language', value: null, source: 'global', envOverride: false }],
+  keys: [
+    { key: 'language', value: null, source: 'global', envOverride: false },
+    { key: 'terminalDock', value: 'on', source: 'global', envOverride: false },
+  ],
   permissions: {
     merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
     project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] },
@@ -33,33 +37,44 @@ const optionNames = (aria: string): string[] => {
   return names;
 };
 
-describe('SettingsForm 主题区', () => {
+describe('SettingsForm 外观与功能分组', () => {
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.removeAttribute('style');
     applyTheme('light');
   });
+  afterEach(() => applyDeveloperMode(false));
 
-  it('分组：主题区含总开关与五个下拉+预览；非主题区独立', async () => {
+  it('分组：外观区含主题五项+预览与语言/放缩/字号；功能区含其余功能开关', async () => {
+    applyDeveloperMode(true);
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Color theme');
     const cards = [...document.querySelectorAll('.sx-settings-card .sx-card-title')].map((n) => n.textContent);
-    expect(cards).toContain('Theme');
-    expect(cards).toContain('Non-theme');
-    const labels = [...document.querySelectorAll('.sx-setting-label')].map((n) => n.textContent);
-    expect(labels.indexOf('Color theme')).toBe(labels.indexOf('Interface theme') + 1);
-    expect(labels.indexOf('UI font')).toBe(labels.indexOf('Color theme') + 1);
-    expect(labels.indexOf('Code font')).toBe(labels.indexOf('UI font') + 1);
-    expect(labels.indexOf('Bubble theme')).toBe(labels.indexOf('Code font') + 1);
-    expect(labels.indexOf('Code theme')).toBe(labels.indexOf('Bubble theme') + 1);
+    expect(cards).toContain('Appearance');
+    expect(cards).toContain('Functionality');
+    expect(cards).not.toContain('Theme');
+    expect(cards).not.toContain('Non-theme');
+    const labelsIn = (title: string): string[] => {
+      const card = [...document.querySelectorAll('.sx-settings-card')].find((c) => c.querySelector('.sx-card-title')?.textContent === title)!;
+      return [...card.querySelectorAll('.sx-setting-label')].map((n) => n.textContent ?? '');
+    };
+    const appearance = labelsIn('Appearance');
+    expect(appearance).toEqual([
+      'Language', 'UI zoom', 'UI font size', 'Code font size',
+      'Interface theme', 'Color theme', 'UI font', 'Code font', 'Bubble theme', 'Code theme',
+    ]);
+    const funcs = labelsIn('Functionality');
+    expect(funcs).toEqual([
+      'Interface mode', 'Usage stats', 'Artifact cards', 'Change cards',
+      'Session info card', 'Concise mode', 'Terminal',
+    ]);
+    expect(funcs).not.toContain('Language');
+    expect(funcs).not.toContain('UI zoom');
     // 接口主题无预览；五个下拉项各带预览框
     expect(document.querySelector('[data-setting-key="theme"] .sx-theme-pv')).toBeNull();
     for (const key of ['palette', 'font', 'codefont', 'bubbletheme', 'codetheme']) {
       expect(document.querySelector(`[data-setting-key="${key}"] .sx-theme-pv`), key).not.toBeNull();
     }
-    // 非主题区独立成卡：语言/放缩/字号等不混入主题区
-    expect(labels.indexOf('Language')).toBeGreaterThan(labels.indexOf('Code theme'));
-    expect(labels.indexOf('UI zoom')).toBeGreaterThan(labels.indexOf('Language'));
   });
 
   it('颜色主题亮暗各 20 套，点击即生效；切界面主题自动换组且偏好保留', async () => {
@@ -91,7 +106,9 @@ describe('SettingsForm 主题区', () => {
   it('气泡主题与代码主题亮暗各 20 套，预览随下拉即时换色', async () => {
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Bubble theme');
-    expect(optionNames('Bubble theme')).toHaveLength(20);
+    const bubbleNames = optionNames('Bubble theme');
+    expect(bubbleNames).toHaveLength(20);
+    expect(bubbleNames.slice(0, 2)).toEqual(['Default', 'Black']);
     expect(optionNames('Code theme')).toHaveLength(20);
 
     fireEvent.click(screen.getByRole('button', { name: 'Bubble theme' }));
@@ -114,16 +131,19 @@ describe('SettingsForm 主题区', () => {
     expect(document.documentElement.dataset.codeTheme).toBe('light-dracula');
   });
 
-  it('代码字体下拉 20 套，选中即改 --font-mono 与预览字族', async () => {
+  it('代码字体下拉含默认选项（21 套），选中即改 --font-mono 与预览字族', async () => {
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Code font');
     const names = optionNames('Code font');
-    expect(names).toHaveLength(20);
-    expect(names[0]).toBe('Geist Mono');
+    expect(names).toHaveLength(21);
+    expect(names.slice(0, 2)).toEqual(['Default', 'Geist Mono']);
     fireEvent.click(screen.getByRole('button', { name: 'Code font' }));
     fireEvent.click(screen.getByRole('option', { name: 'Fira Code' }));
     expect(document.documentElement.style.getPropertyValue('--font-mono')).toContain('Fira Code');
     const pv = document.querySelector('.sx-theme-pv-codefont') as HTMLElement;
     expect(pv.style.fontFamily).toContain('Fira Code');
+    fireEvent.click(screen.getByRole('button', { name: 'Code font' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Default' }));
+    expect(document.documentElement.style.getPropertyValue('--font-mono')).toBe('');
   });
 });

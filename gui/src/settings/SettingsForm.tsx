@@ -64,6 +64,8 @@ export interface SettingsGroupDef {
   readonly fields: readonly SettingsFieldDef[];
   readonly themeRow?: boolean;
   readonly zoomRow?: boolean;
+  /** 功能组特例行序(界面模式/用量统计/产物卡/改动卡/会话信息卡/简洁模式/终端) */
+  readonly functionalRow?: boolean;
   readonly fontRow?: boolean;
   readonly paletteRow?: boolean;
   readonly codeFontRow?: boolean;
@@ -243,11 +245,11 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: { en: 'General', zh: '通用' },
     groups: [
       { title: { en: 'Developer', zh: '开发者' }, developerRow: true, fields: [] },
-      { title: { en: 'Theme', zh: '主题' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, fields: [] },
-      { title: { en: 'Non-theme', zh: '非主题' }, zoomRow: true, fields: [sel('language', [
+      { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, zoomRow: true, fields: [sel('language', [
         { v: 'en', l: 'English' },
         { v: 'zh-CN', l: '简体中文' },
-      ]), sw('terminalDock')] },
+      ])] },
+      { title: { en: 'Functionality', zh: '功能' }, functionalRow: true, fields: [sw('terminalDock')] },
       // 语音输入行迁移:总开关与条目配置整体迁独立「语音输入」页(VoicePane)——通用页不再承载
     ],
   },
@@ -707,7 +709,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       {rows !== null &&
         pane.groups.map((g) => {
           const visible = g.fields.filter((fd) => rows[fd.key] !== undefined && rowMatches(fd, q));
-          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
+          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.functionalRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
           /** 通用键值行渲染单点(字段行与 terminalDock 特例共用):标题+来源徽标+说明+右控件 */
           const renderField = (fd: SettingsFieldDef): JSX.Element => {
             const row = rows[fd.key]!;
@@ -737,15 +739,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
               </div>
               <div className="sx-card-rows">
                 {g.developerRow && q === '' && <DeveloperModeRow />}
-                {g.themeRow && q === '' && <ThemeRow />}
-                {g.paletteRow && q === '' && <PaletteRow />}
-                {g.fontRow && q === '' && <FontRow />}
-                {g.codeFontRow && q === '' && <CodeFontRow />}
-                {g.bubbleThemeRow && q === '' && <BubbleThemeRow />}
-                {g.codeThemeRow && q === '' && <CodeThemeRow />}
-                {/*  语言行置首;「非开发者模式下办公模式/简洁模式/用量统计/终端都是关的,没有用且冲突」:
+                {/*  语言/放缩/字号置顶(外观区);「非开发者模式下办公模式/简洁模式/用量统计/终端都是关的,没有用且冲突」:
                     普通态隐藏 uimode/usagestats/concisemode/terminaldock 四行(取值由模式派生,见各模块) */}
-                {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['uimode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'concisemode', 'terminaldock', 'zoom', 'uifont', 'codefontsize'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : []), ...visible.filter((fd) => fd.key !== 'language' && fd.key !== 'terminalDock')].map((fd) => {
+                {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['zoom', 'uifont', 'codefontsize'] as const) : []), ...(g.functionalRow && q === '' ? (['uimode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'concisemode', 'terminaldock'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : [])].map((fd) => {
                   if (fd === 'zoom') return <ZoomRow key="zoom" />;
                   if (fd === 'uimode') return <UiModeRow key="uimode" />;
                   if (fd === 'usagestats') return <UsageStatsRow key="usagestats" />;
@@ -758,6 +754,13 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                   if (fd === 'codefontsize') return <CodeFontSizeRow key="codefontsize" />;
                   return renderField(fd);
                 })}
+                {g.themeRow && q === '' && <ThemeRow />}
+                {g.paletteRow && q === '' && <PaletteRow />}
+                {g.fontRow && q === '' && <FontRow />}
+                {g.codeFontRow && q === '' && <CodeFontRow />}
+                {g.bubbleThemeRow && q === '' && <BubbleThemeRow />}
+                {g.codeThemeRow && q === '' && <CodeThemeRow />}
+                {visible.filter((fd) => fd.key !== 'language' && fd.key !== 'terminalDock').map(renderField)}
               </div>
             </div>
           );

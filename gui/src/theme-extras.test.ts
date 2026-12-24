@@ -25,8 +25,13 @@ describe('主题预设（气球/代码/字体）', () => {
     expect(codeThemesFor('light')).toHaveLength(20);
     expect(codeThemesFor('dark')).toHaveLength(20);
     expect(new Set(CODE_THEMES.map((t) => t.id)).size).toBe(CODE_THEMES.length);
-    expect(CODE_FONT_PRESETS).toHaveLength(20);
+    expect(CODE_FONT_PRESETS).toHaveLength(21);
     expect(FONT_PRESET_CHOICES).toHaveLength(20);
+    // 反色气泡亮/暗各一枚且置前（亮色=黑底，暗色=浅底）
+    expect(bubbleThemesFor('light')[1]!.id).toBe('light-inverse');
+    expect(bubbleThemesFor('light')[1]!.tokens.bg).toBe('#111111');
+    expect(bubbleThemesFor('dark')[1]!.id).toBe('dark-inverse');
+    expect(bubbleThemesFor('dark')[1]!.tokens.bg).toBe('#f4f4f5');
   });
 
   it('气泡主题按模式分记；切暗色自动用暗色变体并保留亮色选择', () => {
@@ -70,7 +75,7 @@ describe('主题预设（气球/代码/字体）', () => {
     localStorage.setItem('sunshinex.font-preset', 'nope');
     expect(readBubbleTheme('light')).toBe('light-default');
     expect(readCodeTheme('light')).toBe('light-default');
-    expect(readCodeFont()).toBe('geist-mono');
+    expect(readCodeFont()).toBe('default');
     expect(readFontPreset()).toBe('default');
     applyBubbleTheme();
     applyCodeTheme();
@@ -88,5 +93,10 @@ describe('主题预设（气球/代码/字体）', () => {
     expect(document.documentElement.style.getPropertyValue('--font-ui')).toContain('Georgia');
     expect(document.documentElement.style.getPropertyValue('--font-mono')).toContain('Fira Code');
     expect(codeFontPresetOf('fira-code').family).toBe(CODE_FONT_PRESETS.find((p) => p.id === 'fira-code')!.family);
+
+    // 默认代码字=清空内联覆写，回落 app.css 缺省栈
+    applyCodeFont('default');
+    expect(readCodeFont()).toBe('default');
+    expect(document.documentElement.style.getPropertyValue('--font-mono')).toBe('');
   });
 });

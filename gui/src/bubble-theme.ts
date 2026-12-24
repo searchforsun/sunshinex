@@ -3,7 +3,7 @@
  * 选中项按模式分别持久化（bubbleThemeLight/bubbleThemeDark），界面主题切换即自动换用对应变体。
  */
 import { notifyUiPref } from './ui-pref-sync';
-import { mixHex, PALETTE_THEMES, type ThemeMode } from './palette';
+import { currentPalette, mixHex, PALETTE_THEMES, type ThemeMode } from './palette';
 
 export interface BubbleTokens {
   readonly bg: string;
@@ -18,23 +18,41 @@ export interface BubbleTheme {
   readonly tokens: BubbleTokens;
 }
 
-export const BUBBLE_THEMES: readonly BubbleTheme[] = PALETTE_THEMES.flatMap((t) => {
-  const lightBg = t.family === 'default' ? mixHex(t.light.fg, t.light.surface, 0.06) : mixHex(t.light.accent, t.light.surfaceElevated, 0.16);
-  const darkBg = t.family === 'default' ? mixHex(t.dark.fg, t.dark.surface, 0.08) : mixHex(t.dark.accent, t.dark.surfaceSoft, 0.18);
-  return [
-    {
-      id: `light-${t.family}`,
-      mode: 'light' as const,
-      name: t.name,
-      tokens: { bg: lightBg, fg: t.light.fg, muted: mixHex(t.light.fg, lightBg, 0.58) },
-    },
-    {
-      id: `dark-${t.family}`,
-      mode: 'dark' as const,
-      name: t.name,
-      tokens: { bg: darkBg, fg: t.dark.fg, muted: mixHex(t.dark.fg, darkBg, 0.58) },
-    },
-  ];
+function bubbleTokensFrom(fg: string, surface: string, mode: ThemeMode): BubbleTokens {
+  const bg = mixHex(fg, surface, mode === 'light' ? 0.05 : 0.08);
+  return { bg, fg, muted: mixHex(fg, bg, 0.58) };
+}
+
+const INVERSE_TOKENS: Record<ThemeMode, BubbleTokens> = {
+  light: { bg: '#111111', fg: '#fafafa', muted: '#a3a3a3' },
+  dark: { bg: '#f4f4f5', fg: '#18181b', muted: '#52525b' },
+};
+
+const EXCLUDED_FAMILIES = new Set(['default', 'high-contrast']);
+
+export const BUBBLE_THEMES: readonly BubbleTheme[] = (['light', 'dark'] as const).flatMap((mode) => {
+  const base = PALETTE_THEMES[0]!;
+  const defaultTheme: BubbleTheme = {
+    id: `${mode}-default`,
+    mode,
+    name: { en: 'Default', zh: '默认' },
+    tokens: bubbleTokensFrom(base[mode].fg, base[mode].surface, mode),
+  };
+  const inverseTheme: BubbleTheme = {
+    id: `${mode}-inverse`,
+    mode,
+    name: mode === 'light' ? { en: 'Black', zh: '黑色' } : { en: 'White', zh: '白色' },
+    tokens: INVERSE_TOKENS[mode],
+  };
+  const others = PALETTE_THEMES.filter((t) => !EXCLUDED_FAMILIES.has(t.family)).map((t): BubbleTheme => ({
+    id: `${mode}-${t.family}`,
+    mode,
+    name: t.name,
+    tokens: mode === 'light'
+      ? { bg: mixHex(t.light.accent, t.light.surfaceElevated, 0.16), fg: t.light.fg, muted: mixHex(t.light.fg, mixHex(t.light.accent, t.light.surfaceElevated, 0.16), 0.58) }
+      : { bg: mixHex(t.dark.accent, t.dark.surfaceSoft, 0.18), fg: t.dark.fg, muted: mixHex(t.dark.fg, mixHex(t.dark.accent, t.dark.surfaceSoft, 0.18), 0.58) },
+  }));
+  return [defaultTheme, inverseTheme, ...others];
 });
 
 const KEYS: Record<ThemeMode, string> = { light: 'sunshinex.bubble-theme-light', dark: 'sunshinex.bubble-theme-dark' };
@@ -60,14 +78,32 @@ export function readBubbleTheme(mode: ThemeMode): string {
   }
 }
 
+/** 当前生效气泡令牌：default 跟随当前配色（与真实 .user-bubble 的 --bubble-user 同源），其余取主题预设 */
+export function effectiveBubbleTokens(mode: ThemeMode, id: string): BubbleTokens {
+  const theme = bubbleThemeOf(mode, id);
+  if (theme.id === `${mode}-default`) {
+    const p = currentPalette().tokens;
+    return bubbleTokensFrom(p.fg, p.surface, mode);
+  }
+  return theme.tokens;
+}
+
 export function applyBubbleTheme(): void {
   const mode = modeNow();
   const theme = bubbleThemeOf(mode, readBubbleTheme(mode));
   const root = document.documentElement;
   root.dataset.bubbleTheme = theme.id;
-  root.style.setProperty('--sx-bubble-bg', theme.tokens.bg);
-  root.style.setProperty('--sx-bubble-fg', theme.tokens.fg);
-  root.style.setProperty('--sx-bubble-muted', theme.tokens.muted);
+  if (theme.id === `${mode}-default`) {
+    // 默认气泡跟随界面配色（--bubble-user / --fg 实时生效），不落内联覆盖
+    root.style.removeProperty('--sx-bubble-bg');
+    root.style.removeProperty('--sx-bubble-fg');
+    root.style.removeProperty('--sx-bubble-muted');
+    return;
+  }
+  const tokens = theme.tokens;
+  root.style.setProperty('--sx-bubble-bg', tokens.bg);
+  root.style.setProperty('--sx-bubble-fg', tokens.fg);
+  root.style.setProperty('--sx-bubble-muted', tokens.muted);
 }
 
 export function setBubbleTheme(mode: ThemeMode, id: string): void {

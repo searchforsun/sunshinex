@@ -1,5 +1,5 @@
 /**
- * 代码字体预设（与界面字体独立）：20 套等宽字体栈，常用在前；控制 --font-mono，
+ * 代码字体预设（与界面字体独立）：默认 + 20 套等宽字体栈，常用在前；控制 --font-mono，
  * 联动代码块、Monaco、xterm、Mermaid、raw 编辑器与 diff；持久走 localStorage + /app/gui-state。
  */
 import { notifyUiPref } from './ui-pref-sync';
@@ -13,7 +13,11 @@ export interface CodeFontPreset {
 
 const CJK_FALLBACK = `'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', monospace`;
 
+/** 与 app.css :root --font-mono 缺省栈一致（default 预设清空内联覆写回落此值） */
+export const DEFAULT_CODE_FAMILY = `'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, 'Microsoft YaHei', monospace`;
+
 export const CODE_FONT_PRESETS: readonly CodeFontPreset[] = [
+  { id: 'default', en: 'Default', zh: '默认', family: DEFAULT_CODE_FAMILY },
   { id: 'geist-mono', en: 'Geist Mono', zh: 'Geist Mono', family: `'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
   { id: 'jetbrains-mono', en: 'JetBrains Mono', zh: 'JetBrains Mono', family: `'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
   { id: 'cascadia-code', en: 'Cascadia Code', zh: 'Cascadia Code', family: `'Cascadia Code', 'Cascadia Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
@@ -54,7 +58,8 @@ export function readCodeFont(): string {
 export function applyCodeFont(id: string): void {
   const preset = codeFontPresetOf(id);
   notifyUiPref('codeFont', preset.id);
-  document.documentElement.style.setProperty('--font-mono', preset.family);
+  if (preset.id === 'default') document.documentElement.style.removeProperty('--font-mono');
+  else document.documentElement.style.setProperty('--font-mono', preset.family);
   try {
     localStorage.setItem(KEY, preset.id);
   } catch {
