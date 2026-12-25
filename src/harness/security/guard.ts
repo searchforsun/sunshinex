@@ -168,8 +168,10 @@ export class SecurityGuard {
   /** ask 决策累计（askCount 数据源；进程内生命周期） */
   private askDecisions = 0;
 
-  /** 终端化审批注入（TUI/GUI 装配点）；传 undefined 即卸载回阶段一语义 */
+  /** 会话目录放行集（spec 5.1 会话放行集；默认=非本机会话目录）。本机集合单列：远程会话
+   *  host:'local' 的 always 只登记本机目录——本机放行不跨机器复用，也不进会话 landlock 可写根 */
   private readonly sessionDirAllows = new Set<string>();
+  private readonly sessionDirAllowsLocal = new Set<string>();
 
   /** 档位临时覆盖（计划模式规划轮 read-only;enter/exit 配对,try/finally 由调用方保证）：
    *  判定面按覆盖值;轻量字段不重建 runtime,运行中模式切换本就 409/禁用,覆盖期无并发源（spec §4.1） */
@@ -189,20 +191,25 @@ export class SecurityGuard {
     return this.override ?? this.modeName;
   }
 
-  /** 'always' 目录登记（spec 5.1 会话放行集；链侧 realpath 归一后传入） */
-  allowSessionDir(dir: string): void {
-    this.sessionDirAllows.add(dir);
+  /** 会话目录集合分派：host='local' 走本机集合，缺省/其余走默认集合 */
+  private dirSet(host?: string): Set<string> {
+    return host === 'local' ? this.sessionDirAllowsLocal : this.sessionDirAllows;
   }
 
-  /** 会话目录放行判据：real 落在任一已登记目录内（含自身） */
-  sessionDirAllowed(real: string): boolean {
-    for (const dir of this.sessionDirAllows) {
+  /** 'always' 目录登记（spec 5.1 会话放行集；链侧 realpath 归一后传入；host='local' 记本机集合） */
+  allowSessionDir(dir: string, host?: string): void {
+    this.dirSet(host).add(dir);
+  }
+
+  /** 会话目录放行判据：real 落在任一已登记目录内（含自身）；host='local' 只听本机集合 */
+  sessionDirAllowed(real: string, host?: string): boolean {
+    for (const dir of this.dirSet(host)) {
       if (real === dir || isWithin(dir, real)) return true;
     }
     return false;
   }
 
-  /** landlock 可写根消费（spec 5.4：工具面与 exec 面对齐同一目录集） */
+  /** landlock 可写根消费（spec 5.4：工具面与 exec 面对齐同一目录集；仅默认集合，本机集合不进会话围栏） */
   sessionDirList(): string[] {
     return [...this.sessionDirAllows];
   }
@@ -235,6 +242,7 @@ export class SecurityGuard {
   clearSessionAllows(): void {
     this.sessionAllows.clear();
     this.sessionDirAllows.clear();
+    this.sessionDirAllowsLocal.clear();
   }
 
   /** 审批机器身份提取（远程会话本机访问）：工具入参显式 `host:'local'` 时返回 'local'——

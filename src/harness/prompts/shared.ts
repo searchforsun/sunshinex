@@ -93,9 +93,9 @@ export const TEAMS_INSTALL_LINE =
   'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> or a "#team-id" tag.';
 
 /** 写保护硬边界（跨 write/edit 工具通用；技能/团队行尾旧重复句收编于此）：
- *  settings.json 两级保护、.git/** 硬保护、~/.sunshinex 六面白名单——稳定段一行，避免 agent 试错 */
+ *  settings.json 两级保护、.git/** 硬保护、~/.sunshinex 七面白名单（含 tmp/** 创造暂存区）——稳定段一行，避免 agent 试错 */
 export const WRITE_BOUNDARY_LINE =
-  'Write-protected for file tools: settings.json and .git/** (use exec git for git state changes); ~/.sunshinex is writable only under skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, and AGENTS.md.';
+  'Write-protected for file tools: settings.json and .git/** (use exec git for git state changes); ~/.sunshinex is writable only under skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, tmp/**, and AGENTS.md.';
 
 /** 工作目录环境事实行（路线一静态化：恒报装配根——worktree 翻转事实改由链尾 env 行
  *  承载（envWorkdirLine 尾追 supersedes），本行回会话级常量零重写，前缀缓存纪律闭合。

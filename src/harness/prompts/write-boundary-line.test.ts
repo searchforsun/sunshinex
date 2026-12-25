@@ -12,7 +12,7 @@ test('WRITE_BOUNDARY_LINE + AGENTS_INSTALL_LINE 进稳定段且英文单语', ()
     assert.ok(!/[\u4e00-\u9fff]/.test(line), '提示词恒英文单语');
   }
   assert.ok(WRITE_BOUNDARY_LINE.includes('settings.json') && WRITE_BOUNDARY_LINE.includes('.git/**'), 'settings.json 与 .git 保护在场');
-  for (const p of ['skills/**', 'agents/**', 'teams/**', 'prompts/**', 'sunx/<id>/sunx.md', 'AGENTS.md']) {
+  for (const p of ['skills/**', 'agents/**', 'teams/**', 'prompts/**', 'sunx/<id>/sunx.md', 'tmp/**', 'AGENTS.md']) {
     assert.ok(WRITE_BOUNDARY_LINE.includes(p), `~/.sunshinex 白名单应含 ${p}`);
   }
   assert.ok(!SKILLS_INSTALL_LINE.includes('settings.json'), '技能安装行不再复述 settings.json（收编写边界行）');
