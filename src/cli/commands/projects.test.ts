@@ -134,6 +134,24 @@ test('projects add 远程：POST /workspace/create {remote:{hostId,path}}，别�
   });
 });
 
+test('projects add 远程：远端路径含字面 %20 时 basename 不再二次解码（不误判别名相等/不跳 rename）', async () => {
+  await withHome(async (home) => {
+    const root = 'ssh://host_1/srv/a%2520b';
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'POST' && req.url === '/workspace/create') return sendJson(res, { ok: true, root, slug: 's-pct' });
+      if (req.method === 'POST' && req.url === '/workspaces/rename') return sendJson(res, { ok: true });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const r = await runAsync(home, ['projects', 'add', '--remote-host=host_1', '--path=/srv/a%20b', '--name=a b', '--json']);
+      assert.equal(r.status, 0, r.stderr);
+      const rename = requests.find((q) => q.method === 'POST' && q.url === '/workspaces/rename');
+      assert.ok(rename !== undefined, '别名 a b 与真实远端 basename a%20b 不同，应触发 rename');
+      assert.deepEqual(rename.body, { slug: 's-pct', name: 'a b' });
+      assert.deepEqual(parseOut(r), { ok: true, root, slug: 's-pct', name: 'a b' });
+    });
+  });
+});
+
 test('projects add 省略 --name：不改名（无 rename 请求），输出 name=basename', async () => {
   await withHome(async (home, dir) => {
     await withDaemon(home, (req, res) => {

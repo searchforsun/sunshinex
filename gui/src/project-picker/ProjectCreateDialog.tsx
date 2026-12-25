@@ -442,7 +442,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
             key={editHost.id}
             initial={editHost}
             onUpdate={(patch) => conn.remoteHostUpdate!(editHost.id, patch)}
-            onCreateInChat={() => openCreateInChat('remote-hosts')}
+            onCreateInChat={() => {
+              onCancel();
+              openCreateInChat('remote-hosts');
+            }}
             onCreated={() => {
               refreshHosts();
               setEditHost(null);
@@ -464,7 +467,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           <RemoteHostForm
             onCreate={conn.remoteHostCreate!}
             {...(conn.remoteHostTest !== undefined ? { onTest: conn.remoteHostTest } : {})}
-            onCreateInChat={() => openCreateInChat('remote-hosts')}
+            onCreateInChat={() => {
+              onCancel();
+              openCreateInChat('remote-hosts');
+            }}
             onCreated={(h: RemoteHost) => {
               refreshHosts();
               setShowAdd(false);

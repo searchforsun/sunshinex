@@ -2510,7 +2510,7 @@ describe('G8c T6 /settings/skills + /settings/memory-stats 端点', () => {
     });
   });
 
-  test('㊴ skills 无 root=仅 user 组(userSkillsDir 全局可扫;project/learned 均 root 锚定缺席)', async () => {
+  test('㊴ skills 无 root=user 组 + 全局插件组（project/learned 均 root 锚定缺席）', async () => {
     await withSettingsDaemon(async ({ base, tmp, home }) => {
       const writeSkill = (dir: string, id: string, md: string): void => {
         fs.mkdirSync(path.join(dir, id), { recursive: true });
@@ -2523,7 +2523,12 @@ describe('G8c T6 /settings/skills + /settings/memory-stats 端点', () => {
       const r = await fetch(`${base}/settings/skills`, { headers: AUTH });
       assert.equal(r.status, 200);
       const body = (await r.json()) as SkillsBody;
-      assert.deepEqual(body.groups, [{ source: 'user', skills: [{ id: 'solo', name: 'Solo', sourceDir: path.join(home, '.sunshinex', 'skills', 'solo') }] }], '无 root 只出 user 组;project/learned 目录纵在亦不出(行带 sourceDir,2026-11-07 加载开关落点键)');
+      assert.deepEqual(body.groups.map((g) => g.source), ['user', 'plugin'], '无 root=user + 全局插件组（project/learned 缺席）');
+      assert.deepEqual(body.groups[0], { source: 'user', skills: [{ id: 'solo', name: 'Solo', sourceDir: path.join(home, '.sunshinex', 'skills', 'solo') }] }, 'user 组仅扫 userSkillsDir（行带 sourceDir）');
+      const pluginGroup = body.groups[1]!;
+      assert.equal(pluginGroup.source, 'plugin');
+      assert.equal(pluginGroup.project, 'sunshinex');
+      assert.ok(pluginGroup.skills.length > 0 && pluginGroup.skills.every((s) => s.id.startsWith('sunshinex:')), '全局插件组仅列 sunshinex:* 技能');
     });
   });
 

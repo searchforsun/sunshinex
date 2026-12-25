@@ -42,15 +42,14 @@ function localBaseName(root: string, pathArg: string): string {
   return path.basename(path.resolve(p));
 }
 
-/** 远程项目缺省显示名：root URI 的远端 path 段末段（解码）；URI 不可解析时退回 --path 末段 */
+/** 远程项目缺省显示名：root URI 的远端 path 段末段（parseRemoteRoot 已解码一次，不再二次解码）；URI 不可解析时退回 --path 末段 */
 function remoteBaseName(root: string, pathArg: string): string {
   let remotePath = pathArg;
   if (root !== '' && isRemoteRoot(root)) {
     try { remotePath = parseRemoteRoot(root).path; } catch { /* 畸形 URI：按 --path 末段兜底 */ }
   }
   const trimmed = remotePath.replace(/\/+$/, '');
-  const last = trimmed.slice(trimmed.lastIndexOf('/') + 1);
-  try { return decodeURIComponent(last); } catch { return last; }
+  return trimmed.slice(trimmed.lastIndexOf('/') + 1);
 }
 
 async function listCmd(json: boolean): Promise<number> {

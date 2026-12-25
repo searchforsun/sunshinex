@@ -510,7 +510,11 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
                   refreshRows();
                 }}
                 onCancel={() => setCreateOpen(false)}
-                onCreateInChat={() => openCreateInChat('project')}
+                onCreateInChat={() => {
+                  setCreateOpen(false);
+                  onClose();
+                  openCreateInChat('project');
+                }}
               />
             )}
           </div>
@@ -590,7 +594,11 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             open
             conn={conn}
             onClose={() => setGroupDialogOpen(false)}
-            onCreateInChat={() => openCreateInChat('sunx-group')}
+            onCreateInChat={() => {
+              setGroupDialogOpen(false);
+              onClose();
+              openCreateInChat('sunx-group');
+            }}
             onCreated={(g) => {
               setGroupDialogOpen(false);
               setGroups((prev) => [...prev.filter((x) => x.id !== g.id), { id: g.id, name: g.name }]);

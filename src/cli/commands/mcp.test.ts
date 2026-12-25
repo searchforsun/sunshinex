@@ -208,6 +208,16 @@ test('⑧ add --header/--disabled-tool + --json + spec-file 落盘含 headers/di
     assert.deepEqual(doc.mcpServers['remote']?.headers, { Authorization: 'Bearer x' });
     assert.deepEqual(doc.mcpServers['remote']?.disabledTools, ['danger']);
 
+    // --redact 列表：env/headers 值掩为 ***（保留键名与其他配置），凭据不明面出列
+    const red = runCli(f, ['list', '--scope=global', '--json', '--redact']);
+    assert.equal(red.status, 0, red.stderr);
+    assert.ok(!(red.stdout ?? '').includes('Bearer x'), '脱敏列表不得含 header 明文');
+    const redEntries = JSON.parse(red.stdout ?? '[]') as Array<{ name: string; server: { headers?: Record<string, string>; disabledTools?: string[] } }>;
+    const remoteRow = redEntries.find((e) => e.name === 'remote');
+    assert.ok(remoteRow !== undefined);
+    assert.deepEqual(remoteRow!.server.headers, { Authorization: '***' });
+    assert.deepEqual(remoteRow!.server.disabledTools, ['danger']);
+
     // spec subject: unknown field / server shape errors / spec-vs-flags conflict
     const badSpec = path.join(specDir, 'bad.json');
     fs.writeFileSync(badSpec, JSON.stringify({ name: 'x', server: { command: 'npx' }, bogus: 1 }));

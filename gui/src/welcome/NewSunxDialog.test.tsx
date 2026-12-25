@@ -221,6 +221,23 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith('sunx');
   });
+
+  it('嵌套创建项目弹窗的「在会话中创建」:一并关闭外层新建 Sunx 弹窗并触发 project 目标', async () => {
+    const conn = makeConn();
+    conn.workspaces = vi.fn(async () => [
+      { slug: 'ws-sunshinex-default', root: 'D:/tmp/sunshinex-default', isDefault: true, sessionCount: 1 },
+    ]);
+    const spy = vi.fn();
+    setCreateInChatHandler(spy);
+    render(<Harness conn={conn} />);
+    fireEvent.click(await screen.findByRole('button', { name: bi('Choose workspace project', '选择工作区项目') }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add workspace project…', '添加工作区项目…') }));
+    const projectDialog = await screen.findByRole('dialog', { name: bi('Create project', '创建项目') });
+    fireEvent.click(within(projectDialog).getByRole('button', { name: bi('Create in chat', '在会话中创建') }));
+    expect(spy).toHaveBeenCalledWith('project');
+    expect(screen.queryByRole('dialog', { name: bi('Create project', '创建项目') })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'New Sunx' })).toBeNull();
+  });
 });
 
 describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉选已有/添加新目录)', () => {

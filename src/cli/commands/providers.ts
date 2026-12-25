@@ -54,6 +54,7 @@ import type { ParsedSubArgs } from './parse-sub-args';
 import { loadSpecFile } from './spec-file';
 
 const BASE_SCHEMA = { value: ['scope', 'root'], bool: ['json'] } as const;
+const LIST_SCHEMA = { value: ['scope', 'root'], bool: ['json', 'redact'] } as const;
 const WRITE_SCHEMA = {
   value: ['scope', 'root', 'base-url', 'models', 'context-window', 'reasoning-effort', 'api-key', 'spec-file'],
   bool: ['json', 'consume-spec', 'supports-images', 'no-supports-images'],
@@ -76,7 +77,7 @@ type FlagBool = boolean | undefined | 'conflict';
 
 function printUsage(): void {
   console.error(t(
-    'Usage: sunshinex providers list [--scope=global|project] [--root <dir>] [--json]'
+    'Usage: sunshinex providers list [--scope=global|project] [--root <dir>] [--json] [--redact]'
     + ' | add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]'
     + ' | set <name> (same fields as add, incremental; --spec-file supported)'
     + ' | remove|key|test <name>'
@@ -84,7 +85,7 @@ function printUsage(): void {
     + ' | model remove <provider> <model>'
     + ' | model move <provider> <model> --direction=up|down'
     + ' | model test <provider> <model> [--json]',
-    '用法：sunshinex providers list [--scope=global|project] [--root <目录>] [--json]'
+    '用法：sunshinex providers list [--scope=global|project] [--root <目录>] [--json] [--redact]'
     + ' | add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec]'
     + ' | set <名称>（同 add 字段，增量更新；支持 --spec-file）'
     + ' | remove|key|test <名称>'
@@ -169,8 +170,16 @@ function resolveProviderTarget(
 
 /* ---------- list ---------- */
 
+/** 列表脱敏（--redact）：按键剔除内联 apiKey（providers/choices 两面同判），保留 apiKeyPresent 布尔 */
+function redactApiKey<T extends object>(rows: T[]): Array<Omit<T, 'apiKey'>> {
+  return rows.map((row) => {
+    const { apiKey: _apiKey, ...rest } = row as T & { apiKey?: unknown };
+    return rest;
+  });
+}
+
 function listCmd(args: string[]): number {
-  const p = parseSubArgs(args, BASE_SCHEMA);
+  const p = parseSubArgs(args, LIST_SCHEMA);
   const json = p.flags.json === true;
   if (p.bad || p.positional.length > 0) return usageError(json);
   const target = resolveProviderTarget(p.flags);
@@ -178,8 +187,12 @@ function listCmd(args: string[]): number {
   const view = listProviders(target.root);
   if (json) {
     // --json 输出 {providers, choices} 双面（既有形状不变；providers=文件结构镜像含 apiKeyEnv/apiKeyPresent
-    // 在场布尔；choices=展平生效值含 tier 标注）——warnings 走 stderr 不混数据面
-    console.log(JSON.stringify({ providers: view.providers, choices: view.choices }, null, 2));
+    // 在场布尔；choices=展平生效值含 tier 标注）——warnings 走 stderr 不混数据面。
+    // --redact：创建类 skill 预扫描用（避免内联密钥进入模型上下文/会话日志），默认形状保留 2026-11-22 回显裁定。
+    const body = p.flags.redact === true
+      ? { providers: redactApiKey(view.providers), choices: redactApiKey(view.choices) }
+      : { providers: view.providers, choices: view.choices };
+    console.log(JSON.stringify(body, null, 2));
   } else {
     // 表格（cli-table3，style 清空色码沿 plugins 先例，输出保持纯文本可管道）；key 列只标在场布尔
     const table = new CliTable3({

@@ -41,14 +41,14 @@ export function emitRemoteRootError(json: boolean): number {
  *  cli/index dispatch 按此表回填 parseArgs 拆装结果（词汇表外旗标静默丢弃——plugins case 同款宽松口径，
  *  语言类全局旗标 main 已先行消费）。--header/--disabled-tool 为可重复旗（REPEATABLE_FLAGS 收集数组）。 */
 export const MCP_FLAG_KEYS: readonly string[] = [
-  'scope', 'root', 'json', 'command', 'arg', 'env', 'url', 'transport',
+  'scope', 'root', 'json', 'redact', 'command', 'arg', 'env', 'url', 'transport',
   'header', 'disabled-tool', 'spec-file', 'consume-spec',
 ];
 
 /** agents 族旗标词汇表（Task 18）：前三为公共 target 旗标，其余 add 子命令自有；--memory/--enabled/
  *  --disabled 是布尔旗（bare 形态 true，`--memory=false` 显式停用形态归子命令解析面归一） */
 export const AGENTS_FLAG_KEYS: readonly string[] = [
-  'scope', 'root', 'json', 'name', 'description', 'memory', 'isolation', 'executor', 'body-file',
+  'scope', 'root', 'json', 'name', 'description', 'memory', 'no-memory', 'isolation', 'executor', 'body-file',
   'model', 'effort', 'enabled', 'disabled', 'spec-file', 'consume-spec',
 ];
 
@@ -63,7 +63,7 @@ export const SETTINGS_FLAG_KEYS: readonly string[] = ['scope', 'root'];
  *  清单序 = 模型优先级）——非可重复旗，不进 cli/index REPEATABLE_FLAGS；--supports-images/
  *  --supports-video 是布尔旗（bare 形态 true，agents --memory 同款） */
 export const PROVIDERS_FLAG_KEYS: readonly string[] = [
-  'scope', 'root', 'json', 'base-url', 'models', 'context-window', 'reasoning-effort', 'supports-images',
+  'scope', 'root', 'json', 'redact', 'base-url', 'models', 'context-window', 'reasoning-effort', 'supports-images',
   'tier', 'direction', 'api-key', 'spec-file', 'consume-spec', 'display-name', 'max-output-tokens',
   'supports-video', 'params-file',
 ];

@@ -99,7 +99,7 @@ test('buildDeps→teardownCliRun：真后台任务经命令收尾停机并落进
   try {
     const r = await deps.registry.execute('exec', { purpose: 'run script', command: `node "${script.replace(/\\/g, '/')}"`, background: true }, deps.safety);
     assert.ok(r.ok, `后台 exec 应成功，实际 ${r.ok ? '' : r.error.code}`);
-    const logPath = r.value.stdout.match(/output: (.+?)\)/)![1]!;
+    const logPath = r.value.stdout.match(/\(output: (.+?);/)![1]!;
     // warm 进日志后再收口：证明任务真在跑（不是起即死），且 warm 行先于终态行
     for (let i = 0; i < 200 && !fs.readFileSync(logPath, 'utf8').includes('warm'); i++) await new Promise((res) => setTimeout(res, 50));
     await teardownCliRun(deps, 'done');

@@ -251,6 +251,26 @@ test('⑦ 密钥回显钉（2026-11-22 内联裁定推翻「值不回传」）�
   }
 });
 
+test('⑦b list --json --redact 剔除 providers/choices 内联 apiKey 并保留 apiKeyPresent（creator skill 预扫描面）', () => {
+  const f = makeFixture('redact');
+  try {
+    assert.equal(runCli(f, ['add', 'p1', '--base-url=https://api.example.com/v1', '--models=a']).status, 0, '前置 add 应成功');
+    const doc = readProjSettings(f);
+    (doc.providers![0] as { apiKey?: string }).apiKey = 'supersecret-redact-value';
+    fs.writeFileSync(path.join(f.proj, '.sunshinex', 'settings.json'), JSON.stringify(doc, null, 2));
+    const r = runCli(f, ['list', '--json', '--redact']);
+    assert.equal(r.status, 0, `list --json --redact 应 exit 0，stderr：${r.stderr}`);
+    assert.ok(!(r.stdout ?? '').includes('supersecret-redact-value'), '脱敏输出不得含 apiKey 明文');
+    const v = JSON.parse(r.stdout ?? '{}') as { providers: Array<Record<string, unknown>>; choices: Array<Record<string, unknown>> };
+    assert.equal(v.providers[0]!.apiKey, undefined, 'providers 条目去除 apiKey 键');
+    assert.equal(v.providers[0]!.apiKeyPresent, true, 'apiKeyPresent 布尔保留');
+    assert.ok(v.choices.length > 0 && v.choices.every((c) => c.apiKey === undefined), 'choices 同步去除 apiKey');
+    assert.ok(!r.stderr?.includes('unknown flag'), `--redact 应被识别，stderr：${r.stderr}`);
+  } finally {
+    cleanup(f);
+  }
+});
+
 test('⑧ 用法错族：add 缺 --base-url/--models、model move 缺 --direction、未知子命令 → usage + exit 1 + 零副作用', () => {
   const f = makeFixture('usage');
   try {

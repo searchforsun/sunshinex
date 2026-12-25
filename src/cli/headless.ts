@@ -53,7 +53,8 @@ async function dispatchCatalogCommand(args: CliArgs, keys: readonly string[], ru
 export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<void> {
   const args = resolveInvocation(parseArgs(argv));
   // 版本号先于 settings 链装载与语言设定：--version 是纯产物事实查询，输出固定 en 单语
-  if (args.flags.version === true || args.flags.v === true) {
+  // 仅顶层（无子命令/裸 tui 形态）认 --version；子命令自有 --version（如 teams add --version=<v>）不得被吞
+  if ((args.flags.version === true || args.flags.v === true) && args.command === 'tui') {
     console.log(cliVersion());
     return;
   }

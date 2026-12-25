@@ -44,4 +44,4 @@ Choose one form (never combine them):
 
 ## 4. Verify and hand over
 
-Run `sunshinex prompts get <slot> --scope=<scope> --json` (add `--root` for project scope) and confirm `exists: true`, the effective `mode`, and that `content` matches the intended override; run `sunshinex prompts list --scope=<scope> --json` to confirm the override row. Report the slot, scope, path, mode, what changed, the effective timing for that slot, and how to change it (`prompts set` again, or `prompts delete <slot>` to restore the built-in default). Ask the user to accept or request changes.
+Run `sunshinex prompts get <slot> --scope=<scope> --json` (add `--root` for project scope) and confirm `exists: true`, the effective `mode`, and that `content` matches the intended override; run `sunshinex prompts list --scope=<scope> --json` (add `--root <project-root>` for project scope) to confirm the override row. Report the slot, scope, path, mode, what changed, the effective timing for that slot, and how to change it (`prompts set` again, or `prompts delete <slot>` to restore the built-in default). Ask the user to accept or request changes.

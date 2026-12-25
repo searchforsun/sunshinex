@@ -92,6 +92,21 @@ test('① add（全旗标 + --body-file）→ agent.md 落盘 frontmatter 六件
   }
 });
 
+test('①b add --no-memory：透传停用记忆（覆盖既有 memory 设置）', () => {
+  const f = makeFixture('nomem');
+  try {
+    const first = runCli(f, ['add', 'm1', '--name=M1', '--memory', '--scope=global', '--json']);
+    assert.equal(first.status, 0, first.stderr);
+    const globalMd = path.join(f.home, '.sunshinex', 'agents', 'm1', 'agent.md');
+    assert.ok(fs.readFileSync(globalMd, 'utf8').includes('memory: true'), '前置 memory: true');
+    const second = runCli(f, ['add', 'm1', '--name=M1', '--no-memory', '--scope=global', '--json']);
+    assert.equal(second.status, 0, `--no-memory 应被识别并成功：${second.stderr}`);
+    assert.ok(!fs.readFileSync(globalMd, 'utf8').includes('memory: true'), '--no-memory 应清除 memory: true');
+  } finally {
+    cleanup(f);
+  }
+});
+
 test('② list --json：条目标注 scope/shadowed/enabled 与 meta 字段', () => {
   const f = makeFixture('json');
   try {

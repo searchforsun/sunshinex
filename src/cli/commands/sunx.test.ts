@@ -113,6 +113,19 @@ test('sunx create --group=default：解析默认群，POST /session/new 带 grou
   });
 });
 
+test('sunx create --root= 空串归一为 default（不送空 root 给 daemon）', async () => {
+  await withHome(async (home) => {
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'POST' && req.url === '/session/new') return sendJson(res, { ok: true, sessionId: 'sess_1' });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const r = await runAsync(home, ['sunx', 'create', '--name=Repo', '--root=', '--json']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(requests[0]!.body, { root: 'default', kind: 'sunx', name: 'Repo' });
+    });
+  });
+});
+
 test('sunx create --model/--effort/--mode：创建后按 model→effort→mode 顺序应用覆盖', async () => {
   await withHome(async (home) => {
     await withDaemon(home, (req, res) => {

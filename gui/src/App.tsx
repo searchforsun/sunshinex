@@ -807,9 +807,14 @@ function AppShell(): JSX.Element {
   // 「在会话中创建」全局 bus(弹窗/设置页统一上抛):use-app-menu 恒稳回调注册为处理器,
   // 卸载清空(跨层组件经 openCreateInChat(target) 触发,免逐层 prop drilling)
   useEffect(() => {
-    setCreateInChatHandler(createSettingsInChatStable);
+    // 任意在会话中创建入口触发时先收 App 级远程访问弹层（内嵌通道面/通道弹窗等局部态随卸载清），再预填欢迎页
+    const handler = (target: Parameters<typeof createSettingsInChatStable>[0]): void => {
+      closeExpose();
+      createSettingsInChatStable(target);
+    };
+    setCreateInChatHandler(handler);
     return () => setCreateInChatHandler(null);
-  }, [createSettingsInChatStable]);
+  }, [closeExpose, createSettingsInChatStable]);
   // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单:「远程项目三个点下
   // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
   // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动

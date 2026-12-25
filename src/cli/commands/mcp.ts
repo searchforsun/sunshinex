@@ -33,6 +33,7 @@ import type { ParsedSubArgs } from './parse-sub-args';
 import { loadSpecFile } from './spec-file';
 
 const BASE_SCHEMA = { value: ['scope', 'root'], bool: ['json'] } as const;
+const LIST_SCHEMA = { value: ['scope', 'root'], bool: ['json', 'redact'] } as const;
 const ADD_SCHEMA = {
   value: ['scope', 'root', 'command', 'url', 'transport', 'spec-file'],
   multi: ['arg', 'env', 'header', 'disabled-tool'],
@@ -44,11 +45,11 @@ const ADD_RESOURCE_FLAGS = ['command', 'url', 'transport', 'arg', 'env', 'header
 
 function printUsage(): void {
   console.error(t(
-    'Usage: sunshinex mcp list [--scope=global|project] [--root <dir>] [--json]'
+    'Usage: sunshinex mcp list [--scope=global|project] [--root <dir>] [--json] [--redact]'
     + ' | add <name> (--command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<tool>] | --url=<u> [--transport=stdio|http|sse] [--header=K:V] [--disabled-tool=<tool>])'
     + ' | add [<name>] --spec-file=<abs> [--consume-spec]'
     + ' | remove|enable|disable|test|approve|deny <name> [--scope=global|project] [--root <dir>] [--json]',
-    '用法：sunshinex mcp list [--scope=global|project] [--root <目录>] [--json]'
+    '用法：sunshinex mcp list [--scope=global|project] [--root <目录>] [--json] [--redact]'
     + ' | add <名称>（--command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--transport=stdio|http|sse] [--header=K:V] [--disabled-tool=<工具>]）'
     + ' | add [<名称>] --spec-file=<绝对路径> [--consume-spec]'
     + ' | remove|enable|disable|test|approve|deny <名称> [--scope=global|project] [--root <目录>] [--json]',
@@ -161,8 +162,24 @@ function endpointOf(e: McpServerEntry): string {
   return cmd !== '' ? cmd : s.url ?? '';
 }
 
+/** 列表脱敏（--redact）：env/headers 值掩为 ***，保留键名与其他配置（技能预扫描面，防凭据入上下文） */
+function redactMcpEntry(entry: McpServerEntry): McpServerEntry {
+  const mask = (obj: Record<string, string> | undefined): Record<string, string> | undefined =>
+    obj === undefined ? undefined : Object.fromEntries(Object.keys(obj).map((k) => [k, '***']));
+  const env = mask(entry.server.env);
+  const headers = mask(entry.server.headers);
+  return {
+    ...entry,
+    server: {
+      ...entry.server,
+      ...(env !== undefined ? { env } : {}),
+      ...(headers !== undefined ? { headers } : {}),
+    },
+  };
+}
+
 function listCmd(args: string[]): number {
-  const p = parseSubArgs(args, BASE_SCHEMA);
+  const p = parseSubArgs(args, LIST_SCHEMA);
   const json = p.flags.json === true;
   if (p.bad || p.positional.length > 0) return usageError(json);
   const target = resolveMcpTarget(p.flags);
@@ -172,8 +189,9 @@ function listCmd(args: string[]): number {
   // 缺省 project = 全量合并视图（global+project，遮蔽标注保留——与 daemon GET 面同源裁定）
   const entries = target.scope === 'global' ? listing.entries.filter((e) => e.scope === 'global') : listing.entries;
   if (json) {
-    // --json 输出 entries 原样数组（含 server 全量配置与 approval 态），warnings 走 stderr 不混数据面
-    console.log(JSON.stringify(entries, null, 2));
+    // --json 输出 entries 数组（含 server 配置与 approval 态）；--redact 掩去 env/headers 值；warnings 走 stderr
+    const out = p.flags.redact === true ? entries.map(redactMcpEntry) : entries;
+    console.log(JSON.stringify(out, null, 2));
   } else {
     // 表格（cli-table3，style 清空色码沿 plugins 先例，输出保持纯文本可管道）
     const table = new CliTable3({

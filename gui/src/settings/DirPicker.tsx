@@ -249,7 +249,10 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
               <RemoteHostForm
                 onCreate={conn.remoteHostCreate}
                 {...(conn.remoteHostTest !== undefined ? { onTest: conn.remoteHostTest } : {})}
-                onCreateInChat={() => openCreateInChat('remote-hosts')}
+                onCreateInChat={() => {
+                  onCancel();
+                  openCreateInChat('remote-hosts');
+                }}
                 onCreated={(h: RemoteHost) => {
                   refreshHosts();
                   setShowAdd(false);

@@ -267,7 +267,8 @@ async function createCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   const rawName = pick('name', 'name');
   const name = rawName?.trim();
   if (name === undefined || name === '') return emitError('INVALID_ARG', '--name=<name> is required', json);
-  const root = pick('root', 'root') ?? 'default';
+  const rawRoot = pick('root', 'root');
+  const root = rawRoot === undefined || rawRoot.trim() === '' ? 'default' : rawRoot.trim();
   const rawGroup = pick('group', 'group');
   const group = rawGroup !== undefined && rawGroup.trim() !== '' ? rawGroup.trim() : undefined;
   const rawMode = pick('mode', 'mode');
