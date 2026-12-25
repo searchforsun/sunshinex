@@ -42,6 +42,8 @@ The app stores only the custom domain and tunnel token on this computer and runs
 
 ## Modifying existing remote access settings
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - Read current state with `sunshinex expose status --json` and the Local service URL with `sunshinex paths --json`.
 - Editable: Custom domain host, Cloudflare tunnel token (replace), Enable/Disable custom domain, Start/Stop remote access, Refresh link, clear saved configuration.
 - Fixed: the saved token is never readable back; the Cloudflare account, tunnel and published route are changed in the Cloudflare dashboard, not by this CLI.

@@ -37,6 +37,8 @@ Configure an external coding agent that is already available as a command-line t
 
 ## Modifying an existing external agent
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the entry by display name in `sunshinex external-agents list --json` and map it to its internal id yourself.
 - Editable: Name, Description, Preset or custom Command, Args, Env, Dialect, Approval, Login hint, Probe args, Enable.
 - Fixed: the internal id; entries are global only (no project scope).

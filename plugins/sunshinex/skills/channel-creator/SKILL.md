@@ -42,6 +42,8 @@ Connect a chat app (Feishu or Telegram) as a channel so conversations with the b
 
 ## Modifying an existing channel
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the channel by display name and platform in `sunshinex channels list --json`; map it to its internal id yourself.
 - Editable: Name, credentials (Feishu App Secret / App ID, Telegram Bot Token), Workspace project, Access mode, Default model, Reasoning effort, Admission and allow-lists, Session mode, Charter, Chat commands.
 - Fixed: the channel id; Platform (create a new channel for a different platform); Enable state cannot be toggled from the CLI (only Channels settings can pause it); stored secrets are never shown.

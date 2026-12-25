@@ -38,6 +38,8 @@ Create or update a Sunshinex subagent (a reusable role with its own instructions
 
 ## Modifying an existing agent
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the agent by display name in `sunshinex agents list --json` and map it to its internal id yourself; show display names only.
 - Editable: Name, Description, Instructions, Model, Reasoning effort, Cross-session memory, Isolated workspace, Executor, Enable.
 - Fixed: the internal id; scope (Global or Project) cannot be moved in place (create in the target scope and remove the old entry to move).

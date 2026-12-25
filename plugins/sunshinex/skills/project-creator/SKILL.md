@@ -37,6 +37,8 @@ A workspace project is more than a folder path: it is what users pick by display
 
 ## Modifying an existing workspace project
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the workspace project by display name in `sunshinex projects list --json` and map it to its internal slug yourself; show display names only.
 - Editable: Project name (display name) only.
 - Fixed: Device and Source folder (the folder path cannot be changed in place; remove the project and create a new one for another folder/device; the source folder itself is never deleted); the internal slug.

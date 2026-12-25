@@ -59,6 +59,14 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
   assert.ok(promptSkill.includes('evaluate and state its impact before confirmation'), 'prompt-strategy-creator must evaluate custom rule impact');
   assert.ok(read('project-creator').includes('projects rename') && read('project-creator').includes('projects delete'), 'project-creator must expose supported rename/delete modification');
   assert.ok(read('sunx-creator').includes('sunx update') && read('sunx-creator').includes('sunx show'), 'sunx-creator must expose supported show/update modification');
+  for (const id of CREATOR_IDS) {
+    const s = read(id);
+    if (id === 'prompt-strategy-creator' || id === 'global-rules-creator') {
+      assert.ok(s.includes('There is no new-item creation for this resource'), `${id} must declare edit-only behavior`);
+    } else {
+      assert.ok(s.includes('By default create a new item'), `${id} must default to creating a new item and only modify on request`);
+    }
+  }
 });
 
 test('creator skills: live-refresh semantics match runtime and GUI behavior', () => {

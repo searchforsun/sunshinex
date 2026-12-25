@@ -39,6 +39,8 @@ Add an SSH remote host: a saved remote device that remote workspace projects can
 
 ## Modifying an existing remote host
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the host by display name in `sunshinex remote-hosts list --json` and map it to its internal id yourself.
 - Editable: Host address, Username, Name, Port, Authentication method and credentials (empty values clear a credential).
 - Fixed: the internal id; a host referenced by workspace projects cannot be removed until those projects switch or are removed; stored secrets are never shown.

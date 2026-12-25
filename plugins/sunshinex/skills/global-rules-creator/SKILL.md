@@ -36,6 +36,8 @@ Add or refine the user's global AGENTS.md norms: the short conventions that shou
 
 ## Modifying existing global norms
 
+- There is no new-item creation for this resource; modify the existing fixed policies or norms only when the user asks, after showing the original content and getting explicit confirmation.
+
 - Read the complete current text with `sunshinex rules get --json`; the whole Markdown text is the editable unit.
 - Editable: any part of the global norms (add, reword, remove), preserving unrelated sections unless the user asks to remove them.
 - Fixed: global-only scope (project conventions belong to that project's AGENTS.md); saving replaces the whole file, so keep all unmodified content.

@@ -43,6 +43,8 @@ Create a Sunx session (a named assistant with a charter, optionally working in a
 
 ## Modifying an existing Sunx
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the Sunx by display name in `sunshinex sunx list --json`; resolve duplicates by group or ask the user, and map the chosen entry to its internal id yourself.
 - Editable: Name, Group (changing group does not move chat history), Charter, Model, Reasoning effort, Access mode.
 - Fixed: the Workspace project/root chosen at creation (create a new Sunx to use a different workspace); internal id; charter edits append a new authoritative version while old history stays.

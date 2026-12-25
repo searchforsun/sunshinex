@@ -36,6 +36,8 @@ Add or update a model provider (an endpoint plus API key and the models it serve
 
 ## Modifying an existing provider or model
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the provider by display name and models by display name in `sunshinex providers list --scope=global --json --redact`; map names to internal identifiers yourself.
 - Editable: provider Base URL, API key, Enabled, Context window, Reasoning effort, Image input; per model Display name, limits, input types, Reasoning effort, Default reasoning level, More parameters; add/remove/reorder models.
 - Fixed: provider name and model identifier cannot be renamed in place (remove and re-add; warn about references if needed); scope cannot be moved in place.

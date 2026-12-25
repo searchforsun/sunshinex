@@ -44,6 +44,8 @@ Customize one or more of Sunshinex's seven built-in prompt policies. Work throug
 
 ## Modifying an existing prompt policy
 
+- There is no new-item creation for this resource; modify the existing fixed policies or norms only when the user asks, after showing the original content and getting explicit confirmation.
+
 - There is no arbitrary slot creation; the seven policy identities are fixed. Choose one or more existing policies by their localized titles.
 - Editable: the policy text (added on top of the built-in policy by default, or replacing it only on explicit request); where it applies (All projects or Project); restore the built-in default.
 - Fixed: the policy identity itself; project scope hides the global version inside that project.

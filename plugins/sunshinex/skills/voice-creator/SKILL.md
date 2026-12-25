@@ -38,6 +38,8 @@ Add or update a speech-to-text voice model, then optionally turn on the Voice in
 
 ## Modifying an existing voice model
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the voice model by name in `sunshinex voice-models list --scope=global --json`.
 - Editable: Base URL, model name, Mode, API key, More parameters, Enable.
 - Fixed: the entry name (remove and re-add to rename); scope cannot be moved in place.

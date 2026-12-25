@@ -35,6 +35,8 @@ Add or update an MCP server (a local command or web service that gives Sunshinex
 
 ## Modifying an existing MCP server
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the server by name in `sunshinex mcp list --json --redact`; names are display names, and no id is separate.
 - Editable: how it connects (command/args or URL/headers), environment variables, disabled tools, Enable; Project approval state is handled separately with Approve or Deny.
 - Fixed: the server name (rename by adding a new server and removing the old one); scope (Global or Project) cannot be moved in place; stored secret values are never readable again, so preserve unchanged credentials internally without echoing them.

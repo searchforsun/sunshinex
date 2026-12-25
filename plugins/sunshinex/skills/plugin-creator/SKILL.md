@@ -45,6 +45,8 @@ Create or update a Sunshinex plugin: an installable package with a manifest, an 
 
 ## Modifying an existing plugin
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the plugin by display name in `sunshinex plugins list --json` and map it to its internal id yourself; reserved built-in ids cannot be used.
 - Editable: plugin name, version, description, MCP server command/args/env, tools and safety classes, config schema, bundled skills, default enabled state; configuration values are changed in Plugins settings.
 - Fixed: the internal plugin id and its installed directory name; the packaged tool ids keep the server names unless you rebuild and reinstall.

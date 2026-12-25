@@ -37,6 +37,8 @@ Create or update a Sunshinex agent team: a named group of agents with a team lea
 
 ## Modifying an existing team
 
+- By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
+
 - To edit, find the team by display name in `sunshinex teams list --json` and map it to its internal id yourself; show display names only.
 - Editable: Name, Description, Version, Members, Team leader, Charter, Enable.
 - Fixed: the internal id; scope (Global or Project) cannot be moved in place.
