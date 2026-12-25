@@ -8,7 +8,8 @@ import { TeamsPane } from '../TeamsPane';
 import type { TeamsPaneConn } from '../TeamsPane';
 import { McpPane } from '../McpPane';
 import type { McpPaneConn } from '../McpPane';
-import { SKILL_CREATOR_TOKEN, settingsCreateExample } from '../create-in-chat';
+import { CREATOR_SKILLS, creatorEntity, creatorToken, settingsCreateExample, type CreatorTarget } from '../create-in-chat';
+import { ENTITY_TOKEN_PAD } from '../../components/entity-ref';
 import type { SettingsView } from '../../connection-types';
 
 /**
@@ -94,15 +95,21 @@ describe('设置资源页「在会话中创建」钮（参考定时任务同款�
     expect(screen.queryByRole('button', { name: 'Create in chat' })).toBeNull();
   });
 
-  it('提示词：技能面板直接预填 skill-creator 实体 chip；其余面板钉全局作用域语义（en）', () => {
-    expect(SKILL_CREATOR_TOKEN).toBe('⟦   skill-creator⟧');
-    expect(settingsCreateExample('skills')).toBe(SKILL_CREATOR_TOKEN);
-    for (const pane of ['agents', 'teams', 'mcp'] as const) {
-      const text = settingsCreateExample(pane);
-      expect(text.toLowerCase()).toContain('global');
-      expect(text.length).toBeGreaterThan(0);
+});
+
+const targets: CreatorTarget[] = ['skills', 'agents', 'teams', 'mcp', 'plugins', 'external-agents', 'providers', 'voice-models', 'prompts', 'global-rules', 'remote-hosts', 'sunx', 'sunx-group', 'project', 'channel', 'custom-domain'];
+
+describe('create-in-chat creator mapping', () => {
+  it('每个目标映射到 sunshinex:<leaf> 且 token 为实体 chip', () => {
+    for (const t of targets) {
+      const def = CREATOR_SKILLS[t];
+      expect(def.id).toBe(`sunshinex:${def.label}`);
+      expect(creatorToken(t)).toBe(`⟦${ENTITY_TOKEN_PAD}${def.label}⟧`);
+      expect(settingsCreateExample(t)).toBe(creatorToken(t));
+      expect(creatorEntity(t)).toEqual({ kind: 'skill', id: def.id, label: def.label });
     }
-    // 面板间提示词互异（同一入口文案、不同资源语义）
-    expect(new Set((['skills', 'agents', 'teams', 'mcp'] as const).map((p) => settingsCreateExample(p))).size).toBe(4);
+    expect(CREATOR_SKILLS['sunx'].label).toBe('sunx-creator');
+    expect(CREATOR_SKILLS['sunx-group'].label).toBe('sunx-creator');
+    expect(CREATOR_SKILLS['prompts'].label).toBe('prompt-strategy-creator');
   });
 });

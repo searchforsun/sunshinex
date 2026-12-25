@@ -3,9 +3,9 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { t } from './i18n';
 import { setCollapsed, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import type { TabStates, TabTypeId, TabParams } from './tabs/tab-state';
-import { SKILL_CREATOR_ENTITY, SKILL_CREATOR_TOKEN, settingsCreateExample } from './settings/create-in-chat';
+import { creatorEntity, creatorToken, settingsCreateExample } from './settings/create-in-chat';
 import { entityRefRegister } from './components/entity-ref';
-import type { SettingsCreatePane } from './settings/create-in-chat';
+import type { CreatorTarget } from './settings/create-in-chat';
 import { useAppLinks } from './use-app-links';
 import { useNavHistory } from './use-nav-history';
 import { useStableCallback } from './use-stable-callback';
@@ -64,7 +64,7 @@ export function useAppMenu(opts: {
   closeSchedulesStable: () => void;
   createScheduleInChatStable: () => void;
   /** 设置资源页「在会话中创建」:pane=落点面板(提示词按面板分条) */
-  createSettingsInChatStable: (pane: SettingsCreatePane) => void;
+  createSettingsInChatStable: (pane: CreatorTarget) => void;
   openLiveSeatStable: (journalId: string) => boolean;
   newChatFromMenu: () => void;
   composeInFromMenu: (root: string) => void;
@@ -128,12 +128,12 @@ export function useAppMenu(opts: {
     recordNav({ k: 'welcome' });
   });
   /** 设置资源页「在会话中创建」(与定时任务同链路):关设置覆盖层 → 欢迎页预填
-   *  对应面板示例提示词(默认全局作用域,见 settings/create-in-chat.ts) */
-  const createSettingsInChatStable = useStableCallback((pane: SettingsCreatePane): void => {
+   *  对应目标创建技能实体 chip(见 settings/create-in-chat.ts) */
+  const createSettingsInChatStable = useStableCallback((pane: CreatorTarget): void => {
     revealMain(); // 落主区欢迎面,主区覆盖态先唤起(同上)
     closeGroupChat();
     if (settingsOpen) closeSettings();
-    if (pane === 'skills') entityRefRegister(SKILL_CREATOR_TOKEN, SKILL_CREATOR_ENTITY);
+    entityRefRegister(creatorToken(pane), creatorEntity(pane));
     presetCompose(null, settingsCreateExample(pane));
     setPage('welcome');
     recordNav({ k: 'welcome' });

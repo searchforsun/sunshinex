@@ -20,7 +20,7 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import type { SessionEvent } from '../../src/types';
 import { App } from './App';
 import { setLanguage } from './i18n';
-import { SKILL_CREATOR_TOKEN } from './settings/create-in-chat';
+import { creatorToken } from './settings/create-in-chat';
 import { emptyBoard, applyBoardEvent } from './projection';
 import { highlightCode } from './highlight';
 import type { SnapshotTranscriptEntry } from './chat-reducer';
@@ -2032,7 +2032,7 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     await waitFor(() => expect(document.querySelector('.sx-settings-overlay')).toBeNull());
     expect(screen.getByLabelText('welcome')).toBeDefined();
     const ta = screen.getByLabelText('welcome goal') as HTMLTextAreaElement;
-    expect(ta.value).toBe(SKILL_CREATOR_TOKEN);
+    expect(ta.value).toBe(creatorToken('skills'));
     unmount();
   });
 

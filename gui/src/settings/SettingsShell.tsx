@@ -45,7 +45,7 @@ import { useConfigChanged } from '../use-config-changed';
 import type { ConfigChangedSource } from '../use-config-changed';
 import { useDeveloperMode } from '../developer-mode';
 import { zoomScale } from '../ui-zoom';
-import type { SettingsCreatePane } from './create-in-chat';
+import type { CreatorTarget } from './create-in-chat';
 
 /**
  * G8c T8/T9 设置态壳(设置重构轮):App settingsOpen 时整体替换三栏内容——左栏(顶栏「← 返回」
@@ -163,8 +163,8 @@ interface SettingsShellProps {
    *  row=目标行锚(data-setting-key),面板异步装载后重试滚入视野 */
   readonly requestedPane?: { readonly id: string; readonly row?: string };
   /** 「在会话中创建」上抛口(参考定时任务同款入口):skills/agents/teams/mcp 四
-   *  资源页工具栏钮 → App 退设置层回欢迎页预填示例提示词(默认全局作用域);未接不渲染钮 */
-  readonly onCreateInChat?: (pane: SettingsCreatePane) => void;
+   *  资源页工具栏钮 → App 退设置层回欢迎页预填创作者技能 chip;未接不渲染钮 */
+  readonly onCreateInChat?: (pane: CreatorTarget) => void;
 }
 
 export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInChat }: SettingsShellProps): JSX.Element {
