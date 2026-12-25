@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseArgs, resolveInvocation, assertValidFlagValues, usageText } from './index';
-import { setLanguage, parseLanguage } from '../i18n';
+import { setLanguage, parseLanguage, SUPPORTED_LANGUAGES } from '../i18n';
 
 test('flag 值校验：合法值四键全过、不抛', () => {
   assert.doesNotThrow(() => assertValidFlagValues(resolveInvocation(parseArgs(['--mode=acceptEdits', '--language=zh', '--tier=large', '--effort=high']))));
@@ -60,5 +60,15 @@ test('flag 值校验：非法值一次报全（多个非法同轮列出）', () 
   assert.throws(
     () => assertValidFlagValues(parseArgs(['--mode=x', '--tier=y'])),
     (e: Error) => /--mode=x.*--tier=y/.test(e.message),
+  );
+});
+
+test('--language 从 locale 注册表取值：每个已注册语言均合法，未注册值拒绝', () => {
+  for (const lang of SUPPORTED_LANGUAGES) {
+    assert.doesNotThrow(() => assertValidFlagValues(parseArgs([`--language=${lang}`])));
+  }
+  assert.throws(
+    () => assertValidFlagValues(parseArgs(['--language=not-registered'])),
+    /Invalid flag value/,
   );
 });

@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import { getLanguage, setLanguage, subscribeLanguage } from '../../src/i18n';
+import { getLanguage, isLanguage, setLanguage, subscribeLanguage } from '../../src/i18n';
 import type { Language } from '../../src/i18n';
 
 /** GUI 外观双语(G10-C3c):复用主仓 t(en,zh)/setLanguage 单点(§15 外观双语纪律)。
  *  语言源 = daemon settings `language` 键(App 装配后拉取;设置保存语言即热切换)。 */
-export { t, setLanguage, parseLanguage, getLanguage } from '../../src/i18n';
+export { t, setLanguage, parseLanguage, getLanguage, msg, describe, isLanguage, SUPPORTED_LANGUAGES } from '../../src/i18n';
 
 /**
  * 语言订阅面(「区块头英文×快捷区中文混排」根修):memo 化组件
@@ -27,7 +27,7 @@ const LANG_CACHE_KEY = 'sx-lang';
 export function initGuiLanguage(): void {
   try {
     const saved = localStorage.getItem(LANG_CACHE_KEY);
-    if (saved === 'zh' || saved === 'en') {
+    if (saved !== null && isLanguage(saved)) {
       setLanguage(saved);
       return;
     }

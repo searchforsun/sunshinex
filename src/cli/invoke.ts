@@ -1,5 +1,5 @@
 import { EFFORT_ORDER } from '../model/adapter';
-import { t } from '../i18n';
+import { SUPPORTED_LANGUAGES, isLanguage, t } from '../i18n';
 import { flagList } from '../entry-shared';
 import type { CliArgs } from '../entry-shared';
 import { isPathForm } from './dir-arg';
@@ -116,7 +116,7 @@ export function usageText(): string {
   --mode=read-only|acceptEdits|full-access
                                           permission mode (default acceptEdits)
   --manual / --mode=acceptEdits           serve, preselected session uses acceptEdits permission mode (approvals/asks via GUI)
-  --language=en|zh                        UI language (default en)
+  --language=${SUPPORTED_LANGUAGES.join('|')}                        UI language (default en)
   --version                               print CLI version and exit
   --model=openai|scripted|stub            model backend (default openai)
   --tier=small|medium|large               model tier (user-level, session-constant)
@@ -185,7 +185,7 @@ export function usageText(): string {
   --mode=read-only|acceptEdits|full-access
                                           权限模式（缺省 acceptEdits）
   --manual / --mode=acceptEdits           serve，预选会话走 acceptEdits 权限模式（审批/问询经 GUI 挂起回执）
-  --language=en|zh                        界面语言（缺省 en）
+  --language=${SUPPORTED_LANGUAGES.join('|')}                        界面语言（缺省 en）
   --version                               打印 CLI 版本并退出
   --model=openai|scripted|stub            模型后端（缺省 openai）
   --tier=small|medium|large               模型档位（用户级，会话内恒定）
@@ -216,7 +216,7 @@ export function assertValidFlagValues(args: CliArgs): void {
   if (mode !== undefined && sessionCommand && mode !== 'read-only' && mode !== 'acceptEdits' && mode !== 'full-access')
     invalid.push(`--mode=${mode}(旧值 manual/dontAsk/plan 已退役:manual→acceptEdits、dontAsk→full-access、plan 已退为流程标记)`);
   const language = single(args.flags.language);
-  if (language !== undefined && language !== 'en' && language !== 'zh') invalid.push(`--language=${language}`);
+  if (language !== undefined && !isLanguage(language)) invalid.push(`--language=${language}`);
   // --model 白名单对齐 buildModel 消费面（runtime.ts：openai|scripted|stub，缺省 openai）——
   // 非法值（如 --model=typo）此前静默按 openai 装配，违背本函数自立的 fail-fast 纪律（J9a）
   const model = single(args.flags.model);
