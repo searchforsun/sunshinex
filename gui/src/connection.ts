@@ -1,5 +1,5 @@
 import { SESSION_DELETED_EVENT, SESSION_ARCHIVED_EVENT, SESSION_ARCHIVE_CHANGED_EVENT } from './session-events';
-import { t } from './i18n';
+import { getLanguage, t } from './i18n';
 import { createConnectionTransport, DEFAULT_BACKOFF_BASE_MS } from './connection-transport';
 import type { ModelMenuChoice } from './model-menu';
 
@@ -1090,7 +1090,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     },
     // sunx P2 Task 6 模板清单:teamsView 同款——root 缺省省查询参(仅全局清单)
     sunxTemplates(root?: string): Promise<SunxTemplatesView> {
-      return getJson<SunxTemplatesView>(root === undefined ? '/settings/sunx-templates' : `/settings/sunx-templates?root=${encodeURIComponent(root)}`);
+      // lang=当前 GUI 语言：内置默认品性按语言返回（en/zh）；用户模板原样返回不翻译
+      const parts = [root === undefined ? '' : `root=${encodeURIComponent(root)}`, `lang=${getLanguage()}`].filter(Boolean);
+      return getJson<SunxTemplatesView>(`/settings/sunx-templates?${parts.join('&')}`);
     },
     skillsGroups(root?: string, all?: boolean): Promise<{ groups: SkillsGroup[] }> {
       const parts = [root === undefined ? '' : `root=${encodeURIComponent(root)}`, ...(all === true ? ['scope=all'] : [])].filter(Boolean);

@@ -46,22 +46,43 @@ export interface SunxTemplateEntry {
   shadowed: boolean;
 }
 
+export type SunxTemplateLang = 'en' | 'zh';
+
 /** 程序内置模板（批三,链底分发随 npm 包）：首枚「反向采访建席」——一次只问一个问题 → 大白话复述
- *  目标与流程 → 问清数据源/验收/禁止事项 → 固化 charter 与首条 schedule 建议。charter 恒英文单语
- *  （进 sunx 会话章程=提示词面,§14）；同 id 用户档（项目/全局）遮蔽本行。 */
-const BUILTIN_SUNX_TEMPLATES: Array<{ id: string; name: string; description?: string; charter: string }> = [
+ *  目标与流程 → 问清数据源/验收/禁止事项 → 固化 charter 与首条 schedule 建议。内置默认品性随当前
+ *  界面语言（en/zh）返回对应文案（2026-12-25 用户裁定「写入默认品性识别当前语言」）；同 id 用户档
+ *  （项目/全局）遮蔽本行。 */
+const BUILTIN_SUNX_TEMPLATES: Array<{
+  id: string;
+  name: Record<SunxTemplateLang, string>;
+  description: Record<SunxTemplateLang, string>;
+  charter: Record<SunxTemplateLang, string>;
+}> = [
   {
     id: 'interview',
-    name: 'Reverse-interview standup',
-    description: 'Question-driven charter building: one question at a time, plain-language restatement, then data sources / acceptance / prohibitions.',
-    charter: [
-      'Build the Sunx charter by interviewing the user — ask exactly ONE question per turn, wait for the answer, then continue. Never batch questions.',
-      '',
-      "1. Outcome. Ask what the Sunx should drive toward, in the user's own words.",
-      '2. Restate. Summarize the goal and the working flow back in plain language; have the user confirm or correct it.',
-      '3. Pin down, one question each: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
-      '4. Finalize. Write the charter from the answers, then propose the first scheduled task for user approval before creating anything.',
-    ].join('\n'),
+    name: { en: 'Reverse-interview standup', zh: '反向采访建席' },
+    description: {
+      en: 'Question-driven charter building: one question at a time, plain-language restatement, then data sources / acceptance / prohibitions.',
+      zh: '以提问驱动的品性构建：一次只问一个问题，用大白话复述，再问清数据源/验收标准/禁止事项。',
+    },
+    charter: {
+      en: [
+        'Build the Sunx charter by interviewing the user — ask exactly ONE question per turn, wait for the answer, then continue. Never batch questions.',
+        '',
+        "1. Outcome. Ask what the Sunx should drive toward, in the user's own words.",
+        '2. Restate. Summarize the goal and the working flow back in plain language; have the user confirm or correct it.',
+        '3. Pin down, one question each: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
+        '4. Finalize. Write the charter from the answers, then propose the first scheduled task for user approval before creating anything.',
+      ].join('\n'),
+      zh: [
+        '通过逐个向用户提问来建立 Sunx 品性——每轮只问一个问题，等用户回答后再继续，绝不一次抛出多个问题。',
+        '',
+        '1. 目标。用用户自己的话询问这个 Sunx 要推动什么结果。',
+        '2. 复述。用大白话把目标和协作流程复述给用户，请其确认或纠正。',
+        '3. 逐项问清（每次只问一个）：数据源（读什么、在哪里）、验收标准（怎样算完成）、硬性禁止事项（绝不能发生什么）。',
+        '4. 定稿。根据回答写出品性章程，然后在创建任何内容之前，先向用户提议首个定时任务并等待批准。',
+      ].join('\n'),
+    },
   },
 ];
 
@@ -75,7 +96,7 @@ const BUILTIN_SUNX_TEMPLATES: Array<{ id: string; name: string; description?: st
  * 遮蔽语义（与 listAgents/listTeams 视图逐层同构）：项目最高（同 id 撞全局，被撞全局行 shadowed:true
  * 保留在列）；全局垫底。
  */
-export function listSunxTemplates(root: string | null, globalDir?: string): Listing<SunxTemplateEntry> {
+export function listSunxTemplates(root: string | null, globalDir?: string, lang: SunxTemplateLang = 'en'): Listing<SunxTemplateEntry> {
   const warnings: string[] = [];
   /** 单目录扫描：仅收 <id>/sunx.md 常规目录（沿 listAgents 几何，无 sunx.md 的目录跳过） */
   const scan = (dir: string, scope: Scope): Map<string, SunxTemplateEntry> => {
@@ -112,7 +133,14 @@ export function listSunxTemplates(root: string | null, globalDir?: string): List
   // builtin 链底（批三,spec 2026-12-14-dynamic-prompt-slots §6）：程序内置模板只喂创建弹窗不进运行链；
   // 同 id 用户档（项目/全局）遮蔽 builtin 行（shadowed:true 保留在列,视图口径同上）
   const userIds = new Set([...projectEntries.keys(), ...globalEntries.keys()]);
-  const builtinEntries = BUILTIN_SUNX_TEMPLATES.map((t) => ({ ...t, source: 'builtin' as const, shadowed: userIds.has(t.id) }));
+  const builtinEntries = BUILTIN_SUNX_TEMPLATES.map((t) => ({
+    id: t.id,
+    name: t.name[lang],
+    description: t.description[lang],
+    charter: t.charter[lang],
+    source: 'builtin' as const,
+    shadowed: userIds.has(t.id),
+  }));
   return {
     entries: [
       ...[...globalEntries.values()].sort(byId),

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ExpandableTextarea } from './expandable-textarea';
@@ -75,5 +77,15 @@ describe('ExpandableTextarea 大文本域弹窗编辑/预览', () => {
     const dialog = screen.getByRole('dialog', { name: '品性' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Markdown preview' }));
     expect(within(dialog).getByText('Nothing to preview')).toBeDefined();
+  });
+
+  it('悬浮展开钮只留图标：不铺底层背景框/边线/阴影（四处共用单点）', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'app.css'), 'utf8');
+    const base = /\.sx-expandable-btn \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(base).toContain('background: transparent');
+    expect(base).toContain('border: none');
+    expect(base).not.toContain('box-shadow');
+    const hover = /\.sx-expandable-btn:hover:not\(:disabled\) \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(hover).not.toContain('background');
   });
 });

@@ -565,6 +565,12 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                       },
                     ]
                   : []),
+                {
+                  id: 'save-as',
+                  label: t('Save as…', '另存为…'),
+                  icon: <Download size={14} strokeWidth={1.75} />,
+                  onSelect: saveAs,
+                },
                 { id: 'path-sep', divider: true, label: '', onSelect: () => undefined },
                 {
                   id: 'copy-abs',
@@ -580,12 +586,6 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   icon: pathCopied === 'rel' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />,
                   keepOpen: true,
                   onSelect: () => copyPath(relOf(), 'rel'),
-                },
-                {
-                  id: 'save-as',
-                  label: t('Save as…', '另存为…'),
-                  icon: <Download size={14} strokeWidth={1.75} />,
-                  onSelect: saveAs,
                 },
               ]}
             />

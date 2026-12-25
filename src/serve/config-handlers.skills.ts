@@ -37,7 +37,8 @@ export function handleSunxTemplatesGet(io: ConfigHandlerIo, req: http.IncomingMe
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
   const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : null;
-  const listing = listSunxTemplates(root);
+  const lang = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
+  const listing = listSunxTemplates(root, undefined, lang);
   io.send(res, 200, {
     entries: listing.entries.map((e) => ({
       id: e.id,

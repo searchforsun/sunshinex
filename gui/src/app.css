@@ -4495,7 +4495,6 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-font-preset-card { background: color-mix(in srgb, var(--fg) 4%, var(--surface-elevated)); }
 .sx-font-preset-card:hover:not(.active) { background: color-mix(in srgb, var(--fg) 7%, var(--surface-elevated)); }
 .sx-font-preset-card.active { background: color-mix(in srgb, var(--fg) 11%, var(--surface-elevated)); }
-.sx-raw-card .sx-raw-controls button { border: none; }
 .sx-raw-card .sx-raw-controls button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
 .sx-team-body pre { border: none; }
 
@@ -6865,10 +6864,10 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-expandable-textarea > textarea,
 .sx-editor-modal-fields .sx-expandable-textarea > textarea,
 .sx-sunx-field .sx-expandable-textarea > textarea { padding-right: 36px; }
-.sx-expandable-btn { position: absolute; top: 6px; right: 6px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-elevated); color: var(--fg-icon); box-shadow: var(--elev-card); opacity: 0; pointer-events: none; transition: opacity var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter), background var(--dur-basic) var(--ease-enter); }
+.sx-expandable-btn { position: absolute; top: 6px; right: 6px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--fg-icon); opacity: 0; pointer-events: none; transition: opacity var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter); }
 .sx-expandable-textarea:hover > .sx-expandable-btn,
 .sx-expandable-textarea:focus-within > .sx-expandable-btn { opacity: 1; pointer-events: auto; }
-.sx-expandable-btn:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, var(--surface-elevated)); }
+.sx-expandable-btn:hover:not(:disabled) { color: var(--fg); }
 .sx-expandable-btn:disabled { display: none; }
 @media (hover: none) {
   .sx-expandable-btn:not(:disabled) { opacity: 1; pointer-events: auto; }

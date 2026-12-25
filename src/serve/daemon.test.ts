@@ -2378,6 +2378,16 @@ describe('sunx P2 /settings/sunx-templates 端点', () => {
         '无 root 只出全局面(shared 不再被项目遮蔽)+builtin 链底',
       );
       assert.deepEqual(gBody.warnings, [], '项目坏档随项目级跳过不出 warning');
+
+      // 内置默认品性跟随当前语言：lang=zh 返回中文名称/说明/正文（用户模板不翻译）
+      const zh = await fetch(`${base}/settings/sunx-templates?lang=zh`, { headers: AUTH });
+      assert.equal(zh.status, 200);
+      const zhBuiltin = ((await zh.json()) as SunxTemplatesBody).entries.find((e) => e.id === 'interview');
+      assert.ok(zhBuiltin !== undefined);
+      assert.equal(zhBuiltin.name, '反向采访建席', '中文界面下内置模板名称中文');
+      assert.ok(zhBuiltin.description?.includes('一次只问一个问题'), '中文界面下描述中文');
+      assert.ok(zhBuiltin.charter.includes('每轮只问一个问题'), '中文界面下品性正文中文');
+      assert.ok(!zhBuiltin.charter.includes('Build the Sunx charter'), '中文界面下不返回英文默认品性');
     });
   });
 });
