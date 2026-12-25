@@ -157,6 +157,14 @@ export function onChildEvent(ctrl: SessionController, e: SessionEvent, label: st
         else if (messageLine !== undefined) transcript = [...transcript, { kind: 'message' as const, text: messageLine }];
       }
       break;
+    case 'notice': {
+      // 外置 ACP plan/脏树保留等会话级提示：落文本行（保持顺序：先收束半行与思考段）
+      flushBuf();
+      closeThink();
+      const text = e.text ?? '';
+      if (text !== '') transcript = [...transcript, { kind: 'text' as const, text }];
+      break;
+    }
     case 'usage':
       // per-run turnTotal 为该子智能体 run 的累计值（单一 run），直接采信。
       // P9 收编:会话级 child token 累计唯一权威在内核统计面（per-child 水位,stats 事件同步臂）——
