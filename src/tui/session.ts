@@ -687,8 +687,9 @@ export class SessionController {
   dispose(): void {
     if (this.kickTimer !== undefined) clearInterval(this.kickTimer);
     this.kickTimer = undefined;
-    // MCP 连接收口：关闭 stdio 子进程防悬挂（fire-and-forget，退出路径零阻塞）
+    // MCP 连接收口 + Harness 总收口（外置智能体会话随 dispose 关闭）：均 fire-and-forget，退出路径零阻塞
     void this.runtime.harness.mcpClose();
+    void this.runtime.harness.dispose();
   }
 
   closeTask(): void { // 公开 = 拆分件 commands-plan 消费（D52）

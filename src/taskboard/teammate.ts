@@ -270,11 +270,13 @@ export class Teammate {
   }
 
   /** 进程收口(仅退出链/资源释放使用,非用户面操作):stoppedFlag 短路 claim/worker + 在跑任务随停;
+   *  外部成员随停关闭其长驻会话(按成员名 closeSession——会话键=label=成员名);
    *  用户面的「打断当前任务」走 interruptCurrent(成员存活)——成员本身无停止概念(上下文承载体) */
   stop(): void {
     this.stoppedFlag = true;
     this.abort.abort();
     this.currentTaskAbort?.abort(); // 在跑任务随停(否则 agent_team_task_stop 按名打断后 Reactor 还要跑到回合尾)
+    if (this.externalId !== undefined) void this.deps.externalRunner?.closeSession(this.name);
   }
 
   /** 打断当前在跑任务(成员=上下文承载体无生命周期,任务才有生命周期)——
@@ -349,6 +351,7 @@ ${task.spec}` },
           cwd: this.deps.root,
           deadlineAt: startedAt + this.taskTimeoutMs,
           signal: taskAbort.signal,
+          pinned: true,
           onEvent: tagger,
         });
       } catch (e) {

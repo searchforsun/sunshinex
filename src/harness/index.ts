@@ -239,6 +239,8 @@ export class Harness {
   readonly artifacts: ArtifactCollector;
   /** 子智能体执行单元（spawn 已注册进主链工具面；fork 子面一律派生剔除） */
   readonly runner: SubagentRunner;
+  /** 外置智能体执行单元（Runner 同款：会话 control/status 与 dispose 的宿主持有面） */
+  readonly externalRunner: ExternalAgentRunner;
   /** 板通道成员实例化缝（teamAdapter：agent_id 角色框定+mountTeammate 全链）——八件套
    *  create_agent_teammate 执行面唯一消费 */
   private readonly teamAdapter: { spawn(input: SubagentSpawnInput, teamId: string): Result<{ name: string }> };
@@ -631,12 +633,14 @@ export class Harness {
     // （runner load 与描述清单同源,测试钉决议源）；ask 接缝透传 = ACP 审批路由（§5.4）
     const externalEntries = opts.externalAgents ?? loadExternalAgents().entries;
     const externalEnabled = externalEntries.filter((e) => e.enabled);
-    const externalRunner = new ExternalAgentRunner({
+    this.externalRunner = new ExternalAgentRunner({
       sandbox: this.sandbox,
       ...(dataDir !== undefined ? { dataDir } : {}),
       ...(opts.ask !== undefined ? { ask: opts.ask } : {}),
       ...(opts.externalAgents !== undefined ? { load: () => ({ entries: opts.externalAgents!, warnings: [] }) } : {}),
+      ...(opts.onEvent !== undefined ? { onEvent: opts.onEvent } : {}),
     });
+    const externalRunner = this.externalRunner;
     // 子智能体执行单元：注册表/安全链/上下文/模型同源装配（registry 实例于工具装配点前 hoist 构造——同上引用同名局部）
     this.runner = new SubagentRunner(
       {
@@ -1115,10 +1119,11 @@ export class Harness {
    *  （回填前查旗，新句柄直接 close——见构造期 .then 回填处） */
   private disposed = false;
 
-  /** 运行时收口：置终态旗、摘链面端口并关本地过滤代理（幂等——off/远程/已收口恒 no-op）。
+  /** 运行时收口：置终态旗、关全部外置智能体会话、摘链面端口并关本地过滤代理（幂等——off/远程/已收口恒 no-op）。
    *  消费面：SessionRuntime.disposeRuntime（reset/teardown/close 共用内脏收口单点） */
   async dispose(): Promise<void> {
     this.disposed = true;
+    await this.externalRunner.dispose();
     const proxy = this.netProxy;
     this.netProxy = null;
     this.safety.setNetworkProxyPort(null);
