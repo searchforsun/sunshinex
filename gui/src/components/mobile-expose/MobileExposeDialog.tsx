@@ -6,6 +6,7 @@ import { openExternalUrl } from '../../ui-util';
 import { ModalShell } from '../../components/modal-shell';
 import { BusyContent } from '../../components/busy';
 import { useCopyFeedback } from '../../use-copy-feedback';
+import { extractTunnelToken } from '../../../../src/config/expose-input';
 
 /**
  * MobileExposeDialog——手机远程访问弹窗（远程暴露 Task 5，纯呈现件）：
@@ -92,10 +93,8 @@ export function MobileExposeDialog(props: {
   const saveCustom = (): void => {
     if (onSaveCustomHost === undefined || savingCustom) return;
     // token 兼容整条安装命令（「只给参数」形态：CF 后台给的是
-    // `cloudflared-…exe service install eyJ…` 整条——从中抠出 eyJ 开头的 token 段，用户不用手抠）
-    const rawToken = tokenDraft.trim();
-    const extracted = /eyJ[A-Za-z0-9_-]{20,}/.exec(rawToken);
-    const token = extracted !== null ? extracted[0] : rawToken;
+    // `cloudflared-…exe service install eyJ…` 整条——共享提取器与 CLI 同源，用户不用手抠）
+    const token = extractTunnelToken(tokenDraft);
     setSavingCustom(true);
     void onSaveCustomHost(hostDraft.trim(), token).then((err) => {
       if (err === null) {

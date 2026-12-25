@@ -20,6 +20,7 @@ import { runTeams, TEAMS_FLAG_KEYS } from './commands/teams';
 import { runVoiceModels, VOICE_FLAG_KEYS } from './commands/voice-models';
 import { runExternalAgents, EXTERNAL_AGENTS_FLAG_KEYS } from './commands/external-agents';
 import { runChannels, CHANNELS_FLAG_KEYS } from './commands/channels';
+import { runExpose, EXPOSE_FLAG_KEYS } from './commands/expose';
 import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
 import { loadSettingsChain } from '../config/settings';
 import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
@@ -144,6 +145,9 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       if (code !== 0) process.exitCode = code;
       return;
     }
+    case 'expose':
+      // runExpose 吃原始 token 形态（string[]，返回 exit code）：positional 透传，expose 词汇表旗标回填
+      return dispatchCatalogCommand(args, EXPOSE_FLAG_KEYS, runExpose);
     case 'tui': {
       if (opts.runTui === undefined) {
         console.error(t('interactive TUI is not available in this CLI bundle', '此 CLI 束不提供交互式 TUI'));
