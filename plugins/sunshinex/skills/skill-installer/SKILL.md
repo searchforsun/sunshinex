@@ -49,4 +49,4 @@ The built-in `sunshinex`, `browser-use`, and `computer-use` plugins are installe
 
 - Install only what the user asked for; do not overwrite an existing skill or plugin without explicit permission or `--force`.
 - Never edit `settings.json` directly to install skills; install files and let the loader discover them.
-- Report the exact installed path(s), skill id(s), and whether a new session is needed after installation.
+- Report the exact installed path(s), skill id(s), and that the skill is usable right away in the current conversation (no new session needed).

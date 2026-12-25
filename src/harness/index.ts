@@ -388,8 +388,9 @@ export class Harness {
     // 团队门面先于工具装配创建（team 工具经它按 id 解析章程，spec §3.3；纯构造无副作用——list/get/resolve 全惰性现读）
     this.teams = createTeamsFacade(base);
     // 子智能体注册表（hoist 自 runner 装配点，§3.3）：team/agent 工具接缝与下方 SubagentRunnerDeps
-    // 共用同一同名局部（同实例零二义）；agents 两级目录（全局 userConfigDir() + 项目 root）装配期一次性加载
-    // fail-fast（项目遮蔽全局；运行期零增删）
+    // 共用同一同名局部（同实例零二义）；启动装载 fail-fast 作装配校验（项目遮蔽全局），显式解析
+    // （load_subagent/spawn/create_agent_teammate/团队成员名）按需 live 读盘——会中新写 agent 即时可用，
+    // available agents 清单仍会话快照 + 漂移尾追
     const agents = new AgentRegistry();
     agents.registerBuiltins();
     agents.loadAgents(base, userConfigDir());

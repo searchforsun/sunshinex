@@ -95,7 +95,7 @@ export class DriftDetector {
     }
     const agents = agentSig(this.deps.configRoot ?? this.deps.root);
     if (agents !== this.agentsBaseline) {
-      out.push(...sigDiffNotices('[agents]', this.agentsBaseline, agents, 'load the agent card with the load_subagent tool (usable in a new session)'));
+      out.push(...sigDiffNotices('[agents]', this.agentsBaseline, agents, 'load the agent card with the load_subagent tool (usable immediately)'));
       this.agentsBaseline = agents;
     }
     const teams = teamSig(this.deps.configRoot ?? this.deps.root);

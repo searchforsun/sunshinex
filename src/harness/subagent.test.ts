@@ -71,6 +71,48 @@ test('AgentRegistry：目录注册制加载与畸形 fail-fast（同 skills/MCP 
   }
 });
 
+test('AgentRegistry：显式解析 live 读盘——会中新写 agent 即时可用，坏档不拖垮其它条目，内置停用 tombstone 生效', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ag-live-'));
+  const globalDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-ag-live-global-'));
+  try {
+    const writeAgent = (base: string, id: string, md: string): void => {
+      fs.mkdirSync(path.join(base, 'agents', id), { recursive: true });
+      fs.writeFileSync(path.join(base, 'agents', id, 'agent.md'), md);
+    };
+    const reg = new AgentRegistry();
+    reg.registerBuiltins();
+    reg.loadAgents(root, globalDir);
+    assert.throws(() => reg.resolve('late'), /not found/i);
+
+    // 会话装配后新写全局/项目 agent：无需重新 loadAgents，显式解析立即可见
+    writeAgent(globalDir, 'glob-late', '---\nname: Global Late\ndescription: gd\n---\nglobal framing');
+    fs.mkdirSync(path.join(root, '.sunshinex', 'agents', 'late'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.sunshinex', 'agents', 'late', 'agent.md'), '---\nname: Late\ndescription: ld\nmodel: m1\n---\nlate framing');
+    assert.equal(reg.resolve('glob-late').name, 'Global Late');
+    assert.equal(reg.resolve('late').framing, 'late framing');
+    // 新写项目同名覆盖较低全局层
+    writeAgent(globalDir, 'late', '---\nname: Old Late\n---\nold');
+    assert.equal(reg.resolve('late').framing, 'late framing');
+
+    // 新写的坏档不影响其它 agent 的 live 解析
+    fs.mkdirSync(path.join(root, '.sunshinex', 'agents', 'broken'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.sunshinex', 'agents', 'broken', 'agent.md'), 'no frontmatter');
+    assert.equal(reg.resolve('glob-late').name, 'Global Late');
+    assert.throws(() => reg.resolve('broken'), /not found/i);
+
+    // 会中新写 enabled:false 的内置角色 tombstone：内置兜底立即可见停用
+    fs.mkdirSync(path.join(globalDir, 'agents', 'planner'), { recursive: true });
+    fs.writeFileSync(path.join(globalDir, 'agents', 'planner', 'agent.md'), '---\nname: Planner Off\n---\nbody');
+    fs.writeFileSync(path.join(globalDir, 'agents', 'planner', 'agent.md'), '---\nname: Planner Off\nenabled: false\n---\nbody');
+    assert.throws(() => reg.resolve('planner'), /not found/i);
+    // 非法 id 不拼路径、按未找到失败
+    assert.throws(() => reg.resolve('../escape'), /not found/i);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(globalDir, { recursive: true, force: true });
+  }
+});
+
 /* ---------- G8c-T1：AgentRegistry 两级装载（全局先装、项目遮蔽）+ 宽容视图 ---------- */
 
 describe('G8c-T1 两级装载与宽容视图', () => {

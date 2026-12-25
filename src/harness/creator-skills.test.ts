@@ -50,7 +50,8 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
 });
 
 test('creator skills: live-refresh semantics match runtime and GUI behavior', () => {
-  assert.match(read('agent-creator'), /becomes usable in a new conversation/);
+  assert.match(read('agent-creator'), /usable right away in this conversation/);
+  assert.match(read('agent-creator'), /Agents settings/);
   assert.match(read('team-creator'), /used right away in this conversation/);
   assert.match(read('team-creator'), /Agent Teams settings updates immediately/);
   for (const id of ['mcp-creator', 'external-agent-creator', 'plugin-creator']) {

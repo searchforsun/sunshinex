@@ -82,10 +82,10 @@ export const SESSION_RENEWAL_LINE =
 export const SKILLS_INSTALL_LINE =
   'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill plugins install via `sunshinex skills install <git-url|owner/repo|dir> [--as <plugin-id>]` into ~/.sunshinex/plugins/<plugin-id>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use plugin-prefixed ids <plugin-id>:<skill-id>, are removed with `sunshinex skills remove <plugin-id>`, and appear in the available skills list under those ids.';
 
-/** 智能体定义政策行：模型可自助定义 agent.md（项目/全局两级）；新写入的 agent 在下一会话可用
- *  （当前会话 agents 清单是冻结快照）。用户侧 `$<id>` 软引用（对标 SKILLS_INSTALL_LINE） */
+/** 智能体定义政策行：模型可自助定义 agent.md（项目/全局两级）；新写入的 agent 即时可经 load_subagent/spawn
+ *  解析（自动 agents 清单快照仍会话级冻结，变更走漂移尾追）。用户侧 `$<id>` 软引用（对标 SKILLS_INSTALL_LINE） */
 export const AGENTS_INSTALL_LINE =
-  'To define an agent, write <root>/agents/<id>/agent.md (frontmatter: name/description/version; body = role framing) under the project agents root (.sunshinex/agents) or the global agents root (~/.sunshinex/agents); users reference an agent as "$<id>"; a newly written agent becomes usable in a new session.';
+  'To define an agent, write <root>/agents/<id>/agent.md (frontmatter: name/description/version; body = role framing) under the project agents root (.sunshinex/agents) or the global agents root (~/.sunshinex/agents); users reference an agent as "$<id>"; a newly written agent is usable immediately via load_subagent and spawn.';
 
 /** 团队安装政策行（spec §5）：模型可自助预定义团队（members 引用 agents 注册表 id）。
  *  用户侧双形：Markdown 链接 target team:<team-id>（GUI 实体 chip 展开形）或 #<team-id> 软引用（TUI 输入形） */

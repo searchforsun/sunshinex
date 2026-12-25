@@ -1250,7 +1250,7 @@ export function makeAgentTool(agents: { get(id: string): { id: string; name: str
     },
     name: 'load_subagent',
     description:
-      "Load a registered agent's card (role framing) by id from the available agents catalog, then delegate via spawn with that agent_id — the role belongs to the delegate, not to you. The agents catalog is a session snapshot: agents announced later by an [agents] notice become loadable in a new session. Live teammates from create_agent_teammate already carry their framing in this session, so their cards need no loading",
+      "Load a registered agent's card (role framing) by id from the available agents catalog, then delegate via spawn with that agent_id — the role belongs to the delegate, not to you. Agents are live: one you create (or one announced by a later [agents] notice in this conversation) is loadable immediately — no new session needed. Live teammates from create_agent_teammate already carry their framing in this session, so their cards need no loading",
     category: 'read' as const,
     fullObservation: true,
     executor: async (input: ToolInput) => {

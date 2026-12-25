@@ -1,11 +1,12 @@
 /** 子智能体执行单元（单一权威）：fork 组装（seedHistory = 主链快照 + 角色行/任务行，行号与 action 词汇对齐 graph 先例）→ 执行 → 终态一行回写。
  *  静态定义/落位/解析原语（ROLE_PRESETS/parseAgentFrontmatter/agentsDir/listAgentDefs）
  *  已下沉 agent-defs 叶（Q 环解：消除 catalog/agents↔harness/subagent 与 subagent↔reactor↔context/index 环），原路径再导出。
- *  前缀缓存纪律：定义装配期一次性加载 fail-fast、运行期零增删（同 skills/MCP 纪律）；文案恒英文单语（角色行/工具 description 直接进模型） */
+ *  前缀缓存纪律：available agents 清单快照会话级冻结（变更走漂移尾追）；显式角色解析（load_subagent/spawn）现读两级盘，新 agent 即时可用；文案恒英文单语（角色行/工具 description 直接进模型） */
 import * as fs from 'fs';
 import * as path from 'path';
 import { AgentRole, ModelTier, OutputStyle, ReasoningEffort, SessionEvent, SessionKind, SubagentSpawnInput } from '../types';
 import { parseEffort } from '../config/effort';
+import { userConfigDir } from '../config/env';
 import { currentSettingsEnv } from '../config/settings';
 import { EXTERNAL_AGENT_DEFAULT_DEADLINE_MS } from '../config/termination-config';
 import { Result, ok, fail } from '../result';
@@ -79,8 +80,11 @@ interface AgentDef {
   effort?: string;
 }
 
-/** 注册表：四角色内建注册 + agents/{id}/agent.md 装配期一次性加载（fail-fast，运行期零增删）。
- * 内建预设与目录注册制均为英文单语直存（角色行直接进 fork 提示词）；目录注册制正文为用户自撰物料、原样直存 */
+/** 注册表：四角色内建注册 + agents/{id}/agent.md 目录装载。
+ *  启动装载（loadAgents）仍 fail-fast 负责装配校验；显式解析（resolve，供 load_subagent / spawn /
+ *  create_agent_teammate / 团队成员名）在装配根存在时按需现读两级磁盘——与 load_agent_teams 的 live 口径
+ *  一致，会中新写 agent 立即可加载/派发；自动注入的 available agents 清单仍是会话开始快照（漂移尾追）。
+ *  内建预设与目录注册制均为英文单语直存（角色行直接进 fork 提示词）；目录注册制正文为用户自撰物料、原样直存 */
 export class AgentRegistry {
   private defs = new Map<string, AgentDef>();
   private builtins = new Map<string, { name: string; framing: string }>();
@@ -88,6 +92,10 @@ export class AgentRegistry {
    *  「停用不遮蔽低层同 id」语义保留：tombstone 仅在 defs 无同 id 时生效（低层 enabled 条目
    *  照常入 defs 遮蔽内建，停用层不拦） */
   private disabledBuiltins = new Set<string>();
+  /** live 解析根（loadAgents 记录）：存在时 resolve 现读两级目录，未调用 loadAgents 的内建-only 装配面
+   *  （graph 回退等）保持原快照语义 */
+  private liveRoot?: string;
+  private liveGlobalDir?: string;
 
   registerBuiltins(): void {
     for (const role of Object.keys(ROLE_PRESETS) as AgentRole[]) {
@@ -104,8 +112,15 @@ export class AgentRegistry {
    *  装配纪律不变：任一级畸形文件整次 loadAgents throw（fail-fast 语义零变）；enabled:false 条目
    *  装配期剔除（loadAgentsFrom 内，见该函数注释） */
   loadAgents(projectRoot: string, globalDir?: string): void {
-    this.loadAgentsFrom(agentsDir('global', projectRoot, globalDir));
-    this.loadAgentsFrom(agentsDir('project', projectRoot, globalDir));
+    this.liveRoot = projectRoot;
+    this.liveGlobalDir = globalDir ?? userConfigDir();
+    this.loadAgentsFrom(agentsDir('global', projectRoot, this.liveGlobalDir));
+    this.loadAgentsFrom(agentsDir('project', projectRoot, this.liveGlobalDir));
+  }
+
+  /** frontmatter 解析产物 → AgentDef（装载与 live 解析共用单点，防字段面漂移） */
+  private defOf(id: string, meta: ReturnType<typeof parseAgentFrontmatter>): AgentDef {
+    return { id, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}), ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}), ...(meta.model !== undefined ? { model: meta.model } : {}), ...(meta.effort !== undefined ? { effort: meta.effort } : {}) };
   }
 
   /** 单级目录装载：扫 <dir>/<id>/agent.md；目录不存在 = 空注册（不算错）；畸形文件整次 fail-fast（同 skills/MCP 装配纪律）。
@@ -127,13 +142,50 @@ export class AgentRegistry {
         if (entry.name in ROLE_PRESETS) this.disabledBuiltins.add(entry.name);
         continue;
       }
-      this.defs.set(entry.name, { id: entry.name, name: meta.name, description: meta.description, framing: meta.body, ...(meta.memory ? { memory: true } : {}), ...(meta.isolation ? { isolation: meta.isolation } : {}), ...(meta.executor ? { executor: meta.executor } : {}), ...(meta.executor !== undefined && meta.executor.startsWith('external:') ? { externalAgent: meta.executor.slice('external:'.length) } : {}), ...(meta.model !== undefined ? { model: meta.model } : {}), ...(meta.effort !== undefined ? { effort: meta.effort } : {}) });
+      this.defs.set(entry.name, this.defOf(entry.name, meta));
     }
+  }
+
+  /** live 解析单 id：按装载层序（global→project）现读盘，宽容跳过坏档（启动期 fail-fast 仍由 loadAgents 承担）；
+   *  禁止把任意字符串当目录名拼路径（只接受目录约定的 id 字符集）。返回值语义与装载后 resolve 一致：
+   *  同 id 启用条目后层覆盖前层；enabled:false 跳过且对内置角色记 tombstone（不删除低层已载条目）。 */
+  private resolveLive(id: string): { def?: AgentDef; disabledBuiltin: boolean } {
+    if (this.liveRoot === undefined) return { disabledBuiltin: this.disabledBuiltins.has(id) };
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id)) return { disabledBuiltin: false };
+    let def: AgentDef | undefined;
+    let disabledBuiltin = false;
+    for (const dir of [agentsDir('global', this.liveRoot, this.liveGlobalDir), agentsDir('project', this.liveRoot, this.liveGlobalDir)]) {
+      let md: string;
+      try {
+        md = fs.readFileSync(path.join(dir, id, 'agent.md'), 'utf8');
+      } catch {
+        continue;
+      }
+      let meta: ReturnType<typeof parseAgentFrontmatter>;
+      try {
+        meta = parseAgentFrontmatter(md);
+      } catch {
+        continue;
+      }
+      if (!meta.enabled) {
+        if (id in ROLE_PRESETS) disabledBuiltin = true;
+        continue;
+      }
+      def = this.defOf(id, meta);
+    }
+    return { ...(def !== undefined ? { def } : {}), disabledBuiltin };
   }
 
   resolve(id: string): AgentDef {
     // B-P1 批二遮蔽化（spec §5.5）：目录注册（global→project 就近）先于内建兜底——同名 agent.md
     // 覆盖预设角色；tombstone（D136）拦停用内建的兜底回退；两者皆无 → throw（fail-fast 语义零变）
+    if (this.liveRoot !== undefined) {
+      const live = this.resolveLive(id);
+      if (live.def !== undefined) return live.def;
+      const b = this.builtins.get(id);
+      if (b && !live.disabledBuiltin) return { id, name: b.name, description: b.framing, framing: b.framing };
+      throw new Error(`Subagent not found: ${id}`);
+    }
     const def = this.defs.get(id);
     if (def) {
       return def;
