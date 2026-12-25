@@ -1,6 +1,7 @@
 // 警告过滤必须首个 import（node:sqlite 实验横幅在 import 链内即发射）
 import '../warning-filter';
 export { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
+export { ensureCliShim, prependShimPath } from '../config/cli-shim';
 import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

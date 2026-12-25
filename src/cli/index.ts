@@ -18,6 +18,7 @@ import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEY
 import { runTui } from '../tui/entry';
 import { loadSettingsChain } from '../config/settings';
 import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
+import { ensureCliShim, prependShimPath } from '../config/cli-shim';
 import { parseLanguage, setLanguage, t } from '../i18n';
 import { EFFORT_ORDER } from '../model/adapter';
 import { readFileSync } from 'node:fs';
@@ -296,6 +297,14 @@ async function main(): Promise<void> {
     case 'tui': {
       const d = resolveCommandDir(args);
       if (d === undefined) return;
+      // 会话内 CLI 启动器（~/.sunshinex/bin）：TUI 启动前写 sh/cmd 并注入本进程 PATH（会话/子进程继承）。
+      // 失败不阻断 TUI；SUNSHINEX_CLI_SHIM=off 可整体关闭（测试环境/排障）。
+      if (process.env.SUNSHINEX_CLI_SHIM !== 'off') {
+        try {
+          ensureCliShim({ execPath: process.execPath, cliScript: path.resolve(process.argv[1] ?? __filename), electron: Boolean(process.versions.electron) });
+          prependShimPath(process.env);
+        } catch { /* best effort */ }
+      }
       return runTui({ ...args, positional: d.dir ? [d.dir] : [] });
     }
     default:

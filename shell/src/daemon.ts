@@ -30,6 +30,17 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
   const dm = await import(url.pathToFileURL(paths.daemonEntry).href);
   const GuiDaemon = dm.GuiDaemon ?? dm.default?.GuiDaemon;
   if (GuiDaemon === undefined) throw new Error('daemon entry missing GuiDaemon export');
+  // 会话内 CLI 启动器（~/.sunshinex/bin）：daemon 束导出 ensureCliShim/prependShimPath，
+  // daemon.start 前写入 sh/cmd 并注入 PATH（会话与子进程继承；electron 经 ELECTRON_RUN_AS_NODE）。
+  // best effort：启动器缺失/写失败不得阻断桌面主流程。
+  try {
+    if (typeof dm.ensureCliShim === 'function') {
+      dm.ensureCliShim({ execPath: process.execPath, cliScript: paths.cliEntry, electron: true });
+    }
+    if (typeof dm.prependShimPath === 'function') dm.prependShimPath(process.env);
+  } catch (err) {
+    console.error('[shell] cli shim setup failed:', err);
+  }
   await yieldLoop();
 
   const rm = await import(url.pathToFileURL(paths.buildModelEntry).href);

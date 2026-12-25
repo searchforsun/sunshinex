@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { GuiDaemon, LOOPBACK_HOST, assembleGuiModel } from '../../serve/daemon';
 import { buildModel } from '../../runtime';
 import { resolveDataDir } from '../../config/data-dir';
+import { ensureCliShim, prependShimPath } from '../../config/cli-shim';
 import type { CliArgs } from '../../entry-shared';
 import { resolveCommandDir } from '../dir-arg';
 import { t } from '../../i18n';
@@ -71,6 +72,15 @@ export async function runServe(args: CliArgs): Promise<void> {
   for (const w of assembled.warnings) console.error(t(`settings warning: ${w}`, `settings 警告：${w}`));
   const daemon = new GuiDaemon({ model: assembled.model, staticRoot, providerRoot });
   const s = await daemon.start({ port, ...(tokenFlag !== undefined ? { token: tokenFlag } : {}), discovery: { source: 'serve' } });
+
+  // 会话内 CLI 启动器（~/.sunshinex/bin）：daemon 就绪后写入 sh/cmd 并注入本进程 PATH（会话/子进程继承）。
+  // 失败不阻塞 serve——启动器是可用性增强，非服务前置条件；SUNSHINEX_CLI_SHIM=off 可整体关闭。
+  if (process.env.SUNSHINEX_CLI_SHIM !== 'off') {
+    try {
+      ensureCliShim({ execPath: process.execPath, cliScript: path.resolve(process.argv[1] ?? __filename), electron: Boolean(process.versions.electron) });
+      prependShimPath(process.env);
+    } catch { /* best effort */ }
+  }
 
   // token 带外通道（§4.3）：写 <dataDir>/serve-token（dataDir 首启可能不存在，recursive 建）——工作区级
   // 落档只在给了预选目录时（无预选无工作区可挂，仅终端打印；GUI 首页建会话后 T2 workspace.json 补发现面）。
