@@ -205,20 +205,33 @@ export function useMenuData(conn: MenuDataConn, refreshGroupsRef: MutableRefObje
 
   /** config-changed 回源:他面(欢迎页输入框「添加工作区项目…」/他窗)创建/登记工作区后
    *  daemon afterCreate 广播帧——300ms 合帧防抖(skills 等高频帧幂等 GET)静默重拉组列表,新项目
-   *  免切页即显。conn 缺 onConfigChanged(旧测试桩)不订阅 */
+   *  免切页即显;CLI/daemon 创建的 Sunx 会话与群组（resource=sessions/sunx-groups）同拍合帧
+   *  bump sunxReload/sunxGroupsReload 即时可见。conn 缺 onConfigChanged(旧测试桩)不订阅 */
   useEffect(() => {
     if (typeof conn.onConfigChanged !== 'function') return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const off = conn.onConfigChanged(() => {
-      if (timer !== null) return;
-      timer = setTimeout(() => {
-        timer = null;
-        loadWorkspaces();
-      }, 300);
+    let sunxTimer: ReturnType<typeof setTimeout> | null = null;
+    const off = conn.onConfigChanged((f) => {
+      if (timer === null) {
+        timer = setTimeout(() => {
+          timer = null;
+          loadWorkspaces();
+        }, 300);
+      }
+      if (f.resource === 'sessions' || f.resource === 'sunx-groups') {
+        if (sunxTimer === null) {
+          sunxTimer = setTimeout(() => {
+            sunxTimer = null;
+            setSunxReload((v) => v + 1);
+            setSunxGroupsReload((v) => v + 1);
+          }, 300);
+        }
+      }
     });
     return () => {
       off();
       if (timer !== null) clearTimeout(timer);
+      if (sunxTimer !== null) clearTimeout(sunxTimer);
     };
   }, [conn, loadWorkspaces]);
 
