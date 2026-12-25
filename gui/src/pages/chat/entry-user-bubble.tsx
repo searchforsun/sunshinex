@@ -19,6 +19,7 @@ import { TurnConfirmDialog } from './rewind-confirm';
 import type { RewindOps } from './chat-types';
 import { ImageLightbox } from '../../ImageLightbox';
 import { TipButton } from './RunFooter';
+import { BusyContent } from '../../components/busy';
 import { platformMeta } from '../../channel-platforms';
 import { SunxIcon } from '../../sunx-icon';
 
@@ -239,6 +240,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
   const displayMd = entry.fromSunx !== undefined ? rawMd2.replace(FROM_SUNX_PREFIX, '').replace(FROM_SUNX_HINT, '') : rawMd2;
   const [confirm, setConfirm] = useState<{ text: string; images?: string[] } | null>(null);
   const [editHint, setEditHint] = useState('');
+  const [editSending, setEditSending] = useState(false);
   const confirmDialog = confirm !== null && rewindOps !== undefined && (
     <TurnConfirmDialog
       resend
@@ -281,6 +283,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
     setEditing(true);
   };
   const sendEdit = (): void => {
+    if (editSending) return;
     const text = draft.trim();
     if (text === '' && draftImages.length === 0) {
       setEditing(false); // 空文本且无图:关卡不发(现状保持;纯图允许——图片即消息)
@@ -298,9 +301,10 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
     const result = onSend !== undefined ? onSend(text, draftImages.length > 0 ? draftImages : undefined) : undefined;
     if (result === undefined) return; // 编辑钮仅在 onSend 在场时渲染;undefined=类型窄化空档直退
     // 成功才关卡;失败保卡保草稿(spec §9:提交失败草稿不丢,错误条已由 submitText 落)
+    setEditSending(true);
     void result.then(
-      () => setEditing(false),
-      () => undefined,
+      () => { setEditSending(false); setEditing(false); },
+      () => setEditSending(false),
     );
   };
   if (editing) {
@@ -324,6 +328,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
             onImageOpen={setEditLightbox}
             onAddImageFiles={appendDraftImages}
             onSend={sendEdit}
+            sending={editSending}
             onCancel={() => setEditing(false)}
             onOpenFile={onOpenFile}
           />
@@ -350,8 +355,10 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
                 <button type="button" className="user-edit-cancel" aria-label="cancel edit" data-tip={t('Cancel', '取消')} onClick={() => setEditing(false)}>
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
-                <button type="button" className="send tip-right" aria-label="send edit" data-tip={`${t('Send', '发送')} · Enter`} onClick={sendEdit}>
-                  <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
+                <button type="button" className="send tip-right" aria-label="send edit" data-tip={`${t('Send', '发送')} · Enter`} disabled={editSending} aria-busy={editSending} onClick={sendEdit}>
+                  <BusyContent busy={editSending}>
+                    <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
+                  </BusyContent>
                 </button>
               </div>
             }

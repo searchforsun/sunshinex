@@ -622,7 +622,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       {/* 删除确认弹窗(「弹窗确认,不是原地二次确认」):文案明示真删除
           范围(应用+相关会话记录+数据目录)不可恢复;确认=DELETE /channels/:id 真删除 */}
       {delAsk !== null && (
-        <ModalShell title={t('Delete channel', '删除通道')} onClose={() => setDelAsk(null)} modifier="sx-turn-confirm">
+        <ModalShell title={t('Delete channel', '删除通道')} onClose={() => { if (savingId !== delAsk.id) setDelAsk(null); }} modifier="sx-turn-confirm">
           <form
             id="sx-channel-del-form"
             className="sx-turn-confirm-body"

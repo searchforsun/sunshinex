@@ -9,6 +9,7 @@ import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
 import { baseModelName } from '../../ui-util';
 import { PlusAddIcon } from '../../components/project-row-ui';
+import { BusyContent } from '../../components/busy';
 import { FullAccessConfirmDialog } from '../../composer/full-access-confirm';
 import { useDeveloperMode } from '../../developer-mode';
 import { useShortcutKeys } from '../../shortcuts/store';
@@ -45,10 +46,14 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
   // full-access 升档确认弹窗(隔离路线 5):升档先弹卡收 confirm 票据,确认才发送;
   // 降档/其余档位不经弹窗(权威门在 daemon 409 needsConfirm,弹窗只做客户端意愿收集)
   const [faConfirmOpen, setFaConfirmOpen] = useState(false);
-  const confirmFullAccess = (): void => {
-    setFaConfirmOpen(false);
-    setSessMode('full-access');
-    conn.setSessionMode(sessionId, 'full-access', true).catch(() => {});
+  const confirmFullAccess = (): Promise<void> => {
+    return conn
+      .setSessionMode(sessionId, 'full-access', true)
+      .then(
+        () => { setSessMode('full-access'); },
+        () => {},
+      )
+      .finally(() => setFaConfirmOpen(false));
   };
   const modeLabel = sessionModeLabel(sessMode);
   // 悬浮提示与标签分叉(Task 14):远程 root 且 full-access 时 tip 追加「将在远程机器执行」注脚,
@@ -149,7 +154,7 @@ interface PillsRightProps {
    *  纯图附件(正文为空)也算——运行中「停止/发送」二选一按「空输入且无图」判停止 */
   readonly hasImages?: boolean;
   readonly send: () => void;
-  readonly interrupt: () => void;
+  readonly interrupt: () => void | Promise<unknown>;
   readonly connState: ConnectionState;
   readonly seeding: boolean;
   /** 冷打开在途(attach→快照)——发送同禁(与输入框同门) */
@@ -169,6 +174,15 @@ interface PillsRightProps {
 
 export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
   const { pillOpen, setPillOpen, conn, sessionId, ctxInfo, refreshCtx, runCount, steps, tokens, cacheTokens, modelInfo, setModelInfo, sessEffort, setSessEffort, running, input, send, interrupt, connState, seeding, opening = false, sendLoading, hasImages } = props;
+  const [stopping, setStopping] = useState(false);
+  const stop = (): void => {
+    if (stopping) return;
+    const result = interrupt();
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setStopping(true);
+      void Promise.resolve(result).catch(() => undefined).finally(() => setStopping(false));
+    }
+  };
   /** pill 模型名：配置显示名优先，缺省模型标识短名（与菜单行同源） */
   const currentModelChoice = currentChoiceOf(modelInfo?.choices ?? [], modelInfo?.current);
   const currentModelLabel = currentModelChoice !== undefined ? modelLabelOf(currentModelChoice) : baseModelName(modelInfo?.current);
@@ -292,8 +306,10 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
               </div>
             )}
             {running && !hasContent && (
-              <button type="button" className="send" aria-label="stop" data-tip={t('Stop', '停止')} onClick={interrupt}>
-                <Square size={14} strokeWidth={2.5} aria-hidden="true" />
+              <button type="button" className="send" aria-label="stop" aria-busy={stopping} data-tip={t('Stop', '停止')} disabled={stopping} onClick={stop}>
+                <BusyContent busy={stopping}>
+                  <Square size={14} strokeWidth={2.5} aria-hidden="true" />
+                </BusyContent>
               </button>
             )}
             {(hasContent || sendingBusy || (!voiceActive && !running)) && (

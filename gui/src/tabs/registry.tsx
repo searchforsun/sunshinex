@@ -14,6 +14,7 @@ import { t } from '../i18n';
 import { newId } from '../../../src/ids';
 import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
+import { BoardEmptyState } from './tab-bits';
 import type { SingletonProbe, TabTypeId, TabParams } from './tab-state';
 
 // 二期分包:标签体 lazy 化——Monaco/xterm 等重依赖随体出主包
@@ -485,8 +486,8 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     singleton: false,
     render: (p) =>
       p.params.sideId !== undefined && p.sideReady?.(p.params.sideId) === false ? (
-        <div className="sx-sidechat sx-sidechat-empty" aria-busy="true">
-          <p>{t('Restoring side chat…', '正在恢复辅助对话…')}</p>
+        <div className="sx-sidechat">
+          <BoardEmptyState title={t('Restoring side chat…', '正在恢复辅助对话…')} />
         </div>
       ) : p.chatSinkRef !== undefined && p.params.sideId !== undefined ? (
         // G14.30 贴地壳:窄面板内 flex 列(头部/流区滚动/composer 钉底)
@@ -533,8 +534,11 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         <SideChatDraft uid={p.uid} sessionId={p.sessionId} insert={p.params.insert} insertContent={p.params.insertContent} draftText={p.params.draftText} draftRefContents={p.params.draftRefContents} onDraftRefContents={p.onDraftRefContents} onDraftText={p.onDraftText} onUpgrade={p.upgradeSideChat} conn={p.conn} root={p.root} bgTasks={p.services.bgTasks} board={p.services.board} />
       ) : (
         // 防御面:无 upgrade 通道的旧装配/测试桩
-        <div className="sx-sidechat sx-sidechat-empty">
-          <p>{t('A side discussion around the main chat.', '围绕主会话的辅助讨论。')}</p>
+        <div className="sx-sidechat">
+          <BoardEmptyState
+            title={t('Side chat', '辅助对话')}
+            hint={t('A side discussion around the main chat.', '围绕主会话的辅助讨论。')}
+          />
         </div>
       ),
     },

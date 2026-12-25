@@ -54,7 +54,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   /** 队列暂停态（「中断同时暂停队列」）：真=首条上侧横幅（暂停说明+继续钮） */
   queuePaused?: boolean;
   /** 横幅「继续」钮：解除暂停（daemon idle 即按序续发） */
-  onResumeQueue?: () => void;
+  onResumeQueue?: () => void | Promise<unknown>;
   setQueueFolded: Dispatch<SetStateAction<boolean>>;
   refreshQueued: () => void;
   pauseAndSend: (q: QueuedRow) => Promise<void>;
@@ -144,7 +144,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   modelInfo: Awaited<ReturnType<ChatProps['conn']['sessionModel']>> | null;
   setModelInfo: Dispatch<SetStateAction<Awaited<ReturnType<ChatProps['conn']['sessionModel']>> | null>>;
   send: () => void;
-  interrupt: () => void;
+  interrupt: () => void | Promise<unknown>;
   awaitModelSince: number | null;
 }): JSX.Element {
   const {

@@ -59,7 +59,7 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
             aria-label={`${t('Test connection', '测试连接')} ${d.id}`}
             aria-busy={pendingAction === 'test'}
             data-tip={t('Test connection', '测试连接')}
-            disabled={busy}
+            disabled={busy || pendingAction === 'test'}
             onClick={onTest}
           >
             <BusyContent busy={pendingAction === 'test'}>
@@ -73,7 +73,7 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
             aria-label={`${t('Check permissions', '检查权限')} ${d.id}`}
             aria-busy={pendingAction === 'permissions'}
             data-tip={t('Check permissions', '检查权限')}
-            disabled={busy || !supportsPermissionCheck(d.platform)}
+            disabled={busy || pendingAction === 'permissions' || !supportsPermissionCheck(d.platform)}
             onClick={onCheckPermissions}
           >
             <BusyContent busy={pendingAction === 'permissions'}>

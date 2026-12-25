@@ -12,6 +12,7 @@ import { ChangeStat, changeCounts } from '../change-stat';
 import { GIT_CHANGED_EVENT, notifyGitChanged } from '../pages/chat/use-live-changes';
 import { WelcomeBranchMenu } from '../welcome/welcome-branch-menu';
 import { useBranchSwitch } from '../branch-switch';
+import { BoardEmptyState } from './tab-bits';
 
 /**
  * 审查页签(G14.99 起;两区改版):
@@ -465,10 +466,10 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
       )}
 
       {staged.length === 0 && unstaged.length === 0 && loadErr === null && (
-        <div className="board-empty-state" role="status">
-          <p className="board-empty-title">{t('No uncommitted changes', '没有未提交的改动')}</p>
-          <p className="board-empty-hint">{t('Working tree changes will appear here.', '工作区改动会显示在这里。')}</p>
-        </div>
+        <BoardEmptyState
+          title={t('No uncommitted changes', '没有未提交的改动')}
+          hint={t('Working tree changes will appear here.', '工作区改动会显示在这里。')}
+        />
       )}
       </div>
     </div>

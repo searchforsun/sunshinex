@@ -65,6 +65,8 @@ export function useGroupRoom(opts: {
   hasMore: boolean;
   setHasMore: React.Dispatch<React.SetStateAction<boolean>>;
   loading: boolean;
+  /** 向前翻页在途（「加载更早」钮原地 loading 并禁连点） */
+  loadingOlder: boolean;
   error: string;
   setError: React.Dispatch<React.SetStateAction<string>>;
   activeSeq: number | null;
@@ -84,6 +86,7 @@ export function useGroupRoom(opts: {
   const [cursor, setCursor] = useState(() => cachedRoom?.cursor ?? 0);
   const [hasMore, setHasMore] = useState(() => cachedRoom?.hasMore ?? false);
   const [loading, setLoading] = useState(() => cachedRoom === undefined);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState('');
   const [activeSeq, setActiveSeq] = useState<number | null>(null);
   /** 回到底部钮显隐（「发送按钮正上方要有回到底部按钮」）：非贴底(80px 同主对话)即显 */
@@ -333,15 +336,18 @@ export function useGroupRoom(opts: {
 
   const loadOlder = useCallback(async (): Promise<void> => {
     const first = messagesRef.current[0];
-    if (first === undefined || !hasMore) return;
+    if (first === undefined || !hasMore || loadingOlder) return;
+    setLoadingOlder(true);
     try {
       const r = await conn.sunxGroupMessages(groupId, { before: first.seq, limit: 200 });
       setMessages((prev) => [...r.messages, ...prev]);
       setHasMore(r.hasMore);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingOlder(false);
     }
-  }, [conn, groupId, hasMore]);
+  }, [conn, groupId, hasMore, loadingOlder]);
 
   /** 按 seq 定位；不在已加载窗口时先向前拉一页（搜索/引用跳转共用）。
    *  高亮只染气泡（CSS 作用域收窄）+ 3 秒自灭（timerRef 单点,连跳先清）。 */
@@ -374,7 +380,7 @@ export function useGroupRoom(opts: {
     detail, setDetail,
     messages, setMessages,
     cursorRef, hasMore, setHasMore,
-    loading, error, setError,
+    loading, loadingOlder, error, setError,
     activeSeq, setActiveSeq,
     atBottom, atBottomRef,
     mergeMessages, poll, loadOlder, revealSeq, onScroll,

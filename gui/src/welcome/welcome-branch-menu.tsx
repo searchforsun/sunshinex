@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Download, GitBranch, Loader2, Plus } from 'lucide-react';
 import { t } from '../i18n';
+import { BusyContent } from '../components/busy';
 
 /** 欢迎页分支弹层(改版):固定宽高(清单区内滚)、当前分支右侧对号、顶部筛选行——
  *  输入即过滤,输入名不与既有分支同名时右侧「+」可新建并切换(Enter 同义:精确命中即切换,否则新建);
@@ -13,6 +14,7 @@ export function WelcomeBranchMenu({
   onCreate,
   selected,
   onFetch,
+  creating = false,
 }: {
   gitBr: { current: string; branches: string[]; occupied?: Record<string, string> };
   onPick: (branch: string) => void;
@@ -21,6 +23,8 @@ export function WelcomeBranchMenu({
   selected?: string;
   /** 拉取远程分支到本地(缺省=按钮不渲染;欢迎页传 useWelcomeBranch.fetchRemote) */
   onFetch?: () => Promise<{ fetched: string[]; warning?: string }>;
+  /** 新建分支在途（+ 钮原地 loading 并禁连点） */
+  creating?: boolean;
 }): JSX.Element {
   const [query, setQuery] = useState('');
   const [fetchBusy, setFetchBusy] = useState(false);
@@ -147,10 +151,13 @@ export function WelcomeBranchMenu({
           className="branch-pop-add"
           aria-label={t('Create branch', '创建分支')}
           data-tip={t('Create branch', '创建分支')}
-          disabled={!canCreate}
+          disabled={!canCreate || creating}
+          aria-busy={creating}
           onClick={() => onCreate(q)}
         >
-          <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+          <BusyContent busy={creating}>
+            <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+          </BusyContent>
         </button>
       </div>
       {fetchNote !== null && <div className="branch-pop-empty">{fetchNote}</div>}

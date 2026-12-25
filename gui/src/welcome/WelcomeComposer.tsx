@@ -227,7 +227,7 @@ export function WelcomeComposer({
    *  TwoPartLabel 拆段显形;与侧栏 wsName/ProjectSelect projectRowLabel 同口径)。图标随选中分流
    *  (渲染位同判据)。声明位=rows 之后(设备段/别名查行)。 */
   const { welcomeCmdActive, setWelcomeCmdActive, setWelcomeSlashDismissed, fetchWelcomeSkills, welcomeSlashItems, slashItemsAt } = useWelcomeSlash(conn, picked, goal, goalRef);
-  const { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, pick: pickBranch, createBranchOnly, fetchRemote, setSelectedBranch: setSelBranch } = useWelcomeBranch(conn, picked, isDefaultPicked, setHint);
+  const { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, pick: pickBranch, createBranchOnly, fetchRemote, setSelectedBranch: setSelBranch, creating: creatingBranch } = useWelcomeBranch(conn, picked, isDefaultPicked, setHint);
   const { rows, refreshRows, adoptWorkspace } = useWelcomeWorkspaces(conn, presetRoot, presetSeq, { setPicked, setProjOpen, setHint });
   const pickedRow = picked === '' || isDefaultPicked ? undefined : rows.find((r) => r.root === picked) as { name?: string; hostName?: string } | undefined;
   const pickedAlias = (pickedRow?.name ?? '').trim();
@@ -303,6 +303,7 @@ export function WelcomeComposer({
                   onCreate={createBranchOnly}
                   selected={selectedBranch}
                   onFetch={fetchRemote}
+                  creating={creatingBranch}
                 />
               )}
             </div>

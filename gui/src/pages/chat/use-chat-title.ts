@@ -70,11 +70,14 @@ onRenamedRef.current = onRenamed;
 /** rename 单点(G14.16):乐观上屏 + 旁车落盘(静默降级——失败面下次挂载 GET 回读回真值) +
  *  侧栏刷新上抛 */
 const applyTitle = useCallback(
-  (v: string): void => {
+  (v: string): Promise<void> => {
     setTitle(v);
-                  // 改名失败=顶栏回落 daemon 权威名(下次快照刷新),不静默改写本地
-    if (typeof conn.renameSession === 'function') void conn.renameSession(sessionId, v).catch(() => undefined);
+    // 改名失败=顶栏回落 daemon 权威名(下次快照刷新),不静默改写本地
+    const result = typeof conn.renameSession === 'function'
+      ? conn.renameSession(sessionId, v).then(() => undefined, () => undefined)
+      : Promise.resolve();
     onRenamedRef.current?.();
+    return result;
   },
   [conn, sessionId],
 );
@@ -85,11 +88,14 @@ const adoptTitle = useCallback((v: string): void => {
 }, []);
 /** 提交改名(依赖稳定:ChatTopbar memo 判等面——草稿打字帧 titleDraft/displayTitle 不变,
  *  该回调须保引用恒稳,否则顶栏 memo 每键失效) */
-const commitTitle = useCallback((): void => {
-  setTitleEditing(false);
+const commitTitle = useCallback((): void | Promise<void> => {
   const v = titleDraft.trim();
-  if (v === '' || v === displayTitle) return;
-  applyTitle(v);
+  if (v === '' || v === displayTitle) {
+    setTitleEditing(false);
+    return;
+  }
+  // 落盘在途保持弹窗（确认钮原地 loading）；落定即关（失败已静默回真值,同乐观流）
+  return applyTitle(v).then(() => setTitleEditing(false));
 }, [titleDraft, displayTitle, applyTitle]);
 /** 挂载回读(一次):服务端有名→采用;GET 落定前 titleLoaded 门关着——总结调用不抢跑,
  *  改名标题恒压过模型总结(免 GET/总结竞争互覆)。GET 未知会话 404 静默(Chat 仅挂于 live 会话) */

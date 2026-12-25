@@ -13,6 +13,7 @@ import type { Connection } from '../../connection';
 import type { SunxGroupPatch, SunxRoomTarget } from '../../connection-types';
 import { DEFAULT_GROUP_ID, GROUP_SIDE_MIN_WIDTH } from '../../group-contract';
 import { t, useLanguage } from '../../i18n';
+import { BusyContent } from '../../components/busy';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
 import { ALL_MENTION_TOKENS, GroupMessageRow, groupRailEntries, isMemberInteractionMessage, renderGroupHighlightOn } from './group-message-view';
@@ -88,6 +89,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [toggleInteractionsBusy, setToggleInteractionsBusy] = useState(false);
   const [lightbox, setLightbox] = useState<string | undefined>(undefined);
   /** 「+」面板（「+ 中去掉文件，其他都可以」）：ComposerPlusPanel 无 session/root
    *  → 文件区天然不渲染；图片附件/命令/技能/子智能体/团队保留 */
@@ -124,7 +126,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   // 房间数据面（D114 批5 单点）：装载/轮询/分页/滚动驻留+revealSeq 高亮——态与函数经 hook 返回,
   // 装载期 effect 房间面随 hook、composer 面复位留宿主平行 effect（拆分纪律见 hook 头注）
   const {
-    detail, setDetail, messages, hasMore, loading, error, setError,
+    detail, setDetail, messages, hasMore, loading, loadingOlder, error, setError,
     activeSeq, atBottom, atBottomRef, poll, loadOlder, revealSeq, onScroll,
   } = useGroupRoom({ conn, groupId, searchOpen, scrollRef, nodeBySeq });
   const members = detail?.members ?? []; // 派生上提（send/palette deps 即时求值——先于两者 useCallback）
@@ -315,14 +317,18 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   }, [conn, groupId, effort, images, input, mentionAll, members, mentions, mode, model, onError, poll, refEntries, replyTo, sending, supported]);
 
   const toggleHideInteractions = useCallback(async (): Promise<void> => {
+    if (toggleInteractionsBusy) return;
+    setToggleInteractionsBusy(true);
     try {
       const r = await conn.updateSunxGroup(groupId, { hideMemberInteractions: !hideInteractions });
       setDetail((d) => (d === null ? d : { ...d, group: r.group }));
       window.dispatchEvent(new CustomEvent(GROUPS_CHANGED_EVENT));
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setToggleInteractionsBusy(false);
     }
-  }, [conn, groupId, hideInteractions, onError]);
+  }, [conn, groupId, hideInteractions, onError, toggleInteractionsBusy]);
 
   const rename = useCallback(async (): Promise<void> => {
     const name = nameDraft.trim();
@@ -488,6 +494,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           canDeleteGroup={groupId !== DEFAULT_GROUP_ID}
           onOpenDelete={() => { setMenuOpen(false); setDeleteOpen(true); }}
           hideMemberInteractions={hideInteractions}
+          toggleInteractionsBusy={toggleInteractionsBusy}
           onToggleInteractions={() => { void toggleHideInteractions(); }}
           sunxPanelOpen={sunxPanelOpen}
           setSunxPanelOpen={setSunxPanelOpen}
@@ -520,8 +527,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           )}
           {!loading && visibleMessages.length === 0 && <GroupMessagesEmpty groupName={groupName} />}
           {hasMore && (
-            <button type="button" className="chat-earlier" onClick={() => { void loadOlder(); }}>
-              {t('Load earlier', '加载更早')}
+            <button type="button" className="chat-earlier" disabled={loadingOlder} aria-busy={loadingOlder} onClick={() => { void loadOlder(); }}>
+              <BusyContent busy={loadingOlder}>{t('Load earlier', '加载更早')}</BusyContent>
             </button>
           )}
           {virtualOn && firstMsg > 0 && (

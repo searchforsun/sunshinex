@@ -73,6 +73,8 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [voiceSwitchBusy, setVoiceSwitchBusy] = useState(false);
+  const [modelToggle, setModelToggle] = useState('');
   const [modal, setModal] = useState<{ mode: 'add' | 'edit'; original?: string } | null>(null);
   const [form, setForm] = useState<VoiceForm>(EMPTY_FORM);
   const [formError, setFormError] = useState('');
@@ -259,12 +261,15 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
               <div className="sx-setting-ctl">
                 <Switch
                   on={voiceInputOn}
-                  disabled={!hasEnabled}
+                  disabled={!hasEnabled || voiceSwitchBusy}
                   onToggle={() => {
+                    if (voiceSwitchBusy) return;
+                    setVoiceSwitchBusy(true);
                     void conn
                       .putSettings('global', undefined, { voiceInput: voiceInputOn ? null : 'on' })
                       .then(load)
-                      .catch((err: unknown) => setActionError(errText(err)));
+                      .catch((err: unknown) => setActionError(errText(err)))
+                      .finally(() => setVoiceSwitchBusy(false));
                   }}
                   ariaLabel={t('Voice input', '语音输入')}
                 />
@@ -345,10 +350,13 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                       <Switch
                         on={e.enabled}
                         ariaLabel={`${t('Enable', '启用')} ${e.name}`}
+                        disabled={saving || modelToggle !== ''}
                         onToggle={() => {
+                          if (modelToggle !== '') return;
+                          setModelToggle(e.name);
                           if (e.enabled) {
                             // 停用:直接落盘(无需测试)
-                            void runOp({ op: 'setEnabled', name: e.name, enabled: false });
+                            void runOp({ op: 'setEnabled', name: e.name, enabled: false }).finally(() => setModelToggle(''));
                             return;
                           }
                           // 启用前自动兼容性测试:不兼容 → toast + 保持禁用(不落 setEnabled true)
@@ -356,14 +364,15 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                             .probeVoiceModel(e.name)
                             .then((r) => {
                               if (r.ok) {
-                                void runOp({ op: 'setEnabled', name: e.name, enabled: true });
-                                return;
+                                return runOp({ op: 'setEnabled', name: e.name, enabled: true });
                               }
                               showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+                              return undefined;
                             })
                             .catch((err: unknown) => {
                               showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}` });
-                            });
+                            })
+                            .finally(() => setModelToggle(''));
                         }}
                       />
                     </span>

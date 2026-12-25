@@ -321,7 +321,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                       onPickEffort={(ef) => writeBuiltinOverride(b, { model: curModel, effort: ef, enabled: curEnabled })}
                       onFollow={() => writeBuiltinOverride(b, { model: '', effort: '', enabled: curEnabled })}
                     />
-                    <Switch on={curEnabled} onToggle={() => writeBuiltinOverride(b, { model: curModel, effort: curEffort, enabled: !curEnabled })} ariaLabel={`${t('Enable', '启用')} ${b.name}`} />
+                    <Switch on={curEnabled} onToggle={() => writeBuiltinOverride(b, { model: curModel, effort: curEffort, enabled: !curEnabled })} ariaLabel={`${t('Enable', '启用')} ${b.name}`} disabled={saving} />
                   </div>
                 </li>
               );
@@ -376,7 +376,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                       onConfirm={() => runOp(opFor(e, 'delete'))}
                     />
                   </span>
-                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} />}
+                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} disabled={saving} />}
                 </li>
               );
             })}

@@ -1,7 +1,8 @@
 import { ArrowUpToLine, ChevronDown, CornerDownRight, GripVertical, Image as ImageIcon, PenLine, Trash2 } from 'lucide-react';
-import { Fragment, useRef } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { t } from '../../i18n';
+import { BusyContent } from '../../components/busy';
 import type { Connection } from '../../connection';
 import { RefTokenChip, rebuildPickTokens, renderMentionSpans, splitBrowserFences } from './mention';
 import { useDragSort } from '../../use-drag-sort';
@@ -26,7 +27,7 @@ interface SteerQueueProps {
   /** 队列暂停态（「中断同时暂停队列」）：真=首条上侧横幅（暂停说明+继续钮） */
   readonly queuePaused?: boolean;
   /** 横幅「继续」钮：解除暂停（daemon idle 即按序自动发送;running 由收束 gate 接力） */
-  readonly onResumeQueue?: () => void;
+  readonly onResumeQueue?: () => void | Promise<unknown>;
   readonly setQueueFolded: Dispatch<SetStateAction<boolean>>;
   readonly setQueued: Dispatch<SetStateAction<Array<{ seq: number; text: string; images?: string[] }>>>;
   readonly conn: Connection;
@@ -49,6 +50,15 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
   /** 编辑拦截 toast:3s 自隐(use-auto-toast 单点),sx-toast 底部居中形态 */
   const { toast: editToast, showToast: showEditToast } = useAutoToast<string>();
   const locked = inflight.size > 0;
+  const [resuming, setResuming] = useState(false);
+  const resume = (): void => {
+    if (resuming) return;
+    const result = onResumeQueue?.();
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setResuming(true);
+      void Promise.resolve(result).catch(() => undefined).finally(() => setResuming(false));
+    }
+  };
   //  「拖动排序要顺滑」:拖动让位(共享 use-drag-sort)——行拖过时其余行按
   // 真实落点平滑滑开,松手清位移像素恒等零跳变;drop 仍走既有本地重排+conn.moveSteer 链
   const sort = useDragSort('y');
@@ -114,11 +124,11 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
         >
           {/* 暂停横幅：中断后队列暂停,首条上侧一行说明+右侧「继续」钮
              （无框无图标纯文字）——点击解除暂停,daemon idle 即按序自动发送,running 由收束 gate 接力 */}
-          {queuePaused === true && (
+          {(queuePaused === true || resuming) && (
             <div className="steer-paused" role="status">
               <span className="steer-paused-text">{t('Session interrupted — the queue is paused.', '由于你中断了会话，队列已暂停。')}</span>
-              <button type="button" className="steer-resume" onClick={() => onResumeQueue?.()}>
-                {t('Resume', '继续')}
+              <button type="button" className="steer-resume" disabled={resuming} aria-busy={resuming} onClick={resume}>
+                <BusyContent busy={resuming}>{t('Resume', '继续')}</BusyContent>
               </button>
             </div>
           )}

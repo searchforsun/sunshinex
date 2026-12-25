@@ -446,7 +446,8 @@ export function SideChatComposer(props: {
           setModelInfo={setModelInfo}
           sessEffort={sessEffort}
           setSessEffort={setSelEffort}
-          running={busy}
+          running={false}
+          sendLoading={busy}
           input={text}
           send={send}
           interrupt={() => undefined}

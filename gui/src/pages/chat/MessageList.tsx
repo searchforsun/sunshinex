@@ -125,7 +125,7 @@ export interface MessageListProps {
   /** 轮次 checkpoint 通道:改动条文件名开本轮 diff 页签 / 前像回写撤销 */
   readonly onOpenTurn?: (run: number, path: string) => void;
   readonly onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>;
-  readonly onFork?: (runKey: string) => void;
+  readonly onFork?: (runKey: string) => void | Promise<unknown>;
   /** fork 分界横幅回父会话(横幅=合成 notice 条目由 ChatEntryView 专支渲染) */
   readonly onOpenSession?: (sessionId: string) => void;
   readonly onEntryToggleClick: (e: ReactMouseEvent<HTMLDivElement>) => void;

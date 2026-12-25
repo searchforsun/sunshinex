@@ -207,6 +207,7 @@ describe('PromptsPane(提示词策略,上下文与记忆组)', () => {
     const ta = (await screen.findByLabelText('prompts editor')) as HTMLTextAreaElement;
     await waitFor(() => expect(ta.value).toBe(BUILTIN));
     fireEvent.change(ta, { target: { value: 'DIRTY EDIT' } });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Reload' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     await waitFor(() => expect((screen.getByLabelText('prompts editor') as HTMLTextAreaElement).value).toBe(BUILTIN));
     expect(h.putCalls).toEqual([]);

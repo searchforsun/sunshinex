@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { qrSvgOf } from '../qr';
 import { t } from '../i18n';
+import { BusyContent } from '../components/busy';
 import type { QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
 
 /**
@@ -27,6 +28,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
   /** 重试代次(attempt 自增重走 begin;卸载/换代后旧轮询循环不再上抛) */
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<QcStatus>('loading');
+  const [refreshing, setRefreshing] = useState(false);
   const [verifyUrl, setVerifyUrl] = useState('');
   const [beginError, setBeginError] = useState('');
   /** 上抛一次门:success 状态下重渲染不重复回调 */
@@ -41,6 +43,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
     }
     let alive = true;
     if (!hasQrRef.current) setStatus('loading'); // 首开才显载入;刷新保留旧码原地替换
+    else setRefreshing(true); // 重取二维码在途:刷新钮原地 loading(旧码常驻不闪动)
     setBeginError('');
     deliveredRef.current = false;
     (async (): Promise<void> => {
@@ -49,6 +52,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
         if (!alive) return;
         setVerifyUrl(b.verifyUrl);
         hasQrRef.current = true;
+        setRefreshing(false);
         setStatus('ready');
         // 轮询循环:先 poll 后 sleep(用户可能在 begin 前已扫完——首发即中;下限 1s 防抖);
         // expires 窗口内五态按协议归一收口
@@ -79,6 +83,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
         }
       } catch (e) {
         if (!alive) return;
+        setRefreshing(false);
         setStatus('error');
         setBeginError(e instanceof Error ? e.message : String(e));
       }
@@ -123,11 +128,19 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
           {status === 'error' && (
             <p className="sx-qc-status err" role="alert">{beginError !== '' ? beginError : t('Something went wrong', '出错了')}</p>
           )}
-          <button type="button" className="sx-qc-retry-btn" onClick={() => setAttempt((v) => v + 1)}>
-            <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
-            {status === 'denied' || status === 'expired' || status === 'error'
-              ? t('Try again', '重试')
-              : t('Refresh QR code', '刷新二维码')}
+          <button
+            type="button"
+            className="sx-qc-retry-btn"
+            disabled={status === 'loading' || refreshing}
+            aria-busy={status === 'loading' || refreshing}
+            onClick={() => setAttempt((v) => v + 1)}
+          >
+            <BusyContent busy={status === 'loading' || refreshing}>
+              <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+              {status === 'denied' || status === 'expired' || status === 'error'
+                ? t('Try again', '重试')
+                : t('Refresh QR code', '刷新二维码')}
+            </BusyContent>
           </button>
         </>
       )}

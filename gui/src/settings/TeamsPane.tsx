@@ -342,6 +342,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                   badge={{ source: e.source }}
                   enabled={typeof e.enabled === 'boolean' ? e.enabled : undefined}
                   onToggle={toggle}
+                  disabled={saving}
                   actions={
                     <>
                       <button
@@ -366,6 +367,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                         className="sx-team-details-btn"
                         aria-expanded={openKey === `${e.source}:${e.id}`}
                         aria-busy={detailBusy === `${e.source}:${e.id}`}
+                        disabled={detailBusy !== ''}
                         onClick={() => {
                           const key = `${e.source}:${e.id}`;
                           setOpenKey((cur) => (cur === key ? '' : key));

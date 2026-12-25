@@ -1,14 +1,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bug, ChevronDown, ExternalLink, Globe, Lock, MonitorSmartphone, MoreHorizontal, MousePointerClick, RotateCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bug, ChevronDown, ExternalLink, Lock, MonitorSmartphone, MoreHorizontal, MousePointerClick, RotateCw } from 'lucide-react';
 import type { TabParams } from './tab-state';
 import { t } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { openExternalUrl } from '../ui-util';
+import { BoardEmptyState } from './tab-bits';
 
 /**
  * G8d Web 标签体(T4)——G14.6 对齐 VSCode Simple Browser(用户裁定:用 vscode 原生浏览器组件
  * 形态):工具行 = ‹ 前进/后退 › + ↻ 刷新 + 锁图标 URL 框(VSCode zh 占位「输入网址后回车」)
- * + ↗ 外开;空态 = 居中地球 + 「浏览器 / 粘贴或输入 URL 以打开网页。」(VSCode zh 同文案)。
+ * + ↗ 外开;空态 = 统一空态件(大号加黑标题 + 简短说明,居中)。
  * 历史栈导航(back/forward 走 urls[index]),iframe 语义保持:key=url#nonce 强制重挂(刷新/
  * 导航均重载)、sandbox 四值、title=active。外开 window.open(_blank+noopener)。
  * G14.2xx 浏览器原生标签形:页内导航/取到页名经 onMeta 回写标签 params(url/pageTitle)——
@@ -683,11 +684,11 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
           >
             {builtin ? (
               wvTarget === null ? (
-                <div className="sx-web-empty">
-                  <Globe size={56} strokeWidth={1} aria-hidden="true" />
-                  <p className="sx-web-empty-title">{t('Browser', '浏览器')}</p>
-                  <p className="sx-web-empty-hint">{t('Paste or type a URL to open a page.', '粘贴或输入 URL 以打开网页。')}</p>
-                </div>
+                <BoardEmptyState
+                  className="sx-web-empty"
+                  title={t('No page open', '未打开网页')}
+                  hint={t('Paste or type a URL to open a page.', '粘贴或输入 URL 以打开网页。')}
+                />
               ) : (
                 /* M1 真实嵌入页面:partition 持久化登录态(独立于应用会话);弹窗放行由壳侧
                    setWindowOpenHandler 外开承接;无 node/无壳 API(will-attach-webview 纪律) */
@@ -702,11 +703,11 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
                 />
               )
             ) : active === null ? (
-              <div className="sx-web-empty">
-                <Globe size={56} strokeWidth={1} aria-hidden="true" />
-                <p className="sx-web-empty-title">{t('Browser', '浏览器')}</p>
-                <p className="sx-web-empty-hint">{t('Paste or type a URL to open a page.', '粘贴或输入 URL 以打开网页。')}</p>
-              </div>
+              <BoardEmptyState
+                className="sx-web-empty"
+                title={t('No page open', '未打开网页')}
+                hint={t('Paste or type a URL to open a page.', '粘贴或输入 URL 以打开网页。')}
+              />
             ) : (
               <iframe
                 key={`${active}#${nonce}`}

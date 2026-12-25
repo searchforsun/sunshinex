@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { COPY_RESET_MS } from '../use-copy-feedback';
 import { zoomScale } from '../ui-zoom';
 import { FIXED_MENU_POP_Z } from '../ui-util';
+import { BusyContent } from './busy';
 
 /** 会话行快捷菜单(⋯ 弹出,行尾 ⋯ 收敛直连动作钮):fixed 定位随锚点
  *  坐标(锚=行尾 ⋯ 钮右缘/下缘),右对齐下开——fixed 免侧栏滚动容器裁切;外部 mousedown/
@@ -31,7 +32,8 @@ export interface SessionRowMenuItem {
   /** 复制回显项——选中后不即关,留菜单 COPY_RESET_MS 显 ✓ 尾标再自动关
    *  (即关则 tail ✓ 从未可见;外部/Esc/滚动仍即关不受影响) */
   keepOpen?: boolean;
-  onSelect: () => void;
+  /** 返回 Promise 时菜单项在途原地 loading（禁连点）并保持打开,落定后关菜单 */
+  onSelect: () => void | Promise<unknown>;
 }
 
 export function SessionRowMenu({ x, y, anchorTop, items, onClose, placement = 'below' }: {
@@ -46,6 +48,12 @@ export function SessionRowMenu({ x, y, anchorTop, items, onClose, placement = 'b
   placement?: 'below' | 'above';
 }): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   // 纵向翻转(「下面不够显示就显示到上面」):贴窗口下缘的锚点,菜单下开
   // 被视口裁切 → 改上开(锚上缘留 2px 缝)。挂载后 useLayoutEffect 量高翻转(绘制前生效,无闪跳)
   const [above, setAbove] = useState(placement === 'above');
@@ -98,15 +106,27 @@ export function SessionRowMenu({ x, y, anchorTop, items, onClose, placement = 'b
             className={`sx-menuitem${it.active === true ? " sx-menuitem-active" : ""}`}
             style={it.danger === true ? { color: 'var(--err)' } : undefined}
             aria-current={it.active === true ? 'true' : undefined}
-            disabled={it.disabled}
+            aria-busy={pendingId === it.id || undefined}
+            disabled={it.disabled || pendingId !== null}
             onClick={() => {
-              it.onSelect();
+              if (pendingId !== null) return;
+              const result = it.onSelect();
+              if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+                setPendingId(it.id);
+                void Promise.resolve(result).catch(() => undefined).finally(() => {
+                  if (mountedRef.current) setPendingId(null);
+                  onClose();
+                });
+                return;
+              }
               if (it.keepOpen === true) window.setTimeout(onClose, COPY_RESET_MS);
               else onClose();
             }}
           >
-            {it.icon}
-            <span>{it.label}</span>
+            <BusyContent busy={pendingId === it.id}>
+              {it.icon}
+              <span>{it.label}</span>
+            </BusyContent>
             {it.tail !== undefined && <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>{it.tail}</span>}
           </button>
         ),

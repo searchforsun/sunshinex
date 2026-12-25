@@ -17,13 +17,14 @@ export function useAppRewind(opts: {
   showOpError: (err: unknown) => void;
   setWelcomeGoal: Dispatch<SetStateAction<WelcomeGoal | null>>;
   setRecentVersion: Dispatch<SetStateAction<number>>;
-}): { onForkStable: (turn: number) => void; onRewindStable: (req: RewindRequest) => Promise<void> } {
+}): { onForkStable: (turn: number) => Promise<void>; onRewindStable: (req: RewindRequest) => Promise<void> } {
   const { connInstance, openSessionId, openRoot, setTabStates, openSession, showOpError, setWelcomeGoal, setRecentVersion } = opts;
-  /** G14.211 onFork 跳板:实体逻辑挂 ref(每渲染刷新,无过期闭包),回调整体零依赖恒稳 */
-  const forkLatestRef = useRef((_turn?: number) => {});
-  forkLatestRef.current = (turn?: number): void => {
-    if (connInstance === null) return;
-    void connInstance
+  /** G14.211 onFork 跳板:实体逻辑挂 ref(每渲染刷新,无过期闭包),回调整体零依赖恒稳;
+   *  返回 Promise 供分叉钮在途原地 loading */
+  const forkLatestRef = useRef<(turn?: number) => Promise<void>>(() => Promise.resolve());
+  forkLatestRef.current = (turn?: number): Promise<void> => {
+    if (connInstance === null) return Promise.resolve();
+    return connInstance
       .sessionAnchors(openSessionId)
       .then(async (a) => {
         // 逐轮 fork(「fork 显示点击点之上所有记录」):turn 在场=点击 run 的
@@ -45,7 +46,7 @@ export function useAppRewind(opts: {
       })
       .catch(showOpError);
   };
-  const onForkStable = useCallback((turn: number): void => { forkLatestRef.current(turn); }, []);
+  const onForkStable = useCallback((turn: number): Promise<void> => forkLatestRef.current(turn), []);
   /** 回退(编辑重发/回到此轮):daemon 挂新会话对象+截短档,此处换座——正文与动态侧栏
    *  (板/待办/子智能体/后台任务)由 openSession+快照播种按新档重建,静态页签按回退点迁座;
    *  编辑文本走 pendingGoal 接力(播种落定才提交,回显不被整替冲掉),纯回退则原文回填新座草稿 */

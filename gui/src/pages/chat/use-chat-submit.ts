@@ -61,7 +61,7 @@ export function useChatSubmit(deps: {
 }): {
   submitText: (text: string, images?: string[]) => Promise<void>;
   send: () => void;
-  interrupt: () => void;
+  interrupt: () => Promise<void>;
 } {
   const { conn, sessionId, running, sessMode, root, resolveFileRef, refContents, entityRefs, refEntries, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, setChat, onSideChat, refreshQueued, input, setInput, images, setImages, onAccepted, sendBlocked, onPlanModeChanged, onInterrupted } = deps;
 /** §7 提交路径单点(idle→submit/running→steer):composer 与编辑卡共用。
@@ -225,9 +225,9 @@ const send = (): void => {
     setImages([]);
     submitText(text, images).catch(() => undefined);
 };
-const interrupt = (): void => {
+const interrupt = (): Promise<void> => {
     onInterrupted?.(); // 队列暂停联动（「中断同时暂停队列,不要自动发出」）
-    void conn.sessionInterrupt(sessionId).catch((err: unknown) => {
+    return conn.sessionInterrupt(sessionId).catch((err: unknown) => {
       setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
     });
 };

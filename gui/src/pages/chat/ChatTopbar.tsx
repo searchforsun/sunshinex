@@ -11,6 +11,7 @@ import type { NavControls } from '../../nav-history';
 import { NavButtons } from '../../NavButtons';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 import { SessionRowMenu } from '../../components/session-row-menu';
+import { BusyContent } from '../../components/busy';
 import { TitleMetaCard } from './chat-topbar-title-card';
 import { isSeenHydrated, loadSeenMap, markSeenHydrated, persistSeenMap, stampSeen, suppressAutoSeen } from '../../sidebar/project-menu-util';
 import type { PinEntry } from '../../sidebar/pin-store';
@@ -101,7 +102,7 @@ interface ChatTopbarProps {
   readonly titleEditing: boolean;
   readonly titleDraft: string;
   readonly setTitleDraft: (v: string) => void;
-  readonly commitTitle: () => void;
+  readonly commitTitle: () => void | Promise<unknown>;
   readonly setTitleEditing: (v: boolean) => void;
   readonly displayTitle: string;
   /** 会话形态(title GET 随响应透出)——'sunx' 行菜单编辑 Sunx/复制 Sunx ID 分支 */
@@ -128,7 +129,7 @@ interface ChatTopbarProps {
   /** 归档态:快照播种对齐——true 显徽标+撤销钮,false 显归档钮(确认 morph) */
   readonly archived: boolean;
   /** 归档/撤销归档上抛(落 conn.archiveSession;本地 archived 同步归宿主 Chat) */
-  readonly onArchive: (archived: boolean) => void;
+  readonly onArchive: (archived: boolean) => void | Promise<unknown>;
   /** 会话档身份(置顶档寻址——journalId 跨重启稳定) */
   readonly journalId?: string;
   /** 会话工作区根(置顶条目快照字段) */
@@ -164,6 +165,15 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
   const [charterOpen, setCharterOpen] = useState(false);
   // ⋯ 会话操作菜单(归档直连钮收敛为 ⋯ 弹窗——置顶⇄/归档⇄,运行中禁用)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const submitRename = (): void => {
+    if (renameBusy) return;
+    const result = commitTitle();
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setRenameBusy(true);
+      void Promise.resolve(result).catch(() => undefined).finally(() => setRenameBusy(false));
+    }
+  };
   // 归档二次弹窗确认:菜单点「归档会话」不直执行,先弹 确认归档|取消
   const [askArchive, setAskArchive] = useState<{ x: number; y: number } | null>(null);
   // 「打开」分体钮:工作区一键进资源管理器/编辑器——主钮开默认应用,
@@ -508,8 +518,9 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             // 通道 Sunx 同权(归档随普通通道菜单回归)
             disabled: false,
             onSelect: () => {
-              if (archived) onArchive(false);
-              else setAskArchive(menu); // 二次确认弹窗(坐标沿用菜单锚点;菜单项回调里 menu 必非空)
+              if (archived) return onArchive(false);
+              setAskArchive(menu); // 二次确认弹窗(坐标沿用菜单锚点;菜单项回调里 menu 必非空)
+              return undefined;
             },
           },
           { id: 'divider-1', divider: true, label: '', onSelect: () => undefined },
@@ -621,16 +632,19 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
                 value={titleDraft}
                 maxLength={40}
                 autoFocus
+                disabled={renameBusy}
                 aria-label={t('Session title', '会话标题')}
                 onChange={(e) => setTitleDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') commitTitle();
-                  if (e.key === 'Escape') setTitleEditing(false);
+                  if (e.key === 'Enter') submitRename();
+                  if (e.key === 'Escape' && !renameBusy) setTitleEditing(false);
                 }}
               />
               <div className="dirpicker-foot">
-                <button onClick={() => setTitleEditing(false)}>{t('Cancel', '取消')}</button>
-                <button className="primary" onClick={commitTitle}>{t('Confirm', '确认')}</button>
+                <button disabled={renameBusy} onClick={() => setTitleEditing(false)}>{t('Cancel', '取消')}</button>
+                <button className="primary" disabled={renameBusy} aria-busy={renameBusy} onClick={submitRename}>
+                  <BusyContent busy={renameBusy}>{t('Confirm', '确认')}</BusyContent>
+                </button>
               </div>
             </div>
           </div>
@@ -761,6 +775,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             items={[
               // 确认文案随域(sunx 走本弹窗=归档 Sunx 语义,与标准 归档会话 区分)
               { id: 'confirm', label: t('Confirm archive', '确认归档'), onSelect: () => onArchive(true) },
+
               { id: 'cancel', label: t('Cancel', '取消'), onSelect: () => undefined },
             ]}
           />

@@ -341,6 +341,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
                 chips={chipsOf(p)}
                 enabled={p.enabled}
                 onToggle={writable ? () => toggle(p) : undefined}
+                disabled={saving}
                 body={cardBodyOf(p, labels.description)}
                 // 内置插件只有开关:不出「配置」入口
                 actions={p.source === 'builtin' ? undefined : (

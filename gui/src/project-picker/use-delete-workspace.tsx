@@ -63,7 +63,7 @@ export function useDeleteWorkspace(
   const deleteDialog = deleteDlg === null ? null : (
     <ModalShell
       title={t('Delete workspace project', '删除工作区项目')}
-      onClose={() => setDeleteDlg(null)}
+      onClose={() => { if (deleteDlg.deleting !== true) setDeleteDlg(null); }}
       modifier="sx-turn-confirm"
       portal
       closeButton={false}
@@ -139,7 +139,7 @@ export function useDeleteWorkspace(
           }
           return (
             <>
-              <button type="button" onClick={() => setDeleteDlg(null)}>
+              <button type="button" disabled={deleteDlg.deleting === true} onClick={() => setDeleteDlg(null)}>
                 {t('Cancel', '取消')}
               </button>
               <button

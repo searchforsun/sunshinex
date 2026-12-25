@@ -511,7 +511,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                     >
                       <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                     </button>
-                    <Switch on={e.enabled !== false} onToggle={() => toggleProvider(e)} ariaLabel={`${t('Enable', '启用')} ${e.name}`} />
+                    <Switch on={e.enabled !== false} onToggle={() => toggleProvider(e)} ariaLabel={`${t('Enable', '启用')} ${e.name}`} disabled={saving} />
                   </span>
                 </div>
                 {/* 模型列表(「卡片里面添加模型」):名称+特点 chips+测试/编辑/开关 */}
@@ -591,7 +591,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                         >
                           <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                         </button>
-                        <Switch on={m.enabled !== false} onToggle={() => toggleModel(e, m)} ariaLabel={`${t('Enable model', '启用模型')} ${m.model}`} />
+                        <Switch on={m.enabled !== false} onToggle={() => toggleModel(e, m)} ariaLabel={`${t('Enable model', '启用模型')} ${m.model}`} disabled={saving} />
                       </li>
                     ))}
                   </ul>

@@ -18,6 +18,7 @@ import { useAutoToast } from '../use-auto-toast';
 import { TipButton } from './chat/RunFooter';
 import { SessionRowMenu } from '../components/session-row-menu';
 import { buildMdComponents, keepUrl, MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS } from './Chat';
+import { BoardEmptyState } from '../tabs/tab-bits';
 
 /**
  * G6 Files 页（会话内文件只读预览）——G14.5 起 VSCode 形态（用户裁定）：**顶部文件路径面包屑**
@@ -781,7 +782,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         /*  「目录占位提示卡卸载」:空态只余加载/错误面(目录点击已分流左侧树
          *  定位/外开,不再落此;常驻输入行同卸——注释口径「无常驻输入行/加载钮」本就如此) */
         <div className="files-empty">
-          {load.loading && <div className="files-loading" role="status">{t('Loading…', '加载中…')}</div>}
+          {load.loading && <BoardEmptyState title={t('Loading…', '加载中…')} />}
           {load.error !== null && (() => {
             /*  「无法预览的文件用普通黑色文字说明即可,不要暴露错误信息,不要红框」:
              *  常见状态码人话一句(404 不存在/403 越界/415 过大),其余一律归「不支持预览」——
@@ -794,8 +795,14 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               : status === '403' ? t('This path cannot be previewed.', '该路径不支持预览。')
               : status === '415' ? t('File too large to preview.', '文件过大，无法预览。')
               : t('This file type does not support preview.', '该文件类型不支持预览。');
-            return <div className="files-notice">{notice}</div>;
+            return <BoardEmptyState title={notice} />;
           })()}
+          {!load.loading && load.error === null && (
+            <BoardEmptyState
+              title={t('No file selected', '未选择文件')}
+              hint={t('Pick a file from the directory tree to preview it.', '从目录树选择文件即可预览。')}
+            />
+          )}
         </div>
       )}
       {saveToast !== null && <div className="sx-toast" role="status">{saveToast}</div>}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Dispatch, KeyboardEvent, MutableRefObject, SetStateAction } from 'react';
 import { ArrowUp, X } from 'lucide-react';
 import { ComposerCard } from '../../composer/ComposerCard';
+import { BusyContent } from '../../components/busy';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
 import { CommandPalette } from '../../CommandPalette';
 import type { CmdItem } from '../../CommandPalette';
@@ -29,7 +30,7 @@ import type { Connection } from '../../connection';
  * 弹出层视口适配:面板锚卡根向上开(bottom:100%),编辑卡贴转录顶部时上溢——每次渲染量测可见
  * 面板矩形,上方不够即整卡临时下移(关面板回原位),下方越界滚最近的滚动祖先带回。
  */
-export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChange, images, onRemoveImage, onImageOpen, onAddImageFiles, onSend, onCancel, onOpenFile }: {
+export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChange, images, onRemoveImage, onImageOpen, onAddImageFiles, onSend, onCancel, onOpenFile, sending = false }: {
   conn: Connection;
   sessionId: string;
   root?: string;
@@ -44,6 +45,8 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
   onSend: () => void;
   onCancel: () => void;
   onOpenFile?: (p: string) => void;
+  /** 重发在途（发送钮原地 loading 并禁连点） */
+  sending?: boolean;
 }): JSX.Element {
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const composingRef = useRef(false);
@@ -445,8 +448,10 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
-            <button type="button" className="send tip-right" aria-label="send edit" data-tip={`${t('Send', '发送')} · Enter`} onClick={onSend}>
-              <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
+            <button type="button" className="send tip-right" aria-label="send edit" data-tip={`${t('Send', '发送')} · Enter`} disabled={sending} aria-busy={sending} onClick={onSend}>
+              <BusyContent busy={sending}>
+                <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
+              </BusyContent>
             </button>
           </div>
         }

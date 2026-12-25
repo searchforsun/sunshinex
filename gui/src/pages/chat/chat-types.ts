@@ -147,7 +147,7 @@ export interface ChatProps {
   /** G10-C4 分叉新会话(/fork 底层);App 接 forkSession+openSession;可选。
    *  「fork 显示点击点之上所有记录」:收轮次序位(turn=1-based,点击的
    *  run 在转录中的序),宿主按该轮锚点分档——新会话时间线=点击点之上全部记录 */
-  onFork?: (turn: number) => void;
+  onFork?: (turn: number) => void | Promise<unknown>;
   /** G10 欢迎页接力:播种完成后提交的 welcome 目标(setWelcomeGoal 写入;提交即回调清位) */
   pendingGoal?: { root: string; goal: string; images?: string[] };
   onPendingGoalDone?: () => void;

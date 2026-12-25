@@ -17,6 +17,7 @@ import { collapsedHiddenKeys, isMidRunInsert, useAutoCollapseRuns } from '../pag
 import { SelActionsOverlay } from '../pages/chat/SelActionsOverlay';
 import { useUsageStats } from '../usage-stats';
 import { extAgentCommandOf, extAgentIdOf, externalLogoOf, externalPresetNameOf } from '../ext-agent-logos';
+import { BoardEmptyState } from './tab-bits';
 import type { ChatEntry } from '../chat-reducer';
 
 /**
@@ -388,10 +389,10 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
             {/* 外置品牌行:任务气泡之后、正文上侧(2026-12-19 用户裁定) */}
             {brandFallbackEl}
             {userText === '' ? (
-              <div className="board-empty-state" role="status">
-                <p className="board-empty-title">{t('No agent activity', '无活动记录')}</p>
-                <p className="board-empty-hint">{t('This agent produced no activity in the session (or the stream was reset after a refresh).', '该子智能体的活动流在本会话内未产生（或页面刷新后已重置）。')}</p>
-              </div>
+              <BoardEmptyState
+                title={t('No agent activity', '无活动记录')}
+                hint={t('This agent has no activity in this session.', '该子智能体在本会话内暂无活动记录。')}
+              />
             ) : null}
           </>
         ) : (

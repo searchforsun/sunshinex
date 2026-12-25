@@ -601,7 +601,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
   padding: 0; white-space: nowrap;
 }.sx-change-name:hover { color: var(--fg); text-decoration: underline; }.sx-change-dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }.sx-change-stat { flex: none; display: inline-flex; gap: 6px; font: calc(14px * var(--fz)) var(--font-ui); font-variant-numeric: tabular-nums; }.sx-change-add { color: var(--ok); }.sx-change-del { color: var(--err); }.sx-change-body { padding: 0; background: var(--surface-code); border-radius: 0; font: calc(12px * var(--fz))/calc(19px * var(--fz)) var(--font-mono); } /* 2026-11-11 用户裁定:字体/背景/边框同步单文件 diff(直角黑面板) */.sx-change-loading { padding: 10px; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 .sx-diff-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 0 4px 10px; overflow: hidden; }
-.sx-changes-scroll { flex: 1; min-height: 0; overflow-y: auto; } /* 滚动面=内容区,滚动条不越工具栏(2026-11-11 用户裁定) */ /* 顶部 0:区头行高维持原样(2026-11-10 用户裁定不加头高) */ /* 2026-11-10 用户裁定:审查页与各页签同口径(左右 4px) */ /* G14.133 无 padding-top:sticky 约束矩形顶格,分支条贴住标签条下缘不漏内容 */.sx-diff-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }.sx-diff-path { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg); overflow-wrap: anywhere; }.sx-diff-badge { font-size: calc(14px * var(--fz)); color: var(--ok); border: 1px solid var(--ok); border-radius: var(--radius-sm); padding: 0 6px; }.sx-diff-truncated { font-size: calc(14px * var(--fz)); color: var(--warn); border: 1px solid var(--warn); border-radius: var(--radius-sm); padding: 0 6px; }.sx-diff-status { color: var(--fg-secondary); }.sx-diff-error { color: var(--err); border-radius: var(--radius-md); padding: 6px 8px; }.sx-diff-tab .diff-titles { display: flex; gap: 8px; }.sx-diff-tab .diff-title-old, .sx-diff-tab .diff-title-new { font: calc(14px * var(--fz)) var(--font-mono); }.sx-diff-tab .diff-title-old { color: var(--err); }.sx-diff-tab .diff-title-new { color: var(--ok); }.sx-diff-tab .diff-cols { display: flex; gap: 8px; align-items: stretch; min-height: 0; }.sx-diff-tab .diff-col { flex: 1; min-width: 0; margin: 0; padding: 6px 8px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); /* G14.184 代码列=md */ font: var(--f-code, 12px)/var(--f-code-lh, 1.55) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
+.sx-changes-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; } /* 滚动面=内容区,滚动条不越工具栏(2026-11-11 用户裁定) */ /* 顶部 0:区头行高维持原样(2026-11-10 用户裁定不加头高) */ /* 2026-11-10 用户裁定:审查页与各页签同口径(左右 4px) */ /* G14.133 无 padding-top:sticky 约束矩形顶格,分支条贴住标签条下缘不漏内容 */.sx-diff-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }.sx-diff-path { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg); overflow-wrap: anywhere; }.sx-diff-badge { font-size: calc(14px * var(--fz)); color: var(--ok); border: 1px solid var(--ok); border-radius: var(--radius-sm); padding: 0 6px; }.sx-diff-truncated { font-size: calc(14px * var(--fz)); color: var(--warn); border: 1px solid var(--warn); border-radius: var(--radius-sm); padding: 0 6px; }.sx-diff-status { color: var(--fg-secondary); }.sx-diff-error { color: var(--err); border-radius: var(--radius-md); padding: 6px 8px; }.sx-diff-tab .diff-titles { display: flex; gap: 8px; }.sx-diff-tab .diff-title-old, .sx-diff-tab .diff-title-new { font: calc(14px * var(--fz)) var(--font-mono); }.sx-diff-tab .diff-title-old { color: var(--err); }.sx-diff-tab .diff-title-new { color: var(--ok); }.sx-diff-tab .diff-cols { display: flex; gap: 8px; align-items: stretch; min-height: 0; }.sx-diff-tab .diff-col { flex: 1; min-width: 0; margin: 0; padding: 6px 8px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); /* G14.184 代码列=md */ font: var(--f-code, 12px)/var(--f-code-lh, 1.55) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
 
 /* Web 标签体(G8d T4 挂名;G14.6 对齐 VSCode Simple Browser):导航工具行+锁形 URL 框+居中空态;
    G14.2xx overflow hidden 定高自守——iframe 缩放/内容高度不出本页,滚动只属内层 wrap(纵向
@@ -625,10 +625,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
   margin: 0 4px; padding: 0 10px; height: 26px;
   background: var(--surface-soft); border-radius: var(--radius-row);
   color: var(--fg-tertiary);
-}.sx-web-url-box:focus-within { box-shadow: 0 0 0 1px var(--border-strong); color: var(--fg-secondary); }.sx-web-url { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: none; outline: none; font: calc(14px * var(--fz)) var(--font-ui); }.sx-web-url::placeholder { color: var(--fg-tertiary); }.sx-web-frame { flex: 1; min-height: 0; width: 100%; border: none; background: var(--surface-code); }.sx-web-empty {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 6px; color: var(--fg-tertiary);
-}.sx-web-empty-title { margin: 8px 0 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg-secondary); }.sx-web-empty-hint { margin: 0; font-size: calc(14px * var(--fz)); }
+}.sx-web-url-box:focus-within { box-shadow: 0 0 0 1px var(--border-strong); color: var(--fg-secondary); }.sx-web-url { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: none; outline: none; font: calc(14px * var(--fz)) var(--font-ui); }.sx-web-url::placeholder { color: var(--fg-tertiary); }.sx-web-frame { flex: 1; min-height: 0; width: 100%; border: none; background: var(--surface-code); }
 
 /* G14.164 子智能体只读转录页(agent 标签体):页体=转录流容器(页头 G14.202 去除,v1 自绘转录行
    G14.213 换正主对话渲染件后退役——本块只留页壳三件) */
@@ -694,7 +691,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 /* 文件预览只读视图：不要当前行高亮与实心光标（仅保留选区蓝色高亮） */
 .files-editor .monaco-editor .cursors-layer { display: none; }
 /* G14.121 md 格式化预览面:prose 基础排版;mermaid/代码块组件自带样式 */.files-md { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 24px; font: calc(14px * var(--fz))/1.7 var(--font-ui); }.files-md h1, .files-md h2, .files-md h3, .files-md h4 { margin: 14px 0 10px; line-height: 1.35; } /* 2026-11-13 用户裁定「缩小一点标题的上行距」20→14 */.files-md ul, .files-md ol { margin: 10px 0; padding-left: 22px; }.files-md blockquote { margin: 8px 0; padding: 2px 12px; border-left: 3px solid var(--border); color: var(--fg-secondary); }.files-md a { color: var(--accent); }/* G14.213 行内限定(:not(pre)>code):灰底/内边距只上行内 code——块代码吃灰底则横滚露区无底(底色须归不滚动的 .code-block 卡) */.files-md :not(pre) > code { background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: var(--radius-xs); padding: 0 4px; font: var(--f-code, 12px) var(--font-mono); }.files-md table { border-collapse: collapse; margin: 12px 0; }.files-md th, .files-md td { border: 1px solid var(--border); padding: 8px 12px; } /* 2026-11-07 二轮 4→8 */.files-editor { flex: 1; min-height: 0; }
-/* 空态(裸开档):引导+路径输入(加载入口仅此处与错误态在场) */.files-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; }.files-hint { margin: 40px 0 12px; text-align: center; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }.files-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 24px; }.files-path { flex: 1; min-width: 0; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-mono); }.files-load { flex: none; padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.files-load:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.files-loading { flex: none; padding: 4px 12px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.files-notice { flex: none; margin: 8px 24px; color: var(--fg); font-size: calc(14px * var(--fz)); }
+/* 空态(裸开档):引导+路径输入(加载入口仅此处与错误态在场) */.files-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; }.files-hint { margin: 40px 0 12px; text-align: center; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }.files-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 24px; }.files-path { flex: 1; min-width: 0; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-mono); }.files-load { flex: none; padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.files-load:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.files-loading { flex: none; padding: 4px 12px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 /* 行段锚定位高亮(2026-11-14「#L40-L57 预览支持」):目标行整行淡 accent 底,读时一眼看到段 */
 .files-line-focus { background: color-mix(in srgb, var(--accent) 12%, transparent); } /* 2026-11-14 用户裁定「普通黑色文字说明,不要红框不暴露错误信息」:files-error 红框面退役 */.files-truncated { flex: none; margin: 6px 12px; color: var(--warn); border-radius: var(--radius-sm); padding: 1px 10px; font-size: calc(14px * var(--fz)); } /* 2026-12-01 用户裁定「线框报错去掉边框线,违和」:warn 边退役,警示=纯色文字(home-error 同语言) */
 /* hljs 令牌着色(无主题 css 导入——令牌口径就地取色,暗底可读;plaintext 无 span 零牵连) */.hljs-keyword, .hljs-selector-tag, .hljs-built_in { color: var(--syntax-keyword); }.hljs-string, .hljs-attr, .hljs-attribute { color: var(--syntax-string); }.hljs-number, .hljs-literal { color: var(--syntax-literal); }.hljs-comment { color: var(--syntax-comment); font-style: italic; }.hljs-title, .hljs-name { color: var(--syntax-name); }
@@ -2192,15 +2189,19 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 面板标题升 Codex 档(页面级标题,非行内小标) */.sx-settings-form h2 { font-size: calc(18px * var(--fz)); font-weight: 600; margin: 6px 0 14px; }
 /* 左栏:项目选择器/外观行与导航同栅(28px 控件高/同内缩),不再各写一套 padding */.sx-settings-project { padding: 4px 12px 10px; }.sx-settings-project select { height: 28px; padding: 0 6px; }.sx-theme-row { padding: 2px 12px 12px; }.sx-theme-row select { height: 28px; padding: 0 6px; }
 
-/* ===== G13 分批优化批次4:看板空态(G10-C12 门禁收口——全空面板不再白屏) ===== */.board-empty-state {
+/* ===== 侧栏页签统一空态(2026-12-25 用户裁定):大号加黑标题 + 可选小号简短说明,上下左右居中;全部页签同件 ===== */.board-empty-state {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   margin: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 40px;
+  padding: 40px 16px;
   text-align: center;
-}.board-empty-title { margin: 0; font-size: calc(15px * var(--fz)); font-weight: 600; color: var(--fg); }.board-empty-hint { margin: 0; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
+}.board-empty-title { margin: 0; font-size: calc(18px * var(--fz)); font-weight: 600; color: var(--fg); }.board-empty-hint { margin: 0; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
 
 /* ===== G13 反馈轮(用户实测六条) ===== */
 /* ② 表格横向占满:窄表拉伸满列宽,宽表保持 max-content 走横滚(容器圆角边框不再空悬半宽) */.table-wrap table { width: 100%; }
@@ -2452,7 +2453,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* ===== G14.27 右栏零标签空态(Codex 推荐项形态):标题+副题+三张常用页卡 ===== */.sx-tab-empty {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px; min-height: 0; padding: 16px;
-}.sx-tab-empty-title { color: var(--fg); font-size: calc(15px * var(--fz)); font-weight: 600; }.sx-tab-empty-sub { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); margin-bottom: 10px; }.sx-tab-empty-cards { display: flex; flex-direction: column; gap: 8px; }.sx-tab-empty-card {
+}.sx-tab-empty-title { color: var(--fg); font-size: calc(18px * var(--fz)); font-weight: 600; }.sx-tab-empty-sub { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); margin-bottom: 10px; }.sx-tab-empty-cards { display: flex; flex-direction: column; gap: 8px; }.sx-tab-empty-card {
   display: flex; flex-direction: row; align-items: center; gap: 10px;
   width: 100%; height: 36px; padding: 0 12px;
   background: color-mix(in srgb, var(--fg) 4%, transparent);
@@ -5217,10 +5218,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-artifacts-kind { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 2026-11-14 用户裁定:desc 限长省略不换行 */
 
 /* ===== 产物库页签(2026-11-12 spec §6):行式列表,Files 页同密度 ===== */
-.sx-artifacts-page { height: 100%; overflow-y: auto; padding: 12px 14px; }
-/* 空态整页居中(2026-11-16 用户实测「暂无产物和其他不一样」):board-empty-state 的 margin:auto 在
-   块容器只横向居中,页内补满高+列向 center 达成与计划/看板页同视感 */
-.sx-artifacts-page > .board-empty-state { height: 100%; margin: 0; justify-content: center; }
+.sx-artifacts-page { height: 100%; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; }
 .sx-artifacts-empty { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); padding: 24px 4px; }
 .sx-artifacts-link { border: none; background: transparent; color: var(--fg-tertiary); cursor: pointer; font-size: calc(14px * var(--fz)); padding: 2px 6px; border-radius: var(--radius-sm); margin-left: auto; } /* 灰字降存在感,hover 升主文字色(2026-11-14 用户裁定,去箭头/去 hover 底) */
 .sx-artifacts-link:hover { color: var(--fg); }
@@ -5363,7 +5361,6 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 通道会话空态(2026-11-22 用户裁定「改回欢迎页样式,图标随应用」):72px 平台图标占 logo 位
    (chat-empty-welcome 同 gap/padding),标语=新会话;平台色微弱化随 .chat-empty-mark 语速 */
 .chat-empty-channel .chat-empty-mark { color: var(--fg-secondary); }
-.sx-sunxboard-mark { color: var(--fg-secondary); margin-bottom: 6px; }
 .sx-sunx-dialog-mark { color: var(--fg-secondary); flex: none; }
 /* 项目行会话计数(2026-11-17 用户实测「普通项目的数字太深了,参考 sunx 的一样浅」):口径对齐
    Sunx 组头数量值(.sx-sunx-count:fg 38% 暗淡纯数字、400 字重、无 hover 变色)——原 .ws-count

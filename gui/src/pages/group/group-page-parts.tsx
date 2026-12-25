@@ -44,7 +44,7 @@ const noSetValue = (() => undefined) as Dispatch<SetStateAction<string>>;
 
 /** 群页顶栏：群图标+群名，⋯ 紧贴群名右侧；Sunx 面板/查询两钮
  *  固定窗控「—」左侧（.sx-group-topbar-right fixed），不随主列宽流动。 */
-export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, onOpenGroupSettings, canDeleteGroup, onOpenDelete, hideMemberInteractions, onToggleInteractions, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
+export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen, setMenuOpen, setNewSunxOpen, setNameDraft, setNameOpen, onOpenGroupSettings, canDeleteGroup, onOpenDelete, hideMemberInteractions, toggleInteractionsBusy, onToggleInteractions, sunxPanelOpen, setSunxPanelOpen, searchOpen, onSearchClose, onToggleSearch, onOpenMember, menuClosed, onToggleMenu, nav }: {
   groupId: string;
   groupName: string;
   /** 改名菜单预填源（宿主 detail.group.name 直传,组件不依赖 detail 整体） */
@@ -62,6 +62,8 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
   onOpenDelete: () => void;
   /** 成员交互消息当前是否隐藏 */
   hideMemberInteractions: boolean;
+  /** 成员交互开关写面在途（原地 loading 并禁连点） */
+  toggleInteractionsBusy?: boolean;
   onToggleInteractions: () => void;
   sunxPanelOpen: boolean;
   setSunxPanelOpen: (upd: boolean | ((v: boolean) => boolean)) => void;
@@ -156,10 +158,14 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
           className="sx-iconbtn"
           aria-label={t('Member interactions', '成员交互消息')}
           aria-pressed={hideMemberInteractions}
+          aria-busy={toggleInteractionsBusy === true}
+          disabled={toggleInteractionsBusy === true}
           data-tip={hideMemberInteractions ? t('Show member interactions', '显示成员交互消息') : t('Hide member interactions', '隐藏成员交互消息')}
           onClick={onToggleInteractions}
         >
-          {hideMemberInteractions ? <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" /> : <Eye size={16} strokeWidth={1.75} aria-hidden="true" />}
+          <BusyContent busy={toggleInteractionsBusy === true} size={16}>
+            {hideMemberInteractions ? <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" /> : <Eye size={16} strokeWidth={1.75} aria-hidden="true" />}
+          </BusyContent>
         </button>
         <button
           type="button"

@@ -36,7 +36,7 @@ export function PlansTab({
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {data !== null && data.length === 0 && (
-        <BoardEmptyState title={t('No plans yet', '还没有计划')} hint={t('Plans presented by the agent (plan card) will appear here.', '智能体出牌的计划（计划卡）会显示在这里。')} />
+        <BoardEmptyState title={t('No plans yet', '还没有计划')} hint={t('Plans from the agent will appear here.', '智能体生成的计划会显示在这里。')} />
       )}
       {data !== null && data.length > 0 && (
         <ul className="mem-list">

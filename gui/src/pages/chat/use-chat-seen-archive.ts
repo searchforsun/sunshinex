@@ -20,13 +20,14 @@ export function useChatSeenArchive({ conn, sessionId, journalId, running, setArc
   setArchived: (v: boolean) => void;
   onOpError: ((err: unknown) => void) | undefined;
   onSessionsMutated: (() => void) | undefined;
-}): { onArchive: (v: boolean) => void } {
+}): { onArchive: (v: boolean) => Promise<void> } {
   /** 归档/撤销归档:conn.archiveSession 落 daemon + 本地 archived 即时换面;
    *  失败回摆(409 running 等不静默驻留假态),下次 reseed 快照再权威对齐;错误经 onOpError
-   *  (App showOpError 通道,与 fork/rewind 同一错误条)上屏——静默失败病根修复(终审 F4) */
-  const onArchive = useCallback((v: boolean): void => {
+   *  (App showOpError 通道,与 fork/rewind 同一错误条)上屏——静默失败病根修复(终审 F4);
+   *  返回 Promise 供菜单项在途原地 loading */
+  const onArchive = useCallback((v: boolean): Promise<void> => {
     setArchived(v);
-    conn.archiveSession(sessionId, v).then(
+    return conn.archiveSession(sessionId, v).then(
       () => onSessionsMutated?.(), // 落库后再上抛联动——落库前上抛,侧栏归档聚合读到旧档
       (err: unknown) => {
         setArchived(!v);

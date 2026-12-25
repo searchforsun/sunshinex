@@ -5,6 +5,7 @@ import { markJumpHighlight, shortStampMs, withMinSpin } from '../ui-util';
 import type { Connection } from '../connection';
 import type { TodoBatch } from '../pages/Chat';
 import { mergeTodoBatches } from '../pages/chat/tool-entry-data';
+import { BoardEmptyState } from './tab-bits';
 
 /**
  * G14.174 「待办」页签体（原任务页签的待办面独立成页,用户裁决「任务→待办」）:
@@ -93,10 +94,10 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
       </div>
       <div className="todo-cards" aria-label="todo cards">
         {view.length === 0 && (
-          <div className="board-empty-state" role="status">
-            <p className="board-empty-title">{t('No todos yet', '暂无待办')}</p>
-            <p className="board-empty-hint">{t('The current todo list recorded by the agent will appear here.', '智能体记录的当前待办清单(todo)会显示在这里。')}</p>
-          </div>
+          <BoardEmptyState
+            title={t('No todos yet', '暂无待办')}
+            hint={t("The agent's current todo list will appear here.", '智能体记录的当前待办会显示在这里。')}
+          />
         )}
         {[...view].reverse().map((b) => {
           const done = b.items.filter((x) => x.status === 'completed').length;

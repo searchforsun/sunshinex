@@ -3,6 +3,7 @@ import { ArtifactCardView } from './chat/ArtifactsStrip';
 import { artifactKey, type ArtifactRow } from '../artifacts';
 import { t } from '../i18n';
 import type { Connection } from '../connection';
+import { BoardEmptyState } from '../tabs/tab-bits';
 
 /** 产物库页签(spec §6;kind 化):会话级聚合(GET /session/:id/artifacts,
  *  跨 run 按 artifactKey 去重保留最新,含子 run);行卡复用轮末 ArtifactCardView 三分支
@@ -43,13 +44,11 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
     <div className="sx-artifacts-page">
       {error !== '' && <div className="sx-artifacts-empty">{error}</div>}
       {error === '' && items === null && <div className="sx-artifacts-empty">{t('Loading…', '加载中…')}</div>}
-      {/* 空态与计划页/看板页同语言(「暂无产物和其他不一样」):board-empty-state
-          标题+提示、整页居中——不再左上一行灰字 */}
       {empty && (
-        <div className="board-empty-state" role="status">
-          <p className="board-empty-title">{t('No artifacts yet', '暂无产物')}</p>
-          <p className="board-empty-hint">{t('Documents, images, sheets, links, and launch commands the assistant produces will land here.', '助手产出的文档、图片、表格、网址、启动命令等会出现在这里。')}</p>
-        </div>
+        <BoardEmptyState
+          title={t('No artifacts yet', '暂无产物')}
+          hint={t('Files and links the assistant produces will appear here.', '助手产出的文件和链接会显示在这里。')}
+        />
       )}
       {items !== null && items.length > 0 && (
         <div className="sx-artifacts-grid">

@@ -6,8 +6,7 @@ import { t } from '../i18n';
  * tabs 面板小件共用座（D93③ 收敛）：
  * - TabRefreshButton：面板刷新钮（sx-changes-act+RefreshCw，fetching 转圈态）——InsightTabs
  *   三面板/PlansTab（insight-bar 包裹面）与 SunxBoardTab（头栏裸位）五处同款；
- * - BoardEmptyState：board-empty-state 名片空态（title+hint 两行）——InsightTabs/PlansTab
- *   六处纯两行样板；带前置附件（如 SunxBoard 空态 SunxMark 名片标）的面板走 children 留座；
+ * - BoardEmptyState：侧栏页签统一空态（大号加黑标题 + 可选小号简短说明，上下左右居中）——全部页签同件；
  * - useArmDelete：二段确认武装态（首击武装，3s 内再击执行，超时解除）——Memory/LearnedSkills
  *   删除行与 BgTasks 停止钮三处同语义（「点击按钮变红边框」）。
  */
@@ -20,12 +19,11 @@ export function TabRefreshButton({ onClick, fetching }: { onClick: () => void; f
   );
 }
 
-export function BoardEmptyState({ title, hint, children }: { title: string; hint: string; children?: React.ReactNode }): JSX.Element {
+export function BoardEmptyState({ title, hint, className }: { title: string; hint?: string; className?: string }): JSX.Element {
   return (
-    <div className="board-empty-state" role="status">
-      {children}
+    <div className={className !== undefined ? `board-empty-state ${className}` : 'board-empty-state'} role="status">
       <p className="board-empty-title">{title}</p>
-      <p className="board-empty-hint">{hint}</p>
+      {hint !== undefined && <p className="board-empty-hint">{hint}</p>}
     </div>
   );
 }

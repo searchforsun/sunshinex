@@ -74,5 +74,5 @@ export function useWelcomeBranch(conn: WelcomeComposerConn, picked: string, isDe
     refresh(picked);
     return r;
   };
-  return { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, setSelectedBranch, pick, createBranchOnly, fetchRemote, refresh };
+  return { gitBr, branchOpen, setBranchOpen, branchRef, selectedBranch, setSelectedBranch, pick, createBranchOnly, fetchRemote, refresh, creating };
 }

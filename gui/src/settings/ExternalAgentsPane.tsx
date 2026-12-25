@@ -374,7 +374,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                 onConfirm={() => runOp({ op: 'remove', id: e.id })}
               />
             </span>
-            <Switch on={e.enabled !== false} onToggle={() => runOp({ op: 'setEnabled', id: e.id, enabled: !e.enabled })} ariaLabel={`${t('Enable', '启用')} ${e.name}`} />
+            <Switch on={e.enabled !== false} onToggle={() => runOp({ op: 'setEnabled', id: e.id, enabled: !e.enabled })} ariaLabel={`${t('Enable', '启用')} ${e.name}`} disabled={saving} />
           </li>
         ))}
       </ul>

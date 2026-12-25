@@ -301,6 +301,8 @@ interface ResourceCardProps {
   readonly badge?: SourceBadgeProps;
   readonly enabled?: boolean;
   readonly onToggle?: () => void;
+  /** 写面在途（开关禁用防连点） */
+  readonly disabled?: boolean;
   readonly actions?: ReactNode;
   readonly body?: ReactNode;
   readonly children?: ReactNode;
@@ -308,7 +310,7 @@ interface ResourceCardProps {
 
 /** 资源卡统一骨架(六面板改版共用):头部行(icon/标题/副题/徽标/开关)+chips 行+actions 行+
  *  body 直显行+折叠详情。开关=Switch 组件(sx-switch 令牌,on=黑白反色) */
-export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onToggle, actions, body, children }: ResourceCardProps): JSX.Element {
+export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onToggle, disabled, actions, body, children }: ResourceCardProps): JSX.Element {
   const on = enabled !== false;
   return (
     <li className="sx-rc">
@@ -326,6 +328,7 @@ export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onT
             on={on}
             onToggle={onToggle}
             ariaLabel={`${t('Enable', '启用')} ${title}`}
+            disabled={disabled}
           />
         )}
       </div>

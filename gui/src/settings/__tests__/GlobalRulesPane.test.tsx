@@ -46,6 +46,7 @@ describe('GlobalRulesPane(全局规范,编码分组)', () => {
     const ta = (await screen.findByLabelText('global rules editor')) as HTMLTextAreaElement;
     await waitFor(() => expect(ta.value).toBe('rule one\n'));
     expect(h.getCalls).toBe(1);
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Reload' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     await waitFor(() => expect(h.getCalls).toBe(2));
   });
@@ -72,6 +73,7 @@ describe('GlobalRulesPane(全局规范,编码分组)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('409: bad state');
     expect(ta.value).toBe('dirty\n'); // 内容不丢
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Reload' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Reload' })); // 重新读取回磁盘原文
     await waitFor(() => expect(ta.value).toBe('origin\n'));
   });

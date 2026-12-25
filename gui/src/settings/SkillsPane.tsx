@@ -329,7 +329,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
                   onToggle={() => toggleSkill(s)}
                   ariaLabel={`${t('Load skill', '加载技能')} ${s.id}`}
                   title={envLocked ? t('Set via exported SUNSHINEX_DISABLED_SKILLS env (read-only here)', '该键被导出环境变量覆盖,此处只读') : off ? t('Disabled — not loaded', '已停用——不装载') : t('Loaded', '已装载')}
-                  disabled={envLocked || busyId === s.id || s.sourceDir === undefined}
+                  disabled={envLocked || busyId !== null || s.sourceDir === undefined}
                 />
               </div>
               {s.desc !== '' && (conn.skillBody !== undefined && s.sourceDir !== undefined ? (

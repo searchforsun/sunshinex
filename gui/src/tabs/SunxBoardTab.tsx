@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
-import { SunxIcon, SunxMark } from '../sunx-icon';
+import { SunxIcon } from '../sunx-icon';
 import { t } from '../i18n';
 import type { Connection, SessionRow } from '../connection';
 import { SESSION_KIND_SUNX } from '../connection';
@@ -9,7 +9,7 @@ import { wsName } from '../ui-util';
 import { groupIdOf } from '../group-contract';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { openCreateInChat } from '../settings/create-in-chat-bus';
-import { TabRefreshButton } from './tab-bits';
+import { BoardEmptyState, TabRefreshButton } from './tab-bits';
 import { aggregateSunxCards, assembleSunxCards, sunxSectionsOf, sunxSnapOf, type SunxCard, type SunxSnapSlice } from './sunx-board';
 
 /**
@@ -153,12 +153,10 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {cards !== null && cards.length === 0 && (
-        <div className="board-empty-state" role="status">
-          {/* 空态名片标:与 Sunx 欢迎面同标同语速 */}
-          <SunxMark size={64} className="sx-sunxboard-mark" />
-          <p className="board-empty-title">{t('No Sunx instances yet', '还没有 Sunx 实例')}</p>
-          <p className="board-empty-hint">{t('Sunx instances you create will appear here.', '创建的 Sunx 实例会显示在这里。')}</p>
-        </div>
+        <BoardEmptyState
+          title={t('No Sunx instances yet', '还没有 Sunx 实例')}
+          hint={t('Sunx instances you create will appear here.', '创建的 Sunx 实例会显示在这里。')}
+        />
       )}
       {sections.map((sec) => (
         <section key={sec.slug} className="sx-sunxboard-sec" aria-label={`sunx workspace ${wsName({ root: sec.root, slug: sec.slug })}`}>

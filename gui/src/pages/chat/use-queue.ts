@@ -34,7 +34,7 @@ export function useQueue(
   /** 暂停（输入框停止钮联动）：置本地态 + daemon 暂停端点（快照重拉自纠） */
   pauseQueue: () => void;
   /** 恢复（横幅「继续」钮）：daemon 解除暂停（idle 即按序续发）+ 本地态清 + 快照重拉 */
-  resumeQueue: () => void;
+  resumeQueue: () => Promise<void>;
   refreshQueued: () => void;
   pauseAndSend: (q: { seq: number; text: string; images?: string[] }) => Promise<void>;
   /** 立即/插入在途条（loading 锚）：状态提在会话面而非 SteerQueue 内部——队列清空转圈期
@@ -95,13 +95,14 @@ export function useQueue(
     setQueuePaused(true);
     conn.queuePause(sessionId).catch(() => {});
   }, [conn, sessionId]);
-  /** 恢复（横幅「继续」钮）：daemon 解除暂停（idle 即按序自动发送）+ 本地态清 + 快照重拉 */
-  const resumeQueue = useCallback((): void => {
+  /** 恢复（横幅「继续」钮）：daemon 解除暂停（idle 即按序自动发送）+ 本地态清 + 快照重拉;
+   *  返回 Promise 供横幅钮在途原地 loading */
+  const resumeQueue = useCallback((): Promise<void> => {
     queuePausedRef.current = false;
     setQueuePaused(false);
     // 先落 daemon 恢复再拉快照:并发发出时快照可能先于 POST 处理,读回旧 queuePaused=true
     // 把横幅又点亮(「继续发送队列后暂停行突然再现」竞窗根修)
-    void conn.queueResume(sessionId).then(() => refreshQueued(), () => {});
+    return conn.queueResume(sessionId).then(() => refreshQueued(), () => {});
   }, [conn, sessionId, refreshQueued]);
   /** G14.83 暂停当前轮并立即发送本条:撤队列→中断当前 run→等 idle→作为新任务提交。
    *  「点击立即=行转圈 loading,等真正停止了再发布消息」(2026-12-22 用户裁定,插入同款

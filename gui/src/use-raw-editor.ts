@@ -50,6 +50,15 @@ export function useRawEditor(opts: RawEditorOpts): {
   const { toast, showToast, clearToast } = useAutoToast<string>();
   /** read 代计数（在途竞态守卫，镜像 SettingsForm loadGenRef）：重读发起即递增，迟到应答弃 */
   const readGenRef = useRef(0);
+  /** 卸载守卫：转圈最短时长 timer/迟到应答不向已卸载面 setState */
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      readGenRef.current += 1;
+    };
+  }, []);
   /** 编辑器自增长锚（高度随原文撑开，下限 320，滚动交外层面） */
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -77,19 +86,19 @@ export function useRawEditor(opts: RawEditorOpts): {
     const settleReading = (): void => {
       const wait = Math.max(0, 500 - (Date.now() - startedAt));
       setTimeout(() => {
-        if (readGenRef.current === gen) setReading(false);
+        if (mountedRef.current && readGenRef.current === gen) setReading(false);
       }, wait);
     };
     read().then(
       (v) => {
         settleReading();
-        if (readGenRef.current !== gen) return; // 陈旧代:已切走/新代在途——弃,不置 loaded/不装内容
+        if (!mountedRef.current || readGenRef.current !== gen) return; // 卸载/陈旧代:不置 loaded/不装内容
         setContent(v.content ?? ''); // null = 缺文件:空编辑器（首存建档）
         setLoaded(true);
       },
       (err: unknown) => {
         settleReading();
-        if (readGenRef.current !== gen) return; // 陈旧代:错误也不落
+        if (!mountedRef.current || readGenRef.current !== gen) return; // 卸载/陈旧代:错误也不落
         setLoadError(errText(err));
       },
     );

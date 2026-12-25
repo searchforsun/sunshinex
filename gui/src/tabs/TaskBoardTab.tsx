@@ -6,6 +6,7 @@ import type { TaskBoardState, Delegation, BoardTask } from '../projection';
 import { t } from '../i18n';
 import { dateStampMs, fmtDurMs, markJumpHighlight, withMinSpin } from '../ui-util';
 import { BusyContent } from '../components/busy';
+import { BoardEmptyState } from './tab-bits';
 /** DAG 视图懒载面(React Flow + dagre)。节点与列表行共用五态点色与停钮。 */
 const TaskDag = lazy(() => import('./TaskDag'));
 
@@ -239,9 +240,7 @@ function TaskCard({
       </div>
       {view === 'members' ? (
         teamMembers.length === 0 ? (
-          <div className="board-empty-state tb-members-empty" role="status">
-            <p className="board-empty-title">{t('No members', '暂无成员')}</p>
-          </div>
+          <BoardEmptyState title={t('No members', '暂无成员')} />
         ) : (
           <ul className="tb-task-list" aria-label="member list">
             {teamMembers.map((m) => (
@@ -466,10 +465,10 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
       <div className="insight-tab">
         {bar}
         <div className="taskboard-cards" aria-label="agent teams" ref={rootRef}>
-          <div className="board-empty-state" role="status">
-            <p className="board-empty-title">{t('Agent teams is empty', '智能体团队为空')}</p>
-            <p className="board-empty-hint">{t('Teams appear here once agents create them.', '智能体创建团队后会显示在这里。')}</p>
-          </div>
+          <BoardEmptyState
+            title={t('Agent teams is empty', '智能体团队为空')}
+            hint={t('Teams appear here once agents create them.', '智能体创建团队后会显示在这里。')}
+          />
         </div>
       </div>
     );

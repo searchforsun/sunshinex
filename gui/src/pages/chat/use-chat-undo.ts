@@ -25,7 +25,7 @@ export function useChatUndo({ conn, sessionId, chatRef, entries, expandRefsRef, 
   onFork: ChatProps['onFork'];
   onRewind: ChatProps['onRewind'];
   onOpenTurnDiff: ChatProps['onOpenTurnDiff'];
-}): { onForkRun: (runKey: string) => void; rewindOps: RewindOps | undefined; onTurnOpen: (run: number, path: string) => void; onTurnRestore: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>> } {
+}): { onForkRun: (runKey: string) => void | Promise<unknown>; rewindOps: RewindOps | undefined; onTurnOpen: (run: number, path: string) => void; onTurnRestore: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>> } {
   /** run 条目键→轮次序位(逐轮 fork):run 在转录中的 1-based 序=daemon 轮锚点序
    *  (每轮一 task 行),宿主按此分档——点哪轮,fork 其上全部记录。ref 镜像保引用恒稳(MessageList
    *  组级 memo 判等不破) */
@@ -33,14 +33,13 @@ export function useChatUndo({ conn, sessionId, chatRef, entries, expandRefsRef, 
   chatEntriesRef.current = entries;
   const onForkRef = useRef(onFork);
   onForkRef.current = onFork;
-  const onForkRun = useCallback((runKey: string): void => {
+  const onForkRun = useCallback((runKey: string): void | Promise<unknown> => {
     let n = 0;
     for (const e of chatEntriesRef.current) {
       if (e.kind !== 'run') continue;
       n += 1;
       if (e.key === runKey) {
-        onForkRef.current?.(n);
-        return;
+        return onForkRef.current?.(n);
       }
     }
   }, []);

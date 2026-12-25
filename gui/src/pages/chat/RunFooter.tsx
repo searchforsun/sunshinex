@@ -29,8 +29,17 @@ export { TurnUndoContext } from './turn-undone-context';
  *  (steps·tokens·HH:mm,数据缺省逐项省略)。常显淡灰(截图裁定),钮 hover 提亮。
  *  onFork 收 run 条目键(「fork 显示点击点之上所有记录」):宿主按 run
  *  在转录中的序位换算轮次,分档切在该轮之前——点哪轮,fork 上面的所有记录 */
-export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry | undefined; onFork?: (runKey: string) => void }): JSX.Element {
+export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry | undefined; onFork?: (runKey: string) => void | Promise<unknown> }): JSX.Element {
   const { status, copy } = useCopyFeedback();
+  const [forking, setForking] = useState(false);
+  const fork = (): void => {
+    if (forking || onFork === undefined || run === undefined) return;
+    const result = onFork(run.key);
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setForking(true);
+      void Promise.resolve(result).catch(() => undefined).finally(() => setForking(false));
+    }
+  };
   const usageOn = useUsageStats(); // 用量统计开关:关=隐步数+tokens,时刻保留
   const time = run?.endedTs !== undefined ? messageTimeMs(run.endedTs) : run?.ts !== undefined ? messageTimeMs(run.ts) : undefined;
   // 「token 速度显示到每轮花费 tokens 后面」:纯解码速度(解码窗=genMs−ttftMs),
@@ -46,7 +55,7 @@ export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry 
         icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
         onClick={() => copy(text)}
       />
-      {onFork !== undefined && run !== undefined && <TipButton tip={t('Fork', '分叉')} label="fork session" icon={<GitFork size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={() => onFork(run.key)} />}
+      {onFork !== undefined && run !== undefined && <TipButton tip={t('Fork', '分叉')} label="fork session" icon={<GitFork size={14} strokeWidth={1.75} aria-hidden="true" />} busy={forking} onClick={fork} />}
       {(run?.steps !== undefined || run?.tokens !== undefined || time !== undefined) && (
         <span className="run-stats">
           {usageOn && run?.steps !== undefined && <span>{t(`${run.steps} steps`, `${run.steps} 步`)}</span>}
@@ -288,16 +297,18 @@ export function RunChangesBar({
   );
 }/** 统一图标钮(G11 §8):纯图标 + data-tip Tooltip(视觉层)+ aria-label(可达性/查询锚)。
  *  不用原生 title;复制成功反馈由调用面换 icon/tip,本组件无状态 */
-export function TipButton({ tip, label, icon, onClick, className }: { tip: string; label: string; icon: ReactNode; onClick?: () => void; className?: string }): JSX.Element {
+export function TipButton({ tip, label, icon, onClick, className, busy = false }: { tip: string; label: string; icon: ReactNode; onClick?: () => void; className?: string; busy?: boolean }): JSX.Element {
   return (
     <button
       type="button"
       className={className !== undefined ? `sx-tip ${className}` : 'sx-tip'}
       aria-label={label}
+      aria-busy={busy || undefined}
       data-tip={tip}
+      disabled={busy}
       onClick={onClick}
     >
-      {icon}
+      <BusyContent busy={busy}>{icon}</BusyContent>
     </button>
   );
 }

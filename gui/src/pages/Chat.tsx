@@ -529,7 +529,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** 4B-1 中断面 latest-ref 稳定包装(useChatSubmit 的 interrupt 逐渲染新闭包,直传击穿 dock memo) */
   const interruptRef = useRef(interrupt);
   interruptRef.current = interrupt;
-  const interruptStable = useCallback((): void => interruptRef.current(), []);
+  const interruptStable = useCallback((): Promise<void> => interruptRef.current(), []);
   /** G14.213 欢迎页接力取用(ref 跳板,声明前置于事件 hook):恒取最新 submitText */
   submitTextRef.current = submitText;
   // 编辑卡 resend 展开跳板:名称→id(名称插入口径,编辑卡键面/点击面同插名称——
