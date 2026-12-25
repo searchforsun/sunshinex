@@ -426,7 +426,7 @@ test('resume 未知名 → INVALID_ARG 带可续跑键清单(≤12);空册提示
   assert.match(e.message, /use a previous external run's label or background task id/, '指引随行');
 });
 
-test('resume 未知名提示带条目归属:双键同组(label/taskId)列键,跨条目 specId 分组;跨条目引用不拦', async () => {
+test('resume 未知名提示带条目归属:双键同组(label/taskId)列键,跨条目 specId 分组;跨条目引用归属错配 INVALID_ARG', async () => {
   const CODEX_RESUME: ExternalAgentSpec = { id: 'codex', name: 'Codex', transport: 'cli', command: 'codex', args: ['exec', '--json', '-'], dialect: 'codex-jsonl', resumeArgs: ['exec', 'resume', '{session}', '--json', '-'], enabled: true };
   const { runner, sb } = makeRunner([CLAUDE_RESUME, CODEX_RESUME]);
   // claude 条目:label+taskId 双键同映同 session → 归同组 `cc-1/task-1 (claude)`
@@ -445,8 +445,11 @@ test('resume 未知名提示带条目归属:双键同组(label/taskId)列键,跨
   assert.equal(e.code, 'INVALID_ARG');
   assert.match(e.message, /resumable: cc-1\/task-1 \(claude\), cx-1 \(codex\)/, '双键同组列键,specId 归属随行');
   assert.match(e.message, /keys are per external agent — resume must target the entry that ran the task/, '跨条目可诊断句随行');
-  // 跨条目键不拦(strict specId guard 另行裁定):validateResume 只按当前决议条目 resumeArgs 三态走
-  assert.ok(runner.validateResume('codex', 'cc-1').ok, 'claude 条目的键对 codex 条目校验放行(诊断句替代 strict guard)');
+  // 跨条目引用收严(spec §6.4):归属错配直接 INVALID_ARG 带归属
+  const g = runner.validateResume('codex', 'cc-1');
+  assert.ok(!g.ok);
+  assert.equal(g.error.code, 'INVALID_ARG');
+  assert.equal(g.error.message, 'session "cc-1" belongs to claude, not codex');
 });
 
 test('resume 命中但条目无 resumeArgs → INVALID_ARG 明示不支持', async () => {
@@ -499,7 +502,7 @@ test('resume 登记 32 FIFO:第 33 个 ok 终态淘汰最旧键(对齐 RESUME_HI
   })();
 });
 
-test('resume 拒绝:text 方言不产出 session id(其 label 不入册);acp 条目配 resumeArgs → 显式拒', async () => {
+test('resume 拒绝:text 方言不产出 session id;跨档案归属按当前决议条目校验', async () => {
   const { runner, sb } = makeRunner([TEXT_SPEC, CLAUDE_RESUME, { id: 'acp-x', name: 'AcpX', transport: 'acp', command: 'acp-x', args: [], dialect: 'acp', resumeArgs: ['-r', '{session}'], enabled: true }]);
   const p1 = runner.run({ id: 'opencode', label: 'tx-1', prompt: 'p', deadlineAt: Date.now() + 10_000 });
   await flush();
@@ -508,15 +511,16 @@ test('resume 拒绝:text 方言不产出 session id(其 label 不入册);acp 条
   assert.ok((await p1).ok);
   const e = await failOf(runner.run({ id: 'claude', label: 'next', prompt: 'x', deadlineAt: Date.now() + 10_000, resume: 'tx-1' }));
   assert.equal(e.code, 'INVALID_ARG', 'text 运行零登记 → resume 按未知名拒(text/acp 不产出 session id)');
-  // acp 登记面:cli 运行在册后,续跑目标决议为 acp+resumeArgs 条目 → 显式拒(不产 session id 的传输无续跑面)
+  // acp 登记面:cli 运行在册后,acp 条目对同一登记键走跨档案归属校验
   const p2 = runner.run({ id: 'claude', label: 'cc-1', prompt: 'p', deadlineAt: Date.now() + 10_000 });
   await flush();
   feedClaudeResult(sb, 124, 'sess-cc');
   assert.ok((await p2).ok);
+  // acp 条目不再因 transport 拒：跨档案归属错配
   const g = runner.validateResume('acp-x', 'cc-1');
   assert.ok(!g.ok);
-  assert.ok(!g.ok && g.error.code === 'INVALID_ARG');
-  assert.ok(!g.ok && g.error.message === 'resume is only supported for cli transport entries');
+  assert.equal(g.error.code, 'INVALID_ARG');
+  assert.equal(g.error.message, 'session "cc-1" belongs to claude, not acp-x');
 });
 
 test('resume 登记面只收 ok 终态:failed 运行与缺 session_id 的 ok 运行均不入册', async () => {

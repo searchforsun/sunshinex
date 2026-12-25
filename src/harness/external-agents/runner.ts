@@ -8,10 +8,11 @@
  *  会话事件经 emitFromSession 统一盖戳合流（deps 常驻出口 + 轮期 turnSink）。按 spec §5.1 不二次登账
  *  （团队板外置成员复用本 runner）。
  *  外部会话续跑（§5.7）：ok 终态双键登记
- *  （label/taskId → { specId, sessionId }，帽 32 FIFO），run(req.resume) 三态校验（在飞 INVALID_STATE /
- *  未登记 INVALID_ARG 带键清单 / 条目无 resumeArgs INVALID_ARG 明示）后以 resumeArgs 模板续跑同一
- *  外部 CLI 会话（ACP 续跑=同 label 隐式续轮，不经 resume 键）。错误通道归 Result EXTERNAL 域
- *  （resume 三态归 INVALID_* 域——校验面错误）。 */
+ *  （label/taskId → { specId, sessionId }，帽 32 FIFO），run(req.resume) 经 resolveResumeTarget 三态
+ *  解析（在飞 INVALID_STATE / 未登记 INVALID_ARG 带键清单 / 无能力 INVALID_ARG 明示 / 跨档案归属
+ *  INVALID_ARG 带归属）：cli 以 resumeArgs 模板续跑同一外部会话；acp 三态——ready 会话续轮 / dead
+ *  会话按能力 session/load|resume 重开 / 无能力 INVALID_ARG（同 label 隐式续轮不经 resume 键，不受此限）。
+ *  错误通道归 Result EXTERNAL 域（resume 三态归 INVALID_* 域——校验面错误）。 */
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -40,8 +41,9 @@ export interface ExternalRunRequest {
   signal?: AbortSignal;
   /** 后台任务 id（spawnBackground 两段式承接面）：ok 终态双键登记的第二键（§5.7） */
   taskId?: string;
-  /** 续跑键（§5.7）：同会话内已终态外部运行的 label 或后台任务 id——命中即以该条目 resumeArgs
-   *  模板续跑同一外部 CLI 会话；三态校验见 validateResume */
+  /** 续跑键（§5.7）：同会话内已终态外部运行的 label 或后台任务 id——命中即续跑该外部会话
+   *  （cli=resumeArgs 模板；acp=ready 续轮 / dead 按能力重开）；跨档案归属错配 INVALID_ARG；
+   *  三态校验见 validateResume */
   resume?: string;
   /** 方言翻译事件出口（token/tool-call/tool-result） */
   onEvent?: (e: SessionEvent) => void;
@@ -83,6 +85,13 @@ export function unknownExternalAgentMessage(id: string, configured: string[]): s
   return `unknown external agent "${id}"; configured: ${configured.length > 0 ? configured.join(', ') : '(none)'}`;
 }
 
+/** resume 目标决议（§5.7）：cli=登记 session id 走 resumeArgs 模板；acp-session=常驻会话进程内续轮；
+ *  acp-reopen=登记键起新进程按 session/load|resume 重开 */
+type ResumeTarget =
+  | { kind: 'cli'; sessionId: string }
+  | { kind: 'acp-session'; session: ExternalSession }
+  | { kind: 'acp-reopen'; key: string; sessionId: string };
+
 export class ExternalAgentRunner {
   private readonly sandbox: ToolBackend;
   private readonly load: () => { entries: ExternalAgentSpec[] };
@@ -123,19 +132,16 @@ export class ExternalAgentRunner {
     return this.load().entries.filter((e) => e.enabled).map((e) => e.id);
   }
 
-  /** resume 三态校验单点（§5.7；SubagentRunner.validateSpawnInput 薄委托同源——校验只读现行登记与
-   *  实时清单，validate 面零状态副本）：在飞 → INVALID_STATE；未登记 → INVALID_ARG 带可续跑键清单
-   *  （≤12 组，条目归属 specId 随行）；命中但当前决议条目不可续跑 → INVALID_ARG 明示（显式 resume 仅
-   *  cli 传输——ACP 续轮走同 label 隐式续轮不经 resume 键，显式拒绝防配置形同虚设）。run() 持槽后幂等重校验 */
+  /** resume 校验单点（§5.7；SubagentRunner.validateSpawnInput 薄委托同源——校验只读现行登记与
+   *  实时清单，validate 面零状态副本）：resolveResumeTarget 解析失败即拒。run() 持槽后幂等重校验 */
   validateResume(id: string, resume: string): Result<void> {
     const r = this.resolveResumeTarget(id, resume);
     return r.ok ? ok(undefined) : r;
   }
 
   /** 未知名诊断清单（§5.7）：登记册双键同映同值（label+taskId → 同 {specId,sessionId}），按值去重后
-   *  逐组列键并归属 specId（`label/taskId (specId)`）——键清单是诊断面：跨条目 resume 不拦（校验只按
-   *  当前决议条目的 resumeArgs 三态走），归属让「键属于哪个外部 agent」可判读（strict specId guard
-   *  另行裁定）；≤RESUME_HINT_MAX 组截断，空册如实提示 */
+   *  逐组列键并归属 specId（`label/taskId (specId)`）——键清单是诊断面：归属让「键属于哪个外部
+   *  agent」可判读，跨条目引用按归属错配拒（resolveResumeTarget）；≤RESUME_HINT_MAX 组截断，空册如实提示 */
   private resumeHint(): string {
     const groups = new Map<string, { specId: string; keys: string[] }>();
     for (const [k, v] of this.resumeSessions) {
@@ -149,24 +155,52 @@ export class ExternalAgentRunner {
     return ` resumable: ${listed.join(', ')}`;
   }
 
-  /** resume 三态解析（validateResume 与 run() 续跑路径共用单点）：返回命中 session id 供模板替换 */
-  private resolveResumeTarget(id: string, resume: string): Result<{ sessionId: string }> {
+  /** resume 三态解析（validateResume 与 run()/runAcp() 续跑路径共用单点）：在飞 INVALID_STATE；
+   *  acp 条目先查常驻会话表（归属错配 INVALID_ARG；ready 续轮 / dead 按能力重开 / 无能力 INVALID_ARG /
+   *  turn 中 INVALID_STATE），再查登记册（归属错配 INVALID_ARG，命中出 acp-reopen）；cli 条目查登记册
+   *  （归属错配 INVALID_ARG / 无 resumeArgs INVALID_ARG）出 session id 供模板替换 */
+  private resolveResumeTarget(id: string, resume: string): Result<ResumeTarget> {
     const key = resume.trim();
     if (this.activeKeys.has(key)) {
       return fail('INVALID_STATE', `"${key}" is still running — wait for it to finish (task_wait) before resuming`);
+    }
+    const spec = this.resolve(id);
+    if (spec !== undefined && spec.transport === 'acp') {
+      const found = this.lookupSession(key);
+      if (found !== undefined) {
+        if (found.session.specId !== id) {
+          return fail('INVALID_ARG', `session "${key}" belongs to ${found.session.specId}, not ${id}`);
+        }
+        if (found.session.state === 'ready') return ok({ kind: 'acp-session', session: found.session });
+        if (found.session.state === 'dead') {
+          if (found.session.canResume()) return ok({ kind: 'acp-session', session: found.session });
+          return fail('INVALID_ARG', 'this external agent does not support resume');
+        }
+        if (found.session.state === 'turn') {
+          return fail('INVALID_STATE', `"${key}" is still running — wait for it to finish (task_wait) before resuming`);
+        }
+        return fail('INVALID_STATE', `session "${key}" is ${found.session.state}`);
+      }
+      const hit = this.resumeSessions.get(key);
+      if (hit === undefined) {
+        return fail('INVALID_ARG', `no finished external run matched resume="${key}"; use a previous external run's label or background task id.${this.resumeHint()}; keys are per external agent — resume must target the entry that ran the task`);
+      }
+      if (hit.specId !== id) {
+        return fail('INVALID_ARG', `session "${key}" belongs to ${hit.specId}, not ${id}`);
+      }
+      return ok({ kind: 'acp-reopen', key, sessionId: hit.sessionId });
     }
     const hit = this.resumeSessions.get(key);
     if (hit === undefined) {
       return fail('INVALID_ARG', `no finished external run matched resume="${key}"; use a previous external run's label or background task id.${this.resumeHint()}; keys are per external agent — resume must target the entry that ran the task`);
     }
-    const spec = this.resolve(id);
-    if (spec !== undefined && spec.transport === 'acp' && spec.resumeArgs !== undefined) {
-      return fail('INVALID_ARG', 'resume is only supported for cli transport entries');
+    if (hit.specId !== id) {
+      return fail('INVALID_ARG', `session "${key}" belongs to ${hit.specId}, not ${id}`);
     }
     if (spec === undefined || spec.resumeArgs === undefined) {
       return fail('INVALID_ARG', 'this external agent does not support resume (no resumeArgs configured)');
     }
-    return ok({ sessionId: hit.sessionId });
+    return ok({ kind: 'cli', sessionId: hit.sessionId });
   }
 
   /** 核心执行：resume 预检（§5.7 三态）先于占槽——fail-fast 不占并发额度（id 未决议时跳过预检，
@@ -225,13 +259,14 @@ export class ExternalAgentRunner {
     if (spec.transport === 'acp') {
       return this.runAcp(spec, req);
     }
-    // 续跑路径（§5.7）：持槽后幂等重校验（run() 预检与持槽间登记面可能变化——排队期目标收束/淘汰）；
-    // 命中即取 session id，args 模板换 resumeArgs（{session} 占位在命令拼装单点替换）
+    // 续跑路径（§5.7，cli 传输面）：持槽后幂等重校验（run() 预检与持槽间登记面可能变化——排队期目标
+    // 收束/淘汰）；命中即取 session id，args 模板换 resumeArgs（{session} 占位在命令拼装单点替换）
     let resumeArgs: string[] | undefined;
     let resumeSessionId: string | undefined;
     if (req.resume !== undefined && req.resume.trim() !== '') {
       const target = this.resolveResumeTarget(req.id, req.resume);
       if (!target.ok) return target;
+      if (target.value.kind !== 'cli') return fail('INVALID_ARG', 'resume target is not a cli session');
       resumeArgs = spec.resumeArgs;
       resumeSessionId = target.value.sessionId;
     }
@@ -316,24 +351,49 @@ export class ExternalAgentRunner {
     });
   }
 
-  /** ACP 执行体（常驻会话 §6）：同 label 命中即续轮（隐式续跑——不经 resume 键）；label 已绑定其他
-   *  档案拒 INVALID_ARG（不混上下文）；dead 会话按能力 reopen 或重建；turn 中拒 INVALID_STATE（等当
-   *  前轮收束）。taskId → aliases 别名 + §5.7 双键登记；pinned 置会话 pin；sessionOptions 轮前
-   *  configure；req.onEvent 轮期登记 turnSinks（finally 摘除——出口只在轮窗口在场） */
+  /** ACP 执行体（常驻会话 §6）：显式 resume（req.resume）优先解析——ready 会话进程内续轮 / dead 会话
+   *  按能力 session/load|resume 重开 / 登记键起新进程重开（acp-reopen）；cli 目标误入 ACP 条目拒
+   *  INVALID_ARG。隐式路径：同 label 命中即续轮；label 已绑定其他档案拒 INVALID_ARG（不混上下文）；
+   *  dead 会话按能力 reopen 或重建；turn 中拒 INVALID_STATE（等当前轮收束）。taskId → aliases 别名 +
+   *  §5.7 双键登记；pinned 置会话 pin；sessionOptions 轮前 configure；req.onEvent 轮期登记 turnSinks
+   *  （finally 摘除——出口只在轮窗口在场） */
   private async runAcp(spec: ExternalAgentSpec, req: ExternalRunRequest): Promise<Result<ExternalRunResult>> {
+    let explicit: ResumeTarget | undefined;
+    if (req.resume !== undefined && req.resume.trim() !== '') {
+      const target = this.resolveResumeTarget(spec.id, req.resume);
+      if (!target.ok) return target;
+      explicit = target.value;
+    }
     let session: ExternalSession | undefined;
     let sessionKey = req.label;
-    let created = false;
-    const found = this.lookupSession(req.label);
-    if (found !== undefined) {
-      if (found.session.specId !== spec.id) {
-        return fail('INVALID_ARG', `label "${req.label}" is bound to external agent "${found.session.specId}"; use another label or close that session first`);
+    let resumeId: string | undefined;
+    if (explicit !== undefined) {
+      if (explicit.kind === 'acp-session') {
+        session = explicit.session;
+        sessionKey = session.key;
+      } else if (explicit.kind === 'acp-reopen') {
+        sessionKey = explicit.key;
+        resumeId = explicit.sessionId;
+      } else {
+        return fail('INVALID_ARG', `resume target "${req.resume ?? ''}" is not an ACP session of "${spec.id}"`);
       }
-      session = found.session;
-      sessionKey = found.key;
+    } else {
+      const found = this.lookupSession(req.label);
+      if (found !== undefined) {
+        if (found.session.specId !== spec.id) {
+          return fail('INVALID_ARG', `label "${req.label}" is bound to external agent "${found.session.specId}"; use another label or close that session first`);
+        }
+        session = found.session;
+        sessionKey = found.key;
+      }
     }
+    let created = false;
     if (session === undefined) {
-      session = this.newAcpSession(sessionKey, spec, req);
+      const duplicate = this.sessions.get(sessionKey);
+      if (duplicate !== undefined && duplicate.specId !== spec.id) {
+        return fail('INVALID_ARG', `session "${sessionKey}" belongs to ${duplicate.specId}, not ${spec.id}`);
+      }
+      session = this.newAcpSession(sessionKey, spec, req, resumeId);
       created = true;
     }
     if (created) {

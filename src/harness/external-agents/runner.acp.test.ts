@@ -110,3 +110,92 @@ test('runner ACP: turn 中同 label 再 run → INVALID_STATE；abort → cancel
   assert.equal(r1.error.code, 'ABORTED');
   assert.equal(sb.requests('session/cancel').length, 1, 'abort 经 session/cancel 协作取消');
 });
+
+test('runner ACP resume: ready 会话显式 resume 续轮（同进程/sessionId，事件用当前 spawn label）', async () => {
+  const sb = new FakeAcpSandbox();
+  const prompts: Array<{ sessionId: string; text: string }> = [];
+  wireAgent(sb, prompts);
+  const events: SessionEvent[] = [];
+  const runner = makeRunner([DSH], sb);
+  const r1 = await runner.run({ id: 'dsh', label: 'A', prompt: 'one', deadlineAt: Date.now() + 5000 });
+  assert.ok(r1.ok);
+  const r2 = await runner.run({
+    id: 'dsh',
+    label: 'B',
+    prompt: 'two',
+    resume: 'A',
+    deadlineAt: Date.now() + 5000,
+    onEvent: (e) => events.push(e),
+  });
+  assert.ok(r2.ok, `ready resume 应成功:${r2.ok ? '' : r2.error.message}`);
+  assert.equal(sb.cmds.length, 1, 'ready resume 不新起进程');
+  assert.equal(prompts.length, 2);
+  assert.equal(prompts[0]!.sessionId, prompts[1]!.sessionId);
+  const token = events.find((e) => e.type === 'token')!;
+  assert.equal(token.payload!.subagent, 'B', 'resume 轮事件标签取当前 spawn label');
+});
+
+test('runner ACP resume: dead 会话按 loadSession 走 session/load 重开；无能力 → INVALID_ARG', async () => {
+  const sb = new FakeAcpSandbox();
+  const prompts: Array<{ sessionId: string; text: string }> = [];
+  sb.handler = (frame, self) => {
+    const id = frame['id'];
+    const method = frame['method'];
+    if (method === 'initialize') return { jsonrpc: '2.0', id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } };
+    if (method === 'session/new') return { jsonrpc: '2.0', id, result: { sessionId: 's-1', configOptions: [] } };
+    if (method === 'session/load') return { jsonrpc: '2.0', id, result: { modes: { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Default' }] }, configOptions: [] } };
+    if (method === 'session/prompt') {
+      const p = frame['params'] as { sessionId: string; prompt: Array<{ text?: string }> };
+      prompts.push({ sessionId: p.sessionId, text: p.prompt[0]?.text ?? '' });
+      const n = prompts.length;
+      self.send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: p.sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `reply-${n}` } } } });
+      return { jsonrpc: '2.0', id, result: { stopReason: 'end_turn' } };
+    }
+    return undefined;
+  };
+  const runner = makeRunner([DSH], sb);
+  assert.ok((await runner.run({ id: 'dsh', label: 'A', prompt: 'one', deadlineAt: Date.now() + 5000 })).ok);
+  sb.exit(1);
+  await new Promise((r) => setImmediate(r));
+  const r2 = await runner.run({ id: 'dsh', label: 'B', prompt: 'two', resume: 'A', deadlineAt: Date.now() + 5000 });
+  assert.ok(r2.ok, `dead load resume 应成功:${r2.ok ? '' : r2.error.message}`);
+  assert.equal(sb.cmds.length, 2, '重开新进程');
+  assert.deepEqual(sb.requests('session/load')[0]!['params'], { sessionId: 's-1', cwd: process.cwd(), mcpServers: [] });
+  assert.equal(prompts[1]!.sessionId, 's-1');
+
+  const sbNo = new FakeAcpSandbox();
+  sbNo.handler = (frame, self) => {
+    const id = frame['id'];
+    const method = frame['method'];
+    if (method === 'initialize') return { jsonrpc: '2.0', id, result: { protocolVersion: 1, agentCapabilities: {} } };
+    if (method === 'session/new') return { jsonrpc: '2.0', id, result: { sessionId: 's-2', configOptions: [] } };
+    if (method === 'session/prompt') {
+      self.send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-2', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'ok' } } } });
+      return { jsonrpc: '2.0', id, result: { stopReason: 'end_turn' } };
+    }
+    return undefined;
+  };
+  const runnerNo = makeRunner([DSH], sbNo);
+  assert.ok((await runnerNo.run({ id: 'dsh', label: 'A', prompt: 'one', deadlineAt: Date.now() + 5000 })).ok);
+  sbNo.exit(1);
+  await new Promise((r) => setImmediate(r));
+  const noCap = await runnerNo.run({ id: 'dsh', label: 'B', prompt: 'two', resume: 'A', deadlineAt: Date.now() + 5000 });
+  assert.ok(!noCap.ok);
+  assert.equal(noCap.error.code, 'INVALID_ARG');
+  assert.equal(noCap.error.message, 'this external agent does not support resume');
+});
+
+test('runner ACP resume: 跨档案归属错配 INVALID_ARG；未知键带可续跑清单', async () => {
+  const sb = new FakeAcpSandbox();
+  wireAgent(sb, []);
+  const runner = makeRunner([DSH, OTHER], sb);
+  assert.ok((await runner.run({ id: 'dsh', label: 'A', prompt: 'p', deadlineAt: Date.now() + 5000 })).ok);
+  const cross = await runner.run({ id: 'other', label: 'B', prompt: 'p', resume: 'A', deadlineAt: Date.now() + 5000 });
+  assert.ok(!cross.ok);
+  assert.equal(cross.error.code, 'INVALID_ARG');
+  assert.equal(cross.error.message.includes('session "A" belongs to dsh, not other'), true);
+  const ghost = await runner.run({ id: 'dsh', label: 'C', prompt: 'p', resume: 'ghost', deadlineAt: Date.now() + 5000 });
+  assert.ok(!ghost.ok);
+  assert.equal(ghost.error.code, 'INVALID_ARG');
+  assert.match(ghost.error.message, /no finished external run matched resume="ghost".*resumable: A \(dsh\)/);
+});
