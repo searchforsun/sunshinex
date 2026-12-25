@@ -12,16 +12,22 @@
  *  解析（在飞 INVALID_STATE / 未登记 INVALID_ARG 带键清单 / 无能力 INVALID_ARG 明示 / 跨档案归属
  *  INVALID_ARG 带归属）：cli 以 resumeArgs 模板续跑同一外部会话；acp 三态——ready 会话续轮 / dead
  *  会话按能力 session/load|resume 重开 / 无能力 INVALID_ARG（同 label 隐式续轮不经 resume 键，不受此限）。
+ *  会话生命周期（§6.5）：帽 maxSessions（缺省 externalSessionCapEnv()）新建准入 + 空闲 TTL（缺省
+ *  externalSessionTtlMsEnv()）惰性清扫 + 满帽 LRU 淘汰最旧 ready（pinned 豁免）；控制面单点
+ *  control/listSessions/closeSession/sessionCwd/bindTaskAlias，dispose 全量收口（在飞 turn 随 close
+ *  以 ABORTED 结束）。
  *  错误通道归 Result EXTERNAL 域（resume 三态归 INVALID_* 域——校验面错误）。 */
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { expandExternalAgentEnv, loadExternalAgents, type ExternalAgentSpec } from '../../config/external-agents';
-import { externalCancelGraceMsEnv, externalConcurrentEnv } from '../../config/termination-config';
+import { externalCancelGraceMsEnv, externalConcurrentEnv, externalSessionCapEnv, externalSessionTtlMsEnv } from '../../config/termination-config';
 import { Result, ok, fail } from '../../result';
 import type { AskUserSeam, ExternalSessionOptions, SessionEvent, ToolBackend } from '../../types';
 import { newId } from '../../ids';
-import { ExternalSession } from './acp/session';
+import type { ApprovalPolicy } from './acp/ask';
+import { ExternalSession, type SessionState } from './acp/session';
+import type { AcpSessionCatalog } from './acp/updates';
 import { createDialectState, dialectResult, translateClaudeLine, translateCodexLine } from './dialects';
 import { Semaphore } from './semaphore';
 import { buildCliCommand } from './transports/cli';
@@ -69,9 +75,36 @@ export interface ExternalAgentRunnerDeps {
   onEvent?: (e: SessionEvent) => void;
   /** 取消宽限（缺省 externalCancelGraceMsEnv()） */
   cancelGraceMs?: number;
+  /** 会话帽（活会话 ready+turn 计数；缺省 externalSessionCapEnv()=12） */
+  maxSessions?: number;
+  /** 空闲会话 TTL（缺省 externalSessionTtlMsEnv()=30min；惰性清扫） */
+  sessionTtlMs?: number;
 }
 
 export type ExternalRunResult = { reply: string; tokens: number; stopReason?: string };
+
+/** 常驻会话外视图（control/listSessions 出口）：不暴露进程句柄与连接，能力按声明快照展开 */
+export interface ExternalSessionView {
+  key: string;
+  specId: string;
+  state: SessionState;
+  sessionId?: string;
+  approval: ApprovalPolicy;
+  catalog: AcpSessionCatalog;
+  capabilities: { loadSession: boolean; sessionCapabilities: unknown; promptCapabilities: unknown };
+  startedAt: number;
+  lastActivityAt: number;
+  pinned: boolean;
+  worktreeKept?: string;
+}
+
+/** 会话控制请求（target=会话键：label、后台任务 id 或 teammate 名；approval 在场先落审批策略） */
+export interface ExternalControlRequest {
+  target: string;
+  action: 'status' | 'set' | 'cancel' | 'close' | 'reopen';
+  set?: ExternalSessionOptions | null;
+  approval?: ApprovalPolicy | null;
+}
 
 const TEXT_CAP = 512 * 1024;
 const DIAG_CAP = 2048;
@@ -104,13 +137,15 @@ export class ExternalAgentRunner {
   /** 在飞键集（label + taskId，Set 去重）：runner 级在飞判据单点——持槽起止即登记窗口，
    *  resume 预检对在飞目标报 INVALID_STATE（§5.7） */
   private readonly activeKeys = new Set<string>();
-  /** ACP 常驻会话表（key=label/teammate 名；taskId 别名经 aliases 解析；本阶段无 TTL/CAP 淘汰） */
+  /** ACP 常驻会话表（key=label/teammate 名；taskId 别名经 aliases 解析；帽/TTL 由 maxSessions/sessionTtlMs 管辖） */
   private readonly sessions = new Map<string, ExternalSession>();
   private readonly aliases = new Map<string, string>();
   /** 轮期事件出口（req.onEvent 按 session.key 登记）：会话事件经 emitFromSession 盖戳后双 sink 分流 */
   private readonly turnSinks = new Map<string, (e: SessionEvent) => void>();
   private readonly onEvent: ((e: SessionEvent) => void) | undefined;
   private readonly cancelGraceMs: number;
+  private readonly maxSessions: number;
+  private readonly sessionTtlMs: number;
 
   constructor(deps: ExternalAgentRunnerDeps) {
     this.sandbox = deps.sandbox;
@@ -120,6 +155,8 @@ export class ExternalAgentRunner {
     this.semaphore = new Semaphore(deps.maxConcurrent ?? externalConcurrentEnv());
     this.onEvent = deps.onEvent;
     this.cancelGraceMs = deps.cancelGraceMs ?? externalCancelGraceMsEnv();
+    this.maxSessions = deps.maxSessions ?? externalSessionCapEnv();
+    this.sessionTtlMs = deps.sessionTtlMs ?? externalSessionTtlMsEnv();
   }
 
   /** 条目决议实时读清单（disabled 当未知）：配置变更后下一个调用即按新清单决议（spec §3.5 下轮生效） */
@@ -351,13 +388,15 @@ export class ExternalAgentRunner {
     });
   }
 
-  /** ACP 执行体（常驻会话 §6）：显式 resume（req.resume）优先解析——ready 会话进程内续轮 / dead 会话
-   *  按能力 session/load|resume 重开 / 登记键起新进程重开（acp-reopen）；cli 目标误入 ACP 条目拒
-   *  INVALID_ARG。隐式路径：同 label 命中即续轮；label 已绑定其他档案拒 INVALID_ARG（不混上下文）；
-   *  dead 会话按能力 reopen 或重建；turn 中拒 INVALID_STATE（等当前轮收束）。taskId → aliases 别名 +
-   *  §5.7 双键登记；pinned 置会话 pin；sessionOptions 轮前 configure；req.onEvent 轮期登记 turnSinks
-   *  （finally 摘除——出口只在轮窗口在场） */
+  /** ACP 执行体（常驻会话 §6）：入口先 TTL 惰性清扫（sweepSessions）；显式 resume（req.resume）优先
+   *  解析——ready 会话进程内续轮 / dead 会话按能力 session/load|resume 重开 / 登记键起新进程重开
+   *  （acp-reopen）；cli 目标误入 ACP 条目拒 INVALID_ARG。隐式路径：同 label 命中即续轮；label 已绑定
+   *  其他档案拒 INVALID_ARG（不混上下文）；dead 会话按能力 reopen 或重建；turn 中拒 INVALID_STATE
+   *  （等当前轮收束）。新建前过会话帽准入（admitNewSession：满帽淘汰最旧 ready）。taskId → aliases
+   *  别名 + §5.7 双键登记；pinned 置会话 pin；sessionOptions 轮前 configure；req.onEvent 轮期登记
+   *  turnSinks（finally 摘除——出口只在轮窗口在场） */
   private async runAcp(spec: ExternalAgentSpec, req: ExternalRunRequest): Promise<Result<ExternalRunResult>> {
+    await this.sweepSessions();
     let explicit: ResumeTarget | undefined;
     if (req.resume !== undefined && req.resume.trim() !== '') {
       const target = this.resolveResumeTarget(spec.id, req.resume);
@@ -393,6 +432,8 @@ export class ExternalAgentRunner {
       if (duplicate !== undefined && duplicate.specId !== spec.id) {
         return fail('INVALID_ARG', `session "${sessionKey}" belongs to ${duplicate.specId}, not ${spec.id}`);
       }
+      const admitted = await this.admitNewSession();
+      if (!admitted.ok) return admitted;
       session = this.newAcpSession(sessionKey, spec, req, resumeId);
       created = true;
     }
@@ -406,7 +447,7 @@ export class ExternalAgentRunner {
         if (!reopened.ok) return reopened;
       } else {
         await session.close();
-        this.sessions.delete(sessionKey);
+        this.removeSession(sessionKey);
         session = this.newAcpSession(sessionKey, spec, req);
         const started = await session.start();
         if (!started.ok) return started;
@@ -450,6 +491,145 @@ export class ExternalAgentRunner {
       if (oldest.done === true) break;
       this.resumeSessions.delete(oldest.value);
     }
+  }
+
+  /** 会话新建准入：TTL 清扫 → 满帽淘汰最旧 ready（pinned/在飞不淘汰）→ 无可淘汰拒 EXTERNAL */
+  private async admitNewSession(): Promise<Result<void>> {
+    await this.sweepSessions();
+    const live = (): number => [...this.sessions.values()].filter((s) => s.state === 'ready' || s.state === 'turn').length;
+    if (live() < this.maxSessions) return ok(undefined);
+    const evictable = [...this.sessions.values()]
+      .filter((s) => s.state === 'ready' && !s.pinned)
+      .sort((a, b) => a.lastActivityAt - b.lastActivityAt)[0];
+    if (evictable === undefined) {
+      return fail('EXTERNAL', `external session limit reached (${live()} active sessions, cap ${this.maxSessions}); close one or wait for idle sessions to expire`);
+    }
+    await evictable.close();
+    this.removeSession(evictable.key);
+    return ok(undefined);
+  }
+
+  private removeSession(key: string): void {
+    this.sessions.delete(key);
+    for (const [alias, canonical] of [...this.aliases.entries()]) {
+      if (canonical === key) this.aliases.delete(alias);
+    }
+  }
+
+  /** 惰性清扫：空闲 ready 超 TTL → close+移除；dead 记录超 TTL → 移除（resumeSessions 仍留 32 FIFO 写痕） */
+  async sweepSessions(now: number = Date.now()): Promise<void> {
+    for (const session of [...this.sessions.values()]) {
+      if (session.pinned) continue;
+      if (session.state === 'ready' && now - session.lastActivityAt > this.sessionTtlMs) {
+        await session.close();
+        this.removeSession(session.key);
+      } else if (session.state === 'dead' && now - session.lastActivityAt > this.sessionTtlMs) {
+        this.removeSession(session.key);
+      }
+    }
+  }
+
+  /** 会话探测（subagent 续轮/worktree 复用）：返回 canonical key/cwd/state/specId；无则 undefined */
+  sessionCwd(key: string): { key: string; specId: string; cwd: string; state: SessionState } | undefined {
+    const found = this.lookupSession(key);
+    if (found === undefined) return undefined;
+    const s = found.session;
+    return { key: found.key, specId: s.specId, cwd: s.cwd, state: s.state };
+  }
+
+  /** adopt 路径后置绑定：前台转后台的 run 启动时没有 taskId，台账提交后把 taskId 别名绑到已存会话 */
+  bindTaskAlias(taskId: string, sessionKey: string): void {
+    const found = this.lookupSession(sessionKey);
+    if (found === undefined) return;
+    this.aliases.set(taskId, found.key);
+    if (found.session.sessionId !== undefined) {
+      this.resumeSessions.set(taskId, { specId: found.session.specId, sessionId: found.session.sessionId });
+    }
+  }
+
+  async closeSession(key: string): Promise<void> {
+    const found = this.lookupSession(key);
+    if (found === undefined) return;
+    await found.session.close();
+    this.removeSession(found.key);
+  }
+
+  private viewOf(session: ExternalSession): ExternalSessionView {
+    const caps = session.capabilities;
+    return {
+      key: session.key,
+      specId: session.specId,
+      state: session.state,
+      ...(session.sessionId !== undefined ? { sessionId: session.sessionId } : {}),
+      approval: session.approval,
+      catalog: session.catalog,
+      capabilities: {
+        loadSession: caps?.loadSession === true,
+        sessionCapabilities: caps?.sessionCapabilities ?? null,
+        promptCapabilities: caps?.promptCapabilities ?? null,
+      },
+      startedAt: session.startedAt,
+      lastActivityAt: session.lastActivityAt,
+      pinned: session.pinned,
+      ...(session.worktreeKept !== undefined ? { worktreeKept: session.worktreeKept } : {}),
+    };
+  }
+
+  private knownSessionKeys(): string {
+    const keys = [...new Set([...this.sessions.keys(), ...this.aliases.keys()])];
+    return keys.length > 0 ? keys.join(', ') : '(none)';
+  }
+
+  async listSessions(): Promise<ExternalSessionView[]> {
+    await this.sweepSessions();
+    return [...this.sessions.values()].map((s) => this.viewOf(s));
+  }
+
+  async control(req: ExternalControlRequest): Promise<Result<ExternalSessionView>> {
+    await this.sweepSessions();
+    const target = req.target.trim();
+    if (target === '') return fail('INVALID_ARG', 'target is required (session key: label, background task id or teammate name)');
+    const found = this.lookupSession(target);
+    if (found === undefined) return fail('INVALID_ARG', `unknown external session "${target}"; known: ${this.knownSessionKeys()}`);
+    const session = found.session;
+    if (req.approval !== undefined && req.approval !== null) session.setApproval(req.approval);
+    switch (req.action) {
+      case 'status':
+        return ok(this.viewOf(session));
+      case 'set': {
+        if (req.set === undefined || req.set === null) return fail('INVALID_ARG', 'set payload is required for action "set"');
+        const r = await session.configure(req.set);
+        if (!r.ok) return r;
+        return ok(this.viewOf(session));
+      }
+      case 'cancel': {
+        if (session.state === 'turn') await session.cancel();
+        return ok(this.viewOf(session));
+      }
+      case 'close': {
+        await session.close();
+        const view = this.viewOf(session);
+        this.removeSession(session.key);
+        return ok(view);
+      }
+      case 'reopen': {
+        if (session.state === 'ready' || session.state === 'turn') return ok(this.viewOf(session));
+        const r = await session.reopen();
+        if (!r.ok) return r;
+        return ok(this.viewOf(session));
+      }
+      default:
+        return fail('INVALID_ARG', `unknown action: ${String((req as { action?: unknown }).action)}`);
+    }
+  }
+
+  /** 运行时收口：全部存活会话 close（在飞 turn 由 session.close 以 ABORTED 收口，不悬挂） */
+  async dispose(): Promise<void> {
+    const all = [...this.sessions.values()];
+    this.sessions.clear();
+    this.aliases.clear();
+    this.turnSinks.clear();
+    await Promise.all(all.map((s) => s.close()));
   }
 
   /** 持槽执行体（仅经 run 进入，槽位已持有）：拉起 → 行缓冲/全量缓冲喂方言 → exit/deadline 竞速 → 收口；
