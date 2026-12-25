@@ -76,8 +76,8 @@ export function usageText(): string {
   sunshinex skills remove <plugin-id>
                                           remove an installed skill plugin (readback-guarded)
   sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)
-  sunshinex plugins list [--root <abs>] | validate <dir> | enable|disable <id> [--scope=global|project]
-                                          list installed plugins / validate a plugin directory / toggle plugin enabled state
+  sunshinex plugins list [--root <abs>] [--json] | validate <dir> [--json] | install <dir> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]
+                                          list installed plugins / validate or install a plugin directory / toggle plugin enabled state
   sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]
                                           manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<m>] [--effort=<e>] [--enabled|--disabled] [--body-file=<path>] | --spec-file=<abs>)
   sunshinex settings get <key> | set <key> <value> [--scope=global|project]
@@ -131,8 +131,8 @@ export function usageText(): string {
   sunshinex skills remove <插件 id>
                                           卸载已安装的技能插件
   sunshinex kb-index [目录]               构建知识库索引（对目录内 md/txt 走计费 embedding；kb_search 检索源）
-  sunshinex plugins list [--root <绝对路径>] | validate <目录> | enable|disable <id> [--scope=global|project]
-                                          列出已装载插件 / 校验插件目录 / 切换插件启用态（schema 错误退出码 1）
+  sunshinex plugins list [--root <绝对路径>] [--json] | validate <目录> [--json] | install <目录> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]
+                                          列出已装载插件 / 校验或安装插件目录 / 切换插件启用态（schema 错误退出码 1）
   sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]
                                           管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<模型>] [--effort=<强度>] [--enabled|--disabled] [--body-file=<路径>] | --spec-file=<绝对路径>）
   sunshinex settings get <键> | set <键> <值> [--scope=global|project]

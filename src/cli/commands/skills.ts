@@ -1,6 +1,7 @@
 /**
- * sunshinex skills list（Task 18）：catalog skills 只读视图的 CLI 出口，与 skills-install 同族分发
- * （cli/index skills case：`skills list` 走本模块，`skills install` 沿既有 runSkillsInstall 不动）。
+ * sunshinex skills list / remove（Task 18 + Task 13）：catalog skills 只读视图与插件卸载的 CLI 出口，与
+ * skills-install 同族分发（headless skills case：`list`/`remove` 走本模块，`install` 沿既有
+ * runSkillsInstall 不动）。
  * 分组表格：id/name/来源(source)/遮蔽(shadowedBy)——条目序沿 listSkills 链序（project → user →
  * learned → plugin 组序，组内沿链现序），「分组」即来源段自然分组呈现。--scope 过滤段：all（缺省）
  * = 全链；project = 项目段；global = 非项目段（user/learned/plugin，两级语义的自然投影——技能链本就

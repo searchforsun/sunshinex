@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -234,6 +235,31 @@ test('B-P2 全链证据(装→停→删):插件装后 loadSkills 见插件 id �
   } finally {
     if (prevHome === undefined) delete process.env.HOME;
     else process.env.HOME = prevHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('skills remove <plugin-id> 经 CLI 分发可删用户插件', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'skillsrm-'));
+  try {
+    const dir = path.join(home, '.sunshinex', 'plugins', 'demo-pack');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ manifestVersion: 1, id: 'demo-pack', name: 'Demo', version: '0.0.1', description: 'Demo' }));
+    const env = {
+      ...process.env,
+      HOME: home,
+      SUNSHINEX_USER_CONFIG_DIR: path.join(home, '.sunshinex'),
+      SUNSHINEX_DATA_DIR: path.join(home, 'data'),
+      SUNSHINEX_USER_SKILLS_DIR: path.join(home, 'skills'),
+      SUNSHINEX_GLOBAL_AGENTS: home,
+      SUNSHINEX_LANGUAGE: 'en',
+      SUNSHINEX_CLI_SHIM: 'off',
+    };
+    const CLI = path.resolve(__dirname, '..', '..', 'cli', 'headless.js');
+    const r = spawnSync(process.execPath, [CLI, 'skills', 'remove', 'demo-pack'], { cwd: home, encoding: 'utf8', env });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(fs.existsSync(dir), false, '用户插件目录应被删除');
+  } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
 });

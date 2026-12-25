@@ -8,7 +8,7 @@ import { runServe } from './commands/serve';
 import { runSkillsInstall } from './commands/skills-install';
 import { runSkillsCommand } from './commands/skills';
 import { runKbIndex } from './commands/kb-index';
-import { runPlugins } from './commands/plugins';
+import { runPlugins, PLUGINS_FLAG_KEYS } from './commands/plugins';
 import { runAgents } from './commands/agents';
 import { runSettings } from './commands/settings-cli';
 import { runProviders } from './commands/providers';
@@ -82,20 +82,22 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       return runPipeline(args);
     case 'serve':
       return runServe(args);
-    case 'skills':
-      // 同族分流（Task 18）：`skills list` 走 catalog 只读视图（raw token 形态 + exit code 惯例），
+    case 'skills': {
+      // 同族分流：`skills list` / `skills remove` 走 catalog 命令族入口（raw token 形态 + exit code 惯例），
       // `skills install` 沿既有 CliArgs 形态入口不动
-      if (args.positional[0] === 'list') {
+      const sub = args.positional[0];
+      if (sub === 'list' || sub === 'remove') {
         return dispatchCatalogCommand(args, SKILLS_FLAG_KEYS, runSkillsCommand);
       }
       return runSkillsInstall(args);
+    }
     case 'kb-index':
       return runKbIndex(args);
     case 'plugins':
-      // runPlugins 吃原始 token 形态（string[]，返回 exit code）：positional 透传，scope/root 旗标
-      // 按 parseArgs 拆装结果回填（Task 18 增 enable|disable 的 --scope；backfillFlags 单点——词汇表
+      // runPlugins 吃原始 token 形态（string[]，返回 exit code）：positional 透传，插件族词汇表旗标
+      // 按 parseArgs 拆装结果回填（--scope/--root/--json/--as/--force；backfillFlags 单点——词汇表
       // 外旗标静默丢弃，语言类全局旗标 main 已先行消费）
-      return dispatchCatalogCommand(args, ['scope', 'root'], runPlugins);
+      return dispatchCatalogCommand(args, PLUGINS_FLAG_KEYS, runPlugins);
     case 'mcp':
       // runMcpCommand 吃原始 token 形态（string[]，返回 exit code）：positional 透传，mcp 词汇表旗标
       // 按 parseArgs 拆装结果回填（--arg/--env/--header/--disabled-tool 可重复旗标经 REPEATABLE_FLAGS
