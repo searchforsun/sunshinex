@@ -16,6 +16,7 @@ Add an SSH remote host: a saved remote device that remote workspace projects can
 - Never echo credentials (passwords, key passphrases, tokens) in the confirmation, report, quoted output or final reply. Say only that a credential is configured (hidden). Warn the user that secrets typed into the chat become part of the conversation transcript.
 - Explain in plain language where credentials are kept: stored locally on this computer in the app's private configuration, so the user trusts this device. Do not print storage paths.
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 

@@ -17,6 +17,7 @@ The app stores only the custom domain and tunnel token on this computer and runs
 - Never echo the tunnel token (not even part of it) in the confirmation, report, quoted output or final reply. Say only that a token is configured (hidden). Show CLI output only through sanitized results; tokens are never printed by the CLI.
 - Internal ids, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
 - If the app is not running, tell the user to open the Sunshinex desktop app and try again; never show an internal daemon error.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and check prerequisites
 

@@ -15,6 +15,7 @@ Add or update a model provider (an endpoint plus API key and the models it serve
 - Use display names for providers and models. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Generate an id or name from the display name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it.
 - Never echo an API key in the confirmation, report, final reply, or quoted command output. Always show only whether a key is configured.
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 

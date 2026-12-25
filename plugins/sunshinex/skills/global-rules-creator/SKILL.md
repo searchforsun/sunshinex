@@ -14,6 +14,7 @@ Add or refine the user's global AGENTS.md norms: the short conventions that shou
 - Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Global norms (AGENTS.md),Reload,Save,Global,Create in chat` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
 - Talk about global norms and the user's conventions, not file paths, CLI commands/flags, raw JSON, field names, error codes or storage details. Never paste command output or raw errors. If a command fails, correct it internally or explain the problem and the next step in plain language.
 - Keep the global rules concise and durable; they apply to every project on this machine.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 

@@ -17,6 +17,7 @@ Connect a chat app (Feishu or Telegram) as a channel so conversations with the b
 - Never fabricate a Feishu authorization URL: always use the `verifyUrl` returned by the service verbatim.
 - Explain concepts plainly: a Workspace project is a saved project entry with a display name, a device (this PC or a remote host) and a source folder; users pick it by name. Default workspace is the built-in workspace choice. A channel takes effect immediately after it is added without restarting.
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 

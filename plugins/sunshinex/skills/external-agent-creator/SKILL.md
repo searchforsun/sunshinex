@@ -16,6 +16,7 @@ Configure an external coding agent that is already available as a command-line t
 - Never echo environment values or secrets. List only variable names and show that a value is set (hidden).
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
 - Present the preset list by preset names (for example Codex, Claude Code, OpenCode and the other available presets) plus a Custom option; keep preset keys, dialects and transport names internal unless the user explicitly asks for them.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 

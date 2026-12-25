@@ -18,6 +18,7 @@ Create a Sunx session (a named assistant with a charter, optionally working in a
   - A Sunx group is a chat room. Adding a Sunx session to a group creates or extends that group chat; a group can hold several Sunx sessions, and the Default group always exists.
   - Charter is the Sunx's personality and rules; an empty charter means Sunshinex's standard behavior.
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 

@@ -15,6 +15,7 @@ Add or update an MCP server (a local command or web service that gives Sunshinex
 - Use display names for servers, tools and settings. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Show a server's existing name when the user picks or edits one.
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
 - Never echo secrets (API keys, tokens, header values, environment values). Show only that a credential is configured, or list environment/header names without values.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 

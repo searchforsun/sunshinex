@@ -15,6 +15,7 @@ Create or update a Sunshinex subagent (a reusable role with its own instructions
 - Use display names for everything the user sees or picks. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Generate an id from the display name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it.
 - Describe the result in user terms: what the agent will do and which choices can be changed. Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
 - Call a custom agent by its display name and the built-in roles by their names (Planner, Developer, Tester, Reviewer). An agent has no permission mode of its own; if asked, say permissions are chosen for each conversation.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 

@@ -47,6 +47,10 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
     assert.ok(/Workspace project/i.test(s), `${id} must explain the workspace project concept`);
     assert.ok(/display name/i.test(s), `${id} must select workspace projects by display name`);
   }
+  for (const id of CREATOR_IDS) {
+    const s = read(id);
+    assert.ok(s.includes('four columns') && s.includes('Description') && s.includes('Recommended default') && s.includes('Alternatives'), `${id} must require four-column choice tables (Item/Description/Recommended default/Alternatives)`);
+  }
 });
 
 test('creator skills: live-refresh semantics match runtime and GUI behavior', () => {

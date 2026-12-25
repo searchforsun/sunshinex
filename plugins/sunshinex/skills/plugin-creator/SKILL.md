@@ -20,6 +20,7 @@ Create or update a Sunshinex plugin: an installable package with a manifest, an 
   - Read-only observation tools are allowed in every permission mode.
   - Undeclared tools fall back to the normal MCP approval flow.
   Plugins run arbitrary code: explain what the plugin does, which tools it adds, and that enabling it trusts its code.
+- When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
 
 ## 1. Collect requirements and options
 
