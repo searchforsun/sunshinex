@@ -191,26 +191,41 @@ describe('悬浮窗主题(随应用明暗切换)', () => {
 
 describe('悬浮窗 HTML(产品动态图标 + 鼠标指针 + 下方气泡)', () => {
   const html = overlayHtml();
-  it('含产品轨道环星盘、内部鼠标指针(圆滑小三角)与气泡文案节点;内环低幅慢呼吸+外部高亮光旋转', () => {
+  it('含产品轨道环星盘、内部鼠标指针(圆滑小三角)与气泡文案节点;光由内向外+呼吸旋转', () => {
     expect(html).toContain('class="emblem"');
     expect(html).toContain('class="halo"');
     expect(html).toContain('class="orbit"');
-    expect(html).toContain('class="rim-glow"');
+    expect(html).toContain('class="light-spill"');
+    expect(html).toContain('class="light-inner"');
     expect(html).toContain('class="rim-light"');
-    expect(html).toContain('class="rim-inner"');
-    expect(html).not.toContain('surface-sheen'); // 大面积掠光退役：高亮束聚焦
+    expect(html).not.toContain('rim-glow'); // 旧表面贴层退役
+    expect(html).not.toContain('rim-inner'); // 旧内环蒙版层退役
+    expect(html).not.toContain('surface-sheen');
+    // 光从内向外：外溢光层在徽标之外层之下；内壁受光层在徽标内、轨道/指针之下；边缘亮芯在最上
+    const spill = html.indexOf('class="light-spill"');
+    const badge = html.indexOf('class="badge"');
+    const inner = html.indexOf('class="light-inner"');
+    const emblem = html.indexOf('class="emblem"');
+    const rim = html.indexOf('class="rim-light"');
+    expect(spill).toBeGreaterThan(0);
+    expect(spill).toBeLessThan(badge);
+    expect(inner).toBeGreaterThan(badge);
+    expect(inner).toBeLessThan(emblem);
+    expect(rim).toBeGreaterThan(emblem);
     expect(html).toContain('M4.037 4.688'); // 圆滑指针三角路径
     expect(html).toContain('id="bubble"');
     expect(html).toContain('id="action"');
     expect(html).toContain('@keyframes sx-breathe');
     expect(html).toContain('@keyframes sx-orbit-breathe');
-    expect(html).toContain('@keyframes sx-rim-spin');
-    expect(html).toContain('rotate(360deg)'); // 外部高亮光旋转
-    expect(html).toContain('conic-gradient(from 0deg'); // 第一版聚焦高亮束(非铺满大半圆周)
-    expect(html).toContain('animation: sx-rim-spin 3.6s linear infinite');
+    expect(html).toContain('@keyframes sx-light-spin');
+    expect(html).toContain('@keyframes sx-light-breathe');
+    expect(html).toContain('rotate(360deg)'); // 光旋转
+    expect(html).toContain('cubic-bezier(0.45, 0.05, 0.55, 0.95)'); // 非机械匀速：缓入缓出
+    expect(html).toContain('animation: sx-light-spin 4.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite, sx-light-breathe 4.2s ease-in-out infinite');
+    expect(html).toContain('conic-gradient(from 0deg');
     expect(html).toContain('animation: sx-breathe 4.2s ease-in-out infinite');
-    expect(html).toContain('animation: sx-orbit-breathe 4.2s ease-in-out infinite'); // 呼吸频率降档
-    expect(html).toContain('scale(0.92)'); // 呼吸幅度可见(放大)
+    expect(html).toContain('animation: sx-orbit-breathe 4.2s ease-in-out infinite');
+    expect(html).toContain('scale(0.92)');
     expect(html).toContain('scale(1.075)');
     expect(html).toContain('scale(0.95)');
     expect(html).toContain('scale(1.055)');

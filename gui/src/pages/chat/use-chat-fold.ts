@@ -24,30 +24,32 @@ function isFoldNotice(e: ChatEntry): boolean {
   return isMemoryOrSkillNotice(e);
 }
 
-/** 轮内插入判定:当前位置之后、下一 run/user 边界之前还有本轮工作条目(非斜杠工具/思考/正文/折叠旁白)。
+/** 轮内插入判定:显式内核标记（user 事件到达时 run 仍开启）优先；旧档缺标记走轮序启发式：
+ *  当前位置之后、下一 run/user 边界之前还有本轮工作条目(非斜杠工具/思考/正文/折叠旁白)。
  *  插入气泡本身不上折叠行、走紧凑边距(entry-user-insert 上下 10px),且不得复位 hide。
  *  边界判据(抖动根修):内核 run 条惰性落座——首个 pump 若是工具条,run 条排在工具之后
  *  ([user, tool, run] 形态),旧「见内容条即真」会把新轮首误判成插入档(气泡错位+编辑钮消失)。
- *  改为内容条后继续找最近边界:先遇 run=该内容归它(非插入);先遇 user 或到尾=内容续接旧轮(插入)。
- *  连续用户条按整组裁决(轮内可连发多条插入气泡):先跳过紧邻 user 再看后继内容归属;
+ *  改为前瞻最近边界:先遇 run 时——若 run 之前已见 thinking/assistant（模型输出）,该 run 属后续
+ *  唤醒/新轮而非本条新开场,判插入;仅工具/旁白前置才归新回合非插入。先遇 user 或到尾=续接旧轮
+ *  (插入)。连续用户条按整组裁决(轮内可连发多条插入气泡):先跳过紧邻 user 再看后继内容归属;
  *  其后无内容(流式在途尾追插入)时回看仍在途的 run 判定。 */
 export function isMidRunInsert(entries: readonly ChatEntry[], from: number): boolean {
+  if (entries[from]?.insert === true) return true;
   let j = from + 1;
   while (j < entries.length && entries[j]!.kind === 'user') j += 1;
+  let sawModelOutput = false;
+  let sawWork = false;
   for (; j < entries.length; j += 1) {
     const n = entries[j]!;
-    if (n.kind === 'run') return false;
+    if (n.kind === 'run') return sawModelOutput; // 见模型输出后才遇 run=后续唤醒/新轮,本条真插入;纯工具前置=新轮首惰性 run
     if (n.kind === 'user') return true;
     if (n.kind === 'tool' && typeof n.name === 'string' && n.name.startsWith('/')) continue;
-    if (n.kind === 'tool' || n.kind === 'thinking' || n.kind === 'assistant' || isFoldNotice(n) || isAgentMessageNotice(n)) {
-      for (let q = j + 1; q < entries.length; q += 1) {
-        const f = entries[q]!;
-        if (f.kind === 'run') return false;
-        if (f.kind === 'user') return true;
-      }
-      return true;
+    if (n.kind === 'assistant' || n.kind === 'thinking') sawModelOutput = true;
+    if (n.kind === 'tool' || n.kind === 'assistant' || n.kind === 'thinking' || n.kind === 'notice' || n.kind === 'error' || isFoldNotice(n) || isAgentMessageNotice(n)) {
+      sawWork = true;
     }
   }
+  if (sawWork) return true;
   // 尾部插入:其后尚无工作条目——仍在途的 run 内=轮内插入;否则=待起轮的新开场
   for (let p = from - 1; p >= 0; p -= 1) {
     const prev = entries[p]!;

@@ -34,6 +34,8 @@ export interface ChatEntry {
    *  发送方实例)数据源;display 侧剥 `[fromSunx: …] ` 前缀,归因走本字段渲染。runSeq=发送方轮次锚
    *  (点击归因行定位到发送方会话的该轮;缺席=只打开会话) */
   fromSunx?: { id: string; name: string; runSeq?: number; kind?: 'sunx' | 'group' };
+  /** user:轮内插入（内核 insert 字段直映；缺省时由 isMidRunInsert 轮序启发式兜底） */
+  insert?: true;
   streaming?: boolean;
   /** thinking 专用：段耗时秒（内核封段计首尾 ts 差） */
   seconds?: number;
@@ -165,6 +167,8 @@ export interface SnapshotTranscriptEntry {
   schedule?: boolean;
   /** user:跨 Sunx 消息来源(内核条目直序列化——快照/回放同字段;runSeq=发送方轮次锚) */
   fromSunx?: { id: string; name: string; runSeq?: number; kind?: 'sunx' | 'group' };
+  /** user:轮内插入标记(内核条目直序列化——快照/回放同字段) */
+  insert?: boolean;
   meta?: {
     seconds?: number;
     steps?: number;
@@ -237,6 +241,7 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
       ...(e.seconds !== undefined ? { seconds: e.seconds } : {}),
       ...(e.images !== undefined && e.images.length > 0 ? { images: e.images } : {}),
       ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
+      ...(e.insert === true ? { insert: true as const } : {}),
       ...(e.callId !== undefined ? { callId: e.callId } : {}),
       ...(e.name !== undefined ? { name: e.name } : {}),
       ...(e.input !== undefined ? { input: e.input } : {}),
@@ -460,7 +465,8 @@ export function mergeSplitThinking(list: ChatEntry[]): ChatEntry[] {
  *  resync 后由快照条取代） */
 export function appendUserMessage(s: ChatState, text: string, ts?: number, images?: string[]): ChatState {
   const imgs = images !== undefined && images.length > 0 ? { images } : {};
-  return applyChatEvent(s, { type: 'user', text, ts: ts ?? Date.now(), ...imgs });
+  // localEcho=本地乐观回显恒为新回合:即便 GUI 尚未消费 done(openRun 仍开)也不误标轮内插入
+  return applyChatEvent(s, { type: 'user', text, ts: ts ?? Date.now(), payload: { localEcho: true }, ...imgs });
 }
 
 /** onResync 基线：snapshot.messages（内核条目）直 seed——转录投影零推导;计数器自 run meta 求和

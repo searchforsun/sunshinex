@@ -799,3 +799,20 @@ test('⑰ 生成期 pending 入参增量不逐帧落档(只更新投影;执行/�
   // 无事件泄漏的对照内核
   void k;
 });
+
+test('⑱ 轮内插入 user 显式标记：run 开启期到达的 user 事件落 insert:true；新回合/收口后不带', () => {
+  let s = reduce(initialKernelState(), ev('user', '开场', undefined, 1000));
+  assert.equal(s.entries[0]!.insert, undefined, '开场 user 非插入');
+  s = reduce(initialKernelState(), ev('user', '开场', undefined, 1000), ev('model-start', undefined, { step: 1 }, 1010), ev('user', '运行中插入', undefined, 1020));
+  const inserted = s.entries.find((e) => e.kind === 'user' && e.md === '运行中插入');
+  assert.equal(inserted!.insert, true, 'run 开启期 user 事件显式标记 insert');
+  s = reduce(s, ev('done', '答', { stopReason: 'done' }, 1030), ev('user', '下一轮', undefined, 1040));
+  const next = s.entries.find((e) => e.kind === 'user' && e.md === '下一轮');
+  assert.equal(next!.insert, undefined, 'run 收口后的新回合不标插入');
+});
+
+test('⑲ localEcho 本地回显不误标插入：run 未消费 done 时回显仍按新回合(insert 缺省)', () => {
+  const s = reduce(initialKernelState(), ev('model-start', undefined, { step: 1 }, 1000), ev('user', '暂停后立发', { localEcho: true }, 1010));
+  const u = s.entries.find((e) => e.kind === 'user');
+  assert.equal(u!.insert, undefined, '本地乐观回显不标 insert');
+});

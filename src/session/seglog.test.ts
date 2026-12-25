@@ -27,7 +27,7 @@ function kernelEventsToRows(events: KernelEvent[]): Record<string, unknown>[] {
         continue;
       }
       if (e.open && (en.kind === 'assistant' || en.kind === 'thinking')) continue;
-      rows.push({ t: 'seg', kind: en.kind, md: en.md, ts: en.ts, seq: en.seq, ...(en.callId !== undefined ? { callId: en.callId } : {}), ...(en.name !== undefined ? { name: en.name } : {}), ...(en.input !== undefined ? { input: en.input } : {}), ...(en.seconds !== undefined ? { seconds: en.seconds } : {}) });
+      rows.push({ t: 'seg', kind: en.kind, md: en.md, ts: en.ts, seq: en.seq, ...(en.insert === true ? { insert: true } : {}), ...(en.callId !== undefined ? { callId: en.callId } : {}), ...(en.name !== undefined ? { name: en.name } : {}), ...(en.input !== undefined ? { input: en.input } : {}), ...(en.seconds !== undefined ? { seconds: en.seconds } : {}) });
       if (en.kind === 'tool' && en.result !== undefined) rows.push({ t: 'seg-update', seq: en.seq, ts: en.ts, result: en.result });
       continue;
     }
@@ -453,4 +453,15 @@ test('旧档无 pending 行=行为不变：空视图 + reduceSegRows 忽略 pend
   ] as SegRowLike[]);
   assert.equal(entries.length, 1);
   assert.equal(entries[0]!.kind, 'user');
+});
+
+test('轮内插入标记 seg 行往返：kernelEventRows 携 insert，reduceSegRows 恢复；旧档缺字段不补', () => {
+  const entry: KernelEntry = { seq: 4, ts: 4444, kind: 'user', md: '运行中插入', insert: true };
+  const rows = kernelEventRows({ t: 'seg-open', entry, open: false });
+  const seg = rows.find((r) => r.t === 'seg') as { insert?: unknown } | undefined;
+  assert.equal(seg?.insert, true, '用户 seg 行携带 insert 标记');
+  const back = reduceSegRows(rows);
+  assert.equal(back[0]!.kind === 'user' && back[0]!.insert, true, '重放恢复 insert 标记');
+  const legacy = reduceSegRows([{ t: 'seg', kind: 'user', md: '旧档', ts: 1, seq: 2 }]);
+  assert.equal(legacy[0]!.kind === 'user' && legacy[0]!.insert, undefined, '旧档无字段不臆造插入标记');
 });

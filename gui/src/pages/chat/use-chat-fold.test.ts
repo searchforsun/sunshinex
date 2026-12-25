@@ -180,3 +180,35 @@ describe('collapsedHiddenKeys 运行中折叠(2026-11-26 用户裁定)', () => {
     expect(hidden.has('cmd')).toBe(false);
   });
 });
+
+
+describe('轮内插入显式内核标记与后续唤醒 run 回归', () => {
+  const e = (key: string, kind: ChatEntry['kind'], extra: Partial<ChatEntry> = {}): ChatEntry => ({ key, kind, md: '', ts: 0, seq: 0, ...extra } as unknown as ChatEntry);
+
+  it('插入用户条之后先有 thinking/assistant 再出现后续唤醒 run：仍判插入(旧启发式误判普通气泡回归)', () => {
+    const entries = [
+      e('r1', 'run'),
+      e('t1', 'tool'),
+      e('u-ins', 'user'),
+      e('th', 'thinking'),
+      e('a1', 'assistant'),
+      e('t2', 'tool'),
+      e('a2', 'assistant'),
+      e('notice', 'notice'),
+      e('r2', 'run'), // 后台任务完成唤醒的新 run(无新用户条)
+      e('th2', 'thinking'),
+      e('a3', 'assistant'),
+    ];
+    expect(isMidRunInsert(entries, 2)).toBe(true);
+  });
+
+  it('显式 insert 标记优先(即使其后紧跟 run)', () => {
+    const entries = [e('r1', 'run'), e('u-ins', 'user', { insert: true }), e('r2', 'run')];
+    expect(isMidRunInsert(entries, 1)).toBe(true);
+  });
+
+  it('[user,tool,run] 惰性 run 新回合仍判非插入', () => {
+    const entries = [e('r1', 'run'), e('a1', 'assistant'), e('u2', 'user'), e('t2', 'tool'), e('r2', 'run')];
+    expect(isMidRunInsert(entries, 2)).toBe(false);
+  });
+});

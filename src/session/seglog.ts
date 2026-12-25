@@ -76,6 +76,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
           ...(e.schedule !== undefined ? { schedule: e.schedule } : {}),
           ...(e.restored !== undefined ? { restored: e.restored } : {}),
           ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
+          ...(e.insert === true ? { insert: true } : {}),
           ...(e.level !== undefined ? { level: e.level } : {}),
         },
       ];
@@ -136,6 +137,8 @@ export interface SegRowLike {
   level?: unknown;
   /** 行随跨 Sunx 来源（行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
   fromSunx?: unknown;
+  /** user 行随轮内插入标记（行面字段不予信任——严判 true,旧档无此字段走 GUI 轮序启发式） */
+  insert?: unknown;
   /** thinking 行计秒基准（行面字段不予信任——num 净化,旧行无此字段=回放缺省） */
   streamTs?: unknown;
   /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/external/firedAt——行面字段不予信任） */
@@ -268,6 +271,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
         ...(wake !== undefined ? { wake } : {}),
         ...(row.schedule === true ? { schedule: true as const } : {}),
         ...(row.restored === true ? { restored: true as const } : {}),
+        ...(kind === 'user' && row.insert === true ? { insert: true as const } : {}),
         ...(row.level === 'warn' || row.level === 'error' ? { level: row.level } : {}),
         ...(fromSunx !== undefined ? { fromSunx } : {}),
         ...(kind === 'thinking' && seconds !== undefined ? { seconds } : {}),
