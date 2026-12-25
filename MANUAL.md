@@ -4,7 +4,7 @@
 
 本手册覆盖 CLI 启动与 TUI 交互全量用法；图形界面见 [MANUAL-GUI.md](MANUAL-GUI.md)；架构、开发与部署见 [README.md](README.md)。
 
-要求：Node.js ≥ 22.9。
+要求：Node.js ≥ 22.12。
 
 ## 一、安装与启动
 

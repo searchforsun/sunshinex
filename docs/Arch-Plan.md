@@ -79,7 +79,7 @@ GUI daemon（HTTP+WS 控制面恒回环、静态资源、catalog 配置热载）
 
 ## 三、技术栈
 
-- 底座：Node.js ≥ 22.9、TypeScript（strict）、pnpm（packageManager 钉版）、node:test（测试零框架依赖）
+- 底座：Node.js ≥ 22.12、TypeScript（strict）、pnpm（packageManager 钉版）、node:test（测试零框架依赖）
 - 已引入依赖（用途/收敛边界/回退预案）唯一登记于 `docs/DEPS-LEDGER.md` 依赖台账
 - GUI 组件选型（已引入与规划选型分态登记）唯一登记于 `docs/GUI-STYLE.md` 组件选型登记表
 - 存储：本地 JSON 底座（src/storage/）；运行时数据（账本/记忆/学习技能/KB/会话日志/worktree/团队板）统一落 `~/.sunshinex/projects/<工作区>/data`；Sunx 编排会话独立域 `~/.sunshinex/sunx/<journalId>/data`，IM 通道落 channelsDir 独立容器，调度 jobs 落 userConfigDir/schedules.json

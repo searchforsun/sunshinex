@@ -7,7 +7,7 @@
 
 - 名称：Sunshinex —— 个人开发者的本机通用 AI Agent
 - 范式：Harness / Loop / Graph 三层嵌套
-- 技术栈：TypeScript（strict）+ Node.js（≥22.9），CommonJS 模块
+- 技术栈：TypeScript（strict）+ Node.js（≥22.12），CommonJS 模块
 - 分工：云端推理，本地负责编排、执行、安全与记忆
 - 交互面：TUI（对标 Claude Code）与 GUI（对标 Codex 工作台，Electron 壳 + 浏览器双形态）均已交付——构建规范与风格铁律见 docs/GUI-STYLE.md
 
@@ -152,9 +152,9 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 ## 13. 平台兼容性目标
 
-「一份代码、三平台可部署」：Windows / macOS / Linux（Node ≥ 22.9）；命令执行以 POSIX sh 为基线，Windows 经 Git Bash 原生支持。机制细节见 docs/PLATFORM.md，本节只留编码强制的工程约束。
+「一份代码、三平台可部署」：Windows / macOS / Linux（Node ≥ 22.12）；命令执行以 POSIX sh 为基线，Windows 经 Git Bash 原生支持。机制细节见 docs/PLATFORM.md，本节只留编码强制的工程约束。
 
-- 版本下限 Node ≥ 22.9（engines 为准），实测基线 22 LTS 与 24.x
+- 版本下限 Node ≥ 22.12（engines 为准），实测基线 22 LTS 与 24.x
 - 路径一律 `path.join/resolve/relative` 禁手拼分隔符；子树包含判定一律走 `isWithin`（`src/paths.ts`）；命令执行收敛 `ProcessSandbox` 单点，平台分支只允许在该文件（登记例外见 `docs/PLATFORM.md` 子进程执行收敛面：工具型 git 直调、`serve/pty.ts` PTY 接缝与宿主侧生命周期/外设托管面）；pnpm scripts 零 shell 语法依赖（仅 `&&`）；glob 匹配与产物统一 `/` 分隔
 - 机器强制：CI 矩阵 ubuntu+windows × Node 22/24（fail-fast: false）；`.gitattributes`+`.editorconfig` 双管 LF 契约；子进程统一 `spawn(ComSpec, ['/c', cmd, ...])`，不用 `shell: true` 与 `args` 并用（DEP0190）
 - Landlock exec 写围栏 Linux-only（内核 ABI 探测），macOS 为 Seatbelt 围栏、Windows 为 host 口径（ask 兜底）；隔离四态 `landlock | seatbelt | container | host`，auto 探测、selfcheck 上屏；`SUNSHINEX_SANDBOX=off` 一键关

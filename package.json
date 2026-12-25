@@ -4,7 +4,7 @@
   "description": "SunshineX 通用 AI Agent 工程化骨架（Harness/Loop/Graph 三层范式）",
   "main": "dist/index.js",
   "engines": {
-    "node": ">=22.9.0"
+    "node": ">=22.12.0"
   },
   "packageManager": "pnpm@10.12.1",
   "scripts": {
@@ -33,6 +33,7 @@
     "typescript": "^5.6.0"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "2.16.1",
     "@larksuiteoapi/node-sdk": "^1.76.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "cli-table3": "0.6.5",
@@ -46,7 +47,8 @@
     "ssh2": "^1.17.0",
     "string-width": "4.2.3",
     "ws": "^8.18.0",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "zod": "^4.5.4"
   },
   "optionalDependencies": {
     "@deepseek-ai/node-addon-landlock-run": "^0.1.1"
