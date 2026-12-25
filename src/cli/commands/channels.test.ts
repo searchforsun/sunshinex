@@ -334,8 +334,8 @@ test('channels update：读-改-写保留未改动字段（含可重复 --allow-
       assert.equal(two['name'], 'Two');
       assert.equal(two['secret'], 'tok-two');
 
-      // 改 secret 为另一条通道的 secret → CONFLICT（排除自身后仍撞他条）
-      const conflict = await runAsync(home, ['channels', 'update', 'telegram_one', '--secret=tok-two', '--json']);
+      // 改 secret 为另一条通道的 secret（带前后空格）→ 归一化后仍撞他条 → CONFLICT（排除自身）
+      const conflict = await runAsync(home, ['channels', 'update', 'telegram_one', '--secret= tok-two ', '--json']);
       assert.equal(conflict.status, 1);
       assert.equal(parseOut(conflict)['code'], 'CONFLICT');
       assert.equal(requests.filter((q) => q.method === 'PUT').length, 1, 'CONFLICT 不得再写表');
@@ -355,6 +355,189 @@ test('channels list --json：回执 {ok:true, entries}', async () => {
       const r = await runAsync(home, ['channels', 'list', '--json']);
       assert.equal(r.status, 0, r.stderr);
       assert.deepEqual(parseOut(r), { ok: true, entries });
+    });
+  });
+});
+
+test('channels add：归一化先于查重/回执——padded secret 撞身份、padded spec id 撞 id、padded 字段落盘/回执取归一值', async () => {
+  await withHome(async (home) => {
+    const existing = {
+      id: 'telegram_old',
+      platform: 'telegram',
+      enabled: true,
+      name: 'Old',
+      secret: 'tok',
+      root: 'auto',
+      mode: 'read-only',
+      allow: { kind: 'first-user' },
+    };
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'GET' && req.url === '/settings/channels') return sendJson(res, { channels: [existing], warnings: [] });
+      if (req.method === 'PUT' && req.url === '/settings/channels') return sendJson(res, { ok: true, warnings: [] });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      // ① padded secret 归一后与既有通道同身份 → CONFLICT，零 PUT
+      const bySecret = await runAsync(home, ['channels', 'add', '--platform=telegram', '--secret= tok ', '--name=Pad', '--json']);
+      assert.equal(bySecret.status, 1, bySecret.stderr);
+      const outSecret = parseOut(bySecret);
+      assert.equal(outSecret['ok'], false);
+      assert.equal(outSecret['code'], 'CONFLICT');
+
+      // ② padded spec id 归一后撞既有 id → CONFLICT，零 PUT（错误携归一化后 id）
+      const spec = writeSpec(home, 'padded-id.json', {
+        id: ' telegram_old ',
+        platform: 'telegram',
+        secret: 'fresh-tok',
+        root: 'auto',
+        mode: 'read-only',
+        allow: 'first-user',
+      });
+      const byId = await runAsync(home, ['channels', 'add', `--spec-file=${spec}`, '--json']);
+      assert.equal(byId.status, 1, byId.stderr);
+      const outId = parseOut(byId);
+      assert.equal(outId['ok'], false);
+      assert.equal(outId['code'], 'CONFLICT');
+      assert.ok(String(outId['error']).includes('telegram_old'), `应使用归一化后 id：${JSON.stringify(outId)}`);
+      assert.ok(requests.every((q) => q.method !== 'PUT'), '归一化撞重不得写表');
+
+      // ③ padded name/secret 新建：回执与 PUT 条目均取归一值
+      const created = await runAsync(home, [
+        'channels', 'add', '--platform=telegram', '--secret= nosh ', '--name=  Padded Name  ', '--root=auto', '--json',
+      ]);
+      assert.equal(created.status, 0, created.stderr);
+      const outCreated = parseOut(created);
+      assert.equal(outCreated['ok'], true);
+      assert.equal(outCreated['name'], 'Padded Name');
+      const puts = requests.filter((q) => q.method === 'PUT');
+      assert.equal(puts.length, 1, '仅合法新建写一次表');
+      const table = (puts[0]!.body as { channels: Array<Record<string, unknown>> }).channels;
+      const entry = table.find((c) => c['id'] === outCreated['id']);
+      assert.ok(entry !== undefined, 'PUT 条目应含新建 id');
+      assert.equal(entry['secret'], 'nosh');
+      assert.equal(entry['name'], 'Padded Name');
+    });
+  });
+});
+
+test('channels --spec-file 与资源旗标互斥（add/update/finish）；quick-create begin 只收 spec-file/json/consume-spec', async () => {
+  await withHome(async (home) => {
+    const spec = writeSpec(home, 'exclusive.json', { name: 'Only Spec', root: 'auto', mode: 'read-only' });
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'GET' && req.url === '/settings/channels') return sendJson(res, { channels: [], warnings: [] });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const add = await runAsync(home, ['channels', 'add', `--spec-file=${spec}`, '--name=Flaggy', '--json']);
+      assert.equal(add.status, 1);
+      const addOut = parseOut(add);
+      assert.equal(addOut['code'], 'INVALID_ARG');
+      assert.equal(addOut['error'], '--spec-file cannot be combined with --name');
+
+      const update = await runAsync(home, ['channels', 'update', 'any-id', `--spec-file=${spec}`, '--name=Flaggy', '--json']);
+      assert.equal(update.status, 1);
+      const upOut = parseOut(update);
+      assert.equal(upOut['code'], 'INVALID_ARG');
+      assert.equal(upOut['error'], '--spec-file cannot be combined with --name');
+
+      const beginBare = await runAsync(home, ['channels', 'quick-create', 'begin', '--name=Flaggy', '--json']);
+      assert.equal(beginBare.status, 1);
+      const beginBareOut = parseOut(beginBare);
+      assert.equal(beginBareOut['code'], 'INVALID_ARG');
+      assert.ok(String(beginBareOut['error']).includes('--name'), `begin 应拒 --name：${JSON.stringify(beginBareOut)}`);
+
+      const beginSpec = await runAsync(home, ['channels', 'quick-create', 'begin', `--spec-file=${spec}`, '--name=Flaggy', '--json']);
+      assert.equal(beginSpec.status, 1);
+      const beginSpecOut = parseOut(beginSpec);
+      assert.equal(beginSpecOut['code'], 'INVALID_ARG');
+      assert.equal(beginSpecOut['error'], '--spec-file cannot be combined with --name');
+
+      const finish = await runAsync(home, ['channels', 'quick-create', 'finish', 'dc', `--spec-file=${spec}`, '--name=Flaggy', '--json']);
+      assert.equal(finish.status, 1);
+      const finishOut = parseOut(finish);
+      assert.equal(finishOut['code'], 'INVALID_ARG');
+      assert.equal(finishOut['error'], '--spec-file cannot be combined with --name');
+
+      assert.equal(requests.length, 0, '互斥/拒识应在任何 daemon 请求前短路');
+    });
+  });
+});
+
+test('channels 校验失败：JSON error 恒英文（warnings 另列）', async () => {
+  await withHome(async (home) => {
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'GET' && req.url === '/settings/channels') return sendJson(res, { channels: [], warnings: [] });
+      if (req.method === 'PUT' && req.url === '/settings/channels') return sendJson(res, { ok: true, warnings: [] });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const r = await runAsync(home, ['channels', 'add', '--platform=telegram', '--secret=tok', '--mode=bogus', '--json']);
+      assert.equal(r.status, 1);
+      const out = parseOut(r);
+      assert.equal(out['ok'], false);
+      assert.equal(out['code'], 'INVALID');
+      assert.equal(out['error'], 'channel validation failed');
+      assert.ok(Array.isArray(out['warnings']) && (out['warnings'] as unknown[]).length > 0, 'warnings 应另列');
+      assert.ok(!/[\u4e00-\u9fff]/.test(String(out['error'])), 'error 字段不得含中文');
+      assert.ok(requests.every((q) => q.method !== 'PUT'), '校验失败不得写表');
+    });
+  });
+});
+
+test('channels quick-create finish：padded spec id 归一化先于查重 → CONFLICT，零轮询零 PUT', async () => {
+  await withHome(async (home) => {
+    const spec = writeSpec(home, 'qc-pad-id.json', { id: ' feishu_old ', root: 'auto' });
+    const existing = {
+      id: 'feishu_old',
+      platform: 'feishu',
+      enabled: true,
+      ident: { appId: 'cli_existing' },
+      secret: 'sec-old',
+      root: 'auto',
+      mode: 'read-only',
+      allow: { kind: 'first-user' },
+    };
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'GET' && req.url === '/settings/channels') return sendJson(res, { channels: [existing], warnings: [] });
+      if (req.method === 'POST' && req.url === '/channels/quick-create/poll') return sendJson(res, { state: 'pending' });
+      if (req.method === 'PUT' && req.url === '/settings/channels') return sendJson(res, { ok: true, warnings: [] });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const r = await runAsync(home, ['channels', 'quick-create', 'finish', 'dc', `--spec-file=${spec}`, '--timeout=10', '--interval=1', '--json']);
+      assert.equal(r.status, 1);
+      const out = parseOut(r);
+      assert.equal(out['ok'], false);
+      assert.equal(out['code'], 'CONFLICT');
+      assert.ok(String(out['error']).includes('feishu_old'), `应使用归一化后 id：${JSON.stringify(out)}`);
+      assert.ok(requests.every((q) => q.url !== '/channels/quick-create/poll'), 'id 撞重应在轮询前拒绝');
+      assert.ok(requests.every((q) => q.method !== 'PUT'));
+    });
+  });
+});
+
+test('channels quick-create finish：流回传 padded appId 归一化后撞既有身份 → CONFLICT，零 PUT', async () => {
+  await withHome(async (home) => {
+    const existing = {
+      id: 'feishu_old',
+      platform: 'feishu',
+      enabled: true,
+      ident: { appId: 'cli_existing' },
+      secret: 'sec-old',
+      root: 'auto',
+      mode: 'read-only',
+      allow: { kind: 'first-user' },
+    };
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'GET' && req.url === '/settings/channels') return sendJson(res, { channels: [existing], warnings: [] });
+      if (req.method === 'POST' && req.url === '/channels/quick-create/poll') {
+        return sendJson(res, { state: 'success', appId: ' cli_existing ', appSecret: '  sec-new  ' });
+      }
+      if (req.method === 'PUT' && req.url === '/settings/channels') return sendJson(res, { ok: true, warnings: [] });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const r = await runAsync(home, ['channels', 'quick-create', 'finish', 'dc', '--timeout=10', '--interval=1', '--json']);
+      assert.equal(r.status, 1);
+      const out = parseOut(r);
+      assert.equal(out['ok'], false);
+      assert.equal(out['code'], 'CONFLICT');
+      assert.ok(requests.every((q) => q.method !== 'PUT'), '身份撞重不得落表');
     });
   });
 });

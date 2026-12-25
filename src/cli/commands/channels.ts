@@ -33,6 +33,9 @@ const SCHEMA = {
 } as const;
 const SPEC_KEYS = ['id', 'name', 'secret', 'appId', 'root', 'mode', 'model', 'effort', 'allow', 'sessionKind', 'charter', 'commands', 'platform'] as const;
 export const CHANNELS_FLAG_KEYS: readonly string[] = [...SCHEMA.value, ...SCHEMA.multi, ...SCHEMA.bool];
+/** spec-file 独占通道资源旗标（sibling 族同口径）：spec 在场时仅允许列出的公共旗标 */
+const BASE_ALLOWED_FLAGS: readonly string[] = ['spec-file', 'json', 'consume-spec'];
+const FINISH_ALLOWED_FLAGS: readonly string[] = [...BASE_ALLOWED_FLAGS, 'timeout', 'interval'];
 
 type Flags = ParsedSubArgs['flags'];
 
@@ -72,6 +75,22 @@ function flagMulti(flags: Flags, key: string): string[] | undefined {
 
 function asRecord(v: unknown): Record<string, unknown> | undefined {
   return v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
+}
+
+/** 首个不在允许集内的已出现旗标（CHANNELS_FLAG_KEYS 顺序保证报错稳定） */
+function unexpectedFlag(flags: Flags, allowed: readonly string[]): string | undefined {
+  for (const key of CHANNELS_FLAG_KEYS) {
+    if (flags[key] !== undefined && !allowed.includes(key)) return key;
+  }
+  return undefined;
+}
+
+/** spec-file 与资源旗标互斥（add/update/quick-create finish）：spec 在场时拒一切不在 allowed 的旗标 */
+function rejectFlagsWithSpec(flags: Flags, allowed: readonly string[], json: boolean): number | undefined {
+  if (flagStr(flags, 'spec-file') === undefined) return undefined;
+  const key = unexpectedFlag(flags, allowed);
+  if (key === undefined) return undefined;
+  return emitError('INVALID_ARG', `--spec-file cannot be combined with --${key}`, json);
 }
 
 /* ---------- spec-file 载入与形态校验 ---------- */
@@ -357,8 +376,20 @@ function normalizeChecked(channels: ChannelConfig[]): { ok: true; value: Channel
   return { ok: true, value: parsed.value };
 }
 
+/** 单条候选归一（trim/缺省/值域与整表同一把尺）：查重/回执/落盘一律用归一值 */
+function normalizeCandidate(raw: ChannelConfig): { ok: true; value: ChannelConfig } | { ok: false; warnings: string[] } {
+  const parsed = parseChannelsKey([raw]);
+  if (parsed.warnings.length > 0) return { ok: false, warnings: parsed.warnings };
+  const value = parsed.value[0];
+  if (value === undefined) return { ok: false, warnings: ['channel validation failed'] };
+  return { ok: true, value };
+}
+
+/** JSON 错误信封：error 恒英文（parseChannelsKey warnings 原样放 warnings 数组，非 JSON 诊断带 [warn] 行） */
 function emitInvalid(warnings: string[], json: boolean): number {
-  return emitError('INVALID', warnings.join('; '), json, warnings);
+  if (json) return emitError('INVALID', 'channel validation failed', true, warnings);
+  for (const w of warnings) console.error(`[warn] ${w}`);
+  return emitError('INVALID', 'channel validation failed', false);
 }
 
 /* ---------- daemon HTTP 单点 ---------- */
@@ -398,27 +429,30 @@ async function listCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
 
 async function addCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (p.positional.length !== 1) return usageError(json);
+  const specReject = rejectFlagsWithSpec(p.flags, BASE_ALLOWED_FLAGS, json);
+  if (specReject !== undefined) return specReject;
   const loaded = loadSpecAndCharter(p.flags, p.flags['consume-spec'] === true);
   if (!loaded.ok) return emitError(loaded.code, loaded.error, json);
   const spec = loaded.spec;
   const explicitPlatform = flagStr(p.flags, 'platform') ?? (typeof spec['platform'] === 'string' ? spec['platform'] : undefined);
   if (explicitPlatform === undefined) return emitError('INVALID_ARG', 'platform is required (--platform=feishu|telegram)', json);
-  const candidate = candidateFrom(p.flags, spec, 'feishu', loaded.charterFileText);
+  const normalized = normalizeCandidate(candidateFrom(p.flags, spec, 'feishu', loaded.charterFileText));
+  if (!normalized.ok) return emitInvalid(normalized.warnings, json);
+  const entry = normalized.value;
   const existing = await readChannels();
-  const checked = normalizeChecked([...existing, candidate]);
+  const checked = normalizeChecked([...existing, entry]);
   if (!checked.ok) return emitInvalid(checked.warnings, json);
-  if (existing.some((c) => c.id === candidate.id)) {
-    return emitError('CONFLICT', `channel id already exists: ${candidate.id}`, json);
+  if (existing.some((c) => c.id === entry.id)) {
+    return emitError('CONFLICT', `channel id already exists: ${entry.id}`, json);
   }
-  if (existing.some((c) => channelIdentityKey(c) === channelIdentityKey(candidate))) {
+  if (existing.some((c) => channelIdentityKey(c) === channelIdentityKey(entry))) {
     return emitError('CONFLICT', 'a channel with the same identity already exists', json);
   }
   await writeChannels(checked.value);
-  const saved = checked.value.find((c) => c.id === candidate.id) ?? candidate;
   if (json) {
-    emitJson({ ok: true, id: saved.id, platform: saved.platform, ...(saved.name !== undefined ? { name: saved.name } : {}) });
+    emitJson({ ok: true, id: entry.id, platform: entry.platform, ...(entry.name !== undefined ? { name: entry.name } : {}) });
   } else {
-    console.log(t(`ok: channel ${saved.id} added`, `ok：通道 ${saved.id} 已添加`));
+    console.log(t(`ok: channel ${entry.id} added`, `ok：通道 ${entry.id} 已添加`));
   }
   return 0;
 }
@@ -427,6 +461,8 @@ async function updateCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (p.positional.length !== 2) return usageError(json);
   const id = p.positional[1]!.trim();
   if (id === '') return emitError('INVALID_ARG', 'channel id required', json);
+  const specReject = rejectFlagsWithSpec(p.flags, BASE_ALLOWED_FLAGS, json);
+  if (specReject !== undefined) return specReject;
   const loaded = loadSpecAndCharter(p.flags, p.flags['consume-spec'] === true);
   if (!loaded.ok) return emitError(loaded.code, loaded.error, json);
   const spec = loaded.spec;
@@ -437,16 +473,21 @@ async function updateCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   const existing = await readChannels();
   const target = existing.find((c) => c.id === id);
   if (target === undefined) return emitError('NOT_FOUND', `channel not found: ${id}`, json);
-  const next = applyUpdatePatch(target, p.flags, spec, loaded.charterFileText);
+  const normalized = normalizeCandidate(applyUpdatePatch(target, p.flags, spec, loaded.charterFileText));
+  if (!normalized.ok) return emitInvalid(normalized.warnings, json);
+  const next = normalized.value;
   const checked = normalizeChecked(existing.map((c) => (c.id === id ? next : c)));
   if (!checked.ok) return emitInvalid(checked.warnings, json);
+  if (next.id !== id && existing.some((c) => c.id === next.id)) {
+    return emitError('CONFLICT', `channel id already exists: ${next.id}`, json);
+  }
   if (channelIdentityKey(next) !== channelIdentityKey(target)
     && existing.some((c) => c.id !== id && channelIdentityKey(c) === channelIdentityKey(next))) {
     return emitError('CONFLICT', 'a channel with the same identity already exists', json);
   }
   await writeChannels(checked.value);
-  if (json) emitJson({ ok: true, id });
-  else console.log(t(`ok: channel ${id} updated`, `ok：通道 ${id} 已更新`));
+  if (json) emitJson({ ok: true, id: next.id });
+  else console.log(t(`ok: channel ${next.id} updated`, `ok：通道 ${next.id} 已更新`));
   return 0;
 }
 
@@ -513,15 +554,23 @@ async function permissionsCmd(p: ParsedSubArgs, json: boolean): Promise<number> 
 }
 
 async function quickCreateBegin(p: ParsedSubArgs, json: boolean): Promise<number> {
-  const forbidden = quickCreateFlagError(p.flags);
-  if (forbidden !== undefined) return emitError('INVALID_ARG', forbidden, json);
+  // begin 只收 spec-file/json/consume-spec：资源旗标（含 --name/--platform）。spec 在场走互斥报错，裸旗标识 else 分支
+  const specPresent = flagStr(p.flags, 'spec-file') !== undefined;
+  const unexpected = unexpectedFlag(p.flags, BASE_ALLOWED_FLAGS);
+  if (unexpected !== undefined) {
+    return emitError(
+      'INVALID_ARG',
+      specPresent ? `--spec-file cannot be combined with --${unexpected}` : `quick-create begin does not accept --${unexpected}`,
+      json,
+    );
+  }
   // begin 不消费 spec 文件（授权成功才落表；同一 spec 留给 finish 复用）
   const loaded = loadSpecAndCharter(p.flags, false);
   if (!loaded.ok) return emitError(loaded.code, loaded.error, json);
   const qcError = quickCreateSpecError(loaded.spec);
   if (qcError !== undefined) return emitError('SPEC_INVALID', qcError, json);
   const candidate = candidateFrom(p.flags, loaded.spec, 'feishu', loaded.charterFileText);
-  const checked = normalizeChecked([withPlaceholderCredentials(candidate)]);
+  const checked = normalizeCandidate(withPlaceholderCredentials(candidate));
   if (!checked.ok) return emitInvalid(checked.warnings, json);
   const resp = asRecord(expectOk(await daemonRequest('POST', '/channels/quick-create/begin'))) ?? {};
   if (json) {
@@ -542,6 +591,8 @@ function sleep(ms: number): Promise<void> {
 async function quickCreateFinish(p: ParsedSubArgs, json: boolean): Promise<number> {
   const deviceCode = p.positional[2]!.trim();
   if (deviceCode === '') return emitError('INVALID_ARG', 'device code required', json);
+  const specReject = rejectFlagsWithSpec(p.flags, FINISH_ALLOWED_FLAGS, json);
+  if (specReject !== undefined) return specReject;
   const forbidden = quickCreateFlagError(p.flags);
   if (forbidden !== undefined) return emitError('INVALID_ARG', forbidden, json);
   const timeoutRaw = flagStr(p.flags, 'timeout');
@@ -563,11 +614,12 @@ async function quickCreateFinish(p: ParsedSubArgs, json: boolean): Promise<numbe
   const qcError = quickCreateSpecError(loaded.spec);
   if (qcError !== undefined) return emitError('SPEC_INVALID', qcError, json);
   const base = candidateFrom(p.flags, loaded.spec, 'feishu', loaded.charterFileText);
-  const preChecked = normalizeChecked([withPlaceholderCredentials(base)]);
+  const preChecked = normalizeCandidate(withPlaceholderCredentials(base));
   if (!preChecked.ok) return emitInvalid(preChecked.warnings, json);
+  const planned = preChecked.value;
   const preExisting = await readChannels();
-  if (preExisting.some((c) => c.id === base.id)) {
-    return emitError('CONFLICT', `channel id already exists: ${base.id}`, json);
+  if (preExisting.some((c) => c.id === planned.id)) {
+    return emitError('CONFLICT', `channel id already exists: ${planned.id}`, json);
   }
 
   const deadline = Date.now() + timeoutSeconds * 1000;
@@ -596,40 +648,42 @@ async function quickCreateFinish(p: ParsedSubArgs, json: boolean): Promise<numbe
     if (appId === '' || appSecret === '') {
       return emitError('QUICK_CREATE_ERROR', 'Feishu quick-create returned incomplete credentials', json);
     }
-    const finalCandidate: ChannelConfig = {
-      ...base,
+    const normalized = normalizeCandidate({
+      ...planned,
       platform: 'feishu',
       secret: appSecret,
-      ident: { ...(base.ident ?? {}), appId },
-    };
-    // 授权期间配置表可能已变：落盘前重读整表，查重后再写（读-改-写）
+      ident: { ...(planned.ident ?? {}), appId },
+    });
+    if (!normalized.ok) return emitInvalid(normalized.warnings, json);
+    const entry = normalized.value;
+    // 授权期间配置表可能已变：落盘前重读整表，归一化查重后再写（读-改-写）
     const fresh = await readChannels();
-    if (fresh.some((c) => c.id === finalCandidate.id)) {
-      return emitError('CONFLICT', `channel id already exists: ${finalCandidate.id}`, json);
+    if (fresh.some((c) => c.id === entry.id)) {
+      return emitError('CONFLICT', `channel id already exists: ${entry.id}`, json);
     }
-    if (fresh.some((c) => channelIdentityKey(c) === channelIdentityKey(finalCandidate))) {
+    if (fresh.some((c) => channelIdentityKey(c) === channelIdentityKey(entry))) {
       return emitError('CONFLICT', 'a channel with the same identity already exists', json);
     }
-    const checked = normalizeChecked([...fresh, finalCandidate]);
+    const checked = normalizeChecked([...fresh, entry]);
     if (!checked.ok) return emitInvalid(checked.warnings, json);
     await writeChannels(checked.value);
 
     // 试连 best effort：失败仅告警不撤销已落表通道
     let test: Record<string, unknown>;
     try {
-      test = await testChannel(finalCandidate.id);
+      test = await testChannel(entry.id);
     } catch (e) {
       test = { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
-    let savedName = finalCandidate.name ?? '';
+    let savedName = entry.name ?? '';
     const botId = typeof test['botId'] === 'string' ? test['botId'].trim() : '';
     if (savedName === '' && test['ok'] === true && botId !== '' && botId.length <= 80) {
       try {
         const current = await readChannels();
-        const target = current.find((c) => c.id === finalCandidate.id);
+        const target = current.find((c) => c.id === entry.id);
         if (target !== undefined) {
           if ((target.name ?? '') === '') {
-            await writeChannels(current.map((c) => (c.id === finalCandidate.id ? { ...c, name: botId } : c)));
+            await writeChannels(current.map((c) => (c.id === entry.id ? { ...c, name: botId } : c)));
             savedName = botId;
           } else {
             savedName = target.name ?? '';
@@ -639,7 +693,8 @@ async function quickCreateFinish(p: ParsedSubArgs, json: boolean): Promise<numbe
         console.error(`[warn] failed to backfill channel name: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    const out = { ok: true, id: finalCandidate.id, name: savedName, platform: 'feishu', appId, test };
+    const savedAppId = entry.ident?.['appId'] ?? appId;
+    const out = { ok: true, id: entry.id, name: savedName, platform: 'feishu', appId: savedAppId, test };
     if (json) {
       emitJson(out);
     } else {
