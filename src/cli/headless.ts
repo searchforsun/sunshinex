@@ -24,6 +24,7 @@ import { runSunx, SUNX_FLAG_KEYS } from './commands/sunx';
 import { runExpose, EXPOSE_FLAG_KEYS } from './commands/expose';
 import { runProjects, PROJECTS_FLAG_KEYS } from './commands/projects';
 import { runRemoteHosts, REMOTE_HOSTS_FLAG_KEYS } from './commands/remote-hosts';
+import { runI18n, I18N_FLAG_KEYS } from './commands/i18n';
 import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
 import { loadSettingsChain } from '../config/settings';
 import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
@@ -164,6 +165,9 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
     case 'remote-hosts':
       // runRemoteHosts 吃原始 token 形态（string[]，返回 exit code）：positional 透传，remote-hosts 词汇表旗标回填
       return dispatchCatalogCommand(args, REMOTE_HOSTS_FLAG_KEYS, runRemoteHosts);
+    case 'i18n':
+      // runI18n 吃原始 token 形态：离线查当前语言界面词表（--labels/--json）
+      return dispatchCatalogCommand(args, I18N_FLAG_KEYS, async (rest) => runI18n(rest));
     case 'tui': {
       if (opts.runTui === undefined) {
         console.error(t('interactive TUI is not available in this CLI bundle', '此 CLI 束不提供交互式 TUI'));

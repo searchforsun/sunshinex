@@ -1,41 +1,55 @@
 ---
 name: global-rules-creator
 description: >-
-  Edit global AGENTS.md rules via CLI with a reviewed merge; use when adding or refining user-wide conventions.
-version: 1.0.0
+  Guide the user through adding or refining their global AGENTS.md norms in plain language, preserving existing rules and confirming the exact change.
+version: 1.1.0
 ---
 
 # Global Rules Creator
 
-Add or refine the user's global `AGENTS.md` through `sunshinex rules` — never write the file by hand from this workflow. The file is `<globalAgents dir>/AGENTS.md`: the `globalAgents` semantic key (`SUNSHINEX_GLOBAL_AGENTS`) overrides the directory and defaults to the Sunshinex user config directory, so the default file is `~/.sunshinex/AGENTS.md`. `rules get --json` is the authoritative source for the actual path. The global file is user-level state outside the project workspace and applies to every project; keep rules concise and durable.
+Add or refine the user's global AGENTS.md norms: the short conventions that should apply to every project. Work through the CLI silently; the user only sees a plain-language summary of the change and result.
 
-## 1. Collect (discover options, validate user ideas, recommend)
+## How to present this to the user
 
-- Discover first (read-only, no confirmation needed):
-  - `sunshinex rules get --json` — output is `{ok, path, exists, content}`. When the file is missing, `exists` is false and `content` is `""`. Read the full current content; never overwrite without reading it first.
-  - `sunshinex settings get globalAgents` — shows the effective directory and its source (default / env / project / global) when the user asks where rules live.
-  - `sunshinex paths --json` — get `specDir` (where spec files are staged).
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Global norms (AGENTS.md),Reload,Save,Global,Create in chat` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Talk about global norms and the user's conventions, not file paths, CLI commands/flags, raw JSON, field names, error codes or storage details. Never paste command output or raw errors. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- Keep the global rules concise and durable; they apply to every project on this machine.
+
+## 1. Collect requirements and options
+
+- Discover first (internal, read-only, no confirmation needed):
+  - `sunshinex rules get --json` to read the complete current global norms. Never overwrite without reading them first; if none exist yet, start from an empty text.
+  - `sunshinex settings get globalAgents` only when the user asks where the norms live or whether a custom location is configured.
+  - `sunshinex paths --json` to locate where temporary spec files are staged.
   - Remote workspace: run every discovery command with `exec host:'local'`.
-- If the user already gave an idea (rules to add, remove, or reword), draft the exact new or changed lines, preserve all unrelated content, and validate:
-  - the result is a merge, not a blind overwrite: keep existing sections intact unless the user explicitly asks to remove or reword them;
-  - surface existing rules that conflict with or are superseded by the new idea instead of silently deleting them;
-  - `content` is a plain string and should be valid Markdown. There are no model, permission, or scope fields; this file is global only.
-  If an idea is invalid or conflicts, explain why and offer alternatives; do not silently substitute.
-- If the user gave no idea, suggest a short section (for example `## Preferences`, `## Coding conventions`, or `## Review expectations`) and ask what conventions to codify; recommend short, testable rules over long essays. When the user wants project-only conventions, point out that the project `AGENTS.md` belongs to the project workspace and not to this global-rules workflow.
+- If the user already described rules to add, remove or reword, draft the exact new or changed lines, preserve all unrelated content, and validate:
+  - This is a merge, not a blind overwrite: keep existing sections intact unless the user explicitly asks to remove or reword them.
+  - Surface existing rules that conflict with or are superseded by the new idea; do not silently delete them.
+  - The norms are plain Markdown. There are no model, permission or per-project fields; this flow edits the global norms only.
+  - If the user wants conventions for one project only, explain that project-specific instructions belong to that project's own AGENTS.md and not to this global flow.
+  - If an idea conflicts or is invalid, explain why and offer alternatives; never silently substitute.
+- If the user gave no idea, suggest a short section (for example preferences, coding conventions, or review expectations) and ask what conventions to codify; recommend short, testable rules over long essays.
 
-## 2. Confirm
+## 2. Confirm before saving
 
-Show the target path from `rules get --json`, a diff or before/after summary of the exact addition or edit (do not dump unrelated content or secrets), and source labels (user-specified / validated idea / recommended). Explain effect timing: changes apply at the next context snapshot or new session; a running session detects the change at its next task/instruction line and appends a drift notice at the chain tail (the frozen prefix is not rewritten). Mention the custom path when `globalAgents` overrides the directory. Wait for explicit confirmation before any write.
+Show the exact addition or edit as a before/after summary (do not dump unrelated content or secrets), using the localized labels where helpful. Explain in plain language when it takes effect: new conversations use the updated norms right away, and a conversation already in progress is told about the update at its next message. Mention a custom rules location only when the user asks where they live. Never show raw file paths by default, source labels, or command output. Wait for explicit confirmation before writing anything.
 
-## 3. Execute
+## 3. Save the norms (internal)
 
-- Write the full resulting text (existing content plus changes) to `<specDir>/<file>.json` as `{"content": "..."}` (get `specDir` from `sunshinex paths --json`; the spec file must be a direct `.json` child of `specDir`) and run:
+- Write the full resulting text (existing content plus the approved changes) to a direct `.json` file under `specDir` (get it from `sunshinex paths --json`) as `{"content": "..."}` and run:
   `sunshinex rules set --spec-file=<abs> --consume-spec --json`
-- Alternative plain-file form (a file path on the CLI host): `sunshinex rules set --file=<path> --json`. Exactly one of `--file` or `--spec-file` is required; combining them returns `INVALID_ARG`. `--consume-spec` deletes the spec after reading.
-- Use the CLI rather than file tools: it resolves the `globalAgents` path and writes the file atomically; with a custom `globalAgents` directory the target can lie outside the default `~/.sunshinex` tree.
-- Remote workspace: write the spec with `write host:'local'` to a daemon-host path under `specDir`, and run every `sunshinex` command with `exec host:'local'` (the global file lives on the daemon host, outside the remote workspace).
-- On `{ok:false}` read `code`/`error` and correct the arguments; never bypass the CLI by editing the global `AGENTS.md` directly.
+- Alternative plain-file form on the CLI host: `sunshinex rules set --file=<path> --json`. Use exactly one of `--file` or `--spec-file`; combining them is rejected. The spec is deleted after it is read.
+- Always use the CLI: it resolves the configured global location and writes the norms atomically, even when a custom location was chosen.
+- A remote workspace session stages the spec with `write host:'local'` under `specDir` on the daemon host and runs every `sunshinex` command with `exec host:'local'`, because global norms live on the daemon host.
+- On `{ok:false}`, read `code`/`error` internally, correct the input, and retry. Never write the global AGENTS.md by hand.
 
 ## 4. Verify and hand over
 
-Run `sunshinex rules get --json` and confirm `content` matches the intended result and `path` is the expected file. Report the path, what changed, the effect timing (next context snapshot or new session; a running session gets a tail drift notice at the next task line), and how to revise it (run this workflow again). Ask the user to accept or request changes.
+- Run `sunshinex rules get --json` and confirm the saved content matches what the user approved.
+- Tell the user in plain language: what changed in their global norms, when it takes effect (new conversations immediately; active conversations at their next message), and that they can ask to revise it later. Do not show paths, raw fields or command output unless the user explicitly asks where the norms live.
+- Explain how to edit it later: ask in chat or use the localized Global norms (AGENTS.md) settings page (Reload and Save). Ask the user to accept the result or request changes.
+
+## Related creator skills
+
+- prompt-strategy-creator - tune Sunshinex's internal prompt policies instead of user-wide conventions.
+- agent-creator - give one subagent role its own instructions instead of adding a global rule.

@@ -43,7 +43,7 @@ test('拒绝 shell 控制/展开、非白名单子命令、非首方可执行名
 test('白名单家族全集、help/version 单独形态与引号参数边界', () => {
   for (const family of [
     'agents', 'teams', 'mcp', 'plugins', 'providers', 'voice-models', 'external-agents',
-    'prompts', 'rules', 'skills', 'settings', 'sunx', 'projects', 'remote-hosts', 'channels', 'expose', 'paths',
+    'prompts', 'rules', 'skills', 'settings', 'sunx', 'projects', 'remote-hosts', 'channels', 'expose', 'paths', 'i18n',
   ]) {
     assert.equal(isSafeCreatorCliCommand(`sunshinex ${family} list --json`), true, family);
   }

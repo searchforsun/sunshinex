@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'channels', 'sunx', 'projects', 'remote-hosts', 'paths', 'expose', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'channels', 'sunx', 'projects', 'remote-hosts', 'paths', 'expose', 'i18n', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -94,6 +94,8 @@ export function usageText(): string {
   sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
                                           manage external coding agents (global only; add|update <id> --preset=<p> | --command=<cmd> [--arg=<a>] [--env=K=V] [--dialect=<d>] [--approval=ask|deny|allow] [--probe-arg=<a>] | --spec-file=<abs>; test probes installation)
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
+  sunshinex i18n [--labels=<en,en,...>] [--json]
+                                          look up current-language UI labels from the generated t(en, zh) catalog (offline)
   sunshinex expose status [--json] | config (--host=<domain> --token=<token|install command> | --clear) [--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]
                                           manage the remote-access tunnel via the running daemon (tokens are never printed)
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
@@ -161,6 +163,8 @@ export function usageText(): string {
   sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
                                           管理外置编程智能体（仅全局；add|update <id> --preset=<预置> | --command=<命令> [--arg=<参数>] [--env=K=V] [--dialect=<方言>] [--approval=ask|deny|allow] [--probe-arg=<参数>] | --spec-file=<绝对路径>；test 探测安装态）
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
+  sunshinex i18n [--labels=<en,en,...>] [--json]
+                                          按当前界面语言查询自动生成的界面词表（离线）
   sunshinex expose status [--json] | config（--host=<域名> --token=<token|整条安装命令> | --clear）[--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]
                                           经运行中 daemon 管理远程访问隧道（输出永不回显 token）
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]

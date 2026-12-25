@@ -1,47 +1,72 @@
 ---
 name: prompt-strategy-creator
 description: >-
-  Customize a built-in prompt policy slot via append or replace overrides; use when tuning internal prompts.
-version: 1.0.0
+  Guide the user through customizing a built-in prompt policy in plain language, preserving existing text and explaining how the change combines and when it applies.
+version: 1.1.0
 ---
 
 # Prompt Strategy Creator
 
-Customize one of the seven internal prompt policy slots through `sunshinex prompts` — never write prompt override files by hand. Slots are fixed: `memory-extraction`, `memory-consolidation`, `learned-distill`, `compaction`, `init-guide`, `plan-doc`, `sunx-strategy`. Default scope is `global` (`prompts get|set|delete` default to global; `prompts list` defaults to `all`). Global overrides write `<user config dir>/prompts/<slot>.md` (default `~/.sunshinex/prompts/<slot>.md`); project overrides write `<root>/.sunshinex/prompts/<slot>.md`. A project override shadows the global override entirely (they do not merge). The override body language is the user's choice.
+Customize one of Sunshinex's seven built-in prompt policies. Work through the CLI silently; the user only sees the policy titles, their current text, a plain-language confirmation and the result.
 
-## 1. Collect (discover options, validate user ideas, recommend)
+## How to present this to the user
 
-- Discover first (read-only, no confirmation needed):
-  - `sunshinex prompts list --scope=global --json` — output is `{ok, entries, warnings?}`; each entry is `{id, titleEn, titleZh, timing, overrides: [{scope, path, mode}]}` for the seven slots in registry order. `--scope` accepts `all|global|project` (default `all`; project uses cwd or `--root <dir>`).
-  - `sunshinex prompts get <slot> --scope=global --json` — output is `{ok, id, exists, path, content, mode}`. When `exists` is false, `content` is the built-in default body and `mode` is `append`; when true, `content` is the override file verbatim (including its leading frontmatter block) and `mode` is the effective mode from that frontmatter.
-  - `sunshinex paths --json` — get `specDir` (where spec files are staged).
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Prompt policies,Edit,Restore default,Global,Project,All projects,Save,Memory extraction,Memory consolidation,Skill distillation,Compaction summary,/init writing norms,Plan document structure,Sunx orchestration strategy` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every policy title, field, option, and button you name; fall back to English only when a title is missing. Never translate UI labels yourself.
+- Use the localized policy titles; keep internal slot ids, file paths, file names, CLI commands/flags, raw JSON, field names, mode names and error codes private. Never paste command output, raw errors, source labels, or storage paths.
+- Explain the result in user terms: which policy is being tuned, how the new text combines with the built-in policy, where it applies (All projects or Project), and when it takes effect. If a command fails, correct it internally or explain the problem and the next step in plain language.
+
+## 1. Collect requirements and options
+
+- Discover first (internal, read-only, no confirmation needed):
+  - `sunshinex prompts list --scope=global --json` to see the seven policies and whether a custom version exists. Present each by its localized title from `terms`, with a short plain-language description of what it tunes:
+    - Memory extraction: what gets extracted from conversations into memory.
+    - Memory consolidation: how existing memories are merged and cleaned up.
+    - Skill distillation: when and how repeated workflows become reusable skills.
+    - Compaction summary: how long conversations are summarized when context is compacted.
+    - `/init writing norms`: how project instructions are written or updated.
+    - Plan document structure: how a plan document is structured.
+    - Sunx orchestration strategy: how Sunx instances plan and coordinate their work.
+  - `sunshinex prompts get <slot> --scope=global --json` to read the current policy text and whether it is the built-in default or a custom version. Always read it before editing; never overwrite without showing what changes.
+  - `sunshinex paths --json` to locate where temporary spec files are staged.
   - Remote workspace: run every discovery command with `exec host:'local'`.
-- If the user already gave an idea (which behavior to tune and the new policy text), map it to a slot and text. Validate:
-  - the slot must be exactly one of the seven ids; explain its timing: `memory-extraction`, `memory-consolidation`, `learned-distill`, `compaction`, `init-guide` are call-time; `plan-doc` is chain-tail; `sunx-strategy` is session-frozen;
-  - `mode` is `append` (recommended: keeps built-in updates; the effective prompt is the built-in default plus a blank line plus your override) or `replace` (the override fully replaces the built-in text);
-  - `prompts set` replaces the override file. If an override already exists, read it with `prompts get`, preserve existing user content, and compose the full resulting body instead of overwriting it silently; show how the text will be combined. If the content begins with `---` frontmatter, it is written verbatim and the file's frontmatter `mode` wins over the `mode` argument;
-  - project scope requires a local project root (`--scope=project --root <abs local dir>`; defaults to cwd); in a remote workspace session use global scope.
-  If an idea is invalid, explain why and offer valid alternatives; do not silently substitute another value.
-- If the user gave no idea, present the seven slots with ids, titles, timings, and current override status, recommend `append` as the default mode, and ask what behavior to tune; offer examples of short, concrete rules. Do not invent new slots, model fields, or permission fields.
+- If the user already described the behavior to tune and the new instruction text, map it to the matching policy and validate:
+  - The policy must be one of the seven titles above; if the request does not match one, explain which policies exist and ask which fits, or suggest global-rules-creator for general user conventions.
+  - By default the user's text is added to the built-in policy (append, recommended so built-in improvements keep flowing in). Only fully replace the built-in policy when the user explicitly asks for that.
+  - If a custom version already exists, read it and preserve the user's existing text unless they ask to remove or reword it; compose the full resulting text and show how it combines.
+  - Project scope requires a local workspace project root and hides the global custom version inside that project; recommend All projects unless the user specifically wants a project override.
+  - Text must be non-empty. A policy has no model, permission or scope fields beyond where it applies; do not invent any.
+  - If an idea is invalid or conflicts with an existing custom text, explain why and offer alternatives; never silently substitute.
+- If the user gave no idea, present the seven policies by localized title with their short descriptions and whether each is using the built-in default or a custom text, recommend adding to the built-in policy (append) by default, and ask which behavior to tune and what rule to add. Offer short, concrete rule examples.
 
-## 2. Confirm
+## 2. Confirm before editing
 
-Show the slot, scope, mode, existing override summary (or "no override — built-in default"), the exact new body or edit, how it combines with the built-in default or the existing override, and the target path, with source labels (user-specified / validated idea / recommended). Explain effect timing: call-time slots take effect on their next call; `plan-doc` is read at the next plan-mode task submission; `sunx-strategy` loads into new Sunx sessions (a running Sunx session gets a drift notice at the next task line). No restart is required. Wait for explicit confirmation before any write.
+Show one short confirmation list using the localized labels: the policy title, whether it currently uses the built-in default or a custom version, the exact text being added or changed, how it combines (adds to the built-in policy, or replaces the built-in policy when explicitly requested), where it applies (All projects or Project), and when it takes effect in plain language:
+- Policies that guide an individual step take effect the next time that step runs.
+- The plan document structure takes effect for the next plan.
+- The Sunx orchestration strategy takes effect for new Sunx sessions, and a running Sunx picks it up at its next task.
+Do not show slot ids, storage paths, file names, mode labels, source labels or raw output. Wait for explicit confirmation before writing anything.
 
-## 3. Execute
+## 3. Save the policy (internal)
 
-Choose one form (never combine them):
-- Spec form: write `{content, mode?}` (`mode` is `append` or `replace`, default `append`) to `<specDir>/<file>.json` (get `specDir` from `sunshinex paths --json`; the file must be a direct `.json` child of `specDir`) and run:
+Choose one form and never combine them:
+- Spec form: write `{content, mode?}` (`mode` is `append` or `replace`, default `append`) to a direct `.json` file under `specDir` (get it from `sunshinex paths --json`) and run:
   `sunshinex prompts set <slot> --scope=global --spec-file=<abs> --consume-spec --json`
 - Plain-text form: write the body to a file and run:
-  `sunshinex prompts set <slot> --scope=global --mode=append --content-file=<path> --json` (use `replace` when chosen; `--mode` defaults to `append` when omitted).
-  `--spec-file` cannot be combined with `--mode` or `--content-file` (rejected with `INVALID_ARG`); `--consume-spec` deletes the spec after reading.
-- Project scope: `sunshinex prompts set <slot> --scope=project --root=<abs local dir> --spec-file=<abs> --consume-spec --json` (or `--content-file` plus `--mode`).
-- Content starting with `---` is written verbatim and its frontmatter `mode` controls append/replace; otherwise the CLI wraps the body in `---`/`mode: <mode>` frontmatter. The content must be non-empty; an override with an empty body is ignored and the built-in default applies.
-- To remove an override and restore the built-in default: `sunshinex prompts delete <slot> --scope=<scope> [--root <dir>] --json` (a missing override returns `NOT_FOUND`, exit 1).
-- Remote workspace: write the spec with `write host:'local'` to a daemon-host path under `specDir`, and run every `sunshinex` command with `exec host:'local'`; use global scope for remote workspaces.
-- On `{ok:false}` read `code`/`error` and correct the arguments; never bypass the CLI by editing files directly.
+  `sunshinex prompts set <slot> --scope=global --mode=append --content-file=<path> --json` (use `replace` only when the user explicitly chose to replace the built-in policy).
+  `--spec-file` cannot be combined with `--mode` or `--content-file`; the spec is deleted after it is read.
+- Project scope: `sunshinex prompts set <slot> --scope=project --root=<local dir> --spec-file=<abs> --consume-spec --json` (or `--content-file` plus `--mode`).
+- Content starting with `---` is written verbatim and its frontmatter mode controls append/replace; otherwise the CLI wraps the body with the chosen mode. Content must be non-empty.
+- To restore the built-in default: `sunshinex prompts delete <slot> --scope=<scope> [--root <dir>] --json` (a missing custom version returns an error; never paste it).
+- A remote workspace session stages the spec with `write host:'local'` under `specDir` on the daemon host and runs every `sunshinex` command with `exec host:'local'`; use All projects scope there.
+- On `{ok:false}`, read `code`/`error` internally, correct the input, and retry. Never write prompt override files by hand.
 
 ## 4. Verify and hand over
 
-Run `sunshinex prompts get <slot> --scope=<scope> --json` (add `--root` for project scope) and confirm `exists: true`, the effective `mode`, and that `content` matches the intended override; run `sunshinex prompts list --scope=<scope> --json` (add `--root <project-root>` for project scope) to confirm the override row. Report the slot, scope, path, mode, what changed, the effective timing for that slot, and how to change it (`prompts set` again, or `prompts delete <slot>` to restore the built-in default). Ask the user to accept or request changes.
+- Run `sunshinex prompts get <slot> --scope=<scope> --json` (add `--root` for project scope) and confirm the custom policy exists, uses the intended combination, and its text matches what the user approved. Run `sunshinex prompts list --scope=<scope> --json` to confirm the custom version is listed.
+- Tell the user in plain language: the localized policy title, where it applies, whether their text adds to or replaces the built-in policy, a brief summary of what changed, and when it takes effect. Do not show slot ids, paths, raw mode values or command output.
+- Explain how to change it later: ask in chat or use the localized Prompt policies settings page to edit it or use Restore default. Ask the user to accept the result or request changes.
+
+## Related creator skills
+
+- global-rules-creator - add user-wide conventions and coding rules instead of tuning an internal policy.
+- sunx-creator - create the Sunx sessions that use the Sunx orchestration strategy.

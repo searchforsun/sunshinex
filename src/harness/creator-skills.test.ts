@@ -2,11 +2,52 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { I18N_CATALOG } from '../i18n-catalog.generated';
 
 const REPO = path.resolve(__dirname, '..', '..');
 const SKILLS = path.join(REPO, 'plugins', 'sunshinex', 'skills');
+const CREATOR_IDS = [
+  'plugin-creator',
+  'agent-creator',
+  'team-creator',
+  'mcp-creator',
+  'external-agent-creator',
+  'provider-creator',
+  'voice-creator',
+  'prompt-strategy-creator',
+  'global-rules-creator',
+  'sunx-creator',
+  'project-creator',
+  'remote-host-creator',
+  'channel-creator',
+  'custom-domain-creator',
+];
 
 function read(id: string): string { return fs.readFileSync(path.join(SKILLS, id, 'SKILL.md'), 'utf8'); }
+
+test('creator skills: runtime i18n label lookup, user-facing rules, valid labels and cross-references', () => {
+  const catalog = new Set(I18N_CATALOG.map((e) => e.en.toLowerCase()));
+  for (const id of CREATOR_IDS) {
+    const s = read(id);
+    assert.ok(s.includes('sunshinex i18n --json --labels='), `${id} must fetch current-language UI labels via sunshinex i18n`);
+    assert.ok(s.includes('Never paste command output'), `${id} must keep raw CLI output/errors out of user-facing replies`);
+    assert.ok(s.includes('Related creator skills'), `${id} must list related creator skills`);
+    const calls = [...s.matchAll(/sunshinex i18n --json --labels=([^`\n]+)/g)];
+    assert.ok(calls.length > 0, `${id} must include a labels lookup`);
+    for (const m of calls) {
+      const labels = m[1].split(',').map((x) => x.trim()).filter((x) => x !== '');
+      assert.ok(labels.length > 0, `${id} labels lookup must not be empty`);
+      for (const label of labels) {
+        assert.ok(catalog.has(label.toLowerCase()), `${id} requests unknown UI label "${label}"`);
+      }
+    }
+  }
+  for (const id of ['project-creator', 'sunx-creator', 'channel-creator']) {
+    const s = read(id);
+    assert.ok(/Workspace project/i.test(s), `${id} must explain the workspace project concept`);
+    assert.ok(/display name/i.test(s), `${id} must select workspace projects by display name`);
+  }
+});
 
 test('plugin-creator: four steps, CLI workflow, no hand-edited settings', () => {
   const s = read('plugin-creator');

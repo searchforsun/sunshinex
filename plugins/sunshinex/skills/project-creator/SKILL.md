@@ -1,50 +1,59 @@
 ---
 name: project-creator
 description: >-
-  Register a local or remote project via CLI; use when adding a project folder or remote-host workspace.
-version: 1.0.0
+  Guide the user through adding a workspace project on this PC or a remote host with plain-language name, device and source-folder choices, confirmation and verification.
+version: 1.1.0
 ---
 
 # Project Creator
 
-Register a project workspace through `sunshinex projects` (requires a running app daemon; if a command fails with `NO_DAEMON`, tell the user to open the desktop app or run `sunshinex serve`). Never edit workspace registration files by hand. In a remote workspace session, run every `sunshinex` command with `exec host:'local'`.
+Register a workspace project: a saved project entry with a display name, a device (this PC or a remote host) and a source folder. Work through the CLI silently; the user only sees plain-language choices and results.
 
-## 1. Collect (discover options, validate user ideas, recommend)
+A workspace project is more than a folder path: it is what users pick by display name in project pickers and in the sidebar project list. Users choose it when starting conversations, Sunx sessions and channel workspaces.
 
-- Discover first (read-only, no confirmation needed):
-  - `sunshinex projects list --json` -> `{ok, entries}`; each workspace row has `root?` (absolute local path, or `ssh://<hostId>/<path>` for remote), `kind?` (`local` or `remote`), `hostId?`, `hostName?`, `name?` (display alias), `slug`, `sessionCount`, `isDefault`, `hidden?`, `running?`, `mtime`, `createdAt`. Use it to spot existing roots (re-adding an existing root is idempotent and clears its `hidden` flag) and display names.
-  - `sunshinex remote-hosts list --json` -> `{ok, entries}` remote hosts (`id`, `name`, `host`, `port?`, `auth`, `enabled`, `state`, `lastError?`). A remote project can only use an existing, enabled remote host. If the user names a host that is not in the list, explain it is missing, confirm the host details, and hand off to `remote-host-creator` first (the host must be added and enabled before the project).
-  - `sunshinex paths --json` -> daemon info (`daemon` is `null` or `{port, pid, source, alive}`) and `specDir`.
+## How to present this to the user
+
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Workspace project,Create project,Project name,Device,This PC,Source folder,Choose folder,Add remote device…,Remote hosts,Remote host settings,Add workspace project…,Edit workspace project,Delete workspace project` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Use display names for workspace projects, devices and remote hosts. Internal ids, slugs, root paths, `ssh://` addresses, file paths, CLI commands/flags, raw JSON, field names and error codes stay private. Show a folder path only as the user-facing Source folder. Show an id only when the user supplied it or explicitly asks for it.
+- Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+
+## 1. Collect requirements and options
+
+- Discover first (internal, read-only, no confirmation needed):
+  - `sunshinex projects list --json` - existing workspace projects. Present each by display name, device and source folder; never show slugs, registration internals or visibility flags. Re-adding an existing source folder simply makes it available again; mention that if the user picks one that already exists.
+  - `sunshinex remote-hosts list --json` - available remote hosts. Show them by display name and address. A remote workspace project can only use an existing enabled remote host; if the user names a host that does not exist or is disabled, explain it and offer to add it first with remote-host-creator (never silently switch to a different host).
+  - `sunshinex paths --json` - check that the app is running and locate any temporary files.
   - Remote workspace: run every discovery command with `exec host:'local'`.
-- If the user already gave an idea (device, folder, display name), map it to fields and validate:
-  - Device: this PC (local) or an existing remote host id (remote). The local/remote choice is made by whether `--remote-host` is passed.
-  - `--path=<abs>` (required):
-    - Local: the directory must exist; the daemon checks `stat` and rejects missing paths (`path does not exist`) or non-directories (`path is not a directory`). Require an absolute path (a relative path would resolve against the daemon's working directory).
-    - Remote (`--remote-host=<host-id> --path=<abs>`): the path must be an absolute remote path starting with `/`; `~` shorthand is rejected (including `/~/...`). The daemon checks the remote path over SSH and rejects a path that does not exist or is not a directory. Use the remote host's real absolute directory (for example `/home/you/repo`).
-    - `--remote-host` must not be empty when provided.
-  - `--name=<display>` (optional): display alias, trimmed, at most 60 code points, and no control characters. Validate this before running: the CLI registers the project first and then renames it in a second request, so an invalid name can fail after registration (leaving the default basename alias). Leave it blank to use the default: basename of the registered root for local projects, or the decoded last path segment for remote projects.
-  - There are no model, permission, or runtime fields on a project; do not invent any.
-  - If the idea is invalid (missing host, disabled host, relative or tilde remote path, missing local directory, too-long name), explain why and offer valid alternatives; do not silently change the path or name.
-- If the user gave no idea, present the options once with recommended defaults and let the user choose, adjust, or say "use defaults": device this PC, display name blank (folder basename), and ask for the folder path (and the remote host when remote). Ask only for the missing required values.
+- If the user already described what they want (device, folder, name), map it to those choices and validate:
+  - Device is either This PC (local) or an existing remote host chosen by display name.
+  - Source folder is required. Local: the folder must exist and be a directory; ask for the full path rather than silently changing a relative one. Remote: the folder must be an absolute path on the remote host (no `~` shorthand) and must exist as a directory there. If the folder is missing or wrong, explain plainly and ask for a corrected Source folder.
+  - Project name is optional; when omitted, the default is the folder's own name. If provided, it must be short (at most 60 characters) with no control characters; explain a rejected name and ask for a shorter/cleaner one. Validate it before registering.
+  - A project has no model, reasoning-effort or permission settings; do not invent any.
+  - If an idea is invalid (missing or disabled remote host, missing folder, relative remote path, empty/odd name), explain the conflict plainly and offer valid alternatives; never silently substitute the host, folder or name.
+- If the user gave no idea, present the choices once with recommended defaults and let the user choose, adjust, or accept the recommendations: Device This PC, Source folder unknown so ask for the folder, and Project name left blank to use the folder name. For a remote project, ask which remote host as well. Ask only for the missing essentials.
 
-## 2. Confirm
+## 2. Confirm before creating
 
-Show a table of resolved fields with source labels (user-specified / validated idea / recommended default): device (this PC or remote host id + name), root form (`local` or `remote <hostName> (<hostId>)`), path (local path or remote path), and display name (or "default: basename"). Include that:
-- the project registration lives on the daemon host and is added to the project registry (`projects list` and project pickers),
-- a newly registered project stays hidden from the sidebar project groups until its first session exists (`hidden: true` on the row; project selectors still see it),
-- no model/permission fields exist.
-Wait for explicit confirmation before any write.
+Show one short confirmation list using the localized labels: Project name (or note that it defaults to the folder name), Device (This PC or the remote host's display name), and Source folder (the chosen folder path). Explain that the workspace project becomes available in project pickers right away and joins the sidebar project list once it has its first conversation. Do not show slugs, root URIs, internal ids, source labels or raw output. Wait for explicit confirmation before writing anything.
 
-## 3. Execute
+## 3. Create (internal)
 
-- Local project:
+- Local workspace project:
   `sunshinex projects add --path=<abs> [--name=<display>] --json`
-- Remote project:
+- Remote workspace project:
   `sunshinex projects add --remote-host=<host-id> --path=<abs> [--name=<display>] --json`
-- Remote workspace session: run the command with `exec host:'local'` (no spec file is needed).
-- Success output: `{ok, root, slug, name}`; for remote projects `root` is the `ssh://<hostId>/<path>` URI. If `--name` differs from the default basename, the CLI performs the rename; if that rename fails it returns `{ok: false, code, root, slug, error}` with exit code 1 after the project was already registered. In that case report the created `root`/`slug` and the rename failure, and let the user retry the display name in the app.
-- Errors: `INVALID_ARG` for a missing/empty `--path` or an empty `--remote-host`; HTTP errors (`{ok: false, code: "HTTP_ERROR", error}`) for a nonexistent remote host, a disabled host, a non-absolute or `~` remote path, a remote path that is not a directory, a local path that does not exist/is not a directory, or a display name rejected during the rename step (which returns `{ok: false, code, root, slug, error}` after registration). Read `code`/`error`, fix the arguments, and retry; never bypass the CLI.
+  (map the chosen remote host display name to its internal value yourself; never ask the user for a host id).
+- A remote workspace session runs the command with `exec host:'local'`; no spec file is needed.
+- If the project is registered but the display name fails afterward, explain that the workspace project was created under its default folder name and that the name can be changed in the project menu or by asking you; never paste codes, slugs or raw errors. On other failures, read `code`/`error` internally, fix the input, and retry; never bypass the CLI.
 
 ## 4. Verify and hand over
 
-Run `sunshinex projects list --json` and find the entry matching the returned `root` or `slug`; confirm `root`, `slug`, `name`, `kind`, and `hostId`/`hostName` when remote. Report the slug, root, display name, device, and whether the row is still hidden (a new project stays out of the sidebar project groups until its first session is created; it remains available in project pickers). Explain how to change or remove it in the app's project menu, and ask the user to accept or request changes.
+- Run `sunshinex projects list --json` and find the entry matching the created workspace project; confirm its Project name, Device and Source folder.
+- Tell the user in plain language: the Project name, Device, and Source folder, that it is available in project pickers right away and joins the sidebar project list after its first conversation, and how to change or remove it later (localized Edit workspace project or Delete workspace project in the project menu, or ask you). Do not report slugs, root addresses, internal flags or command output.
+- Ask the user to accept the result or request changes.
+
+## Related creator skills
+
+- remote-host-creator - add the remote device used by a remote workspace project.
+- sunx-creator - choose this workspace project for a Sunx session.
+- channel-creator - choose this workspace project as the default workspace for an IM channel.

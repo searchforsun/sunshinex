@@ -1,54 +1,68 @@
 ---
 name: provider-creator
 description: >-
-  Add or update a model provider and its models via CLI; use when configuring providers, keys, or limits.
-version: 1.0.0
+  Guide the user through adding or updating a model provider and its models with plain-language choices, validation, secret-safe confirmation and verification.
+version: 1.1.0
 ---
 
 # Provider Creator
 
-Create or update a model provider entry (`settings.json` `providers` array) through `sunshinex providers` — never edit `settings.json` by hand. Default to `--scope=global`; `providers add`, `set`, and `model` subcommands default to project scope, so always pass `--scope=global` explicitly. A project-level `providers` key shadows the global list entirely (even an empty array); warn the user before choosing project scope. Project scope targets a local project root (`--scope=project --root <abs local dir>`, default cwd) and writes `<root>/.sunshinex/settings.json`; global writes the user config `settings.json` (default `~/.sunshinex/settings.json`).
+Add or update a model provider (an endpoint plus API key and the models it serves) so Sunshinex can use those models. Work through the CLI silently; the user only sees plain-language choices and results.
 
-Never echo the API key: do not print it in the confirmation, report, final reply, or quoted command output. Always pass `--redact` with `providers list --json` (`sunshinex providers list --scope=global --json --redact`): it omits inline `apiKey` values from both `providers` and `choices` and keeps `apiKeyPresent`; plain `--json` without `--redact` preserves the legacy key echo and must not be pasted into the conversation. The non-JSON table shows only key `set`/`-`. Prefer the spec-file form for keys (the spec is consumed after reading) or `--api-key=<key>` for the simple form.
+## How to present this to the user
 
-## 1. Collect (discover options, validate user ideas, recommend)
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Models & providers,Providers,Name,Base URL,API key,Models,+ Add model,Model ID,Display name,Context window,Max output tokens,Image input,Video input,More parameters,Default reasoning effort,Reasoning effort,Default reasoning level,Small,Medium,Large,Enable,Disabled,Global,Project,Key configured,No key configured,Test connection` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Use display names for providers and models. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Generate an id or name from the display name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it.
+- Never echo an API key in the confirmation, report, final reply, or quoted command output. Always show only whether a key is configured.
+- Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
 
-- Discover first (read-only, no confirmation needed):
-  - `sunshinex providers list --scope=global --json --redact` — output is `{providers, choices}` with inline `apiKey` values omitted (use `--redact`; plain `--json` echoes keys). `providers` mirrors the file structure (source fields `name`, `baseUrl`, optional `enabled`, `contextWindow`, `reasoningEffort`, `supportsImages`, `apiKeyPresent`, `origin`, and `models[]`); `choices` is the flattened active list (`id` = `<provider>/<model>`, effective `contextWindow`/`reasoningEffort`/`supportsImages` with model value over source default, plus `tier` and `params`). Use it to detect name/model conflicts and inspect defaults.
-  - `sunshinex paths --json` — get `specDir` (where spec files are staged).
+## 1. Collect requirements and options
+
+- Discover first (internal, read-only, no confirmation needed):
+  - `sunshinex providers list --scope=global --json --redact` - existing providers and active model choices. Always pass `--redact`; never request or quote unredacted values. Present providers by display name and models by `displayName || model` together with their provider name; keep bare model keys and composite choice ids internal.
+  - `sunshinex paths --json` - locate where temporary spec files are staged.
   - Remote workspace: run every discovery command with `exec host:'local'`.
-- If the user already gave an idea (provider name, base URL, key, models, limits, modalities, effort, tier, params), map it to fields and validate against the real rules:
-  - `name` must be non-empty and unique unless the user confirms updating the existing provider (`add` upserts: on an existing name it patches provided fields, and a provided `models` list or `--models` replaces the whole model group — append one model with `providers model add`).
-  - `baseUrl` must be non-empty; a new provider requires `baseUrl`. The flag form also requires a non-empty comma-separated `--models` list; the spec form accepts an omitted/empty `models` array (the source then contributes no choices until a model is added).
-  - Model names must be non-empty and unique within a provider. Source-level `contextWindow`, `reasoningEffort`, and `supportsImages` act as defaults for models; model-level values override them. `tier`, `displayName`, `maxOutputTokens`, `supportsVideo`, and `params` are model-level only.
-  - `contextWindow` and `maxOutputTokens` must be positive numbers (`maxOutputTokens` a positive integer; `model test` additionally requires an integer `contextWindow >= 100` and rejects `maxOutputTokens >= contextWindow`).
-  - `tier` is one of `small|medium|large`; `reasoningEffort` is one of `none|minimal|low|medium|high|xhigh|max`.
-  - `params` must be an object and must not use protocol reserved keys `model`, `messages`, `tools`, `tool_choice`, `stream`, `stream_options`; values must be JSON-compatible (finite numbers, max nesting 8).
-  - `enabled` is a boolean (source- and model-level, default on). No CLI flag sets `enabled`: use a spec (`providers add --spec-file` or `providers set --spec-file` for the source; a provider spec `models` array for a model entry) or the GUI settings page.
-  - Model entry fields: `model` (required), `displayName`, `enabled`, `contextWindow`, `maxOutputTokens`, `supportsImages`, `supportsVideo`, `reasoningEffort`, `tier`, `params`.
-  Do not invent context/output limits, modalities, tier, effort, or model IDs. When the user does not know a value, leave it unset and say so. If an idea is invalid, explain why and offer valid alternatives; do not silently substitute another value.
-- If the user gave no idea, present the fields once with recommended defaults and let the user choose, adjust, or say "use defaults": global scope, `enabled` left at default, limits/modalities/tier/effort left unset unless the user knows the model facts, `params` omitted, key provided by the user if the endpoint needs one. Ask for missing required values (provider name, base URL, model names, key). Mark any example model ID as an example, never as a fact.
-- Provider entries have no permission, tool, or behavior fields; do not invent them.
+- If the user already described what they want (provider name, base URL, API key, models, limits, input types, reasoning effort, default reasoning level, extra parameters, enabled), map it to those options and validate:
+  - A provider needs a display Name and a Base URL; an API key is optional when the endpoint needs none.
+  - Each model needs its real model name that the endpoint expects. Never invent model names, context/output limits, input types, default reasoning level, reasoning effort or extra parameters; when the user does not know a value, leave it unset and say so. Leave the model list empty when the user has no model name yet; they can add models later.
+  - Optional per-model details: Display name, Context window, Max output tokens, Image input, Video input, Default reasoning effort, and a default reasoning level (Small, Medium, Large). Extra parameters are only for advanced users who have a specific JSON object to send.
+  - If the user's idea conflicts with the rules (empty base URL, duplicate model within a provider, invalid limit, reserved extra parameter, unknown reasoning level), explain the conflict plainly and offer valid alternatives; never silently substitute.
+- If the user gave no idea, present the provider fields once with recommended defaults and let the user choose, adjust, or accept the recommendations: Global scope, key provided if the endpoint requires one, models listed by the names the user knows, optional limits/input types/effort left unset unless the user knows the facts, enabled. Ask only for the missing essentials (provider display Name, Base URL, and model names if they have them; API key if required).
+- A provider has no permission, tool or agent-behavior fields; do not invent any.
+- Generate the internal provider name from the user's display name if they did not supply one; show the chosen Name in the confirmation. If an existing provider has the same name, ask whether to update it.
 
-## 2. Confirm
+## 2. Confirm before creating
 
-Show a table of resolved fields with source labels (user-specified / validated idea / recommended): provider name, base URL, key masked, scope, and each model row (model, displayName, limits, modalities, effort, tier, params). Include the project-scope shadowing warning when project scope is chosen and note that writes hot-reload the model layer (new choices appear without restarting). Explain that `providers test` is a connectivity probe (`GET <baseUrl>/models`, no completion) while `providers model test` sends a real completion request that may be billed and also sends a vision test when `supportsImages` is set — ask separately before running `model test`. Wait for explicit confirmation before any write.
+Show one short confirmation list using the localized labels: provider Name, Base URL, API key status (Key configured / No key configured, never the value), each model by Display name (show Model ID only when the user supplied it or asks), the optional details the user chose, Enable, and where it applies (Global or Project). If Project scope is selected, explain plainly that project-level settings replace the global provider list inside that project and recommend Global unless the user specifically wants a project override.
+Say that the change takes effect for new conversations without restarting. Explain that the connectivity check talks to the endpoint without generating text, while a model test sends a real request that may be billed; ask separately before running any paid test. Wait for explicit confirmation before writing anything.
 
-## 3. Execute
+## 3. Create or update (internal)
 
+- Default to global scope (`--scope=global`; `providers add`, `set` and `model` default to project scope, so always pass it). Project scope requires a local workspace project root (`--scope=project --root <local dir>`), and a project-level provider list hides the global list there.
 - Simple form:
   `sunshinex providers add <name> --base-url=<url> --models=<m1,m2> --api-key=<key> --scope=global --json`
-  Optional flags: `--context-window=<n>`, `--reasoning-effort=<level>`, `--supports-images` (or `--no-supports-images`). `--models` is an ordered comma list (order is priority; choices order is providers order then models order, and the default choice is `choices[0]`).
-- Full/spec form (preferred for secrets, per-model fields, params, or `enabled`): write `{name, scope, root?, baseUrl, apiKey?, enabled?, contextWindow?, reasoningEffort?, supportsImages?, models: [{model, displayName?, enabled?, contextWindow?, maxOutputTokens?, supportsImages?, supportsVideo?, reasoningEffort?, tier?, params?}]}` to `<specDir>/<file>.json` (get `specDir` from `sunshinex paths --json`; the file must be a direct `.json` child of `specDir`) and run:
+  Optional flags: `--context-window=<n>`, `--reasoning-effort=<level>`, `--supports-images`, `--no-supports-images`. `--api-key` is for the simple form only; prefer the spec file for secrets. `--models` is an ordered comma list where order becomes the default choice order.
+- Preferred spec form for secrets, per-model details, parameters or disabled entries: write `{name, scope, root?, baseUrl, apiKey?, enabled?, contextWindow?, reasoningEffort?, supportsImages?, models: [{model, displayName?, enabled?, contextWindow?, maxOutputTokens?, supportsImages?, supportsVideo?, reasoningEffort?, tier?, params?}]}` to a direct `.json` file under `specDir` (get it from `sunshinex paths --json`) and run:
   `sunshinex providers add <name> --scope=global --spec-file=<abs> --consume-spec --json`
-  Unknown spec keys are rejected (`SPEC_INVALID`); `--spec-file` is mutually exclusive with the resource flags (`--base-url`, `--models`, `--context-window`, `--reasoning-effort`, `--api-key`, `--supports-images`/`--no-supports-images`; only `--scope`, `--root`, `--json`, `--consume-spec` may accompany it); a positional name must match spec `name` when both are present. `--consume-spec` deletes the spec after reading.
-- Add or update one model without replacing the group:
+  Unknown fields are rejected; `--spec-file` cannot be combined with the resource flags. The spec is deleted after it is read. Adding an existing provider patches the fields provided; a provided models list replaces the whole model group, so use model add/remove to change one model.
+- Add one model without replacing the group:
   `sunshinex providers model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<level>] [--tier=small|medium|large] [--params-file=<path>] --scope=global --json`
-  (`model add` has no `--spec-file`; `--params-file` is a JSON object file resolved on the CLI host; duplicate model names are rejected.)
-- Incremental provider patch: `sunshinex providers set <name> --base-url=<url> --api-key=<key> --scope=global --json` (or `--spec-file`); remove a model or provider with `providers model remove <provider> <model> --scope=global --json` / `providers remove <name> --scope=global --json`; reorder with `providers model move <provider> <model> --direction=up|down --scope=global --json`.
-- Remote workspace: write the spec with `write host:'local'` to a daemon-host path under `specDir`, and run every `sunshinex` command with `exec host:'local'`.
-- On `{ok:false}` read `code`/`error` and correct the arguments; never bypass the CLI by editing files directly.
+  (`--params-file` points to a JSON object file on the CLI host; duplicate model names are rejected.)
+- Incremental updates: `sunshinex providers set <name> --base-url=<url> --api-key=<key> --scope=global --json` (or `--spec-file`); remove a model with `providers model remove <provider> <model> --scope=global --json`; remove a provider with `providers remove <name> --scope=global --json`; reorder with `providers model move <provider> <model> --direction=up|down --scope=global --json`.
+- A remote workspace session stages the spec with `write host:'local'` under `specDir` on the daemon host and runs every `sunshinex` command with `exec host:'local'`.
+- On `{ok:false}`, read `code`/`error` internally, correct the input, and retry. Never edit `settings.json` by hand.
 
 ## 4. Verify and hand over
 
-Run `sunshinex providers list --scope=global --json --redact` and confirm the provider and models appear with the expected fields; never echo `apiKey` values. Run `sunshinex providers test <name> --scope=global --json` (model-list probe): result is `{ok:true, count?}` or `{ok:false, status? | error?}`; in `--json` mode a failed probe is diagnostic and exits 0, while a missing provider returns an error envelope and exit 1. Only if the user agreed to a paid test, run `sunshinex providers model test <name> <model> --scope=global --json` (`{ok:true, contextWindow?, image}` or `{ok:false, stage, error, status?}`; diagnostic failure in `--json` mode exits 0, missing provider/model exits 1) and report the result honestly. Report the provider name, scope, base URL, models, probe result, that provider writes hot-reload the model layer, and how to change it (`providers set`, `providers model add|remove|move`, `providers remove <name> --scope=global`, `providers key <name> --scope=global` in an interactive TTY). Ask the user to accept or request changes.
+- Run `sunshinex providers list --scope=global --json --redact` internally and confirm the provider and its models appear with the intended settings. Never echo key values.
+- Run `sunshinex providers test <name> --scope=global --json` (a connectivity check; a failed probe is diagnostic and still exits 0). Report the result in plain language: reachable, or what to check about the Base URL/key/network.
+- Only if the user agreed to a paid model test, run `sunshinex providers model test <name> <model> --scope=global --json` and report honestly whether it responded, without raw fields or error codes.
+- Tell the user: provider display name, model display names, key status (configured or not), where it applies, test result, and that it is ready for new conversations without a restart. If the user asked for the id or model identifier, include it; otherwise do not list internal ids or paths.
+- Explain how to change it later: ask in chat or use the localized Models & providers settings page (edit, test, disable or remove). Ask the user to accept the result or request changes.
+
+## Related creator skills
+
+- agent-creator - give a subagent role a model from this provider.
+- sunx-creator - choose a model from this provider for a Sunx session.
+- channel-creator - set a default model for an IM channel.
+- voice-creator - configure a separate speech-to-text endpoint and key.

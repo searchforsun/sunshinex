@@ -1,47 +1,62 @@
 ---
 name: agent-creator
 description: >-
-  Create or update a Sunshinex subagent via CLI; use when defining or editing an agent role.
-version: 1.0.0
+  Guide the user through creating or updating a subagent (role) in Sunshinex with plain-language choices, validation, confirmation and verification.
+version: 1.1.0
 ---
 
 # Agent Creator
 
-Create or update a Sunshinex subagent definition (`<agents dir>/<id>/agent.md`) through `sunshinex agents` — never edit `settings.json` or `agent.md` by hand. Default to `--scope=global`; `agents add` defaults to project scope, so always pass `--scope=global` explicitly. Project scope requires a local project root (`--scope=project --root <abs local dir>`); a remote `ssh://` root cannot be used as `--root` (use global scope in remote sessions).
+Create or update a Sunshinex subagent (a reusable role with its own instructions, optional model, memory and executor). Work through the CLI silently; the user only sees plain-language choices and results.
 
-## 1. Collect (discover options, validate user ideas, recommend)
+## How to present this to the user
 
-- Discover first (read-only, no confirmation needed):
-  - `sunshinex agents list --json` — existing definitions, id conflicts, shadowing. Output is a bare JSON array of entries (`id`, `scope`, `shadowed`, `dir`, `meta`, `bodyPreview`). With `--scope=global` only global entries are listed; otherwise the view merges global and project entries (`--root <dir>` selects the project root, default cwd). Built-in roles `planner`, `developer`, `tester`, `reviewer` are not listed; adding an agent with one of those ids overrides that built-in role.
-  - `sunshinex providers list --json` — available models in `choices`; a role-level model must be one of `choices[].id` (qualified `<provider>/<model>`).
-  - `sunshinex external-agents list --json` — external agent ids in `entries` for `--executor=external:<id>`.
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Agents,Name,Description,Instructions,Model,Reasoning effort,Own memory,Isolation,Executor,Enable,Global,Project,Default,Default (built-in agent),Follow main conversation,Preset agents` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Use display names for everything the user sees or picks. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Generate an id from the display name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it.
+- Describe the result in user terms: what the agent will do and which choices can be changed. Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- Call a custom agent by its display name and the built-in roles by their names (Planner, Developer, Tester, Reviewer). An agent has no permission mode of its own; if asked, say permissions are chosen for each conversation.
+
+## 1. Collect requirements and options
+
+- Discover first (internal, read-only, no confirmation needed):
+  - `sunshinex agents list --json` - existing custom agents and whether one hides another. Built-in roles Planner, Developer, Tester and Reviewer are not listed. When editing, find the existing agent by display name and read its saved definition internally so the complete role is preserved (adding replaces the whole definition).
+  - `providers list` via `sunshinex providers list --scope=global --json --redact` - available models in `choices`; show each model by its display name (`displayName || model`) together with its provider name. Keep bare model keys and composite choice ids internal.
+  - `sunshinex external-agents list --json` - external agents that can receive this role's work.
   - Remote workspace: run every discovery command with `exec host:'local'`.
-- If the user already gave an idea (role, instructions, model, thinking effort, memory, isolation, executor, enable state), map it to fields and validate against the discovered options and rules:
-  - `id` must match `^[A-Za-z0-9][A-Za-z0-9_-]*$` and must not collide with an existing entry unless the user confirms overwriting (add replaces the whole definition).
-  - `name` is required and single-line; `description` is single-line; multiline role instructions go in `body` (the body is only the markdown after frontmatter; do not include frontmatter in a `--body-file`).
-  - `--model` must be in `providers list --json` `choices[].id`; otherwise list the available choices or suggest `provider-creator`.
-  - `--effort` must be one of `none|minimal|low|medium|high|xhigh|max`.
-  - `--executor=external:<id>` must reference an external agent id from `external-agents list --json` (prefer an enabled entry); omit it to use the built-in executor.
-  - `--memory` / `--no-memory` set memory on or off (default off); `--isolation=worktree` is the only isolation value; `--enabled` / `--disabled` set the enabled state.
-  If an idea is invalid, explain why and offer valid alternatives; do not silently substitute another value.
-- If the user gave no idea, present the options once with recommended defaults and let the user choose, adjust, or say "use defaults": global scope, model and effort unset (inherit the main conversation), memory off, no isolation, built-in executor, enabled. Ask only for missing required values (`id`, `name`, role instructions).
-- The agent schema has no permission-mode field; tell the user that permissions belong to the session, not to the agent, instead of inventing fields.
+- If the user already described what they want (name, purpose, instructions, model, reasoning effort, memory, isolation, executor, enabled), map it to those choices and validate against the discovered options:
+  - A role needs a display name (Name) and instructions (Instructions). Description is optional and one line.
+  - Model: either follow the main conversation (Default) or pick a discovered model by display name and provider. A named model that is not available cannot be used; show the available model names or suggest provider-creator.
+  - Reasoning effort: one of the available levels (None, Minimal, Low, Medium, High, XHigh, Max), shown with their localized labels; omit it to follow the default.
+  - Executor: default built-in execution, or an existing external agent shown by display name.
+  - Own memory, Isolation (isolated workspace), and Enable are simple on/off choices.
+  - If the user's idea conflicts with these rules, explain the conflict and offer valid alternatives; never silently substitute a value.
+- If the user gave no idea, present the choices once with recommended defaults and let them choose, adjust, or accept the recommendations: applies to Global (all projects), follows the main conversation for Model and Reasoning effort, Own memory off, no Isolation, default built-in Executor, enabled. Ask only for the missing essentials (Name and Instructions).
+- Generate the internal id from the user's display name in lowercase words separated by hyphens. If an existing agent has the same name, ask whether to update it; if the user supplied an id themselves, keep it and validate it.
 
-## 2. Confirm
+## 2. Confirm before creating
 
-Show a table of resolved fields with source labels (user-specified / validated idea / recommended / inherited), the target scope and file (`~/.sunshinex/agents/<id>/agent.md` for global, `<root>/.sunshinex/agents/<id>/agent.md` for project), and that a NEW session is required before the agent loads. Wait for explicit confirmation before any write.
+Show one short confirmation list (not a technical dump) using the localized labels: Name, Description, a brief summary of Instructions, Model, Reasoning effort, Own memory, Isolation, Executor, Enable, and where it applies (Global or Project). Do not include ids, file paths, source labels or raw values unless the user gave/asked for an id. Say that the agent becomes available in a new conversation. Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.
 
-## 3. Execute
+## 3. Create or update (internal)
 
+- Default to global scope (`--scope=global`; the command defaults to project scope, so always pass it). Project scope requires a local workspace project root (`--scope=project --root <local dir>`); a remote workspace session uses global scope.
 - Simple form:
-  `sunshinex agents add <id> --name=<n> [--description=<d>] [--model=<choices-id>] [--effort=<level>] [--memory | --no-memory] [--isolation=worktree] [--executor=external:<id>] [--enabled | --disabled] --body-file=<path> --scope=global --json`
-- Or write a spec JSON file to `<specDir>/<file>.json` (get `specDir` from `sunshinex paths --json`; the file must be a direct `.json` child of `specDir`) with keys `{id, name, description?, memory?, isolation?, executor?, model?, effort?, body?, enabled?, scope?, root?}` and run:
+  `sunshinex agents add <id> --name=<n> [--description=<d>] [--model=<choice>] [--effort=<level>] [--memory | --no-memory] [--isolation=worktree] [--executor=external:<external-id>] [--enabled | --disabled] --body-file=<path> --scope=global --json`
+- Preferred spec form: write `{id, name, description?, memory?, isolation?, executor?, model?, effort?, body?, enabled?, scope?, root?}` to a direct `.json` file under `specDir` (get it from `sunshinex paths --json`) using `body` for the instructions, then run:
   `sunshinex agents add <id> --scope=global --spec-file=<abs> --consume-spec --json`
-  `--spec-file` is mutually exclusive with the resource flags (only `--scope`, `--root`, `--json`, `--consume-spec` may accompany it).
-- `add` is a whole-definition overwrite, not a patch. To update an existing agent, read `<entry.dir>/agent.md` first (`agents list --json` only shows a 200-character `bodyPreview`) and pass the complete definition again.
-- `--body-file` is resolved on the machine running the CLI. In a remote workspace session, put the instructions in the spec `body` field instead, write the spec with `write host:'local'` to a daemon-host path under `specDir`, and run every `sunshinex` command with `exec host:'local'`.
-- On `{ok:false}` read `code`/`error` and correct the arguments; never bypass the CLI by editing files directly.
+  `--spec-file` cannot be combined with the resource flags.
+- Adding replaces the whole definition, so include all desired instructions and settings, not only the changed parts.
+- A remote workspace session stages the spec with `write host:'local'` under `specDir` on the daemon host and runs every `sunshinex` command with `exec host:'local'`.
+- On `{ok:false}`, read `code`/`error` internally, correct the input, and retry. Never edit `settings.json` or agent files by hand.
 
 ## 4. Verify and hand over
 
-Run `sunshinex agents list --scope=<scope> --json` (add `--root <root>` for project scope) and confirm the entry appears with the expected `scope`, `meta` fields, and `enabled` state. Report the id, scope, file path (`dir`), field summary, that a NEW session is required, and how to change it (`sunshinex agents enable|disable|remove <id> --scope=<scope> [--root <root>] --json`). Ask the user to accept or request changes.
+- Run `sunshinex agents list --scope=<scope> --json` (add `--root` for project scope) and confirm the entry is present with the intended settings and Enabled state.
+- Tell the user in plain language: the agent's display name, what it is for, its main settings, where it applies, and that a new conversation will use it. If the user asked for the id, include it; otherwise keep it private. Do not report file paths, raw fields or command output.
+- Explain how to change it later: ask in chat or use the localized Agents settings page (to edit, pause, or remove it). Ask the user to accept the result or request changes.
+
+## Related creator skills
+
+- team-creator - combine this agent with others as a team member or team leader.
+- external-agent-creator - add the external coding agent used by an Executor.
+- provider-creator - add the provider or model needed for a role-level Model.

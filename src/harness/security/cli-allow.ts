@@ -10,7 +10,7 @@ import { isWithin } from '../../paths';
 /** 白名单子命令（配置类 + 应用类）；serve/run/pipeline/selfcheck/kb-index 与裸 sunshinex(TUI) 不在内 */
 const SAFE_SUBCOMMANDS = new Set([
   'agents', 'teams', 'mcp', 'plugins', 'providers', 'voice-models', 'external-agents',
-  'prompts', 'rules', 'skills', 'settings', 'sunx', 'projects', 'remote-hosts', 'channels', 'expose', 'paths',
+  'prompts', 'rules', 'skills', 'settings', 'sunx', 'projects', 'remote-hosts', 'channels', 'expose', 'paths', 'i18n',
 ]);
 
 /** shell 控制/展开符：任何位置（含引号内）出现即拒——避免跨 shell 解析差异 */

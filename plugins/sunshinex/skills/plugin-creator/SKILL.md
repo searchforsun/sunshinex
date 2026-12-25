@@ -1,51 +1,66 @@
 ---
 name: plugin-creator
 description: >-
-  Create, validate, install, and enable a Sunshinex plugin via CLI; use when building or fixing a plugin.
-version: 1.0.0
+  Guide the user through building, validating, installing and enabling a Sunshinex plugin (MCP tools plus optional skills) with plain-language choices, risk explanation and verification.
+version: 1.1.0
 ---
 
 # Plugin Creator
 
-Build a Sunshinex plugin as a directory package (a `plugin.json` manifest, a stdio MCP server, optional skills), validate it, install it into `~/.sunshinex/plugins/<id>/`, and enable it for new sessions. Do not edit `settings.json` by hand or write into `~/.sunshinex/plugins/**` with `write` or `edit`; the install and enable CLI commands own that state.
+Create or update a Sunshinex plugin: an installable package with a manifest, an MCP server that adds tools, optional bundled skills, and optional settings. Work through the CLI silently; the user only sees plain-language choices, a risk explanation and the result.
 
-Plugins run arbitrary code: explain the manifest, tools, safety classes (`act` / `confirm` / `observe`), and risks during confirmation.
+## How to present this to the user
 
-## 1. Collect requirements (discover options, validate user ideas, recommend)
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Plugins,Name,Version,Description,Config,Tools,Tool toggles,Enable,Disabled,Configure,Test` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Use display names for the plugin, its tools, bundled skills and settings. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, manifest field names and error codes stay private. Generate the internal plugin id from the display name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it. Never show internal tool ids; call tools by their readable names.
+- Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- Explain safety in plain language instead of internal class names:
+  - Tools that change things ask for confirmation in Accept edits, are blocked in Read-only, and run without prompting in Full access.
+  - Tools that read sensitive data follow the normal approval flow: ask in Accept edits (with an always-allow choice), blocked in Read-only, auto-approved in Full access.
+  - Read-only observation tools are allowed in every permission mode.
+  - Undeclared tools fall back to the normal MCP approval flow.
+  Plugins run arbitrary code: explain what the plugin does, which tools it adds, and that enabling it trusts its code.
 
-- Discover first (read-only, no confirmation needed):
-  - `sunshinex plugins list --json` — existing plugins and id conflicts.
-  - `sunshinex skills list --json` — existing skills.
-  - `sunshinex paths --json` — get `specDir` (where plugin drafts are staged) and `pluginsDir` (`~/.sunshinex/plugins`).
-  - `sunshinex teams list --json` / `sunshinex mcp list --json` — only if the user asks to reuse or mirror existing teams or MCP servers.
-- If the user already gave an idea (plugin id, tools, bundled skills, config fields, safety expectations), map it to manifest fields and validate it against the real options and rules:
-  - `id` must match `^[a-z0-9]+(-[a-z0-9]+)*$`, must not be a reserved built-in id (`sunshinex`, `browser-use`, `computer-use`), and becomes the installed directory name (`~/.sunshinex/plugins/<id>/`).
-  - Required manifest fields: `manifestVersion: 1`, `id`, `name`, `version`, `description`; `plugin.json` is strict JSON (no comments or trailing commas).
-  - `mcpServers` keys are server names and prefix tool ids (`mcp__<server>__<tool>`). Each server requires `command`; `transport` supports only `stdio` in manifest v1; `cwd: "."` resolves to the plugin root.
-  - `safety` declares tool short names in three classes; deny rules still apply first:
-    - `act` (side-effecting actions): asks for confirmation in acceptEdits, is rejected in read-only, and is auto-authorized without prompting in full-access.
-    - `confirm` (sensitive reads): follows generic MCP approval — asks in acceptEdits (with session "always allow"), is rejected in read-only, and is auto-approved in full-access.
-    - `observe` (pure read-only observations): allowed in every permission mode.
-  - Undeclared tools fall back to generic MCP approval, and a malformed `safety` shape skips the whole server contribution.
-  - `skills` is an array of skill directories relative to the plugin root; `configSchema` maps config keys to `{type, description?, options?, multi?}`; `defaultEnabled` is the initial enabled state when settings has no override.
-  - `--as <id>` on `plugins install`, when given, must equal the manifest `id`.
-  If an idea is invalid, explain why and offer valid alternatives; do not silently substitute another value.
-- If the user gave no idea, present recommended defaults and let the user choose, adjust, or say "use recommendations": a unique kebab-case id, `version: 0.1.0`, `manifestVersion: 1`, `defaultEnabled: false` (enabling still needs confirmation), one stdio server with `cwd: "."`, conservative safety declarations (put side-effecting tools in `act`), optional `configSchema`, and an optional `skills/` directory. Ask only for missing required values (id, name, version, description, server command and tool names). Plugins have no model, effort, or permission parameters; do not invent such fields.
-- If the session workspace root is `ssh://`, confirm the target machine with the user. In a remote session, drafts and plugin state live on the daemon host: write drafts with `write host:'local'` to absolute daemon-host paths (under `specDir`), and run every `sunshinex` command with `exec host:'local'`.
+## 1. Collect requirements and options
+
+- Discover first (internal, read-only, no confirmation needed):
+  - `sunshinex plugins list --json` - existing plugins, display names and name conflicts. Present existing plugins by display name.
+  - `sunshinex skills list --json` - existing skill names for context or reuse.
+  - `sunshinex paths --json` - locate where drafts are staged and where installed plugins live.
+  - `sunshinex teams list --json` or `sunshinex mcp list --json` only if the user asks to reuse existing teams or MCP server settings; show them by name.
+  - Remote workspace: run every discovery command with `exec host:'local'`.
+- If the user already described the plugin (what it should do, tools, bundled skills, settings, enabled state), map it to those options and validate:
+  - A plugin needs a display Name, a Version (recommend 0.1.0), a one-line Description, and at least one tool-producing MCP server with a command. The internal id is derived from the Name; avoid reserved built-in ids and existing plugin ids unless the user confirms replacing. The id is asked for only when the user brought it up.
+  - Each server has a readable server name and a command; in this version it runs as a local stdio process (working directory defaults to the plugin's own folder). Tools are declared in the server and referenced by their short names for safety rules and toggles.
+  - Safety expectations: put side-effecting tools in the "asks for confirmation" group, sensitive reads in the normal-approval group, and pure reads in the always-allowed group. Explain the effect in plain language and never silently classify a side-effecting tool as read-only.
+  - Settings fields (optional): each has a key, a label/description, type, optional choices, and whether multiple values are allowed.
+  - Bundled skills (optional): skill folders inside the plugin, each shown by its skill name and description. Enable state defaults to off; enabling still needs the user's confirmation.
+  - A plugin has no model, reasoning-effort or conversation-permission settings; do not invent any.
+  - If an idea is invalid (missing name, reserved/duplicate id, missing server command, malformed safety rules, bad settings shape), explain the problem plainly and offer valid alternatives; never silently substitute.
+- If the user gave no idea, present the recommended defaults and let them choose, adjust, or accept the recommendations: Version 0.1.0, one local MCP server, conservative safety (side-effecting tools ask first), enabled off until the user confirms, optional settings and bundled skills. Ask only for the missing essentials: what the plugin should do, the server command, and the tool names.
+- If the workspace is remote, confirm with the user that the plugin is created and installed on the computer running the app; write drafts with `write host:'local'` to the staging area on that computer and run every `sunshinex` command with `exec host:'local'`.
 
 ## 2. Confirm before writing
 
-Show a summary table: id, name, version, server command/args/env, tools, safety classes, config schema, skills, existing conflicts, and the risk that an enabled plugin executes code (`act` tools ask for confirmation in acceptEdits, are rejected in read-only, and run without prompting in full-access). Mark each value as user-specified, validated idea, or recommended. Wait for explicit user confirmation before any write; do not create the draft or run install/enable commands before that confirmation.
+Show one short confirmation list using the localized labels: plugin Name, Version, Description, what Tools it adds and how each behaves (asks first, reads with approval, or read-only), Config fields, bundled skills by name, Enable state, and any existing plugin it would replace. Mark nothing as user-specified/validated/recommended; just present the concrete values in plain language. Explain the code-execution risk and how the tools are gated by the current permission mode. Wait for explicit user confirmation before creating the draft or running any install/enable command.
 
-## 3. Execute
+## 3. Build and install (internal)
 
-1. Create the draft at `<specDir>/plugin-draft-<id>/` using `write` (local session: absolute path from `sunshinex paths --json`; remote session: `write host:'local'` with an absolute daemon-host path): `plugin.json`, the stdio MCP server file (runnable standalone with Node's standard library or dependencies bundled into the plugin), optional `skills/<sid>/SKILL.md` (declare `"skills": ["skills"]` in `plugin.json` when bundling skills), optional `README.md` with usage and safety rationale. The draft directory is only a staging area: the plugin loader ignores it, and only `plugins validate` and `plugins install` read it explicitly. `plugins validate` reports an expected directory-name mismatch warning for `plugin-draft-<id>`; that warning disappears after install under `<id>`.
-2. `sunshinex plugins validate <specDir>/plugin-draft-<id> --json` — check `ok: true` and empty `errors`; fix all errors before continuing. (Remote session: prefix with `exec host:'local'`.)
-3. `sunshinex plugins install <specDir>/plugin-draft-<id> --as <id> --json` — validates the manifest and copies the package to `~/.sunshinex/plugins/<id>/`. Use `--force` only after explicit user confirmation when replacing an existing plugin. (Remote session: `exec host:'local'`.)
-4. `sunshinex plugins enable <id> --scope=global --json` — enables the plugin by writing the settings record. (Remote session: `exec host:'local'`.)
-
-Use `--scope=project --root <session root>` only when the user explicitly asks for project scope in a local project session.
+1. Create the draft folder under `specDir` from `sunshinex paths --json` (name it `plugin-draft-<id>`) using `write` (remote session: `write host:'local'` with the daemon-host path): `plugin.json`, the standalone MCP server file, optional `skills/<skill-id>/SKILL.md` (declare `"skills": ["skills"]` in the manifest when bundling skills), and optional `README.md` with usage and safety rationale. The draft folder is only a staging area; the loader ignores it until install.
+   - Manifest rules: strict JSON (no comments or trailing commas) with `manifestVersion: 1`, `id`, `name`, `version`, `description`; `mcpServers` keys are server names and each requires `command` (transport is stdio in manifest v1; `cwd: "."` is the plugin root); `safety` declares short tool names in `act` (side-effecting), `confirm` (sensitive reads) and `observe` (read-only); `skills` lists skill folders relative to the plugin root; `configSchema` maps keys to `{type, description?, options?, multi?}`; `defaultEnabled` sets the initial state when no user override exists. Undeclared tools fall back to normal MCP approval; a malformed safety shape skips that server's contribution.
+   - The internal id must match `^[a-z0-9]+(-[a-z0-9]+)*$`, must not be a reserved built-in id, and becomes the installed folder name. `--as <id>` must match the manifest id.
+2. Run `sunshinex plugins validate <draft-dir> --json` and check that it reports success with no errors; fix all errors before continuing. (A temporary directory-name mismatch warning for the draft folder disappears once installed.)
+3. Run `sunshinex plugins install <draft-dir> --as <id> --json` to validate and copy the package into the app's plugin folder. Use `--force` only after the user explicitly confirmed replacing an existing plugin.
+4. Run `sunshinex plugins enable <id> --scope=global --json` to enable it. Use project scope only when the user explicitly asked for project scope in a local project session.
+5. Remote session: prefix every `sunshinex` command with `exec host:'local'`. On failures, read the cause internally, fix it, and retry; never paste raw errors or bypass the CLI by editing settings or plugin folders by hand.
 
 ## 4. Verify and hand over
 
-Run `sunshinex plugins list --json` and confirm the plugin appears with the expected version and `enabled: true`, and that `warnings` is empty. If the plugin bundles skills, run `sunshinex skills list --json` and confirm the `<id>:<skill-id>` entries. Report the installed path (`targetDir` from `plugins install --json`; `plugins list --json` entries carry it as `dir`), tool ids (`mcp__<server>__<tool>`), skill ids, and that a NEW session is required before the tools and skills load. Tell the user how to disable or uninstall (`sunshinex plugins disable <id> --scope=global --json`, or `sunshinex skills remove <id>` to delete the installed plugin directory), and ask the user to accept or request changes.
+- Run `sunshinex plugins list --json` internally and confirm the plugin appears with the expected Version and Enable state. If it bundles skills, run `sunshinex skills list --json` and confirm the skill names are present.
+- Tell the user in plain language: plugin display name, Version, what it does, Tools by readable name with their permission behavior, bundled skill names, Config fields, and that it is enabled. Say that a new conversation is required before the new tools and skills load. If the user asked for the id, include it; otherwise do not show ids, install paths or internal tool ids.
+- Explain how to change it later: ask in chat or use the localized Plugins settings page (Configure, enable/disable, or remove/uninstall). Ask the user to accept the result or request changes.
+
+## Related creator skills
+
+- mcp-creator - configure a standalone MCP server without packaging a plugin.
+- skill-creator - author a skill you want to bundle inside the plugin's skills folder.

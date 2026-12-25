@@ -1,44 +1,62 @@
 ---
 name: team-creator
 description: >-
-  Create or update a Sunshinex agent team via CLI; use when defining or editing a team.
-version: 1.0.0
+  Guide the user through creating or updating an agent team with plain-language member and leader choices, validation, confirmation and verification.
+version: 1.1.0
 ---
 
 # Team Creator
 
-Create or update a Sunshinex agent team charter (`<teams dir>/<id>/team.md`) through `sunshinex teams` — never edit team files by hand. Default to `--scope=global` (the teams CLI defaults to global; project scope requires a local `--root`; remote `ssh://` roots are unsupported).
+Create or update a Sunshinex agent team: a named group of agents with a team leader and a charter (goals, workflow and handoff rules). Agents keep their own model and permissions, so a team has no model, reasoning-effort or permission settings of its own.
 
-## 1. Collect (discover options, validate user ideas, recommend)
+## How to present this to the user
 
-- Discover first (read-only, no confirmation needed):
-  - `sunshinex agents list --json` — available agent ids (bare JSON array; `--scope=global` filters to global entries, otherwise the view merges global and project). Built-in roles `planner`, `developer`, `tester`, `reviewer` are also valid members but are not listed.
-  - `sunshinex teams list --json` — existing teams and id conflicts. Output is `{ok, entries, warnings}`; each entry includes `id`, `name`, `description`, `version`, `members`, `lead?`, `enabled`, `source`, `sourceDir`, `shadowedBy?`, `missing`, and `body`. `missing` lists member ids that do not resolve to an enabled, non-shadowed agent or a built-in role. `--scope=global` filters to global teams; otherwise the view merges global and project (`--root <dir>` selects the project root).
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Agent Teams,Name,Description,Version,Members,Team leader,Charter,Enable,Global,Project,None,Agents,Preset agents` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Use display names for agents, teams, members and the leader. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Generate an id from the team name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it.
+- Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- Call built-in roles by their names (Planner, Developer, Tester, Reviewer) and custom agents by their display names; never expose their internal ids.
+
+## 1. Collect requirements and options
+
+- Discover first (internal, read-only, no confirmation needed):
+  - `sunshinex agents list --json` - available custom agents (show their display names). Built-in roles Planner, Developer, Tester and Reviewer are also valid members even though they are not listed. If the user refers to an agent that does not exist yet, say which name is missing and offer to create it with agent-creator.
+  - `sunshinex teams list --json` - existing teams and name conflicts. Resolve existing members internally; the `missing` check in the CLI result is the authority for unresolved members, but never show its raw array.
   - Remote workspace: run every discovery command with `exec host:'local'`.
-- If the user already gave an idea (purpose, members, lead, charter), map it to `id` (strict lowercase kebab-case, `^[a-z0-9]+(-[a-z0-9]+)*$`), `name` (required, single-line), `description` (optional, single-line), `version` (optional single-line, default `0.1.0`), `members[]` (required, non-empty, unique ids matching `^[A-Za-z0-9][A-Za-z0-9_-]*$`), `lead` (must be one of `members`), `body` (charter markdown), and `enabled`. Validate:
-  - every member resolves to an existing enabled agent or a built-in role; list any missing members and offer to create them with `agent-creator`;
-  - `lead` is a member; id is unused unless the user confirms overwriting (add replaces the whole team file);
-  - members must be unique; `description`, `name`, and `version` must be single-line.
-  If an idea is invalid, explain why and offer valid alternatives; do not silently substitute another value.
-- If the user gave no idea, recommend: global scope, version `0.1.0`, members chosen from available agents, the first member as lead (or let the user pick), a concise charter, and enabled. Let the user choose or say "use defaults". Ask only for missing required values (`id`, `name`, members, charter text).
-- A team has no model, effort, or permission fields: runtime controls belong to each member agent and to the creating session. Say so instead of inventing fields.
-- The catalog accepts lexically valid member ids that do not exist; `missing` in `teams list --json` is the authoritative resolution check.
+- If the user already described the team (purpose, members, leader, charter, enabled, where it applies), map it to the team's options and validate:
+  - A team needs a display name (Name), at least two or more chosen Members (unique, existing agents or built-in roles), a Team leader chosen from those members, and optional Description and Charter. Every member must exist; offer agent-creator for a missing member instead of silently dropping it.
+  - Team leader must be one of the Members.
+  - Version is optional and stays at its default unless the user cares about it.
+  - Enable and scope (Global for all projects, or Project) are simple choices.
+  - A team has no Model, Reasoning effort or permission setting; if asked, say those belong to each member agent and to the conversation.
+  - If an idea is invalid, explain the conflict and offer valid alternatives; never silently substitute a member, leader or name.
+- If the user gave no idea, present the available agents by name with recommended defaults and let the user choose, adjust, or accept the recommendations: Global scope, enabled, version at default, the first chosen member as Team leader (or let the user pick), and a concise Charter that states the goal, workflow and handoff rules. Ask only for the missing essentials (team Name, Members, Charter text).
+- Generate the internal team id from the display name in lowercase hyphen-separated words. If the name matches an existing team, ask whether to update it; keep a user-supplied id when the user gave one.
 
-## 2. Confirm
+## 2. Confirm before creating
 
-Show a table of id, name, members, lead, version, scope, enable state, and charter summary with source labels (user-specified / validated idea / recommended / inherited), the target file (`~/.sunshinex/teams/<id>/team.md` for global, `<root>/.sunshinex/teams/<id>/team.md` for project), and that a NEW session is required. Wait for explicit confirmation before any write.
+Show one short confirmation list using the localized labels: Name, Description, Members (display names), Team leader (display name), a brief summary of the Charter, Enable, and where it applies (Global or Project). Show Version only if the user specified or asked for it. Do not include ids, paths, source labels or raw output. Say that the team becomes available in a new conversation. Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.
 
-## 3. Execute
+## 3. Create or update (internal)
 
+- Default to global scope (`--scope=global`; the command defaults to global, but pass it explicitly). Project scope requires a local workspace project root (`--scope=project --root <local dir>`); remote `ssh://` roots are not supported, so use global scope in remote sessions.
 - Simple form:
-  `sunshinex teams add <id> --name=<n> --members=<a,b> [--lead=<member>] [--description=<d>] [--version=<v>] [--body-file=<path>] [--enabled] --scope=global --json`
-- Spec form: write `{id, name, description?, version?, members: ["a", "b"], lead?, body?, enabled?, scope?, root?}` to `<specDir>/<file>.json` (get `specDir` from `sunshinex paths --json`; the file must be a direct `.json` child of `specDir`) and run:
+  `sunshinex teams add <id> --name=<n> --members=<id-a,id-b> [--lead=<member-id>] [--description=<d>] [--version=<v>] [--body-file=<path>] [--enabled] --scope=global --json`
+- Preferred spec form: write `{id, name, description?, version?, members: ["<member-id>", "..."], lead?, body?, enabled?, scope?, root?}` to a direct `.json` file under `specDir` (get it from `sunshinex paths --json`) using `body` for the Charter text, then run:
   `sunshinex teams add <id> --scope=global --spec-file=<abs> --consume-spec --json`
-  `--spec-file` is mutually exclusive with the resource flags (only `--scope`, `--root`, `--json`, `--consume-spec` may accompany it).
-- The CLI has no `--disabled` flag: set `"enabled": false` in the spec to create a disabled team, or run `sunshinex teams disable <id> --scope=<scope> [--root <root>] --json` after creation.
-- `--body-file` must contain the charter markdown only (no frontmatter) and is resolved on the machine running the CLI. In a remote workspace session, put the charter in the spec `body` field instead, write the spec with `write host:'local'` to a daemon-host path under `specDir`, and run every `sunshinex` command with `exec host:'local'`.
-- On `{ok:false}` read `code`/`error` and correct the arguments; never bypass the CLI by editing files directly.
+  `--spec-file` cannot be combined with the resource flags. There is no `--disabled` flag: put `"enabled": false` in the spec, or disable the team after creation.
+- Map chosen member display names and built-in role names to the ids the CLI expects internally; never ask the user for those ids.
+- Adding replaces the whole team definition, so preserve existing members and charter when editing.
+- A remote workspace session stages the spec with `write host:'local'` under `specDir` on the daemon host and runs every `sunshinex` command with `exec host:'local'`.
+- On `{ok:false}`, read `code`/`error` internally, correct the input, and retry. Never edit team files by hand.
 
 ## 4. Verify and hand over
 
-Run `sunshinex teams list --scope=<scope> --json` (add `--root <root>` for project scope) and confirm the entry exists and its `missing` array is empty. A non-empty `missing` means unresolved members: fix the ids or create the agents first. Report the id, scope, members, lead, file path (`sourceDir`), the `missing` check result, that a NEW session is required, and how to change it (`sunshinex teams enable|disable|remove <id> --scope=<scope> [--root <root>] --json`). Ask the user to accept or request changes.
+- Run `sunshinex teams list --scope=<scope> --json` (add `--root` for project scope) and check that the team is present and its `missing` check reports no unresolved members. If something is unresolved, fix it before telling the user it is ready.
+- Tell the user in plain language: team name, purpose, members and team leader by display name, a short charter summary, where it applies, and that a new conversation can use it. If the user asked for the id, include it; otherwise keep it private. Do not report ids, paths, raw fields or command output.
+- Explain how to change it later: ask in chat or use the localized Agent Teams settings page (to edit, pause, or remove it). Ask the user to accept the result or request changes.
+
+## Related creator skills
+
+- agent-creator - create or update the agents that join this team.
+- external-agent-creator - configure an external agent that a member may route work to.
+- provider-creator - add a model or provider needed by a member agent.

@@ -1,45 +1,66 @@
 ---
 name: mcp-creator
 description: >-
-  Add or update an MCP server via CLI, approve project entries, and probe; use when configuring MCP.
-version: 1.0.0
+  Guide the user through adding or updating an MCP server with plain-language choices, trust confirmation, project approval and a connection probe.
+version: 1.1.0
 ---
 
 # MCP Creator
 
-Create or update an MCP server through `sunshinex mcp` — never edit `mcp.json` by hand for global entries. Default to `--scope=global`, but remember that `mcp add` defaults to project scope, so always pass `--scope=global` explicitly. Project scope writes `<root>/.sunshinex/mcp.json`, requires a local `--root` (remote `ssh://` roots are unsupported), and requires approval before its servers load.
+Add or update an MCP server (a local command or web service that gives Sunshinex extra tools). Work through the CLI silently; the user only sees plain-language choices, a trust explanation and the result.
 
-## 1. Collect (discover options, validate user ideas, recommend)
+## How to present this to the user
 
-- Discover first (read-only, no confirmation needed):
-  - `sunshinex mcp list --json --redact` — bare JSON array of entries `{name, scope, shadowed, server, approval}` (always pass `--redact`: env/header values are masked as `***`; plain `--json` preserves raw values and may expose credentials). `--scope=global` filters to global entries; otherwise the view merges global and project entries (`--root <dir>` selects the project root, default cwd). `approval` is `none` for global entries and `pending` | `approved` | `denied` for project entries.
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=MCP servers,Add MCP server,Name,Transport,Command,Args,Env (key / value),Header keys,Tool toggles,Approval,Approve,Deny,Pending approval,Enable,Disabled,Global,Project,Test,Connected` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Use display names for servers, tools and settings. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Show a server's existing name when the user picks or edits one.
+- Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
+- Never echo secrets (API keys, tokens, header values, environment values). Show only that a credential is configured, or list environment/header names without values.
+
+## 1. Collect requirements and options
+
+- Discover first (internal, read-only, no confirmation needed):
+  - `sunshinex mcp list --json --redact` - existing servers and approval state. Always pass `--redact`; never request or paste unredacted values. Present existing servers by name and connection status.
   - Remote workspace: run every discovery command with `exec host:'local'`.
-- If the user already gave an idea, map it to `name` (required, non-empty, not `__proto__`), `transport` (`stdio` for command entries; `http` or `sse` for URL entries, with a URL entry defaulting to `http`), stdio `command` plus optional `args[]`, `env{}`, `disabledTools[]`, or http/sse `url` plus optional `headers{}`, `disabledTools[]`, and `enabled` (default true). Validate:
-  - the name is unique unless the user confirms overwriting (`add` replaces the whole server entry);
-  - stdio requires a non-empty `command`; http/sse requires a non-empty `url`; `transport=stdio` with only `url` or `transport=http|sse` without `url` is rejected;
-  - `--arg` and `--env` are valid only with `--command`; `--transport` and `--header` are valid only with `--url`; `--disabled-tool` works with either form;
-  - `--env` pairs must be `K=V` and `--header` pairs must be `K:V` (quote values containing spaces or shell metacharacters);
-  - project scope needs approval after add and is not loaded until approved — explain this before writing.
-  If an idea is invalid, explain why and offer valid alternatives; do not silently substitute another value.
-- If the user gave no idea, recommend: global scope, `transport=stdio` with a concrete command and args (for example `npx -y <package>`) or `transport=http` with a concrete URL, `enabled=true`, and no headers/env unless the user provides them. Let the user choose or say "use defaults". MCP servers have no model, effort, or permission fields; do not invent them.
+- If the user already described the server (name, local command or web address, arguments, environment variables, headers, tools to switch off, enabled), map it to the server's options and validate:
+  - A server needs a Name and either a local Command (with optional Args) or a URL (with optional request headers). Local command needs a non-empty command; web address needs a valid URL.
+  - Environment variables and request headers are key/value lists; never show their secret values back to the user. Tools can be switched off individually by tool name.
+  - Enable is on by default; a server has no model, reasoning-effort or permission setting of its own. Do not invent such fields.
+  - If the user names an existing server, ask whether to replace it (adding replaces the whole server entry).
+  - If an idea is invalid (for example only a URL with a local command mode, or only a command with a web address mode), explain the conflict plainly and offer valid alternatives; never silently substitute.
+- If the user gave no idea, present the two ways to connect once with examples and let them choose, adjust, or accept recommendations: a local command (for example a package runner such as `npx -y <package>`) or a web address; enabled on; no environment variables, headers or disabled tools unless the user provides them. Ask only for the missing essentials (Name, and the command or URL).
+- If the user did not give a Name, derive a short readable name from the package or service and show it in the confirmation.
 
-## 2. Confirm
+## 2. Confirm before creating
 
-Show the name, scope, transport, command or URL, args and env/header keys (secret values masked), disabled tools, approval requirement, target file (`~/.sunshinex/mcp.json` or `<root>/.sunshinex/mcp.json`), and that a NEW session is required. Mention that an MCP server runs a local command or connects to a remote URL and can expose tools, so the user is trusting that server. Wait for explicit confirmation before any write.
+Show one short confirmation list using the localized labels:
+- Name, where it applies (Global for all projects, or Project), how it connects (the local Command with its Args, or the web address), environment variable and request-header names (values hidden), switched-off tools, Enable, and Test readiness.
+- For Project scope, say that the server must be approved before it can be used and ask about approval separately; never claim it is active before approval.
+- Explain in plain words that a server runs a local command or contacts a web address and adds tools the assistant can call, so the user is trusting that server.
+- Say that the server becomes available in a new conversation. Do not show ids, paths, source labels, or raw command output. Wait for explicit confirmation before writing anything; for Project scope ask for a separate approval choice (Approve or Deny).
 
-## 3. Execute
+## 3. Create or update (internal)
 
-- Simple stdio form:
+- Default to global scope (`--scope=global`; `mcp add` defaults to project scope, so always pass it explicitly). Project scope requires a local workspace project root (`--scope=project --root <local dir>`); remote `ssh://` roots are not supported, so use global scope in remote sessions.
+- Simple local-command form:
   `sunshinex mcp add <name> --command=<cmd> [--arg=<a>]... [--env=K=V]... [--disabled-tool=<tool>]... --scope=global --json`
-- Simple http/sse form:
+- Simple web-address form:
   `sunshinex mcp add <name> --url=<url> [--transport=http|sse] [--header="K: value"]... [--disabled-tool=<tool>]... --scope=global --json`
-- Spec form (preferred for complex config or secret headers): write `{name, scope?, root?, server: {transport?, command?, args?, env?, url?, headers?, enabled?, disabledTools?}}` to `<specDir>/<file>.json` (get `specDir` from `sunshinex paths --json`; the file must be a direct `.json` child of `specDir`) and run:
+  `--arg` and `--env` belong to the local-command form; `--transport` and `--header` belong to the web-address form; `--disabled-tool` works with either.
+- Preferred spec form for complex or secret settings: write `{name, scope?, root?, server: {transport?, command?, args?, env?, url?, headers?, enabled?, disabledTools?}}` to a direct `.json` file under `specDir` (get it from `sunshinex paths --json`) and run:
   `sunshinex mcp add <name> --scope=global --spec-file=<abs> --consume-spec --json`
-  Unknown top-level or `server` fields are rejected with `SPEC_INVALID`; `--spec-file` is mutually exclusive with the resource flags (only `--scope`, `--root`, `--json`, `--consume-spec` may accompany it).
-- Remote workspace: write the spec with `write host:'local'` to a daemon-host path under `specDir`, and run every `sunshinex` command with `exec host:'local'`. Prefer the spec file over command-line flags for secrets.
-- Project scope: after add, only after explicit user confirmation of approval, run `sunshinex mcp approve <name> --scope=project --root <root> --json`. `approve` and `deny` are project-level operations only (`--scope=global` is rejected); `deny` records a refusal. Global entries need no approval.
-- On `{ok:false}` read `code`/`error` and correct the arguments; never bypass the CLI by editing `mcp.json` directly.
+  Unknown fields are rejected; `--spec-file` cannot be combined with the resource flags. Prefer the spec file whenever secrets are involved.
+- Project scope: after adding, and only after the user chose approval, run `sunshinex mcp approve <name> --scope=project --root <root> --json`. `approve` and `deny` are project-only operations; a denial keeps the server from loading. Global servers need no approval.
+- A remote workspace session stages the spec with `write host:'local'` under `specDir` on the daemon host and runs every `sunshinex` command with `exec host:'local'`.
+- On `{ok:false}`, read `code`/`error` internally, correct the input, and retry. Never edit `mcp.json` by hand.
 
 ## 4. Verify and hand over
 
-Run `sunshinex mcp test <name> --json` (add `--scope=project --root <root>` for a project entry, or `--scope=global` to force a global entry). In `--json` mode the probe result is `{ok: true, tools: [...], note?}` or `{ok: false, error}`, and the exit code stays 0 even when the probe fails, so check `ok` in the JSON. Run `sunshinex mcp list --json --redact` (add `--root <root>` for a project entry) and check the approval state for project entries. Report the probe result and tool names, approval state, scope, that a NEW session is required, and how to change it (`sunshinex mcp enable|disable|remove <name> --scope=<scope> [--root <root>] --json`; for a project entry, `sunshinex mcp approve|deny <name> --scope=project --root <root> --json`). If the probe fails, report the error and suggest fixes instead of claiming success. Ask the user to accept or request changes.
+- Run `sunshinex mcp test <name> --json` (add `--scope=project --root <root>` for a project server, or `--scope=global` for a global one). In JSON mode the probe result can be a diagnostic failure while the command exits 0, so check `ok` internally.
+- If the server works, tell the user its name, how it connects in one line, the available tool names, and that a new conversation can use them. If the probe fails, translate the failure into plain language and suggest concrete fixes; never claim success or paste the raw error.
+- For Project scope, run `sunshinex mcp list --json --redact` and confirm the approval state; tell the user whether it is approved, waiting for approval, or denied. Do not report raw fields, paths, ids or command output.
+- Explain how to change it later: ask in chat or use the localized MCP servers settings page (enable, disable, approve/deny, or remove). Ask the user to accept the result or request changes.
+
+## Related creator skills
+
+- plugin-creator - package an MCP server together with skills, tools and configuration as an installable plugin.
+- agent-creator - define an agent role that will use the new tools in conversations.
