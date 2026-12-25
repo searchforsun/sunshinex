@@ -44,6 +44,7 @@ function runCli(f: Fixture, args: string[]): SpawnSyncReturns<string> {
     env: {
       ...process.env,
       HOME: f.home,
+      SUNSHINEX_USER_CONFIG_DIR: path.join(f.home, '.sunshinex'),
       SUNSHINEX_DATA_DIR: path.join(f.home, 'data'),
       SUNSHINEX_USER_SKILLS_DIR: path.join(f.home, 'user-skills'),
       SUNSHINEX_GLOBAL_AGENTS: f.home,
@@ -53,7 +54,7 @@ function runCli(f: Fixture, args: string[]): SpawnSyncReturns<string> {
 }
 
 /** 项目 mcp.json 读取（add/enable/disable 落盘断言面） */
-function readProjMcp(f: Fixture): { mcpServers: Record<string, { command?: string; args?: string[]; enabled?: boolean; url?: string }> } {
+function readProjMcp(f: Fixture): { mcpServers: Record<string, { command?: string; args?: string[]; enabled?: boolean; url?: string; transport?: string; headers?: Record<string, string>; disabledTools?: string[] }> } {
   return JSON.parse(fs.readFileSync(path.join(f.proj, '.sunshinex', 'mcp.json'), 'utf8'));
 }
 
@@ -175,6 +176,132 @@ test('⑦ test：not-found exit 1；probe error 含条目名（name 注入钉）
     // spawn 失败经子进程 stderr 透出命令名：探到的须是项目条目（no-such-cmd-xyz）而非被遮蔽的全局条目
     assert.ok(err.includes('no-such-cmd-xyz'), `应探测项目条目（生效序）：${JSON.stringify(err)}`);
     assert.ok(!err.includes('global-cmd-marker'), '被遮蔽的全局条目不应被探测');
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('⑧ add --header/--disabled-tool + --json + spec-file 落盘含 headers/disabledTools', () => {
+  const f = makeFixture('ext');
+  try {
+    const specDir = path.join(f.home, '.sunshinex', 'tmp');
+    fs.mkdirSync(specDir, { recursive: true });
+    const spec = path.join(specDir, 'mcp.json');
+    fs.writeFileSync(spec, JSON.stringify({
+      name: 'remote',
+      scope: 'global',
+      server: {
+        transport: 'http',
+        url: 'https://mcp.example.test/v1',
+        headers: { Authorization: 'Bearer x' },
+        disabledTools: ['danger'],
+      },
+    }));
+    const r = runCli(f, ['add', 'remote', '--scope=global', '--spec-file', spec, '--consume-spec', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout ?? '').ok, true);
+    assert.equal(fs.existsSync(spec), false, '--consume-spec 应消费 spec 文件');
+    const doc = JSON.parse(fs.readFileSync(path.join(f.home, '.sunshinex', 'mcp.json'), 'utf8')) as {
+      mcpServers: Record<string, { url?: string; headers?: Record<string, string>; disabledTools?: string[] }>;
+    };
+    assert.equal(doc.mcpServers['remote']?.url, 'https://mcp.example.test/v1');
+    assert.deepEqual(doc.mcpServers['remote']?.headers, { Authorization: 'Bearer x' });
+    assert.deepEqual(doc.mcpServers['remote']?.disabledTools, ['danger']);
+
+    // spec subject: unknown field / server shape errors / spec-vs-flags conflict
+    const badSpec = path.join(specDir, 'bad.json');
+    fs.writeFileSync(badSpec, JSON.stringify({ name: 'x', server: { command: 'npx' }, bogus: 1 }));
+    const unknown = runCli(f, ['add', '--spec-file', badSpec, '--json']);
+    assert.equal(unknown.status, 1);
+    assert.equal(JSON.parse(unknown.stdout ?? '').code, 'SPEC_INVALID');
+
+    const badServer = path.join(specDir, 'badserver.json');
+    fs.writeFileSync(badServer, JSON.stringify({ name: 'x', server: { command: 'npx', bogus: 1 } }));
+    const unknownServer = runCli(f, ['add', '--spec-file', badServer, '--json']);
+    assert.equal(unknownServer.status, 1);
+    assert.equal(JSON.parse(unknownServer.stdout ?? '').code, 'SPEC_INVALID');
+
+    const goodSpec = path.join(specDir, 'good.json');
+    fs.writeFileSync(goodSpec, JSON.stringify({ name: 'combo', server: { command: 'npx' } }));
+    const combo = runCli(f, ['add', 'combo', '--command=npx', '--spec-file', goodSpec, '--json']);
+    assert.equal(combo.status, 1);
+    assert.equal(JSON.parse(combo.stdout ?? '').code, 'INVALID_ARG');
+
+    // project scope/root from spec defaults
+    const projSpec = path.join(specDir, 'proj.json');
+    fs.writeFileSync(projSpec, JSON.stringify({ name: 'proj-remote', scope: 'project', root: f.proj, server: { command: 'npx' } }));
+    const proj = runCli(f, ['add', '--spec-file', projSpec, '--consume-spec', '--json']);
+    assert.equal(proj.status, 0, proj.stderr);
+    assert.deepEqual(JSON.parse(proj.stdout ?? ''), { ok: true, name: 'proj-remote', scope: 'project' });
+    assert.equal(readProjMcp(f).mcpServers['proj-remote']?.command, 'npx');
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('⑨ add --header/--disabled-tool 可重复 + --json 信封；remove/enable/disable/approve/deny --json', () => {
+  const f = makeFixture('jsonops');
+  try {
+    const add = runCli(f, [
+      'add', 'api',
+      '--url=https://mcp.example.test/v1',
+      '--transport=http',
+      '--header=Authorization:Bearer x',
+      '--header=X-Trace: on',
+      '--disabled-tool=danger',
+      '--disabled-tool=more',
+      '--json',
+    ]);
+    assert.equal(add.status, 0, add.stderr);
+    assert.deepEqual(JSON.parse(add.stdout ?? ''), { ok: true, name: 'api', scope: 'project' });
+    assert.deepEqual(readProjMcp(f).mcpServers['api'], {
+      url: 'https://mcp.example.test/v1',
+      transport: 'http',
+      headers: { Authorization: 'Bearer x', 'X-Trace': 'on' },
+      disabledTools: ['danger', 'more'],
+    });
+
+    const dis = runCli(f, ['disable', 'api', '--json']);
+    assert.equal(dis.status, 0, dis.stderr);
+    assert.deepEqual(JSON.parse(dis.stdout ?? ''), { ok: true, name: 'api', scope: 'project', enabled: false });
+    const en = runCli(f, ['enable', 'api', '--json']);
+    assert.equal(en.status, 0, en.stderr);
+    assert.deepEqual(JSON.parse(en.stdout ?? ''), { ok: true, name: 'api', scope: 'project', enabled: true });
+
+    const badHeader = runCli(f, ['add', 'bad', '--url=https://mcp.example.test/v2', '--header=NoColon', '--json']);
+    assert.equal(badHeader.status, 1);
+    assert.equal(JSON.parse(badHeader.stdout ?? '').code, 'INVALID_ARG');
+
+    const rm = runCli(f, ['remove', 'api', '--json']);
+    assert.equal(rm.status, 0, rm.stderr);
+    assert.deepEqual(JSON.parse(rm.stdout ?? ''), { ok: true, name: 'api', scope: 'project' });
+
+    assert.equal(runCli(f, ['add', 'fs', '--command=npx', '--json']).status, 0);
+    const ap = runCli(f, ['approve', 'fs', '--json']);
+    assert.equal(ap.status, 0, ap.stderr);
+    assert.deepEqual(JSON.parse(ap.stdout ?? ''), { ok: true, name: 'fs', scope: 'project', approval: 'approved' });
+    const dn = runCli(f, ['deny', 'fs', '--json']);
+    assert.equal(dn.status, 0, dn.stderr);
+    assert.deepEqual(JSON.parse(dn.stdout ?? ''), { ok: true, name: 'fs', scope: 'project', approval: 'denied' });
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('⑩ test --json 探针结果原样输出（诊断失败 exit 0）；未知名字 NOT_FOUND 错误信封 exit 1', () => {
+  const f = makeFixture('testjson');
+  try {
+    assert.equal(runCli(f, ['add', 'fs-pin', '--command=no-such-cmd-xyz', '--json']).status, 0);
+    const r = runCli(f, ['test', 'fs-pin', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    const probe = JSON.parse(r.stdout ?? '') as { ok: boolean; error?: string };
+    assert.equal(probe.ok, false);
+    assert.ok(String(probe.error ?? '').includes('connection failed (fs-pin)'), `探针错误应含条目名：${JSON.stringify(probe)}`);
+    const nf = runCli(f, ['test', 'nosuch', '--json']);
+    assert.equal(nf.status, 1);
+    const envErr = JSON.parse(nf.stdout ?? '') as { ok: boolean; code: string };
+    assert.equal(envErr.ok, false);
+    assert.equal(envErr.code, 'NOT_FOUND');
   } finally {
     cleanup(f);
   }

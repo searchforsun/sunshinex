@@ -4,8 +4,8 @@ import { flagList } from '../entry-shared';
 import type { CliArgs } from '../entry-shared';
 import { isPathForm } from './dir-arg';
 
-/** 可重复 flag 清单：出现多次不覆盖、依次收集为数组（--add-dir；mcp/external-agents 族的 --arg/--env/--probe-arg 同为多值旗） */
-const REPEATABLE_FLAGS = new Set(['add-dir', 'arg', 'env', 'probe-arg']);
+/** 可重复 flag 清单：出现多次不覆盖、依次收集为数组（--add-dir；mcp/external-agents 族的 --arg/--env/--header/--disabled-tool/--probe-arg 同为多值旗） */
+const REPEATABLE_FLAGS = new Set(['add-dir', 'arg', 'env', 'header', 'disabled-tool', 'probe-arg']);
 
 export function parseArgs(argv: string[]): CliArgs {
   const flags: Record<string, string | boolean | string[]> = {};
@@ -79,7 +79,7 @@ export function usageText(): string {
   sunshinex plugins list [--root <abs>] | validate <dir> | enable|disable <id> [--scope=global|project]
                                           list installed plugins / validate a plugin directory / toggle plugin enabled state
   sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]
-                                          manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<path>])
+                                          manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<m>] [--effort=<e>] [--enabled|--disabled] [--body-file=<path>] | --spec-file=<abs>)
   sunshinex settings get <key> | set <key> <value> [--scope=global|project]
                                           read or write a semantic settings key (unknown keys fail with exit 1)
   sunshinex prompts list [--scope=all|global|project] [--root <dir>] [--json]
@@ -95,7 +95,7 @@ export function usageText(): string {
                                           manage external coding agents (global only; add|update <id> --preset=<p> | --command=<cmd> [--arg=<a>] [--env=K=V] [--dialect=<d>] [--approval=ask|deny|allow] [--probe-arg=<a>] | --spec-file=<abs>; test probes installation)
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
-                                          manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] | --url=<u>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
+                                          manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<t>] | --url=<u> [--header=K:V] [--disabled-tool=<t>] | --spec-file=<abs>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
   sunshinex providers list|add|set|remove|key|test [--scope=global|project] [--root <dir>] [--json]
                                           manage model providers (add <name> --base-url=<u> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images]; set <name> incremental; model add|remove|move <provider> <model> [--tier=small|medium|large] [--direction=up|down]; key <name> prompts hidden input and writes the settings env block; test <name> probes <baseUrl>/models; list --json prints {providers, choices})
   flags:
@@ -134,7 +134,7 @@ export function usageText(): string {
   sunshinex plugins list [--root <绝对路径>] | validate <目录> | enable|disable <id> [--scope=global|project]
                                           列出已装载插件 / 校验插件目录 / 切换插件启用态（schema 错误退出码 1）
   sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]
-                                          管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<路径>]）
+                                          管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<模型>] [--effort=<强度>] [--enabled|--disabled] [--body-file=<路径>] | --spec-file=<绝对路径>）
   sunshinex settings get <键> | set <键> <值> [--scope=global|project]
                                           读写语义设置键（未知键报错并退出码 1）
   sunshinex prompts list [--scope=all|global|project] [--root <目录>] [--json]
@@ -150,7 +150,7 @@ export function usageText(): string {
                                           管理外置编程智能体（仅全局；add|update <id> --preset=<预置> | --command=<命令> [--arg=<参数>] [--env=K=V] [--dialect=<方言>] [--approval=ask|deny|allow] [--probe-arg=<参数>] | --spec-file=<绝对路径>；test 探测安装态）
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
-                                          管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] | --url=<地址>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
+                                          管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--header=K:V] [--disabled-tool=<工具>] | --spec-file=<绝对路径>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
   sunshinex providers list|add|set|remove|key|test [--scope=global|project] [--root <目录>] [--json]
                                           管理模型提供方（add <名称> --base-url=<地址> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images]；set <名称> 增量更新；model add|remove|move <源> <模型> [--tier=small|medium|large] [--direction=up|down]；key <名称> 隐藏输入写入 settings env 块；test <名称> 探测 <baseUrl>/models 连通；list --json 输出 {providers, choices}）
   flags：

@@ -41,6 +41,7 @@ function runCli(f: Fixture, args: string[]): SpawnSyncReturns<string> {
     env: {
       ...process.env,
       HOME: f.home,
+      SUNSHINEX_USER_CONFIG_DIR: path.join(f.home, '.sunshinex'),
       SUNSHINEX_DATA_DIR: path.join(f.home, 'data'),
       SUNSHINEX_USER_SKILLS_DIR: path.join(f.home, 'user-skills'),
       SUNSHINEX_GLOBAL_AGENTS: f.home,
@@ -155,6 +156,129 @@ test('⑤ add 缺 --name → usage + exit 1 + 零副作用', () => {
     assert.equal(r.status, 1, '缺 --name 应 exit 1');
     assert.ok(/Usage: sunshinex agents/.test(r.stderr ?? ''), `应上屏 usage 行：${JSON.stringify(r.stderr)}`);
     assert.equal(fs.existsSync(path.join(f.proj, '.sunshinex', 'agents')), false, 'usage 错误不应建目录');
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('⑥ add 支持 model/effort + json，落盘 agent.md 保留字段', () => {
+  const f = makeFixture('model');
+  try {
+    const r = runCli(f, [
+      'add', 'reviewer',
+      '--name=Reviewer',
+      '--description=Reviews code',
+      '--model=deepseek-chat',
+      '--effort=high',
+      '--scope=global',
+      '--json',
+    ]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout ?? ''), { ok: true, id: 'reviewer', scope: 'global' });
+    const md = fs.readFileSync(path.join(f.home, '.sunshinex', 'agents', 'reviewer', 'agent.md'), 'utf8');
+    assert.ok(md.includes('model: deepseek-chat'), `应落 model 行：${JSON.stringify(md)}`);
+    assert.ok(md.includes('effort: high'), `应落 effort 行：${JSON.stringify(md)}`);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('⑦ add --spec-file 取字段落盘 + --consume-spec；未知键/资源旗标冲突/非法 effort 错误信封', () => {
+  const f = makeFixture('spec');
+  try {
+    const specDir = path.join(f.home, '.sunshinex', 'tmp');
+    fs.mkdirSync(specDir, { recursive: true });
+    const spec = path.join(specDir, 'agent.json');
+    fs.writeFileSync(spec, JSON.stringify({
+      id: 'writer',
+      name: 'Writer',
+      description: 'Writes docs',
+      memory: true,
+      model: 'deepseek-chat',
+      effort: 'high',
+      body: 'Write concise docs.',
+      enabled: false,
+    }));
+    const r2 = runCli(f, ['add', 'writer', '--scope=global', '--spec-file', spec, '--consume-spec', '--json']);
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.deepEqual(JSON.parse(r2.stdout ?? ''), { ok: true, id: 'writer', scope: 'global' });
+    assert.equal(fs.existsSync(spec), false, '--consume-spec 应消费 spec 文件');
+    const md = fs.readFileSync(path.join(f.home, '.sunshinex', 'agents', 'writer', 'agent.md'), 'utf8');
+    assert.ok(md.includes('Write concise docs.'), '正文应来自 spec body');
+    assert.ok(md.includes('description: Writes docs'));
+    assert.ok(md.includes('memory: true'));
+    assert.ok(md.includes('model: deepseek-chat'));
+    assert.ok(md.includes('effort: high'));
+    assert.ok(md.includes('enabled: false'));
+
+    const unknownSpec = path.join(specDir, 'unknown.json');
+    fs.writeFileSync(unknownSpec, JSON.stringify({ name: 'Ghost', bogus: 1 }));
+    const unknown = runCli(f, ['add', 'ghost', '--scope=global', '--spec-file', unknownSpec, '--json']);
+    assert.equal(unknown.status, 1);
+    assert.equal(JSON.parse(unknown.stdout ?? '').code, 'SPEC_INVALID');
+
+    const goodSpec = path.join(specDir, 'good.json');
+    fs.writeFileSync(goodSpec, JSON.stringify({ id: 'combo', name: 'Combo' }));
+    const combo = runCli(f, ['add', 'combo', '--name=Other', '--scope=global', '--spec-file', goodSpec, '--json']);
+    assert.equal(combo.status, 1);
+    assert.equal(JSON.parse(combo.stdout ?? '').code, 'INVALID_ARG');
+
+    const badEffort = runCli(f, ['add', 'bad', '--name=Bad', '--effort=extreme', '--scope=global', '--json']);
+    assert.equal(badEffort.status, 1);
+    assert.equal(JSON.parse(badEffort.stdout ?? '').code, 'INVALID');
+
+    // spec 的 scope/root 作缺省目标（project 面落 <root>/.sunshinex/agents）；spec-only id 支持
+    const projSpec = path.join(specDir, 'proj.json');
+    fs.writeFileSync(projSpec, JSON.stringify({ id: 'proj-writer', name: 'Proj Writer', scope: 'project', root: f.proj }));
+    const proj = runCli(f, ['add', '--spec-file', projSpec, '--consume-spec', '--json']);
+    assert.equal(proj.status, 0, proj.stderr);
+    assert.deepEqual(JSON.parse(proj.stdout ?? ''), { ok: true, id: 'proj-writer', scope: 'project' });
+    assert.ok(fs.existsSync(agentMd(f, 'proj-writer')), 'spec root/scope 缺省应落项目面');
+    const onlySpec = path.join(specDir, 'only.json');
+    fs.writeFileSync(onlySpec, JSON.stringify({ id: 'spec-only', name: 'Spec Only' }));
+    const only = runCli(f, ['add', '--scope=global', '--spec-file', onlySpec, '--consume-spec', '--json']);
+    assert.equal(only.status, 0, only.stderr);
+    assert.deepEqual(JSON.parse(only.stdout ?? ''), { ok: true, id: 'spec-only', scope: 'global' });
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('⑧ --enabled/--disabled 互斥；--disabled 落 enabled:false；enable/disable/remove --json 信封', () => {
+  const f = makeFixture('toggle-json');
+  try {
+    const both = runCli(f, ['add', 'a', '--name=A', '--enabled', '--disabled', '--scope=global', '--json']);
+    assert.equal(both.status, 1);
+    assert.equal(JSON.parse(both.stdout ?? '').code, 'INVALID_ARG');
+
+    const enabledAdd = runCli(f, ['add', 'c', '--name=C', '--enabled', '--scope=global', '--json']);
+    assert.equal(enabledAdd.status, 0, enabledAdd.stderr);
+    assert.deepEqual(JSON.parse(enabledAdd.stdout ?? ''), { ok: true, id: 'c', scope: 'global' });
+    assert.ok(!fs.readFileSync(path.join(f.home, '.sunshinex', 'agents', 'c', 'agent.md'), 'utf8').includes('enabled:'), '--enabled 缺省不落 enabled 行');
+
+    const disabledAdd = runCli(f, ['add', 'b', '--name=B', '--disabled', '--scope=global', '--json']);
+    assert.equal(disabledAdd.status, 0, disabledAdd.stderr);
+    assert.deepEqual(JSON.parse(disabledAdd.stdout ?? ''), { ok: true, id: 'b', scope: 'global' });
+    assert.ok(fs.readFileSync(path.join(f.home, '.sunshinex', 'agents', 'b', 'agent.md'), 'utf8').includes('enabled: false'));
+
+    const enable = runCli(f, ['enable', 'b', '--scope=global', '--json']);
+    assert.equal(enable.status, 0, enable.stderr);
+    assert.deepEqual(JSON.parse(enable.stdout ?? ''), { ok: true, id: 'b', scope: 'global' });
+
+    const disable = runCli(f, ['disable', 'b', '--scope=global', '--json']);
+    assert.equal(disable.status, 0, disable.stderr);
+    assert.deepEqual(JSON.parse(disable.stdout ?? ''), { ok: true, id: 'b', scope: 'global' });
+
+    const rm = runCli(f, ['remove', 'b', '--scope=global', '--json']);
+    assert.equal(rm.status, 0, rm.stderr);
+    assert.deepEqual(JSON.parse(rm.stdout ?? ''), { ok: true, id: 'b', scope: 'global' });
+
+    const missing = runCli(f, ['remove', 'b', '--scope=global', '--json']);
+    assert.equal(missing.status, 1);
+    const envErr = JSON.parse(missing.stdout ?? '') as { ok: boolean; code: string; error: string };
+    assert.equal(envErr.ok, false);
+    assert.equal(envErr.code, 'INVALID');
+    assert.ok(envErr.error.length > 0);
   } finally {
     cleanup(f);
   }

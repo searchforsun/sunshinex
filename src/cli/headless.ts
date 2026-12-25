@@ -98,11 +98,12 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       return dispatchCatalogCommand(args, ['scope', 'root'], runPlugins);
     case 'mcp':
       // runMcpCommand 吃原始 token 形态（string[]，返回 exit code）：positional 透传，mcp 词汇表旗标
-      // 按 parseArgs 拆装结果回填（--arg/--env 可重复旗标经 REPEATABLE_FLAGS 收集为数组，展开还原多值）
+      // 按 parseArgs 拆装结果回填（--arg/--env/--header/--disabled-tool 可重复旗标经 REPEATABLE_FLAGS
+      // 收集为数组，展开还原多值）
       return dispatchCatalogCommand(args, MCP_FLAG_KEYS, runMcpCommand);
     case 'agents':
       // runAgents 吃原始 token 形态（string[]，返回 exit code）：positional 透传，agents 词汇表旗标
-      // 按 parseArgs 拆装结果回填（Task 18；--memory 布尔旗 bare 形态原样透传）
+      // 按 parseArgs 拆装结果回填（Task 18；--memory/--enabled/--disabled/--consume-spec 布尔旗 bare 形态原样透传）
       return dispatchCatalogCommand(args, AGENTS_FLAG_KEYS, runAgents);
     case 'providers':
       // runProviders 吃原始 token 形态（string[]，返回 exit code）：positional 透传，providers 词汇表
