@@ -370,4 +370,35 @@ describe('TeamsPane(卡片化+成员下拉筛选+启停)', () => {
       HTMLElement.prototype.getBoundingClientRect = orig;
     }
   });
+
+  it('成员下拉高度约 4 项（224px）：下方够放时保持在下方展开', async () => {
+    const { conn } = connOf([row({ members: ['dev'] })], { agents: [agentRow()] });
+    const origRect = HTMLElement.prototype.getBoundingClientRect;
+    const origOH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.classList.contains('sx-member-picker')) {
+        return { ...origRect.call(this), top: 300, bottom: window.innerHeight - 250 } as DOMRect;
+      }
+      return origRect.call(this);
+    };
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.classList.contains('sx-member-pop') ? 224 : 0;
+      },
+    });
+    try {
+      render(<TeamsPane conn={conn} root="/w/proj" />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit core Project' }));
+      await screen.findByRole('dialog', { name: 'Edit core' });
+      fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+      await waitFor(() => expect(document.querySelector('.sx-member-pop.sx-dd-filter-pop')).not.toBeNull());
+      await new Promise((r) => setTimeout(r, 50)); // 等 useDropUp rAF 判定（下方 250px ≥ 224+16）
+      expect(document.querySelector('.sx-member-pop.sx-dd-pop-up')).toBeNull();
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origRect;
+      if (origOH !== undefined) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', origOH);
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetHeight;
+    }
+  });
 });

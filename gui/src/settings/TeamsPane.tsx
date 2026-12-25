@@ -442,7 +442,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                 <span className={`sx-dd-chevron${memberPickOpen ? ' up' : ''}`} aria-hidden="true" />
               </button>
               {memberPickOpen && (
-                <div ref={memberPopRef} className={`sx-dd-pop sx-member-pop${memberDropUp ? ' sx-dd-pop-up' : ''}`}>
+                <div ref={memberPopRef} className={`sx-dd-pop sx-member-pop sx-dd-filter-pop${memberDropUp ? ' sx-dd-pop-up' : ''}`}>
                   <div className="sx-dd-filter">
                     <Search size={14} strokeWidth={1.75} aria-hidden="true" />
                     <input

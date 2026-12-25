@@ -56,7 +56,9 @@ export function useDropUp(open: boolean, wrapRef: RefObject<HTMLElement | null>,
         el = el.parentElement;
       }
       const wrapRect = wrap.getBoundingClientRect();
-      const estH = Math.min(pop.scrollHeight, DROPUP_EST_POP_MAX) + DROPUP_EST_MARGIN;
+      // 优先按实际渲染高度判定（CSS max-height 生效后的真实占位）；无布局（jsdom）回退估算
+      const popH = pop.offsetHeight > 0 ? pop.offsetHeight : Math.min(pop.scrollHeight, DROPUP_EST_POP_MAX);
+      const estH = popH + DROPUP_EST_MARGIN;
       let spaceBelow: number;
       let spaceAbove: number;
       if (scroller !== null) {
@@ -237,7 +239,7 @@ export function Select(props: {
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={popRef} className={`sx-dd-pop${dropUp ? ' sx-dd-pop-up' : ''}`}>
+        <div ref={popRef} className={`sx-dd-pop${filterable ? ' sx-dd-filter-pop' : ''}${dropUp ? ' sx-dd-pop-up' : ''}`}>
           {filterable && (
             <div className="sx-dd-filter">
               <Search size={14} strokeWidth={1.75} aria-hidden="true" />

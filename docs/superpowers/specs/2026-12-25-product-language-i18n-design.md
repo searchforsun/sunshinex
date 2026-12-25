@@ -164,19 +164,19 @@ export default {
   'settings.agent.name': '名称',
   'settings.agent.crossSessionMemory': {
     text: '跨会话记忆',
-    description: '让这个智能体跨会话记住自己的内容，与主对话记忆分开。',
+    description: '让这个智能体跨会话保留自己的记忆。',
   },
 } satisfies MessageTable;
 
 // src/i18n/locales/en.ts
 'settings.agent.crossSessionMemory': {
   text: 'Cross-session memory',
-  description: "Remember this role's notes across conversations, separate from the main conversation.",
+  description: "Keeps this role's own memory across conversations.",
 }
 ```
 
 - `params` 声明命名参数及类型（`string` / `number`）；`context` 必填，说明出现位置、作用、动态参数含义；`surface` 决定默认文案风格与校验规则。
-- **对应语言描述说明**：locale 值可为字符串，或 `{ text, description? }`。标注 `needsDescription: true` 的 key 表示该术语/字段需要向用户解释，**必须在每个已支持 locale 提供非空 `description`**（与该语言主文案同一风格，不是翻译 `context`）；未标注的 key 也可自愿提供 `description`。缺 description、占位符与参数声明不一致、参数类型不符在编译或测试失败。`context` 仅给译者/维护者看，`description` 才是按当前语言展示给用户的说明。
+- **对应语言描述说明**：locale 值可为字符串，或 `{ text, description? }`。标注 `needsDescription: true` 的 key 表示该术语/字段需要向用户解释，**必须在每个已支持 locale 提供非空 `description`**（与该语言主文案同一风格，不是翻译 `context`）；未标注的 key 也可自愿提供 `description`。`description` 用**一句话**解释用途/后果，默认与名称同行展示（如开关名后面同一行），不写长段落。缺 description、占位符与参数声明不一致、参数类型不符在编译或测试失败。`context` 仅给译者/维护者看，`description` 才是按当前语言展示给用户的说明。
 - `src/i18n/locales/en.ts`、`zh.ts` 导出按 key 的文案表，并通过类型系统强制覆盖全部 key；缺 key、占位符集合与定义不一致、参数类型不符在编译或测试失败。
 - 复数消息在 locale 中提供 `one` / `other`（可扩展 `zero` 等）变体；中文取 `other`；渲染用 `Intl.PluralRules` 选择，无第三方库。
 - `en` 为最终回退语言；已支持语言（初始 `en`/`zh`）必须全量覆盖，不允许用回退掩盖缺译。
@@ -249,7 +249,7 @@ export default {
     "ok": true,
     "language": "zh",
     "terms": { "settings.agent.name": "名称", "settings.agent.crossSessionMemory": "跨会话记忆" },
-    "descriptions": { "settings.agent.crossSessionMemory": "让这个智能体跨会话记住自己的内容，与主对话记忆分开。" }
+    "descriptions": { "settings.agent.crossSessionMemory": "让这个智能体跨会话保留自己的记忆。" }
   }
   ```
   `descriptions` 只收录有 `description` 的词条；key 不存在返回 `missing`；skill 优先使用稳定 key，并可同时用 description 向用户解释字段/选项，不再自己翻译或硬写说明。

@@ -285,7 +285,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     const isolated = screen.getByRole('switch', { name: 'Isolated workspace' });
     expect(memory.getAttribute('aria-checked')).toBe('false');
     expect(isolated.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText(/separate from the main conversation/)).toBeDefined();
+    expect(screen.getByText(/own memory across conversations/)).toBeDefined();
     expect(screen.getByText(/separate Git worktree/)).toBeDefined();
     fireEvent.click(memory);
     fireEvent.click(isolated);

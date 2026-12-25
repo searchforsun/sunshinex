@@ -411,19 +411,17 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
           <ModalField label={t('Description', '描述')}>
             <input className="sx-setting-input" aria-label="agent description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('One-line role for the model to pick this agent', '一句话职责，供模型选用该智能体')} spellCheck={false} />
           </ModalField>
-          {/* 布尔项统一开关行:标签+一句后果说明(不再用「自有记忆/隔离」抽象词) */}
+          {/* 布尔项统一开关行:说明紧随名称同一行,一句话解释(不再用「自有记忆/隔离」抽象词) */}
           <div className="sx-switch-row sx-switch-row-lead sx-switch-row-hinted">
             <Switch
               on={form.memory}
               onToggle={() => setForm({ ...form, memory: !form.memory })}
               ariaLabel={t('Cross-session memory', '跨会话记忆')}
             />
-            <div className="sx-switch-row-body">
-              <span className="sx-switch-row-label">{t('Cross-session memory', '跨会话记忆')}</span>
-              <span className="sx-switch-row-hint">
-                {t("Remember this role's notes across conversations, separate from the main conversation.", '让这个智能体跨会话记住自己的内容，与主对话记忆分开。')}
-              </span>
-            </div>
+            <span className="sx-switch-row-label">{t('Cross-session memory', '跨会话记忆')}</span>
+            <span className="sx-switch-row-hint">
+              {t("Keeps this role's own memory across conversations.", '让这个智能体跨会话保留自己的记忆。')}
+            </span>
           </div>
           <div className="sx-switch-row sx-switch-row-lead sx-switch-row-hinted">
             <Switch
@@ -431,12 +429,10 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
               onToggle={() => setForm({ ...form, isolation: form.isolation === 'worktree' ? '' : 'worktree' })}
               ariaLabel={t('Isolated workspace', '独立工作区')}
             />
-            <div className="sx-switch-row-body">
-              <span className="sx-switch-row-label">{t('Isolated workspace', '独立工作区')}</span>
-              <span className="sx-switch-row-hint">
-                {t('Run in a separate Git worktree so changes stay out of the current workspace.', '在单独的 Git 工作树中运行，不干扰当前工作区的改动。')}
-              </span>
-            </div>
+            <span className="sx-switch-row-label">{t('Isolated workspace', '独立工作区')}</span>
+            <span className="sx-switch-row-hint">
+              {t('Runs in a separate Git worktree.', '在单独的 Git 工作树中运行。')}
+            </span>
           </div>
           <ModalField label={t('Executor', '执行器')}>
             {/* 2026-12-19 用户裁定语义重定义:默认（内置智能体）+ 外置实例（{logo}{名称}{描述}）——
