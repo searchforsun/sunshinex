@@ -196,8 +196,9 @@ describe('TeamsPane(卡片化+成员下拉筛选+启停)', () => {
     fireEvent.change(screen.getByLabelText('team version'), { target: { value: '0.2.0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Remove dev' })); // 卡片移除 dev(原 lead)
     fireEvent.click(screen.getByRole('button', { name: 'team lead' })); // lead Select 选项=当前 members（图标+名称）
-    const leadOpt = screen.getByRole('option', { name: 'Scribe' }); // 选项名=智能体名称
+    const leadOpt = screen.getByRole('option', { name: /Scribe/ }); // 选项名=智能体名称(+id 描述)
     expect(leadOpt.querySelector('.sx-dd-opt-leading')).not.toBeNull(); // 领导者选项带图标
+    expect(leadOpt.querySelector('.sx-dd-opt-desc')?.textContent).toBe('writer');
     fireEvent.click(leadOpt);
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
@@ -329,6 +330,9 @@ describe('TeamsPane(卡片化+成员下拉筛选+启停)', () => {
     const filterInput = screen.getByLabelText('Filter members');
     expect(filterInput.getAttribute('placeholder')).toBe('Filter members'); // 筛选占位不带省略号
     expect(filterInput.closest('.sx-dd-filter')).not.toBeNull();
+    const pop = document.querySelector('.sx-member-pop')!;
+    expect(pop.querySelector(':scope > .sx-dd-filter')).not.toBeNull(); // 筛选头固定在滚动列表外(纵向条不越过搜索区)
+    expect(pop.querySelector(':scope > .sx-dd-options')).not.toBeNull();
     // 输入筛选
     fireEvent.change(filterInput, { target: { value: 'scr' } });
     expect(screen.getByLabelText('team member writer')).toBeDefined();
@@ -343,8 +347,9 @@ describe('TeamsPane(卡片化+成员下拉筛选+启停)', () => {
     expect(screen.queryByRole('button', { name: 'Remove dev' })).toBeNull();
     // 领导者下拉=图标+名称（trigger 选中后同显）
     fireEvent.click(screen.getByRole('button', { name: 'team lead' }));
-    const scribe = screen.getByRole('option', { name: 'Scribe' });
-    expect(scribe.querySelector('.sx-dd-opt-leading')).not.toBeNull();
+    const scribe = screen.getByRole('option', { name: /Scribe/ });
+    expect(scribe.querySelector('.sx-dd-opt-leading')).not.toBeNull(); // 领导者=图标+名称+描述(同成员下拉)
+    expect(scribe.querySelector('.sx-dd-opt-desc')?.textContent).toBe('writer');
     fireEvent.click(scribe);
     const leadTrigger = screen.getByRole('button', { name: 'team lead' });
     expect(leadTrigger.querySelector('.sx-dd-opt-leading')).not.toBeNull();

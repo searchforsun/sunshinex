@@ -6,6 +6,8 @@ export interface ShellDaemon {
   port: number;
   token: string;
   close(): Promise<void>;
+  /** 订阅 daemon 进程内全量下行帧（computer-use 桌面悬浮指示器消费；旧束缺 onFrame 时返回空退订） */
+  onFrame(cb: (frame: unknown) => void): () => void;
 }
 
 /**
@@ -81,12 +83,18 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
   // GuiDaemon 构造/start 内可能同步扫工作区与会话档:先让点,构造后再让一次再监听(见 yieldLoop 注)
   const daemon = new GuiDaemon({ model, staticRoot: paths.staticRoot });
   await yieldLoop();
+  const viewOf = (started: { port: number; token: string }): ShellDaemon => ({
+    port: started.port,
+    token: started.token,
+    close: () => daemon.close(),
+    onFrame: (cb) => (typeof daemon.onFrame === 'function' ? daemon.onFrame(cb) : () => {}),
+  });
   // 端口偏好(2026-10-23):上一 launch 实际端口优先(origin 稳定=GUI localStorage 跨 launch 存续),
   // 被占即回落临时端口;偏好落盘由 main 侧负责
   if (preferredPort !== undefined) {
     try {
       const s = await daemon.start({ port: preferredPort, discovery: { source: 'desktop' } });
-      return { port: s.port, token: s.token, close: () => daemon.close() };
+      return viewOf(s);
     } catch (err) {
       // 失败原因不断言为端口占用(EACCES/装配错同落此路径),携原 err 如实记日志
       console.error(`[shell] preferred port ${preferredPort} unavailable — falling back to ephemeral port:`, err);
@@ -94,5 +102,5 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
     }
   }
   const s = await daemon.start({ port: 0, discovery: { source: 'desktop' } });
-  return { port: s.port, token: s.token, close: () => daemon.close() };
+  return viewOf(s);
 }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { qrSvgOf } from '../qr';
 import { t } from '../i18n';
-import { BusyContent } from '../components/busy';
 import type { QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
 
 /**
@@ -135,12 +134,10 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
             aria-busy={status === 'loading' || refreshing}
             onClick={() => setAttempt((v) => v + 1)}
           >
-            <BusyContent busy={status === 'loading' || refreshing}>
-              <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
-              {status === 'denied' || status === 'expired' || status === 'error'
-                ? t('Try again', '重试')
-                : t('Refresh QR code', '刷新二维码')}
-            </BusyContent>
+            <RefreshCw size={14} strokeWidth={2} aria-hidden="true" style={status === 'loading' || refreshing ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
+            {status === 'denied' || status === 'expired' || status === 'error'
+              ? t('Try again', '重试')
+              : t('Refresh QR code', '刷新二维码')}
           </button>
         </>
       )}

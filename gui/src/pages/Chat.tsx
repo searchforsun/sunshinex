@@ -305,7 +305,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
   /** 派生投影面(批F-4):任务名/待办批次/关联轮次/动态计数——纯投影收敛 use-chat-derived
    *  (P11 T7 起字段单源:工具 input 暂存注入随旁路退役) */
-  const { taskNameOf, taskAgentOf, teamNameOf, todoActive, todoTotal, taskDone, taskRunning, computerUseActive } = useChatDerived({
+  const { taskNameOf, taskAgentOf, teamNameOf, todoActive, todoTotal, taskDone, taskRunning } = useChatDerived({
     chat,
     board,
     teams,
@@ -803,7 +803,6 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         steps={chat.steps}
         running={running}
 
-        computerUseActive={computerUseActive}
         changesTotal={changesTotal}
         blocks={dynBlocks}
         conn={conn}

@@ -51,6 +51,35 @@ describe('GlobalRulesPane(全局规范,编码分组)', () => {
     await waitFor(() => expect(h.getCalls).toBe(2));
   });
 
+  it('Reload 在途保留原 RefreshCw 图标旋转与文案（不再渲染 Loader2 转圈）', async () => {
+    let resolveReload!: (v: { content: string; path: string; exists: boolean }) => void;
+    let n = 0;
+    const conn: GlobalRulesPaneConn = {
+      agentsDocGet: () => {
+        n += 1;
+        if (n === 1) return Promise.resolve({ content: 'v1', path: '/p/AGENTS.md', exists: true });
+        return new Promise((resolve) => { resolveReload = resolve; });
+      },
+      agentsDocPut: () => Promise.resolve(),
+    };
+    render(<GlobalRulesPane conn={conn} />);
+    const ta = (await screen.findByLabelText('global rules editor')) as HTMLTextAreaElement;
+    await waitFor(() => expect(ta.value).toBe('v1'));
+    const btn = screen.getByRole('button', { name: 'Reload' }) as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-busy')).toBe('true');
+    expect(btn.querySelector('.sx-busy-icon')).toBeNull();
+    expect((btn.querySelector('svg') as SVGElement).style.animation).toContain('sx-spin');
+    expect(btn.textContent).toContain('Reload');
+    resolveReload({ content: 'v2', path: '/p/AGENTS.md', exists: true });
+    await waitFor(() => expect(ta.value).toBe('v2'));
+    // 最短 500ms 展示窗结束后原图标停转
+    await waitFor(() => expect(btn.getAttribute('aria-busy')).not.toBe('true'), { timeout: 1500 });
+    expect((btn.querySelector('svg') as SVGElement).style.animation).toBe('');
+  });
+
   it('保存:PUT 收到编辑文本 + toast「新建会话起」;保存中禁用', async () => {
     const h = connOf({ content: 'rule one\n' });
     render(<GlobalRulesPane conn={h.conn} />);

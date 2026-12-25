@@ -68,6 +68,23 @@ describe('弹窗纵向滚动条贴外缘与内容零位移', () => {
     expect(rules('.sx-search-modal .sx-search-cats {')[0]).toContain('margin: 0 22px');
   });
 
+  it('筛选下拉/搜索弹窗:筛选头固定在上,纵向滚动条只属下方结果区(不越过搜索区上界)', () => {
+    const filterPop = rules('.sx-dd-pop.sx-dd-filter-pop {')[0]!;
+    expect(filterPop).toContain('max-height: 224px');
+    expect(filterPop).toContain('overflow: hidden');
+    const filterOpts = rules('.sx-dd-pop.sx-dd-filter-pop > .sx-dd-options {')[0]!;
+    expect(filterOpts).toContain('overflow-y: auto');
+    expect(filterOpts).toContain('scrollbar-gutter: stable');
+    expect(rules('.sx-dd-filter {')[0]).not.toContain('position: sticky');
+    const tabSearch = rules('.sx-tabsearch {')[0]!;
+    expect(tabSearch).toContain('overflow: hidden');
+    expect(tabSearch).toContain('display: flex');
+    expect(rules('.sx-tabsearch-head {')[0]).not.toContain('position: sticky');
+    const tabBody = rules('.sx-tabsearch-body {')[0]!;
+    expect(tabBody).toContain('overflow-y: auto');
+    expect(tabBody).toContain('scrollbar-gutter: stable');
+  });
+
   it('远程访问/通道列表/目录列表/确认文件列表:滚动面均留槽不横推', () => {
     for (const r of rules('.sx-expose-channels-body {')) expect(r).toContain('scrollbar-gutter: stable');
     const mobile = rules('.sx-mobile-expose > .sx-editor-modal-body {').find((r) => r.includes('padding-right: 9px'))!;

@@ -253,9 +253,13 @@ describe('其余异步一次/二次确认按钮原地 loading', () => {
     fireEvent.click(btn);
     await waitFor(() => expect(btn.getAttribute('aria-busy')).toBe('true'));
     expect(btn.disabled).toBe(true);
-    expect(btn.querySelector('.sx-busy-icon')).not.toBeNull();
+    // 刷新钮本身带 RefreshCw: 在途只转原图标，不再叠一层 BusyContent 转圈
+    expect(btn.querySelector('.sx-busy-icon')).toBeNull();
+    expect((btn.querySelector('svg') as SVGElement).style.animation).toContain('sx-spin');
+    expect(btn.textContent).toContain('Refresh QR code');
     resolveSecond({ ...begin1, deviceCode: 'd2', verifyUrl: 'https://example.test/2' });
     await waitFor(() => expect(btn.getAttribute('aria-busy')).not.toBe('true'));
+    expect((btn.querySelector('svg') as SVGElement).style.animation).toBe('');
   });
 
   it('队列暂停横幅「继续」钮在途 loading 并禁连点', async () => {

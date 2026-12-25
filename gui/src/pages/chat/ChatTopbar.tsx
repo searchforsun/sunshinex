@@ -144,8 +144,6 @@ interface ChatTopbarProps {
   readonly onToggleMenu?: () => void;
   /** 应用级导航(前进/后退)控制面(App 壳持历史);缺场不渲染钮对(旁路 Chat 免配) */
   readonly nav?: NavControls;
-  /** 电脑控制指示:控制类 computer-use 工具条在跑(use-chat-derived 派生)——顶栏会话名行右亮「正在控制」边框徽标 */
-  readonly computerUseActive?: boolean;
   /** Sunx 会话顶栏群入口（「sunx 内部顶部最右侧，[|] 左侧放置群图标，
    *  点击进入群聊」）：App 开群聊覆盖层；未配=不渲染。群 id 由本组件按行反查。 */
   readonly onOpenGroupChat?: (groupId: string) => void;
@@ -154,7 +152,7 @@ interface ChatTopbarProps {
 /** memo——宿主 Chat 的草稿 state 每键重渲整棵树,顶栏 props(值 +
  *  App/会话 hook 的稳定回调)与打字无关,memo 让按键帧整段跳过重渲 */
 export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.Element {
-  const { fixedTitle, titleEditing, titleDraft, setTitleDraft, commitTitle, setTitleEditing, displayTitle, sessionKind, onAdoptTitle, sessionId, channelChatId, blocks, computerUseActive, conn, onOpenTab, onOpError, archived, onArchive, journalId, root, onSessionsMutated, pins: pinsList, persistPins, menuClosed, onToggleMenu, nav, changesTotal, onOpenGroupChat } = props;
+  const { fixedTitle, titleEditing, titleDraft, setTitleDraft, commitTitle, setTitleEditing, displayTitle, sessionKind, onAdoptTitle, sessionId, channelChatId, blocks, conn, onOpenTab, onOpError, archived, onArchive, journalId, root, onSessionsMutated, pins: pinsList, persistPins, menuClosed, onToggleMenu, nav, changesTotal, onOpenGroupChat } = props;
   // 远程工作区根(Task 14,spec §9):ssh:// 形态会话根——「打开」分体钮(资源管理器/编辑器)不渲染,
   // 编辑器清单探测同拍跳过(daemon editors 直调对远程根 400 拒[T10 面],前端隐藏=双保险);
   // root==='default' 字面量与本地路径不受影响,远程暴露模式既有隐藏面不变。
@@ -698,13 +696,6 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
         {/* 「上面的状态普通模式下应该也显示,不然用户怎么去看当前状态」:
             计数按钮组=会话当前状态可视面,两种模式都显示(空 blocks 自身返回 null) */}
         <ChatDynButtons blocks={blocks ?? []} onOpenTab={onOpenTab} />
-        {/* 电脑控制期间会话名行右亮「正在控制」边框徽标(控制类 computer-use
-            工具在跑,use-chat-derived 派生,轮收束即隐) */}
-        {computerUseActive === true && (
-          <span className="sx-controlling-badge" role="status">
-            {t('Sunshinex is controlling your computer', 'Sunshinex 正在控制你的电脑')}
-          </span>
-        )}
         {/* 拖拽重构:顶栏窗拖拽单点落本空白带(顶栏左聚布局,钮全在带左,带吸右侧余量)——
             旧「容器 drag+按钮挖孔」在 CSS zoom 下拖拽位图挖孔坐标错位,抽屉态窗控簇([|]−□×)真实
             按下被吞(用户实测「抽屉态 [|] 点不动」根因);空白带与一切按钮几何互斥,无孔可挖 */}

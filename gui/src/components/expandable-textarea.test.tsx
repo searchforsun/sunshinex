@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ExpandableTextarea } from './expandable-textarea';
 import { ModalShell } from './modal-shell';
 import { setLanguage } from '../i18n';
@@ -67,6 +67,20 @@ describe('ExpandableTextarea 大文本域弹窗编辑/预览', () => {
     expect(onParentClose).not.toHaveBeenCalled();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onParentClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('弹窗头部编辑图标前有复制按钮：复制当前正文并回显已复制', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<ExpandableTextarea value="charter body" onChange={vi.fn()} ariaLabel="品性" modalTitle="品性" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand 品性' }));
+    const dialog = screen.getByRole('dialog', { name: '品性' });
+    const copyBtn = within(dialog).getByRole('button', { name: 'Copy' });
+    const editBtn = within(dialog).getByRole('button', { name: 'Edit' });
+    expect(copyBtn.compareDocumentPosition(editBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // 复制在编辑前面
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('charter body'));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Copied' })).toBeDefined());
   });
 
   it('空内容预览显示占位；disabled 时展开钮不可用', () => {

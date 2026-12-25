@@ -12,6 +12,8 @@ import { canOpenExternal } from './lib/open-external';
 import type { TrayAction, TrayRecent, UiLang } from './lib/lifecycle';
 import { TRAY_ICON_DATA_URL } from './lib/tray-icon';
 import { PRODUCT_LOGO_DATA_URL } from './lib/product-logo';
+import { ComputerUseTracker, overlayThemeOfColor } from './lib/computer-use-overlay';
+import { createComputerUseOverlay, type ComputerUseOverlay } from './overlay-window';
 import { startDaemon } from './daemon';
 import type { ShellDaemon } from './daemon';
 
@@ -44,6 +46,8 @@ const DAEMON_CLOSE_TIMEOUT_MS = 5_000;
 const trayLang = (): UiLang => resolveUiLangFromSetting(process.env.SUNSHINEX_LANGUAGE) ?? resolveUiLang(app.getLocale());
 
 let daemon: ShellDaemon | undefined;
+/** computer-use 桌面悬浮指示器（Windows 最上层顶部）：daemon 帧驱动，惰性建窗 */
+let computerUseOverlay: ComputerUseOverlay | undefined;
 /** daemon 收口幂等守卫：已发起则后续调用直接跳过（smoke 与 runQuit 共用同一路收口） */
 let daemonCloseInitiated = false;
 /** 驻留判定面：true=退出流程中，关窗放行真关闭。runQuit 与 before-quit（系统关机等）两处置位——双置幂等。 */
@@ -86,6 +90,12 @@ const runQuit = (): void => {
   if (quitInitiated) return;
   quitInitiated = true;
   quitting = true; // 退出流程中：后续关窗事件放行真关闭（before-quit 再置为双置幂等）
+  try {
+    computerUseOverlay?.dispose();
+    computerUseOverlay = undefined;
+  } catch {
+    /* 退出竞态忽略 */
+  }
   void closeDaemonBounded().finally(() => app.quit());
 };
 
@@ -191,6 +201,11 @@ if (!app.requestSingleInstanceLock()) {
     // 开机期玻璃蒙版在座时只记值不改色（win32 acrylic 需透明底），收口后落主题底层色
     let appBackgroundColor = nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9';
     let bootGlassActive = process.platform === 'win32';
+    // computer-use 桌面悬浮指示器：订阅 daemon 进程内全量帧（跨会话/主窗最小化仍实时），
+    // 控制类动作在跑时于桌面最上层顶部显示产品动态图标 + 动作气泡；无动作隐藏；明暗主题随应用
+    computerUseOverlay = createComputerUseOverlay(overlayThemeOfColor(appBackgroundColor));
+    const overlayTracker = new ComputerUseTracker((state) => computerUseOverlay?.update(state));
+    daemon.onFrame((frame) => overlayTracker.handleFrame(frame));
 
     // 2026-10-23 用户裁定三连:①窗口/任务栏图标=产品 logo;②原生菜单(File/Edit/View/Window)退役;
     // ③无边框化——原生标题栏隐身,−□× 由 GUI 自绘(应用按钮样式,preload 桥 IPC;WCO 方块样式退役)
@@ -283,6 +298,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('win:theme-bg', (_event, raw: unknown) => {
       if (typeof raw !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(raw)) return;
       appBackgroundColor = raw;
+      computerUseOverlay?.setTheme(overlayThemeOfColor(raw));
       if (bootGlassActive) return;
       const w = mainWindow;
       if (w === undefined || w.isDestroyed()) return;

@@ -47,10 +47,8 @@ export function GlobalRulesPane({ conn, refreshTick, onCreateInChat }: GlobalRul
         <div className="sx-raw-controls">
           {/* 前缀图标:RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
           <button type="button" className="sx-add-button sx-create-in-chat" disabled={ed.reading} aria-busy={ed.reading} onClick={ed.readNow}>
-            <BusyContent busy={ed.reading}>
-              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('Reload', '重新读取')}
-            </BusyContent>
+            <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" style={ed.reading ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
+            {t('Reload', '重新读取')}
           </button>
           {onCreateInChat !== undefined && (
             <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>

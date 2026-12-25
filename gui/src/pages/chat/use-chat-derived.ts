@@ -169,11 +169,6 @@ interface ChatDerivedDeps {
   readonly onTodoBatches?: (batches: TodoBatch[]) => void;
 }
 
-/** 电脑控制指示判定面单点在 computer-use-contract(技术债收敛:server 名/动作集与
- *  ToolEntry 图标前缀三方共用,原字面量复制改导入单点);原路径再导出保徽标测试与既有引用零迁移 */
-import { isComputerUseControlTool } from './computer-use-contract';
-export { isComputerUseControlTool };
-
 export function useChatDerived(deps: ChatDerivedDeps): {
   taskNameOf: (id: string) => string;
   taskAgentOf: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined;
@@ -189,8 +184,6 @@ export function useChatDerived(deps: ChatDerivedDeps): {
   taskDone: number;
   /** 任一团队任务运行中 */
   taskRunning: boolean;
-  /** 电脑控制徽标:控制类 computer-use 工具条在跑(顶栏「正在控制」判定) */
-  computerUseActive: boolean;
 } {
   const { chat, board, teams, onTodoBatches } = deps;
   /** P1 派生冻结:依赖改成员集键(structureVersion+seedGen 防重置等值碰撞)——纯内容帧
@@ -230,16 +223,6 @@ export function useChatDerived(deps: ChatDerivedDeps): {
   const taskRunning = boardTasks.some((x) => x.status === 'running');
   const taskDone = boardTasks.filter((x) => x.status === 'success').length;
 
-  /** 电脑控制徽标:运行轮内存在未收口的控制类 computer-use 工具条(pending/running)
-   *  ——running 门使轮收束即隐(异常中断遗留的未决条不长久驻留);冻结键沿派生面同口径
-   *  (成员/收口配对才重算,pending→running 翻转不改变判定结果) */
-  const computerUseActive = useMemo(
-    () =>
-      chat.status === 'running' &&
-      chat.entries.some((e) => e.kind === 'tool' && (e.status === 'pending' || e.status === 'running') && isComputerUseControlTool(e.name)),
-    [chat.status, chat.structureVersion, chat.seedGen],
-  );
-
   // 上报去重(性能面):entries 每 token 帧都换新引用——序列化签名不变就不上报,
   // 否则 App 级 setState 跟着每帧放大重渲染(稳定条 md 计数上涨,G14.174 回归)
   const batchSig = useMemo(() => JSON.stringify(todoBatches), [todoBatches]);
@@ -250,7 +233,7 @@ export function useChatDerived(deps: ChatDerivedDeps): {
     onTodoBatches?.(todoBatches);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batchSig]);
-  return { taskNameOf, taskAgentOf, teamNameOf, todoBatches, todoActive, todoTotal, taskActive, taskTotal, taskDone, taskRunning, computerUseActive };
+  return { taskNameOf, taskAgentOf, teamNameOf, todoBatches, todoActive, todoTotal, taskActive, taskTotal, taskDone, taskRunning };
 }
 
 /** §6 末条投影:各 run 段的末条 assistant 挂操作条。注意 run 条目在该段活动之前(reducer

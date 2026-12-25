@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Eye, Maximize2, Pencil, X } from 'lucide-react';
+import { Check, Copy, Eye, Maximize2, Pencil, X } from 'lucide-react';
 import { t } from '../i18n';
+import { useCopyFeedback } from '../use-copy-feedback';
 import { MarkdownCached, mdComponentsPlain } from '../pages/chat/md-render';
 import { ModalShell } from './modal-shell';
 
@@ -18,7 +19,7 @@ export interface ExpandableTextareaProps {
   readonly spellCheck?: boolean;
 }
 
-/** 大文本域 + hover 右上角展开钮：点击开加宽编辑/MD 预览弹窗（编辑/预览/退出三图标在右上角）。
+/** 大文本域 + hover 右上角展开钮：点击开加宽编辑/MD 预览弹窗（复制/编辑/预览/退出四图标在右上角）。
  *  弹窗与行内共用同一 value/onChange（实时回写父表单，退出不丢）；预览复用聊天 md 渲染管线。 */
 export function ExpandableTextarea({
   value,
@@ -33,6 +34,7 @@ export function ExpandableTextarea({
 }: ExpandableTextareaProps): JSX.Element {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  const { status: copied, copy } = useCopyFeedback();
 
   const openModal = (): void => {
     if (disabled) return;
@@ -74,6 +76,15 @@ export function ExpandableTextarea({
           closeButton={false}
           headerActions={
             <span className="sx-textarea-expand-acts">
+              <button
+                type="button"
+                className="sx-iconbtn sx-textarea-expand-act"
+                aria-label={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+                data-tip={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+                onClick={() => copy(value)}
+              >
+                {copied === 'ok' ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+              </button>
               <button
                 type="button"
                 className={`sx-iconbtn sx-textarea-expand-act${mode === 'edit' ? ' active' : ''}`}

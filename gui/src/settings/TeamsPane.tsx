@@ -320,13 +320,13 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
   const ordered = [...(data?.entries ?? [])].sort((a, b) => (a.source === b.source ? 0 : a.source === 'project' ? -1 : 1));
   const visible = ordered.filter((e) => match(`${e.id} ${e.name} ${e.description ?? ''}`));
 
-  /** lead Select 选项=当前合并 members（随勾选/手输实时变——失效选项即时消失；行首图标+名称） */
+  /** lead Select 选项=当前合并 members（随勾选/手输实时变——失效选项即时消失；行首图标+名称+id 描述，同成员下拉） */
   const mergedPreview = form !== null ? mergeMembers(form.members, form.extraMembers) : [];
   const leadOptions = [
     { v: '', l: t('None', '无') },
     ...mergedPreview.map((m) => {
       const k = knownById.get(m);
-      return { v: m, l: k?.name ?? m, leading: logoSpan(k?.logo, 14) };
+      return { v: m, l: k?.name ?? m, desc: m, leading: logoSpan(k?.logo, 14) };
     }),
   ];
   const memberNeedle = memberQuery.trim().toLowerCase();
