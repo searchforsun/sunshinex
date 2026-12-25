@@ -70,7 +70,7 @@ export async function runServe(args: CliArgs): Promise<void> {
   const assembled = assembleGuiModel(buildModel(args.flags), providerRoot, args.flags);
   for (const w of assembled.warnings) console.error(t(`settings warning: ${w}`, `settings 警告：${w}`));
   const daemon = new GuiDaemon({ model: assembled.model, staticRoot, providerRoot });
-  const s = await daemon.start({ port, ...(tokenFlag !== undefined ? { token: tokenFlag } : {}) });
+  const s = await daemon.start({ port, ...(tokenFlag !== undefined ? { token: tokenFlag } : {}), discovery: { source: 'serve' } });
 
   // token 带外通道（§4.3）：写 <dataDir>/serve-token（dataDir 首启可能不存在，recursive 建）——工作区级
   // 落档只在给了预选目录时（无预选无工作区可挂，仅终端打印；GUI 首页建会话后 T2 workspace.json 补发现面）。

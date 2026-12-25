@@ -74,7 +74,7 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
   // 被占即回落临时端口;偏好落盘由 main 侧负责
   if (preferredPort !== undefined) {
     try {
-      const s = await daemon.start({ port: preferredPort });
+      const s = await daemon.start({ port: preferredPort, discovery: { source: 'desktop' } });
       return { port: s.port, token: s.token, close: () => daemon.close() };
     } catch (err) {
       // 失败原因不断言为端口占用(EACCES/装配错同落此路径),携原 err 如实记日志
@@ -82,6 +82,6 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
       await yieldLoop();
     }
   }
-  const s = await daemon.start({ port: 0 });
+  const s = await daemon.start({ port: 0, discovery: { source: 'desktop' } });
   return { port: s.port, token: s.token, close: () => daemon.close() };
 }

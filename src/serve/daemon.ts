@@ -43,6 +43,7 @@ import { saveReplay } from './pty-replay-store';
 import { ConfigWatcher } from '../catalog/watch';
 import { setOnCatalogWrite } from '../catalog/io';
 import { userConfigDir } from '../config/env';
+import { clearDaemonDiscovery, writeDaemonDiscovery } from '../config/daemon-discovery';
 import * as configHandlers from './config-handlers';
 import * as skillsHandlers from './config-handlers.skills';
 import * as providersHandlers from './config-handlers.providers';
@@ -145,10 +146,12 @@ interface GuiDaemonOpts {
   remoteBundleDir?: string;
 }
 
-/** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3） */
+/** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3）；
+ *  discovery 在场即启动写 `<userConfigDir>/daemon.json` 发现档、关闭按本进程 pid 清理 */
 interface GuiDaemonStartOpts {
   port?: number;
   token?: string;
+  discovery?: { source: 'desktop' | 'serve' };
 }
 
 /** start 回执：port 为实际监听端口；close 与 GuiDaemon.close 同一幂等收口 */
@@ -350,6 +353,8 @@ export class GuiDaemon {
    *  共享同一实例(池按 id 寻档连接),测试注假池且未注 remoteHostStore 时缺省 undefined(T6「假池
    *  不读档案」语义保留)——hostName 查档降级空串,行仍出列 */
   private readonly remoteHosts: HostStore | undefined;
+  /** 发现档清理标记：start 带 discovery 写档后置真，close 内按本进程 pid 清理（幂等） */
+  private discoveryRequested = false;
 
   constructor(opts: GuiDaemonOpts) {
     // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
@@ -1075,7 +1080,20 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       isKnownSession: (jid) => [...this.sessions.values()].some((s) => s.attachedJournalId === jid),
     });
     this.retentionSweeper.start();
-    return { port: addr.port, token, close: () => this.close() };
+    if (opts?.discovery !== undefined) {
+      writeDaemonDiscovery({
+        port: addr.port,
+        ...(token !== undefined ? { token } : {}),
+        pid: process.pid,
+        source: opts.discovery.source,
+        startedAt: Date.now(),
+      });
+      this.discoveryRequested = true;
+    }
+    const clearDiscovery = (): void => {
+      if (opts?.discovery !== undefined) clearDaemonDiscovery(process.pid);
+    };
+    return { port: addr.port, token, close: () => { clearDiscovery(); return this.close(); } };
   }
 
   /** 存量定时执行会话补标(「定时任务的会话时间左侧显示定时任务图标」)：
@@ -1103,6 +1121,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   /** 幂等 teardown：单次化落链（closePromise 守卫），升级拒绝面同判 */
   close(): Promise<void> {
+    if (this.discoveryRequested) clearDaemonDiscovery(process.pid);
     if (!this.closePromise) this.closePromise = this.teardown();
     return this.closePromise;
   }
