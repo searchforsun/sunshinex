@@ -5,7 +5,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { AgentRole, ModelTier, OutputStyle, ReasoningEffort, SessionEvent, SessionKind, SubagentSpawnInput } from '../types';
-import type { ExternalSessionOptions } from '../types';
 import { parseEffort } from '../config/effort';
 import { userConfigDir } from '../config/env';
 import { currentSettingsEnv } from '../config/settings';
@@ -34,7 +33,7 @@ import { FORK_CATALOG_LOAD_EXCLUDED, FORK_EXCLUDED_TOOLS, SUNX_ORCHESTRATION_TOO
 import { makeTaskWaitTool } from './tools/task-wait';
 import { makeAskQuestionTool } from './tools/builtin';
 import type { ModelAdapter, ModelRouter } from '../model/adapter';
-import type { AskUserSeam } from '../types';
+import type { AskUserSeam, ExternalSessionOptions } from '../types';
 import { parseSessionOptions, type ExternalAgentSpec } from '../config/external-agents';
 import type { ExternalAgentRunner } from './external-agents/runner';
 import { unknownExternalAgentMessage } from './external-agents/runner';

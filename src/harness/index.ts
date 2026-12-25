@@ -121,7 +121,7 @@ export interface HarnessOptions {
    *  宿主（serve/session.ts）持 TimerController（单活跃调度位+id 铸造+journal 机制行落档），
    *  harness 只透传。缺省不注册=工具执行期 NOT_SUPPORTED 确定降级（dispatch team 缝先例） */
   schedule?: {
-    arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string };
+    arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string; sessionOptions?: ExternalSessionOptions }): { id: string; replacedId?: string };
   };
   /** send_channel_message 接缝（spec §6;「补上 send_channel_message」）：
    *  通道绑定会话的主动推送出口（daemon lifecycleIo channelSendFor 按 sessionId 注入）——
