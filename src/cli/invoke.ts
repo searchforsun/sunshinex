@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'paths', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -82,6 +82,7 @@ export function usageText(): string {
                                           manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<path>])
   sunshinex settings get <key> | set <key> <value> [--scope=global|project]
                                           read or write a semantic settings key (unknown keys fail with exit 1)
+  sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
                                           manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] | --url=<u>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
   sunshinex providers list|add|set|remove|key|test [--scope=global|project] [--root <dir>] [--json]
@@ -125,6 +126,7 @@ export function usageText(): string {
                                           管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<路径>]）
   sunshinex settings get <键> | set <键> <值> [--scope=global|project]
                                           读写语义设置键（未知键报错并退出码 1）
+  sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
                                           管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] | --url=<地址>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
   sunshinex providers list|add|set|remove|key|test [--scope=global|project] [--root <目录>] [--json]

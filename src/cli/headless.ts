@@ -13,6 +13,7 @@ import { runAgents } from './commands/agents';
 import { runSettings } from './commands/settings-cli';
 import { runProviders } from './commands/providers';
 import { runMcpCommand } from './commands/mcp';
+import { runPaths } from './commands/paths';
 import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
 import { loadSettingsChain } from '../config/settings';
 import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
@@ -107,6 +108,11 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       // runSettings 吃原始 token 形态（string[]，返回 exit code）：positional 透传，settings 词汇表旗标
       // 按 parseArgs 拆装结果回填（Task 18；get/set 的 --scope 两级定位）
       return dispatchCatalogCommand(args, SETTINGS_FLAG_KEYS, runSettings);
+    case 'paths': {
+      const code = await runPaths([...args.positional, ...backfillFlags(args.flags, ['json'])]);
+      if (code !== 0) process.exitCode = code;
+      return;
+    }
     case 'tui': {
       if (opts.runTui === undefined) {
         console.error(t('interactive TUI is not available in this CLI bundle', '此 CLI 束不提供交互式 TUI'));
