@@ -50,7 +50,12 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
   for (const id of CREATOR_IDS) {
     const s = read(id);
     assert.ok(s.includes('four columns') && s.includes('Description') && s.includes('Recommended default') && s.includes('Alternatives'), `${id} must require four-column choice tables (Item/Description/Recommended default/Alternatives)`);
+    assert.ok(s.includes('When editing an existing item, show its current content first'), `${id} must show current content before edits and evaluate custom input impact`);
+    assert.ok(s.includes('ask_question') && s.includes('multiple: true'), `${id} must guide ask_question selection mode`);
   }
+  const promptSkill = read('prompt-strategy-creator');
+  assert.ok(promptSkill.includes('one or more') && promptSkill.includes('original text of each selected policy'), 'prompt-strategy-creator must support multi-select then show original texts');
+  assert.ok(promptSkill.includes('evaluate and state its impact before confirmation'), 'prompt-strategy-creator must evaluate custom rule impact');
 });
 
 test('creator skills: live-refresh semantics match runtime and GUI behavior', () => {

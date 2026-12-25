@@ -15,17 +15,20 @@ Add or refine the user's global AGENTS.md norms: the short conventions that shou
 - Talk about global norms and the user's conventions, not file paths, CLI commands/flags, raw JSON, field names, error codes or storage details. Never paste command output or raw errors. If a command fails, correct it internally or explain the problem and the next step in plain language.
 - Keep the global rules concise and durable; they apply to every project on this machine.
 - When you present choices or a confirmation as a table, use four columns: `Item | Description | Recommended default | Alternatives`. Description gives a one-sentence plain-language explanation for every row and never stays blank (use the localized UI explanation when one exists); Alternatives lists the real choices, and when the list is long you may summarize or omit the extra values.
+- When editing an existing item, show its current content first: for a text field show the current text verbatim, for structured settings show the current values. Then give your recommended change with a one-line reason. If the user supplies their own wording or values, explain what it will affect and what stays unchanged; call out conflicts when they matter.
+- When asking the user to choose with ask_question, pick the right mode: set multiple: true when more than one choice can be selected (for example policies, members, tools or fields to edit); use single-select only when exactly one choice is valid; set allowCustom: true when free-form input is allowed.
 
 ## 1. Collect requirements and options
 
 - Discover first (internal, read-only, no confirmation needed):
-  - `sunshinex rules get --json` to read the complete current global norms. Never overwrite without reading them first; if none exist yet, start from an empty text.
+  - `sunshinex rules get --json` to read the complete current global norms. Never overwrite without reading them first; if none exist yet, start from an empty text. When the user asks to review or change the norms, show the current text verbatim in a quote or code block before proposing edits instead of replacing it with a summary.
   - `sunshinex settings get globalAgents` only when the user asks where the norms live or whether a custom location is configured.
   - `sunshinex paths --json` to locate where temporary spec files are staged.
   - Remote workspace: run every discovery command with `exec host:'local'`.
 - If the user already described rules to add, remove or reword, draft the exact new or changed lines, preserve all unrelated content, and validate:
   - This is a merge, not a blind overwrite: keep existing sections intact unless the user explicitly asks to remove or reword them.
   - Surface existing rules that conflict with or are superseded by the new idea; do not silently delete them.
+  - When the user supplies their own rule or wording, evaluate and state its impact before confirmation: which existing rules it adds to, rewords, conflicts with or supersedes, what behavior changes, where it applies, when it takes effect, and what unrelated content remains unchanged.
   - The norms are plain Markdown. There are no model, permission or per-project fields; this flow edits the global norms only.
   - If the user wants conventions for one project only, explain that project-specific instructions belong to that project's own AGENTS.md and not to this global flow.
   - If an idea conflicts or is invalid, explain why and offer alternatives; never silently substitute.
@@ -33,7 +36,7 @@ Add or refine the user's global AGENTS.md norms: the short conventions that shou
 
 ## 2. Confirm before saving
 
-Show the exact addition or edit as a before/after summary (do not dump unrelated content or secrets), using the localized labels where helpful. Explain in plain language when it takes effect: new conversations use the updated norms right away, a conversation already in progress is told about the update at its next message, and the Global norms page refreshes automatically without a restart. Mention a custom rules location only when the user asks where they live. Never show raw file paths by default, source labels, or command output. Wait for explicit confirmation before writing anything.
+Show the current norms text verbatim first if it was not shown yet, then the exact addition or edit as a clear before/after diff (for very long norms, quote the affected section and state that the rest is preserved; do not include secrets). Explain in plain language when it takes effect: new conversations use the updated norms right away, a conversation already in progress is told about the update at its next message, and the Global norms page refreshes automatically without a restart. Mention a custom rules location only when the user asks where they live. Never show raw file paths by default, source labels, or command output. Wait for explicit confirmation before writing anything.
 
 ## 3. Save the norms (internal)
 
