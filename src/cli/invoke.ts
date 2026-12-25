@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'paths', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'paths', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -87,6 +87,8 @@ export function usageText(): string {
                                           manage prompt policy slot overrides (seven fixed slots; delete restores the builtin default)
   sunshinex rules get [--json] | set (--file=<path> | --spec-file=<abs>) [--json]
                                           read or write the global AGENTS.md rules file
+  sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]
+                                          manage the agent team catalog (default scope global; add <id> --name=<n> [--description=<d>] [--version=<v>] [--members=a,b] [--lead=<id>] [--body-file=<path>] | --spec-file=<abs>)
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
                                           manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] | --url=<u>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
@@ -136,6 +138,8 @@ export function usageText(): string {
                                           管理提示词策略槽位覆盖档（七槽固定；delete 恢复内置默认）
   sunshinex rules get [--json] | set (--file=<路径> | --spec-file=<绝对路径>) [--json]
                                           读写全局 AGENTS.md 规范文件
+  sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]
+                                          管理智能体团队目录（缺省 scope 为 global；add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>] | --spec-file=<绝对路径>）
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
                                           管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] | --url=<地址>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）

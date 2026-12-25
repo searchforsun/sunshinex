@@ -16,6 +16,7 @@ import { runMcpCommand } from './commands/mcp';
 import { runPrompts, PROMPTS_FLAG_KEYS } from './commands/prompts';
 import { runRules, RULES_FLAG_KEYS } from './commands/rules';
 import { runPaths } from './commands/paths';
+import { runTeams, TEAMS_FLAG_KEYS } from './commands/teams';
 import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
 import { loadSettingsChain } from '../config/settings';
 import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
@@ -117,6 +118,9 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
     case 'rules':
       // runRules 吃原始 token 形态（string[]，返回 exit code）：positional 透传，rules 词汇表旗标回填
       return dispatchCatalogCommand(args, RULES_FLAG_KEYS, runRules);
+    case 'teams':
+      // runTeams 吃原始 token 形态（string[]，返回 exit code）：positional 透传，teams 词汇表旗标回填
+      return dispatchCatalogCommand(args, TEAMS_FLAG_KEYS, runTeams);
     case 'paths': {
       const code = await runPaths([...args.positional, ...backfillFlags(args.flags, ['json'])]);
       if (code !== 0) process.exitCode = code;
