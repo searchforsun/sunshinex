@@ -49,12 +49,79 @@ function localAbsInput(raw: string): string {
   }
   return p;
 }
+
+/** write/edit host 入参归一（spec §4.1）：缺省/null/'session' 归会话设备，'local' 显式宿主机，其余拒绝 */
+function allowedHost(v: unknown): 'session' | 'local' {
+  if (v === undefined || v === null || v === 'session') return 'session';
+  if (v === 'local') return 'local';
+  throw new CodedToolError('INVALID_ARG', `host must be 'session', 'local', or null; got ${JSON.stringify(v)}`);
+}
+
+/** host:'local' 写路径校验单点：与 localAbsInput 同形，写族专属文案（宿主机无会话根语义） */
+function localAbsInputWrite(raw: string): string {
+  const p = raw.trim();
+  if (!path.isAbsolute(p)) {
+    throw new CodedToolError('INVALID_ARG', `host='local' writes require an absolute path on the daemon host (e.g. D:/sunshinex/... on Windows or /home/... on POSIX); got a relative path: ${raw}`);
+  }
+  return p;
+}
+
+/** ReadGuard 命名空间单点：host:'local' 读快照加 local: 前缀，防远端与本机同字面路径快照互覆 */
+const hostReadKey = (hostLocal: boolean, abs: string): string => (hostLocal ? `local:${abs}` : abs);
+
+/** edit 匹配/行尾自适应/唯一性校验纯函数（本地与 host-local 共用）：字面优先，跨行未命中时剥 \r 归一
+ *  定位并按映射回原始字节、插入串随命中区间行尾；错误文案保留目标路径 */
+function applyEdit(content: string, oldString: string, newString: string, replaceAll: boolean, target: string): string {
+  let count = content.split(oldString).length - 1;
+  let newContent: string | null = count > 0 ? content.split(oldString).join(newString) : null;
+  // 行尾自适应匹配(autocrlf=true 工作树文件 CRLF、模型串 LF,字面匹配
+  // 必然失配且重读无解):字面未命中且 old_string 跨行时剥归一定位、按映射回原始字节替换,
+  // 插入串按命中区间的实际行尾形态写回——文件行尾保持原样不混杂;LF 文件归一是恒等,零行为变化
+  if (newContent === null && oldString.includes('\n')) {
+    const map: number[] = [];
+    let norm = '';
+    for (let i = 0; i < content.length; i += 1) {
+      if (content[i] === '\r') continue; // \r(含 \r\n 前半)从归一形态剥离——不落映射(映射键=归一位)
+      norm += content[i];
+      map.push(i);
+    }
+    map.push(content.length); // 归一末位→原始末位(尾锚)
+    const normOld = oldString.replace(/\r\n/g, '\n');
+    const normNew = newString.replace(/\r\n/g, '\n');
+    const starts: number[] = [];
+    for (let i = norm.indexOf(normOld); i !== -1; i = norm.indexOf(normOld, i + normOld.length)) starts.push(i);
+    if (starts.length > 0) {
+      if (starts.length > 1 && !replaceAll) throw new CodedToolError('INVALID_ARG', `old_string matches ${starts.length} locations in ${target} (modulo line endings) — include more surrounding context to make it unique, or pass replaceAll=true`);
+      count = starts.length;
+      // 逐段拼接:命中区间的原始字节不动(行尾保真),插入串按区间实际行尾形态归一
+      let out = '';
+      let cursor = 0;
+      for (const st of starts) {
+        const origStart = map[st]!;
+        const origEnd = map[st + normOld.length - 1]! + 1; // 末命中字符+1: 边界 CR 归文件(不进区间)
+        out += content.slice(cursor, origStart);
+        const region = content.slice(origStart, origEnd);
+        out += region.includes('\r\n') ? normNew.replace(/\n/g, '\r\n') : normNew;
+        cursor = origEnd;
+      }
+      out += content.slice(cursor);
+      newContent = out;
+    }
+  }
+  if (newContent === null) throw new CodedToolError('INVALID_ARG', `old_string not found in ${target} — the file content differs from what you assumed; read the file now and base old_string on its current text, do not retry from memory`);
+  if (count > 1 && !replaceAll) throw new CodedToolError('INVALID_ARG', `old_string matches ${count} locations in ${target} — include more surrounding context to make it unique, or pass replaceAll=true`);
+  return newContent;
+}
 import { createWorktree, readRegistry, isDirty, randomWorktreeName } from '../worktree';
 import { writeDiffStat } from './write-diffstat';
 import { resolveDataDir } from '../../config/data-dir';
 
 /** §9.3 快照过期回执文案（写链恒英文单语——AGENTS.md §14；置于模块级避免每次 builtinTools 调用重建） */
 const AGENTS_STALE_NOTICE = 'AGENTS.md rewritten — session snapshot is stale until the next refresh point';
+
+/** write/edit host 入参描述（spec 2026-12-25-creator-skills-cli §4.1；英文单语） */
+const HOST_WRITE_DESCRIPTION =
+  "Which machine to write on: 'session' (default, pass null) = the session's workspace device — an SSH remote host for ssh:// workspaces; 'local' = the Sunshinex daemon host itself — the machine where this app runs (its config files live there); for a remote session, paths for 'local' must be absolute on the daemon host. Only pass 'local' when the task explicitly needs files on that machine.";
 
 /** webfetch 网络护栏（O1，HARNESS-BACKLOG P1）：网络调用必带超时（慢端点挂死整轮）+ 下载量上限
  *  （大文件不再 res.text() 全量读入）。超时旋钮经 SUNSHINEX_WEBFETCH_TIMEOUT_MS 调用期注入（测试
@@ -417,7 +484,7 @@ export function builtinTools(
           }
         }
         const content = await be.readFile(abs);
-        readGuard?.record(abs, content); // 先读守卫:读成功即记快照(edit 校验基准;图片分支无文本读不记)
+        readGuard?.record(hostReadKey(hostLocal, abs), content); // 先读守卫:读成功即记快照(edit 校验基准;图片分支无文本读不记)
         if (range === '') return execOut(fitOut('read', content));
         // 形态语义：L<a>-<b> 闭区间；L<a> 与 L<a>- 同义（a 行到尾）；L-<b>（前 b 行）；越界钳制到文件实际范围
         const m = /^L(?<a>\d+)?(?:-(?<b>\d+)?)?$/.exec(range);
@@ -471,20 +538,37 @@ export function builtinTools(
       parameters: {
         type: 'object',
         additionalProperties: false,
-        required: ['path', 'content'],
+        required: ['path', 'content', 'host'],
         properties: {
           path: { type: 'string', description: 'File path — absolute preferred; relative paths resolve from the project root (the UI displays it relative to the workspace automatically)' },
           content: { type: 'string', description: 'Full file content to write' },
+          host: { type: ['string', 'null'], description: HOST_WRITE_DESCRIPTION },
         },
       },
       name: 'write',
       description:
-        "Write a file's full content — creates the file when it does not exist and replaces it entirely when it does, so pass the complete final content (not a diff or partial change); targeted modification of an existing file belongs to edit; read the file first when preserving unchanged regions matters; relative paths are anchored at the project root; writes outside the trusted roots go through permission checks (approval or rejection)",
+        "Write a file's full content — creates the file when it does not exist and replaces it entirely when it does, so pass the complete final content (not a diff or partial change); targeted modification of an existing file belongs to edit; read the file first when preserving unchanged regions matters; relative paths are anchored at the project root; writes outside the trusted roots go through permission checks (approval or rejection); in a remote workspace, pass host='local' to write an absolute path on the Sunshinex daemon host itself",
       category: 'write',
       display: { verb: 'WRITE', targetFields: ['path'] },
       executor: async (input: ToolInput) => {
+        const host = allowedHost(input.host);
+        const hostLocal = hostLocalRequested({ ...input, host }, safety.isRemote);
         const p = String(input.path);
         const content = String(input.content ?? '');
+        if (hostLocal) {
+          // host:'local' 写 daemon 主机（远程会话本机访问）：绝对路径校验 + localBackend 落盘；
+          // 不写会话快照、不走记忆接缝、不触发 AGENTS 过期回执（本机文件不属于会话工作区）
+          const abs = localAbsInputWrite(p);
+          let pre: string | undefined;
+          try {
+            pre = await safety.localBackend.readFile(abs);
+          } catch {
+            pre = undefined;
+          }
+          await safety.localBackend.writeFile(abs, content);
+          const stat = writeDiffStat(pre, content);
+          return execOut(stat !== undefined ? `written ${stat}` : 'written');
+        }
         return commitFileWrite(p, content, undefined, 'written');
       },
     },
@@ -492,26 +576,48 @@ export function builtinTools(
       parameters: {
         type: 'object',
         additionalProperties: false,
-        required: ['path', 'oldString', 'newString', 'replaceAll'],
+        required: ['path', 'oldString', 'newString', 'replaceAll', 'host'],
         properties: {
           path: { type: 'string', description: 'File path — absolute preferred; relative paths resolve from the project root (the UI displays it relative to the workspace automatically)' },
           oldString: { type: 'string', description: 'Exact current text to replace, matched literally (no regex, no fuzzy matching); it must appear exactly once in the file unless replaceAll is true' },
           newString: { type: 'string', description: 'Exact replacement text; empty string deletes the matched text' },
           replaceAll: { type: ['boolean', 'null'], description: 'Replace every occurrence instead of requiring a unique match' },
+          host: { type: ['string', 'null'], description: HOST_WRITE_DESCRIPTION },
         },
       },
       name: 'edit',
       description:
-        'Edit an existing file by exact string replacement — modify file content in place (token cost scales with the change, not the file size); old_string is matched literally against the CURRENT file content and must appear exactly once in the file unless replaceAll is true; new_string is the replacement text (empty string deletes the match); read the file with the read tool BEFORE editing — always when editing a file for the first time in this run or when editing many files in one batch (read each target first, then edit), and again whenever the file may have changed since your last read; this is enforced: editing a file you have not read, or that changed since your last read, is rejected (NOT_READ / STALE_READ); file creation and whole-content replacement belong to write; line endings are handled transparently: matching tolerates CRLF vs LF differences and replacements preserve the existing line endings of the file (CRLF files stay CRLF); edits outside the trusted roots go through permission checks (approval or rejection)',
+        'Edit an existing file by exact string replacement — modify file content in place (token cost scales with the change, not the file size); old_string is matched literally against the CURRENT file content and must appear exactly once in the file unless replaceAll is true; new_string is the replacement text (empty string deletes the match); read the file with the read tool BEFORE editing — always when editing a file for the first time in this run or when editing many files in one batch (read each target first, then edit), and again whenever the file may have changed since your last read; this is enforced: editing a file you have not read, or that changed since your last read, is rejected (NOT_READ / STALE_READ); file creation and whole-content replacement belong to write; line endings are handled transparently: matching tolerates CRLF vs LF differences and replacements preserve the existing line endings of the file (CRLF files stay CRLF); edits outside the trusted roots go through permission checks (approval or rejection); in a remote workspace, pass host=\'local\' to edit an absolute path on the Sunshinex daemon host itself',
       category: 'write',
       display: { verb: 'EDIT', targetFields: ['path'] },
       executor: async (input: ToolInput) => {
+        const host = allowedHost(input.host);
+        const hostLocal = hostLocalRequested({ ...input, host }, safety.isRemote);
         const p = String(input.path);
         const oldString = String(input.oldString ?? '');
         const newString = String(input.newString ?? '');
         const replaceAll = input.replaceAll === true;
         if (oldString.length === 0) throw new CodedToolError('INVALID_ARG', 'old_string is empty — pass the exact current text to replace');
         if (oldString === newString) throw new CodedToolError('INVALID_ARG', 'old_string and new_string are identical — nothing to change');
+        if (hostLocal) {
+          // host:'local' 编辑 daemon 主机（远程会话本机访问）：localBackend 读写；ReadGuard 走 local: 命名空间；
+          // 不写会话快照/记忆接缝/AGENTS 回执
+          const abs = localAbsInputWrite(p);
+          let content: string;
+          try {
+            content = await safety.localBackend.readFile(abs);
+          } catch (err) {
+            if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') throw err;
+            throw new CodedToolError('INVALID_ARG', `file not found: ${abs} — edit modifies an existing file; use write to create one`);
+          }
+          const key = hostReadKey(true, abs);
+          readGuard?.ensureRead(key, content);
+          const newContent = applyEdit(content, oldString, newString, replaceAll, abs);
+          await safety.localBackend.writeFile(abs, newContent);
+          readGuard?.record(key, newContent); // 守卫快照随编辑前进（host-local 命名空间）
+          const stat = writeDiffStat(content, newContent);
+          return execOut(stat !== undefined ? `edited ${stat}` : 'edited');
+        }
         const target = resolveProjectPath(root, p);
         let content: string;
         try {
@@ -521,46 +627,9 @@ export function builtinTools(
           if ((err as NodeJS.ErrnoException | null)?.code !== 'ENOENT') throw err;
           throw new CodedToolError('INVALID_ARG', `file not found: ${target} — edit modifies an existing file; use write to create one`);
         }
-        readGuard?.ensureRead(target, content); // 先读守卫:NOT_READ/STALE_READ 硬闸——匹配失败前先拦「凭记忆编辑」
-        let count = content.split(oldString).length - 1;
-        let newContent: string | null = count > 0 ? content.split(oldString).join(newString) : null;
-        // 行尾自适应匹配(autocrlf=true 工作树文件 CRLF、模型串 LF,字面匹配
-        // 必然失配且重读无解):字面未命中且 old_string 跨行时剥归一定位、按映射回原始字节替换,
-        // 插入串按命中区间的实际行尾形态写回——文件行尾保持原样不混杂;LF 文件归一是恒等,零行为变化
-        if (newContent === null && oldString.includes('\n')) {
-          const map: number[] = [];
-          let norm = '';
-          for (let i = 0; i < content.length; i += 1) {
-            if (content[i] === '\r') continue; // \r(含 \r\n 前半)从归一形态剥离——不落映射(映射键=归一位)
-            norm += content[i];
-            map.push(i);
-          }
-          map.push(content.length); // 归一末位→原始末位(尾锚)
-          const normOld = oldString.replace(/\r\n/g, '\n');
-          const normNew = newString.replace(/\r\n/g, '\n');
-          const starts: number[] = [];
-          for (let i = norm.indexOf(normOld); i !== -1; i = norm.indexOf(normOld, i + normOld.length)) starts.push(i);
-          if (starts.length > 0) {
-            if (starts.length > 1 && !replaceAll) throw new CodedToolError('INVALID_ARG', `old_string matches ${starts.length} locations in ${target} (modulo line endings) — include more surrounding context to make it unique, or pass replaceAll=true`);
-            count = starts.length;
-            // 逐段拼接:命中区间的原始字节不动(行尾保真),插入串按区间实际行尾形态归一
-            let out = '';
-            let cursor = 0;
-            for (const st of starts) {
-              const origStart = map[st]!;
-              const origEnd = map[st + normOld.length - 1]! + 1; // 末命中字符+1: 边界 CR 归文件(不进区间)
-              out += content.slice(cursor, origStart);
-              const region = content.slice(origStart, origEnd);
-              out += region.includes('\r\n') ? normNew.replace(/\n/g, '\r\n') : normNew;
-              cursor = origEnd;
-            }
-            out += content.slice(cursor);
-            newContent = out;
-          }
-        }
-        if (newContent === null) throw new CodedToolError('INVALID_ARG', `old_string not found in ${target} — the file content differs from what you assumed; read the file now and base old_string on its current text, do not retry from memory`);
-        if (count > 1 && !replaceAll) throw new CodedToolError('INVALID_ARG', `old_string matches ${count} locations in ${target} — include more surrounding context to make it unique, or pass replaceAll=true`);
-        readGuard?.record(target, newContent); // 守卫快照随编辑前进:连环编辑基于上一次编辑后的态,无需重读
+        readGuard?.ensureRead(hostReadKey(false, target), content); // 先读守卫:NOT_READ/STALE_READ 硬闸——匹配失败前先拦「凭记忆编辑」
+        const newContent = applyEdit(content, oldString, newString, replaceAll, target);
+        readGuard?.record(hostReadKey(false, target), newContent); // 守卫快照随编辑前进:连环编辑基于上一次编辑后的态,无需重读
         // 记忆写入接缝/影子快照/diff 统计同 write 一份实现（commitFileWrite 单点；edit 已读原文直传 pre-image）
         return commitFileWrite(p, newContent, content, 'edited');
       },
