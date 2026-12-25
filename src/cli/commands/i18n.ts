@@ -1,19 +1,19 @@
 /**
- * sunshinex i18n（creator skills 界面词表查询面，离线）：
- * 读取自动生成的 i18n KV 目录（src/i18n-catalog.generated.ts，源=src/ 与 gui/src/ 的静态
- * t(en, zh) 调用），按当前 CLI/GUI 语言返回「英文界面标签 → 当前语言界面标签」映射。
- * skill 先 `sunshinex i18n --json --labels=Name,Model` 取当前语言术语，再对用户说话——
- * 不再在 skill 正文里硬编码中文说明。
+ * sunshinex i18n（界面词表查询面，离线）：
+ * - --keys=<key,...>：读新语义词库查询索引（src/i18n/generated/catalog.generated.ts），返回稳定
+ *   语义 key 的当前语言文本与 description；creator skills 的稳定查询面（spec P0/P4 演进）；
+ * - --labels=<English UI label,...>：迁移期兼容旧自动生成 t(en,zh) 目录（P5 清除）；
+ * - 两者数据源独立：P0 阶段 --labels 结果保持零变化，--keys 走新词库。
  */
-import { getLanguage, t } from '../../i18n';
+import { getLanguage, t, type Language } from '../../i18n';
 import { I18N_CATALOG } from '../../i18n-catalog.generated';
+import { I18N_QUERY_INDEX } from '../../i18n/generated/catalog.generated';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 
-export const I18N_FLAG_KEYS: readonly string[] = ['json', 'labels'];
+export const I18N_FLAG_KEYS: readonly string[] = ['json', 'keys', 'labels'];
 
-/** 精确（忽略大小写）匹配英文界面标签；重复英文键取目录排序首个；未命中进 missing */
-function lookupTerms(labels: string[], language: 'en' | 'zh'): { terms: Record<string, string>; missing: string[] } {
+function lookupTerms(labels: string[], language: Language): { terms: Record<string, string>; missing: string[] } {
   const terms: Record<string, string> = {};
   const missing: string[] = [];
   if (labels.length === 0) {
@@ -36,13 +36,60 @@ function lookupTerms(labels: string[], language: 'en' | 'zh'): { terms: Record<s
   return { terms, missing };
 }
 
+function lookupKeys(
+  keys: string[],
+  language: Language,
+): { terms: Record<string, string>; descriptions: Record<string, string>; missing: string[] } {
+  const byKey = new Map(I18N_QUERY_INDEX.map((entry) => [entry.key, entry]));
+  const terms: Record<string, string> = {};
+  const descriptions: Record<string, string> = {};
+  const missing: string[] = [];
+  const wanted = keys.length === 0 ? I18N_QUERY_INDEX.map((entry) => entry.key) : keys;
+  for (const raw of wanted) {
+    const key = raw.trim();
+    if (key === '') continue;
+    const entry = byKey.get(key);
+    if (entry === undefined) {
+      if (!missing.includes(key)) missing.push(key);
+      continue;
+    }
+    terms[key] = entry.text[language] ?? entry.text.en ?? key;
+    const description = entry.description[language] ?? entry.description.en;
+    if (description !== undefined && description !== '') descriptions[key] = description;
+  }
+  return { terms, descriptions, missing };
+}
+
 export function runI18n(args: string[]): number {
-  const p = parseSubArgs(args, { value: ['labels'], bool: ['json'] });
+  const p = parseSubArgs(args, { value: ['labels', 'keys'], bool: ['json'] });
   const json = p.flags.json === true;
-  if (p.bad || p.positional.length > 0) return emitError('INVALID_ARG', 'usage: sunshinex i18n [--labels=<English UI label,...>] [--json]', json);
+  const hasLabels = typeof p.flags.labels === 'string';
+  const hasKeys = typeof p.flags.keys === 'string';
+  if (p.bad || p.positional.length > 0 || (hasLabels && hasKeys)) {
+    return emitError('INVALID_ARG', 'usage: sunshinex i18n [--keys=<key,...>] [--labels=<English UI label,...>] [--json]', json);
+  }
+  const language = getLanguage();
+  if (hasKeys) {
+    const rawKeys = p.flags.keys as string;
+    const keys = rawKeys === '' ? [] : rawKeys.split(',').map((s) => s.trim()).filter((s) => s !== '');
+    const { terms, descriptions, missing } = lookupKeys(keys, language);
+    if (json) {
+      emitJson({
+        ok: true,
+        language,
+        terms,
+        ...(Object.keys(descriptions).length > 0 ? { descriptions } : {}),
+        ...(missing.length > 0 ? { missing } : {}),
+      });
+    } else {
+      for (const [key, text] of Object.entries(terms)) console.log(`${key} = ${text}`);
+      for (const [key, description] of Object.entries(descriptions)) console.log(`${key}.description = ${description}`);
+      if (missing.length > 0) console.error(t(`unknown keys: ${missing.join(', ')}`, `未知键：${missing.join('、')}`));
+    }
+    return 0;
+  }
   const rawLabels = typeof p.flags.labels === 'string' ? p.flags.labels : '';
   const labels = rawLabels === '' ? [] : rawLabels.split(',').map((s) => s.trim()).filter((s) => s !== '');
-  const language = getLanguage();
   const { terms, missing } = lookupTerms(labels, language);
   if (json) {
     emitJson({ ok: true, language, terms, ...(missing.length > 0 ? { missing } : {}) });

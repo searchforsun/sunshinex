@@ -94,8 +94,8 @@ export function usageText(): string {
   sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
                                           manage external coding agents (global only; add|update <id> --preset=<p> | --command=<cmd> [--arg=<a>] [--env=K=V] [--dialect=<d>] [--approval=ask|deny|allow] [--probe-arg=<a>] | --spec-file=<abs>; test probes installation)
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
-  sunshinex i18n [--labels=<en,en,...>] [--json]
-                                          look up current-language UI labels from the generated t(en, zh) catalog (offline)
+  sunshinex i18n [--keys=<key,key,...>] [--labels=<en,en,...>] [--json]
+                                          look up current-language UI text and descriptions (--keys: semantic catalog; --labels: legacy UI labels)
   sunshinex expose status [--json] | config (--host=<domain> --token=<token|install command> | --clear) [--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]
                                           manage the remote-access tunnel via the running daemon (tokens are never printed)
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
@@ -163,8 +163,8 @@ export function usageText(): string {
   sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
                                           管理外置编程智能体（仅全局；add|update <id> --preset=<预置> | --command=<命令> [--arg=<参数>] [--env=K=V] [--dialect=<方言>] [--approval=ask|deny|allow] [--probe-arg=<参数>] | --spec-file=<绝对路径>；test 探测安装态）
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
-  sunshinex i18n [--labels=<en,en,...>] [--json]
-                                          按当前界面语言查询自动生成的界面词表（离线）
+  sunshinex i18n [--keys=<键,键,...>] [--labels=<en,en,...>] [--json]
+                                          按当前界面语言查询文本与说明（--keys 查语义词库；--labels 为旧界面标签兼容查询）
   sunshinex expose status [--json] | config（--host=<域名> --token=<token|整条安装命令> | --clear）[--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]
                                           经运行中 daemon 管理远程访问隧道（输出永不回显 token）
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]

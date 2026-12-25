@@ -21,10 +21,10 @@ function runCli(args: string[], home: string) {
   });
 }
 
-test('i18n --labels returns current-language UI terms (zh/en) and reports missing labels', () => {
+test('i18n --labels keeps legacy UI-label lookup (zh/en) and reports missing labels', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'i18ncli-'));
   try {
-    const zh = runCli(['i18n', '--json', '--labels=Name,Model,Reasoning effort,No Such Label'], home);
+    const zh = runCli(['--language=zh', 'i18n', '--json', '--labels=Name,Model,Reasoning effort,No Such Label'], home);
     assert.equal(zh.status, 0, zh.stderr);
     const zj = JSON.parse(zh.stdout ?? '') as { ok: boolean; language: string; terms: Record<string, string>; missing?: string[] };
     assert.equal(zj.ok, true);
@@ -41,6 +41,45 @@ test('i18n --labels returns current-language UI terms (zh/en) and reports missin
     assert.equal(ej.terms['Name'], 'Name');
     assert.equal(ej.terms['Model'], 'Model');
     assert.equal(ej.terms['Memory extraction'], 'Memory extraction');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('i18n --keys returns semantic keys, current-language text and descriptions', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'i18ncli-'));
+  try {
+    const zh = runCli(
+      ['--language=zh', 'i18n', '--json', '--keys=common.action.save,settings.agent.crossSessionMemory,missing.key.here'],
+      home,
+    );
+    assert.equal(zh.status, 0, zh.stderr);
+    const zj = JSON.parse(zh.stdout ?? '') as {
+      ok: boolean;
+      language: string;
+      terms: Record<string, string>;
+      descriptions?: Record<string, string>;
+      missing?: string[];
+    };
+    assert.equal(zj.ok, true);
+    assert.equal(zj.language, 'zh');
+    assert.equal(zj.terms['common.action.save'], '保存');
+    assert.equal(zj.terms['settings.agent.crossSessionMemory'], '跨会话记忆');
+    assert.equal(zj.descriptions?.['settings.agent.crossSessionMemory'], '让这个智能体跨会话保留自己的记忆。');
+    assert.equal(zj.descriptions?.['common.action.save'], undefined);
+    assert.deepEqual(zj.missing, ['missing.key.here']);
+
+    const en = runCli(['--language=en', 'i18n', '--json', '--keys=settings.agent.isolatedWorkspace'], home);
+    assert.equal(en.status, 0, en.stderr);
+    const ej = JSON.parse(en.stdout ?? '') as {
+      ok: boolean;
+      language: string;
+      terms: Record<string, string>;
+      descriptions?: Record<string, string>;
+    };
+    assert.equal(ej.language, 'en');
+    assert.equal(ej.terms['settings.agent.isolatedWorkspace'], 'Isolated workspace');
+    assert.equal(ej.descriptions?.['settings.agent.isolatedWorkspace'], 'Runs this role in a separate Git worktree.');
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
