@@ -1,4 +1,4 @@
-import { Loader2, Pencil, PlugZap } from 'lucide-react';
+import { Loader2, Pencil, PlugZap, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
@@ -148,9 +148,11 @@ interface ProvidersPaneProps {
   readonly conn: ProvidersPaneConn;
   /** T21 config-changed 订阅 tick(providers 资源计数——外部改动信号,变化即重拉) */
   readonly refreshTick?: number;
+  /** 「在会话中创建」回调(壳下发):工具栏追加对应钮;未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.Element {
+export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPaneProps): JSX.Element {
   const [view, setView] = useState<SettingsView | null>(() => swrGet<SettingsView>(conn, 'settings:view:') ?? null);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -463,6 +465,12 @@ export function ProvidersPane({ conn, refreshTick }: ProvidersPaneProps): JSX.El
           <button type="button" className="sx-add-button" onClick={() => openProviderModal(null)}>
             {t('+ Add provider', '+ 新增提供方')}
           </button>
+          {onCreateInChat !== undefined && (
+            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+              <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('Create in chat', '在会话中创建')}
+            </button>
+          )}
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
         {actionError !== '' && <ErrorBanner text={actionError} />}

@@ -17,7 +17,8 @@ import { ResourceToolbar, resourceCacheKey, useResourcePane } from './use-resour
  * Task 24 PluginsPane 重构(Phase F 第三面板):一屏式卡片列表——T21 共享组件
  * verbatim 消费(McpPane/T23 同款骨架)。工具栏三件套(入页):ScopeSelect
  * 作用域下拉+SearchBar(200ms 防抖过滤 id/name/description,弹性)——无新增钮(插件由目录
- * 扫描发现,安装=目录拷贝,非用户创建面,无新增 op 端点);主体 ul.sx-rc-list ×
+ * 扫描发现,安装=目录拷贝,非用户创建面,无新增 op 端点);壳下发 onCreateInChat 时工具栏
+ * 追加「在会话中创建」钮(创作者技能 chip);主体 ul.sx-rc-list ×
  * ResourceCard(title=名/subtitle 无/chips=版本+平台不支持标/badge=SourceBadge(builtin|user)/
  * 开关=启停/折叠详情=ID·servers·skills 元信息+configSchema 键说明+config 原值只读——卡片详情
  * 折叠保留)。
@@ -74,6 +75,8 @@ interface PluginsPaneProps {
   /** 目标选择器选项面(壳下发:全局+全部注册项目按名;未接=直渲/桩测缺省 全局+当前 root) */
   /** T21 config-changed 订阅 tick(plugins 资源计数——外部改动信号,变化即重拉) */
   readonly refreshTick?: number;
+  /** 「在会话中创建」回调(壳下发):工具栏追加对应钮;未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
 /** 枚举值显示 label(「枚举值即说明,用 label+i18n」):值名即键,t 落中文;
@@ -122,7 +125,7 @@ const buildValues = (
   return { ok: true, config };
 };
 
-export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: PluginsPaneProps): JSX.Element {
+export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onCreateInChat }: PluginsPaneProps): JSX.Element {
   const cachedPlugins = swrGet<{ plugins: PluginRow[]; warnings?: string[] }>(conn, resourceCacheKey('plugins', root, scope));
   const [rows, setRows] = useState<PluginRow[] | null>(() => cachedPlugins?.plugins ?? null);
   /** 装载聚合警告(pane 尾展开;可选防旧 daemon——GET 载荷恒带,结构面留宽) */
@@ -320,7 +323,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick }: P
     <section className="sx-settings-form" aria-label="settings pane plugins">
       <h2>{t('Plugins', '插件')}</h2>
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
-        scopeConn={conn} searchPlaceholder={t('Search plugins', '搜索插件')} />
+        scopeConn={conn} searchPlaceholder={t('Search plugins', '搜索插件')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {rows === null && loadError === '' && <EmptyState text={t('Loading plugins…', '加载插件清单…')} />}

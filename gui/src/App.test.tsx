@@ -21,6 +21,7 @@ import type { SessionEvent } from '../../src/types';
 import { App } from './App';
 import { setLanguage } from './i18n';
 import { creatorToken } from './settings/create-in-chat';
+import { openCreateInChat } from './settings/create-in-chat-bus';
 import { emptyBoard, applyBoardEvent } from './projection';
 import { highlightCode } from './highlight';
 import type { SnapshotTranscriptEntry } from './chat-reducer';
@@ -2033,6 +2034,19 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     expect(screen.getByLabelText('welcome')).toBeDefined();
     const ta = screen.getByLabelText('welcome goal') as HTMLTextAreaElement;
     expect(ta.value).toBe(creatorToken('skills'));
+    unmount();
+  });
+
+  it('全局 create-in-chat bus:App 注册处理器 → 弹窗/设置页统一上抛退设置层回欢迎页预填创作者 chip', async () => {
+    const { unmount } = await enterChat();
+    openSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
+    expect(await screen.findByLabelText('settings pane Skills')).toBeDefined();
+    act(() => openCreateInChat('prompts'));
+    await waitFor(() => expect(document.querySelector('.sx-settings-overlay')).toBeNull());
+    expect(screen.getByLabelText('welcome')).toBeDefined();
+    const ta = screen.getByLabelText('welcome goal') as HTMLTextAreaElement;
+    expect(ta.value).toBe(creatorToken('prompts'));
     unmount();
   });
 

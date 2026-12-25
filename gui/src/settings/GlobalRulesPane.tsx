@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, SquarePen } from 'lucide-react';
 import { t } from '../i18n';
 import { useRawEditor } from '../use-raw-editor';
 import { BusyContent } from '../components/busy';
@@ -31,9 +31,11 @@ interface GlobalRulesPaneProps {
   readonly conn: GlobalRulesPaneConn;
   /** config-changed 'agents-doc' tick（壳下发）：变化即自动重读磁盘（外部/他窗改动信号） */
   readonly refreshTick?: number;
+  /** 「在会话中创建」回调（壳下发）：raw 控制行追加对应钮；未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function GlobalRulesPane({ conn, refreshTick }: GlobalRulesPaneProps): JSX.Element {
+export function GlobalRulesPane({ conn, refreshTick, onCreateInChat }: GlobalRulesPaneProps): JSX.Element {
   const read = useCallback((): Promise<{ content: string | null }> => conn.agentsDocGet(), [conn]);
   const write = useCallback((content: string): Promise<void> => conn.agentsDocPut(content), [conn]);
   const ed = useRawEditor({ read, write, readDeps: [conn, refreshTick] }); // 无清场:原文保留在途换新
@@ -48,6 +50,12 @@ export function GlobalRulesPane({ conn, refreshTick }: GlobalRulesPaneProps): JS
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" style={ed.reading ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
             {t('Reload', '重新读取')}
           </button>
+          {onCreateInChat !== undefined && (
+            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+              <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('Create in chat', '在会话中创建')}
+            </button>
+          )}
         </div>
         {ed.loadError !== '' && <p className="home-error" role="alert">{ed.loadError}</p>}
         <textarea

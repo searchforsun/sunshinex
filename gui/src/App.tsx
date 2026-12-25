@@ -48,6 +48,7 @@ import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
 import { ChannelsPane } from './settings/ChannelsPane';
+import { setCreateInChatHandler } from './settings/create-in-chat-bus';
 import { useAppExpose } from './use-app-expose';
 import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 
@@ -803,6 +804,12 @@ function AppShell(): JSX.Element {
     closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage, closeGroupChat: closeSunxGroupChat });
+  // 「在会话中创建」全局 bus(弹窗/设置页统一上抛):use-app-menu 恒稳回调注册为处理器,
+  // 卸载清空(跨层组件经 openCreateInChat(target) 触发,免逐层 prop drilling)
+  useEffect(() => {
+    setCreateInChatHandler(createSettingsInChatStable);
+    return () => setCreateInChatHandler(null);
+  }, [createSettingsInChatStable]);
   // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单:「远程项目三个点下
   // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
   // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动

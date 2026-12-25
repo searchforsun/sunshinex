@@ -162,8 +162,8 @@ interface SettingsShellProps {
   /** 指定落点面板(托盘「快捷键」直达/全局搜索跳转):对象身份变化即切换,缺省=「通用」;
    *  row=目标行锚(data-setting-key),面板异步装载后重试滚入视野 */
   readonly requestedPane?: { readonly id: string; readonly row?: string };
-  /** 「在会话中创建」上抛口(参考定时任务同款入口):skills/agents/teams/mcp 四
-   *  资源页工具栏钮 → App 退设置层回欢迎页预填创作者技能 chip;未接不渲染钮 */
+  /** 「在会话中创建」上抛口(参考定时任务同款入口):各面板工具栏/页头钮 →
+   *  App 退设置层回欢迎页预填创作者技能 chip;未接不渲染钮 */
   readonly onCreateInChat?: (pane: CreatorTarget) => void;
 }
 
@@ -314,29 +314,29 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
     switch (activePane) {
       case 'providers':
         //  提供方页即全局——不下发 root/scope/下拉选项(页面不再提供项目切换)
-        return <ProvidersPane key="providers" conn={conn} refreshTick={refreshTick.providers} />;
+        return <ProvidersPane key="providers" conn={conn} refreshTick={refreshTick.providers} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('providers') : undefined} />;
       case 'voice':
         // 语音输入(2026-12-17):总开关+语音模型配置——STT 端点机器级全局档,providers 即全局先例
-        return <VoicePane key="voice" conn={conn} refreshTick={refreshTick.settings} />;
+        return <VoicePane key="voice" conn={conn} refreshTick={refreshTick.settings} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('voice-models') : undefined} />;
       case 'remote':
         // 远程主机(remote-workspace-ssh T13,spec §9):主机档案机器级全局档,channels pane 即
         // 全局先例——不下发 root/scope;refreshTick['remote-hosts']=T10 handlers CRUD 直发帧,
         // pane 收帧重拉清单(外部/他窗改档实时回显)
-        return <RemoteHostsPane key="remote" conn={conn} refreshTick={refreshTick['remote-hosts']} />;;
+        return <RemoteHostsPane key="remote" conn={conn} refreshTick={refreshTick['remote-hosts']} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('remote-hosts') : undefined} />;
       // case 'channels' 撤除:通道面迁远程访问弹窗右列,设置壳不再承载
       case 'mcp':
         return <McpPane key="mcp" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.mcp} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('mcp') : undefined} />;
       case 'plugins':
-        return <PluginsPane key="plugins" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.plugins} />;
+        return <PluginsPane key="plugins" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.plugins} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('plugins') : undefined} />;
       case 'agents':
         return <AgentsPane key="agents" conn={conn} root={targetRoot} scope={scope} onScopeChange={onTargetChange} refreshTick={refreshTick.agents} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('agents') : undefined} />;
       case 'external-agents':
         // 外置智能体(external-agents Task 12,spec §6):页面即全局——externalAgents 恒全局档,
         // providers/voice 即全局先例,不下发 root/scope;refreshTick.settings=op 写内 notify 帧
-        return <ExternalAgentsPane key="external-agents" conn={conn} refreshTick={refreshTick.settings} />;
+        return <ExternalAgentsPane key="external-agents" conn={conn} refreshTick={refreshTick.settings} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('external-agents') : undefined} />;
       case 'global-rules':
         // 全局规范:全局 AGENTS.md 编辑器——仅全局作用域,无 root/下拉
-        return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick['agents-doc']} />;
+        return <GlobalRulesPane key="global-rules" conn={conn} refreshTick={refreshTick['agents-doc']} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('global-rules') : undefined} />;
       case 'prompts':
         // 提示词策略(动态提示词槽位 T19,spec §7; 改版资源页
         // 统一形态):MCP 同款五件下发——目标选择器状态留本壳(scope/onScopeChange/scopeOptions);

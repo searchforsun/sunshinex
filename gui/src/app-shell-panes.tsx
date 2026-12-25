@@ -180,8 +180,8 @@ export interface AppShellPanesProps {
   openSession: (sessionId: string, root: string, journalId?: string, inheritWelcomeDraft?: boolean, kindHint?: string) => void;
   scheduleFocus: string | null;
   createScheduleInChatStable: () => void;
-  /** 设置资源页「在会话中创建」:skills/agents/teams/mcp 面板工具栏钮上抛链 */
-  createSettingsInChatStable: (pane: CreatorTarget) => void;
+  /** 「在会话中创建」:设置页面板钮上抛链(目标见 CreatorTarget) */
+  createSettingsInChatStable: (target: CreatorTarget) => void;
   openJournalSessionStable: (journalId: string, root: string) => void;
   closeSchedulesStable: () => void;
   sidebarAnim: CollapseReturn;

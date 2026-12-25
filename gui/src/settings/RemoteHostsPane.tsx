@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, PlugZap, Trash2 } from 'lucide-react';
+import { Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
 import { RemoteStatusBadge, CardCopy } from '../components/project-row-ui';
 import { t } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
@@ -50,9 +50,11 @@ interface RemoteHostsPaneProps {
   /** config-changed 'remote-hosts' tick(壳层 useConfigChanged 下发):变化即重拉(外部改动/
    *  他窗改档信号;0=初值,挂载首拉同拍) */
   readonly refreshTick?: number;
+  /** 「在会话中创建」回调(壳下发):页头工具栏追加对应钮;未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps): JSX.Element {
+export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: RemoteHostsPaneProps): JSX.Element {
   /** 主机清单(null=首拉中);loadError=清单拉取失败(删除错误转弹窗内错误行,
    *  行内 delError 位退役) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
@@ -145,6 +147,12 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
         >
           {t('+ New host', '+ 添加主机')}
         </button>
+        {onCreateInChat !== undefined && (
+          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+            <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+            {t('Create in chat', '在会话中创建')}
+          </button>
+        )}
       </div>
       {loadError !== '' && (
         <>

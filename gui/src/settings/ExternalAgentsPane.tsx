@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bot, Loader2, Pencil, PlugZap, Trash2 } from 'lucide-react';
+import { Bot, Loader2, Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet } from '../swr-cache';
@@ -119,9 +119,11 @@ interface ExternalAgentsPaneProps {
   readonly conn: ExternalAgentsPaneConn;
   /** config-changed tick（settings 资源——外部改动/写回信号,变化即重拉） */
   readonly refreshTick?: number;
+  /** 「在会话中创建」回调（壳下发）：工具栏追加对应钮；未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProps): JSX.Element {
+export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: ExternalAgentsPaneProps): JSX.Element {
   const [data, setData] = useState<ExternalAgentsView | null>(
     () => swrGet<ExternalAgentsView>(conn, resourceCacheKey('external-agents', '', 'global')) ?? null,
   );
@@ -293,6 +295,12 @@ export function ExternalAgentsPane({ conn, refreshTick }: ExternalAgentsPaneProp
       {/* 工具栏仅搜索——页面即全局（externalAgents 恒全局档,零作用域下拉） */}
       <div className="sx-res-toolbar">
         <SearchBar value={query} onChange={setQuery} placeholder={t('Search external agents', '搜索外置智能体')} />
+        {onCreateInChat !== undefined && (
+          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+            <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+            {t('Create in chat', '在会话中创建')}
+          </button>
+        )}
       </div>
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}

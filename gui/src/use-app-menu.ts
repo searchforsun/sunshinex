@@ -3,7 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { t } from './i18n';
 import { setCollapsed, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import type { TabStates, TabTypeId, TabParams } from './tabs/tab-state';
-import { creatorEntity, creatorToken, settingsCreateExample } from './settings/create-in-chat';
+import { creatorEntity, creatorToken } from './settings/create-in-chat';
 import { entityRefRegister } from './components/entity-ref';
 import type { CreatorTarget } from './settings/create-in-chat';
 import { useAppLinks } from './use-app-links';
@@ -63,7 +63,9 @@ export function useAppMenu(opts: {
   openScheduleFromSearchStable: (id: string) => void;
   closeSchedulesStable: () => void;
   createScheduleInChatStable: () => void;
-  /** 设置资源页「在会话中创建」:pane=落点面板(提示词按面板分条) */
+  /** 「在会话中创建」统一入口:target=创作者技能目标(设置页/弹窗共用) */
+  createInChatStable: (target: CreatorTarget) => void;
+  /** 旧名别名(设置资源页既有消费面):同 createInChatStable */
   createSettingsInChatStable: (pane: CreatorTarget) => void;
   openLiveSeatStable: (journalId: string) => boolean;
   newChatFromMenu: () => void;
@@ -127,14 +129,15 @@ export function useAppMenu(opts: {
     setPage('welcome');
     recordNav({ k: 'welcome' });
   });
-  /** 设置资源页「在会话中创建」(与定时任务同链路):关设置覆盖层 → 欢迎页预填
-   *  对应目标创建技能实体 chip(见 settings/create-in-chat.ts) */
-  const createSettingsInChatStable = useStableCallback((pane: CreatorTarget): void => {
+  /** 「在会话中创建」(与定时任务同链路):退层(关设置覆盖层)→ 欢迎页预填对应目标
+   *  创建技能实体 chip(见 settings/create-in-chat.ts) */
+  const createInChatStable = useStableCallback((target: CreatorTarget): void => {
     revealMain(); // 落主区欢迎面,主区覆盖态先唤起(同上)
     closeGroupChat();
     if (settingsOpen) closeSettings();
-    entityRefRegister(creatorToken(pane), creatorEntity(pane));
-    presetCompose(null, settingsCreateExample(pane));
+    const token = creatorToken(target);
+    entityRefRegister(token, creatorEntity(target));
+    presetCompose(null, token);
     setPage('welcome');
     recordNav({ k: 'welcome' });
   });
@@ -180,7 +183,7 @@ export function useAppMenu(opts: {
   return {
     toggleMenuStable, menuNav, openSessionFromMenu, closeDirViewStable,
     openSettingsFromMenu, openSettingsPaneStable, openSchedulesFromMenu, openScheduleFromSearchStable,
-    closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
+    closeSchedulesStable, createScheduleInChatStable, createInChatStable, createSettingsInChatStable: createInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   };
 }

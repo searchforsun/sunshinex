@@ -1,4 +1,4 @@
-import { Loader2, Pencil, PlugZap } from 'lucide-react';
+import { Loader2, Pencil, PlugZap, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
@@ -64,9 +64,11 @@ interface VoicePaneProps {
   readonly conn: VoicePaneConn;
   /** config-changed tick(settings 资源——外部改动/写回信号,变化即重拉) */
   readonly refreshTick?: number;
+  /** 「在会话中创建」回调(壳下发):工具栏追加对应钮;未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
+export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps): JSX.Element {
   const [view, setView] = useState<SettingsView | null>(() => swrGet<SettingsView>(conn, 'settings:view:') ?? null);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -278,6 +280,12 @@ export function VoicePane({ conn, refreshTick }: VoicePaneProps): JSX.Element {
           <button type="button" className="sx-add-button" onClick={openAddModal}>
             {t('+ Add voice model', '+ 新增语音模型')}
           </button>
+          {onCreateInChat !== undefined && (
+            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+              <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('Create in chat', '在会话中创建')}
+            </button>
+          )}
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
         {actionError !== '' && <ErrorBanner text={actionError} />}

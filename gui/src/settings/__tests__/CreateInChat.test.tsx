@@ -112,4 +112,14 @@ describe('create-in-chat creator mapping', () => {
     expect(CREATOR_SKILLS['sunx-group'].label).toBe('sunx-creator');
     expect(CREATOR_SKILLS['prompts'].label).toBe('prompt-strategy-creator');
   });
+
+  it('旧四资源面板与提示词策略各自预填对应创作者 chip（互异，与 use-app-menu 预填同源）', () => {
+    const legacy = ['skills', 'agents', 'teams', 'mcp', 'prompts'] as const;
+    expect(settingsCreateExample('skills')).toBe('⟦   skill-creator⟧');
+    expect(settingsCreateExample('agents')).toBe('⟦   agent-creator⟧');
+    expect(settingsCreateExample('teams')).toBe('⟦   team-creator⟧');
+    expect(settingsCreateExample('mcp')).toBe('⟦   mcp-creator⟧');
+    expect(settingsCreateExample('prompts')).toBe('⟦   prompt-strategy-creator⟧');
+    expect(new Set(legacy.map(creatorToken)).size).toBe(5);
+  });
 });
