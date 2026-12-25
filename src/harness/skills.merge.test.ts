@@ -11,10 +11,10 @@ function makeRoot(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-skillmerge-'));
 }
 
-/** B-P1 内置插件隔离值：sunshinex 五技能随包启用（defaultEnabled true），清单长度按夹具标定的用例
+/** B-P1 内置插件隔离值：sunshinex 二十二技能随包启用（defaultEnabled true），清单长度按夹具标定的用例
  *  经停用槽排除内置贡献（facade.list 走 loadSkills(root) 无 opts 注入口，builtinRoot 隔离不可达）；
  *  路径按仓根 cwd 解析，normSkillDir 归一后命中 */
-const builtinDisabled = ['bro', 'sharpen', 'reframe', 'ketchup', 'interrogate', 'reflect', 'skill-creator', 'skill-installer', 'plugin-creator'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
+const builtinDisabled = ['agent-creator', 'bro', 'channel-creator', 'custom-domain-creator', 'external-agent-creator', 'global-rules-creator', 'interrogate', 'ketchup', 'mcp-creator', 'plugin-creator', 'project-creator', 'prompt-strategy-creator', 'provider-creator', 'reflect', 'reframe', 'remote-host-creator', 'sharpen', 'skill-creator', 'skill-installer', 'sunx-creator', 'team-creator', 'voice-creator'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
 
 /** 项目根技能：写 <root>/.sunshinex/skills/{id}/skill.md（三级根之项目级） */
 function writeUserSkill(root: string, id: string, name: string): void {
@@ -92,7 +92,7 @@ test('无 .data/skills 目录：零影响，learnedCount 为 0', () => {
   process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(root, 'global-skills');
   // HOME 桩：真家 ~/.claude/.cursor 兼容根技能与真全局 settings 的插件启用面不得泄入 list 长度断言（裸跑隔离，套跑已由 scripts/test-env.cjs 同钉）
   process.env.HOME = path.join(root, 'home');
-  // B-P1：facade.list() 走 loadSkills(root) 无 opts 注入口——内置插件五技能贡献经停用槽排除
+  // B-P1：facade.list() 走 loadSkills(root) 无 opts 注入口——内置插件二十二技能贡献经停用槽排除
   process.env.SUNSHINEX_DISABLED_SKILLS = builtinDisabled;
   try {
     writeUserSkill(root, 'greet', 'Greet');

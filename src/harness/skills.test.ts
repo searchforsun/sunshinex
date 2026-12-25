@@ -91,7 +91,7 @@ test('loadSkills：扫描项目根 .sunshinex/skills/{id}/skill.md，无 skill.m
   process.env.SUNSHINEX_DATA_DIR = path.join(dir, '.data');
   process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(dir, 'global-skills-root');
   process.env.HOME = path.join(dir, 'home'); // HOME 桩：隔绝真全局 settings 的插件启用面（与 withCompatEnv 同口径）
-  const isolatedOpts = { builtinRoot: path.join(dir, 'no-builtin-plugins') }; // B-P1：一并隔绝内置插件贡献（sunshinex:* 五种子随包启用，精确断言需隔离）
+  const isolatedOpts = { builtinRoot: path.join(dir, 'no-builtin-plugins') }; // B-P1：一并隔绝内置插件贡献（sunshinex:* 二十二种子随包启用，精确断言需隔离）
   try {
     assert.deepEqual(loadSkills(dir, isolatedOpts), []);
     fs.mkdirSync(path.join(dir, '.sunshinex', 'skills', 'alpha'), { recursive: true });
