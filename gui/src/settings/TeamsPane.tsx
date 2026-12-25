@@ -1,16 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Bot, Check, ChevronDown, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Bot, Pencil, Search, UsersRound, X } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import type { AgentsView, BuiltinRole, TeamEntryView, TeamFrontmatterInput, TeamsOpInput, TeamsView } from '../connection';
-import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ResourceCard } from './components';
+import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
+import { SourceBadge } from './SourceBadge';
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
-import { Select } from '../components/controls';
-import { BusyContent } from '../components/busy';
+import { Select, useDropUp } from '../components/controls';
 import { ExpandableTextarea } from '../components/expandable-textarea';
-import { ClampBlock } from '../clamp-block';
 import { swrGet } from '../swr-cache';
 import { externalLogoOf } from '../ext-agent-logos';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
@@ -22,18 +20,18 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  *
  * 结构（Task 21 共享组件 verbatim 消费，AgentsPane 同款）：工具栏三件套（ScopeSelect 目标
  * 选择器+SearchBar（200ms 防抖过滤 id/name/description）+「+ New」钮一行）；主体 ul.sx-rc-list ×
- * ResourceCard（title=id 注册表键/subtitle=name/chips=成员逐个+shadowed 标注/badge=
- * SourceBadge/正文直显）；增改 → EditorModal 居中模态（id 编辑态锁定；写作用域随壳——无本地
- * scope select）。teams 无 builtins（serve 响应只设 view 键）——无 agents 面的内建只读段。
+ * 智能体同款横卡（图标 + id/name/来源徽标 + 描述行；编辑/删除图标在开关左侧；无详情折叠）；
+ * 增改 → EditorModal 居中模态（id 编辑态锁定；写作用域随壳——无本地 scope select）。
+ * teams 无 builtins（serve 响应只设 view 键）——无 agents 面的内建只读段。
  *
  * 排序（ledger 裁定）：wire 序=global→project（catalog 清单序）——pane 侧排**显示副本**
  * project 先（仅显示序，不改 wire 数据语义；op 均按行 source 取参，不受显示序影响）。
  *
- * 成员编辑（ledger R3 裁定的组合形态）：已知 agent id 复选列表（=agentsView.builtins 四角色 +
- * agentsView.view.entries，行显 `id — name`——conn.agentsView 供数据源，读取失败静默降级空集，
- * 手输兜底仍在）+「额外 id（空格分隔）」文本输入（自由键入新 id）；提交时合并+逐项 trim+
- * 去重保首现；空集本地拦（daemon 400 同文案）。lead=Select，选项=当前合并 members；提交守卫
- * lead ∈ members——勾选变更致 lead 失效时不落键（catalog upsertTeam 同裁决，前端预守卫）。
+ * 成员编辑：下拉筛选框（可输入过滤 id/名称/描述）选中一个即落一张已选成员卡（可移除；已选项
+ * 下拉显 ✓）；数据源=agentsView.builtins 四角色 + agentsView.view.entries（读取失败静默降级空集，
+ * extraMembers 历史 id 作为卡保留）；提交时合并+逐项 trim+去重保首现；空集本地拦（daemon 400
+ * 同文案）。lead=Select（图标+名称），选项=当前合并 members；提交守卫 lead ∈ members——变更致
+ * lead 失效时不落键（catalog upsertTeam 同裁决，前端预守卫）。
  *
  * id 安全面（AMENDMENT  口径）：新增态本地校验严格 kebab（daemon isValidTeamId 同款
  * 正则与文案——id 拼目录路径，大写/下划线/点开头/路径穿越一律行内拦）；编辑态锁定。
@@ -85,6 +83,13 @@ interface TeamFormState {
 /** 弹窗会话态：add=新增（source=写作用域=壳 scope）；edit=编辑某卡（source=卡 source——可写卡
  *  的 source 与壳作用域一致，见 canWrite） */
 type DrawerState = { mode: 'add' | 'edit'; source: 'project' | 'global'; id: string };
+
+interface KnownAgent {
+  readonly id: string;
+  readonly name: string;
+  readonly desc?: string;
+  readonly logo?: string;
+}
 
 /** 成员合并单点（ledger R3）：已知勾选+手输 extra（空白分隔）→ 逐项 trim、去空、去重保首现 */
 function mergeMembers(checked: string[], extraText: string): string[] {
@@ -144,23 +149,29 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
     onData: setData,
     put: (input) => conn.putTeamOp(input),
   });
-  /** 额外成员 chips(不在上方卡片中的既有 id):extraMembers 空格串存储形态不变(提交合并单点
+  /** 额外成员 chips(不在成员卡中的既有 id):extraMembers 空格串存储形态不变(提交合并单点
    *  不触),chip 列表只是可视形态,摘除回写;自定义 id 添加入口按裁定移除(先到智能体页创建) */
   const customMembers = form?.extraMembers.split(/\s+/).filter((x) => x !== '') ?? [];
-  /** 卡面章程详情全文缓存(详情展开=320px 固定高纵滚,编辑器同高)——
-   *  key=`${source}:${id}`;展开首拍拉 teamBody 全文,失败回退 bodyPreview(防重拉循环) */
-  const [bodyMap, setBodyMap] = useState<Record<string, string>>({});
-  /** 详情全文拉取在途键（按钮原地 loading） */
-  const [detailBusy, setDetailBusy] = useState('');
-  /** 详情展开键(「左右还是没对齐」:details display:contents 的匿名内容盒使
-   *  展开面宽度算错=右侧留白——改显式展开态,详情面板作为卡片内整宽块渲染) */
-  const [openKey, setOpenKey] = useState<string>('');
+  /** 成员下拉筛选框态：选中一个即加卡（关闭弹层）；输入框按 id/名称/描述筛选项 */
+  const [memberPickOpen, setMemberPickOpen] = useState(false);
+  const [memberQuery, setMemberQuery] = useState('');
+  const memberWrapRef = useRef<HTMLDivElement | null>(null);
+  const memberPopRef = useRef<HTMLDivElement | null>(null);
+  const memberDropUp = useDropUp(memberPickOpen, memberWrapRef, memberPopRef);
+  useEffect(() => {
+    if (!memberPickOpen) return;
+    const onDown = (e: MouseEvent): void => {
+      if (memberWrapRef.current !== null && !memberWrapRef.current.contains(e.target as Node)) setMemberPickOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [memberPickOpen]);
 
-  /** 已知 agent 面（成员卡片数据源，R3；「卡片展示信息,不要 checkbox」）：
-   *  builtins 四角色先+注册清单后，按 id 去重保首现；desc=卡片描述行(builtins framing/注册 description);
+  /** 已知 agent 面（成员选择器数据源，R3）：
+   *  builtins 四角色先+注册清单后，按 id 去重保首现；desc=描述行(builtins framing/注册 description);
    *  logo=外置条目出产品原厂 logo（externalAgent id → extList command 对位;custom/表外=Bot 兜底） */
   const seenKnown = new Set<string>();
-  const knownAgents: Array<{ id: string; name: string; desc?: string; logo?: string }> = [];
+  const knownAgents: KnownAgent[] = [];
   for (const b of known.builtins) {
     if (!seenKnown.has(b.role)) {
       seenKnown.add(b.role);
@@ -175,6 +186,11 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
       knownAgents.push({ id: e.id, name: e.name, desc: e.description, ...(logo !== undefined ? { logo } : {}) });
     }
   }
+  const knownById = new Map(knownAgents.map((k) => [k.id, k]));
+  const logoSpan = (logo: string | undefined, size = 16): JSX.Element =>
+    logo !== undefined
+      ? <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />
+      : <Bot size={size} strokeWidth={1.5} aria-hidden="true" />;
 
   /** 写作用域守卫（三面共用判据 canWriteInScope）：project 卡=project 作用域且有 root；global
    *  卡=global 作用域（被遮蔽卡只出现在 project 视图，天然不可写）。不可写卡：开关不下发+Edit/Delete disabled */
@@ -218,6 +234,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
    *  成员=已知集内勾选+集外落入 extra 手输）+全文装载升级 */
   const openDrawer = (e: TeamEntryView | null): void => {
     setFormError('');
+    setMemberPickOpen(false);
+    setMemberQuery('');
     if (e === null) {
       setForm({ editing: false, id: '', name: '', description: '', version: '', members: [], extraMembers: '', lead: '', enabled: true, body: '', seededBody: '', bodyFull: false });
       setDrawer({ mode: 'add', source: myScope, id: '' });
@@ -302,18 +320,19 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
   const ordered = [...(data?.entries ?? [])].sort((a, b) => (a.source === b.source ? 0 : a.source === 'project' ? -1 : 1));
   const visible = ordered.filter((e) => match(`${e.id} ${e.name} ${e.description ?? ''}`));
 
-  /** 卡 chips：成员逐个（missing=不在 agents 生效集 → sx-chip-missing 警示描边）+遮蔽标注 */
-  const chipsOf = (e: TeamEntryView): ReactNode => (
-    <>
-      {e.members.map((m) => (
-        <span key={m} className={e.missing.includes(m) ? 'sx-chip sx-chip-missing' : 'sx-chip'}>{m}</span>
-      ))}
-      {e.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
-    </>
-  );
-
-  /** lead Select 选项=当前合并 members（随勾选/手输实时变——失效选项即时消失） */
+  /** lead Select 选项=当前合并 members（随勾选/手输实时变——失效选项即时消失；行首图标+名称） */
   const mergedPreview = form !== null ? mergeMembers(form.members, form.extraMembers) : [];
+  const leadOptions = [
+    { v: '', l: t('None', '无') },
+    ...mergedPreview.map((m) => {
+      const k = knownById.get(m);
+      return { v: m, l: k?.name ?? m, leading: logoSpan(k?.logo, 14) };
+    }),
+  ];
+  const memberNeedle = memberQuery.trim().toLowerCase();
+  const filteredKnown = knownAgents.filter(
+    (k) => memberNeedle === '' || `${k.id} ${k.name} ${k.desc ?? ''}`.toLowerCase().includes(memberNeedle),
+  );
 
   return (
     <section className="sx-settings-form" aria-label="settings pane teams">
@@ -334,67 +353,44 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
               const toggle = switchOf(e);
               const globalTip = t('Switch to Global scope to edit', '切到全局作用域可编辑');
               return (
-                <ResourceCard
-                  key={`${e.source}:${e.id}`}
-                  title={e.id}
-                  subtitle={e.name}
-                  chips={chipsOf(e)}
-                  badge={{ source: e.source }}
-                  enabled={typeof e.enabled === 'boolean' ? e.enabled : undefined}
-                  onToggle={toggle}
-                  disabled={saving}
-                  actions={
-                    <>
-                      <button
-                        type="button"
-                        aria-label={`${t('Edit', '编辑')} ${e.id} ${scopeTag(e.source)}`}
-                        disabled={!writable || saving}
-                        data-tip={writable ? undefined : globalTip}
-                        onClick={() => openDrawer(e)}
-                      >
-                        {t('Edit', '编辑')}
-                      </button>
-                      <ConfirmDeleteButton
-                        ariaLabel={`${t('Delete', '删除')} ${e.id} ${scopeTag(e.source)}`}
-                        disabled={!writable || saving}
-                        dataTip={writable ? undefined : globalTip}
-                        onConfirm={() => runOp(opFor(e, 'delete'))}
-                      />
-                      {/* 详情钮(裁定「详情放删除同行最右侧」+ 对齐修复):
-                          展开面板改为卡片内整宽块(见下方 body),按钮只切态;章程懒加载同前 */}
-                      <button
-                        type="button"
-                        className="sx-team-details-btn"
-                        aria-expanded={openKey === `${e.source}:${e.id}`}
-                        aria-busy={detailBusy === `${e.source}:${e.id}`}
-                        disabled={detailBusy !== ''}
-                        onClick={() => {
-                          const key = `${e.source}:${e.id}`;
-                          setOpenKey((cur) => (cur === key ? '' : key));
-                          if (bodyMap[key] !== undefined || detailBusy === key) return;
-                          setDetailBusy(key);
-                          conn.teamBody(e.source, e.id, root === '' ? undefined : root).then(
-                            (r) => setBodyMap((m) => ({ ...m, [key]: r.body })),
-                            () => setBodyMap((m) => ({ ...m, [key]: e.bodyPreview })),
-                          ).finally(() => setDetailBusy(''));
-                        }}
-                      >
-                        <BusyContent busy={detailBusy === `${e.source}:${e.id}`}>
-                          {t('Details', '详情')}
-                          <ChevronDown size={16} strokeWidth={2} className={`sx-disc-chev${openKey === `${e.source}:${e.id}` ? ' open' : ''}`} aria-hidden="true" />
-                        </BusyContent>
-                      </button>
-                    </>
-                  }
-                  body={
-                    openKey === `${e.source}:${e.id}` ? (
-                      <div className="sx-team-detail">
-                        {e.description !== undefined && <p className="sx-agent-desc">{e.description}</p>}
-                        <ClampBlock as="pre">{bodyMap[`${e.source}:${e.id}`] ?? e.bodyPreview}</ClampBlock>
+                <li key={`${e.source}:${e.id}`} className={`sx-rc sx-rc-row${e.shadowed ? ' shadowed' : ''}`}>
+                  <span className="sx-agent-row-icon" aria-hidden="true">
+                    <UsersRound size={28} strokeWidth={1.5} />
+                  </span>
+                  <div className="sx-ext-mid">
+                    <div className="sx-ext-line1">
+                      <span className="sx-rc-title">{e.id}</span>
+                      {e.name !== '' && <span className="sx-rc-subtitle">{e.name}</span>}
+                      <SourceBadge source={e.source} />
+                      {e.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
+                    </div>
+                    {e.description !== undefined && e.description !== '' && (
+                      <div className="sx-ext-line2">
+                        <span className="sx-agent-desc" title={e.description}>{e.description}</span>
                       </div>
-                    ) : undefined
-                  }
-                />
+                    )}
+                  </div>
+                  <span className="sx-rc-head-acts">
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
+                      aria-label={`${t('Edit', '编辑')} ${e.id} ${scopeTag(e.source)}`}
+                      data-tip={writable ? t('Edit', '编辑') : globalTip}
+                      disabled={!writable || saving}
+                      onClick={() => openDrawer(e)}
+                    >
+                      <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                    <ConfirmDeleteButton
+                      icon
+                      ariaLabel={`${t('Delete', '删除')} ${e.id} ${scopeTag(e.source)}`}
+                      dataTip={writable ? t('Delete', '删除') : globalTip}
+                      disabled={!writable || saving}
+                      onConfirm={() => runOp(opFor(e, 'delete'))}
+                    />
+                  </span>
+                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} disabled={saving} />}
+                </li>
               );
             })}
           </ul>
@@ -410,6 +406,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
           onClose={() => {
             setDrawer(null);
             setForm(null);
+            setMemberPickOpen(false);
+            setMemberQuery('');
           }}
           onSubmit={submitDrawer}
           busy={saving}
@@ -426,65 +424,119 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
           <ModalField label={t('Version', '版本')}>
             <input className="sx-setting-input" aria-label="team version" value={form.version} placeholder="0.1.0" onChange={(e) => setForm({ ...form, version: e.target.value })} spellCheck={false} />
           </ModalField>
-          {/* R3 成员组合形态(「卡片式选择智能体+支持自定义 agent id」):
-              已知 agent=网格卡片(名+id+描述,点击整卡切换);自定义成员=chips 行内输入(回车/添加钮
-              入列,chip 摘除)——extraMembers 空格串存储形态不变,提交合并去重保首现(submitDrawer 单点) */}
+          {/* 成员选择：下拉筛选框（可输入过滤）选中一个即落一张成员卡，卡可移除；已选项下拉显 ✓ */}
           <ModalField label={t('Members', '成员')} hint={t('Choose from existing agents', '从已有智能体中选择')}>
-            <div className="sx-agent-pick">
-              {knownAgents.map((k) => {
-                const on = form.members.includes(k.id);
-                return (
-                  <button
-                    type="button"
-                    key={k.id}
-                    role="checkbox"
-                    aria-checked={on}
-                    aria-label={`team member ${k.id}`}
-                    className={`sx-agent-card${on ? ' on' : ''}`}
-                    onClick={() => setForm({ ...form, members: on ? form.members.filter((m) => m !== k.id) : [...form.members, k.id] })}
-                  >
-                    <span className="sx-agent-card-head">
-                      <span className="sx-agent-card-logo" aria-hidden="true">
-                        {k.logo !== undefined ? <span dangerouslySetInnerHTML={{ __html: k.logo }} /> : <Bot size={16} strokeWidth={1.5} />}
-                      </span>
-                      <span className="sx-agent-card-name">{k.name}</span>
-                      <span className="sx-agent-card-id">{k.id}</span>
-                    </span>
-                    {k.desc !== undefined && <span className="sx-agent-card-desc">{k.desc}</span>}
-                    {on && <Check size={16} strokeWidth={2} className="sx-agent-card-check" aria-hidden="true" />}
-                  </button>
-                );
-              })}
-              {knownAgents.length === 0 && <span className="sx-agent-desc">{t('No known agents — create them on the Agents page first.', '无已知智能体——请先在「智能体」页创建。')}</span>}
+            <div className="sx-member-picker" ref={memberWrapRef}>
+              <button
+                type="button"
+                className="sx-dd-trigger"
+                aria-label={t('Add member', '添加成员')}
+                aria-haspopup="listbox"
+                aria-expanded={memberPickOpen}
+                onClick={() => {
+                  setMemberQuery('');
+                  setMemberPickOpen((o) => !o);
+                }}
+              >
+                <span className="sx-dd-value placeholder">{t('Select an agent', '选择智能体')}</span>
+                <span className={`sx-dd-chevron${memberPickOpen ? ' up' : ''}`} aria-hidden="true" />
+              </button>
+              {memberPickOpen && (
+                <div ref={memberPopRef} className={`sx-dd-pop sx-member-pop${memberDropUp ? ' sx-dd-pop-up' : ''}`}>
+                  <div className="sx-dd-filter">
+                    <Search size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <input
+                      autoFocus
+                      type="text"
+                      className="sx-dd-filter-input"
+                      aria-label={t('Filter members', '筛选成员')}
+                      placeholder={t('Filter members', '筛选成员')}
+                      value={memberQuery}
+                      onChange={(e) => setMemberQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setMemberPickOpen(false);
+                        }
+                      }}
+                    />
+                  </div>
+                  <ul role="listbox" aria-label={t('Members', '成员')} className="sx-dd-options">
+                    {filteredKnown.length === 0 && (
+                      <li className="sx-dd-empty">{t('No matching agents', '无匹配智能体')}</li>
+                    )}
+                    {filteredKnown.map((k) => {
+                      const on = form.members.includes(k.id);
+                      return (
+                        <li key={k.id}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={on}
+                            aria-label={`team member ${k.id}`}
+                            className={`sx-dd-opt${on ? ' selected' : ''}`}
+                            onClick={() => {
+                              if (!on) setForm({ ...form, members: [...form.members, k.id] });
+                              setMemberPickOpen(false);
+                              setMemberQuery('');
+                            }}
+                          >
+                            <span className="sx-dd-opt-leading" aria-hidden="true">{logoSpan(k.logo)}</span>
+                            <span className="sx-dd-opt-body">
+                              <span className="sx-dd-opt-label">{k.name}</span>
+                              <span className="sx-dd-opt-desc">{k.id}</span>
+                            </span>
+                            {on && <span className="sx-dd-opt-check" aria-hidden="true">✓</span>}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
             </div>
-          </ModalField>
-          {/* 额外成员(不在上方卡片中的既有 id,历史配置/已删智能体遗留):只读 chip 展示可摘除。
-              自定义 agent id 入口是当初有意去掉的(「否则对用户不友好,只能
-              通过智能体页先创建」)——新智能体请到「智能体」页创建,此处只做选择 */}
-          {customMembers.length > 0 && (
-            <ModalField label={t('Legacy members', '额外成员')} hint={t('Kept from the original roster', '沿自原成员名单')}>
-              <div className="sx-custom-members">
-                {customMembers.map((m) => (
-                  <span key={m} className="sx-chip">
-                    {m}
-                    <button
-                      type="button"
-                      className="sx-custom-chip-x"
-                      aria-label={`${t('Remove', '移除')} ${m}`}
-                      onClick={() => setForm({ ...form, extraMembers: customMembers.filter((x) => x !== m).join(' ') })}
-                    >
-                      <X size={14} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
+            {knownAgents.length === 0 && (
+              <span className="sx-agent-desc">{t('No known agents — create them on the Agents page first.', '无已知智能体——请先在「智能体」页创建。')}</span>
+            )}
+            {mergedPreview.length > 0 && (
+              <div className="sx-agent-pick sx-member-cards">
+                {mergedPreview.map((id) => {
+                  const k = knownById.get(id);
+                  return (
+                    <div key={id} className="sx-agent-card on sx-member-card">
+                      <button
+                        type="button"
+                        className="sx-member-remove"
+                        aria-label={`${t('Remove', '移除')} ${id}`}
+                        data-tip={t('Remove', '移除')}
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            members: form.members.filter((x) => x !== id),
+                            extraMembers: customMembers.filter((x) => x !== id).join(' '),
+                            lead: form.lead === id ? '' : form.lead,
+                          })
+                        }
+                      >
+                        <X size={14} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                      <span className="sx-agent-card-head">
+                        <span className="sx-agent-card-logo" aria-hidden="true">{logoSpan(k?.logo)}</span>
+                        <span className="sx-agent-card-name">{k?.name ?? id}</span>
+                        <span className="sx-agent-card-id">{id}</span>
+                      </span>
+                      {k?.desc !== undefined && k.desc !== '' && <span className="sx-agent-card-desc">{k.desc}</span>}
+                    </div>
+                  );
+                })}
               </div>
-            </ModalField>
-          )}
+            )}
+          </ModalField>
           <ModalField label={t('Team leader', '团队领导者')}>
             <Select
               ariaLabel="team lead"
               value={form.lead}
-              options={[{ v: '', l: t('None', '无') }, ...mergedPreview.map((m) => ({ v: m, l: m }))]}
+              options={leadOptions}
               onChange={(v) => setForm({ ...form, lead: v })}
             />
           </ModalField>

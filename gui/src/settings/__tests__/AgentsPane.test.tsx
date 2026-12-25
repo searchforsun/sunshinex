@@ -97,8 +97,8 @@ describe('AgentsPane(卡片化+启停)', () => {
     expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉
     expect(screen.getByText('Global')).toBeDefined();
     expect(screen.getByText('writes code')).toBeDefined(); // 描述内联(行2 chips 后)
-    expect(screen.getByText('memory')).toBeDefined(); // 属性 chips
-    expect(screen.getByText('isolation:worktree')).toBeDefined();
+    expect(screen.getByText('Cross-session memory')).toBeDefined(); // 属性 chips(用户可读文案)
+    expect(screen.getByText('Isolated workspace')).toBeDefined();
     expect(screen.getByText('Shadowed by project')).toBeDefined(); // shadowed 标注沿现数据
     expect(screen.getByText('Builder')).toBeDefined(); // 预设智能体卡(name+framing 同行)
     expect(screen.getByText('implements plan steps')).toBeDefined();
@@ -225,26 +225,98 @@ describe('AgentsPane(卡片化+启停)', () => {
     );
   });
 
-  it('isolation/executor 共享 Select:弹层点选 worktree → frontmatter 落值;默认执行器/Unset 显式项 → 键不落', async () => {
+  it('执行器下拉带筛选框:输入过滤外置实例选项并按选中落 external:<id>', async () => {
+    const { conn, opCalls } = connOf([], {
+      extList: [
+        { id: 'cc', name: 'Claude Code', description: 'claude code 专业本地智能体', command: 'claude' },
+        { id: 'codex', name: 'Codex', description: 'codex cli', command: 'codex' },
+        { id: 'gemini', name: 'Gemini', description: 'gemini cli', command: 'gemini' },
+      ],
+    });
+    render(<AgentsPane conn={conn} root="/w/proj" />);
+    fireEvent.click(await screen.findByRole('button', { name: '+ New' }));
+    await screen.findByRole('dialog', { name: 'New agent' });
+    fireEvent.change(screen.getByLabelText('agent id'), { target: { value: 'writer' } });
+    fireEvent.change(screen.getByLabelText('agent name'), { target: { value: 'Writer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'agent executor' }));
+    const filter = screen.getByLabelText('Filter executors') as HTMLInputElement;
+    expect(filter.closest('.sx-dd-filter')).not.toBeNull();
+    fireEvent.change(filter, { target: { value: 'codex' } });
+    expect(screen.getByRole('option', { name: /Codex/ })).toBeDefined();
+    expect(screen.queryByRole('option', { name: /Claude Code/ })).toBeNull();
+    expect(screen.queryByRole('option', { name: /Gemini/ })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: /Codex/ }));
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() =>
+      expect(opCalls).toEqual([
+        { op: 'upsert', scope: 'project', root: '/w/proj', id: 'writer', frontmatter: { name: 'Writer', executor: 'external:codex' }, body: '' },
+      ]),
+    );
+  });
+
+  it('执行器下拉下方空间不足时翻转到上方（共享 Select useDropUp）', async () => {
+    const { conn } = connOf([]);
+    const orig = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.classList.contains('sx-dd')) {
+        return { ...orig.call(this), top: 120, bottom: window.innerHeight } as DOMRect;
+      }
+      return orig.call(this);
+    };
+    try {
+      render(<AgentsPane conn={conn} root="/w/proj" />);
+      fireEvent.click(await screen.findByRole('button', { name: '+ New' }));
+      await screen.findByRole('dialog', { name: 'New agent' });
+      fireEvent.click(screen.getByRole('button', { name: 'agent executor' }));
+      await waitFor(() => expect(document.querySelector('.sx-editor-modal-backdrop .sx-dd-pop.sx-dd-pop-up')).not.toBeNull());
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = orig;
+    }
+  });
+
+  it('跨会话记忆/独立工作区开关与执行器 Select:开启落 memory/isolation;默认执行器不落键', async () => {
     const { conn, opCalls } = connOf([]);
     render(<AgentsPane conn={conn} root="/w/proj" />);
     fireEvent.click(await screen.findByRole('button', { name: '+ New' }));
     await screen.findByRole('dialog', { name: 'New agent' });
     fireEvent.change(screen.getByLabelText('agent id'), { target: { value: 'writer' } });
     fireEvent.change(screen.getByLabelText('agent name'), { target: { value: 'Writer' } });
-    fireEvent.click(screen.getByRole('button', { name: 'agent isolation' })); // 共享 Select trigger(aria-label)
-    expect(document.querySelector('.sx-editor-modal-backdrop .sx-dd-pop')).not.toBeNull(); // 弹层在弹窗内渲染(z 修正回归保护)
-    fireEvent.click(screen.getByRole('option', { name: 'worktree' }));
+    const memory = screen.getByRole('switch', { name: 'Cross-session memory' });
+    const isolated = screen.getByRole('switch', { name: 'Isolated workspace' });
+    expect(memory.getAttribute('aria-checked')).toBe('false');
+    expect(isolated.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText(/separate from the main conversation/)).toBeDefined();
+    expect(screen.getByText(/separate Git worktree/)).toBeDefined();
+    fireEvent.click(memory);
+    fireEvent.click(isolated);
+    expect(memory.getAttribute('aria-checked')).toBe('true');
+    expect(isolated.getAttribute('aria-checked')).toBe('true');
     // 执行器语义(2026-12-19 重定义):默认（内置智能体）+ 外置实例 external:<id>;选默认 → executor/model 键不落
     fireEvent.click(screen.getByRole('button', { name: 'agent executor' }));
     fireEvent.click(screen.getByRole('option', { name: /Default \(built-in agent\)/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'agent isolation' })); // 重开:回退未设置(2cd5913 起未设置项显「Default/默认」)
-    fireEvent.click(screen.getByRole('option', { name: 'Default' }));
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
       expect(opCalls).toEqual([
-        // 重开 isolation 选 Default（键不落语义保留）——frontmatter 仅 name;executor/model 缺省键不落
-        { op: 'upsert', scope: 'project', root: '/w/proj', id: 'writer', frontmatter: { name: 'Writer' }, body: '' },
+        { op: 'upsert', scope: 'project', root: '/w/proj', id: 'writer', frontmatter: { name: 'Writer', memory: true, isolation: 'worktree' }, body: '' },
+      ]),
+    );
+  });
+
+  it('编辑态关闭跨会话记忆/独立工作区:保存不再落 memory/isolation 键', async () => {
+    const { conn, opCalls } = connOf([row({ bodyPreview: 'short body' })]);
+    render(<AgentsPane conn={conn} root="/w/proj" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit dev(Project)' }));
+    await screen.findByRole('dialog', { name: 'Edit Developer' });
+    const memory = screen.getByRole('switch', { name: 'Cross-session memory' });
+    const isolated = screen.getByRole('switch', { name: 'Isolated workspace' });
+    expect(memory.getAttribute('aria-checked')).toBe('true');
+    expect(isolated.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(memory);
+    fireEvent.click(isolated);
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() =>
+      expect(opCalls).toEqual([
+        { op: 'upsert', scope: 'project', root: '/w/proj', id: 'dev', frontmatter: { name: 'Developer', description: 'writes code' }, body: 'short body' },
       ]),
     );
   });

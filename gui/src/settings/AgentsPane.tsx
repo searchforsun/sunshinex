@@ -260,8 +260,8 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
    *  logo 承载,2026-12-19 用户裁定 `外置:<id>` chip 退役） */
   const chipsOf = (e: AgentEntryView): ReactNode => (
     <>
-      {e.memory === true && <span className="sx-chip">memory</span>}
-      {e.isolation !== undefined && <span className="sx-chip">{`isolation:${e.isolation}`}</span>}
+      {e.memory === true && <span className="sx-chip">{t('Cross-session memory', '跨会话记忆')}</span>}
+      {e.isolation !== undefined && <span className="sx-chip">{t('Isolated workspace', '独立工作区')}</span>}
       {e.executor !== undefined && e.externalAgent === undefined && <span className="sx-chip">{`executor:${e.executor}`}</span>}
       {e.model !== undefined && <span className="sx-chip">{`model:${e.model}`}</span>}
       {e.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
@@ -398,9 +398,10 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
           busy={saving}
         >
           {/*  弹窗字段面改 ModalField 表单行(标签行+控件行纵向,对齐主设置面);
-              isolation/executor 原生自由输入换共享 Select(闭集=daemon 写面枚举守卫同域:
-              isolation 仅 worktree、executor 仅 external:<agent-id>——catalog/agents.ts
-              写面即拒越型值;''=Unset 显式项保「清空即键不落」提交形状零变化) */}
+              memory/isolation 改带说明开关(「跨会话记忆」「独立工作区」,用户可读语义);
+              executor 走共享 Select(闭集=daemon 写面枚举守卫同域: executor 仅
+              external:<agent-id>——catalog/agents.ts 写面即拒越型值;''=Unset 显式项保
+              「清空即键不落」提交形状零变化; isolation 开关值 ''|worktree 同口径) */}
           <ModalField label={t('Id', '标识')}>
             <input className="sx-setting-input" aria-label="agent id" value={form.id} readOnly={form.editing} disabled={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="writer" spellCheck={false} />
           </ModalField>
@@ -410,27 +411,40 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
           <ModalField label={t('Description', '描述')}>
             <input className="sx-setting-input" aria-label="agent description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('One-line role for the model to pick this agent', '一句话职责，供模型选用该智能体')} spellCheck={false} />
           </ModalField>
-          {/* 与团队弹窗同形(「智能体也要一致,中文 i18n,开关」):开关左置+中文标签 */}
-          <div className="sx-switch-row sx-switch-row-lead">
-            <Switch on={form.memory} onToggle={() => setForm({ ...form, memory: !form.memory })} ariaLabel="agent memory" />
-            <span className="sx-switch-row-label">{t('Own memory', '自有记忆')}</span>
-          </div>
-          <ModalField label={t('Isolation', '隔离')}>
-            <Select
-              ariaLabel="agent isolation"
-              value={form.isolation}
-              options={[
-                { v: '', l: t('Default', '默认') },
-                { v: 'worktree', l: 'worktree' },
-              ]}
-              onChange={(v) => setForm({ ...form, isolation: v })}
+          {/* 布尔项统一开关行:标签+一句后果说明(不再用「自有记忆/隔离」抽象词) */}
+          <div className="sx-switch-row sx-switch-row-lead sx-switch-row-hinted">
+            <Switch
+              on={form.memory}
+              onToggle={() => setForm({ ...form, memory: !form.memory })}
+              ariaLabel={t('Cross-session memory', '跨会话记忆')}
             />
-          </ModalField>
+            <div className="sx-switch-row-body">
+              <span className="sx-switch-row-label">{t('Cross-session memory', '跨会话记忆')}</span>
+              <span className="sx-switch-row-hint">
+                {t("Remember this role's notes across conversations, separate from the main conversation.", '让这个智能体跨会话记住自己的内容，与主对话记忆分开。')}
+              </span>
+            </div>
+          </div>
+          <div className="sx-switch-row sx-switch-row-lead sx-switch-row-hinted">
+            <Switch
+              on={form.isolation === 'worktree'}
+              onToggle={() => setForm({ ...form, isolation: form.isolation === 'worktree' ? '' : 'worktree' })}
+              ariaLabel={t('Isolated workspace', '独立工作区')}
+            />
+            <div className="sx-switch-row-body">
+              <span className="sx-switch-row-label">{t('Isolated workspace', '独立工作区')}</span>
+              <span className="sx-switch-row-hint">
+                {t('Run in a separate Git worktree so changes stay out of the current workspace.', '在单独的 Git 工作树中运行，不干扰当前工作区的改动。')}
+              </span>
+            </div>
+          </div>
           <ModalField label={t('Executor', '执行器')}>
             {/* 2026-12-19 用户裁定语义重定义:默认（内置智能体）+ 外置实例（{logo}{名称}{描述}）——
              *  external:<id> 派发路由外置 runner（指令 roleLine 作前置简报） */}
             <Select
               ariaLabel="agent executor"
+              filterable
+              filterPlaceholder={t('Filter executors', '筛选执行器')}
               value={form.executor}
               options={[
                 { v: '', l: t('Default (built-in agent)', '默认（内置智能体）'), desc: t('Runs in this harness with the model below', '在本 harness 内以下方模型运行') },

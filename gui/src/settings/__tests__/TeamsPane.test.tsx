@@ -95,8 +95,8 @@ const connOf = (
   };
 };
 
-describe('TeamsPane(卡片化+成员多选+启停)', () => {
-  it('清单渲染:id 标题/name 副题/来源徽标/成员 chips+missing 警示 chip/shadowed 标/正文/warnings;排序=显示副本 project 先(wire global→project 仅显示反转);无 enabled 字段开关不渲染(gating)', async () => {
+describe('TeamsPane(卡片化+成员下拉筛选+启停)', () => {
+  it('清单渲染:同智能体卡样式(id 标题/name 副题/描述行/来源徽标/shadowed 标/无详情/成员不列)/warnings;排序=显示副本 project 先;无 enabled 字段开关不渲染(gating)', async () => {
     const { conn, teamsViewCalls, agentsViewCalls } = connOf(
       [
         // wire 序=global→project(catalog 清单序):global 行在前;成员面逐行相异(断言可单点寻址)
@@ -113,17 +113,18 @@ describe('TeamsPane(卡片化+成员多选+启停)', () => {
     expect(screen.getByText('Core Team')).toBeDefined(); // 副题=name
     expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉
     expect(screen.getAllByText('Global').length).toBeGreaterThan(0);
-    // 详情面板改显式展开态(2026-11-17 对齐修复,单卡互斥展开):点首卡详情后描述/章程才渲染
-    fireEvent.click(screen.getAllByRole('button', { name: /Details/ })[0]!);
-    expect(await screen.findByText('does core work')).toBeDefined(); // 描述行
-    expect(screen.getByText('dev')).toBeDefined(); // 成员 chips
-    expect(screen.getByText('writer')).toBeDefined();
-    const ghost = screen.getByText('ghost');
-    expect(ghost.className).toContain('sx-chip-missing'); // missing 成员=警示样式 chip
-    expect(ghost.className).toContain('sx-chip'); // 组合子形态(叠加 .sx-chip)
+    expect(screen.getByText('does core work')).toBeDefined(); // 描述行直显（替代原成员 chips）
     expect(screen.getByText('Shadowed by project')).toBeDefined(); // shadowed 标注沿现数据
-    expect(screen.getByText('Team charter.')).toBeDefined(); // 正文直显
     expect(screen.getByText(/frontmatter parse failed/)).toBeDefined(); // warnings 告警条
+    // 详情入口移除；成员不再在卡面列出
+    expect(screen.queryByRole('button', { name: /Details/ })).toBeNull();
+    expect(screen.queryByText('ghost')).toBeNull();
+    // 同智能体卡结构：首列图标 + 中列两行 + 右侧图标动作簇（编辑/删除在开关左侧）
+    const card = container.querySelector('.sx-rc.sx-rc-row')!;
+    expect(card.querySelector('.sx-agent-row-icon svg')).not.toBeNull();
+    expect(card.querySelector('.sx-ext-mid')).not.toBeNull();
+    expect(card.querySelector('.sx-rc-head-acts button[aria-label="Edit core Project"]')).not.toBeNull();
+    expect(card.querySelector('.sx-rc-head-acts button[aria-label="Delete core Project"]')).not.toBeNull();
     // 显示副本排序:project 行先、global 行后(wire 序反转仅显示;ledger R 裁定)
     const titles = [...container.querySelectorAll('.sx-rc-title')].map((el) => el.textContent);
     expect(titles).toEqual(['core', 'g-team', 'shared']);
@@ -181,18 +182,23 @@ describe('TeamsPane(卡片化+成员多选+启停)', () => {
     await waitFor(() => expect(bodyCalls).toEqual([['project', 'core', '/w/proj']]));
     const bodyArea = screen.getByLabelText('team body') as HTMLTextAreaElement;
     await waitFor(() => expect(bodyArea.value).toBe('full charter text'));
-    // 成员卡片数据源=builtins∪entries(2026-11-17 卡片化:名+id+描述分列,不再 `id — name` 单行)
-    const devCard = screen.getByLabelText('team member dev');
-    expect(devCard.textContent).toContain('Developer');
-    expect(devCard.getAttribute('aria-checked')).toBe('true'); // dev=原 lead 在成员集,卡显选中
-    expect(screen.getByLabelText('team member dev').textContent).toContain('Developer');
+    // 成员=已选卡片（可移除）+ 下拉筛选选择器（已选项 ✓）
+    expect(screen.getByRole('button', { name: 'Remove dev' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Remove writer' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+    const devOpt = screen.getByLabelText('team member dev');
+    expect(devOpt.getAttribute('aria-selected')).toBe('true'); // 已选下拉显 ✓
+    expect(devOpt.querySelector('.sx-dd-opt-check')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
     expect(screen.getByText('Scribe')).toBeDefined();
     fireEvent.change(screen.getByLabelText('team name'), { target: { value: 'Core renamed' } });
     fireEvent.change(screen.getByLabelText('team description'), { target: { value: '  docs  ' } });
     fireEvent.change(screen.getByLabelText('team version'), { target: { value: '0.2.0' } });
-    fireEvent.click(screen.getByLabelText('team member dev')); // 取消勾选 dev(原 lead)
-    fireEvent.click(screen.getByRole('button', { name: 'team lead' })); // lead Select 选项=当前 members
-    fireEvent.click(screen.getByRole('option', { name: 'writer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove dev' })); // 卡片移除 dev(原 lead)
+    fireEvent.click(screen.getByRole('button', { name: 'team lead' })); // lead Select 选项=当前 members（图标+名称）
+    const leadOpt = screen.getByRole('option', { name: 'Scribe' }); // 选项名=智能体名称
+    expect(leadOpt.querySelector('.sx-dd-opt-leading')).not.toBeNull(); // 领导者选项带图标
+    fireEvent.click(leadOpt);
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
       expect(opCalls).toEqual([
@@ -209,10 +215,10 @@ describe('TeamsPane(卡片化+成员多选+启停)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); // 成功关弹窗
     await waitFor(() => expect(teamsViewCalls).toEqual(['/w/proj', '/w/proj'])); // 保存后重拉
 
-    // 失效 lead 守卫:复开后取消勾选原 lead(dev)且不改 lead 选择 → 提交不带 lead 键(lead ∈ members)
+    // 失效 lead 守卫:复开移除原 lead(dev) 且不改 lead 选择 → 提交不带 lead 键(lead ∈ members)
     fireEvent.click(await screen.findByRole('button', { name: 'Edit core Project' }));
     await screen.findByRole('dialog', { name: 'Edit core' });
-    fireEvent.click(screen.getByLabelText('team member dev'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove dev' }));
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
       expect(opCalls[1]).toEqual({
@@ -227,7 +233,7 @@ describe('TeamsPane(卡片化+成员多选+启停)', () => {
     );
   });
 
-  it('新增:坏 id(非 kebab)行内拦零 op;合规提交 = upsert(members=卡片选择合并、去重保首现;空缺省键不落)', async () => {
+  it('新增:坏 id(非 kebab)行内拦零 op;合规提交 = upsert(members=下拉筛选添加卡片合并、去重保首现;空缺省键不落)', async () => {
     const { conn, opCalls } = connOf([], {
       builtins: [{ role: 'builder', name: 'Builder', framing: 'implements plan steps' }],
       agents: [agentRow()],
@@ -238,8 +244,16 @@ describe('TeamsPane(卡片化+成员多选+启停)', () => {
     await screen.findByRole('dialog', { name: 'New team' });
     fireEvent.change(screen.getByLabelText('team id'), { target: { value: 'Core_Team' } }); // 大写+下划线≠kebab
     fireEvent.change(screen.getByLabelText('team name'), { target: { value: 'Core Team' } });
+    // 下拉筛选：输入过滤后选中 builder，再选 dev(第二次打开重置筛选)
+    fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+    fireEvent.change(screen.getByLabelText('Filter members'), { target: { value: 'builder' } });
+    expect(screen.getByLabelText('team member builder')).toBeDefined();
+    expect(screen.queryByLabelText('team member dev')).toBeNull(); // 筛选命中仅 builder
     fireEvent.click(screen.getByLabelText('team member builder'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
     fireEvent.click(screen.getByLabelText('team member dev'));
+    expect(screen.getByText('Builder')).toBeDefined();
+    expect(screen.getByText('Developer')).toBeDefined();
     fireEvent.click(screen.getByText('Save'));
     expect(await screen.findByRole('alert')).toBeDefined(); // kebab 词法行内拦(daemon 400 同文案)
     expect(opCalls).toEqual([]);
@@ -277,23 +291,83 @@ describe('TeamsPane(卡片化+成员多选+启停)', () => {
     await waitFor(() => expect(opCalls).toEqual([{ op: 'delete', scope: 'project', root: '/w/proj', id: 'core' }]));
   });
 
-  it('卡面章程详情(2026-11-05 用户裁定:320px 纵滚同编辑器):展开首拍拉全文并渲染', async () => {
-    const h = connOf([row({ bodyPreview: 'Team charter.' })], { fullBody: 'FULL CHARTER BODY — many lines.' });
-    render(<TeamsPane conn={h.conn} root="/w/proj" />);
+  it('团队卡同智能体样式:去掉详情,编辑/删除图标在开关左侧,描述替代成员列表', async () => {
+    const { conn } = connOf([row({ enabled: true })]);
+    const { container } = render(<TeamsPane conn={conn} root="/w/proj" />);
     await screen.findByText('core');
-    fireEvent.click(screen.getByText('Details')); // 展开 → onToggle 拉 teamBody 全文
-    await screen.findByText('FULL CHARTER BODY — many lines.'); // 全文替换 200 字预览
-    expect(h.bodyCalls).toContainEqual(['project', 'core', '/w/proj']);
+    const card = container.querySelector('.sx-rc.sx-rc-row')!;
+    const acts = card.querySelector('.sx-rc-head-acts')!;
+    const sw = card.querySelector('button[role="switch"]')!;
+    expect(acts.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // 动作簇在开关左侧
+    expect(acts.querySelectorAll('button')).toHaveLength(2); // 编辑/删除图标钮
+    expect(screen.queryByRole('button', { name: /Details/ })).toBeNull();
+    expect(screen.queryByText('Team charter.')).toBeNull();
+    expect(screen.getByText('does core work')).toBeDefined();
+    expect(card.querySelector('.sx-agent-row-icon')).not.toBeNull();
   });
 
-  it('章程详情拉取失败 → 回退 bodyPreview;缓存已落,再展开不重拉(防循环)', async () => {
-    const h = connOf([row({ bodyPreview: 'Team charter.' })]); // fullBody 缺省拒
-    render(<TeamsPane conn={h.conn} root="/w/proj" />);
-    await screen.findByText('core');
-    fireEvent.click(screen.getByText('Details'));
-    await screen.findByText('Team charter.'); // 预览回退仍在
-    fireEvent.click(screen.getByText('Details')); // 收起
-    fireEvent.click(screen.getByText('Details')); // 再展开
-    expect(h.bodyCalls).toHaveLength(1); // 缓存(=预览)已落,零重拉
+  it('成员下拉筛选:输入筛选/选中加卡/卡可移除/已选✓;领导者显示图标+名称', async () => {
+    const { conn } = connOf(
+      [row({ members: ['dev'], lead: 'dev' })],
+      {
+        builtins: [{ role: 'builder', name: 'Builder', framing: 'implements plan steps' }],
+        agents: [agentRow(), agentRow({ id: 'writer', name: 'Scribe', description: 'writes docs' })],
+      },
+    );
+    render(<TeamsPane conn={conn} root="/w/proj" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit core Project' }));
+    await screen.findByRole('dialog', { name: 'Edit core' });
+    expect(screen.getByRole('button', { name: 'Remove dev' })).toBeDefined(); // 已选成员卡
+    const addTrigger = screen.getByRole('button', { name: 'Add member' });
+    expect(addTrigger.textContent).toBe('Select an agent'); // 占位不带省略号
+    fireEvent.click(addTrigger);
+    const devOpt = screen.getByLabelText('team member dev');
+    expect(devOpt.getAttribute('aria-selected')).toBe('true');
+    expect(devOpt.querySelector('.sx-dd-opt-check')).not.toBeNull(); // 已选下拉 ✓
+    expect(screen.getByLabelText('team member builder')).toBeDefined();
+    expect(screen.getByLabelText('team member writer')).toBeDefined();
+    const filterInput = screen.getByLabelText('Filter members');
+    expect(filterInput.getAttribute('placeholder')).toBe('Filter members'); // 筛选占位不带省略号
+    expect(filterInput.closest('.sx-dd-filter')).not.toBeNull();
+    // 输入筛选
+    fireEvent.change(filterInput, { target: { value: 'scr' } });
+    expect(screen.getByLabelText('team member writer')).toBeDefined();
+    expect(screen.queryByLabelText('team member dev')).toBeNull();
+    expect(screen.queryByLabelText('team member builder')).toBeNull();
+    // 选中一个 → 添加卡片（弹层收起，筛选清空）
+    fireEvent.click(screen.getByLabelText('team member writer'));
+    expect(screen.queryByRole('listbox', { name: 'Members' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove writer' })).toBeDefined();
+    // 卡片移除
+    fireEvent.click(screen.getByRole('button', { name: 'Remove dev' }));
+    expect(screen.queryByRole('button', { name: 'Remove dev' })).toBeNull();
+    // 领导者下拉=图标+名称（trigger 选中后同显）
+    fireEvent.click(screen.getByRole('button', { name: 'team lead' }));
+    const scribe = screen.getByRole('option', { name: 'Scribe' });
+    expect(scribe.querySelector('.sx-dd-opt-leading')).not.toBeNull();
+    fireEvent.click(scribe);
+    const leadTrigger = screen.getByRole('button', { name: 'team lead' });
+    expect(leadTrigger.querySelector('.sx-dd-opt-leading')).not.toBeNull();
+    expect(leadTrigger.textContent).toContain('Scribe');
+  });
+
+  it('成员下拉下方空间不足时翻转到上方', async () => {
+    const { conn } = connOf([row({ members: ['dev'] })], { agents: [agentRow()] });
+    const orig = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.classList.contains('sx-member-picker')) {
+        return { ...orig.call(this), top: 120, bottom: window.innerHeight } as DOMRect;
+      }
+      return orig.call(this);
+    };
+    try {
+      render(<TeamsPane conn={conn} root="/w/proj" />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit core Project' }));
+      await screen.findByRole('dialog', { name: 'Edit core' });
+      fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+      await waitFor(() => expect(document.querySelector('.sx-member-pop.sx-dd-pop-up')).not.toBeNull());
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = orig;
+    }
   });
 });

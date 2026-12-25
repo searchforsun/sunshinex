@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { RefObject } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { t } from '../i18n';
 
@@ -10,6 +10,7 @@ import { t } from '../i18n';
  * 弹层样式与项目 sx-menu-pop 同语言（elevated 面+prominent 阴影+圆角+menuitem 行 hover）。
  * - Select：受控单选。trigger 按钮显当值+chevron；弹层 listbox（role=option 行，当值高亮+
  *   check 标），键面 ↑↓ 移动/Enter 选中/Esc 收、外点收；disabled（env 覆盖行）禁触发。
+ *   filterable 弹层顶部带筛选输入框（输入即过滤，选中仍显 ✓，下方空间不足翻转向上）。
  * - Combo：自由文本输入+动态建议面（模型 id 等开放值集——建议自 providers 动态来，自由
  *   键入恒合法）；过滤大小写不敏感包含序，点击建议即落值，Esc/外点收。
  * - SecretInput：密钥回显输入（「密钥可回显」）——password/明文显隐切换
@@ -37,7 +38,7 @@ export interface SelectOption {
 const DROPUP_EST_POP_MAX = 264;
 const DROPUP_EST_MARGIN = 16;
 
-function useDropUp(open: boolean, wrapRef: RefObject<HTMLElement | null>, popRef: RefObject<HTMLElement | null>): boolean {
+export function useDropUp(open: boolean, wrapRef: RefObject<HTMLElement | null>, popRef: RefObject<HTMLElement | null>): boolean {
   const [dropUp, setDropUp] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -86,16 +87,33 @@ export function Select(props: {
   readonly className?: string;
   /** 禁用触发器与选项的全局 data-tip 气泡（短文本完整可见时无需冗余 hover 提示） */
   readonly noTip?: boolean;
+  /** 弹层顶部筛选输入框（执行器等候选多的下拉；输入即过滤，保留 ✓ 选中与翻转） */
+  readonly filterable?: boolean;
+  readonly filterPlaceholder?: string;
   readonly onChange: (v: string) => void;
 }): JSX.Element {
-  const { value, options, disabled = false, title, ariaLabel, placeholder, className, noTip = false, onChange } = props;
+  const { value, options, disabled = false, title, ariaLabel, placeholder, className, noTip = false, filterable = false, filterPlaceholder, onChange } = props;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [filter, setFilter] = useState('');
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const popRef = useRef<HTMLUListElement | null>(null);
+  const popRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef<HTMLButtonElement | null>(null);
+  const filterRef = useRef<HTMLInputElement | null>(null);
   /** 弹层翻转(「下拉显示不全就翻转显示到上面」):useDropUp 单点(Select/MultiSelect 共用) */
   const dropUp = useDropUp(open, wrapRef, popRef);
+  const needle = filter.trim().toLowerCase();
+  const shownOptions = filterable && needle !== ''
+    ? options.filter((o) => `${o.v} ${o.l} ${o.desc ?? ''}`.toLowerCase().includes(needle))
+    : options;
+  const closeList = (): void => {
+    setOpen(false);
+    setFilter('');
+  };
+  const openList = (): void => {
+    if (filterable) setFilter('');
+    setOpen(true);
+  };
 
   /** 外点收：mousedown 在包裹外即收（trigger 点击自身由 toggle 先行，不双触发） */
   useEffect(() => {
@@ -104,15 +122,20 @@ export function Select(props: {
           // 不监听滚动/resize(下拉锚定文档流内,无 fixed 裁切面)
 
     const onDown = (e: MouseEvent): void => {
-      if (wrapRef.current !== null && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      if (wrapRef.current !== null && !wrapRef.current.contains(e.target as Node)) closeList();
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
 
-  /** 开弹层即激活当值行并滚入视口（键盘导航起点=当前值；翻转测量在 useDropUp 单点） */
+  /** 开弹层即激活当值行并滚入视口（键盘导航起点=当前值；翻转测量在 useDropUp 单点；筛选态聚焦筛选框） */
   useEffect(() => {
     if (!open) return;
+    if (filterable) {
+      setActive(0);
+      filterRef.current?.focus();
+      return;
+    }
     const idx = options.findIndex((o) => o.v === value);
     setActive(idx >= 0 ? idx : 0);
     activeRef.current?.scrollIntoView?.({ block: 'nearest' }); // jsdom 无此 API——可选调用(真实浏览器内滚动定位)
@@ -121,7 +144,7 @@ export function Select(props: {
   }, [open]);
 
   const pick = (v: string): void => {
-    setOpen(false);
+    closeList();
     onChange(v);
   };
 
@@ -130,24 +153,24 @@ export function Select(props: {
     // 页面级监听（定时任务配置页会误退回列表）
     if (e.key === 'Escape' && open) {
       e.stopPropagation();
-      setOpen(false);
+      closeList();
       return;
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      setOpen(true);
+      openList();
     }
   };
 
-  const onListKey = (e: React.KeyboardEvent): void => {
+  const moveActive = (e: React.KeyboardEvent): void => {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      setOpen(false);
+      closeList();
       return;
     }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActive((i) => Math.min(options.length - 1, i + 1));
+      setActive((i) => Math.min(shownOptions.length - 1, i + 1));
       return;
     }
     if (e.key === 'ArrowUp') {
@@ -157,14 +180,42 @@ export function Select(props: {
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      const o = options[active];
+      const o = shownOptions[active] ?? shownOptions[0];
       if (o !== undefined) pick(o.v);
     }
+  };
+
+  const renderOption = (o: SelectOption, i: number): JSX.Element => {
+    const OptIcon = o.icon;
+    return (
+      <li key={o.v}>
+        <button
+          type="button"
+          role="option"
+          aria-selected={o.v === value}
+          className={`sx-dd-opt${i === active ? ' active' : ''}`}
+          ref={o.v === value ? activeRef : undefined}
+          data-tip={noTip ? undefined : o.l} /* 长项目名省略后 hover 显全名;data-tip=
+                            项目统一气泡面(全局单例层),title 原生提示与项目风格不合已退役 */
+          onMouseEnter={() => setActive(i)}
+          onClick={() => pick(o.v)}
+        >
+          {o.leading !== undefined && <span className="sx-dd-opt-leading" aria-hidden="true">{o.leading}</span>}
+          {OptIcon !== undefined && <OptIcon size={14} strokeWidth={1.75} aria-hidden="true" className="sx-dd-opt-icon" />}
+          <span className="sx-dd-opt-body">
+            <span className="sx-dd-opt-label">{o.l}</span>
+            {o.desc !== undefined && <span className="sx-dd-opt-desc">{o.desc}</span>}
+          </span>
+          {o.v === value && <span className="sx-dd-opt-check" aria-hidden="true">✓</span>}
+        </button>
+      </li>
+    );
   };
 
   const current = options.find((o) => o.v === value);
   const listId = useId();
   const CurrentIcon = current?.icon;
+  const filterLabel = filterPlaceholder ?? t('Filter', '筛选');
   return (
     <div className={className === undefined ? 'sx-dd' : `sx-dd ${className}`} ref={wrapRef}>
       <button
@@ -176,7 +227,7 @@ export function Select(props: {
         aria-controls={listId}
         disabled={disabled}
         data-tip={noTip ? undefined : title}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { if (open) closeList(); else openList(); }}
         onKeyDown={onTriggerKey}
       >
         {/* 当值平台图标(「选中显示对应平台的图标」;缺席行零变化);leading 自定义标记优先 */}
@@ -186,34 +237,30 @@ export function Select(props: {
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
       </button>
       {open && (
-        <ul ref={popRef} className={`sx-dd-pop${dropUp ? ' sx-dd-pop-up' : ''}`} role="listbox" id={listId} aria-label={ariaLabel} onKeyDown={onListKey}>
-          {options.map((o, i) => {
-            const OptIcon = o.icon;
-            return (
-              <li key={o.v}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={o.v === value}
-                  className={`sx-dd-opt${i === active ? ' active' : ''}`}
-                  ref={o.v === value ? activeRef : undefined}
-                  data-tip={noTip ? undefined : o.l} /* 长项目名省略后 hover 显全名;data-tip=
-                                    项目统一气泡面(全局单例层),title 原生提示与项目风格不合已退役 */
-                  onMouseEnter={() => setActive(i)}
-                  onClick={() => pick(o.v)}
-                >
-                  {o.leading !== undefined && <span className="sx-dd-opt-leading" aria-hidden="true">{o.leading}</span>}
-                  {OptIcon !== undefined && <OptIcon size={14} strokeWidth={1.75} aria-hidden="true" className="sx-dd-opt-icon" />}
-                  <span className="sx-dd-opt-body">
-                    <span className="sx-dd-opt-label">{o.l}</span>
-                    {o.desc !== undefined && <span className="sx-dd-opt-desc">{o.desc}</span>}
-                  </span>
-                  {o.v === value && <span className="sx-dd-opt-check" aria-hidden="true">✓</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <div ref={popRef} className={`sx-dd-pop${dropUp ? ' sx-dd-pop-up' : ''}`}>
+          {filterable && (
+            <div className="sx-dd-filter">
+              <Search size={14} strokeWidth={1.75} aria-hidden="true" />
+              <input
+                ref={filterRef}
+                type="text"
+                className="sx-dd-filter-input"
+                aria-label={filterLabel}
+                placeholder={filterLabel}
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  setActive(0);
+                }}
+                onKeyDown={moveActive}
+              />
+            </div>
+          )}
+          <ul className="sx-dd-options" role="listbox" id={listId} aria-label={ariaLabel} onKeyDown={moveActive}>
+            {filterable && shownOptions.length === 0 && <li className="sx-dd-empty">{t('No matches.', '无匹配结果。')}</li>}
+            {shownOptions.map(renderOption)}
+          </ul>
+        </div>
       )}
     </div>
   );

@@ -11,7 +11,7 @@ Create or update a Sunshinex subagent (a reusable role with its own instructions
 
 ## How to present this to the user
 
-- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Agents,Name,Description,Instructions,Model,Reasoning effort,Own memory,Isolation,Executor,Enable,Global,Project,Default,Default (built-in agent),Follow main conversation,Preset agents` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Agents,Name,Description,Instructions,Model,Reasoning effort,Cross-session memory,Isolated workspace,Executor,Enable,Global,Project,Default,Default (built-in agent),Follow main conversation,Preset agents` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
 - Use display names for everything the user sees or picks. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Generate an id from the display name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it.
 - Describe the result in user terms: what the agent will do and which choices can be changed. Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
 - Call a custom agent by its display name and the built-in roles by their names (Planner, Developer, Tester, Reviewer). An agent has no permission mode of its own; if asked, say permissions are chosen for each conversation.
@@ -28,14 +28,14 @@ Create or update a Sunshinex subagent (a reusable role with its own instructions
   - Model: either follow the main conversation (Default) or pick a discovered model by display name and provider. A named model that is not available cannot be used; show the available model names or suggest provider-creator.
   - Reasoning effort: one of the available levels (None, Minimal, Low, Medium, High, XHigh, Max), shown with their localized labels; omit it to follow the default.
   - Executor: default built-in execution, or an existing external agent shown by display name.
-  - Own memory, Isolation (isolated workspace), and Enable are simple on/off choices.
+  - Cross-session memory, Isolated workspace, and Enable are simple on/off choices. Cross-session memory keeps this role's own notes across conversations, separate from the main conversation. Isolated workspace runs the role in a separate Git worktree so its changes stay out of the current workspace.
   - If the user's idea conflicts with these rules, explain the conflict and offer valid alternatives; never silently substitute a value.
-- If the user gave no idea, present the choices once with recommended defaults and let them choose, adjust, or accept the recommendations: applies to Global (all projects), follows the main conversation for Model and Reasoning effort, Own memory off, no Isolation, default built-in Executor, enabled. Ask only for the missing essentials (Name and Instructions).
+- If the user gave no idea, present the choices once with recommended defaults and let them choose, adjust, or accept the recommendations: applies to Global (all projects), follows the main conversation for Model and Reasoning effort, Cross-session memory off, Isolated workspace off, default built-in Executor, enabled. Ask only for the missing essentials (Name and Instructions).
 - Generate the internal id from the user's display name in lowercase words separated by hyphens. If an existing agent has the same name, ask whether to update it; if the user supplied an id themselves, keep it and validate it.
 
 ## 2. Confirm before creating
 
-Show one short confirmation list (not a technical dump) using the localized labels: Name, Description, a brief summary of Instructions, Model, Reasoning effort, Own memory, Isolation, Executor, Enable, and where it applies (Global or Project). Do not include ids, file paths, source labels or raw values unless the user gave/asked for an id. Say that it appears immediately in Agents settings and is usable right away in this conversation as well as in new ones (no restart or new session needed). Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.
+Show one short confirmation list (not a technical dump) using the localized labels: Name, Description, a brief summary of Instructions, Model, Reasoning effort, Cross-session memory, Isolated workspace, Executor, Enable, and where it applies (Global or Project). Do not include ids, file paths, source labels or raw values unless the user gave/asked for an id. Say that it appears immediately in Agents settings and is usable right away in this conversation as well as in new ones (no restart or new session needed). Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.
 
 ## 3. Create or update (internal)
 

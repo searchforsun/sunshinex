@@ -536,12 +536,6 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 /* api key 圆点:绿=env 槽在场/灰=缺(title=槽名;几何圆构造,6px 统一) */.sx-api-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }.sx-api-dot.present { background: var(--ok); }.sx-api-dot.missing { background: var(--fg-secondary); opacity: 0.4; }
 
 /* MCP/智能体卡列表 + 共用卡操作/表单 */.sx-mcp-list, .sx-agent-list, .sx-agent-builtins { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }.sx-mcp-card, .sx-agent-card, .sx-agent-builtin { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }.sx-mcp-card.shadowed, .sx-agent-card.shadowed { opacity: 0.5; } /* 被项目遮蔽:灰显 */.sx-mcp-head, .sx-agent-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }.sx-mcp-name, .sx-agent-id { font-family: var(--font-ui); font-size: calc(14px * var(--fz)); color: var(--fg); }.sx-agent-name { color: var(--fg); font-weight: 600; }.sx-shadow-tag { font-size: calc(14px * var(--fz)); color: var(--warn); white-space: nowrap; } /* 2026-12-23 用户裁定:遮蔽提示简短纯文字、不要线框 */.sx-mcp-meta { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: calc(14px * var(--fz)); align-items: baseline; }.sx-mcp-meta dt { color: var(--fg-secondary); }.sx-mcp-meta dd { margin: 0; font-family: var(--font-ui); overflow-wrap: anywhere; }.sx-agent-desc { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-agent-chips { display: flex; gap: 6px; flex-wrap: wrap; }.sx-chip { font-size: calc(14px * var(--fz)); font-family: var(--font-ui); color: var(--fg-secondary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 6px; }.sx-agent-body summary { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); cursor: pointer; }.sx-agent-body pre { margin: 4px 0 0; padding: 6px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); font: calc(14px * var(--fz))/1.6 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; }.sx-mcp-probe summary { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); cursor: pointer; }.sx-mcp-probe ul { margin: 4px 0 0; padding-left: 16px; font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary); }.sx-agent-warn { margin: 0; color: var(--warn); font-size: calc(14px * var(--fz)); border-radius: var(--radius-md); padding: 6px 8px; }.sx-card-actions { display: flex; gap: 8px; align-items: flex-start; } /* 2026-11-17 用户实测「宽了按钮乱了」:details display:contents 的章程面板同为 flex item,按钮被拉成竖条 */
-.sx-team-details-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
-.sx-team-details-btn .sx-disc-chev { transition: transform var(--dur-basic) var(--ease-enter); }
-.sx-team-details-btn .sx-disc-chev.open { transform: rotate(180deg); }
-/* 详情展开面板整宽(2026-11-17 用户实测「左右还是没对齐」):卡片内缘左右对称,内容不缩边 */
-.sx-rc .sx-rc-body .sx-team-detail { display: flex; flex-direction: column; gap: 8px; }
-.sx-rc .sx-rc-body .sx-team-detail pre { margin: 0; padding: 8px 10px; width: 100%; box-sizing: border-box; background: var(--surface-code); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); color: var(--fg); font: calc(14px * var(--fz))/1.7 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
 .sx-card-actions button, .sx-add-button { padding: 2px 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.sx-card-actions button:hover:not(:disabled), .sx-add-button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.sx-add-button { align-self: flex-start; }.sx-card-form { background: var(--surface-elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }.sx-card-form h3 { margin: 0; font-size: calc(14px * var(--fz)); }.sx-card-form label { display: flex; flex-direction: column; gap: 2px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }.sx-card-form input, .sx-card-form select, .sx-card-form textarea { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-ui); }.sx-check-row { flex-direction: row !important; align-items: center; gap: 6px !important; }
 
 /* 技能+权限:三源组标 + 权限两列 */.sx-skills-group { display: flex; flex-direction: column; gap: 4px; }.sx-skills-src { align-self: flex-start; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 6px; }.sx-skills-src-project { color: var(--accent); border-color: var(--accent); }.sx-skills-src-user { color: var(--fg-secondary); }.sx-skills-src-learned { color: var(--warn); border-color: var(--warn); }.sx-skill-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.sx-skill-row { display: flex; gap: 8px; align-items: baseline; }.sx-skill-id { font-family: var(--font-ui); font-size: calc(14px * var(--fz)); color: var(--fg); }.sx-skill-desc { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.sx-perms-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }.sx-perm-col { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; }.sx-perm-level { display: inline-block; font-size: calc(14px * var(--fz)); border-radius: var(--radius-sm); padding: 0 6px; margin-bottom: 6px; border: 1px solid var(--border); color: var(--fg-secondary); }.sx-perm-level-project { color: var(--accent); border-color: var(--accent); }.sx-perm-level-global { color: var(--fg-secondary); }.sx-perm-rows { margin: 0; font-size: calc(14px * var(--fz)); }.sx-perm-rows dt { color: var(--fg-secondary); margin-top: 4px; }.sx-perm-rows dd { margin: 0; font-family: var(--font-ui); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.sx-perm-deny { color: var(--err); }.sx-perm-allow { color: var(--ok); }.sx-perm-empty { color: var(--fg-secondary); opacity: 0.6; font-style: italic; }.sx-perms-note { margin: 2px 0 4px; line-height: 1.5; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }.sx-perms-scope > .sx-dd-fixed { width: min(440px, 100%); }.sx-perms-scope .proj-pop { bottom: auto; top: calc(100% + 6px); left: 0; width: min(440px, 100%); }.sx-perm-addrow .sx-setting-path-btn { flex: none; padding: 0; border: none; background: transparent; }
@@ -3144,6 +3138,12 @@ input.sx-setting-input { width: 100%; }
   top: auto;
   bottom: calc(100% + 4px);
 }
+/* 弹层内选项列表（div.sx-dd-pop 内层 ul 重置）+ 可选顶部筛选输入框 */
+.sx-dd-options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.sx-dd-filter { position: sticky; top: -5px; z-index: 1; display: flex; align-items: center; gap: 6px; margin: -1px 0 4px; padding: 4px 6px; border-bottom: 1px solid var(--border-subtle); background: var(--surface-elevated); color: var(--fg-tertiary); }
+.sx-dd-filter svg { flex: none; }
+.sx-dd-filter-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: calc(14px * var(--fz)) var(--font-ui); }
+.sx-dd-filter-input::placeholder { color: var(--fg-tertiary); }
 
 /* 通道卡片信息体(2026-11-22 用户裁定「创建后显示较大的卡片」):App ID/工作区/权限模式/准入
    标签值两列小行;密钥/测试结果走 toast(黄字) */
@@ -4634,24 +4634,10 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
    (closed 投影仅 summary=胶囊;open 后展开面整行折下),summary 推行最右 */
 .sx-rc .sx-card-actions { flex-wrap: wrap; }
 .sx-rc .sx-card-actions 
-.sx-rc .sx-card-actions .sx-team-body > summary { margin-left: auto; }
-.sx-rc .sx-card-actions .sx-team-detail { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.sx-rc .sx-card-actions .sx-team-detail pre { margin: 0; padding: 8px 10px; width: 100%; box-sizing: border-box; background: var(--surface-code); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); color: var(--fg); font: calc(14px * var(--fz))/1.7 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
 /* 2026-11-17 用户实测「这个内容怎么没有支持纵向滚动,过长怎么显示内容」:章程/详情块加 CSS 限高兜底
    (JS ClampBlock 动效之外再加一道,任何挂载路径都不越界)——限高同编辑器 320px,纵向滚动,
    过长内容滚动查看,块下 V 可展开全文 */
-.sx-team-detail { min-height: 0; }
-/* 2026-11-17 用户复裁定「怎么还不是代码块形式显示,参考侧栏学习技能或者记忆的显示格式」:
-   章程/详情块对齐 .mem-detail .mem-body-text(深底井+描边+圆角+UI 等宽行高+pre-wrap),限高 320 纵滚 */
 .sx-clamp-wrap { min-height: 0; }
-
-/* 2026-11-07 用户裁定「详情入操作行最右;点击展开描述+章程」:details display:contents 入行
-   (closed 投影仅 summary=胶囊;open 后展开面整行折下),summary 推行最右 */
-.sx-rc .sx-card-actions { flex-wrap: wrap; }
-.sx-rc .sx-card-actions 
-.sx-rc .sx-card-actions .sx-team-body > summary { margin-left: auto; }
-.sx-rc .sx-card-actions .sx-team-detail { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.sx-rc .sx-card-actions .sx-team-detail pre { margin: 0; padding: 8px 10px; width: 100%; box-sizing: border-box; background: var(--surface-code); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); color: var(--fg); font: calc(14px * var(--fz))/1.7 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
 
 /* 状态点只做显示不接点击(2026-11-07 用户实测「运行中左侧点不了置顶」根修):悬停时点仅 opacity:0,
    仍叠在同槽置顶钮之上吞点击——运行/未读行点置顶落成「打开会话」 */
@@ -5328,16 +5314,15 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-agent-card-name { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-agent-card-id { font: calc(14px * var(--fz)) var(--font-ui); font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-agent-card-desc { font-size: calc(14px * var(--fz)); line-height: 1.5; color: var(--fg-tertiary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.sx-agent-card-check { position: absolute; top: 10px; right: 10px; color: var(--fg); }
-/* 自定义成员 chips 行(内联输入+回车/添加钮入列,chip 可摘除) */
-.sx-custom-members { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.sx-custom-members .sx-chip { display: inline-flex; align-items: center; gap: 6px; }
-.sx-custom-chip-x { display: inline-flex; border: none; background: transparent; color: var(--fg-tertiary); cursor: pointer; padding: 0; }
-.sx-custom-chip-x:hover { color: var(--err); }
-.sx-custom-add { display: flex; gap: 6px; min-width: 220px; flex: 1 1 220px; }
-.sx-custom-add input { flex: 1; min-width: 0; }
-.sx-custom-add button { flex: none; padding: 5px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); cursor: pointer; }
-.sx-custom-add button:hover:not(:disabled) { border-color: var(--border-strong); }
+/* 团队成员下拉筛选框 + 已选成员卡（2026-12-25 用户裁定：团队卡同智能体样式；成员改下拉筛选、选中落卡可移除） */
+.sx-member-picker { position: relative; }
+.sx-member-pop { max-height: 320px; }
+.sx-dd-empty { padding: 6px 10px; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
+.sx-member-cards { margin-top: 8px; }
+.sx-member-card { cursor: default; }
+.sx-member-card .sx-agent-card-head { padding-right: 26px; }
+.sx-member-remove { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--fg-icon); cursor: pointer; }
+.sx-member-remove:hover { color: var(--err); background: color-mix(in srgb, var(--fg) 8%, transparent); }
 /* 多选选项 chip 组(插件配置 multi 项):checkbox 退役→可切换 chip */
 .sx-chip-toggle { display: inline-flex; align-items: center; padding: 5px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 999px; color: var(--fg-secondary); cursor: pointer; font: calc(14px * var(--fz)) var(--font-ui); transition: all var(--dur-basic) var(--ease-enter); }
 .sx-chip-toggle:hover { border-color: var(--border-strong); color: var(--fg); }
@@ -5348,6 +5333,11 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-switch-row-lead .sx-switch { margin-left: 0; }
 .sx-switch-row .sx-switch-row-label { font-size: calc(14px * var(--fz)); color: var(--fg); }
 .sx-switch-row .sx-mcp-hint { color: var(--fg-tertiary); }
+/* 带说明的开关行(智能体弹窗跨会话记忆/独立工作区):开关顶对齐首行,标签+一句后果说明纵向*/
+.sx-switch-row-hinted { align-items: flex-start; padding: 2px 0; }
+.sx-switch-row-hinted .sx-switch { margin-top: 2px; }
+.sx-switch-row-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sx-switch-row-hint { font-size: calc(14px * var(--fz)); line-height: 1.5; color: var(--fg-tertiary); }
 /* Sunx 品牌名片标(2026-11-17 用户裁定「Sunx 图标是产品名片」):三处欢迎面(会话空态/看板空态/
    新建弹窗头)统一弱色(同 WelcomeLogo 的 fg-secondary 语速),与标题 12px 呼吸距 */
 /* 空会话=欢迎页 hero(2026-11-17 用户裁定):间距/字级对齐欢迎页 hero;标准会话 logo 缩到 72
