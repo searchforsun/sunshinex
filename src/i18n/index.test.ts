@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  describe as describeMessage,
+  getLanguage,
+  isLanguage,
+  msg,
+  parseLanguage,
+  setLanguage,
+  subscribeLanguage,
+  SUPPORTED_LANGUAGES,
+} from './index';
+
+test('language registry: LOCALES drives Language, parseLanguage and isLanguage', () => {
+  assert.deepEqual([...SUPPORTED_LANGUAGES].sort(), ['en', 'zh']);
+  assert.equal(isLanguage('en'), true);
+  assert.equal(isLanguage('zh'), true);
+  assert.equal(isLanguage('fr'), false);
+  assert.equal(parseLanguage('en'), 'en');
+  assert.equal(parseLanguage('zh'), 'zh');
+  assert.equal(parseLanguage(undefined), 'zh');
+  assert.equal(parseLanguage(true), 'zh');
+  assert.equal(parseLanguage('fr'), 'zh');
+});
+
+test('language state: setLanguage notifies subscribers and affects later calls', () => {
+  const prev = getLanguage();
+  let hits = 0;
+  const off = subscribeLanguage(() => {
+    hits += 1;
+  });
+  try {
+    setLanguage('en');
+    assert.equal(getLanguage(), 'en');
+    assert.equal(msg('common.action.save'), 'Save');
+    setLanguage('zh');
+    assert.equal(getLanguage(), 'zh');
+    assert.equal(msg('common.action.save'), '保存');
+    assert.ok(hits >= 2);
+  } finally {
+    off();
+    setLanguage(prev);
+  }
+});
+
+test('msg: interpolates params, pluralizes en, uses other for zh', () => {
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(
+      msg('error.channel.duplicate', { name: 'Ops' }),
+      'A channel named "Ops" already exists. Edit the existing channel or choose another name.',
+    );
+    assert.equal(msg('notice.chat.cleared', { count: 1 }), 'Cleared 1 queued message');
+    assert.equal(msg('notice.chat.cleared', { count: 3 }), 'Cleared 3 queued messages');
+    setLanguage('zh');
+    assert.equal(msg('error.channel.duplicate', { name: '运维' }), '已有名为「运维」的通道。请编辑已有通道，或换一个名称。');
+    assert.equal(msg('notice.chat.cleared', { count: 1 }), '已清理 1 条排队消息');
+    assert.equal(msg('notice.chat.cleared', { count: 3 }), '已清理 3 条排队消息');
+  } finally {
+    setLanguage(prev);
+  }
+});
+
+test('msg: params are typed from message metadata at compile time', () => {
+  assert.equal(typeof msg('notice.chat.cleared', { count: 2 }), 'string');
+  // @ts-expect-error count is declared as number
+  msg('notice.chat.cleared', { count: '2' });
+});
+
+test('describe: returns localized descriptions and undefined when absent', () => {
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(
+      describeMessage('settings.agent.crossSessionMemory'),
+      "Keeps this role's own memory across conversations.",
+    );
+    assert.equal(describeMessage('settings.agent.isolatedWorkspace'), 'Runs this role in a separate Git worktree.');
+    assert.equal(describeMessage('common.action.save'), undefined);
+    setLanguage('zh');
+    assert.equal(describeMessage('settings.agent.crossSessionMemory'), '让这个智能体跨会话保留自己的记忆。');
+    assert.equal(describeMessage('settings.agent.isolatedWorkspace'), '在单独的 Git 工作树中运行。');
+  } finally {
+    setLanguage(prev);
+  }
+});
+
+test('msg: unknown key falls back to the key and warns once', () => {
+  const prev = getLanguage();
+  const warn = console.warn;
+  const warnings: string[] = [];
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(' '));
+  };
+  try {
+    setLanguage('en');
+    // @ts-expect-error unknown key is rejected by the type system
+    assert.equal(msg('no.such.key'), 'no.such.key');
+    // @ts-expect-error unknown key is rejected by the type system
+    assert.equal(msg('no.such.key'), 'no.such.key');
+    assert.equal(warnings.filter((w) => w.includes('no.such.key')).length, 1);
+  } finally {
+    console.warn = warn;
+    setLanguage(prev);
+  }
+});
