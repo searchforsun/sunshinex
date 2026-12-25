@@ -193,12 +193,12 @@ function writeCmd(args: string[], verb: 'add' | 'update'): number {
   }
   const target = resolveVoiceTarget(p.flags, spec);
   if ('error' in target) return emitError(target.code, target.error, json);
-  const specName = typeof spec?.['name'] === 'string' ? spec['name'] : undefined;
-  const positionalName = p.positional[0];
+  const specName = typeof spec?.['name'] === 'string' ? spec['name'].trim() : undefined;
+  const positionalName = p.positional[0]?.trim();
   if (specName !== undefined && positionalName !== undefined && positionalName !== specName) {
     return emitError('INVALID_ARG', `voice model name mismatch: positional ${JSON.stringify(positionalName)} vs spec ${JSON.stringify(specName)}`, json);
   }
-  const name = (positionalName ?? specName ?? '').trim();
+  const name = positionalName ?? specName ?? '';
   if (name === '') return emitError('INVALID_ARG', 'voice model name required', json);
   const flagPatch = patchFromFlags(p.flags);
   if (!flagPatch.ok) return emitError('INVALID_ARG', flagPatch.error, json);
@@ -272,15 +272,21 @@ async function testCmd(args: string[]): Promise<number> {
   if (name === '') return emitError('INVALID_ARG', 'voice model name required', json);
   const entry = listVoiceModels(target.root).entries.find((e) => e.name === name);
   if (entry === undefined) return emitError('NOT_FOUND', `voice model not found: ${name}`, json);
-  const r = await probeVoiceModel({
-    baseUrl: entry.baseUrl,
-    model: entry.model,
-    mode: entry.mode,
-    ...(entry.apiKey !== undefined ? { apiKey: entry.apiKey } : {}),
-    ...(entry.params !== undefined ? { params: entry.params } : {}),
-  });
-  if (json) emitJson(r.ok ? { ok: true } : { ok: false, error: r.error ?? 'incompatible' });
-  else console.log(r.ok ? t('ok: voice model is compatible', 'ok：语音模型连接正常') : `failed: ${r.error ?? 'incompatible'}`);
+  let outcome: { ok: boolean; error?: string };
+  try {
+    outcome = await probeVoiceModel({
+      baseUrl: entry.baseUrl,
+      model: entry.model,
+      mode: entry.mode,
+      ...(entry.apiKey !== undefined ? { apiKey: entry.apiKey } : {}),
+      ...(entry.params !== undefined ? { params: entry.params } : {}),
+    });
+  } catch (e) {
+    // 探测实现可能同步抛（如 ws 对非法 URL 抛 SyntaxError）——诊断面统一归一为 {ok:false} 而非崩 CLI
+    outcome = { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+  if (json) emitJson(outcome.ok ? { ok: true } : { ok: false, error: outcome.error ?? 'incompatible' });
+  else console.log(outcome.ok ? t('ok: voice model is compatible', 'ok：语音模型连接正常') : `failed: ${outcome.error ?? 'incompatible'}`);
   return 0;
 }
 

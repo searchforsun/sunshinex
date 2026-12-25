@@ -118,6 +118,12 @@ test('voice-models add --spec-file 取 name/scope/consume-spec，互斥与非法
     assert.equal(entries.find((e) => e.name === 'spec-voice')?.mode, 'batch');
     assert.equal(entries.find((e) => e.name === 'spec-voice')?.enabled, false);
 
+    const trimSpec = path.join(specDir, 'trim.json');
+    fs.writeFileSync(trimSpec, JSON.stringify({ name: 'spec-voice', baseUrl: 'https://spec.example.test/v2', model: 'm2' }));
+    const trimAdd = run(home, ['add', '  spec-voice  ', '--spec-file', trimSpec, '--json']);
+    assert.equal(trimAdd.status, 0, trimAdd.stderr);
+    assert.equal(JSON.parse(trimAdd.stdout ?? '').name, 'spec-voice');
+
     const unknown = path.join(specDir, 'unknown.json');
     fs.writeFileSync(unknown, JSON.stringify({ name: 'x', baseUrl: 'https://x.test', model: 'm', bogus: 1 }));
     const badField = run(home, ['add', '--spec-file', unknown, '--json']);
@@ -219,4 +225,20 @@ test('voice-models test 兼容探测诊断 ok:false 仍 exit 0，ok:true 回显'
     await new Promise<void>((resolve) => server.close(() => resolve()));
     fs.rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('voice-models test 非法 baseUrl 探测抛错 → {ok:false} exit 0（不崩 CLI）', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'voicecli-badurl-'));
+  try {
+    const add = run(home, ['add', 'badurl', '--base-url=api.example.com/v1', '--model=m', '--scope=global', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+    const r = run(home, ['test', 'badurl', '--scope=global', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    const parsed = JSON.parse(r.stdout ?? '') as { ok: boolean; error?: string };
+    assert.equal(parsed.ok, false);
+    assert.match(parsed.error ?? '', /Invalid URL/);
+    const human = run(home, ['test', 'badurl', '--scope=global']);
+    assert.equal(human.status, 0, human.stderr);
+    assert.match(human.stdout ?? '', /^failed: .*Invalid URL/);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
