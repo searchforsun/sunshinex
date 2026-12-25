@@ -29,3 +29,17 @@ test('settings creators (batch 1): required CLI commands and English-only', () =
     assert.ok(!/[\u4e00-\u9fff]/.test(s), `${id} must be English-only`);
   }
 });
+
+test('settings creators (batch 2): required CLI commands and English-only', () => {
+  const expectations: Record<string, string[]> = {
+    'provider-creator': ['sunshinex providers list', 'providers add', 'model add', 'model test', 'providers test', '--api-key'],
+    'voice-creator': ['sunshinex voice-models list', 'voice-models add', 'voice-models test', 'voiceInput'],
+    'prompt-strategy-creator': ['sunshinex prompts list', 'prompts get', 'prompts set', 'append', 'replace'],
+    'global-rules-creator': ['sunshinex rules get', 'rules set', 'AGENTS.md'],
+  };
+  for (const [id, needles] of Object.entries(expectations)) {
+    const s = read(id);
+    for (const n of needles) assert.ok(s.includes(n), `${id} should mention ${n}`);
+    assert.ok(!/[\u4e00-\u9fff]/.test(s), `${id} must be English-only`);
+  }
+});
