@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Check, Circle, MessageCircleQuestion, PenLine, ShieldCheck } from 'lucide-react';
 import { t } from '../../i18n';
+import { BusyContent } from '../../components/busy';
 import type { GuiApprovalReq, GuiAskReq } from '../../connection';
 
 /** 挂起卡渲染件（D32 批C-3 拆分自 Chat.tsx）：审批卡与问询卡(dock 形态)。纯渲染+回调 props,
@@ -10,7 +11,16 @@ import type { GuiApprovalReq, GuiAskReq } from '../../connection';
 /** G4 审批卡:三按钮字面即 ApprovalDecision(allow/deny/always)——回执经 HTTP,寻址 pid。
  *  G14.88 dock 形态(与 ask 同容器);按钮同 ask 的 primary/次级款(去绿实心/红字花哨款);
  *  G14.90 卡头图标(ShieldCheck 标识审批面) */
-export function ApprovalCard({ req, onDecision }: { req: GuiApprovalReq; onDecision: (decision: string) => void }): JSX.Element {
+export function ApprovalCard({ req, onDecision }: { req: GuiApprovalReq; onDecision: (decision: string) => void | Promise<unknown> }): JSX.Element {
+  const [pending, setPending] = useState<string | null>(null);
+  const act = (decision: string): void => {
+    if (pending !== null) return;
+    const result = onDecision(decision);
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setPending(decision);
+      void Promise.resolve(result).catch(() => undefined).finally(() => setPending(null));
+    }
+  };
   return (
     <div className="pending-card approval-card">
       <div className="card-head">
@@ -21,14 +31,14 @@ export function ApprovalCard({ req, onDecision }: { req: GuiApprovalReq; onDecis
       </div>
       {req.reason !== undefined && req.reason !== '' && <div className="card-reason">{req.reason}</div>}
       <div className="card-actions">
-        <button type="button" className="primary" onClick={() => onDecision('allow')}>
-          {t('Allow', '允许')}
+        <button type="button" className="primary" disabled={pending !== null} aria-busy={pending === 'allow'} onClick={() => act('allow')}>
+          <BusyContent busy={pending === 'allow'}>{t('Allow', '允许')}</BusyContent>
         </button>
-        <button type="button" onClick={() => onDecision('deny')}>
-          {t('Deny', '拒绝')}
+        <button type="button" disabled={pending !== null} aria-busy={pending === 'deny'} onClick={() => act('deny')}>
+          <BusyContent busy={pending === 'deny'}>{t('Deny', '拒绝')}</BusyContent>
         </button>
-        <button type="button" onClick={() => onDecision('always')}>
-          {t('Always', '总是允许')}
+        <button type="button" disabled={pending !== null} aria-busy={pending === 'always'} onClick={() => act('always')}>
+          <BusyContent busy={pending === 'always'}>{t('Always', '总是允许')}</BusyContent>
         </button>
       </div>
     </div>

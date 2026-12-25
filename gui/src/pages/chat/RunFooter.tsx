@@ -14,6 +14,7 @@ import { ChangeStat, changeCounts } from '../../change-stat';
 import { useTurnLatest } from './use-live-changes';
 import { useUsageStats } from '../../usage-stats';
 import { useUiMode } from '../../ui-mode';
+import { BusyContent } from '../../components/busy';
 
 /** 4A-6 测试装配面再导出:TurnLatestContext 与 RunChangesBar 同件消费,
  *  memo 稳定性测试(memo-stability.test.tsx)单点取用 */
@@ -81,7 +82,7 @@ export function RunChangesBar({
   /** 所属 run 条(本轮 diff 寻址/撤销寻址;缺省=旧装配回退 git 语义) */
   run?: Pick<ChatEntry, 'runSeq' | 'turn'>;
   onOpenDiff?: (path: string) => void;
-  onRestore?: (path: string) => void;
+  onRestore?: (path: string) => void | Promise<unknown>;
   /** checkpoint 通道:开本轮单文件 diff 页签 / 前像回写撤销(staleness 结果逐路径回传) */
   onOpenTurn?: (run: number, path: string) => void;
   onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>;
@@ -96,6 +97,8 @@ export function RunChangesBar({
   );
   const [stale, setStale] = useState<ReadonlySet<string>>(new Set());
   const [armed, setArmed] = useState<string | null>(null);
+  /** 撤销在途键（'all' / row:<path>）：确认后按钮原地 loading 并禁连点 */
+  const [undoing, setUndoing] = useState<string | null>(null);
   const armTimer = useRef<number | undefined>(undefined);
   const office = useUiMode() === 'office';
   // 4A-6 hook 顺序收口:useTurnLatest 提前到整轮撤销早退之前——早退面二态翻转(切换会话回来/
@@ -117,20 +120,26 @@ export function RunChangesBar({
     const latest = latestByPath.get(norm);
     return runSeq !== undefined && c !== undefined && (c.before !== undefined || c.beforeDeleted === true) && (latest === undefined || latest === runSeq);
   };
-  /** 二次确认武装键:首击武装,3s 内再击执行(审查页 useArm 同款口径) */
-  const arm = (key: string, action: () => void): void => {
+  /** 二次确认武装键:首击武装,3s 内再击执行(审查页 useArm 同款口径);执行返回 Promise 时
+   *  以 undoing 键原位 loading 并禁连点,落定复位 */
+  const runUndo = (key: string, action: () => void | Promise<unknown>): void => {
+    if (undoing !== null) return;
     window.clearTimeout(armTimer.current);
     if (armed === key) {
       setArmed(null);
-      action();
+      const result = action();
+      if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+        setUndoing(key);
+        void Promise.resolve(result).catch(() => undefined).finally(() => setUndoing(null));
+      }
       return;
     }
     setArmed(key);
     armTimer.current = window.setTimeout(() => setArmed(null), 3000);
   };
-  const restore = (path: string): void => {
+  const restore = (path: string): void | Promise<void> => {
     if (runSeq !== undefined && undoable(path) && onTurnRestore !== undefined) {
-      void onTurnRestore(runSeq, [path]).then((results) => {
+      return onTurnRestore(runSeq, [path]).then((results) => {
         const row = results.find((x) => x.path.replaceAll('\\', '/') === path.replaceAll('\\', '/'));
         if (row !== undefined && row.stale === true) setStale((s) => new Set(s).add(path));
         else if (row === undefined || row.ok) {
@@ -138,18 +147,23 @@ export function RunChangesBar({
           if (journalId !== '') undoApi.markPath(journalId, runSeq, path.replaceAll('\\', '/')); // 持久化(重挂不复现)
         }
       });
-      return;
     }
-    onRestore?.(path); // 旧档回退:git restore(HEAD 口径)
-    setRestored((s) => new Set(s).add(path));
+    const legacy = onRestore?.(path); // 旧档回退:git restore(HEAD 口径)
+    const markRestored = (): void => setRestored((s) => new Set(s).add(path));
+    if (legacy !== undefined && typeof (legacy as PromiseLike<unknown>).then === 'function') {
+      return Promise.resolve(legacy).then(markRestored);
+    }
+    markRestored();
+    return undefined;
   };
   const restoreAll = (key: string): void => {
-    arm(key, () => {
+    runUndo(key, () => {
       if (runSeq !== undefined && onTurnRestore !== undefined) {
         const checkpointPaths = visible.filter((c) => undoable(c.path)).map((c) => c.path);
         const legacyPaths = visible.filter((c) => !undoable(c.path)).map((c) => c.path);
+        const legacyPending: Array<Promise<unknown>> = [];
         if (checkpointPaths.length > 0) {
-          void onTurnRestore(runSeq, checkpointPaths).then((results) => {
+          legacyPending.push(onTurnRestore(runSeq, checkpointPaths).then((results) => {
             const okSet = new Set<string>();
             const staleSet = new Set<string>();
             for (const r of results) {
@@ -161,17 +175,26 @@ export function RunChangesBar({
             setRestored((s) => new Set([...s, ...okSet]));
             // 全部行落定后整条标记撤销(持久化,重挂/切会话不再复现,用户裁定)
             if (journalId !== '' && okSet.size + staleSet.size === results.length && staleSet.size === 0) undoApi.markRun(journalId, runSeq);
-          });
+          }));
         }
         // 旧档行全撤也标整条(无 checkpoint 面,成功即成)
         if (checkpointPaths.length === 0 && legacyPaths.length > 0 && journalId !== '') undoApi.markRun(journalId, runSeq);
         for (const p of legacyPaths) {
-          onRestore?.(p);
-          setRestored((s) => new Set(s).add(p));
+          const r = onRestore?.(p);
+          if (r !== undefined && typeof (r as PromiseLike<unknown>).then === 'function') {
+            legacyPending.push(Promise.resolve(r).then(() => setRestored((s) => new Set(s).add(p))));
+          } else {
+            setRestored((s) => new Set(s).add(p));
+          }
         }
-        return;
+        return legacyPending.length > 0 ? Promise.all(legacyPending).then(() => undefined) : undefined;
       }
-      visible.forEach((c) => restore(c.path));
+      const pending: Array<Promise<void>> = [];
+      for (const c of visible) {
+        const r = restore(c.path);
+        if (r !== undefined) pending.push(r);
+      }
+      return pending.length > 0 ? Promise.all(pending).then(() => undefined) : undefined;
     });
   };
   const openDiff = (path: string): void => {
@@ -193,12 +216,16 @@ export function RunChangesBar({
         </button>
         <button
           type="button"
-          className={`run-changes-undo${armed === 'all' ? ' arm' : ''}`}
+          className={`run-changes-undo${armed === 'all' || undoing === 'all' ? ' arm' : ''}`}
           data-tip={armed === 'all' ? t('Click again to confirm', '再次点击确认') : t('Revert all changes in this turn', '撤销本轮全部改动')}
+          disabled={undoing !== null}
+          aria-busy={undoing === 'all'}
           onClick={() => restoreAll('all')}
         >
-          <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
-          {t('Undo', '撤销')}
+          <BusyContent busy={undoing === 'all'}>
+            <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+            {t('Undo', '撤销')}
+          </BusyContent>
         </button>
       </div>
       <div className={`run-changes-list${open ? ' open' : ''}`}>
@@ -216,7 +243,7 @@ export function RunChangesBar({
               return c !== undefined && (c.before !== undefined || c.beforeDeleted === true) && !undoable(norm);
             })();
             const armKey = `row:${c.path}`;
-            const isArmed = armed === armKey;
+            const isArmed = armed === armKey || undoing === armKey;
             return (
               <div
                 key={c.path}
@@ -235,18 +262,21 @@ export function RunChangesBar({
                 <button
                   type="button"
                   className={`run-changes-undo-row${isArmed ? ' arm' : ''}`}
-                  disabled={isStale || superseded}
+                  disabled={isStale || superseded || undoing !== null}
+                  aria-busy={undoing === armKey}
                   data-tip={
                     isStale || superseded
                       ? t('Overwritten by a later turn — view only', '后续轮次已覆盖，只能查看')
-                      : isArmed
+                      : armed === armKey
                         ? t('Click again to confirm', '再次点击确认')
                         : t('Revert this file', '撤销此文件')
                   }
-                  onClick={(e) => { e.stopPropagation(); arm(armKey, () => restore(c.path)); }}
+                  onClick={(e) => { e.stopPropagation(); runUndo(armKey, () => restore(c.path)); }}
                 >
-                  <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Undo', '撤销')}
+                  <BusyContent busy={undoing === armKey}>
+                    <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Undo', '撤销')}
+                  </BusyContent>
                 </button>
               </div>
             );

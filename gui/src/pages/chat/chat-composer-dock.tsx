@@ -37,7 +37,6 @@ type Mode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
  * 已按 latest-ref 稳定(4A 约定),数据面(queued/cards/entryTexts/pills 状态)引用各自稳定。
  */
 export const ChatComposerDock = memo(function ChatComposerDock(props: {
-  dockRef: MutableRefObject<HTMLDivElement | null>;
   conn: ChatProps['conn'];
   sessionId: string;
   root: string | undefined;
@@ -69,9 +68,9 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   planCards: Array<Extract<import('./use-session-events').PendingCard, { kind: 'plan-approval' }>>;
   askPicks: Record<string, AskPick>;
   setAskPicks: Dispatch<SetStateAction<Record<string, AskPick>>>;
-  sendAsk: (pid: string, answer: import('../../connection').GuiAskAnswer) => void;
-  sendApproval: (pid: string, decision: string) => void;
-  sendPlanApproval: (pid: string, decision: import('../../connection').GuiPlanDecision) => void;
+  sendAsk: (pid: string, answer: import('../../connection').GuiAskAnswer) => void | Promise<unknown>;
+  sendApproval: (pid: string, decision: string) => void | Promise<unknown>;
+  sendPlanApproval: (pid: string, decision: import('../../connection').GuiPlanDecision) => void | Promise<unknown>;
   onOpenAgent: ChatProps['onOpenAgent'];
   onOpenFile: ChatProps['onOpenFile'];
   sessMode: Mode;
@@ -149,7 +148,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   awaitModelSince: number | null;
 }): JSX.Element {
   const {
-    dockRef, conn, sessionId, root, sideChat, connState, queued, setQueued, queueFolded, setQueueFolded,
+    conn, sessionId, root, sideChat, connState, queued, setQueued, queueFolded, setQueueFolded,
     queuePaused, onResumeQueue, refreshQueued, pauseAndSend, inflight, markInflight, atBottom, chatScrollRef, askCards, approvalCards, planCards,
     askPicks, setAskPicks, sendAsk, sendApproval, sendPlanApproval, onOpenAgent, onOpenFile, sessMode, sunxName, emptyChat,
     setSessMode, sessEffort, setSessEffort, refContentsRef, pendingImages, setPendingImages, setLightboxSrc,
@@ -181,7 +180,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
     (p) => p.kind === 'now' && !queued.some((q) => q.text === p.text),
   );
   return (
-    <div className="chat-dock" ref={dockRef}>
+    <div className="chat-dock">
       {/* G14.88 审批挂起时队列条隐藏(dock 整体让位确认框),确认/拒绝后恢复 */}
       {(queued.length > 0 || hasNowGhost) && approvalCards.length === 0 && planCards.length === 0 && (
         <SteerQueue

@@ -7,6 +7,7 @@ import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner } from './components';
 import { ModalField } from '../components/modal-shell';
 import { MultiSelect, SecretInput, Select } from '../components/controls';
+import { ExpandableTextarea } from '../components/expandable-textarea';
 import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
 import { FullAccessConfirmDialog } from '../composer/full-access-confirm';
@@ -242,14 +243,15 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
                   </button>
                 </div>
               )}
-              <textarea
+              <ExpandableTextarea
                 className="sx-charter-area"
-                aria-label={t('Charter', '品性')}
+                ariaLabel={t('Charter', '品性')}
+                modalTitle={t('Charter', '品性')}
                 rows={6}
                 value={form.charter}
                 placeholder={t('Charter text applied to every new Sunx in this channel.', '品性章程原文——此通道每个新 Sunx 沿用。')}
                 spellCheck={false}
-                onChange={(e) => setForm({ ...form, charter: e.target.value })}
+                onChange={(charter) => setForm({ ...form, charter })}
               />
             </>
           )}

@@ -1055,7 +1055,7 @@ export function makeAskQuestionTool(askSeam: AskUserSeam): RegisteredTool {
       additionalProperties: false,
       required: ['question', 'options', 'multiple', 'allowCustom'],
       properties: {
-        question: { type: 'string', description: 'Question for the user' },
+        question: { type: 'string', description: 'A concise question for the user — do not put analysis, context, or proposals here' },
         options: {
           type: 'array',
           minItems: 2,
@@ -1065,8 +1065,8 @@ export function makeAskQuestionTool(askSeam: AskUserSeam): RegisteredTool {
             additionalProperties: false,
             required: ['label', 'description'],
             properties: {
-              label: { type: 'string', description: 'Option label shown to the user' },
-              description: { type: ['string', 'null'], description: 'Optional longer explanation; null omits it' },
+              label: { type: 'string', description: 'Short option label shown to the user (put details in description)' },
+              description: { type: ['string', 'null'], description: 'Optional detail explaining the option or its consequence; null omits it' },
             },
           },
         },
@@ -1076,7 +1076,7 @@ export function makeAskQuestionTool(askSeam: AskUserSeam): RegisteredTool {
     },
     name: 'ask_question',
     description:
-      'Ask the user a question with selectable options and wait for their answer. Use when you need the user to choose between alternatives, confirm an approach, or provide free-form input. Supports single-select (default), multi-select (multiple) and a free-text "Other" answer (allowCustom). Returns the user\'s selection, their custom answer, or a dismissal notice if they skipped the question.',
+      'Ask the user a question with selectable options and wait for their answer. Use when you need the user to choose between alternatives, confirm an approach, or provide free-form input. Keep the question concise — put any explanation, analysis or proposal in the message content before calling this tool, or in option descriptions. Supports single-select (default), multi-select (multiple) and a free-text "Other" answer (allowCustom). Returns the user\'s selection, their custom answer, or a dismissal notice if they skipped the question.',
     category: 'ask',
     display: { verb: 'ASK', targetFields: ['question'] },
     executor: async (input: ToolInput) => {

@@ -247,17 +247,19 @@ export async function handleWorkspaceHide(io: WorkspaceHandlerIo, req: http.Inco
 
 /** POST /workspace/delete {slug}（语义收紧「项目删除=删除这个项目的
  *  下拉选项;其绑定的 [项目][通道][SUNX] 才是会话数据承载,需要先将这些承载删除或者更换绑定
- *  (通道可更换)」）:注销注册=删 data 注册档(workspace.json+sessions+data 目录)——下拉选项
- *  消失且不再可「重新添加找回会话」(承载已清,这是真删)。守卫:承载未清即 409(会话在场/
- *  通道仍指向该项目,GUI 弹窗已阻断,服务端再拦一道);成功清 lastRoot 指针+钉。项目文件夹
- *  本体(用户代码)绝不触碰——只删注册数据目录。 */
+ *  (通道可更换)」）:显式删除工作区项目=整删本项目在本机 projects 根下的持久化夹
+ *  （projectsRoot/<slug>：注册档 workspace.json、sessions、memory、tasks、gui/tui 私有态全量）
+ *  + 清隐藏档/指针/钉——左侧项目菜单、选择器与项目数据一并消失，且不再可「重新添加找回会话」。
+ *  守卫:承载未清即 409(会话在场/通道仍指向该项目,GUI 弹窗已阻断,服务端再拦一道)；成功返回
+ *  ok。用户项目源文件夹(工作区 root 本体)绝不触碰——只删应用持久化数据夹。 */
 export async function handleWorkspaceDelete(io: WorkspaceHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
   const body = parsed.body as { slug?: unknown } | null;
   const slug = body?.slug;
   if (typeof slug !== 'string' || slug === '' || slug === '..' || /[\\/]/.test(slug)) return io.send(res, 400, { error: 'invalid slug' });
-  const dataDir = path.join(projectsRoot(), slug, 'data');
+  const slugDir = path.join(projectsRoot(), slug);
+  const dataDir = path.join(slugDir, 'data');
   let root: string | undefined;
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
@@ -278,10 +280,12 @@ export async function handleWorkspaceDelete(io: WorkspaceHandlerIo, req: http.In
     removePinsByRoot(root);
   }
   try {
-    fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.rmSync(slugDir, { recursive: true, force: true });
   } catch (e) {
-    return io.send(res, 500, { error: `删除注册数据失败:${e instanceof Error ? e.message : String(e)}` });
+    return io.send(res, 500, { error: `删除项目数据失败:${e instanceof Error ? e.message : String(e)}` });
   }
+  const hidden = readHiddenSlugs();
+  if (hidden.delete(slug)) writeHiddenSlugs(hidden);
   io.send(res, 200, { ok: true, slug });
 }
 

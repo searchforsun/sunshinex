@@ -1,8 +1,9 @@
-/* ===== 内置字族(2026-12-22 用户裁定「默认对标 Codex」;二轮按 Codex Desktop 实际字栈对齐):
+/* ===== 内置字族(2026-12-22 用户裁定「默认对标 Codex」;2026-12-25 全预设随包内置——
+   下拉里每一款拉丁字族都有本地 woff2,不依赖本机安装;只有纯 CJK/系统族走本机探测):
    默认界面=系统字栈(-apple-system/Segoe UI/苹方/雅黑),代码栈="Geist Mono", ui-monospace,
-   "SFMono-Regular"——Geist Mono 内置 SIL OFL latin 子集(跨机确定);Inter 留作宽松预设界面脸,
-   JetBrains Mono 留作终端等宽预设界面脸,均 SIL OFL latin 子集可变字重(fontsource 分发,合成
-   ~112KB),CJK 字形各族缺省 → per-glyph 回落雅黑/苹方。文件 gui/src/assets/fonts/,vite 指纹打包。 */
+   "SFMono-Regular"。预设字族均 SIL OFL 1.1 latin 子集(fontsource 分发;Ubuntu Mono 为
+   UFL-1.0,Hack 为 MIT),CJK 字形各族缺省 → per-glyph 回落雅黑/苹方/思源。文件
+   gui/src/assets/fonts/,vite 指纹打包、按所选预设按需加载。 */
 @font-face {
   font-family: 'Geist Mono';
   src: url('./assets/fonts/geist-mono-latin-wght-normal.woff2') format('woff2');
@@ -21,6 +22,202 @@
   font-family: 'JetBrains Mono';
   src: url('./assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('./assets/fonts/geist-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Roboto';
+  src: url('./assets/fonts/roboto-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('./assets/fonts/source-sans-3-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('./assets/fonts/ibm-plex-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lora';
+  src: url('./assets/fonts/lora-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Mona Sans';
+  src: url('./assets/fonts/mona-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('./assets/fonts/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('./assets/fonts/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fira Code';
+  src: url('./assets/fonts/fira-code-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Code Pro';
+  src: url('./assets/fonts/source-code-pro-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('./assets/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('./assets/fonts/ibm-plex-mono-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Roboto Mono';
+  src: url('./assets/fonts/roboto-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cascadia Code';
+  src: url('./assets/fonts/cascadia-code-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Ubuntu Mono';
+  src: url('./assets/fonts/ubuntu-mono-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Ubuntu Mono';
+  src: url('./assets/fonts/ubuntu-mono-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inconsolata';
+  src: url('./assets/fonts/inconsolata-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Victor Mono';
+  src: url('./assets/fonts/victor-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Intel One Mono';
+  src: url('./assets/fonts/intel-one-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Google Sans Code';
+  src: url('./assets/fonts/google-sans-code-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Maple Mono';
+  src: url('./assets/fonts/maple-mono-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Maple Mono';
+  src: url('./assets/fonts/maple-mono-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Monaspace Neon';
+  src: url('./assets/fonts/monaspace-neon-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Monaspace Neon';
+  src: url('./assets/fonts/monaspace-neon-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Commit Mono';
+  src: url('./assets/fonts/commit-mono-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Commit Mono';
+  src: url('./assets/fonts/commit-mono-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Hack';
+  src: url('./assets/fonts/hack-regular-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Hack';
+  src: url('./assets/fonts/hack-bold-subset.woff2') format('woff2');
+  font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
@@ -112,7 +309,7 @@
      「字体逃逸」,2026-10-31 用户裁定补中文回退;等宽栈单源在本处,预设只经 --font-ui 换脸,
      computed 消费面经 codeFontFamily 读取) */
   --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, 'Microsoft YaHei', monospace;
+  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', monospace;
   /* 字号(2026-11-07 用户裁定外观两项,font-size.ts 落内联覆写):界面字号=--f-base-size(缺省 14,
      对标 Codex)+--fz(=界面字号/14,全部固定 px 文字尺寸统一写作 calc(Npx * var(--fz)),只缩文字
      不动图标/布局);代码字号=--f-code(缺省 12;代码块/文件预览/差异视图/终端) */
@@ -492,8 +689,10 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
    显隐、不截获指针;本应用 Monaco 无内容 hover 面(无 LSP,诊断 hover 为纯文本可读),
    可交互 hover 缺失零代价(全局生效:文件预览/审阅 diff/JSON 编辑器同族面一并免疫) */
 .monaco-hover { pointer-events: none; }
-/* Monaco EditContext 输入代理节点承接当前行几何；Chromium 焦点环会沿当前行描出 1px 蓝框——显式摘除，当前行高亮由主题 accent 亮色底承担 */
-.monaco-editor .native-edit-context { outline: none !important; }
+/* Monaco EditContext 输入代理节点承接当前行几何；Chromium 焦点环会沿当前行描出 1px 蓝框、透明画布下还会透出系统闪烁光标——摘除轮廓与原生光标 */
+.monaco-editor .native-edit-context { outline: none !important; caret-color: transparent !important; }
+/* 文件预览只读视图：不要当前行高亮与实心光标（仅保留选区蓝色高亮） */
+.files-editor .monaco-editor .cursors-layer { display: none; }
 /* G14.121 md 格式化预览面:prose 基础排版;mermaid/代码块组件自带样式 */.files-md { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 24px; font: calc(14px * var(--fz))/1.7 var(--font-ui); }.files-md h1, .files-md h2, .files-md h3, .files-md h4 { margin: 14px 0 10px; line-height: 1.35; } /* 2026-11-13 用户裁定「缩小一点标题的上行距」20→14 */.files-md ul, .files-md ol { margin: 10px 0; padding-left: 22px; }.files-md blockquote { margin: 8px 0; padding: 2px 12px; border-left: 3px solid var(--border); color: var(--fg-secondary); }.files-md a { color: var(--accent); }/* G14.213 行内限定(:not(pre)>code):灰底/内边距只上行内 code——块代码吃灰底则横滚露区无底(底色须归不滚动的 .code-block 卡) */.files-md :not(pre) > code { background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: var(--radius-xs); padding: 0 4px; font: var(--f-code, 12px) var(--font-mono); }.files-md table { border-collapse: collapse; margin: 12px 0; }.files-md th, .files-md td { border: 1px solid var(--border); padding: 8px 12px; } /* 2026-11-07 二轮 4→8 */.files-editor { flex: 1; min-height: 0; }
 /* 空态(裸开档):引导+路径输入(加载入口仅此处与错误态在场) */.files-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; }.files-hint { margin: 40px 0 12px; text-align: center; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }.files-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 24px; }.files-path { flex: 1; min-width: 0; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-mono); }.files-load { flex: none; padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.files-load:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.files-loading { flex: none; padding: 4px 12px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.files-notice { flex: none; margin: 8px 24px; color: var(--fg); font-size: calc(14px * var(--fz)); }
 /* 行段锚定位高亮(2026-11-14「#L40-L57 预览支持」):目标行整行淡 accent 底,读时一眼看到段 */
@@ -2285,7 +2484,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    主面四角=窗缘角,与客户端圆角对齐(--radius-win) */.sx-main { position: relative; border: 2px solid var(--surface-under); border-right-color: var(--border); /* 右缘=主对话/侧栏边界 2px 可辨(2026-11-10 用户裁定) */ border-radius: var(--radius-win); }
 /* 正文滚动区止于输入卡上檐：.chat 吃满剩余高度，.chat-dock 作 flex 静态底栏排在流区之后——
    正文不再滑到输入卡下方，无需覆盖层挡字（无悬浮绝对定位/translate，背景视口对齐无拼接缝） */
-.sx-main > .chat { padding-bottom: var(--thread-gutter); border-radius: var(--radius-md); }
+.sx-main .chat { padding-bottom: var(--thread-gutter); }
 /* G14.74b:composer 居中限宽(与内容列对齐,不再全宽);静态底栏自带底距 10px。
    G14.101 与正文列宽对齐(+2px 余量):原 +32px 每边多 16px,卡比正文宽一截 */
 .chat-dock {
@@ -3648,7 +3847,7 @@ input.sx-setting-input { width: 100%; }
   background: transparent !important;
 }
 /* 滚动容器去圆角:overflow+radius 右缘抗锯齿亮边与自绘条并排亦呈细亮线;圆角落在 .sx-main */
-.sx-main > .chat { border-radius: 0; }
+.sx-main .chat { border-radius: 0; }
 .sx-vbar { position: absolute; top: 6px; bottom: 6px; right: 0; width: 5px; pointer-events: none; z-index: 4; } /* 贴齐右缘盖残迹;上下界由 ChatScrollbar 动态夹紧 */
 .sx-vbar-thumb { position: absolute; top: 0; right: 0; width: 5px; border-radius: 2.5px; background: color-mix(in srgb, var(--fg) 16%, transparent); pointer-events: auto; cursor: default; opacity: 0; user-select: none; touch-action: none; will-change: transform; }
 .sx-vbar-thumb:hover, .sx-vbar-thumb.sx-vbar-drag { background: color-mix(in srgb, var(--fg) 30%, transparent); }
@@ -4708,11 +4907,8 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .terminal-dock-add { flex: none; } /* + 与面板 X 恒在座(2026-11-11 用户裁定「+ 不够宽时也不要隐藏到下面」):条 overflow hidden 下页签收缩让位,尾钮不缩不换行 */
 .terminal-dock-close { margin-left: auto; }
 .terminal-dock-body { flex: 1; min-height: 0; position: relative; background: var(--terminal-dock-bg); }
-/* 下栏开着时 composer 抬到下栏之上:抬升值由 Chat 的 dockShown 经 ChatComposerDock dockLift 内联
-   bottom=下栏高+10 写入(呼吸缝 10px;默认 fade 下探 -10px 恰好盖满缝到下栏顶,分割线归下栏)。
-   2026-11-18 座位壳(.sx-chat-seat display:contents)后下栏不再是 .sx-main 直子,原
-   `.sx-main:has(> .terminal-dock)` 计数恒假→composer 压回下栏(用户实测「输入框跑下面」)——
-   改显式 prop,不再依赖 DOM 层级 */
+/* 下栏与输入卡同属 .sx-main 纵向 flex 流:输入卡(.chat-dock 底距 10px)在前、终端下栏壳在后,
+   DOM 序天然保证输入卡在下栏上方,呼吸缝由 .chat-dock 底距承担 */
 
 
 /* ===== 2026-11-10 用户裁定:全局弹窗统一(布局参照改名弹窗,「不要小气」) =====
@@ -4953,10 +5149,6 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
 .tb-card .bg-output { background: var(--surface-under); }
 .tb-card .bg-output, .tb-card .bg-cmd, .tb-card .bg-output .exec-output, .tb-card .bg-cmd-text { font-family: var(--font-mono); font-size: var(--f-code, 12px); }
 
-/* 亮色裸图标钮 hover 交互感（输入框/下拉/线框钮已恢复 1px 边线，2026-12-01 起统一改为 hover 只变线框不变底色，
-   见文尾亮色线框控件统一收敛块；此处仅保留无边框 .sx-iconbtn） */
-[data-theme='light'] .sx-iconbtn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, var(--surface-under)); }
-
 /* 亮色+暗色气泡内前景令牌族覆写(2026-11-13 用户实测「暗色气泡里的下拉展开钮图标看不清」):
    气泡暗底但主题是亮色=--fg-* 仍是深色值,图标暗底暗色;整族翻成暗面亮色值(同暗面容器规则口径) */
 html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
@@ -5048,10 +5240,10 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 表单控件=项目无边框软底语言（2026-11-21 用户裁定「新建 Sunx 弹窗也违反不要边框线 hover」）：
    surface-soft 填充、零边框，focus 只留光标不再变边框；直接子代限定，避免渗进工作目录弹层
    的筛选输入（此前 proj-pop input 被这条规则套上了 1px 边框） */
-.sx-sunx-field > input, .sx-sunx-field > select, .sx-sunx-field > textarea { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px; font: calc(14px * var(--fz)) var(--font-ui); }
+.sx-sunx-field > input, .sx-sunx-field > select, .sx-sunx-field > textarea, .sx-sunx-field > .sx-expandable-textarea > textarea { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px; font: calc(14px * var(--fz)) var(--font-ui); }
 /* input/select 行高与下方选择条（.sx-sunx-ws-bar 6px/10px）同档（2026-11-27 用户裁定
    「姓名的行高度和下面对齐」——旧 4px/8px 比群组/工作目录行矮 4px 不一致） */
-.sx-sunx-field > input:focus-visible, .sx-sunx-field > select:focus-visible, .sx-sunx-field > textarea:focus-visible { outline: none; }
+.sx-sunx-field > input:focus-visible, .sx-sunx-field > select:focus-visible, .sx-sunx-field > textarea:focus-visible, .sx-sunx-field > .sx-expandable-textarea > textarea:focus-visible { outline: none; }
 .sx-sunx-field textarea { resize: vertical; min-height: 140px; line-height: 1.5; }
 /* 工作目录选择条(2026-11-15 用户实测反馈「不支持手写,参考欢迎页」):choose-project-bar 同款
    选择条(样式对齐欢迎页)+anchor 相对容器使 proj-pop 向下展开(dialog 无 welcome-dock 锚);
@@ -5474,6 +5666,13 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-search-row.sx-kbd-active,
 .sx-tabsearch-row.sx-kbd-active,
 .sx-tree-row.sx-kbd-active { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+
+/* 搜索弹窗行内运行环:搜索行是 flex 行(非侧栏绝对定位状态槽),状态点落回流内 12px 槽
+   ——沿用 .sx-session-dot 的绝对定位会以 .sx-menu 为包含块飘到弹窗左侧 */
+.sx-search-row > .sx-session-dot {
+  position: static; left: auto; top: auto; transform: none;
+  width: 12px; height: 12px; clip-path: none;
+}
 
 /* 侧栏聚合搜索:宽度参考整体应用宽度(不再绑主会话列宽)——75vw、封顶 1040、窄窗钳视口;
    根 zoom 下 vw/vh 是视觉单位、样式值是本地像素,故视口项 / --ui-zoom 归一(同 modal-body 先例) */
@@ -6019,6 +6218,7 @@ body:has(.sx-drawer-wide) .sx-winbtns { visibility: hidden; }
   .sx-sunx-field > input,
   .sx-sunx-field > select,
   .sx-sunx-field > textarea,
+  .sx-sunx-field > .sx-expandable-textarea > textarea,
   .sx-sunx-ws-bar,
   .sx-schedule-name-input,
   .branch-pop-filter input,
@@ -6048,6 +6248,7 @@ body:has(.sx-drawer-wide) .sx-winbtns { visibility: hidden; }
   .sx-sunx-field > input,
   .sx-sunx-field > select,
   .sx-sunx-field > textarea,
+  .sx-sunx-field > .sx-expandable-textarea > textarea,
   .sx-sunx-ws-bar,
   .sx-schedule-name-input,
   .branch-pop-filter input,
@@ -6081,6 +6282,7 @@ body:has(.sx-drawer-wide) .sx-winbtns { visibility: hidden; }
   .sx-sunx-field > input,
   .sx-sunx-field > select,
   .sx-sunx-field > textarea,
+  .sx-sunx-field > .sx-expandable-textarea > textarea,
   .sx-sunx-ws-bar,
   .sx-schedule-name-input,
   .sx-schedule-when .sx-dd-trigger,
@@ -6123,6 +6325,7 @@ body:has(.sx-drawer-wide) .sx-winbtns { visibility: hidden; }
   .sx-sunx-field > input,
   .sx-sunx-field > select,
   .sx-sunx-field > textarea,
+  .sx-sunx-field > .sx-expandable-textarea > textarea,
   .sx-sunx-ws-bar,
   .sx-sunx-ws-anchor .sx-sunx-ws-bar,
   .sx-schedule-name-input,
@@ -6284,6 +6487,7 @@ html[data-se-aa='1'] :is(
   .sx-sunx-field > input,
   .sx-sunx-field > select,
   .sx-sunx-field > textarea,
+  .sx-sunx-field > .sx-expandable-textarea > textarea,
   .sx-sunx-ws-bar,
   .sx-schedule-name-input,
   .branch-pop-filter input,
@@ -6330,6 +6534,7 @@ html[data-se-aa='1'] :is(
   .sx-sunx-field > input,
   .sx-sunx-field > select,
   .sx-sunx-field > textarea,
+  .sx-sunx-field > .sx-expandable-textarea > textarea,
   .sx-sunx-ws-bar,
   .sx-schedule-name-input,
   .branch-pop-filter input,
@@ -6656,6 +6861,31 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-shell > .sx-menu { border-right: 1px solid var(--border); }
 .sx-shell > .sx-main { border: none; border-right: 1px solid var(--border); border-radius: 0; }
 .sx-shell > .sx-sidebar { border: none; border-radius: 0; }
+
+/* ===== 大文本域弹窗编辑：hover 右上角展开钮 + 加宽编辑/MD 预览弹窗 ===== */
+.sx-expandable-textarea { position: relative; display: flex; width: 100%; min-width: 0; }
+.sx-expandable-textarea > textarea { width: 100%; box-sizing: border-box; }
+.sx-expandable-textarea > textarea,
+.sx-editor-modal-fields .sx-expandable-textarea > textarea,
+.sx-sunx-field .sx-expandable-textarea > textarea { padding-right: 36px; }
+.sx-expandable-btn { position: absolute; top: 6px; right: 6px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-elevated); color: var(--fg-icon); box-shadow: var(--elev-card); opacity: 0; pointer-events: none; transition: opacity var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter), background var(--dur-basic) var(--ease-enter); }
+.sx-expandable-textarea:hover > .sx-expandable-btn,
+.sx-expandable-textarea:focus-within > .sx-expandable-btn { opacity: 1; pointer-events: auto; }
+.sx-expandable-btn:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, var(--surface-elevated)); }
+.sx-expandable-btn:disabled { display: none; }
+@media (hover: none) {
+  .sx-expandable-btn:not(:disabled) { opacity: 1; pointer-events: auto; }
+}
+.sx-editor-modal-backdrop.sx-textarea-expand-backdrop { z-index: 130; }
+.sx-editor-modal.sx-textarea-expand-modal { width: min(clamp(720px, calc(72vw / var(--ui-zoom, 1)), 1180px), calc((100vw - 32px) / var(--ui-zoom, 1))); height: min(900px, calc(88vh / var(--ui-zoom, 1)), calc((100vh - 32px) / var(--ui-zoom, 1))); max-height: min(920px, calc(88vh / var(--ui-zoom, 1)), calc((100vh - 32px) / var(--ui-zoom, 1))); }
+.sx-textarea-expand-acts { display: inline-flex; align-items: center; gap: 4px; }
+.sx-textarea-expand-act { width: 32px; height: 32px; }
+.sx-textarea-expand-act.active { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+.sx-textarea-expand-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 14px 20px 18px; }
+.sx-textarea-expand-body textarea { flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; font: calc(14px * var(--fz))/1.7 var(--font-ui); resize: none; outline: none; }
+.sx-textarea-expand-body textarea:focus { border-color: var(--border-strong); }
+.sx-textarea-expand-preview { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 20px 20px; }
+.sx-textarea-expand-empty { margin: 0; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 
 /* 设置页左栏/主区分隔线同口径：去掉 .sx-main 四周 surface-under 包裹白线与圆角弧，只留 1px 灰色竖线 */
 .sx-settings-overlay .sx-menu.sx-settings-menu { border-right: 1px solid var(--border); border-radius: 0; }

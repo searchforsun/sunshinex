@@ -57,8 +57,8 @@ export function anchorDelta(el: HTMLElement, node: HTMLElement, anchor: { key: s
   return Math.abs(d) > 1 ? d : 0;
 }
 
-/** 滚动跟随/存档恢复/mermaid 补归底/dock 高度实测四 effects(D32 第六批批F-5 自 Chat.tsx 平移,
- *  行为零变化)。refs 留宿主声明(滚动 handler/存档键消费),dockRef 因 JSX 消费由本 hook 返还。 */
+/** 滚动跟随/存档恢复/mermaid 补归底 effects(D32 第六批批F-5 自 Chat.tsx 平移,
+ *  行为零变化)。refs 留宿主声明(滚动 handler/存档键消费)。 */
 export function useChatScroll(deps: {
   readonly chatScrollRef: MutableRefObject<HTMLElement | null>;
   readonly chatStickRef: MutableRefObject<boolean>;
@@ -69,8 +69,7 @@ export function useChatScroll(deps: {
    *  layout 贴底只随内容跑(见下方 layout effect 注) */
   readonly entries?: readonly unknown[];
   /** 前台态(keep-alive):隐藏期间 composer/顶栏不渲染、容器零尺寸——切回时须
-   *  ①重测 dock 高写 padding-bottom(否则正文尾行/运行行被输入卡盖住,滚不到底)
-   *  ②恢复隐藏前滚动位(display:none 期间 scrollTop 被浏览器钳位) */
+   *  恢复隐藏前滚动位(display:none 期间 scrollTop 被浏览器钳位) */
   readonly active?: boolean;
   /** 虚拟窗口锚式恢复接管:true=距底恢复不写 scrollTop(总高为估算值,反推不可靠;
    *  MessageList 按块坐标落点),只清存档位 */
@@ -85,7 +84,7 @@ export function useChatScroll(deps: {
   /** 最近一次滚动的内容锚(非贴底时更新;切回时非空=锚式落点接管,本 hook 不写距底位——
    *  距底反推对总高变化敏感(实测顶部切回偏 1520px),锚式由 MessageList 按块坐标落) */
   readonly lastAnchorRef?: MutableRefObject<{ key: string; off: number } | undefined>;
-}): { dockRef: MutableRefObject<HTMLDivElement | null> } {
+}): void {
   const { chatScrollRef, chatStickRef, scrollRestoreRef, seeding, entriesLen, entries, active = true, skipRestore = false, stickSuppressRef, lastDistRef, lastAnchorRef } = deps;
   /** 在途归底调度(P1 Task 4):非 null=本动画帧已有待执行回调——后续渲染的 effect 直接跳过,
    *  同帧 N 次渲染只调度一次;回调内先清槽再判态(stick/锚旗读 flush 时值,滚轮放手即时生效) */
@@ -112,7 +111,7 @@ useLayoutEffect(() => {
  *  调度一次,回调内重核 stick,放手即弃。
  *  输入根治:依赖面收为 entries(旧为「每渲染后跑」)——打字/IME 组字每拍都会
  *  重渲宿主,无依赖面=每键都读一次 scrollHeight(强制布局)+ 写 scrollTop,是输入粘滞的固定
- *  成本;而「非条目来源」的增高各有专门信号(dock 高度 RO / 行开合 sx-row-toggle / mermaid
+ *  成本;而「非条目来源」的增高各有专门信号(行开合 sx-row-toggle / mermaid
  *  sx-mermaid-settled / 块实测走 MessageList 自钉),不需要通用兜底 */
 useEffect(() => {
   if (stickSuppressRef?.current === true) return; // 切回恢复静默窗:不得贴底(见 deps 注)
@@ -210,28 +209,6 @@ useEffect(() => {
 }, []);
 
 
-/** G14.87 dock 高度实测驱动正文底部 padding:队列展开/textarea 增行使 dock 长高,
- *  固定 padding(132px)下 dock 会盖住正文尾行——ResizeObserver 把实测高度写进 .chat
- *  padding-bottom,正文整体上移不被遮;卸载复原 CSS 缺省 */
-const dockRef = useRef<HTMLDivElement | null>(null);
-useEffect(() => {
-  const chat = chatScrollRef.current;
-  const dock = dockRef.current;
-  if (chat === null || dock === null || typeof ResizeObserver === 'undefined') return; // jsdom 无 RO:测试态跳过
-  const sync = (): void => {
-    // dock 高是视觉 px(gBCR),padding 写本地空间=视觉/根放缩(ui-zoom.ts 契约)
-    chat.style.paddingBottom = `calc(var(--thread-gutter) + ${Math.ceil(dock.getBoundingClientRect().height / zoomScale()) + 18}px)`;
-  };
-  sync();
-  const ro = new ResizeObserver(sync);
-  ro.observe(dock);
-  return () => {
-    ro.disconnect();
-    chat.style.paddingBottom = '';
-  };
-  // active 入依赖:隐藏座 composer 不渲染→切回重挂时本 effect 不重跑=padding 停旧值,
-  // 正文尾部/运行中行被输入卡盖住且滚不到底(用户实测截图);切回重测一次即复位
-}, [active]);
   /** 隐藏前滚动位快照(keep-alive):display:none 期间浏览器会把 scrollTop 钳为 0,
    *  切回原样恢复——贴底态照旧贴底(运行行/尾部可见),阅读态按距底位回位 */
   const hiddenScrollRef = useRef<{ dist: number } | null>(null);
@@ -279,5 +256,4 @@ useEffect(() => {
       if (guard !== 0) window.clearTimeout(guard);
     };
   }, [active, chatScrollRef, chatStickRef, stickSuppressRef]);
-  return { dockRef };
 }

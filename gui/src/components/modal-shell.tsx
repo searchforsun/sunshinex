@@ -7,6 +7,9 @@ import { t } from '../i18n';
  *  sidebar/project-picker/pages/mobile-expose 五域消费面直连中性 components，settings 域内
  *  EditorModal 同源组合，settings→侧域零反向边）。 */
 
+/** 当前挂载的 ModalShell 栈（后开者居尾）：Esc 仅关闭最上层弹窗，嵌套编辑/预览弹窗不连坐父弹窗 */
+const modalStack: symbol[] = [];
+
 /** ModalField props:label(+hint)标签行 + 控件行(纵向两段;hint 可选=字段说明,同主设置面
  *  desc 语义)。纯容器:children 原样透传(输入/Select/textarea 全由消费方持 aria-label 与
  *  受控态),零逻辑 */
@@ -55,25 +58,37 @@ export function ModalShell(props: {
   readonly closeButton?: boolean;
   /** 点空白（遮罩）关闭；缺省 true。编辑性弹窗传 false（误触不丢表单） */
   readonly backdropClose?: boolean;
+  /** 遮罩附加类（嵌套弹窗层级/配色钩子；缺省无） */
+  readonly backdropModifier?: string;
 }): JSX.Element {
-  const { title, titleIcon, onClose, children, modifier, portal = false, headerActions, closeButton = true, backdropClose = true } = props;
+  const { title, titleIcon, onClose, children, modifier, portal = false, headerActions, closeButton = true, backdropClose = true, backdropModifier } = props;
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const modalToken = useRef<symbol>(Symbol('modal'));
   useEffect(() => {
     dialogRef.current?.focus(); // 焦点落对话框(简单落焦;jsdom/真浏览器同径)
   }, []);
+  /** 打开中的模态栈：嵌套弹窗（如大文本域展开预览）Esc 只关最上层，父弹窗不连坐关闭 */
+  useEffect(() => {
+    const token = modalToken.current;
+    modalStack.push(token);
+    return () => {
+      const idx = modalStack.lastIndexOf(token);
+      if (idx >= 0) modalStack.splice(idx, 1);
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        e.preventDefault();
-        onClose();
-      }
+      if (e.key !== 'Escape') return;
+      if (modalStack[modalStack.length - 1] !== modalToken.current) return;
+      e.stopPropagation();
+      e.preventDefault();
+      onClose();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
   }, [onClose]);
   const shell = (
-    <div className="sx-editor-modal-backdrop" onClick={backdropClose ? onClose : undefined}>
+    <div className={`sx-editor-modal-backdrop${backdropModifier !== undefined ? ` ${backdropModifier}` : ''}`} onClick={backdropClose ? onClose : undefined}>
       <div
         ref={dialogRef}
         className={`sx-editor-modal${modifier !== undefined ? ` ${modifier}` : ''}`}

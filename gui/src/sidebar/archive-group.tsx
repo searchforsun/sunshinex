@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ArchiveRestore, CircleHelp, Folder, MessagesSquare, Trash2 } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
 import { pathBasename, relTime } from '../ui-util';
@@ -36,7 +36,7 @@ interface ArchiveSectionProps {
   readonly busy: boolean;
   readonly onOpenSession: (root: string, journalId: string, updatedAt?: number) => void;
   /** 撤销归档(宿主落库+重拉归档行/组计数/展开组) */
-  readonly onUnarchive: (id: string) => void;
+  readonly onUnarchive: (id: string) => void | Promise<unknown>;
   /** 受控删除(已归档态才可删;宿主 deleteSession 真清+重拉) */
   readonly onDelete: (id: string) => void | Promise<unknown>;
   /** 运行态判定上下文(与最近会话行同口径:本会话看 GUI 运行集,他会话看行标注);缺省不显运行态 */
@@ -54,6 +54,15 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
   const [confirmId, setConfirmId] = useState('');
   /** 真删除在途行 id（确认红钮原地 loading，成功行随之消失） */
   const [deletingId, setDeletingId] = useState('');
+  /** 撤销归档在途行 id（图标钮原地 loading） */
+  const [unarchivingId, setUnarchivingId] = useState('');
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消删除确认(用户裁定)
   /** 尾部分页(最大显示条数+「显示更多」;同 RECENTS 10/步进 10 档) */
   const [limit, setLimit] = useState(RECENT_VISIBLE_DEFAULT);
@@ -141,12 +150,23 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
                       className="sx-iconbtn"
                       data-tip={t('Unarchive', '撤销归档')}
                       aria-label={`${t('Unarchive', '撤销归档')} ${r.id}`}
+                      disabled={unarchivingId === r.id}
+                      aria-busy={unarchivingId === r.id}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onUnarchive(r.id);
+                        if (unarchivingId === r.id) return;
+                        const result = onUnarchive(r.id);
+                        if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+                          setUnarchivingId(r.id);
+                          void Promise.resolve(result).catch(() => undefined).finally(() => {
+                            if (mounted.current) setUnarchivingId((cur) => (cur === r.id ? '' : cur));
+                          });
+                        }
                       }}
                     >
-                      <ArchiveRestore size={14} strokeWidth={1.75} />
+                      <BusyContent busy={unarchivingId === r.id}>
+                        <ArchiveRestore size={14} strokeWidth={1.75} />
+                      </BusyContent>
                     </button>
                     <button
                       type="button"

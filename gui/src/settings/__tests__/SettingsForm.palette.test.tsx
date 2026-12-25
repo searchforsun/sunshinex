@@ -135,11 +135,11 @@ describe('SettingsForm 外观与功能分组', () => {
     expect(document.documentElement.dataset.codeTheme).toBe('light-dracula');
   });
 
-  it('代码字体下拉含默认选项（20 套），选中即改 --font-mono 与预览字族', async () => {
+  it('代码字体下拉含默认选项（21 套），选中即改 --font-mono 与预览字族', async () => {
     render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
     await screen.findByText('Code font');
     const names = optionNames('Code font');
-    expect(names).toHaveLength(20);
+    expect(names).toHaveLength(21);
     expect(names.slice(0, 2)).toEqual(['Default', 'Geist Mono']);
     fireEvent.click(screen.getByRole('button', { name: 'Code font' }));
     fireEvent.click(screen.getByRole('option', { name: 'Fira Code' }));

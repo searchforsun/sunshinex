@@ -4,7 +4,7 @@ import {  relTime , wsName } from '../ui-util';
 import { t } from '../i18n';
 import { Clock, Folder, Keyboard, Search, Settings, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
-import { fuzzyHit, sessionMetaLine, visibleWorkspaces } from './project-menu-util';
+import { fuzzyHit, rowRunning, sessionMetaLine, visibleWorkspaces } from './project-menu-util';
 import { SearchCatBar, SearchSectionHead, useSearchListNav } from '../search-kit';
 import { SETTINGS_SEARCH_ITEMS } from '../settings/settings-search';
 import type { SettingsSearchItem } from '../settings/settings-search';
@@ -152,9 +152,9 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
   };
   /** 会话行身份/状态段(SUNX 与普通会话同款口径;图标由宿主外置) */
   const sessionStatusOf = (r: SessionHit): { running: boolean; unseen: boolean } => {
-    const isMapped = r.liveSessionId === activeSessionId || journalOfSession.get(activeSessionId) === r.id;
+    const active = r.liveSessionId === activeSessionId || journalOfSession.get(activeSessionId) === r.id;
     return {
-      running: isMapped ? runningIds.has(activeSessionId) : r.liveSessionId !== undefined,
+      running: rowRunning(active, activeSessionId, runningIds, r.liveSessionId),
       unseen: isUnseen(r.id, r.updatedAt),
     };
   };

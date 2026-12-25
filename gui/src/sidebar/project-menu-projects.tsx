@@ -3,7 +3,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { SessionRow, WorkspaceRow } from '../connection';
 import { t, useLanguage } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
-import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, Settings, SquarePen, X } from 'lucide-react';
+import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, Settings, SquarePen, Trash2, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
 import type { SessionEditTarget } from './project-menu-util';
 import { SessionRowMenu } from '../components/session-row-menu';
@@ -12,6 +12,7 @@ import { visibleWorkspaces } from './project-menu-util';
 import { sortSidebarSessions } from './sidebar-session-sort';
 import { wsName } from '../ui-util';
 import { ModalShell } from '../components/modal-shell';
+import { BusyContent } from '../components/busy';
 
 /** 项目排序模式(三选):created=创建时间新→旧 / updated=更新时间新→旧 /
  *  natural=名称自然顺序;选择持久化 localStorage */
@@ -55,11 +56,14 @@ interface ProjectsSectionProps {
   readonly onGroupShowMore: (slug: string) => void;
   /** 移除工作区:组头 ⋯→移除——仅摘出侧栏,数据保留;重新添加即原地加回。
    *  「移除弹窗二选」:deleteSessions=true 连带清该项目全部会话档 */
-  readonly onRemoveWorkspace: (slug: string, deleteSessions?: boolean) => void;
+  readonly onRemoveWorkspace: (slug: string, deleteSessions?: boolean) => void | Promise<unknown>;
   /** 组头 ⋯→重命名(公共项目组件 C2):use-rename-workspace 单点弹窗由宿主(ProjectMenu)装配,
    *  本区只回抛整行(slug 寻址+预填名=宿主取别名优先);缺席(conn 缺 renameWorkspace 旧桩)=
    *  菜单项不渲染(降级) */
   readonly onRenameWorkspace?: (row: WorkspaceRow) => void;
+  /** 组头 ⋯→删除工作区项目(与项目选择器行菜单同件 use-delete-workspace):显式删除工作区
+   *  并清理其 projectsRoot 持久化数据夹;缺席(conn 缺 refs/注销面旧桩)=菜单项不渲染(降级) */
+  readonly onDeleteWorkspace?: (row: WorkspaceRow) => void;
   /** 目录页签:组头目录钮——开当前会话/项目第一会话的目录页签 */
   readonly onOpenDirectory: (root: string) => void;
   /** 会话行 hover tooltip 分支信息(root→current branch;ProjectMenu 缓存拉取) */
@@ -85,7 +89,7 @@ interface ProjectsSectionProps {
   /** 双击会话行打开重命名/编辑弹窗 */
   readonly onEditRow?: (row: SessionEditTarget) => void;
   /** T6 行内归档(落库 + 宿主重拉;确认 morph 由本组件行级 confirmId 承载) */
-  readonly onArchiveRow: (id: string, archived: boolean) => void;
+  readonly onArchiveRow: (id: string, archived: boolean) => void | Promise<unknown>;
   /** T6 归档页入口(组头归档箱钮;可选——未配时钮不渲染) */
   readonly onOpenArchived?: () => void;
   /** 归档层模式——组头改题「归档会话」+X 退出,列表体整替为归档行 */
@@ -102,7 +106,7 @@ interface ProjectsSectionProps {
 
 export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
-  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, rows, loadingWorkspaces, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onEditRow, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onOpenDirectory, onOpenHostSettings } = props;
+  const { projectsOpen, onToggleProjects, busy, onAddWorkspace, rows, loadingWorkspaces, openSlugs, sessionsBySlug, activeRoot, activeSessionId, runningIds, journalOfSession, isUnseen, onToggleGroup, onComposeIn, onAttach, onEditRow, onArchiveRow, onOpenArchived, archiveMode, archiveScope, onExitArchive, pinnedIds, onPinRow, showAllBySlug, onGroupShowMore, onRemoveWorkspace, onRenameWorkspace, onDeleteWorkspace, onOpenDirectory, onOpenHostSettings } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
@@ -120,6 +124,8 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
   /** 移除弹窗(「弹窗二次确认是否同时删除会话数据,还是只是移除项目,再次
    *  添加可显示当前项目会话数据」):deleteSessions 勾选态;确认即 onRemoveWorkspace 二参回抛 */
   const [removeDlg, setRemoveDlg] = useState<{ slug: string; name: string; deleteSessions: boolean } | null>(null);
+  /** 移除确认异步在途：钮原地 loading 并禁连点 */
+  const [removeBusy, setRemoveBusy] = useState(false);
   /** 可见工作区集(排序+默认锚点滤除单点):列表渲染与空态判据同源——
    *  「怎么没有暂无项目占位」:行集非空但可见集为空(仅剩默认锚点 sunshinex-default 被滤)时
    *  同样出「暂无项目」引导行,项目区不再裸组头 */
@@ -401,7 +407,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                               } : undefined}
                               confirmId={confirmId}
                               onArm={() => setConfirmId(sr.id)}
-                              onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                              onConfirm={() => { setConfirmId(''); return onArchiveRow(sr.id, true); }}
                               dragEntity={{
                                 kind: row.kind === 'remote' ? 'remote' : 'session',
                                 id: sr.id,
@@ -471,6 +477,22 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                   setRemoveDlg({ slug: removeAsk.slug, name: askRow !== undefined ? wsName(askRow) : removeAsk.slug, deleteSessions: false });
                 },
               },
+              // 删除工作区项目(与项目选择器行菜单同件 use-delete-workspace):显式删除=清理
+              // projectsRoot/<slug> 持久化数据夹并注销工作区;conn 缺 refs/注销面=项不渲染(降级)
+              ...(onDeleteWorkspace !== undefined
+                ? [
+                    {
+                      id: 'delete',
+                      label: t('Delete workspace project', '删除工作区项目'),
+                      icon: <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />,
+                      danger: true,
+                      onSelect: () => {
+                        const row = (rows ?? []).find((x) => x.slug === removeAsk.slug);
+                        if (row !== undefined) onDeleteWorkspace(row);
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
           );
@@ -481,7 +503,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
         {removeDlg !== null && (
           <ModalShell
             title={t('Remove project', '移除项目')}
-            onClose={() => setRemoveDlg(null)}
+            onClose={() => { if (!removeBusy) setRemoveDlg(null); }}
             modifier="sx-turn-confirm"
             portal
             closeButton={false}
@@ -506,18 +528,31 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
               </p>
             </div>
             <div className="sx-turn-confirm-actions">
-              <button type="button" onClick={() => setRemoveDlg(null)}>
+              <button type="button" disabled={removeBusy} onClick={() => setRemoveDlg(null)}>
                 {t('Cancel', '取消')}
               </button>
               <button
                 type="button"
                 className={removeDlg.deleteSessions ? 'sx-danger-solid' : 'sx-confirm-solid'}
+                disabled={removeBusy}
+                aria-busy={removeBusy}
                 onClick={() => {
-                  onRemoveWorkspace(removeDlg.slug, removeDlg.deleteSessions);
+                  if (removeBusy) return;
+                  const result = onRemoveWorkspace(removeDlg.slug, removeDlg.deleteSessions);
+                  if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+                    setRemoveBusy(true);
+                    void Promise.resolve(result).catch(() => undefined).finally(() => {
+                      setRemoveBusy(false);
+                      setRemoveDlg(null);
+                    });
+                    return;
+                  }
                   setRemoveDlg(null);
                 }}
               >
-                {removeDlg.deleteSessions ? t('Remove and delete sessions', '移除并删除会话') : t('Remove', '移除')}
+                <BusyContent busy={removeBusy}>
+                  {removeDlg.deleteSessions ? t('Remove and delete sessions', '移除并删除会话') : t('Remove', '移除')}
+                </BusyContent>
               </button>
             </div>
           </ModalShell>

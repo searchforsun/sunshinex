@@ -26,8 +26,26 @@ describe('会话输入 dock 静态底栏（流区止于输入卡上檐，无覆�
     expect(dockTsx).not.toContain('chat-dock-fade');
     expect(groupTsx).not.toContain('chat-dock-fade');
     expect(dockTsx).not.toContain('dockLift');
+    expect(dockTsx).not.toContain('dockRef');
     expect(read('pages/Chat.tsx')).not.toContain('dockLift');
     expect(read('pages/chat/ChatScrollbar.tsx')).not.toContain('bottomOffset');
+  });
+
+  it('流区底部只留 CSS 边距（不再按 dock 实测高注入 padding），群聊 ask 让位同退', () => {
+    const css = read('app.css');
+    expect(css).toMatch(/\.sx-main \.chat\s*\{[^}]*padding-bottom:\s*var\(--thread-gutter\)/);
+    const scrollHook = read('pages/chat/use-chat-scroll.ts');
+    expect(scrollHook).not.toContain('paddingBottom');
+    expect(scrollHook).not.toContain('dockRef');
+    const groupTsx = read('pages/group/GroupChatPage.tsx');
+    expect(groupTsx).not.toContain('paddingBottom');
+    expect(groupTsx).not.toContain('askH');
+    expect(read('pages/group/use-group-ask-dock.ts')).not.toContain('askH');
+  });
+
+  it('主会话滚动条轨道下沿延至应用面板底（extendToPanelBottom）', () => {
+    expect(read('pages/Chat.tsx')).toContain('<ChatScrollbar containerRef={chatScrollRef} extendToPanelBottom />');
+    expect(read('pages/chat/ChatScrollbar.tsx')).toContain('extendToPanelBottom');
   });
 
   it('辅助会话欢迎草稿态同用 .sx-sidechat 独立背景渲染（实底 + 自有背景图层）', () => {

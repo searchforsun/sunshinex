@@ -704,7 +704,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
                 </button>
               </span>
             )}
-            <button type="button" className="sx-iconbtn" aria-label="refresh" data-tip={t('Refresh', '刷新')} onClick={refresh}>
+            <button type="button" className="sx-iconbtn" aria-label="refresh" aria-busy={refreshing} data-tip={t('Refresh', '刷新')} disabled={refreshing} onClick={refresh}>
               <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
             </button>
             <button type="button" className="sx-iconbtn" aria-label="collapse all" data-tip={t('Collapse All', '全部折叠')} onClick={collapseAll}>

@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { SessionRuntime } from './session';
 import type { DaemonFrame } from './daemon-wire';
 import type { SessionRuntimeOpts } from './session';
+import { liveSessionByJournal } from './sessions-list-handlers';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult } from '../types';
@@ -170,6 +171,42 @@ test('② 实跑平移面：submit 受理→running→done→idle；转录三类
     // 任务14 帧并集增 config-changed（daemon 级无 sessionId）——本面泵只产会话帧，字段访问按可选收窄
     assert.ok(ctx.frames.length > 0 && ctx.frames.every((f) => (f as { sessionId?: string }).sessionId === 's1'), '实跑帧恒挂 sessionId');
   });
+});
+
+test('③b liveStatus 呈现口径：model-start 当拍 running；done 广播当拍即 idle（收尾落档仍持 current 锁）；列表标注按 liveStatus 收环', async () => {
+  let sessionRef: SessionRuntime | undefined;
+  const seen: Array<{ type: string; status: string; liveStatus: string }> = [];
+  await withSession(
+    new ScriptedAdapter(['{"done":true,"reply":"ok"}']),
+    async (ctx) => {
+      sessionRef = ctx.session;
+      const s = ctx.session.submit('一轮');
+      assert.deepEqual(s, { ok: true });
+      await waitFor(() => ctx.session.status() === 'idle', 5000);
+      const stub = {
+        id: 's-foreign',
+        attachedJournalId: 'j-foreign',
+        status: () => 'running' as const,
+        liveStatus: () => 'idle' as const,
+      } as unknown as SessionRuntime;
+      assert.equal(liveSessionByJournal(new Map([['s-foreign', stub]])).get('j-foreign'), undefined, '列表运行标注按 liveStatus（收尾锁期不算 running）');
+    },
+    {
+      broadcast: (f) => {
+        if (f.kind !== 'event' || sessionRef === undefined) return;
+        if (typeof f.e.payload?.subagent === 'string') return;
+        if (f.e.type === 'model-start' || f.e.type === 'done') {
+          seen.push({ type: f.e.type, status: sessionRef.status(), liveStatus: sessionRef.liveStatus() });
+        }
+      },
+    },
+  );
+  const start = seen.find((x) => x.type === 'model-start');
+  const done = seen.find((x) => x.type === 'done');
+  assert.equal(start?.status, 'running', 'model-start 当拍 status=running');
+  assert.equal(start?.liveStatus, 'running', 'model-start 当拍 liveStatus=running');
+  assert.equal(done?.status, 'running', 'done 广播当拍收尾落档仍是 current 锁（并发保护不变）');
+  assert.equal(done?.liveStatus, 'idle', 'done 广播当拍呈现态即 idle（列表不再标 liveSessionId）');
 });
 
 test('③ run 锁平移面：运行中二次 submit 拒（409 面）；interrupt 生效清锁；无运行 interrupt 拒', async () => {

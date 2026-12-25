@@ -114,7 +114,7 @@ function byJournal<T>(sessions: Map<string, SessionRuntime>, predicate: (s: Sess
 }
 
 export function liveSessionByJournal(sessions: Map<string, SessionRuntime>): Map<string, string> {
-  return byJournal(sessions, (s) => s.status() === 'running', (s) => s.id);
+  return byJournal(sessions, (s) => s.liveStatus() === 'running', (s) => s.id);
 }
 
 /** GET /sunx/sessions：扫 sunx 域容器
@@ -169,7 +169,7 @@ export function enumerateContainerSessions(opts: {
   }
   const liveByJournal = liveSessionByJournal(opts.sessions);
   const awaitingSet = awaitingByJournal(opts.sessions);
-  const statusByJournal = byJournal(opts.sessions, () => true, (s) => s.status());
+  const statusByJournal = byJournal(opts.sessions, () => true, (s) => s.liveStatus());
   const out: Array<Record<string, unknown>> = [];
   for (const ent of entries) {
     if (!ent.isDirectory()) continue;

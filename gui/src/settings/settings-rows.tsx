@@ -8,13 +8,13 @@ import { applyTheme, currentTheme, readThemePref, watchSystemTheme, watchThemeCh
 import type { ThemePref } from '../theme';
 import { applyZoom, readZoomPref } from '../ui-zoom';
 import type { UiZoom } from '../ui-zoom';
-import { applyFontPreset, DEFAULT_BODY_WEIGHT, DEFAULT_UI_FAMILY, FONT_PRESET_CHOICES, presetVars, readFontPreset } from '../font-preset';
+import { applyFontPreset, DEFAULT_BODY_WEIGHT, DEFAULT_UI_FAMILY, presetVars, readFontPreset, visibleFontPresetChoices } from '../font-preset';
 import type { FontPreset } from '../font-preset';
 import { palettesFor, currentPalette, readPalettePref, setPalettePref } from '../palette';
 import { applyCodeFontSize, applyUiFontSize, CODE_FONT_CHOICES, readCodeFontSize, readUiFontSize, UI_FONT_CHOICES } from '../font-size';
 import { applyUiMode, useUiMode } from '../ui-mode';
 import type { UiMode } from '../ui-mode';
-import { CODE_FONT_PRESETS, applyCodeFont, codeFontPresetOf, readCodeFont } from '../code-font';
+import { applyCodeFont, codeFontPresetOf, readCodeFont, visibleCodeFontPresets } from '../code-font';
 import { bubbleThemesFor, effectiveBubbleTokens, readBubbleTheme, setBubbleTheme } from '../bubble-theme';
 import { codeThemesFor, codeThemeOf, readCodeTheme, setCodeTheme } from '../code-theme';
 import { applyUsageStats, readUsageStats } from '../usage-stats';
@@ -50,7 +50,7 @@ function FontRow(): JSX.Element {
           <Select
             ariaLabel="UI font"
             value={pref}
-            options={FONT_PRESET_CHOICES.map((p) => ({ v: p.v, l: t(p.l.en, p.l.zh) }))}
+            options={visibleFontPresetChoices(pref).map((p) => ({ v: p.v, l: t(p.l.en, p.l.zh) }))}
             onChange={(id) => {
               const next = id as FontPreset;
               setPref(next);
@@ -64,9 +64,9 @@ function FontRow(): JSX.Element {
         style={{ fontFamily: v['--font-ui'] ?? DEFAULT_UI_FAMILY, fontWeight: v['--fw-body'] ?? DEFAULT_BODY_WEIGHT, lineHeight: v['--f-body-lh'] ?? '1.7' }}
       >
         <div className="sx-theme-pv-font-body">
-          {t('The quick brown fox jumps over the lazy dog.', 'The quick brown fox jumps over the lazy dog.')}
+          {t('The quick brown fox jumps over the lazy dog. 0123456789', 'The quick brown fox jumps over the lazy dog. 0123456789')}
           <br />
-          {t('Font preview: clear, restrained, readable.', '界面字体预览：清晰、克制、易读。')}
+          {t('Clear, restrained, readable. !@#$%&*()[]{}<>+-=/', '界面字体预览：清晰、克制、易读。 !@#$%&*()[]{}<>+-=/')}
         </div>
         <div
           className="sx-theme-pv-font-tool"
@@ -175,7 +175,7 @@ function CodeFontRow(): JSX.Element {
           <Select
             ariaLabel="Code font"
             value={preset.id}
-            options={CODE_FONT_PRESETS.map((p) => ({ v: p.id, l: t(p.en, p.zh) }))}
+            options={visibleCodeFontPresets(preset.id).map((p) => ({ v: p.id, l: t(p.en, p.zh) }))}
             onChange={(next) => {
               setId(next);
               applyCodeFont(next);
@@ -184,9 +184,9 @@ function CodeFontRow(): JSX.Element {
         </div>
       </div>
       <div className="sx-theme-pv sx-theme-pv-codefont" style={{ fontFamily: preset.family }}>
-        <div><span className="tok-op">const</span> answer = <span className="tok-num">42</span>;</div>
+        <div><span className="tok-op">const</span> answer = <span className="tok-num">42</span>; <span className="tok-cmt">// 0123456789</span></div>
         <div><span className="tok-cmd">function</span> greet(name: <span className="tok-str">string</span>) {'{ return `hi ${name}`; }'}</div>
-        <div><span className="tok-cmt">{'// code font preview 0123456789'}</span></div>
+        <div><span className="tok-cmt">{'// 0O 1lI | {}[]() <> => !== <= >= :: -> +-*/=%&^~!?@#$'}</span></div>
       </div>
     </div>
   );

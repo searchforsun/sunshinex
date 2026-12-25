@@ -31,7 +31,7 @@ describe('主题预设（气球/代码/字体）', () => {
     expect(codeThemesFor('dark')).toHaveLength(24);
     expect(codeThemesFor('dark').slice(-4).map((t) => t.name.en)).toEqual(['VS Code Light', 'GitHub Light', 'Solarized Light', 'One Light']);
     expect(new Set(CODE_THEMES.map((t) => t.id)).size).toBe(CODE_THEMES.length);
-    expect(CODE_FONT_PRESETS).toHaveLength(20);
+    expect(CODE_FONT_PRESETS).toHaveLength(21);
     expect(FONT_PRESET_CHOICES).toHaveLength(20);
     // 反色气泡亮/暗各一枚且置前（亮色=黑底，暗色=浅底）
     expect(bubbleThemesFor('light')[1]!.id).toBe('light-inverse');

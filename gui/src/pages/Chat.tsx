@@ -330,7 +330,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const composerEnv = useMemo<ComposerEnv>(() => ({ sessionId, pickRelRef }), [sessionId]);
 
   // 滚动四 effects + 轮次折叠簇(批F-5):refs 宿主持有,行为零变化
-  const { dockRef } = useChatScroll({
+  useChatScroll({
     chatScrollRef,
     chatStickRef,
     scrollRestoreRef,
@@ -890,13 +890,12 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       />
             {/*  固定长纵向滚动条(「长度应该固定,不像现在抖动分段」):仅主对话挂载
        *  (overlay 定位于 .sx-main);侧栏 dock/其余滚动面保原生条 */}
-      {sideChat !== true && <ChatScrollbar containerRef={chatScrollRef} />}
+      {sideChat !== true && <ChatScrollbar containerRef={chatScrollRef} extendToPanelBottom />}
       {/* G12 统一输入卡:与欢迎页同一份 ComposerCard(唯一差异:无项目选择条,.composer 只提供
        *  会话语境限宽贴底)。textarea 自增高 rows 随换行 1-6 派生;Enter 提交 / Shift+Enter 换行;
        *  发送/停止共用 32px 圆形实心钮(↑/■,aria-label send/stop 保查询性) */}
       {active ? (
       <ChatComposerDock
-        dockRef={dockRef}
         conn={conn}
         sessionId={sessionId}
         root={root}

@@ -309,6 +309,8 @@ export class SessionRuntime {
   /** 会话运行时本体（reset 时整体换新——软重置等价 /new：换 Harness 即换上下文链/沉淀管线/steering） */
   private runtimeImpl: KernelRuntime;
   current?: CurrentRun;
+  /** 主链在飞标志（done 收束即 false）——收尾落档期 current 仍持并发锁，liveStatus() 已不标运行中 */
+  private runLive = false;
   /** 轮收尾观察者（一次性；run finally 清空——定时任务执行记录）。finally 内 current 清位后同步回调 */
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
   /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象）。
@@ -1047,6 +1049,7 @@ ${this.sessionCharter ?? ''}` }
     // 落在 appendFile 在飞窗内=读档缺轮尾（实测 session.wake『arm 机制行落档』0!==1 病根）。
     // 每 run 收尾一次 ≤64KB 同步 append，写放大面不变；尽力落档纪律同 persistKernelEvent。
     if ((e.type === 'done' || e.type === 'error') && typeof e.payload?.subagent !== 'string') {
+      if (e.type === 'done') this.runLive = false;
       try {
         this.journal?.flushSync();
       } catch {
@@ -1056,9 +1059,16 @@ ${this.sessionCharter ?? ''}` }
     this.opts.broadcast(frame);
   }
 
-  /** 运行态外窥：current 在场即 running */
+  /** 运行态外窥（并发锁口径）：current 在场即 running（含收尾落档期） */
   status(): 'idle' | 'running' {
     return this.current ? 'running' : 'idle';
+  }
+
+  /** 对外呈现的运行态（列表/快照运行圆点）：主链 done 收束即 idle——收尾落档期 current
+   *  锁仍在（防并发写），但列表查询不应再标 liveSessionId/status=running，否则 GUI 在
+   *  done 帧当拍重拉列表会读到「已完成仍在转圈」的陈旧标注 */
+  liveStatus(): 'idle' | 'running' {
+    return this.current !== undefined && this.runLive ? 'running' : 'idle';
   }
 
   /** 轮收尾观察者（一次性）：下一次 run 收尾时回调并清空观察者集合；返回注销函数。
@@ -1128,6 +1138,7 @@ ${this.sessionCharter ?? ''}` }
     opts?: { echoUser?: boolean },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
+    this.runLive = true;
     // 队列暂停态只对暂存中的条目有意义:队列已空时新一轮提交即解除陈旧暂停——否则先前
     // 空队列点暂停留下的标志会在后续新排队条目上突然再现「队列已暂停」且阻塞自动续发
     if (this.queuePausedFlag && this.kernel.steerPendingItems().length === 0) this.queuePausedFlag = false;
@@ -1254,6 +1265,7 @@ ${this.sessionCharter ?? ''}` }
     }
     const p: Promise<void> = started
       .then(async (outcome) => {
+        this.runLive = false; // runTask 已收束：余下只做轮尾落档/统计
         runOutcome = outcome ?? undefined;
         // 本轮写改动逐轮落档:只在 dispose 封存则整段会话的改动挤在档尾,回退文件无从按轮定位
         const turnSealed = this.runtimeImpl.harness.writeSnapshot.takeUnsealed();
@@ -1408,6 +1420,7 @@ ${this.sessionCharter ?? ''}` }
         }
       })
       .finally(() => {
+        this.runLive = false;
         this.current = undefined;
         // 轮收尾观察面（定时任务 Task 4，spec §12）：current 清位后一次性回调并清空观察者
         // 集合——执行记录回填看见的收尾态与 status()=idle 同拍。then 未算出的异常路径回退 startedAt
@@ -1525,6 +1538,7 @@ ${this.sessionCharter ?? ''}` }
    */
   async reset(): Promise<void> {
     denyPlanPendingsOn(this); // plan 挂起卡放弃回填（阻塞 executor 凭信号收尾）
+    this.runLive = false;
     this.current = undefined; // 有界 settle 超时后仍清锁，避免 status 假 running
     // 品性读面随换新归位（P2 Task 7）：reset 换新运行时=链清空+新上下文挂出生品性层
     // （sessionCharter 经 assemble 透传）——charterCurrent 若保留 reset 前编辑文，GET 会返回模型
@@ -1776,7 +1790,7 @@ ${this.sessionCharter ?? ''}` }
       openSeg: this.kernel.openSeg(),
       board: this.board,
       delegations: this.delegations,
-      status: this.status(),
+      status: this.liveStatus(),
       lastSeq: this.lastSeqNum,
       model: currentModelIdOn(this),
       mode: this.currentMode,

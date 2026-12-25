@@ -87,6 +87,38 @@ test('sweepArchivedExpired:过期归档真清全家(side 级联),未过期跳过
   }
 });
 
+test('sweepArchivedExpired:归档会话清理只删会话档,不自动清项目持久化夹/登记', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-retention-dir-'));
+  const projects = path.join(tmp, 'projects');
+  const goneDir = path.join(projects, 'slug-gone', 'data');
+  const keepDir = path.join(projects, 'slug-keep', 'data');
+  try {
+    mkSession(goneDir, '20260101T000000Z-old', { archived: true, archivedAt: 0 });
+    fs.writeFileSync(path.join(goneDir, 'workspace.json'), JSON.stringify({ root: '/w/gone' }));
+    mkSession(keepDir, '20260102T000000Z-old', { archived: true, archivedAt: 0 });
+    mkSession(keepDir, '20260103T000000Z-live', {});
+    fs.writeFileSync(path.join(keepDir, 'workspace.json'), JSON.stringify({ root: '/w/keep' }));
+    withEnv({ SUNSHINEX_PROJECTS_DIR: projects }, () => {
+      const r = sweepArchivedExpired({
+        now: () => 41 * DAY,
+        days: 30,
+        dataDirs: [
+          { slug: 'slug-gone', dataDir: goneDir },
+          { slug: 'slug-keep', dataDir: keepDir },
+        ],
+      });
+      assert.equal(r.purged.length, 2);
+      assert.equal(fs.existsSync(path.join(goneDir, 'sessions', '20260101T000000Z-old.jsonl')), false, '归档会话档已清');
+      assert.equal(fs.existsSync(path.join(projects, 'slug-gone')), true, '项目夹保留（不自动清理 projects 文件）');
+      assert.equal(fs.existsSync(path.join(goneDir, 'workspace.json')), true, '工作区登记保留');
+      assert.equal(fs.existsSync(path.join(projects, 'slug-keep')), true, '仍有未过期会话的项目夹保留');
+      assert.equal(fs.existsSync(path.join(keepDir, 'sessions', '20260103T000000Z-live.jsonl')), true);
+    });
+  } finally {
+    fs.rmSync(tmp, { force: true, recursive: true });
+  }
+});
+
 test('sweepArchivedExpired:days=0 轮空;在座会话(isKnownSession)跳过', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-retention-'));
   const dataDir = path.join(tmp, 'ws', 'data');

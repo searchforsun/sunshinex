@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { errText } from '../ui-util';
 import type { AgentEntryView, AgentFrontmatterInput, AgentsOpInput, AgentsView, BuiltinRole } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
+import { ExpandableTextarea } from '../components/expandable-textarea';
 import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
@@ -459,7 +460,15 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
             </ModalField>
           )}
           <ModalField label={t('Instructions', '指令正文')}>
-            <textarea aria-label="agent body" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={6} placeholder={t('Role, responsibilities and working style', '角色、职责与工作方式')} spellCheck={false} />
+            <ExpandableTextarea
+              ariaLabel="agent body"
+              modalTitle={t('Instructions', '指令正文')}
+              value={form.body}
+              onChange={(body) => setForm({ ...form, body })}
+              rows={6}
+              placeholder={t('Role, responsibilities and working style', '角色、职责与工作方式')}
+              spellCheck={false}
+            />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>

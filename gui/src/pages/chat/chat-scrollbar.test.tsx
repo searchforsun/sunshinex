@@ -122,3 +122,77 @@ describe('ChatScrollbar', () => {
     expect(thumb.style.transform).toBe('translateY(113px)');
   });
 });
+
+/** 轨道几何用例:jsdom 无布局/offsetParent,桩定容器盒与 offsetParent 面板盒 */
+describe('ChatScrollbar 轨道下沿', () => {
+  const protoOffsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+  let panel: HTMLElement | null = null;
+  afterEach(() => {
+    panel = null;
+    if (protoOffsetParent !== undefined) Object.defineProperty(HTMLElement.prototype, 'offsetParent', protoOffsetParent);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).offsetParent;
+  });
+
+  function stubRect(el: Element, r: { top: number; bottom: number }): void {
+    const rect = {
+      x: 0, y: r.top, width: 800, height: r.bottom - r.top, top: r.top, right: 800, bottom: r.bottom, left: 0,
+      toJSON: () => ({}),
+    } as DOMRect;
+    Object.defineProperty(el, 'getBoundingClientRect', { value: () => rect, configurable: true });
+  }
+
+  function mountTrack(opts: { extend: boolean; dock: boolean }): { box: HTMLElement; track: HTMLElement } {
+    const main = document.createElement('div');
+    main.className = 'sx-main';
+    stubRect(main, { top: 0, bottom: 700 });
+    const seat = document.createElement('div');
+    seat.className = 'sx-chat-seat';
+    const wrap = document.createElement('div');
+    wrap.style.display = 'contents';
+    const box = document.createElement('main');
+    box.className = 'chat';
+    stubRect(box, { top: 40, bottom: 600 });
+    Object.defineProperty(box, 'clientHeight', { value: 500, configurable: true });
+    Object.defineProperty(box, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(box, 'scrollTop', { value: 0, writable: true, configurable: true });
+    wrap.appendChild(box);
+    seat.appendChild(wrap);
+    if (opts.dock) {
+      const shell = document.createElement('div');
+      shell.className = 'terminal-dock-shell';
+      stubRect(shell, { top: 540, bottom: 700 });
+      seat.appendChild(shell);
+    }
+    main.appendChild(seat);
+    document.body.appendChild(main);
+    panel = main;
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get() { return this.classList.contains('sx-vbar') ? panel : null; },
+    });
+    render(<ChatScrollbar containerRef={{ current: box }} extendToPanelBottom={opts.extend} />);
+    const track = document.querySelector('.sx-vbar') as HTMLElement;
+    expect(track).not.toBeNull();
+    Object.defineProperty(track, 'clientHeight', { value: 300, configurable: true });
+    return { box, track };
+  }
+
+  it('extendToPanelBottom:无终端下栏时轨道下沿贴应用面板底（不停在输入卡上侧）', () => {
+    const { track } = mountTrack({ extend: true, dock: false });
+    expect(track.style.top).toBe('42px');
+    expect(track.style.bottom).toBe('2px');
+  });
+
+  it('extendToPanelBottom:终端下栏在座时轨道下沿止于下栏上檐', () => {
+    const { track } = mountTrack({ extend: true, dock: true });
+    expect(track.style.top).toBe('42px');
+    expect(track.style.bottom).toBe('162px');
+  });
+
+  it('未开启 extendToPanelBottom（侧栏页签等）:轨道仍夹在容器自身盒内', () => {
+    const { track } = mountTrack({ extend: false, dock: false });
+    expect(track.style.top).toBe('42px');
+    expect(track.style.bottom).toBe('102px');
+  });
+});
+

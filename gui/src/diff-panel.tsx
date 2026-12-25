@@ -79,6 +79,7 @@ export function DiffPanel({ oldStr, newStr, path, onOpenDiff, openDiffTitle, hei
           renderSideBySide: false, // unified(inline)形态——原生单列行号/±标
           readOnly: true,
           contextmenu: false, // G14.60:与文件预览同款——禁自带右键菜单(Ctrl+C 系统复制保留)
+          editContext: false, // 关闭 Chromium EditContext 原生代理光标（透明画布下透出系统闪烁光标并与 Monaco 选区光标重影）
           scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, useShadows: false },
           renderOverviewRuler: false,
           minimap: { enabled: false },

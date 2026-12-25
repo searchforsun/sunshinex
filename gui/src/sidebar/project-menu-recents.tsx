@@ -32,7 +32,7 @@ interface RecentsSectionProps {
   /** 双击会话行打开编辑弹窗(普通会话改名 / Sunx 编辑 Sunx) */
   readonly onEditRow?: (row: SessionEditTarget) => void;
   /** T6 行内归档(落库 + 宿主重拉;确认 morph 由本组件行级 confirmId 承载) */
-  readonly onArchiveRow: (id: string, archived: boolean) => void;
+  readonly onArchiveRow: (id: string, archived: boolean) => void | Promise<unknown>;
   /** 置顶(GUI 专属):已钉 journalId 集(列表滤除)+ 行 hover 状态点位置顶钮。
    *  onPinRow 载荷携 kind 快照(PinEntry 形态字段,菜单分支消费) */
   readonly pinnedIds: ReadonlySet<string>;
@@ -141,7 +141,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                 pin={{ onPin: () => onPinRow({ id: r.id, root: r.root, title: r.title ?? r.firstUser ?? '', updatedAt: r.updatedAt, ...(r.kind !== undefined ? { kind: r.kind } : {}) }) }}
                 confirmId={confirmId}
                 onArm={() => setConfirmId(r.id)}
-                onConfirm={() => { setConfirmId(''); onArchiveRow(r.id, true); }}
+                onConfirm={() => { setConfirmId(''); return onArchiveRow(r.id, true); }}
                 dragEntity={{
                   kind: r.kind === 'sunx' ? 'sunx' : r.kind === 'channel' ? 'channel' : isRemoteRoot(r.root ?? '') ? 'remote' : 'session',
                   id: r.id,

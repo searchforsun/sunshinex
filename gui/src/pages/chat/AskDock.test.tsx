@@ -1,7 +1,7 @@
 // ask 挂起 dock 单卡分页（2026-11-28 十一轮「第二个或者多个的 ask_question 没有关掉」）：
 // 逐题提交/跳过只作用于当前条,‹ 1/N › 可切换;多卡不再要求全部答完才能提交。
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AskDock } from './AskDock';
 import { setLanguage } from '../../i18n';
 
@@ -47,6 +47,23 @@ describe('AskDock 单卡分页', () => {
     expect(container.querySelector('.sx-group-ask-pager')).toBeNull(); // 单卡无 1/N
     fireEvent.click(screen.getByRole('button', { name: '跳过' }));
     expect(sendAsk).toHaveBeenCalledWith('solo', { type: 'dismissed' });
+  });
+
+  it('提交在途原地 loading 并禁连点,落定复位', async () => {
+    let resolve!: () => void;
+    const sendAsk = vi.fn(() => new Promise<void>((r) => {
+      resolve = r;
+    }));
+    render(<AskDock askCards={[card('p1', '问?')]} askPicks={{ p1: { labels: ['是'], custom: '' } }} setAskPicks={vi.fn()} sendAsk={sendAsk} />);
+    const submit = screen.getByRole('button', { name: '提交' }) as HTMLButtonElement;
+    fireEvent.click(submit);
+    await waitFor(() => expect(submit.getAttribute('aria-busy')).toBe('true'));
+    expect(submit.disabled).toBe(true);
+    expect(submit.querySelector('.sx-busy-icon')).not.toBeNull();
+    fireEvent.click(submit);
+    expect(sendAsk).toHaveBeenCalledTimes(1);
+    resolve();
+    await waitFor(() => expect(submit.getAttribute('aria-busy')).not.toBe('true'));
   });
 
   it('来源行上移：多题来自子智能体时顶带「来自 图标 名称」+右侧分页同集合（混合逐题各归其位）', () => {

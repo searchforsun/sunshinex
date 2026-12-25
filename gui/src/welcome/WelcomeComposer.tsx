@@ -797,14 +797,16 @@ export function WelcomeComposer({
               {(hasDraftContent || busy || !voice.supported) && (
               <button
                 type="button"
-                className="send"
+                className={`send${busy ? ' loading' : ''}`}
                 aria-label="send"
+                aria-busy={busy}
                 data-tip={`${t('Send', '发送')} · Enter`}
                 // 弹窗在场(含代价面统计中)禁用: 实测「加载期间没有禁用发送按钮」
                 disabled={opening || busy || switchPending !== null || (goal.trim() === '' && images.length === 0) || picked === ''}
                 onClick={() => send()}
               >
-                <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
+                {/* 建会话/切分支在途原地转圈（同会话发送钮语言） */}
+                {busy ? <span className="run-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
               </button>
               )}
             </>

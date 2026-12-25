@@ -28,13 +28,16 @@ function isFoldNotice(e: ChatEntry): boolean {
  *  插入气泡本身不上折叠行、走紧凑边距(entry-user-insert 上下 10px),且不得复位 hide。
  *  边界判据(抖动根修):内核 run 条惰性落座——首个 pump 若是工具条,run 条排在工具之后
  *  ([user, tool, run] 形态),旧「见内容条即真」会把新轮首误判成插入档(气泡错位+编辑钮消失)。
- *  改为内容条后继续找最近边界:先遇 run=该内容归它(非插入);先遇 user 或到尾=内容续接旧轮(插入);
- *  紧邻双用户条仍=连发两轮首(非插入)。 */
+ *  改为内容条后继续找最近边界:先遇 run=该内容归它(非插入);先遇 user 或到尾=内容续接旧轮(插入)。
+ *  连续用户条按整组裁决(轮内可连发多条插入气泡):先跳过紧邻 user 再看后继内容归属;
+ *  其后无内容(流式在途尾追插入)时回看仍在途的 run 判定。 */
 export function isMidRunInsert(entries: readonly ChatEntry[], from: number): boolean {
-  for (let j = from + 1; j < entries.length; j += 1) {
+  let j = from + 1;
+  while (j < entries.length && entries[j]!.kind === 'user') j += 1;
+  for (; j < entries.length; j += 1) {
     const n = entries[j]!;
     if (n.kind === 'run') return false;
-    if (n.kind === 'user') return j > from + 1;
+    if (n.kind === 'user') return true;
     if (n.kind === 'tool' && typeof n.name === 'string' && n.name.startsWith('/')) continue;
     if (n.kind === 'tool' || n.kind === 'thinking' || n.kind === 'assistant' || isFoldNotice(n) || isAgentMessageNotice(n)) {
       for (let q = j + 1; q < entries.length; q += 1) {
@@ -44,6 +47,11 @@ export function isMidRunInsert(entries: readonly ChatEntry[], from: number): boo
       }
       return true;
     }
+  }
+  // 尾部插入:其后尚无工作条目——仍在途的 run 内=轮内插入;否则=待起轮的新开场
+  for (let p = from - 1; p >= 0; p -= 1) {
+    const prev = entries[p]!;
+    if (prev.kind === 'run') return prev.streaming === true;
   }
   return false;
 }
@@ -211,7 +219,7 @@ export function useChatFold(deps: {
   hiddenKeys: ReadonlySet<string>;
   onEntryToggleClick: (e: ReactMouseEvent<HTMLDivElement>) => void;
   onEntryOpenDiff: (p: string) => void;
-  onEntryRestore: (p: string) => void;
+  onEntryRestore: (p: string) => void | Promise<unknown>;
 } {
   const { chat, setChat, conn, sessionId, onOpenDiff, chatScrollRef, chatStickRef } = deps;
 /** G14.31 轮次折叠:见 collapsedHiddenKeys(工具/思考/成员消息/记忆·技能旁白随折;用户条含轮内插入可见;终答与新开场保留) */
@@ -268,10 +276,9 @@ const onEntryToggleClick = useCallback((e: ReactMouseEvent<HTMLDivElement>): voi
 /** G14.211 entry 面回调稳定化(memo 生效前提):内联闭包每次渲染换新,任一 prop 变即
  *  全量 entry 重渲染——点一次文件=整列表闪帧(正文抖动源之一) */
 const onEntryOpenDiff = useCallback((p: string): void => { onOpenDiff?.('', p); }, [onOpenDiff]);
-const onEntryRestore = useCallback((p: string): void => {
+const onEntryRestore = useCallback((p: string): Promise<void> =>
   conn.restoreChange(sessionId, p).then(notifyGitChanged, () => {
     setChat((c) => applyChatEvent(c, { type: 'error', text: t('Revert failed', '撤销失败'), ts: Date.now() }));
-  });
-}, [conn, sessionId]);
+  }), [conn, sessionId]);
   return { collapsedRuns, toggleRun, hiddenKeys, onEntryToggleClick, onEntryOpenDiff, onEntryRestore };
 }

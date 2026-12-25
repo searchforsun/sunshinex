@@ -128,10 +128,10 @@ export async function deleteSessionOn(io: SessionAddressingIo, res: http.ServerR
   for (const sid of sideIds) purgeBrowserState(dataDir, sid);
   // 持久化文件夹连带清理（归档删除连带删持久化文件夹;sunx 独占域不做兼容）：
   // sunx=独占域,整删其域目录（dirname(dataDir)=~/.sunshinex/sunx/<jid>/——记忆/任务账本/
-  // 输出归档随域清；域容器物理独立于 projects/,standard 会话档天然零殃及；容器内守卫 paranoia）
-  // ；standard=项目夹持久化随工作区存续（data/workspace.json 注册在=项目仍在,删会话不摘项目夹
-  // ——delete 门禁/F1 既有契约:删档不删项目；仅当删后无其他 .jsonl 会话**且**工作区
-  // 已失登记（workspace.json 缺席=悬挂数据,登记面不再认领）才整删项目夹）。
+  // 输出归档随域清；域容器物理独立于 projects/,standard 会话档天然零殃及；容器内守卫 paranoia）。
+  // standard=项目持久化夹（projectsRoot/<slug>）由工作区存续承载：删会话档只清 per-session 档，
+  // 不自动清项目夹/workspace 登记/记忆（清空全部会话/归档后项目夹与左侧菜单项保留，直到用户显式
+  // 在项目菜单「删除工作区项目」时由 /workspace/delete 整删）。
   // 域属收紧：整删守卫按 journalId 推域属——仅当本档**独占**域
   // （dataDir===sunxDomainDir(jid),自己是域的唯一会话）才整删 dirname；fork/rewind 换座壳经
   // CreateSessionOpts.dataDir 领养父域（同域多 journal:父+子档共存,dataDir=父域 ≠
@@ -139,27 +139,18 @@ export async function deleteSessionOn(io: SessionAddressingIo, res: http.ServerR
   // purgeBrowserState）,域目录保留——否则删子档即灭父档/记忆/台账/兄弟档。
   // projectsRoot 直删守卫 paranoia;尽力而为,失败不阻断删除回执
   const isSunxSession = (session !== undefined ? session.sessionKind : readSessionMeta(dataDir, jid).kind) === 'sunx';
-  const slugDir = path.dirname(dataDir);
-  const purgeSlugDir = (): void => {
-    if (slugDir === projectsRoot()) return; // paranoia:绝不直删 projects 根
-    try {
-      fs.rmSync(slugDir, { force: true, recursive: true });
-    } catch {
-      /* 尽力而为 */
-    }
-  };
   if (isSunxSession) {
+    const slugDir = path.dirname(dataDir);
     // 独占域判定单点（sunxDomainDir 同源推导直等）+容器内守卫（盘面 legacy sunx-in-projects 不整删,沿 per-session 清理）
-    if (dataDir === sunxDomainDir(jid) && slugDir.startsWith(sunxContainerDir() + path.sep)) purgeSlugDir();
-  } else {
-    let remainingSessions = 0;
-    try {
-      for (const f of fs.readdirSync(sessionsDir(dataDir))) if (f.endsWith('.jsonl')) remainingSessions += 1;
-    } catch {
-      remainingSessions = 0; // 目录已空/不存在:无剩余会话
+    if (dataDir === sunxDomainDir(jid) && slugDir.startsWith(sunxContainerDir() + path.sep)) {
+      if (slugDir !== projectsRoot()) {
+        try {
+          fs.rmSync(slugDir, { force: true, recursive: true });
+        } catch {
+          /* 尽力而为 */
+        }
+      }
     }
-    const workspaceRegistered = fs.existsSync(path.join(dataDir, 'workspace.json'));
-    if (remainingSessions === 0 && !workspaceRegistered) purgeSlugDir(); // 无剩余会话+登记缺席=悬挂数据才连带
   }
 
   io.send(res, 200, { ok: true });

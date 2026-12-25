@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 import {
   ArrowUp, Check, ChevronDown, Copy, Eye, EyeOff, Gauge, KanbanSquare, MessagesSquare, Mic, MoreHorizontal, PanelLeft, Search, Square, Trash2, Users,
 } from 'lucide-react';
@@ -191,23 +191,29 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
 /** ask 单卡分页弹窗（「来自 sunx 的 ask_question 显示在弹窗内部;顶栏左=来自哪里,
  *  右=数量与位置 1/N 可切换;正文在上;弹窗有最大高度」）：头行 From+成员 与 1/N（‹ › 切换）,
  *  正文+选项在限高滚动区,底部 Skip/Submit 只针对当前条。游标钳制在 useAskCursor（宿主）。 */
-export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick, answerAsk, submitAsk, askDockRef, onOpenMember }: {
+export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick, answerAsk, submitAsk, onOpenMember }: {
   askItems: Array<{ pid: string; req: import('../../connection-types').GuiAskReq; member: SunxGroupMemberRow }>;
   askPicks: Record<string, AskPick>;
   askCur: number;
   setAskIdx: Dispatch<SetStateAction<number>>;
   setAskPick: (pid: string, patch: Partial<AskPick>) => void;
-  answerAsk: (pid: string, answer: AskAnswer) => void;
-  submitAsk: (item: { pid: string }) => void;
-  askDockRef: MutableRefObject<HTMLDivElement | null>;
+  answerAsk: (pid: string, answer: AskAnswer) => void | Promise<unknown>;
+  submitAsk: (item: { pid: string }) => void | Promise<unknown>;
   onOpenMember: (journalId: string, runSeq?: number, text?: string) => void;
 }): JSX.Element {
   // ask 弹窗化：单卡分页替代纵向堆叠（游标已钳,集合缩小回写自愈）
   const idx = askCur;
   const item = askItems[idx]!;
   const pick = askPicks[item.pid] ?? { labels: [], custom: '' };
+  const [pending, setPending] = useState<'skip' | 'submit' | null>(null);
+  const track = (kind: 'skip' | 'submit', result: void | Promise<unknown>): void => {
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setPending(kind);
+      void Promise.resolve(result).catch(() => undefined).finally(() => setPending(null));
+    }
+  };
   return (
-    <div className="ask-dock sx-group-ask-dock" ref={askDockRef}>
+    <div className="ask-dock sx-group-ask-dock">
       <div className="sx-group-ask-head">
         <span className="sx-group-ask-source">
           <span>{t('From', '来自')}</span>
@@ -223,8 +229,12 @@ export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick
         <AskCard req={item.req} pick={pick} onPick={(patch) => setAskPick(item.pid, patch)} />
       </div>
       <div className="ask-actions">
-        <button type="button" onClick={() => { void answerAsk(item.pid, { type: 'dismissed' }); }}>{t('Skip', '跳过')}</button>
-        <button type="button" className="primary" disabled={!pickAnswered(pick)} onClick={() => submitAsk(item)}>{t('Submit', '提交')}</button>
+        <button type="button" disabled={pending !== null} aria-busy={pending === 'skip'} onClick={() => { if (pending !== null) return; track('skip', answerAsk(item.pid, { type: 'dismissed' })); }}>
+          <BusyContent busy={pending === 'skip'}>{t('Skip', '跳过')}</BusyContent>
+        </button>
+        <button type="button" className="primary" disabled={!pickAnswered(pick) || pending !== null} aria-busy={pending === 'submit'} onClick={() => { if (pending !== null) return; track('submit', submitAsk(item)); }}>
+          <BusyContent busy={pending === 'submit'}>{t('Submit', '提交')}</BusyContent>
+        </button>
       </div>
     </div>
   );

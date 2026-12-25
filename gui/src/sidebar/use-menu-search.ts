@@ -18,7 +18,7 @@ type MenuSearchRow = SessionRow & { root: string; slug: string };
  * 补充「还有 SUNX 等,定时任务等等」:定时任务清单与聚合搜索同开同拉,失败按空清
  * 单降级(不发错误面;任务页自身仍是权威错误面)。
  */
-export function useMenuSearch(conn: MenuSearchConn, rows: WorkspaceRow[] | null): {
+export function useMenuSearch(conn: MenuSearchConn, rows: WorkspaceRow[] | null, recentVersion = 0): {
   searchOpen: boolean;
   setSearchOpen: (v: boolean | ((prev: boolean) => boolean)) => void;
   allSessions: MenuSearchRow[] | null;
@@ -34,9 +34,11 @@ export function useMenuSearch(conn: MenuSearchConn, rows: WorkspaceRow[] | null)
   const [schedules, setSchedules] = useState<ScheduleJobView[] | null>(null);
   const [query, setQuery] = useState('');
 
-  // G14.75 聚合搜索:打开时拉全部工作区会话(sessionsOf 每工作区一次,失败静默为空)
+  // G14.75 聚合搜索:打开时拉全部工作区会话(sessionsOf 每工作区一次,失败静默为空);
+  // recentVersion=run 起落信号,重拉清掉已完成会话的 liveSessionId(否则搜索行残留转圈)
   useEffect(() => {
     if (!searchOpen) return;
+    let alive = true;
     const targets = visibleWorkspaces(rows ?? []).filter((r) => r.root !== undefined);
     void Promise.all(
       targets.map((r) =>
@@ -45,8 +47,11 @@ export function useMenuSearch(conn: MenuSearchConn, rows: WorkspaceRow[] | null)
           .then((list) => list.map((x) => ({ ...x, root: r.root as string, slug: r.slug })))
           .catch(() => []), // 刷新失败按空清单降级(侧栏计数面,非权威数据;下次展开重拉)
       ),
-    ).then((groups) => setAllSessions(groups.flat()));
-  }, [searchOpen, rows, conn]);
+    ).then((groups) => {
+      if (alive) setAllSessions(groups.flat());
+    });
+    return () => { alive = false; };
+  }, [searchOpen, rows, conn, recentVersion]);
 
   // 定时任务:与搜索同开同拉;旧桩无 schedules 面=空清单(分类按空态渲染)
   useEffect(() => {

@@ -180,4 +180,11 @@ describe('app-background 层级策略', () => {
       expect(bgRules.some((l) => l.includes(opaque)), opaque).toBe(false);
     }
   });
+  it('第一层图标按钮 hover 透底：亮暗均用半透明前景混色，不铺不透明 surface-under 实灰', () => {
+    const appCss = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
+    // 亮色旧规则（fg 9% 混 surface-under = 实灰块）曾高特异性压过统一透明 hover，透明背景下侧栏底栏等图标按钮显灰底
+    expect(appCss).not.toMatch(/\[data-theme='light'\]\s*\.sx-iconbtn:hover[^{]*\{[^}]*var\(--surface-under\)/);
+    expect(appCss).toMatch(/\.sx-iconbtn:hover\s*\{\s*background:\s*color-mix\(in srgb, var\(--fg\) 8%, transparent\)/);
+    expect(appCss).toMatch(/\[data-theme='light'\] :is\(\s*\.sx-session-row:hover,\s*\.sx-settings-nav-item:hover,\s*\.sx-tab:hover,\s*\.sx-iconbtn:hover\s*\)\s*\{\s*background:\s*color-mix\(in srgb, var\(--fg\) 5%, transparent\)/);
+  });
 });

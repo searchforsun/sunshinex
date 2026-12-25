@@ -51,7 +51,7 @@ interface SunxSectionProps {
   readonly onAttach: (root: string, journalId: string, journalUpdatedAt?: number) => void;
   /** 双击 Sunx 行打开「编辑 Sunx」弹窗 */
   readonly onEditRow?: (row: SessionEditTarget) => void;
-  readonly onArchiveRow: (id: string, archived: boolean) => void;
+  readonly onArchiveRow: (id: string, archived: boolean) => void | Promise<unknown>;
   readonly onNewGroup?: () => void;
   readonly onNewSunxInGroup?: (groupId: string) => void;
   readonly onOpenGroupChat?: (groupId: string) => void;
@@ -308,7 +308,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                         }) : undefined}
                         confirmId={confirmId}
                         onArm={() => setConfirmId(sr.id)}
-                        onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                        onConfirm={() => { setConfirmId(''); return onArchiveRow(sr.id, true); }}
                         dragEntity={{
                           kind: 'sunx',
                           id: sr.id,

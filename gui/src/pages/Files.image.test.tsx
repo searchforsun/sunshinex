@@ -20,7 +20,7 @@ function menuItemLabels(): string[] {
   return menu !== null ? [...menu.querySelectorAll('.sx-menuitem')].map((el) => el.textContent ?? '') : [];
 }
 
-test('Files 图片文件:dataURL 直显(居中+棋盘格垫底),⋯ 菜单仅路径复制两行', async () => {
+test('Files 图片文件:dataURL 直显(居中+棋盘格垫底),⋯ 菜单含路径复制与另存为', async () => {
   render(<Files conn={connOf({ path: 'C:/w/shot.png', type: 'image', content: '', mime: 'image/png', data: PNG_B64 })} sessionId="s1" initialPath="shot.png" />);
   await waitFor(() => expect(document.querySelector('[aria-label="file content"] img')).not.toBeNull());
   const img = document.querySelector('[aria-label="file content"] img') as HTMLImageElement;
@@ -29,7 +29,7 @@ test('Files 图片文件:dataURL 直显(居中+棋盘格垫底),⋯ 菜单仅路
   // 图片面对预览/换行/复制三动作无意义:⋯ 菜单只出路径复制两行(2026-12-22 三动作收进菜单)
   fireEvent.click(screen.getByRole('button', { name: 'path actions' }));
   await waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
-  expect(menuItemLabels()).toEqual(['Copy absolute path', 'Copy relative path']);
+  expect(menuItemLabels()).toEqual(['Copy absolute path', 'Copy relative path', 'Save as…']);
 });
 
 test('Files 文本文件:⋯ 菜单含复制/换行行,非 md 无预览行', async () => {
@@ -39,6 +39,7 @@ test('Files 文本文件:⋯ 菜单含复制/换行行,非 md 无预览行', asy
   const labels = menuItemLabels();
   expect(labels).toContain('Copy');
   expect(labels).toContain('Wrap long lines');
+  expect(labels[labels.length - 1]).toBe('Save as…'); // 中间分割线后最后一项
   expect(labels).not.toContain('Preview'); // 非 md:预览切换项不出
   expect(document.querySelector('.files-md img')).toBeNull();
 });

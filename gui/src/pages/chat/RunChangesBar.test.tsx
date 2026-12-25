@@ -78,6 +78,24 @@ describe('RunChangesBar checkpoint 语义', () => {
     await waitFor(() => expect(screen.queryByText('a.ts')).toBeNull()); // 成功后行退场
   });
 
+  test('确认撤销后在途原地 loading 并禁连点;落定复位', async () => {
+    let resolve!: () => void;
+    const onTurnRestore = vi.fn(() => new Promise<Array<{ path: string; ok: boolean }>>((r) => {
+      resolve = () => r([{ path: 'src/a.ts', ok: true }]);
+    }));
+    renderBar({ runSeq: 7, turn: [{ path: 'src/a.ts', before: 'h1', after: 'h2' }], onTurnRestore });
+    const row = screen.getAllByText('a.ts').slice(-1)[0]!.closest('.run-changes-row')!;
+    const undoBtn = row.querySelector('.run-changes-undo-row') as HTMLButtonElement;
+    fireEvent.click(undoBtn);
+    fireEvent.click(undoBtn);
+    await waitFor(() => expect(undoBtn.getAttribute('aria-busy')).toBe('true'));
+    expect(undoBtn.disabled).toBe(true);
+    expect(undoBtn.querySelector('.sx-busy-icon')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /files changed|个文件已更改/ }).closest('.run-changes')!.querySelector('.run-changes-undo')?.hasAttribute('disabled')).toBe(true);
+    resolve();
+    await waitFor(() => expect(screen.queryByText('a.ts')).toBeNull());
+  });
+
   test('stale 行置灰停用(后续轮次又改过)', async () => {
     const onTurnRestore = vi.fn().mockResolvedValue([{ path: 'src/a.ts', ok: false, stale: true }]);
     renderBar({ runSeq: 7, turn: [{ path: 'src/a.ts', before: 'h1', after: 'h2' }], onTurnRestore });

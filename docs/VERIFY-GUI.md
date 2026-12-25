@@ -107,7 +107,7 @@ ls .audit/gui-verify/                     # 五态截图在档 = 验证完成
 | `settings-providers` | 设置·供应商面板 CRUD 四态与校验 | **可执行** | — |
 | `settings-permissions` | 设置·权限面板（目标选择器/求值说明条/死规则校验 ⚠/信任目录浏览钮） | **可执行** | — |
 | `settings-sidebar-collapse` | 设置侧栏宽度断点带折叠（滞回） | **可执行** | — |
-| `font-preset` | 字体预设四卡字格样本成行 + 衬线字重 500 | **可执行** | — |
+| `font-preset` | 界面/代码字体下拉：内置字族全量可选 + 系统缺失隐藏 + 预览数字符号 + 选中真实加载 woff2 | **可执行** | — |
 | `welcome-composer` | 欢迎页 composer 草稿持久化 + 发送错误可见态 | **可执行** | — |
 | `chat-entity-chips` | 会话流实体芯片（`/` `$` `#` `@` 引用面板） | **可执行**（skill-chip 路径） | 隔离实例技能行来自内置插件（`plugins/*/skills/`，live 目录数据源，无需模型）；`@file` 芯片需非空工作区文件索引（隔离域默认空 scratch）——弱门控保留，不在驱动器覆盖面，判定与人工准备路径见功能页 |
 | `task-dag` | 智能体团队编排图（DAG 渲染） | 门控 | 需 agentTeams 板数据（真模型跑团队任务产出，花 token）；交互逻辑已有 jsdom e2e 覆盖 |

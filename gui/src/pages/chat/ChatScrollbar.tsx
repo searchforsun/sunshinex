@@ -18,7 +18,12 @@ function thumbHeight(trackH: number, clientH: number, scrollH: number): number {
   return Math.max(THUMB_MIN, Math.round((clientH / scrollH) * trackH));
 }
 
-export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElement | null> }): JSX.Element {
+export function ChatScrollbar(props: {
+  containerRef: MutableRefObject<HTMLElement | null>;
+  /** 轨道下沿延至宿主面板底(而非流区自身底):主会话流区止于静态输入卡上檐,
+   *  输入卡下方至面板底仍归滚动条轨道;终端下栏在座时止于下栏上檐 */
+  extendToPanelBottom?: boolean;
+}): JSX.Element {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
 
@@ -44,7 +49,15 @@ export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElemen
       const z = zoomScale();
       if (ar !== null) {
         const top = `${Math.max(Math.round((cr.top - ar.top) / z), 0) + 2}px`;
-        const bottom = `${Math.max(Math.round((ar.bottom - cr.bottom) / z), 0) + 2}px`;
+        let bottom: string;
+        if (props.extendToPanelBottom === true) {
+          const shell = box.closest('.sx-chat-seat')?.querySelector<HTMLElement>('.terminal-dock-shell');
+          const sr = shell?.getBoundingClientRect();
+          const edge = sr !== undefined && sr.height > 0 ? Math.min(sr.top, ar.bottom) : ar.bottom;
+          bottom = `${Math.max(Math.round((ar.bottom - edge) / z), 0) + 2}px`;
+        } else {
+          bottom = `${Math.max(Math.round((ar.bottom - cr.bottom) / z), 0) + 2}px`;
+        }
         if (track.style.top !== top) track.style.top = top;
         if (track.style.bottom !== bottom) track.style.bottom = bottom;
       }
@@ -195,7 +208,7 @@ export function ChatScrollbar(props: { containerRef: MutableRefObject<HTMLElemen
       thumb.removeEventListener('pointerup', onUp);
       thumb.removeEventListener('pointercancel', onUp);
     };
-  }, [props.containerRef]);
+  }, [props.containerRef, props.extendToPanelBottom]);
 
   return (
     <div className="sx-vbar" ref={trackRef} aria-hidden="true">

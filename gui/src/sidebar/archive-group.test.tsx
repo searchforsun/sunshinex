@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { setLanguage } from '../i18n';
 import { ArchiveSection, type ArchivedRow } from './archive-group';
 
@@ -61,6 +61,23 @@ describe('ArchiveSection 归档会话层(侧栏整替面)', () => {
     fireEvent.click(screen.getByRole('button', { name: '撤销归档 a1' }));
     expect(onUnarchive).toHaveBeenCalledWith('a1');
     expect(onOpenSession).toHaveBeenCalledTimes(1); // stopPropagation
+  });
+
+  it('撤销归档在途图标按钮原地 loading 并禁连点', async () => {
+    let resolve!: () => void;
+    const onUnarchive = vi.fn(() => new Promise<void>((r) => {
+      resolve = r;
+    }));
+    renderSection({ onUnarchive });
+    const btn = screen.getByRole('button', { name: '撤销归档 a1' }) as HTMLButtonElement;
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn.getAttribute('aria-busy')).toBe('true'));
+    expect(btn.disabled).toBe(true);
+    expect(btn.querySelector('.sx-busy-icon')).not.toBeNull();
+    fireEvent.click(btn);
+    expect(onUnarchive).toHaveBeenCalledTimes(1);
+    resolve();
+    await waitFor(() => expect(btn.getAttribute('aria-busy')).not.toBe('true'));
   });
 
   it('红删除行内「确认」morph 后才 onDelete;点外部(mousedown 于行外)取消确认', () => {

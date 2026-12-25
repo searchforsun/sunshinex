@@ -38,7 +38,7 @@ interface ChannelsSectionProps {
   /** 双击会话行打开重命名/编辑弹窗 */
   readonly onEditRow?: (row: SessionEditTarget) => void;
   /** 行内归档(ProjectsSection T6 同款:宿主落库+宿主重拉;确认 morph 由本组件 confirmId 承载) */
-  readonly onArchiveRow: (id: string, archived: boolean) => void;
+  readonly onArchiveRow: (id: string, archived: boolean) => void | Promise<unknown>;
   /** 归档通道层入口(「通道归档和 sunx 一样单独归档」:组头归档箱钮→宿主
    *  开 archiveScope='channel' 专域;可选——未配时钮不渲染,旧测试桩零牵连) */
   readonly onOpenArchive?: () => void;
@@ -272,7 +272,7 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                           }) : undefined}
                           confirmId={confirmId}
                           onArm={() => setConfirmId(sr.id)}
-                          onConfirm={() => { setConfirmId(''); onArchiveRow(sr.id, true); }}
+                          onConfirm={() => { setConfirmId(''); return onArchiveRow(sr.id, true); }}
                           dragEntity={{
                             kind: 'channel',
                             id: sr.id,

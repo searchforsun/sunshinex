@@ -53,8 +53,8 @@ export function MobileExposeDialog(props: {
   /** 快建入口钮回调（飞书=扫码 quick；Telegram=manual 预选）——指令序号/去重由宿主 autoOpen 态承载 */
   readonly onQuickCreate?: (kind: 'feishu-quick' | 'telegram-manual') => void;
   readonly onClose: () => void;
-  readonly onEnable: () => void;
-  readonly onDisable: () => void;
+  readonly onEnable: () => void | Promise<unknown>;
+  readonly onDisable: () => void | Promise<unknown>;
   /** 自定义域名隧道主机名（undefined=快速隧道模式）——入口行开关位消费 */
   readonly customHost?: string;
   /** 已保存的命名隧道 token 回显（「token 支持回显+眼睛显示，类似 api_key」）——
@@ -78,6 +78,8 @@ export function MobileExposeDialog(props: {
    *  custom-on/off=命名隧道启用开关切换（「开关二次确认,切完刷新连接」）——
    *  四操作都弹确认框，确认才执行 */
   const [confirmAsk, setConfirmAsk] = useState<null | 'regen' | 'stop' | 'custom-on' | 'custom-off'>(null);
+  /** 确认动作在途：确认钮原地 loading 并禁连点/禁关弹窗 */
+  const [confirmBusy, setConfirmBusy] = useState(false);
   /** 自定义域名配置面草稿：开弹窗时回显已存主机名；token 不回显（服务端不出），
    *  每次保存都需粘贴——token 属敏感凭据。保存结果行内展示（null=成功文案/err=服务端 400 原文） */
   const [hostDraft, setHostDraft] = useState('');
@@ -108,11 +110,25 @@ export function MobileExposeDialog(props: {
   };
   /** 开关二次确认的执行臂（confirmAsk 收口单点）：落状态位成功即在已开启态联动刷新连接（enable
    *  重生——命名/快速双模式切换靠 respawn 落地）；远程访问未开启（off）时只落开关位，不意外拉起隧道 */
-  const confirmCustomToggle = (on: boolean): void => {
-    if (onToggleCustomEnabled === undefined) return;
-    void onToggleCustomEnabled(on).then((err) => {
+  const confirmCustomToggle = (on: boolean): void | Promise<unknown> => {
+    if (onToggleCustomEnabled === undefined) return undefined;
+    return onToggleCustomEnabled(on).then((err) => {
       if (err === null && state.status !== 'off') onRefreshLink?.();
     });
+  };
+  /** 确认动作统一执行：返回 Promise 时弹窗留座、确认钮原地 loading，落定后再关 */
+  const runConfirm = (ask: 'regen' | 'stop' | 'custom-on' | 'custom-off'): void => {
+    if (confirmBusy) return;
+    const result = ask === 'regen' ? onEnable() : ask === 'stop' ? onDisable() : confirmCustomToggle(ask === 'custom-on');
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setConfirmBusy(true);
+      void Promise.resolve(result).catch(() => undefined).finally(() => {
+        setConfirmBusy(false);
+        setConfirmAsk(null);
+      });
+      return;
+    }
+    setConfirmAsk(null);
   };
   /** 扫码链接：仅 open 且 running 且 url/token 齐备时成形——关着不算 */
   const link =
@@ -398,7 +414,7 @@ export function MobileExposeDialog(props: {
                       ? t('Enable custom domain', '启用自定义域名')
                       : t('Disable custom domain', '停用自定义域名')
               }
-              onClose={() => setConfirmAsk(null)}
+              onClose={() => { if (!confirmBusy) setConfirmAsk(null); }}
               modifier="sx-turn-confirm"
             >
               <div className="sx-turn-confirm-body">
@@ -417,26 +433,23 @@ export function MobileExposeDialog(props: {
               </p>
               </div>
               <div className="sx-turn-confirm-actions">
-                <button type="button" onClick={() => setConfirmAsk(null)}>{t('Cancel', '取消')}</button>
+                <button type="button" disabled={confirmBusy} onClick={() => setConfirmAsk(null)}>{t('Cancel', '取消')}</button>
                 <button
                   type="button"
                   className={confirmAsk === 'stop' ? 'sx-danger-solid' : 'primary'}
-                  onClick={() => {
-                    const ask = confirmAsk;
-                    setConfirmAsk(null);
-                    if (ask === 'regen') onEnable();
-                    if (ask === 'stop') onDisable();
-                    if (ask === 'custom-on') confirmCustomToggle(true);
-                    if (ask === 'custom-off') confirmCustomToggle(false);
-                  }}
+                  disabled={confirmBusy}
+                  aria-busy={confirmBusy}
+                  onClick={() => runConfirm(confirmAsk)}
                 >
-                  {confirmAsk === 'regen'
-                    ? t('Refresh', '刷新')
-                    : confirmAsk === 'stop'
-                      ? t('Confirm stop', '确认停止')
-                      : confirmAsk === 'custom-on'
-                        ? t('Enable', '启用')
-                        : t('Disable', '停用')}
+                  <BusyContent busy={confirmBusy}>
+                    {confirmAsk === 'regen'
+                      ? t('Refresh', '刷新')
+                      : confirmAsk === 'stop'
+                        ? t('Confirm stop', '确认停止')
+                        : confirmAsk === 'custom-on'
+                          ? t('Enable', '启用')
+                          : t('Disable', '停用')}
+                  </BusyContent>
                 </button>
               </div>
             </ModalShell>

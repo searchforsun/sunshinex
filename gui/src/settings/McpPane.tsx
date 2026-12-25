@@ -122,6 +122,8 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
   const [probing, setProbing] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
+  /** 编辑抽屉读取 raw seed 在途（行内编辑钮原地 loading） */
+  const [openingId, setOpeningId] = useState('');
   const [form, setForm] = useState<DrawerForm>(EMPTY_FORM);
   const [formError, setFormError] = useState('');
   /** 挂载自动探测去重面(状态圆点数据源):每名一次,重拉清单不重探;作用域切换经 fetchKey 复位放行重探 */
@@ -221,6 +223,8 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       setDrawer({ mode: 'add', source: myScope });
       return;
     }
+    if (openingId !== '') return;
+    setOpeningId(s.name);
     let seed: Record<string, unknown> | null = null;
     let seedNote = '';
     try {
@@ -228,6 +232,8 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       if (seed === null) seedNote = t('Entry not found in file — starting from the list view fields', '文件内未找到该条目——以清单视图字段起步');
     } catch (err: unknown) {
       seedNote = errText(err);
+    } finally {
+      setOpeningId('');
     }
     const rest: Record<string, unknown> = { ...seed };
     for (const k of ['transport', 'command', 'url', 'args', 'env']) delete rest[k];
@@ -574,11 +580,12 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                     <button
                       type="button"
                       aria-label={`${t('Edit', '编辑')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}
-                      disabled={!writable || saving}
+                      disabled={!writable || saving || openingId === s.name}
+                      aria-busy={openingId === s.name}
                       data-tip={writable ? undefined : globalTip}
                       onClick={() => void openDrawer(s)}
                     >
-                      {t('Edit', '编辑')}
+                      <BusyContent busy={openingId === s.name}>{t('Edit', '编辑')}</BusyContent>
                     </button>
                     <ConfirmDeleteButton
                       ariaLabel={`${t('Delete', '删除')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}

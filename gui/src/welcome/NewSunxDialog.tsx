@@ -6,6 +6,7 @@ import type { DirPickerResp, SunxTemplateEntry } from '../connection';
 import type { SunxGroupRow } from '../connection-types';
 import { t } from '../i18n';
 import { BusyContent } from '../components/busy';
+import { ExpandableTextarea } from '../components/expandable-textarea';
 import { DEFAULT_GROUP_ID } from '../group-contract';
 import { isRemoteRoot } from '../root-scheme';
 import { errText, isDefaultWorkspacePath, openSettingsPane, pathBasename } from '../ui-util';
@@ -531,13 +532,14 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
               </button>
             )}
           </div>
-          <textarea
-            aria-label={t('Charter', '品性')}
+          <ExpandableTextarea
+            ariaLabel={t('Charter', '品性')}
+            modalTitle={t('Charter', '品性')}
             rows={6}
             value={charter}
             disabled={charterError}
             placeholder={t('Personality and rules for this Sunx.', '这个 Sunx 的品性与守则')}
-            onChange={(e) => setCharter(e.target.value)}
+            onChange={setCharter}
           />
         </div>
         {charterError && (

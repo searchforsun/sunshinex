@@ -10,6 +10,7 @@ import { isTouchMode } from '../touch-hover';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { startTitleMarquee } from './title-marquee';
 import { CardCopy, RemoteStatusBadge } from '../components/project-row-ui';
+import { BusyContent } from '../components/busy';
 import { Archive, Check, CircleHelp, Cloud, Clock, Folder, GitBranch, Layers, ListFilter, MessagesSquare, Pin, Server } from 'lucide-react';
 import {
   ENTITY_DRAG_MIME,
@@ -166,21 +167,44 @@ function ArchiveConfirmButton(props: {
   readonly active: boolean;
   readonly rowId: string;
   readonly onArm: () => void;
-  readonly onConfirm: () => void;
+  readonly onConfirm: () => void | Promise<unknown>;
 }): JSX.Element {
-  // 二次确认统一形态:同图标原地红底 18px 盒(白 14px 图形),hover tip=确认归档
-  return props.active ? (
+  const [pending, setPending] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  /** 二次确认统一形态:同图标原地红底 18px 盒(白 14px 图形),hover tip=确认归档;
+   *  确认后在途原地 loading 并禁连点,宿主重拉落定即还原 */
+  const confirm = (): void => {
+    if (pending) return;
+    const result = props.onConfirm();
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setPending(true);
+      void Promise.resolve(result).catch(() => undefined).finally(() => {
+        if (mounted.current) setPending(false);
+      });
+    }
+  };
+  return props.active || pending ? (
     <button
       type="button"
       className="sx-arm"
       aria-label={`${t('Confirm archive', '确认归档')} ${props.rowId}`}
       data-tip={t('Confirm archive', '确认归档')}
+      disabled={pending}
+      aria-busy={pending}
       onClick={(e) => {
         e.stopPropagation();
-        props.onConfirm();
+        confirm();
       }}
     >
-      <Archive size={14} strokeWidth={2} />
+      <BusyContent busy={pending}>
+        <Archive size={14} strokeWidth={2} />
+      </BusyContent>
     </button>
   ) : (
     <button
@@ -593,13 +617,12 @@ export function SessionRow(props: {
 export function visibleWorkspaces(rows: WorkspaceRow[]): WorkspaceRow[] {
   // G14.34:默认锚点工作区(sunshinex-default,非项目会话的落点)不再入 PROJECTS 列表——
   // 其会话仍经 RECENTS 可达(attach 只需 root/slug,与工作区行在场与否无关)
-  // 「创建项目不要自动在项目分组下创建,只有真正发送第一个会话时才创建」
-  // +「移除项目不影响项目选择下拉框(下拉照常可见)」:项目组=会话>0 且未移除(hidden)——
-  // 0 会话残渣/已移除行由本渲染层滤除(/workspaces 行照出,下拉不受影响)
+  // 「创建项目不要自动在项目分组下创建,只有真正发送第一个会话时才创建」:新建注册=hidden,
+  // 首会话落座摘除隐藏档才入组；「清理归档/删除会话不摘项目夹与左侧菜单项」：已登记项目
+  // 会话清空后仍保留在 PROJECTS（显式「删除工作区项目」才移除）。
   return rows.filter((r) => {
     if (r.hidden === true) return false;
-    if (r.sessionCount === 0) return false;
-    if (r.root === undefined) return true;
+    if (r.root === undefined) return r.sessionCount > 0; // 历史无档行不可 attach：有会话才占位，空壳不列
     if (isDefaultWorkspaceRow(r)) return false; // G14.34:默认锚点不入 PROJECTS(会话走 RECENTS);2026-12-18 单点 isDefaultWorkspaceRow(daemon isDefault 字段优先)
     return true;
   });

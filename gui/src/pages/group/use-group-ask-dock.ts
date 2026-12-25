@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import type { GuiAskReq, SunxGroupMemberRow } from '../../connection-types';
 import type { AskPick } from '../chat/PendingCards';
@@ -15,13 +15,10 @@ export interface GroupAskDock {
   /** 分页游标（D114 批1:集合缩小回写自愈） */
   askCur: number;
   setAskIdx: Dispatch<SetStateAction<number>>;
-  /** 弹窗实测高度（「ask 卡覆盖正文」让位,量不到=0） */
-  askH: number;
-  askDockRef: RefObject<HTMLDivElement | null>;
   askPicks: Record<string, AskPick>;
   setAskPick(pid: string, patch: Partial<AskPick>): void;
   answerAsk(pid: string, answer: Parameters<Connection['replyAsk']>[1]): Promise<void>;
-  submitAsk(item: { pid: string }): void;
+  submitAsk(item: { pid: string }): void | Promise<unknown>;
 }
 
 export function useGroupAskDock(opts: {
@@ -34,30 +31,12 @@ export function useGroupAskDock(opts: {
   const { conn, members, onError, onAskGone } = opts;
   /** ask 选项草稿（每 pid 独立,撤卡随删） */
   const [askPicks, setAskPicks] = useState<Record<string, AskPick>>({});
-  /** ask 弹窗高度（「ask 卡覆盖正文」）：实测高度回填滚动区底部内距,
-   *  正文不再被弹窗盖住（量不到=0,不改变原内距） */
-  const [askH, setAskH] = useState(0);
-  const askDockRef = useRef<HTMLDivElement | null>(null);
   /** 群页 ask 卡：来源成员 + 与成员会话同一 pid（回答走 /ask/:pid/reply，两边同步） */
   const askItems = useMemo<Array<{ pid: string; req: GuiAskReq; member: SunxGroupMemberRow }>>(
     () => members.flatMap((member) => (member.asks ?? []).map((a) => ({ pid: a.pid, req: a.req, member }))),
     [members],
   );
   const { setIdx: setAskIdx, cur: askCur } = useAskCursor(askItems.length); // D114 批1:游标+钳制单点(集合缩小回写自愈)
-  // ask 弹窗高度让位：挂载/内容变化即量高,滚区底部内距=基础+弹窗高
-  useEffect(() => {
-    const el = askDockRef.current;
-    if (el === null) {
-      setAskH(0);
-      return;
-    }
-    const apply = (): void => setAskH(Math.ceil(el.getBoundingClientRect().height) + 8);
-    apply();
-    const ro = new ResizeObserver(apply);
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, [askItems.length]);
-
   const setAskPick = useCallback((pid: string, patch: Partial<AskPick>): void => {
     setAskPicks((prev) => ({ ...prev, [pid]: { ...(prev[pid] ?? { labels: [], custom: '' }), ...patch } }));
   }, []);
@@ -81,12 +60,13 @@ export function useGroupAskDock(opts: {
       else onError(msg);
     }
   }, [conn, dropAsk, onError]);
-  const submitAsk = useCallback((item: { pid: string }): void => {
+  const submitAsk = useCallback((item: { pid: string }): void | Promise<unknown> => {
     const pick = askPicks[item.pid] ?? { labels: [], custom: '' };
     const custom = pick.custom.trim();
-    if (custom !== '') { void answerAsk(item.pid, { type: 'custom', text: custom }); return; }
-    if (pick.labels.length > 0) void answerAsk(item.pid, { type: 'selected', labels: pick.labels });
+    if (custom !== '') return answerAsk(item.pid, { type: 'custom', text: custom });
+    if (pick.labels.length > 0) return answerAsk(item.pid, { type: 'selected', labels: pick.labels });
+    return undefined;
   }, [answerAsk, askPicks]);
 
-  return { askItems, askCur, setAskIdx, askH, askDockRef, askPicks, setAskPick, answerAsk, submitAsk };
+  return { askItems, askCur, setAskIdx, askPicks, setAskPick, answerAsk, submitAsk };
 }

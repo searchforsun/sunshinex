@@ -137,8 +137,8 @@ export function useAppExpose(opts: {
   onExposeSuperseded(): void;
   onExposeGateRetry(): void;
   onExposeGateDismiss(): void;
-  onExposeEnable(): void;
-  onExposeDisable(): void;
+  onExposeEnable(): Promise<void>;
+  onExposeDisable(): Promise<void>;
   /** 自定义域名隧道主机名（undefined=快速隧道模式） */
   exposeCustomHost: string | undefined;
   /** 已保存的命名隧道 token 回显（眼睛切换显示） */
@@ -520,11 +520,11 @@ export function useAppExpose(opts: {
     void fetchExposeStatus();
   }, [fetchExposeStatus]);
   /** 弹窗动作三回调(REST 直调;凭证走 cookie 浏览器自动携带,本机免鉴权档同径) */
-  const onExposeEnable = useCallback((): void => {
-    if (exposeEnablingRef.current) return;
+  const onExposeEnable = useCallback((): Promise<void> => {
+    if (exposeEnablingRef.current) return Promise.resolve();
     exposeEnablingRef.current = true;
     setExposeState({ status: 'starting' }); // 乐观态:建立期帧(starting/…)随迁覆盖
-    void (async (): Promise<void> => {
+    return (async (): Promise<void> => {
       try {
         const res = await fetch(`${exposeBase()}/expose/enable`, { method: 'POST' });
         if (res.ok) {
@@ -540,8 +540,8 @@ export function useAppExpose(opts: {
       }
     })();
   }, [applyExposeSnapshot, fetchExposeStatus]);
-  const onExposeDisable = useCallback((): void => {
-    void (async (): Promise<void> => {
+  const onExposeDisable = useCallback((): Promise<void> =>
+    (async (): Promise<void> => {
       try {
         const res = await fetch(`${exposeBase()}/expose/disable`, { method: 'POST' });
         if (res.ok) {
@@ -551,8 +551,7 @@ export function useAppExpose(opts: {
       } catch {
         // 网络败:帧广播自愈
       }
-    })();
-  }, [applyExposeSnapshot]);
+    })(), [applyExposeSnapshot]);
   /** 自定义域名隧道配置保存：POST /expose/config {host, token}——host 空串=清除
    *  回快速隧道。返回 null=成功；字符串=服务端 400 文案（弹窗配置面行内展示）。配置不 kill 在跑
    *  进程——生效走下一次 enable（刷新链接/开启），应答快照即重广播面 */

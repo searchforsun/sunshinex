@@ -31,6 +31,8 @@ interface Window {
      *  输入框逐字打字,零配置;旧壳缺席(消费面 ?. 容忍,回退厂商批量转写) */
     voiceDictate?: () => void;
   };
+  /** 本地另存为系统保存对话框(File System Access API;桌面壳/Chromium 浏览器态可用) */
+  showSaveFilePicker?: (options?: { suggestedName?: string }) => Promise<FileSystemFileHandle>;
 }
 
 /** 桌面窗控/宿主桥单点（shell/src/preload.ts exposeInMainWorld('sunshinexWindow') 为权威形态；

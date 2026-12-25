@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplateEntry, WorkspaceRow } from '../connection';
-import { openExternalUrl } from '../ui-util';
+import { openExternalUrl, wsName } from '../ui-util';
 import { t } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT, SESSION_RENAMED_EVENT } from '../session-events';
 import type { SessionRenamedDetail } from '../session-events';
@@ -11,6 +11,7 @@ import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
 import { workspaceEditSnapshot } from '../project-picker/use-rename-workspace';
 import { useRenameWorkspace } from '../project-picker/use-rename-workspace';
+import { useDeleteWorkspace } from '../project-picker/use-delete-workspace';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { NewGroupDialog } from '../welcome/NewGroupDialog';
 import { DirectoryTab } from '../tabs/DirectoryTab';
@@ -104,8 +105,11 @@ export interface ProjectMenuConn {
   /** 移除工作区:仅摘出侧栏,数据保留;重新 create 即原地加回 */
   hideWorkspace(slug: string, deleteSessions?: boolean): Promise<void>;
   /** 项目引用面(「删除项目弹窗提示相关的 sunx 和通道名称,否则阻断」;
-   *  ProjectSelect 行菜单删除项数据源;缺席=删除项降级隐藏) */
+   *  ProjectSelect 行菜单与侧栏组头删除项数据源;缺席=删除项降级隐藏) */
   workspaceRefs?(slug: string): Promise<{ sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> }; channels: Array<{ name: string; platform: string }> }>;
+  /** 删除工作区项目（显式删除：整删 projectsRoot/<slug> 持久化数据夹并注销工作区；
+   *  缺席=侧栏组头删除项降级隐藏） */
+  deleteWorkspace?(slug: string): Promise<{ ok: true }>;
   /** 会话行 hover tooltip 分支信息(source=gitBranches.current) */
   gitBranches(root: string): Promise<{ current: string; branches: string[] }>;
   /** attach:daemon 可能收编同 journal 在座会话(运行中刷新恢复)——返回**实际** sessionId */
@@ -289,7 +293,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   // 收起该组即复位;旧单布尔是全侧栏一份,多组同开下会互相串档
   const [showAllBySlug, setShowAllBySlug] = useState<Record<string, boolean>>({});
   /** 查找面板簇(开合/查询词/聚合会话集/定时任务)收口 use-menu-search(D62 批J) */
-  const { searchOpen, setSearchOpen, allSessions, schedules, query, setQuery } = useMenuSearch(conn, rows);
+  const { searchOpen, setSearchOpen, allSessions, schedules, query, setQuery } = useMenuSearch(conn, rows, recentVersion);
   /** 搜索「操作」分类:本面动作(新建 Sunx)+ App 注入的菜单/页面动作 */
   const searchActions = useMemo<readonly SearchAction[]>(
     () => [
@@ -316,8 +320,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  Sunx」+行只显 sunx);通道组头入口='channel' 专域(「归档通道」+行只显 channel);项目组头
    *  入口='session'(原通用层,sunx/channel 行滤除) */
   const [archiveScope, setArchiveScope] = useState<'session' | 'sunx' | 'channel'>('session');
-  /** SUNX 组行集(域枚举拉取收口 use-menu-sunx,D62 批J);reloadSunx=新建成功链即时重拉 nonce */
-  const sunxRows = useMenuSunx(conn, rows, sunxReload);
+  /** SUNX 组行集(域枚举拉取收口 use-menu-sunx,D62 批J);recentVersion=run 起落即时重拉
+   *  (liveSessionId 运行圆点跟手,免 4s 轮询窗口残留),reloadSunx=新建成功链即时重拉 nonce */
+  const sunxRows = useMenuSunx(conn, rows, recentVersion + sunxReload);
   /** 「通道」组行集(channels Task 13,spec §9.1;域枚举拉取收口 use-menu-channels):空容器=组整块不渲染(组内自守卫);
    *  recentVersion+channelReload 作重拉 nonce(根修:通道会话 IM 侧外来创建,rows 引用不动它——run 起跑
    *  bump/归档动作链 bump 即时重拉,内置 30s tick 兜底) */
@@ -388,7 +393,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 移除工作区:conn.hideWorkspace 落库后刷新清单;若它正展开即收(多组同开只收自己)。
    *  数据保留——重新「添加工作区」即原地加回。「移除弹窗二选」:
    *  deleteSessions=true 连带清该项目全部会话档(可重加,会话数据已清) */
-  const removeWorkspace = useCallback((slug: string, deleteSessions?: boolean): void => {
+  const removeWorkspace = useCallback((slug: string, deleteSessions?: boolean): Promise<void> =>
     conn.hideWorkspace(slug, deleteSessions).then(
       () => {
         if (openSlugsRef.current.has(slug)) {
@@ -402,9 +407,10 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         }
         loadWorkspaces();
       },
-      reportActionError,
-    );
-  }, [conn, loadWorkspaces, setGroupOpen, reportActionError]);
+      (err: unknown) => {
+        reportActionError(err);
+      },
+    ), [conn, loadWorkspaces, setGroupOpen, reportActionError]);
 
   /** 拉指定组的会话列表(slug 守卫):应答到达时该组已收起/已移除则丢弃(慢应答竞态收口) */
   const loadSessions = useCallback(
@@ -546,28 +552,36 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
    *  开着需即时回显)与展开组会话行(loadSessions,归档行由服务端列表滤除,T2c)。失败经既有
    *  动作错误通道上浮 toast(终审 F4:不再静默,下次 30s/聚焦刷新自愈) */
   const archiveRow = useCallback(
-    (id: string, archived: boolean): void => {
-      conn.archiveSession(id, archived).then(() => {
-        loadWorkspaces();
-        loadArchived();
-        reloadOpenGroups();
-        reloadChannel(); // 通道组行即时归位/出列(域枚举 nonce 即时缝,项目式布局)
-        reloadSunx(); // sunx 组行对称即时缝(归档 Sunx 专域行集同源 /sunx/sessions)
-      }, reportActionError);
-    },
+    (id: string, archived: boolean): Promise<void> =>
+      conn.archiveSession(id, archived).then(
+        () => {
+          loadWorkspaces();
+          loadArchived();
+          reloadOpenGroups();
+          reloadChannel(); // 通道组行即时归位/出列(域枚举 nonce 即时缝,项目式布局)
+          reloadSunx(); // sunx 组行对称即时缝(归档 Sunx 专域行集同源 /sunx/sessions)
+        },
+        (err: unknown) => {
+          reportActionError(err);
+        },
+      ),
     [conn, loadWorkspaces, loadArchived, reloadOpenGroups, reloadChannel, reloadSunx, reportActionError],
   );
 
   const unarchiveArchivedRow = useCallback(
-    (id: string): void => {
-      conn.archiveSession(id, false).then(() => {
-        loadArchived();
-        loadWorkspaces(); // 撤销即回主列表:组计数/Recents 即时归位
-        reloadOpenGroups(); // 已开组会话行即时回行(与 archiveRow 对称)
-        reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
-        reloadSunx(); // 「归档 Sunx」行集对称即时出列
-      }, reportActionError);
-    },
+    (id: string): Promise<void> =>
+      conn.archiveSession(id, false).then(
+        () => {
+          loadArchived();
+          loadWorkspaces(); // 撤销即回主列表:组计数/Recents 即时归位
+          reloadOpenGroups(); // 已开组会话行即时回行(与 archiveRow 对称)
+          reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
+          reloadSunx(); // 「归档 Sunx」行集对称即时出列
+        },
+        (err: unknown) => {
+          reportActionError(err);
+        },
+      ),
     [conn, loadArchived, loadWorkspaces, reloadOpenGroups, reloadChannel, reloadSunx, reportActionError],
   );
 
@@ -662,6 +676,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         () => {
           loadArchived();
           loadWorkspaces();
+          reloadOpenGroups(); // 已开项目组回源：删空后会话行/项目组即出列（末会话删=项目夹已整删）
           persistPins(pins.filter((p) => p.id !== id)); // 真删防悬挂钉(钉档随会话档清除)
           reloadChannel(); // 「归档通道」行集即时出列(域枚举 nonce)
           reloadSunx(); // 「归档 Sunx」行集对称即时出列
@@ -670,7 +685,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           reportActionError(err);
         },
       ),
-    [conn, loadArchived, loadWorkspaces, persistPins, pins, reloadChannel, reloadSunx, reportActionError],
+    [conn, loadArchived, loadWorkspaces, reloadOpenGroups, persistPins, pins, reloadChannel, reloadSunx, reportActionError],
   );
   const archivedIds = useMemo(() => new Set((archivedRows ?? []).map((r) => r.id)), [archivedRows]);
   /** 归档层行集按 scope 取源(「通道归档和 sunx 一样单独归档域」):sunx←
@@ -724,6 +739,15 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       renameWs.beginRename(workspaceEditSnapshot(row)); // 快照全形:设备/文件夹禁用展示标签合成源
     },
     [renameWs.beginRename], // beginRename useCallback 恒稳(use-rename-workspace;memo 分区判等面)
+  );
+  /** 组头 ⋯「删除工作区项目」(与 ProjectSelect 行菜单同件 use-delete-workspace):成功
+   *  loadWorkspaces 重拉清单（项目夹/注册已删，行即刻消失）；conn 缺 refs/注销面=项不渲染 */
+  const deleteWs = useDeleteWorkspace(conn, loadWorkspaces);
+  const onDeleteWorkspace = useCallback(
+    (row: WorkspaceRow): void => {
+      deleteWs.beginDelete({ slug: row.slug, name: wsName(row) });
+    },
+    [deleteWs.beginDelete],
   );
   const attachSunxFromRow = useCallback((_root: string, journalId: string, updatedAt?: number): void => {
     attachSunxJournal(journalId, updatedAt); // P3 Task 3:条目点击=attachSunx 链(root 参数退役——journalId 直寻址重开)
@@ -998,6 +1022,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           onRemoveWorkspace={removeWorkspace}
           {...(onOpenSettingsItem !== undefined ? { onOpenHostSettings: () => onOpenSettingsItem('remote') } : {})}
           {...(conn.renameWorkspace !== undefined ? { onRenameWorkspace } : {})}
+          {...(conn.workspaceRefs !== undefined && conn.deleteWorkspace !== undefined ? { onDeleteWorkspace } : {})}
           onOpenDirectory={onOpenDirectory}
           branchByRoot={branchByRoot}
           onNeedBranch={ensureBranch}
@@ -1081,6 +1106,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         {/* 「重命名项目」弹窗(公共项目组件 Task C2):组头 ⋯→重命名与 ProjectSelect 行菜单同一
             单点弹窗(use-rename-workspace);conn 缺 renameWorkspace=菜单项不渲染,弹窗恒 null */}
         {renameWs.renameDialog}
+        {/* 「删除工作区项目」弹窗(use-delete-workspace 单点):组头 ⋯ 与 ProjectSelect 行菜单同一弹窗 */}
+        {deleteWs.deleteDialog}
         {/* 「新建 Sunx」创建弹窗(sunx P1 Task 6):组件全局 portal 到 body,挂载点随「创建项目」弹层惯例 */}
         {sunxOpen && (
           <NewSunxDialog

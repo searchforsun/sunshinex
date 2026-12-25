@@ -130,7 +130,7 @@ test('delete 门禁:未归档 409;归档态 200 且 journal/meta/gui 私有档�
     assert.equal(gone.status, 404, 'daemon 会话出注册表');
   });
 });
-test('delete 域语义(P3 修复轮归一裁定 2026-11-15):sunx 删=域目录整删且同 root standard 会话档零殃及;standard 多会话删一个=项目夹保留;登记缺席(悬挂工作区)末会话删=项目夹连带', async () => {
+test('delete 域语义(P3 修复轮归一裁定 2026-11-15;2026-12-25 改:删会话不摘项目夹,仅显式删除工作区项目清 projectsRoot 项目夹):sunx 删=域目录整删;standard 删末会话=项目夹保留;显式 /workspace/delete=整删项目夹且不动用户源目录', async () => {
   // A. sunx 删=域目录整删(~/.sunshinex/sunx/<jid>/ 无条件——独占域模型)+同 root standard 会话档
   //    零殃及(域容器物理独立于 projects/)。sunx 域容器随 HOME——本子场景自钉 HOME 隔离(真实家目录
   //    域不可触;withDaemon 不钉 HOME,故不走它)
@@ -212,9 +212,29 @@ test('delete 域语义(P3 修复轮归一裁定 2026-11-15):sunx 删=域目录�
     const slugDir = path.dirname(resolveDataDir(tmp));
     assert.equal(fs.existsSync(slugDir), true, 'standard 多会话删一=项目夹保留(登记工作区不随档摘)');
     assert.equal(fs.existsSync(path.join(resolveDataDir(tmp), 'sessions', `${s2Jid}.jsonl`)), true, '兄弟会话档未受殃及(journal id 寻址)');
+    // 末会话（已归档）删除 → 项目夹/登记/数据保留（2026-12-25 改：清空归档不自动清 projects 文件）
+    await fetch(`${base}/session/${s2.sessionId}/archive`, { method: 'POST', headers: AUTH, body: '{}' });
+    const last = await fetch(`${base}/session/${s2.sessionId}/delete`, { method: 'POST', headers: AUTH });
+    assert.equal(last.status, 200);
+    assert.equal(fs.existsSync(slugDir), true, 'standard 末会话删=项目夹保留（清空归档不自动清 projects 文件）');
+    assert.equal(fs.existsSync(path.join(resolveDataDir(tmp), 'workspace.json')), true, '工作区登记保留');
+    const wsAfter = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as Array<{ root?: string; slug: string; sessionCount: number }>;
+    const keptRow = wsAfter.find((r) => r.root === tmp);
+    assert.ok(keptRow !== undefined, '项目仍注册（/workspaces 行在）');
+    assert.equal(keptRow.sessionCount, 0, '会话清空后计数归零但项目保留');
+    // 显式删除工作区项目 → 整删 projectsRoot/<slug>（data + gui 私有态），用户源目录不动
+    const guiOrphan = path.join(slugDir, 'gui', 'sessions', 'orphan.json');
+    fs.mkdirSync(path.dirname(guiOrphan), { recursive: true });
+    fs.writeFileSync(guiOrphan, '{}');
+    const delWs = await fetch(`${base}/workspace/delete`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug: keptRow.slug }) });
+    assert.equal(delWs.status, 200);
+    assert.equal(fs.existsSync(slugDir), false, '显式删除工作区项目=整删项目夹（含 gui 私有态）');
+    assert.equal(fs.existsSync(guiOrphan), false, 'gui 私有态随项目夹清');
+    assert.equal(fs.existsSync(tmp), true, '用户项目源目录不被删除');
+    const wsEnd = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as Array<{ root?: string }>;
+    assert.equal(wsEnd.some((r) => r.root === tmp), false, '删除后 /workspaces 不再出该行');
   });
-  // C. 登记缺席(悬挂工作区:workspace.json 摘除)+删后无其他 .jsonl 会话 → 项目夹连带整删
-  //    (05adfb48 用户裁定「删除时同时删除项目持久化文件夹」的存活面——条件整删收窄至此)
+  // C. 登记缺席(悬挂工作区:workspace.json 摘除):删末会话同样保留项目夹（仅显式删除工作区项目清理）
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async ({ base, tmp }) => {
     const created = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: tmp }) });
     const { sessionId } = (await created.json()) as { sessionId: string };
@@ -227,7 +247,7 @@ test('delete 域语义(P3 修复轮归一裁定 2026-11-15):sunx 删=域目录�
     fs.rmSync(wsJson, { force: true }); // 摘登记=悬挂工作区(登记面不再认领该项目夹)
     const ok = await fetch(`${base}/session/${sessionId}/delete`, { method: 'POST', headers: AUTH });
     assert.equal(ok.status, 200);
-    assert.equal(fs.existsSync(slugDir), false, '悬挂工作区末会话删=项目夹连带整删');
+    assert.equal(fs.existsSync(slugDir), true, '悬挂工作区末会话删=项目夹保留（不自动清理）');
   });
 });
 

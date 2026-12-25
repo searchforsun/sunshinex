@@ -157,9 +157,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
 
   useEffect(() => saveSession(sessionId, { open: true, tabs, active }), [sessionId, tabs, active]);
   useEffect(() => lsWrite(LS_HEIGHT, height), [height]);
-  /** 高度上报:回宿主(Chat 侧滚条让位 bottomOffset + composer 抬升 dockLift 同一口径)。
-   *  旧方案另写根变量 --terminal-dock-h 供 CSS :has() 直子规则用——座位壳(.sx-chat-seat)
-   *  使该规则恒失配(composer 压回下栏),抬升改内联,根变量副作用随之退役 */
+  /** 高度上报:回宿主(Chat 持有下栏壳开合高度与过渡动画) */
   useEffect(() => {
     onHeightChange(height);
   }, [height, onHeightChange]);

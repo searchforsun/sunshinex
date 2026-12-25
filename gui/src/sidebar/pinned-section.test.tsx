@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { setLanguage } from '../i18n';
 import { PinnedSection } from './pinned-section';
 import type { PinEntry } from './pin-store';
@@ -61,6 +61,25 @@ describe('PinnedSection 置顶分组(GUI 专属)', () => {
     expect(screen.getByRole('button', { name: '确认归档 j2' })).toBeDefined();
     fireEvent.mouseDown(document.body); // 行外点击取消(用户裁定)
     expect(screen.queryByRole('button', { name: '确认归档 j2' })).toBeNull();
+    expect(screen.getByRole('button', { name: '归档 j2' })).toBeDefined();
+  });
+
+  it('确认归档后在途原地 loading 并禁连点', async () => {
+    let resolve!: () => void;
+    const onArchiveRow = vi.fn(() => new Promise<void>((r) => {
+      resolve = r;
+    }));
+    renderSection({ onArchiveRow });
+    fireEvent.click(screen.getByRole('button', { name: '归档 j2' }));
+    const confirm = screen.getByRole('button', { name: '确认归档 j2' }) as HTMLButtonElement;
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
+    expect(confirm.disabled).toBe(true);
+    expect(confirm.querySelector('.sx-busy-icon')).not.toBeNull();
+    fireEvent.click(confirm);
+    expect(onArchiveRow).toHaveBeenCalledTimes(1);
+    resolve();
+    await waitFor(() => expect(screen.queryByRole('button', { name: '确认归档 j2' })).toBeNull());
     expect(screen.getByRole('button', { name: '归档 j2' })).toBeDefined();
   });
 

@@ -46,6 +46,7 @@ export function JsonSourceEditor({ label, value, onChange, height = 320, placeho
           bracketPairColorization: { enabled: false },
           guides: { indentation: false, bracketPairs: false },
           renderLineHighlight: 'line',
+          editContext: false,
           overviewRulerLanes: 0,
           hideCursorInOverviewRuler: true,
           overviewRulerBorder: false,

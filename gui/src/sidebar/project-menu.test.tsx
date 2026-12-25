@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { AUTH_RESTORED_EVENT, ProjectMenu } from './ProjectMenu';
 import type { ProjectMenuConn } from './ProjectMenu';
@@ -22,7 +24,7 @@ function makeConn(): ProjectMenuConn & { roots: string[] } {
       { slug: 'p1', root: 'D:/w/p1', sessionCount: 1, mtime: Date.now() },
       { slug: 'p2', root: undefined, sessionCount: 1, mtime: Date.now() },
       { slug: 'p3-junk', root: 'C:/Temp/sunshinex/harness-x', sessionCount: 1, mtime: Date.now() },
-      // 2026-12-08 裁定③:0 会话行由 visibleWorkspaces 滤除(不入 PROJECTS;下拉不受影响)——滤除断言见首例尾部
+      // 2026-12-25:已登记项目 0 会话仍保留左侧菜单（visibleWorkspaces 不按 sessionCount 滤除）——见首例断言
       { slug: 'p4-empty', root: 'C:/Temp/sunshinex/empty-proj', sessionCount: 0, mtime: Date.now() },
     ] as never),
     sessionsOf: async (root: string) => {
@@ -93,7 +95,7 @@ describe('ProjectMenu(G14.9 launcher IA:RECENTS 主列表 + 项目启动器)', (
     expect(await screen.findByText('p1')).toBeTruthy();
     expect(screen.getByText('p2')).toBeTruthy();
     expect(screen.getByText('harness-x')).toBeTruthy(); // 行文案=root basename(G14.189 回退;count≥1 行照常入册)
-    expect(screen.queryByText('empty-proj')).toBeNull(); // 2026-12-08 裁定③:0 会话行滤除
+    expect(screen.getByText('empty-proj')).toBeTruthy(); // 已登记项目 0 会话仍保留左侧菜单（显式删除工作区项目才移除）
     expect((document.querySelector('.sx-group-head:disabled') as HTMLButtonElement).disabled).toBe(true); // root 缺场组禁用(路径 tooltip 已退役,disabled 即缺场标记)
     // 组行点击=展开:惰拉 sessionsOf,组内会话行在场(组行/RECENTS 行/recents 去重前同文——取首个)
     fireEvent.click(await screen.findByText('p1'));
@@ -276,21 +278,22 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     renderMenu(conn, { onComposeIn: vi.fn() });
     await screen.findByText('p1');
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
-    // 会话聚合回包落定(项目 3 + 会话 2:可见工作区 p1/p2/harness-x——0 会话 p4-empty 已滤除;前两者各一条同题会话)
+    // 会话聚合回包落定(项目 4 + 会话 3:可见工作区 p1/p2/harness-x/empty-proj——前两者等各一条同题会话)
     await waitFor(() => expect(screen.getAllByText('demo goal').length).toBeGreaterThanOrEqual(2));
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual(['All', 'Projects', 'Sessions', 'SUNX', 'Actions']);
     // 分类过滤:只留项目/只留会话(分组头同步只剩对应一节)
     fireEvent.click(screen.getByRole('tab', { name: /Projects/ }));
-    expect(document.querySelectorAll('.sx-search-row')).toHaveLength(3);
+    expect(document.querySelectorAll('.sx-search-row')).toHaveLength(4);
     expect(document.querySelector('.sx-search-modal-list')!.textContent).not.toContain('demo goal');
     fireEvent.click(screen.getByRole('tab', { name: /Sessions/ }));
-    expect(document.querySelectorAll('.sx-search-row')).toHaveLength(2);
+    expect(document.querySelectorAll('.sx-search-row')).toHaveLength(3);
     expect(document.querySelector('.sx-search-modal-list')!.textContent).not.toContain('harness-x');
-    // 键盘:全部=3 项目+2 会话;ArrowDown×3 落到第一条会话,Enter 附接打开(root 取会话行所属项目)
+    // 键盘:全部=4 项目+3 会话;ArrowDown×4 落到第一条会话,Enter 附接打开(root 取会话行所属项目)
     fireEvent.click(screen.getByRole('tab', { name: /All/ }));
     const input = document.querySelector('.sx-search-modal input') as HTMLInputElement;
     expect(document.activeElement).toBe(input); // 分类点击后焦点回搜索框
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
@@ -353,6 +356,73 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     const actionRow = Array.from(document.querySelectorAll('.sx-search-modal .sx-search-row')).find((b) => (b.textContent ?? '').includes('Toggle side bar'));
     fireEvent.click(actionRow!);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('搜索弹窗运行环落行内状态槽;后台会话完成(recentVersion bump)后搜索与侧栏同步消环', async () => {
+    const css = readFileSync(resolve(__dirname, '../app.css'), 'utf8');
+    const ruleAt = css.indexOf('.sx-search-row > .sx-session-dot {');
+    expect(ruleAt).toBeGreaterThan(-1);
+    const ruleBody = css.slice(css.indexOf('{', ruleAt) + 1, css.indexOf('}', ruleAt));
+    expect(ruleBody).toContain('position: static');
+    expect(ruleBody).toContain('width: 12px');
+
+    const conn = makeConn();
+    let running = true;
+    const row = () => ({ id: 'j1', title: '后台运行', updatedAt: FIXED_TS, ...(running ? { liveSessionId: 'live-1' } : {}) });
+    conn.sessionsOf = vi.fn(async () => [row()] as never);
+    conn.recentSessions = vi.fn(async () => [{ ...row(), root: 'D:/w/p1', slug: 'p1' }] as never);
+    const menu = (recentVersion: number) => (
+      <ProjectMenu
+        conn={conn}
+        connState="online"
+        activeSessionId=""
+        activeRoot=""
+        recentVersion={recentVersion}
+        onOpenSession={open}
+        onNewChat={() => {}}
+        onComposeIn={() => {}}
+        onOpenDirectory={() => {}}
+      />
+    );
+    const view = render(menu(0));
+    await waitFor(() => expect(document.querySelector('.sx-session-row .sx-session-dot.running')).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    // 运行环是搜索行直接子元素(不是绝对定位槽浮到弹窗左侧)
+    await waitFor(() => expect(document.querySelector('.sx-search-row > .sx-session-dot.running')).not.toBeNull());
+    running = false;
+    view.rerender(menu(1));
+    await waitFor(() => expect(document.querySelector('.sx-search-modal .sx-session-dot.running')).toBeNull());
+    fireEvent.click(document.querySelector('.modal-overlay')!);
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')).toBeNull());
+    await waitFor(() => expect(document.querySelector('.sx-session-row .sx-session-dot.running')).toBeNull());
+  });
+
+  it('SUNX 组运行环随 recentVersion bump 即时重拉(完成会话不残留转圈,不等 4s 轮询)', async () => {
+    const conn = makeConn();
+    let running = true;
+    conn.sunxSessions = vi.fn(async () => [
+      { id: 'sx1', title: 'SUNX 后台', updatedAt: FIXED_TS, kind: 'sunx', root: 'D:/w/p1', ...(running ? { liveSessionId: 'sx-live' } : {}) },
+    ] as never);
+    const menu = (recentVersion: number) => (
+      <ProjectMenu
+        conn={conn}
+        connState="online"
+        activeSessionId=""
+        activeRoot=""
+        recentVersion={recentVersion}
+        onOpenSession={open}
+        onNewChat={() => {}}
+        onComposeIn={() => {}}
+        onOpenDirectory={() => {}}
+      />
+    );
+    const view = render(menu(0));
+    await waitFor(() => expect(document.querySelector('.sx-session-row .sx-session-dot.running')).not.toBeNull());
+    const callsBefore = (conn.sunxSessions as ReturnType<typeof vi.fn>).mock.calls.length;
+    running = false;
+    view.rerender(menu(1));
+    await waitFor(() => expect((conn.sunxSessions as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(callsBefore));
+    await waitFor(() => expect(document.querySelector('.sx-session-row .sx-session-dot.running')).toBeNull());
   });
 });
 
@@ -489,6 +559,45 @@ describe('ProjectMenu T6 侧栏行归档钮(确认 morph)+ 组头归档入口', 
     await screen.findByText('demo goal');
     expect(screen.queryByRole('list', { name: 'archived sessions' })).toBeNull();
     expect(screen.getByRole('button', { name: 'archived sessions' })).toBeDefined();
+  });
+
+  it('归档层删除末会话后重拉已开项目组与工作区清单:项目仍保留左侧菜单(sessionCount 0),会话行出列', async () => {
+    const conn = makeConn();
+    let deleted = false;
+    conn.workspaces = vi.fn(async () => (deleted ? [{ slug: 'p1', root: 'D:/w/p1', sessionCount: 0, mtime: Date.now() }] : [{ slug: 'p1', root: 'D:/w/p1', sessionCount: 1, mtime: Date.now() }]) as never);
+    conn.sessionsOf = vi.fn(async () => (deleted ? [] : [{ id: 'j1', firstUser: 'demo goal', updatedAt: FIXED_TS }]) as never);
+    conn.recentSessions = vi.fn(async () => (deleted ? [] : [{ id: 'j1', firstUser: 'demo goal', updatedAt: FIXED_TS, root: 'D:/w/p1', slug: 'p1' }]) as never);
+    conn.archivedSessions = vi.fn(async () => (deleted ? [] : [{ id: 'a1', slug: 'p1', root: 'D:/w/p1', title: '已归档会话', updatedAt: FIXED_TS, archivedAt: FIXED_TS }]) as never);
+    conn.deleteSession = vi.fn(async () => { deleted = true; });
+    renderMenu(conn, { activeRoot: 'D:/w/p1' }); // activeRoot 自动展开项目组（openSlugs 含 p1）
+    expect(await screen.findByText('p1')).toBeDefined();
+    await waitFor(() => expect(conn.sessionsOf).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'archived sessions' }));
+    const list = await screen.findByRole('list', { name: 'archived sessions' });
+    fireEvent.click(within(list).getByRole('button', { name: 'Delete a1' }));
+    fireEvent.click(within(list).getByRole('button', { name: 'Confirm delete a1' }));
+    await waitFor(() => expect(conn.deleteSession).toHaveBeenCalledWith('a1'));
+    await waitFor(() => expect((conn.sessionsOf as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(1)); // reloadOpenGroups 同步重拉已开组
+    fireEvent.click(screen.getByRole('button', { name: 'exit archive' }));
+    await waitFor(() => expect(screen.getByText('p1')).toBeDefined()); // 项目夹/左侧菜单保留（仅显式删除工作区项目才移除）
+    await waitFor(() => expect(screen.queryByText('demo goal')).toBeNull()); // 会话行已随重拉出列
+  });
+
+  it('项目组头 ⋯ 增加「删除工作区项目」：弹窗引用检查通过后调 deleteWorkspace 并重拉清单', async () => {
+    const conn = makeConn();
+    conn.workspaceRefs = vi.fn(async () => ({ sessions: { count: 0, items: [] }, channels: [] }));
+    conn.deleteWorkspace = vi.fn(async () => ({ ok: true as const }));
+    renderMenu(conn);
+    expect(await screen.findByText('p1')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'workspace actions p1' }));
+    fireEvent.click(await screen.findByText('Delete workspace project'));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete workspace project' });
+    await waitFor(() => expect(within(dialog).getByText('No sessions in this project.')).toBeDefined());
+    const before = (conn.workspaces as ReturnType<typeof vi.fn>).mock.calls.length;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete workspace project' }));
+    await waitFor(() => expect(conn.deleteWorkspace).toHaveBeenCalledWith('p1'));
+    await waitFor(() => expect((conn.workspaces as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(before)); // onRemoved 重拉清单
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete workspace project' })).toBeNull());
   });
 
   it('归档层行点击:经 attachJournal 同链打开(onOpenSession 收 new-<root> + journalId 随行)', async () => {

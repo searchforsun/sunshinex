@@ -120,10 +120,10 @@ export function useSessionEvents(deps: {
   cards: PendingCard[];
   /** 播种在途门(基线快照落定前输入禁用) */
   seeding: boolean;
-  sendApproval: (pid: string, decision: string) => void;
-  sendAsk: (pid: string, answer: GuiAskAnswer) => void;
+  sendApproval: (pid: string, decision: string) => Promise<void>;
+  sendAsk: (pid: string, answer: GuiAskAnswer) => Promise<void>;
   /** 阶段三 plan-arm 裁决回执(approval/ask 同口径:成功移卡,失败 404 也移) */
-  sendPlanApproval: (pid: string, decision: GuiPlanDecision) => void;
+  sendPlanApproval: (pid: string, decision: GuiPlanDecision) => Promise<void>;
   /** 命令回显对账(「发送命令看不到,切换后才看到」):提交侧命令派发成功后调用,
    *  ~900ms 后轻量 reseed 补齐可能丢帧的命令行(帧已到=seedSig 判同零成本) */
   nudgeEcho: () => void;
@@ -456,8 +456,8 @@ export function useSessionEvents(deps: {
    *  以 daemon 挂起表为准,本地卡只是其投影。移卡即派 sx-pending-settled(App 监听
    *  bump recentVersion 重拉侧栏会话行——awaiting「?」标注解除跟手) */
   const settle = useCallback(
-    (p: Promise<unknown>, pid: string): void => {
-      void p.then(
+    (p: Promise<unknown>, pid: string): Promise<void> =>
+      p.then(
         () => {
           removeCard(pid);
           window.dispatchEvent(new Event('sx-pending-settled'));
@@ -466,27 +466,22 @@ export function useSessionEvents(deps: {
           removeCard(pid);
           window.dispatchEvent(new Event('sx-pending-settled'));
         },
-      );
-    },
+      ),
     [removeCard],
   );
   const sendApproval = useCallback(
-    (pid: string, decision: string): void => {
-      settle(conn.replyApproval(pid, decision), pid);
-    },
+    (pid: string, decision: string): Promise<void> => settle(conn.replyApproval(pid, decision), pid),
     [conn, settle],
   );
   const sendAsk = useCallback(
-    (pid: string, answer: GuiAskAnswer): void => {
-      settle(conn.replyAsk(pid, answer), pid);
-    },
+    (pid: string, answer: GuiAskAnswer): Promise<void> => settle(conn.replyAsk(pid, answer), pid),
     [conn, settle],
   );
   /** 阶段三 plan-arm 裁决回执:沿 approval/ask 回执通道同口径 */
   const sendPlanApproval = useCallback(
-    (pid: string, decision: GuiPlanDecision): void => {
+    (pid: string, decision: GuiPlanDecision): Promise<void> => {
       const reply = conn.replyPlanApproval(pid, decision);
-      settle(reply, pid);
+      const settled = settle(reply, pid);
       if (decision.approved) {
         // 批准=落所选档(可写域=维持当前档)——pill 即时跟档(批准后 pill 停留
         // 「计划模式」直到下次快照才翻)。回执落定后拉快照做 mode-only 轻同步(零投影重置——
@@ -501,6 +496,7 @@ export function useSessionEvents(deps: {
             // 全量同步自然跟上），无会话面可呈错误（回调无 toast/op-error 通道），非吞错失明面
           });
       }
+      return settled;
     },
     [conn, settle, sessionId, setSessMode],
   );

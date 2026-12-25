@@ -1,6 +1,7 @@
 import { t } from '../../i18n';
+import { BusyContent } from '../../components/busy';
 import { AgentLogo } from '../../components/agent-logo';
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { AskCard, pickAnswered } from './PendingCards';
 import { AskPager, useAskCursor } from './AskPager';
 import type { AskPick } from './PendingCards';
@@ -15,7 +16,7 @@ interface AskDockProps {
   readonly askCards: Array<{ pid: string; req: GuiAskReq }>;
   readonly askPicks: Record<string, AskPick>;
   readonly setAskPicks: Dispatch<SetStateAction<Record<string, AskPick>>>;
-  readonly sendAsk: (pid: string, reply: { type: 'dismissed' } | { type: 'custom'; text: string } | { type: 'selected'; labels: string[] }) => void;
+  readonly sendAsk: (pid: string, reply: { type: 'dismissed' } | { type: 'custom'; text: string } | { type: 'selected'; labels: string[] }) => void | Promise<unknown>;
   /** 子智能体转录跳转(ask 路由):归因卡超链接回调,App 注入 openAgentTab */
   readonly onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void;
 }
@@ -23,6 +24,7 @@ interface AskDockProps {
 export function AskDock(props: AskDockProps): JSX.Element {
   const { askCards, askPicks, setAskPicks, sendAsk, onOpenAgent } = props;
   const { idx, setIdx, cur } = useAskCursor(askCards.length); // 集合缩小钳回末项（AskPager 单点）
+  const [pending, setPending] = useState<'skip' | 'submit' | null>(null);
   const card = askCards[cur];
   const pick = card === undefined ? { labels: [], custom: '' } : (askPicks[card.pid] ?? { labels: [], custom: '' });
   const submittable = card !== undefined && pickAnswered(pick);
@@ -32,11 +34,17 @@ export function AskDock(props: AskDockProps): JSX.Element {
     return next;
   });
   /** 提交当前题(逐题):自由输入优先,其次所选标签;成功/失败由 settle 移卡 */
+  const track = (kind: 'skip' | 'submit', result: void | Promise<unknown>): void => {
+    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+      setPending(kind);
+      void Promise.resolve(result).catch(() => undefined).finally(() => setPending(null));
+    }
+  };
   const submit = (): void => {
-    if (card === undefined || !submittable) return;
+    if (card === undefined || !submittable || pending !== null) return;
     const custom = pick.custom.trim();
-    if (custom !== '') sendAsk(card.pid, { type: 'custom', text: custom });
-    else if (pick.labels.length > 0) sendAsk(card.pid, { type: 'selected', labels: pick.labels });
+    if (custom !== '') track('submit', sendAsk(card.pid, { type: 'custom', text: custom }));
+    else if (pick.labels.length > 0) track('submit', sendAsk(card.pid, { type: 'selected', labels: pick.labels }));
     clearPick(card.pid);
   };
   if (card === undefined) return <></>;
@@ -88,11 +96,20 @@ export function AskDock(props: AskDockProps): JSX.Element {
         />
       </div>
       <div className="ask-actions">
-        <button type="button" onClick={() => { sendAsk(card.pid, { type: 'dismissed' }); clearPick(card.pid); }}>
-          {t('Skip', '跳过')}
+        <button
+          type="button"
+          disabled={pending !== null}
+          aria-busy={pending === 'skip'}
+          onClick={() => {
+            if (pending !== null) return;
+            track('skip', sendAsk(card.pid, { type: 'dismissed' }));
+            clearPick(card.pid);
+          }}
+        >
+          <BusyContent busy={pending === 'skip'}>{t('Skip', '跳过')}</BusyContent>
         </button>
-        <button type="button" className="primary" disabled={!submittable} onClick={submit}>
-          {t('Submit', '提交')}
+        <button type="button" className="primary" disabled={!submittable || pending !== null} aria-busy={pending === 'submit'} onClick={submit}>
+          <BusyContent busy={pending === 'submit'}>{t('Submit', '提交')}</BusyContent>
         </button>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { ModalField } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { BusyContent } from '../components/busy';
+import { ExpandableTextarea } from '../components/expandable-textarea';
 import { ClampBlock } from '../clamp-block';
 import { swrGet } from '../swr-cache';
 import { externalLogoOf } from '../ext-agent-logos';
@@ -488,7 +489,15 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
           {/* 启用开关已移卡行（2026-12-19 用户裁定）——弹窗不再出该字段;保存播种 form.enabled
            *  （edit=卡现值,add=true）防整写重置 */}
           <ModalField label={t('Charter', '章程')}>
-            <textarea aria-label="team body" className="sx-team-body-editor" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder={t('Team charter: goals, workflow and handoff rules', '团队章程：目标、流程与交接规则')} spellCheck={false} />
+            <ExpandableTextarea
+              ariaLabel="team body"
+              modalTitle={t('Charter', '章程')}
+              className="sx-team-body-editor"
+              value={form.body}
+              onChange={(body) => setForm({ ...form, body })}
+              placeholder={t('Team charter: goals, workflow and handoff rules', '团队章程：目标、流程与交接规则')}
+              spellCheck={false}
+            />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>

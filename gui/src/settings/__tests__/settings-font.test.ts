@@ -73,13 +73,10 @@ describe('设置页字体跟随通用字体样式(字体预设 --font-ui)', () =
     expect(bodyOf('.sx-font-pv-code')).toContain('var(--font-mono)');
   });
 
-  it('缺省字栈=Codex 对标(系统界面字+内置 Geist Mono 代码);三套内置字族 @font-face 齐备', () => {
+  it('缺省字栈=Codex 对标(系统界面字+内置 Geist Mono 代码)', () => {
     expect(bodyOf(':root')).toContain('-apple-system');
     expect(bodyOf(':root')).toContain('Segoe UI');
     expect(bodyOf(':root')).toContain("'Geist Mono'");
     expect(bodyOf(':root')).not.toContain("'Inter'");
-    for (const family of ['Geist Mono', 'Inter', 'JetBrains Mono']) {
-      expect(css).toContain(`font-family: '${family}'`);
-    }
   });
 });

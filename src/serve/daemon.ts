@@ -1983,7 +1983,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       hasRunningSession: (dataDir) => {
         const target = path.resolve(dataDir);
         for (const s of this.sessions.values()) {
-          if (s.status() !== 'running') continue;
+          if (s.liveStatus() !== 'running') continue;
           try {
             if (path.resolve(s.dataDir) === target) return true;
           } catch {

@@ -5,6 +5,7 @@ import { platformMeta } from '../../channel-platforms';
 import { splitBindingKey } from './use-channel-bound';
 import type { ChannelBindingMsg, ChannelConfigMsg } from '../../connection-api';
 import type { WorkspaceRow } from '../../connection';
+import { BusyContent } from '../../components/busy';
 
 /**
  * Chat 聊天信息条(channels Task 13,spec §9.3):激活会话属通道域(journalId 命中
@@ -43,12 +44,15 @@ export function ChannelInfoBar(props: ChannelInfoBarProps): JSX.Element | null {
   const [cfg, setCfg] = useState<ChannelConfigMsg | undefined>(undefined);
   const [workspaces, setWorkspaces] = useState<WorkspaceRow[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** 解绑在途（确认钮原地 loading 并禁连点） */
+  const [unbinding, setUnbinding] = useState(false);
   /** 绑定档/通道配置/注册项目三源并行装载:journalId 换会话即重查(命中才落 binding——
    *  非通道会话 binding 恒 null=不渲染);配置读面失败降级(归属态按缺省「auto 沙箱」呈现) */
   useEffect(() => {
     setBinding(null);
     setCfg(undefined);
     setConfirmOpen(false);
+    setUnbinding(false);
     if (journalId === undefined || journalId === '') return;
     // 旧测试桩/旁路 conn 缺名守卫(ChatTopbar editorsList 同款):不订阅不渲染,零牵连
     if (typeof conn.channelBindings !== 'function') return;
@@ -101,11 +105,15 @@ export function ChannelInfoBar(props: ChannelInfoBarProps): JSX.Element | null {
   /** 解绑(确认 morph 后):deleteChannelBinding → 下一条 IM 消息起全新会话(等价 IM 侧 /new);
    *  成功/失败都收条(失败下次挂载自然回显,不阻塞用户当前会话) */
   const confirmUnbind = (): void => {
+    if (unbinding) return;
     if (typeof conn.deleteChannelBinding !== 'function') {
       setBinding(null); // 旧桩缺写面:解除即隐(与成功同拍,不打扰当前会话)
       return;
     }
-    void conn.deleteChannelBinding(binding.key).then(() => setBinding(null), () => setBinding(null));
+    setUnbinding(true);
+    void conn.deleteChannelBinding(binding.key)
+      .then(() => setBinding(null), () => setBinding(null))
+      .finally(() => setUnbinding(false));
   };
   const chatKindLabel =
     binding.chatKind === 'group' ? t('group', '群聊') : binding.chatKind === 'direct' ? t('direct', '单聊') : '';
@@ -154,10 +162,10 @@ export function ChannelInfoBar(props: ChannelInfoBarProps): JSX.Element | null {
       {confirmOpen ? (
         <span className="channel-unbind-confirm">
           <span className="channel-info-hint">{t('Next IM message starts a fresh session', '下一条 IM 消息起全新会话')}</span>
-          <button type="button" className="channel-unbind-btn" onClick={confirmUnbind}>
-            {t('Confirm unbind', '确认解绑')}
+          <button type="button" className="channel-unbind-btn" disabled={unbinding} aria-busy={unbinding} onClick={confirmUnbind}>
+            <BusyContent busy={unbinding}>{t('Confirm unbind', '确认解绑')}</BusyContent>
           </button>
-          <button type="button" className="channel-unbind-cancel" onClick={() => setConfirmOpen(false)}>
+          <button type="button" className="channel-unbind-cancel" disabled={unbinding} onClick={() => setConfirmOpen(false)}>
             {t('Cancel', '取消')}
           </button>
         </span>

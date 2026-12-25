@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Editor } from '@monaco-editor/react';
 import ReactMarkdown from 'react-markdown';
-import { Check, ChevronRight, CodeXml, Copy, Eye, ExternalLink, MoreHorizontal, WrapText } from 'lucide-react';
+import { Check, ChevronRight, CodeXml, Copy, Download, Eye, ExternalLink, MoreHorizontal, WrapText } from 'lucide-react';
 import type { Connection } from '../connection';
 import type { FileResp } from '../connection';
 import { zoomScale } from '../ui-zoom';
@@ -9,11 +9,12 @@ import { monacoLangOf, useSxTheme } from '../monaco-setup';
 import { monacoCodeFontOptions } from '../font-preset';
 import { t } from '../i18n';
 import { FileIcon } from '../file-icon';
-import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, remoteAbsOf, isWinAbs, JUMP_HIGHLIGHT_MS } from '../ui-util';
+import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, pathBasename, remoteAbsOf, isWinAbs, JUMP_HIGHLIGHT_MS } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { MdImageContext } from './chat/md-render';
 import { normalizeMarkdownLinkPaths } from '../md-link-paths';
 import { useCopyFeedback } from '../use-copy-feedback';
+import { useAutoToast } from '../use-auto-toast';
 import { TipButton } from './chat/RunFooter';
 import { SessionRowMenu } from '../components/session-row-menu';
 import { buildMdComponents, keepUrl, MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS } from './Chat';
@@ -58,6 +59,30 @@ interface LoadState {
   file: FileResp | null;
   error: string | null;
   loading: boolean;
+}
+
+/** FileResp 载荷转 Blob（图片 base64 解码；文本 UTF-8）——本地另存为与远程浏览器下载共用 */
+function fileBlobOf(f: FileResp): Blob {
+  if (f.type === 'image' && typeof f.data === 'string') {
+    const bin = atob(f.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: f.mime ?? 'application/octet-stream' });
+  }
+  return new Blob([f.content], { type: 'text/plain;charset=utf-8' });
+}
+
+/** 远程/浏览器态直接浏览器下载：Blob URL + a[download] */
+function browserDownloadFile(f: FileResp): void {
+  const url = URL.createObjectURL(fileBlobOf(f));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = pathBasename(f.path) || 'download';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const EMPTY_LOAD: LoadState = { file: null, error: null, loading: false };
@@ -407,6 +432,37 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     if (load.file === null) return;
     writeCopy(load.file.content);
   };
+  const { toast: saveToast, showToast: showSaveToast } = useAutoToast<string>();
+  /** 另存为：本地走系统保存对话框（File System Access 原生 picker）；远程或浏览器态直接浏览器下载 */
+  const saveAs = (): void => {
+    const f = load.file;
+    if (f === null) return;
+    const name = pathBasename(f.path) || 'download';
+    const fallback = (): void => {
+      browserDownloadFile(f);
+      showSaveToast(t('Download started', '已开始下载'));
+    };
+    if (rootRemote || typeof window.showSaveFilePicker !== 'function') {
+      fallback();
+      return;
+    }
+    void (async () => {
+      try {
+        const handle = await window.showSaveFilePicker!({ suggestedName: name });
+        const writable = await handle.createWritable();
+        await writable.write(fileBlobOf(f));
+        await writable.close();
+        showSaveToast(
+          f.truncated === true
+            ? t('Saved preview (truncated at 512 KB)', '已保存预览内容（截断至 512KB）')
+            : t('Saved', '已保存'),
+        );
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+        fallback();
+      }
+    })();
+  };
 
   return (
     <div className="files" aria-label="files">
@@ -523,6 +579,12 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   icon: pathCopied === 'rel' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />,
                   keepOpen: true,
                   onSelect: () => copyPath(relOf(), 'rel'),
+                },
+                {
+                  id: 'save-as',
+                  label: t('Save as…', '另存为…'),
+                  icon: <Download size={14} strokeWidth={1.75} />,
+                  onSelect: saveAs,
                 },
               ]}
             />
@@ -704,7 +766,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                     ...monacoCodeFontOptions(), // 字体预设:字号/字族/行高随 --f-code(热更见上)
                     wordWrap: wrap ? 'on' : 'off', // G14.2xx 自动换行:开启即纵向排布,横向滚动条消失
                     automaticLayout: false, //  改 RO 回调内同步手动 layout(onMount 内,零相位差见彼注);内建 automaticLayout 时序等同故无需开启
-                    renderLineHighlight: 'line',
+                    renderLineHighlight: 'none',
+                    editContext: false,
                     overviewRulerLanes: 0,
                     scrollbar: { verticalScrollbarSize: 8, horizontalScrollbarSize: 8, useShadows: false },
                   }}
@@ -735,6 +798,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
           })()}
         </div>
       )}
+      {saveToast !== null && <div className="sx-toast" role="status">{saveToast}</div>}
     </div>
   );
 }

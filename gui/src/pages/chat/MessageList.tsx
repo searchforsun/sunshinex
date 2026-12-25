@@ -121,7 +121,7 @@ export interface MessageListProps {
   readonly onOpenWeb?: (url: string) => void;
   readonly onRunInTerminal?: (command: string) => void;
   readonly onEntryOpenDiff: (p: string) => void;
-  readonly onEntryRestore: (p: string) => void;
+  readonly onEntryRestore: (p: string) => void | Promise<unknown>;
   /** 轮次 checkpoint 通道:改动条文件名开本轮 diff 页签 / 前像回写撤销 */
   readonly onOpenTurn?: (run: number, path: string) => void;
   readonly onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>;

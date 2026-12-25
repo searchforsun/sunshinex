@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { collapsedHiddenKeys } from './use-chat-fold';
+import { collapsedHiddenKeys, isMidRunInsert } from './use-chat-fold';
 import type { ChatEntry } from '../../chat-reducer';
 
 const e = (key: string, kind: ChatEntry['kind']): ChatEntry => ({ key, kind, md: '', ts: 0, seq: 0 } as unknown as ChatEntry);
@@ -54,6 +54,69 @@ describe('collapsedHiddenKeys 折叠区间边界', () => {
     expect(hidden.has('n1')).toBe(false);
     expect(hidden.has('t1')).toBe(true);
   });
+  it('连续轮内插入用户气泡:均判插入可见、不复位 hide,其后工具/思考与中间正文随折', () => {
+    const entries = [
+      e('r1', 'run'),
+      e('t1', 'tool'),
+      e('a1', 'assistant'),
+      e('uA', 'user'),
+      e('uB', 'user'),
+      e('th', 'thinking'),
+      e('t2', 'tool'),
+      e('a2', 'assistant'),
+    ];
+    expect(isMidRunInsert(entries, 3)).toBe(true);
+    expect(isMidRunInsert(entries, 4)).toBe(true);
+    const hidden = collapsedHiddenKeys(entries, new Set(['r1']));
+    expect(hidden.has('t1')).toBe(true);
+    expect(hidden.has('a1')).toBe(true); // 中间正文随折
+    expect(hidden.has('uA')).toBe(false);
+    expect(hidden.has('uB')).toBe(false);
+    expect(hidden.has('th')).toBe(true);
+    expect(hidden.has('t2')).toBe(true);
+    expect(hidden.has('a2')).toBe(false); // 末条终答保留
+  });
+  it('紧邻双用户条连发新开场仍非插入:新轮内容不误折进上轮', () => {
+    const entries = [
+      e('r1', 'run'),
+      e('t1', 'tool'),
+      e('a1', 'assistant'),
+      e('u2', 'user'),
+      e('u3', 'user'),
+      e('t2', 'tool'),
+      e('r2', 'run'),
+    ];
+    expect(isMidRunInsert(entries, 3)).toBe(false);
+    expect(isMidRunInsert(entries, 4)).toBe(false);
+    const hidden = collapsedHiddenKeys(entries, new Set(['r1']));
+    expect(hidden.has('t1')).toBe(true);
+    expect(hidden.has('u2')).toBe(false);
+    expect(hidden.has('u3')).toBe(false);
+    expect(hidden.has('t2')).toBe(false);
+  });
+  it('插入气泡间夹子智能体消息:连续用户条与成员气泡均保留,后续工具仍折', () => {
+    const peer = { ...e('msg', 'notice'), md: '[w1 → lead] 收到' } as ChatEntry;
+    const entries = [
+      e('r1', 'run'),
+      e('a1', 'assistant'),
+      e('uA', 'user'),
+      peer,
+      e('uB', 'user'),
+      e('th', 'thinking'),
+      e('t2', 'tool'),
+      e('a2', 'assistant'),
+    ];
+    expect(isMidRunInsert(entries, 2)).toBe(true);
+    expect(isMidRunInsert(entries, 4)).toBe(true);
+    const hidden = collapsedHiddenKeys(entries, new Set(['r1']));
+    expect(hidden.has('a1')).toBe(true);
+    expect(hidden.has('uA')).toBe(false);
+    expect(hidden.has('msg')).toBe(false);
+    expect(hidden.has('uB')).toBe(false);
+    expect(hidden.has('th')).toBe(true);
+    expect(hidden.has('t2')).toBe(true);
+    expect(hidden.has('a2')).toBe(false);
+  });
   it('正文后轮内插入:前瞻见后续工具→不上折叠行且后续工具仍折', () => {
     const entries = [
       e('r1', 'run'),
@@ -97,6 +160,16 @@ describe('collapsedHiddenKeys 运行中折叠(2026-11-26 用户裁定)', () => {
     expect([...collapsedHiddenKeys(entries, new Set(['r1']))].sort()).toEqual(['a1', 't1']);
   });
 
+  it('在途轮尾部连续插入:均判插入可见,不复位折叠态', () => {
+    const entries = [live('r1'), e('t1', 'tool'), e('t2', 'tool'), e('uA', 'user'), e('uB', 'user')];
+    expect(isMidRunInsert(entries, 3)).toBe(true);
+    expect(isMidRunInsert(entries, 4)).toBe(true);
+    const hidden = collapsedHiddenKeys(entries, new Set(['r1']));
+    expect(hidden.has('t1')).toBe(true);
+    expect(hidden.has('t2')).toBe(false); // 运行中折叠留末条工具行
+    expect(hidden.has('uA')).toBe(false);
+    expect(hidden.has('uB')).toBe(false);
+  });
   it('轮内插入不截断在途轮的末条判定;斜杠命令行不算末条工具', () => {
     const cmd = { ...e('cmd', 'tool'), name: '/compact' } as ChatEntry;
     const entries = [live('r1'), e('t1', 'tool'), e('u-ins', 'user'), e('t2', 'tool'), cmd];

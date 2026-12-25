@@ -16,11 +16,15 @@ describe('Monaco 当前行/选区亮色高亮', () => {
     expect(Object.keys(light)).not.toContain('editor.lineHighlightBorder');
   });
 
-  it('EditContext 焦点蓝框摘除；JSON/文件编辑器启用当前行亮色高亮；两套 Monaco 主题共用亮色色板', () => {
+  it('EditContext 焦点蓝框/原生光标摘除；JSON 当前行亮色高亮，只读文件预览无当前行高亮与光标；两套 Monaco 主题共用亮色色板', () => {
     const read = (rel: string): string => fs.readFileSync(path.join(__dirname, rel), 'utf8');
-    expect(read('app.css')).toMatch(/\.monaco-editor \.native-edit-context\s*\{\s*outline:\s*none !important;\s*\}/);
+    expect(read('app.css')).toMatch(/\.monaco-editor \.native-edit-context\s*\{[^}]*outline:\s*none !important;[^}]*caret-color:\s*transparent !important;/);
+    expect(read('app.css')).toMatch(/\.files-editor \.monaco-editor \.cursors-layer\s*\{\s*display:\s*none;\s*\}/);
     expect(read('monaco-setup.ts')).toContain("...monacoHighlightColors(t.accent, dark)");
     expect(read('json-editor.tsx')).toContain("renderLineHighlight: 'line'");
-    expect(read('pages/Files.tsx')).toContain("renderLineHighlight: 'line'");
+    expect(read('json-editor.tsx')).toContain('editContext: false');
+    expect(read('pages/Files.tsx')).toContain("renderLineHighlight: 'none'");
+    expect(read('pages/Files.tsx')).toContain('editContext: false');
+    expect(read('diff-panel.tsx')).toContain('editContext: false');
   });
 });

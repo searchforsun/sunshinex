@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Archive, CircleHelp, PinOff } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
 import { relTime } from '../ui-util';
+import { BusyContent } from '../components/busy';
 import { rowRunning, SESSION_DOUBLE_CLICK_DELAY_MS, useConfirmOutsideCancel } from './project-menu-util';
 import type { SessionEditTarget } from './project-menu-util';
 import type { PinEntry } from './pin-store';
@@ -33,7 +34,7 @@ interface PinnedSectionProps {
   readonly onEditRow?: (row: SessionEditTarget) => void;
   readonly onUnpin: (id: string) => void;
   /** 行尾归档(落库+宿主重拉;hover 槽确认 morph,点外部取消) */
-  readonly onArchiveRow: (id: string, archived: boolean) => void;
+  readonly onArchiveRow: (id: string, archived: boolean) => void | Promise<unknown>;
   /** 已归档钉 id 集(已归档会话不显于置顶分组——整行滤除;
    *  解冻唯一出口=归档层/顶栏菜单) */
   readonly archivedIds?: ReadonlySet<string>;
@@ -46,6 +47,14 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
   const { pins, busy, activeSessionId, runningIds, journalOfSession, isUnseen, onOpenSession, onEditRow, onUnpin, onArchiveRow, archivedIds, liveJournals } = props;
   /** 行内归档确认 morph:存确认中的行 id('' = 无) */
   const [confirmId, setConfirmId] = useState('');
+  const [archivingId, setArchivingId] = useState('');
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const clickTimerRef = useRef<number | undefined>(undefined);
   const clearClickTimer = (): void => {
     if (clickTimerRef.current !== undefined) {
@@ -147,20 +156,34 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
               <span className="sx-pin-title">{p.title}</span>
               {/* kind 徽标退役(「Sunx 标签去掉」):钉行与普通会话行同款零徽标;
                   PinEntry.kind 快照保留(数据面不动) */}
-              {confirmId === p.id ? (
-                // 二次确认统一形态:归档图标原地红底 18px 盒(白 14px 图形)
+              {confirmId === p.id || archivingId === p.id ? (
+                // 二次确认统一形态:归档图标原地红底 18px 盒(白 14px 图形);在途 loading 禁连点
                 <button
                   type="button"
                   className="sx-arm"
                   aria-label={`${t('Confirm archive', '确认归档')} ${p.id}`}
                   data-tip={t('Confirm archive', '确认归档')}
+                  disabled={archivingId === p.id}
+                  aria-busy={archivingId === p.id}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (archivingId === p.id) return;
+                    const result = onArchiveRow(p.id, true);
+                    if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
+                      setArchivingId(p.id);
+                      void Promise.resolve(result).catch(() => undefined).finally(() => {
+                        if (!mounted.current) return;
+                        setArchivingId('');
+                        setConfirmId('');
+                      });
+                      return;
+                    }
                     setConfirmId('');
-                    onArchiveRow(p.id, true);
                   }}
                 >
-                  <Archive size={14} strokeWidth={2} />
+                  <BusyContent busy={archivingId === p.id}>
+                    <Archive size={14} strokeWidth={2} />
+                  </BusyContent>
                 </button>
               ) : (
                 <>

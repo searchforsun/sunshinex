@@ -459,7 +459,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         : m)),
     });
   }, []);
-  const { askItems, askCur, setAskIdx, askH, askDockRef, askPicks, setAskPick, answerAsk, submitAsk } = useGroupAskDock({ conn, members, onError, onAskGone });
+  const { askItems, askCur, setAskIdx, askPicks, setAskPick, answerAsk, submitAsk } = useGroupAskDock({ conn, members, onError, onAskGone });
 
 
   /** 刻度点击桥:ChatRail 找不到 DOM 锚(未挂载)时经 onReveal 展开——按消息序号走跳转桥 */
@@ -504,7 +504,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           className="chat sx-group-chat"
           ref={scrollRef}
           onScroll={() => { onScroll(); scheduleViewport(); }}
-          style={askH > 0 ? { paddingBottom: `calc(var(--thread-gutter) + 176px + ${askH}px)` } : undefined}
         >
           {/* 刻度导航条（「对齐普通会话的样式和逻辑」）：主对话 ChatRail 同件——
               群主消息与成员回复各一枚刻度,hover 预览首行内容;跳转直落 DOM 锚不走 revealSeq=无高亮 */}
@@ -575,7 +574,6 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
               setAskPick={setAskPick}
               answerAsk={answerAsk}
               submitAsk={submitAsk}
-              askDockRef={askDockRef}
               onOpenMember={onOpenMember}
             />
           )}
