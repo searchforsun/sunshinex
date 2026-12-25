@@ -26,12 +26,12 @@ import { loadSpecFile } from './spec-file';
 
 const BASE_SCHEMA = { bool: ['json'] } as const;
 const WRITE_SCHEMA = {
-  value: ['preset', 'name', 'description', 'command', 'dialect', 'approval', 'login-hint', 'spec-file'],
+  value: ['preset', 'name', 'description', 'command', 'dialect', 'approval', 'model', 'mode', 'login-hint', 'spec-file'],
   multi: ['arg', 'env', 'probe-arg'],
   bool: ['json', 'consume-spec'],
 } as const;
-const SPEC_KEYS = ['id', 'preset', 'name', 'description', 'command', 'args', 'env', 'dialect', 'approval', 'loginHint', 'probeArgs'] as const;
-const WRITE_RESOURCE_FLAGS = ['preset', 'name', 'description', 'command', 'arg', 'env', 'dialect', 'approval', 'login-hint', 'probe-arg'] as const;
+const SPEC_KEYS = ['id', 'preset', 'name', 'description', 'command', 'args', 'env', 'dialect', 'approval', 'loginHint', 'probeArgs', 'model', 'mode', 'config'] as const;
+const WRITE_RESOURCE_FLAGS = ['preset', 'name', 'description', 'command', 'arg', 'env', 'dialect', 'approval', 'model', 'mode', 'login-hint', 'probe-arg'] as const;
 
 const DIALECTS: readonly ExternalDialect[] = ['text', 'claude-stream-json', 'codex-jsonl', 'acp'];
 const APPROVALS = ['ask', 'deny', 'allow'] as const;
@@ -44,11 +44,11 @@ export const EXTERNAL_AGENTS_FLAG_KEYS: readonly string[] = [...WRITE_SCHEMA.val
 function usage(): string {
   return t(
     'usage: sunshinex external-agents list [--json]'
-    + ' | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<h>] [--probe-arg=<a>]...) [--json]'
+    + ' | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<m>] [--mode=<mode>] [--login-hint=<h>] [--probe-arg=<a>]...) [--json]'
     + ' | add|update [<id>] --spec-file=<abs> [--consume-spec] [--json]'
     + ' | remove|enable|disable|test <id> [--json]',
     '用法：sunshinex external-agents list [--json]'
-    + ' | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json]'
+    + ' | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<模型>] [--mode=<模式>] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json]'
     + ' | add|update [<id>] --spec-file=<绝对路径> [--consume-spec] [--json]'
     + ' | remove|enable|disable|test <id> [--json]',
   );
@@ -61,7 +61,7 @@ function usageError(json: boolean): number {
 
 /** spec 字段类型守卫（未知键已由 loadSpecFile 拒） */
 function validateSpecFields(spec: Record<string, unknown>): string | undefined {
-  for (const key of ['id', 'preset', 'name', 'description', 'command', 'dialect', 'approval', 'loginHint'] as const) {
+  for (const key of ['id', 'preset', 'name', 'description', 'command', 'dialect', 'approval', 'loginHint', 'model', 'mode'] as const) {
     if (spec[key] !== undefined && typeof spec[key] !== 'string') return `spec field "${key}" must be a string`;
   }
   if (spec['dialect'] !== undefined && !isDialect(spec['dialect'] as string)) {
@@ -81,6 +81,13 @@ function validateSpecFields(spec: Record<string, unknown>): string | undefined {
     if (typeof rawEnv !== 'object' || rawEnv === null || Array.isArray(rawEnv)
       || !Object.values(rawEnv as Record<string, unknown>).every((v) => typeof v === 'string')) {
       return 'spec field "env" must be an object of strings';
+    }
+  }
+  if (spec['config'] !== undefined) {
+    const rawConfig = spec['config'];
+    if (typeof rawConfig !== 'object' || rawConfig === null || Array.isArray(rawConfig)
+      || !Object.values(rawConfig as Record<string, unknown>).every((v) => typeof v === 'string' || typeof v === 'boolean')) {
+      return 'spec field "config" must be an object of string|boolean values';
     }
   }
   return undefined;
@@ -121,6 +128,8 @@ function patchFromFlags(flags: ParsedSubArgs['flags']): { ok: true; patch: Exter
     patch.approval = flags.approval;
   }
   if (typeof flags['login-hint'] === 'string') patch.loginHint = flags['login-hint'];
+  if (typeof flags.model === 'string') patch.model = flags.model;
+  if (typeof flags.mode === 'string') patch.mode = flags.mode;
   return { ok: true, patch };
 }
 
@@ -139,6 +148,11 @@ function patchFromSpec(spec: Record<string, unknown>): ExternalAgentPatch {
   if (typeof spec['dialect'] === 'string' && isDialect(spec['dialect'])) patch.dialect = spec['dialect'];
   if (typeof spec['approval'] === 'string' && isApproval(spec['approval'])) patch.approval = spec['approval'];
   if (typeof spec['loginHint'] === 'string') patch.loginHint = spec['loginHint'];
+  if (typeof spec['model'] === 'string') patch.model = spec['model'];
+  if (typeof spec['mode'] === 'string') patch.mode = spec['mode'];
+  if (typeof spec['config'] === 'object' && spec['config'] !== null && !Array.isArray(spec['config'])) {
+    patch.config = spec['config'] as Record<string, string | boolean>;
+  }
   return patch;
 }
 

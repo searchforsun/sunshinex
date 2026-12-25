@@ -6,6 +6,7 @@
  */
 import { homeDir } from './env';
 import { loadGlobalSettings, parseSettingsFile } from './settings';
+import type { ExternalSessionOptions } from '../types';
 
 export type ExternalTransport = 'cli' | 'acp';
 
@@ -28,6 +29,10 @@ export interface ExternalAgentSpec {
   env?: Record<string, string>;
   loginHint?: string;
   probeArgs?: string[];
+  /** 会话默认档位（仅 acp 传输消费：session/new 后立即 configure；cli 条目无效果） */
+  model?: string;
+  mode?: string;
+  config?: Record<string, string | boolean>;
   enabled: boolean;
 }
 
@@ -48,7 +53,7 @@ const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 /** 条目合法键全表：表外散键点名告警（flattenSettings 未知键同律——拼错字段如 enabledNote 静默失效最难排查） */
 const KNOWN_ENTRY_KEYS: ReadonlySet<string> = new Set([
   'id', 'preset', 'name', 'description', 'transport', 'command', 'args', 'resumeArgs',
-  'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'enabled',
+  'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'model', 'mode', 'config', 'enabled',
 ]);
 
 /** 七家预置（表值即产品缺省：cli 家族按各上游默认安装的命令行形态钉定，acp 家族按各自 ACP 适配命令钉定；
@@ -228,6 +233,30 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       if (Array.isArray(e['probeArgs']) && e['probeArgs'].every((x) => typeof x === 'string')) probeArgs = e['probeArgs'] as string[];
       else warnings.push(`settings.json externalAgents.${id} probeArgs 须为字符串数组（${origin}），已忽略`);
     }
+    let model: string | undefined;
+    if (e['model'] !== undefined) {
+      model = trimmedStringField(e['model']);
+      if (model === undefined) warnings.push(`settings.json externalAgents.${id} model 须为非空字符串（${origin}），已忽略`);
+    }
+    let mode: string | undefined;
+    if (e['mode'] !== undefined) {
+      mode = trimmedStringField(e['mode']);
+      if (mode === undefined) warnings.push(`settings.json externalAgents.${id} mode 须为非空字符串（${origin}），已忽略`);
+    }
+    let config: Record<string, string | boolean> | undefined;
+    if (e['config'] !== undefined) {
+      const rawConfig = e['config'];
+      if (typeof rawConfig !== 'object' || rawConfig === null || Array.isArray(rawConfig)) {
+        warnings.push(`settings.json externalAgents.${id} config 须为对象（${origin}），已忽略`);
+      } else {
+        const kept: Record<string, string | boolean> = {};
+        for (const [k, v] of Object.entries(rawConfig)) {
+          if (typeof v === 'string' || typeof v === 'boolean') kept[k] = v;
+          else warnings.push(`settings.json externalAgents.${id} config.${k} 须为 string 或 boolean（${origin}），已忽略`);
+        }
+        if (Object.keys(kept).length > 0) config = kept; // 空对象=缺席（env 同律）
+      }
+    }
     let enabled = true;
     if (e['enabled'] !== undefined) {
       if (typeof e['enabled'] === 'boolean') enabled = e['enabled'];
@@ -246,10 +275,47 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       ...(env !== undefined ? { env } : {}),
       ...(loginHint !== undefined ? { loginHint } : {}),
       ...(probeArgs !== undefined ? { probeArgs } : {}),
+      ...(model !== undefined ? { model } : {}),
+      ...(mode !== undefined ? { mode } : {}),
+      ...(config !== undefined ? { config } : {}),
       enabled,
     });
   }
   return { entries, warnings };
+}
+
+/** sessionOptions / external_control.set 形状净化：只认 model/mode（非空字符串）与 config（string|boolean 记录）；
+ *  非法形状整体拒（工具入参校验面用），合法但空值键剥离；null/undefined 合法（缺席）。 */
+export function parseSessionOptions(raw: unknown): { ok: true; value?: ExternalSessionOptions } | { ok: false; message: string } {
+  if (raw === undefined || raw === null) return { ok: true };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, message: 'sessionOptions must be an object or null' };
+  const rec = raw as Record<string, unknown>;
+  for (const key of Object.keys(rec)) {
+    if (key !== 'model' && key !== 'mode' && key !== 'config') {
+      return { ok: false, message: `sessionOptions has unknown key "${key}"` };
+    }
+  }
+  const out: ExternalSessionOptions = {};
+  if (rec['model'] !== undefined && rec['model'] !== null) {
+    if (typeof rec['model'] !== 'string' || rec['model'].trim() === '') return { ok: false, message: 'sessionOptions.model must be a non-empty string or null' };
+    out.model = rec['model'].trim();
+  }
+  if (rec['mode'] !== undefined && rec['mode'] !== null) {
+    if (typeof rec['mode'] !== 'string' || rec['mode'].trim() === '') return { ok: false, message: 'sessionOptions.mode must be a non-empty string or null' };
+    out.mode = rec['mode'].trim();
+  }
+  if (rec['config'] !== undefined && rec['config'] !== null) {
+    const c = rec['config'];
+    if (typeof c !== 'object' || Array.isArray(c)) return { ok: false, message: 'sessionOptions.config must be an object of string|boolean or null' };
+    const kept: Record<string, string | boolean> = {};
+    for (const [k, v] of Object.entries(c as Record<string, unknown>)) {
+      if (v === null) continue;
+      if (typeof v !== 'string' && typeof v !== 'boolean') return { ok: false, message: `sessionOptions.config.${k} must be a string or boolean` };
+      kept[k] = v;
+    }
+    if (Object.keys(kept).length > 0) out.config = kept;
+  }
+  return Object.keys(out).length > 0 ? { ok: true, value: out } : { ok: true };
 }
 
 /**

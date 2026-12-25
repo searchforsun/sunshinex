@@ -200,6 +200,36 @@ test('external-agents add --spec-file 取 id/args/env/probeArgs，互斥与非�
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
+test('CLI external-agents: add/update 支持 --model/--mode 与 --spec-file config 对象', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-3keys-'));
+  try {
+    const add = run(home, ['add', 'dsh1', '--preset=dsh', '--model=m2', '--mode=plan', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+    const list = jsonOf(run(home, ['list', '--json']).stdout)['entries'] as Array<Record<string, unknown>>;
+    const row = list.find((e) => e['id'] === 'dsh1');
+    assert.ok(row !== undefined);
+    assert.equal(row['model'], 'm2');
+    assert.equal(row['mode'], 'plan');
+
+    const specDir = path.join(home, '.sunshinex', 'tmp');
+    fs.mkdirSync(specDir, { recursive: true });
+    const spec = path.join(specDir, 'dsh1-config.json');
+    fs.writeFileSync(spec, JSON.stringify({ config: { thinking: true } }));
+    const upd = run(home, ['update', 'dsh1', '--spec-file', spec, '--json']);
+    assert.equal(upd.status, 0, upd.stderr);
+    const after = jsonOf(run(home, ['list', '--json']).stdout)['entries'] as Array<Record<string, unknown>>;
+    assert.deepEqual(after.find((e) => e['id'] === 'dsh1')!['config'], { thinking: true });
+
+    const bad = path.join(specDir, 'bad-config.json');
+    fs.writeFileSync(bad, JSON.stringify({ config: { thinking: [1] } }));
+    const err = run(home, ['update', 'dsh1', '--spec-file', bad, '--json']);
+    assert.equal(err.status, 1);
+    assert.equal(jsonOf(err.stdout)['code'], 'SPEC_INVALID');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('external-agents test 诊断结果 exit 0（not_installed），未找到 NOT_FOUND exit 1', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-probe-'));
   try {

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { expandExternalAgentEnv, parseExternalAgentsAll, loadExternalAgents, externalAgentsSig } from './external-agents';
+import { expandExternalAgentEnv, parseExternalAgentsAll, parseSessionOptions, loadExternalAgents, externalAgentsSig } from './external-agents';
 
 /** externalAgents 解析/装载直测：preset 合并与逐键覆盖、形状坏跳条目、id 词法、同名保首、
- *  env 原样保留+spawn 消费面展开、approval/enabled 归一、disabled 保留、sig 漂移基线确定性——任一失守即外置智能体配置面失真。 */
+ *  env 原样保留+spawn 消费面展开、approval/enabled 归一、disabled 保留、sig 漂移基线确定性、
+ *  会话默认档三键（model/mode/config）与 sessionOptions 净化——任一失守即外置智能体配置面失真。 */
 
 const PK = (over: Record<string, unknown>): Record<string, unknown> => ({ id: 'codex', preset: 'codex', ...over });
 
@@ -85,6 +86,41 @@ test('env 解析:原样保留(~/$ENV: 不折叠,展开归 spawn 消费面)+缺�
   } finally {
     delete process.env.__EXT_TEST_VAR;
   }
+});
+
+test('externalAgents model/mode/config 三键:合法解析、非法值告警丢弃、preset 合并仍有效', () => {
+  const { entries, warnings } = parseExternalAgentsAll(
+    [{ id: 'dsh1', preset: 'dsh', model: 'm2', mode: 'plan', config: { thinking: true, model: 'm3', bad: 3 } }],
+    'test',
+  );
+  assert.equal(warnings.length, 1, 'config.bad 非 string|boolean 告警丢弃');
+  assert.match(warnings[0]!, /externalAgents\.dsh1 config\.bad 须为 string 或 boolean/);
+  const e = entries[0]!;
+  assert.equal(e.model, 'm2');
+  assert.equal(e.mode, 'plan');
+  assert.deepEqual(e.config, { thinking: true, model: 'm3' });
+
+  const bad = parseExternalAgentsAll([{ id: 'dsh2', preset: 'dsh', model: 5, mode: '  ', config: [] }], 'test');
+  assert.equal(bad.entries[0]!.model, undefined);
+  assert.equal(bad.entries[0]!.mode, undefined);
+  assert.equal(bad.entries[0]!.config, undefined);
+  assert.ok(bad.warnings.some((w) => /model 须为非空字符串/.test(w)));
+  assert.ok(bad.warnings.some((w) => /mode 须为非空字符串/.test(w)));
+  assert.ok(bad.warnings.some((w) => /config 须为对象/.test(w)));
+});
+
+test('parseSessionOptions:null/缺席合法；对象键与值类型校验；返回净化对象', () => {
+  assert.deepEqual(parseSessionOptions(undefined), { ok: true });
+  assert.deepEqual(parseSessionOptions(null), { ok: true });
+  assert.deepEqual(parseSessionOptions({ model: 'm2', mode: null, config: { a: true, b: 'x', c: null } }), {
+    ok: true,
+    value: { model: 'm2', config: { a: true, b: 'x' } },
+  });
+  const bad = parseSessionOptions({ model: '', mode: 3, config: { a: [] } });
+  assert.equal(bad.ok, false);
+  assert.match(bad.ok ? '' : bad.message, /sessionOptions/);
+  assert.equal(parseSessionOptions('x').ok, false);
+  assert.equal(parseSessionOptions([]).ok, false);
 });
 
 test('externalAgentsSig:enabled-only/id 排序/三元 JSON 行(skills 漂移族同形),逐字节确定(漂移基线)', () => {

@@ -36,6 +36,10 @@ export interface ExternalAgentPatch {
   approval?: 'ask' | 'deny' | 'allow';
   loginHint?: string;
   probeArgs?: string[];
+  /** 会话默认档位（仅 acp 传输消费；cli 条目无效果） */
+  model?: string;
+  mode?: string;
+  config?: Record<string, string | boolean>;
 }
 
 const asRecord = (v: unknown): Record<string, unknown> | undefined =>
@@ -120,6 +124,15 @@ function normalizePatchFields(label: string, patch: ExternalAgentPatch): Externa
   }
   if (patch.loginHint !== undefined) out.loginHint = requiredString(label, 'loginHint', patch.loginHint);
   if (patch.probeArgs !== undefined) out.probeArgs = requiredStringArray(label, 'probeArgs', patch.probeArgs);
+  if (patch.model !== undefined) out.model = requiredString(label, 'model', patch.model);
+  if (patch.mode !== undefined) out.mode = requiredString(label, 'mode', patch.mode);
+  if (patch.config !== undefined) {
+    const rec = asRecord(patch.config);
+    if (rec === undefined || !Object.values(rec).every((v) => typeof v === 'string' || typeof v === 'boolean')) {
+      throw new CatalogWriteError('INVALID', `externalAgents.${label} config must be an object of string|boolean values`);
+    }
+    out.config = rec as Record<string, string | boolean>;
+  }
   return out;
 }
 
@@ -135,6 +148,9 @@ function applyPatchFields(target: Record<string, unknown>, norm: ExternalAgentPa
   if (norm.approval !== undefined) target['approval'] = norm.approval;
   if (norm.loginHint !== undefined) target['loginHint'] = norm.loginHint;
   if (norm.probeArgs !== undefined) target['probeArgs'] = norm.probeArgs;
+  if (norm.model !== undefined) target['model'] = norm.model;
+  if (norm.mode !== undefined) target['mode'] = norm.mode;
+  if (norm.config !== undefined) target['config'] = norm.config;
 }
 
 /** 全数组同 id 唯一性扫描（spec §3.3 唯一内容校验）：同 id 重复 → INVALID（手编档坏形的拦截面——

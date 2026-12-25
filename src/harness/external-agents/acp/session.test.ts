@@ -290,3 +290,58 @@ test('session: permission 走 approval 策略；elicitation 经 ask 弹卡并写
   const r = await p;
   assert.ok(r.ok, `prompt ok:${r.ok ? '' : r.error.message}`);
 });
+
+test('session: 档案 model/mode/config 默认值在 session/new 后立即 configure；无效默认值 start 失败并回 dead', async () => {
+  const sb = new FakeAcpSandbox();
+  let modelValue = 'm1';
+  let thinkingValue = false;
+  const configOptions = (): unknown[] => [
+    { id: 'model', name: 'Model', type: 'select', category: 'model', currentValue: modelValue, options: [{ value: 'm1', name: 'M1' }, { value: 'm2', name: 'M2' }] },
+    { id: 'thinking', name: 'Thinking', type: 'boolean', category: 'thought_level', currentValue: thinkingValue },
+  ];
+  sb.handler = (frame) => {
+    const id = frame['id'];
+    const method = frame['method'];
+    if (method === 'initialize') {
+      return { jsonrpc: '2.0', id, result: { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { close: {} } } } };
+    }
+    if (method === 'session/new') {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          sessionId: 's-1',
+          modes: { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }] },
+          configOptions: configOptions(),
+        },
+      };
+    }
+    if (method === 'session/set_mode') return { jsonrpc: '2.0', id, result: {} };
+    if (method === 'session/set_config_option') {
+      const p = frame['params'] as Record<string, unknown>;
+      if (p['configId'] === 'model') modelValue = String(p['value']);
+      if (p['configId'] === 'thinking') thinkingValue = p['value'] === true;
+      return { jsonrpc: '2.0', id, result: { configOptions: configOptions() } };
+    }
+    return undefined;
+  };
+  const spec: ExternalAgentSpec = { ...SPEC, model: 'm2', mode: 'plan', config: { thinking: true } };
+  const s = makeSession(sb, { spec });
+  const started = await s.start();
+  assert.ok(started.ok, `默认值 configure 应成功:${started.ok ? '' : started.error.message}`);
+  assert.equal(s.catalog.modes?.currentModeId, 'plan');
+  assert.deepEqual(sb.requests('session/set_mode')[0]!['params'], { sessionId: 's-1', modeId: 'plan' });
+  const cfgReqs = sb.requests('session/set_config_option').map((r) => r['params'] as Record<string, unknown>);
+  assert.equal(cfgReqs.length, 2, 'model + thinking 两次 configure');
+  assert.deepEqual(cfgReqs[0], { sessionId: 's-1', configId: 'model', value: 'm2' });
+  assert.deepEqual(cfgReqs[1], { sessionId: 's-1', configId: 'thinking', type: 'boolean', value: true });
+
+  const sb2 = new FakeAcpSandbox();
+  sb2.handler = sb.handler;
+  const bad = makeSession(sb2, { spec: { ...SPEC, mode: 'ghost' } });
+  const failed = await bad.start();
+  assert.ok(!failed.ok);
+  assert.equal(failed.error.code, 'INVALID_ARG');
+  assert.match(failed.error.message, /mode "ghost" is not available; available: default, plan/);
+  assert.equal(bad.state, 'dead', '默认值应用失败回 dead 并清理进程');
+});

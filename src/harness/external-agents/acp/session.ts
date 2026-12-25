@@ -1,5 +1,6 @@
 /** ExternalSession：一个外部 ACP 进程 + 一个 sessionId 的状态机与生命周期。
- *  start: initialize（能力快照）→ session/new（或 resumeSessionId 时的 load/resume）→ 建 catalog；
+ *  start: initialize（能力快照）→ session/new（或 resumeSessionId 时的 load/resume）→ 建 catalog →
+ *    档案默认值（spec model/mode/config）configure（失败回 dead 并清理进程）；
  *  prompt: 一次 session/prompt，累计 agent_message_chunk 为 reply，事件经 translateUpdate 转发；
  *    stopReason=cancelled → ABORTED；空 reply → EXTERNAL；deadline 硬杀；abort → cancel() 宽限→close；
  *  cancel: notify session/cancel，等当前 turn 收束（cancelGraceMs 宽限，超时 close/kill）；
@@ -192,7 +193,26 @@ export class ExternalSession {
     this.resumeId = undefined;
     this.state = 'ready';
     this.lastActivityAt = Date.now();
+    // 档案默认值建会话即 configure（mode 先于 model/config——mode 翻转可能改变可用目录）；
+    // 失败（目录校验 INVALID_ARG / agent 报错）按 start 失败收口：回 dead 并清理进程
+    const defaults = this.profileDefaults();
+    if (defaults !== undefined) {
+      const configured = await this.configure(defaults);
+      if (!configured.ok) {
+        await this.cleanupFailedStart();
+        return configured;
+      }
+    }
     return ok(undefined);
+  }
+
+  /** 档案会话默认档位取面（spec 三键 → configure 入参；全缺席=undefined 跳过 configure） */
+  private profileDefaults(): ExternalSessionOptions | undefined {
+    const out: ExternalSessionOptions = {};
+    if (this.spec.model !== undefined) out.model = this.spec.model;
+    if (this.spec.mode !== undefined) out.mode = this.spec.mode;
+    if (this.spec.config !== undefined && Object.keys(this.spec.config).length > 0) out.config = { ...this.spec.config };
+    return Object.keys(out).length > 0 ? out : undefined;
   }
 
   /** resumeSessionId 建连后的 load/resume 分派（capability 判据见 canResume） */
