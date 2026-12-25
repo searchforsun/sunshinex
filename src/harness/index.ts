@@ -10,6 +10,7 @@ import { makeWriteSnapshotSink } from './tools/write-snapshot';
 import { ArtifactCollector } from './tools/artifact-collector';
 import { createToolOutputArchive } from './tools/output-archive';
 import { AgentRegistry, SubagentRunner, makeDispatchTool, makeSpawnTool, requireSpawnLabel } from './subagent';
+import { makeExternalControlTool } from './tools/external-control-tool';
 import { makeAgentTeamTaskStopTool, makeTaskStopTool } from './tools/task-stop';
 import { makeAgentTeamTaskWaitTool, makeTaskStatusTool, makeTaskWaitTool } from './tools/task-wait';
 import { makeScheduleWakeupTool, makeScheduleTaskTool } from './tools/schedule-tools';
@@ -815,6 +816,11 @@ export class Harness {
     // 呈现数据（模型面 schema 只取 name/description/parameters，零影响）。工厂文件（subagent.ts 等）
     // 不在 J1 改动清单，故在注册点附加
     this.tools.register({ ...makeSpawnTool(this.runner, externalEnabled), display: { verb: 'SPAWN' } });
+    // external_control（主链 only）：外部 ACP 会话控制面——仅外部条目非空注册（工厂自声 display verb/targetFields，
+    // 直接注册整面）；fork 派生面（subagent/loop/graph/teammate 四点）按名剔除，不入 FORK_EXCLUDED_TOOLS 板面族契约
+    if (externalEnabled.length > 0) {
+      this.tools.register(makeExternalControlTool(externalRunner));
+    }
     // TaskBoard:会话内单物理板;init 只恢复不 kick;leader 工具面;team 预算帽缺省不设
     this.agentTeams = new AgentTeamRegistry(new MemoryAgentTeamStore());
     this.taskboard = new TaskBoard({

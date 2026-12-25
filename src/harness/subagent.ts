@@ -30,6 +30,7 @@ import { RunLedger } from './ledger';
 import { watchPromote } from './promote';
 import { TaskRegistry, WAKE_HINT, wakeHintGate } from './tasks';
 import { FORK_CATALOG_LOAD_EXCLUDED, FORK_EXCLUDED_TOOLS, SUNX_ORCHESTRATION_TOOLS } from './tools/taskboard-tools';
+import { EXTERNAL_CONTROL_TOOL_NAME } from './tools/external-control-tool';
 import { makeTaskWaitTool } from './tools/task-wait';
 import { makeAskQuestionTool } from './tools/builtin';
 import type { ModelAdapter, ModelRouter } from '../model/adapter';
@@ -496,6 +497,7 @@ export class SubagentRunner {
    * taskboard 四件套 leader-only——板面操作权归主链 leader，子智能体不碰板；
    * send_agent_team_message 亦剔(L2 agent-message T3,评审附带 1)——消息身份属 leader+具名 teammate,fork 子面不发；
    * send_agent_team_message+create_agent_teammate+板四件套经 FORK_EXCLUDED_TOOLS 单点同源(loop/graph 两处 fork 派生点同引);
+   * external_control 主链 only——外部 ACP 会话控制权不进派生面(四点按名剔除,不入 FORK_EXCLUDED_TOOLS 板面族契约);
    * task_wait 保留并换装 kinds=['exec']——子面可等自动转后台的 exec,不可等板任务(防自等死锁);
    * dispatch_task/task_status 剔(收口为 SUNX_ORCHESTRATION_TOOLS 单点)——分派权/台账窥视权归 sunx 编排主链,子智能体不再分派(防子生孙)亦不自查台账消费唤醒
    * (自派发/自窥视闭环失控);loop/graph 两处 fork 派生点同源消费同一常量(单一收口,不留平行剔除面) */
@@ -520,7 +522,7 @@ export class SubagentRunner {
     // 子面=父全量 − 剔除族,恒定收窄(「主 agent 分派子智能体怎么能指定工具?
     // 不是事先规定吗?这个口不应该漏」:spawn 模型面 tools 参数封闭,工具面事先规定不可指定,
     // 子面口径单一不成分叉)
-    const child = this.deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, TODO_TOOL_NAME, 'ask_question', 'worktree', 'exit_plan', ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS] });
+    const child = this.deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, TODO_TOOL_NAME, 'ask_question', 'worktree', 'exit_plan', ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS, EXTERNAL_CONTROL_TOOL_NAME] });
     routeAsk(child, askedBy);
     return bindExecWait(child);
   }

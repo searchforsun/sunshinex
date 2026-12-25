@@ -2,6 +2,7 @@ import { CriterionResult, GraphNodeOutput, LoopContext, LoopTermination } from '
 import { GraphNode } from './engine';
 import { SPAWN_TOOL_NAME } from '../harness/subagent';
 import { FORK_CATALOG_LOAD_EXCLUDED, FORK_EXCLUDED_TOOLS, SUNX_ORCHESTRATION_TOOLS } from '../harness/tools/taskboard-tools';
+import { EXTERNAL_CONTROL_TOOL_NAME } from '../harness/tools/external-control-tool';
 import { codeRefactorTemplate, codeReviewTemplate, testLoopTemplate } from '../loop/templates';
 import { t } from '../i18n';
 
@@ -47,8 +48,9 @@ export function makeLoopNode(id: string, config: LoopNodeConfig): GraphNode {
         // fork 私有面收口(「spawn 只在主链工具面」全局不变量)+ fork 面剔除族闭合(L2 终审 Important):
         // 子面剔 spawn,并同源剔 FORK_EXCLUDED_TOOLS(send_agent_team_message / create_agent_teammate / 板四件套
         // ——防 lead 冒充,与 subagent/loop 同一常量)与 SUNX_ORCHESTRATION_TOOLS(dispatch_task/task_status
-        // ——编排件不下放,防子生孙/自派发,与 subagent/loop 同一常量)
-        { ...deps, registry: deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS] }), scope: 'fork' as const },
+        // ——编排件不下放,防子生孙/自派发,与 subagent/loop 同一常量);external_control 主链 only
+        // (外部 ACP 会话控制权不进 fork 面,四点按名剔除、不入 FORK_EXCLUDED_TOOLS 板面族契约)
+        { ...deps, registry: deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS, EXTERNAL_CONTROL_TOOL_NAME] }), scope: 'fork' as const },
         {
           ruleCheckers: config.ruleCheckers,
           termination: { maxTokens: remaining, ...(config.termination ?? {}) },
