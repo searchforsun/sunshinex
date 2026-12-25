@@ -66,8 +66,27 @@ function localAbsInputWrite(raw: string): string {
   return p;
 }
 
-/** ReadGuard 命名空间单点：host:'local' 读快照加 local: 前缀，防远端与本机同字面路径快照互覆 */
-const hostReadKey = (hostLocal: boolean, abs: string): string => (hostLocal ? `local:${abs}` : abs);
+/** host:'local' ReadGuard 路径规范化单点：read 的链 safePath 是原始输入（正斜杠/`..`/符号链接拼写），
+ *  write/edit 的链 safePath 是 realpath 归一——两侧须归一到同一 canonical 形态；锚点爬升走真实
+ *  文件系统（临时 HOME 存在），不依赖 fake 后端内容；异常回退 path.resolve 结果 */
+function hostLocalGuardPath(abs: string): string {
+  const resolved = path.resolve(abs);
+  try {
+    let anchor = resolved;
+    let parent = path.dirname(anchor);
+    while (!fs.existsSync(anchor) && parent !== anchor) {
+      anchor = parent;
+      parent = path.dirname(anchor);
+    }
+    if (!fs.existsSync(anchor)) return resolved;
+    return fs.realpathSync(anchor) + resolved.slice(anchor.length);
+  } catch {
+    return resolved;
+  }
+}
+
+/** ReadGuard 命名空间单点：host:'local' 读快照加 local: 前缀并规范化路径，防远端与本机同字面路径快照互覆 */
+const hostReadKey = (hostLocal: boolean, abs: string): string => (hostLocal ? `local:${hostLocalGuardPath(abs)}` : abs);
 
 /** edit 匹配/行尾自适应/唯一性校验纯函数（本地与 host-local 共用）：字面优先，跨行未命中时剥 \r 归一
  *  定位并按映射回原始字节、插入串随命中区间行尾；错误文案保留目标路径 */

@@ -158,7 +158,9 @@ test("本地形态会话 host:'local' 等价缺省（参数仅远程会话有分
   }
 });
 
-/** 内存假后端（write/edit host:'local' 执行面装置）：readFile/writeFile 落 Map，exec/listFiles 不参与 */
+/** 内存假后端（write/edit host:'local' 执行面装置）：readFile/writeFile 落 Map，exec/listFiles 不参与；
+ *  键按真实路径语义归一（path.resolve 吃掉正斜杠/`..`，锚点 realpath 吃掉符号链接目录），
+ *  模拟 fs 读写对非规范拼写的接受 */
 class FakeMapBackend implements ToolBackend {
   readonly name = 'fake-map';
   readonly files = new Map<string, string>();
@@ -166,12 +168,28 @@ class FakeMapBackend implements ToolBackend {
 
   constructor(private readonly fallback?: string) {}
 
+  private keyOf(absPath: string): string {
+    const resolved = path.resolve(absPath);
+    try {
+      let anchor = resolved;
+      let parent = path.dirname(anchor);
+      while (!fs.existsSync(anchor) && parent !== anchor) {
+        anchor = parent;
+        parent = path.dirname(anchor);
+      }
+      if (fs.existsSync(anchor)) return fs.realpathSync(anchor) + resolved.slice(anchor.length);
+    } catch {
+      /* 归一异常回退 resolved */
+    }
+    return resolved;
+  }
+
   async exec(): Promise<never> {
     throw new Error('exec is not used in this fixture');
   }
 
   async readFile(absPath: string): Promise<string> {
-    const content = this.files.get(absPath);
+    const content = this.files.get(this.keyOf(absPath));
     if (content !== undefined) return content;
     if (this.fallback !== undefined) return this.fallback;
     const err = new Error(`ENOENT: no such file or directory, open '${absPath}'`) as NodeJS.ErrnoException;
@@ -181,7 +199,7 @@ class FakeMapBackend implements ToolBackend {
 
   async writeFile(absPath: string, content: string): Promise<void> {
     this.writeCalls.push({ path: absPath, content });
-    this.files.set(absPath, content);
+    this.files.set(this.keyOf(absPath), content);
   }
 
   async listFiles(_root: string, _pattern: string): Promise<string[]> {
@@ -295,7 +313,10 @@ test("edit host:'local' 未读先拒 NOT_READ；read host:'local' 后放行，�
       f.safety,
     );
     assert.equal(before.ok, false);
-    if (!before.ok) assert.equal(before.error.code, 'NOT_READ');
+    if (!before.ok) {
+      assert.equal(before.error.code, 'NOT_READ');
+      assert.ok(!before.error.message.includes('local:'), `NOT_READ 文案不得泄露 local: 前缀：${before.error.message}`);
+    }
     assert.equal(f.localBackend.files.get(f.target), '{}', '未读拒绝路径零写盘');
 
     const read = await f.registry.execute('read', { path: f.target, range: null, host: 'local' }, f.safety);
@@ -332,8 +353,119 @@ test("ReadGuard 命名空间：远程 read 同路径不满足 host-local edit（
       f.safety,
     );
     assert.equal(e.ok, false, '远程 read 记录不得满足 host-local edit');
-    if (!e.ok) assert.equal(e.error.code, 'NOT_READ');
+    if (!e.ok) {
+      assert.equal(e.error.code, 'NOT_READ');
+      assert.ok(!e.error.message.includes('local:'), `NOT_READ 文案不得泄露 local: 前缀：${e.error.message}`);
+    }
   } finally {
+    f.cleanup();
+  }
+});
+
+test("ReadGuard 错误文案：NOT_READ / STALE_READ 显示普通 daemon 主机路径，不泄露 local: 前缀", async () => {
+  const f = setupHostWrite();
+  try {
+    f.localBackend.files.set(f.target, '{}');
+    const notRead = await f.registry.execute(
+      'edit',
+      { path: f.target, oldString: '{}', newString: '{"a":1}', replaceAll: false, host: 'local' },
+      f.safety,
+    );
+    assert.equal(notRead.ok, false);
+    if (!notRead.ok) {
+      assert.equal(notRead.error.code, 'NOT_READ');
+      assert.ok(!notRead.error.message.includes('local:'), `NOT_READ 文案不得泄露 local: 前缀：${notRead.error.message}`);
+      assert.ok(notRead.error.message.includes(f.target), `NOT_READ 文案应含普通主机路径：${notRead.error.message}`);
+    }
+    const read = await f.registry.execute('read', { path: f.target, range: null, host: 'local' }, f.safety);
+    assert.ok(read.ok, `read host:'local' 失败：${read.ok ? '' : read.error.message}`);
+    f.localBackend.files.set(f.target, '{"external":true}'); // 外部改写模拟
+    const stale = await f.registry.execute(
+      'edit',
+      { path: f.target, oldString: '{"external":true}', newString: '{"a":1}', replaceAll: false, host: 'local' },
+      f.safety,
+    );
+    assert.equal(stale.ok, false);
+    if (!stale.ok) {
+      assert.equal(stale.error.code, 'STALE_READ');
+      assert.ok(!stale.error.message.includes('local:'), `STALE_READ 文案不得泄露 local: 前缀：${stale.error.message}`);
+      assert.ok(stale.error.message.includes(f.target), `STALE_READ 文案应含普通主机路径：${stale.error.message}`);
+    }
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("host-local ReadGuard 规范化：read 含 `..` 的非规范路径后，edit 规范路径放行", async () => {
+  const f = setupHostWrite();
+  try {
+    f.localBackend.files.set(f.target, '{}');
+    const dotdot = `${path.dirname(f.target)}${path.sep}unused${path.sep}..${path.sep}${path.basename(f.target)}`;
+    const read = await f.registry.execute('read', { path: dotdot, range: null, host: 'local' }, f.safety);
+    assert.ok(read.ok, `read 非规范路径失败：${read.ok ? '' : read.error.message}`);
+    if (read.ok) assert.equal(read.value.stdout, '{}');
+    const edited = await f.registry.execute(
+      'edit',
+      { path: f.target, oldString: '{}', newString: '{"a":1}', replaceAll: false, host: 'local' },
+      f.safety,
+    );
+    assert.ok(edited.ok, `read 非规范路径后 edit 规范路径应放行：${edited.ok ? '' : edited.error.message}`);
+    if (edited.ok) assert.equal(edited.value.stdout, 'edited +1 -1');
+    assert.equal(f.localBackend.files.get(f.target), '{"a":1}');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("host-local ReadGuard 规范化：规范路径 read 后，正斜杠 / `..` 写法的 edit 仍放行", async () => {
+  const f = setupHostWrite();
+  try {
+    f.localBackend.files.set(f.target, '{}');
+    const read = await f.registry.execute('read', { path: f.target, range: null, host: 'local' }, f.safety);
+    assert.ok(read.ok, `read host:'local' 失败：${read.ok ? '' : read.error.message}`);
+    const editTool = f.registry.get('edit')!;
+    const fwd = f.target.split(path.sep).join('/');
+    const r1 = await editTool.executor({ path: fwd, oldString: '{}', newString: '{"a":1}', replaceAll: false, host: 'local' });
+    assert.equal(r1.stdout, 'edited +1 -1');
+    assert.equal(f.localBackend.files.get(f.target), '{"a":1}');
+    const dotdot = `${path.dirname(f.target)}${path.sep}unused${path.sep}..${path.sep}${path.basename(f.target)}`;
+    const r2 = await editTool.executor({ path: dotdot, oldString: '{"a":1}', newString: '{"b":2}', replaceAll: false, host: 'local' });
+    assert.equal(r2.stdout, 'edited +1 -1');
+    assert.equal(f.localBackend.files.get(f.target), '{"b":2}');
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("host-local ReadGuard 规范化：符号链接目录拼写与规范路径互通", async (t) => {
+  const f = setupHostWrite();
+  const linkDir = path.join(f.home, 'tmp-link');
+  try {
+    try {
+      fs.symlinkSync(path.join(f.cfg, 'tmp'), linkDir, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch (err) {
+      t.skip(`symlink unavailable: ${err instanceof Error ? err.message : String(err)}`);
+      return;
+    }
+    f.localBackend.files.set(f.target, '{}');
+    const viaLink = path.join(linkDir, 'spec.json');
+    const read = await f.registry.execute('read', { path: viaLink, range: null, host: 'local' }, f.safety);
+    assert.ok(read.ok, `read 符号链接路径失败：${read.ok ? '' : read.error.message}`);
+    if (read.ok) assert.equal(read.value.stdout, '{}');
+    const edited = await f.registry.execute(
+      'edit',
+      { path: f.target, oldString: '{}', newString: '{"a":1}', replaceAll: false, host: 'local' },
+      f.safety,
+    );
+    assert.ok(edited.ok, `符号链接 read 后 edit 规范路径应放行：${edited.ok ? '' : edited.error.message}`);
+    if (edited.ok) assert.equal(edited.value.stdout, 'edited +1 -1');
+    assert.equal(f.localBackend.files.get(f.target), '{"a":1}');
+  } finally {
+    try {
+      fs.rmSync(linkDir, { force: true });
+    } catch {
+      /* junction/symlink cleanup best-effort; home cleanup below handles remainder */
+    }
     f.cleanup();
   }
 });
