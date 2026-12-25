@@ -4,8 +4,8 @@ import { flagList } from '../entry-shared';
 import type { CliArgs } from '../entry-shared';
 import { isPathForm } from './dir-arg';
 
-/** 可重复 flag 清单：出现多次不覆盖、依次收集为数组（--add-dir；mcp 族的 --arg/--env 同为多值旗） */
-const REPEATABLE_FLAGS = new Set(['add-dir', 'arg', 'env']);
+/** 可重复 flag 清单：出现多次不覆盖、依次收集为数组（--add-dir；mcp/external-agents 族的 --arg/--env/--probe-arg 同为多值旗） */
+const REPEATABLE_FLAGS = new Set(['add-dir', 'arg', 'env', 'probe-arg']);
 
 export function parseArgs(argv: string[]): CliArgs {
   const flags: Record<string, string | boolean | string[]> = {};
@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'paths', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'paths', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -91,6 +91,8 @@ export function usageText(): string {
                                           manage the agent team catalog (default scope global; add <id> --name=<n> [--description=<d>] [--version=<v>] [--members=a,b] [--lead=<id>] [--body-file=<path>] | --spec-file=<abs>)
   sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <dir>] [--json]
                                           manage voice models (default scope global; add|update <name> --base-url=<u> --model=<m> [--mode=stream|batch] [--api-key=<k>] [--params-file=<json>] [--enabled] | --spec-file=<abs>; test probes compatibility)
+  sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
+                                          manage external coding agents (global only; add|update <id> --preset=<p> | --command=<cmd> [--arg=<a>] [--env=K=V] [--dialect=<d>] [--approval=ask|deny|allow] [--probe-arg=<a>] | --spec-file=<abs>; test probes installation)
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
                                           manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] | --url=<u>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
@@ -144,6 +146,8 @@ export function usageText(): string {
                                           管理智能体团队目录（缺省 scope 为 global；add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>] | --spec-file=<绝对路径>）
   sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <目录>] [--json]
                                           管理语音模型（缺省 scope 为 global；add|update <名称> --base-url=<地址> --model=<模型> [--mode=stream|batch] [--api-key=<密钥>] [--params-file=<JSON 路径>] [--enabled] | --spec-file=<绝对路径>；test 探测兼容性）
+  sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
+                                          管理外置编程智能体（仅全局；add|update <id> --preset=<预置> | --command=<命令> [--arg=<参数>] [--env=K=V] [--dialect=<方言>] [--approval=ask|deny|allow] [--probe-arg=<参数>] | --spec-file=<绝对路径>；test 探测安装态）
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
                                           管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] | --url=<地址>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
