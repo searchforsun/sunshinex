@@ -3,6 +3,7 @@ import { forkDispatch } from '../harness/subagent';
 import type { SegRowLike, WakeScheduleRecord, PendingMaterial } from '../session/seglog';
 import { reduceWakeScheduleRows, reducePendingRows } from '../session/seglog';
 import { WAKE_GOAL, SCHEDULE_WAKE_GOAL, RESTORED_WAKE_GOAL, type WakeTaskInput, type RestoredInterrupted } from '../session/wake';
+import type { ExternalSessionOptions } from '../types';
 import type { SessionRuntime } from './session';
 
 // D126 批G 拆分件（docs/TECH-DEBT-LOG.md D126；定时/唤醒面）：schedule_task 工具 arm 接缝、TimerController
@@ -15,7 +16,7 @@ import type { SessionRuntime } from './session';
 
 /** 工具 arm 接缝（harness opts.schedule 注入，仅 sunx 装配）：id 铸造+未触发态机制行落档+
  *  被替换者终态行（回放面跳过的闸门——替换语义跨重启不复活旧调度） */
-export function armScheduleOn(rt: SessionRuntime, input: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string } {
+export function armScheduleOn(rt: SessionRuntime, input: { fireAt: number; note: string; taskSpec?: string; external?: string; sessionOptions?: ExternalSessionOptions }): { id: string; replacedId?: string } {
   const id = `sched-${(rt.scheduleSeq += 1)}`;
   const prev = rt.timer.scheduled;
   armScheduleRecordOn(rt, { ...input, id });
@@ -42,6 +43,7 @@ export function logScheduleRowOn(rt: SessionRuntime, rec: WakeScheduleRecord): v
       note: rec.note,
       ...(rec.taskSpec !== undefined ? { taskSpec: rec.taskSpec } : {}),
       ...(rec.external !== undefined ? { external: rec.external } : {}),
+      ...(rec.sessionOptions !== undefined ? { sessionOptions: rec.sessionOptions } : {}),
       ...(rec.firedAt !== undefined ? { firedAt: rec.firedAt } : {}),
     });
   } catch {
@@ -76,8 +78,9 @@ export function fireScheduledOn(rt: SessionRuntime, rec: WakeScheduleRecord, lat
     try {
       // 名称必传(裁定单点见 subagent LABEL_REQUIRED_MSG):到点派发同样直传 label(rec.note=schedule_task label),
       // 缺名由 forkDispatch 统一 INVALID_ARG 报错(catch 落日志),不做缺省名兼容
-      // external 随存档回放透传(arm 面落档→机制行→此处,零 fork 外置分流与手动 dispatch 同源)
-      forkDispatch(runner, { spec: rec.taskSpec, label: rec.note, ...(rec.external !== undefined ? { external: rec.external } : {}) });
+      // external 随存档回放透传(arm 面落档→机制行→此处,零 fork 外置分流与手动 dispatch 同源)；
+      // sessionOptions 同源透传(spec §7.2——到点轮前 configure,存档→fire 全链一致)
+      forkDispatch(runner, { spec: rec.taskSpec, label: rec.note, ...(rec.external !== undefined ? { external: rec.external } : {}), ...(rec.sessionOptions !== undefined ? { sessionOptions: rec.sessionOptions } : {}) });
     } catch (e) {
       console.error('[serve] scheduled dispatch failed:', e);
     } finally {

@@ -228,3 +228,26 @@ test('graph external 节点：零 fork 直达 runner（入参 {external,label}�
   assert.equal(bad.tokens, 0);
   assert.equal(bad.nodeId, 'dev2');
 });
+
+test('graph external 节点：opts.sessionOptions 透传进 runSubagent 入参', async () => {
+  const calls: SubagentSpawnInput[] = [];
+  const fakeRunner = {
+    runSubagent: async (input: SubagentSpawnInput) => {
+      calls.push(input);
+      return ok({ reply: 'r', tokens: 1 });
+    },
+  };
+  const deps = { runner: fakeRunner } as unknown as GraphDeps;
+  const node = makeExternalAgent('codex', 'dev', deps, { sessionOptions: { model: 'm2', mode: 'plan' } });
+  const ctx = {
+    iteration: 0,
+    state: { goal: 'g' },
+    tokensUsed: 0,
+    startedAt: Date.now(),
+    termination: graphTerm(),
+    results: {},
+  } as GraphContext;
+  const out = await node.run(ctx, deps, {});
+  assert.equal(out.status, 'pass');
+  assert.deepEqual(calls[0], { external: 'codex', label: 'dev', sessionOptions: { model: 'm2', mode: 'plan' } });
+});

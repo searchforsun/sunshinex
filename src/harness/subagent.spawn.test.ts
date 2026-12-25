@@ -508,6 +508,33 @@ test('normalize:external null/"null" 字面量归一缺席', () => {
   assert.equal(normalizeSpawnInput({ label: 'x', external: 'codex' } as SubagentSpawnInput).external, 'codex', '真实 id 原样保留');
 });
 
+test('external+sessionOptions:规范化/透传进 runner 请求；坏形状 INVALID_ARG；null 归一缺席', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-sopt-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const runner = h.makeRunner({
+      resolve: (id: string) => (id === 'codex' ? EXT_CODEX : undefined),
+      enabledIds: () => ['codex'],
+      run: async (req) => {
+        assert.deepEqual(req.sessionOptions, { model: 'm2', mode: 'plan', config: { thinking: true } });
+        return ok({ reply: 'done', tokens: 1 });
+      },
+    });
+    const r = await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L', sessionOptions: { model: 'm2', mode: 'plan', config: { thinking: true } } } as SubagentSpawnInput,
+      { budget: { maxSteps: 10 } },
+    );
+    assert.ok(r.ok, `sessionOptions 应透传:${r.ok ? '' : r.error.message}`);
+    assert.equal(normalizeSpawnInput({ label: 'x', sessionOptions: null } as unknown as SubagentSpawnInput).sessionOptions, undefined, 'null 归一缺席');
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', sessionOptions: { model: 3 } } as unknown as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /sessionOptions\.model/.test(e.message),
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('spawn schema:resume 属性描述补外部续跑一句(装配期常量,§5.7 模型侧可见性)', () => {
   const tool = makeSpawnTool({} as unknown as SubagentRunner);
   const resume = tool.parameters!.properties!.resume as { description: string };
@@ -523,7 +550,8 @@ test('spawn schema:external 属性 + required 数组尾;描述尾装配期实例
   const tool = makeSpawnTool({} as unknown as SubagentRunner);
   const p = tool.parameters!;
   assert.ok(p.required!.includes('external'), 'external 进 required（strict 口径可选项 null 联合）');
-  assert.equal(p.required![p.required!.length - 1], 'external', '追加在 required 数组尾');
+  assert.ok(p.required!.includes('sessionOptions'), 'sessionOptions 进 required（null 联合）');
+  assert.equal(p.required![p.required!.length - 1], 'sessionOptions', 'sessionOptions 追加在 required 数组尾');
   assert.deepEqual((p.properties!.external as { type: unknown }).type, ['string', 'null'], 'external 为 string|null 联合');
   assert.ok(!tool.description.includes('Configured external agents'), '缺省装配零实例清单尾巴');
   const externals: ExternalAgentSpec[] = [

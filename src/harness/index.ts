@@ -1,4 +1,4 @@
-import type { AskUserSeam, OutputStyle, PromoteGate, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
+import type { AskUserSeam, ExternalSessionOptions, OutputStyle, PromoteGate, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
 import { RateGuard } from '../rate-guard';
 import { newId } from '../ids';
 import * as path from 'path';
@@ -225,7 +225,7 @@ export class Harness {
   /** 稳定段 kind 装配口径（sunx 提示词面,构造期缓存——run 级常量）：'sunx' = 身份槽替换 + 编排章程行 */
   private readonly stableKind?: SessionKind;
   /** 定时调度 arm 缝镜像（同上；缺席=调度两件执行期 NOT_SUPPORTED 确定降级） */
-  private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string } };
+  private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string; sessionOptions?: ExternalSessionOptions }): { id: string; replacedId?: string } };
   /** 跨 Sunx 对等消息缝镜像（缺席=两件不注册——TUI/CLI/子面零工具面变化） */
   private readonly sunxPeersOpt?: SunxPeersSeam;
   readonly skills: SkillsFacade;

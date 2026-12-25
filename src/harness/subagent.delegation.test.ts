@@ -80,7 +80,8 @@ test('dispatch_task schema：external 属性（string|null 联合）进 required
   const tool = makeDispatchTool(stub);
   const params = (tool.parameters ?? {}) as { required?: string[]; properties: Record<string, { type?: unknown; description?: string }> };
   assert.ok(params.required!.includes('external'), 'external 进 required（可选项 null 联合进 required）');
-  assert.equal(params.required![params.required!.length - 1], 'external', '追加在 required 数组尾');
+  assert.ok(params.required!.includes('sessionOptions'));
+  assert.equal(params.required![params.required!.length - 1], 'sessionOptions', 'sessionOptions 追加在 required 数组尾');
   assert.deepEqual(params.properties.external?.type, ['string', 'null'], 'external 为 string|null 联合');
   assert.match(params.properties.external!.description!, /it receives ONLY the spec/, '描述与 spawn 同款语义（简报即全部上下文）');
 });

@@ -1,7 +1,8 @@
 import { sanitizeArtifacts, sanitizeChanges, sanitizeTurn, parseSunxPeerRef, parseWakeRefs, type KernelEntry, type RunMeta } from './entry';
 import type { KernelEvent, SteerItem } from './kernel';
 import type { JournalEvent } from './journal';
-import type { ChainAction } from '../types';
+import type { ChainAction, ExternalSessionOptions } from '../types';
+import { parseSessionOptions } from '../config/external-agents';
 
 /**
  * v3 段级行重放(session-kernel spec §3.2 装载序;journal v3 零兼容,P11-T2 正名 seglog):
@@ -141,11 +142,13 @@ export interface SegRowLike {
   insert?: unknown;
   /** thinking 行计秒基准（行面字段不予信任——num 净化,旧行无此字段=回放缺省） */
   streamTs?: unknown;
-  /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/external/firedAt——行面字段不予信任） */
+  /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/external/sessionOptions/firedAt——行面字段不予信任） */
   fireAt?: unknown;
   note?: unknown;
   taskSpec?: unknown;
   external?: unknown;
+  /** 行随 ACP 会话动态参数（行面字段不予信任——parseSessionOptions 净化，坏形状整体丢弃） */
+  sessionOptions?: unknown;
   firedAt?: unknown;
   /** pending 机制行载荷（同下 pid/req/outcome——行面字段不予信任,
    *  kind 键与 seg 行共用 unknown 透传位,由 t 判别） */
@@ -360,6 +363,8 @@ export interface WakeScheduleRecord {
   taskSpec?: string;
   /** schedule_task 到点派发外置执行体 id（external-agents spec §4.2 存储面）；缺席=内建 fork 派发 */
   external?: string;
+  /** schedule_task 到点派发的 ACP 会话动态参数（external-acp spec §7.2）；缺席=保持档案默认 */
+  sessionOptions?: ExternalSessionOptions;
   /** 终态时刻（触发/被替换；缺席=未触发态——attach 重布防 re-arm 对象） */
   firedAt?: number;
 }
@@ -379,12 +384,16 @@ export function reduceWakeScheduleRows(rows: ReadonlyArray<SegRowLike>): WakeSch
     const firedAt = num(row.firedAt);
     const taskSpec = str(row.taskSpec);
     const external = str(row.external);
+    // sessionOptions 净化（行面字段不予信任）：合法形状净化保留，坏形状整体丢弃不炸读面
+    const parsedOptions = parseSessionOptions(row.sessionOptions);
+    const sessionOptions = parsedOptions.ok ? parsedOptions.value : undefined;
     byId.set(id, {
       id,
       fireAt,
       note,
       ...(taskSpec !== undefined && taskSpec !== '' ? { taskSpec } : {}),
       ...(external !== undefined && external !== '' ? { external } : {}),
+      ...(sessionOptions !== undefined ? { sessionOptions } : {}),
       ...(firedAt !== undefined ? { firedAt } : {}),
     });
   }

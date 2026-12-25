@@ -331,6 +331,8 @@ export interface SubagentSpawnInput {
   /** 外置智能体 id（settings externalAgents）；缺省=内置 fork。
    * 在场 = 零 fork 分流——简报原文直投外部进程（无会话快照/无本会话工具），终报即工具观察 */
   external?: string;
+  /** 外置 ACP 会话本轮前的动态参数（仅 external 有效；内置 fork 忽略） */
+  sessionOptions?: ExternalSessionOptions;
 }
 
 /** 模型路由决策留痕（tier + reason + 实际承载适配器，随 run 结果可观测） */

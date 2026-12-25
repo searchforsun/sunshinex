@@ -5,12 +5,14 @@
 // （taskSpec 字段），到点 fork 派发由宿主 fire 回调统一执行（subagent.forkDispatch 同款路径）。
 // 仅 sunx 会话注册（harness/index.ts kind 分叉）；接缝缺席（测试直构 Harness）= NOT_SUPPORTED 确定降级。
 import { CodedToolError, RegisteredTool, jsonAbsent } from '../tools';
-import { requireSpawnLabel } from '../subagent';
+import { requireSpawnLabel, SESSION_OPTIONS_PARAM_SCHEMA } from '../subagent';
+import { parseSessionOptions } from '../../config/external-agents';
+import type { ExternalSessionOptions } from '../../types';
 
 /** 定时调度 arm 接缝（宿主注入，harness/index.ts opts.schedule 透传）：id 铸造权在宿主
  *  （sched-<n> 会话内单调——账面寻址键），返回被替换旧调度 id 供回执说明替换语义 */
 export interface ScheduleArmSeam {
-  arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string };
+  arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string; sessionOptions?: ExternalSessionOptions }): { id: string; replacedId?: string };
 }
 
 /** timing 归一单点（两工具共用）：二选一必填（双填/双缺 INVALID_ARG）；delay_seconds 须正数；
@@ -94,7 +96,7 @@ export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['spec', 'agent_id', 'label', 'delay_seconds', 'at_iso', 'external'],
+      required: ['spec', 'agent_id', 'label', 'delay_seconds', 'at_iso', 'external', 'sessionOptions'],
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched executor: goal, key facts, paths, constraints, and ACCEPTANCE criteria (it cannot see this conversation)' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the future dispatch; JSON null = inline subagent' },
@@ -102,6 +104,7 @@ export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
         delay_seconds: { type: ['number', 'null'], description: 'Dispatch after this many seconds; mutually exclusive with at_iso — pass exactly one, the other JSON null' },
         at_iso: { type: ['string', 'null'], description: 'Dispatch at an absolute ISO-8601 timestamp; mutually exclusive with delay_seconds — pass exactly one, the other JSON null' },
         external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents: the future dispatch runs in that product outside this harness — it receives ONLY the spec (clean context already; no session snapshot either way) and reports via the task log; null (default) = built-in fork dispatch' },
+        sessionOptions: SESSION_OPTIONS_PARAM_SCHEMA,
       },
     },
     name: 'schedule_task',
@@ -111,16 +114,25 @@ export function makeScheduleTaskTool(arm?: ScheduleArmSeam): RegisteredTool {
     fullObservation: true,
     executor: async (input) => {
       if (arm === undefined) throw new CodedToolError('NOT_SUPPORTED', 'scheduling requires the timer seam (not wired in this assembly)');
-      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; delay_seconds?: unknown; at_iso?: unknown; external?: unknown };
+      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; delay_seconds?: unknown; at_iso?: unknown; external?: unknown; sessionOptions?: unknown };
       const spec = typeof raw.spec === 'string' ? raw.spec.trim() : '';
       if (spec === '') throw new CodedToolError('INVALID_ARG', 'spec is required: a self-contained brief for the future dispatch (the executor cannot see this conversation)');
       const label = requireSpawnLabel(raw.label).trim();
       // external 归一（null 字面缺席约定同 agent_id）：空串/null 字面 → 缺席（内建 fork）；id 决议留到点
       // 派发 forkDispatch validateSpawnInput（条目清单实时读盘——arm 面无 runner 接缝不预检）
       const external = !jsonAbsent(raw.external) && typeof raw.external === 'string' && raw.external.trim().length > 0 ? raw.external.trim() : undefined;
+      // sessionOptions 归一（同 dispatch 面）：null 字面 → 缺席（保持会话档案默认）；形状非法 INVALID_ARG
+      //（值域由到点 runner 会话目录校验——arm 面只判形状随调度位落档）
+      const sessionOptions = raw.sessionOptions !== undefined && !jsonAbsent(raw.sessionOptions)
+        ? (() => {
+            const parsed = parseSessionOptions(raw.sessionOptions);
+            if (!parsed.ok) throw new CodedToolError('INVALID_ARG', parsed.message);
+            return parsed.value;
+          })()
+        : undefined;
       const note = label;
       const fireAt = parseScheduleFireAt(raw, Date.now());
-      const r = arm.arm({ fireAt, note, taskSpec: spec, ...(external !== undefined ? { external } : {}) });
+      const r = arm.arm({ fireAt, note, taskSpec: spec, ...(external !== undefined ? { external } : {}), ...(sessionOptions !== undefined ? { sessionOptions } : {}) });
       return { exitCode: 0, stdout: scheduleReceipt('task', r.id, fireAt, note, r.replacedId), stderr: '', timedOut: false };
     },
   };

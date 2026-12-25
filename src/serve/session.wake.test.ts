@@ -714,13 +714,15 @@ test('schedule_task external 存档→fire 全链回放：arm 落机制行→行
     timer: { scheduled: undefined as WakeScheduleRecord | undefined, arm(rec: WakeScheduleRecord): void { this.scheduled = rec; } },
     journal: { log: (row: SegRowLike): void => { rows.push(row); } },
   } as unknown as SessionRuntime;
-  armScheduleOn(rt, { fireAt: Date.now(), note: 'nightly', taskSpec: 'brief', external: 'codex' });
+  armScheduleOn(rt, { fireAt: Date.now(), note: 'nightly', taskSpec: 'brief', external: 'codex', sessionOptions: { model: 'm2' } });
   // 行读面从机制行还原——重启重布防的等价形态（存档→fire 全链，非内存直通）
   const replayed = reduceWakeScheduleRows(rows);
   assert.equal(replayed.length, 1, '机制行还原恰一枚调度');
   assert.equal(replayed[0]!.external, 'codex', '存档行携带 external（logScheduleRowOn 落档面）');
+  assert.deepEqual(replayed[0]!.sessionOptions, { model: 'm2' }, '存档行携带 sessionOptions');
   assert.equal(fireScheduledOn(rt, replayed[0]!, 0), true, '受理照常（起轮面零变化）');
   assert.equal(spawned[0]!.external, 'codex', 'fire→forkDispatch 派发外置执行体（存档→fire 同源）');
+  assert.deepEqual(spawned[0]!.sessionOptions, { model: 'm2' }, '到点派发透传 sessionOptions');
   assert.equal(spawned[0]!.prompt, 'brief', 'spec 同源透传');
   // 缺席调度：全链零字段（内建 fork）
   spawned.length = 0;

@@ -378,6 +378,16 @@ test('wake-schedule 行往返：逐字段恒等 + 同 id 末行为准（firedAt 
   assert.deepEqual(bad, []);
 });
 
+test('wake-schedule sessionOptions 往返：净化保留合法键、坏形状丢弃不炸读面', () => {
+  const rows: SegRowLike[] = [
+    { t: 'wake-schedule', id: 'sched-1', fireAt: 100, note: 'n', taskSpec: 'brief', sessionOptions: { model: 'm2', mode: 'plan', config: { thinking: true } } },
+    { t: 'wake-schedule', id: 'sched-2', fireAt: 101, note: 'n2', taskSpec: 'brief', sessionOptions: { model: 5 } },
+  ];
+  const got = reduceWakeScheduleRows(rows);
+  assert.deepEqual(got[0]!.sessionOptions, { model: 'm2', mode: 'plan', config: { thinking: true } });
+  assert.equal('sessionOptions' in got[1]!, false, '坏形状整体丢弃');
+});
+
 test('旧档无 wake-schedule 行=行为不变：reduceWakeScheduleRows 空列 + reduceSegRows 忽略机制行', () => {
   assert.deepEqual(reduceWakeScheduleRows([]), []);
   // 机制行不入转录投影（reduceSegRows 忽略未知行型——防重复入转录）
