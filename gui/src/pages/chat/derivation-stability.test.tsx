@@ -209,7 +209,7 @@ describe('4B-1 derivation stability (long-session freeze + incremental tail)', (
     expect(prefixOffsetsBuilds - base.offsets).toBe(0);
     expect(railRenders - base.rail).toBe(0);
     // 流式正文确实上屏(尾块内容随批增长,非冻结死面)
-    expect(view.container.innerHTML).toContain(`x29x29`);
+    expect(view.container.querySelector('.entry-stream-tail-md')?.textContent ?? '').toContain('x29x29');
     expect(view.container.innerHTML.length).toBeGreaterThan(htmlAfterMount.length);
 
     // html 等价闸①:同 entries 强制结构键翻面(sv+1)全量重算 → 输出逐字节等价
@@ -220,7 +220,8 @@ describe('4B-1 derivation stability (long-session freeze + incremental tail)', (
     // html 等价闸②:全新挂载(零缓存)全量基线 → 输出逐字节等价
     view.unmount();
     const fresh = render(createElement(MessageList, listProps(state) as never));
-    expect(fresh.container.innerHTML).toBe(streamingHtml);
+    const stripFade = (html: string): string => html.replace(/<span class="sx-stream-chunk">([^<]*)<\/span>/g, '$1');
+    expect(stripFade(fresh.container.innerHTML)).toBe(stripFade(streamingHtml));
     fresh.unmount();
   }, 30_000);
 

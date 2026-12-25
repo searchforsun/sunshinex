@@ -298,7 +298,12 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 - 探测：设置页条目 Test 钮，状态闭集 `ok`（cli 版本行 / acp initialize 握手成功，版本号随状态点提示）/ `not_installed`（命令缺席）/ `handshake_failed`（acp 握手不成）/ `error`；失败态卡片整行换 `loginHint` 登录指引——登录态不预判。
 - `approval` 键：`ask`（缺省）/ `deny` / `allow`，acp 传输审批路由（`ask` 经问询卡放行，headless 无问询接缝时按 deny 兜底）；cli 传输不受影响。
 - 并发帽：`SUNSHINEX_EXTERNAL_CONCURRENT`（正整数，缺省 10）——全部外置条目共享同一执行槽，排队等待计入各自 deadline。
-- 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部 CLI 会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；其余条目无 `resumeArgs` = 不可续跑；且仅 cli 传输条目可续跑（acp/text 方言不产出 session id，acp 条目手配 resumeArgs 亦不支持）。
+- 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；cli 条目无 `resumeArgs` = 不可续跑；acp 条目走常驻会话（见下），跨档案归属错配报 `INVALID_ARG`（`session "X" belongs to <specId>, not <id>`）。
+- ACP 常驻会话（acp 传输）：同 label 多次 `spawn` 自动续轮同一 ACP 会话（外部 agent 进程常驻，上下文由其自己保持）；会话键 = spawn label / 后台任务 id（别名同映）/ teammate 名。会话帽 `SUNSHINEX_EXTERNAL_SESSION_CAP`（缺省 12，满帽 LRU 淘汰最旧空闲，teammate 长驻会话 pinned 豁免）、空闲 TTL `SUNSHINEX_EXTERNAL_SESSION_TTL_MS`（缺省 30 分钟，惰性清扫）、取消宽限 `SUNSHINEX_EXTERNAL_CANCEL_GRACE_MS`（缺省 5000ms）。
+- 会话默认值：externalAgents 条目可选 `model` / `mode` / `config` 三键（仅 acp 传输生效，建会话时应用为该条目会话的模型/模式/配置项缺省）。
+- 动态参数：`spawn` / `dispatch_task` / `schedule_task` 的 `external` 参数支持 `sessionOptions`（model/mode/config，逐键覆盖条目默认值）。
+- `external_control` 工具（主链 only；配置了启用外置条目时注册，fork 子智能体工具面不含）：对常驻 ACP 会话做 `status` / `set`（经 ACP `configure()` 改 model/mode/config）/ `cancel`（停当前轮、会话保活）/ `close`（结束进程释放键）/ `reopen`（dead 会话经 `session/load` 重开）；`approval` 字段可逐会话覆写审批档。
+- `resume` 语义（acp 条目）：ready 态直接续轮投递，dead 态走 `session/load`（load-resume）。
 
 ### MCP 服务器（mcp.json）
 
@@ -528,7 +533,7 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 - 自定义角色：项目级放 `<项目>/.sunshinex/agents/{id}/agent.md`，全局级放 `~/.sunshinex/agents/{id}/agent.md`（frontmatter `name`、正文写职责）；可声明 `isolation: worktree` 获得独立工作树（见 5.5）。frontmatter 可选 `enabled`（缺省 `true`；`false` = 从注册表剔除，等同不存在，`/agents` 面板仍可见可再启用）、`model` / `effort`（角色专属模型/思考强度覆写，缺省跟随主对话——设置页预设行与编辑器均可改）。两级装载序 后装遮蔽：全局 → 项目新家（同名就近遮蔽）。启停与增删改：`/agents` 面板或 `sunshinex agents` 子命令。
 - 追加消息（续跑）：`spawn` / `dispatch_task` 传 `resume: <卡片名或后台任务 id>`，指向本会话已终态的子智能体——新任务追加到该执行体的累计上下文（上轮简报、工具轨迹、结论）之后续跑，不新开实例；适合对同一份工作上下文做迭代打磨/修复/追加。还在跑的目标会被拒绝（先等终态，如 `task_wait`），未知名会带回可续跑清单。相互独立的任务不要带 `resume`（保持上下文隔离）；每轮结论照常回写主链一行。
 - 外置执行体：`spawn` 传 `external: <条目id>` 把任务整体派给外部 coding CLI/ACP agent 执行（简报即全部上下文，零本仓工具面；终报回写主链）——条目配置与预置表见「二、配置」外置智能体专节。
-- 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；agent.md frontmatter `executor: external:<条目id>` = 外置成员（每个任务起独立外部进程执行，统一走 ExternalAgentRunner，见「二、配置」外置智能体专节）。
+- 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；agent.md frontmatter `executor: external:<条目id>` = 外置成员（统一走 ExternalAgentRunner：cli 条目每任务起独立外部进程，acp 条目成员持 pinned 常驻会话跨任务复用，见「二、配置」外置智能体专节）。
 
 ### 5.4 会话回退与分叉（/rewind · /fork）
 
@@ -597,7 +602,7 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 
 **预算帽**：环境变量 `SUNSHINEX_TEAM_TOKEN_CAP=<tokens>`；用满后新任务排队，提示 `team budget exhausted`。
 
-**外部执行体**：`executor: external:<条目id>` 的成员（见 5.3 与「二、配置」外置智能体专节）——任务派给外部 coding CLI/ACP agent 独立进程执行，只显示起止与结论；停法同上；命令缺席/握手失败等任务失败并注明（失败态带该条目 `loginHint` 登录指引）。
+**外部执行体**：`executor: external:<条目id>` 的成员（见 5.3 与「二、配置」外置智能体专节）——任务派给外部 coding CLI/ACP agent 执行（acp 条目成员会话 pinned 常驻、跨任务复用），只显示起止与结论；停法同上；命令缺席/握手失败等任务失败并注明（失败态带该条目 `loginHint` 登录指引）。
 
 **流水线**：`sunshinex pipeline <目录> --goal="目标"`（计划→开发→测试→评审→交付，交付前 `y/n`；`--yes` 跳过交互直接批准）。
 

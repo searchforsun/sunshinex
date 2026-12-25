@@ -129,6 +129,23 @@ export function formatEntityMdLink(ref: EntityRef): string {
  * team:/board:/bg:）判实体；磁盘路径一律回落普通文件芯片（日志/转录 .jsonl 都是文件），两类
  * 意图不打架。非实体链接返回 null。
  */
+/** 链接文本就是目标本身（自动链接 `<session:id>` / 模型直写 `[session:id](session:id)`）：
+ *  不能拿它当显示名（会透出 session:/team: 等原始协议字段），交 parse 回退到元信息标题/短名。 */
+export function isRawEntityTargetLabel(label: string, href: string): boolean {
+  const norm = (s: string): string => decodeHrefSafe(s.trim()).replace(/^<(.+)>$/, '$1').replace(/\\/g, '/');
+  const l = norm(label);
+  const h = norm(href);
+  return l !== '' && h !== '' && l === h;
+}
+
+/** 原始目标字段的兜底显形名：剥协议前缀与锚/查询串后取末段（不外露 scheme: 全串） */
+export function rawLinkFallbackLabel(href: string): string {
+  const dec = decodeHrefSafe(href.trim()).replace(/^<(.+)>$/, '$1');
+  const rest = dec.replace(/^[a-z][a-z0-9+.-]{1,}:/i, '').split(/[?#]/)[0] ?? '';
+  const cleaned = rest.replace(/^\/+|\/+$/g, '');
+  return cleaned.split(/[\\/]/).filter((x) => x !== '').pop() ?? '';
+}
+
 export function parseEntityHref(
   rawHref: string,
   opts?: {
@@ -165,10 +182,11 @@ export function parseEntityHref(
       ? lookupSessionMetaHint(rest)
       : undefined;
     const effectiveKind = kind === 'session' && hint?.kind !== undefined ? hint.kind : kind;
+    const fallbackLabel = (kind === 'skill' || kind === 'cmd') ? (rest.split(':').pop() || rest) : rest;
     return {
       kind: effectiveKind,
       id: rest,
-      label: labelOf(hint?.title ?? rest),
+      label: labelOf(hint?.title ?? fallbackLabel),
       ...(hint?.platform !== undefined ? { platform: hint.platform } : {}),
       ...(hint?.file !== undefined ? { file: hint.file } : {}),
     };
@@ -362,7 +380,8 @@ export function rebuildEntityTokens(
   if (!text.includes('](')) return text;
   let running = text;
   running = running.replace(/\[([^\]\n]+)\]\(([^()\s]+)\)/g, (raw, label: string, href: string) => {
-    const parsed = parseEntityHref(href, { label });
+    const rawLabel = isRawEntityTargetLabel(label, href);
+    const parsed = parseEntityHref(href, rawLabel ? undefined : { label });
     if (parsed !== null) return mintEntityToken(parsed, running, ledger);
     // 文件链接反折叠(「有超链接的回到编辑光标跑到最后」):@文件引用发送期
     // 展开([名](./相对#L..)/[名](绝对))原样滞留输入框=textarea 按原文排版而高亮层按 chip 紧凑

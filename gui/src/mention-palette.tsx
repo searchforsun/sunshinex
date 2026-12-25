@@ -24,11 +24,13 @@ import {
   entityComposerIcoClass,
   EntityChipIcon,
   EntityLinkChip,
+  isRawEntityTargetLabel,
   entityLabelOfMention,
   getEntityOpenHandler,
   knownSlashKind,
   lookupEntityRef,
   parseEntityHref,
+  rawLinkFallbackLabel,
   rebuildEntityTokens,
   type EntityRef,
 } from './components/entity-ref';
@@ -366,7 +368,8 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const m2 = /^\[([^\]\n]+)\]\(([^()\s]+)\)$/.exec(tk.text);
       const full = m2?.[1] ?? tk.text;
       const href = m2?.[2] ?? '';
-      const entity = href !== '' ? parseEntityHref(href, { label: full }) : null;
+      const rawEntityLabel = full !== '' && isRawEntityTargetLabel(full, href);
+      const entity = href !== '' ? parseEntityHref(href, rawEntityLabel ? undefined : { label: full }) : null;
       if (entity !== null) {
         if (composer === true) {
           const open = getEntityOpenHandler();
@@ -384,11 +387,16 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
             </span>
           );
         }
-        return <EntityLinkChip key={i} entity={entity} label={full} />;
+        return <EntityLinkChip key={i} entity={entity} label={rawEntityLabel ? entity.label : full} />;
       }
       const anchorM = / (L\d+(?:-L\d+)?)$/.exec(full);
       const range = anchorM?.[1] ?? '';
-      const name = range !== '' ? full.slice(0, full.length - range.length - 1) : full;
+      let name = range !== '' ? full.slice(0, full.length - range.length - 1) : full;
+      if (name === '' || isRawEntityTargetLabel(full, href)) {
+        // 标签为空或就是原始目标字段（模型/粘贴直写路径）：显末段名而非外露路径/协议
+        const bare = rawLinkFallbackLabel(href);
+        if (bare !== '') name = bare;
+      }
       const open = href !== '' && onOpenFile !== undefined ? () => onOpenFile(href.replace(/#[^#]*$/, '')) : undefined;
       return (
         <span

@@ -133,6 +133,14 @@ export function TabStrip(props: TabStripProps): JSX.Element {
     return () => ro.disconnect();
   }, [titles, tabs]);
 
+  // 激活页签滚动入滚区可视（窄栏多签滚区溢出时,新开/切换的页签不被隐藏）
+  useEffect(() => {
+    const el = scrollRef.current?.querySelector<HTMLElement>('.sx-tab.active');
+    if (el !== null && el !== undefined && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+  }, [activeUid, tabs.length]);
+
   // 弹窗外点关闭:判定边界=各自锚容器(+ portal 弹层根)——点条内其他元素同属「其他地方」一律收;
   // 点弹层自身/触发钮不收(触发钮走 click 切换)
   useEffect(() => {

@@ -24,7 +24,7 @@ src/
   warning-filter.ts   # node:sqlite ExperimentalWarning 定点过滤（入口首 import；拒全局静音）
   config.ts           # AGENTS.md 解析器
   catalog/            # 设置存储结构化单点（providers/agents/teams/plugins/mcp/skills/approvals/permissions/voice-models/external-agents/prompts/sunx 模板读写面 + watch；两级合并读 + 结构化写，CLI/TUI/serve 共用）
-  config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels/channels-schema 键解析、effort/request-params/permission-rules/mcp-parse 校验词法叶、agent-teams/permissions/providers/termination/memory/plugins/image-history/voice-models（语音模型清单解析：mode=stream|batch、params 校验、两级整键遮蔽、active 解析零默认）/external-agents（外置智能体清单解析：七家预置缺省展开+逐键覆盖、宽容解析跳条目逐条告警、env ~/$ENV: 展开、恒全局档）
+  config/             # settings.ts 两级装载、root-scheme（ssh:// root 谓词单点）、data-dir（sunxDomainDir/channelsContainerDir/daemonStateRoot 等域目录单点）、channels/channels-schema 键解析、effort/request-params/permission-rules/mcp-parse 校验词法叶、agent-teams/permissions/providers/termination/memory/plugins/image-history/voice-models（语音模型清单解析：mode=stream|batch、params 校验、两级整键遮蔽、active 解析零默认）/external-agents（外置智能体清单解析：七家预置缺省展开+逐键覆盖、宽容解析跳条目逐条告警、env ~/$ENV: 展开、恒全局档、model/mode/config 会话默认值三键）
   tui/                # 交互式终端（ink + React）：session 会话控制器、tui-loop/tail-rewrite 渲染循环、components/、markdown/md-ansi/md-theme/highlight 呈现、session-snapshots、ui-state-disk（§12 分层）、clipboard-image（Ctrl+V 贴图）、selfcheck-smoke
   harness/
     index.ts          # Harness 门面（生产主链唯一入口=KernelRuntime.runTask→Loop 模板）
@@ -48,7 +48,7 @@ src/
     subagent.ts       # 子智能体执行单元（spawn 工具面 + fork 执行/回写/预算/并发护栏；external 分流零 fork 直达外置 runner）
     promote.ts        # 插入发送让路门（前台 exec 在途转后台/阻塞工具让路，ProcessSandbox/execInteractive 双通道）
     tool-args-progress.ts # 工具入参渐进呈现（长参工具观察行前缀）
-    external-agents/  # 外置智能体执行（runner：并发信号量护持+条目实时决议+cli/acp 传输分派+exit/deadline 竞速杀树+续跑登记册双键 32 FIFO；transports/ cli 子进程 headless 拉起+acp JSON-RPC over stdio；dialects claude/codex 行缓冲事件翻译；semaphore 并发帽单点）
+    external-agents/  # 外置智能体执行（runner：并发信号量护在飞 turn + ACP 常驻会话表/帽/TTL/LRU 淘汰/control/别名/dispose + cli/acp 传输分派 + 续跑登记册双键 32 FIFO；acp/：SDK 连接/行过滤/update 归约/ask 桥/ExternalSession 状态机；transports/ cli 子进程 headless；dialects claude/codex 事件翻译；semaphore 并发帽单点）
     worktree.ts       # git worktree 单点模块
     prompts/          # 提示词模板单点（shared 稳定段共享行）+ 槽位注册表（registry：七槽三态 call-time|chain-tail|session-frozen，两级文件覆盖解析单点）
     knowledge/        # 本地向量知识库

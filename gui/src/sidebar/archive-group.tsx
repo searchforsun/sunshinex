@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ArchiveRestore, CircleHelp, Folder, MessagesSquare, Trash2 } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
-import { pathBasename, relTime } from '../ui-util';
+import { pathBasename } from '../ui-util';
+import { LiveTime } from '../components/live-time';
 import { RECENT_VISIBLE_DEFAULT, RECENT_VISIBLE_STEP, rowRunning, useConfirmOutsideCancel } from './project-menu-util';
 import { BusyContent } from '../components/busy';
 
@@ -25,6 +26,8 @@ export interface ArchivedRow {
   groupLabel?: string;
   /** daemon 运行标注(运行中可归档):仅 running 运行时才带 */
   liveSessionId?: string;
+  /** 运行中本轮开始时刻（侧栏时间运行态计时锚点） */
+  runStartedAt?: number;
   awaiting?: boolean;
 }
 
@@ -64,7 +67,7 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
     };
   }, []);
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消删除确认(用户裁定)
-  /** 尾部分页(最大显示条数+「显示更多」;同 RECENTS 10/步进 10 档) */
+  /** 尾部分页(最大显示条数+「显示更多」;同 RECENTS 默认 10/步进 5 档) */
   const [limit, setLimit] = useState(RECENT_VISIBLE_DEFAULT);
   const visible = (rows ?? []).slice(0, limit);
   const hidden = (rows ?? []).length - visible.length;
@@ -97,7 +100,7 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
             <span className="sx-archive-title-row">
               <span className="sx-archive-title">{r.title ?? r.id}</span>
               {/* kind 徽标退役(「Sunx 标签去掉」):归档行与普通行同款零徽标 */}
-              <span className="sx-archive-time">{relTime(r.updatedAt)}</span>
+              <span className="sx-archive-time"><LiveTime ts={running && r.runStartedAt !== undefined ? r.runStartedAt : r.updatedAt} /></span>
             </span>
             <span className="sx-archive-slug-row">
               {/* 归档 Sunx 先示所属群组（「归档的要显示所属群组」），

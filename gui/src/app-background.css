@@ -234,14 +234,7 @@ html[data-app-bg] .sx-tab-empty-card {
 html[data-app-bg] .sx-tab-empty-card:hover {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
-/* 终端：dock 条/画布容器透明，xterm 透明主题（allowTransparency + theme 透明底） */
-html[data-app-bg] .terminal-dock-strip,
-html[data-app-bg] .terminal-dock-body { background: transparent; }
-html[data-app-bg] .sx-pty { background: transparent; }
-html[data-app-bg] .sx-pty .xterm,
-html[data-app-bg] .sx-pty .xterm-viewport,
-html[data-app-bg] .sx-pty .xterm-screen,
-html[data-app-bg] .sx-pty .xterm .xterm-scrollable-element { background-color: transparent !important; }
+/* 终端：保持 surface 实底（透明背景图模式下终端正文/页签条仍不透明，避免终端文字直接浮在背景图上） */
 /* 右侧页签条右上角 + 钮：首层显示背景图；sticky 贴右时仍实底挡滚动页签 */
 html[data-app-bg] .sx-strip-newtab { background: var(--surface); isolation: isolate; }
 html[data-app-bg] .sx-strip-newtab::after {

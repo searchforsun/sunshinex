@@ -7,6 +7,7 @@ import { GuiDaemon } from './daemon';
 import { SessionRuntime } from './session';
 import type { RunEndInfo } from './session';
 import { ScriptedAdapter } from '../model/adapter';
+import { readSessionMeta } from '../session/journal';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult } from '../types';
 
@@ -262,5 +263,67 @@ test('createSession mode:read-only 内部放行（不抢 active）；HTTP /sessi
     const body = (await resp.json()) as { error?: string };
     assert.equal(body.error, 'invalid mode');
     assert.equal(daemon.activeId(), undefined, '被拒请求不改 active');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// 侧栏时间锚点：运行中暴露本轮起点；开始/结束/暂停/失败都刷新 meta.updatedAt
+// ---------------------------------------------------------------------------------------------
+
+test('runStartedAt：运行中暴露本轮起点，收尾/中断/失败后消失', { timeout: 20_000 }, async () => {
+  await withSession(new HangingAdapter(), async ({ session }) => {
+    const t0 = Date.now();
+    assert.deepEqual(session.submit('长任务'), { ok: true });
+    await waitFor(() => session.liveStatus() === 'running', 3000);
+    const started = session.runStartedAt();
+    assert.ok(started !== undefined && started >= t0, '运行中暴露本轮起点');
+    assert.deepEqual(session.interrupt(), { ok: true });
+    await waitFor(() => session.status() === 'idle', 10_000);
+    assert.equal(session.runStartedAt(), undefined, '收尾后不暴露运行起点');
+  });
+  const origErr = console.error;
+  console.error = () => {};
+  try {
+    await withDaemon(new PoisonAdapter(), async ({ daemon, root }) => {
+      const r = daemon.createSession(root, { activate: false });
+      assert.ok(r.ok);
+      const session = daemon.get(r.value.sessionId)!;
+      session.ensureJournalMinted();
+      const jid = session.attachedJournalId!;
+      const t0 = Date.now();
+      session.submit('explode');
+      await waitFor(() => session.status() === 'idle', 10_000);
+      assert.equal(session.runStartedAt(), undefined, '失败收尾后不暴露运行起点');
+      const meta = readSessionMeta(session.dataDir, jid);
+      assert.ok(meta.updatedAt !== undefined && meta.updatedAt >= t0, '失败无 outcome 也刷新 updatedAt');
+      await session.teardown();
+    });
+  } finally {
+    console.error = origErr;
+  }
+});
+
+test('会话列表行：运行中附 runStartedAt；收尾后 runStartedAt 消失、updatedAt 刷新为收尾时刻', { timeout: 20_000 }, async () => {
+  await withDaemon(new HangingAdapter(), async ({ daemon, http, root, H }) => {
+    const r = daemon.createSession(root, { activate: false });
+    assert.ok(r.ok);
+    const sid = r.value.sessionId;
+    const session = daemon.get(sid)!;
+    session.submit('长任务');
+    await waitFor(() => session.liveStatus() === 'running' && session.attachedJournalId !== undefined, 3000);
+    const jid = session.attachedJournalId!;
+    const started = session.runStartedAt()!;
+    const fetchRows = async (): Promise<Array<Record<string, unknown>>> =>
+      (await (await fetch(`${http}/sessions?root=${encodeURIComponent(root)}`, { headers: H })).json()) as Array<Record<string, unknown>>;
+    const liveRow = (await fetchRows()).find((x) => x.id === jid);
+    assert.ok(liveRow !== undefined, '运行中会话行在场');
+    assert.equal(liveRow.runStartedAt, started, '运行中行附本轮开始时刻');
+    assert.equal(session.interrupt().ok, true);
+    await waitFor(() => session.status() === 'idle', 10_000);
+    const idleRow = (await fetchRows()).find((x) => x.id === jid);
+    assert.ok(idleRow !== undefined, '收尾后会话行在场');
+    assert.equal(idleRow.runStartedAt, undefined, '收尾后不附 runStartedAt');
+    assert.ok(typeof idleRow.updatedAt === 'number' && idleRow.updatedAt >= started, '收尾刷新 updatedAt');
+    await session.teardown();
   });
 });

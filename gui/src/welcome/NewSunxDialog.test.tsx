@@ -419,7 +419,6 @@ function recentsProps(
     recents,
     recentLimit: 10,
     onShowMore: () => undefined,
-    onCollapse: () => undefined,
     activeSessionId: '',
     runningIds: new Set<string>(),
     journalOfSession: new Map<string, string>(),

@@ -426,8 +426,8 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
   });
 });
 
-describe('ProjectMenu G14.115 RECENTS 分页显形(默认 10 条,步进 10,收起复位)', () => {
-  it('默认只示 10 条+尾行「Show more」;每次步进 10;全放后「Collapse」复位;分区头折叠再展开回默认', async () => {
+describe('ProjectMenu G14.115 RECENTS 分页显形(默认 10 条,步进 5,无收起,折叠复位)', () => {
+  it('默认只示 10 条+尾行「Show more」;每次 +5 可连点至全量;去掉「Collapse」;分区头折叠再展开回默认', async () => {
     const conn = makeConn();
     conn.recentSessions = async () =>
       Array.from({ length: 25 }, (_, i) => ({
@@ -437,25 +437,23 @@ describe('ProjectMenu G14.115 RECENTS 分页显形(默认 10 条,步进 10,收�
     await waitFor(() => expect(screen.getByText('session 0')).toBeDefined());
     expect(screen.queryByText('session 10')).toBeNull(); // 默认只示 10
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.getByText('session 19')).toBeDefined();
-    expect(screen.queryByText('session 20')).toBeNull(); // 步进 10,不一次放完
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.getByText('session 24')).toBeDefined(); // 全量 25
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+    expect(screen.getByText('session 14')).toBeDefined();
+    expect(screen.queryByText('session 15')).toBeNull(); // 每次步进 5
+    // 主动折叠最近会话:已展开的 5 条随之收起,再展开回默认 10 条
+    fireEvent.click(screen.getByRole('button', { name: 'Recents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recents' }));
     expect(screen.getByText('session 9')).toBeDefined();
-    expect(screen.queryByText('session 10')).toBeNull(); // 收起复位默认
-    // 分区头折叠→再展开:同样回默认显形
+    expect(screen.queryByText('session 10')).toBeNull();
+    // 多次点击显示更多直到全量
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText('session 24')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Recents' })); // 折叠(复位)
-    fireEvent.click(screen.getByRole('button', { name: 'Recents' })); // 再展开
-    expect(screen.getByText('session 9')).toBeDefined();
-    expect(screen.queryByText('session 10')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull(); // 收起已退役
   });
 
-  it('会话数 ≤ 10:无分页尾行(Show more/Collapse 均不示)', async () => {
+  it('会话数 ≤ 10:无分页尾行(Show more 不示;Collapse 永不示)', async () => {
     const conn = makeConn();
     conn.recentSessions = async () =>
       Array.from({ length: 10 }, (_, i) => ({

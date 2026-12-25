@@ -3,13 +3,13 @@ import type { SessionRow } from '../connection';
 import { t, useLanguage } from '../i18n';
 import { ChevronRight, SquarePen } from 'lucide-react';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
-import { RECENT_VISIBLE_DEFAULT, SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
+import { SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
 import type { SessionEditTarget } from './project-menu-util';
 import { sortSidebarSessions } from './sidebar-session-sort';
 
 /** RECENTS 区(D32 批PM-4 自 ProjectMenu 平移,行为零变化):分区头(折叠 + 默认工作区✎)
- *  + 最近会话行(G14.52 运行圆点/未读点)+ G14.115 尾行分页(显示更多/收起)。纯渲染件,
- *  数据/动作 props 注入——折叠复位与分页窗留宿主(onToggleRecents/onShowMore/onCollapse)。 */
+ *  + 最近会话行(G14.52 运行圆点/未读点)+ G14.115 尾行分页(可连点「显示更多」,每次 +5)。
+ *  纯渲染件,数据/动作 props 注入——折叠复位与分页窗留宿主(onToggleRecents/onShowMore)。 */
 interface RecentsSectionProps {
   readonly recentsOpen: boolean;
   readonly onToggleRecents: () => void;
@@ -22,7 +22,6 @@ interface RecentsSectionProps {
   readonly recents: Array<SessionRow & { root: string; slug: string }> | null;
   readonly recentLimit: number;
   readonly onShowMore: () => void;
-  readonly onCollapse: () => void;
   readonly activeSessionId: string;
   readonly runningIds: ReadonlySet<string>;
   readonly journalOfSession: ReadonlyMap<string, string>;
@@ -46,12 +45,12 @@ interface RecentsSectionProps {
 
 export const RecentsSection = memo(function RecentsSection(props: RecentsSectionProps): JSX.Element {
   useLanguage(); // memo 响应面:语言同步强制重渲染(memo bail 否则永钉启动期语言,混排根修)
-  const { recentsOpen, onToggleRecents, onNewChat, recents, recentLimit, onShowMore, onCollapse, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, pinnedIds, onPinRow, onEditRow } = props;
+  const { recentsOpen, onToggleRecents, onNewChat, recents, recentLimit, onShowMore, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, pinnedIds, onPinRow, onEditRow } = props;
   /** T6 行内归档确认 morph:存确认中的行 id('' = 无;行级单份,他行点击即换位) */
   const [confirmId, setConfirmId] = useState('');
   useConfirmOutsideCancel(confirmId, () => setConfirmId('')); // 点外部取消归档确认(用户裁定)
   /** 最近会话沿用侧栏统一会话序:24h 活跃按首次活跃时间定位,不随最新活动时间跳序 */
-  const orderedRecents = sortSidebarSessions(recents ?? []);
+  const orderedRecents = sortSidebarSessions(recents ?? []).filter((r) => !pinnedIds.has(r.id));
   return (
     <>
         {/* RECENTS 在 PROJECTS 下侧(用户裁定);空态「暂无最近会话」占位 */}
@@ -101,7 +100,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
         <div className={`sx-collapse sx-collapse-recents${recentsOpen ? ' open' : ''}`}>
         <ul className="recent-list" aria-label="recent sessions">
           {recents !== null && recents.length === 0 && <li className="no-sessions">{t('No recent sessions', '暂无最近会话')}</li>}
-          {orderedRecents.filter((r) => !pinnedIds.has(r.id)).slice(0, recentLimit).map((r) => {
+          {orderedRecents.slice(0, recentLimit).map((r) => {
             // G14.2xx running 身份按会话记(runningIds 含本行映射会话);他会话看 daemon 标注
             const active =
               activeSessionId !== '' &&
@@ -125,6 +124,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                     } catch { return {}; }
                   })()) }}
                 updatedAt={r.updatedAt}
+                {...(r.runStartedAt !== undefined ? { runStartedAt: r.runStartedAt } : {})}
                 active={active}
                 running={running}
                 awaiting={r.awaiting === true}
@@ -152,41 +152,23 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
               />
             );
           })}
-          {/* G14.115 尾行分页控件:有藏 >「显示更多」(步进 10);已全放且曾展开 >「收起」复位 */}
-          {recents !== null && recents.length > RECENT_VISIBLE_DEFAULT && (
-            recents.length > recentLimit ? (
-              <li
-                key="recent-more"
-                className="recent-more"
-                role="button"
-                tabIndex={0}
-                onClick={onShowMore}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onShowMore();
-                  }
-                }}
-              >
-                {t('Show more', '显示更多')}
-              </li>
-            ) : recentLimit > RECENT_VISIBLE_DEFAULT ? (
-              <li
-                key="recent-less"
-                className="recent-more"
-                role="button"
-                tabIndex={0}
-                onClick={onCollapse}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onCollapse();
-                  }
-                }}
-              >
-                {t('Collapse', '收起')}
-              </li>
-            ) : null
+          {/* G14.115 尾行分页控件:还有隐藏行即出「显示更多」(每次 +5,可连点至全量) */}
+          {recents !== null && orderedRecents.length > recentLimit && (
+            <li
+              key="recent-more"
+              className="recent-more"
+              role="button"
+              tabIndex={0}
+              onClick={onShowMore}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onShowMore();
+                }
+              }}
+            >
+              {t('Show more', '显示更多')}
+            </li>
           )}
         </ul>
         </div>

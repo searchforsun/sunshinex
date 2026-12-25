@@ -42,3 +42,24 @@ describe('markdown Windows 路径链接保护', () => {
     expect(onOpen).toHaveBeenCalledWith(win);
   });
 });
+
+describe('markdown 路径目标空格/括号归一（模型直写路径不外露原文）', () => {
+  it('未编码空格与括号编码为 %20/%28/%29，title 保留；普通非路径链接不误伤', () => {
+    expect(normalizeMarkdownLinkPaths('[报告](D:/My Project/a (1).md)')).toBe('[报告](D:/My%20Project/a%20%281%29.md)');
+    expect(normalizeMarkdownLinkPaths('[报告](D:/My Project/a.md "标题")')).toBe('[报告](D:/My%20Project/a.md "标题")');
+    expect(normalizeMarkdownLinkPaths('[目录](src/my dir/)')).toBe('[目录](src/my%20dir/)');
+    expect(normalizeMarkdownLinkPaths('[x](hello world)')).toBe('[x](hello world)');
+    expect(normalizeMarkdownLinkPaths('[x](https://example.com/a(b))')).toBe('[x](https://example.com/a(b))');
+  });
+  it('渲染为文件/目录芯片并还原完整路径点击', () => {
+    const onOpen = vi.fn();
+    const { container } = render(<>{renderMdCached('[报告](D:/My Project/a.md) 与 [目录](src/my dir/)', buildMdComponents(onOpen))}</>);
+    const chips = [...container.querySelectorAll('.file-link')] as HTMLElement[];
+    expect(chips.length).toBe(2);
+    expect(chips[0]!.textContent).toBe('a.md');
+    expect(chips[1]!.textContent).toBe('my dir');
+    fireEvent.click(chips[0]!);
+    fireEvent.click(chips[1]!);
+    expect(onOpen.mock.calls.map((c) => c[0])).toEqual(['D:/My Project/a.md', 'src/my dir/']);
+  });
+});

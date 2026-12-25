@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
-import { isDefaultWorkspaceRow, loadStoredMap, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
+import { isDefaultWorkspaceRow, loadStoredMap, persistCappedMap, shortLocalTime } from '../ui-util';
+import { LiveTime } from '../components/live-time';
 import { t } from '../i18n';
 import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
@@ -140,9 +141,19 @@ export function stampSeen(
   return conn.saveAppSeen(seen).then(() => undefined, () => undefined);
 }
 
-/** G14.115 RECENTS 分页显形:默认 10 条(约近 3 天窗),「显示更多」步进 10,上限=全量;收起复位 */
+/** G14.115 RECENTS 分页显形:默认 10 条(约近 3 天窗),「显示更多」每次 +5、可连续点至全量;折叠复位 */
 export const RECENT_VISIBLE_DEFAULT = 10;
-export const RECENT_VISIBLE_STEP = 10;
+export const RECENT_VISIBLE_STEP = 5;
+
+/** 左栏滚动区上下边缘渐隐判定（纯函数）：仅当内容真可纵向滚动时启用；
+ *  顶部渐隐在滚离顶部才出现，底部渐隐在未到底时出现（到顶/到底立即隐藏）。 */
+export function sideScrollFadeOf(el: { scrollTop: number; clientHeight: number; scrollHeight: number }): { top: boolean; bottom: boolean } {
+  if (el.scrollHeight <= el.clientHeight + 1) return { top: false, bottom: false };
+  return {
+    top: el.scrollTop > 1,
+    bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1,
+  };
+}
 
 /** 会话统计行(G14.17 回溯面):旁车 meta 有几段拼几段——轮/步/建档时刻;RECENTS 与搜索行
  *  tooltip 消费,空 meta 返回 ''(行 tooltip 退化为标题+id)。结构面签名(轮/步/建档时刻,
@@ -412,6 +423,8 @@ export function SessionRow(props: {
   readonly labelSub?: string;
   readonly info: SessionRowInfo;
   readonly updatedAt: number;
+  /** 运行中本轮开始时刻（daemon 行 runStartedAt）：运行态计时锚点；缺席回落 updatedAt */
+  readonly runStartedAt?: number;
   readonly active: boolean;
   readonly running: boolean;
   /** 会话待确认(主菜单「?」图标):运行中遇 ask/approval 挂起,转圈换 ? 图标 */
@@ -594,7 +607,7 @@ export function SessionRow(props: {
             <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
           </span>
         )}
-        {relTime(props.updatedAt)}
+        <LiveTime ts={props.running && props.runStartedAt !== undefined ? props.runStartedAt : props.updatedAt} />
       </span>
       <span className="session-row-actions">
         <ArchiveConfirmButton

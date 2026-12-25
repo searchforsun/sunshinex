@@ -311,6 +311,8 @@ export class SessionRuntime {
   current?: CurrentRun;
   /** 主链在飞标志（done 收束即 false）——收尾落档期 current 仍持并发锁，liveStatus() 已不标运行中 */
   private runLive = false;
+  /** 当前轮起点（epoch ms，submit 开轮落值）：列表行运行态计时锚点 */
+  private runStartedAtMs: number | undefined;
   /** 轮收尾观察者（一次性；run finally 清空——定时任务执行记录）。finally 内 current 清位后同步回调 */
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
   /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象）。
@@ -1071,6 +1073,11 @@ ${this.sessionCharter ?? ''}` }
     return this.current !== undefined && this.runLive ? 'running' : 'idle';
   }
 
+  /** 当前运行轮起点（epoch ms；仅主链运行中有效）：列表行运行态计时锚点 */
+  runStartedAt(): number | undefined {
+    return this.liveStatus() === 'running' ? this.runStartedAtMs : undefined;
+  }
+
   /** 轮收尾观察者（一次性）：下一次 run 收尾时回调并清空观察者集合；返回注销函数。
    *  定时任务执行记录回填用——回调错误吞掉（观察者失败不影响收尾） */
   onRunEnd(cb: (info: RunEndInfo) => void): () => void {
@@ -1177,6 +1184,7 @@ ${this.sessionCharter ?? ''}` }
     // G14.2xx 立即停止:run 信号装入沙箱——interrupt 时在途 exec 子进程即刻收割(不再等步边界)
     this.runtimeImpl.harness.sandbox.setRunSignal?.(abort.signal);
     const startedAt = Date.now();
+    this.runStartedAtMs = startedAt;
     // G14.100 本轮改动基线(run 前 git 变动集):收尾差集=本轮 bash 面增量(runmeta.changes 供 GUI 汇总
     // 条;快照族路径已改冻结快照面,git 面只补 bash 改动)。基线 promise 收尾 await——
     // 旧 void 竞态:轮很短时基线可能在轮末才落,差集吞掉本轮改动
@@ -1400,22 +1408,26 @@ ${this.sessionCharter ?? ''}` }
         // G14.17 会话级旁车 meta 累积：runs/steps/tokens/秒数/缓存与 prompt 累计/末次上文占用/
         // 模型档位——列表与回溯面零重放直读（读旧值算累计,单 run 锁下无并发写面）
         const journalId = this.journal?.currentId;
-        if (journalId !== undefined && outcome !== undefined) {
+        if (journalId !== undefined) {
           const prev = readSessionMeta(this.dataDir, journalId);
           const u = this.runUsage;
           const model = this.runtimeImpl.harness.model;
           writeSessionMeta(this.dataDir, journalId, {
+            // 结束/暂停/失败等轮收尾事件统一刷新时间戳（失败无 outcome 也落 updatedAt——侧栏
+            // 时间锚点只在开始/结束/暂停/失败等生命周期事件推进，不被流式写盘次数重置）
             updatedAt: endedTs,
             root: this.root,
-            runs: (prev.runs ?? 0) + 1,
-            ...(this.kernel.stats().sessionSteps > 0 ? { steps: this.kernel.stats().sessionSteps } : {}), // 累计口径覆盖写(stats 权威)
-            tokens: (prev.tokens ?? 0) + (outcome.tokensUsed ?? 0),
-            seconds: (prev.seconds ?? 0) + seconds,
-            ...(u !== undefined ? { cacheTokens: (prev.cacheTokens ?? 0) + u.cache, promptTokens: (prev.promptTokens ?? 0) + u.prompt } : {}),
-            ...(this.runCtxUsed !== undefined ? { ctxUsed: this.runCtxUsed } : {}),
-            ctxWindow: resolveRunWindow(model, this.settingsEnv),
-            ...(model.label !== undefined ? { model: model.label } : { model: model.provider }),
-            ...(this.effort !== undefined ? { effort: this.effort } : {}),
+            ...(outcome !== undefined ? {
+              runs: (prev.runs ?? 0) + 1,
+              ...(this.kernel.stats().sessionSteps > 0 ? { steps: this.kernel.stats().sessionSteps } : {}), // 累计口径覆盖写(stats 权威)
+              tokens: (prev.tokens ?? 0) + (outcome.tokensUsed ?? 0),
+              seconds: (prev.seconds ?? 0) + seconds,
+              ...(u !== undefined ? { cacheTokens: (prev.cacheTokens ?? 0) + u.cache, promptTokens: (prev.promptTokens ?? 0) + u.prompt } : {}),
+              ...(this.runCtxUsed !== undefined ? { ctxUsed: this.runCtxUsed } : {}),
+              ctxWindow: resolveRunWindow(model, this.settingsEnv),
+              ...(model.label !== undefined ? { model: model.label } : { model: model.provider }),
+              ...(this.effort !== undefined ? { effort: this.effort } : {}),
+            } : {}),
           });
         }
       })

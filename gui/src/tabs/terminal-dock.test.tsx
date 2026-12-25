@@ -187,3 +187,26 @@ describe('TerminalDock 页签拖动重排(2026-12-04 用户裁定「拖动排序
     expect((screen.getByLabelText('Rename terminal tab').closest('.terminal-dock-tab') as HTMLElement).draggable).toBe(false);
   });
 });
+
+describe('TerminalDock 页签溢出收口(2026-12-26 用户裁定「+× 不能被挤出视口,宽度不够固定在后,隐藏页签」)', () => {
+  it('页签与 + 同入横向滚区(同侧栏页签条),面板 × 在滚区外常显;宽裕时 + 跟随末签后不钉右', () => {
+    seed('s1', [{ uid: 'dock-term-1', name: '终端1' }, { uid: 'dock-term-2', name: '终端2' }]);
+    render(<TerminalDock conn={CONN} sessionId="s1" root="/w/demo" ptyIdFor={() => undefined} onPtyAllocated={() => {}} onCloseTab={() => {}} onHide={() => {}} onHeightChange={() => {}} />);
+    const scroll = document.querySelector('.terminal-dock-strip-scroll');
+    const addWrap = document.querySelector('.terminal-dock-newtab');
+    const close = screen.getByRole('button', { name: 'close terminal dock' });
+    expect(scroll).not.toBeNull();
+    expect(addWrap?.parentElement).toBe(scroll);
+    expect(addWrap?.previousElementSibling?.classList.contains('terminal-dock-tab')).toBe(true);
+    expect(addWrap?.classList.contains('is-pinned')).toBe(false); // jsdom 无布局宽,未溢出
+    expect(close.closest('.terminal-dock-strip-scroll')).toBeNull(); // 面板 × 恒在滚区外
+    expect(close.parentElement?.classList.contains('terminal-dock-strip')).toBe(true);
+  });
+
+  it('双击改名:编辑态页签挂 renaming(放宽输入框),关闭/提交后摘除', () => {
+    seed('s1', [{ uid: 'dock-term-1', name: '终端1' }]);
+    render(<TerminalDock conn={CONN} sessionId="s1" root="/w/demo" ptyIdFor={() => undefined} onPtyAllocated={() => {}} onCloseTab={() => {}} onHide={() => {}} onHeightChange={() => {}} />);
+    fireEvent.doubleClick(screen.getByText('终端1'));
+    expect(screen.getByRole('textbox', { name: 'Rename terminal tab' }).closest('.terminal-dock-tab')?.classList.contains('renaming')).toBe(true);
+  });
+});

@@ -19,9 +19,10 @@ import { DEFAULT_GROUP_ID } from './sunx-groups';
 export async function handleSessionsRecent(io: SessionHandlerIo, res: http.ServerResponse): Promise<void> {
   type RecentRow = {
     id: string; file: string; updatedAt: number; firstUser?: string; root: string; slug: string;
-  } & Partial<Pick<SessionSidecarMeta, 'title' | 'kind' | 'scheduled' | 'runs' | 'steps' | 'tokens' | 'seconds' | 'cacheTokens' | 'promptTokens' | 'childTokens' | 'ctxUsed' | 'ctxWindow' | 'model' | 'effort'>> & { createdAt?: string; liveSessionId?: string };
+  } & Partial<Pick<SessionSidecarMeta, 'title' | 'kind' | 'scheduled' | 'runs' | 'steps' | 'tokens' | 'seconds' | 'cacheTokens' | 'promptTokens' | 'childTokens' | 'ctxUsed' | 'ctxWindow' | 'model' | 'effort'>> & { createdAt?: string; liveSessionId?: string; runStartedAt?: number };
   const out: RecentRow[] = [];
   const liveByJournal = liveSessionByJournal(io.sessions); // G14.52:行附活跃会话 id(运行圆点直比)
+  const startedByJournal = runStartedByJournal(io.sessions);
   const awaiting = awaitingByJournal(io.sessions); // 行附待确认标注(主菜单「?」图标)
   // projects 区扫描脚手架走 forEachProjectSlug 单点（D89②）；root 语义本面自裁——
   // 缺 workspace.json 的 slug-only 行不参与 RECENTS（无 root 不可 attach）;
@@ -60,6 +61,7 @@ export async function handleSessionsRecent(io: SessionHandlerIo, res: http.Serve
               root,
               slug,
               ...(liveByJournal.get(r.id) !== undefined ? { liveSessionId: liveByJournal.get(r.id) } : {}),
+              ...(startedByJournal.get(r.id) !== undefined ? { runStartedAt: startedByJournal.get(r.id) } : {}),
               ...(awaiting.has(r.id) ? { awaiting: true } : {}),
             });
           }
@@ -82,6 +84,7 @@ export async function handleSessions(io: SessionHandlerIo, req: http.IncomingMes
   // G14.52:行附 liveSessionId(journal ↔ 活跃会话反查)——GUI 侧栏行运行圆点直比会话 id,
   // 不再依赖 attach 时的本地映射(新建会话首条 append 前无 journal id,映射缺位圆点不亮)
   const liveByJournal = liveSessionByJournal(io.sessions);
+  const startedByJournal = runStartedByJournal(io.sessions);
   const awaitingSet = awaitingByJournal(io.sessions); // 待确认标注(主菜单「?」图标)
   // 行根现取(会话 hover 首显真根——旁车 root 落档前行会错显主工作区路径/分支):
   // 旁车 root 要 run 收尾才落(<journalId>.meta.json),建档后首轮前 sr.root 缺场=行回落主工作区
@@ -94,7 +97,8 @@ export async function handleSessions(io: SessionHandlerIo, req: http.IncomingMes
     const live = liveByJournal.get(r.id);
     const runtime = runtimeByJournal.get(r.id);
     const liveRoot = runtime?.root;
-    const row = { ...r, ...(liveRoot !== undefined && liveRoot !== '' ? { root: liveRoot } : {}), ...(live !== undefined ? { liveSessionId: live } : {}) };
+    const runStartedAt = startedByJournal.get(r.id);
+    const row = { ...r, ...(liveRoot !== undefined && liveRoot !== '' ? { root: liveRoot } : {}), ...(live !== undefined ? { liveSessionId: live } : {}), ...(runStartedAt !== undefined ? { runStartedAt } : {}) };
     return awaitingSet.has(r.id) ? { ...row, awaiting: true as const } : row;
   });
   io.send(res, 200, rows);
@@ -115,6 +119,18 @@ function byJournal<T>(sessions: Map<string, SessionRuntime>, predicate: (s: Sess
 
 export function liveSessionByJournal(sessions: Map<string, SessionRuntime>): Map<string, string> {
   return byJournal(sessions, (s) => s.liveStatus() === 'running', (s) => s.id);
+}
+
+/** 运行中会话本轮开始时刻（journalId → epoch ms；列表行计时锚点） */
+export function runStartedByJournal(sessions: Map<string, SessionRuntime>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const s of sessions.values()) {
+    if (s.liveStatus() !== 'running') continue;
+    const jid = s.attachedJournalId;
+    const started = s.runStartedAt();
+    if (jid !== undefined && started !== undefined) out.set(jid, started);
+  }
+  return out;
 }
 
 /** GET /sunx/sessions：扫 sunx 域容器
@@ -168,6 +184,7 @@ export function enumerateContainerSessions(opts: {
     return [];
   }
   const liveByJournal = liveSessionByJournal(opts.sessions);
+  const startedByJournal = runStartedByJournal(opts.sessions);
   const awaitingSet = awaitingByJournal(opts.sessions);
   const statusByJournal = byJournal(opts.sessions, () => true, (s) => s.liveStatus());
   const out: Array<Record<string, unknown>> = [];
@@ -178,6 +195,7 @@ export function enumerateContainerSessions(opts: {
     if (opts.skipMissingDataDir === true && !fs.existsSync(dataDir)) continue;
     for (const r of listSessions(dataDir)) {
       const live = liveByJournal.get(r.id);
+      const startedAt = startedByJournal.get(r.id);
       const status = statusByJournal.get(r.id);
       out.push({
         id: r.id,
@@ -192,6 +210,7 @@ export function enumerateContainerSessions(opts: {
         ...(r.steps !== undefined ? { steps: r.steps } : {}),
         ...(r.createdAt !== undefined ? { createdAt: r.createdAt } : {}),
         ...(live !== undefined ? { liveSessionId: live } : {}),
+        ...(startedAt !== undefined ? { runStartedAt: startedAt } : {}),
         ...(awaitingSet.has(r.id) ? { awaiting: true as const } : {}),
         ...(status !== undefined ? { status } : {}),
         ...opts.domainColumns(r, domainDir),
@@ -275,9 +294,10 @@ export function handleSessionArchive(io: SessionHandlerIo, res: http.ServerRespo
 /** GET /sessions/archived(归档页数据源):跨工作区扫描各 slug 的 archived 档,archivedAt 降序;
  *  行带 slug+root(来源项目标注)——不设 isDefaultWs 过滤(项目会话同样可归档) */
 export function handleSessionsArchived(io: SessionHandlerIo, res: http.ServerResponse): void {
-  type ArchivedRow = { id: string; slug: string; root: string; title?: string; updatedAt: number; archivedAt: number; liveSessionId?: string; awaiting?: true; kind?: string };
+  type ArchivedRow = { id: string; slug: string; root: string; title?: string; updatedAt: number; archivedAt: number; liveSessionId?: string; runStartedAt?: number; awaiting?: true; kind?: string };
   const out: ArchivedRow[] = [];
   const liveByJournal = liveSessionByJournal(io.sessions); // 运行中可归档:行附运行/待确认标注(与 recent 同源)
+  const startedByJournal = runStartedByJournal(io.sessions);
   const awaitingSet = awaitingByJournal(io.sessions);
   // projects 区扫描脚手架走 forEachProjectSlug 单点（D89②）；root 语义本面自裁——缺档/坏档 '' 兜底、不过滤
   forEachProjectSlug(
@@ -286,10 +306,12 @@ export function handleSessionsArchived(io: SessionHandlerIo, res: http.ServerRes
       for (const r of listSessions(dataDir)) {
         if (r.archived !== true || r.archivedAt === undefined) continue;
         const live = liveByJournal.get(r.id);
+        const runStartedAt = startedByJournal.get(r.id);
         out.push({
           id: r.id, slug, root, ...(r.title !== undefined ? { title: r.title } : {}), updatedAt: r.updatedAt, archivedAt: r.archivedAt,
           ...(r.kind !== undefined ? { kind: r.kind } : {}), // sunx 形态透出（归档行徽标）
           ...(live !== undefined ? { liveSessionId: live } : {}),
+          ...(runStartedAt !== undefined ? { runStartedAt } : {}),
           ...(awaitingSet.has(r.id) ? { awaiting: true as const } : {}),
         });
       }

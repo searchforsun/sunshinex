@@ -8,6 +8,8 @@ import {
   ENTITY_DRAG_MIME,
   EntityOpenerContext,
   mintEntityToken,
+  rebuildEntityTokens,
+  registerSessionMetaHint,
   serializeEntityDrag,
   setEntityOpenHandler,
   setKnownSlashCommands,
@@ -309,5 +311,83 @@ describe('entity chip rendering & interactions', () => {
     expect([...entityRows].map((el) => el.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']); // 全局游标落首行
     fireEvent.click(entityRows[0]!);
     expect(onPickEntity).toHaveBeenCalledWith(rows[0]);
+  });
+});
+
+describe('实体链接原始协议字段不外露（自动链接/标签=目标）', () => {
+  it('autolink 与 [target](target) 芯片显示回退名而非 session:/team: 原始字段', async () => {
+    const { container } = render(
+      <ReactMarkdown
+        remarkPlugins={MD_REMARK_PLUGINS}
+        rehypePlugins={MD_REHYPE_PLUGINS}
+        urlTransform={keepUrl}
+        components={buildMdComponents(() => undefined)}
+      >
+        {'<session:sess_auto1> <team:team_auto2> [skill:sunshinex:bro](skill:sunshinex:bro) <cmd:status>'}
+      </ReactMarkdown>,
+    );
+    const chips = [...container.querySelectorAll('.entity-link')];
+    expect(chips.length).toBe(4);
+    const texts = chips.map((c) => c.textContent ?? '');
+    expect(texts).toEqual(['sess_auto1', 'team_auto2', 'bro', 'status']);
+    for (const t of texts) {
+      expect(t).not.toContain('session:');
+      expect(t).not.toContain('team:');
+      expect(t).not.toContain('skill:');
+      expect(t).not.toContain('cmd:');
+      expect(t).not.toContain('sunshinex:');
+    }
+  });
+
+  it('元信息标题存在时 autolink 优先用标题', () => {
+    registerSessionMetaHint('sess_auto9', { title: '架构复盘' });
+    const { container } = render(
+      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
+        {'<session:sess_auto9>'}
+      </ReactMarkdown>,
+    );
+    expect(container.querySelector('.entity-link')?.textContent).toBe('架构复盘');
+  });
+});
+
+describe('实体链接原始协议字段不外露（自动链接/标签=目标）', () => {
+  it('编辑回填 rebuildEntityTokens 对 [session:id](session:id) 落短名 token，不把原始协议字段当显示名', () => {
+    const ledger = new Map<string, EntityRef>();
+    const folded = rebuildEntityTokens('看 [session:sess_raw2](session:sess_raw2)', ledger);
+    expect(folded).toContain('sess_raw2');
+    expect(folded).not.toContain('session:');
+    expect([...ledger.values()][0]).toMatchObject({ kind: 'session', id: 'sess_raw2' });
+    expect([...ledger.values()][0]!.label).not.toContain('session:');
+  });
+});
+
+describe('未知协议/原始目标标签不外露字段', () => {
+  it('未知 scheme 链接显示标签;原始路径标签文件 chip 显示末段文件名', () => {
+    const { container } = render(
+      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
+        {'[查看节点](node:abc) 与 [D:/a/b.txt](D:/a/b.txt)'}
+      </ReactMarkdown>,
+    );
+    const chips = [...container.querySelectorAll('.file-link')];
+    expect(chips.map((c) => c.textContent)).toEqual(['查看节点', 'b.txt']);
+    expect(container.textContent).not.toContain('node:abc');
+  });
+
+  it('标签=未知协议目标时也取末段名；用户气泡原始路径/协议标签不裸显', () => {
+    const { container } = render(
+      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
+        {'[node:xyz](node:xyz) [obsidian://open?vault=notes](obsidian://open?vault=notes)'}
+      </ReactMarkdown>,
+    );
+    expect([...container.querySelectorAll('.file-link')].map((c) => c.textContent)).toEqual(['xyz', 'open']);
+    expect(container.textContent).not.toContain('node:xyz');
+    expect(container.textContent).not.toContain('obsidian:');
+    const bubble = render(
+      <div>{renderMentionSpans('[D:/a/my file.md](D:/a/my%20file.md) [foo:bar](foo:bar) [session:sess_raw](session:sess_raw)')}</div>,
+    );
+    const chips = [...bubble.container.querySelectorAll('.hn-mdlink, .entity-link')];
+    expect(chips.map((c) => c.textContent)).toEqual(['my file.md', 'bar', 'sess_raw']);
+    expect(bubble.container.textContent).not.toContain('foo:bar');
+    expect(bubble.container.textContent).not.toContain('session:');
   });
 });

@@ -98,3 +98,44 @@ export function sealPartialImage(tail: string): string {
   if (tail.endsWith('!') && !inInlineCode(tail.length - 1)) return tail.slice(0, -1);
   return tail;
 }
+
+/** 行内文本 Markdown 转义：把未写完链接的标签按纯文本露出，避免 `*`/`[]` 等提前触发格式或吃字 */
+function escapeInlineMd(text: string): string {
+  return text.replace(/[\\`*_{}\[\]()#+\-.!|>~$<>]/g, '\\$&');
+}
+
+/** 流式尾块半截链接收口（「链接/文件夹文件/实体 chip 仍外露原始目标字段」）：
+ *  `[label](kind:id` / `[file](D:/path` / `[dir](src/` 未闭合期间 CommonMark 不认链接，
+ *  原文（含 `session:`/路径等原始字段）逐字外露——截断到目标前，只保留转义后的纯文本标签；
+ *  闭合后恢复正常 markdown 链接（文件/目录/实体 chip）。未闭合围栏/行内反引号内原样保留；
+ *  图片半截语法(`![...](...`)交 sealPartialImage 出占位框，不在此处理。 */
+export function sealPartialLinks(tail: string): string {
+  if (hasUnclosedFence(tail)) return tail;
+  const lineStart = tail.lastIndexOf('\n') + 1;
+  const line = tail.slice(lineStart);
+  const inInlineCode = (at: number): boolean => ((line.slice(0, at).match(/`/g) ?? []).length % 2) === 1;
+  let idx = line.lastIndexOf('](');
+  while (idx >= 0 && inInlineCode(idx)) idx = line.lastIndexOf('](', idx - 1);
+  if (idx < 0) return tail;
+  // 配对扫描目标括号：未闭合（depth>0 到行尾）才是半截链接；闭合=完整链接原样放行
+  let depth = 1;
+  let e = idx + 2;
+  while (e < line.length) {
+    const c = line[e]!;
+    if (c === '\\') {
+      e += 2;
+      continue;
+    }
+    if (c === '(') depth += 1;
+    else if (c === ')') {
+      depth -= 1;
+      if (depth === 0) break;
+    }
+    e += 1;
+  }
+  if (depth === 0) return tail;
+  const open = line.lastIndexOf('[', idx - 1);
+  if (open < 0 || inInlineCode(open)) return tail;
+  if (open > 0 && line[open - 1] === '!') return tail; // 图片半截语法交 sealPartialImage
+  return `${tail.slice(0, lineStart)}${line.slice(0, open)}${escapeInlineMd(line.slice(open + 1, idx))}`;
+}

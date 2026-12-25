@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ScheduleJobView, SessionRow, WorkspaceRow } from '../connection';
-import {  relTime , wsName } from '../ui-util';
+import { wsName } from '../ui-util';
+import { LiveTime } from '../components/live-time';
 import { t } from '../i18n';
 import { Clock, Folder, Keyboard, Search, Settings, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
@@ -158,6 +159,8 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
       unseen: isUnseen(r.id, r.updatedAt),
     };
   };
+  const sessionTimeAnchor = (r: SessionHit, running: boolean): number =>
+    running && r.runStartedAt !== undefined ? r.runStartedAt : r.updatedAt;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -240,7 +243,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     {/* 搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
                     {running ? <span className="sx-session-dot running" /> : null}
                     <span className="sx-search-label">{label}</span>
-                    <span className="sx-search-meta">{relTime(r.updatedAt)}</span>
+                    <span className="sx-search-meta"><LiveTime ts={sessionTimeAnchor(r, running)} /></span>
                   </button>
                 );
               })}
@@ -270,7 +273,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     {/* 搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
                     {running ? <span className="sx-session-dot running" /> : null}
                     <span className="sx-search-label">{label}</span>
-                    <span className="sx-search-meta">{relTime(r.updatedAt)}</span>
+                    <span className="sx-search-meta"><LiveTime ts={sessionTimeAnchor(r, running)} /></span>
                   </button>
                 );
               })}

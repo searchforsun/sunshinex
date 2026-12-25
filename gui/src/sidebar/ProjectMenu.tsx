@@ -20,6 +20,7 @@ import { NavButtons } from '../NavButtons';
 import type { NavControls } from '../nav-history';
 import {
   listShallowEqual,
+  sideScrollFadeOf,
 } from './project-menu-util';
 import type { SessionEditTarget } from './project-menu-util';
 import { SessionRenameDialog } from './session-rename-dialog';
@@ -260,7 +261,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     sunxReload, channelReload, reloadSunx, reloadSunxGroups, reloadChannel, loadWorkspaces,
   } = useMenuData(conn, refreshGroupsRef, onListError);
   /** 最近显形簇(开合/逐步显形)收口 use-menu-sections(D62 批J) */
-  const { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse } = useMenuRecentsDisplay(recents);
+  const { recentsOpen, recentLimit, toggleRecents, recentsShowMore } = useMenuRecentsDisplay(recents);
   /** 「创建项目」弹窗(公共项目组件 Task B1):「添加工作区」入口公共化——浏览器态
    *  目录浏览并入弹窗内嵌浏览面板(DirPicker 本体仍服务 NewSunxDialog/欢迎页/ScheduleConfig) */
   const [createOpen, setCreateOpen] = useState(false);
@@ -348,6 +349,14 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   // RO 盯滚动容器(拖栏宽度变化即重测);deps 带数据引用——引用不变零扫描,宽变仍由 RO 兜底。
   // 块置于全部数据声明之后(deps 求值需引用在座)
   const sideScrollRef = useRef<HTMLDivElement>(null);
+  /** 滚动区上下边缘渐隐态：给滚动容器挂 data-fade-top/bottom（CSS mask-image 渐隐；到顶/到底隐藏） */
+  const syncSideScrollFade = useCallback((): void => {
+    const root = sideScrollRef.current;
+    if (root === null) return;
+    const f = sideScrollFadeOf(root);
+    root.toggleAttribute('data-fade-top', f.top);
+    root.toggleAttribute('data-fade-bottom', f.bottom);
+  }, []);
   const markSideCut = useCallback((): void => {
     const root = sideScrollRef.current;
     if (root === null) return;
@@ -365,12 +374,21 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   }, []);
   useLayoutEffect(() => {
     markSideCut();
+    syncSideScrollFade();
     const el = sideScrollRef.current;
     if (el === null) return;
-    const ro = new ResizeObserver(markSideCut);
+    const ro = new ResizeObserver(() => {
+      markSideCut();
+      syncSideScrollFade();
+    });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [markSideCut, rows, openSessions, recents, sunxRows, channelRows, archivedRows, pins, openSlugs, showAllBySlug, recentLimit, projectsOpen, archiveOpen, searchOpen]);
+    const onTransitionEnd = (): void => syncSideScrollFade(); // 折叠过渡结束后内容高度已变，重算边缘渐隐
+    el.addEventListener('transitionend', onTransitionEnd, true);
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('transitionend', onTransitionEnd, true);
+    };
+  }, [markSideCut, syncSideScrollFade, rows, openSessions, recents, sunxRows, channelRows, archivedRows, pins, openSlugs, showAllBySlug, recentLimit, projectsOpen, recentsOpen, archiveOpen, searchOpen]);
 
 
 
@@ -702,7 +720,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         return {
           id: r.id, slug: '', root: r.root ?? '', ...(r.title !== undefined ? { title: r.title } : {}), updatedAt: r.updatedAt, archivedAt: r.updatedAt,
           kind: 'sunx' as const, groupLabel,
-          ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}), ...(r.awaiting === true ? { awaiting: true as const } : {}),
+          ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}), ...(r.runStartedAt !== undefined ? { runStartedAt: r.runStartedAt } : {}), ...(r.awaiting === true ? { awaiting: true as const } : {}),
         };
       });
     }
@@ -710,15 +728,18 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       return (channelRows ?? []).filter((r) => r.archived === true).map((r) => ({
         id: r.id, slug: '', root: r.root, ...(r.title !== undefined ? { title: r.title } : {}), updatedAt: r.updatedAt, archivedAt: r.updatedAt,
         rootLabel: r.channelName ?? r.channelLabel, kind: 'channel' as const,
-        ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}), ...(r.awaiting === true ? { awaiting: true as const } : {}),
+        ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}), ...(r.runStartedAt !== undefined ? { runStartedAt: r.runStartedAt } : {}), ...(r.awaiting === true ? { awaiting: true as const } : {}),
       }));
     }
     return archivedRows; // projects 区原样(/sessions/archived 聚合)
   }, [archiveScope, sunxRows, channelRows, archivedRows, sunxGroups]);
   /** journal → daemon 运行标注(置顶组非当前会话的运行/待确认态数据源;最近会话为运行中会话的超集) */
   const liveJournals = useMemo(() => {
-    const m = new Map<string, { liveSessionId: string; awaiting: boolean }>();
-    for (const r of recents ?? []) if (r.liveSessionId !== undefined) m.set(r.id, { liveSessionId: r.liveSessionId, awaiting: r.awaiting === true });
+    const m = new Map<string, { liveSessionId: string; awaiting: boolean; runStartedAt?: number }>();
+    for (const r of recents ?? []) {
+      if (r.liveSessionId === undefined) continue;
+      m.set(r.id, { liveSessionId: r.liveSessionId, awaiting: r.awaiting === true, ...(r.runStartedAt !== undefined ? { runStartedAt: r.runStartedAt } : {}) });
+    }
     return m;
   }, [recents]);
 
@@ -947,8 +968,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         </div>
       ) : (
       <>
-      {/* G14.9:单一滚动区装 PROJECTS + RECENTS;footer 贴底 */}
-      <div className="sx-side-scroll" ref={sideScrollRef}>
+      {/* G14.9:单一滚动区装 PROJECTS + RECENTS;footer 贴底;纵向滚动时上下缘渐隐 */}
+      <div className="sx-side-scroll" ref={sideScrollRef} onScroll={syncSideScrollFade}>
         {/* 置顶组:「项目」上方,不支持折叠;无钉不渲染(PinnedSection 判空) */}
         {!archiveOpen && (
         // SUNX 分组第一段(「SUNX 放在第一行」+「SUNX分组常驻」):空态「暂无Sunx」
@@ -1079,7 +1100,6 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
               recents={recents}
               recentLimit={recentLimit}
               onShowMore={recentsShowMore}
-              onCollapse={recentsCollapse}
               activeSessionId={activeSessionId}
               runningIds={runningIds}
               journalOfSession={journalOfSession}

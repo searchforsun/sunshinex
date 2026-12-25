@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hasUnclosedFence, PENDING_IMAGE_SRC, sealPartialImage, streamMdCut, unclosedFenceLang } from './stream-md';
+import { hasUnclosedFence, PENDING_IMAGE_SRC, sealPartialImage, sealPartialLinks, streamMdCut, unclosedFenceLang } from './stream-md';
 
 describe('hasUnclosedFence', () => {
   it('无围栏 / 已闭合 → false', () => {
@@ -89,5 +89,27 @@ describe('stream-md 4A-2 linear scan & unclosedFenceLang', () => {
     expect(cut.head).toBe('intro paragraph');
     expect(cut.tail.startsWith('```ts\n')).toBe(true);
     expect(unclosedFenceLang(cut.tail)).toBe('ts');
+  });
+});
+
+
+describe('sealPartialLinks(流式尾块半截链接不外露原始目标字段)', () => {
+  it('文件夹/文件/实体链接半截 → 藏目标只留标签;闭合后正常渲染', () => {
+    expect(sealPartialLinks('参考 [报告](D:/a/report')).toBe('参考 报告');
+    expect(sealPartialLinks('看 [会话](session:sess_1')).toBe('看 会话');
+    expect(sealPartialLinks('看 [目录](src/my dir/')).toBe('看 目录');
+    expect(sealPartialLinks('看 [链接](<D:/a b')).toBe('看 链接');
+    expect(sealPartialLinks('看 [图](D:/a(1)')).toBe('看 图');
+    expect(sealPartialLinks('看 [x](D:/a(b')).toBe('看 x');
+    expect(sealPartialLinks('前文\n看 [任务](board:t7')).toBe('前文\n看 任务');
+    expect(sealPartialLinks('[](')).toBe('');
+  });
+  it('标签按纯文本转义;图片半截交图片分支;已闭合/普通括号/行内码/围栏内原样', () => {
+    expect(sealPartialLinks('看 [a*b_c](x')).toBe('看 a\\*b\\_c');
+    expect(sealPartialLinks('![图](D:/a')).toBe('![图](D:/a');
+    expect(sealPartialLinks('看 [完整](session:s1) 后续')).toBe('看 [完整](session:s1) 后续');
+    expect(sealPartialLinks('看 [普通] 文本')).toBe('看 [普通] 文本');
+    expect(sealPartialLinks('用 `[x](D:/a')).toBe('用 `[x](D:/a');
+    expect(sealPartialLinks('```\n[x](D:/a')).toBe('```\n[x](D:/a');
   });
 });

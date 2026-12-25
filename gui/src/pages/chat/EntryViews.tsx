@@ -16,7 +16,7 @@ import { RunChangesBar, RunFooter, TipButton } from './RunFooter';
 import { ArtifactsStrip } from './ArtifactsStrip';
 import { useChangeCards } from '../../change-cards';
 import { buildMdComponents, MarkdownCached, renderMdCached, useDirOpener, useDirResolver } from './md-render';
-import { sealPartialImage, streamMdCut, unclosedFenceLang } from './stream-md';
+import { sealPartialImage, sealPartialLinks, streamMdCut, unclosedFenceLang } from './stream-md';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { CollapsibleBubble, PlainUserText } from './entry-user-bubble';
 
@@ -421,7 +421,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   if (streaming && accent === null) {
     const cut = streamMdCut(entry.md);
     headMd = cut.head;
-    tailMd = sealPartialImage(cut.tail); // 半截图片语法 → 占位图,不外露 md 原文
+    tailMd = sealPartialImage(sealPartialLinks(cut.tail)); // 半截链接/图片语法收口,不外露 md 原始目标
   }
   // 尾块节流统一裁决(见 resolveTailThrottleMs 注):未闭合**代码**围栏降频重渲(修复旧
   // fenceDraft=streaming&&hasUnclosedFence&&!mermaidDraft 恒 false 的死节流);mermaid 草稿

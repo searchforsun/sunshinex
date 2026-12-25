@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Archive, CircleHelp, PinOff } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
-import { relTime } from '../ui-util';
+import { LiveTime } from '../components/live-time';
 import { BusyContent } from '../components/busy';
 import { rowRunning, SESSION_DOUBLE_CLICK_DELAY_MS, useConfirmOutsideCancel } from './project-menu-util';
 import type { SessionEditTarget } from './project-menu-util';
@@ -39,7 +39,7 @@ interface PinnedSectionProps {
    *  解冻唯一出口=归档层/顶栏菜单) */
   readonly archivedIds?: ReadonlySet<string>;
   /** journal → daemon 运行标注(最近会话行 liveSessionId/awaiting 汇总):非当前会话的钉也显运行/待确认 */
-  readonly liveJournals?: ReadonlyMap<string, { liveSessionId: string; awaiting: boolean }>;
+  readonly liveJournals?: ReadonlyMap<string, { liveSessionId: string; awaiting: boolean; runStartedAt?: number }>;
 }
 
 export const PinnedSection = memo(function PinnedSection(props: PinnedSectionProps): JSX.Element {
@@ -188,7 +188,7 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
               ) : (
                 <>
                   {/* 右槽:默认时间,hover 换归档钮(同槽切换);margin -8 对齐新会话钮中心线 */}
-                  <span className="sx-pin-time">{relTime(p.updatedAt)}</span>
+                  <span className="sx-pin-time"><LiveTime ts={running && live?.runStartedAt !== undefined ? live.runStartedAt : p.updatedAt} /></span>
                   <button
                     type="button"
                     className="sx-iconbtn sx-pin-archive"

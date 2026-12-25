@@ -1705,7 +1705,22 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 
-/* G10-C5 续:Projects+Recents 共用滚动区(品牌行/新建/底栏固定;长 Recents 不再顶飞底栏) */.sx-side-scroll { flex: 1; min-height: 0; overflow-y: auto; }.sx-side-scroll .sx-groups { flex: none; overflow: visible; }
+/* G10-C5 续:Projects+Recents 共用滚动区(品牌行/新建/底栏固定;长 Recents 不再顶飞底栏)
+   纵向可滚且未到顶/底时分别挂 data-fade-top/bottom 做上下缘渐隐（mask 不铺实色底，透明背景图模式同样成立） */
+.sx-side-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.sx-side-scroll[data-fade-top] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px);
+  mask-image: linear-gradient(to bottom, transparent, #000 18px);
+}
+.sx-side-scroll[data-fade-bottom] {
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 18px);
+  mask-image: linear-gradient(to top, transparent, #000 18px);
+}
+.sx-side-scroll[data-fade-top][data-fade-bottom] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+.sx-side-scroll .sx-groups { flex: none; overflow: visible; }
 
 /* G10-C5 续:组行对齐修正——按钮撑满行宽+左对齐(默认 center 会把名字挤到中间),计数去药丸底 */.sx-group-head { flex: 1; min-width: 0; text-align: left; }.sx-group-head .sx-count {
   min-width: 20px;
@@ -1986,6 +2001,10 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    ——段距(--f-para-gap 16px)幽灵悬在正文与后续思考/工具/进度行之间,运行态行距被加高,
    封口(包裹层卸下)即上跳;尾内末元素同值归零,流式态与封口态参考底一致 */
 .entry-stream-tail-md > :last-child { margin-bottom: 0; }
+/* 流式尾块平滑淡入：新增字符/新挂载的链接与芯片渐显（opacity 合成，不改布局；确定性字符切分） */
+@keyframes sx-stream-fade { from { opacity: 0; } to { opacity: 1; } }
+.sx-stream-chunk { animation: sx-stream-fade 220ms var(--ease-enter) both; }
+.entry-stream-tail-md :is(a, .file-link, .code-block, .table-wrap, .mermaid-block, .md-image) { animation: sx-stream-fade 220ms var(--ease-enter) both; }
 
 /* 代码块卡(§5.2):禁折行横滚+头部栏;复制钮 hover 浮现。外距 16 上下(2026-11-04 用户裁定:
 块底与后续内容贴太近分不清归属——块级卡与 .table-wrap 同档 16px) */.code-block { margin: 16px 0; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }.code-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 6px 0 12px; }.code-lang { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg-icon); }.code-head .sx-tip { opacity: 0; transition: opacity var(--dur-basic) var(--ease-enter); }.code-block:hover .code-head .sx-tip, .code-head .sx-tip:focus-visible { opacity: 1; }.code-block pre { margin: 0; padding: 12px 14px; background: transparent; border: none; border-radius: 0; overflow-x: auto; }.code-block pre code { display: block; font: var(--f-code, 12.5px)/1.7 var(--font-mono); white-space: pre; overflow-wrap: normal; background: transparent; border-radius: 0; padding: 0; } /* G14.213 显式复位:嵌入面(.files-md 等)行内 code 规则不得渗入块代码——底色恒由本卡承担 */
@@ -3427,12 +3446,12 @@ input.sx-setting-input { width: 100%; }
 
 /* ---- 标签宽:视口内优先均分(flex-grow,200 封顶/56 兜底);缩到最窄仍放不下才横滚,
    + 溢出入 is-pinned 贴 [|] 左。少数签受 max-width 封顶后 + 仍跟在末签后(余白在 + 右侧) ---- */
-.sx-tabstrip .sx-tab { flex: 1 1 0; min-width: 56px; max-width: 200px; overflow: hidden; }
+.sx-tabstrip .sx-tab { flex: 1 1 0; min-width: 104px; max-width: 200px; padding: 3px 8px; overflow: hidden; } /* min 104:窄栏/多签溢出走滚区隐藏,不再把标题压成零宽导致渐隐吃光文字 */
 .sx-tab .sx-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sx-tab .sx-tab-close { flex: none; margin-left: auto; }
 /* G14.2xx 标题截断隐现(chrome 同形):无省略号——溢出时右缘渐隐以标识被截,未溢出无效果(data-cut 由 TabStrip 逐标题量溢出打点) */
 .sx-tab .sx-tab-title { text-overflow: clip; }
-.sx-tab .sx-tab-title[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }.sx-tab > .iconify, .sx-tab > svg { flex: none; }
+.sx-tab > .iconify, .sx-tab > svg { flex: none; }
 /* 2026-10-25 扩展语法面:mark 高亮(<mark>/==...==)/u 下划线——主题化,不吃浏览器默认黄 */
 .entry-md mark, .tool-md mark { background: color-mix(in srgb, var(--warn) 30%, transparent); color: inherit; padding: 0 3px; border-radius: 3px; }
 .entry-md u, .tool-md u { text-underline-offset: 3px; }
@@ -3457,7 +3476,7 @@ input.sx-setting-input { width: 100%; }
 
 /* ===== G14.2xx 左栏名称截断隐现(chrome 同形,同标签条):无省略号,溢出右缘渐隐(data-cut 由 ProjectMenu 量溢出打点) ===== */
 .sx-ws-name, .sx-session-row .session-summary { text-overflow: clip; }
-.sx-ws-name[data-cut], .sx-session-row .session-summary[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
+.sx-ws-name[data-cut], .sx-session-row .session-summary[data-cut], .sx-tab .sx-tab-title[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
 /* 悬停环形跑马灯(2026-12-22 用户裁定):JS 控制器(sidebar/title-marquee.ts)按一圈距离
    (标题整宽+收尾字符间距)÷固定速度匀速向左走一圈后回原位停 1s 再走一圈;移开归位。
    环形副本=data-marquee-copy 伪元素(末尾与下一标题开头留 --cut-marquee-gap 间距=2em) */
@@ -4885,26 +4904,34 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .terminal-dock-handle { height: 9px; flex: none; cursor: row-resize; touch-action: none; position: relative; }
 .terminal-dock-handle::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 1px; background: var(--border); }
 .terminal-dock-handle:hover::before, .terminal-dock-handle:active::before { background: color-mix(in srgb, var(--fg) 40%, transparent); } /* 分割线=1px 对齐主区/侧栏边界(2026-11-10 用户裁定「要一样窄」);9px 带仅作拖拽热区不显色 */
-.terminal-dock-strip { display: flex; align-items: center; gap: 2px; padding: 4px 6px; flex: none; overflow: hidden; background: var(--terminal-dock-bg); } /* overflow hidden(2026-11-11 用户裁定「不要超出视口」):页签定长收缩,横向滚动退役 */
-/* 下栏配色区分主对话(2026-11-10 用户裁定「终端背景色调开,各模块有区分性」):栏体/页签条=代码井色
-   (暗=深井 101010,亮=浅井 eeeeee),页签 pill 换井上可辨的 hover/active 混色 */
-.terminal-dock-strip::-webkit-scrollbar { width: 0; height: 0; }
+.terminal-dock-strip { display: flex; align-items: center; gap: 2px; padding: 4px 6px; flex: none; overflow: hidden; background: var(--terminal-dock-bg); }
+/* 页签滚区同侧栏 TabStrip 口径:页签均分收窄到 104px 后横向滚动(滚动条隐藏),
+   + 钮宽裕时跟随末签后、溢出时 sticky 贴右常显;面板 × 恒在滚区外不挤出租 */
+.terminal-dock-strip-scroll { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.terminal-dock-strip-scroll::-webkit-scrollbar { width: 0; height: 0; }
+.terminal-dock-newtab { position: relative; z-index: 2; display: inline-flex; align-items: center; flex: none; align-self: stretch; }
+.terminal-dock-newtab.is-pinned { position: sticky; right: 0; padding-left: 10px; background: var(--terminal-dock-bg); }
+.terminal-dock-newtab.is-pinned::before {
+  content: ''; position: absolute; left: -16px; top: 0; bottom: 0; width: 16px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--terminal-dock-bg));
+}
 /* 终端区域标识图标(2026-11-11 用户裁定「页签行最左侧」):纯标识不交互,亮度=页签文字同档(fg-secondary) */
 .terminal-dock-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--fg-secondary); }
 /* 页签定长(2026-11-11 用户裁定「和侧栏页签一样,固定长度显示,过长隐藏,随整体宽度变窄」):
-   flex 1 1 0 均分 + min 56px/max 200px 逐字同 .sx-tabstrip .sx-tab 口径;X 钮 flex:none 不被挤 */
-.terminal-dock-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: none; border-radius: var(--radius-md); font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary); white-space: nowrap; flex: 1 1 0; min-width: 56px; max-width: 200px; overflow: hidden; } /* 2026-12-10 同 .sx-tab:常态抓手退役,:active grabbing 保留 */
+   flex 1 1 0 均分 + min 104px/max 200px 逐字同 .sx-tabstrip .sx-tab 口径;X 钮 flex:none 不被挤 */
+.terminal-dock-tab { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: none; border-radius: var(--radius-md); font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary); white-space: nowrap; flex: 1 1 0; min-width: 104px; max-width: 200px; overflow: hidden; } /* 2026-12-10 同 .sx-tab:常态抓手退役,:active grabbing 保留;min 104 同侧栏页签(溢出隐藏/横滚) */
 .terminal-dock-tab:active { cursor: grabbing; }
 .terminal-dock-tab { color: var(--fg-secondary); }
 .terminal-dock-tab:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .terminal-dock-tab.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); } /* 颜色口径=侧栏页签逐字同式(透明 8% 混色):条底=var(--surface) 与侧栏同,合成后两处 pill 同色(2026-11-11 用户实测仍有色差,基座回退透明混) */
 .terminal-dock-tab-name { overflow: hidden; text-overflow: clip; white-space: nowrap; cursor: pointer; flex: 0 1 auto; min-width: 0; } /* 隐现同侧栏(2026-11-11 用户裁定「不是省略,是隐现,同侧栏」):无省略号,溢出右缘渐隐 */
-.terminal-dock-tab-name[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); } /* 逐字同 .sx-tab-title[data-cut] */
-.terminal-dock-rename { width: 110px; min-width: 0; font-size: calc(14px * var(--fz)); background: var(--terminal-dock-bg); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 4px; height: 20px; outline: none; } /* 2026-11-11 用户裁定:编辑区内部背景=下栏井色,以 1px 描边区分编辑框 */ /* 2026-11-10 用户裁定二轮:编辑区要有颜色区分可编辑,但不要描边框 */
+.terminal-dock-tab-name[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); } /* 同侧栏会话名/页签 12px 渐隐 */
+.terminal-dock-tab.renaming { flex: 0 0 240px; min-width: 240px; max-width: 340px; padding: 1px 4px; }
+.terminal-dock-rename { flex: 1 1 auto; width: 100%; min-width: 0; font: calc(14px * var(--fz))/26px var(--font-ui); background: var(--terminal-dock-bg); color: var(--fg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 8px; height: 28px; outline: none; } /* 双击改名编辑框放大(原 110×20 过小);编辑态页签撑开、减少外圈留白 */
 .terminal-dock-tab-close, .terminal-dock-add, .terminal-dock-close { width: 24px; height: 24px; padding: 0; } /* 14px 图标 24px hover 盒(icon-min 标准,2026-11-10 用户裁定 +/X 同规) */
 .terminal-dock-tab-close { flex: none; margin-left: auto; } /* X 钉每签右缘(2026-11-11 用户裁定「x 放在最右侧」,同 .sx-tab-close margin-left auto) */
-.terminal-dock-add { flex: none; } /* + 与面板 X 恒在座(2026-11-11 用户裁定「+ 不够宽时也不要隐藏到下面」):条 overflow hidden 下页签收缩让位,尾钮不缩不换行 */
-.terminal-dock-close { margin-left: auto; }
+.terminal-dock-add { flex: none; } /* + 与面板 X 恒在座(不随页签溢出被挤出视口) */
+.terminal-dock-close { flex: none; margin-left: 0; }
 .terminal-dock-body { flex: 1; min-height: 0; position: relative; background: var(--terminal-dock-bg); }
 /* 下栏与输入卡同属 .sx-main 纵向 flex 流:输入卡(.chat-dock 底距 10px)在前、终端下栏壳在后,
    DOM 序天然保证输入卡在下栏上方,呼吸缝由 .chat-dock 底距承担 */

@@ -133,19 +133,39 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
     if (v !== '') setDockBg(v);
   }, []);
   /** 页签名截断隐现(「不是省略,是隐现,同侧栏」):同 TabStrip G14.2xx 口径——
-   *  逐名量溢出打 data-cut,右缘 14px 渐隐标识被截;无省略号。ResizeObserver 盯页签条(拖宽/增删签) */
+   *  逐名量溢出打 data-cut,右缘 12px 渐隐标识被截;无省略号。ResizeObserver 盯页签滚区(拖宽/增删签) */
   const stripRef = useRef<HTMLDivElement | null>(null);
+  /** 滚区溢出→+ 钮 sticky 贴右（宽裕时跟随末签后）；面板 × 恒在滚区外常显 */
+  const [plusPinned, setPlusPinned] = useState(false);
   // 「拖动排序要顺滑」:页签可拖动重排(拖动让位共享 use-drag-sort)——
   // drop 允许面=整条页签条(容器级,页签同款报障:源签滑到指针下方,只逐签放行松手会落空);
   // 落序=本地 tabs 数组,持久化走既有 saveSession effect 自动落档
   const sort = useDragSort('x');
   const nameRefs = useRef(new Map<string, HTMLSpanElement>());
+  /** 激活页签滚动入滚区可视（窄栏多签溢出时,新开/切换页签不被隐藏） */
+  useEffect(() => {
+    if (renaming !== null) return;
+    const el = stripRef.current?.querySelector<HTMLElement>('.terminal-dock-tab.active');
+    if (el !== null && el !== undefined && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+  }, [active, tabs.length, renaming]);
+  /** 改名态把输入框滚入滚区可视（溢出容器里展开的编辑页签不被右缘/固定 + 遮住） */
+  useLayoutEffect(() => {
+    if (renaming === null) return;
+    const el = stripRef.current?.querySelector<HTMLInputElement>('.terminal-dock-rename');
+    if (el !== null && el !== undefined && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+  }, [renaming]);
   useLayoutEffect(() => {
     const mark = (): void => {
       for (const [, el] of nameRefs.current) {
         if (el.scrollWidth > el.clientWidth + 1) el.setAttribute('data-cut', '');
         else el.removeAttribute('data-cut');
       }
+      const el = stripRef.current;
+      if (el !== null) setPlusPinned(el.scrollWidth > el.clientWidth + 1);
     };
     mark();
     const el = stripRef.current;
@@ -229,7 +249,6 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
       />
       <div
         className="terminal-dock-strip"
-        ref={stripRef}
         onDragOver={(e) => {
           if (sort.drag !== null) e.preventDefault();
         }}
@@ -250,10 +269,13 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
         <span className="terminal-dock-mark" aria-hidden="true">
           <SquareTerminal size={14} strokeWidth={1.75} />
         </span>
+        {/* 页签滚区(同侧栏 TabStrip 口径):宽裕时 + 跟末签后,溢出时 + sticky 贴右常显,
+            页签溢出隐藏/横滚而不把 +/× 挤出租;面板 × 恒在滚区外 */}
+        <div className="terminal-dock-strip-scroll" ref={stripRef}>
         {tabs.map((x, ti) => (
           <div
             key={x.uid}
-            className={'terminal-dock-tab' + (x.uid === activeTab?.uid ? ' active' : '')}
+            className={'terminal-dock-tab' + (x.uid === activeTab?.uid ? ' active' : '') + (renaming === x.uid ? ' renaming' : '')}
             role="tab"
             aria-selected={x.uid === activeTab?.uid}
             data-sort-item=""
@@ -317,9 +339,12 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
             </button>
           </div>
         ))}
-        <button type="button" className="sx-iconbtn terminal-dock-add" aria-label="add terminal" data-tip={t('New terminal', '新建终端')} onClick={addTab}>
-          <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        <span className={`terminal-dock-newtab${plusPinned ? ' is-pinned' : ''}`}>
+          <button type="button" className="sx-iconbtn terminal-dock-add" aria-label="add terminal" data-tip={t('New terminal', '新建终端')} onClick={addTab}>
+            <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </span>
+        </div>
         {/* 面板 ×:只收面板不 kill pty/不清标签档——再点入口原样恢复(同 uid 重连 replay) */}
         <button
           type="button"

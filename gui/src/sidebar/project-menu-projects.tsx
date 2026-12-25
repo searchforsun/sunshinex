@@ -386,6 +386,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                                 ...(row.kind === 'remote' && row.hostId !== undefined && props.hostStateById?.[row.hostId] !== undefined ? { deviceState: props.hostStateById[row.hostId] } : {}),
                               }}
                               updatedAt={sr.updatedAt}
+                              {...(sr.runStartedAt !== undefined ? { runStartedAt: sr.runStartedAt } : {})}
                               active={active}
                               running={running}
                               awaiting={sr.awaiting === true}

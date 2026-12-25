@@ -266,6 +266,8 @@ export interface SessionRow {
   forkedFrom?: { sourceSessionId: string; upToLine: number; kind: 'rewind' | 'fork' };
   /** G14.52:该 journal 当前挂载的活跃会话 id(daemon 反查标注)——侧栏行运行圆点直比,不依赖 attach 本地映射 */
   liveSessionId?: string;
+  /** 运行中会话本轮开始时刻（daemon 在座标注）：侧栏右时间运行态计时锚点 */
+  runStartedAt?: number;
   /** 会话待确认(主菜单「?」图标):daemon 挂起表非空(approval/ask/plan-approval 任一未决) */
   awaiting?: boolean;
   /** Sunx 所属群（群组规格）：/sunx/sessions 行透出有效归属（缺失由 daemon 补默认群） */

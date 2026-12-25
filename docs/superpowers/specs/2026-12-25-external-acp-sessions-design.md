@@ -1,7 +1,7 @@
 # 外置智能体 ACP 会话化设计（external agents · ACP sessions）
 
 - 日期：2026-12-25
-- 状态：设计定稿（用户 2026-12-25 逐项裁定：① 普通 spawn 即可对同一子智能体发多轮 ② 引入官方 `@agentclientprotocol/sdk` ③ 模型侧工具与 GUI 控制面都做 ④ 增 `claude-acp` / `codex-acp` 预置，并扩充 ACP 预置 + P5 ACP Registry 安装器 ⑤ 静态多实例收口为「档案 → 会话」 ⑥ 以 Orca 的 ACP 能力为参照、用不上的预留口子 ⑦ ask 双向接通：权限确认 + `elicitation/create` 都经 `AskUserSeam` 弹 sunshinex 问询卡）；实施计划待 writing-plans 产出
+- 状态：设计定稿（用户 2026-12-25 逐项裁定：① 普通 spawn 即可对同一子智能体发多轮 ② 引入官方 `@agentclientprotocol/sdk` ③ 模型侧工具与 GUI 控制面都做 ④ 增 `claude-acp` / `codex-acp` 预置，并扩充 ACP 预置 + P5 ACP Registry 安装器 ⑤ 静态多实例收口为「档案 → 会话」 ⑥ 以 Orca 的 ACP 能力为参照、用不上的预留口子 ⑦ ask 双向接通：权限确认 + `elicitation/create` 都经 `AskUserSeam` 弹 sunshinex 问询卡）；P0–P2 计划已产出：`docs/superpowers/plans/2026-12-26-external-acp-sessions-core.md`（2026-12-26 起实施）
 - 校订：2026-12-26 对照 dev1 最新代码逐条复核——修正行号/规模/写面口径偏差，补齐跨层接线（runner 持有与 dispose、会话事件 sink、probe env、TUI notice、worktree/taskId 归属、abort 语义与既有测试翻转）见 §1.2/§6.7/§7.4
 - 关联：`docs/superpowers/specs/2026-12-18-external-agents-design.md`（v1 设计：本 doc 改写其 §3.3 多实例、§4.5 teammate 形态、§5.4 ACP 传输、§5.7 续跑、§5.8 steer 登记）；`src/harness/external-agents/`（runner / transports / dialects / semaphore）、`src/harness/subagent.ts`、`src/taskboard/teammate.ts`、`src/serve/config-handlers.external-agents.ts`、`gui/src/settings/ExternalAgentsPane.tsx`
 

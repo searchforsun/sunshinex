@@ -124,8 +124,9 @@ describe('app-background 层级策略', () => {
     expect(css).not.toMatch(/rect\.branchLabelBkg/);
     expect(css).not.toMatch(/[^-\w]rect\.task(?!\[)/);
     expect(css).toMatch(/html\[data-app-bg\] \.mermaid-svg svg g\.timeline-node path\.node-bkg \{\s*stroke: color-mix\(in srgb, var\(--fg\) 18%, transparent\);/);
-    expect(css).toContain('html[data-app-bg] .terminal-dock-strip,');
-    expect(css).toContain('html[data-app-bg] .sx-pty .xterm .xterm-scrollable-element { background-color: transparent !important; }');
+    // 透明背景图模式下终端保持 surface 实底（不透明），不做透明覆写
+    expect(css).not.toContain('html[data-app-bg] .terminal-dock-strip');
+    expect(css).not.toContain('html[data-app-bg] .sx-pty { background: transparent; }');
     expect(css).toContain('html[data-app-bg] .sx-strip-newtab { background: var(--surface); isolation: isolate; }');
     expect(css).toContain('html[data-app-bg] .sx-strip-newtab::after');
     // 辅助会话（含欢迎草稿态）自持独立背景图层；队列条透明融背景图

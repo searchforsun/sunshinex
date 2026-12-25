@@ -2025,6 +2025,7 @@ export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
   { en: "label", zh: "名称" },
   { en: "land acceptEdits and run the steps (default)", zh: "落工作区编辑档逐项执行（缺省）" },
   { en: "land full-access and run the steps", zh: "落完全访问档逐项执行" },
+  { en: "link", zh: "链接" },
   { en: "list background tasks", zh: "列出后台任务" },
   { en: "list persistent memories", zh: "列出持久记忆" },
   { en: "loading image…", zh: "图片加载中…" },
