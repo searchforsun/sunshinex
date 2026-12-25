@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SquarePen } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { SecretInput, Select } from './controls';
@@ -45,6 +46,8 @@ export interface RemoteHostCreateProps {
   onCreated?: (host: RemoteHost) => void;
   /** 收起表单(可选——T12 内联卡传,T13 弹窗面传=关弹窗) */
   onCancel?: () => void;
+  /** 「在会话中创建」入口(可选):传入即渲染按钮,点击先收起表单再上抛 */
+  onCreateInChat?: () => void;
 }
 
 /** 编辑模式 props(initial 在场):预填+onUpdate(patch)——T13 设置 pane 编辑复用同一字段面 */
@@ -58,6 +61,8 @@ export interface RemoteHostEditProps {
   /** 成功回抛(与创建模式同名同形——宿主刷新清单/收弹窗) */
   onCreated?: (host: RemoteHost) => void;
   onCancel?: () => void;
+  /** 「在会话中创建」入口(可选):传入即渲染按钮,点击先收起表单再上抛 */
+  onCreateInChat?: () => void;
 }
 
 export type RemoteHostFormProps = RemoteHostCreateProps | RemoteHostEditProps;
@@ -91,6 +96,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const onTest = props.onTest;
   const onCreated = props.onCreated;
   const onCancel = props.onCancel;
+  const onCreateInChat = props.onCreateInChat;
   // 预填:编辑模式逐字段回填投影真值(port 缺省=未设,空串呈现);创建模式全空。host 档拆分回填
   // (splitHostField 按最后一个 @):`_USER@HOST` → 用户名/主机各归其位;裸别名档 → 用户名空。
   // 口令回显(「ssh密码是可以回显的」,推翻旧「凭据不回显」——单机自有工具,
@@ -319,6 +325,21 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
         </p>
       )}
       <div className="sx-remote-host-actions">
+        {onCreateInChat !== undefined && (
+          <button
+            type="button"
+            className="sx-add-button sx-create-in-chat"
+            aria-label={t('Create in chat', '在会话中创建')}
+            disabled={busy}
+            onClick={() => {
+              onCancel?.();
+              onCreateInChat();
+            }}
+          >
+            <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+            {t('Create in chat', '在会话中创建')}
+          </button>
+        )}
         {onCancel !== undefined && (
           <button type="button" disabled={busy} onClick={onCancel}>
             {t('Cancel', '取消')}

@@ -661,7 +661,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 
-const CLI = path.resolve(__dirname, '..', 'headless.js');
+const CLI = path.resolve(__dirname, 'headless.js');
 
 test('headless --version 输出版本且不加载 TUI', () => {
   const r = spawnSync(process.execPath, [CLI, '--version'], { encoding: 'utf8', env: { ...process.env, SUNSHINEX_CLI_SHIM: 'off' } });
@@ -1461,7 +1461,7 @@ Expected: FAIL（未注册 external-agents）
 
 - [ ] **Step 4: 跑测试确认通过**
 
-Run: `pnpm build && node --test --require D:/MyWorkStation/Java/program/sunshinex/scripts/test-env.cjs dist/cli/commands/external-agents.test.js dist/serve/config-handlers.external-agents.test.js`
+Run: `pnpm build && node --test --require D:/MyWorkStation/Java/program/sunshinex/scripts/test-env.cjs dist/cli/commands/external-agents.test.js dist/config/external-agents.test.js`
 Expected: PASS
 
 - [ ] **Step 5: 提交**
@@ -2645,7 +2645,7 @@ if (hostLocal) {
 
 - [ ] **Step 4: 跑测试确认通过**
 
-Run: `pnpm build && node --test --require D:/MyWorkStation/Java/program/sunshinex/scripts/test-env.cjs dist/harness/tools/builtin.host-local.test.js dist/harness/tools/builtin.test.js`
+Run: `pnpm build && node --test --require D:/MyWorkStation/Java/program/sunshinex/scripts/test-env.cjs dist/harness/tools/builtin.host-local.test.js dist/harness/tools/builtin.schema.test.js dist/harness/tools/edit.test.js dist/harness/tools/tools.test.js`
 Expected: PASS；随后 `pnpm test` 全量确认无工具 schema/描述测试残留失败（本任务收尾跑全量）
 
 - [ ] **Step 5: 提交**
@@ -2762,7 +2762,7 @@ git commit -m "feat(skills): plugin-creator 重写——CLI validate/install/ena
 ```ts
 test('settings creators (batch 1): required CLI commands and English-only', () => {
   const expectations: Record<string, string[]> = {
-    'agent-creator': ['sunshinex agents list', 'providers list', 'sunshinex agents add', '--model', '--effort', 'response'],
+    'agent-creator': ['sunshinex agents list', 'providers list', 'sunshinex agents add', '--model', '--effort', 'body'],
     'team-creator': ['sunshinex agents list', 'sunshinex teams add', '--members', '--lead', 'missing'],
     'mcp-creator': ['sunshinex mcp list', 'mcp add', 'mcp approve', 'mcp test'],
     'external-agent-creator': ['external-agents list', 'preset', 'external-agents add', 'external-agents test', 'args', 'env'],

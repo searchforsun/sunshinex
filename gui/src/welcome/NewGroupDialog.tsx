@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessagesSquare } from 'lucide-react';
+import { MessagesSquare, SquarePen } from 'lucide-react';
 import { t } from '../i18n';
 import { BusyContent } from '../components/busy';
 
@@ -18,8 +18,10 @@ export function NewGroupDialog(props: {
   conn: NewGroupConn;
   onClose: () => void;
   onCreated: (group: { id: string; name: string }) => void;
+  /** 「在会话中创建」入口(可选):传入即渲染按钮,点击先关弹窗再上抛 */
+  onCreateInChat?: () => void;
 }): JSX.Element | null {
-  const { open, conn, onClose, onCreated } = props;
+  const { open, conn, onClose, onCreated, onCreateInChat } = props;
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -90,6 +92,21 @@ export function NewGroupDialog(props: {
         </label>
         {error !== '' && <p className="dirpicker-error" role="alert">{error}</p>}
         <footer className="dirpicker-foot">
+          {onCreateInChat !== undefined && (
+            <button
+              type="button"
+              className="sx-add-button sx-create-in-chat"
+              aria-label={t('Create in chat', '在会话中创建')}
+              disabled={busy}
+              onClick={() => {
+                onClose();
+                onCreateInChat();
+              }}
+            >
+              <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('Create in chat', '在会话中创建')}
+            </button>
+          )}
           <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
           <button
             type="button"

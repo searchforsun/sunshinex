@@ -89,8 +89,8 @@ test('逐工具 required/properties 与执行器真实入参一一对应', () =>
       exec: ['purpose', 'command', 'background', 'kind', 'host'], // host=显式宿主机路由（2026-12-09 远程会话本机访问,仅 ssh:// 会话分叉）
       read: ['path', 'range', 'host'],
       skill: ['id', 'params'],
-      write: ['path', 'content'],
-      edit: ['path', 'oldString', 'newString', 'replaceAll'],
+      write: ['path', 'content', 'host'], // host=显式宿主机路由（2026-12-25 write/edit host:'local'）
+      edit: ['path', 'oldString', 'newString', 'replaceAll', 'host'],
       grep: ['pattern', 'glob', 'path'],
       glob: ['pattern'],
       webfetch: ['url'],

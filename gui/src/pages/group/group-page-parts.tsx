@@ -31,6 +31,7 @@ import { useShortcutKeys } from '../../shortcuts/store';
 import { baseModelName } from '../../ui-util';
 import { ImageLightbox } from '../../ImageLightbox';
 import { NewSunxDialog } from '../../welcome/NewSunxDialog';
+import { openCreateInChat } from '../../settings/create-in-chat-bus';
 
 // D114 批6 拆分件（docs/TECH-DEBT-LOG.md D114；页面装配件）：群聊页四簇 JSX 组件化——
 // GroupTopbar（顶栏/⋯菜单/运行中速览/右缘钮对）、GroupAskDock（ask 单卡分页弹窗）、
@@ -682,6 +683,7 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
           onClose={() => setNewSunxOpen(false)}
           conn={conn}
           defaultGroupId={groupId}
+          onCreateInChat={() => openCreateInChat('sunx')}
           onOpenSession={(sessionId, root) => {
             setNewSunxOpen(false);
             onClose();

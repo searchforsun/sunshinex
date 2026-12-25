@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { runPlugins } from './plugins';
 
 /**
- * plugins list/validate/enable/disable 子命令（Task 13 + Task 18）：插件作者 lint 面——schema 同源
+ * plugins list/validate/install/enable/disable 子命令（Task 13 + Task 18）：插件作者 lint 面 + 本地安装——schema 同源
  * 校验（parsePluginManifest），exit code 可进 CI。进程内直跑命令函数（kb-index.test 的 console 临时
  * 换桩先例），tmp 夹具沿 config/plugins.test 的 tmpPlugin/mkPluginIn 小助手形态；
  * list 经 loadEffectivePlugins 注入面（builtinRoot/userRoot/settingsReader/platform）免真写 HOME。
@@ -84,6 +84,21 @@ test('validate：仅告警（未知字段）不致命——warn: 行 + exit 0', 
     assert.equal(code, 0, '仅告警不致命应 exit 0');
     assert.ok(err.join('\n').includes('warn:'), '应上屏 warn: 前缀行');
     assert.ok(/ok/.test(out.join('\n')), '告警仍在场合法摘要照常上屏');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('validate --json：errors 非空 → {ok:false,errors,warnings} 且 exit 1（不落 stderr 噪声）', async () => {
+  const dir = tmpRoot('sunshinex-pcli-json-bad-');
+  try {
+    mkPluginIn(dir, 'demo', { name: undefined, version: undefined, description: undefined });
+    const { out, err, code } = await captureConsole(() => runPlugins(['validate', path.join(dir, 'demo'), '--json']));
+    assert.equal(code, 1, 'schema 错误应 exit 1');
+    const parsed = JSON.parse(out.join('\n')) as { ok: boolean; errors: string[]; warnings: string[] };
+    assert.equal(parsed.ok, false);
+    assert.ok(parsed.errors.length > 0, 'errors 数组应非空');
+    assert.equal(err.length, 0, 'JSON 模式诊断不另喷 stderr');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -224,6 +239,65 @@ function mkSkill(skillsRoot: string, id: string, name: string): void {
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: ${id} skill\n---\nbody of ${id}\n`, 'utf8');
 }
+
+/* ---------- Task 13：plugins install 本地目录 + 全族 --json（spawn headless CLI + env 隔离） ---------- */
+
+test('plugins install 本地目录校验安装 + enable --json；validate/list/force --json', () => {
+  const f = makeSpawnFixture('install');
+  try {
+    const src = path.join(f.proj, 'src-plugin');
+    mkdirSync(src, { recursive: true });
+    writeFileSync(path.join(src, 'plugin.json'), JSON.stringify({ manifestVersion: 1, id: 'echo-tool', name: 'Echo', version: '0.1.0', description: 'Echo', defaultEnabled: false }));
+    writeFileSync(path.join(src, 'server.js'), '// noop\n');
+    const env = {
+      ...process.env,
+      HOME: f.home,
+      SUNSHINEX_USER_CONFIG_DIR: path.join(f.home, '.sunshinex'),
+      SUNSHINEX_DATA_DIR: path.join(f.home, 'data'),
+      SUNSHINEX_USER_SKILLS_DIR: path.join(f.home, 'skills'),
+      SUNSHINEX_LANGUAGE: 'en',
+      SUNSHINEX_CLI_SHIM: 'off',
+    };
+    const cli = path.join(REPO_ROOT, 'dist', 'cli', 'headless.js');
+    const run = (args: string[]): SpawnSyncReturns<string> => spawnSync(process.execPath, [cli, ...args], { cwd: f.proj, encoding: 'utf8', env });
+
+    const val = run(['plugins', 'validate', src, '--json']);
+    assert.equal(val.status, 0, val.stderr);
+    const valJson = JSON.parse(val.stdout ?? '') as { ok: boolean; errors: string[]; warnings: string[] };
+    assert.equal(valJson.ok, true);
+    assert.deepEqual(valJson.errors, []);
+    assert.ok(valJson.warnings.length > 0, '目录名与 manifest id 不一致应进 warnings 且不致命');
+
+    const ins = run(['plugins', 'install', src, '--json']);
+    assert.equal(ins.status, 0, ins.stderr);
+    const insJson = JSON.parse(ins.stdout ?? '') as { ok: boolean; id: string; version: string; targetDir: string };
+    assert.equal(insJson.ok, true);
+    assert.equal(insJson.id, 'echo-tool');
+    assert.equal(insJson.version, '0.1.0');
+    assert.equal(existsSync(path.join(f.home, '.sunshinex', 'plugins', 'echo-tool', 'plugin.json')), true, '整包落用户插件根');
+
+    const forced = run(['plugins', 'install', src, '--force', '--json']);
+    assert.equal(forced.status, 0, forced.stderr);
+    assert.equal(JSON.parse(forced.stdout ?? '').ok, true, '--force 覆盖重装');
+
+    const list = run(['plugins', 'list', '--json']);
+    assert.equal(list.status, 0, list.stderr);
+    const listJson = JSON.parse(list.stdout ?? '') as { ok: boolean; plugins: Array<{ manifest: { id: string } }>; warnings: string[] };
+    assert.equal(listJson.ok, true);
+    assert.ok(listJson.plugins.some((p) => p.manifest.id === 'echo-tool'), 'list --json 应含新装插件');
+    assert.ok(Array.isArray(listJson.warnings));
+
+    const en = run(['plugins', 'enable', 'echo-tool', '--scope=global', '--json']);
+    assert.equal(en.status, 0, en.stderr);
+    const enJson = JSON.parse(en.stdout ?? '') as { ok: boolean; id: string; scope: string; enabled: boolean };
+    assert.equal(enJson.ok, true);
+    assert.equal(enJson.id, 'echo-tool');
+    assert.equal(enJson.scope, 'global');
+    assert.equal(enJson.enabled, true);
+  } finally {
+    cleanupSpawn(f);
+  }
+});
 
 test('skills list：表格含来源列（project/user），同 id 跨源 --json 标 shadowedBy', () => {
   const f = makeSpawnFixture('skills');

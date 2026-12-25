@@ -51,13 +51,13 @@ import { addPermission, removePermission } from '../catalog/permissions';
 import { CatalogWriteError, writeJsonAtomic } from '../catalog/io';
 // 提示词槽位面（动态提示词槽位 spec §7，Task 18）：清单=listPromptSlots catalog 单点
 // （两级覆盖视图），槽位定义=registry PROMPT_SLOTS 单点（成员判定/builtin 正文同源）；frontmatter
-// 词法叶单点（mode 解析与「已带 frontmatter」判定——registry/catalog 同源零第二词法）
-import { listPromptSlots } from '../catalog/prompts';
+// 组装单点=composePromptOverride（catalog/prompts，CLI set 同源零第二词法）；mode 解析走 frontmatter 词法叶
+import { composePromptOverride, listPromptSlots } from '../catalog/prompts';
 import { isRemoteRoot } from '../config/root-scheme';
 import { effectiveProjectRoot, ensureRemoteMirror, mirrorDirFor, resolveConfigRoot, unlinkThrough, writeThrough } from './remote-config';
 import { PROMPT_SLOTS, promptOverridePath } from '../harness/prompts/registry';
 import type { PromptSlotId, PromptSlotMode } from '../harness/prompts/registry';
-import { FRONTMATTER_RE, parseFrontmatterKV } from '../frontmatter';
+import { parseFrontmatterKV } from '../frontmatter';
 import {
   hasJsonComments,
   loadGlobalSettings,
@@ -1483,9 +1483,7 @@ export async function handlePromptsPut(io: ConfigHandlerIo, req: http.IncomingMe
   const remote = scope === 'project' && typeof rootRaw === 'string' && isRemoteRoot(rootRaw);
   const root = scope === 'project' ? (remote ? resolveConfigRoot(rootRaw as string) : effectiveProjectRoot(rootRaw as string)) : null;
   const target = promptOverrideFile(scope, id, root ?? '');
-  const text = FRONTMATTER_RE.test(body.content)
-    ? body.content // 已带 frontmatter：原文直写（raw 回环保真，mode 以文件内 frontmatter 为准）
-    : `---\nmode: ${mode}\n---\n\n${body.content.trim()}\n`; // 裸正文：按 body mode 组装
+  const text = composePromptOverride(body.content, mode); // 组装单点（catalog/prompts，CLI set 同源）
   if (remote) {
     // 远端权威：先写远端成功后才落镜像（writeThrough 内序），失败整体失败不落假成功
     await writeThrough(rootRaw as string, `.sunshinex/prompts/${id}.md`, text);

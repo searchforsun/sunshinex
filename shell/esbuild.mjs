@@ -1,9 +1,11 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const pkgRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(pkgRoot, '..');
+const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
 
 // 旗标分模式（H3-T2）：`--app` 只跑 daemon 树打包段（electron-builder 资源装配复用）；
 // 缺省全跑（壳主进程 + daemon 树）——日常一条 `build` 出齐壳侧全部产物。
@@ -41,6 +43,7 @@ async function buildAppDist() {
     entryPoints: {
       daemon: path.join(repoRoot, 'dist', 'serve', 'daemon.js'),
       runtime: path.join(repoRoot, 'dist', 'runtime.js'),
+      cli: path.join(repoRoot, 'dist', 'cli', 'headless.js'),
     },
     outdir: path.join(pkgRoot, 'build', 'app-dist'),
     outExtension: { '.js': '.cjs' },
@@ -50,6 +53,7 @@ async function buildAppDist() {
     target: 'node20',
     minify: false,
     external: ['node-pty', 'cpu-features'],
+    define: { __SUNSHINEX_CLI_VERSION__: JSON.stringify(pkg.version) },
     logLevel: 'info',
   });
 }

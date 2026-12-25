@@ -57,7 +57,8 @@ test('修正要求走链：deficits 以链行入链并经缺省链基进入模�
   try {
     const recording = new RecordingAdapter(new ScriptedAdapter([JSON.stringify({ done: true, reply: '修复完成' })]));
     const deps = makeDeps(tmp, recording);
-    const ctx = ctxOf({ goal: '修复登录', deficits: [{ id: 'c1', desc: '边界未覆盖' }] });
+    // maxTokens 放大到不触发压缩：本用例断言修正要求作为链行留在主链；小预算会把它折进压缩块
+    const ctx = ctxOf({ goal: '修复登录', deficits: [{ id: 'c1', desc: '边界未覆盖' }] }, { maxTokens: 100_000 });
     const out = await agentNode(deps).run(ctx, null);
     assert.equal(out.status, 'done');
     const chain = deps.context.chainView();

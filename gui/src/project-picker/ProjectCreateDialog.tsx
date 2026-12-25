@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Cloud, FolderOpen, FolderPlus, Monitor, MoreHorizontal } from 'lucide-react';
+import { ChevronDown, Cloud, FolderOpen, FolderPlus, Monitor, MoreHorizontal, SquarePen } from 'lucide-react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { t } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
@@ -10,6 +10,7 @@ import { RemoteHostForm } from '../components/remote-host-form';
 import { DirBrowsePanel } from './DirBrowsePanel';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { RemoteStatusBadge } from '../components/project-row-ui';
+import { openCreateInChat } from '../settings/create-in-chat-bus';
 
 /**
  * 创建项目弹窗（公共项目组件·组件一,Task B1）——「添加工作区」公共入口:
@@ -77,9 +78,11 @@ interface ProjectCreateDialogProps {
   /** 创建成功:root=注册真根(本地绝对路径/远程 ssh:// URI);name=生效显示名(宿主重拉清单自决) */
   readonly onConfirm: (root: string, name: string) => void;
   readonly onCancel: () => void;
+  /** 「在会话中创建」入口(可选):传入即渲染按钮,点击先关弹窗(onCancel)再上抛 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreateDialogProps): JSX.Element {
+export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat }: ProjectCreateDialogProps): JSX.Element {
   /** 远程能力(双成员同时在场才出远程源行——部分注入桩的降级守卫,DirPicker 同判) */
   const remoteCapable = conn.remoteHosts !== undefined && conn.remoteDirpicker !== undefined;
   /** 项目名称草稿;nameDirty=用户手改闩(选中文件夹仅在未手改时回填 basename) */
@@ -360,6 +363,21 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
         )}
       </div>
       <footer className="dirpicker-foot sx-pcd-foot">
+        {onCreateInChat !== undefined && (
+          <button
+            type="button"
+            className="sx-add-button sx-create-in-chat"
+            aria-label={t('Create in chat', '在会话中创建')}
+            disabled={busy}
+            onClick={() => {
+              onCancel();
+              onCreateInChat();
+            }}
+          >
+            <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+            {t('Create in chat', '在会话中创建')}
+          </button>
+        )}
         <button type="button" disabled={busy} onClick={onCancel}>
           {t('Cancel', '取消')}
         </button>
@@ -424,6 +442,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
             key={editHost.id}
             initial={editHost}
             onUpdate={(patch) => conn.remoteHostUpdate!(editHost.id, patch)}
+            onCreateInChat={() => {
+              onCancel();
+              openCreateInChat('remote-hosts');
+            }}
             onCreated={() => {
               refreshHosts();
               setEditHost(null);
@@ -445,6 +467,10 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel }: ProjectCreate
           <RemoteHostForm
             onCreate={conn.remoteHostCreate!}
             {...(conn.remoteHostTest !== undefined ? { onTest: conn.remoteHostTest } : {})}
+            onCreateInChat={() => {
+              onCancel();
+              openCreateInChat('remote-hosts');
+            }}
             onCreated={(h: RemoteHost) => {
               refreshHosts();
               setShowAdd(false);

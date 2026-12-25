@@ -20,6 +20,9 @@ export interface ReadGuard {
 
 const sha = (content: string): string => crypto.createHash('sha256').update(content).digest('hex');
 
+/** ReadGuard 命名空间键（local:<path>）仅供内部隔离，错误消息展示原始 daemon 主机路径 */
+const displayPath = (key: string): string => (key.startsWith('local:') ? key.slice('local:'.length) : key);
+
 export function createReadGuard(): ReadGuard {
   const snapshots = new Map<string, string>();
   return {
@@ -29,10 +32,10 @@ export function createReadGuard(): ReadGuard {
     ensureRead(abs, currentContent) {
       const snap = snapshots.get(abs);
       if (snap === undefined) {
-        throw new CodedToolError('NOT_READ', `edit requires reading the file first: ${abs} has not been read in this session — call the read tool on it, then base old_string on its current text`);
+        throw new CodedToolError('NOT_READ', `edit requires reading the file first: ${displayPath(abs)} has not been read in this session — call the read tool on it, then base old_string on its current text`);
       }
       if (snap !== sha(currentContent)) {
-        throw new CodedToolError('STALE_READ', `${abs} has changed since your last read (another tool or process wrote it) — read the file again and base old_string on its current text, do not retry from memory`);
+        throw new CodedToolError('STALE_READ', `${displayPath(abs)} has changed since your last read (another tool or process wrote it) — read the file again and base old_string on its current text, do not retry from memory`);
       }
     },
   };

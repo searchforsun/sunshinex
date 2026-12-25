@@ -62,7 +62,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 - 标准形态 `{根}/skills/{id}/SKILL.md`（SKILL.md 优先、skill.md 兜底），frontmatter name/description/version+正文。**装载面仅限标准形态**——`rules/*.mdc`、裸 `AGENTS.md`、`commands/*.md` 均不装载
 - 装载优先级（右遮左，id 撞名就近遮蔽；resolve 仅 SKILL_NOT_FOUND 逐级回退、SKILL_PARAM_MISSING 就近不回退）：项目五根 `.sunshinex > .agents > .claude > .codex > .cursor` > 全局 `~/.sunshinex/skills/`（`SUNSHINEX_USER_SKILLS_DIR` 覆盖）> 学习级 > 插件链尾——根清单常量单点见 `src/harness/skills.ts`（`PROJECT_SKILL_ROOTS_ASC` / `USER_SKILL_ROOTS_ASC`），不在正文重复
-- 插件技能：插件技能注册为 `<插件id>:<技能id>` 全名（插件 id 前缀）；裸名沿链解析，唯一别名自动命中、跨插件撞名报 INVALID_ARG 列全名——解析单点 `parseSkillRef`（`src/harness/skills.ts`）。内置插件 `plugins/sunshinex/`（缺省启用，九种子技能）、`plugins/browser-use/` 与 `plugins/computer-use/`（缺省关闭）；安装包/npm 首启把三插件播种到 `~/.sunshinex/plugins/<插件id>/`；`sunshinex skills install <源> [--as <插件id>]` 插件安装落 `~/.sunshinex/plugins/<插件id>/`，`sunshinex skills remove <插件id>` 卸载
+- 插件技能：插件技能注册为 `<插件id>:<技能id>` 全名（插件 id 前缀）；裸名沿链解析，唯一别名自动命中、跨插件撞名报 INVALID_ARG 列全名——解析单点 `parseSkillRef`（`src/harness/skills.ts`）。内置插件 `plugins/sunshinex/`（缺省启用，二十二种子技能）、`plugins/browser-use/` 与 `plugins/computer-use/`（缺省关闭）；安装包/npm 首启把三插件播种到 `~/.sunshinex/plugins/<插件id>/`；`sunshinex skills install <源> [--as <插件id>]` 插件安装落 `~/.sunshinex/plugins/<插件id>/`，`sunshinex skills remove <插件id>` 卸载
 
 - 发现与加载（渐进披露）：name+description 清单由 `formatSkillsIndex` 注入会话冻结段，模型经 `skill` 工具按 id 加载正文。用户入口 = `/skill-id` 软引用与 `/skill` 选择卡；命令面仅内置命令
 - 技能启停：settings 语义键 `disabledSkills`（槽 `SUNSHINEX_DISABLED_SKILLS`）按 id 停用装载，停用条目不进清单注入（GUI 技能面板开关落点）
@@ -181,7 +181,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 | 规则 | 锚点 | 备注 |
 |---|---|---|
-| 提示词恒英文单语（§14 写链面） | `src/harness/prompt-language.test.ts` | 外观双语 `t()` 面另见 `src/i18n.test.ts` |
+| 提示词恒英文单语（§14 写链面） | `src/harness/prompt-language.test.ts` + `src/harness/prompt-language.plugins.test.ts` | 外观双语 `t()` 面另见 `src/i18n.test.ts`；插件技能 SKILL.md 英文守卫（含新建创作者技能）见 plugins 用例 |
 | 前缀缓存相邻帧稳定 / 动态面尾追（§10） | `src/harness/reactor.prefix.test.ts` | 组装面用例随改动强制项（§10 验证与回归） |
 | 稳定段 golden / Sunx 章程 / 共享行钉长（§10） | `src/harness/prompts/*.test.ts`（sunx-charter / entity-ref-line 等） | |
 | daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
@@ -232,3 +232,6 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 归档/会话清理不自动删项目数据夹：删会话档（归档页删除/保留期清扫/命令删除）只清 per-session 档，`projectsRoot/<slug>` 注册档/记忆/任务账本/左侧项目菜单保留（含 0 会话已登记项目；新建未首会话仍由 hidden 隐藏）；仅项目组头 ⋯「删除工作区项目」（与 ProjectSelect 行菜单同件 use-delete-workspace，承载未清阻断）显式整删 `projectsRoot/<slug>`（含 gui/tui 私有态）并清隐藏档/指针/钉，用户项目源目录不触碰 | `src/serve/daemon.archive.test.ts` + `src/serve/retention.test.ts` + `gui/src/sidebar/project-menu.test.tsx` | 2026-12-25 用户报障「清理归档最后会话会顺便清理 projects 文件；只有主动删除工作区才清理 projectRoot 相关文件；项目文件夹菜单增加删除工作区项目按钮」 |
 | 透明背景第一层图标按钮 hover 透底：亮暗均半透明前景混色（不铺不透明 `surface-under` 实灰） | `gui/src/app-background.test.ts` | 2026-12-25 用户报障「透明背景下按钮图标 hover 还是原始灰色」 |
 | 字体预设清单内拉丁字族全量内置 woff2（缺 @font-face 即回归）；纯 CJK/平台专属族按本机探测过滤、缺失隐藏；界面/代码预览样张含数字与符号 | `gui/src/font-bundled.test.ts` + `gui/src/font-availability.test.ts` + `gui/src/settings/__tests__/FontRow.test.tsx` | 2026-12-25 用户报障「gui 主题有些字体类型没有作用」；同时吸收行业热门预设（Mona Sans / Google Sans Code 等） |
+| 首方 CLI 安全放行（guard acceptEdits） | `src/harness/security/cli-allow.test.ts` + `src/harness/security/guard.cli.test.ts` | 仅单条简单命令 + 白名单子命令；read-only 保持拒绝；deny 规则与破坏性/自进程击杀底线先行 |
+| host-local 写入（远程会话 `write/edit host:'local'`） | `src/harness/security/chain.host-local.test.ts` + `src/harness/tools/builtin.host-local.test.ts` | 白名单含 `tmp/**`；审批 host 维度（`guard.host.test.ts`）；无会话快照/记忆副作用；ReadGuard `local:` 命名空间 |
+| Creator 技能/按钮映射（16 目标 → `sunshinex:*-creator` 实体 chip） | `src/harness/creator-skills.test.ts` + `gui/src/settings/__tests__/CreateInChat.test.tsx` | 四步协议 + 选项发现/用户想法校验；插件技能英文守卫 `prompt-language.plugins.test.ts` |

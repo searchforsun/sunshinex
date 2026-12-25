@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { MobileExposeDialog } from './MobileExposeDialog';
 import type { ExposeViewState } from './MobileExposeDialog';
 import { ChannelsPane, type ChannelsPaneConn } from '../../settings/ChannelsPane';
+import { openCreateInChat, setCreateInChatHandler } from '../../settings/create-in-chat-bus';
 
 /**
  * MobileExposeDialog 桩测（远程暴露 Task 5：gui 侧纯呈现件）：状态机/fetch 全留宿主（Task 6
@@ -64,6 +65,10 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
   beforeEach(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     writeText.mockClear();
+  });
+
+  afterEach(() => {
+    setCreateInChatHandler(null);
   });
 
   /** ① open=false 恒 null（EditorModal 同纪律：不开不挂壳） */
@@ -306,5 +311,56 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(clear).toHaveBeenCalledWith('', ''));
     clearView.unmount();
+  });
+
+  /** ⑫ 自定义域名弹层「在会话中创建」：传入 onCreateInChatCustomDomain → 配置弹窗出现按钮；
+   *  点击=先关闭远程访问弹窗(onClose)再触发 custom-domain 目标；缺省不渲染按钮 */
+  it('custom-domain create-in-chat: closes dialog then fires the custom-domain target; absent prop hides button', () => {
+    const onSaveCustomHost = vi.fn(async (): Promise<string | null> => null);
+    const absent = render(<MobileExposeDialog {...makeProps({ status: 'off' })} onSaveCustomHost={onSaveCustomHost} />);
+    fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
+    expect(screen.queryByRole('button', { name: bi('Create in chat', '在会话中创建') })).toBeNull();
+    absent.unmount();
+    const onClose = vi.fn();
+    const spy = vi.fn();
+    setCreateInChatHandler(spy);
+    render(
+      <MobileExposeDialog
+        {...makeProps({ status: 'off' }, { open: true })}
+        onClose={onClose}
+        onSaveCustomHost={onSaveCustomHost}
+        onCreateInChatCustomDomain={() => openCreateInChat('custom-domain')}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: bi('Configure custom domain', '配置自定义域名') }));
+    fireEvent.click(screen.getByRole('button', { name: bi('Create in chat', '在会话中创建') }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith('custom-domain');
+  });
+
+  /** ⑬ 内嵌通道面（真实挂载形态 variant=embedded）的「在会话中创建」入口可见并触发 channel 目标 */
+  it('embedded channels pane exposes the channel create-in-chat entry wired to the channel target', async () => {
+    const conn = {
+      channelsView: async () => ({ channels: [] }),
+      settingsChannels: async () => ({ channels: [], warnings: [] }),
+      putChannels: async () => ({ ok: true as const, warnings: [] }),
+      testChannel: async () => ({ ok: true as const }),
+      deleteChannel: async () => ({ ok: true as const }),
+      models: async () => ({ choices: [] }),
+    } as unknown as ChannelsPaneConn;
+    const spy = vi.fn();
+    setCreateInChatHandler(spy);
+    render(
+      <MobileExposeDialog
+        {...makeProps({ status: 'running', url: 'https://hub.example' })}
+        channelsSlot={
+          <ChannelsPane conn={conn} variant="embedded" onCreateInChat={() => openCreateInChat('channel')} />
+        }
+      />,
+    );
+    const btn = await screen.findByRole('button', { name: bi('Create in chat', '在会话中创建') });
+    expect(btn.closest('.sx-expose-channels-body')).not.toBeNull();
+    fireEvent.click(btn);
+    expect(spy).toHaveBeenCalledWith('channel');
   });
 });

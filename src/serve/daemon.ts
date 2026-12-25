@@ -1,6 +1,7 @@
 // 警告过滤必须首个 import（node:sqlite 实验横幅在 import 链内即发射）
 import '../warning-filter';
 export { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
+export { ensureCliShim, prependShimPath } from '../config/cli-shim';
 import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -43,6 +44,8 @@ import { saveReplay } from './pty-replay-store';
 import { ConfigWatcher } from '../catalog/watch';
 import { setOnCatalogWrite } from '../catalog/io';
 import { userConfigDir } from '../config/env';
+import { clearDaemonDiscovery, writeDaemonDiscovery } from '../config/daemon-discovery';
+import { sweepSpecDir } from '../config/spec-dir';
 import * as configHandlers from './config-handlers';
 import * as skillsHandlers from './config-handlers.skills';
 import * as providersHandlers from './config-handlers.providers';
@@ -145,10 +148,12 @@ interface GuiDaemonOpts {
   remoteBundleDir?: string;
 }
 
-/** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3） */
+/** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3）；
+ *  discovery 在场即启动写 `<userConfigDir>/daemon.json` 发现档、关闭按本进程 pid 清理 */
 interface GuiDaemonStartOpts {
   port?: number;
   token?: string;
+  discovery?: { source: 'desktop' | 'serve' };
 }
 
 /** start 回执：port 为实际监听端口；close 与 GuiDaemon.close 同一幂等收口 */
@@ -350,6 +355,8 @@ export class GuiDaemon {
    *  共享同一实例(池按 id 寻档连接),测试注假池且未注 remoteHostStore 时缺省 undefined(T6「假池
    *  不读档案」语义保留)——hostName 查档降级空串,行仍出列 */
   private readonly remoteHosts: HostStore | undefined;
+  /** 发现档清理标记：start 带 discovery 写档后置真，close 内按本进程 pid 清理（幂等） */
+  private discoveryRequested = false;
 
   constructor(opts: GuiDaemonOpts) {
     // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
@@ -990,6 +997,12 @@ export class GuiDaemon {
     } catch {
       /* 清扫失败不阻塞启动(下次 boot 再扫) */
     }
+    // specDir 24h 残留清理（spec §2.2）：daemon 启动尽力清一次，失败忽略不阻塞
+    try {
+      sweepSpecDir();
+    } catch {
+      /* best effort */
+    }
 /** keep-alive 加长窗（「置顶 Failed to fetch/卡」根修）：Node 缺省 5s 关空闲连接，
  *  浏览器连接池旧 socket 上 PUT 不重试直接炸（GET 会自动重试故鲜感）；65s>浏览器池复用窗 */
 const KEEP_ALIVE_TIMEOUT_MS = 65_000;
@@ -1075,7 +1088,20 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       isKnownSession: (jid) => [...this.sessions.values()].some((s) => s.attachedJournalId === jid),
     });
     this.retentionSweeper.start();
-    return { port: addr.port, token, close: () => this.close() };
+    if (opts?.discovery !== undefined) {
+      writeDaemonDiscovery({
+        port: addr.port,
+        ...(token !== undefined ? { token } : {}),
+        pid: process.pid,
+        source: opts.discovery.source,
+        startedAt: Date.now(),
+      });
+      this.discoveryRequested = true;
+    }
+    const clearDiscovery = (): void => {
+      if (opts?.discovery !== undefined) clearDaemonDiscovery(process.pid);
+    };
+    return { port: addr.port, token, close: () => { clearDiscovery(); return this.close(); } };
   }
 
   /** 存量定时执行会话补标(「定时任务的会话时间左侧显示定时任务图标」)：
@@ -1103,6 +1129,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   /** 幂等 teardown：单次化落链（closePromise 守卫），升级拒绝面同判 */
   close(): Promise<void> {
+    if (this.discoveryRequested) clearDaemonDiscovery(process.pid);
     if (!this.closePromise) this.closePromise = this.teardown();
     return this.closePromise;
   }
@@ -2130,6 +2157,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     if (typeof name !== 'string') return this.send(res, 400, { error: 'group name required' });
     const r = createGroup(name);
     if (!r.ok) return this.send(res, r.error === 'group name already exists' ? 409 : 400, { error: r.error });
+    // 群组创建后即时刷新广播（spec §6.4）：侧栏订阅 config-changed sunx-groups 重拉群组
+    this.broadcastFrame({ kind: 'config-changed', resource: 'sunx-groups', scope: 'global', root: null });
     this.send(res, 200, { ok: true, group: r.group });
   }
 
@@ -2182,6 +2211,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
     const r = updateGroup(id, patch);
     if (!r.ok) return this.send(res, r.error === 'group not found' ? 404 : r.error === 'group name already exists' ? 409 : 400, { error: r.error });
+    // 群组改名/设置变更后即时刷新广播（spec §6.4）：侧栏订阅 config-changed sunx-groups 重拉群组
+    this.broadcastFrame({ kind: 'config-changed', resource: 'sunx-groups', scope: 'global', root: null });
     this.send(res, 200, { ok: true, group: r.group });
   }
 

@@ -173,14 +173,25 @@ export class SafetyChain {
   async evaluateAsync(tool: string, input: unknown): Promise<GuardDecision> {
     // host:'local' 宿主机路径面短路（远程会话本机访问）：宿主机文件不受远程信任根判界
     // 管辖（不同机器，posix 归一会把 Windows 盘符串当远端相对路径改写成杂交串）——read 族直放且
-    // safePath 保持原样本机绝对路径（executor 侧 localAbsInput 另行校验绝对性）；write 族 v1 无
-    // host 参数（schema 不声明），强送即 fail-closed 拒绝
+    // safePath 保持原样本机绝对路径（executor 侧 localAbsInput 另行校验绝对性）；write 族走本地真实
+    // 文件系统判界（resolveSafeHostLocal），acceptEdits 域外 ask 带 host:'local'、always 仅登记本机放行目录
     if (this.isRemote && PATH_TOOLS.has(tool) && typeof input === 'object' && input !== null && (input as { host?: unknown }).host === 'local') {
-      if (WRITE_TOOL_NAMES.has(tool)) {
-        return { allowed: false, reason: 'COMMAND_DENIED: host=local writes are not supported (v1: read/exec only)' };
-      }
       const raw = this.rawPath(input);
-      return { allowed: true, safePath: typeof raw === 'string' ? raw : '' };
+      const decision: GuardDecision = WRITE_TOOL_NAMES.has(tool)
+        ? this.resolveSafeHostLocal(raw, tool)
+        : { allowed: true, safePath: typeof raw === 'string' ? raw : '' };
+      if (decision.allowed || decision.ask !== true) return decision;
+      const askDecision = await this.guard.resolveAsk({
+        id: this.guard.nextApprovalId(),
+        kind: 'write',
+        subject: typeof raw === 'string' ? raw : '',
+        reason: decision.reason,
+        host: 'local',
+      });
+      if (askDecision === null) return decision;
+      if (askDecision === 'deny') return { allowed: false, reason: 'COMMAND_DENIED: rejected by user' };
+      if (askDecision === 'always' && decision.askDir !== undefined) this.guard.allowSessionDir(decision.askDir, 'local');
+      return { allowed: true, safePath: decision.safePath };
     }
     const decision = await this.guard.preToolUseAsync(tool, input);
     const resolved = this.decideWithGuard(decision, tool, this.rawPath(input));
@@ -245,7 +256,7 @@ export class SafetyChain {
    * 产品硬底线先于用户规则（规则只可收窄不可放宽；用户 allow 不可放宽白名单恒拒，channels §5.3）；
    * 读分支（D1）信任域内直放、域外缺省全放（fence 开启才收窄：acceptEdits=ask、其余档=拒）；
    * 写分支（D2/D3）信任域放行——**信任域不含 userConfigDir 整根**（channels §5.3：其放行语义由
-   * 白名单六面承接，应用档与三容器 projects/sunx/channels 的 data 随之只读）、域外按档位（acceptEdits=ask
+   * 白名单七面承接（含 tmp/** 创造暂存区），应用档与三容器 projects/sunx/channels 的 data 随之只读）、域外按档位（acceptEdits=ask
    * 且 askDir 记目录），隔离链根外恒拒；
    * 数据目录只读在写分支信任域之后求值：root/活动工作树落在 dataDir 子树内的布局（SUNSHINEX_DATA_DIR 重定向、
    * worktreesRoot 归 dataDir）不得被只读条款误伤——信任域命中即放行，仅两域之外的 dataDir 子树保持只读定性；
@@ -327,8 +338,8 @@ export class SafetyChain {
       const inAdditional = this.additionalDirs.some((d) => real === d || isWithin(d, real));
 
       // ④ userConfigDir 白名单恒拒（channels §5.3；写族专属——读路径完全不走本判定）：
-      // 写族路径 ∈ ~/.sunshinex/ 时白名单六面放行（skills/**、agents/**、teams/**、prompts/**、
-      // sunx/<模板id>/sunx.md、AGENTS.md——内容性目录/文件，agent 协助修改面），其余一律恒拒：
+      // 写族路径 ∈ ~/.sunshinex/ 时白名单七面放行（skills/**、agents/**、teams/**、prompts/**、
+      // sunx/<模板id>/sunx.md、tmp/**、AGENTS.md——内容性目录/文件与创造暂存区，agent 协助修改面），其余一律恒拒：
       // 应用档（mcp.json/serve-token/schedules.json/plugins/gui…）
       // 与三容器 data（projects/sunx/channels 均不在白名单，只读成为自然子集，不再单列条款；
       // sunx 容器例外仅模板窄口单文件形态，会话域 sess_ 目录与 data 子树排除）写面封死。
@@ -342,7 +353,7 @@ export class SafetyChain {
       ) {
         return this.userConfigWhitelistAllowed(real)
           ? { allowed: true, safePath: real }
-          : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, AGENTS.md): ${real}` };
+          : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, tmp/**, AGENTS.md): ${real}` };
       }
       // ⑤ worktree 主根拒写（既有硬底线；主根读类恒开放）。树落位在主根
       // .git/sunshinex/worktrees 内——字面落在主根域,但那是隔离会话的工作树(活动根域),不按主根拒
@@ -396,6 +407,85 @@ export class SafetyChain {
     } catch (error) {
       return { allowed: false, reason: `COMMAND_DENIED: path boundary check failed: ${error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120)}` };
     }
+  }
+
+  /** host-local 写判定（远程会话写 daemon 主机，spec 2026-12-25-creator-skills-cli §4.2）：本地真实
+   *  文件系统判界，不继承远程信任根。判定序：档位 read-only 前置拒（与本地 guard 只读闸门同位，先于
+   *  路径形态与全部硬边界）→ 绝对路径 → 真实路径归一 → 硬边界（settings.json / .git / ~/.sunshinex
+   *  白名单 / 会话数据域）→ 用户 deny → 本机会话放行目录 → 用户 allow → 本机信任目录（additionalDirs）
+   *  → 档位（full-access 放 / acceptEdits ask）。硬边界不借档位放行、用户 allow 不可放宽（与本地
+   *  resolveSafe 同纪律）。拒绝文案英文单语（入链）。 */
+  private resolveSafeHostLocal(raw: unknown, tool: string): GuardDecision {
+    if (this.guard.mode === 'read-only') return { allowed: false, reason: READONLY_DENY };
+    const p = String(raw ?? '');
+    if (p.trim() === '' || !path.isAbsolute(p)) {
+      return { allowed: false, reason: `COMMAND_DENIED: host='local' writes require an absolute path on the daemon host; got: ${p}` };
+    }
+    const abs = path.resolve(p);
+    let real: string;
+    try {
+      let anchor = abs;
+      while (!fs.existsSync(anchor)) {
+        const parent = path.dirname(anchor);
+        if (parent === anchor) break;
+        anchor = parent;
+      }
+      if (!fs.existsSync(anchor)) {
+        return { allowed: false, reason: `COMMAND_DENIED: path boundary check failed: no existing path anchor for: ${abs}` };
+      }
+      real = fs.realpathSync(anchor) + abs.slice(anchor.length);
+    } catch (error) {
+      return { allowed: false, reason: `COMMAND_DENIED: path boundary check failed: ${error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120)}` };
+    }
+    const cfgReal = this.userConfigReal();
+    // 硬边界 1: settings.json（全局 + 任意 daemon 主机 <proj>/.sunshinex/settings.json）
+    if (
+      real === path.join(cfgReal, 'settings.json') ||
+      (path.basename(real) === 'settings.json' && path.basename(path.dirname(real)) === '.sunshinex')
+    ) {
+      return { allowed: false, reason: `COMMAND_DENIED: settings.json is protected (edit it manually): ${real}` };
+    }
+    // 硬边界 2: .git/**
+    if (isGitInternalPath(real)) {
+      return { allowed: false, reason: `COMMAND_DENIED: .git is protected (git state changes go through exec git): ${real}` };
+    }
+    // 硬边界 3: ~/.sunshinex 白名单（与本地同一判定，含 tmp/** 创造暂存区）
+    const inCfg = real === cfgReal || isWithin(cfgReal, real);
+    if (inCfg) {
+      if (this.userConfigWhitelistAllowed(real)) return { allowed: true, safePath: real };
+      return { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, tmp/**, AGENTS.md): ${real}` };
+    }
+    // 硬边界 4: 会话本地数据域只读（字面∪real 双查；host-local 写入不开放 memory/skills 窄口）
+    const dataDirs = [resolveDataDir(this.root), ...(this.dataDirOverride !== undefined ? [this.dataDirOverride] : [])];
+    for (const dataDir of dataDirs) {
+      const dataLiteral = path.resolve(dataDir);
+      const dataReal = dirReal(dataDir);
+      if (real === dataReal || isWithin(dataReal, real) || abs === dataLiteral || isWithin(dataLiteral, abs)) {
+        return { allowed: false, reason: `COMMAND_DENIED: session data directory is read-only: ${real}` };
+      }
+    }
+    // 用户规则（按本地路径 specifiers：绝对 posix / 去前导斜杠 / basename；deny 优先）
+    const posix = real.split(path.sep).join('/');
+    const posixNoLead = posix.startsWith('/') ? posix.slice(1) : posix;
+    const specifiers = [...new Set([posix, posixNoLead, path.basename(real)])];
+    if (this.permissions !== undefined && matchAnyRule(this.permissions.deny, tool, specifiers)) {
+      return { allowed: false, reason: `COMMAND_DENIED: denied by user permissions rule: ${real}` };
+    }
+    if (this.guard.sessionDirAllowed(real, 'local')) return { allowed: true, safePath: real };
+    if (this.permissions !== undefined && matchAnyRule(this.permissions.allow, tool, specifiers)) {
+      return { allowed: true, safePath: real };
+    }
+    // 本机信任目录：additionalDirs 已在 setAdditionalDirs 归一真实路径，只认绝对路径包含
+    const trustedLocal = this.additionalDirs.some((d) => path.isAbsolute(d) && (real === path.resolve(d) || isWithin(path.resolve(d), real)));
+    if (trustedLocal) return { allowed: true, safePath: real };
+    if (this.guard.mode === 'full-access') return { allowed: true, safePath: real };
+    return {
+      allowed: false,
+      ask: true,
+      askDir: path.dirname(real),
+      safePath: real,
+      reason: `COMMAND_DENIED: write outside trusted roots requires approval: ${real}`,
+    };
   }
 
   /** 远程形态路径判界（审查 C-1 翻译面）：`ssh://` root 会话的路径工具判界不走本地 fs——远端信任域
@@ -631,13 +721,14 @@ export class SafetyChain {
   }
 
   /**
-   * userConfigDir 白名单判据（channels §5.3；dynamic-prompt-slots Task 17 扩容）：
-   * 写族路径 ∈ ~/.sunshinex/ 时仅六面放行——skills/**（用户级技能根，userSkillsDir 缺省根）、
+   * userConfigDir 白名单判据（channels §5.3；dynamic-prompt-slots Task 17 扩容；creator-skills-cli §4.4 增 tmp/**）：
+   * 写族路径 ∈ ~/.sunshinex/ 时仅七面放行——skills/**（用户级技能根，userSkillsDir 缺省根）、
    * agents/**（用户级子智能体定义）、teams/**（预定义团队用户级根 userTeamsDir；会话级
    * <dataDir>/teams/<journalId>/ 板面运行态**不在此列**，随数据目录只读条款定论）、prompts/**
    * （用户级提示词槽位覆写档）、sunx/<模板id>/sunx.md（Sunx 章程模板窄口，形态由
-   * sunxTemplateWriteAllowed 单点定）、AGENTS.md（单档）；其余一律恒拒。
-   * 六面锚定 userConfigDir 本根首段：缺省形态与 userSkillsDir/userTeamsDir 同根；显式覆盖
+   * sunxTemplateWriteAllowed 单点定）、tmp/**（创造暂存区：规格文件与插件草稿，不被自动加载/执行）、
+   * AGENTS.md（单档）；其余一律恒拒。
+   * 七面锚定 userConfigDir 本根首段：缺省形态与 userSkillsDir/userTeamsDir 同根；显式覆盖
    * （SUNSHINEX_USER_SKILLS_DIR 等）把根挪出 userConfigDir 时，该根已越出本判定管辖，按普通域外路径
    * 走写分支档位。三容器 data（projects/sunx/channels 的 data）均在白名单外——只读是本判定的
    * 自然子集，不再单列条款（sunx 容器例外仅模板窄口单文件形态：会话域 sess_ 目录与 data 子树排除）。
@@ -650,6 +741,7 @@ export class SafetyChain {
     if (isWithin(path.join(cfgReal, 'teams'), real)) return true;
     if (isWithin(path.join(cfgReal, 'prompts'), real)) return true;
     if (this.sunxTemplateWriteAllowed(real)) return true;
+    if (isWithin(path.join(cfgReal, 'tmp'), real)) return true;
     return real === path.join(cfgReal, 'AGENTS.md');
   }
 

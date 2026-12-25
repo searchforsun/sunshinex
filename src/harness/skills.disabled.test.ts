@@ -13,9 +13,9 @@ import { createSkillsFacade, isSkillDisabled, loadSkillsGrouped, loadSkills } fr
  * disabled 标注职责在 serve 行标注)。本文件钉 env 直驱(与 settings 桥接面解耦)。
  */
 
-/** B-P1 内置插件隔离值：sunshinex 五技能随包启用（defaultEnabled true），本文件断言按夹具标定——
+/** B-P1 内置插件隔离值：sunshinex 二十二技能随包启用（defaultEnabled true），本文件断言按夹具标定——
  *  内置贡献经停用槽（env 值尾随）或 builtinRoot 注入口（缺省语义用例）隔离，路径按仓根 cwd 解析 */
-const builtinDisabled = ['bro', 'sharpen', 'reframe', 'ketchup', 'interrogate', 'reflect', 'skill-creator', 'skill-installer', 'plugin-creator'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
+const builtinDisabled = ['agent-creator', 'bro', 'channel-creator', 'custom-domain-creator', 'external-agent-creator', 'global-rules-creator', 'interrogate', 'ketchup', 'mcp-creator', 'plugin-creator', 'project-creator', 'prompt-strategy-creator', 'provider-creator', 'reflect', 'reframe', 'remote-host-creator', 'sharpen', 'skill-creator', 'skill-installer', 'sunx-creator', 'team-creator', 'voice-creator'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
 
 /** 隔离环境:钉 data/user-skills/HOME 桩,保存/恢复 SUNSHINEX_DISABLED_SKILLS */
 function withIsoEnv(fn: (dir: string) => void): void {
@@ -54,7 +54,7 @@ test('loadSkills 过滤停用目录;loadSkillsGrouped 视图照列(开关要能�
     writeSkill(dir, 'beta', 'Beta');
     // 大小写/尾斜杠漂移(win32):settings 手写路径与 daemon 解析路径不必逐字一致
     const drifted = process.platform === 'win32' ? alphaDir.toUpperCase() + '\\' : alphaDir + '/';
-    // 值尾随内置插件五技能目录（B-P1 随包启用）：同槽多 token 共存,停用过滤面照常逐项命中
+    // 值尾随内置插件二十二技能目录（B-P1 随包启用）：同槽多 token 共存,停用过滤面照常逐项命中
     process.env.SUNSHINEX_DISABLED_SKILLS = `${drifted}, 不存在路径 , ${builtinDisabled}`;
     const list = loadSkills(dir);
     assert.deepEqual(list.map((s) => s.id), ['beta'], '停用 alpha 不进装配面,beta 照常');
@@ -88,7 +88,7 @@ test('facade.resolve 停用技能按未注册处理(SKILL_NOT_FOUND);未停用�
 test('disabledSkills 缺省/空串=全开启(缺省语义)', () => {
   withIsoEnv((dir) => {
     writeSkill(dir, 'alpha', 'Alpha');
-    // B-P1：内置插件五技能随包启用，长度断言按夹具标定——经 builtinRoot 注入口隔离内置贡献
+    // B-P1：内置插件二十二技能随包启用，长度断言按夹具标定——经 builtinRoot 注入口隔离内置贡献
     //（env 值保持纯缺省/纯空白原样，缺省语义本身不失真：夹具技能恒全开启）
     const isoOpts = { builtinRoot: path.join(dir, 'no-builtin-plugins') };
     assert.equal(loadSkills(dir, isoOpts).length, 1);

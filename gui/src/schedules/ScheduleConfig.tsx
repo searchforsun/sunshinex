@@ -7,6 +7,7 @@ import { isRemoteRoot } from '../root-scheme';
 import { useWelcomeWorkspaces } from '../welcome/use-welcome-workspaces';
 import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog } from '../project-picker/ProjectCreateDialog';
+import { openCreateInChat } from '../settings/create-in-chat-bus';
 import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
 import { ComposerCard } from '../composer/ComposerCard';
@@ -480,6 +481,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                         refreshRows();
                       }}
                       onCancel={() => setCreateOpen(false)}
+                      onCreateInChat={() => openCreateInChat('project')}
                     />
                   )}
                 </div>

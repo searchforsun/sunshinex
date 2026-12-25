@@ -847,6 +847,8 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
   } catch {
     // 隐藏档不可读/不可写:分组显隐降级为上次状态,不挡会话创建
   }
+  // Sunx 会话创建后即时刷新广播（spec §6.4）：侧栏订阅 config-changed sessions 重拉 Sunx 列表
+  if (isSunx) io.broadcastFrame({ kind: 'config-changed', resource: 'sessions', scope: 'global', root: null });
   io.send(res, 200, { ok: true, sessionId: r.value.sessionId, ...(wtInfo !== undefined ? { worktree: wtInfo } : {}) });
 }
 

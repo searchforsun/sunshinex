@@ -3,6 +3,7 @@ import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-li
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { ProjectCreateDialog } from './ProjectCreateDialog';
 import type { ProjectCreateConn } from './ProjectCreateDialog';
+import { openCreateInChat, setCreateInChatHandler } from '../settings/create-in-chat-bus';
 
 /**
  * ProjectCreateDialog 桩测(公共项目组件·组件一,Task B1):弹窗结构三段/设备下拉状态点/
@@ -72,6 +73,7 @@ afterEach(() => {
   cleanup();
   delete (window as { sunshinex?: unknown }).sunshinex;
   localStorage.clear();
+  setCreateInChatHandler(null);
 });
 
 describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
@@ -235,5 +237,26 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     const input = screen.getByLabelText(bi('Project name', '项目名称')) as HTMLInputElement;
     expect(input.maxLength).toBe(60); // 属性面(非「码点」量纲——progress.md 携带项)
+  });
+
+  it('onCreateInChat 在会话中创建入口:缺省不渲染;传入后点击=先关弹窗再触发 project 目标', () => {
+    const conn = makeConn();
+    const absent = render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
+    expect(screen.queryByRole('button', { name: bi('Create in chat', '在会话中创建') })).toBeNull();
+    absent.unmount();
+    const spy = vi.fn();
+    setCreateInChatHandler(spy);
+    const onCancel = vi.fn();
+    render(
+      <ProjectCreateDialog
+        conn={conn}
+        onConfirm={() => {}}
+        onCancel={onCancel}
+        onCreateInChat={() => openCreateInChat('project')}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: bi('Create in chat', '在会话中创建') }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith('project');
   });
 });

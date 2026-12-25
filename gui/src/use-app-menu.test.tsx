@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { useRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import { useAppMenu } from './use-app-menu';
+import { creatorToken } from './settings/create-in-chat';
+import { lookupEntityRef } from './components/entity-ref';
 
 /**
  * 2026-12-02 用户裁定「处于抽屉状态时，点击任意会话都关闭菜单栏」：在座直达（live seat）
@@ -22,6 +24,12 @@ function Probe(props: {
   readonly onCloseGroupChat: () => void;
   readonly onOpenSession: (...args: unknown[]) => void;
   readonly expose: (api: ReturnType<typeof useAppMenu>) => void;
+  readonly settingsOpen?: boolean;
+  readonly onCloseSettings?: () => void;
+  readonly presetCompose?: (...args: unknown[]) => void;
+  readonly recordNav?: (...args: unknown[]) => void;
+  readonly setPage?: (...args: unknown[]) => void;
+  readonly setSchedulesMain?: (...args: unknown[]) => void;
 }): JSX.Element {
   const liveSeatRef = useRef(new Map<string, SeatHit>(props.seats));
   const api = useAppMenu({
@@ -34,22 +42,22 @@ function Probe(props: {
     setMenuClosed: vi.fn(),
     closeMenuDrawer: props.onCloseDrawer,
     navControls: { canBack: false, canForward: false, back: vi.fn(), forward: vi.fn() } as never,
-    recordNav: vi.fn() as never,
+    recordNav: (props.recordNav ?? vi.fn()) as never,
     openSession: props.onOpenSession as never,
     openTabInSession: vi.fn(),
-    presetCompose: vi.fn(),
-    setSchedulesMain: vi.fn(),
+    presetCompose: (props.presetCompose ?? vi.fn()) as never,
+    setSchedulesMain: (props.setSchedulesMain ?? vi.fn()) as never,
     setScheduleFocus: vi.fn(),
-    settingsOpen: false,
+    settingsOpen: props.settingsOpen ?? false,
     openSettings: vi.fn(),
-    closeSettings: vi.fn(),
+    closeSettings: props.onCloseSettings ?? vi.fn(),
     setSettingsPane: vi.fn(),
     setTabStates: vi.fn(),
     liveSeatRef,
     setMenuDir: vi.fn(),
     openProjectDirectory: vi.fn(),
     openFileFromTree: vi.fn(),
-    setPage: vi.fn(),
+    setPage: (props.setPage ?? vi.fn()) as never,
     closeGroupChat: props.onCloseGroupChat,
   });
   props.expose(api);
@@ -117,5 +125,69 @@ describe('use-app-menu 新对话/项目对话导航收群聊覆盖层', () => {
     expect(onCloseGroupChat).toHaveBeenCalledTimes(3);
     api!.createSettingsInChatStable('prompts');
     expect(onCloseGroupChat).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('use-app-menu createInChatStable（设置/弹窗统一目标）', () => {
+  it('createInChatStable(target):注册技能实体 chip、预填 token、关设置层/定时层/抽屉回欢迎页', () => {
+    const presetCompose = vi.fn();
+    const closeSettings = vi.fn();
+    const setPage = vi.fn();
+    const recordNav = vi.fn();
+    const closeDrawer = vi.fn();
+    const setSchedulesMain = vi.fn();
+    let api: ReturnType<typeof useAppMenu> | undefined;
+    render(
+      <Probe
+        page="welcome"
+        seats={[]}
+        onCloseDrawer={closeDrawer}
+        onCloseGroupChat={vi.fn()}
+        onOpenSession={vi.fn()}
+        settingsOpen
+        onCloseSettings={closeSettings}
+        presetCompose={presetCompose}
+        recordNav={recordNav}
+        setSchedulesMain={setSchedulesMain}
+        setPage={setPage}
+        expose={(a) => { api = a; }}
+      />,
+    );
+    api!.createInChatStable('prompts');
+    expect(closeSettings).toHaveBeenCalledTimes(1);
+    expect(closeDrawer).toHaveBeenCalledTimes(1);
+    expect(setSchedulesMain).toHaveBeenCalledWith(false);
+    expect(presetCompose).toHaveBeenCalledWith(null, creatorToken('prompts'));
+    expect(presetCompose).toHaveBeenCalledWith(null, '⟦   prompt-strategy-creator⟧');
+    expect(setPage).toHaveBeenCalledWith('welcome');
+    expect(recordNav).toHaveBeenCalledWith({ k: 'welcome' });
+    expect(lookupEntityRef(creatorToken('prompts'))?.id).toBe('sunshinex:prompt-strategy-creator');
+  });
+
+  it('createSettingsInChatStable 保留为别名:旧四面板预填各自创作者 chip 并注册实体', () => {
+    const presetCompose = vi.fn();
+    let api: ReturnType<typeof useAppMenu> | undefined;
+    render(
+      <Probe
+        page="welcome"
+        seats={[]}
+        onCloseDrawer={vi.fn()}
+        onCloseGroupChat={vi.fn()}
+        onOpenSession={vi.fn()}
+        presetCompose={presetCompose}
+        expose={(a) => { api = a; }}
+      />,
+    );
+    for (const target of ['agents', 'teams', 'mcp', 'prompts'] as const) {
+      presetCompose.mockClear();
+      api!.createSettingsInChatStable(target);
+      expect(presetCompose).toHaveBeenCalledWith(null, creatorToken(target));
+      expect(lookupEntityRef(creatorToken(target))?.id).toBe(
+        target === 'agents' ? 'sunshinex:agent-creator'
+          : target === 'teams' ? 'sunshinex:team-creator'
+            : target === 'mcp' ? 'sunshinex:mcp-creator'
+              : 'sunshinex:prompt-strategy-creator',
+      );
+    }
   });
 });

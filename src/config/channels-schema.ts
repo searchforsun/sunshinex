@@ -44,6 +44,15 @@ export interface ChannelConfig {
   allow: ChannelAllowConfig;
 }
 
+/** 通道唯一标识单点（GUI 去重与 CLI 写入前查重共用）：feishu=ident.appId、telegram=secret；
+ *  其余平台拼平台+密钥+ident JSON 作复合键。恒返回串——调用方按各平台口径决定空凭证是否可比
+ *  （GUI 对空身份不查重，CLI 直接相等比较）。 */
+export function channelIdentityKey(c: Pick<ChannelConfig, 'platform' | 'secret' | 'ident'>): string {
+  if (c.platform === 'feishu') return `feishu:${c.ident?.['appId'] ?? ''}`;
+  if (c.platform === 'telegram') return `telegram:${c.secret ?? ''}`;
+  return `${c.platform}:${c.secret ?? ''}:${JSON.stringify(c.ident ?? {})}`;
+}
+
 /** 聊天命令目录（命令配置化）：cmd=聊天侧触发词；desc=人性化说明（/help 输出与 GUI
  *  多选下拉共用——不透露底层实现，只说作用）；match=触发匹配形态（缺省 exact 全文等值，prefix
  *  前缀命中——/new 允许携带尾注）。门控/匹配/列举共用本目录；执行动作在 router.ts 指令短路分支

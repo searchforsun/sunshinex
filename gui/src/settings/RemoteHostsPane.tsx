@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, PlugZap, Trash2 } from 'lucide-react';
+import { Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
 import { RemoteStatusBadge, CardCopy } from '../components/project-row-ui';
 import { t } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
@@ -8,6 +8,7 @@ import { EmptyState, ErrorBanner } from './components';
 import { ModalShell } from '../components/modal-shell';
 import { RemoteHostForm } from '../components/remote-host-form';
 import { BusyContent } from '../components/busy';
+import { openCreateInChat } from './create-in-chat-bus';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
 
 /**
@@ -50,9 +51,11 @@ interface RemoteHostsPaneProps {
   /** config-changed 'remote-hosts' tick(壳层 useConfigChanged 下发):变化即重拉(外部改动/
    *  他窗改档信号;0=初值,挂载首拉同拍) */
   readonly refreshTick?: number;
+  /** 「在会话中创建」回调(壳下发):页头工具栏追加对应钮;未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps): JSX.Element {
+export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: RemoteHostsPaneProps): JSX.Element {
   /** 主机清单(null=首拉中);loadError=清单拉取失败(删除错误转弹窗内错误行,
    *  行内 delError 位退役) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
@@ -145,6 +148,12 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
         >
           {t('+ New host', '+ 添加主机')}
         </button>
+        {onCreateInChat !== undefined && (
+          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+            <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+            {t('Create in chat', '在会话中创建')}
+          </button>
+        )}
       </div>
       {loadError !== '' && (
         <>
@@ -274,6 +283,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
               key={editing.id}
               initial={editing}
               onUpdate={(patch) => conn.remoteHostUpdate(editing.id, patch)}
+              onCreateInChat={() => openCreateInChat('remote-hosts')}
               onCreated={() => {
                 setModal(null);
                 load();
@@ -285,6 +295,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0 }: RemoteHostsPaneProps)
                落档即收弹窗,初始化(分阶段测试)在卡片上流式进行——不在表单里等测试结果 */
             <RemoteHostForm
               onCreate={conn.remoteHostCreate}
+              onCreateInChat={() => openCreateInChat('remote-hosts')}
               onCreated={(created) => {
                 setModal(null);
                 load();

@@ -39,26 +39,51 @@ npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.
 | `sunshinex run <dir> --goal="..."` | 标准验收修正环（非 done 退出码 1） |
 | `sunshinex pipeline <dir> --goal="..." [--yes]` | 五节点流水线 gate 审批（`--yes` 跳过交互直接批准） |
 | `sunshinex serve [目录] [--port=N] [--token=T] [--manual]` | 启动 GUI daemon（HTTP+WebSocket，浏览器访问 GUI；缺省绑定回环且免鉴权，显式 `--token` 才启用鉴权、`--port` 缺省 7788、`--manual` 预选会话以 acceptEdits 权限档装配；详见 [MANUAL-GUI](MANUAL-GUI.md)）。安全口径：回环绑定为第一道（不对外监听）；免鉴权档下浏览器侧其他页面可发跨站简单 POST 触及 daemon 全部端点（含打开编辑器等本机操作）——单用户本机工具的登记接受面；不可信同机环境请启用 `--token` |
-| `sunshinex skills install <git-url \| owner/repo \| 本地目录> [--as <插件id>] [--force]` / `sunshinex skills remove <插件id>` | 插件安装/卸载：不带 `--as` 时技能逐个装入全局技能根 `~/.sunshinex/skills`（同名已存在缺省跳过，`--force` 覆盖）；带 `--as` 时整目录作为插件落 `~/.sunshinex/plugins/<插件id>/`（技能以 `<插件id>:<技能id>` 全名注册，`remove` 卸载整插件） |
+| `sunshinex skills install <git-url \| owner/repo \| 本地目录> [--as <插件id>] [--force] [--json]` / `sunshinex skills remove <插件id> [--json]` | 插件安装/卸载：不带 `--as` 时技能逐个装入全局技能根 `~/.sunshinex/skills`（同名已存在缺省跳过，`--force` 覆盖）；带 `--as` 时整目录作为插件落 `~/.sunshinex/plugins/<插件id>/`（技能以 `<插件id>:<技能id>` 全名注册，`remove` 卸载整插件）；`--json` 输出统一信封（成功 `{ok:true,...}`，失败 `{ok:false,code,error}` 英文） |
 | `sunshinex kb-index [目录]` | 构建知识库索引（对目录内 md/txt 走计费 embedding；缺省当前工作区，`node_modules` 与隐藏目录跳过；`kb_search` 检索源，见第二节 KB 配置） |
 | `sunshinex plugins list [--root <目录>] \| enable\|disable <id> [--scope=global\|project]` | 插件清单与启停：两级装载结果（id / 版本 / 来源 / 启用态 / 贡献面 / 告警），见 6.4 |
 | `sunshinex plugins validate <目录>` | 校验插件目录 manifest（错误 / 告警逐行上屏，exit code 判过；开发面，详见 `docs/PLUGIN-DEV.md`） |
-| `sunshinex mcp` / `agents` / `providers` / `settings` / `skills list` | MCP 服务器 / 子智能体 / 模型提供方 / 设置键 / 技能清单的命令行管理面（增删改查 / 启停 / 批准 / 探活），见下方「资源管理子命令」 |
+| `sunshinex agents` / `teams` / `mcp` / `plugins` / `providers` / `voice-models` / `external-agents` / `prompts` / `rules` / `skills` / `settings` / `paths` | 配置类/离线命令族（本机落盘；增删改查 / 启停 / 探测 / 校验 / 路径与 daemon 发现），见下方「命令族总览」 |
+| `sunshinex sunx` / `projects` / `remote-hosts` / `channels` / `expose` | 应用类命令族（经运行中 daemon：Sunx 会话/群组/模板、项目工作区、SSH 主机、IM 通道（含飞书快速创建）、远程访问隧道），见下方「命令族总览」 |
 
-**资源管理子命令**（MCP / 子智能体 / 插件 / 提供方 / 技能 / 设置键）
+**命令族总览**
 
-六个命令族，其中 mcp / agents / providers / settings 四族共用同一套作用域定位：`--scope=global|project`（缺省 `project`，锚定当前工作目录）、`--root <目录>` 覆盖工作目录；写项目级时 `.sunshinex/` 不存在会自动建。plugins 启停同样带 `--scope=global|project`；skills list 的 `--scope` 词表为 `all|project|global`（视图过滤，非写面定位）。`--json` 供脚本消费。表格输出 / exit code（0 成功 / 1 用法错或写失败）。
+配置类/离线族（不依赖运行中 daemon）：`agents`（子智能体）、`teams`（预定义团队）、`mcp`（MCP server）、`plugins`（插件）、`providers`（模型提供方）、`voice-models`（语音模型）、`external-agents`（外置智能体）、`prompts`（提示词槽位）、`rules`（全局 AGENTS.md）、`skills`（技能清单/安装/卸载）、`settings`（语义键）、`paths`（目录与 daemon 发现）。应用类/daemon 族（经运行中 daemon 的 HTTP 面执行；缺少运行中 daemon 报 `NO_DAEMON`）：`sunx`、`projects`、`remote-hosts`、`channels`、`expose`。
 
-注意：`list` 的 `--scope` 不是行过滤——`sunshinex mcp list --scope=project`（含缺省）返回全合并视图（项目 + 全局，含 `scope`/`遮蔽` 标注列，与 GUI/REST 同源同口径），仅 `--scope=global` 时过滤只看全局条目；`agents list` 同此语义，`providers list` 恒为合并视图（`--scope` 不参与行过滤）。
+配置类族的作用域定位：`--scope=global|project`（缺省因族而异：`mcp` / `agents` / `providers` / `settings` / `plugins enable|disable` 缺省 `project`，锚定当前工作目录；`teams` / `voice-models` / `prompts get|set|delete` 缺省 `global`），`--root <目录>` 覆盖工作目录；写项目级时 `.sunshinex/` 不存在会自动建。`skills list --scope=all|project|global` 与 `prompts list --scope=all|global|project` 的 `--scope` 是视图过滤；`external-agents` 与 `rules` 恒全局档。`--json` 供脚本消费。表格输出 / exit code（0 成功 / 1 用法错、写失败或 daemon 调用失败）。
+
+注意：`list` 的 `--scope` 不是行过滤——`sunshinex mcp list --scope=project`（含缺省）返回全合并视图（项目 + 全局，含 `scope`/`遮蔽` 标注列，与 GUI/REST 同源同口径），仅 `--scope=global` 时过滤只看全局条目；`agents list` 同此语义，`providers list` 恒为合并视图（`--scope` 不参与行过滤）；`teams list --scope=global` 只看全局、缺省/`project` 返回两级合并视图。
 
 | 命令族 | 子命令 | 说明 |
 | --- | --- | --- |
-| `sunshinex mcp` | `list` / `add <名> --command=<命令> [--arg=a]… [--env=K=V]…` 或 `--url=<地址>` / `remove` / `enable` / `disable` / `test <名>` / `approve` / `deny <名>` | MCP 服务器登记表增删改查；`test` 探活（握手 + tools/list）；`approve`/`deny` 写项目批准阀（见第二节 mcp.json）；项目级 `add` 会提示首次装载需批准 |
-| `sunshinex agents` | `list` / `add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<条目id>] [--body-file=<路径>]` / `remove` / `enable` / `disable <id>` | 子智能体目录管理；启停写 agent.md 的 `enabled` 行（见 5.3） |
-| `sunshinex plugins` | `list [--root <目录>]` / `validate <目录>` / `enable` / `disable <id> [--scope=global\|project]` | 插件清单 / manifest 校验 / 启停（写 settings `plugins` 键，见 6.4） |
-| `sunshinex providers` | `list` / `add <名> --base-url=<地址> --models=m1,m2,…` / `set <名>`（增量更新，同 add 字段）/ `remove` / `key <名>`（隐藏输入写条目 apiKey）/ `test <名>`（探测 `<baseUrl>/models`）| 模型提供方管理；模型行二级：`providers model add\|remove\|move <源> <模型> [--tier=small\|medium\|large] [--direction=up\|down]`——清单序即缺省序（首位=默认模型），`--tier` 标注档位路由 |
-| `sunshinex skills` | `list [--scope=all\|project\|global] [--json]`（另有 `install` 见上表） | 沿来源链列技能（project/user/learned/plugin 分组 + 遮蔽标注） |
+| `sunshinex mcp` | `list [--redact]` / `add <名> --command=<命令> [--arg=a]… [--env=K=V]… [--disabled-tool=<工具>]…` 或 `--url=<地址> [--transport=stdio\|http\|sse] [--header=K:V]…`（或 `--spec-file=<绝对路径>`） / `remove` / `enable` / `disable` / `test <名>` / `approve` / `deny <名>` | MCP 服务器登记表增删改查；`test` 探活（握手 + tools/list）；`approve`/`deny` 写项目批准阀（见第二节 mcp.json）；项目级 `add` 会提示首次装载需批准 |
+| `sunshinex agents` | `list` / `add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<条目id>] [--model=<choices-id>] [--effort=<强度>] [--enabled\|--disabled] [--body-file=<路径>]`（或 `--spec-file=<绝对路径>`） / `remove` / `enable` / `disable <id>` | 子智能体目录管理；启停写 agent.md 的 `enabled` 行（见 5.3） |
+| `sunshinex plugins` | `list [--root <目录>]` / `validate <目录>` / `install <目录> [--as <id>] [--force]` / `enable` / `disable <id> [--scope=global\|project]` | 插件清单 / manifest 校验 / 本地包安装 / 启停（写 settings `plugins` 键，见 6.4） |
+| `sunshinex providers` | `list` / `add <名> --base-url=<地址> --models=m1,m2,… [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images]`（或 `--spec-file=<绝对路径>`） / `set <名>`（增量更新，同 add 字段）/ `remove` / `key <名>`（隐藏输入写条目 apiKey）/ `test <名>`（探测 `<baseUrl>/models`）；`providers list --json [--redact]`（`--redact` 省略内联密钥） / `providers model add <源> <模型> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small\|medium\|large] [--params-file=<JSON 路径>]` / `model remove` / `model move <源> <模型> --direction=up\|down` / `model test <源> <模型>` | 模型提供方管理；模型清单序即缺省序（首位=默认模型），`--tier` 标注档位路由；`providers test` 只探活模型清单，`model test` 发真实 completion 可能计费并测视觉（调用前应征得用户同意） |
+| `sunshinex skills` | `list [--scope=all\|project\|global] [--json]`（另有 `install` 见上表）；`remove <插件id> [--json]` | 沿来源链列技能（project/user/learned/plugin 分组 + 遮蔽标注） |
 | `sunshinex settings` | `get <键>` / `set <键> <值> [--scope=global\|project]` | 读语义设置键（打印生效值与来源）/ 写键；未知键报未知设置键错误并退出码 1 |
+| `sunshinex teams` | `list` / `add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>]`（或 `--spec-file=<绝对路径>`） / `remove` / `enable` / `disable <id>` | 预定义团队目录管理（缺省全局档；`lead` 须是成员；`missing` 反馈成员是否解析到启用智能体/内建角色，见 5.6） |
+| `sunshinex voice-models` | `list` / `add`/`update <名称> [--base-url=<地址>] [--model=<模型>] [--mode=stream\|batch] [--api-key=<密钥>] [--params-file=<JSON 路径>] [--enabled]`（或 `--spec-file`） / `remove` / `enable` / `disable` / `test <名称>` | 语音模型目录管理（缺省全局档；`test` 兼容性探测，见第二节 `voiceModels`；`list` 不回显 `apiKey` 明文） |
+| `sunshinex external-agents` | `list` / `add`/`update <id> (--preset=<预置> \| --command=<命令> [--arg=<a>]… [--env=K=V]… [--dialect=text\|claude-stream-json\|codex-jsonl\|acp] [--approval=ask\|deny\|allow] [--probe-arg=<a>]…)`（或 `--spec-file`） / `remove` / `enable` / `disable` / `test <id>` | 外置智能体目录管理（恒全局档；预置/自定义条目与安装态探测，见第二节外置智能体专节） |
+| `sunshinex prompts` | `list [--scope=all\|global\|project]` / `get <槽位>` / `set <槽位> (--content-file=<路径> \| --spec-file=<绝对路径>) [--mode=append\|replace]` / `delete <槽位>` | 七类提示词槽位覆盖档管理（缺省全局；`delete` 恢复内置默认，见第二节「提示词策略」） |
+| `sunshinex rules` | `get [--json]` / `set (--file=<路径> \| --spec-file=<绝对路径>) [--json]` | 读写全局 `~/.sunshinex/AGENTS.md`（`--file` 读 CLI 本机文件；恒全局） |
+| `sunshinex paths` | `[--json]` | 打印 `configDir` / `specDir` / `skillsDir` / `pluginsDir` 与 daemon 发现状态（`daemon: null` 或 `{port, pid, source, alive}`） |
+
+应用类族（经运行中 daemon；需桌面应用或 `sunshinex serve` 在运行）：
+
+| 命令族 | 子命令 | 说明 |
+| --- | --- | --- |
+| `sunshinex sunx` | `list` / `create --name=<名称> [--root=default\|<绝对路径>\|ssh://...] [--group=<id\|名称\|default>] [--charter-file=<路径>] [--model=<choices-id>] [--effort=<强度>] [--mode=read-only\|acceptEdits\|full-access]`（或 `--spec-file`） / `groups list\|create <名称>\|rename <id> <名称>` / `templates list` | 管理 Sunx 会话、群组与品性模板；创建后按显式传参依次覆盖 model → effort → mode（不传则继承会话缺省；`plan` 不支持；`full-access` 的二次风险确认由创作者技能流程把守，CLI 本身不弹确认）；CLI 不自动打开会话 |
+| `sunshinex projects` | `list` / `add (--path=<绝对路径> \| --remote-host=<主机 id> --path=<远程绝对路径>) [--name=<显示名>]` | 注册本地/远程工作区；`--name` 与缺省 basename 不同时创建后补改名（注册后改名失败会带回 `root`/`slug`） |
+| `sunshinex remote-hosts` | `list` / `add --host=<主机> [--username=<用户>] [--name=<名称>] [--port=<端口>] --auth=agent\|key\|password [--key-path=<路径>] [--key-passphrase=<口令>] [--password=<密码>] [--test]` / `update <id> [主机旗标] [--test]` / `remove <id>` / `test <id>` | 管理 SSH 远程主机档案；输出剥离明文口令/口令短语（仅保留 `hasPassword`/`hasPassphrase` 布尔），见 MANUAL-GUI「远程工作区」 |
+| `sunshinex channels` | `list` / `add --platform=feishu\|telegram [--name=<名称>] [--secret=<密钥>] [--app-id=<应用 ID>] [--root=auto\|<目录>] [--mode=<权限档>] [--model=<choices-id>] [--effort=<强度>] [--allow=first-user\|list\|all] [--allow-user-id=<u>]… [--allow-chat-id=<c>]… [--session-kind=sunx] [--charter-file=<路径>] [--commands=<csv>]`（或 `--spec-file`） / `update <id>` / `remove <id>` / `test <id>` / `permissions <id>` / `quick-create begin [--spec-file]` / `quick-create finish <deviceCode> [--spec-file \| 通道旗标] [--timeout=<秒>] [--interval=<秒>]` | 经 daemon 管理 IM 通道（身份查重、写后热生效；`list` 不显示/不输出存量凭据，`--json` 仅给 `hasSecret` 布尔）；`quick-create` 走飞书 Device Flow 扫码创建（`begin` 返回 `deviceCode`/`userCode`/`verifyUrl`/`expiresInSeconds`/`intervalSeconds`，`finish <deviceCode>` 轮询至终态并落表；任何输出不含 appSecret）；`test`/`permissions` 在 `--json` 下是诊断结果（失败退出 0） |
+| `sunshinex expose` | `status` / `config (--host=<域名> --token=<token\|整条安装命令> \| --clear)` / `enable [--start]` / `disable` / `start` / `stop` / `refresh` | 经 daemon 管理手机远程访问隧道；所有输出只摘白名单摘要字段，token/customToken 永不上屏；`config` 只保存配置不自动启用；已有自定义域名配置时 `enable` 总是置 `customEnabled=true`（未配置报错），`--start` 仅控制启动/重启已停的隧道（隧道运行中时 `enable` 会重拉切换） |
+
+**输出约定**：本期新增/扩展的 creator CLI 命令（新增命令族与新增写子命令）在 `--json` 下成功输出 `{ok:true,...}` 信封，失败输出 `{ok:false,code,error}`（可选 `warnings`）；`code` 为英文错误码，`error` 以英文为主（少数命令如 `prompts` / `rules` 的用法错误在非英文界面下可随 `--language` 带本地化 usage 文本）。历史既有 `--json` 形态原样保留、不套统一信封——如 `agents list --json` / `mcp list --json` / `skills list --json` 输出条目数组，`providers list --json` 输出 `{providers,choices}`，`plugins validate --json` 输出 `{ok,errors,warnings}`（有错误仍退出码 1）；各命令输出以其 `--help` 与本节表为准。不带 `--json` 的人类可读文案与 usage 走 `t()` 双语（随 `--language`）。退出码 0 成功、1 用法错/写失败/daemon 调用失败；诊断型 `test` / `permissions` 在 `--json` 下探测失败仍输出 `{ok:false}` 并退出 0（结果即诊断）。密钥字段不明面回显；`providers list --json` 默认保留存量密钥回显（既有形态），创建类场景用 `providers list --json --redact` 剔除 `providers`/`choices` 的 `apiKey` 并保留 `apiKeyPresent`；`mcp list --json --redact` 将 env/headers 值掩为 `***`（键名保留）；两者默认 `--json` 均保留原始配置，贴给用户或喂给模型前须脱敏；`channels list --json` 始终脱敏（省略 `secret`，仅给出 `hasSecret` 布尔，表格同样不显示密钥）。
+
+**规格文件（`--spec-file` / `--consume-spec`）**：`agents` / `teams` / `mcp` / `providers` / `voice-models` / `external-agents` / `prompts` / `rules` / `sunx` / `channels` 的写子命令支持 `--spec-file=<绝对路径>` 传整份 JSON 规格（复杂内容与密钥的跨 shell 安全通道）。规格文件必须是 `sunshinex paths --json` 返回的 `specDir`（`<userConfigDir>/tmp`）下的直接 `.json` 子文件（正则 `^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.json$`、普通文件、≤1 MB；符号链接、子目录与窗外路径报 `SPEC_FILE_FORBIDDEN`），顶层为 JSON 对象，未知键报 `SPEC_INVALID`。`--spec-file` 与资源旗标互斥（仅可伴 `--scope` / `--root`（族适用时）、`--json`、`--consume-spec`，`channels quick-create finish` 另许 `--timeout` / `--interval`）；`--consume-spec` 读后即删（`channels quick-create begin` 不消费，留给 `finish`）。`sunshinex paths --json` 输出 `configDir`、`specDir`、`skillsDir`、`pluginsDir` 与 `daemon` 发现状态。
+
+**会话内 CLI（启动器与 daemon 发现）**：桌面应用、`sunshinex serve` 与 TUI 启动时在 `~/.sunshinex/bin/` 写入 `sunshinex`（POSIX sh）与 `sunshinex.cmd`（cmd）启动器并把该目录前置进本进程 `PATH`（会话内 `exec` 及子进程继承）；桌面/安装包形态经 Electron 以 `ELECTRON_RUN_AS_NODE=1` 运行 `app-dist/cli.cjs`（`daemon.cjs` / `runtime.cjs` / `cli.cjs` 三束同包），源码/开发形态以 `dist/cli/headless.js` 为无 TUI 入口（`dist/cli/index.js` 注入 TUI 运行器，同源分发）；同一 `headless` 入口承载全部子命令。`SUNSHINEX_CLI_SHIM=off` 可整体关闭启动器。运行中的 daemon（桌面应用或 `sunshinex serve`）启动时写 `~/.sunshinex/daemon.json`：`{version:1, port, token?, pid, source:'desktop'|'serve', startedAt}`（0600，关闭按 pid 清理）；应用类命令读该档并核验 pid 存活——缺失或陈旧（pid 已死）报 `NO_DAEMON`（提示打开桌面应用或运行 `sunshinex serve`），端口不可达报 `DAEMON_UNREACHABLE`；带 `token` 时以 `Authorization: Bearer` 发送。
 
 **启动参数**（全部命令通用）
 
@@ -299,7 +324,7 @@ MCP 服务器登记在项目级 `.sunshinex/mcp.json` 与全局级 `~/.sunshinex
 | TUI | 启动加载后非阻塞提示未批准项；`/mcp` 面板看「待确认」徽标，`/mcp approve <名>` / `/mcp deny <名>` |
 | CLI | `sunshinex mcp list` 标注 pending；`sunshinex mcp approve <名>` / `deny <名>`（写全局 settings） |
 
-`mcp.json` 的增删改查走 `sunshinex mcp` 子命令（见第一节「资源管理子命令」）或 GUI 设置页；手编文件同样有效。
+`mcp.json` 的增删改查走 `sunshinex mcp` 子命令（见第一节「命令族总览」）或 GUI 设置页；手编文件同样有效。
 
 ### 提示词策略（提示词槽位）
 
@@ -339,11 +364,11 @@ mode: append
 
 | 入口 | 操作 |
 | --- | --- |
-| GUI 设置页 | 「上下文与记忆」组「提示词策略」面板：作用域下拉（全局/各项目）+ 筛选 + 「在会话中定制」；行卡=标题+槽位 id+一行说明，编辑/恢复默认右置（恢复默认仅覆盖在座渲染）；「编辑」开居中弹窗直接改正文（重新读取弃改回磁盘现值，保存即生效——编辑器保存裸正文恒按追加组装；replace 语义在正文头手写 frontmatter 承载）（见 [MANUAL-GUI](MANUAL-GUI.md)） |
+| GUI 设置页 | 「提示词策略」面板：作用域下拉（全局/各项目）+ 筛选 + 「在会话中定制」；行卡=标题+槽位 id+一行说明，编辑/恢复默认右置（恢复默认仅覆盖在座渲染）；「编辑」开居中弹窗直接改正文（重新读取弃改回磁盘现值，保存即生效——编辑器保存裸正文恒按追加组装；replace 语义在正文头手写 frontmatter 承载）（见 [MANUAL-GUI](MANUAL-GUI.md)） |
 | 手编文件 | 按上表位置自建覆盖档（GUI 面板透出文件路径） |
-| 让 Agent 代写 | 会话里说「帮我定制记忆提取策略」——Agent 反向问清需求后直接落盘覆盖档；GUI 面板「在会话中定制」按钮给出同款开场白 |
+| 让 Agent 代写 | 会话里说「帮我定制记忆提取策略」——Agent 反向问清需求后直接落盘覆盖档；GUI 面板「在会话中定制」按钮预填 `⟦   prompt-strategy-creator⟧` 技能实体 chip（由该技能按四步协议经 `sunshinex prompts` CLI 落盘） |
 
-安全白名单：`~/.sunshinex/` 整体写保护，白名单面放行 Agent 按你的请求直接代为维护——`prompts/**`（提示词槽位覆盖档）与 `sunx/<模板id>/sunx.md`（Sunx 模板），连同技能/子智能体/团队/`AGENTS.md`；应用档（`settings.json`、`mcp.json` 等）与运行数据目录恒只读（见第六节）。
+安全白名单：`~/.sunshinex/` 整体写保护，白名单七面放行 Agent 按你的请求直接代为维护——`skills/**`、`agents/**`、`teams/**`、`prompts/**`（提示词槽位覆盖档）、`sunx/<模板id>/sunx.md`（Sunx 模板）、`tmp/**`（创造暂存区：规格文件与插件草稿，不被自动加载/执行）与 `AGENTS.md`；应用档（`settings.json`、`mcp.json` 等）与运行数据目录恒只读（见第六节）。
 
 ### 升级与迁移（v1.1 AGENTS.md 硬切）
 
@@ -408,6 +433,13 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 - 文件读取缺省全盘开放；写入信任项目根与已登记信任目录，越界写走审批或拒绝（详见第六节）。
 
 **配置实时同步（serve/GUI）**：`sunshinex serve` 运行期间监听全局 `~/.sunshinex/`（settings.json / mcp.json / agents / plugins / teams / prompts）与各活跃项目的 `.sunshinex/`（settings / mcp / skills / agents / teams / prompts）及 `.agents/.claude/.codex` 兼容技能根的 skills/；文件改动（手编、CLI 写、另一窗口 GUI 写）经 300ms 防抖合并后以 WS `config-changed` 帧广播，打开中的设置页自动刷新（≤1s）；daemon 自身的结构化写做回环抑制，不产生多余刷新。CLI 与 TUI 是一次性进程不做监听——它们写盘后由 GUI 跟上，GUI 写后 CLI / TUI 下次读盘即见。settings.json 变更额外触发模型层热重载（providers 清单原地换芯，新任务即刻按新配置装配）。监听不可用（网络盘 / 权限）时降级为打开页面即读，功能不阻塞。
+
+### 内置技能与「在会话中创建」
+
+- 内置插件 `plugins/sunshinex/` 随包分发 **22 个种子技能**（缺省启用）：九个既有技能（`bro` / `interrogate` / `ketchup` / `reflect` / `reframe` / `sharpen` / `skill-installer` / `skill-creator` / `plugin-creator`），加 13 个创作者技能——`agent-creator`、`team-creator`、`mcp-creator`、`external-agent-creator`、`provider-creator`、`voice-creator`、`prompt-strategy-creator`、`global-rules-creator`、`sunx-creator`、`project-creator`、`remote-host-creator`、`channel-creator`、`custom-domain-creator`（`plugin-creator` 同步升级为 `plugins validate` → `install` → `enable` 四步流程）。
+- 每个创作者技能统一遵循**四步协议**：① **收集**——先只读发现真实选项（`* list --json` / `providers list` / `paths --json` 等）；用户已给想法则校验取值域与冲突，不可行解释并给替代，未给则列选项与推荐默认；② **确认**——展示含来源标注（用户指定 / 已校验想法 / 推荐默认 / 继承）的完整摘要表，等明确确认后才写盘；③ **执行**——经 `sunshinex ... --json` CLI 创建（密钥优先走 spec 文件，输出不回显密钥；不手编 `settings.json`/团队/智能体等文件）；④ **验证与交接**——用 `list` / `test` 复核并报告结果、生效范围（如「新会话才加载」）与后续修改方式。
+- GUI 全部 16 个「在会话中创建」目标映射到对应创作者技能实体 chip（显示 `⟦   <skill>⟧`，发送时展开为 `sunshinex:<skill>` 引用）：skills / agents / teams / mcp / plugins / external-agents / providers / voice-models / prompts / global-rules / remote-hosts / sunx / sunx-group / project / channel / custom-domain（`sunx` 与 `sunx-group` 共用 `sunx-creator`）。**不新增内建创建工具**——创建动作统一由创作者技能经 CLI 完成。
+- 飞书通道快速创建（`channels quick-create`）：`begin` 返回 `deviceCode` / `userCode` / `verifyUrl` / 过期与轮询间隔；agent 必须把 `verifyUrl` 原样作为可点击 Markdown 链接交给用户并请在飞书侧授权，随后 `finish <deviceCode>` 轮询至终态自动落表（连接测试 best-effort，失败不回滚）；成功输出只含 `id`/`name`/`platform`/`appId`/`test`，**任何输出与报告不含 appSecret**；授权链接过期/被拒需重新 `begin`。
 
 ## 四、基本用法
 
@@ -592,6 +624,8 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 | 写入 | 信任项目根与信任目录；越界写按权限档：acceptEdits 审批 / read-only 拒 / full-access 放行 |
 | 会话放行 | 写审批选 `a`（本会话放行）按**目录**登记，同目录后续写免批 |
 
+写保护硬边界：`settings.json` 与 `.git/**` 恒拒（git 状态变更走 `exec git`）；`~/.sunshinex/` 整树只读，仅白名单七面可写（`skills/**`、`agents/**`、`teams/**`、`prompts/**`、`sunx/<模板id>/sunx.md`、`tmp/**` 创造暂存区、`AGENTS.md`）；会话数据目录只读（仅 `<dataDir>/memory/**` 与 `<dataDir>/skills/**` 两窄口对主链开放）；不借权限档放宽、用户 `allow` 规则不可放宽。
+
 信任目录运行期追加：TUI 内 `/add-dir <目录>`，或启动参数 `--add-dir=<目录>`（可重复）；也可配置进 `settings.json` 的 `permissions.additionalDirs`。
 
 ### 6.2 规则面（permissions）
@@ -651,6 +685,18 @@ known-issue（older Landlock ABI）：较旧内核下如遇 git 或写设备类�
 | `observe` | 纯只读 | 各档位直放 |
 
 未声明安全类别的插件工具走常规 MCP 审批——fail-closed 兜底，如 computer-use 的 `wait`/`wait_for` 即未声明（纯延时/轮询无直接 IO 副作用，仍照走审批）；总开关 = 插件开关——禁用即工具不存在。**安装第三方插件 = 信任其进程**（以你的用户身份运行），只装可信来源；内置插件缺省状态随各自 manifest `defaultEnabled`（`sunshinex` 缺省启用、`browser-use`/`computer-use` 缺省关闭），未缺省启用的显式开启才生效。
+
+### 6.5 首方 CLI 放行与宿主机本机访问
+
+**首方 CLI 安全放行（acceptEdits）**：`acceptEdits` 档下，单条简单且首方可执行的 `sunshinex` 命令（可执行名 `sunshinex` / `sunshinex.cmd` / `sunshinex.exe`，或位于 `~/.sunshinex/bin/` 的同名启动器）配白名单子命令——`agents` / `teams` / `mcp` / `plugins` / `providers` / `voice-models` / `external-agents` / `prompts` / `rules` / `skills` / `settings` / `sunx` / `projects` / `remote-hosts` / `channels` / `expose` / `paths`，或单独的 `--help` / `-h` / `--version`——免审批直放（`full-access` 本就放行；`read-only` 仍先被只读闸门拒绝）。任一 shell 元字符（`;`、`&`、`|`、`<`、`>`、`$`、`(`、`)`、`%`、`^`、`!` 等，含引号内）出现、命令非单条、子命令不在白名单（`serve` / `run` / `pipeline` / `selfcheck` / `kb-index` / 裸 TUI）仍落审批；`deny` 规则、破坏性命令底线与自进程/浏览器击杀底线更先求值，不可被本放行越过。
+
+**远程会话访问 daemon 主机（`host:'local'`）**：`ssh://` 远程工作区会话的工具 `read` / `exec` / `write` / `edit` 可显式传 `host:'local'`（缺省/null/`'session'` = 会话工作区设备；仅远程形态有本机分叉，本地会话等价缺省），用于读写运行 Sunshinex 的宿主机（如 `~/.sunshinex` 配置与技能、CLI 规格暂存区）：
+
+- `read`：`path` 必须是宿主机绝对路径（相对路径报 `INVALID_ARG`）；从宿主机本机读取，不触达远程通道。
+- `exec`：无 `path` 字段；命令在宿主机本机执行，默认 cwd 为 daemon 用户主目录（命令面用绝对路径，不做绝对路径校验）；不触达远程通道，绝不静默回退。
+- `write` / `edit`：路径必须是宿主机绝对路径；按宿主机真实文件系统判界，不继承远程信任根。硬边界恒拒——`settings.json`（全局与任意本机项目级）、`.git/**`、会话数据目录（不开放 `memory`/`skills` 窄口）、`~/.sunshinex` 白名单之外的一切文件；`~/.sunshinex` 仅白名单七面可写（`skills/**`、`agents/**`、`teams/**`、`prompts/**`、`sunx/<id>/sunx.md`、`tmp/**` 创造暂存区、`AGENTS.md`）。域外写按档位：acceptEdits 弹审批、full-access 放行、read-only 恒拒；`permissions.deny` 先于放行、`allow` 不可放宽硬边界。
+- 审批与安全状态按机器隔离：`host:'local'` 的审批请求带 `host` 维度（审批卡/标题后缀 `· 本机`），「总是放行」与会话目录放行按 host 分离，不跨机器复用；`ReadGuard` 以 `local:` 命名空间隔离远端与本机同字面路径的读快照（错误文案不泄露前缀）；`write` / `edit host:'local'` 不写会话写快照、不走记忆接缝、不触发 `AGENTS.md` 过期回执（非会话工作区文件）。
+- 远程会话中调用 `sunshinex` CLI 一律 `exec host:'local'`，写规格文件用 `write host:'local'` 落 `specDir` 绝对路径。仅应用类族（`sunx` / `projects` / `remote-hosts` / `channels` / `expose`）需运行中 daemon（缺失/陈旧报 `NO_DAEMON`，提示开桌面应用或 `serve`）；配置类/离线族离线执行、不要求 daemon 在跑（仅 `paths` 可只读显示 `daemon.json` 发现状态）。
 
 ## 七、中断与运行控制
 

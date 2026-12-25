@@ -1,9 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ChannelsPane } from './ChannelsPane';
 import type { ChannelsPaneConn } from './ChannelsPane';
 import type { ChannelConfigMsg, ChannelHealthRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
 import { SESSION_DELETED_EVENT } from '../session-events';
+import { openCreateInChat, setCreateInChatHandler } from './create-in-chat-bus';
 
 /**
  * ChannelsPane 桩测（channels Task 15 终形态重做 + 2026-11-22 密钥内联改版：推翻 D6 env 分组口径
@@ -21,6 +22,10 @@ import { SESSION_DELETED_EVENT } from '../session-events';
 /** 双语容忍正则（D37 家族）：产品面 t() 化，测试环境钉 en，单语钉必脆 */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+
+afterEach(() => {
+  setCreateInChatHandler(null);
+});
 
 /** GET /channels 健康行构造器（合法缺省，逐例覆写差面） */
 const healthRow = (over: Partial<ChannelHealthRowMsg> = {}): ChannelHealthRowMsg => ({
@@ -472,5 +477,33 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     render(<ChannelsPane conn={conn} variant="embedded" />);
     expect(screen.getByText('飞书助手')).toBeDefined();
     expect(screen.queryByText(bi('Loading channels…', '加载通道…'))).toBeNull();
+  });
+
+  it('pane 变体「在会话中创建」入口:缺省不渲染;传入后点击触发 channel 目标', async () => {
+    const { conn } = makeConn([]);
+    const absent = render(<ChannelsPane conn={conn} />);
+    expect(screen.queryByRole('button', { name: bi('Create in chat', '在会话中创建') })).toBeNull();
+    absent.unmount();
+    const spy = vi.fn();
+    setCreateInChatHandler(spy);
+    render(<ChannelsPane conn={conn} onCreateInChat={() => openCreateInChat('channel')} />);
+    const btn = screen.getByRole('button', { name: bi('Create in chat', '在会话中创建') });
+    expect(btn.closest('.sx-res-toolbar')).not.toBeNull();
+    fireEvent.click(btn);
+    expect(spy).toHaveBeenCalledWith('channel');
+  });
+
+  it('embedded 变体（远程访问弹窗内嵌）:「在会话中创建」入口仍可见并触发 channel 目标', async () => {
+    const { conn } = makeConn([]);
+    const absent = render(<ChannelsPane conn={conn} variant="embedded" />);
+    expect(screen.queryByRole('button', { name: bi('Create in chat', '在会话中创建') })).toBeNull();
+    absent.unmount();
+    const spy = vi.fn();
+    setCreateInChatHandler(spy);
+    render(<ChannelsPane conn={conn} variant="embedded" onCreateInChat={() => openCreateInChat('channel')} />);
+    const btn = await screen.findByRole('button', { name: bi('Create in chat', '在会话中创建') });
+    expect(btn.closest('.sx-res-toolbar')).not.toBeNull();
+    fireEvent.click(btn);
+    expect(spy).toHaveBeenCalledWith('channel');
   });
 });

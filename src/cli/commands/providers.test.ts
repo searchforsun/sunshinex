@@ -251,6 +251,26 @@ test('⑦ 密钥回显钉（2026-11-22 内联裁定推翻「值不回传」）�
   }
 });
 
+test('⑦b list --json --redact 剔除 providers/choices 内联 apiKey 并保留 apiKeyPresent（creator skill 预扫描面）', () => {
+  const f = makeFixture('redact');
+  try {
+    assert.equal(runCli(f, ['add', 'p1', '--base-url=https://api.example.com/v1', '--models=a']).status, 0, '前置 add 应成功');
+    const doc = readProjSettings(f);
+    (doc.providers![0] as { apiKey?: string }).apiKey = 'supersecret-redact-value';
+    fs.writeFileSync(path.join(f.proj, '.sunshinex', 'settings.json'), JSON.stringify(doc, null, 2));
+    const r = runCli(f, ['list', '--json', '--redact']);
+    assert.equal(r.status, 0, `list --json --redact 应 exit 0，stderr：${r.stderr}`);
+    assert.ok(!(r.stdout ?? '').includes('supersecret-redact-value'), '脱敏输出不得含 apiKey 明文');
+    const v = JSON.parse(r.stdout ?? '{}') as { providers: Array<Record<string, unknown>>; choices: Array<Record<string, unknown>> };
+    assert.equal(v.providers[0]!.apiKey, undefined, 'providers 条目去除 apiKey 键');
+    assert.equal(v.providers[0]!.apiKeyPresent, true, 'apiKeyPresent 布尔保留');
+    assert.ok(v.choices.length > 0 && v.choices.every((c) => c.apiKey === undefined), 'choices 同步去除 apiKey');
+    assert.ok(!r.stderr?.includes('unknown flag'), `--redact 应被识别，stderr：${r.stderr}`);
+  } finally {
+    cleanup(f);
+  }
+});
+
 test('⑧ 用法错族：add 缺 --base-url/--models、model move 缺 --direction、未知子命令 → usage + exit 1 + 零副作用', () => {
   const f = makeFixture('usage');
   try {
@@ -374,3 +394,202 @@ test('⑫ scanChunk：块内 Ctrl+C 中止 / C0 控制字符忽略 / 退格 / ES
   const last = scanChunk('c\r', second.done ? '' : second.buf);
   assert.ok(last.done && last.value === 'abc', `分块续接应等价整块：${JSON.stringify(last)}`);
 });
+
+/* ---------- Task 14：providers 扩展（api-key/spec-file/model 完整字段/model test/JSON 信封） ---------- */
+
+test('⑬ providers add --api-key --spec-file + model test 未知模型/未知源（Task 14）', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'provcli-'));
+  try {
+    const specDir = path.join(home, '.sunshinex', 'tmp'); fs.mkdirSync(specDir, { recursive: true });
+    const spec = path.join(specDir, 'provider.json');
+    fs.writeFileSync(spec, JSON.stringify({
+      name: 'demo', baseUrl: 'https://api.example.test/v1', apiKey: 'sk-secret',
+      models: [{ model: 'demo-mini', displayName: 'Demo Mini', contextWindow: 128000, maxOutputTokens: 8192, supportsImages: true, tier: 'small', reasoningEffort: 'high' }],
+    }));
+    const env = { ...process.env, HOME: home, SUNSHINEX_USER_CONFIG_DIR: path.join(home, '.sunshinex'), SUNSHINEX_DATA_DIR: path.join(home, 'data'), SUNSHINEX_USER_SKILLS_DIR: path.join(home, 'skills'), SUNSHINEX_GLOBAL_AGENTS: home, SUNSHINEX_LANGUAGE: 'en', SUNSHINEX_CLI_SHIM: 'off' };
+    const CLI = path.resolve(__dirname, '..', '..', 'cli', 'headless.js');
+    const add = spawnSync(process.execPath, [CLI, 'providers', 'add', 'demo', '--scope=global', '--spec-file', spec, '--consume-spec', '--json'], { encoding: 'utf8', env });
+    assert.equal(add.status, 0, add.stderr);
+    assert.equal(JSON.parse(add.stdout ?? '').ok, true);
+    assert.equal(fs.existsSync(spec), false, '--consume-spec 读取后删除规格文件');
+    const doc = JSON.parse(fs.readFileSync(path.join(home, '.sunshinex', 'settings.json'), 'utf8')) as { providers: Array<{ name: string; apiKey?: string; models: Array<Record<string, unknown>> }> };
+    assert.equal(doc.providers[0]?.apiKey, 'sk-secret');
+    assert.deepEqual(doc.providers[0]?.models[0], { model: 'demo-mini', displayName: 'Demo Mini', contextWindow: 128000, maxOutputTokens: 8192, supportsImages: true, reasoningEffort: 'high', tier: 'small' });
+    const mt = spawnSync(process.execPath, [CLI, 'providers', 'model', 'test', 'demo', 'missing-model', '--json'], { encoding: 'utf8', env });
+    assert.equal(mt.status, 1);
+    const j = JSON.parse(mt.stdout ?? '');
+    assert.equal(j.ok, false);
+    assert.equal(j.code, 'NOT_FOUND');
+    const mp = spawnSync(process.execPath, [CLI, 'providers', 'model', 'test', 'missing-provider', 'x', '--json'], { encoding: 'utf8', env });
+    assert.equal(mp.status, 1);
+    const jp = JSON.parse(mp.stdout ?? '');
+    assert.equal(jp.ok, false);
+    assert.equal(jp.code, 'NOT_FOUND');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('⑭ model add 完整字段（--params-file/--supports-video 等）+ add/set/remove/model JSON 信封且不回显密钥', () => {
+  const f = makeFixture('ext14');
+  try {
+    const paramsFile = path.join(f.home, 'params.json');
+    fs.writeFileSync(paramsFile, JSON.stringify({ temperature: 0.3, top_p: 0.9 }));
+    const add = runCli(f, ['add', 'p1', '--base-url=https://api.example.com/v1', '--models=a', '--api-key=sk-add-secret', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+    const addOut = JSON.parse(add.stdout ?? '') as { ok: boolean; name: string; scope: string };
+    assert.equal(addOut.ok, true);
+    assert.equal(addOut.name, 'p1');
+    assert.equal(addOut.scope, 'project');
+    assert.ok(!add.stdout.includes('sk-add-secret'), `add --json 不得回显密钥：${add.stdout}`);
+    assert.ok(!add.stderr.includes('sk-add-secret'), 'add stderr 不得回显密钥');
+
+    const ma = runCli(f, ['model', 'add', 'p1', 'm2', '--display-name=Demo Two', '--context-window=64000', '--max-output-tokens=4096', '--supports-images', '--supports-video', '--reasoning-effort=high', '--tier=large', `--params-file=${paramsFile}`, '--json']);
+    assert.equal(ma.status, 0, ma.stderr);
+    assert.equal(JSON.parse(ma.stdout ?? '').ok, true);
+    const doc = readProjSettings(f);
+    const m2 = doc.providers![0]!.models.find((m) => m['model'] === 'm2');
+    assert.deepEqual(m2, {
+      model: 'm2', displayName: 'Demo Two', contextWindow: 64000, maxOutputTokens: 4096,
+      supportsVideo: true, reasoningEffort: 'high', supportsImages: true, tier: 'large',
+      params: { temperature: 0.3, top_p: 0.9 },
+    });
+
+    const set = runCli(f, ['set', 'p1', '--base-url=https://new.example.com/v1', '--api-key=sk-set-secret', '--json']);
+    assert.equal(set.status, 0, set.stderr);
+    const setOut = JSON.parse(set.stdout ?? '') as { ok: boolean };
+    assert.equal(setOut.ok, true);
+    assert.ok(!set.stdout.includes('sk-set-secret'), 'set --json 不得回显密钥');
+    const doc2 = readProjSettings(f);
+    assert.equal(doc2.providers![0]!.baseUrl, 'https://new.example.com/v1');
+    assert.equal((doc2.providers![0] as { apiKey?: string }).apiKey, 'sk-set-secret');
+
+    const mv = runCli(f, ['model', 'move', 'p1', 'm2', '--direction=up', '--json']);
+    assert.equal(mv.status, 0, mv.stderr);
+    assert.equal(JSON.parse(mv.stdout ?? '').ok, true);
+    const mr = runCli(f, ['model', 'remove', 'p1', 'a', '--json']);
+    assert.equal(mr.status, 0, mr.stderr);
+    assert.equal(JSON.parse(mr.stdout ?? '').ok, true);
+    const rm = runCli(f, ['remove', 'p1', '--json']);
+    assert.equal(rm.status, 0, rm.stderr);
+    assert.equal(JSON.parse(rm.stdout ?? '').ok, true);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('⑮ spec 校验错误/旗标互斥、model test 配置诊断 exit 0、key --json 错误信封', () => {
+  const f = makeFixture('err14');
+  try {
+    const specDir = path.join(f.home, '.sunshinex', 'tmp'); fs.mkdirSync(specDir, { recursive: true });
+    const unknown = path.join(specDir, 'unknown.json');
+    fs.writeFileSync(unknown, JSON.stringify({ name: 'x', baseUrl: 'https://x.test/v1', models: [{ model: 'm' }], bogus: 1 }));
+    const r1 = runCli(f, ['add', '--spec-file', unknown, '--scope=global', '--json']);
+    assert.equal(r1.status, 1);
+    assert.equal(JSON.parse(r1.stdout ?? '').code, 'SPEC_INVALID');
+
+    const bad = path.join(specDir, 'bad.json');
+    fs.writeFileSync(bad, JSON.stringify({ name: 'x', baseUrl: 'https://x.test/v1', models: [{ model: 'm', contextWindow: -1 }] }));
+    const r2 = runCli(f, ['add', '--spec-file', bad, '--scope=global', '--json']);
+    assert.equal(r2.status, 1);
+    assert.equal(JSON.parse(r2.stdout ?? '').code, 'SPEC_INVALID');
+
+    const okSpec = path.join(specDir, 'ok.json');
+    fs.writeFileSync(okSpec, JSON.stringify({ name: 'mix', baseUrl: 'https://x.test/v1', models: [{ model: 'm' }] }));
+    const r3 = runCli(f, ['add', '--base-url=https://y.test/v1', '--spec-file', okSpec, '--scope=global', '--json']);
+    assert.equal(r3.status, 1);
+    assert.equal(JSON.parse(r3.stdout ?? '').code, 'INVALID_ARG');
+
+    const add = runCli(f, ['add', 'cfg', '--base-url=https://api.example.test/v1', '--models=bad', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+    const ma = runCli(f, ['model', 'add', 'cfg', 'worse', '--context-window=8000', '--max-output-tokens=9000', '--json']);
+    assert.equal(ma.status, 0, ma.stderr);
+    const md = runCli(f, ['model', 'test', 'cfg', 'worse', '--json']);
+    assert.equal(md.status, 0, '配置诊断 {ok:false} exit 0');
+    const jd = JSON.parse(md.stdout ?? '') as { ok: boolean; stage: string };
+    assert.equal(jd.ok, false);
+    assert.equal(jd.stage, 'config');
+    const mdHuman = runCli(f, ['model', 'test', 'cfg', 'worse']);
+    assert.equal(mdHuman.status, 0, '人类面诊断 exit 0');
+
+    const key = runCli(f, ['key', 'cfg', '--json']);
+    assert.equal(key.status, 1);
+    assert.equal(JSON.parse(key.stdout ?? '').code, 'INVALID_ARG');
+    assert.equal(key.stderr.trim(), '', 'JSON 错误信封 stderr 为空');
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('⑯ providers test --json 诊断语义 + model test 真实 HTTP（成功/模型阶段失败 exit 0）+ 未知源 NOT_FOUND', async () => {
+  let sawAuth: string | undefined;
+  let lastModel: unknown;
+  let mode: 'ok' | 'reject' = 'ok';
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; });
+    req.on('end', () => {
+      res.setHeader('content-type', 'application/json');
+      if (req.url === '/v1/models') {
+        res.end(JSON.stringify({ data: [{ id: 'm1' }] }));
+        return;
+      }
+      sawAuth = req.headers.authorization;
+      const body = JSON.parse(raw) as Record<string, unknown>;
+      lastModel = body['model'];
+      if (mode === 'ok') {
+        res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }));
+      } else {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ error: { message: 'model not found: m1' } }));
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as net.AddressInfo).port;
+  const f = makeFixture('mt14');
+  try {
+    assert.equal(runCli(f, ['add', 'live', `--base-url=http://127.0.0.1:${port}/v1`, '--models=m1', '--api-key=sk-model-secret']).status, 0, '前置 add 应成功');
+    const probe = await runCliAsync(f, ['test', 'live', '--json']);
+    assert.equal(probe.status, 0, probe.stderr);
+    const pj = JSON.parse(probe.stdout ?? '') as { ok: boolean; count: number };
+    assert.equal(pj.ok, true);
+    assert.equal(pj.count, 1);
+    assert.ok(!probe.stdout.includes('sk-model-secret'), 'providers test --json 不回显密钥');
+
+    const mt = await runCliAsync(f, ['model', 'test', 'live', 'm1', '--json']);
+    assert.equal(mt.status, 0, mt.stderr);
+    const mj = JSON.parse(mt.stdout ?? '') as { ok: boolean; image: string };
+    assert.equal(mj.ok, true);
+    assert.equal(mj.image, 'untested');
+    assert.equal(lastModel, 'm1');
+    assert.equal(sawAuth, 'Bearer sk-model-secret', '共享 model-test 以条目密钥出站');
+    assert.ok(!mt.stdout.includes('sk-model-secret'), 'model test --json 不回显密钥');
+
+    mode = 'reject';
+    const mf = await runCliAsync(f, ['model', 'test', 'live', 'm1', '--json']);
+    assert.equal(mf.status, 0, '模型阶段失败为诊断 exit 0');
+    const back = JSON.parse(mf.stdout ?? '') as { ok: boolean; stage: string; status: number; error: string };
+    assert.equal(back.ok, false);
+    assert.equal(back.stage, 'model');
+    assert.equal(back.status, 400);
+    assert.match(back.error, /model not found: m1/);
+
+    const dead = http.createServer();
+    await new Promise<void>((resolve) => dead.listen(0, '127.0.0.1', resolve));
+    const deadPort = (dead.address() as net.AddressInfo).port;
+    await new Promise<void>((resolve) => dead.close(() => resolve()));
+    assert.equal(runCli(f, ['add', 'deadp', `--base-url=http://127.0.0.1:${deadPort}/v1`, '--models=x']).status, 0, '拒连前置 add 应成功');
+    const deadProbe = await runCliAsync(f, ['test', 'deadp', '--json']);
+    assert.equal(deadProbe.status, 0, 'providers test --json 探针失败诊断 exit 0');
+    const dj = JSON.parse(deadProbe.stdout ?? '') as { ok: boolean; error?: string };
+    assert.equal(dj.ok, false);
+    assert.ok(typeof dj.error === 'string' && dj.error.length > 0);
+
+    const nf = await runCliAsync(f, ['test', 'nosuch', '--json']);
+    assert.equal(nf.status, 1);
+    assert.equal(JSON.parse(nf.stdout ?? '').code, 'NOT_FOUND');
+  } finally {
+    server.close();
+    cleanup(f);
+  }
+});
+

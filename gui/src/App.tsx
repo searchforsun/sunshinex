@@ -48,6 +48,7 @@ import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
 import { ChannelsPane } from './settings/ChannelsPane';
+import { openCreateInChat, setCreateInChatHandler } from './settings/create-in-chat-bus';
 import { useAppExpose } from './use-app-expose';
 import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 
@@ -803,6 +804,17 @@ function AppShell(): JSX.Element {
     closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage, closeGroupChat: closeSunxGroupChat });
+  // 「在会话中创建」全局 bus(弹窗/设置页统一上抛):use-app-menu 恒稳回调注册为处理器,
+  // 卸载清空(跨层组件经 openCreateInChat(target) 触发,免逐层 prop drilling)
+  useEffect(() => {
+    // 任意在会话中创建入口触发时先收 App 级远程访问弹层（内嵌通道面/通道弹窗等局部态随卸载清），再预填欢迎页
+    const handler = (target: Parameters<typeof createSettingsInChatStable>[0]): void => {
+      closeExpose();
+      createSettingsInChatStable(target);
+    };
+    setCreateInChatHandler(handler);
+    return () => setCreateInChatHandler(null);
+  }, [closeExpose, createSettingsInChatStable]);
   // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单:「远程项目三个点下
   // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
   // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动
@@ -1142,10 +1154,15 @@ function AppShell(): JSX.Element {
               autoOpen={exposeAutoCreate}
               onAutoOpenConsumed={() => setExposeAutoCreate(null)} /* 消费即清零——弹窗重开不再自动弹创建页 */
               variant="embedded"
+              onCreateInChat={() => {
+                closeExposeStable(); // 远程访问弹窗承载 embedded 通道面：先收本弹窗再预填欢迎页
+                openCreateInChat('channel');
+              }}
             />
           ) : undefined
         }
         onQuickCreate={(kind) => setExposeAutoCreate({ kind, seq: (exposeAutoSeqRef.current += 1) })}
+        onCreateInChatCustomDomain={() => openCreateInChat('custom-domain')}
         customHost={exposeCustomHost}
         customToken={exposeCustomToken}
         customEnabled={exposeCustomEnabled}

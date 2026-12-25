@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -7,6 +8,25 @@ import { countLocatedSkills, installPlugin, installSkillsFromDir, locateSkillDir
 import { setPluginEnabled } from '../../catalog/plugins';
 import { listSkills } from '../../catalog/skills';
 import { loadSkills } from '../../harness/skills';
+
+const CLI = path.resolve(__dirname, '..', '..', 'cli', 'headless.js');
+
+function runSkillsCli(home: string, args: string[], extra: Record<string, string> = {}) {
+  return spawnSync(process.execPath, [CLI, 'skills', ...args], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      HOME: home,
+      SUNSHINEX_USER_CONFIG_DIR: path.join(home, '.sunshinex'),
+      SUNSHINEX_DATA_DIR: path.join(home, 'data'),
+      SUNSHINEX_USER_SKILLS_DIR: path.join(home, 'skills'),
+      SUNSHINEX_GLOBAL_AGENTS: home,
+      SUNSHINEX_LANGUAGE: 'en',
+      SUNSHINEX_CLI_SHIM: 'off',
+      ...extra,
+    },
+  });
+}
 
 /** 离线单测只覆盖纯函数面（目录定位 + 拷贝安装）；git 克隆与 CLI 出入口由 pnpm selfcheck 与探针覆盖 */
 
@@ -235,5 +255,114 @@ test('B-P2 全链证据(装→停→删):插件装后 loadSkills 见插件 id �
     if (prevHome === undefined) delete process.env.HOME;
     else process.env.HOME = prevHome;
     fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('skills remove <plugin-id> 经 CLI 分发可删用户插件', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'skillsrm-'));
+  try {
+    const dir = path.join(home, '.sunshinex', 'plugins', 'demo-pack');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ manifestVersion: 1, id: 'demo-pack', name: 'Demo', version: '0.0.1', description: 'Demo' }));
+    const env = {
+      ...process.env,
+      HOME: home,
+      SUNSHINEX_USER_CONFIG_DIR: path.join(home, '.sunshinex'),
+      SUNSHINEX_DATA_DIR: path.join(home, 'data'),
+      SUNSHINEX_USER_SKILLS_DIR: path.join(home, 'skills'),
+      SUNSHINEX_GLOBAL_AGENTS: home,
+      SUNSHINEX_LANGUAGE: 'en',
+      SUNSHINEX_CLI_SHIM: 'off',
+    };
+    const r = spawnSync(process.execPath, [CLI, 'skills', 'remove', 'demo-pack'], { cwd: home, encoding: 'utf8', env });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(fs.existsSync(dir), false, '用户插件目录应被删除');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('skills install --json：单体/插件成功信封、失败英文信封与退出码、零人类 stdout 混入；remove --json 同口径', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'skillsjson-'));
+  const srcSingle = fs.mkdtempSync(path.join(os.tmpdir(), 'skillsjson-single-'));
+  const srcMulti = fs.mkdtempSync(path.join(os.tmpdir(), 'skillsjson-multi-'));
+  try {
+    // 单体源（skills/ 下仅一个技能）
+    fs.mkdirSync(path.join(srcSingle, 'skills', 'solo'), { recursive: true });
+    fs.writeFileSync(path.join(srcSingle, 'skills', 'solo', 'SKILL.md'), '---\nname: solo\ndescription: s\nversion: 0.1.0\n---\nb\n');
+    // 多技能源 → 插件模式
+    for (const id of ['alpha', 'beta']) {
+      fs.mkdirSync(path.join(srcMulti, 'skills', id), { recursive: true });
+      fs.writeFileSync(path.join(srcMulti, 'skills', id, 'SKILL.md'), `---\nname: ${id}\ndescription: d\nversion: 0.1.0\n---\nb\n`);
+    }
+
+    const single = runSkillsCli(home, ['install', srcSingle, '--json']);
+    assert.equal(single.status, 0, single.stderr);
+    assert.equal(single.stderr, '');
+    assert.deepEqual(JSON.parse(single.stdout), {
+      ok: true,
+      mode: 'skills',
+      layout: 'candidate',
+      targetDir: path.join(home, 'skills'),
+      installed: ['solo'],
+      skipped: [],
+    });
+    assert.ok(fs.existsSync(path.join(home, 'skills', 'solo', 'SKILL.md')));
+
+    const plugin = runSkillsCli(home, ['install', srcMulti, '--as', 'demo-pack', '--json']);
+    assert.equal(plugin.status, 0, plugin.stderr);
+    assert.equal(plugin.stderr, '');
+    const pj = JSON.parse(plugin.stdout) as { ok: boolean; mode: string; id: string; targetDir: string; skills: string[] };
+    assert.equal(pj.ok, true);
+    assert.equal(pj.mode, 'plugin');
+    assert.equal(pj.id, 'demo-pack');
+    assert.deepEqual(pj.skills, ['alpha', 'beta']);
+    assert.ok(fs.existsSync(path.join(home, '.sunshinex', 'plugins', 'demo-pack', 'plugin.json')));
+
+    // 冲突（已安装无 --force）→ CONFLICT 英文信封，即使 --language=zh
+    const conflict = runSkillsCli(home, ['install', srcMulti, '--as', 'demo-pack', '--json'], { SUNSHINEX_LANGUAGE: 'zh' });
+    assert.equal(conflict.status, 1);
+    assert.equal(conflict.stderr, '');
+    const cj = JSON.parse(conflict.stdout) as { ok: boolean; code: string; error: string };
+    assert.equal(cj.ok, false);
+    assert.equal(cj.code, 'CONFLICT');
+    assert.match(cj.error, /^Plugin already installed:/);
+    assert.equal(/[\u4e00-\u9fff]/.test(cj.error), false, 'JSON error 必须英文');
+    // --force 覆盖成功
+    const forced = runSkillsCli(home, ['install', srcMulti, '--as', 'demo-pack', '--force', '--json']);
+    assert.equal(forced.status, 0, forced.stderr);
+    assert.equal(JSON.parse(forced.stdout).ok, true);
+
+    // 缺来源 / 不存在目录 → 英文错误信封 + exit 1
+    const missing = runSkillsCli(home, ['install', '--json'], { SUNSHINEX_LANGUAGE: 'zh' });
+    assert.equal(missing.status, 1);
+    assert.equal(missing.stderr, '');
+    const mj = JSON.parse(missing.stdout) as { ok: boolean; code: string; error: string };
+    assert.equal(mj.ok, false);
+    assert.equal(mj.code, 'INVALID_ARG');
+    assert.match(mj.error, /Missing install source/);
+    const notFound = runSkillsCli(home, ['install', path.join(home, 'no-such-dir'), '--json']);
+    assert.equal(notFound.status, 1);
+    assert.deepEqual(
+      { ok: JSON.parse(notFound.stdout).ok, code: JSON.parse(notFound.stdout).code },
+      { ok: false, code: 'NOT_FOUND' },
+    );
+
+    // skills remove --json：成功信封与 NOT_FOUND 英文信封
+    const rm = runSkillsCli(home, ['remove', 'demo-pack', '--json']);
+    assert.equal(rm.status, 0, rm.stderr);
+    assert.deepEqual(JSON.parse(rm.stdout), { ok: true, id: 'demo-pack' });
+    assert.equal(fs.existsSync(path.join(home, '.sunshinex', 'plugins', 'demo-pack')), false);
+    const rmAgain = runSkillsCli(home, ['remove', 'demo-pack', '--json']);
+    assert.equal(rmAgain.status, 1);
+    assert.equal(rmAgain.stderr, '');
+    const rj = JSON.parse(rmAgain.stdout) as { ok: boolean; code: string; error: string };
+    assert.equal(rj.ok, false);
+    assert.equal(rj.code, 'NOT_FOUND');
+    assert.match(rj.error, /Plugin not installed/);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(srcSingle, { recursive: true, force: true });
+    fs.rmSync(srcMulti, { recursive: true, force: true });
   }
 });

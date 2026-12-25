@@ -14,7 +14,8 @@ import { Harness } from '../index';
 /** golden 基线：stableSegmentOf({ contextRoot: '/r' }) 的逐字节输出（2026-11-15 捕获自 a9ac7120 态源码；
  *  2026-11-23 随 SESSION_RENEWAL_LINE 长会话提示行插入 TASK_FOCUS 之后同步；
  *  2026-12-09 随 ASYNC_WAKE_POLICY_LINE 异步事件驱动行插入 PARALLEL_POLICY 之后同步；
- *  2026-12-24 随 SOURCE_CITATION_LINE 来源举证行插入 ENTITY_REF_LINE 之后同步） */
+ *  2026-12-24 随 SOURCE_CITATION_LINE 来源举证行插入 ENTITY_REF_LINE 之后同步；
+ *  2026-12-25 随 WRITE_BOUNDARY_LINE 增 tmp/** 创造暂存区白名单同步） */
 const GOLDEN_STANDARD = [
   'You are the SunshineX agent: complete tasks by calling tools.',
   'Use Markdown for the final reply.',
@@ -29,7 +30,7 @@ const GOLDEN_STANDARD = [
   'To install skills, write them directly as <root>/skills/<id>/SKILL.md (frontmatter: name/description/version) under the project skills root (.sunshinex/skills) or the global skills root (~/.sunshinex/skills). Multi-skill plugins install via `sunshinex skills install <git-url|owner/repo|dir> [--as <plugin-id>]` into ~/.sunshinex/plugins/<plugin-id>/ (a plugin package whose plugin.json lists its skills dirs, typically skills/<id>/SKILL.md); their skills use plugin-prefixed ids <plugin-id>:<skill-id>, are removed with `sunshinex skills remove <plugin-id>`, and appear in the available skills list under those ids.',
   'To define an agent, write <root>/agents/<id>/agent.md (frontmatter: name/description/version; body = role framing) under the project agents root (.sunshinex/agents) or the global agents root (~/.sunshinex/agents); users reference an agent as "$<id>"; a newly written agent becomes usable in a new session.',
   'To predefine agent teams, write them directly as <root>/teams/<id>/team.md (frontmatter: name/description/members (space-separated agent ids)/lead/enabled; body = team charter) under the project teams root (.sunshinex/teams) or the global teams root (~/.sunshinex/teams); members must reference registered agent ids (built-in planner/developer/tester/reviewer or .sunshinex/agents/<id>/agent.md). Users reference a team with a Markdown link whose target is team:<team-id> or a "#team-id" tag.',
-  'Write-protected for file tools: settings.json and .git/** (use exec git for git state changes); ~/.sunshinex is writable only under skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, and AGENTS.md.',
+  'Write-protected for file tools: settings.json and .git/** (use exec git for git state changes); ~/.sunshinex is writable only under skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, tmp/**, and AGENTS.md.',
   'Current working directory (project root): /r',
   'When referencing a file in your reply, always output a Markdown link with the file name as the link text: for files inside the project workspace use a target relative to the project root with a leading ./ (for example [file.tsx](./src/file.tsx)); for files outside the workspace use the absolute path as the target (for example [notes.txt](D:/data/notes.txt)). The UI renders such links as clickable file references.',
   'When showing images in your reply with Markdown image syntax (![alt](path)), place them together at the end of the reply, after all the text, using the same path rules as file links; do not insert images between paragraphs.',

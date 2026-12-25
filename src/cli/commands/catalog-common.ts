@@ -1,6 +1,6 @@
 /**
  * CLI 公共 target 解析 + catalog 族共享小助手（Task 17 起，Task 18 扩为各命令族共用单点）：
- * - resolveTarget：--scope/--root/--json 三旗标扫描（mcp/agents/skills/settings/plugins enable 同用）；
+ * - resolveTarget：--scope/--root/--json 三旗标扫描（plugins enable / settings / providers 同用）；
  * - 各命令族旗标词汇表（MCP_FLAG_KEYS / AGENTS_FLAG_KEYS / SKILLS_FLAG_KEYS / SETTINGS_FLAG_KEYS）+
  *   backfillFlags 回填单点（cli/index dispatch 把 parseArgs 拆装结果还原为原始 token）；
  * - runCatalogWrite：CatalogWriteError → stderr + exit 1 的 T15 错误语义映射单点（mcp 上收共享）；
@@ -19,15 +19,38 @@
 import * as path from 'node:path';
 import type { Scope } from '../../catalog/types';
 import { CatalogWriteError } from '../../catalog/io';
+import { isRemoteRoot } from '../../config/root-scheme';
+import { emitError } from './json-out';
+
+/** 远程 root 拒绝文案单点（spec §2.6.3：配置类命令不接受 ssh:// 项目根；引导全局或本机项目作用域） */
+export const UNSUPPORTED_REMOTE_ROOT_ERROR = 'remote roots (ssh://) are not supported for configuration commands; use --scope=global or a local project root';
+
+/** 远程 root 早期拒绝单点：在 path.resolve/任何文件读写前拦截原始 --root / spec root（ssh:// 不静默本地化） */
+export function rejectRemoteRoot(rawRoot: string | undefined): { code: 'UNSUPPORTED_REMOTE_ROOT'; error: string } | undefined {
+  if (rawRoot === undefined) return undefined;
+  if (!isRemoteRoot(rawRoot.trim())) return undefined;
+  return { code: 'UNSUPPORTED_REMOTE_ROOT', error: UNSUPPORTED_REMOTE_ROOT_ERROR };
+}
+
+/** 远程 root 错误出口单点：--json 输信封、人类模式 stderr 错误行（exit 1） */
+export function emitRemoteRootError(json: boolean): number {
+  return emitError('UNSUPPORTED_REMOTE_ROOT', UNSUPPORTED_REMOTE_ROOT_ERROR, json);
+}
 
 /** mcp 族旗标词汇表单点：前三为公共 target 旗标（本面消费），其余子命令自有（跳过）；
  *  cli/index dispatch 按此表回填 parseArgs 拆装结果（词汇表外旗标静默丢弃——plugins case 同款宽松口径，
- *  语言类全局旗标 main 已先行消费） */
-export const MCP_FLAG_KEYS: readonly string[] = ['scope', 'root', 'json', 'command', 'arg', 'env', 'url', 'transport'];
+ *  语言类全局旗标 main 已先行消费）。--header/--disabled-tool 为可重复旗（REPEATABLE_FLAGS 收集数组）。 */
+export const MCP_FLAG_KEYS: readonly string[] = [
+  'scope', 'root', 'json', 'redact', 'command', 'arg', 'env', 'url', 'transport',
+  'header', 'disabled-tool', 'spec-file', 'consume-spec',
+];
 
-/** agents 族旗标词汇表（Task 18）：前三为公共 target 旗标，其余 add 子命令自有；--memory 是布尔旗
- *  （bare 形态 true，`--memory=false` 显式停用形态归子命令解析面归一） */
-export const AGENTS_FLAG_KEYS: readonly string[] = ['scope', 'root', 'json', 'name', 'description', 'memory', 'isolation', 'executor', 'body-file'];
+/** agents 族旗标词汇表（Task 18）：前三为公共 target 旗标，其余 add 子命令自有；--memory/--enabled/
+ *  --disabled 是布尔旗（bare 形态 true，`--memory=false` 显式停用形态归子命令解析面归一） */
+export const AGENTS_FLAG_KEYS: readonly string[] = [
+  'scope', 'root', 'json', 'name', 'description', 'memory', 'no-memory', 'isolation', 'executor', 'body-file',
+  'model', 'effort', 'enabled', 'disabled', 'spec-file', 'consume-spec',
+];
 
 /** skills 族旗标词汇表（Task 18）：list 仅公共 target 旗标（--scope 值域 all|project|global 归子命令解析面） */
 export const SKILLS_FLAG_KEYS: readonly string[] = ['scope', 'root', 'json'];
@@ -35,30 +58,37 @@ export const SKILLS_FLAG_KEYS: readonly string[] = ['scope', 'root', 'json'];
 /** settings 族旗标词汇表（Task 18）：get/set 仅公共 target 旗标 */
 export const SETTINGS_FLAG_KEYS: readonly string[] = ['scope', 'root'];
 
-/** providers 族旗标词汇表（Task 19）：前三为公共 target 旗标，其余 add/set/model 三操作自有。
- *  --models 是单值逗号清单（`--models=a,b` 一串即清单，清单序 = 模型优先级）——非可重复旗，
- *  不进 cli/index REPEATABLE_FLAGS；--supports-images 是布尔旗（bare 形态 true，agents --memory 同款） */
-export const PROVIDERS_FLAG_KEYS: readonly string[] = ['scope', 'root', 'json', 'base-url', 'models', 'context-window', 'reasoning-effort', 'supports-images', 'tier', 'direction'];
+/** providers 族旗标词汇表（Task 19，Task 14 扩 api-key/spec-file/model 完整字段）：前三为公共
+ *  target 旗标，其余 add/set/model 操作自有。--models 是单值逗号清单（`--models=a,b` 一串即清单，
+ *  清单序 = 模型优先级）——非可重复旗，不进 cli/index REPEATABLE_FLAGS；--supports-images/
+ *  --supports-video 是布尔旗（bare 形态 true，agents --memory 同款） */
+export const PROVIDERS_FLAG_KEYS: readonly string[] = [
+  'scope', 'root', 'json', 'redact', 'base-url', 'models', 'context-window', 'reasoning-effort', 'supports-images',
+  'tier', 'direction', 'api-key', 'spec-file', 'consume-spec', 'display-name', 'max-output-tokens',
+  'supports-video', 'params-file',
+];
 
 /** 解析产物：scope+root 定位 catalog 读写目标面，json 是 list 输出形态旗，bad 走调用方 usage */
 interface ResolvedTarget {
   scope: Scope;
-  /** 项目锚绝对路径（project 作用域定位/写面锚）；global 作用域恒 null */
+  /** 项目锚绝对路径（project 作用域定位/写面锚）；global 作用域/远程 root 恒 null */
   root: string | null;
   json: boolean;
   /** 非法参数（--scope 值越界 / --root 缺值 / 词汇表外旗标）→ 调用方 usage 行 + exit 1 */
   bad: boolean;
+  /** --root 为 ssh:// 远程 root（spec §2.6.3 拒绝；调用方走 UNSUPPORTED_REMOTE_ROOT 错误信封） */
+  remoteRoot: boolean;
 }
 
 /**
  * 扫描 args 提取公共 target：位置参数（子命令名/条目名）不归本面管；子命令自有旗标两形态吞值跳过。
- * ownFlags = 调用方命令族的子命令自有旗标词汇表（mcp 缺省 MCP_FLAG_KEYS 零改现场；agents 传
- * AGENTS_FLAG_KEYS——Task 18 修补：add 的 --name/--memory 等旗标直调面曾被误判词汇表外 → bad；
- * 两 token 形态吞值仅在值不像旗标时吞（--memory 一类布尔旗的 bare 形态不得吞掉后续旗标））。
+ * ownFlags = 调用方命令族的子命令自有旗标词汇表（缺省 MCP_FLAG_KEYS 沿 Task 18 宽松口径；
+ * providers 传 PROVIDERS_FLAG_KEYS；mcp/agents 已迁 parseSubArgs 不再经本面；两 token 形态吞值仅在
+ * 值不像旗标时吞——--memory 一类布尔旗的 bare 形态不得吞掉后续旗标）。
  * --root 只对 project 作用域有意义（global 恒 null——全局面无项目锚，显式传 --root 亦不落 target）。
  */
 export function resolveTarget(args: string[], ownFlags: readonly string[] = MCP_FLAG_KEYS): ResolvedTarget {
-  const target: ResolvedTarget = { scope: 'project', root: null, json: false, bad: false };
+  const target: ResolvedTarget = { scope: 'project', root: null, json: false, bad: false, remoteRoot: false };
   let rootArg: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
@@ -79,8 +109,9 @@ export function resolveTarget(args: string[], ownFlags: readonly string[] = MCP_
     }
     if (a === '--root' || a.startsWith('--root=')) {
       const v = a === '--root' ? args[++i] : a.slice('--root='.length);
-      // 值缺失/形如旗标/空串 → bad（parseRootFlag 同款守卫）
+      // 值缺失/形如旗标/空串 → bad（parseRootFlag 同款守卫）；ssh:// 远程 root 早期标记拒绝
       if (v === undefined || v === '' || v.startsWith('--')) target.bad = true;
+      else if (rejectRemoteRoot(v) !== undefined) target.remoteRoot = true;
       else rootArg = v;
       continue;
     }
@@ -101,7 +132,7 @@ export function resolveTarget(args: string[], ownFlags: readonly string[] = MCP_
     }
     // 位置参数（子命令名/条目名）跳过
   }
-  target.root = target.scope === 'global' ? null : path.resolve(rootArg ?? process.cwd());
+  target.root = target.scope === 'global' || target.remoteRoot ? null : path.resolve(rootArg ?? process.cwd());
   return target;
 }
 
@@ -125,14 +156,16 @@ export function backfillFlags(flags: Record<string, string | boolean | string[] 
 /**
  * catalog 写面统一出口（T15 错误语义映射，Task 18 自 mcp.ts 上收共享）：CatalogWriteError
  * （COMMENTS/INVALID）→ stderr 错误行 + exit 1（CLI 无 409 概念；COMMENTS 文案自带「含注释 →
- * raw 编辑面移除后重试」指引）；其余异常原样穿透（main 的 CLI-ERROR 兜底）。
+ * raw 编辑面移除后重试」指引）；json=true 时改走 emitError 错误信封（stdout `{ok:false,code,error}`）；
+ * 其余异常原样穿透（main 的 CLI-ERROR 兜底）。
  */
-export function runCatalogWrite(fn: () => void): number {
+export function runCatalogWrite(fn: () => void, json = false): number {
   try {
     fn();
     return 0;
   } catch (e) {
     if (e instanceof CatalogWriteError) {
+      if (json) return emitError(e.code, e.message, true);
       console.error(`error: ${e.message}`);
       return 1;
     }

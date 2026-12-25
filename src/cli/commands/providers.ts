@@ -1,51 +1,106 @@
 /**
- * sunshinex providers 子命令族（Task 19，Phase D catalog CLI 族收官——§15 providers 归一化的 CLI 面）：
- *   list [--scope=global|project] [--root <dir>] [--json]
- *   add <name> --base-url=<u> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images]
- *   set <name>（同 add 字段，增量更新；models 在场即整组替换）
+ * sunshinex providers 子命令族（Task 19，Phase D catalog CLI 族收官——§15 providers 归一化的 CLI 面；
+ * Task 14 扩 api-key/spec-file/model 完整字段/model test/JSON 信封）：
+ *   list [--scope=global|project] [--root <dir>] [--json]（--json 形状不变 `{providers,choices}`）
+ *   add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>]
+ *       [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]
+ *   set <name>（同 add 字段，增量更新；models 在场即整组替换；也支持 --spec-file）
  *   remove|key|test <name>
- *   model add|remove|move <provider> <model> [--tier=small|medium|large]（add）/ [--direction=up|down]（move）
+ *   model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>]
+ *       [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large]
+ *       [--params-file=<json>]
+ *   model remove <provider> <model>
+ *   model move <provider> <model> --direction=up|down
+ *   model test <provider> <model> [--json]（共享 config/provider-model-test；未知源/模型 NOT_FOUND exit 1，
+ *       结果 {ok:false} 属诊断 exit 0）
  * 读写全走 catalog 单点（listProviders / upsertProvider / removeProvider / setProviderApiKey /
  * modelAdd / modelRemove / modelMove），CLI 零自管盘上形态——写面落 <root>/.sunshinex/settings.json
  * 或 ~/.sunshinex/settings.json 的 providers 键（key 写条目 apiKey 字段）。--models 逗号清单序即优先级
  * （choices 序 = providers 序 × models 序，model move 调序即调默认序）。providers 无 enabled 概念
- * （散键退役后的唯一事实源，不设 enable|disable——agents 族同名子命令不照搬）。
+ * （散键退役后的唯一事实源，不设 enable|disable——agents 族同名子命令不照搬）；源级 enabled 仅 spec
+ * 允许键（透传 upsertProvider，全量同步面用）。
  * key 交互面：process.stdin.setRawMode 最小实现（逐字符读、回显 *，Ctrl+C 中止——仓内无 readline
- * mute 先例，沿 brief 裁定的最小实现；TTY 交互路径手工验收）。test 连通探测：GET <baseUrl>/models
- * 带解析密钥（providers 条目 apiKey 内联），10s
- * 超时（AbortSignal.timeout，harness webfetch 先例；全局 fetch 沿 model/adapter 仓内先例），
- * 成功两行（ok 行 + 模型数行）或错误摘要一行——失败是结果不是异常（mcp test 同款裁定）。
+ * mute 先例，沿 brief 裁定的最小实现；TTY 交互路径手工验收）；非 key 场景密钥经 --api-key 或
+ * --spec-file 非交互落盘。test 连通探测：GET <baseUrl>/models 带解析密钥（providers 条目 apiKey 内联），
+ * 10s 超时（AbortSignal.timeout，harness webfetch 先例；全局 fetch 沿 model/adapter 仓内先例），
+ * 成功两行（ok 行 + 模型数行）或错误摘要一行——失败是结果不是异常（mcp test 同款裁定）；--json 输出
+ * 探针结果原样（{ok:false} 诊断触探失败 exit 0，沿 mcp/voice-models JSON 诊断语义），非 JSON 保持既有
+ * error 行 + exit 1。
  * 通道即语义（mcp.ts 先例）：结果面（表格/JSON/ok 行）stdout、诊断面（error/[warn]）stderr、
- * 非法参数 usage + exit 1（仓内零 exit 2 先例）；CatalogWriteError → error 行 + exit 1
- * （runCatalogWrite 单点，T15 映射）。密钥值任何输出通道零回显（ok 行只落条目名）。
+ * 非法参数 usage + exit 1（--json 走 INVALID_ARG 错误信封；仓内零 exit 2 先例）；CatalogWriteError →
+ * error 行/错误信封 + exit 1（runCatalogWrite 单点，T15 映射）。密钥值任何输出通道零回显（ok 行、
+ * JSON 信封与错误只落条目名；list --json 沿既有形状回显属用户裁定面）。
  * --scope 语义沿 catalog-common：global → 全局面（list 过滤全局键装载视图，写面落 ~/.sunshinex/）；
  * 缺省 project → root = --root 目录或 process.cwd()（写面落 <root>/.sunshinex/settings.json）。
+ * --spec-file 与逐项资源旗标互斥（保留公共 --scope/--root/--json/--consume-spec）；spec 键单点
+ * SPEC_KEYS，scope/root 作目标缺省（旗标优先），name 与位置参数不符 → INVALID_ARG；未知键/形态非法
+ * → SPEC_INVALID（英文消息），读取完成即消费删除；--consume-spec 无 spec-file 时静默忽略（各命令族先例）。
  */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import CliTable3 from 'cli-table3';
 import { listProviders, modelAdd, modelMove, modelRemove, removeProvider, setProviderApiKey, upsertProvider } from '../../catalog/providers';
-import { probeProviderModels } from '../../config/providers';
 import type { ProviderModelInput, ProviderUpsertPatch } from '../../catalog/providers';
-import { t } from '../../i18n';
-import { PROVIDERS_FLAG_KEYS, entryArg, resolveTarget, runCatalogWrite } from './catalog-common';
+import type { Scope } from '../../catalog/types';
 import { settingsPathOf } from '../../catalog/io';
+import { EFFORT_ORDER, parseEffort } from '../../config/effort';
+import { probeProviderModels } from '../../config/providers';
+import { testProviderModel } from '../../config/provider-model-test';
+import { t } from '../../i18n';
+import { rejectRemoteRoot, runCatalogWrite } from './catalog-common';
+import { emitError, emitJson } from './json-out';
+import { parseSubArgs } from './parse-sub-args';
+import type { ParsedSubArgs } from './parse-sub-args';
+import { loadSpecFile } from './spec-file';
+
+const BASE_SCHEMA = { value: ['scope', 'root'], bool: ['json'] } as const;
+const LIST_SCHEMA = { value: ['scope', 'root'], bool: ['json', 'redact'] } as const;
+const WRITE_SCHEMA = {
+  value: ['scope', 'root', 'base-url', 'models', 'context-window', 'reasoning-effort', 'api-key', 'spec-file'],
+  bool: ['json', 'consume-spec', 'supports-images', 'no-supports-images'],
+} as const;
+const MODEL_ADD_SCHEMA = {
+  value: ['scope', 'root', 'display-name', 'context-window', 'max-output-tokens', 'reasoning-effort', 'tier', 'params-file'],
+  bool: ['json', 'supports-images', 'no-supports-images', 'supports-video', 'no-supports-video'],
+} as const;
+const MODEL_REMOVE_SCHEMA = { value: ['scope', 'root'], bool: ['json'] } as const;
+const MODEL_MOVE_SCHEMA = { value: ['scope', 'root', 'direction'], bool: ['json'] } as const;
+const MODEL_TEST_SCHEMA = { value: ['scope', 'root'], bool: ['json'] } as const;
+
+const SPEC_KEYS = ['name', 'scope', 'root', 'baseUrl', 'enabled', 'contextWindow', 'reasoningEffort', 'supportsImages', 'models', 'apiKey'] as const;
+const WRITE_RESOURCE_FLAGS = ['base-url', 'models', 'context-window', 'reasoning-effort', 'api-key', 'supports-images', 'no-supports-images'] as const;
+const MODEL_SPEC_KEYS = ['model', 'displayName', 'enabled', 'maxOutputTokens', 'supportsVideo', 'tier', 'contextWindow', 'reasoningEffort', 'supportsImages', 'params'] as const;
+const EXPLICIT_BOOL_FLAGS = ['supports-images', 'supports-video'] as const;
+
+type Flags = ParsedSubArgs['flags'];
+type FlagBool = boolean | undefined | 'conflict';
 
 function printUsage(): void {
   console.error(t(
-    'Usage: sunshinex providers list [--scope=global|project] [--root <dir>] [--json]'
-    + ' | add <name> --base-url=<u> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images]'
-    + ' | set <name> (same fields as add, incremental)'
+    'Usage: sunshinex providers list [--scope=global|project] [--root <dir>] [--json] [--redact]'
+    + ' | add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]'
+    + ' | set <name> (same fields as add, incremental; --spec-file supported)'
     + ' | remove|key|test <name>'
-    + ' | model add <provider> <model> [--tier=small|medium|large]'
+    + ' | model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large] [--params-file=<json>]'
     + ' | model remove <provider> <model>'
-    + ' | model move <provider> <model> --direction=up|down',
-    '用法：sunshinex providers list [--scope=global|project] [--root <目录>] [--json]'
-    + ' | add <名称> --base-url=<地址> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images]'
-    + ' | set <名称>（同 add 字段，增量更新）'
+    + ' | model move <provider> <model> --direction=up|down'
+    + ' | model test <provider> <model> [--json]',
+    '用法：sunshinex providers list [--scope=global|project] [--root <目录>] [--json] [--redact]'
+    + ' | add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec]'
+    + ' | set <名称>（同 add 字段，增量更新；支持 --spec-file）'
     + ' | remove|key|test <名称>'
-    + ' | model add <源> <模型> [--tier=small|medium|large]'
+    + ' | model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>]'
     + ' | model remove <源> <模型>'
-    + ' | model move <源> <模型> --direction=up|down',
+    + ' | model move <源> <模型> --direction=up|down'
+    + ' | model test <源> <模型> [--json]',
   ));
+}
+
+/** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
+function usageError(json: boolean): number {
+  if (json) return emitError('INVALID_ARG', 'usage: sunshinex providers list|add|set|remove|key|test|model ...', true);
+  printUsage();
+  return 1;
 }
 
 /** ok 行的落盘文件路径（写落位 = 装载读位）：catalog settingsPathOf 单点 */
@@ -53,28 +108,99 @@ function settingsFileOf(scope: 'global' | 'project', root: string | null): strin
   return settingsPathOf(scope, root);
 }
 
+/** 显式布尔形态归一（Task 19 既有口径保留）：--supports-images=true|false 折成内部 bare/no- 形态，
+ *  parseSubArgs bool 只认 bare；他值保持原样落 bad（防 --supports-images=yes 静默失效） */
+function normalizeExplicitBoolFlags(args: string[]): string[] {
+  const out: string[] = [];
+  for (const a of args) {
+    let replaced = false;
+    for (const name of EXPLICIT_BOOL_FLAGS) {
+      if (a === `--${name}=true`) { out.push(`--${name}`); replaced = true; break; }
+      if (a === `--${name}=false`) { out.push(`--no-${name}`); replaced = true; break; }
+    }
+    if (!replaced) out.push(a);
+  }
+  return out;
+}
+
+/** 布尔旗求值：bare=true / no-*=false；两形态同现 → conflict（usage 错） */
+function explicitBool(flags: Flags, name: 'supports-images' | 'supports-video'): FlagBool {
+  const yes = flags[name] === true;
+  const no = flags[`no-${name}`] === true;
+  if (yes && no) return 'conflict';
+  return yes ? true : no ? false : undefined;
+}
+
+interface Target {
+  scope: Scope;
+  root: string | null;
+}
+
+/** 目标解析：--scope 缺省 project（沿既有 providers CLI 口径）；spec 的 scope/root 仅作缺省兜底 */
+function resolveProviderTarget(
+  flags: Flags,
+  spec?: Record<string, unknown>,
+): Target | { code: 'INVALID_ARG' | 'SPEC_INVALID' | 'UNSUPPORTED_REMOTE_ROOT'; error: string } {
+  const rawScope = flags.scope;
+  if (typeof rawScope === 'string' && rawScope !== 'global' && rawScope !== 'project') {
+    return { code: 'INVALID_ARG', error: '--scope must be global|project' };
+  }
+  if (flags.root === '') return { code: 'INVALID_ARG', error: '--root must be non-empty' };
+  let specScope: Scope | undefined;
+  if (spec?.['scope'] !== undefined) {
+    if (spec['scope'] !== 'global' && spec['scope'] !== 'project') {
+      return { code: 'SPEC_INVALID', error: 'spec field "scope" must be "global" or "project"' };
+    }
+    specScope = spec['scope'];
+  }
+  let specRoot: string | undefined;
+  if (spec?.['root'] !== undefined) {
+    if (typeof spec['root'] !== 'string' || spec['root'] === '') {
+      return { code: 'SPEC_INVALID', error: 'spec field "root" must be a non-empty string' };
+    }
+    specRoot = spec['root'];
+  }
+  const scope: Scope = typeof rawScope === 'string' ? rawScope : specScope ?? 'project';
+  const rawRoot = typeof flags.root === 'string' ? flags.root : specRoot;
+  const remote = rejectRemoteRoot(rawRoot);
+  if (remote !== undefined) return remote;
+  const root = scope === 'project' ? path.resolve(rawRoot ?? process.cwd()) : null;
+  return { scope, root };
+}
+
 /* ---------- list ---------- */
 
+/** 列表脱敏（--redact）：按键剔除内联 apiKey（providers/choices 两面同判），保留 apiKeyPresent 布尔 */
+function redactApiKey<T extends object>(rows: T[]): Array<Omit<T, 'apiKey'>> {
+  return rows.map((row) => {
+    const { apiKey: _apiKey, ...rest } = row as T & { apiKey?: unknown };
+    return rest;
+  });
+}
+
 function listCmd(args: string[]): number {
-  const target = resolveTarget(args, PROVIDERS_FLAG_KEYS);
-  if (target.bad) {
-    printUsage();
-    return 1;
-  }
+  const p = parseSubArgs(args, LIST_SCHEMA);
+  const json = p.flags.json === true;
+  if (p.bad || p.positional.length > 0) return usageError(json);
+  const target = resolveProviderTarget(p.flags);
+  if ('error' in target) return emitError(target.code, target.error, json);
   const view = listProviders(target.root);
-  if (target.json) {
-    // --json 输出 {providers, choices} 双面（providers=文件结构镜像含 apiKeyEnv/apiKeyPresent 在场布尔；
-    // choices=展平生效值含 tier 标注）——键名即 listProviders 返回面，warnings 走 stderr 不混数据面
-    console.log(JSON.stringify({ providers: view.providers, choices: view.choices }, null, 2));
+  if (json) {
+    // --json 输出 {providers, choices} 双面（既有形状不变；providers=文件结构镜像含 apiKeyEnv/apiKeyPresent
+    // 在场布尔；choices=展平生效值含 tier 标注）——warnings 走 stderr 不混数据面。
+    // --redact：创建类 skill 预扫描用（避免内联密钥进入模型上下文/会话日志），默认形状保留 2026-11-22 回显裁定。
+    const body = p.flags.redact === true
+      ? { providers: redactApiKey(view.providers), choices: redactApiKey(view.choices) }
+      : { providers: view.providers, choices: view.choices };
+    console.log(JSON.stringify(body, null, 2));
   } else {
-    // 表格（cli-table3，style 清空色码沿 plugins 先例，输出保持纯文本可管道）；key 列只标在场布尔，
-    // 密钥值无表格通道（set=专用槽或主槽任一有值）
+    // 表格（cli-table3，style 清空色码沿 plugins 先例，输出保持纯文本可管道）；key 列只标在场布尔
     const table = new CliTable3({
       head: ['name', t('key', '密钥'), 'baseUrl', 'models'],
       style: { head: [], border: [] },
     });
-    for (const p of view.providers) {
-      table.push([p.name, p.apiKeyPresent ? 'set' : '-', p.baseUrl, p.models.map((m) => m.model).join(',')]);
+    for (const pv of view.providers) {
+      table.push([pv.name, pv.apiKeyPresent ? 'set' : '-', pv.baseUrl, pv.models.map((m) => m.model).join(',')]);
     }
     console.log(table.toString());
   }
@@ -84,172 +210,226 @@ function listCmd(args: string[]): number {
 
 /* ---------- add / set（upsert 两面） ---------- */
 
-/** add/set 解析产物：条目名 + upsert 载荷 + bad（用法错归 usage；effort/tier 枚举与正数性越界交
- *  catalog 写面拒——isolation/executor 透传纪律同款） */
-interface UpsertParsed {
-  name?: string;
+/** spec 字段校验（英文消息；未知键由 loadSpecFile 的 SPEC_KEYS 拒）：类型/闭集/正数性就地判，
+ *  枚举细节（模型条目）交 catalog 写面兜底（写面同源严格口径） */
+function validateModelSpec(raw: unknown, index: number): string | undefined {
+  const at = `spec field "models[${index}]"`;
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return `${at} must be an object`;
+  const rec = raw as Record<string, unknown>;
+  const unknownKey = Object.keys(rec).find((k) => !(MODEL_SPEC_KEYS as readonly string[]).includes(k));
+  if (unknownKey !== undefined) return `${at} unknown field: ${unknownKey}`;
+  if (typeof rec['model'] !== 'string' || rec['model'].trim() === '') return `${at}.model must be a non-empty string`;
+  if (rec['displayName'] !== undefined && typeof rec['displayName'] !== 'string') return `${at}.displayName must be a string`;
+  for (const key of ['enabled', 'supportsImages', 'supportsVideo'] as const) {
+    if (rec[key] !== undefined && typeof rec[key] !== 'boolean') return `${at}.${key} must be a boolean`;
+  }
+  for (const key of ['contextWindow', 'maxOutputTokens'] as const) {
+    const v = rec[key];
+    if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v <= 0)) {
+      return `${at}.${key} must be a positive number`;
+    }
+  }
+  const effort = rec['reasoningEffort'];
+  if (effort !== undefined && (typeof effort !== 'string' || parseEffort(effort) === undefined)) {
+    return `${at}.reasoningEffort must be one of ${EFFORT_ORDER.join('|')}`;
+  }
+  const tier = rec['tier'];
+  if (tier !== undefined && tier !== 'small' && tier !== 'medium' && tier !== 'large') {
+    return `${at}.tier must be small|medium|large`;
+  }
+  const params = rec['params'];
+  if (params !== undefined && (params === null || typeof params !== 'object' || Array.isArray(params))) {
+    return `${at}.params must be an object`;
+  }
+  return undefined;
+}
+
+/** spec 字段类型守卫（未知键已由 loadSpecFile 拒；scope/root 在 resolveProviderTarget 校验） */
+function validateSpecFields(spec: Record<string, unknown>): string | undefined {
+  for (const key of ['name', 'baseUrl', 'apiKey'] as const) {
+    if (spec[key] !== undefined && typeof spec[key] !== 'string') return `spec field "${key}" must be a string`;
+  }
+  if (typeof spec['name'] === 'string' && spec['name'].trim() === '') return 'spec field "name" must be a non-empty string';
+  if (typeof spec['baseUrl'] === 'string' && spec['baseUrl'].trim() === '') return 'spec field "baseUrl" must be a non-empty string';
+  for (const key of ['enabled', 'supportsImages'] as const) {
+    if (spec[key] !== undefined && typeof spec[key] !== 'boolean') return `spec field "${key}" must be a boolean`;
+  }
+  const cw = spec['contextWindow'];
+  if (cw !== undefined && (typeof cw !== 'number' || !Number.isFinite(cw) || cw <= 0)) {
+    return 'spec field "contextWindow" must be a positive number';
+  }
+  const effort = spec['reasoningEffort'];
+  if (effort !== undefined && (typeof effort !== 'string' || parseEffort(effort) === undefined)) {
+    return `spec field "reasoningEffort" must be one of ${EFFORT_ORDER.join('|')}`;
+  }
+  const models = spec['models'];
+  if (models !== undefined) {
+    if (!Array.isArray(models)) return 'spec field "models" must be an array';
+    for (let i = 0; i < models.length; i++) {
+      const invalid = validateModelSpec(models[i], i);
+      if (invalid !== undefined) return invalid;
+    }
+  }
+  return undefined;
+}
+
+/** spec 资源字段 → upsert patch + 条目密钥（apiKey 不入 patch：写面经 setProviderApiKey 单点落条目） */
+function patchFromSpec(spec: Record<string, unknown>): { patch: ProviderUpsertPatch; apiKey?: string } {
+  const patch: ProviderUpsertPatch = {};
+  if (typeof spec['baseUrl'] === 'string') patch.baseUrl = spec['baseUrl'];
+  if (typeof spec['enabled'] === 'boolean') patch.enabled = spec['enabled'];
+  if (typeof spec['contextWindow'] === 'number') patch.contextWindow = spec['contextWindow'];
+  if (typeof spec['reasoningEffort'] === 'string') patch.reasoningEffort = spec['reasoningEffort'] as ProviderUpsertPatch['reasoningEffort'];
+  if (typeof spec['supportsImages'] === 'boolean') patch.supportsImages = spec['supportsImages'];
+  if (Array.isArray(spec['models'])) patch.models = spec['models'] as ProviderModelInput[];
+  const apiKey = typeof spec['apiKey'] === 'string' ? spec['apiKey'] : undefined;
+  return { patch, ...(apiKey !== undefined ? { apiKey } : {}) };
+}
+
+interface WriteFlagFields {
   baseUrl?: string;
-  /** --models 逗号清单拆分后（写面包 {model} 对象；清单序即优先级） */
-  models?: string[];
+  models?: ProviderModelInput[];
   contextWindow?: number;
   reasoningEffort?: string;
   supportsImages?: boolean;
-  bad: boolean;
+  apiKey?: string;
 }
 
-/**
- * add/set 旗标解析（两形态沿 parseRootFlag 惯例）：--base-url/--models/--context-window/--reasoning-effort
- * 单值、--supports-images 布尔旗（bare=true，`=true|false` 显式归一，他值拒识）；公共 target 旗标
- * （scope/root/json）跳过归 resolveTarget；词汇表外旗标 → bad（直调面拒识，spawn 面经 dispatch 回填
- * 不会到达）。条目名必填且唯一（positional 恰一个）。
- */
-function parseUpsert(args: string[]): UpsertParsed {
-  const p: UpsertParsed = { bad: false };
-  const positional: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i]!;
-    if (!a.startsWith('--')) {
-      positional.push(a);
-      continue;
+/** add/set 旗标解析（数值形状归 CLI，正数性/枚举归 catalog 写面） */
+function parseWriteFlags(flags: Flags): { ok: true; fields: WriteFlagFields } | { ok: false } {
+  const fields: WriteFlagFields = {};
+  if (flags['base-url'] !== undefined) {
+    if (typeof flags['base-url'] !== 'string' || flags['base-url'].trim() === '') return { ok: false };
+    fields.baseUrl = flags['base-url'];
+  }
+  if (flags['models'] !== undefined) {
+    if (typeof flags['models'] !== 'string') return { ok: false };
+    // 逗号清单：trim 逐段，空段拒识（`--models=a,,b` 是打字错误不是空模型名）
+    const list = flags['models'].split(',').map((s) => s.trim());
+    if (list.length === 0 || list.some((s) => s === '')) return { ok: false };
+    fields.models = list.map((m): ProviderModelInput => ({ model: m }));
+  }
+  if (flags['context-window'] !== undefined) {
+    const v = flags['context-window'];
+    if (typeof v !== 'string' || !/^\d+(\.\d+)?$/.test(v) || !Number.isFinite(Number(v))) return { ok: false };
+    fields.contextWindow = Number(v);
+  }
+  if (flags['reasoning-effort'] !== undefined) {
+    const v = flags['reasoning-effort'];
+    if (typeof v !== 'string' || v === '') return { ok: false };
+    fields.reasoningEffort = v;
+  }
+  if (flags['api-key'] !== undefined) {
+    if (typeof flags['api-key'] !== 'string') return { ok: false };
+    fields.apiKey = flags['api-key'];
+  }
+  const images = explicitBool(flags, 'supports-images');
+  if (images === 'conflict') return { ok: false };
+  if (images !== undefined) fields.supportsImages = images;
+  return { ok: true, fields };
+}
+
+function writeCmd(args: string[], verb: 'add' | 'set'): number {
+  const p = parseSubArgs(normalizeExplicitBoolFlags(args), WRITE_SCHEMA);
+  const json = p.flags.json === true;
+  if (p.bad || p.positional.length > 1) return usageError(json);
+  const specPath = typeof p.flags['spec-file'] === 'string' ? p.flags['spec-file'] : undefined;
+  if (specPath !== undefined) {
+    const used = WRITE_RESOURCE_FLAGS.find((k) => p.flags[k] !== undefined);
+    if (used !== undefined) {
+      const shown = used.startsWith('no-') ? used.slice(3) : used;
+      return emitError('INVALID_ARG', `--spec-file cannot be combined with --${shown}`, json);
     }
-    const eq = a.indexOf('=');
-    const key = eq === -1 ? a.slice(2) : a.slice(2, eq);
-    const inlineVal = eq === -1 ? undefined : a.slice(eq + 1);
-    /** 取单值旗标的值（`--flag v` / `--flag=v` 两形态）；缺值/形如旗标 → undefined（调用方记 bad） */
-    const take = (): string | undefined => {
-      if (inlineVal !== undefined) return inlineVal;
-      const v = args[++i];
-      return v !== undefined && !v.startsWith('--') ? v : undefined;
+  }
+  const loaded = specPath !== undefined ? loadSpecFile(specPath, p.flags['consume-spec'] === true, SPEC_KEYS) : undefined;
+  if (loaded !== undefined && !loaded.ok) return emitError(loaded.code, loaded.error, json);
+  const spec = loaded !== undefined && loaded.ok ? loaded.spec : undefined;
+  if (spec !== undefined) {
+    const invalid = validateSpecFields(spec);
+    if (invalid !== undefined) return emitError('SPEC_INVALID', invalid, json);
+  }
+  const target = resolveProviderTarget(p.flags, spec);
+  if ('error' in target) return emitError(target.code, target.error, json);
+  const specName = typeof spec?.['name'] === 'string' ? spec['name'].trim() : undefined;
+  const positionalName = p.positional[0]?.trim();
+  if (specName !== undefined && positionalName !== undefined && positionalName !== specName) {
+    return emitError('INVALID_ARG', `provider name mismatch: positional ${JSON.stringify(positionalName)} vs spec ${JSON.stringify(specName)}`, json);
+  }
+  const name = positionalName ?? specName ?? '';
+  if (name === '') {
+    return spec === undefined ? usageError(json) : emitError('INVALID_ARG', 'provider name required', json);
+  }
+  let patch: ProviderUpsertPatch;
+  let apiKey: string | undefined;
+  if (spec !== undefined) {
+    const fromSpec = patchFromSpec(spec);
+    patch = fromSpec.patch;
+    apiKey = fromSpec.apiKey;
+    if (verb === 'add' && patch.baseUrl === undefined) {
+      return emitError('SPEC_INVALID', 'spec field "baseUrl" is required', json);
+    }
+    if (verb === 'set') {
+      const anyField = patch.baseUrl !== undefined || patch.enabled !== undefined || patch.models !== undefined
+        || patch.contextWindow !== undefined || patch.reasoningEffort !== undefined || patch.supportsImages !== undefined
+        || apiKey !== undefined;
+      if (!anyField) return usageError(json);
+    }
+  } else {
+    const parsedFlags = parseWriteFlags(p.flags);
+    if (!parsedFlags.ok) return usageError(json);
+    const f = parsedFlags.fields;
+    patch = {
+      ...(f.baseUrl !== undefined ? { baseUrl: f.baseUrl } : {}),
+      ...(f.models !== undefined ? { models: f.models } : {}),
+      ...(f.contextWindow !== undefined ? { contextWindow: f.contextWindow } : {}),
+      ...(f.reasoningEffort !== undefined ? { reasoningEffort: f.reasoningEffort as ProviderUpsertPatch['reasoningEffort'] } : {}),
+      ...(f.supportsImages !== undefined ? { supportsImages: f.supportsImages } : {}),
     };
-    const badIf = (v: string | undefined): string | undefined => (v === undefined || v === '' ? undefined : v);
-    switch (key) {
-      case 'base-url': {
-        const v = badIf(take());
-        if (v === undefined) p.bad = true;
-        else p.baseUrl = v;
-        break;
-      }
-      case 'models': {
-        const v = badIf(take());
-        // 逗号清单：trim 逐段，空段拒识（`--models=a,,b` 是打字错误不是空模型名）
-        const list = v === undefined ? [] : v.split(',').map((s) => s.trim());
-        if (list.length === 0 || list.some((s) => s === '')) p.bad = true;
-        else p.models = list;
-        break;
-      }
-      case 'context-window': {
-        const v = badIf(take());
-        // 数值形状归 CLI（非数字串属用法错）；正数性归 catalog 写面（assertWindow 同口径）
-        if (v === undefined || !/^\d+(\.\d+)?$/.test(v) || !Number.isFinite(Number(v))) p.bad = true;
-        else p.contextWindow = Number(v);
-        break;
-      }
-      case 'reasoning-effort': {
-        const v = badIf(take());
-        if (v === undefined) p.bad = true;
-        else p.reasoningEffort = v;
-        break;
-      }
-      case 'supports-images':
-        // 布尔旗：bare=true；显式 =true/=false 归一；他值拒识（防 --supports-images=yes 静默失效）
-        if (inlineVal === undefined || inlineVal === 'true') p.supportsImages = true;
-        else if (inlineVal === 'false') p.supportsImages = false;
-        else p.bad = true;
-        break;
-      case 'scope':
-      case 'root':
-        // 公共 target 旗标跳过（两形态；两 token 形态吞值，值合法性归 resolveTarget）
-        if (inlineVal === undefined) i++;
-        break;
-      case 'json':
-        // --json 是布尔旗，带值与 resolveTarget 同口径拒识
-        if (inlineVal !== undefined) p.bad = true;
-        break;
-      default:
-        p.bad = true; // 词汇表外旗标
+    apiKey = f.apiKey;
+    // add 必需 --base-url + 非空 --models（catalog add 路径同口径；缺旗标属用法错归 usage）
+    if (verb === 'add' && (patch.baseUrl === undefined || patch.models === undefined)) return usageError(json);
+    // set 至少携带一个字段旗标（零字段 = 无从增量，静默 ok 是伪成功）
+    if (verb === 'set') {
+      const anyField = patch.baseUrl !== undefined || patch.models !== undefined || patch.contextWindow !== undefined
+        || patch.reasoningEffort !== undefined || patch.supportsImages !== undefined || apiKey !== undefined;
+      if (!anyField) return usageError(json);
     }
   }
-  p.name = positional[0];
-  if (positional.length !== 1) p.bad = true; // 条目名必填且唯一
-  return p;
-}
-
-/** 解析产物 → catalog upsert 载荷（models 逐条包 {model} 对象——写面不收字符串速记）；effort/tier
- *  以 string 透传，枚举校验归 catalog 写面（越界值 INVALID → error + exit 1） */
-function upsertPatchOf(p: UpsertParsed): ProviderUpsertPatch {
-  return {
-    ...(p.baseUrl !== undefined ? { baseUrl: p.baseUrl } : {}),
-    ...(p.models !== undefined ? { models: p.models.map((m): ProviderModelInput => ({ model: m })) } : {}),
-    ...(p.contextWindow !== undefined ? { contextWindow: p.contextWindow } : {}),
-    ...(p.reasoningEffort !== undefined ? { reasoningEffort: p.reasoningEffort as ProviderUpsertPatch['reasoningEffort'] } : {}),
-    ...(p.supportsImages !== undefined ? { supportsImages: p.supportsImages } : {}),
-  };
-}
-
-function addCmd(args: string[]): number {
-  const p = parseUpsert(args);
-  // add 必需 --base-url + 非空 --models（catalog add 路径同口径——两者缺任一都是解析面拒载的非法
-  // 形态）；缺旗标属用法错归 usage 口径（mcp add 缺 --command/--url 同款）
-  if (p.bad || p.name === undefined || p.baseUrl === undefined || p.models === undefined) {
-    printUsage();
-    return 1;
-  }
-  const target = resolveTarget(args, PROVIDERS_FLAG_KEYS);
-  if (target.bad) {
-    printUsage();
-    return 1;
-  }
-  const name = p.name;
-  const code = runCatalogWrite(() => upsertProvider(target.root, target.scope, name, upsertPatchOf(p)));
+  const code = runCatalogWrite(() => {
+    upsertProvider(target.root, target.scope, name, patch);
+    if (apiKey !== undefined) setProviderApiKey(target.root, target.scope, name, apiKey);
+  }, json);
   if (code !== 0) return code;
-  console.log(t(
-    `ok: provider ${name} (${target.scope} ${settingsFileOf(target.scope, target.root)})`,
-    `ok：provider ${name}（${target.scope} ${settingsFileOf(target.scope, target.root)}）`,
-  ));
-  return 0;
-}
-
-function setCmd(args: string[]): number {
-  const p = parseUpsert(args);
-  // set 至少携带一个字段旗标（零字段 = 无从增量，静默 ok 是伪成功）；条目名由 parseUpsert 守卫。
-  // 打在缺省条目上即 upsert 的 add 路径（凭全字段可建，缺字段报缺）——与 catalog 单点语义同源
-  const anyField = p.baseUrl !== undefined || p.models !== undefined || p.contextWindow !== undefined
-    || p.reasoningEffort !== undefined || p.supportsImages !== undefined;
-  if (p.bad || p.name === undefined || !anyField) {
-    printUsage();
-    return 1;
+  if (json) {
+    emitJson({ ok: true, name, scope: target.scope });
+  } else if (verb === 'add') {
+    console.log(t(
+      `ok: provider ${name} (${target.scope} ${settingsFileOf(target.scope, target.root)})`,
+      `ok：provider ${name}（${target.scope} ${settingsFileOf(target.scope, target.root)}）`,
+    ));
+  } else {
+    console.log(t(
+      `ok: provider ${name} updated (${target.scope} ${settingsFileOf(target.scope, target.root)})`,
+      `ok：provider ${name} 已更新（${target.scope} ${settingsFileOf(target.scope, target.root)}）`,
+    ));
   }
-  const target = resolveTarget(args, PROVIDERS_FLAG_KEYS);
-  if (target.bad) {
-    printUsage();
-    return 1;
-  }
-  const name = p.name;
-  const code = runCatalogWrite(() => upsertProvider(target.root, target.scope, name, upsertPatchOf(p)));
-  if (code !== 0) return code;
-  console.log(t(
-    `ok: provider ${name} updated (${target.scope} ${settingsFileOf(target.scope, target.root)})`,
-    `ok：provider ${name} 已更新（${target.scope} ${settingsFileOf(target.scope, target.root)}）`,
-  ));
   return 0;
 }
 
 /* ---------- remove / key / test ---------- */
 
 function removeCmd(args: string[]): number {
-  const name = entryArg(args);
-  if (name === undefined) {
-    printUsage();
-    return 1;
-  }
-  const target = resolveTarget(args, PROVIDERS_FLAG_KEYS);
-  if (target.bad) {
-    printUsage();
-    return 1;
-  }
-  const code = runCatalogWrite(() => removeProvider(target.root, target.scope, name));
+  const p = parseSubArgs(args, BASE_SCHEMA);
+  const json = p.flags.json === true;
+  if (p.bad || p.positional.length !== 1) return usageError(json);
+  const target = resolveProviderTarget(p.flags);
+  if ('error' in target) return emitError(target.code, target.error, json);
+  const name = p.positional[0]!.trim();
+  if (name === '') return usageError(json);
+  const code = runCatalogWrite(() => removeProvider(target.root, target.scope, name), json);
   if (code !== 0) return code;
-  console.log(t(`ok: removed provider ${name} (${target.scope})`, `ok：已移除 provider ${name}（${target.scope}）`));
+  if (json) emitJson({ ok: true, name, scope: target.scope });
+  else console.log(t(`ok: removed provider ${name} (${target.scope})`, `ok：已移除 provider ${name}（${target.scope}）`));
   return 0;
 }
 
@@ -339,42 +519,48 @@ function readHiddenLine(prompt: string): Promise<string | undefined> {
 }
 
 async function keyCmd(args: string[]): Promise<number> {
-  const name = entryArg(args);
-  const target = resolveTarget(args, PROVIDERS_FLAG_KEYS);
-  if (name === undefined || target.bad) {
-    printUsage();
-    return 1;
-  }
+  const p = parseSubArgs(args, BASE_SCHEMA);
+  const json = p.flags.json === true;
+  if (p.bad || p.positional.length !== 1) return usageError(json);
+  const target = resolveProviderTarget(p.flags);
+  if ('error' in target) return emitError(target.code, target.error, json);
+  const name = p.positional[0]!.trim();
+  if (name === '') return usageError(json);
   // TTY 门先于条目定位：无终端时的失败原因恒是通道错（引流 GUI 设置页/raw 编辑面），不是条目错
   if (!process.stdin.isTTY) {
-    console.error(t(
-      'error: providers key requires an interactive terminal (TTY);'
+    const detail = t(
+      'providers key requires an interactive terminal (TTY);'
       + ' set the key via the GUI settings page or edit the providers entry apiKey field (raw) directly',
-      'error：providers key 需要交互终端（TTY）；请经 GUI 设置页配置密钥，或直接编辑 providers 条目 apiKey 字段（raw）',
-    ));
+      'providers key 需要交互终端（TTY）；请经 GUI 设置页配置密钥，或直接编辑 providers 条目 apiKey 字段（raw）',
+    );
+    if (json) return emitError('INVALID_ARG', detail, true);
+    console.error(t(`error: ${detail}`, `error：${detail}`));
     return 1;
   }
   // 在场预检（setProviderApiKey 同判据：该 scope 装载视图可见）——别让用户白打一遍密钥才报 not found
   const viewRoot = target.scope === 'project' ? target.root : null;
-  const label = name.trim();
-  if (!listProviders(viewRoot).providers.some((p) => p.name.trim() === label)) {
+  if (!listProviders(viewRoot).providers.some((pv) => pv.name.trim() === name)) {
+    if (json) return emitError('NOT_FOUND', `provider not found: ${name}`, true);
     console.error(t(`error: provider not found: ${name}`, `error：找不到 provider：${name}`));
     return 1;
   }
   const key = await readHiddenLine(t(`API key for ${name}: `, `${name} 的 API key：`));
   if (key === undefined) {
+    if (json) return emitError('INVALID_ARG', 'aborted; nothing written', true);
     console.error(t('aborted; nothing written', '已中止；未写入任何内容'));
     return 1;
   }
   if (key === '') {
     // 空输入不落盘：交互面误触回车不等于删行（清空语义归 GUI/raw 编辑面，catalog 空串删行纪律不变）
+    if (json) return emitError('INVALID_ARG', 'empty input; nothing written', true);
     console.error(t('error: empty input; nothing written', 'error：空输入；未写入任何内容'));
     return 1;
   }
-  const code = runCatalogWrite(() => setProviderApiKey(target.root, target.scope, name, key));
+  const code = runCatalogWrite(() => setProviderApiKey(target.root, target.scope, name, key), json);
   if (code !== 0) return code;
   // ok 行不带密钥值（密钥无任何输出通道）
-  console.log(t(`ok: api key stored for ${name} (providers entry apiKey)`, `ok：已存 ${name} 的 API key（providers 条目）`));
+  if (json) emitJson({ ok: true, name, scope: target.scope });
+  else console.log(t(`ok: api key stored for ${name} (providers entry apiKey)`, `ok：已存 ${name} 的 API key（providers 条目）`));
   return 0;
 }
 
@@ -384,23 +570,30 @@ const PROVIDER_PROBE_TIMEOUT_MS = 10_000;
  *  （probeProviderModels 单点,daemon model-test 端点同源;内联密钥无回退）；10s 超时（具名
  *  PROVIDER_PROBE_TIMEOUT_MS）。成功两行：ok 行 + 模型数行（OpenAI 兼容 {data:[...]} 计数;
  *  他形态如实报 unknown——2xx 即连通，计数不是连通判据）；失败是结果不是异常——error 行
- *  上屏 + exit 1（CLI 面 CI 可判定）。密钥只进请求头，零回显。
+ *  上屏 + exit 1（CLI 面 CI 可判定）。--json 输出探针结果原样（{ok:false} 诊断失败 exit 0，
+ *  沿 mcp/voice-models JSON 诊断语义）；密钥只进请求头，零回显。
  */
 async function testCmd(args: string[]): Promise<number> {
-  const name = entryArg(args);
-  const target = resolveTarget(args, PROVIDERS_FLAG_KEYS);
-  if (name === undefined || target.bad) {
-    printUsage();
-    return 1;
-  }
-  const entry = listProviders(target.root).providers.find((p) => p.name === name);
+  const p = parseSubArgs(args, BASE_SCHEMA);
+  const json = p.flags.json === true;
+  if (p.bad || p.positional.length !== 1) return usageError(json);
+  const target = resolveProviderTarget(p.flags);
+  if ('error' in target) return emitError(target.code, target.error, json);
+  const name = p.positional[0]!.trim();
+  if (name === '') return usageError(json);
+  const entry = listProviders(target.root).providers.find((pv) => pv.name === name);
   if (entry === undefined) {
+    if (json) return emitError('NOT_FOUND', `provider not found: ${name}`, true);
     console.error(t(`error: provider not found: ${name}`, `error：找不到 provider：${name}`));
     return 1;
   }
   // 连通探测单点 probeProviderModels（config/providers,daemon model-test 端点同源）;手动面
   // 超时 10s（daemon 交互面 6s 各自具名——同实现不同等待语义）
   const r = await probeProviderModels(entry, PROVIDER_PROBE_TIMEOUT_MS);
+  if (json) {
+    emitJson(r);
+    return 0;
+  }
   if (r.error !== undefined) {
     console.error(`error: ${r.error}`);
     return 1;
@@ -418,103 +611,172 @@ async function testCmd(args: string[]): Promise<number> {
   return 0;
 }
 
-/* ---------- model add|remove|move（模型行三操作） ---------- */
+/* ---------- model add|remove|move|test ---------- */
 
-function modelCmd(args: string[]): number {
+/** --params-file 读取解析：路径由 CLI 进程本机解析（spec §2.2）；必须为 JSON 对象（非对象/坏 JSON 就地报错） */
+function loadParamsFile(rawPath: string): { ok: true; params: Record<string, unknown> } | { ok: false; error: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(path.resolve(rawPath), 'utf8'));
+  } catch (e) {
+    return { ok: false, error: `cannot read --params-file: ${rawPath} (${e instanceof Error ? e.message : String(e)})` };
+  }
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: '--params-file must contain a JSON object' };
+  }
+  return { ok: true, params: raw as Record<string, unknown> };
+}
+
+/** 模型名位置参数取值：恰两个位置参数且均非空（provider/model），否则 undefined */
+function modelPositional(positional: string[]): { provider: string; model: string } | undefined {
+  if (positional.length !== 2) return undefined;
+  const provider = positional[0]!.trim();
+  const model = positional[1]!.trim();
+  if (provider === '' || model === '') return undefined;
+  return { provider, model };
+}
+
+function modelAddCmd(args: string[]): number {
+  const p = parseSubArgs(normalizeExplicitBoolFlags(args), MODEL_ADD_SCHEMA);
+  const json = p.flags.json === true;
+  const pos = modelPositional(p.positional);
+  if (p.bad || pos === undefined) return usageError(json);
+  const displayName = typeof p.flags['display-name'] === 'string' ? p.flags['display-name'] : undefined;
+  if (displayName !== undefined && displayName === '') return usageError(json);
+  let contextWindow: number | undefined;
+  if (p.flags['context-window'] !== undefined) {
+    const v = p.flags['context-window'];
+    if (typeof v !== 'string' || v === '' || !/^\d+(\.\d+)?$/.test(v) || !Number.isFinite(Number(v))) return usageError(json);
+    contextWindow = Number(v);
+  }
+  let maxOutputTokens: number | undefined;
+  if (p.flags['max-output-tokens'] !== undefined) {
+    const v = p.flags['max-output-tokens'];
+    if (typeof v !== 'string' || !/^\d+$/.test(v) || Number(v) <= 0) return usageError(json);
+    maxOutputTokens = Number(v);
+  }
+  const reasoningEffort = typeof p.flags['reasoning-effort'] === 'string' ? p.flags['reasoning-effort'] : undefined;
+  if (reasoningEffort !== undefined && reasoningEffort === '') return usageError(json);
+  const tier = typeof p.flags.tier === 'string' ? p.flags.tier : undefined;
+  if (tier !== undefined && tier === '') return usageError(json);
+  const images = explicitBool(p.flags, 'supports-images');
+  const video = explicitBool(p.flags, 'supports-video');
+  if (images === 'conflict' || video === 'conflict') return usageError(json);
+  let params: ProviderModelInput['params'];
+  if (p.flags['params-file'] !== undefined) {
+    const file = p.flags['params-file'];
+    if (typeof file !== 'string' || file === '') return usageError(json);
+    const loaded = loadParamsFile(file);
+    if (!loaded.ok) return emitError('INVALID_ARG', loaded.error, json);
+    params = loaded.params as ProviderModelInput['params'];
+  }
+  const target = resolveProviderTarget(p.flags);
+  if ('error' in target) return emitError(target.code, target.error, json);
+  const entry: ProviderModelInput = {
+    model: pos.model,
+    ...(displayName !== undefined ? { displayName } : {}),
+    ...(contextWindow !== undefined ? { contextWindow } : {}),
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+    ...(images !== undefined ? { supportsImages: images } : {}),
+    ...(video !== undefined ? { supportsVideo: video } : {}),
+    ...(reasoningEffort !== undefined ? { reasoningEffort: reasoningEffort as ProviderModelInput['reasoningEffort'] } : {}),
+    ...(tier !== undefined ? { tier: tier as ProviderModelInput['tier'] } : {}),
+    ...(params !== undefined ? { params } : {}),
+  };
+  const code = runCatalogWrite(() => modelAdd(target.root, target.scope, pos.provider, entry), json);
+  if (code !== 0) return code;
+  if (json) emitJson({ ok: true, provider: pos.provider, model: pos.model, scope: target.scope });
+  else console.log(t(
+    `ok: model ${pos.model} added to ${pos.provider} (${target.scope})`,
+    `ok：已向 ${pos.provider} 追加模型 ${pos.model}（${target.scope}）`,
+  ));
+  return 0;
+}
+
+function modelRemoveCmd(args: string[]): number {
+  const p = parseSubArgs(args, MODEL_REMOVE_SCHEMA);
+  const json = p.flags.json === true;
+  const pos = modelPositional(p.positional);
+  if (p.bad || pos === undefined) return usageError(json);
+  const target = resolveProviderTarget(p.flags);
+  if ('error' in target) return emitError(target.code, target.error, json);
+  const code = runCatalogWrite(() => modelRemove(target.root, target.scope, pos.provider, pos.model), json);
+  if (code !== 0) return code;
+  if (json) emitJson({ ok: true, provider: pos.provider, model: pos.model, scope: target.scope });
+  else console.log(t(
+    `ok: model ${pos.model} removed from ${pos.provider} (${target.scope})`,
+    `ok：已从 ${pos.provider} 摘除模型 ${pos.model}（${target.scope}）`,
+  ));
+  return 0;
+}
+
+function modelMoveCmd(args: string[]): number {
+  const p = parseSubArgs(args, MODEL_MOVE_SCHEMA);
+  const json = p.flags.json === true;
+  const pos = modelPositional(p.positional);
+  const direction = typeof p.flags.direction === 'string' && p.flags.direction !== '' ? p.flags.direction : undefined;
+  if (p.bad || pos === undefined || direction === undefined) return usageError(json);
+  const target = resolveProviderTarget(p.flags);
+  if ('error' in target) return emitError(target.code, target.error, json);
+  const code = runCatalogWrite(() => modelMove(target.root, target.scope, pos.provider, pos.model, direction as 'up' | 'down'), json);
+  if (code !== 0) return code;
+  if (json) emitJson({ ok: true, provider: pos.provider, model: pos.model, scope: target.scope });
+  else console.log(t(
+    `ok: model ${pos.model} moved ${direction} on ${pos.provider} (${target.scope})`,
+    `ok：${pos.provider} 的模型 ${pos.model} 已${direction === 'up' ? '上' : '下'}移（${target.scope}）`,
+  ));
+  return 0;
+}
+
+/** model test：定位源/模型（NOT_FOUND exit 1）→ 共享 testProviderModel → 结果原样输出（{ok:false}
+ *  属诊断结果 exit 0；--json 输出结果对象，人类面 ok 行或 failed 摘要） */
+async function modelTestCmd(args: string[]): Promise<number> {
+  const p = parseSubArgs(args, MODEL_TEST_SCHEMA);
+  const json = p.flags.json === true;
+  const pos = modelPositional(p.positional);
+  if (p.bad || pos === undefined) return usageError(json);
+  const target = resolveProviderTarget(p.flags);
+  if ('error' in target) return emitError(target.code, target.error, json);
+  const entry = listProviders(target.root).providers.find((pv) => pv.name.trim() === pos.provider);
+  if (entry === undefined) return emitError('NOT_FOUND', `provider not found: ${pos.provider}`, json);
+  if (!entry.models.some((m) => m.model === pos.model)) {
+    return emitError('NOT_FOUND', `model not found: ${pos.provider}/${pos.model}`, json);
+  }
+  const result = await testProviderModel({ name: pos.provider, model: pos.model, provider: entry });
+  if (json) {
+    emitJson(result);
+    return 0;
+  }
+  if (result.ok) {
+    console.log(t(`ok: model ${pos.provider}/${pos.model}`, `ok：模型 ${pos.provider}/${pos.model}`));
+    if (result.contextWindow !== undefined) console.log(`contextWindow: ${result.contextWindow}`);
+    console.log(`image: ${result.image}`);
+    return 0;
+  }
+  console.error(`failed: ${result.stage}: ${result.error}${result.status !== undefined ? ` (HTTP ${result.status})` : ''}`);
+  return 0;
+}
+
+async function modelCmd(args: string[]): Promise<number> {
   const op = args[0];
   const rest = args.slice(1);
-  if (op !== 'add' && op !== 'remove' && op !== 'move') {
-    printUsage();
-    return 1;
-  }
-  const positional: string[] = [];
-  let tier: string | undefined;
-  let direction: string | undefined;
-  let bad = false;
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i]!;
-    if (!a.startsWith('--')) {
-      positional.push(a);
-      continue;
-    }
-    const eq = a.indexOf('=');
-    const key = eq === -1 ? a.slice(2) : a.slice(2, eq);
-    const inlineVal = eq === -1 ? undefined : a.slice(eq + 1);
-    const take = (): string | undefined => {
-      if (inlineVal !== undefined) return inlineVal;
-      const v = rest[++i];
-      return v !== undefined && !v.startsWith('--') ? v : undefined;
-    };
-    switch (key) {
-      case 'tier': {
-        // 仅 model add 有 tier 位；枚举校验归 catalog 写面（assertTier，isolation/executor 透传同款）
-        if (op !== 'add') { bad = true; break; }
-        const v = take();
-        if (v === undefined || v === '') bad = true;
-        else tier = v;
-        break;
-      }
-      case 'direction': {
-        // 仅 model move 有 direction 位（相邻调序 up|down，枚举校验归 catalog 写面）
-        if (op !== 'move') { bad = true; break; }
-        const v = take();
-        if (v === undefined || v === '') bad = true;
-        else direction = v;
-        break;
-      }
-      case 'scope':
-      case 'root':
-        // 公共 target 旗标跳过（两形态；两 token 形态吞值，值合法性归 resolveTarget）
-        if (inlineVal === undefined) i++;
-        break;
-      case 'json':
-        if (inlineVal !== undefined) bad = true;
-        break;
-      default:
-        bad = true; // 词汇表外旗标
-    }
-  }
-  // 位置参数恰两个（<provider> <model>）；move 另需 --direction
-  if (bad || positional.length !== 2 || (op === 'move' && direction === undefined)) {
-    printUsage();
-    return 1;
-  }
-  const target = resolveTarget(rest, PROVIDERS_FLAG_KEYS);
-  if (target.bad) {
-    printUsage();
-    return 1;
-  }
-  const provider = positional[0]!;
-  const model = positional[1]!;
-  let code: number;
-  if (op === 'add') {
-    const entry: ProviderModelInput = { model, ...(tier !== undefined ? { tier: tier as ProviderModelInput['tier'] } : {}) };
-    code = runCatalogWrite(() => modelAdd(target.root, target.scope, provider, entry));
-  } else if (op === 'remove') {
-    code = runCatalogWrite(() => modelRemove(target.root, target.scope, provider, model));
-  } else {
-    code = runCatalogWrite(() => modelMove(target.root, target.scope, provider, model, direction as 'up' | 'down'));
-  }
-  if (code !== 0) return code;
-  const okLine = op === 'add'
-    ? t(`ok: model ${model} added to ${provider} (${target.scope})`, `ok：已向 ${provider} 追加模型 ${model}（${target.scope}）`)
-    : op === 'remove'
-      ? t(`ok: model ${model} removed from ${provider} (${target.scope})`, `ok：已从 ${provider} 摘除模型 ${model}（${target.scope}）`)
-      : t(`ok: model ${model} moved ${direction} on ${provider} (${target.scope})`, `ok：${provider} 的模型 ${model} 已${direction === 'up' ? '上' : '下'}移（${target.scope}）`);
-  console.log(okLine);
-  return 0;
+  if (op === 'add') return modelAddCmd(rest);
+  if (op === 'remove') return modelRemoveCmd(rest);
+  if (op === 'move') return modelMoveCmd(rest);
+  if (op === 'test') return modelTestCmd(rest);
+  return usageError(args.includes('--json'));
 }
 
 /** 命令入口：providers 子命令族；返回 exit code（0 成功 / 1 用法错或写失败），调用方落 process.exitCode */
 export async function runProviders(args: string[]): Promise<number> {
   const sub = args[0];
-  if (sub === 'list') return listCmd(args.slice(1));
-  if (sub === 'add') return addCmd(args.slice(1));
-  if (sub === 'set') return setCmd(args.slice(1));
-  if (sub === 'remove') return removeCmd(args.slice(1));
-  if (sub === 'key') return keyCmd(args.slice(1));
-  if (sub === 'test') return testCmd(args.slice(1));
-  if (sub === 'model') return modelCmd(args.slice(1));
-  printUsage();
-  return 1;
+  const rest = args.slice(1);
+  if (sub === 'list') return listCmd(rest);
+  if (sub === 'add') return writeCmd(rest, 'add');
+  if (sub === 'set') return writeCmd(rest, 'set');
+  if (sub === 'remove') return removeCmd(rest);
+  if (sub === 'key') return keyCmd(rest);
+  if (sub === 'test') return testCmd(rest);
+  if (sub === 'model') return modelCmd(rest);
+  return usageError(args.includes('--json'));
 }
