@@ -4,6 +4,7 @@ import { isWithin } from '../paths';
 import { userConfigDir } from './env';
 
 const SPEC_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.json$/;
+export const SPEC_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function specDir(): string { return path.join(userConfigDir(), 'tmp'); }
 export function specFileNameOk(name: string): boolean { return SPEC_NAME_RE.test(name); }
@@ -29,4 +30,44 @@ export function resolveSpecFile(raw: string): { ok: true; file: string } | { ok:
 }
 export function consumeSpecFile(file: string): void {
   try { fs.unlinkSync(file); } catch { /* best effort */ }
+}
+
+/** 递归删除单条目：符号链接只删链接本身（unlink），绝不跟入目标目录；子项失败忽略、父目录清理继续 */
+function removeEntryNoFollow(full: string): boolean {
+  const st = fs.lstatSync(full);
+  if (!st.isDirectory() || st.isSymbolicLink()) {
+    fs.unlinkSync(full);
+    return true;
+  }
+  for (const name of fs.readdirSync(full)) {
+    try { removeEntryNoFollow(path.join(full, name)); } catch { /* ignore per-child failures */ }
+  }
+  fs.rmdirSync(full);
+  return true;
+}
+
+/** specDir 残留清理（spec §2.2）：删除直接子项中 mtime 超过 maxAgeMs 的文件/插件草稿目录（递归）；
+ *  尽力非致命（读不到目录/单项失败一律忽略），符号链接仅删链接不跟入；只作用于 specDir 直接子项。 */
+export function sweepSpecDir(maxAgeMs: number = SPEC_MAX_AGE_MS): number {
+  const dir = specDir();
+  let entries: fs.Dirent[];
+  try {
+    if (fs.lstatSync(dir).isSymbolicLink()) return 0;
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  const cutoff = Date.now() - maxAgeMs;
+  let removed = 0;
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    try {
+      const st = fs.lstatSync(full);
+      if (st.mtimeMs >= cutoff) continue;
+      if (removeEntryNoFollow(full)) removed++;
+    } catch {
+      /* best effort: 单项失败不阻断其余清理 */
+    }
+  }
+  return removed;
 }

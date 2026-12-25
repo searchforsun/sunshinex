@@ -24,7 +24,7 @@ import { agentsDir, listAgents, removeAgent, setAgentEnabled, upsertAgent } from
 import type { AgentUpsertSpec } from '../../catalog/agents';
 import type { Scope } from '../../catalog/types';
 import { t } from '../../i18n';
-import { runCatalogWrite } from './catalog-common';
+import { rejectRemoteRoot, runCatalogWrite } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -67,7 +67,7 @@ interface Target {
 function resolveAgentTarget(
   flags: ParsedSubArgs['flags'],
   spec?: Record<string, unknown>,
-): Target | { code: 'INVALID_ARG' | 'SPEC_INVALID'; error: string } {
+): Target | { code: 'INVALID_ARG' | 'SPEC_INVALID' | 'UNSUPPORTED_REMOTE_ROOT'; error: string } {
   const rawScope = flags.scope;
   if (typeof rawScope === 'string' && rawScope !== 'global' && rawScope !== 'project') {
     return { code: 'INVALID_ARG', error: '--scope must be global|project' };
@@ -89,6 +89,8 @@ function resolveAgentTarget(
   }
   const scope: Scope = typeof rawScope === 'string' ? rawScope : specScope ?? 'project';
   const rawRoot = typeof flags.root === 'string' ? flags.root : specRoot;
+  const remote = rejectRemoteRoot(rawRoot);
+  if (remote !== undefined) return remote;
   const root = scope === 'project' ? path.resolve(rawRoot ?? process.cwd()) : null;
   return { scope, root };
 }

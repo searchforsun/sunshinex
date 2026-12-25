@@ -23,7 +23,7 @@ import {
 import { effectiveKeyRow, fileSlots } from '../../serve/config-helpers';
 import { notifyCatalogWrite, settingsPathOf, writeJsonAtomic } from '../../catalog/io';
 import { t } from '../../i18n';
-import { resolveTarget } from './catalog-common';
+import { emitRemoteRootError, resolveTarget } from './catalog-common';
 
 function printUsage(): void {
   console.error(t(
@@ -39,6 +39,7 @@ function getCmd(args: string[]): number {
     return 1;
   }
   const target = resolveTarget(args.slice(1));
+  if (target.remoteRoot) return emitRemoteRootError(target.json);
   if (target.bad) {
     printUsage();
     return 1;
@@ -68,6 +69,7 @@ function setCmd(args: string[]): number {
     return 1;
   }
   const target = resolveTarget(args.slice(2));
+  if (target.remoteRoot) return emitRemoteRootError(target.json);
   if (target.bad) {
     printUsage();
     return 1;

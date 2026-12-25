@@ -5,6 +5,7 @@ import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawn } from 'node:child_process';
+import { EXPOSE_ENABLE_TIMEOUT_MS } from './expose';
 
 const CLI = path.resolve(__dirname, '..', '..', 'cli', 'headless.js');
 
@@ -283,4 +284,8 @@ test('expose config --clear：POST {host:""}；缺 --token → INVALID_ARG exit 
       assert.equal(requests.length, countBefore);
     });
   });
+});
+
+test('expose /expose/enable 请求超时 ≥120s（不早于 daemon 90s+ 隧道启动/切换耗时）', () => {
+  assert.ok(EXPOSE_ENABLE_TIMEOUT_MS >= 120_000, `timeout=${EXPOSE_ENABLE_TIMEOUT_MS}`);
 });

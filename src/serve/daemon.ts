@@ -45,6 +45,7 @@ import { ConfigWatcher } from '../catalog/watch';
 import { setOnCatalogWrite } from '../catalog/io';
 import { userConfigDir } from '../config/env';
 import { clearDaemonDiscovery, writeDaemonDiscovery } from '../config/daemon-discovery';
+import { sweepSpecDir } from '../config/spec-dir';
 import * as configHandlers from './config-handlers';
 import * as skillsHandlers from './config-handlers.skills';
 import * as providersHandlers from './config-handlers.providers';
@@ -995,6 +996,12 @@ export class GuiDaemon {
       sweepOrphanBrowserState(); // 删档后的浏览器状态/输出/侧栏分区随之清扫(此刻尚无 webview 占用分区)
     } catch {
       /* 清扫失败不阻塞启动(下次 boot 再扫) */
+    }
+    // specDir 24h 残留清理（spec §2.2）：daemon 启动尽力清一次，失败忽略不阻塞
+    try {
+      sweepSpecDir();
+    } catch {
+      /* best effort */
     }
 /** keep-alive 加长窗（「置顶 Failed to fetch/卡」根修）：Node 缺省 5s 关空闲连接，
  *  浏览器连接池旧 socket 上 PUT 不重试直接炸（GET 会自动重试故鲜感）；65s>浏览器池复用窗 */

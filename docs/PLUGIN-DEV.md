@@ -51,19 +51,20 @@ hello-mcp/
 | 内置（随包分发） | `<仓库>/plugins/<id>/` | `builtin` |
 | 用户级 | `~/.sunshinex/plugins/<id>/` | `user` |
 
-安装 = 把目录放进根；卸载 = 删除目录。同 id 用户级整体遮蔽内置级（告警点名）。
+安装 = 把目录放进根；卸载 = 删除目录。同 id 用户级整体遮蔽内置级（告警点名）。本地插件目录推荐经 `sunshinex plugins install <dir> [--as <id>] [--force] [--json]` 安装：校验目录 `plugin.json`（manifest 合法、`id` 与 `--as`/目录一致、非内置保留 id）后整包复制到 `~/.sunshinex/plugins/<id>/`（在座缺省拒装，`--force` 才覆盖）。
 
 **验证三步**
 
 ```bash
-sunshinex plugins validate ~/.sunshinex/plugins/hello-mcp   # error:/warn: 逐行；exit 0/1（可进 CI）
-sunshinex plugins list                                       # id/version/来源/启用/平台/server/告警 表格
+sunshinex plugins validate <dir>                           # error:/warn: 逐行；exit 0/1（可进 CI）
+sunshinex plugins install <dir> [--as <id>] [--force]      # 本地目录整包安装到 ~/.sunshinex/plugins/<id>/
+sunshinex plugins list                                     # id/version/来源/启用/平台/server/告警 表格
 # 第三步：开启——`sunshinex plugins enable <id>`（缺省项目作用域，--scope=global 切全局）、GUI 设置页「插件」开关，或手编 settings.json（MANUAL §6.4）
 ```
 
 生效时机 = **下次会话装配**（运行中会话不热插拔，见 §6）。
 
-**发布约定**：`version` 走 semver 口径（展示与排序用，运行时不做严格 semver 校验）；目录内建议附 `README.md`（设置页详情入口、safety 声明理由）；分发可经 `sunshinex skills install <来源> [--as <插件id>]` 把插件落 `~/.sunshinex/plugins/<插件id>/`（§4.2），或直接放入用户级根。
+**发布约定**：`version` 走 semver 口径（展示与排序用，运行时不做严格 semver 校验）；目录内建议附 `README.md`（设置页详情入口、safety 声明理由）；分发可经 `sunshinex plugins install <dir> [--as <插件id>] [--force]`（本地目录整包安装，manifest 校验 + 保留 id 拒绝）或 `sunshinex skills install <来源> [--as <插件id>]`（git/本地来源）把插件落 `~/.sunshinex/plugins/<插件id>/`（§4.2），或直接放入用户级根。
 
 ## 3. manifest 规范全表（manifestVersion 1）
 
@@ -184,7 +185,7 @@ discovered   两级根扫描发现，manifest 合法入表（非法整插件跳�
 
 | 出口 | 用法 |
 | --- | --- |
-| plugins CLI | `sunshinex plugins validate <dir>`（单目录校验，`error:` / `warn:` 逐行，exit 0/1 可进 CI）；`sunshinex plugins list [--root <abs>]`（两级装载表格：id/version/来源/启用/平台/server/告警数 + `[warn]` 聚合告警行；`--root` = 项目 settings 锚，缺省 cwd）；`sunshinex plugins enable\|disable <id> [--scope=global\|project]`（启停写 settings `plugins` 键） |
+| plugins CLI | `sunshinex plugins validate <dir>`（单目录校验，`error:` / `warn:` 逐行，exit 0/1 可进 CI）；`sunshinex plugins install <dir> [--as <id>] [--force] [--json]`（本地目录整包安装到 `~/.sunshinex/plugins/<id>/`，manifest 校验 + 保留 id 拒绝）；`sunshinex plugins list [--root <abs>]`（两级装载表格：id/version/来源/启用/平台/server/告警数 + `[warn]` 聚合告警行；`--root` = 项目 settings 锚，缺省 cwd）；`sunshinex plugins enable\|disable <id> [--scope=global\|project]`（启停写 settings `plugins` 键） |
 | 设置页 / 端点 | `GET /settings/plugins?root=`：逐插件 id/来源/启用/平台/server/技能数/configSchema/config/warnings + 顶层 warnings；manifest 非法被跳过的插件以告警徽标列于 pane 尾 |
 | 会话 / daemon 面 | 装配告警（遮蔽/撞名/坏记录/manifest 告警）并入 harness 警告单——会话面以警示行透出，`selfcheck` 同屏 |
 

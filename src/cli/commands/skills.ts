@@ -14,13 +14,15 @@ import CliTable3 from 'cli-table3';
 import * as path from 'node:path';
 import { userConfigDir } from '../../config/env';
 import { listSkills } from '../../catalog/skills';
-import { removePlugin } from './skills-install';
+import { rejectRemoteRoot } from './catalog-common';
+import { emitError, emitJson } from './json-out';
+import { PluginOperationError, removePlugin } from './skills-install';
 import { t } from '../../i18n';
 
 function printUsage(): void {
   console.error(t(
-    'Usage: sunshinex skills list [--scope=all|project|global] [--root <dir>] [--json] | sunshinex skills remove <plugin-id>',
-    '用法：sunshinex skills list [--scope=all|project|global] [--root <目录>] [--json] | sunshinex skills remove <插件 id>',
+    'Usage: sunshinex skills list [--scope=all|project|global] [--root <dir>] [--json] | sunshinex skills remove <plugin-id> [--json]',
+    '用法：sunshinex skills list [--scope=all|project|global] [--root <目录>] [--json] | sunshinex skills remove <插件 id> [--json]',
   ));
 }
 
@@ -59,6 +61,8 @@ function listCmd(args: string[]): number {
     printUsage(); // list 无位置参数，未知 token 一律 usage
     return 1;
   }
+  const remote = rejectRemoteRoot(rootArg);
+  if (remote !== undefined) return emitError(remote.code, remote.error, json);
   const root = path.resolve(rootArg ?? process.cwd());
   const listing = listSkills(root);
   // 段过滤：project = 项目五根段；global = 非项目段（user/learned/plugin）；all = 全链不筛
@@ -85,19 +89,39 @@ function listCmd(args: string[]): number {
   return 0;
 }
 
-/** skills remove <插件 id>（B-P2,spec §9.3）：删 ~/.sunshinex/plugins/<名>——readback 确认归属
+/** skills remove <插件 id> [--json]（B-P2,spec §9.3）：删 ~/.sunshinex/plugins/<名>——readback 确认归属
  *  （plugin.json manifest.id 须与请求名一致）防误删；内置 `sunshinex` 拒删；返回 exit code */
 function removeCmd(args: string[]): number {
-  const name = args.find((a) => !a.startsWith('--'));
-  if (name === undefined || args.some((a) => a.startsWith('--'))) {
+  const json = args.includes('--json');
+  const positional: string[] = [];
+  for (const a of args) {
+    if (a === '--json') continue;
+    if (a.startsWith('--')) {
+      if (json) return emitError('INVALID_ARG', 'usage: sunshinex skills remove <plugin-id> [--json]', true);
+      printUsage();
+      return 1;
+    }
+    positional.push(a);
+  }
+  if (positional.length !== 1) {
+    if (json) return emitError('INVALID_ARG', 'usage: sunshinex skills remove <plugin-id> [--json]', true);
     printUsage();
     return 1;
   }
+  const name = positional[0]!;
   try {
     removePlugin(path.join(userConfigDir(), 'plugins'), name);
   } catch (e) {
+    if (json) {
+      if (e instanceof PluginOperationError) return emitError(e.code, e.messageEn, true);
+      return emitError('INVALID', e instanceof Error ? e.message : String(e), true);
+    }
     console.error(e instanceof Error ? e.message : String(e));
     return 1;
+  }
+  if (json) {
+    emitJson({ ok: true, id: name });
+    return 0;
   }
   console.log(t(`[skills] plugin removed: ${name}`, `[skills] 插件已删除：${name}`));
   return 0;

@@ -11,7 +11,11 @@ export function ensureCliShim(opts: { execPath: string; cliScript: string; elect
   const shFile = path.join(dir, 'sunshinex');
   if (!fs.existsSync(shFile) || fs.readFileSync(shFile, 'utf8') !== shContent) fs.writeFileSync(shFile, shContent, 'utf8');
   if (process.platform !== 'win32') { try { fs.chmodSync(shFile, 0o755); } catch { /* ignore */ } }
-  const cmdContent = `@echo off\r\n${opts.electron ? 'set ELECTRON_RUN_AS_NODE=1\r\n' : ''}"${opts.execPath}" "${opts.cliScript}" %*\r\n`;
+  // Windows cmd：electron 模式用 setlocal/endlocal 隔离环境变量（不泄漏 ELECTRON_RUN_AS_NODE 给调用方），
+  // 并用 SX_EXIT 显式透传子进程退出码（endlocal 前取值，endlocal & exit /b 同行展开保码）
+  const cmdContent = opts.electron
+    ? `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE=1"\r\n"${opts.execPath}" "${opts.cliScript}" %*\r\nset "SX_EXIT=%ERRORLEVEL%"\r\nendlocal & exit /b %SX_EXIT%\r\n`
+    : `@echo off\r\n"${opts.execPath}" "${opts.cliScript}" %*\r\n`;
   const cmdFile = path.join(dir, 'sunshinex.cmd');
   if (!fs.existsSync(cmdFile) || fs.readFileSync(cmdFile, 'utf8') !== cmdContent) fs.writeFileSync(cmdFile, cmdContent, 'utf8');
 }

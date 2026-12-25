@@ -25,7 +25,7 @@ import { loadEffectivePlugins, parsePluginManifest } from '../../config/plugins'
 import { CatalogWriteError } from '../../catalog/io';
 import { installPluginFromDir, setPluginEnabled } from '../../catalog/plugins';
 import { t } from '../../i18n';
-import { resolveTarget, runCatalogWrite } from './catalog-common';
+import { emitRemoteRootError, rejectRemoteRoot, resolveTarget, runCatalogWrite } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 
@@ -57,6 +57,8 @@ function listCmd(args: string[], opts: LoadOpts): number {
   if (p.bad || p.positional.length > 0) return usageError(json);
   const rootRaw = typeof p.flags.root === 'string' ? p.flags.root : undefined;
   if (rootRaw === '') return usageError(json);
+  const remote = rejectRemoteRoot(rootRaw);
+  if (remote !== undefined) return emitError(remote.code, remote.error, json);
   const { plugins, warnings } = loadEffectivePlugins(rootRaw !== undefined ? path.resolve(rootRaw) : process.cwd(), opts);
   if (json) {
     emitJson({ ok: true, plugins, warnings });
@@ -135,6 +137,7 @@ function toggleCmd(args: string[], enabled: boolean): number {
   const id = args[1];
   if (id === undefined || id.startsWith('--')) return usageError(jsonHint);
   const target = resolveTarget(args.slice(2));
+  if (target.remoteRoot) return emitRemoteRootError(target.json);
   if (target.bad) return usageError(target.json);
   const code = runCatalogWrite(() => setPluginEnabled(target.root, target.scope, id, enabled), target.json);
   if (code !== 0) return code;

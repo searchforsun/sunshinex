@@ -26,7 +26,7 @@ import { approveMcpServer, denyMcpServer } from '../../catalog/approvals';
 import type { Scope } from '../../catalog/types';
 import { probeMcpServer } from '../../serve/config-helpers';
 import { t } from '../../i18n';
-import { runCatalogWrite } from './catalog-common';
+import { rejectRemoteRoot, runCatalogWrite } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -71,7 +71,7 @@ interface Target {
 function resolveMcpTarget(
   flags: ParsedSubArgs['flags'],
   spec?: Record<string, unknown>,
-): Target | { code: 'INVALID_ARG' | 'SPEC_INVALID'; error: string } {
+): Target | { code: 'INVALID_ARG' | 'SPEC_INVALID' | 'UNSUPPORTED_REMOTE_ROOT'; error: string } {
   const rawScope = flags.scope;
   if (typeof rawScope === 'string' && rawScope !== 'global' && rawScope !== 'project') {
     return { code: 'INVALID_ARG', error: '--scope must be global|project' };
@@ -93,6 +93,8 @@ function resolveMcpTarget(
   }
   const scope: Scope = typeof rawScope === 'string' ? rawScope : specScope ?? 'project';
   const rawRoot = typeof flags.root === 'string' ? flags.root : specRoot;
+  const remote = rejectRemoteRoot(rawRoot);
+  if (remote !== undefined) return remote;
   const root = scope === 'project' ? path.resolve(rawRoot ?? process.cwd()) : null;
   return { scope, root };
 }

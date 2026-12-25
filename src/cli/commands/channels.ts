@@ -12,7 +12,8 @@
  * 飞书快捷创建两段式（协议见 serve/channels/quickcreate.ts）：begin 仅校验 spec 并中继取码
  * （不消费 spec、不落表）；finish 先做无凭证占位校验与 id 查重，再按 interval 轮询直到终态，
  * success 后以 appId/appSecret 作为 feishu 凭证读-改-写整表落盘，best-effort 试连并在 name
- * 留空时用 botId 静默回填（与 GUI 同款）；返回体与任何输出通道均不含 appSecret。
+ * 留空时用 botId 静默回填（与 GUI 同款）；返回体与任何输出通道均不含 appSecret。`list --json` 同样
+ * 脱敏：省略存量 `secret`，仅给出 `hasSecret` 布尔。
  */
 import * as fs from 'node:fs';
 import CliTable3 from 'cli-table3';
@@ -411,11 +412,17 @@ async function testChannel(id: string): Promise<Record<string, unknown>> {
 
 /* ---------- 子命令 ---------- */
 
+/** 列表输出脱敏单点：secret 永不出网/入模型上下文，仅以 hasSecret 布尔标注凭据在场（其余字段原样保留） */
+function sanitizeChannel(c: ChannelConfig): Omit<ChannelConfig, 'secret'> & { hasSecret: boolean } {
+  const { secret, ...rest } = c;
+  return { ...rest, hasSecret: typeof secret === 'string' && secret.trim() !== '' };
+}
+
 async function listCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (p.positional.length !== 1) return usageError(json);
   const channels = await readChannels();
   if (json) {
-    emitJson({ ok: true, entries: channels });
+    emitJson({ ok: true, entries: channels.map(sanitizeChannel) });
     return 0;
   }
   const table = new CliTable3({

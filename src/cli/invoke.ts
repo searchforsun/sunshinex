@@ -71,9 +71,9 @@ export function usageText(): string {
                                           GUI daemon (HTTP control + WS events)
   sunshinex skills list [--scope=all|project|global] [--json]
                                           list skills along the source chain (project/user/learned/plugin, shadow marks)
-  sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force]
+  sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force] [--json]
                                           install skills into the global skills root (~/.sunshinex/skills); --as <plugin-id> installs the whole directory as a plugin
-  sunshinex skills remove <plugin-id>
+  sunshinex skills remove <plugin-id> [--json]
                                           remove an installed skill plugin (readback-guarded)
   sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)
   sunshinex plugins list [--root <abs>] [--json] | validate <dir> [--json] | install <dir> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]
@@ -138,9 +138,9 @@ export function usageText(): string {
                                           GUI daemon（HTTP 控制面 + WS 事件流）
   sunshinex skills list [--scope=all|project|global] [--json]
                                           沿来源链列出技能（project/user/learned/plugin 分组，含遮蔽标注）
-  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force]
+  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force] [--json]
                                           把技能安装到全局技能根（~/.sunshinex/skills）；--as 整目录作为插件安装（落 ~/.sunshinex/plugins/<插件 id>/）
-  sunshinex skills remove <插件 id>
+  sunshinex skills remove <插件 id> [--json]
                                           卸载已安装的技能插件
   sunshinex kb-index [目录]               构建知识库索引（对目录内 md/txt 走计费 embedding；kb_search 检索源）
   sunshinex plugins list [--root <绝对路径>] [--json] | validate <目录> [--json] | install <目录> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]

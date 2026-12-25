@@ -23,7 +23,10 @@ test('ensureCliShim 生成 sh 与 cmd 启动器（electron 模式带 ELECTRON_RU
     assert.ok(sh.includes('ELECTRON_RUN_AS_NODE=1'));
     assert.ok(sh.includes('/res/app-dist/cli.cjs'));
     const cmd = fs.readFileSync(path.join(shimDir(), 'sunshinex.cmd'), 'utf8');
-    assert.ok(cmd.includes('set ELECTRON_RUN_AS_NODE=1'));
+    assert.ok(cmd.includes('setlocal'));
+    assert.ok(cmd.includes('set "ELECTRON_RUN_AS_NODE=1"'));
+    assert.ok(cmd.includes('endlocal & exit /b %SX_EXIT%'));
+    assert.equal(/\r\nset ELECTRON_RUN_AS_NODE=1\r\n/.test(cmd), false, 'set 不得脱离 setlocal 作用域泄漏给调用方');
     assert.ok(cmd.includes('cli.cjs'));
     const env: NodeJS.ProcessEnv = { PATH: '/usr/bin' };
     prependShimPath(env);
@@ -44,6 +47,8 @@ test('ensureCliShim 非 electron 模式直起 node；sh 单引号转义；内容
     ensureCliShim({ execPath: exe, cliScript: '/home/u/app/dist/cli/index.js', electron: true });
     const sh2 = fs.readFileSync(path.join(shimDir(), 'sunshinex'), 'utf8');
     assert.ok(sh2.startsWith('#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec '));
+    const cmd2 = fs.readFileSync(path.join(shimDir(), 'sunshinex.cmd'), 'utf8');
+    assert.equal(cmd2, `@echo off\r\nsetlocal\r\nset "ELECTRON_RUN_AS_NODE=1"\r\n"${exe}" "/home/u/app/dist/cli/index.js" %*\r\nset "SX_EXIT=%ERRORLEVEL%"\r\nendlocal & exit /b %SX_EXIT%\r\n`);
   });
 });
 

@@ -17,6 +17,7 @@ import { parseFrontmatterKV } from '../../frontmatter';
 import { PROMPT_SLOTS, promptOverridePath } from '../../harness/prompts/registry';
 import type { PromptSlotId, PromptSlotMode } from '../../harness/prompts/registry';
 import { t } from '../../i18n';
+import { rejectRemoteRoot } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 import { loadSpecFile } from './spec-file';
@@ -36,18 +37,21 @@ function usage(): string {
   );
 }
 
-type ItemTarget = { scope: Scope; root: string | null } | { error: string };
+type ItemTarget = { scope: Scope; root: string | null } | { code: 'INVALID_ARG' | 'UNSUPPORTED_REMOTE_ROOT'; error: string };
 
 /** get/set/delete 目标解析：--scope 缺省 global（creator 默认）；project 的 root 缺省 cwd 绝对路径 */
 function itemTarget(flags: Record<string, string | boolean | string[]>): ItemTarget {
   const rawScope = flags['scope'];
   if (rawScope !== undefined && rawScope !== 'global' && rawScope !== 'project') {
-    return { error: '--scope must be global|project' };
+    return { code: 'INVALID_ARG', error: '--scope must be global|project' };
   }
   const scope: Scope = rawScope === 'project' ? 'project' : 'global';
   const rawRoot = flags['root'];
-  if (rawRoot === '') return { error: '--root must be non-empty' };
-  const root = scope === 'project' ? path.resolve(typeof rawRoot === 'string' ? rawRoot : process.cwd()) : null;
+  if (rawRoot === '') return { code: 'INVALID_ARG', error: '--root must be non-empty' };
+  const rawRootStr = typeof rawRoot === 'string' ? rawRoot : undefined;
+  const remote = rejectRemoteRoot(rawRootStr);
+  if (remote !== undefined) return remote;
+  const root = scope === 'project' ? path.resolve(rawRootStr ?? process.cwd()) : null;
   return { scope, root };
 }
 
@@ -69,7 +73,10 @@ function listCmd(args: string[]): number {
   const scope = rawScope === undefined ? 'all' : rawScope === 'all' || rawScope === 'global' || rawScope === 'project' ? rawScope : null;
   if (scope === null) return emitError('INVALID_ARG', '--scope must be all|global|project', json);
   if (p.flags.root === '') return emitError('INVALID_ARG', '--root must be non-empty', json);
-  const root = scope === 'global' ? null : path.resolve(typeof p.flags.root === 'string' ? p.flags.root : process.cwd());
+  const rawRoot = typeof p.flags.root === 'string' ? p.flags.root : undefined;
+  const remote = rejectRemoteRoot(rawRoot);
+  if (remote !== undefined) return emitError(remote.code, remote.error, json);
+  const root = scope === 'global' ? null : path.resolve(rawRoot ?? process.cwd());
   const listing = listPromptSlots(root);
   const entries =
     scope === 'all'
@@ -101,7 +108,7 @@ function getCmd(args: string[]): number {
   const def = slotDef(slot);
   if (def === undefined) return emitError('NOT_FOUND', `unknown prompt slot: ${slot}`, json);
   const target = itemTarget(p.flags);
-  if ('error' in target) return emitError('INVALID_ARG', target.error, json);
+  if ('error' in target) return emitError(target.code, target.error, json);
   const file = overrideFileOf(slot as PromptSlotId, target.scope, target.root);
   const exists = fs.existsSync(file);
   const content = exists ? fs.readFileSync(file, 'utf8') : def.defaultBody;
@@ -126,7 +133,7 @@ function setCmd(args: string[]): number {
   if (p.bad || p.positional.length !== 1) return emitError('INVALID_ARG', usage(), json);
   const slot = p.positional[0]!;
   const target = itemTarget(p.flags);
-  if ('error' in target) return emitError('INVALID_ARG', target.error, json);
+  if ('error' in target) return emitError(target.code, target.error, json);
   const specPath = typeof p.flags['spec-file'] === 'string' ? p.flags['spec-file'] : undefined;
   const contentFile = typeof p.flags['content-file'] === 'string' ? p.flags['content-file'] : undefined;
   const modeFlag = typeof p.flags.mode === 'string' ? p.flags.mode : undefined;
@@ -182,7 +189,7 @@ function deleteCmd(args: string[]): number {
   const slot = p.positional[0]!;
   if (slotDef(slot) === undefined) return emitError('NOT_FOUND', `unknown prompt slot: ${slot}`, json);
   const target = itemTarget(p.flags);
-  if ('error' in target) return emitError('INVALID_ARG', target.error, json);
+  if ('error' in target) return emitError(target.code, target.error, json);
   try {
     const removed = deletePromptOverrideLocal(slot as PromptSlotId, target.scope, target.root);
     if (!removed) {

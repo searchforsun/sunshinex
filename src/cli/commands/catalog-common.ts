@@ -19,7 +19,23 @@
 import * as path from 'node:path';
 import type { Scope } from '../../catalog/types';
 import { CatalogWriteError } from '../../catalog/io';
+import { isRemoteRoot } from '../../config/root-scheme';
 import { emitError } from './json-out';
+
+/** 远程 root 拒绝文案单点（spec §2.6.3：配置类命令不接受 ssh:// 项目根；引导全局或本机项目作用域） */
+export const UNSUPPORTED_REMOTE_ROOT_ERROR = 'remote roots (ssh://) are not supported for configuration commands; use --scope=global or a local project root';
+
+/** 远程 root 早期拒绝单点：在 path.resolve/任何文件读写前拦截原始 --root / spec root（ssh:// 不静默本地化） */
+export function rejectRemoteRoot(rawRoot: string | undefined): { code: 'UNSUPPORTED_REMOTE_ROOT'; error: string } | undefined {
+  if (rawRoot === undefined) return undefined;
+  if (!isRemoteRoot(rawRoot.trim())) return undefined;
+  return { code: 'UNSUPPORTED_REMOTE_ROOT', error: UNSUPPORTED_REMOTE_ROOT_ERROR };
+}
+
+/** 远程 root 错误出口单点：--json 输信封、人类模式 stderr 错误行（exit 1） */
+export function emitRemoteRootError(json: boolean): number {
+  return emitError('UNSUPPORTED_REMOTE_ROOT', UNSUPPORTED_REMOTE_ROOT_ERROR, json);
+}
 
 /** mcp 族旗标词汇表单点：前三为公共 target 旗标（本面消费），其余子命令自有（跳过）；
  *  cli/index dispatch 按此表回填 parseArgs 拆装结果（词汇表外旗标静默丢弃——plugins case 同款宽松口径，
@@ -55,11 +71,13 @@ export const PROVIDERS_FLAG_KEYS: readonly string[] = [
 /** 解析产物：scope+root 定位 catalog 读写目标面，json 是 list 输出形态旗，bad 走调用方 usage */
 interface ResolvedTarget {
   scope: Scope;
-  /** 项目锚绝对路径（project 作用域定位/写面锚）；global 作用域恒 null */
+  /** 项目锚绝对路径（project 作用域定位/写面锚）；global 作用域/远程 root 恒 null */
   root: string | null;
   json: boolean;
   /** 非法参数（--scope 值越界 / --root 缺值 / 词汇表外旗标）→ 调用方 usage 行 + exit 1 */
   bad: boolean;
+  /** --root 为 ssh:// 远程 root（spec §2.6.3 拒绝；调用方走 UNSUPPORTED_REMOTE_ROOT 错误信封） */
+  remoteRoot: boolean;
 }
 
 /**
@@ -70,7 +88,7 @@ interface ResolvedTarget {
  * --root 只对 project 作用域有意义（global 恒 null——全局面无项目锚，显式传 --root 亦不落 target）。
  */
 export function resolveTarget(args: string[], ownFlags: readonly string[] = MCP_FLAG_KEYS): ResolvedTarget {
-  const target: ResolvedTarget = { scope: 'project', root: null, json: false, bad: false };
+  const target: ResolvedTarget = { scope: 'project', root: null, json: false, bad: false, remoteRoot: false };
   let rootArg: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
@@ -91,8 +109,9 @@ export function resolveTarget(args: string[], ownFlags: readonly string[] = MCP_
     }
     if (a === '--root' || a.startsWith('--root=')) {
       const v = a === '--root' ? args[++i] : a.slice('--root='.length);
-      // 值缺失/形如旗标/空串 → bad（parseRootFlag 同款守卫）
+      // 值缺失/形如旗标/空串 → bad（parseRootFlag 同款守卫）；ssh:// 远程 root 早期标记拒绝
       if (v === undefined || v === '' || v.startsWith('--')) target.bad = true;
+      else if (rejectRemoteRoot(v) !== undefined) target.remoteRoot = true;
       else rootArg = v;
       continue;
     }
@@ -113,7 +132,7 @@ export function resolveTarget(args: string[], ownFlags: readonly string[] = MCP_
     }
     // 位置参数（子命令名/条目名）跳过
   }
-  target.root = target.scope === 'global' ? null : path.resolve(rootArg ?? process.cwd());
+  target.root = target.scope === 'global' || target.remoteRoot ? null : path.resolve(rootArg ?? process.cwd());
   return target;
 }
 

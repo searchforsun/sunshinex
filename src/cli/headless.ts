@@ -28,6 +28,7 @@ import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEY
 import { loadSettingsChain } from '../config/settings';
 import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
 import { ensureCliShim, prependShimPath } from '../config/cli-shim';
+import { sweepSpecDir } from '../config/spec-dir';
 import { parseLanguage, setLanguage, t } from '../i18n';
 import path from 'node:path';
 import type { CliArgs } from '../entry-shared';
@@ -74,6 +75,8 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
     console.log(usageText());
     return;
   }
+  // specDir 24h 残留清理（spec §2.2）：CLI 启动尽力清一次，失败不阻塞任何命令（version/help 已提前返回）
+  try { sweepSpecDir(); } catch { /* best effort */ }
   if (args.command === 'unrecognized') {
     console.error(t('Unrecognized command. Run sunshinex help for usage.', '无法识别命令，使用 sunshinex help 查看使用方法'));
     process.exit(1);

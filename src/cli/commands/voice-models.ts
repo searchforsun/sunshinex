@@ -19,6 +19,7 @@ import type { VoiceModelPatch } from '../../catalog/voice-models';
 import type { Scope } from '../../catalog/types';
 import { t } from '../../i18n';
 import { probeVoiceModel } from '../../serve/voice-models-probe';
+import { rejectRemoteRoot } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -61,7 +62,7 @@ interface Target {
 function resolveVoiceTarget(
   flags: ParsedSubArgs['flags'],
   spec?: Record<string, unknown>,
-): Target | { code: 'INVALID_ARG' | 'SPEC_INVALID'; error: string } {
+): Target | { code: 'INVALID_ARG' | 'SPEC_INVALID' | 'UNSUPPORTED_REMOTE_ROOT'; error: string } {
   const rawScope = flags.scope;
   if (typeof rawScope === 'string' && rawScope !== 'global' && rawScope !== 'project') {
     return { code: 'INVALID_ARG', error: '--scope must be global|project' };
@@ -83,6 +84,8 @@ function resolveVoiceTarget(
   }
   const scope: Scope = typeof rawScope === 'string' ? rawScope : specScope ?? 'global';
   const rawRoot = typeof flags.root === 'string' ? flags.root : specRoot;
+  const remote = rejectRemoteRoot(rawRoot);
+  if (remote !== undefined) return remote;
   const root = scope === 'project' ? path.resolve(rawRoot ?? process.cwd()) : null;
   return { scope, root };
 }

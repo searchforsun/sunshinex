@@ -12,6 +12,9 @@ import { parseSubArgs } from './parse-sub-args';
 /** expose 族旗标词汇表（headless dispatch 回填单点） */
 export const EXPOSE_FLAG_KEYS: readonly string[] = ['json', 'host', 'token', 'clear', 'start'];
 
+/** /expose/enable 会拉起或切换隧道（daemon 侧下载/启动可达 90s+）：CLI 单次请求给足 180s，避免 30s 缺省超时误杀 */
+export const EXPOSE_ENABLE_TIMEOUT_MS = 180_000;
+
 const USAGE_EN = 'usage: sunshinex expose status [--json] | config (--host=<domain> --token=<token|install command> | --clear) [--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]';
 
 function usage(): string {
@@ -69,6 +72,11 @@ function snapshotStatus(body: unknown): string {
 
 async function fetchStatus(): Promise<ExposeSummary> {
   return summarizeStatus(expectOk(await daemonRequest('GET', '/expose/status')));
+}
+
+/** 隧道启用/切换统一出口：长超时 180s（enable/start/disable 回落共用） */
+async function requestEnable(): Promise<void> {
+  expectOk(await daemonRequest('POST', '/expose/enable', undefined, { timeoutMs: EXPOSE_ENABLE_TIMEOUT_MS }));
 }
 
 function emitSummary(summary: ExposeSummary, json: boolean): number {
@@ -130,7 +138,7 @@ async function enableCmd(rest: string[]): Promise<number> {
   const start = p.flags.start === true;
   const cfg = expectOk(await daemonRequest('POST', '/expose/config', { enabled: true }));
   if (start || snapshotStatus(cfg) !== 'off') {
-    expectOk(await daemonRequest('POST', '/expose/enable'));
+    await requestEnable();
   }
   return emitSummary(await fetchStatus(), json);
 }
@@ -141,7 +149,7 @@ async function disableCmd(rest: string[]): Promise<number> {
   if (p.bad || p.positional.length > 0) return invalidArg(json);
   const cfg = expectOk(await daemonRequest('POST', '/expose/config', { enabled: false }));
   if (snapshotStatus(cfg) !== 'off') {
-    expectOk(await daemonRequest('POST', '/expose/enable'));
+    await requestEnable();
   }
   return emitSummary(await fetchStatus(), json);
 }
@@ -150,7 +158,8 @@ async function simpleAction(rest: string[], path: string): Promise<number> {
   const p = parseSubArgs(rest, { bool: ['json'] });
   const json = p.flags.json === true;
   if (p.bad || p.positional.length > 0) return invalidArg(json);
-  expectOk(await daemonRequest('POST', path));
+  if (path === '/expose/enable') await requestEnable();
+  else expectOk(await daemonRequest('POST', path));
   return emitSummary(await fetchStatus(), json);
 }
 

@@ -343,10 +343,11 @@ test('channels update：读-改-写保留未改动字段（含可重复 --allow-
   });
 });
 
-test('channels list --json：回执 {ok:true, entries}', async () => {
+test('channels list --json：回执 {ok:true, entries}，脱敏省略 secret 仅留 hasSecret，表格同样不回显密钥', async () => {
   await withHome(async (home) => {
     const entries = [
-      { id: 'mock_one', platform: 'mock', enabled: true, root: 'auto', mode: 'read-only', allow: { kind: 'all' } },
+      { id: 'feishu_one', platform: 'feishu', enabled: true, name: 'FS', secret: 'app-secret-value', ident: { appId: 'cli_app' }, root: 'auto', mode: 'read-only', allow: { kind: 'all' } },
+      { id: 'telegram_one', platform: 'telegram', enabled: true, root: 'auto', mode: 'acceptEdits', allow: { kind: 'first-user' } },
     ];
     await withDaemon(home, (req, res) => {
       if (req.method === 'GET' && req.url === '/settings/channels') return sendJson(res, { channels: entries, warnings: [] });
@@ -354,7 +355,23 @@ test('channels list --json：回执 {ok:true, entries}', async () => {
     }, async () => {
       const r = await runAsync(home, ['channels', 'list', '--json']);
       assert.equal(r.status, 0, r.stderr);
-      assert.deepEqual(parseOut(r), { ok: true, entries });
+      const out = parseOut(r) as { ok: boolean; entries: Array<Record<string, unknown>> };
+      assert.equal(out.ok, true);
+      // secret 永不出现在列表输出；凭据在场以 hasSecret 布尔表达（ident.appId 等非密字段保留）
+      assert.ok(!r.stdout.includes('app-secret-value'), 'list --json 不得回显存量 secret');
+      const [feishu, telegram] = out.entries;
+      assert.equal(feishu!['hasSecret'], true);
+      assert.equal(telegram!['hasSecret'], false);
+      assert.equal('secret' in feishu!, false);
+      assert.equal('secret' in telegram!, false);
+      assert.deepEqual(feishu!['ident'], { appId: 'cli_app' });
+      assert.deepEqual(feishu!['allow'], { kind: 'all' });
+      assert.equal(feishu!['name'], 'FS');
+
+      const human = await runAsync(home, ['channels', 'list']);
+      assert.equal(human.status, 0, human.stderr);
+      assert.ok(human.stdout.includes('feishu_one'));
+      assert.ok(!human.stdout.includes('app-secret-value'), '表格不得回显存量 secret');
     });
   });
 });

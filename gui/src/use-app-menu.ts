@@ -134,6 +134,8 @@ export function useAppMenu(opts: {
   const createInChatStable = useStableCallback((target: CreatorTarget): void => {
     revealMain(); // 落主区欢迎面,主区覆盖态先唤起(同上)
     closeGroupChat();
+    closeMenuDrawer();
+    setSchedulesMain(false);
     if (settingsOpen) closeSettings();
     const token = creatorToken(target);
     entityRefRegister(token, creatorEntity(target));

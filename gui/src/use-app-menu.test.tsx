@@ -29,6 +29,7 @@ function Probe(props: {
   readonly presetCompose?: (...args: unknown[]) => void;
   readonly recordNav?: (...args: unknown[]) => void;
   readonly setPage?: (...args: unknown[]) => void;
+  readonly setSchedulesMain?: (...args: unknown[]) => void;
 }): JSX.Element {
   const liveSeatRef = useRef(new Map<string, SeatHit>(props.seats));
   const api = useAppMenu({
@@ -45,7 +46,7 @@ function Probe(props: {
     openSession: props.onOpenSession as never,
     openTabInSession: vi.fn(),
     presetCompose: (props.presetCompose ?? vi.fn()) as never,
-    setSchedulesMain: vi.fn(),
+    setSchedulesMain: (props.setSchedulesMain ?? vi.fn()) as never,
     setScheduleFocus: vi.fn(),
     settingsOpen: props.settingsOpen ?? false,
     openSettings: vi.fn(),
@@ -128,29 +129,34 @@ describe('use-app-menu 新对话/项目对话导航收群聊覆盖层', () => {
 });
 
 describe('use-app-menu createInChatStable（设置/弹窗统一目标）', () => {
-  it('createInChatStable(target):注册技能实体 chip、预填 token、关设置层回欢迎页', () => {
+  it('createInChatStable(target):注册技能实体 chip、预填 token、关设置层/定时层/抽屉回欢迎页', () => {
     const presetCompose = vi.fn();
     const closeSettings = vi.fn();
     const setPage = vi.fn();
     const recordNav = vi.fn();
+    const closeDrawer = vi.fn();
+    const setSchedulesMain = vi.fn();
     let api: ReturnType<typeof useAppMenu> | undefined;
     render(
       <Probe
         page="welcome"
         seats={[]}
-        onCloseDrawer={vi.fn()}
+        onCloseDrawer={closeDrawer}
         onCloseGroupChat={vi.fn()}
         onOpenSession={vi.fn()}
         settingsOpen
         onCloseSettings={closeSettings}
         presetCompose={presetCompose}
         recordNav={recordNav}
+        setSchedulesMain={setSchedulesMain}
         setPage={setPage}
         expose={(a) => { api = a; }}
       />,
     );
     api!.createInChatStable('prompts');
     expect(closeSettings).toHaveBeenCalledTimes(1);
+    expect(closeDrawer).toHaveBeenCalledTimes(1);
+    expect(setSchedulesMain).toHaveBeenCalledWith(false);
     expect(presetCompose).toHaveBeenCalledWith(null, creatorToken('prompts'));
     expect(presetCompose).toHaveBeenCalledWith(null, '⟦   prompt-strategy-creator⟧');
     expect(setPage).toHaveBeenCalledWith('welcome');

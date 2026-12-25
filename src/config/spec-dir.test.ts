@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { consumeSpecFile, ensureSpecDir, resolveSpecFile, specDir, specFileNameOk } from './spec-dir';
+import { consumeSpecFile, ensureSpecDir, resolveSpecFile, SPEC_MAX_AGE_MS, specDir, specFileNameOk, sweepSpecDir } from './spec-dir';
 
 function withCfg(fn: (cfg: string) => void): void {
   const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'specdir-'));
@@ -59,5 +59,54 @@ test('consumeSpecFile 删除文件且缺档不抛', () => {
     consumeSpecFile(file);
     assert.equal(fs.existsSync(file), false);
     consumeSpecFile(file);
+  });
+});
+
+test('sweepSpecDir 清理 24h 过期文件/插件草稿目录，保留近期项，符号链接不跟入且缺目录不抛', () => {
+  withCfg((cfg) => {
+    const dir = ensureSpecDir();
+    const old = new Date(Date.now() - SPEC_MAX_AGE_MS - 60_000);
+    const recent = new Date();
+    const oldFile = path.join(dir, 'old-spec.json');
+    const recentFile = path.join(dir, 'recent-spec.json');
+    fs.writeFileSync(oldFile, '{}');
+    fs.writeFileSync(recentFile, '{}');
+    fs.utimesSync(oldFile, old, old);
+    const oldDraft = path.join(dir, 'plugin-draft-old');
+    fs.mkdirSync(path.join(oldDraft, 'nested'), { recursive: true });
+    fs.writeFileSync(path.join(oldDraft, 'nested', 'plugin.json'), '{}');
+    const recentDraft = path.join(dir, 'plugin-draft-new');
+    fs.mkdirSync(recentDraft, { recursive: true });
+    fs.writeFileSync(path.join(recentDraft, 'plugin.json'), '{}');
+    fs.utimesSync(recentDraft, recent, recent);
+
+    // 符号链接（若 OS 允许创建）：过期直链只删链接，外部目标原样保留；过期目录内链接同样不跟入
+    const outside = path.join(cfg, 'outside.txt');
+    fs.writeFileSync(outside, 'keep-me');
+    let symlinkMade = false;
+    try {
+      const link = path.join(dir, 'old-link.json');
+      fs.symlinkSync(outside, link);
+      fs.lutimesSync(link, old, old);
+      fs.symlinkSync(outside, path.join(oldDraft, 'nested-link.txt'));
+      symlinkMade = true;
+    } catch { /* Windows 无符号链接权限时跳过链接臂 */ }
+    fs.utimesSync(oldDraft, old, old);
+
+    const removed = sweepSpecDir();
+    assert.equal(fs.existsSync(oldFile), false, '过期文件应删除');
+    assert.equal(fs.existsSync(oldDraft), false, '过期插件草稿目录应递归删除');
+    assert.equal(fs.existsSync(recentFile), true, '近期文件保留');
+    assert.equal(fs.existsSync(recentDraft), true, '近期目录保留');
+    if (symlinkMade) {
+      assert.equal(fs.existsSync(path.join(dir, 'old-link.json')), false, '过期符号链接本体应删除');
+      assert.equal(fs.existsSync(outside), true, '符号链接外部目标不得删除');
+      assert.equal(fs.readFileSync(outside, 'utf8'), 'keep-me');
+    }
+    assert.ok(removed >= (symlinkMade ? 3 : 2));
+
+    // 不存在的 specDir：静默 0，不抛
+    fs.rmSync(dir, { recursive: true, force: true });
+    assert.equal(sweepSpecDir(), 0);
   });
 });

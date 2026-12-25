@@ -6,7 +6,7 @@
 ```text
 src/
   index.ts            # package.json main 库导出面（loadSettingsChain/buildModel/buildHarness 再导出，零副作用；可执行入口唯一落 cli/index.ts）
-  cli/                # CLI 执行面（commands/：selfcheck / run / pipeline / serve / skills install / kb-index / plugins / agents / providers / mcp / settings）
+  cli/                # CLI 执行面（commands/：selfcheck / run / pipeline / serve / paths / skills(list/remove/install) / kb-index / plugins / agents / teams / mcp / providers / voice-models / external-agents / prompts / rules / settings / channels / sunx / projects / remote-hosts / expose）
   entry-shared.ts     # 入口共享中性叶（CliArgs 形/flagList 归一/--worktree 装配前解析；cli/tui 两入口共引）
   types.ts            # 全局共享类型（新增共享类型一律在此登记）
   result.ts           # Result 统一结果类型
