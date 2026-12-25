@@ -693,6 +693,12 @@ export class SubagentRunner {
     if (ledger === undefined) return undefined;
     const label = requireSpawnLabel(input.label);
     const task = ledger.submit({ kind: 'subagent', label, ...(input.external !== undefined ? { externalAgent: input.external } : {}), ownerRun: ledger.currentOwner() });
+    // 外置输入提交台账后后置绑定 taskId→会话 label（external_control 按 taskId 定位会话）；绑定面归 runner
+    if (input.external !== undefined) {
+      type AliasBinder = { bindTaskAlias?: (taskId: string, key: string) => void };
+      const binder = (this.deps.externalRunner as AliasBinder | undefined)?.bindTaskAlias;
+      if (binder !== undefined) binder.call(this.deps.externalRunner, task.id, label);
+    }
     task.stop = () => abort.abort();
     const resumeKey = input.resume !== undefined ? input.resume.trim() : undefined;
     ledger.append(task.id, `[moved to background: user inserted a message]${resumeKey !== undefined && resumeKey !== '' ? ` [resume:${resumeKey}]` : ''} ${input.agent_id ?? 'inline'}: ${input.prompt ?? ''}\n`);
@@ -753,10 +759,11 @@ export class SubagentRunner {
     // （外置 runner 自带并发信号量）——并发护栏与 delegation 事件序归 fork 专用，同名消歧计数面
     // （inFlightLabels）两通道共用。位置钉死在 fork 并发护栏之后、在飞计数/delegation 事件面之前——
     // 护栏对两通道同样生效。agent_id 在场 = 角色框定拼简报首行（2026-12-18 放宽裁定）；deadline 缺省
-    // EXTERNAL_AGENT_DEFAULT_DEADLINE_MS（§11 失控保底量级）。worktree 隔离继承（§5.1 禁静默丢参）：
-    // 意图判定与 fork 块同一谓词单点（wantsIsolation，D2 双通道），建树调用形态与 D3 降级逐字对齐 fork 块
-    // （非 git 仓/root 缺席 → 静默无树，cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded）；树收口走
-    // settleSubagentTree 既有单点（finally 收口，运行终态即收口）。本路径禁 appendChain（零主链写入不变量）
+    // EXTERNAL_AGENT_DEFAULT_DEADLINE_MS（§11 失控保底量级）。worktree 随会话（§5.1 隔离继承 + 会话多轮）：
+    // 意图判定与 fork 块同一谓词单点（wantsIsolation，D2 双通道）。先查 runner.sessionCwd(finalLabel)——
+    // 命中且档案一致=续轮复用会话 cwd 零建树；跨档案=INVALID_ARG 拒（不混上下文）；未命中才建树（非 git 仓/
+    // root 缺席 → 静默无树，cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded），新树挂 settle 回调随
+    // 会话 close/TTL 结算（ext.run 早退未建会话时 finally 就地结算）。本路径禁 appendChain（零主链写入不变量）
     // ——脏树保留说明拼 reply 正文尾随工具观察回流；失败路径 note 丢失可接受（失败全文即观察）
     const externalId = normalized.external ?? targetDef?.externalAgent;
     if (externalId !== undefined) {
@@ -774,7 +781,13 @@ export class SubagentRunner {
       let runResult: Result<{ reply: string; tokens: number }> | undefined;
       let keptNote: string | undefined;
       try {
-        if (this.wantsIsolation(normalized) && this.deps.root !== undefined && isRepo(this.deps.root)) {
+        type SessionCwdLookup = { sessionCwd?: (key: string) => { key: string; specId: string; cwd: string; state: string } | undefined };
+        const lookupCwd = (ext as SessionCwdLookup).sessionCwd;
+        const existing = lookupCwd !== undefined ? lookupCwd.call(ext, finalLabel) : undefined;
+        if (existing !== undefined && existing.specId !== externalId) {
+          return fail('INVALID_ARG', `label "${finalLabel}" is bound to external agent "${existing.specId}"; use another label or close that session first`);
+        }
+        if (existing === undefined && this.wantsIsolation(normalized) && this.deps.root !== undefined && isRepo(this.deps.root)) {
           const created = createWorktree(this.deps.root, dataDirReal(this.deps.root), subagentTreeName(finalLabel));
           if (created.ok) iso = { name: created.value.name, tree: created.value.path };
           else if (created.error.code !== 'WORKTREE_NOT_A_REPO') {
@@ -784,21 +797,27 @@ export class SubagentRunner {
         // external+resume（§4.6/§5.7）：resume 键随 normalized 入参线程进 runner（三态校验在 validate 面
         // 薄委托过一次，runner 持槽后幂等重校验）；taskId 随行=ok 终态双键登记的第二键（§5.7）
         const resumeKey = normalized.resume !== undefined && normalized.resume.trim() !== '' ? normalized.resume.trim() : undefined;
+        const cwd = existing?.cwd ?? iso?.tree ?? rootCwd;
         try {
           runResult = await ext.run({
             id: externalId,
             label: finalLabel,
             prompt: brief,
             ...(resumeKey !== undefined ? { resume: resumeKey } : {}),
-            ...(normalized.sessionOptions !== undefined ? { sessionOptions: normalized.sessionOptions } : {}),
             ...(opts?.taskId !== undefined ? { taskId: opts.taskId } : {}),
-            ...(iso !== undefined ? { cwd: iso.tree } : { cwd: rootCwd }),
+            ...(normalized.sessionOptions !== undefined ? { sessionOptions: normalized.sessionOptions } : {}),
+            cwd,
+            ...(iso !== undefined ? { settle: () => this.settleSubagentTree(iso) } : {}),
             deadlineAt: budget.deadlineAt ?? Date.now() + EXTERNAL_AGENT_DEFAULT_DEADLINE_MS,
             ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
             ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
           });
         } finally {
-          keptNote = this.settleSubagentTree(iso);
+          if (iso !== undefined) {
+            // 会话已建（真 runner 已登记）则随会话 close/TTL 结算；ext.run 早退失败未建会话时就地结算
+            const live = lookupCwd !== undefined ? lookupCwd.call(ext, finalLabel) : undefined;
+            if (live === undefined) keptNote = this.settleSubagentTree(iso);
+          }
         }
       } finally {
         const left = (this.inFlightLabels.get(label) ?? 1) - 1;
