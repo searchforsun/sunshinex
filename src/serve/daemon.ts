@@ -2150,6 +2150,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     if (typeof name !== 'string') return this.send(res, 400, { error: 'group name required' });
     const r = createGroup(name);
     if (!r.ok) return this.send(res, r.error === 'group name already exists' ? 409 : 400, { error: r.error });
+    // 群组创建后即时刷新广播（spec §6.4）：侧栏订阅 config-changed sunx-groups 重拉群组
+    this.broadcastFrame({ kind: 'config-changed', resource: 'sunx-groups', scope: 'global', root: null });
     this.send(res, 200, { ok: true, group: r.group });
   }
 
@@ -2202,6 +2204,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     }
     const r = updateGroup(id, patch);
     if (!r.ok) return this.send(res, r.error === 'group not found' ? 404 : r.error === 'group name already exists' ? 409 : 400, { error: r.error });
+    // 群组改名/设置变更后即时刷新广播（spec §6.4）：侧栏订阅 config-changed sunx-groups 重拉群组
+    this.broadcastFrame({ kind: 'config-changed', resource: 'sunx-groups', scope: 'global', root: null });
     this.send(res, 200, { ok: true, group: r.group });
   }
 

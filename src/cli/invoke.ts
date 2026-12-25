@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'channels', 'paths', 'expose', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'channels', 'sunx', 'paths', 'expose', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -104,6 +104,8 @@ export function usageText(): string {
   sunshinex channels update <id> (channel flags | --spec-file=<abs>) [--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]
   sunshinex channels quick-create begin [--spec-file=<abs>] [--json] | finish <deviceCode> [--spec-file=<abs> | channel flags] [--timeout=<sec>] [--interval=<sec>] [--json]
                                           manage channels via the running daemon (identity dedupe; quick-create runs the Feishu device flow)
+  sunshinex sunx list [--json] | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <name>|rename <id> <name> [--json] | templates list [--json]
+                                          manage Sunx sessions, groups and charter templates via the running daemon (model/effort/mode are applied after creation)
   flags:
   --mode=read-only|acceptEdits|full-access
                                           permission mode (default acceptEdits)
@@ -165,6 +167,8 @@ export function usageText(): string {
   sunshinex channels update <id>（通道旗标 | --spec-file=<绝对路径>）[--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]
   sunshinex channels quick-create begin [--spec-file=<绝对路径>] [--json] | finish <deviceCode> [--spec-file=<绝对路径> | 通道旗标] [--timeout=<秒>] [--interval=<秒>] [--json]
                                           经运行中 daemon 管理通道（身份查重；quick-create 走飞书 Device Flow 扫码创建）
+  sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <名称>|rename <id> <名称> [--json] | templates list [--json]
+                                          经运行中 daemon 管理 Sunx 会话、群组与品性模板（模型/强度/权限档在创建后依次覆盖）
   flags：
   --mode=read-only|acceptEdits|full-access
                                           权限模式（缺省 acceptEdits）

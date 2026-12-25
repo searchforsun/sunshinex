@@ -20,6 +20,7 @@ import { runTeams, TEAMS_FLAG_KEYS } from './commands/teams';
 import { runVoiceModels, VOICE_FLAG_KEYS } from './commands/voice-models';
 import { runExternalAgents, EXTERNAL_AGENTS_FLAG_KEYS } from './commands/external-agents';
 import { runChannels, CHANNELS_FLAG_KEYS } from './commands/channels';
+import { runSunx, SUNX_FLAG_KEYS } from './commands/sunx';
 import { runExpose, EXPOSE_FLAG_KEYS } from './commands/expose';
 import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
 import { loadSettingsChain } from '../config/settings';
@@ -140,6 +141,9 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       // runChannels 吃原始 token 形态（string[]，返回 exit code）：positional 透传，channels
       // 词汇表旗标回填（--allow-user-id/--allow-chat-id 可重复旗标收集为数组后展开还原）
       return dispatchCatalogCommand(args, CHANNELS_FLAG_KEYS, runChannels);
+    case 'sunx':
+      // runSunx 吃原始 token 形态（string[]，返回 exit code）：positional 透传，sunx 词汇表旗标回填
+      return dispatchCatalogCommand(args, SUNX_FLAG_KEYS, runSunx);
     case 'paths': {
       const code = await runPaths([...args.positional, ...backfillFlags(args.flags, ['json'])]);
       if (code !== 0) process.exitCode = code;

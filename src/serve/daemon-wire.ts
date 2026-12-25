@@ -55,6 +55,10 @@ export interface ResetFrame {
   sessionId: string;
 }
 
+/** config-changed 资源种类：catalog 配置资源（ResourceKind）+ 运行时刷新资源——
+ *  sessions/sunx-groups 无对应盘上配置文件，供 CLI/daemon 创建 Sunx 会话或群组后即时刷新侧栏 */
+export type ConfigChangedResource = ResourceKind | 'sessions' | 'sunx-groups';
+
 /** config-changed 通知帧（任务14：双向实时同步的 GUI 下行面）：无 seq——配置变更通知非事件流成员
  *  （不进环形缓冲不补发，断线窗口的变更由重连后 GET 即读自愈）。三元与 catalog ConfigChange 同构：
  *  resource=资源种类、scope=作用域、root=项目根（null=全局）；形状与 watcher 对同一物理文件的映射
@@ -62,7 +66,7 @@ export interface ResetFrame {
  *  刷新对应 catalog 视图。batch 客户端同挂起帧直发不经合帧窗（daemon-ws broadcastFrame 仅 event 入窗） */
 export interface ConfigChangedFrame {
   kind: 'config-changed';
-  resource: ResourceKind;
+  resource: ConfigChangedResource;
   scope: Scope;
   root: string | null;
 }
