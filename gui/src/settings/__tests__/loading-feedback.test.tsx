@@ -102,6 +102,25 @@ describe('学习技能页删除钮原地 loading（二次确认后）', () => {
     resolve();
     await waitFor(() => expect(btn.getAttribute('aria-busy')).not.toBe('true'));
   });
+
+  it('本地请求毫秒级完成也保持最短 loading 展示窗（不闪没）', async () => {
+    const conn = {
+      skillsGroups: vi.fn(async () => ({
+        groups: [{ source: 'learned', skills: [{ id: 'fast-skill', description: 'fast desc', body: 'body' }] }],
+      })),
+      skillsRemove: vi.fn(async () => undefined),
+    } as unknown as Connection;
+    render(<LearnedSkillsTab conn={conn} root="r" />);
+    const item = await screen.findByText('fast-skill');
+    const btn = item.closest('.mem-row')!.querySelector('.mem-del') as HTMLButtonElement;
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn.getAttribute('aria-busy')).toBe('true'));
+    expect(btn.querySelector('.sx-busy-icon')).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(btn.getAttribute('aria-busy')).toBe('true'); // 最短 500ms 展示窗内仍为 loading（不可毫秒级闪没）
+    await waitFor(() => expect(btn.getAttribute('aria-busy')).not.toBe('true'), { timeout: 1500 });
+  });
 });
 
 describe('后台任务/子智能体/智能体团队停止钮原地 loading（二次确认后）', () => {

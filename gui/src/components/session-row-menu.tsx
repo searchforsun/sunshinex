@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { COPY_RESET_MS } from '../use-copy-feedback';
 import { zoomScale } from '../ui-zoom';
-import { FIXED_MENU_POP_Z } from '../ui-util';
+import { FIXED_MENU_POP_Z, withMinSpin } from '../ui-util';
 import { BusyContent } from './busy';
 
 /** 会话行快捷菜单(⋯ 弹出,行尾 ⋯ 收敛直连动作钮):fixed 定位随锚点
@@ -113,7 +113,7 @@ export function SessionRowMenu({ x, y, anchorTop, items, onClose, placement = 'b
               const result = it.onSelect();
               if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
                 setPendingId(it.id);
-                void Promise.resolve(result).catch(() => undefined).finally(() => {
+                void withMinSpin(Promise.resolve(result)).catch(() => undefined).finally(() => {
                   if (mountedRef.current) setPendingId(null);
                   onClose();
                 });

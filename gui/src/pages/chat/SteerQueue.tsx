@@ -3,6 +3,7 @@ import { Fragment, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { BusyContent } from '../../components/busy';
+import { withMinSpin } from '../../ui-util';
 import type { Connection } from '../../connection';
 import { RefTokenChip, rebuildPickTokens, renderMentionSpans, splitBrowserFences } from './mention';
 import { useDragSort } from '../../use-drag-sort';
@@ -56,7 +57,7 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
     const result = onResumeQueue?.();
     if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
       setResuming(true);
-      void Promise.resolve(result).catch(() => undefined).finally(() => setResuming(false));
+      void withMinSpin(Promise.resolve(result)).catch(() => undefined).finally(() => setResuming(false));
     }
   };
   //  「拖动排序要顺滑」:拖动让位(共享 use-drag-sort)——行拖过时其余行按

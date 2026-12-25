@@ -155,10 +155,11 @@ export function BgTasksTab({
     e.stopPropagation();
     if (stopping !== '') return;
     setStopping(id);
-    void conn.taskStop(sessionId, id)
-      .then(() => { setActError(''); return onRefresh?.(); })
-      .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`))
-      .finally(() => setStopping(''));
+    void withMinSpin(
+      conn.taskStop(sessionId, id)
+        .then(() => { setActError(''); return onRefresh?.(); })
+        .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`)),
+    ).finally(() => setStopping(''));
   };
   const rows = [...liveRows].sort((a, b) => b.startedAt - a.startedAt);
   return (
@@ -321,6 +322,7 @@ export function MemoryTab({
     catalogNonce,
   });
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [actError, setActError] = useState('');
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
   /** 删除二段确认(共享 useArmDelete 单点,D93——settings ConfirmDeleteButton 同语义):首击武装(红),3s 内再击执行,超时解除 */
   const { armed: armSlug, arm: setArmSlug, disarm: clearArmSlug } = useArmDelete();
@@ -341,13 +343,15 @@ export function MemoryTab({
   const remove = (slug: string): void => {
     if (root === '' || deleting !== null) return;
     setDeleting(slug);
-    conn
-      .removeMemory(root, [slug])
-      .then(() => {
+    void withMinSpin(
+      conn.removeMemory(root, [slug]).then(() => {
         if (expandedSlug === slug) setExpandedSlug(null);
+        setActError('');
         reload();
-      })
-      .finally(() => setDeleting(null));
+      }).catch((err: unknown) => {
+        setActError(`${t('Delete failed', '删除失败')}: ${err instanceof Error ? err.message : String(err)}`);
+      }),
+    ).finally(() => setDeleting(null));
   };
   return (
     <div className="insight-tab">
@@ -355,6 +359,7 @@ export function MemoryTab({
         <TabRefreshButton onClick={reload} fetching={fetching} />
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
+      {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {root === '' && (
         <BoardEmptyState title={t('No project selected', '未选择项目')} hint={t('Select a project to view memory', '选择项目后可查看记忆')} />
       )}
@@ -494,10 +499,11 @@ export function LearnedSkillsTab({
   const remove = (id: string): void => {
     if (root === '' || deleting !== null) return;
     setDeleting(id);
-    conn.skillsRemove(root, id)
-      .then(() => { setActError(''); return reload(); })
-      .catch((err: unknown) => setActError(`${t('Delete failed', '删除失败')}: ${err instanceof Error ? err.message : String(err)}`))
-      .finally(() => setDeleting(null));
+    void withMinSpin(
+      conn.skillsRemove(root, id)
+        .then(() => { setActError(''); return reload(); })
+        .catch((err: unknown) => setActError(`${t('Delete failed', '删除失败')}: ${err instanceof Error ? err.message : String(err)}`)),
+    ).finally(() => setDeleting(null));
   };
   return (
     <div className="insight-tab">
@@ -649,9 +655,10 @@ export function SubagentsTab({
     if (stopping !== '') return;
     setStopping(r.key);
     const op = r.origin === 'async' ? conn.taskStop(sessionId, r.key) : conn.sessionInterrupt(sessionId);
-    void op.then(() => { setActError(''); return onRefresh?.(); })
-      .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`))
-      .finally(() => setStopping(''));
+    void withMinSpin(
+      op.then(() => { setActError(''); return onRefresh?.(); })
+        .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`)),
+    ).finally(() => setStopping(''));
   };
   const rowRefs = useRef(new Map<string, HTMLElement>());
   // 行定位 nonce 消费制(后台命令页同款根修):deps 带 rows 仅为「数据未到等到场重试」,

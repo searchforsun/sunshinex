@@ -7,7 +7,7 @@ import { EffortChip } from '../../effort-slider';
 import { ModelMenu, currentChoiceOf, modelLabelOf } from '../../model-menu';
 import type { Connection, ConnectionState } from '../../connection';
 type SessionModelInfo = Awaited<ReturnType<Connection['sessionModel']>>;
-import { baseModelName } from '../../ui-util';
+import { baseModelName, withMinSpin } from '../../ui-util';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { BusyContent } from '../../components/busy';
 import { FullAccessConfirmDialog } from '../../composer/full-access-confirm';
@@ -180,7 +180,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
     const result = interrupt();
     if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
       setStopping(true);
-      void Promise.resolve(result).catch(() => undefined).finally(() => setStopping(false));
+      void withMinSpin(Promise.resolve(result)).catch(() => undefined).finally(() => setStopping(false));
     }
   };
   /** pill 模型名：配置显示名优先，缺省模型标识短名（与菜单行同源） */

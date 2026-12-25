@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { ArrowUp, Check, Copy, ImageOff, PenLine, X } from 'lucide-react';
 import { t } from '../../i18n';
 import { BUBBLE_MAX_HEIGHT, ClampToggle, useClampMotion } from '../../clamp-block';
-import { messageTimeMs } from '../../ui-util';
+import { messageTimeMs, withMinSpin } from '../../ui-util';
 import { useResolvedImages } from '../../images-cache';
 import type { Connection } from '../../connection';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -302,7 +302,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
     if (result === undefined) return; // 编辑钮仅在 onSend 在场时渲染;undefined=类型窄化空档直退
     // 成功才关卡;失败保卡保草稿(spec §9:提交失败草稿不丢,错误条已由 submitText 落)
     setEditSending(true);
-    void result.then(
+    void withMinSpin(result).then(
       () => { setEditSending(false); setEditing(false); },
       () => setEditSending(false),
     );

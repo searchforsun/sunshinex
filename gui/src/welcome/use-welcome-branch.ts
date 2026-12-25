@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
+import { withMinSpin } from '../ui-util';
 import type { WelcomeComposerConn } from './welcome-conn';
 
 /** 欢迎页分支选择簇(「选择不切换」):git 目录拉分支清单+占用清单;
@@ -56,8 +57,7 @@ export function useWelcomeBranch(conn: WelcomeComposerConn, picked: string, isDe
   const createBranchOnly = (b: string): void => {
     if (picked === '' || creating) return;
     setCreating(true);
-    conn
-      .gitBranchCreate(picked, b)
+    withMinSpin(conn.gitBranchCreate(picked, b))
       .then(() => {
         setSelectedBranch(b);
         refresh(picked);

@@ -6,7 +6,7 @@ import { AlarmClock, Square } from 'lucide-react';
 import { AgentLogo } from '../components/agent-logo';
 import type { BoardTask } from '../projection';
 import { t } from '../i18n';
-import { fmtDurMs } from '../ui-util';
+import { fmtDurMs, withMinSpin } from '../ui-util';
 import { BusyContent } from '../components/busy';
 import '@xyflow/react/dist/style.css';
 
@@ -199,7 +199,7 @@ function TaskNode({ data, selected }: NodeProps<Node<TaskNodeData, 'task'>>): JS
               const result = onStopTask?.(data.id);
               if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
                 setStopping(true);
-                void Promise.resolve(result).catch(() => undefined).finally(() => setStopping(false));
+                void withMinSpin(Promise.resolve(result)).catch(() => undefined).finally(() => setStopping(false));
               }
             }}
           >

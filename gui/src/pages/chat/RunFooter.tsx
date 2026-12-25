@@ -3,7 +3,7 @@ import { useOpenMemory } from './row-view-memory';
 import type { ReactNode } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, GitFork, Undo2 } from 'lucide-react';
 import { t } from '../../i18n';
-import { fmtTokens, fmtSpeed, fmtTtft, pathBasename } from '../../ui-util';
+import { fmtTokens, fmtSpeed, fmtTtft, pathBasename, withMinSpin } from '../../ui-util';
 import { messageTimeMs } from '../../ui-util';
 import { loadTurnUndone, undonePaths, TurnUndoContext } from './turn-undone-context';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -37,7 +37,7 @@ export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry 
     const result = onFork(run.key);
     if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
       setForking(true);
-      void Promise.resolve(result).catch(() => undefined).finally(() => setForking(false));
+      void withMinSpin(Promise.resolve(result)).catch(() => undefined).finally(() => setForking(false));
     }
   };
   const usageOn = useUsageStats(); // 用量统计开关:关=隐步数+tokens,时刻保留

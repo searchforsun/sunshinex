@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { t } from '../i18n';
 import { ModalShell } from '../components/modal-shell';
 import { BusyContent } from '../components/busy';
+import { withMinSpin } from '../ui-util';
 
 /** full-access 升档确认弹窗（隔离路线 5 单一组件）：全部选档入口共用——会话内 pill/欢迎页/辅助对话/
  *  定时任务/群聊/通道配置/计划卡完全访问实施。正文警示黄（`sx-fa-confirm-body`），取消左、开启右。
@@ -14,7 +15,7 @@ export function FullAccessConfirmDialog({ onCancel, onConfirm }: { onCancel: () 
     const result = onConfirm();
     if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
       setPending(true);
-      void Promise.resolve(result).catch(() => undefined).finally(() => setPending(false));
+      void withMinSpin(Promise.resolve(result)).catch(() => undefined).finally(() => setPending(false));
     }
   };
   return (

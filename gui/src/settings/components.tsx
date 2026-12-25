@@ -4,7 +4,7 @@ import { ChevronDown, FolderOpen, Globe } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
-import { isDefaultWorkspacePath } from '../ui-util';
+import { isDefaultWorkspacePath, withMinSpin } from '../ui-util';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
 import { ModalShell } from '../components/modal-shell';
@@ -491,7 +491,7 @@ export function ConfirmDeleteButton({ ariaLabel, disabled, dataTip, onConfirm, i
     }
     if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
       setPending(true);
-      Promise.resolve(result).catch(() => undefined).finally(() => {
+      withMinSpin(Promise.resolve(result)).catch(() => undefined).finally(() => {
         if (!mounted.current) return;
         setPending(false);
         setArmed(false);

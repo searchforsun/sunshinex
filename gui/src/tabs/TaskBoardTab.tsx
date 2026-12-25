@@ -322,7 +322,7 @@ function TaskCard({
                         const result = onStopTask?.(task.id);
                         if (result !== undefined && typeof (result as PromiseLike<unknown>).then === 'function') {
                           setStopping(task.id);
-                          void Promise.resolve(result).catch(() => undefined).finally(() => setStopping(null));
+                          void withMinSpin(Promise.resolve(result)).catch(() => undefined).finally(() => setStopping(null));
                         }
                       } else {
                         setArmedStop(task.id);
