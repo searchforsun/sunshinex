@@ -22,6 +22,7 @@ import { remoteRootOf } from '../../config/root-scheme';
 
 interface HostLocalFixture {
   chain: SafetyChain;
+  guard: SecurityGuard;
   cfg: string;
   dataDir: string;
   proj: string;
@@ -58,7 +59,7 @@ async function withHostLocal(
   try {
     const guard = new SecurityGuard(new PolicyEngine(), mode);
     const chain = new SafetyChain(guard, new ProcessSandbox(), remoteRootOf('host_1', '/remote/proj'), undefined, undefined, new ProcessSandbox());
-    await fn({ chain, cfg, dataDir, proj, outside });
+    await fn({ chain, guard, cfg, dataDir, proj, outside });
   } finally {
     if (prevHome === undefined) delete process.env.HOME;
     else process.env.HOME = prevHome;
@@ -151,11 +152,48 @@ test('host-local 相对路径拒绝（reason 含 absolute，不审批化）', as
   });
 });
 
+test('host-local read-only 前置闸门：白名单/用户 allow/本机信任目录/本机会话目录/域外/硬边界一律 READONLY_DENY', async () => {
+  const trusted = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-hl-ro-trusted-'));
+  try {
+    await withHostLocal(async ({ chain, guard, cfg, outside }) => {
+      guard.allowSessionDir(realOf(outside), 'local');
+      chain.setPermissions({ allow: ['Write(**/allow.txt)'], deny: [], additionalDirs: [], additionalHosts: [] });
+      chain.setAdditionalDirs([trusted]);
+      const targets: Array<{ target: string; label: string }> = [
+        { target: path.join(cfg, 'skills', 'x', 'SKILL.md'), label: '白名单 skills/**' },
+        { target: path.join(cfg, 'tmp', 'spec.json'), label: '白名单 tmp/**' },
+        { target: path.join(cfg, 'AGENTS.md'), label: '白名单 AGENTS.md' },
+        { target: path.join(outside, 'allow.txt'), label: '用户 allow 规则' },
+        { target: path.join(trusted, 'f.txt'), label: 'additionalDirs 本机信任目录' },
+        { target: path.join(outside, 'session.txt'), label: '本机会话放行目录' },
+        { target: path.join(outside, 'a.txt'), label: '域外路径' },
+        { target: path.join(cfg, 'settings.json'), label: '硬边界 settings.json' },
+      ];
+      for (const t of targets) {
+        const d = await chain.evaluateAsync('Write', { path: t.target, content: 'x', host: 'local' });
+        assert.equal(d.allowed, false, `${t.label} read-only 下应拒`);
+        assert.ok(!d.allowed && d.ask === undefined, `${t.label} read-only 拒绝不审批化`);
+        assert.ok(!d.allowed && d.reason === READONLY_DENY, `${t.label} 拒绝文案应为 READONLY_DENY：${!d.allowed ? d.reason : ''}`);
+      }
+    }, 'read-only');
+  } finally {
+    fs.rmSync(trusted, { recursive: true, force: true });
+  }
+});
+
 test('host-local 用户规则：allow 放宽非硬边界域外，deny 优先，allow 不可放宽硬边界', async () => {
-  await withHostLocal(async ({ chain, cfg, outside }) => {
+  await withHostLocal(async ({ chain, cfg, dataDir, proj, outside }) => {
     const basePosix = realOf(outside).split(path.sep).join('/');
     chain.setPermissions({
-      allow: [`Write(${basePosix}/**)`, 'Write(**/allow.txt)', 'Write(other.txt)'],
+      allow: [
+        `Write(${basePosix}/**)`,
+        'Write(**/allow.txt)',
+        'Write(other.txt)',
+        'Write(**/settings.json)',
+        'Write(**/mcp.json)',
+        'Write(**/.git/**)',
+        'Write(**/sessions/**)',
+      ],
       deny: ['Write(**/denied.txt)'],
       additionalDirs: [],
       additionalHosts: [],
@@ -178,10 +216,31 @@ test('host-local 用户规则：allow 放宽非硬边界域外，deny 优先，a
     const d4 = await chain.evaluateAsync('Write', { path: deniedFile, content: 'x', host: 'local' });
     assert.equal(d4.allowed, false, 'deny 规则应先于 allow 拒绝');
     assert.ok(!d4.allowed && d4.reason.includes('denied by user permissions rule'));
-    // allow 不能放宽白名单外硬边界
-    const mcp = path.join(cfg, 'mcp.json');
-    const d5 = await chain.evaluateAsync('Write', { path: mcp, content: 'x', host: 'local' });
-    assert.equal(d5.allowed, false, 'allow 不可放宽 ~/.sunshinex 硬边界');
+    // allow 不能放宽硬边界（下列 allow 规则本身命中目标路径，拒绝即证明硬边界先于用户规则）
+    const guarded: Array<{ target: string; reasonPart: string; label: string }> = [
+      { target: path.join(cfg, 'settings.json'), reasonPart: 'settings.json is protected', label: 'settings.json' },
+      { target: path.join(cfg, 'mcp.json'), reasonPart: 'write-fenced', label: '~/.sunshinex 白名单外应用档' },
+      { target: path.join(proj, '.git', 'config'), reasonPart: '.git is protected', label: '.git' },
+      { target: path.join(dataDir, 'sessions', 'x.jsonl'), reasonPart: 'data directory is read-only', label: '数据域' },
+    ];
+    for (const g of guarded) {
+      const d = await chain.evaluateAsync('Write', { path: g.target, content: 'x', host: 'local' });
+      assert.equal(d.allowed, false, `allow 不可放宽 ${g.label} 硬边界`);
+      assert.ok(!d.allowed && d.reason.includes(g.reasonPart), `${g.label} 拒绝文案应含 ${g.reasonPart}：${!d.allowed ? d.reason : ''}`);
+    }
+  });
+});
+
+test('host-local 缺失盘符锚点安全拒绝（Windows 无存在锚点不挂死）', async () => {
+  if (process.platform !== 'win32') return;
+  const missingRoot = Array.from({ length: 26 }, (_, i) => `${String.fromCharCode(90 - i)}:\\`).find((root) => !fs.existsSync(root));
+  assert.ok(missingRoot !== undefined, '应存在至少一个缺失盘符');
+  await withHostLocal(async ({ chain }) => {
+    const target = path.join(missingRoot, 'sx-hl-no-such-dir', 'x.txt');
+    const d = await chain.evaluateAsync('Write', { path: target, content: 'x', host: 'local' });
+    assert.equal(d.allowed, false, '缺失盘符路径应安全拒绝');
+    assert.ok(!d.allowed && d.ask === undefined, '锚点失败不审批化');
+    assert.ok(!d.allowed && d.reason.includes('path boundary check failed'), `拒绝文案应可辨识：${!d.allowed ? d.reason : ''}`);
   });
 });
 

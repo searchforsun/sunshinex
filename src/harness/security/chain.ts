@@ -410,11 +410,13 @@ export class SafetyChain {
   }
 
   /** host-local 写判定（远程会话写 daemon 主机，spec 2026-12-25-creator-skills-cli §4.2）：本地真实
-   *  文件系统判界，不继承远程信任根。判定序：绝对路径 → 真实路径归一 → 硬边界（settings.json / .git
-   *  / ~/.sunshinex 白名单 / 会话数据域）→ 用户 deny → 本机会话放行目录 → 用户 allow → 本机信任目录
-   *  （additionalDirs）→ 档位（read-only 拒 / full-access 放 / acceptEdits ask）。硬边界不借档位放行、
-   *  用户 allow 不可放宽（与本地 resolveSafe 同纪律）。拒绝文案英文单语（入链）。 */
+   *  文件系统判界，不继承远程信任根。判定序：档位 read-only 前置拒（与本地 guard 只读闸门同位，先于
+   *  路径形态与全部硬边界）→ 绝对路径 → 真实路径归一 → 硬边界（settings.json / .git / ~/.sunshinex
+   *  白名单 / 会话数据域）→ 用户 deny → 本机会话放行目录 → 用户 allow → 本机信任目录（additionalDirs）
+   *  → 档位（full-access 放 / acceptEdits ask）。硬边界不借档位放行、用户 allow 不可放宽（与本地
+   *  resolveSafe 同纪律）。拒绝文案英文单语（入链）。 */
   private resolveSafeHostLocal(raw: unknown, tool: string): GuardDecision {
+    if (this.guard.mode === 'read-only') return { allowed: false, reason: READONLY_DENY };
     const p = String(raw ?? '');
     if (p.trim() === '' || !path.isAbsolute(p)) {
       return { allowed: false, reason: `COMMAND_DENIED: host='local' writes require an absolute path on the daemon host; got: ${p}` };
@@ -423,7 +425,14 @@ export class SafetyChain {
     let real: string;
     try {
       let anchor = abs;
-      while (!fs.existsSync(anchor)) anchor = path.dirname(anchor);
+      while (!fs.existsSync(anchor)) {
+        const parent = path.dirname(anchor);
+        if (parent === anchor) break;
+        anchor = parent;
+      }
+      if (!fs.existsSync(anchor)) {
+        return { allowed: false, reason: `COMMAND_DENIED: path boundary check failed: no existing path anchor for: ${abs}` };
+      }
       real = fs.realpathSync(anchor) + abs.slice(anchor.length);
     } catch (error) {
       return { allowed: false, reason: `COMMAND_DENIED: path boundary check failed: ${error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120)}` };
@@ -469,9 +478,7 @@ export class SafetyChain {
     // 本机信任目录：additionalDirs 已在 setAdditionalDirs 归一真实路径，只认绝对路径包含
     const trustedLocal = this.additionalDirs.some((d) => path.isAbsolute(d) && (real === path.resolve(d) || isWithin(path.resolve(d), real)));
     if (trustedLocal) return { allowed: true, safePath: real };
-    const mode = this.guard.mode;
-    if (mode === 'read-only') return { allowed: false, reason: READONLY_DENY };
-    if (mode === 'full-access') return { allowed: true, safePath: real };
+    if (this.guard.mode === 'full-access') return { allowed: true, safePath: real };
     return {
       allowed: false,
       ask: true,
