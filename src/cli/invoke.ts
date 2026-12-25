@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'paths', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'paths', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -82,6 +82,11 @@ export function usageText(): string {
                                           manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<path>])
   sunshinex settings get <key> | set <key> <value> [--scope=global|project]
                                           read or write a semantic settings key (unknown keys fail with exit 1)
+  sunshinex prompts list [--scope=all|global|project] [--root <dir>] [--json]
+  sunshinex prompts get <slot> | set <slot> (--content-file=<path> | --spec-file=<abs>) [--mode=append|replace] | delete <slot> [--scope=global|project] [--root <dir>] [--json]
+                                          manage prompt policy slot overrides (seven fixed slots; delete restores the builtin default)
+  sunshinex rules get [--json] | set (--file=<path> | --spec-file=<abs>) [--json]
+                                          read or write the global AGENTS.md rules file
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
                                           manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] | --url=<u>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
@@ -126,6 +131,11 @@ export function usageText(): string {
                                           管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<路径>]）
   sunshinex settings get <键> | set <键> <值> [--scope=global|project]
                                           读写语义设置键（未知键报错并退出码 1）
+  sunshinex prompts list [--scope=all|global|project] [--root <目录>] [--json]
+  sunshinex prompts get <槽位> | set <槽位> (--content-file=<路径> | --spec-file=<绝对路径>) [--mode=append|replace] | delete <槽位> [--scope=global|project] [--root <目录>] [--json]
+                                          管理提示词策略槽位覆盖档（七槽固定；delete 恢复内置默认）
+  sunshinex rules get [--json] | set (--file=<路径> | --spec-file=<绝对路径>) [--json]
+                                          读写全局 AGENTS.md 规范文件
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
                                           管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] | --url=<地址>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
@@ -150,13 +160,18 @@ export function usageText(): string {
   );
 }
 
+/** 会话权限档 --mode 的消费命令面（空串=resolveInvocation 前直调形态，tui 为裸命令归一态）：
+ *  仅这些命令按权限档白名单校验；catalog 命令族的 --mode 是资源旗标（prompts set 的 append|replace、
+ *  voice-models 的 stream|batch 等），归各自子命令解析面 */
+const PERMISSION_MODE_COMMANDS = new Set(['', 'tui', 'run', 'pipeline', 'serve']);
+
 /** 用户显式传入的 flag 值合法性单点校验（环境变量兜底形态不在此列，保持既有回退语义）：非法值 fail-fast 报错退出，
  *  杜绝静默回落缺省（如 --mode=dontask 回落 manual 后审批行为与预期不符且无任何提示）；报错随附 help 指引 */
 export function assertValidFlagValues(args: CliArgs): void {
   const invalid: string[] = [];
   const single = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
   const mode = single(args.flags.mode);
-  if (mode !== undefined && mode !== 'read-only' && mode !== 'acceptEdits' && mode !== 'full-access')
+  if (mode !== undefined && PERMISSION_MODE_COMMANDS.has(args.command) && mode !== 'read-only' && mode !== 'acceptEdits' && mode !== 'full-access')
     invalid.push(`--mode=${mode}(旧值 manual/dontAsk/plan 已退役:manual→acceptEdits、dontAsk→full-access、plan 已退为流程标记)`);
   const language = single(args.flags.language);
   if (language !== undefined && language !== 'en' && language !== 'zh') invalid.push(`--language=${language}`);
