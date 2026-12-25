@@ -43,3 +43,18 @@ test('settings creators (batch 2): required CLI commands and English-only', () =
     assert.ok(!/[\u4e00-\u9fff]/.test(s), `${id} must be English-only`);
   }
 });
+
+test('app creators: required CLI commands, option discovery, quick-create link flow, English-only', () => {
+  const expectations: Record<string, string[]> = {
+    'sunx-creator': ['sunshinex sunx groups list', 'projects list', 'sunx templates list', 'providers list', 'sunx create', '--model', '--effort', '--mode'],
+    'project-creator': ['sunshinex projects list', 'remote-hosts list', 'sunshinex projects add', '--name'],
+    'remote-host-creator': ['sunshinex remote-hosts list', 'remote-hosts add', 'remote-hosts test', 'auth'],
+    'channel-creator': ['channels list', 'projects list', 'providers list', 'quick-create begin', 'quick-create finish', 'verifyUrl', 'channels test', 'channels permissions'],
+    'custom-domain-creator': ['sunshinex paths', 'expose status', 'expose config', 'expose enable', 'Cloudflare'],
+  };
+  for (const [id, needles] of Object.entries(expectations)) {
+    const s = read(id);
+    for (const n of needles) assert.ok(s.includes(n), `${id} should mention ${n}`);
+    assert.ok(!/[\u4e00-\u9fff]/.test(s), `${id} must be English-only`);
+  }
+});
