@@ -180,3 +180,69 @@ test('runner dispose: 会话全 close、在飞 turn 收口不悬挂；关闭期 
     '关闭期 notice 经持久 sink 并盖 externalAgent',
   );
 });
+
+test('runner emitFromSession: deps+req 同一 pump（生产装配同函数）→ 单投递；sink-less 轮回退 base sink', async () => {
+  const sb = new FakeAcpSandbox();
+  wire(sb);
+  const sink: SessionEvent[] = [];
+  const pump = (e: SessionEvent): void => { sink.push(e); };
+  const runner = makeRunner(sb, { maxSessions: 4, sessionTtlMs: 60_000, onEvent: pump });
+  const r = await runner.run({ id: 'dsh', label: 'L', prompt: 'p', deadlineAt: Date.now() + 5000, onEvent: pump });
+  assert.ok(r.ok, `run 应成功:${r.ok ? '' : r.error.message}`);
+  const tokensAfterTurn1 = sink.filter((e) => e.type === 'token' && e.payload?.externalAgent === 'dsh');
+  assert.equal(tokensAfterTurn1.length, 1, '同函数双注册只收一次（turnSink 优先，双投=转录双份）');
+  const r2 = await runner.run({ id: 'dsh', label: 'L', prompt: 'p2', deadlineAt: Date.now() + 5000 });
+  assert.ok(r2.ok, `sink-less 续轮应成功:${r2.ok ? '' : r2.error.message}`);
+  assert.equal(sink.filter((e) => e.type === 'token' && e.payload?.externalAgent === 'dsh').length, 2, '第二轮 token 回退 base sink 恰一次');
+});
+
+test('runner sweepSessions: dead 残留超 TTL 先 close 结算再移除（worktree-kept notice 落 base sink）', async () => {
+  const sb = new FakeAcpSandbox();
+  wire(sb);
+  const events: SessionEvent[] = [];
+  const runner = makeRunner(sb, { maxSessions: 4, sessionTtlMs: 60_000, onEvent: (e) => events.push(e) });
+  const r = await runner.run({
+    id: 'dsh',
+    label: 'L',
+    prompt: 'p',
+    deadlineAt: Date.now() + 5000,
+    settle: () => 'worktree kept for inspection: /t',
+  });
+  assert.ok(r.ok);
+  sb.exit(1);
+  await flush();
+  const dead = await runner.control({ target: 'L', action: 'status' });
+  assert.ok(dead.ok && dead.value.state === 'dead', '会话死在表上（进程退出不结算）');
+  await runner.sweepSessions(Date.now() + 60_000 + 1);
+  const kept = events.find((e) => e.type === 'notice' && e.payload?.kind === 'worktree-kept');
+  assert.ok(kept !== undefined, '清扫先 close 结算（worktree-kept notice 出 base sink）');
+  assert.ok(!(await runner.control({ target: 'L', action: 'status' })).ok, '结算后会话已移除');
+});
+
+test('runner raceStart: 不响应 agent start 撞 deadline → EXTERNAL timed out 杀进程；abort → ABORTED 杀进程；判负后槽位释放可再跑', async () => {
+  const sb = new FakeAcpSandbox();
+  sb.handler = () => undefined; // initialize 无应答：start 悬挂面
+  const runner = makeRunner(sb, { maxSessions: 2, sessionTtlMs: 60_000 });
+  const t0 = Date.now();
+  const r1 = await runner.run({ id: 'dsh', label: 'L', prompt: 'p', deadlineAt: Date.now() + 50 });
+  assert.ok(!r1.ok);
+  assert.equal(r1.error.code, 'EXTERNAL');
+  assert.match(r1.error.message, /timed out/);
+  assert.ok(Date.now() - t0 < 5000, 'prompt 未开始即判负（deadline 到点，非长悬挂）');
+  assert.ok(sb.killed.length >= 1, '判负收口杀进程');
+  wire(sb);
+  const r2 = await runner.run({ id: 'dsh', label: 'L', prompt: 'p', deadlineAt: Date.now() + 5000 });
+  assert.ok(r2.ok, `判负后会话未登记/槽位已释放，同 label 再跑即新建成功:${r2.ok ? '' : r2.error.message}`);
+
+  const sb2 = new FakeAcpSandbox();
+  sb2.handler = () => undefined;
+  const runner2 = makeRunner(sb2);
+  const ac = new AbortController();
+  const p = runner2.run({ id: 'dsh', label: 'M', prompt: 'p', deadlineAt: Date.now() + 5000, signal: ac.signal });
+  await waitFor(() => sb2.stdinLines.some((l) => l.includes('initialize')), 'initialize 已发（conn 在座）');
+  ac.abort();
+  const r3 = await p;
+  assert.ok(!r3.ok);
+  assert.equal(r3.error.code, 'ABORTED');
+  assert.ok(sb2.killed.length >= 1, 'abort 判负收口杀进程');
+});
