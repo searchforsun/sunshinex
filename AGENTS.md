@@ -181,7 +181,7 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 | 规则 | 锚点 | 备注 |
 |---|---|---|
-| 提示词恒英文单语（§14 写链面） | `src/harness/prompt-language.test.ts` | 外观双语 `t()` 面另见 `src/i18n.test.ts` |
+| 提示词恒英文单语（§14 写链面） | `src/harness/prompt-language.test.ts` + `src/harness/prompt-language.plugins.test.ts` | 外观双语 `t()` 面另见 `src/i18n.test.ts`；插件技能 SKILL.md 英文守卫（含新建创作者技能）见 plugins 用例 |
 | 前缀缓存相邻帧稳定 / 动态面尾追（§10） | `src/harness/reactor.prefix.test.ts` | 组装面用例随改动强制项（§10 验证与回归） |
 | 稳定段 golden / Sunx 章程 / 共享行钉长（§10） | `src/harness/prompts/*.test.ts`（sunx-charter / entity-ref-line 等） | |
 | daemon 回执 ↔ GUI 模式表同源（§14） | `gui/src/i18n-notice.test.ts` | 防脱节锚 |
@@ -227,3 +227,6 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 | 来源举证：最终答复依赖网页来源时末尾列 sources 段，来源为 Markdown 超链接，仅列实际使用并核实的 URL，禁止编造未使用链接 | `src/harness/prompts/source-citation-line.test.ts` + `src/harness/prompts/sunx-charter.test.ts` | 稳定段共享输出约定（webfetch/websearch 等所有 web 来源通用，不进单工具描述） |
 | 异步按钮原地 loading：二次确认删除、保存、测试、清理、停止、创建等在途按钮原位显示旋转图标（保留原内容尺寸与可访问名）并禁连点；完成/失败后复位 | `gui/src/settings/__tests__/loading-feedback.test.tsx` | 2026-12-24 用户裁定「二次确认删除、图标按钮、文字按钮、耗时操作点击后原地 loading 图标」 |
 | 目录打开回调引用恒稳：menuDir 落定（点 Files 面包屑文件夹/目录芯片）不得换新 `openProjectDirectory`/`openDirectoryPath`/`openFileTab`；Chat 入参 `onPendingGoalDone` 恒稳，防 `DirOpenerContext`/ChatMemo 击穿致正文 markdown 文件 chip 重挂抖动 | `gui/src/use-app-links.test.tsx` | 2026-12-24 用户报障「点击侧栏文件对应文件夹，正文文件 chip 抖动」 |
+| 首方 CLI 安全放行（guard acceptEdits） | `src/harness/security/cli-allow.test.ts` + `src/harness/security/guard.cli.test.ts` | 仅单条简单命令 + 白名单子命令；read-only 保持拒绝；deny 规则与破坏性/自进程击杀底线先行 |
+| host-local 写入（远程会话 `write/edit host:'local'`） | `src/harness/security/chain.host-local.test.ts` + `src/harness/tools/builtin.host-local.test.ts` | 白名单含 `tmp/**`；审批 host 维度（`guard.host.test.ts`）；无会话快照/记忆副作用；ReadGuard `local:` 命名空间 |
+| Creator 技能/按钮映射（16 目标 → `sunshinex:*-creator` 实体 chip） | `src/harness/creator-skills.test.ts` + `gui/src/settings/__tests__/CreateInChat.test.tsx` | 四步协议 + 选项发现/用户想法校验；插件技能英文守卫 `prompt-language.plugins.test.ts` |
