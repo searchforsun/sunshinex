@@ -22,7 +22,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(REPO, 'src', 'i18n-catalog.generated.ts');
 const ROOTS = [path.join(REPO, 'src'), path.join(REPO, 'gui', 'src')];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-gui', 'build', '.git', '__tests__']);
-const SKIP_FILE = /\.test\.(ts|tsx)$|\.d\.ts$|i18n-catalog\.generated\.ts$/;
+const SKIP_FILE = /\.test\.(ts|tsx)$|\.d\.ts$|i18n-catalog\.generated\.ts$|catalog\.generated\.ts$/;
 
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
