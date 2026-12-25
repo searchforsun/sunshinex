@@ -1,26 +1,29 @@
 /** ExternalAgentRunner（spec §5）：外部 coding agent 拉起并收取终报——
  *  并发信号量护持（Semaphore 单点，帽 = maxConcurrent ?? externalConcurrentEnv()）→ 条目实时决议
  *  （resolve 每次调 load()，disabled 当未知——配置变更下轮即生效，spec §3.5）→ 传输分派：
- *  cli=headless 子进程（transports/cli.ts 单点：{prompt} argv / {promptFile} 临时简报文件 / 皆无 stdin）、
- *  acp=JSON-RPC over stdio（transports/acp.ts，approval 审批经 deps.ask 路由 §5.4）→ 输出方言解析
- *  （claude/codex 行缓冲喂 dialects 公共单点逐事件转发；text 全量缓冲兜底，不发 token 事件）→
- *  exit/deadline 竞速 + abort 杀树；按 spec §5.1 不二次登账（团队板外置成员复用本 runner）。
+ *  cli=headless 子进程（transports/cli.ts 单点：{prompt} argv / {promptFile} 临时简报文件 / 皆无 stdin），
+ *  输出方言解析（claude/codex 行缓冲喂 dialects 公共单点逐事件转发；text 全量缓冲兜底，不发 token 事件），
+ *  exit/deadline 竞速 + abort 杀树；acp=常驻会话状态机（acp/session.ts ExternalSession 单点：JSON-RPC
+ *  over stdio，approval 审批经 deps.ask 路由 §5.4）——同 label 隐式续轮复用同一进程/sessionId，
+ *  会话事件经 emitFromSession 统一盖戳合流（deps 常驻出口 + 轮期 turnSink）。按 spec §5.1 不二次登账
+ *  （团队板外置成员复用本 runner）。
  *  外部会话续跑（§5.7）：ok 终态双键登记
  *  （label/taskId → { specId, sessionId }，帽 32 FIFO），run(req.resume) 三态校验（在飞 INVALID_STATE /
  *  未登记 INVALID_ARG 带键清单 / 条目无 resumeArgs INVALID_ARG 明示）后以 resumeArgs 模板续跑同一
- *  外部 CLI 会话。错误通道归 Result EXTERNAL 域（resume 三态归 INVALID_* 域——校验面错误）。 */
+ *  外部 CLI 会话（ACP 续跑=同 label 隐式续轮，不经 resume 键）。错误通道归 Result EXTERNAL 域
+ *  （resume 三态归 INVALID_* 域——校验面错误）。 */
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { expandExternalAgentEnv, loadExternalAgents, type ExternalAgentSpec } from '../../config/external-agents';
-import { externalConcurrentEnv } from '../../config/termination-config';
+import { externalCancelGraceMsEnv, externalConcurrentEnv } from '../../config/termination-config';
 import { Result, ok, fail } from '../../result';
-import type { AskUserSeam, SessionEvent, ToolBackend } from '../../types';
+import type { AskUserSeam, ExternalSessionOptions, SessionEvent, ToolBackend } from '../../types';
 import { newId } from '../../ids';
+import { ExternalSession } from './acp/session';
 import { createDialectState, dialectResult, translateClaudeLine, translateCodexLine } from './dialects';
 import { Semaphore } from './semaphore';
 import { buildCliCommand } from './transports/cli';
-import { runAcpSession } from './transports/acp';
 
 export interface ExternalRunRequest {
   /** 配置条目 id（resolve 实时决议） */
@@ -42,6 +45,12 @@ export interface ExternalRunRequest {
   resume?: string;
   /** 方言翻译事件出口（token/tool-call/tool-result） */
   onEvent?: (e: SessionEvent) => void;
+  /** 本轮前对 ACP 会话 apply 的动态参数（model/mode/config；null/缺席=保持会话现状） */
+  sessionOptions?: ExternalSessionOptions | null;
+  /** 会话关闭/淘汰时的资源结算钩子（worktree 随会话：由 subagent 提供，返回非空保留说明） */
+  settle?: (cwd: string) => string | undefined;
+  /** teammate 持有的长驻会话置 pin（不参与 TTL/CAP 淘汰） */
+  pinned?: boolean;
 }
 
 export interface ExternalAgentRunnerDeps {
@@ -50,13 +59,17 @@ export interface ExternalAgentRunnerDeps {
   load?: () => { entries: ExternalAgentSpec[] };
   /** 运行时数据域（promptFile 落 <dataDir>/tmp/）；缺席落 os.tmpdir() 兜底 */
   dataDir?: string;
-  /** 问询接缝：acp 传输 approval:'ask' 审批路由用（ACP 客户端接线消费），缺席按 deny 兜底 */
+  /** 问询接缝：acp 传输 approval:'ask' 审批路由用（ACP 会话审批缝消费），缺席按 deny 兜底 */
   ask?: AskUserSeam;
   /** 并发帽：缺省 externalConcurrentEnv()（SUNSHINEX_EXTERNAL_CONCURRENT，缺省 10） */
   maxConcurrent?: number;
+  /** 会话级常驻事件出口（长驻会话/control/GUI 用）：与 run 期 onEvent 合流（externalAgent 统一盖戳） */
+  onEvent?: (e: SessionEvent) => void;
+  /** 取消宽限（缺省 externalCancelGraceMsEnv()） */
+  cancelGraceMs?: number;
 }
 
-export type ExternalRunResult = { reply: string; tokens: number };
+export type ExternalRunResult = { reply: string; tokens: number; stopReason?: string };
 
 const TEXT_CAP = 512 * 1024;
 const DIAG_CAP = 2048;
@@ -82,6 +95,13 @@ export class ExternalAgentRunner {
   /** 在飞键集（label + taskId，Set 去重）：runner 级在飞判据单点——持槽起止即登记窗口，
    *  resume 预检对在飞目标报 INVALID_STATE（§5.7） */
   private readonly activeKeys = new Set<string>();
+  /** ACP 常驻会话表（key=label/teammate 名；taskId 别名经 aliases 解析；本阶段无 TTL/CAP 淘汰） */
+  private readonly sessions = new Map<string, ExternalSession>();
+  private readonly aliases = new Map<string, string>();
+  /** 轮期事件出口（req.onEvent 按 session.key 登记）：会话事件经 emitFromSession 盖戳后双 sink 分流 */
+  private readonly turnSinks = new Map<string, (e: SessionEvent) => void>();
+  private readonly onEvent: ((e: SessionEvent) => void) | undefined;
+  private readonly cancelGraceMs: number;
 
   constructor(deps: ExternalAgentRunnerDeps) {
     this.sandbox = deps.sandbox;
@@ -89,6 +109,8 @@ export class ExternalAgentRunner {
     this.dataDir = deps.dataDir;
     this.ask = deps.ask;
     this.semaphore = new Semaphore(deps.maxConcurrent ?? externalConcurrentEnv());
+    this.onEvent = deps.onEvent;
+    this.cancelGraceMs = deps.cancelGraceMs ?? externalCancelGraceMsEnv();
   }
 
   /** 条目决议实时读清单（disabled 当未知）：配置变更后下一个调用即按新清单决议（spec §3.5 下轮生效） */
@@ -103,8 +125,8 @@ export class ExternalAgentRunner {
 
   /** resume 三态校验单点（§5.7；SubagentRunner.validateSpawnInput 薄委托同源——校验只读现行登记与
    *  实时清单，validate 面零状态副本）：在飞 → INVALID_STATE；未登记 → INVALID_ARG 带可续跑键清单
-   *  （≤12 组，条目归属 specId 随行）；命中但当前决议条目不可续跑 → INVALID_ARG 明示（acp 传输配了 resumeArgs 同拒——text/acp
-   *  方言不产出 session id，显式拒绝防配置形同虚设）。run() 持槽后幂等重校验 */
+   *  （≤12 组，条目归属 specId 随行）；命中但当前决议条目不可续跑 → INVALID_ARG 明示（显式 resume 仅
+   *  cli 传输——ACP 续轮走同 label 隐式续轮不经 resume 键，显式拒绝防配置形同虚设）。run() 持槽后幂等重校验 */
   validateResume(id: string, resume: string): Result<void> {
     const r = this.resolveResumeTarget(id, resume);
     return r.ok ? ok(undefined) : r;
@@ -162,19 +184,24 @@ export class ExternalAgentRunner {
     try {
       // 轮边界事件（model-start/done）：外部一次 run = 转录一「大轮次」——内核开 run 条/封段，
       // 每任务独立轮（非插入会话）；done 封段后 RunFooter 复制钮+时间/活动卡状态齐备。
-      if (req.onEvent !== undefined) {
-        req.onEvent({ type: 'model-start', ts: Date.now(), payload: { subagent: req.label, externalAgent: req.id } });
+      // 出口=run 期 onEvent 优先、缺席回退 deps 常驻出口（bare label 直驱/同 label 续轮时轮边界不丢）——
+      // 单一出口防双份边界事件；会话级事件走 emitFromSession 双 sink 合流，与此互不重叠
+      const boundary = req.onEvent ?? this.onEvent;
+      if (boundary !== undefined) {
+        boundary({ type: 'model-start', ts: Date.now(), payload: { subagent: req.label, externalAgent: req.id } });
       }
       const r = await this.runHeld(req);
-      if (req.onEvent !== undefined) {
-        req.onEvent({
+      if (boundary !== undefined) {
+        boundary({
           type: 'done',
           text: r.ok ? r.value.reply : '',
           ts: Date.now(),
           payload: {
             subagent: req.label,
             externalAgent: req.id,
-            ...(r.ok ? { tokensUsed: r.value.tokens } : { stopReason: 'error' }),
+            ...(r.ok
+              ? { tokensUsed: r.value.tokens, ...(r.value.stopReason !== undefined ? { stopReason: r.value.stopReason } : {}) }
+              : { stopReason: 'error' }),
           },
         });
       }
@@ -186,11 +213,17 @@ export class ExternalAgentRunner {
     }
   }
 
-  /** 持槽执行前置：条目决议 → 续跑幂等重校验 → 传输/方言分派 → 简报文件落盘（run 收束 finally 删除） */
+  /** 持槽执行前置：条目决议 → 传输分派（acp=常驻会话 runAcp 单点）→ 续跑幂等重校验 → 方言校验 →
+   *  简报文件落盘（run 收束 finally 删除） */
   private async runHeld(req: ExternalRunRequest): Promise<Result<ExternalRunResult>> {
     const spec = this.resolve(req.id);
     if (spec === undefined) {
       return fail('EXTERNAL', unknownExternalAgentMessage(req.id, this.enabledIds()));
+    }
+    // acp 传输：常驻会话状态机（acp/session.ts ExternalSession）承接——同 label 隐式续轮、事件盖戳
+    // 合流、approval:'ask' 审批经 deps.ask 路由（§5.4，headless 缺席按 deny 兜底）在 runAcp 内闭环
+    if (spec.transport === 'acp') {
+      return this.runAcp(spec, req);
     }
     // 续跑路径（§5.7）：持槽后幂等重校验（run() 预检与持槽间登记面可能变化——排队期目标收束/淘汰）；
     // 命中即取 session id，args 模板换 resumeArgs（{session} 占位在命令拼装单点替换）
@@ -202,9 +235,9 @@ export class ExternalAgentRunner {
       resumeArgs = spec.resumeArgs;
       resumeSessionId = target.value.sessionId;
     }
-    // 事件单点盖戳（GUI 外置产品图标面）：转发事件 payload 补 externalAgent=条目 id——acp/cli 两
-    // 传输共用此出口（acp 经 req.onEvent 转发、cli 经 executeCli 的 emit 单点），GUI 按
-    // id→command→产品 logo 渲染子智能体页签与转录头；既有字段（subagent 等）原样保留
+    // 事件单点盖戳（GUI 外置产品图标面）：转发事件 payload 补 externalAgent=条目 id——CLI 传输经
+    // executeCli 的 emit 单点转发，GUI 按 id→command→产品 logo 渲染子智能体页签与转录头；既有字段
+    // （subagent 等）原样保留（ACP 传输不经此包装——emitFromSession 已盖戳，双盖冗余）
     const stamped: ExternalRunRequest =
       req.onEvent === undefined
         ? req
@@ -214,11 +247,6 @@ export class ExternalAgentRunner {
               req.onEvent?.({ ...e, payload: { ...e.payload, externalAgent: req.id } });
             },
           };
-    if (spec.transport === 'acp') {
-      // acp 传输经 ACP 客户端（transports/acp.ts）：JSON-RPC over stdio；approval:'ask' 审批经 deps.ask 路由（§5.4，
-      // headless 缺席按 deny 兜底在客户端内裁决）
-      return runAcpSession(spec, stamped, this.sandbox, this.ask !== undefined ? { ask: this.ask } : undefined);
-    }
     if (spec.dialect !== 'text' && spec.dialect !== 'claude-stream-json' && spec.dialect !== 'codex-jsonl') {
       return fail('EXTERNAL', `external agent "${req.id}" has unsupported dialect "${spec.dialect}" for cli transport`);
     }
@@ -251,6 +279,103 @@ export class ExternalAgentRunner {
           // 收割失败吞（句柄占用等）：tmp 残留无害，不遮执行终值
         }
       }
+    }
+  }
+
+  /** 会话事件盖戳合流单点：payload 补 externalAgent=条目 id（subagent 等既有字段原样保留）后双 sink
+   *  分流——deps 常驻出口（长驻会话/control/GUI）+ 轮期 turnSink（req.onEvent）。轮外事件（进程退出
+   *  notice 等）仅常驻出口可见；轮期事件双份到达属预期（两 sink 各自独立消费者） */
+  private emitFromSession(sessionKey: string, specId: string, e: SessionEvent): void {
+    const stamped: SessionEvent = { ...e, payload: { ...(e.payload ?? {}), externalAgent: specId } };
+    this.onEvent?.(stamped);
+    this.turnSinks.get(sessionKey)?.(stamped);
+  }
+
+  /** 会话查找：key 精确命中，taskId 别名经 aliases 归一（返回 canonical key 供登记面续写） */
+  private lookupSession(key: string): { key: string; session: ExternalSession } | undefined {
+    const trimmed = key.trim();
+    const canonical = this.aliases.get(trimmed) ?? trimmed;
+    const session = this.sessions.get(canonical);
+    return session !== undefined ? { key: canonical, session } : undefined;
+  }
+
+  /** ACP 会话构造单点：runner 级 deps（sandbox/ask/cancelGraceMs）与 req 级参数（cwd/settle）在此装配；
+   *  事件经 emitFromSession 盖戳（勿再包 stamped——双盖冗余） */
+  private newAcpSession(key: string, spec: ExternalAgentSpec, req: ExternalRunRequest, resumeSessionId?: string): ExternalSession {
+    return new ExternalSession({
+      key,
+      spec,
+      cwd: req.cwd ?? process.cwd(),
+      sandbox: this.sandbox,
+      ...(this.ask !== undefined ? { ask: this.ask } : {}),
+      approval: spec.approval ?? 'ask',
+      onEvent: (e) => this.emitFromSession(key, spec.id, e),
+      ...(resumeSessionId !== undefined ? { resumeSessionId } : {}),
+      ...(req.settle !== undefined ? { settle: req.settle } : {}),
+      cancelGraceMs: this.cancelGraceMs,
+    });
+  }
+
+  /** ACP 执行体（常驻会话 §6）：同 label 命中即续轮（隐式续跑——不经 resume 键）；label 已绑定其他
+   *  档案拒 INVALID_ARG（不混上下文）；dead 会话按能力 reopen 或重建；turn 中拒 INVALID_STATE（等当
+   *  前轮收束）。taskId → aliases 别名 + §5.7 双键登记；pinned 置会话 pin；sessionOptions 轮前
+   *  configure；req.onEvent 轮期登记 turnSinks（finally 摘除——出口只在轮窗口在场） */
+  private async runAcp(spec: ExternalAgentSpec, req: ExternalRunRequest): Promise<Result<ExternalRunResult>> {
+    let session: ExternalSession | undefined;
+    let sessionKey = req.label;
+    let created = false;
+    const found = this.lookupSession(req.label);
+    if (found !== undefined) {
+      if (found.session.specId !== spec.id) {
+        return fail('INVALID_ARG', `label "${req.label}" is bound to external agent "${found.session.specId}"; use another label or close that session first`);
+      }
+      session = found.session;
+      sessionKey = found.key;
+    }
+    if (session === undefined) {
+      session = this.newAcpSession(sessionKey, spec, req);
+      created = true;
+    }
+    if (created) {
+      const started = await session.start();
+      if (!started.ok) return started;
+      this.sessions.set(sessionKey, session);
+    } else if (session.state === 'dead') {
+      if (session.canResume()) {
+        const reopened = await session.reopen();
+        if (!reopened.ok) return reopened;
+      } else {
+        await session.close();
+        this.sessions.delete(sessionKey);
+        session = this.newAcpSession(sessionKey, spec, req);
+        const started = await session.start();
+        if (!started.ok) return started;
+        this.sessions.set(sessionKey, session);
+      }
+    } else if (session.state !== 'ready') {
+      return fail('INVALID_STATE', `session "${session.key}" is ${session.state} — wait for the current turn to finish`);
+    }
+    if (req.taskId !== undefined) this.aliases.set(req.taskId, session.key);
+    if (req.pinned === true) session.pinned = true;
+    if (session.sessionId !== undefined) {
+      this.rememberResumeSession(req.label, req.taskId, spec.id, session.sessionId);
+      if (session.key !== req.label) this.rememberResumeSession(session.key, undefined, spec.id, session.sessionId);
+    }
+    if (req.sessionOptions !== undefined && req.sessionOptions !== null) {
+      const configured = await session.configure(req.sessionOptions);
+      if (!configured.ok) return configured;
+    }
+    if (req.onEvent !== undefined) this.turnSinks.set(session.key, req.onEvent);
+    try {
+      const r = await session.prompt(req.prompt, {
+        deadlineAt: req.deadlineAt,
+        ...(req.signal !== undefined ? { signal: req.signal } : {}),
+        label: req.label,
+      });
+      if (!r.ok) return r;
+      return ok({ reply: r.value.reply, tokens: r.value.tokens, stopReason: r.value.stopReason });
+    } finally {
+      if (req.onEvent !== undefined) this.turnSinks.delete(session.key);
     }
   }
 
