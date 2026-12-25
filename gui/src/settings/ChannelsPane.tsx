@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SquarePen } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
@@ -104,9 +105,11 @@ interface ChannelsPaneProps {
   /** embedded：远程控制弹窗右列嵌入形态——撤页头/简介/「+ 新增通道」工具栏
    *  （快建入口两钮即创建面，冗余内容不再重复），列表/空态/弹窗/toast 原样 */
   readonly variant?: 'pane' | 'embedded';
+  /** 「在会话中创建」入口(可选):工具条按钮点击上抛；embedded 形态在通道体顶部保留入口 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, variant = 'pane' }: ChannelsPaneProps): JSX.Element {
+export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, variant = 'pane', onCreateInChat }: ChannelsPaneProps): JSX.Element {
   const cached = swrGet<ChannelsCacheShape>(conn, CHANNELS_CACHE_KEY);
   /** 工作区行清单(公共项目组件 C2+:通道弹窗工作区字段换 ProjectSelect;挂载拉取一次,失败空降;
    *  起可刷新——改名/新建后回源) */
@@ -484,6 +487,17 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   const loading = drafts === null && loadError === '';
   const busy = savingId !== '';
   const editingDraft = modal?.mode === 'edit' ? drafts?.find((d) => d.id === modal.id) : undefined;
+  const createInChatButton = onCreateInChat !== undefined ? (
+    <button
+      type="button"
+      className="sx-add-button sx-create-in-chat"
+      aria-label={t('Create in chat', '在会话中创建')}
+      onClick={() => onCreateInChat()}
+    >
+      <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+      {t('Create in chat', '在会话中创建')}
+    </button>
+  ) : null;
   return (
     <section className="sx-settings-form" aria-label="settings pane channels">
       {/* embedded 变体撤页头/简介/新增工具栏——宿主快建入口即创建面 */}
@@ -499,7 +513,11 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
           <button type="button" className="sx-add-button" onClick={() => openModal(null)}>
             {t('+ New channel', '+ 新增通道')}
           </button>
+          {createInChatButton}
         </div>
+      )}
+      {variant === 'embedded' && createInChatButton !== null && (
+        <div className="sx-res-toolbar">{createInChatButton}</div>
       )}
       {loadError !== '' && (
         <>

@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { remoteRootOf } from '../root-scheme';
 import { RemoteHostForm } from '../components/remote-host-form';
 import { ModalShell } from '../components/modal-shell';
+import { openCreateInChat } from './create-in-chat-bus';
 
 /**
  * 服务端目录选择器(G3.5 首页会话创建入口)——两段式统一弹窗(remote-workspace-ssh Task 12,
@@ -248,6 +249,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
               <RemoteHostForm
                 onCreate={conn.remoteHostCreate}
                 {...(conn.remoteHostTest !== undefined ? { onTest: conn.remoteHostTest } : {})}
+                onCreateInChat={() => openCreateInChat('remote-hosts')}
                 onCreated={(h: RemoteHost) => {
                   refreshHosts();
                   setShowAdd(false);

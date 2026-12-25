@@ -8,6 +8,7 @@ import { EmptyState, ErrorBanner } from './components';
 import { ModalShell } from '../components/modal-shell';
 import { RemoteHostForm } from '../components/remote-host-form';
 import { BusyContent } from '../components/busy';
+import { openCreateInChat } from './create-in-chat-bus';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
 
 /**
@@ -282,6 +283,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
               key={editing.id}
               initial={editing}
               onUpdate={(patch) => conn.remoteHostUpdate(editing.id, patch)}
+              onCreateInChat={() => openCreateInChat('remote-hosts')}
               onCreated={() => {
                 setModal(null);
                 load();
@@ -293,6 +295,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                落档即收弹窗,初始化(分阶段测试)在卡片上流式进行——不在表单里等测试结果 */
             <RemoteHostForm
               onCreate={conn.remoteHostCreate}
+              onCreateInChat={() => openCreateInChat('remote-hosts')}
               onCreated={(created) => {
                 setModal(null);
                 load();

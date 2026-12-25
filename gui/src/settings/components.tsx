@@ -12,6 +12,7 @@ import { BusyContent } from '../components/busy';
 import { ProjectSelect, projectRowIcon, projectRowLabel, type ProjectSelectConn, type ProjectSelectRow } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
 import { usePopOutsideClose } from '../use-pop-outside-close';
+import { openCreateInChat } from './create-in-chat-bus';
 import type { WorkspaceRow } from '../../src/connection';
 
 /** 统一开关(「设置页所有开关换胶囊按钮,黑白灰配色,不要绿色,稍大」):
@@ -185,6 +186,7 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
             fetchRows();
           }}
           onCancel={() => setCreateOpen(false)}
+          onCreateInChat={() => openCreateInChat('project')}
         />
       )}
     </div>

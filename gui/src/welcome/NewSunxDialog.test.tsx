@@ -5,6 +5,7 @@ import { NewSunxDialog } from './NewSunxDialog';
 import type { NewSunxConn } from './NewSunxDialog';
 import { RecentsSection } from '../sidebar/project-menu-recents';
 import type { SessionRow } from '../connection';
+import { openCreateInChat, setCreateInChatHandler } from '../settings/create-in-chat-bus';
 
 /**
  * 新建 Sunx 创建弹窗(sunx P1 Task 6;2026-11-15 工作目录改版=欢迎页 useWelcomeWorkspaces 单点
@@ -68,6 +69,7 @@ function Harness(props: { conn: NewSunxConn; onOpenSession?: (sessionId: string,
 afterEach(() => {
   // 壳 IPC 桩清理(添加新目录用例注入;漏清会漏到别的用例的浏览通道)
   delete (window as unknown as { sunshinex?: unknown }).sunshinex;
+  setCreateInChatHandler(null);
 });
 
 describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)', () => {
@@ -196,6 +198,28 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
     expect(await screen.findByRole('alert')).toBeDefined();
     expect(screen.getByRole('dialog', { name: 'New Sunx' })).toBeDefined(); // 停留
     expect((screen.getByRole('button', { name: bi('Create', '创建') }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('onCreateInChat 在会话中创建入口:缺省不渲染;传入后点击=先关弹窗再触发 sunx 目标', () => {
+    const conn = makeConn();
+    const absent = render(<NewSunxDialog open onClose={() => {}} conn={conn} onOpenSession={() => {}} />);
+    expect(screen.queryByRole('button', { name: bi('Create in chat', '在会话中创建') })).toBeNull();
+    absent.unmount();
+    const spy = vi.fn();
+    setCreateInChatHandler(spy);
+    const onClose = vi.fn();
+    render(
+      <NewSunxDialog
+        open
+        onClose={onClose}
+        conn={conn}
+        onOpenSession={() => {}}
+        onCreateInChat={() => openCreateInChat('sunx')}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: bi('Create in chat', '在会话中创建') }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith('sunx');
   });
 });
 

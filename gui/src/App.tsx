@@ -48,7 +48,7 @@ import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
 import { ChannelsPane } from './settings/ChannelsPane';
-import { setCreateInChatHandler } from './settings/create-in-chat-bus';
+import { openCreateInChat, setCreateInChatHandler } from './settings/create-in-chat-bus';
 import { useAppExpose } from './use-app-expose';
 import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 
@@ -1149,10 +1149,15 @@ function AppShell(): JSX.Element {
               autoOpen={exposeAutoCreate}
               onAutoOpenConsumed={() => setExposeAutoCreate(null)} /* 消费即清零——弹窗重开不再自动弹创建页 */
               variant="embedded"
+              onCreateInChat={() => {
+                closeExposeStable(); // 远程访问弹窗承载 embedded 通道面：先收本弹窗再预填欢迎页
+                openCreateInChat('channel');
+              }}
             />
           ) : undefined
         }
         onQuickCreate={(kind) => setExposeAutoCreate({ kind, seq: (exposeAutoSeqRef.current += 1) })}
+        onCreateInChatCustomDomain={() => openCreateInChat('custom-domain')}
         customHost={exposeCustomHost}
         customToken={exposeCustomToken}
         customEnabled={exposeCustomEnabled}

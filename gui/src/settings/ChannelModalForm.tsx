@@ -10,6 +10,7 @@ import { MultiSelect, SecretInput, Select } from '../components/controls';
 import { ProjectSelect, pillDeviceLabel, projectRowLabel, TwoPartLabel } from '../project-picker/ProjectSelect';
 import { ProjectCreateDialog, type ProjectCreateConn } from '../project-picker/ProjectCreateDialog';
 import { FullAccessConfirmDialog } from '../composer/full-access-confirm';
+import { openCreateInChat } from './create-in-chat-bus';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
 
@@ -355,6 +356,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             project.refreshRows();
           }}
           onCancel={() => setCreateOpen(false)}
+          onCreateInChat={() => openCreateInChat('project')}
         />
       )}
       {faConfirmOpen && (

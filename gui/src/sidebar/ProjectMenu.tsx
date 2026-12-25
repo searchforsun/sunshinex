@@ -13,6 +13,7 @@ import { workspaceEditSnapshot } from '../project-picker/use-rename-workspace';
 import { useRenameWorkspace } from '../project-picker/use-rename-workspace';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { NewGroupDialog } from '../welcome/NewGroupDialog';
+import { openCreateInChat } from '../settings/create-in-chat-bus';
 import { DirectoryTab } from '../tabs/DirectoryTab';
 import { NavButtons } from '../NavButtons';
 import type { NavControls } from '../nav-history';
@@ -1076,6 +1077,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             conn={conn}
             onConfirm={onProjectCreated}
             onCancel={() => setCreateOpen(false)}
+            onCreateInChat={() => openCreateInChat('project')}
           />
         )}
         {/* 「重命名项目」弹窗(公共项目组件 Task C2):组头 ⋯→重命名与 ProjectSelect 行菜单同一
@@ -1089,6 +1091,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             conn={conn}
             onOpenSession={openCreatedSunx}
             defaultGroupId={sunxDefaultGroupId}
+            onCreateInChat={() => openCreateInChat('sunx')}
           />
         )}
         {/* 侧栏双击编辑:普通会话改名弹窗 */}
@@ -1115,6 +1118,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             }}
             conn={conn}
             onClose={() => setSunxEditTarget(null)}
+            onCreateInChat={() => openCreateInChat('sunx')}
             onEdited={(name) => {
               const target = sunxEditTarget;
               setSunxEditTarget(null);
@@ -1130,6 +1134,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             open
             conn={conn}
             onClose={() => setNewGroupOpen(false)}
+            onCreateInChat={() => openCreateInChat('sunx-group')}
             onCreated={() => { setNewGroupOpen(false); reloadSunxGroups(); window.dispatchEvent(new CustomEvent('sunx-groups-changed')); }}
           />
         )}

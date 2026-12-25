@@ -28,6 +28,7 @@ import { PlusAddIcon } from '../components/project-row-ui';
 import type { WelcomeComposerConn } from './welcome-conn';
 import { useConfigChanged } from '../use-config-changed';
 import { usePopOutsideClose } from '../use-pop-outside-close';
+import { openCreateInChat } from '../settings/create-in-chat-bus';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
@@ -407,6 +408,7 @@ export function WelcomeComposer({
               refreshRows();
             }}
             onCancel={() => setCreateOpen(false)}
+            onCreateInChat={() => openCreateInChat('project')}
           />
         )}
         {/* 输入卡 = 会话中同一份 ComposerCard(唯一差异:欢迎页在卡外多项目选择条)。

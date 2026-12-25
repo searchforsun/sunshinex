@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Cloud, FileText, FolderPlus, MessagesSquare, Monitor } from 'lucide-react';
+import { Cloud, FileText, FolderPlus, MessagesSquare, Monitor, SquarePen } from 'lucide-react';
 import { SunxMark } from '../sunx-icon';
 import type { DirPickerResp, SunxTemplateEntry } from '../connection';
 import type { SunxGroupRow } from '../connection-types';
@@ -15,6 +15,7 @@ import { NewGroupDialog } from './NewGroupDialog';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { swrGet, swrSet } from '../swr-cache';
+import { openCreateInChat } from '../settings/create-in-chat-bus';
 
 /**
  * 「新建 Sunx」弹窗——创建/编辑双模式(sunx P1 Task 6; 「编辑 Sunx 复用创建
@@ -94,10 +95,12 @@ interface NewSunxDialogProps {
   /** 编辑模式成功回显(换挂 ChatTopbar):改名落盘后宿主乐观上屏+侧栏联动
    *  (adoptTitle 通道——弹窗自管 renameSession,通道不重发,防双尾追同步行) */
   readonly onEdited?: (name: string) => void;
+  /** 「在会话中创建」入口(可选):传入即渲染按钮,点击先关弹窗再上抛(宿主接 bus 目标) */
+  readonly onCreateInChat?: () => void;
 }
 
 export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
-  const { open, onClose, conn, onOpenSession } = props;
+  const { open, onClose, conn, onOpenSession, onCreateInChat } = props;
   const edit = props.edit;
   const isEdit = edit !== undefined;
   const [name, setName] = useState('');
@@ -507,6 +510,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
                   refreshRows();
                 }}
                 onCancel={() => setCreateOpen(false)}
+                onCreateInChat={() => openCreateInChat('project')}
               />
             )}
           </div>
@@ -551,6 +555,21 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           </p>
         )}
         <footer className="dirpicker-foot">
+          {onCreateInChat !== undefined && (
+            <button
+              type="button"
+              className="sx-add-button sx-create-in-chat"
+              aria-label={t('Create in chat', '在会话中创建')}
+              disabled={busy}
+              onClick={() => {
+                onClose();
+                onCreateInChat();
+              }}
+            >
+              <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('Create in chat', '在会话中创建')}
+            </button>
+          )}
           <button type="button" disabled={busy} onClick={onClose}>
             {t('Cancel', '取消')}
           </button>
@@ -571,6 +590,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             open
             conn={conn}
             onClose={() => setGroupDialogOpen(false)}
+            onCreateInChat={() => openCreateInChat('sunx-group')}
             onCreated={(g) => {
               setGroupDialogOpen(false);
               setGroups((prev) => [...prev.filter((x) => x.id !== g.id), { id: g.id, name: g.name }]);

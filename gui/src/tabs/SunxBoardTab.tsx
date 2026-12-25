@@ -8,6 +8,7 @@ import { relTime, withMinSpin } from '../ui-util';
 import { wsName } from '../ui-util';
 import { groupIdOf } from '../group-contract';
 import { NewSunxDialog } from '../welcome/NewSunxDialog';
+import { openCreateInChat } from '../settings/create-in-chat-bus';
 import { TabRefreshButton } from './tab-bits';
 import { aggregateSunxCards, assembleSunxCards, sunxSectionsOf, sunxSnapOf, type SunxCard, type SunxSnapSlice } from './sunx-board';
 
@@ -224,6 +225,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
           onClose={() => setDialogOpen(false)}
           conn={conn}
           {...(groupId !== undefined ? { defaultGroupId: groupId } : {})}
+          onCreateInChat={() => openCreateInChat('sunx')}
           onOpenSession={(sessionId, root) => onOpenInstance?.({ sessionId, root })} // 新建=canonical,裸 openSession
         />
       )}

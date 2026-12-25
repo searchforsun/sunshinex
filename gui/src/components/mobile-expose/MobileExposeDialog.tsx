@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, CircleAlert, Copy, Eye, EyeOff, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, Unlink } from 'lucide-react';
+import { Check, CircleAlert, Copy, Eye, EyeOff, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, SquarePen, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
 import { t } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
@@ -72,8 +72,10 @@ export function MobileExposeDialog(props: {
   /** 刷新连接（=onEnable 重生语义）：开关二次确认切换成功后自动调用（用户裁定「开启和关闭后
    *  刷新连接」）；缺席=旧测试装配（开关只落状态不刷新） */
   readonly onRefreshLink?: () => void;
+  /** 自定义域名弹层「在会话中创建」入口(可选):传入即渲染按钮,点击先关本弹窗再上抛 */
+  readonly onCreateInChatCustomDomain?: () => void;
 }): JSX.Element | null {
-  const { open, state, token, channelsSlot, onQuickCreate, onClose, onEnable, onDisable, customHost, customToken, customEnabled, onSaveCustomHost, onToggleCustomEnabled, onRefreshLink } = props;
+  const { open, state, token, channelsSlot, onQuickCreate, onClose, onEnable, onDisable, customHost, customToken, customEnabled, onSaveCustomHost, onToggleCustomEnabled, onRefreshLink, onCreateInChatCustomDomain } = props;
   const { status: copied, copy } = useCopyFeedback();
   /** 二次确认：刷新=旧链接与二维码立即失效需重扫；停止=手机端断开；
    *  custom-on/off=命名隧道启用开关切换（「开关二次确认,切完刷新连接」）——
@@ -377,6 +379,21 @@ export function MobileExposeDialog(props: {
                 )}
               </div>
               <div className="sx-card-actions sx-editor-modal-actions">
+                {onCreateInChatCustomDomain !== undefined && (
+                  <button
+                    type="button"
+                    className="sx-add-button sx-create-in-chat"
+                    aria-label={t('Create in chat', '在会话中创建')}
+                    disabled={savingCustom}
+                    onClick={() => {
+                      onClose();
+                      onCreateInChatCustomDomain();
+                    }}
+                  >
+                    <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {t('Create in chat', '在会话中创建')}
+                  </button>
+                )}
                 <button type="button" disabled={savingCustom} onClick={() => setCustomOpen(false)}>{t('Cancel', '取消')}</button>
                 <button type="button" className="primary" disabled={savingCustom} aria-busy={savingCustom} onClick={saveCustom}>
                   <BusyContent busy={savingCustom}>{t('Save', '保存')}</BusyContent>

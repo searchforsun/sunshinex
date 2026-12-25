@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { RemoteHostForm } from '../remote-host-form';
 import type { RemoteHost, RemoteHostInput } from '../../connection-types';
+import { openCreateInChat, setCreateInChatHandler } from '../../settings/create-in-chat-bus';
 
 /**
  * RemoteHostForm 表单件桩测(remote-workspace-ssh Task 12):「添加远程主机」单点表单组件
@@ -21,6 +22,10 @@ import type { RemoteHost, RemoteHostInput } from '../../connection-types';
 /** 双语容忍正解(D37 家族,dirpicker.test 同款):测试环境钉 en,单语 zh 钉必脆——双语 regex */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+
+afterEach(() => {
+  setCreateInChatHandler(null);
+});
 
 const createdHost: RemoteHost = {
   id: 'h-new', name: 'box', host: 'ops@10.0.0.8', port: 22, auth: 'key', enabled: true,
@@ -259,5 +264,19 @@ describe('RemoteHostForm(添加远程主机表单件;T12 内联卡/T13 设置 pa
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
     expect((onUpdate.mock.calls[0]![0] as Partial<RemoteHostInput>).host).toBe('ops@lab-alias');
+  });
+
+  it('onCreateInChat 在会话中创建入口:缺省不渲染;传入后点击=先收起表单再触发 remote-hosts 目标', () => {
+    const onCreate = vi.fn(async () => ({ ok: true as const, host: createdHost }));
+    const absent = render(<RemoteHostForm onCreate={onCreate} onCancel={() => {}} />);
+    expect(screen.queryByRole('button', { name: bi('Create in chat', '在会话中创建') })).toBeNull();
+    absent.unmount();
+    const spy = vi.fn();
+    setCreateInChatHandler(spy);
+    const onCancel = vi.fn();
+    render(<RemoteHostForm onCreate={onCreate} onCancel={onCancel} onCreateInChat={() => openCreateInChat('remote-hosts')} />);
+    fireEvent.click(screen.getByRole('button', { name: bi('Create in chat', '在会话中创建') }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith('remote-hosts');
   });
 });

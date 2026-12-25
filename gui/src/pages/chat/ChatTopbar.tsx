@@ -18,6 +18,7 @@ import { COPY_RESET_MS } from '../../use-copy-feedback';
 import { isTouchMode } from '../../touch-hover';
 import { swrGet } from '../../swr-cache';
 import { usePopOutsideClose } from '../../use-pop-outside-close';
+import { openCreateInChat } from '../../settings/create-in-chat-bus';
 
 /** 会话顶栏(D32 第六批批F-3 自 Chat.tsx 平移,行为零变化):标题(空/改/显三态,点击重命名)
  *  + 动态计数钮(待办/任务板)+ 侧栏展开钮。标题编辑态与草稿留宿主。
@@ -775,6 +776,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
         conn={conn}
         onClose={() => setCharterOpen(false)}
         onEdited={onAdoptTitle} // 改名乐观上屏+侧栏联动(dialog 自管 renameSession 落盘,通道不重发)
+        onCreateInChat={() => openCreateInChat('sunx')}
       />
     )}
     </>
