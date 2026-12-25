@@ -4,8 +4,8 @@ import { flagList } from '../entry-shared';
 import type { CliArgs } from '../entry-shared';
 import { isPathForm } from './dir-arg';
 
-/** 可重复 flag 清单：出现多次不覆盖、依次收集为数组（--add-dir；mcp/external-agents 族的 --arg/--env/--header/--disabled-tool/--probe-arg 同为多值旗） */
-const REPEATABLE_FLAGS = new Set(['add-dir', 'arg', 'env', 'header', 'disabled-tool', 'probe-arg']);
+/** 可重复 flag 清单：出现多次不覆盖、依次收集为数组（--add-dir；mcp/external-agents 族的 --arg/--env/--header/--disabled-tool/--probe-arg；channels 族的 --allow-user-id/--allow-chat-id 同为多值旗） */
+const REPEATABLE_FLAGS = new Set(['add-dir', 'arg', 'env', 'header', 'disabled-tool', 'probe-arg', 'allow-user-id', 'allow-chat-id']);
 
 export function parseArgs(argv: string[]): CliArgs {
   const flags: Record<string, string | boolean | string[]> = {};
@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'paths', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'channels', 'paths', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -98,6 +98,10 @@ export function usageText(): string {
                                           manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<t>] | --url=<u> [--header=K:V] [--disabled-tool=<t>] | --spec-file=<abs>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
   sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <dir>] [--json]
                                           manage model providers (add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]; set <name> incremental; model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large] [--params-file=<json>]; model remove|move <provider> <model> [--direction=up|down]; model test <provider> <model> [--json]; key <name> prompts hidden input; test <name> probes <baseUrl>/models; list --json prints {providers, choices})
+  sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<n>] [--secret=<s>] [--app-id=<id>] [--root=auto|<root>] [--mode=read-only|acceptEdits|full-access] [--model=<m>] [--effort=<e>] [--allow=first-user|list|all] [--allow-user-id=<u>]... [--allow-chat-id=<c>]... [--session-kind=sunx] [--charter-file=<path>] [--commands=<csv>] | --spec-file=<abs> [--consume-spec] [--json]
+  sunshinex channels update <id> (channel flags | --spec-file=<abs>) [--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]
+  sunshinex channels quick-create begin [--spec-file=<abs>] [--json] | finish <deviceCode> [--spec-file=<abs> | channel flags] [--timeout=<sec>] [--interval=<sec>] [--json]
+                                          manage channels via the running daemon (identity dedupe; quick-create runs the Feishu device flow)
   flags:
   --mode=read-only|acceptEdits|full-access
                                           permission mode (default acceptEdits)
@@ -153,6 +157,10 @@ export function usageText(): string {
                                           管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--header=K:V] [--disabled-tool=<工具>] | --spec-file=<绝对路径>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
   sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <目录>] [--json]
                                           管理模型提供方（add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec]；set <名称> 增量更新；model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>]；model remove|move <源> <模型> [--direction=up|down]；model test <源> <模型> [--json]；key <名称> 隐藏输入；test <名称> 探测 <baseUrl>/models 连通；list --json 输出 {providers, choices}）
+  sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<名称>] [--secret=<密钥>] [--app-id=<应用 ID>] [--root=auto|<目录>] [--mode=read-only|acceptEdits|full-access] [--model=<模型>] [--effort=<强度>] [--allow=first-user|list|all] [--allow-user-id=<用户>]... [--allow-chat-id=<会话>]... [--session-kind=sunx] [--charter-file=<路径>] [--commands=<逗号清单>] | --spec-file=<绝对路径> [--consume-spec] [--json]
+  sunshinex channels update <id>（通道旗标 | --spec-file=<绝对路径>）[--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]
+  sunshinex channels quick-create begin [--spec-file=<绝对路径>] [--json] | finish <deviceCode> [--spec-file=<绝对路径> | 通道旗标] [--timeout=<秒>] [--interval=<秒>] [--json]
+                                          经运行中 daemon 管理通道（身份查重；quick-create 走飞书 Device Flow 扫码创建）
   flags：
   --mode=read-only|acceptEdits|full-access
                                           权限模式（缺省 acceptEdits）
