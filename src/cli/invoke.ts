@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'paths', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'paths', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -89,6 +89,8 @@ export function usageText(): string {
                                           read or write the global AGENTS.md rules file
   sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]
                                           manage the agent team catalog (default scope global; add <id> --name=<n> [--description=<d>] [--version=<v>] [--members=a,b] [--lead=<id>] [--body-file=<path>] | --spec-file=<abs>)
+  sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <dir>] [--json]
+                                          manage voice models (default scope global; add|update <name> --base-url=<u> --model=<m> [--mode=stream|batch] [--api-key=<k>] [--params-file=<json>] [--enabled] | --spec-file=<abs>; test probes compatibility)
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
                                           manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] | --url=<u>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
@@ -140,6 +142,8 @@ export function usageText(): string {
                                           读写全局 AGENTS.md 规范文件
   sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]
                                           管理智能体团队目录（缺省 scope 为 global；add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>] | --spec-file=<绝对路径>）
+  sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <目录>] [--json]
+                                          管理语音模型（缺省 scope 为 global；add|update <名称> --base-url=<地址> --model=<模型> [--mode=stream|batch] [--api-key=<密钥>] [--params-file=<JSON 路径>] [--enabled] | --spec-file=<绝对路径>；test 探测兼容性）
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
                                           管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] | --url=<地址>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
@@ -164,29 +168,31 @@ export function usageText(): string {
   );
 }
 
-/** 会话权限档 --mode 的消费命令面（空串=resolveInvocation 前直调形态，tui 为裸命令归一态）：
- *  仅这些命令按权限档白名单校验；catalog 命令族的 --mode 是资源旗标（prompts set 的 append|replace、
- *  voice-models 的 stream|batch 等），归各自子命令解析面 */
-const PERMISSION_MODE_COMMANDS = new Set(['', 'tui', 'run', 'pipeline', 'serve']);
+/** 会话参数旗的消费命令面（空串=resolveInvocation 前直调形态，tui 为裸命令归一态）：
+ *  仅这些命令按会话白名单校验 --mode/--model/--tier/--effort；catalog 命令族的同名旗标是资源旗标
+ *  （prompts set 的 --mode=append|replace、voice-models 的 --model=<id> 与 --mode=stream|batch、
+ *  agents add 的 --model/--effort 等），归各自子命令解析面 */
+const SESSION_FLAG_COMMANDS = new Set(['', 'tui', 'run', 'pipeline', 'serve']);
 
 /** 用户显式传入的 flag 值合法性单点校验（环境变量兜底形态不在此列，保持既有回退语义）：非法值 fail-fast 报错退出，
  *  杜绝静默回落缺省（如 --mode=dontask 回落 manual 后审批行为与预期不符且无任何提示）；报错随附 help 指引 */
 export function assertValidFlagValues(args: CliArgs): void {
   const invalid: string[] = [];
   const single = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
+  const sessionCommand = SESSION_FLAG_COMMANDS.has(args.command);
   const mode = single(args.flags.mode);
-  if (mode !== undefined && PERMISSION_MODE_COMMANDS.has(args.command) && mode !== 'read-only' && mode !== 'acceptEdits' && mode !== 'full-access')
+  if (mode !== undefined && sessionCommand && mode !== 'read-only' && mode !== 'acceptEdits' && mode !== 'full-access')
     invalid.push(`--mode=${mode}(旧值 manual/dontAsk/plan 已退役:manual→acceptEdits、dontAsk→full-access、plan 已退为流程标记)`);
   const language = single(args.flags.language);
   if (language !== undefined && language !== 'en' && language !== 'zh') invalid.push(`--language=${language}`);
   // --model 白名单对齐 buildModel 消费面（runtime.ts：openai|scripted|stub，缺省 openai）——
   // 非法值（如 --model=typo）此前静默按 openai 装配，违背本函数自立的 fail-fast 纪律（J9a）
   const model = single(args.flags.model);
-  if (model !== undefined && model !== 'openai' && model !== 'scripted' && model !== 'stub') invalid.push(`--model=${model}`);
+  if (model !== undefined && sessionCommand && model !== 'openai' && model !== 'scripted' && model !== 'stub') invalid.push(`--model=${model}`);
   const tier = single(args.flags.tier);
-  if (tier !== undefined && tier !== 'small' && tier !== 'medium' && tier !== 'large') invalid.push(`--tier=${tier}`);
+  if (tier !== undefined && sessionCommand && tier !== 'small' && tier !== 'medium' && tier !== 'large') invalid.push(`--tier=${tier}`);
   const effort = single(args.flags.effort);
-  if (effort !== undefined && !(EFFORT_ORDER as readonly string[]).includes(effort.trim().toLowerCase())) invalid.push(`--effort=${effort}`);
+  if (effort !== undefined && sessionCommand && !(EFFORT_ORDER as readonly string[]).includes(effort.trim().toLowerCase())) invalid.push(`--effort=${effort}`);
   if (invalid.length > 0) {
     throw new Error(t(
       `Invalid flag value: ${invalid.join(', ')}. Run sunshinex help for usage.`,
