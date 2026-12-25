@@ -661,7 +661,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 
-const CLI = path.resolve(__dirname, '..', 'headless.js');
+const CLI = path.resolve(__dirname, 'headless.js');
 
 test('headless --version 输出版本且不加载 TUI', () => {
   const r = spawnSync(process.execPath, [CLI, '--version'], { encoding: 'utf8', env: { ...process.env, SUNSHINEX_CLI_SHIM: 'off' } });
