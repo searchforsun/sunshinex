@@ -96,8 +96,8 @@ export function usageText(): string {
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
                                           manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<t>] | --url=<u> [--header=K:V] [--disabled-tool=<t>] | --spec-file=<abs>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
-  sunshinex providers list|add|set|remove|key|test [--scope=global|project] [--root <dir>] [--json]
-                                          manage model providers (add <name> --base-url=<u> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images]; set <name> incremental; model add|remove|move <provider> <model> [--tier=small|medium|large] [--direction=up|down]; key <name> prompts hidden input and writes the settings env block; test <name> probes <baseUrl>/models; list --json prints {providers, choices})
+  sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <dir>] [--json]
+                                          manage model providers (add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]; set <name> incremental; model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large] [--params-file=<json>]; model remove|move <provider> <model> [--direction=up|down]; model test <provider> <model> [--json]; key <name> prompts hidden input; test <name> probes <baseUrl>/models; list --json prints {providers, choices})
   flags:
   --mode=read-only|acceptEdits|full-access
                                           permission mode (default acceptEdits)
@@ -151,8 +151,8 @@ export function usageText(): string {
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
                                           管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--header=K:V] [--disabled-tool=<工具>] | --spec-file=<绝对路径>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
-  sunshinex providers list|add|set|remove|key|test [--scope=global|project] [--root <目录>] [--json]
-                                          管理模型提供方（add <名称> --base-url=<地址> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images]；set <名称> 增量更新；model add|remove|move <源> <模型> [--tier=small|medium|large] [--direction=up|down]；key <名称> 隐藏输入写入 settings env 块；test <名称> 探测 <baseUrl>/models 连通；list --json 输出 {providers, choices}）
+  sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <目录>] [--json]
+                                          管理模型提供方（add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec]；set <名称> 增量更新；model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>]；model remove|move <源> <模型> [--direction=up|down]；model test <源> <模型> [--json]；key <名称> 隐藏输入；test <名称> 探测 <baseUrl>/models 连通；list --json 输出 {providers, choices}）
   flags：
   --mode=read-only|acceptEdits|full-access
                                           权限模式（缺省 acceptEdits）
