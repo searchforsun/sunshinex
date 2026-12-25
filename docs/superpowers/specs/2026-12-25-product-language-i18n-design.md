@@ -143,6 +143,12 @@ defineMessages({
     context: 'Agents settings form: label for the agent name input',
     constraints: { maxLength: 24 }, // 可选：长度/大小写/标点约束
   },
+  'settings.agent.crossSessionMemory': {
+    params: {},
+    surface: 'label',
+    context: "Agents form: switch enabling the role's own cross-session memory",
+    needsDescription: true,    // 需要用户解释时：每个 locale 必须提供对应语言 description
+  },
   'notice.chat.cleared': {
     params: { count: 'number' },
     surface: 'notice',
@@ -152,7 +158,25 @@ defineMessages({
 });
 ```
 
+```ts
+// src/i18n/locales/zh.ts
+export default {
+  'settings.agent.name': '名称',
+  'settings.agent.crossSessionMemory': {
+    text: '跨会话记忆',
+    description: '让这个智能体跨会话记住自己的内容，与主对话记忆分开。',
+  },
+} satisfies MessageTable;
+
+// src/i18n/locales/en.ts
+'settings.agent.crossSessionMemory': {
+  text: 'Cross-session memory',
+  description: "Remember this role's notes across conversations, separate from the main conversation.",
+}
+```
+
 - `params` 声明命名参数及类型（`string` / `number`）；`context` 必填，说明出现位置、作用、动态参数含义；`surface` 决定默认文案风格与校验规则。
+- **对应语言描述说明**：locale 值可为字符串，或 `{ text, description? }`。标注 `needsDescription: true` 的 key 表示该术语/字段需要向用户解释，**必须在每个已支持 locale 提供非空 `description`**（与该语言主文案同一风格，不是翻译 `context`）；未标注的 key 也可自愿提供 `description`。缺 description、占位符与参数声明不一致、参数类型不符在编译或测试失败。`context` 仅给译者/维护者看，`description` 才是按当前语言展示给用户的说明。
 - `src/i18n/locales/en.ts`、`zh.ts` 导出按 key 的文案表，并通过类型系统强制覆盖全部 key；缺 key、占位符集合与定义不一致、参数类型不符在编译或测试失败。
 - 复数消息在 locale 中提供 `one` / `other`（可扩展 `zero` 等）变体；中文取 `other`；渲染用 `Intl.PluralRules` 选择，无第三方库。
 - `en` 为最终回退语言；已支持语言（初始 `en`/`zh`）必须全量覆盖，不允许用回退掩盖缺译。
@@ -162,11 +186,12 @@ defineMessages({
 - `src/i18n/index.ts` 继续统一持有（P0 将原 `src/i18n.ts` 迁入该目录入口，`import '../i18n'` 路径不变）：
   - `getLanguage()`、`setLanguage(lang)`、`subscribeLanguage(fn)`（保持 GUI `useLanguage` 热切换语义）；
   - `msg(key, params?)`：唯一产品文案渲染入口，调用时求值；禁止模块加载期冻结文案（沿用现行约束）。
+  - `describe(key, params?)`：返回当前语言下该 key 的 `description`（用户说明文本）；没有描述时返回 `undefined`。需要解释的标签/字段由它统一取说明，禁止组件/技能另写一份本地化说明。
   - 迁移期保留 `t(en, zh)` 兼容导出；P5 删除该导出及全部残留调用点。
   - 格式化辅助：数字、日期、列表（`Intl.NumberFormat` / `DateTimeFormat` / `ListFormat`）与复数选择，禁止手拼单位/分隔符。
 - 语言类型从 locale 注册表推导（初始 `'en' | 'zh'`）；语言选择器、`--language` 校验与设置读取从注册表取值。
 - 缺失处理：
-  - 测试/构建期：缺 key、缺参数、占位符不一致、复数变体缺失直接失败；
+  - 测试/构建期：缺 key、缺参数、占位符不一致、复数变体缺失、`needsDescription` 缺对应语言 description 直接失败；
   - 运行期：locale 缺条目回退 `en`；`en` 也缺则显示 key 并在开发诊断中可见；不得返回空串导致界面消失。
 - 旧 `t(en, zh)` 在迁移期继续工作（实现位于兼容桥，复用同一语言状态）；新代码禁止新增 `t(en, zh)` 调用。
 
@@ -174,8 +199,8 @@ defineMessages({
 
 - 构建期从 `messages/` + `locales/` 生成：
   1. TypeScript key/参数类型与运行时注册表（直接编译进主仓）；
-  2. `sunshinex i18n` 查询索引；
-  3. 供 Electron 壳打包的 JSON 语料 artifact（如 `dist/i18n/shell-catalog.json`），包含注册的 locale 及该语料子集/全量；壳打包时复制到 resources，壳运行期读取该 JSON。
+  2. `sunshinex i18n` 查询索引（含 text 与 description）；
+  3. 供 Electron 壳打包的 JSON 语料 artifact（如 `dist/i18n/shell-catalog.json`），包含注册的 locale 及该语料子集/全量（含 description）；壳打包时复制到 resources，壳运行期读取该 JSON。
 - Shell 不 import 主仓 TS/JS；artifact 是唯一共享方式，构建命令统一生成，防止手改漂移。
 - `arch-check` 增加语料新鲜度检查（生成物与源一致）；不改运行时依赖清单，不新增第三方依赖。
 
@@ -218,12 +243,17 @@ defineMessages({
 ### 3.7 `sunshinex i18n` 查询面演进
 
 - 词库成为唯一数据源后，命令直接读取新词库（不再扫描 `t(en,zh)` 源码）。
-- 新增 `--keys=settings.agent.name,common.action.save`：
+- 新增 `--keys=settings.agent.name,settings.agent.crossSessionMemory`：
   ```json
-  { "ok": true, "language": "zh", "terms": { "settings.agent.name": "名称", "common.action.save": "保存" } }
+  {
+    "ok": true,
+    "language": "zh",
+    "terms": { "settings.agent.name": "名称", "settings.agent.crossSessionMemory": "跨会话记忆" },
+    "descriptions": { "settings.agent.crossSessionMemory": "让这个智能体跨会话记住自己的内容，与主对话记忆分开。" }
+  }
   ```
-  key 不存在返回 `missing`；skill 优先使用稳定 key。
-- 迁移期保留 `--labels=English,...`：按默认英文文案反查当前语言；仅 `surface: 'label'` 且英文默认文案唯一的词条可被反查；重名时返回可判定的 `ambiguous` 列表而非静默选一个。
+  `descriptions` 只收录有 `description` 的词条；key 不存在返回 `missing`；skill 优先使用稳定 key，并可同时用 description 向用户解释字段/选项，不再自己翻译或硬写说明。
+- 迁移期保留 `--labels=English,...`：按默认英文文案反查当前语言；仅 `surface: 'label'` 且英文默认文案唯一的词条可被反查；重名时返回可判定的 `ambiguous` 列表而非静默选一个；有 description 的标签同样返回 `descriptions`。
 - creator skills 在 P4 迁移到 `--keys`（或规范化无歧义标签）；P5 移除 `--labels` 别名。
 
 ---
@@ -242,6 +272,8 @@ defineMessages({
 6. **符号节制**：非必要不得使用 `--`、`[]`、`()`、破折号、引号等特殊符号破坏句子整体性；仅用于特殊指代、特殊说明或技术语法场景（详见 4.5）。
 
 ### 4.2 全量术语表
+
+> 术语/字段不自明时（例如“跨会话记忆”“独立工作区”），除登记术语与 key 外，还须为该 key 设 `needsDescription: true`，并在每个已支持语言提供对应语言的 `description`（一句话说明用途/后果），由 `describe(key)` 与 `sunshinex i18n` 统一提供；组件/技能不得另写一份硬编码说明。
 
 > 规范优先：界面/提示/错误/帮助中出现以下概念时使用右列规范词；迁移旧文案时按此收敛。标注“保留原样”的技术专名不做翻译。
 
@@ -304,7 +336,7 @@ defineMessages({
 | 传输 / 命令 / 参数 / 环境变量 / 请求头 | Transport / Command / Args / Env / Header keys | 环境变量键值对；不展示密钥值 |
 | 工具开关 / 配置 / 源码 | Tool toggles / Config / Source | 插件与 MCP 设置 |
 | 预设智能体 / 方言 | Preset agents / Dialect | |
-| 隔离 / 执行器 / 自有记忆 | Isolation / Executor / Own memory | |
+| 跨会话记忆 / 独立工作区 / 执行器 | Cross-session memory / Isolated workspace / Executor | 跨会话记忆为角色跨会话保留自己的记忆，与主对话记忆分开；独立工作区为在单独 Git 工作树中运行，不干扰当前工作区；两者 `needsDescription: true` 且 en/zh 双语 description；不再用“自有记忆/隔离”作界面名称 |
 | 记忆 / 记忆索引 | Memory / Memory index | 不暴露环境变量槽名 |
 | 模型与提供方 | Models & providers | Provider 设置页标题 |
 
@@ -425,6 +457,7 @@ defineMessages({
 5. 是否暴露内部术语/ID/路径/原始错误？
 6. 动态值是否全部走参数？中英文占位符是否对等？长度是否在约束内？
 7. 是否存在不必要的 `--`、`[]`、`()`、破折号、斜杠、引号或符号叠加？是否可用自然语序改写？
+8. 对需要解释的术语/字段，是否已设 `needsDescription: true` 并在每个支持语言写好 `description`？界面/技能是否通过 `describe(key)` 或 `sunshinex i18n` 获取，而不是在组件/技能里另写一份说明？
 
 ### 4.10 与现有规则衔接
 
@@ -450,10 +483,10 @@ defineMessages({
 | 阶段 | 内容 | 退出条件 |
 |---|---|---|
 | **P0 词库基座** | 建 `src/i18n/` 新模块：消息注册表、`en`/`zh` locale 包、`msg(key, params)`、类型与占位符/复数校验、构建生成壳 JSON 与查询索引；旧 `t()` 桥保留 | 类型/占位符/全量 key 覆盖测试通过；build、selfcheck、arch-check 通过；行为零变化 |
-| **P1 核心词库 + GUI 先行** | 落地公共术语、常用动作/状态/审批/错误 key；GUI 核心设置页与通用组件先用新词库；按语境拆分英文重名冲突 | 核心共享词不再手写；GUI 中英文切换回归通过；旧生成目录仍兼容 |
+| **P1 核心词库 + GUI 先行** | 落地公共术语、常用动作/状态/审批/错误 key；GUI 核心设置页与通用组件先用新词库；需要用户解释的标签登记 `needsDescription` 与双语 description（首批含跨会话记忆、独立工作区）；按语境拆分英文重名冲突 | 核心共享词不再手写；需要解释的 key 说明随语言切换；GUI 中英文切换回归通过；旧生成目录仍兼容 |
 | **P2 daemon 结构化提示** | notice/错误回执增加可选 `i18n` sidecar（key+params），写链英文不变；GUI/TUI/CLI 共用渲染器；逐批迁移固定提示，旧正则表冻结不再新增 | 新固定提示无 sidecar 即测试失败；旧 journal 兜底通过；GUI/TUI 同事件渲染一致 |
 | **P3 CLI/TUI + Electron 壳** | CLI 人类模式帮助/表格/错误、TUI 状态与提示接入新词库；壳消费构建期 JSON artifact 渲染菜单/托盘/对话框/通知；语言选项从 locale 注册表生成 | CLI/TUI 双语验收；壳中英文菜单/对话框可见生效；`--json` 机器契约不变 |
-| **P4 全量清扫 + 查询面切换** | 按领域迁移剩余硬编码与 `t()`；creator skills 迁移到 `sunshinex i18n --keys`；旧扫描生成器与 legacy 正则表按兼容窗收缩 | 硬编码清单清零或有据豁免；新代码禁止内联 `t()`/裸用户文案；`arch-check` 全过 |
+| **P4 全量清扫 + 查询面切换** | 按领域迁移剩余硬编码与 `t()`；组件里散写的说明文案迁入对应 key 的 `description`；creator skills 迁移到 `sunshinex i18n --keys`；旧扫描生成器与 legacy 正则表按兼容窗收缩 | 硬编码清单清零或有据豁免；需要解释的 key 无组件内硬写说明；新代码禁止内联 `t()`/裸用户文案；`arch-check` 全过 |
 | **P5 二期：历史兼容清零** | 等所有迁移完成且旧数据兼容窗结束后，删除全部迁移桥与历史兼容层（清单见 5.3） | 单一系统运行，无 legacy 分支/映射表/双语文案 API；全部测试与门禁通过 |
 
 ### 5.3 P5 二期历史兼容清零清单（完成后移除）
@@ -488,13 +521,14 @@ defineMessages({
 ### 6.1 词库自检
 
 - key 唯一、合法命名空间、元数据 `context`/`surface`/`params` 必填。
-- `en`/`zh` 全量对等覆盖；占位符集合与参数 schema 一致；复数变体齐全；无未使用 key 报告（按阶段清理）。
+- `en`/`zh` 全量对等覆盖；占位符集合与参数 schema 一致；复数变体齐全；`needsDescription: true` 的 key 在所有支持 locale 具备非空 `description` 且占位符一致；无未使用 key 报告（按阶段清理）。
+- 有词库 description 的 key，组件/CLI/TUI/壳不得另写一份同义说明；`describe(key)` 与 `sunshinex i18n` 的 `descriptions` 结果一致。
 - 构建物（类型、查询索引、壳 JSON）与源一致；`arch-check` 校验不新鲜即失败。
 
 ### 6.2 运行时行为测试
 
-- 缺失 key/参数：测试失败；生产回退 `en` → key 诊断，不返回空串。
-- 语言切换：`setLanguage` 触发订阅（GUI/壳）；调用时求值，不被模块加载期冻结。
+- 缺失 key/参数/必要 description：测试失败；生产回退 `en` → key 诊断，不返回空串；`describe(key)` 无描述时返回 `undefined`。
+- 语言切换：`setLanguage` 触发订阅（GUI/壳）；调用时求值，不被模块加载期冻结；`msg` 与 `describe` 随语言同步切换。
 - sidecar 解析优先级：sidecar → legacy（迁移期）→ 英文原文；缺 key 的 sidecar 回退英文原文；动态参数原样保留。
 - daemon 事件/journal 回放：新事件带 sidecar 本地化，旧事件兜底；写链 observation 始终英文。
 - CLI：人类模式按语言渲染；`--json` 字段与英文 `error` 不随语言变化；壳 JSON artifact 语言切换与菜单渲染。
@@ -503,9 +537,10 @@ defineMessages({
 ### 6.3 机械门禁（并入 `arch-check` 或独立 copy-check，随迁移收紧）
 
 - 新增用户可见文案必须引用词库 key；禁止新增硬编码用户文案与内联 `t(en, zh)`；旧调用点允许清单只减不增。
+- 需要解释的 key 必须有 `needsDescription` + 全 locale `description`；禁止在组件/技能内另写该键的本地化说明（检查同义说明字面量/硬编码 hint）。
 - daemon 固定用户提示必须带 `i18n` sidecar；禁止向 legacy 映射表新增条目。
 - 禁用内部术语上屏扫描（daemon、config-changed、快照、槽位、slug、原始错误码等；技术专名与配置字段例外）。
-- 符号节制机械检查：用户文案中禁止装饰性 `--`、`[]`、括号堆叠、斜杠链等（命令/代码/JSON/Markdown 链接例外）。
+- 符号节制机械检查：用户文案与 description 中禁止装饰性 `--`、`[]`、括号堆叠、斜杠链等（命令/代码/JSON/Markdown 链接例外）。
 - 既有守卫不退化：`prompt-language` 英文单语与插件技能守卫、前缀缓存稳定用例、`i18n-notice` 同源锚保留并随迁移更新。
 
 ### 6.4 多语言扩展
@@ -515,7 +550,7 @@ defineMessages({
 - 数字、日期、列表、复数走 `Intl`；不写死 `en|zh` 分支（语言选择/回退/legacy 清理后仅存注册表逻辑）。
 - 本期不实现 RTL，但布局不写死文本方向与字符拼接；为未来 RTL locale 预留。
 - `sunshinex i18n --keys` 对任意已注册 locale 可用。
-- 翻译输入包含 key、context、surface、参数与长度约束、术语表；不是裸英文原文。
+- 翻译输入包含 key、context、surface、参数与长度约束、术语表、已有 `description`；需要解释的 key 新增语言时必须补齐该语言 description；不是裸英文原文。
 
 ### 6.5 人工评审
 
@@ -548,7 +583,8 @@ defineMessages({
 1. 固定用户文案统一收口到语义 key 词库，`en`/`zh` 完整对等，三端 + 壳 + daemon 显示提示均共用；英文重名歧义消除。
 2. 第 4 节完整规范手册落地，包含术语表、双语风格、分场景规则、符号节制与评审清单；迁移域通过人工验收。
 3. daemon 固定用户提示全部带结构化 sidecar；legacy 正则表不再新增并在 P5 清除。
-4. 提示词与写链英文单语、前缀缓存稳定、`--json` 契约、壳零编译期耦合均不破坏。
-5. 新增语言只需 locale 包 + 注册 + 风格备注，不改组件；用测试 locale 验证通过。
-6. **P5 完成后**：`t(en, zh)` 兼容桥、旧生成目录/扫描器、`--labels` 别名、`i18n-notice.ts` 正则表、迁移允许清单与历史兜底全部移除，仓库只保留单一产品语言系统。
-7. `pnpm build`、`pnpm test`、`pnpm arch-check`、`pnpm gui:build` 全绿；`pnpm selfcheck` 正常。
+4. 需要用户解释的 key 全部标注 `needsDescription: true` 并在每个支持语言提供 `description`，由 `describe(key)` / `sunshinex i18n` 统一提供；组件与技能无重复硬写说明。
+5. 提示词与写链英文单语、前缀缓存稳定、`--json` 契约、壳零编译期耦合均不破坏。
+6. 新增语言只需 locale 包 + 注册 + 风格备注，不改组件；用测试 locale 验证通过。
+7. **P5 完成后**：`t(en, zh)` 兼容桥、旧生成目录/扫描器、`--labels` 别名、`i18n-notice.ts` 正则表、迁移允许清单与历史兜底全部移除，仓库只保留单一产品语言系统。
+8. `pnpm build`、`pnpm test`、`pnpm arch-check`、`pnpm gui:build` 全绿；`pnpm selfcheck` 正常。
