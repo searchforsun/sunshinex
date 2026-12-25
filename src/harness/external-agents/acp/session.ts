@@ -4,7 +4,8 @@
  *    stopReason=cancelled → ABORTED；空 reply → EXTERNAL；deadline 硬杀；abort → cancel() 宽限→close；
  *  cancel: notify session/cancel，等当前 turn 收束（cancelGraceMs 宽限，超时 close/kill）；
  *  close: session/close（能力声明时）→ shutdown 连接 → killBackground，结算 settle 并出 notice；
- *  configure/reopen 在 Task 6 加。 */
+ *  configure: mode/model/config 目录校验后 set_mode/set_config_option（无 model 类目探测 set_model），响应刷新 catalog；
+ *  reopen: dead 会话按 capabilities 走 session/load 或 session/resume 重开新进程。 */
 import type {
   AgentCapabilities,
   CreateElicitationRequest,
@@ -18,10 +19,10 @@ import type {
 import { expandExternalAgentEnv, type ExternalAgentSpec } from '../../../config/external-agents';
 import { externalCancelGraceMsEnv } from '../../../config/termination-config';
 import { fail, ok, type Result } from '../../../result';
-import type { AskUserSeam, SessionEvent, ToolBackend } from '../../../types';
+import type { AskUserSeam, ExternalSessionOptions, SessionEvent, ToolBackend } from '../../../types';
 import { handleElicitation, decidePermission, type ApprovalPolicy } from './ask';
 import { buildClientCapabilities, openAcpConnection, type AcpConnectionHandle } from './connection';
-import { applyCatalogUpdate, catalogFromNewSession, emptyCatalog, translateUpdate, type AcpSessionCatalog } from './updates';
+import { applyCatalogUpdate, catalogFromNewSession, emptyCatalog, normalizeConfigOptions, translateUpdate, type AcpSessionCatalog } from './updates';
 
 export type SessionState = 'starting' | 'ready' | 'turn' | 'cancelling' | 'closing' | 'dead';
 
@@ -54,6 +55,11 @@ export interface PromptResult {
 function errorText(e: unknown): string {
   if (e instanceof Error) return e.message;
   return String(e);
+}
+
+function formatValues(values: string[]): string {
+  const shown = values.slice(0, 20).join(', ');
+  return values.length > 20 ? `${shown}…` : shown;
 }
 
 export class ExternalSession {
@@ -189,7 +195,7 @@ export class ExternalSession {
     return ok(undefined);
   }
 
-  /** resumeSessionId 建连后的 load/resume 分派（Task 6 仍在此补齐错误文案；capability 判据见 canResume） */
+  /** resumeSessionId 建连后的 load/resume 分派（capability 判据见 canResume） */
   private async reopenExisting(sessionId: string): Promise<Result<void>> {
     const conn = this.conn;
     if (conn === undefined) return fail('INVALID_STATE', `session "${this.key}" has no connection`);
@@ -365,6 +371,89 @@ export class ExternalSession {
     }
     this.state = 'dead';
     this.lastActivityAt = Date.now();
+  }
+
+  async configure(patch: ExternalSessionOptions): Promise<Result<AcpSessionCatalog>> {
+    if (this.state !== 'ready' && this.state !== 'turn') {
+      return fail('INVALID_STATE', `session "${this.key}" is ${this.state}`);
+    }
+    const agent = this.conn?.agent;
+    const sessionId = this.sessionId;
+    if (agent === undefined || sessionId === undefined) {
+      return fail('INVALID_STATE', `session "${this.key}" is not connected`);
+    }
+    try {
+      if (patch.mode !== undefined) {
+        const modes = this.catalog.modes;
+        if (modes === undefined) return fail('INVALID_ARG', 'this external agent does not advertise session modes');
+        if (!modes.availableModes.some((m) => m.id === patch.mode)) {
+          return fail('INVALID_ARG', `mode "${patch.mode}" is not available; available: ${modes.availableModes.map((m) => m.id).join(', ')}`);
+        }
+        await agent.request('session/set_mode', { sessionId, modeId: patch.mode });
+        this.catalog = { ...this.catalog, modes: { ...modes, currentModeId: patch.mode } };
+      }
+      if (patch.model !== undefined) {
+        const modelOpt = this.catalog.configOptions.find((o) => o.category === 'model');
+        if (modelOpt !== undefined) {
+          if (modelOpt.type !== 'select' || modelOpt.options === undefined) {
+            return fail('INVALID_ARG', 'model configuration is not selectable for this external agent');
+          }
+          if (!modelOpt.options.some((o) => o.value === patch.model)) {
+            return fail('INVALID_ARG', `model "${patch.model}" is not available; available: ${formatValues(modelOpt.options.map((o) => o.value))}`);
+          }
+          const res = await agent.request('session/set_config_option', { sessionId, configId: modelOpt.id, value: patch.model });
+          this.applyConfigOptions(res);
+        } else {
+          try {
+            await agent.request('session/set_model', { sessionId, modelId: patch.model });
+          } catch (e) {
+            return fail('INVALID_ARG', `model selection is not available for this external agent: ${errorText(e)}`);
+          }
+        }
+      }
+      if (patch.config !== undefined) {
+        for (const [configId, value] of Object.entries(patch.config)) {
+          const option = this.catalog.configOptions.find((o) => o.id === configId);
+          if (option === undefined) {
+            const known = this.catalog.configOptions.map((o) => o.id).join(', ');
+            return fail('INVALID_ARG', `unknown config option "${configId}"${known !== '' ? `; available: ${known}` : ''}`);
+          }
+          if (option.type === 'boolean') {
+            if (typeof value !== 'boolean') return fail('INVALID_ARG', `config option "${configId}" requires a boolean`);
+            const res = await agent.request('session/set_config_option', { sessionId, configId, type: 'boolean', value });
+            this.applyConfigOptions(res);
+          } else {
+            if (typeof value !== 'string') return fail('INVALID_ARG', `config option "${configId}" requires a string value`);
+            if (option.options !== undefined && !option.options.some((o) => o.value === value)) {
+              return fail('INVALID_ARG', `config option "${configId}" value "${value}" is not available; available: ${formatValues(option.options.map((o) => o.value))}`);
+            }
+            const res = await agent.request('session/set_config_option', { sessionId, configId, value });
+            this.applyConfigOptions(res);
+          }
+        }
+      }
+    } catch (e) {
+      return fail('EXTERNAL', errorText(e));
+    }
+    this.lastActivityAt = Date.now();
+    return ok(this.catalog);
+  }
+
+  private applyConfigOptions(res: { configOptions?: Array<import('@agentclientprotocol/sdk').SessionConfigOption> } | void): void {
+    if (res !== undefined && Array.isArray(res.configOptions)) {
+      this.catalog = { ...this.catalog, configOptions: normalizeConfigOptions(res.configOptions) };
+    }
+  }
+
+  async reopen(): Promise<Result<void>> {
+    if (this.state === 'ready' || this.state === 'turn') return ok(undefined);
+    if (this.state !== 'dead') return fail('INVALID_STATE', `session "${this.key}" is ${this.state}`);
+    if (this.sessionId === undefined) return fail('INVALID_ARG', 'session has no sessionId to reopen');
+    if (!this.canResume()) return fail('INVALID_ARG', 'this external agent does not support resume');
+    this.resumeId = this.sessionId;
+    const r = await this.start();
+    if (!r.ok) this.resumeId = undefined;
+    return r;
   }
 
   async close(): Promise<void> {
