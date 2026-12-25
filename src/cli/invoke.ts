@@ -1,0 +1,175 @@
+import { EFFORT_ORDER } from '../model/adapter';
+import { t } from '../i18n';
+import { flagList } from '../entry-shared';
+import type { CliArgs } from '../entry-shared';
+import { isPathForm } from './dir-arg';
+
+/** 可重复 flag 清单：出现多次不覆盖、依次收集为数组（--add-dir；mcp 族的 --arg/--env 同为多值旗） */
+const REPEATABLE_FLAGS = new Set(['add-dir', 'arg', 'env']);
+
+export function parseArgs(argv: string[]): CliArgs {
+  const flags: Record<string, string | boolean | string[]> = {};
+  const positional: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const key = eq === -1 ? a.slice(2) : a.slice(2, eq);
+      let value: string | boolean;
+      if (eq !== -1) {
+        value = a.slice(eq + 1);
+      } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+        value = argv[i + 1];
+        i++;
+      } else {
+        value = true;
+      }
+      if (REPEATABLE_FLAGS.has(key) && typeof value === 'string') {
+        // 归一追加（flagList 单点）：boolean（裸 flag 误用形态）回退空集后收集，避免对 boolean 直接迭代
+        const list = flagList(flags, key);
+        flags[key] = [...list, value];
+      } else {
+        flags[key] = value;
+      }
+    } else if (/^-[a-zA-Z]$/.test(a)) {
+      // 单字符短旗（-h / -v）：等价长旗布尔形态；多字符/取值短旗不在此列，落 positional 走既有报错
+      flags[a.slice(1)] = true;
+    } else {
+      positional.push(a);
+    }
+  }
+  // 裸命令兜底：`sunshinex`（无任何参数）落到空命令，由 resolveInvocation 归一为 tui（当前工作区启动）
+  return { command: positional.shift() ?? '', positional, flags };
+}
+
+/** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'help'];
+
+/**
+ * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
+ * 路径形态首个 positional = 指定目录 TUI；其余裸词报 unrecognized（main 据此 stderr 透出并退出非零）。
+ */
+export function resolveInvocation(args: CliArgs): CliArgs {
+  if (args.command === '') return { ...args, command: 'tui' };
+  if (COMMANDS.includes(args.command)) return args;
+  if (isPathForm(args.command)) return { command: 'tui', positional: [args.command, ...args.positional], flags: args.flags };
+  return { ...args, command: 'unrecognized' };
+}
+
+/** CLI 帮助（运行期求值：语言随 --language 设定，禁止模块级 t() 冻结）——导出供 USAGE 断言用例消费 */
+export function usageText(): string {
+  return t(
+    `SunshineX CLI
+  sunshinex                               enter the interactive session terminal in the current workspace (default)
+  sunshinex [dir]                         start in the given directory (path-form arg: /abs, ./x, ../x, a/b; or --workdir=<dir>)
+  sunshinex help                          show this usage (--help / -h)
+  sunshinex selfcheck                     skeleton self-check (perception/tools/security/context/Loop/Graph)
+  sunshinex run <dir> --goal="..."        run the standard verify-fix loop (exit code 1 unless done)
+  sunshinex pipeline <dir> --goal="..." [--yes]
+                                          five-node pipeline with gate approvals (--yes auto-approves)
+  sunshinex serve [dir] [--port=N] [--token=T]
+                                          GUI daemon (HTTP control + WS events)
+  sunshinex skills list [--scope=all|project|global] [--json]
+                                          list skills along the source chain (project/user/learned/plugin, shadow marks)
+  sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force]
+                                          install skills into the global skills root (~/.sunshinex/skills); --as <plugin-id> installs the whole directory as a plugin
+  sunshinex skills remove <plugin-id>
+                                          remove an installed skill plugin (readback-guarded)
+  sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)
+  sunshinex plugins list [--root <abs>] | validate <dir> | enable|disable <id> [--scope=global|project]
+                                          list installed plugins / validate a plugin directory / toggle plugin enabled state
+  sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]
+                                          manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<path>])
+  sunshinex settings get <key> | set <key> <value> [--scope=global|project]
+                                          read or write a semantic settings key (unknown keys fail with exit 1)
+  sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
+                                          manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] | --url=<u>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
+  sunshinex providers list|add|set|remove|key|test [--scope=global|project] [--root <dir>] [--json]
+                                          manage model providers (add <name> --base-url=<u> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images]; set <name> incremental; model add|remove|move <provider> <model> [--tier=small|medium|large] [--direction=up|down]; key <name> prompts hidden input and writes the settings env block; test <name> probes <baseUrl>/models; list --json prints {providers, choices})
+  flags:
+  --mode=read-only|acceptEdits|full-access
+                                          permission mode (default acceptEdits)
+  --manual / --mode=acceptEdits           serve, preselected session uses acceptEdits permission mode (approvals/asks via GUI)
+  --language=en|zh                        UI language (default en)
+  --version                               print CLI version and exit
+  --model=openai|scripted|stub            model backend (default openai)
+  --tier=small|medium|large               model tier (user-level, session-constant)
+  --effort=none|minimal|low|medium|high|xhigh|max
+                                          reasoning effort (request-level)
+  --continue                              TUI, resume latest session
+  --resume                                TUI, open the session picker to resume
+  --worktree[=<name>]                     TUI or run, launch in an isolated git worktree
+  --workdir=<dir>                         workspace directory
+  --add-dir=<dir>                         extend trusted dirs (repeatable)
+  unrecognized bare words exit with an error; run sunshinex help for usage`,
+    `SunshineX CLI
+  sunshinex                               当前工作区启动交互式会话终端（缺省形态）
+  sunshinex [dir]                         指定目录启动（路径形态参数：/abs、./x、../x、a/b；或 --workdir=<目录>）
+  sunshinex help                          显示用法（--help / -h 同义）
+  sunshinex selfcheck                     骨架自检（感知/工具/安全/上下文/Loop/Graph 就绪）
+  sunshinex run <dir> --goal="..."        在目录上运行标准验收修正环（非 done 退出码 1）
+  sunshinex pipeline <dir> --goal="..." [--yes]
+                                          五节点流水线 gate 审批（--yes 跳过交互直接批准）
+  sunshinex serve [目录] [--port=N] [--token=T]
+                                          GUI daemon（HTTP 控制面 + WS 事件流）
+  sunshinex skills list [--scope=all|project|global] [--json]
+                                          沿来源链列出技能（project/user/learned/plugin 分组，含遮蔽标注）
+  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force]
+                                          把技能安装到全局技能根（~/.sunshinex/skills）；--as 整目录作为插件安装（落 ~/.sunshinex/plugins/<插件 id>/）
+  sunshinex skills remove <插件 id>
+                                          卸载已安装的技能插件
+  sunshinex kb-index [目录]               构建知识库索引（对目录内 md/txt 走计费 embedding；kb_search 检索源）
+  sunshinex plugins list [--root <绝对路径>] | validate <目录> | enable|disable <id> [--scope=global|project]
+                                          列出已装载插件 / 校验插件目录 / 切换插件启用态（schema 错误退出码 1）
+  sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]
+                                          管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--body-file=<路径>]）
+  sunshinex settings get <键> | set <键> <值> [--scope=global|project]
+                                          读写语义设置键（未知键报错并退出码 1）
+  sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
+                                          管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] | --url=<地址>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
+  sunshinex providers list|add|set|remove|key|test [--scope=global|project] [--root <目录>] [--json]
+                                          管理模型提供方（add <名称> --base-url=<地址> --models=m1,m2,... [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images]；set <名称> 增量更新；model add|remove|move <源> <模型> [--tier=small|medium|large] [--direction=up|down]；key <名称> 隐藏输入写入 settings env 块；test <名称> 探测 <baseUrl>/models 连通；list --json 输出 {providers, choices}）
+  flags：
+  --mode=read-only|acceptEdits|full-access
+                                          权限模式（缺省 acceptEdits）
+  --manual / --mode=acceptEdits           serve，预选会话走 acceptEdits 权限模式（审批/问询经 GUI 挂起回执）
+  --language=en|zh                        界面语言（缺省 en）
+  --version                               打印 CLI 版本并退出
+  --model=openai|scripted|stub            模型后端（缺省 openai）
+  --tier=small|medium|large               模型档位（用户级，会话内恒定）
+  --effort=none|minimal|low|medium|high|xhigh|max
+                                          思考强度（请求级参数）
+  --continue                              TUI 直接续接最近会话
+  --resume                                TUI 弹会话选择卡恢复
+  --worktree[=<name>]                     TUI 或 run，在隔离 git worktree 中启动
+  --workdir=<dir>                         工作区目录
+  --add-dir=<dir>                         扩展信任目录（可重复）
+  无法识别的裸词报错不启动；使用 sunshinex help 查看使用方法`,
+  );
+}
+
+/** 用户显式传入的 flag 值合法性单点校验（环境变量兜底形态不在此列，保持既有回退语义）：非法值 fail-fast 报错退出，
+ *  杜绝静默回落缺省（如 --mode=dontask 回落 manual 后审批行为与预期不符且无任何提示）；报错随附 help 指引 */
+export function assertValidFlagValues(args: CliArgs): void {
+  const invalid: string[] = [];
+  const single = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
+  const mode = single(args.flags.mode);
+  if (mode !== undefined && mode !== 'read-only' && mode !== 'acceptEdits' && mode !== 'full-access')
+    invalid.push(`--mode=${mode}(旧值 manual/dontAsk/plan 已退役:manual→acceptEdits、dontAsk→full-access、plan 已退为流程标记)`);
+  const language = single(args.flags.language);
+  if (language !== undefined && language !== 'en' && language !== 'zh') invalid.push(`--language=${language}`);
+  // --model 白名单对齐 buildModel 消费面（runtime.ts：openai|scripted|stub，缺省 openai）——
+  // 非法值（如 --model=typo）此前静默按 openai 装配，违背本函数自立的 fail-fast 纪律（J9a）
+  const model = single(args.flags.model);
+  if (model !== undefined && model !== 'openai' && model !== 'scripted' && model !== 'stub') invalid.push(`--model=${model}`);
+  const tier = single(args.flags.tier);
+  if (tier !== undefined && tier !== 'small' && tier !== 'medium' && tier !== 'large') invalid.push(`--tier=${tier}`);
+  const effort = single(args.flags.effort);
+  if (effort !== undefined && !(EFFORT_ORDER as readonly string[]).includes(effort.trim().toLowerCase())) invalid.push(`--effort=${effort}`);
+  if (invalid.length > 0) {
+    throw new Error(t(
+      `Invalid flag value: ${invalid.join(', ')}. Run sunshinex help for usage.`,
+      `非法的 flag 取值：${invalid.join(', ')}。使用 sunshinex help 查看使用方法`,
+    ));
+  }
+}
