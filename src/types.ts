@@ -306,6 +306,13 @@ export type AskUserAnswer =
 export type AskUserSeam = (req: AskUserRequest) => Promise<AskUserAnswer>;
 
 
+/** 外部会话动态参数（档案默认值 / spawn sessionOptions / external_control.set 共用） */
+export interface ExternalSessionOptions {
+  model?: string;
+  mode?: string;
+  config?: Record<string, string | boolean>;
+}
+
 /** 子智能体 spawn 入参（三形态：agent_id=注册/预设引用；prompt=内联临时；可同传=框定+任务） */
 export interface SubagentSpawnInput {
   agent_id?: string;

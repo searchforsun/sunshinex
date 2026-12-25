@@ -165,3 +165,27 @@ export function externalConcurrentEnv(env: NodeJS.ProcessEnv = currentSettingsEn
 /** 外置 agent 单轮 deadline 缺省（30min，§11 失控保底量级——命令缺省 1800s 同量级；显式 budget.deadlineAt
  *  优先）：消费点 spawn external 分流（src/harness/subagent.ts） */
 export const EXTERNAL_AGENT_DEFAULT_DEADLINE_MS = 30 * 60_000;
+
+/** 外部会话帽/空闲 TTL/取消宽限（external-acp spec §6.5）：正整数生效，非法归缺省（同 externalConcurrentEnv 软旋钮口径） */
+export const EXTERNAL_SESSION_CAP_DEFAULT = 12;
+export const EXTERNAL_SESSION_TTL_MS_DEFAULT = 30 * 60_000;
+export const EXTERNAL_CANCEL_GRACE_MS_DEFAULT = 5000;
+
+function positiveIntFromEnv(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
+  const raw = env[key];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+export function externalSessionCapEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
+  return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_SESSION_CAP', EXTERNAL_SESSION_CAP_DEFAULT);
+}
+
+export function externalSessionTtlMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
+  return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_SESSION_TTL_MS', EXTERNAL_SESSION_TTL_MS_DEFAULT);
+}
+
+export function externalCancelGraceMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
+  return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_CANCEL_GRACE_MS', EXTERNAL_CANCEL_GRACE_MS_DEFAULT);
+}

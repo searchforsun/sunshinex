@@ -18,6 +18,9 @@ import {
   COMPACTION_THRESHOLD_MAX,
   wakeMaxChainEnv,
   WAKE_MAX_CHAIN_DEFAULT,
+  externalSessionCapEnv,
+  externalSessionTtlMsEnv,
+  externalCancelGraceMsEnv,
 } from './termination-config';
 
 test('未设/空串回 undefined，消费点取内置缺省', () => {
@@ -118,4 +121,18 @@ test('compactionThreshold：未设/空串回缺省 80；[10,95] 整数生效；�
   }
   assert.equal(compactionReserveFromThreshold(80), 0.2, '阈值 80 → reserve 占比 0.2（缺省与历史硬编码等价）');
   assert.equal(compactionReserveFromThreshold(50), 0.5);
+});
+
+// ── 外部会话环境槽（external-acp spec §6.5）：表值钉权威源在此 ──
+test('external 会话环境槽:cap 12 / ttl 30min / cancel grace 5s 缺省与非法归缺省', () => {
+  assert.equal(externalSessionCapEnv({}), 12);
+  assert.equal(externalSessionCapEnv({ SUNSHINEX_EXTERNAL_SESSION_CAP: '4' }), 4);
+  assert.equal(externalSessionCapEnv({ SUNSHINEX_EXTERNAL_SESSION_CAP: 'abc' }), 12);
+  assert.equal(externalSessionCapEnv({ SUNSHINEX_EXTERNAL_SESSION_CAP: '0' }), 12);
+  assert.equal(externalSessionTtlMsEnv({}), 30 * 60_000);
+  assert.equal(externalSessionTtlMsEnv({ SUNSHINEX_EXTERNAL_SESSION_TTL_MS: '1000' }), 1000);
+  assert.equal(externalSessionTtlMsEnv({ SUNSHINEX_EXTERNAL_SESSION_TTL_MS: '-1' }), 30 * 60_000);
+  assert.equal(externalCancelGraceMsEnv({}), 5000);
+  assert.equal(externalCancelGraceMsEnv({ SUNSHINEX_EXTERNAL_CANCEL_GRACE_MS: '250' }), 250);
+  assert.equal(externalCancelGraceMsEnv({ SUNSHINEX_EXTERNAL_CANCEL_GRACE_MS: 'x' }), 5000);
 });
