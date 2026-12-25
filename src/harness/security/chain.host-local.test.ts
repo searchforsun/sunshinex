@@ -270,3 +270,30 @@ test('host-local additionalDirs 本机信任目录放行', async () => {
     fs.rmSync(trusted, { recursive: true, force: true });
   }
 });
+
+test('host-local 写审批 ask 带 host=local；always 仅登记本机目录不跨 host', async () => {
+  await withHostLocal(async ({ chain, guard, outside }) => {
+    const seen: Array<{ kind: string; subject: string; host?: string }> = [];
+    guard.setAsker(async (req) => {
+      seen.push({ kind: req.kind, subject: req.subject, host: req.host });
+      return 'always';
+    });
+    const d1 = await chain.evaluateAsync('Write', { path: path.join(outside, 'a.txt'), content: 'x', host: 'local' });
+    assert.equal(d1.allowed, true);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0]?.host, 'local');
+    assert.equal(seen[0]?.kind, 'write');
+    assert.equal(seen[0]?.subject, path.join(outside, 'a.txt'));
+    const d2 = await chain.evaluateAsync('Write', { path: path.join(outside, 'b.txt'), content: 'y', host: 'local' });
+    assert.equal(d2.allowed, true);
+    assert.equal(seen.length, 1, '同目录本机 always 后再写不应再问');
+    assert.equal(guard.sessionDirAllowed(realOf(path.join(outside, 'b.txt')), 'local'), true);
+    assert.equal(guard.sessionDirAllowed(realOf(path.join(outside, 'b.txt'))), false, '本机 always 不登记缺省集合');
+    assert.deepEqual(guard.sessionDirList(), [], '本机登记不进会话目录清单（landlock 根）');
+    const before = seen.length;
+    const remote = await chain.evaluateAsync('Write', { path: '/etc/probe.txt', content: 'x' });
+    assert.equal(seen.length, before + 1, '非 host 写走远端判定，不被本机 always 豁免');
+    assert.equal(seen[before]?.host, undefined);
+    assert.equal(remote.allowed, true, 'asker 返回 always 后远端写放行');
+  });
+});

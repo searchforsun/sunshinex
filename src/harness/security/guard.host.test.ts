@@ -8,6 +8,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { SecurityGuard } from './guard';
 import { PolicyEngine } from './policy';
 
@@ -61,4 +64,25 @@ test('缺省键的「总是放行」不命中 host 分离键（反向：缺省 a
   assert.equal(d2.allowed, false, '缺省放行键不得命中 host 分离键——重新询问后按脚本 deny');
   assert.equal(seen.length, 2);
   assert.equal(seen[1]?.host, 'local');
+});
+
+test('会话目录放行按 host 分离', () => {
+  const x = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-guard-host-x-'));
+  const y = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-guard-host-y-'));
+  try {
+    const g = new SecurityGuard(new PolicyEngine(), 'acceptEdits');
+    g.allowSessionDir(x, 'local');
+    assert.equal(g.sessionDirAllowed(path.join(x, 'a'), 'local'), true);
+    assert.equal(g.sessionDirAllowed(path.join(x, 'a')), false, '本机集合不命中缺省 host');
+    g.allowSessionDir(y);
+    assert.equal(g.sessionDirAllowed(path.join(y, 'b')), true);
+    assert.equal(g.sessionDirAllowed(path.join(y, 'b'), 'local'), false, '缺省集合不命中 host=local');
+    assert.deepEqual(g.sessionDirList(), [y], '会话目录清单仅返回缺省集合（landlock 根不含本机登记）');
+    g.clearSessionAllows();
+    assert.equal(g.sessionDirAllowed(path.join(x, 'a'), 'local'), false, 'clear 同步清本机集合');
+    assert.equal(g.sessionDirAllowed(path.join(y, 'b')), false, 'clear 同步清缺省集合');
+  } finally {
+    fs.rmSync(x, { recursive: true, force: true });
+    fs.rmSync(y, { recursive: true, force: true });
+  }
 });
