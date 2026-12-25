@@ -18,7 +18,7 @@ export function useLanguage(): Language {
 }
 
 /** GUI 启动语言初始化（「手机 ?tk= 进入先英文后中文」根修）：主仓模块缺省
- *  en（e2e 钉死不可动——见 src/i18n.ts 勿留探针初值注），GUI 在渲染前自备初始值——①上次会话
+ *  en（e2e 钉死不可动——见 src/i18n/index.ts 勿留探针初值注），GUI 在渲染前自备初始值——①上次会话
  *  缓存（localStorage，本机回访零闪烁）；②无缓存按浏览器语言（zh*→zh，中文手机首访即中文）；
  *  ③都不命中留 en。真源仍是 daemon settings：配置语言到位后 use-appearance-sync 照旧覆盖。
  *  main.tsx 渲染前调用一次。 */
