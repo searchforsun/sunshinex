@@ -15,3 +15,17 @@ test('plugin-creator: four steps, CLI workflow, no hand-edited settings', () => 
   }
   assert.ok(!/[\u4e00-\u9fff]/.test(s), 'plugin-creator must be English-only');
 });
+
+test('settings creators (batch 1): required CLI commands and English-only', () => {
+  const expectations: Record<string, string[]> = {
+    'agent-creator': ['sunshinex agents list', 'providers list', 'sunshinex agents add', '--model', '--effort', 'body'],
+    'team-creator': ['sunshinex agents list', 'sunshinex teams add', '--members', '--lead', 'missing'],
+    'mcp-creator': ['sunshinex mcp list', 'mcp add', 'mcp approve', 'mcp test'],
+    'external-agent-creator': ['external-agents list', 'preset', 'external-agents add', 'external-agents test', 'args', 'env'],
+  };
+  for (const [id, needles] of Object.entries(expectations)) {
+    const s = read(id);
+    for (const n of needles) assert.ok(s.includes(n), `${id} should mention ${n}`);
+    assert.ok(!/[\u4e00-\u9fff]/.test(s), `${id} must be English-only`);
+  }
+});
