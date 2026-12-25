@@ -36,7 +36,7 @@ Show one short confirmation list using the localized labels:
 - Name, where it applies (Global for all projects, or Project), how it connects (the local Command with its Args, or the web address), environment variable and request-header names (values hidden), switched-off tools, Enable, and Test readiness.
 - For Project scope, say that the server must be approved before it can be used and ask about approval separately; never claim it is active before approval.
 - Explain in plain words that a server runs a local command or contacts a web address and adds tools the assistant can call, so the user is trusting that server.
-- Say that the server becomes available in a new conversation. Do not show ids, paths, source labels, or raw command output. Wait for explicit confirmation before writing anything; for Project scope ask for a separate approval choice (Approve or Deny).
+- Say that it appears immediately in MCP servers settings and takes effect from the next message in this conversation (the assistant's tool list refreshes and a short update notice appears when tools are added or removed) as well as in new conversations; no restart is needed. Do not show ids, paths, source labels, or raw command output. Wait for explicit confirmation before writing anything; for Project scope ask for a separate approval choice (Approve or Deny).
 
 ## 3. Create or update (internal)
 
@@ -56,7 +56,7 @@ Show one short confirmation list using the localized labels:
 ## 4. Verify and hand over
 
 - Run `sunshinex mcp test <name> --json` (add `--scope=project --root <root>` for a project server, or `--scope=global` for a global one). In JSON mode the probe result can be a diagnostic failure while the command exits 0, so check `ok` internally.
-- If the server works, tell the user its name, how it connects in one line, the available tool names, and that a new conversation can use them. If the probe fails, translate the failure into plain language and suggest concrete fixes; never claim success or paste the raw error.
+- If the server works, tell the user its name, how it connects in one line, the available tool names, and that MCP servers settings updates immediately and the tools are available from the next message in this conversation and in new conversations. If the probe fails, translate the failure into plain language and suggest concrete fixes; never claim success or paste the raw error.
 - For Project scope, run `sunshinex mcp list --json --redact` and confirm the approval state; tell the user whether it is approved, waiting for approval, or denied. Do not report raw fields, paths, ids or command output.
 - Explain how to change it later: ask in chat or use the localized MCP servers settings page (enable, disable, approve/deny, or remove). Ask the user to accept the result or request changes.
 

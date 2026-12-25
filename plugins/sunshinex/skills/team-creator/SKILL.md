@@ -34,7 +34,7 @@ Create or update a Sunshinex agent team: a named group of agents with a team lea
 
 ## 2. Confirm before creating
 
-Show one short confirmation list using the localized labels: Name, Description, Members (display names), Team leader (display name), a brief summary of the Charter, Enable, and where it applies (Global or Project). Show Version only if the user specified or asked for it. Do not include ids, paths, source labels or raw output. Say that the team becomes available in a new conversation. Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.
+Show one short confirmation list using the localized labels: Name, Description, Members (display names), Team leader (display name), a brief summary of the Charter, Enable, and where it applies (Global or Project). Show Version only if the user specified or asked for it. Do not include ids, paths, source labels or raw output. Say that it appears immediately in Agent Teams settings and can be used right away in this conversation as well as in new ones (no restart or new session needed); every member must be an agent this conversation already knows, and an agent created in this same conversation becomes usable in a new conversation. Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.
 
 ## 3. Create or update (internal)
 
@@ -52,7 +52,7 @@ Show one short confirmation list using the localized labels: Name, Description, 
 ## 4. Verify and hand over
 
 - Run `sunshinex teams list --scope=<scope> --json` (add `--root` for project scope) and check that the team is present and its `missing` check reports no unresolved members. If something is unresolved, fix it before telling the user it is ready.
-- Tell the user in plain language: team name, purpose, members and team leader by display name, a short charter summary, where it applies, and that a new conversation can use it. If the user asked for the id, include it; otherwise keep it private. Do not report ids, paths, raw fields or command output.
+- Tell the user in plain language: team name, purpose, members and team leader by display name, a short charter summary, where it applies, and that Agent Teams settings updates immediately and the team can be used in this conversation and in new ones. If a member agent was created in this same conversation, mention that member becomes usable in a new conversation. If the user asked for the id, include it; otherwise keep it private. Do not report ids, paths, raw fields or command output.
 - Explain how to change it later: ask in chat or use the localized Agent Teams settings page (to edit, pause, or remove it). Ask the user to accept the result or request changes.
 
 ## Related creator skills

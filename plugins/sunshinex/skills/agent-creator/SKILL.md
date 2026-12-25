@@ -35,7 +35,7 @@ Create or update a Sunshinex subagent (a reusable role with its own instructions
 
 ## 2. Confirm before creating
 
-Show one short confirmation list (not a technical dump) using the localized labels: Name, Description, a brief summary of Instructions, Model, Reasoning effort, Own memory, Isolation, Executor, Enable, and where it applies (Global or Project). Do not include ids, file paths, source labels or raw values unless the user gave/asked for an id. Say that the agent becomes available in a new conversation. Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.
+Show one short confirmation list (not a technical dump) using the localized labels: Name, Description, a brief summary of Instructions, Model, Reasoning effort, Own memory, Isolation, Executor, Enable, and where it applies (Global or Project). Do not include ids, file paths, source labels or raw values unless the user gave/asked for an id. Say that it appears immediately in Agents settings and becomes usable in a new conversation (this conversation's agent catalog was fixed when it started, so it cannot dispatch the new agent yet). Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.
 
 ## 3. Create or update (internal)
 
@@ -52,7 +52,7 @@ Show one short confirmation list (not a technical dump) using the localized labe
 ## 4. Verify and hand over
 
 - Run `sunshinex agents list --scope=<scope> --json` (add `--root` for project scope) and confirm the entry is present with the intended settings and Enabled state.
-- Tell the user in plain language: the agent's display name, what it is for, its main settings, where it applies, and that a new conversation will use it. If the user asked for the id, include it; otherwise keep it private. Do not report file paths, raw fields or command output.
+- Tell the user in plain language: the agent's display name, what it is for, its main settings, where it applies, that Agents settings updates immediately, and that a new conversation will use it. If the user asked for the id, include it; otherwise keep it private. Do not report file paths, raw fields or command output.
 - Explain how to change it later: ask in chat or use the localized Agents settings page (to edit, pause, or remove it). Ask the user to accept the result or request changes.
 
 ## Related creator skills

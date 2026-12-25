@@ -40,7 +40,7 @@ Create a Sunx session (a named assistant with a charter, optionally working in a
 
 ## 2. Confirm before creating
 
-Show one short confirmation list using the localized labels: Name, Group (Default group, an existing group name, or a new group name to create), Workspace project (display name with device and source folder, or Default workspace), Charter summary (say when it starts from a named template; empty means standard behavior), Model, Reasoning effort, and Access mode. Do not show ids, root paths, `ssh://` addresses, storage paths, source labels or raw output. Explain that the new Sunx will appear in the sidebar, that placing it in a group creates or extends that group chat, and that it will not open automatically. For Full access, ask a second explicit risk confirmation. Wait for explicit confirmation before writing anything.
+Show one short confirmation list using the localized labels: Name, Group (Default group, an existing group name, or a new group name to create), Workspace project (display name with device and source folder, or Default workspace), Charter summary (say when it starts from a named template; empty means standard behavior), Model, Reasoning effort, and Access mode. Do not show ids, root paths, `ssh://` addresses, storage paths, source labels or raw output. Explain that after creation the left sidebar refreshes automatically: the new Sunx and any new or updated group chat appear right away without restarting or switching pages, and placing it in a group creates or extends that group chat. It does not open automatically. For Full access, ask a second explicit risk confirmation. Wait for explicit confirmation before writing anything.
 
 ## 3. Create (internal)
 
@@ -59,7 +59,7 @@ Show one short confirmation list using the localized labels: Name, Group (Defaul
 ## 4. Verify and hand over
 
 - Run `sunshinex sunx list --json` and confirm the new session appears by its Name; if a group was created, run `sunshinex sunx groups list --json` and confirm the group and that the Sunx is a member.
-- Tell the user in plain language: the Sunx name, its Group (Default group, existing, or newly created name), its Workspace project (by display name and device, or Default workspace), the charter summary, and the applied model/reasoning effort/access mode. Mention that the group chat is ready, that it appears right away in the sidebar and group chat without restarting, and that it does not open automatically. Do not show session ids, group ids, paths or raw fields unless the user explicitly asks for an id.
+- Tell the user in plain language: the Sunx name, its Group (Default group, existing, or newly created name), its Workspace project (by display name and device, or Default workspace), the charter summary, and the applied model/reasoning effort/access mode. Mention that the group chat is ready and that the left sidebar refreshes automatically, so the new Sunx and group chat appear right away without restarting or switching pages; it does not open automatically. Do not show session ids, group ids, paths or raw fields unless the user explicitly asks for an id.
 - Explain how to change it later: open the Sunx from the sidebar, use its session controls for model/effort/access mode, use the localized Group settings for group details, or ask you to adjust it. Ask the user to accept the result or request changes.
 
 ## Related creator skills

@@ -49,6 +49,23 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
   }
 });
 
+test('creator skills: live-refresh semantics match runtime and GUI behavior', () => {
+  assert.match(read('agent-creator'), /becomes usable in a new conversation/);
+  assert.match(read('team-creator'), /used right away in this conversation/);
+  assert.match(read('team-creator'), /Agent Teams settings updates immediately/);
+  for (const id of ['mcp-creator', 'external-agent-creator', 'plugin-creator']) {
+    assert.match(read(id), /from the next message in this conversation/, `${id} must reflect live next-message pickup`);
+  }
+  assert.match(read('provider-creator'), /appear in the model picker \(including in this conversation\)/);
+  assert.match(read('voice-creator'), /next recording uses the new setup/);
+  assert.match(read('sunx-creator'), /left sidebar refreshes automatically/);
+  assert.match(read('project-creator'), /project pickers and the sidebar automatically/);
+  for (const id of CREATOR_IDS) {
+    const s = read(id);
+    assert.ok(!/requires a new (session|conversation)|new (session|conversation) is required/i.test(s), `${id} must not claim a required new session`);
+  }
+});
+
 test('plugin-creator: four steps, CLI workflow, no hand-edited settings', () => {
   const s = read('plugin-creator');
   for (const needle of ['sunshinex paths --json', 'plugins validate', 'plugins install', 'plugins enable', 'specDir', 'confirmation']) {

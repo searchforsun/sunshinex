@@ -43,7 +43,7 @@ Show one short confirmation list using the localized labels: Custom domain, toke
 - the public exposure warning: enabling makes the app reachable from the internet through Cloudflare; access is still guarded by the app's remote-access credential, but treat it as public exposure and confirm the user accepts it;
 - that the tunnel restarts when the custom domain is switched on;
 - that the configuration and token are stored on this computer only, while the Cloudflare route setup stays in the Cloudflare dashboard.
-Do not show paths, source labels, raw fields or command output. Wait for explicit confirmation before writing anything.
+Say that the change takes effect immediately without a restart and that the Remote access status refreshes automatically in the app. Do not show paths, source labels, raw fields or command output. Wait for explicit confirmation before writing anything.
 
 ## 3. Save and enable (internal)
 
@@ -67,7 +67,7 @@ Do not show paths, source labels, raw fields or command output. Wait for explici
   - When enabled, the saved custom domain matches the configured domain, custom-domain mode is on, remote access is running, and the public link is `https://<the custom domain>` once the tunnel connects.
   - If remote access failed, explain in plain language and suggest checking the tunnel token, the Cloudflare tunnel status, and that the published route targets the Local service URL. Do not claim success.
   - If the user skipped enabling, say the configuration is saved and currently disabled.
-- Tell the user: the public address (or that it is saved and off), the Local service URL that the Cloudflare route must target, that configuration and token stay on this computer only and the token was not shown, and how to change or turn it off later (ask in chat or use the localized Remote access settings: update the domain/token, enable or disable the custom domain, refresh the link, or stop remote access). Do not show tokens, paths, raw fields or command output. Ask the user to accept the result or request changes.
+- Tell the user: the public address (or that it is saved and off), the Local service URL that the Cloudflare route must target, that configuration and token stay on this computer only and the token was not shown, that the change takes effect immediately and Remote access refreshes automatically in the app, and how to change or turn it off later (ask in chat or use the localized Remote access settings: update the domain/token, enable or disable the custom domain, refresh the link, or stop remote access). Do not show tokens, paths, raw fields or command output. Ask the user to accept the result or request changes.
 
 ## Related creator skills
 

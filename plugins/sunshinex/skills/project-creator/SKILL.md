@@ -34,7 +34,7 @@ A workspace project is more than a folder path: it is what users pick by display
 
 ## 2. Confirm before creating
 
-Show one short confirmation list using the localized labels: Project name (or note that it defaults to the folder name), Device (This PC or the remote host's display name), and Source folder (the chosen folder path). Explain that the workspace project becomes available in project pickers right away and joins the sidebar project list once it has its first conversation. Do not show slugs, root URIs, internal ids, source labels or raw output. Wait for explicit confirmation before writing anything.
+Show one short confirmation list using the localized labels: Project name (or note that it defaults to the folder name), Device (This PC or the remote host's display name), and Source folder (the chosen folder path). Explain that the workspace project becomes available in project pickers right away and joins the sidebar project list once it has its first conversation; the app refreshes project pickers and the sidebar automatically, with no restart needed. Do not show slugs, root URIs, internal ids, source labels or raw output. Wait for explicit confirmation before writing anything.
 
 ## 3. Create (internal)
 
@@ -49,7 +49,7 @@ Show one short confirmation list using the localized labels: Project name (or no
 ## 4. Verify and hand over
 
 - Run `sunshinex projects list --json` and find the entry matching the created workspace project; confirm its Project name, Device and Source folder.
-- Tell the user in plain language: the Project name, Device, and Source folder, that it is available in project pickers right away and joins the sidebar project list after its first conversation, and how to change or remove it later (localized Edit workspace project or Delete workspace project in the project menu, or ask you). Do not report slugs, root addresses, internal flags or command output.
+- Tell the user in plain language: the Project name, Device, and Source folder, that it is available immediately in project pickers (the app refreshes automatically) and joins the sidebar project list after its first conversation, and how to change or remove it later (localized Edit workspace project or Delete workspace project in the project menu, or ask you). Do not report slugs, root addresses, internal flags or command output.
 - Ask the user to accept the result or request changes.
 
 ## Related creator skills

@@ -42,7 +42,7 @@ Create or update a Sunshinex plugin: an installable package with a manifest, an 
 
 ## 2. Confirm before writing
 
-Show one short confirmation list using the localized labels: plugin Name, Version, Description, what Tools it adds and how each behaves (asks first, reads with approval, or read-only), Config fields, bundled skills by name, Enable state, and any existing plugin it would replace. Mark nothing as user-specified/validated/recommended; just present the concrete values in plain language. Explain the code-execution risk and how the tools are gated by the current permission mode. Wait for explicit user confirmation before creating the draft or running any install/enable command.
+Show one short confirmation list using the localized labels: plugin Name, Version, Description, what Tools it adds and how each behaves (asks first, reads with approval, or read-only), Config fields, bundled skills by name, Enable state, and any existing plugin it would replace. Mark nothing as user-specified/validated/recommended; just present the concrete values in plain language. Explain the code-execution risk and how the tools are gated by the current permission mode. Say that Plugins settings updates immediately and that the new tools and skills take effect from the next message in this conversation as well as in new conversations, with no restart needed. Wait for explicit user confirmation before creating the draft or running any install/enable command.
 
 ## 3. Build and install (internal)
 
@@ -57,7 +57,7 @@ Show one short confirmation list using the localized labels: plugin Name, Versio
 ## 4. Verify and hand over
 
 - Run `sunshinex plugins list --json` internally and confirm the plugin appears with the expected Version and Enable state. If it bundles skills, run `sunshinex skills list --json` and confirm the skill names are present.
-- Tell the user in plain language: plugin display name, Version, what it does, Tools by readable name with their permission behavior, bundled skill names, Config fields, and that it is enabled. Say that a new conversation is required before the new tools and skills load. If the user asked for the id, include it; otherwise do not show ids, install paths or internal tool ids.
+- Tell the user in plain language: plugin display name, Version, what it does, Tools by readable name with their permission behavior, bundled skill names, Config fields, and that it is enabled. Say that Plugins settings refreshes automatically and that the new tools and skills take effect from the next message in this conversation as well as in new conversations, with no restart needed. If the user asked for the id, include it; otherwise do not show ids, install paths or internal tool ids.
 - Explain how to change it later: ask in chat or use the localized Plugins settings page (Configure, enable/disable, or remove/uninstall). Ask the user to accept the result or request changes.
 
 ## Related creator skills

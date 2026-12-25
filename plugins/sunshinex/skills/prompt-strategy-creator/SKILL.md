@@ -44,7 +44,7 @@ Show one short confirmation list using the localized labels: the policy title, w
 - Policies that guide an individual step take effect the next time that step runs.
 - The plan document structure takes effect for the next plan.
 - The Sunx orchestration strategy takes effect for new Sunx sessions, and a running Sunx picks it up at its next task.
-Do not show slot ids, storage paths, file names, mode labels, source labels or raw output. Wait for explicit confirmation before writing anything.
+The Prompt policies page refreshes automatically; no restart is needed. Do not show slot ids, storage paths, file names, mode labels, source labels or raw output. Wait for explicit confirmation before writing anything.
 
 ## 3. Save the policy (internal)
 
@@ -63,7 +63,7 @@ Choose one form and never combine them:
 ## 4. Verify and hand over
 
 - Run `sunshinex prompts get <slot> --scope=<scope> --json` (add `--root` for project scope) and confirm the custom policy exists, uses the intended combination, and its text matches what the user approved. Run `sunshinex prompts list --scope=<scope> --json` to confirm the custom version is listed.
-- Tell the user in plain language: the localized policy title, where it applies, whether their text adds to or replaces the built-in policy, a brief summary of what changed, and when it takes effect. Do not show slot ids, paths, raw mode values or command output.
+- Tell the user in plain language: the localized policy title, where it applies, whether their text adds to or replaces the built-in policy, a brief summary of what changed, when it takes effect, and that the Prompt policies page refreshes automatically without a restart. Do not show slot ids, paths, raw mode values or command output.
 - Explain how to change it later: ask in chat or use the localized Prompt policies settings page to edit it or use Restore default. Ask the user to accept the result or request changes.
 
 ## Related creator skills

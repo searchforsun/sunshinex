@@ -36,7 +36,7 @@ Add an SSH remote host: a saved remote device that remote workspace projects can
 
 ## 2. Confirm before adding
 
-Show one short confirmation list using the localized labels: Name, Host address (with user and port when given), Authentication (Agent, Key file, or Password), and credential status (configured and hidden, never the value or path). Mention plainly that credentials are stored locally on this computer, that secrets typed in chat enter the transcript, and that a connection test will run right after adding. Do not show ids, storage paths, source labels or raw output. Wait for explicit confirmation before writing anything.
+Show one short confirmation list using the localized labels: Name, Host address (with user and port when given), Authentication (Agent, Key file, or Password), and credential status (configured and hidden, never the value or path). Mention plainly that credentials are stored locally on this computer, that secrets typed in chat enter the transcript, and that a connection test will run right after adding. Say that it appears immediately in Remote hosts settings and for workspace projects without a restart (the app refreshes automatically). Do not show ids, storage paths, source labels or raw output. Wait for explicit confirmation before writing anything.
 
 ## 3. Add the host (internal)
 
@@ -51,7 +51,7 @@ Show one short confirmation list using the localized labels: Name, Host address 
 
 - If the connection test was not run or the user wants to retry, run `sunshinex remote-hosts test <id> --json` internally. Report the result honestly in plain language.
 - On failure, suggest concrete things to check: the address is reachable, username and port are right, the key file is readable and the passphrase correct, the SSH agent is running, or the server allows password login.
-- Tell the user in plain language: the host's display name, address, authentication method, that a credential is configured (never the value), and the connection test result. Do not report ids, storage paths, raw fields or command output.
+- Tell the user in plain language: the host's display name, address, authentication method, that a credential is configured (never the value), the connection test result, and that it is available immediately without a restart (Remote hosts settings refreshes automatically). Do not report ids, storage paths, raw fields or command output.
 - Explain how to change or remove it later: ask in chat or use the localized Remote hosts settings page. Ask the user to accept the result or request changes.
 
 ## Related creator skills

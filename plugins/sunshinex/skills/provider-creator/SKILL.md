@@ -34,7 +34,7 @@ Add or update a model provider (an endpoint plus API key and the models it serve
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels: provider Name, Base URL, API key status (Key configured / No key configured, never the value), each model by Display name (show Model ID only when the user supplied it or asks), the optional details the user chose, Enable, and where it applies (Global or Project). If Project scope is selected, explain plainly that project-level settings replace the global provider list inside that project and recommend Global unless the user specifically wants a project override.
-Say that the change takes effect for new conversations without restarting. Explain that the connectivity check talks to the endpoint without generating text, while a model test sends a real request that may be billed; ask separately before running any paid test. Wait for explicit confirmation before writing anything.
+Say that the change takes effect immediately without restarting: new providers and models appear in the model picker (including in this conversation) and can be used from the next message. Explain that the connectivity check talks to the endpoint without generating text, while a model test sends a real request that may be billed; ask separately before running any paid test. Wait for explicit confirmation before writing anything.
 
 ## 3. Create or update (internal)
 
@@ -57,7 +57,7 @@ Say that the change takes effect for new conversations without restarting. Expla
 - Run `sunshinex providers list --scope=global --json --redact` internally and confirm the provider and its models appear with the intended settings. Never echo key values.
 - Run `sunshinex providers test <name> --scope=global --json` (a connectivity check; a failed probe is diagnostic and still exits 0). Report the result in plain language: reachable, or what to check about the Base URL/key/network.
 - Only if the user agreed to a paid model test, run `sunshinex providers model test <name> <model> --scope=global --json` and report honestly whether it responded, without raw fields or error codes.
-- Tell the user: provider display name, model display names, key status (configured or not), where it applies, test result, and that it is ready for new conversations without a restart. If the user asked for the id or model identifier, include it; otherwise do not list internal ids or paths.
+- Tell the user: provider display name, model display names, key status (configured or not), where it applies, test result, and that it is available immediately without a restart (including in this conversation from the next message). If the user asked for the id or model identifier, include it; otherwise do not list internal ids or paths.
 - Explain how to change it later: ask in chat or use the localized Models & providers settings page (edit, test, disable or remove). Ask the user to accept the result or request changes.
 
 ## Related creator skills

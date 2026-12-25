@@ -35,7 +35,7 @@ Add or update a speech-to-text voice model, then optionally turn on the Voice in
 
 ## 2. Confirm before creating
 
-Show one short confirmation list using the localized labels: Name, Base URL, model name, Mode (Streaming or Batch), API key status (Key configured / No key configured, never the value), Enable state, and where it applies (Global or Project). If Project scope is selected, explain plainly that project-level settings replace the global voice model list inside that project and recommend Global unless the user specifically wants a project override. State whether the Voice input switch will be turned on. Do not show ids, paths, source labels or raw output. Wait for explicit confirmation before writing anything; ask separately before turning the Voice input switch on.
+Show one short confirmation list using the localized labels: Name, Base URL, model name, Mode (Streaming or Batch), API key status (Key configured / No key configured, never the value), Enable state, and where it applies (Global or Project). If Project scope is selected, explain plainly that project-level settings replace the global voice model list inside that project and recommend Global unless the user specifically wants a project override. State whether the Voice input switch will be turned on. Say that it takes effect immediately in the app without restarting (the Voice models page and composer voice button update automatically, and the next recording uses the new setup). Do not show ids, paths, source labels or raw output. Wait for explicit confirmation before writing anything; ask separately before turning the Voice input switch on.
 
 ## 3. Create or update (internal)
 
@@ -56,7 +56,7 @@ Show one short confirmation list using the localized labels: Name, Base URL, mod
 
 - Run `sunshinex voice-models test <name> --scope=global --json`. In JSON mode a failed probe is diagnostic and exits 0, so check `ok` internally. If the probe fails, translate the failure into plain language and suggest concrete fixes (endpoint, key, model name, or the other mode); do not claim the model works and keep it disabled or remove it.
 - Confirm the entry through `sunshinex voice-models list --scope=global --json` and check the `voiceInput` state with `sunshinex settings get voiceInput`. Enable the model only after the probe passed, and turn the master switch on only when the user agreed.
-- Tell the user: model display name, Base URL, model name, Mode, key status (configured or not), probe result, Enable state, and whether Voice input is on or off. Do not show ids, paths, raw fields, status codes or command output.
+- Tell the user: model display name, Base URL, model name, Mode, key status (configured or not), probe result, Enable state, whether Voice input is on or off, and that the change takes effect immediately on the next recording without a restart. Do not show ids, paths, raw fields, status codes or command output.
 - Explain how to change it later: ask in chat or use the localized Voice models settings page (edit, test, enable/disable, or remove, and toggle Voice input). Ask the user to accept the result or request changes.
 
 ## Related creator skills

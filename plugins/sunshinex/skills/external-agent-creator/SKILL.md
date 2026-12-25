@@ -34,7 +34,7 @@ Configure an external coding agent that is already available as a command-line t
 
 ## 2. Confirm before creating
 
-Show one short confirmation list using the localized labels: Name, Description, how it is configured (the preset name or a Custom command with its arguments), environment variable names (values hidden), how permission requests are handled (Ask, Deny, or Allow), any sign-in hint provided, and Enable. Do not show ids, dialects, transport names, paths, source labels or raw output. Mention in plain language that dispatching this entry launches a local program, so the user is trusting that program. Say that a new conversation can dispatch it. Wait for explicit confirmation before writing anything.
+Show one short confirmation list using the localized labels: Name, Description, how it is configured (the preset name or a Custom command with its arguments), environment variable names (values hidden), how permission requests are handled (Ask, Deny, or Allow), any sign-in hint provided, and Enable. Do not show ids, dialects, transport names, paths, source labels or raw output. Mention in plain language that dispatching this entry launches a local program, so the user is trusting that program. Say that it appears immediately in External agents settings and can be dispatched from the next message in this conversation as well as in new conversations; no restart is needed. Wait for explicit confirmation before writing anything.
 
 ## 3. Create or update (internal)
 
@@ -55,7 +55,7 @@ Show one short confirmation list using the localized labels: Name, Description, 
 
 - Run `sunshinex external-agents test <id> --json` and `sunshinex external-agents list --json` internally.
 - Translate the probe result into plain language: ready with its version when it can start; not installed when the command is missing (share the sign-in/installation hint if the entry provides one); could not start or respond when installed but failing; or failed for another reason. Never paste raw status values, error codes or technical details; describe what to check next instead.
-- Confirm the entry appears in the list with Enabled on. Tell the user its display name, configuration summary, test result, and that a new conversation can dispatch it.
+- Confirm the entry appears in the list with Enabled on. Tell the user its display name, configuration summary, test result, that External agents settings updates immediately, and that it can be dispatched from the next message in this conversation and in new conversations.
 - Explain how to change it later: ask in chat or use the localized External agents settings page (edit, enable/disable, or remove). Ask the user to accept the result or request changes.
 
 ## Related creator skills

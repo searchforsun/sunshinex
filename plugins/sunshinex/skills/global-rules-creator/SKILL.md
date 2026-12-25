@@ -32,7 +32,7 @@ Add or refine the user's global AGENTS.md norms: the short conventions that shou
 
 ## 2. Confirm before saving
 
-Show the exact addition or edit as a before/after summary (do not dump unrelated content or secrets), using the localized labels where helpful. Explain in plain language when it takes effect: new conversations use the updated norms right away, and a conversation already in progress is told about the update at its next message. Mention a custom rules location only when the user asks where they live. Never show raw file paths by default, source labels, or command output. Wait for explicit confirmation before writing anything.
+Show the exact addition or edit as a before/after summary (do not dump unrelated content or secrets), using the localized labels where helpful. Explain in plain language when it takes effect: new conversations use the updated norms right away, a conversation already in progress is told about the update at its next message, and the Global norms page refreshes automatically without a restart. Mention a custom rules location only when the user asks where they live. Never show raw file paths by default, source labels, or command output. Wait for explicit confirmation before writing anything.
 
 ## 3. Save the norms (internal)
 
@@ -46,7 +46,7 @@ Show the exact addition or edit as a before/after summary (do not dump unrelated
 ## 4. Verify and hand over
 
 - Run `sunshinex rules get --json` and confirm the saved content matches what the user approved.
-- Tell the user in plain language: what changed in their global norms, when it takes effect (new conversations immediately; active conversations at their next message), and that they can ask to revise it later. Do not show paths, raw fields or command output unless the user explicitly asks where the norms live.
+- Tell the user in plain language: what changed in their global norms, when it takes effect (new conversations immediately; active conversations at their next message), that the Global norms page refreshes automatically, and that they can ask to revise it later. Do not show paths, raw fields or command output unless the user explicitly asks where the norms live.
 - Explain how to edit it later: ask in chat or use the localized Global norms (AGENTS.md) settings page (Reload and Save). Ask the user to accept the result or request changes.
 
 ## Related creator skills
