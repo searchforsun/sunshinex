@@ -35,6 +35,14 @@ A workspace project is more than a folder path: it is what users pick by display
   - If an idea is invalid (missing or disabled remote host, missing folder, relative remote path, empty/odd name), explain the conflict plainly and offer valid alternatives; never silently substitute the host, folder or name.
 - If the user gave no idea, present the choices once with recommended defaults and let the user choose, adjust, or accept the recommendations: Device This PC, Source folder unknown so ask for the folder, and Project name left blank to use the folder name. For a remote project, ask which remote host as well. Ask only for the missing essentials.
 
+## Modifying an existing workspace project
+
+- To edit, find the workspace project by display name in `sunshinex projects list --json` and map it to its internal slug yourself; show display names only.
+- Editable: Project name (display name) only.
+- Fixed: Device and Source folder (the folder path cannot be changed in place; remove the project and create a new one for another folder/device; the source folder itself is never deleted); the internal slug.
+- Underlying support: `sunshinex projects rename <slug> --name=<display>` changes the display name; `sunshinex projects refs <slug>` lists blocking sessions and channels; `sunshinex projects delete <slug>` removes the project's app data when no sessions or channels reference it (destructive, irreversible; blocked otherwise).
+- Flow: show the current Project name, Device and Source folder first; recommend the change; confirm before/after; for delete, show blocking references and require explicit confirmation; apply; verify; report the result.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels: Project name (or note that it defaults to the folder name), Device (This PC or the remote host's display name), and Source folder (the chosen folder path). Explain that the workspace project becomes available in project pickers right away and joins the sidebar project list once it has its first conversation; the app refreshes project pickers and the sidebar automatically, with no restart needed. Do not show slugs, root URIs, internal ids, source labels or raw output. Wait for explicit confirmation before writing anything.

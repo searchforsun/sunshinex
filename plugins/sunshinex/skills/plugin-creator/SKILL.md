@@ -43,6 +43,14 @@ Create or update a Sunshinex plugin: an installable package with a manifest, an 
 - If the user gave no idea, present the recommended defaults and let them choose, adjust, or accept the recommendations: Version 0.1.0, one local MCP server, conservative safety (side-effecting tools ask first), enabled off until the user confirms, optional settings and bundled skills. Ask only for the missing essentials: what the plugin should do, the server command, and the tool names.
 - If the workspace is remote, confirm with the user that the plugin is created and installed on the computer running the app; write drafts with `write host:'local'` to the staging area on that computer and run every `sunshinex` command with `exec host:'local'`.
 
+## Modifying an existing plugin
+
+- To edit, find the plugin by display name in `sunshinex plugins list --json` and map it to its internal id yourself; reserved built-in ids cannot be used.
+- Editable: plugin name, version, description, MCP server command/args/env, tools and safety classes, config schema, bundled skills, default enabled state; configuration values are changed in Plugins settings.
+- Fixed: the internal plugin id and its installed directory name; the packaged tool ids keep the server names unless you rebuild and reinstall.
+- Underlying support: rebuild the draft and run `sunshinex plugins validate` then `sunshinex plugins install <dir> --as <id> --force`; `plugins enable|disable` toggle it; config values are edited in Plugins settings.
+- Flow: show current manifest summary, tools, skills and enabled state first; explain recommended change and code-execution risk; confirm before/after; rebuild, validate and install; verify; report the result.
+
 ## 2. Confirm before writing
 
 Show one short confirmation list using the localized labels: plugin Name, Version, Description, what Tools it adds and how each behaves (asks first, reads with approval, or read-only), Config fields, bundled skills by name, Enable state, and any existing plugin it would replace. Mark nothing as user-specified/validated/recommended; just present the concrete values in plain language. Explain the code-execution risk and how the tools are gated by the current permission mode. Say that Plugins settings updates immediately and that the new tools and skills take effect from the next message in this conversation as well as in new conversations, with no restart needed. Wait for explicit user confirmation before creating the draft or running any install/enable command.

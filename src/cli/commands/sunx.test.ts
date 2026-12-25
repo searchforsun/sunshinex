@@ -386,3 +386,100 @@ test('sunx create 本地参数守卫：缺 name / 非法 effort / spec-file 与�
     });
   });
 });
+
+test('sunx show <title>：读当前名称/群组/品性/模型/强度/权限，输出结构化现状', async () => {
+  await withHome(async (home) => {
+    const row = { id: 'jid_1', title: 'Repo', groupId: 'grp_default', root: '/w/proj', liveSessionId: 'sess_1' };
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'GET' && req.url === '/sunx/sessions') return sendJson(res, [row]);
+      if (req.method === 'GET' && req.url === '/session/sess_1/charter') return sendJson(res, { text: 'Original charter', charterRev: 2 });
+      if (req.method === 'GET' && req.url === '/session/sess_1/snapshot?tail=1') return sendJson(res, { model: 'deepseek-chat', effort: 'high', mode: 'acceptEdits' });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const r = await runAsync(home, ['sunx', 'show', 'repo', '--json']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(parseOut(r), {
+        ok: true,
+        sessionId: 'sess_1',
+        journalId: 'jid_1',
+        title: 'Repo',
+        groupId: 'grp_default',
+        root: '/w/proj',
+        archived: false,
+        charter: 'Original charter',
+        charterRev: 2,
+        model: 'deepseek-chat',
+        effort: 'high',
+        mode: 'acceptEdits',
+      });
+      assert.deepEqual(requests.map(reqLine), [
+        'GET /sunx/sessions',
+        'GET /session/sess_1/charter',
+        'GET /session/sess_1/snapshot?tail=1',
+      ]);
+    });
+  });
+});
+
+test('sunx update <title>：未在座先 attach，按 name→group→charter→model→effort→mode 更新并返回 applied', async () => {
+  await withHome(async (home) => {
+    const charterFile = path.join(home, 'new-charter.md');
+    fs.writeFileSync(charterFile, 'New charter text.', 'utf8');
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'GET' && req.url === '/sunx/groups') return sendJson(res, { groups: [{ id: 'grp_default', name: '默认群组' }] });
+      if (req.method === 'GET' && req.url === '/sunx/sessions') return sendJson(res, [{ id: 'jid_1', title: 'Repo', groupId: 'grp_default' }]);
+      if (req.method === 'POST' && req.url === '/sunx/attach') return sendJson(res, { ok: true, sessionId: 'sess_1', root: '/w' });
+      if (req.method === 'POST' && req.url === '/session/sess_1/rename') return sendJson(res, { ok: true, title: 'Renamed' });
+      if (req.method === 'PATCH' && req.url === '/session/sess_1/group') return sendJson(res, { ok: true, groupId: 'grp_default' });
+      if (req.method === 'POST' && req.url === '/session/sess_1/charter') return sendJson(res, { ok: true, charterRev: 2 });
+      if (req.method === 'POST' && req.url === '/session/sess_1/model') return sendJson(res, { ok: true, model: 'm1' });
+      if (req.method === 'POST' && req.url === '/session/sess_1/effort') return sendJson(res, { ok: true, effort: 'low' });
+      if (req.method === 'POST' && req.url === '/session/sess_1/mode') return sendJson(res, { ok: true, mode: 'read-only' });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const r = await runAsync(home, [
+        'sunx', 'update', 'Repo',
+        '--name=Renamed', '--group=default', `--charter-file=${charterFile}`,
+        '--model=m1', '--effort=low', '--mode=read-only', '--json',
+      ]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(parseOut(r), { ok: true, sessionId: 'sess_1', applied: ['name', 'group', 'charter', 'model', 'effort', 'mode'] });
+      assert.deepEqual(requests.map(reqLine), [
+        'GET /sunx/groups',
+        'GET /sunx/sessions',
+        'POST /sunx/attach',
+        'POST /session/sess_1/rename',
+        'PATCH /session/sess_1/group',
+        'POST /session/sess_1/charter',
+        'POST /session/sess_1/model',
+        'POST /session/sess_1/effort',
+        'POST /session/sess_1/mode',
+      ]);
+      assert.deepEqual(requests[2]!.body, { journalId: 'jid_1' });
+      assert.deepEqual(requests[3]!.body, { title: 'Renamed' });
+      assert.deepEqual(requests[4]!.body, { groupId: 'grp_default' });
+      assert.deepEqual(requests[5]!.body, { text: 'New charter text.' });
+      assert.deepEqual(requests[6]!.body, { model: 'm1' });
+      assert.deepEqual(requests[7]!.body, { effort: 'low' });
+      assert.deepEqual(requests[8]!.body, { mode: 'read-only', confirm: true });
+    });
+  });
+});
+
+test('sunx update 缺更新旗标 / 非法 mode → INVALID_ARG 零 HTTP', async () => {
+  await withHome(async (home) => {
+    await withDaemon(home, (_req, res) => {
+      sendJson(res, { error: 'should not be called' }, 500);
+    }, async (requests) => {
+      for (const args of [
+        ['sunx', 'update', 'Repo', '--json'],
+        ['sunx', 'update', 'Repo', '--mode=plan', '--json'],
+      ]) {
+        const r = await runAsync(home, args);
+        assert.equal(r.status, 1, args.join(' '));
+        assert.equal(parseOut(r)['code'], 'INVALID_ARG', args.join(' '));
+      }
+      assert.equal(requests.length, 0, JSON.stringify(requests));
+    });
+  });
+});

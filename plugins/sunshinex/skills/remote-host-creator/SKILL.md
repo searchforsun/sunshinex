@@ -37,6 +37,14 @@ Add an SSH remote host: a saved remote device that remote workspace projects can
   - If an idea is invalid (empty address, bad port, missing password for password authentication, missing key file for key authentication, duplicate name), explain why and offer valid alternatives; never silently substitute.
 - If the user gave no idea, ask for the host address and the authentication method, and whether the port or display name differs from defaults; recommend keeping port 22 and deriving the name from the host. Present the three authentication choices with what each needs and let the user choose.
 
+## Modifying an existing remote host
+
+- To edit, find the host by display name in `sunshinex remote-hosts list --json` and map it to its internal id yourself.
+- Editable: Host address, Username, Name, Port, Authentication method and credentials (empty values clear a credential).
+- Fixed: the internal id; a host referenced by workspace projects cannot be removed until those projects switch or are removed; stored secrets are never shown.
+- Underlying support: `sunshinex remote-hosts update <id>` applies a partial patch; `remote-hosts test <id>` retests; `remote-hosts remove <id>` removes it.
+- Flow: show current settings with credential status hidden; explain recommended change; confirm before/after; apply; re-test; report the result and blockers.
+
 ## 2. Confirm before adding
 
 Show one short confirmation list using the localized labels: Name, Host address (with user and port when given), Authentication (Agent, Key file, or Password), and credential status (configured and hidden, never the value or path). Mention plainly that credentials are stored locally on this computer, that secrets typed in chat enter the transcript, and that a connection test will run right after adding. Say that it appears immediately in Remote hosts settings and for workspace projects without a restart (the app refreshes automatically). Do not show ids, storage paths, source labels or raw output. Wait for explicit confirmation before writing anything.

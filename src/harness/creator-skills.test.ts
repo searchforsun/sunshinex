@@ -52,10 +52,13 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
     assert.ok(s.includes('four columns') && s.includes('Description') && s.includes('Recommended default') && s.includes('Alternatives'), `${id} must require four-column choice tables (Item/Description/Recommended default/Alternatives)`);
     assert.ok(s.includes('When editing an existing item, show its current content first'), `${id} must show current content before edits and evaluate custom input impact`);
     assert.ok(s.includes('ask_question') && s.includes('multiple: true'), `${id} must guide ask_question selection mode`);
+    assert.ok(/## Modifying/.test(s) && s.includes('Editable:') && s.includes('Fixed:') && s.includes('Underlying support:') && s.includes('Flow:'), `${id} must document modify flow (editable/fixed/underlying support/flow)`);
   }
   const promptSkill = read('prompt-strategy-creator');
   assert.ok(promptSkill.includes('one or more') && promptSkill.includes('original text of each selected policy'), 'prompt-strategy-creator must support multi-select then show original texts');
   assert.ok(promptSkill.includes('evaluate and state its impact before confirmation'), 'prompt-strategy-creator must evaluate custom rule impact');
+  assert.ok(read('project-creator').includes('projects rename') && read('project-creator').includes('projects delete'), 'project-creator must expose supported rename/delete modification');
+  assert.ok(read('sunx-creator').includes('sunx update') && read('sunx-creator').includes('sunx show'), 'sunx-creator must expose supported show/update modification');
 });
 
 test('creator skills: live-refresh semantics match runtime and GUI behavior', () => {

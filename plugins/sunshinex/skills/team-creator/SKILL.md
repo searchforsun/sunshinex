@@ -35,6 +35,14 @@ Create or update a Sunshinex agent team: a named group of agents with a team lea
 - If the user gave no idea, present the available agents by name with recommended defaults and let the user choose, adjust, or accept the recommendations: Global scope, enabled, version at default, the first chosen member as Team leader (or let the user pick), and a concise Charter that states the goal, workflow and handoff rules. Ask only for the missing essentials (team Name, Members, Charter text).
 - Generate the internal team id from the display name in lowercase hyphen-separated words. If the name matches an existing team, ask whether to update it; keep a user-supplied id when the user gave one.
 
+## Modifying an existing team
+
+- To edit, find the team by display name in `sunshinex teams list --json` and map it to its internal id yourself; show display names only.
+- Editable: Name, Description, Version, Members, Team leader, Charter, Enable.
+- Fixed: the internal id; scope (Global or Project) cannot be moved in place.
+- Underlying support: `sunshinex teams add <id> --spec-file=<abs> --consume-spec --json` replaces the whole team definition; enable/disable/remove are also supported.
+- Flow: show current members/leader and the current Charter text verbatim first; give the recommended change with a one-line reason; evaluate custom charter impact; confirm before/after; apply; verify; report the result.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels: Name, Description, Members (display names), Team leader (display name), a brief summary of the Charter, Enable, and where it applies (Global or Project). Show Version only if the user specified or asked for it. Do not include ids, paths, source labels or raw output. Say that it appears immediately in Agent Teams settings and can be used right away in this conversation as well as in new ones (no restart or new session needed); member agents created in the same conversation are usable right away too. Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.

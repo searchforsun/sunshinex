@@ -41,6 +41,14 @@ Create a Sunx session (a named assistant with a charter, optionally working in a
   - If an idea is invalid (empty name, unknown group, missing workspace project, model not available, invalid level), explain the conflict plainly and offer valid alternatives; never silently substitute.
 - If the user gave no idea, present the options once with recommended defaults and let them choose, adjust, or accept the recommendations: Default group, Default workspace, no custom charter (or a template the user likes), Default model and Default reasoning effort, and Access mode Accept edits as the safe explicit choice if the user wants one stated; only recommend Full access when requested and after the second confirmation. Ask only for the missing essential (Name). For a group chat request, ask which group (existing or new) and what to name the Sunx.
 
+## Modifying an existing Sunx
+
+- To edit, find the Sunx by display name in `sunshinex sunx list --json`; resolve duplicates by group or ask the user, and map the chosen entry to its internal id yourself.
+- Editable: Name, Group (changing group does not move chat history), Charter, Model, Reasoning effort, Access mode.
+- Fixed: the Workspace project/root chosen at creation (create a new Sunx to use a different workspace); internal id; charter edits append a new authoritative version while old history stays.
+- Underlying support: `sunshinex sunx show <id|title> --json` reads current values and the current Charter text; `sunshinex sunx update <id|title> [--name=...] [--group=...] [--charter-file=...] [--model=...] [--effort=...] [--mode=...] --json` updates them; `sunx groups rename <id> <name>` renames a group.
+- Flow: show current values and the current Charter text verbatim first; give recommended change with a one-line reason; evaluate custom charter/setting impact; confirm before/after; apply (Full access needs the second explicit risk confirmation); verify; report the result. A partial failure reports which steps already applied; do not blindly rerun.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels: Name, Group (Default group, an existing group name, or a new group name to create), Workspace project (display name with device and source folder, or Default workspace), Charter summary (say when it starts from a named template; empty means standard behavior), Model, Reasoning effort, and Access mode. Do not show ids, root paths, `ssh://` addresses, storage paths, source labels or raw output. Explain that after creation the left sidebar refreshes automatically: the new Sunx and any new or updated group chat appear right away without restarting or switching pages, and placing it in a group creates or extends that group chat. It does not open automatically. For Full access, ask a second explicit risk confirmation. Wait for explicit confirmation before writing anything.

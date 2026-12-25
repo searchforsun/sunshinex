@@ -35,6 +35,14 @@ Configure an external coding agent that is already available as a command-line t
 - If the user gave no idea, present the available presets and a Custom option with recommended defaults: the preset matching the user's tool (or Custom when none fits), permission handling Ask, enabled, no environment variables unless provided. Ask only for the missing essentials (which tool or command, and a display name if they want a custom label).
 - Generate the internal id from the preset or display name in lowercase words separated by hyphens. If an existing entry has the same name, ask whether to update that entry; keep a user-supplied id when the user gave one.
 
+## Modifying an existing external agent
+
+- To edit, find the entry by display name in `sunshinex external-agents list --json` and map it to its internal id yourself.
+- Editable: Name, Description, Preset or custom Command, Args, Env, Dialect, Approval, Login hint, Probe args, Enable.
+- Fixed: the internal id; entries are global only (no project scope).
+- Underlying support: `sunshinex external-agents update <id>` patches only the provided fields; enable/disable/remove/test are supported.
+- Flow: show current configuration with env values hidden; give recommended change; evaluate custom command/flags impact; confirm before/after; apply; re-test; report the result.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels: Name, Description, how it is configured (the preset name or a Custom command with its arguments), environment variable names (values hidden), how permission requests are handled (Ask, Deny, or Allow), any sign-in hint provided, and Enable. Do not show ids, dialects, transport names, paths, source labels or raw output. Mention in plain language that dispatching this entry launches a local program, so the user is trusting that program. Say that it appears immediately in External agents settings and can be dispatched from the next message in this conversation as well as in new conversations; no restart is needed. Wait for explicit confirmation before writing anything.

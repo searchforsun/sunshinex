@@ -40,6 +40,14 @@ The app stores only the custom domain and tunnel token on this computer and runs
   If anything is missing, give concise step-by-step instructions for the missing items and pause; do not claim the tunnel works and do not write configuration until the user confirms everything is ready.
 - If the user gave no idea, ask for the Custom domain, the Cloudflare tunnel token or full install command, and whether to enable it now; then run the prerequisite check and show the Local service URL.
 
+## Modifying existing remote access settings
+
+- Read current state with `sunshinex expose status --json` and the Local service URL with `sunshinex paths --json`.
+- Editable: Custom domain host, Cloudflare tunnel token (replace), Enable/Disable custom domain, Start/Stop remote access, Refresh link, clear saved configuration.
+- Fixed: the saved token is never readable back; the Cloudflare account, tunnel and published route are changed in the Cloudflare dashboard, not by this CLI.
+- Underlying support: `sunshinex expose config` updates host/token (or clears); `expose enable --start|disable|start|stop|refresh` controls state.
+- Flow: show current domain (token hidden), Remote access state and Local service URL first; explain recommended change and public exposure impact; confirm before/after; apply; verify status; report the result.
+
 ## 2. Confirm before saving
 
 Show one short confirmation list using the localized labels: Custom domain, token status (configured and hidden; never print token characters), Local service URL, the current Remote access state in plain language, and whether enabling will run now. Include:

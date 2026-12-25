@@ -33,6 +33,14 @@ Add or update an MCP server (a local command or web service that gives Sunshinex
 - If the user gave no idea, present the two ways to connect once with examples and let them choose, adjust, or accept recommendations: a local command (for example a package runner such as `npx -y <package>`) or a web address; enabled on; no environment variables, headers or disabled tools unless the user provides them. Ask only for the missing essentials (Name, and the command or URL).
 - If the user did not give a Name, derive a short readable name from the package or service and show it in the confirmation.
 
+## Modifying an existing MCP server
+
+- To edit, find the server by name in `sunshinex mcp list --json --redact`; names are display names, and no id is separate.
+- Editable: how it connects (command/args or URL/headers), environment variables, disabled tools, Enable; Project approval state is handled separately with Approve or Deny.
+- Fixed: the server name (rename by adding a new server and removing the old one); scope (Global or Project) cannot be moved in place; stored secret values are never readable again, so preserve unchanged credentials internally without echoing them.
+- Underlying support: `sunshinex mcp add <name> --spec-file=<abs> --consume-spec --json` replaces the whole server entry; enable/disable/remove/test/approve/deny are supported.
+- Flow: show current settings with secret values hidden; explain recommended change; confirm before/after; apply; re-test; report the result and approval state.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels:

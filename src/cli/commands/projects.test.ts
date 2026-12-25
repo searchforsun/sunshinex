@@ -218,3 +218,37 @@ test('projects add 缺 --path / --remote-host 缺 --path → INVALID_ARG exit 1 
     });
   });
 });
+
+test('projects rename：POST /workspaces/rename {slug,name}，输出 {ok,slug,name}', async () => {
+  await withHome(async (home) => {
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'POST' && req.url === '/workspaces/rename') return sendJson(res, { ok: true });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const r = await runAsync(home, ['projects', 'rename', 's1', '--name=Renamed', '--json']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(parseOut(r), { ok: true, slug: 's1', name: 'Renamed' });
+      assert.deepEqual(requests.map((q) => `${q.method} ${q.url}`), ['POST /workspaces/rename']);
+      assert.deepEqual(requests[0]!.body, { slug: 's1', name: 'Renamed' });
+    });
+  });
+});
+
+test('projects refs：GET /workspace/refs?slug=，输出引用详情；delete 调用 /workspace/delete', async () => {
+  await withHome(async (home) => {
+    const refs = { slug: 's1', root: '/w', sessions: { count: 1, items: [{ title: 'Chat', kind: 'project', parent: 'Alias', platform: '' }] }, channels: [] };
+    await withDaemon(home, (req, res) => {
+      if (req.method === 'GET' && req.url === '/workspace/refs?slug=s1') return sendJson(res, refs);
+      if (req.method === 'POST' && req.url === '/workspace/delete') return sendJson(res, { ok: true, slug: 's1' });
+      sendJson(res, { error: `unexpected ${req.method} ${req.url}` }, 404);
+    }, async (requests) => {
+      const refsR = await runAsync(home, ['projects', 'refs', 's1', '--json']);
+      assert.equal(refsR.status, 0, refsR.stderr);
+      assert.deepEqual(parseOut(refsR), { ok: true, ...refs });
+      const delR = await runAsync(home, ['projects', 'delete', 's1', '--json']);
+      assert.equal(delR.status, 0, delR.stderr);
+      assert.deepEqual(parseOut(delR), { ok: true, slug: 's1' });
+      assert.deepEqual(requests[1]!.body, { slug: 's1' });
+    });
+  });
+});

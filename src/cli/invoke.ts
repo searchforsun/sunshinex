@@ -106,10 +106,10 @@ export function usageText(): string {
   sunshinex channels update <id> (channel flags | --spec-file=<abs>) [--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]
   sunshinex channels quick-create begin [--spec-file=<abs>] [--json] | finish <deviceCode> [--spec-file=<abs> | channel flags] [--timeout=<sec>] [--interval=<sec>] [--json]
                                           manage channels via the running daemon (identity dedupe; quick-create runs the Feishu device flow)
-  sunshinex sunx list [--json] | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <name>|rename <id> <name> [--json] | templates list [--json]
-                                          manage Sunx sessions, groups and charter templates via the running daemon (model/effort/mode are applied after creation)
-  sunshinex projects list [--json] | add (--path=<abs> | --remote-host=<host-id> --path=<abs>) [--name=<display>] [--json]
-                                          manage project workspaces via the running daemon (add registers a local or remote directory; --name sets the display alias)
+  sunshinex sunx list [--json] | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json] | show <id|title> [--json] | update <id|title> [--name=<n>] [--group=<id|name>] [--charter-file=<path>] [--model=<id|default>] [--effort=<e|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <name>|rename <id> <name> [--json] | templates list [--json]
+                                          manage Sunx sessions, groups and charter templates via the running daemon (show/update read and edit an existing Sunx; root is fixed after creation)
+  sunshinex projects list [--json] | add (--path=<abs> | --remote-host=<host-id> --path=<abs>) [--name=<display>] [--json] | rename <slug> --name=<display> [--json] | refs <slug> [--json] | delete <slug> [--json]
+                                          manage project workspaces via the running daemon (add registers a local or remote directory; rename changes the display name; refs lists blocking sessions/channels; delete removes app data for the project without touching its source folder)
   sunshinex remote-hosts list [--json] | add --host=<host> [--username=<u>] [--name=<n>] [--port=<n>] --auth=agent|key|password [--key-path=<path>] [--key-passphrase=<p>] [--password=<p>] [--test] [--json] | update <id> [host flags] [--test] [--json] | remove <id> [--json] | test <id> [--json]
                                           manage remote SSH hosts via the running daemon (credentials are never printed)
   flags:
@@ -175,10 +175,10 @@ export function usageText(): string {
   sunshinex channels update <id>（通道旗标 | --spec-file=<绝对路径>）[--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]
   sunshinex channels quick-create begin [--spec-file=<绝对路径>] [--json] | finish <deviceCode> [--spec-file=<绝对路径> | 通道旗标] [--timeout=<秒>] [--interval=<秒>] [--json]
                                           经运行中 daemon 管理通道（身份查重；quick-create 走飞书 Device Flow 扫码创建）
-  sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <名称>|rename <id> <名称> [--json] | templates list [--json]
-                                          经运行中 daemon 管理 Sunx 会话、群组与品性模板（模型/强度/权限档在创建后依次覆盖）
-  sunshinex projects list [--json] | add（--path=<绝对路径> | --remote-host=<主机 id> --path=<绝对路径>）[--name=<显示名>] [--json]
-                                          经运行中 daemon 管理项目工作区（add 注册本地或远程目录；--name 设项目显示别名）
+  sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | show <id|标题> [--json] | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <名称>|rename <id> <名称> [--json] | templates list [--json]
+                                          经运行中 daemon 管理 Sunx 会话、群组与品性模板（show/update 读取与修改既有 Sunx；工作目录创建后不可改）
+  sunshinex projects list [--json] | add（--path=<绝对路径> | --remote-host=<主机 id> --path=<绝对路径>）[--name=<显示名>] [--json] | rename <slug> --name=<显示名> [--json] | refs <slug> [--json] | delete <slug> [--json]
+                                          经运行中 daemon 管理项目工作区（add 注册本地或远程目录；rename 改显示名；refs 查阻断引用；delete 注销并清应用数据，源文件夹不触碰）
   sunshinex remote-hosts list [--json] | add --host=<主机> [--username=<用户>] [--name=<名称>] [--port=<端口>] --auth=agent|key|password [--key-path=<路径>] [--key-passphrase=<口令>] [--password=<密码>] [--test] [--json] | update <id>（主机旗标）[--test] [--json] | remove <id> [--json] | test <id> [--json]
                                           经运行中 daemon 管理远程 SSH 主机（凭据永不上屏）
   flags：

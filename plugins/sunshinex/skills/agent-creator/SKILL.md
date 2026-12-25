@@ -36,6 +36,14 @@ Create or update a Sunshinex subagent (a reusable role with its own instructions
 - If the user gave no idea, present the choices once with recommended defaults and let them choose, adjust, or accept the recommendations: applies to Global (all projects), follows the main conversation for Model and Reasoning effort, Cross-session memory off, Isolated workspace off, default built-in Executor, enabled. Ask only for the missing essentials (Name and Instructions).
 - Generate the internal id from the user's display name in lowercase words separated by hyphens. If an existing agent has the same name, ask whether to update it; if the user supplied an id themselves, keep it and validate it.
 
+## Modifying an existing agent
+
+- To edit, find the agent by display name in `sunshinex agents list --json` and map it to its internal id yourself; show display names only.
+- Editable: Name, Description, Instructions, Model, Reasoning effort, Cross-session memory, Isolated workspace, Executor, Enable.
+- Fixed: the internal id; scope (Global or Project) cannot be moved in place (create in the target scope and remove the old entry to move).
+- Underlying support: `sunshinex agents add <id> --spec-file=<abs> --consume-spec --json` replaces the whole definition; enable/disable/remove are also supported.
+- Flow: show current settings and the current Instructions text verbatim first; give the recommended change with a one-line reason; evaluate custom instructions impact; confirm before/after; apply; verify; report the result.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list (not a technical dump) using the localized labels: Name, Description, a brief summary of Instructions, Model, Reasoning effort, Cross-session memory, Isolated workspace, Executor, Enable, and where it applies (Global or Project). Do not include ids, file paths, source labels or raw values unless the user gave/asked for an id. Say that it appears immediately in Agents settings and is usable right away in this conversation as well as in new ones (no restart or new session needed). Ask the user to confirm or adjust, and wait for explicit confirmation before writing anything.

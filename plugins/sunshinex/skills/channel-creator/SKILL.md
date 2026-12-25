@@ -40,6 +40,14 @@ Connect a chat app (Feishu or Telegram) as a channel so conversations with the b
   - If an idea is invalid (unsupported platform, invalid access mode, invalid effort or session mode, unknown chat command, over-long name, model not available, existing identity conflict), explain the conflict plainly and offer valid alternatives; never silently substitute.
 - If the user gave no idea, present the options once with recommended defaults and let the user choose, adjust, or accept the recommendations: Feishu with Quick create, Name left blank, Default workspace, Access mode Read-only, Model and Reasoning effort following global defaults, Admission First respondent only, Session mode Standard chat, all Chat commands open. Ask only for the missing essentials (platform, and credentials when not using Feishu Quick create).
 
+## Modifying an existing channel
+
+- To edit, find the channel by display name and platform in `sunshinex channels list --json`; map it to its internal id yourself.
+- Editable: Name, credentials (Feishu App Secret / App ID, Telegram Bot Token), Workspace project, Access mode, Default model, Reasoning effort, Admission and allow-lists, Session mode, Charter, Chat commands.
+- Fixed: the channel id; Platform (create a new channel for a different platform); Enable state cannot be toggled from the CLI (only Channels settings can pause it); stored secrets are never shown.
+- Underlying support: `sunshinex channels update <id>` patches fields or accepts a spec file; remove/test/permissions are supported.
+- Flow: show current settings with secrets hidden; give recommended change; evaluate custom access/command impact; confirm before/after; apply; re-test and re-check permissions; report the result.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels: Platform, Name (or note that it stays blank), Create method (Quick create or Manual setup), Workspace project (display name with device and source folder, or Default workspace), Access mode (with a strong warning and a separate second risk confirmation for Full access), Model and Reasoning effort (global default or a chosen model display name and level), Admission (including allowed user IDs when the user supplied them; warn for Open to everyone and for an empty allow-list), Session mode (Standard chat or Sunx orchestration), Charter summary when applicable, and Chat commands (all open or the chosen subset). Say that the channel is enabled immediately when added, takes effect without a restart, and the Channels settings page refreshes automatically. For Feishu Quick create, explain that the next step shows a clickable authorization link to open and approve in Feishu. Do not show secrets, channel ids, storage paths, source labels or raw output. Wait for explicit confirmation before writing anything.

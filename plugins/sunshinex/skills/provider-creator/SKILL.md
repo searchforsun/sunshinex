@@ -34,6 +34,14 @@ Add or update a model provider (an endpoint plus API key and the models it serve
 - A provider has no permission, tool or agent-behavior fields; do not invent any.
 - Generate the internal provider name from the user's display name if they did not supply one; show the chosen Name in the confirmation. If an existing provider has the same name, ask whether to update it.
 
+## Modifying an existing provider or model
+
+- To edit, find the provider by display name and models by display name in `sunshinex providers list --scope=global --json --redact`; map names to internal identifiers yourself.
+- Editable: provider Base URL, API key, Enabled, Context window, Reasoning effort, Image input; per model Display name, limits, input types, Reasoning effort, Default reasoning level, More parameters; add/remove/reorder models.
+- Fixed: provider name and model identifier cannot be renamed in place (remove and re-add; warn about references if needed); scope cannot be moved in place.
+- Underlying support: `sunshinex providers set` patches provider fields; `providers model add|remove|move` manages models; `providers key` updates keys; `providers remove` removes a provider.
+- Flow: show current provider/model settings with key status hidden; explain recommended change; confirm before/after; apply; verify with list and connectivity test; report the result.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels: provider Name, Base URL, API key status (Key configured / No key configured, never the value), each model by Display name (show Model ID only when the user supplied it or asks), the optional details the user chose, Enable, and where it applies (Global or Project). If Project scope is selected, explain plainly that project-level settings replace the global provider list inside that project and recommend Global unless the user specifically wants a project override.

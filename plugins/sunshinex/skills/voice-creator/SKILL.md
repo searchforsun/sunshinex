@@ -36,6 +36,14 @@ Add or update a speech-to-text voice model, then optionally turn on the Voice in
 - If the user gave no idea, present the fields once with recommended defaults and let the user choose, adjust, or accept the recommendations: Global scope, Streaming mode unless the endpoint is batch-only, test first then enable, key and extra parameters left unset unless provided. Ask only for the missing essentials (Name, Base URL, model name).
 - If the user refers to an existing voice model, find it by display name and ask whether to update it.
 
+## Modifying an existing voice model
+
+- To edit, find the voice model by name in `sunshinex voice-models list --scope=global --json`.
+- Editable: Base URL, model name, Mode, API key, More parameters, Enable.
+- Fixed: the entry name (remove and re-add to rename); scope cannot be moved in place.
+- Underlying support: `sunshinex voice-models update <name>` patches fields; enable/disable/remove/test are supported.
+- Flow: show current settings with key status hidden; explain recommended change; confirm before/after; apply; re-test; report the result.
+
 ## 2. Confirm before creating
 
 Show one short confirmation list using the localized labels: Name, Base URL, model name, Mode (Streaming or Batch), API key status (Key configured / No key configured, never the value), Enable state, and where it applies (Global or Project). If Project scope is selected, explain plainly that project-level settings replace the global voice model list inside that project and recommend Global unless the user specifically wants a project override. State whether the Voice input switch will be turned on. Say that it takes effect immediately in the app without restarting (the Voice models page and composer voice button update automatically, and the next recording uses the new setup). Do not show ids, paths, source labels or raw output. Wait for explicit confirmation before writing anything; ask separately before turning the Voice input switch on.

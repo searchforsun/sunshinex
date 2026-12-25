@@ -30,11 +30,15 @@ export const SUNX_FLAG_KEYS: readonly string[] = [...SCHEMA.value, ...SCHEMA.boo
 const USAGE_EN = 'usage: sunshinex sunx list [--json]'
   + ' | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json]'
   + ' | create --spec-file=<abs> [--consume-spec] [--json]'
+  + ' | show <id|title> [--json]'
+  + ' | update <id|title> [--name=<n>] [--group=<id|name>] [--charter-file=<path>] [--model=<id|default>] [--effort=<e|default>] [--mode=read-only|acceptEdits|full-access] [--json]'
   + ' | groups list [--json] | groups create <name> [--json] | groups rename <id> <name> [--json]'
   + ' | templates list [--json]';
 const USAGE_ZH = '用法：sunshinex sunx list [--json]'
   + ' | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json]'
   + ' | create --spec-file=<绝对路径> [--consume-spec] [--json]'
+  + ' | show <id|标题> [--json]'
+  + ' | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json]'
   + ' | groups list [--json] | groups create <名称> [--json] | groups rename <id> <名称> [--json]'
   + ' | templates list [--json]';
 
@@ -80,17 +84,21 @@ function responseError(res: { status: number; body: unknown }): string {
 
 /* ---------- list ---------- */
 
+function sunxEntriesOf(body: unknown): unknown[] {
+  const rec = asRecord(body);
+  return Array.isArray(body)
+    ? body
+    : rec !== undefined && Array.isArray(rec['sessions'])
+      ? rec['sessions']
+      : [];
+}
+
 async function listCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (p.positional.length !== 1) return usageError(json);
   const extra = unexpectedFlag(p.flags, ['json']);
   if (extra !== undefined) return emitError('INVALID_ARG', `--${extra} is not valid for sunx list`, json);
   const body = expectOk(await daemonRequest('GET', '/sunx/sessions'));
-  const rec = asRecord(body);
-  const entries = Array.isArray(body)
-    ? body
-    : rec !== undefined && Array.isArray(rec['sessions'])
-      ? rec['sessions']
-      : [];
+  const entries = sunxEntriesOf(body);
   if (json) {
     emitJson({ ok: true, entries });
     return 0;
@@ -239,6 +247,170 @@ async function templatesCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   return 0;
 }
 
+/* ---------- show / update ---------- */
+
+/** 解析 Sunx 目标：先按内部 id 精确命中，再按显示标题（大小写不敏感）唯一匹配；同名多实例要求传 id */
+async function findSunxTarget(target: string): Promise<{ ok: true; row: JsonRecord } | { ok: false; code: 'NOT_FOUND' | 'INVALID_ARG'; error: string }> {
+  const body = expectOk(await daemonRequest('GET', '/sunx/sessions'));
+  const rows = sunxEntriesOf(body).map(asRecord).filter((r): r is JsonRecord => r !== undefined);
+  const byId = rows.find((r) => r['id'] === target);
+  if (byId !== undefined) return { ok: true, row: byId };
+  const wanted = target.trim().toLowerCase();
+  const matches = rows.filter((r) => {
+    const title = typeof r['title'] === 'string' ? r['title'] : typeof r['name'] === 'string' ? r['name'] : '';
+    return title.trim().toLowerCase() === wanted;
+  });
+  if (matches.length === 1) return { ok: true, row: matches[0]! };
+  if (matches.length > 1) {
+    return { ok: false, code: 'INVALID_ARG', error: `multiple sunx sessions match "${target}" (${matches.length}); pass the session id` };
+  }
+  return { ok: false, code: 'NOT_FOUND', error: `sunx session not found: ${target} (run "sunx list --json")` };
+}
+
+/** 取在座 sessionId：liveSessionId 直用；未在座则经 /sunx/attach 单点开座（返回 sessionId） */
+async function ensureLiveSessionId(row: JsonRecord): Promise<string> {
+  const live = row['liveSessionId'];
+  if (typeof live === 'string' && live !== '') return live;
+  const journalId = typeof row['id'] === 'string' ? row['id'] : '';
+  if (journalId === '') throw new DaemonClientError('INVALID_RESPONSE', 'sunx session row missing id');
+  const attached = asRecord(expectOk(await daemonRequest('POST', '/sunx/attach', { journalId }))) ?? {};
+  const sid = attached['sessionId'];
+  if (typeof sid !== 'string' || sid === '') throw new DaemonClientError('INVALID_RESPONSE', 'daemon returned no session id');
+  return sid;
+}
+
+/** 读 Sunx 当前状态（skill 修改前展示原文用；字段与 update 可改面一一对应） */
+async function showCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
+  if (p.positional.length !== 2) return usageError(json);
+  const extra = unexpectedFlag(p.flags, ['json']);
+  if (extra !== undefined) return emitError('INVALID_ARG', `--${extra} is not valid for sunx show`, json);
+  const found = await findSunxTarget(p.positional[1]!.trim());
+  if (!found.ok) return emitError(found.code, found.error, json);
+  const row = found.row;
+  const sid = await ensureLiveSessionId(row);
+  const charterBody = asRecord(expectOk(await daemonRequest('GET', `/session/${encodeURIComponent(sid)}/charter`))) ?? {};
+  const snapBody = asRecord(expectOk(await daemonRequest('GET', `/session/${encodeURIComponent(sid)}/snapshot?tail=1`))) ?? {};
+  const out: JsonRecord = {
+    ok: true,
+    sessionId: sid,
+    journalId: row['id'],
+    title: typeof row['title'] === 'string' ? row['title'] : typeof row['firstUser'] === 'string' ? row['firstUser'] : '',
+    groupId: row['groupId'],
+    ...(typeof row['root'] === 'string' ? { root: row['root'] } : {}),
+    archived: row['archived'] === true,
+    charter: typeof charterBody['text'] === 'string' ? charterBody['text'] : '',
+    charterRev: typeof charterBody['charterRev'] === 'number' ? charterBody['charterRev'] : 0,
+    model: snapBody['model'] ?? null,
+    effort: snapBody['effort'] ?? null,
+    mode: snapBody['mode'] ?? null,
+  };
+  if (json) {
+    emitJson(out);
+    return 0;
+  }
+  console.log(t(`sunx: ${String(out['title'])}`, `Sunx：${String(out['title'])}`));
+  console.log(`${t('mode', '权限模式')}: ${String(out['mode'] ?? '')}`);
+  console.log(`${t('model', '模型')}: ${String(out['model'] ?? '')}`);
+  console.log(`${t('effort', '思考强度')}: ${String(out['effort'] ?? '')}`);
+  console.log(`${t('charter', '品性')}:\n${String(out['charter'])}`);
+  return 0;
+}
+
+/** 修改既有 Sunx：可改 name / group / charter / model / effort / mode；root（工作目录）创建后不可改 */
+async function updateCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
+  if (p.positional.length !== 2) return usageError(json);
+  const allowed = ['json', 'name', 'group', 'charter-file', 'model', 'effort', 'mode'];
+  const extra = unexpectedFlag(p.flags, allowed);
+  if (extra !== undefined) return emitError('INVALID_ARG', `--${extra} is not valid for sunx update`, json);
+  const target = p.positional[1]!.trim();
+  if (target === '') return usageError(json);
+  const has = (key: string): boolean => p.flags[key] !== undefined;
+  if (!['name', 'group', 'charter-file', 'model', 'effort', 'mode'].some(has)) {
+    return emitError('INVALID_ARG', 'at least one update flag is required (--name, --group, --charter-file, --model, --effort, --mode)', json);
+  }
+  const updates: Array<{ step: 'name' | 'group' | 'charter' | 'model' | 'effort' | 'mode'; request: { method: 'POST' | 'PATCH'; path: string; body: JsonRecord }; value?: string }> = [];
+  if (has('name')) {
+    const raw = flagStr(p.flags, 'name');
+    const name = raw?.trim() ?? '';
+    if (name === '' || name.length > 80) return emitError('INVALID_ARG', '--name must be 1-80 characters', json);
+    updates.push({ step: 'name', value: name, request: { method: 'POST', path: '', body: { title: name } } });
+  }
+  if (has('group')) {
+    const raw = flagStr(p.flags, 'group');
+    if (raw === undefined || raw.trim() === '') return emitError('INVALID_ARG', '--group must not be empty', json);
+    const resolved = await resolveGroupId(raw.trim());
+    if (!resolved.ok) return emitError('NOT_FOUND', resolved.error, json);
+    updates.push({ step: 'group', value: resolved.groupId, request: { method: 'PATCH', path: '', body: { groupId: resolved.groupId } } });
+  }
+  if (has('charter-file')) {
+    const file = flagStr(p.flags, 'charter-file');
+    if (file === undefined || file === '') return emitError('INVALID_ARG', '--charter-file must not be empty', json);
+    let text: string;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch (e) {
+      return emitError('INVALID_ARG', `cannot read --charter-file ${file}: ${e instanceof Error ? e.message : String(e)}`, json);
+    }
+    if (text.trim() === '') return emitError('INVALID_ARG', '--charter-file content must not be empty', json);
+    updates.push({ step: 'charter', request: { method: 'POST', path: '', body: { text } } });
+  }
+  if (has('model')) {
+    const raw = flagStr(p.flags, 'model');
+    if (raw === undefined) return usageError(json);
+    const trimmed = raw.trim();
+    updates.push({ step: 'model', value: trimmed === 'default' ? '' : trimmed, request: { method: 'POST', path: '', body: { model: trimmed === 'default' ? '' : trimmed } } });
+  }
+  if (has('effort')) {
+    const raw = flagStr(p.flags, 'effort');
+    if (raw === undefined) return usageError(json);
+    const trimmed = raw.trim();
+    if (trimmed === 'default') {
+      updates.push({ step: 'effort', request: { method: 'POST', path: '', body: { effort: 'default' } } });
+    } else {
+      const parsed = parseEffort(trimmed);
+      if (parsed === undefined) return emitError('INVALID_ARG', '--effort must be one of none, minimal, low, medium, high, xhigh, max, or default', json);
+      updates.push({ step: 'effort', value: parsed, request: { method: 'POST', path: '', body: { effort: parsed } } });
+    }
+  }
+  if (has('mode')) {
+    const raw = flagStr(p.flags, 'mode');
+    if (raw !== 'read-only' && raw !== 'acceptEdits' && raw !== 'full-access') {
+      return emitError('INVALID_ARG', '--mode must be one of read-only, acceptEdits, full-access (plan is not supported for Sunx)', json);
+    }
+    updates.push({ step: 'mode', value: raw, request: { method: 'POST', path: '', body: { mode: raw, confirm: true } } });
+  }
+  const found = await findSunxTarget(target);
+  if (!found.ok) return emitError(found.code, found.error, json);
+  const sid = await ensureLiveSessionId(found.row);
+  const applied: string[] = [];
+  for (const update of updates) {
+    const path = update.step === 'name'
+      ? `/session/${encodeURIComponent(sid)}/rename`
+      : update.step === 'group'
+        ? `/session/${encodeURIComponent(sid)}/group`
+        : update.step === 'charter'
+          ? `/session/${encodeURIComponent(sid)}/charter`
+          : `/session/${encodeURIComponent(sid)}/${update.step}`;
+    try {
+      expectOk(await daemonRequest(update.request.method, path, update.request.body));
+    } catch (e) {
+      if (e instanceof DaemonClientError) {
+        if (json) emitJson({ ok: false, code: 'UPDATE_FAILED', sessionId: sid, applied, failed: update.step, error: e.message });
+        else console.error(`error: sunx update failed at ${update.step}: ${e.message}${applied.length > 0 ? ` (already applied: ${applied.join(', ')})` : ''}`);
+        return 1;
+      }
+      throw e;
+    }
+    applied.push(update.step);
+  }
+  if (json) {
+    emitJson({ ok: true, sessionId: sid, applied });
+  } else {
+    console.log(t(`ok: sunx session ${sid} updated (${applied.join(', ')})`, `ok：Sunx 会话 ${sid} 已更新（${applied.join('、')}）`));
+  }
+  return 0;
+}
+
 /* ---------- create ---------- */
 
 async function createCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
@@ -368,6 +540,8 @@ export async function runSunx(args: string[]): Promise<number> {
     switch (sub) {
       case 'list': return await listCmd(p, json);
       case 'create': return await createCmd(p, json);
+      case 'show': return await showCmd(p, json);
+      case 'update': return await updateCmd(p, json);
       case 'groups': return await groupsCmd(p, json);
       case 'templates': return await templatesCmd(p, json);
       default: return usageError(json);

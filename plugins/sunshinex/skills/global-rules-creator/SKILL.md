@@ -34,6 +34,14 @@ Add or refine the user's global AGENTS.md norms: the short conventions that shou
   - If an idea conflicts or is invalid, explain why and offer alternatives; never silently substitute.
 - If the user gave no idea, suggest a short section (for example preferences, coding conventions, or review expectations) and ask what conventions to codify; recommend short, testable rules over long essays.
 
+## Modifying existing global norms
+
+- Read the complete current text with `sunshinex rules get --json`; the whole Markdown text is the editable unit.
+- Editable: any part of the global norms (add, reword, remove), preserving unrelated sections unless the user asks to remove them.
+- Fixed: global-only scope (project conventions belong to that project's AGENTS.md); saving replaces the whole file, so keep all unmodified content.
+- Underlying support: `sunshinex rules set` writes the complete resulting text; there is no per-line update command.
+- Flow: show the current text verbatim first, then recommended change and impact; confirm before/after; apply; verify; report the result.
+
 ## 2. Confirm before saving
 
 Show the current norms text verbatim first if it was not shown yet, then the exact addition or edit as a clear before/after diff (for very long norms, quote the affected section and state that the rest is preserved; do not include secrets). Explain in plain language when it takes effect: new conversations use the updated norms right away, a conversation already in progress is told about the update at its next message, and the Global norms page refreshes automatically without a restart. Mention a custom rules location only when the user asks where they live. Never show raw file paths by default, source labels, or command output. Wait for explicit confirmation before writing anything.

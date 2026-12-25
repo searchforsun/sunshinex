@@ -42,6 +42,14 @@ Customize one or more of Sunshinex's seven built-in prompt policies. Work throug
   - When the user gives their own rule or definition, evaluate and state its impact before confirmation: which behavior or step changes, how it combines with the existing and built-in text, any conflict or overlap with the current policy, where it applies, when it takes effect, and what stays unaffected. If the rule is vague or conflicts, point it out and suggest a concrete rewrite.
 - If the user gave no idea, present the seven policies by localized title with their short descriptions and whether each is using the built-in default or a custom text, recommend adding to the built-in policy (append) by default, and ask which policy or policies to tune and what rule to add; when using ask_question, allow multiple selection so the user can choose one or several. After the user chooses, show the original text of each selected policy verbatim before collecting changes for each, and offer short, concrete rule examples.
 
+## Modifying an existing prompt policy
+
+- There is no arbitrary slot creation; the seven policy identities are fixed. Choose one or more existing policies by their localized titles.
+- Editable: the policy text (added on top of the built-in policy by default, or replacing it only on explicit request); where it applies (All projects or Project); restore the built-in default.
+- Fixed: the policy identity itself; project scope hides the global version inside that project.
+- Underlying support: `sunshinex prompts get <slot>` reads the original; `sunshinex prompts set` replaces the override; `sunshinex prompts delete` restores the built-in default.
+- Flow: show the current policy text verbatim first, then the recommended change and its impact; confirm the resulting text; apply; verify; report the result.
+
 ## 2. Confirm before editing
 
 Show one short confirmation per changed policy using the localized labels: the policy title, whether it currently uses the built-in default or a custom version, the exact text being added or changed, how it combines (adds to the built-in policy, or replaces the built-in policy when explicitly requested), the full resulting policy text when replacing the built-in policy or editing an existing custom version, where it applies (All projects or Project), and when it takes effect in plain language:
