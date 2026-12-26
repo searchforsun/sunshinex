@@ -6915,3 +6915,21 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 /* 设置页左栏/主区分隔线同口径：去掉 .sx-main 四周 surface-under 包裹白线与圆角弧，只留 1px 灰色竖线 */
 .sx-settings-overlay .sx-menu.sx-settings-menu { border-right: 1px solid var(--border); border-radius: 0; }
 .sx-settings-overlay .sx-main.sx-settings-main { border: none; border-radius: 0; }
+
+/* ===== 子智能体卡外置控制条(external-acp P4 T7):external 行状态点/mode/model 下拉+Stop ===== */
+.ext-strip { display: flex; align-items: center; gap: 6px; padding: 2px 0 0 14px; }
+/* state 点变体:ready=ok 绿;turn=accent 转圈环(bg-running 同几何换 accent);其余=基类灰 */
+.tb-status-dot.ext-state-ready { background: var(--ok); }
+.tb-status-dot.ext-state-turn {
+  background: none;
+  border: 2px solid var(--accent);
+  border-top-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  clip-path: circle(50% at 50% 50%);
+  animation: sx-spin 1s linear infinite;
+}
+/* 紧凑下拉:定宽可缩(长名触发钮省略,弹层选项显全名);trigger 收到条高同款 22px */
+.ext-strip .sx-dd { flex: 0 1 150px; min-width: 90px; }
+.ext-strip .sx-dd-trigger { height: 22px; padding: 0 6px; gap: 4px; border-radius: var(--radius-sm); }

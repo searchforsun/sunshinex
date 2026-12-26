@@ -1198,6 +1198,7 @@ export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
   { en: "Open with", zh: "打开方式" },
   { en: "Open workspace", zh: "打开工作区" },
   { en: "OpenAI-compatible API base URL", zh: "OpenAI 兼容 API 地址" },
+  { en: "Operation failed", zh: "操作失败" },
   { en: "Optional", zh: "可选" },
   { en: "Optional key passphrase", zh: "可选密钥口令" },
   { en: "Options", zh: "更多方式" },

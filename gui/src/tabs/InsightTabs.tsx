@@ -17,6 +17,8 @@ import { highlightCommand, stripAnsi } from '../highlight';
 import { useFetch } from '../use-fetch';
 import { BoardEmptyState, TabRefreshButton, useArmDelete } from './tab-bits';
 import { BusyContent } from '../components/busy';
+import { ExternalAgentStrip } from './external-agent-strip';
+import type { ExternalSessionOpBody, ExternalSessionView } from '../connection-types';
 
 /**
  * G10-C6 右栏两面板(spec §7 映射:/tasks /memory 的 GUI 承载;/context 面板未挂载已清,承载归会话流):
@@ -660,6 +662,32 @@ export function SubagentsTab({
         .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`)),
     ).finally(() => setStopping(''));
   };
+  /** 外置会话控制条数据面（external-acp P4 T7）：行数据无 view——有 external 行才懒拉
+   *  externalSessionsList（每页签会话一次；失败落空=负缓存，控制条隐藏零横幅静默降级）；
+   *  行↔视图以 key=label 匹配（行 name=spawn label/后台账本 label） */
+  const [extViews, setExtViews] = useState<ExternalSessionView[]>([]);
+  const extViewsFetchedRef = useRef(false);
+  const loadExtViews = useCallback((): Promise<void> => {
+    return conn.externalSessionsList(sessionId)
+      .then((views) => setExtViews(views))
+      .catch(() => setExtViews([]));
+  }, [conn, sessionId]);
+  const hasExternal = rows.some((r) => r.externalAgent !== undefined);
+  useEffect(() => {
+    if (!hasExternal || extViewsFetchedRef.current) return;
+    extViewsFetchedRef.current = true;
+    void loadExtViews();
+  }, [hasExternal, loadExtViews]);
+  /** 外置 op 执行面（控制条注入）：成功清错+重拉清单；失败横幅沿页面既有 home-error 面；
+   *  承诺永不 reject（在途复位归控制条 finally） */
+  const runExtOp = useCallback((body: ExternalSessionOpBody): Promise<unknown> => {
+    return conn.externalSessionOp(sessionId, body)
+      .then((r) => { setActError(''); return loadExtViews().then(() => r); })
+      .catch((err: unknown) => {
+        setActError(`${t('Operation failed', '操作失败')}: ${err instanceof Error ? err.message : String(err)}`);
+        return undefined;
+      });
+  }, [conn, sessionId, loadExtViews]);
   const rowRefs = useRef(new Map<string, HTMLElement>());
   // 行定位 nonce 消费制(后台命令页同款根修):deps 带 rows 仅为「数据未到等到场重试」,
   // 未消费 nonce 才动作;消费成功即回收信号——行更新/页签重挂零复燃(不再拽滚动+常亮)
@@ -693,6 +721,7 @@ export function SubagentsTab({
             const running = r.status === 'running';
             const failed = r.status === 'failed';
             const ext = r.externalAgent ?? acts[r.name]?.externalAgent;
+            const extView = r.externalAgent !== undefined ? extViews.find((v) => v.key === r.name) : undefined;
             return (
               <section
                 key={r.key}
@@ -752,6 +781,9 @@ export function SubagentsTab({
                     {shortStampMs(r.ts)}
                   </span>
                 </div>
+                {/* 外置行控制条（external-acp P4 T7）：状态点/mode/model 下拉+Stop；
+                    视图缺席（清单未拉到/无匹配 key）不渲染=静默降级 */}
+                {extView !== undefined && <ExternalAgentStrip view={extView} runOp={runExtOp} />}
               </section>
             );
           })}
