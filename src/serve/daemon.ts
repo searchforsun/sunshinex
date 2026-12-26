@@ -51,6 +51,8 @@ import * as skillsHandlers from './config-handlers.skills';
 import * as providersHandlers from './config-handlers.providers';
 import * as voiceModelsHandlers from './config-handlers.voice-models';
 import * as externalAgentsHandlers from './config-handlers.external-agents';
+import * as externalSessionsHandlers from './session-handlers.external-sessions';
+import type { ExternalSessionsHandlerIo } from './session-handlers.external-sessions';
 import { voiceStreamConnectionFactory } from './voice-stream';
 import { loadVoiceModels } from '../config/voice-models';
 import type { ConfigHandlerIo } from './config-handlers';
@@ -1281,6 +1283,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       } },
     { method: 'GET', path: '/session/:id/model', auth: true, run: async (_req, res, p) => this.handleSessionModelGet(res, p.id) },
     { method: 'POST', path: '/session/:id/model', auth: true, run: (req, res, p) => this.handleSessionModel(req, res, p.id) },
+    // 外部 ACP 会话面（external-acp P3–P5 Task 5）：列表 runner.listSessions 直通；
+    // op 开箱(open)/续跑(prompt)/控制(status/set/cancel/close/reopen)——handlers 薄层经
+    // externalSessionsIo 取面（runner=会话 runtime harness 出生即铸，事件泵=session.pump）
+    { method: 'GET', path: '/session/:id/external-sessions', auth: true, run: async (_req, res, p) => externalSessionsHandlers.handleExternalSessionsList(this.externalSessionsIo, res, p.id) },
+    { method: 'POST', path: '/session/:id/external-sessions/op', auth: true, run: (req, res, p) => externalSessionsHandlers.handleExternalSessionsOp(this.externalSessionsIo, req, res, p.id) },
     { method: 'POST', path: '/session/:id/tier', auth: true, run: async (req, res, p) => this.handleSessionTierEffort(req, res, p.id, 'tier') },
     { method: 'POST', path: '/session/:id/effort', auth: true, run: async (req, res, p) => this.handleSessionTierEffort(req, res, p.id, 'effort') },
     { method: 'POST', path: '/session/:id/mode', auth: true, run: (req, res, p) => this.handleSessionMode(req, res, p.id) },
@@ -1940,6 +1947,19 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return {
       send: (res, status, body) => this.send(res, status, body),
       sessionFor: (res, id) => this.sessionFor(res, id),
+    };
+  }
+
+  /** 外部 ACP 会话面 handlers 触点（external-acp Task 5，scheduleHandlerIo/fileIo 同模式 getter）：
+   *  send/readJson 复用 daemon 单点；runner=会话 runtime harness 的 externalRunner（harness 出生即铸，
+   *  会话恒持有——未知会话 undefined 由 handler 404）；pump=会话事件泵（fire-and-forget 轮的 onEvent
+   *  出口，unknown 会话静默丢弃与 denyPendingFor 同口径） */
+  private get externalSessionsIo(): ExternalSessionsHandlerIo {
+    return {
+      send: (res, status, body) => this.send(res, status, body),
+      readJson: (req, cap) => this.readJson(req, cap),
+      sessionExternalRunner: (id) => this.sessions.get(id)?.runtime.harness.externalRunner,
+      pump: (sessionId, e) => this.sessions.get(sessionId)?.pump(e),
     };
   }
 
