@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   describe as describeMessage,
+  entryTexts,
   getLanguage,
   isLanguage,
   msg,
@@ -104,4 +105,18 @@ test('msg: unknown key falls back to the key and warns once', () => {
     console.warn = warn;
     setLanguage(prev);
   }
+});
+
+test('entryTexts returns both-locale text and description for search indexing', () => {
+  const e = entryTexts('settings.agent.crossSessionMemory');
+  assert.ok(e);
+  assert.equal(e.text.en, 'Cross-session memory');
+  assert.equal(e.text.zh, '跨会话记忆');
+  assert.equal(e.description.en, "Keeps this role's own memory across conversations.");
+  assert.equal(e.description.zh, '让这个智能体跨会话保留自己的记忆。');
+  const plain = entryTexts('common.action.save');
+  assert.ok(plain);
+  assert.deepEqual(plain.description, {});
+  // @ts-expect-error unknown key
+  assert.equal(entryTexts('no.such.key'), undefined);
 });

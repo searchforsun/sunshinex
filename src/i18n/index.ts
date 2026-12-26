@@ -145,3 +145,28 @@ export function describe<K extends MessageKey>(key: K, ...args: MsgArgs<K>): str
   if (raw.description === undefined || raw.description === '') return undefined;
   return interpolate(raw.description, params);
 }
+
+export interface EntryTexts {
+  readonly text: Readonly<Record<string, string>>;
+  readonly description: Readonly<Record<string, string>>;
+}
+
+/** 双语取文（设置页搜索索引等需要不受当前语言影响的成对文本）：从 LOCALES 注册表直读，plural 取 other，description 仅非空收录 */
+export function entryTexts(key: MessageKey): EntryTexts | undefined {
+  const text: Record<string, string> = {};
+  const description: Record<string, string> = {};
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const raw = lookupLocale(key, lang);
+    if (raw === undefined) continue;
+    if (typeof raw === 'string') {
+      text[lang] = raw;
+    } else if ('other' in raw) {
+      text[lang] = raw.other;
+    } else {
+      text[lang] = raw.text;
+      if (raw.description !== undefined && raw.description !== '') description[lang] = raw.description;
+    }
+  }
+  if (Object.keys(text).length === 0) return undefined;
+  return { text, description };
+}
