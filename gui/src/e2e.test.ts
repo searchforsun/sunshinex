@@ -1599,7 +1599,7 @@ describe('G8b 场景②:pty 全链——终端标签降级面(App)+ 裸 WS 分�
 
 describe('G8c 场景①:设置改键全链——通用面板改 language 保存 → toast → 直连 GET project 新值 → 重启 daemon 仍新值', () => {
   it('建会话 → 设置钮 → 改 language → 保存 toast（Applied — takes effect for new sessions） → GET /settings?root= project 新值 → stop → 新 daemon 实例 → GET 仍 project 新值', async () => {
-    const NEW_LANG = 'zh-CN';
+    const NEW_LANG = 'zh'; // 语言选择器值域注册表化:选项 value=locale id(存量 'zh-CN' 经 parseLanguage 回落兼容)
     // 就地装配:startDaemon 的 stop 会 rm tmp——本组 root 要跨两段 daemon 存活,隔离面(tmp root+
     // projects 注册表)同款自建,场景末统一收口(rm 重试参数沿 startDaemon Windows 迟滞兜底惯例)
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-g8c-e2e-'));
@@ -1667,7 +1667,7 @@ describe('G8c 场景①:设置改键全链——通用面板改 language 保存 
       fireEvent.click(screen.getByRole('option', { name: '简体中文' }));
       await screen.findByText(/Applied — takes effect for new sessions|已生效：新建会话起/, {}, { timeout: 5_000 }); // toast(3s 自隐,即拍在场;上一步已切 zh,渲染中文面——钉双语容忍,App.test 第十一轮同解)
       // 保存后重拉:language 触发钮显新值标签(来源归因 project——写回项目档)
-      await waitFor(() => expect(screen.getByLabelText('language').textContent).toContain(NEW_LANG === 'zh-CN' ? '简体中文' : NEW_LANG), { timeout: 5_000 });
+      await waitFor(() => expect(screen.getByLabelText('language').textContent).toContain('简体中文'), { timeout: 5_000 }); // 触发钮显语言自称标签(label 与 value=id 值域分离,断言面是展示标签非存储值)
 
       // —— GET /settings?root= 直连 fetch 断言:language 新值 + source='project'(写盘+槽重载链)——
       const after1 = await settingsRow(d1.port, 'language');

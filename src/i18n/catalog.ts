@@ -5,12 +5,14 @@ import type { MessageTable } from './types';
 
 export interface LocaleDefinition {
   readonly code: string;
+  /** 语言自称（self-named display label，选择器等展示面直用）：注册表驱动——新语言注册自带，不经展示面硬编码 */
+  readonly label: string;
   readonly messages: MessageTable;
 }
 
 export const LOCALES = {
-  en: { code: 'en', messages: en },
-  zh: { code: 'zh', messages: zh },
+  en: { code: 'en', label: 'English', messages: en },
+  zh: { code: 'zh', label: '简体中文', messages: zh },
 } as const satisfies Record<string, LocaleDefinition>;
 
 export type Language = keyof typeof LOCALES;

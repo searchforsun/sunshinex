@@ -8,7 +8,7 @@ import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, Cod
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
-import { describe, entryTexts, msg, parseLanguage, setGuiLanguage, t } from '../i18n';
+import { describe, entryTexts, LOCALES, msg, parseLanguage, setGuiLanguage, SUPPORTED_LANGUAGES, t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
@@ -206,6 +206,11 @@ const num = (key: string, limits: { min?: number; max?: number; step?: number },
 /** 闭集选项(lz=中文标签,渲染期 t 求值——选项标签曾于模块加载期 t() 冻结,切中文后仍显英文) */
 type SettingsOption = SelectOption & { readonly lz?: string };
 const sel = (key: string, options: readonly SettingsOption[]): SettingsFieldDef => ({ key, control: 'select', options });
+/** 语言选项注册表化(P3):选项由 i18n 注册表派生——v=locale id、l=语言自称(LocaleDefinition.label),
+ *  新语言注册即入选择器。值域变更:中文项 'zh-CN'→'zh'(新写入为 'zh';存量 'zh-CN' 经 parseLanguage
+ *  回落兼容,行控件对闭集外值自前插现实值项保回显)。 */
+export const languageOptions = (): SettingsOption[] =>
+  SUPPORTED_LANGUAGES.map((id) => ({ v: id, l: LOCALES[id].label }));
 /** 布尔开关行:on/off 二态键统一换 Switch——按服务端实际值显态 */
 const sw = (key: string): SettingsFieldDef => ({ key, control: 'switch' });
 const modelCombo = (key: string, placeholder: BiText): SettingsFieldDef => ({ key, control: 'combo', placeholder });
@@ -220,10 +225,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: 'settings.pane.general',
     groups: [
       { title: { en: 'Developer', zh: '开发者' }, developerRow: true, fields: [] },
-      { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', [
-        { v: 'en', l: 'English' },
-        { v: 'zh-CN', l: '简体中文' },
-      ])] },
+      { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', languageOptions())] },
       { title: { en: 'Functionality', zh: '功能' }, functionalRow: true, fields: [sw('terminalDock')] },
       // 语音输入行迁移:总开关与条目配置整体迁独立「语音输入」页(VoicePane)——通用页不再承载
     ],

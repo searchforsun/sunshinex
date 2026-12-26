@@ -2088,10 +2088,11 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     fireEvent.click(screen.getByLabelText('language'));
     fireEvent.click(screen.getByRole('option', { name: '简体中文' }));
     await waitFor(() =>
-      expect(conn.putSettingsCalls).toEqual([['global', '', { projectsDir: '/home/u/other' }], ['project', '/w/root-a', { language: 'zh-CN' }]]),
+      expect(conn.putSettingsCalls).toEqual([['global', '', { projectsDir: '/home/u/other' }], ['project', '/w/root-a', { language: 'zh' }]]),
     );
     // 切「上下文与限额」面板:数字键失焦 → number 化(非字符串);source=project → project 桶
-    // (上一行 language 已切 zh-CN 且壳层 tick 重渲染——导航此刻是 zh 面,G14.213)
+    // (上一行 language 已切 zh 且壳层 tick 重渲染——导航此刻是 zh 面,G14.213;语言选择器值域
+    //  注册表化轮 zh-CN→zh,点击的仍是「简体中文」标签项,写入值=注册表 id 'zh')
     fireEvent.click(screen.getByRole('button', { name: '上下文与限额' }));
     await screen.findByLabelText('contextWindow');
     fireEvent.change(screen.getByLabelText('contextWindow'), { target: { value: '200000' } });
@@ -2099,7 +2100,7 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     await waitFor(() =>
       expect(conn.putSettingsCalls).toEqual([
         ['global', '', { projectsDir: '/home/u/other' }],
-        ['project', '/w/root-a', { language: 'zh-CN' }],
+        ['project', '/w/root-a', { language: 'zh' }],
         ['project', '/w/root-a', { contextWindow: 200000 }],
       ]),
     );
