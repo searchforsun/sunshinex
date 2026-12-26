@@ -8,10 +8,12 @@ import { SessionKernel } from '../session/kernel';
 import { kernelEventRows, reduceSegRows } from '../session/seglog';
 import { SessionJournal, parseJournalFile, sessionsDir } from '../session/journal';
 import { StubAdapter } from '../model/adapter';
+import { MemoryStore } from '../harness/memory/store';
 import type { I18nSidecar, SessionEvent, ApprovalRequest, ApprovalDecision } from '../types';
 import { SessionRuntime } from './session';
 import type { DaemonFrame } from './daemon-wire';
 import { resolvePendingApprovalOn } from './session-approval';
+import { runCommand } from './session-commands';
 import { handleBranch, type SessionHandlerIo } from './session-handlers';
 import { createSessionIn, attachSessionIn, type SessionLifecycleIo } from './session-lifecycle';
 import { renderNoticeText, setLanguage, getLanguage } from '../i18n';
@@ -237,5 +239,59 @@ test('BatchA rewind 文件回退位点（handleBranch 真链）：帧 text 逐�
     } finally {
       for (const [, s] of lifecycle.sessions) await s.teardown().catch(() => undefined);
     }
+  });
+});
+
+// ——————————————————————————————————————————————————————————————————————————————
+// P2 Task 5 BatchB：/memory 回执族端到端（tool-row 双路径试点）——runCommand 真链三面同携：
+// ① 完成 tool-result 事件帧（live 面源）text 逐字不变+i18n 旁车；② 内核 tool 条目（配对归约，
+// Task 1 协议线程）同值旁车；③ 快照 messages（EntryViews CommandEntryView 完成回执面数据源）
+// 同值旁车。zh 渲染经 renderNoticeText 命中词库（GUI 渲染面值另钉 i18n-notice.test BatchB 组）。
+// ——————————————————————————————————————————————————————————————————————————————
+
+function toolResultFrame(frames: DaemonFrame[], text: string): { type?: string; text?: string; i18n?: I18nSidecar } | undefined {
+  const f = frames.find((fr) => fr.kind === 'event' && fr.e?.type === 'tool-result' && fr.e.text === text);
+  return f?.kind === 'event' ? f.e : undefined;
+}
+
+test('BatchB /memory none：tool-result 帧 text 逐字不变 + 内核条目与快照同携 sidecar', async () => {
+  await withRuntime(async ({ session, frames }) => {
+    assert.equal(await runCommand(session, '/memory'), 'ok');
+    const e = toolResultFrame(frames, 'No memories yet');
+    assert.ok(e !== undefined, 'tool-result 帧在');
+    assert.equal(e.text, 'No memories yet', '帧 text 与现行英文串逐字节一致');
+    assert.deepEqual(e.i18n, { key: 'notice.memory.none' }, '无参 key 铸造零 params 字段');
+    assertZhRendering(e.text!, e.i18n, '暂无记忆');
+    // 内核 tool 条目（tool-result 配对归约路径）同值旁车
+    const entry = session.sessionKernel.replay().find((m) => m.kind === 'tool' && m.name === '/memory' && m.result?.text === 'No memories yet');
+    assert.ok(entry !== undefined, '内核 tool 条目在档');
+    assert.deepEqual(entry.i18n, { key: 'notice.memory.none' }, '内核条目同携 sidecar');
+    // 快照路径（snapshotResponse.messages=内核条目直序列化——GUI 完成回执面数据源）同值旁车
+    const snap = session.snapshotResponse().messages.find((m) => m.kind === 'tool' && m.result?.text === 'No memories yet');
+    assert.ok(snap !== undefined, '快照条目在档');
+    assert.deepEqual(snap.i18n, { key: 'notice.memory.none' }, '快照路径同携 sidecar');
+  });
+});
+
+test('BatchB /memory list：count/list 参数旁车三面同值 + zh 词库渲染（多行 list 原样透传）', async () => {
+  await withRuntime(async ({ session, frames }) => {
+    const store = new MemoryStore(session.root);
+    const a = store.add({ type: 'user', description: '用户偏好结论先行', body: '回答先给结论', created: '2026-01-01' });
+    const b = store.add({ type: 'project', description: '项目使用 pnpm', body: '包管理器 pnpm', created: '2026-01-02' });
+    assert.ok(a.ok && b.ok, '种子记忆写入');
+    assert.equal(await runCommand(session, '/memory'), 'ok');
+    const rendered = store.list().map((r, i) => `${i + 1}. ${r.slug} [${r.type}] ${r.description}`).join('\n');
+    const expected = `Persistent memories (2):\n${rendered}`;
+    const e = toolResultFrame(frames, expected);
+    assert.ok(e !== undefined, 'tool-result 帧在');
+    assert.equal(e.text, expected, '帧 text 与现行英文串逐字节一致（interpolate en 通道=旧模板输出同文）');
+    assert.deepEqual(e.i18n, { key: 'notice.memory.list', params: { count: 2, list: rendered } }, 'count/list 参数旁车值正确');
+    assertZhRendering(e.text!, e.i18n, `持久记忆（2 条）：\n${rendered}`);
+    const entry = session.sessionKernel.replay().find((m) => m.kind === 'tool' && m.result?.text === expected);
+    assert.ok(entry !== undefined, '内核 tool 条目在档');
+    assert.deepEqual(entry.i18n, e.i18n, '内核条目同携 sidecar');
+    const snap = session.snapshotResponse().messages.find((m) => m.kind === 'tool' && m.result?.text === expected);
+    assert.ok(snap !== undefined, '快照条目在档');
+    assert.deepEqual(snap.i18n, e.i18n, '快照路径同携 sidecar');
   });
 });

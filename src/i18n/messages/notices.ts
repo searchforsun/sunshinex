@@ -32,15 +32,85 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Memory settle notice with near-limit capacity suffix; slugs is the comma-joined saved record names, lines/bytes are the current index usage and maxLines/maxBytes the caps',
   },
+  'notice.memory.consolidated': {
+    params: {},
+    surface: 'notice',
+    context: '/memory-gc receipt: forced consolidation finished successfully',
+  },
+  'notice.memory.consolidateNeedsModel': {
+    params: {},
+    surface: 'notice',
+    context: '/memory-gc receipt rejected: current model channel is stub/scripted so consolidation cannot run',
+  },
   'notice.memory.consolidationNotApplied': {
     params: { reason: 'string' },
     surface: 'notice',
     context: 'Memory consolidation produced no applicable result and was skipped; reason is the short skip cause (malformed payload / empty set / only-reduce violated)',
   },
+  'notice.memory.list': {
+    params: { count: 'number', list: 'string' },
+    surface: 'notice',
+    context: '/memory receipt; count is the number of persistent memory records, list is the pre-rendered numbered listing lines (index. slug [type] description) passed through verbatim',
+  },
+  'notice.memory.none': {
+    params: {},
+    surface: 'notice',
+    context: '/memory receipt when the persistent memory store is empty',
+  },
+  'notice.memory.noneConsolidate': {
+    params: {},
+    surface: 'notice',
+    context: '/memory-gc receipt when the persistent memory store is empty so there is nothing to consolidate',
+  },
+  'notice.memory.noneRemove': {
+    params: {},
+    surface: 'notice',
+    context: '/memory-rm receipt when the persistent memory store is empty so there is nothing to remove',
+  },
+  'notice.memory.removalFailed': {
+    params: {},
+    surface: 'notice',
+    context: '/memory-rm receipt when the store remove call failed',
+  },
+  'notice.memory.removed': {
+    params: { slug: 'string' },
+    surface: 'notice',
+    context: '/memory-rm receipt after a successful removal; slug is the removed record name',
+  },
+  'notice.memory.removeUsage': {
+    params: { list: 'string' },
+    surface: 'notice',
+    context: 'Bare /memory-rm receipt; list is the pre-rendered numbered listing lines (index. slug [type] description) passed through verbatim so the user can pick a name or index',
+  },
+  'notice.memory.retracted': {
+    params: { slugs: 'string' },
+    surface: 'notice',
+    context: 'Memory settle retracted obsolete records; slugs is the comma-joined retracted record names',
+  },
   'notice.memory.saved': {
     params: { slugs: 'string' },
     surface: 'notice',
     context: 'Memory settle saved new records; slugs is the comma-joined saved record names',
+  },
+  'notice.memory.sessionOff': {
+    params: {},
+    surface: 'notice',
+    context: '/memory-off receipt: persistent memory disabled for this session',
+  },
+  'notice.memory.sessionOn': {
+    params: {},
+    surface: 'notice',
+    context: '/memory-on receipt: persistent memory enabled for this session',
+  },
+  'notice.memory.unknown': {
+    params: { name: 'string' },
+    surface: 'notice',
+    context: '/memory-rm receipt when the argument matches neither an index nor a slug; name is the raw argument',
+  },
+  'notice.memory.updated': {
+    params: { slugs: 'string' },
+    surface: 'notice',
+    context: 'Memory settle updated existing records in place; slugs is the comma-joined updated record names',
   },
   'notice.memory.topicPagesNotUpdated': {
     params: { error: 'string' },

@@ -9,6 +9,7 @@ import { scanMemoryText } from './guards';
 import { MemoryScope } from './paths';
 import { Result, ok, fail } from '../../result';
 import { resolveMemoryConfig } from '../../config/memory-config';
+import { userNotice } from '../../i18n';
 import { buildExtractionPrompt, MEMORY_TOOLS } from '../prompts/memory';
 import { resolvePromptSlot } from '../prompts/registry';
 
@@ -121,9 +122,10 @@ export async function settleMemory(opts: {
       }
     }
     // 增删改可见性：updated/retracted 各自浮出一行说明（saved 行仍由调用方按容量提醒拼接）；
-    // 该两行为 P2 BatchA 未迁键（英文兜底=现状），sidecar 缺席随行
-    if (updated.length > 0) opts.notify?.({ text: `[memory] updated: ${updated.join(', ')}` });
-    if (retracted.length > 0) opts.notify?.({ text: `[memory] retracted: ${retracted.join(', ')}` });
+    // userNotice 铸造 sidecar 随行（P2 BatchB rider）：notify 双通道同族消费——链行 text 恒英文、
+    // 事件 i18n 旁车（harness/index notify 装配面透传），GUI 显示面按词库渲染
+    if (updated.length > 0) opts.notify?.(userNotice('notice.memory.updated', { slugs: updated.join(', ') }));
+    if (retracted.length > 0) opts.notify?.(userNotice('notice.memory.retracted', { slugs: retracted.join(', ') }));
     // 整理触发（规格 §5）：同收口串行——先提取入库、后判定阈值整理；阈值未达零调用（consolidateMemory 内部门禁）
     if (store.count() >= MEMORY_CONSOLIDATE_THRESHOLD) {
       await consolidateMemory({ model: opts.model, root: opts.root, dataDir: opts.dataDir, notify: opts.notify });

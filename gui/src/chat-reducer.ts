@@ -48,6 +48,9 @@ export interface ChatEntry {
   name?: string;
   input?: Record<string, unknown>;
   result?: { text: string; ok: boolean; full?: string };
+  /** tool 条回执旁车(P2 BatchB:/memory 族试点——tool-result 事件与内核条目同携,Task 1 协议
+   *  线程;CommandEntryView 完成回执面 localizeNotice 词库渲染数据源;旧档无此字段=模式表兜底) */
+  i18n?: I18nSidecar;
   /** G14.63 run 专用:轮起点基线(会话累计 steps/tokens)——运行状态行「本轮」口径的减数 */
   stepsBase?: number;
   tokensBase?: number;
@@ -246,6 +249,7 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
       ...(e.name !== undefined ? { name: e.name } : {}),
       ...(e.input !== undefined ? { input: e.input } : {}),
       ...(e.result !== undefined ? { result: e.result } : {}),
+      ...(e.i18n !== undefined ? { i18n: e.i18n } : {}),
       ...(e.status !== undefined ? { status: e.status } : {}),
     };
     if (e.kind === 'run') {

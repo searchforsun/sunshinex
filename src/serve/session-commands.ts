@@ -6,8 +6,9 @@ import { setMemorySessionOverride } from '../config/memory-config';
 import { MemoryStore } from '../harness/memory/store';
 import { consolidateMemory } from '../harness/memory/consolidate';
 import { markSessionArchived, purgeSession, purgeSideJournals, readSessionMeta } from '../session/journal';
+import { userNotice, type MessageKey } from '../i18n';
 import type { SessionRuntime } from './session';
-import type { SunxPeerRef } from '../types';
+import type { I18nSidecar, SunxPeerRef } from '../types';
 
 /** command 直跑通道(G10 spec §6):TUI handleSlash 分支的 daemon 移植层。
  *  纪律:操作共享 runtime 单点;纯函数(chainToHistoryItems/runCompaction/contextBreakdown)从
@@ -16,7 +17,8 @@ import type { SunxPeerRef } from '../types';
  *  共享化批次逐批入列,GET /commands 消费面置灰判定同步。
  *  回执文案=规范英文单语产出(底层产出语言中立原始语言——agent 动态内容与报错
  *  除外;语言渲染归前端:GUI 固定头模式表 gui/src/i18n-notice.ts、TUI 自身 t()。daemon 语言不再
- *  影响回执,改文案须与 GUI 模式表两处同添) */
+ *  影响回执;固定回执文案改词库键单点 src/i18n——userNotice 铸造 sidecar 随行(BatchB /memory 族
+ *  起),GUI 按条目旁车词库渲染,模式表只作无旁车旧档兜底) */
 
 /** 当前通道支持集(gui 命令面板置灰判定源;随分支移植批扩) */
 export const COMMAND_SUPPORT = ['/status', '/compact', '/context', '/memory', '/memory-rm', '/memory-gc', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete', '/plan', '/skills-rm'] as const;
@@ -71,8 +73,10 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
   const callId = newId('cmd'); // 统一随机标识单点(newId)
   s.pump({ type: 'tool-call', text: cmd, payload: { input: {}, callId, status: 'pending' }, ts: Date.now() });
   let resultText = '';
-  const notice = (text: string): void => {
+  let resultI18n: I18nSidecar | undefined;
+  const notice = (text: string, i18n?: I18nSidecar): void => {
     resultText = text; // 捕获为工具结果载荷(不再单独落 notice——三态行即回执面)
+    resultI18n = i18n; // 词库旁车随行(完成 tool-result 事件+内核 tool 条目同携——GUI 回执面词库渲染)
     capture?.(text); // IM 通道回执面(channels /context 等):同文本旁路捕获,帧面零变化
   };
   // 命令中断(命令运行态可中断,中断回执=对应命令的专属文案):中止信号
@@ -91,7 +95,13 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
     const r = await runCommandBody(s, line, cmd, notice, ac.signal);
     if (!settled) {
       settled = true;
-      s.pump({ type: 'tool-result', text: resultText, payload: { callId, status: 'completed', ok: true }, ts: Date.now() });
+      s.pump({
+        type: 'tool-result',
+        text: resultText,
+        payload: { callId, status: 'completed', ok: true },
+        ...(resultI18n !== undefined ? { i18n: resultI18n } : {}),
+        ts: Date.now(),
+      });
     }
     return r;
   } catch (err) {
@@ -144,8 +154,15 @@ function interruptedLabel(cmd: string): string {
   return `${cmd} interrupted`;
 }
 
-/** 命令体(三态包装拆出):notice=结果捕获(不再旁路落 notice 行) */
-async function runCommandBody(s: SessionRuntime, line: string, cmd: string, notice: (text: string) => void, signal?: AbortSignal): Promise<CommandRunResult> {
+/** 命令体(三态包装拆出):notice=结果捕获(不再旁路落 notice 行;i18n=词库旁车随行) */
+async function runCommandBody(s: SessionRuntime, line: string, cmd: string, notice: (text: string, i18n?: I18nSidecar) => void, signal?: AbortSignal): Promise<CommandRunResult> {
+  /** 词库回执单点(P2 BatchB /memory 族试点):userNotice 铸「英文规范串+sidecar」双件经 notice
+   *  捕获——完成 tool-result 事件与内核 tool 条目同携旁车(Task 1 协议线程),GUI 完成回执面
+   *  (EntryViews CommandEntryView)按条目 i18n 词库渲染中文;capture/链面正文恒英文不变 */
+  const noticeUser = (key: MessageKey, params?: Readonly<Record<string, string | number>>): void => {
+    const n = userNotice(key, params);
+    notice(n.text, n.i18n);
+  };
 
   if (cmd === '/status') {
     const snap = s.snapshotResponse();
@@ -181,17 +198,16 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
   if (cmd === '/memory') {
     // 持久记忆清单（与 GUI/TUI memory 面同源;TUI memoryList
     // 同源 MemoryStore(root)——root=会话工作区,通道聊天域会话天然按聊天共享）。只读不设 idle 门
-    // §14 daemon 回执恒英文单语（notice 经 pump 入档=写链；中文面由 GUI i18n-notice 模式表渲染期映射）
+    // §14 daemon 回执恒英文单语（notice 经 pump 入档=写链；中文面按条目 i18n 词库渲染,旧档模式表兜底）
     const records = new MemoryStore(s.root).list();
     if (records.length === 0) {
-      notice('No memories yet');
+      noticeUser('notice.memory.none');
       return 'ok';
     }
-    notice(
-      `Persistent memories (${records.length}):` +
-        '\n' +
-        records.map((r, i) => `${i + 1}. ${r.slug} [${r.type}] ${r.description}`).join('\n'),
-    );
+    noticeUser('notice.memory.list', {
+      count: records.length,
+      list: records.map((r, i) => `${i + 1}. ${r.slug} [${r.type}] ${r.description}`).join('\n'),
+    });
     return 'ok';
   }
 
@@ -200,26 +216,25 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     const store = new MemoryStore(s.root);
     const records = store.list();
     if (records.length === 0) {
-      notice('No memories yet — nothing to remove');
+      noticeUser('notice.memory.noneRemove');
       return 'ok';
     }
     const arg = line.slice('/memory-rm'.length).trim();
     if (arg === '') {
-      notice(
-        'Usage: /memory-rm <name or index>. Memories:' +
-          '\n' +
-          records.map((r, i) => `${i + 1}. ${r.slug} [${r.type}] ${r.description}`).join('\n'),
-      );
+      noticeUser('notice.memory.removeUsage', {
+        list: records.map((r, i) => `${i + 1}. ${r.slug} [${r.type}] ${r.description}`).join('\n'),
+      });
       return 'ok';
     }
     const byIdx = /^\d+$/.test(arg) ? records[Number.parseInt(arg, 10) - 1] : undefined;
     const rec = byIdx ?? records.find((r) => r.slug === arg);
     if (rec === undefined) {
-      notice(`Unknown memory: ${arg}`);
+      noticeUser('notice.memory.unknown', { name: arg });
       return 'ok';
     }
     const r = store.remove(rec.slug);
-    notice(r.ok ? `Memory removed: ${rec.slug}` : 'Removal failed');
+    if (r.ok) noticeUser('notice.memory.removed', { slug: rec.slug });
+    else noticeUser('notice.memory.removalFailed');
     return 'ok';
   }
 
@@ -229,22 +244,22 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     // 即静默空转还报成功=误导回执）
     const records = new MemoryStore(s.root).list();
     if (records.length === 0) {
-      notice('No memories yet — nothing to consolidate');
+      noticeUser('notice.memory.noneConsolidate');
       return 'ok';
     }
     if (!isModelSummarizer(s.runtime.harness.model)) {
-      notice('Consolidation requires a real model (current channel is stub/scripted)');
+      noticeUser('notice.memory.consolidateNeedsModel');
       return 'ok';
     }
     await consolidateMemory({ model: s.runtime.harness.model, root: s.root, force: true });
-    notice('Memory consolidated');
+    noticeUser('notice.memory.consolidated');
     return 'ok';
   }
 
   if (cmd === '/memory-on' || cmd === '/memory-off') {
     const on = cmd === '/memory-on';
     setMemorySessionOverride(on); // 会话内覆盖单点(与 TUI 同一全局控制面;daemon 侧即全局生效)
-    notice(`Persistent memory ${on ? 'on' : 'off'} for this session`);
+    noticeUser(on ? 'notice.memory.sessionOn' : 'notice.memory.sessionOff');
     return 'ok';
   }
 

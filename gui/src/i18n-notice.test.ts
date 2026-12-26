@@ -93,19 +93,11 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
     expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace')).toBe('用法：/skills-rm <id>——删除本工作区的一个学习技能');
   });
 
-  it('/memory 全族（/memory /memory-rm /memory-gc /memory-on|off）', () => {
-    expect(localizeNotice('No memories yet')).toBe('暂无记忆');
-    expect(localizeNotice('Persistent memories (2):\n1. a [user] x\n2. b [feedback] y')).toBe('持久记忆（2 条）：\n1. a [user] x\n2. b [feedback] y');
-    expect(localizeNotice('No memories yet — nothing to remove')).toBe('暂无记忆——没有可删除的内容');
-    expect(localizeNotice('Usage: /memory-rm <name or index>. Memories:\n1. a [user] x')).toBe('用法：/memory-rm <名称或序号>。持久记忆：\n1. a [user] x');
-    expect(localizeNotice('Unknown memory: foo')).toBe('没有这条记忆：foo');
-    expect(localizeNotice('Memory removed: foo')).toBe('已删除记忆：foo');
-    expect(localizeNotice('Removal failed')).toBe('删除失败');
-    expect(localizeNotice('No memories yet — nothing to consolidate')).toBe('暂无记忆——没有可整理的内容');
-    expect(localizeNotice('Consolidation requires a real model (current channel is stub/scripted)')).toBe('整理需要真实模型（当前通道为 stub/scripted）');
-    expect(localizeNotice('Memory consolidated')).toBe('记忆整理完成');
-    expect(localizeNotice('Persistent memory on for this session')).toBe('本会话持久记忆已开启');
-    expect(localizeNotice('Persistent memory off for this session')).toBe('本会话持久记忆已关闭');
+  it('/memory 全族已迁 sidecar 词库（P2 BatchB 表行撤除,见 BatchB 组;此处钉无旁车旧档英文兜底不误翻）', () => {
+    expect(localizeNotice('No memories yet')).toBe('No memories yet');
+    expect(localizeNotice('Persistent memories (2):\n1. a [user] x\n2. b [feedback] y')).toBe('Persistent memories (2):\n1. a [user] x\n2. b [feedback] y');
+    expect(localizeNotice('Persistent memory on for this session')).toBe('Persistent memory on for this session');
+    expect(localizeNotice('Memory removed: foo')).toBe('Memory removed: foo');
   });
 
   it('群控制回执（/stop /clear /continue；/rewind 文件回试行已迁 sidecar 词库,见 BatchA 组）', () => {
@@ -208,7 +200,7 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
   });
 
   it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，Task 6 守卫消费）', () => {
-    expect(LEGACY_PATTERN_COUNT).toBe(55);
+    expect(LEGACY_PATTERN_COUNT).toBe(43);
   });
 });
 
@@ -239,5 +231,53 @@ describe('localizeNotice BatchA sidecar 迁移族（spec 2026-12-26 P2 Task 4：
     expect(localizeNotice('Files rewound (2 restored, 1 removed, 0 skipped)', { key: 'notice.rewind.files', params: { restored: 2, removed: 1, skipped: 0 } })).toBe(
       'Files rewound (2 restored, 1 removed, 0 skipped)',
     );
+  });
+});
+
+describe('localizeNotice BatchB /memory 回执族 sidecar 迁移（spec 2026-12-26 P2 Task 5：12 表行撤除，tool-row 双路径试点）', () => {
+  // 铸造代表（session.sidecar.test 钉端到端双路径;此处钉 GUI 渲染面 zh 词库值与参数回填）
+  const LIST = '1. user-pref [user] 用户偏好结论先行\n2. pnpm [project] 项目使用 pnpm';
+
+  it('/memory 两态:sidecar 命中词库,count/list 参数回填（多行 list 原样透传）', () => {
+    expect(localizeNotice('No memories yet', { key: 'notice.memory.none' })).toBe('暂无记忆');
+    expect(
+      localizeNotice(`Persistent memories (2):\n${LIST}`, { key: 'notice.memory.list', params: { count: 2, list: LIST } }),
+    ).toBe(`持久记忆（2 条）：\n${LIST}`);
+  });
+
+  it('/memory-rm 全态:裸命令用法/未知/删除/失败/空库', () => {
+    expect(localizeNotice('No memories yet — nothing to remove', { key: 'notice.memory.noneRemove' })).toBe('暂无记忆——没有可删除的内容');
+    expect(localizeNotice(`Usage: /memory-rm <name or index>. Memories:\n${LIST}`, { key: 'notice.memory.removeUsage', params: { list: LIST } })).toBe(
+      `用法：/memory-rm <名称或序号>。持久记忆：\n${LIST}`,
+    );
+    expect(localizeNotice('Unknown memory: nope', { key: 'notice.memory.unknown', params: { name: 'nope' } })).toBe('没有这条记忆：nope');
+    expect(localizeNotice('Memory removed: foo-bar', { key: 'notice.memory.removed', params: { slug: 'foo-bar' } })).toBe('已删除记忆：foo-bar');
+    expect(localizeNotice('Removal failed', { key: 'notice.memory.removalFailed' })).toBe('删除失败');
+  });
+
+  it('/memory-gc 三态与 /memory-on|off', () => {
+    expect(localizeNotice('No memories yet — nothing to consolidate', { key: 'notice.memory.noneConsolidate' })).toBe('暂无记忆——没有可整理的内容');
+    expect(localizeNotice('Consolidation requires a real model (current channel is stub/scripted)', { key: 'notice.memory.consolidateNeedsModel' })).toBe(
+      '整理需要真实模型（当前通道为 stub/scripted）',
+    );
+    expect(localizeNotice('Memory consolidated', { key: 'notice.memory.consolidated' })).toBe('记忆整理完成');
+    expect(localizeNotice('Persistent memory on for this session', { key: 'notice.memory.sessionOn' })).toBe('本会话持久记忆已开启');
+    expect(localizeNotice('Persistent memory off for this session', { key: 'notice.memory.sessionOff' })).toBe('本会话持久记忆已关闭');
+  });
+
+  it('en 门:词库 en 通道与铸造英文逐字节同源（en 用户零观感）', () => {
+    setLanguage('en');
+    expect(localizeNotice('No memories yet', { key: 'notice.memory.none' })).toBe('No memories yet');
+    expect(localizeNotice(`Persistent memories (2):\n${LIST}`, { key: 'notice.memory.list', params: { count: 2, list: LIST } })).toBe(
+      `Persistent memories (2):\n${LIST}`,
+    );
+    expect(localizeNotice('Memory removed: foo-bar', { key: 'notice.memory.removed', params: { slug: 'foo-bar' } })).toBe('Memory removed: foo-bar');
+  });
+
+  it('沉淀族 updated/retracted rider（extractor notify 双通道同族）:zh 词库渲染', () => {
+    expect(localizeNotice('[memory] updated: a, b', { key: 'notice.memory.updated', params: { slugs: 'a, b' } })).toBe('[memory] 已更新：a, b');
+    expect(localizeNotice('[memory] retracted: c', { key: 'notice.memory.retracted', params: { slugs: 'c' } })).toBe('[memory] 已撤回：c');
+    setLanguage('en');
+    expect(localizeNotice('[memory] updated: a, b', { key: 'notice.memory.updated', params: { slugs: 'a, b' } })).toBe('[memory] updated: a, b');
   });
 });
