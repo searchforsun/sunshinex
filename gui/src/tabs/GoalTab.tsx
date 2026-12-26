@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, Goal, Pause, Play, SquarePen } from 'lucide-react';
 import { t } from '../i18n';
 import type { Connection } from '../connection';
@@ -29,11 +30,26 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
     return () => clearInterval(h);
   }, [hasRunning]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [adjustedGoalId, setAdjustedGoalId] = useState<string | null>(null);
+  const [adjusting, setAdjusting] = useState<GoalRun | null>(null);
   const [adjustText, setAdjustText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const rootRef = useRef<HTMLDivElement | null>(null);
+  // 标题隐现裁切标记(2026-12-26 用户裁定「长度不足使用隐现,不要用省略号」):超宽卡题落
+  // data-cut + --cut-overflow(CSS mask 渐隐单点),goals/计时变化后重测
+  useEffect(() => {
+    const root = rootRef.current;
+    if (root === null) return;
+    for (const el of root.querySelectorAll<HTMLElement>('.goal-card-title')) {
+      if (el.scrollWidth > el.clientWidth + 1) {
+        el.setAttribute('data-cut', '');
+        el.style.setProperty('--cut-overflow', `${el.scrollWidth - el.clientWidth}px`);
+      } else {
+        el.removeAttribute('data-cut');
+        el.style.removeProperty('--cut-overflow');
+      }
+    }
+  });
 
   const toggleRow = (key: string): void => {
     setExpanded((s) => {
@@ -74,7 +90,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
       .sessionGoalAction(sessionId, action, text)
       .then(() => {
         if (action === 'adjust') {
-          setAdjustedGoalId(null);
+          setAdjusting(null);
           setAdjustText('');
         }
       })
@@ -125,7 +141,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                     className="goal-action"
                     disabled={busy}
                     onClick={() => {
-                      setAdjustedGoalId(adjustedGoalId === goal.id ? null : goal.id);
+                      setAdjusting(goal);
                       setAdjustText(goal.text);
                     }}
                   >
@@ -133,26 +149,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                   </button>
                 </div>
               )}
-              {adjustedGoalId === goal.id && (
-                <div className="goal-adjust-row">
-                  <textarea
-                    className="goal-adjust-input"
-                    aria-label="adjust goal"
-                    rows={2}
-                    value={adjustText}
-                    onChange={(e) => setAdjustText(e.target.value)}
-                    placeholder={t('Describe the adjusted goal...', '输入调整后的目标...')}
-                  />
-                  <div className="goal-adjust-actions">
-                    <button type="button" className="goal-action primary" disabled={busy || adjustText.trim() === ''} onClick={() => act('adjust', adjustText.trim())}>
-                      {t('Apply', '应用')}
-                    </button>
-                    <button type="button" className="goal-action" disabled={busy} onClick={() => setAdjustedGoalId(null)}>
-                      {t('Cancel', '取消')}
-                    </button>
-                  </div>
-                </div>
-              )}
+
               {err !== '' && <div className="goal-card-error" role="status">{err}</div>}
               {goal.iterations.length > 0 && (
                 <ol className="goal-iters">
@@ -164,7 +161,13 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                     return (
                       <li key={it.round} className={`goal-iter${open ? ' open' : ''}`} data-goal-id={goal.id} data-goal-round={it.round}>
                         <button type="button" className="goal-iter-head" aria-expanded={open} onClick={() => toggleRow(key)}>
-                          <span className="goal-iter-num" aria-hidden="true">{it.round}</span>
+                          {/* 徽标=状态语言(2026-12-26 用户裁定「已完成的绿色数字图标,进行中转圈图标,暂停=灰色数字圆圈」):
+                              passed=绿圈数字,failed=红圈数字,paused=灰圈数字,running/verifying=转圈 */}
+                          {it.status === 'running' || it.status === 'verifying' ? (
+                            <span className="goal-iter-num goal-iter-live" aria-hidden="true"><span className="run-spinner" /></span>
+                          ) : (
+                            <span className={`goal-iter-num goal-iter-${it.status}`} aria-hidden="true">{it.round}</span>
+                          )}
                           <span className="goal-iter-name">{iterationName(it.round)}</span>
                           <span className={`goal-iter-status ${it.status}`}>{iterationStatusLabel(it.status)}</span>
                           <span className="goal-iter-time">{formatGoalDuration(dur)}</span>
@@ -194,6 +197,47 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
           );
         })}
       </div>
+      {adjusting !== null
+        ? createPortal(
+            <div className="modal-overlay" onClick={() => !busy && setAdjusting(null)}>
+              <div
+                className="modal-body"
+                role="dialog"
+                aria-label={t('Adjust goal', '调整目标')}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <p className="dirpicker-head">{t('Adjust goal', '调整目标')}</p>
+                <textarea
+                  className="goal-adjust-input"
+                  aria-label="adjust goal"
+                  rows={4}
+                  autoFocus
+                  value={adjustText}
+                  onChange={(e) => setAdjustText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setAdjusting(null);
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && adjustText.trim() !== '') act('adjust', adjustText.trim());
+                  }}
+                  placeholder={t('Describe the adjusted goal...', '输入调整后的目标...')}
+                />
+                <div className="dirpicker-foot">
+                  <button type="button" disabled={busy} onClick={() => setAdjusting(null)}>
+                    {t('Cancel', '取消')}
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={busy || adjustText.trim() === ''}
+                    onClick={() => act('adjust', adjustText.trim())}
+                  >
+                    {t('Apply', '应用')}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

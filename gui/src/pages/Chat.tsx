@@ -856,6 +856,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         onOpenTab={onOpenTab}
         onTodoLocate={onTodoLocate}
         onSideAsk={onSideAsk}
+        goalRounds={goals}
         entries={chat.entries}
         structureVersion={chat.structureVersion}
         seedGen={chat.seedGen}

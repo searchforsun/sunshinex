@@ -72,11 +72,13 @@ describe('GoalTab(目标页签 2026-12-26)', () => {
 
     const r2 = render(<GoalTab goals={[goal()]} conn={conn} sessionId="s1" />);
     fireEvent.click(screen.getByText(/调整目标|Adjust/));
-    const ta = screen.getByLabelText('adjust goal') as HTMLTextAreaElement;
+    // 居中弹窗(portal→body):textarea 预填原文
+    const ta = await waitFor(() => screen.getByLabelText('adjust goal')) as HTMLTextAreaElement;
     expect(ta.value).toContain('验收标准');
     fireEvent.change(ta, { target: { value: '修复构建 v2（验收标准：t1=构建通过）' } });
     fireEvent.click(screen.getByText(/应用|Apply/));
     await waitFor(() => expect(conn.sessionGoalAction).toHaveBeenCalledWith('s1', 'adjust', '修复构建 v2（验收标准：t1=构建通过）'));
+    await waitFor(() => expect(screen.queryByLabelText('adjust goal')).toBeNull()); // 应用后弹窗收口
     r2.unmount();
   });
 });

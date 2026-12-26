@@ -67,7 +67,7 @@ export interface ChatEntry {
   /** G14.209 run 专用:停止态(中断/失败收口——运行条显「已停止」不显时长) */
   stopped?: boolean;
   /** notice:目标迭代起始行标记（/goal 自动轮次 2+）——图形面渲染为类后台唤醒的迭代前缀，点击跳目标页签 */
-  goalIteration?: { goalId: string; round: number };
+  goalIteration?: { goalId: string; round: number; startedAt?: number };
   /** run 专用(bg-wake 批F spec §6):直接前驱唤醒 notice 的引用——映射期配对挂载
    *  (notice 本身 isQuietNotice 跳过不显示,引用转挂后继 run 行前缀;中间隔未跳过条目即作废) */
   wake?: WakeRef[];
@@ -172,7 +172,7 @@ export interface SnapshotTranscriptEntry {
   /** user:轮内插入标记(内核条目直序列化——快照/回放同字段) */
   insert?: boolean;
   /** notice:目标迭代起始行标记（内核条目直序列化——目标模式迭代前缀） */
-  goalIteration?: { goalId: string; round: number };
+  goalIteration?: { goalId: string; round: number; startedAt?: number };
   meta?: {
     seconds?: number;
     steps?: number;

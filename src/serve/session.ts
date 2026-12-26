@@ -1163,6 +1163,8 @@ ${this.sessionCharter ?? ''}` }
       userEntry?: boolean;
       /** 续跑同一目标记录（暂停后继续）：复用 GoalRun（轮次续号），不另开卡片 */
       goalId?: string;
+      /** 命令通道发起（runCommand /goal）：首轮已有命令行用户气泡，轮次头 marker 首轮免标 */
+      fromCommand?: boolean;
     },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
@@ -1302,8 +1304,10 @@ ${this.sessionCharter ?? ''}` }
                 goalRecord.status = 'running';
                 delete goalRecord.endedAt;
                 delete goalRecord.error;
-                if (goalRound > 1) {
-                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound } }, ts: Date.now() });
+                // 轮次头 marker(任务唤醒样式单行,GUI 渲染「目标迭代 {名}，正在运行 N 秒」):
+                // 命令通道发起的首轮不标(该轮已有 /goal 命令行气泡),续走/调整目标首轮与新轮均标
+                if (goalRound > 1 || opts?.fromCommand !== true) {
+                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt } }, ts: Date.now() });
                 }
                 this.emitGoalFrame();
               } else if (node.id === 'check' && goalIteration !== undefined) {

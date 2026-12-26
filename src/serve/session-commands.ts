@@ -382,7 +382,7 @@ User directives: ${arg}` : '');
       return 'ok';
     }
     notice('Goal started. I will verify the result automatically.');
-    const r = s.submit(goal, undefined, undefined, undefined, { loop: true, userEntry: false });
+    const r = s.submit(goal, undefined, undefined, undefined, { loop: true, userEntry: false, fromCommand: true });
     return r.ok ? 'ok' : 'busy';
   }
   if (cmd === '/scheduler' || cmd === '/agent-team' || cmd === '/swarm') {

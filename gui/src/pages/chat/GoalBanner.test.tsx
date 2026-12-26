@@ -30,11 +30,13 @@ describe('GoalBanner(顶栏目标芯片 2026-12-26)', () => {
 
     const r2 = render(<GoalBanner goals={[goal({ status: 'done', iterations: [{ round: 1, startedAt: 1, endedAt: 2, status: 'passed' }] })]} />);
     expect(screen.getByText('修复构建')).toBeTruthy();
-    expect(screen.getByText(/已完成|Completed/)).toBeTruthy();
+    // 状态=既有图标语言(done=✓ ok 色 aria-label,无状态文字)
+    expect(screen.getByLabelText(/已完成|Completed/)).toBeTruthy();
+    expect(screen.queryByText(/已完成|Completed/)).toBeNull();
     // 旗靶图标=lucide Goal(lucide-goal 类),非纯靶心(lucide-target)
-    const svg = r2.container.querySelector('svg');
-    expect(svg?.classList.contains('lucide-goal')).toBe(true);
-    expect(svg?.classList.contains('lucide-target')).toBe(false);
+    const svgs = r2.container.querySelectorAll('svg');
+    expect([...svgs].some((v) => v.classList.contains('lucide-goal'))).toBe(true);
+    expect([...svgs].some((v) => v.classList.contains('lucide-target'))).toBe(false);
     r2.unmount();
   });
 

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenMemory } from './row-view-memory';
 import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, systemIconOf } from './entry-notice';
 import type { Components } from 'react-markdown';
-import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info, Sparkles } from 'lucide-react';
+import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
 import { iterationName, openGoalTab } from '../../goal-focus';
 import { AgentLogo } from '../../components/agent-logo';
 import { t, getLanguage } from '../../i18n';
@@ -404,24 +404,36 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
   );
 });
 
-/** /goal 自动迭代轮次头（正文中不显示轮次数字，只显示迭代名称；点击跳目标页签对应迭代行） */
-function GoalIterationRow({ gi }: { gi: { goalId: string; round: number } }): JSX.Element {
+/** /goal 自动迭代轮次头（任务唤醒样式单行：`目标迭代 {名}，正在运行 N 秒`，无图标——
+ *  2026-12-26 用户裁定；运行中每秒跳字，轮收束转「已运行」；点击跳目标页签对应迭代行）。
+ *  轮次权威态经 goalRounds 查询（goal 帧/快照整替），marker 自带 startedAt 兜底旧档。 */
+function GoalIterationRow({ gi, goalRounds }: { gi: { goalId: string; round: number; startedAt?: number }; goalRounds?: readonly import('../../../../src/types').GoalRun[] }): JSX.Element {
+  const it = goalRounds?.find((g) => g.id === gi.goalId)?.iterations.find((i) => i.round === gi.round);
+  const startedAt = it?.startedAt ?? gi.startedAt ?? Date.now();
+  const live = it === undefined ? true : it.status === 'running' || it.status === 'verifying';
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!live) return;
+    const h = window.setInterval(() => setTick((v) => v + 1), 1_000);
+    return () => window.clearInterval(h);
+  }, [live]);
+  const seconds = Math.max(0, Math.round(((it?.endedAt ?? (live ? Date.now() : startedAt)) - startedAt) / 1000));
   return (
-    <div className="entry entry-notice goal-iter-entry" role="status">
-      <button
-        type="button"
-        className="goal-iter-row-btn"
-        data-tip={t('View this round in Goal tab', '在目标页签查看本轮')}
-        onClick={() => openGoalTab({ goalId: gi.goalId, round: gi.round })}
-      >
-        <span className="entry-icon" aria-hidden="true"><Sparkles size={14} strokeWidth={1.75} /></span>
-        <span className="goal-iter-row-name">{iterationName(gi.round)}</span>
-      </button>
+    <div
+      className="entry entry-run goal-iter-entry"
+      role="status"
+      data-tip={t('View this round in Goal tab', '在目标页签查看本轮')}
+      onClick={() => openGoalTab({ goalId: gi.goalId, round: gi.round })}
+    >
+      <span className="goal-iter-lead">{t(`Goal iteration ${iterationName(gi.round)}`, `目标迭代 ${iterationName(gi.round)}`)}</span>
+      <span className="run-sep">{t(', ', '，')}</span>
+      <span className="run-status">{live ? t('Working', '正在运行') : t(`Worked for ${runElapsed(seconds)}`, `已运行 ${runElapsed(seconds)}`)}</span>
+      {live && <span className="run-meta" aria-hidden="true">{runElapsed(seconds)}</span>}
     </div>
   );
 }
 
-export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void }): JSX.Element {
+export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader, goalRounds }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void; goalRounds?: readonly import('../../../../src/types').GoalRun[] }): JSX.Element {
   /* conn/sessionId/root/onOpError=轮末产物卡区(ArtifactsStrip,spec §4)数据与动作面;
    *  onOpenArtifacts=产物库页签入口(节头「全部产物 →」链接,App openArtifactsTab 下发;缺席不渲染链接) */
   const office = useUiMode() === 'office';
@@ -463,7 +475,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   );
   const tailShown = useThrottledValue(tailMd, throttleMs);
   // /goal 自动迭代轮次头（类后台唤醒：点击跳目标页签并定位对应迭代行）
-  if (entry.kind === 'notice' && entry.goalIteration !== undefined) return <GoalIterationRow gi={entry.goalIteration} />;
+  if (entry.kind === 'notice' && entry.goalIteration !== undefined) return <GoalIterationRow gi={entry.goalIteration} goalRounds={goalRounds} />;
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (msg !== null) {
