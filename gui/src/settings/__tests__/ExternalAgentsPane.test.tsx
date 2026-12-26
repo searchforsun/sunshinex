@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setLanguage } from '../../i18n';
 import { ExternalAgentsPane, PROBE_STORE } from '../ExternalAgentsPane';
 import type { ExternalAgentsPaneConn } from '../ExternalAgentsPane';
@@ -9,13 +9,15 @@ import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
 
 /**
  * ExternalAgentsPane 直测(外置智能体设置页,plan Task 12 五场景 + 2026-12-19 截图评审七改+
- * 探测三改):conn 全桩零真出站。判别力:①卡片渲染(原厂 logo/行1=名+description/行2=状态点+命令
+ * 探测三改 + P4 默认值三键/快速添加去自动 -2):conn 全桩零真出站。判别力:①卡片渲染(原厂 logo/行1=名+description/行2=状态点+命令
  * 持久化状态点(sx-mcp-dot)+命令行(跟随 UI 字族),零「详情」折叠钮;probe 结果走项目三档 toast 不落卡内;
  * 开关置卡头最右;probe 失败态点 err 而非行替换);②快速添加行(server presets 全 20 家一字排开——
- * svg/同族别名/Bot+名(tip=登录提示)三形态,点一下建 {id:presetId,preset};id 已存在自动随机后缀
- * codex-<8hex>;Custom 入口 id 预填 custom-<8hex>);
+ * svg/同族别名/Bot+名(tip=登录提示)三形态;无同 preset 条目 → 零弹窗建 {id:presetId-<8hex>,preset};
+ * 已有同 preset 条目 → 不再自动 -2,改开该条目编辑弹窗(顶注记「变体请用添加变体」,spec §2.1);
+ * Custom 入口 id 预填 custom-<8hex>);
  * ③编辑弹窗(类型锁定不可改——预置回显预置名/custom 恒自定义;id 编辑锁定;approval 下拉 i18n
- * 双语 询问|拒绝|允许;dialect 仅 custom 普通字段位,高级折叠退役;保存 op 形状);④探测钮
+ * 双语 询问|拒绝|允许;dialect 仅 custom 普通字段位,高级折叠退役;model/mode/config 三键
+ * 回显/编辑/布尔翻转随载荷、空缺省省略;添加变体=预填转新增态 id 随机后缀);④探测钮
  * (probeExternalAgent 调用、状态持久化 localStorage 跨渲染保持、缓存跨 refreshTick 重拉不重
  * 探测;enabled 开关翻面调 setEnabled op);⑤空态(EmptyState 一句话 + 快速添加行在座)。
  * 测试基准语言钉 zh(VoicePane.test 同款,test-setup 基准 en 由 beforeEach 翻面)。
@@ -140,7 +142,7 @@ describe('ExternalAgentsPane 卡片渲染', () => {
 });
 
 describe('ExternalAgentsPane 快速添加行', () => {
-  it('server presets 全 20 家一字排开(无 logo 预置 Bot+名/别名预置同族 svg),点一下建 {id:presetId,preset};id 已存在自动随机后缀 codex-<8hex>;Custom 入口 id 预填 custom-<8hex>', async () => {
+  it('server presets 全 20 家一字排开(无 logo 预置 Bot+名/别名预置同族 svg),无同 preset 条目 → 零弹窗建 {id:presetId-<8hex>,preset};Custom 入口 id 预填 custom-<8hex>', async () => {
     const conn = connOf(viewOf([entryOf()]));
     render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('Codex');
@@ -161,18 +163,12 @@ describe('ExternalAgentsPane 快速添加行', () => {
     // 别名复用同族 svg(claude-acp←claude-code、codex-acp←codex)
     expect(screen.getByLabelText('添加 Claude ACP').querySelector('.sx-ext-logo svg')).not.toBeNull();
     expect(screen.getByLabelText('添加 Codex ACP').querySelector('.sx-ext-logo svg')).not.toBeNull();
-    // 无 logo 预置点一下建 {id:gemini-<8hex>,preset:'gemini'}
+    // 无 logo 预置且无同 preset 条目 → 点一下建 {id:gemini-<8hex>,preset:'gemini'}(零弹窗)
     fireEvent.click(screen.getByLabelText('添加 Gemini CLI'));
     await waitFor(() => expect(conn.opCalls).toHaveLength(1));
     expect(conn.opCalls[0]!.op).toBe('add');
     expect(conn.opCalls[0]!.id).toMatch(/^gemini-[0-9a-f]{8}$/);
     expect((conn.opCalls[0] as { entry: { preset: string } }).entry.preset).toBe('gemini');
-    // 已有 'codex' 条目 → 再点 codex logo 建 codex-<4hex 随机>(2026-12-19 裁定「标识跟上随机字符串」)
-    fireEvent.click(screen.getByLabelText('添加 Codex'));
-    await waitFor(() => expect(conn.opCalls).toHaveLength(2));
-    expect(conn.opCalls[1]!.op).toBe('add');
-    expect(conn.opCalls[1]!.id).toMatch(/^codex-[0-9a-f]{8}$/);
-    expect((conn.opCalls[1] as { entry: { preset: string } }).entry.preset).toBe('codex');
     // Custom → 全字段弹窗,id 预填 custom-<8hex>
     fireEvent.click(screen.getByLabelText('自定义外置智能体'));
     await screen.findByText('新增外置智能体');
@@ -180,6 +176,135 @@ describe('ExternalAgentsPane 快速添加行', () => {
     expect(idInput.value).toMatch(/^custom-[0-9a-f]{8}$/);
     expect(screen.getByLabelText('命令')).toBeDefined();
     expect(screen.getByLabelText('参数')).toBeDefined();
+  });
+
+  it('点已存在同 preset 条目的 logo → 不再自动建 -2(op 零发),改开该条目编辑弹窗(字段预填+顶注记「变体请用添加变体」)', async () => {
+    const conn = connOf(viewOf([entryOf()]));
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('Codex');
+    fireEvent.click(screen.getByLabelText('添加 Codex'));
+    await screen.findByText('编辑 codex');
+    expect(conn.opCalls).toHaveLength(0); // 不建新——spec §2.1 快速添加去自动 -2
+    // 预填:名称/命令回条目值,id 编辑态锁定
+    expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('Codex');
+    expect((screen.getByLabelText('命令') as HTMLInputElement).value).toBe('codex');
+    const idInput = screen.getByLabelText('标识') as HTMLInputElement;
+    expect(idInput.value).toBe('codex');
+    expect(idInput.readOnly).toBe(true);
+    // 顶注记:变体走「添加变体」显式入口
+    expect(screen.getByText(/要创建变体请用「添加变体」/)).toBeDefined();
+  });
+});
+
+describe('ExternalAgentsPane 默认值三键与变体', () => {
+  it('编辑弹窗 model/mode/config 三键:条目值回显/编辑/config 行布尔翻转随 update 载荷(精确体);添加变体预填三键随 add 载荷', async () => {
+    const conn = connOf(viewOf([
+      entryOf({ id: 'myacp', name: 'My Agent', command: 'myagent-acp', args: [], dialect: 'acp', model: 'sonnet', mode: 'code', config: { temperature: '0.2', sandbox: true } }),
+    ]));
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('My Agent');
+    fireEvent.click(screen.getByLabelText('编辑 My Agent'));
+    await screen.findByText('编辑 myacp');
+    // 三键回显:model/mode 文本框;config 两行(字符串行文本框/布尔行勾选框且已勾)
+    expect((screen.getByLabelText('模型') as HTMLInputElement).value).toBe('sonnet');
+    expect((screen.getByLabelText('模式') as HTMLInputElement).value).toBe('code');
+    let rows = document.querySelectorAll<HTMLElement>('.sx-ext-config-row');
+    expect(rows).toHaveLength(2);
+    expect((within(rows[0]!).getByLabelText('配置键') as HTMLInputElement).value).toBe('temperature');
+    expect((within(rows[0]!).getByLabelText('值') as HTMLInputElement).value).toBe('0.2');
+    expect((within(rows[1]!).getByLabelText('值') as HTMLInputElement).checked).toBe(true);
+    // 编辑:model 改 opus;新增字符串行 effort=high;新增布尔行 autoCompact 翻布尔+勾选
+    fireEvent.change(screen.getByLabelText('模型'), { target: { value: 'opus' } });
+    fireEvent.click(screen.getByText('+ 新增配置'));
+    fireEvent.change(within(document.querySelectorAll<HTMLElement>('.sx-ext-config-row')[2]!).getByLabelText('配置键'), { target: { value: 'effort' } });
+    fireEvent.change(within(document.querySelectorAll<HTMLElement>('.sx-ext-config-row')[2]!).getByLabelText('值'), { target: { value: 'high' } });
+    fireEvent.click(screen.getByText('+ 新增配置'));
+    rows = document.querySelectorAll<HTMLElement>('.sx-ext-config-row');
+    expect(rows).toHaveLength(4);
+    fireEvent.change(within(rows[3]!).getByLabelText('配置键'), { target: { value: 'autoCompact' } });
+    fireEvent.click(within(rows[3]!).getByLabelText('值类型'));
+    fireEvent.click(screen.getByRole('option', { name: '布尔' }));
+    fireEvent.click(within(document.querySelectorAll<HTMLElement>('.sx-ext-config-row')[3]!).getByLabelText('值')); // 勾选框 false→true
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toEqual([{
+      op: 'update',
+      id: 'myacp',
+      entry: {
+        dialect: 'acp',
+        name: 'My Agent',
+        command: 'myagent-acp',
+        model: 'opus',
+        mode: 'code',
+        config: { temperature: '0.2', sandbox: true, effort: 'high', autoCompact: true },
+        approval: 'ask',
+      },
+    }]));
+    // 添加变体:重开编辑弹窗 → 预填当前条目三键,id 换 base+随机后缀转新增态;保存 add 载荷携三键
+    fireEvent.click(screen.getByLabelText('编辑 My Agent'));
+    await screen.findByText('编辑 myacp');
+    fireEvent.click(screen.getByText('添加变体'));
+    await screen.findByText('新增外置智能体');
+    const vid = screen.getByLabelText('标识') as HTMLInputElement;
+    expect(vid.value).toMatch(/^myacp-[0-9a-f]{8}$/);
+    expect(vid.readOnly).toBe(false); // 新增态 id 可编
+    expect((screen.getByLabelText('模型') as HTMLInputElement).value).toBe('sonnet'); // 三键预填保留
+    expect((screen.getByLabelText('模式') as HTMLInputElement).value).toBe('code');
+    expect(document.querySelectorAll<HTMLElement>('.sx-ext-config-row')).toHaveLength(2);
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toHaveLength(2));
+    expect(conn.opCalls[1]!.op).toBe('add');
+    expect(conn.opCalls[1]!.id).toMatch(/^myacp-[0-9a-f]{8}$/);
+    expect((conn.opCalls[1] as { entry: Record<string, unknown> }).entry).toEqual({
+      dialect: 'acp',
+      name: 'My Agent',
+      command: 'myagent-acp',
+      model: 'sonnet',
+      mode: 'code',
+      config: { temperature: '0.2', sandbox: true },
+      approval: 'ask',
+    });
+  });
+
+  it('model/mode/config 空缺省省略:未填三键的 update 载荷零三键(catalog 增量语义=未提字段不动)', async () => {
+    const conn = connOf(viewOf([entryOf()]));
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('Codex');
+    fireEvent.click(screen.getByLabelText('编辑 Codex'));
+    await screen.findByText('编辑 codex');
+    // 三键空缺省渲染但留空:模型/模式空串、零 config 行
+    expect((screen.getByLabelText('模型') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('模式') as HTMLInputElement).value).toBe('');
+    expect(document.querySelectorAll<HTMLElement>('.sx-ext-config-row')).toHaveLength(0);
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toHaveLength(1));
+    expect((conn.opCalls[0] as { entry: Record<string, unknown> }).entry).toEqual({
+      preset: 'codex',
+      name: 'Codex',
+      command: 'codex',
+      args: ['exec', '--json', '-'],
+      approval: 'ask',
+    }); // 零三键——载荷不含 model/mode/config
+  });
+
+  it('添加变体:弹窗转新增态(id=原 id+随机后缀可编,字段预填),保存 add 载荷携 preset 全字段', async () => {
+    const conn = connOf(viewOf([entryOf()]));
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('Codex');
+    fireEvent.click(screen.getByLabelText('编辑 Codex'));
+    await screen.findByText('编辑 codex');
+    fireEvent.click(screen.getByText('添加变体'));
+    await screen.findByText('新增外置智能体');
+    const idInput = screen.getByLabelText('标识') as HTMLInputElement;
+    expect(idInput.value).toMatch(/^codex-[0-9a-f]{8}$/);
+    expect(idInput.readOnly).toBe(false); // 新增态 id 可编
+    expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('Codex'); // 字段预填
+    expect(screen.queryByText(/要创建变体请用「添加变体」/)).toBeNull(); // 顶注记随新增态撤
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toEqual([{
+      op: 'add',
+      id: expect.stringMatching(/^codex-[0-9a-f]{8}$/),
+      entry: { preset: 'codex', name: 'Codex', command: 'codex', args: ['exec', '--json', '-'], approval: 'ask' },
+    }]));
   });
 });
 

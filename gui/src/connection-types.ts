@@ -674,6 +674,10 @@ export interface ExternalAgentEntryView {
   env?: Record<string, string>;
   loginHint?: string;
   probeArgs?: string[];
+  /** 会话默认档位（仅 acp 传输消费：session/new 后立即 configure；cli 条目无效果） */
+  model?: string;
+  mode?: string;
+  config?: Record<string, string | boolean>;
   enabled: boolean;
 }
 
@@ -712,6 +716,10 @@ export interface ExternalAgentsOpInput {
     approval?: 'ask' | 'deny' | 'allow';
     loginHint?: string;
     probeArgs?: string[];
+    /** 会话默认档位（仅 acp 传输消费；catalog 写面 normalizePatchFields 三键契约镜像） */
+    model?: string;
+    mode?: string;
+    config?: Record<string, string | boolean>;
   };
   enabled?: boolean;
 }

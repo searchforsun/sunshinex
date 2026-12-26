@@ -28,11 +28,11 @@ import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpIn
  * 生效告知由 DriftDetector 尾追行承载,GUI 不重复）。
  *
  * **快速添加行**（空态与列表顶部同位）：server presets 全 20 家一字排开（7 家 svg / claude-acp、
- * codex-acp 别名复用同族 svg / 其余 lucide Bot + 预置名）,点一下即建
- * `{id: nextId(presetId), entry: {preset: presetId}}`（缺省展开属装载面,盘上落最小形态;
- * 多实例裁定 spec §3.3——id 已存在自动后缀 -2 递进）;Custom 入口开全字段弹窗。
- * preset 键不在 server 行内——行按 entry 特征（command / npx args 包@版本串）对位回键,
- * GUI 镜像未覆盖的表外预置不渲染（Custom 弹窗仍可建）。
+ * codex-acp 别名复用同族 svg / 其余 lucide Bot + 预置名）。**多实例收口**（external-acp spec §2.1）：
+ * 无同 preset 条目 → 点一下即建 `{id: nextId(presetId), entry: {preset: presetId}}`（零弹窗,
+ * 缺省展开属装载面,盘上落最小形态）;**已有同 preset 条目 → 不再自动后缀复制**,改开该条目
+ * 编辑弹窗（顶注记:变体走「添加变体」显式入口）。preset 键不在 server 行内——行按 entry 特征
+ * （command / npx args 包@版本串）对位回键,GUI 镜像未覆盖的表外预置不渲染（Custom 弹窗仍可建）。
  *
  * **原厂 logo**：资产 = 官方原标路径（codex<-simple-icons OpenAI、claude-code<-simple-icons Claude
  * 有机星芒、opencode<-simple-icons OpenCode、dsh<-simple-icons DeepSeek、antigravity<-四角星、grok<-
@@ -45,10 +45,12 @@ import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpIn
  * sx-mcp-dot 同族）,详情行恒 = description+状态点+核心命令。探测参数恒用 `--version` 缺省——
  * probeArgs 字段已从 GUI 退役（配置键保留供手编）。
  *
- * **编辑弹窗**：preset 下拉 → id（编辑态锁定）→ name/description/command/args → env 键值行
- * → 审批 Select（选项 i18n 双语:询问/拒绝/允许）→ dialect Select（仅 custom 条目
- * 显示,四值闭集,普通字段位——高级折叠已退役）。config-changed 订阅: refreshTick.settings 变化
- * 即重拉（写内 notify resource='settings',零轮询）。
+ * **编辑弹窗**：preset 下拉 → id（编辑态锁定）→ name/description/command/args → 会话默认档位
+ * model/mode（可选,仅 acp 传输消费）→ env 键值行 → config 键值行（string|boolean 逐行切型,
+ * external-acp spec §4.1 默认值三键）→ 审批 Select（选项 i18n 双语:询问/拒绝/允许）→ dialect
+ * Select（仅 custom 条目显示,四值闭集,普通字段位——高级折叠已退役）。**添加变体**（spec §2.1
+ * 显式变体入口）：编辑态按钮,预填当前条目全字段,id 换 base+随机后缀转新增态,保存即 add。
+ * config-changed 订阅: refreshTick.settings 变化即重拉（写内 notify resource='settings',零轮询）。
  */
 
 /** 外置智能体面连接面（结构满足即收,App 传整只 Connection） */
@@ -85,7 +87,14 @@ interface ExtFormState {
   description: string;
   command: string;
   argsText: string;
+  /** 会话默认档位（external-acp spec §4.1 默认值三键——model/mode 可选文本,config 键值行） */
+  model: string;
+  mode: string;
+  /** config 行（isBool=true 时 value 存 'true'|'false'——载荷归 boolean;空 key 行不随载荷携） */
+  configRows: Array<{ key: string; value: string; isBool: boolean }>;
   envRows: Array<{ key: string; value: string }>;
+  /** 快速添加命中既有条目打开（弹窗顶注记:变体用「添加变体」——spec §2.1） */
+  variantHint: boolean;
   approval: 'ask' | 'deny' | 'allow';
   /** 输出行解析方言（spec §3.2 闭集）——仅 custom 条目随补丁携（preset 条目方言单一真源在预置表） */
   dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
@@ -151,21 +160,29 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
     put: (input) => conn.putExternalAgentsOp(input),
   });
 
-  /** 快速添加:点一下即建 {id: nextId(presetId), entry:{preset}}（零弹窗;缺省展开属装载面） */
+  /** 快速添加（external-acp spec §2.1 多实例收口）:无同 preset 条目 → 点一下即建
+   *  {id: nextId(presetId), entry:{preset}}（零弹窗;缺省展开属装载面）;已有同 preset 条目 →
+   *  不再自动后缀复制,改开该条目编辑弹窗（顶注记:变体走「添加变体」显式入口） */
   const [addingPreset, setAddingPreset] = useState('');
   const quickAdd = (presetId: string): void => {
     if (saving || addingPreset !== '') return;
+    const existing = (data?.entries ?? []).find((e) => presetIdOfEntry(e) === presetId);
+    if (existing !== undefined) {
+      openForm(existing, true);
+      return;
+    }
     setAddingPreset(presetId);
     void runOp({ op: 'add', id: nextId(presetId, data?.entries ?? []), entry: { preset: presetId } }).finally(() => setAddingPreset(''));
   };
 
-  /** 弹窗打开:add=空表单;edit=卡字段播种（id 锁定;preset 按 command 对位回显） */
-  const openForm = (e: ExternalAgentEntryView | null): void => {
+  /** 弹窗打开:add=空表单;edit=卡字段播种（id 锁定;preset 按 command 对位回显）;variantHint=
+   *  快速添加命中既有条目打开（顶注记:变体用「添加变体」） */
+  const openForm = (e: ExternalAgentEntryView | null, variantHint = false): void => {
     setFormError('');
     if (e === null) {
       // Custom 创建:类型恒「自定义」（2026-12-19 用户裁定,不支持弹窗切预置——预置实例走快速添加行）,
       // id 随机串预填（custom-<8 位>,可改）
-      setForm({ editing: false, originalId: '', preset: '', id: `custom-${randomUuid().slice(0, 8)}`, name: '', description: '', command: '', argsText: '', envRows: [], approval: 'ask', dialect: 'text' });
+      setForm({ editing: false, originalId: '', preset: '', id: `custom-${randomUuid().slice(0, 8)}`, name: '', description: '', command: '', argsText: '', model: '', mode: '', configRows: [], envRows: [], variantHint: false, approval: 'ask', dialect: 'text' });
       return;
     }
     setForm({
@@ -177,10 +194,21 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       description: e.description ?? '',
       command: e.command,
       argsText: e.args.join('\n'),
+      model: e.model ?? '',
+      mode: e.mode ?? '',
+      configRows: Object.entries(e.config ?? {}).map(([key, value]) => ({ key, value: String(value), isBool: typeof value === 'boolean' })),
       envRows: Object.entries(e.env ?? {}).map(([key, value]) => ({ key, value })),
+      variantHint,
       approval: e.approval ?? 'ask',
       dialect: e.dialect,
     });
+  };
+
+  /** 「添加变体」显式入口（external-acp spec §2.1）：编辑态按钮——预填当前条目全字段,id 换
+   *  base+随机后缀（nextId 单点）,弹窗转新增态（id 可编）;保存即 add op 建变体 */
+  const openVariantForm = (): void => {
+    if (form === null || !form.editing) return;
+    setForm({ ...form, editing: false, originalId: '', id: nextId(form.originalId, data?.entries ?? []), variantHint: false });
   };
 
   /** 弹窗保存（op add/update 单点）：id 词法（新增态）/「preset 或 command 其一」前置校验 →
@@ -213,6 +241,18 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       if (row.key.trim() !== '') env[row.key.trim()] = row.value;
     }
     if (Object.keys(env).length > 0) entry.env = env;
+    // 会话默认档位三键（external-acp spec §4.1）:空缺省省略=未提字段不动（catalog 增量语义同 env）;
+    // config 布尔行 value ('true'|'false') 归 boolean,空 key 行不携
+    const model = form.model.trim();
+    if (model !== '') entry.model = model;
+    const mode = form.mode.trim();
+    if (mode !== '') entry.mode = mode;
+    const config: Record<string, string | boolean> = {};
+    for (const row of form.configRows) {
+      if (row.key.trim() === '') continue;
+      config[row.key.trim()] = row.isBool ? row.value === 'true' : row.value;
+    }
+    if (Object.keys(config).length > 0) entry.config = config;
     entry.approval = form.approval;
     setSaving(true);
     setFormError('');
@@ -400,6 +440,12 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
           onSubmit={submitForm}
           busy={saving}
         >
+          {/* 快速添加命中既有条目打开的顶注记（spec §2.1）：变体走「添加变体」显式入口 */}
+          {form.variantHint && (
+            <p className="sx-ext-variant-note" role="note">
+              {t('This preset already has a profile entry — to create a variant of it, use "Add variant".', '该预置已有档案——要创建变体请用「添加变体」。')}
+            </p>
+          )}
           <ModalField label={t('Type', '类型')}>
             {/* 类型锁定（2026-12-19 用户裁定:编辑不可更改;custom 创建恒「自定义」不支持切预置——
              *  预置实例走快速添加行,id 随机串后缀）。disabled Select 单值回显 */}
@@ -431,6 +477,12 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
             {/* 每行一个 argv 段（{prompt}/{promptFile} 占位符语义见 config/external-agents.ts 头注） */}
             <textarea aria-label={t('Args', '参数')} value={form.argsText} onChange={(e) => setForm({ ...form, argsText: e.target.value })} rows={4} placeholder={'exec\n--json\n-'} spellCheck={false} />
           </ModalField>
+          <ModalField label={t('Model', '模型')} hint={t('Session default, ACP entries only', '会话默认档,仅 ACP 条目消费')}>
+            <input className="sx-setting-input" aria-label={t('Model', '模型')} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="claude-sonnet-4-5" spellCheck={false} />
+          </ModalField>
+          <ModalField label={t('Mode', '模式')} hint={t('Session default, ACP entries only', '会话默认档,仅 ACP 条目消费')}>
+            <input className="sx-setting-input" aria-label={t('Mode', '模式')} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} placeholder="code" spellCheck={false} />
+          </ModalField>
           <ModalField label={t('Env', '环境变量')}>
             {form.envRows.map((row, i) => (
               <div key={i} className="sx-ext-env-row">
@@ -449,6 +501,41 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
             ))}
             <button type="button" className="sx-add-button" onClick={() => setForm({ ...form, envRows: [...form.envRows, { key: '', value: '' }] })}>
               {t('+ Add env', '+ 新增环境变量')}
+            </button>
+          </ModalField>
+          <ModalField label={t('Config', '配置')} hint={t('Session default options, ACP entries only', '会话默认选项,仅 ACP 条目消费')}>
+            {/* config 键值行（external-acp spec §4.1 默认值三键）:string|boolean 逐行切型——
+             *  布尔行值编辑器=勾选框（ProvidersPane 表单布尔同款） */}
+            {form.configRows.map((row, i) => (
+              <div key={i} className="sx-ext-config-row">
+                <input className="sx-setting-input" aria-label={t('Config key', '配置键')} value={row.key} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)) })} placeholder="sandbox" spellCheck={false} />
+                <Select
+                  ariaLabel={t('Value type', '值类型')}
+                  value={row.isBool ? 'bool' : 'string'}
+                  options={[
+                    { v: 'string', l: t('Text', '文本') },
+                    { v: 'bool', l: t('Boolean', '布尔') },
+                  ]}
+                  onChange={(v) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, isBool: v === 'bool' } : r)) })}
+                />
+                {row.isBool ? (
+                  <input type="checkbox" aria-label={t('Value', '值')} checked={row.value === 'true'} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, value: e.target.checked ? 'true' : 'false' } : r)) })} />
+                ) : (
+                  <input className="sx-setting-input" aria-label={t('Value', '值')} value={row.value} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })} placeholder={t('Value', '值')} spellCheck={false} />
+                )}
+                <button
+                  type="button"
+                  className="sx-iconbtn"
+                  aria-label={`${t('Remove', '移除')} ${row.key.trim() === '' ? t('Config', '配置') : row.key}`}
+                  data-tip={t('Remove', '移除')}
+                  onClick={() => setForm({ ...form, configRows: form.configRows.filter((_, j) => j !== i) })}
+                >
+                  <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+            <button type="button" className="sx-add-button" onClick={() => setForm({ ...form, configRows: [...form.configRows, { key: '', value: '', isBool: false }] })}>
+              {t('+ Add config', '+ 新增配置')}
             </button>
           </ModalField>
           <ModalField label={t('Approval', '审批')}>
@@ -480,6 +567,12 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                 onChange={(v) => setForm({ ...form, dialect: v as ExtFormState['dialect'] })}
               />
             </ModalField>
+          )}
+          {/* 「添加变体」显式入口（spec §2.1）——仅编辑态（新增态 id 本就可编,无变体语义） */}
+          {form.editing && (
+            <button type="button" className="sx-add-button" onClick={openVariantForm}>
+              {t('Add variant', '添加变体')}
+            </button>
           )}
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>
