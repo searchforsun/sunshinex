@@ -49,7 +49,7 @@ export function AskDock(props: AskDockProps): JSX.Element {
   };
   if (card === undefined) return <></>;
   // 分页控件：单题不渲染;多题分页随宿主行——
-  //  · 有子智能体来源：第一行「来源名 …… ‹N/M›」,第二行才是标题(2026-12-26 用户裁定口径)
+  //  · 有子智能体来源：第一行「来源名 ... ‹N/M›」,第二行才是标题(2026-12-26 用户裁定口径)
   //  · 无来源：分页入「问题？」行最右侧（AskCard headRight,标题右侧预留,不单独占一行）
   const pager = askCards.length > 1 ? <AskPager count={askCards.length} idx={idx} setIdx={setIdx} /> : null;
   const askedBy = card.req.askedBy;

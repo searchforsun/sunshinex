@@ -4,9 +4,9 @@ import { GoalBanner } from './GoalBanner';
 import type { GoalRun } from '../../../../src/types';
 import { OPEN_GOAL_TAB_EVENT } from '../../goal-focus';
 
-/** 顶部目标条直测(2026-12-26 用户裁定「顶部运行中就是：转圈图标 目标名称;其他状态就是：
- *  目标图标 目标名称 状态{更灰的字}」):运行中=转圈+目标名(无状态字);终态=目标图标+目标名+灰状态字;
- *  点击派发 OPEN_GOAL_TAB_EVENT 开目标页签。 */
+/** 顶栏目标芯片直测(2026-12-26 用户裁定「显示在顶栏,和后台命令和任务一起」+「旗帜靶的图标,
+ *  不是纯靶」+名称限长 hover 轮转):运行中=转圈+目标名(无状态字);终态=Goal 旗靶图标+目标名+
+ *  灰状态字;点击派发 OPEN_GOAL_TAB_EVENT 开目标页签;空清单=不渲染。 */
 
 function goal(over?: Partial<GoalRun>): GoalRun {
   return {
@@ -19,17 +19,23 @@ function goal(over?: Partial<GoalRun>): GoalRun {
   };
 }
 
-describe('GoalBanner(顶部目标条 2026-12-26)', () => {
-  it('运行中=转圈+目标名,无状态字;终态=目标名+状态字', () => {
+describe('GoalBanner(顶栏目标芯片 2026-12-26)', () => {
+  it('运行中=转圈+目标名,无状态字;终态=Goal 旗靶图标+目标名+状态字', () => {
     const r = render(<GoalBanner goals={[goal()]} />);
     expect(screen.getByText('修复构建')).toBeTruthy();
     expect(screen.queryByText(/执行中|Running/)).toBeNull();
     expect(r.container.querySelector('.run-spinner')).toBeTruthy();
+    expect(r.container.querySelector('.goal-chip-name')).toBeTruthy();
     r.unmount();
 
-    render(<GoalBanner goals={[goal({ status: 'done', iterations: [{ round: 1, startedAt: 1, endedAt: 2, status: 'passed' }] })]} />);
+    const r2 = render(<GoalBanner goals={[goal({ status: 'done', iterations: [{ round: 1, startedAt: 1, endedAt: 2, status: 'passed' }] })]} />);
     expect(screen.getByText('修复构建')).toBeTruthy();
     expect(screen.getByText(/已完成|Completed/)).toBeTruthy();
+    // 旗靶图标=lucide Goal(lucide-goal 类),非纯靶心(lucide-target)
+    const svg = r2.container.querySelector('svg');
+    expect(svg?.classList.contains('lucide-goal')).toBe(true);
+    expect(svg?.classList.contains('lucide-target')).toBe(false);
+    r2.unmount();
   });
 
   it('点击派发 OPEN_GOAL_TAB_EVENT(开目标页签)', () => {
@@ -43,6 +49,6 @@ describe('GoalBanner(顶部目标条 2026-12-26)', () => {
 
   it('空清单=不渲染', () => {
     const r = render(<GoalBanner goals={[]} />);
-    expect(r.container.querySelector('.goal-banner-wrap')).toBeNull();
+    expect(r.container.querySelector('.goal-top-chip')).toBeNull();
   });
 });

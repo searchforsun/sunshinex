@@ -122,7 +122,7 @@ interface ChatTopbarProps {
   readonly blocks?: readonly import('./ChatTopbar').DynBlock[];
   /** /goal 目标记录(2026-12-26 用户裁定「目标芯片显示在顶栏,和后台命令和任务一起」)——
    *  最新一条入芯片(运行中=转圈+目标名;终态=Goal 旗靶+目标名+灰状态字),点击开目标页签 */
-  readonly goals?: readonly import('../../../src/types').GoalRun[];
+  readonly goals?: readonly import('../../../../src/types').GoalRun[];
 
   readonly conn: Connection;
   readonly onOpenTab?: ((type: 'tasks' | 'agents' | 'bgtasks' | 'diff' | 'plans' | 'subagents') => void);
