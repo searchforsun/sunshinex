@@ -72,14 +72,14 @@ describe('AskDock 单卡分页', () => {
     const cards = [asked('a1', '子代理问?', 'planner'), card('a2', '本地问?')];
     const onOpenAgent = vi.fn();
     const { container } = render(<AskDock askCards={cards} askPicks={{}} setAskPicks={vi.fn()} sendAsk={vi.fn()} onOpenAgent={onOpenAgent} />);
-    // 第一题有来源行:顶带只承载「来自 图标 名称」,分页入问题行右槽;卡内旧来源行隐藏
+    // 有来源:第一行=「来自 图标 名称」+右侧分页,第二行才是标题(标题行零分页);卡内旧来源行隐藏
     const src = container.querySelector('.ask-top-line')!;
     expect(src).not.toBeNull();
     expect(src.textContent).toContain('来自');
     expect(src.textContent).toContain('planner');
     expect(src.querySelector('svg')).not.toBeNull();
-    expect(src.querySelector('.sx-group-ask-pager')).toBeNull();
-    expect(container.querySelector('.card-head .sx-group-ask-pager')?.textContent).toContain('1/2');
+    expect(src.querySelector('.sx-group-ask-pager')?.textContent).toContain('1/2');
+    expect(container.querySelector('.card-head .sx-group-ask-pager')).toBeNull();
     expect(container.querySelector('.ask-card-source')).toBeNull();
     // 来源名称可点跳转录(点击效果实钉——onOpenAgent 携来源身份出)
     fireEvent.click(screen.getByRole('button', { name: 'planner' }));
