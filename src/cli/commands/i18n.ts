@@ -23,10 +23,12 @@ export interface LabelLookupResult {
 
 /**
  * 标签并查纯函数（测试可注入新/旧目录夹具）。逐标签解析序：
- * ① 新目录 label 词条 en 反查——唯一命中（或多命中同文）→ 当前语言 text（有 description 则附）；
- *   多命中异文属真歧义：交旧目录裁决（保持现行为取值），旧目录也无 → ambiguous（可判定，不静默选一个）；
+ * ① 新目录 label 词条 en 反查——唯一命中（或多命中同值）→ 当前语言 text（有 description 则附）；
+ *   多命中异值属真歧义：交旧目录裁决（保持现行为取值），旧目录也无 → ambiguous（可判定，不静默选一个）；
  * ② 新目录未命中 → 旧目录精确匹配（现行为）；③ 都未命中 → missing。
- * terms/descriptions 以目录英文原文（canonical en）为键，creator skills 请求即原文。
+ * terms/descriptions 以命中词条英文原文为键；同值多命中时优先精确大小写命中
+ * （真仓存在混合大小写重复组，如 'Agent teams'/'Agent Teams'——键必须随请求大小写，
+ * creator skills 按请求原文 terms[<label>] 消费）。
  */
 export function lookupLabel(
   labels: string[],
@@ -59,8 +61,8 @@ export function lookupLabel(
       continue;
     }
     const texts = new Set(hits.map((e) => e.text[language] ?? e.text.en));
-    if (hits.length > 1 && texts.size > 1) {
-      const legacyHit = legacy.find((e) => e.en.toLowerCase() === wantedLc);
+    if (texts.size > 1) {
+      const legacyHit = legacy.find((e) => e.en === wanted) ?? legacy.find((e) => e.en.toLowerCase() === wantedLc);
       if (legacyHit === undefined) {
         if (!ambiguous.includes(wanted)) ambiguous.push(wanted);
         continue;
@@ -68,8 +70,9 @@ export function lookupLabel(
       if (terms[legacyHit.en] === undefined) terms[legacyHit.en] = language === 'zh' ? legacyHit.zh : legacyHit.en;
       continue;
     }
-    const key = hits[0].text.en;
-    if (terms[key] === undefined) terms[key] = hits[0].text[language] ?? hits[0].text.en;
+    const exact = hits.find((e) => e.text.en === wanted) ?? hits[0];
+    const key = exact.text.en;
+    if (terms[key] === undefined) terms[key] = exact.text[language] ?? exact.text.en;
     const descs = new Set(hits.map((e) => e.description[language] ?? e.description.en ?? ''));
     if (descs.size === 1) {
       const description = [...descs][0];

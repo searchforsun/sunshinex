@@ -84,6 +84,15 @@ test('i18n --labels resolves via new catalog first with legacy fallback and miss
     const none = runCli(['--language=zh', 'i18n', '--json', '--labels=No Such Label Anywhere'], home);
     const nj = JSON.parse(none.stdout ?? '') as { ok: boolean; missing?: string[] };
     assert.deepEqual(nj.missing, ['No Such Label Anywhere']);
+
+    // 混合大小写重复组（settings.key.agentTeams='Agent teams' vs settings.nav.teams='Agent Teams'）：
+    // 键随请求大小写落键——team-creator 按请求原文 terms['Agent Teams'] 消费
+    const teams = runCli(['--language=zh', 'i18n', '--json', '--labels=Agent Teams'], home);
+    assert.equal(teams.status, 0, teams.stderr);
+    const tj = JSON.parse(teams.stdout ?? '') as { ok: boolean; terms: Record<string, string>; ambiguous?: string[] };
+    assert.equal(tj.terms['Agent Teams'], '智能体团队');
+    assert.equal(tj.terms['Agent teams'], undefined);
+    assert.equal(tj.ambiguous, undefined);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -204,4 +213,23 @@ test('lookupLabel keeps legacy fallback and missing on empty new index; default 
   const real = lookupLabel(['Cross-session memory'], 'zh');
   assert.equal(real.terms['Cross-session memory'], '跨会话记忆');
   assert.ok(I18N_QUERY_INDEX.length > 0 && I18N_CATALOG.length > 0);
+});
+
+test('lookupLabel keys case-variant same-value multi-hit by requested casing', () => {
+  // 夹具复刻真仓 Agent Teams 组：canonical 键 en 为 'Agent teams'，请求用 UI 大小写 'Agent Teams'
+  const index = [
+    labelEntry('settings.key.agentTeams', 'Agent teams', '智能体团队', { en: 'When off, hides the tab', zh: '关闭后隐藏页签' }),
+    labelEntry('settings.nav.teams', 'Agent Teams', '智能体团队'),
+  ];
+  const zh = lookupLabel(['Agent Teams'], 'zh', index, []);
+  assert.equal(zh.terms['Agent Teams'], '智能体团队');
+  assert.equal(zh.terms['Agent teams'], undefined);
+  // 描述分歧（key 词条有描述、nav 词条无）不猜测
+  assert.equal(zh.descriptions['Agent Teams'], undefined);
+
+  // en 语言下同组 en 值仅大小写之差：交旧目录时亦按请求大小写精确命中落键
+  const legacy = [legacyEntry('Agent teams', '智能体团队'), legacyEntry('Agent Teams', '智能体团队')];
+  const en = lookupLabel(['Agent Teams'], 'en', index, legacy);
+  assert.equal(en.terms['Agent Teams'], 'Agent Teams');
+  assert.equal(en.terms['Agent teams'], undefined);
 });
