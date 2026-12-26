@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SubagentsTab } from './InsightTabs';
+import { AgentActivitiesContext } from '../agent-activities-context';
 import type { Connection } from '../connection';
 import type { ExternalSessionOpBody, ExternalSessionView } from '../connection-types';
+import type { AgentActivity } from './agent-activity';
 import type { SubagentListRow } from '../pages/chat/use-chat-derived';
 
 /** 子智能体卡外置控制条锚（external-acp P4 T7）：external 行（r.externalAgent 在场）追加
@@ -105,6 +107,29 @@ describe('SubagentsTab 外置控制条渲染', () => {
     expect(container.querySelector('[data-ext-strip="no-view-agent"]')).toBeNull();
     expect(container.querySelector('[data-ext-strip="sync-agent"]')).toBeNull();
     // 有 external 行才拉清单(恰一次)
+    await waitFor(() => expect(externalSessionsList).toHaveBeenCalledTimes(1));
+  });
+
+  it('acts 回流外置行(r.externalAgent 缺席):控制条照常渲染+清单拉取门与行显示同口径', async () => {
+    const { conn, externalSessionsList } = connStub(() => Promise.resolve([viewOf({ key: 'acts-agent', catalog: CATALOG_FULL })]));
+    const acts = { 'acts-agent': { label: 'acts-agent', status: 'done', tokens: 0, externalAgent: 'dsh' } } as unknown as Record<string, AgentActivity>;
+    const { container } = render(
+      <AgentActivitiesContext.Provider value={acts}>
+        <SubagentsTab
+          conn={conn}
+          sessionId="s1"
+          rows={[rowOf({ key: 'call_1', name: 'acts-agent', origin: 'sync', status: 'done' })]}
+        />
+      </AgentActivitiesContext.Provider>,
+    );
+    // 行标(externalAgent)缺席、仅 acts 回流 → 条照常渲染(拉取门/条门与行显示同一 expression)
+    const strip = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>('[data-ext-strip="acts-agent"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(strip.querySelector('.tb-status-dot.ext-state-ready')).not.toBeNull();
+    expect(btn('stop external acts-agent')).not.toBeNull();
     await waitFor(() => expect(externalSessionsList).toHaveBeenCalledTimes(1));
   });
 });

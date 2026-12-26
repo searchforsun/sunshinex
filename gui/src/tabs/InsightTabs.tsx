@@ -664,7 +664,9 @@ export function SubagentsTab({
   };
   /** 外置会话控制条数据面（external-acp P4 T7）：行数据无 view——有 external 行才懒拉
    *  externalSessionsList（每页签会话一次；失败落空=负缓存，控制条隐藏零横幅静默降级）；
-   *  行↔视图以 key=label 匹配（行 name=spawn label/后台账本 label） */
+   *  行↔视图以 key=label 匹配（行 name=spawn label/后台账本 label）。
+   *  外置判定与行显示同一 expression（r.externalAgent ?? acts 回流）——评审收口：
+   *  acts 独回流行（行标缺席）同享控制条与清单拉取门，窄于行显示即漏条漏拉 */
   const [extViews, setExtViews] = useState<ExternalSessionView[]>([]);
   const extViewsFetchedRef = useRef(false);
   const loadExtViews = useCallback((): Promise<void> => {
@@ -672,7 +674,7 @@ export function SubagentsTab({
       .then((views) => setExtViews(views))
       .catch(() => setExtViews([]));
   }, [conn, sessionId]);
-  const hasExternal = rows.some((r) => r.externalAgent !== undefined);
+  const hasExternal = rows.some((r) => (r.externalAgent ?? acts[r.name]?.externalAgent) !== undefined);
   useEffect(() => {
     if (!hasExternal || extViewsFetchedRef.current) return;
     extViewsFetchedRef.current = true;
@@ -721,7 +723,7 @@ export function SubagentsTab({
             const running = r.status === 'running';
             const failed = r.status === 'failed';
             const ext = r.externalAgent ?? acts[r.name]?.externalAgent;
-            const extView = r.externalAgent !== undefined ? extViews.find((v) => v.key === r.name) : undefined;
+            const extView = ext !== undefined ? extViews.find((v) => v.key === r.name) : undefined;
             return (
               <section
                 key={r.key}
