@@ -66,7 +66,9 @@ export interface ChatEntry {
   endedTs?: number;
   /** G14.209 run 专用:停止态(中断/失败收口——运行条显「已停止」不显时长) */
   stopped?: boolean;
-  /** notice:目标迭代起始行标记（/goal 自动轮次 2+）——图形面渲染为类后台唤醒的迭代前缀，点击跳目标页签 */
+  /** notice:目标迭代起始行标记（/goal 自动轮次）——本条静默不显示，引用转挂后继 run 条
+   *  （2026-12-27 用户裁定「目标迭代 {名}，正在运行 合为一行」=bg-wake 唤醒前缀同族：
+   *  run 行前缀渲染「目标迭代 {迭代名}」+可点跳目标页签，轮距 wake-start 60px 同口径） */
   goalIteration?: { goalId: string; round: number; startedAt?: number };
   /** run 专用(bg-wake 批F spec §6):直接前驱唤醒 notice 的引用——映射期配对挂载
    *  (notice 本身 isQuietNotice 跳过不显示,引用转挂后继 run 行前缀;中间隔未跳过条目即作废) */
@@ -171,7 +173,7 @@ export interface SnapshotTranscriptEntry {
   fromSunx?: { id: string; name: string; runSeq?: number; kind?: 'sunx' | 'group' };
   /** user:轮内插入标记(内核条目直序列化——快照/回放同字段) */
   insert?: boolean;
-  /** notice:目标迭代起始行标记（内核条目直序列化——目标模式迭代前缀） */
+  /** notice:目标迭代起始行标记（内核条目直序列化——快照/回放同字段;显示归 run 行前缀,本条不显示） */
   goalIteration?: { goalId: string; round: number; startedAt?: number };
   meta?: {
     seconds?: number;
@@ -283,8 +285,9 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
 /** 唤醒前缀挂载缓存(bg-wake 批F spec §6):wake 挂载在映射期生成(run 视图={...view, wake} 换引用),
  *  按内核 run 条目缓存(wake 数组引用+基视图引用双重校验)保持跨帧引用稳定——内核条目不可变 ⇒
  *  键恒有效;基视图校验防 open/seal 态翻转换新视图后仍复用旧挂载面(陈旧 streaming 态复活)。
- *  fix round 2 扩两族:schedule(定时唤醒标记)同槽暂存/挂载/缓存——键={wake,schedule} 双校验 */
-const wakeViewCache = new WeakMap<KernelEntry, { wake: WakeRef[] | undefined; schedule: true | undefined; restored: true | undefined; base: ChatEntry; view: ChatEntry }>();
+ *  fix round 2 扩两族:schedule(定时唤醒标记)同槽暂存/挂载/缓存——键={wake,schedule} 双校验;
+ *  goalIteration(目标迭代标记)同族第三槽——键={wake,schedule,restored,goalIter} 四重校验 */
+const wakeViewCache = new WeakMap<KernelEntry, { wake: WakeRef[] | undefined; schedule: true | undefined; restored: true | undefined; goalIter: { goalId: string; round: number; startedAt?: number } | undefined; base: ChatEntry; view: ChatEntry }>();
 
 function mapEntries(k: KernelState, runBases: Record<number, { steps: number; tokens: number }>): ChatEntry[] {
   // 语言入缓存键域(「固定提示随 GUI 语言渲染」):切语言后 ①② 级复用失效全量
@@ -301,6 +304,8 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
   let pendingWake: WakeRef[] | undefined;
   let pendingSchedule: true | undefined;
   let pendingRestored: true | undefined;
+  /** 目标迭代标记暂存(同 wake 族):goalIteration notice 静默,引用挂直接后继 run 条 */
+  let pendingGoalIter: { goalId: string; round: number; startedAt?: number } | undefined;
   /** 沉淀系统通知缓冲:**只**在贴着正文流时暂存——正文不夹断、通知落到文流末尾;
    *  其余位置(工具行/思考行旁产生的记忆·技能收口)原地落列(「不要一直拖到
    *  尾部,就原地显示;流式输出最终正文不要隔断而已」) */
@@ -323,10 +328,11 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
       for (const v of pendingSink) out.push(v);
       pendingSink = [];
     }
-    if (e.kind === 'notice' && isQuietNotice(e.md)) {
+    if (e.kind === 'notice' && (isQuietNotice(e.md) || e.goalIteration !== undefined)) {
       if (e.wake !== undefined) pendingWake = e.wake; // 唤醒引用暂存(本条照旧不显示)
       if (e.schedule === true) pendingSchedule = true; // 定时唤醒标记暂存(同族)
       if (e.restored === true) pendingRestored = true; // 重启自动唤醒标记暂存(同族)
+      if (e.goalIteration !== undefined) pendingGoalIter = e.goalIteration; // 目标迭代标记暂存(同族)
       continue;
     }
     // ②部分变更帧:未变位(内核条目引用相等⇒派生标相等——不可变条目)直取上次产物
@@ -338,6 +344,7 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
         pendingWake = undefined;
         pendingSchedule = undefined;
         pendingRestored = undefined;
+        pendingGoalIter = undefined;
         continue;
       }
     }
@@ -345,19 +352,20 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
     const open = e.kind === 'run' ? k.openRun === e.seq : k.openSeg === e.seq;
     const base = runBases[e.seq];
     let view = mapOne(e, open, base);
-    if (e.kind === 'run' && (pendingWake !== undefined || pendingSchedule === true || pendingRestored === true)) {
+    if (e.kind === 'run' && (pendingWake !== undefined || pendingSchedule === true || pendingRestored === true || pendingGoalIter !== undefined)) {
       const cached = wakeViewCache.get(e);
-      if (cached === undefined || cached.wake !== pendingWake || cached.schedule !== pendingSchedule || cached.restored !== pendingRestored || cached.base !== view) {
+      if (cached === undefined || cached.wake !== pendingWake || cached.schedule !== pendingSchedule || cached.restored !== pendingRestored || cached.goalIter !== pendingGoalIter || cached.base !== view) {
         const mounted = {
           ...view,
           ...(pendingWake !== undefined ? { wake: pendingWake } : {}),
           ...(pendingSchedule === true ? { schedule: true as const } : {}),
           ...(pendingRestored === true ? { restored: true as const } : {}),
+          ...(pendingGoalIter !== undefined ? { goalIteration: pendingGoalIter } : {}),
         };
-        wakeViewCache.set(e, { wake: pendingWake, schedule: pendingSchedule, restored: pendingRestored, base: view, view: mounted });
+        wakeViewCache.set(e, { wake: pendingWake, schedule: pendingSchedule, restored: pendingRestored, goalIter: pendingGoalIter, base: view, view: mounted });
         view = mounted;
       } else {
-        view = cached.view; // 同 run+同 wake/schedule/restored+同基视图:复用挂载面(引用稳定,memo 不破)
+        view = cached.view; // 同 run+同 wake/schedule/restored/goalIter+同基视图:复用挂载面(引用稳定,memo 不破)
       }
     }
     parallel[i] = view;
@@ -365,6 +373,7 @@ function mapEntries(k: KernelState, runBases: Record<number, { steps: number; to
     pendingWake = undefined;
     pendingSchedule = undefined;
     pendingRestored = undefined;
+    pendingGoalIter = undefined;
   }
   // 轮末产物跨轮声明遮蔽(「主动注册的应该大于解析出来的」):编排/委派流里
   // 落盘轮(subagent/编排早轮)的自动卡与声明轮的显式卡同 key 并存——内核单轮 drain 遮蔽

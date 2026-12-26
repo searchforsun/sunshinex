@@ -12,6 +12,8 @@ import { initialRetained } from '../ui-state';
 // 技能池钉定(隔离):斜杠补全池=内置命令+技能目录——不钉即混入本机全局技能(brainstorming 等),
 // 循环邻位随机器技能增减漂移(真机:「池末位回环 /help」断言假红)。空目录=纯内置池,断言确定性
 process.env.SUNSHINEX_USER_SKILLS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-inp-skills-'));
+// 用户级兼容根(.claude 等)随 homeDir() 一并扫入补全池——HOME 钉 tmp 全用户根隔离(与 SlashMenu 同惯例)
+process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-inp-home-'));
 
 test('App：Tab 斜杠补全为完整命令 + 空格，再次 Tab 循环到下一命令', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-inp1-'));
@@ -35,7 +37,7 @@ test('App：Tab 斜杠补全为完整命令 + 空格，再次 Tab 循环到下�
     await new Promise((r) => setTimeout(r, 150));
     write('\t');
     await new Promise((r) => setTimeout(r, 150));
-    assert.match(lastFrame() ?? '', /\/help /, '池末位 exact 应回环补全首位 /help');
+    assert.match(lastFrame() ?? '', /\/init /, '池末位 exact 应回环补全首位 /init(2026-12-26 功能命令在前)');
     // 无候选（旧「无候选 undefined」钉的等价判别）：未命中词 Tab 不改写缓冲
     write('\u001B');
     await new Promise((r) => setTimeout(r, 150));

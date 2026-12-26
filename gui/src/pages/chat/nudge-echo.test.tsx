@@ -129,8 +129,8 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     expect(runCommand).not.toHaveBeenCalled(); // GUI runCommand 通道不经此面
     // 命令成功面自身的 refreshQueued 快照(既有行为,与回显对账无关)=第 2 次
     expect(sessionSnapshot).toHaveBeenCalledTimes(2);
-    // 实时帧核销:daemon pump 的 user 回显帧(与登记文本同文)
-    const live: SessionEvent = { type: 'user', text: '/status', ts: Date.now() };
+    // 实时帧核销:daemon pump 的 user 回显帧(displayText=协议形态原文,与登记文本同文)
+    const live: SessionEvent = { type: 'user', text: '[status](cmd:status)', ts: Date.now() };
     act(() => sinkRef.current!.on(live, 5));
     // 900ms 对账窗走完:零新增快照请求(旧实现此处必再拉 tail=2000 全量)
     await act(async () => {
@@ -157,9 +157,10 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 1150)); // 900ms 窗走完
     });
-    expect(sessionSnapshot).toHaveBeenCalledTimes(2); // mdlink 路由无 runCommand pending 臂=零 900ms 对账拉取
-    // daemon 拦截后权威 user 行回投(生产=daemon pump;测试直投 live 帧合入):收敛单气泡
-    act(() => sinkRef.current!.on({ type: 'user', text: '/status', ts: Date.now() }, 5));
+    // 2026-12-27 协议命令也登记回显对账(「新会话看不到目标用户气泡」加固):900ms 恰 1 次 tail 小窗
+    expect(sessionSnapshot).toHaveBeenCalledTimes(3);
+    // daemon 拦截后权威 user 行回投(displayText=协议形态;测试直投 live 帧模拟):核销+单气泡
+    act(() => sinkRef.current!.on({ type: 'user', text: '[status](cmd:status)', ts: Date.now() }, 5));
     await act(async () => {});
     expect(userBubbles()).toBe(1);
   });
@@ -172,7 +173,7 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     // 同拍场景:更早 seq 的 assistant delta(生产在 32ms 合批窗内排队),随后匹配的 user 回显帧到达
     act(() => sinkRef.current!.on({ type: 'token', text: '回答内容', ts: Date.now() }, 4));
     const afterToken = coalesceCalls;
-    act(() => sinkRef.current!.on({ type: 'user', text: '/status', ts: Date.now() }, 5));
+    act(() => sinkRef.current!.on({ type: 'user', text: '[status](cmd:status)', ts: Date.now() }, 5));
     await act(async () => {
       await new Promise((r) => setTimeout(r, 40));
     });
@@ -190,14 +191,14 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     mountWithSnapshot(() => snap);
     await act(async () => {}); // 挂载播种落定
     await sendCommand(); // 第 1 次发送:乐观回显#1 入列
-    act(() => sinkRef.current!.on({ type: 'user', text: '/status', ts: Date.now() }, 5)); // 权威#1 实时帧:摘回显#1(单发场景与旧实现同径)
+    act(() => sinkRef.current!.on({ type: 'user', text: '[status](cmd:status)', ts: Date.now() }, 5)); // 权威#1 实时帧:摘回显#1(单发场景与旧实现同径)
     act(() => sinkRef.current!.on({ type: 'notice', text: 'status: ok', ts: Date.now() }, 6)); // 命令回执 notice(权威行,垫在两发之间作行序锚)
     await act(async () => {
       await new Promise((r) => setTimeout(r, 40));
     });
     expect(transcriptKinds()).toEqual(['user', 'notice']);
     await sendCommand(); // 第 2 次发送(同文):乐观回显#2 入列 → [权威#1, notice, 回显#2]
-    act(() => sinkRef.current!.on({ type: 'user', text: '/status', ts: Date.now() }, 7)); // 权威#2 实时帧:应摘回显#2
+    act(() => sinkRef.current!.on({ type: 'user', text: '[status](cmd:status)', ts: Date.now() }, 7)); // 权威#2 实时帧:应摘回显#2
     await act(async () => {
       await new Promise((r) => setTimeout(r, 40));
     });

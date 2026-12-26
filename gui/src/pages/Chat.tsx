@@ -528,8 +528,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     cmdData,
     getCmdDataReady,
     onCommandEcho: nudgeEcho,
-    onCommandPendingEcho: (text) => {
-      pendingCmdEchoRef.current = { sessionId, text, ts: Date.now() };
+    onCommandPendingEcho: (text, opts) => {
+      pendingCmdEchoRef.current = { sessionId, text, ts: Date.now(), ...(opts?.protocol === true ? { protocol: true } : {}) };
     },
     setChat,
     onSideChat,
@@ -887,7 +887,6 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         onOpenTab={onOpenTab}
         onTodoLocate={onTodoLocate}
         onSideAsk={onSideAsk}
-        goalRounds={goals}
         structureVersion={chat.structureVersion}
         seedGen={chat.seedGen}
         hiddenKeys={hiddenKeys}

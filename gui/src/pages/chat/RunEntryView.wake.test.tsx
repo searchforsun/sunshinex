@@ -182,3 +182,39 @@ describe('RunEntryView 定时唤醒前缀（2026-11-15 sunx P2 Task 3,fix round 
     expect(taskAgentOf).not.toHaveBeenCalled();
   });
 });
+
+describe('RunEntryView 目标迭代前缀（2026-12-27 用户裁定「目标迭代 {名}，正在运行 合为一行」）', () => {
+  const base = { seq: 5, ts: Date.now(), kind: 'run' as const, md: '', key: 'k5' };
+  const GI = { goalId: 'goal_x', round: 2 };
+
+  it('前缀「Goal iteration Fix and re-verify, Worked for ...」单行;迭代名可点派发 goal 定位且不触发折叠;60px 轮距在座', () => {
+    const onToggle = vi.fn();
+    const { getByText, container } = render(
+      <RunEntryView entry={{ ...base, seconds: 12 }} goalIteration={GI} onToggle={onToggle} />,
+    );
+    expect(container.textContent).toMatch(/Goal iteration Fix and re-verify/);
+    expect(container.textContent).toMatch(/Worked for/); // sealed 既有文案同 row
+    expect(container.querySelector('.entry-run.wake-start')).not.toBeNull(); // 60px 轮距(wake-start 同类)
+    const name = getByText('Fix and re-verify');
+    fireEvent.click(name);
+    expect(onToggle).not.toHaveBeenCalled(); // stopPropagation 不触发折叠
+    // 点击派发 OPEN_GOAL_TAB_EVENT + goal 定位事件(跳目标页签对应迭代)
+    const events: Array<{ type: string; detail?: { goalId?: string; round?: number } }> = [];
+    const onOpen = (e: Event): void => { events.push({ type: e.type, detail: (e as CustomEvent).detail }); };
+    window.addEventListener('sunshinex:open-goal-tab', onOpen);
+    fireEvent.click(name);
+    window.removeEventListener('sunshinex:open-goal-tab', onOpen);
+    expect(events.some((x) => x.detail?.goalId === 'goal_x' && x.detail?.round === 2)).toBe(true);
+  });
+
+  it('live 态同拼前缀(「Goal iteration Work the goal, Working ...」);无 goalIteration 零前缀零 60px', () => {
+    const { container, rerender } = render(
+      <RunEntryView entry={{ ...base, streaming: true }} goalIteration={{ goalId: 'goal_x', round: 1 }} />,
+    );
+    expect(container.textContent).toMatch(/Goal iteration Work the goal/);
+    expect(container.textContent).toMatch(/Working/);
+    rerender(<RunEntryView entry={{ ...base, seconds: 3 }} />);
+    expect(container.textContent).not.toContain('Goal iteration');
+    expect(container.querySelector('.entry-run.wake-start')).toBeNull();
+  });
+});

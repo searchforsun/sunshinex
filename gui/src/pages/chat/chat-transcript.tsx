@@ -137,5 +137,4 @@ export const ChatTranscript = memo(function ChatTranscript(props: Omit<MessageLi
     && a.heightScope === b.heightScope
     && a.revealRequest === b.revealRequest
     && a.onRevealDone === b.onRevealDone
-    && a.goalRounds === b.goalRounds // 目标轮次权威态变更(轮收束/新轮)须达正文轮次头
 );

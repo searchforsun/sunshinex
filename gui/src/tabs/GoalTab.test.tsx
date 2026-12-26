@@ -6,8 +6,9 @@ import type { GoalRun } from '../../../src/types';
 import { openGoalTab } from '../goal-focus';
 
 /** 目标页签直测(2026-12-26 用户裁定「每个目标一张卡...1 2 3 显示当前轮次...每个迭代可以再次点开
- *  里面的裁决信息...只有展开时才显示分割线」):卡=目标名+状态+耗时;迭代行=数字徽标+迭代名+状态+耗时;
- *  点击展开裁决明细;正文轮次头 openGoalTab 定位展开对应迭代;运行中出暂停/结束/调整控制。 */
+ *  里面的裁决信息...只有展开时才显示分割线」;2026-12-27 精修批:卡题恒 Goal 图标不转圈、卡头右
+ *  侧=bg-dur+todo-card-time(后台任务行同款)、卡面透明(无边框)、数字徽标=圆形环线、结束钮带
+ *  方块图标、判据包边框、顶部刷新钮=快照权威面)。 */
 
 function goal(over?: Partial<GoalRun>): GoalRun {
   return {
@@ -23,39 +24,60 @@ function goal(over?: Partial<GoalRun>): GoalRun {
   };
 }
 
-describe('GoalTab(目标页签 2026-12-26)', () => {
-  it('卡=目标名(剥验收标准段)+状态+耗时;迭代行=数字+迭代名+状态+耗时;运行中出暂停/结束/调整', () => {
-    const conn = { sessionGoalAction: vi.fn(() => Promise.resolve()) } as unknown as Connection;
-    render(<GoalTab goals={[goal()]} conn={conn} sessionId="s1" />);
+function connWith(snapshotGoals?: GoalRun[]): Connection {
+  return {
+    sessionGoalAction: vi.fn(() => Promise.resolve()),
+    sessionSnapshot: vi.fn(() => Promise.resolve({ goals: snapshotGoals })),
+  } as unknown as Connection;
+}
+
+describe('GoalTab(目标页签 2026-12-26,12-27 精修)', () => {
+  it('卡=目标名(剥验收标准段)+状态+右侧耗时/创建时间;迭代行=环线数字+迭代名+状态+耗时;运行中出暂停/结束/调整', () => {
+    const conn = connWith();
+    const r = render(<GoalTab goals={[goal()]} conn={conn} sessionId="s1" />);
     // 目标名剥掉「（验收标准：...）」段
     expect(screen.getByText('修复构建')).toBeTruthy();
     expect(screen.getByText(/执行中|Running/)).toBeTruthy();
+    // 卡头右侧=后台任务行同款时长+创建时间(既有类)
+    expect(r.container.querySelector('.goal-card-head .bg-dur')).toBeTruthy();
+    expect(r.container.querySelector('.goal-card-head .todo-card-time')).toBeTruthy();
+    // 卡题图标恒 Goal 旗靶(运行中也不转圈——2026-12-27「转圈显示到某个迭代就可以」)
+    expect(r.container.querySelector('.goal-card-icon .run-spinner')).toBeNull();
+    expect(r.container.querySelector('.goal-card-icon svg.lucide-goal')).toBeTruthy();
     // 迭代名(第一轮=执行目标,之后=修正并复验)
     expect(screen.getByText(/执行目标|Work the goal/)).toBeTruthy();
     expect(screen.getByText(/修正并复验|Fix and re-verify/)).toBeTruthy();
-    // 控制三件套(运行中)
+    // 数字徽标=圆形环线(todo-dot 同族描边环——goal-iter-num 透明底+状态色环;live 轮=转圈)
+    const nums = r.container.querySelectorAll('.goal-iter-num');
+    expect(nums.length).toBe(2);
+    expect(nums[0]!.classList.contains('goal-iter-failed')).toBe(true);
+    expect(r.container.querySelector('.goal-iter-num.goal-iter-live .run-spinner')).toBeTruthy();
+    // 控制三件套(运行中):结束钮=方块图标前缀(2026-12-27「结束按钮没有图标前缀」)
     expect(screen.getByText(/暂停|Pause/)).toBeTruthy();
     expect(screen.getByText(/结束|End/)).toBeTruthy();
+    expect(r.container.querySelector('.goal-action svg.lucide-square')).toBeTruthy();
     expect(screen.getByText(/调整目标|Adjust/)).toBeTruthy();
     fireEvent.click(screen.getByText(/暂停|Pause/));
     expect(conn.sessionGoalAction).toHaveBeenCalledWith('s1', 'pause', undefined);
   });
 
-  it('迭代行点击展开裁决明细(✓/✗+描述+证据);暂停目标=继续+调整,无结束钮', () => {
-    const conn = { sessionGoalAction: vi.fn(() => Promise.resolve()) } as unknown as Connection;
-    render(<GoalTab goals={[goal({ status: 'paused', iterations: [goal().iterations[0]!] })]} conn={conn} sessionId="s1" />);
+  it('迭代行点击展开裁决明细(✓/✗+描述+证据,判据包边框);暂停目标=继续+调整,无结束钮', () => {
+    const conn = connWith();
+    const r = render(<GoalTab goals={[goal({ status: 'paused', iterations: [goal().iterations[0]!] })]} conn={conn} sessionId="s1" />);
     // 折叠态:裁决明细不在场
     expect(screen.queryByText('构建通过')).toBeNull();
     fireEvent.click(screen.getByText(/执行目标|Work the goal/));
     expect(screen.getByText('构建通过')).toBeTruthy();
     expect(screen.getByText('tsc 3 errors')).toBeTruthy();
+    // 判据=边框容器(.goal-criteria,后台命令展开同族)
+    expect(r.container.querySelector('.goal-iter-body .goal-criteria')).toBeTruthy();
     // 暂停态:继续+调整,无结束
     expect(screen.getByText(/继续|Continue/)).toBeTruthy();
     expect(screen.queryByText(/结束|End/)).toBeNull();
   });
 
   it('正文轮次头 openGoalTab({goalId,round}) → 页签自动展开对应迭代行', () => {
-    const conn = { sessionGoalAction: vi.fn(() => Promise.resolve()) } as unknown as Connection;
+    const conn = connWith();
     render(<GoalTab goals={[goal()]} conn={conn} sessionId="s1" />);
     act(() => {
       openGoalTab({ goalId: 'g1', round: 1 });
@@ -65,8 +87,18 @@ describe('GoalTab(目标页签 2026-12-26)', () => {
     expect(screen.getByText('tsc 3 errors')).toBeTruthy();
   });
 
-  it('空清单=空态文案;调整目标=应用带文本', async () => {
-    const conn = { sessionGoalAction: vi.fn(() => Promise.resolve()) } as unknown as Connection;
+  it('顶部刷新钮=快照权威面:点击拉 sessionSnapshot 覆盖实时投影', async () => {
+    const refreshed = goal({ id: 'g9', text: '刷新来的目标', status: 'done' });
+    const conn = connWith([refreshed]);
+    const r = render(<GoalTab goals={[goal()]} conn={conn} sessionId="s1" />);
+    fireEvent.click(r.container.querySelector('.insight-bar button[aria-label="refresh"]')!);
+    await waitFor(() => expect(conn.sessionSnapshot).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('刷新来的目标')).toBeTruthy());
+    expect(screen.queryByText('修复构建')).toBeNull(); // 权威面整替实时投影
+  });
+
+  it('空清单=空态文案;调整目标=应用带文本(弹窗=标题/按钮留白族)', async () => {
+    const conn = connWith();
     render(<GoalTab goals={[]} conn={conn} sessionId="s1" />);
     expect(screen.getByText(/暂无目标|No goals yet/)).toBeTruthy();
 
@@ -75,6 +107,9 @@ describe('GoalTab(目标页签 2026-12-26)', () => {
     // 居中弹窗(portal→body):textarea 预填原文
     const ta = await waitFor(() => screen.getByLabelText('adjust goal')) as HTMLTextAreaElement;
     expect(ta.value).toContain('验收标准');
+    // 弹窗版式=既有弹窗族(goal-adjust-dialog:标题下/按钮上留白)
+    expect(document.querySelector('.modal-body.goal-adjust-dialog .dirpicker-head')).toBeTruthy();
+    expect(document.querySelector('.modal-body.goal-adjust-dialog .dirpicker-foot')).toBeTruthy();
     fireEvent.change(ta, { target: { value: '修复构建 v2（验收标准：t1=构建通过）' } });
     fireEvent.click(screen.getByText(/应用|Apply/));
     await waitFor(() => expect(conn.sessionGoalAction).toHaveBeenCalledWith('s1', 'adjust', '修复构建 v2（验收标准：t1=构建通过）'));

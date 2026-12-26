@@ -118,8 +118,6 @@ export interface MessageListProps {
   readonly onOpError?: (err: unknown) => void;
   /** 轮末产物卡「产物库」链接通道(spec §4) */
   readonly onOpenArtifacts?: () => void;
-  /** /goal 目标记录(快照+goal 帧整替)——正文轮次头查轮次权威态(运行中/已运行与实时秒数) */
-  readonly goalRounds?: readonly import('../../../../src/types').GoalRun[];
   readonly onOpenWeb?: (url: string) => void;
   readonly onRunInTerminal?: (command: string) => void;
   readonly onEntryOpenDiff: (p: string) => void;
@@ -376,7 +374,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     />
   ), [conn, sessionId, viewScope, callIdOfStable, root, onOpenFileArg, onOpenDiffArg, onOpenAgentArg, onOpenTaskArg, props.onOpenTodos, props.onOpenArtifacts, taskNameOfStable, taskAgentOfStable, teamNameOfArg, props.teams, onOpenSunxBubbleArg]);
   const renderThinking = useCallback((e2: ChatEntry) => <ThinkingEntryView key={e2.key} entry={e2} foldScope={viewScope} />, [viewScope]);
-  const renderAssistant = useCallback((e2: ChatEntry) => <ChatEntryView key={e2.key} entry={e2} onOpenDiff={onEntryOpenDiffStable} onOpenTurn={onOpenTurnArg} onTurnRestore={onTurnRestoreArg} onOpenAgent={onOpenAgentArg} sideChat={sideChat} viewScope={viewScope} goalRounds={props.goalRounds} />, [onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat, viewScope, props.goalRounds]);
+  const renderAssistant = useCallback((e2: ChatEntry) => <ChatEntryView key={e2.key} entry={e2} onOpenDiff={onEntryOpenDiffStable} onOpenTurn={onOpenTurnArg} onTurnRestore={onTurnRestoreArg} onOpenAgent={onOpenAgentArg} sideChat={sideChat} viewScope={viewScope} />, [onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat, viewScope]);
   const renderFoldEntry = useCallback((e2: ChatEntry) => {
     if (e2.kind === 'user') {
       return (
@@ -416,10 +414,9 @@ export function MessageList(props: MessageListProps): JSX.Element {
         onOpenWeb={onOpenWeb}
         onRunInTerminal={props.onRunInTerminal}
         onOpenArtifacts={props.onOpenArtifacts}
-        goalRounds={props.goalRounds}
       />
     );
-  }, [onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, sessionId, viewScope, root, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat, props.goalRounds]);
+  }, [onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, sessionId, viewScope, root, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat]);
   /** 切点回退:cut 落在 run 折叠隐区(Worked 头后的隐藏行)会劈开折叠组——回退到首个非隐藏边界,
    *  折叠组随头完整保留 */
   /** 窗口顶冻结(「运行中滚到上面时不时跳到底部」根因①):cut=entries.length-
@@ -1323,6 +1320,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
           wake={entry.wake}
           scheduled={entry.schedule === true ? true : undefined}
           restored={entry.restored === true ? true : undefined}
+          goalIteration={entry.goalIteration}
           onOpenTask={onOpenTaskArg}
           taskAgentOf={taskAgentOfStable}
           collapsed={collapsedRuns.has(entry.key)}
@@ -1374,10 +1372,9 @@ export function MessageList(props: MessageListProps): JSX.Element {
         onRunInTerminal={props.onRunInTerminal}
         onOpenArtifacts={props.onOpenArtifacts}
         sideChat={sideChat}
-        goalRounds={props.goalRounds}
       />
     );
-  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, retry, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable, viewScope, props.goalRounds]);
+  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, retry, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable, viewScope]);
   /** 刻度跳到未挂载条目(刻度全量模型):按全量索引扩挂载窗到覆盖该条(含切点
    *  隐藏行回退同口径);返回是否已覆盖(=可立即落点)。虚拟态:覆盖 ≠ 挂载——先落模型坐标
    *  (滚动事件驱动切片),渲染落定后由 landOnUnit 独占实测收敛(返回 true=刻度侧不再另开循环) */

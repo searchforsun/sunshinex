@@ -805,6 +805,49 @@ describe('run 行定时唤醒前缀配对(2026-11-15 sunx P2 Task 3,fix round 2 
   });
 });
 
+describe('run 行目标迭代前缀配对(2026-12-27 用户裁定「目标迭代 {名}，正在运行 合为一行」:goalIteration notice 不单独显示,标记挂后继 run 条=bg-wake 同族)', () => {
+  const GI = { goalId: 'goal_x', round: 2, startedAt: 1234 };
+  const giNotice = (): SessionEvent => ev('notice', '', { goalIteration: GI });
+
+  it('[notice(goalIteration), run]:notice 不入显示列表,goalIteration 挂后继 run 条', () => {
+    const s = fold([giNotice(), ev('model-start')]);
+    expect(s.entries.map((e) => e.kind)).toEqual(['run']);
+    expect(s.entries[0]!.goalIteration).toEqual(GI);
+    expect(s.entries[0]!.wake).toBeUndefined(); // 与任务唤醒词汇零交集
+  });
+
+  it('[notice(goalIteration), assistant, run]:中间隔未跳过条目作废(直接后继语义)', () => {
+    const s = fold([giNotice(), ev('token', '正文'), ev('model-start')]);
+    expect(s.entries.map((e) => e.kind)).toEqual(['assistant', 'run']);
+    expect(s.entries.at(-1)!.goalIteration).toBeUndefined();
+  });
+
+  it('普通 [run]:无前驱 goalIteration notice → 键不落(零变化)', () => {
+    const s = fold([ev('model-start')]);
+    expect('goalIteration' in s.entries[0]!).toBe(false);
+  });
+
+  it('同一内核态重复映射:run 条引用稳定且 goalIteration 不丢(缓存复用路径)', () => {
+    const s1 = fold([giNotice(), ev('model-start')]);
+    const r1 = s1.entries[0]!;
+    const s2 = applyChatEvent(s1, ev('step', 'a'));
+    expect(s2.entries[0]).toBe(r1); // 缓存复用不换引用
+    expect(s2.entries[0]!.goalIteration).toEqual(GI);
+  });
+
+  it('快照播种同样配对:seed goalIteration notice + run → 显示列表无 notice,run 条带 goalIteration', () => {
+    const s = seedChatFromSnapshot(
+      [
+        { seq: 1, ts: 1, kind: 'notice', md: '', goalIteration: GI },
+        { seq: 2, ts: 2, kind: 'run', md: '', meta: { seconds: 4, steps: 1, tokens: 50 } },
+      ],
+      { openRun: -1, openSeg: -1 },
+    );
+    expect(s.entries.map((e) => e.kind)).toEqual(['run']); // notice 不显示
+    expect(s.entries[0]!.goalIteration).toEqual(GI);
+  });
+});
+
 
 describe('沉淀系统通知延后到轮尾', () => {
   it('memory/skills 收口 notice 不在正文中间,落在本轮末尾(复制/思考行之下)', () => {

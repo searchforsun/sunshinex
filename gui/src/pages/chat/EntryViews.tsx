@@ -25,6 +25,8 @@ import { useScrollFadeRef } from '../../use-scroll-fade';
 
 /** 用户气泡族(编辑卡/来源章/折叠气泡/图片条)=entry-user-bubble.tsx 外提(D73 批);facade 再导出保全消费面 import 零改动(mention 先例) */
 export { UserEntryView, CollapsibleBubble, ImageMissing } from './entry-user-bubble';
+/** 斜杠命令三态行谓词=transcript-units.ts 纯投影单点(facade 再导出同先例) */
+export { isCommandEntry } from './transcript-units';
 
 /** 流式尾块节流渲染(「输入卡顿又复现」):ms=0 直通(逐批渲染);
  *  ms>0 时值最多每 ms 更新一次。场景:长代码块流式期间,尾块=整个未闭合围栏(streamMdCut
@@ -107,7 +109,7 @@ export function runElapsed(seconds: number): string {
  *  保留。memo 包裹:sealed 行 entry/tokens 双稳定→不随 token 帧重渲;tick 是组件内部 state 自驱动,
  *  memo 不影响;tokens 变化(usage 帧)仍重渲(期望行为)。种子历史无 run 条,重连后自下一轮
  *  model-start 恢复(spec §0) */
-export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, onOpenTask, taskAgentOf, retry }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined; /** 模型请求自动重连指示（瞬态；有值替代 Working 显示次数，恢复后清空） */ retry?: ChatRetryNotice }): JSX.Element {
+export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, goalIteration, onOpenTask, taskAgentOf, retry }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; /** /goal 迭代前缀(chat-reducer 挂载,goalIteration notice 静默转挂;显示=bg-wake 同族前缀) */ goalIteration?: { goalId: string; round: number; startedAt?: number }; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined; /** 模型请求自动重连指示（瞬态；有值替代 Working 显示次数，恢复后清空） */ retry?: ChatRetryNotice }): JSX.Element {
   const [, setTick] = useState(0);
   const streaming = entry.streaming === true;
   useEffect(() => {
@@ -178,8 +180,34 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
       <span className="wake-lead">{t('Interrupted auto-wake', '中断自动唤醒')}</span>
     </span>
   ) : undefined;
-  const runPrefix = wakePrefix ?? scheduledPrefix ?? restoredPrefix;
-  const wakeStart = wake !== undefined || scheduled === true || restored === true;
+  // /goal 目标迭代前缀(2026-12-27 用户裁定「目标迭代 {名}，正在运行 合为一行」):bg-wake 同族
+  // 版式,迭代名唯一可点段(stopPropagation 不触发折叠)跳目标页签对应迭代行(goal-focus 既有链)
+  const goalPrefix = goalIteration !== undefined ? (
+    <span className="wake-prefix">
+      <span className="wake-lead">{t('Goal iteration ', '目标迭代 ')}</span>
+      <span
+        className="wake-name"
+        role="button"
+        tabIndex={0}
+        data-tip={t('View this round in Goal tab', '在目标页签查看本轮')}
+        onClick={(e) => {
+          e.stopPropagation();
+          openGoalTab({ goalId: goalIteration.goalId, round: goalIteration.round });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            openGoalTab({ goalId: goalIteration.goalId, round: goalIteration.round });
+          }
+        }}
+      >
+        {iterationName(goalIteration.round)}
+      </span>
+    </span>
+  ) : undefined;
+  const runPrefix = wakePrefix ?? scheduledPrefix ?? restoredPrefix ?? goalPrefix;
+  const wakeStart = wake !== undefined || scheduled === true || restored === true || goalIteration !== undefined;
   if (!streaming) {
     // G14.31:sealed 行即轮折叠开关——点击折叠/展开其后工具与思考行;chevron 恒渲染、hover 显形。
     // data-entry-key=跨 Sunx 归因行定位锚(接收方点击来源行,滚到发送方该轮)
@@ -381,9 +409,6 @@ const MarkdownHead = memo(function MarkdownHead({ md, components }: { md: string
  *  三态;不受工具折叠影响」):daemon runCommand 落的 tool-call/tool-result 行(name=/cmd)在此以
  *  notice 形态直渲——运行中 spinner+「上下文压缩中」/完成 ✓+回执/失败 ✗+错误;不进 ToolSegBlock
  *  聚合,不入轮次折叠区(use-chat-fold 同步豁免) */
-export function isCommandEntry(e: ChatEntry): boolean {
-  return e.kind === 'tool' && typeof e.name === 'string' && e.name.startsWith('/');
-}
 export const CommandEntryView = memo(function CommandEntryView({ entry }: { entry: ChatEntry }): JSX.Element {
   const name = entry.name ?? '';
   if (name === '/goal') return <></>; // 目标模式状态由顶部目标条+目标页签承载，命令行提示行不刷屏
@@ -404,36 +429,11 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
   );
 });
 
-/** /goal 自动迭代轮次头（任务唤醒样式单行：`目标迭代 {名}，正在运行 N 秒`，无图标——
- *  2026-12-26 用户裁定；运行中每秒跳字，轮收束转「已运行」；点击跳目标页签对应迭代行）。
- *  轮次权威态经 goalRounds 查询（goal 帧/快照整替），marker 自带 startedAt 兜底旧档。 */
-function GoalIterationRow({ gi, goalRounds }: { gi: { goalId: string; round: number; startedAt?: number }; goalRounds?: readonly import('../../../../src/types').GoalRun[] }): JSX.Element {
-  const it = goalRounds?.find((g) => g.id === gi.goalId)?.iterations.find((i) => i.round === gi.round);
-  const startedAt = it?.startedAt ?? gi.startedAt ?? Date.now();
-  const live = it === undefined ? true : it.status === 'running' || it.status === 'verifying';
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!live) return;
-    const h = window.setInterval(() => setTick((v) => v + 1), 1_000);
-    return () => window.clearInterval(h);
-  }, [live]);
-  const seconds = Math.max(0, Math.round(((it?.endedAt ?? (live ? Date.now() : startedAt)) - startedAt) / 1000));
-  return (
-    <div
-      className="entry entry-run goal-iter-entry"
-      role="status"
-      data-tip={t('View this round in Goal tab', '在目标页签查看本轮')}
-      onClick={() => openGoalTab({ goalId: gi.goalId, round: gi.round })}
-    >
-      <span className="goal-iter-lead">{t(`Goal iteration ${iterationName(gi.round)}`, `目标迭代 ${iterationName(gi.round)}`)}</span>
-      <span className="run-sep">{t(', ', '，')}</span>
-      <span className="run-status">{live ? t('Working', '正在运行') : t(`Worked for ${runElapsed(seconds)}`, `已运行 ${runElapsed(seconds)}`)}</span>
-      {live && <span className="run-meta" aria-hidden="true">{runElapsed(seconds)}</span>}
-    </div>
-  );
-}
+/** /goal 自动迭代轮次头（2026-12-26 原独立行退役;2026-12-27 用户裁定「合为一行」）：
+ *  迭代前缀由 chat-reducer 挂载到后继 run 条（bg-wake 唤醒前缀同族），RunEntryView 行内渲染
+ *  「目标迭代 {名}，运行中 N 秒」单行——迭代名可点跳目标页签对应迭代行，轮距 wake-start 60px 同口径。 */
 
-export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader, goalRounds }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void; goalRounds?: readonly import('../../../../src/types').GoalRun[] }): JSX.Element {
+export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void; }): JSX.Element {
   /* conn/sessionId/root/onOpError=轮末产物卡区(ArtifactsStrip,spec §4)数据与动作面;
    *  onOpenArtifacts=产物库页签入口(节头「全部产物 →」链接,App openArtifactsTab 下发;缺席不渲染链接) */
   const office = useUiMode() === 'office';
@@ -474,8 +474,6 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
     [onOpenFile, isDir, mermaidDraft, openDir],
   );
   const tailShown = useThrottledValue(tailMd, throttleMs);
-  // /goal 自动迭代轮次头（类后台唤醒：点击跳目标页签并定位对应迭代行）
-  if (entry.kind === 'notice' && entry.goalIteration !== undefined) return <GoalIterationRow gi={entry.goalIteration} goalRounds={goalRounds} />;
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (msg !== null) {

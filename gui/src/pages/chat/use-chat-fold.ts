@@ -5,6 +5,7 @@ import { zoomScale } from '../../ui-zoom';
 import type { Connection } from '../../connection';
 import { applyChatEvent } from '../../chat-reducer';
 import type { ChatEntry, ChatState } from '../../chat-reducer';
+import { isCommandEntry } from './transcript-units';
 import { notifyGitChanged } from './use-live-changes';
 
 /** 轮次折叠簇(D32 第六批批F-5 自 Chat.tsx 平移,行为零变化):collapsedRuns/G14.136 段内中间
@@ -32,9 +33,14 @@ function isFoldNotice(e: ChatEntry): boolean {
  *  改为前瞻最近边界:先遇 run 时——若 run 之前已见 thinking/assistant（模型输出）,该 run 属后续
  *  唤醒/新轮而非本条新开场,判插入;仅工具/旁白前置才归新回合非插入。先遇 user 或到尾=续接旧轮
  *  (插入)。连续用户条按整组裁决(轮内可连发多条插入气泡):先跳过紧邻 user 再看后继内容归属;
- *  其后无内容(流式在途尾追插入)时回看仍在途的 run 判定。 */
+ *  其后无内容(流式在途尾追插入)时回看仍在途的 run 判定。
+ *  命令回合自证:命令 user 条直接跟随自己的斜杠三态行(daemon runCommand 同拍泵
+ *  [user, 斜杠 tool],命令回合不落 run 条)=独立回合,纯系统命令连发互不构成「续接旧轮」——
+ *  「见 user 即插入」对命令连发的误判根修(2026-12-27:多条命令气泡全被缩成插入档、行距忽长忽短)。 */
 export function isMidRunInsert(entries: readonly ChatEntry[], from: number): boolean {
   if (entries[from]?.insert === true) return true;
+  const next = entries[from + 1];
+  if (next !== undefined && isCommandEntry(next)) return false;
   let j = from + 1;
   while (j < entries.length && entries[j]!.kind === 'user') j += 1;
   let sawModelOutput = false;
@@ -108,8 +114,7 @@ export function collapsedHiddenKeys(entries: readonly ChatEntry[], collapsedRuns
       liveKeep = null;
       continue;
     }
-    // 斜杠命令三态行=系统提示行,不受折叠影响；/goal 迭代轮次头同样常显
-    if (e.kind === 'notice' && e.goalIteration !== undefined) continue;
+    // 斜杠命令三态行=系统提示行,不受折叠影响(/goal 迭代轮次头已并入 run 行前缀,不经本折叠面)
     if (hide && e.kind === 'tool' && typeof e.name === 'string' && e.name.startsWith('/')) continue;
     if (hide && liveKeep !== null && e.key === liveKeep.work) continue;
     if (hide && (e.kind === 'tool' || e.kind === 'thinking' || isFoldNotice(e))) s.add(e.key);

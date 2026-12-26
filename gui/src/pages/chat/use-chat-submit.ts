@@ -38,8 +38,9 @@ export function useChatSubmit(deps: {
   readonly onCommandEcho?: () => void;
   /** 命令乐观回显登记(「同步命令先显气泡再出结果,用户以为卡了」):命令
    *  派发即本地回显气泡(idle),daemon 在命令完成后才产 journal user 行——期间 reseed 快照
-   *  可能尚无该行,登记面供重播种后补显(行已在则清登记),双气泡由快照整替天然收敛 */
-  readonly onCommandPendingEcho?: (text: string) => void;
+   *  可能尚无该行,登记面供重播种后补显(行已在则清登记),双气泡由快照整替天然收敛;
+   *  opts.protocol=协议命令形态(cmd mdlink):零本地回显,登记只供帧核销/尾窗对账(2026-12-27) */
+  readonly onCommandPendingEcho?: (text: string, opts?: { protocol?: boolean }) => void;
   readonly setChat: Dispatch<SetStateAction<import('../../chat-reducer').ChatState>>;
   readonly onSideChat?: (insert?: string, insertContent?: string, opts?: { autoSend?: boolean }) => void;
   readonly refreshQueued: () => void;
@@ -202,10 +203,14 @@ const submitText = useCallback(
       // 并入 idle 本地回显(daemon 的 journal user 行要等命令完成才落,期间无帧无气泡=用户以为
       // 卡了);快照缺行由 onCommandPendingEcho 登记面在重播种后补显,双气泡由快照整替收敛。
       // 协议命令例外：daemon 在 runCommand 起点就 pump user 行（即时气泡），本地
-      // 乐观回显会多一条——跳过本地回显，气泡只由服务端命令气泡提供。
+      // 乐观回显会多一条——跳过本地回显，气泡只由服务端命令气泡提供。登记照挂
+      // （2026-12-27「新会话看不到目标用户气泡」加固:命令帧偶发未达是既有已知瞬态,
+      // 协议形态此前零登记=帧丢了无对账无合入,气泡缺到重进;登记后实时核销臂/900ms
+      // 尾窗对账/重播种补显三面照常兜住,行在档即幂等收敛）。
       let req: Promise<void>;
       if (sessMode === 'plan' && !commandish) req = ensureArm.then(dispatch);
       else req = dispatch();
+      if (isProtocolCommand) onCommandPendingEcho?.(trimmed, { protocol: true });
       // /plan 系命令成功后同步 sessMode pill 显示(渲染层跟随,不改底层命令语义)
       if (/^\/plan\b/.test(trimmed) && !hasImages) {
         const isOff = trimmed.trim() === '/plan off';
@@ -215,6 +220,7 @@ const submitText = useCallback(
       }
       return req.then(
         () => {
+          if (commandish) onCommandEcho?.(); // 命令回显对账(协议形态同兜:帧丢 900ms 尾窗合入/重播种补显)
           if (!running && !commandish) onAccepted?.();
         },
         (err: unknown) => {

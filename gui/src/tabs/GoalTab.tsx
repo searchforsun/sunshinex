@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronRight, Goal, Pause, Play, SquarePen } from 'lucide-react';
+import { AlarmClock, ChevronDown, ChevronRight, Clock, Goal, Pause, Play, RefreshCw, Square, SquarePen } from 'lucide-react';
 import { t } from '../i18n';
 import type { Connection } from '../connection';
 import type { GoalRun } from '../../../src/types';
@@ -15,12 +15,28 @@ import {
   onGoalFocus,
   type GoalFocusDetail,
 } from '../goal-focus';
-import { markJumpHighlight } from '../ui-util';
+import { fmtDurMs, markJumpHighlight, shortStampMs, withMinSpin } from '../ui-util';
 
-/** 目标页签（/goal 目标模式）：一个目标一张带边框卡，卡内每条=一轮迭代（图标数字+名称+状态+耗时）；
- *  默认折叠，点击迭代展开裁决信息（仅展开时显示分割线）；运行中/暂停的目标卡头提供暂停/结束/调整/继续。 */
+/** 目标页签（/goal 目标模式）：一个目标一张卡（面=待办卡同族透明语言，2026-12-27 用户裁定），
+ *  卡头=Goal 图标+名称（恒目标图标不转圈，转圈收进迭代行——2026-12-27 裁定）+状态+右侧
+ *  耗时/创建时间（bg-dur/todo-card-time 既有类，后台任务行同款）；卡内每条=一轮迭代
+ *  （圆形环线数字徽标+名称+状态+耗时），默认折叠，点击展开裁决判据（判据框=后台命令展开
+ *  同族边框容器）；运行中/暂停的目标卡头提供暂停/结束/调整/继续。
+ *  顶部刷新钮=TodoCardsTab 同款：conn.sessionSnapshot 拉 daemon 权威 goals 投影覆盖实时面
+ *  （拉失败/空集回退实时投影）。 */
 export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly GoalRun[]; readonly conn: Connection; readonly sessionId: string }): JSX.Element {
-  const list = goals;
+  const [refreshing, setRefreshing] = useState(false);
+  /** 刷新面:快照拉到的 goals(权威投影);非空才覆盖实时帧面,空集=旧 daemon/无记录回退 */
+  const [refreshed, setRefreshed] = useState<readonly GoalRun[]>([]);
+  const refresh = (): void => {
+    if (refreshing) return;
+    setRefreshing(true);
+    withMinSpin(conn.sessionSnapshot(sessionId, undefined, { bumpSeq: false }))
+      .then((snap) => setRefreshed(Array.isArray(snap.goals) ? (snap.goals as GoalRun[]) : []))
+      .catch(() => {})
+      .finally(() => setRefreshing(false));
+  };
+  const list = refreshed.length > 0 ? refreshed : goals;
   const latestId = list.length > 0 ? list[list.length - 1]!.id : '';
   const hasRunning = list.some((g) => g.status === 'running' || g.iterations.some((it) => it.status === 'running' || it.status === 'verifying'));
   const [, setTick] = useState(0);
@@ -101,6 +117,18 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
   const now = Date.now();
   return (
     <div className="insight-tab goal-tab" ref={rootRef}>
+      <div className="insight-bar">
+        <button
+          type="button"
+          className="sx-changes-act"
+          aria-label="refresh"
+          data-tip={refreshing ? t('Refreshing...', '刷新中...') : t('Refresh', '刷新')}
+          disabled={refreshing}
+          onClick={refresh}
+        >
+          <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
+        </button>
+      </div>
       <div className="goal-cards" aria-label="goal cards">
         {list.length === 0 && (
           <BoardEmptyState title={t('No goals yet', '暂无目标')} hint={t('Use /goal to set an objective; its verification rounds will appear here.', '使用 /goal 设定目标后，每轮执行与验收会显示在这里。')} />
@@ -113,12 +141,21 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
           return (
             <section key={goal.id} className="goal-card" data-goal-card={goal.id}>
               <header className="goal-card-head">
+                {/* 卡题图标恒 Goal 旗靶(2026-12-27 用户裁定「运行中也不转圈,转圈显示到迭代」) */}
                 <span className="goal-card-icon" aria-hidden="true">
-                  {running ? <span className="run-spinner" /> : <Goal size={15} strokeWidth={1.75} />}
+                  <Goal size={15} strokeWidth={1.75} />
                 </span>
                 <span className="goal-card-title" data-tip={goal.text}>{goalDisplayName(goal.text)}</span>
                 <span className={`goal-card-status ${goal.status}`}>{goalStatusLabel(goal.status)}</span>
-                <span className="goal-card-dur">{formatGoalDuration(totalMs)}</span>
+                {/* 右侧耗时+创建时间(后台任务行同款 bg-dur/todo-card-time 既有类) */}
+                <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
+                  <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
+                  {fmtDurMs(totalMs)}
+                </span>
+                <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                  <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
+                  {shortStampMs(goal.startedAt)}
+                </span>
               </header>
               {canControl && (
                 <div className="goal-card-actions">
@@ -133,7 +170,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                   )}
                   {running && (
                     <button type="button" className="goal-action" disabled={busy} onClick={() => act('stop')}>
-                      {t('End', '结束')}
+                      <Square size={14} strokeWidth={1.75} aria-hidden="true" />{t('End', '结束')}
                     </button>
                   )}
                   <button
@@ -161,8 +198,8 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                     return (
                       <li key={it.round} className={`goal-iter${open ? ' open' : ''}`} data-goal-id={goal.id} data-goal-round={it.round}>
                         <button type="button" className="goal-iter-head" aria-expanded={open} onClick={() => toggleRow(key)}>
-                          {/* 徽标=状态语言(2026-12-26 用户裁定「已完成的绿色数字图标,进行中转圈图标,暂停=灰色数字圆圈」):
-                              passed=绿圈数字,failed=红圈数字,paused=灰圈数字,running/verifying=转圈 */}
+                          {/* 徽标=状态语言(2026-12-26 裁定数字圆圈;2026-12-27 复裁定「圆形环线」=待办
+                              .todo-dot 同族):passed=绿环,failed=红环,paused=灰环,running/verifying=转圈 */}
                           {it.status === 'running' || it.status === 'verifying' ? (
                             <span className="goal-iter-num goal-iter-live" aria-hidden="true"><span className="run-spinner" /></span>
                           ) : (
@@ -176,13 +213,15 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                         {open && (
                           <div className="goal-iter-body">
                             {it.criteria !== undefined && it.criteria.length > 0 ? (
-                              it.criteria.map((c, i) => (
-                                <div key={i} className={`goal-criterion${c.passed ? ' passed' : ' failed'}`}>
-                                  <span className="goal-criterion-mark" aria-hidden="true">{c.passed ? '✓' : '✗'}</span>
-                                  <span className="goal-criterion-desc">{c.desc}</span>
-                                  {c.evidence !== undefined && c.evidence !== '' && <span className="goal-criterion-evidence">{c.evidence}</span>}
-                                </div>
-                              ))
+                              <div className="goal-criteria">
+                                {it.criteria.map((c, i) => (
+                                  <div key={i} className={`goal-criterion${c.passed ? ' passed' : ' failed'}`}>
+                                    <span className="goal-criterion-mark" aria-hidden="true">{c.passed ? '✓' : '✗'}</span>
+                                    <span className="goal-criterion-desc">{c.desc}</span>
+                                    {c.evidence !== undefined && c.evidence !== '' && <span className="goal-criterion-evidence">{c.evidence}</span>}
+                                  </div>
+                                ))}
+                              </div>
                             ) : (
                               <div className="goal-iter-empty">{t('No verdict details', '暂无裁决信息')}</div>
                             )}
@@ -201,7 +240,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
         ? createPortal(
             <div className="modal-overlay" onClick={() => !busy && setAdjusting(null)}>
               <div
-                className="modal-body"
+                className="modal-body goal-adjust-dialog"
                 role="dialog"
                 aria-label={t('Adjust goal', '调整目标')}
                 onClick={(e) => e.stopPropagation()}

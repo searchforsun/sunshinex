@@ -56,7 +56,9 @@ function mergeEchoTail(s: ChatState, messages: readonly SnapshotTranscriptEntry[
     const ts = m.ts ?? Date.now();
     if (m.kind === 'notice' && !present('notice', text)) next = applyChatEvent(next, { type: 'notice', text, ts });
     else if (m.kind === 'error' && !present('error', text)) next = applyChatEvent(next, { type: 'error', text, ts });
-    // user 行:同文气泡（乐观回显）在场即不再补投——权威行由后续全量 reseed 对位收敛（键面 k<seq>）
+    // user 行(2026-12-27「新会话看不到目标用户气泡」收尾):登记中的命令其权威行已落档而
+    // 实时帧丢失时,小窗合入补投(同文乐观回显在场即跳过——幂等;协议形态无本地回显,此处即恢复面)
+    else if (m.kind === 'user' && !present('user', text)) next = applyChatEvent(next, { type: 'user', text, ts });
   }
   return next;
 }
@@ -112,7 +114,7 @@ export function useSessionEvents(deps: {
   /** 命令乐观回显登记面(「同步命令先显气泡再出结果」):提交侧派发即登记,
    *  重播种快照缺该 user 行时补显本地回显条(行已在=journal 已落,清登记)——快照缺行时
    *  不补则 900ms 对账 reseed 会把乐观气泡冲掉(命令在途窗) */
-  pendingCmdEchoRef?: MutableRefObject<{ sessionId: string; text: string; ts: number } | null>;
+  pendingCmdEchoRef?: MutableRefObject<{ sessionId: string; text: string; ts: number; /** 协议命令形态(cmd mdlink):零本地回显,实时核销臂只落权威帧不摘泡 */ protocol?: true } | null>;
   /** G14.212 滚动位存档落盘(unmount 兜底;滚动子系统留 Chat,函数注入) */
   flushScrollMem: () => void;
 }): {
@@ -309,7 +311,7 @@ export function useSessionEvents(deps: {
           if (pe !== null && pe.sessionId === sessionId) {
             const present = next.entries.some((e) => e.kind === 'user' && e.md.trim() === pe.text);
             if (present) pendingCmdEchoRef.current = null;
-            else next = appendUserMessage(next, pe.text, pe.ts);
+            else if (pe.protocol !== true) next = appendUserMessage(next, pe.text, pe.ts); // 协议形态不补本地回显:权威行由实时帧/对账面承(补之反致帧到双泡)
           }
         }
         // fork 分界横幅归 daemon attach 装载面合成(见 session-lifecycle:upToLine 边界 splice,内存态
@@ -575,6 +577,12 @@ export function useSessionEvents(deps: {
           if (pe !== null && pe.sessionId === sessionId && (e.text ?? '').trim() === pe.text.trim()) {
             pendingCmdEchoRef.current = null;
             flushStream(); // 先冲刷排队流式增量:回显帧不得越过更早 seq 的 assistant/thinking 批(转录序不变式,同 done/error 臂)
+            if (pe.protocol === true) {
+              // 协议命令形态(cmd mdlink):本地零乐观回显,直接落权威帧——摘泡启发式(倒数第二=回显)
+              // 不适用:此前同文行=权威行非回显,摘之即误删权威行(4B-4 同族回归)
+              startTransition(() => setChat((c) => applyChatEvent(c, e)));
+              return;
+            }
             // 先落权威帧再收敛:乐观回显先于本帧在投影,落帧后同文并存才可择权威去乐观
             startTransition(() => setChat((c) => dropOptimisticEchoDuplicate(applyChatEvent(c, e), pe.text)));
             return;
