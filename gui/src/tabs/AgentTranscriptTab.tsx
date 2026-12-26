@@ -16,7 +16,7 @@ import { runFooterMapOf, taskNameResolverOf, teamNameResolverOf } from '../pages
 import { collapsedHiddenKeys, isMidRunInsert, useAutoCollapseRuns } from '../pages/chat/use-chat-fold';
 import { SelActionsOverlay } from '../pages/chat/SelActionsOverlay';
 import { useUsageStats } from '../usage-stats';
-import { extAgentCommandOf, extAgentIdOf, externalLogoOf, externalPresetNameOf } from '../ext-agent-logos';
+import { extAgentEntryOf, extAgentIdOf, presetLogoOfEntry, presetNameOfEntry } from '../ext-agent-logos';
 import { BoardEmptyState } from './tab-bits';
 import type { ChatEntry } from '../chat-reducer';
 
@@ -160,10 +160,11 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
   const viewScope = useViewScope(sessionId);
   const usageOn = useUsageStats(); // 用量统计开关(子智能体面同口径):关=运行行隐步数+tokens
   // 外置产品品牌行(G14.202 页头已退役,此处仅外置条目在转录开头补一行 logo+产品名——内置 fork 零渲染):
-  // 活动卡 externalAgent(runner 事件盖戳) → id → command → 预置 logo;custom/表外=undefined → 零行
-  const extCommand = extAgentCommandOf(extAgentIdOf(activities?.externalAgent, activities?.label));
-  const extLogo = extCommand !== undefined ? externalLogoOf(extCommand) : undefined;
-  const extName = extCommand !== undefined ? externalPresetNameOf(extCommand) : undefined;
+  // 活动卡 externalAgent(runner 事件盖戳) → id → {command,args} entry 对位出预置 logo/名
+  // （npx 家族按 args 包@版本串命中,claude-acp/codex-acp 别名复用同族 svg）;custom/表外=undefined → 零行
+  const extEntry = extAgentEntryOf(extAgentIdOf(activities?.externalAgent, activities?.label));
+  const extLogo = extEntry !== undefined ? presetLogoOfEntry(extEntry) : undefined;
+  const extName = extEntry !== undefined ? presetNameOfEntry(extEntry) : undefined;
   const member = activities?.label ?? '';
   const leaderTo = onOpenLeader !== undefined ? (m: { text: string }): void => onOpenLeader({ member, text: m.text, dir: 'toLeader' }) : undefined;
   const leaderFrom = onOpenLeader !== undefined ? (m: { from: string; text: string }): void => onOpenLeader({ member, text: m.text, dir: 'fromLeader' }) : undefined;

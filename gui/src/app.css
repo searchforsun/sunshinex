@@ -6816,9 +6816,11 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 /* 探测状态点:项目 api-dot 规范(6px,语音卡同款几何)——ok=绿/auth_required=黄/其余=红(仅 sx-ext 域扩展色) */
 .sx-ext .sx-api-dot.warn { background: var(--warn); }
 .sx-ext .sx-api-dot.err { background: var(--err); }
-/* 快速添加行:七家预置 logo 一字排开点一下即建 + Custom 入口(空态与列表顶部同位) */
+/* 快速添加行:server presets 全 20 家一字排开点一下即建 + Custom 入口(空态与列表顶部同位;
+   7 家直装=svg、claude-acp/codex-acp=同族 svg 别名、其余 npx 预置=Bot+名文本随流加宽) */
 .sx-ext-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sx-ext-add-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 40px; height: 40px; padding: 0; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); cursor: pointer; }
+.sx-ext-add-nologo { width: auto; padding: 0 10px; white-space: nowrap; }
 .sx-ext-add-btn:hover:not(:disabled) { border-color: var(--border-strong); }
 .sx-ext-add-btn:disabled { opacity: 0.5; cursor: default; }
 .sx-ext-add-btn .sx-ext-logo svg { width: 24px; height: 24px; }

@@ -90,11 +90,11 @@ import type { ComposerEnv } from './chat/edit-composer';
 
 export function Chat({ conn, active = true, sessionId, connState, opening = false, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, onSubagents, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, bgTasks, subagentCounts, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
   // 外置智能体注册表一次性回灌（settings 读 daemon 侧缓存,廉价;子智能体页签/转录头 logo 路由消费——
-  // 失败静默:呈现面回落 lucide Bot,主面零牵连）
+  // args 随行:npx 家族 logo 对位特征在 args;失败静默:呈现面回落 lucide Bot,主面零牵连）
   useEffect(() => {
     if (typeof conn.settings !== 'function') return; // 测试桩/旁路面:无设置面即跳过(use-chat-terminal-dock 同款守卫)
     conn.settings(undefined).then(
-      (v) => setExtAgentEntries((v.externalAgents?.entries ?? []).map((e) => ({ id: e.id, command: e.command }))),
+      (v) => setExtAgentEntries((v.externalAgents?.entries ?? []).map((e) => ({ id: e.id, command: e.command, args: e.args }))),
       () => {},
     );
   }, [conn]);

@@ -11,7 +11,7 @@ import { resourceCacheKey, useResourcePane } from './use-resource-pane';
 import { randomUuid } from '../../../src/ids';
 import { useAutoToast } from '../use-auto-toast';
 import { createPersistedRegistry } from '../components/persisted-registry';
-import { PRESET_LOGOS, presetIdOfCommand, setExtAgentEntries } from '../ext-agent-logos';
+import { presetIdOfEntry, presetLogoOf, presetLogoOfEntry, presetNameOf, setExtAgentEntries } from '../ext-agent-logos';
 import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
 
 /**
@@ -27,9 +27,12 @@ import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpIn
  * 工具栏仅 SearchBar（页面即全局,零作用域下拉）。**无保存回执行**（2026-12-19 用户裁定;
  * 生效告知由 DriftDetector 尾追行承载,GUI 不重复）。
  *
- * **快速添加行**（空态与列表顶部同位）：七家预置 logo 一字排开,点一下即建
+ * **快速添加行**（空态与列表顶部同位）：server presets 全 20 家一字排开（7 家 svg / claude-acp、
+ * codex-acp 别名复用同族 svg / 其余 lucide Bot + 预置名）,点一下即建
  * `{id: nextId(presetId), entry: {preset: presetId}}`（缺省展开属装载面,盘上落最小形态;
  * 多实例裁定 spec §3.3——id 已存在自动后缀 -2 递进）;Custom 入口开全字段弹窗。
+ * preset 键不在 server 行内——行按 entry 特征（command / npx args 包@版本串）对位回键,
+ * GUI 镜像未覆盖的表外预置不渲染（Custom 弹窗仍可建）。
  *
  * **原厂 logo**：资产 = 官方原标路径（codex<-simple-icons OpenAI、claude-code<-simple-icons Claude
  * 有机星芒、opencode<-simple-icons OpenCode、dsh<-simple-icons DeepSeek、antigravity<-四角星、grok<-
@@ -69,11 +72,6 @@ function nextId(base: string, entries: ExternalAgentEntryView[]): string {
   let candidate = `${base}-${randomUuid().slice(0, 8)}`;
   while (ids.has(candidate)) candidate = `${base}-${randomUuid().slice(0, 8)}`;
   return candidate;
-}
-
-/** 条目 → 预置 id（按 command 对位;custom/自填 command = 无预置 → Bot 兜底） */
-function presetIdOfEntry(e: ExternalAgentEntryView): string | undefined {
-  return presetIdOfCommand(e.command);
 }
 
 /** 抽屉表单态（受控单对象;editing=true 时 id 锁定）。argsText=每行一个的 textarea 原文 */
@@ -145,8 +143,8 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
     cache: { conn, resource: 'external-agents' },
     fetch: () =>
       conn.settings(undefined).then((v) => {
-        // 外置注册表同步（id→command 轻量镜像;子智能体页签/转录头 logo 路由消费,ext-agent-logos 单点）
-        setExtAgentEntries((v.externalAgents?.entries ?? []).map((e) => ({ id: e.id, command: e.command })));
+        // 外置注册表同步（id→{command,args} 轻量镜像;子智能体页签/转录头 logo 路由消费,ext-agent-logos 单点）
+        setExtAgentEntries((v.externalAgents?.entries ?? []).map((e) => ({ id: e.id, command: e.command, args: e.args })));
         return v.externalAgents ?? EMPTY_VIEW;
       }),
     onData: setData,
@@ -281,10 +279,10 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
     );
   };
 
-  /** 卡 icon：原厂 logo（预置 command 对位）或 lucide Bot 兜底（custom 条目） */
+  /** 卡 icon：原厂 logo（entry 特征对位——npx 家族按 args 命中,claude-acp/codex-acp 别名复用同族
+   *  svg）或 lucide Bot 兜底（custom 条目） */
   const iconOf = (e: ExternalAgentEntryView): JSX.Element => {
-    const presetId = presetIdOfEntry(e);
-    const logo = presetId !== undefined ? PRESET_LOGOS.find((p) => p.id === presetId)?.svg : undefined;
+    const logo = presetLogoOfEntry(e);
     if (logo !== undefined) return <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />;
     return <Bot size={40} strokeWidth={1.5} aria-hidden="true" />;
   };
@@ -304,24 +302,37 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       </div>
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
-      {/* 快速添加行（空态与列表顶部同位）:七家 logo 一字排开点一下即建 + Custom 全字段弹窗入口 */}
+      {/* 快速添加行（空态与列表顶部同位）:server presets 全 20 家一字排开点一下即建 + Custom 全字段弹窗入口。
+          preset 键不在 server 行内——行按 entry 特征对位回键;GUI 镜像未覆盖的表外预置不渲染（Custom 仍可建） */}
       <div className="sx-ext-add" role="group" aria-label={t('Quick add', '快速添加')}>
-        {PRESET_LOGOS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className="sx-ext-add-btn"
-            aria-label={`${t('Add', '添加')} ${p.name}`}
-            aria-busy={addingPreset === p.id}
-            data-tip={`${t('Add', '添加')} ${p.name}`}
-            disabled={saving || addingPreset !== ''}
-            onClick={() => quickAdd(p.id)}
-          >
-            <BusyContent busy={addingPreset === p.id}>
-              <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.svg }} />
-            </BusyContent>
-          </button>
-        ))}
+        {(data?.presets ?? []).map((p) => {
+          const key = presetIdOfEntry(p);
+          if (key === undefined) return null;
+          const logo = presetLogoOf(key);
+          return (
+            <button
+              key={key}
+              type="button"
+              className={logo !== undefined ? 'sx-ext-add-btn' : 'sx-ext-add-btn sx-ext-add-nologo'}
+              aria-label={`${t('Add', '添加')} ${p.name}`}
+              aria-busy={addingPreset === key}
+              data-tip={logo !== undefined ? `${t('Add', '添加')} ${p.name}` : p.loginHint}
+              disabled={saving || addingPreset !== ''}
+              onClick={() => quickAdd(key)}
+            >
+              <BusyContent busy={addingPreset === key}>
+                {logo !== undefined ? (
+                  <span className="sx-ext-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />
+                ) : (
+                  <>
+                    <Bot size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{p.name}</span>
+                  </>
+                )}
+              </BusyContent>
+            </button>
+          );
+        })}
         <button type="button" className="sx-ext-add-btn sx-ext-add-custom" aria-label={t('Custom external agent', '自定义外置智能体')} data-tip={t('Custom', '自定义')} disabled={saving} onClick={() => openForm(null)}>
           <Bot size={14} strokeWidth={1.75} aria-hidden="true" />
           <span>{t('Custom', '自定义')}</span>
@@ -398,7 +409,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
               disabled
               options={[{
                 v: form.preset,
-                l: form.preset === '' ? t('Custom', '自定义') : (PRESET_LOGOS.find((p) => p.id === form.preset)?.name ?? form.preset),
+                l: form.preset === '' ? t('Custom', '自定义') : (presetNameOf(form.preset) ?? form.preset),
               }]}
               onChange={() => {}}
             />

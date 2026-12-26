@@ -11,8 +11,9 @@ import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
  * ExternalAgentsPane 直测(外置智能体设置页,plan Task 12 五场景 + 2026-12-19 截图评审七改+
  * 探测三改):conn 全桩零真出站。判别力:①卡片渲染(原厂 logo/行1=名+description/行2=状态点+命令
  * 持久化状态点(sx-mcp-dot)+命令行(跟随 UI 字族),零「详情」折叠钮;probe 结果走项目三档 toast 不落卡内;
- * 开关置卡头最右;probe 失败态点 err 而非行替换);②快速添加行(七家 logo 一字排开,点一下建
- * {id:presetId,preset};id 已存在自动随机后缀 codex-<8hex>;Custom 入口 id 预填 custom-<8hex>);
+ * 开关置卡头最右;probe 失败态点 err 而非行替换);②快速添加行(server presets 全 20 家一字排开——
+ * svg/同族别名/Bot+名(tip=登录提示)三形态,点一下建 {id:presetId,preset};id 已存在自动随机后缀
+ * codex-<8hex>;Custom 入口 id 预填 custom-<8hex>);
  * ③编辑弹窗(类型锁定不可改——预置回显预置名/custom 恒自定义;id 编辑锁定;approval 下拉 i18n
  * 双语 询问|拒绝|允许;dialect 仅 custom 普通字段位,高级折叠退役;保存 op 形状);④探测钮
  * (probeExternalAgent 调用、状态持久化 localStorage 跨渲染保持、缓存跨 refreshTick 重拉不重
@@ -139,20 +140,39 @@ describe('ExternalAgentsPane 卡片渲染', () => {
 });
 
 describe('ExternalAgentsPane 快速添加行', () => {
-  it('七家 logo 一字排开,点一下建 {id:presetId,preset};id 已存在自动随机后缀 codex-<8hex>;Custom 入口 id 预填 custom-<8hex>', async () => {
+  it('server presets 全 20 家一字排开(无 logo 预置 Bot+名/别名预置同族 svg),点一下建 {id:presetId,preset};id 已存在自动随机后缀 codex-<8hex>;Custom 入口 id 预填 custom-<8hex>', async () => {
     const conn = connOf(viewOf([entryOf()]));
     render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('Codex');
-    for (const name of ['Codex', 'Claude Code', 'OpenCode', 'DeepSeek Harness', 'Antigravity', 'Grok Build', 'GLM Agent']) {
+    // 数据源=server presets 全量(20 家,非本地 7 家静态表);键不在行内——entry 特征对位回键
+    const names = Object.values(EXTERNAL_AGENT_PRESETS).map((p) => p.name);
+    expect(names).toHaveLength(20);
+    const row = screen.getByRole('group', { name: '快速添加' });
+    expect(row.querySelectorAll('button')).toHaveLength(21); // 20 家 + Custom
+    for (const name of names) {
       expect(screen.getByLabelText(`添加 ${name}`)).toBeDefined();
     }
-    expect(screen.getByLabelText('自定义外置智能体')).toBeDefined();
-    // 已有 'codex' 条目 → 再点 codex logo 建 codex-<4hex 随机>(2026-12-19 裁定「标识跟上随机字符串」)
-    fireEvent.click(screen.getByLabelText('添加 Codex'));
+    // 无专属 logo 预置(13 家 npx 中 11 家):lucide Bot 图标 + 预置名文本,tip=登录提示
+    const geminiBtn = screen.getByLabelText('添加 Gemini CLI');
+    expect(geminiBtn.textContent).toContain('Gemini CLI');
+    expect(geminiBtn.querySelector('.sx-ext-logo')).toBeNull();
+    expect(geminiBtn.querySelector('svg')).not.toBeNull();
+    expect(geminiBtn.getAttribute('data-tip')).toBe(EXTERNAL_AGENT_PRESETS['gemini']!.loginHint);
+    // 别名复用同族 svg(claude-acp←claude-code、codex-acp←codex)
+    expect(screen.getByLabelText('添加 Claude ACP').querySelector('.sx-ext-logo svg')).not.toBeNull();
+    expect(screen.getByLabelText('添加 Codex ACP').querySelector('.sx-ext-logo svg')).not.toBeNull();
+    // 无 logo 预置点一下建 {id:gemini-<8hex>,preset:'gemini'}
+    fireEvent.click(screen.getByLabelText('添加 Gemini CLI'));
     await waitFor(() => expect(conn.opCalls).toHaveLength(1));
     expect(conn.opCalls[0]!.op).toBe('add');
-    expect(conn.opCalls[0]!.id).toMatch(/^codex-[0-9a-f]{8}$/);
-    expect((conn.opCalls[0] as { entry: { preset: string } }).entry.preset).toBe('codex');
+    expect(conn.opCalls[0]!.id).toMatch(/^gemini-[0-9a-f]{8}$/);
+    expect((conn.opCalls[0] as { entry: { preset: string } }).entry.preset).toBe('gemini');
+    // 已有 'codex' 条目 → 再点 codex logo 建 codex-<4hex 随机>(2026-12-19 裁定「标识跟上随机字符串」)
+    fireEvent.click(screen.getByLabelText('添加 Codex'));
+    await waitFor(() => expect(conn.opCalls).toHaveLength(2));
+    expect(conn.opCalls[1]!.op).toBe('add');
+    expect(conn.opCalls[1]!.id).toMatch(/^codex-[0-9a-f]{8}$/);
+    expect((conn.opCalls[1] as { entry: { preset: string } }).entry.preset).toBe('codex');
     // Custom → 全字段弹窗,id 预填 custom-<8hex>
     fireEvent.click(screen.getByLabelText('自定义外置智能体'));
     await screen.findByText('新增外置智能体');
