@@ -1,0 +1,39 @@
+/**
+ * daemon 产出侧通知渲染器（spec 2026-12-26 P2 Task 2 / AGENTS.md §14 外观线）：
+ * - userNotice：daemon 语言无关地铸出「英文规范串 + 结构化 sidecar」——正文恒取词库 en 通道
+ *   （en locale 值即唯一英文来源，与写链文本零漂移），显示层经 renderNoticeText 按当前语言本地化；
+ * - renderNoticeText：解析序单点——sidecar 命中词库→msg(key, params)（当前语言，调用时求值）；
+ *   key 不在词库或无 sidecar→legacy(text)；legacy 未命中返回原样即英文原文兜底。
+ *   渲染器只做解析序，legacy 表由调用方注入（本模块对 legacy 语义零知识，不 import gui/）。
+ * 仅用于界面外观；提示词与写链文案恒英文单语，不走本模块（AGENTS.md §14）。
+ */
+import type { I18nSidecar } from '../types';
+import { MESSAGES, entryTexts, interpolate, msg } from './index';
+import type { MessageKey } from './index';
+
+export function userNotice(
+  key: MessageKey,
+  params?: Readonly<Record<string, string | number>>,
+): { text: string; i18n: I18nSidecar } {
+  const en = entryTexts(key)?.text.en;
+  // en 缺失理论不可达（locale 覆盖由 messages.coverage.test 强制）；防御性回退 raw key 且 sidecar 照附
+  const text = en === undefined ? key : interpolate(en, params ?? {});
+  return { text, i18n: params === undefined ? { key } : { key, params } };
+}
+
+export function renderNoticeText(
+  text: string,
+  i18n: I18nSidecar | undefined,
+  legacy: (md: string) => string,
+): string {
+  if (i18n === undefined) return legacy(text);
+  if (!Object.prototype.hasOwnProperty.call(MESSAGES, i18n.key)) return legacy(text);
+  return msgByRuntimeKey(i18n.key as MessageKey, i18n.params);
+}
+
+// 运行时守卫后的受控宽化：key 已先经 MESSAGES 成员校验；sidecar.params 为 wire 形态
+// （string|number 记录），编译期参数校验在 userNotice 铸造侧由 MessageKey 键入承担
+const msgByRuntimeKey = msg as (
+  key: MessageKey,
+  params?: Readonly<Record<string, string | number>>,
+) => string;
