@@ -25,6 +25,10 @@ extraResources:
   # 命中；shell:dist 前置 pnpm build 已产出
   - from: ../dist-remote
     to: dist-remote
+  # 壳文案 catalog artifact（主仓 pnpm build 经 scripts/i18n-catalog.mjs 生成，shell/src 零编译期
+  # 耦合；运行期壳侧 catalog.ts 零抛出读取，缺失/损坏回落调用方现役英文表）
+  - from: ../src/i18n/generated/shell-catalog.json
+    to: i18n/shell-catalog.json
   # cloudflared 内嵌二进制「随安装包走,不下载」**按平台下放**——见下方 win/mac/linux 各自
   # extraResources。此处不放：顶层条目对平台级是「追加」而非覆盖（app-builder-lib
   # fileMatcher.js:250 先取顶层再并 platformSpecific），留在顶层等于全平台照拷——运行期

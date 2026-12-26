@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import path from 'node:path';
-import { resolveDaemonPaths } from './paths';
+import { catalogPath, resolveDaemonPaths } from './paths';
 
 describe('resolveDaemonPaths', () => {
   it('打包态：daemon/runtime 两件指 resourcesPath/app-dist CJS 束（H3-T2 build:app 产物），dist-gui 同根，win join 形态', () => {
@@ -53,5 +53,21 @@ describe('resolveDaemonPaths', () => {
 
     // 与 resourcesPath 无关的负断言同型清偿：查 daemonEntry 原串，不走 JSON 文本形。
     expect(paths.daemonEntry).not.toContain(resourcesPath);
+  });
+});
+
+describe('catalogPath', () => {
+  it('打包态：electron-builder extraResources 平拷贝位 resourcesPath/i18n', () => {
+    const resourcesPath = 'C:\\sunshinex\\resources';
+    expect(catalogPath(true, resourcesPath, 'D:\\repo\\sunshinex')).toBe(
+      path.join(resourcesPath, 'i18n', 'shell-catalog.json'),
+    );
+  });
+
+  it('开发态：直指主仓生成物 src/i18n/generated（构建期 artifact），与 resourcesPath 无关', () => {
+    const devRepoRoot = 'D:\\repo\\sunshinex';
+    expect(catalogPath(false, 'C:\\sunshinex\\resources', devRepoRoot)).toBe(
+      path.join(devRepoRoot, 'src', 'i18n', 'generated', 'shell-catalog.json'),
+    );
   });
 });

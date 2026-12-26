@@ -36,3 +36,19 @@ export function resolveDaemonPaths(
     cliEntry: path.join(devRepoRoot, 'dist', 'cli', 'headless.js'),
   };
 }
+
+/**
+ * 解析壳文案 catalog artifact 路径（src/i18n/generated/shell-catalog.json，主仓 pnpm build
+ * 经 scripts/i18n-catalog.mjs 生成）。打包态经 electron-builder extraResources 平拷贝落
+ * resourcesPath/i18n/；开发态直指主仓生成物。与 resolveDaemonPaths 分列：四件 daemon 路径
+ * 是束/产物族，catalog 是单一构建期 JSON artifact。
+ */
+export function catalogPath(
+  isPackaged: boolean,
+  resourcesPath: string,
+  devRepoRoot: string,
+): string {
+  return isPackaged
+    ? path.join(resourcesPath, 'i18n', 'shell-catalog.json')
+    : path.join(devRepoRoot, 'src', 'i18n', 'generated', 'shell-catalog.json');
+}
