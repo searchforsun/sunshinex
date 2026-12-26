@@ -1909,7 +1909,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   padding: 8px 12px; border-radius: var(--radius-md);
   /* 2026-12-26 用户裁定「ask_question 内部还有一圈边框」：选项卡 1px 边框退役——
      选中态=中性浅底深一档分层（GUI-STYLE 铁律 5:超椭圆圆角 1px 边框即角部串珠） */
-  border: none; background: transparent;
+  border: none; border-image: none; background: transparent;
   color: var(--fg); cursor: pointer; font-size: calc(14px * var(--fz));
   transition: background 0.16s ease;
 }.ask-dock .card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.ask-dock .card-option.checked { background: color-mix(in srgb, var(--fg) 6%, transparent); }.ask-dock .card-option input { position: absolute; opacity: 0; pointer-events: none; } /* 原生控件视觉退役,卡片即选中面 */.ask-dock .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-option.checked .card-option-icon { color: var(--accent); }.ask-dock .card-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }.ask-dock .card-option-desc { color: var(--fg-tertiary); }
@@ -1922,7 +1922,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   flex: none;
   display: flex; align-items: center; gap: 10px;
   padding: 8px 12px; border-radius: var(--radius-md);
-  border: none; background: transparent;
+  border: none; border-image: none; background: transparent;
   transition: background 0.16s ease;
 }.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within { background: color-mix(in srgb, var(--fg) 3%, transparent); }/* 自由输入卡聚焦/有字=选中态:中性浅底分层(2026-12-01 用户裁定「去掉忽然的蓝色边框和区域」,蓝仅保留在 ✎ 图标) */
 .ask-dock .card-custom-card.active { background: color-mix(in srgb, var(--fg) 6%, transparent); }
@@ -6009,7 +6009,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 内嵌 AskCard 与弹窗一体(2026-11-28 十轮「选择题不要有第二个边框」;2026-12-26 复发:内圈框
    按双层 dock 整体去重——凡 sx-group-ask-dock 外框在场的 pending-card 一律不再自描边/底/内距,
    不经 .sx-group-ask-body 类,防类名漂移漏网) */
-.sx-group-ask-dock .pending-card { border: none; background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
+.sx-group-ask-dock .pending-card { border: none; border-image: none; background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
 /* 普通会话多题（2026-11-28 十二轮复裁定）：问题行上侧独立一行——左「来自 图标 名称」（子智能体
    归因时）或空,右 ‹1/N›;本轮并发工具与子智能体投递的 ask 同进这一集合分页 */
 /* 顶带边距（2026-11-28 十三轮「左右和上下合理边距」）：与正文/选项同一左缘(14px),
@@ -6520,7 +6520,6 @@ html[data-se-aa='1'] :is(
   .sx-expose-status-card,
   .sx-adv,
   .sx-qc-platform,
-  .ask-dock .pending-card,
   .sx-dd-pop,
   .file-palette,
   .ref-palette,
@@ -6658,13 +6657,9 @@ html[data-se-aa='1'] .sx-expose-gate-step.warn {
 html[data-se-aa='1'] .sx-expose-gate-step.error {
   border-image: var(--se-border-err-soft) 44 / 22px / 0 stretch;
 }
-html[data-se-aa='1'] :is(.ask-dock .card-option, .ask-dock .card-custom-card) {
-  border-color: transparent;
-  border-image: var(--se-border) 44 / 22px / 0 stretch;
-}
-html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within, .ask-dock .card-option.checked, .ask-dock .card-custom-card.active) {
-  border-image: var(--se-border-strong) 44 / 22px / 0 stretch;
-}
+/* 2026-12-26 用户裁定「ask_question 内圈/外圈边框去不掉」：ask 选项卡/自由输入卡/内层 pending-card
+   退出超椭圆九宫格描边（border-image 的 22px 宽度在 border:none 下仍照画 1px 描边环）——
+   无边框中性浅底分层，彻底无描边环 */
 
 /* ===== 会话冷开过渡面（2026-12-02 用户反馈「切换会话 3-5s，航向卡了，能不能先切会话再加载」）：
    侧栏冷点会话即盖主区（attach 后台走），先切会话面再等数据；.sx-main 已 position:relative */

@@ -296,6 +296,10 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     expect(css).toMatch(/\.ask-dock \.card-custom-card \{[^}]*border: none;/);
     expect(css).toMatch(/\.ask-dock \.card-custom-card\.active \{ background: color-mix\(in srgb, var\(--fg\) 6%, transparent\)/);
     expect(css).not.toMatch(/\.ask-dock \.(?:card-option\.checked|card-custom-card\.active) \{[^}]*border-color/);
+    // border-image 22px 宽度在 border:none 下仍画 1px 九宫格描边环——ask 卡三件套须退出全部 AA 描边/填充组
+    expect(css).not.toContain(':is(.ask-dock .card-option, .ask-dock .card-custom-card)');
+    expect(css).not.toMatch(/\.sx-qc-platform,\s+\.ask-dock \.pending-card/);
+    expect(css).toContain('.sx-group-ask-dock .pending-card { border: none; border-image: none;');
     expect(/\.ask-dock \.card-option\.checked \{([^}]*)\}/.exec(css)![1]).not.toContain('var(--accent)');
     expect(css).toContain('.sx-expose-retry-icon:hover { border-color: var(--border-strong); color: var(--fg)');
     expect(css).not.toMatch(/\.sx-raw-editor:focus \{[^}]*var\(--accent\)/);
