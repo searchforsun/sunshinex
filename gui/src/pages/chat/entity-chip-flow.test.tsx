@@ -391,3 +391,38 @@ describe('未知协议/原始目标标签不外露字段', () => {
     expect(bubble.container.textContent).not.toContain('session:');
   });
 });
+
+describe('命令实体气泡/队列面纯文本态', () => {
+  // 2026-12-27 用户报障「⌘ status 芯片 pill 不是普通用户气泡」：服务端命令行落档是
+  // mdlink 形态，此前走 EntityLinkChip（⌘ 图标+胶囊）与手打斜杠 token 臂（纯 accent 文本）分叉，
+  // 乐观回显/权威行两态跳变；现两形态在气泡/队列面统一纯 accent 文本 `/名称`。
+  it('mdlink 与 ⟦token⟧ 两形态均渲染纯文本 /名称，无 chip 无图标；composer 高亮层与模型 md 芯片不受影响', () => {
+    // 转录气泡：服务端命令行 mdlink 形态（协议命令本地回显跳过，气泡即此形态）
+    const bubble = render(<div>{renderMentionSpans('[status](cmd:status)')}</div>);
+    const cmdSpan = bubble.container.querySelector('.hn-cmd');
+    expect(cmdSpan).not.toBeNull();
+    expect(cmdSpan?.textContent).toBe('/status');
+    expect(bubble.container.querySelector('.entity-link')).toBeNull();
+    expect(bubble.container.querySelector('svg')).toBeNull();
+    // 队列/编辑回填：⟦   status⟧ token 形态同构
+    const ledger = new Map<string, EntityRef>();
+    const tok = mintEntityToken({ kind: 'cmd', id: 'status', label: 'status' }, '', ledger);
+    const queued = render(<div>{renderMentionSpans(tok, undefined, undefined, undefined, false, null, ledger)}</div>);
+    expect(queued.container.querySelector('.hn-cmd')?.textContent).toBe('/status');
+    expect(queued.container.querySelector('.entity-link')).toBeNull();
+    expect(queued.container.querySelector('svg')).toBeNull();
+    // 输入框高亮层（composer=true）保持原文等宽高亮态，不受气泡规则影响
+    const comp = render(
+      <div className="sx-composer-highlight">{renderMentionSpans('[status](cmd:status)', undefined, undefined, undefined, true)}</div>,
+    );
+    expect(comp.container.querySelector('.hn-entity-raw')).not.toBeNull();
+    expect(comp.container.querySelector('.hn-cmd')).toBeNull();
+    // 模型输出 md（md-render 面）命令芯片照旧——纯文本态只属用户消息面
+    const modelMd = render(
+      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
+        {'<cmd:status>'}
+      </ReactMarkdown>,
+    );
+    expect(modelMd.container.querySelector('.entity-link')?.textContent).toBe('status');
+  });
+});

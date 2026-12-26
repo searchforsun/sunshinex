@@ -391,6 +391,13 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
             </span>
           );
         }
+        // 命令实体 mdlink（面板芯片展开落档/服务端命令行形态）在气泡/队列面：纯 accent 文本行
+        // `/名称`——与手打斜杠 token 臂（下方 cmd/skill 分支）同构，乐观回显与权威行、手打与
+        // 芯片两提交形态同渲染零跳变，⌘ 图标与 chip 胶囊不再出现（2026-12-27 用户报障
+        // 「⌘ status 芯片 pill 不是普通用户气泡」）；其余实体芯片（会话/子智能体/团队等）照旧
+        if (entity.kind === 'cmd') {
+          return <span key={i} className="hn hn-cmd">{`/${entity.label}`}</span>;
+        }
         return <EntityLinkChip key={i} entity={entity} label={rawEntityLabel ? entity.label : full} />;
       }
       const anchorM = / (L\d+(?:-L\d+)?)$/.exec(full);
@@ -489,6 +496,10 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
               <span className="hn-ref-at" aria-hidden="true">⟧</span>
             </span>
           );
+        }
+        // 命令实体 token（⟦   名称⟧ 队列/退回形态）同 mdlink 臂：纯 accent 文本 `/名称`
+        if (entity.kind === 'cmd') {
+          return <span key={i} className="hn hn-cmd">{`/${entity.label}`}</span>;
         }
         return <EntityLinkChip key={i} entity={entity} label={inner} />;
       }
