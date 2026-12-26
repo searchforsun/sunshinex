@@ -22,7 +22,6 @@ import { useCommandPalette, skillEntityRef } from './chat/use-command-palette';
 import { useChannelJournalInfo } from './chat/use-channel-bound';
 import { TerminalDock } from '../tabs/terminal-dock';
 import { ChatTopbar } from './chat/ChatTopbar';
-import { GoalBanner } from './chat/GoalBanner';
 import { useChatDerived, useCommandRunning, useEntryTexts, useRunFooterOfStable, useTurnLatestByPath, syncSubagentsOf } from './chat/use-chat-derived';
 import { flushScrollMem, peekScrollAnchor, peekScrollPos, saveScrollPos } from './chat/scroll-mem';
 import { isProgBottom, markProgBottom, syncOverflowAnchor, useChatScroll, chatAnchorOf } from './chat/use-chat-scroll';
@@ -823,6 +822,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
         changesTotal={changesTotal}
         blocks={dynBlocks}
+        goals={goals}
         conn={conn}
         onOpenTab={onOpenTab}
         onOpError={onOpError}
@@ -839,8 +839,6 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         onOpenGroupChat={onOpenGroupChat}
       />
       ) : null}
-
-      {active && goals.length > 0 ? <GoalBanner goals={goals} /> : null}
 
       <ChatTranscript
         active={active}

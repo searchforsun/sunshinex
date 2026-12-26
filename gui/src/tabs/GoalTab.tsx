@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Pause, Play, SquarePen, Target } from 'lucide-react';
+import { ChevronDown, ChevronRight, Goal, Pause, Play, SquarePen } from 'lucide-react';
 import { t } from '../i18n';
 import type { Connection } from '../connection';
 import type { GoalRun } from '../../../src/types';
@@ -98,7 +98,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
             <section key={goal.id} className="goal-card" data-goal-card={goal.id}>
               <header className="goal-card-head">
                 <span className="goal-card-icon" aria-hidden="true">
-                  {running ? <span className="run-spinner" /> : <Target size={15} strokeWidth={1.75} />}
+                  {running ? <span className="run-spinner" /> : <Goal size={15} strokeWidth={1.75} />}
                 </span>
                 <span className="goal-card-title" data-tip={goal.text}>{goalDisplayName(goal.text)}</span>
                 <span className={`goal-card-status ${goal.status}`}>{goalStatusLabel(goal.status)}</span>

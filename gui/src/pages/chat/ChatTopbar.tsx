@@ -13,6 +13,7 @@ import { NewSunxDialog } from '../../welcome/NewSunxDialog';
 import { SessionRowMenu } from '../../components/session-row-menu';
 import { BusyContent } from '../../components/busy';
 import { TitleMetaCard } from './chat-topbar-title-card';
+import { GoalBanner } from './GoalBanner';
 import { isSeenHydrated, loadSeenMap, markSeenHydrated, persistSeenMap, stampSeen, suppressAutoSeen } from '../../sidebar/project-menu-util';
 import type { PinEntry } from '../../sidebar/pin-store';
 import { COPY_RESET_MS } from '../../use-copy-feedback';
@@ -119,6 +120,9 @@ interface ChatTopbarProps {
   readonly running: boolean;
   /** 顶栏动态信息块(「最近两轮最后生效块」) */
   readonly blocks?: readonly import('./ChatTopbar').DynBlock[];
+  /** /goal 目标记录(2026-12-26 用户裁定「目标芯片显示在顶栏,和后台命令和任务一起」)——
+   *  最新一条入芯片(运行中=转圈+目标名;终态=Goal 旗靶+目标名+灰状态字),点击开目标页签 */
+  readonly goals?: readonly import('../../../src/types').GoalRun[];
 
   readonly conn: Connection;
   readonly onOpenTab?: ((type: 'tasks' | 'agents' | 'bgtasks' | 'diff' | 'plans' | 'subagents') => void);
@@ -152,7 +156,7 @@ interface ChatTopbarProps {
 /** memo——宿主 Chat 的草稿 state 每键重渲整棵树,顶栏 props(值 +
  *  App/会话 hook 的稳定回调)与打字无关,memo 让按键帧整段跳过重渲 */
 export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.Element {
-  const { fixedTitle, titleEditing, titleDraft, setTitleDraft, commitTitle, setTitleEditing, displayTitle, sessionKind, onAdoptTitle, sessionId, channelChatId, blocks, conn, onOpenTab, onOpError, archived, onArchive, journalId, root, onSessionsMutated, pins: pinsList, persistPins, menuClosed, onToggleMenu, nav, changesTotal, onOpenGroupChat } = props;
+  const { fixedTitle, titleEditing, titleDraft, setTitleDraft, commitTitle, setTitleEditing, displayTitle, sessionKind, onAdoptTitle, sessionId, channelChatId, blocks, goals, conn, onOpenTab, onOpError, archived, onArchive, journalId, root, onSessionsMutated, pins: pinsList, persistPins, menuClosed, onToggleMenu, nav, changesTotal, onOpenGroupChat } = props;
   // 远程工作区根(Task 14,spec §9):ssh:// 形态会话根——「打开」分体钮(资源管理器/编辑器)不渲染,
   // 编辑器清单探测同拍跳过(daemon editors 直调对远程根 400 拒[T10 面],前端隐藏=双保险);
   // root==='default' 字面量与本地路径不受影响,远程暴露模式既有隐藏面不变。
@@ -693,6 +697,8 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             <MoreHorizontal size={16} strokeWidth={1.75} />
           </button>
         )}
+        {/* 目标芯片(与后台命令/任务同簇;空清单自身返回 null) */}
+        <GoalBanner goals={goals ?? []} />
         {/* 「上面的状态普通模式下应该也显示,不然用户怎么去看当前状态」:
             计数按钮组=会话当前状态可视面,两种模式都显示(空 blocks 自身返回 null) */}
         <ChatDynButtons blocks={blocks ?? []} onOpenTab={onOpenTab} />

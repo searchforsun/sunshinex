@@ -12,7 +12,7 @@ import { SideChatComposer } from './side-chat-composer';
 import { useAgentActivities } from '../agent-activities-context';
 import { t } from '../i18n';
 import { newId } from '../../../src/ids';
-import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound, Target } from 'lucide-react';
+import { FileText, GitCompare, FileDiff, Goal, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import { BoardEmptyState } from './tab-bits';
 import type { SingletonProbe, TabTypeId, TabParams } from './tab-state';
@@ -176,7 +176,7 @@ export const TAB_ICONS: Partial<Record<TabTypeId, typeof FileText>> = {
   sunxboard: KanbanSquare, // SUNX 总览页(spec §17.3;与侧栏 SUNX 组头看板钮同件)
   terminal: SquareTerminal, // G8b 缓议清偿(G8d U-D21 同步)
   web: Globe, // G8d 内嵌网页标签
-  goal: Target, // /goal 目标页签
+  goal: Goal, // /goal 目标页签(旗靶=flag+球,非纯靶心——2026-12-26 用户裁定)
 };
 
 interface TabTypeEntry {
