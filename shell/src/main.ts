@@ -1,14 +1,16 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, Tray, webContents } from 'electron';
-import { resolveDaemonPaths } from './lib/paths';
+import { resolveDaemonPaths, catalogPath } from './lib/paths';
+import { loadCatalog } from './lib/catalog';
 import { clampSize, lockedDragBounds } from './lib/window-drag';
 import { sendWinH } from './lib/voice-dictate';
 import { appUrl, LOOPBACK } from './lib/app-url';
 import { parseSmokeArgv } from './lib/smoke';
 import { readDebugPort, verifyDebugPort } from './lib/debug-port';
-import { pickTrayRecents, resolveUiLang, resolveUiLangFromSetting, SHOW_ACCELERATOR, shouldHideOnClose, trayMenu, untitledSession } from './lib/lifecycle';
+import { daemonStartFailedText, pickTrayRecents, resolveUiLang, resolveUiLangFromSetting, SHOW_ACCELERATOR, shouldHideOnClose, trayMenu, untitledSession } from './lib/lifecycle';
 import { canOpenExternal } from './lib/open-external';
+import type { ShellCatalog } from './lib/catalog';
 import type { TrayAction, TrayRecent, UiLang } from './lib/lifecycle';
 import { TRAY_ICON_DATA_URL } from './lib/tray-icon';
 import { PRODUCT_LOGO_DATA_URL } from './lib/product-logo';
@@ -44,6 +46,11 @@ const DAEMON_CLOSE_TIMEOUT_MS = 5_000;
  *  设置——SUNSHINEX_LANGUAGE 槽(GUI 设置页写入,reloadSettingsChain 运行时刷新)优先,
  *  OS locale 仅缺省兜底。取函数不取装配期常量:右键即取当前值,改语言无需重启。 */
 const trayLang = (): UiLang => resolveUiLangFromSetting(process.env.SUNSHINEX_LANGUAGE) ?? resolveUiLang(app.getLocale());
+
+/** 壳文案 catalog 现取现读（两态路径与 resolveDaemonPaths 同源取值：打包态 resourcesPath 平拷贝位，
+ *  开发态主仓生成物）。零抛出——读失败/缺档返回 undefined，查询点回落 lifecycle 现役表。 */
+const shellCatalog = (): ShellCatalog | undefined =>
+  loadCatalog(catalogPath(app.isPackaged, process.resourcesPath, path.resolve(app.getAppPath(), '..')));
 
 let daemon: ShellDaemon | undefined;
 /** computer-use 桌面悬浮指示器（Windows 最上层顶部）：daemon 帧驱动，惰性建窗 */
@@ -102,7 +109,7 @@ const runQuit = (): void => {
 /** 托盘最近会话:/workspaces 枚举工作区 → 各 /sessions?root= 并发拉取,跨工作区按活跃度取前 5
  *  (/sessions/recent 只含默认工作区,托盘要全部项目)。回环直连 daemon,1.5s 有界——拉取失败/超时
  *  整组省略,菜单其余两组照常弹出 */
-async function fetchTrayRecents(lang: UiLang): Promise<TrayRecent[]> {
+async function fetchTrayRecents(lang: UiLang, catalog: ShellCatalog | undefined): Promise<TrayRecent[]> {
   if (daemon === undefined) return [];
   const base = `http://${LOOPBACK}:${daemon.port}`;
   const headers = { authorization: `Bearer ${daemon.token}` };
@@ -118,7 +125,7 @@ async function fetchTrayRecents(lang: UiLang): Promise<TrayRecent[]> {
     const lists = await Promise.allSettled(
       roots.map(async (root) => {
         const rows = await get<Array<{ id: string; updatedAt: number; title?: string; firstUser?: string }>>(`/sessions?root=${encodeURIComponent(root)}`);
-        return rows.map((r): TrayRecent => ({ journalId: r.id, root, updatedAt: r.updatedAt, label: r.title ?? r.firstUser ?? untitledSession(lang) }));
+        return rows.map((r): TrayRecent => ({ journalId: r.id, root, updatedAt: r.updatedAt, label: r.title ?? r.firstUser ?? untitledSession(lang, catalog) }));
       }),
     );
     return pickTrayRecents(lists.flatMap((x) => (x.status === 'fulfilled' ? x.value : [])));
@@ -189,9 +196,10 @@ if (!app.requestSingleInstanceLock()) {
       }
     } catch (err) {
       // 同步记日志再弹原生错误框（Windows 上 showErrorBox 阻塞至确认）；exit 1 携码强退
-      // （app.quit 无携码形参，退出码语义由 app.exit 承担）
+      // （app.quit 无携码形参，退出码语义由 app.exit 承担）。错误框文案走 catalog 双语查询，
+      // artifact 缺失回落 daemonStartFailedText 内置兜底表。
       console.error('[shell] daemon 启动失败:', err);
-      dialog.showErrorBox('Sunshinex', `daemon 启动失败: ${err instanceof Error ? err.message : String(err)}`);
+      dialog.showErrorBox('Sunshinex', daemonStartFailedText(trayLang(), err instanceof Error ? err.message : String(err), shellCatalog()));
       app.exit(1);
       return;
     }
@@ -635,10 +643,11 @@ if (!app.requestSingleInstanceLock()) {
       if (trayPending) return;
       trayPending = true;
       const lang = trayLang();
-      void fetchTrayRecents(lang).then((recents) => {
+      const catalog = shellCatalog();
+      void fetchTrayRecents(lang, catalog).then((recents) => {
         trayPending = false;
         const popup = Menu.buildFromTemplate(
-          trayMenu(lang, recents).map((item): Electron.MenuItemConstructorOptions => {
+          trayMenu(lang, recents, catalog).map((item): Electron.MenuItemConstructorOptions => {
             if (item.type === 'separator') return { type: 'separator' };
             if (item.type === 'show') return { label: item.label, accelerator: item.accelerator, registerAccelerator: false, click: focusMainWindow };
             if (item.type === 'quit') return { label: item.label, click: runQuit };

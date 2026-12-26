@@ -1848,6 +1848,70 @@
         "text": "只读"
       }
     },
+    "shell.dialog.daemonStartFailed": {
+      "en": {
+        "text": "daemon failed to start: {message}"
+      },
+      "zh": {
+        "text": "daemon 启动失败: {message}"
+      }
+    },
+    "shell.session.untitled": {
+      "en": {
+        "text": "New session"
+      },
+      "zh": {
+        "text": "新会话"
+      }
+    },
+    "shell.tray.clearCache": {
+      "en": {
+        "text": "Clear cache"
+      },
+      "zh": {
+        "text": "清理缓存"
+      }
+    },
+    "shell.tray.newChat": {
+      "en": {
+        "text": "New chat"
+      },
+      "zh": {
+        "text": "新对话"
+      }
+    },
+    "shell.tray.quit": {
+      "en": {
+        "text": "Quit"
+      },
+      "zh": {
+        "text": "退出"
+      }
+    },
+    "shell.tray.settings": {
+      "en": {
+        "text": "Settings"
+      },
+      "zh": {
+        "text": "设置"
+      }
+    },
+    "shell.tray.shortcuts": {
+      "en": {
+        "text": "Keyboard shortcuts"
+      },
+      "zh": {
+        "text": "快捷键"
+      }
+    },
+    "shell.tray.show": {
+      "en": {
+        "text": "Open Sunshinex"
+      },
+      "zh": {
+        "text": "打开 Sunshinex"
+      }
+    },
     "sunx.field.charter": {
       "en": {
         "text": "Charter",

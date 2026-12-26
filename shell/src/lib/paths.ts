@@ -39,7 +39,7 @@ export function resolveDaemonPaths(
 
 /**
  * 解析壳文案 catalog artifact 路径（src/i18n/generated/shell-catalog.json，主仓 pnpm build
- * 经 scripts/i18n-catalog.mjs 生成）。打包态经 electron-builder extraResources 平拷贝落
+ * 经 scripts/i18n-build.mjs 生成）。打包态经 electron-builder extraResources 平拷贝落
  * resourcesPath/i18n/；开发态直指主仓生成物。与 resolveDaemonPaths 分列：四件 daemon 路径
  * 是束/产物族，catalog 是单一构建期 JSON artifact。
  */

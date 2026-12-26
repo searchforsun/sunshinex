@@ -25,7 +25,7 @@ extraResources:
   # 命中；shell:dist 前置 pnpm build 已产出
   - from: ../dist-remote
     to: dist-remote
-  # 壳文案 catalog artifact（主仓 pnpm build 经 scripts/i18n-catalog.mjs 生成，shell/src 零编译期
+  # 壳文案 catalog artifact（主仓 pnpm build 经 scripts/i18n-build.mjs 生成，shell/src 零编译期
   # 耦合；运行期壳侧 catalog.ts 零抛出读取，缺失/损坏回落调用方现役英文表）
   - from: ../src/i18n/generated/shell-catalog.json
     to: i18n/shell-catalog.json

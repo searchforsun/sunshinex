@@ -5,6 +5,7 @@ import { commonMessages } from './common';
 import { errorMessages } from './errors';
 import { noticeMessages } from './notices';
 import { settingsMessages } from './settings';
+import { shellMessages } from './shell';
 import { sunxMessages } from './sunx';
 import { teamMessages } from './team';
 import { tuiMessages } from './tui';
@@ -16,6 +17,7 @@ export const MESSAGES = {
   ...errorMessages,
   ...noticeMessages,
   ...settingsMessages,
+  ...shellMessages,
   ...sunxMessages,
   ...teamMessages,
   ...tuiMessages,

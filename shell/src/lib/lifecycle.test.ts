@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { pickTrayRecents, QUIT_STEPS, resolveUiLang, resolveUiLangFromSetting, SHOW_ACCELERATOR, shouldHideOnClose, TRAY_RECENT_LIMIT, trayLabel, trayMenu } from './lifecycle';
+import { daemonStartFailedText, pickTrayRecents, QUIT_STEPS, resolveUiLang, resolveUiLangFromSetting, SHOW_ACCELERATOR, shouldHideOnClose, TRAY_RECENT_LIMIT, trayLabel, trayMenu, untitledSession } from './lifecycle';
+import type { ShellCatalog } from './catalog';
 import type { TrayRecent } from './lifecycle';
 
 describe('shouldHideOnClose', () => {
@@ -94,5 +95,78 @@ describe('QUIT_STEPS', () => {
     expectTypeOf(QUIT_STEPS).toEqualTypeOf<
       readonly ['daemon-close', 'app-quit']
     >();
+  });
+});
+
+/** 与现役表/src/i18n locales 同文的最小 catalog 注入物(同源断言锚:locales 或 lifecycle 现役表
+ *  任一侧改文案,此物即与该侧失真变红) */
+const SAME: ShellCatalog = {
+  version: 1,
+  locales: ['en', 'zh'],
+  messages: {
+    'shell.tray.newChat': { en: { text: 'New chat' }, zh: { text: '新对话' } },
+    'shell.tray.settings': { en: { text: 'Settings' }, zh: { text: '设置' } },
+    'shell.tray.shortcuts': { en: { text: 'Keyboard shortcuts' }, zh: { text: '快捷键' } },
+    'shell.tray.clearCache': { en: { text: 'Clear cache' }, zh: { text: '清理缓存' } },
+    'shell.tray.show': { en: { text: 'Open Sunshinex' }, zh: { text: '打开 Sunshinex' } },
+    'shell.tray.quit': { en: { text: 'Quit' }, zh: { text: '退出' } },
+    'shell.session.untitled': { en: { text: 'New session' }, zh: { text: '新会话' } },
+    'shell.dialog.daemonStartFailed': { en: { text: 'daemon failed to start: {message}' }, zh: { text: 'daemon 启动失败: {message}' } },
+  },
+};
+
+/** 分叉 catalog:覆盖部分 key 且值偏离现役表,其余 key 缺失(验 catalog 优先+缺失回落) */
+const DIVERGED: ShellCatalog = {
+  version: 1,
+  locales: ['en', 'zh'],
+  messages: {
+    'shell.tray.newChat': { en: { text: 'New chat!' }, zh: { text: '新对话!' } },
+    'shell.session.untitled': { en: { text: 'Untitled' }, zh: { text: '未命名会话' } },
+    'shell.dialog.daemonStartFailed': { en: { text: 'daemon start failed: {message}' }, zh: { text: 'daemon 启动失败：{message}' } },
+  },
+};
+
+describe('trayMenu catalog 注入(artifact 优先,现役表兜底)', () => {
+  it('catalog 与现役表同文 → 输出与无 catalog 完全一致(同源证明)', () => {
+    expect(trayMenu('zh', [], SAME)).toEqual(trayMenu('zh'));
+    expect(trayMenu('en', [], SAME)).toEqual(trayMenu('en'));
+  });
+
+  it('catalog 分叉 → catalog 值胜出;未覆盖 key 回落现役表', () => {
+    const items = trayMenu('en', [], DIVERGED);
+    expect(items.map((i) => (i.type === 'separator' ? '—' : i.label))).toEqual([
+      'New chat!', 'Settings', 'Keyboard shortcuts', 'Clear cache', '—', 'Open Sunshinex', 'Quit',
+    ]);
+  });
+});
+
+describe('untitledSession(无 catalog=现役字面量;catalog 命中优先)', () => {
+  it('无 catalog:zh 新会话/en New session(现行为不变)', () => {
+    expect(untitledSession('zh')).toBe('新会话');
+    expect(untitledSession('en')).toBe('New session');
+  });
+
+  it('catalog 注入:同文同源;分叉值胜出', () => {
+    expect(untitledSession('zh', SAME)).toBe('新会话');
+    expect(untitledSession('en', SAME)).toBe('New session');
+    expect(untitledSession('zh', DIVERGED)).toBe('未命名会话');
+    expect(untitledSession('en', DIVERGED)).toBe('Untitled');
+  });
+});
+
+describe('daemonStartFailedText(main.ts 错误框正文;en 为新写规范串)', () => {
+  it('catalog 同文:占位符替换后与现役形态逐字一致(zh 半角冒号+空格)', () => {
+    expect(daemonStartFailedText('zh', 'ECONNREFUSED', SAME)).toBe('daemon 启动失败: ECONNREFUSED');
+    expect(daemonStartFailedText('en', 'ECONNREFUSED', SAME)).toBe('daemon failed to start: ECONNREFUSED');
+  });
+
+  it('无 catalog:zh 回落现行中文逐字,en 落新写规范串', () => {
+    expect(daemonStartFailedText('zh', 'boom')).toBe('daemon 启动失败: boom');
+    expect(daemonStartFailedText('en', 'boom')).toBe('daemon failed to start: boom');
+  });
+
+  it('catalog 分叉:catalog 值胜出(含 zh 全角冒号形态,逐字采用)', () => {
+    expect(daemonStartFailedText('zh', 'boom', DIVERGED)).toBe('daemon 启动失败：boom');
+    expect(daemonStartFailedText('en', 'boom', DIVERGED)).toBe('daemon start failed: boom');
   });
 });
