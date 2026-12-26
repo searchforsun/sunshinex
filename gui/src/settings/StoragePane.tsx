@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { CacheClearResp, CacheStatusResp, SettingsKeyRow, SettingsView } from '../connection-types';
-import { t } from '../i18n';
+import { describe, msg, t } from '../i18n';
 import { errText, fmtBytes, relTime } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { cacheClearResultText, clearCacheAll } from '../cache-clear';
 import { useAutoToast } from '../use-auto-toast';
-import { KEY_DESCRIPTIONS } from './SettingsForm';
 import { BusyContent } from '../components/busy';
 
 /**
@@ -149,7 +148,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
 
   /** 浏览器 HTTP 缓存行(壳桥在场才显;单独清=只调壳桥) */
   const hasHttpCache = typeof window !== 'undefined' && window.sunshinexWindow?.clearHttpCache !== undefined;
-  const desc = KEY_DESCRIPTIONS.archiveRetentionDays;
+  const desc = describe('settings.key.archiveRetentionDays');
   const retention = cache?.retention;
   const categories = cache?.categories ?? [];
 
@@ -165,10 +164,10 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
             <div className="sx-setting-main">
               <div className="sx-setting-title">
                 <span className="sx-setting-label" data-tip="archiveRetentionDays">
-                  {desc !== undefined ? t(desc.label.en, desc.label.zh) : 'archiveRetentionDays'}
+                  {msg('settings.key.archiveRetentionDays')}
                 </span>
               </div>
-              {desc !== undefined && <p className="sx-setting-desc">{t(desc.en, desc.zh)}</p>}
+              {desc !== undefined && <p className="sx-setting-desc">{desc}</p>}
             </div>
             <div className="sx-setting-ctl">
               <input

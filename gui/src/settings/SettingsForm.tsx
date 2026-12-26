@@ -8,7 +8,8 @@ import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, Cod
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
-import { parseLanguage, setGuiLanguage, t } from '../i18n';
+import { describe, entryTexts, msg, parseLanguage, setGuiLanguage, t } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
 import { DirPicker, type DirPickerConn } from './DirPicker';
@@ -81,10 +82,10 @@ export interface SettingsGroupDef {
   readonly developerRow?: boolean;
 }
 
-/** 面板配置:id(导航/重挂键)+title(导航项与面板标题双语对)+groups(分组卡列)+记忆概览行开关 */
+/** 面板配置:id(导航/重挂键)+title(面板标题词库 key,导航项与面板标题共用)+groups(分组卡列)+记忆概览行开关 */
 export interface SettingsPaneDef {
   readonly id: string;
-  readonly title: { readonly en: string; readonly zh: string };
+  readonly title: MessageKey;
   readonly groups: readonly SettingsGroupDef[];
   /** 记忆面板:true = 顶部概览行(memoryStats 只读) */
   readonly memoryOverview?: boolean;
@@ -101,106 +102,73 @@ export interface SettingsFormConn {
   dirpicker?: DirPickerConn['dirpicker'];
 }
 
-/** 键描述(i18n 补全):label=行标题短标签双语对(desc 分离)——行标题不再
- *  裸显键名(language/projectsDir 中文页露英文);标题显本地化 label,键名降为 data-tip。
- *  en/zh=说明句(既有) */
-export const KEY_DESCRIPTIONS: Record<string, { label: { en: string; zh: string }; en: string; zh: string }> = {
-  language: { label: { en: 'Language', zh: '语言' }, en: 'Language for the app UI', zh: '界面语言' },
-  shell: { label: { en: 'Shell', zh: 'Shell' }, en: 'Shell used for command execution', zh: '命令执行所用 shell' },
-  projectsDir: { label: { en: 'Projects directory', zh: '项目目录' }, en: 'Root directory of workspace registry', zh: '工作区注册表根目录' },
-  userSkillsDir: { label: { en: 'User skills directory', zh: '用户技能目录' }, en: 'Global user skills directory', zh: '全局用户技能目录' },
-  globalAgents: { label: { en: 'Global AGENTS.md', zh: '全局 AGENTS.md' }, en: 'Directory holding the global AGENTS.md', zh: '全局 AGENTS.md 所在目录' },
-  model: { label: { en: 'Default model', zh: '默认模型' }, en: 'Default model id', zh: '缺省模型 id' },
-  modelSmall: { label: { en: 'Small-tier model', zh: 'small 档模型' }, en: 'Model bound to small tier', zh: 'small 档绑定模型' },
-  modelMedium: { label: { en: 'Medium-tier model', zh: 'medium 档模型' }, en: 'Model bound to medium tier', zh: 'medium 档绑定模型' },
-  modelLarge: { label: { en: 'Large-tier model', zh: 'large 档模型' }, en: 'Model bound to large tier', zh: 'large 档绑定模型' },
-  tier: { label: { en: 'Model tier', zh: '模型档位' }, en: 'Default model tier', zh: '缺省模型档位' },
-  reasoningEffort: { label: { en: 'Reasoning effort', zh: '思考强度' }, en: 'Reasoning effort for requests', zh: '请求思考强度' },
-  baseUrl: { label: { en: 'API base URL', zh: 'API 地址' }, en: 'OpenAI-compatible API base URL', zh: 'OpenAI 兼容 API 地址' },
-  contextWindow: { label: { en: 'Context window', zh: '上下文窗口' }, en: 'Model context window in tokens', zh: '模型上下文窗口，单位为 tokens' },
-  compactionThreshold: {
-    label: { en: 'Compaction threshold', zh: '上下文压缩阈值' },
-    en: 'Auto-compact when context usage reaches this percent, valid from 10 to 95',
-    zh: '上下文占用达到该百分比时自动压缩，可设 10 到 95',
-  },
-  toolOutputLimit: {
-    label: { en: 'Tool output limit', zh: '工具输出上限' },
-    en: 'Max characters in a single tool result. Longer output is truncated to the preview length and the full text is saved to disk',
-    zh: '单次工具结果的字符上限。超出时截断为预览长度，并将全文保存到磁盘',
-  },
-  toolOutputPreview: {
-    label: { en: 'Truncated preview length', zh: '截断预览长度' },
-    en: 'Leading characters kept in context when a tool result exceeds the limit. Cannot exceed the limit above',
-    zh: '工具结果超限时保留在上下文中的开头字符数。不得超过上方上限',
-  },
-  maxTokens: { label: { en: 'Max tokens', zh: '单请求上限' }, en: 'Hard cap on tokens per request. 0 means no limit', zh: '单请求 token 硬顶。0 表示不限制' },
-  subagentModel: {
-    label: { en: 'Subagent model', zh: '子智能体模型' },
-    en: 'Model and reasoning effort for subagents. Empty follows the main conversation',
-    zh: '子智能体使用的模型与思考强度。留空跟随主对话',
-  },
-  subagentReasoningEffort: {
-    label: { en: 'Subagent reasoning effort', zh: '子智能体思考强度' },
-    en: 'Reasoning effort for subagents',
-    zh: '子智能体思考强度',
-  },
-  subagentTokenCap: { label: { en: 'Subagent cap', zh: '子智能体上限' }, en: 'Token cap for subagents. 0 means no limit', zh: '子智能体 token 上限。0 表示不限制' },
-  teamTokenCap: { label: { en: 'Team cap', zh: '团队上限' }, en: 'Token cap for the team registry. 0 means no limit', zh: '团队注册表 token 上限。0 表示不限制' },
-  agentTeams: {
-    label: { en: 'Agent teams', zh: '智能体团队' },
-    en: 'When off, hides the Agent teams tab and does not inject team tools',
-    zh: '关闭后隐藏智能体团队页签且不注入团队工具',
-  },
-  maxSteps: { label: { en: 'Max steps', zh: '最大步数' }, en: 'Max reactor steps per run', zh: '单 run 最大 reactor 步数' },
-  maxLoopIterations: { label: { en: 'Loop iterations', zh: '修正环轮数' }, en: 'Max verify-fix loop iterations', zh: '验收修正环最大轮数' },
-  maxGraphNodes: { label: { en: 'Graph nodes', zh: '链路节点数' }, en: 'Max graph nodes per pipeline', zh: '全链路最大节点步数' },
-  maxWakeChain: {
-    label: { en: 'Auto-wake limit', zh: '自动唤醒上限' },
-    en: 'Max consecutive auto-wakes with no user message in between',
-    zh: '两次用户消息之间连续自动唤醒的上限',
-  },
-  readFence: { label: { en: 'Read fence', zh: '读审批围栏' }, en: 'Read-approval fence mode', zh: '读审批围栏模式' },
-  sandbox: { label: { en: 'Sandbox', zh: '命令沙箱' }, en: 'Command sandbox policy', zh: '命令沙箱策略' },
-  networkPolicy: {
-    label: { en: 'Network policy', zh: '网络策略' },
-    en: 'When on, subprocess traffic goes through the local filter proxy and only loopback and allowlisted hosts are reachable. Off connects directly',
-    zh: '开启后子进程出站经本地过滤代理，仅放行回环与放行域名清单中的主机。关闭即直连',
-  },
-  isolation: { label: { en: 'Isolation', zh: '隔离后端' }, en: 'Isolation backend', zh: '隔离后端' },
-  autoMemory: { label: { en: 'Memory pipeline', zh: '记忆管线' }, en: 'Persistent memory pipeline', zh: '持久记忆管线' },
-  learnedSkills: { label: { en: 'Learned skills', zh: '技能沉淀' }, en: 'Learned skills pipeline', zh: '学习技能沉淀管线' },
-  terminalDock: { label: { en: 'Terminal', zh: '终端' }, en: 'Terminal dock under the chat composer', zh: '主对话输入框下方的内嵌终端下栏' },
-  learnedSkillLimit: { label: { en: 'Skill capacity', zh: '技能容量' }, en: 'Learned skill capacity', zh: '学习技能容量上限' },
-  memoryIdleKickMs: { label: { en: 'Memory idle kick', zh: '记忆空闲触发' }, en: 'Idle kick for memory pipeline in milliseconds', zh: '记忆管线空闲触发间隔，单位为毫秒' },
-  stepDigestMaxSteps: { label: { en: 'Digest max steps', zh: '摘要归纳步数' }, en: 'Digest: max steps summarized', zh: '摘要:最大归纳步数' },
-  stepDigestItemChars: { label: { en: 'Digest item chars', zh: '摘要单条预算' }, en: 'Digest: per-item char budget', zh: '摘要:单条字符预算' },
-  stepDigestTotalChars: { label: { en: 'Digest total chars', zh: '摘要总预算' }, en: 'Digest: total char budget', zh: '摘要:总字符预算' },
-  kbBackend: { label: { en: 'Vector backend', zh: '向量后端' }, en: 'Knowledge-base vector backend', zh: '知识库向量后端' },
-  kbDataDir: { label: { en: 'KB data directory', zh: '知识库数据目录' }, en: 'Knowledge-base data directory', zh: '知识库数据目录' },
-  sunxDir: { label: { en: 'Sunx data directory', zh: 'Sunx 数据目录' }, en: 'Sunx persistence container directory', zh: 'Sunx 持久化容器目录' },
-  channelsDir: { label: { en: 'Channels data directory', zh: '通道数据目录' }, en: 'Channels persistence container directory', zh: '通道持久化容器目录' },
-  embeddingBaseUrl: { label: { en: 'Embedding API URL', zh: 'Embedding API 地址' }, en: 'Embedding API base URL. Empty falls back to the main model endpoint', zh: 'Embedding API 地址。留空回退主模型端点' },
-  embeddingModel: { label: { en: 'Embedding model', zh: 'Embedding 模型' }, en: 'Embedding model id. Empty falls back to the main model', zh: 'Embedding 模型 id。留空回退主模型' },
-  websearchProvider: { label: { en: 'Search provider', zh: '搜索提供方' }, en: 'Web search provider', zh: '网页搜索提供方' },
-  websearchEndpoint: { label: { en: 'Search endpoint', zh: '搜索端点' }, en: 'Web search endpoint. Empty uses the provider built-in endpoint', zh: '网页搜索端点。留空使用提供方内置端点' },
-  archiveRetentionDays: {
-    label: { en: 'Archive retention', zh: '归档保留天数' },
-    en: 'Archived sessions older than this many days are purged daily. 0 keeps them forever',
-    zh: '归档超过该天数的会话每日自动清理。0 表示永不清理',
-  },
+/** 键描述映射(i18n 补全):设置键 id → settings.key.<id> 词库 key——行标题 msg(key)本地化
+ *  (不再裸显键名),说明 describe(key),键名降为 data-tip;文案(en text/description+zh)唯一
+ *  登记于 src/i18n/locales,本表只做 id→key 解析 */
+export const KEY_DESCRIPTIONS: Record<string, MessageKey> = {
+  language: 'settings.key.language',
+  shell: 'settings.key.shell',
+  projectsDir: 'settings.key.projectsDir',
+  userSkillsDir: 'settings.key.userSkillsDir',
+  globalAgents: 'settings.key.globalAgents',
+  model: 'settings.key.model',
+  modelSmall: 'settings.key.modelSmall',
+  modelMedium: 'settings.key.modelMedium',
+  modelLarge: 'settings.key.modelLarge',
+  tier: 'settings.key.tier',
+  reasoningEffort: 'settings.key.reasoningEffort',
+  baseUrl: 'settings.key.baseUrl',
+  contextWindow: 'settings.key.contextWindow',
+  compactionThreshold: 'settings.key.compactionThreshold',
+  toolOutputLimit: 'settings.key.toolOutputLimit',
+  toolOutputPreview: 'settings.key.toolOutputPreview',
+  maxTokens: 'settings.key.maxTokens',
+  subagentModel: 'settings.key.subagentModel',
+  subagentReasoningEffort: 'settings.key.subagentReasoningEffort',
+  subagentTokenCap: 'settings.key.subagentTokenCap',
+  teamTokenCap: 'settings.key.teamTokenCap',
+  agentTeams: 'settings.key.agentTeams',
+  maxSteps: 'settings.key.maxSteps',
+  maxLoopIterations: 'settings.key.maxLoopIterations',
+  maxGraphNodes: 'settings.key.maxGraphNodes',
+  maxWakeChain: 'settings.key.maxWakeChain',
+  readFence: 'settings.key.readFence',
+  sandbox: 'settings.key.sandbox',
+  networkPolicy: 'settings.key.networkPolicy',
+  isolation: 'settings.key.isolation',
+  autoMemory: 'settings.key.autoMemory',
+  learnedSkills: 'settings.key.learnedSkills',
+  terminalDock: 'settings.key.terminalDock',
+  learnedSkillLimit: 'settings.key.learnedSkillLimit',
+  memoryIdleKickMs: 'settings.key.memoryIdleKickMs',
+  stepDigestMaxSteps: 'settings.key.stepDigestMaxSteps',
+  stepDigestItemChars: 'settings.key.stepDigestItemChars',
+  stepDigestTotalChars: 'settings.key.stepDigestTotalChars',
+  kbBackend: 'settings.key.kbBackend',
+  kbDataDir: 'settings.key.kbDataDir',
+  sunxDir: 'settings.key.sunxDir',
+  channelsDir: 'settings.key.channelsDir',
+  embeddingBaseUrl: 'settings.key.embeddingBaseUrl',
+  embeddingModel: 'settings.key.embeddingModel',
+  websearchProvider: 'settings.key.websearchProvider',
+  websearchEndpoint: 'settings.key.websearchEndpoint',
+  archiveRetentionDays: 'settings.key.archiveRetentionDays',
 };
 
 /** 行过滤匹配(Task 25):键名/双语标签/双语说明四元大小写不敏感包含——键名、本地化标签、
- *  说明句任一命中即留(空查询=不限;中英混检双侧可达:中文页键 'model'、英文页键 '模型' 均命中) */
+ *  说明句任一命中即留(空查询=不限;中英混检双侧可达:中文页键 'model'、英文页键 '模型' 均命中);
+ *  标签/说明经 entryTexts 直读词库双语(en+zh 全进匹配面,不随当前语言) */
 const rowMatches = (fd: SettingsFieldDef, q: string): boolean => {
   if (q === '') return true;
   const matchOne = (key: string): boolean => {
-    const d = KEY_DESCRIPTIONS[key];
-    return (
-      key.toLowerCase().includes(q) ||
-      (d !== undefined &&
-        (d.label.en.toLowerCase().includes(q) || d.label.zh.includes(q) || d.en.toLowerCase().includes(q) || d.zh.includes(q)))
-    );
+    if (key.toLowerCase().includes(q)) return true;
+    const catalogKey: MessageKey | undefined = KEY_DESCRIPTIONS[key];
+    if (catalogKey === undefined) return false;
+    const texts = entryTexts(catalogKey);
+    if (texts === undefined) return false;
+    const en = `${texts.text.en ?? ''} ${texts.description.en ?? ''}`.toLowerCase();
+    const zh = `${texts.text.zh ?? ''} ${texts.description.zh ?? ''}`;
+    return en.includes(q) || zh.includes(q);
   };
   return [fd.key, ...(fd.extraKeys ?? [])].some(matchOne);
 };
@@ -245,11 +213,11 @@ const modelCombo = (key: string, placeholder: BiText): SettingsFieldDef => ({ ke
 const subagentModelPicker = (key: string, effortKey: string): SettingsFieldDef => ({ key, control: 'model', extraKeys: [effortKey] });
 
 /** 四简单面板(SETTINGS_PANES):键名与 daemon SEMANTIC_KEYS 逐字对齐;分组卡=语义盒。
- *  标题双语对(G14.213 设置面 i18n):渲染期 t() 求值——此前裸中文字面量,设置页永不随语言切换 */
+ *  面板标题=settings.pane.<id> 词库 key(G14.213 设置面 i18n):渲染期 msg() 求值 */
 export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   {
     id: 'general',
-    title: { en: 'General', zh: '通用' },
+    title: 'settings.pane.general',
     groups: [
       { title: { en: 'Developer', zh: '开发者' }, developerRow: true, fields: [] },
       { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', [
@@ -263,7 +231,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   {
     // Task 3(ui-mode-layering):路径/执行环境从通用页抽出独立 pane(高级组)
     id: 'paths',
-    title: { en: 'Paths & shell', zh: '路径与执行环境' },
+    title: 'settings.pane.paths',
     groups: [
       {
         title: { en: 'Paths', zh: '路径' },
@@ -274,7 +242,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   },
   {
     id: 'limits',
-    title: { en: 'Context & limits', zh: '上下文与限额' },
+    title: 'settings.pane.limits',
     scopeSelect: true,
     groups: [
       { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow', { min: 1 }, ex(128000)), num('maxTokens', { min: 0 }, NO_LIMIT_PH), num('compactionThreshold', { min: 10, max: 95, step: 5 }, ex(75))] },
@@ -310,7 +278,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   },
   {
     id: 'memory',
-    title: { en: 'Memory', zh: '记忆' },
+    title: 'settings.pane.memory',
     memoryOverview: true,
     scopeSelect: true,
     groups: [
@@ -321,7 +289,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   },
   {
     id: 'kb',
-    title: { en: 'Knowledge & search', zh: '知识库与搜索' },
+    title: 'settings.pane.kb',
     groups: [
       {
         title: { en: 'Knowledge base', zh: '知识库' },
@@ -716,7 +684,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
 
   return (
     <section className="sx-settings-form sx-settings-body" aria-label={`settings pane ${pane.id}`}>
-      <h2>{t(pane.title.en, pane.title.zh)}</h2>
+      <h2>{msg(pane.title)}</h2>
       {/* T25 行过滤入口(四 SETTINGS_PANES 共用本引擎,一 pane 实例一过滤态):按行标签/键过滤;
           scopeSelect 面板(上下文与限额/记忆)项目选择器与搜索同行(资源页工具栏 sx-res-toolbar 同构) */}
       {pane.scopeSelect === true && scopeConn !== undefined ? (
@@ -744,17 +712,18 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
           /** 通用键值行渲染单点(字段行与 terminalDock 特例共用):标题+来源徽标+说明+右控件 */
           const renderField = (fd: SettingsFieldDef): JSX.Element => {
             const row = rows[fd.key]!;
-            const desc = KEY_DESCRIPTIONS[fd.key];
+            const catalogKey: MessageKey | undefined = KEY_DESCRIPTIONS[fd.key];
+            const descText = catalogKey !== undefined ? describe(catalogKey) : undefined;
             return (
               <div key={fd.key} className="sx-setting-row" data-setting-key={fd.key}>
                 <div className="sx-setting-main">
                   <div className="sx-setting-title">
-                    <span className="sx-setting-label" data-tip={fd.key}>{desc !== undefined ? t(desc.label.en, desc.label.zh) : fd.key}</span>
+                    <span className="sx-setting-label" data-tip={fd.key}>{catalogKey !== undefined ? msg(catalogKey) : fd.key}</span>
                     {dev && row.source !== 'global' && row.source !== 'default' && <SourceBadge source={row.source} />}
                   </div>
-                  {/*  「所有配置细项要加上一简要的说明」:KEY_DESCRIPTIONS
-                      说明句(此前仅作搜索匹配面)升格为行内描述渲染,与外观行同形态 */}
-                  {desc !== undefined && <p className="sx-setting-desc">{t(desc.en, desc.zh)}</p>}
+                  {/*  「所有配置细项要加上一简要的说明」:settings.key.* 词库说明句(经 describe 取
+                      当前语言)渲染为行内描述,与外观行同形态 */}
+                  {descText !== undefined && <p className="sx-setting-desc">{descText}</p>}
                 </div>
                 <div className="sx-setting-ctl">{renderControl(fd, row)}</div>
               </div>

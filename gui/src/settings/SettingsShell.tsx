@@ -4,7 +4,7 @@ import {
   Gauge, Brain, BookOpen, ScrollText, Terminal, Sparkles, Plug, Puzzle,
   Bot, BotMessageSquare, Users, ShieldCheck, Braces, Server, MessageSquareText, Mic,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { msg, t } from '../i18n';
 import { chatMaxFor, THREAD_FILL_MAX_PX } from '../thread-width';
 import { SETTINGS_GROUPS } from './settings-groups';
 import { SettingsForm, SETTINGS_PANES } from './SettingsForm';
@@ -120,7 +120,7 @@ export interface SettingsShellConn extends SettingsFormConn, ProvidersPaneConn, 
 
 /** 导航分组数据单源在 settings-groups.ts(壳层渲染 + 全局搜索索引共用;避免搜索面反向
  *  import 本壳产生循环依赖)。「基础」组恒显,其余四组仅开发者模式开启时渲染(
- *  用户裁定);标题双语对渲染期 t() 求值(G14.213)。 */
+ *  用户裁定);标题=词库 key,渲染期 msg() 求值(G14.213)。 */
 const SETTINGS_NAV = SETTINGS_GROUPS.flatMap((g) => g.items);
 /** 高级组 pane id 集(普通态回退锚点) */
 const ADVANCED_IDS = new Set(SETTINGS_GROUPS.filter((g) => g.advanced === true).flatMap((g) => g.items.map((i) => i.id)));
@@ -386,12 +386,12 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         </header>
         <ul className="sx-settings-nav">
           {SETTINGS_GROUPS.filter((g) => g.advanced !== true || dev).map((g) => (
-            <li key={g.group === '' ? 'plain' : g.group.en}>
-              {g.group !== '' && <div className="sx-settings-group"><span className="sx-settings-group-label">{t(g.group.en, g.group.zh)}</span></div>}
+            <li key={g.group === '' ? 'plain' : g.group}>
+              {g.group !== '' && <div className="sx-settings-group"><span className="sx-settings-group-label">{msg(g.group)}</span></div>}
               <ul className="sx-settings-group-items">
                 {g.items.map((p) => {
                   const NavIcon = NAV_ICONS[p.id];
-                  const title = t(p.title.en, p.title.zh);
+                  const title = msg(p.title);
                   return (
                     <li key={p.id}>
                       <button

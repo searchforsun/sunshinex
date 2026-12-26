@@ -77,7 +77,7 @@ const TIER_PAIRS: Record<string, { en: string; zh: string }> = { small: { en: 'S
  *  卡恒全局豁免(root 恒 '',模型档位/思考强度是全局请求面) */
 const PROVIDERS_PANE: SettingsPaneDef = {
   id: 'providers',
-  title: { en: 'Models & providers', zh: '模型与提供方' },
+  title: 'settings.pane.providers',
   groups: [
     {
       title: { en: 'Request parameters', zh: '请求参数' },

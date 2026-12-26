@@ -836,472 +836,472 @@
     },
     "settings.key.agentTeams": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Agent teams",
+        "description": "When off, hides the Agent teams tab and does not inject team tools"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "智能体团队",
+        "description": "关闭后隐藏智能体团队页签且不注入团队工具"
       }
     },
     "settings.key.archiveRetentionDays": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Archive retention",
+        "description": "Archived sessions older than this many days are purged daily. 0 keeps them forever"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "归档保留天数",
+        "description": "归档超过该天数的会话每日自动清理。0 表示永不清理"
       }
     },
     "settings.key.autoMemory": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Memory pipeline",
+        "description": "Persistent memory pipeline"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "记忆管线",
+        "description": "持久记忆管线"
       }
     },
     "settings.key.baseUrl": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "API base URL",
+        "description": "OpenAI-compatible API base URL"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "API 地址",
+        "description": "OpenAI 兼容 API 地址"
       }
     },
     "settings.key.channelsDir": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Channels data directory",
+        "description": "Channels persistence container directory"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "通道数据目录",
+        "description": "通道持久化容器目录"
       }
     },
     "settings.key.compactionThreshold": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Compaction threshold",
+        "description": "Auto-compact when context usage reaches this percent, valid from 10 to 95"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "上下文压缩阈值",
+        "description": "上下文占用达到该百分比时自动压缩，可设 10 到 95"
       }
     },
     "settings.key.contextWindow": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Context window",
+        "description": "Model context window in tokens"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "上下文窗口",
+        "description": "模型上下文窗口，单位为 tokens"
       }
     },
     "settings.key.embeddingBaseUrl": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Embedding API URL",
+        "description": "Embedding API base URL. Empty falls back to the main model endpoint"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Embedding API 地址",
+        "description": "Embedding API 地址。留空回退主模型端点"
       }
     },
     "settings.key.embeddingModel": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Embedding model",
+        "description": "Embedding model id. Empty falls back to the main model"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Embedding 模型",
+        "description": "Embedding 模型 id。留空回退主模型"
       }
     },
     "settings.key.globalAgents": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Global AGENTS.md",
+        "description": "Directory holding the global AGENTS.md"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "全局 AGENTS.md",
+        "description": "全局 AGENTS.md 所在目录"
       }
     },
     "settings.key.isolation": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Isolation",
+        "description": "Isolation backend"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "隔离后端",
+        "description": "隔离后端"
       }
     },
     "settings.key.kbBackend": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Vector backend",
+        "description": "Knowledge-base vector backend"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "向量后端",
+        "description": "知识库向量后端"
       }
     },
     "settings.key.kbDataDir": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "KB data directory",
+        "description": "Knowledge-base data directory"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "知识库数据目录",
+        "description": "知识库数据目录"
       }
     },
     "settings.key.language": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Language",
+        "description": "Language for the app UI"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "语言",
+        "description": "界面语言"
       }
     },
     "settings.key.learnedSkillLimit": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Skill capacity",
+        "description": "Learned skill capacity"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "技能容量",
+        "description": "学习技能容量上限"
       }
     },
     "settings.key.learnedSkills": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Learned skills",
+        "description": "Learned skills pipeline"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "技能沉淀",
+        "description": "学习技能沉淀管线"
       }
     },
     "settings.key.maxGraphNodes": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Graph nodes",
+        "description": "Max graph nodes per pipeline"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "链路节点数",
+        "description": "全链路最大节点步数"
       }
     },
     "settings.key.maxLoopIterations": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Loop iterations",
+        "description": "Max verify-fix loop iterations"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "修正环轮数",
+        "description": "验收修正环最大轮数"
       }
     },
     "settings.key.maxSteps": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Max steps",
+        "description": "Max reactor steps per run"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "最大步数",
+        "description": "单 run 最大 reactor 步数"
       }
     },
     "settings.key.maxTokens": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Max tokens",
+        "description": "Hard cap on tokens per request. 0 means no limit"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "单请求上限",
+        "description": "单请求 token 硬顶。0 表示不限制"
       }
     },
     "settings.key.maxWakeChain": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Auto-wake limit",
+        "description": "Max consecutive auto-wakes with no user message in between"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "自动唤醒上限",
+        "description": "两次用户消息之间连续自动唤醒的上限"
       }
     },
     "settings.key.memoryIdleKickMs": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Memory idle kick",
+        "description": "Idle kick for memory pipeline in milliseconds"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "记忆空闲触发",
+        "description": "记忆管线空闲触发间隔，单位为毫秒"
       }
     },
     "settings.key.model": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Default model",
+        "description": "Default model id"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "默认模型",
+        "description": "缺省模型 id"
       }
     },
     "settings.key.modelLarge": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Large-tier model",
+        "description": "Model bound to large tier"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "large 档模型",
+        "description": "large 档绑定模型"
       }
     },
     "settings.key.modelMedium": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Medium-tier model",
+        "description": "Model bound to medium tier"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "medium 档模型",
+        "description": "medium 档绑定模型"
       }
     },
     "settings.key.modelSmall": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Small-tier model",
+        "description": "Model bound to small tier"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "small 档模型",
+        "description": "small 档绑定模型"
       }
     },
     "settings.key.networkPolicy": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Network policy",
+        "description": "When on, subprocess traffic goes through the local filter proxy and only loopback and allowlisted hosts are reachable. Off connects directly"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "网络策略",
+        "description": "开启后子进程出站经本地过滤代理，仅放行回环与放行域名清单中的主机。关闭即直连"
       }
     },
     "settings.key.projectsDir": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Projects directory",
+        "description": "Root directory of workspace registry"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "项目目录",
+        "description": "工作区注册表根目录"
       }
     },
     "settings.key.readFence": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Read fence",
+        "description": "Read-approval fence mode"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "读审批围栏",
+        "description": "读审批围栏模式"
       }
     },
     "settings.key.reasoningEffort": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Reasoning effort",
+        "description": "Reasoning effort for requests"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "思考强度",
+        "description": "请求思考强度"
       }
     },
     "settings.key.sandbox": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Sandbox",
+        "description": "Command sandbox policy"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "命令沙箱",
+        "description": "命令沙箱策略"
       }
     },
     "settings.key.shell": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Shell",
+        "description": "Shell used for command execution"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Shell",
+        "description": "命令执行所用 shell"
       }
     },
     "settings.key.stepDigestItemChars": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Digest item chars",
+        "description": "Digest: per-item char budget"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "摘要单条预算",
+        "description": "摘要:单条字符预算"
       }
     },
     "settings.key.stepDigestMaxSteps": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Digest max steps",
+        "description": "Digest: max steps summarized"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "摘要归纳步数",
+        "description": "摘要:最大归纳步数"
       }
     },
     "settings.key.stepDigestTotalChars": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Digest total chars",
+        "description": "Digest: total char budget"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "摘要总预算",
+        "description": "摘要:总字符预算"
       }
     },
     "settings.key.subagentModel": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Subagent model",
+        "description": "Model and reasoning effort for subagents. Empty follows the main conversation"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "子智能体模型",
+        "description": "子智能体使用的模型与思考强度。留空跟随主对话"
       }
     },
     "settings.key.subagentReasoningEffort": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Subagent reasoning effort",
+        "description": "Reasoning effort for subagents"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "子智能体思考强度",
+        "description": "子智能体思考强度"
       }
     },
     "settings.key.subagentTokenCap": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Subagent cap",
+        "description": "Token cap for subagents. 0 means no limit"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "子智能体上限",
+        "description": "子智能体 token 上限。0 表示不限制"
       }
     },
     "settings.key.sunxDir": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Sunx data directory",
+        "description": "Sunx persistence container directory"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Sunx 数据目录",
+        "description": "Sunx 持久化容器目录"
       }
     },
     "settings.key.teamTokenCap": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Team cap",
+        "description": "Token cap for the team registry. 0 means no limit"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "团队上限",
+        "description": "团队注册表 token 上限。0 表示不限制"
       }
     },
     "settings.key.terminalDock": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Terminal",
+        "description": "Terminal dock under the chat composer"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "终端",
+        "description": "主对话输入框下方的内嵌终端下栏"
       }
     },
     "settings.key.tier": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Model tier",
+        "description": "Default model tier"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "模型档位",
+        "description": "缺省模型档位"
       }
     },
     "settings.key.toolOutputLimit": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Tool output limit",
+        "description": "Max characters in a single tool result. Longer output is truncated to the preview length and the full text is saved to disk"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "工具输出上限",
+        "description": "单次工具结果的字符上限。超出时截断为预览长度，并将全文保存到磁盘"
       }
     },
     "settings.key.toolOutputPreview": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Truncated preview length",
+        "description": "Leading characters kept in context when a tool result exceeds the limit. Cannot exceed the limit above"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "截断预览长度",
+        "description": "工具结果超限时保留在上下文中的开头字符数。不得超过上方上限"
       }
     },
     "settings.key.userSkillsDir": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "User skills directory",
+        "description": "Global user skills directory"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "用户技能目录",
+        "description": "全局用户技能目录"
       }
     },
     "settings.key.websearchEndpoint": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Search endpoint",
+        "description": "Web search endpoint. Empty uses the provider built-in endpoint"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "搜索端点",
+        "description": "网页搜索端点。留空使用提供方内置端点"
       }
     },
     "settings.key.websearchProvider": {
       "en": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "Search provider",
+        "description": "Web search provider"
       },
       "zh": {
-        "text": "NO-OP",
-        "description": "NO-OP"
+        "text": "搜索提供方",
+        "description": "网页搜索提供方"
       }
     },
     "settings.level.large": {
@@ -1448,6 +1448,46 @@
         "text": "远程主机"
       }
     },
+    "settings.nav.section.agents": {
+      "en": {
+        "text": "Agents"
+      },
+      "zh": {
+        "text": "智能体"
+      }
+    },
+    "settings.nav.section.basics": {
+      "en": {
+        "text": "Basics"
+      },
+      "zh": {
+        "text": "基础"
+      }
+    },
+    "settings.nav.section.context-memory": {
+      "en": {
+        "text": "Context & memory"
+      },
+      "zh": {
+        "text": "上下文与记忆"
+      }
+    },
+    "settings.nav.section.execution-extensions": {
+      "en": {
+        "text": "Execution & extensions"
+      },
+      "zh": {
+        "text": "执行与扩展"
+      }
+    },
+    "settings.nav.section.system": {
+      "en": {
+        "text": "System"
+      },
+      "zh": {
+        "text": "系统"
+      }
+    },
     "settings.nav.shortcuts": {
       "en": {
         "text": "Shortcuts"
@@ -1526,6 +1566,14 @@
       },
       "zh": {
         "text": "路径与执行环境"
+      }
+    },
+    "settings.pane.providers": {
+      "en": {
+        "text": "Models & providers"
+      },
+      "zh": {
+        "text": "模型与提供方"
       }
     },
     "settings.permission.acceptEdits": {

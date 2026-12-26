@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MESSAGES } from './index';
+import { MESSAGES, LOCALES } from './index';
 import { msg, setLanguage, getLanguage } from './index';
 
 test('common/approval domains expose spec §4.2 core terms', () => {
@@ -86,5 +86,20 @@ test('settings panes/nav/effort/level and entity splits registered', () => {
     assert.equal(msg('agent.field.instructions'), 'Instructions');
   } finally {
     setLanguage(prev);
+  }
+});
+
+test('settings.key.* skeletons cleared: all 47 rows carry real bilingual text/description in both locales', () => {
+  const settingKeys = Object.keys(MESSAGES).filter((key) => key.startsWith('settings.key.'));
+  assert.equal(settingKeys.length, 47);
+  for (const key of settingKeys) {
+    for (const lang of ['en', 'zh'] as const) {
+      const entry = (LOCALES[lang].messages as Record<string, { text?: string; description?: string }>)[key];
+      assert.ok(entry !== undefined, `missing ${lang} entry for ${key}`);
+      assert.notEqual(entry.text, 'NO-OP', `${lang} ${key} text still the skeleton placeholder`);
+      assert.notEqual(entry.description, 'NO-OP', `${lang} ${key} description still the skeleton placeholder`);
+      assert.ok((entry.text ?? '').length > 0, `${lang} ${key} text empty`);
+      assert.ok((entry.description ?? '').length > 0, `${lang} ${key} description empty`);
+    }
   }
 });

@@ -1,11 +1,14 @@
 import { KEY_DESCRIPTIONS, SETTINGS_PANES } from './SettingsForm';
 import { SETTINGS_GROUPS } from './settings-groups';
 import { SHORTCUT_DEFS, STATIC_SHORTCUT_GROUPS, comboParts } from '../shortcuts/registry';
+import { entryTexts } from '../i18n';
+import type { MessageKey } from '../i18n';
 
 /**
  * 设置面搜索索引(「还有一些设置页的项等等……不用单独点击设置页」):
  * 管理面所有可定位项 = 设置页签条目 + 设置行(键/双语标签/双语说明) + 快捷键说明行。
- * 纯数据、双语对在渲染期 t() 求值;点击由宿主开设置并滚到对应行(data-setting-key 锚)。
+ * 纯数据;设置行/页签标题经 entryTexts 直读词库双语(en+zh 全进索引,语言无关检索——
+ * 中文页搜英文标签、英文页搜中文标签均命中);点击由宿主开设置并滚到对应行(data-setting-key 锚)。
  */
 
 interface BiText {
@@ -62,9 +65,27 @@ const SPECIAL_ROWS: Record<string, { label: BiText; desc: BiText }> = {
   },
 };
 
+/** 词库 key → 双语对(entryTexts 直读注册表,不随当前语言;缺条目回落 key 自身) */
+const biTextOf = (key: MessageKey): BiText => {
+  const texts = entryTexts(key);
+  return { en: texts?.text.en ?? key, zh: texts?.text.zh ?? key };
+};
+
+/** 设置行词库 key → 标签/说明双语对(description 仅非空收录) */
+const rowTextsOf = (key: MessageKey): { label: BiText; desc?: BiText } => {
+  const texts = entryTexts(key);
+  if (texts === undefined) return { label: { en: key, zh: key } };
+  const enDesc = texts.description.en;
+  const zhDesc = texts.description.zh;
+  return {
+    label: { en: texts.text.en ?? key, zh: texts.text.zh ?? key },
+    desc: enDesc !== undefined || zhDesc !== undefined ? { en: enDesc ?? '', zh: zhDesc ?? '' } : undefined,
+  };
+};
+
 /** 面板标题 = 设置导航同源(SETTINGS_GROUPS 单点);缺失回落面板自身标题 */
 const PANE_TITLES = new Map<string, BiText>(
-  SETTINGS_GROUPS.flatMap((g) => g.items.map((it) => [it.id, it.title] as const)),
+  SETTINGS_GROUPS.flatMap((g) => g.items.map((it) => [it.id, biTextOf(it.title)] as const)),
 );
 
 function buildIndex(): SettingsSearchItem[] {
@@ -72,22 +93,24 @@ function buildIndex(): SettingsSearchItem[] {
   // ① 面板级条目:搜「快捷键/权限/插件」直接开对应页
   for (const g of SETTINGS_GROUPS) {
     for (const it of g.items) {
-      out.push({ id: `pane:${it.id}`, pane: it.id, paneTitle: it.title, label: it.title });
+      const title = biTextOf(it.title);
+      out.push({ id: `pane:${it.id}`, pane: it.id, paneTitle: title, label: title });
     }
   }
   // ② 设置行条目(SettingsForm 四页面板字段;键名/双语标签/双语说明可搜)
   for (const pane of SETTINGS_PANES) {
-    const paneTitle = PANE_TITLES.get(pane.id) ?? pane.title;
+    const paneTitle = PANE_TITLES.get(pane.id) ?? biTextOf(pane.title);
     for (const group of pane.groups) {
       for (const fd of group.fields) {
-        const d = KEY_DESCRIPTIONS[fd.key];
+        const catalogKey: MessageKey | undefined = KEY_DESCRIPTIONS[fd.key];
+        const { label, desc } = catalogKey !== undefined ? rowTextsOf(catalogKey) : { label: { en: fd.key, zh: fd.key }, desc: undefined };
         out.push({
           id: `row:${pane.id}:${fd.key}`,
           pane: pane.id,
           paneTitle,
           row: fd.key,
-          label: d !== undefined ? d.label : { en: fd.key, zh: fd.key },
-          desc: d !== undefined ? { en: d.en, zh: d.zh } : undefined,
+          label,
+          desc,
         });
       }
       // 外观特殊行(theme/zoom/palette/font;设置行锚同 data-setting-key)
@@ -109,10 +132,8 @@ function buildIndex(): SettingsSearchItem[] {
   }
   // ②b 存储页行(StoragePane 自绘行,非 SETTINGS_PANES 字段;锚=data-setting-key)
   const storageTitle = PANE_TITLES.get('storage') ?? { en: 'Storage', zh: '存储' };
-  const rd = KEY_DESCRIPTIONS.archiveRetentionDays;
-  if (rd !== undefined) {
-    out.push({ id: 'row:storage:archiveRetentionDays', pane: 'storage', paneTitle: storageTitle, row: 'archiveRetentionDays', label: rd.label, desc: { en: rd.en, zh: rd.zh } });
-  }
+  const rd = rowTextsOf('settings.key.archiveRetentionDays');
+  out.push({ id: 'row:storage:archiveRetentionDays', pane: 'storage', paneTitle: storageTitle, row: 'archiveRetentionDays', label: rd.label, desc: rd.desc });
   out.push({
     id: 'row:storage:cache',
     pane: 'storage',

@@ -1,22 +1,39 @@
 import { describe, expect, it } from 'vitest';
+import { entryTexts } from '../../i18n';
 import { KEY_DESCRIPTIONS, SETTINGS_PANES } from '../SettingsForm';
 
-/** 设置页描述规范：描述不写默认值说明或特殊括号破折号符号；数字字段必须有显式下限（防 -1）；文字/数字输入项须有合适 placeholder 提示 */
+/**
+ * 设置页描述规范（词库迁移轮）：说明句全部收进 settings.key.* 双语词库，断言改经
+ * entryTexts 取双语（en+zh 同审，语言无关）；规则不变——描述不写默认值说明或特殊括号
+ * 破折号符号；数字字段必须有显式下限（防 -1）；文字/数字输入项须有合适 placeholder 提示
+ * （placeholder 仍 BiText，另测）。
+ */
 const SPECIAL_SYMBOLS = /[（）()\[\]—–]/;
-const DEFAULT_WORDS = /default|默认|缺省/i;
+const DEFAULT_WORDS = /default|默认|缺省/i;
 
 const fields = SETTINGS_PANES.flatMap((pane) => pane.groups.flatMap((g) => g.fields));
 
+/** 展示中的设置键 → settings.key.<id> 词库 key（KEY_DESCRIPTIONS 单点映射；缺映射即失败） */
+const catalogKeyOf = (key: string): Parameters<typeof entryTexts>[0] => {
+  const catalogKey = KEY_DESCRIPTIONS[key];
+  expect(catalogKey, `${key} 缺少 settings.key 词库映射`).toBeDefined();
+  return catalogKey;
+};
+
 describe('设置页描述与数字下限规范', () => {
-  it('显示中的设置项描述不含默认值说明或特殊括号破折号符号', () => {
+  it('显示中的设置项描述不含默认值说明或特殊括号破折号符号（en+zh 双语同审）', () => {
     const keys = new Set([...fields.map((f) => f.key), ...fields.flatMap((f) => f.extraKeys ?? []), 'archiveRetentionDays']);
     for (const key of keys) {
-      const desc = KEY_DESCRIPTIONS[key];
-      if (desc === undefined) continue;
-      expect(DEFAULT_WORDS.test(desc.en), `${key} en 描述含默认值说明: ${desc.en}`).toBe(false);
-      expect(DEFAULT_WORDS.test(desc.zh), `${key} zh 描述含默认值说明: ${desc.zh}`).toBe(false);
-      expect(SPECIAL_SYMBOLS.test(desc.en), `${key} en 描述含特殊符号: ${desc.en}`).toBe(false);
-      expect(SPECIAL_SYMBOLS.test(desc.zh), `${key} zh 描述含特殊符号: ${desc.zh}`).toBe(false);
+      const texts = entryTexts(catalogKeyOf(key));
+      expect(texts, `${key} 词库条目缺失`).toBeDefined();
+      const enDesc = texts!.description.en ?? '';
+      const zhDesc = texts!.description.zh ?? '';
+      expect(enDesc.length, `${key} en 描述为空`).toBeGreaterThan(0);
+      expect(zhDesc.length, `${key} zh 描述为空`).toBeGreaterThan(0);
+      expect(DEFAULT_WORDS.test(enDesc), `${key} en 描述含默认值说明: ${enDesc}`).toBe(false);
+      expect(DEFAULT_WORDS.test(zhDesc), `${key} zh 描述含默认值说明: ${zhDesc}`).toBe(false);
+      expect(SPECIAL_SYMBOLS.test(enDesc), `${key} en 描述含特殊符号: ${enDesc}`).toBe(false);
+      expect(SPECIAL_SYMBOLS.test(zhDesc), `${key} zh 描述含特殊符号: ${zhDesc}`).toBe(false);
     }
   });
 

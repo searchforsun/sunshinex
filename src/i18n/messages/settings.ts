@@ -430,6 +430,31 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Settings navigation entry for the remote hosts pane',
   },
+  'settings.nav.section.agents': {
+    params: {},
+    surface: 'label',
+    context: 'Settings navigation group heading for the agents group',
+  },
+  'settings.nav.section.basics': {
+    params: {},
+    surface: 'label',
+    context: 'Settings navigation group heading for the basics group',
+  },
+  'settings.nav.section.context-memory': {
+    params: {},
+    surface: 'label',
+    context: 'Settings navigation group heading for the context and memory group',
+  },
+  'settings.nav.section.execution-extensions': {
+    params: {},
+    surface: 'label',
+    context: 'Settings navigation group heading for the execution and extensions group',
+  },
+  'settings.nav.section.system': {
+    params: {},
+    surface: 'label',
+    context: 'Settings navigation group heading for the system group',
+  },
   'settings.nav.shortcuts': {
     params: {},
     surface: 'label',
@@ -479,5 +504,10 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Settings pane title for the paths and shell pane',
+  },
+  'settings.pane.providers': {
+    params: {},
+    surface: 'label',
+    context: 'Settings pane title for the models and providers pane',
   },
 });
