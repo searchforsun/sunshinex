@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { augmentGuiLocalCommands, knownSlashCommandNames } from './use-command-palette';
+import { augmentGuiLocalCommands, isGuiLocalCommand, knownSlashCommandNames } from './use-command-palette';
 
 /** GUI 本地命令并入 /commands 载荷锚（2026-12-26 用户报障「/btw /side 怎么没有」）：
  *  /btw /side 为客户端拦截面命令，daemon 清单不含——渲染面增广入功能段（/compact 前）
@@ -28,6 +28,13 @@ describe('augmentGuiLocalCommands', () => {
     expect(knownSlashCommandNames(['/status'])).toEqual(['/status']);
     // /goal 不入芯片注册：用户气泡呈普通文本（2026-12-26 用户裁定「第一轮有用户气泡」）
     expect(knownSlashCommandNames(['/goal', '/plan'])).toEqual(['/plan']);
+  });
+
+  it('isGuiLocalCommand: /btw /side 判真(输入框/气泡纯文本,无 ⌘ 小图标),其余命令判假', () => {
+    expect(isGuiLocalCommand('btw')).toBe(true);
+    expect(isGuiLocalCommand('SIDE')).toBe(true);
+    expect(isGuiLocalCommand('init')).toBe(false);
+    expect(isGuiLocalCommand('status')).toBe(false);
   });
 
   it('已含 /btw（未来 daemon 收编）零重复；无 freeText 载荷（旧 daemon）照样补齐', () => {

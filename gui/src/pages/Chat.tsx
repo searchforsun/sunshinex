@@ -30,7 +30,7 @@ import { useChatTitle } from './chat/use-chat-title';
 import { useChatSessionInfo } from './chat/use-chat-session-info';
 import { useChatSubmit } from './chat/use-chat-submit';
 import { useChatComposerSide } from './chat/use-chat-composer-side';
-import { slashItemsFor } from './chat/use-command-palette';
+import { isGuiLocalCommand, slashItemsFor } from './chat/use-command-palette';
 import { useChatFold } from './chat/use-chat-fold';
 import { ChatScrollbar } from './chat/ChatScrollbar';
 import { useSessionEvents } from './chat/use-session-events';
@@ -673,6 +673,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     return setSlashIconResolver((word) => {
       const w = word.toLowerCase();
       if (skillsRef.current?.some((s) => s.id === word || s.id.toLowerCase() === w)) return 'skill';
+      if (isGuiLocalCommand(w)) return null; // /btw /side:客户端拦截面动作,输入框/气泡纯文本无 ⌘ 小图标
       if (cmdDataRef.current?.supported.some((c) => c.toLowerCase() === `/${w}`)) return 'cmd';
       return null;
     });

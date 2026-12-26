@@ -33,6 +33,13 @@ export function knownSlashCommandNames(commands: readonly string[]): string[] {
   return commands.filter((c) => !GUI_LOCAL_CMDS.has(c) && c !== '/goal');
 }
 
+/** GUI 本地命令判别（输入框/气泡图标判型用）：/btw /side 为客户端拦截面动作,
+ *  输入框高亮层与用户气泡按普通文本走——不渲染 ⌘ 小图标(2026-12-26 用户裁定) */
+export function isGuiLocalCommand(word: string): boolean {
+  const w = word.trim().toLowerCase();
+  return GUI_LOCAL_CMDS.has(w.startsWith('/') ? w : `/${w}`);
+}
+
 /** GUI 本地命令并入 /commands 载荷（渲染面纯增广;daemon 载荷本身不变——D125 契约不受影响） */
 export function augmentGuiLocalCommands(d: { commands: string[]; descriptions: Record<string, string>; supported: string[]; argless?: string[]; freeText?: string[] }): typeof d {
   const commands = [...d.commands];
