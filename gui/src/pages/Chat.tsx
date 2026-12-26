@@ -3,7 +3,7 @@ import { SESSION_KIND_SUNX } from '../connection';
 import type { ReactNode } from 'react';
 import { ImageLightbox } from '../ImageLightbox';
 import { initialChatState } from '../chat-reducer';
-import type { ChatState } from '../chat-reducer';
+import type { ChatEntry, ChatState } from '../chat-reducer';
 import { pathBasename } from '../ui-util';
 import type { CmdItem } from '../CommandPalette';
 import { t } from '../i18n';
@@ -695,6 +695,17 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** G14.95 面板项(渲染期,光标位置):/ 令牌 → 面板项;空=面板不开(无匹配自动关)。
    *  输入根治轮:memo 化(旧为渲染期 IIFE,每次 Chat 重渲都重建面板项数组→面板
    *  overlays 元素树跟着重造;打字帧无相关变化时直接复用) */
+  /** / 面板在场:隐去尾部裸命令 Usage 提示行(2026-12-26 用户裁定「/ 打开时自动关闭上面的 dock」)——
+   *  面板收起即恢复;仅视图过滤,journal 零改动 */
+  const hideTrailingUsageEntries = useCallback((list: ChatEntry[]): ChatEntry[] => {
+    const out = [...list];
+    while (out.length > 0) {
+      const last = out[out.length - 1];
+      if (last !== undefined && last.kind === 'notice' && /^Usage: \//.test(last.md)) out.pop();
+      else break;
+    }
+    return out;
+  }, []);
   const slashPanelItems: CmdItem[] | null = useMemo(() => {
     const caret = inputRef.current?.selectionStart ?? input.length;
     //  技能回归 / 触发面板(插入引用行,kind='skill'——G14.213 纯文本语义,
@@ -840,8 +851,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       />
       ) : null}
 
+      {/* / 面板在场:隐去尾部裸命令 Usage 提示行(2026-12-26 用户裁定「/ 打开时自动关闭上面的 dock,和 @ 一样」)——面板收起即恢复 */}
       <ChatTranscript
         active={active}
+        entries={slashPanelItems !== null ? hideTrailingUsageEntries(chat.entries) : chat.entries}
         channelChat={channelInfo.isChannel} // 通道会话空态=平台图标 hero(样式)
         channelPlatform={channelInfo.platform} // 空态大图标随应用(飞书/Telegram...;缺席=中性通道形)
         restoreAnchor={scrollRestoreAnchorRef.current ?? undefined}
@@ -857,7 +870,6 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         onTodoLocate={onTodoLocate}
         onSideAsk={onSideAsk}
         goalRounds={goals}
-        entries={chat.entries}
         structureVersion={chat.structureVersion}
         seedGen={chat.seedGen}
         hiddenKeys={hiddenKeys}

@@ -962,7 +962,8 @@ describe('用户气泡编辑卡(G11 §7)', () => {
     await screen.findAllByText('你好,再来一次');
     // 发送后流内已有两条 user 气泡(原条+新回显条),各带 Edit 钮——getByRole 多元素会抛,取首条
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'edit message' }), { key: 'Escape' });
+    const cards = screen.getAllByRole('textbox', { name: 'edit message' });
+    fireEvent.keyDown(cards[0], { key: 'Escape' });
     expect(screen.queryByRole('textbox', { name: 'edit message' })).toBeNull();
   });
 });
@@ -2290,16 +2291,19 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
 
   it('/btw 带参=开辅助会话并自动直发首问(onSideChat 收展开问题+autoSend);裸命令仅开签', async () => {
     setLanguage('zh');
+    localStorage.clear(); // 草稿/图片持久化跨测试残留会让 hasImages 误真→拦截面跳过(先行测试污染防护)
     const onSideChat = vi.fn();
     const sessionSubmit = vi.fn((_id: string, _text: string) => Promise.resolve());
     const conn = connOf([]);
     (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
-    render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onSideChat={onSideChat} />);
+    render(<Chat conn={conn} sessionId="s-btw" connState="open" onBack={() => {}} sinkRef={sinkRef} onSideChat={onSideChat} />);
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     // 带参:问题文本随 onSideChat 直发首问（主链零提交——sessionSubmit 不触）
     fireEvent.change(ta, { target: { value: '/btw 这个函数是干嘛的' } });
+    console.log('[btw-probe] after change:', JSON.stringify(ta.value), 'caret =', ta.selectionStart, 'palette =', document.querySelector('.cmd-palette') !== null);
     fireEvent.keyDown(ta, { key: 'Enter' });
     await flushed();
+    console.log('[btw-probe] after enter: palette =', document.querySelector('.cmd-palette') !== null, 'value =', JSON.stringify(ta.value), 'calls =', onSideChat.mock.calls.length);
     expect(onSideChat).toHaveBeenCalledTimes(1);
     expect(onSideChat.mock.calls[0]?.[0]).toBe('这个函数是干嘛的');
     expect(onSideChat.mock.calls[0]?.[2]).toEqual({ autoSend: true });

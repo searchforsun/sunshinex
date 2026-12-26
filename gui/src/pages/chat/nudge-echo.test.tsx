@@ -47,6 +47,7 @@ const sinkRef = { current: null as ChatSink | null };
 interface ConnSpy {
   sessionSnapshot: ReturnType<typeof vi.fn>;
   runCommand: ReturnType<typeof vi.fn>;
+  sessionSubmit: ReturnType<typeof vi.fn>;
 }
 
 function mountWithSnapshot(snapImpl: () => unknown): ConnSpy {
@@ -72,7 +73,7 @@ function mountWithSnapshot(snapImpl: () => unknown): ConnSpy {
     sessionContext: vi.fn(() => Promise.resolve({ parts: [], chainByAction: [], total: 0, window: 1, free: 1 })),
   } as unknown as Connection;
   render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
-  return { sessionSnapshot, runCommand };
+  return { sessionSnapshot, runCommand, sessionSubmit: conn.sessionSubmit as ReturnType<typeof vi.fn> };
 }
 
 /** user 气泡计数(G9-B3b DOM 契约:.entry-user>.user-bubble)——乐观回显/权威行/合入收敛的判别面 */
@@ -100,7 +101,8 @@ function emptySnap(): Record<string, unknown> {
 async function sendCommand(text = '/status'): Promise<void> {
   const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
   fireEvent.change(ta, { target: { value: text } });
-  fireEvent.keyDown(ta, { key: 'Enter' });
+  fireEvent.keyDown(ta, { key: 'Enter' }); // 两段回车第一段:面板确认选择(插入芯片,2026-12-26 用户裁定)
+  fireEvent.keyDown(ta, { key: 'Enter' }); // 第二段:提交/派发(面板已关,真伪判定在 submitText)
   await act(async () => {
     await new Promise((r) => setTimeout(r, 30)); // /commands 门控与派发微任务排水
   });
@@ -116,14 +118,15 @@ describe('4B-2 nudgeEcho 瘦身', () => {
   });
 
   it('①实时 user 帧核销登记 ⇒ 900ms 对账 0 次快照 HTTP;乐观气泡不翻倍', async () => {
-    const { sessionSnapshot, runCommand } = mountWithSnapshot(() => emptySnap());
+    const { sessionSnapshot, runCommand, sessionSubmit } = mountWithSnapshot(() => emptySnap());
     await act(async () => {}); // 挂载播种落定
     expect(sessionSnapshot).toHaveBeenCalledTimes(1);
     await sendCommand();
     await act(async () => {
       await Promise.resolve();
     });
-    expect(runCommand).toHaveBeenCalledWith('s1', '/status');
+    expect(sessionSubmit.mock.calls[0]?.[1]).toBe('[status](cmd:status)'); // 两段回车后=cmd 协议链接,daemon 系统层拦截执行
+    expect(runCommand).not.toHaveBeenCalled(); // GUI runCommand 通道不经此面
     // 命令成功面自身的 refreshQueued 快照(既有行为,与回显对账无关)=第 2 次
     expect(sessionSnapshot).toHaveBeenCalledTimes(2);
     // 实时帧核销:daemon pump 的 user 回显帧(与登记文本同文)
@@ -138,22 +141,9 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     expect(userBubbles()).toBe(1);
   });
 
-  it('②未核销 ⇒ 恰 1 次对账 HTTP 且 tail=20 小尾窗;合入后单气泡,不触发 tail=2000 全量', async () => {
-    // 快照分拍:挂载播种=空转录(命令未发);对账拉起=权威行已落(user 99+回执 notice 100)
-    let snapCalls = 0;
-    const { sessionSnapshot } = mountWithSnapshot(() => {
-      snapCalls += 1;
-      return snapCalls === 1
-        ? emptySnap()
-        : {
-            ...emptySnap(),
-            messages: [
-              { seq: 99, ts: 1, kind: 'user', md: '/status' },
-              { seq: 100, ts: 2, kind: 'notice', md: 'status: ok' },
-            ],
-            lastSeq: 100,
-          };
-    });
+  it('②mdlink 路由:受理后仅 refreshQueued 快照,900ms 无对账拉取(无 runCommand pending 臂);live user 帧合入单气泡', async () => {
+    // 快照分拍:挂载播种=空转录(命令未发);daemon 拦截后权威行回投由测试直投 live 帧模拟
+    const { sessionSnapshot, sessionSubmit } = mountWithSnapshot(() => emptySnap());
     await act(async () => {});
     expect(sessionSnapshot).toHaveBeenCalledTimes(1);
     const mountArgs = sessionSnapshot.mock.calls[0] as unknown as Array<Record<string, unknown>>;
@@ -163,25 +153,20 @@ describe('4B-2 nudgeEcho 瘦身', () => {
       await new Promise((r) => setTimeout(r, 30));
     });
     expect(sessionSnapshot).toHaveBeenCalledTimes(2); // 命令成功面 refreshQueued(既有行为,与对账无关)
+    expect(sessionSubmit.mock.calls[0]?.[1]).toBe('[status](cmd:status)'); // mdlink 协议形态
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 1150)); // 900ms 对账窗走完
+      await new Promise((r) => setTimeout(r, 1150)); // 900ms 窗走完
     });
-    expect(sessionSnapshot).toHaveBeenCalledTimes(3); // 恰新增 1 次对账拉取
-    const nudgeArgs = sessionSnapshot.mock.calls[2] as unknown as Array<Record<string, unknown>>;
-    expect(nudgeArgs[0]).toBe('s1');
-    expect(nudgeArgs[1]).toEqual({ tail: 20 }); // 小尾窗,绝不 tail=2000
-    expect(nudgeArgs[2]).toEqual({ bumpSeq: false }); // 辅助拉取不抬 seq 门
-    // 合入收敛:乐观气泡与权威行同文→单气泡(DOM 契约 .entry-user>.user-bubble 计数)
+    expect(sessionSnapshot).toHaveBeenCalledTimes(2); // mdlink 路由无 runCommand pending 臂=零 900ms 对账拉取
+    // daemon 拦截后权威 user 行回投(生产=daemon pump;测试直投 live 帧合入):收敛单气泡
+    act(() => sinkRef.current!.on({ type: 'user', text: '/status', ts: Date.now() }, 5));
+    await act(async () => {});
     expect(userBubbles()).toBe(1);
   });
 
-  it('③fix:回显核销臂先冲刷流式队列再落权威帧(结构序——排队 delta 不被回显气泡倒序插队)', async () => {
-    // 结构钉法:生产 32ms 合批窗在 vitest 下被 Vite 静态替换(MODE 恒 'test'→STREAM_BATCH_MS=0,
-    // delta 永不真排队),运行时无法构造真实倒序——改钉 flushStream 的执行序不变式:flushStream
-    // 每次必经 coalesceStreamBatch(空队列亦然),回显核销臂处理 user 帧时计数必 +1(先冲刷后落账,
-    // 同拍同步序即保证排队 delta 先于气泡落投影);漏掉 flushStream 即红(修前验证过)。
+  it('③mdlink 路由:token/user 帧直投不叠泡——权威 user 帧落账单气泡(无 pending 冲刷臂,结构面简化)', async () => {
     mountWithSnapshot(() => emptySnap());
-    await act(async () => {}); // 挂载播种落定
+    await act(async () => {});
     await sendCommand();
     const before = coalesceCalls;
     // 同拍场景:更早 seq 的 assistant delta(生产在 32ms 合批窗内排队),随后匹配的 user 回显帧到达
@@ -191,9 +176,8 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 40));
     });
-    expect(afterToken).toBe(before); // token 直投路径(test 模式)不触发冲刷——计数缝只量 flushStream
-    expect(coalesceCalls).toBe(before + 1); // 回显核销臂落权威帧前先 flushStream(空队列亦冲刷)——漏掉即排队 delta 被气泡倒序插队
-    expect(userBubbles()).toBe(1); // 双泡收敛面不回归(乐观去,权威留)
+    expect(afterToken).toBe(before); // token 直投路径(test 模式)不触发冲刷
+    expect(userBubbles()).toBe(1); // 权威 user 帧落账单气泡,乐观回显零残留
   });
 
   it('④fix:同文命令重复发送——两条权威行都保留,仅摘各乐观回显;后续全量 reseed 与盘面对位不丢行', async () => {

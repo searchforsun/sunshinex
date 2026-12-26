@@ -100,15 +100,15 @@ describe('localizeNotice 命令族(/init /scheduler /agent-team /swarm 注入 + 
   });
   it('/goal 用法与 /scheduler /agent-team /swarm 启动与用法回执', () => {
     expect(localizeNotice('Creating scheduled task')).toBe('正在创建定时任务');
-    expect(localizeNotice('Usage: /scheduler <request> — creates a scheduled task from your natural-language request')).toBe(
+    expect(localizeNotice('Usage: /scheduler <request>. Creates a scheduled task from your natural-language request')).toBe(
       '用法：/scheduler <需求>——按自然语言需求创建定时任务',
     );
     expect(localizeNotice('Creating agent team')).toBe('正在创建智能体团队');
-    expect(localizeNotice('Usage: /agent-team <request> — creates an agent team for your request')).toBe(
+    expect(localizeNotice('Usage: /agent-team <request>. Creates an agent team for your request')).toBe(
       '用法：/agent-team <需求>——为需求创建智能体团队',
     );
     expect(localizeNotice('Assembling team to work the task')).toBe('正在组建团队执行任务');
-    expect(localizeNotice('Usage: /swarm <task> — assembles a team and completes the task in collaboration')).toBe(
+    expect(localizeNotice('Usage: /swarm <task>. Assembles a team and completes the task in collaboration')).toBe(
       '用法：/swarm <任务>——组建团队协作完成任务',
     );
     expect(localizeNotice('Goal started. I will verify the result automatically.')).toBe('目标已开始，完成后会自动验收');

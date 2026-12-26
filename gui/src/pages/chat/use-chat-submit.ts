@@ -86,7 +86,6 @@ const submitText = useCallback(
     // 确认后提交面即此形态)——都拦;daemon 对 cmd mdlink 不识别(不在 COMMAND_SUPPORT)回落纯文本,
     // 故拦截必须 GUI 前置
     if (!hasImages) {
-      console.log('[probe] trimmed =', JSON.stringify(trimmed));
       const mSide = /^\/(btw|side)(?:[ 	]+([\s\S]*))?$/.exec(trimmed)
         ?? /^\[(btw|side)\]\(cmd:\1\)(?:[ \t]+([\s\S]*))?$/.exec(trimmed);
       if (mSide !== null) {

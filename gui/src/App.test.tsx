@@ -1908,13 +1908,15 @@ describe('G5 Chat 顶栏 Delete(daemon 会话 id 寻址)与 idle 清卡', () => 
     // 第 1 张:本地问询;第 2 张:子智能体 fork 归因（同集合分页）
     fireAsk(conn, 's1', 'p-dual-1', { question: '第一名?', options: [{ label: 'A' }] } as GuiAskReq);
     fireAsk(conn, 's1', 'p-dual-2', { question: '第二名?', options: [{ label: 'B' }], askedBy: { label: 'planner' } } as GuiAskReq);
+    // 2026-12-26 分页随宿主行:第一张无来源=分页入问题行右槽;切到第二张(有来源)=顶带「来自 planner」
+    const headPager = (): Element | null => document.querySelector('.card-head .sx-group-ask-pager');
+    expect(headPager()).not.toBeNull();
+    expect(headPager()!.textContent).toContain('1/2');
+    fireEvent.click(headPager()!.querySelector('[aria-label="next ask"]') as HTMLElement);
+    await waitFor(() => expect(screen.getByText('第二名?')).toBeDefined());
     const top = document.querySelector('.ask-top-line');
     expect(top).not.toBeNull();
-    expect(top!.querySelector('.sx-group-ask-pager')?.textContent).toContain('1/2');
-    // 顶带左端=来源(切到第二张时有「来自 planner」)
-    fireEvent.click(top!.querySelector('[aria-label="next ask"]') as HTMLElement);
-    await waitFor(() => expect(screen.getByText('第二名?')).toBeDefined());
-    expect(document.querySelector('.ask-top-line')?.textContent).toContain('planner');
+    expect(top!.textContent).toContain('planner');
     expect(document.querySelector('.ask-top-line .sx-group-ask-pager')?.textContent).toContain('2/2');
     unmount();
   });
