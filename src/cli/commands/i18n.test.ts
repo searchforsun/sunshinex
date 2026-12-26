@@ -7,24 +7,25 @@ import * as path from 'node:path';
 
 const CLI = path.resolve(__dirname, '..', '..', 'cli', 'headless.js');
 
-function runCli(args: string[], home: string) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      HOME: home,
-      SUNSHINEX_USER_CONFIG_DIR: path.join(home, '.sunshinex'),
-      SUNSHINEX_DATA_DIR: path.join(home, 'data'),
-      SUNSHINEX_USER_SKILLS_DIR: path.join(home, 'skills'),
-      SUNSHINEX_CLI_SHIM: 'off',
-    },
-  });
+function runCli(args: string[], home: string, opts?: { defaultLanguage?: boolean }) {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOME: home,
+    SUNSHINEX_USER_CONFIG_DIR: path.join(home, '.sunshinex'),
+    SUNSHINEX_DATA_DIR: path.join(home, 'data'),
+    SUNSHINEX_USER_SKILLS_DIR: path.join(home, 'skills'),
+    SUNSHINEX_CLI_SHIM: 'off',
+  };
+  // defaultLanguage=true 剥离 runner 的语言钉（run-tests 钉 en）：本用例钉「产品缺省 zh」契约面，
+  // 不随批级环境漂移（G14.104：语言专项由本文件覆盖）
+  if (opts?.defaultLanguage === true) delete env.SUNSHINEX_LANGUAGE;
+  return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env });
 }
 
 test('i18n --labels returns current-language UI terms (zh/en) and reports missing labels', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'i18ncli-'));
   try {
-    const zh = runCli(['i18n', '--json', '--labels=Name,Model,Reasoning effort,No Such Label'], home);
+    const zh = runCli(['i18n', '--json', '--labels=Name,Model,Reasoning effort,No Such Label'], home, { defaultLanguage: true });
     assert.equal(zh.status, 0, zh.stderr);
     const zj = JSON.parse(zh.stdout ?? '') as { ok: boolean; language: string; terms: Record<string, string>; missing?: string[] };
     assert.equal(zj.ok, true);
