@@ -26,8 +26,8 @@ const LOCALE_DIR = path.join(ROOT, 'src', 'i18n', 'locales');
 const OUT_TS = path.join(ROOT, 'src', 'i18n', 'generated', 'catalog.generated.ts');
 const OUT_JSON = path.join(ROOT, 'src', 'i18n', 'generated', 'shell-catalog.json');
 
-// key 语法与 src/i18n/define.ts 同源：段内允许驼峰（settings.agent.crossSessionMemory）
-const KEY_RE = /^[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*){2,}$/;
+// key 语法与 src/i18n/define.ts 同源：段内允许驼峰与连字子段（settings.agent.crossSessionMemory、settings.nav.external-agents）
+const KEY_RE = /^[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*){2,}$/;
 const SURFACES = new Set(['label', 'description', 'button', 'error', 'notice', 'cli', 'tui', 'shell']);
 const PLACEHOLDER_RE = /\{([A-Za-z0-9_]+)\}/g;
 
@@ -335,8 +335,8 @@ function buildArtifacts(defs, locales) {
 function collectReferencedKeys(keys) {
   const keySet = new Set(keys);
   const refs = new Set();
-  // 调用点 key 语法与 KEY_RE 同源（define.ts 纪律：扫描/校验面须与本语法同源，段内允许驼峰）
-  const REF_RE = /(?:\bmsg|\bdescribe)\s*\(\s*['"]([a-z][a-z0-9]*(?:\.[a-z][a-zA-Z0-9]*){2,})['"]/g;
+  // 调用点 key 语法与 KEY_RE 同源（define.ts 纪律：扫描/校验面须与本语法同源，段内允许驼峰与连字子段）
+  const REF_RE = /(?:\bmsg|\bdescribe)\s*\(\s*['"]([a-z][a-z0-9]*(?:\.[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*){2,})['"]/g;
   const walkDir = (dir) => {
     if (!fs.existsSync(dir)) return;
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {

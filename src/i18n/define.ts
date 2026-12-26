@@ -9,9 +9,10 @@ const PARAM_TYPES: readonly ParamType[] = ['string', 'number'];
  */
 export function defineMessages<const T extends Readonly<Record<string, MessageDefinition>>>(defs: T): T {
   for (const [key, def] of Object.entries(defs)) {
-    // key 语法：≥3 段点分标识符，每段小写字母开头、段内允许驼峰（settings.agent.crossSessionMemory）；
+    // key 语法：≥3 段点分标识符，每段小写字母开头、段内允许驼峰与连字子段（settings.agent.crossSessionMemory、
+    // settings.nav.external-agents——连字子段镜像 settings-groups 等 id 方言，子段间单连字、无首尾连字）；
     // 扫描/校验面（后续任务的调用点扫描 KEY_RE）须与本语法同源
-    if (!/^[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*){2,}$/.test(key)) throw new Error(`invalid message key: ${key}`);
+    if (!/^[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*){2,}$/.test(key)) throw new Error(`invalid message key: ${key}`);
     if (!SURFACES.includes(def.surface)) throw new Error(`invalid surface for ${key}: ${String(def.surface)}`);
     if (typeof def.context !== 'string' || def.context.trim() === '') throw new Error(`missing context for ${key}`);
     for (const [param, type] of Object.entries(def.params)) {

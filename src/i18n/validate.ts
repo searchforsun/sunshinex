@@ -21,8 +21,8 @@ export interface ValidationIssue {
   readonly detail: string;
 }
 
-// key 语法与 define.ts 定义期校验同源：段内允许驼峰（settings.agent.crossSessionMemory）
-const KEY_RE = /^[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*){2,}$/;
+// key 语法与 define.ts 定义期校验同源：段内允许驼峰与连字子段（settings.agent.crossSessionMemory、settings.nav.external-agents）
+const KEY_RE = /^[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*){2,}$/;
 const SURFACES = new Set(['label', 'description', 'button', 'error', 'notice', 'cli', 'tui', 'shell']);
 const PARAM_TYPES = new Set(['string', 'number']);
 const PLACEHOLDER_RE = /\{([A-Za-z0-9_]+)\}/g;

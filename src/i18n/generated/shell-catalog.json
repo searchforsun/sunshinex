@@ -5,6 +5,102 @@
     "zh"
   ],
   "messages": {
+    "agent.aria.delete": {
+      "en": {
+        "text": "Delete {name}"
+      },
+      "zh": {
+        "text": "删除 {name}"
+      }
+    },
+    "agent.aria.edit": {
+      "en": {
+        "text": "Edit {name}"
+      },
+      "zh": {
+        "text": "编辑 {name}"
+      }
+    },
+    "agent.aria.enable": {
+      "en": {
+        "text": "Enable {name}"
+      },
+      "zh": {
+        "text": "启用 {name}"
+      }
+    },
+    "agent.field.defaultModel": {
+      "en": {
+        "text": "Default model"
+      },
+      "zh": {
+        "text": "默认模型"
+      }
+    },
+    "agent.field.defaultReasoningLevel": {
+      "en": {
+        "text": "Default reasoning level"
+      },
+      "zh": {
+        "text": "默认推理等级"
+      }
+    },
+    "agent.field.executor": {
+      "en": {
+        "text": "Executor"
+      },
+      "zh": {
+        "text": "执行器"
+      }
+    },
+    "agent.field.instructions": {
+      "en": {
+        "text": "Instructions"
+      },
+      "zh": {
+        "text": "指令正文"
+      }
+    },
+    "agent.field.presetAgents": {
+      "en": {
+        "text": "Preset agents"
+      },
+      "zh": {
+        "text": "预设智能体"
+      }
+    },
+    "agent.hint.switchToGlobalToEdit": {
+      "en": {
+        "text": "Switch to Global scope to edit"
+      },
+      "zh": {
+        "text": "切到全局作用域可编辑"
+      }
+    },
+    "agent.scope.global": {
+      "en": {
+        "text": "Global"
+      },
+      "zh": {
+        "text": "全局"
+      }
+    },
+    "agent.scope.project": {
+      "en": {
+        "text": "Project"
+      },
+      "zh": {
+        "text": "项目"
+      }
+    },
+    "agent.status.shadowedByProject": {
+      "en": {
+        "text": "Shadowed by project"
+      },
+      "zh": {
+        "text": "被项目遮蔽"
+      }
+    },
     "approval.action.allow": {
       "en": {
         "text": "Allow"
@@ -538,6 +634,772 @@
         "description": "在单独的 Git 工作树中运行。"
       }
     },
+    "settings.effort.high": {
+      "en": {
+        "text": "High"
+      },
+      "zh": {
+        "text": "高"
+      }
+    },
+    "settings.effort.low": {
+      "en": {
+        "text": "Low"
+      },
+      "zh": {
+        "text": "低"
+      }
+    },
+    "settings.effort.max": {
+      "en": {
+        "text": "Max"
+      },
+      "zh": {
+        "text": "最高"
+      }
+    },
+    "settings.effort.medium": {
+      "en": {
+        "text": "Medium"
+      },
+      "zh": {
+        "text": "中"
+      }
+    },
+    "settings.effort.minimal": {
+      "en": {
+        "text": "Minimal"
+      },
+      "zh": {
+        "text": "最低"
+      }
+    },
+    "settings.effort.none": {
+      "en": {
+        "text": "None"
+      },
+      "zh": {
+        "text": "不开启"
+      }
+    },
+    "settings.effort.xhigh": {
+      "en": {
+        "text": "XHigh"
+      },
+      "zh": {
+        "text": "超高"
+      }
+    },
+    "settings.field.defaultModel": {
+      "en": {
+        "text": "Default model"
+      },
+      "zh": {
+        "text": "默认模型"
+      }
+    },
+    "settings.field.reasoningEffort": {
+      "en": {
+        "text": "Reasoning effort"
+      },
+      "zh": {
+        "text": "思考强度"
+      }
+    },
+    "settings.key.agentTeams": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.archiveRetentionDays": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.autoMemory": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.baseUrl": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.channelsDir": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.compactionThreshold": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.contextWindow": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.embeddingBaseUrl": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.embeddingModel": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.globalAgents": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.isolation": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.kbBackend": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.kbDataDir": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.language": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.learnedSkillLimit": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.learnedSkills": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.maxGraphNodes": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.maxLoopIterations": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.maxSteps": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.maxTokens": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.maxWakeChain": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.memoryIdleKickMs": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.model": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.modelLarge": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.modelMedium": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.modelSmall": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.networkPolicy": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.projectsDir": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.readFence": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.reasoningEffort": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.sandbox": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.shell": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.stepDigestItemChars": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.stepDigestMaxSteps": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.stepDigestTotalChars": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.subagentModel": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.subagentReasoningEffort": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.subagentTokenCap": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.sunxDir": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.teamTokenCap": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.terminalDock": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.tier": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.toolOutputLimit": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.toolOutputPreview": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.userSkillsDir": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.websearchEndpoint": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.key.websearchProvider": {
+      "en": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      },
+      "zh": {
+        "text": "NO-OP",
+        "description": "NO-OP"
+      }
+    },
+    "settings.level.large": {
+      "en": {
+        "text": "Large"
+      },
+      "zh": {
+        "text": "大"
+      }
+    },
+    "settings.level.medium": {
+      "en": {
+        "text": "Medium"
+      },
+      "zh": {
+        "text": "中"
+      }
+    },
+    "settings.level.small": {
+      "en": {
+        "text": "Small"
+      },
+      "zh": {
+        "text": "小"
+      }
+    },
+    "settings.nav.agents": {
+      "en": {
+        "text": "Agents"
+      },
+      "zh": {
+        "text": "智能体"
+      }
+    },
+    "settings.nav.external-agents": {
+      "en": {
+        "text": "External agents"
+      },
+      "zh": {
+        "text": "外置智能体"
+      }
+    },
+    "settings.nav.general": {
+      "en": {
+        "text": "General"
+      },
+      "zh": {
+        "text": "通用"
+      }
+    },
+    "settings.nav.global-rules": {
+      "en": {
+        "text": "Global norms"
+      },
+      "zh": {
+        "text": "全局规范"
+      }
+    },
+    "settings.nav.kb": {
+      "en": {
+        "text": "Knowledge & search"
+      },
+      "zh": {
+        "text": "知识库与搜索"
+      }
+    },
+    "settings.nav.limits": {
+      "en": {
+        "text": "Context & limits"
+      },
+      "zh": {
+        "text": "上下文与限额"
+      }
+    },
+    "settings.nav.mcp": {
+      "en": {
+        "text": "MCP"
+      },
+      "zh": {
+        "text": "MCP"
+      }
+    },
+    "settings.nav.memory": {
+      "en": {
+        "text": "Memory"
+      },
+      "zh": {
+        "text": "记忆"
+      }
+    },
+    "settings.nav.paths": {
+      "en": {
+        "text": "Paths & shell"
+      },
+      "zh": {
+        "text": "路径与执行环境"
+      }
+    },
+    "settings.nav.permissions": {
+      "en": {
+        "text": "Permissions"
+      },
+      "zh": {
+        "text": "权限"
+      }
+    },
+    "settings.nav.plugins": {
+      "en": {
+        "text": "Plugins"
+      },
+      "zh": {
+        "text": "插件"
+      }
+    },
+    "settings.nav.prompts": {
+      "en": {
+        "text": "Prompt policies"
+      },
+      "zh": {
+        "text": "提示词策略"
+      }
+    },
+    "settings.nav.providers": {
+      "en": {
+        "text": "Models & providers"
+      },
+      "zh": {
+        "text": "模型与提供方"
+      }
+    },
+    "settings.nav.raw": {
+      "en": {
+        "text": "Advanced"
+      },
+      "zh": {
+        "text": "高级"
+      }
+    },
+    "settings.nav.remote": {
+      "en": {
+        "text": "Remote hosts"
+      },
+      "zh": {
+        "text": "远程主机"
+      }
+    },
+    "settings.nav.shortcuts": {
+      "en": {
+        "text": "Shortcuts"
+      },
+      "zh": {
+        "text": "快捷键"
+      }
+    },
+    "settings.nav.skills": {
+      "en": {
+        "text": "Skills"
+      },
+      "zh": {
+        "text": "技能"
+      }
+    },
+    "settings.nav.storage": {
+      "en": {
+        "text": "Storage"
+      },
+      "zh": {
+        "text": "存储"
+      }
+    },
+    "settings.nav.teams": {
+      "en": {
+        "text": "Agent Teams"
+      },
+      "zh": {
+        "text": "智能体团队"
+      }
+    },
+    "settings.nav.voice": {
+      "en": {
+        "text": "Voice input"
+      },
+      "zh": {
+        "text": "语音输入"
+      }
+    },
+    "settings.pane.general": {
+      "en": {
+        "text": "General"
+      },
+      "zh": {
+        "text": "通用"
+      }
+    },
+    "settings.pane.kb": {
+      "en": {
+        "text": "Knowledge & search"
+      },
+      "zh": {
+        "text": "知识库与搜索"
+      }
+    },
+    "settings.pane.limits": {
+      "en": {
+        "text": "Context & limits"
+      },
+      "zh": {
+        "text": "上下文与限额"
+      }
+    },
+    "settings.pane.memory": {
+      "en": {
+        "text": "Memory"
+      },
+      "zh": {
+        "text": "记忆"
+      }
+    },
+    "settings.pane.paths": {
+      "en": {
+        "text": "Paths & shell"
+      },
+      "zh": {
+        "text": "路径与执行环境"
+      }
+    },
     "settings.permission.acceptEdits": {
       "en": {
         "text": "Accept edits"
@@ -568,6 +1430,26 @@
       },
       "zh": {
         "text": "只读"
+      }
+    },
+    "sunx.field.charter": {
+      "en": {
+        "text": "Charter",
+        "description": "Personality and rules for this Sunx."
+      },
+      "zh": {
+        "text": "品性",
+        "description": "这个 Sunx 的品性与规则。"
+      }
+    },
+    "team.field.charter": {
+      "en": {
+        "text": "Team charter",
+        "description": "Goals, workflow and handoff rules for this team."
+      },
+      "zh": {
+        "text": "团队章程",
+        "description": "这个团队的目标、流程与交接规则。"
       }
     }
   }

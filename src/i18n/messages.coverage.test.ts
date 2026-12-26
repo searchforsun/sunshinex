@@ -48,3 +48,43 @@ test('core terms render per language with spec §4.2 canonical values', () => {
     setLanguage(prev);
   }
 });
+
+test('settings panes/nav/effort/level and entity splits registered', () => {
+  for (const key of [
+    'settings.pane.general', 'settings.pane.paths', 'settings.pane.limits', 'settings.pane.memory', 'settings.pane.kb',
+    'settings.nav.general', 'settings.nav.providers', 'settings.nav.voice', 'settings.nav.remote', 'settings.nav.storage',
+    'settings.nav.shortcuts', 'settings.nav.limits', 'settings.nav.memory', 'settings.nav.kb', 'settings.nav.global-rules',
+    'settings.nav.prompts', 'settings.nav.paths', 'settings.nav.skills', 'settings.nav.mcp', 'settings.nav.plugins',
+    'settings.nav.agents', 'settings.nav.external-agents', 'settings.nav.teams', 'settings.nav.permissions', 'settings.nav.raw',
+    'settings.effort.none', 'settings.effort.minimal', 'settings.effort.low', 'settings.effort.medium',
+    'settings.effort.high', 'settings.effort.xhigh', 'settings.effort.max',
+    'settings.level.small', 'settings.level.medium', 'settings.level.large',
+    'settings.field.reasoningEffort', 'settings.field.defaultModel',
+    'agent.field.instructions', 'agent.field.executor', 'agent.field.presetAgents',
+    'agent.field.defaultModel', 'agent.field.defaultReasoningLevel',
+    'agent.scope.global', 'agent.scope.project',
+    'agent.hint.switchToGlobalToEdit', 'agent.status.shadowedByProject',
+    'agent.aria.enable', 'agent.aria.edit', 'agent.aria.delete',
+    'sunx.field.charter', 'team.field.charter',
+  ]) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  // 分挡：effort 档位随语言（spec 4.2.3：不开启/最低/低/中/高/超高/最高）
+  const prev = getLanguage();
+  try {
+    setLanguage('zh');
+    assert.equal(msg('settings.effort.none'), '不开启');
+    assert.equal(msg('settings.effort.xhigh'), '超高');
+    assert.equal(msg('settings.level.small'), '小');
+    assert.equal(msg('settings.field.reasoningEffort'), '思考强度');
+    assert.equal(msg('sunx.field.charter'), '品性');
+    assert.equal(msg('team.field.charter'), '团队章程');
+    assert.equal(msg('agent.aria.enable', { name: 'x' }), '启用 x');
+    setLanguage('en');
+    assert.equal(msg('settings.effort.none'), 'None');
+    assert.equal(msg('agent.aria.enable', { name: 'x' }), 'Enable x');
+    assert.equal(msg('agent.field.instructions'), 'Instructions');
+  } finally {
+    setLanguage(prev);
+  }
+});
