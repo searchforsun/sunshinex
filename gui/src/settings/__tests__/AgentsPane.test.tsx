@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AgentsPane } from '../AgentsPane';
 import type { AgentsPaneConn } from '../AgentsPane';
+import { setLanguage } from '../../i18n';
 import type { Connection, AgentEntryView, BuiltinRole } from '../../connection';
 
 /**
@@ -16,7 +17,8 @@ import type { Connection, AgentEntryView, BuiltinRole } from '../../connection';
  * ⑥工具栏作用域下拉切换上抛+壳换发 scope 后按新作用域重拉(2026-10-29 三件套入页)。
  * (2026-10-29 去兼容清理:旧位置卡「Old location」标注与 Migrate 钮随 oldLocation 字段/op migrate
  * 一并退役——agents 只认标准两级落位,GUI 无迁移面)
- * 测试基准语言钉 en(test-setup G14.104),断言单语 en。
+ * 测试基准语言钉 en(test-setup G14.104),断言单语 en;末段产品语言迁移块(msg/describe)按例内
+ * setLanguage('zh') 渲染后于用例尾恢复 en(不在 finally 恢复为既有登记的缓宽项)。
  */
 
 /** putAgentOp 输入形(connection.ts 内联签名提取——桩记录类型用,McpPane.test McpOpInput 同款) */
@@ -364,5 +366,38 @@ describe('AgentsPane(卡片化+启停)', () => {
     // 壳回写 targetRoot('')后随 props 回流(scope=global+root=''):读面按新目标重拉(global 省参)
     rerender(<AgentsPane conn={conn} root="" scope="global" onScopeChange={(v) => raised.push(v)} />);
     await waitFor(() => expect(agentsViewCalls).toEqual(['/w/proj', undefined]));
+  });
+});
+
+describe('AgentsPane 产品语言迁移(msg/describe 随语言切换)', () => {
+  it('开关说明随语言切换(describe):zh 渲染跨会话记忆/独立工作区的注册说明文本,恢复 en 收尾', () => {
+    setLanguage('zh');
+    const { conn } = connOf([]);
+    render(<AgentsPane conn={conn} root="/w/proj" />);
+    fireEvent.click(screen.getByRole('button', { name: '+ 新增' }));
+    expect(screen.getByText('让这个智能体跨会话保留自己的记忆。')).toBeTruthy();
+    expect(screen.getByText('在单独的 Git 工作树中运行。')).toBeTruthy();
+    setLanguage('en');
+  });
+
+  it('chips 经 msg() 随语言(zh):跨会话记忆/独立工作区/被项目遮蔽 中文渲染,恢复 en 收尾', async () => {
+    setLanguage('zh');
+    const { conn } = connOf(
+      [row(), row({ id: 'shared', name: 'Shared G', description: undefined, memory: undefined, isolation: undefined, executor: undefined, source: 'global', shadowed: true, bodyPreview: '全局版。' })],
+    );
+    render(<AgentsPane conn={conn} root="/w/proj" />);
+    expect(await screen.findByText('Developer')).toBeDefined(); // 清单异步落位后再钉 chips
+    expect(screen.getByText('跨会话记忆')).toBeTruthy();
+    expect(screen.getByText('独立工作区')).toBeTruthy();
+    expect(screen.getByText('被项目遮蔽')).toBeTruthy();
+    setLanguage('en');
+  });
+
+  it('开关说明 en 钉注册规范值:独立工作区说明含 this role(迁移前旧文无——P1 规范值 RED 信号)', () => {
+    const { conn } = connOf([]);
+    render(<AgentsPane conn={conn} root="/w/proj" />);
+    fireEvent.click(screen.getByRole('button', { name: '+ New' }));
+    expect(screen.getByText("Keeps this role's own memory across conversations.")).toBeTruthy();
+    expect(screen.getByText('Runs this role in a separate Git worktree.')).toBeTruthy();
   });
 });

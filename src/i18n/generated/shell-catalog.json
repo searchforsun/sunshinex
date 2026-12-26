@@ -5,6 +5,30 @@
     "zh"
   ],
   "messages": {
+    "agent.action.filterExecutors": {
+      "en": {
+        "text": "Filter executors"
+      },
+      "zh": {
+        "text": "筛选执行器"
+      }
+    },
+    "agent.action.newAgent": {
+      "en": {
+        "text": "New agent"
+      },
+      "zh": {
+        "text": "新增智能体"
+      }
+    },
+    "agent.action.searchAgents": {
+      "en": {
+        "text": "Search agents"
+      },
+      "zh": {
+        "text": "搜索智能体"
+      }
+    },
     "agent.aria.delete": {
       "en": {
         "text": "Delete {name}"
@@ -27,6 +51,14 @@
       },
       "zh": {
         "text": "启用 {name}"
+      }
+    },
+    "agent.field.customAgents": {
+      "en": {
+        "text": "Custom agents"
+      },
+      "zh": {
+        "text": "自定义智能体"
       }
     },
     "agent.field.defaultModel": {
@@ -53,6 +85,22 @@
         "text": "执行器"
       }
     },
+    "agent.field.executorDefault": {
+      "en": {
+        "text": "Default (built-in agent)"
+      },
+      "zh": {
+        "text": "默认（内置智能体）"
+      }
+    },
+    "agent.field.id": {
+      "en": {
+        "text": "Id"
+      },
+      "zh": {
+        "text": "标识"
+      }
+    },
     "agent.field.instructions": {
       "en": {
         "text": "Instructions"
@@ -67,6 +115,62 @@
       },
       "zh": {
         "text": "预设智能体"
+      }
+    },
+    "agent.hint.bodyLoadFailed": {
+      "en": {
+        "text": "Failed to load full body; fell back to preview: {error}"
+      },
+      "zh": {
+        "text": "正文全文装载失败,已回退预览:{error}"
+      }
+    },
+    "agent.hint.bodyTruncated": {
+      "en": {
+        "text": "Body may exceed {cap} chars and was preview-truncated — rewrite the full body before saving, or edit agents/{id}/agent.md directly"
+      },
+      "zh": {
+        "text": "原文可能超过 {cap} 字符已被预览截断——请改写完整正文后保存,或直接编辑 agents/{id}/agent.md 文件"
+      }
+    },
+    "agent.hint.descriptionPlaceholder": {
+      "en": {
+        "text": "One-line role for the model to pick this agent"
+      },
+      "zh": {
+        "text": "一句话职责，供模型选用该智能体"
+      }
+    },
+    "agent.hint.executorDefault": {
+      "en": {
+        "text": "Runs in this harness with the model below"
+      },
+      "zh": {
+        "text": "在本 harness 内以下方模型运行"
+      }
+    },
+    "agent.hint.idFormat": {
+      "en": {
+        "text": "id must match /^[A-Za-z0-9][A-Za-z0-9_-]*$/ (used as directory name)"
+      },
+      "zh": {
+        "text": "id 须匹配 /^[A-Za-z0-9][A-Za-z0-9_-]*$/(用作目录名)"
+      }
+    },
+    "agent.hint.instructionsPlaceholder": {
+      "en": {
+        "text": "Role, responsibilities and working style"
+      },
+      "zh": {
+        "text": "角色、职责与工作方式"
+      }
+    },
+    "agent.hint.nameRequired": {
+      "en": {
+        "text": "name is required (first frontmatter key)"
+      },
+      "zh": {
+        "text": "name 必填(frontmatter 首键)"
       }
     },
     "agent.hint.switchToGlobalToEdit": {
@@ -91,6 +195,30 @@
       },
       "zh": {
         "text": "项目"
+      }
+    },
+    "agent.status.loading": {
+      "en": {
+        "text": "Loading agents…"
+      },
+      "zh": {
+        "text": "加载智能体清单…"
+      }
+    },
+    "agent.status.noCustom": {
+      "en": {
+        "text": "No custom agents."
+      },
+      "zh": {
+        "text": "无自定义智能体。"
+      }
+    },
+    "agent.status.noPresetMatch": {
+      "en": {
+        "text": "No preset agents match."
+      },
+      "zh": {
+        "text": "无匹配的预设智能体。"
       }
     },
     "agent.status.shadowedByProject": {
