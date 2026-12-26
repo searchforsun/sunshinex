@@ -1,7 +1,7 @@
 # Sunshinex 统一产品语言与多语言文案库设计
 
 - 日期：2026-12-25
-- 状态：**实施中：P0 已落地，P1 核心词库+GUI 先行计划已产出**（plans/2026-12-26-product-language-i18n-p1-core-gui.md）
+- 状态：**实施中：P0/P1 已落地，P2 daemon 结构化提示计划已产出**（plans/2026-12-26-product-language-i18n-p2-daemon-sidecar.md）
 - 范围：`src/i18n/` 公共产品语言库与构建产物、`src/i18n/index.ts` 迁移期兼容桥、`gui/src/`、`src/tui/`、`src/cli/`、`src/serve/` 用户可见提示、`shell/` Electron 壳文案、`scripts/` 语料生成与检查、creator skills 的 `sunshinex i18n` 查询面、文案规范手册与测试守卫
 - 关联：
   - `AGENTS.md §14`：外观双语、提示词恒英文单语

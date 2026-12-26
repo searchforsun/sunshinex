@@ -1,0 +1,136 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+/**
+ * P2 守卫（位点只减不增）：daemon 固定提示发射位点 allowlist——spec 2026-12-26 §6.3 的可机检
+ * 形态（「新固定提示无 sidecar 即失败」）。两族扫描（src/serve + src/harness，非测试文件）：
+ * ①事件构造位点：`{ type: 'notice'` / `{ type: 'error'` 对象字面量（平衡花括号取对象体，跨行
+ *   对象与条件展开都取全）——体含 `i18n` = 已迁 sidecar，不含 = 未迁位点；
+ * ②session-commands 捕获闭包族：runCommandBody 内直文 `notice(...)` 调用（结果捕获闭包；
+ *   noticeUser 铸造单点内的 `notice(n.text…)` 委托管件是迁移终点常驻，不算位点）。
+ * allowlist 与实测**双向相等**：迁移减位点须同步缩表（表内条目在扫描中消失=忘缩表，红），
+ * 新增未迁位点=回退即红——只减不增两侧都机检。
+ * 标识符选型：**文件级计数**（相对路径 → 未迁位点数），不用行号——行号随无关编辑翻动，
+ * 文件级计数对增删/迁移位点敏感、对格式化与移动零敏感。已知盲区：同文件一迁一增同拍抵消
+ * （计数不变），守卫是绊线非证明，该面归评审兜底。
+ * 实测依据（2026-12-26 P2 Task 6 摸底 grep）：事件构造位点共 11（notice 10 + error 1），
+ * 未迁 2（session-wake.ts 唤醒落链、session.ts run 收束 error）；捕获闭包直文 19（noticeUser
+ * 管件 1 处除外）。
+ */
+
+/** 仓库根锚（测试经 dist 运行：dist/serve 上两级=仓根；源态直跑兜底单级） */
+function repoRoot(): string {
+  const candidates = [path.join(__dirname, '..', '..'), path.join(__dirname, '..')];
+  for (const c of candidates) {
+    if (fs.existsSync(path.join(c, 'src', 'serve', 'session.ts'))) return c;
+  }
+  return candidates[0]!;
+}
+
+function listSourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string): void => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') && !entry.name.endsWith('.d.ts')) out.push(full);
+    }
+  };
+  walk(dir);
+  return out.sort();
+}
+
+/** 平衡花括号取对象体；2000 字符内取不全=保守按 400 字符窗判（未迁方向误报可见，不静默放过） */
+function objectSlice(text: string, openIdx: number): string {
+  let depth = 0;
+  for (let i = openIdx; i < text.length && i - openIdx < 2000; i++) {
+    if (text[i] === '{') depth += 1;
+    else if (text[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(openIdx, i + 1);
+    }
+  }
+  return text.slice(openIdx, openIdx + 400);
+}
+
+type EmissionSite = { file: string; line: number; kind: 'notice' | 'error'; migrated: boolean };
+
+function scanEventSites(root: string): EmissionSite[] {
+  const sites: EmissionSite[] = [];
+  for (const dir of ['src/serve', 'src/harness']) {
+    for (const file of listSourceFiles(path.join(root, dir))) {
+      const text = fs.readFileSync(file, 'utf8');
+      const rel = path.relative(root, file).split(path.sep).join('/');
+      const re = /\{\s*type: '(notice|error)'/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(text)) !== null) {
+        sites.push({
+          file: rel,
+          line: text.slice(0, m.index).split('\n').length,
+          kind: m[1] as 'notice' | 'error',
+          migrated: objectSlice(text, m.index).includes('i18n'),
+        });
+      }
+    }
+  }
+  return sites;
+}
+
+/** 捕获闭包族：直文 notice( 调用（word/点号前缀天然不命中 noticeUser( 等长名） */
+function scanCaptureSites(root: string): { file: string; line: number }[] {
+  const file = path.join(root, 'src', 'serve', 'session-commands.ts');
+  const text = fs.readFileSync(file, 'utf8');
+  const rel = path.relative(root, file).split(path.sep).join('/');
+  const sites: { file: string; line: number }[] = [];
+  const re = /(?<![\w$.])notice\(/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (text.slice(m.index + m[0].length).trimStart().startsWith('n.text')) continue; // 铸造单点委托管件
+    sites.push({ file: rel, line: text.slice(0, m.index).split('\n').length });
+  }
+  return sites;
+}
+
+function tally(sites: { file: string }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of sites) out[s.file] = (out[s.file] ?? 0) + 1;
+  return out;
+}
+
+/** 双向相等断言：多=新未迁位点（红），少=迁移后忘缩表（红）——表只允许随迁移缩小 */
+function assertOnlyShrinks(measured: Record<string, number>, allowlist: Record<string, number>, family: string): void {
+  const keys = [...new Set([...Object.keys(measured), ...Object.keys(allowlist)])].sort();
+  const diffs = keys
+    .map((k) => ({ k, measured: measured[k] ?? 0, allowed: allowlist[k] ?? 0 }))
+    .filter((d) => d.measured !== d.allowed);
+  assert.equal(
+    diffs.length,
+    0,
+    [
+      `${family}位点 allowlist 失衡（双向相等=只减不增）：`,
+      ...diffs.map((d) => `  ${d.k}: allowlist=${d.allowed} 实测=${d.measured}`),
+      `  实测${family}未迁位点全列：${JSON.stringify(measured)}`,
+    ].join('\n'),
+  );
+}
+
+/** 实测摸底 allowlist（2026-12-26 Task 6）：迁移位点即删键/下调，只减不增 */
+const ALLOW_EVENT_SITES: Readonly<Record<string, number>> = {
+  'src/serve/session-wake.ts': 1, // pumpWakeNoticeOn 唤醒落链 notice（P4 批面迁移）
+  'src/serve/session.ts': 1, // run 收束 error 事件（动态正文透传）
+};
+const ALLOW_CAPTURE_SITES: Readonly<Record<string, number>> = {
+  'src/serve/session-commands.ts': 19, // 命令回执直文捕获（/status /compact /context /plan 归档删除族…P4 批面迁移）
+};
+
+test('事件构造位点（type: notice/error）：未迁位点 allowlist 双向相等，只减不增', () => {
+  const events = scanEventSites(repoRoot());
+  assert.ok(events.length > 0, '扫描面非空（位点全清零属 P5 终态，届时本断言随锚退役）');
+  assertOnlyShrinks(tally(events.filter((s) => !s.migrated)), { ...ALLOW_EVENT_SITES }, '事件构造');
+});
+
+test('session-commands 捕获闭包族：直文 notice( 位点 allowlist 双向相等，只减不增', () => {
+  assertOnlyShrinks(tally(scanCaptureSites(repoRoot())), { ...ALLOW_CAPTURE_SITES }, '捕获闭包');
+});

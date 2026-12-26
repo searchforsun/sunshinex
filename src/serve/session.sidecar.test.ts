@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { SessionKernel } from '../session/kernel';
 import { kernelEventRows, reduceSegRows } from '../session/seglog';
-import { SessionJournal, parseJournalFile, sessionsDir } from '../session/journal';
+import { SessionJournal, parseJournalFile, rewindCutOfTurn, sessionsDir } from '../session/journal';
 import { StubAdapter } from '../model/adapter';
 import { MemoryStore } from '../harness/memory/store';
 import type { I18nSidecar, SessionEvent, ApprovalRequest, ApprovalDecision } from '../types';
@@ -138,6 +138,18 @@ async function withRuntime(fn: (ctx: { session: SessionRuntime; frames: DaemonFr
   }
 }
 
+/** 有界轮询（替代固定 sleep 的并行负载稳定面）：条件就绪即返，步 15ms、死线 2s——超时断言失败
+ *  带条件名写明等待对象。固定 sleep 在全量并行负载下不保证 journal 批量窗内落盘（实测一次
+ *  rewind 读盘扑空 400≠200；隔离恒绿），改以「消费面前提就绪」为条件轮询 */
+async function pollUntil(ready: () => boolean, label: string, deadlineMs = 2000): Promise<void> {
+  const start = Date.now();
+  for (;;) {
+    if (ready()) return;
+    if (Date.now() - start > deadlineMs) assert.fail(`轮询超时(${deadlineMs}ms)：${label}`);
+    await new Promise((r) => setTimeout(r, 15));
+  }
+}
+
 function noticeFrame(frames: DaemonFrame[], prefix: string): { type?: string; text?: string; i18n?: I18nSidecar } | undefined {
   const f = frames.find((fr) => fr.kind === 'event' && fr.e?.type === 'notice' && typeof fr.e.text === 'string' && fr.e.text.startsWith(prefix));
   return f?.kind === 'event' ? f.e : undefined;
@@ -206,9 +218,18 @@ test('BatchA rewind 文件回退位点（handleBranch 真链）：帧 text 逐�
     src.pump({ type: 'user', text: 'turn one', ts: Date.now() }); // 转录 user 段行
     // 轮锚点（GUI 档形态：listAnchors 落链 task 行——journal sink 订阅随 appendChain 落 chain 行）
     src.runtime.harness.context.appendChain([{ action: 'task', observation: 'turn one' }]);
-    await new Promise((r) => setTimeout(r, 120)); // journal 40ms 批量窗落盘（parseJournalFile 读盘面）
     const jid = src.attachedJournalId;
     assert.ok(jid !== undefined, '源档在档');
+    // journal 40ms 批量窗落盘——轮询等 rewind 的读盘面前提（任务轮锚点自盘上档解出，与
+    // handleBranch 同一判定）就绪；固定 sleep 在并行负载下偶发不足（400≠200 实测，见 pollUntil）
+    const srcFile = path.join(sessionsDir(src.dataDir), `${jid}.jsonl`);
+    await pollUntil(() => {
+      try {
+        return rewindCutOfTurn(parseJournalFile(srcFile), 1) !== undefined;
+      } catch {
+        return false; // 档未落盘（首窗前 assertJournalLoadable 抛）=未就绪
+      }
+    }, '任务轮锚点落盘');
     // SessionHandlerIo 桩：readJson/send 捕获，createSession/attach 委托生命周期真链（ rewind 位点全真）
     let sent: { status: number; body: unknown } | undefined;
     const io: SessionHandlerIo = {
