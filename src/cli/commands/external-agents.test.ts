@@ -37,7 +37,7 @@ function jsonOf(stdout: string | null): Record<string, unknown> {
   return JSON.parse(stdout ?? '') as Record<string, unknown>;
 }
 
-test('external-agents list --json 含 7 个预置；add preset / custom + test / remove', () => {
+test('external-agents list --json 含 20 个预置；add preset / custom + test / remove', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-'));
   try {
     const list0 = run(home, ['list', '--json']);
@@ -46,7 +46,7 @@ test('external-agents list --json 含 7 个预置；add preset / custom + test /
     assert.equal(j0['ok'], true);
     assert.deepEqual(Object.keys(j0).sort(), ['entries', 'ok', 'presets']);
     const presets = j0['presets'] as Array<{ key: string; name: string; command: string }>;
-    assert.equal(presets.length, 7);
+    assert.equal(presets.length, 20);
     assert.deepEqual(presets.find((p) => p.key === 'codex'), { key: 'codex', name: 'Codex', command: 'codex' });
 
     const addPreset = run(home, ['add', 'codex-demo', '--preset=codex', '--json']);

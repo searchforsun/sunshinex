@@ -70,7 +70,7 @@ test('GET /settings externalAgents 块:entries+presets+warnings 回显,codex pre
     assert.ok(block !== undefined && typeof block === 'object', 'externalAgents 块在场');
     assert.deepEqual(block.entries, [], '空档 entries 空');
     assert.deepEqual(block.warnings, []);
-    assert.ok(Array.isArray(block.presets) && block.presets.length >= 7, '七家预置全量在场');
+    assert.ok(Array.isArray(block.presets) && block.presets.length >= 20, '二十家预置全量在场');
     assert.deepEqual(
       block.presets.find((p) => p['name'] === 'Codex'),
       EXTERNAL_AGENT_PRESETS['codex'],

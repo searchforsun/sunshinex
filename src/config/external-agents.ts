@@ -45,6 +45,8 @@ export interface ExternalAgentPreset {
   dialect: ExternalDialect;
   loginHint: string;
   resumeArgs?: string[];
+  /** 预置 env 缺省（entry env 逐键覆盖，解析产物 entry.env 即合并结果；~/$ENV: 展开仍延迟 spawn 面） */
+  env?: Record<string, string>;
 }
 
 /** daemon AGENT_ID_RE 同款：字母/数字开头，其后字母/数字/_/- */
@@ -56,9 +58,13 @@ const KNOWN_ENTRY_KEYS: ReadonlySet<string> = new Set([
   'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'model', 'mode', 'config', 'enabled',
 ]);
 
-/** 七家预置（表值即产品缺省：cli 家族按各上游默认安装的命令行形态钉定，acp 家族按各自 ACP 适配命令钉定；
- *  resumeArgs 续跑缺省仅 codex/claude-code 两家（2026-12-19 用户裁定，§3.3）——session id 捕获源
- *  分别为 thread.started thread_id 与 result 行 session_id，其余五家缺席=不可续跑） */
+/** 13 家 ACP 通用登录提示（首跑各 CLI 自带登录引导；claude-acp/codex-acp 两家已知登录命令单独钉定） */
+const ACP_LOGIN_HINT_GENERIC = 'sign in on first run (follow the CLI prompt)';
+
+/** 二十家预置（表值即产品缺省：cli 家族按各上游默认安装的命令行形态钉定，acp 本地命令家族按各自 ACP 适配命令钉定；
+ *  13 家 npx ACP 家族版本钉 2026-12-25 Registry 快照；resumeArgs 续跑缺省仅 codex/claude-code 两家
+ *  （2026-12-19 用户裁定，§3.3）——session id 捕获源分别为 thread.started thread_id 与 result 行 session_id，
+ *  其余十八家缺席=不可续跑） */
 export const EXTERNAL_AGENT_PRESETS: Readonly<Record<string, ExternalAgentPreset>> = {
   codex:         { name: 'Codex',           transport: 'cli', command: 'codex',    args: ['exec', '--json', '-'], dialect: 'codex-jsonl',        loginHint: 'codex login', resumeArgs: ['exec', 'resume', '{session}', '--json', '-'] },
   'claude-code': { name: 'Claude Code',     transport: 'cli', command: 'claude',   args: ['-p', '--output-format', 'stream-json', '--verbose'], dialect: 'claude-stream-json', loginHint: 'claude auth login', resumeArgs: ['-p', '--resume', '{session}', '--output-format', 'stream-json', '--verbose'] },
@@ -67,6 +73,19 @@ export const EXTERNAL_AGENT_PRESETS: Readonly<Record<string, ExternalAgentPreset
   antigravity:   { name: 'Antigravity',     transport: 'acp', command: 'antigravity', args: ['acp', '--process-per-session'], dialect: 'acp', loginHint: 'sign in with Google on first session' },
   grok:          { name: 'Grok Build',      transport: 'acp', command: 'grok',     args: ['acp'],                dialect: 'acp',                loginHint: 'sign in via Grok settings (or env key)' },
   glm:           { name: 'GLM Agent',       transport: 'acp', command: 'glm-acp-agent', args: [],                dialect: 'acp',                loginHint: 'set GLM API key' },
+  'claude-acp':  { name: 'Claude ACP',      transport: 'acp', command: 'npx', args: ['-y', '@agentclientprotocol/claude-agent-acp@0.119.2'], dialect: 'acp', loginHint: 'claude auth login', env: { CLAUDE_AGENT_ACP_EXPERIMENTAL_V2: '0' } },
+  'codex-acp':   { name: 'Codex ACP',       transport: 'acp', command: 'npx', args: ['-y', '@agentclientprotocol/codex-acp@2.18.0'], dialect: 'acp', loginHint: 'codex login' },
+  gemini:        { name: 'Gemini CLI',      transport: 'acp', command: 'npx', args: ['-y', '@google/gemini-cli@0.74.1', '--acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
+  copilot:       { name: 'GitHub Copilot',  transport: 'acp', command: 'npx', args: ['-y', '@github/copilot@1.0.129', '--acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
+  'qwen-code':   { name: 'Qwen Code',       transport: 'acp', command: 'npx', args: ['-y', '@qwen-code/qwen-code@0.31.1', '--acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
+  'kimi-code':   { name: 'Kimi Code',       transport: 'acp', command: 'npx', args: ['-y', '@moonshotai/kimi-code@2.11.0', 'acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
+  cline:         { name: 'Cline',           transport: 'acp', command: 'npx', args: ['-y', 'cline@3.0.77', '--acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
+  auggie:        { name: 'Auggie',          transport: 'acp', command: 'npx', args: ['-y', '@augmentcode/auggie@1.3.1', '--acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC, env: { AUGMENT_DISABLE_AUTO_UPDATE: '1' } },
+  droid:         { name: 'Droid',           transport: 'acp', command: 'npx', args: ['-y', 'droid@1.42.0', 'exec', '--output-format', 'acp-daemon'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC, env: { DROID_DISABLE_AUTO_UPDATE: 'true', FACTORY_DROID_AUTO_UPDATE_ENABLED: 'false' } },
+  kilo:          { name: 'Kilo Code',       transport: 'acp', command: 'npx', args: ['-y', '@kilocode/cli@7.8.32', 'acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
+  qoder:         { name: 'Qoder',           transport: 'acp', command: 'npx', args: ['-y', '@qoder-ai/qodercli@1.2.5', '--acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
+  'pi-acp':      { name: 'Pi ACP',          transport: 'acp', command: 'npx', args: ['-y', 'pi-acp@0.36.0'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
+  'minimax-code':{ name: 'MiniMax Code',    transport: 'acp', command: 'npx', args: ['-y', '@minimax-ai/code-acp@0.9.2', 'acp'], dialect: 'acp', loginHint: ACP_LOGIN_HINT_GENERIC },
 };
 
 export interface LoadedExternalAgents {
@@ -200,7 +219,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     const args = argsOf(e['args'], preset?.args, id, origin, warnings);
     const resumeArgs = resumeArgsOf(e['resumeArgs'], preset?.resumeArgs, id, origin, warnings);
     const approval = approvalOf(e['approval'], id, origin, warnings);
-    let env: Record<string, string> | undefined;
+    let entryEnv: Record<string, string> | undefined;
     if (e['env'] !== undefined) {
       const rawEnv = e['env'];
       if (typeof rawEnv !== 'object' || rawEnv === null || Array.isArray(rawEnv)) {
@@ -219,9 +238,13 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
           }
           kept[k] = v;
         }
-        if (Object.keys(kept).length > 0) env = kept; // 空对象=缺席（voiceModels params 同律）
+        if (Object.keys(kept).length > 0) entryEnv = kept; // 空对象=缺席（voiceModels params 同律）
       }
     }
+    // env 合并：preset 键为缺省、entry 键逐键覆盖（合并产物即 entry.env；~/$ENV: 展开仍延迟 spawn 面）；
+    // 两侧全缺席=undefined，空产物归缺席
+    const mergedEnv = preset?.env !== undefined || entryEnv !== undefined ? { ...(preset?.env ?? {}), ...(entryEnv ?? {}) } : undefined;
+    const env = mergedEnv !== undefined && Object.keys(mergedEnv).length > 0 ? mergedEnv : undefined;
     let loginHint: string | undefined = preset?.loginHint;
     if (e['loginHint'] !== undefined) {
       const explicit = trimmedStringField(e['loginHint']);
