@@ -191,6 +191,9 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   );
   useChatLocate({ leaderFocus, chatScrollRef, chatStickRef, sunxBubbleFocus, onSunxBubbleFocusDone: onSunxPeerFocusDone });
   /** G14.85 @ 工作区文件选择:文件清单懒加载(BFS 限深限数,跳噪声目录)+触发态 */
+  /** / 面板点外收起(2026-12-26 用户裁定「/ 和 @ 一样,点击输入框之外关掉上面的下拉」):
+   *  外点=true 收起;输入变更即解除(继续输入面板复开);Esc 语义不变 */
+  const [cmdDismissed, setCmdDismissed] = useState(false);
   const [filePal, setFilePal] = useState<{ query: string; from: number } | null>(null);
   const [filePalFiles, setFilePalFiles] = useState<string[]>([]);
   const [filePalActive, setFilePalActive] = useState(0);
@@ -658,6 +661,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     sessionId,
     send,
     onOpenMemory,
+    cmdDismissed,
   });
   /** / 命令/技能图标解析单点注册（mention 模块单点,输入框高亮/气泡/队列渲染共用）：
    *  已注册命令(supported 清单)或技能(skills 清单)才渲染图标前缀;mid-typing 未知名原样。
@@ -705,6 +709,20 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       else break;
     }
     return out;
+  }, []);
+  useEffect(() => {
+    setCmdDismissed(false);
+  }, [input]);
+  useEffect(() => {
+    // 面板在场(DOM 判定)且外点(目标不在面板/输入卡内)→收起;输入变更即解除(useEffect [input])
+    const onDocPointerDown = (e: PointerEvent): void => {
+      if (document.querySelector('.cmd-palette') === null) return;
+      const t = e.target as Element | null;
+      if (t !== null && (t.closest('.cmd-palette') !== null || t.closest('.sx-composer') !== null)) return;
+      setCmdDismissed(true);
+    };
+    document.addEventListener('pointerdown', onDocPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onDocPointerDown, true);
   }, []);
   const slashPanelItems: CmdItem[] | null = useMemo(() => {
     const caret = inputRef.current?.selectionStart ?? input.length;
@@ -997,6 +1015,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         setPillOpen={setPillOpen}
         pickRelRef={pickRelRef}
         slashPanelItems={slashPanelItems}
+        cmdDismissed={cmdDismissed}
         cmdActive={cmdActive}
         setCmdActive={setCmdActive}
         renderHighlightSpans={renderHighlightSpansStable}

@@ -67,6 +67,8 @@ export function useComposerKeys(deps: {
    *  缺席回落旧 `/name ` 文本插入） */
   readonly onPickSlashItem?: (item: CmdItem, range: { from: number; caret: number }) => void;
   readonly cmdData: ComposerCmdData | null;
+  /** / 面板点外收起态(2026-12-26 用户裁定「/ 和 @ 一样,点外关闭」):true=面板分支全跳过(Enter 直落发送) */
+  readonly cmdDismissed?: boolean;
   readonly setCmdData: Dispatch<SetStateAction<ComposerCmdData | null>>;
   readonly cmdActive: number;
   readonly setCmdActive: Dispatch<SetStateAction<number>>;
@@ -86,7 +88,7 @@ export function useComposerKeys(deps: {
   onSelectGuard: () => void;
 } {
   // conn/sessionId 随整行直跑分支退役自解构移除,接口字段保留(调用面零改)
-  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, onPickRefEntity, onPickSlashItem, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory } = deps;
+  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, onPickRefEntity, onPickSlashItem, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory, cmdDismissed } = deps;
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     // G14.212 token 原子性:不可在 token 中间落字(字符键/空格/IME Process)——阻止并把
@@ -256,7 +258,7 @@ export function useComposerKeys(deps: {
     // G14.95 / 面板:内置命令清单 + 技能引用行(回归;kind='skill' 插入语义,
     // 命令通道退役口径不变);无匹配(items 空)面板不开=自动关
     const slashToken = atMatch === null ? slashTokenAt(input, caret) : null;
-    const slashItems = slashItemsFor(cmdData, slashToken, skills);
+    const slashItems = cmdDismissed === true ? [] : slashItemsFor(cmdData, slashToken, skills);
     if (slashToken !== null && slashItems.length > 0) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();

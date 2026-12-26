@@ -121,6 +121,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   setPillOpen: Dispatch<SetStateAction<'mode' | 'model' | 'plus' | null>>;
   pickRelRef: { current: Map<string, string> };
   slashPanelItems: CmdItem[] | null;
+  /** / 面板点外收起(2026-12-26 用户裁定「/ 和 @ 一样,点外关闭」):true=面板隐藏,输入变更即解除 */
+  cmdDismissed?: boolean;
   cmdActive: number;
   setCmdActive: Dispatch<SetStateAction<number>>;
   renderHighlightSpans: (text: string) => ReactNode;
@@ -157,8 +159,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
     filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, loadRefEntries,
     pillOpen, setPillOpen, pickRelRef, slashPanelItems, cmdActive, setCmdActive, renderHighlightSpans, subagentRuns,
     onInputClick, terminalDockEnabled, dockOpen, setDockOpen, ctxInfo, refreshCtx, runCount, steps, tokens,
-    cacheTokens, modelInfo, setModelInfo, send, interrupt, awaitModelSince,
-  } = props;
+    cacheTokens, modelInfo, setModelInfo, send, interrupt, awaitModelSince, cmdDismissed,} = props;
   /** 输入卡占位(文案轮单点):按「运行中/辅助对话/Sunx/计划模式/只读/空会话 vs 接续」
    *  分档——占位=动作邀请而非说明书:运行中讲清可插话,辅助对话讲清不打断主任务,计划模式讲清
    *  先计划后执行,只读讲清不改文件 */
@@ -351,7 +352,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                   inputRef.current?.focus();
                 }}
               />
-            ) : slashPanelItems !== null ? (
+            ) : slashPanelItems !== null && cmdDismissed !== true ? (
               (() => {
                 const items = slashPanelItems;
                 const active = Math.min(cmdActive, Math.max(0, items.length - 1));

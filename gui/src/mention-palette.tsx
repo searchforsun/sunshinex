@@ -12,7 +12,7 @@ import { zoomScale } from './ui-zoom';
 import { t } from './i18n';
 import { FileIcon } from './file-icon';
 import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
-import { Command, Sparkles, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { AgentLogo, agentLogoMaskUrl } from './components/agent-logo';
 import { extAgentIdOf, extAgentLogoOf, noteSubagentExternal } from './ext-agent-logos';
 import { splitMentionTokens } from './mention-lexer';
@@ -356,7 +356,11 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
   // 出现顺序重编号(同基类第 2 枚起 ·n)——发送期展开保持草稿顺序,气泡/队列的围栏折叠即按同序
   // 编号,两面恒一致;账本/注册表键仍用原始 mint 全文(tk.text),内容查找不受显示编号影响
   const refSeq = new Map<string, number>();
-  return splitMentionTokens(text).map((tk, i) => {
+  const tokens = splitMentionTokens(text);
+  // 整条消息=单个 cmd token(裸命令用户气泡,2026-12-26 用户裁定「识别成用户气泡」):
+  // 渲染为普通用户文本行(无 ⌘ 图标/无 chip 框),行距与常规用户消息一致
+  const soleCmd = tokens.length === 1 && tokens[0]!.kind === 'cmd';
+  return tokens.map((tk, i) => {
     const ts = pos;
     const te = pos + tk.text.length;
     pos = te;
@@ -577,24 +581,25 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
     }    if (tk.kind === 'cmd' || tk.kind === 'skill') {
       // 命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关);
       // 气泡无镜像约束,渲染 14px 内联图标+词。
+      // 整条=裸命令用户气泡:纯文本行(无 ⌘ 图标,行距同常规用户消息;2026-12-26 用户裁定)
+      if (!composer && soleCmd && tk.kind === 'cmd') {
+        return <span key={i} className={`hn hn-cmd`}>{tk.text}</span>;
+      }
       const word = tk.text.slice(1);
       // 解析器未命中时回落已注册命令/技能表（欢迎页无解析器；插件技能同时注册全名与裸名叶）
       const iconKind = slashIconResolver?.(word, tk.kind) ?? knownSlashKind(word) ?? null;
       if (iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+      // 气泡/队列(composer 缺席):纯 accent 文本行——无 ⌘ 图标无 chip 框,行距与常规用户消息
+      // 一致;乐观回显与权威行两态渲染同构,高度不因合入切换(2026-12-26 用户裁定「识别成插入
+      // 气泡,行距短,动态变化」)。
+      if (composer !== true) {
+        return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+      }
       // 输入框(镜像宽度硬约束):图标 mask 画进透明 / 字形框——同 $/# 手法,padding+负 margin
       // 扩绘制盒到 10px(advance 不变);/ 字形仅 ~4.6px,右侧仍会压首字符 bearing ~2px。
-      if (composer === true) {
-        return (
-          <span key={i} className={`hn hn-${tk.kind}`}>
-            <span className={`hn-sym-t hn-${iconKind}`} aria-hidden="true">/</span>
-            {word}
-          </span>
-        );
-      }
-      const Icon = iconKind === 'cmd' ? Command : Sparkles;
       return (
         <span key={i} className={`hn hn-${tk.kind}`}>
-          <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+          <span className={`hn-sym-t hn-${iconKind}`} aria-hidden="true">/</span>
           {word}
         </span>
       );
