@@ -95,7 +95,12 @@ export function ExternalAgentStrip({
             value={text}
             disabled={busy}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); sendPrompt(); } }}
+            onKeyDown={(e) => {
+              // IME 组字期 Enter=候选确认不发送(PlanCard/side-chat-composer 等同位守卫)
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              sendPrompt();
+            }}
           />
           <TipButton
             label={`send prompt ${view.key}`}

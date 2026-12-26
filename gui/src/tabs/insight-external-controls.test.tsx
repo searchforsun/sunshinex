@@ -316,6 +316,23 @@ describe('SubagentsTab 控制条续轮 prompt（external-acp P4 T8）', () => {
     );
   });
 
+  it('IME 组字期 Enter(nativeEvent.isComposing)不发送,普通 Enter 照常(Chat 同位守卫)', async () => {
+    const { conn, externalSessionOp } = connStub(() => Promise.resolve([viewOf({ key: 'bg-agent', state: 'ready' })]));
+    render(<SubagentsTab conn={conn} sessionId="s1" rows={[rowOf({ key: 'task_1', name: 'bg-agent', externalAgent: 'dsh' })]} />);
+    const input = await screen.findByRole('textbox', { name: 'prompt bg-agent' });
+    fireEvent.change(input, { target: { value: '组字中的半句话' } });
+    // 组字期候选确认 Enter(key=Enter / Chromium key=Process+code=Enter 两形态)均不发送
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Process', code: 'Enter', isComposing: true });
+    expect(externalSessionOp).not.toHaveBeenCalled();
+    expect((input as HTMLInputElement).value).toBe('组字中的半句话');
+    // 组字收束后的普通 Enter 照常发送
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() =>
+      expect(externalSessionOp).toHaveBeenCalledWith('s1', { action: 'prompt', key: 'bg-agent', prompt: '组字中的半句话' }),
+    );
+  });
+
   it('turn 态零输入行(仅 ready 显)', async () => {
     const { conn, externalSessionOp } = connStub(() =>
       Promise.resolve([viewOf({ key: 'bg-agent', state: 'turn', catalog: CATALOG_FULL })]),
