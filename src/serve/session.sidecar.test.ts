@@ -16,7 +16,7 @@ import { resolvePendingApprovalOn } from './session-approval';
 import { runCommand } from './session-commands';
 import { handleBranch, type SessionHandlerIo } from './session-handlers';
 import { createSessionIn, attachSessionIn, type SessionLifecycleIo } from './session-lifecycle';
-import { renderNoticeText, setLanguage, getLanguage } from '../i18n';
+import { renderNoticeText, setLanguage, getLanguage, entryTexts } from '../i18n';
 
 /**
  * P2 Task 1 协议基座：i18n sidecar 旁车字段全链线程（零行为变化）。
@@ -315,4 +315,43 @@ test('BatchB /memory list：count/list 参数旁车三面同值 + zh 词库渲�
     assert.ok(snap !== undefined, '快照条目在档');
     assert.deepEqual(snap.i18n, e.i18n, '快照路径同携 sidecar');
   });
+});
+
+/**
+ * capacity 双源字节钉（终审 Minor 修复）：容量提醒有两个独立文案源——
+ * ①store.capacityNotice() 直用硬编码英文串（工具出参/命令面等无 sidecar 消费方）；
+ * ②词库 notice.memory.capacity en 模板（sidecar 组合面 `[memory] saved: {slugs} — <容量段>`）。
+ * 本钉断言两源尾段（首个 ` — ` 之后的容量段）经四参数替换后逐字节一致：任一单侧改动不同步
+ * 即红，双源漂移零存活。前缀段（saved 声明）在位断言防止分隔符漂移致切片错位假绿。
+ */
+test('capacity 双源字节钉：store.capacityNotice() 尾段与词库 notice.memory.capacity en 尾段逐字节同源', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-sidecar-cap-'));
+  try {
+    const store = new MemoryStore(path.join(tmp, 'root'), { dataDir: path.join(tmp, 'data') });
+    for (let i = 0; i < 160; i += 1) {
+      const w = store.put({ slug: `n${i}`, type: 'project', description: `fact ${i}`, body: `body ${i}` });
+      assert.equal(w.ok, true, `fixture 第 ${i} 条写入应成功（未超限）`);
+    }
+    const notice = store.capacityNotice();
+    assert.ok(notice !== null, 'fixture 160 条应近满（行数 ≥80% 上限）');
+    const en = entryTexts('notice.memory.capacity')?.text.en;
+    assert.ok(typeof en === 'string' && en.length > 0, '词库缺 notice.memory.capacity 的 en 文本');
+    const sep = ' — ';
+    assert.ok(en.startsWith(`[memory] saved: {slugs}${sep}`), '词库模板前缀段（saved 声明 + 首分隔符）在位');
+    const suffixTpl = en.slice(en.indexOf(sep) + sep.length);
+    const near = store.capacityNear();
+    assert.ok(near !== null, 'fixture 结构化读数在档');
+    const expected = suffixTpl
+      .replace(/\{lines\}/g, String(near.lines))
+      .replace(/\{maxLines\}/g, String(near.maxLines))
+      .replace(/\{bytes\}/g, String(near.bytes))
+      .replace(/\{maxBytes\}/g, String(near.maxBytes));
+    assert.equal(notice, expected, 'capacityNotice() 输出与词库 en 尾段（四参数替换后）逐字节一致——单侧改动不同步即红');
+  } finally {
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // win32 收口目录偶发锁，不挡断言
+    }
+  }
 });

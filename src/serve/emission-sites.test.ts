@@ -5,11 +5,16 @@ import * as path from 'node:path';
 
 /**
  * P2 守卫（位点只减不增）：daemon 固定提示发射位点 allowlist——spec 2026-12-26 §6.3 的可机检
- * 形态（「新固定提示无 sidecar 即失败」）。两族扫描（src/serve + src/harness，非测试文件）：
- * ①事件构造位点：`{ type: 'notice'` / `{ type: 'error'` 对象字面量（平衡花括号取对象体，跨行
- *   对象与条件展开都取全）——体含 `i18n` = 已迁 sidecar，不含 = 未迁位点；
+ * 形态（「新固定提示无 sidecar 即失败」）。三族扫描（非测试文件）：
+ * ①事件构造位点（src/serve + src/harness）：`{ type: 'notice'` / `{ type: 'error'` 对象字面量
+ *   （平衡花括号取对象体，跨行对象与条件展开都取全）——体含 `i18n` = 已迁 sidecar，不含 = 未迁位点；
  * ②session-commands 捕获闭包族：runCommandBody 内直文 `notice(...)` 调用（结果捕获闭包；
- *   noticeUser 铸造单点内的 `notice(n.text…)` 委托管件是迁移终点常驻，不算位点）。
+ *   noticeUser 铸造单点内的 `notice(n.text…)` 委托管件是迁移终点常驻，不算位点）；
+ * ③harness 私有 emit 族（src/harness）：reactor 式管件 `.emit('notice'|'error', ...)` 调用
+ *   （平衡圆括号取实参体）——体含 `i18n` = 已迁 sidecar rider（如 error.context.overflow 随行），
+ *   不含 = 未迁位点。
+ * 边界披露：src/tui 泵面为 TUI 自产 face——发射时即 `t()` 双语，非 daemon sidecar 契约面，
+ * 不入扫描（本守卫只钉 daemon 发射位）。
  * allowlist 与实测**双向相等**：迁移减位点须同步缩表（表内条目在扫描中消失=忘缩表，红），
  * 新增未迁位点=回退即红——只减不增两侧都机检。
  * 标识符选型：**文件级计数**（相对路径 → 未迁位点数），不用行号——行号随无关编辑翻动，
@@ -17,7 +22,8 @@ import * as path from 'node:path';
  * （计数不变），守卫是绊线非证明，该面归评审兜底。
  * 实测依据（2026-12-26 P2 Task 6 摸底 grep）：事件构造位点共 11（notice 10 + error 1），
  * 未迁 2（session-wake.ts 唤醒落链、session.ts run 收束 error）；捕获闭包直文 19（noticeUser
- * 管件 1 处除外）。
+ * 管件 1 处除外）；harness emit 族共 2（reactor.ts :554 上下文超限已迁 sidecar rider 不计、
+ * :581 模型失败动态 errMsg 计 1）。
  */
 
 /** 仓库根锚（测试经 dist 运行：dist/serve 上两级=仓根；源态直跑兜底单级） */
@@ -48,6 +54,19 @@ function objectSlice(text: string, openIdx: number): string {
   for (let i = openIdx; i < text.length && i - openIdx < 2000; i++) {
     if (text[i] === '{') depth += 1;
     else if (text[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(openIdx, i + 1);
+    }
+  }
+  return text.slice(openIdx, openIdx + 400);
+}
+
+/** 平衡圆括号取调用实参体（emit 族 i18n rider 判定窗）；窗口策略同 objectSlice */
+function parenSlice(text: string, openIdx: number): string {
+  let depth = 0;
+  for (let i = openIdx; i < text.length && i - openIdx < 2000; i++) {
+    if (text[i] === '(') depth += 1;
+    else if (text[i] === ')') {
       depth -= 1;
       if (depth === 0) return text.slice(openIdx, i + 1);
     }
@@ -93,6 +112,27 @@ function scanCaptureSites(root: string): { file: string; line: number }[] {
   return sites;
 }
 
+/** 第三族：harness 私有 emit 管件位点 `.emit('notice'|'error', ...)`（reactor announce/emit 形态，
+ *  对象字面量扫描不可见）：实参体含 `i18n` = 已迁 sidecar rider，不含 = 未迁位点 */
+function scanEmitSites(root: string): EmissionSite[] {
+  const sites: EmissionSite[] = [];
+  for (const file of listSourceFiles(path.join(root, 'src', 'harness'))) {
+    const text = fs.readFileSync(file, 'utf8');
+    const rel = path.relative(root, file).split(path.sep).join('/');
+    const re = /\.emit\(\s*'(notice|error)'/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      sites.push({
+        file: rel,
+        line: text.slice(0, m.index).split('\n').length,
+        kind: m[1] as 'notice' | 'error',
+        migrated: parenSlice(text, m.index).includes('i18n'),
+      });
+    }
+  }
+  return sites;
+}
+
 function tally(sites: { file: string }[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const s of sites) out[s.file] = (out[s.file] ?? 0) + 1;
@@ -124,6 +164,9 @@ const ALLOW_EVENT_SITES: Readonly<Record<string, number>> = {
 const ALLOW_CAPTURE_SITES: Readonly<Record<string, number>> = {
   'src/serve/session-commands.ts': 19, // 命令回执直文捕获（/status /compact /context /plan 归档删除族…P4 批面迁移）
 };
+const ALLOW_EMIT_SITES: Readonly<Record<string, number>> = {
+  'src/harness/reactor.ts': 1, // 模型失败动态 errMsg error（动态正文透传；同文件 :554 上下文超限已迁 sidecar rider 不入表）
+};
 
 test('事件构造位点（type: notice/error）：未迁位点 allowlist 双向相等，只减不增', () => {
   const events = scanEventSites(repoRoot());
@@ -133,4 +176,10 @@ test('事件构造位点（type: notice/error）：未迁位点 allowlist 双向
 
 test('session-commands 捕获闭包族：直文 notice( 位点 allowlist 双向相等，只减不增', () => {
   assertOnlyShrinks(tally(scanCaptureSites(repoRoot())), { ...ALLOW_CAPTURE_SITES }, '捕获闭包');
+});
+
+test('harness 私有 emit 族（this.emit notice/error）：未迁位点 allowlist 双向相等，只减不增', () => {
+  const emits = scanEmitSites(repoRoot());
+  assert.ok(emits.length > 0, '扫描面非空（位点全清零属 P5 终态，届时本断言随锚退役）');
+  assertOnlyShrinks(tally(emits.filter((s) => !s.migrated)), { ...ALLOW_EMIT_SITES }, 'harness emit');
 });
