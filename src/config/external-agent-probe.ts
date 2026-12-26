@@ -1,11 +1,12 @@
 /**
  * 外置智能体安装态探测共享单点：serve 配置面「配置后测试」与 creator CLI `external-agents test`
- * 同源——transport 分流（acp=initialize 握手，cli=版本行），探测被动零副作用（无 env 注入、无会话）。
- * 自 serve/config-handlers.external-agents.ts 抽出后原模块导入并保留原导出名，行为不变。
+ * 同源——transport 分流（acp=initialize 握手，cli=版本行），探测零副作用（无会话；acp 分支按条目
+ * env 预置注入展开后 env，验真实启动环境）。自 serve/config-handlers.external-agents.ts 抽出后
+ * 原模块导入并保留原导出名。
  */
 import { shellQuote } from '../shellquote';
 import type { ToolBackend } from '../types';
-import type { ExternalAgentSpec } from './external-agents';
+import { expandExternalAgentEnv, type ExternalAgentSpec } from './external-agents';
 
 /** 探测实判状态闭集（spec §7）：ok=cli 版本行/acp initialize 握手成功；not_installed=命令缺席；
  *  handshake_failed=acp 握手不成；error=其余。登录态不预判（失败呈 loginHint 归 GUI 面） */
@@ -51,10 +52,11 @@ async function probeCliVersion(command: string, probeArgs: string[], sandbox: To
   return { status: 'ok', ...(firstLine !== undefined ? { version: firstLine } : {}) };
 }
 
-/** acp 探测：execInteractive 拉起 → 只发 initialize({protocolVersion:1}) 一帧 → 等首个 id 响应，
+/** acp 探测：execInteractive 拉起（env 有键才注入 expandExternalAgentEnv 展开值——验真实启动环境，
+ *  零键不空注，与 acp session spawn 同口径）→ 只发 initialize({protocolVersion:1}) 一帧 → 等首个 id 响应，
  *  即杀（killBackground + stdin.end——被动健康检查纪律：不开 session、不跑 prompt）。响应前退/
  *  错误帧/5s 超时 → handshake_failed；spawn 失败按缺席判据分流 not_installed */
-async function probeAcpHandshake(command: string, args: string[], sandbox: ToolBackend): Promise<ExternalAgentProbeResult> {
+async function probeAcpHandshake(command: string, args: string[], env: Record<string, string> | undefined, sandbox: ToolBackend): Promise<ExternalAgentProbeResult> {
   if (sandbox.execInteractive === undefined) {
     return { status: 'error', detail: 'probe requires a local interactive process backend' };
   }
@@ -99,7 +101,11 @@ async function probeAcpHandshake(command: string, args: string[], sandbox: ToolB
   try {
     spawned = await sandbox.execInteractive(
       [shellQuote(command), ...args.map(shellQuote)].join(' '),
-      { onData, onExit: (code) => settleExit?.(code) },
+      {
+        onData,
+        onExit: (code) => settleExit?.(code),
+        ...(env !== undefined && Object.keys(env).length > 0 ? { env: expandExternalAgentEnv(env) } : {}),
+      },
     );
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -137,11 +143,12 @@ async function probeAcpHandshake(command: string, args: string[], sandbox: ToolB
 }
 
 /** 探测核心（导出=单测缝：acp 握手 daemon 级无法假交互管道，fake sandbox 注入即测）：
- *  transport 分流——acp=initialize 握手，cli=版本行。探测被动零副作用（无 env 注入、无会话） */
+ *  transport 分流——acp=initialize 握手（注入条目 env），cli=版本行（ExecOpts 无 env 面，cli 探测
+ *  不注入——P3 验收只锚 acp 预置）。探测零副作用（无会话） */
 export async function probeExternalAgent(
-  entry: Pick<ExternalAgentSpec, 'transport' | 'command' | 'args' | 'probeArgs'>,
+  entry: Pick<ExternalAgentSpec, 'transport' | 'command' | 'args' | 'probeArgs' | 'env'>,
   sandbox: ToolBackend,
 ): Promise<ExternalAgentProbeResult> {
-  if (entry.transport === 'acp') return probeAcpHandshake(entry.command, entry.args, sandbox);
+  if (entry.transport === 'acp') return probeAcpHandshake(entry.command, entry.args, entry.env, sandbox);
   return probeCliVersion(entry.command, entry.probeArgs ?? ['--version'], sandbox);
 }
