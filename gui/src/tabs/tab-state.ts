@@ -46,6 +46,9 @@ export interface TabParams {
   readonly turnNonce?: number;
   /** G14.154 辅助对话首问(文件选区「在辅助对话中提问」携带,挂载即落输入框) */
   readonly insert?: string;
+  /** 首问直发标记(2026-12-26 用户裁定「/btw /side 直接自动打开辅助会话,发送到辅助会话中」):
+   *  /btw /side 带参提交携带 nonce——挂载即自动直发;nonce=同问重发窗判等(与 insert 同值判等配合) */
+  readonly autoSend?: string;
   /** 首问 token 的选取全文(串扰根修:内容随 insert 同路进辅助面私有账本,
    *  不再依赖全局注册表——键跨会话共享,规范化改名后全局兜底会取到别的会话同键内容) */
   readonly insertContent?: string;
@@ -316,6 +319,7 @@ export function patchTabMeta(
     && target.params.sideJournal === params.sideJournal
     && target.params.title === params.title
     && target.params.insert === params.insert
+    && target.params.autoSend === params.autoSend
     && target.params.draftText === params.draftText
     && target.params.insertContent === params.insertContent
     && target.params.draftRefContents === params.draftRefContents

@@ -2287,6 +2287,30 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     expect(ta.value).toBe('⟦   pdf⟧ '); // 2026-12-10 协议统一：技能行插 skill 实体 chip（发送期展开 skill: mdlink）
   });
 
+  it('/btw 带参=开辅助会话并自动直发首问(onSideChat 收展开问题+autoSend);裸命令仅开签', async () => {
+    setLanguage('zh');
+    const onSideChat = vi.fn();
+    const sessionSubmit = vi.fn((_id: string, _text: string) => Promise.resolve());
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
+    render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} onSideChat={onSideChat} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    // 带参:问题文本随 onSideChat 直发首问（主链零提交——sessionSubmit 不触）
+    fireEvent.change(ta, { target: { value: '/btw 这个函数是干嘛的' } });
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await flushed();
+    expect(onSideChat).toHaveBeenCalledTimes(1);
+    expect(onSideChat.mock.calls[0]?.[0]).toBe('这个函数是干嘛的');
+    expect(onSideChat.mock.calls[0]?.[2]).toEqual({ autoSend: true });
+    expect(sessionSubmit).not.toHaveBeenCalled(); // 主链零污染
+    // 裸命令:仅开签(零参数)
+    fireEvent.change(ta, { target: { value: '/btw' } });
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await flushed();
+    expect(onSideChat).toHaveBeenCalledTimes(2);
+    expect(onSideChat.mock.calls[1]?.[0]).toBeUndefined();
+  });
+
   it('技能行 Enter 有参=普通发送落软引用(kind=skill 不回命令通道,零 runCommand)', async () => {
     setLanguage('zh');
     const runCommand = vi.fn(() => Promise.resolve());

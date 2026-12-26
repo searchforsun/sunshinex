@@ -25,6 +25,40 @@ const conn = {
   settingsChannels: async () => ({ channels: [] }),
 } as unknown as Connection;
 
+describe('辅助对话首问直发(autoSend,2026-12-26 用户裁定 /btw /side 随开随发)', () => {
+  it('insert+autoSend=挂载首拍 onSend 直发首问一次', async () => {
+    const onSend = vi.fn();
+    render(
+      <SideChatComposer
+        conn={conn}
+        root="D:/repo/app"
+        busy={false}
+        onSend={onSend}
+        insert="这个函数是干嘛的"
+        autoSend={String(Date.now())}
+      />,
+    );
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(onSend.mock.calls[0]?.[0]).toBe('这个函数是干嘛的');
+  });
+
+  it('autoSend 缺席=零直发（既有插入面行为不变）', async () => {
+    const onSend = vi.fn();
+    render(
+      <SideChatComposer
+        conn={conn}
+        root="D:/repo/app"
+        busy={false}
+        onSend={onSend}
+        insert="这个函数是干嘛的"
+      />,
+    );
+    await new Promise((r) => setTimeout(r, 30));
+    expect(onSend).not.toHaveBeenCalled();
+    expect((screen.getByLabelText('side chat draft') as HTMLTextAreaElement).value).toBe('这个函数是干嘛的');
+  });
+});
+
 describe('辅助对话 @ 面板对标主对话', () => {
   it('@ 面板同时列出会话/后台命令/团队任务实体行与文件行，点击实体插入 chip 短写', async () => {
     render(

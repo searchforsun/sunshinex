@@ -164,7 +164,7 @@ export interface ChatProps {
   menuClosed?: boolean;
   onToggleMenu?: () => void;
   /** G14.29 输入 /btw /side 拦截:开辅助对话旁路标签(不动 daemon 提交面) */
-  onSideChat?: () => void;
+  onSideChat?: (insert?: string, insertContent?: string, opts?: { autoSend?: boolean }) => void;
   /** G14.148 /memory(-rm) 拦截:开记忆标签(GUI 的删除面;daemon 命令通道不支持 TUI 交互多选) */
   onOpenMemory?: (focus?: string) => void;
   /** 学习技能页签:[skills] learned/updated 回显行点击打开(App 开 learned 页签) */

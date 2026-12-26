@@ -531,7 +531,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
           />
         </div>
       ) : p.upgradeSideChat !== undefined ? (
-        <SideChatDraft uid={p.uid} sessionId={p.sessionId} insert={p.params.insert} insertContent={p.params.insertContent} draftText={p.params.draftText} draftRefContents={p.params.draftRefContents} onDraftRefContents={p.onDraftRefContents} onDraftText={p.onDraftText} onUpgrade={p.upgradeSideChat} conn={p.conn} root={p.root} bgTasks={p.services.bgTasks} board={p.services.board} />
+        <SideChatDraft uid={p.uid} sessionId={p.sessionId} insert={p.params.insert} insertContent={p.params.insertContent} autoSend={p.params.autoSend} draftText={p.params.draftText} draftRefContents={p.params.draftRefContents} onDraftRefContents={p.onDraftRefContents} onDraftText={p.onDraftText} onUpgrade={p.upgradeSideChat} conn={p.conn} root={p.root} bgTasks={p.services.bgTasks} board={p.services.board} />
       ) : (
         // 防御面:无 upgrade 通道的旧装配/测试桩
         <div className="sx-sidechat">
@@ -586,7 +586,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
 /** 辅助对话草稿页(首条发送才 fork):表层=主对话同款 ComposerCard+原提示语,
    底层=发送时才升级(fork 主对话整档→挂真 Chat→首条自动提交)。busy 防重入;失败落
    composer 行内错误条保草稿 */
-function SideChatDraft({ uid, sessionId, insert, insertContent, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; sessionId: string; insert?: string; insertContent?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
+function SideChatDraft({ uid, sessionId, insert, insertContent, autoSend, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; sessionId: string; insert?: string; insertContent?: string; autoSend?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
   // 「辅助会话完全复制主对话输入框的能力」:交互面移交 SideChatComposer
   // (芯片高亮/五面守卫/@ / 命令、$# 三面板/insert-ref 片段通道;文本展开在组件内完成后回调);
   // 空态居中「辅助会话」标题+说明行。pills 复用主会话 sessionModel 数据面(模型清单/强度),
@@ -612,7 +612,7 @@ function SideChatDraft({ uid, sessionId, insert, insertContent, draftText, draft
         <p role="status">{t('A side discussion around the main chat.', '围绕主会话的辅助讨论。')}</p>
       </div>
       <div className="composer sx-sidechat-draft-composer">
-        <SideChatComposer conn={conn} sessionId={sessionId} root={root} bgTasks={bgTasks} board={board} insert={insert} insertContent={insertContent} busy={busy} onSend={send} initialText={draftText} draftRefContents={draftRefContents} onTextChange={onDraftText !== undefined ? (v) => onDraftText(uid, v) : undefined} onRefContentsChange={onDraftRefContents !== undefined ? (json) => onDraftRefContents(uid, json) : undefined} />
+        <SideChatComposer conn={conn} sessionId={sessionId} root={root} bgTasks={bgTasks} board={board} insert={insert} insertContent={insertContent} autoSend={autoSend} busy={busy} onSend={send} initialText={draftText} draftRefContents={draftRefContents} onTextChange={onDraftText !== undefined ? (v) => onDraftText(uid, v) : undefined} onRefContentsChange={onDraftRefContents !== undefined ? (json) => onDraftRefContents(uid, json) : undefined} />
         {err !== '' && <div className="sx-img-hint" role="status">{err}</div>}
       </div>
     </div>

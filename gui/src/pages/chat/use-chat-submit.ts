@@ -41,7 +41,7 @@ export function useChatSubmit(deps: {
    *  可能尚无该行,登记面供重播种后补显(行已在则清登记),双气泡由快照整替天然收敛 */
   readonly onCommandPendingEcho?: (text: string) => void;
   readonly setChat: Dispatch<SetStateAction<import('../../chat-reducer').ChatState>>;
-  readonly onSideChat?: () => void;
+  readonly onSideChat?: (insert?: string, insertContent?: string, opts?: { autoSend?: boolean }) => void;
   readonly refreshQueued: () => void;
   readonly input: string;
   readonly setInput: Dispatch<SetStateAction<string>>;
@@ -80,8 +80,12 @@ const submitText = useCallback(
     const trimmed = expanded.trim();
     if (trimmed === '' && !hasImages) return Promise.resolve();
     // G14.29:/btw /side 输入拦截——开辅助对话旁路标签(Codex 同款;不占主链提交面);携图不拦(图片走主链)
+    // 2026-12-26 用户裁定「/btw /side 直接自动打开辅助会话,发送到辅助会话中」：带参=开签即自动直发
+    // (问题文本已经上方主链展开管线,直传辅助面首问 autoSend);裸命令=仅开签
     if (!hasImages && /^\/(btw|side)(\s|$)/.test(trimmed)) {
-      onSideChat?.();
+      const question = trimmed.replace(/^\/(?:btw|side)[ 	]*/, '').trim();
+      if (question !== '') onSideChat?.(question, undefined, { autoSend: true });
+      else onSideChat?.();
       return Promise.resolve();
     }
     // 命令通道判定:**内置命令 /plan 恒识别为命令,不依赖 cmdData**——cmdData 异步
