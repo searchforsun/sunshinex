@@ -33,6 +33,8 @@ export interface ExternalAgentSpec {
   model?: string;
   mode?: string;
   config?: Record<string, string | boolean>;
+  /** 登记来源元信息（registry 目录 id + 版本钉定，entry-only——preset 表不承载） */
+  registry?: { id: string; version: string };
   enabled: boolean;
 }
 
@@ -55,7 +57,7 @@ const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 /** 条目合法键全表：表外散键点名告警（flattenSettings 未知键同律——拼错字段如 enabledNote 静默失效最难排查） */
 const KNOWN_ENTRY_KEYS: ReadonlySet<string> = new Set([
   'id', 'preset', 'name', 'description', 'transport', 'command', 'args', 'resumeArgs',
-  'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'model', 'mode', 'config', 'enabled',
+  'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'model', 'mode', 'config', 'registry', 'enabled',
 ]);
 
 /** 13 家 ACP 通用登录提示（首跑各 CLI 自带登录引导；claude-acp/codex-acp 两家已知登录命令单独钉定） */
@@ -280,6 +282,20 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
         if (Object.keys(kept).length > 0) config = kept; // 空对象=缺席（env 同律）
       }
     }
+    let registry: { id: string; version: string } | undefined;
+    if (e['registry'] !== undefined) {
+      const rawRegistry = e['registry'];
+      const rec = typeof rawRegistry === 'object' && rawRegistry !== null && !Array.isArray(rawRegistry)
+        ? (rawRegistry as Record<string, unknown>)
+        : undefined;
+      const rid = rec !== undefined ? trimmedStringField(rec['id']) : undefined;
+      const rVersion = rec !== undefined ? trimmedStringField(rec['version']) : undefined;
+      if (rid === undefined || rVersion === undefined) {
+        warnings.push(`settings.json externalAgents.${id} registry 须为含非空串 id/version 的对象（${origin}），已忽略`);
+      } else {
+        registry = { id: rid, version: rVersion };
+      }
+    }
     let enabled = true;
     if (e['enabled'] !== undefined) {
       if (typeof e['enabled'] === 'boolean') enabled = e['enabled'];
@@ -301,6 +317,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       ...(model !== undefined ? { model } : {}),
       ...(mode !== undefined ? { mode } : {}),
       ...(config !== undefined ? { config } : {}),
+      ...(registry !== undefined ? { registry } : {}),
       enabled,
     });
   }

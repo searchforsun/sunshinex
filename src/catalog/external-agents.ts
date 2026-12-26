@@ -40,6 +40,8 @@ export interface ExternalAgentPatch {
   model?: string;
   mode?: string;
   config?: Record<string, string | boolean>;
+  /** 登记来源元信息（registry 目录 id + 版本钉定） */
+  registry?: { id: string; version: string };
 }
 
 const asRecord = (v: unknown): Record<string, unknown> | undefined =>
@@ -92,6 +94,17 @@ function requiredEnvRecord(label: string, raw: unknown): Record<string, string> 
   return rec as Record<string, string>;
 }
 
+/** registry 取面：{id, version} 双非空串；坏形 → INVALID */
+function requiredRegistryRecord(label: string, raw: unknown): { id: string; version: string } {
+  const rec = asRecord(raw);
+  const id = rec !== undefined && typeof rec['id'] === 'string' ? rec['id'].trim() : '';
+  const version = rec !== undefined && typeof rec['version'] === 'string' ? rec['version'].trim() : '';
+  if (id === '' || version === '') {
+    throw new CatalogWriteError('INVALID', `externalAgents.${label} registry must be an object with non-empty string id and version`);
+  }
+  return { id, version };
+}
+
 /** patch 逐位校验 + 归一（仅产 patch 已提字段的归一值）；preset 在场须在预置表（表外名解析面跳条目，
  *  写面拒收——写进去的即装载零告警面） */
 function normalizePatchFields(label: string, patch: ExternalAgentPatch): ExternalAgentPatch {
@@ -133,6 +146,7 @@ function normalizePatchFields(label: string, patch: ExternalAgentPatch): Externa
     }
     out.config = rec as Record<string, string | boolean>;
   }
+  if (patch.registry !== undefined) out.registry = requiredRegistryRecord(label, patch.registry);
   return out;
 }
 
@@ -151,6 +165,7 @@ function applyPatchFields(target: Record<string, unknown>, norm: ExternalAgentPa
   if (norm.model !== undefined) target['model'] = norm.model;
   if (norm.mode !== undefined) target['mode'] = norm.mode;
   if (norm.config !== undefined) target['config'] = norm.config;
+  if (norm.registry !== undefined) target['registry'] = norm.registry;
 }
 
 /** 全数组同 id 唯一性扫描（spec §3.3 唯一内容校验）：同 id 重复 → INVALID（手编档坏形的拦截面——

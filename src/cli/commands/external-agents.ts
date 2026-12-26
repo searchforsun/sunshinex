@@ -30,7 +30,7 @@ const WRITE_SCHEMA = {
   multi: ['arg', 'env', 'probe-arg'],
   bool: ['json', 'consume-spec'],
 } as const;
-const SPEC_KEYS = ['id', 'preset', 'name', 'description', 'command', 'args', 'env', 'dialect', 'approval', 'loginHint', 'probeArgs', 'model', 'mode', 'config'] as const;
+const SPEC_KEYS = ['id', 'preset', 'name', 'description', 'command', 'args', 'env', 'dialect', 'approval', 'loginHint', 'probeArgs', 'model', 'mode', 'config', 'registry'] as const;
 const WRITE_RESOURCE_FLAGS = ['preset', 'name', 'description', 'command', 'arg', 'env', 'dialect', 'approval', 'model', 'mode', 'login-hint', 'probe-arg'] as const;
 
 const DIALECTS: readonly ExternalDialect[] = ['text', 'claude-stream-json', 'codex-jsonl', 'acp'];
@@ -89,6 +89,16 @@ function validateSpecFields(spec: Record<string, unknown>): string | undefined {
       || !Object.values(rawConfig as Record<string, unknown>).every((v) => typeof v === 'string' || typeof v === 'boolean')) {
       return 'spec field "config" must be an object of string|boolean values';
     }
+  }
+  if (spec['registry'] !== undefined) {
+    const rawRegistry = spec['registry'];
+    const rec = typeof rawRegistry === 'object' && rawRegistry !== null && !Array.isArray(rawRegistry)
+      ? (rawRegistry as Record<string, unknown>)
+      : undefined;
+    const ok = rec !== undefined
+      && typeof rec['id'] === 'string' && rec['id'].trim() !== ''
+      && typeof rec['version'] === 'string' && rec['version'].trim() !== '';
+    if (!ok) return 'spec field "registry" must be an object with non-empty string id and version';
   }
   return undefined;
 }
@@ -152,6 +162,9 @@ function patchFromSpec(spec: Record<string, unknown>): ExternalAgentPatch {
   if (typeof spec['mode'] === 'string') patch.mode = spec['mode'];
   if (typeof spec['config'] === 'object' && spec['config'] !== null && !Array.isArray(spec['config'])) {
     patch.config = spec['config'] as Record<string, string | boolean>;
+  }
+  if (typeof spec['registry'] === 'object' && spec['registry'] !== null && !Array.isArray(spec['registry'])) {
+    patch.registry = spec['registry'] as { id: string; version: string };
   }
   return patch;
 }

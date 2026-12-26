@@ -230,6 +230,35 @@ test('CLI external-agents: add/update 支持 --model/--mode 与 --spec-file conf
   }
 });
 
+test('CLI external-agents: --spec-file registry 对象落盘,畸形 registry SPEC_INVALID 精确消息', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-reg-'));
+  try {
+    const add = run(home, ['add', 'dsh1', '--preset=dsh', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+
+    const specDir = path.join(home, '.sunshinex', 'tmp');
+    fs.mkdirSync(specDir, { recursive: true });
+    const spec = path.join(specDir, 'dsh1-registry.json');
+    fs.writeFileSync(spec, JSON.stringify({ registry: { id: 'agentclient/acp', version: '1.2.3' } }));
+    const upd = run(home, ['update', 'dsh1', '--spec-file', spec, '--json']);
+    assert.equal(upd.status, 0, upd.stderr);
+    const after = jsonOf(run(home, ['list', '--json']).stdout)['entries'] as Array<Record<string, unknown>>;
+    assert.deepEqual(after.find((e) => e['id'] === 'dsh1')!['registry'], { id: 'agentclient/acp', version: '1.2.3' });
+
+    const bad = path.join(specDir, 'bad-registry.json');
+    fs.writeFileSync(bad, JSON.stringify({ registry: { id: 'x' } }));
+    const err = run(home, ['update', 'dsh1', '--spec-file', bad, '--json']);
+    assert.equal(err.status, 1);
+    assert.equal(jsonOf(err.stdout)['code'], 'SPEC_INVALID');
+    assert.equal(
+      jsonOf(err.stdout)['error'],
+      'spec field "registry" must be an object with non-empty string id and version',
+    );
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('external-agents test 诊断结果 exit 0（not_installed），未找到 NOT_FOUND exit 1', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-probe-'));
   try {

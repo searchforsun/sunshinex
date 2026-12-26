@@ -109,6 +109,28 @@ test('externalAgents model/mode/config 三键:合法解析、非法值告警丢�
   assert.ok(bad.warnings.some((w) => /config 须为对象/.test(w)));
 });
 
+test('externalAgents registry 键:合法 {id,version} 落条目;畸形(非对象/缺键/空串/非串值/数组)告警丢弃;条目级键与 preset 无交集', () => {
+  const { entries, warnings } = parseExternalAgentsAll(
+    [{ id: 'dsh1', preset: 'dsh', registry: { id: 'agentclient/acp', version: '1.2.3' } }],
+    'test',
+  );
+  assert.equal(warnings.length, 0);
+  assert.deepEqual(entries[0]!.registry, { id: 'agentclient/acp', version: '1.2.3' });
+
+  const bad = parseExternalAgentsAll([
+    { id: 'r1', preset: 'dsh', registry: 'agentclient' },             // 非对象
+    { id: 'r2', preset: 'dsh', registry: { id: 'x' } },               // 缺 version
+    { id: 'r3', preset: 'dsh', registry: { version: '1.0' } },        // 缺 id
+    { id: 'r4', preset: 'dsh', registry: { id: '', version: '1.0' } },// 空 id
+    { id: 'r5', preset: 'dsh', registry: { id: 'x', version: 2 } },   // 非串 version
+    { id: 'r6', preset: 'dsh', registry: [] },                        // 数组
+  ], 'test');
+  assert.equal(bad.entries.length, 6);
+  for (const e of bad.entries) assert.equal(e.registry, undefined);
+  assert.equal(bad.warnings.length, 6, '六例各告警一条、registry 无未知键告警');
+  for (const w of bad.warnings) assert.match(w, /externalAgents\.r\d registry 须为含非空串 id\/version 的对象/);
+});
+
 test('parseSessionOptions:null/缺席合法；对象键与值类型校验；返回净化对象', () => {
   assert.deepEqual(parseSessionOptions(undefined), { ok: true });
   assert.deepEqual(parseSessionOptions(null), { ok: true });
