@@ -93,7 +93,8 @@ async function fetchWithTimeout(doFetch: typeof fetch, url: string, timeoutMs: n
   }
 }
 
-/** 分布取面：npx/uvx {package, args?} 与 binary 平台图三形闭集；形状坏归缺席（install 无效=不可装） */
+/** 分布取面：npx/uvx {package, args?} 与 binary 平台图三形闭集；形状坏归缺席（install 无效=不可装）。
+ *  取面优先序 npx > uvx > binary——同 distribution 多形并存按此序取首个有效形（抓样数据每条单形，序为防御性钉定） */
 function sanitizeInstall(raw: unknown): RegistryInstall | undefined {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
   const dist = raw as Record<string, unknown>;
@@ -257,10 +258,19 @@ export async function installRegistryAgent(agent: AcpRegistryAgent, deps: Regist
   const target = path.join(installDir, filename);
   const actualSha = createHash('sha256').update(Buffer.from(bytes)).digest('hex');
   if (actualSha !== entry.sha256.toLowerCase()) {
-    await fs.promises.rm(target, { force: true }); // 清陈旧/半截残留——坏哈希零写盘
+    try {
+      await fs.promises.rm(target, { force: true }); // 清陈旧/半截残留——坏哈希零写盘
+    } catch {
+      // 清理残留失败不换主因：checksum mismatch 照报（best-effort 清理）
+    }
     return fail('EXTERNAL', `checksum mismatch for acp registry agent "${agent.id}": declared sha256 ${entry.sha256}, actual ${actualSha}`);
   }
-  await fs.promises.mkdir(installDir, { recursive: true });
-  await fs.promises.writeFile(target, Buffer.from(bytes));
+  // fs 段全走 Result 通道（与同函数网络/解析面同律）：磁盘失败（ENOSPC/EPERM/ENOTDIR）不外抛
+  try {
+    await fs.promises.mkdir(installDir, { recursive: true });
+    await fs.promises.writeFile(target, Buffer.from(bytes));
+  } catch (e) {
+    return fail('EXTERNAL', `acp registry agent "${agent.id}" install write failed: ${errorMessage(e)}`);
+  }
   return ok({ command: target, args: [], installDir });
 }

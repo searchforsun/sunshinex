@@ -249,6 +249,29 @@ test('installRegistryAgent：binary 形下载非 200 → EXTERNAL', async () => 
   assert.equal(fs.existsSync(path.join(dataDir, 'external-agents')), false, 'failed download must not create dirs');
 });
 
+test('installRegistryAgent：binary 形落盘 fs 失败（dataDir 父级是文件）→ EXTERNAL 结果不外抛', async () => {
+  const bytes = Buffer.from('payload-under-blocked-dir');
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  const agent: AcpRegistryAgent = {
+    id: 'bin-agent',
+    name: 'Bin Agent',
+    version: '1.0.0',
+    install: {
+      kind: 'binary',
+      platforms: { 'linux-x86_64': { archive: 'https://example.test/bin-agent-1.0.0.tar.gz', cmd: './bin-agent', sha256: sha } },
+    },
+  };
+  const base = tmpdir();
+  const blocker = path.join(base, 'blocker-file');
+  fs.writeFileSync(blocker, 'i am a file, not a directory');
+  const dataDir = path.join(blocker, 'sub'); // mkdir 祖先含文件 → fs 失败
+  const r = await installRegistryAgent(agent, { dataDir, fetch: bytesFetch(bytes), platform: 'linux-x86_64' });
+  assert.equal(r.ok, false);
+  if (r.ok) return;
+  assert.equal(r.error.code, 'EXTERNAL');
+  assert.match(r.error.message, /install write failed/);
+});
+
 test('fetchRegistry：超时（注入 fetch 永不落定 + timeoutMs）→ EXTERNAL', async () => {
   const neverFetch = (() => new Promise<Response>(() => {})) as unknown as typeof fetch;
   const started = Date.now();
