@@ -724,6 +724,49 @@ export interface ExternalAgentProbeView {
   version?: string;
 }
 
+/* ---- 外置智能体常驻会话面（external-acp P3–P5 Task 6）：/session/:id/external-sessions* 端点契约 ---- */
+
+/** GET /session/:id/external-sessions 行形（主仓 runner ExternalSessionView 结构镜像）：常驻外部
+ *  会话外视图——不暴露进程句柄/连接，capabilities 按声明快照展开（sessionCapabilities/
+ *  promptCapabilities 宽收 unknown，GUI 呈现面不消费其内部结构）。state 六态闭集对齐
+ *  acp/session SessionState；catalog=ACP 会话目录（modes 可选——无模式声明会话缺席；
+ *  configOptions 的 select 分组已在服务端展平为扁平 options）。 */
+export interface ExternalSessionView {
+  key: string;
+  specId: string;
+  state: 'starting' | 'ready' | 'turn' | 'cancelling' | 'closing' | 'dead';
+  sessionId?: string;
+  approval: 'ask' | 'deny' | 'allow';
+  catalog: {
+    modes?: { currentModeId: string; availableModes: Array<{ id: string; name: string; description?: string }> };
+    configOptions: Array<{ id: string; name: string; type: 'select' | 'boolean'; category?: string; currentValue: string | boolean; options?: Array<{ value: string; name: string }> }>;
+    commands: string[];
+  };
+  capabilities: { loadSession: boolean; sessionCapabilities: unknown; promptCapabilities: unknown };
+  startedAt: number;
+  lastActivityAt: number;
+  pinned: boolean;
+  /** 会话 worktree 隔离树根（随会话保留说明非空时透出；缺席=无 worktree 面） */
+  worktreeKept?: string;
+}
+
+/** POST /session/:id/external-sessions/op 请求体（serve handleExternalSessionsOp 契约镜像）：
+ *  七动作散装判别（服务端按 action 分流，不逐 action 形状门）——open 必带 specId（cwd/
+ *  sessionOptions/prompt 可选，prompt 在场即 fire-and-forget 续跑轮）；prompt 必带 key+prompt；
+ *  control 五动作必带 key（set 动作另携 set 补丁，approval 闭集可随任意 control 动作）；
+ *  sessionOptions/set 形=parseSessionOptions wire 面三键。应答 raw body 形随 action
+ *  （view / {started,key} / view），非 200 以 HTTP 失败抛错透出服务端 {error} */
+export interface ExternalSessionOpBody {
+  action: 'status' | 'set' | 'cancel' | 'close' | 'reopen' | 'open' | 'prompt';
+  key?: string;
+  specId?: string;
+  prompt?: string;
+  sessionOptions?: { model?: string | null; mode?: string | null; config?: Record<string, string | boolean> | null } | null;
+  set?: { model?: string | null; mode?: string | null; config?: Record<string, string | boolean> | null } | null;
+  approval?: 'ask' | 'deny' | 'allow' | null;
+  cwd?: string;
+}
+
 /** /voice-stream 流式语音通道（GUI↔daemon 归一契约客户端面）：send=文本帧（start/stop JSON），
  *  sendAudio=二进制 PCM16 分片；onMessage=下行 JSON 帧（ready/partial/final/error）；
  *  onClose=连接终局（含 daemon 主动关）。订阅返回退订函数（多订阅者并存） */

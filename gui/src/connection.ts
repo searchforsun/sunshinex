@@ -17,6 +17,8 @@ import type {
   DiffResp,
   ExternalAgentsOpInput,
   ExternalAgentProbeView,
+  ExternalSessionOpBody,
+  ExternalSessionView,
   FileResp,
   GuiAskAnswer,
   GuiPlanDecision,
@@ -1035,6 +1037,15 @@ export function createConnection(opts: ConnectionOpts): Connection {
      *  ProviderChoice 结构满足 ModelMenuChoice:id/model/displayName/effort 位/视觉位） */
     agentModelMenu(): Promise<ModelMenuChoice[]> {
       return this.settings(undefined).then((v) => v.providers.choices);
+    },
+    /** 外置智能体常驻会话面（external-acp P4）：list=runner 直通解包 body.sessions;op=body 原文
+     *  直发回 raw body,失败走 postJsonOp 读体透出服务端 {error}（404 unknown session/400 校验域/
+     *  409 EXTERNAL agent 侧失败——错误映射归 daemon 端点） */
+    externalSessionsList(sessionId: string): Promise<ExternalSessionView[]> {
+      return getJson<{ sessions: ExternalSessionView[] }>(`/session/${encodeURIComponent(sessionId)}/external-sessions`).then((r) => r.sessions);
+    },
+    externalSessionOp(sessionId: string, body: ExternalSessionOpBody): Promise<unknown> {
+      return postJsonOp(`/session/${encodeURIComponent(sessionId)}/external-sessions/op`, body);
     },
     putAgentOp(input: AgentsOpInput): Promise<void> {
       // input 原文即请求体（putAgent/putMcpOp 同款——scope=global 省参不留 root 空串伪参）。

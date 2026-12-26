@@ -11,6 +11,8 @@ import type {
   DiffResp,
   ExternalAgentsOpInput,
   ExternalAgentProbeView,
+  ExternalSessionOpBody,
+  ExternalSessionView,
   FileResp,
   GuiAskAnswer,
   GuiPlanDecision,
@@ -564,6 +566,13 @@ export interface Connection {
   /** 模型菜单选项清单（AgentsPane 预设行与编辑器 SubagentModelControl 源——providers choices 原行,
    *  ProviderChoice 结构满足 ModelMenuChoice） */
   agentModelMenu(): Promise<import('./model-menu').ModelMenuChoice[]>;
+  /** 外置智能体常驻会话清单（external-acp P4，GET /session/:id/external-sessions）：runner.listSessions
+   *  直通行形 ExternalSessionView；404 unknown session 以 HTTP 失败抛错（裸 status 格式） */
+  externalSessionsList(sessionId: string): Promise<ExternalSessionView[]>;
+  /** POST /session/:id/external-sessions/op（external-acp P4）：七动作 op body 原文直发
+   *  （open/prompt/control 族，见 ExternalSessionOpBody），应答 raw body 形随 action 宽收 unknown；
+   *  非 200 透出服务端 {error}（opError——404 unknown session/400 校验域/409 EXTERNAL agent 侧失败） */
+  externalSessionOp(sessionId: string, body: ExternalSessionOpBody): Promise<unknown>;
   /** GET /settings/agents/body?scope=&id=&root=（G8d T3，AgentsPane 编辑全文装载）：agent.md
    *  frontmatter 后正文全文（bodyPreview 200 帽不适用）；root 缺省省查询参（scope=global 忽略
    *  root）；404（缺文件）/400（坏 id·scope=project 缺 root·畸形 frontmatter）以 HTTP 失败抛错 */
