@@ -1948,6 +1948,14 @@
         "description": "这个团队的目标、流程与交接规则。"
       }
     },
+    "tui.compact.activity": {
+      "en": {
+        "text": "Compacting"
+      },
+      "zh": {
+        "text": "压缩中"
+      }
+    },
     "tui.compact.done": {
       "en": {
         "text": "Context compacted (ctx {before} → {after} tokens)"
@@ -1970,6 +1978,14 @@
       },
       "zh": {
         "text": "上下文压缩中"
+      }
+    },
+    "tui.status.ledger": {
+      "en": {
+        "text": "Ledger: {runs} runs / {tokens} tokens; messages: {messages}; todos: {todos}"
+      },
+      "zh": {
+        "text": "账本：{runs} runs / {tokens} tokens；消息 {messages} 条；待办 {todos} 项"
       }
     }
   }

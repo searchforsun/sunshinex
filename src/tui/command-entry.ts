@@ -1,4 +1,4 @@
-import { t, renderNoticeText } from '../i18n';
+import { t, msg, renderNoticeText } from '../i18n';
 import type { KernelEntry } from '../session/entry';
 import type { I18nSidecar } from '../types';
 
@@ -15,7 +15,7 @@ export function isCommandToolEntry(e: KernelEntry): boolean {
 export function commandRunningText(name: string, i18n?: I18nSidecar): string {
   const bare = name.replace(/^\//, '');
   return renderNoticeText(bare, i18n, () => {
-    if (name === '/compact') return t('Compacting context', '上下文压缩中');
+    if (name === '/compact') return msg('tui.compact.running');
     return bare;
   });
 }
@@ -24,7 +24,7 @@ export function commandRunningText(name: string, i18n?: I18nSidecar): string {
 export function commandActivityLabel(name: string, i18n?: I18nSidecar): string {
   const bare = name.replace(/^\//, '');
   return renderNoticeText(bare, i18n, () => {
-    if (name === '/compact') return t('Compacting', '压缩中');
+    if (name === '/compact') return msg('tui.compact.activity');
     return bare;
   });
 }

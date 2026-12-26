@@ -112,6 +112,32 @@ test('cli usage 块与 flag 错误入词库：usage 单键双语全文（{langua
   }
 });
 
+test('TUI 运行态标签与 /status 账本行入词库：tui.compact.activity / tui.status.ledger 键与双语值', () => {
+  for (const key of ['tui.compact.activity', 'tui.status.ledger']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  assert.deepEqual(Object.keys((MESSAGES as Record<string, { params: Record<string, string> }>)['tui.status.ledger']!.params), [
+    'runs', 'tokens', 'messages', 'todos',
+  ]);
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(msg('tui.compact.activity'), 'Compacting');
+    assert.equal(
+      msg('tui.status.ledger', { runs: 3, tokens: 12000, messages: 8, todos: 2 }),
+      'Ledger: 3 runs / 12000 tokens; messages: 8; todos: 2',
+    );
+    setLanguage('zh');
+    assert.equal(msg('tui.compact.activity'), '压缩中');
+    assert.equal(
+      msg('tui.status.ledger', { runs: 3, tokens: 12000, messages: 8, todos: 2 }),
+      '账本：3 runs / 12000 tokens；消息 8 条；待办 2 项',
+    );
+  } finally {
+    setLanguage(prev);
+  }
+});
+
 test('settings.key.* skeletons cleared: all 47 rows carry real bilingual text/description in both locales', () => {
   const settingKeys = Object.keys(MESSAGES).filter((key) => key.startsWith('settings.key.'));
   assert.equal(settingKeys.length, 47);

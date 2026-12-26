@@ -235,7 +235,9 @@ export const I18N_QUERY_INDEX: readonly QueryIndexEntry[] = [
   {"key":"shell.tray.show","params":{},"surface":"shell","text":{"en":"Open Sunshinex","zh":"打开 Sunshinex"},"description":{}},
   {"key":"sunx.field.charter","params":{},"surface":"label","needsDescription":true,"text":{"en":"Charter","zh":"品性"},"description":{"en":"Personality and rules for this Sunx.","zh":"这个 Sunx 的品性与规则。"}},
   {"key":"team.field.charter","params":{},"surface":"label","needsDescription":true,"text":{"en":"Team charter","zh":"团队章程"},"description":{"en":"Goals, workflow and handoff rules for this team.","zh":"这个团队的目标、流程与交接规则。"}},
+  {"key":"tui.compact.activity","params":{},"surface":"tui","text":{"en":"Compacting","zh":"压缩中"},"description":{}},
   {"key":"tui.compact.done","params":{"after":"number","before":"number"},"surface":"tui","text":{"en":"Context compacted (ctx {before} → {after} tokens)","zh":"上下文已压缩（水位 {before} → {after} tokens）"},"description":{}},
   {"key":"tui.compact.failed","params":{"text":"string"},"surface":"tui","text":{"en":"Context compaction failed: {text}","zh":"上下文压缩失败：{text}"},"description":{}},
   {"key":"tui.compact.running","params":{},"surface":"tui","text":{"en":"Compacting context","zh":"上下文压缩中"},"description":{}},
+  {"key":"tui.status.ledger","params":{"messages":"number","runs":"number","todos":"number","tokens":"number"},"surface":"tui","text":{"en":"Ledger: {runs} runs / {tokens} tokens; messages: {messages}; todos: {todos}","zh":"账本：{runs} runs / {tokens} tokens；消息 {messages} 条；待办 {todos} 项"},"description":{}},
 ];

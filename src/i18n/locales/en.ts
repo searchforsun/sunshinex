@@ -319,9 +319,11 @@ const en = {
     text: 'Team charter',
     description: 'Goals, workflow and handoff rules for this team.',
   },
+  'tui.compact.activity': 'Compacting',
   'tui.compact.done': 'Context compacted (ctx {before} → {after} tokens)',
   'tui.compact.failed': 'Context compaction failed: {text}',
   'tui.compact.running': 'Compacting context',
+  'tui.status.ledger': 'Ledger: {runs} runs / {tokens} tokens; messages: {messages}; todos: {todos}',
 } satisfies MessageTable<MessageKey>;
 
 export default en;

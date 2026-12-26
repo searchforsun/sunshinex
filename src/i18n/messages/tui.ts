@@ -18,4 +18,14 @@ export const tuiMessages = defineMessages({
     surface: 'tui',
     context: 'Running-state line shown in the static transcript while a /compact context compaction is in progress',
   },
+  'tui.compact.activity': {
+    params: {},
+    surface: 'tui',
+    context: 'Short activity label shown on the spinner activity line while a /compact context compaction is in progress (no spaces, spinner splits the verb at the first space)',
+  },
+  'tui.status.ledger': {
+    params: { runs: 'number', tokens: 'number', messages: 'number', todos: 'number' },
+    surface: 'tui',
+    context: '/status receipt line summarizing the run ledger (runs and total tokens) plus session message and todo counts',
+  },
 });

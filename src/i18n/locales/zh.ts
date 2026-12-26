@@ -314,9 +314,11 @@ const zh = {
     text: '团队章程',
     description: '这个团队的目标、流程与交接规则。',
   },
+  'tui.compact.activity': '压缩中',
   'tui.compact.done': '上下文已压缩（水位 {before} → {after} tokens）',
   'tui.compact.failed': '上下文压缩失败：{text}',
   'tui.compact.running': '上下文压缩中',
+  'tui.status.ledger': '账本：{runs} runs / {tokens} tokens；消息 {messages} 条；待办 {todos} 项',
 } satisfies MessageTable<MessageKey>;
 
 export default zh;

@@ -1,6 +1,6 @@
 import type { AskUserAnswer, AskUserRequest } from '../types';
 import { ApprovalDecision, ApprovalRequest, SessionEvent } from '../types';
-import { t } from '../i18n';
+import { t, msg } from '../i18n';
 import { formatContextBreakdown } from './format';
 import { RunOutcome, KernelRuntime, createKernelRuntime } from '../session/runtime';
 import type { ModelSwitcher } from '../model/catalog';
@@ -1027,7 +1027,7 @@ export class SessionController {
     }
     if (cmd === '/status') {
       const s = this.runtime.harness.ledger.summary();
-      this.pushNotice(t(`Ledger: ${s.runs} runs / ${s.tokens} tokens; messages: ${this.state.messages.length}; todos: ${this.state.todos.length}`, `账本：${s.runs} runs / ${s.tokens} tokens；消息 ${this.state.messages.length} 条；待办 ${this.state.todos.length} 项`));
+      this.pushNotice(msg('tui.status.ledger', { runs: s.runs, tokens: s.tokens, messages: this.state.messages.length, todos: this.state.todos.length }));
       return;
     }
     if (cmd === '/terminal-setup') {

@@ -367,8 +367,6 @@ export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
   { en: "Commit text input / activate item", zh: "提交文本输入 / 激活选中项" },
   { en: "Committing…", zh: "提交中…" },
   { en: "Compacted", zh: "压缩块" },
-  { en: "Compacting", zh: "压缩中" },
-  { en: "Compacting context", zh: "上下文压缩中" },
   { en: "Compaction archive mirrors", zh: "压缩归档镜像" },
   { en: "Compaction summary", zh: "压缩摘要策略" },
   { en: "Completed", zh: "完成" },
