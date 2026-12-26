@@ -16,6 +16,7 @@ export { FALLBACK_LANGUAGE, LOCALES, MESSAGES, SUPPORTED_LANGUAGES, isLanguage }
 export { defineMessages } from './define';
 export { formatDate, formatList, formatNumber, pluralCategory } from './format';
 export { userNotice, renderNoticeText } from './render';
+export type { I18nSidecar } from '../types';
 export { interpolate };
 export type { LocaleEntry, MessageDefinition, MessageTable, ParamType, PluralEntry, QueryIndexEntry, Surface } from './types';
 

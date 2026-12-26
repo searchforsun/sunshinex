@@ -704,6 +704,18 @@ describe('固定头随语言渲染(2026-11-04 裁定细化:error 告警头/notic
     expect(s.entries[2]).toMatchObject({ kind: 'notice', md: '已退出计划模式' });
   });
 
+  it('i18n sidecar 随行:live 事件与快照播种条经 mapOne 同一委托,词库键优先于模式表(P2 Task 3)', () => {
+    setLanguage('zh');
+    // 结构性分歧用例(词库值≠模式表输出):'保存' 胜出即证 sidecar 已线程到 mapOne 且先于模式表
+    const s = fold([{ ...ev('notice', 'Left plan mode'), i18n: { key: 'common.action.save' } }]);
+    expect(s.entries[0]).toMatchObject({ kind: 'notice', md: '保存' });
+    const seeded = seedChatFromSnapshot(
+      [{ seq: 1, ts: 1, kind: 'notice', md: 'Left plan mode', i18n: { key: 'common.action.save' } }],
+      { openRun: -1, openSeg: -1 },
+    );
+    expect(seeded.entries[0]).toMatchObject({ kind: 'notice', md: '保存' });
+  });
+
   it('缓存语言键域:en 基线态切 zh 后续帧全量重算,旧语言视图不复活(回归钉)', () => {
     const s1 = fold([ev('model-start'), ev('error', 'boom')]); // 顶层 beforeEach 钉 en
     expect(s1.entries[1]).toMatchObject({ md: 'Error: boom' });

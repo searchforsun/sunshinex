@@ -28,12 +28,10 @@ export function renderNoticeText(
 ): string {
   if (i18n === undefined) return legacy(text);
   if (!Object.prototype.hasOwnProperty.call(MESSAGES, i18n.key)) return legacy(text);
-  return msgByRuntimeKey(i18n.key as MessageKey, i18n.params);
+  return (msg as (key: MessageKey, params?: Readonly<Record<string, string | number>>) => string)(i18n.key as MessageKey, i18n.params);
 }
 
 // 运行时守卫后的受控宽化：key 已先经 MESSAGES 成员校验；sidecar.params 为 wire 形态
-// （string|number 记录），编译期参数校验在 userNotice 铸造侧由 MessageKey 键入承担
-const msgByRuntimeKey = msg as (
-  key: MessageKey,
-  params?: Readonly<Record<string, string | number>>,
-) => string;
+// （string|number 记录），编译期参数校验在 userNotice 铸造侧由 MessageKey 键入承担。
+// msg 于调用点就地取引用（勿提为模块级 const）：本模块与 ./index 循环依赖（index 转出
+// 本模块面），模块级捕获在按源序初始化的装载序（vite SSR 等）下取到未初始化值

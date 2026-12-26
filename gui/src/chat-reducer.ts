@@ -1,4 +1,4 @@
-import type { SessionEvent, TurnFileChange, Artifact, ModelRetryPayload } from '../../src/types';
+import type { SessionEvent, TurnFileChange, Artifact, ModelRetryPayload, I18nSidecar } from '../../src/types';
 import { artifactKey } from '../../src/types';
 import { applySeed, applySubagentEvent, initialKernelState, isQuietNotice, type KernelEntry, type KernelState, type WakeRef } from '../../src/session/entry';
 import { localizeNotice } from './i18n-notice';
@@ -165,6 +165,9 @@ export interface SnapshotTranscriptEntry {
   schedule?: boolean;
   /** user:跨 Sunx 消息来源(内核条目直序列化——快照/回放同字段;runSeq=发送方轮次锚) */
   fromSunx?: { id: string; name: string; runSeq?: number; kind?: 'sunx' | 'group' };
+  /** notice/error/tool-result:i18n 旁车(内核条目直序列化,P2 Task 1 起随档)——mapOne 委托
+   *  localizeNotice 词库渲染的数据源;旧档无此字段=纯模式表兜底 */
+  i18n?: I18nSidecar;
   meta?: {
     seconds?: number;
     steps?: number;
@@ -225,9 +228,10 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
     }
     // P11 渲染中立条目:user md 内核写面恒裸文(v3),直透零归一(与 TUI restore 同向);error 补
     // `Error: ` 前缀(前缀归渲染面——与 TUI live/restore 同形)
-    // 固定头渲染面本地化:notice 固定回执/告警头按模式表映射
-    // (i18n-notice——动态内容捕获组透传);error 固定告警头 `Error: ` 随 GUI 语言
-    const md = e.kind === 'notice' ? localizeNotice(e.md) : e.kind === 'error' ? `${t('Error', '错误')}: ${e.md}` : e.md;
+    // 固定头渲染面本地化:notice 固定回执/告警头走 localizeNotice 单点(i18n-notice——sidecar
+    // 优先/模式表兜底,动态内容捕获组透传;e.i18n 旁车随内核条目,live 归约与快照播种两源同达);
+    // error 固定告警头 `Error: ` 随 GUI 语言
+    const md = e.kind === 'notice' ? localizeNotice(e.md, e.i18n) : e.kind === 'error' ? `${t('Error', '错误')}: ${e.md}` : e.md;
     const view: ChatEntry = {
       key: `k${e.seq}`,
       kind: e.kind,

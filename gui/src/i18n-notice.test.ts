@@ -1,5 +1,5 @@
 import { describe, expect, it, test, beforeEach } from 'vitest';
-import { localizeNotice } from './i18n-notice';
+import { localizeNotice, LEGACY_PATTERN_COUNT } from './i18n-notice';
 import { setLanguage } from './i18n';
 
 /**
@@ -187,4 +187,35 @@ test('bg-wake 连续唤醒触顶 notice 进模式表（daemon session.ts WakeCon
   expect(localizeNotice('auto-wake limit reached (no user message in between)')).toBe('连续唤醒已达上限（期间无用户消息）');
   setLanguage('en');
   expect(localizeNotice('auto-wake limit reached (no user message in between)')).toBe('auto-wake limit reached (no user message in between)');
+});
+
+describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar 优先/legacy 兜底）', () => {
+  it('sidecar 命中词库：按当前语言渲染词库值，参数随词库模板回填（与模式表同文模式同值）', () => {
+    expect(localizeNotice('Cleared 3 queued messages', { key: 'notice.chat.cleared', params: { count: 3 } })).toBe(
+      '已清理 3 条排队消息',
+    );
+  });
+
+  it('sidecar 命中优先于模式表：md 为表内命中行且词库值分歧时词库值胜出（解析序单点）', () => {
+    // 结构性分歧用例：md 'Left plan mode' 走 legacy 表应得「已退出计划模式」；
+    // sidecar 在场且 key 在词库时词库值胜出——证明 sidecar 通道先于模式表被查询
+    expect(localizeNotice('Left plan mode', { key: 'common.action.save' })).toBe('保存');
+  });
+
+  it('sidecar key 不在词库→回落 legacy 模式表（zh 映射不丢）', () => {
+    expect(localizeNotice('Plan mode on — submissions will be planned first', { key: 'no.such.key' })).toBe(
+      '已进入计划模式：提交将先规划再确认实施',
+    );
+  });
+
+  it('sidecar 路径随当前语言：en 词库值与铸造英文逐字节同源（词库 en 通道即唯一英文来源）', () => {
+    setLanguage('en');
+    expect(localizeNotice('Cleared 3 queued messages', { key: 'notice.chat.cleared', params: { count: 3 } })).toBe(
+      'Cleared 3 queued messages',
+    );
+  });
+
+  it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，Task 6 守卫消费）', () => {
+    expect(LEGACY_PATTERN_COUNT).toBe(61);
+  });
 });

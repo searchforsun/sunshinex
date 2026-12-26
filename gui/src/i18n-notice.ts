@@ -1,16 +1,21 @@
-import { getLanguage } from './i18n';
+import { getLanguage, renderNoticeText } from './i18n';
+import type { I18nSidecar } from './i18n';
 
 /**
  * 命令回执/系统提示行本地化（渲染层**固定头**翻译；细化口径：正文/思考/工具行之外的
  * 固定系统提示与固定告警头随 GUI 语言渲染——**动态内容不经由本表**，按捕获组原样透传，工具行与
  * 思考行头此前已同口径实现）。daemon 面恒规范英文单语产出，本表即语言门：
  * GUI 中文时按模式表映射，GUI 英文时整行透传——落档字节恒不动，纯显示面翻译。未命中的行原样
- * 透出（未知/新增回执兜底，不丢信息）。模式表与 daemon 文案人工同源：新增固定提示须两处同添
- * （文案源=src/serve/session-commands.ts、src/serve/session.ts 的 notice/pump 面与
- * src/harness/tools/builtin.ts 的 exit_plan 裁决回执，恒英文）。
+ * 透出（未知/新增回执兜底，不丢信息）。
+ *
+ * 解析序单点在共享渲染器 renderNoticeText（src/i18n/render.ts，P2 Task 3 委托）：条目随行 i18n
+ * 旁车（daemon userNotice 铸的词库键+参数）在场且 key 在词库→按当前语言词库渲染；key 不在词库
+ * 或无旁车→legacyLocalize（本模式表）。**模式表自此冻结为 legacy**：只修既有映射不再增长——新增
+ * 固定提示一律经 daemon userNotice 铸 sidecar（词库 en 通道即唯一英文来源），本表只作无旁车旧档
+ * 兜底。表内容与 daemon 旧文案人工同源的历史契约不变。
  */
 
-/** 模式表：正则（捕获组透传）→ 中文模板（$1..$n 引用捕获组）。顺序即匹配序（先专后泛、整块先于前缀） */
+/** 模式表（legacy，冻结）：正则（捕获组透传）→ 中文模板（$1..$n 引用捕获组）。顺序即匹配序（先专后泛、整块先于前缀） */
 const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   // —— exit_plan 裁决回执（工具行包裹的固定系统提示；harness/tools/builtin.ts executor，
   //    ToolEntry 展开体经 localizeNotice 渲染）——
@@ -112,9 +117,13 @@ function contextBlockZh(md: string): string {
     : `上下文构成：\n${detail}\n合计 ${totalM[1]} / ${totalM[2]}`;
 }
 
-/** 命令回执本地化单点：GUI 英文整行透传（en 用户看 en——强翻中文即 e2e 'resolved: allow' 断言
- *  撕裂的根因）；中文时逐一试模式，命中按捕获组回填中文模板，未命中原样返回 */
-export function localizeNotice(md: string): string {
+/** 表冻结锚（Task 6 守卫消费）：模式表条数——P2 起表只减不增，变化即守卫红 */
+export const LEGACY_PATTERN_COUNT = PATTERNS.length;
+
+/** legacy 匹配函数（原 localizeNotice 正文原样提取，表内容与顺序零变化）：GUI 英文整行透传
+ *  （en 用户看 en——强翻中文即 e2e 'resolved: allow' 断言撕裂的根因）；中文时 /context 整块
+ *  单点先行，逐一试模式，命中按捕获组回填中文模板，未命中原样返回 */
+function legacyLocalize(md: string): string {
   if (getLanguage() !== 'zh') return md;
   if (md.startsWith('Context breakdown:')) return contextBlockZh(md); // 整块单点(标签逐行)
   for (const { re, zh } of PATTERNS) {
@@ -123,4 +132,10 @@ export function localizeNotice(md: string): string {
     return zh.replace(/\$(\d)/g, (_, d) => m[Number(d)] ?? '');
   }
   return md;
+}
+
+/** 命令回执本地化单点：一行委托共享渲染器（sidecar 优先/legacy 兜底，解析序单点
+ *  src/i18n/render.ts）——无旁车调用点旧行为逐字节不变 */
+export function localizeNotice(md: string, i18n?: I18nSidecar): string {
+  return renderNoticeText(md, i18n, legacyLocalize);
 }

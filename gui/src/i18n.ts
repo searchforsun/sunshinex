@@ -4,8 +4,8 @@ import type { Language } from '../../src/i18n';
 
 /** GUI 外观双语(G10-C3c):复用主仓 t(en,zh)/setLanguage 单点(§15 外观双语纪律)。
  *  语言源 = daemon settings `language` 键(App 装配后拉取;设置保存语言即热切换)。 */
-export { t, setLanguage, parseLanguage, getLanguage, msg, describe, entryTexts, isLanguage, SUPPORTED_LANGUAGES } from '../../src/i18n';
-export type { MessageKey } from '../../src/i18n';
+export { t, setLanguage, parseLanguage, getLanguage, msg, describe, entryTexts, isLanguage, SUPPORTED_LANGUAGES, renderNoticeText } from '../../src/i18n';
+export type { MessageKey, I18nSidecar } from '../../src/i18n';
 
 /**
  * 语言订阅面(「区块头英文×快捷区中文混排」根修):memo 化组件
