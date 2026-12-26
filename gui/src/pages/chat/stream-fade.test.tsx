@@ -62,7 +62,7 @@ describe('流式尾块平滑淡入（增量段挂载淡入）', () => {
 
   it('CSS 锚：文本段与流式芯片挂载淡入动画、opacity 合成不改布局', () => {
     expect(css).toContain('@keyframes sx-stream-fade { from { opacity: 0; } to { opacity: 1; } }');
-    expect(css).toContain('.sx-stream-chunk { animation: sx-stream-fade 220ms var(--ease-enter) both; }');
+    expect(css).toContain('.sx-stream-chunk { animation: sx-stream-fade 220ms var(--ease-enter) 100ms both; }');
     expect(css).toMatch(/\.entry-stream-tail-md :is\(a, \.file-link, \.code-block, \.table-wrap, \.mermaid-block, \.md-image\) \{ animation: sx-stream-fade 220ms var\(--ease-enter\) both; \}/);
   });
 });

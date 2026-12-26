@@ -2003,7 +2003,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .entry-stream-tail-md > :last-child { margin-bottom: 0; }
 /* 流式尾块平滑淡入：新增字符/新挂载的链接与芯片渐显（opacity 合成，不改布局；确定性字符切分） */
 @keyframes sx-stream-fade { from { opacity: 0; } to { opacity: 1; } }
-.sx-stream-chunk { animation: sx-stream-fade 220ms var(--ease-enter) both; }
+.sx-stream-chunk { animation: sx-stream-fade 220ms var(--ease-enter) 100ms both; }
 .entry-stream-tail-md :is(a, .file-link, .code-block, .table-wrap, .mermaid-block, .md-image) { animation: sx-stream-fade 220ms var(--ease-enter) both; }
 
 /* 代码块卡(§5.2):禁折行横滚+头部栏;复制钮 hover 浮现。外距 16 上下(2026-11-04 用户裁定:
