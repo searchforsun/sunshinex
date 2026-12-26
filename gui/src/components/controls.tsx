@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { RefObject } from 'react';
 import { Eye, EyeOff, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { t } from '../i18n';
+import { msg, t } from '../i18n';
 
 /**
  * 设置页自绘控件（设置重构轮）：下拉 Select 与建议 Combo——弹层制（非原生 <select>），
@@ -217,7 +217,7 @@ export function Select(props: {
   const current = options.find((o) => o.v === value);
   const listId = useId();
   const CurrentIcon = current?.icon;
-  const filterLabel = filterPlaceholder ?? t('Filter', '筛选');
+  const filterLabel = filterPlaceholder ?? msg('common.action.filter');
   return (
     <div className={className === undefined ? 'sx-dd' : `sx-dd ${className}`} ref={wrapRef}>
       <button
@@ -259,7 +259,7 @@ export function Select(props: {
             </div>
           )}
           <ul className="sx-dd-options" role="listbox" id={listId} aria-label={ariaLabel} onKeyDown={moveActive}>
-            {filterable && shownOptions.length === 0 && <li className="sx-dd-empty">{t('No matches.', '无匹配结果。')}</li>}
+            {filterable && shownOptions.length === 0 && <li className="sx-dd-empty">{msg('common.status.noMatches')}</li>}
             {shownOptions.map(renderOption)}
           </ul>
         </div>
@@ -371,7 +371,7 @@ export function SecretInput(props: {
       <button
         type="button"
         className="sx-setting-path-btn"
-        aria-label={`${shown ? t('Hide', '隐藏') : t('Show', '显示')} ${ariaLabel}`}
+        aria-label={`${shown ? msg('common.action.hide') : msg('common.action.show')} ${ariaLabel}`}
         aria-pressed={shown}
         disabled={disabled}
         onClick={() => setShown((s) => !s)}
