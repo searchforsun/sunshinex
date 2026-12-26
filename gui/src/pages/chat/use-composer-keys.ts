@@ -280,16 +280,12 @@ export function useComposerKeys(deps: {
         return;
       }
       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-        // 「撤整行直跑:不要自动发出去,真伪判定单点在 submitText」续:
-        // 面板在场(光标处于 /query 且有匹配项)时 Enter=插入高亮项(替换 query+尾随空格,光标钉
-        // 插入尾沿)——第二个 / 的选同样正常添加,绝不落发送;无匹配(面板自动关)才落 send()=
-        // 普通文本,命令真伪判定仍单点在 submitText
+        // 2026-12-26 用户裁定「第一个回车应该确认选择,不是直接发出命令」——与 skill 选定同款：
+        // 面板在场(光标处于 /query 且有匹配项)时 Enter 一律=确认插入高亮项(替换 query+尾随空格,
+        // 光标钉插入尾沿),绝不落发送;提交/派发走第二次回车(此时面板已关,真伪判定仍单点在 submitText)
+        e.preventDefault();
         const item: CmdItem | undefined = slashItems[Math.min(cmdActive, slashItems.length - 1)];
-        // 敲完整的命令名(query 与高亮项逐字相等)不补全:Enter 直接落 send()=纯命令一次 Enter 执行
-        // (/status 型;补全只服务未敲完的查询)
-        const queryFull = slashToken !== null ? input.slice(slashToken.from + 1, caret) : '';
-        if (slashToken !== null && item !== undefined && item.cmd !== `/${queryFull}`) {
-          e.preventDefault();
+        if (item !== undefined) {
           if (onPickSlashItem !== undefined) {
             onPickSlashItem(item, { from: slashToken.from, caret });
             return;
@@ -303,8 +299,8 @@ export function useComposerKeys(deps: {
               ta.setSelectionRange(to, to);
             }
           });
-          return;
         }
+        return;
       }
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

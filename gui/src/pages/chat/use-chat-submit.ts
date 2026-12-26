@@ -80,13 +80,21 @@ const submitText = useCallback(
     const trimmed = expanded.trim();
     if (trimmed === '' && !hasImages) return Promise.resolve();
     // G14.29:/btw /side 输入拦截——开辅助对话旁路标签(Codex 同款;不占主链提交面);携图不拦(图片走主链)
-    // 2026-12-26 用户裁定「/btw /side 直接自动打开辅助会话,发送到辅助会话中」：带参=开签即自动直发
-    // (问题文本已经上方主链展开管线,直传辅助面首问 autoSend);裸命令=仅开签
-    if (!hasImages && /^\/(btw|side)(\s|$)/.test(trimmed)) {
-      const question = trimmed.replace(/^\/(?:btw|side)[ 	]*/, '').trim();
-      if (question !== '') onSideChat?.(question, undefined, { autoSend: true });
-      else onSideChat?.();
-      return Promise.resolve();
+    // 2026-12-26 用户裁定「直接自动打开辅助会话,发送到辅助会话中」：带参=开签即自动直发
+    // (问题文本已经上方主链展开管线,直传辅助面首问 autoSend);裸命令=仅开签。
+    // 两形态并存:手打斜杠文本 `/btw ...` 与面板确认后的 cmd 芯片展开 `[btw](cmd:btw)`(两段回车
+    // 确认后提交面即此形态)——都拦;daemon 对 cmd mdlink 不识别(不在 COMMAND_SUPPORT)回落纯文本,
+    // 故拦截必须 GUI 前置
+    if (!hasImages) {
+      console.log('[probe] trimmed =', JSON.stringify(trimmed));
+      const mSide = /^\/(btw|side)(?:[ 	]+([\s\S]*))?$/.exec(trimmed)
+        ?? /^\[(btw|side)\]\(cmd:\1\)(?:[ \t]+([\s\S]*))?$/.exec(trimmed);
+      if (mSide !== null) {
+        const question = (mSide[2] ?? '').trim();
+        if (question !== '') onSideChat?.(question, undefined, { autoSend: true });
+        else onSideChat?.();
+        return Promise.resolve();
+      }
     }
     // 命令通道判定:**内置命令 /plan 恒识别为命令,不依赖 cmdData**——cmdData 异步
     // 在途/未加载时 isCommand 误 false → /plan 被当普通文本发给模型(用户实测根因)。/plan 是计划
