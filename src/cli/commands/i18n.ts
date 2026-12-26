@@ -2,38 +2,81 @@
  * sunshinex i18n（界面词表查询面，离线）：
  * - --keys=<key,...>：读新语义词库查询索引（src/i18n/generated/catalog.generated.ts），返回稳定
  *   语义 key 的当前语言文本与 description；creator skills 的稳定查询面（spec P0/P4 演进）；
- * - --labels=<English UI label,...>：迁移期兼容旧自动生成 t(en,zh) 目录（P5 清除）；
- * - 两者数据源独立：P0 阶段 --labels 结果保持零变化，--keys 走新词库。
+ * - --labels=<English UI label,...>：并查（迁移不掉词）：新目录 en 文本（大小写不敏感）反查
+ *   surface:'label' 词条优先，旧自动生成 t(en,zh) 目录兜底（P5 清除）。
  */
 import { getLanguage, t, type Language } from '../../i18n';
-import { I18N_CATALOG } from '../../i18n-catalog.generated';
+import { I18N_CATALOG, type I18nCatalogEntry } from '../../i18n-catalog.generated';
 import { I18N_QUERY_INDEX } from '../../i18n/generated/catalog.generated';
+import type { QueryIndexEntry } from '../../i18n/types';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 
 export const I18N_FLAG_KEYS: readonly string[] = ['json', 'keys', 'labels'];
 
-function lookupTerms(labels: string[], language: Language): { terms: Record<string, string>; missing: string[] } {
+export interface LabelLookupResult {
+  readonly terms: Record<string, string>;
+  readonly descriptions: Record<string, string>;
+  readonly missing: string[];
+  readonly ambiguous: string[];
+}
+
+/**
+ * 标签并查纯函数（测试可注入新/旧目录夹具）。逐标签解析序：
+ * ① 新目录 label 词条 en 反查——唯一命中（或多命中同文）→ 当前语言 text（有 description 则附）；
+ *   多命中异文属真歧义：交旧目录裁决（保持现行为取值），旧目录也无 → ambiguous（可判定，不静默选一个）；
+ * ② 新目录未命中 → 旧目录精确匹配（现行为）；③ 都未命中 → missing。
+ * terms/descriptions 以目录英文原文（canonical en）为键，creator skills 请求即原文。
+ */
+export function lookupLabel(
+  labels: string[],
+  language: Language,
+  index: readonly QueryIndexEntry[] = I18N_QUERY_INDEX,
+  legacy: readonly I18nCatalogEntry[] = I18N_CATALOG,
+): LabelLookupResult {
   const terms: Record<string, string> = {};
+  const descriptions: Record<string, string> = {};
   const missing: string[] = [];
+  const ambiguous: string[] = [];
   if (labels.length === 0) {
-    for (const e of I18N_CATALOG) {
+    for (const e of legacy) {
       if (terms[e.en] === undefined) terms[e.en] = language === 'zh' ? e.zh : e.en;
     }
-    return { terms, missing };
+    return { terms, descriptions, missing, ambiguous };
   }
   for (const raw of labels) {
     const wanted = raw.trim();
     if (wanted === '') continue;
     const wantedLc = wanted.toLowerCase();
-    const hit = I18N_CATALOG.find((e) => e.en.toLowerCase() === wantedLc);
-    if (hit === undefined) {
-      if (!missing.includes(wanted)) missing.push(wanted);
+    const hits = index.filter((e) => e.surface === 'label' && e.text.en.toLowerCase() === wantedLc);
+    if (hits.length === 0) {
+      const hit = legacy.find((e) => e.en.toLowerCase() === wantedLc);
+      if (hit === undefined) {
+        if (!missing.includes(wanted)) missing.push(wanted);
+        continue;
+      }
+      if (terms[hit.en] === undefined) terms[hit.en] = language === 'zh' ? hit.zh : hit.en;
       continue;
     }
-    if (terms[hit.en] === undefined) terms[hit.en] = language === 'zh' ? hit.zh : hit.en;
+    const texts = new Set(hits.map((e) => e.text[language] ?? e.text.en));
+    if (hits.length > 1 && texts.size > 1) {
+      const legacyHit = legacy.find((e) => e.en.toLowerCase() === wantedLc);
+      if (legacyHit === undefined) {
+        if (!ambiguous.includes(wanted)) ambiguous.push(wanted);
+        continue;
+      }
+      if (terms[legacyHit.en] === undefined) terms[legacyHit.en] = language === 'zh' ? legacyHit.zh : legacyHit.en;
+      continue;
+    }
+    const key = hits[0].text.en;
+    if (terms[key] === undefined) terms[key] = hits[0].text[language] ?? hits[0].text.en;
+    const descs = new Set(hits.map((e) => e.description[language] ?? e.description.en ?? ''));
+    if (descs.size === 1) {
+      const description = [...descs][0];
+      if (description !== '') descriptions[key] = description;
+    }
   }
-  return { terms, missing };
+  return { terms, descriptions, missing, ambiguous };
 }
 
 function lookupKeys(
@@ -90,12 +133,20 @@ export function runI18n(args: string[]): number {
   }
   const rawLabels = typeof p.flags.labels === 'string' ? p.flags.labels : '';
   const labels = rawLabels === '' ? [] : rawLabels.split(',').map((s) => s.trim()).filter((s) => s !== '');
-  const { terms, missing } = lookupTerms(labels, language);
+  const { terms, descriptions, missing, ambiguous } = lookupLabel(labels, language);
   if (json) {
-    emitJson({ ok: true, language, terms, ...(missing.length > 0 ? { missing } : {}) });
+    emitJson({
+      ok: true,
+      language,
+      terms,
+      ...(Object.keys(descriptions).length > 0 ? { descriptions } : {}),
+      ...(missing.length > 0 ? { missing } : {}),
+      ...(ambiguous.length > 0 ? { ambiguous } : {}),
+    });
   } else {
     for (const [en, localized] of Object.entries(terms)) console.log(`${en} = ${localized}`);
     if (missing.length > 0) console.error(t(`unknown labels: ${missing.join(', ')}`, `未知标签：${missing.join('、')}`));
+    if (ambiguous.length > 0) console.error(t(`ambiguous labels: ${ambiguous.join(', ')}`, `歧义标签：${ambiguous.join('、')}`));
   }
   return 0;
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { I18N_CATALOG } from '../i18n-catalog.generated';
+import { I18N_QUERY_INDEX } from '../i18n/generated/catalog.generated';
 
 const REPO = path.resolve(__dirname, '..', '..');
 const SKILLS = path.join(REPO, 'plugins', 'sunshinex', 'skills');
@@ -26,7 +27,11 @@ const CREATOR_IDS = [
 function read(id: string): string { return fs.readFileSync(path.join(SKILLS, id, 'SKILL.md'), 'utf8'); }
 
 test('creator skills: runtime i18n label lookup, user-facing rules, valid labels and cross-references', () => {
-  const catalog = new Set(I18N_CATALOG.map((e) => e.en.toLowerCase()));
+  // 有效标签域 = --labels 并查的解析全域：旧目录全量 ∪ 新目录 label 面（迁移期标签可落任一目录）
+  const catalog = new Set([
+    ...I18N_CATALOG.map((e) => e.en.toLowerCase()),
+    ...I18N_QUERY_INDEX.filter((e) => e.surface === 'label').map((e) => e.text.en.toLowerCase()),
+  ]);
   for (const id of CREATOR_IDS) {
     const s = read(id);
     assert.ok(s.includes('sunshinex i18n --json --labels='), `${id} must fetch current-language UI labels via sunshinex i18n`);

@@ -4,6 +4,18 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { I18N_CATALOG, type I18nCatalogEntry } from '../../i18n-catalog.generated';
+import { I18N_QUERY_INDEX } from '../../i18n/generated/catalog.generated';
+import type { QueryIndexEntry } from '../../i18n/types';
+import { lookupLabel } from './i18n';
+
+function labelEntry(key: string, en: string, zh: string, description?: { en: string; zh: string }): QueryIndexEntry {
+  return { key, params: {}, surface: 'label', text: { en, zh }, description: description ?? {} };
+}
+
+function legacyEntry(en: string, zh: string): I18nCatalogEntry {
+  return { en, zh };
+}
 
 const CLI = path.resolve(__dirname, '..', '..', 'cli', 'headless.js');
 
@@ -41,6 +53,37 @@ test('i18n --labels keeps legacy UI-label lookup (zh/en) and reports missing lab
     assert.equal(ej.terms['Name'], 'Name');
     assert.equal(ej.terms['Model'], 'Model');
     assert.equal(ej.terms['Memory extraction'], 'Memory extraction');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('i18n --labels resolves via new catalog first with legacy fallback and missing', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'i18ncli-'));
+  try {
+    // 新目录命中（迁移过的标签：AgentsPane 迁入新目录，旧目录对已消失）
+    const zh = runCli(['--language=zh', 'i18n', '--json', '--labels=Cross-session memory'], home);
+    assert.equal(zh.status, 0, zh.stderr);
+    const zj = JSON.parse(zh.stdout ?? '') as {
+      ok: boolean;
+      terms: Record<string, string>;
+      descriptions?: Record<string, string>;
+      missing?: string[];
+    };
+    assert.equal(zj.terms['Cross-session memory'], '跨会话记忆');
+    assert.equal(zj.descriptions?.['Cross-session memory'], '让这个智能体跨会话保留自己的记忆。');
+    assert.equal(zj.missing, undefined);
+
+    // 旧目录兜底（未迁移标签仍可解析）
+    const legacy = runCli(['--language=zh', 'i18n', '--json', '--labels=Memory extraction'], home);
+    const lj = JSON.parse(legacy.stdout ?? '') as { ok: boolean; terms: Record<string, string>; missing?: string[] };
+    assert.equal(lj.terms['Memory extraction'], '记忆提取策略');
+    assert.equal(lj.missing, undefined);
+
+    // 都未命中 → missing
+    const none = runCli(['--language=zh', 'i18n', '--json', '--labels=No Such Label Anywhere'], home);
+    const nj = JSON.parse(none.stdout ?? '') as { ok: boolean; missing?: string[] };
+    assert.deepEqual(nj.missing, ['No Such Label Anywhere']);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -94,4 +137,71 @@ test('i18n rejects unexpected positional arguments', () => {
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('lookupLabel reports ambiguous when new catalog has divergent texts and legacy has no answer', () => {
+  const index = [labelEntry('a.none', 'None', '无'), labelEntry('b.effort.none', 'None', '不开启')];
+  const result = lookupLabel(['None'], 'zh', index, []);
+  assert.deepEqual(result.ambiguous, ['None']);
+  assert.equal(result.terms['None'], undefined);
+  assert.deepEqual(result.missing, []);
+});
+
+test('lookupLabel falls back to legacy on divergent new-catalog multi-hit', () => {
+  const index = [labelEntry('a.none', 'None', '无'), labelEntry('b.effort.none', 'None', '不开启')];
+  const result = lookupLabel(['None'], 'zh', index, [legacyEntry('None', '不开启')]);
+  assert.equal(result.terms['None'], '不开启');
+  assert.deepEqual(result.ambiguous, []);
+});
+
+test('lookupLabel resolves same-text multi-hit deterministically without descriptions', () => {
+  const index = [
+    labelEntry('nav.agents', 'Agents', '智能体'),
+    labelEntry('nav.section.agents', 'Agents', '智能体'),
+  ];
+  const result = lookupLabel(['Agents'], 'zh', index, []);
+  assert.equal(result.terms['Agents'], '智能体');
+  assert.deepEqual(result.ambiguous, []);
+  assert.equal(result.descriptions['Agents'], undefined);
+  // en 语言取回原文
+  assert.equal(lookupLabel(['Agents'], 'en', index, []).terms['Agents'], 'Agents');
+});
+
+test('lookupLabel attaches description on single hit and agrees-desc multi-hit', () => {
+  const single = lookupLabel(['Cross-session memory'], 'zh', [labelEntry(
+    'settings.agent.crossSessionMemory',
+    'Cross-session memory',
+    '跨会话记忆',
+    { en: "Keeps this role's own memory across conversations.", zh: '让这个智能体跨会话保留自己的记忆。' },
+  )], []);
+  assert.equal(single.terms['Cross-session memory'], '跨会话记忆');
+  assert.equal(single.descriptions['Cross-session memory'], '让这个智能体跨会话保留自己的记忆。');
+
+  const agreed = lookupLabel(['Effort'], 'zh', [
+    labelEntry('a.effort', 'Effort', '强度', { en: 'How hard', zh: '强度说明' }),
+    labelEntry('b.effort', 'Effort', '强度', { en: 'How hard', zh: '强度说明' }),
+  ], []);
+  assert.equal(agreed.descriptions['Effort'], '强度说明');
+
+  // 描述分歧时不猜测
+  const splitDesc = lookupLabel(['Default model'], 'zh', [
+    labelEntry('a.model', 'Default model', '默认模型'),
+    labelEntry('b.key.model', 'Default model', '默认模型', { en: 'Default model id', zh: '缺省模型 id' }),
+  ], []);
+  assert.equal(splitDesc.terms['Default model'], '默认模型');
+  assert.equal(splitDesc.descriptions['Default model'], undefined);
+});
+
+test('lookupLabel keeps legacy fallback and missing on empty new index; default params hit real index', () => {
+  const legacyOnly = lookupLabel(['Memory extraction'], 'zh', [], [legacyEntry('Memory extraction', '记忆提取策略')]);
+  assert.equal(legacyOnly.terms['Memory extraction'], '记忆提取策略');
+  assert.deepEqual(legacyOnly.missing, []);
+
+  const none = lookupLabel(['No Such Label'], 'zh', [], []);
+  assert.deepEqual(none.missing, ['No Such Label']);
+
+  // 生产装配（缺省实参=真仓两目录）
+  const real = lookupLabel(['Cross-session memory'], 'zh');
+  assert.equal(real.terms['Cross-session memory'], '跨会话记忆');
+  assert.ok(I18N_QUERY_INDEX.length > 0 && I18N_CATALOG.length > 0);
 });
