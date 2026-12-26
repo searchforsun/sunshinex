@@ -8,7 +8,7 @@ import type { KernelRuntime } from '../session/runtime';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, AskUserAnswer, ContextItem, HistoryStep, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import type { ApprovalDecision, AskUserAnswer, ContextItem, GoalIteration, GoalRun, HistoryStep, SessionEvent, SunxPeerRef, TodoItem } from '../types';
 import { chainToHistoryItems, compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
 import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
@@ -140,6 +140,9 @@ interface SessionSnapshot {
   /** fork 血缘(「分叉于会话」横幅面):journal header forkedFrom 读数(kind='fork'
    *  主链分档;side=辅助档不显)。title=父档显示题(journalDisplayTitle 单点)。原生会话缺省缺席 */
   forkedFrom?: { sessionId: string; title: string };
+  /** 目标运行记录（/goal 目标模式；一目标一卡）+ 当前目标 id */
+  goals?: GoalRun[];
+  activeGoalId?: string;
 }
 
 /** submit 结果：ok=true 受理（HTTP 202 面；compacting=true 表示已进入提交前置自动压缩，
@@ -313,6 +316,10 @@ export class SessionRuntime {
   private runLive = false;
   /** 当前轮起点（epoch ms，submit 开轮落值）：列表行运行态计时锚点 */
   private runStartedAtMs: number | undefined;
+  /** 目标运行记录（/goal 目标模式；一目标一卡，最近在后）与当前目标/结束意图 */
+  private goals: GoalRun[] = [];
+  private activeGoalId: string | undefined;
+  private goalEndIntent: 'pause' | 'stop' | 'adjust' | undefined;
   /** 轮收尾观察者（一次性；run finally 清空——定时任务执行记录）。finally 内 current 清位后同步回调 */
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
   /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象）。
@@ -1091,7 +1098,7 @@ ${this.sessionCharter ?? ''}` }
    *  经 pump 落 /compact 三态行：pending 阶段 GUI 以流光「上下文压缩中」显示在用户气泡之前，
    *  压缩完成后再落用户气泡（user 帧），随后指令行入链起跑。
    *  goal/images/fromSunx 在压缩完成后统一经 pump 落内核 user 条 + 广播（journal 与 live 同序）。 */
-  private async autoCompactBeforeSubmit(abort: AbortController, goal: string, images?: string[], fromSunx?: SunxPeerRef): Promise<void> {
+  private async autoCompactBeforeSubmit(abort: AbortController, goal: string, images?: string[], fromSunx?: SunxPeerRef, userEntry = true): Promise<void> {
     const callId = newId('cmd');
     this.pump({ type: 'tool-call', text: '/compact', payload: { input: {}, callId, status: 'pending' }, ts: Date.now() });
     try {
@@ -1112,13 +1119,15 @@ ${this.sessionCharter ?? ''}` }
         this.pump({ type: 'tool-result', text: err instanceof Error ? err.message : String(err), payload: { callId, status: 'failed', ok: false }, ts: Date.now() });
       }
     }
-    this.pump({
-      type: 'user',
-      text: goal,
-      ...(images !== undefined && images.length > 0 ? { images } : {}),
-      ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
-      ts: Date.now(),
-    });
+    if (userEntry) {
+      this.pump({
+        type: 'user',
+        text: goal,
+        ...(images !== undefined && images.length > 0 ? { images } : {}),
+        ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
+        ts: Date.now(),
+      });
+    }
   }
 
   /** 提交任务（每会话 run 串行，spec §7）：单 run 锁在先（409 拒二次提交），受理后 202 即回——run
@@ -1150,6 +1159,10 @@ ${this.sessionCharter ?? ''}` }
       /** /goal 自动验收修正环（2026-12-26 用户复裁定「不是真的只有提示词」）：本轮走 runLoop 主链入口
        *  （判据解析 + submit_verdict 结构化裁决 + 系统执行证据 + deficit 修正回环），非单发 runTask */
       loop?: boolean;
+      /** 命令通道发起的任务：调用方已落命令行 user 条（runCommand/控制动作）——不再重复落 kernel user 条（防双气泡） */
+      userEntry?: boolean;
+      /** 续跑同一目标记录（暂停后继续）：复用 GoalRun（轮次续号），不另开卡片 */
+      goalId?: string;
     },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
@@ -1208,9 +1221,30 @@ ${this.sessionCharter ?? ''}` }
     const hasImages = images !== undefined && images.length > 0;
     const planNote = armed ? planModeNote(resolvePromptSlot('plan-doc', this.runtimeImpl.harness.configRoot).body) : undefined;
     const recipeNote = wake === undefined ? opts?.recipe : undefined; // 提示词注入命令仅用户路径（唤醒轮零配方）
+    // 目标记录（/goal）：开轮前建档/续档；真实轮次由 loop 节点钩子按 agent/check 成对推进
+    let goalRecord: GoalRun | undefined;
+    let goalIteration: GoalIteration | undefined;
+    let goalRound = 0;
+    if (wake === undefined && opts?.loop === true) {
+      this.ensureGoalsLoaded();
+      const existing = opts.goalId !== undefined ? this.goals.find((g) => g.id === opts.goalId) : undefined;
+      if (existing !== undefined) {
+        goalRecord = existing;
+        goalRecord.status = 'running';
+        delete goalRecord.endedAt;
+        delete goalRecord.error;
+        goalRound = goalRecord.iterations.length;
+      } else {
+        goalRecord = { id: newId('goal'), text: goal, status: 'running', startedAt: Date.now(), iterations: [] };
+        this.goals.push(goalRecord);
+      }
+      this.activeGoalId = goalRecord.id;
+      this.goalEndIntent = undefined;
+    }
     // 轮次 checkpoint 寻址键:run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址
     const runSeq = this.kernel.openRun();
+    if (goalRecord !== undefined) this.emitGoalFrame();
     let runOutcome: import('../types').RunOutcome | undefined; // G14.89 finally 续发判停
     // 轮收尾观察面本地记账（定时任务 Task 4）：收尾在 then 计算、finally 回调；
     // 异常路径（runTask 拒绝）then 可能没算出——finally 回退到 startedAt 兜底有限值
@@ -1221,21 +1255,78 @@ ${this.sessionCharter ?? ''}` }
         // /goal 自动验收修正环（TUI runGoalFlow 同引擎,runLoop 主链入口）：LoopRunResult 归一 RunOutcome 面
         // （轮收尾 bookkeeping/续发判停/GUI run 行全按既有 RunOutcome 消费,零第二套收尾）；
         // 收尾判据结果经 notice 泵上屏（TUI runGoalFlow 同口径,daemon 恒英文规范产出）
+        const finishGoal = (r: { status: 'done' | 'failed' | 'paused'; error?: string } | undefined): void => {
+          if (goalRecord === undefined) return;
+          const now = Date.now();
+          if (goalIteration !== undefined) {
+            if (goalIteration.endedAt === undefined) goalIteration.endedAt = now;
+            if (goalIteration.status === 'running' || goalIteration.status === 'verifying') {
+              goalIteration.status = r?.status === 'done' ? 'passed' : r?.status === 'paused' ? 'paused' : 'failed';
+            }
+          }
+          const intent = this.goalEndIntent;
+          if (intent === 'stop' || intent === 'adjust') {
+            goalRecord.status = 'ended';
+          } else if (intent === 'pause') {
+            goalRecord.status = 'paused';
+          } else if (r?.status === 'done') {
+            goalRecord.status = 'done';
+          } else if (r?.status === 'paused') {
+            goalRecord.status = 'paused';
+          } else if (r !== undefined) {
+            goalRecord.status = 'failed';
+            if (r.error !== undefined) goalRecord.error = r.error;
+          }
+          goalRecord.endedAt = now;
+          this.emitGoalFrame();
+          const text = goalRecord.status === 'done'
+            ? 'Goal completed. All checks passed.'
+            : goalRecord.status === 'paused'
+              ? 'Goal paused. You can continue it anytime.'
+              : goalRecord.status === 'ended'
+                ? 'Goal ended'
+                : 'Goal not completed';
+          this.pump({ type: 'notice', text, ts: now });
+        };
         return this.runtimeImpl
           .runLoop(goal, {
             signal: abort.signal,
             ...(this.tier ? { tier: this.tier } : {}),
             ...(this.effort ? { effort: this.effort } : {}),
+            onNodeStart: (node) => {
+              if (goalRecord === undefined) return;
+              if (node.id === 'agent') {
+                goalRound += 1;
+                goalIteration = { round: goalRound, startedAt: Date.now(), status: 'running' };
+                goalRecord.iterations.push(goalIteration);
+                goalRecord.status = 'running';
+                delete goalRecord.endedAt;
+                delete goalRecord.error;
+                if (goalRound > 1) {
+                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound } }, ts: Date.now() });
+                }
+                this.emitGoalFrame();
+              } else if (node.id === 'check' && goalIteration !== undefined) {
+                goalIteration.status = 'verifying';
+                this.emitGoalFrame();
+              }
+            },
+            onNodeEnd: (node, out) => {
+              if (goalRecord === undefined || goalIteration === undefined || node.id !== 'check') return;
+              const crit = (out.criteria ?? []).map((c) => ({
+                desc: (c.desc ?? '').trim() || 'condition',
+                passed: c.passed === true,
+                ...(c.evidence !== undefined && c.evidence !== '' ? { evidence: c.evidence } : {}),
+              }));
+              goalIteration.criteria = crit.length > 0 ? crit : undefined;
+              goalIteration.endedAt = Date.now();
+              if (out.status === 'done' || out.status === 'pass') goalIteration.status = 'passed';
+              else if (out.status === 'fail') goalIteration.status = out.terminal?.error?.toLowerCase().includes('unsatisfiable') === true ? 'impossible' : 'failed';
+              this.emitGoalFrame();
+            },
           })
           .then((r) => {
-            const lines = (r.criteria ?? []).map((c) => `  ${c.passed ? '✓' : '✗'} ${c.id} ${c.desc}`);
-            const head = r.status === 'done'
-              ? `✻ /goal done: ${r.iterations} iteration(s) · ${r.tokensUsed} tokens`
-              : `✻ /goal incomplete: ${r.status}${r.error ? ` — ${r.error}` : ''}`;
-            this.pump({ type: 'notice', text: [head, ...lines].join('\n'), ts: Date.now() });
-            if (r.status === 'paused') {
-              this.pump({ type: 'notice', text: 'Run /goal again to continue (the session chain keeps the context)', ts: Date.now() });
-            }
+            finishGoal(r);
             return {
               done: r.status === 'done',
               ...(r.reply !== undefined ? { reply: r.reply } : {}),
@@ -1249,6 +1340,7 @@ ${this.sessionCharter ?? ''}` }
           })
           .catch((err) => {
             console.error('[serve] goal loop failed:', err);
+            finishGoal(undefined);
             return undefined;
           });
       }
@@ -1288,13 +1380,13 @@ ${this.sessionCharter ?? ''}` }
         // 自动压缩前置于消息处理：压缩中指示（与主动 /compact 同形流光行）→ 压缩完成 → 用户气泡 → 指令入链起跑
         compacting = true;
         started = Promise.resolve()
-          .then(() => this.autoCompactBeforeSubmit(abort, goal, images, fromSunx))
+          .then(() => this.autoCompactBeforeSubmit(abort, goal, images, fromSunx, opts?.userEntry !== false))
           .then(() => {
             applyMessage();
             return runOnce();
           });
       } else {
-        this.kernel.submit(goal, images, fromSunx);
+        if (opts?.userEntry !== false) this.kernel.submit(goal, images, fromSunx);
         if (opts?.echoUser === true) this.broadcastUserEcho(goal, images, fromSunx);
         applyMessage();
         started = runOnce();
@@ -1558,6 +1650,71 @@ ${this.sessionCharter ?? ''}` }
   /** 命令执行中止句柄(「命令运行态可中断,中断后显示命令中断提示」):runCommand
    *  在途期挂载,interrupt 无 run 在途时转中止命令;收尾清空 */
   commandAbort?: AbortController;
+
+  /** 目标记录读取（物化 meta 历史）——快照/侧栏/控制共用 */
+  goalsSnapshot(): GoalRun[] {
+    this.ensureGoalsLoaded();
+    return this.goals;
+  }
+
+  private ensureGoalsLoaded(): void {
+    if (this.goals.length > 0) return;
+    const jid = this.attachedJournalId;
+    if (jid === undefined) return;
+    const meta = readSessionMeta(this.dataDir, jid);
+    if (Array.isArray(meta.goals) && meta.goals.length > 0) {
+      this.goals = meta.goals.map((g) => ({ ...g, iterations: g.iterations.map((it) => ({ ...it, ...(it.criteria !== undefined ? { criteria: it.criteria.map((c) => ({ ...c })) } : {}) })) }));
+    }
+  }
+
+  private syncGoalsMeta(): void {
+    const jid = this.attachedJournalId;
+    if (jid === undefined) return;
+    try {
+      writeSessionMeta(this.dataDir, jid, { goals: this.goals.slice(-20) });
+    } catch {
+      /* 尽力落盘：meta 写失败不阻断目标运行 */
+    }
+  }
+
+  private emitGoalFrame(): void {
+    this.syncGoalsMeta();
+    this.emitBypassFrame({
+      type: 'goal',
+      payload: { goals: this.goals, ...(this.activeGoalId !== undefined ? { activeGoalId: this.activeGoalId } : {}) },
+      ts: Date.now(),
+    });
+  }
+
+  /** /goal 目标模式控制（GUI 顶栏按钮/命令面共用）：pause/stop 中止当前 run 并由 loop 收口映射状态；
+   *  resume 复用暂停记录续跑；adjust 结束旧目标并以新目标文本立即开新记录（同一会话链上下文） */
+  async controlGoal(action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: true; goalId?: string } | { ok: false; error: string }> {
+    this.ensureGoalsLoaded();
+    if (action === 'pause' || action === 'stop') {
+      const active = this.goals.find((g) => g.id === this.activeGoalId && g.status === 'running');
+      if (active === undefined || this.current === undefined) return { ok: false, error: 'no active goal' };
+      this.goalEndIntent = action;
+      this.current.abort.abort();
+      denyPlanPendingsOn(this);
+      return { ok: true, goalId: active.id };
+    }
+    if (action === 'resume') {
+      if (this.current !== undefined) return { ok: false, error: 'session is running' };
+      const paused = [...this.goals].reverse().find((g) => g.status === 'paused');
+      if (paused === undefined) return { ok: false, error: 'no paused goal' };
+      const r = this.submit(paused.text, undefined, undefined, undefined, { loop: true, goalId: paused.id, userEntry: false });
+      return r.ok ? { ok: true, goalId: paused.id } : { ok: false, error: r.error };
+    }
+    const next = (text ?? '').trim();
+    if (next === '') return { ok: false, error: 'goal text required' };
+    if (this.current !== undefined) {
+      this.goalEndIntent = 'adjust';
+      await this.abortAndSettle();
+    }
+    this.goalEndIntent = undefined;
+    const r = this.submit(next, undefined, undefined, undefined, { loop: true, userEntry: false });
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
+  }
 
   interrupt(): SessionInterruptResult {
     if (!this.current) {
@@ -1863,6 +2020,7 @@ ${this.sessionCharter ?? ''}` }
         ? readSessionMeta(this.dataDir, this.attachedJournalId).archived === true
         : false,
       ...(this.forkedFromInfo() !== undefined ? { forkedFrom: this.forkedFromInfo() } : {}),
+      ...(() => { const goals = this.goalsSnapshot(); return goals.length > 0 ? { goals, ...(this.activeGoalId !== undefined ? { activeGoalId: this.activeGoalId } : {}) } : {}; })(),
       team: this.runtimeImpl.harness.team.aliveNames().map((name) => {
         const tm = this.runtimeImpl.harness.team.get(name);
         const extId = tm?.externalAgentId();

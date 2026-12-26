@@ -445,7 +445,11 @@ export function entityComposerIcoClass(kind: EntityRefKind, platform?: string): 
 }
 
 /** 统一 14px 类型图标前缀（正文 / 用户气泡 / + 面板共用，满足 icon-min ≥ 14px） */
-export function EntityChipIcon({ kind, platform, agent, external }: { kind: EntityRefKind; platform?: string; agent?: string; external?: string }): JSX.Element {
+export function EntityChipIcon({ kind, platform, agent, external, id }: { kind: EntityRefKind; platform?: string; agent?: string; external?: string; id?: string }): JSX.Element {
+  // /btw /side（随开随发的客户端拦截命令）=纯名称芯片,不渲染 ⌘ 小图标(2026-12-26 用户裁定)
+  if (kind === 'cmd' && (id === 'btw' || id === 'side')) {
+    return <span className="entity-chip-ico" aria-hidden="true" />;
+  }
   switch (kind) {
     case 'sunx':
       return <SunxIcon size={14} strokeWidth={1.75} className="entity-chip-ico" />;
@@ -547,7 +551,7 @@ export function EntityLinkChip({
         }
       }}
     >
-      <EntityChipIcon kind={entity.kind} platform={entity.platform} agent={entity.label !== '' ? entity.label : entity.id} external={entity.externalAgent} />
+      <EntityChipIcon kind={entity.kind} platform={entity.platform} agent={entity.label !== '' ? entity.label : entity.id} external={entity.externalAgent} id={entity.id} />
       <span className="file-link-name">{text}</span>
     </span>
   );

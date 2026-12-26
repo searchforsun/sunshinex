@@ -4,6 +4,7 @@ import type { WorkspaceRow } from '../connection';
 import { isDefaultWorkspaceRow, loadStoredMap, persistCappedMap, shortLocalTime } from '../ui-util';
 import { LiveTime } from '../components/live-time';
 import { t } from '../i18n';
+import { formatGoalDuration } from '../goal-focus';
 import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
 import { zoomScale } from '../ui-zoom';
@@ -424,6 +425,8 @@ export function SessionRow(props: {
   readonly awaiting?: boolean;
   /** 定时任务执行会话:相对时间左侧挂钟面图标,与定时任务入口同件 */
   readonly scheduled?: boolean;
+  /** 目标摘要（/goal 目标模式；列表行只带紧凑摘要） */
+  readonly goal?: { text: string; status: string; startedAt: number; endedAt?: number; rounds: number };
   readonly unseen: boolean;
   readonly busy: boolean;
   readonly onOpen: () => void;
@@ -583,6 +586,21 @@ export function SessionRow(props: {
           {props.label}
           {/* 行副段(一主一副;two-part-sub=12px 暗色,与 pill 副段/项目行 proj-own 同语言) */}
           {props.labelSub !== undefined && props.labelSub !== '' && <span className="two-part-sub">{props.labelSub}</span>}
+          {props.goal !== undefined && (
+            <span className={`two-part-sub session-goal-sub goal-${props.goal.status}`}>
+              {props.goal.status === 'running'
+                ? t('Goal running', '目标执行中')
+                : props.goal.status === 'done'
+                  ? t('Goal done', '目标已完成')
+                  : props.goal.status === 'paused'
+                    ? t('Goal paused', '目标已暂停')
+                    : props.goal.status === 'failed'
+                      ? t('Goal failed', '目标未完成')
+                      : t('Goal ended', '目标已结束')}
+              {' · '}
+              {formatGoalDuration((props.goal.endedAt ?? (props.goal.status === 'running' ? Date.now() : props.goal.startedAt)) - props.goal.startedAt)}
+            </span>
+          )}
         </span>
       </span>
       {infoCards && hover !== null && (

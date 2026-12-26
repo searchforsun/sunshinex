@@ -22,6 +22,7 @@ import { useCommandPalette, skillEntityRef } from './chat/use-command-palette';
 import { useChannelJournalInfo } from './chat/use-channel-bound';
 import { TerminalDock } from '../tabs/terminal-dock';
 import { ChatTopbar } from './chat/ChatTopbar';
+import { GoalBanner } from './chat/GoalBanner';
 import { useChatDerived, useCommandRunning, useEntryTexts, useRunFooterOfStable, useTurnLatestByPath, syncSubagentsOf } from './chat/use-chat-derived';
 import { flushScrollMem, peekScrollAnchor, peekScrollPos, saveScrollPos } from './chat/scroll-mem';
 import { isProgBottom, markProgBottom, syncOverflowAnchor, useChatScroll, chatAnchorOf } from './chat/use-chat-scroll';
@@ -88,7 +89,7 @@ import type { ComposerEnv } from './chat/edit-composer';
 
 /** G14.95 slash 面板令牌解析:原语下沉 mention.ts(与 atomicRange 同族单点),原路径再导出保消费方 */
 
-export function Chat({ conn, active = true, sessionId, connState, opening = false, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, onSubagents, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, bgTasks, subagentCounts, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
+export function Chat({ conn, active = true, sessionId, connState, opening = false, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, onSubagents, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onGoals, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, bgTasks, subagentCounts, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
   // 外置智能体注册表一次性回灌（settings 读 daemon 侧缓存,廉价;子智能体页签/转录头 logo 路由消费——
   // 失败静默:呈现面回落 lucide Bot,主面零牵连）
   useEffect(() => {
@@ -280,7 +281,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const pendingCmdEchoRef = useRef<{ sessionId: string; text: string; ts: number } | null>(null);
   /** 会话事件 hook(D32 批C):播种门/种子窗缓冲/挂起卡/事件分流 sink 装配 + G5 idle 清卡——
    *  投影态与队列/pill 设定器注入(G6 工具 input 旁路暂存 P11 T7 退役);行为零变化(Chat.test 为锚) */
-  const { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho } = useSessionEvents({
+  const { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho, goals } = useSessionEvents({
     conn,
     active,
     sessionId,
@@ -425,6 +426,19 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   useEffect(() => {
     onSubagentsRef.current?.(syncSubagentList);
   }, [syncSubagentList]);
+  /** 目标记录上抛目标页签；目标状态/轮次变化时刷新侧栏行摘要 */
+  const onGoalsRef = useRef(onGoals);
+  onGoalsRef.current = onGoals;
+  const goalsKey = goals.map((g) => `${g.id}:${g.status}:${g.iterations.length}`).join('|');
+  useEffect(() => {
+    onGoalsRef.current?.(goals);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goalsKey]);
+  const prevGoalKeyRef = useRef('');
+  useEffect(() => {
+    if (prevGoalKeyRef.current !== '' && prevGoalKeyRef.current !== goalsKey) onSessionsMutated?.();
+    prevGoalKeyRef.current = goalsKey;
+  }, [goalsKey, onSessionsMutated]);
 
   /** 后台命令清单（＋ 面板「后台命令」独立分区数据源；子智能体/团队引用由提前的
    *  目录分区与 $/# 面板承载——用户裁定「+ 中已有子智能体和团队,后台命令单独分出」） */
@@ -824,6 +838,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         onOpenGroupChat={onOpenGroupChat}
       />
       ) : null}
+
+      {active && goals.length > 0 ? <GoalBanner goals={goals} /> : null}
 
       <ChatTranscript
         active={active}

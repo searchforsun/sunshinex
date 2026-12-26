@@ -70,8 +70,8 @@ test('/memory 命令族:空清单/清单/按序号删除/整理早退（2026-11-
 
 /** 提示词注入命令（2026-12-26 用户裁定「内置命令=注入特殊提示词，非系统操作」）：
  *  submit 桩捕获 (goal, opts)——配方经 opts.recipe 入链面由 submit 承载，回执恒英文。 */
-function makeSubmitRt(root: string, opts: { status?: string; sessionKind?: string } = {}): { rt: SessionRuntime; calls: Array<{ goal: string; options: { recipe?: string; loop?: boolean } | undefined }> } {
-  const calls: Array<{ goal: string; options: { recipe?: string; loop?: boolean } | undefined }> = [];
+function makeSubmitRt(root: string, opts: { status?: string; sessionKind?: string } = {}): { rt: SessionRuntime; calls: Array<{ goal: string; options: { recipe?: string; loop?: boolean; userEntry?: boolean } | undefined }> } {
+  const calls: Array<{ goal: string; options: { recipe?: string; loop?: boolean; userEntry?: boolean } | undefined }> = [];
   const rt: SessionRuntime = {
     root,
     status: () => opts.status ?? 'idle',
@@ -79,7 +79,7 @@ function makeSubmitRt(root: string, opts: { status?: string; sessionKind?: strin
     pump: () => undefined,
     commandAbort: undefined,
     runtime: { harness: { model: null } },
-    submit: (goal: string, _imgs?: unknown, _wake?: unknown, _from?: unknown, o?: { recipe?: string; loop?: boolean }) => {
+    submit: (goal: string, _imgs?: unknown, _wake?: unknown, _from?: unknown, o?: { recipe?: string; loop?: boolean; userEntry?: boolean }) => {
       calls.push({ goal, options: o });
       return { ok: true, status: 202 };
     },
@@ -114,9 +114,10 @@ test('命令通道：/init /scheduler /agent-team /swarm 配方注入 + /goal �
     const goal = makeSubmitRt(root);
     const goalRun = await capture(goal.rt, '/goal src/auth 测试全绿');
     assert.equal(goalRun.result, 'ok');
-    assert.ok(goalRun.text.includes('Running goal verification loop'), '/goal 启动回执');
+    assert.ok(goalRun.text.includes('Goal started. I will verify the result automatically.'), '/goal 用户向启动回执');
     assert.equal(goal.calls[0].goal, 'src/auth 测试全绿');
     assert.equal(goal.calls[0].options?.loop, true, '/goal 走 runLoop 自动验收修正环（非纯配方）');
+    assert.equal(goal.calls[0].options?.userEntry, false, '/goal 不再重复落 user 条（单气泡）');
     assert.equal(goal.calls[0].options?.recipe, undefined, '/goal 无纯配方 note');
     // /scheduler 裸=用法；带需求=配方（create_scheduled_task 指引）+ 启动回执
     const schBare = makeSubmitRt(root);

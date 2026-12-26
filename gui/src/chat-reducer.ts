@@ -66,6 +66,8 @@ export interface ChatEntry {
   endedTs?: number;
   /** G14.209 run 专用:停止态(中断/失败收口——运行条显「已停止」不显时长) */
   stopped?: boolean;
+  /** notice:目标迭代起始行标记（/goal 自动轮次 2+）——图形面渲染为类后台唤醒的迭代前缀，点击跳目标页签 */
+  goalIteration?: { goalId: string; round: number };
   /** run 专用(bg-wake 批F spec §6):直接前驱唤醒 notice 的引用——映射期配对挂载
    *  (notice 本身 isQuietNotice 跳过不显示,引用转挂后继 run 行前缀;中间隔未跳过条目即作废) */
   wake?: WakeRef[];
@@ -169,6 +171,8 @@ export interface SnapshotTranscriptEntry {
   fromSunx?: { id: string; name: string; runSeq?: number; kind?: 'sunx' | 'group' };
   /** user:轮内插入标记(内核条目直序列化——快照/回放同字段) */
   insert?: boolean;
+  /** notice:目标迭代起始行标记（内核条目直序列化——目标模式迭代前缀） */
+  goalIteration?: { goalId: string; round: number };
   meta?: {
     seconds?: number;
     steps?: number;
@@ -242,6 +246,7 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
       ...(e.images !== undefined && e.images.length > 0 ? { images: e.images } : {}),
       ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
       ...(e.insert === true ? { insert: true as const } : {}),
+      ...(e.goalIteration !== undefined ? { goalIteration: e.goalIteration } : {}),
       ...(e.callId !== undefined ? { callId: e.callId } : {}),
       ...(e.name !== undefined ? { name: e.name } : {}),
       ...(e.input !== undefined ? { input: e.input } : {}),
@@ -598,6 +603,7 @@ const RETRY_CLEAR_EVENTS: ReadonlySet<SessionEvent['type']> = new Set([
 export function applyChatEvent(s: ChatState, e: SessionEvent): ChatState {
   if (typeof e.payload?.subagent === 'string') return s; // 子智能体事件另轨(Agents 标签,G8d):主流零条目零计数
   if (e.type === 'queue') return s; // P5 队列面事件(UseSessionEvents 截收 setQueued):不入转录投影(防御——default 分支会把当边界误闭合开启段)
+  if (e.type === 'goal') return s; // 目标态旁路帧(UseSessionEvents 截收 setGoals):不入转录投影
   if (e.type === 'model-retry') {
     const p = (e.payload ?? {}) as ModelRetryPayload;
     if (p.recovered === true) return s.retry === undefined ? s : { ...s, retry: undefined };

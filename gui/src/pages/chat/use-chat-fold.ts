@@ -108,7 +108,8 @@ export function collapsedHiddenKeys(entries: readonly ChatEntry[], collapsedRuns
       liveKeep = null;
       continue;
     }
-    // 斜杠命令三态行=系统提示行,不受折叠影响
+    // 斜杠命令三态行=系统提示行,不受折叠影响；/goal 迭代轮次头同样常显
+    if (e.kind === 'notice' && e.goalIteration !== undefined) continue;
     if (hide && e.kind === 'tool' && typeof e.name === 'string' && e.name.startsWith('/')) continue;
     if (hide && liveKeep !== null && e.key === liveKeep.work) continue;
     if (hide && (e.kind === 'tool' || e.kind === 'thinking' || isFoldNotice(e))) s.add(e.key);

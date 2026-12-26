@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import type { SessionRuntime } from './session';
+import type { GoalRun } from '../types';
 import { validSessionId } from './session-id';
 import { isDefaultWorkspaceSlug } from './scratch-root';
 import type { SessionHandlerIo } from './session-handlers';
@@ -16,10 +17,24 @@ import { DEFAULT_GROUP_ID } from './sunx-groups';
  * 消费方经 session-handlers 原路径再导出取用（daemon 路由与 daemon.gui-state.test 零迁移）。
  */
 
+/** 侧栏目标摘要（一目标一卡但列表行只带紧凑摘要，不下发迭代明细；取最近一条） */
+type GoalSummary = { text: string; status: string; startedAt: number; endedAt?: number; rounds: number };
+function goalSummaryOf(goals: GoalRun[] | undefined): GoalSummary | undefined {
+  if (!Array.isArray(goals) || goals.length === 0) return undefined;
+  const g = goals[goals.length - 1]!;
+  return {
+    text: g.text,
+    status: g.status,
+    startedAt: g.startedAt,
+    ...(g.endedAt !== undefined ? { endedAt: g.endedAt } : {}),
+    rounds: g.iterations.length,
+  };
+}
+
 export async function handleSessionsRecent(io: SessionHandlerIo, res: http.ServerResponse): Promise<void> {
   type RecentRow = {
     id: string; file: string; updatedAt: number; firstUser?: string; root: string; slug: string;
-  } & Partial<Pick<SessionSidecarMeta, 'title' | 'kind' | 'scheduled' | 'runs' | 'steps' | 'tokens' | 'seconds' | 'cacheTokens' | 'promptTokens' | 'childTokens' | 'ctxUsed' | 'ctxWindow' | 'model' | 'effort'>> & { createdAt?: string; liveSessionId?: string; runStartedAt?: number };
+  } & Partial<Pick<SessionSidecarMeta, 'title' | 'kind' | 'scheduled' | 'runs' | 'steps' | 'tokens' | 'seconds' | 'cacheTokens' | 'promptTokens' | 'childTokens' | 'ctxUsed' | 'ctxWindow' | 'model' | 'effort'>> & { createdAt?: string; liveSessionId?: string; runStartedAt?: number; goal?: GoalSummary };
   const out: RecentRow[] = [];
   const liveByJournal = liveSessionByJournal(io.sessions); // G14.52:行附活跃会话 id(运行圆点直比)
   const startedByJournal = runStartedByJournal(io.sessions);
@@ -58,6 +73,7 @@ export async function handleSessionsRecent(io: SessionHandlerIo, res: http.Serve
               ...(r.model !== undefined ? { model: r.model } : {}),
               ...(r.effort !== undefined ? { effort: r.effort } : {}),
               ...(r.createdAt !== undefined ? { createdAt: r.createdAt } : {}),
+              ...(goalSummaryOf(r.goals) !== undefined ? { goal: goalSummaryOf(r.goals) } : {}),
               root,
               slug,
               ...(liveByJournal.get(r.id) !== undefined ? { liveSessionId: liveByJournal.get(r.id) } : {}),
@@ -98,7 +114,15 @@ export async function handleSessions(io: SessionHandlerIo, req: http.IncomingMes
     const runtime = runtimeByJournal.get(r.id);
     const liveRoot = runtime?.root;
     const runStartedAt = startedByJournal.get(r.id);
-    const row = { ...r, ...(liveRoot !== undefined && liveRoot !== '' ? { root: liveRoot } : {}), ...(live !== undefined ? { liveSessionId: live } : {}), ...(runStartedAt !== undefined ? { runStartedAt } : {}) };
+    const { goals: metaGoals, ...rowBase } = r;
+    const goal = goalSummaryOf(runtime?.goalsSnapshot() ?? metaGoals);
+    const row = {
+      ...rowBase,
+      ...(liveRoot !== undefined && liveRoot !== '' ? { root: liveRoot } : {}),
+      ...(live !== undefined ? { liveSessionId: live } : {}),
+      ...(runStartedAt !== undefined ? { runStartedAt } : {}),
+      ...(goal !== undefined ? { goal } : {}),
+    };
     return awaitingSet.has(r.id) ? { ...row, awaiting: true as const } : row;
   });
   io.send(res, 200, rows);
@@ -206,6 +230,7 @@ export function enumerateContainerSessions(opts: {
         groupId: r.groupId !== undefined && r.groupId !== '' ? r.groupId : DEFAULT_GROUP_ID, // 有效归属（缺失=默认群）
         updatedAt: r.updatedAt,
         ...(r.archived === true ? { archived: true as const } : {}), // 归档行随列（sunx 面终审 Fix 4 可达性）
+        ...(goalSummaryOf(r.goals) !== undefined ? { goal: goalSummaryOf(r.goals) } : {}),
         ...(r.runs !== undefined ? { runs: r.runs } : {}),
         ...(r.steps !== undefined ? { steps: r.steps } : {}),
         ...(r.createdAt !== undefined ? { createdAt: r.createdAt } : {}),

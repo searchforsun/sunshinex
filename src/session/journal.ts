@@ -6,7 +6,7 @@
  *  读=逐行解析重放（尾行撕裂/中段损坏重放到上一条完整事件、未知版本由调用方拒载）。 */
 import * as fs from 'fs';
 import * as path from 'path';
-import type { ContextItem, HistoryStep, ModelTier, ReasoningEffort, SessionEvent } from '../types';
+import type { ContextItem, GoalRun, HistoryStep, ModelTier, ReasoningEffort, SessionEvent } from '../types';
 import type { WakeRef } from './entry';
 import { newId } from '../ids';
 // ChatItem/TodoItem 仍住在 TUI 会话控制器（D80① 外迁留档残留：type-only 边，运行时零依赖；
@@ -68,7 +68,7 @@ export type JournalEvent =
   // ===== v3 段级行(session-kernel spec §3.2,journal v3 档专用;reduceJournal 忽略——TUI 重放不受扰) =====
   /** 转录段行:即终态条目(user/notice/error/tool)与闭合段(assistant/thinking,seconds=思考秒);seq=live 序号原样随档(truncate 对位依赖)。
    *  v3 写面单形态(P11-T2 渲染中立):user md=裸文、tool md 恒 ''(字段单源,读侧零归一) */
-  | { t: 'seg'; kind: 'user' | 'assistant' | 'tool' | 'thinking' | 'notice' | 'error'; md: string; ts: number; seq: number; images?: string[]; callId?: string; name?: string; input?: Record<string, unknown>; seconds?: number; level?: 'warn' | 'error'; wake?: WakeRef[]; schedule?: boolean; restored?: boolean; fromSunx?: import('../types').SunxPeerRef; insert?: boolean }
+  | { t: 'seg'; kind: 'user' | 'assistant' | 'tool' | 'thinking' | 'notice' | 'error'; md: string; ts: number; seq: number; images?: string[]; callId?: string; name?: string; input?: Record<string, unknown>; seconds?: number; level?: 'warn' | 'error'; wake?: WakeRef[]; schedule?: boolean; restored?: boolean; goalIteration?: { goalId: string; round: number }; fromSunx?: import('../types').SunxPeerRef; insert?: boolean }
   /** 工具条回填行(重放按 seq upsert:name/input/result 缺面回填——纯字段回填,无 md 重算) */
   | { t: 'seg-update'; seq: number; ts: number; name?: string; input?: Record<string, unknown>; result?: { text: string; ok: boolean } }
   /** run 条开启行(md='' 条目;收尾统计由 runmeta 行对位,悬空 run-open 重放标 stopped) */
@@ -185,13 +185,15 @@ export interface SessionSidecarMeta {
   /** 聊天名称(「hover 显示聊天名称,单聊=聊天人名称,群聊=群聊名称」):
    *  出生写一次(通道建会话时,chatTitleOf 铸形),悬浮卡聊天行显示面;绑定档反查缺席时同权威源口径 */
   chatTitle?: string;
+  /** 目标运行记录（/goal 目标模式；一目标一卡，最近在后；目标页签/顶栏/侧栏摘要数据源） */
+  goals?: GoalRun[];
 }
 
 const SIDECAR_KEYS: ReadonlyArray<keyof SessionSidecarMeta> = [
   'title', 'updatedAt', 'runs', 'steps', 'tokens', 'seconds', 'root',
   'cacheTokens', 'promptTokens', 'childTokens', 'ctxUsed', 'ctxWindow', 'model', 'effort', 'tier', 'mode', 'side',
   'archived', 'archivedAt', 'sideCount', 'sideOf', 'sideSeq', 'rewoundTo', 'kind', 'charterRev', 'charterText',
-  'scheduled', 'channel', 'chatId', 'chatTitle', 'groupId',
+  'scheduled', 'channel', 'chatId', 'chatTitle', 'groupId', 'goals',
 ];
 /** 字符串值键（其余键一律 number 值，类型不合法即弃该键防脏数据回流）。root（根修）：
  *  写侧早已落盘、读侧漏列=按数字键校验被丢——列表行/attach 归位恒读不到真根(树会话重启回主分支/hover 主根真根因) */
@@ -210,9 +212,62 @@ export function readSessionMeta(dataDir: string, id: string): SessionSidecarMeta
 }
 
 /** 旁车 JSON → 会话元数据净化单点（sync/async 两读面共享）：键白名单+值类型校验逐字段同判 */
+function sanitizeGoalRun(raw: unknown): GoalRun | null {
+  if (raw === null || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.id !== 'string' || o.id === '' || typeof o.text !== 'string') return null;
+  const status = o.status;
+  if (status !== 'running' && status !== 'done' && status !== 'failed' && status !== 'paused' && status !== 'ended') return null;
+  if (typeof o.startedAt !== 'number' || !Number.isFinite(o.startedAt)) return null;
+  const iterations: GoalRun['iterations'] = [];
+  if (Array.isArray(o.iterations)) {
+    for (const it of o.iterations) {
+      if (it === null || typeof it !== 'object') continue;
+      const x = it as Record<string, unknown>;
+      if (typeof x.round !== 'number' || !Number.isFinite(x.round) || typeof x.startedAt !== 'number' || !Number.isFinite(x.startedAt)) continue;
+      const st = x.status;
+      if (st !== 'running' && st !== 'verifying' && st !== 'passed' && st !== 'failed' && st !== 'impossible' && st !== 'paused') continue;
+      const criteria: NonNullable<GoalRun['iterations'][number]['criteria']> = [];
+      if (Array.isArray(x.criteria)) {
+        for (const c of x.criteria) {
+          if (c === null || typeof c !== 'object') continue;
+          const cc = c as Record<string, unknown>;
+          if (typeof cc.desc !== 'string') continue;
+          criteria.push({ desc: cc.desc, passed: cc.passed === true, ...(typeof cc.evidence === 'string' && cc.evidence !== '' ? { evidence: cc.evidence } : {}) });
+        }
+      }
+      iterations.push({
+        round: x.round,
+        startedAt: x.startedAt,
+        ...(typeof x.endedAt === 'number' && Number.isFinite(x.endedAt) ? { endedAt: x.endedAt } : {}),
+        status: st,
+        ...(criteria.length > 0 ? { criteria } : {}),
+      });
+    }
+  }
+  return {
+    id: o.id,
+    text: o.text,
+    status,
+    startedAt: o.startedAt,
+    ...(typeof o.endedAt === 'number' && Number.isFinite(o.endedAt) ? { endedAt: o.endedAt } : {}),
+    iterations,
+    ...(typeof o.error === 'string' && o.error !== '' ? { error: o.error } : {}),
+  };
+}
+
 function sidecarMetaOf(raw: Record<string, unknown>): SessionSidecarMeta {
   const out: SessionSidecarMeta = {};
+  if (Array.isArray(raw.goals)) {
+    const goals: GoalRun[] = [];
+    for (const g of raw.goals.slice(-20)) {
+      const clean = sanitizeGoalRun(g);
+      if (clean !== null) goals.push(clean);
+    }
+    if (goals.length > 0) out.goals = goals;
+  }
   for (const k of SIDECAR_KEYS) {
+    if (k === 'goals') continue;
     const v = raw[k];
     if (SIDECAR_STR_KEYS.has(k)) {
       if (typeof v === 'string' && v.trim() !== '') (out as Record<string, unknown>)[k] = v;

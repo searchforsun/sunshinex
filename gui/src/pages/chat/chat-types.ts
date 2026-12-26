@@ -112,6 +112,8 @@ export interface ChatProps {
   members?: ReadonlyArray<{ name: string; busy: boolean; externalAgent?: string }>;
   /** G14.174 待办批次上抛(每批 todo_write 一卡:时间/关联轮次输入/条目;App 经 services 供待办页签) */
   onTodoBatches?: (batches: TodoBatch[]) => void;
+  /** /goal 目标记录上抛（目标页签数据源） */
+  onGoals?: (goals: import('../../../../src/types').GoalRun[]) => void;
   /** 成员转录 leader 链接定位信号(nonce 变更即滚动高亮):toLeader=该成员发来的消息气泡,
    *  fromLeader=leader 发出该消息的发送团队消息工具行 */
   leaderFocus?: { member: string; text: string; dir: 'toLeader' | 'fromLeader'; nonce: number } | null;

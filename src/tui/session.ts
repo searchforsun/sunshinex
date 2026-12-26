@@ -881,8 +881,8 @@ export class SessionController {
       } else {
         this.pushNotice([
           t(
-            `✻ /goal incomplete: ${r.status}${r.error ? ` — ${r.error}` : ''}`,
-            `✻ /goal 未完成：${r.status}${r.error ? ` — ${r.error}` : ''}`,
+            `✻ /goal incomplete: ${r.status}${r.error ? ` (${r.error})` : ''}`,
+            `✻ /goal 未完成：${r.status}${r.error ? `（${r.error}）` : ''}`,
           ),
           ...(r.status === 'paused'
             ? [t('Run /goal again to continue (the session chain keeps the context)', '重跑 /goal 可续走（会话链保留上下文）')]
@@ -1290,7 +1290,7 @@ export class SessionController {
       const goal = text.slice(cmd.length).trim();
       if (!goal) {
         this.pushNotice(t(
-          'Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (验收标准：t1=…)',
+          'Usage: /goal <goal>. Runs the verify-fix loop until your condition is met. State the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (验收标准：t1=…)',
           '用法：/goal <目标>——运行自动验收修正环，直至目标条件满足；目标用一句可度量的终态描述（如 /goal src/auth 测试全绿），复杂目标可内嵌多判据（验收标准：t1=…）',
         ), 'warn');
         return;
@@ -1314,10 +1314,10 @@ export class SessionController {
       const arg = text.slice(cmd.length).trim();
       if (arg === '') {
         this.pushNotice(cmd === '/scheduler'
-          ? t('Usage: /scheduler <request> — creates a scheduled task from your natural-language request', '用法：/scheduler <需求>——按自然语言需求创建定时任务')
+          ? t('Usage: /scheduler <request>. Creates a scheduled task from your natural-language request', '用法：/scheduler <需求>——按自然语言需求创建定时任务')
           : cmd === '/agent-team'
-            ? t('Usage: /agent-team <request> — creates an agent team for your request', '用法：/agent-team <需求>——为需求创建智能体团队')
-            : t('Usage: /swarm <task> — assembles a team and completes the task in collaboration', '用法：/swarm <任务>——组建团队协作完成任务'), 'warn');
+            ? t('Usage: /agent-team <request>. Creates an agent team for your request', '用法：/agent-team <需求>——为需求创建智能体团队')
+            : t('Usage: /swarm <task>. Assembles a team and completes the task in collaboration', '用法：/swarm <任务>——组建团队协作完成任务'), 'warn');
         return;
       }
       const recipe = cmd === '/scheduler'

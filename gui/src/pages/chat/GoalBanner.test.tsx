@@ -1,0 +1,48 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { GoalBanner } from './GoalBanner';
+import type { GoalRun } from '../../../../src/types';
+import { OPEN_GOAL_TAB_EVENT } from '../../goal-focus';
+
+/** 顶部目标条直测(2026-12-26 用户裁定「顶部运行中就是：转圈图标 目标名称;其他状态就是：
+ *  目标图标 目标名称 状态{更灰的字}」):运行中=转圈+目标名(无状态字);终态=目标图标+目标名+灰状态字;
+ *  点击派发 OPEN_GOAL_TAB_EVENT 开目标页签。 */
+
+function goal(over?: Partial<GoalRun>): GoalRun {
+  return {
+    id: 'g1',
+    text: '修复构建（验收标准：t1=构建通过）',
+    status: 'running',
+    startedAt: Date.now() - 10_000,
+    iterations: [{ round: 1, startedAt: Date.now() - 10_000, status: 'running' }],
+    ...over,
+  };
+}
+
+describe('GoalBanner(顶部目标条 2026-12-26)', () => {
+  it('运行中=转圈+目标名,无状态字;终态=目标名+状态字', () => {
+    const r = render(<GoalBanner goals={[goal()]} />);
+    expect(screen.getByText('修复构建')).toBeTruthy();
+    expect(screen.queryByText(/执行中|Running/)).toBeNull();
+    expect(r.container.querySelector('.run-spinner')).toBeTruthy();
+    r.unmount();
+
+    render(<GoalBanner goals={[goal({ status: 'done', iterations: [{ round: 1, startedAt: 1, endedAt: 2, status: 'passed' }] })]} />);
+    expect(screen.getByText('修复构建')).toBeTruthy();
+    expect(screen.getByText(/已完成|Completed/)).toBeTruthy();
+  });
+
+  it('点击派发 OPEN_GOAL_TAB_EVENT(开目标页签)', () => {
+    const onOpen = vi.fn();
+    window.addEventListener(OPEN_GOAL_TAB_EVENT, onOpen);
+    render(<GoalBanner goals={[goal()]} />);
+    fireEvent.click(screen.getByRole('button', { name: /目标|Goal/ }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    window.removeEventListener(OPEN_GOAL_TAB_EVENT, onOpen);
+  });
+
+  it('空清单=不渲染', () => {
+    const r = render(<GoalBanner goals={[]} />);
+    expect(r.container.querySelector('.goal-banner-wrap')).toBeNull();
+  });
+});

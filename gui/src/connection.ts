@@ -784,6 +784,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     sessionInterrupt(id: string): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/interrupt`);
     },
+    sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }> {
+      return postJson<{ ok: boolean }>(`/session/${encodeURIComponent(id)}/goal`, { action, ...(text !== undefined ? { text } : {}) });
+    },
     queuePause(id: string): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/queue/pause`, {});
     },

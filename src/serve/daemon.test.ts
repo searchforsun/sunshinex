@@ -3396,9 +3396,15 @@ test('/goal 命令通道：自动验收修正环（loop 引擎）判据裁决回
         messages: Array<{ kind: string; md: string }>;
       };
       const md = snap.messages.map((m) => m.md).join('\n');
-      assert.ok(md.includes('✻ /goal done:'), '终态判据回执上屏（loop 引擎自动验收）');
-      assert.ok(md.includes('✓ t1 构建通过'), '逐条判据结果上屏');
+      assert.ok(md.includes('Goal completed. All checks passed.'), '用户向终态回执上屏（loop 引擎自动验收）');
+      assert.ok(!md.includes('✻ /goal done:'), '旧技术回执退役（tokens/轮次不上正文）');
       assert.ok(!md.includes('submit_verdict'), '结构裁决不出现在用户转录正文');
+      const snap2 = snap as unknown as { goals?: Array<{ status: string; iterations: Array<{ status: string; criteria?: Array<{ desc: string; passed: boolean }> }> }> };
+      assert.ok(snap2.goals !== undefined && snap2.goals.length === 1, '快照带目标记录');
+      const lastGoal = snap2.goals![0]!;
+      assert.equal(lastGoal.status, 'done');
+      assert.ok(lastGoal.iterations.length >= 1 && lastGoal.iterations[0]!.status === 'passed', '目标迭代验收通过');
+      assert.ok((lastGoal.iterations[0]!.criteria ?? []).some((c) => c.desc.includes('构建通过') && c.passed), '判据明细落目标记录');
     },
   );
 });

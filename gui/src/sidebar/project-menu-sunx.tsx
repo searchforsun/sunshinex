@@ -284,6 +284,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                         key={sr.id}
                         rowId={sr.id}
                         label={label}
+                        {...(sr.goal !== undefined ? { goal: sr.goal } : {})}
                         /* 群组随卡（「sunx hover 信息增加群组信息,群组图标+名称」） */
                         info={{ runs: sr.runs, steps: sr.steps, createdAt: sr.createdAt, rootPath: sr.root, group: g.name,
                           // 设备地址(C3,「hover 加所属设备 ip 用户」):远程 root 拆 hostId

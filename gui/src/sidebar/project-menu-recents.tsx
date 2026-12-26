@@ -114,6 +114,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                 key={`${r.root}/${r.id}`}
                 rowId={r.id}
                 label={label}
+                {...(r.goal !== undefined ? { goal: r.goal } : {})}
                 info={{ runs: r.runs, steps: r.steps, createdAt: r.createdAt, rootPath: r.root,
                   // 设备地址(C3,「hover 加所属设备 ip 用户」):远程 root 拆 hostId 查映射
                   ...(isRemoteRoot(r.root ?? '') && (() => {

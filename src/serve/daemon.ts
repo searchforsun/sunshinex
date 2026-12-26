@@ -1441,6 +1441,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 〔含 stage/unstage/discard 三连 map〕,io 四面 send/readJson/rootArg/sessionFor,
     // ioOf 每请求取当帧触点,exposeRoutes 同范式）
     ...gitChangeRoutes(() => this.gitChangeIo),
+    { method: 'POST', path: '/session/:id/goal', auth: true, run: (req, res, p) => this.handleSessionGoal(req, res, p.id) },
     { method: 'POST', path: '/session/:id/command', auth: true, run: (req, res, p) => this.handleSessionCommand(req, res, p.id) },
     { method: 'GET', path: '/dirpicker', auth: true, run: async (req, res) => this.handleDirpicker(req, res) },
     // G8c T2 settings 面：effective 视图（来源分层 env>project>global>default）+ 项目级结构化改写
@@ -2404,6 +2405,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   private async handleSessionCommand(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
     await sessionHandlers.handleSessionCommand(this.sessionIo, req, res, id);
+  }
+
+  private async handleSessionGoal(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+    await sessionHandlers.handleSessionGoal(this.sessionIo, req, res, id);
   }
 
   private handleSessionTasks(res: http.ServerResponse, id: string): void {

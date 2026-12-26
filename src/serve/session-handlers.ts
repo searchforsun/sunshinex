@@ -347,6 +347,23 @@ export async function handleSessionCommand(io: SessionHandlerIo, req: http.Incom
 }
 
 
+/** POST /session/:id/goal {action, text?}: 目标模式控制（pause/stop/resume/adjust）——目标页签/顶栏按钮统一入口 */
+export async function handleSessionGoal(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+  if (!validSessionId(id)) return io.send(res, 400, { error: 'invalid session id' });
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
+  const body = parsed.body as { action?: unknown; text?: unknown };
+  const action = body.action;
+  if (action !== 'pause' && action !== 'stop' && action !== 'resume' && action !== 'adjust') {
+    return io.send(res, 400, { error: 'invalid goal action' });
+  }
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  const r = await session.controlGoal(action, typeof body.text === 'string' ? body.text : undefined);
+  if (!r.ok) return io.send(res, 409, { error: r.error });
+  io.send(res, 200, r);
+}
+
 /** GET /session/:id/tasks(G10-C6 后台任务面板):账本行(脱敏——stop 句柄/文件路径不出端点) */
 /** 任务输出尾读（后台任务面结果区）：末 4KB 有界读，头截断标 outputTruncated——
  *  账本输出流式落 <dataDir>/tasks/<id>.log，结果(如果有)随 /tasks 行内联回（任务量小,逐行

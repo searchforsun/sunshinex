@@ -12,7 +12,7 @@ import { SideChatComposer } from './side-chat-composer';
 import { useAgentActivities } from '../agent-activities-context';
 import { t } from '../i18n';
 import { newId } from '../../../src/ids';
-import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
+import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound, Target } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import { BoardEmptyState } from './tab-bits';
 import type { SingletonProbe, TabTypeId, TabParams } from './tab-state';
@@ -25,6 +25,7 @@ const DiffTab = lazy(() => import('./DiffTab').then((m) => ({ default: m.DiffTab
 const TurnDiffTab = lazy(() => import('./TurnDiffTab').then((m) => ({ default: m.TurnDiffTab })));
 const AgentTranscriptTab = lazy(() => import('./AgentTranscriptTab').then((m) => ({ default: m.AgentTranscriptTab })));
 const TodoCardsTab = lazy(() => import('./TodoCardsTab').then((m) => ({ default: m.TodoCardsTab })));
+const GoalTab = lazy(() => import('./GoalTab').then((m) => ({ default: m.GoalTab })));
 const PlansTab = lazy(() => import('./PlansTab').then((m) => ({ default: m.PlansTab })));
 const TaskBoardTab = lazy(() => import('./TaskBoardTab').then((m) => ({ default: m.TaskBoardTab })));
 const BgTasksTab = lazy(() => import('./InsightTabs').then((m) => ({ default: m.BgTasksTab })));
@@ -80,6 +81,8 @@ export interface TabServices {
   readonly bgTasks?: readonly import('../projection').BgTaskRow[];
   /** 手动刷新后台任务(GET /tasks → 整替 App bgTasks) */
   readonly onRefreshBgTasks?: () => Promise<void>;
+  /** /goal 目标运行记录(快照 goals + goal 事件整替;目标页签数据面) */
+  readonly goals: readonly import('../../../src/types').GoalRun[];
   /** 四面板(bg/subagent/memory/learned)定位信号消费回收:定位 effect 消费成功(nonce 消费制)
    *  即调——App 侧清位,信号一次性;旧 focus 不再随行数据更新/页签重挂复燃
    *  (「莫名高亮+滚动被拽回」根修配套)。可选(旧装配/测试桩缺省=不清位,nonce 闸仍生效) */
@@ -173,6 +176,7 @@ export const TAB_ICONS: Partial<Record<TabTypeId, typeof FileText>> = {
   sunxboard: KanbanSquare, // SUNX 总览页(spec §17.3;与侧栏 SUNX 组头看板钮同件)
   terminal: SquareTerminal, // G8b 缓议清偿(G8d U-D21 同步)
   web: Globe, // G8d 内嵌网页标签
+  goal: Target, // /goal 目标页签
 };
 
 interface TabTypeEntry {
@@ -296,6 +300,14 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         locateSig={p.services.todoLocateSig}
       />
     ),
+  },
+  {
+    id: 'goal',
+    group: 'session',
+    title: () => t('Goal', '目标'),
+    resolveKey: () => '',
+    singleton: true,
+    render: (p) => <GoalTab goals={p.services.goals} conn={p.conn} sessionId={p.sessionId} />,
   },
   {
     id: 'plans',

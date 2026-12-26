@@ -370,6 +370,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                               key={sr.id}
                               rowId={sr.id}
                               label={label}
+                              {...(sr.goal !== undefined ? { goal: sr.goal } : {})}
                               onNeedBranch={props.onNeedBranch}
                               info={{
                                 // 行根优先(树会话):隔离会话 sr.root=工作树路径,分支/地址都按真根取

@@ -247,6 +247,7 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                           rowId={sr.id}
                           label={label}
                           {...(labelSub !== undefined ? { labelSub } : {})}
+                          {...(sr.goal !== undefined ? { goal: sr.goal } : {})}
                           info={{
                             runs: sr.runs,
                             steps: sr.steps,

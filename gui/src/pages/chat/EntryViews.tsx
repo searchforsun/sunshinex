@@ -2,7 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenMemory } from './row-view-memory';
 import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, systemIconOf } from './entry-notice';
 import type { Components } from 'react-markdown';
-import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
+import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info, Sparkles } from 'lucide-react';
+import { iterationName, openGoalTab } from '../../goal-focus';
 import { AgentLogo } from '../../components/agent-logo';
 import { t, getLanguage } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
@@ -385,6 +386,7 @@ export function isCommandEntry(e: ChatEntry): boolean {
 }
 export const CommandEntryView = memo(function CommandEntryView({ entry }: { entry: ChatEntry }): JSX.Element {
   const name = entry.name ?? '';
+  if (name === '/goal') return <></>; // 目标模式状态由顶部目标条+目标页签承载，命令行提示行不刷屏
   const done = entry.result !== undefined;
   const failed = done && entry.result?.ok === false;
   const text = done ? localizeNotice(entry.result?.text ?? '') : commandRunningLabel(name); // 运行态由波纹承载,不加 ...
@@ -401,6 +403,23 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
     </div>
   );
 });
+
+/** /goal 自动迭代轮次头（正文中不显示轮次数字，只显示迭代名称；点击跳目标页签对应迭代行） */
+function GoalIterationRow({ gi }: { gi: { goalId: string; round: number } }): JSX.Element {
+  return (
+    <div className="entry entry-notice goal-iter-entry" role="status">
+      <button
+        type="button"
+        className="goal-iter-row-btn"
+        data-tip={t('View this round in Goal tab', '在目标页签查看本轮')}
+        onClick={() => openGoalTab({ goalId: gi.goalId, round: gi.round })}
+      >
+        <span className="entry-icon" aria-hidden="true"><Sparkles size={14} strokeWidth={1.75} /></span>
+        <span className="goal-iter-row-name">{iterationName(gi.round)}</span>
+      </button>
+    </div>
+  );
+}
 
 export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void }): JSX.Element {
   /* conn/sessionId/root/onOpError=轮末产物卡区(ArtifactsStrip,spec §4)数据与动作面;
@@ -443,6 +462,8 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
     [onOpenFile, isDir, mermaidDraft, openDir],
   );
   const tailShown = useThrottledValue(tailMd, throttleMs);
+  // /goal 自动迭代轮次头（类后台唤醒：点击跳目标页签并定位对应迭代行）
+  if (entry.kind === 'notice' && entry.goalIteration !== undefined) return <GoalIterationRow gi={entry.goalIteration} />;
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (msg !== null) {

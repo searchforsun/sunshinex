@@ -111,8 +111,12 @@ describe('localizeNotice 命令族(/init /scheduler /agent-team /swarm 注入 + 
     expect(localizeNotice('Usage: /swarm <task> — assembles a team and completes the task in collaboration')).toBe(
       '用法：/swarm <任务>——组建团队协作完成任务',
     );
-    expect(localizeNotice('Running goal verification loop')).toBe('正在运行目标验收修正环');
-    expect(localizeNotice('Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (acceptance criteria: t1=...)')).toContain(
+    expect(localizeNotice('Goal started. I will verify the result automatically.')).toBe('目标已开始，完成后会自动验收');
+    expect(localizeNotice('Goal completed. All checks passed.')).toBe('目标已完成，全部验收通过');
+    expect(localizeNotice('Goal paused. You can continue it anytime.')).toBe('目标已暂停，可随时继续');
+    expect(localizeNotice('Goal ended')).toBe('目标已结束');
+    expect(localizeNotice('Goal not completed')).toBe('目标未完成');
+    expect(localizeNotice('Usage: /goal <goal>. Runs the verify-fix loop until your condition is met. State the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (acceptance criteria: t1=...)')).toContain(
       '自动验收修正环',
     );
     expect(localizeNotice('✻ /goal done: 2 iteration(s) · 123 tokens\n  ✓ t1 build passes')).toBe(

@@ -24,11 +24,13 @@ const GUI_LOCAL_COMMANDS: ReadonlyArray<{ cmd: string; fallbackDesc: string }> =
 ];
 const GUI_LOCAL_CMDS = new Set(GUI_LOCAL_COMMANDS.map((c) => c.cmd));
 
-/** 芯片注册名（knownSlashCommands）：GUI 本地命令（/btw /side）不入册——它们是客户端拦截面
- *  动作而非模型命令，入册会把用户气泡/输入框里的 /btw 文本渲染成命令芯片（2026-12-26 用户
- *  报障「/btw 的 chip 渲染不对」）；面板清单仍含（可发现可插入），芯片面按普通文本走 */
+/** 芯片注册名（knownSlashCommands）：GUI 本地命令（/btw /side）与 /goal 不入册——
+ *  前者是客户端拦截面动作而非模型命令，后者气泡须呈普通用户文本（2026-12-26 用户裁定
+ *  「第一轮有用户气泡」+报障「/btw 的 chip 渲染不对」）；入册会把用户气泡/输入框里的
+ *  命令文本渲染成命令芯片；面板清单仍含（可发现可插入），芯片面按普通文本走。
+ *  派发路由不受此影响（use-chat-submit 看 daemon supported 清单，非本表） */
 export function knownSlashCommandNames(commands: readonly string[]): string[] {
-  return commands.filter((c) => !GUI_LOCAL_CMDS.has(c));
+  return commands.filter((c) => !GUI_LOCAL_CMDS.has(c) && c !== '/goal');
 }
 
 /** GUI 本地命令并入 /commands 载荷（渲染面纯增广;daemon 载荷本身不变——D125 契约不受影响） */

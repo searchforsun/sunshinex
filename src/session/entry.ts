@@ -120,6 +120,9 @@ export interface KernelEntry {
   /** notice:恢复唤醒轮标记（仅 attach 收尾自动重估通知条携带——
    *  显示走普通 run 行,sessionRestoredOfRun 独立配对推导,与 wake/schedule 词汇零交集） */
   restored?: true;
+  /** notice:目标迭代起始行标记（/goal 自动轮次 2+）——图形面渲染为类后台唤醒的迭代前缀,
+   *  点击跳目标页签对应迭代行；本条不落模型上下文 */
+  goalIteration?: { goalId: string; round: number };
   /** thinking:段耗时秒(封段时首尾 ts 差取整) */
   seconds?: number;
   /** thinking:最近一条思考增量 ts(流式中随增量前移)——封段秒数=首增量→本字段(真实思考时长),
@@ -557,7 +560,12 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       // 回执级别严判（D82 批D:行面/载荷面字段不予信任,非 warn/error 缺省=普通 notice）
       const rawLevel = e.payload?.level;
       const level = rawLevel === 'warn' || rawLevel === 'error' ? rawLevel : undefined;
-      const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}) };
+      const giRaw = e.payload?.goalIteration;
+      const goalIteration =
+        giRaw !== null && typeof giRaw === 'object' && typeof (giRaw as { goalId?: unknown }).goalId === 'string' && typeof (giRaw as { round?: unknown }).round === 'number'
+          ? { goalId: (giRaw as { goalId: string }).goalId, round: (giRaw as { round: number }).round }
+          : undefined;
+      const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}), ...(goalIteration !== undefined ? { goalIteration } : {}) };
       // 模型切换说明先于提交回显（提示应该在上面）：GUI 本地回显 user 条
       // 先行入核（HTTP 提交路径 daemon 不产 user 帧），说明帧后到——切换语义上先于发送，插到
       // 尾随 user 条之前（seq 顺延重排保持单调；重播种后即盘面本序）

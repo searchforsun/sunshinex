@@ -26,6 +26,8 @@ describe('augmentGuiLocalCommands', () => {
   it('knownSlashCommandNames: GUI 本地命令不入芯片注册（/btw /side 按普通文本走,用户报障「chip 渲染不对」）', () => {
     expect(knownSlashCommandNames(['/init', '/btw', '/side', '/compact'])).toEqual(['/init', '/compact']);
     expect(knownSlashCommandNames(['/status'])).toEqual(['/status']);
+    // /goal 不入芯片注册：用户气泡呈普通文本（2026-12-26 用户裁定「第一轮有用户气泡」）
+    expect(knownSlashCommandNames(['/goal', '/plan'])).toEqual(['/plan']);
   });
 
   it('已含 /btw（未来 daemon 收编）零重复；无 freeText 载荷（旧 daemon）照样补齐', () => {

@@ -310,7 +310,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     // 只作用于学习根(learnedSkillsDir(root)),project/user 用户资产不可达;共享方=GUI 学习技能页签删除(POST /settings/skills/rm,config-handlers 同源 removeLearnedSkill)——TUI 无此命令(清单面 COMMAND_SUPPORT 独有)
     const id = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (id.length === 0) {
-      notice('Usage: /skills-rm <id> — remove a learned skill from this workspace');
+      notice('Usage: /skills-rm <id>. Removes a learned skill from this workspace');
       return 'ok';
     }
     const r = removeLearnedSkill(s.root, id);
@@ -378,11 +378,11 @@ User directives: ${arg}` : '');
     // 未过项写 deficit 链行回注下轮修正，直至全过或护栏终止（2026-12-26 用户复裁定「不是真的只有提示词」）
     const goal = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (goal === '') {
-      notice('Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (acceptance criteria: t1=...)');
+      notice('Usage: /goal <goal>. Runs the verify-fix loop until your condition is met. State the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (acceptance criteria: t1=...)');
       return 'ok';
     }
-    notice('Running goal verification loop');
-    const r = s.submit(goal, undefined, undefined, undefined, { loop: true });
+    notice('Goal started. I will verify the result automatically.');
+    const r = s.submit(goal, undefined, undefined, undefined, { loop: true, userEntry: false });
     return r.ok ? 'ok' : 'busy';
   }
   if (cmd === '/scheduler' || cmd === '/agent-team' || cmd === '/swarm') {
@@ -390,10 +390,10 @@ User directives: ${arg}` : '');
     const arg = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (arg === '') {
       notice(cmd === '/scheduler'
-        ? 'Usage: /scheduler <request> — creates a scheduled task from your natural-language request'
+        ? 'Usage: /scheduler <request>. Creates a scheduled task from your natural-language request'
         : cmd === '/agent-team'
-          ? 'Usage: /agent-team <request> — creates an agent team for your request'
-          : 'Usage: /swarm <task> — assembles a team and completes the task in collaboration');
+          ? 'Usage: /agent-team <request>. Creates an agent team for your request'
+          : 'Usage: /swarm <task>. Assembles a team and completes the task in collaboration');
       return 'ok';
     }
     notice(cmd === '/scheduler' ? 'Creating scheduled task' : cmd === '/agent-team' ? 'Creating agent team' : 'Assembling team to work the task');

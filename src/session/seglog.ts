@@ -76,6 +76,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
           ...(e.wake !== undefined ? { wake: e.wake } : {}),
           ...(e.schedule !== undefined ? { schedule: e.schedule } : {}),
           ...(e.restored !== undefined ? { restored: e.restored } : {}),
+          ...(e.goalIteration !== undefined ? { goalIteration: e.goalIteration } : {}),
           ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
           ...(e.insert === true ? { insert: true } : {}),
           ...(e.level !== undefined ? { level: e.level } : {}),
@@ -134,6 +135,8 @@ export interface SegRowLike {
   schedule?: unknown;
   /** 行随恢复唤醒轮标记（行面字段不予信任——严判 true,旧档无此字段=普通 notice） */
   restored?: unknown;
+  /** 行随目标迭代标记（行面字段不予信任——目标迭代起始行；旧档无此字段=普通 notice） */
+  goalIteration?: unknown;
   /** 行随回执级别（D82 批D 命令回执入档;行面字段不予信任——严判 warn/error,旧档无此字段=普通 notice） */
   level?: unknown;
   /** 行随跨 Sunx 来源（行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
@@ -274,6 +277,11 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
         ...(wake !== undefined ? { wake } : {}),
         ...(row.schedule === true ? { schedule: true as const } : {}),
         ...(row.restored === true ? { restored: true as const } : {}),
+        ...(row.goalIteration !== null && typeof row.goalIteration === 'object'
+          && typeof (row.goalIteration as { goalId?: unknown }).goalId === 'string'
+          && typeof (row.goalIteration as { round?: unknown }).round === 'number'
+          ? { goalIteration: { goalId: (row.goalIteration as { goalId: string }).goalId, round: (row.goalIteration as { round: number }).round } }
+          : {}),
         ...(kind === 'user' && row.insert === true ? { insert: true as const } : {}),
         ...(row.level === 'warn' || row.level === 'error' ? { level: row.level } : {}),
         ...(fromSunx !== undefined ? { fromSunx } : {}),

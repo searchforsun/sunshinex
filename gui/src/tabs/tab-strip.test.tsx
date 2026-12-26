@@ -13,8 +13,8 @@ const base = {
 describe('TAB_REGISTRY(G8a 两类 + G8b terminal + G8d diff/agents/web)', () => {
   it('注册 file/diff/turndiff/tasks/agents/terminal/web + G10 context/bgtasks/memory;file 按 path、diff 按 callId、turndiff 按 run:path|callId、terminal 按 nonce 判重多实例,tasks/agents 单例,web 按 url 判重多实例', () => {
     expect(TAB_REGISTRY.map((e) => e.id)).toEqual([
-      'file', 'diff', 'turndiff', 'tasks', 'plans', 'agents', 'agent', 'bgtasks', 'subagents', 'memory', 'learned', 'terminal', 'web', 'sidechat', 'artifacts', 'sunxboard',
-    ]); // G14.29:+ sidechat(尾插保位置型断言);G14.164:+ agent(子智能体只读页,菜单不列);
+      'file', 'diff', 'turndiff', 'tasks', 'goal', 'plans', 'agents', 'agent', 'bgtasks', 'subagents', 'memory', 'learned', 'terminal', 'web', 'sidechat', 'artifacts', 'sunxboard',
+    ]); // G14.29:+ sidechat(尾插保位置型断言);G14.164:+ agent(子智能体只读页,菜单不列);2026-12-26:+ goal(/goal 目标页签,tasks 后邻位——同待办/目标会话域)
     // 2026-11-04:+ plans(计划页签,tasks 后邻位——同待办/计划域)
     // 2026-10-31:+ learned(学习技能,memory 后邻位);directory 页签退役(2026-10-27 目录树挪入左菜单 dirview,注册表除名)
     // 2026-11-10:+ turndiff(本轮单文件 diff,紧邻 diff 审查页——同改动域)
@@ -40,12 +40,12 @@ describe('TAB_REGISTRY(G8a 两类 + G8b terminal + G8d diff/agents/web)', () => 
     const tasks = TAB_REGISTRY[3]!;
     expect(tasks.singleton).toBe(true);
     expect(tasks.title({})).toBe('Todos'); // G14.174 重定位:任务页签 → 待办
-    const plans = TAB_REGISTRY[4]!;
+    const plans = TAB_REGISTRY[5]!; // 2026-12-26:+ goal(tasks 后邻位)——plans 右移一位
     expect(plans.singleton).toBe(true); // 计划页签(2026-11-04:tasks 后邻位,会话域单例)
     expect(plans.group).toBe('session');
     expect(plans.title({})).toBe('Plans');
     expect(plans.resolveKey({})).toBe('');
-    const agents = TAB_REGISTRY[5]!;
+    const agents = TAB_REGISTRY[6]!;
     expect(agents.singleton).toBe(true);
     expect(agents.group).toBe('session');
     expect(agents.title({})).toBe('Agent teams'); // 智能体团队页签
@@ -142,7 +142,7 @@ describe('TabStrip(spec §1 标签条)', () => {
     // 点显示更多:常驻四项仍固定在前,其余八项按原序补在其后,末行文案转「收起」
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show more' }));
     const expanded = screen.getAllByRole('menuitem').map((el) => el.textContent);
-    expect(expanded).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', 'Review', 'Plans', 'Agent teams', 'Background commands', 'Subagents', 'Memory', 'Learned skills', 'Terminal', 'Show less']); // 2026-12-07 页签拆分:后台任务→后台命令+子智能体两页
+    expect(expanded).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', 'Review', 'Goal', 'Plans', 'Agent teams', 'Background commands', 'Subagents', 'Memory', 'Learned skills', 'Terminal', 'Show less']); // 2026-12-07 页签拆分:后台任务→后台命令+子智能体两页;2026-12-26:+ Goal(/goal 目标页签)
   });
 
   it('+ 在滚区内跟末签;宽裕不钉 is-pinned', () => {

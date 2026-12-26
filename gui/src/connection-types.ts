@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../src/types';
+import type { GoalRun, SessionEvent } from '../../src/types';
 import type { TaskBoardState } from '../../src/taskboard/model';
 import type { Delegation } from '../../src/delegation/projection';
 
@@ -144,6 +144,9 @@ export interface SnapshotResponse {
   /** fork 血缘(「分叉于会话」横幅面):daemon 快照 header 读数——kind='fork'
    *  主链分档才有;可选防旧 daemon。title=父档显示题,sessionId=点击横幅回父会话的寻址键 */
   forkedFrom?: { sessionId: string; title: string };
+  /** 目标运行记录（/goal 目标模式；一目标一卡）+ 当前目标 id */
+  goals?: GoalRun[];
+  activeGoalId?: string;
 }
 
 /** GET /workspaces 行（T2 工作区注册表，对齐主仓 daemon.ts WorkspaceRow）：root 经 workspace.json
@@ -272,6 +275,8 @@ export interface SessionRow {
   awaiting?: boolean;
   /** Sunx 所属群（群组规格）：/sunx/sessions 行透出有效归属（缺失由 daemon 补默认群） */
   groupId?: string;
+  /** 目标摘要（/goal 目标模式；列表行只下发紧凑摘要，不下发迭代明细） */
+  goal?: { text: string; status: string; startedAt: number; endedAt?: number; rounds: number };
 }
 
 // ─── 群组面（群组规格 §3.4）────────────────────────────────────────────────────────────

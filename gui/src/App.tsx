@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { Connection, ConnectionState, SnapshotResponse } from './connection';
-import type { TodoItem } from '../../src/types';
+import type { GoalRun, TodoItem } from '../../src/types';
 import type { SessionProjection } from './projection';
 import { EMPTY_PROJECTION, useConnectionWiring } from './use-connection-wiring';
 import type { ChatSink } from './pages/Chat';
 import { registryProbe } from './tabs/registry';
 import { newId } from '../../src/ids';
 import { SESSION_DELETED_EVENT } from './session-events';
+import { OPEN_GOAL_TAB_EVENT } from './goal-focus';
 import { ensureSession, setCollapsed, emptyTabSession, adoptStaleSeats, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import { isGroupChatId } from './group-contract';
 import type { TabStates } from './tabs/tab-state';
@@ -190,6 +191,8 @@ function AppShell(): JSX.Element {
   const bumpRecent = useCallback((): void => setRecentVersion((v) => v + 1), []);
   /** G14.174 待办批次/关联轮次输入(Chat 从转录重建上抛)——待办/任务板页签数据面 */
   const [todoBatches, setTodoBatches] = useState<import('./pages/Chat').TodoBatch[]>([]);
+  /** 目标运行记录(/goal 目标模式)：Chat 种子/实时上抛，供目标页签渲染 */
+  const [goals, setGoals] = useState<GoalRun[]>([]);
   /** 快照权威投影(「任务历史持久化可见」):daemon journal 全量派生,经 onSeeded
    *  播种;与转录派生值合并(同签名派生优先——live 批次 ts 更新),环窗/尾窗外的老批次由此可见 */
   const [seededTodoBatches, setSeededTodoBatches] = useState<import('./pages/Chat').TodoBatch[]>([]);
@@ -457,6 +460,7 @@ function AppShell(): JSX.Element {
     setProjection(EMPTY_PROJECTION()); // D34 串态收口:sessionTodos 漏清三处之二/三随收口补齐(纪律落实)
         setTodoBatches([]);
         setSeededTodoBatches([]);
+        setGoals([]);
     // G14.2xx b 子智能体聚合不清零(按会话分桶,切回直接内存命中——零拉取零重建;刷新/重连才走影子水合)
     // 影子水合前置触发:sessionRef 已同步更新、hydrating 标记在此即刻落位——effect 渲染周期前的
     // 实时帧也会被截流缓冲,水合落定按 seq>cut 合并零丢帧(del 标记=每次进入重水合取最新)
@@ -555,6 +559,7 @@ function AppShell(): JSX.Element {
     setProjection(EMPTY_PROJECTION()); // D34 串态收口:sessionTodos 漏清三处之二/三随收口补齐(纪律落实)
         setTodoBatches([]);
         setSeededTodoBatches([]);
+        setGoals([]);
     // G14.2xx b 子智能体聚合不清(按会话分桶=内存缓存,重开同会话直接命中)
     setPage('welcome');
   });
@@ -599,6 +604,14 @@ function AppShell(): JSX.Element {
     openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenMenuIds, closeTabInSession, closeDockTab,
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
   } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, agentExtRef, onOpError: showOpError, probe: PROBE });
+
+  useEffect(() => {
+    const onOpenGoal = (): void => {
+      openTabInSession('goal');
+    };
+    window.addEventListener(OPEN_GOAL_TAB_EVENT, onOpenGoal);
+    return () => window.removeEventListener(OPEN_GOAL_TAB_EVENT, onOpenGoal);
+  }, [openTabInSession]);
 
   /** 应用级导航历史(use-nav-history 单点,技术债 D53 批D 外提):记录/回放/控制面/
    *  Alt+←/→ 键面一条链一个文件(navLock 回放抑制/零过期闭包语义随码);落点动词注入
@@ -857,7 +870,7 @@ function AppShell(): JSX.Element {
   /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H);
    *  4A-5:mergedAgentActivities 自 services 解耦,经 AgentActivitiesContext 下发——子智能体桶
    *  高频整替只重渲染 'agent' 订阅页签,不再打穿全页签体 memo */
-  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, consumePanelFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
+  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, goals, taskFocus, openTaskFocus, consumePanelFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
   const activeTab = tabState.tabs.find((t) => t.uid === tabState.activeUid) ?? null;
 
   /** 右栏开合(从 WindowControls 内联抽单点):搜索「操作」分类与窗控钮共用同一语义 */
@@ -1025,6 +1038,7 @@ function AppShell(): JSX.Element {
     subagentCounts,
     projection,
     setTodoBatches,
+    setGoals,
     leaderFocus,
     startSideChat,
     todoLocateStable,

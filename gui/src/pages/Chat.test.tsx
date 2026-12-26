@@ -2281,7 +2281,8 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     await screen.findByRole('listbox', { name: '命令面板' }); // 面板开
     await screen.findByText('/pdf'); // 技能引用行异步落位
     const names = (): Array<string | null> => [...document.querySelectorAll('.cmd-palette .cmd-name')].map((el) => el.textContent);
-    expect(names()).toEqual(['/status', '/compact', '/pdf']); // 命令在前(/plan 不在 supported 不列),技能行在后
+    // GUI 本地命令 /btw /side 并入功能段(/compact 前);/plan 不在 supported 不列,技能行在后
+    expect(names()).toEqual(['/status', '/btw', '/side', '/compact', '/pdf']);
     const skillRow = [...document.querySelectorAll('.cmd-palette .cmd-name')].find((el) => el.textContent === '/pdf');
     fireEvent.click(skillRow!.closest('button')!);
     expect(ta.value).toBe('⟦   pdf⟧ '); // 2026-12-10 协议统一：技能行插 skill 实体 chip（发送期展开 skill: mdlink）
@@ -2303,10 +2304,16 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     expect(onSideChat.mock.calls[0]?.[0]).toBe('这个函数是干嘛的');
     expect(onSideChat.mock.calls[0]?.[2]).toEqual({ autoSend: true });
     expect(sessionSubmit).not.toHaveBeenCalled(); // 主链零污染
-    // 裸命令:仅开签(零参数)
+    // 裸命令:三段走(第一段面板确认插入 `/btw `,第二段提交→面板已关,拦截仅开签)
     fireEvent.change(ta, { target: { value: '/btw' } });
     fireEvent.keyDown(ta, { key: 'Enter' });
     await flushed();
+    expect(onSideChat).toHaveBeenCalledTimes(1); // 第一段=确认选择,零开签
+    expect(ta.value).not.toBe('/btw');
+    console.log('[btw-dbg] value after confirm =', JSON.stringify(ta.value));
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await flushed();
+    console.log('[btw-dbg] after 2nd enter value =', JSON.stringify(ta.value), 'calls =', onSideChat.mock.calls.length);
     expect(onSideChat).toHaveBeenCalledTimes(2);
     expect(onSideChat.mock.calls[1]?.[0]).toBeUndefined();
   });
@@ -2389,18 +2396,26 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     expect(runCommand).not.toHaveBeenCalled();
   });
 
-  it('无参命令裸用=命令通道(/status 零参数,口径不变)', async () => {
+  it('无参命令两段回车:第一段确认选择(插入不执行),第二段才走命令通道(2026-12-26 用户裁定「第一个回车应该确认选择,不是直接发出命令」)', async () => {
     setLanguage('zh');
     const runCommand = vi.fn(() => Promise.resolve());
     const conn = connOf([]);
     (conn as unknown as Record<string, unknown>).runCommand = runCommand;
     (conn as unknown as Record<string, unknown>).commands = vi.fn(() => Promise.resolve({ commands: ['/status'], descriptions: {}, supported: ['/status'] }));
+    const sessionSubmit = vi.fn((_id: string, _text: string) => Promise.resolve());
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
     render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '/status' } });
     fireEvent.keyDown(ta, { key: 'Enter' });
     await flushed();
-    expect(runCommand).toHaveBeenCalled(); // 纯命令照常执行
+    expect(runCommand).not.toHaveBeenCalled(); // 第一段回车=确认选择(插入,零派发)
+    expect(ta.value).not.toBe('/status'); // 已插入 cmd 芯片形态
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await flushed();
+    // 第二段回车=普通提交,daemon 系统层拦整条 cmd 协议链接执行(commandLineFromProtocol)
+    expect(sessionSubmit.mock.calls[0]?.[1]).toBe('[status](cmd:status)');
+    expect(runCommand).not.toHaveBeenCalled();
   });
 
   it('技能清单现拉(2026-12-18 用户实测「+ 实时识别新装技能,/ 不识别」):挂载后新装技能在 / 面板首次打开即现', async () => {

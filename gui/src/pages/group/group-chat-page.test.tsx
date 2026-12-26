@@ -172,7 +172,7 @@ describe('GroupChatPage', () => {
     fireEvent.change(input, { target: { value: '/s' } });
     expect(await screen.findByRole('listbox', { name: '命令面板' })).toBeDefined();
     const stop = await screen.findByRole('option', { name: /\/stop/ });
-    expect(stop.textContent).toContain('暂停对应 Sunx 执行'); // 命令带双语说明（主对话同表）
+    expect(stop.textContent).toContain('暂停对应的 Sunx'); // 命令带双语说明（主对话同表;2026-12-26 描述用户向一句话化）
     expect(await screen.findByRole('option', { name: /\/status/ })).toBeDefined();
     fireEvent.change(input, { target: { value: '/' } });
     expect(screen.queryByRole('option', { name: /\/plan/ })).toBeNull(); // /plan 排除

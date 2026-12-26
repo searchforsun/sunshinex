@@ -412,6 +412,7 @@ export interface Connection {
   sessionSteer(id: string, text: string, images?: string[]): Promise<void>;
   /** POST /session/:id/interrupt：中止在跑 run（无在跑 409） */
   sessionInterrupt(id: string): Promise<void>;
+  sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }>;
   /** 队列暂停（「中断同时暂停队列」）：置 daemon 暂停态,轮收束不自动发出 */
   queuePause(id: string): Promise<void>;
   /** 队列恢复：解除暂停；idle 即按序自动发送待发条目（横幅「继续」按钮） */

@@ -6,7 +6,7 @@ import type { ChatEntry, ChatState } from '../../chat-reducer';
 import { applyChatEvent, appendUserMessage, initialChatState, markDanglingRunsStopped, prependSeed, seedChatFromSnapshot } from '../../chat-reducer';
 import type { SnapshotTranscriptEntry } from '../../chat-reducer';
 import { coalesceStreamBatch } from './stream-coalesce';
-import type { SessionEvent, TodoItem } from '../../../../src/types';
+import type { GoalRun, SessionEvent, TodoItem } from '../../../../src/types';
 import type { ChatSink } from '../Chat';
 
 /** 播种尾窗=kernel 档面上限(2000,src/session/entry.ts CAP):一次取全——刻度行按 entries 全量
@@ -127,6 +127,8 @@ export function useSessionEvents(deps: {
   /** 命令回显对账(「发送命令看不到,切换后才看到」):提交侧命令派发成功后调用,
    *  ~900ms 后轻量 reseed 补齐可能丢帧的命令行(帧已到=seedSig 判同零成本) */
   nudgeEcho: () => void;
+  /** 目标运行记录（/goal 目标模式；快照播种 + goal 旁路帧实时更新） */
+  goals: GoalRun[];
 } {
   const {
     conn,
@@ -212,6 +214,7 @@ export function useSessionEvents(deps: {
   chatStateRef.current = deps.chat;
   /** G4 挂起卡列表(pid 维:回执落定即移;resetSession/idle 清空) */
   const [cards, setCards] = useState<PendingCard[]>([]);
+  const [goals, setGoals] = useState<GoalRun[]>([]);
   /** onSeeded 的同步镜像(reseed 闭包经 ref 读,装配期固定免依赖数组抖动) */
   const onSeededRef = useRef<((snap: SnapshotResponse) => void) | undefined>(onSeeded);
   onSeededRef.current = onSeeded;
@@ -278,6 +281,7 @@ export function useSessionEvents(deps: {
         if (seedGenRef.current !== gen) return; // 后继 reseed 已接管(在途窗内重连)
         setQueued(snap.queued ?? []);
         setQueuePaused?.(snap.queuePaused === true);
+        setGoals(Array.isArray(snap.goals) ? (snap.goals as GoalRun[]) : []);
         if (typeof snap.mode === 'string') setSessMode(snap.mode as 'read-only' | 'acceptEdits' | 'full-access' | 'plan');
         setSessEffort(snap.effort);
         setArchived(snap.archived === true); // 归档态播种(sessMode 同链;缺字段=未归档面)
@@ -537,6 +541,11 @@ export function useSessionEvents(deps: {
             }
           }
         }
+        if (e.type === 'goal') {
+          const arr = e.payload?.goals;
+          if (Array.isArray(arr)) setGoals(arr as GoalRun[]);
+          return;
+        }
         if (e.type === 'queue') {
           // P5 等待队列变更帧(spec §12):payload.items=全量列表权威态,实时回显替代轮询
           // (done 帧 double-refresh 退役——轮收束消费/回队走内核 ops,帧随发);播种窗内亦直投
@@ -663,5 +672,5 @@ export function useSessionEvents(deps: {
     if (prev !== null && prev !== 'idle' && chat.status === 'idle') setCards((cs) => cs.filter((c) => c.kind === 'plan-approval'));
   }, [chat.status]);
 
-  return { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho };
+  return { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho, goals };
 }

@@ -11,7 +11,7 @@ import { LoopDeps, LoopRunResult } from '../loop/engine';
 import type { BackgroundTask } from '../harness/tasks';
 import { DEFAULT_GOAL_TEMPLATE, longTaskTemplate, resolveTemplate } from '../loop/templates';
 import { ModelAdapter } from '../model/adapter';
-import { ApprovalDecision, ApprovalRequest, HistoryStep, ModelTier, OutputStyle, PromoteGate, ReasoningEffort, RunOutcome, SessionEvent, SessionKind, TodoItem } from '../types';
+import { ApprovalDecision, ApprovalRequest, HistoryStep, LoopContext, ModelTier, NodeOutput, OutputStyle, PromoteGate, ReasoningEffort, RunOutcome, SessionEvent, SessionKind, TodoItem } from '../types';
 
 export interface KernelRuntimeOpts {
   /** 问询接缝（ask_question 消费方）：SessionController 缺省接自身问询管线；外部注入用于 headless/脚本 */
@@ -101,7 +101,15 @@ export interface KernelRuntime {
   /** scope 线程：session=主链（缺省）；fork=私有执行（零主链回写）——/init 与规划轮 fork 隔离用 */
   runTask(goal: string, opts?: { maxSteps?: number; seedHistory?: HistoryStep[]; tier?: ModelTier; effort?: ReasoningEffort; scope?: 'session' | 'fork'; signal?: AbortSignal }): Promise<RunOutcome>;
   /** /goal 完整修正环入口（规格 D2/D3）：resolveTemplate → engine.run，LoopRunResult 原样透传（零新类型）；不开放 scope/seedHistory——修正环恒主链 */
-  runLoop(goal: string, opts?: { template?: string; tier?: ModelTier; effort?: ReasoningEffort; signal?: AbortSignal }): Promise<LoopRunResult>;
+  runLoop(goal: string, opts?: {
+    template?: string;
+    tier?: ModelTier;
+    effort?: ReasoningEffort;
+    signal?: AbortSignal;
+    /** 目标进度观测钩子（SessionRuntime 目标页签/进度采集用;不改变闭环行为） */
+    onNodeStart?: (node: import('../loop/engine').LoopEngineNode, ctx: LoopContext) => void;
+    onNodeEnd?: (node: import('../loop/engine').LoopEngineNode, out: NodeOutput, ctx: LoopContext) => void;
+  }): Promise<LoopRunResult>;
 }
 
 /** 内核运行时接缝（§10-5 正名,原 TuiRuntime):TUI 与 daemon 共用的装配单点——buildHarness 取
@@ -230,7 +238,10 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     }),
     runLoop: (goal, o) => runWithSettingsEnv(settingsEnv, async () => {
       const runDeps = buildRunDeps(o);
-      const tpl = resolveTemplate(runDeps, o?.template ?? DEFAULT_GOAL_TEMPLATE);
+      const tpl = resolveTemplate(runDeps, o?.template ?? DEFAULT_GOAL_TEMPLATE, {
+        ...(o?.onNodeStart !== undefined ? { onNodeStart: o.onNodeStart } : {}),
+        ...(o?.onNodeEnd !== undefined ? { onNodeEnd: o.onNodeEnd } : {}),
+      });
       return tpl.engine.run(goal);
     }),
   };
