@@ -14,6 +14,7 @@
  *  会话按能力 session/load|resume 重开 / 无能力 INVALID_ARG（同 label 隐式续轮不经 resume 键，不受此限）。
  *  会话生命周期（§6.5）：帽 maxSessions（缺省 externalSessionCapEnv()）新建准入 + 空闲 TTL（缺省
  *  externalSessionTtlMsEnv()）惰性清扫 + 满帽 LRU 淘汰最旧 ready（pinned 豁免）；控制面单点
+ *  openSession（建会话不 prompt——同 label 幂等/跨档案拒/帽准入，serve open 与 GUI 共用）/
  *  control/listSessions/closeSession/sessionCwd/bindTaskAlias，dispose 全量收口（在飞 turn 随 close
  *  以 ABORTED 结束）。
  *  错误通道归 Result EXTERNAL 域（resume 三态归 INVALID_* 域——校验面错误）。 */
@@ -96,6 +97,22 @@ export interface ExternalSessionView {
   lastActivityAt: number;
   pinned: boolean;
   worktreeKept?: string;
+}
+
+/** 外部会话打开请求（openSession）：建会话不 prompt——serve open 端点与 GUI「新建外部会话」共用入参 */
+export interface ExternalOpenRequest {
+  /** 配置条目 id（resolve 实时决议；cli 传输无会话面即拒） */
+  id: string;
+  /** 会话键（同 label 命中同档案存活会话即幂等返回） */
+  label: string;
+  /** 工作目录（缺席=继承当前进程） */
+  cwd?: string;
+  /** 打开后对会话 apply 的动态参数（model/mode/config；null/缺席=保持会话现状） */
+  sessionOptions?: ExternalSessionOptions | null;
+  /** 打开的会话置 pin（不参与 TTL/CAP 淘汰） */
+  pinned?: boolean;
+  /** 会话关闭/淘汰时的资源结算钩子（仅新建路径生效——既有会话的钩子在构造时已定） */
+  settle?: (cwd: string) => string | undefined;
 }
 
 /** 会话控制请求（target=会话键：label、后台任务 id 或 teammate 名；approval 在场先落审批策略） */
@@ -376,9 +393,10 @@ export class ExternalAgentRunner {
     return session !== undefined ? { key: canonical, session } : undefined;
   }
 
-  /** ACP 会话构造单点：runner 级 deps（sandbox/ask/cancelGraceMs）与 req 级参数（cwd/settle）在此装配；
+  /** ACP 会话构造单点：runner 级 deps（sandbox/ask/cancelGraceMs）与 req 级参数（cwd/settle）在此装配
+   *  （req 取最小结构形——ExternalRunRequest/ExternalOpenRequest 都满足，构造只消费这两键）；
    *  事件经 emitFromSession 盖戳（勿再包 stamped——双盖冗余） */
-  private newAcpSession(key: string, spec: ExternalAgentSpec, req: ExternalRunRequest, resumeSessionId?: string): ExternalSession {
+  private newAcpSession(key: string, spec: ExternalAgentSpec, req: { cwd?: string; settle?: (cwd: string) => string | undefined }, resumeSessionId?: string): ExternalSession {
     return new ExternalSession({
       key,
       spec,
@@ -484,6 +502,76 @@ export class ExternalAgentRunner {
     } finally {
       if (req.onEvent !== undefined) this.turnSinks.delete(session.key);
     }
+  }
+
+  /** 外部会话打开（openSession）：runAcp 的「建会话不 prompt」——sweep → 隐式 label 查找：同档案存活
+   *  （ready/turn）幂等返回 view（pinned 标记、sessionOptions 仍 apply；settle 是构造期钩子不重挂）；
+   *  跨档案 INVALID_ARG（不混上下文，同 runAcp 措辞）；dead 同 runAcp reopen-or-recreate。未命中 →
+   *  admitNewSession 准入 → create + start（open 无 deadline/signal 入参，start 不竞速——不响应 agent
+   *  会悬挂 open，本阶段接受；serve 面后续可补竞速）→ sessions.set + §5.7 双键登记（label 与 canonical
+   *  session.key）→ view。sessionOptions start 后 configure：新建路径失败 close+removeSession 收口
+   *  （半开工会话不留表，同 label 再开即全新）；既有会话失败保留（幂等面不因 apply 失败拆会话）。
+   *  cli 传输无会话面 → INVALID_ARG */
+  async openSession(req: ExternalOpenRequest): Promise<Result<ExternalSessionView>> {
+    const spec = this.resolve(req.id);
+    if (spec === undefined) {
+      return fail('EXTERNAL', unknownExternalAgentMessage(req.id, this.enabledIds()));
+    }
+    if (spec.transport !== 'acp') {
+      return fail('INVALID_ARG', `external agent "${req.id}" uses cli transport; persistent sessions require an acp entry`);
+    }
+    await this.sweepSessions();
+    let session: ExternalSession | undefined;
+    let sessionKey = req.label;
+    let created = false;
+    const found = this.lookupSession(req.label);
+    if (found !== undefined) {
+      if (found.session.specId !== spec.id) {
+        return fail('INVALID_ARG', `label "${req.label}" is bound to external agent "${found.session.specId}"; use another label or close that session first`);
+      }
+      session = found.session;
+      sessionKey = found.key;
+      if (session.state === 'dead') {
+        if (session.canResume()) {
+          const reopened = await session.reopen();
+          if (!reopened.ok) return reopened;
+        } else {
+          await session.close();
+          this.removeSession(sessionKey);
+          session = this.newAcpSession(sessionKey, spec, req);
+          const started = await session.start();
+          if (!started.ok) return started;
+          this.sessions.set(sessionKey, session);
+          created = true;
+        }
+      } else if (session.state !== 'ready' && session.state !== 'turn') {
+        return fail('INVALID_STATE', `session "${session.key}" is ${session.state} — wait for the current turn to finish`);
+      }
+    } else {
+      const admitted = await this.admitNewSession();
+      if (!admitted.ok) return admitted;
+      session = this.newAcpSession(sessionKey, spec, req);
+      const started = await session.start();
+      if (!started.ok) return started;
+      this.sessions.set(sessionKey, session);
+      created = true;
+    }
+    if (req.pinned === true) session.pinned = true;
+    if (session.sessionId !== undefined) {
+      this.rememberResumeSession(req.label, undefined, spec.id, session.sessionId);
+      if (session.key !== req.label) this.rememberResumeSession(session.key, undefined, spec.id, session.sessionId);
+    }
+    if (req.sessionOptions !== undefined && req.sessionOptions !== null) {
+      const configured = await session.configure(req.sessionOptions);
+      if (!configured.ok) {
+        if (created) {
+          await session.close();
+          this.removeSession(session.key);
+        }
+        return configured;
+      }
+    }
+    return ok(this.viewOf(session));
   }
 
   /** 新建路径 start 竞速（§6.5）：initialize → session/new → profile configure 对不响应 agent 不悬挂
