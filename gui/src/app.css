@@ -6965,12 +6965,17 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-settings-overlay .sx-main.sx-settings-main { border: none; border-radius: 0; }
 
 /* ===== /goal 目标模式（2026-12-26）：顶部极简药丸 + 目标页签（卡片有边线；展开才出分割线） ===== */
-.goal-banner-wrap { display: flex; padding: 6px 12px 2px; flex: none; }
-.goal-pill { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 560px); padding: 6px 14px; border: none; border-radius: 9999px; background: color-mix(in srgb, var(--surface-elevated) 86%, transparent); color: var(--fg); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; }
-.goal-pill:hover { background: color-mix(in srgb, var(--fg) 9%, var(--surface-elevated)); }
-.goal-pill .run-spinner { width: 14px; height: 14px; flex: none; }
-.goal-pill-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.goal-pill-status { flex: none; color: var(--fg-tertiary); font-weight: 400; }
+/* 目标芯片=顶栏态(2026-12-26 用户裁定「显示在顶栏,和后台命令和任务一起」):限宽裁切渐隐,
+   hover 跑马灯轮转全文(侧栏 title-marquee 同一控制器;环形副本=data-marquee-copy 伪元素) */
+.goal-top-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: none; border-radius: 9999px; background: var(--surface-soft); color: var(--fg); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; flex: none; max-width: 300px; }
+.goal-top-chip:hover { background: color-mix(in srgb, var(--fg) 8%, var(--surface-soft)); }
+.goal-top-chip .run-spinner { width: 13px; height: 13px; flex: none; }
+.goal-top-chip .goal-chip-icon { flex: none; color: var(--fg-icon); }
+.goal-chip-name { display: block; min-width: 0; max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: clip; font-weight: 500; }
+.goal-chip-name[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); }
+.goal-chip-name-inner { display: block; white-space: nowrap; }
+.goal-chip-name-inner[data-marquee-copy]::after { content: attr(data-marquee-copy); margin-left: var(--cut-marquee-gap, 28px); }
+.goal-chip-status { flex: none; color: var(--fg-tertiary); font-weight: 400; }
 .goal-iter-entry { padding: 2px 8px; }
 .goal-iter-row-btn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: none; background: transparent; color: var(--fg-secondary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; }
 .goal-iter-row-btn .entry-icon { margin-top: 0; color: var(--fg-icon); }
