@@ -48,27 +48,20 @@ export function AskDock(props: AskDockProps): JSX.Element {
     clearPick(card.pid);
   };
   if (card === undefined) return <></>;
-  // 分页控件：
-  //  · 有来源行（子智能体 fork 问询）→ 来源行「来自 图标 名称 ...... ‹1/N›」
-  //  · 无来源行 → 放进「问题？」行最右侧（AskCard headRight），不再单独占一行
-  //  · 单题不渲染分页
+  // 分页控件：单题不渲染;多题恒入「问题？」行最右侧（AskCard headRight）——
+  // 2026-12-26 用户裁定「右侧分页不要单独占一行,和左侧标题占一行,标题右侧预留位置」
   const pager = askCards.length > 1 ? <AskPager count={askCards.length} idx={idx} setIdx={setIdx} /> : null;
   const askedBy = card.req.askedBy;
-  // 顶带（「在？上侧单独一行放置<1/n>,来自子智能体的 ask 也进同一集合」）：
-  // 左=来源（有子智能体归因才显示图标+名称,可点跳转录）,右=分页;同一行统管「本轮并发工具 /
-  // 子智能体投递」进来的全部 ask——不再把分页塞进问题行
-  const topLine = (askCards.length > 1 || askedBy !== undefined) ? (
+  // 顶带只承载来源（子智能体归因「来自 图标 名称」,可点跳转录）;分页不在此行
+  const topLine = askedBy !== undefined ? (
     <div className="ask-top-line">
-      {askedBy !== undefined ? (
-        <span className="ask-source-who">
-          <span>{t('From', '来自')}</span>
-          <AgentLogo label={askedBy.label} size={14} />
-          <button type="button" className="ask-card-agent-link" onClick={() => onOpenAgent?.(askedBy.label, askedBy.label)}>
-            {askedBy.label}
-          </button>
-        </span>
-      ) : <span />}
-      {pager}
+      <span className="ask-source-who">
+        <span>{t('From', '来自')}</span>
+        <AgentLogo label={askedBy.label} size={14} />
+        <button type="button" className="ask-card-agent-link" onClick={() => onOpenAgent?.(askedBy.label, askedBy.label)}>
+          {askedBy.label}
+        </button>
+      </span>
     </div>
   ) : null;
   return (
@@ -92,6 +85,7 @@ export function AskDock(props: AskDockProps): JSX.Element {
             return { ...m, [card.pid]: { ...base, ...patch } };
           })}
           onOpenAgent={onOpenAgent}
+          headRight={pager}
           hideSource={askedBy !== undefined}
         />
       </div>

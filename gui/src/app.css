@@ -639,7 +639,16 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 
 /* === Chat 页(sx-main flex 列消费:顶栏/挂起卡区/消息流/输入条四段贴均分) === */.chat-topbar { display: flex; align-items: center; gap: 8px; flex: none; height: var(--toolbar-h); padding: 0 12px; background: transparent; }.chat-topbar .back { flex: none; padding: 2px 8px; border: none; border-radius: var(--radius-sm); color: var(--fg-secondary); }.chat-topbar .back:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.session-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: calc(14px * var(--fz)) var(--font-mono); color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-sm); padding: 1px 8px; }.status-text { font-size: calc(14px * var(--fz)); color: var(--fg-secondary); white-space: nowrap; }.status-text.status-running { color: var(--accent); }
 
-/* 挂起卡区(G14.88 卡片入 dock:approval/ask 同 pending-card 缺省边) */.pending-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }.ask-card { border-color: var(--border-strong); }.card-title { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }.card-reason { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.card-options { display: flex; flex-direction: column; gap: 4px; }.card-option { display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fz)); color: var(--fg); }.card-option input, .mode-option input { accent-color: var(--accent); }.card-custom { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: inherit; }.pending-card .card-actions { display: flex; gap: 8px; }.pending-card .primary, .dirpicker-foot .primary { padding: 2px 12px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--fg); color: var(--fg-on-solid); }.pending-card .primary:hover:not(:disabled), .dirpicker-foot .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); } /* hover=原色提亮(2026-12-01 同上裁定) */
+/* 挂起卡区(G14.88 卡片入 dock:approval/ask 同 pending-card 缺省边) */.pending-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }.ask-card { border-color: var(--border-strong); }.card-title { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }.card-reason { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.card-options { display: flex; flex-direction: column; gap: 4px; }.card-option { position: relative; display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fz)); color: var(--fg); cursor: pointer; border-radius: var(--radius-md); padding: 4px 8px; transition: background 0.16s ease; }.card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+/* 原生控件隐身,图标即选中面(2026-12-26 用户裁定:多选标识=方形图标、单选=圆圈——群弹窗
+   AskCard 无 .ask-dock 作用域,裸露原生 checkbox 曾呈圆角方;统一收口到通用面,图标随选型变) */
+.card-option input { position: absolute; opacity: 0; pointer-events: none; }
+.mode-option input { accent-color: var(--accent); }
+.card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }
+.card-option.checked .card-option-icon { color: var(--accent); }
+.card-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.card-option-desc { color: var(--fg-tertiary); }
+.card-custom-card { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-md); border: none; border-image: none; background: transparent; transition: background 0.16s ease; }.card-custom-card.filled, .card-custom-card:focus-within { background: color-mix(in srgb, var(--fg) 3%, transparent); }.card-custom-card.active { background: color-mix(in srgb, var(--fg) 6%, transparent); }.card-custom-card:focus-within .card-option-icon, .card-custom-card.active .card-option-icon { color: var(--accent); }.card-custom-card.filled .card-option-icon { color: var(--fg); }.card-custom { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: none; border-image: none; outline: none; padding: 0; font: inherit; font-size: calc(14px * var(--fz)); font-family: inherit; line-height: var(--f-base-lh, 1.6); }.card-custom::placeholder { color: var(--fg-tertiary); }.pending-card .card-actions { display: flex; gap: 8px; }.pending-card .primary, .dirpicker-foot .primary { padding: 2px 12px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--fg); color: var(--fg-on-solid); }.pending-card .primary:hover:not(:disabled), .dirpicker-foot .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); } /* hover=原色提亮(2026-12-01 同上裁定) */
 
 /* 消息流:chat 满高滚动列+行距;entry 条目卡 bg-1+10px 圆+hover 微浮(阴影+边提亮,零布局移);
    user=accent 左边(裁定:与 session-row.active 竖条同语言);notice=虚线轻条;error=err 着色 */.chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
@@ -1896,7 +1905,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 }.ask-dock .pending-card {
   width: 100%; margin: 0; background: var(--surface-elevated);
   border: 1px solid var(--border); border-radius: var(--radius-composer); padding: 12px 14px;
-}.ask-dock .card-head { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }.ask-dock .card-head-icon { display: inline-flex; color: var(--accent); flex: none; }.ask-dock .card-options {
+}.ask-dock .card-head { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }.ask-dock .card-head .sx-group-ask-pager { margin-left: auto; flex: none; } /* 分页贴问题行右缘(2026-12-26 用户裁定:不单独占一行,标题右侧预留) */.ask-dock .card-title { min-width: 0; overflow-wrap: anywhere; }.ask-dock .card-head-icon { display: inline-flex; color: var(--accent); flex: none; }.ask-dock .card-options {
   /* 2026-11-13 用户裁定「不应该是固定最后一项,应该是调整可以滚动的地方」:选项区取消内滚
      (原 max-height 260 + mask 渐隐=最后一项/自由输入被压在折叠面下且糊掉),整卡由外层
      .ask-scroll 单区滚动,滚到底即完整最后一项 */
@@ -1912,28 +1921,14 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   border: none; border-image: none; background: transparent;
   color: var(--fg); cursor: pointer; font-size: calc(14px * var(--fz));
   transition: background 0.16s ease;
-}.ask-dock .card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.ask-dock .card-option.checked { background: color-mix(in srgb, var(--fg) 6%, transparent); }.ask-dock .card-option input { position: absolute; opacity: 0; pointer-events: none; } /* 原生控件视觉退役,卡片即选中面 */.ask-dock .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-option.checked .card-option-icon { color: var(--accent); }.ask-dock .card-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }.ask-dock .card-option-desc { color: var(--fg-tertiary); }
+}.ask-dock .card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.ask-dock .card-option.checked { background: color-mix(in srgb, var(--fg) 6%, transparent); }
 /* 队列暂停横幅（2026-11-23 用户裁定「中断同时暂停队列」）：首条上侧一行说明+右侧「继续」钮
    （无框无图标纯文字钮;2026-11-23 用户二轮裁定:横幅底色=左菜单同款 surface-under,继续钮去蓝色
    ——中性前景色,hover 提亮,与队列动作钮同语言） */.steer-paused { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-under); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.steer-resume { border: none; background: none; padding: 2px 6px; border-radius: var(--radius-sm); color: var(--fg-secondary); font: inherit; font-size: calc(14px * var(--fz)); cursor: pointer; flex: none; }.steer-resume:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* Other=自由输入卡(合二为一):✎+输入框,聚焦/有字即 custom 选中态 */
 /* 2026-12-26 用户裁定同上：自由输入卡 1px 边框退役——有字/聚焦=浅底一档,选中=浅底两档 */
-.ask-dock .card-custom-card {
-  flex: none;
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px; border-radius: var(--radius-md);
-  border: none; border-image: none; background: transparent;
-  transition: background 0.16s ease;
-}.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within { background: color-mix(in srgb, var(--fg) 3%, transparent); }/* 自由输入卡聚焦/有字=选中态:中性浅底分层(2026-12-01 用户裁定「去掉忽然的蓝色边框和区域」,蓝仅保留在 ✎ 图标) */
-.ask-dock .card-custom-card.active { background: color-mix(in srgb, var(--fg) 6%, transparent); }
-.ask-dock .card-custom-card.active .card-option-icon { color: var(--accent); }.ask-dock .card-custom-card .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-custom-card.filled .card-option-icon, .ask-dock .card-custom-card:focus-within .card-option-icon { color: var(--fg); }.ask-dock .card-custom {
-  flex: 1; min-width: 0; background: transparent; color: var(--fg);
-  border: none; outline: none; padding: 0;
-  font-size: calc(14px * var(--fz)); font-family: inherit;
-  /* 行高与选项行文本同轴(2026-12-26 用户裁定「行高和普通行一致,当前有点高」):
-     UA input 高度随字族 metrics 浮动,钉到全局基础行高令自由输入卡与选项卡等高 */
-  line-height: var(--f-base-lh, 1.6);
-}.ask-dock .card-custom::placeholder { color: var(--fg-tertiary); }
+/* 基线面在通用 .card-custom-card/.card-custom;dock 增强=更大触达面(gap/内距) */
+.ask-dock .card-custom-card { flex: none; gap: 10px; padding: 8px 12px; }
 /* G14.91 提交区固定卡区底部(不随选项滚动),右下;提交键=accent 描边(两主题皆清晰) */.ask-dock .ask-actions {
   flex: none; display: flex; justify-content: flex-end; gap: 8px;
   padding: 10px 2px 2px;
@@ -6968,3 +6963,53 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 /* 设置页左栏/主区分隔线同口径：去掉 .sx-main 四周 surface-under 包裹白线与圆角弧，只留 1px 灰色竖线 */
 .sx-settings-overlay .sx-menu.sx-settings-menu { border-right: 1px solid var(--border); border-radius: 0; }
 .sx-settings-overlay .sx-main.sx-settings-main { border: none; border-radius: 0; }
+
+/* ===== /goal 目标模式（2026-12-26）：顶部极简药丸 + 目标页签（卡片有边线；展开才出分割线） ===== */
+.goal-banner-wrap { display: flex; padding: 6px 12px 2px; flex: none; }
+.goal-pill { display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 560px); padding: 6px 14px; border: none; border-radius: 9999px; background: color-mix(in srgb, var(--surface-elevated) 86%, transparent); color: var(--fg); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; }
+.goal-pill:hover { background: color-mix(in srgb, var(--fg) 9%, var(--surface-elevated)); }
+.goal-pill .run-spinner { width: 14px; height: 14px; flex: none; }
+.goal-pill-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.goal-pill-status { flex: none; color: var(--fg-tertiary); font-weight: 400; }
+.goal-iter-entry { padding: 2px 8px; }
+.goal-iter-row-btn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: none; background: transparent; color: var(--fg-secondary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; }
+.goal-iter-row-btn .entry-icon { margin-top: 0; color: var(--fg-icon); }
+.goal-iter-row-name { color: var(--accent); }
+.goal-iter-row-btn:hover .goal-iter-row-name { text-decoration: underline; text-underline-offset: 2px; }
+.goal-tab .goal-cards { display: flex; flex-direction: column; gap: 10px; padding: 2px 4px 12px; flex: 1 1 auto; min-height: 0; }
+.goal-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-elevated); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: none; }
+.goal-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.goal-card-icon { flex: none; display: inline-flex; color: var(--fg-secondary); }
+.goal-card-icon .run-spinner { width: 14px; height: 14px; }
+.goal-card-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
+.goal-card-status { flex: none; font-size: calc(13px * var(--fz)); color: var(--fg-tertiary); }
+.goal-card-dur { flex: none; font-size: calc(13px * var(--fz)); color: var(--fg-tertiary); font-variant-numeric: tabular-nums; }
+.goal-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.goal-action { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--fg-secondary); font-size: calc(13px * var(--fz)); cursor: pointer; }
+.goal-action:hover:not(:disabled) { color: var(--fg); border-color: var(--border-strong); }
+.goal-action.primary { color: var(--fg); border-color: var(--border-strong); }
+.goal-adjust-row { display: flex; flex-direction: column; gap: 6px; }
+.goal-adjust-input { width: 100%; resize: vertical; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--fg); font: calc(13px * var(--fz))/1.5 var(--font-ui); }
+.goal-adjust-actions { display: flex; gap: 6px; }
+.goal-card-error { color: var(--err); font-size: calc(13px * var(--fz)); }
+.goal-iters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.goal-iter { border-radius: var(--radius-sm); }
+.goal-iter-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 2px; border: none; background: transparent; color: var(--fg-secondary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; text-align: left; }
+.goal-iter-head:hover { color: var(--fg); }
+.goal-iter-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg-secondary); font-size: calc(12px * var(--fz)); font-variant-numeric: tabular-nums; }
+.goal-iter-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: calc(14px * var(--fz)); }
+.goal-iter-status { flex: none; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
+.goal-iter-status.passed { color: var(--ok); }
+.goal-iter-status.failed, .goal-iter-status.impossible { color: var(--err); }
+.goal-iter-status.running, .goal-iter-status.verifying { color: var(--fg-secondary); }
+.goal-iter-time { flex: none; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); font-variant-numeric: tabular-nums; }
+/* 仅在展开时显示分割线（现代简洁） */
+.goal-iter-body { padding: 6px 4px 8px 28px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; }
+.goal-criterion { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
+.goal-criterion-mark { flex: none; color: var(--fg-tertiary); }
+.goal-criterion.passed .goal-criterion-mark { color: var(--ok); }
+.goal-criterion.failed .goal-criterion-mark { color: var(--err); }
+.goal-criterion-desc { flex: 1; min-width: 0; color: var(--fg); overflow-wrap: anywhere; }
+.goal-criterion-evidence { flex-basis: 100%; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); overflow-wrap: anywhere; }
+.goal-iter-empty { color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
+.sx-session-row .session-goal-sub { color: var(--fg-tertiary); margin-left: 6px; }

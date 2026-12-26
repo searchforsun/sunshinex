@@ -13,18 +13,16 @@ const card = (pid: string, question: string): { pid: string; req: { question: st
 });
 
 describe('AskDock 单卡分页', () => {
-  it('多卡:分页在问题行上侧独立一行(左来源/右 1/N),逐题提交只发当前 pid', () => {
+  it('多卡:分页入问题行右侧槽(2026-12-26 用户裁定「不单独占一行,标题右侧预留」),逐题提交只发当前 pid', () => {
     const sendAsk = vi.fn();
     const setAskPicks = vi.fn();
     const cards = [card('p1', '第一问?'), card('p2', '第二问?')];
     const { rerender } = render(<AskDock askCards={cards} askPicks={{ p1: { labels: ['是'], custom: '' } }} setAskPicks={setAskPicks} sendAsk={sendAsk} />);
     expect(screen.getByText('第一问?')).toBeDefined();
     expect(screen.getByLabelText('ask position').textContent).toBe('1/2');
-    // 2026-11-28 十二轮：分页在问题行上侧独立一行（.ask-top-line 右端），不占问题行
-    const top = document.querySelector('.ask-top-line')!;
-    expect(top).not.toBeNull();
-    expect(top.querySelector('.sx-group-ask-pager')?.textContent).toContain('1/2');
-    expect(document.querySelector('.card-head .sx-group-ask-pager')).toBeNull();
+    // 无来源行时顶带整体不渲染,分页贴问题行右缘(.card-head 右端)
+    expect(document.querySelector('.ask-top-line')).toBeNull();
+    expect(document.querySelector('.card-head .sx-group-ask-pager')?.textContent).toContain('1/2');
     // 当前题已答 → 可直接提交,不被第二题未答卡住
     const submit = screen.getByRole('button', { name: '提交' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(false);
@@ -74,13 +72,14 @@ describe('AskDock 单卡分页', () => {
     const cards = [asked('a1', '子代理问?', 'planner'), card('a2', '本地问?')];
     const onOpenAgent = vi.fn();
     const { container } = render(<AskDock askCards={cards} askPicks={{}} setAskPicks={vi.fn()} sendAsk={vi.fn()} onOpenAgent={onOpenAgent} />);
-    // 第一题有来源行：位于问题行之上,右侧分页;卡内旧来源行隐藏
+    // 第一题有来源行:顶带只承载「来自 图标 名称」,分页入问题行右槽;卡内旧来源行隐藏
     const src = container.querySelector('.ask-top-line')!;
     expect(src).not.toBeNull();
     expect(src.textContent).toContain('来自');
     expect(src.textContent).toContain('planner');
     expect(src.querySelector('svg')).not.toBeNull();
-    expect(src.querySelector('.sx-group-ask-pager')?.textContent).toContain('1/2');
+    expect(src.querySelector('.sx-group-ask-pager')).toBeNull();
+    expect(container.querySelector('.card-head .sx-group-ask-pager')?.textContent).toContain('1/2');
     expect(container.querySelector('.ask-card-source')).toBeNull();
     // 来源名称可点跳转录(点击效果实钉——onOpenAgent 携来源身份出)
     fireEvent.click(screen.getByRole('button', { name: 'planner' }));

@@ -291,10 +291,11 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     // 蓝色只留在特殊图标：ask 选中卡/自由输入聚焦态为无边框中性浅底深浅分层
     // （2026-12-26 用户裁定「ask_question 内部还有一圈边框」——选项/自由输入卡 1px 边框退役），
     // 重试图标 hover 不变蓝
-    expect(css).toMatch(/\.ask-dock \.card-option \{[^}]*border: none;/);
+    // 基线面已上收通用 .card-option/.card-custom-card(群弹窗无 .ask-dock 作用域同享)——锚改通用面
+    expect(css).toMatch(/\.card-option \{[^}]*border: none; border-image: none;/);
     expect(css).toMatch(/\.ask-dock \.card-option\.checked \{ background: color-mix\(in srgb, var\(--fg\) 6%, transparent\)/);
-    expect(css).toMatch(/\.ask-dock \.card-custom-card \{[^}]*border: none;/);
-    expect(css).toMatch(/\.ask-dock \.card-custom-card\.active \{ background: color-mix\(in srgb, var\(--fg\) 6%, transparent\)/);
+    expect(css).toMatch(/\.card-custom-card \{[^}]*border: none; border-image: none;/);
+    expect(css).toMatch(/\.card-custom-card\.active \{ background: color-mix\(in srgb, var\(--fg\) 6%, transparent\)/);
     expect(css).not.toMatch(/\.ask-dock \.(?:card-option\.checked|card-custom-card\.active) \{[^}]*border-color/);
     // border-image 22px 宽度在 border:none 下仍画 1px 九宫格描边环——ask 卡三件套须退出全部 AA 描边/填充组
     expect(css).not.toContain(':is(.ask-dock .card-option, .ask-dock .card-custom-card)');
