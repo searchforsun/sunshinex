@@ -1,7 +1,7 @@
 import { normalizeMarkdownLinkPaths } from '../md-link-paths';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { AlarmClock, Check, Clock, Copy, Database, Sparkles, Square, SquareTerminal, Trash2 } from 'lucide-react';
+import { AlarmClock, Check, Clock, Copy, Database, Plus, Sparkles, Square, SquareTerminal, Trash2 } from 'lucide-react';
 import { useAgentActivities } from '../agent-activities-context';
 import { AgentLogo } from '../components/agent-logo';
 import { TipButton } from '../pages/chat/RunFooter';
@@ -18,6 +18,7 @@ import { useFetch } from '../use-fetch';
 import { BoardEmptyState, TabRefreshButton, useArmDelete } from './tab-bits';
 import { BusyContent } from '../components/busy';
 import { ExternalAgentStrip } from './external-agent-strip';
+import { NewExternalSessionDialog } from './new-external-session-dialog';
 import type { ExternalSessionOpBody, ExternalSessionView } from '../connection-types';
 
 /**
@@ -690,6 +691,23 @@ export function SubagentsTab({
         return undefined;
       });
   }, [conn, sessionId, loadExtViews]);
+  /** 新建外部会话入口（external-acp P4 T8）：外置档案清单挂载拉一次（入口门=非空；失败落空=
+   *  入口隐藏，T7 静默降级同口径）；弹窗提交善后=关弹窗+清单重拉+新行转录页按 label 聚焦
+   *  （openSubagent 在场才开，行未回流时仅重拉） */
+  const [extAgents, setExtAgents] = useState<Array<{ id: string; name: string; description?: string; command: string }>>([]);
+  const [newExtOpen, setNewExtOpen] = useState(false);
+  useEffect(() => {
+    // 窄 conn（旧测试桩）缺方法=零入口降级（BgTasksTab taskStop 同款守卫）
+    if (typeof conn.externalAgentsList !== 'function') return;
+    let alive = true;
+    conn.externalAgentsList().then((l) => { if (alive) setExtAgents(l); }).catch(() => {});
+    return () => { alive = false; };
+  }, [conn]);
+  const onExternalOpened = useCallback((view: ExternalSessionView): void => {
+    setNewExtOpen(false);
+    void loadExtViews();
+    openSubagent?.(view.key, view.specId);
+  }, [loadExtViews, openSubagent]);
   const rowRefs = useRef(new Map<string, HTMLElement>());
   // 行定位 nonce 消费制(后台命令页同款根修):deps 带 rows 仅为「数据未到等到场重试」,
   // 未消费 nonce 才动作;消费成功即回收信号——行更新/页签重挂零复燃(不再拽滚动+常亮)
@@ -712,9 +730,27 @@ export function SubagentsTab({
     <div className="insight-tab" aria-label={t('Subagents', '子智能体')}>
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
+        {/* 新建外部会话入口（external-acp P4 T8）：外置档案非空才显（清单拉取失败/空=隐藏静默降级） */}
+        {extAgents.length > 0 && (
+          <TipButton
+            label="new external session"
+            tip={t('New external session', '新建外部会话')}
+            icon={<Plus size={14} strokeWidth={1.75} aria-hidden="true" />}
+            onClick={() => setNewExtOpen(true)}
+          />
+        )}
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
+      {newExtOpen && (
+        <NewExternalSessionDialog
+          conn={conn}
+          sessionId={sessionId}
+          agents={extAgents}
+          onOpened={onExternalOpened}
+          onCancel={() => setNewExtOpen(false)}
+        />
+      )}
       {chrono.length === 0 ? (
         <BoardEmptyState title={t('No subagents yet', '暂无子智能体')} hint={t('Sync and background subagents will appear here.', '同步与后台子智能体会显示在这里。')} />
       ) : (

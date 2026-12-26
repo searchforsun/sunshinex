@@ -6933,3 +6933,22 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 /* 紧凑下拉:定宽可缩(长名触发钮省略,弹层选项显全名);trigger 收到条高同款 22px */
 .ext-strip .sx-dd { flex: 0 1 150px; min-width: 90px; }
 .ext-strip .sx-dd-trigger { height: 22px; padding: 0 6px; gap: 4px; border-radius: var(--radius-sm); }
+/* 续轮 prompt 行内输入(T8,ready 态在场):占余宽、22px 同条高单行;发送钮=TipButton(composer 同形 ArrowUp) */
+.ext-strip-prompt {
+  flex: 1 1 120px;
+  min-width: 80px;
+  height: 22px;
+  padding: 0 6px;
+  background: var(--surface-soft);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: calc(14px * var(--fz)) var(--font-ui);
+}
+.ext-strip-prompt:focus { outline: none; border-color: var(--accent); }
+.ext-strip-prompt::placeholder { color: var(--fg-tertiary); }
+
+/* ===== 新建外部会话弹窗(external-acp P4 T8):ModalShell 档案/首条消息/会话选项折叠+footer ===== */
+.ext-new-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 20px; overflow: auto; scrollbar-gutter: stable; }
+.ext-adv-toggle { align-self: flex-start; }
+.ext-new-foot { padding: 12px 20px; border-top: 1px solid var(--border); }

@@ -42,11 +42,29 @@ const CATALOG_FULL = {
   commands: [],
 };
 
-const connStub = (list: () => Promise<ExternalSessionView[]>) => {
+const connStub = (list: () => Promise<ExternalSessionView[]>, agents: () => Promise<unknown> = () => Promise.resolve([])) => {
   const externalSessionsList = vi.fn(list);
-  const externalSessionOp = vi.fn((_sessionId: string, _body: ExternalSessionOpBody) => Promise.resolve());
-  return { conn: { externalSessionsList, externalSessionOp } as unknown as Connection, externalSessionsList, externalSessionOp };
+  const externalSessionOp = vi.fn((_sessionId: string, _body: ExternalSessionOpBody) => Promise.resolve<unknown>(undefined));
+  const externalAgentsList = vi.fn(agents);
+  return { conn: { externalSessionsList, externalSessionOp, externalAgentsList } as unknown as Connection, externalSessionsList, externalSessionOp, externalAgentsList };
 };
+
+const EXT_AGENTS = [
+  { id: 'dsh', name: 'DeepSeek', description: 'd1', command: 'dsh' },
+  { id: 'codex', name: 'Codex', command: 'codex' },
+];
+
+const openViewOf = (key: string): ExternalSessionView => ({
+  key,
+  specId: 'dsh',
+  state: 'ready',
+  approval: 'ask',
+  catalog: { configOptions: [], commands: [] },
+  capabilities: { loadSession: false, sessionCapabilities: {}, promptCapabilities: {} },
+  startedAt: 1,
+  lastActivityAt: 1,
+  pinned: false,
+});
 
 const btn = (name: string): HTMLButtonElement => screen.getByRole('button', { name }) as HTMLButtonElement;
 
@@ -206,5 +224,133 @@ describe('SubagentsTab 外置清单降级', () => {
     expect(container.querySelector('[data-ext-strip="bg-agent"]')).toBeNull();
     expect(container.querySelector('.home-error')).toBeNull();
     expect(screen.getByText('bg-agent')).not.toBeNull();
+  });
+});
+
+describe('SubagentsTab 新建外部会话入口（external-acp P4 T8）', () => {
+  it('外置档案非空 → 页头入口在场;档案空/拉取失败 → 入口隐藏且零横幅', async () => {
+    const ok = connStub(() => Promise.resolve([]), () => Promise.resolve(EXT_AGENTS));
+    const { unmount } = render(<SubagentsTab conn={ok.conn} sessionId="s1" rows={[]} />);
+    await waitFor(() => expect(ok.externalAgentsList).toHaveBeenCalledTimes(1));
+    expect(btn('new external session')).not.toBeNull();
+    unmount();
+    // 空清单:入口不渲染
+    const empty = connStub(() => Promise.resolve([]));
+    const e2 = render(<SubagentsTab conn={empty.conn} sessionId="s1" rows={[]} />);
+    await waitFor(() => expect(empty.externalAgentsList).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: 'new external session' })).toBeNull();
+    e2.unmount();
+    // 拉取失败:静默降级零入口零横幅
+    const dead = connStub(() => Promise.resolve([]), () => Promise.reject(new Error('gone')));
+    const e3 = render(<SubagentsTab conn={dead.conn} sessionId="s1" rows={[]} />);
+    await waitFor(() => expect(dead.externalAgentsList).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: 'new external session' })).toBeNull();
+    expect(e3.container.querySelector('.home-error')).toBeNull();
+    e3.unmount();
+  });
+
+  it('入口 → 弹窗 → 提交 {action:open, specId, prompt} 精确体 → 成功关弹窗+清单重拉+新键开转录页', async () => {
+    const { conn, externalSessionOp, externalSessionsList } = connStub(
+      () => Promise.resolve([]),
+      () => Promise.resolve(EXT_AGENTS),
+    );
+    externalSessionOp.mockImplementation(() => Promise.resolve<unknown>(openViewOf('ext-dsh-1')));
+    const openSubagent = vi.fn();
+    render(<SubagentsTab conn={conn} sessionId="s1" rows={[]} openSubagent={openSubagent} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'new external session' }));
+    // 弹窗开:档案下拉+首条消息在场
+    expect(btn('external profile')).not.toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'first message' }), { target: { value: 'hi' } });
+    fireEvent.click(btn('Open session'));
+    await waitFor(() =>
+      expect(externalSessionOp).toHaveBeenCalledWith('s1', { action: 'open', specId: 'dsh', prompt: 'hi' }),
+    );
+    // 成功:弹窗关、清单重拉(rows 无外置行 → 挂载零拉取,open 后重拉=首拉 1 次)、新行转录页按 label 开
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'first message' })).toBeNull());
+    await waitFor(() => expect(externalSessionsList).toHaveBeenCalledTimes(1));
+    expect(openSubagent).toHaveBeenCalledWith('ext-dsh-1', 'dsh');
+  });
+
+  it('弹窗提交失败 → 页面横幅不在弹窗内重复、弹窗不关', async () => {
+    const { conn, externalSessionOp } = connStub(
+      () => Promise.resolve([]),
+      () => Promise.resolve(EXT_AGENTS),
+    );
+    externalSessionOp.mockImplementation(() => Promise.reject(new Error('endpoint dead')));
+    const { container } = render(<SubagentsTab conn={conn} sessionId="s1" rows={[]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'new external session' }));
+    fireEvent.click(btn('Open session'));
+    // 弹窗保持开(表单保留可重试);错误归弹窗内行内呈现
+    await waitFor(() => expect(screen.getByRole('alert').textContent).contains('endpoint dead'));
+    expect(screen.queryByRole('textbox', { name: 'first message' })).not.toBeNull();
+    expect(container.querySelector('.insight-tab > .home-error')).toBeNull();
+  });
+});
+
+describe('SubagentsTab 控制条续轮 prompt（external-acp P4 T8）', () => {
+  it('ready 态行内输入+发送 → op {action:prompt, key, prompt};成功后输入清空', async () => {
+    const { conn, externalSessionOp } = connStub(() => Promise.resolve([viewOf({ key: 'bg-agent', state: 'ready' })]));
+    externalSessionOp.mockImplementation(() => Promise.resolve<unknown>({ started: true, key: 'bg-agent' }));
+    render(<SubagentsTab conn={conn} sessionId="s1" rows={[rowOf({ key: 'task_1', name: 'bg-agent', externalAgent: 'dsh' })]} />);
+    const input = (await screen.findByRole('textbox', { name: 'prompt bg-agent' })) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'follow up' } });
+    fireEvent.click(btn('send prompt bg-agent'));
+    await waitFor(() =>
+      expect(externalSessionOp).toHaveBeenCalledWith('s1', { action: 'prompt', key: 'bg-agent', prompt: 'follow up' }),
+    );
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'prompt bg-agent' }) as HTMLInputElement).value).toBe(''));
+  });
+
+  it('Enter 键同发送;空输入发送钮不触发 op', async () => {
+    const { conn, externalSessionOp } = connStub(() => Promise.resolve([viewOf({ key: 'bg-agent', state: 'ready' })]));
+    render(<SubagentsTab conn={conn} sessionId="s1" rows={[rowOf({ key: 'task_1', name: 'bg-agent', externalAgent: 'dsh' })]} />);
+    const input = await screen.findByRole('textbox', { name: 'prompt bg-agent' });
+    // 空输入:点击/回车零 op
+    fireEvent.click(btn('send prompt bg-agent'));
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(externalSessionOp).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: 'via enter' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() =>
+      expect(externalSessionOp).toHaveBeenCalledWith('s1', { action: 'prompt', key: 'bg-agent', prompt: 'via enter' }),
+    );
+  });
+
+  it('turn 态零输入行(仅 ready 显)', async () => {
+    const { conn, externalSessionOp } = connStub(() =>
+      Promise.resolve([viewOf({ key: 'bg-agent', state: 'turn', catalog: CATALOG_FULL })]),
+    );
+    const { container } = render(
+      <SubagentsTab conn={conn} sessionId="s1" rows={[rowOf({ key: 'task_1', name: 'bg-agent', externalAgent: 'dsh' })]} />,
+    );
+    await waitFor(() => expect(container.querySelector('[data-ext-strip="bg-agent"]')).not.toBeNull());
+    expect(screen.queryByRole('textbox', { name: 'prompt bg-agent' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'send prompt bg-agent' })).toBeNull();
+    expect(externalSessionOp).not.toHaveBeenCalled();
+  });
+
+  it('在途:输入/发送/既有控件全禁用+连点零重复,收尾复位', async () => {
+    let resolveOp: (() => void) | undefined;
+    const { conn, externalSessionOp } = connStub(() => Promise.resolve([viewOf({ key: 'bg-agent', catalog: CATALOG_FULL })]));
+    externalSessionOp.mockImplementation(
+      () => new Promise<void>((resolve) => { resolveOp = () => resolve(); }),
+    );
+    render(<SubagentsTab conn={conn} sessionId="s1" rows={[rowOf({ key: 'task_1', name: 'bg-agent', externalAgent: 'dsh' })]} />);
+    const input = await screen.findByRole('textbox', { name: 'prompt bg-agent' });
+    fireEvent.change(input, { target: { value: 'busy send' } });
+    fireEvent.click(btn('send prompt bg-agent'));
+    await waitFor(() => expect(externalSessionOp).toHaveBeenCalledTimes(1));
+    expect((screen.getByRole('textbox', { name: 'prompt bg-agent' }) as HTMLInputElement).disabled).toBe(true);
+    expect(btn('send prompt bg-agent').disabled).toBe(true);
+    expect(btn('send prompt bg-agent').getAttribute('aria-busy')).toBe('true');
+    // 既有控件一并禁用(mode/model/Stop)
+    expect(btn('mode bg-agent').disabled).toBe(true);
+    expect(btn('stop external bg-agent').disabled).toBe(true);
+    fireEvent.click(btn('send prompt bg-agent'));
+    expect(externalSessionOp).toHaveBeenCalledTimes(1);
+    // 收尾复位
+    await act(async () => { resolveOp?.(); });
+    await waitFor(() => expect(btn('send prompt bg-agent').disabled).toBe(false), { timeout: 3000 });
+    expect((screen.getByRole('textbox', { name: 'prompt bg-agent' }) as HTMLInputElement).disabled).toBe(false);
   });
 });
