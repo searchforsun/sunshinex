@@ -22,6 +22,14 @@ const GUI_LOCAL_COMMANDS: ReadonlyArray<{ cmd: string; fallbackDesc: string }> =
   { cmd: '/btw', fallbackDesc: 'quick questions in a side session' },
   { cmd: '/side', fallbackDesc: 'side questions, alias of btw' },
 ];
+const GUI_LOCAL_CMDS = new Set(GUI_LOCAL_COMMANDS.map((c) => c.cmd));
+
+/** 芯片注册名（knownSlashCommands）：GUI 本地命令（/btw /side）不入册——它们是客户端拦截面
+ *  动作而非模型命令，入册会把用户气泡/输入框里的 /btw 文本渲染成命令芯片（2026-12-26 用户
+ *  报障「/btw 的 chip 渲染不对」）；面板清单仍含（可发现可插入），芯片面按普通文本走 */
+export function knownSlashCommandNames(commands: readonly string[]): string[] {
+  return commands.filter((c) => !GUI_LOCAL_CMDS.has(c));
+}
 
 /** GUI 本地命令并入 /commands 载荷（渲染面纯增广;daemon 载荷本身不变——D125 契约不受影响） */
 export function augmentGuiLocalCommands(d: { commands: string[]; descriptions: Record<string, string>; supported: string[]; argless?: string[]; freeText?: string[] }): typeof d {
@@ -155,7 +163,7 @@ export function useCommandPalette(
   useEffect(reloadSkills, [reloadSkills]);
   /** 在册命令/技能名注册（粘贴 `/cmd` 文本反解析成实体 chip 的判据；面板装载即刷新） */
   useEffect(() => {
-    setKnownSlashCommands(cmdData?.commands ?? [], skills.flatMap((s) => (s.pluginId !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
+    setKnownSlashCommands(knownSlashCommandNames(cmdData?.commands ?? []), skills.flatMap((s) => (s.pluginId !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
   }, [cmdData, skills]);
   const getCmdDataReady = useCallback((): Promise<CmdData | null> => cmdReady ?? Promise.resolve(null), []);
   return { cmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady };
