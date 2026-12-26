@@ -1046,10 +1046,10 @@ export function builtinTools(
       for (const item of raw) {
         const o = (item ?? {}) as Record<string, unknown>;
         const title = typeof o.title === 'string' ? o.title : undefined;
-        // desc 卡面单行硬钳(「描述一点过要严格限制长度」):40 字符截断加省略号,
+        // desc 卡面单行硬钳(「描述一点过要严格限制长度」):总长恒 40(37+ASCII 三点省略号),
         // 模型超长也落卡不破版;细节归文件本身
         const descRaw = typeof o.desc === 'string' ? o.desc : undefined;
-        const desc = descRaw !== undefined && [...descRaw].length > 40 ? [...descRaw].slice(0, 39).join('') + '…' : descRaw;
+        const desc = descRaw !== undefined && [...descRaw].length > 40 ? [...descRaw].slice(0, 37).join('') + '...' : descRaw;
         if (o.kind === 'file') {
           const p = typeof o.path === 'string' ? o.path.trim() : '';
           if (p === '') throw new CodedToolError('INVALID_ARG', 'kind=file requires path');
@@ -1183,7 +1183,7 @@ export function makeAskQuestionTool(askSeam: AskUserSeam): RegisteredTool {
       const allowCustom = input.allowCustom === true;
       const req: AskUserRequest = {
         question,
-        options: allowCustom ? [...options, { label: 'Other…' }] : options,
+        options: allowCustom ? [...options, { label: 'Other...' }] : options,
         ...(multiple ? { multiple: true } : {}),
         ...(allowCustom ? { customIndex: options.length } : {}),
       };

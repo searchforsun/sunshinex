@@ -28,6 +28,7 @@ import { describeIncomplete } from './stop-reason';
 import { ContextManager, compactSessionChain, sessionContextBreakdown } from '../harness/context';
 import { resolveRunWindow, wakeMaxChainEnv } from '../config/termination-config';
 import { agentsInitGoal } from '../harness/agents-init';
+import { schedulerGoal, agentTeamGoal, swarmGoal } from '../harness/task-recipes';
 import * as fs from 'fs';
 import * as path from 'path';
 import { SessionJournal, newSessionId, markSessionArchived, purgeSession, purgeSideJournals, readSessionMeta, writeSessionMeta } from '../session/journal';
@@ -1005,16 +1006,21 @@ export class SessionController {
     if (cmd === '/init') {
       // Claude Code /init 同款模型驱动：发起真实分析任务，模型自行 read/ls/grep 感知代码库并 write 生成/完善 AGENTS.md；
       // 写盘经安全链（manual 模式经 asker 审批）；AGENTS.md 属会话开始冻结快照，assemble 不逐轮读盘——
-      // 写盘后由下方 reloadContext() 刷新快照对新内容生效（中途其余改盘保持冻结，见任务收束块注释）
+      // 写盘后由下方 reloadContext() 刷新快照对新内容生效（中途其余改盘保持冻结，见任务收束块注释）。
+      // 2026-12-26 用户裁定「init 不再是单独的调用接口，而是注入提示词」：fork 隔离退役——
+      // 写法策略经 init-guide 槽解析后以链尾 note 注入主链，指令行=用户尾参（无参=一行英文任务锚，链面恒英文单语）
       if (this.state.status !== 'idle') {
         this.pushNotice(t('A task is running; /init unavailable now', '当前有任务进行中，暂不能执行 /init'), 'warn');
         return;
       }
+      const arg = text.slice(cmd.length).trim();
       const p = path.join(this.root, 'AGENTS.md');
       const existed = fs.existsSync(p);
-      // 提示词属内部实现不上屏，仅一行启动提示；分析过程经工具实时流可见；fork 隔离——verbose 提示词不进会话链
+      // 提示词以链尾 note 注入（内部装配机制），仅一行启动提示上屏；分析过程经工具实时流可见
       this.pushNotice(existed ? t('/init: analyzing project, updating AGENTS.md…', '/init：分析项目，完善 AGENTS.md…') : t('/init: analyzing project, generating AGENTS.md…', '/init：分析项目，生成 AGENTS.md…'));
-      await this.runTaskFlow(t('/init: analyze project and write AGENTS.md', '/init：分析项目并写入 AGENTS.md'), { forkInstruction: agentsInitGoal(this.root, existed, resolvePromptSlot('init-guide', this.root).body) });
+      const recipe = agentsInitGoal(this.root, existed, resolvePromptSlot('init-guide', this.root).body) + (arg !== '' ? `\n\nUser directives: ${arg}` : '');
+      this.runtime.harness.context.appendChain([{ action: 'note', observation: recipe }]);
+      await this.runTaskFlow(arg !== '' ? arg : 'Analyze the project and write the AGENTS.md convention file.');
       // 回执只按落盘事实（模型经安全链 write；任务中断时不虚报成功）
       const written = fs.existsSync(p);
       if (written) {
@@ -1279,15 +1285,49 @@ export class SessionController {
         return;
       }
       // 模板为内部装配机制（规格 2026-09-16-goal-template D1/D5）：/goal 后一切即目标文本，恒走缺省标准环
+      // 2026-12-26 用户复裁定「不是真的只有提示词，有一定机制做保证」：命令保留提示词注入入口（目标即验收条件，
+      // 内嵌判据/系统执证证据入 judge），执行由验收修正环引擎自动裁决-修正直至通过（有轮次/时长护栏）
       const goal = text.slice(cmd.length).trim();
       if (!goal) {
         this.pushNotice(t(
           'Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (验收标准：t1=…)',
-          '用法：/goal <目标>——运行验收修正环，直至目标条件满足；目标用一句可度量的终态描述（如 /goal src/auth 测试全绿），复杂目标可内嵌多判据（验收标准：t1=…）',
+          '用法：/goal <目标>——运行自动验收修正环，直至目标条件满足；目标用一句可度量的终态描述（如 /goal src/auth 测试全绿），复杂目标可内嵌多判据（验收标准：t1=…）',
         ), 'warn');
         return;
       }
       await this.runGoalFlow(goal);
+      return;
+    }
+    if (cmd === '/scheduler' || cmd === '/agent-team' || cmd === '/swarm') {
+      // 提示词注入命令（2026-12-26 用户裁定「内置命令=注入特殊的提示词，不执行系统命令」）：
+      // 作业指引经任务配方构造（策略正文=对应槽位解析产物）以链尾 note 注入主链，
+      // 模型用既有工具面完成工作（create_scheduled_task / 智能体团队八件套 / dispatch_task）
+      if (this.state.status !== 'idle') {
+        this.pushNotice(t(`A task is running; ${cmd} unavailable now`, `当前有任务进行中，暂不能执行 ${cmd}`), 'warn');
+        return;
+      }
+      if (cmd === '/scheduler' && !this.runtime.harness.tools.has('create_scheduled_task')) {
+        // 定时创建接缝仅桌面 daemon 装配（TUI/CLI 缺席=工具不注册）——如实告知而非让模型空手撞墙
+        this.pushNotice(t('Scheduled task creation is available in desktop sessions only (create_scheduled_task tool unavailable here)', '定时任务创建仅在桌面会话可用（当前环境无 create_scheduled_task 工具）'), 'warn');
+        return;
+      }
+      const arg = text.slice(cmd.length).trim();
+      if (arg === '') {
+        this.pushNotice(cmd === '/scheduler'
+          ? t('Usage: /scheduler <request> — creates a scheduled task from your natural-language request', '用法：/scheduler <需求>——按自然语言需求创建定时任务')
+          : cmd === '/agent-team'
+            ? t('Usage: /agent-team <request> — creates an agent team for your request', '用法：/agent-team <需求>——为需求创建智能体团队')
+            : t('Usage: /swarm <task> — assembles a team and completes the task in collaboration', '用法：/swarm <任务>——组建团队协作完成任务'), 'warn');
+        return;
+      }
+      const recipe = cmd === '/scheduler'
+        ? schedulerGoal(arg, resolvePromptSlot('scheduler-guide', this.root).body)
+        : cmd === '/agent-team'
+          ? agentTeamGoal(arg, resolvePromptSlot('agent-team-guide', this.root).body)
+          : swarmGoal(arg, resolvePromptSlot('swarm-guide', this.root).body);
+      this.pushNotice(t(`✻ ${cmd}: ${arg}`, `✻ ${cmd}：${arg}`));
+      this.runtime.harness.context.appendChain([{ action: 'note', observation: recipe }]);
+      await this.runTaskFlow(arg);
       return;
     }
     if (cmd === '/memory') return memoryList(this);

@@ -96,7 +96,7 @@ describe('ArchiveSection 归档会话层(侧栏整替面)', () => {
 
   it('加载中(rows=null)与空态(rows=[])占位', () => {
     const { rerender } = render(<ArchiveSection rows={null} busy={false} onOpenSession={() => {}} onUnarchive={() => {}} onDelete={() => {}} />);
-    expect(screen.getByText('加载中…')).toBeDefined();
+    expect(screen.getByText('加载中...')).toBeDefined();
     rerender(<ArchiveSection rows={[]} busy={false} onOpenSession={() => {}} onUnarchive={() => {}} onDelete={() => {}} />);
     expect(screen.getByText('暂无归档会话')).toBeDefined();
   });

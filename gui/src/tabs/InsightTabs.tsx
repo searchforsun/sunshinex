@@ -268,7 +268,7 @@ export function BgTasksTab({
                             <span className="exec-output">
                               {stripAnsi(r.outputTail)}
                               {r.outputTruncated === true && `
-…${t('output truncated (showing last 4KB)', '输出已截断(仅示末 4KB)')}`}
+...${t('output truncated (showing last 4KB)', '输出已截断(仅示末 4KB)')}`}
                             </span>
                           </>
                         )}

@@ -110,7 +110,7 @@ function UserImageStrip({ conn, root, images, onOpen }: { conn?: Connection | nu
 }
 /** 用户文本纯渲染单点(2026-12-17 用户实测「子智能体气泡里 [x](skill:x) 没格式化成芯片」):
  *  用户气泡不做 md 格式化(标题/加粗/代码块一律原文),但 @文件 /命令 ⟦引用⟧ 与实体 mdlink
- *  (session:/skill:/cmd:/team: …) 走 chip 高亮;发送期落档的 browser-element 全文围栏折叠回芯片。
+ *  (session:/skill:/cmd:/team: ...) 走 chip 高亮;发送期落档的 browser-element 全文围栏折叠回芯片。
  *  主对话用户气泡 / 子智能体转录气泡 / 团队成员消息三面同源,避免各写一份漏格式。 */
 export function PlainUserText({ md, onOpenFile }: { md: string; onOpenFile?: (p: string) => void }): JSX.Element | null {
   if (md.trim() === '') return null;

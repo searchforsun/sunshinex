@@ -39,7 +39,7 @@ describe('entity chip rendering & interactions', () => {
       '团队 [攻关队](team:team_1)，',
       '后台命令 [跑测试](bg:task_bg1)，',
       '团队任务 [修测试](board:t7)，',
-      '原始记录 [sess_f58….jsonl](D:/MyWorkStation/sunshinex/projects/p/data/sessions/sess_raw1.jsonl) 与 [app.ts](./src/app.ts)。',
+      '原始记录 [sess_f58....jsonl](D:/MyWorkStation/sunshinex/projects/p/data/sessions/sess_raw1.jsonl) 与 [app.ts](./src/app.ts)。',
     ].join(' ');
 
     const { container } = render(

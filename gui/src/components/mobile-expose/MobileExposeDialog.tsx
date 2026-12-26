@@ -97,7 +97,7 @@ export function MobileExposeDialog(props: {
   const saveCustom = (): void => {
     if (onSaveCustomHost === undefined || savingCustom) return;
     // token 兼容整条安装命令（「只给参数」形态：CF 后台给的是
-    // `cloudflared-…exe service install eyJ…` 整条——共享提取器与 CLI 同源，用户不用手抠）
+    // `cloudflared-...exe service install eyJ...` 整条——共享提取器与 CLI 同源，用户不用手抠）
     const token = extractTunnelToken(tokenDraft);
     setSavingCustom(true);
     void onSaveCustomHost(hostDraft.trim(), token).then((err) => {
@@ -170,7 +170,7 @@ export function MobileExposeDialog(props: {
                 <div className="sx-expose-center" role="status">
                   <span className="run-spinner sx-expose-big-spinner" aria-hidden="true" />
                   <p className="sx-expose-center-title">
-                    {t('Establishing link…', '正在建立链接…')}
+                    {t('Establishing link...', '正在建立链接...')}
                   </p>
                 </div>
               )}
@@ -195,7 +195,7 @@ export function MobileExposeDialog(props: {
               )}
               {state.status === 'running' && link === undefined && (
                 <p className="sx-agent-desc" role="status">
-                  {t('Waiting for the tunnel address…', '等待隧道地址…')}
+                  {t('Waiting for the tunnel address...', '等待隧道地址...')}
                 </p>
               )}
               {/* C 端运行态(参考稿+「显示手机是否连接」):状态卡在上(手机连接态+
@@ -243,7 +243,7 @@ export function MobileExposeDialog(props: {
                 <div className="sx-expose-qr-wrap">
                   {qr === '' ? (
                     <p className="sx-agent-desc" role="status">
-                      {t('Generating QR code…', '二维码生成中…')}
+                      {t('Generating QR code...', '二维码生成中...')}
                     </p>
                   ) : (
                     <img src={qr} alt={t('Remote access QR code', '远程访问二维码')} width={QR_SIZE} height={QR_SIZE} />
@@ -372,7 +372,7 @@ export function MobileExposeDialog(props: {
                       id="sx-expose-custom-token"
                       type={tokenVisible ? 'text' : 'password'}
                       value={tokenDraft}
-                      placeholder={t('eyJ… (or paste the full install command)', 'eyJ…（整条安装命令也行）')}
+                      placeholder={t('eyJ... (or paste the full install command)', 'eyJ...（整条安装命令也行）')}
                       spellCheck={false}
                       onChange={(e) => setTokenDraft(e.target.value)}
                     />

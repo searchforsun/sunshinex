@@ -31,7 +31,7 @@ export interface ChatEntry {
    *  tool-result 事件 payload.images 原位落条——ToolEntry 缩略行数据源) */
   images?: string[];
   /** user:跨 Sunx 消息来源(内核条目直映)——气泡上方归因行(SunxIcon+名称+点击跳转
-   *  发送方实例)数据源;display 侧剥 `[fromSunx: …] ` 前缀,归因走本字段渲染。runSeq=发送方轮次锚
+   *  发送方实例)数据源;display 侧剥 `[fromSunx: ...] ` 前缀,归因走本字段渲染。runSeq=发送方轮次锚
    *  (点击归因行定位到发送方会话的该轮;缺席=只打开会话) */
   fromSunx?: { id: string; name: string; runSeq?: number; kind?: 'sunx' | 'group' };
   /** user:轮内插入（内核 insert 字段直映；缺省时由 isMidRunInsert 轮序启发式兜底） */
@@ -209,7 +209,7 @@ const mapCache = new WeakMap<KernelState, {
 let seedGenCounter = 0;
 
 /** G14.90/G14.106 显示过滤:P10 起裁定单点在内核(isQuietNotice),TUI/GUI 同源——本模块只消费 */
-/** 记忆/技能收口旁路通知（`[memory] saved|updated: …` / `[skills] learned|updated: …`）。
+/** 记忆/技能收口旁路通知（`[memory] saved|updated: ...` / `[skills] learned|updated: ...`）。
  *  显示位置规则（「不要一直拖到尾部,就原地显示;流式输出最终正文不要隔断
  *  而已」——取代旧「轮尾统一落列」裁定）:只在与正文流相邻时暂存——通知落在正文流末尾
  *  （下一工具行/轮边界前），正文不夹断;其余位置（工具行走廊里 mem/skill 工具旁产生）**原地**落列，

@@ -176,7 +176,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
             ref={inputRef}
             autoFocus
             value={query}
-            placeholder={t('Search projects, sessions, settings, actions…', '搜索项目、会话、设置项、操作…')}
+            placeholder={t('Search projects, sessions, settings, actions...', '搜索项目、会话、设置项、操作...')}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -223,7 +223,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
           {showSessions && (
             <>
               <SearchSectionHead label={t('Sessions', '会话')} />
-              {allSessions === null && <div className="sx-search-empty">{t('Loading sessions…', '正在加载会话…')}</div>}
+              {allSessions === null && <div className="sx-search-empty">{t('Loading sessions...', '正在加载会话...')}</div>}
               {sessions.map((r, i) => {
                 const index = sessionOffset + i;
                 // G14.2xx running 身份按会话记(runningIds 含本行映射会话);他会话看 daemon 标注
@@ -253,7 +253,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
           {showSunx && (
             <>
               <SearchSectionHead label="SUNX" />
-              {allSunx === null && <div className="sx-search-empty">{t('Loading SUNX sessions…', '正在加载 SUNX…')}</div>}
+              {allSunx === null && <div className="sx-search-empty">{t('Loading SUNX sessions...', '正在加载 SUNX...')}</div>}
               {sunx.map((r, i) => {
                 const index = sunxOffset + i;
                 const { running } = sessionStatusOf(r);
@@ -283,7 +283,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
           {showSchedules && (
             <>
               <SearchSectionHead label={t('Scheduled tasks', '定时任务')} />
-              {schedules === null && <div className="sx-search-empty">{t('Loading scheduled tasks…', '正在加载定时任务…')}</div>}
+              {schedules === null && <div className="sx-search-empty">{t('Loading scheduled tasks...', '正在加载定时任务...')}</div>}
               {scheduleHits.map((job, i) => {
                 const index = scheduleOffset + i;
                 const label = job.name !== '' ? job.name : job.prompt;

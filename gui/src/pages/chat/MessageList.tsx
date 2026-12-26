@@ -699,7 +699,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     }
     return undefined;
   }, [entries]);
-  /** 在途轮已被折叠(用户点了「运行中 …」行):该轮 seg 块走 runFolded 面 */
+  /** 在途轮已被折叠(用户点了「运行中 ...」行):该轮 seg 块走 runFolded 面 */
   const liveRunFolded = liveRunKey !== undefined && collapsedRuns.has(liveRunKey);
   /** 在途轮块集(run 条起、到下个 user 前):行亮度调档作用域(与折叠无关,只随运行态变)。
    *  4B-1 引用稳定化:集合只随「在途轮 key」或块序列结构翻面而变——尾槽补丁(span 换新键序

@@ -89,7 +89,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     expect(screen.getByRole('button', { name: bi('Cancel', '取消') })).toBeDefined();
   });
 
-  it('设备下拉含状态点(●已连接 ○降级 ⨯错误,dp-src-dot 令牌)+host:port 副行;「＋ 添加远程设备…」入口在场', async () => {
+  it('设备下拉含状态点(●已连接 ○降级 ⨯错误,dp-src-dot 令牌)+host:port 副行;「＋ 添加远程设备...」入口在场', async () => {
     const conn = makeConn();
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: bi('Device', '设备') }));
@@ -97,7 +97,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     expect(document.querySelector('.dp-src-dot.is-ready')!.textContent).toBe('●'); // ready=●
     expect(document.querySelector('.dp-src-dot.is-error')!.textContent).toBe('⨯'); // error=⨯
     expect(screen.getByRole('menuitem', { name: /Office server/ }).textContent).toContain('u@10.0.0.5:22'); // host:port 副行
-    expect(screen.getByRole('menuitem', { name: bi('Add remote device…', '添加远程设备…') })).toBeDefined();
+    expect(screen.getByRole('menuitem', { name: bi('Add remote device...', '添加远程设备...') })).toBeDefined();
     expect(document.querySelector('.proj-pop .proj-rows-scroll')).not.toBeNull(); // 设备行区 138px=4 行内滚(2026-12-07 用户裁定「参考项目选择」)
   });
 
@@ -105,7 +105,7 @@ describe('ProjectCreateDialog(公共项目组件·组件一)', () => {
     const conn = makeConn();
     render(<ProjectCreateDialog conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: bi('Device', '设备') }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add remote device…', '添加远程设备…') }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add remote device...', '添加远程设备...') }));
     // SSH 弹窗(portal)展开 RemoteHostForm——表单字段圈定弹窗内(2026-12-07 字段名改「设备」,
     // 与外层创建弹窗设备条同名,须 within 圈定)
     const sshDlg = await screen.findByRole('dialog', { name: bi('Add remote host', '添加远程主机') });

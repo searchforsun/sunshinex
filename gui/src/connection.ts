@@ -127,7 +127,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
   }
 
   /** GET 带 opError 应答（remoteDirpicker 专面,Task 12;T11 审查携带收敛）:GET 失败原走 getJson
-   *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接…请先连接」类引导直达
+   *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接...请先连接」类引导直达
    *  DirPicker 弹窗错误行,须读体透出 {error}。体缺/非 JSON/无 error 字段回落旧格式（opError 容错面） */
   async function getJsonOp<T>(path: string): Promise<T> {
     const res = await fetchGet(path);
@@ -769,7 +769,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     remoteDirpicker(host: string, path?: string): Promise<DirPickerResp> {
       // 远程目录浏览（T12 弹窗数据源）：应答 {path,parent,dirs} 与本地 dirpicker 同形；
       // host 必带（服务端 400 守卫），path 缺省省参（服务端 '/'，远端根）。
-      // 失败走 getJsonOp→opError 透服务端中文（T11 审查携带:裸 status 丢「远程主机未连接…」
+      // 失败走 getJsonOp→opError 透服务端中文（T11 审查携带:裸 status 丢「远程主机未连接...」
       // 引导文案,T12 弹窗错误行要原样示出）
       const q = new URLSearchParams({ host });
       if (path !== undefined) q.set('path', path);

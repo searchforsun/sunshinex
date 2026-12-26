@@ -65,7 +65,7 @@ export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initia
       localStorage.setItem(`sx-draft:${key}`, inputMirrorRef.current);
       // 芯片内容账本随草稿同键持久化(「重启后草稿片段也要加载出来」):
       // 文本恢复了、账本(内存态)不恢复=芯片空壳 hover/发送皆失。
-      // 输入根治两道闸:①草稿无 ⟦…⟧ token 就不写账本(纯文本草稿下账本与草稿
+      // 输入根治两道闸:①草稿无 ⟦...⟧ token 就不写账本(纯文本草稿下账本与草稿
       // 无关,而账本存 @文件全文可达成百 KB——每次全量 stringify 纯浪费,打字首键的冷却直写
       // 正撞在这条上);②带芯片时限流 5s(芯片内容不随普通按键变化,无需随草稿同步刷盘)
       const text = inputMirrorRef.current;

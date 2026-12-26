@@ -13,6 +13,7 @@ import { zoomScale } from '../ui-zoom';
 import { FIXED_MENU_POP_Z } from '../ui-util';
 import { FileIcon, hasFileTypeIcon } from '../file-icon';
 import { TAB_REGISTRY, TAB_ICONS, tabEntry } from './registry';
+import { TAB_CUT_FADE_MAX, markTitleCut } from './cut-fade';
 import { disambiguateTabTitles, type ClosedTab } from './tab-state';
 import { TabSearchPop } from './TabSearchPop';
 import { useDeveloperMode } from '../developer-mode';
@@ -118,10 +119,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   const [plusPinned, setPlusPinned] = useState(false);
   useLayoutEffect(() => {
     const mark = (): void => {
-      for (const [, el] of titleRefs.current) {
-        if (el.scrollWidth > el.clientWidth + 1) el.setAttribute('data-cut', '');
-        else el.removeAttribute('data-cut');
-      }
+      for (const [, el] of titleRefs.current) markTitleCut(el, TAB_CUT_FADE_MAX);
       const el = scrollRef.current;
       if (el !== null) setPlusPinned(el.scrollWidth > el.clientWidth + 1);
     };

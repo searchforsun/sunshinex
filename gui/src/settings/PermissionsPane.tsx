@@ -195,7 +195,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
         </div>
       )}
       {permsError !== '' && <p className="home-error" role="alert">{permsError}</p>}
-      {perms === null && permsError === '' && <p className="home-loading">{t('Loading permissions…', '加载权限…')}</p>}
+      {perms === null && permsError === '' && <p className="home-loading">{t('Loading permissions...', '加载权限...')}</p>}
       {perms !== null && (
         <>
           {/* 求值说明条:命中效果与生效时机均不可从 UI 推导(L52 保留面) */}

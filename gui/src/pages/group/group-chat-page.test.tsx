@@ -358,7 +358,7 @@ describe('GroupChatPage', () => {
     const input = screen.getByPlaceholderText('使用 @ 选择成员，@全体成员 进行分派') as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: '@' } });
     expect(await screen.findByRole('menuitem', { name: /全体成员/ })).toBeDefined();
-    expect(screen.queryByPlaceholderText('筛选成员…')).toBeNull(); // 筛选行退役
+    expect(screen.queryByPlaceholderText('筛选成员...')).toBeNull(); // 筛选行退役
     // 模型弹层:主对话同件=模型行+强度滑条;选中模型不收口(外点/再点收)
     fireEvent.click(screen.getByRole('button', { name: '模型' }));
     expect(await screen.findByRole('menuitem', { name: '跟随成员' })).toBeDefined();

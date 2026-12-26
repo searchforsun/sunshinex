@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { pathBasename } from '../ui-util';
 import { TerminalTab } from './TerminalTab';
+import { TAB_CUT_FADE_MAX, markTitleCut } from './cut-fade';
 import { useDragSort } from '../use-drag-sort';
 
 /**
@@ -160,10 +161,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
   }, [renaming]);
   useLayoutEffect(() => {
     const mark = (): void => {
-      for (const [, el] of nameRefs.current) {
-        if (el.scrollWidth > el.clientWidth + 1) el.setAttribute('data-cut', '');
-        else el.removeAttribute('data-cut');
-      }
+      for (const [, el] of nameRefs.current) markTitleCut(el, TAB_CUT_FADE_MAX);
       const el = stripRef.current;
       if (el !== null) setPlusPinned(el.scrollWidth > el.clientWidth + 1);
     };

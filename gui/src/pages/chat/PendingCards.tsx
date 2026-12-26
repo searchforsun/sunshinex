@@ -138,7 +138,7 @@ export function AskCard({ req, pick, onPick, onOpenAgent, headRight, hideSource 
             aria-label="custom answer"
             className="card-custom"
             value={pick.custom}
-            placeholder={t('Other… free input', '其他… 自由输入')}
+            placeholder={t('Type your answer...', '输入你的回答...')}
             onFocus={() => {
               setCustomFocused(true);
               // 单选互斥:点自由输入=选中输入卡,上方单选去选中

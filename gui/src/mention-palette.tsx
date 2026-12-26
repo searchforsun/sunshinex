@@ -895,7 +895,7 @@ export function expandFileRefs(
 }
 
 /** 元素/终端片段引用发送期展开(「实际内容 agent 知道即可,composer 只显简标识」):
- *  ⟦…⟧ token → 账本(refContents)中的全量内容(围栏包裹);无账本命中原样保留 */
+ *  ⟦...⟧ token → 账本(refContents)中的全量内容(围栏包裹);无账本命中原样保留 */
 export function expandRefContents(text: string, contents: ReadonlyMap<string, string>): string {
   return text.replace(/⟦([^⟧]{1,120})⟧/g, (raw, rawInner: string) => {
     // 注册表兜底:编辑回填重 token 化只写注册表即可全链生效(气泡 hover/重发展开)

@@ -286,7 +286,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
         scopeConn={conn} searchPlaceholder={t('Search agents', '搜索智能体')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
-      {data === null && loadError === '' && <EmptyState text={t('Loading agents…', '加载智能体清单…')} />}
+      {data === null && loadError === '' && <EmptyState text={t('Loading agents...', '加载智能体清单...')} />}
       {data !== null && (
         <>
           <h3 className="sx-settings-sec">

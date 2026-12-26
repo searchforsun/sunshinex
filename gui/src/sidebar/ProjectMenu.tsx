@@ -604,7 +604,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     [conn, loadArchived, loadWorkspaces, reloadOpenGroups, reloadChannel, reloadSunx, reportActionError],
   );
 
-  /** 归档层行点击（「归档的sunx无法打开吗？又没有删除」/session/sun-…/attach 400）：
+  /** 归档层行点击（「归档的sunx无法打开吗？又没有删除」/session/sun-.../attach 400）：
    *  归档 SUNX 专域行必须走 attachSunx 直寻址——standard newSession+attach 在 projects 区找不到域档
    *  （sunx 档在 ~/.sunshinex/sunx/<jid>/data）=400；通道/session 域沿用 attachJournal（行 root=域目录） */
   const openArchivedRow = useCallback((root: string, journalId: string, updatedAt?: number): void => {

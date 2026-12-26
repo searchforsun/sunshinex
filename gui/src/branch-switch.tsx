@@ -65,7 +65,7 @@ export function useBranchSwitch(opts: {
               </p>
               <p className="sx-dirty-text">
                 {counting
-                  ? t('Counting branch differences…', '正在统计分支差异…')
+                  ? t('Counting branch differences...', '正在统计分支差异...')
                   : hasStat
                   ? dirty
                     ? t(`Uncommitted changes (+${pending.stat!.dirtyAdded} −${pending.stat!.dirtyDeleted}) will be committed first; type a message or leave empty for the default.`, `有未提交改动（+${pending.stat!.dirtyAdded} −${pending.stat!.dirtyDeleted}），将先提交；可输入提交信息，留空用缺省`)
@@ -96,13 +96,13 @@ export function useBranchSwitch(opts: {
                 {dirty && typeof conn.gitCommitCheckout === 'function' ? (
                   <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={() => run(true)}>
                     <BusyContent busy={counting || busy}>
-                      {counting ? t('Counting…', '统计中…') : busy ? t('Committing…', '提交中…') : t('Commit and switch', '提交并切换')}
+                      {counting ? t('Counting...', '统计中...') : busy ? t('Committing...', '提交中...') : t('Commit and switch', '提交并切换')}
                     </BusyContent>
                   </button>
                 ) : (
                   <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={() => run(false)}>
                     <BusyContent busy={counting || busy}>
-                      {counting ? t('Counting…', '统计中…') : busy ? t('Switching…', '切换中…') : t('Switch', '切换')}
+                      {counting ? t('Counting...', '统计中...') : busy ? t('Switching...', '切换中...') : t('Switch', '切换')}
                     </BusyContent>
                   </button>
                 )}

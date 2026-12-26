@@ -9,8 +9,8 @@ import type { RemoteHost, RemoteHostInput } from '../../connection-types';
  * RemoteHostsPane 桩测(remote-workspace-ssh Task 13):设置页「远程主机」管理面——列表行渲染
  * (name 主行/host:port 副行/状态点 ●○⨯ 同 DirPicker 形态/error 行最近错误随列)/添加表单提交
  * (弹窗=create+test 调用序,成功关弹窗+重拉)/编辑预填与空串不改语义(口令占位「留空保持」,
- * patch 无口令键)/删除 409 文案透错误行(「仍有工作区引用…」服务端原文)/测试钮行级 loading 态
- * (测试中…禁再发)+成败结果/config-changed 收帧重拉(refreshTick 变化=重拉)。
+ * patch 无口令键)/删除 409 文案透错误行(「仍有工作区引用...」服务端原文)/测试钮行级 loading 态
+ * (测试中...禁再发)+成败结果/config-changed 收帧重拉(refreshTick 变化=重拉)。
  */
 
 /** 双语容忍正解(D37 家族):测试环境钉 en,单语 zh 钉必脆——双语 regex */
@@ -35,9 +35,9 @@ const stagesFixture: RemoteHost[] = [
   mkHost({
     id: 'h9', name: 'fresh-box', host: 'root@10.9.9.9', state: 'ready',
     stages: [
-      { msg: '建立 SSH 连接…', level: 'ok', ts: 1 },
+      { msg: '建立 SSH 连接...', level: 'ok', ts: 1 },
       { msg: 'SSH 连接与认证成功', level: 'ok', ts: 2 },
-      { msg: '下载 Node.js v22.14.0(x64)发行包…', level: 'run', ts: 3 },
+      { msg: '下载 Node.js v22.14.0(x64)发行包...', level: 'run', ts: 3 },
     ],
   }),
 ];

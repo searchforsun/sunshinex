@@ -46,7 +46,7 @@ import { EMPTY_PROJECTION } from './use-connection-wiring';
 import type { SearchAction } from './search-actions';
 
 /** memo 包装(模块级——组件类型身份恒定,宿主每渲染不换型):三大子树对宿主高频态
- *  (tabStates 草稿直写/projection 板帧/runningIds/bgTasks/recentVersion…)blast radius 收口 */
+ *  (tabStates 草稿直写/projection 板帧/runningIds/bgTasks/recentVersion...)blast radius 收口 */
 const ProjectMenuMemo = memo(ProjectMenu);
 const TabStripMemo = memo(TabStrip);
 const ChatMemo = memo(Chat);
@@ -106,7 +106,7 @@ export interface AppShellPanesProps {
   menuNav: { canBack: boolean; canForward: boolean; back: () => void; forward: () => void };
   openSessionFromMenu: (sessionId: string, root: string, journalId?: string, kind?: string) => void;
   openLiveSeatStable: (journalId: string) => boolean;
-  /** 会话冷开过渡面：侧栏冷点会话时主区盖「正在打开会话…」平滑面，attach 落定
+  /** 会话冷开过渡面：侧栏冷点会话时主区盖「正在打开会话...」平滑面，attach 落定
    *  由 openSession 收面；失败经 onOpenFailed 清面+toast。null=无在途冷开 */
   openingSession: null | { journalId: string; root: string };
   onOpenPending: (journalId: string, root: string) => void;
@@ -258,7 +258,7 @@ export interface TabPaneSlotProps {
  * sideGate(辅助对话挂载闸判定值)。
  * sideGate 必须是**渲染期现算的值**而不能比 sideReady 函数身份:sideReadyStable 是零依赖恒稳
  * 闭包(读 sideReleasedRef),身份永不变化,身份比较判不出 sideReleased 放闸——恢复态辅助对话
- * 页签会滞留「正在恢复辅助对话…」;宿主以 sideReleased.has(sideId) 落值,放闸翻转即换值重渲染。
+ * 页签会滞留「正在恢复辅助对话...」;宿主以 sideReleased.has(sideId) 落值,放闸翻转即换值重渲染。
  * 回调身份(openTab/closeTab/upgradeSideChat 等随宿主渲染换新)不参与比较:其语义输入
  * (openSessionId/openRoot/isWelcome)全被 sessionId/root/tab 覆盖,陈旧闭包调用即失真时
  * 上述字段必已变化触发重渲染——见各回调依赖注释(use-app-tabs G14.211 同判例)。
@@ -553,7 +553,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             />
           ) : (
             <nav className="sx-menu" aria-label="projects">
-              <p className="home-loading">{t('Connecting…', '连接装配中…')}</p>
+              <p className="home-loading">{t('Connecting...', '连接装配中...')}</p>
             </nav>
           ))}
           {/* G12 左栏拖宽手柄:overlay 在 nav 右缘(负 margin 零布局占位),拖动改 --menu-w */}

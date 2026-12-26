@@ -338,7 +338,7 @@ function AppBackgroundRow(): JSX.Element {
           />
           <button type="button" className="sx-bg-upload" disabled={busy} onClick={() => fileRef.current?.click()}>
             <ImagePlus size={14} strokeWidth={1.75} aria-hidden="true" />
-            {busy ? t('Reading…', '读取中…') : t('Upload image', '上传图片')}
+            {busy ? t('Reading...', '读取中...') : t('Upload image', '上传图片')}
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="sx-bg-file-input" onChange={onUpload} aria-label="upload background image" />
         </div>
@@ -569,7 +569,7 @@ const DeveloperModeRow = (): JSX.Element => (
 );
 
 /** 简洁模式行(「设置页提供简洁模式」):两阶段正文之间的工具/思考段外面
- *  再加一层段级折叠——折叠头=交织双方形图标+类别动词总结(查阅了文件 · 运行了命令…,不带数量);
+ *  再加一层段级折叠——折叠头=交织双方形图标+类别动词总结(查阅了文件 · 运行了命令...,不带数量);
  *  运行中只显既有聚合行+当前运行行,跑完平滑并入;逃逸面=spawn/团队全家/ask/exit_plan/task_stop */
 const ConciseModeRow = (): JSX.Element => (
   <DarkSurfaceRow

@@ -66,8 +66,9 @@ src/
 gui/                 # 浏览器 GUI 前端（React 18 + Vite 工作区包；直接 import 主仓 TS 源保类型同源）；@ 面板词法/调色板层（mention-lexer/mention-palette/ref-palette）与中性组件 components/（entity-ref、agent-logo 外置/内置智能体图标单点、persisted-registry、use-chat-ref-entries、use-session-picks、welcome-logo）；ext-agent-logos.ts（外置智能体呈现面单点：七家预置 logo/名称表+条目注册镜像+label 路由表）、assets/agents/（七家官方品牌 SVG，?raw 内联 currentColor）、assets/fonts/（内置字族 @font-face 源：字体预设全部拉丁字族 latin 子集 woff2——Geist Mono/Inter/JetBrains Mono 等 24 族，SIL OFL/UFL-1.0/MIT，font-preset/code-font 管线消费、按所选预设懒加载；默认 Codex 对标（系统界面字 + Geist Mono 代码字）；纯 CJK/平台专属族不打包，经 font-availability.ts 探测本机安装后按可用性过滤下拉）
 shell/               # Electron 桌面壳工作区包（托盘/全局快捷键/无边框窗控/NSIS 打包；壳与主仓零编译期耦合）
 plugins/             # 插件工作区根（内置插件 plugin.json + schema 校验：browser-use/computer-use/sunshinex（首启播种到 ~/.sunshinex/plugins/<插件id>/，sunshinex 二十二种子技能默认启用）；用户级根 ~/.sunshinex/plugins/；指南 docs/PLUGIN-DEV.md）
-scripts/             # 构建/门禁/验证脚本（clean-dist、run-tests、bundle-remote-server、ensure-vendor、sync-versions、eval-run、arch-check R1–R5、gui-verify/ CLI+lib+features 驱动器）
-docs/                # 规范与手册（RELEASE-DEPLOY、DEPS-LEDGER、GUI-STYLE、REPO-MAP、VERIFY-GUI + verify-gui/features、REVIEW-PROTOCOL、PLUGIN-DEV、PLATFORM、ROADMAP 等）
+scripts/             # 构建/门禁/验证脚本（clean-dist、run-tests、bundle-remote-server、ensure-vendor、sync-versions、eval-run、arch-check R1–R6（含 AGENTS 行数上限）、gui-verify/ CLI+lib+features 驱动器）
+docs/                # 规范与手册（Arch-Plan、GOAL、HARNESS-BACKLOG、VERIFY-GUI + verify-gui/features、REVIEW-PROTOCOL、PLUGIN-DEV、ROADMAP、TECH-DEBT 等）
+docs/agents/         # AGENTS.md 分出的规则文档（RELEASE-DEPLOY、DEPS-LEDGER、GUI-STYLE、REPO-MAP、PLATFORM、PREFIX-CACHE、RULE-ANCHORS）
 .sunshinex/skills/    # 项目级技能目录（{id}/SKILL.md；.agents/.claude/.codex/.cursor 同形兼容根见 §6）
 .sunshinex/teams/     # 项目级智能体团队目录（{id}/team.md，正文=章程；两级遮蔽见 §6）
 .sunshinex/agents/    # 项目级子智能体目录（{id}/agent.md；全局 ~/.sunshinex/agents/ 垫底→项目级就近遮蔽；enabled:false 装配期剔除；畸形文件整次 fail-fast）

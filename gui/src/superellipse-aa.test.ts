@@ -249,13 +249,15 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     }
   });
 
-  it('源码契约锚：shell 开启 CPU 光栅化 + preload 暴露 cpuRaster + app.css 保留全局 superellipse(1.5)', () => {
+  it('源码契约锚：shell 走默认 GPU 光栅化（无 disable-gpu-rasterization / cpuRaster 能力位）+ app.css 保留全局 superellipse(1.5)', () => {
     const shellMain = readFileSync(join(__dirname, '..', '..', 'shell', 'src', 'main.ts'), 'utf8');
     const shellPreload = readFileSync(join(__dirname, '..', '..', 'shell', 'src', 'preload.ts'), 'utf8');
     const css = readFileSync(join(__dirname, 'app.css'), 'utf8');
-    expect(shellMain).toContain("appendSwitch('disable-gpu-rasterization')");
-    expect(shellPreload).toContain('cpuRaster: true');
+    expect(shellMain).not.toContain("appendSwitch('disable-gpu-rasterization')");
+    expect(shellPreload).not.toContain('cpuRaster: true');
     expect(css).toContain('*, ::before, ::after { corner-shape: superellipse(1.5); }');
+    // GUI-STYLE 铁律 5：超椭圆圆角禁止 1px 实线边框串珠毛刺（移除项目二选整卡走无边框面底分层）
+    expect(css).toMatch(/\.sx-remove-option \{[^}]*border: none;/);
     expect(css).toContain("html[data-cpu-raster='1']");
     expect(css).toContain("html[data-se-aa='1']");
     // 亮色白撞白高价值面补 1px 极淡边线（含非 .sx-settings-main 内的 .sx-rc/.sx-sunxboard-card，不波及暗色、diff 卡与产物卡）
@@ -293,11 +295,11 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     expect(/\.ask-dock \.card-option\.checked \{([^}]*)\}/.exec(css)![1]).not.toContain('var(--accent)');
     expect(css).toContain('.sx-expose-retry-icon:hover { border-color: var(--border-strong); color: var(--fg)');
     expect(css).not.toMatch(/\.sx-raw-editor:focus \{[^}]*var\(--accent\)/);
-    // 多态连接门步条独立低特异性基类，确保 .warn/.error 不被大 :is(...) 压掉；启动页与欢迎页轨道标走 2× 超采样
+    // 多态连接门步条独立低特异性基类，确保 .warn/.error 不被大 :is(...) 压掉；启动页弧线走 4× 超采样 canvas
     expect(css).toContain("html[data-se-aa='1'] .sx-expose-gate-step {");
     expect(css).toContain('.welcome-logo > svg {');
     const indexHtml = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
-    expect(indexHtml).toContain('width="168" height="168"');
-    expect(indexHtml).toContain('transform: scale(0.5)');
+    expect(indexHtml).toContain('class="boot-arcs"');
+    expect(indexHtml).toContain('imageSmoothingQuality');
   });
 });

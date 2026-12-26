@@ -82,5 +82,5 @@ export function ReadImageBody({ path }: { path: string }): JSX.Element {
     );
   }
   if (failed) return <span className="tool-image-miss">{t('image unavailable', '图片不可用')}</span>;
-  return <span className="tool-image-miss">{t('loading image…', '图片加载中…')}</span>;
+  return <span className="tool-image-miss">{t('loading image...', '图片加载中...')}</span>;
 }

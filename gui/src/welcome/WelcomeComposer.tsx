@@ -9,7 +9,7 @@ import { applyFilePick, clampWrapActive, dropRefsOf, isDefaultWorkspacePath, pat
 import { atomicRange, hasMentionTokens, tokenDeleteRange, tokenSpanAt } from '../mention-lexer';
 import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
-import { filterAtEntities, rankFileHits, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../mention-palette';
+import { filterAtEntities, rankFileHits, refContentConsume, refContentRegister, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../mention-palette';
 import { entityRefOfRefItem, insertEntityChip, insertEntityPick } from '../components/entity-ref';
 import { refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../ref-palette';
 import type { RefPal } from '../ref-palette';
@@ -29,6 +29,7 @@ import type { WelcomeComposerConn } from './welcome-conn';
 import { useConfigChanged } from '../use-config-changed';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { openCreateInChat } from '../settings/create-in-chat-bus';
+import { revealMain } from '../main-reveal';
 import { useWelcomeWorkspaces } from './use-welcome-workspaces';
 import { useWelcomeFiles } from './use-welcome-files';
 import { useWelcomeSlash } from './use-welcome-slash';
@@ -57,7 +58,7 @@ export interface WelcomeGoal {
 /** 欢迎页 composer(Codex home 形,G10 用户裁定二轮):
  *  构图=logo+大标题居中偏上,composer 簇贴底;Choose project 独立圆角条嵌在输入卡上沿之后
  *  (卡盖住条下沿,Codex 叠卡形),点击弹层向上浮出(overlay 不推布局):已注册项目可点选 +
- *  「选择工作目录…」(Task 12 文案)走原生风格 DirPicker 建新项目;footer 左右分列(+审批 左/模型+圆发送 右) */
+ *  「选择工作目录...」(Task 12 文案)走原生风格 DirPicker 建新项目;footer 左右分列(+审批 左/模型+圆发送 右) */
 export function WelcomeComposer({
   conn,
   presetRoot,
@@ -86,14 +87,14 @@ export function WelcomeComposer({
   // 挂载即恢复上次选择(「项目/分支/隔离持久化,切会话不回默认」;失效根由 useWelcomeWorkspaces 回源校验回落默认)
   const [picked, setPicked] = useState<string>(readPersistedProject);
   // 草稿与引用账本持久化域(goal 档/预填/两账本回灌/变更落档)收口 useWelcomeDraft(D73 批八)
-  const { goal, setGoal, pickRelRef, entityRefsRef, clearDraft } = useWelcomeDraft(presetGoal);
+  const { goal, setGoal, pickRelRef, entityRefsRef, refContentsRef, clearDraft } = useWelcomeDraft(presetGoal);
 
   /** 占位分档(文案轮):办公模式去技术提示(@ /),只留目标邀请——办公用户不关心语法 */
   const officeMode = useUiMode() === 'office';
   const [projOpen, setProjOpen] = useState(false);
   /** 项目弹层筛选(与分支筛选同款,仅筛不建);开弹层时清空 */
   const [projQuery, setProjQuery] = useState('');
-  /** 「创建项目」弹窗(公共项目组件·组件二 C2):底部入口「添加工作区项目…」改开 ProjectCreateDialog
+  /** 「创建项目」弹窗(公共项目组件·组件二 C2):底部入口「添加工作区项目...」改开 ProjectCreateDialog
    *  (组件一)——旧 DirPicker 两段式对外触发面退役(目录浏览收编弹窗内三臂) */
   const [createOpen, setCreateOpen] = useState(false);
   /** + 附加面板(G12 三轮):命令/技能列表浮层(卡顶同宽);文件区需会话,欢迎页不渲染 */
@@ -175,6 +176,42 @@ export function WelcomeComposer({
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, []);
   const goalRef = useRef<HTMLTextAreaElement | null>(null);
+  /** 文件/终端/浏览器选区「添加到当前会话」：欢迎页无会话 composer 时由本面消费主目标广播
+   *  （短写 @文件 入 pickRelRef、⟦片段⟧ token 入 refContentsRef，发送期同会话面口径展开） */
+  useEffect(() => {
+    if (opening) return;
+    const onInsert = (ev: Event): void => {
+      const detail = (ev as CustomEvent<{ text?: string; rel?: string; kind?: string; token?: string; content?: string; target?: 'main' | 'side' }>).detail;
+      if ((detail?.target ?? 'main') !== 'main') return;
+      const insert = (text: string): void => {
+        revealMain();
+        setGoal((prev) => (prev.trim() === '' ? text : `${prev.replace(/\s+$/, '')} ${text}`));
+        setFilePal(null);
+        setRefPal(null);
+        requestAnimationFrame(() => {
+          const ta = goalRef.current;
+          if (ta === null) return;
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        });
+      };
+      if (detail?.kind === 'ref' && typeof detail.token === 'string' && detail.token !== '' && typeof detail.content === 'string') {
+        refContentsRef.current.set(detail.token, detail.content);
+        refContentRegister(detail.token, detail.content);
+        refContentConsume(detail.token);
+        insert(detail.token);
+        return;
+      }
+      if (detail === undefined || typeof detail.text !== 'string' || detail.text === '') return;
+      if (typeof detail.rel === 'string' && detail.rel !== '') {
+        const base = detail.rel.split(/[\\/]/).pop() ?? detail.rel;
+        pickRelRef.current.set(base, detail.rel);
+      }
+      insert(detail.text);
+    };
+    window.addEventListener('sunshinex:insert-ref', onInsert);
+    return () => window.removeEventListener('sunshinex:insert-ref', onInsert);
+  }, [opening, refContentsRef, pickRelRef]);
   /** 语音输入:听写文以起听光标为锚合成进 goal;默认(空草稿)麦克风钮占位发送钮;
       桌面壳=录音→daemon 转写引擎(conn 注入,WelcomeComposerConn 可选 transcribeAudio) */
   const voice = useVoiceInput({ input: goal, setValue: setGoal, inputRef: goalRef, conn });
@@ -246,7 +283,7 @@ export function WelcomeComposer({
     isoBranchPending, setIsoBranchPending, isoNewName, setIsoNewName,
   } = useWelcomeSend({
     conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot,
-    isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef,
+    isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef, refContentsRef,
     filePalFiles, onOpened, clearDraft,
   });
   /** 选项条窄宽隐现(「过窄自动隐现工作区/分支名,不换行不超视口」):
@@ -420,12 +457,13 @@ export function WelcomeComposer({
           label="welcome goal"
           disabled={opening}
           inputRef={goalRef}
+          refLedger={refContentsRef}
           entityLedger={entityRefsRef}
           images={images}
           onRemoveImage={(i) => setImages((cur) => cur.filter((_, idx) => idx !== i))}
           onImageOpen={setLightboxSrc}
           onPasteFiles={attachImages}
-          highlight={hasMentionTokens(goal) ? renderMentionSpans(goal, (n) => pickRelRef.current.get(n) ?? fileBaseIndex.get(n), undefined, undefined, true, null, entityRefsRef.current) : undefined}
+          highlight={hasMentionTokens(goal) ? renderMentionSpans(goal, (n) => pickRelRef.current.get(n) ?? fileBaseIndex.get(n), refContentsRef.current, undefined, true, null, entityRefsRef.current) : undefined}
           onDropEntity={(ref) => {
             insertEntityChip(ref, { get: () => goal, set: setGoal, ta: () => goalRef.current, ledger: entityRefsRef.current });
           }}

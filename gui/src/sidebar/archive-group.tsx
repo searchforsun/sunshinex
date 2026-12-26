@@ -73,7 +73,7 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
   const hidden = (rows ?? []).length - visible.length;
   return (
     <ul className="recent-list sx-archive-list" aria-label="archived sessions">
-      {rows === null && <li className="no-sessions">{t('Loading…', '加载中…')}</li>}
+      {rows === null && <li className="no-sessions">{t('Loading...', '加载中...')}</li>}
       {rows !== null && rows.length === 0 && (
     <li className="no-sessions">{scope === 'sunx' ? t('No archived Sunx', '暂无归档 Sunx') : scope === 'channel' ? t('No archived channels', '暂无归档通道') : t('No archived sessions', '暂无归档会话')}</li>
   )}

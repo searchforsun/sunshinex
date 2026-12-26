@@ -474,7 +474,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
         {actionError !== '' && <ErrorBanner text={actionError} />}
-        {loading && <EmptyState text={t('Loading providers…', '加载提供方…')} />}
+        {loading && <EmptyState text={t('Loading providers...', '加载提供方...')} />}
         {!loading && entries.length === 0 && <EmptyState text={t('No providers configured.', '尚未配置提供方。')} />}
         {entries.length > 0 && (
           <ul className="sx-rc-list">

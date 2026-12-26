@@ -1142,7 +1142,15 @@ ${this.sessionCharter ?? ''}` }
     /** 跨 Sunx 投递来源：进内核 user 条归因（seg 行/replay 全链贯通） */
     fromSunx?: SunxPeerRef,
     /** 调用面需要 live user 回显帧时置真（队列续发/IM 外部提交）——普通 HTTP 提交由 GUI 本地回显 */
-    opts?: { echoUser?: boolean },
+    opts?: {
+      echoUser?: boolean;
+      /** 提示词注入命令（2026-12-26 用户裁定）：任务配方（协议外壳+策略槽正文）以链尾 note 注入主链——
+       *  用户气泡/转录仍=命令短行，模型链=note 配方+指令行（/plan planNote 同构第二员） */
+      recipe?: string;
+      /** /goal 自动验收修正环（2026-12-26 用户复裁定「不是真的只有提示词」）：本轮走 runLoop 主链入口
+       *  （判据解析 + submit_verdict 结构化裁决 + 系统执行证据 + deficit 修正回环），非单发 runTask */
+      loop?: boolean;
+    },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
     this.runLive = true;
@@ -1199,6 +1207,7 @@ ${this.sessionCharter ?? ''}` }
     this.runCtxUsed = undefined;
     const hasImages = images !== undefined && images.length > 0;
     const planNote = armed ? planModeNote(resolvePromptSlot('plan-doc', this.runtimeImpl.harness.configRoot).body) : undefined;
+    const recipeNote = wake === undefined ? opts?.recipe : undefined; // 提示词注入命令仅用户路径（唤醒轮零配方）
     // 轮次 checkpoint 寻址键:run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址
     const runSeq = this.kernel.openRun();
@@ -1207,8 +1216,43 @@ ${this.sessionCharter ?? ''}` }
     // 异常路径（runTask 拒绝）then 可能没算出——finally 回退到 startedAt 兜底有限值
     let runEndedAt = 0;
     let runSeconds = 0;
-    const runOnce = (): Promise<import('../types').RunOutcome | undefined> =>
-      this.runtimeImpl
+    const runOnce = (): Promise<import('../types').RunOutcome | undefined> => {
+      if (opts?.loop === true) {
+        // /goal 自动验收修正环（TUI runGoalFlow 同引擎,runLoop 主链入口）：LoopRunResult 归一 RunOutcome 面
+        // （轮收尾 bookkeeping/续发判停/GUI run 行全按既有 RunOutcome 消费,零第二套收尾）；
+        // 收尾判据结果经 notice 泵上屏（TUI runGoalFlow 同口径,daemon 恒英文规范产出）
+        return this.runtimeImpl
+          .runLoop(goal, {
+            signal: abort.signal,
+            ...(this.tier ? { tier: this.tier } : {}),
+            ...(this.effort ? { effort: this.effort } : {}),
+          })
+          .then((r) => {
+            const lines = (r.criteria ?? []).map((c) => `  ${c.passed ? '✓' : '✗'} ${c.id} ${c.desc}`);
+            const head = r.status === 'done'
+              ? `✻ /goal done: ${r.iterations} iteration(s) · ${r.tokensUsed} tokens`
+              : `✻ /goal incomplete: ${r.status}${r.error ? ` — ${r.error}` : ''}`;
+            this.pump({ type: 'notice', text: [head, ...lines].join('\n'), ts: Date.now() });
+            if (r.status === 'paused') {
+              this.pump({ type: 'notice', text: 'Run /goal again to continue (the session chain keeps the context)', ts: Date.now() });
+            }
+            return {
+              done: r.status === 'done',
+              ...(r.reply !== undefined ? { reply: r.reply } : {}),
+              tokensUsed: r.tokensUsed,
+              ...(r.completionUsed !== undefined ? { completionUsed: r.completionUsed } : {}),
+              ...(r.genMs !== undefined ? { genMs: r.genMs } : {}),
+              ...(r.ttftMs !== undefined ? { ttftMs: r.ttftMs } : {}),
+              ...(r.ttftRounds !== undefined ? { ttftRounds: r.ttftRounds } : {}),
+              ...(r.stopReason !== undefined ? { stopReason: r.stopReason } : {}),
+            };
+          })
+          .catch((err) => {
+            console.error('[serve] goal loop failed:', err);
+            return undefined;
+          });
+      }
+      return this.runtimeImpl
         .runTask(goal, {
           signal: abort.signal,
           ...(this.tier ? { tier: this.tier } : {}),
@@ -1218,6 +1262,7 @@ ${this.sessionCharter ?? ''}` }
           console.error('[serve] run failed:', err);
           return undefined;
         });
+    };
     let started: Promise<import('../types').RunOutcome | undefined>;
     let compacting = false;
     if (wake === undefined) {
@@ -1225,6 +1270,7 @@ ${this.sessionCharter ?? ''}` }
       // 待追加行估算走 chainToHistoryItems 单点格式器（与真实入链行同构，格式器演进不漂）
       const pendingSteps: HistoryStep[] = [
         ...(planNote !== undefined ? [{ step: 0, action: 'note' as const, observation: planNote }] : []),
+        ...(recipeNote !== undefined ? [{ step: 0, action: 'note' as const, observation: recipeNote }] : []),
         { step: 0, action: 'task' as const, observation: goal },
       ];
       const pendingItems: ContextItem[] = chainToHistoryItems(pendingSteps);
@@ -1234,6 +1280,8 @@ ${this.sessionCharter ?? ''}` }
           this.runtimeImpl.harness.security.enterModeOverride('read-only');
           ctx.appendChain([{ action: 'note', observation: planNote }]);
         }
+        // 提示词注入命令:任务配方链尾 note 先于指令行（模型=配方+指令,转录用户气泡=命令短行）
+        if (recipeNote !== undefined) ctx.appendChain([{ action: 'note', observation: recipeNote }]);
         ctx.appendInstructionLine(goal, hasImages ? images : undefined);
       };
       if (contextOverAutoCompactionThreshold(ctx, this.runtimeImpl.harness.model, pendingItems)) {

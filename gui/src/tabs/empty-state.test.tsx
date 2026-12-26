@@ -45,5 +45,7 @@ describe('BoardEmptyState 统一空态', () => {
   it('块级父容器补 flex 列,空态方可纵向居中', () => {
     expect(rule('.sx-changes-scroll {')).toContain('flex-direction: column');
     expect(rule('.sx-artifacts-page {')).toContain('flex-direction: column');
+    // 欢迎页会话绑定页签空态在 .sx-tabbody 块级滚动体内：补 height:100% 才真正上下居中
+    expect(rule('.sx-tabbody > .sx-tab-empty {')).toContain('height: 100%');
   });
 });

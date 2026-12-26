@@ -342,7 +342,7 @@ function TaskCard({
       ) : (
         <div className="tb-dag-wrap">
           <div className="board-dag-scroll tb-dag-scroll">
-            <Suspense fallback={<div className="tb-dag-loading">{t('Loading graph…', '流程图加载中…')}</div>}>
+            <Suspense fallback={<div className="tb-dag-loading">{t('Loading graph...', '流程图加载中...')}</div>}>
               <TaskDag
                 tasks={group.tasks}
                 agentOf={(taskId) => {
@@ -399,7 +399,7 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
   }, [focus?.nonce]);
   const bar = onRefresh !== undefined && (
     <div className="insight-bar tb-board-bar">
-      <button type="button" className="sx-changes-act" aria-label="refresh" data-tip={refreshing ? t('Refreshing…', '刷新中…') : t('Refresh', '刷新')} disabled={refreshing} onClick={refresh}>
+      <button type="button" className="sx-changes-act" aria-label="refresh" data-tip={refreshing ? t('Refreshing...', '刷新中...') : t('Refresh', '刷新')} disabled={refreshing} onClick={refresh}>
         <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
       </button>
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}

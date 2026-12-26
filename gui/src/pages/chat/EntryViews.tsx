@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenMemory } from './row-view-memory';
 import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, systemIconOf } from './entry-notice';
 import type { Components } from 'react-markdown';
@@ -17,8 +17,10 @@ import { ArtifactsStrip } from './ArtifactsStrip';
 import { useChangeCards } from '../../change-cards';
 import { buildMdComponents, MarkdownCached, renderMdCached, useDirOpener, useDirResolver } from './md-render';
 import { sealPartialImage, sealPartialLinks, streamMdCut, unclosedFenceLang } from './stream-md';
+import { useSmoothStreamText } from './stream-pace';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { CollapsibleBubble, PlainUserText } from './entry-user-bubble';
+import { useScrollFadeRef } from '../../use-scroll-fade';
 
 /** 用户气泡族(编辑卡/来源章/折叠气泡/图片条)=entry-user-bubble.tsx 外提(D73 批);facade 再导出保全消费面 import 零改动(mention 先例) */
 export { UserEntryView, CollapsibleBubble, ImageMissing } from './entry-user-bubble';
@@ -257,7 +259,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
 });
 
 
-/** 思考链折叠行(G11 §3):折叠=Brain 图标+「思考中…/思考 Ns」+末行内联预览(尾锚定,新内容自右
+/** 思考链折叠行(G11 §3):折叠=Brain 图标+「思考中.../思考 Ns」+末行内联预览(尾锚定,新内容自右
  *  推入旧文左流=「往前流动」,左缘 mask 渐隐);展开=全文内滚容器(streaming 时贴底闩吸底,
  *  直设 scrollTop 不平滑——逐 token 跟手;用户上翻即放手,同主对话非对称闩)。展开/折叠
  *  grid-rows 过渡(同工具行公式) */
@@ -265,6 +267,11 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry, foldSc
   const [open, setOpen] = useOpenMemory(foldScope, `thinking:${entry.key}`);
   const [, setTick] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fadeScrollRef = useScrollFadeRef<HTMLDivElement>();
+  const setScrollEl = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el;
+    fadeScrollRef(el);
+  }, [fadeScrollRef]);
   /** 展开体内滚贴底闩:仅距底 <4 重贴;上翻/滚轮即放手——流式 md 增长不得抵消用户阅读位 */
   const bodyStickRef = useRef(true);
   const streaming = entry.streaming === true;
@@ -331,7 +338,7 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry, foldSc
         <div className="think-body-inner">
           <div
             className="thinking-scroll"
-            ref={scrollRef}
+            ref={setScrollEl}
             onScroll={(e) => {
               const el = e.currentTarget;
               bodyStickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 4;
@@ -380,7 +387,7 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
   const name = entry.name ?? '';
   const done = entry.result !== undefined;
   const failed = done && entry.result?.ok === false;
-  const text = done ? localizeNotice(entry.result?.text ?? '') : commandRunningLabel(name); // 运行态由波纹承载,不加 …
+  const text = done ? localizeNotice(entry.result?.text ?? '') : commandRunningLabel(name); // 运行态由波纹承载,不加 ...
   // 统一样式语言(「不要 ✓;成功=灰色叹号系统提示,失败=红色叹号+背景框」):
   // 成功/运行中=entry-notice(Info 灰);失败=entry-error(AlertCircle err 色+err 底框,与 error 条同款)
   return (
@@ -415,11 +422,15 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   const openDir = useDirOpener();
   const mdc = useMemo(() => buildMdComponents(onOpenFile ?? (() => undefined), isDir, { onOpenDirectory: openDir ?? undefined }), [onOpenFile, isDir, openDir]);
   const streaming = entry.streaming === true;
+  const smoothMd = useSmoothStreamText(entry.md, streaming); // 输出平滑器：突发 token 按帧均匀吐出（测试态直出）
+  // 闭流 settle 期平滑器仍在追平（smoothMd 落后于终稿）：继续走流式尾块渲染，避免半截链接/不完整 md 外露与终稿重排跳动
+  const settling = !streaming && accent === null && smoothMd !== entry.md;
+  const streamLike = accent === null && (streaming || settling);
   // 块缓冲切分:安全空行为界(未闭合围栏不切断)——前段=已完成块,尾段=在途块
   let headMd = '';
   let tailMd = '';
-  if (streaming && accent === null) {
-    const cut = streamMdCut(entry.md);
+  if (streamLike) {
+    const cut = streamMdCut(smoothMd);
     headMd = cut.head;
     tailMd = sealPartialImage(sealPartialLinks(cut.tail)); // 半截链接/图片语法收口,不外露 md 原始目标
   }
@@ -524,7 +535,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
       <div className={`entry-md${icon !== null ? ' has-icon' : ''}`}>
         {icon !== null && <span className={`entry-icon${accent !== null ? ' accent' : ''}`}>{icon}</span>}
         <div className="entry-md-body">
-          {streaming ? (
+          {streamLike ? (
             <>
               <MarkdownHead md={headMd} components={mdc} />
               {/* 尾块:未闭合 mermaid=live 试渲随流成图;闭合后正式成图(迁头块,缓存命中零闪)。
@@ -537,7 +548,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
               )}
             </>
           ) : (
-            <MarkdownCached md={accent !== null ? accent.md : entry.md} components={mdc} />
+            <MarkdownCached md={accent !== null ? accent.md : smoothMd} components={mdc} />
           )}
         </div>
       </div>

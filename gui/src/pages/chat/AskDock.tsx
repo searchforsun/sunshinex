@@ -49,7 +49,7 @@ export function AskDock(props: AskDockProps): JSX.Element {
   };
   if (card === undefined) return <></>;
   // 分页控件：
-  //  · 有来源行（子智能体 fork 问询）→ 来源行「来自 图标 名称 …… ‹1/N›」
+  //  · 有来源行（子智能体 fork 问询）→ 来源行「来自 图标 名称 ...... ‹1/N›」
   //  · 无来源行 → 放进「问题？」行最右侧（AskCard headRight），不再单独占一行
   //  · 单题不渲染分页
   const pager = askCards.length > 1 ? <AskPager count={askCards.length} idx={idx} setIdx={setIdx} /> : null;

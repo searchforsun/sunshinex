@@ -1,7 +1,7 @@
 # 交互面构建规范与 GUI 风格铁律（GUI-STYLE）
 
 > 2026-12-16 自 AGENTS.md §12 外迁（搬家零删减）；AGENTS.md §12 保留编号指针。
-> TUI 对标 Claude Code、GUI 对标 Codex 工作台；组件选型唯一登记处在本表，引入时同步 AGENTS.md §5 依赖准入与 docs/DEPS-LEDGER.md。
+> TUI 对标 Claude Code、GUI 对标 Codex 工作台；组件选型唯一登记处在本表，引入时同步 AGENTS.md §5 依赖准入与 docs/agents/DEPS-LEDGER.md。
 
 ## 12. 交互面构建规范（TUI / GUI）
 

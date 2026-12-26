@@ -327,9 +327,9 @@ export function ComposerPlusPanel({
         <>
           <div className="sx-plus-sec">{t('Sessions', '会话')}</div>
           {sessionPicks !== null && sessionPicks.length > 6 && (
-            <PlusGroupFilter label={t('Filter sessions', '筛选会话')} placeholder={t('Filter sessions…', '筛选会话…')} value={sessionQuery} onValue={setSessionQuery} />
+            <PlusGroupFilter label={t('Filter sessions', '筛选会话')} placeholder={t('Filter sessions...', '筛选会话...')} value={sessionQuery} onValue={setSessionQuery} />
           )}
-          {filteredSessions === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {filteredSessions === null && <div className="sx-plus-empty">{t('Loading...', '加载中...')}</div>}
           {filteredSessions !== null && filteredSessions.length === 0 && (
             <div className="sx-plus-empty">{t('No sessions', '暂无会话')}</div>
           )}
@@ -354,7 +354,7 @@ export function ComposerPlusPanel({
         <>
           <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
           {runtimeSubagents.length > 6 && (
-            <PlusGroupFilter label={t('Filter sub-agents', '筛选子智能体')} placeholder={t('Filter sub-agents…', '筛选子智能体…')} value={runtimeQuery} onValue={setRuntimeQuery} />
+            <PlusGroupFilter label={t('Filter sub-agents', '筛选子智能体')} placeholder={t('Filter sub-agents...', '筛选子智能体...')} value={runtimeQuery} onValue={setRuntimeQuery} />
           )}
           {runtimeSubagents
             .filter((r) => groupHit(runtimeQuery.trim().toLowerCase(), r.label))
@@ -387,10 +387,10 @@ export function ComposerPlusPanel({
       {conn.agentsView !== undefined && (
         <>
           <div className="sx-plus-sec">{t('Sub-agent definitions', '子智能体定义')}</div>
-          {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {agents === null && <div className="sx-plus-empty">{t('Loading...', '加载中...')}</div>}
           {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agent definitions', '暂无子智能体定义')}</div>}
           {agents !== null && agents.length > 6 && (
-            <PlusGroupFilter label={t('Filter sub-agent definitions', '筛选子智能体定义')} placeholder={t('Filter sub-agent definitions…', '筛选子智能体定义…')} value={defsQuery} onValue={setDefsQuery} />
+            <PlusGroupFilter label={t('Filter sub-agent definitions', '筛选子智能体定义')} placeholder={t('Filter sub-agent definitions...', '筛选子智能体定义...')} value={defsQuery} onValue={setDefsQuery} />
           )}
           {agents
             ?.filter((a) => groupHit(defsQuery.trim().toLowerCase(), a.name, a.id))
@@ -420,10 +420,10 @@ export function ComposerPlusPanel({
       {conn.teamsView !== undefined && (
         <>
           <div className="sx-plus-sec">{t('Agent Teams', '智能体团队')}</div>
-          {teams === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {teams === null && <div className="sx-plus-empty">{t('Loading...', '加载中...')}</div>}
           {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{t('No teams', '暂无团队')}</div>}
           {teams !== null && teams.length > 6 && (
-            <PlusGroupFilter label={t('Filter teams', '筛选团队')} placeholder={t('Filter teams…', '筛选团队…')} value={teamQuery} onValue={setTeamQuery} />
+            <PlusGroupFilter label={t('Filter teams', '筛选团队')} placeholder={t('Filter teams...', '筛选团队...')} value={teamQuery} onValue={setTeamQuery} />
           )}
           {teams
             ?.filter((tm) => groupHit(teamQuery.trim().toLowerCase(), tm.name, tm.id))
@@ -450,7 +450,7 @@ export function ComposerPlusPanel({
         <>
           <div className="sx-plus-sec">{t('Background commands', '后台命令')}</div>
           {bgCommands.length > 6 && (
-            <PlusGroupFilter label={t('Filter background commands', '筛选后台命令')} placeholder={t('Filter background commands…', '筛选后台命令…')} value={bgQuery} onValue={setBgQuery} />
+            <PlusGroupFilter label={t('Filter background commands', '筛选后台命令')} placeholder={t('Filter background commands...', '筛选后台命令...')} value={bgQuery} onValue={setBgQuery} />
           )}
           {bgCommands
             .filter((ent) => groupHit(bgQuery.trim().toLowerCase(), ent.label, ent.id))
@@ -479,10 +479,10 @@ export function ComposerPlusPanel({
       {(dev || showTools) && (
         <>
       <div className="sx-plus-sec">{t('Commands', '命令')}</div>
-      {cmds === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+      {cmds === null && <div className="sx-plus-empty">{t('Loading...', '加载中...')}</div>}
       {cmds !== null && cmds.length === 0 && <div className="sx-plus-empty">{t('No commands', '暂无命令')}</div>}
       {cmds !== null && cmds.length > 6 && (
-        <PlusGroupFilter label={t('Filter commands', '筛选命令')} placeholder={t('Filter commands…', '筛选命令…')} value={cmdQuery} onValue={setCmdQuery} />
+        <PlusGroupFilter label={t('Filter commands', '筛选命令')} placeholder={t('Filter commands...', '筛选命令...')} value={cmdQuery} onValue={setCmdQuery} />
       )}
       {cmds
         ?.filter((c) => groupHit(cmdQuery.trim().toLowerCase(), c.name, c.desc))
@@ -510,9 +510,9 @@ export function ComposerPlusPanel({
       <div className="sx-plus-sec">{t('Skills', '技能')}</div>
       {/*  「技能下面也要添加一行筛选框」:清单 >6 行才弹(零噪音,会话区同口径) */}
       {skills !== null && skills.length > 6 && (
-        <PlusGroupFilter label={t('Filter skills', '筛选技能')} placeholder={t('Filter skills…', '筛选技能…')} value={skillQuery} onValue={setSkillQuery} />
+        <PlusGroupFilter label={t('Filter skills', '筛选技能')} placeholder={t('Filter skills...', '筛选技能...')} value={skillQuery} onValue={setSkillQuery} />
       )}
-      {skills === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+      {skills === null && <div className="sx-plus-empty">{t('Loading...', '加载中...')}</div>}
       {skills !== null && skills.length === 0 && <div className="sx-plus-empty">{t('No skills', '暂无技能')}</div>}
       {skills
         ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()) || (s.pluginId ?? '').toLowerCase().includes(skillQuery.trim().toLowerCase()))
@@ -545,7 +545,7 @@ export function ComposerPlusPanel({
               {/* G14.128 平铺索引:名+相对目录后缀(@ 同源),点击插入 @相对路径 */}
               {indexed.length === 0 && <div className="sx-plus-empty">{t('(empty)', '(空)')}</div>}
               {indexed.length > 6 && (
-                <PlusGroupFilter label={t('Filter files', '筛选文件')} placeholder={t('Filter files…', '筛选文件…')} value={fileQuery} onValue={setFileQuery} />
+                <PlusGroupFilter label={t('Filter files', '筛选文件')} placeholder={t('Filter files...', '筛选文件...')} value={fileQuery} onValue={setFileQuery} />
               )}
               {indexed
                 .filter((f) => groupHit(fileQuery.trim().toLowerCase(), f.base, f.rel, f.dir))
@@ -570,7 +570,7 @@ export function ComposerPlusPanel({
                   <span className="sx-plus-desc">{path}</span>
                 </button>
               )}
-              {entries === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+              {entries === null && <div className="sx-plus-empty">{t('Loading...', '加载中...')}</div>}
               {entries !== null && entries.length === 0 && <div className="sx-plus-empty">{t('(empty)', '(空)')}</div>}
               {entries?.map((e) => {
                 const rel = path === '' ? e.name : `${path}/${e.name}`;
@@ -586,7 +586,7 @@ export function ComposerPlusPanel({
                   </button>
                 );
               })}
-              {truncated && <div className="sx-plus-empty">{t('…truncated', '…已截断')}</div>}
+              {truncated && <div className="sx-plus-empty">{t('...truncated', '...已截断')}</div>}
             </>
           )}
         </>

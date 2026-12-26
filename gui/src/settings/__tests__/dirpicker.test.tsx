@@ -138,7 +138,7 @@ describe('DirPicker 组件(独立 props)', () => {
 /**
  * 两段式弹窗(remote-workspace-ssh Task 12,spec §9):第一屏源选择=计算机列表(「💻 此电脑」+
  * enabled 远程主机行(名称主行/user@host:port 副行/状态点 ●已连接 ○未连接 ⨯错误)+「＋ 添加
- * SSH 连接…」内联表单);第二屏=选定计算机的目录浏览(远程走 remoteDirpicker,本地复用现行
+ * SSH 连接...」内联表单);第二屏=选定计算机的目录浏览(远程走 remoteDirpicker,本地复用现行
  * dirpicker——现行交互逐字保留),头含 ← 返回(回源选择)。记忆:localStorage
  * `sunshinex.dirpicker.last-src`(上次源直入第二屏)+ 远程源上次浏览路径;确认回抛本地路径或
  * `ssh://` URI(gui/src/root-scheme 镜像 remoteRootOf)。无远程 conn=纯本地无感(直入本地浏览,
@@ -209,7 +209,7 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
     render(<DirPicker conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
     expect(await screen.findByText('/home')).toBeDefined();
     expect(calls).toEqual([undefined]); // 行为零变化:缺省路径首载
-    expect(screen.queryByRole('button', { name: bi('Add remote host…', '添加远程主机…') })).toBeNull();
+    expect(screen.queryByRole('button', { name: bi('Add remote host...', '添加远程主机...') })).toBeNull();
     expect(screen.queryByLabelText(bi('Back to computers', '返回计算机列表'))).toBeNull();
     expect(screen.queryByText(bi('This PC', '此电脑'))).toBeNull(); // 源选择屏不渲染
   });
@@ -327,7 +327,7 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
   it('添加远程主机 = ModalShell 弹窗(遵循仓库弹窗样式):提交 create+test 调用序,成功关弹窗+清单回源+直接进入该主机远程浏览', async () => {
     const { conn, createCalls, testCalls, rdpCalls } = remoteConn();
     render(<DirPicker conn={conn} onConfirm={() => {}} onCancel={() => {}} />);
-    fireEvent.click(await screen.findByRole('button', { name: bi('Add remote host…', '添加远程主机…') }));
+    fireEvent.click(await screen.findByRole('button', { name: bi('Add remote host...', '添加远程主机...') }));
     expect(screen.getByLabelText(bi('Host', '主机'))).toBeDefined(); // 弹窗(portal 到 body)内表单
     fireEvent.change(screen.getByLabelText(bi('Username', '用户名')), { target: { value: 'u' } }); // C1 拆分:用户名独立行
     fireEvent.change(screen.getByLabelText(bi('Host', '主机')), { target: { value: 'n.example' } });
@@ -338,7 +338,7 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
     await waitFor(() => expect(testCalls).toEqual(['h-new'])); // create 落定才 test
     // 成功即关弹窗+直接进入该主机远程浏览(添加工作区同款顺滑流):rdp 以新 host 发起
     await waitFor(() => expect(rdpCalls.some((c) => c.host === 'h-new')).toBe(true));
-    expect(screen.queryByRole('button', { name: bi('Add remote host…', '添加远程主机…') })).toBeNull(); // 已不在源屏
+    expect(screen.queryByRole('button', { name: bi('Add remote host...', '添加远程主机...') })).toBeNull(); // 已不在源屏
     // 返回源屏:清单已回源(remoteHosts 二次拉取),新主机行出列
     fireEvent.click(await screen.findByRole('button', { name: bi('Back to computers', '返回计算机列表') }));
     expect(await screen.findByText('newbox')).toBeDefined();
@@ -355,7 +355,7 @@ describe('DirPicker 两段式(源选择 + 目录浏览;Task 12)', () => {
     const failing = remoteConn({ hostsReject: new Error('/remote/hosts -> 500') });
     const { unmount } = render(<DirPicker conn={failing.conn} onConfirm={() => {}} onCancel={() => {}} />);
     expect(await screen.findByText(bi('This PC', '此电脑'))).toBeDefined();
-    expect(screen.queryByRole('button', { name: bi('Add remote host…', '添加远程主机…') })).toBeNull();
+    expect(screen.queryByRole('button', { name: bi('Add remote host...', '添加远程主机...') })).toBeNull();
     unmount();
   });
 

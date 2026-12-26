@@ -220,7 +220,7 @@ describe('4B-1 derivation stability (long-session freeze + incremental tail)', (
     // html 等价闸②:全新挂载(零缓存)全量基线 → 输出逐字节等价
     view.unmount();
     const fresh = render(createElement(MessageList, listProps(state) as never));
-    const stripFade = (html: string): string => html.replace(/<span class="sx-stream-chunk">([^<]*)<\/span>/g, '$1');
+    const stripFade = (html: string): string => html.replace(/<span class="sx-stream-chunk"[^>]*>([^<]*)<\/span>/g, '$1');
     expect(stripFade(fresh.container.innerHTML)).toBe(stripFade(streamingHtml));
     fresh.unmount();
   }, 30_000);

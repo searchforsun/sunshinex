@@ -261,9 +261,9 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         return i >= 0 ? r.slice(i + 1) : r;
       })();
       const pn = remoteAbsOf(p.replace(/\\/g, '/'));
-      // 设备形状判机（「正文中的绝对路径…本地和远程都能打开」）：远程会话里
+      // 设备形状判机（「正文中的绝对路径...本地和远程都能打开」）：远程会话里
       // ① 盘符/UNC=宿主机绝对路径——远端 remoteJoin 会把它拼穿成杂交串，直走本机读（/app/file
-      //    root 空分支对绝对 path 无边界）；② POSIX /…=先会话设备（远端 sftp），404 落本机回退
+      //    root 空分支对绝对 path 无边界）；② POSIX /...=先会话设备（远端 sftp），404 落本机回退
       //    （只读无害；POSIX 守护机形态同样被覆盖）。仅远程会话分叉，本地形态零变化。
       const hostLocal = rootRemote === true && isWinAbs(pn);
       try {
@@ -294,7 +294,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
   );
   const fetchFile = useCallback(
     (p: string): void => {
-      // 绝对路径原样(跨项目树开签);相对才走 normRel——避免 posix /ws/… 被剥头成相对 404
+      // 绝对路径原样(跨项目树开签);相对才走 normRel——避免 posix /ws/... 被剥头成相对 404
       const target = isAbsPath(p) ? p.trim() : normRel(p);
       if (target === '') return;
       const rid = ++requestIdRef.current;
@@ -567,7 +567,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   : []),
                 {
                   id: 'save-as',
-                  label: t('Save as…', '另存为…'),
+                  label: t('Save as...', '另存为...'),
                   icon: <Download size={14} strokeWidth={1.75} />,
                   onSelect: saveAs,
                 },
@@ -613,7 +613,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   setSelBar(null);
                 }}
               >
-                {t('Add to current task', '添加到当前任务')}
+                {t('Add to current chat', '添加到当前会话')}
               </button>
               <button
                 type="button"
@@ -678,7 +678,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   onMount={(ed) => {
                     // G14.139/154/158 选区工具条:React 绝对定位面,跟随选区;
                     // 位置=monaco getScrolledVisiblePosition(任意行可用)+编辑器/容器 rect 差换算;
-                    // mousedown preventDefault 保选区;双动作:添加到当前任务/在辅助对话中提问
+                    // mousedown preventDefault 保选区;双动作:添加到当前会话/在辅助对话中提问
                     editorRef.current = ed;
                     setEditorTick((v) => v + 1); // 行段锚定位 effect 依赖(挂载后首次可定位)
                     // 右缘缩放布局同步(果冻三轮根修):
@@ -776,13 +776,13 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               </div>
             )}
           </div>
-          {load.loading && <div className="files-loading" role="status">{t('Loading…', '加载中…')}</div>}
+          {load.loading && <div className="files-loading" role="status">{t('Loading...', '加载中...')}</div>}
         </>
       ) : (
         /*  「目录占位提示卡卸载」:空态只余加载/错误面(目录点击已分流左侧树
          *  定位/外开,不再落此;常驻输入行同卸——注释口径「无常驻输入行/加载钮」本就如此) */
         <div className="files-empty">
-          {load.loading && <BoardEmptyState title={t('Loading…', '加载中…')} />}
+          {load.loading && <BoardEmptyState title={t('Loading...', '加载中...')} />}
           {load.error !== null && (() => {
             /*  「无法预览的文件用普通黑色文字说明即可,不要暴露错误信息,不要红框」:
              *  常见状态码人话一句(404 不存在/403 越界/415 过大),其余一律归「不支持预览」——

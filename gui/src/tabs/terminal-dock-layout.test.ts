@@ -35,9 +35,16 @@ describe('TerminalDock 布局/改名/透明样式锚', () => {
     expect(input).toContain('padding: 0 8px');
   });
 
-  it('透明背景图模式下终端保持 surface 实底(不铺透明覆写)', () => {
-    expect(bgCss).not.toContain('html[data-app-bg] .terminal-dock-strip');
-    expect(bgCss).not.toContain('html[data-app-bg] .terminal-dock-body');
-    expect(bgCss).not.toContain('html[data-app-bg] .sx-pty');
+  it('透明背景图模式下终端透明（下栏/正文/xterm）；页签改名编辑框编辑态透明', () => {
+    expect(bgCss).toContain('html[data-app-bg] .terminal-dock-strip,');
+    expect(bgCss).toContain('html[data-app-bg] .terminal-dock-body { background: transparent; }');
+    expect(bgCss).toContain('html[data-app-bg] .terminal-dock-rename { background: transparent; }');
+    expect(bgCss).toContain('html[data-app-bg] .sx-pty { background: transparent; }');
+    expect(bgCss).toMatch(/html\[data-app-bg\] \.sx-pty \.xterm,[\s\S]*background-color: transparent !important;/);
+    // 下栏 sticky + 钮透明适配：surface+背景图层局部渲染，16px 渐隐区用同源图层 mask 而非实底渐变
+    expect(bgCss).toContain('html[data-app-bg] .terminal-dock-newtab.is-pinned {');
+    expect(bgCss).toContain('html[data-app-bg] .terminal-dock-newtab.is-pinned::before {');
+    expect(bgCss).toContain('html[data-app-bg] .terminal-dock-newtab.is-pinned::after {');
+    expect(bgCss).toContain('mask-image: linear-gradient(90deg, transparent, #000 16px);');
   });
 });

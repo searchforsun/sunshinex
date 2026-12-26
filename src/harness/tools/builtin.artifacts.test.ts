@@ -89,7 +89,7 @@ test('desc 卡面硬钳(2026-11-16 用户裁定「描述一点过要严格限制
   assert.equal(declared[0]!.desc, short, '限内原样透传');
   const clamped = declared[1]!.desc ?? '';
   assert.equal([...clamped].length, 40, '钳后恒 40 字符(39+省略号)');
-  assert.ok(clamped.endsWith('…'), '尾部省略号');
+  assert.ok(clamped.endsWith('...'), '尾部省略号');
 });
 
 test('report_artifacts:file 声明钉项目根相对路径(绝对路径入参归一)', async () => {

@@ -94,7 +94,7 @@ describe('MobileExposeDialog（远程暴露 Task 5：五态纯呈现件）', () 
   /** ③ starting 态：建立中文案（spinner 语义位，role=status） */
   it('shows the starting text in starting state', () => {
     render(<MobileExposeDialog {...makeProps({ status: 'starting' })} />);
-    expect(screen.getByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined();
+    expect(screen.getByText(bi('Establishing link...', '正在建立链接...'))).toBeDefined();
   });
 
   /** ⑤ running 态（反馈轮参考稿 C 端形态）：原始链接不上屏；状态卡（隧道运行中+停止）+辅助行

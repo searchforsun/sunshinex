@@ -104,7 +104,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
         <>
           {/* 卡片槽(「loading 图标显示在卡片里面」):白卡常驻占位,载入=卡内
               转圈环(白底配色,见 css),就绪=同卡内环→码原地替换——卡永不重挂,零抖动零闪动 */}
-          <div className="sx-qc-card" aria-label={status === 'loading' ? t('Generating QR code…', '正在生成二维码…') : t('Feishu QR code', '飞书二维码')}>
+          <div className="sx-qc-card" aria-label={status === 'loading' ? t('Generating QR code...', '正在生成二维码...') : t('Feishu QR code', '飞书二维码')}>
             {status === 'loading' ? (
               <span className="run-spinner sx-qc-spinner" role="status" aria-hidden="true" />
             ) : (
@@ -120,7 +120,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
               三行结构;异常态在提示与按钮之间插一行状态文本(按钮文案换「重试」) */}
           <p className="sx-qc-step main">{t('Open Feishu and scan this code', '打开飞书，扫一扫')}</p>
           {status === 'success' && (
-            <p className="sx-qc-status ok" role="status">{t('App created — connecting…', '应用已创建，正在连接…')}</p>
+            <p className="sx-qc-status ok" role="status">{t('App created — connecting...', '应用已创建，正在连接...')}</p>
           )}
           {status === 'denied' && <p className="sx-qc-status err" role="alert">{t('Creation was cancelled', '已取消创建')}</p>}
           {status === 'expired' && <p className="sx-qc-status err" role="alert">{t('QR code expired', '二维码已过期')}</p>}

@@ -117,6 +117,7 @@ describe('app-background 层级策略', () => {
     expect(css).not.toContain('.sx-menu-foot'); // 底栏与侧栏同底色，不单独加半透明面
     expect(css).toContain('.code-block, .entry-tool .tool-detail');
     expect(css).toMatch(/html\[data-app-bg\] :is\(\.entry-tool pre\.tool-io-pre,[^{]*\{[^}]*background: transparent;[^}]*border: 1px solid var\(--border\);/);
+    expect(css).toMatch(/html\[data-app-bg\] \.thinking-scroll \{[^}]*background: transparent;[^}]*border: 1px solid var\(--border\);/);
     expect(css).toContain('.mermaid-svg, .mermaid-pending.mermaid-draft');
     expect(css).toMatch(/html\[data-app-bg\] \.mermaid-svg svg \.node :is\(rect, polygon, ellipse, circle, path\),\s*html\[data-app-bg\] \.mermaid-svg svg \.cluster :is\(rect, polygon, path\),\s*html\[data-app-bg\] \.mermaid-svg svg :is\(rect\.actor, rect\.journey-section, rect\.section, rect\.task\[class\*="task-type-"\], path\.node-bkg, rect\.commit-label-bkg\) \{\s*fill: transparent !important;/);
     // 语义色块保留：时序 note、甘特 task、gitGraph 分支标签不作透明覆盖
@@ -124,11 +125,19 @@ describe('app-background 层级策略', () => {
     expect(css).not.toMatch(/rect\.branchLabelBkg/);
     expect(css).not.toMatch(/[^-\w]rect\.task(?!\[)/);
     expect(css).toMatch(/html\[data-app-bg\] \.mermaid-svg svg g\.timeline-node path\.node-bkg \{\s*stroke: color-mix\(in srgb, var\(--fg\) 18%, transparent\);/);
-    // 透明背景图模式下终端保持 surface 实底（不透明），不做透明覆写
-    expect(css).not.toContain('html[data-app-bg] .terminal-dock-strip');
-    expect(css).not.toContain('html[data-app-bg] .sx-pty { background: transparent; }');
-    expect(css).toContain('html[data-app-bg] .sx-strip-newtab { background: var(--surface); isolation: isolate; }');
-    expect(css).toContain('html[data-app-bg] .sx-strip-newtab::after');
+    // 透明背景图模式下终端透明（下栏/正文/xterm 画布）；页签改名编辑框编辑态同样透明
+    expect(css).toContain('html[data-app-bg] .terminal-dock-strip,');
+    expect(css).toContain('html[data-app-bg] .terminal-dock-body { background: transparent; }');
+    expect(css).toContain('html[data-app-bg] .terminal-dock-rename { background: transparent; }');
+    expect(css).toContain('html[data-app-bg] .sx-pty { background: transparent; }');
+    expect(css).toContain('html[data-app-bg] .sx-pty .xterm-viewport,');
+    // 右侧栏/终端下栏 sticky + 钮：surface+背景图层同源；左侧 16px 渐隐区用 mask 渐隐而非实底 surface 渐变
+    expect(css).toContain('html[data-app-bg] .sx-strip-newtab,');
+    expect(css).toContain('html[data-app-bg] .terminal-dock-newtab.is-pinned {');
+    expect(css).toContain('html[data-app-bg] .sx-strip-newtab::after,');
+    expect(css).toContain('html[data-app-bg] .sx-strip-newtab.is-pinned::before,');
+    expect(css).toContain('html[data-app-bg] .sx-strip-newtab.is-pinned::after,');
+    expect(css).toContain('mask-image: linear-gradient(90deg, transparent, #000 16px);');
     // 辅助会话（含欢迎草稿态）自持独立背景图层；队列条透明融背景图
     expect(css).toContain('html[data-app-bg] .sx-sidechat {');
     expect(css).toContain('html[data-app-bg] .sx-sidechat::before,');

@@ -22,7 +22,7 @@ const FORK_ABORT_TIMEOUT_MS = 180_000;
 const ROOT_REQUIRED_HINT = 'root required';
 import { branchFrom, copySessionStores, forkIncludeCut, journalDisplayTitle, listAnchors, parseJournalFile, pruneSideForkArchive, readSessionMeta, rewindCutOfTurn, rewindCutOfUser, rewindSessionStores, sessionsDir, writeSessionMeta, type RewindCut } from '../session/journal';
 import { repointPin } from './app-state-handlers';
-import { applyRestorePlan, collectRestorePlan } from '../tui/session-snapshots'; // arch-check-allow(R1): restoreSession 三位点共用函数现居 tui/session-snapshots（AGENTS.md §10：daemon attach 与 TUI resume+rewind 共用）——落位上迁独立议题
+import { applyRestorePlan, collectRestorePlan } from '../tui/session-snapshots'; // arch-check-allow(R1): restoreSession 三位点共用函数现居 tui/session-snapshots（docs/agents/PREFIX-CACHE.md：daemon attach 与 TUI resume+rewind 共用）——落位上迁独立议题
 import { commandLineFromProtocol, runCommand } from './session-commands';
 import { contextBreakdown } from '../harness/context';
 import { resolveRunWindow } from '../config/termination-config';
@@ -452,7 +452,7 @@ export function handleAnchors(io: SessionHandlerIo, res: http.ServerResponse, id
   const srcId = session.attachedJournalId;
   if (srcId === undefined) return io.send(res, 409, { error: 'no journaled session' });
   const parsed = parseJournalFile(path.join(sessionsDir(session.dataDir), srcId + '.jsonl')); // 域绑定寻址（P3 Task 3）
-  const anchors = listAnchors(parsed).map((x, i) => ({ turn: i + 1, text: x.text.length > 96 ? x.text.slice(0, 96) + '…' : x.text }));
+  const anchors = listAnchors(parsed).map((x, i) => ({ turn: i + 1, text: x.text.length > 96 ? x.text.slice(0, 96) + '...' : x.text }));
   io.send(res, 200, { anchors });
 }
 

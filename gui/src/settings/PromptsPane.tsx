@@ -187,7 +187,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
         createLabel={t('Customize in chat', '在会话中定制')}
       />
       {listError !== '' && <ErrorBanner text={listError} />}
-      {rows === null && listError === '' && <EmptyState text={t('Loading prompt policies…', '加载提示词策略…')} />}
+      {rows === null && listError === '' && <EmptyState text={t('Loading prompt policies...', '加载提示词策略...')} />}
       {rows !== null && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
       {/* 槽位清单（registry 序;行=标题+槽 id 副题+操作钮右置(sx-rc-head-acts 既有位)+说明行(body)
           ——状态徽章退役, 「不可新增删除,不必要区分」;「按钮右置+原编辑位置

@@ -61,16 +61,16 @@ export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
   /** 头部标题/描述：ready 定稿；active 随步进；failed 用 fail.title（各态专属文案，非笼统「连接失败」） */
   const title =
     status === 'ready'
-      ? t('Connected.', '已连接，正在进入…')
+      ? t('Connected.', '已连接，正在进入...')
       : failed
         ? (fail?.title ?? t('Connection failed', '连接失败'))
         : step === 0
-          ? t('Connecting…', '正在连接…')
+          ? t('Connecting...', '正在连接...')
           : step === 1
-            ? t('Verifying device…', '正在验证设备…')
+            ? t('Verifying device...', '正在验证设备...')
             : step === 2
-              ? t('Paired. Loading workspace…', '已配对，正在加载工作区…')
-              : t('Syncing workspace…', '正在同步工作区…');
+              ? t('Paired. Loading workspace...', '已配对，正在加载工作区...')
+              : t('Syncing workspace...', '正在同步工作区...');
   const desc =
     failed || status === 'ready'
       ? ''

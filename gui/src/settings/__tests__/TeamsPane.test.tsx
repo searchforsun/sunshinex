@@ -134,7 +134,7 @@ describe('TeamsPane(卡片化+成员下拉筛选+启停)', () => {
     expect(container.querySelector('button[role="switch"]')).toBeNull();
   });
 
-  it('启停开关 op 形状:enabled:true 卡切停 → {op:disable, scope:project, root, id};重拉翻转后再切 → {op:enable,…}', async () => {
+  it('启停开关 op 形状:enabled:true 卡切停 → {op:disable, scope:project, root, id};重拉翻转后再切 → {op:enable,...}', async () => {
     const { conn, opCalls } = connOf([row({ enabled: true })], { next: [row({ enabled: false })] });
     render(<TeamsPane conn={conn} root="/w/proj" />);
     const sw = (await screen.findByRole('switch', { name: 'Enable core' })) as HTMLButtonElement;

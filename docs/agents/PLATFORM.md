@@ -34,6 +34,7 @@
 - **文本契约**：`.gitattributes`（`* text=auto eol=lf`；二进制与 `*.snap` 显式排除转换）管入库/检出字节，`.editorconfig`（`end_of_line = lf`）管编辑器落盘字节。二者缺一不可——Git for Windows 缺省 `core.autocrlf=true`，只靠文档纪律时 Windows 侧一次提交即可引入整文件 CRLF 重写。
 - **路径判界单点** `src/paths.ts` 的 `isWithin(root, target)`：安全链 root 判界、dataDir 判界、记忆路径分类三处共用，禁止再手写 `startsWith(root + path.sep)`。该原语**刻意不做大小写归一**——POSIX 区分大小写，不敏感比较会把越界目标判为根内（fail-open 真缺口）；Windows/macOS 虽不区分，但比较双方同由 `realpath` 产出（libuv 经 `GetFinalPathNameByHandleW` 返回磁盘规范大小写），天然一致故无需归一。契约：两侧须**口径同源**（都归一或都不归一）。
 - **子进程启动形态**：`.cmd`/`.bat` 经 `spawn(ComSpec, ['/c', cmd, ...args])` 显式启动，不用 `shell: true` 与 `args` 并用（Node ≥ 22.15 弃用，DEP0190）。
+- **编码强制的工程约束（AGENTS §13 外迁）**：路径一律 `path.join/resolve/relative` 禁手拼分隔符；子树包含判定走 `isWithin`（`src/paths.ts`）；glob 匹配与产物统一 `/` 分隔；pnpm scripts 零 shell 语法依赖（仅 `&&`）；新增平台相关行为须在本文登记差异与结论。
 
 Windows 注意事项：
 

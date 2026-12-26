@@ -170,8 +170,8 @@ describe('RemoteHostForm(添加远程主机表单件;T12 内联卡/T13 设置 pa
     const submit = screen.getByRole('button', { name: bi('Add and test', '添加并测试') }) as HTMLButtonElement;
     fireEvent.click(submit);
     await waitFor(() => expect(onCreate).toHaveBeenCalled());
-    expect((screen.getByRole('button', { name: bi('Adding…', '添加中…') }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: bi('Adding…', '添加中…') }));
+    expect((screen.getByRole('button', { name: bi('Adding...', '添加中...') }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: bi('Adding...', '添加中...') }));
     releaseTest?.({ ok: true, state: 'ready' });
     await waitFor(() => expect(screen.getByText(bi('Added — connection OK', '已添加——连接正常'))).toBeDefined());
     expect(slow).toHaveBeenCalledTimes(1); // 双击只发一次

@@ -71,7 +71,7 @@ function previewText(md: string): string {
     .map((l) => l.trim())
     .filter((l) => l !== '')
     .join(' ');
-  return flat.length > 200 ? `${flat.slice(0, 200)}…` : flat;
+  return flat.length > 200 ? `${flat.slice(0, 200)}...` : flat;
 }
 
 /** 刻度行数据一次算好(大会话滚动 CPU 抽纯函数,冻结面直测点):

@@ -45,7 +45,7 @@ type PutAgentInput = Parameters<Connection['putAgent']>[0];
 
 /**
  * G3.5 App 装配测(T4δ Chat 页会话化;G8a 三栏壳适配):vi.mock 连接工厂注入事件——
- * App() 无 props 自装配(token 经 localStorage 注入),mock conn 捕获 onEvent(sessionId,…)/
+ * App() 无 props 自装配(token 经 localStorage 注入),mock conn 捕获 onEvent(sessionId,...)/
  * onReset/onStateChange 回调面;chat 分支经左栏 ProjectMenu 真流程进入(组头展开→Attach
  * 两步链→Chat 装配播种快照——G8a:Home 全页退役,工作区分组/attach 内化左栏,无会话=
  * 中栏欢迎空态)。
@@ -1029,7 +1029,7 @@ describe('种子竞态缓冲(T3 收口):seed 在途帧缓冲→种子落定过�
     // —— 种子落定:基线直映射 + 缓冲过滤补投 ——
     conn.releaseSnapshot();
     await waitFor(() => expect((screen.getByLabelText('message input') as HTMLInputElement).disabled).toBe(false));
-    expect(screen.getAllByText('基线目标')[0]).toBeDefined(); // 种子条(md `> …` → blockquote)
+    expect(screen.getAllByText('基线目标')[0]).toBeDefined(); // 种子条(md `> ...` → blockquote)
     const assistant = document.querySelector('.entry-assistant');
     expect(assistant?.textContent).toBe('新帧'); // seq 7/8 补投(流式条已含增量)
     expect(assistant?.className).toContain('streaming'); // 补投后流式态保持(未 done 收段)
@@ -1179,7 +1179,7 @@ describe('exit_plan 交稿卡(2026-11-03 交稿协议):经 App 装配面 opts �
     const { conn, unmount } = await enterChat();
     fireAsk(conn, 's1', 'p-ask-1', {
       question: '选哪条路?',
-      options: [{ label: '左' }, { label: '右' }, { label: 'Other…' }],
+      options: [{ label: '左' }, { label: '右' }, { label: 'Other...' }],
       multiple: true,
       customIndex: 2,
     });
@@ -1228,7 +1228,7 @@ describe('exit_plan 交稿卡(2026-11-03 交稿协议):经 App 装配面 opts �
     fire(conn, ev('model-start'));
     fire(conn, ev('token', 'reset 前内容'));
     fireApproval(conn, 's1', 'p-ap-r', apReq);
-    expect(screen.getByText('reset 前内容')).toBeDefined();
+    expect(document.querySelector('.entry-stream-tail-md')?.textContent).toContain('reset 前内容');
     conn.snapshotResp = snapshotOf({ messages: [{ seq: 1, ts: 1, kind: 'user', md: '> 重播种基线' }] });
     const seedsBefore = conn.snapshotCalls.length;
     fireResetSession(conn, 's9'); // 他会话 reset:忽略(不重播种)
@@ -1236,7 +1236,7 @@ describe('exit_plan 交稿卡(2026-11-03 交稿协议):经 App 装配面 opts �
     fireResetSession(conn, 's1'); // 本会话:清投影 + 清卡(daemon 已 deny 回填) + reseed
     await waitFor(() => expect(conn.snapshotCalls.length).toBe(seedsBefore + 1));
     await waitFor(() => expect(screen.getAllByText(/重播种基线/)[0]).toBeDefined()); // 用户气泡原文平铺(2026-11-04 裁定),`> ` 前缀保留→正则匹配
-    expect(screen.queryByText('reset 前内容')).toBeNull();
+    expect(document.querySelector('.entry-stream-tail-md')?.textContent ?? '').not.toContain('reset 前内容');
     expect(screen.queryByText(apTitle)).toBeNull();
     unmount();
   });
@@ -2450,7 +2450,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     act(() => conn.opts.onSuperseded?.()); // 4001 被踢
     fireEvent.click(await screen.findByRole('button', { name: bi('Reconnect', '重新连接') }));
     await waitFor(() => expect(conn.reopenEventsCalls).toBe(1)); // 就地重开事件流(非整页重载)
-    expect(await screen.findByText(bi('Restoring live connection…', '正在恢复实时连接…'))).toBeDefined(); // 平滑过渡提示
+    expect(await screen.findByText(bi('Restoring live connection...', '正在恢复实时连接...'))).toBeDefined(); // 平滑过渡提示
     // 收尾:同 4001 用例(标记/留存票)
     sessionStorage.removeItem('sx-expose');
     sessionStorage.removeItem('sx-expose-tk');
@@ -2466,7 +2466,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     });
     const { unmount } = mount();
     expect(document.querySelector('.sx-expose-gate')).not.toBeNull(); // 连接过程门在座
-    expect(screen.getByText(bi('Connecting…', '正在连接…'))).toBeDefined(); // 步 0 在途面
+    expect(screen.getByText(bi('Connecting...', '正在连接...'))).toBeDefined(); // 步 0 在途面
     expect(await screen.findByText(bi('Link expired', '链接已失效'))).toBeDefined(); // 401 → warn 态(步 1)
     expect(document.querySelector('.sx-expose-gate-dot')?.className).toContain('warn');
     expect(screen.getByRole('button', { name: bi('Retry', '重试') })).toBeDefined(); // 桌面端重开后可重试验证
@@ -2497,7 +2497,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     fireEvent.click(await screen.findByRole('button', { name: 'open expose' }));
     fireEvent.click(await screen.findByRole('button', { name: bi('Enable remote access', '开启远程访问') }));
     expect(calls.some((c) => c.key === 'POST /expose/enable')).toBe(true);
-    expect(await screen.findByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined(); // 乐观态(长动作下载/启动期帧覆盖)
+    expect(await screen.findByText(bi('Establishing link...', '正在建立链接...'))).toBeDefined(); // 乐观态(长动作下载/启动期帧覆盖)
     await waitFor(() => expect(screen.getByText(bi('Phone not connected', '手机未连接'))).toBeDefined()); // token 补取后 running 状态卡在座
     unmount();
   });
@@ -2533,7 +2533,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     calls.length = 0; // 清调用记录:只看重生链
     fireEvent.click(screen.getByRole('button', { name: bi('Refresh link', '刷新链接') }));
     fireEvent.click(await screen.findByRole('button', { name: bi('Refresh', '刷新') })); // 二次确认(反馈轮 2026-11-30)
-    expect(await screen.findByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined(); // 乐观态(帧随迁覆盖)
+    expect(await screen.findByText(bi('Establishing link...', '正在建立链接...'))).toBeDefined(); // 乐观态(帧随迁覆盖)
     // C 端形态(反馈轮 2026-11-30):链接不上屏,新链接经二维码呈现(真实 qrcode 在 node 管道可出图)
     await waitFor(() => expect(screen.getByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })).toBeDefined());
     expect(screen.queryByText('https://r2.trycloudflare.com/c?tk=tk-new')).toBeNull();

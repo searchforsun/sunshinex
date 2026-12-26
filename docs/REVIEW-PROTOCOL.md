@@ -1,7 +1,7 @@
 # 对抗评审与盲测消融协议（REVIEW-PROTOCOL）
 
 > 高风险变更与规则/提示词改动的两条实证协议；任何 agent 按需读取执行。
-> 判断性纪律的锚点见 AGENTS.md §9 与 §15（对抗评审须复现命令、能机检不写 prose）。
+> 判断性纪律的锚点见 AGENTS.md §9 与 `docs/agents/RULE-ANCHORS.md`（对抗评审须复现命令、能机检不写 prose）。
 
 ## 一、对抗评审协议（interrogate）
 

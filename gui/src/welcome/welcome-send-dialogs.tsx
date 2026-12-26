@@ -35,7 +35,7 @@ export function WelcomeSwitchDialog({
         </p>
         <p className="sx-dirty-text">
           {counting
-            ? t('Counting branch differences…', '正在统计分支差异…')
+            ? t('Counting branch differences...', '正在统计分支差异...')
             : stat.missing
               ? t('Uncommitted changes may block the switch; committed history is unaffected.', '未提交改动可能阻断切换；已提交历史不受影响')
               : stat.dirty > 0
@@ -65,7 +65,7 @@ export function WelcomeSwitchDialog({
           </button>
           <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={onSend}>
             <BusyContent busy={counting || busy}>
-              {counting ? t('Counting…', '统计中…') : t('Switch and send', '切换并发送')}
+              {counting ? t('Counting...', '统计中...') : t('Switch and send', '切换并发送')}
             </BusyContent>
           </button>
         </div>

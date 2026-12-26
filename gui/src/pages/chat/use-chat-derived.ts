@@ -9,7 +9,7 @@ import { mergeTodoBatches } from './tool-entry-data';
  *  经 deps 注入 chat/board 与上抛回调;P11 T7 字段单源——工具条 name/input 直读内核条目
  *  (工具 input 旁路暂存与 md 首行解析双通道退役)。 */
 
-/** G14.172 任务名映射(转录自建):create_agent_team_task 回执 `task "…" created (id=…)` → 标题——板投影是内存态
+/** G14.172 任务名映射(转录自建):create_agent_team_task 回执 `task "..." created (id=...)` → 标题——板投影是内存态
  *  (daemon 重启即空),历史会话的任务名只能从转录回执重建。
  *  P11 T7:标题直读 entry.input(name/input 内核字段全量随档);P11 T8:任务 id 取 result
  *  回执文本(text 优先,full 兜底)——tool md 恒空,回执不再落 md。
@@ -23,7 +23,7 @@ function taskTitleMapOf(entries: readonly ChatEntry[]): Map<string, string> {
     const input = e.input ?? {};
     const title = typeof input.title === 'string' ? input.title.trim() : '';
     const receipt = e.result?.text ?? e.result?.full ?? '';
-    // 名优先回执 `task "…" created (id=…)` 取 id=(统一 id——delegationId=板 id 本名)
+    // 名优先回执 `task "..." created (id=...)` 取 id=(统一 id——delegationId=板 id 本名)
     const created = /id=([^\s);,]+)/.exec(receipt);
     if (title !== '' && created !== null) {
       m.set(created[1]!, title);
@@ -117,7 +117,7 @@ export function taskAgentResolverOf(entries: readonly ChatEntry[]): (id: string)
   }
   // dispatch_task 腿(「分派任务跳子智能体页/唤醒也是子智能体唤醒」):
   // dispatch=分派一次性子智能体(harness spawnBackground 单源 subagent.ts:536 kind:'subagent',
-  // 回执同形 `<id> started in background — <名> (output: …)`)——kind 恒 subagent;名=label,
+  // 回执同形 `<id> started in background — <名> (output: ...)`)——kind 恒 subagent;名=label,
   // 无 label 取回执名段;说明=spec
   for (const e of entries) {
     if (e.kind !== 'tool' || e.name !== 'dispatch_task') continue;

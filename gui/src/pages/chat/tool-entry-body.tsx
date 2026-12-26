@@ -14,6 +14,7 @@ import { mcpToolParts } from '../../tool-names';
 import { parseAskAnswer, parseAskInput, parseSkillResult, parseWebSearchOutput, withoutPurpose } from './tool-entry-data';
 import { SkillMeta } from '../../components/skill-meta';
 import { ToolImageThumb } from './tool-entry-media';
+import { useScrollFadeRef } from '../../use-scroll-fade';
 
 /** 工具行展开体（D62 批B,自 ToolEntry.tsx 外提——宿主留折叠行+壳+拉取态）：按 toolName
  *  分型渲染 write/edit diff 面板、skill md 正文、ask/exit_plan 问答记录、exec/MCP 终端块、websearch
@@ -60,6 +61,7 @@ export function ToolEntryBody({
   /** 回显图片点击开灯箱（宿主自持浮层态） */
   onOpenImage: (src: string) => void;
 }): JSX.Element {
+  const fadeRef = useScrollFadeRef<HTMLElement>();
   const fullResult = resultText;
   const askInput = parseAskInput(toolName, input);
   const askAnswer = parseAskAnswer(fullResult);
@@ -69,7 +71,7 @@ export function ToolEntryBody({
   if (toolName === 'send_agent_team_message') {
     // 正文进工具井(.tool-md=surface-code 黑框,与 skill/ask 同面);回执次级灰跟在正文下
     body = (
-      <div className="tool-md tool-msg">
+      <div className="tool-md tool-msg" ref={fadeRef}>
         {messageText !== '' && <div className="tool-msg-body">{messageText}</div>}
         {resultText !== '' && <div className="tool-msg-receipt">{resultText}</div>}
         {messageText === '' && resultText === '' && <div className="tool-todo-empty">{t('(empty)', '（空）')}</div>}
@@ -157,7 +159,7 @@ export function ToolEntryBody({
     // 工具细节档（「展开颜色太亮了，应该只是工具行，不要和正文冲突」）：
     // 目标行 tertiary 小字、正文 secondary 13px——权重低于正文，不读成第二段对话
     body = (
-      <div className="tool-md tool-sunx-msg">
+      <div className="tool-md tool-sunx-msg" ref={fadeRef}>
         <div className="tool-sunx-target">
           {isGroupChatId(toId) ? t('Target group', '目标群') : t('Target Sunx', '目标 Sunx')}: {toName !== '' ? `${toName} (${toId})` : toId}
         </div>
@@ -167,11 +169,11 @@ export function ToolEntryBody({
   } else if (toolName === 'skill') {
     const parsed = parseSkillResult(fullResult);
     body = parsed.meta === null ? (
-      <div className="tool-md">
+      <div className="tool-md" ref={fadeRef}>
         <MarkdownCached md={fullResult} components={mdComponentsPlain} />
       </div>
     ) : (
-      <div className="tool-md tool-skill">
+      <div className="tool-md tool-skill" ref={fadeRef}>
         <SkillMeta {...parsed.meta} />
         {parsed.body !== '' && <MarkdownCached md={parsed.body} components={mdComponentsPlain} />}
       </div>
@@ -191,7 +193,7 @@ export function ToolEntryBody({
             : { kind: 'waiting' as const, text: t('Waiting for answer', '等待回答') };
     // G14.84/G14.102:展开体=问题(加重)+回答结果,普通展开区域包裹(选项清单挂起表单已示,不复读)
     body = (
-      <div className="tool-md ask-record">
+      <div className="tool-md ask-record" ref={fadeRef}>
         <div className="ask-q">{askQ.question}</div>
         <div className={`ask-answer kind-${answerRow.kind}`}>
           {/* 「等待回答前面是什么东西,去掉」:等待态不挂转圈——提问行本身
@@ -206,7 +208,7 @@ export function ToolEntryBody({
     // 终态显 decision 文本）;计划文件链接在场即附(点击开侧栏 file 页签)
     const planExecuting = entry.status === 'pending' || entry.status === 'running';
     body = (
-      <div className="tool-md ask-record">
+      <div className="tool-md ask-record" ref={fadeRef}>
         {/* 展开体计划名不可交互不蓝——plan-name-link 摘除 */}
         <div className="ask-q">{planName !== '' ? planName : t('Plan', '计划')}</div>
         <div className={`ask-answer ${planExecuting ? 'kind-waiting' : 'kind-answer'}`}>
@@ -236,7 +238,7 @@ export function ToolEntryBody({
       // 「结果再偏灰一点,方便区分命令行和结果」;输出剥 ANSI 转义(终端色码渲染即乱码))
       <div className="tool-exec">
         <ExecCopy text={command} />
-        <pre className="tool-io-pre">
+        <pre className="tool-io-pre" ref={fadeRef}>
           <span className="exec-prompt" aria-hidden="true">$ </span>
           <code dangerouslySetInnerHTML={{ __html: highlightCommand(command) }} />
           {'\n'}
@@ -252,7 +254,7 @@ export function ToolEntryBody({
     const params = Object.keys(shown).length > 0 ? JSON.stringify(shown, null, 2) : '{}';
     body = (
       <div className="tool-exec">
-        <pre className="tool-io-pre">
+        <pre className="tool-io-pre" ref={fadeRef}>
           <span className="exec-prompt" aria-hidden="true">mcp </span>
           <code>{mcp.server}</code>
           {' · '}
@@ -284,6 +286,7 @@ export function ToolEntryBody({
       hits.length > 0 ? (
         <div
           className="tool-io-pre"
+          ref={fadeRef}
           style={{ maxHeight: 280, overflow: 'auto', fontSize: 'calc(14px * var(--fz))', lineHeight: 1.6, fontFamily: 'var(--font-ui)' }}
         >
             {hits.map((h) => (
@@ -306,10 +309,10 @@ export function ToolEntryBody({
             ))}
         </div>
       ) : (
-        <pre className="tool-io-pre">{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</pre>
+        <pre className="tool-io-pre" ref={fadeRef}>{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</pre>
       );
   } else {
-    body = <pre className="tool-io-pre">{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</pre>;
+    body = <pre className="tool-io-pre" ref={fadeRef}>{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</pre>;
   }
   return body;
 }

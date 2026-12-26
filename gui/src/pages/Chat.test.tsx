@@ -1288,7 +1288,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
   });
 
   it('G14.167 task_wait 折叠行带等待任务名(G14.172 转录自建映射:回执 id= 本名直查 create_agent_team_task 标题;null=全部后台任务;2026-12-08 统一 id 后旧台账剥尾/剥前缀兜底退役)', async () => {
-    // 历史/重启场景板投影为空——任务名从转录里的 create_agent_team_task 回执重建(id=… → 标题)
+    // 历史/重启场景板投影为空——任务名从转录里的 create_agent_team_task 回执重建(id=... → 标题)
     // P11 T7/T8:标题直读 entry.input 字段;任务 id 提取读 result 回执文本(tool md 恒空——夹具 md:'' 钉字段单源)
     const bid2 = 'task_1e2d3c4b-5a69-4788-9abb-cddeeff00112';
     const bid3 = 'task_9a8b7c6d-5e4f-4332-9110-aabbccddeeff';

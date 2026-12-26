@@ -3,7 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { t } from '../i18n';
 import { expandEntityRefs } from '../components/entity-ref';
 import type { EntityRef } from '../components/entity-ref';
-import { expandFileRefs } from '../mention-palette';
+import { expandFileRefs, expandRefContents } from '../mention-palette';
 import { expandRefNames } from '../ref-palette';
 import type { RefEntries } from '../ref-palette';
 import { pathBasename } from '../ui-util';
@@ -31,6 +31,7 @@ interface WelcomeSendDeps {
   readonly refEntries: RefEntries;
   readonly pickRelRef: MutableRefObject<Map<string, string>>;
   readonly entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
+  readonly refContentsRef: MutableRefObject<Map<string, string>>;
   readonly filePalFiles: string[];
   readonly onOpened: (sessionId: string, root: string, goal: string, images?: string[]) => void;
   /** 草稿清档单点(useWelcomeDraft 持有定时器/内存态——发送成功清档并取消在途落盘) */
@@ -63,7 +64,7 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
   isoNewName: string;
   setIsoNewName: Dispatch<SetStateAction<string>>;
 } {
-  const { conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot, isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef, filePalFiles, onOpened, clearDraft } = deps;
+  const { conn, goal, images, setImages, mode, selModel, selEffort, picked, presetRoot, isolate, pickedRemote, gitBr, selectedBranch, refEntries, pickRelRef, entityRefsRef, refContentsRef, filePalFiles, onOpened, clearDraft } = deps;
   const [busy, setBusy] = useState(false);
   /** 同步在途锁：React state 要等下一次渲染才反映，连点/同拍双触发须靠 ref 先挡住（建会话幂等） */
   const busyRef = useRef(false);
@@ -94,13 +95,16 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
   /** 草稿发送期展开单点(send/doSend 两份重复,D85 收敛):名称→id(目录已装载才生效,未装载
    *  原样=R5 纪律) → @短写→相对路径(会话内 submitText 展开为 md 链接) */
   const expandedGoal = (target: string): string =>
-    expandEntityRefs(
-      expandFileRefs(expandRefNames(goal, refEntries), target, (name) => {
-        const picked = pickRelRef.current.get(name);
-        if (picked !== undefined) return picked;
-        return filePalFiles.find((f) => (pathBasename(f)) === name);
-      }),
-      entityRefsRef.current,
+    expandRefContents(
+      expandEntityRefs(
+        expandFileRefs(expandRefNames(goal, refEntries), target, (name) => {
+          const picked = pickRelRef.current.get(name);
+          if (picked !== undefined) return picked;
+          return filePalFiles.find((f) => (pathBasename(f)) === name);
+        }),
+        entityRefsRef.current,
+      ),
+      refContentsRef.current,
     ).trim();
   const send = (opts?: { isoRandom?: boolean }): void => {
     // 提交目标回落 preset(G10-C16 竞态收口:组内 + 的 preset effect 与提交赛跑时,以 preset 为准)
@@ -168,6 +172,8 @@ export function useWelcomeSend(deps: WelcomeSendDeps): {
             try {
               localStorage.removeItem('sx-draft:welcome');
               localStorage.removeItem('sx-draft:welcome:refs');
+              localStorage.removeItem('sx-draft:welcome:entities');
+              localStorage.removeItem('sx-draft:welcome:contents');
             } catch {
               // 隐私模式写失败静默
             }

@@ -54,7 +54,7 @@ let appliers: UiPrefAppliers | null = null;
 type UiPrefAppliers = { zoom: (v: string) => void; theme: (v: string) => void; fontPreset: (v: string) => void; palette: () => void; uiFontSize: (v: string) => void; codeFontSize: (v: string) => void; uiMode: (v: string) => void; codeFont: (v: string) => void; bubbleThemeLight: () => void; bubbleThemeDark: () => void; codeThemeLight: () => void; codeThemeDark: () => void; appBgPreset: () => void; appBgOpacity: () => void; usageStats: (v: string) => void; artifactCards: (v: string) => void; conciseMode: (v: string) => void; developerMode: (v: string) => void; changeCards: (v: string) => void; sessionInfoCards: (v: string) => void; shortcuts: (v: string) => void };
 
 /** 远程值落地分发单点(收敛——此前 flush 内逐键 if 链;D84:布尔族段自
- *  工厂注册表生成,新增布尔偏好三登记点全部归一):Record<键,…> 使 LOCAL_KEYS 加键而本表漏配
+ *  工厂注册表生成,新增布尔偏好三登记点全部归一):Record<键,...> 使 LOCAL_KEYS 加键而本表漏配
  *  即 tsc 咬住 */
 const APPLY_REMOTE: Record<PrefKey, (a: UiPrefAppliers, v: string) => void> = {
   uiZoom: (a, v) => a.zoom(v),

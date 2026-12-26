@@ -182,9 +182,9 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
   // G14.2xx b 轮次折叠(主对话 G14.31 同款):sealed run 条点击折叠/展开其后工具与思考行——
   // collapsedRuns 本地态(只读面无恢复语义),hiddenKeys 走 collapsedHiddenKeys 纯函数单点
   // (与主对话 useChatFold 同源;段内中间 sealed assistant 一并随轮折叠)
-  const [collapsedRuns, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set());
-  // 轮次完成(sealed)自动折叠工具/思考行(主对话同款,手动展开不回折)
-  useAutoCollapseRuns(entries, setCollapsedRuns);
+  const [collapsedRunsState, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set());
+  // 轮次完成(sealed)自动折叠工具/思考行(主对话同款,手动展开不回折)；首帧同步隐藏防展开闪现
+  const collapsedRuns = useAutoCollapseRuns(entries, collapsedRunsState, setCollapsedRuns);
   const toggleRun = useCallback((key: string): void => {
     setCollapsedRuns((prev) => {
       const next = new Set(prev);
@@ -204,7 +204,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
     if (el !== null && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [entries, activities?.currentTool]);
   /** 任务气泡定位(「任务板/编排点开子智能体时定位到该条任务的气泡」;
-   *  只滚不加闪光):成员连跑多个任务,转录内每任务一条带(Task <id>: … 前缀的用户条)——focusTaskId
+   *  只滚不加闪光):成员连跑多个任务,转录内每任务一条带(Task <id>: ... 前缀的用户条)——focusTaskId
    *  命中即 scrollIntoView 并闩住;未命中(任务尚未开跑,气泡未出)随 entries 流入继续试。
    *  闩按 focusTaskId 值:同 agent 页签换任务重开(openTab 判重聚焦+params 刷新)即换定位目标;
    *  定位同时撤贴底跟随,流式续行不再拽回底部 */

@@ -145,15 +145,8 @@ export function stampSeen(
 export const RECENT_VISIBLE_DEFAULT = 10;
 export const RECENT_VISIBLE_STEP = 5;
 
-/** 左栏滚动区上下边缘渐隐判定（纯函数）：仅当内容真可纵向滚动时启用；
- *  顶部渐隐在滚离顶部才出现，底部渐隐在未到底时出现（到顶/到底立即隐藏）。 */
-export function sideScrollFadeOf(el: { scrollTop: number; clientHeight: number; scrollHeight: number }): { top: boolean; bottom: boolean } {
-  if (el.scrollHeight <= el.clientHeight + 1) return { top: false, bottom: false };
-  return {
-    top: el.scrollTop > 1,
-    bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1,
-  };
-}
+/** 左栏滚动区上下边缘渐隐判定（纯函数，与工具/思考内滚、对话底缘共用 scrollFadeOf 单点） */
+export { scrollFadeOf as sideScrollFadeOf } from '../scroll-fade';
 
 /** 会话统计行(G14.17 回溯面):旁车 meta 有几段拼几段——轮/步/建档时刻;RECENTS 与搜索行
  *  tooltip 消费,空 meta 返回 ''(行 tooltip 退化为标题+id)。结构面签名(轮/步/建档时刻,

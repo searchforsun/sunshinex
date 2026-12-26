@@ -85,7 +85,7 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
           type="button"
           className="sx-changes-act"
           aria-label="refresh"
-          data-tip={refreshing ? t('Refreshing…', '刷新中…') : t('Refresh', '刷新')}
+          data-tip={refreshing ? t('Refreshing...', '刷新中...') : t('Refresh', '刷新')}
           disabled={refreshing}
           onClick={refresh}
         >

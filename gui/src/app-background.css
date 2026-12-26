@@ -139,7 +139,7 @@ html[data-app-bg] :is(.todo-card, .tb-card, .sx-sunxboard-card) {
 }
 html[data-app-bg] :is(
   .code-block, .entry-tool .tool-detail, .entry-tool .tool-result, .tool-md, .tool-io,
-  .thinking-scroll, .tool-todos, .tool-exec-cmd, .diff-panel, .sx-diff-tab .diff-col,
+  .tool-todos, .tool-exec-cmd, .diff-panel, .sx-diff-tab .diff-col,
   .sx-change-body, .sx-turn-diff-body, .mermaid-svg, .mermaid-pending.mermaid-draft,
   .mermaid-fallback, .mermaid-error, .files-md pre
 ) {
@@ -159,6 +159,11 @@ html[data-app-bg] .mermaid-svg svg g.timeline-node path.node-bkg {
 }
 html[data-app-bg] .code-block pre { background-color: transparent; }
 /* 工具展开体 I/O 井（tool-io-pre/tool-detail/tool-result/tool-md 等）：去掉 surface-code 实底斑块，改透明 + 1px 细边 */
+/* 思考展开体：同工具展开行 1px 细边（透明底不铺实底，避免展开内容边界不清） */
+html[data-app-bg] .thinking-scroll {
+  background: transparent;
+  border: 1px solid var(--border);
+}
 html[data-app-bg] :is(.entry-tool pre.tool-io-pre, .entry-tool .tool-io-pre, .entry-tool .tool-detail, .entry-tool .tool-result, .tool-md, .tool-io, .tool-exec-cmd) {
   background: transparent;
   border: 1px solid var(--border);
@@ -234,10 +239,24 @@ html[data-app-bg] .sx-tab-empty-card {
 html[data-app-bg] .sx-tab-empty-card:hover {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
-/* 终端：保持 surface 实底（透明背景图模式下终端正文/页签条仍不透明，避免终端文字直接浮在背景图上） */
-/* 右侧页签条右上角 + 钮：首层显示背景图；sticky 贴右时仍实底挡滚动页签 */
-html[data-app-bg] .sx-strip-newtab { background: var(--surface); isolation: isolate; }
-html[data-app-bg] .sx-strip-newtab::after {
+/* 终端：dock 条/画布容器透明，xterm 透明主题（allowTransparency + theme 透明底）；页签改名编辑框编辑态同样透明 */
+html[data-app-bg] .terminal-dock-strip,
+html[data-app-bg] .terminal-dock-body { background: transparent; }
+html[data-app-bg] .terminal-dock-rename { background: transparent; }
+html[data-app-bg] .sx-pty { background: transparent; }
+html[data-app-bg] .sx-pty .xterm,
+html[data-app-bg] .sx-pty .xterm-viewport,
+html[data-app-bg] .sx-pty .xterm-screen,
+html[data-app-bg] .sx-pty .xterm .xterm-scrollable-element { background-color: transparent !important; }
+/* 页签条 + 钮（右侧栏/终端下栏）：首层自持 surface+背景图；sticky 贴右时左侧 16px 渐隐区
+   用同源背景图层 mask 渐隐（不再铺实底 surface 渐变，透明背景图模式下不糊字/不露深块） */
+html[data-app-bg] .sx-strip-newtab,
+html[data-app-bg] .terminal-dock-newtab.is-pinned {
+  background: var(--surface);
+  isolation: isolate;
+}
+html[data-app-bg] .sx-strip-newtab::after,
+html[data-app-bg] .terminal-dock-newtab.is-pinned::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -249,6 +268,17 @@ html[data-app-bg] .sx-strip-newtab::after {
   background-repeat: no-repeat;
   background-attachment: fixed;
   opacity: var(--sx-app-bg-opacity, 0);
+}
+html[data-app-bg] .sx-strip-newtab.is-pinned::before,
+html[data-app-bg] .terminal-dock-newtab.is-pinned::before {
+  z-index: -2;
+  background: linear-gradient(90deg, transparent, var(--surface));
+}
+html[data-app-bg] .sx-strip-newtab.is-pinned::after,
+html[data-app-bg] .terminal-dock-newtab.is-pinned::after {
+  left: -16px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px);
+  mask-image: linear-gradient(90deg, transparent, #000 16px);
 }
 /* Monaco 编辑器画布透明：文件源码、diff 视图与设置原始编辑 JSON 透出底层背景（行/选区块仍保留语法色） */
 html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,

@@ -161,7 +161,7 @@ export function useRenameWorkspace(
             {t('Cancel', '取消')}
           </button>
           <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={submit}>
-            <BusyContent busy={busy}>{busy ? t('Saving…', '保存中…') : t('Save', '保存')}</BusyContent>
+            <BusyContent busy={busy}>{busy ? t('Saving...', '保存中...') : t('Save', '保存')}</BusyContent>
           </button>
         </footer>
       </ModalShell>

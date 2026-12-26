@@ -250,7 +250,7 @@ export function initialKernelState(): KernelState {
 }
 
 const CAP = 2000; // 档面上限(collector T5δ 同纪律:丢最老环形)
-const PLACEHOLDER = '…';
+const PLACEHOLDER = '...';
 
 /** done 终稿合并(GUI 语义):互为前缀(重叠)取长;不重叠补入 */
 function mergeFinal(acc: string, fin: string): string {

@@ -327,7 +327,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
           <span>{t('Custom', '自定义')}</span>
         </button>
       </div>
-      {data === null && loadError === '' && <EmptyState text={t('Loading external agents…', '加载外置智能体清单…')} />}
+      {data === null && loadError === '' && <EmptyState text={t('Loading external agents...', '加载外置智能体清单...')} />}
       {data !== null && entries.length === 0 && <EmptyState text={t('No external agents yet', '尚未配置外置智能体')} />}
       {data !== null && entries.length > 0 && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
       <ul className="sx-rc-list">

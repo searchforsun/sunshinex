@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 /**
- * §15 豁免登记册防腐锚（终审建议 2 / backlog B4）：AGENTS.md §15「现行豁免登记」行的文件清单
+ * 规则锚点豁免登记册防腐锚（终审建议 2 / backlog B4）：docs/agents/RULE-ANCHORS.md「现行豁免登记」行的文件清单
  * ↔ 全仓源码 `arch-check-allow(R<n>)` 标注一一对应——双向断言：标注无登记（未注册豁免）与
- * 登记无标注（幽灵登记）都红。登记册随收敛清退时本锚逼同步改 AGENTS.md，防两处漂移。
+ * 登记无标注（幽灵登记）都红。登记册随收敛清退时本锚逼同步改 docs/agents/RULE-ANCHORS.md，防两处漂移。
  */
 const ROOT = path.join(__dirname, '..');
 
@@ -23,14 +23,14 @@ function walk(dir: string, out: string[] = []): string[] {
 const rel = (p: string): string => path.relative(ROOT, p).split(path.sep).join('/');
 const isTestFile = (p: string): boolean => /\.test\.tsx?$/.test(p);
 
-/** 登记册行：AGENTS.md §15 表内唯一含「现行豁免登记」的行（措辞单点，改动行即改此断言锚） */
+/** 登记册行：docs/agents/RULE-ANCHORS.md 表内唯一含「现行豁免登记」的行（措辞单点，改动行即改此断言锚） */
 const row = fs
-  .readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8')
+  .readFileSync(path.join(ROOT, 'docs', 'agents', 'RULE-ANCHORS.md'), 'utf8')
   .split('\n')
   .find((l) => l.includes('现行豁免登记'));
 
-test('AGENTS.md §15 现行豁免登记行在场（登记册单点）', () => {
-  assert.ok(row !== undefined, 'AGENTS.md §15 现行豁免登记行缺失——豁免登记册被删？');
+test('docs/agents/RULE-ANCHORS.md 现行豁免登记行在场（登记册单点）', () => {
+  assert.ok(row !== undefined, 'docs/agents/RULE-ANCHORS.md 现行豁免登记行缺失——豁免登记册被删？');
 });
 
 /** 行内反引号路径 → 仓内相对路径：无 src/ 前缀者补 src/（R1 条目写法），gui/ 前缀原样（R5 条目写法） */

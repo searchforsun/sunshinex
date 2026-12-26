@@ -78,9 +78,9 @@ describe('localizeNotice 挂起裁决与压缩/构成回执', () => {
     );
   });
 
-  it('压缩中提示:daemon 现文案无省略号,旧省略号形态兼容双命中', () => {
+  it('压缩中提示:daemon 现文案无省略号,ASCII 三点进行态同样命中', () => {
     expect(localizeNotice('Compacting context')).toBe('上下文压缩中');
-    expect(localizeNotice('Compacting context…')).toBe('上下文压缩中');
+    expect(localizeNotice('Compacting context...')).toBe('上下文压缩中');
   });
 
   it('/context 整块:头/明细标签/尾总量全本地化(2026-11-28 八轮「不要一边英文一边中文」)', () => {
@@ -90,6 +90,38 @@ describe('localizeNotice 挂起裁决与压缩/构成回执', () => {
 
   it('/context 无 total 尾行的形态:前缀兜底保正文不吞(标签仍映射)', () => {
     expect(localizeNotice('Context breakdown:\nstable segment: 10 (100%)')).toBe('上下文构成：\n稳定段: 10 (100%)');
+  });
+});
+
+describe('localizeNotice 命令族(/init /scheduler /agent-team /swarm 注入 + /goal 验收修正环;session-commands.ts 分支,两处同添锚)', () => {
+  it('/init 启动回执:生成/完善两面向', () => {
+    expect(localizeNotice('Analyzing project, generating AGENTS.md')).toBe('正在分析项目，生成 AGENTS.md');
+    expect(localizeNotice('Analyzing project, updating AGENTS.md')).toBe('正在分析项目，完善 AGENTS.md');
+  });
+  it('/goal 用法与 /scheduler /agent-team /swarm 启动与用法回执', () => {
+    expect(localizeNotice('Creating scheduled task')).toBe('正在创建定时任务');
+    expect(localizeNotice('Usage: /scheduler <request> — creates a scheduled task from your natural-language request')).toBe(
+      '用法：/scheduler <需求>——按自然语言需求创建定时任务',
+    );
+    expect(localizeNotice('Creating agent team')).toBe('正在创建智能体团队');
+    expect(localizeNotice('Usage: /agent-team <request> — creates an agent team for your request')).toBe(
+      '用法：/agent-team <需求>——为需求创建智能体团队',
+    );
+    expect(localizeNotice('Assembling team to work the task')).toBe('正在组建团队执行任务');
+    expect(localizeNotice('Usage: /swarm <task> — assembles a team and completes the task in collaboration')).toBe(
+      '用法：/swarm <任务>——组建团队协作完成任务',
+    );
+    expect(localizeNotice('Running goal verification loop')).toBe('正在运行目标验收修正环');
+    expect(localizeNotice('Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (acceptance criteria: t1=...)')).toContain(
+      '自动验收修正环',
+    );
+    expect(localizeNotice('✻ /goal done: 2 iteration(s) · 123 tokens\n  ✓ t1 build passes')).toBe(
+      '✻ /goal 完成：2 轮 · 123 tokens\n  ✓ t1 build passes',
+    );
+    expect(localizeNotice('✻ /goal incomplete: paused — Judge temporarily unavailable\n  ✗ t1 build passes')).toBe(
+      '✻ /goal 未完成：paused — Judge temporarily unavailable\n  ✗ t1 build passes',
+    );
+    expect(localizeNotice('Run /goal again to continue (the session chain keeps the context)')).toBe('重跑 /goal 可续走（会话链保留上下文）');
   });
 });
 
@@ -136,17 +168,17 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
 });
 
 describe('localizeNotice 远程主机连接/部署阶段(daemon 恒英文)', () => {
-  it('阶段行中英映射:进行中省略号原样保留,推进收口后无省略号同样命中', () => {
-    expect(localizeNotice('Connecting and authenticating over SSH…')).toBe('建立 SSH 连接与认证…');
+  it('阶段行中英映射:进行中 ASCII 三点原样保留,推进收口后无省略号同样命中', () => {
+    expect(localizeNotice('Connecting and authenticating over SSH...')).toBe('建立 SSH 连接与认证...');
     expect(localizeNotice('Connecting and authenticating over SSH')).toBe('建立 SSH 连接与认证');
-    expect(localizeNotice('Checking remote environment…')).toBe('检测远程环境…');
-    expect(localizeNotice('Downloading Node.js v22.22.3 x64…')).toBe('下载 Node.js v22.22.3 x64 发行包…');
-    expect(localizeNotice('Uploading to remote host…')).toBe('上传到远程机…');
+    expect(localizeNotice('Checking remote environment...')).toBe('检测远程环境...');
+    expect(localizeNotice('Downloading Node.js v22.22.3 x64...')).toBe('下载 Node.js v22.22.3 x64 发行包...');
+    expect(localizeNotice('Uploading to remote host...')).toBe('上传到远程机...');
     expect(localizeNotice('Node.js v22.22.3 installed')).toBe('Node.js v22.22.3 安装完成');
     expect(localizeNotice('Environment probe complete — node v22.22.3')).toBe('环境探测完成,node v22.22.3');
-    expect(localizeNotice('Auto-installing Node.js v22.22.3…')).toBe('自动安装 Node.js v22.22.3…');
+    expect(localizeNotice('Auto-installing Node.js v22.22.3...')).toBe('自动安装 Node.js v22.22.3...');
     expect(localizeNotice('Remote server ready — version matches')).toBe('远程 server 已就绪,版本一致');
-    expect(localizeNotice('Deploying remote server…')).toBe('部署远程 server…');
+    expect(localizeNotice('Deploying remote server...')).toBe('部署远程 server...');
     expect(localizeNotice('Remote environment ready')).toBe('远程环境就绪');
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, MouseEvent as ReactMouseEvent, MutableRefObject, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { zoomScale } from '../../ui-zoom';
@@ -157,14 +157,17 @@ function sealedRunKeys(entries: readonly ChatEntry[]): string[] {
 }
 
 /** 自动折叠共用 hook:sealed run 首见并入 collapsedRuns(ref 去重防手动展开被回折);
- *  keepOpen=用户手动展开过的轮(跨会话切换持久),首见也不折 */
+ *  keepOpen=用户手动展开过的轮(跨会话切换持久),首见也不折。
+ *  同步派生 effective 集并在 layoutEffect 写回状态：切换会话/快照首次落屏即隐藏，
+ *  不留一帧「展开闪现」（旧 useEffect 在首帧绘制后才折叠）。 */
 export function useAutoCollapseRuns(
   entries: readonly ChatEntry[],
+  collapsedRuns: ReadonlySet<string>,
   setCollapsedRuns: Dispatch<SetStateAction<ReadonlySet<string>>>,
   keepOpen?: ReadonlySet<string>,
-): void {
+): ReadonlySet<string> {
   const autoFoldedRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
+  useLayoutEffect(() => {
     const sealed = sealedRunKeys(entries).filter((k) => !autoFoldedRef.current.has(k) && keepOpen?.has(k) !== true);
     if (sealed.length === 0) return;
     for (const k of sealed) autoFoldedRef.current.add(k);
@@ -180,6 +183,17 @@ export function useAutoCollapseRuns(
       return changed ? next : prev;
     });
   }, [entries, setCollapsedRuns, keepOpen]);
+  return useMemo(() => {
+    let next: Set<string> | null = null;
+    for (const k of sealedRunKeys(entries)) {
+      if (keepOpen?.has(k) === true || autoFoldedRef.current.has(k)) continue; // 已自动折叠过/手动展开：尊重 current 状态
+      if (!collapsedRuns.has(k)) {
+        next ??= new Set(collapsedRuns);
+        next.add(k);
+      }
+    }
+    return next ?? collapsedRuns;
+  }, [entries, collapsedRuns, keepOpen]);
 }
 
 /** 轮次折叠手动态跨会话切换持久(「记录运行中展开和折叠状态,切换会话不要自动展开」):
@@ -226,10 +240,10 @@ export function useChatFold(deps: {
   const { chat, setChat, conn, sessionId, onOpenDiff, chatScrollRef, chatStickRef } = deps;
 /** G14.31 轮次折叠:见 collapsedHiddenKeys(工具/思考/成员消息/记忆·技能旁白随折;用户条含轮内插入可见;终答与新开场保留) */
 const [memo] = useState(() => readFoldMemo(sessionId));
-const [collapsedRuns, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set(memo.c));
+const [collapsedRunsState, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set(memo.c));
 const keepOpen = useMemo(() => new Set(memo.o), [memo]);
-// 轮次完成(sealed)自动折叠工具/思考行——手动展开不回折(含切换会话后)
-useAutoCollapseRuns(chat.entries, setCollapsedRuns, keepOpen);
+// 轮次完成(sealed)自动折叠工具/思考行——手动展开不回折(含切换会话后)；首帧同步隐藏防展开闪现
+const collapsedRuns = useAutoCollapseRuns(chat.entries, collapsedRunsState, setCollapsedRuns, keepOpen);
 const toggleRun = useCallback((key: string): void => {
   setCollapsedRuns((prev) => {
     const next = new Set(prev);

@@ -264,7 +264,7 @@ export function stripAnsi(s: string): string {
 
 /** 围栏脚本高亮分派(「代码块脚本命令复用命令行着色器」):shell 家族
  *  (hljs bash 对命令行几乎零令牌)走 highlightCommand;cmd/powershell 用斜杠旗标变体;
- *  其余(py/js/…)维持 hljs。语言名大小写不敏感,未登记语言回落 hljs/plaintext */
+ *  其余(py/js/...)维持 hljs。语言名大小写不敏感,未登记语言回落 hljs/plaintext */
 const CMD_FENCES: ReadonlySet<string> = new Set([
   'bash', 'sh', 'shell', 'zsh', 'shell-session', 'console', 'sh-session',
   'powershell', 'pwsh', 'ps1', 'cmd', 'batch', 'bat',

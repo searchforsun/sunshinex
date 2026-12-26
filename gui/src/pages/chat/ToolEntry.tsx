@@ -17,6 +17,7 @@ import { ToolIcon } from './tool-entry-icon';
 import { ToolEntryBody } from './tool-entry-body';
 import { isOfficeStandaloneTool, useUiMode } from '../../ui-mode';
 import { officeSingleLabel } from './office-summary';
+import { useScrollFadeRef } from '../../use-scroll-fade';
 
 /** G6 工具条目(折叠态一行/点击展开):write/edit 两件(call 名判定——事件 text 即
  *  注册名)展开接 G7 fetchDiff(oldStr=oldContent/newStr=newContent 双列;加载期先示右列现内容
@@ -251,7 +252,7 @@ export const ToolEntryView = memo(function ToolEntryView({
         return a !== undefined ? [{ ...a, id: w.id }] : [];
       })
     : [];
-  /** get_agent_team_board 折叠行队名:回执 team=… 去重 → 队名解析;无 team 行且会话仅一队时回落该队 */
+  /** get_agent_team_board 折叠行队名:回执 team=... 去重 → 队名解析;无 team 行且会话仅一队时回落该队 */
   const boardTeamRefs = (() => {
     if (toolName !== 'get_agent_team_board') return [] as Array<{ ref: string; name: string }>;
     const ids = [...new Set([...resultText.matchAll(/\bteam=([^\s\]]+)/g)].map((m) => m[1]!))];
@@ -271,14 +272,14 @@ export const ToolEntryView = memo(function ToolEntryView({
    *  （后台命令 purpose/后台 spawn goal 转录映射，taskOpNameOf 内部先于回执 label） */
   const taskOpName = taskOpNameOf(toolName, input, resultText, taskNameOf, taskAgentOf);
   /** 分派回执双通道(「子智能体分派行不显示蓝链/分派任务怎么不显示超链接」):
-   *  fork=「<id> started in background — <name> (output: …)」、team=「board task <id> created (team …)」
+   *  fork=「<id> started in background — <name> (output: ...)」、team=「board task <id> created (team ...)」
    *  ——两种形态各取 id(fork 支无 "task" 前缀);名=入参 label(必传,无 agent_id 回退) */
   const dispatchReceipt = toolName === 'dispatch_task' ? (/(\S+) started in background/.exec(resultText) ?? /task (\S+) created/.exec(resultText)) : null;
   const dispatchReceiptId = dispatchReceipt !== null ? (dispatchReceipt[1] ?? dispatchReceipt[2]) : undefined;
   const dispatchLabel = toolName === 'dispatch_task' && typeof input.label === 'string' && input.label !== '' ? input.label : '';
   const taskOpDepName = taskOpDepNameOf(input, taskNameOf);
-  /** P11 全工具双态:executing 读三态 status(md 占位 `…` 判定退役)——pending/running=执行中
-   *  (流光+「正在…」),done(缺省终态)=各型折叠行 */
+  /** P11 全工具双态:executing 读三态 status(md 占位 `...` 判定退役)——pending/running=执行中
+   *  (流光+「正在...」),done(缺省终态)=各型折叠行 */
   const executing = entry.status === 'pending' || entry.status === 'running';
   const resultStat = isWrite ? writeStatOf(resultText) : {};
   const stat = isWrite && executing && resultStat.added === undefined ? streamingWriteStat(toolName, input) : resultStat;
@@ -550,7 +551,7 @@ export const ToolEntryView = memo(function ToolEntryView({
             className="tool-file-base tool-agent-link"
             onClick={(e) => {
               e.stopPropagation();
-              // 回执名优先形态 `task "…" created (id=task-xxx)`——按 id= 取真 id,旧形态兜底
+              // 回执名优先形态 `task "..." created (id=task-xxx)`——按 id= 取真 id,旧形态兜底
               const created = /id=(\S+)/.exec(resultText) ?? /task (\S+) created/.exec(resultText);
               const id = created !== null ? created[1]!.replace(/[);,].*$/, '') : (input.title as string);
               onOpenTask(id);
@@ -885,7 +886,7 @@ export const ToolEntryView = memo(function ToolEntryView({
               {expandableRow && (
                 <div className={`tool-body${open ? ' open' : ''}`} aria-hidden={!open}>
                   <div className="tool-body-inner">
-                    <pre className="tool-io-pre">{stripAnsi(receipt ?? '')}</pre>
+                    <WaitReceiptPre text={receipt ?? ''} />
                   </div>
                 </div>
               )}
@@ -952,6 +953,12 @@ export const ToolEntryView = memo(function ToolEntryView({
     </div>
   );
 });
+
+/** task_wait 逐目标回执卡（多枚并存，各自挂滚动边缘渐隐） */
+function WaitReceiptPre({ text }: { text: string }): JSX.Element {
+  const ref = useScrollFadeRef<HTMLPreElement>();
+  return <pre className="tool-io-pre" ref={ref}>{stripAnsi(text)}</pre>;
+}
 
 /** websearch stdout → 结构化条目(展开面链接化):格式=「N. 标题⏎ 空格+URL⏎ 摘要(可多行)」,
  *  记录界=下一行「N. 」;不匹配整段返回空数组(退回原文展示) */

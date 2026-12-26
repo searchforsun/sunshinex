@@ -212,3 +212,25 @@ describe('轮内插入显式内核标记与后续唤醒 run 回归', () => {
     expect(isMidRunInsert(entries, 2)).toBe(false);
   });
 });
+
+describe('useAutoCollapseRuns 首帧同步隐藏（切会话不闪现展开态）', () => {
+  it('sealed run 在首次渲染即并入返回折叠集；keepOpen 手动展开不回折', async () => {
+    const { renderHook } = await import('@testing-library/react');
+    const { useAutoCollapseRuns } = await import('./use-chat-fold');
+    const entries = [
+      { ...e('r1', 'run'), streaming: false },
+      e('t1', 'tool'),
+      { ...e('r2', 'run'), streaming: false },
+      e('t2', 'tool'),
+      { ...e('r3', 'run'), streaming: true },
+    ] as ChatEntry[];
+    let state: ReadonlySet<string> = new Set();
+    const setState = (updater: unknown): void => {
+      state = typeof updater === 'function' ? (updater as (p: ReadonlySet<string>) => ReadonlySet<string>)(state) : updater as ReadonlySet<string>;
+    };
+    const { result } = renderHook(() => useAutoCollapseRuns(entries, state, setState, new Set(['r2'])));
+    // 首次渲染返回值即已隐藏 sealed 轮（非等 layoutEffect 之后的第二帧）
+    expect([...result.current].sort()).toEqual(['r1']);
+    expect(state.has('r1')).toBe(true);
+  });
+});

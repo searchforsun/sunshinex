@@ -50,7 +50,7 @@ function ConciseIcon(): JSX.Element {
  *  工具行,非嵌套壳——展开容器仅作高度动画用,零视觉盒子）;禁止重排——分组只在相邻段内做、
  *  成员保持出牌顺序,非同类行/思考行天然切断分组;编辑/写入行携 diff 统计与文件身份,恒独立
  *  不聚合。
- *  分组 taxonomy(「查阅 还是 执行…影响大的不能折叠,有交互的不能折叠」):
+ *  分组 taxonomy(「查阅 还是 执行...影响大的不能折叠,有交互的不能折叠」):
  *  - 查阅组 inspect=read/grep/glob/exec(kind='inspect' 显式声明)——「查阅了 N 次文件」
  *  - 网页搜索组 websearch=webfetch/websearch——「搜索了 N 次网页」
  *  - 等待组 wait=task_wait——按等待类型分头(「区分等待后台命令/等待子

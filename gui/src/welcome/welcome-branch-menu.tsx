@@ -107,7 +107,7 @@ export function WelcomeBranchMenu({
           ref={inputRef}
           value={query}
           aria-label={t('Filter or create branch', '筛选或新建分支')}
-          placeholder={t('Filter branches…', '筛选分支…')}
+          placeholder={t('Filter branches...', '筛选分支...')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;

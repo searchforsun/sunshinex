@@ -34,12 +34,12 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   // —— /compact ——
   { re: /^Compressed: (\d+) summary chunks re-injected \(ctx (\d+) → (\d+) tokens\)$/, zh: '已压缩：$1 个摘要块重注入（水位 $2 → $3 tokens）' },
   { re: /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/, zh: '上下文已压缩（水位 $1 → $2 tokens）' },
-  { re: /^Compacting context…?$/, zh: '上下文压缩中' },
+  { re: /^Compacting context(\.\.\.)?$/, zh: '上下文压缩中' },
   { re: /^Context compaction interrupted$/, zh: '上下文压缩已中断' },
   // —— bg-wake 连续自动唤醒触顶（session.ts WakeController onLimit pump；措辞与 TUI t() 同源）——
   { re: /^auto-wake limit reached \(no user message in between\)$/, zh: '连续唤醒已达上限（期间无用户消息）' },
   // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
-  //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
+  //    明细标签也随语言（daemon 恒英文 'stable segment: ...'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流
   // —— /skills-rm ——
   { re: /^Learned skill removed: (.+)$/, zh: '已删除学习技能：$1' },
@@ -63,6 +63,21 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Execution paused$/, zh: '已暂停执行' },
   { re: /^Cleared (\d+) queued messages?$/, zh: '已清理 $1 条排队消息' },
   { re: /^Queue resumed$/, zh: '已恢复排队' },
+  // —— /init /scheduler /agent-team /swarm（提示词注入命令；session-commands.ts 四分支）——
+  { re: /^Analyzing project, generating AGENTS\.md$/, zh: '正在分析项目，生成 AGENTS.md' },
+  { re: /^Analyzing project, updating AGENTS\.md$/, zh: '正在分析项目，完善 AGENTS.md' },
+  // —— /goal 自动验收修正环（loop 引擎：判据裁决 + deficit 修正回环）——
+  { re: /^Running goal verification loop$/, zh: '正在运行目标验收修正环' },
+  { re: /^Usage: \/goal <goal> — runs the verify-fix loop[\s\S]+$/, zh: '用法：/goal <目标>——运行自动验收修正环，直至目标条件满足；目标用一句可度量的终态描述，复杂目标可内嵌多判据（验收标准：t1=…）' },
+  { re: /^✻ \/goal done: (\d+) iteration\(s\) · (\d+) tokens\n?([\s\S]*)$/, zh: '✻ /goal 完成：$1 轮 · $2 tokens\n$3' },
+  { re: /^✻ \/goal incomplete: ([^\n]+)\n?([\s\S]*)$/, zh: '✻ /goal 未完成：$1\n$2' },
+  { re: /^Run \/goal again to continue \(the session chain keeps the context\)$/, zh: '重跑 /goal 可续走（会话链保留上下文）' },
+  { re: /^Creating scheduled task$/, zh: '正在创建定时任务' },
+  { re: /^Usage: \/scheduler <request> — creates a scheduled task from your natural-language request$/, zh: '用法：/scheduler <需求>——按自然语言需求创建定时任务' },
+  { re: /^Creating agent team$/, zh: '正在创建智能体团队' },
+  { re: /^Usage: \/agent-team <request> — creates an agent team for your request$/, zh: '用法：/agent-team <需求>——为需求创建智能体团队' },
+  { re: /^Assembling team to work the task$/, zh: '正在组建团队执行任务' },
+  { re: /^Usage: \/swarm <task> — assembles a team and completes the task in collaboration$/, zh: '用法：/swarm <任务>——组建团队协作完成任务' },
   // —— /archive /unarchive /delete ——
   { re: /^Nothing to archive yet$/, zh: '暂无可归档的会话档' },
   { re: /^Session archived$/, zh: '已归档' },
@@ -73,16 +88,16 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Archive first \(\/archive\), then \/delete$/, zh: '先归档（/archive）再删除' },
   { re: /^Session deleted$/, zh: '已删除' },
   // —— 远程主机连接/部署阶段台账（serve/remote connection-pool.ts + deployer.ts；daemon 恒英文）——
-  { re: /^Connecting and authenticating over SSH(…)?$/, zh: '建立 SSH 连接与认证$1' },
+  { re: /^Connecting and authenticating over SSH(\.\.\.)?$/, zh: '建立 SSH 连接与认证$1' },
   { re: /^Remote environment ready$/, zh: '远程环境就绪' },
-  { re: /^Checking remote environment(…)?$/, zh: '检测远程环境$1' },
-  { re: /^Downloading Node\.js (\S+) ([^\s…]+)(…)?$/, zh: '下载 Node.js $1 $2 发行包$3' },
-  { re: /^Uploading to remote host(…)?$/, zh: '上传到远程机$1' },
+  { re: /^Checking remote environment(\.\.\.)?$/, zh: '检测远程环境$1' },
+  { re: /^Downloading Node\.js (\S+) (\S+?)(\.\.\.)?$/, zh: '下载 Node.js $1 $2 发行包$3' },
+  { re: /^Uploading to remote host(\.\.\.)?$/, zh: '上传到远程机$1' },
   { re: /^Node\.js (\S+) installed$/, zh: 'Node.js $1 安装完成' },
   { re: /^Environment probe complete — node (\S+)$/, zh: '环境探测完成,node $1' },
-  { re: /^Auto-installing Node\.js (\S+)(…)?$/, zh: '自动安装 Node.js $1$2' },
+  { re: /^Auto-installing Node\.js (\S+?)(\.\.\.)?$/, zh: '自动安装 Node.js $1$2' },
   { re: /^Remote server ready — version matches$/, zh: '远程 server 已就绪,版本一致' },
-  { re: /^Deploying remote server(…)?$/, zh: '部署远程 server$1' },
+  { re: /^Deploying remote server(\.\.\.)?$/, zh: '部署远程 server$1' },
   // —— /status（状态词闭集拆分映射,未知状态词落泛式透传）与命令中断泛式（尾部兜底）——
   { re: /^session (\S+) · running · model (.+?) · mode (.+)$/, zh: '会话 $1 · 运行中 · 模型 $2 · 权限 $3' },
   { re: /^session (\S+) · idle · model (.+?) · mode (.+)$/, zh: '会话 $1 · 空闲 · 模型 $2 · 权限 $3' },

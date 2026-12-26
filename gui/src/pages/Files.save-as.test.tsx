@@ -11,7 +11,7 @@ function connOf(resp: FileResp): Connection {
 async function openSaveAs(): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name: 'path actions' }));
   const item = await waitFor(() => {
-    const el = Array.from(document.querySelectorAll('[role="menu"] .sx-menuitem')).find((n) => n.textContent === 'Save as…');
+    const el = Array.from(document.querySelectorAll('[role="menu"] .sx-menuitem')).find((n) => n.textContent === 'Save as...');
     if (el === undefined) throw new Error('save-as item not mounted');
     return el as HTMLElement;
   });

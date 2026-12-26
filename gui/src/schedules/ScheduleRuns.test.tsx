@@ -139,7 +139,7 @@ describe('ScheduleRuns', () => {
   it('加载中文案 → 空态文案', async () => {
     const { conn } = makeConn([]);
     const { container } = render(<ScheduleRuns conn={conn} job={job} onOpenSession={vi.fn()} />);
-    expect(screen.getByText(bi('Loading…', '加载中…'))).toBeDefined();
+    expect(screen.getByText(bi('Loading...', '加载中...'))).toBeDefined();
     expect(await screen.findByText(bi('No runs yet', '暂无执行记录'))).toBeDefined();
     expect(container.querySelector('table')).toBeNull();
   });
@@ -152,7 +152,7 @@ describe('ScheduleRuns', () => {
     const { container } = render(<ScheduleRuns conn={conn} job={job} onOpenSession={vi.fn()} />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('boom');
-    expect(screen.queryByText(bi('Loading…', '加载中…'))).toBeNull();
+    expect(screen.queryByText(bi('Loading...', '加载中...'))).toBeNull();
     expect(container.querySelector('table')).toBeNull();
   });
 
@@ -168,7 +168,7 @@ describe('ScheduleRuns', () => {
 
     rerender(<ScheduleRuns conn={conn} job={job} onOpenSession={vi.fn()} tick={1} />);
     expect(screen.getByText(bi('Running', '运行中'))).toBeDefined(); // 旧行保留
-    expect(screen.queryByText(bi('Loading…', '加载中…'))).toBeNull();
+    expect(screen.queryByText(bi('Loading...', '加载中...'))).toBeNull();
     expect(scheduleRuns).toHaveBeenCalledTimes(2);
 
     await act(async () => {

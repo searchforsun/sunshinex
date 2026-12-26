@@ -722,10 +722,10 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       {pane.scopeSelect === true && scopeConn !== undefined ? (
         <div className="sx-res-toolbar">
           <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />
-          <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
+          <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings...', '筛选设置项...')} />
         </div>
       ) : (
-        <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
+        <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings...', '筛选设置项...')} />
       )}
       {pane.memoryOverview && stats !== null && (
         <div className="sx-card sx-memory-card">
@@ -736,7 +736,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
         </div>
       )}
       {loadError !== '' && <p className="home-error" role="alert">{loadError}</p>}
-      {rows === null && loadError === '' && <p className="home-loading">{t('Loading settings…', '加载设置…')}</p>}
+      {rows === null && loadError === '' && <p className="home-loading">{t('Loading settings...', '加载设置...')}</p>}
       {rows !== null &&
         pane.groups.map((g) => {
           const visible = g.fields.filter((fd) => rows[fd.key] !== undefined && rowMatches(fd, q));

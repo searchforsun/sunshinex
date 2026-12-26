@@ -2,6 +2,7 @@ import { t } from './i18n';
 import { useMemo, useState } from 'react';
 import { ChevronUp, MoreHorizontal } from 'lucide-react';
 import { highlightCode } from './highlight';
+import { useScrollFadeRef } from './use-scroll-fade';
 
 /**
  * G14.51 自绘行级 diff(工具行内嵌消费;替代 Monaco——编辑器 chrome 太脏):
@@ -193,13 +194,14 @@ export function DiffLines({
    *  冻结快照 blob 里(撤销读快照不受展示截断影响),与审查页(可展开折叠)分开 */
   hunksOnly?: boolean;
 }): JSX.Element {
+  const fadeRef = useScrollFadeRef<HTMLDivElement>();
   const { rows, truncated } = useMemo(() => diffRows(oldStr ?? '', newStr), [oldStr, newStr]);
   const segs = useMemo(() => {
     if (!collapsible && !hunksOnly) return null;
     const all = hunkSegments(rows);
     if (!hunksOnly) return all;
     // 截断面去尾部省略(「去掉最后的 792 省略和三个点」):尾部 fold 段整段
-    // 不渲染——尾部上下文行照显,只有尾部 fold 条与末尾 … 截断点退场(审查页可展开折叠条不受影响)
+    // 不渲染——尾部上下文行照显,只有尾部 fold 条与末尾 ... 截断点退场(审查页可展开折叠条不受影响)
     const last = all[all.length - 1];
     return last !== undefined && last.kind === 'folded' ? all.slice(0, -1) : all;
   }, [rows, collapsible, hunksOnly]);
@@ -278,11 +280,12 @@ export function DiffLines({
   return (
     <div
       className={`diff-lines${flat ? ' flat' : ''}`}
+      ref={flat ? undefined : fadeRef}
       style={flat ? undefined : { maxHeight }}
       aria-label="diff lines"
     >
       {segs === null ? rows.map((r, i) => line(r, i)) : renderSegs()}
-      {truncated && !hunksOnly && <div className="diff-line trunc">…</div>}
+      {truncated && !hunksOnly && <div className="diff-line trunc">...</div>}
     </div>
   );
 }

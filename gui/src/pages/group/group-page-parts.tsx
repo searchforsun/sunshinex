@@ -603,7 +603,7 @@ function GroupDeleteDialog({ onClose, onConfirm }: {
       <div className="sx-turn-confirm-actions">
         <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
         <button type="button" className="sx-danger-solid" disabled={busy} aria-busy={busy} onClick={() => { void submit(); }}>
-          <BusyContent busy={busy}>{busy ? t('Deleting…', '删除中…') : t('Delete group', '删除群聊')}</BusyContent>
+          <BusyContent busy={busy}>{busy ? t('Deleting...', '删除中...') : t('Delete group', '删除群聊')}</BusyContent>
         </button>
       </div>
     </ModalShell>

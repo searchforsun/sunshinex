@@ -79,7 +79,7 @@ describe('SchedulePage 列表', () => {
     expect(await screen.findByText('仓库巡检')).toBeDefined();
     expect(screen.getByText('检查昨天以来的提交与 CI')).toBeDefined();
     expect(screen.getByText('升级依赖并跑测试')).toBeDefined();
-    // 两列网格 + 每卡四行(首行开关/名称/…；目标类型；内容；倒计时)——2026-11-21 增目标行
+    // 两列网格 + 每卡四行(首行开关/名称/...；目标类型；内容；倒计时)——2026-11-21 增目标行
     expect(container.querySelector('.sx-schedule-grid')).not.toBeNull();
     const cards = Array.from(container.querySelectorAll('.sx-schedule-card'));
     expect(cards).toHaveLength(2);
@@ -103,7 +103,7 @@ describe('SchedulePage 列表', () => {
     expect(scrollSpy).toHaveBeenCalled();
   });
 
-  it('卡片主体 → 执行记录；「…」菜单 → 编辑/立即执行/删除', async () => {
+  it('卡片主体 → 执行记录；「...」菜单 → 编辑/立即执行/删除', async () => {
     const { conn, scheduleRuns, runScheduleNow } = makeConn([job()]);
     render(<SchedulePage conn={conn} onOpenSession={vi.fn()} onExit={vi.fn()} />);
     fireEvent.click(await screen.findByText('仓库巡检'));
@@ -240,14 +240,14 @@ describe('SchedulePage 列表', () => {
     expect(onExit).not.toHaveBeenCalled();
   });
 
-  it('首拉失败:错误条呈现且不永挂「加载中…」', async () => {
+  it('首拉失败:错误条呈现且不永挂「加载中...」', async () => {
     const schedules = vi.fn(async () => {
       throw new Error('daemon down');
     });
     const conn = { schedules } as unknown as Connection;
     render(<SchedulePage conn={conn} onOpenSession={vi.fn()} onExit={vi.fn()} />);
     expect((await screen.findByRole('alert')).textContent).toBe('daemon down');
-    expect(screen.queryByText(bi('Loading…', '加载中…'))).toBeNull();
+    expect(screen.queryByText(bi('Loading...', '加载中...'))).toBeNull();
     expect(screen.queryByText(bi('No scheduled tasks yet', '暂无定时任务'))).toBeNull();
   });
 
@@ -411,6 +411,6 @@ describe('SchedulePage 列表', () => {
     schedules.mockImplementation(() => new Promise(() => undefined)); // 二次进页拉取挂起:仍应缓存直出
     render(<SchedulePage conn={conn} onOpenSession={vi.fn()} onExit={vi.fn()} />);
     expect(screen.getByText('缓存任务')).toBeDefined(); // 缓存直出
-    expect(screen.queryByText(bi('Loading…', '加载中…'))).toBeNull(); // 不再每次白屏加载态
+    expect(screen.queryByText(bi('Loading...', '加载中...'))).toBeNull(); // 不再每次白屏加载态
   });
 });

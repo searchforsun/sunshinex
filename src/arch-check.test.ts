@@ -187,6 +187,23 @@ test('R5 判别力锚: var() 之后的裸 hex 不豁免', () => {
   );
 });
 
+test('R6 判别力锚: AGENTS.md 超过行数上限即红', () => {
+  const over = Array.from({ length: 151 }, (_, i) => `rule ${i + 1}`).join('\n') + '\n';
+  withFixture({ 'AGENTS.md': over }, (root) => {
+    const r = run(root);
+    assert.notEqual(r.status, 0);
+    assert.match(r.out, /\[R6\]/);
+  });
+});
+
+test('R6 上限内（150 行）照常绿', () => {
+  const within = Array.from({ length: 150 }, (_, i) => `rule ${i + 1}`).join('\n') + '\n';
+  withFixture({ 'AGENTS.md': within }, (root) => {
+    const r = run(root);
+    assert.equal(r.status, 0, `预期通过，实得输出：${r.out}`);
+  });
+});
+
 test('R5 例外标注 3 行外不豁免（窗口=违规行与前 2 行）', () => {
   withFixture(
     { 'gui/src/a.tsx': "export const s = (\n// arch-check-allow(R5): 此标注在违规行前 3 行——窗口只到前 2 行,不得豁免\n  <div\n    style={{\n      color: '#123456',\n    }}\n  >x</div>\n" },

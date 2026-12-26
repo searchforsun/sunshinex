@@ -88,7 +88,7 @@ interface DrawerForm {
 
 /** 抽屉会话态:add=新增;edit=编辑某卡(source=写作用域,original=改名换键的旧名)。
  *  seed=raw 原文该条目(编辑/逐工具开关的值保全底稿;null=不可得——行视图字段起步);
- *  seedRest=seed 中表单不建模的其余键(headers/enabled/disabledTools…,提交透传保全);
+ *  seedRest=seed 中表单不建模的其余键(headers/enabled/disabledTools...,提交透传保全);
  *  seedNote=seed 不可得时的降级提示(引流「源码」Tab) */
 type DrawerState =
   | { mode: 'add'; source: 'project' | 'global' }
@@ -319,7 +319,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       const formattedJson = formatJsonIfValid(form.jsonText);
       if (formattedJson !== form.jsonText) setForm((f) => ({ ...f, jsonText: formattedJson })); // 保存即格式化(合法 parse 面;失败路径同屏呈现已排版源码)
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        setFormError(t('Expected an object: { "<name>": { … } }', '应为对象形态: { "<名称>": { … } }'));
+        setFormError(t('Expected an object: { "<name>": { ... } }', '应为对象形态: { "<名称>": { ... } }'));
         return;
       }
       const entries = Object.entries(parsed as Record<string, unknown>);
@@ -524,7 +524,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
         scopeConn={conn} searchPlaceholder={t('Search MCP servers', '搜索 MCP 服务器')} onNew={() => void openDrawer(null)} newLabel={t('+ Add', '+ 添加')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
-      {servers === null && loadError === '' && <EmptyState text={t('Loading MCP servers…', '加载 MCP 清单…')} />}
+      {servers === null && loadError === '' && <EmptyState text={t('Loading MCP servers...', '加载 MCP 清单...')} />}
       {servers !== null && servers.length === 0 && <EmptyState text={t('No MCP servers.', '无 MCP 服务器。')} />}
       {servers !== null && servers.length > 0 && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
       {visible.length > 0 && (

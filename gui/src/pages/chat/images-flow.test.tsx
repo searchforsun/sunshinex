@@ -98,7 +98,7 @@ beforeEach(() => {
 });
 
 describe('PlusPanel 附件区(置首)', () => {
-  it('附件区第一:「Images…」行触发隐藏 input;onChange 承接文件列表', () => {
+  it('附件区第一:「Images...」行触发隐藏 input;onChange 承接文件列表', () => {
     const onAttach = vi.fn();
     const conn = {
       commands: () => Promise.resolve({ commands: [], descriptions: {}, supported: [] }),

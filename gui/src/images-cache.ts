@@ -32,7 +32,7 @@ export function imagesCacheProbe(): { entries: number; bytes: number; has(key: s
 
 /** 插入单点(then/catch 共用):写入后循环淘汰最旧直至双帽同时成立。**保底最新条**:字节帽
  *  循环永不淘汰表内唯一条(=刚插入者)——单条即超 24MB 的病态图允许瞬时越帽驻留,否则自逐 →
- *  in-flight 已释 → 下一次渲染 miss 再拉 → 自逐… 无限重拉/重渲环(Fix Round 1 回归测试实证)。 */
+ *  in-flight 已释 → 下一次渲染 miss 再拉 → 自逐... 无限重拉/重渲环(Fix Round 1 回归测试实证)。 */
 function memoPut(key: string, value: string): void {
   bytes += value.length - (memo.peek(key)?.length ?? 0);
   memo.set(key, value); // 条数帽:超帽淘汰走 onEvict(自动扣字节)

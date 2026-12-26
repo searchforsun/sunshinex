@@ -394,7 +394,7 @@ export function TerminalTab({ conn, sessionId, uid, params, ptyIdFor, onPtyAlloc
               setSelBar(null);
             }}
           >
-            {t('Add to current task', '添加到当前任务')}
+            {t('Add to current chat', '添加到当前会话')}
           </button>
           {onSideAsk !== undefined && (
             <button

@@ -1,4 +1,9 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { compactSessionChain, sessionContextBreakdown } from '../harness/context';
+import { agentsInitGoal } from '../harness/agents-init';
+import { resolvePromptSlot } from '../harness/prompts/registry';
+import { schedulerGoal, agentTeamGoal, swarmGoal } from '../harness/task-recipes';
 import { newId } from '../ids';
 import { isModelSummarizer } from '../harness/context/summarizer';
 import { removeLearnedSkill } from '../harness/skills';
@@ -19,16 +24,16 @@ import type { SunxPeerRef } from '../types';
  *  影响回执,改文案须与 GUI 模式表两处同添) */
 
 /** 当前通道支持集(gui 命令面板置灰判定源;随分支移植批扩) */
-export const COMMAND_SUPPORT = ['/status', '/compact', '/context', '/memory', '/memory-rm', '/memory-gc', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete', '/plan', '/skills-rm'] as const;
+export const COMMAND_SUPPORT = ['/status', '/compact', '/context', '/memory', '/memory-rm', '/memory-gc', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete', '/plan', '/skills-rm', '/init', '/goal', '/scheduler', '/agent-team', '/swarm'] as const;
 /** 无参命令（runCommandBody 不消费参数）：带任何参数 → 整体不是合法命令——/commands 载荷下发,
  *  GUI 提交门控同源消费（D125 双写收敛） */
 export const ARGLESS_COMMANDS: readonly string[] = ['/status', '/context', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete'];
 /** 自由文本命令：参数体可再含 / 词（目标文本/嵌命令词不破格）——同载荷下发 */
-export const FREE_TEXT_COMMANDS: readonly string[] = ['/plan', '/compact', '/skills-rm'];
+export const FREE_TEXT_COMMANDS: readonly string[] = ['/plan', '/compact', '/skills-rm', '/init', '/goal', '/scheduler', '/agent-team', '/swarm'];
 
 type CommandRunResult = 'ok' | 'unsupported' | 'busy';
 
-const IDLE_ONLY = new Set(['/compact', '/archive', '/unarchive', '/delete', '/memory-rm', '/memory-gc']);
+const IDLE_ONLY = new Set(['/compact', '/archive', '/unarchive', '/delete', '/memory-rm', '/memory-gc', '/init', '/goal', '/scheduler', '/agent-team', '/swarm']);
 
 function isCommandSupported(line: string): boolean {
   return (COMMAND_SUPPORT as readonly string[]).includes(line.split(/\s/)[0] ?? '');
@@ -349,6 +354,55 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
       return 'ok';
     }
     const r = s.submit(arg);
+    return r.ok ? 'ok' : 'busy';
+  }
+
+  // —— 提示词注入命令（2026-12-26 用户裁定「内置命令=注入特殊提示词，非系统操作」）：
+  // 任务配方（协议外壳+策略槽正文）经 submit recipe 选项以链尾 note 入链，模型在主链用既有工具面
+  // 完成工作；用户气泡/转录=命令行本身（kernel user 条=尾参）。idle 门=任务启动面（IDLE_ONLY）。
+  // daemon 回执恒规范英文（渲染面中文归 GUI i18n-notice 模式表，两处同添）
+  if (cmd === '/init') {
+    const arg = line.trim().split(/\s+/).slice(1).join(' ').trim();
+    const file = path.join(s.root, 'AGENTS.md');
+    const existed = fs.existsSync(file);
+    notice(existed ? 'Analyzing project, updating AGENTS.md' : 'Analyzing project, generating AGENTS.md');
+    const recipe = agentsInitGoal(s.root, existed, resolvePromptSlot('init-guide', s.root).body) + (arg !== '' ? `
+
+User directives: ${arg}` : '');
+    const r = s.submit(arg !== '' ? arg : 'Analyze the project and write the AGENTS.md convention file.', undefined, undefined, undefined, { recipe });
+    return r.ok ? 'ok' : 'busy';
+  }
+  if (cmd === '/goal') {
+    // 自动验收修正环（TUI runGoalFlow 同引擎；submit loop 选项走 runLoop 主链入口）：
+    // 目标即验收条件（内嵌验收标准多判据），判据裁决经 submit_verdict 结构化出牌 + 系统执行证据，
+    // 未过项写 deficit 链行回注下轮修正，直至全过或护栏终止（2026-12-26 用户复裁定「不是真的只有提示词」）
+    const goal = line.trim().split(/\s+/).slice(1).join(' ').trim();
+    if (goal === '') {
+      notice('Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (acceptance criteria: t1=...)');
+      return 'ok';
+    }
+    notice('Running goal verification loop');
+    const r = s.submit(goal, undefined, undefined, undefined, { loop: true });
+    return r.ok ? 'ok' : 'busy';
+  }
+  if (cmd === '/scheduler' || cmd === '/agent-team' || cmd === '/swarm') {
+    if (cmd === '/scheduler' && s.sessionKind === 'sunx') return 'unsupported'; // create_scheduled_task 不在 sunx 工具面
+    const arg = line.trim().split(/\s+/).slice(1).join(' ').trim();
+    if (arg === '') {
+      notice(cmd === '/scheduler'
+        ? 'Usage: /scheduler <request> — creates a scheduled task from your natural-language request'
+        : cmd === '/agent-team'
+          ? 'Usage: /agent-team <request> — creates an agent team for your request'
+          : 'Usage: /swarm <task> — assembles a team and completes the task in collaboration');
+      return 'ok';
+    }
+    notice(cmd === '/scheduler' ? 'Creating scheduled task' : cmd === '/agent-team' ? 'Creating agent team' : 'Assembling team to work the task');
+    const recipe = cmd === '/scheduler'
+      ? schedulerGoal(arg, resolvePromptSlot('scheduler-guide', s.root).body)
+      : cmd === '/agent-team'
+        ? agentTeamGoal(arg, resolvePromptSlot('agent-team-guide', s.root).body)
+        : swarmGoal(arg, resolvePromptSlot('swarm-guide', s.root).body);
+    const r = s.submit(arg, undefined, undefined, undefined, { recipe });
     return r.ok ? 'ok' : 'busy';
   }
 

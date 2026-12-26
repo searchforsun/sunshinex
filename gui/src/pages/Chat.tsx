@@ -252,13 +252,14 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   );
   const { cmdData: rawCmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady } = useCommandPalette(conn, root);
   // /fork 不入 Sunx 命令清单(「顺带关闭 fork 入口」:分叉出平行实例与
-  // 「Sunx 单活跃实例」冲突;worker 层并行靠 dispatch_task,不靠会话分叉)
+  // 「Sunx 单活跃实例」冲突;worker 层并行靠 dispatch_task,不靠会话分叉);
+  // /scheduler 同剔(create_scheduled_task 不在 sunx 工具面,防假入口)
   // 4B-1 memo 化(每渲染 IIFE 换新引用曾击穿 slashPanelItems/ChatComposerDock memo 判等链)
   const cmdData = useMemo(() => {
     if (rawCmdData === null) return null;
     const { commands, descriptions, supported } = rawCmdData;
     return kindHint === 'sunx'
-      ? { commands: commands.filter((c) => c !== '/fork' && c !== '/plan'), descriptions, supported: supported.filter((c) => c !== '/fork' && c !== '/plan') }
+      ? { commands: commands.filter((c) => c !== '/fork' && c !== '/plan' && c !== '/scheduler'), descriptions, supported: supported.filter((c) => c !== '/fork' && c !== '/plan' && c !== '/scheduler') }
       : rawCmdData;
   }, [rawCmdData, kindHint]);
   //  「+ 能实时加出来,/ 不实时」:/ 面板在场即现拉技能清单(运行中新装技能实时可弹)
@@ -742,6 +743,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     if (stick !== chatStickRef.current) syncOverflowAnchor(el, stick);
     chatStickRef.current = stick;
     setAtBottom(dist < 80);
+    // 输入卡上侧渐隐：下方还有未读内容（未贴底）才挂底缘 fade，到底即撤（只挂底侧，CSS 只消费 bottom）
+    el.toggleAttribute('data-fade-bottom', dist > 1);
     if (el.scrollHeight - el.clientHeight > 80) {
       const anchor = stick ? undefined : chatAnchorOf(el);
       chatAnchorRef.current = anchor;
@@ -825,7 +828,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       <ChatTranscript
         active={active}
         channelChat={channelInfo.isChannel} // 通道会话空态=平台图标 hero(样式)
-        channelPlatform={channelInfo.platform} // 空态大图标随应用(飞书/Telegram…;缺席=中性通道形)
+        channelPlatform={channelInfo.platform} // 空态大图标随应用(飞书/Telegram...;缺席=中性通道形)
         restoreAnchor={scrollRestoreAnchorRef.current ?? undefined}
         heightScope={archiveKey}
         history={chat.history}

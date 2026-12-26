@@ -115,7 +115,7 @@ export function NewGroupDialog(props: {
             aria-busy={busy}
             onClick={() => { void submit(); }}
           >
-            <BusyContent busy={busy}>{busy ? t('Creating…', '创建中…') : t('Create', '创建')}</BusyContent>
+            <BusyContent busy={busy}>{busy ? t('Creating...', '创建中...') : t('Create', '创建')}</BusyContent>
           </button>
         </footer>
       </div>

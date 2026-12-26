@@ -71,7 +71,7 @@ export function useDeleteWorkspace(
       <div className="sx-turn-confirm-body">
         <p>{t(`Delete project "${deleteDlg.name}"?`, `删除项目「${deleteDlg.name}」?`)}</p>
         {deleteDlg.refs === null ? (
-          <p className="sx-turn-confirm-note">{t('Checking references…', '正在检查引用…')}</p>
+          <p className="sx-turn-confirm-note">{t('Checking references...', '正在检查引用...')}</p>
         ) : (
           <>
             {deleteDlg.refs.channels.length > 0 && (

@@ -83,7 +83,7 @@ export function fmtTokens(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : `${n} tokens`;
 }
 
-/** token 速度格式(「显示 token 的速度…精确到小数点一位」;二轮裁定「TTFT 单独
+/** token 速度格式(「显示 token 的速度...精确到小数点一位」;二轮裁定「TTFT 单独
  *  拆开」):纯解码速度=输出 tokens/解码秒(解码窗=genMs−ttftMs,首字等待不占窗)→「42.3 tok/s」
  *  恒一位小数。任一元缺场、输出为 0(端点不回 completion_tokens)或解码窗不足 500ms(分母过小示数
  *  抖动)回 undefined=消费面整项隐藏;旧档无 ttftMs 字段=整窗按解码计(行为同前) */
@@ -216,7 +216,7 @@ export function joinWsPath(root: string, relOrAbs: string): string {
 /** 相对路径归一单点(技术债 G10 自 Files.tsx 上收——md 正文图片此前仅剥 file:// 头,
  *  `/docs/a.png`·`./docs/a.png` 形态在 Files 面可解析、MdImage 面 404 落 chip 的口径分叉根除):
  *  ./a/b 与 /a/b 都按会话根相对(前导斜杠剥掉)。Win 盘符/UNC 原样。
- *  跨项目绝对路径开签请先 isAbsPath 分流,勿经本函数(posix /… 会被当相对剥头)。
+ *  跨项目绝对路径开签请先 isAbsPath 分流,勿经本函数(posix /... 会被当相对剥头)。
  *  消费面:md 图片 MdImage;Files 仅对非 abs 入参调用 */
 export function normRel(p: string): string {
   const trimmed = p.trim();
@@ -322,7 +322,7 @@ export function messageTimeMs(ms: number, now: number = Date.now()): string {
 }
 
 /** G14.69 原生工作区选择面(pickWorkspaceFolder,showDirectoryPicker+标记定位)已随「选择工作
- *  目录…」入口公共化退役(公共项目组件 Task C2:三消费点底部入口改开 ProjectCreateDialog,
+ *  目录...」入口公共化退役(公共项目组件 Task C2:三消费点底部入口改开 ProjectCreateDialog,
  *  目录选择收编弹窗内三臂)——本单点连同胞类型一并摘除;daemon /workspace/locate 端点未动。 */
 
 /** rAF 迭代收敛器单点(技术债 D54②:贴底追平×刻度跳转校正两份手写同口径循环收敛):
@@ -557,8 +557,8 @@ export function openSettingsPane(pane: string): void {
 }
 
 
-/** Windows 宿主机绝对路径判据（文件读面形状判机）：盘符（C:/ C:\）或 UNC（\…）——
- *  远程会话里该形态=宿主机（daemon 机器）绝对路径，直走本机读；POSIX /… 形态不算（远端/本机
+/** Windows 宿主机绝对路径判据（文件读面形状判机）：盘符（C:/ C:\）或 UNC（\...）——
+ *  远程会话里该形态=宿主机（daemon 机器）绝对路径，直走本机读；POSIX /... 形态不算（远端/本机
  *  双可能，读面先会话设备 404 再回退本机） */
 export function isWinAbs(p: string): boolean {
   return /^[A-Za-z]:[\/]/.test(p) || p.startsWith('\\');

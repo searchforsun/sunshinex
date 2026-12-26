@@ -433,7 +433,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                 aria-label="commit message"
                 className="sx-changes-commit-msg"
                 rows={3}
-                placeholder={t('Commit message…', '提交信息…')}
+                placeholder={t('Commit message...', '提交信息...')}
                 value={commitMsg}
                 onChange={(e) => setCommitMsg(e.target.value)}
               />
@@ -455,7 +455,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                   }
                 >
                   <BusyContent busy={busy === 'commit'}>
-                    {busy === 'commit' ? t('Committing…', '提交中…') : t('Commit', '提交')}
+                    {busy === 'commit' ? t('Committing...', '提交中...') : t('Commit', '提交')}
                   </BusyContent>
                 </button>
               </div>

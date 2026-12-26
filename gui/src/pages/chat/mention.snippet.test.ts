@@ -42,13 +42,13 @@ describe('expandRefContents 围栏化落档', () => {
     expect(expandRefContents('⟦   网页#t-1⟧', new Map())).toBe('```browser-element\n页签 #t-1\n```');
   });
 
-  it('注册表无记录原样保留(非芯片 ⟦…⟧ 文本不受扰)', () => {
+  it('注册表无记录原样保留(非芯片 ⟦...⟧ 文本不受扰)', () => {
     expect(expandRefContents('⟦文本片段⟧', new Map())).toBe('⟦文本片段⟧');
   });
 });
 
 describe('splitMentionTokens 解析', () => {
-  it('⟦…⟧ 解析为 ref token(带头部占位区)', () => {
+  it('⟦...⟧ 解析为 ref token(带头部占位区)', () => {
     expect(splitMentionTokens('x ⟦   文本片段·4⟧ y').find((k) => k.text === '⟦   文本片段·4⟧')?.kind).toBe('ref');
   });
 

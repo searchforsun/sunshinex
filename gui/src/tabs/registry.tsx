@@ -162,7 +162,7 @@ export const TAB_ICONS: Partial<Record<TabTypeId, typeof FileText>> = {
   diff: GitCompare, // G14.180 审查(改动对比)——与欢迎页快捷卡同图标
   turndiff: FileDiff, // 本轮改动单文件页签
   tasks: ListTodo, // G14.180 待办——与欢迎页快捷卡同图标
-  agents: UsersRound, // 智能体团队聚合面(「智能体团队的图标换成双人…和子智能体区分」——Bot 归单个子智能体)
+  agents: UsersRound, // 智能体团队聚合面(「智能体团队的图标换成双人...和子智能体区分」——Bot 归单个子智能体)
   agent: Bot, // G14.175 子智能体只读转录页(机器人图标,用户裁决)
   bgtasks: Hourglass, // G14.180 后台命令(等待执行;页签拆分更名)
   subagents: Bot, // 子智能体清单页(同步+异步;与单开转录页 agent 同族机器人)
@@ -487,7 +487,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     render: (p) =>
       p.params.sideId !== undefined && p.sideReady?.(p.params.sideId) === false ? (
         <div className="sx-sidechat">
-          <BoardEmptyState title={t('Restoring side chat…', '正在恢复辅助对话…')} />
+          <BoardEmptyState title={t('Restoring side chat...', '正在恢复辅助对话...')} />
         </div>
       ) : p.chatSinkRef !== undefined && p.params.sideId !== undefined ? (
         // G14.30 贴地壳:窄面板内 flex 列(头部/流区滚动/composer 钉底)

@@ -40,8 +40,8 @@ describe('左栏滚动区上下缘渐隐 + 右栏页签隐现对齐会话名', (
   it('右栏页签标题右缘渐隐与会话名称共用同一 12px mask(data-cut 溢出才挂);页签最小宽 104 防零宽吃光文字', () => {
     expect(rules('.sx-tabstrip .sx-tab {')[0]).toContain('min-width: 104px');
     const shared = rules('.sx-ws-name[data-cut], .sx-session-row .session-summary[data-cut], .sx-tab .sx-tab-title[data-cut] {')[0]!;
-    expect(shared).toContain('-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent)');
-    expect(shared).toContain('mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent)');
+    expect(shared).toContain('-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent)');
+    expect(shared).toContain('mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent)');
     expect(css).not.toContain('.sx-tab .sx-tab-title[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px)');
   });
 });

@@ -94,7 +94,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
       .catch(showOpError);
     // eslint 不入依赖(setMenuClosed/setMenuDir 恒稳;connInstance 由连接生命周期持有)
   }, [connInstance, setMenuClosed, showOpError]);
-  /** 目录路径:在册项目 → 左侧树定位该项目+相对路径;否则按用户默认打开方式(资源管理器/vscode…)外开 */
+  /** 目录路径:在册项目 → 左侧树定位该项目+相对路径;否则按用户默认打开方式(资源管理器/vscode...)外开 */
   const openDirectoryPath = useCallback((raw: string): void => {
     if (connInstance === null) return;
     const cleaned = cleanPathInput(raw);
@@ -117,7 +117,7 @@ export function useAppLinks({ connInstance, connRef, openRoot, openSessionId, op
       })
       .catch(showOpError);
   }, [connInstance, openRoot, openProjectDirectory, showOpError]);
-  /** 文件开签;尾斜杠=目录 → 走 openDirectoryPath(正文目录芯片/畸形 ./D:\\… 同口径) */
+  /** 文件开签;尾斜杠=目录 → 走 openDirectoryPath(正文目录芯片/畸形 ./D:\\... 同口径) */
   const openFileTab = useCallback((p: string): void => {
     // 行段锚(「文件预览支持 #L40-L57 查询同款」):#L123/#L123-L235 拆出随
     // params 下发,preview 定位起始行;lineNonce 每次点击换号→同段重复点击也重新定位

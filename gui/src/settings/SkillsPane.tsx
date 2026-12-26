@@ -269,7 +269,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
             框」):allowAllProjects=「全部项目」跨项目视图行;触发条前缀图标随选中目标;行编辑族/
             添加弹窗随 scopeConn 在座 */}
         <ScopeSelect root={target} onChange={pickTarget} allowAllProjects conn={scopeConn as ScopeSelectConn | undefined} />
-        <SearchBar value={query} onChange={setQuery} placeholder={t('Search skills…', '搜索技能…')} />
+        <SearchBar value={query} onChange={setQuery} placeholder={t('Search skills...', '搜索技能...')} />
         <div className="sx-skills-filter">
           <Select
             ariaLabel="skills source"
@@ -287,7 +287,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
           </button>
         )}
       </div>
-      {filtered === null && loadError === '' && <p className="home-loading">{t('Loading skills…', '加载技能清单…')}</p>}
+      {filtered === null && loadError === '' && <p className="home-loading">{t('Loading skills...', '加载技能清单...')}</p>}
       {filtered !== null && filtered.length === 0 && (
         <p className="home-loading">
           {query.trim() === '' && sourceFilter === 'all' ? t('No skills loaded.', '无已装载技能。') : t('No matching skills.', '无匹配技能。')}
@@ -394,7 +394,7 @@ function SkillPreviewModal({
           {...(description !== undefined ? { description } : {})} {...(sourceDir !== undefined ? { directory: sourceDir } : {})}
           {...(metadata !== undefined ? { metadata } : {})} />
         {body === null ? (
-          <p className="home-loading">{t('Loading…', '加载中…')}</p>
+          <p className="home-loading">{t('Loading...', '加载中...')}</p>
         ) : (
           <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={mdComponentsPlain}>
             {normalizeMarkdownLinkPaths(body)}

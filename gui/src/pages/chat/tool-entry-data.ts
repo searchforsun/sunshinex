@@ -96,7 +96,7 @@ export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { ki
 }
 
 /** task_wait 回执逐目标拆分(「两个任务要分开展开详情」):回执文本=头行+
- *  逐任务块(task-wait.ts receiptBody——块首行恒 `<id> (<kind>) <status>…`),按行首锚 `<id> (`
+ *  逐任务块(task-wait.ts receiptBody——块首行恒 `<id> (<kind>) <status>...`),按行首锚 `<id> (`
  *  切块,块尾=下一锚行前(或文末)。行内输出尾可能任意,锚要求恰为请求 id 起始(误配概率可忽略);
  *  未现身的 id(旧 daemon/异常面)不入 Map——调用方据此退非展开行 */
 export function splitWaitReceipts(resultText: string, ids: readonly string[]): Map<string, string> {
@@ -127,19 +127,19 @@ export function toolTargetOf(name: string, input: Record<string, unknown>): stri
     if (keys.length === 0) return undefined;
     const flat = JSON.stringify(shown);
     if (flat.length <= 72) return flat;
-    return `${flat.slice(0, 48)}…${flat.slice(-20)}`;
+    return `${flat.slice(0, 48)}...${flat.slice(-20)}`;
   }
   if (name === 'create_scheduled_task') {
     const v = input.name;
     if (typeof v !== 'string' || v === '') return undefined;
-    return v.length <= 72 ? v : `${v.slice(0, 48)}…`;
+    return v.length <= 72 ? v : `${v.slice(0, 48)}...`;
   }
   if (name === 'exit_plan') {
     const v = input.name;
     if (typeof v !== 'string' || v === '') return undefined;
     const flat = (v.split('\n')[0] ?? v).trim();
     if (flat.length <= 72) return flat;
-    return `${flat.slice(0, 48)}…${flat.slice(-20)}`;
+    return `${flat.slice(0, 48)}...${flat.slice(-20)}`;
   }
   // send_sunx_messages 折叠行目标=目标实例蓝色名（ToolEntry 专门分型按投递回执解析），正文进展开体
   const key =
@@ -158,10 +158,10 @@ export function toolTargetOf(name: string, input: Record<string, unknown>): stri
   if (typeof v !== 'string' || v === '') return undefined;
   const flat = (v.split('\n')[0] ?? v).trim();
   if (flat.length <= 72) return flat;
-  return `${flat.slice(0, 48)}…${flat.slice(-20)}`;
+  return `${flat.slice(0, 48)}...${flat.slice(-20)}`;
 }
 
-/** 各工具执行中标签(G14.13):「正在…」双语;未知工具回落 正在执行 */
+/** 各工具执行中标签(G14.13):「正在...」双语;未知工具回落 正在执行 */
 /** 斜杠命令运行态标签外窥(系统提示行三态渲染,EntryViews CommandEntryView 消费) */
 export function commandRunningLabel(name: string): string {
   const pair = RUNNING_LABELS[name] ?? ['Running', '正在执行'];
@@ -183,6 +183,11 @@ const RUNNING_LABELS: Record<string, [string, string]> = {
   '/unarchive': ['Unarchiving session', '取消归档'],
   '/delete': ['Deleting session', '删除会话'],
   '/plan': ['Preparing plan', '准备计划'],
+  '/init': ['Writing AGENTS.md', '写入 AGENTS.md'],
+  '/goal': ['Auto-verifying goal', '自动验收修正中'],
+  '/scheduler': ['Creating scheduled task', '创建定时任务'],
+  '/agent-team': ['Creating agent team', '创建智能体团队'],
+  '/swarm': ['Assembling swarm team', '组建协作团队'],
   read: ['Reading file', '正在读取文件'],
   write: ['Writing file', '正在写入'],
   edit: ['Editing file', '正在编辑'],
@@ -279,7 +284,7 @@ export function parseAskInput(toolName: string, input: Record<string, unknown>):
   };
 }
 
-/** ask_question 回执文本 → 回答态（daemon 回执前缀协议：answers:/answer:/custom:；空或 `…`=等待；其余=跳过） */
+/** ask_question 回执文本 → 回答态（daemon 回执前缀协议：answers:/answer:/custom:；空或 `...`=等待；其余=跳过） */
 export function parseAskAnswer(result: string):
   | { kind: 'pending' }
   | { kind: 'answers'; labels: string[] }
@@ -287,14 +292,14 @@ export function parseAskAnswer(result: string):
   | { kind: 'custom'; text: string }
   | { kind: 'dismissed' } {
   const r = result.trim();
-  if (r === '' || r === '…') return { kind: 'pending' };
+  if (r === '' || r === '...') return { kind: 'pending' };
   if (r.startsWith('answers: ')) return { kind: 'answers', labels: r.slice(9).split('; ').map((x) => x.trim()) };
   if (r.startsWith('answer: ')) return { kind: 'answer', labels: [r.slice(8).trim()] };
   if (r.startsWith('custom: ')) return { kind: 'custom', text: r.slice(8).trim() };
   return { kind: 'dismissed' };
 }
 
-/** skill 工具回执头元数据（skillHeader 同源）：首行 `[Skill] name (id=… v=…)` +
+/** skill 工具回执头元数据（skillHeader 同源）：首行 `[Skill] name (id=... v=...)` +
  *  Description / Directory / File / Metadata(JSON 余下全量元数据) 行；正文自元数据块后空行起。
  *  旧档缺 Description/File/Metadata 行时仍可解析首行+Directory，正文原样保留。 */
 export interface SkillResultMeta {
@@ -393,7 +398,7 @@ export function runningLabelOf(deps: {
   if (toolName === 'create_agent_teammate' && deps.teammateName !== '') return t(`Creating member ${deps.teammateName}`, `正在创建团队成员 ${deps.teammateName}`);
   if (toolName === 'create_agent_team' && deps.teamName !== '') return t(`Creating team ${deps.teamName}`, `正在创建智能体团队 ${deps.teamName}`);
   if (toolName === 'send_agent_team_message' && deps.messageTo !== '') return t(`Sending team message to ${deps.messageToLabel}`, `正在发送团队消息给 ${deps.messageToLabel}`);
-  // create_agent_team_task 运行态带任务标题——「正在创建团队任务 …」,id 不进折叠行
+  // create_agent_team_task 运行态带任务标题——「正在创建团队任务 ...」,id 不进折叠行
   if (toolName === 'create_agent_team_task' && typeof input.title === 'string' && input.title !== '') {
     return t(`Creating team task ${input.title}`, `正在创建团队任务 ${input.title}`);
   }

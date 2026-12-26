@@ -223,7 +223,7 @@
 }
 /* ===== G9 Codex 1:1 双主题令牌(spec docs/superpowers/specs/2026-10-08-codex-desktop-1to1-design.md §1.2;
    值源 audit §2;html[data-theme] 切换,缺省暗色,light 整块覆盖;派生 token(--fg-secondary 等)
-   经 color-mix(var(--fg)…) 随主题自动) ===== */:root {
+   经 color-mix(var(--fg)...) 随主题自动) ===== */:root {
   color-scheme: dark;
   /* 面 */
   --surface: #181818;
@@ -667,7 +667,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary);
   mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
 }.files-crumb { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }.files-crumb-sep { color: var(--fg-tertiary); }.files-crumb-seg { color: var(--fg-secondary); white-space: nowrap; }.files-crumb-dir { border: none; background: transparent; padding: 0; font: inherit; color: var(--fg-secondary); cursor: pointer; border-radius: var(--radius-xs); }.files-crumb-dir:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }.files-crumb-name { color: var(--fg); font-weight: 600; white-space: nowrap; } /* 2026-10-28 用户裁定:路径隐现=横向裁剪淡出,末段长文件名禁折行(实测折三行顶出版面) */ /* 2026-11-04 末段文件图标回归(面包屑曾丢失;13px 与分隔箭头同档) */.files-crumb-ico { display: inline-flex; align-items: center; }.files-crumb-ico svg, .files-crumb-ico img { width: 13px; height: 13px; }
-.files-head { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 10px; /* 2026-12-10 用户裁定「页签下一行右侧图标不要太靠边,增加边距」:动作钮(…/外部打开)与面板右缘留 10px */ }.files-head-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }.files-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }.files-act {
+.files-head { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 10px; /* 2026-12-10 用户裁定「页签下一行右侧图标不要太靠边,增加边距」:动作钮(.../外部打开)与面板右缘留 10px */ }.files-head-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }.files-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }.files-act {
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px;
   border: none; border-radius: var(--radius-sm);
@@ -1721,6 +1721,25 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
 }
 .sx-side-scroll .sx-groups { flex: none; overflow: visible; }
+/* 滚动边缘渐隐共用（工具/思考展开内滚上下缘 + 对话区输入框上侧）：data-fade-* 由 scrollFadeOf 状态挂点；
+   mask 不铺实色底，透明背景图模式同样成立 */
+:is(.tool-io-pre, .tool-md, .thinking-scroll, .diff-lines)[data-fade-top] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px);
+  mask-image: linear-gradient(to bottom, transparent, #000 18px);
+}
+:is(.tool-io-pre, .tool-md, .thinking-scroll, .diff-lines)[data-fade-bottom] {
+  -webkit-mask-image: linear-gradient(to top, transparent, #000 18px);
+  mask-image: linear-gradient(to top, transparent, #000 18px);
+}
+:is(.tool-io-pre, .tool-md, .thinking-scroll, .diff-lines)[data-fade-top][data-fade-bottom] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+/* 对白流下缘（输入卡上侧）：未贴底时底部渐隐提示下方还有内容，到底即撤 */
+.chat[data-fade-bottom] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
 
 /* G10-C5 续:组行对齐修正——按钮撑满行宽+左对齐(默认 center 会把名字挤到中间),计数去药丸底 */.sx-group-head { flex: 1; min-width: 0; text-align: left; }.sx-group-head .sx-count {
   min-width: 20px;
@@ -1905,7 +1924,11 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .ask-dock .card-custom-card.active { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg) 4%, transparent); }
 .ask-dock .card-custom-card.active .card-option-icon { color: var(--accent); }.ask-dock .card-custom-card .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-custom-card.filled .card-option-icon, .ask-dock .card-custom-card:focus-within .card-option-icon { color: var(--fg); }.ask-dock .card-custom {
   flex: 1; min-width: 0; background: transparent; color: var(--fg);
-  border: none; outline: none; font-size: calc(14px * var(--fz)); font-family: inherit;
+  border: none; outline: none; padding: 0;
+  font-size: calc(14px * var(--fz)); font-family: inherit;
+  /* 行高与选项行文本同轴(2026-12-26 用户裁定「行高和普通行一致,当前有点高」):
+     UA input 高度随字族 metrics 浮动,钉到全局基础行高令自由输入卡与选项卡等高 */
+  line-height: var(--f-base-lh, 1.6);
 }.ask-dock .card-custom::placeholder { color: var(--fg-tertiary); }
 /* G14.91 提交区固定卡区底部(不随选项滚动),右下;提交键=accent 描边(两主题皆清晰) */.ask-dock .ask-actions {
   flex: none; display: flex; justify-content: flex-end; gap: 8px;
@@ -2003,8 +2026,12 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .entry-stream-tail-md > :last-child { margin-bottom: 0; }
 /* 流式尾块平滑淡入：新增字符/新挂载的链接与芯片渐显（opacity 合成，不改布局；确定性字符切分） */
 @keyframes sx-stream-fade { from { opacity: 0; } to { opacity: 1; } }
-.sx-stream-chunk { animation: sx-stream-fade 220ms var(--ease-enter) 100ms both; }
-.entry-stream-tail-md :is(a, .file-link, .code-block, .table-wrap, .mermaid-block, .md-image) { animation: sx-stream-fade 220ms var(--ease-enter) both; }
+.sx-stream-chunk { animation: sx-stream-fade 900ms linear both; will-change: opacity; }
+.entry-stream-tail-md :is(a, .file-link, .code-block, .table-wrap, .mermaid-block, .md-image) { animation: sx-stream-fade 480ms cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .sx-stream-chunk,
+  .entry-stream-tail-md :is(a, .file-link, .code-block, .table-wrap, .mermaid-block, .md-image) { animation: none; }
+}
 
 /* 代码块卡(§5.2):禁折行横滚+头部栏;复制钮 hover 浮现。外距 16 上下(2026-11-04 用户裁定:
 块底与后续内容贴太近分不清归属——块级卡与 .table-wrap 同档 16px) */.code-block { margin: 16px 0; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }.code-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 6px 0 12px; }.code-lang { font-family: var(--font-mono); font-size: calc(14px * var(--fz)); color: var(--fg-icon); }.code-head .sx-tip { opacity: 0; transition: opacity var(--dur-basic) var(--ease-enter); }.code-block:hover .code-head .sx-tip, .code-head .sx-tip:focus-visible { opacity: 1; }.code-block pre { margin: 0; padding: 12px 14px; background: transparent; border: none; border-radius: 0; overflow-x: auto; }.code-block pre code { display: block; font: var(--f-code, 12.5px)/1.7 var(--font-mono); white-space: pre; overflow-wrap: normal; background: transparent; border-radius: 0; padding: 0; } /* G14.213 显式复位:嵌入面(.files-md 等)行内 code 规则不得渗入块代码——底色恒由本卡承担 */
@@ -2467,7 +2494,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* ===== G14.27 右栏零标签空态(Codex 推荐项形态):标题+副题+三张常用页卡 ===== */.sx-tab-empty {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px; min-height: 0; padding: 16px;
-}.sx-tab-empty-title { color: var(--fg); font-size: calc(18px * var(--fz)); font-weight: 600; }.sx-tab-empty-sub { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); margin-bottom: 10px; }.sx-tab-empty-cards { display: flex; flex-direction: column; gap: 8px; }.sx-tab-empty-card {
+}
+/* 欢迎页会话绑定页签的空态挂在 .sx-tabbody 块级滚动体内：补满高让 flex 纵中生效（直接子级，零页签空态仍由父 flex 生长） */
+.sx-tabbody > .sx-tab-empty { height: 100%; box-sizing: border-box; }.sx-tab-empty-title { color: var(--fg); font-size: calc(18px * var(--fz)); font-weight: 600; }.sx-tab-empty-sub { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); margin-bottom: 10px; }.sx-tab-empty-cards { display: flex; flex-direction: column; gap: 8px; }.sx-tab-empty-card {
   display: flex; flex-direction: row; align-items: center; gap: 10px;
   width: 100%; height: 36px; padding: 0 12px;
   background: color-mix(in srgb, var(--fg) 4%, transparent);
@@ -2601,7 +2630,9 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   /* 2026-11-29 用户裁定「和上面一行太近」:-8px 收紧档退役,归 0 与行节奏同拍(padding-left
      8 与工具/思考行 summary 同 x,宽度=行满宽) */
   margin-top: 0;
-  padding: 6px 8px 10px;
+  /* 与工具/思考行同节奏:pane 外距 4+4 + 1.55 行高(对齐 .entry-tool/.entry-thinking 的 2px 外距+2px summary 内距) */
+  padding: 4px 8px;
+  line-height: var(--f-think-lh, 1.55);
   color: var(--fg-tertiary); font-size: calc(14px * var(--fz));
   font-variant-numeric: tabular-nums;
 }
@@ -2917,7 +2948,7 @@ html[data-theme='light'] .files-selbar button { color: #1a1c1f; }
    但它常挂在暗码容器内(.files-body 覆写 --fg=#dfdfdf)——hover 混白落亮面即隐形。亮色主题一律
    按亮面前景压实(#1a1c1f 10%),与文字色同口径 */
 html[data-theme='light'] .files-selbar button:hover { background: color-mix(in srgb, #1a1c1f 10%, transparent); }
-/* 2026-11-04 元素/终端片段引用芯片(⟦…⟧ token):accent 浅底圆角小件,图标+定位说明 */
+/* 2026-11-04 元素/终端片段引用芯片(⟦...⟧ token):accent 浅底圆角小件,图标+定位说明 */
 .hn-ref { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: var(--f-base-size, 14px); font-weight: 400; }
 .hn-ref .hn-ref-ico { display: inline-flex; align-items: center; flex: none; }
 
@@ -3476,7 +3507,7 @@ input.sx-setting-input { width: 100%; }
 
 /* ===== G14.2xx 左栏名称截断隐现(chrome 同形,同标签条):无省略号,溢出右缘渐隐(data-cut 由 ProjectMenu 量溢出打点) ===== */
 .sx-ws-name, .sx-session-row .session-summary { text-overflow: clip; }
-.sx-ws-name[data-cut], .sx-session-row .session-summary[data-cut], .sx-tab .sx-tab-title[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); }
+.sx-ws-name[data-cut], .sx-session-row .session-summary[data-cut], .sx-tab .sx-tab-title[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); }
 /* 悬停环形跑马灯(2026-12-22 用户裁定):JS 控制器(sidebar/title-marquee.ts)按一圈距离
    (标题整宽+收尾字符间距)÷固定速度匀速向左走一圈后回原位停 1s 再走一圈;移开归位。
    环形副本=data-marquee-copy 伪元素(末尾与下一标题开头留 --cut-marquee-gap 间距=2em) */
@@ -3533,11 +3564,11 @@ input.sx-setting-input { width: 100%; }
 .sx-pin-item:hover .sx-pin-btn, .sx-pin-item:focus-within .sx-pin-btn { opacity: 1; }
 .sx-pin-item:hover .sx-session-dot { opacity: 0; }
 
-/* 2026-10-22 用户裁定:「暂无…」空态与「显示更多」对齐(同缩进 x=34/字号 12px/灰度 fg-tertiary) */
+/* 2026-10-22 用户裁定:「暂无...」空态与「显示更多」对齐(同缩进 x=34/字号 12px/灰度 fg-tertiary) */
 .no-sessions { padding: 4px 12px 4px 34px; color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); }
 /* 置顶行取消置顶钮:hover 显于状态点位(2026-10-22 用户裁定:取消置顶非常驻,且需显示会话状态) */
 
-/* 2026-10-22 用户裁定:空态「暂无…」与所在组会话标题列对齐(两组标题列起点不同:
+/* 2026-10-22 用户裁定:空态「暂无...」与所在组会话标题列对齐(两组标题列起点不同:
    项目组 x=38、最近会话组 x=34、归档层 x=38) */
 .recent-list .no-sessions { padding-left: 30px; } /* 最近会话组:4+30=34=标题列 */
 .sx-archive-list .no-sessions { padding-left: 34px; } /* 归档层:4+34=38=归档行标题列 */
@@ -3561,7 +3592,7 @@ input.sx-setting-input { width: 100%; }
 /* 2026-10-23 用户裁定:最近会话头折叠箭头贴标题(无右侧钮时 space-between 把箭头推到最右) */
 .sx-side-head-btn .sx-side-chev { margin-right: auto; }
 /* 2026-10-23 用户裁定:组头 hover 无底色——共享 hover 规则(.sx-new-chat,.workspace-toggle.sx-group-head,
-   .session-row… 同条 0-3-0)压过单类透明(0-2-0),以 0-4-0 末位压制;只压制组头成员,新对话/会话行高亮保留 */
+   .session-row... 同条 0-3-0)压过单类透明(0-2-0),以 0-4-0 末位压制;只压制组头成员,新对话/会话行高亮保留 */
 .workspace-row > .workspace-toggle.sx-group-head:hover { background: transparent; }
 /* ===== 2026-10-23 桌面壳(用户裁定):原生菜单/标题栏退役,−□× 走 WCO 嵌入右上;
    品牌行只显「SUNSHINEX」文字(logo 仅欢迎页/桌面图标/托盘),行即窗口拖拽区 ===== */
@@ -4451,8 +4482,28 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
    (悬浮卡 hover 显形语义)——弹窗内恒显,次级色 hover 提亮 */
 .sx-turn-confirm-files .sx-sess-card-copy { opacity: 1; color: var(--fg-secondary); }
 .sx-turn-confirm-files .sx-sess-card-copy:hover { color: var(--fg); }
-/* 勾选行(2026-12-08 用户裁定「优化微调」:勾选排版收类,去调用面 inline style) */
-.sx-turn-confirm-check { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }
+/* 移除项目二选整卡（默认仅移除/选删=永久删除全部会话）：两态各自完整说明整体后果 */
+.sx-remove-body { gap: 12px; }
+.sx-remove-lead { margin: 0; line-height: 1.5; }
+.sx-remove-options { display: flex; flex-direction: column; gap: 8px; }
+/* 无 1px 实线边框（GUI-STYLE 铁律 5：超椭圆 22px 角挂 1px 描边在低 DPR/分数缩放下串珠毛刺）——
+   层次与选中态靠面底亮度与色相区分，保全局 superellipse(1.5) 视觉语言不变 */
+.sx-remove-option {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px; border-radius: var(--radius-md);
+  border: none; background: var(--surface-soft);
+  cursor: pointer; transition: background var(--dur-basic) var(--ease-enter);
+}
+.sx-remove-option:hover { background: color-mix(in srgb, var(--fg) 8%, var(--surface-soft)); }
+.sx-remove-option.selected { background: color-mix(in srgb, var(--accent) 12%, var(--surface-soft)); }
+.sx-remove-option.is-danger.selected { background: color-mix(in srgb, var(--err) 14%, var(--surface-soft)); }
+.sx-remove-option input[type='radio'] { flex: none; margin: 2px 0 0; accent-color: var(--accent); }
+.sx-remove-option.is-danger input[type='radio'] { accent-color: var(--err); }
+.sx-remove-option-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sx-remove-option-title { font-size: calc(14px * var(--fz)); font-weight: 500; line-height: 1.4; color: var(--fg); }
+.sx-remove-option.selected .sx-remove-option-title { color: var(--accent); }
+.sx-remove-option.is-danger.selected .sx-remove-option-title { color: var(--err); }
+.sx-remove-option-desc { font-size: calc(13px * var(--fz)); line-height: 1.5; color: var(--fg-secondary); }
 /* 中性确认钮(2026-12-08 用户裁定「移除按钮应该是黑色的」):黑实心,与破坏性红钮
    (sx-danger-solid)成对——非破坏性主确认用黑 */
 .sx-turn-confirm-actions button.sx-confirm-solid { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
@@ -4925,7 +4976,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .terminal-dock-tab:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
 .terminal-dock-tab.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); } /* 颜色口径=侧栏页签逐字同式(透明 8% 混色):条底=var(--surface) 与侧栏同,合成后两处 pill 同色(2026-11-11 用户实测仍有色差,基座回退透明混) */
 .terminal-dock-tab-name { overflow: hidden; text-overflow: clip; white-space: nowrap; cursor: pointer; flex: 0 1 auto; min-width: 0; } /* 隐现同侧栏(2026-11-11 用户裁定「不是省略,是隐现,同侧栏」):无省略号,溢出右缘渐隐 */
-.terminal-dock-tab-name[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent); } /* 同侧栏会话名/页签 12px 渐隐 */
+.terminal-dock-tab-name[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); } /* 同侧栏会话名/页签渐隐（窄页签按溢出量收窄 --cut-fade，避免整字被吃） */
 .terminal-dock-tab.renaming { flex: 0 0 240px; min-width: 240px; max-width: 340px; padding: 1px 4px; }
 .terminal-dock-rename { flex: 1 1 auto; width: 100%; min-width: 0; font: calc(14px * var(--fz))/26px var(--font-ui); background: var(--terminal-dock-bg); color: var(--fg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 8px; height: 28px; outline: none; } /* 双击改名编辑框放大(原 110×20 过小);编辑态页签撑开、减少外圈留白 */
 .terminal-dock-tab-close, .terminal-dock-add, .terminal-dock-close { width: 24px; height: 24px; padding: 0; } /* 14px 图标 24px hover 盒(icon-min 标准,2026-11-10 用户裁定 +/X 同规) */
@@ -5038,7 +5089,7 @@ html[data-theme='light'][data-code-dark='1'] :is(.code-block, .files-body, .file
   --fg-muted: rgba(223, 223, 223, 0.52);
   --fg-icon: rgba(223, 223, 223, 0.85);
   /* 边框令牌族随面入暗（2026-11-25 用户报障「亮色+暗色代码,md 预览完全看不到表格线/分隔线」）:
-     :root 的 --border* 是 color-mix(…var(--fg)…)——自定义属性按**定义处**完成 var() 替换后继承,
+     :root 的 --border* 是 color-mix(...var(--fg)...)——自定义属性按**定义处**完成 var() 替换后继承,
      容器内覆写 --fg 不会重算它,亮色 8%/5% 黑线落在 #101010/#181818 上不可见。此处按暗色主题
      同值显式重设(暗色主题 --fg=#dfdfdf,同式派生),md 表格/分隔线/引用/图片边框与 diff 面内线
      一次跟上;.code-block 既有显式 border-color 随令牌继承,行为不变 */
@@ -5865,7 +5916,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 群聊跳转高亮（2026-11-28 四轮裁定「只高亮气泡部分,3 秒」）：单元行不上底色,只染气泡体 */
 .sx-group-msg.jump-hl { background: transparent !important; }
 .sx-group-msg.jump-hl .user-bubble { background: color-mix(in srgb, var(--accent) 14%, var(--bubble-user)) !important; }
-/* 输入区提示行退役（2026-11-28 四轮裁定「占位常驻为 使用 @ 选择成员…」）：说明随占位,
+/* 输入区提示行退役（2026-11-28 四轮裁定「占位常驻为 使用 @ 选择成员...」）：说明随占位,
    sx-group-hint/sx-group-empty-cmds/sx-group-hint-tok 三件随退役 */
 /* 群聊空态大图标（主对话 Sunx 欢迎面同构图） */
 .sx-group-empty-ico { color: var(--fg-tertiary); margin-bottom: 10px; }
@@ -5941,15 +5992,20 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* ask 弹窗（2026-11-28 九轮「来自 sunx 的 ask_question 显示在弹窗内部」）：头行(From+成员 左 /
    1/N 分页 右)+限高正文区+动作行;圆角与输入卡一致,卡面沿用 .ask-dock 内部件 */
 /* 2026-11-28 十轮细化：头行下分割线退役（来自行与正文一体）;与下方输入卡留呼吸缝 */
-.sx-group-ask-dock { border-radius: var(--radius-composer); background: var(--surface-elevated); border: 1px solid var(--border); overflow: hidden; margin-bottom: 8px; }
+/* 2026-12-26 用户裁定「ask_question 多了一圈边框线，移除」：外框整圈撤除——面底分层
+   （surface-elevated 浮面+与正文同源圆角）已足够勾出卡界，1px 边框在超椭圆圆角下即角部串珠
+   （GUI-STYLE 铁律 5 同源，与主会话 .ask-card border:none 同口径） */
+.sx-group-ask-dock { border-radius: var(--radius-composer); background: var(--surface-elevated); border: none; overflow: hidden; margin-bottom: 8px; }
 .sx-group-ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 2px; }
 .sx-group-ask-pager { display: inline-flex; align-items: center; gap: 2px; color: var(--fg-secondary); }
 .sx-group-ask-count { font-size: calc(14px * var(--fz)); font-variant-numeric: tabular-nums; min-width: 34px; text-align: center; }
 /* 来自成员=图标+名称,蓝色可点跳会话（2026-11-28 十轮） */
 .sx-group-ask-who { display: inline-flex; align-items: center; gap: 4px; border: none; background: transparent; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .sx-group-ask-who:hover { text-decoration: underline; text-underline-offset: 2px; }
-/* 内嵌 AskCard 与弹窗一体(2026-11-28 十轮「选择题不要有第二个边框」):去卡自身描边/底/内距 */
-.sx-group-ask-body .pending-card { border: none; background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
+/* 内嵌 AskCard 与弹窗一体(2026-11-28 十轮「选择题不要有第二个边框」;2026-12-26 复发:内圈框
+   按双层 dock 整体去重——凡 sx-group-ask-dock 外框在场的 pending-card 一律不再自描边/底/内距,
+   不经 .sx-group-ask-body 类,防类名漂移漏网) */
+.sx-group-ask-dock .pending-card { border: none; background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
 /* 普通会话多题（2026-11-28 十二轮复裁定）：问题行上侧独立一行——左「来自 图标 名称」（子智能体
    归因时）或空,右 ‹1/N›;本轮并发工具与子智能体投递的 ask 同进这一集合分页 */
 /* 顶带边距（2026-11-28 十三轮「左右和上下合理边距」）：与正文/选项同一左缘(14px),
@@ -6616,7 +6672,7 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 
 
 /* === DirPicker 两段式源选择屏(remote-workspace-ssh Task 12,spec §9):计算机列表行(此电脑/
-   远程主机 主行+副行+状态点)/「＋ 添加 SSH 连接…」内联表单卡/← 返回钮。第二屏目录浏览
+   远程主机 主行+副行+状态点)/「＋ 添加 SSH 连接...」内联表单卡/← 返回钮。第二屏目录浏览
    样式全复用现行 .dirpicker-* 族零新增 === */
 .dp-src-row {
   display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;

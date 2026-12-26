@@ -507,7 +507,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
    *  口径:ignored 整行灰/文件字母徽标/目录聚合圆点。 */
   const renderSearch = (): JSX.Element => {
     if (search.status === 'loading') {
-      return <div className="sx-tree-row sx-tree-status">{t('Searching…', '搜索中…')}</div>;
+      return <div className="sx-tree-row sx-tree-status">{t('Searching...', '搜索中...')}</div>;
     }
     if (search.status === 'error') {
       return <div className="sx-tree-row sx-tree-error">{search.message}</div>;
@@ -565,7 +565,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
             </button>
           );
         })}
-        {search.truncated && <div className="sx-tree-row sx-tree-truncated">…{t('truncated', '已截断')}</div>}
+        {search.truncated && <div className="sx-tree-row sx-tree-truncated">...{t('truncated', '已截断')}</div>}
       </>
     );
   };
@@ -578,7 +578,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     if (st.status === 'loading') {
       return (
         <div className="sx-tree-row sx-tree-status" style={indent(depth)} key={`${dirPath}\u0000loading`}>
-          {t('Loading…', '加载中…')}
+          {t('Loading...', '加载中...')}
         </div>
       );
     }
@@ -660,7 +660,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
         })}
         {st.truncated && (
           <div className="sx-tree-row sx-tree-truncated" style={indent(depth)}>
-            …{t('truncated', '已截断')}
+            ...{t('truncated', '已截断')}
           </div>
         )}
       </Fragment>
@@ -723,7 +723,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
             ref={hitInputRef}
             aria-label="filter files"
             value={filter}
-            placeholder={t('Search files…', '搜索文件…')}
+            placeholder={t('Search files...', '搜索文件...')}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {

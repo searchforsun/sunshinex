@@ -16,8 +16,8 @@
           pref === 'dark' ||
           (pref !== 'light' && (window.matchMedia ? matchMedia('(prefers-color-scheme: dark)').matches : true));
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        // 启动画面玻璃蒙版（机制权威=shell/src/main.ts BrowserWindow 注）：仅 Electron 壳——
-        // 开机期 body 透明让壳侧系统材质透上来，浏览器形态保持实底
+        // 启动画面玻璃蒙版（Electron 壳 Win11 acrylic 系统材质在窗口背后磨砂桌面）：
+        // 开机期 body 透明让材质透上来，浏览器形态保持实底（无系统模糊，透明会露页面底色）
         if (navigator.userAgent.indexOf('Electron') >= 0) document.documentElement.setAttribute('data-booting', '1');
       })();
     </script>
@@ -33,9 +33,10 @@
         transition: opacity 0.4s ease;
       }
       html[data-theme='light'] #boot { background: #f9f9f9; color: #1a1c1f; }
-      /* 玻璃蒙版（2026-12-11 用户裁定）：开机期 body 让位给窗口 acrylic 系统材质，boot 层半透
-         明暗罩 + backdrop blur 收出磨砂玻璃面；收尾移除 data-booting 回实底（应用面不透明，
-         桌面不再透出）。浏览器形态无 data-booting，维持原实底不受影响 */
+      /* 启动画面玻璃蒙版（Electron 壳 Win11 acrylic 窗口材质）：开机期 body 透明让桌面在窗口背后磨砂透出，
+         #boot 半透明罩 + backdrop blur 收出磨砂玻璃面；#root 隐藏避免应用实底盖住材质。
+         应用就绪进 boot-handoff：已挂载应用面在幕布下层就位、body 回实底，幕布保持玻璃外观淡出交接
+         （玻璃→应用交叉，无空窗/硬切闪帧），淡出结束再撤 data-booting。浏览器形态无 data-booting 维持实底 */
       html[data-booting] body { background: transparent !important; }
       html[data-booting] #boot {
         background: rgba(16, 17, 19, 0.52);
@@ -43,9 +44,9 @@
         -webkit-backdrop-filter: blur(30px) saturate(1.35);
       }
       html[data-booting][data-theme='light'] #boot { background: rgba(249, 249, 249, 0.55); }
-      /* 开机画面半透只透窗口 acrylic/桌面，不透出已挂载的应用内容：booting 全程隐藏 #root，
-         收口移除 data-booting 时应用面直接接位（boot 淡出期间也不透底层界面） */
       html[data-booting] #root { visibility: hidden; }
+      html[data-booting].boot-handoff body { background: var(--surface-under, #131313) !important; }
+      html[data-booting].boot-handoff #root { visibility: visible; }
       #boot.boot-out { opacity: 0; pointer-events: none; }
       /* 星环弧线=4× 超采样离屏 canvas 高质量降采样（消除 1x 屏倾斜细弧锯齿/毛刺）；核心与卫星保持 SVG 动画 */
       .boot-mark { position: relative; width: 84px; height: 84px; opacity: 0.92; }
@@ -136,11 +137,14 @@
         var finish = function () {
           if (done === true) return;
           done = true;
+          // 交接：boot-handoff 让已挂载应用面在幕布下层就位（保留 data-booting 维持玻璃外观），
+          // 幕布淡出后撤开机态——玻璃→应用交叉过渡，无空窗/硬切一闪
+          document.documentElement.classList.add('boot-handoff');
           boot.classList.add('boot-out');
           window.setTimeout(function () {
             boot.remove();
-            document.documentElement.removeAttribute('data-booting'); // 玻璃档收口：body 回实底
-            if (window.sunshinexWindow && window.sunshinexWindow.bootGlassDone) window.sunshinexWindow.bootGlassDone(); // 壳侧 acrylic 同步退场
+            document.documentElement.classList.remove('boot-handoff');
+            document.documentElement.removeAttribute('data-booting');
           }, 460);
         };
         window.__sxBootDone = finish;

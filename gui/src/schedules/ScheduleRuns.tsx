@@ -110,7 +110,7 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
       {error !== '' ? (
         <p className="sx-schedule-error" role="alert">{error}</p>
       ) : runs === null ? (
-        <p className="sx-schedule-empty">{t('Loading…', '加载中…')}</p>
+        <p className="sx-schedule-empty">{t('Loading...', '加载中...')}</p>
       ) : runs.length === 0 ? (
         <p className="sx-schedule-empty">{t('No runs yet', '暂无执行记录')}</p>
       ) : (

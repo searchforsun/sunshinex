@@ -263,7 +263,7 @@ function AppShell(): JSX.Element {
    *  (实测 attach 198ms=冷进入主延迟)。journal 未铸前以运行时 id 双键登记 */
   const liveSeatRef = useRef(new Map<string, { sessionId: string; root: string; kind?: string }>());
   /** 会话冷开过渡面（「切换会话要等 3-5s,航向卡了,能不能先切会话再加载」）：
-   *  侧栏冷点会话（在座未命中）先关抽屉并在主区盖「正在打开会话…」平滑面，newSession+attach
+   *  侧栏冷点会话（在座未命中）先关抽屉并在主区盖「正在打开会话...」平滑面，newSession+attach
    *  在后台走，落定后 openSession 接位——导航即时响应，不再让用户盯着旧会话干等往返。首次冷开
    *  仍有一次性 daemon 侧装载（kernel attach 不可免），复访命中在座表零网络直达。 */
   const [openingSession, setOpeningSession] = useState<null | { journalId: string; root: string }>(null);
@@ -1116,9 +1116,9 @@ function AppShell(): JSX.Element {
         const kickedMsg = t('This link was opened on another device — this session is offline.', '链接已在其他设备打开，本机已下线。');
         const changedMsg = t('Link changed — scan the new QR code.', '链接已变更，请重新扫码。');
         const connMsg = connState === 'connecting'
-          ? t('Connecting to server…', '正在连接服务器…')
+          ? t('Connecting to server...', '正在连接服务器...')
           : connState === 'reconnecting' || connState === 'closed'
-            ? t('Connection lost — reconnecting…', '连接断开，正在重连…')
+            ? t('Connection lost — reconnecting...', '连接断开，正在重连...')
             : '';
         const msg = exposeKicked ? kickedMsg : exposeUrlChanged ? changedMsg : connMsg;
         if (msg === '') return null;

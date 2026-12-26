@@ -30,10 +30,8 @@ app.commandLine.appendSwitch('remote-debugging-port', String(debugPort));
 // 系统可见性:停出帧、GUI 的 document.hidden 轮询暂停才生效——否则最小化后 rAF 仍全速空转拖垮
 // 窗控过渡);webview guest 单独 backgroundThrottling:false 保被遮挡/后台时照常绘制
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
-// 全局 corner-shape:superellipse(1.5) 抗锯齿(2026-12-01):Skia GPU(Ganesh/Graphite) 对非正圆 SkPath
-// 降级为 4x/8x MSAA,低 DPR 桌面端 1px 边框串珠、深色钮毛刺;仅关闭 GPU 瓦片光栅化转多线程 CPU Skia
-// 256 级解析抗锯齿(GPU 合成/WebGL/Canvas/视频硬解全部保留硬件加速),零 CSS 改动全站平滑
-app.commandLine.appendSwitch('disable-gpu-rasterization');
+// 光栅化走 Electron/Chromium 默认 GPU 瓦片路径（与 ZCode 同基线）：曾用 disable-gpu-rasterization 换
+// 超椭圆低 DPR 抗锯齿，但 Windows 最小化还原黑屏排查中它属非标光栅路径；超椭圆 AA 由渲染层 9-slice 贴图承接
 
 /** smoke 收口总超时（ms）：ready-to-show 未至 / 收口悬挂的整体守卫，超时按失败退 1（T4 门禁判据） */
 const SMOKE_TOTAL_TIMEOUT_MS = 45_000; // 满载机器(发版验证链后)冷启余量:15s 曾在发布环境瞬态超时,45s 仍远小于外层门
@@ -197,10 +195,12 @@ if (!app.requestSingleInstanceLock()) {
     }
     // 入口提示一行（沿 serve 惯例：port + token；回环字面量就地维护，见 lib/app-url.ts 头注）
     console.log(`[shell] daemon listening at http://${LOOPBACK}:${daemon.port} (token: ${daemon.token})`);
-    // 窗口背景跟随应用主题（renderer palette.ts 经 win:theme-bg 同步）：缺省按系统亮暗，
-    // 开机期玻璃蒙版在座时只记值不改色（win32 acrylic 需透明底），收口后落主题底层色
+    // 窗口背景跟随应用主题（renderer palette.ts 经 win:theme-bg 同步）：缺省按系统亮暗。
+    // Win11 常驻 DWM acrylic 系统材质（同 ZCode 基线）：窗口底透明、桌面在背后磨砂——开机玻璃蒙版
+    // 透出磨砂桌面，应用面就位后 body 回实底盖住材质；最小化还原/丢帧间隙露出的是磨砂玻璃而非
+    // 纯黑/纯白底色。其余平台保持实底色（无系统模糊的透明窗口会露出未处理桌面）
     let appBackgroundColor = nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9';
-    let bootGlassActive = process.platform === 'win32';
+    const acrylicWindow = process.platform === 'win32';
     // computer-use 桌面悬浮指示器：订阅 daemon 进程内全量帧（跨会话/主窗最小化仍实时），
     // 控制类动作在跑时于桌面最上层顶部显示产品动态图标 + 动作气泡；无动作隐藏；明暗主题随应用
     computerUseOverlay = createComputerUseOverlay(overlayThemeOfColor(appBackgroundColor));
@@ -212,13 +212,10 @@ if (!app.requestSingleInstanceLock()) {
     const win = new BrowserWindow({
       width: 1200,
       height: 800,
-      // 首绘前底色=开机画面同值(index.html #boot 暗 #131313/亮 #f9f9f9)——窗口现形到 HTML 首绘之间
-      // 不闪。按系统亮暗取色:外观缺省恒「跟随系统」
-      // 启动画面玻璃蒙版权威口径：Win11 走 DWM acrylic 系统材质——窗口背景透明,开机画面
-      // (index.html #boot 半透明暗罩+backdrop blur)磨砂后可见桌面;其余平台保持实底色(无系统
-      // 模糊的透明窗口会露出未处理的桌面)。gui 侧机制=index.html data-booting 挂/撤 body 透明;
-      // 材质仅开机期在场,开机画面收口后经 win:boot-glass-done 撤(见下方 IPC),常态走不透明合成
-      ...(process.platform === 'win32'
+      // 首绘前底色：Win11 透明底由 acrylic 系统材质承接（开机画面即磨砂玻璃）；其余平台用开机画面
+      // 同值实底（index.html #boot 暗 #131313/亮 #f9f9f9）——窗口现形到 HTML 首绘之间不闪。
+      // 按系统亮暗取色:外观缺省恒「跟随系统」
+      ...(acrylicWindow
         ? { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' as const }
         : { backgroundColor: appBackgroundColor }),
       minWidth: minWinWidth, // 物理px 下限=PHYSICAL_MIN_W(手调入口见上);极窄时主面 min-width 有视口守卫钳制不越界
@@ -276,30 +273,13 @@ if (!app.requestSingleInstanceLock()) {
       else mainWindow.maximize();
     });
     ipcMain.on('win:close', () => mainWindow?.close());
-    // 开机玻璃蒙版收口(index.html 开机画面结束、body 回实底后回报):撤 Win11 acrylic 系统材质并回常态
-    // 底色——材质整场挂载会让 DWM 模糊持续参与合成,拖慢最小化/还原/隐藏过渡
-    ipcMain.on('win:boot-glass-done', () => {
-      if (process.platform !== 'win32') return;
-      bootGlassActive = false;
-      const w = mainWindow;
-      if (w === undefined || w.isDestroyed()) return;
-      try {
-        w.setBackgroundColor(appBackgroundColor);
-      } catch (err) {
-        console.error('[shell] reset background color failed:', err);
-      }
-      try {
-        w.setBackgroundMaterial('none');
-      } catch (err) {
-        console.error('[shell] release boot glass material failed:', err);
-      }
-    });
-    // 渲染层主题/配色切换：更新窗口背景色（暗色主题不沿用系统亮色白底；最小化/还原不露白帧）
+    // 渲染层主题/配色切换：更新主题记录（电脑操作悬浮指示器随主题）；Win11 acrylic 窗保持透明底，
+    // 不重设 backgroundColor（重设实色会压掉系统磨砂材质，还原瞬间露纯黑/白）；其余平台同步实底色
     ipcMain.on('win:theme-bg', (_event, raw: unknown) => {
       if (typeof raw !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(raw)) return;
       appBackgroundColor = raw;
       computerUseOverlay?.setTheme(overlayThemeOfColor(raw));
-      if (bootGlassActive) return;
+      if (acrylicWindow) return;
       const w = mainWindow;
       if (w === undefined || w.isDestroyed()) return;
       try {
@@ -403,17 +383,33 @@ if (!app.requestSingleInstanceLock()) {
     };
     win.on('maximize', notifyMaximized);
     win.on('unmaximize', notifyMaximized);
-    // 还原/显示前重申当前主题底色（Windows DWM 切回窗面瞬间读 background color）
-    const reapplyBg = (): void => {
-      if (bootGlassActive) return;
-      try {
-        win.setBackgroundColor(appBackgroundColor);
-      } catch {
-        /* 窗销毁竞态忽略 */
-      }
+    // 显示/还原/最大化切换/获焦后调度整窗重绘（只 invalidate，不重设底色/不动节流：还原瞬间系统先
+    // 露窗口底——Win11=acrylic 磨砂、其余=主题实底——随后渲染层帧尽快就位；同 ZCode Windows 窗面重绘）
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshWindowSurface = (): void => {
+      const w = mainWindow;
+      if (w === undefined || w.isDestroyed()) return;
+      const repaint = (): void => {
+        if (w.isDestroyed()) return;
+        try {
+          w.webContents.invalidate();
+        } catch {
+          /* 窗销毁竞态忽略 */
+        }
+      };
+      repaint();
+      if (refreshTimer !== undefined) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = undefined;
+        if (!w.isDestroyed() && w.isVisible() && !w.isMinimized()) repaint();
+      }, 32);
     };
-    win.on('show', reapplyBg);
-    win.on('restore', reapplyBg);
+    win.on('show', refreshWindowSurface);
+    win.on('restore', refreshWindowSurface);
+    win.on('maximize', refreshWindowSurface);
+    win.on('unmaximize', refreshWindowSurface);
+    win.on('focus', refreshWindowSurface);
+    win.on('resized', refreshWindowSurface); // 同 ZCode Windows 重绘：acrylic 窗缩放后补一拍整窗重绘
     // Web 标签持久分区登记（will-attach-webview 收集 persist:sx-*）——shell:clear-cache 逐分区清。
     // 启动不清 HTTP cache：daemon 静态面已给 index.html `cache-control: no-cache`、/assets/*（内容哈希）
     // immutable，旧 index 不会命中；每次启动 clearCache 只会强制重下 ~3.5MB 资源并触发 daemon 重新 gzip，

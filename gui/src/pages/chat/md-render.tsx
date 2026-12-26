@@ -141,28 +141,39 @@ function toJsxOpts(components: Components): Parameters<typeof toJsxRuntime>[1] {
   return opts;
 }
 
-/** 流式尾块平滑淡入：每次流式追加只给新到文本段包 `sx-stream-chunk` span 播 sx-stream-fade
- *  （冻结既有 span 的 key 与文本，不逐字拆文本节点——整批字符平滑淡入且保测试/读屏文本连续性）；
- *  只保留末尾窗口内的 span，旧段落回普通文本；代码块/链接芯片等自定义组件跳过（芯片由 CSS
- *  挂载动画淡入）。 */
-export const STREAM_FADE_WINDOW = 64;
+/** 流式尾部平滑显示（时间片整体渐显）：按输出时间片聚合新内容，同片共享一条纯 opacity 渐显
+ *  时间线（linear、无 blur，走合成层保 60fps；片内后续到达段以负 animation-delay 对齐片起点）
+ *  ——同片整体平滑，生成快时一片可覆盖多行/表格单元格，不做逐字多波峰。片过期后回落普通文本；
+ *  Mermaid/代码块/图片跳过。 */
+export const STREAM_FADE_DURATION_MS = 900;
+export const STREAM_FADE_SLICE_MS = 100;
 const STREAM_FADE_SKIP_TAGS = new Set([
-  'pre', 'code', 'script', 'style', 'svg', 'math', 'semantics', 'annotation', 'mrow', 'mi', 'mo', 'mn', 'ms',
+  'pre', 'script', 'style', 'svg', 'math', 'semantics', 'annotation', 'mrow', 'mi', 'mo', 'mn', 'ms',
   'mtext', 'mspace', 'msqrt', 'mroot', 'mstyle', 'mpadded', 'mphantom', 'mfenced', 'menclose',
   'mtable', 'mtr', 'mtd', 'msub', 'msup', 'msubsup', 'munder', 'mover', 'munderover', 'mmultiscripts', 'mprescripts', 'none',
 ]);
-interface StreamFadeChunk { start: number; text: string; id: number }
-export interface StreamFadeState { text: string; chunks: StreamFadeChunk[]; nextId: number }
-const EMPTY_STREAM_FADE: StreamFadeState = { text: '', chunks: [], nextId: 1 };
+interface StreamFadeChunk { start: number; text: string; id: number; delay: number; expiresAt: number }
+export interface StreamFadeState { text: string; chunks: StreamFadeChunk[]; nextId: number; sliceStart: number }
+const EMPTY_STREAM_FADE: StreamFadeState = { text: '', chunks: [], nextId: 1, sliceStart: Number.NEGATIVE_INFINITY };
+/** 流式渐显穿透面：表格与链接的组件映射函数（children 可继续向下包 span） */
+const STREAM_FADE_PASS_TYPES = new WeakSet<object>();
+function streamClock(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
 function isSkippedStreamElement(el: ReactElement): boolean {
   if (el.type === Fragment) return false;
-  if (typeof el.type !== 'string') return true; // MdLinkA/MdTable/CodeBlock/图片等自定义件不拆子串
+  if (typeof el.type !== 'string' && STREAM_FADE_PASS_TYPES.has(el.type as object)) return false; // 表格/链接纳入正文整体渐显
+  if (typeof el.type !== 'string') return true; // CodeBlock/MermaidBlock/MdImage 等重件跳过
   if (STREAM_FADE_SKIP_TAGS.has(el.type)) return true;
   const cn = (el.props as { className?: unknown }).className;
   return typeof cn === 'string' && cn.includes('katex');
 }
+const STREAM_WS_ONLY = /^\s+$/;
+function isStreamTextSkipped(text: string): boolean {
+  return text === '' || STREAM_WS_ONLY.test(text);
+}
 function collectStreamText(node: ReactNode, out: string[]): void {
-  if (typeof node === 'string') { out.push(node); return; }
+  if (typeof node === 'string') { if (!isStreamTextSkipped(node)) out.push(node); return; }
   if (typeof node === 'number') { out.push(String(node)); return; }
   if (Array.isArray(node)) { for (const c of node) collectStreamText(c, out); return; }
   if (!isValidElement(node)) return;
@@ -170,34 +181,43 @@ function collectStreamText(node: ReactNode, out: string[]): void {
   if (isSkippedStreamElement(node)) return;
   collectStreamText((node.props as { children?: ReactNode }).children, out);
 }
-/** 由上一拍状态推进淡入段：共同前缀内的旧段保留 id（不重播）；新追加/改写尾段拿新 id。
- *  段索引按全局可见文本偏移；窗口外旧段裁掉（回落普通文本）。 */
-function nextStreamFadeState(prev: StreamFadeState, text: string): StreamFadeState {
+/** 由上一拍状态推进时间片：共同前缀内且未过期的旧块保留 id/delay；新尾段加入当前时间片
+ *  （超过片宽新开片），片内后续段用负 delay 对齐片起点；过期旧块释放回落普通文本。 */
+function nextStreamFadeState(prev: StreamFadeState, text: string, now: number): StreamFadeState {
   if (prev.text === text) return prev;
   let cp = 0;
   const minLen = Math.min(prev.text.length, text.length);
   while (cp < minLen && prev.text.charCodeAt(cp) === text.charCodeAt(cp)) cp += 1;
-  const cutoff = Math.max(0, text.length - STREAM_FADE_WINDOW);
+  let sliceStart = prev.sliceStart;
+  let delay = 0;
+  if (!Number.isFinite(sliceStart) || now < sliceStart || now - sliceStart >= STREAM_FADE_SLICE_MS) {
+    sliceStart = now;
+  } else {
+    delay = -Math.max(0, Math.round(now - sliceStart));
+  }
+  const expiresAt = sliceStart + STREAM_FADE_DURATION_MS;
   const preserved: StreamFadeChunk[] = [];
   for (const c of prev.chunks) {
     if (c.start >= cp) break;
+    if (c.expiresAt <= now) continue;
     const end = c.start + c.text.length;
-    const keepStart = Math.max(c.start, cutoff);
     const keepEnd = Math.min(end, cp, text.length);
-    if (keepEnd > keepStart) {
+    if (keepEnd > c.start) {
       preserved.push({
-        start: keepStart,
-        text: c.text.slice(keepStart - c.start, keepEnd - c.start),
+        start: c.start,
+        text: c.text.slice(0, keepEnd - c.start),
         id: c.id,
+        delay: c.delay,
+        expiresAt: c.expiresAt,
       });
     }
   }
   let nextId = prev.nextId;
-  const newStart = Math.max(cutoff, cp);
-  const chunks = newStart < text.length
-    ? [...preserved, { start: newStart, text: text.slice(newStart), id: nextId++ }]
-    : preserved;
-  return { text, chunks, nextId };
+  const chunks = [...preserved];
+  if (cp < text.length) {
+    chunks.push({ start: cp, text: text.slice(cp), id: nextId++, delay, expiresAt });
+  }
+  return { text, chunks, nextId, sliceStart };
 }
 function wrapRangeText(text: string, at: number, chunks: readonly StreamFadeChunk[]): ReactNode {
   const end = at + text.length;
@@ -211,7 +231,15 @@ function wrapRangeText(text: string, at: number, chunks: readonly StreamFadeChun
     const segEnd = Math.min(end, cEnd);
     if (segEnd <= segStart) continue;
     if (segStart > pos) out.push(text.slice(pos - at, segStart - at));
-    out.push(<span key={`sx-${c.id}-${segStart - c.start}`} className="sx-stream-chunk">{text.slice(segStart - at, segEnd - at)}</span>);
+    out.push(
+      <span
+        key={`sx-${c.id}-${segStart - c.start}`}
+        className="sx-stream-chunk"
+        style={{ animationDelay: `${c.delay}ms` }}
+      >
+        {text.slice(segStart - at, segEnd - at)}
+      </span>,
+    );
     pos = segEnd;
   }
   if (pos < end) out.push(text.slice(pos - at));
@@ -221,6 +249,7 @@ function wrapRangeText(text: string, at: number, chunks: readonly StreamFadeChun
 function wrapStreamText(node: ReactNode, ctx: { cursor: number; chunks: readonly StreamFadeChunk[] }): ReactNode {
   if (typeof node === 'string' || typeof node === 'number') {
     const text = String(node);
+    if (typeof node === 'string' && isStreamTextSkipped(text)) return node; // 结构空白节点不参与偏移（表格增行重排空白不击穿旧块）
     const at = ctx.cursor;
     ctx.cursor += text.length;
     if (text.length === 0) return node;
@@ -234,12 +263,12 @@ function wrapStreamText(node: ReactNode, ctx: { cursor: number; chunks: readonly
   if (isSkippedStreamElement(node)) return node;
   return cloneElement(node as ReactElement<{ children?: ReactNode }>, undefined, wrapStreamText((node.props as { children?: ReactNode }).children, ctx));
 }
-/** 流式文本淡入包装（纯函数直测）：依上一拍状态给新到文本段包 span，返回包装结果与下一拍状态 */
-export function wrapStreamFade(node: ReactNode, prev: StreamFadeState = EMPTY_STREAM_FADE): { node: ReactNode; next: StreamFadeState } {
+/** 流式尾部时间片渐显包装（纯函数直测）：按片聚合、旧块冻结、过期释放 */
+export function wrapStreamFade(node: ReactNode, prev: StreamFadeState = EMPTY_STREAM_FADE, now: number = streamClock()): { node: ReactNode; next: StreamFadeState } {
   const parts: string[] = [];
   collectStreamText(node, parts);
   const text = parts.join('');
-  const next = nextStreamFadeState(prev, text);
+  const next = nextStreamFadeState(prev, text, now);
   if (next.chunks.length === 0) return { node, next };
   return { node: wrapStreamText(node, { cursor: 0, chunks: next.chunks }), next };
 }
@@ -256,7 +285,7 @@ export const MarkdownCached = memo(function MarkdownCached({ md, components, dra
     const tree = draft ? mdProcessor.runSync(mdProcessor.parse(normalizeMarkdownLinkPaths(md))) : hastOf(md);
     const rendered = toJsxRuntime(tree as Parameters<typeof toJsxRuntime>[0], toJsxOpts(components));
     if (draft) {
-      const wrapped = wrapStreamFade(rendered, fadeRef.current);
+      const wrapped = wrapStreamFade(rendered, fadeRef.current, streamClock());
       nextFadeRef.current = wrapped.next;
       body = wrapped.node;
     } else {
@@ -275,7 +304,7 @@ export const MarkdownCached = memo(function MarkdownCached({ md, components, dra
  *  用户气泡与通用 md 组件工厂/代码块卡/Mermaid 容器（lightbox 缩放平移）。Files 页与
  *  chat/EntryViews 经 Chat 原路径再导出消费。行为零变化（Chat.test/files.test 为锚）。 */
 
-/** G14.124 文件链接放行:react-markdown 缺省 urlTransform 剥非 web 协议(C:/… 全灭)——
+/** G14.124 文件链接放行:react-markdown 缺省 urlTransform 剥非 web 协议(C:/... 全灭)——
  *  md 链接口径要求 href 原样抵达 a 覆写(file 链接渲染为 span 不产 <a href>,无注入面) */
 export const keepUrl = (url: string): string => url;
 
@@ -289,7 +318,7 @@ function tokenDisplayName(p: string): string {
 }
 
 /** 百分号编码还原(「中文渲染有问题」):CommonMark 归一把非 ASCII 的
- *  链接 href 落成 percent-encoded(中文文件名全中招,%E5%90%AF… 直出给用户,文件打开也必
+ *  链接 href 落成 percent-encoded(中文文件名全中招,%E5%90%AF... 直出给用户,文件打开也必
  *  404)——显示与打开口径按段安全解码,非法序列(字面量 % 等)原样保留;分隔符原位保留 */
 export function safeDecodeHref(p: string): string {
   return p.replace(/[^/\\]+/g, (s) => {
@@ -312,7 +341,7 @@ export function useDirResolver(): (p: string) => boolean {
 
 /** 目录打开上下文(「正文点目录直接开左侧菜单对应目录并自动展开;目录不在
  *  左侧项目则按左上角配置的打开方式外开」):App 注入 openDirectoryPath(在册项目→左侧树定位
- *  展开;否则按 OPEN_DEFAULT_KEY 资源管理器/vscode… 外开)。null=宿主无目录面(代理转录等),
+ *  展开;否则按 OPEN_DEFAULT_KEY 资源管理器/vscode... 外开)。null=宿主无目录面(代理转录等),
  *  目录芯片回落 onOpenFile(file 签→目录探测回抛链) */
 export const DirOpenerContext = createContext<((p: string) => void) | null>(null);
 export function useDirOpener(): ((p: string) => void) | null {
@@ -678,6 +707,12 @@ export function buildMdComponents(
   isDir?: (p: string) => boolean,
   opts?: MdComponentsOpts,
 ): Record<string, (props: { children?: ReactNode }) => JSX.Element> {
+  const tableComponent = (props: { children?: ReactNode }): JSX.Element => <MdTable>{props.children}</MdTable>;
+  STREAM_FADE_PASS_TYPES.add(tableComponent);
+  const aComponent = (props: { children?: ReactNode; href?: string }): JSX.Element => (
+    <MdLinkA href={props.href} onOpenFile={onOpenFile} isDir={isDir} onOpenDirectory={opts?.onOpenDirectory}>{props.children}</MdLinkA>
+  );
+  STREAM_FADE_PASS_TYPES.add(aComponent);
   return {
     pre(props: { children?: ReactNode }) {
       const child = Array.isArray(props.children) ? props.children[0] : props.children;
@@ -690,18 +725,14 @@ export function buildMdComponents(
       const m = /language-([\w-]+)/.exec(cls);
       return <CodeBlock code={code} lang={m?.[1]} />;
     },
-    table(props: { children?: ReactNode }) {
-      return <MdTable>{props.children}</MdTable>;
-    },
+    table: tableComponent,
     // 正文支持显示图片:web/data 直通;工作区路径经 MdImageContext 解析为
     // dataURL(合理尺寸上限+点击开灯箱预览;解析失败回落文件 chip)
     img(props: { src?: string; alt?: string; children?: ReactNode }) {
       return <MdImage src={props.src ?? ''} alt={props.alt ?? ''} onOpenFile={onOpenFile} />;
     },
     // G14.124 md 原生超链接 → 文件引用(web 链接新窗系统默认浏览器)——渲染单件 MdLinkA
-    a(props: { href?: string; children?: ReactNode }) {
-      return <MdLinkA href={props.href} onOpenFile={onOpenFile} isDir={isDir} onOpenDirectory={opts?.onOpenDirectory}>{props.children}</MdLinkA>;
-    },
+    a: aComponent,
   };
 }
 

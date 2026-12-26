@@ -507,7 +507,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     }}
                   >
                     {/* 选中后 pill 图标跟目标走（「选中后显示对应通道图标」）：
-                        SUNX=冠标；通道=所选聊天的平台图标（飞书→羽毛…），未选=中性图标 */}
+                        SUNX=冠标；通道=所选聊天的平台图标（飞书→羽毛...），未选=中性图标 */}
                     {(() => {
                       if (target === 'sunx') {
                         return <SunxIcon size={16} strokeWidth={1.75} className="sx-schedule-target-mark" />;
@@ -532,7 +532,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   {targetOpen && (
                     <TargetPickPop
                       ariaLabel={target === 'sunx' ? t('Sunx session', 'Sunx 会话') : t('Channel chat', '通道聊天')}
-                      placeholder={target === 'sunx' ? t('Filter Sunx sessions…', '筛选 Sunx 会话…') : t('Filter channel chats…', '筛选通道聊天…')}
+                      placeholder={target === 'sunx' ? t('Filter Sunx sessions...', '筛选 Sunx 会话...') : t('Filter channel chats...', '筛选通道聊天...')}
                       query={targetQuery}
                       onQuery={setTargetQuery}
                       rows={filteredTargets}
@@ -606,7 +606,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   {projSessOpen && (
                     <TargetPickPop
                       ariaLabel={t('Target session', '指定会话')}
-                      placeholder={t('Filter sessions…', '筛选会话…')}
+                      placeholder={t('Filter sessions...', '筛选会话...')}
                       query={projSessQuery}
                       onQuery={setProjSessQuery}
                       rows={[

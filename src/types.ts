@@ -280,13 +280,13 @@ export interface TodoItem {
  *  plan=exit_plan 交稿（交稿协议：批次面串行独占 + 子面剔除） */
 export type ToolCategory = 'read' | 'write' | 'bash' | 'network' | 'external' | 'subagent' | 'ask' | 'worktree' | 'todo' | 'task' | 'plan';
 
-/** AskQuestion 问询请求（ask_question 工具入参钳制后的装配面；customIndex=「Other…」末项下标，allowCustom 时存在） */
+/** AskQuestion 问询请求（ask_question 工具入参钳制后的装配面；customIndex=「Other...」末项下标，allowCustom 时存在） */
 export interface AskUserRequest {
   question: string;
   options: Array<{ label: string; description?: string }>;
   /** 多选形态：Space 勾选、Enter 提交全部勾选 */
   multiple?: boolean;
-  /** 「Other…」自由输入项下标（allowCustom 时由工具执行面合成于末项） */
+  /** 「Other...」自由输入项下标（allowCustom 时由工具执行面合成于末项） */
   customIndex?: number;
   /** 筛选卡标记（规格 D6，仅 TUI 渲染面消费）：调用方按 items.length > 8 设置；CLI stdin 编号回落与 headless 桩忽略降级 */
   filterable?: boolean;

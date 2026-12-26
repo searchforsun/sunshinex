@@ -3370,5 +3370,35 @@ test('D125 /commands 载荷携带参数合法性分类(argless/freeText,GUI 门�
     assert.ok(Array.isArray(body.argless) && body.argless.includes('/status'), 'argless 含无参命令 /status');
     assert.ok(!body.argless.includes('/plan'), 'argless 不含自由文本 /plan');
     assert.ok(Array.isArray(body.freeText) && body.freeText.includes('/plan') && body.freeText.includes('/compact'), 'freeText 含 /plan /compact');
+    assert.ok(body.supported.includes('/init') && body.supported.includes('/goal') && body.supported.includes('/scheduler') && body.supported.includes('/agent-team') && body.supported.includes('/swarm'), '提示词注入命令五分支在 supported（GUI 命令面板展示判定）');
+    assert.ok(body.freeText.includes('/init') && body.freeText.includes('/goal') && body.freeText.includes('/scheduler') && body.freeText.includes('/agent-team') && body.freeText.includes('/swarm'), '提示词注入命令五分支 freeText（尾参可含 / 词）');
   });
+});
+
+test('/goal 命令通道：自动验收修正环（loop 引擎）判据裁决回执上屏，非纯提示词', async () => {
+  await withDaemon(
+    new ScriptedAdapter([
+      { content: '第一版完成', toolCalls: [] },
+      { content: '', toolCalls: [{ id: 'call_0', name: 'submit_verdict', args: { passed: true, verdict: 'met', evidence: '构建通过' } }] },
+    ]),
+    async ({ daemon, base, newSession }) => {
+      const sid = await newSession();
+      const r = await fetch(`${base}/session/${sid}/command`, {
+        method: 'POST',
+        headers: AUTH,
+        body: JSON.stringify({ line: '/goal 修复构建（验收标准：t1=构建通过）' }),
+      });
+      assert.equal(r.status, 200);
+      assert.deepEqual(await r.json(), { ok: true }, '命令受理 200');
+      await waitFor(() => daemon.get(sid)!.status() === 'idle', 10_000);
+
+      const snap = (await (await fetch(`${base}/session/${sid}/snapshot`, { headers: AUTH })).json()) as {
+        messages: Array<{ kind: string; md: string }>;
+      };
+      const md = snap.messages.map((m) => m.md).join('\n');
+      assert.ok(md.includes('✻ /goal done:'), '终态判据回执上屏（loop 引擎自动验收）');
+      assert.ok(md.includes('✓ t1 构建通过'), '逐条判据结果上屏');
+      assert.ok(!md.includes('submit_verdict'), '结构裁决不出现在用户转录正文');
+    },
+  );
 });
