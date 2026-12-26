@@ -120,11 +120,11 @@ const DAEMON_START_FAILED_FALLBACK: Record<UiLang, string> = {
   zh: 'daemon 启动失败: {message}',
 };
 
-/** daemon 启动失败错误框正文(main.ts showErrorBox 唯一消费;{message} 占位由本函数替换):
- *  catalog 命中逐字优先,缺失回落兜底表。 */
+/** daemon 启动失败错误框正文(main.ts showErrorBox 唯一消费;{message} 占位由本函数替换——
+ *  函数形替换,message 中的 $&/$$ 等替换模式按字面落盘):catalog 命中逐字优先,缺失回落兜底表。 */
 export function daemonStartFailedText(lang: UiLang, message: string, catalog?: ShellCatalog | undefined): string {
   const hit = catalog !== undefined ? catalogText(catalog, 'shell.dialog.daemonStartFailed', lang) : undefined;
-  return (hit ?? DAEMON_START_FAILED_FALLBACK[lang]).replace('{message}', message);
+  return (hit ?? DAEMON_START_FAILED_FALLBACK[lang]).replace('{message}', () => message);
 }
 
 /** 退出序面:先关 daemon,后 app 退出(文档性常量,顺序由测试锁定)。 */

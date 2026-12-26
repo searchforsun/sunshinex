@@ -169,4 +169,8 @@ describe('daemonStartFailedText(main.ts 错误框正文;en 为新写规范串)',
     expect(daemonStartFailedText('zh', 'boom', DIVERGED)).toBe('daemon 启动失败：boom');
     expect(daemonStartFailedText('en', 'boom', DIVERGED)).toBe('daemon start failed: boom');
   });
+
+  it('$ 替换模式不吞字:$&/$$ 等模式串按字面落盘', () => {
+    expect(daemonStartFailedText('en', 'a$&b$$c', SAME)).toBe('daemon failed to start: a$&b$$c');
+  });
 });
