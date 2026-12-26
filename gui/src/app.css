@@ -6806,6 +6806,14 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-ext .sx-ext-line2 .sx-error-banner { margin: 0; }
 /* 右侧动作簇(Test/Edit/Delete 图标)+enabled 开关置卡头最右(VoicePane 同款 sx-rc-head-acts 令牌) */
 .sx-ext .sx-rc-head-acts { margin-left: auto; flex: none; }
+/* 「从 ACP Registry 添加」弹窗(P5 Task 12):行卡复用 .sx-rc 骨架——ModalShell portal 落 body,
+   在 .sx-ext 作用域之外,行向布局/图标盒/动作簇随 .sx-ext 卡同形在此补位(令牌全沿用,零新色值) */
+.sx-ext-registry .sx-rc { flex-direction: row; align-items: center; gap: 12px; }
+.sx-ext-registry .sx-rc-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
+.sx-ext-registry .sx-rc-head-acts { margin-left: auto; flex: none; }
+.sx-ext-registry .sx-ext-line1 { flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.sx-ext-registry .sx-ext-line1 .sx-rc-title { flex: none; }
+.sx-ext-registry .sx-ext-line1 .sx-ext-desc { flex: none; color: var(--fg-secondary); }
 /* 原厂 logo:40px 盒,官方 glyph fill=currentColor 随主题换色(缺省暗色下黑 glyph 不可见——img 隔离文档不吃宿主 color,故 ?raw 内联) */
 .sx-ext-logo { display: inline-flex; flex: none; color: inherit; }
 .sx-ext-logo svg { width: 40px; height: 40px; display: block; }

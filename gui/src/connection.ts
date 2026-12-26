@@ -15,6 +15,7 @@ import type {
   ConnectionState,
   DirPickerResp,
   DiffResp,
+  AcpRegistryAgentView,
   ExternalAgentsOpInput,
   ExternalAgentProbeView,
   ExternalSessionOpBody,
@@ -965,6 +966,12 @@ export function createConnection(opts: ConnectionOpts): Connection {
     putExternalAgentsOp(input: ExternalAgentsOpInput): Promise<void> {
       // input 原文即请求体（putVoiceModelsOp 同款——externalAgents 恒全局档，op 无 scope/root 参数）
       return putOp('/settings/external-agents/op', input);
+    },
+    /** ACP registry 清单（P5 Task 12「从 ACP Registry 添加」数据源）：GET 直取行数组；上游取数
+     *  失败 502 以 HTTP 失败抛错——getJsonOp 读体透出服务端 {error} 原文（弹窗错误条直呈
+     *  「acp registry fetch failed: …」上游文案，不丢成裸 status 行） */
+    externalRegistryList(): Promise<AcpRegistryAgentView[]> {
+      return getJsonOp<{ agents: AcpRegistryAgentView[] }>('/settings/external-agents/registry').then((v) => v.agents);
     },
     /** 外置智能体安装态探测（设置页测试钮）：cli=版本行 / acp=initialize 握手，被动零副作用；
      *  状态闭集见主仓 ExternalAgentProbeResult（失败即结果非错误码） */

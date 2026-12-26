@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Bot, Loader2, Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
+import { Bot, Download, Loader2, Pencil, PlugZap, SquarePen, Store, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet } from '../swr-cache';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, SearchBar, Switch } from './components';
-import { ModalField } from '../components/modal-shell';
+import { ModalField, ModalShell } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
 import { BusyContent } from '../components/busy';
 import { resourceCacheKey, useResourcePane } from './use-resource-pane';
@@ -12,7 +12,7 @@ import { randomUuid } from '../../../src/ids';
 import { useAutoToast } from '../use-auto-toast';
 import { createPersistedRegistry } from '../components/persisted-registry';
 import { presetIdOfEntry, presetLogoOf, presetLogoOfEntry, presetNameOf, setExtAgentEntries } from '../ext-agent-logos';
-import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
+import type { AcpRegistryAgentView, ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
 
 /**
  * ExternalAgentsPane（外置智能体设置页,external-agents spec §6 / plan Task 12;2026-12-19 截图
@@ -51,6 +51,13 @@ import type { ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpIn
  * Select（仅 custom 条目显示,四值闭集,普通字段位——高级折叠已退役）。**添加变体**（spec §2.1
  * 显式变体入口）：编辑态按钮,预填当前条目全字段,id 换 base+随机后缀转新增态,保存即 add。
  * config-changed 订阅: refreshTick.settings 变化即重拉（写内 notify resource='settings',零轮询）。
+ *
+ * **从 ACP Registry 添加**（P5 Task 12）：工具栏钮 → ModalShell 弹窗列 daemon 侧取回的 ACP 官方
+ * registry 清单（GET /settings/external-agents/registry）——行=name+version+description,逐行安装钮
+ * 发 install-registry op（条目 id=registry id,成功关弹窗+pane 重拉）。**binary 形行滤除**
+ * （daemon 写面同口径裁定:安装产物非可 spawn 命令且前置数十 MB 下载——installKind 非 npx/uvx 不进
+ * 可装列表）。弹窗取数/安装错误落弹窗行内 ErrorBanner（弹窗不关可重试）;在途钮原地 spinner 禁连点
+ * （loading-feedback 规范:工具栏钮与逐行安装钮同律）。
  */
 
 /** 外置智能体面连接面（结构满足即收,App 传整只 Connection） */
@@ -59,6 +66,8 @@ export interface ExternalAgentsPaneConn {
   putExternalAgentsOp(input: ExternalAgentsOpInput): Promise<void>;
   /** 安装态探测（设置页测试钮）：状态闭集失败即结果非错误码 */
   probeExternalAgent(id: string): Promise<ExternalAgentProbeView>;
+  /** ACP registry 清单（「从 ACP Registry 添加」弹窗数据源,P5 Task 12）：上游失败以 HTTP 失败抛错 */
+  externalRegistryList(): Promise<AcpRegistryAgentView[]>;
 }
 
 /** daemon AGENT_ID_RE 同款（id 词法,AgentsPane 面同串） */
@@ -294,6 +303,59 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       });
   };
 
+  /* ---------- 从 ACP Registry 添加（P5 Task 12）---------- */
+
+  /** registry 弹窗态：开合/清单（null=装载中）/行内错误/逐行安装在途（per-id 同 probe 在途位） */
+  const [registryOpen, setRegistryOpen] = useState(false);
+  const [registryAgents, setRegistryAgents] = useState<AcpRegistryAgentView[] | null>(null);
+  const [registryError, setRegistryError] = useState('');
+  const [registryBusy, setRegistryBusy] = useState<Record<string, boolean>>({});
+  const [registryFetching, setRegistryFetching] = useState(false);
+
+  /** 开弹窗即拉清单（每次打开重拉——registry 是上游活清单,不缓存陈旧面）;失败落弹窗横幅可关闭重开 */
+  const openRegistry = (): void => {
+    if (registryFetching) return;
+    setRegistryOpen(true);
+    setRegistryAgents(null);
+    setRegistryError('');
+    setRegistryBusy({});
+    setRegistryFetching(true);
+    conn
+      .externalRegistryList()
+      .then((agents) => {
+        setRegistryAgents(agents);
+        setRegistryFetching(false);
+      })
+      .catch((err: unknown) => {
+        setRegistryAgents(null);
+        setRegistryError(errText(err));
+        setRegistryFetching(false);
+      });
+  };
+
+  /** registry 安装（install-registry op 单点）：成功关弹窗+pane 重拉（config-changed notify 亦触发
+   *  refreshTick 重拉,双走幂等）;失败错误落弹窗横幅,弹窗不关可重试（per-row 在途位复位） */
+  const installFromRegistry = (agent: AcpRegistryAgentView): void => {
+    if (registryBusy[agent.id] === true) return;
+    setRegistryBusy((m) => ({ ...m, [agent.id]: true }));
+    setRegistryError('');
+    conn
+      .putExternalAgentsOp({ op: 'install-registry', registryId: agent.id })
+      .then(() => {
+        setRegistryOpen(false);
+        setRegistryBusy({});
+        load(); // 安装后重拉条目清单
+      })
+      .catch((err: unknown) => {
+        setRegistryBusy((m) => ({ ...m, [agent.id]: false }));
+        setRegistryError(errText(err));
+      });
+  };
+
+  /** 可装行过滤（T12 裁定：binary 形滤除——daemon 写面 400 同口径;installKind 缺席=无可用
+   *  distribution 同滤）。installKind 在 server 行是派生面,npx/uvx 才有可 spawn 的安装决议产物 */
+  const registryInstallable = (registryAgents ?? []).filter((a) => a.installKind === 'npx' || a.installKind === 'uvx');
+
   /** 过滤面：id/name/description 大小写不敏感包含（AgentsPane 同款） */
   const needle = query.trim().toLowerCase();
   const match = (text: string): boolean => needle === '' || text.toLowerCase().includes(needle);
@@ -330,9 +392,23 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
   return (
     <section className="sx-settings-form sx-ext" aria-label="settings pane external-agents">
       <h2>{t('External agents', '外置智能体')}</h2>
-      {/* 工具栏仅搜索——页面即全局（externalAgents 恒全局档,零作用域下拉） */}
+      {/* 工具栏仅搜索——页面即全局（externalAgents 恒全局档,零作用域下拉）;Registry 钮=P5 Task 12
+          「从 ACP Registry 添加」入口（在途原地 spinner 禁连点,loading-feedback 规范） */}
       <div className="sx-res-toolbar">
         <SearchBar value={query} onChange={setQuery} placeholder={t('Search external agents', '搜索外置智能体')} />
+        <button
+          type="button"
+          className="sx-add-button sx-create-in-chat"
+          aria-label={t('Add from ACP Registry', '从 ACP Registry 添加')}
+          aria-busy={registryFetching}
+          disabled={registryFetching}
+          onClick={openRegistry}
+        >
+          <BusyContent busy={registryFetching}>
+            <Store size={14} strokeWidth={1.75} aria-hidden="true" />
+            {t('Add from ACP Registry', '从 ACP Registry 添加')}
+          </BusyContent>
+        </button>
         {onCreateInChat !== undefined && (
           <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
             <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -576,6 +652,60 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
           )}
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>
+      )}
+      {registryOpen && (
+        <ModalShell
+          title={t('Add from ACP Registry', '从 ACP Registry 添加')}
+          onClose={() => setRegistryOpen(false)}
+          modifier="sx-ext-registry"
+          portal
+        >
+          <div className="sx-editor-modal-fields">
+            {registryError !== '' && <ErrorBanner text={registryError} />}
+            {registryAgents === null && registryError === '' && <EmptyState text={t('Loading registry…', '加载 Registry 清单…')} />}
+            {registryAgents !== null && registryInstallable.length === 0 && (
+              <EmptyState text={t('No installable agents in the registry', 'Registry 中暂无可安装的智能体')} />
+            )}
+            {/* 行卡复用 .sx-rc 骨架（行向布局/图标盒随 .sx-ext 卡同形——.sx-ext-registry 修饰类 app.css 承接） */}
+            {registryInstallable.length > 0 && (
+              <ul className="sx-rc-list">
+                {registryInstallable.map((a) => (
+                  <li key={a.id} className="sx-rc">
+                    <span className="sx-rc-icon" aria-hidden="true">
+                      <Bot size={40} strokeWidth={1.5} />
+                    </span>
+                    <div className="sx-ext-mid">
+                      <div className="sx-ext-line1">
+                        <span className="sx-rc-title">{a.name}</span>
+                        {a.version !== undefined && <span className="sx-ext-desc">{a.version}</span>}
+                      </div>
+                      <div className="sx-ext-line2">
+                        <span className="sx-ext-desc" title={a.description ?? a.id}>
+                          {a.description ?? a.id}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="sx-rc-head-acts">
+                      <button
+                        type="button"
+                        className="sx-add-button"
+                        aria-label={`${t('Install', '安装')} ${a.name}`}
+                        aria-busy={registryBusy[a.id] === true}
+                        disabled={registryBusy[a.id] === true}
+                        onClick={() => installFromRegistry(a)}
+                      >
+                        <BusyContent busy={registryBusy[a.id] === true}>
+                          <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+                          {t('Install', '安装')}
+                        </BusyContent>
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </ModalShell>
       )}
       {toast !== null && (
         <div className={`sx-toast ${toast.tone === 'ok' ? 'sx-toast-ok' : toast.tone === 'warn' ? 'sx-toast-warn' : 'sx-toast-err'}`} role="status">

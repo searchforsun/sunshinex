@@ -699,16 +699,23 @@ export interface ExternalAgentsView {
   warnings: string[];
 }
 
-/** PUT /settings/external-agents/op 请求体（主仓 handleExternalAgentsOp 契约镜像）：op 四值，
+/** PUT /settings/external-agents/op 请求体（主仓 handleExternalAgentsOp 契约镜像）：op 五值
+ *  （P5 Task 12 增 install-registry——不携 id，按 registryId 定位 registry 条目，条目 id=registry id），
  *  恒写全局档（voice-models op 同构差异：无 scope/root 参数）；add|update 携 entry 补丁
- *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；响应恒 {ok:true} */
+ *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；响应恒 {ok:true}
+ *  （install-registry 为 {ok:true, id}） */
 export interface ExternalAgentsOpInput {
-  op: 'add' | 'update' | 'remove' | 'setEnabled';
-  id: string;
+  op: 'add' | 'update' | 'remove' | 'setEnabled' | 'install-registry';
+  /** add|update|remove|setEnabled 目标条目 id；install-registry 不携（registryId 即定位面） */
+  id?: string;
+  /** install-registry 目标 registry 条目 id（=条目 id 主键） */
+  registryId?: string;
   entry?: {
     preset?: string;
     name?: string;
     description?: string;
+    /** 传输档显式覆盖（P5 Task 12 增——registry install 钉 'acp'；无 preset 条目解析面缺省 'cli'） */
+    transport?: 'cli' | 'acp';
     command?: string;
     args?: string[];
     env?: Record<string, string>;
@@ -730,6 +737,19 @@ export interface ExternalAgentProbeView {
   status: 'ok' | 'not_installed' | 'handshake_failed' | 'error';
   detail?: string;
   version?: string;
+}
+
+/* ---- ACP Registry 目录面（external-acp P5 Task 12）：GET /settings/external-agents/registry ---- */
+
+/** GET /settings/external-agents/registry 行形（主仓 AcpRegistryAgent 净化产物镜像 + installKind
+ *  派生面）：install 原始对象不出 wire（binary 平台图/压缩包 URL/sha256 属安装决议内部面）——GUI
+ *  只需 kind 分流可装性；installKind 缺席 = 该条目无可用 distribution（不可装） */
+export interface AcpRegistryAgentView {
+  id: string;
+  name: string;
+  version?: string;
+  description?: string;
+  installKind?: 'npx' | 'uvx' | 'binary';
 }
 
 /* ---- 外置智能体常驻会话面（external-acp P3–P5 Task 6）：/session/:id/external-sessions* 端点契约 ---- */

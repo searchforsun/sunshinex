@@ -91,6 +91,14 @@ export interface ConfigHandlerIo {
   send(res: http.ServerResponse, status: number, body: object): void;
   readJson(req: http.IncomingMessage, cap?: number): Promise<{ ok: true; body: unknown } | { ok: false; status: number; error: string }>;
   reloadSettingsChain(root: string | undefined): void;
+  /** ACP registry 取数缝（P5 Task 12）：external-agents registry 列表/安装端点的上游 fetch——
+   *  缺席=全局 fetch（真产线口径）；daemon 经 GuiDaemonOpts.registryFetch 注入（测试假 fetch） */
+  registryFetch?: typeof fetch;
+  /** 外置智能体 binary 安装落位根（installRegistryAgent deps.dataDir）override 缝：daemon 显式携带
+   *  daemonStateRoot()（daemon 级状态根单点——SUNSHINEX_DATA_DIR 覆盖 / ~/.sunshinex；
+   *  externalAgents 恒全局档随全局域）；缺席=handler 兜底同点函数（单一真源=daemonStateRoot 本身，
+   *  零漂移）。resolver 形（非静态值）：惰性求值同 env 槽惯例——测试可运行期重定向 */
+  externalAgentsDataDir?: () => string;
 }
 
 /** GET /settings?root=<abs>（G8c T2，Settings 页数据源）：无 root = 仅全局+env 面。keys 按

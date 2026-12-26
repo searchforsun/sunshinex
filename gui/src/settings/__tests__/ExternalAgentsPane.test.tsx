@@ -4,7 +4,7 @@ import { setLanguage } from '../../i18n';
 import { ExternalAgentsPane, PROBE_STORE } from '../ExternalAgentsPane';
 import type { ExternalAgentsPaneConn } from '../ExternalAgentsPane';
 import type { Connection } from '../../connection';
-import type { ExternalAgentEntryView, ExternalAgentProbeView, SettingsView } from '../../connection-types';
+import type { AcpRegistryAgentView, ExternalAgentEntryView, ExternalAgentProbeView, SettingsView } from '../../connection-types';
 import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
 
 /**
@@ -52,9 +52,9 @@ function viewOf(entries: ExternalAgentEntryView[], warnings: string[] = []): Set
 }
 
 /** conn 桩:三面调用记录(settings 首答 initial;putExternalAgentsOp 可编程拒;probe 按 id 可编程答——
- *  缺省 {status:'ok'}),opCalls/probeCalls/stats 随桩回传供断言(stats.settings 计数走对象——
- *  数字按值快照不随闭包增,数组按引用 push 即活) */
-function connOf(initial: SettingsView, opts: { opReject?: Error; probeById?: Record<string, ExternalAgentProbeView> } = {}): ExternalAgentsPaneConn & {
+ *  缺省 {status:'ok'};registry 面可编程答/拒,P5 Task 12),opCalls/probeCalls/stats 随桩回传供断言
+ *  (stats.settings 计数走对象——数字按值快照不随闭包增,数组按引用 push 即活) */
+function connOf(initial: SettingsView, opts: { opReject?: Error; probeById?: Record<string, ExternalAgentProbeView>; registry?: AcpRegistryAgentView[]; registryFail?: Error } = {}): ExternalAgentsPaneConn & {
   opCalls: ExtOpInput[];
   probeCalls: string[];
   stats: { settings: number };
@@ -75,6 +75,10 @@ function connOf(initial: SettingsView, opts: { opReject?: Error; probeById?: Rec
     probeExternalAgent: vi.fn(async (id: string) => {
       probeCalls.push(id);
       return opts.probeById?.[id] ?? probeOk;
+    }),
+    externalRegistryList: vi.fn(async () => {
+      if (opts.registryFail !== undefined) throw opts.registryFail;
+      return opts.registry ?? [];
     }),
   };
   return Object.assign(conn, { opCalls, probeCalls, stats });
@@ -426,5 +430,58 @@ describe('ExternalAgentsPane 空态', () => {
     expect(screen.getByLabelText('添加 Codex')).toBeDefined();
     expect(screen.getByLabelText('自定义外置智能体')).toBeDefined();
     expect(container.querySelectorAll('ul.sx-rc-list > li')).toHaveLength(0);
+  });
+});
+
+/* ---------- ACP Registry 弹窗（P5 Task 12）：工具栏钮 → 弹窗列 registry → 安装 op → 刷新 ---------- */
+
+/** registry fixture（GET /settings/external-agents/registry 行形——npx/uvx/binary 三 kind 代表） */
+function registryAgents(): AcpRegistryAgentView[] {
+  return [
+    { id: 'reg-npx', name: 'Reg Npx', version: '1.2.3', description: 'npx form agent', installKind: 'npx' },
+    { id: 'reg-uvx', name: 'Reg Uvx', description: 'uvx form agent', installKind: 'uvx' },
+    { id: 'reg-bin', name: 'Reg Bin', version: '9.9.9', installKind: 'binary' },
+  ];
+}
+
+describe('ExternalAgentsPane ACP Registry 弹窗', () => {
+  it('工具栏钮 → 弹窗列 npx/uvx 行(binary 滤除)+version/description 回显;安装钮发 install-registry op → 成功关弹窗+pane 重拉', async () => {
+    const conn = connOf(viewOf([]), { registry: registryAgents() });
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('尚未配置外置智能体');
+    fireEvent.click(screen.getByLabelText('从 ACP Registry 添加'));
+    // 行=npx/uvx 在座(binary 形滤除——T12 裁定:不可直接装的不进可装列表),版本/描述回显
+    expect(await screen.findByText('Reg Npx')).toBeDefined();
+    expect(screen.getByText('Reg Uvx')).toBeDefined();
+    expect(screen.queryByText('Reg Bin')).toBeNull();
+    expect(screen.getByText('1.2.3')).toBeDefined();
+    expect(screen.getByText('npx form agent')).toBeDefined();
+    fireEvent.click(screen.getByLabelText('安装 Reg Npx'));
+    await waitFor(() => expect(conn.opCalls).toEqual([{ op: 'install-registry', registryId: 'reg-npx' }]));
+    // 成功 → 弹窗关 + pane 清单重拉(settings 二调:初次装载 + 安装后刷新)
+    await waitFor(() => expect(screen.queryByText('Reg Npx')).toBeNull());
+    expect(screen.queryByLabelText('安装 Reg Uvx')).toBeNull();
+    expect(conn.stats.settings).toBeGreaterThanOrEqual(2);
+  });
+
+  it('安装失败:错误落弹窗行内,弹窗不关可重试', async () => {
+    const conn = connOf(viewOf([]), { registry: registryAgents(), opReject: new Error('duplicate external agent id') });
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('尚未配置外置智能体');
+    fireEvent.click(screen.getByLabelText('从 ACP Registry 添加'));
+    await screen.findByText('Reg Npx');
+    fireEvent.click(screen.getByLabelText('安装 Reg Npx'));
+    expect(await screen.findByText('duplicate external agent id')).toBeDefined();
+    expect(screen.getByText('Reg Npx')).toBeDefined(); // 弹窗不关
+    expect(screen.getByLabelText('安装 Reg Npx')).toBeDefined(); // 可重试
+  });
+
+  it('registry 取数失败:错误横幅落弹窗(行不渲染)', async () => {
+    const conn = connOf(viewOf([]), { registryFail: new Error('acp registry fetch failed: HTTP 503') });
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('尚未配置外置智能体');
+    fireEvent.click(screen.getByLabelText('从 ACP Registry 添加'));
+    expect(await screen.findByText('acp registry fetch failed: HTTP 503')).toBeDefined();
+    expect(screen.queryByText('Reg Npx')).toBeNull();
   });
 });

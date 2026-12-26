@@ -13,6 +13,7 @@ import {
   EXTERNAL_AGENT_PRESETS,
   parseExternalAgentsAll,
   type ExternalDialect,
+  type ExternalTransport,
 } from '../config/external-agents';
 import { CatalogWriteError, finishCatalogWrite, readWritableDoc, settingsPathOf } from './io';
 
@@ -23,12 +24,14 @@ function externalWriteFile(): string {
 
 /* ---------- 写面：upsert/remove/setEnabled ---------- */
 
-/** upsert 输入面：可选字段按需（未提字段不动）；transport/enabled 不在 patch——transport 由 preset
- *  缺省或解析面归 'cli'，enabled 走 setExternalAgentEnabled 单点 */
+/** upsert 输入面：可选字段按需（未提字段不动）；enabled 不在 patch——enabled 走
+ *  setExternalAgentEnabled 单点。transport（P5 Task 12 增）：registry install 显式钉 'acp'
+ *  （无 preset 条目解析面缺省归 'cli'——不落显式键则 registry 装的条目永远到不了 acp 面） */
 export interface ExternalAgentPatch {
   preset?: string;
   name?: string;
   description?: string;
+  transport?: ExternalTransport;
   command?: string;
   args?: string[];
   env?: Record<string, string>;
@@ -118,6 +121,13 @@ function normalizePatchFields(label: string, patch: ExternalAgentPatch): Externa
   }
   if (patch.name !== undefined) out.name = requiredString(label, 'name', patch.name);
   if (patch.description !== undefined) out.description = requiredString(label, 'description', patch.description);
+  if (patch.transport !== undefined) {
+    const transports: ReadonlyArray<ExternalTransport> = ['cli', 'acp'];
+    if (!transports.includes(patch.transport)) {
+      throw new CatalogWriteError('INVALID', `externalAgents.${label} transport must be "cli" | "acp"`);
+    }
+    out.transport = patch.transport;
+  }
   if (patch.command !== undefined) out.command = requiredString(label, 'command', patch.command);
   if (patch.args !== undefined) out.args = requiredStringArray(label, 'args', patch.args);
   if (patch.env !== undefined) out.env = requiredEnvRecord(label, patch.env);
@@ -155,6 +165,7 @@ function applyPatchFields(target: Record<string, unknown>, norm: ExternalAgentPa
   if (norm.preset !== undefined) target['preset'] = norm.preset;
   if (norm.name !== undefined) target['name'] = norm.name;
   if (norm.description !== undefined) target['description'] = norm.description;
+  if (norm.transport !== undefined) target['transport'] = norm.transport;
   if (norm.command !== undefined) target['command'] = norm.command;
   if (norm.args !== undefined) target['args'] = norm.args;
   if (norm.env !== undefined) target['env'] = norm.env;

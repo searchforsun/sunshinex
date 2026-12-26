@@ -148,6 +148,10 @@ interface GuiDaemonOpts {
   /** 远程 server bundle 目录（Task 6,launcher 消费）：缺省 <cwd>/dist-remote（staticRoot 同款
    *  cwd 相对先例）；测试指向临时目录 */
   remoteBundleDir?: string;
+  /** ACP registry 取数注入（P5 Task 12 测试缝）：透传 configIo.registryFetch——external-agents
+   *  registry 列表/安装端点的上游取数面（fetchRegistry/installRegistryAgent deps.fetch）；
+   *  缺省 undefined=全局 fetch 真实取 ACP CDN */
+  registryFetch?: typeof fetch;
 }
 
 /** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3）；
@@ -344,6 +348,9 @@ export class GuiDaemon {
    *  新链接重新 exchange（「打开的地方要唯一，一个链接同时只允许一个消费端」）；daemon 重启自然清零
    *  （内存字段） */
   private exposeConsumer: string | undefined;
+  /** ACP registry 取数缝持有（P5 Task 12）：GuiDaemonOpts.registryFetch 透传——configIo getter
+   *  直读本字段（缺席=undefined→fetchRegistry 走全局 fetch 缺省） */
+  private readonly registryFetch: typeof fetch | undefined;
   /** 远程暴露管理器（Task 4 挂接）：ctor 构造（spawn 可注入），start() listen 后 setPort 回填实际
    *  端口 + restore()（持久态 enabled 自动拉起隧道）。鉴权面 token 同步单点=expose 变更型路由
    *  handler（enable/refresh 各在变更后 reloadExposeState）——refreshToken 换 token 不经状态迁移、
@@ -361,6 +368,8 @@ export class GuiDaemon {
   private discoveryRequested = false;
 
   constructor(opts: GuiDaemonOpts) {
+    // registry 取数缝持有（P5 Task 12）：opts 透传存字段（configIo getter 消费，见字段注）
+    this.registryFetch = opts.registryFetch;
     // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
     // 此处仅 enable——未开环境变量无对象可启，零开销）
     this.perfDelay?.enable();
@@ -1526,6 +1535,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'PUT', path: '/settings/external-agents/op', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsOp(this.configIo, req, res) },
     // 外置智能体安装态探测（被动健康检查:cli 版本行/acp initialize 握手即杀,不开 session 不跑 prompt）
     { method: 'POST', path: '/settings/external-agents/probe', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsProbe(this.configIo, req, res) },
+    // ACP Registry 清单读面（P5 Task 12）：daemon 侧 fetchRegistry 取官方 registry（取数缝
+    // configIo.registryFetch,测试注入假 fetch）→ {agents} 全量行（installKind 派生面);上游失败 502
+    { method: 'GET', path: '/settings/external-agents/registry', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsRegistryGet(this.configIo, req, res) },
     { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => configHandlers.handlePermissionsOp(this.configIo, req, res) },
     // 通道面（channels Task 9，spec §2/§8.3）：/settings/channels 结构化键写面（全局豁免单档——
     // 带 root 400/warnings 非空 400；写后 applyConfigs 热生效 + config-changed 直发，configIo 薄委托）
@@ -1813,6 +1825,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       send: (res, status, body) => this.send(res, status, body),
       readJson: (req, cap) => this.readJson(req, cap),
       reloadSettingsChain: (root) => this.reloadSettingsChain(root),
+      // ACP registry 取数缝 + binary 安装落位根（P5 Task 12）：取数透传 GuiDaemonOpts.registryFetch
+      // （测试注入假 fetch）；落位根=daemon 级状态根单点（SUNSHINEX_DATA_DIR 覆盖 ~/.sunshinex）——
+      // externalAgents 恒全局档，binary 安装产物 `<root>/external-agents/<id>/<version>/` 随全局域
+      registryFetch: this.registryFetch,
+      externalAgentsDataDir: () => daemonStateRoot(),
     };
   }
 

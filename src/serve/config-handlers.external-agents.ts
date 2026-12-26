@@ -15,20 +15,25 @@ import {
   upsertExternalAgent,
   type ExternalAgentPatch,
 } from '../catalog/external-agents';
+import { CatalogWriteError } from '../catalog/io';
 import { loadExternalAgents } from '../config/external-agents';
+import { daemonStateRoot } from '../config/data-dir';
+import { fetchRegistry, installRegistryAgent, type AcpRegistryAgent } from '../config/acp-registry';
 import { probeExternalAgent } from '../config/external-agent-probe';
 import { ProcessSandbox } from '../harness/security/sandbox';
 
 export { probeExternalAgent };
 export type { ExternalAgentProbeResult } from '../config/external-agent-probe';
 
-/** PUT /settings/external-agents/op {op:'add'|'update'|'remove'|'setEnabled', id, entry?, enabled?}：
+/** PUT /settings/external-agents/op {op:'add'|'update'|'remove'|'setEnabled'|'install-registry', id?, entry?, enabled?, registryId?}：
  *  外置智能体（externalAgents 结构化键）单条目操作——恒写全局档（voice-models op 同构，差异：无
- *  scope/root 参数）。add|update 的 entry 补丁对象 {preset?, name?, description?, command?, args?,
- *  env?, dialect?, approval?, loginHint?, probeArgs?}（update 增量未提字段不动；add 须 preset 或
- *  command 其一）；remove|setEnabled 按 id 定位。错误语义沿 providers op 同裁定：400=纯请求形状
- *  错误（坏 op、缺 id、entry 非对象、setEnabled 非布尔），409=内容/写面错误（COMMENTS/INVALID——
- *  缺 command、重复 id、注释/畸形文件等）。成功 200 {ok:true} 后 reloadSettingsChain(undefined)
+ *  scope/root 参数）。add|update 的 entry 补丁对象 {preset?, name?, description?, transport?,
+ *  command?, args?, env?, dialect?, approval?, loginHint?, probeArgs?}（update 增量未提字段不动；
+ *  add 须 preset 或 command 其一）；remove|setEnabled 按 id 定位；install-registry 按 registryId
+ *  定位 registry 条目（P5 Task 12，见 handleInstallRegistryOp 注——不携 id，条目 id=registry id）。
+ *  错误语义沿 providers op 同裁定：400=纯请求形状错误（坏 op、缺 id/registryId、entry 非对象、
+ *  setEnabled 非布尔），409=内容/写面错误（COMMENTS/INVALID——缺 command、重复 id、注释/畸形文件等），
+ *  502=registry 上游取数失败（EXTERNAL）。成功 200 {ok:true} 后 reloadSettingsChain(undefined)
  *  ——global 无项目锚只重装全局面（写内 notify 已直发 config-changed 帧，链重载承担 env/模型层）。 */
 export async function handleExternalAgentsOp(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
@@ -36,10 +41,14 @@ export async function handleExternalAgentsOp(io: ConfigHandlerIo, req: http.Inco
     io.send(res, parsed.status, { error: parsed.error });
     return;
   }
-  const body = parsed.body as { op?: unknown; id?: unknown; entry?: unknown; enabled?: unknown } | null;
+  const body = parsed.body as { op?: unknown; id?: unknown; entry?: unknown; enabled?: unknown; registryId?: unknown } | null;
   const op = body?.op;
-  if (op !== 'add' && op !== 'update' && op !== 'remove' && op !== 'setEnabled') {
-    io.send(res, 400, { error: 'op must be "add" | "update" | "remove" | "setEnabled"' });
+  if (op !== 'add' && op !== 'update' && op !== 'remove' && op !== 'setEnabled' && op !== 'install-registry') {
+    io.send(res, 400, { error: 'op must be "add" | "update" | "remove" | "setEnabled" | "install-registry"' });
+    return;
+  }
+  if (op === 'install-registry') {
+    await handleInstallRegistryOp(io, res, body);
     return;
   }
   const id = body?.id;
@@ -104,4 +113,110 @@ export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.I
     ...(result.detail !== undefined ? { detail: result.detail } : {}),
     ...(result.version !== undefined ? { version: result.version } : {}),
   });
+}
+
+/* ---------- ACP Registry 目录面（P5 Task 12）：列表读端点 + install-registry op ---------- */
+
+/** registry 行 wire 形（AcpRegistryAgent 净化产物 + installKind 派生面）：install 原始对象不出
+ *  wire（binary 平台图/压缩包 URL/sha256 属安装决议内部面）——GUI 只需 kind 分流可装性
+ *  （installKind 缺席 = 该条目无可用 distribution，不可装）。清单全量回传（binary 行也在场），
+ *  过滤裁量归消费面（GUI 弹窗滤 npx/uvx——T12 裁定见 handleInstallRegistryOp 注） */
+function registryRowOf(agent: AcpRegistryAgent): Record<string, unknown> {
+  return {
+    id: agent.id,
+    name: agent.name,
+    ...(agent.version !== undefined ? { version: agent.version } : {}),
+    ...(agent.description !== undefined ? { description: agent.description } : {}),
+    ...(agent.install !== undefined ? { installKind: agent.install.kind } : {}),
+  };
+}
+
+/** GET /settings/external-agents/registry：ACP 官方 Registry 清单读端点——daemon 侧 fetchRegistry
+ *  （取回+宽容解析，acp-registry 单点）→ { agents: registryRowOf 行数组 }。上游取数失败/非 200/
+ *  顶层面坏（EXTERNAL）→ 502 {error}（失败源在 CDN 侧，非请求形状/写面）；条目级坏形静默跳过
+ *  （宽容解析口径，空数组=合法空态）。取数缝=io.registryFetch（缺席=全局 fetch；测试注入），
+ *  超时 5s 归 fetchRegistry 内建。恒只读零写盘零 reload */
+export async function handleExternalAgentsRegistryGet(io: ConfigHandlerIo, _req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const fetched = await fetchRegistry({ fetch: io.registryFetch });
+  if (!fetched.ok) {
+    io.send(res, 502, { error: fetched.error.message });
+    return;
+  }
+  io.send(res, 200, { agents: fetched.value.map(registryRowOf) });
+}
+
+/**
+ * install-registry op 实体（P5 Task 12）：{op:'install-registry', registryId} → fetchRegistry 按 id
+ * 定位 → installRegistryAgent（dataDir=io.externalAgentsDataDir 兜底 daemonStateRoot；取数缝
+ * io.registryFetch 同列表面）→ upsertExternalAgent 落条目 {id=agent.id, name, description?,
+ * transport:'acp', dialect:'acp', command/args=安装决议产物, registry:{id: agent.id,
+ * version: agent.version ?? 'unknown'}} → 200 {ok:true, id}。
+ *
+ * **binary 形裁定（T10 评审移交的 T12 决策点）**：仅 npx/uvx 形支持直接建条目——binary 形安装产物
+ * command=压缩包绝对路径（非可 spawn 命令，T10 安装决议契约），落条目即坏条目；且安装前置是数十 MB
+ * 压缩包下载（300s 量级）。故 binary 形在下载前 400 'binary-form registry agents are not supported
+ * for direct install' 拒装（条目零落盘）；registry 清单仍全量列示（列表面不过滤），GUI 弹窗滤
+ * npx/uvx 行、binary 行不进可装列表（消费面裁量与写面闸同口径）。后续如需 binary 形，归「下载+
+ * 解包+可执行定位」独立任务面，不在本 op 兼容。
+ *
+ * 错误语义：400=请求形状/定位面（registryId 缺失、registry agent 不存在、binary 形拒装）；
+ * 502=registry 取数 EXTERNAL；409=写面（同 id 或同 registry.id 条目已在档 → CatalogWriteError
+ * INVALID 'duplicate external agent id' 经 sendCatalogWriteError 单点映射；注释/畸形档等 catalog
+ * 面错误同 409）。installRegistryAgent 对 npx/uvx 形零落盘恒 ok——EXTERNAL 失败分支仅防御性
+ * 502（未来新增 distribution 形时不静默 500）。成功后 reloadSettingsChain(undefined)（恒全局档，
+ * 与 add/update 同收口）。
+ */
+async function handleInstallRegistryOp(io: ConfigHandlerIo, res: http.ServerResponse, body: { registryId?: unknown } | null): Promise<void> {
+  const registryId = typeof body?.registryId === 'string' ? body.registryId.trim() : '';
+  if (registryId === '') {
+    io.send(res, 400, { error: 'registryId required — target acp registry agent id' });
+    return;
+  }
+  const fetched = await fetchRegistry({ fetch: io.registryFetch });
+  if (!fetched.ok) {
+    io.send(res, 502, { error: fetched.error.message });
+    return;
+  }
+  const agent = fetched.value.find((a) => a.id === registryId);
+  if (agent === undefined) {
+    io.send(res, 400, { error: `registry agent not found: ${registryId}` });
+    return;
+  }
+  // binary 形（含无可用 distribution）在下载前拒装——裁定见上注
+  if (agent.install === undefined) {
+    io.send(res, 400, { error: `registry agent "${agent.id}" has no usable install info` });
+    return;
+  }
+  if (agent.install.kind === 'binary') {
+    io.send(res, 400, { error: 'binary-form registry agents are not supported for direct install' });
+    return;
+  }
+  const installed = await installRegistryAgent(agent, {
+    dataDir: io.externalAgentsDataDir?.() ?? daemonStateRoot(),
+    fetch: io.registryFetch,
+  });
+  if (!installed.ok) {
+    io.send(res, 502, { error: installed.error.message });
+    return;
+  }
+  try {
+    // 同 registry 条目去重（409 先于 upsert——upsert 对既有 id 走增量更新，会把「重复安装」静默
+    // 变体改；同 registry.id 但异条目 id 的人工登记同拦——registry 元信息是唯一性判据）
+    const dup = loadExternalAgents().entries.some((e) => e.id === agent.id || e.registry?.id === agent.id);
+    if (dup) throw new CatalogWriteError('INVALID', 'duplicate external agent id');
+    upsertExternalAgent(agent.id, {
+      name: agent.name,
+      ...(agent.description !== undefined ? { description: agent.description } : {}),
+      transport: 'acp',
+      command: installed.value.command,
+      args: installed.value.args,
+      dialect: 'acp',
+      registry: { id: agent.id, version: agent.version ?? 'unknown' },
+    });
+  } catch (err) {
+    if (!sendCatalogWriteError(io, res, err)) throw err; // 非 catalog 面（IO 竞态等）沿 dispatch 500 收口
+    return;
+  }
+  io.reloadSettingsChain(undefined); // 恒全局：无项目锚，只重装全局面（add/update 分支同形）
+  io.send(res, 200, { ok: true, id: agent.id });
 }

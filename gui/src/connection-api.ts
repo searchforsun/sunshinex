@@ -9,6 +9,7 @@ import type {
   ConfigChangedInfo,
   DirPickerResp,
   DiffResp,
+  AcpRegistryAgentView,
   ExternalAgentsOpInput,
   ExternalAgentProbeView,
   ExternalSessionOpBody,
@@ -530,8 +531,13 @@ export interface Connection {
   probeVoiceModel(name: string): Promise<{ ok: boolean; error?: string }>;
   /** PUT /settings/external-agents/op：外置智能体单条目操作（voice-models op 同构；恒写全局档
    *  ——op 无 scope/root 参数）；add|update 携 entry 补丁（add 必备 preset 或 command 其一）；
+   *  install-registry（P5 Task 12）按 registryId 定位 registry 条目直接建条目（binary 形 400 拒装）；
    *  成功 200 {ok:true} */
   putExternalAgentsOp(input: ExternalAgentsOpInput): Promise<void>;
+  /** GET /settings/external-agents/registry（P5 Task 12「从 ACP Registry 添加」数据源）：daemon 侧
+   *  取 ACP 官方 registry 清单（全量行含 binary——过滤裁量归 GUI 弹窗）；上游取数失败以 HTTP 失败
+   *  抛错（502 {error} 原文透出） */
+  externalRegistryList(): Promise<AcpRegistryAgentView[]>;
   /** POST /settings/external-agents/probe {id}：外置智能体安装态探测（设置页测试钮）——cli=版本行
    *  / acp=initialize 握手，被动零副作用；状态闭集失败即结果非错误码 */
   probeExternalAgent(id: string): Promise<ExternalAgentProbeView>;
