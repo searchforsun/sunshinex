@@ -1867,6 +1867,30 @@
         "text": "团队章程",
         "description": "这个团队的目标、流程与交接规则。"
       }
+    },
+    "tui.compact.done": {
+      "en": {
+        "text": "Context compacted (ctx {before} → {after} tokens)"
+      },
+      "zh": {
+        "text": "上下文已压缩（水位 {before} → {after} tokens）"
+      }
+    },
+    "tui.compact.failed": {
+      "en": {
+        "text": "Context compaction failed: {text}"
+      },
+      "zh": {
+        "text": "上下文压缩失败：{text}"
+      }
+    },
+    "tui.compact.running": {
+      "en": {
+        "text": "Compacting context"
+      },
+      "zh": {
+        "text": "上下文压缩中"
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import { noticeMessages } from './notices';
 import { settingsMessages } from './settings';
 import { sunxMessages } from './sunx';
 import { teamMessages } from './team';
+import { tuiMessages } from './tui';
 
 export const MESSAGES = {
   ...agentMessages,
@@ -17,6 +18,7 @@ export const MESSAGES = {
   ...settingsMessages,
   ...sunxMessages,
   ...teamMessages,
+  ...tuiMessages,
 } as const satisfies MessageDefinitions;
 
 export type MessageKey = keyof typeof MESSAGES;
