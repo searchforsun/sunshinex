@@ -149,7 +149,28 @@ test('openSession: sessionOptions {mode} → wire set_mode 帧 + view catalog �
   assert.ok(r.ok && r.value.catalog.modes?.currentModeId === 'plan');
 });
 
-test('openSession: 新建路径 sessionOptions configure 失败 → close+移除收口（半开不留表）；同 label 再开即全新会话', async () => {
+test('openSession: 既有会话 configure 失败 → 会话保留（幂等面不拆）：错误透传、表内仍在、同 sessionId', async () => {
+  const sb = new FakeAcpSandbox();
+  wire(sb);
+  const runner = makeRunner(sb);
+  assert.ok((await runner.openSession({ id: 'dsh', label: 'L' })).ok);
+  const r = await runner.openSession({ id: 'dsh', label: 'L', sessionOptions: { mode: 'ghost' } });
+  assert.ok(!r.ok);
+  assert.equal(r.error.code, 'INVALID_ARG');
+  assert.match(r.error.message, /mode "ghost" is not available/);
+  assert.equal(sb.requests('session/set_mode').length, 0, '目录校验本地拒绝，零 wire 帧');
+  assert.equal(sb.requests('session/close').length, 0, '既有会话不收口');
+  assert.equal(sb.cmds.length, 1, '零新进程');
+  const list = await runner.listSessions();
+  assert.equal(list.length, 1, '会话保留在表');
+  assert.equal(list[0]!.sessionId, 's-1');
+  assert.equal(list[0]!.state, 'ready');
+  const again = await runner.openSession({ id: 'dsh', label: 'L' });
+  assert.ok(again.ok, `失败 apply 后会话仍可幂等打开:${again.ok ? '' : again.error.message}`);
+  assert.ok(again.ok && again.value.sessionId === 's-1');
+});
+
+test('openSession: 新建路径 sessionOptions configure 失败 → close+移除收口（半开不留表、续跑登记撤销）；同 label 再开即全新会话', async () => {
   const sb = new FakeAcpSandbox();
   wire(sb);
   const runner = makeRunner(sb);
@@ -160,6 +181,11 @@ test('openSession: 新建路径 sessionOptions configure 失败 → close+移除
   assert.equal(sb.requests('session/close').length, 1, '半开工会话已 close');
   assert.ok(sb.killed.length >= 1, '进程已收口');
   assert.equal((await runner.listSessions()).length, 0, '会话表已清');
+  const resumed = await runner.run({ id: 'dsh', label: 'L2', prompt: 'p', deadlineAt: Date.now() + 5000, resume: 'L' });
+  assert.ok(!resumed.ok, '收口后陈旧续跑登记已撤销（resume 不得指向已收口的 sessionId）');
+  assert.equal(resumed.error.code, 'INVALID_ARG');
+  assert.match(resumed.error.message, /no finished external run matched resume="L"/);
+  assert.equal(sb.cmds.length, 1, 'resume 预检拒绝零新进程');
   await flush();
   const r2 = await runner.openSession({ id: 'dsh', label: 'L' });
   assert.ok(r2.ok, `收口后同 label 再开应全新成功:${r2.ok ? '' : r2.error.message}`);

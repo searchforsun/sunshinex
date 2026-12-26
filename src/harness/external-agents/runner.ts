@@ -509,8 +509,9 @@ export class ExternalAgentRunner {
    *  跨档案 INVALID_ARG（不混上下文，同 runAcp 措辞）；dead 同 runAcp reopen-or-recreate。未命中 →
    *  admitNewSession 准入 → create + start（open 无 deadline/signal 入参，start 不竞速——不响应 agent
    *  会悬挂 open，本阶段接受；serve 面后续可补竞速）→ sessions.set + §5.7 双键登记（label 与 canonical
-   *  session.key）→ view。sessionOptions start 后 configure：新建路径失败 close+removeSession 收口
-   *  （半开工会话不留表，同 label 再开即全新）；既有会话失败保留（幂等面不因 apply 失败拆会话）。
+   *  session.key）→ view。sessionOptions start 后 configure：新建路径失败 close+removeSession+
+   *  forgetResumeKeys 收口（半开工会话不留表、不留续跑写痕，同 label 再开即全新）；既有会话失败保留
+   *  （幂等面不因 apply 失败拆会话）。
    *  cli 传输无会话面 → INVALID_ARG */
   async openSession(req: ExternalOpenRequest): Promise<Result<ExternalSessionView>> {
     const spec = this.resolve(req.id);
@@ -567,6 +568,7 @@ export class ExternalAgentRunner {
         if (created) {
           await session.close();
           this.removeSession(session.key);
+          this.forgetResumeKeys(req.label, session.key);
         }
         return configured;
       }
@@ -619,6 +621,14 @@ export class ExternalAgentRunner {
       if (oldest.done === true) break;
       this.resumeSessions.delete(oldest.value);
     }
+  }
+
+  /** 续跑登记撤销（openSession 新建路径 configure 失败收口随行）：半开工会的 sessionId 不留续跑写痕
+   *  ——label 与 canonical session.key 双键删除（陈旧键会让 resume 解析出 acp-reopen 指向已收口的
+   *  sessionId，起新进程 load 一个外部 agent 已丢弃的会话） */
+  private forgetResumeKeys(label: string, sessionKey: string): void {
+    this.resumeSessions.delete(label);
+    if (sessionKey !== label) this.resumeSessions.delete(sessionKey);
   }
 
   /** 会话新建准入：TTL 清扫 → 满帽淘汰最旧 ready（pinned/在飞不淘汰）→ 无可淘汰拒 EXTERNAL */
