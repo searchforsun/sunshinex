@@ -1,5 +1,6 @@
 import { reactorMaxStepsEnv, subagentTokenCapEnv } from '../config/termination-config';
 import { forkDispatch } from '../harness/subagent';
+import { userNotice } from '../i18n';
 import type { SegRowLike, WakeScheduleRecord, PendingMaterial } from '../session/seglog';
 import { reduceWakeScheduleRows, reducePendingRows } from '../session/seglog';
 import { WAKE_GOAL, SCHEDULE_WAKE_GOAL, RESTORED_WAKE_GOAL, type WakeTaskInput, type RestoredInterrupted } from '../session/wake';
@@ -145,6 +146,9 @@ export function submitRestoredRoundOn(rt: SessionRuntime, interrupted: ReadonlyA
   if (!rt.wake.consumeChain()) return false;
   const accepted = rt.submit(RESTORED_WAKE_GOAL, undefined, { restored: { interrupted, materials } }).ok;
   if (accepted) rt.clearPendingMaterial();
-  else rt.pump({ type: 'notice', text: 'recovery round skipped: session busy', ts: Date.now() });
+  else {
+    const n = userNotice('notice.wake.recoveryBusy');
+    rt.pump({ type: 'notice', text: n.text, i18n: n.i18n, ts: Date.now() });
+  }
   return accepted;
 }

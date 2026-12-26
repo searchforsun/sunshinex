@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { t, renderNoticeText } from '../i18n';
 import { closeLiveBlock, sealLiveReply } from './md-stream';
 import { archiveChild } from './child-panel';
 import { toolCallLine } from './tool-verbs';
@@ -93,10 +93,15 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
     if (e.kind === 'notice') {
       // P10 显示裁定单点(isQuietNotice):机制回执行不渲染——GUI 同源过滤,双端行数一致
       if (isQuietNotice(e.md)) return;
-      // 回执级别映射(D82 批D 命令回执入档):warn/error 随档,与恢复面 entriesToChatItems 同源
-      return void ctrl.pushMsg('system', e.md, e.level !== undefined ? { level: e.level } : undefined);
+      // 回执级别映射(D82 批D 命令回执入档):warn/error 随档,与恢复面 entriesToChatItems 同源。
+      // 显示面经 renderNoticeText 按语言渲染（P2 BatchA：sidecar 在场→词库值,TUI 无 legacy 表=英文原样兜底）
+      return void ctrl.pushMsg('system', renderNoticeText(e.md, e.i18n, (md) => md), e.level !== undefined ? { level: e.level } : undefined);
     }
-    if (e.kind === 'error') return void ctrl.pushMsg('system', t(`Error: ${e.md}`, `错误：${e.md}`), { level: 'error' });
+    if (e.kind === 'error') {
+      // error 固定头 t() 前缀保留（R2 rider）：正文经 renderNoticeText（sidecar 在场→词库值,如反应式压缩 error.context.overflow）
+      const body = renderNoticeText(e.md, e.i18n, (md) => md);
+      return void ctrl.pushMsg('system', t(`Error: ${body}`, `错误：${body}`), { level: 'error' });
+    }
     return; // run(状态栏)/assistant·thinking(流式面)/user(submit 本地回显)不入投影
   }
   if (ev.t === 'seg-update') {

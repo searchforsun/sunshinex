@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { ModelAdapter } from '../../model/adapter';
+import type { SettleNotice } from '../../types';
 import { isModelSummarizer } from '../context/summarizer';
 import { MemoryRecord, MemoryStore, MEMORY_CONSOLIDATE_THRESHOLD, MEMORY_TYPES as WRITABLE_MEMORY_TYPES, MemoryType, isSafeSlug, normalizeText, slugifyMemory } from './store';
 import { coerceType, consolidateMemory } from './consolidate';
@@ -47,7 +48,7 @@ export async function settleMemory(opts: {
   root: string;
   /** 持久化域目录（注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
   dataDir?: string;
-  notify?: (line: string) => void;
+  notify?: (notice: SettleNotice) => void;
 }): Promise<string[]> {
   const saved: string[] = [];
   try {
@@ -119,9 +120,10 @@ export async function settleMemory(opts: {
         // 旁路纪律：单条落盘失败不影响其余条目与任务收口
       }
     }
-    // 增删改可见性：updated/retracted 各自浮出一行说明（saved 行仍由调用方按容量提醒拼接）
-    if (updated.length > 0) opts.notify?.(`[memory] updated: ${updated.join(', ')}`);
-    if (retracted.length > 0) opts.notify?.(`[memory] retracted: ${retracted.join(', ')}`);
+    // 增删改可见性：updated/retracted 各自浮出一行说明（saved 行仍由调用方按容量提醒拼接）；
+    // 该两行为 P2 BatchA 未迁键（英文兜底=现状），sidecar 缺席随行
+    if (updated.length > 0) opts.notify?.({ text: `[memory] updated: ${updated.join(', ')}` });
+    if (retracted.length > 0) opts.notify?.({ text: `[memory] retracted: ${retracted.join(', ')}` });
     // 整理触发（规格 §5）：同收口串行——先提取入库、后判定阈值整理；阈值未达零调用（consolidateMemory 内部门禁）
     if (store.count() >= MEMORY_CONSOLIDATE_THRESHOLD) {
       await consolidateMemory({ model: opts.model, root: opts.root, dataDir: opts.dataDir, notify: opts.notify });

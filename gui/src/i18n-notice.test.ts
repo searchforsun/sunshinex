@@ -64,14 +64,7 @@ describe('localizeNotice /plan 全族', () => {
   });
 });
 
-describe('localizeNotice 挂起裁决与压缩/构成回执', () => {
-  it('approval 裁决三态与 ask 作答:pid 透传', () => {
-    expect(localizeNotice('approval p7 resolved: allow')).toBe('审批 p7 已裁决：允许');
-    expect(localizeNotice('approval p7 resolved: deny')).toBe('审批 p7 已裁决：拒绝');
-    expect(localizeNotice('approval p7 resolved: always')).toBe('审批 p7 已裁决：总是允许');
-    expect(localizeNotice('ask p9 answered')).toBe('问询 p9 已作答');
-  });
-
+describe('localizeNotice 压缩/构成回执', () => {
   it('压缩完成行捕获组回填', () => {
     expect(localizeNotice('Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)')).toBe(
       '已压缩：3 个摘要块重注入（水位 90000 → 40000 tokens）',
@@ -115,8 +108,7 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
     expect(localizeNotice('Persistent memory off for this session')).toBe('本会话持久记忆已关闭');
   });
 
-  it('文件回退与群控制回执（/rewind /stop /clear /continue）', () => {
-    expect(localizeNotice('Files rewound (2 restored, 1 removed, 0 skipped)')).toBe('文件已回退(恢复 2、删除 1、跳过 0)');
+  it('群控制回执（/stop /clear /continue；/rewind 文件回试行已迁 sidecar 词库,见 BatchA 组）', () => {
     expect(localizeNotice('Execution paused')).toBe('已暂停执行');
     expect(localizeNotice('Cleared 1 queued message')).toBe('已清理 1 条排队消息');
     expect(localizeNotice('Cleared 3 queued messages')).toBe('已清理 3 条排队消息');
@@ -183,10 +175,10 @@ describe('localizeNotice /status、中断泛式与透传兜底', () => {
   });
 });
 
-test('bg-wake 连续唤醒触顶 notice 进模式表（daemon session.ts WakeController onLimit；措辞与 TUI t() 同源，防脱节锚）', () => {
-  expect(localizeNotice('auto-wake limit reached (no user message in between)')).toBe('连续唤醒已达上限（期间无用户消息）');
+test('bg-wake 连续唤醒触顶 notice 已迁 sidecar 词库（P2 BatchA 表行撤除,daemon session.ts onLimit 随行）', () => {
+  expect(localizeNotice('auto-wake limit reached (no user message in between)', { key: 'notice.wake.autoWakeLimit' })).toBe('连续唤醒已达上限（期间无用户消息）');
   setLanguage('en');
-  expect(localizeNotice('auto-wake limit reached (no user message in between)')).toBe('auto-wake limit reached (no user message in between)');
+  expect(localizeNotice('auto-wake limit reached (no user message in between)', { key: 'notice.wake.autoWakeLimit' })).toBe('auto-wake limit reached (no user message in between)');
 });
 
 describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar 优先/legacy 兜底）', () => {
@@ -216,6 +208,36 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
   });
 
   it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，Task 6 守卫消费）', () => {
-    expect(LEGACY_PATTERN_COUNT).toBe(61);
+    expect(LEGACY_PATTERN_COUNT).toBe(55);
+  });
+});
+
+describe('localizeNotice BatchA sidecar 迁移族（spec 2026-12-26 P2 Task 4：approval/ask/auto-wake/rewind 表行撤除，sidecar 词库通道）', () => {
+  it('approval 裁决三态与 ask 作答:sidecar 命中词库按当前语言渲染,pid 参数回填', () => {
+    expect(localizeNotice('approval p7 resolved: allow', { key: 'notice.approval.resolvedAllow', params: { pid: 'p7' } })).toBe('审批 p7 已裁决：允许');
+    expect(localizeNotice('approval p7 resolved: deny', { key: 'notice.approval.resolvedDeny', params: { pid: 'p7' } })).toBe('审批 p7 已裁决：拒绝');
+    expect(localizeNotice('approval p7 resolved: always', { key: 'notice.approval.resolvedAlways', params: { pid: 'p7' } })).toBe('审批 p7 已裁决：总是允许');
+    expect(localizeNotice('ask p9 answered', { key: 'notice.ask.answered', params: { pid: 'p9' } })).toBe('问询 p9 已作答');
+  });
+
+  it('/rewind 文件回退:sidecar 命中词库,三计数参数回填', () => {
+    expect(localizeNotice('Files rewound (2 restored, 1 removed, 0 skipped)', { key: 'notice.rewind.files', params: { restored: 2, removed: 1, skipped: 0 } })).toBe(
+      '文件已回退(恢复 2、删除 1、跳过 0)',
+    );
+  });
+
+  it('legacy 表行已撤:无 sidecar 同文行原样透出（表冻结只减不增,未知兜底不丢信息）', () => {
+    expect(localizeNotice('approval p7 resolved: allow')).toBe('approval p7 resolved: allow');
+    expect(localizeNotice('ask p9 answered')).toBe('ask p9 answered');
+    expect(localizeNotice('Files rewound (2 restored, 1 removed, 0 skipped)')).toBe('Files rewound (2 restored, 1 removed, 0 skipped)');
+    expect(localizeNotice('recovery round skipped: session busy')).toBe('recovery round skipped: session busy');
+  });
+
+  it('sidecar en 门:en 用户看词库 en 通道（与铸造英文逐字节同源,en 用户零观感）', () => {
+    setLanguage('en');
+    expect(localizeNotice('approval p7 resolved: allow', { key: 'notice.approval.resolvedAllow', params: { pid: 'p7' } })).toBe('approval p7 resolved: allow');
+    expect(localizeNotice('Files rewound (2 restored, 1 removed, 0 skipped)', { key: 'notice.rewind.files', params: { restored: 2, removed: 1, skipped: 0 } })).toBe(
+      'Files rewound (2 restored, 1 removed, 0 skipped)',
+    );
   });
 });

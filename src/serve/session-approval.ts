@@ -1,4 +1,5 @@
 import type { ApprovalDecision, ApprovalRequest, AskUserAnswer, AskUserRequest, TodoItem } from '../types';
+import { userNotice } from '../i18n';
 import type { PlanDecision, PlanLandMode } from '../harness/plan-flow';
 import type { ApprovalFrame, AskFrame, PlanApprovalFrame } from './daemon-wire';
 import type { SessionRuntime } from './session';
@@ -124,7 +125,8 @@ export function denyPlanPendingsOn(rt: SessionRuntime): void {
 }
 
 /** 审批回执（kind 判别——approval 回执打到 ask 挂起 = false→HTTP 404）：删表→resolve→notice 入
- *  转录三面（G4 裁定 1 尾项：粗归档可见,不发明新事件型） */
+ *  转录三面（G4 裁定 1 尾项：粗归档可见,不发明新事件型）。裁决闭包按三态拆键铸 sidecar
+ *  （P2 BatchA：en=词库 en 通道逐字节同文,zh 面由显示层按旁车渲染） */
 export function resolvePendingApprovalOn(rt: SessionRuntime, pid: string, decision: ApprovalDecision): boolean {
   const entry = rt.pending.get(pid);
   if (entry === undefined || entry.kind !== 'approval') return false;
@@ -133,7 +135,11 @@ export function resolvePendingApprovalOn(rt: SessionRuntime, pid: string, decisi
   entry.resolve(decision);
   // payload.pid 随帧(GUI 挂起卡据此清卡——
   // IM 侧回执(approval/ask 经通道文本消费)不经过 GUI settle,无 pid 卡永不关
-  rt.pump({ type: 'notice', text: `approval ${pid} resolved: ${decision}`, ts: Date.now(), payload: { pid } });
+  const n = userNotice(
+    decision === 'allow' ? 'notice.approval.resolvedAllow' : decision === 'deny' ? 'notice.approval.resolvedDeny' : 'notice.approval.resolvedAlways',
+    { pid },
+  );
+  rt.pump({ type: 'notice', text: n.text, i18n: n.i18n, ts: Date.now(), payload: { pid } });
   return true;
 }
 
@@ -146,7 +152,8 @@ export function resolvePendingAskOn(rt: SessionRuntime, pid: string, answer: Ask
   const outcome = answer.type === 'selected' ? `selected: ${answer.labels.join(', ')}` : answer.type === 'custom' ? `custom: ${answer.text}` : 'dismissed';
   rt.logPendingRow({ t: 'pending-resolve', pid, outcome });
   entry.resolve(answer);
-  rt.pump({ type: 'notice', text: `ask ${pid} answered`, ts: Date.now(), payload: { pid } });
+  const n = userNotice('notice.ask.answered', { pid });
+  rt.pump({ type: 'notice', text: n.text, i18n: n.i18n, ts: Date.now(), payload: { pid } });
   return true;
 }
 

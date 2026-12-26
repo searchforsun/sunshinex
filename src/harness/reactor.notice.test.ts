@@ -64,7 +64,7 @@ test('settle 返回说明行 → 链尾追加 action:notice 行 + 发 notice 事
   const tmp = tmpdir();
   try {
     const f = makeFixture(tmp, ['{"done":true,"reply":"任务完成"}']);
-    const r = await f.run(() => '[skills] learned: handle gate failures by asserting fail 0');
+    const r = await f.run(() => ({ text: '[skills] learned: handle gate failures by asserting fail 0' }));
     assert.equal(r.done, true, 'settle 产出不改变任务收口');
     const chain = f.context.chainView();
     const notices = chain.filter((s) => s.action === 'notice');
@@ -90,7 +90,7 @@ test('settleMemory 返回说明行 → 同双通道（source=memory）；返回 
     const f = makeFixture(tmp, ['{"done":true,"reply":"记忆任务完成"}']);
     const r = await f.run(
       undefined,
-      async () => '[memory] saved: prefers-concise-replies — read MEMORY.md to recall',
+      async () => ({ text: '[memory] saved: prefers-concise-replies — read MEMORY.md to recall' }),
     );
     assert.equal(r.done, true);
     const notices = f.context.chainView().filter((s) => s.action === 'notice');
@@ -143,10 +143,10 @@ test('全终态触发：中止收口（max-steps 耗竭）同样触发一次 set
     const memSeen: SettlePayload[] = [];
     const r = await f.run((p) => {
       skillSeen.push(p);
-      return '[skills] learned: stopped-path lesson';
+      return { text: '[skills] learned: stopped-path lesson' };
     }, async (p) => {
       memSeen.push(p);
-      return '[memory] saved: stopped-path fact';
+      return { text: '[memory] saved: stopped-path fact' };
     });
     assert.equal(r.done, false, '步数耗尽未完成');
     assert.equal(skillSeen.length, 1, '中止路径触发一次 settle（D4 全终态）');
@@ -156,7 +156,7 @@ test('全终态触发：中止收口（max-steps 耗竭）同样触发一次 set
     assert.equal(memSeen.length, 1, 'settleMemory 同点触发一次');
     assert.equal(memSeen[0].outcome, 'stopped');
     assert.deepEqual(memSeen[0], skillSeen[0], '两钩子同点同载荷');
-    // 上屏通道不变：返回字符串仍走 announce（链尾 notice 行 + notice 事件）
+    // 上屏通道不变：返回说明行仍走 announce（链尾 notice 行 + notice 事件）
     assert.equal(f.context.chainView().filter((s) => s.action === 'notice').length, 2, '两钩子各一行 notice');
     assert.equal(f.events.filter((e) => e.type === 'notice').length, 2, '两钩子各一发 notice 事件');
   } finally {

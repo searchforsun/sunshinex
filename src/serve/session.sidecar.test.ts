@@ -1,12 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { SessionKernel } from '../session/kernel';
 import { kernelEventRows, reduceSegRows } from '../session/seglog';
 import { SessionJournal, parseJournalFile, sessionsDir } from '../session/journal';
-import type { I18nSidecar, SessionEvent } from '../types';
+import { StubAdapter } from '../model/adapter';
+import type { I18nSidecar, SessionEvent, ApprovalRequest, ApprovalDecision } from '../types';
+import { SessionRuntime } from './session';
+import type { DaemonFrame } from './daemon-wire';
+import { resolvePendingApprovalOn } from './session-approval';
+import { handleBranch, type SessionHandlerIo } from './session-handlers';
+import { createSessionIn, attachSessionIn, type SessionLifecycleIo } from './session-lifecycle';
+import { renderNoticeText, setLanguage, getLanguage } from '../i18n';
 
 /**
  * P2 Task 1 协议基座：i18n sidecar 旁车字段全链线程（零行为变化）。
@@ -86,4 +94,148 @@ test('sidecar threads through kernel entry, seg row, journal round-trip and snap
       // win32 收口目录偶发锁，不挡断言
     }
   }
+});
+
+// ——————————————————————————————————————————————————————————————————————————————
+// P2 Task 4 BatchA：produce 侧 userNotice 铸造位点（三代表）——帧 text 与现行英文串逐字节一致、
+// i18n 旁车值正确、zh 渲染经 renderNoticeText 命中词库。控制器级直构（session.wake.test withSession
+// 同形态：nextSeq/broadcast/mintPid 注入桩，不起 HTTP/WS）。
+// ——————————————————————————————————————————————————————————————————————————————
+
+/** 控制器级装配样板：SUNSHINEX_DATA_DIR 钉文件私有 tmp，帧收集器在手 */
+async function withRuntime(fn: (ctx: { session: SessionRuntime; frames: DaemonFrame[]; tmp: string }) => Promise<void>): Promise<void> {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-sidecar-batcha-'));
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  let seq = 0;
+  const frames: DaemonFrame[] = [];
+  const session = new SessionRuntime({
+    id: 's1',
+    root: tmp,
+    model: new StubAdapter(),
+    nextSeq: () => {
+      seq += 1;
+      return seq;
+    },
+    broadcast: (f) => frames.push(f),
+    mintPid: () => 'pt1',
+  });
+  const prevLang = getLanguage();
+  try {
+    await fn({ session, frames, tmp });
+  } finally {
+    setLanguage(prevLang);
+    await session.teardown().catch(() => undefined);
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // win32 收口目录偶发锁，不挡断言
+    }
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevData;
+  }
+}
+
+function noticeFrame(frames: DaemonFrame[], prefix: string): { type?: string; text?: string; i18n?: I18nSidecar } | undefined {
+  const f = frames.find((fr) => fr.kind === 'event' && fr.e?.type === 'notice' && typeof fr.e.text === 'string' && fr.e.text.startsWith(prefix));
+  return f?.kind === 'event' ? f.e : undefined;
+}
+
+function assertZhRendering(text: string, i18n: I18nSidecar | undefined, zh: string): void {
+  setLanguage('zh');
+  assert.equal(renderNoticeText(text, i18n, (md) => md), zh, 'zh 渲染经 renderNoticeText 命中词库');
+  setLanguage('en');
+  assert.equal(renderNoticeText(text, i18n, (md) => md), text, 'en 渲染=词库 en 通道与铸造英文逐字节同源');
+}
+
+test('BatchA approval 回执位点：帧 text 逐字不变 + i18n 旁车正确 + zh 渲染经 renderNoticeText', async () => {
+  await withRuntime(async ({ session, frames }) => {
+    const req: ApprovalRequest = { id: 'a1', kind: 'command', subject: 'ls' };
+    let decided: ApprovalDecision | undefined;
+    session.pending.set('pt1', { kind: 'approval', req, resolve: (d) => { decided = d; } });
+    assert.equal(resolvePendingApprovalOn(session, 'pt1', 'allow'), true);
+    assert.equal(decided, 'allow', '回填语义不变');
+    const e = noticeFrame(frames, 'approval pt1 resolved: allow');
+    assert.ok(e !== undefined, 'notice 帧在');
+    assert.equal(e.text, 'approval pt1 resolved: allow', '帧 text 与现行英文串逐字节一致');
+    assert.deepEqual(e.i18n, { key: 'notice.approval.resolvedAllow', params: { pid: 'pt1' } }, 'i18n 旁车值正确（裁决闭包拆键）');
+    assertZhRendering(e.text!, e.i18n, '审批 pt1 已裁决：允许');
+  });
+});
+
+test('BatchA auto-wake 触顶位点：帧 text 逐字不变 + 无参旁车零 params 键 + zh 渲染经 renderNoticeText', async () => {
+  // SUNSHINEX_MAX_WAKE_CHAIN=1：首次 consumeChain 入账、第二次触顶即发 onLimit（生产闭包=构造期注入）
+  const prevChain = process.env.SUNSHINEX_MAX_WAKE_CHAIN;
+  process.env.SUNSHINEX_MAX_WAKE_CHAIN = '1';
+  await withRuntime(async ({ session, frames }) => {
+    try {
+      assert.equal(session.wake.consumeChain(), true, '首唤入账');
+      assert.equal(session.wake.consumeChain(), false, '连续唤醒触顶');
+      const e = noticeFrame(frames, 'auto-wake limit reached');
+      assert.ok(e !== undefined, 'notice 帧在');
+      assert.equal(e.text, 'auto-wake limit reached (no user message in between)', '帧 text 与现行英文串逐字节一致');
+      assert.deepEqual(e.i18n, { key: 'notice.wake.autoWakeLimit' }, '无参 key 铸造零 params 字段');
+      assertZhRendering(e.text!, e.i18n, '连续唤醒已达上限（期间无用户消息）');
+    } finally {
+      if (prevChain === undefined) delete process.env.SUNSHINEX_MAX_WAKE_CHAIN;
+      else process.env.SUNSHINEX_MAX_WAKE_CHAIN = prevChain;
+    }
+  });
+});
+
+test('BatchA rewind 文件回退位点（handleBranch 真链）：帧 text 逐字不变 + i18n 旁车正确 + zh 渲染经 renderNoticeText', async () => {
+  await withRuntime(async ({ frames, tmp }) => {
+    const root = path.join(tmp, 'proj');
+    fs.mkdirSync(root, { recursive: true });
+    const lifecycle: SessionLifecycleIo = {
+      sessions: new Map(),
+      model: new StubAdapter(),
+      nextSeq: () => 1,
+      mintPid: () => 'pt1',
+      broadcast: (f) => frames.push(f),
+      setActive: () => {},
+      watchProject: () => {},
+      unwatchProject: () => {},
+    };
+    const c = createSessionIn(lifecycle, root);
+    assert.ok(c.ok, `createSessionIn: ${c.ok ? '' : c.error.message}`);
+    const src = lifecycle.sessions.get(c.value.sessionId)!;
+    src.ensureJournalMinted();
+    src.pump({ type: 'user', text: 'turn one', ts: Date.now() }); // 转录 user 段行
+    // 轮锚点（GUI 档形态：listAnchors 落链 task 行——journal sink 订阅随 appendChain 落 chain 行）
+    src.runtime.harness.context.appendChain([{ action: 'task', observation: 'turn one' }]);
+    await new Promise((r) => setTimeout(r, 120)); // journal 40ms 批量窗落盘（parseJournalFile 读盘面）
+    const jid = src.attachedJournalId;
+    assert.ok(jid !== undefined, '源档在档');
+    // SessionHandlerIo 桩：readJson/send 捕获，createSession/attach 委托生命周期真链（ rewind 位点全真）
+    let sent: { status: number; body: unknown } | undefined;
+    const io: SessionHandlerIo = {
+      send: (_res, status, body) => {
+        sent = { status, body };
+      },
+      readJson: async () => ({ ok: true as const, body: { turn: 1, restoreFiles: true } }),
+      sessionFor: () => undefined,
+      sessions: lifecycle.sessions,
+      denyPendingFor: () => undefined,
+      broadcastFrame: (f) => frames.push(f),
+      model: lifecycle.model,
+      attach: (id, journalId2) => attachSessionIn(lifecycle, id, journalId2),
+      createSession: (root2, opts) => createSessionIn(lifecycle, root2, opts),
+      defaultScratchRoot: () => root,
+      resolveApproval: () => false,
+      resolveAsk: () => false,
+      resolvePlanApproval: () => false,
+    };
+    try {
+      await handleBranch(io, {} as http.IncomingMessage, {} as http.ServerResponse, c.value.sessionId, 'rewind');
+      assert.equal(sent?.status, 200, 'rewind 落 200');
+      const e = noticeFrame(frames, 'Files rewound (');
+      assert.ok(e !== undefined, 'rewind notice 帧在');
+      assert.equal(e.text, 'Files rewound (0 restored, 0 removed, 0 skipped)', '帧 text 与现行英文串逐字节一致（空计划零计数）');
+      assert.deepEqual(e.i18n, { key: 'notice.rewind.files', params: { restored: 0, removed: 0, skipped: 0 } }, 'i18n 旁车值正确（三计数闭包入参）');
+      assertZhRendering(e.text!, e.i18n, '文件已回退(恢复 0、删除 0、跳过 0)');
+    } finally {
+      for (const [, s] of lifecycle.sessions) await s.teardown().catch(() => undefined);
+    }
+  });
 });

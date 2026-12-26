@@ -31,18 +31,11 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Busy — leave plan mode when the session is idle$/, zh: '会话忙——空闲后再退出计划模式' },
   { re: /^Queued — planning will start when the current task finishes$/, zh: '已入队：当前任务收口后将先规划' },
   { re: /^Planning interrupted$/, zh: '规划已中断' },
-  // —— 挂起裁决诊断行（session.ts pump：approval/ask 回执提示）——
-  { re: /^approval (\S+) resolved: allow$/, zh: '审批 $1 已裁决：允许' },
-  { re: /^approval (\S+) resolved: deny$/, zh: '审批 $1 已裁决：拒绝' },
-  { re: /^approval (\S+) resolved: always$/, zh: '审批 $1 已裁决：总是允许' },
-  { re: /^ask (\S+) answered$/, zh: '问询 $1 已作答' },
   // —— /compact ——
   { re: /^Compressed: (\d+) summary chunks re-injected \(ctx (\d+) → (\d+) tokens\)$/, zh: '已压缩：$1 个摘要块重注入（水位 $2 → $3 tokens）' },
   { re: /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/, zh: '上下文已压缩（水位 $1 → $2 tokens）' },
   { re: /^Compacting context…?$/, zh: '上下文压缩中' },
   { re: /^Context compaction interrupted$/, zh: '上下文压缩已中断' },
-  // —— bg-wake 连续自动唤醒触顶（session.ts WakeController onLimit pump；措辞与 TUI t() 同源）——
-  { re: /^auto-wake limit reached \(no user message in between\)$/, zh: '连续唤醒已达上限（期间无用户消息）' },
   // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
   //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流
@@ -63,8 +56,7 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Memory consolidated$/, zh: '记忆整理完成' },
   { re: /^Persistent memory on for this session$/, zh: '本会话持久记忆已开启' },
   { re: /^Persistent memory off for this session$/, zh: '本会话持久记忆已关闭' },
-  // —— /rewind 文件回退 + 群控制回执（/stop /clear /continue）——
-  { re: /^Files rewound \((\d+) restored, (\d+) removed, (\d+) skipped\)$/, zh: '文件已回退(恢复 $1、删除 $2、跳过 $3)' },
+  // —— 群控制回执（/stop /clear /continue；/rewind 文件回试行已迁 sidecar 词库）——
   { re: /^Execution paused$/, zh: '已暂停执行' },
   { re: /^Cleared (\d+) queued messages?$/, zh: '已清理 $1 条排队消息' },
   { re: /^Queue resumed$/, zh: '已恢复排队' },

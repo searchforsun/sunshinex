@@ -47,6 +47,7 @@ import { fail, ok, Result } from '../result';
 import { MemoryPipeline } from './memory/pipeline';
 import { writeMemoryFact } from './memory/extractor';
 import { guardMemoryWrite } from './memory/writer';
+import type { SettleNotice } from '../types';
 import type { SettlePayload } from './reactor';
 import { resolveDataDir, sessionTeamsRoot } from '../config/data-dir';
 import { userConfigDir } from '../config/env';
@@ -292,8 +293,8 @@ export class Harness {
   browserSession: (() => { key: string; seat: string }) | undefined = undefined;
   /** 沉淀双钩子单点（规格 §3.1/§3.5）：单发 Reactor 与 loop 内构造的 Reactor 同源透传，防两处拼装漂移 */
   readonly settleHooks: {
-    settle: (r: SettlePayload) => string | undefined;
-    settleMemory: (r: SettlePayload) => string | undefined;
+    settle: (r: SettlePayload) => SettleNotice | undefined;
+    settleMemory: (r: SettlePayload) => SettleNotice | undefined;
   };
   /** MCP 装配就绪门槛（两级 mcp.json → McpHost 注册链）：loop 引擎 run 入口统一 await，单发/loop/graph 嵌套全覆盖。
    *  每次调用重读两级 mcp.json 比对装配基线（「MCP 生效时下次执行追加新工具描述」）——
@@ -491,9 +492,9 @@ export class Harness {
       root: base,
       // 持久化域目录（sunx P3）：记忆提取/整理与容量提醒面随域——缺席=既有推导
       dataDir: opts.dataDir,
-      notify: (source, text) => {
-        this.context.appendChain([{ action: 'notice', observation: text }]);
-        opts.onEvent?.({ type: 'notice', text, payload: { source, text }, ts: Date.now() });
+      notify: (source, notice) => {
+        this.context.appendChain([{ action: 'notice', observation: notice.text }]);
+        opts.onEvent?.({ type: 'notice', text: notice.text, ...(notice.i18n !== undefined ? { i18n: notice.i18n } : {}), payload: { source, text: notice.text }, ts: Date.now() });
         // 记忆/学习技能落盘变点→侧栏清单直播(跳过「未应用」说明行等非清单变文案:仅 skills/memory 源)
         if (source === 'memory') opts.onEvent?.({ type: 'catalog-changed', payload: { kind: 'memory' }, ts: Date.now() });
         if (source === 'skills') opts.onEvent?.({ type: 'catalog-changed', payload: { kind: 'learned' }, ts: Date.now() });

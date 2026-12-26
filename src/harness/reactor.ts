@@ -1,5 +1,5 @@
-import { ChainAction, ContextItem, ModelTier, OutputStyle, PromoteGate, ReasoningEffort, RouteDecision, SessionEvent, SessionKind, SteerLine, StopReason, ChatRequest, ChatResult } from '../types';
-import { t } from '../i18n';
+import { ChainAction, ContextItem, ModelTier, OutputStyle, PromoteGate, ReasoningEffort, RouteDecision, SessionEvent, SessionKind, SettleNotice, SteerLine, StopReason, ChatRequest, ChatResult, I18nSidecar } from '../types';
+import { t, userNotice } from '../i18n';
 import { guardrailStop } from './guardrail';
 import { ModelAdapter, ModelRouter, RouteHint, UsageHooks } from '../model/adapter';
 import type { SubagentRunner } from './subagent';
@@ -80,10 +80,10 @@ export interface ReactorDeps {
    *  null/缺省=主根（与 deps.root 同字节） */
   activeRoot?: () => string | null;
   router?: ModelRouter;
-  /** 成功沉淀钩子：任一终态收口触发一次（done / failed / stopped，D4 全终态）；返回的说明行尾追为链尾 notice 行（规格 §10）；抛错被吞并记链行（沉淀失败不倒灌任务成败） */
-  settle?: (r: SettlePayload) => string | void | Promise<string | void>;
+  /** 成功沉淀钩子：任一终态收口触发一次（done / failed / stopped，D4 全终态）；返回的说明行（SettleNotice——text 与旁车随行）尾追为链尾 notice 行（规格 §10）+ notice 事件（用户面旁车同文）；抛错被吞并记链行（沉淀失败不倒灌任务成败） */
+  settle?: (r: SettlePayload) => SettleNotice | void | Promise<SettleNotice | void>;
   /** 记忆提取挂点（auto memory §4）：与 settle 同点、全终态触发一次（失败/中止任务同样入队）；返回的说明行尾追为链尾 notice 行（规格 §10）；旁路纪律=失败不倒灌任务成败（reactor 侧再兜一层 catch） */
-  settleMemory?: (r: SettlePayload) => string | void | Promise<string | void>;
+  settleMemory?: (r: SettlePayload) => SettleNotice | void | Promise<SettleNotice | void>;
   /** 运行中穿插通道（对标 CC queued messages，用户→运行时方向、非模型工具面）：每个步边界 drain 一次，返回待投递的用户穿插行（text+随行 images，按入队序、取走即消费）；缺省无通道 */
   steer?: () => SteerLine[];
   /** per-run 成本账本（可选）：run 收尾聚合落 runs/<id>；缺省不落账 */
@@ -550,7 +550,8 @@ export class Reactor {
         // 压缩 + 重试本步一次（reactiveUsed 单发射门）；重试请求前缀与失败请求不同 = 合法重写点语义
         if (isContextOverflowError(errMsg) && !reactiveUsed) {
           reactiveUsed = true;
-          this.emit('error', 'Context overflow at the endpoint — compacting and retrying once');
+          const overflow = userNotice('error.context.overflow'); // R2 rider：error 面结构化 sidecar 随行（GUI/TUI error 显示面按语言渲染）
+          this.emit('error', overflow.text, undefined, overflow.i18n);
           const callId = newId('cmd');
           const before = est.used;
           this.emit('tool-call', '/compact', { input: {}, callId, status: 'pending' });
@@ -614,10 +615,11 @@ export class Reactor {
     }
 
     // 收口说明行（规格 §10）：settle/settleMemory 产出的说明尾追为链尾 notice 行（模型面）+ notice 事件（用户面）；
-    // 触发面=全终态（done / failed / stopped，D4）；任何失败不倒灌任务成败（旁路纪律）；本会话新增记忆/技能以此一条行告知（不加工具面）
-    const announce = (source: 'memory' | 'skills', text: string): void => {
-      this.deps.context.appendChain([{ action: 'notice', observation: text }]);
-      this.deps.onEvent?.({ type: 'notice', text, payload: { source, text }, ts: Date.now() });
+    // 触发面=全终态（done / failed / stopped，D4）；任何失败不倒灌任务成败（旁路纪律）；本会话新增记忆/技能以此一条行告知（不加工具面）。
+    // 双通道同 text（链行英文规范串逐字）；sidecar 随 notice 事件入内核条目（链行为提示词面恒英文,无旁车字段——P2 BatchA）
+    const announce = (source: 'memory' | 'skills', notice: SettleNotice): void => {
+      this.deps.context.appendChain([{ action: 'notice', observation: notice.text }]);
+      this.deps.onEvent?.({ type: 'notice', text: notice.text, ...(notice.i18n !== undefined ? { i18n: notice.i18n } : {}), payload: { source, text: notice.text }, ts: Date.now() });
     };
     // 终态归一 + 收口步骤摘要（规格 §3.2）：失败/中止任务同样入队；材料面三键缺省来自 memory-config
     const cfg = resolveMemoryConfig();
@@ -633,8 +635,8 @@ export class Reactor {
     // 技能沉淀：全终态触发一次；抛错吞掉记链行（链即记忆，事件走链），不倒灌任务成败
     if (scope === 'session' && this.deps.settle) {
       try {
-        const line = await this.deps.settle(settlePayload);
-        if (line) announce('skills', line);
+        const notice = await this.deps.settle(settlePayload);
+        if (notice) announce('skills', notice);
       } catch (e) {
         this.deps.context.appendChain([{ action: 'note', observation: `Settle failed (not propagated to task outcome): ${e instanceof Error ? e.message : String(e)}` }]);
       }
@@ -642,8 +644,8 @@ export class Reactor {
     // 记忆提取钩子（auto memory §4）：同点并行、独立一次性模型调用；任何失败静默（旁路纪律，收口永不因记忆而失败）
     if (scope === 'session' && this.deps.settleMemory) {
       try {
-        const line = await this.deps.settleMemory(settlePayload);
-        if (line) announce('memory', line);
+        const notice = await this.deps.settleMemory(settlePayload);
+        if (notice) announce('memory', notice);
       } catch {
         // 静默降级：提取抛错/网络失败不影响任务收口
       }
@@ -682,9 +684,9 @@ export class Reactor {
     return { steps, done, reply, tokensUsed, route, stopReason, ...(completionUsed > 0 ? { completionUsed } : {}), ...(genMs > 0 ? { genMs: Math.round(genMs) } : {}), ...(ttftMs > 0 ? { ttftMs: Math.round(ttftMs) } : {}), ...(ttftRounds > 0 ? { ttftRounds } : {}), ...(compactedUpToStep > 0 ? { compactedUpTo: compactedUpToStep } : {}) };
   }
 
-  /** 事件发射器：仅旁路通知；onEvent 缺省为零开销空转 */
-  private emit(type: SessionEvent['type'], text?: string, payload?: Record<string, unknown>): void {
-    this.deps.onEvent?.({ type, text, payload, ts: Date.now() });
+  /** 事件发射器：仅旁路通知；onEvent 缺省为零开销空转。i18n 旁车可选随行（无值零字段=旧形态不变，P2 BatchA error 面起用） */
+  private emit(type: SessionEvent['type'], text?: string, payload?: Record<string, unknown>, i18n?: I18nSidecar): void {
+    this.deps.onEvent?.({ type, text, payload, ...(i18n !== undefined ? { i18n } : {}), ts: Date.now() });
   }
 
   private toHistory(steps: StepRecord[], fromStep: number): ContextItem[] {

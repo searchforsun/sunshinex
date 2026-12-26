@@ -54,7 +54,7 @@ function withPipeline(model: ModelAdapter, fn: (ctx: Ctx) => Promise<void> | voi
       const root = path.join(tmp, 'root');
       fs.mkdirSync(root, { recursive: true });
       const notified: Array<[string, string]> = [];
-      const p = new MemoryPipeline({ model, root, notify: (s, l) => notified.push([s, l]) });
+      const p = new MemoryPipeline({ model, root, notify: (s, n) => notified.push([s, n.text]) });
       await fn({ p, notified, root, dataDir: tmp });
     } finally {
       if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR;
@@ -92,7 +92,7 @@ test('pipeline：无真实模型 + done → 同步确定性写盘并返回说明
   await withPipeline(new StubAdapter(), ({ p, notified, dataDir }) => {
     const line = p.enqueue({ kind: 'learned', goal: 'do a thing', reply: 'did it', outcome: 'done', digest: '' });
     assert.equal(p.pending(), 0);
-    assert.ok(line && line.startsWith('[skills] learned: '));
+    assert.ok(line && line.text.startsWith('[skills] learned: '));
     assert.equal(notified.length, 0, '同步路径说明行经返回值走 reactor announce，不经 notify');
     assert.deepEqual(skillIds(dataDir), ['do-a-thing'], '确定性路径确实落盘（id = slugify(goal)）');
     assert.ok(skillBody(dataDir, 'do-a-thing').includes('# Goal'), '缺省路径为确定性体（非语义提炼）');

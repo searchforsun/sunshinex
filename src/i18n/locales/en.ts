@@ -94,10 +94,29 @@ const en = {
   'common.status.running': 'Running',
   'common.status.saved': 'Saved',
   'error.channel.duplicate': 'A channel named "{name}" already exists. Edit the existing channel or choose another name.',
+  'error.context.overflow': 'Context overflow at the endpoint — compacting and retrying once',
+  'notice.approval.resolvedAllow': 'approval {pid} resolved: allow',
+  'notice.approval.resolvedAlways': 'approval {pid} resolved: always',
+  'notice.approval.resolvedDeny': 'approval {pid} resolved: deny',
+  'notice.ask.answered': 'ask {pid} answered',
   'notice.chat.cleared': {
     one: 'Cleared {count} queued message',
     other: 'Cleared {count} queued messages',
   },
+  'notice.memory.capacity':
+    '[memory] saved: {slugs} — Memory index near limit: {lines}/{maxLines} lines, {bytes}/{maxBytes} bytes — merge entries or move detail into record bodies',
+  'notice.memory.consolidationNotApplied':
+    '[memory] consolidation not applied ({reason}); the store is unchanged — it retries on the next task settle or via /memory gc',
+  'notice.memory.saved': '[memory] saved: {slugs}',
+  'notice.memory.topicPagesNotUpdated':
+    '[memory] topic pages not updated ({error}); records are committed — topics rebuild on the next consolidation',
+  'notice.model.switched': 'Model switched from {from} to {to}',
+  'notice.rewind.files': 'Files rewound ({restored} restored, {removed} removed, {skipped} skipped)',
+  'notice.skills.learnedOrUpdated': '[skills] learned: {id}',
+  'notice.skills.updated': '[skills] updated: {id}',
+  'notice.task.questionCancelled': '[{label}] Question cancelled together with the stopped task (task {taskId})',
+  'notice.wake.autoWakeLimit': 'auto-wake limit reached (no user message in between)',
+  'notice.wake.recoveryBusy': 'recovery round skipped: session busy',
   'settings.agent.crossSessionMemory': {
     text: 'Cross-session memory',
     description: "Keeps this role's own memory across conversations.",

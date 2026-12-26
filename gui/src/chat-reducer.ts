@@ -228,10 +228,11 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
     }
     // P11 渲染中立条目:user md 内核写面恒裸文(v3),直透零归一(与 TUI restore 同向);error 补
     // `Error: ` 前缀(前缀归渲染面——与 TUI live/restore 同形)
-    // 固定头渲染面本地化:notice 固定回执/告警头走 localizeNotice 单点(i18n-notice——sidecar
-    // 优先/模式表兜底,动态内容捕获组透传;e.i18n 旁车随内核条目,live 归约与快照播种两源同达);
+    // 固定头渲染面本地化:notice/error 正文走 localizeNotice 单点(i18n-notice——sidecar
+    // 优先/模式表兜底,动态内容捕获组透传;e.i18n 旁车随内核条目,live 归约与快照播种两源同达;
+    // error 面自 P2 BatchA 起消费 sidecar——如 error.context.overflow 反应式压缩提示);
     // error 固定告警头 `Error: ` 随 GUI 语言
-    const md = e.kind === 'notice' ? localizeNotice(e.md, e.i18n) : e.kind === 'error' ? `${t('Error', '错误')}: ${e.md}` : e.md;
+    const md = e.kind === 'notice' ? localizeNotice(e.md, e.i18n) : e.kind === 'error' ? `${t('Error', '错误')}: ${localizeNotice(e.md, e.i18n)}` : e.md;
     const view: ChatEntry = {
       key: `k${e.seq}`,
       kind: e.kind,

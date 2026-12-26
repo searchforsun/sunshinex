@@ -71,8 +71,8 @@ export interface LoopDeps {
    *  每轮 append 持续失败 server 的同文案即 O(runs) 刷屏（D59）；展示面（TUI 上屏/自检）走 harness.mcpWarnings 全量 */
   mcpWarnings?: () => string[];
   /** 沉淀双钩子透传（harness 装配注入）：loop 内构造的 Reactor 与单发 Reactor 同语义——收口零等待入队、全终态触发 */
-  settle?: (r: import('../harness/reactor').SettlePayload) => string | void | Promise<string | void>;
-  settleMemory?: (r: import('../harness/reactor').SettlePayload) => string | void | Promise<string | void>;
+  settle?: (r: import('../harness/reactor').SettlePayload) => import('../types').SettleNotice | void | Promise<import('../types').SettleNotice | void>;
+  settleMemory?: (r: import('../harness/reactor').SettlePayload) => import('../types').SettleNotice | void | Promise<import('../types').SettleNotice | void>;
   /** 渲染期图片历史半径（spec §3.2 settings 键 imageHistoryLimit，harness 装配期解析注入）：agent 节点随 deps 下传循环内构造的 Reactor */
   imageHistoryLimit?: number;
 }

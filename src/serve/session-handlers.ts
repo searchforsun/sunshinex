@@ -14,6 +14,7 @@ import { writeJsonAtomic } from '../catalog/io';
 import { workspaceHiddenFile } from './workspace-handlers';
 import { pullRemoteConfig } from './remote-config';
 import { isRemoteRoot } from '../config/root-scheme';
+import { userNotice } from '../i18n';
 
 /** sidecar 问询墙钟上限（fork/ask 旁车一次性调用，与主链长任务预算解耦） */
 const FORK_ABORT_TIMEOUT_MS = 180_000;
@@ -1092,12 +1093,9 @@ export async function handleBranch(io: SessionHandlerIo, req: http.IncomingMessa
   if (restorePlan !== undefined) {
     restore = applyRestorePlan(session.root, restorePlan, path.join(sessionsDir(dataDir), '_blobs'));
     const { restored, removed, skipped } = restore;
-    io.sessions.get(created.value.sessionId)?.pump({
-      type: 'notice',
-      // §14 daemon 回执恒英文单语（入档写链；中文面由 GUI i18n-notice/e2e 文案按英文头消费）
-      text: `Files rewound (${restored.length} restored, ${removed.length} removed, ${skipped.length} skipped)`,
-      ts: Date.now(),
-    });
+    // §14 daemon 回执恒英文单语（入档写链）：结构化 sidecar 随行（P2 BatchA）,中文面由显示层按词库渲染
+    const n = userNotice('notice.rewind.files', { restored: restored.length, removed: removed.length, skipped: skipped.length });
+    io.sessions.get(created.value.sessionId)?.pump({ type: 'notice', text: n.text, i18n: n.i18n, ts: Date.now() });
   }
   io.send(res, 200, {
     ok: true,

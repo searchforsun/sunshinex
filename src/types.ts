@@ -378,6 +378,13 @@ export interface I18nSidecar {
   readonly params?: Readonly<Record<string, string | number>>;
 }
 
+/** 沉淀族说明行（P2 Task 4）：settle/settleMemory/记忆管线双通道的产出形态——text=链行英文规范串
+ *  （与链行/事件正文逐字节同文），i18n=userNotice 铸的旁车（缺席=无键，未迁移旧形态英文兜底） */
+export interface SettleNotice {
+  readonly text: string;
+  readonly i18n?: I18nSidecar;
+}
+
 export interface SessionEvent {
   type: SessionEventType;
   /** token/reasoning 增量文本 / step 动作摘要 / error 原因 */

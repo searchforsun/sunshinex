@@ -340,7 +340,7 @@ test('增删改：更新与新增分属同批互不影响；notify 浮出 update
       { retract: true, slug: 'old-fact-a' },
       { type: 'project', description: 'brand new fact', content: 'body of brand new fact' },
     ]);
-    const saved = await settleMemory({ goal: 'g', reply: 'r', model, root: mem.dir(), notify: (l) => lines.push(l) });
+    const saved = await settleMemory({ goal: 'g', reply: 'r', model, root: mem.dir(), notify: (n) => lines.push(n.text) });
     assert.deepEqual(saved, ['brand-new-fact'], '只有新增计入 saved');
     assert.ok(lines.some((l) => l.startsWith('[memory] updated:')), `应有 updated 行: ${lines.join(' | ')}`);
     assert.ok(lines.some((l) => l.startsWith('[memory] retracted:')), `应有 retracted 行: ${lines.join(' | ')}`);

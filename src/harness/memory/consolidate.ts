@@ -1,4 +1,6 @@
 import type { ModelAdapter } from '../../model/adapter';
+import type { SettleNotice } from '../../types';
+import { userNotice } from '../../i18n';
 import { isModelSummarizer } from '../context/summarizer';
 import { buildConsolidationPrompt, CONSOLIDATE_TOOLS } from '../prompts/memory';
 import { resolvePromptSlot } from '../prompts/registry';
@@ -29,10 +31,10 @@ export async function consolidateMemory(opts: {
   /** 持久化域目录（注入缝）：缺席=resolveDataDir(root) 既有推导（逐字节同今日） */
   dataDir?: string;
   force?: boolean;
-  notify?: (line: string) => void;
+  notify?: (notice: SettleNotice) => void;
 }): Promise<void> {
   const skipped = (reason: string): void => {
-    opts.notify?.(`[memory] consolidation not applied (${reason}); the store is unchanged — it retries on the next task settle or via /memory gc`);
+    opts.notify?.(userNotice('notice.memory.consolidationNotApplied', { reason }));
   };
   try {
     if (!isModelSummarizer(opts.model)) return; // 门禁同提取：Stub/Scripted 静默跳过
@@ -155,7 +157,7 @@ function applyMerged(store: MemoryStore, records: ConsolidatedEntry[], topics: u
 
 /** 主题页重建（记录面落定之后；失败旁路降级不回滚——主题页是派生物，下次整理重写即可）。
  *  topics 缺省/畸形=保持既有主题页不动（不因一次未出牌清空）；ids 映射与 applyMerged 同折叠口径 */
-function applyTopics(store: MemoryStore, records: ConsolidatedEntry[], topics: unknown, notify?: (line: string) => void): void {
+function applyTopics(store: MemoryStore, records: ConsolidatedEntry[], topics: unknown, notify?: (notice: SettleNotice) => void): void {
   if (!Array.isArray(topics)) return;
   const idToSlug = buildIdToSlug(records);
   const pages: MemoryTopic[] = [];
@@ -171,7 +173,7 @@ function applyTopics(store: MemoryStore, records: ConsolidatedEntry[], topics: u
   try {
     store.writeTopics(pages);
   } catch (e) {
-    notify?.(`[memory] topic pages not updated (${e instanceof Error ? e.message : String(e)}); records are committed — topics rebuild on the next consolidation`);
+    notify?.(userNotice('notice.memory.topicPagesNotUpdated', { error: e instanceof Error ? e.message : String(e) }));
   }
 }
 

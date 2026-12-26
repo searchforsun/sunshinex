@@ -268,7 +268,7 @@ test('整理未应用（模型不出牌）→ notify 浮出一行说明（不再
     seed(mem, MEMORY_CONSOLIDATE_THRESHOLD);
     const lines: string[] = [];
     const model: ModelAdapter = { provider: 'openai', capabilities: { chat: true }, chat: async () => ({ finish: 'tool_calls', content: '', toolCalls: [] }) };
-    await consolidateMemory({ model, root: mem.dir(), notify: (l) => lines.push(l) });
+    await consolidateMemory({ model, root: mem.dir(), notify: (n) => lines.push(n.text) });
     assert.equal(lines.length, 1, '恰好一行说明');
     assert.match(lines[0], /^\[memory\] consolidation not applied \(model returned no consolidation payload\)/);
     assert.equal(mem.count(), MEMORY_CONSOLIDATE_THRESHOLD, '原状保留');

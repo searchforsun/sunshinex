@@ -1,6 +1,8 @@
 import type { ModelAdapter } from '../../model/adapter';
+import type { SettleNotice } from '../../types';
 import { isModelSummarizer } from '../context/summarizer';
 import { resolveMemoryConfig } from '../../config/memory-config';
+import { userNotice } from '../../i18n';
 import { MemoryStore } from './store';
 import { settleMemory } from './extractor';
 import { resolvePromptSlot } from '../prompts/registry';
@@ -18,7 +20,7 @@ interface PipelineItem {
   digest: string;
 }
 
-type PipelineNotice = (source: 'memory' | 'skills', line: string) => void;
+type PipelineNotice = (source: 'memory' | 'skills', notice: SettleNotice) => void;
 
 interface MemoryPipelineDeps {
   model: ModelAdapter;
@@ -57,8 +59,8 @@ export class MemoryPipeline {
     return this.queue.length + (this.worker !== undefined ? 1 : 0);
   }
 
-  /** 零等待：无真实模型走同步确定性路径并返回说明行；有模型只入队 */
-  enqueue(item: PipelineItem): string | undefined {
+  /** 零等待：无真实模型走同步确定性路径并返回说明行（SettleNotice——sidecar 随行）；有模型只入队 */
+  enqueue(item: PipelineItem): SettleNotice | undefined {
     if (!isModelSummarizer(this.deps.model)) return this.runDeterministic(item);
     this.queue.push(item);
     void this.drain();
@@ -105,9 +107,9 @@ export class MemoryPipeline {
   /** G14.81 近轮环（旧→新，容量 6）：跨轮合成上下文 */
   private recentSettles: Array<{ goal: string; outcome: string }> = [];
 
-  /** 无真实模型：与今日行为一致——done 走确定性 learned 写盘并返回说明行；failed/stopped 与记忆提取跳过。
+  /** 无真实模型：与今日行为一致——done 走确定性 learned 写盘并返回说明行（sidecar 随行）；failed/stopped 与记忆提取跳过。
    *  G14.81 门控：仅收 goal 含 ASCII 的输入——非 ASCII goal 会 slug 塌缩成 learned-N 噪声目录（用户裁定不产） */
-  private runDeterministic(item: PipelineItem): string | undefined {
+  private runDeterministic(item: PipelineItem): SettleNotice | undefined {
     if (item.kind !== 'learned') return undefined;
     if (item.outcome !== 'done' || !item.reply) return undefined;
     const cfg = resolveMemoryConfig();
@@ -122,7 +124,8 @@ export class MemoryPipeline {
     this.recentSettlesPush(item.goal, item.outcome);
     const r = new LearnedSkillStore(this.deps.root).settle(item.goal, item.reply, { limit: cfg.learnedSkillLimit });
     // 撞名沉淀=原地更新：updated 时文案归 updated，不再产 -N 副本
-    return r.ok ? `[skills] ${r.value.updated ? 'updated' : 'learned'}: ${r.value.id}` : undefined;
+    if (!r.ok) return undefined;
+    return r.value.updated ? userNotice('notice.skills.updated', { id: r.value.id }) : userNotice('notice.skills.learnedOrUpdated', { id: r.value.id });
   }
 
   private recentSettlesPush(goal: string, outcome: string): void {
@@ -160,13 +163,15 @@ export class MemoryPipeline {
         // 原地更新:相近主题合并进既有技能(容量守恒,不新增目录);目标已删降级 create
         const u = store.updateExisting(verdict.id ?? '', verdict.skill);
         if (u.ok) {
-          this.deps.notify('skills', `[skills] updated: ${u.value}`);
+          this.deps.notify('skills', userNotice('notice.skills.updated', { id: u.value }));
           return;
         }
       }
       // create 裁决撞名时 settle 原地覆盖（「禁止 -1/-2 后缀」），文案随 updated 归位
       const r = store.settle(item.goal, item.reply, { limit: cfg.learnedSkillLimit, refined: verdict.skill });
-      if (r.ok) this.deps.notify('skills', `[skills] ${r.value.updated ? 'updated' : 'learned'}: ${r.value.id}`);
+      if (r.ok) {
+        this.deps.notify('skills', r.value.updated ? userNotice('notice.skills.updated', { id: r.value.id }) : userNotice('notice.skills.learnedOrUpdated', { id: r.value.id }));
+      }
     } catch {
       // 旁路纪律
     }
@@ -183,21 +188,23 @@ export class MemoryPipeline {
         model: this.deps.model,
         root: this.deps.root,
         dataDir: this.deps.dataDir,
-        notify: (line) => this.deps.notify('memory', line),
+        notify: (notice) => this.deps.notify('memory', notice),
       });
-      if (slugs.length > 0) this.deps.notify('memory', this.memoryLine(slugs));
+      if (slugs.length > 0) this.deps.notify('memory', this.memoryNotice(slugs));
     } catch {
       // 旁路纪律
     }
   }
 
-  /** 说明行文案（G14.106 GUI 可见面去路径引用——recall 指针只留在 TUI/链行侧,径经链接化会
-   *  在正文拖出长蓝链）；近限提醒（规格 §3.4）以 ` — ` 并入同一行——单行契约不拆。
+  /** 说明行铸造（G14.106 GUI 可见面去路径引用——recall 指针只留在 TUI/链行侧,径经链接化会
+   *  在正文拖出长蓝链）；近限提醒（规格 §3.4）以 ` — ` 并入同一行——单行契约不拆（组合形态
+   *  走 notice.memory.capacity 键,slugs+容量四参数一并入 sidecar,zh 面由词库整体渲染）。
    *  slug 全量显示(「不要省略 saved 和 update 的内容」):上轮 24 字截短
    *  退役,逐条全名拼行(slugifyMemory 上限 40 字符,量级可控);模型面引用口径不变 */
-  private memoryLine(slugs: string[]): string {
-    const base = `[memory] saved: ${slugs.join(', ')}`;
-    const near = new MemoryStore(this.deps.root, { dataDir: this.deps.dataDir }).capacityNotice();
-    return near ? `${base} — ${near}` : base;
+  private memoryNotice(slugs: string[]): SettleNotice {
+    const joined = slugs.join(', ');
+    const near = new MemoryStore(this.deps.root, { dataDir: this.deps.dataDir }).capacityNear();
+    if (near === null) return userNotice('notice.memory.saved', { slugs: joined });
+    return userNotice('notice.memory.capacity', { slugs: joined, lines: near.lines, maxLines: near.maxLines, bytes: near.bytes, maxBytes: near.maxBytes });
   }
 }

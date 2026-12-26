@@ -503,15 +503,23 @@ export class MemoryStore {
     this.appendLog('topics', { slug: String(written) });
   }
 
-  /** 近满提醒（规格 §6 两级容量：近满=提醒、超限=错误）：行数或字节数任一 ≥80% 返回提醒文本，否则 null */
-  capacityNotice(): string | null {
+  /** 近满容量结构化读数（规格 §6 两级容量：近满=提醒、超限=错误）：行数或字节数任一 ≥80% 返回
+   *  当前用量与上限四元组，否则 null——沉淀管线 sidecar 组合面（P2 BatchA）按参数铸词库键 */
+  capacityNear(): { lines: number; maxLines: number; bytes: number; maxBytes: number } | null {
     const text = this.indexText();
     const lines = text.split('\n').filter((l: string) => l.length > 0).length;
     const bytes = Buffer.byteLength(text, 'utf8');
     const nearLines = Math.floor(MEMORY_INDEX_MAX_LINES * NEAR_LIMIT_RATIO);
     const nearBytes = Math.floor(MEMORY_INDEX_MAX_BYTES * NEAR_LIMIT_RATIO);
     if (lines < nearLines && bytes < nearBytes) return null;
-    return `Memory index near limit: ${lines}/${MEMORY_INDEX_MAX_LINES} lines, ${bytes}/${MEMORY_INDEX_MAX_BYTES} bytes — merge entries or move detail into record bodies`;
+    return { lines, maxLines: MEMORY_INDEX_MAX_LINES, bytes, maxBytes: MEMORY_INDEX_MAX_BYTES };
+  }
+
+  /** 近满提醒文本（工具出参/命令面等无 sidecar 消费方直用；管线侧走 capacityNear+词库键）：与结构化读数同源单点 */
+  capacityNotice(): string | null {
+    const near = this.capacityNear();
+    if (near === null) return null;
+    return `Memory index near limit: ${near.lines}/${near.maxLines} lines, ${near.bytes}/${near.maxBytes} bytes — merge entries or move detail into record bodies`;
   }
 
   /** 容量纪律：超 200 行或 25KB 返回勒令精简报错文本（含当前行数/字节数与上限），否则 null */

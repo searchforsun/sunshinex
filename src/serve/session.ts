@@ -12,7 +12,7 @@ import type { ApprovalDecision, AskUserAnswer, ContextItem, HistoryStep, Session
 import { chainToHistoryItems, compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
 import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
-import { t } from '../i18n';
+import { userNotice } from '../i18n';
 import type { TaskBoardState } from '../taskboard/model';
 import type { AgentTeam } from '../taskboard/team-registry';
 import { applyDelegation } from '../delegation/projection';
@@ -507,7 +507,10 @@ export class SessionRuntime {
       receipted: (id) => this.runtimeImpl.harness.tasks.isReceipted(id),
       fire: (tasks) => this.submitWake(tasks),
       maxChain: wakeMaxChainEnv(settingsEnvForRoot(opts.root)),
-      onLimit: () => this.pump({ type: 'notice', text: 'auto-wake limit reached (no user message in between)', ts: Date.now() }),
+      onLimit: () => {
+        const n = userNotice('notice.wake.autoWakeLimit');
+        this.pump({ type: 'notice', text: n.text, i18n: n.i18n, ts: Date.now() });
+      },
     });
     // 非缺省创建档（acceptEdits/read-only）随会话出生落盘：standard 懒建档期先入暂存,
     // 首条实质事件建档 flush 落 meta（此前 createSession opts.mode 只进内存,重启回落 full-access）
@@ -531,11 +534,9 @@ export class SessionRuntime {
         this.pending.delete(pid);
         this.logPendingRow({ t: 'pending-resolve', pid, outcome: 'cancelled: task stopped' });
         entry.resolve({ type: 'dismissed' });
-        this.pump({
-          type: 'notice',
-          text: `[${by.label}] 提问已随任务停止取消（task ${t.id}）`,
-          ts: Date.now(),
-        });
+        // P2 BatchA 许可值变（修 §14 中文写链违规）：链面改英文规范串,中文面由显示层按旁车渲染
+        const n = userNotice('notice.task.questionCancelled', { label: by.label, taskId: t.id });
+        this.pump({ type: 'notice', text: n.text, i18n: n.i18n, ts: Date.now() });
       }
     });
   }
@@ -1156,9 +1157,13 @@ ${this.sessionCharter ?? ''}` }
       if (this.pendingModelNotice !== null) {
         const { from, to } = this.pendingModelNotice;
         this.pendingModelNotice = null;
+        // P2 BatchA 许可值变（修 daemon 本地化违规）：daemon 语言无关铸英文规范串+旁车,
+        // 双语归显示层（daemon 面不再经 t() 随进程语言翻转）
+        const n = userNotice('notice.model.switched', { from, to });
         this.pump({
           type: 'notice',
-          text: t(`Model switched from ${from} to ${to}`, `模型从 ${from} 切换至 ${to}`),
+          text: n.text,
+          i18n: n.i18n,
           payload: { modelSwitch: true },
           ts: Date.now(),
         });

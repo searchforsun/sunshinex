@@ -733,6 +733,46 @@
         "text": "已有名为「{name}」的通道。请编辑已有通道，或换一个名称。"
       }
     },
+    "error.context.overflow": {
+      "en": {
+        "text": "Context overflow at the endpoint — compacting and retrying once"
+      },
+      "zh": {
+        "text": "上下文超出端点上限——压缩后重试一次"
+      }
+    },
+    "notice.approval.resolvedAllow": {
+      "en": {
+        "text": "approval {pid} resolved: allow"
+      },
+      "zh": {
+        "text": "审批 {pid} 已裁决：允许"
+      }
+    },
+    "notice.approval.resolvedAlways": {
+      "en": {
+        "text": "approval {pid} resolved: always"
+      },
+      "zh": {
+        "text": "审批 {pid} 已裁决：总是允许"
+      }
+    },
+    "notice.approval.resolvedDeny": {
+      "en": {
+        "text": "approval {pid} resolved: deny"
+      },
+      "zh": {
+        "text": "审批 {pid} 已裁决：拒绝"
+      }
+    },
+    "notice.ask.answered": {
+      "en": {
+        "text": "ask {pid} answered"
+      },
+      "zh": {
+        "text": "问询 {pid} 已作答"
+      }
+    },
     "notice.chat.cleared": {
       "en": {
         "one": "Cleared {count} queued message",
@@ -740,6 +780,94 @@
       },
       "zh": {
         "other": "已清理 {count} 条排队消息"
+      }
+    },
+    "notice.memory.capacity": {
+      "en": {
+        "text": "[memory] saved: {slugs} — Memory index near limit: {lines}/{maxLines} lines, {bytes}/{maxBytes} bytes — merge entries or move detail into record bodies"
+      },
+      "zh": {
+        "text": "[memory] 已保存：{slugs}——记忆索引接近上限：{lines}/{maxLines} 行，{bytes}/{maxBytes} 字节——请合并条目或将细节移入记录正文"
+      }
+    },
+    "notice.memory.consolidationNotApplied": {
+      "en": {
+        "text": "[memory] consolidation not applied ({reason}); the store is unchanged — it retries on the next task settle or via /memory gc"
+      },
+      "zh": {
+        "text": "[memory] 整理未应用（{reason}）；记忆库未变更——将在下次任务收口或 /memory gc 时重试"
+      }
+    },
+    "notice.memory.saved": {
+      "en": {
+        "text": "[memory] saved: {slugs}"
+      },
+      "zh": {
+        "text": "[memory] 已保存：{slugs}"
+      }
+    },
+    "notice.memory.topicPagesNotUpdated": {
+      "en": {
+        "text": "[memory] topic pages not updated ({error}); records are committed — topics rebuild on the next consolidation"
+      },
+      "zh": {
+        "text": "[memory] 主题页未更新（{error}）；记录已提交——下次整理时重建"
+      }
+    },
+    "notice.model.switched": {
+      "en": {
+        "text": "Model switched from {from} to {to}"
+      },
+      "zh": {
+        "text": "模型从 {from} 切换至 {to}"
+      }
+    },
+    "notice.rewind.files": {
+      "en": {
+        "text": "Files rewound ({restored} restored, {removed} removed, {skipped} skipped)"
+      },
+      "zh": {
+        "text": "文件已回退(恢复 {restored}、删除 {removed}、跳过 {skipped})"
+      }
+    },
+    "notice.skills.learnedOrUpdated": {
+      "en": {
+        "text": "[skills] learned: {id}"
+      },
+      "zh": {
+        "text": "[skills] 已沉淀：{id}"
+      }
+    },
+    "notice.skills.updated": {
+      "en": {
+        "text": "[skills] updated: {id}"
+      },
+      "zh": {
+        "text": "[skills] 已更新：{id}"
+      }
+    },
+    "notice.task.questionCancelled": {
+      "en": {
+        "text": "[{label}] Question cancelled together with the stopped task (task {taskId})"
+      },
+      "zh": {
+        "text": "[{label}] 提问已随任务停止取消（task {taskId}）"
+      }
+    },
+    "notice.wake.autoWakeLimit": {
+      "en": {
+        "text": "auto-wake limit reached (no user message in between)"
+      },
+      "zh": {
+        "text": "连续唤醒已达上限（期间无用户消息）"
+      }
+    },
+    "notice.wake.recoveryBusy": {
+      "en": {
+        "text": "recovery round skipped: session busy"
+      },
+      "zh": {
+        "text": "恢复轮跳过：会话忙"
       }
     },
     "settings.agent.crossSessionMemory": {
