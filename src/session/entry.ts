@@ -1,4 +1,4 @@
-import { artifactKey, type Artifact, type ChangeFile, type SessionEvent, type SunxPeerRef, type TurnFileChange } from '../types';
+import { artifactKey, type Artifact, type ChangeFile, type I18nSidecar, type SessionEvent, type SunxPeerRef, type TurnFileChange } from '../types';
 import { LEADER_RECIPIENT } from '../taskboard/leader';
 import { WAKE_NOTICE_TAG, SCHEDULE_WAKE_TAG, SESSION_RESTORED_TAG } from './wake';
 
@@ -70,6 +70,23 @@ export function parseSunxPeerRef(raw: unknown): SunxPeerRef | undefined {
   return { id, name, ...(runSeq !== undefined ? { runSeq } : {}), ...(kind !== undefined ? { kind } : {}) };
 }
 
+/** i18n 旁车载荷净化（行面/事件面字段不予信任，同 parseWakeRefs 口径）：key 非空串才收；
+ *  params 仅收对象形态并逐项收敛为 string|number（缺席=无参数）；整体非法返回 undefined
+ *  （旧档/坏载荷=无旁车，条目零 i18n 键） */
+export function parseI18nSidecar(raw: unknown): I18nSidecar | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.key !== 'string' || r.key === '') return undefined;
+  let params: Record<string, string | number> | undefined;
+  if (typeof r.params === 'object' && r.params !== null && !Array.isArray(r.params)) {
+    params = {};
+    for (const [k, v] of Object.entries(r.params)) {
+      if (typeof v === 'string' || typeof v === 'number') params[k] = v;
+    }
+  }
+  return { key: r.key, ...(params !== undefined ? { params } : {}) };
+}
+
 /** 唤醒载荷净化（notice 事件 payload.wake → 条目字段）：非法形态整条剔除，全非法返回 undefined */
 export function parseWakeRefs(raw: unknown): WakeRef[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0) return undefined;
@@ -109,6 +126,9 @@ export interface KernelEntry {
   result?: { text: string; ok: boolean; full?: string };
   /** notice:回执级别（D82 批D 命令回执入档——warn/error 随档,恢复面/live 臂同源映射显示级） */
   level?: 'warn' | 'error';
+  /** i18n 旁车字段（notice/error/tool-result 归约随行）：daemon 结构化本地化键——写链英文不变，
+   *  显示层按词库本地化；无值零字段=旧档形态逐字节不变，永不进模型视图 */
+  i18n?: I18nSidecar;
   /** notice:后台任务唤醒引用（bg-wake spec §5.1；仅唤醒通知条携带——显示归 run 行前缀，本条不显示） */
   wake?: WakeRef[];
   /** notice:定时唤醒标记（仅 schedule_wakeup/schedule_task 到点通知条携带——
@@ -510,8 +530,10 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
         // 全量观测随档(batch-runner payload.full):detail 展开与恢复面同一来源,live/restore 零推导
         ...(typeof e.payload?.full === 'string' ? { full: e.payload.full } : {}),
       };
+      // i18n 旁车随档(事件携带时各配对路径统一透传——配对回填/迟到配对/result 先行/孤儿条同值)
+      const i18n = e.i18n;
       // 收 done:status 删字段(终态行字段省略——undefined 即 done,✗ 面由 result.ok 承载)
-      const fill = (cur: KernelEntry, name: string): KernelEntry => ({ ...cur, name, result, status: undefined, ...(hasImgs ? { images: imgs } : {}) });
+      const fill = (cur: KernelEntry, name: string): KernelEntry => ({ ...cur, name, result, status: undefined, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}) });
       if (callId !== undefined) {
         const consumed = consumePending(sealed, (p) => p.callId === callId, fill);
         if (consumed !== sealed) return consumed;
@@ -526,7 +548,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
         // result 先到:占位条即刻入列(callId 留账,等 call 回填 name/input)——有 result 即终态,无 status;
         // 动词取载荷 tool(拒绝/坏参调用零 call 帧,载荷名即行的唯一动词源;迟到 call 回填同名校验一致)
         const verb = typeof e.payload?.tool === 'string' && e.payload.tool !== '' ? e.payload.tool : PLACEHOLDER;
-        const next = appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', callId, name: verb, result, ...(hasImgs ? { images: imgs } : {}) });
+        const next = appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', callId, name: verb, result, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}) });
         return { ...next, pending: [...next.pending, { seq: next.nextSeq - 1, callId, name: verb }] };
       }
       // 无 callId:FIFO 兜底配最老的无 callId 未配对条(pendingCalls 同口径)
@@ -535,7 +557,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       // 孤儿 result:以 payload.tool 为动词独立成条(完备条,不进 pending)——即刻终态,无 status
       const tool = e.payload?.tool;
       const verb = typeof tool === 'string' && tool.length > 0 ? tool : PLACEHOLDER;
-      return appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', name: verb, result, ...(hasImgs ? { images: imgs } : {}) });
+      return appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', name: verb, result, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}) });
     }
     case 'user': {
       const sealed = sealSeg(state, e.ts);
@@ -551,7 +573,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       // 回执级别严判（D82 批D:行面/载荷面字段不予信任,非 warn/error 缺省=普通 notice）
       const rawLevel = e.payload?.level;
       const level = rawLevel === 'warn' || rawLevel === 'error' ? rawLevel : undefined;
-      const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}) };
+      const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}), ...(e.i18n !== undefined ? { i18n: e.i18n } : {}) };
       // 模型切换说明先于提交回显（提示应该在上面）：GUI 本地回显 user 条
       // 先行入核（HTTP 提交路径 daemon 不产 user 帧），说明帧后到——切换语义上先于发送，插到
       // 尾随 user 条之前（seq 顺延重排保持单调；重播种后即盘面本序）
@@ -566,7 +588,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
     }
     case 'error':
       // 不封段(G14.51):done 必发,收口让位——运行中旁路错误只入条,开启段留给 done 合并
-      return appendEntry(state, { ts: e.ts, kind: 'error', md: e.text ?? 'error' });
+      return appendEntry(state, { ts: e.ts, kind: 'error', md: e.text ?? 'error', ...(e.i18n !== undefined ? { i18n: e.i18n } : {}) });
     case 'agent-message': {
       // 主会话只投影投递给 leader 的消息(inbox 本就只落 to 档;队友互发不进 leader 转录——可观测面在收件人页)
       const p = e.payload as { from?: unknown; to?: unknown; text?: unknown } | undefined;

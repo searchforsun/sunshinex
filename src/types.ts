@@ -370,6 +370,14 @@ type SessionEventType =
   // journalId(payload.journalId)——欢迎页升级链 GUI 即刻回填稳定身份,免对账轮询窗口
   | 'journal-minted';
 
+/** daemon 产出侧旁车字段（i18n）：notice/error/tool-result 行附带的结构化本地化键与参数——
+ *  写链英文不变（链行 md/观察文本零影响），显示层按词库以 key+params 本地化；
+ *  无值时零字段（旧形态逐字节不变），永不进模型视图 */
+export interface I18nSidecar {
+  readonly key: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+}
+
 export interface SessionEvent {
   type: SessionEventType;
   /** token/reasoning 增量文本 / step 动作摘要 / error 原因 */
@@ -378,6 +386,8 @@ export interface SessionEvent {
   images?: string[];
   /** 结构化载荷：tool 名与输入摘要、RouteDecision、done 统计等 */
   payload?: Record<string, unknown>;
+  /** daemon 产出侧旁车字段（i18n）：写链英文不变，显示层按词库本地化；无值零字段=旧形态不变 */
+  i18n?: I18nSidecar;
   ts: number;
 }
 

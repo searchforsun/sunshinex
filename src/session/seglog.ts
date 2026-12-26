@@ -1,4 +1,4 @@
-import { sanitizeArtifacts, sanitizeChanges, sanitizeTurn, parseSunxPeerRef, parseWakeRefs, type KernelEntry, type RunMeta } from './entry';
+import { sanitizeArtifacts, sanitizeChanges, sanitizeTurn, parseI18nSidecar, parseSunxPeerRef, parseWakeRefs, type KernelEntry, type RunMeta } from './entry';
 import type { KernelEvent, SteerItem } from './kernel';
 import type { JournalEvent } from './journal';
 import type { ChainAction } from '../types';
@@ -77,9 +77,10 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
           ...(e.restored !== undefined ? { restored: e.restored } : {}),
           ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
           ...(e.level !== undefined ? { level: e.level } : {}),
+          ...(e.i18n !== undefined ? { i18n: e.i18n } : {}),
         },
       ];
-    if (e.kind === 'tool' && e.result !== undefined) rows.push({ t: 'seg-update', seq: e.seq, ts: e.ts, result: e.result });
+    if (e.kind === 'tool' && e.result !== undefined) rows.push({ t: 'seg-update', seq: e.seq, ts: e.ts, result: e.result, ...(e.i18n !== undefined ? { i18n: e.i18n } : {}) });
     return rows;
   }
   if (ev.t === 'seg-close') {
@@ -107,6 +108,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
       ...(e.input !== undefined ? { input: e.input } : {}),
       ...(e.result !== undefined ? { result: e.result } : {}),
       ...(e.images !== undefined ? { images: e.images } : {}),
+      ...(e.i18n !== undefined ? { i18n: e.i18n } : {}),
     },
   ];
 }
@@ -134,6 +136,8 @@ export interface SegRowLike {
   restored?: unknown;
   /** 行随回执级别（D82 批D 命令回执入档;行面字段不予信任——严判 warn/error,旧档无此字段=普通 notice） */
   level?: unknown;
+  /** 行随 i18n 旁车（行面字段不予信任——parseI18nSidecar 净化,旧档无此字段=无旁车零键） */
+  i18n?: unknown;
   /** 行随跨 Sunx 来源（行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
   fromSunx?: unknown;
   /** thinking 行计秒基准（行面字段不予信任——num 净化,旧行无此字段=回放缺省） */
@@ -256,6 +260,8 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
       const wake = parseWakeRefs(row.wake);
       // 跨 Sunx 来源净化(行面字段不予信任,旧档无字段=普通用户条)
       const fromSunx = parseSunxPeerRef(row.fromSunx);
+      // i18n 旁车净化(行面字段不予信任,旧档无字段=无旁车零键)
+      const i18n = parseI18nSidecar(row.i18n);
       entries.push({
         seq,
         ts: num(row.ts) ?? 0,
@@ -270,6 +276,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
         ...(row.restored === true ? { restored: true as const } : {}),
         ...(row.level === 'warn' || row.level === 'error' ? { level: row.level } : {}),
         ...(fromSunx !== undefined ? { fromSunx } : {}),
+        ...(i18n !== undefined ? { i18n } : {}),
         ...(kind === 'thinking' && seconds !== undefined ? { seconds } : {}),
         ...(kind === 'thinking' && num(row.streamTs) !== undefined ? { streamTs: num(row.streamTs) } : {}),
       });
@@ -285,7 +292,8 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
       const input = row.input !== undefined && typeof row.input === 'object' && row.input !== null ? (row.input as Record<string, unknown>) : undefined;
       const result = resultOf(row.result);
       const backfillImages = imagesOf(row.images);
-      entries[idx] = { ...cur, ...(name !== undefined ? { name } : {}), ...(input !== undefined ? { input } : {}), ...(result !== undefined ? { result } : {}), ...(backfillImages !== undefined ? { images: backfillImages } : {}) };
+      const backfillI18n = parseI18nSidecar(row.i18n);
+      entries[idx] = { ...cur, ...(name !== undefined ? { name } : {}), ...(input !== undefined ? { input } : {}), ...(result !== undefined ? { result } : {}), ...(backfillImages !== undefined ? { images: backfillImages } : {}), ...(backfillI18n !== undefined ? { i18n: backfillI18n } : {}) };
       continue;
     }
     if (row.t === 'runmeta') {
