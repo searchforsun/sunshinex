@@ -1,6 +1,7 @@
 import type { MessageDefinitions } from '../types';
 import { agentMessages } from './agent';
 import { approvalMessages } from './approval';
+import { cliMessages } from './cli';
 import { commonMessages } from './common';
 import { errorMessages } from './errors';
 import { noticeMessages } from './notices';
@@ -13,6 +14,7 @@ import { tuiMessages } from './tui';
 export const MESSAGES = {
   ...agentMessages,
   ...approvalMessages,
+  ...cliMessages,
   ...commonMessages,
   ...errorMessages,
   ...noticeMessages,

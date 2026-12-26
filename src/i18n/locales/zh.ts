@@ -37,6 +37,76 @@ const zh = {
   'approval.action.deny': '拒绝',
   'approval.status.pendingApproval': '待审批',
   'approval.status.pendingConfirmation': '待确认',
+  'cli.error.invalidFlag': '非法的 flag 取值：{keys}。使用 sunshinex help 查看使用方法',
+  'cli.usage.text': `SunshineX CLI
+  sunshinex                               当前工作区启动交互式会话终端（缺省形态）
+  sunshinex [dir]                         指定目录启动（路径形态参数：/abs、./x、../x、a/b；或 --workdir=<目录>）
+  sunshinex help                          显示用法（--help / -h 同义）
+  sunshinex selfcheck                     骨架自检（感知/工具/安全/上下文/Loop/Graph 就绪）
+  sunshinex run <dir> --goal="..."        在目录上运行标准验收修正环（非 done 退出码 1）
+  sunshinex pipeline <dir> --goal="..." [--yes]
+                                          五节点流水线 gate 审批（--yes 跳过交互直接批准）
+  sunshinex serve [目录] [--port=N] [--token=T]
+                                          GUI daemon（HTTP 控制面 + WS 事件流）
+  sunshinex skills list [--scope=all|project|global] [--json]
+                                          沿来源链列出技能（project/user/learned/plugin 分组，含遮蔽标注）
+  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force] [--json]
+                                          把技能安装到全局技能根（~/.sunshinex/skills）；--as 整目录作为插件安装（落 ~/.sunshinex/plugins/<插件 id>/）
+  sunshinex skills remove <插件 id> [--json]
+                                          卸载已安装的技能插件
+  sunshinex kb-index [目录]               构建知识库索引（对目录内 md/txt 走计费 embedding；kb_search 检索源）
+  sunshinex plugins list [--root <绝对路径>] [--json] | validate <目录> [--json] | install <目录> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]
+                                          列出已装载插件 / 校验或安装插件目录 / 切换插件启用态（schema 错误退出码 1）
+  sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]
+                                          管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<模型>] [--effort=<强度>] [--enabled|--disabled] [--body-file=<路径>] | --spec-file=<绝对路径>）
+  sunshinex settings get <键> | set <键> <值> [--scope=global|project]
+                                          读写语义设置键（未知键报错并退出码 1）
+  sunshinex prompts list [--scope=all|global|project] [--root <目录>] [--json]
+  sunshinex prompts get <槽位> | set <槽位> (--content-file=<路径> | --spec-file=<绝对路径>) [--mode=append|replace] | delete <槽位> [--scope=global|project] [--root <目录>] [--json]
+                                          管理提示词策略槽位覆盖档（七槽固定；delete 恢复内置默认）
+  sunshinex rules get [--json] | set (--file=<路径> | --spec-file=<绝对路径>) [--json]
+                                          读写全局 AGENTS.md 规范文件
+  sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]
+                                          管理智能体团队目录（缺省 scope 为 global；add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>] | --spec-file=<绝对路径>）
+  sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <目录>] [--json]
+                                          管理语音模型（缺省 scope 为 global；add|update <名称> --base-url=<地址> --model=<模型> [--mode=stream|batch] [--api-key=<密钥>] [--params-file=<JSON 路径>] [--enabled] | --spec-file=<绝对路径>；test 探测兼容性）
+  sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
+                                          管理外置编程智能体（仅全局；add|update <id> --preset=<预置> | --command=<命令> [--arg=<参数>] [--env=K=V] [--dialect=<方言>] [--approval=ask|deny|allow] [--probe-arg=<参数>] | --spec-file=<绝对路径>；test 探测安装态）
+  sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
+  sunshinex i18n [--keys=<键,键,...>] [--labels=<en,en,...>] [--json]
+                                          按当前界面语言查询文本与说明（--keys 查语义词库；--labels 为旧界面标签兼容查询）
+  sunshinex expose status [--json] | config（--host=<域名> --token=<token|整条安装命令> | --clear）[--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]
+                                          经运行中 daemon 管理远程访问隧道（输出永不回显 token）
+  sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]
+                                          管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--header=K:V] [--disabled-tool=<工具>] | --spec-file=<绝对路径>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）
+  sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <目录>] [--json]
+                                          管理模型提供方（add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec]；set <名称> 增量更新；model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>]；model remove|move <源> <模型> [--direction=up|down]；model test <源> <模型> [--json]；key <名称> 隐藏输入；test <名称> 探测 <baseUrl>/models 连通；list --json 输出 {providers, choices}）
+  sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<名称>] [--secret=<密钥>] [--app-id=<应用 ID>] [--root=auto|<目录>] [--mode=read-only|acceptEdits|full-access] [--model=<模型>] [--effort=<强度>] [--allow=first-user|list|all] [--allow-user-id=<用户>]... [--allow-chat-id=<会话>]... [--session-kind=sunx] [--charter-file=<路径>] [--commands=<逗号清单>] | --spec-file=<绝对路径> [--consume-spec] [--json]
+  sunshinex channels update <id>（通道旗标 | --spec-file=<绝对路径>）[--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]
+  sunshinex channels quick-create begin [--spec-file=<绝对路径>] [--json] | finish <deviceCode> [--spec-file=<绝对路径> | 通道旗标] [--timeout=<秒>] [--interval=<秒>] [--json]
+                                          经运行中 daemon 管理通道（身份查重；quick-create 走飞书 Device Flow 扫码创建）
+  sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | show <id|标题> [--json] | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <名称>|rename <id> <名称> [--json] | templates list [--json]
+                                          经运行中 daemon 管理 Sunx 会话、群组与品性模板（show/update 读取与修改既有 Sunx；工作目录创建后不可改）
+  sunshinex projects list [--json] | add（--path=<绝对路径> | --remote-host=<主机 id> --path=<绝对路径>）[--name=<显示名>] [--json] | rename <slug> --name=<显示名> [--json] | refs <slug> [--json] | delete <slug> [--json]
+                                          经运行中 daemon 管理项目工作区（add 注册本地或远程目录；rename 改显示名；refs 查阻断引用；delete 注销并清应用数据，源文件夹不触碰）
+  sunshinex remote-hosts list [--json] | add --host=<主机> [--username=<用户>] [--name=<名称>] [--port=<端口>] --auth=agent|key|password [--key-path=<路径>] [--key-passphrase=<口令>] [--password=<密码>] [--test] [--json] | update <id>（主机旗标）[--test] [--json] | remove <id> [--json] | test <id> [--json]
+                                          经运行中 daemon 管理远程 SSH 主机（凭据永不上屏）
+  flags：
+  --mode=read-only|acceptEdits|full-access
+                                          权限模式（缺省 acceptEdits）
+  --manual / --mode=acceptEdits           serve，预选会话走 acceptEdits 权限模式（审批/问询经 GUI 挂起回执）
+  --language={languages}                        界面语言（缺省 en）
+  --version                               打印 CLI 版本并退出
+  --model=openai|scripted|stub            模型后端（缺省 openai）
+  --tier=small|medium|large               模型档位（用户级，会话内恒定）
+  --effort=none|minimal|low|medium|high|xhigh|max
+                                          思考强度（请求级参数）
+  --continue                              TUI 直接续接最近会话
+  --resume                                TUI 弹会话选择卡恢复
+  --worktree[=<name>]                     TUI 或 run，在隔离 git worktree 中启动
+  --workdir=<dir>                         工作区目录
+  --add-dir=<dir>                         扩展信任目录（可重复）
+  无法识别的裸词报错不启动；使用 sunshinex help 查看使用方法`,
   'common.action.add': '添加',
   'common.action.back': '返回',
   'common.action.cancel': '取消',

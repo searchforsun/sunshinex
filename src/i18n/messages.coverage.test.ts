@@ -89,6 +89,29 @@ test('settings panes/nav/effort/level and entity splits registered', () => {
   }
 });
 
+test('cli usage 块与 flag 错误入词库：usage 单键双语全文（{languages} 占位符 + --worktree 行），flag 错误双语渲染', () => {
+  for (const key of ['cli.usage.text', 'cli.error.invalidFlag']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  for (const lang of ['en', 'zh'] as const) {
+    const usage = (LOCALES[lang].messages as unknown as Record<string, string>)['cli.usage.text'];
+    assert.ok(typeof usage === 'string', `${lang} cli.usage.text 应为纯字符串条目`);
+    assert.ok(usage.includes('{languages}'), `${lang} cli.usage.text 缺 {languages} 占位符`);
+    assert.ok(usage.includes('--worktree[=<name>]'), `${lang} cli.usage.text 缺 --worktree[=<name>] 行`);
+  }
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.ok(msg('cli.usage.text', { languages: 'en|zh' }).includes('--language=en|zh'));
+    assert.equal(msg('cli.error.invalidFlag', { keys: '--model=typo' }), 'Invalid flag value: --model=typo. Run sunshinex help for usage.');
+    setLanguage('zh');
+    assert.ok(msg('cli.usage.text', { languages: 'en|zh' }).includes('--language=en|zh'));
+    assert.equal(msg('cli.error.invalidFlag', { keys: '--model=typo' }), '非法的 flag 取值：--model=typo。使用 sunshinex help 查看使用方法');
+  } finally {
+    setLanguage(prev);
+  }
+});
+
 test('settings.key.* skeletons cleared: all 47 rows carry real bilingual text/description in both locales', () => {
   const settingKeys = Object.keys(MESSAGES).filter((key) => key.startsWith('settings.key.'));
   assert.equal(settingKeys.length, 47);

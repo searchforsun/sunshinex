@@ -38,6 +38,76 @@ const en = {
   'approval.action.deny': 'Deny',
   'approval.status.pendingApproval': 'Pending approval',
   'approval.status.pendingConfirmation': 'Pending confirmation',
+  'cli.error.invalidFlag': 'Invalid flag value: {keys}. Run sunshinex help for usage.',
+  'cli.usage.text': `SunshineX CLI
+  sunshinex                               enter the interactive session terminal in the current workspace (default)
+  sunshinex [dir]                         start in the given directory (path-form arg: /abs, ./x, ../x, a/b; or --workdir=<dir>)
+  sunshinex help                          show this usage (--help / -h)
+  sunshinex selfcheck                     skeleton self-check (perception/tools/security/context/Loop/Graph)
+  sunshinex run <dir> --goal="..."        run the standard verify-fix loop (exit code 1 unless done)
+  sunshinex pipeline <dir> --goal="..." [--yes]
+                                          five-node pipeline with gate approvals (--yes auto-approves)
+  sunshinex serve [dir] [--port=N] [--token=T]
+                                          GUI daemon (HTTP control + WS events)
+  sunshinex skills list [--scope=all|project|global] [--json]
+                                          list skills along the source chain (project/user/learned/plugin, shadow marks)
+  sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force] [--json]
+                                          install skills into the global skills root (~/.sunshinex/skills); --as <plugin-id> installs the whole directory as a plugin
+  sunshinex skills remove <plugin-id> [--json]
+                                          remove an installed skill plugin (readback-guarded)
+  sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)
+  sunshinex plugins list [--root <abs>] [--json] | validate <dir> [--json] | install <dir> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]
+                                          list installed plugins / validate or install a plugin directory / toggle plugin enabled state
+  sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]
+                                          manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<m>] [--effort=<e>] [--enabled|--disabled] [--body-file=<path>] | --spec-file=<abs>)
+  sunshinex settings get <key> | set <key> <value> [--scope=global|project]
+                                          read or write a semantic settings key (unknown keys fail with exit 1)
+  sunshinex prompts list [--scope=all|global|project] [--root <dir>] [--json]
+  sunshinex prompts get <slot> | set <slot> (--content-file=<path> | --spec-file=<abs>) [--mode=append|replace] | delete <slot> [--scope=global|project] [--root <dir>] [--json]
+                                          manage prompt policy slot overrides (seven fixed slots; delete restores the builtin default)
+  sunshinex rules get [--json] | set (--file=<path> | --spec-file=<abs>) [--json]
+                                          read or write the global AGENTS.md rules file
+  sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]
+                                          manage the agent team catalog (default scope global; add <id> --name=<n> [--description=<d>] [--version=<v>] [--members=a,b] [--lead=<id>] [--body-file=<path>] | --spec-file=<abs>)
+  sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <dir>] [--json]
+                                          manage voice models (default scope global; add|update <name> --base-url=<u> --model=<m> [--mode=stream|batch] [--api-key=<k>] [--params-file=<json>] [--enabled] | --spec-file=<abs>; test probes compatibility)
+  sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
+                                          manage external coding agents (global only; add|update <id> --preset=<p> | --command=<cmd> [--arg=<a>] [--env=K=V] [--dialect=<d>] [--approval=ask|deny|allow] [--probe-arg=<a>] | --spec-file=<abs>; test probes installation)
+  sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
+  sunshinex i18n [--keys=<key,key,...>] [--labels=<en,en,...>] [--json]
+                                          look up current-language UI text and descriptions (--keys: semantic catalog; --labels: legacy UI labels)
+  sunshinex expose status [--json] | config (--host=<domain> --token=<token|install command> | --clear) [--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]
+                                          manage the remote-access tunnel via the running daemon (tokens are never printed)
+  sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]
+                                          manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<t>] | --url=<u> [--header=K:V] [--disabled-tool=<t>] | --spec-file=<abs>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)
+  sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <dir>] [--json]
+                                          manage model providers (add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]; set <name> incremental; model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large] [--params-file=<json>]; model remove|move <provider> <model> [--direction=up|down]; model test <provider> <model> [--json]; key <name> prompts hidden input; test <name> probes <baseUrl>/models; list --json prints {providers, choices})
+  sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<n>] [--secret=<s>] [--app-id=<id>] [--root=auto|<root>] [--mode=read-only|acceptEdits|full-access] [--model=<m>] [--effort=<e>] [--allow=first-user|list|all] [--allow-user-id=<u>]... [--allow-chat-id=<c>]... [--session-kind=sunx] [--charter-file=<path>] [--commands=<csv>] | --spec-file=<abs> [--consume-spec] [--json]
+  sunshinex channels update <id> (channel flags | --spec-file=<abs>) [--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]
+  sunshinex channels quick-create begin [--spec-file=<abs>] [--json] | finish <deviceCode> [--spec-file=<abs> | channel flags] [--timeout=<sec>] [--interval=<sec>] [--json]
+                                          manage channels via the running daemon (identity dedupe; quick-create runs the Feishu device flow)
+  sunshinex sunx list [--json] | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json] | show <id|title> [--json] | update <id|title> [--name=<n>] [--group=<id|name>] [--charter-file=<path>] [--model=<id|default>] [--effort=<e|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <name>|rename <id> <name> [--json] | templates list [--json]
+                                          manage Sunx sessions, groups and charter templates via the running daemon (show/update read and edit an existing Sunx; root is fixed after creation)
+  sunshinex projects list [--json] | add (--path=<abs> | --remote-host=<host-id> --path=<abs>) [--name=<display>] [--json] | rename <slug> --name=<display> [--json] | refs <slug> [--json] | delete <slug> [--json]
+                                          manage project workspaces via the running daemon (add registers a local or remote directory; rename changes the display name; refs lists blocking sessions/channels; delete removes app data for the project without touching its source folder)
+  sunshinex remote-hosts list [--json] | add --host=<host> [--username=<u>] [--name=<n>] [--port=<n>] --auth=agent|key|password [--key-path=<path>] [--key-passphrase=<p>] [--password=<p>] [--test] [--json] | update <id> [host flags] [--test] [--json] | remove <id> [--json] | test <id> [--json]
+                                          manage remote SSH hosts via the running daemon (credentials are never printed)
+  flags:
+  --mode=read-only|acceptEdits|full-access
+                                          permission mode (default acceptEdits)
+  --manual / --mode=acceptEdits           serve, preselected session uses acceptEdits permission mode (approvals/asks via GUI)
+  --language={languages}                        UI language (default en)
+  --version                               print CLI version and exit
+  --model=openai|scripted|stub            model backend (default openai)
+  --tier=small|medium|large               model tier (user-level, session-constant)
+  --effort=none|minimal|low|medium|high|xhigh|max
+                                          reasoning effort (request-level)
+  --continue                              TUI, resume latest session
+  --resume                                TUI, open the session picker to resume
+  --worktree[=<name>]                     TUI or run, launch in an isolated git worktree
+  --workdir=<dir>                         workspace directory
+  --add-dir=<dir>                         extend trusted dirs (repeatable)
+  unrecognized bare words exit with an error; run sunshinex help for usage`,
   'common.action.add': 'Add',
   'common.action.back': 'Back',
   'common.action.cancel': 'Cancel',
