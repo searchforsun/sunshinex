@@ -1907,21 +1907,25 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 }.ask-dock .card-option {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 12px; border-radius: var(--radius-md);
-  border: 1px solid var(--border); background: transparent;
+  /* 2026-12-26 用户裁定「ask_question 内部还有一圈边框」：选项卡 1px 边框退役——
+     选中态=中性浅底深一档分层（GUI-STYLE 铁律 5:超椭圆圆角 1px 边框即角部串珠） */
+  border: none; background: transparent;
   color: var(--fg); cursor: pointer; font-size: calc(14px * var(--fz));
-  transition: background 0.16s ease, border-color 0.16s ease;
-}.ask-dock .card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.ask-dock .card-option.checked { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg) 4%, transparent); }.ask-dock .card-option input { position: absolute; opacity: 0; pointer-events: none; } /* 原生控件视觉退役,卡片即选中面 */.ask-dock .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-option.checked .card-option-icon { color: var(--accent); }.ask-dock .card-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }.ask-dock .card-option-desc { color: var(--fg-tertiary); }
+  transition: background 0.16s ease;
+}.ask-dock .card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.ask-dock .card-option.checked { background: color-mix(in srgb, var(--fg) 6%, transparent); }.ask-dock .card-option input { position: absolute; opacity: 0; pointer-events: none; } /* 原生控件视觉退役,卡片即选中面 */.ask-dock .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-option.checked .card-option-icon { color: var(--accent); }.ask-dock .card-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }.ask-dock .card-option-desc { color: var(--fg-tertiary); }
 /* 队列暂停横幅（2026-11-23 用户裁定「中断同时暂停队列」）：首条上侧一行说明+右侧「继续」钮
    （无框无图标纯文字钮;2026-11-23 用户二轮裁定:横幅底色=左菜单同款 surface-under,继续钮去蓝色
    ——中性前景色,hover 提亮,与队列动作钮同语言） */.steer-paused { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-under); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.steer-resume { border: none; background: none; padding: 2px 6px; border-radius: var(--radius-sm); color: var(--fg-secondary); font: inherit; font-size: calc(14px * var(--fz)); cursor: pointer; flex: none; }.steer-resume:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
-/* Other=自由输入卡(合二为一):✎+输入框,聚焦/有字即 custom 选中态 */.ask-dock .card-custom-card {
+/* Other=自由输入卡(合二为一):✎+输入框,聚焦/有字即 custom 选中态 */
+/* 2026-12-26 用户裁定同上：自由输入卡 1px 边框退役——有字/聚焦=浅底一档,选中=浅底两档 */
+.ask-dock .card-custom-card {
   flex: none;
   display: flex; align-items: center; gap: 10px;
   padding: 8px 12px; border-radius: var(--radius-md);
-  border: 1px solid var(--border); background: transparent;
-  transition: border-color 0.16s ease;
-}.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within { border-color: var(--border-strong); }/* 自由输入卡聚焦/有字=选中态:线框加深+中性浅底(2026-12-01 用户裁定「去掉忽然的蓝色边框和区域」,蓝仅保留在 ✎ 图标) */
-.ask-dock .card-custom-card.active { border-color: var(--border-strong); background: color-mix(in srgb, var(--fg) 4%, transparent); }
+  border: none; background: transparent;
+  transition: background 0.16s ease;
+}.ask-dock .card-custom-card.filled, .ask-dock .card-custom-card:focus-within { background: color-mix(in srgb, var(--fg) 3%, transparent); }/* 自由输入卡聚焦/有字=选中态:中性浅底分层(2026-12-01 用户裁定「去掉忽然的蓝色边框和区域」,蓝仅保留在 ✎ 图标) */
+.ask-dock .card-custom-card.active { background: color-mix(in srgb, var(--fg) 6%, transparent); }
 .ask-dock .card-custom-card.active .card-option-icon { color: var(--accent); }.ask-dock .card-custom-card .card-option-icon { display: inline-flex; flex: none; color: var(--fg-tertiary); }.ask-dock .card-custom-card.filled .card-option-icon, .ask-dock .card-custom-card:focus-within .card-option-icon { color: var(--fg); }.ask-dock .card-custom {
   flex: 1; min-width: 0; background: transparent; color: var(--fg);
   border: none; outline: none; padding: 0;

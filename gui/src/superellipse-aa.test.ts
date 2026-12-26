@@ -288,10 +288,14 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     expect(css).toContain('--surface-soft: #f2f2f2');
     expect(css).toMatch(/\[data-theme='light'\] :is\(\s*\.sx-tab\.active/);
     expect(css).toContain('color-mix(in srgb, var(--fg) 6%, transparent)');
-    // 蓝色只留在特殊图标：ask 选中卡/自由输入聚焦态为中性线框+浅底，重试图标 hover 不变蓝
-    expect(css).toContain('.ask-dock .card-option.checked { border-color: var(--border-strong)');
-    expect(css).toContain('.ask-dock .card-custom-card.active { border-color: var(--border-strong)');
-    expect(css).toMatch(/\.ask-dock \.card-option\.checked \{([^}]*)\}/);
+    // 蓝色只留在特殊图标：ask 选中卡/自由输入聚焦态为无边框中性浅底深浅分层
+    // （2026-12-26 用户裁定「ask_question 内部还有一圈边框」——选项/自由输入卡 1px 边框退役），
+    // 重试图标 hover 不变蓝
+    expect(css).toMatch(/\.ask-dock \.card-option \{[^}]*border: none;/);
+    expect(css).toMatch(/\.ask-dock \.card-option\.checked \{ background: color-mix\(in srgb, var\(--fg\) 6%, transparent\)/);
+    expect(css).toMatch(/\.ask-dock \.card-custom-card \{[^}]*border: none;/);
+    expect(css).toMatch(/\.ask-dock \.card-custom-card\.active \{ background: color-mix\(in srgb, var\(--fg\) 6%, transparent\)/);
+    expect(css).not.toMatch(/\.ask-dock \.(?:card-option\.checked|card-custom-card\.active) \{[^}]*border-color/);
     expect(/\.ask-dock \.card-option\.checked \{([^}]*)\}/.exec(css)![1]).not.toContain('var(--accent)');
     expect(css).toContain('.sx-expose-retry-icon:hover { border-color: var(--border-strong); color: var(--fg)');
     expect(css).not.toMatch(/\.sx-raw-editor:focus \{[^}]*var\(--accent\)/);
