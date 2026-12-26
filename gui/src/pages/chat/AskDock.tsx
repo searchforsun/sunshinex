@@ -58,9 +58,10 @@ export function AskDock(props: AskDockProps): JSX.Element {
     <div className="ask-top-line">
       <span className="ask-source-who">
         <span>{t('From', '来自')}</span>
-        <AgentLogo label={askedBy.label} size={14} />
-        <button type="button" className="ask-card-agent-link" onClick={() => onOpenAgent?.(askedBy.label, askedBy.label)}>
-          {askedBy.label}
+        {/* 图标+名称一体钮:全蓝,hover 整体下划线,字号 14px(2026-12-26 用户裁定) */}
+        <button type="button" className="ask-card-agent-link ask-source-unit" onClick={() => onOpenAgent?.(askedBy.label, askedBy.label)}>
+          <AgentLogo label={askedBy.label} size={14} />
+          <span>{askedBy.label}</span>
         </button>
       </span>
       {pager}

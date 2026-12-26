@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { augmentGuiLocalCommands } from './use-command-palette';
+
+/** GUI 本地命令并入 /commands 载荷锚（2026-12-26 用户报障「/btw /side 怎么没有」）：
+ *  /btw /side 为客户端拦截面命令，daemon 清单不含——渲染面增广入功能段（/compact 前）
+ *  并置 supported/freeText（面板展示与提交门控两消费面同源）。 */
+
+describe('augmentGuiLocalCommands', () => {
+  it('并入 /btw /side 于功能段（/compact 前），置 supported+freeText，描述兜底', () => {
+    const d = augmentGuiLocalCommands({
+      commands: ['/init', '/goal', '/compact', '/status', '/memory'],
+      descriptions: { init: 'analyze the project and write AGENTS.md' },
+      supported: ['/init', '/goal', '/compact', '/status', '/memory'],
+      argless: ['/status'],
+      freeText: ['/compact'],
+    });
+    expect(d.commands).toEqual(['/init', '/goal', '/btw', '/side', '/compact', '/status', '/memory']);
+    expect(d.supported).toContain('/btw');
+    expect(d.supported).toContain('/side');
+    expect(d.freeText).toContain('/btw');
+    expect(d.freeText).toContain('/side');
+    expect(d.argless).toEqual(['/status']);
+    expect(d.descriptions.btw).toBe('quick questions in a side session');
+  });
+
+  it('已含 /btw（未来 daemon 收编）零重复；无 freeText 载荷（旧 daemon）照样补齐', () => {
+    const d = augmentGuiLocalCommands({
+      commands: ['/btw', '/compact'],
+      descriptions: {},
+      supported: ['/btw'],
+    });
+    expect(d.commands).toEqual(['/btw', '/side', '/compact']);
+    expect(d.supported).toEqual(['/btw', '/side']);
+    expect(d.freeText).toEqual(['/btw', '/side']); // 旧 daemon 无 freeText 载荷=两命令齐补
+  });
+});
