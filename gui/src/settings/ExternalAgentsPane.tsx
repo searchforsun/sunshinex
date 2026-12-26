@@ -9,6 +9,7 @@ import { SecretInput, Select } from '../components/controls';
 import { BusyContent } from '../components/busy';
 import { resourceCacheKey, useResourcePane } from './use-resource-pane';
 import { randomUuid } from '../../../src/ids';
+import { EXTERNAL_AGENT_PRESETS } from '../../../src/config/external-agent-presets';
 import { useAutoToast } from '../use-auto-toast';
 import { createPersistedRegistry } from '../components/persisted-registry';
 import { presetIdOfEntry, presetLogoOf, presetLogoOfEntry, presetNameOf, setExtAgentEntries } from '../ext-agent-logos';
@@ -46,7 +47,8 @@ import type { AcpRegistryAgentView, ExternalAgentEntryView, ExternalAgentProbeVi
  * probeArgs 字段已从 GUI 退役（配置键保留供手编）。
  *
  * **编辑弹窗**：preset 下拉 → id（编辑态锁定）→ name/description/command/args → 会话默认档位
- * model/mode（可选,仅 acp 传输消费）→ env 键值行 → config 键值行（string|boolean 逐行切型,
+ * model/mode（可选,仅 acp 传输消费）→ env 键值行（播种滤除与预置缺省键值全等的行,spec §4.2
+ * 不把预置缺省沉淀为 entry 覆盖键）→ config 键值行（string|boolean 逐行切型,
  * external-acp spec §4.1 默认值三键）→ 审批 Select（选项 i18n 双语:询问/拒绝/允许）→ dialect
  * Select（仅 custom 条目显示,四值闭集,普通字段位——高级折叠已退役）。**添加变体**（spec §2.1
  * 显式变体入口）：编辑态按钮,预填当前条目全字段,id 换 base+随机后缀转新增态,保存即 add。
@@ -194,10 +196,16 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       setForm({ editing: false, originalId: '', preset: '', id: `custom-${randomUuid().slice(0, 8)}`, name: '', description: '', command: '', argsText: '', model: '', mode: '', configRows: [], envRows: [], variantHint: false, approval: 'ask', dialect: 'text' });
       return;
     }
+    // env 播种滤除预置缺省沉淀（spec §4.2）：GET 面条目 env 是合并产物（预置缺省+用户覆盖）——
+    // 键值与预置缺省全等的行是装载面合成产物,随保存回写即沉淀成 entry 覆盖键（未来预置缺省改版
+    // 被陈旧落盘键遮蔽）;只播种用户真实覆盖（键不在预置缺省,或同键异值）。custom/表外/版本漂移
+    // 条目预置解析失败（presetIdOfEntry undefined）无缺省可比 → 全行播种
+    const presetId = presetIdOfEntry(e);
+    const presetEnv = presetId !== undefined ? EXTERNAL_AGENT_PRESETS[presetId]?.env : undefined;
     setForm({
       editing: true,
       originalId: e.id,
-      preset: presetIdOfEntry(e) ?? '',
+      preset: presetId ?? '',
       id: e.id,
       name: e.name,
       description: e.description ?? '',
@@ -206,7 +214,9 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       model: e.model ?? '',
       mode: e.mode ?? '',
       configRows: Object.entries(e.config ?? {}).map(([key, value]) => ({ key, value: String(value), isBool: typeof value === 'boolean' })),
-      envRows: Object.entries(e.env ?? {}).map(([key, value]) => ({ key, value })),
+      envRows: Object.entries(e.env ?? {})
+        .filter(([key, value]) => presetEnv?.[key] !== value)
+        .map(([key, value]) => ({ key, value })),
       variantHint,
       approval: e.approval ?? 'ask',
       dialect: e.dialect,

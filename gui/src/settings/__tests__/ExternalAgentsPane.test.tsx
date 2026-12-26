@@ -5,7 +5,7 @@ import { ExternalAgentsPane, PROBE_STORE } from '../ExternalAgentsPane';
 import type { ExternalAgentsPaneConn } from '../ExternalAgentsPane';
 import type { Connection } from '../../connection';
 import type { AcpRegistryAgentView, ExternalAgentEntryView, ExternalAgentProbeView, SettingsView } from '../../connection-types';
-import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agents';
+import { EXTERNAL_AGENT_PRESETS } from '../../../../src/config/external-agent-presets';
 
 /**
  * ExternalAgentsPane 直测(外置智能体设置页,plan Task 12 五场景 + 2026-12-19 截图评审七改+
@@ -309,6 +309,66 @@ describe('ExternalAgentsPane 默认值三键与变体', () => {
       id: expect.stringMatching(/^codex-[0-9a-f]{8}$/),
       entry: { preset: 'codex', name: 'Codex', command: 'codex', args: ['exec', '--json', '-'], approval: 'ask' },
     }]));
+  });
+});
+
+describe('ExternalAgentsPane env 播种滤除（spec §4.2 预置缺省不沉淀）', () => {
+  it('预置条目合并 env 与预置缺省键值全等的行不播种（编辑弹窗零行/update 载荷零 env 键）;用户新增覆盖行只携该键', async () => {
+    const conn = connOf(viewOf([
+      entryOf({
+        id: 'claude-acp-main', name: 'Claude ACP', transport: 'acp', command: 'npx',
+        args: ['-y', '@agentclientprotocol/claude-agent-acp@0.119.2'], dialect: 'acp',
+        // GET /settings 面合并 env（预置缺省+用户覆盖）——此例纯预置缺省（quick-add 后原样编辑的最常见形态）
+        env: { CLAUDE_AGENT_ACP_EXPERIMENTAL_V2: '0' },
+      }),
+    ]));
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('Claude ACP');
+    fireEvent.click(screen.getByLabelText('编辑 Claude ACP'));
+    await screen.findByText('编辑 claude-acp-main');
+    // 预置缺省行不播种：弹窗 env 零行（旧行为把 '0' 当用户覆盖回写=沉淀,预置缺省改版被陈旧落盘键遮蔽）
+    expect(document.querySelectorAll<HTMLElement>('.sx-ext-env-row')).toHaveLength(0);
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toEqual([{
+      op: 'update',
+      id: 'claude-acp-main',
+      entry: { preset: 'claude-acp', name: 'Claude ACP', command: 'npx', args: ['-y', '@agentclientprotocol/claude-agent-acp@0.119.2'], approval: 'ask' },
+    }])); // 载荷零 env 键——未提字段不动（catalog 增量语义）
+    // 用户新增覆盖行 → 只该键随载荷
+    fireEvent.click(screen.getByLabelText('编辑 Claude ACP'));
+    await screen.findByText('编辑 claude-acp-main');
+    fireEvent.click(screen.getByText('+ 新增环境变量'));
+    fireEvent.change(screen.getByLabelText('变量名'), { target: { value: 'MY_API_KEY' } });
+    fireEvent.change(screen.getByLabelText('变量值'), { target: { value: 'sk-1' } });
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toHaveLength(2));
+    expect((conn.opCalls[1] as { entry: { env?: Record<string, string> } }).entry.env).toEqual({ MY_API_KEY: 'sk-1' });
+  });
+
+  it('同键异值覆盖与表外键都播种;custom 条目（预置特征解析失败）env 全行播种', async () => {
+    const conn = connOf(viewOf([
+      entryOf({
+        id: 'auggie-main', name: 'Auggie', transport: 'acp', command: 'npx',
+        args: ['-y', '@augmentcode/auggie@1.3.1', '--acp'], dialect: 'acp',
+        env: { AUGMENT_DISABLE_AUTO_UPDATE: '0', MY_TOKEN: 'abc' }, // 同键异值覆盖（'0'≠预置缺省 '1'）+表外新增键
+      }),
+      entryOf({ id: 'my-agent', name: 'My Agent', transport: 'acp', command: 'myagent-acp', args: [], dialect: 'acp', env: { FOO: 'bar' } }),
+    ]));
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByLabelText('编辑 Auggie'); // 卡片装载完成（「Auggie」文本与快速添加行按钮重名,以编辑钮为锚）
+    fireEvent.click(screen.getByLabelText('编辑 Auggie'));
+    await screen.findByText('编辑 auggie-main');
+    expect(document.querySelectorAll<HTMLElement>('.sx-ext-env-row')).toHaveLength(2);
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toHaveLength(1));
+    expect((conn.opCalls[0] as { entry: { env?: Record<string, string> } }).entry.env).toEqual({ AUGMENT_DISABLE_AUTO_UPDATE: '0', MY_TOKEN: 'abc' });
+    // custom 条目预置特征解析失败 → env 全行播种（无预置缺省可比,spec §4.2 只约束预置条目）
+    fireEvent.click(screen.getByLabelText('编辑 My Agent'));
+    await screen.findByText('编辑 my-agent');
+    expect(document.querySelectorAll<HTMLElement>('.sx-ext-env-row')).toHaveLength(1);
+    fireEvent.click(screen.getByText('保存'));
+    await waitFor(() => expect(conn.opCalls).toHaveLength(2));
+    expect((conn.opCalls[1] as { entry: { env?: Record<string, string> } }).entry.env).toEqual({ FOO: 'bar' });
   });
 });
 
