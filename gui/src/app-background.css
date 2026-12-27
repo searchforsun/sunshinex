@@ -252,7 +252,29 @@ html[data-app-bg] :is(
   .plan-card .card-actions button,
   .pending-card .card-actions button,
   .sx-settings-save
-):hover:not(:disabled) { background: transparent; } /* hover 不变色(2026-12-27 用户裁定「hover 适配透明色不要变色」:撤实底钮的 hover 变底,透明恒透明) */
+):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 10%, transparent); /* hover=透明度变化(中性 fg 混入,不改色相) */
+  border-color: color-mix(in srgb, var(--fg) 32%, transparent); /* 边框亮度提一档标识 hover */
+}
+/* 亮色 se-aa 玻璃贴图排除(2026-12-27 用户裁定「设置页亮色与暗色一样透明」):
+   html[data-theme=light][data-se-aa=1] 给设置卡挂 border-image 白实九宫格贴图(不透明白卡),
+   透明背景模式下设置卡退出贴图→透明+边框线,壁纸经卡面透出与暗色一致 */
+html[data-app-bg][data-theme='light'][data-se-aa='1'] .sx-settings-overlay :is(
+  .sx-card,
+  .sx-settings-card,
+  .sx-mcp-card,
+  .sx-agent-card,
+  .sx-agent-builtin,
+  .sx-provider-card,
+  .sx-rc,
+  .sx-perm-col,
+  .sx-shortcuts-group,
+  .sx-card-form
+) {
+  background: transparent;
+  border-image: none;
+  border: 1px solid var(--border);
+}
 html[data-app-bg] .sx-change.open .sx-change-row {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
   box-shadow: inset 0 0 0 1px var(--border);
