@@ -15,6 +15,8 @@ export function userNotice(
   key: MessageKey,
   params?: Readonly<Record<string, string | number>>,
 ): { text: string; i18n: I18nSidecar } {
+  // 复数键铸造裁定：恒取 other 形态 en=daemon 固定不变形模板的字节保真（daemon 不按计数屈折英文，
+  // n=1 也发 `Cleared 3 queued messages` 同形串）；en 屈折属 P5 打磨（需改 daemon 组合串），非缺陷。
   const en = entryTexts(key)?.text.en;
   // en 缺失理论不可达（locale 覆盖由 messages.coverage.test 强制）；防御性回退 raw key 且 sidecar 照附
   const text = en === undefined ? key : interpolate(en, params ?? {});

@@ -83,3 +83,11 @@ test('userNotice: param-less keys omit the sidecar params field entirely', () =>
   assert.equal(n.i18n.key, 'common.action.save');
   assert.ok(!('params' in n.i18n));
 });
+
+test('userNotice: plural keys mint the other form en — daemon fixed uninflexed template, byte-faithful', () => {
+  // 裁定：daemon 英文为固定不变形模板（n=1 也发 `Cleared 3 queued messages` 同形串），
+  // entryTexts().text.en（other 形态）铸造=daemon 实际串的字节保真；
+  // en 屈折属 P5 打磨（需改 daemon 组合串），非缺陷——本断言钉住铸造不按计数屈折。
+  const n = userNotice('notice.chat.cleared', { count: 1 });
+  assert.equal(n.text, 'Cleared 1 queued messages'); // other 形态，非 one 形态 'message'
+});
