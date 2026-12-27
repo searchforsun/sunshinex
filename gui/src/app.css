@@ -1565,16 +1565,25 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   -webkit-mask-position: center; mask-position: center;
   -webkit-mask-size: 12px 12px; mask-size: 12px 12px;
 }
+
+/* cmd/skill 图标=14px lucide 绝对定位(2026-12-27 用户裁定「去掉 / 渲染成图标」——窄 mask 旧形态
+   退役):右缘贴词首、向左延伸占 / 字形+前导空档;/ 字形透明保 advance,层对齐仍由文本驱动零偏移;
+   用户气泡/队列/正文命令渲染不变(气泡=14px 内联图标+词) */
+.sx-composer-highlight .hn-ico-abs { position: relative; }
+.sx-composer-highlight .hn-ico-abs .hn-sym-t-abs { color: transparent; }
+.sx-composer-highlight .hn-ico-abs .hn-sym-ico-abs {
+  position: absolute;
+  right: calc(100% - 2px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  pointer-events: none;
+}
+
 .sx-composer-highlight .hn-agent .hn-sym-t { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8V4H8'/%3E%3Crect width='16' height='12' x='4' y='8' rx='2'/%3E%3Cpath d='M2 14h2'/%3E%3Cpath d='M20 14h2'/%3E%3Cpath d='M15 13v2'/%3E%3Cpath d='M9 13v2'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8V4H8'/%3E%3Crect width='16' height='12' x='4' y='8' rx='2'/%3E%3Cpath d='M2 14h2'/%3E%3Cpath d='M20 14h2'/%3E%3Cpath d='M15 13v2'/%3E%3Cpath d='M9 13v2'/%3E%3C/svg%3E"); }
 .sx-composer-highlight .hn-team .hn-sym-t { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
-.sx-composer-highlight .hn-cmd .hn-sym-t, .sx-composer-highlight .hn-skill .hn-sym-t {
-  /* 2026-12-10 同上: / 字形 advance ~4.6px,扩盒后 mask 10px(旧 8px 被裁到 ~4.6px) */
-  padding: 0 1.9px 0 3.5px; margin: 0 -1.9px 0 -3.5px;
-  color: transparent; background-color: var(--accent);
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-position: center; mask-position: center;
-  -webkit-mask-size: 10px 10px; mask-size: 10px 10px;
-}
 .sx-composer-highlight .hn-sym-t.hn-cmd { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3'/%3E%3C/svg%3E"); }
 .sx-composer-highlight .hn-sym-t.hn-skill { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/%3E%3Cpath d='M20 3v4'/%3E%3Cpath d='M22 5h-4'/%3E%3C/svg%3E"); }
 
@@ -6977,6 +6986,11 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
    其余=Goal 旗靶,状态图标/耗时/创建时间撤出芯片——耗时/创建时间归目标卡卡头右侧):
    名称限宽裁切+恒隐现渐隐(超宽即落 data-cut 掩码,不只在 hover),hover 跑马灯轮转全文
    (侧栏 title-marquee 同一控制器;环形副本=data-marquee-copy 伪元素) */
+/* 芯片宿主槽=chat-dyn-buttons 同族收缩语言(2026-12-27 用户裁定「参考已有的待办等显示逻辑:
+   缩窄应用宽度时自动隐现,直至不显示」):flex-shrink 999+min-width 0+overflow hidden,顶栏挤窄时
+   槽先缩、RO 判溢出挂 tight 右缘渐隐,槽到 0 宽=整体自然消失 */
+.goal-top-chip-slot { display: inline-flex; align-items: center; flex: 0 999 auto; min-width: 0; overflow: hidden; }
+.goal-top-chip-slot.tight { mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
 .goal-top-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 6px; border: none; border-radius: 9999px; background: transparent; color: var(--fg-icon); font-size: calc(14px * var(--fz)); cursor: pointer; white-space: nowrap; }
 .goal-top-chip:hover { color: var(--fg); }
 .goal-top-chip .run-spinner { width: 13px; height: 13px; flex: none; }
@@ -7016,7 +7030,7 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-card-error { color: var(--err); font-size: calc(13px * var(--fz)); }
 .goal-iters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .goal-iter { border-radius: var(--radius-sm); }
-.goal-iter-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 2px; border: none; background: transparent; color: var(--fg-secondary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; text-align: left; }
+.goal-iter-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0 4px 2px; border: none; background: transparent; color: var(--fg-secondary); font: calc(14px * var(--fz)) var(--font-ui); cursor: pointer; text-align: left; }
 .goal-iter-head:hover { color: var(--fg); }
 /* 数字徽标=圆形环线(2026-12-27 用户裁定「参考待办是圆形的环线」=.todo-dot 同族描边环,
    透明底描边;状态色走环色+字色,不做填充面) */
@@ -7034,7 +7048,6 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-iter-status.passed { color: var(--ok); }
 .goal-iter-status.failed, .goal-iter-status.impossible { color: var(--err); }
 .goal-iter-status.running, .goal-iter-status.verifying { color: var(--fg-secondary); }
-.goal-iter-time { flex: none; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); font-variant-numeric: tabular-nums; }
 /* 展开体=后台命令展开同族边框容器(bg-detail 语言:1px 边框+代码面圆角井,2026-12-27 用户
    裁定「判据也包裹在一个边框中」) */
 .goal-iter-body { padding: 4px 0 8px 0; display: flex; flex-direction: column; gap: 5px; } /* 展开体贴卡片内容缘(2026-12-27 用户裁定「展开的边框线太宽,参考后台命令」:撤 26px 左缩进,判据框与后台命令 .bg-output 同宽对齐) */ /* 分割横线退役(2026-12-27 用户裁定「去掉多余的展开横线」:判据框自带边框) */
@@ -7046,4 +7059,4 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-criterion-desc { flex: 1; min-width: 0; color: var(--fg); overflow-wrap: anywhere; }
 .goal-criterion-evidence { flex-basis: 100%; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); overflow-wrap: anywhere; }
 .goal-iter-empty { color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
-.sx-session-row .session-goal-sub { color: var(--fg-tertiary); margin-left: 6px; }
+

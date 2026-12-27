@@ -392,32 +392,39 @@ describe('未知协议/原始目标标签不外露字段', () => {
   });
 });
 
-describe('命令实体气泡/队列面纯文本态', () => {
-  // 2026-12-27 用户报障「⌘ status 芯片 pill 不是普通用户气泡」：服务端命令行落档是
-  // mdlink 形态，此前走 EntityLinkChip（⌘ 图标+胶囊）与手打斜杠 token 臂（纯 accent 文本）分叉，
-  // 乐观回显/权威行两态跳变；现两形态在气泡/队列面统一纯 accent 文本 `/名称`。
-  it('mdlink 与 ⟦token⟧ 两形态均渲染纯文本 /名称，无 chip 无图标；composer 高亮层与模型 md 芯片不受影响', () => {
-    // 转录气泡：服务端命令行 mdlink 形态（协议命令本地回显跳过，气泡即此形态）
+describe('命令实体气泡/队列面图标芯片(2026-12-27 用户复裁定「系统命令 chip 渲染成图标」——纯文本态退役)', () => {
+  // 服务端命令行落档 mdlink 形态与 ⟦token⟧ 队列/退回形态在气泡/队列面统一 EntityLinkChip 图标芯片
+  // (⌘ 图标+名称);手打斜杠 token 臂同渲 14px 内联图标+词;输入框高亮层 cmd 实体=/ 字形透明占位+
+  // 14px 绝对图标(去 / 渲染成图标);模型输出 md 芯片照旧
+  it('mdlink 与 ⟦token⟧ 两形态均渲染图标芯片(⌘ 图标在座),气泡/队列两态同构', () => {
     const bubble = render(<div>{renderMentionSpans('[status](cmd:status)')}</div>);
-    const cmdSpan = bubble.container.querySelector('.hn-cmd');
-    expect(cmdSpan).not.toBeNull();
-    expect(cmdSpan?.textContent).toBe('/status');
-    expect(bubble.container.querySelector('.entity-link')).toBeNull();
-    expect(bubble.container.querySelector('svg')).toBeNull();
-    // 队列/编辑回填：⟦   status⟧ token 形态同构
+    const chip = bubble.container.querySelector('.entity-link');
+    expect(chip).not.toBeNull(); // 图标芯片(mdlink 臂直出芯片,兄弟节点)
+    expect(chip?.querySelector('.entity-chip-ico')).not.toBeNull(); // ⌘ 图标(EntityChipIcon cmd)
+    expect(chip?.textContent).toContain('status');
     const ledger = new Map<string, EntityRef>();
     const tok = mintEntityToken({ kind: 'cmd', id: 'status', label: 'status' }, '', ledger);
     const queued = render(<div>{renderMentionSpans(tok, undefined, undefined, undefined, false, null, ledger)}</div>);
-    expect(queued.container.querySelector('.hn-cmd')?.textContent).toBe('/status');
-    expect(queued.container.querySelector('.entity-link')).toBeNull();
-    expect(queued.container.querySelector('svg')).toBeNull();
-    // 输入框高亮层（composer=true）保持原文等宽高亮态，不受气泡规则影响
+    expect(queued.container.querySelector('.entity-link .entity-chip-ico')).not.toBeNull();
+  });
+
+  it('手打斜杠 token(带参)气泡=14px 内联图标+词;输入框=/ 字形透明占位+14px 绝对图标(去 / 渲染成图标)', () => {
+    setKnownSlashCommands(['/goal', '/status'], []); // knownSlashKinds 注册(图标判型数据面)
+    const bubble = render(<div>{renderMentionSpans('/goal 把 src 下所有 .ts 文件的行数统计写入报告')}</div>);
+    const hn = bubble.container.querySelector('.hn-cmd');
+    expect(hn).not.toBeNull();
+    expect(hn?.querySelector('.hn-sym-ico svg')).not.toBeNull(); // 14px 内联图标
+    expect(hn?.textContent).toContain('goal');
     const comp = render(
-      <div className="sx-composer-highlight">{renderMentionSpans('[status](cmd:status)', undefined, undefined, undefined, true)}</div>,
+      <div className="sx-composer-highlight">{renderMentionSpans('/status 查看状态', undefined, undefined, undefined, true)}</div>,
     );
-    expect(comp.container.querySelector('.hn-entity-raw')).not.toBeNull();
-    expect(comp.container.querySelector('.hn-cmd')).toBeNull();
-    // 模型输出 md（md-render 面）命令芯片照旧——纯文本态只属用户消息面
+    const abs = comp.container.querySelector('.hn-cmd.hn-ico-abs');
+    expect(abs).not.toBeNull();
+    expect(abs?.querySelector('.hn-sym-t-abs')).not.toBeNull(); // / 字形透明占位保 advance
+    expect(abs?.querySelector('.hn-sym-ico-abs svg')).not.toBeNull(); // 14px 绝对图标
+  });
+
+  it('模型输出 md(md-render 面)命令芯片照旧——图标芯片语言全消息面一致', () => {
     const modelMd = render(
       <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
         {'<cmd:status>'}

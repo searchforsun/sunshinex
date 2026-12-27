@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { zoomScale } from './ui-zoom';
 import { t } from './i18n';
 import { FileIcon } from './file-icon';
-import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
+import { Check, Command, Copy, FileText, Globe, ListTodo, Sparkles, SquareTerminal } from 'lucide-react';
 import { Users } from 'lucide-react';
 import { AgentLogo, agentLogoMaskUrl } from './components/agent-logo';
 import { extAgentIdOf, extAgentLogoOf, noteSubagentExternal } from './ext-agent-logos';
@@ -391,13 +391,8 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
             </span>
           );
         }
-        // 命令实体 mdlink（面板芯片展开落档/服务端命令行形态）在气泡/队列面：纯 accent 文本行
-        // `/名称`——与手打斜杠 token 臂（下方 cmd/skill 分支）同构，乐观回显与权威行、手打与
-        // 芯片两提交形态同渲染零跳变，⌘ 图标与 chip 胶囊不再出现（2026-12-27 用户报障
-        // 「⌘ status 芯片 pill 不是普通用户气泡」）；其余实体芯片（会话/子智能体/团队等）照旧
-        if (entity.kind === 'cmd') {
-          return <span key={i} className="hn hn-cmd">{`/${entity.label}`}</span>;
-        }
+        // 命令实体 mdlink（面板芯片展开落档/服务端命令行形态）→ EntityLinkChip 图标芯片
+        // （2026-12-27 用户复裁定「系统命令 chip 渲染成图标」——纯文本态退役；其余实体照旧）
         return <EntityLinkChip key={i} entity={entity} label={rawEntityLabel ? entity.label : full} />;
       }
       const anchorM = / (L\d+(?:-L\d+)?)$/.exec(full);
@@ -497,10 +492,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
             </span>
           );
         }
-        // 命令实体 token（⟦   名称⟧ 队列/退回形态）同 mdlink 臂：纯 accent 文本 `/名称`
-        if (entity.kind === 'cmd') {
-          return <span key={i} className="hn hn-cmd">{`/${entity.label}`}</span>;
-        }
+        // 命令实体 token（⟦   名称⟧ 队列/退回形态）→ EntityLinkChip 图标芯片（同 mdlink 臂复裁定）
         return <EntityLinkChip key={i} entity={entity} label={inner} />;
       }
       // composer/编辑卡:按草稿顺序重编号(编号一致性,见 refSeq 注);键(tk.text)不变。
@@ -600,17 +592,25 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       // 解析器未命中时回落已注册命令/技能表（欢迎页无解析器；插件技能同时注册全名与裸名叶）
       const iconKind = slashIconResolver?.(word, tk.kind) ?? knownSlashKind(word) ?? null;
       if (iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
-      // 气泡/队列(composer 缺席):纯 accent 文本行——无 ⌘ 图标无 chip 框,行距与常规用户消息
-      // 一致;乐观回显与权威行两态渲染同构,高度不因合入切换(2026-12-26 用户裁定「识别成插入
-      // 气泡,行距短,动态变化」)。
+      // 气泡/队列(composer 缺席):14px 内联图标+词(2026-12-27 用户复裁定「系统命令 chip
+      // 渲染成图标」——纯文本态退役);乐观回显与权威行两态渲染同构
       if (composer !== true) {
-        return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
+        const Ico = iconKind === 'cmd' ? Command : Sparkles;
+        return (
+          <span key={i} className={`hn hn-${tk.kind}`}>
+            <span className="hn-sym-ico" aria-hidden="true"><Ico size={14} strokeWidth={1.75} /></span>
+            {word}
+          </span>
+        );
       }
-      // 输入框(镜像宽度硬约束):图标 mask 画进透明 / 字形框——同 $/# 手法,padding+负 margin
-      // 扩绘制盒到 10px(advance 不变);/ 字形仅 ~4.6px,右侧仍会压首字符 bearing ~2px。
+      // 输入框(镜像宽度硬约束):/ 字形透明保 advance,14px 图标绝对定位右缘贴词首、向左延伸
+      // 占 / 字形+前导空档(2026-12-27 用户裁定「去掉 / 渲染成图标」——窄 mask 旧形态退役;
+      // 层对齐仍由文本驱动零偏移);用户气泡/队列/正文命令渲染不变
+      const Ico = iconKind === 'cmd' ? Command : Sparkles;
       return (
-        <span key={i} className={`hn hn-${tk.kind}`}>
-          <span className={`hn-sym-t hn-${iconKind}`} aria-hidden="true">/</span>
+        <span key={i} className={`hn hn-${tk.kind} hn-ico-abs`}>
+          <span className="hn-sym-t-abs" aria-hidden="true">/</span>
+          <span className="hn-sym-ico-abs" aria-hidden="true"><Ico size={14} strokeWidth={1.75} /></span>
           {word}
         </span>
       );
