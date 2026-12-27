@@ -2,8 +2,9 @@
  * sunshinex i18n（界面词表查询面，离线）：
  * - --keys=<key,...>：读新语义词库查询索引（src/i18n/generated/catalog.generated.ts），返回稳定
  *   语义 key 的当前语言文本与 description；creator skills 的稳定查询面（spec P0/P4 演进）；
- * - --labels=<English UI label,...>：并查（迁移不掉词）：新目录 en 文本（大小写不敏感）反查
- *   surface:'label' 词条优先，旧自动生成 t(en,zh) 目录兜底（P5 清除）。
+ * - --labels=<English UI label,...>：并查（迁移不掉词）：新目录 en 文本（大小写不敏感）反查——
+ *   surface:'label' 词条优先，无 label 命中时其余 surface（button/error/notice 等动作与状态词）同域兜底
+ *   （GUI 批次迁移把动作钮词迁成 button 面语义 key，解析域随行否则迁移掉词），旧自动生成 t(en,zh) 目录兜底（P5 清除）。
  */
 import { getLanguage, t, type Language } from '../../i18n';
 import { I18N_CATALOG, type I18nCatalogEntry } from '../../i18n-catalog.generated';
@@ -23,7 +24,8 @@ export interface LabelLookupResult {
 
 /**
  * 标签并查纯函数（测试可注入新/旧目录夹具）。逐标签解析序：
- * ① 新目录 label 词条 en 反查——唯一命中（或多命中同值）→ 当前语言 text（有 description 则附）；
+ * ① 新目录词条 en 反查（label 面命中优先；仅非 label 面命中时以其为解析域——迁移掉词防护）——
+ *   唯一命中（或多命中同值）→ 当前语言 text（有 description 则附）；
  *   多命中异值属真歧义：交旧目录裁决（保持现行为取值），旧目录也无 → ambiguous（可判定，不静默选一个）；
  * ② 新目录未命中 → 旧目录精确匹配（现行为）；③ 都未命中 → missing。
  * terms/descriptions 以命中词条英文原文为键；同值多命中时优先精确大小写命中
@@ -50,7 +52,9 @@ export function lookupLabel(
     const wanted = raw.trim();
     if (wanted === '') continue;
     const wantedLc = wanted.toLowerCase();
-    const hits = index.filter((e) => e.surface === 'label' && e.text.en.toLowerCase() === wantedLc);
+    const matched = index.filter((e) => e.text.en.toLowerCase() === wantedLc);
+    const labelHits = matched.filter((e) => e.surface === 'label');
+    const hits = labelHits.length > 0 ? labelHits : matched;
     if (hits.length === 0) {
       const hit = legacy.find((e) => e.en.toLowerCase() === wantedLc);
       if (hit === undefined) {

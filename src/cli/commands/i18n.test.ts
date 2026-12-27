@@ -13,6 +13,10 @@ function labelEntry(key: string, en: string, zh: string, description?: { en: str
   return { key, params: {}, surface: 'label', text: { en, zh }, description: description ?? {} };
 }
 
+function surfaceEntry(key: string, surface: QueryIndexEntry['surface'], en: string, zh: string): QueryIndexEntry {
+  return { key, params: {}, surface, text: { en, zh }, description: {} };
+}
+
 function legacyEntry(en: string, zh: string): I18nCatalogEntry {
   return { en, zh };
 }
@@ -232,4 +236,23 @@ test('lookupLabel keys case-variant same-value multi-hit by requested casing', (
   const en = lookupLabel(['Agent Teams'], 'en', index, legacy);
   assert.equal(en.terms['Agent Teams'], 'Agent Teams');
   assert.equal(en.terms['Agent teams'], undefined);
+});
+
+test('lookupLabel falls back to non-label surfaces so migration never drops a word (P4b 批2: McpPane Test→common.action.test)', () => {
+  // 动作钮词迁移后落 button 面（如 McpPane t('Test','测试') → common.action.test）——解析域随行，
+  // creator skills 的 --labels 请求不得因批次迁移掉词
+  const buttonOnly = lookupLabel(['Test'], 'zh', [surfaceEntry('common.action.test', 'button', 'Test', '测试')], []);
+  assert.equal(buttonOnly.terms['Test'], '测试');
+  assert.deepEqual(buttonOnly.missing, []);
+  assert.deepEqual(buttonOnly.ambiguous, []);
+
+  // label 面在场时仍优先（非 label 面同文不参与裁决）
+  const labelPreferred = lookupLabel(
+    ['Enable'],
+    'zh',
+    [labelEntry('common.action.enable', 'Enable', '启用'), surfaceEntry('demo.notice.enable', 'notice', 'Enable', '已启用')],
+    [],
+  );
+  assert.equal(labelPreferred.terms['Enable'], '启用');
+  assert.deepEqual(labelPreferred.ambiguous, []);
 });

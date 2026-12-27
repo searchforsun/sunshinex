@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import type { McpRow, McpProbeResult, McpOpInput } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
@@ -206,7 +206,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     try {
       doc = JSON.parse(content);
     } catch {
-      throw new Error(t('mcp.json contains comments or invalid JSON — masked values unavailable; use the Source tab', 'mcp.json 含注释或非法 JSON——打码值不可得;请用「源码」Tab'));
+      throw new Error(msg('mcp.error.seedUnavailable'));
     }
     const entry = (doc as { mcpServers?: Record<string, unknown> } | null)?.mcpServers?.[s.name];
     return entry !== null && typeof entry === 'object' && !Array.isArray(entry) ? { ...(entry as Record<string, unknown>) } : null;
@@ -229,7 +229,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     let seedNote = '';
     try {
       seed = await readSeedEntry(s);
-      if (seed === null) seedNote = t('Entry not found in file — starting from the list view fields', '文件内未找到该条目——以清单视图字段起步');
+      if (seed === null) seedNote = msg('mcp.hint.seedMissing');
     } catch (err: unknown) {
       seedNote = errText(err);
     } finally {
@@ -304,7 +304,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     if (drawer === null || saving) return;
     const name = form.name.trim();
     if (name === '') {
-      setFormError(t('Server name must be non-empty', '服务器名不能为空'));
+      setFormError(msg('mcp.error.nameRequired'));
       return;
     }
     let server: Record<string, unknown>;
@@ -313,37 +313,37 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       try {
         parsed = JSON.parse(form.jsonText);
       } catch (e) {
-        setFormError(t(`Invalid JSON: ${e instanceof Error ? e.message : String(e)}`, `JSON 非法: ${e instanceof Error ? e.message : String(e)}`));
+        setFormError(msg('mcp.error.invalidJson', { message: e instanceof Error ? e.message : String(e) }));
         return;
       }
       const formattedJson = formatJsonIfValid(form.jsonText);
       if (formattedJson !== form.jsonText) setForm((f) => ({ ...f, jsonText: formattedJson })); // 保存即格式化(合法 parse 面;失败路径同屏呈现已排版源码)
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        setFormError(t('Expected an object: { "<name>": { … } }', '应为对象形态: { "<名称>": { … } }'));
+        setFormError(msg('mcp.error.expectedObject'));
         return;
       }
       const entries = Object.entries(parsed as Record<string, unknown>);
       if (entries.length !== 1) {
-        setFormError(t('Exactly one server entry expected (top-level key = server name)', '只能有一个服务器条目(顶层键=服务器名)'));
+        setFormError(msg('mcp.error.singleEntry'));
         return;
       }
       const [key, cfg] = entries[0]!;
       if (key !== name) {
-        setFormError(t('JSON entry key must match the Name field', 'JSON 条目键须与「名称」字段一致'));
+        setFormError(msg('mcp.error.keyMismatch'));
         return;
       }
       if (cfg === null || typeof cfg !== 'object' || Array.isArray(cfg)) {
-        setFormError(t('Server config must be an object', '服务器配置必须是对象'));
+        setFormError(msg('mcp.error.configNotObject'));
         return;
       }
       server = cfg as Record<string, unknown>;
     } else {
       if (form.transport === 'stdio' && form.command.trim() === '') {
-        setFormError(t('stdio transport requires a command', 'stdio 传输需要命令'));
+        setFormError(msg('mcp.error.commandRequired'));
         return;
       }
       if (form.transport !== 'stdio' && form.url.trim() === '') {
-        setFormError(t('http/sse transport requires a URL', 'http/sse 传输需要 URL'));
+        setFormError(msg('mcp.error.urlRequired'));
         return;
       }
       server = buildServer(drawer.mode === 'edit' ? drawer.seedRest : {});
@@ -379,7 +379,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     setActionError('');
     readSeedEntry(s)
       .then((seed) => {
-        if (seed === null) throw new Error(t('Entry not found in file — edit via the Source tab', '文件内未找到该条目——请经「源码」Tab 编辑'));
+        if (seed === null) throw new Error(msg('mcp.error.seedMissingToggle'));
         const cur = new Set(Array.isArray(seed.disabledTools) ? (seed.disabledTools as unknown[]).map(String) : (s.disabledTools ?? []));
         if (cur.has(tool)) cur.delete(tool);
         else cur.add(tool);
@@ -436,11 +436,11 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
         </span>
       ))}
       {s.disabledTools !== undefined && s.disabledTools.length > 0 && (
-        <span className="sx-chip">{t(`${s.disabledTools.length} tools disabled`, `停用工具 ×${s.disabledTools.length}`)}</span>
+        <span className="sx-chip">{msg('mcp.chip.disabledTools', { count: s.disabledTools.length })}</span>
       )}
-      {s.approval === 'pending' && <span className="sx-chip sx-mcp-gate">{t('Pending approval', '待审批')}</span>}
-      {s.approval === 'denied' && <span className="sx-chip sx-mcp-denied">{t('Denied', '已拒绝')}</span>}
-      {s.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
+      {s.approval === 'pending' && <span className="sx-chip sx-mcp-gate">{msg('approval.status.pendingApproval')}</span>}
+      {s.approval === 'denied' && <span className="sx-chip sx-mcp-denied">{msg('mcp.status.denied')}</span>}
+      {s.shadowed && <span className="sx-shadow-tag">{msg('agent.status.shadowedByProject')}</span>}
     </>
   );
 
@@ -451,17 +451,17 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     return (
       <>
         <dl className="sx-mcp-meta">
-          <dt>{t('Transport', '传输')}</dt>
+          <dt>{msg('mcp.field.transport')}</dt>
           <dd>{s.transport}</dd>
           {s.command !== undefined && (
             <>
-              <dt>{t('Command', '命令')}</dt>
+              <dt>{msg('common.field.command')}</dt>
               <dd>{s.command}</dd>
             </>
           )}
           {s.args !== undefined && s.args.length > 0 && (
             <>
-              <dt>{t('Arguments', '参数')}</dt>
+              <dt>{msg('mcp.field.arguments')}</dt>
               <dd>{s.args.join(' ')}</dd>
             </>
           )}
@@ -473,13 +473,13 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
           )}
           {s.envKeys.length > 0 && (
             <>
-              <dt>{t('Env keys', '环境键')}</dt>
+              <dt>{msg('mcp.field.envKeys')}</dt>
               <dd>{s.envKeys.join(', ')}</dd>
             </>
           )}
           {s.headerKeys.length > 0 && (
             <>
-              <dt>{t('Header keys', '请求头')}</dt>
+              <dt>{msg('mcp.field.headerKeys')}</dt>
               <dd>{s.headerKeys.join(', ')}</dd>
             </>
           )}
@@ -487,7 +487,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
         {res !== undefined &&
           (res.ok ? (
             <div className="sx-mcp-probe-body">
-              <p className="sx-mcp-probe-summary">{t(`Connected · ${res.tools.length} tools`, `连接正常 · 工具 ×${res.tools.length}`)}</p>
+              <p className="sx-mcp-probe-summary">{msg('mcp.probe.connectedTools', { count: res.tools.length })}</p>
               {res.note !== undefined && <p className="sx-mcp-note">{res.note}</p>}
               <ul className="sx-mcp-tools">
                 {res.tools.map((tl) => {
@@ -506,7 +506,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                   );
                 })}
               </ul>
-              {writable && <p className="sx-mcp-hint">{t('Toggles take effect on next session', '开关变更对新会话生效')}</p>}
+              {writable && <p className="sx-mcp-hint">{msg('mcp.hint.togglesNextSession')}</p>}
             </div>
           ) : (
             <p className="home-error" role="alert">
@@ -519,25 +519,26 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
 
   return (
     <section className="sx-settings-form" aria-label="settings pane MCP">
-      <h2>{t('MCP servers', 'MCP 服务器')}</h2>
+      <h2>{msg('mcp.pane.title')}</h2>
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
-        scopeConn={conn} searchPlaceholder={t('Search MCP servers', '搜索 MCP 服务器')} onNew={() => void openDrawer(null)} newLabel={t('+ Add', '+ 添加')} onCreateInChat={onCreateInChat} />
+        scopeConn={conn} searchPlaceholder={msg('mcp.search.placeholder')} onNew={() => void openDrawer(null)} newLabel={msg('mcp.action.add')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
-      {servers === null && loadError === '' && <EmptyState text={t('Loading MCP servers…', '加载 MCP 清单…')} />}
-      {servers !== null && servers.length === 0 && <EmptyState text={t('No MCP servers.', '无 MCP 服务器。')} />}
-      {servers !== null && servers.length > 0 && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
+      {servers === null && loadError === '' && <EmptyState text={msg('mcp.status.loading')} />}
+      {servers !== null && servers.length === 0 && <EmptyState text={msg('mcp.status.empty')} />}
+      {servers !== null && servers.length > 0 && visible.length === 0 && <EmptyState text={msg('mcp.status.noMatches')} />}
       {visible.length > 0 && (
         <ul className="sx-rc-list">
           {visible.map((s) => {
             const writable = canWrite(s);
             const enabled = s.enabled !== false;
             const gate = s.source === 'project' && myScope === 'project' && (s.approval === 'pending' || s.approval === 'denied');
-            const globalTip = t('Switch to Global scope to edit', '切到全局作用域可编辑');
+            const scopeTag = s.source === 'project' ? msg('agent.scope.project') : msg('agent.scope.global');
+            const globalTip = msg('agent.hint.switchToGlobalToEdit');
             return (
               <ResourceCard
                 key={`${s.source}:${s.name}`}
-                icon={<span className={`sx-mcp-dot ${dotOf(s)}`} aria-hidden="true" data-tip={t('Connected', '连接正常')} />}
+                icon={<span className={`sx-mcp-dot ${dotOf(s)}`} aria-hidden="true" data-tip={msg('mcp.probe.connected')} />}
                 title={s.name}
                 subtitle={subtitleOf(s)}
                 chips={chipsOf(s)}
@@ -549,47 +550,47 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                   <>
                     <button
                       type="button"
-                      aria-label={`${t('Test connection', '测试连接')} ${s.name}`}
+                      aria-label={msg('common.aria.testConnection', { name: s.name })}
                       aria-busy={probing.includes(s.name)}
                       disabled={probing.includes(s.name)}
                       onClick={() => probe(s.name)}
                     >
-                      <BusyContent busy={probing.includes(s.name)}>{t('Test', '测试')}</BusyContent>
+                      <BusyContent busy={probing.includes(s.name)}>{msg('common.action.test')}</BusyContent>
                     </button>
                     {gate && (
                       <button
                         type="button"
-                        aria-label={`${t('Approve', '批准')} ${s.name}`}
+                        aria-label={msg('mcp.aria.approve', { name: s.name })}
                         aria-busy={acting === `approve:${s.name}`}
                         disabled={saving}
                         onClick={() => runAction(`approve:${s.name}`, opFor(s, 'approve'))}
                       >
-                        <BusyContent busy={acting === `approve:${s.name}`}>{t('Approve', '批准')}</BusyContent>
+                        <BusyContent busy={acting === `approve:${s.name}`}>{msg('approval.action.approve')}</BusyContent>
                       </button>
                     )}
                     {gate && s.approval === 'pending' && (
                       <button
                         type="button"
-                        aria-label={`${t('Deny', '拒绝')} ${s.name}`}
+                        aria-label={msg('mcp.aria.deny', { name: s.name })}
                         aria-busy={acting === `deny:${s.name}`}
                         disabled={saving}
                         onClick={() => runAction(`deny:${s.name}`, opFor(s, 'deny'))}
                       >
-                        <BusyContent busy={acting === `deny:${s.name}`}>{t('Deny', '拒绝')}</BusyContent>
+                        <BusyContent busy={acting === `deny:${s.name}`}>{msg('approval.action.deny')}</BusyContent>
                       </button>
                     )}
                     <button
                       type="button"
-                      aria-label={`${t('Edit', '编辑')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}
+                      aria-label={`${msg('agent.aria.edit', { name: s.name })}(${scopeTag})`}
                       disabled={!writable || saving || openingId !== ''}
                       aria-busy={openingId === s.name}
                       data-tip={writable ? undefined : globalTip}
                       onClick={() => void openDrawer(s)}
                     >
-                      <BusyContent busy={openingId === s.name}>{t('Edit', '编辑')}</BusyContent>
+                      <BusyContent busy={openingId === s.name}>{msg('common.action.edit')}</BusyContent>
                     </button>
                     <ConfirmDeleteButton
-                      ariaLabel={`${t('Delete', '删除')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}
+                      ariaLabel={`${msg('agent.aria.delete', { name: s.name })}(${scopeTag})`}
                       disabled={!writable || saving}
                       dataTip={writable ? undefined : globalTip}
                       onConfirm={() => runOp(opFor(s, 'remove'))}
@@ -606,7 +607,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       {drawer !== null && (
         <EditorModal
           open
-          title={drawer.mode === 'add' ? t('Add MCP server', '添加 MCP 服务器') : t(`Edit ${drawer.original}`, `编辑 ${drawer.original}`)}
+          title={drawer.mode === 'add' ? msg('mcp.modal.add') : msg('agent.aria.edit', { name: drawer.original })}
           onClose={() => setDrawer(null)}
           onSubmit={submitDrawer}
           busy={saving}
@@ -616,23 +617,23 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
               不占用户视线,字段标签与 Tab 自身已表意 */}
           <ModalTabs
             tabs={[
-              { id: 'config', label: t('Config', '配置') },
-              { id: 'source', label: t('Source', '源码') },
+              { id: 'config', label: msg('mcp.tab.config') },
+              { id: 'source', label: msg('mcp.tab.source') },
             ]}
             active={form.tab}
             onChange={(id) => switchTab(id === 'source' ? 'source' : 'config')}
           />
           {form.tab === 'source' ? (
             /* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」) */
-            <JsonSourceEditor label={t('Server JSON', '服务器 JSON')} value={form.jsonText} onChange={(v) => setForm({ ...form, jsonText: v })} height={300} />
+            <JsonSourceEditor label={msg('mcp.field.serverJson')} value={form.jsonText} onChange={(v) => setForm({ ...form, jsonText: v })} height={300} />
           ) : (
             <>
-          <ModalField label={t('Name', '名称')}>
-            <input className="sx-setting-input" aria-label={t('Name', '名称')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="filesystem" spellCheck={false} />
+          <ModalField label={msg('common.field.name')}>
+            <input className="sx-setting-input" aria-label={msg('common.field.name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="filesystem" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Transport', '传输')}>
+          <ModalField label={msg('mcp.field.transport')}>
             <Select
-              ariaLabel={t('Transport', '传输')}
+              ariaLabel={msg('mcp.field.transport')}
               value={form.transport}
               options={[
                 { v: 'stdio', l: 'stdio' },
@@ -643,17 +644,17 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
             />
           </ModalField>
           {form.transport === 'stdio' ? (
-            <ModalField label={t('Command', '命令')}>
-              <input className="sx-setting-input" aria-label={t('Command', '命令')} value={form.command} onChange={(e) => setForm({ ...form, command: e.target.value })} placeholder="npx" spellCheck={false} />
+            <ModalField label={msg('common.field.command')}>
+              <input className="sx-setting-input" aria-label={msg('common.field.command')} value={form.command} onChange={(e) => setForm({ ...form, command: e.target.value })} placeholder="npx" spellCheck={false} />
             </ModalField>
           ) : (
             <ModalField label="URL">
               <input className="sx-setting-input" aria-label="URL" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://example.com/mcp" spellCheck={false} />
             </ModalField>
           )}
-          <ModalField label={t('Arguments (one per line)', '参数(每行一个)')}>
+          <ModalField label={msg('mcp.field.argsOnePerLine')}>
             <textarea
-              aria-label={t('Arguments (one per line)', '参数(每行一个)')}
+              aria-label={msg('mcp.field.argsOnePerLine')}
               value={form.argsText}
               onChange={(e) => setForm({ ...form, argsText: e.target.value })}
               rows={3}
@@ -661,12 +662,12 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
               spellCheck={false}
             />
           </ModalField>
-          <ModalField label={t('Env (key / value)', '环境变量(键/值)')}>
+          <ModalField label={msg('mcp.field.envKeyValue')}>
             {form.envRows.map((r, i) => (
               <div key={i} className="sx-mcp-envrow">
                 <input
                   className="sx-setting-input"
-                  aria-label={t('Env key', '环境键')}
+                  aria-label={msg('mcp.field.envKey')}
                   value={r.k}
                   onChange={(e) => setForm({ ...form, envRows: form.envRows.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)) })}
                   placeholder="API_KEY"
@@ -674,15 +675,15 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                 />
                 <input
                   className="sx-setting-input"
-                  aria-label={t('Env value', '环境值')}
+                  aria-label={msg('mcp.field.envValue')}
                   value={r.v}
                   onChange={(e) => setForm({ ...form, envRows: form.envRows.map((x, j) => (j === i ? { ...x, v: e.target.value } : x)) })}
-                  placeholder={t('Value', '值')}
+                  placeholder={msg('common.field.value')}
                   spellCheck={false}
                 />
                 <button
                   type="button"
-                  aria-label={`${t('Remove env row', '移除环境行')} ${i + 1}`}
+                  aria-label={msg('mcp.aria.removeEnvRow', { index: i + 1 })}
                   onClick={() => setForm({ ...form, envRows: form.envRows.filter((_, j) => j !== i) })}
                 >
                   ×
@@ -690,7 +691,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
               </div>
             ))}
             <button type="button" onClick={() => setForm({ ...form, envRows: [...form.envRows, { k: '', v: '' }] })}>
-              {t('+ Add env', '+ 添加环境变量')}
+              {msg('mcp.action.addEnv')}
             </button>
           </ModalField>
             </>

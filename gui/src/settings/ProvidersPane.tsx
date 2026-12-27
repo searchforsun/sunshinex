@@ -1,6 +1,6 @@
 import { Loader2, Pencil, PlugZap, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
@@ -12,7 +12,7 @@ import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
 import { useAutoToast } from '../use-auto-toast';
 import { useDragSort } from '../use-drag-sort';
-import { EFFORTS, EFFORT_LABELS, effortLabel } from '../effort-slider';
+import { EFFORTS, effortLabel } from '../effort-slider';
 import { sanitizeRequestParams } from '../../../src/model/request-params';
 import type { ProviderEntry, ProviderEntryModel, ProviderModelTestResult, ProviderOpInput, SettingsView } from '../connection';
 
@@ -66,16 +66,12 @@ export interface ProvidersPaneConn extends SettingsFormConn {
   testProviderModel(name: string, model: string): Promise<ProviderModelTestResult>;
 }
 
-/** models 行 tier 闭集(effort 闭集与双语标签复用 effort-slider 单源 EFFORTS/EFFORT_LABELS) */
+/** models 行 tier 闭集(effort 闭集标签经 effort-slider 单源 effortLabel 求值) */
 const MODEL_TIERS: readonly string[] = ['small', 'medium', 'large'];
-/* 档位双语对(「label 走 i18n,不是改成中文」):l/lz 双语对形态——
- *  请求参数卡字段走 lz 管线(renderControl 渲染期 msg 求值),模型行 Select 渲染期 t() 求值;
- *  值本身(small/medium/large 等语义键)不随语言变 */
-const TIER_PAIRS: Record<string, { en: string; zh: string }> = { small: { en: 'Small', zh: '小' }, medium: { en: 'Medium', zh: '中' }, large: { en: 'Large', zh: '大' } };
 
-/** 请求参数卡选项=词库 key(lz 键化,P4b 批1 类型契约):档位复用 settings.level.*,思考强度复用
+/** 档位/思考强度选项=词库 key(P4b 批1 登记批2 消费):档位复用 settings.level.*,思考强度复用
  *  settings.effort.*——仅 none 档现行值(Off/关闭)与词库 effort.none(None/不开启)不同,单列
- *  settings.value.effort.none 保值逐字 */
+ *  settings.value.effort.none 保值逐字。l 恒回退协议值,渲染期经 lz msg 求值覆盖 */
 const TIER_LZ: Record<string, MessageKey> = { small: 'settings.level.small', medium: 'settings.level.medium', large: 'settings.level.large' };
 const EFFORT_LZ: Record<string, MessageKey> = { none: 'settings.value.effort.none', minimal: 'settings.effort.minimal', low: 'settings.effort.low', medium: 'settings.effort.medium', high: 'settings.effort.high', xhigh: 'settings.effort.xhigh', max: 'settings.effort.max' };
 
@@ -92,12 +88,12 @@ const PROVIDERS_PANE: SettingsPaneDef = {
         {
           key: 'tier',
           control: 'select',
-          options: MODEL_TIERS.map((v) => ({ v, l: TIER_PAIRS[v].en, lz: TIER_LZ[v]! })),
+          options: MODEL_TIERS.map((v) => ({ v, l: v, lz: TIER_LZ[v]! })),
         },
         {
           key: 'reasoningEffort',
           control: 'select',
-          options: EFFORTS.map((v) => ({ v, l: EFFORT_LABELS[v].en, lz: EFFORT_LZ[v]! })),
+          options: EFFORTS.map((v) => ({ v, l: v, lz: EFFORT_LZ[v]! })),
         },
       ],
     },
@@ -264,16 +260,16 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
         if (r.ok) {
           showToast({
             tone: 'ok',
-            text: t(`${name} connected${r.count !== undefined ? ` · ${r.count} models` : ''}`, `${name} 连通${r.count !== undefined ? ` · ${r.count} 个模型` : ''}`),
+            text: r.count !== undefined ? msg('provider.probe.okModels', { name, count: r.count }) : msg('provider.probe.ok', { name }),
           });
           return;
         }
         const status = r.status !== undefined ? ` (${r.status})` : '';
         if (r.status === 401 || r.status === 403) {
-          showToast({ tone: 'err', text: t(`${name} API key rejected${status}`, `${name} 密钥无效${status}`) });
+          showToast({ tone: 'err', text: msg('provider.probe.keyRejected', { name, status }) });
           return;
         }
-        showToast({ tone: 'err', text: t(`${name} failed${status}${r.error !== undefined ? `: ${r.error}` : ''}`, `${name} 失败${status}${r.error !== undefined ? `: ${r.error}` : ''}`) });
+        showToast({ tone: 'err', text: msg('provider.probe.failed', { name, status, error: r.error !== undefined ? `: ${r.error}` : '' }) });
       })
       .catch((err: unknown) => {
         setTesting('');
@@ -292,11 +288,12 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
         setTesting('');
         if (r.ok) {
           const win = r.contextWindow !== undefined ? ` · ${fmtWindow(r.contextWindow)}` : '';
-          const vision = r.image === 'ok' ? ` · ${t('vision ok', '图片通过')}` : '';
-          showToast({ tone: 'ok', text: t(`${label} OK${win}${vision}`, `${label} 通过${win}${vision}`) });
+          const vision = r.image === 'ok' ? ` · ${msg('provider.modelTest.visionOk')}` : '';
+          showToast({ tone: 'ok', text: msg('provider.modelTest.ok', { label, win, vision }) });
           return;
         }
-        const stage = r.stage === 'image' ? t('image input failed', '图片输入失败') : r.stage === 'config' ? t('config error', '配置错误') : t('request failed', '请求失败');
+        const stage =
+          r.stage === 'image' ? msg('provider.modelTest.stageImage') : r.stage === 'config' ? msg('provider.modelTest.stageConfig') : msg('provider.modelTest.stageRequest');
         // 本地配置不一致=可修的黄色警示;模型/图片实测失败=红色异常
         showToast({ tone: r.stage === 'config' ? 'warn' : 'err', text: `${label} ${stage}: ${r.error ?? ''}` });
       })
@@ -328,12 +325,12 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
     if (providerModal === null || saving) return;
     const name = providerForm.name.trim();
     if (name === '') {
-      setFormError(t('Provider name must be non-empty', '提供方名不能为空'));
+      setFormError(msg('provider.error.nameRequired'));
       return;
     }
     const baseUrl = providerForm.baseUrl.trim();
     if (baseUrl === '') {
-      setFormError(t('Base URL must be non-empty', 'Base URL 不能为空'));
+      setFormError(msg('provider.error.baseUrlRequired'));
       return;
     }
     const target = providerModal.mode === 'edit' ? providerModal.original ?? name : name;
@@ -378,7 +375,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
   const buildModelEntry = (): Record<string, unknown> | null => {
     const model = modelForm.model.trim();
     if (model === '') {
-      setFormError(t('Model name must be non-empty', '模型名不能为空'));
+      setFormError(msg('provider.error.modelRequired'));
       return null;
     }
     const num = (raw: string, label: string): number | undefined | null => {
@@ -386,14 +383,14 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
       if (text === '') return undefined;
       const n = Number(text);
       if (!Number.isFinite(n) || n <= 0) {
-        setFormError(t(`${label} must be a positive number`, `${label} 须为正数`));
+        setFormError(msg('provider.error.positiveNumber', { label }));
         return null;
       }
       return n;
     };
-    const contextWindow = num(modelForm.contextWindow, t('Context window', '上下文窗口'));
+    const contextWindow = num(modelForm.contextWindow, msg('settings.key.contextWindow'));
     if (contextWindow === null) return null;
-    const maxOutputTokens = num(modelForm.maxOutputTokens, t('Max output tokens', '最大输出 tokens'));
+    const maxOutputTokens = num(modelForm.maxOutputTokens, msg('provider.field.maxOutputTokens'));
     if (maxOutputTokens === null) return null;
     let params: Record<string, unknown> | undefined;
     if (modelForm.paramsText.trim() !== '') {
@@ -401,12 +398,12 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
       try {
         parsed = JSON.parse(modelForm.paramsText);
       } catch {
-        setFormError(t('Additional parameters must be valid JSON', '更多参数须为合法 JSON'));
+        setFormError(msg('provider.error.paramsInvalidJson'));
         return null;
       }
       setModelForm((f) => ({ ...f, paramsText: formatJsonIfValid(f.paramsText) })); // 合法即格式化(保存期自动排版)
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        setFormError(t('Additional parameters must be a JSON object', '更多参数须为 JSON 对象'));
+        setFormError(msg('provider.error.paramsNotObject'));
         return null;
       }
       const sanitized = sanitizeRequestParams(parsed as Record<string, unknown>);
@@ -437,7 +434,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
     if (entry === null) return;
     const host = entries.find((e) => e.name === modelModal.provider);
     if (host === undefined) {
-      setFormError(t('Provider not found', '提供方不存在'));
+      setFormError(msg('provider.error.providerNotFound'));
       return;
     }
     setSaving(true);
@@ -467,38 +464,38 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
     <div className="sx-settings-complex">
       <SettingsForm conn={conn} root="" pane={PROVIDERS_PANE} />
       <section className="sx-providers" aria-label="providers">
-        <h3>{t('Providers', '提供方')}</h3>
+        <h3>{msg('provider.pane.title')}</h3>
         <div className="sx-res-toolbar">
           <button type="button" className="sx-add-button" onClick={() => openProviderModal(null)}>
-            {t('+ Add provider', '+ 新增提供方')}
+            {msg('provider.action.addProvider')}
           </button>
           {onCreateInChat !== undefined && (
-            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={msg('common.action.createInChat')} onClick={onCreateInChat}>
               <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('Create in chat', '在会话中创建')}
+              {msg('common.action.createInChat')}
             </button>
           )}
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
         {actionError !== '' && <ErrorBanner text={actionError} />}
-        {loading && <EmptyState text={t('Loading providers…', '加载提供方…')} />}
-        {!loading && entries.length === 0 && <EmptyState text={t('No providers configured.', '尚未配置提供方。')} />}
+        {loading && <EmptyState text={msg('provider.status.loading')} />}
+        {!loading && entries.length === 0 && <EmptyState text={msg('provider.status.empty')} />}
         {entries.length > 0 && (
           <ul className="sx-rc-list">
             {entries.map((e) => (
               <li key={e.name} className="sx-rc">
                 <div className="sx-rc-head">
-                  <span className={`sx-api-dot ${e.apiKeyPresent ? 'present' : 'missing'}`} data-tip={e.apiKeyPresent ? t('Key configured', '已配置密钥') : t('No key configured', '未配置密钥')} aria-hidden="true" />
+                  <span className={`sx-api-dot ${e.apiKeyPresent ? 'present' : 'missing'}`} data-tip={e.apiKeyPresent ? msg('provider.tip.keyConfigured') : msg('provider.tip.keyMissing')} aria-hidden="true" />
                   <span className="sx-rc-title">{e.name}</span>
                   <span className="sx-rc-subtitle">{e.baseUrl}</span>
                   {/* 操作簇(「删除放第一个位置,贴右侧编辑/开关」):删除→测试→编辑→启用开关 */}
                   <span className="sx-rc-head-acts">
-                    <ConfirmDeleteButton icon ariaLabel={`${t('Delete', '删除')} ${e.name}`} dataTip={t('Delete', '删除')} disabled={saving} onConfirm={() => runOp({ op: 'remove', name: e.name })} />
+                    <ConfirmDeleteButton icon ariaLabel={msg('agent.aria.delete', { name: e.name })} dataTip={msg('common.action.delete')} disabled={saving} onConfirm={() => runOp({ op: 'remove', name: e.name })} />
                     <button
                       type="button"
                       className="sx-iconbtn"
-                      aria-label={`${t('Test connection', '测试连接')} ${e.name}`}
-                      data-tip={t('Test connection', '测试连接')}
+                      aria-label={msg('common.aria.testConnection', { name: e.name })}
+                      data-tip={msg('common.action.testConnection')}
                       disabled={testing !== ''}
                       onClick={() => probe(e.name)}
                     >
@@ -511,25 +508,25 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                     <button
                       type="button"
                       className="sx-iconbtn"
-                      aria-label={`${t('Edit', '编辑')} ${e.name}`}
-                      data-tip={t('Edit', '编辑')}
+                      aria-label={msg('agent.aria.edit', { name: e.name })}
+                      data-tip={msg('common.action.edit')}
                       disabled={saving}
                       onClick={() => openProviderModal(e)}
                     >
                       <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                     </button>
-                    <Switch on={e.enabled !== false} onToggle={() => toggleProvider(e)} ariaLabel={`${t('Enable', '启用')} ${e.name}`} disabled={saving} />
+                    <Switch on={e.enabled !== false} onToggle={() => toggleProvider(e)} ariaLabel={msg('agent.aria.enable', { name: e.name })} disabled={saving} />
                   </span>
                 </div>
                 {/* 模型列表(「卡片里面添加模型」):名称+特点 chips+测试/编辑/开关 */}
                 <div className="sx-provider-models-head">
-                  <span className="sx-provider-models-title">{t('Models', '模型列表')}</span>
+                  <span className="sx-provider-models-title">{msg('provider.section.models')}</span>
                   <button type="button" className="sx-add-button" onClick={() => openModelModal(e.name, null)}>
-                    {t('+ Add model', '+ 添加模型')}
+                    {msg('provider.action.addModel')}
                   </button>
                 </div>
                 {e.models.length === 0 ? (
-                  <p className="sx-provider-hint">{t('No models yet.', '暂无模型。')}</p>
+                  <p className="sx-provider-hint">{msg('provider.status.noModels')}</p>
                 ) : (
                   /* drop 允许面=整张模型清单(容器级):让位预览中源行会滑到指针下方,松手命中
                       源行/行间空隙须同样落点——只逐行放行会让松手落空成滑回(页签同款报障) */
@@ -565,21 +562,21 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                         <span className="sx-provider-modelname">{m.displayName ?? m.model}</span>
                         <span className="sx-provider-chips">
                           {m.contextWindow !== undefined && <span className="sx-provider-chip">{fmtWindow(m.contextWindow)}</span>}
-                          {m.supportsImages === true && <span className="sx-provider-chip">{t('Vision', '视觉')}</span>}
-                          {m.supportsVideo === true && <span className="sx-provider-chip">{t('Video', '视频')}</span>}
+                          {m.supportsImages === true && <span className="sx-provider-chip">{msg('provider.capability.vision')}</span>}
+                          {m.supportsVideo === true && <span className="sx-provider-chip">{msg('provider.capability.video')}</span>}
                         </span>
                         <ConfirmDeleteButton
                           icon
-                          ariaLabel={`${t('Delete model', '删除模型')} ${m.model}`}
-                          dataTip={t('Delete model', '删除模型')}
+                          ariaLabel={msg('provider.aria.deleteModel', { name: m.model })}
+                          dataTip={msg('provider.label.deleteModel')}
                           disabled={saving}
                           onConfirm={() => runOp({ op: 'modelRemove', name: e.name, model: m.model })}
                         />
                         <button
                           type="button"
                           className="sx-iconbtn"
-                          aria-label={`${t('Test model', '测试模型')} ${m.model}`}
-                          data-tip={t('Test model', '测试模型')}
+                          aria-label={msg('provider.aria.testModel', { name: m.model })}
+                          data-tip={msg('provider.label.testModel')}
                           disabled={testing !== ''}
                           onClick={() => testModel(e.name, m.model)}
                         >
@@ -592,13 +589,13 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                         <button
                           type="button"
                           className="sx-iconbtn"
-                          aria-label={`${t('Edit model', '编辑模型')} ${m.model}`}
-                          data-tip={t('Edit model', '编辑模型')}
+                          aria-label={msg('provider.aria.editModel', { name: m.model })}
+                          data-tip={msg('provider.label.editModel')}
                           onClick={() => openModelModal(e.name, m)}
                         >
                           <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                         </button>
-                        <Switch on={m.enabled !== false} onToggle={() => toggleModel(e, m)} ariaLabel={`${t('Enable model', '启用模型')} ${m.model}`} disabled={saving} />
+                        <Switch on={m.enabled !== false} onToggle={() => toggleModel(e, m)} ariaLabel={msg('provider.aria.enableModel', { name: m.model })} disabled={saving} />
                       </li>
                     ))}
                   </ul>
@@ -617,19 +614,19 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
       {providerModal !== null && (
         <EditorModal
           open
-          title={providerModal.mode === 'add' ? t('New provider', '新增提供方') : t(`Edit ${providerModal.original ?? ''}`, `编辑 ${providerModal.original ?? ''}`)}
+          title={providerModal.mode === 'add' ? msg('provider.modal.newProvider') : msg('agent.aria.edit', { name: providerModal.original ?? '' })}
           onClose={() => setProviderModal(null)}
           onSubmit={submitProvider}
           busy={saving}
         >
-          <ModalField label={t('Name', '名称')}>
-            <input className="sx-setting-input" aria-label={t('Name', '名称')} value={providerForm.name} onChange={(e) => setProviderForm({ ...providerForm, name: e.target.value })} placeholder="openai" spellCheck={false} />
+          <ModalField label={msg('common.field.name')}>
+            <input className="sx-setting-input" aria-label={msg('common.field.name')} value={providerForm.name} onChange={(e) => setProviderForm({ ...providerForm, name: e.target.value })} placeholder="openai" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Base URL', 'Base URL')}>
-            <input className="sx-setting-input" aria-label={t('Base URL', 'Base URL')} value={providerForm.baseUrl} onChange={(e) => setProviderForm({ ...providerForm, baseUrl: e.target.value })} placeholder="https://api.openai.com/v1" spellCheck={false} />
+          <ModalField label={msg('provider.field.baseUrl')}>
+            <input className="sx-setting-input" aria-label={msg('provider.field.baseUrl')} value={providerForm.baseUrl} onChange={(e) => setProviderForm({ ...providerForm, baseUrl: e.target.value })} placeholder="https://api.openai.com/v1" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('API key', 'API 密钥')}>
-            <SecretInput ariaLabel={t('API key', 'API 密钥')} value={providerForm.apiKey} autoComplete="new-password" placeholder="sk-..." onChange={(v) => setProviderForm({ ...providerForm, apiKey: v })} />
+          <ModalField label={msg('provider.field.apiKey')}>
+            <SecretInput ariaLabel={msg('provider.field.apiKey')} value={providerForm.apiKey} autoComplete="new-password" placeholder="sk-..." onChange={(v) => setProviderForm({ ...providerForm, apiKey: v })} />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>
@@ -638,55 +635,55 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
       {modelModal !== null && (
         <EditorModal
           open
-          title={modelModal.mode === 'add' ? t('New model', '新建模型') : t(`Edit ${modelModal.original ?? ''}`, `编辑 ${modelModal.original ?? ''}`)}
+          title={modelModal.mode === 'add' ? msg('provider.modal.newModel') : msg('agent.aria.edit', { name: modelModal.original ?? '' })}
           onClose={() => setModelModal(null)}
           onSubmit={submitModel}
           busy={saving}
         >
-          <ModalField label={t('Model ID', '模型标识')} hint={t('Sent to the API as the model parameter', '作为 model 参数传给 API')}>
-            <input className="sx-setting-input" aria-label={t('Model ID', '模型标识')} value={modelForm.model} onChange={(e) => setModelForm({ ...modelForm, model: e.target.value })} placeholder="gpt-4o-mini" spellCheck={false} />
+          <ModalField label={msg('provider.field.modelId')} hint={msg('provider.hint.modelId')}>
+            <input className="sx-setting-input" aria-label={msg('provider.field.modelId')} value={modelForm.model} onChange={(e) => setModelForm({ ...modelForm, model: e.target.value })} placeholder="gpt-4o-mini" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Display name', '显示名称')} hint={t('Shown in lists; falls back to the model ID', '列表展示用，缺省显示模型标识')}>
-            <input className="sx-setting-input" aria-label={t('Display name', '显示名称')} value={modelForm.displayName} onChange={(e) => setModelForm({ ...modelForm, displayName: e.target.value })} placeholder="GPT-4o mini" spellCheck={false} />
+          <ModalField label={msg('provider.field.displayName')} hint={msg('provider.hint.displayName')}>
+            <input className="sx-setting-input" aria-label={msg('provider.field.displayName')} value={modelForm.displayName} onChange={(e) => setModelForm({ ...modelForm, displayName: e.target.value })} placeholder="GPT-4o mini" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Context tokens', '上下文 tokens')}>
-            <input className="sx-setting-input" aria-label={t('Context tokens', '上下文 tokens')} value={modelForm.contextWindow} onChange={(e) => setModelForm({ ...modelForm, contextWindow: e.target.value })} placeholder={t('e.g. 128000', '如 128000')} spellCheck={false} />
+          <ModalField label={msg('provider.field.contextTokens')}>
+            <input className="sx-setting-input" aria-label={msg('provider.field.contextTokens')} value={modelForm.contextWindow} onChange={(e) => setModelForm({ ...modelForm, contextWindow: e.target.value })} placeholder={msg('settings.field.example.placeholder', { n: 128000 })} spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Max output tokens', '最大输出 tokens')}>
-            <input className="sx-setting-input" aria-label={t('Max output tokens', '最大输出 tokens')} value={modelForm.maxOutputTokens} onChange={(e) => setModelForm({ ...modelForm, maxOutputTokens: e.target.value })} placeholder={t('e.g. 8192', '如 8192')} spellCheck={false} />
+          <ModalField label={msg('provider.field.maxOutputTokens')}>
+            <input className="sx-setting-input" aria-label={msg('provider.field.maxOutputTokens')} value={modelForm.maxOutputTokens} onChange={(e) => setModelForm({ ...modelForm, maxOutputTokens: e.target.value })} placeholder={msg('settings.field.example.placeholder', { n: 8192 })} spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Input types', '支持输入类型')}>
+          <ModalField label={msg('provider.field.inputTypes')}>
             <div className="sx-model-inputtypes">
               <label>
-                <input type="checkbox" checked readOnly /> {t('Text', '文本')}
+                <input type="checkbox" checked readOnly /> {msg('provider.capability.text')}
               </label>
               <label>
-                <input type="checkbox" aria-label={t('Image input', '图片输入')} checked={modelForm.supportsImages} onChange={(e) => setModelForm({ ...modelForm, supportsImages: e.target.checked })} /> {t('Image', '图片')}
+                <input type="checkbox" aria-label={msg('provider.aria.imageInput')} checked={modelForm.supportsImages} onChange={(e) => setModelForm({ ...modelForm, supportsImages: e.target.checked })} /> {msg('provider.capability.image')}
               </label>
               <label>
-                <input type="checkbox" aria-label={t('Video input', '视频输入')} checked={modelForm.supportsVideo} onChange={(e) => setModelForm({ ...modelForm, supportsVideo: e.target.checked })} /> {t('Video', '视频')}
+                <input type="checkbox" aria-label={msg('provider.aria.videoInput')} checked={modelForm.supportsVideo} onChange={(e) => setModelForm({ ...modelForm, supportsVideo: e.target.checked })} /> {msg('provider.capability.video')}
               </label>
             </div>
           </ModalField>
-          <ModalField label={t('Default reasoning effort', '默认思考强度')}>
+          <ModalField label={msg('provider.field.defaultEffort')}>
             <Select
-              ariaLabel={t('Default reasoning effort', '默认思考强度')}
+              ariaLabel={msg('provider.field.defaultEffort')}
               value={modelForm.reasoningEffort}
-              options={[{ v: '', l: t('Default', '默认') }, ...EFFORTS.map((v) => ({ v, l: effortLabel(v) }))]}
+              options={[{ v: '', l: msg('common.status.default') }, ...EFFORTS.map((v) => ({ v, l: effortLabel(v) }))]}
               onChange={(v) => setModelForm({ ...modelForm, reasoningEffort: v })}
             />
           </ModalField>
-          <ModalField label={t('Default reasoning level', '默认推理等级')}>
+          <ModalField label={msg('provider.field.defaultTier')}>
             <Select
-              ariaLabel={t('Default reasoning level', '默认推理等级')}
+              ariaLabel={msg('provider.field.defaultTier')}
               value={modelForm.tier}
-              options={[{ v: '', l: t('Default', '默认') }, ...MODEL_TIERS.map((v) => ({ v, l: t(TIER_PAIRS[v].en, TIER_PAIRS[v].zh) }))]}
+              options={[{ v: '', l: msg('common.status.default') }, ...MODEL_TIERS.map((v) => ({ v, l: msg(TIER_LZ[v]) }))]}
               onChange={(v) => setModelForm({ ...modelForm, tier: v })}
             />
           </ModalField>
-          <ModalField label={t('More parameters (JSON)', '更多参数（JSON）')}>
+          <ModalField label={msg('provider.field.paramsJson')}>
             {/* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」) */}
-            <JsonSourceEditor label={t('More parameters', '更多参数')} value={modelForm.paramsText} onChange={(v) => setModelForm({ ...modelForm, paramsText: v })} height={140} placeholder={'{ "temperature": 0.7 }'} />
+            <JsonSourceEditor label={msg('provider.field.params')} value={modelForm.paramsText} onChange={(v) => setModelForm({ ...modelForm, paramsText: v })} height={140} placeholder={'{ "temperature": 0.7 }'} />
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>

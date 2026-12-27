@@ -53,6 +53,182 @@
         "text": "启用 {name}"
       }
     },
+    "agent.external.action.addEnv": {
+      "en": {
+        "text": "+ Add env"
+      },
+      "zh": {
+        "text": "+ 新增环境变量"
+      }
+    },
+    "agent.external.aria.add": {
+      "en": {
+        "text": "Add {name}"
+      },
+      "zh": {
+        "text": "添加 {name}"
+      }
+    },
+    "agent.external.aria.addCustom": {
+      "en": {
+        "text": "Custom external agent"
+      },
+      "zh": {
+        "text": "自定义外置智能体"
+      }
+    },
+    "agent.external.aria.test": {
+      "en": {
+        "text": "Test {name}"
+      },
+      "zh": {
+        "text": "测试 {name}"
+      }
+    },
+    "agent.external.error.presetOrCommandRequired": {
+      "en": {
+        "text": "Pick a preset or fill in command"
+      },
+      "zh": {
+        "text": "须选择预置或填写 command"
+      }
+    },
+    "agent.external.field.approval": {
+      "en": {
+        "text": "Approval"
+      },
+      "zh": {
+        "text": "审批"
+      }
+    },
+    "agent.external.field.args": {
+      "en": {
+        "text": "Args"
+      },
+      "zh": {
+        "text": "参数"
+      }
+    },
+    "agent.external.field.dialect": {
+      "en": {
+        "text": "Dialect"
+      },
+      "zh": {
+        "text": "方言"
+      }
+    },
+    "agent.external.field.env": {
+      "en": {
+        "text": "Env"
+      },
+      "zh": {
+        "text": "环境变量"
+      }
+    },
+    "agent.external.field.envKey": {
+      "en": {
+        "text": "Env key"
+      },
+      "zh": {
+        "text": "变量名"
+      }
+    },
+    "agent.external.field.envValue": {
+      "en": {
+        "text": "Env value"
+      },
+      "zh": {
+        "text": "变量值"
+      }
+    },
+    "agent.external.hint.descriptionPlaceholder": {
+      "en": {
+        "text": "One-line usage for the model to pick instances"
+      },
+      "zh": {
+        "text": "一句话用途,供模型选实例"
+      }
+    },
+    "agent.external.hint.idFormat": {
+      "en": {
+        "text": "id must match /^[A-Za-z0-9][A-Za-z0-9_-]*$/"
+      },
+      "zh": {
+        "text": "id 须匹配 /^[A-Za-z0-9][A-Za-z0-9_-]*$/"
+      }
+    },
+    "agent.external.label.custom": {
+      "en": {
+        "text": "Custom"
+      },
+      "zh": {
+        "text": "自定义"
+      }
+    },
+    "agent.external.modal.new": {
+      "en": {
+        "text": "New external agent"
+      },
+      "zh": {
+        "text": "新增外置智能体"
+      }
+    },
+    "agent.external.probe.ok": {
+      "en": {
+        "text": "{name} connected{version}"
+      },
+      "zh": {
+        "text": "{name} 可用{version}"
+      }
+    },
+    "agent.external.probe.unavailable": {
+      "en": {
+        "text": "{name} unavailable ({status}){detail}"
+      },
+      "zh": {
+        "text": "{name} 不可用（{status}）{detail}"
+      }
+    },
+    "agent.external.quickAdd": {
+      "en": {
+        "text": "Quick add"
+      },
+      "zh": {
+        "text": "快速添加"
+      }
+    },
+    "agent.external.search.placeholder": {
+      "en": {
+        "text": "Search external agents"
+      },
+      "zh": {
+        "text": "搜索外置智能体"
+      }
+    },
+    "agent.external.status.empty": {
+      "en": {
+        "text": "No external agents yet"
+      },
+      "zh": {
+        "text": "尚未配置外置智能体"
+      }
+    },
+    "agent.external.status.loading": {
+      "en": {
+        "text": "Loading external agents…"
+      },
+      "zh": {
+        "text": "加载外置智能体清单…"
+      }
+    },
+    "agent.external.status.notProbed": {
+      "en": {
+        "text": "Not probed"
+      },
+      "zh": {
+        "text": "未探测"
+      }
+    },
     "agent.field.customAgents": {
       "en": {
         "text": "Custom agents"
@@ -365,6 +541,14 @@
         "text": "创建"
       }
     },
+    "common.action.createInChat": {
+      "en": {
+        "text": "Create in chat"
+      },
+      "zh": {
+        "text": "在会话中创建"
+      }
+    },
     "common.action.delete": {
       "en": {
         "text": "Delete"
@@ -541,12 +725,28 @@
         "text": "卸载"
       }
     },
+    "common.aria.testConnection": {
+      "en": {
+        "text": "Test connection {name}"
+      },
+      "zh": {
+        "text": "测试连接 {name}"
+      }
+    },
     "common.field.all": {
       "en": {
         "text": "All"
       },
       "zh": {
         "text": "全部"
+      }
+    },
+    "common.field.command": {
+      "en": {
+        "text": "Command"
+      },
+      "zh": {
+        "text": "命令"
       }
     },
     "common.field.description": {
@@ -755,6 +955,310 @@
       },
       "zh": {
         "text": "上下文超出端点上限——压缩后重试一次"
+      }
+    },
+    "mcp.action.add": {
+      "en": {
+        "text": "+ Add"
+      },
+      "zh": {
+        "text": "+ 添加"
+      }
+    },
+    "mcp.action.addEnv": {
+      "en": {
+        "text": "+ Add env"
+      },
+      "zh": {
+        "text": "+ 添加环境变量"
+      }
+    },
+    "mcp.aria.approve": {
+      "en": {
+        "text": "Approve {name}"
+      },
+      "zh": {
+        "text": "批准 {name}"
+      }
+    },
+    "mcp.aria.deny": {
+      "en": {
+        "text": "Deny {name}"
+      },
+      "zh": {
+        "text": "拒绝 {name}"
+      }
+    },
+    "mcp.aria.removeEnvRow": {
+      "en": {
+        "text": "Remove env row {index}"
+      },
+      "zh": {
+        "text": "移除环境行 {index}"
+      }
+    },
+    "mcp.chip.disabledTools": {
+      "en": {
+        "text": "{count} tools disabled"
+      },
+      "zh": {
+        "text": "停用工具 ×{count}"
+      }
+    },
+    "mcp.error.commandRequired": {
+      "en": {
+        "text": "stdio transport requires a command"
+      },
+      "zh": {
+        "text": "stdio 传输需要命令"
+      }
+    },
+    "mcp.error.configNotObject": {
+      "en": {
+        "text": "Server config must be an object"
+      },
+      "zh": {
+        "text": "服务器配置必须是对象"
+      }
+    },
+    "mcp.error.expectedObject": {
+      "en": {
+        "text": "Expected an object: { \"<name>\": { … } }"
+      },
+      "zh": {
+        "text": "应为对象形态: { \"<名称>\": { … } }"
+      }
+    },
+    "mcp.error.invalidJson": {
+      "en": {
+        "text": "Invalid JSON: {message}"
+      },
+      "zh": {
+        "text": "JSON 非法: {message}"
+      }
+    },
+    "mcp.error.keyMismatch": {
+      "en": {
+        "text": "JSON entry key must match the Name field"
+      },
+      "zh": {
+        "text": "JSON 条目键须与「名称」字段一致"
+      }
+    },
+    "mcp.error.nameRequired": {
+      "en": {
+        "text": "Server name must be non-empty"
+      },
+      "zh": {
+        "text": "服务器名不能为空"
+      }
+    },
+    "mcp.error.seedMissingToggle": {
+      "en": {
+        "text": "Entry not found in file — edit via the Source tab"
+      },
+      "zh": {
+        "text": "文件内未找到该条目——请经「源码」Tab 编辑"
+      }
+    },
+    "mcp.error.seedUnavailable": {
+      "en": {
+        "text": "mcp.json contains comments or invalid JSON — masked values unavailable; use the Source tab"
+      },
+      "zh": {
+        "text": "mcp.json 含注释或非法 JSON——打码值不可得;请用「源码」Tab"
+      }
+    },
+    "mcp.error.singleEntry": {
+      "en": {
+        "text": "Exactly one server entry expected (top-level key = server name)"
+      },
+      "zh": {
+        "text": "只能有一个服务器条目(顶层键=服务器名)"
+      }
+    },
+    "mcp.error.urlRequired": {
+      "en": {
+        "text": "http/sse transport requires a URL"
+      },
+      "zh": {
+        "text": "http/sse 传输需要 URL"
+      }
+    },
+    "mcp.field.argsOnePerLine": {
+      "en": {
+        "text": "Arguments (one per line)"
+      },
+      "zh": {
+        "text": "参数(每行一个)"
+      }
+    },
+    "mcp.field.arguments": {
+      "en": {
+        "text": "Arguments"
+      },
+      "zh": {
+        "text": "参数"
+      }
+    },
+    "mcp.field.envKey": {
+      "en": {
+        "text": "Env key"
+      },
+      "zh": {
+        "text": "环境键"
+      }
+    },
+    "mcp.field.envKeyValue": {
+      "en": {
+        "text": "Env (key / value)"
+      },
+      "zh": {
+        "text": "环境变量(键/值)"
+      }
+    },
+    "mcp.field.envKeys": {
+      "en": {
+        "text": "Env keys"
+      },
+      "zh": {
+        "text": "环境键"
+      }
+    },
+    "mcp.field.envValue": {
+      "en": {
+        "text": "Env value"
+      },
+      "zh": {
+        "text": "环境值"
+      }
+    },
+    "mcp.field.headerKeys": {
+      "en": {
+        "text": "Header keys"
+      },
+      "zh": {
+        "text": "请求头"
+      }
+    },
+    "mcp.field.serverJson": {
+      "en": {
+        "text": "Server JSON"
+      },
+      "zh": {
+        "text": "服务器 JSON"
+      }
+    },
+    "mcp.field.transport": {
+      "en": {
+        "text": "Transport"
+      },
+      "zh": {
+        "text": "传输"
+      }
+    },
+    "mcp.hint.seedMissing": {
+      "en": {
+        "text": "Entry not found in file — starting from the list view fields"
+      },
+      "zh": {
+        "text": "文件内未找到该条目——以清单视图字段起步"
+      }
+    },
+    "mcp.hint.togglesNextSession": {
+      "en": {
+        "text": "Toggles take effect on next session"
+      },
+      "zh": {
+        "text": "开关变更对新会话生效"
+      }
+    },
+    "mcp.modal.add": {
+      "en": {
+        "text": "Add MCP server"
+      },
+      "zh": {
+        "text": "添加 MCP 服务器"
+      }
+    },
+    "mcp.pane.title": {
+      "en": {
+        "text": "MCP servers"
+      },
+      "zh": {
+        "text": "MCP 服务器"
+      }
+    },
+    "mcp.probe.connected": {
+      "en": {
+        "text": "Connected"
+      },
+      "zh": {
+        "text": "连接正常"
+      }
+    },
+    "mcp.probe.connectedTools": {
+      "en": {
+        "text": "Connected · {count} tools"
+      },
+      "zh": {
+        "text": "连接正常 · 工具 ×{count}"
+      }
+    },
+    "mcp.search.placeholder": {
+      "en": {
+        "text": "Search MCP servers"
+      },
+      "zh": {
+        "text": "搜索 MCP 服务器"
+      }
+    },
+    "mcp.status.denied": {
+      "en": {
+        "text": "Denied"
+      },
+      "zh": {
+        "text": "已拒绝"
+      }
+    },
+    "mcp.status.empty": {
+      "en": {
+        "text": "No MCP servers."
+      },
+      "zh": {
+        "text": "无 MCP 服务器。"
+      }
+    },
+    "mcp.status.loading": {
+      "en": {
+        "text": "Loading MCP servers…"
+      },
+      "zh": {
+        "text": "加载 MCP 清单…"
+      }
+    },
+    "mcp.status.noMatches": {
+      "en": {
+        "text": "No matches."
+      },
+      "zh": {
+        "text": "无匹配结果。"
+      }
+    },
+    "mcp.tab.config": {
+      "en": {
+        "text": "Config"
+      },
+      "zh": {
+        "text": "配置"
+      }
+    },
+    "mcp.tab.source": {
+      "en": {
+        "text": "Source"
+      },
+      "zh": {
+        "text": "源码"
       }
     },
     "notice.approval.resolvedAllow": {
@@ -1356,6 +1860,430 @@
       },
       "zh": {
         "text": "恢复轮跳过：会话忙"
+      }
+    },
+    "provider.action.addModel": {
+      "en": {
+        "text": "+ Add model"
+      },
+      "zh": {
+        "text": "+ 添加模型"
+      }
+    },
+    "provider.action.addProvider": {
+      "en": {
+        "text": "+ Add provider"
+      },
+      "zh": {
+        "text": "+ 新增提供方"
+      }
+    },
+    "provider.aria.deleteModel": {
+      "en": {
+        "text": "Delete model {name}"
+      },
+      "zh": {
+        "text": "删除模型 {name}"
+      }
+    },
+    "provider.aria.editModel": {
+      "en": {
+        "text": "Edit model {name}"
+      },
+      "zh": {
+        "text": "编辑模型 {name}"
+      }
+    },
+    "provider.aria.enableModel": {
+      "en": {
+        "text": "Enable model {name}"
+      },
+      "zh": {
+        "text": "启用模型 {name}"
+      }
+    },
+    "provider.aria.imageInput": {
+      "en": {
+        "text": "Image input"
+      },
+      "zh": {
+        "text": "图片输入"
+      }
+    },
+    "provider.aria.testModel": {
+      "en": {
+        "text": "Test model {name}"
+      },
+      "zh": {
+        "text": "测试模型 {name}"
+      }
+    },
+    "provider.aria.videoInput": {
+      "en": {
+        "text": "Video input"
+      },
+      "zh": {
+        "text": "视频输入"
+      }
+    },
+    "provider.capability.image": {
+      "en": {
+        "text": "Image"
+      },
+      "zh": {
+        "text": "图片"
+      }
+    },
+    "provider.capability.text": {
+      "en": {
+        "text": "Text"
+      },
+      "zh": {
+        "text": "文本"
+      }
+    },
+    "provider.capability.video": {
+      "en": {
+        "text": "Video"
+      },
+      "zh": {
+        "text": "视频"
+      }
+    },
+    "provider.capability.vision": {
+      "en": {
+        "text": "Vision"
+      },
+      "zh": {
+        "text": "视觉"
+      }
+    },
+    "provider.error.baseUrlRequired": {
+      "en": {
+        "text": "Base URL must be non-empty"
+      },
+      "zh": {
+        "text": "Base URL 不能为空"
+      }
+    },
+    "provider.error.modelRequired": {
+      "en": {
+        "text": "Model name must be non-empty"
+      },
+      "zh": {
+        "text": "模型名不能为空"
+      }
+    },
+    "provider.error.nameRequired": {
+      "en": {
+        "text": "Provider name must be non-empty"
+      },
+      "zh": {
+        "text": "提供方名不能为空"
+      }
+    },
+    "provider.error.paramsInvalidJson": {
+      "en": {
+        "text": "Additional parameters must be valid JSON"
+      },
+      "zh": {
+        "text": "更多参数须为合法 JSON"
+      }
+    },
+    "provider.error.paramsNotObject": {
+      "en": {
+        "text": "Additional parameters must be a JSON object"
+      },
+      "zh": {
+        "text": "更多参数须为 JSON 对象"
+      }
+    },
+    "provider.error.positiveNumber": {
+      "en": {
+        "text": "{label} must be a positive number"
+      },
+      "zh": {
+        "text": "{label} 须为正数"
+      }
+    },
+    "provider.error.providerNotFound": {
+      "en": {
+        "text": "Provider not found"
+      },
+      "zh": {
+        "text": "提供方不存在"
+      }
+    },
+    "provider.field.apiKey": {
+      "en": {
+        "text": "API key"
+      },
+      "zh": {
+        "text": "API 密钥"
+      }
+    },
+    "provider.field.baseUrl": {
+      "en": {
+        "text": "Base URL"
+      },
+      "zh": {
+        "text": "Base URL"
+      }
+    },
+    "provider.field.contextTokens": {
+      "en": {
+        "text": "Context tokens"
+      },
+      "zh": {
+        "text": "上下文 tokens"
+      }
+    },
+    "provider.field.defaultEffort": {
+      "en": {
+        "text": "Default reasoning effort"
+      },
+      "zh": {
+        "text": "默认思考强度"
+      }
+    },
+    "provider.field.defaultTier": {
+      "en": {
+        "text": "Default reasoning level"
+      },
+      "zh": {
+        "text": "默认推理等级"
+      }
+    },
+    "provider.field.displayName": {
+      "en": {
+        "text": "Display name"
+      },
+      "zh": {
+        "text": "显示名称"
+      }
+    },
+    "provider.field.inputTypes": {
+      "en": {
+        "text": "Input types"
+      },
+      "zh": {
+        "text": "支持输入类型"
+      }
+    },
+    "provider.field.maxOutputTokens": {
+      "en": {
+        "text": "Max output tokens"
+      },
+      "zh": {
+        "text": "最大输出 tokens"
+      }
+    },
+    "provider.field.modelId": {
+      "en": {
+        "text": "Model ID"
+      },
+      "zh": {
+        "text": "模型标识"
+      }
+    },
+    "provider.field.params": {
+      "en": {
+        "text": "More parameters"
+      },
+      "zh": {
+        "text": "更多参数"
+      }
+    },
+    "provider.field.paramsJson": {
+      "en": {
+        "text": "More parameters (JSON)"
+      },
+      "zh": {
+        "text": "更多参数（JSON）"
+      }
+    },
+    "provider.hint.displayName": {
+      "en": {
+        "text": "Shown in lists; falls back to the model ID"
+      },
+      "zh": {
+        "text": "列表展示用，缺省显示模型标识"
+      }
+    },
+    "provider.hint.modelId": {
+      "en": {
+        "text": "Sent to the API as the model parameter"
+      },
+      "zh": {
+        "text": "作为 model 参数传给 API"
+      }
+    },
+    "provider.label.deleteModel": {
+      "en": {
+        "text": "Delete model"
+      },
+      "zh": {
+        "text": "删除模型"
+      }
+    },
+    "provider.label.editModel": {
+      "en": {
+        "text": "Edit model"
+      },
+      "zh": {
+        "text": "编辑模型"
+      }
+    },
+    "provider.label.testModel": {
+      "en": {
+        "text": "Test model"
+      },
+      "zh": {
+        "text": "测试模型"
+      }
+    },
+    "provider.modal.newModel": {
+      "en": {
+        "text": "New model"
+      },
+      "zh": {
+        "text": "新建模型"
+      }
+    },
+    "provider.modal.newProvider": {
+      "en": {
+        "text": "New provider"
+      },
+      "zh": {
+        "text": "新增提供方"
+      }
+    },
+    "provider.modelTest.ok": {
+      "en": {
+        "text": "{label} OK{win}{vision}"
+      },
+      "zh": {
+        "text": "{label} 通过{win}{vision}"
+      }
+    },
+    "provider.modelTest.stageConfig": {
+      "en": {
+        "text": "config error"
+      },
+      "zh": {
+        "text": "配置错误"
+      }
+    },
+    "provider.modelTest.stageImage": {
+      "en": {
+        "text": "image input failed"
+      },
+      "zh": {
+        "text": "图片输入失败"
+      }
+    },
+    "provider.modelTest.stageRequest": {
+      "en": {
+        "text": "request failed"
+      },
+      "zh": {
+        "text": "请求失败"
+      }
+    },
+    "provider.modelTest.visionOk": {
+      "en": {
+        "text": "vision ok"
+      },
+      "zh": {
+        "text": "图片通过"
+      }
+    },
+    "provider.pane.title": {
+      "en": {
+        "text": "Providers"
+      },
+      "zh": {
+        "text": "提供方"
+      }
+    },
+    "provider.probe.failed": {
+      "en": {
+        "text": "{name} failed{status}{error}"
+      },
+      "zh": {
+        "text": "{name} 失败{status}{error}"
+      }
+    },
+    "provider.probe.keyRejected": {
+      "en": {
+        "text": "{name} API key rejected{status}"
+      },
+      "zh": {
+        "text": "{name} 密钥无效{status}"
+      }
+    },
+    "provider.probe.ok": {
+      "en": {
+        "text": "{name} connected"
+      },
+      "zh": {
+        "text": "{name} 连通"
+      }
+    },
+    "provider.probe.okModels": {
+      "en": {
+        "text": "{name} connected · {count} models"
+      },
+      "zh": {
+        "text": "{name} 连通 · {count} 个模型"
+      }
+    },
+    "provider.section.models": {
+      "en": {
+        "text": "Models"
+      },
+      "zh": {
+        "text": "模型列表"
+      }
+    },
+    "provider.status.empty": {
+      "en": {
+        "text": "No providers configured."
+      },
+      "zh": {
+        "text": "尚未配置提供方。"
+      }
+    },
+    "provider.status.loading": {
+      "en": {
+        "text": "Loading providers…"
+      },
+      "zh": {
+        "text": "加载提供方…"
+      }
+    },
+    "provider.status.noModels": {
+      "en": {
+        "text": "No models yet."
+      },
+      "zh": {
+        "text": "暂无模型。"
+      }
+    },
+    "provider.tip.keyConfigured": {
+      "en": {
+        "text": "Key configured"
+      },
+      "zh": {
+        "text": "已配置密钥"
+      }
+    },
+    "provider.tip.keyMissing": {
+      "en": {
+        "text": "No key configured"
+      },
+      "zh": {
+        "text": "未配置密钥"
       }
     },
     "settings.action.browse": {

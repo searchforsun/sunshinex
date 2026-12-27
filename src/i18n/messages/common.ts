@@ -1,6 +1,11 @@
 import { defineMessages } from '../define';
 
 export const commonMessages = defineMessages({
+  'common.aria.testConnection': {
+    params: { name: 'string' },
+    surface: 'label',
+    context: 'Shared accessible name for a per-entry test-connection button in resource card lists (providers and MCP panes)',
+  },
   'common.action.add': {
     params: {},
     surface: 'button',
@@ -40,6 +45,11 @@ export const commonMessages = defineMessages({
     params: {},
     surface: 'button',
     context: 'Shared action button label for creating a new item',
+  },
+  'common.action.createInChat': {
+    params: {},
+    surface: 'button',
+    context: 'Shared settings-pane toolbar button that exits to the chat composer pre-filled for in-chat creation',
   },
   'common.action.delete': {
     params: {},
@@ -155,6 +165,11 @@ export const commonMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Generic label for an all-items filter or selection',
+  },
+  'common.field.command': {
+    params: {},
+    surface: 'label',
+    context: 'Generic label for a command field',
   },
   'common.field.description': {
     params: {},

@@ -27,10 +27,11 @@ const CREATOR_IDS = [
 function read(id: string): string { return fs.readFileSync(path.join(SKILLS, id, 'SKILL.md'), 'utf8'); }
 
 test('creator skills: runtime i18n label lookup, user-facing rules, valid labels and cross-references', () => {
-  // 有效标签域 = --labels 并查的解析全域：旧目录全量 ∪ 新目录 label 面（迁移期标签可落任一目录）
+  // 有效标签域 = --labels 并查的解析全域：旧目录全量 ∪ 新目录全部词条 en 面
+  // （迁移期标签可落任一目录、任一 surface——动作钮词经批次迁移落 button 等面，解析域随行不掉词）
   const catalog = new Set([
     ...I18N_CATALOG.map((e) => e.en.toLowerCase()),
-    ...I18N_QUERY_INDEX.filter((e) => e.surface === 'label').map((e) => e.text.en.toLowerCase()),
+    ...I18N_QUERY_INDEX.map((e) => e.text.en.toLowerCase()),
   ]);
   for (const id of CREATOR_IDS) {
     const s = read(id);

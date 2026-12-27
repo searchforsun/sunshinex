@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Bot, Loader2, Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet } from '../swr-cache';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, SearchBar, Switch } from './components';
@@ -193,11 +193,11 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
     const id = form.id.trim();
     const command = form.command.trim();
     if (!form.editing && !AGENT_ID_RE.test(id)) {
-      setFormError(t('id must match /^[A-Za-z0-9][A-Za-z0-9_-]*$/', 'id 须匹配 /^[A-Za-z0-9][A-Za-z0-9_-]*$/'));
+      setFormError(msg('agent.external.hint.idFormat'));
       return;
     }
     if (form.preset === '' && command === '') {
-      setFormError(t('Pick a preset or fill in command', '须选择预置或填写 command'));
+      setFormError(msg('agent.external.error.presetOrCommandRequired'));
       return;
     }
     const entry: NonNullable<ExternalAgentsOpInput['entry']> = {};
@@ -245,9 +245,9 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
         setProbeState((m) => ({ ...m, [e.id]: r }));
         const ver = r.version !== undefined ? ` · ${r.version}` : '';
         if (r.status === 'ok') {
-          showToast({ tone: 'ok', text: t(`${e.name} connected${ver}`, `${e.name} 可用${ver}`) });
+          showToast({ tone: 'ok', text: msg('agent.external.probe.ok', { name: e.name, version: ver }) });
         } else {
-          showToast({ tone: 'err', text: t(`${e.name} unavailable (${r.status})${r.detail !== undefined ? `: ${r.detail}` : ''}`, `${e.name} 不可用（${r.status}）${r.detail !== undefined ? `: ${r.detail}` : ''}`) });
+          showToast({ tone: 'err', text: msg('agent.external.probe.unavailable', { name: e.name, status: r.status, detail: r.detail !== undefined ? `: ${r.detail}` : '' }) });
         }
       })
       .catch((err: unknown) => {
@@ -270,7 +270,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
     const cmd = `${e.command} ${e.args.join(' ')}`;
     // 项目状态点规范(语音卡 sx-api-dot 同款 6px 几何):ok=绿(present)/其余=红(err)/未探测=灰
     const dotCls = st === undefined ? 'sx-api-dot missing' : st.status === 'ok' ? 'sx-api-dot present' : 'sx-api-dot err';
-    const dotTip = st === undefined ? t('Not probed', '未探测') : st.status === 'ok' ? (st.version ?? 'ok') : (e.loginHint ?? st.detail ?? st.status);
+    const dotTip = st === undefined ? msg('agent.external.status.notProbed') : st.status === 'ok' ? (st.version ?? 'ok') : (e.loginHint ?? st.detail ?? st.status);
     return (
       <span className="sx-ext-cmdline">
         <span className={dotCls} data-tip={dotTip} aria-hidden="true" />
@@ -291,29 +291,29 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
 
   return (
     <section className="sx-settings-form sx-ext" aria-label="settings pane external-agents">
-      <h2>{t('External agents', '外置智能体')}</h2>
+      <h2>{msg('settings.nav.external-agents')}</h2>
       {/* 工具栏仅搜索——页面即全局（externalAgents 恒全局档,零作用域下拉） */}
       <div className="sx-res-toolbar">
-        <SearchBar value={query} onChange={setQuery} placeholder={t('Search external agents', '搜索外置智能体')} />
+        <SearchBar value={query} onChange={setQuery} placeholder={msg('agent.external.search.placeholder')} />
         {onCreateInChat !== undefined && (
-          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={msg('common.action.createInChat')} onClick={onCreateInChat}>
             <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-            {t('Create in chat', '在会话中创建')}
+            {msg('common.action.createInChat')}
           </button>
         )}
       </div>
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
       {/* 快速添加行（空态与列表顶部同位）:七家 logo 一字排开点一下即建 + Custom 全字段弹窗入口 */}
-      <div className="sx-ext-add" role="group" aria-label={t('Quick add', '快速添加')}>
+      <div className="sx-ext-add" role="group" aria-label={msg('agent.external.quickAdd')}>
         {PRESET_LOGOS.map((p) => (
           <button
             key={p.id}
             type="button"
             className="sx-ext-add-btn"
-            aria-label={`${t('Add', '添加')} ${p.name}`}
+            aria-label={msg('agent.external.aria.add', { name: p.name })}
             aria-busy={addingPreset === p.id}
-            data-tip={`${t('Add', '添加')} ${p.name}`}
+            data-tip={msg('agent.external.aria.add', { name: p.name })}
             disabled={saving || addingPreset !== ''}
             onClick={() => quickAdd(p.id)}
           >
@@ -322,14 +322,14 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
             </BusyContent>
           </button>
         ))}
-        <button type="button" className="sx-ext-add-btn sx-ext-add-custom" aria-label={t('Custom external agent', '自定义外置智能体')} data-tip={t('Custom', '自定义')} disabled={saving} onClick={() => openForm(null)}>
+        <button type="button" className="sx-ext-add-btn sx-ext-add-custom" aria-label={msg('agent.external.aria.addCustom')} data-tip={msg('agent.external.label.custom')} disabled={saving} onClick={() => openForm(null)}>
           <Bot size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>{t('Custom', '自定义')}</span>
+          <span>{msg('agent.external.label.custom')}</span>
         </button>
       </div>
-      {data === null && loadError === '' && <EmptyState text={t('Loading external agents…', '加载外置智能体清单…')} />}
-      {data !== null && entries.length === 0 && <EmptyState text={t('No external agents yet', '尚未配置外置智能体')} />}
-      {data !== null && entries.length > 0 && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
+      {data === null && loadError === '' && <EmptyState text={msg('agent.external.status.loading')} />}
+      {data !== null && entries.length === 0 && <EmptyState text={msg('agent.external.status.empty')} />}
+      {data !== null && entries.length > 0 && visible.length === 0 && <EmptyState text={msg('mcp.status.noMatches')} />}
       <ul className="sx-rc-list">
         {/* 自建 li（VoicePane 同款结构）——动作图标簇+开关置卡头最右,详情第二行内联零折叠 */}
         {visible.map((e) => (
@@ -352,8 +352,8 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
               <button
                 type="button"
                 className="sx-iconbtn"
-                aria-label={`${t('Test', '测试')} ${e.name}`}
-                data-tip={t('Test', '测试')}
+                aria-label={msg('agent.external.aria.test', { name: e.name })}
+                data-tip={msg('common.action.test')}
                 disabled={probing[e.id] === true || saving}
                 onClick={() => probe(e)}
               >
@@ -363,18 +363,18 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                   <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
                 )}
               </button>
-              <button type="button" className="sx-iconbtn" aria-label={`${t('Edit', '编辑')} ${e.name}`} data-tip={t('Edit', '编辑')} disabled={saving} onClick={() => openForm(e)}>
+              <button type="button" className="sx-iconbtn" aria-label={msg('agent.aria.edit', { name: e.name })} data-tip={msg('common.action.edit')} disabled={saving} onClick={() => openForm(e)}>
                 <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
               <ConfirmDeleteButton
                 icon
-                ariaLabel={`${t('Delete', '删除')} ${e.name}`}
-                dataTip={t('Delete', '删除')}
+                ariaLabel={msg('agent.aria.delete', { name: e.name })}
+                dataTip={msg('common.action.delete')}
                 disabled={saving}
                 onConfirm={() => runOp({ op: 'remove', id: e.id })}
               />
             </span>
-            <Switch on={e.enabled !== false} onToggle={() => runOp({ op: 'setEnabled', id: e.id, enabled: !e.enabled })} ariaLabel={`${t('Enable', '启用')} ${e.name}`} disabled={saving} />
+            <Switch on={e.enabled !== false} onToggle={() => runOp({ op: 'setEnabled', id: e.id, enabled: !e.enabled })} ariaLabel={msg('agent.aria.enable', { name: e.name })} disabled={saving} />
           </li>
         ))}
       </ul>
@@ -384,52 +384,52 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       {form !== null && (
         <EditorModal
           open
-          title={form.editing ? t(`Edit ${form.originalId}`, `编辑 ${form.originalId}`) : t('New external agent', '新增外置智能体')}
+          title={form.editing ? msg('agent.aria.edit', { name: form.originalId }) : msg('agent.external.modal.new')}
           onClose={() => setForm(null)}
           onSubmit={submitForm}
           busy={saving}
         >
-          <ModalField label={t('Type', '类型')}>
+          <ModalField label={msg('common.field.type')}>
             {/* 类型锁定（2026-12-19 用户裁定:编辑不可更改;custom 创建恒「自定义」不支持切预置——
              *  预置实例走快速添加行,id 随机串后缀）。disabled Select 单值回显 */}
             <Select
-              ariaLabel={t('Type', '类型')}
+              ariaLabel={msg('common.field.type')}
               value={form.preset}
               disabled
               options={[{
                 v: form.preset,
-                l: form.preset === '' ? t('Custom', '自定义') : (PRESET_LOGOS.find((p) => p.id === form.preset)?.name ?? form.preset),
+                l: form.preset === '' ? msg('agent.external.label.custom') : (PRESET_LOGOS.find((p) => p.id === form.preset)?.name ?? form.preset),
               }]}
               onChange={() => {}}
             />
           </ModalField>
-          <ModalField label={t('Id', '标识')}>
-            <input className="sx-setting-input" aria-label={t('Id', '标识')} value={form.id} readOnly={form.editing} disabled={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="codex-2" spellCheck={false} />
+          <ModalField label={msg('agent.field.id')}>
+            <input className="sx-setting-input" aria-label={msg('agent.field.id')} value={form.id} readOnly={form.editing} disabled={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="codex-2" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Name', '名称')}>
-            <input className="sx-setting-input" aria-label={t('Name', '名称')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Codex" spellCheck={false} />
+          <ModalField label={msg('common.field.name')}>
+            <input className="sx-setting-input" aria-label={msg('common.field.name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Codex" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Description', '描述')}>
+          <ModalField label={msg('common.field.description')}>
             {/* 一行用途——模型侧实例选择说明（spec §8 装配注入逐实例行消费） */}
-            <input className="sx-setting-input" aria-label={t('Description', '描述')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('One-line usage for the model to pick instances', '一句话用途,供模型选实例')} spellCheck={false} />
+            <input className="sx-setting-input" aria-label={msg('common.field.description')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={msg('agent.external.hint.descriptionPlaceholder')} spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Command', '命令')}>
-            <input className="sx-setting-input" aria-label={t('Command', '命令')} value={form.command} onChange={(e) => setForm({ ...form, command: e.target.value })} placeholder="codex" spellCheck={false} />
+          <ModalField label={msg('common.field.command')}>
+            <input className="sx-setting-input" aria-label={msg('common.field.command')} value={form.command} onChange={(e) => setForm({ ...form, command: e.target.value })} placeholder="codex" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Args', '参数')}>
+          <ModalField label={msg('agent.external.field.args')}>
             {/* 每行一个 argv 段（{prompt}/{promptFile} 占位符语义见 config/external-agents.ts 头注） */}
-            <textarea aria-label={t('Args', '参数')} value={form.argsText} onChange={(e) => setForm({ ...form, argsText: e.target.value })} rows={4} placeholder={'exec\n--json\n-'} spellCheck={false} />
+            <textarea aria-label={msg('agent.external.field.args')} value={form.argsText} onChange={(e) => setForm({ ...form, argsText: e.target.value })} rows={4} placeholder={'exec\n--json\n-'} spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Env', '环境变量')}>
+          <ModalField label={msg('agent.external.field.env')}>
             {form.envRows.map((row, i) => (
               <div key={i} className="sx-ext-env-row">
-                <input className="sx-setting-input" aria-label={t('Env key', '变量名')} value={row.key} onChange={(e) => setForm({ ...form, envRows: form.envRows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)) })} placeholder="API_KEY" spellCheck={false} />
-                <SecretInput ariaLabel={t('Env value', '变量值')} value={row.value} autoComplete="off" placeholder={t('Value', '值')} onChange={(v) => setForm({ ...form, envRows: form.envRows.map((r, j) => (j === i ? { ...r, value: v } : r)) })} />
+                <input className="sx-setting-input" aria-label={msg('agent.external.field.envKey')} value={row.key} onChange={(e) => setForm({ ...form, envRows: form.envRows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)) })} placeholder="API_KEY" spellCheck={false} />
+                <SecretInput ariaLabel={msg('agent.external.field.envValue')} value={row.value} autoComplete="off" placeholder={msg('common.field.value')} onChange={(v) => setForm({ ...form, envRows: form.envRows.map((r, j) => (j === i ? { ...r, value: v } : r)) })} />
                 <button
                   type="button"
                   className="sx-iconbtn"
-                  aria-label={`${t('Remove', '移除')} ${row.key.trim() === '' ? t('Env', '环境变量') : row.key}`}
-                  data-tip={t('Remove', '移除')}
+                  aria-label={`${msg('common.action.remove')} ${row.key.trim() === '' ? msg('agent.external.field.env') : row.key}`}
+                  data-tip={msg('common.action.remove')}
                   onClick={() => setForm({ ...form, envRows: form.envRows.filter((_, j) => j !== i) })}
                 >
                   <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -437,28 +437,28 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
               </div>
             ))}
             <button type="button" className="sx-add-button" onClick={() => setForm({ ...form, envRows: [...form.envRows, { key: '', value: '' }] })}>
-              {t('+ Add env', '+ 新增环境变量')}
+              {msg('agent.external.action.addEnv')}
             </button>
           </ModalField>
-          <ModalField label={t('Approval', '审批')}>
+          <ModalField label={msg('agent.external.field.approval')}>
             {/* ACP 审批策略闭集（spec §5.4;缺省 ask 路由主对话审批卡）;CLI 面权限归各家自身。
              *  选项 i18n 双语（2026-12-19 用户裁定）——值闭集 ask|deny|allow 不变 */}
             <Select
-              ariaLabel={t('Approval', '审批')}
+              ariaLabel={msg('agent.external.field.approval')}
               value={form.approval}
               options={[
-                { v: 'ask', l: t('Ask', '询问') },
-                { v: 'deny', l: t('Deny', '拒绝') },
-                { v: 'allow', l: t('Allow', '允许') },
+                { v: 'ask', l: msg('approval.action.ask') },
+                { v: 'deny', l: msg('approval.action.deny') },
+                { v: 'allow', l: msg('approval.action.allow') },
               ]}
               onChange={(v) => setForm({ ...form, approval: v === 'deny' ? 'deny' : v === 'allow' ? 'allow' : 'ask' })}
             />
           </ModalField>
           {/* dialect 仅 custom 开放（preset 态隐藏——方言随预置表展开;普通字段位,高级折叠已退役） */}
           {form.preset === '' && (
-            <ModalField label={t('Dialect', '方言')}>
+            <ModalField label={msg('agent.external.field.dialect')}>
               <Select
-                ariaLabel={t('Dialect', '方言')}
+                ariaLabel={msg('agent.external.field.dialect')}
                 value={form.dialect}
                 options={[
                   { v: 'text', l: 'text' },
