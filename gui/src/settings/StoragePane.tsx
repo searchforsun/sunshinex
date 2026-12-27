@@ -108,7 +108,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
     setSaveError('');
     const put =
       isProject && root === ''
-        ? Promise.reject(new Error(msg('storage.error.projectContextRequired')))
+        ? Promise.reject(new Error(msg('settings.form.projectScopeRequired')))
         : isProject
           ? conn.putSettings('project', root, { archiveRetentionDays: v })
           : conn.putSettings('global', undefined, { archiveRetentionDays: v });
@@ -155,7 +155,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
 
   return (
     <section className="sx-settings-form sx-settings-body" aria-label="settings pane storage">
-      <h2>{msg('storage.title.pane')}</h2>
+      <h2>{msg('settings.nav.storage')}</h2>
       <div className="sx-card sx-settings-card">
         <div className="sx-card-head">
           <span className="sx-card-title">{msg('storage.card.archivedSessions')}</span>
@@ -180,7 +180,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
                 value={value}
                 placeholder={msg('storage.placeholder.retention')}
                 disabled={row?.envOverride === true}
-                data-tip={row?.envOverride === true ? msg('storage.hint.envOverride') : undefined}
+                data-tip={row?.envOverride === true ? msg('settings.form.envOverrideTip') : undefined}
                 onChange={(e) => setValue(e.target.value)}
                 onBlur={(e) => {
                   const trimmed = e.target.value.trim();
@@ -230,7 +230,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
             >
               <BusyContent busy={busyKey === 'all'}>
                 <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                {msg('storage.action.clearAll')}
+                {msg('shell.tray.clearCache')}
               </BusyContent>
             </button>
           </div>

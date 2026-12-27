@@ -17,11 +17,6 @@ export const remoteHostMessages = defineMessages({
     surface: 'button',
     context: 'Copy button next to each referencing project name in the delete-blocked dialog',
   },
-  'remote.host.action.deleting': {
-    params: {},
-    surface: 'button',
-    context: 'Delete-confirm button label while the delete request is in flight',
-  },
   'remote.host.action.newHost': {
     params: {},
     surface: 'button',
@@ -31,16 +26,6 @@ export const remoteHostMessages = defineMessages({
     params: {},
     surface: 'button',
     context: 'Row icon-button tooltip that reruns the connection test and refreshes host state',
-  },
-  'remote.host.aria.delete': {
-    params: { name: 'string' },
-    surface: 'label',
-    context: 'Row icon-button accessible name for deleting the host named {name}',
-  },
-  'remote.host.aria.edit': {
-    params: { name: 'string' },
-    surface: 'label',
-    context: 'Row icon-button accessible name for opening the host named {name} for editing',
   },
   'remote.host.aria.editForm': {
     params: {},
@@ -166,11 +151,6 @@ export const remoteHostMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Form field label for the optional port next to the host field',
-  },
-  'remote.host.field.system': {
-    params: {},
-    surface: 'label',
-    context: 'Host card info row label for the detected remote OS',
   },
   'remote.host.field.username': {
     params: {},

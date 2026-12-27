@@ -6,11 +6,6 @@ import { defineMessages } from '../define';
  * 值逐字搬运自 gui/src 迁移源（值保真守卫对账）；加载中串复用 common.status.loading。
  */
 export const storageMessages = defineMessages({
-  'storage.action.clearAll': {
-    params: {},
-    surface: 'button',
-    context: 'Card-head button that clears all safe caches plus the browser HTTP cache',
-  },
   'storage.action.clearRow': {
     params: {},
     surface: 'button',
@@ -111,11 +106,6 @@ export const storageMessages = defineMessages({
     surface: 'label',
     context: 'Card title for the cache inventory card',
   },
-  'storage.error.projectContextRequired': {
-    params: {},
-    surface: 'error',
-    context: 'Rejected retention save when a project-scoped row is edited outside a project',
-  },
   'storage.hint.clearAll': {
     params: {},
     surface: 'label',
@@ -125,11 +115,6 @@ export const storageMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Reference-bearing row button tooltip in its waiting state, telling the user to click again within 3.5s',
-  },
-  'storage.hint.envOverride': {
-    params: {},
-    surface: 'label',
-    context: 'Retention input tooltip while the key is overridden by an env slot and read-only',
   },
   'storage.label.lastAutoClean': {
     params: {},
@@ -170,10 +155,5 @@ export const storageMessages = defineMessages({
     params: {},
     surface: 'notice',
     context: 'Last-auto-clean description when the job has never run',
-  },
-  'storage.title.pane': {
-    params: {},
-    surface: 'label',
-    context: 'Storage settings pane heading',
   },
 });

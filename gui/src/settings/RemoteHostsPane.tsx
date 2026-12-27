@@ -206,7 +206,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   <button
                     type="button"
                     className="sx-iconbtn"
-                    aria-label={msg('remote.host.aria.edit', { name: h.name })}
+                    aria-label={msg('agent.aria.edit', { name: h.name })}
                     data-tip={msg('common.action.edit')}
                     disabled={busyId !== null}
                     onClick={() => setModal({ mode: 'edit', host: h })}
@@ -219,7 +219,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   <button
                     type="button"
                     className="sx-iconbtn"
-                    aria-label={msg('remote.host.aria.delete', { name: h.name })}
+                    aria-label={msg('agent.aria.delete', { name: h.name })}
                     data-tip={msg('common.action.delete')}
                     disabled={busyId !== null}
                     onClick={() => setConfirmDlg({ host: h, phase: 'confirm', refs: [], busy: false, error: '' })}
@@ -241,7 +241,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                 </div>
                 {h.os !== undefined && h.os !== '' && (
                   <div className="sx-remote-host-info-row">
-                    <span className="sx-remote-host-info-label">{msg('remote.host.field.system')}</span>
+                    <span className="sx-remote-host-info-label">{msg('settings.nav.section.system')}</span>
                     <span className="sx-remote-host-info-value">{h.os}</span>
                   </div>
                 )}
@@ -348,7 +348,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   {msg('common.action.cancel')}
                 </button>
                 <button type="button" className="sx-danger-solid" disabled={confirmDlg.busy} aria-busy={confirmDlg.busy} onClick={confirmDelete}>
-                  <BusyContent busy={confirmDlg.busy}>{confirmDlg.busy ? msg('remote.host.action.deleting') : msg('common.action.delete')}</BusyContent>
+                  <BusyContent busy={confirmDlg.busy}>{confirmDlg.busy ? msg('channel.action.deleting') : msg('common.action.delete')}</BusyContent>
                 </button>
               </>
             )}

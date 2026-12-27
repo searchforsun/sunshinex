@@ -4310,14 +4310,6 @@
         "text": "复制项目名"
       }
     },
-    "remote.host.action.deleting": {
-      "en": {
-        "text": "Deleting…"
-      },
-      "zh": {
-        "text": "删除中…"
-      }
-    },
     "remote.host.action.newHost": {
       "en": {
         "text": "+ New host"
@@ -4332,22 +4324,6 @@
       },
       "zh": {
         "text": "重建连接"
-      }
-    },
-    "remote.host.aria.delete": {
-      "en": {
-        "text": "Delete {name}"
-      },
-      "zh": {
-        "text": "删除 {name}"
-      }
-    },
-    "remote.host.aria.edit": {
-      "en": {
-        "text": "Edit {name}"
-      },
-      "zh": {
-        "text": "编辑 {name}"
       }
     },
     "remote.host.aria.editForm": {
@@ -4548,14 +4524,6 @@
       },
       "zh": {
         "text": "端口(可选)"
-      }
-    },
-    "remote.host.field.system": {
-      "en": {
-        "text": "System"
-      },
-      "zh": {
-        "text": "系统"
       }
     },
     "remote.host.field.username": {
@@ -8480,14 +8448,6 @@
         "text": "打开 Sunshinex"
       }
     },
-    "storage.action.clearAll": {
-      "en": {
-        "text": "Clear cache"
-      },
-      "zh": {
-        "text": "清理缓存"
-      }
-    },
     "storage.action.clearRow": {
       "en": {
         "text": "Clear"
@@ -8648,14 +8608,6 @@
         "text": "缓存"
       }
     },
-    "storage.error.projectContextRequired": {
-      "en": {
-        "text": "Project-level settings need a project context — open settings inside a project"
-      },
-      "zh": {
-        "text": "项目级配置需项目上下文——请在项目内打开设置再修改"
-      }
-    },
     "storage.hint.clearAll": {
       "en": {
         "text": "Clear all safe caches + browser HTTP cache"
@@ -8670,14 +8622,6 @@
       },
       "zh": {
         "text": "3.5 秒内再次点击确认"
-      }
-    },
-    "storage.hint.envOverride": {
-      "en": {
-        "text": "Overridden by env — read-only"
-      },
-      "zh": {
-        "text": "env 覆盖中,改文件不生效"
       }
     },
     "storage.label.lastAutoClean": {
@@ -8742,14 +8686,6 @@
       },
       "zh": {
         "text": "尚未运行"
-      }
-    },
-    "storage.title.pane": {
-      "en": {
-        "text": "Storage"
-      },
-      "zh": {
-        "text": "存储"
       }
     },
     "sunx.field.charter": {
