@@ -4,8 +4,12 @@ import { setLanguage } from './i18n';
 
 /**
  * 固定提示/告警头渲染面本地化单测（2026-11-04 裁定细化：固定系统提示与固定告警头随 GUI 语言
- * 渲染，动态内容按捕获组透传）。模式表与 daemon 文案人工同源——本表即防脱节锚：
- * daemon 侧文案变更（src/serve/session-commands.ts、src/serve/session.ts）不更新模式表即测红。
+ * 渲染）。P4a 迁移完成后本文件现钉四事：①sidecar 渲染链（词库键+参数按当前语言渲染，en 通道
+ * 与铸造英文逐字节同源）；②LEGACY_PATTERN_COUNT=0 终态（legacy 模式表清零退役，guard 单测
+ * 另钉）；③contextBlock 整块豁免分支（非 PATTERNS 行的逐行标签映射，有据豁免）；④旧档英文
+ * 透传取舍（无旁车旧档 zh 界面英文原样，spec §5.4）。daemon 文案防脱节由铸造面取代：
+ * 词库双语逐字钉 src/i18n/messages.coverage.test.ts（旧「模式表↔daemon 文案人工同源」
+ * 纪律随表清零退役）。
  */
 
 /** 映射面用例钉 zh（语言门：en 整行透传，专测见末组） */

@@ -3,16 +3,15 @@ import type { I18nSidecar } from './i18n';
 
 /**
  * 命令回执/系统提示行本地化（渲染层**固定头**翻译；细化口径：正文/思考/工具行之外的
- * 固定系统提示与固定告警头随 GUI 语言渲染——**动态内容不经由本表**，按捕获组原样透传，工具行与
- * 思考行头此前已同口径实现）。daemon 面恒规范英文单语产出，本表即语言门：
- * GUI 中文时按模式表映射，GUI 英文时整行透传——落档字节恒不动，纯显示面翻译。未命中的行原样
- * 透出（未知/新增回执兜底，不丢信息）。
- *
- * 解析序单点在共享渲染器 renderNoticeText（src/i18n/render.ts，P2 Task 3 委托）：条目随行 i18n
- * 旁车（daemon userNotice 铸的词库键+参数）在场且 key 在词库→按当前语言词库渲染；key 不在词库
- * 或无旁车→legacyLocalize（本模式表）。**模式表自此冻结为 legacy**：只修既有映射不再增长——新增
- * 固定提示一律经 daemon userNotice 铸 sidecar（词库 en 通道即唯一英文来源），本表只作无旁车旧档
- * 兜底。表内容与 daemon 旧文案人工同源的历史契约不变。
+ * 固定系统提示与固定告警头随 GUI 语言渲染，落档字节恒不动，纯显示面翻译）。
+ * daemon 面恒规范英文单语产出；P4a 迁移完成后 PATTERNS 模式表已清空（43→0 五批迁移，
+ * 撤行批注留档表内），本文件保留两件事：①contextBlock 整块豁免分支（有据豁免，
+ * 见 contextBlockZh 注）；②localizeNotice/localizeNoticeProgress 对共享渲染器
+ * renderNoticeText（src/i18n/render.ts）的委托面（sidecar 优先/legacy 兜底——表空后
+ * legacy 臂对非 context 行恒透传）。无旁车旧行英文原样透出（未知/新增回执兜底，不丢
+ * 信息）；新增固定提示一律经 daemon userNotice 铸 sidecar（词库 en 通道即唯一英文来源）。
+ * 模式表与 daemon 文案人工同源的历史纪律由 sidecar 铸造面取代（词库双语逐字钉
+ * src/i18n/messages.coverage.test.ts）。本文件整文件 P5 退役。
  */
 
 /** 模式表（legacy，冻结）：正则（捕获组透传）→ 中文模板（$1..$n 引用捕获组）。顺序即匹配序（先专后泛、整块先于前缀） */
@@ -47,7 +46,18 @@ const CTX_LABELS: ReadonlyArray<[string, string]> = [
   ['compacted', '压缩块'], ['chain', '主链'],
 ];
 
-/** /context 整块中文渲染（头+逐行标签+尾总量）：未命中 total 行=原样接尾不丢内容 */
+/** /context 整块中文渲染（头+逐行标签+尾总量）：未命中 total 行=原样接尾不丢内容。
+ *  有据豁免（P4a Task 6 登记，spec §4.9/§6.3 精神）：结构化动态块=逐行标签+纯数字参数，
+ *  逐行铸键参数化收益低、正则逐行捕获整块易碎——整块映射保留此单点分支（非 PATTERNS 行，
+ *  不受 LEGACY_PATTERN_COUNT 锚管辖）。P5 legacy 退役时本分支随整文件退役、落英文原文
+ *  （spec §5.4）。
+ *
+ *  已知显示边清单（display-only，模型面零触碰；集中登记处）：
+ *  ① describe() 截断边（en 面）——观测行超 toolOutputLimit（缺省 30k，src/config/tool-output-limits.ts）
+ *     截断时 en 帧显示截断文，zh sidecar 参数携全文渲染（极端长参数下两面显示分歧）；
+ *  ② masking 不对称边——maskResult 统一掩码 stdout/stderr 链文（src/harness/tools.ts 唯一脱敏
+ *     出口→security/chain.ts），zh sidecar 参数原样回填不二次掩码：极端情形链文已掩码而旁车
+ *     feedback 原样（display-only 极端边，P4a Task 3 评审并入本清单）。 */
 function contextBlockZh(md: string): string {
   const body = md.slice('Context breakdown:'.length).replace(/^\n/, '');
   const totalM = /\ntotal (\d+) \/ (\d+)\s*$/.exec(`\n${body}`);
@@ -69,7 +79,7 @@ export const LEGACY_PATTERN_COUNT = PATTERNS.length;
  *  单点先行，逐一试模式，命中按捕获组回填中文模板，未命中原样返回 */
 function legacyLocalize(md: string): string {
   if (getLanguage() !== 'zh') return md;
-  if (md.startsWith('Context breakdown:')) return contextBlockZh(md); // 整块单点(标签逐行)
+  if (md.startsWith('Context breakdown:')) return contextBlockZh(md); // 整块单点(标签逐行)——有据豁免见 contextBlockZh 注
   for (const { re, zh } of PATTERNS) {
     const m = re.exec(md);
     if (m === null) continue;
