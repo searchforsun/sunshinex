@@ -102,6 +102,11 @@ describe('app-background 层级策略', () => {
   it('历史原版:透明模式无描边令牌覆写——边框线=全局令牌本身,与普通分割线完全同源(2026-12-27 用户裁定恢复原样)', () => {
     expect(css).not.toMatch(/html\[data-app-bg\](\[data-theme='(dark|light)'\])? \{\s*--border:/);
   });
+  it('窗格结构线透明态退役:2px surface-under 实色粗线(暗=黑/亮=白)不再裸露壁纸;主/侧交界降 1px 全局线', () => {
+    expect(css).toMatch(
+      /html\[data-app-bg\] \.sx-main,\s*html\[data-app-bg\] \.sx-sidebar \{[^}]*border-color: transparent;[^}]*border-right-color: var\(--border\);[^}]*border-right-width: 1px;/,
+    );
+  });
   it('画布/页面/代码井/编辑器显示背景；模态/浮层/终端/Web/挂起卡保持不透明', () => {
     for (const sel of ['.sx-menu', '.sx-main', '.sx-sidebar', '.sx-tabbody', '.sx-group-page', '.sx-schedules-layer', '.sx-settings-overlay']) {
       expect(css).toContain(`html[data-app-bg] ${sel}`);
@@ -127,7 +132,7 @@ describe('app-background 层级策略', () => {
     expect(css).not.toMatch(/rect\.note/);
     expect(css).not.toMatch(/rect\.branchLabelBkg/);
     expect(css).not.toMatch(/[^-\w]rect\.task(?!\[)/);
-    expect(css).toMatch(/html\[data-app-bg\] \.mermaid-svg svg g\.timeline-node path\.node-bkg \{\s*stroke: color-mix\(in srgb, var\(--fg\) 45%, var\(--surface-elevated\)\);/);
+    expect(css).toMatch(/html\[data-app-bg\] \.mermaid-svg svg g\.timeline-node path\.node-bkg \{\s*stroke: color-mix\(in srgb, var\(--fg\) 62%, var\(--surface-elevated\)\);/);
     // 透明背景图模式下终端透明（下栏/正文/xterm 画布）；页签改名编辑框编辑态同样透明
     expect(css).toContain('html[data-app-bg] .terminal-dock-strip,');
     expect(css).toContain('html[data-app-bg] .terminal-dock-body { background: transparent; }');
@@ -155,14 +160,9 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] .mem-detail .mem-body-text { background: transparent; }');
     expect(css).toContain('html[data-app-bg] .view-toggle { background: transparent; }');
     // 侧栏各页签普查：DAG 节点/控件/团队卡输出/审查提交区/目录树头/产物图标瓦片等白块去底 + 细边
-    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save\s*\) \{\s*background: transparent;[^}]*border: 1px solid var\(--border\);/);
+    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save,\s*\.sx-changes-commit-foot button\.primary\s*\) \{\s*background: transparent !important;[^}]*border: 1px solid var\(--border\);[^}]*mask-box-image: none !important;/);
     // hover 只动透明度+边框亮度：轻 fg 混色（浅于图标钮 8%）+ border→border-strong 既有提亮梯度，不变色相
-    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save\s*\):hover:not\(:disabled\) \{\s*background: transparent;[^}]*border-color: var\(--border-strong\);/);
-    // primary 钮退出 se-aa mask-box 贴图（mask 把按钮裁成超椭圆形状，1px 边框被裁得只剩底边）
-    expect(css).toMatch(/html\[data-app-bg\]\[data-se-aa='1'\] :is\(\s*\.ask-dock \.ask-actions button\.primary,/);
-    // se-aa 低分屏路径第一层卡钮全量退出实底/贴图 + 配对 hover（基础 (0,5,2) 会盖 (0,3,2) 通用 hover）
-    expect(css).toMatch(/html\[data-app-bg\]\[data-se-aa='1'\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button\s*\) \{\s*background: transparent;[^}]*border-image: none;[^}]*mask-box-image: none;/);
-    expect(css).toMatch(/html\[data-app-bg\]\[data-se-aa='1'\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button\s*\):hover:not\(:disabled\)/);
+    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save,\s*\.sx-changes-commit-foot button\.primary\s*\):hover:not\(:disabled\) \{\s*background: transparent !important;[^}]*border-color: var\(--border-strong\);[^}]*border-image: none !important;/);
     for (const sel of ['.welcome-options-bar', '.tb-dag-node', '.tb-dag-terminal', '.react-flow.tb-dag-reactflow', '.tb-card .bg-output', '.sx-changes-act', '.sx-changes-commit', '.sx-changes-commit-msg', '.sx-tree-searchhead', '.sx-tree-filter', '.sx-group-search .sx-search-input-wrap', '.sx-artifacts-tile', '.sx-tab-empty-card', '.files-path', '.files-load']) {
       expect(css).toContain(sel);
     }

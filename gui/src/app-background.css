@@ -191,7 +191,7 @@ html[data-app-bg] .mermaid-svg svg :is(rect.actor, rect.journey-section, rect.se
 }
 /* 时间线节点原无描边：透明填充后补 1px 细边保轮廓 */
 html[data-app-bg] .mermaid-svg svg g.timeline-node path.node-bkg {
-  stroke: color-mix(in srgb, var(--fg) 45%, var(--surface-elevated));
+  stroke: color-mix(in srgb, var(--fg) 62%, var(--surface-elevated));
 } /* 描边=恒定灰(同令牌根定义,叠壁纸不吃色相) */
 html[data-app-bg] .code-block pre { background-color: transparent; }
 /* 工具展开体 I/O 井（tool-io-pre/tool-detail/tool-result/tool-md 等）：去掉 surface-code 实底斑块，改透明 + 1px 细边 */
@@ -259,67 +259,32 @@ html[data-app-bg] :is(
   .approval-card .card-actions button,
   .plan-card .card-actions button,
   .pending-card .card-actions button,
-  .sx-settings-save
+  .sx-settings-save,
+  .sx-changes-commit-foot button.primary
 ) {
-  background: transparent;
+  background: transparent !important; /* !important 终结特异性对抗(2026-12-27 多轮桌面端灰底/黑底残留;设置页输入控件同款先例) */
   color: var(--fg);
   border: 1px solid var(--border); /* 全量边框 shorthand:盖掉 base 的 border:none(设置保存钮)与 border-color:transparent(primary)——边框线齐全 */
+  border-image: none !important;
+  -webkit-mask-box-image: none !important;
+  mask-box-image: none !important;
+  border-radius: var(--radius-sm);
 }
 html[data-app-bg] :is(
   .ask-dock .ask-actions button,
   .approval-card .card-actions button,
   .plan-card .card-actions button,
   .pending-card .card-actions button,
-  .sx-settings-save
+  .sx-settings-save,
+  .sx-changes-commit-foot button.primary
 ):hover:not(:disabled) {
-  background: transparent; /* 恒透明只提边框(2026-12-27 用户裁定「hover 只放大边框线亮度,不改变背景色」)——显式声明防回落 app.css 的 surface-under 实灰 hover */
+  background: transparent !important; /* 恒透明只提边框(2026-12-27 用户裁定「hover 只放大边框线亮度,不改变背景色」)——压掉 primary 原生 hover 黑系提亮(651/1177/4553 全家非 important)与 surface-under 实灰 hover */
   border-color: var(--border-strong); /* 边框亮度=border→strong 既有提亮梯度(.sx-card-actions button 同款) */
+  border-image: none !important;
 }
 /* 亮色 se-aa 玻璃贴图排除(2026-12-27 用户裁定「设置页亮色与暗色一样透明」):
    html[data-theme=light][data-se-aa=1] 给设置卡挂 border-image 白实九宫格贴图(不透明白卡),
    透明背景模式下设置卡退出贴图→透明+边框线,壁纸经卡面透出与暗色一致 */
-/* primary 实底钮退出 se-aa mask-box 贴图(2026-12-27 用户报障「提交的边框线不全」:
-   mask-box-image 把按钮裁成超椭圆贴图形状,1px 边框被裁得只剩底边)——透明背景下
-   primary 与常规钮同款:透明+全边框,圆角恢复 */
-html[data-app-bg][data-se-aa='1'] :is(
-  .ask-dock .ask-actions button.primary,
-  .chat-dock .approval-card .card-actions button.primary,
-  .chat-dock .plan-card .card-actions button.primary,
-  .pending-card .card-actions button.primary,
-  .sx-changes-commit-foot button.primary
-) {
-  -webkit-mask-box-image: none;
-  mask-box-image: none;
-  border-radius: var(--radius-sm);
-}
-/* se-aa 低分屏路径第一层卡钮全量退出(2026-12-27 诊断实锤:se-aa 特异性碾压致跳过钮
-   surface-soft 白灰实底、计划卡批准钮 fg 黑实底、Allow 钮贴图裁角,全部背离「底部动作钮
-   透明+全边框」裁定)——(0,5,2) 压过 se-aa 6505 描边/6505 mask 与各 base 实底,配对 hover
-   同步提特异性(基础 (0,5,2) 会盖掉 (0,3,2) 的通用 hover) */
-html[data-app-bg][data-se-aa='1'] :is(
-  .ask-dock .ask-actions button,
-  .approval-card .card-actions button,
-  .plan-card .card-actions button,
-  .pending-card .card-actions button
-) {
-  background: transparent;
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-image: none;
-  -webkit-mask-box-image: none;
-  mask-box-image: none;
-  border-radius: var(--radius-sm);
-}
-html[data-app-bg][data-se-aa='1'] :is(
-  .ask-dock .ask-actions button,
-  .approval-card .card-actions button,
-  .plan-card .card-actions button,
-  .pending-card .card-actions button
-):hover:not(:disabled) {
-  background: transparent; /* 恒透明只提边框(2026-12-27 用户裁定「hover 只放大边框线亮度,不改变背景色」) */
-  border-color: var(--border-strong);
-  border-image: none; /* hover 态 se-aa 描边贴图回落会盖 border-color 提亮,一并退出 */
-}
 html[data-app-bg][data-theme='light'][data-se-aa='1'] .sx-settings-overlay :is(
   .sx-card,
   .sx-settings-card,
