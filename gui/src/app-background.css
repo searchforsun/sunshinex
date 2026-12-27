@@ -13,14 +13,20 @@
 }
 .sx-shell { position: relative; z-index: 1; }
 
-/* 透明背景全局描边档(2026-12-27 用户三复裁定「暗色透明态边框线要和全局一致是灰白的」):
-   alpha 线叠壁纸会吃底图色相(蓝壁纸上线偏蓝=非灰白)——改 fg 混实底 surface 的**恒定灰**:
-   暗色主题=偏亮灰(≈#3c3c3c),亮色主题=偏暗灰(≈#dedede),任何壁纸上线色不变;
-   暗码井等实底子树自带令牌覆写(code-dark 组)按近层定义胜出,不受本档影响 */
-html[data-app-bg] {
-  --border: color-mix(in srgb, var(--fg) 14%, var(--surface));
-  --border-subtle: color-mix(in srgb, var(--fg) 9%, var(--surface));
-  --border-strong: color-mix(in srgb, var(--fg) 24%, var(--surface));
+/* 透明背景描边令牌=根定义·主题分档(2026-12-27 用户裁定「从根本上解决」+两轮深浅校准):
+   fg-alpha 线叠壁纸会吃底图明暗色相(与正常态高反)——bg 模式下三个描边令牌改 fg 混底的
+   **恒定合成**,并按两主题壁纸明暗分档定值:暗色壁纸偏暗→线取灰白才可辨(30/20/45 混
+   elevated≈#5a5a5a);亮色壁纸偏亮→线取细浅(12/8/22 混 surface≈#e6e6e6,即全局线的观感)。
+   全部 border/内环线一处生效零补丁;暗码井等实底子树自带令牌覆写(code-dark 组)近层胜出 */
+html[data-app-bg][data-theme='dark'] {
+  --border: color-mix(in srgb, var(--fg) 50%, var(--surface-elevated));
+  --border-subtle: color-mix(in srgb, var(--fg) 32%, var(--surface-elevated));
+  --border-strong: color-mix(in srgb, var(--fg) 62%, var(--surface-elevated));
+}
+html[data-app-bg][data-theme='light'] {
+  --border: color-mix(in srgb, var(--fg) 22%, var(--surface));
+  --border-subtle: color-mix(in srgb, var(--fg) 14%, var(--surface));
+  --border-strong: color-mix(in srgb, var(--fg) 30%, var(--surface));
 }
 
 /* 第一层画布全部透明：背景图统一在 body 底色上按设定透明度透出（IDEA: editor + all tool windows） */
@@ -75,13 +81,11 @@ html[data-app-bg] .sx-composer,
 html[data-app-bg] .sx-group-ask-dock,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { background: var(--surface-elevated); }
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { position: relative; }
-/* ask/挂起 dock=输入框同款边缘(2026-12-27 用户裁定「ask 弹窗和输入框一样,加上边框和四周阴影;
-   注意其他确认框,计划,权限确认等」——border-subtle 内环+elev-composer 四周投影,确认框族
-   .pending-card(approval/ask/plan)一并;布局 border 退场防与内环叠成双线) */
+/* ask/挂起 dock 透明态:外边框(亮色走基础规则 var(--border);暗色=无边框+投影,与输入框同款)
+   ——内嵌 inset 环退役(2026-12-27 用户裁定「多了内部的边框线,只要外部边框线」) */
 html[data-app-bg] .sx-group-ask-dock,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card {
-  border: none;
-  box-shadow: var(--elev-composer), inset 0 0 0 1px var(--border-subtle);
+  box-shadow: var(--elev-composer);
 }
 html[data-app-bg] .sx-shell.sx-menu-float .sx-menu::before,
 html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar::before,
@@ -103,6 +107,13 @@ html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card)::bef
   background-repeat: no-repeat;
   background-attachment: fixed;
   opacity: var(--sx-app-bg-opacity, 0);
+}
+/* 挂起卡族(问答 dock/审批/计划卡)对齐输入卡口径(2026-12-27 用户裁定「和输入框一样单独渲染背景」):
+   撤 fixed 视口融合(那是「透明洞」观感——卡内图与窗外连成一体),改 cover 按卡面自身裁切
+   =卡面单独渲染一张背景图,与 .sx-composer::before 同款语义(实底挡字不变) */
+html[data-app-bg] .sx-group-ask-dock::before,
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before {
+  background-attachment: scroll;
 }
 
 /* 辅助会话整面（含欢迎页草稿态 .sx-sidechat-draft）自持实底 + 独立背景图层：与主对话同一套独立渲染口径，
@@ -173,8 +184,8 @@ html[data-app-bg] .mermaid-svg svg :is(rect.actor, rect.journey-section, rect.se
 }
 /* 时间线节点原无描边：透明填充后补 1px 细边保轮廓 */
 html[data-app-bg] .mermaid-svg svg g.timeline-node path.node-bkg {
-  stroke: color-mix(in srgb, var(--fg) 18%, transparent);
-}
+  stroke: color-mix(in srgb, var(--fg) 45%, var(--surface-elevated));
+} /* 描边=恒定灰(同令牌根定义,叠壁纸不吃色相) */
 html[data-app-bg] .code-block pre { background-color: transparent; }
 /* 工具展开体 I/O 井（tool-io-pre/tool-detail/tool-result/tool-md 等）：去掉 surface-code 实底斑块，改透明 + 1px 细边 */
 /* 思考展开体：同工具展开行 1px 细边（透明底不铺实底，避免展开内容边界不清） */
@@ -219,6 +230,7 @@ html[data-app-bg] .react-flow.tb-dag-reactflow {
   --xy-controls-button-background-color: color-mix(in srgb, var(--fg) 4%, transparent);
   --xy-controls-button-background-color-hover: color-mix(in srgb, var(--fg) 9%, transparent);
 }
+html[data-app-bg] .react-flow.tb-dag-reactflow { --xy-edge-stroke: color-mix(in srgb, var(--fg) 45%, var(--surface-elevated)); } /* 连线=恒定灰(2026-12-27 全局审计:fg-secondary 半透明叠壁纸吃色相,与描边令牌同规) */
 html[data-app-bg] .tb-dag-reactflow .react-flow__controls,
 html[data-app-bg] .tb-dag-reactflow .react-flow__controls button { background: transparent; }
 html[data-app-bg] .tb-card .bg-output {
@@ -244,7 +256,7 @@ html[data-app-bg] :is(
 ) {
   background: transparent;
   color: var(--fg);
-  border: 1px solid var(--border-strong); /* 全量边框 shorthand:盖掉 base 的 border:none(设置保存钮)与 border-color:transparent(primary)——边框线齐全 */
+  border: 1px solid var(--border); /* 全量边框 shorthand:盖掉 base 的 border:none(设置保存钮)与 border-color:transparent(primary)——边框线齐全 */
 }
 html[data-app-bg] :is(
   .ask-dock .ask-actions button,
@@ -253,12 +265,53 @@ html[data-app-bg] :is(
   .pending-card .card-actions button,
   .sx-settings-save
 ):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 10%, transparent); /* hover=透明度变化(中性 fg 混入,不改色相) */
-  border-color: color-mix(in srgb, var(--fg) 32%, transparent); /* 边框亮度提一档标识 hover */
+  background: color-mix(in srgb, var(--fg) 6%, transparent); /* hover=透明度变化(既有轻 hover 同族,浅于图标钮 8%) */
+  border-color: var(--border-strong); /* 边框亮度=border→strong 既有提亮梯度(.sx-card-actions button 同款) */
 }
 /* 亮色 se-aa 玻璃贴图排除(2026-12-27 用户裁定「设置页亮色与暗色一样透明」):
    html[data-theme=light][data-se-aa=1] 给设置卡挂 border-image 白实九宫格贴图(不透明白卡),
    透明背景模式下设置卡退出贴图→透明+边框线,壁纸经卡面透出与暗色一致 */
+/* primary 实底钮退出 se-aa mask-box 贴图(2026-12-27 用户报障「提交的边框线不全」:
+   mask-box-image 把按钮裁成超椭圆贴图形状,1px 边框被裁得只剩底边)——透明背景下
+   primary 与常规钮同款:透明+全边框,圆角恢复 */
+html[data-app-bg][data-se-aa='1'] :is(
+  .ask-dock .ask-actions button.primary,
+  .chat-dock .approval-card .card-actions button.primary,
+  .chat-dock .plan-card .card-actions button.primary,
+  .pending-card .card-actions button.primary,
+  .sx-changes-commit-foot button.primary
+) {
+  -webkit-mask-box-image: none;
+  mask-box-image: none;
+  border-radius: var(--radius-sm);
+}
+/* se-aa 低分屏路径第一层卡钮全量退出(2026-12-27 诊断实锤:se-aa 特异性碾压致跳过钮
+   surface-soft 白灰实底、计划卡批准钮 fg 黑实底、Allow 钮贴图裁角,全部背离「底部动作钮
+   透明+全边框」裁定)——(0,5,2) 压过 se-aa 6505 描边/6505 mask 与各 base 实底,配对 hover
+   同步提特异性(基础 (0,5,2) 会盖掉 (0,3,2) 的通用 hover) */
+html[data-app-bg][data-se-aa='1'] :is(
+  .ask-dock .ask-actions button,
+  .approval-card .card-actions button,
+  .plan-card .card-actions button,
+  .pending-card .card-actions button
+) {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-image: none;
+  -webkit-mask-box-image: none;
+  mask-box-image: none;
+  border-radius: var(--radius-sm);
+}
+html[data-app-bg][data-se-aa='1'] :is(
+  .ask-dock .ask-actions button,
+  .approval-card .card-actions button,
+  .plan-card .card-actions button,
+  .pending-card .card-actions button
+):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  border-color: var(--border-strong);
+}
 html[data-app-bg][data-theme='light'][data-se-aa='1'] .sx-settings-overlay :is(
   .sx-card,
   .sx-settings-card,
