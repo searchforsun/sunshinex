@@ -146,6 +146,11 @@ export const commonMessages = defineMessages({
     surface: 'button',
     context: 'Shared action button label for searching',
   },
+  'common.action.send': {
+    params: {},
+    surface: 'button',
+    context: 'Shared action button label for sending a message',
+  },
   'common.action.show': {
     params: {},
     surface: 'button',
@@ -260,6 +265,11 @@ export const commonMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Generic label for a version field',
+  },
+  'common.status.creating': {
+    params: {},
+    surface: 'button',
+    context: 'Create button label while the create request is in flight',
   },
   'common.status.copied': {
     params: {},

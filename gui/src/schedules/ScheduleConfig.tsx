@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Cloud, FileText, MessageSquare, Monitor } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { errText, openSettingsPane } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
@@ -146,7 +146,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     const r = picked.trim();
     if (r === '' || r === 'default') return msg('common.field.defaultWorkspace');
     const row = rows.find((x) => x.root === r) as { name?: string; hostName?: string; isDefault?: boolean } | undefined;
-    return `${projectRowLabel({ root: r, name: row?.name, isDefault: row?.isDefault }, t)} · ${pillDeviceLabel(r, row, t)}`; // 别名回显
+    return `${projectRowLabel({ root: r, name: row?.name, isDefault: row?.isDefault })} · ${pillDeviceLabel(r, row)}`; // 别名回显
   }, [picked, rows]);
   const customSrc = job !== undefined ? { recurrence: job.recurrence, startAt: job.startAt } : undefined;
 

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { BusyContent } from '../components/busy';
 
 /** D62 批E 自 WelcomeComposer 平移的三个全局 portal 对话框:
@@ -11,14 +11,14 @@ import { BusyContent } from '../components/busy';
  *  (missing)不示数仍可确认——「拉不到=不示数仍确认」契约不变 */
 export function WelcomeSwitchDialog({
   pending,
-  msg,
+  commitMsg,
   onMsg,
   busy,
   onSend,
   onClose,
 }: {
   pending: { branch: string; stat: { files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean } | null };
-  msg: string;
+  commitMsg: string;
   onMsg: (v: string) => void;
   busy: boolean;
   onSend: () => void;
@@ -29,27 +29,27 @@ export function WelcomeSwitchDialog({
   const counting = stat === null;
   return createPortal(
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={t('Switch and send', '切换并发送')} aria-busy={counting} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={msg('welcome.send.switch.title')} aria-busy={counting} onClick={(e) => e.stopPropagation()}>
         <p className="sx-dirty-target">
-          {t('Send after switching to', '发送后切换到')} <b>{switchPending.branch}</b>
+          {msg('welcome.send.switch.target')} <b>{switchPending.branch}</b>
         </p>
         <p className="sx-dirty-text">
           {counting
-            ? t('Counting branch differences…', '正在统计分支差异…')
+            ? msg('welcome.send.switch.counting')
             : stat.missing
-              ? t('Uncommitted changes may block the switch; committed history is unaffected.', '未提交改动可能阻断切换；已提交历史不受影响')
+              ? msg('welcome.send.switch.dirtyNote')
               : stat.dirty > 0
-                ? t(`Uncommitted changes (+${stat.dirtyAdded} −${stat.dirtyDeleted}) will be committed first; type a message or leave empty for the default.`, `有未提交改动（+${stat.dirtyAdded} −${stat.dirtyDeleted}），将先提交；可输入提交信息，留空用缺省`)
+                ? msg('welcome.send.switch.dirtyDetail', { dirtyAdded: stat.dirtyAdded, dirtyDeleted: stat.dirtyDeleted })
                 : stat.files === 0
-                  ? t('No file differences between the branches.', '目标分支与当前无文件差异')
-                  : t(`The workspace will update ${stat.files} files (+${stat.added} −${stat.deleted}).`, `工作区 ${stat.files} 个文件将被更新（+${stat.added} −${stat.deleted}）`)}
+                  ? msg('welcome.send.switch.noDiff')
+                  : msg('welcome.send.switch.updateDetail', { files: stat.files, added: stat.added, deleted: stat.deleted })}
         </p>
         {!counting && !stat.missing && stat.dirty > 0 && (
           <input
             className="sx-dirty-msg"
-            aria-label={t('Commit message', '提交信息')}
-            placeholder={t('Commit message (optional)', '提交信息（可留空）')}
-            value={msg}
+            aria-label={msg('welcome.send.field.commitMessage')}
+            placeholder={msg('welcome.send.field.commitMessageOptional')}
+            value={commitMsg}
             maxLength={200}
             autoFocus
             onChange={(e) => onMsg(e.target.value)}
@@ -61,11 +61,11 @@ export function WelcomeSwitchDialog({
         )}
         <div className="sx-dirty-actions">
           <button type="button" disabled={busy} onClick={onClose}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
           <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={onSend}>
             <BusyContent busy={counting || busy}>
-              {counting ? t('Counting…', '统计中…') : t('Switch and send', '切换并发送')}
+              {counting ? msg('welcome.send.switch.busy') : msg('welcome.send.switch.title')}
             </BusyContent>
           </button>
         </div>
@@ -97,17 +97,17 @@ export function WelcomeIsoBranchDialog({
   return createPortal(
     // 点外不关（「编辑性弹窗不点空白关闭」——带输入框的分支弹窗误触不丢草稿）
     <div className="modal-overlay">
-      <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={t('Isolated workspace needs a new branch', '隔离工作区将创建新分支')}>
+      <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={msg('welcome.send.isoBranch.title')}>
         <p className="sx-dirty-target">
-          {t('The isolated workspace will create a new branch', '隔离工作区将创建新分支')}
+          {msg('welcome.send.isoBranch.headline')}
         </p>
         <p className="sx-dirty-text">
-          {t(`The current branch ${current} is checked out by the main workspace, so isolation needs its own branch. Leave empty for an auto-generated name.`, `当前分支 ${current} 已被主工作区签出，隔离工作区需在新分支上工作；留空将自动随机命名`)}
+          {msg('welcome.send.isoBranch.body', { current })}
         </p>
         <input
           className="sx-dirty-msg"
-          aria-label={t('New branch name', '新分支名')}
-          placeholder={t('New branch name (empty = auto)', '新分支名（留空自动命名）')}
+          aria-label={msg('welcome.send.branch.nameLabel')}
+          placeholder={msg('welcome.send.branch.namePlaceholder')}
           value={newBranch}
           maxLength={80}
           autoFocus
@@ -119,13 +119,13 @@ export function WelcomeIsoBranchDialog({
         />
         <div className="sx-dirty-actions">
           <button type="button" disabled={busy} onClick={onClose}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
           <button type="button" disabled={busy} onClick={onPickAnother}>
-            {t('Pick another branch', '重选分支')}
+            {msg('welcome.send.branch.pickAnother')}
           </button>
           <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={() => onCreate(newBranch.trim())}>
-            <BusyContent busy={busy}>{t('Create branch and isolate', '创建分支并隔离')}</BusyContent>
+            <BusyContent busy={busy}>{msg('welcome.send.branch.createIsolate')}</BusyContent>
           </button>
         </div>
       </div>
@@ -156,17 +156,17 @@ export function WelcomeHeldBranchDialog({
   return createPortal(
     // 点外不关（同上：带输入框的编辑性弹窗）
     <div className="modal-overlay">
-      <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={t('Branch already checked out', '分支已被签出')}>
+      <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={msg('welcome.send.heldBranch.title')}>
         <p className="sx-dirty-target">
-          {t('Branch already checked out', '分支已被签出')} <b>{heldBranch === '' ? '' : heldBranch}</b>
+          {msg('welcome.send.heldBranch.title')} <b>{heldBranch === '' ? '' : heldBranch}</b>
         </p>
         <p className="sx-dirty-text">
-          {t('Pick another branch, or create a new one (empty = auto name).', '请选择其他分支，或新建一个（留空自动命名）')}
+          {msg('welcome.send.heldBranch.body')}
         </p>
         <input
           className="sx-dirty-msg"
-          aria-label={t('New branch name', '新分支名')}
-          placeholder={t('New branch name (empty = auto)', '新分支名（留空自动命名）')}
+          aria-label={msg('welcome.send.branch.nameLabel')}
+          placeholder={msg('welcome.send.branch.namePlaceholder')}
           value={newBranch}
           maxLength={80}
           autoFocus
@@ -177,10 +177,10 @@ export function WelcomeHeldBranchDialog({
         />
         <div className="sx-dirty-actions">
           <button type="button" disabled={busy} onClick={onClose}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
           <button type="button" disabled={busy} onClick={onPickAnother}>
-            {t('Pick another branch', '重选分支')}
+            {msg('welcome.send.branch.pickAnother')}
           </button>
           <button
             type="button"
@@ -189,7 +189,7 @@ export function WelcomeHeldBranchDialog({
             aria-busy={busy}
             onClick={() => onCreate(newBranch.trim())}
           >
-            <BusyContent busy={busy}>{t('Create branch and isolate', '创建分支并隔离')}</BusyContent>
+            <BusyContent busy={busy}>{msg('welcome.send.branch.createIsolate')}</BusyContent>
           </button>
         </div>
       </div>
@@ -203,17 +203,17 @@ export function WelcomeHeldBranchDialog({
 export function WelcomeIsoDialog({ onConfirm, onClose }: { onConfirm: () => void; onClose: () => void }): JSX.Element {
   return createPortal(
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-body sx-iso-dialog" role="dialog" aria-label={t('Isolated workspace', '隔离工作区')} onClick={(e) => e.stopPropagation()}>
-        <p className="sx-dirty-target">{t('Isolated workspace (git worktree)', '隔离工作区（git worktree）')}</p>
+      <div className="modal-body sx-iso-dialog" role="dialog" aria-label={msg('welcome.send.iso.title')} onClick={(e) => e.stopPropagation()}>
+        <p className="sx-dirty-target">{msg('welcome.send.iso.headline')}</p>
         <p className="sx-dirty-text">
-          {t('Works in a dedicated branch copy; the main workspace stays clean.', '在独立分支的副本中工作，主工作区不受影响')}
+          {msg('welcome.send.iso.body')}
         </p>
         <div className="sx-dirty-actions">
           <button type="button" onClick={onClose}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
           <button type="button" className="primary" onClick={onConfirm}>
-            {t('Turn on isolation', '开启隔离')}
+            {msg('welcome.send.iso.confirm')}
           </button>
         </div>
       </div>

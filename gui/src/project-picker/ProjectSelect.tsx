@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Cloud, Folder, Monitor, MoreHorizontal, SquarePen, Trash2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { RemoteHost } from '../connection';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { isDefaultWorkspaceRow, isRemoteExpose, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { FolderAddIcon } from '../components/project-row-ui';
@@ -73,9 +73,9 @@ export interface ProjectSelectConn {
 
 /** 行显示名公共单点(组件内行渲染/筛选 + 消费方选中条回显共用, 「回显也要显示
  *  定义的项目别名」):默认锚=「默认工作区」;其余别名优先回 basename。r.slug 可缺(消费方合成行)。 */
-export function projectRowLabel(r: { root?: string; slug?: string; name?: string; isDefault?: boolean }, t: (en: string, zh: string) => string): string {
+export function projectRowLabel(r: { root?: string; slug?: string; name?: string; isDefault?: boolean }): string {
   const nm = pathBasename(r.root ?? r.slug ?? '');
-  if (isDefaultWorkspaceRow(r)) return t('Default workspace', '默认工作区');
+  if (isDefaultWorkspaceRow(r)) return msg('common.field.defaultWorkspace');
   const alias = (r.name ?? '').trim();
   return alias !== '' ? alias : nm;
 }
@@ -93,10 +93,10 @@ export function projectRowIcon(root: string | undefined, slug?: string, isDefaul
 /** 选中条设备段公共单点(「欢迎页选中显示 图标(电脑或云) 此电脑|远程名称
  *  项目名称,全局统一」):远程=主机别名(缺档回「远程工作区」通称)/本地=「此电脑」。图标随
  *  设备分流(远程 Cloud/本地 Monitor),默认锚不带设备段(非实体项目)。 */
-export function pillDeviceLabel(root: string, row: { hostName?: string } | undefined, t: (en: string, zh: string) => string): string {
-  if (!isRemoteRoot(root)) return t('This PC', '此电脑');
+export function pillDeviceLabel(root: string, row: { hostName?: string } | undefined): string {
+  if (!isRemoteRoot(root)) return msg('common.field.thisPc');
   const hn = (row?.hostName ?? '').trim();
-  return hn !== '' ? hn : t('Remote workspace', '远程工作区');
+  return hn !== '' ? hn : msg('project.select.deviceFallback');
 }
 
 /** 复合标签两段渲染(「全局所有 · 分隔改一主一副:主要信息+定位信息,副段
@@ -155,7 +155,7 @@ export function ProjectSelect({
 }): JSX.Element {
   const q = query.trim().toLowerCase();
   /** 行显示名单点(行渲染/筛选同源):委托公共单点(消费方选中条回显同源,别名回显一致) */
-  const rowLabel = (r: ProjectSelectRow): string => projectRowLabel(r, t);
+  const rowLabel = (r: ProjectSelectRow): string => projectRowLabel(r);
   const projRows =
     q === ''
       ? rows
@@ -193,14 +193,14 @@ export function ProjectSelect({
   const [rowMenu, setRowMenu] = useState<{ x: number; y: number; slug: string; name: string } | null>(null);
   const canRename = conn?.renameWorkspace !== undefined;
   return (
-    <div className="proj-pop" role="menu" aria-label={t('Projects', '项目')} ref={projRef}>
+    <div className="proj-pop" role="menu" aria-label={msg('project.select.menuLabel')} ref={projRef}>
       {/* 筛选行(与分支弹层同款,仅筛不建);按项目名(含别名)/路径包含匹配 */}
       <div className="branch-pop-filter">
         <input
           autoFocus
           value={query}
-          aria-label={t('Filter projects', '筛选项目')}
-          placeholder={t('Filter projects…', '筛选项目…')}
+          aria-label={msg('project.select.filterLabel')}
+          placeholder={msg('project.select.filterPlaceholder')}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             // Enter=唯一命中即选,多命中选首个,空列表不动作(现行语义逐字保留)
@@ -254,7 +254,7 @@ export function ProjectSelect({
                 {/* 后置所属(行改动点③):远程行设备名,弱化小字贴行右缘;aria-hidden=
                     补充视觉信息不入可及名(行名保持=项目名,读屏主语义不混入主机档案) */}
                 {own !== '' && (
-                  <span className="proj-own" aria-hidden="true" data-tip={t('Remote workspace', '远程工作区')}>
+                  <span className="proj-own" aria-hidden="true" data-tip={msg('project.select.deviceFallback')}>
                     {own}
                   </span>
                 )}
@@ -270,8 +270,8 @@ export function ProjectSelect({
                   aria-haspopup="menu"
                   aria-expanded={rowMenu?.slug === r.slug}
                   className="sx-iconbtn proj-row-more"
-                  aria-label={`${t('Project actions', '项目操作')} ${label}`}
-                  data-tip={t('Project actions', '项目操作')}
+                  aria-label={`${msg('project.select.rowActions')} ${label}`}
+                  data-tip={msg('project.select.rowActions')}
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -286,12 +286,12 @@ export function ProjectSelect({
           );
         })}
       </div>
-      {projRows.length === 0 && <div className="proj-empty">{t('No matching project', '无匹配项目')}</div>}
+      {projRows.length === 0 && <div className="proj-empty">{msg('project.select.empty')}</div>}
       {/* 底部入口(远程暴露面不出):onClick=onCreateProject——宿主开 ProjectCreateDialog;
           onCreateProject/conn 缺席=入口不渲染 */}
       {!isRemoteExpose() && conn !== undefined && onCreateProject !== undefined && (
         <button type="button" role="menuitem" className="sx-menuitem proj-browse" onClick={onCreateProject}>
-          <FolderAddIcon size={14} /> {t('Add workspace project…', '添加工作区项目…')}
+          <FolderAddIcon size={14} /> {msg('project.select.action.addProject')}
         </button>
       )}
       {hint !== '' && <div className="proj-hint">{hint}</div>}
@@ -304,7 +304,7 @@ export function ProjectSelect({
           items={!isRemoteExpose() ? [
             {
               id: 'edit',
-              label: t('Edit workspace project', '编辑工作区项目'),
+              label: msg('project.select.action.editProject'),
               icon: <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />,
               onSelect: () => {
                 // 编辑快照按 slug 回查全形行(设备/文件夹禁用展示的标签合成源)
@@ -322,7 +322,7 @@ export function ProjectSelect({
               ? [
                   {
                     id: 'remote-host',
-                    label: t('Remote host settings', '远程主机配置'),
+                    label: msg('project.select.action.remoteHostSettings'),
                     icon: <Cloud size={14} strokeWidth={1.75} aria-hidden="true" />,
                     onSelect: () => onOpenRemoteHostSettings(),
                   },
@@ -334,7 +334,7 @@ export function ProjectSelect({
               ? [
                   {
                     id: 'delete',
-                    label: t('Delete workspace project', '删除工作区项目'),
+                    label: msg('project.ops.delete.title'),
                     icon: <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />,
                     danger: true,
                     onSelect: () => {

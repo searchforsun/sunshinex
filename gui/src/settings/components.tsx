@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { ChevronDown, FolderOpen, Globe } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { isDefaultWorkspacePath, withMinSpin } from '../ui-util';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
@@ -130,7 +130,7 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
     ? msg('agent.scope.global')
     : allowAllProjects && root === 'all'
       ? msg('settings.scope.allProjects')
-      : projectRowLabel({ root, name: pickedRow?.name, isDefault: pickedIsDefault }, t);
+      : projectRowLabel({ root, name: pickedRow?.name, isDefault: pickedIsDefault });
   const topPicks: Array<{ id: string; label: string; icon: LucideIcon }> = [
     { id: '', label: msg('agent.scope.global'), icon: Globe },
     ...(allowAllProjects ? [{ id: 'all', label: msg('settings.scope.allProjects'), icon: FolderOpen }] : []),

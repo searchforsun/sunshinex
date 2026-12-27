@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, Cloud, FolderOpen, FolderPlus, Monitor, MoreHorizontal, SquarePen } from 'lucide-react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
 import { ModalField, ModalShell } from '../components/modal-shell';
 import { BusyContent } from '../components/busy';
@@ -123,7 +123,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
         if (alive) setHosts(list.filter((h) => h.enabled));
       },
       () => {
-        if (alive) setHostError(t('Failed to load remote hosts', '远程主机清单加载失败'));
+        if (alive) setHostError(msg('project.create.error.loadHosts'));
       },
     );
     return () => {
@@ -220,12 +220,12 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
 
   const deviceLabel =
     device === 'local'
-      ? t('This PC', '此电脑')
+      ? msg('common.field.thisPc')
       : (hosts ?? []).find((h) => h.id === device)?.name ?? device;
 
   return (
     <ModalShell
-      title={t('Create project', '创建项目')}
+      title={msg('project.create.title')}
       portal
       backdropClose={false}
       modifier="sx-pcd"
@@ -234,13 +234,13 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
       <div className="sx-pcd-body">
         {/* ---- 项目名称(可空;缺省=文件夹 basename;60 码元限长。说明 hint 退役(「多余提示」
                 ——placeholder 如:web-shop 足示样例) ---- */}
-        <ModalField label={t('Project name', '项目名称')}>
+        <ModalField label={msg('common.field.projectName')}>
           <input
             className="sx-setting-input"
-            aria-label={t('Project name', '项目名称')}
+            aria-label={msg('common.field.projectName')}
             value={name}
             maxLength={NAME_MAX} // native maxLength=UTF-16 码元计数,与后端 name.length 判长对齐
-            placeholder={t('e.g. web-shop', '如:web-shop')}
+            placeholder={msg('project.create.placeholder.name')}
             onChange={(e) => {
               setName(e.target.value);
               setNameDirty(true);
@@ -249,12 +249,12 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
         </ModalField>
         {/* ---- 设备(popover 下拉:此电脑/主机行(状态点)/添加远程设备…;sx-sunx-ws-anchor 弹层锚
                 为 NewSunxDialog 工作目录下拉同构) ---- */}
-        <ModalField label={t('Device', '设备')}>
+        <ModalField label={msg('common.field.device')}>
           <div className="sx-sunx-ws-anchor">
             <button
               type="button"
               className="choose-project-bar sx-sunx-ws-bar"
-              aria-label={t('Device', '设备')}
+              aria-label={msg('common.field.device')}
               onClick={() => setDevPop((v) => !v)}
             >
               {/* 设备图标分流(「非本机电脑显示云图标」):此电脑 Monitor/远程 Cloud */}
@@ -263,7 +263,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
               <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="sx-pcd-chev" />
             </button>
             {devPop && (
-              <div className="proj-pop" role="menu" aria-label={t('Device', '设备')}>
+              <div className="proj-pop" role="menu" aria-label={msg('common.field.device')}>
                 {/* 设备行区(「最多显示 4 个行高,多的内部纵向滚动,参考项目选择」):
                     此电脑+主机行收进 proj-rows-scroll(138px=4 行内滚,sx-sunx-ws-anchor 作用域既有
                     规则),「添加远程设备…」入口固定区外(.proj-browse 惯例) */}
@@ -276,7 +276,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
                     onClick={() => pickDevice('local')}
                   >
                     <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {t('This PC', '此电脑')}
+                    {msg('common.field.thisPc')}
                   </button>
                   {(hosts ?? []).map((h) => {
                     return (
@@ -302,8 +302,8 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
                             role="menuitem"
                             aria-haspopup="dialog"
                             className="sx-iconbtn proj-row-more"
-                            aria-label={`${t('Edit', '编辑')} ${h.name}`}
-                            data-tip={t('Edit', '编辑')}
+                            aria-label={`${msg('common.action.edit')} ${h.name}`}
+                            data-tip={msg('common.action.edit')}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -316,7 +316,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
                       </div>
                     );
                   })}
-                  {hosts === null && hostError === '' && <div className="proj-empty">{t('Loading…', '加载中…')}</div>}
+                  {hosts === null && hostError === '' && <div className="proj-empty">{msg('common.status.loading')}</div>}
                   {hostError !== '' && (
                     <p className="dirpicker-error" role="alert">
                       {hostError}
@@ -327,7 +327,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
                     清单拉取失败降级不渲染(防误操作),缺 remoteHostCreate=入口不渲染(只读桩降级) */}
                 {conn.remoteHostCreate !== undefined && hostError === '' && (
                   <button type="button" role="menuitem" className="sx-menuitem proj-browse" onClick={() => { setDevPop(false); setShowAdd(true); }}>
-                    <FolderPlus size={14} strokeWidth={1.75} aria-hidden="true" /> {t('Add remote device…', '添加远程设备…')}
+                    <FolderPlus size={14} strokeWidth={1.75} aria-hidden="true" /> {msg('project.create.action.addRemoteDevice')}
                   </button>
                 )}
               </div>
@@ -337,13 +337,13 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
         {/* ---- 源文件夹(大按钮区 → 选中回填路径行;三臂见头注。浏览态独立成弹窗(
                 「选择文件夹是单独一个弹窗」)——本弹窗内只留大按钮/路径行,浏览面板在
                 ModalShell 内层壳展开) ---- */}
-        <ModalField label={t('Source folder', '源文件夹')}>
+        <ModalField label={msg('project.ops.rename.sourceFolder')}>
           {folder === '' ? (
             <div className="sx-pcd-srczone">
               {/* 大按钮(图标+主文案;说明文案出钮外=可及名纯净,读屏直达「选择文件夹」动作) */}
               <button type="button" className="sx-pcd-src" onClick={chooseFolder} disabled={busy}>
                 <FolderOpen size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span className="sx-pcd-src-main">{t('Choose a folder', '选择文件夹')}</span>
+                <span className="sx-pcd-src-main">{msg('project.create.action.chooseFolder')}</span>
               </button>
             </div>
           ) : (
@@ -351,7 +351,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
               <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
               <span className="dirpicker-path">{folder}</span>
               <button type="button" className="sx-pcd-repick" onClick={chooseFolder} disabled={busy}>
-                {t('Change', '更换')}
+                {msg('project.create.action.changeFolder')}
               </button>
             </div>
           )}
@@ -367,7 +367,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           <button
             type="button"
             className="sx-add-button sx-create-in-chat"
-            aria-label={t('Create in chat', '在会话中创建')}
+            aria-label={msg('common.action.createInChat')}
             disabled={busy}
             onClick={() => {
               onCancel();
@@ -375,14 +375,14 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
             }}
           >
             <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-            {t('Create in chat', '在会话中创建')}
+            {msg('common.action.createInChat')}
           </button>
         )}
         <button type="button" disabled={busy} onClick={onCancel}>
-          {t('Cancel', '取消')}
+          {msg('common.action.cancel')}
         </button>
         <button type="button" className="primary" disabled={busy || folder === ''} aria-busy={busy} onClick={submit}>
-          <BusyContent busy={busy}>{busy ? t('Creating…', '创建中…') : t('Create project', '创建项目')}</BusyContent>
+          <BusyContent busy={busy}>{busy ? msg('common.status.creating') : msg('project.create.title')}</BusyContent>
         </button>
       </footer>
       {/* 「选择文件夹」浏览弹窗(独立弹窗+「显示文件区域,footer 取消/
@@ -391,7 +391,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           确认上移弹窗 footer=取消/选择文件夹;Esc/× =收浏览弹窗(shellClose 守卫) */}
       {browse !== null && (
         <ModalShell
-          title={t('Choose folder', '选择文件夹')}
+          title={msg('settings.action.chooseFolder')}
           portal
           backdropClose={false}
           modifier="sx-pcd sx-pcd-browse-shell"
@@ -412,7 +412,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           </div>
           <footer className="dirpicker-foot sx-pcd-foot">
             <button type="button" onClick={() => setBrowse(null)}>
-              {t('Cancel', '取消')}
+              {msg('common.action.cancel')}
             </button>
             <button
               type="button"
@@ -424,7 +424,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
                 setBrowse(null);
               }}
             >
-              {t('Choose folder', '选择文件夹')}
+              {msg('settings.action.chooseFolder')}
             </button>
           </footer>
         </ModalShell>
@@ -433,7 +433,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           (initial 预填+onUpdate PATCH);成功=清单回源+收弹窗(设备选中态不变——id 寻档,改名不断链) */}
       {editHost !== null && conn.remoteHostUpdate !== undefined && (
         <ModalShell
-          title={t(`Edit host · ${editHost.name}`, `编辑主机 · ${editHost.name}`)}
+          title={msg('project.create.title.editHost', { name: editHost.name })}
           portal
           backdropClose={false}
           onClose={() => setEditHost(null)}
@@ -459,7 +459,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           (创建完自动返回语义) */}
       {showAdd && (
         <ModalShell
-          title={t('Add remote host', '添加远程主机')}
+          title={msg('remote.host.title.add')}
           portal
           backdropClose={false}
           onClose={() => setShowAdd(false)}

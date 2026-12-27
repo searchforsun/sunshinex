@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { withMinSpin } from '../ui-util';
 import type { WelcomeComposerConn } from './welcome-conn';
 
@@ -63,7 +63,7 @@ export function useWelcomeBranch(conn: WelcomeComposerConn, picked: string, isDe
         refresh(picked);
         setBranchOpen(false);
       })
-      .catch((err: unknown) => setHint(`${t('Create branch failed', '创建分支失败')}: ${err instanceof Error ? err.message : String(err)}`))
+      .catch((err: unknown) => setHint(`${msg('welcome.branch.createFailed')}: ${err instanceof Error ? err.message : String(err)}`))
       .finally(() => setCreating(false));
   };
   /** 拉取远程分支到本地(「分支弹窗支持 fetch 按钮」):daemon fetch --all --prune

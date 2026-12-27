@@ -2,7 +2,7 @@ import { openSettingsPane } from '../ui-util';
 import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Cloud, FileText, Monitor } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { CHANNEL_PLATFORMS, platformMeta, platformName } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner } from './components';
 import { ModalField } from '../components/modal-shell';
@@ -80,7 +80,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
   const wsPickedRow = wsPicked === '' ? undefined : workspaceRows.find((r) => r.root === wsPicked) as { name?: string; hostName?: string; isDefault?: boolean } | undefined;
   const pickedLabel = wsPicked === '' || wsPicked === 'default'
     ? msg('common.field.defaultWorkspace')
-    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name, isDefault: wsPickedRow?.isDefault }, t)} · ${pillDeviceLabel(wsPicked, wsPickedRow, t)}`; // 一主一副:项目主+设备副,TwoPartLabel 拆段显形;t 实参=ProjectSelect 助手契约(P4b 批8 辖区,本件零调用点)
+    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name, isDefault: wsPickedRow?.isDefault })} · ${pillDeviceLabel(wsPicked, wsPickedRow)}`; // 一主一副:项目主+设备副,TwoPartLabel 拆段显形
   return (
     <>
       {/* 平台(C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(

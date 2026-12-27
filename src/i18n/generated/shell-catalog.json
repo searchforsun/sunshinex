@@ -1661,6 +1661,14 @@
         "text": "搜索"
       }
     },
+    "common.action.send": {
+      "en": {
+        "text": "Send"
+      },
+      "zh": {
+        "text": "发送"
+      }
+    },
     "common.action.show": {
       "en": {
         "text": "Show"
@@ -1861,6 +1869,14 @@
         "text": "已复制"
       }
     },
+    "common.status.creating": {
+      "en": {
+        "text": "Creating…"
+      },
+      "zh": {
+        "text": "创建中…"
+      }
+    },
     "common.status.default": {
       "en": {
         "text": "Default"
@@ -1955,6 +1971,102 @@
       },
       "zh": {
         "text": "保存中…"
+      }
+    },
+    "dir.picker.action.addHost": {
+      "en": {
+        "text": "Add remote host…"
+      },
+      "zh": {
+        "text": "添加远程主机…"
+      }
+    },
+    "dir.picker.action.backToComputers": {
+      "en": {
+        "text": "Back to computers"
+      },
+      "zh": {
+        "text": "返回计算机列表"
+      }
+    },
+    "dir.picker.action.chooseThis": {
+      "en": {
+        "text": "Choose this directory"
+      },
+      "zh": {
+        "text": "选择此目录"
+      }
+    },
+    "dir.picker.action.go": {
+      "en": {
+        "text": "Go"
+      },
+      "zh": {
+        "text": "前往"
+      }
+    },
+    "dir.picker.action.up": {
+      "en": {
+        "text": "↑ Up"
+      },
+      "zh": {
+        "text": "↑ 上级"
+      }
+    },
+    "dir.picker.empty.dirs": {
+      "en": {
+        "text": "No subdirectories"
+      },
+      "zh": {
+        "text": "无子目录"
+      }
+    },
+    "dir.picker.error.loadHosts": {
+      "en": {
+        "text": "Failed to load remote hosts"
+      },
+      "zh": {
+        "text": "远程主机清单读取失败"
+      }
+    },
+    "dir.picker.field.workspaceEdits": {
+      "en": {
+        "text": "Workspace edits"
+      },
+      "zh": {
+        "text": "工作区编辑"
+      }
+    },
+    "dir.picker.hint.workspaceEdits": {
+      "en": {
+        "text": "Workspace-edit session: approvals/questions wait for a human decision"
+      },
+      "zh": {
+        "text": "工作区编辑会话：审批/问询挂起等待人工裁决"
+      }
+    },
+    "dir.picker.placeholder.customPath": {
+      "en": {
+        "text": "or type an absolute path"
+      },
+      "zh": {
+        "text": "或输入绝对路径"
+      }
+    },
+    "dir.picker.title.browse": {
+      "en": {
+        "text": "Choose a workspace directory"
+      },
+      "zh": {
+        "text": "选择工作区目录"
+      }
+    },
+    "dir.picker.title.source": {
+      "en": {
+        "text": "Choose a computer"
+      },
+      "zh": {
+        "text": "选择计算机"
       }
     },
     "error.channel.duplicate": {
@@ -3622,6 +3734,62 @@
         "text": "工具"
       }
     },
+    "project.create.action.addRemoteDevice": {
+      "en": {
+        "text": "Add remote device…"
+      },
+      "zh": {
+        "text": "添加远程设备…"
+      }
+    },
+    "project.create.action.changeFolder": {
+      "en": {
+        "text": "Change"
+      },
+      "zh": {
+        "text": "更换"
+      }
+    },
+    "project.create.action.chooseFolder": {
+      "en": {
+        "text": "Choose a folder"
+      },
+      "zh": {
+        "text": "选择文件夹"
+      }
+    },
+    "project.create.error.loadHosts": {
+      "en": {
+        "text": "Failed to load remote hosts"
+      },
+      "zh": {
+        "text": "远程主机清单加载失败"
+      }
+    },
+    "project.create.placeholder.name": {
+      "en": {
+        "text": "e.g. web-shop"
+      },
+      "zh": {
+        "text": "如:web-shop"
+      }
+    },
+    "project.create.title": {
+      "en": {
+        "text": "Create project"
+      },
+      "zh": {
+        "text": "创建项目"
+      }
+    },
+    "project.create.title.editHost": {
+      "en": {
+        "text": "Edit host · {name}"
+      },
+      "zh": {
+        "text": "编辑主机 · {name}"
+      }
+    },
     "project.ops.copy.channelName": {
       "en": {
         "text": "Copy channel name"
@@ -3708,6 +3876,78 @@
       },
       "zh": {
         "text": "编辑项目"
+      }
+    },
+    "project.select.action.addProject": {
+      "en": {
+        "text": "Add workspace project…"
+      },
+      "zh": {
+        "text": "添加工作区项目…"
+      }
+    },
+    "project.select.action.editProject": {
+      "en": {
+        "text": "Edit workspace project"
+      },
+      "zh": {
+        "text": "编辑工作区项目"
+      }
+    },
+    "project.select.action.remoteHostSettings": {
+      "en": {
+        "text": "Remote host settings"
+      },
+      "zh": {
+        "text": "远程主机配置"
+      }
+    },
+    "project.select.deviceFallback": {
+      "en": {
+        "text": "Remote workspace"
+      },
+      "zh": {
+        "text": "远程工作区"
+      }
+    },
+    "project.select.empty": {
+      "en": {
+        "text": "No matching project"
+      },
+      "zh": {
+        "text": "无匹配项目"
+      }
+    },
+    "project.select.filterLabel": {
+      "en": {
+        "text": "Filter projects"
+      },
+      "zh": {
+        "text": "筛选项目"
+      }
+    },
+    "project.select.filterPlaceholder": {
+      "en": {
+        "text": "Filter projects…"
+      },
+      "zh": {
+        "text": "筛选项目…"
+      }
+    },
+    "project.select.menuLabel": {
+      "en": {
+        "text": "Projects"
+      },
+      "zh": {
+        "text": "项目"
+      }
+    },
+    "project.select.rowActions": {
+      "en": {
+        "text": "Project actions"
+      },
+      "zh": {
+        "text": "项目操作"
       }
     },
     "prompt.action.customizeInChat": {
@@ -9066,6 +9306,526 @@
       },
       "zh": {
         "text": "语音模型"
+      }
+    },
+    "welcome.action.chooseWorkspaceProject": {
+      "en": {
+        "text": "Choose workspace project"
+      },
+      "zh": {
+        "text": "选择工作区项目"
+      }
+    },
+    "welcome.branch.create": {
+      "en": {
+        "text": "Create branch"
+      },
+      "zh": {
+        "text": "创建分支"
+      }
+    },
+    "welcome.branch.createFailed": {
+      "en": {
+        "text": "Create branch failed"
+      },
+      "zh": {
+        "text": "创建分支失败"
+      }
+    },
+    "welcome.branch.current": {
+      "en": {
+        "text": "Current"
+      },
+      "zh": {
+        "text": "当前"
+      }
+    },
+    "welcome.branch.empty": {
+      "en": {
+        "text": "No matching branch"
+      },
+      "zh": {
+        "text": "无匹配分支"
+      }
+    },
+    "welcome.branch.fetch": {
+      "en": {
+        "text": "Fetch remote branches"
+      },
+      "zh": {
+        "text": "拉取远程分支"
+      }
+    },
+    "welcome.branch.fetchFailed": {
+      "en": {
+        "text": "Fetch failed"
+      },
+      "zh": {
+        "text": "拉取失败"
+      }
+    },
+    "welcome.branch.fetched": {
+      "en": {
+        "text": "{count} remote branches fetched"
+      },
+      "zh": {
+        "text": "已拉取 {count} 个远程分支"
+      }
+    },
+    "welcome.branch.fetchedCached": {
+      "en": {
+        "text": "{count} fetched from cached refs"
+      },
+      "zh": {
+        "text": "按本地缓存引用拉了 {count} 个分支"
+      }
+    },
+    "welcome.branch.filterLabel": {
+      "en": {
+        "text": "Filter or create branch"
+      },
+      "zh": {
+        "text": "筛选或新建分支"
+      }
+    },
+    "welcome.branch.filterPlaceholder": {
+      "en": {
+        "text": "Filter branches…"
+      },
+      "zh": {
+        "text": "筛选分支…"
+      }
+    },
+    "welcome.branch.held": {
+      "en": {
+        "text": "Checked out"
+      },
+      "zh": {
+        "text": "已签出"
+      }
+    },
+    "welcome.branch.heldTip": {
+      "en": {
+        "text": "Checked out by another workspace"
+      },
+      "zh": {
+        "text": "已被其他工作区签出"
+      }
+    },
+    "welcome.branch.menuLabel": {
+      "en": {
+        "text": "Branch"
+      },
+      "zh": {
+        "text": "分支"
+      }
+    },
+    "welcome.branch.upToDate": {
+      "en": {
+        "text": "Remote up to date"
+      },
+      "zh": {
+        "text": "远程分支已是最新"
+      }
+    },
+    "welcome.composer.addContext": {
+      "en": {
+        "text": "Add context"
+      },
+      "zh": {
+        "text": "添加上下文"
+      }
+    },
+    "welcome.composer.chooseProject": {
+      "en": {
+        "text": "Choose project"
+      },
+      "zh": {
+        "text": "选择项目"
+      }
+    },
+    "welcome.composer.currentBranch": {
+      "en": {
+        "text": "Current branch"
+      },
+      "zh": {
+        "text": "当前分支"
+      }
+    },
+    "welcome.composer.isolate": {
+      "en": {
+        "text": "Isolate"
+      },
+      "zh": {
+        "text": "隔离"
+      }
+    },
+    "welcome.composer.isolateOnTip": {
+      "en": {
+        "text": "Isolated workspace on — click to turn off"
+      },
+      "zh": {
+        "text": "隔离工作区已开启，点击关闭"
+      }
+    },
+    "welcome.composer.placeholder.default": {
+      "en": {
+        "text": "Describe the goal to start, @ adds context, / picks commands"
+      },
+      "zh": {
+        "text": "描述目标开始任务，@ 添加上下文、/ 选择命令"
+      }
+    },
+    "welcome.composer.placeholder.office": {
+      "en": {
+        "text": "Describe the goal, results are delivered"
+      },
+      "zh": {
+        "text": "描述目标即可交付结果"
+      }
+    },
+    "welcome.composer.switchAtSend": {
+      "en": {
+        "text": "Will switch to at send"
+      },
+      "zh": {
+        "text": "发送时将切换到"
+      }
+    },
+    "welcome.composer.tagline": {
+      "en": {
+        "text": "What should we do today?"
+      },
+      "zh": {
+        "text": "今天要做些什么？"
+      }
+    },
+    "welcome.composer.voiceStop": {
+      "en": {
+        "text": "Stop voice"
+      },
+      "zh": {
+        "text": "停止语音"
+      }
+    },
+    "welcome.error.dirMissing": {
+      "en": {
+        "text": "Working directory no longer exists — it may have been moved or deleted. Pick another folder."
+      },
+      "zh": {
+        "text": "工作目录不存在——它可能已被移动或删除,请重新选择文件夹。"
+      }
+    },
+    "welcome.error.notSupported": {
+      "en": {
+        "text": "Not supported"
+      },
+      "zh": {
+        "text": "不支持"
+      }
+    },
+    "welcome.images.limitHint": {
+      "en": {
+        "text": "Up to {max} images per message"
+      },
+      "zh": {
+        "text": "每条消息最多 {max} 张图片"
+      }
+    },
+    "welcome.newSunx.action.chooseGroup": {
+      "en": {
+        "text": "Choose group"
+      },
+      "zh": {
+        "text": "选择群组"
+      }
+    },
+    "welcome.newSunx.action.newGroup": {
+      "en": {
+        "text": "New group…"
+      },
+      "zh": {
+        "text": "新建群组…"
+      }
+    },
+    "welcome.newSunx.empty.groups": {
+      "en": {
+        "text": "No matching group"
+      },
+      "zh": {
+        "text": "无匹配群组"
+      }
+    },
+    "welcome.newSunx.error.charterLoad": {
+      "en": {
+        "text": "Failed to load current charter — editing is disabled. Close and reopen the dialog to retry."
+      },
+      "zh": {
+        "text": "品性读取失败,编辑已禁用。关闭弹窗重开可重试。"
+      }
+    },
+    "welcome.newSunx.field.charter": {
+      "en": {
+        "text": "Charter"
+      },
+      "zh": {
+        "text": "品性"
+      }
+    },
+    "welcome.newSunx.field.name": {
+      "en": {
+        "text": "Name"
+      },
+      "zh": {
+        "text": "姓名"
+      }
+    },
+    "welcome.newSunx.filter.groups": {
+      "en": {
+        "text": "Filter groups"
+      },
+      "zh": {
+        "text": "筛选群组"
+      }
+    },
+    "welcome.newSunx.placeholder.charter": {
+      "en": {
+        "text": "Personality and rules for this Sunx."
+      },
+      "zh": {
+        "text": "这个 Sunx 的品性与守则"
+      }
+    },
+    "welcome.newSunx.placeholder.filterGroups": {
+      "en": {
+        "text": "Filter groups…"
+      },
+      "zh": {
+        "text": "筛选群组…"
+      }
+    },
+    "welcome.newSunx.placeholder.name": {
+      "en": {
+        "text": "e.g. Repo steward"
+      },
+      "zh": {
+        "text": "如：仓库管家"
+      }
+    },
+    "welcome.newSunx.title.edit": {
+      "en": {
+        "text": "Edit Sunx"
+      },
+      "zh": {
+        "text": "编辑 Sunx"
+      }
+    },
+    "welcome.newSunx.title.new": {
+      "en": {
+        "text": "New Sunx"
+      },
+      "zh": {
+        "text": "新建 Sunx"
+      }
+    },
+    "welcome.overlay.empty": {
+      "en": {
+        "text": "No matching entry"
+      },
+      "zh": {
+        "text": "无匹配条目"
+      }
+    },
+    "welcome.overlay.emptyNoAgents": {
+      "en": {
+        "text": "No registered sub-agents or teams yet — create them in Settings → Agents / Agent Teams, then reference here with $ or #"
+      },
+      "zh": {
+        "text": "尚无在册子智能体/团队 — 在 设置 → 智能体 / 智能体团队 创建后，即可在此 $ 引用 / # 拉队"
+      }
+    },
+    "welcome.send.branch.createIsolate": {
+      "en": {
+        "text": "Create branch and isolate"
+      },
+      "zh": {
+        "text": "创建分支并隔离"
+      }
+    },
+    "welcome.send.branch.nameLabel": {
+      "en": {
+        "text": "New branch name"
+      },
+      "zh": {
+        "text": "新分支名"
+      }
+    },
+    "welcome.send.branch.namePlaceholder": {
+      "en": {
+        "text": "New branch name (empty = auto)"
+      },
+      "zh": {
+        "text": "新分支名（留空自动命名）"
+      }
+    },
+    "welcome.send.branch.pickAnother": {
+      "en": {
+        "text": "Pick another branch"
+      },
+      "zh": {
+        "text": "重选分支"
+      }
+    },
+    "welcome.send.field.commitMessage": {
+      "en": {
+        "text": "Commit message"
+      },
+      "zh": {
+        "text": "提交信息"
+      }
+    },
+    "welcome.send.field.commitMessageOptional": {
+      "en": {
+        "text": "Commit message (optional)"
+      },
+      "zh": {
+        "text": "提交信息（可留空）"
+      }
+    },
+    "welcome.send.heldBranch.body": {
+      "en": {
+        "text": "Pick another branch, or create a new one (empty = auto name)."
+      },
+      "zh": {
+        "text": "请选择其他分支，或新建一个（留空自动命名）"
+      }
+    },
+    "welcome.send.heldBranch.title": {
+      "en": {
+        "text": "Branch already checked out"
+      },
+      "zh": {
+        "text": "分支已被签出"
+      }
+    },
+    "welcome.send.iso.body": {
+      "en": {
+        "text": "Works in a dedicated branch copy; the main workspace stays clean."
+      },
+      "zh": {
+        "text": "在独立分支的副本中工作，主工作区不受影响"
+      }
+    },
+    "welcome.send.iso.confirm": {
+      "en": {
+        "text": "Turn on isolation"
+      },
+      "zh": {
+        "text": "开启隔离"
+      }
+    },
+    "welcome.send.iso.headline": {
+      "en": {
+        "text": "Isolated workspace (git worktree)"
+      },
+      "zh": {
+        "text": "隔离工作区（git worktree）"
+      }
+    },
+    "welcome.send.iso.title": {
+      "en": {
+        "text": "Isolated workspace"
+      },
+      "zh": {
+        "text": "隔离工作区"
+      }
+    },
+    "welcome.send.isoBranch.body": {
+      "en": {
+        "text": "The current branch {current} is checked out by the main workspace, so isolation needs its own branch. Leave empty for an auto-generated name."
+      },
+      "zh": {
+        "text": "当前分支 {current} 已被主工作区签出，隔离工作区需在新分支上工作；留空将自动随机命名"
+      }
+    },
+    "welcome.send.isoBranch.headline": {
+      "en": {
+        "text": "The isolated workspace will create a new branch"
+      },
+      "zh": {
+        "text": "隔离工作区将创建新分支"
+      }
+    },
+    "welcome.send.isoBranch.title": {
+      "en": {
+        "text": "Isolated workspace needs a new branch"
+      },
+      "zh": {
+        "text": "隔离工作区将创建新分支"
+      }
+    },
+    "welcome.send.switch.busy": {
+      "en": {
+        "text": "Counting…"
+      },
+      "zh": {
+        "text": "统计中…"
+      }
+    },
+    "welcome.send.switch.counting": {
+      "en": {
+        "text": "Counting branch differences…"
+      },
+      "zh": {
+        "text": "正在统计分支差异…"
+      }
+    },
+    "welcome.send.switch.dirtyDetail": {
+      "en": {
+        "text": "Uncommitted changes (+{dirtyAdded} −{dirtyDeleted}) will be committed first; type a message or leave empty for the default."
+      },
+      "zh": {
+        "text": "有未提交改动（+{dirtyAdded} −{dirtyDeleted}），将先提交；可输入提交信息，留空用缺省"
+      }
+    },
+    "welcome.send.switch.dirtyNote": {
+      "en": {
+        "text": "Uncommitted changes may block the switch; committed history is unaffected."
+      },
+      "zh": {
+        "text": "未提交改动可能阻断切换；已提交历史不受影响"
+      }
+    },
+    "welcome.send.switch.noDiff": {
+      "en": {
+        "text": "No file differences between the branches."
+      },
+      "zh": {
+        "text": "目标分支与当前无文件差异"
+      }
+    },
+    "welcome.send.switch.target": {
+      "en": {
+        "text": "Send after switching to"
+      },
+      "zh": {
+        "text": "发送后切换到"
+      }
+    },
+    "welcome.send.switch.title": {
+      "en": {
+        "text": "Switch and send"
+      },
+      "zh": {
+        "text": "切换并发送"
+      }
+    },
+    "welcome.send.switch.updateDetail": {
+      "en": {
+        "text": "The workspace will update {files} files (+{added} −{deleted})."
+      },
+      "zh": {
+        "text": "工作区 {files} 个文件将被更新（+{added} −{deleted}）"
       }
     }
   }

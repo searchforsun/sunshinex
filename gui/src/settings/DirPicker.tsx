@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { remoteRootOf } from '../root-scheme';
 import { RemoteHostForm } from '../components/remote-host-form';
 import { ModalShell } from '../components/modal-shell';
@@ -149,7 +149,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
         }
       },
       () => {
-        if (alive) setHostError(t('Failed to load remote hosts', '远程主机清单读取失败'));
+        if (alive) setHostError(msg('dir.picker.error.loadHosts'));
       },
     );
     return () => {
@@ -192,7 +192,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
     return (
       <div className="dirpicker" role="dialog" aria-label="choose directory">
         <header className="dirpicker-head">
-          <span>{t('Choose a computer', '选择计算机')}</span>
+          <span>{msg('dir.picker.title.source')}</span>
           <button type="button" aria-label="close picker" onClick={onCancel}>
             ✕
           </button>
@@ -202,7 +202,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
             {/* 此电脑行:进现行本地浏览(交互零变化);图标 aria-hidden 保可及名=「此电脑」 */}
             <button type="button" className="dp-src-row" onClick={() => enterSource('local')}>
               <span className="dp-src-icon" aria-hidden="true">💻</span>
-              <span className="dp-src-main">{t('This PC', '此电脑')}</span>
+              <span className="dp-src-main">{msg('common.field.thisPc')}</span>
             </button>
           </li>
           {(hosts ?? []).map((h) => {
@@ -227,7 +227,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
               </li>
             );
           })}
-          {hosts === null && hostError === '' && <li className="dir-empty">{t('Loading…', '加载中…')}</li>}
+          {hosts === null && hostError === '' && <li className="dir-empty">{msg('common.status.loading')}</li>}
         </ul>
         {hostError !== '' && (
           <p className="dirpicker-error" role="alert">
@@ -241,7 +241,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
         {conn.remoteHostCreate !== undefined && hostError === '' && (
           showAdd ? (
             <ModalShell
-              title={t('Add remote host', '添加远程主机')}
+              title={msg('remote.host.title.add')}
               portal
               backdropClose={false}
               onClose={() => setShowAdd(false)}
@@ -264,13 +264,13 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
           ) : (
             <button type="button" className="dp-src-row dp-add-row" onClick={() => setShowAdd(true)}>
               <span className="dp-src-icon" aria-hidden="true">＋</span>
-              <span className="dp-src-main">{t('Add remote host…', '添加远程主机…')}</span>
+              <span className="dp-src-main">{msg('dir.picker.action.addHost')}</span>
             </button>
           )
         )}
         <footer className="dirpicker-foot">
           <button type="button" onClick={onCancel}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
         </footer>
       </div>
@@ -282,17 +282,17 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
     <div className="dirpicker" role="dialog" aria-label="choose directory">
       <header className="dirpicker-head">
         {remoteCapable && (
-          <button type="button" className="dp-back" aria-label={t('Back to computers', '返回计算机列表')} onClick={backToSource}>
+          <button type="button" className="dp-back" aria-label={msg('dir.picker.action.backToComputers')} onClick={backToSource}>
             ←
           </button>
         )}
-        <span>{t('Choose a workspace directory', '选择工作区目录')}</span>
+        <span>{msg('dir.picker.title.browse')}</span>
         <button type="button" aria-label="close picker" onClick={onCancel}>
           ✕
         </button>
       </header>
       <div className="dirpicker-path" aria-label="current path">
-        {current?.path ?? (loading ? t('Loading…', '加载中…') : '')}
+        {current?.path ?? (loading ? msg('common.status.loading') : '')}
       </div>
       {error !== '' && (
         <p className="dirpicker-error" role="alert">
@@ -303,7 +303,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
         {current !== null && (
           <li>
             <button type="button" className="dir-parent" disabled={atRoot} onClick={() => load(source, current.parent)}>
-              {t('↑ Up', '↑ 上级')}
+              {msg('dir.picker.action.up')}
             </button>
           </li>
         )}
@@ -319,13 +319,13 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
             </button>
           </li>
         ))}
-        {current !== null && current.dirs.length === 0 && <li className="dir-empty">{t('No subdirectories', '无子目录')}</li>}
+        {current !== null && current.dirs.length === 0 && <li className="dir-empty">{msg('dir.picker.empty.dirs')}</li>}
       </ul>
       <div className="dirpicker-custom">
         <input
           aria-label="custom path"
           value={custom}
-          placeholder={t('or type an absolute path', '或输入绝对路径')}
+          placeholder={msg('dir.picker.placeholder.customPath')}
           onChange={(e) => setCustom(e.target.value)}
         />
         <button
@@ -336,7 +336,7 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
             if (typed !== '') load(source, typed);
           }}
         >
-          {t('Go', '前往')}
+          {msg('dir.picker.action.go')}
         </button>
       </div>
       {showManual && (
@@ -347,17 +347,17 @@ export function DirPicker({ conn, onConfirm, onCancel, showManual = true }: DirP
               checked={acceptEdits}
               onChange={(e) => setAcceptEdits(e.target.checked)}
             />
-            <span>{t('Workspace edits', '工作区编辑')}</span>
+            <span>{msg('dir.picker.field.workspaceEdits')}</span>
           </label>
-          <p className="mode-hint">{t('Workspace-edit session: approvals/questions wait for a human decision', '工作区编辑会话：审批/问询挂起等待人工裁决')}</p>
+          <p className="mode-hint">{msg('dir.picker.hint.workspaceEdits')}</p>
         </div>
       )}
       <footer className="dirpicker-foot">
         <button type="button" onClick={onCancel}>
-          {t('Cancel', '取消')}
+          {msg('common.action.cancel')}
         </button>
         <button type="button" className="primary" disabled={!canConfirm} onClick={confirm}>
-          {t('Choose this directory', '选择此目录')}
+          {msg('dir.picker.action.chooseThis')}
         </button>
       </footer>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { useUiMode } from '../ui-mode';
 import { ArrowUp, ChevronDown, Cloud, Folder, FolderGit2, GitBranch, Mic, Monitor, Square } from 'lucide-react';
 import { WelcomeHeldBranchDialog, WelcomeIsoBranchDialog, WelcomeIsoDialog, WelcomeSwitchDialog } from './welcome-send-dialogs';
@@ -232,10 +232,10 @@ export function WelcomeComposer({
   const pickedRow = picked === '' || isDefaultPicked ? undefined : rows.find((r) => r.root === picked) as { name?: string; hostName?: string } | undefined;
   const pickedAlias = (pickedRow?.name ?? '').trim();
   const projName = picked === ''
-    ? t('Choose project', '选择项目')
+    ? msg('welcome.composer.chooseProject')
     : isDefaultPicked
-      ? t('Default workspace', '默认工作区')
-      : `${pickedAlias !== '' ? pickedAlias : baseName(picked)} · ${pillDeviceLabel(picked, pickedRow, t)}`;
+      ? msg('common.field.defaultWorkspace')
+      : `${pickedAlias !== '' ? pickedAlias : baseName(picked)} · ${pillDeviceLabel(picked, pickedRow)}`;
   // 选择持久化+分支恢复单次闸(细节见 use-welcome-persisted)
   useWelcomePersistedPicks({ picked, selectedBranch, isolate, gitBr, setSelBranch });
   /** 发送编排域(展开单点/发送门/doSend/切换确认链+本域八态)收口 use-welcome-send(D73 批八) */
@@ -258,14 +258,14 @@ export function WelcomeComposer({
     <div className="sx-welcome sx-welcome-home" aria-label="welcome">
       <div className="welcome-hero">
         <WelcomeLogo />
-        <h1 className="welcome-tagline">{t('What should we do today?', '今天要做些什么？')}</h1>
+        <h1 className="welcome-tagline">{msg('welcome.composer.tagline')}</h1>
       </div>
       <div className="welcome-dock">
         <div className="welcome-options-bar" ref={optsBarRef}>
           <button
             type="button"
             className="choose-project-bar"
-            aria-label={t('Choose workspace project', '选择工作区项目')}
+            aria-label={msg('welcome.action.chooseWorkspaceProject')}
             onClick={() => {
               setProjQuery('');
               setProjOpen((v) => !v);
@@ -289,7 +289,7 @@ export function WelcomeComposer({
                 className={`composer-pill branch-pill${selectedBranch !== '' ? ' picked' : ''}`}
                 aria-label="git branch"
                 aria-expanded={branchOpen}
-                data-tip={selectedBranch !== '' ? `${t('Will switch to at send', '发送时将切换到')}: ${selectedBranch}` : `${t('Current branch', '当前分支')}: ${gitBr.current}`}
+                data-tip={selectedBranch !== '' ? `${msg('welcome.composer.switchAtSend')}: ${selectedBranch}` : `${msg('welcome.composer.currentBranch')}: ${gitBr.current}`}
                 onClick={() => setBranchOpen((v) => !v)}
               >
                 <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -316,11 +316,11 @@ export function WelcomeComposer({
               className={`composer-pill isolate-pill${isolate ? ' on' : ''}`}
               aria-label="isolate workspace"
               aria-pressed={isolate}
-              data-tip={isolate ? t('Isolated workspace on — click to turn off', '隔离工作区已开启，点击关闭') : t('Isolated workspace (git worktree)', '隔离工作区（git worktree）')}
+              data-tip={isolate ? msg('welcome.composer.isolateOnTip') : msg('welcome.send.iso.headline')}
               onClick={() => (isolate ? setIsolate(false) : setIsoOpen(true))}
             >
               <FolderGit2 size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{t('Isolate', '隔离')}</span>
+              <span>{msg('welcome.composer.isolate')}</span>
             </button>
           )}
         </div>
@@ -329,7 +329,7 @@ export function WelcomeComposer({
         {switchPending !== null && (
           <WelcomeSwitchDialog
             pending={switchPending}
-            msg={switchMsg}
+            commitMsg={switchMsg}
             onMsg={setSwitchMsg}
             busy={busy}
             onSend={confirmSwitchSend}
@@ -443,8 +443,8 @@ export function WelcomeComposer({
           rows={Math.min(6, Math.max(1, (goal.match(/\n/g) ?? []).length + 1))}
           placeholder={
             officeMode
-              ? t('Describe the goal, results are delivered', '描述目标即可交付结果')
-              : t('Describe the goal to start, @ adds context, / picks commands', '描述目标开始任务，@ 添加上下文、/ 选择命令')
+              ? msg('welcome.composer.placeholder.office')
+              : msg('welcome.composer.placeholder.default')
           }
           onChange={(v) => {
             setGoal(v);
@@ -699,7 +699,7 @@ export function WelcomeComposer({
                 className="composer-pill composer-plus-btn"
                 aria-label="add attachment"
                 aria-expanded={plusOpen}
-                data-tip={t('Add context', '添加上下文')}
+                data-tip={msg('welcome.composer.addContext')}
                 onClick={() => setPlusOpen((v) => !v)}
               >
                 <PlusAddIcon size={16} />
@@ -778,7 +778,7 @@ export function WelcomeComposer({
                     className={'sx-voice-btn' + (voice.listening ? ' listening' : '') + (!hasDraftContent ? ' solo' : '') + (voice.transcribing ? ' transcribing' : '')}
                     aria-label={voice.listening ? 'stop voice input' : 'voice input'}
                     aria-pressed={voice.listening}
-                    data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
+                    data-tip={voice.listening ? msg('welcome.composer.voiceStop') : voiceKeys === null ? msg('settings.nav.voice') : `${msg('settings.nav.voice')} · ${voiceKeys}`}
                     onClick={voice.toggle}
                   >
                     {voice.transcribing ? (
@@ -803,7 +803,7 @@ export function WelcomeComposer({
                 className={`send${busy ? ' loading' : ''}`}
                 aria-label="send"
                 aria-busy={busy}
-                data-tip={`${t('Send', '发送')} · Enter`}
+                data-tip={`${msg('common.action.send')} · Enter`}
                 // 弹窗在场(含代价面统计中)禁用: 实测「加载期间没有禁用发送按钮」
                 disabled={opening || busy || switchPending !== null || (goal.trim() === '' && images.length === 0) || picked === ''}
                 onClick={() => send()}

@@ -4,7 +4,7 @@ import { Cloud, FileText, FolderPlus, MessagesSquare, Monitor, SquarePen } from 
 import { SunxMark } from '../sunx-icon';
 import type { DirPickerResp, SunxTemplateEntry } from '../connection';
 import type { SunxGroupRow } from '../connection-types';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { BusyContent } from '../components/busy';
 import { ExpandableTextarea } from '../components/expandable-textarea';
 import { DEFAULT_GROUP_ID } from '../group-contract';
@@ -263,15 +263,15 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
    *  「全局 · 分隔改一主一副:项目主信息+设备定位信息」):主段=项目名(别名回显),副段=设备,
    *  TwoPartLabel 拆段显形 */
   const wsLabel = isDefaultPicked
-    ? t('Default workspace', '默认工作区')
-    : `${projectRowLabel({ root: target, name: (rows.find((r) => r.root === target) as { name?: string } | undefined)?.name, isDefault: (rows.find((r) => r.root === target) as { isDefault?: boolean } | undefined)?.isDefault }, t)} · ${pillDeviceLabel(target, rows.find((r) => r.root === target) as { hostName?: string } | undefined, t)}`; // 别名回显(回显同显工作区项目别名)
+    ? msg('common.field.defaultWorkspace')
+    : `${projectRowLabel({ root: target, name: (rows.find((r) => r.root === target) as { name?: string } | undefined)?.name, isDefault: (rows.find((r) => r.root === target) as { isDefault?: boolean } | undefined)?.isDefault })} · ${pillDeviceLabel(target, rows.find((r) => r.root === target) as { hostName?: string } | undefined)}`; // 别名回显(回显同显工作区项目别名)
   /** 编辑模式工作目录显示(禁用态):会话出生根 项目名(basename) · 设备段;缺省/默认锚同款「默认工作区」 */
   const editRootLabel = (() => {
     const r = edit?.root ?? '';
-    if (r.trim() === '') return t('Default workspace', '默认工作区');
+    if (r.trim() === '') return msg('common.field.defaultWorkspace');
     const nm = pathBasename(r);
-    if (isDefaultWorkspacePath(r)) return t('Default workspace', '默认工作区');
-    return `${nm} · ${pillDeviceLabel(r, rows.find((x) => x.root === r) as { hostName?: string } | undefined, t)}`;
+    if (isDefaultWorkspacePath(r)) return msg('common.field.defaultWorkspace');
+    return `${nm} · ${pillDeviceLabel(r, rows.find((x) => x.root === r) as { hostName?: string } | undefined)}`;
   })();
   /** 姓名必填(trim 后非空)+ busy 锁(提交中禁重复提交) */
   const canSubmit = name.trim() !== '' && !busy && (isEdit ? charterLoaded && !charterError : groupId !== '');
@@ -301,10 +301,10 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           setBusy(false);
           // 工作目录被删(「选择后创建时文件夹不存在,提示文件夹不存在」):
           // daemon 报 root does not exist:<path> → 友好化(目录可能已被移动或删除)
-          const msg = errText(err);
-          setError(/root does not exist/i.test(msg)
-            ? t('Working directory no longer exists — it may have been moved or deleted. Pick another folder.', '工作目录不存在——它可能已被移动或删除,请重新选择文件夹。')
-            : msg);
+          const detail = errText(err);
+          setError(/root does not exist/i.test(detail)
+            ? msg('welcome.error.dirMissing')
+            : detail);
         },
       );
   };
@@ -340,10 +340,10 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   const selectedGroup = groups.find((g) => g.id === groupId);
   const groupLabel = selectedGroup?.name
     ?? (groupId === DEFAULT_GROUP_ID
-      ? t('Default group', '默认群组')
+      ? msg('schedule.field.defaultGroup')
       : groupsLoaded
         ? groupId
-        : t('Loading…', '加载中…'));
+        : msg('common.status.loading'));
   const filteredGroups = groups.filter((g) => g.name.toLowerCase().includes(groupQuery.trim().toLowerCase()));
 
   const submit = isEdit ? submitEdit : submitCreate;
@@ -352,25 +352,25 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
     // 点外不关（「编辑性弹窗不点空白关闭」——误触空白不丢已填表单;关闭走
     // ×/取消/Esc）
     <div className="modal-overlay">
-      <div className="modal-body sx-sunx-dialog" role="dialog" aria-label={isEdit ? t('Edit Sunx', '编辑 Sunx') : t('New Sunx', '新建 Sunx')}>
+      <div className="modal-body sx-sunx-dialog" role="dialog" aria-label={isEdit ? msg('welcome.newSunx.title.edit') : msg('welcome.newSunx.title.new')}>
         <header className="dirpicker-head">
           {/* 弹窗头名片标(「Sunx 图标是产品名片,欢迎页要加上」):与标题同簇,
               24px 小号;编辑模式同标(同一实例身份) */}
           <SunxMark size={24} strokeWidth={3.2} className="sx-sunx-dialog-mark" />
-          <span>{isEdit ? t('Edit Sunx', '编辑 Sunx') : t('New Sunx', '新建 Sunx')}</span>
+          <span>{isEdit ? msg('welcome.newSunx.title.edit') : msg('welcome.newSunx.title.new')}</span>
           {/* ✕ 同取消钮 disabled={busy}——第三关闭路径 busy 拒关(fix round 1) */}
           <button type="button" aria-label="close sunx dialog" disabled={busy} onClick={onClose}>
             ✕
           </button>
         </header>
         <label className="sx-sunx-field">
-          <span>{t('Name', '姓名')}</span>
+          <span>{msg('welcome.newSunx.field.name')}</span>
           <input
-            aria-label={t('Name', '姓名')}
+            aria-label={msg('welcome.newSunx.field.name')}
             value={name}
             maxLength={80} // daemon name trim 帽 80 同口径(Task 4)
             autoFocus
-            placeholder={t('e.g. Repo steward', '如：仓库管家')}
+            placeholder={msg('welcome.newSunx.placeholder.name')}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') submit();
@@ -379,12 +379,12 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
         </label>
         {(!isEdit || edit?.groupId !== undefined) && (
           <div className="sx-sunx-field">
-            <span>{t('Group', '群组')}</span>
+            <span>{msg('common.field.group')}</span>
             {isEdit ? (
               /* 编辑模式=固定群组（四轮裁定「编辑 Sunx 怎么没有固定的群组」）：
                  禁用态展示所属群名（与工作目录禁用行同款,域归属语义不可在此改） */
               <div className="sx-sunx-ws-anchor">
-                <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Group', '群组')} disabled>
+                <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={msg('common.field.group')} disabled>
                   <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
                   <span className="wc-pill-label">{groupLabel}</span>
                 </button>
@@ -394,21 +394,21 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
               <button
                 type="button"
                 className="choose-project-bar sx-sunx-ws-bar"
-                aria-label={t('Choose group', '选择群组')}
+                aria-label={msg('welcome.newSunx.action.chooseGroup')}
                 onClick={() => { setGroupQuery(''); setProjOpen(false); setGroupPop((v) => !v); }}
               >
                 <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
                 <span className="wc-pill-label">{groupLabel}</span>
               </button>
               {groupPop && (
-                <div className="proj-pop" role="menu" aria-label={t('Choose group', '选择群组')}>
+                <div className="proj-pop" role="menu" aria-label={msg('welcome.newSunx.action.chooseGroup')}>
                   {/* 与项目选择弹层同构（样式重做）：筛选行/行滚动区/底部新建入口 */}
                   <div className="branch-pop-filter">
                     <input
                       autoFocus
                       value={groupQuery}
-                      aria-label={t('Filter groups', '筛选群组')}
-                      placeholder={t('Filter groups…', '筛选群组…')}
+                      aria-label={msg('welcome.newSunx.filter.groups')}
+                      placeholder={msg('welcome.newSunx.placeholder.filterGroups')}
                       onChange={(e) => setGroupQuery(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key !== 'Enter') return;
@@ -432,7 +432,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
                       </button>
                     ))}
                   </div>
-                  {filteredGroups.length === 0 && <div className="proj-empty">{t('No matching group', '无匹配群组')}</div>}
+                  {filteredGroups.length === 0 && <div className="proj-empty">{msg('welcome.newSunx.empty.groups')}</div>}
                   {conn.createSunxGroup !== undefined && (
                     <button
                       type="button"
@@ -440,7 +440,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
                       className="sx-menuitem proj-browse"
                       onClick={() => { setGroupPop(false); setGroupDialogOpen(true); }}
                     >
-                      <FolderPlus size={14} strokeWidth={1.75} aria-hidden="true" /> {t('New group…', '新建群组…')}
+                      <FolderPlus size={14} strokeWidth={1.75} aria-hidden="true" /> {msg('welcome.newSunx.action.newGroup')}
                     </button>
                   )}
                 </div>
@@ -456,10 +456,10 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             向下展开(dialog 内无 welcome-dock 锚)。编辑模式=禁用显示(「复用
             创建的弹窗,禁用工作区就可以」——创建定死不可改,域绑定语义;只示出生根,无下拉无浏览) */}
         <div className="sx-sunx-field">
-          <span>{t('Workspace project', '工作区项目')}</span>
+          <span>{msg('channel.field.workspaceProject')}</span>
           {isEdit ? (
             <div className="sx-sunx-ws-anchor">
-              <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={t('Workspace project', '工作区项目')} disabled>
+              <button type="button" className="choose-project-bar sx-sunx-ws-bar" aria-label={msg('channel.field.workspaceProject')} disabled>
                 {isRemoteRoot(edit?.root ?? '') ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
                 <span className="wc-pill-label"><TwoPartLabel text={editRootLabel} /></span>
               </button>
@@ -469,7 +469,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             <button
               type="button"
               className="choose-project-bar sx-sunx-ws-bar"
-              aria-label={t('Choose workspace project', '选择工作区项目')}
+              aria-label={msg('welcome.action.chooseWorkspaceProject')}
               onClick={() => {
                 setProjQuery('');
                 setGroupPop(false);
@@ -523,7 +523,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
         </div>
         <div className="sx-sunx-field">
           <div className="sx-sunx-field-head">
-            <span>{t('Charter', '品性')}</span>
+            <span>{msg('welcome.newSunx.field.charter')}</span>
             {/* 写入默认品性(模块头注):回填生效清单首个未遮蔽模板章程全文
                 (只写品性不动姓名;回填可改);无模板数据=不渲染(不阻塞手填) */}
             {!isEdit && templates.length > 0 && (
@@ -536,23 +536,23 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
                 }}
               >
                 <FileText size={14} strokeWidth={1.75} aria-hidden="true" />
-                {t('Insert default charter', '写入默认品性')}
+                {msg('channel.action.insertCharter')}
               </button>
             )}
           </div>
           <ExpandableTextarea
-            ariaLabel={t('Charter', '品性')}
-            modalTitle={t('Charter', '品性')}
+            ariaLabel={msg('welcome.newSunx.field.charter')}
+            modalTitle={msg('welcome.newSunx.field.charter')}
             rows={6}
             value={charter}
             disabled={charterError}
-            placeholder={t('Personality and rules for this Sunx.', '这个 Sunx 的品性与守则')}
+            placeholder={msg('welcome.newSunx.placeholder.charter')}
             onChange={setCharter}
           />
         </div>
         {charterError && (
           <p className="dirpicker-error" role="alert">
-            {t('Failed to load current charter — editing is disabled. Close and reopen the dialog to retry.', '品性读取失败,编辑已禁用。关闭弹窗重开可重试。')}
+            {msg('welcome.newSunx.error.charterLoad')}
           </p>
         )}
         {error !== '' && (
@@ -565,7 +565,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             <button
               type="button"
               className="sx-add-button sx-create-in-chat"
-              aria-label={t('Create in chat', '在会话中创建')}
+              aria-label={msg('common.action.createInChat')}
               disabled={busy}
               onClick={() => {
                 onClose();
@@ -573,21 +573,21 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
               }}
             >
               <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('Create in chat', '在会话中创建')}
+              {msg('common.action.createInChat')}
             </button>
           )}
           <button type="button" disabled={busy} onClick={onClose}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
           <button type="button" className="primary" disabled={!canSubmit} aria-busy={busy} onClick={submit}>
             <BusyContent busy={busy}>
               {busy
                 ? isEdit
-                  ? t('Saving…', '保存中…')
-                  : t('Creating…', '创建中…')
+                  ? msg('common.status.saving')
+                  : msg('common.status.creating')
                 : isEdit
-                  ? t('Save', '保存')
-                  : t('Create', '创建')}
+                  ? msg('common.action.save')
+                  : msg('common.action.create')}
             </BusyContent>
           </button>
         </footer>

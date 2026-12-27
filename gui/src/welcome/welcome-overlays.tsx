@@ -1,6 +1,6 @@
 import { applyFilePick, insertRefPick } from '../ui-util';
 import { type Dispatch, type SetStateAction } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { FilePalette, fileHit, rankFileHits, slashTokenAt, type AtEntityRow } from '../mention-palette';
 import { RefPalette } from '../mention-palette';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
@@ -80,11 +80,8 @@ export function WelcomeOverlays({
           const items = buildRefPanelItems(refEntries, refPal.query, refPal.sym);
           const emptyHint =
             refEntries.agents.length === 0 && refEntries.teams.length === 0
-              ? t(
-                  'No registered sub-agents or teams yet — create them in Settings → Agents / Agent Teams, then reference here with $ or #',
-                  '尚无在册子智能体/团队 — 在 设置 → 智能体 / 智能体团队 创建后，即可在此 $ 引用 / # 拉队',
-                )
-              : t('No matching entry', '无匹配条目');
+              ? msg('welcome.overlay.emptyNoAgents')
+              : msg('welcome.overlay.empty');
           return (
             <RefPalette
               items={items}

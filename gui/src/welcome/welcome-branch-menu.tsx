@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Download, GitBranch, Loader2, Plus } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { BusyContent } from '../components/busy';
 
 /** 欢迎页分支弹层(改版):固定宽高(清单区内滚)、当前分支右侧对号、顶部筛选行——
@@ -100,14 +100,14 @@ export function WelcomeBranchMenu({
       ref={ref}
       className="sx-menu-pop pill-pop branch-pop"
       role="menu"
-      aria-label={t('Branch', '分支')}
+      aria-label={msg('welcome.branch.menuLabel')}
     >
       <div className="branch-pop-filter">
         <input
           ref={inputRef}
           value={query}
-          aria-label={t('Filter or create branch', '筛选或新建分支')}
-          placeholder={t('Filter branches…', '筛选分支…')}
+          aria-label={msg('welcome.branch.filterLabel')}
+          placeholder={msg('welcome.branch.filterPlaceholder')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
@@ -120,8 +120,8 @@ export function WelcomeBranchMenu({
           <button
             type="button"
             className="branch-pop-add"
-            aria-label={t('Fetch remote branches', '拉取远程分支')}
-            data-tip={t('Fetch remote branches', '拉取远程分支')}
+            aria-label={msg('welcome.branch.fetch')}
+            data-tip={msg('welcome.branch.fetch')}
             disabled={fetchBusy}
             onClick={() => {
               setFetchNote(null);
@@ -131,10 +131,10 @@ export function WelcomeBranchMenu({
                   const got = r.fetched.length;
                   if (r.warning !== undefined && r.warning !== '') {
                     // fetch 失败但按本地已有远程引用仍建了分支:把原因一并说清
-                    setFetchNote(`${got > 0 ? t(`${got} fetched from cached refs`, `按本地缓存引用拉了 ${got} 个分支`) : t('Fetch failed', '拉取失败')}: ${r.warning}`);
+                    setFetchNote(`${got > 0 ? msg('welcome.branch.fetchedCached', { count: got }) : msg('welcome.branch.fetchFailed')}: ${r.warning}`);
                     return;
                   }
-                  setFetchNote(got > 0 ? t(`${got} remote branches fetched`, `已拉取 ${got} 个远程分支`) : t('Remote up to date', '远程分支已是最新'));
+                  setFetchNote(got > 0 ? msg('welcome.branch.fetched', { count: got }) : msg('welcome.branch.upToDate'));
                 },
                 (e: unknown) => setFetchNote(e instanceof Error ? e.message : String(e)),
               )
@@ -149,8 +149,8 @@ export function WelcomeBranchMenu({
         <button
           type="button"
           className="branch-pop-add"
-          aria-label={t('Create branch', '创建分支')}
-          data-tip={t('Create branch', '创建分支')}
+          aria-label={msg('welcome.branch.create')}
+          data-tip={msg('welcome.branch.create')}
           disabled={!canCreate || creating}
           aria-busy={creating}
           onClick={() => onCreate(q)}
@@ -169,7 +169,7 @@ export function WelcomeBranchMenu({
             <button
               key={b}
               type="button"
-              data-tip={held ? t('Checked out by another workspace', '已被其他工作区签出') : b}
+              data-tip={held ? msg('welcome.branch.heldTip') : b}
               role="menuitem"
               aria-disabled={held || undefined}
               className={`sx-menuitem${b === gitBr.current ? ' active' : ''}${held ? ' held' : ''}${isSelected ? ' picked' : ''}`}
@@ -178,13 +178,13 @@ export function WelcomeBranchMenu({
               {/* 分支项前缀分支图标(与项目项文件夹图标同语言) */}
               <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" />
               <span className="branch-pop-name">{b}</span>
-              {held && <span className="branch-pop-held">{t('Checked out', '已签出')}</span>}
-              {b === gitBr.current && <span className="branch-pop-current">{t('Current', '当前')}</span>}
+              {held && <span className="branch-pop-held">{msg('welcome.branch.held')}</span>}
+              {b === gitBr.current && <span className="branch-pop-current">{msg('welcome.branch.current')}</span>}
               {isSelected && !held && b !== gitBr.current && <Check size={16} strokeWidth={2} className="branch-pop-check" aria-hidden="true" />}
             </button>
           );
         })}
-        {shown.length === 0 && <div className="branch-pop-empty">{t('No matching branch', '无匹配分支')}</div>}
+        {shown.length === 0 && <div className="branch-pop-empty">{msg('welcome.branch.empty')}</div>}
       </div>
     </div>
   );

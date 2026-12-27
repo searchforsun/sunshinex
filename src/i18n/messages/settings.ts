@@ -1108,7 +1108,7 @@ export const settingsMessages = defineMessages({
   'settings.nav.voice': {
     params: {},
     surface: 'label',
-    context: 'Settings navigation entry for the voice input pane',
+    context: 'Shared voice-input label: settings navigation entry and welcome composer voice-button tooltip',
   },
   'settings.palette.ayu': {
     params: {},

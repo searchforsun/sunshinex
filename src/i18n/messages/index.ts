@@ -5,12 +5,15 @@ import { approvalMessages } from './approval';
 import { channelMessages } from './channel';
 import { cliMessages } from './cli';
 import { commonMessages } from './common';
+import { dirPickerMessages } from './dir-picker';
 import { errorMessages } from './errors';
 import { exposeMessages } from './expose';
 import { mcpMessages } from './mcp';
 import { noticeMessages } from './notices';
 import { pluginMessages } from './plugin';
 import { projectOpsMessages } from './project-ops';
+import { projectSelectMessages } from './project-select';
+import { projectCreateMessages } from './project-create';
 import { promptMessages } from './prompt';
 import { providerMessages } from './provider';
 import { remoteHostMessages } from './remote-host';
@@ -22,6 +25,7 @@ import { sunxMessages } from './sunx';
 import { teamMessages } from './team';
 import { tuiMessages } from './tui';
 import { voiceMessages } from './voice';
+import { welcomeMessages } from './welcome';
 
 export const MESSAGES = {
   ...agentMessages,
@@ -31,11 +35,14 @@ export const MESSAGES = {
   ...mcpMessages,
   ...cliMessages,
   ...commonMessages,
+  ...dirPickerMessages,
   ...errorMessages,
   ...exposeMessages,
   ...noticeMessages,
   ...pluginMessages,
   ...projectOpsMessages,
+  ...projectSelectMessages,
+  ...projectCreateMessages,
   ...promptMessages,
   ...providerMessages,
   ...remoteHostMessages,
@@ -47,6 +54,7 @@ export const MESSAGES = {
   ...teamMessages,
   ...tuiMessages,
   ...voiceMessages,
+  ...welcomeMessages,
 } as const satisfies MessageDefinitions;
 
 export type MessageKey = keyof typeof MESSAGES;
