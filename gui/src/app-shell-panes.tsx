@@ -523,6 +523,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               conn={connInstance}
               connState={connState}
               activeSessionId={openSessionId}
+              openingJournalId={openingSession?.journalId ?? ''}
               activeRoot={openRoot}
               recentVersion={recentVersion}
               pins={pins}
@@ -569,7 +570,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
           {/* 中栏:Chat 恒挂(无会话=欢迎空态);归档视图已内驻左栏 ArchiveSection。
               定时任务层在场时整栏 inert+aria-hidden(终审 finding 8):Chat 保持挂载不重播种,
               但焦点/读屏不得逃进层后的隐藏会话面 */}
-          <main className="sx-main" ref={mainRef} {...(mainHiddenEffective || schedulesMain ? { inert: '' as unknown as boolean, 'aria-hidden': 'true' } : {})}>
+          <main className={`sx-main${openingSession !== null ? ' sx-session-opening' : ''}`} ref={mainRef} {...(mainHiddenEffective || schedulesMain ? { inert: '' as unknown as boolean, 'aria-hidden': 'true' } : {})}>
             {page === 'chat' && connInstance !== null ? (
               <>
               {/* 热切换 keep-alive 座位(单数组渲染):前台座+驻留座必须在**同一个 keyed

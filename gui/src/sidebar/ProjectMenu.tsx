@@ -148,6 +148,8 @@ interface ProjectMenuProps {
   readonly connState: string; // 'connecting'|'online'|'offline'|'reconnecting'(显示态)
   readonly activeSessionId: string; // '' = 无会话
   readonly activeRoot: string; // '' = 无(其所属组自动展开)
+  /** 冷开在途目标 journalId：主区先切目标加载面，侧栏行同拍高亮目标（可选=独立测试零破坏） */
+  readonly openingJournalId?: string;
   /** G14.16 标题统一流联动:rename 落盘后 App bump——变化即重拉 recentSessions(侧栏即时同名) */
   readonly recentVersion?: number;
   /** 置顶档单源(置顶卡顿根修:状态上提 App,顶栏/侧栏共享乐观态,点击零往返) */
@@ -232,7 +234,7 @@ function MenuKbd(props: { readonly id: ShortcutId }): JSX.Element | null {
 }
 
 export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
-  const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat, onOpenPending, onOpenFailed, onActionError } = props;
+  const { conn, activeSessionId, activeRoot, openingJournalId = '', onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat, onOpenPending, onOpenFailed, onActionError } = props;
   const recentVersion = props.recentVersion ?? 0;
   const pins = props.pins ?? [];
   const persistPins = props.persistPins ?? ((): void => undefined);
@@ -314,6 +316,14 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   }, [sessionsBySlug]);
   /** 已读档+journal 映射簇收口 use-menu-seen(D62 批J):双写收敛/自动已读/attach 映射 */
   const { isUnseen, markSeen, markJournal, loadSeen, journalOfSession } = useMenuSeen(conn, openSessions, activeSessionId);
+  /** 冷开在途：侧栏高亮目标 journal 行（反查映射自指；加载落定 openSession 接管真实映射） */
+  const menuActiveSessionId = openingJournalId !== '' ? openingJournalId : activeSessionId;
+  const menuJournalOfSession = useMemo(() => {
+    if (openingJournalId === '') return journalOfSession;
+    const m = new Map(journalOfSession);
+    m.set(openingJournalId, openingJournalId);
+    return m;
+  }, [openingJournalId, journalOfSession]);
 
   /** 归档区簇(开合/聚合行/装载)收口 use-menu-sections(D62 批J) */
   const { archiveOpen, setArchiveOpen, archivedRows, loadArchived, openArchivedWithReload, exitArchiveView } = useMenuArchive(conn);
@@ -932,9 +942,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           query={query}
           onQuery={setQuery}
           onClose={() => setSearchOpen(false)}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           busy={busy}
           isUnseen={isUnseen}
           onAttach={attachJournal}
@@ -978,9 +988,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           rows={sunxRows}
           groups={sunxGroups}
           activeSunxGroupId={props.activeSunxGroupId}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           isUnseen={isUnseen}
           busy={busy}
           onAttach={attachSunxFromRow}
@@ -1005,9 +1015,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         <ChannelsSection
           rows={channelRows}
           channels={channelCfgs}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           isUnseen={isUnseen}
           busy={busy}
           onAttach={attachJournal}
@@ -1027,9 +1037,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         <PinnedSection
           pins={pins}
           busy={busy}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           isUnseen={isUnseen}
           onOpenSession={attachJournal}
           onEditRow={openSessionEdit}
@@ -1062,9 +1072,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           activeRoot={activeRoot}
           hostAddrById={hostAddrById}
           hostStateById={hostStateById}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           isUnseen={isUnseen}
           onToggleGroup={toggleGroup}
           onComposeIn={onComposeIn}
@@ -1087,9 +1097,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             onOpenSession={openArchivedRow}
             onUnarchive={unarchiveArchivedRow}
             onDelete={deleteArchivedRow}
-            activeSessionId={activeSessionId}
+            activeSessionId={menuActiveSessionId}
             runningIds={runningIds}
-            journalOfSession={journalOfSession}
+            journalOfSession={menuJournalOfSession}
           />
         ) : (
           <>
@@ -1100,9 +1110,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
               recents={recents}
               recentLimit={recentLimit}
               onShowMore={recentsShowMore}
-              activeSessionId={activeSessionId}
+              activeSessionId={menuActiveSessionId}
               runningIds={runningIds}
-              journalOfSession={journalOfSession}
+              journalOfSession={menuJournalOfSession}
               isUnseen={isUnseen}
               busy={busy}
               onAttach={attachJournal}

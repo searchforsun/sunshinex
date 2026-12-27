@@ -139,16 +139,20 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] .terminal-dock-rename { background: transparent; }');
     expect(css).toContain('html[data-app-bg] .sx-pty { background: transparent; }');
     expect(css).toContain('html[data-app-bg] .sx-pty .xterm-viewport,');
-    // 右侧栏/终端下栏 sticky + 钮：surface+背景图层同源；左侧 16px 渐隐区用 mask 渐隐而非实底 surface 渐变
+    // 右侧栏/终端下栏 sticky + 钮：非钉住透明；钉住态自持 surface+背景图，左缘 16px 用 alpha mask 渐隐
+    // (同目标名称隐现无偏色，不铺 surface 实色渐变——2026-12-28 用户报障缩窄隐现太黑/太白)
     expect(css).toContain('html[data-app-bg] .sx-strip-newtab,');
-    expect(css).toContain('html[data-app-bg] .terminal-dock-newtab.is-pinned {');
-    expect(css).toContain('html[data-app-bg] .sx-strip-newtab::after,');
+    expect(css).toContain('html[data-app-bg] .terminal-dock-newtab { background: transparent; }');
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-strip-newtab\.is-pinned,\r?\nhtml\[data-app-bg\] \.terminal-dock-newtab\.is-pinned \{[^}]*padding-left: 16px;[^}]*-webkit-mask-image: linear-gradient\(90deg, transparent, #000 16px\);\s*mask-image: linear-gradient\(90deg, transparent, #000 16px\);/);
     expect(css).toContain('html[data-app-bg] .sx-strip-newtab.is-pinned::before,');
     expect(css).toContain('html[data-app-bg] .sx-strip-newtab.is-pinned::after,');
-    expect(css).toContain('mask-image: linear-gradient(90deg, transparent, #000 16px);');
-    // 辅助会话（含欢迎草稿态）自持独立背景图层；队列条透明融背景图
-    expect(css).toContain('html[data-app-bg] .sx-sidechat {');
-    expect(css).toContain('html[data-app-bg] .sx-sidechat::before,');
+    expect(css).not.toContain('linear-gradient(90deg, transparent, var(--surface))');
+    expect(css).not.toContain('linear-gradient(90deg, transparent, var(--terminal-dock-bg))');
+    // 辅助会话/审查条/冷开加载面透明直透全局背景（不再单独渲染自有背景图层）；队列条透明融背景图
+    for (const sel of ['.sx-sidechat', '.sx-changes-bar', '.sx-chat-opening']) {
+      expect(css).toContain(`html[data-app-bg] ${sel},`);
+    }
+    expect(css).not.toContain('html[data-app-bg] .sx-sidechat::before,');
     expect(css).toContain('html[data-app-bg] .steer-queue { background: transparent; }');
     expect(css).toContain("html[data-app-bg] input[type='number']::-webkit-inner-spin-button,");
     expect(css).toMatch(/html\[data-app-bg\] input\[type='number'\] \{ appearance: textfield; -moz-appearance: textfield; \}/);
@@ -160,30 +164,39 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] .mem-detail .mem-body-text { background: transparent; }');
     expect(css).toContain('html[data-app-bg] .view-toggle { background: transparent; }');
     // 侧栏各页签普查：DAG 节点/控件/团队卡输出/审查提交区/目录树头/产物图标瓦片等白块去底 + 细边
-    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save,\s*\.sx-changes-commit-foot button\.primary\s*\) \{\s*background: transparent !important;[^}]*border: 1px solid var\(--border\);[^}]*mask-box-image: none !important;/);
+    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save,\s*\.sx-changes-commit-foot button\.primary\s*\) \{\s*background: transparent !important;[^}]*color: var\(--fg\) !important;[^}]*border: 1px solid var\(--border\) !important;[^}]*mask-box-image: none !important;/);
     // hover 只动透明度+边框亮度：轻 fg 混色（浅于图标钮 8%）+ border→border-strong 既有提亮梯度，不变色相
     expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save,\s*\.sx-changes-commit-foot button\.primary\s*\):hover:not\(:disabled\) \{\s*background: transparent !important;[^}]*color: var\(--fg\) !important;[^}]*border-color: var\(--border-strong\) !important;[^}]*border-image: none !important;/);
     for (const sel of ['.welcome-options-bar', '.tb-dag-node', '.tb-dag-terminal', '.react-flow.tb-dag-reactflow', '.tb-card .bg-output', '.sx-changes-act', '.sx-changes-commit', '.sx-changes-commit-msg', '.sx-tree-searchhead', '.sx-tree-filter', '.sx-group-search .sx-search-input-wrap', '.sx-artifacts-tile', '.sx-tab-empty-card', '.files-path', '.files-load']) {
       expect(css).toContain(sel);
     }
     expect(css).toContain('html[data-app-bg] .todo-card,');
-    // 侧栏各页签卡面边框(待办/任务板/目标/产物):background-clip:padding-box 让半透明 --border
-    // 直接叠在背景图上(与全局分割线同源),不再先叠卡面 elevated 实底(暗色压暗灰/亮色抬亮灰)
-    expect(css).toMatch(/html\[data-app-bg\] \.todo-card,\r?\nhtml\[data-app-bg\] \.tb-card,\r?\nhtml\[data-app-bg\] \.goal-card,\r?\nhtml\[data-app-bg\] \.sx-sunxboard-card \{ border: 1px solid var\(--border\); background-clip: padding-box; \}/);
+    // 侧栏各页签卡面(待办/任务板/目标/产物):透明直透全局背景图+1px 细边(不再单独渲染自有背景图层)
+    expect(css).toMatch(/html\[data-app-bg\] \.todo-card,\r?\nhtml\[data-app-bg\] \.tb-card,\r?\nhtml\[data-app-bg\] \.goal-card,\r?\nhtml\[data-app-bg\] \.sx-sunxboard-card \{ background: transparent; border: 1px solid var\(--border\); \}/);
+    expect(css).not.toContain('html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card)::before');
+    expect(css).not.toContain('html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card) {');
     expect(css).toContain('html[data-app-bg] .tb-dag-node.clickable:hover');
     expect(css).toContain('html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,');
-    // 覆盖式第一层面（浮窗抽屉/冷开过渡/吸顶条/输入卡/问答卡）自持实底+视口对齐背景图层，不透出下层文字
+    // 单独渲染背景白名单：仅浮窗抽屉(挡字)、输入卡、输入卡派生的挂起卡族(ask/审批/计划)
     expect(css).toContain('html[data-app-bg] .sx-shell.sx-menu-float .sx-menu');
     expect(css).toContain('html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar');
-    expect(css).toMatch(/html\[data-app-bg\] \.sx-chat-opening,\r?\nhtml\[data-app-bg\] \.sx-changes-bar,\r?\nhtml\[data-app-bg\] \.sx-composer,/);
-    for (const sel of ['.sx-chat-opening::before', '.sx-changes-bar::before', '.sx-group-ask-dock::before', '.chat-dock:not(.sx-group-dock) .pending-card::before', '.sx-settings-overlay::before']) {
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-shell\.sx-sidebar-float \.sx-sidebar,\r?\nhtml\[data-app-bg\] \.sx-composer,\r?\nhtml\[data-app-bg\] \.sx-group-ask-dock,/);
+    for (const sel of ['.sx-group-ask-dock::before', '.chat-dock:not(.sx-group-dock) .pending-card::before', '.sx-settings-overlay::before']) {
       expect(css).toContain(`html[data-app-bg] ${sel}`);
     }
-    // 挂起卡族(问答/审批/计划)撤 fixed 视口融合改 cover 卡面裁切=与输入框同款「单独渲染背景」(2026-12-27 用户裁定)
-    expect(css).toMatch(/html\[data-app-bg\] \.sx-group-ask-dock::before,\r?\nhtml\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.pending-card::before \{\s*background-attachment: scroll;/);
+    expect(css).not.toContain('html[data-app-bg] .sx-chat-opening::before');
+    expect(css).not.toContain('html[data-app-bg] .sx-changes-bar::before');
+    // 挂起卡族(问答/审批/计划)对齐输入卡口径：cover 卡面裁切单独渲染（2026-12-27 裁定）
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-shell\.sx-menu-float \.sx-menu::before,[\s\S]*background-attachment: scroll;/);
     // ask dock 双层卡收口:内层题目卡撤面/框/影/伪元素(两层各自 cover 裁切在内层边界处图案错断=截断线)
     expect(css).toMatch(/html\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.sx-group-ask-dock \.pending-card \{\s*background: transparent;[^}]*border-color: transparent;[^}]*box-shadow: none;/);
     expect(css).toMatch(/html\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.sx-group-ask-dock \.pending-card::before \{\s*content: none;/);
+    // 计划/审批卡外框与全局边框同色:background-clip:padding-box 让半透明边框叠壁纸不吃实底
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-group-ask-dock,\r?\nhtml\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.pending-card \{\s*box-shadow: var\(--elev-composer\);\s*background-clip: padding-box;/);
+    // 计划书预览区/反馈输入框透明特调:边框线+轻混色底区分区域
+    expect(css).toMatch(/html\[data-app-bg\] \.plan-card-doc,\r?\nhtml\[data-app-bg\] \.plan-card-feedback-input \{\s*background: color-mix\(in srgb, var\(--fg\) 4%, transparent\);\s*border: 1px solid var\(--border\);/);
+    // 设置背景效果预览框边框叠设置页背景图(不吃自身预览画布实底)
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-settings-overlay \.sx-theme-pv-appbg \{ background-clip: padding-box; \}/);
     // 设置页：整页首层（含卡片/区块头/控件/其他预览框）透出自层背景图；仅背景效果预览豁免
     expect(css).toContain('html[data-app-bg] .sx-settings-topbar');
     expect(css).toMatch(/html\[data-app-bg\] \.sx-settings-overlay \:is\(\.sx-card[^{]*\{[^}]*background: transparent;/);
@@ -215,5 +228,12 @@ describe('app-background 层级策略', () => {
     expect(appCss).not.toMatch(/\[data-theme='light'\]\s*\.sx-iconbtn:hover[^{]*\{[^}]*var\(--surface-under\)/);
     expect(appCss).toMatch(/\.sx-iconbtn:hover\s*\{\s*background:\s*color-mix\(in srgb, var\(--fg\) 8%, transparent\)/);
     expect(appCss).toMatch(/\[data-theme='light'\] :is\(\s*\.sx-session-row:hover,\s*\.sx-settings-nav-item:hover,\s*\.sx-tab:hover,\s*\.sx-iconbtn:hover\s*\)\s*\{\s*background:\s*color-mix\(in srgb, var\(--fg\) 5%, transparent\)/);
+  });
+  it('目标卡题/迭代名常态降一档亮度(fg-secondary)、hover/focus 提亮(fg)', () => {
+    const appCss = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
+    expect(appCss).toMatch(/\.goal-card-title \{[^}]*color: var\(--fg-secondary\);/);
+    expect(appCss).toMatch(/\.goal-card:hover \.goal-card-title \{ color: var\(--fg\); \}/);
+    expect(appCss).toMatch(/\.goal-iter-name \{[^}]*color: var\(--fg-secondary\);/);
+    expect(appCss).toMatch(/\.goal-iter-head:hover \.goal-iter-name, \.goal-iter-head:focus-visible \.goal-iter-name \{ color: var\(--fg\); \}/);
   });
 });

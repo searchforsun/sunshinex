@@ -30,6 +30,9 @@ html[data-app-bg] .sx-menu,
 html[data-app-bg] .sx-main,
 html[data-app-bg] .sx-sidebar,
 html[data-app-bg] .sx-tabbody,
+html[data-app-bg] .sx-sidechat,
+html[data-app-bg] .sx-changes-bar,
+html[data-app-bg] .sx-chat-opening,
 html[data-app-bg] .sx-group-sunx-panel,
 html[data-app-bg] .sx-schedules-topbar,
 html[data-app-bg] .sx-settings-topbar { background: transparent; }
@@ -58,13 +61,11 @@ html[data-app-bg] .sx-settings-overlay::before {
   opacity: var(--sx-app-bg-opacity, 0);
 }
 
-/* 覆盖式第一层面：列表面板（浮窗抽屉）、冷开过渡面、吸顶条、挂起问答卡——理论上属于第一层，
-   但实现上盖在滚动内容之上；直接透明会把下层文字透出来，统一按第一层口径自持实底 + 视口对齐背景图层
-   （实底挡字，独立背景图层继续显示背景图且与全窗底层对齐零接缝） */
+/* 覆盖式第一层面：仅浮窗抽屉（挡底层字）、输入卡、输入卡派生的挂起卡族单独渲染背景
+   （2026-12-28 用户裁定「单独渲染只有输入框及输入框衍生的 ask 等」）；审查条/加载会话/侧栏页签
+   面透明直透全局背景，不再自持背景图层 */
 html[data-app-bg] .sx-shell.sx-menu-float .sx-menu,
 html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar,
-html[data-app-bg] .sx-chat-opening,
-html[data-app-bg] .sx-changes-bar,
 html[data-app-bg] .sx-composer,
 html[data-app-bg] .sx-group-ask-dock,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card {
@@ -81,15 +82,12 @@ html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { position: relat
 html[data-app-bg] .sx-group-ask-dock,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card {
   box-shadow: var(--elev-composer);
+  background-clip: padding-box; /* 1px 半透明边框直接叠卡后背景图(不吃卡面实底→与全局边框同色,2026-12-28 用户报障计划/审批卡边框偏灰) */
 }
 html[data-app-bg] .sx-shell.sx-menu-float .sx-menu::before,
 html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar::before,
-html[data-app-bg] .sx-sidechat::before,
-html[data-app-bg] .sx-chat-opening::before,
-html[data-app-bg] .sx-changes-bar::before,
 html[data-app-bg] .sx-group-ask-dock::before,
-html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before,
-html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card)::before {
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -102,13 +100,6 @@ html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card)::bef
   background-repeat: no-repeat;
   background-attachment: scroll; /* 全组撤 fixed(2026-12-27 用户报障「侧栏折叠隐藏时偏黑,谁改回去了」):fixed 负 z ::before 在宿主形成层叠上下文时被压到宿主底色之下=isolation 实底黑露出(sx-menu 实测 rgb(19,19,19) 露黑),scroll+cover 卡面裁切=与 composer/挂起卡族同款「单独渲染」,diag10 实证复现 */
   opacity: var(--sx-app-bg-opacity, 0);
-}
-/* 挂起卡族(问答 dock/审批/计划卡)对齐输入卡口径(2026-12-27 用户裁定「和输入框一样单独渲染背景」):
-   撤 fixed 视口融合(那是「透明洞」观感——卡内图与窗外连成一体),改 cover 按卡面自身裁切
-   =卡面单独渲染一张背景图,与 .sx-composer::before 同款语义(实底挡字不变) */
-html[data-app-bg] .sx-group-ask-dock::before,
-html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before {
-  background-attachment: scroll;
 }
 /* 停靠右栏/下栏容器撤 surface 黑底(2026-12-27 用户报障「侧栏和下栏折叠隐藏时偏黑,谁改回去了」,
    diag10 实证:sx-sidebar rgb(24,24,24)/sx-pty var(--surface) 黑底从未进透明名单,壁纸层透不出;
@@ -128,13 +119,6 @@ html[data-app-bg] .chat-dock:not(.sx-group-dock) .sx-group-ask-dock .pending-car
   content: none;
 }
 
-/* 辅助会话整面（含欢迎页草稿态 .sx-sidechat-draft）自持实底 + 独立背景图层：与主对话同一套独立渲染口径，
-   不透出底层文字，背景图按视口 fixed 对齐不产生色块 */
-html[data-app-bg] .sx-sidechat {
-  position: relative;
-  background: var(--surface);
-  isolation: isolate;
-}
 /* 输入卡独立渲染半透明背景图（欢迎页/会话/Sunx/辅助会话欢迎与对话态统一）：实底 +
    局部背景图层（cover 按卡面自身裁切，不随整窗 fixed 背景融合），单层圆角裁剪无拼接缝 */
 html[data-app-bg] .sx-composer {
@@ -172,12 +156,7 @@ html[data-app-bg] .jump-down:hover {
   border-color: var(--border-strong);
 }
 
-/* 第一层内容面：卡片保留 elevated 衬底 + 独立背景图；代码块/工具展开体/diff/mermaid/文件代码块透明直透背景图 */
-html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card) {
-  position: relative;
-  background: var(--surface-elevated);
-  isolation: isolate;
-}
+/* 代码块/工具展开体/diff/mermaid/文件代码块透明直透背景图 */
 html[data-app-bg] :is(
   .code-block, .entry-tool .tool-detail, .entry-tool .tool-result, .tool-md, .tool-io,
   .tool-todos, .tool-exec-cmd, .diff-panel, .sx-diff-tab .diff-col,
@@ -222,15 +201,13 @@ html[data-app-bg] .welcome-options-bar {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--border);
 }
-/* 侧栏各页签卡面边框与全局分割线同色(2026-12-28 用户报障「暗色偏暗灰/亮色偏亮灰」):
-   半透明 --border 默认在 border-box 下先叠卡面实底 surface-elevated(暗 #212121/亮 #fff),
-   再上壁纸图层=色相与明度反相(暗 8% 亮灰压成暗灰/亮 8% 暗灰抬成亮灰);background-clip:padding-box
-   让卡面实底止于 padding 边、1px 边框直接叠在背景图上,与全局分割线同源 */
+/* 侧栏各页签卡面（待办/任务板/目标/产物）透明直透全局背景图 + 1px 细边标识卡面
+   （2026-12-28 用户裁定「单独渲染只有输入框及输入框衍生的 ask 等」：卡面本地背景图层/实底退役；
+   边框色与全局分割线同源） */
 html[data-app-bg] .todo-card,
 html[data-app-bg] .tb-card,
 html[data-app-bg] .goal-card,
-html[data-app-bg] .sx-sunxboard-card { border: 1px solid var(--border); background-clip: padding-box; }
-html[data-app-bg] .sx-sunxboard-card:hover { background-clip: padding-box; } /* hover 背景简写不吃回 border-box */
+html[data-app-bg] .sx-sunxboard-card { background: transparent; border: 1px solid var(--border); }
 html[data-app-bg] .tb-dag-node {
   background: color-mix(in srgb, var(--fg) 4%, transparent) !important;
   border: 1px solid var(--border) !important;
@@ -255,6 +232,13 @@ html[data-app-bg] .tb-card .bg-output {
 }
 html[data-app-bg] .goal-criteria {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+/* 计划书预览区与反馈输入框透明特调：边框线+轻混色底区分区域（不铺不透明实底；2026-12-28 用户报障
+   「计划书内预览没有边框线识别不出区域，下面输入框没有适配透明背景」） */
+html[data-app-bg] .plan-card-doc,
+html[data-app-bg] .plan-card-feedback-input {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  border: 1px solid var(--border);
 } /* 目标判据框透明特调(2026-12-27 用户裁定「参考透明下的后台命令:边框线+不一样的背景色,不是纯透明」=tb-card .bg-output 同款)。inset 描边环退役(2026-12-27 用户报障「边框线太宽」):基础规则已带 1px border(app.css),本组再叠 inset 0 0 0 1px=两条相邻环≈2px 宽线,只留透底一份 */
 html[data-app-bg] .sx-changes-act,
 html[data-app-bg] .sx-changes-commit,
@@ -273,8 +257,8 @@ html[data-app-bg] :is(
   .sx-changes-commit-foot button.primary
 ) {
   background: transparent !important; /* !important 终结特异性对抗(2026-12-27 多轮桌面端灰底/黑底残留;设置页输入控件同款先例) */
-  color: var(--fg);
-  border: 1px solid var(--border); /* 全量边框 shorthand:盖掉 base 的 border:none(设置保存钮)与 border-color:transparent(primary)——边框线齐全 */
+  color: var(--fg) !important; /* 压过 .pending-card .card-actions button:not(...)(0,4,1) 与 plan/approval primary 的 --fg-on-solid */
+  border: 1px solid var(--border) !important; /* !important 压过 .pending-card .card-actions button:not(.approve):not(.deny)(0,4,1) 的 border:none——计划/审批三钮边框齐全 */
   border-image: none !important;
   -webkit-mask-box-image: none !important;
   mask-box-image: none !important;
@@ -350,14 +334,23 @@ html[data-app-bg] .sx-pty .xterm,
 html[data-app-bg] .sx-pty .xterm-viewport,
 html[data-app-bg] .sx-pty .xterm-screen,
 html[data-app-bg] .sx-pty .xterm .xterm-scrollable-element { background-color: transparent !important; }
-/* 页签条 + 钮（右侧栏/终端下栏）：首层自持 surface+背景图；sticky 贴右时左侧 16px 渐隐区
-   用同源背景图层 mask 渐隐（不再铺实底 surface 渐变，透明背景图模式下不糊字/不露深块） */
+/* 页签条末 + 钮（右侧栏/终端下栏）：非钉住态透明融背景；缩窄溢出后 sticky 贴右时自持
+   surface+背景图，左缘 16px 用 alpha mask 渐隐（同目标名称隐现=无偏色，不再铺 surface 实色渐变
+   ——2026-12-28 用户报障「侧栏/下栏页签缩窄隐现太黑或太白」）；padding-left 16px 保 content 在
+   mask 全不透明区外不被淡出 */
 html[data-app-bg] .sx-strip-newtab,
+html[data-app-bg] .terminal-dock-newtab { background: transparent; }
+html[data-app-bg] .sx-strip-newtab.is-pinned,
 html[data-app-bg] .terminal-dock-newtab.is-pinned {
   background: var(--surface);
   isolation: isolate;
+  padding-left: 16px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px);
+  mask-image: linear-gradient(90deg, transparent, #000 16px);
 }
-html[data-app-bg] .sx-strip-newtab::after,
+html[data-app-bg] .sx-strip-newtab.is-pinned::before,
+html[data-app-bg] .terminal-dock-newtab.is-pinned::before { content: none; }
+html[data-app-bg] .sx-strip-newtab.is-pinned::after,
 html[data-app-bg] .terminal-dock-newtab.is-pinned::after {
   content: '';
   position: absolute;
@@ -370,17 +363,6 @@ html[data-app-bg] .terminal-dock-newtab.is-pinned::after {
   background-repeat: no-repeat;
   background-attachment: fixed;
   opacity: var(--sx-app-bg-opacity, 0);
-}
-html[data-app-bg] .sx-strip-newtab.is-pinned::before,
-html[data-app-bg] .terminal-dock-newtab.is-pinned::before {
-  z-index: -2;
-  background: linear-gradient(90deg, transparent, var(--surface));
-}
-html[data-app-bg] .sx-strip-newtab.is-pinned::after,
-html[data-app-bg] .terminal-dock-newtab.is-pinned::after {
-  left: -16px;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px);
-  mask-image: linear-gradient(90deg, transparent, #000 16px);
 }
 /* Monaco 编辑器画布透明：文件源码、diff 视图与设置原始编辑 JSON 透出底层背景（行/选区块仍保留语法色） */
 html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,
@@ -427,6 +409,7 @@ html[data-app-bg] .sx-settings-overlay :is(
   background: transparent !important;
 }
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv:not(.sx-theme-pv-appbg) { background: transparent; }
+html[data-app-bg] .sx-settings-overlay .sx-theme-pv-appbg { background-clip: padding-box; } /* 预览自身画布止于 padding 边，1px 半透明边框直接叠设置页背景图(与全局分割线同色) */
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv-code { background: transparent !important; }
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv-font-tool { background: transparent; }
 /* 不显示背景的层（保持不透明/原状）：模态/浮动弹层/下拉菜单/提示条/toast/挂起审批与问答卡/

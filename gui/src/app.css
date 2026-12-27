@@ -6678,6 +6678,9 @@ html[data-se-aa='1'] .sx-expose-gate-step.error {
 .sx-chat-opening { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
   gap: 10px; background: var(--surface); color: var(--fg-secondary); font-size: calc(13px * var(--fz));
   animation: sx-chat-opening-fade 140ms ease-out; }
+/* 冷开过渡面在场=当前会话内容整体让位加载面(保留挂载仅隐藏，失败回退原样；2026-12-28 用户裁定
+   「切换会话再渲染加载会话中」——不在当前会话上盖 loading 再切目标) */
+.sx-main.sx-session-opening > :not(.sx-chat-opening) { display: none !important; }
 .sx-chat-opening .run-spinner { width: 15px; height: 15px; flex: none; }
 @keyframes sx-chat-opening-fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -7010,7 +7013,8 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 /* 标题超宽=隐现裁切(mask 渐隐,不用省略号——2026-12-26 用户裁定),溢出量由组件实测落 --cut-overflow;
    状态字紧跟标题(2026-12-27「已完成跟随在目标后面,宽度不够才固定显示到最后」):标题可收缩,
    弹性 spacer 吸收余量,窄时 spacer 归零状态字自然贴右、标题隐现隐藏 */
-.goal-card-title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
+.goal-card-title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg-secondary); }
+.goal-card:hover .goal-card-title { color: var(--fg); } /* 常态降一档亮度、hover 提亮(与待办卡头同口径;2026-12-28 用户裁定) */
 .goal-card-title[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); }
 .goal-card-status { flex: none; font-size: calc(13px * var(--fz)); color: var(--fg-tertiary); }
 .goal-card-spacer { flex: 1 1 0; min-width: 0; }
@@ -7040,7 +7044,8 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-iter-num.goal-iter-failed { border-color: var(--err); color: var(--err); }
 .goal-iter-num.goal-iter-live { border: none; width: 14px; height: 14px; } /* 运行中=项目既有转圈图标单独示(2026-12-27 用户复裁定「不要用外圈包围」),与数字环徽标并列对齐 */
 .goal-iter-num.goal-iter-live .run-spinner { width: 12px; height: 12px; }
-.goal-iter-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: calc(14px * var(--fz)); }
+.goal-iter-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+.goal-iter-head:hover .goal-iter-name, .goal-iter-head:focus-visible .goal-iter-name { color: var(--fg); } /* 常态降一档亮度、hover/focus 提亮(2026-12-28 用户裁定) */
 .goal-iter-spacer { flex: 1 1 0; min-width: 0; }
 /* chevron=hover 显于迭代名右侧(2026-12-27 用户裁定「不要放最右侧」):常态隐藏,行悬停显形 */
 .goal-iter-chev { display: inline-flex; flex: none; opacity: 0; color: var(--fg-icon); transition: opacity var(--dur-basic) var(--ease-enter); }
