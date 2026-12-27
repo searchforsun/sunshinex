@@ -13,22 +13,6 @@
 }
 .sx-shell { position: relative; z-index: 1; }
 
-/* 透明背景描边令牌=根定义·主题分档(2026-12-27 用户裁定「从根本上解决」+两轮深浅校准):
-   fg-alpha 线叠壁纸会吃底图明暗色相(与正常态高反)——bg 模式下三个描边令牌改 fg 混底的
-   **恒定合成**,并按两主题壁纸明暗分档定值:暗色壁纸偏暗→线取灰白才可辨(30/20/45 混
-   elevated≈#5a5a5a);亮色壁纸偏亮→线取细浅(12/8/22 混 surface≈#e6e6e6,即全局线的观感)。
-   全部 border/内环线一处生效零补丁;暗码井等实底子树自带令牌覆写(code-dark 组)近层胜出 */
-html[data-app-bg][data-theme='dark'] {
-  --border: color-mix(in srgb, var(--fg) 50%, var(--surface-elevated));
-  --border-subtle: color-mix(in srgb, var(--fg) 32%, var(--surface-elevated));
-  --border-strong: color-mix(in srgb, var(--fg) 62%, var(--surface-elevated));
-}
-html[data-app-bg][data-theme='light'] {
-  --border: color-mix(in srgb, var(--fg) 22%, var(--surface));
-  --border-subtle: color-mix(in srgb, var(--fg) 14%, var(--surface));
-  --border-strong: color-mix(in srgb, var(--fg) 30%, var(--surface));
-}
-
 /* 第一层画布全部透明：背景图统一在 body 底色上按设定透明度透出（IDEA: editor + all tool windows） */
 html[data-app-bg] body { background: var(--surface); }
 html[data-app-bg] .sx-menu,
@@ -114,6 +98,18 @@ html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card)::bef
 html[data-app-bg] .sx-group-ask-dock::before,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before {
   background-attachment: scroll;
+}
+/* ask dock 双层卡收口(2026-12-27 用户报障「背景图被边框线截断,就是这条线」):容器
+   (.sx-group-ask-dock)已自持面+框+图层,内层题目卡(AskCard 根 .pending-card)再自带一层
+   框+面+自己的图层——两层各自 cover 裁切,图案在内层卡边界处错断=用户看到的截断线。
+   内层撤面/框/影/伪元素,容器独担(特异性 (0,4,2) 压过卡面规则 (0,4,1)) */
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .sx-group-ask-dock .pending-card {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .sx-group-ask-dock .pending-card::before {
+  content: none;
 }
 
 /* 辅助会话整面（含欢迎页草稿态 .sx-sidechat-draft）自持实底 + 独立背景图层：与主对话同一套独立渲染口径，
@@ -265,7 +261,7 @@ html[data-app-bg] :is(
   .pending-card .card-actions button,
   .sx-settings-save
 ):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 6%, transparent); /* hover=透明度变化(既有轻 hover 同族,浅于图标钮 8%) */
+  background: transparent; /* 恒透明只提边框(2026-12-27 用户裁定「hover 只放大边框线亮度,不改变背景色」)——显式声明防回落 app.css 的 surface-under 实灰 hover */
   border-color: var(--border-strong); /* 边框亮度=border→strong 既有提亮梯度(.sx-card-actions button 同款) */
 }
 /* 亮色 se-aa 玻璃贴图排除(2026-12-27 用户裁定「设置页亮色与暗色一样透明」):
@@ -309,7 +305,7 @@ html[data-app-bg][data-se-aa='1'] :is(
   .plan-card .card-actions button,
   .pending-card .card-actions button
 ):hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  background: transparent; /* 恒透明只提边框(2026-12-27 用户裁定「hover 只放大边框线亮度,不改变背景色」) */
   border-color: var(--border-strong);
 }
 html[data-app-bg][data-theme='light'][data-se-aa='1'] .sx-settings-overlay :is(

@@ -99,16 +99,8 @@ describe('app-background 全局背景底层偏好', () => {
 
 describe('app-background 层级策略', () => {
   const css = fs.readFileSync(path.join(__dirname, 'app-background.css'), 'utf8');
-  it('透明背景描边令牌=根定义·主题分档恒定灰(2026-12-27 用户裁定「从根本上解决」+深浅两轮校准:暗色壁纸偏暗取灰白 30/20/45 混 elevated,亮色壁纸偏亮取细浅 12/8/22 混 surface)', () => {
-    expect(css).toMatch(
-      /html\[data-app-bg\]\[data-theme='dark'\] \{\s*--border: color-mix\(in srgb, var\(--fg\) 30%, var\(--surface-elevated\)\);\s*--border-subtle: color-mix\(in srgb, var\(--fg\) 20%, var\(--surface-elevated\)\);\s*--border-strong: color-mix\(in srgb, var\(--fg\) 45%, var\(--surface-elevated\)\);\s*\}/,
-    );
-    expect(css).toMatch(
-      /html\[data-app-bg\]\[data-theme='light'\] \{\s*--border: color-mix\(in srgb, var\(--fg\) 12%, var\(--surface\)\);\s*--border-subtle: color-mix\(in srgb, var\(--fg\) 8%, var\(--surface\)\);\s*--border-strong: color-mix\(in srgb, var\(--fg\) 22%, var\(--surface\)\);\s*\}/,
-    );
-    // 同病邻面:DAG 连线与 mermaid 时间线描边(半透明叠壁纸)同规恒定灰
-    expect(css).toMatch(/--xy-edge-stroke: color-mix\(in srgb, var\(--fg\) 45%, var\(--surface-elevated\)\);/);
-    expect(css).toMatch(/stroke: color-mix\(in srgb, var\(--fg\) 45%, var\(--surface-elevated\)\);/);
+  it('历史原版:透明模式无描边令牌覆写——边框线=全局令牌本身,与普通分割线完全同源(2026-12-27 用户裁定恢复原样)', () => {
+    expect(css).not.toMatch(/html\[data-app-bg\](\[data-theme='(dark|light)'\])? \{\s*--border:/);
   });
   it('画布/页面/代码井/编辑器显示背景；模态/浮层/终端/Web/挂起卡保持不透明', () => {
     for (const sel of ['.sx-menu', '.sx-main', '.sx-sidebar', '.sx-tabbody', '.sx-group-page', '.sx-schedules-layer', '.sx-settings-overlay']) {
@@ -165,7 +157,7 @@ describe('app-background 层级策略', () => {
     // 侧栏各页签普查：DAG 节点/控件/团队卡输出/审查提交区/目录树头/产物图标瓦片等白块去底 + 细边
     expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save\s*\) \{\s*background: transparent;[^}]*border: 1px solid var\(--border\);/);
     // hover 只动透明度+边框亮度：轻 fg 混色（浅于图标钮 8%）+ border→border-strong 既有提亮梯度，不变色相
-    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save\s*\):hover:not\(:disabled\) \{\s*background: color-mix\(in srgb, var\(--fg\) 6%, transparent\);[^}]*border-color: var\(--border-strong\);/);
+    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save\s*\):hover:not\(:disabled\) \{\s*background: transparent;[^}]*border-color: var\(--border-strong\);/);
     // primary 钮退出 se-aa mask-box 贴图（mask 把按钮裁成超椭圆形状，1px 边框被裁得只剩底边）
     expect(css).toMatch(/html\[data-app-bg\]\[data-se-aa='1'\] :is\(\s*\.ask-dock \.ask-actions button\.primary,/);
     // se-aa 低分屏路径第一层卡钮全量退出实底/贴图 + 配对 hover（基础 (0,5,2) 会盖 (0,3,2) 通用 hover）
@@ -186,6 +178,9 @@ describe('app-background 层级策略', () => {
     }
     // 挂起卡族(问答/审批/计划)撤 fixed 视口融合改 cover 卡面裁切=与输入框同款「单独渲染背景」(2026-12-27 用户裁定)
     expect(css).toMatch(/html\[data-app-bg\] \.sx-group-ask-dock::before,\r?\nhtml\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.pending-card::before \{\s*background-attachment: scroll;/);
+    // ask dock 双层卡收口:内层题目卡撤面/框/影/伪元素(两层各自 cover 裁切在内层边界处图案错断=截断线)
+    expect(css).toMatch(/html\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.sx-group-ask-dock \.pending-card \{\s*background: transparent;[^}]*border-color: transparent;[^}]*box-shadow: none;/);
+    expect(css).toMatch(/html\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.sx-group-ask-dock \.pending-card::before \{\s*content: none;/);
     // 设置页：整页首层（含卡片/区块头/控件/其他预览框）透出自层背景图；仅背景效果预览豁免
     expect(css).toContain('html[data-app-bg] .sx-settings-topbar');
     expect(css).toMatch(/html\[data-app-bg\] \.sx-settings-overlay \:is\(\.sx-card[^{]*\{[^}]*background: transparent;/);
