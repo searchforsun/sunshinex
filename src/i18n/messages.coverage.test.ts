@@ -173,6 +173,36 @@ test('/compact 六键 canonical=notice.compact.*：键集在册且双语值逐�
   }
 });
 
+test('/plan 七键 canonical=notice.plan.*：键集在册且双语值逐字（P4a 表行撤除改 daemon userNotice 铸 sidecar 词库通道）', () => {
+  for (const key of [
+    'notice.plan.modeOn', 'notice.plan.already', 'notice.plan.left',
+    'notice.plan.not', 'notice.plan.busy', 'notice.plan.queued', 'notice.plan.interrupted',
+  ]) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(msg('notice.plan.modeOn'), 'Plan mode on — submissions will be planned first');
+    assert.equal(msg('notice.plan.already'), 'Already in plan mode');
+    assert.equal(msg('notice.plan.left'), 'Left plan mode');
+    assert.equal(msg('notice.plan.not'), 'Not in plan mode');
+    assert.equal(msg('notice.plan.busy'), 'Busy — leave plan mode when the session is idle');
+    assert.equal(msg('notice.plan.queued'), 'Queued — planning will start when the current task finishes');
+    assert.equal(msg('notice.plan.interrupted'), 'Planning interrupted');
+    setLanguage('zh');
+    assert.equal(msg('notice.plan.modeOn'), '已进入计划模式：提交将先规划再确认实施');
+    assert.equal(msg('notice.plan.already'), '已处于计划模式');
+    assert.equal(msg('notice.plan.left'), '已退出计划模式');
+    assert.equal(msg('notice.plan.not'), '当前不在计划模式');
+    assert.equal(msg('notice.plan.busy'), '会话忙——空闲后再退出计划模式');
+    assert.equal(msg('notice.plan.queued'), '已入队：当前任务收口后将先规划');
+    assert.equal(msg('notice.plan.interrupted'), '规划已中断');
+  } finally {
+    setLanguage(prev);
+  }
+});
+
 test('settings.key.* skeletons cleared: all 47 rows carry real bilingual text/description in both locales', () => {
   const settingKeys = Object.keys(MESSAGES).filter((key) => key.startsWith('settings.key.'));
   assert.equal(settingKeys.length, 47);

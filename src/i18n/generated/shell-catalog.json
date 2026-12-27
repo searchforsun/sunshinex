@@ -998,6 +998,62 @@
         "text": "模型从 {from} 切换至 {to}"
       }
     },
+    "notice.plan.already": {
+      "en": {
+        "text": "Already in plan mode"
+      },
+      "zh": {
+        "text": "已处于计划模式"
+      }
+    },
+    "notice.plan.busy": {
+      "en": {
+        "text": "Busy — leave plan mode when the session is idle"
+      },
+      "zh": {
+        "text": "会话忙——空闲后再退出计划模式"
+      }
+    },
+    "notice.plan.interrupted": {
+      "en": {
+        "text": "Planning interrupted"
+      },
+      "zh": {
+        "text": "规划已中断"
+      }
+    },
+    "notice.plan.left": {
+      "en": {
+        "text": "Left plan mode"
+      },
+      "zh": {
+        "text": "已退出计划模式"
+      }
+    },
+    "notice.plan.modeOn": {
+      "en": {
+        "text": "Plan mode on — submissions will be planned first"
+      },
+      "zh": {
+        "text": "已进入计划模式：提交将先规划再确认实施"
+      }
+    },
+    "notice.plan.not": {
+      "en": {
+        "text": "Not in plan mode"
+      },
+      "zh": {
+        "text": "当前不在计划模式"
+      }
+    },
+    "notice.plan.queued": {
+      "en": {
+        "text": "Queued — planning will start when the current task finishes"
+      },
+      "zh": {
+        "text": "已入队：当前任务收口后将先规划"
+      }
+    },
     "notice.rewind.files": {
       "en": {
         "text": "Files rewound ({restored} restored, {removed} removed, {skipped} skipped)"

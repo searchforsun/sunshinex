@@ -156,11 +156,11 @@ export function contextBreakdownNotice(s: SessionRuntime): string {
   );
 }
 
-/** 命令中断文案(命令名专属;规范英文产出,中文渲染归显示层)。/compact 铸词库旁车(userNotice——
+/** 命令中断文案(命令名专属;规范英文产出,中文渲染归显示层)。/compact /plan 铸词库旁车(userNotice——
  *  en 通道即唯一英文来源);其余命令无注册键=纯文本(渲染层英文原样/legacy 表兜底) */
 function interruptedNotice(cmd: string): { text: string; i18n?: I18nSidecar } {
   if (cmd === '/compact') return userNotice('notice.compact.interrupted');
-  if (cmd === '/plan') return { text: 'Planning interrupted' };
+  if (cmd === '/plan') return userNotice('notice.plan.interrupted');
   return { text: `${cmd} interrupted` };
 }
 
@@ -348,21 +348,21 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     const arg = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (arg === 'off') {
       if (!s.isPlanArmed()) {
-        notice('Not in plan mode');
+        noticeUser('notice.plan.not');
         return 'ok';
       }
       if (s.status() === 'running') await s.interrupt(); // 放弃在途(调研/挂卡阻塞)——回输入态
       if ((await s.setMode('acceptEdits')) !== 'ok') {
-        notice('Busy — leave plan mode when the session is idle');
+        noticeUser('notice.plan.busy');
         return 'ok';
       }
-      notice('Left plan mode');
+      noticeUser('notice.plan.left');
       return 'ok';
     }
     const wasArmed = s.isPlanArmed();
     await s.setMode('plan'); // 武装快路径:恒 ok
     if (arg.length === 0) {
-      notice(wasArmed ? 'Already in plan mode' : 'Plan mode on — submissions will be planned first');
+      noticeUser(wasArmed ? 'notice.plan.already' : 'notice.plan.modeOn');
       return 'ok';
     }
     if (s.hasPlanPending()) {
@@ -372,7 +372,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     }
     if (s.status() === 'running') {
       s.steer(arg);
-      notice('Queued — planning will start when the current task finishes');
+      noticeUser('notice.plan.queued');
       return 'ok';
     }
     const r = s.submit(arg);

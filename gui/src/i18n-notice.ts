@@ -23,14 +23,8 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^plan approved — implement via workspace edits; maintain progress with todo_write as you go$/, zh: '计划已批准——以工作区编辑实施；用 todo_write 保持进度' },
   { re: /^re-plan requested — revise the plan per this feedback and call exit_plan again: ([\s\S]+)$/, zh: '请求重新计划——按此反馈修订计划后再次调用 exit_plan：$1' },
   { re: /^plan discarded — continue the current task normally; do not resubmit unless the user asks$/, zh: '计划已弃——继续当前任务；除非用户要求，不要重新提交' },
-  // —— /plan 全族（session-commands.ts /plan 分支 + session.ts 弃卡/裁决诊断）——
-  { re: /^Plan mode on — submissions will be planned first$/, zh: '已进入计划模式：提交将先规划再确认实施' },
-  { re: /^Already in plan mode$/, zh: '已处于计划模式' },
-  { re: /^Left plan mode$/, zh: '已退出计划模式' },
-  { re: /^Not in plan mode$/, zh: '当前不在计划模式' },
-  { re: /^Busy — leave plan mode when the session is idle$/, zh: '会话忙——空闲后再退出计划模式' },
-  { re: /^Queued — planning will start when the current task finishes$/, zh: '已入队：当前任务收口后将先规划' },
-  { re: /^Planning interrupted$/, zh: '规划已中断' },
+  // —— /plan 七行已撤（P4a Task 2：回执改 daemon userNotice 铸 sidecar 词库通道——
+  //    notice.plan.modeOn/already/left/not/busy/queued/interrupted；无旁车旧档英文原样=既定 §5.4 取舍）——
   // —— /compact 四行已撤（P4a Task 1：回执改 daemon userNotice 铸 sidecar 词库通道——
   //    notice.compact.compressed/done/running/interrupted；无旁车旧档英文原样=既定 §5.4 取舍）——
   // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：

@@ -537,6 +537,78 @@ test('P4a 提交前置中断回执：铸 notice.compact.interrupted 键（sessio
   });
 });
 
+// ——————————————————————————————————————————————————————————————————————————————
+// P4a Task 2：/plan 回执族（daemon 铸造，七键 canonical=notice.plan.*）。两代表钉端到端三面同携
+//（modeOn 空闲武装 + queued 运行入队——压缩门持锁造 running 态，同 Task 1 提交前置臂通道）；
+// interrupted 铸造点=interruptedNotice /plan 专列（emitInterrupted 中断通道，键值另钉
+// messages.coverage 与 GUI i18n-notice 组）。帧 text 与现行英文串逐字节一致是本组硬约束。
+// ——————————————————————————————————————————————————————————————————————————————
+
+test('P4a /plan 武装回执：Plan mode on 帧 text 逐字不变 + notice.plan.modeOn 旁车三面同携', async () => {
+  await withRuntime(async ({ session, frames }) => {
+    assert.equal(session.isPlanArmed(), false, '前置：未武装');
+    assert.equal(await runCommand(session, '/plan'), 'ok');
+    const text = 'Plan mode on — submissions will be planned first';
+    const e = toolResultFrame(frames, text);
+    assert.ok(e !== undefined, 'tool-result 帧在');
+    assert.equal(e.text, text, '帧 text 与现行英文串逐字节一致');
+    assert.deepEqual(e.i18n, { key: 'notice.plan.modeOn' }, '无参 key 铸造零 params 字段');
+    assertZhRendering(e.text!, e.i18n, '已进入计划模式：提交将先规划再确认实施');
+    const entry = session.sessionKernel.replay().find((m) => m.kind === 'tool' && m.name === '/plan' && m.result?.text === text);
+    assert.ok(entry !== undefined, '内核 tool 条目在档');
+    assert.deepEqual(entry.i18n, { key: 'notice.plan.modeOn' }, '内核条目同携 sidecar');
+    const snap = session.snapshotResponse().messages.find((m) => m.kind === 'tool' && m.result?.text === text);
+    assert.ok(snap !== undefined, '快照条目在档');
+    assert.deepEqual(snap.i18n, { key: 'notice.plan.modeOn' }, '快照路径同携 sidecar');
+  });
+});
+
+test('P4a /plan 运行入队回执：Queued 帧 text 逐字不变 + notice.plan.queued 旁车三面同携 + zh 词库渲染', async () => {
+  const prevWindow = process.env.SUNSHINEX_CONTEXT_WINDOW;
+  const prevThreshold = process.env.SUNSHINEX_COMPACTION_THRESHOLD;
+  process.env.SUNSHINEX_CONTEXT_WINDOW = '20000';
+  process.env.SUNSHINEX_COMPACTION_THRESHOLD = '80';
+  await withRuntime(async ({ session, frames }) => {
+    try {
+      session.runtime.harness.context.appendChain([{ action: 'note', observation: 'x'.repeat(70000) }]); // ≈17.5k tokens > 80%×20k 线
+      let release!: () => void;
+      const gate = new Promise<void>((res) => {
+        release = res;
+      });
+      const restore = stubWindowCompact(session.runtime.harness.context, (orig) => async (...args) => {
+        await gate;
+        return orig(...args);
+      });
+      try {
+        assert.deepEqual(session.submit('基线任务'), { ok: true, compacting: true });
+        await pollUntil(() => session.status() === 'running', '运行锁在座（压缩阶段持锁）');
+        assert.equal(await runCommand(session, '/plan 新目标'), 'ok');
+        const text = 'Queued — planning will start when the current task finishes';
+        const e = toolResultFrame(frames, text);
+        assert.ok(e !== undefined, 'tool-result 帧在');
+        assert.equal(e.text, text, '帧 text 与现行英文串逐字节一致');
+        assert.deepEqual(e.i18n, { key: 'notice.plan.queued' }, '无参 key 铸造零 params 字段');
+        assertZhRendering(e.text!, e.i18n, '已入队：当前任务收口后将先规划');
+        const entry = session.sessionKernel.replay().find((m) => m.kind === 'tool' && m.name === '/plan' && m.result?.text === text);
+        assert.ok(entry !== undefined, '内核 tool 条目在档');
+        assert.deepEqual(entry.i18n, { key: 'notice.plan.queued' }, '内核条目同携 sidecar');
+        const snap = session.snapshotResponse().messages.find((m) => m.kind === 'tool' && m.result?.text === text);
+        assert.ok(snap !== undefined, '快照条目在档');
+        assert.deepEqual(snap.i18n, { key: 'notice.plan.queued' }, '快照路径同携 sidecar');
+      } finally {
+        release();
+        restore();
+      }
+      await pollUntil(() => session.status() === 'idle', '提交轮收束');
+    } finally {
+      if (prevWindow === undefined) delete process.env.SUNSHINEX_CONTEXT_WINDOW;
+      else process.env.SUNSHINEX_CONTEXT_WINDOW = prevWindow;
+      if (prevThreshold === undefined) delete process.env.SUNSHINEX_COMPACTION_THRESHOLD;
+      else process.env.SUNSHINEX_COMPACTION_THRESHOLD = prevThreshold;
+    }
+  });
+});
+
 test('P4a live 命令回执臂：投影臂传 e.i18n——未匹配 md 证 sidecar 词库通道在用（旁车优先于 fallback regex）', async () => {
   await withRuntime(async ({ tmp }) => {
     const ctrl = new SessionController({ root: tmp });

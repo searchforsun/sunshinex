@@ -41,26 +41,34 @@ describe('localizeNotice exit_plan 裁决回执(工具行包裹的固定系统�
   });
 });
 
-describe('localizeNotice /plan 全族', () => {
-  it('bare /plan 武装与幂等提示', () => {
-    expect(localizeNotice('Plan mode on — submissions will be planned first')).toBe('已进入计划模式：提交将先规划再确认实施');
-    expect(localizeNotice('Already in plan mode')).toBe('已处于计划模式');
+describe('localizeNotice /plan 全族（P4a：表行撤除，sidecar 词库通道）', () => {
+  it('sidecar 命中：modeOn/already/left/not 按当前语言渲染词库值', () => {
+    expect(localizeNotice('Plan mode on — submissions will be planned first', { key: 'notice.plan.modeOn' })).toBe('已进入计划模式：提交将先规划再确认实施');
+    expect(localizeNotice('Already in plan mode', { key: 'notice.plan.already' })).toBe('已处于计划模式');
+    expect(localizeNotice('Left plan mode', { key: 'notice.plan.left' })).toBe('已退出计划模式');
+    expect(localizeNotice('Not in plan mode', { key: 'notice.plan.not' })).toBe('当前不在计划模式');
   });
 
-  it('/plan off 解除武装三态', () => {
-    expect(localizeNotice('Left plan mode')).toBe('已退出计划模式');
-    expect(localizeNotice('Not in plan mode')).toBe('当前不在计划模式');
-    expect(localizeNotice('Busy — leave plan mode when the session is idle')).toBe('会话忙——空闲后再退出计划模式');
-  });
-
-  it('带目标提交的入队提示(计划裁决诊断行已退役:2026-11-04 用户裁定「用户不关心,从底层去掉」——卡面即结果)', () => {
-    expect(localizeNotice('Queued — planning will start when the current task finishes')).toBe('已入队：当前任务收口后将先规划');
+  it('sidecar 命中：busy/queued/interrupted(计划裁决诊断行已退役:2026-11-04 用户裁定「用户不关心,从底层去掉」——卡面即结果)', () => {
+    expect(localizeNotice('Busy — leave plan mode when the session is idle', { key: 'notice.plan.busy' })).toBe('会话忙——空闲后再退出计划模式');
+    expect(localizeNotice('Queued — planning will start when the current task finishes', { key: 'notice.plan.queued' })).toBe('已入队：当前任务收口后将先规划');
+    expect(localizeNotice('Planning interrupted', { key: 'notice.plan.interrupted' })).toBe('规划已中断');
     // 计划裁决不再 pump 系统提示:英文原行透传(无 zh 映射)即证映射面已摘
     expect(localizeNotice('plan-approval p12 resolved: approved')).toBe('plan-approval p12 resolved: approved');
   });
 
-  it('规划中断标签', () => {
-    expect(localizeNotice('Planning interrupted')).toBe('规划已中断');
+  it('en 门:词库 en 通道与铸造英文逐字节同源（en 用户零观感）', () => {
+    setLanguage('en');
+    expect(localizeNotice('Plan mode on — submissions will be planned first', { key: 'notice.plan.modeOn' })).toBe(
+      'Plan mode on — submissions will be planned first',
+    );
+    expect(localizeNotice('Planning interrupted', { key: 'notice.plan.interrupted' })).toBe('Planning interrupted');
+  });
+
+  it('legacy 表行已撤：无旁车旧档回执英文原样透出（旧档 zh 渲染=既定 §5.4 取舍，同 /compact 族）', () => {
+    expect(localizeNotice('Plan mode on — submissions will be planned first')).toBe('Plan mode on — submissions will be planned first');
+    expect(localizeNotice('Left plan mode')).toBe('Left plan mode');
+    expect(localizeNotice('Planning interrupted')).toBe('Planning interrupted');
   });
 });
 
@@ -184,11 +192,9 @@ describe('localizeNotice /status、中断泛式与透传兜底', () => {
 
   it('语言门:GUI 英文整行透传(en 用户看 en——命中表也不强翻中文,e2e 断言撕裂根因)', () => {
     setLanguage('en');
-    expect(localizeNotice('Left plan mode')).toBe('Left plan mode');
-    expect(localizeNotice('approval p1 resolved: allow')).toBe('approval p1 resolved: allow');
-    expect(localizeNotice('Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)')).toBe(
-      'Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)',
-    );
+    expect(localizeNotice('Execution paused')).toBe('Execution paused');
+    expect(localizeNotice('Cleared 3 queued messages')).toBe('Cleared 3 queued messages');
+    expect(localizeNotice('Session archived')).toBe('Session archived');
   });
 });
 
@@ -206,15 +212,13 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
   });
 
   it('sidecar 命中优先于模式表：md 为表内命中行且词库值分歧时词库值胜出（解析序单点）', () => {
-    // 结构性分歧用例：md 'Left plan mode' 走 legacy 表应得「已退出计划模式」；
+    // 结构性分歧用例：md 'Execution paused' 走 legacy 表应得「已暂停执行」；
     // sidecar 在场且 key 在词库时词库值胜出——证明 sidecar 通道先于模式表被查询
-    expect(localizeNotice('Left plan mode', { key: 'common.action.save' })).toBe('保存');
+    expect(localizeNotice('Execution paused', { key: 'common.action.save' })).toBe('保存');
   });
 
   it('sidecar key 不在词库→回落 legacy 模式表（zh 映射不丢）', () => {
-    expect(localizeNotice('Plan mode on — submissions will be planned first', { key: 'no.such.key' })).toBe(
-      '已进入计划模式：提交将先规划再确认实施',
-    );
+    expect(localizeNotice('Execution paused', { key: 'no.such.key' })).toBe('已暂停执行');
   });
 
   it('sidecar 路径随当前语言：en 词库值与铸造英文逐字节同源（词库 en 通道即唯一英文来源）', () => {
@@ -225,7 +229,7 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
   });
 
   it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，Task 6 守卫消费）', () => {
-    expect(LEGACY_PATTERN_COUNT).toBe(39);
+    expect(LEGACY_PATTERN_COUNT).toBe(32);
   });
 });
 

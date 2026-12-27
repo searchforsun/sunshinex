@@ -152,6 +152,41 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Model switch notice shown to the user after the next message is sent; from/to are model display ids; the model itself is never told',
   },
+  'notice.plan.already': {
+    params: {},
+    surface: 'notice',
+    context: 'Bare /plan receipt when plan mode was already armed (idempotent re-arm, nothing changed)',
+  },
+  'notice.plan.busy': {
+    params: {},
+    surface: 'notice',
+    context: '/plan off receipt when the session cannot leave plan mode because a run is in flight; the user should retry when the session is idle',
+  },
+  'notice.plan.interrupted': {
+    params: {},
+    surface: 'notice',
+    context: 'Receipt when the /plan planning run was interrupted by the user; grey system line, user-initiated stop rather than failure',
+  },
+  'notice.plan.left': {
+    params: {},
+    surface: 'notice',
+    context: '/plan off receipt after plan mode was disarmed successfully',
+  },
+  'notice.plan.modeOn': {
+    params: {},
+    surface: 'notice',
+    context: 'Bare /plan receipt when plan mode was newly armed; subsequent submissions will be planned first instead of executing',
+  },
+  'notice.plan.not': {
+    params: {},
+    surface: 'notice',
+    context: '/plan off receipt when plan mode was not armed, so there is nothing to leave',
+  },
+  'notice.plan.queued': {
+    params: {},
+    surface: 'notice',
+    context: '/plan with a goal receipt while a run is in flight; the goal was queued and planning starts when the current task finishes',
+  },
   'notice.rewind.files': {
     params: { restored: 'number', removed: 'number', skipped: 'number' },
     surface: 'notice',

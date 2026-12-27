@@ -20,11 +20,12 @@ import * as path from 'node:path';
  * 标识符选型：**文件级计数**（相对路径 → 未迁位点数），不用行号——行号随无关编辑翻动，
  * 文件级计数对增删/迁移位点敏感、对格式化与移动零敏感。已知盲区：同文件一迁一增同拍抵消
  * （计数不变），守卫是绊线非证明，该面归评审兜底。
- * 实测依据（2026-12-26 P2 Task 6 摸底 grep；2026-12-27 P4a Task 1 /compact 四件套迁移后缩表）：
- * 事件构造位点共 11（notice 10 + error 1），未迁 2（session-wake.ts 唤醒落链、session.ts run 收束
- * error）；捕获闭包直文 17（P2 摸底 19 经 P4a /compact 运行态+完成回执两 notice( 改 noticeUser 铸造
- * 缩减；noticeUser 管件 1 处除外）；harness emit 族共 2（reactor.ts :554 上下文超限已迁 sidecar
- * rider 不计、:581 模型失败动态 errMsg 计 1）。
+ * 实测依据（2026-12-26 P2 Task 6 摸底 grep；2026-12-27 P4a Task 1 /compact 四件套与 Task 2 /plan
+ * 七键迁移后缩表）：事件构造位点共 11（notice 10 + error 1），未迁 2（session-wake.ts 唤醒落链、
+ * session.ts run 收束 error）；捕获闭包直文 12（P2 摸底 19 经 P4a /compact 运行态+完成回执两
+ * notice( 与 Task 2 /plan 回执五 notice( 改 noticeUser 铸造缩减；noticeUser 管件 1 处除外）；
+ * harness emit 族共 2（reactor.ts :554 上下文超限已迁 sidecar rider 不计、:581 模型失败动态
+ * errMsg 计 1）。
  */
 
 /** 仓库根锚（测试经 dist 运行：dist/serve 上两级=仓根；源态直跑兜底单级） */
@@ -163,7 +164,7 @@ const ALLOW_EVENT_SITES: Readonly<Record<string, number>> = {
   'src/serve/session.ts': 1, // run 收束 error 事件（动态正文透传）
 };
 const ALLOW_CAPTURE_SITES: Readonly<Record<string, number>> = {
-  'src/serve/session-commands.ts': 17, // 命令回执直文捕获（/status /context /plan 归档删除族…；/compact 两位点 P4a Task 1 迁 noticeUser 铸造）
+  'src/serve/session-commands.ts': 12, // 命令回执直文捕获（/status /context /skills-rm 归档删除族…；/compact 两位点 P4a Task 1、/plan 回执五位点 P4a Task 2 迁 noticeUser 铸造）
 };
 const ALLOW_EMIT_SITES: Readonly<Record<string, number>> = {
   'src/harness/reactor.ts': 1, // 模型失败动态 errMsg error（动态正文透传；同文件 :554 上下文超限已迁 sidecar rider 不入表）
