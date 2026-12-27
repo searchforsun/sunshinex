@@ -56,6 +56,8 @@ test('T5-2 测试闭环模板：首版测试错误 → check 未过 → router �
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'p2-t5-testloop-'));
   fs.writeFileSync(path.join(root, 'math.js'), `function add(a, b) { return a + b; }\nmodule.exports = { add };\n`);
   const model = new ScriptedAdapter([
+    // 提炼节点（distill 前插,2026-12-28 目标显示口径）：纯文本出牌=原文回退,不占工具轮
+    `{"done":true,"reply":"distilled noop"}`,
     // 第一轮 agent：写入仍错误的测试（v1）
     `{"tool":"write","input":{"path":"math.test.js","content":"const assert = require('node:assert');\\nconst { add } = require('./math');\\nassert.equal(add(1, 2), 4);\\n"},"done":false}`,
     `{"done":true,"reply":"测试已生成"}`,

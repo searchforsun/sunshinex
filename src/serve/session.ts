@@ -1319,7 +1319,19 @@ ${this.sessionCharter ?? ''}` }
                 this.emitGoalFrame();
               }
             },
-            onNodeEnd: (node, out) => {
+            onNodeEnd: (node, out, ctx) => {
+              // 目标提炼回填（2026-12-28 用户裁定「显示提取后的目标,不要显示原文」）:distill 节点
+              // 首步把原文提炼成正式目标（ctx.state.goal 原地更新）,此处回填 goalRecord.text——
+              // 目标卡/气泡/goal 帧全链显示提炼后,判据链（check 读 state.goal）同源零第二份
+              if (goalRecord !== undefined && node.id === 'distill') {
+                const dg = typeof ctx?.state?.goal === 'string' ? ctx.state.goal : '';
+                if (dg.trim() !== '' && dg !== goalRecord.text) {
+                  goalRecord.text = dg;
+                  this.syncGoalsMeta();
+                  this.emitGoalFrame();
+                }
+                return;
+              }
               if (goalRecord === undefined || goalIteration === undefined || node.id !== 'check') return;
               const crit = (out.criteria ?? []).map((c) => ({
                 desc: (c.desc ?? '').trim() || 'condition',
