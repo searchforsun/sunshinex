@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Check, CircleAlert, Copy, Eye, EyeOff, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, SquarePen, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
 import { ModalShell } from '../../components/modal-shell';
 import { BusyContent } from '../../components/busy';
@@ -22,7 +22,7 @@ import { extractTunnelToken } from '../../../../src/config/expose-input';
  * 「编辑性弹窗不点外关」纪律；关闭统一右上 ×，避免与「关闭隧道」 accessible name 相撞）。
  * 样式零新依赖：sx-editor-modal-body/-fields/-actions 既有令牌直用（actions 按钮组靠右、
  * primary 实心同语言）；二维码 qr.ts 单点 svg data URL 同步绘（link 换代随渲染换码,零异步窗），
- * img 尺寸钉 180×180。字符串一律渲染期 t(en,zh)（G14.213 设置面 i18n 纪律）。
+ * img 尺寸钉 180×180。字符串一律渲染期 msg(key) 求值（键登记 src/i18n/messages/expose.ts）。
  */
 export interface ExposeViewState {
   readonly status: 'off' | 'starting' | 'running' | 'failed';
@@ -141,7 +141,7 @@ export function MobileExposeDialog(props: {
   if (!open) return null;
   return (
     <ModalShell
-      title={t('Remote access', '远程访问')}
+      title={msg('expose.title.remoteAccess')}
       titleIcon={<Smartphone size={16} strokeWidth={1.75} aria-hidden="true" />}
       onClose={onClose}
       backdropClose={false}
@@ -155,12 +155,12 @@ export function MobileExposeDialog(props: {
               {channelsSlot !== undefined && (
                 <h4 className="sx-expose-col-title">
                   <QrCode size={15} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Phone scan', '手机扫码')}
+                  {msg('expose.title.phoneScan')}
                 </h4>
               )}
               {/* 恒显一行描述(「左右两侧可以对齐」):挂在卡面直属,与右列简介同款式同节奏 */}
               <p className="sx-provider-hint">
-                  {t('Turn on to create a one-off link, then scan to chat from your phone.', '开启后生成一次性专属链接，手机扫码即可远程对话。')}
+                  {msg('expose.hint.intro')}
               </p>
               <div className="sx-editor-modal-fields">
               {/* C 端状态面(「中间居中显示报错/大 loading」):失败=大警示图标+主文案
@@ -170,18 +170,18 @@ export function MobileExposeDialog(props: {
                 <div className="sx-expose-center" role="status">
                   <span className="run-spinner sx-expose-big-spinner" aria-hidden="true" />
                   <p className="sx-expose-center-title">
-                    {t('Establishing link…', '正在建立链接…')}
+                    {msg('expose.status.establishing')}
                   </p>
                 </div>
               )}
               {state.status === 'failed' && (
                 <div className="sx-expose-center" role="alert">
                   <CircleAlert size={40} strokeWidth={1.5} aria-hidden="true" />
-                  <p className="sx-expose-center-title">{t('Load failed. Please retry.', '加载失败，请重试。')}</p>
+                  <p className="sx-expose-center-title">{msg('expose.error.loadFailed')}</p>
                   {state.error !== undefined && state.error !== '' && (
                     <p className="sx-expose-center-detail">{state.error}</p>
                   )}
-                  <button type="button" className="sx-expose-retry-icon" aria-label={t('Retry', '重试')} onClick={onEnable}>
+                  <button type="button" className="sx-expose-retry-icon" aria-label={msg('common.action.retry')} onClick={onEnable}>
                     <RotateCw size={17} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
@@ -189,13 +189,13 @@ export function MobileExposeDialog(props: {
               {state.status === 'off' && (
                 <div className="sx-expose-center">
                   <button type="button" className="sx-expose-enable-btn" onClick={onEnable}>
-                    {t('Enable remote access', '开启远程访问')}
+                    {msg('expose.action.enableRemote')}
                   </button>
                 </div>
               )}
               {state.status === 'running' && link === undefined && (
                 <p className="sx-agent-desc" role="status">
-                  {t('Waiting for the tunnel address…', '等待隧道地址…')}
+                  {msg('expose.status.waitingTunnel')}
                 </p>
               )}
               {/* C 端运行态(参考稿+「显示手机是否连接」):状态卡在上(手机连接态+
@@ -204,38 +204,38 @@ export function MobileExposeDialog(props: {
                 <div className="sx-expose-status-card">
                   <div className="sx-expose-status-row">
                     <span className="sx-expose-status-name">
-                      {state.connected === true ? t('Phone connected', '手机已连接') : t('Phone not connected', '手机未连接')}
+                      {state.connected === true ? msg('expose.status.phoneConnected') : msg('expose.status.phoneOffline')}
                     </span>
                     <span className={`sx-api-dot ${state.connected === true ? 'present' : 'missing'}`} aria-hidden="true" />
                     <button
                       type="button"
                       className="sx-expose-stop"
-                      aria-label={t('Stop remote access', '停止远程访问')}
+                      aria-label={msg('expose.aria.stopRemote')}
                       onClick={() => setConfirmAsk('stop')}
                     >
                       <Unlink size={14} strokeWidth={1.75} aria-hidden="true" />
-                      {t('Stop', '停止')}
+                      {msg('expose.action.stop')}
                     </button>
                   </div>
                   <p className="sx-expose-status-desc">
                     {state.connected === true
-                      ? t('Your phone is controlling this workspace.', '手机正在控制当前工作区。')
-                      : t('Scan with your phone to control this workspace.', '手机扫码连接后即可控制当前工作区。')}
+                      ? msg('expose.desc.phoneControlling')
+                      : msg('expose.desc.phoneScanToControl')}
                   </p>
                 </div>
               )}
               {state.status === 'running' && link !== undefined && (
                 <div className="sx-expose-alt-row">
-                  <span className="sx-expose-alt-text">{t('Open on phone', '手机打开')}</span>
+                  <span className="sx-expose-alt-text">{msg('expose.label.openOnPhone')}</span>
                   <button type="button" onClick={() => copy(link)}>
                     {copied === 'ok'
                       ? <Check size={14} strokeWidth={2.25} aria-hidden="true" />
                       : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
-                    {copied === 'ok' ? t('Copied', '已复制') : t('Copy link', '复制链接')}
+                    {copied === 'ok' ? msg('common.status.copied') : msg('expose.action.copyLink')}
                   </button>
                   <button type="button" onClick={() => setConfirmAsk('regen')}>
                     <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Refresh link', '刷新链接')}
+                    {msg('expose.action.refreshLink')}
                   </button>
                 </div>
               )}
@@ -243,10 +243,10 @@ export function MobileExposeDialog(props: {
                 <div className="sx-expose-qr-wrap">
                   {qr === '' ? (
                     <p className="sx-agent-desc" role="status">
-                      {t('Generating QR code…', '二维码生成中…')}
+                      {msg('expose.status.qrGenerating')}
                     </p>
                   ) : (
-                    <img src={qr} alt={t('Remote access QR code', '远程访问二维码')} width={QR_SIZE} height={QR_SIZE} />
+                    <img src={qr} alt={msg('expose.aria.qrImage')} width={QR_SIZE} height={QR_SIZE} />
                   )}
                 </div>
               )}
@@ -266,16 +266,16 @@ export function MobileExposeDialog(props: {
                   }}
                 >
                   <Globe size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Configure custom domain', '配置自定义域名')}
+                  {msg('expose.action.configureCustomDomain')}
                 </button>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={customEnabled === true}
-                  aria-label={t('Enable custom domain', '启用自定义域名')}
+                  aria-label={msg('expose.aria.customDomainSwitch')}
                   className={`sx-expose-custom-switch${customEnabled === true ? ' on' : ''}`}
                   disabled={customHost === undefined || customHost === ''}
-                  title={customHost === undefined || customHost === '' ? t('Configure a custom domain first', '请先配置自定义域名') : undefined}
+                  title={customHost === undefined || customHost === '' ? msg('expose.hint.customDomainFirst') : undefined}
                   onClick={() => setConfirmAsk(customEnabled === true ? 'custom-off' : 'custom-on')}
                 >
                   <span className="sx-expose-custom-switch-knob" aria-hidden="true" />
@@ -291,19 +291,19 @@ export function MobileExposeDialog(props: {
               <div className="sx-expose-channels-head">
                 <h4>
                   <MessagesSquare size={15} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Chat channels', '聊天通道')}
+                  {msg('expose.title.chatChannels')}
                 </h4>
                 <p className="sx-provider-hint">
-                  {t('Feishu / Telegram bots that chat with this workspace.', '接入飞书 / Telegram 机器人，与本工作区对话。')}
+                  {msg('expose.hint.channels')}
                 </p>
                 <div className="sx-expose-quick-row">
                   <button type="button" className="feishu" onClick={() => onQuickCreate?.('feishu-quick')}>
                     <Feather size={15} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Create Feishu bot channel', '创建飞书机器人通道')}
+                    {msg('expose.action.createFeishuChannel')}
                   </button>
                   <button type="button" className="telegram" onClick={() => onQuickCreate?.('telegram-manual')}>
                     <Send size={15} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Create Telegram bot channel', '创建Telegram机器人通道')}
+                    {msg('expose.action.createTelegramChannel')}
                   </button>
                 </div>
               </div>
@@ -315,7 +315,7 @@ export function MobileExposeDialog(props: {
               保存成功即关弹窗，失败行内 alert 留在弹窗内改 */}
           {customOpen && onSaveCustomHost !== undefined && (
             <ModalShell
-              title={t('Custom domain tunnel', '自定义域名隧道')}
+              title={msg('expose.title.customDomainTunnel')}
               onClose={() => setCustomOpen(false)}
               modifier="sx-expose-custom-pop"
               backdropClose={false}
@@ -323,8 +323,8 @@ export function MobileExposeDialog(props: {
                 <button
                   type="button"
                   className="sx-expose-custom-help"
-                  aria-label={t('Setup guide', '配置指南')}
-                  data-tip={t('Setup guide', '配置指南')}
+                  aria-label={msg('expose.aria.setupGuide')}
+                  data-tip={msg('expose.aria.setupGuide')}
                   onClick={() => openExternalUrl(CUSTOM_DOMAIN_GUIDE_URL)}
                 >
                   <HelpCircle size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -334,7 +334,7 @@ export function MobileExposeDialog(props: {
               <div className="sx-expose-custom-body">
                 {window.location.port !== '' && (
                   <div className="sx-expose-custom-row">
-                    <label htmlFor="sx-expose-custom-local">{t('Local service URL', '本机服务地址')}</label>
+                    <label htmlFor="sx-expose-custom-local">{msg('expose.label.localServiceUrl')}</label>
                     <div className="sx-expose-custom-field">
                       <input
                         id="sx-expose-custom-local"
@@ -345,7 +345,7 @@ export function MobileExposeDialog(props: {
                       <button
                         type="button"
                         className="sx-expose-custom-copy"
-                        aria-label={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+                        aria-label={copied === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
                         onClick={() => copy(`http://localhost:${window.location.port}`)}
                       >
                         {copied === 'ok'
@@ -356,7 +356,7 @@ export function MobileExposeDialog(props: {
                   </div>
                 )}
                 <div className="sx-expose-custom-row">
-                  <label htmlFor="sx-expose-custom-host">{t('Custom domain', '自定义域名')}</label>
+                  <label htmlFor="sx-expose-custom-host">{msg('expose.label.customDomain')}</label>
                   <input
                     id="sx-expose-custom-host"
                     value={hostDraft}
@@ -366,20 +366,20 @@ export function MobileExposeDialog(props: {
                   />
                 </div>
                 <div className="sx-expose-custom-row">
-                  <label htmlFor="sx-expose-custom-token">{t('Cloudflare tunnel token', 'Cloudflare 安装 token')}</label>
+                  <label htmlFor="sx-expose-custom-token">{msg('expose.label.cloudflareToken')}</label>
                   <div className="sx-expose-custom-field">
                     <input
                       id="sx-expose-custom-token"
                       type={tokenVisible ? 'text' : 'password'}
                       value={tokenDraft}
-                      placeholder={t('eyJ… (or paste the full install command)', 'eyJ…（整条安装命令也行）')}
+                      placeholder={msg('expose.placeholder.cloudflareToken')}
                       spellCheck={false}
                       onChange={(e) => setTokenDraft(e.target.value)}
                     />
                     <button
                       type="button"
                       className="sx-expose-custom-copy"
-                      aria-label={tokenVisible ? t('Hide token', '隐藏 token') : t('Show token', '显示 token')}
+                      aria-label={tokenVisible ? msg('expose.aria.hideToken') : msg('expose.aria.showToken')}
                       onClick={() => setTokenVisible((v) => !v)}
                     >
                       {tokenVisible
@@ -399,7 +399,7 @@ export function MobileExposeDialog(props: {
                   <button
                     type="button"
                     className="sx-add-button sx-create-in-chat"
-                    aria-label={t('Create in chat', '在会话中创建')}
+                    aria-label={msg('common.action.createInChat')}
                     disabled={savingCustom}
                     onClick={() => {
                       onClose();
@@ -407,12 +407,12 @@ export function MobileExposeDialog(props: {
                     }}
                   >
                     <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Create in chat', '在会话中创建')}
+                    {msg('common.action.createInChat')}
                   </button>
                 )}
-                <button type="button" disabled={savingCustom} onClick={() => setCustomOpen(false)}>{t('Cancel', '取消')}</button>
+                <button type="button" disabled={savingCustom} onClick={() => setCustomOpen(false)}>{msg('common.action.cancel')}</button>
                 <button type="button" className="primary" disabled={savingCustom} aria-busy={savingCustom} onClick={saveCustom}>
-                  <BusyContent busy={savingCustom}>{t('Save', '保存')}</BusyContent>
+                  <BusyContent busy={savingCustom}>{msg('common.action.save')}</BusyContent>
                 </button>
               </div>
             </ModalShell>
@@ -423,12 +423,12 @@ export function MobileExposeDialog(props: {
             <ModalShell
               title={
                 confirmAsk === 'regen'
-                  ? t('Refresh link', '刷新链接')
+                  ? msg('expose.action.refreshLink')
                   : confirmAsk === 'stop'
-                    ? t('Stop remote access', '停止远程访问')
+                    ? msg('expose.aria.stopRemote')
                     : confirmAsk === 'custom-on'
-                      ? t('Enable custom domain', '启用自定义域名')
-                      : t('Disable custom domain', '停用自定义域名')
+                      ? msg('expose.aria.customDomainSwitch')
+                      : msg('expose.title.disableCustomDomain')
               }
               onClose={() => { if (!confirmBusy) setConfirmAsk(null); }}
               modifier="sx-turn-confirm"
@@ -436,20 +436,20 @@ export function MobileExposeDialog(props: {
               <div className="sx-turn-confirm-body">
               <p className="sx-provider-warn" role="alert">
                 {confirmAsk === 'regen'
-                  ? t('Refreshing invalidates the current link and QR code immediately — the phone must scan again. Continue?', '刷新后，当前链接与二维码将立即失效，手机需要重新扫码。确定继续？')
+                  ? msg('expose.confirm.refreshLink')
                   : confirmAsk === 'stop'
-                    ? t('Stopping disconnects the phone and remote control goes offline until you turn it on again. Continue?', '停止后手机将断开连接，远程控制离线，直到重新开启。确定停止？')
+                    ? msg('expose.confirm.stopRemote')
                     : confirmAsk === 'custom-on'
                       ? (state.status === 'off'
-                        ? t('Your custom domain will be used the next time you enable remote access. Continue?', '启用后，下次开启远程访问将使用你的固定域名。确定启用？')
-                        : t('The link will switch to your custom domain (the QR code changes and the phone must scan again). Continue?', '启用后链接将切换为你的固定域名（二维码变更，手机需重新扫码）。确定启用？'))
+                        ? msg('expose.confirm.customDomainNextEnable')
+                        : msg('expose.confirm.customDomainSwitchLive'))
                       : (state.status === 'off'
-                        ? t('Disabling falls back to the temporary link the next time you enable remote access. The saved config is kept. Continue?', '停用后，下次开启远程访问将回到临时链接。已保存的配置保留。确定停用？')
-                        : t('Disabling falls back to the temporary link (the QR code changes and the phone must scan again). The saved config is kept. Continue?', '停用后回到临时链接（二维码变更，手机需重新扫码）。已保存的配置保留。确定停用？'))}
+                        ? msg('expose.confirm.temporaryLinkNextEnable')
+                        : msg('expose.confirm.temporaryLinkSwitchLive'))}
               </p>
               </div>
               <div className="sx-turn-confirm-actions">
-                <button type="button" disabled={confirmBusy} onClick={() => setConfirmAsk(null)}>{t('Cancel', '取消')}</button>
+                <button type="button" disabled={confirmBusy} onClick={() => setConfirmAsk(null)}>{msg('common.action.cancel')}</button>
                 <button
                   type="button"
                   className={confirmAsk === 'stop' ? 'sx-danger-solid' : 'primary'}
@@ -459,12 +459,12 @@ export function MobileExposeDialog(props: {
                 >
                   <BusyContent busy={confirmBusy}>
                     {confirmAsk === 'regen'
-                      ? t('Refresh', '刷新')
+                      ? msg('common.action.refresh')
                       : confirmAsk === 'stop'
-                        ? t('Confirm stop', '确认停止')
+                        ? msg('expose.action.confirmStop')
                         : confirmAsk === 'custom-on'
-                          ? t('Enable', '启用')
-                          : t('Disable', '停用')}
+                          ? msg('common.action.enable')
+                          : msg('common.action.disable')}
                   </BusyContent>
                 </button>
               </div>

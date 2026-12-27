@@ -6,6 +6,7 @@ import { channelMessages } from './channel';
 import { cliMessages } from './cli';
 import { commonMessages } from './common';
 import { errorMessages } from './errors';
+import { exposeMessages } from './expose';
 import { mcpMessages } from './mcp';
 import { noticeMessages } from './notices';
 import { pluginMessages } from './plugin';
@@ -28,6 +29,7 @@ export const MESSAGES = {
   ...cliMessages,
   ...commonMessages,
   ...errorMessages,
+  ...exposeMessages,
   ...noticeMessages,
   ...pluginMessages,
   ...promptMessages,

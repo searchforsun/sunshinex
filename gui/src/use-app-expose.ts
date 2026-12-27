@@ -4,7 +4,7 @@
  * 弹窗 JSX 与菜单抽屉互斥包装）——宿主差异面经 opts 注入（connRef/connState）。
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { t } from './i18n';
+import { msg } from './i18n';
 import type { Connection, ConnectionState } from './connection';
 import type { ExposeSnapshotMsg } from './connection-types';
 import type { ExposeViewState } from './components/mobile-expose/MobileExposeDialog';
@@ -74,10 +74,10 @@ const EXPOSE_GATE_LINGER_MS = 600;
  *  模式表译双语，未命中签名=不可控动态照原样透传） */
 function exposeErrorText(error: string): string {
   if (/Too many create requests/.test(error)) {
-    return t('Too many create requests — will retry automatically in about 10 minutes', '创建请求过于频繁——约 10 分钟后自动重试');
+    return msg('expose.error.tooManyCreates');
   }
   if (/registration timed out/.test(error)) {
-    return t('Tunnel registration timed out — the cloud did not respond; try again later', '连接建立超时——云端未响应，请稍后重试');
+    return msg('expose.error.registrationTimeout');
   }
   return error;
 }
@@ -173,7 +173,7 @@ export function useAppExpose(opts: {
    *  ②配对推进（WS open 驱动步 2→3）；③手机档掉线重连（曾连接后 connState≠open，重连模式门
    *  面步 0/1 记已过、从配对步起走）。failed 带 C 端文案与 canRetry（链接已失效类不给钮） */
   const [exposeGate, setExposeGate] = useState<ExposeGateState | null>(() =>
-    consumeExposeReconnecting() ? { step: 2, status: 'active', hint: t('Restoring live connection…', '正在恢复实时连接…') } : null,
+    consumeExposeReconnecting() ? { step: 2, status: 'active', hint: msg('expose.status.restoringConnection') } : null,
   );
   /** 门面模式（ref 免 dep 抖动）：'tk'=?tk= 首次进入序列；'reconnect'=手机档掉线重连——重试钮
    *  语义分叉（前者重走序列/探活后整页重入，后者探活后整页重入） */
@@ -287,43 +287,43 @@ export function useAppExpose(opts: {
   const gateFail = useCallback((step: 0 | 1 | 2 | 3, fail: ExposeGateFailure): void => {
     setExposeGate({ step, status: 'failed', fail });
   }, []);
-  const gateReachErrMsg = t('Network connection failed or the relay is unreachable. Check your network and retry.', '网络连接失败或中转服务暂不可达，请检查网络后重试。');
-  const gateExpiredErrMsg = t('This link may have expired or been turned off. Retry if remote access is back on, or scan a new QR code on your desktop.', '该链接可能已过期或暂停。如桌面端已重新开启可点击重试，否则请在桌面端重新扫码。');
+  const gateReachErrMsg = msg('expose.error.relayUnreachable');
+  const gateExpiredErrMsg = msg('expose.error.linkExpiredDetail');
   const gateNetworkFail = useCallback((): ExposeGateFailure => {
     return {
-      title: t('Cannot reach server', '无法连接服务器'),
+      title: msg('expose.error.cannotReachServer'),
       message: gateReachErrMsg,
       tone: 'error',
       action: 'probe',
-      actionLabel: t('Reconnect', '重新连接'),
+      actionLabel: msg('expose.action.reconnect'),
     };
   }, [gateReachErrMsg]);
   const gateExpiredFail = useCallback((): ExposeGateFailure => {
     const hasUrlTk = new URLSearchParams(location.search).get('tk');
     return {
-      title: t('Link expired', '链接已失效'),
+      title: msg('expose.state.linkExpired'),
       message: gateExpiredErrMsg,
       tone: 'warn',
       action: hasUrlTk !== null && hasUrlTk !== '' ? 'retry-tk' : 'none',
-      actionLabel: t('Retry', '重试'),
+      actionLabel: msg('common.action.retry'),
     };
   }, [gateExpiredErrMsg]);
   const gateKickedFail = useCallback((): ExposeGateFailure => {
     const hasTk = exposeStoredTk() !== undefined;
     return {
-      title: t('Taken over by another device', '其他设备已接管'),
+      title: msg('expose.state.takenOver'),
       message: hasTk
-        ? t('This link was opened on another device, so this one went offline. Click below to reconnect and take over.', '当前链接已在其他设备打开，本机已自动下线。点击下方按钮可重新连接并接管控制。')
-        : t('This link was opened on another device, so this one went offline. Scan the QR code on your desktop to reconnect.', '当前链接已在其他设备打开，本机已自动下线。请扫描桌面端二维码重新连接。'),
+        ? msg('expose.state.takenOverRetryBody')
+        : msg('expose.state.takenOverScanBody'),
       tone: 'warn',
       action: hasTk ? 'exchange' : 'none',
-      actionLabel: t('Reconnect', '重新连接'),
+      actionLabel: msg('expose.action.reconnect'),
     };
   }, []);
   const gateChangedFail = useCallback((): ExposeGateFailure => {
     return {
-      title: t('Access link updated', '访问链接已更新'),
-      message: t('The desktop generated a new link. Scan the latest QR code on the desktop to continue.', '桌面端已生成新的访问链接，旧链接无法继续使用，请扫描桌面端最新二维码重新进入。'),
+      title: msg('expose.state.linkUpdated'),
+      message: msg('expose.state.linkUpdatedBody'),
       tone: 'info',
       action: 'none',
     };
@@ -337,7 +337,7 @@ export function useAppExpose(opts: {
     setExposeGate({
       step: 0,
       status: 'active',
-      hint: reloadAfter ? t('Reconnecting and taking over…', '正在重新连接并接管控制…') : undefined,
+      hint: reloadAfter ? msg('expose.status.reconnectTakeover') : undefined,
     });
     void (async (): Promise<void> => {
       let res: Response;
@@ -368,11 +368,11 @@ export function useAppExpose(opts: {
         setExposeKicked(false);
         setExposeUrlChanged(false);
         setExposeHidden(true);
-        setExposeGate({ step: 1, status: 'active', hint: t('Verified, restoring live connection…', '验证通过，正在恢复连接…') });
+        setExposeGate({ step: 1, status: 'active', hint: msg('expose.status.verifiedRestoring') });
         const c = connRef.current;
         if (c !== null) {
           c.reopenEvents();
-          setExposeGate({ step: 2, status: 'active', hint: t('Restoring live connection…', '正在恢复实时连接…') });
+          setExposeGate({ step: 2, status: 'active', hint: msg('expose.status.restoringConnection') });
           // 未回 open 超时转网络失败态可重试（随后 open 也由关闭/fail 面自愈）
           window.setTimeout(() => {
             if (connRef.current?.state() !== 'open') gateFail(0, gateNetworkFail());
@@ -430,12 +430,12 @@ export function useAppExpose(opts: {
     }
     const timeout = setTimeout(() => {
       if (alive) gateFail(3, {
-        title: t('Workspace sync timed out', '工作区同步超时'),
-        message: t('Connected to desktop, but loading workspace data took too long. You can retry sync or enter directly.', '已连上桌面端，但加载工作区数据耗时过长，可重新同步或直接进入。'),
+        title: msg('expose.state.syncTimeout'),
+        message: msg('expose.state.syncTimeoutBody'),
         tone: 'warn',
         action: 'resync',
-        actionLabel: t('Retry sync', '重新同步'),
-        dismissLabel: t('Enter anyway', '直接进入'),
+        actionLabel: msg('expose.action.retrySync'),
+        dismissLabel: msg('expose.action.enterAnyway'),
       });
     }, EXPOSE_SYNC_TIMEOUT_MS);
     void (async (): Promise<void> => {
@@ -458,11 +458,11 @@ export function useAppExpose(opts: {
     if (g === null || g.status !== 'active' || g.step !== 2) return;
     const timeout = setTimeout(() => {
       gateFail(2, {
-        title: t('Desktop not responding', '桌面端暂未响应'),
-        message: t('Could not connect to the desktop. Make sure the desktop app is running and online, then retry.', '未能与桌面端建立实时连接，请确认桌面端应用已启动且网络正常后重试。'),
+        title: msg('expose.state.desktopUnresponsive'),
+        message: msg('expose.state.desktopUnresponsiveBody'),
         tone: 'warn',
         action: 'probe',
-        actionLabel: t('Reconnect', '重新连接'),
+        actionLabel: msg('expose.action.reconnect'),
       });
     }, EXPOSE_PAIRING_TIMEOUT_MS);
     return () => clearTimeout(timeout);
@@ -501,11 +501,11 @@ export function useAppExpose(opts: {
         return;
       }
     }
-    setExposeGate({ step: 0, status: 'active', hint: t('Checking server connection…', '正在检测服务器连接…') });
+    setExposeGate({ step: 0, status: 'active', hint: msg('expose.status.checkingServer') });
     void (async (): Promise<void> => {
       try {
         await fetchWithTimeout(`${exposeBase()}/expose/status`);
-        setExposeGate({ step: 1, status: 'active', hint: t('Server reachable, reloading…', '已连上服务器，正在重新进入…') });
+        setExposeGate({ step: 1, status: 'active', hint: msg('expose.status.serverReachableReloading') });
         setTimeout(() => location.reload(), 60); // 先画出过渡态再整页重入
       } catch {
         gateFail(0, gateNetworkFail());

@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, CircleAlert, Info, RotateCw } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 
 /**
  * ExposeConnectGate——手机档连接过程页（参考稿，纯呈现件）：
@@ -15,15 +15,18 @@ import { t } from '../../i18n';
  * 状态机/fetch/WS 订阅全留宿主（App 门状态机），本组件零副作用零网络。
  * z-index 与 index.html #boot splash 同级（后入 DOM 恒在上）——手机进入期门面盖过通用 splash，
  * 「全部加载到位才显内容」语义由门面承接。样式族 sx-expose-gate-*（app.css），令牌全走既有
- * CSS 变量。字符串一律渲染期 t(en,zh)。
+ * CSS 变量。字符串一律渲染期 msg(key) 求值（键登记 src/i18n/messages/expose.ts）。
  */
 
 /** 四步键面（步序号约定：0=连接中转服务 1=设备鉴权 2=等待桌面端配对 3=同步工作区）；标签渲染期
- *  t() 求值（§14 禁模块级冻结）——en/zh 对照表在此，组件内 stepLabels() 单点取 */
-const STEP_KEYS = ['relay', 'auth', 'pair', 'sync'] as const;
-const STEP_LABEL_EN = ['Connect to relay', 'Verify device', 'Wait for desktop pairing', 'Sync workspace'];
-const STEP_LABEL_ZH = ['连接中转服务', '设备鉴权', '等待桌面端配对', '同步工作区'];
-const stepLabels = (): string[] => STEP_KEYS.map((_, i) => t(STEP_LABEL_EN[i]!, STEP_LABEL_ZH[i]!));
+ *  msg() 求值（§14 禁模块级冻结）——键登记 src/i18n/messages/expose.ts，stepLabels() 单点取 */
+const STEP_LABEL_KEYS = [
+  'expose.step.relay',
+  'expose.step.verifyDevice',
+  'expose.step.waitForPairing',
+  'expose.step.syncWorkspace',
+] as const;
+const stepLabels = (): string[] => STEP_LABEL_KEYS.map((key) => msg(key));
 
 /** 停驻/异常面形态（宿主铸好直显）：tone 决定色调（error=红 / warn=琥珀 / info=蓝），action 决定主按钮语义 */
 export interface ExposeGateFailure {
@@ -61,22 +64,22 @@ export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
   /** 头部标题/描述：ready 定稿；active 随步进；failed 用 fail.title（各态专属文案，非笼统「连接失败」） */
   const title =
     status === 'ready'
-      ? t('Connected.', '已连接，正在进入…')
+      ? msg('expose.title.gateReady')
       : failed
-        ? (fail?.title ?? t('Connection failed', '连接失败'))
+        ? (fail?.title ?? msg('expose.title.gateFailed'))
         : step === 0
-          ? t('Connecting…', '正在连接…')
+          ? msg('expose.title.gateConnecting')
           : step === 1
-            ? t('Verifying device…', '正在验证设备…')
+            ? msg('expose.title.gateVerifying')
             : step === 2
-              ? t('Paired. Loading workspace…', '已配对，正在加载工作区…')
-              : t('Syncing workspace…', '正在同步工作区…');
+              ? msg('expose.title.gatePaired')
+              : msg('expose.title.gateSyncing');
   const desc =
     failed || status === 'ready'
       ? ''
       : step >= 2
-        ? t('Link established. Syncing desktop workspace and tasks.', '连接已建立，正在同步桌面端工作区和任务。')
-        : t('Establishing a one-off private link to this workspace.', '正在建立与本工作区的一次性专属连接。');
+        ? msg('expose.desc.gateSyncDetail')
+        : msg('expose.desc.gateLinkSetup');
   return (
     <div className="sx-expose-gate" role={failed ? 'alert' : 'status'}>
       <div className="sx-expose-gate-card">
@@ -129,7 +132,7 @@ export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
             {hasAction && (
               <button type="button" className="primary" onClick={onRetry}>
                 <RotateCw size={14} strokeWidth={2} aria-hidden="true" />
-                {fail!.actionLabel ?? t('Reconnect', '重新连接')}
+                {fail!.actionLabel ?? msg('expose.action.reconnect')}
               </button>
             )}
           </div>
