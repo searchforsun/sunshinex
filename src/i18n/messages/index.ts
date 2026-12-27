@@ -10,11 +10,14 @@ import { exposeMessages } from './expose';
 import { mcpMessages } from './mcp';
 import { noticeMessages } from './notices';
 import { pluginMessages } from './plugin';
+import { projectOpsMessages } from './project-ops';
 import { promptMessages } from './prompt';
 import { providerMessages } from './provider';
+import { remoteHostMessages } from './remote-host';
 import { scheduleMessages } from './schedule';
 import { settingsMessages } from './settings';
 import { shellMessages } from './shell';
+import { storageMessages } from './storage';
 import { sunxMessages } from './sunx';
 import { teamMessages } from './team';
 import { tuiMessages } from './tui';
@@ -32,11 +35,14 @@ export const MESSAGES = {
   ...exposeMessages,
   ...noticeMessages,
   ...pluginMessages,
+  ...projectOpsMessages,
   ...promptMessages,
   ...providerMessages,
+  ...remoteHostMessages,
   ...scheduleMessages,
   ...settingsMessages,
   ...shellMessages,
+  ...storageMessages,
   ...sunxMessages,
   ...teamMessages,
   ...tuiMessages,

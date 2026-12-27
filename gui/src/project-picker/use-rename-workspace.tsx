@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { errText, pathBasename } from '../ui-util';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { ModalField, ModalShell } from '../components/modal-shell';
 import { BusyContent } from '../components/busy';
 import { parseRemoteRoot } from '../root-scheme';
@@ -96,7 +96,7 @@ export function useRenameWorkspace(
   const renameDialog =
     target !== null && conn?.renameWorkspace !== undefined ? (
       <ModalShell
-        title={t('Edit project', '编辑项目')}
+        title={msg('project.ops.rename.title')}
         portal
         backdropClose={false}
         modifier="sx-pcd"
@@ -107,10 +107,10 @@ export function useRenameWorkspace(
         <div className="sx-pcd-body">
           {/* ---- 项目名称(唯一可编辑面;60 码元限长。「最多 60 个字符」hint 退役(
                   用户裁定「不要显示字数限制」——native maxLength 静默兜底) ---- */}
-          <ModalField label={t('Project name', '项目名称')}>
+          <ModalField label={msg('common.field.projectName')}>
             <input
               className="sx-setting-input"
-              aria-label={t('Project name', '项目名称')}
+              aria-label={msg('common.field.projectName')}
               value={draft}
               maxLength={NAME_MAX} // native maxLength=UTF-16 码元计数,与后端 name.length 判长对齐
               autoFocus
@@ -126,16 +126,16 @@ export function useRenameWorkspace(
           {/* ---- 设备(禁用展示:归属可见不可改——编辑不改执行位置,迁移=删除重建;图标分流
                   远程 Cloud/本地 Monitor;显示=主机别名(缺档回 hostId),地址详情不在此露
                   (「编辑面保持别名,详情只在侧栏 hover 卡露」) ---- */}
-          <ModalField label={t('Device', '设备')}>
+          <ModalField label={msg('common.field.device')}>
             <div className="sx-pcd-picked sx-pcd-locked">
               {target.kind === 'remote' ? <Cloud size={14} strokeWidth={1.75} aria-hidden="true" /> : <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />}
               <span className="dirpicker-path">
-                {target.kind === 'remote' ? (target.hostName ?? target.hostId ?? '') : t('This PC', '此电脑')}
+                {target.kind === 'remote' ? (target.hostName ?? target.hostId ?? '') : msg('common.field.thisPc')}
               </span>
             </div>
           </ModalField>
           {/* ---- 源文件夹(禁用展示:远程拆 path 段,本地原样) ---- */}
-          <ModalField label={t('Source folder', '源文件夹')}>
+          <ModalField label={msg('project.ops.rename.sourceFolder')}>
             <div className="sx-pcd-picked sx-pcd-locked">
               <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
               <span className="dirpicker-path">
@@ -158,10 +158,10 @@ export function useRenameWorkspace(
         </div>
         <footer className="dirpicker-foot sx-pcd-foot">
           <button type="button" disabled={busy} onClick={() => setTarget(null)}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
           <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={submit}>
-            <BusyContent busy={busy}>{busy ? t('Saving…', '保存中…') : t('Save', '保存')}</BusyContent>
+            <BusyContent busy={busy}>{busy ? msg('common.status.saving') : msg('common.action.save')}</BusyContent>
           </button>
         </footer>
       </ModalShell>

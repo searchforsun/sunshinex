@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
 import { RemoteStatusBadge, CardCopy } from '../components/project-row-ui';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
 import { localizeNoticeProgress } from '../i18n-notice';
 import { EmptyState, ErrorBanner } from './components';
@@ -129,16 +129,16 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
   if (isRemoteExpose()) {
     return (
       <section className="sx-settings-form" aria-label="settings pane remote">
-        <h2>{t('Remote hosts', '远程主机')}</h2>
-        <EmptyState text={t('Manage remote hosts on the desktop app.', '请在桌面端管理远程主机。')} />
+        <h2>{msg('settings.nav.remote')}</h2>
+        <EmptyState text={msg('remote.host.desc.desktopOnly')} />
       </section>
     );
   }
   return (
     <section className="sx-settings-form" aria-label="settings pane remote">
-      <h2>{t('Remote hosts', '远程主机')}</h2>
+      <h2>{msg('settings.nav.remote')}</h2>
       <p className="sx-provider-hint">
-        {t('Manage SSH hosts for remote workspaces.', '管理远程工作区可连接的 SSH 主机。')}
+        {msg('remote.host.desc.intro')}
       </p>
       <div className="sx-res-toolbar" data-setting-key="remote.add">
         <button
@@ -146,12 +146,12 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
           className="sx-add-button"
           onClick={() => setModal({ mode: 'add' })}
         >
-          {t('+ New host', '+ 添加主机')}
+          {msg('remote.host.action.newHost')}
         </button>
         {onCreateInChat !== undefined && (
-          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={msg('common.action.createInChat')} onClick={onCreateInChat}>
             <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-            {t('Create in chat', '在会话中创建')}
+            {msg('common.action.createInChat')}
           </button>
         )}
       </div>
@@ -167,20 +167,20 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   load();
                 }}
               >
-                {t('Retry', '重试')}
+                {msg('common.action.retry')}
               </button>
             </div>
           )}
         </>
       )}
-      {loading && <EmptyState text={t('Loading…', '加载中…')} />}
-      {!loading && hosts !== null && hosts.length === 0 && <EmptyState text={t('No hosts yet.', '暂无主机。')} />}
+      {loading && <EmptyState text={msg('common.status.loading')} />}
+      {!loading && hosts !== null && hosts.length === 0 && <EmptyState text={msg('remote.host.status.empty')} />}
       {/* 主机行卡:头行(状态点+别名+图标操作簇:测试 PlugZap/编辑 Pencil/删除 ConfirmDeleteButton
           icon——「按钮应该是三个图标,参考模型配置」)+信息竖排块(「主机信息美化,系统版本/用户
           和 ip 等竖着展示」:连接目标/认证形态/系统/密钥路径) */}
       <ul className="sx-rc-list">
         {(hosts ?? []).map((h) => {
-          const authLabel = h.auth === 'password' ? t('Password', '密码') : h.auth === 'key' ? t('Key file', '密钥文件') : t('Agent', '代理');
+          const authLabel = h.auth === 'password' ? msg('remote.host.auth.password') : h.auth === 'key' ? msg('remote.host.auth.keyFile') : msg('remote.host.auth.agent');
           return (
             <li key={h.id} className="sx-rc">
               <div className="sx-rc-head">
@@ -188,14 +188,14 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                     RemoteStatusBadge——hover 状态标可见最近原因) */}
                 <RemoteStatusBadge state={h.state} title={h.lastError} />
                 <span className="sx-rc-title">{h.name}</span>
-                {!h.enabled && <span className="sx-rc-subtitle">{t('Disabled', '已停用')}</span>}
+                {!h.enabled && <span className="sx-rc-subtitle">{msg('common.status.disabled')}</span>}
                 <span className="sx-rc-head-acts">
                   <button
                     type="button"
                     className="sx-iconbtn"
-                    aria-label={`${t('Rebuild connection', '重建连接')} ${h.name}`}
+                    aria-label={msg('remote.host.aria.rebuildConnection', { name: h.name })}
                     aria-busy={busyId === h.id}
-                    data-tip={t('Rebuild connection', '重建连接')}
+                    data-tip={msg('remote.host.action.rebuildConnection')}
                     disabled={busyId !== null}
                     onClick={() => testHost(h)}
                   >
@@ -206,8 +206,8 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   <button
                     type="button"
                     className="sx-iconbtn"
-                    aria-label={`${t('Edit', '编辑')} ${h.name}`}
-                    data-tip={t('Edit', '编辑')}
+                    aria-label={msg('remote.host.aria.edit', { name: h.name })}
+                    data-tip={msg('common.action.edit')}
                     disabled={busyId !== null}
                     onClick={() => setModal({ mode: 'edit', host: h })}
                   >
@@ -219,8 +219,8 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   <button
                     type="button"
                     className="sx-iconbtn"
-                    aria-label={`${t('Delete', '删除')} ${h.name}`}
-                    data-tip={t('Delete', '删除')}
+                    aria-label={msg('remote.host.aria.delete', { name: h.name })}
+                    data-tip={msg('common.action.delete')}
                     disabled={busyId !== null}
                     onClick={() => setConfirmDlg({ host: h, phase: 'confirm', refs: [], busy: false, error: '' })}
                   >
@@ -232,22 +232,22 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   回填,缺省不显)/密钥路径(auth=key 且设了路径) */}
               <div className="sx-remote-host-info">
                 <div className="sx-remote-host-info-row">
-                  <span className="sx-remote-host-info-label">{t('Address', '连接目标')}</span>
+                  <span className="sx-remote-host-info-label">{msg('remote.host.field.address')}</span>
                   <span className="sx-remote-host-info-value">{`${h.host}${h.port !== undefined ? `:${h.port}` : ''}`}</span>
                 </div>
                 <div className="sx-remote-host-info-row">
-                  <span className="sx-remote-host-info-label">{t('Auth', '认证')}</span>
+                  <span className="sx-remote-host-info-label">{msg('remote.host.field.authShort')}</span>
                   <span className="sx-remote-host-info-value">{authLabel}</span>
                 </div>
                 {h.os !== undefined && h.os !== '' && (
                   <div className="sx-remote-host-info-row">
-                    <span className="sx-remote-host-info-label">{t('System', '系统')}</span>
+                    <span className="sx-remote-host-info-label">{msg('remote.host.field.system')}</span>
                     <span className="sx-remote-host-info-value">{h.os}</span>
                   </div>
                 )}
                 {h.auth === 'key' && h.keyPath !== undefined && h.keyPath !== '' && (
                   <div className="sx-remote-host-info-row">
-                    <span className="sx-remote-host-info-label">{t('Key', '密钥')}</span>
+                    <span className="sx-remote-host-info-label">{msg('common.field.key')}</span>
                     <span className="sx-remote-host-info-value">{h.keyPath}</span>
                   </div>
                 )}
@@ -256,7 +256,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   测试结果,从上到下显示;报错信息不一直显示」):最近一次尝试逐行 ✓/•/✗,随阶段
                   帧流式补行;level=ok 完成/run 进行中/err 失败(错误归属所在阶段,不再铺整卡) */}
               {(h.stages ?? []).length > 0 && (
-                <ol className="sx-remote-stages" aria-label={`${t('Test stages', '测试阶段')} ${h.name}`}>
+                <ol className="sx-remote-stages" aria-label={msg('remote.host.aria.stages', { name: h.name })}>
                   {(h.stages ?? []).map((s, i) => (
                     <li key={i} className={`sx-remote-stage is-${s.level}`}>
                       <span className="sx-remote-stage-mark" aria-hidden="true">{s.level === 'ok' ? '✓' : s.level === 'err' ? '✗' : '•'}</span>
@@ -274,7 +274,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
           重拉不扰动表单,落定 404=档案已删,错误行如实透出) */}
       {modal !== null && (
         <ModalShell
-          title={editing !== null ? t(`Edit host · ${editing.name}`, `编辑主机 · ${editing.name}`) : t('Add remote host', '添加远程主机')}
+          title={editing !== null ? msg('remote.host.dialog.editTitle', { name: editing.name }) : msg('remote.host.title.add')}
           onClose={() => setModal(null)}
           backdropClose={false}
         >
@@ -311,7 +311,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
           项目名,仅「知道了」——先删关联项目再删主机) */}
       {confirmDlg !== null && (
         <ModalShell
-          title={t(`Delete host · ${confirmDlg.host.name}`, `删除主机 · ${confirmDlg.host.name}`)}
+          title={msg('remote.host.dialog.deleteTitle', { name: confirmDlg.host.name })}
           onClose={() => { if (!confirmDlg.busy) setConfirmDlg(null); }}
           modifier="sx-turn-confirm"
           portal
@@ -320,17 +320,17 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
           <div className="sx-turn-confirm-body">
             {confirmDlg.phase === 'confirm' ? (
               <>
-                <p>{t(`Delete host "${confirmDlg.host.name}"? Connection target ${confirmDlg.host.host}. This cannot be undone.`, `将删除主机「${confirmDlg.host.name}」,连接目标 ${confirmDlg.host.host}。此操作不可恢复。`)}</p>
+                <p>{msg('remote.host.dialog.deleteConfirm', { name: confirmDlg.host.name, host: confirmDlg.host.host })}</p>
                 {confirmDlg.error !== '' && <p className="sx-turn-confirm-note" style={{ color: 'var(--err)' }}>{confirmDlg.error}</p>}
               </>
             ) : (
               <>
-                <p>{t('This host is referenced by the following projects. Remove or switch them first, then delete the host:', '以下项目仍引用该主机,请先移除或切换这些项目的工作区,再删除主机:')}</p>
+                <p>{msg('remote.host.dialog.blockedRefs')}</p>
                 <ul className="sx-turn-confirm-files">
                   {confirmDlg.refs.map((r) => (
                     <li key={r}>
                       <span>{r}</span>
-                      <CardCopy text={r} label={t('Copy project name', '复制项目名')} />
+                      <CardCopy text={r} label={msg('remote.host.action.copyProjectName')} />
                     </li>
                   ))}
                 </ul>
@@ -340,15 +340,15 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
           <div className="sx-turn-confirm-actions">
             {confirmDlg.phase === 'blocked' ? (
               <button type="button" onClick={() => setConfirmDlg(null)}>
-                {t('Got it', '知道了')}
+                {msg('common.action.gotIt')}
               </button>
             ) : (
               <>
                 <button type="button" disabled={confirmDlg.busy} onClick={() => setConfirmDlg(null)}>
-                  {t('Cancel', '取消')}
+                  {msg('common.action.cancel')}
                 </button>
                 <button type="button" className="sx-danger-solid" disabled={confirmDlg.busy} aria-busy={confirmDlg.busy} onClick={confirmDelete}>
-                  <BusyContent busy={confirmDlg.busy}>{confirmDlg.busy ? t('Deleting…', '删除中…') : t('Delete', '删除')}</BusyContent>
+                  <BusyContent busy={confirmDlg.busy}>{confirmDlg.busy ? msg('remote.host.action.deleting') : msg('common.action.delete')}</BusyContent>
                 </button>
               </>
             )}

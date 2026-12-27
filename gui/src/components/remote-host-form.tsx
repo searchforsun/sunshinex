@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { SecretInput, Select } from './controls';
 import { BusyContent } from './busy';
@@ -74,19 +75,14 @@ export function splitHostField(host: string): { user: string; hostname: string }
   return at === -1 ? { user: '', hostname: host } : { user: host.slice(0, at), hostname: host.slice(at + 1) };
 }
 
-/** 认证形态选项(auth 三值;标签双语)。密码置顶(「优先使用密码验证」) */
-const AUTH_OPTIONS: ReadonlyArray<{ v: 'agent' | 'key' | 'password'; en: string; zh: string }> = [
-  { v: 'password', en: 'Password', zh: '密码' },
-  { v: 'key', en: 'Key file', zh: '密钥文件' },
-  { v: 'agent', en: 'Agent (ssh-agent)', zh: '代理(ssh-agent)' },
+/** 认证形态选项(auth 三值;标签走 remote.host.auth.* 词库)。密码置顶(「优先使用密码验证」) */
+const AUTH_OPTIONS: ReadonlyArray<{ v: 'agent' | 'key' | 'password'; key: MessageKey }> = [
+  { v: 'password', key: 'remote.host.auth.password' },
+  { v: 'key', key: 'remote.host.auth.keyFile' },
+  { v: 'agent', key: 'remote.host.auth.agentSsh' },
 ];
 
-/** 「口令已设置,留空保持」占位(编辑模式 hasPassword/hasPassphrase 布尔驱动) */
-const SECRET_KEEP_HINT = {
-  en: 'Set — leave blank to keep',
-  zh: '口令已设置,留空保持',
-} as const;
-
+/** 「口令已设置,留空保持」占位(remote.host.hint.secretKeep;编辑模式 hasPassword/hasPassphrase 布尔驱动) */
 export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   /** 编辑模式判别:initial 在场即编辑(props 二臂判别单点) */
   const editing = props.initial !== undefined;
@@ -125,12 +121,12 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
     if (busy) return;
     const hostTrim = hostName.trim();
     if (hostTrim === '') {
-      setError(t('Host is required', '主机必填'));
+      setError(msg('remote.host.error.hostRequired'));
       return;
     }
     const userTrim = userName.trim();
     if (userTrim === '') {
-      setError(t('Username is required', '用户名必填'));
+      setError(msg('remote.host.error.usernameRequired'));
       return;
     }
     // 提交组合:用户名非空 → `用户名@主机`;为空理论被上方必填拦,防御仍组合裸主机
@@ -140,7 +136,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
     if (portTrim !== '') {
       const n = Number(portTrim);
       if (!Number.isInteger(n) || n < 1 || n > 65535) {
-        setError(t('Port must be an integer between 1 and 65535', '端口必须是 1-65535 的整数'));
+        setError(msg('remote.host.error.portInvalid'));
         return;
       }
       portNum = n;
@@ -148,7 +144,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
     // T13 携带②:password 形态口令留空=拦在提交前(省参会让 create 成功而 test 必败,主机留
     // error 态);编辑模式已设口令(hasPassword)时留空合法=保持旧值
     if (auth === 'password' && secret === '' && !(initial !== undefined && initial.hasPassword)) {
-      setError(t('SSH password is required for password auth', '密码认证必须填写 SSH 密码'));
+      setError(msg('remote.host.error.passwordRequired'));
       return;
     }
     const nameTrim = name.trim();
@@ -218,33 +214,33 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const secretKeep = initial !== undefined && (auth === 'password' ? initial.hasPassword : initial.hasPassphrase);
 
   return (
-    <div className="sx-remote-host-form" aria-label={editing ? t('Edit remote host', '编辑远程主机') : t('Add remote host', '添加远程主机')}>
+    <div className="sx-remote-host-form" aria-label={editing ? msg('remote.host.aria.editForm') : msg('remote.host.title.add')}>
       <label className="sx-remote-host-field">
-        <span>{t('Device', '设备')}</span>
+        <span>{msg('common.field.device')}</span>
         <input
-          aria-label={t('Device', '设备')}
+          aria-label={msg('common.field.device')}
           value={name}
           maxLength={60}
-          placeholder={t('e.g. Office server', '如:办公室服务器')}
+          placeholder={msg('remote.host.placeholder.device')}
           onChange={(e) => setName(e.target.value)}
         />
       </label>
       {/* 主机+端口同行(主机宽列/端口窄列,css 网格双列) */}
       <div className="sx-remote-host-row">
         <label className="sx-remote-host-field">
-          <span>{t('Host', '主机')}</span>
+          <span>{msg('remote.host.field.host')}</span>
           <input
-            aria-label={t('Host', '主机')}
+            aria-label={msg('remote.host.field.host')}
             value={hostName}
-            placeholder={t('Hostname or IP', '主机名或 IP')}
+            placeholder={msg('remote.host.placeholder.host')}
             spellCheck={false}
             onChange={(e) => setHostName(e.target.value)}
           />
         </label>
         <label className="sx-remote-host-field">
-          <span>{t('Port (optional)', '端口(可选)')}</span>
+          <span>{msg('remote.host.field.port')}</span>
           <input
-            aria-label={t('Port (optional)', '端口(可选)')}
+            aria-label={msg('remote.host.field.port')}
             value={port}
             inputMode="numeric"
             placeholder="22"
@@ -255,9 +251,9 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
       </div>
       {/* 用户名独立整行(必填——典型 SSH 语义;提交时与主机组合为 `用户名@主机` 落档) */}
       <label className="sx-remote-host-field">
-        <span>{t('Username', '用户名')}</span>
+        <span>{msg('remote.host.field.username')}</span>
         <input
-          aria-label={t('Username', '用户名')}
+          aria-label={msg('remote.host.field.username')}
           value={userName}
           placeholder="root"
           spellCheck={false}
@@ -265,11 +261,11 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
         />
       </label>
       <div className="sx-remote-host-field">
-        <span>{t('Authentication', '认证方式')}</span>
+        <span>{msg('remote.host.field.auth')}</span>
         <Select
-          ariaLabel={t('Authentication', '认证方式')}
+          ariaLabel={msg('remote.host.field.auth')}
           value={auth}
-          options={AUTH_OPTIONS.map((o) => ({ v: o.v, l: t(o.en, o.zh) }))}
+          options={AUTH_OPTIONS.map((o) => ({ v: o.v, l: msg(o.key) }))}
           onChange={(v) => {
             // 切形态:口令框回切各自回显值(编辑模式两形态各有投影真值,
             // 不再互串也不清空;创建模式无投影,清空保持纯净)
@@ -280,9 +276,9 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
       </div>
       {auth === 'key' && (
         <label className="sx-remote-host-field">
-          <span>{t('SSH key path (optional)', 'SSH 私钥路径(可选)')}</span>
+          <span>{msg('remote.host.field.keyPath')}</span>
           <input
-            aria-label={t('SSH key path (optional)', 'SSH 私钥路径(可选)')}
+            aria-label={msg('remote.host.field.keyPath')}
             value={keyPath}
             placeholder="~/.ssh/id_ed25519"
             spellCheck={false}
@@ -292,11 +288,11 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
       )}
       {auth === 'password' && (
         <div className="sx-remote-host-field">
-          <span>{t('SSH password', 'SSH 密码')}</span>
+          <span>{msg('remote.host.field.password')}</span>
           <SecretInput
-            ariaLabel={t('SSH password', 'SSH 密码')}
+            ariaLabel={msg('remote.host.field.password')}
             value={secret}
-            placeholder={secretKeep ? t(SECRET_KEEP_HINT.en, SECRET_KEEP_HINT.zh) : t('Enter password', '输入密码')}
+            placeholder={secretKeep ? msg('remote.host.hint.secretKeep') : msg('remote.host.placeholder.password')}
             onChange={setSecret}
             autoComplete="new-password"
           />
@@ -304,11 +300,11 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
       )}
       {auth === 'key' && (
         <div className="sx-remote-host-field">
-          <span>{t('Key passphrase (optional)', '密钥口令(可选)')}</span>
+          <span>{msg('remote.host.field.keyPassphrase')}</span>
           <SecretInput
-            ariaLabel={t('Key passphrase (optional)', '密钥口令(可选)')}
+            ariaLabel={msg('remote.host.field.keyPassphrase')}
             value={secret}
-            placeholder={secretKeep ? t(SECRET_KEEP_HINT.en, SECRET_KEEP_HINT.zh) : t('Optional key passphrase', '可选密钥口令')}
+            placeholder={secretKeep ? msg('remote.host.hint.secretKeep') : msg('remote.host.placeholder.keyPassphrase')}
             onChange={setSecret}
           />
         </div>
@@ -321,7 +317,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
       {done && (
         <p className="sx-remote-host-done" role="status">
           <span aria-hidden="true">✓</span>{' '}
-          <span>{editing ? t('Saved', '已保存') : t('Added — connection OK', '已添加——连接正常')}</span>
+          <span>{editing ? msg('common.status.saved') : msg('remote.host.status.addedOk')}</span>
         </p>
       )}
       <div className="sx-remote-host-actions">
@@ -329,7 +325,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
           <button
             type="button"
             className="sx-add-button sx-create-in-chat"
-            aria-label={t('Create in chat', '在会话中创建')}
+            aria-label={msg('common.action.createInChat')}
             disabled={busy}
             onClick={() => {
               onCancel?.();
@@ -337,23 +333,23 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
             }}
           >
             <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-            {t('Create in chat', '在会话中创建')}
+            {msg('common.action.createInChat')}
           </button>
         )}
         {onCancel !== undefined && (
           <button type="button" disabled={busy} onClick={onCancel}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
         )}
         <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={submit}>
           <BusyContent busy={busy}>
             {editing
               ? busy
-                ? t('Saving…', '保存中…')
-                : t('Save', '保存')
+                ? msg('common.status.saving')
+                : msg('common.action.save')
               : busy
-                ? t('Adding…', '添加中…')
-                : t('Add and test', '添加并测试')}
+                ? msg('remote.host.status.adding')
+                : msg('remote.host.action.addAndTest')}
           </BusyContent>
         </button>
       </div>

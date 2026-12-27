@@ -81,6 +81,11 @@ export const commonMessages = defineMessages({
     surface: 'button',
     context: 'Shared action button label for filtering a list',
   },
+  'common.action.gotIt': {
+    params: {},
+    surface: 'button',
+    context: 'Shared acknowledgment button that dismisses a blocked/confirmation dialog without further action',
+  },
   'common.action.hide': {
     params: {},
     surface: 'button',
@@ -181,6 +186,11 @@ export const commonMessages = defineMessages({
     surface: 'label',
     context: 'Generic label for a description field',
   },
+  'common.field.device': {
+    params: {},
+    surface: 'label',
+    context: 'Generic label for the device a workspace or remote host runs on',
+  },
   'common.field.group': {
     params: {},
     surface: 'label',
@@ -216,6 +226,11 @@ export const commonMessages = defineMessages({
     surface: 'label',
     context: 'Generic label for the absence of a selection',
   },
+  'common.field.projectName': {
+    params: {},
+    surface: 'label',
+    context: 'Generic label for a workspace project name field',
+  },
   'common.field.source': {
     params: {},
     surface: 'label',
@@ -225,6 +240,11 @@ export const commonMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Generic label for a status column or field',
+  },
+  'common.field.thisPc': {
+    params: {},
+    surface: 'label',
+    context: 'Device label shown for the local machine in workspace/device pickers',
   },
   'common.field.type': {
     params: {},
@@ -300,5 +320,10 @@ export const commonMessages = defineMessages({
     params: {},
     surface: 'notice',
     context: 'Notice shown after changes have been saved',
+  },
+  'common.status.saving': {
+    params: {},
+    surface: 'button',
+    context: 'Save button label while the save request is in flight',
   },
 });

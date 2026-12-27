@@ -1557,6 +1557,14 @@
         "text": "筛选"
       }
     },
+    "common.action.gotIt": {
+      "en": {
+        "text": "Got it"
+      },
+      "zh": {
+        "text": "知道了"
+      }
+    },
     "common.action.hide": {
       "en": {
         "text": "Hide"
@@ -1725,6 +1733,14 @@
         "text": "描述"
       }
     },
+    "common.field.device": {
+      "en": {
+        "text": "Device"
+      },
+      "zh": {
+        "text": "设备"
+      }
+    },
     "common.field.group": {
       "en": {
         "text": "Group"
@@ -1781,6 +1797,14 @@
         "text": "无"
       }
     },
+    "common.field.projectName": {
+      "en": {
+        "text": "Project name"
+      },
+      "zh": {
+        "text": "项目名称"
+      }
+    },
     "common.field.source": {
       "en": {
         "text": "Source"
@@ -1795,6 +1819,14 @@
       },
       "zh": {
         "text": "状态"
+      }
+    },
+    "common.field.thisPc": {
+      "en": {
+        "text": "This PC"
+      },
+      "zh": {
+        "text": "此电脑"
       }
     },
     "common.field.type": {
@@ -1915,6 +1947,14 @@
       },
       "zh": {
         "text": "已保存"
+      }
+    },
+    "common.status.saving": {
+      "en": {
+        "text": "Saving…"
+      },
+      "zh": {
+        "text": "保存中…"
       }
     },
     "error.channel.duplicate": {
@@ -3582,6 +3622,94 @@
         "text": "工具"
       }
     },
+    "project.ops.copy.channelName": {
+      "en": {
+        "text": "Copy channel name"
+      },
+      "zh": {
+        "text": "复制通道名"
+      }
+    },
+    "project.ops.copy.sessionTitle": {
+      "en": {
+        "text": "Copy session title"
+      },
+      "zh": {
+        "text": "复制会话标题"
+      }
+    },
+    "project.ops.delete.channelsBound": {
+      "en": {
+        "text": "Channels still bound to this project. Delete them or switch their workspace first:"
+      },
+      "zh": {
+        "text": "以下通道仍绑定该项目,请先删除通道或在设置中更换其工作区绑定:"
+      }
+    },
+    "project.ops.delete.checkingRefs": {
+      "en": {
+        "text": "Checking references…"
+      },
+      "zh": {
+        "text": "正在检查引用…"
+      }
+    },
+    "project.ops.delete.confirm": {
+      "en": {
+        "text": "Delete project \"{name}\"?"
+      },
+      "zh": {
+        "text": "删除项目「{name}」?"
+      }
+    },
+    "project.ops.delete.noSessions": {
+      "en": {
+        "text": "No sessions in this project."
+      },
+      "zh": {
+        "text": "该项目暂无会话。"
+      }
+    },
+    "project.ops.delete.note": {
+      "en": {
+        "text": "Deleting removes the project from the picker and clears its saved app data. Your project source folder is not touched."
+      },
+      "zh": {
+        "text": "删除将移除工作区项目并清理其应用持久化数据（注册档/会话/记忆/任务账本），不会删除项目源文件夹中的文件。"
+      }
+    },
+    "project.ops.delete.sessionsBound": {
+      "en": {
+        "text": "This project still has {count} sessions. Delete them in the sidebar first:"
+      },
+      "zh": {
+        "text": "该项目仍有 {count} 个会话,请先在侧栏项目组中删除这些会话:"
+      }
+    },
+    "project.ops.delete.title": {
+      "en": {
+        "text": "Delete workspace project"
+      },
+      "zh": {
+        "text": "删除工作区项目"
+      }
+    },
+    "project.ops.rename.sourceFolder": {
+      "en": {
+        "text": "Source folder"
+      },
+      "zh": {
+        "text": "源文件夹"
+      }
+    },
+    "project.ops.rename.title": {
+      "en": {
+        "text": "Edit project"
+      },
+      "zh": {
+        "text": "编辑项目"
+      }
+    },
     "prompt.action.customizeInChat": {
       "en": {
         "text": "Customize in chat"
@@ -4164,6 +4292,350 @@
       },
       "zh": {
         "text": "未配置密钥"
+      }
+    },
+    "remote.host.action.addAndTest": {
+      "en": {
+        "text": "Add and test"
+      },
+      "zh": {
+        "text": "添加并测试"
+      }
+    },
+    "remote.host.action.copyProjectName": {
+      "en": {
+        "text": "Copy project name"
+      },
+      "zh": {
+        "text": "复制项目名"
+      }
+    },
+    "remote.host.action.deleting": {
+      "en": {
+        "text": "Deleting…"
+      },
+      "zh": {
+        "text": "删除中…"
+      }
+    },
+    "remote.host.action.newHost": {
+      "en": {
+        "text": "+ New host"
+      },
+      "zh": {
+        "text": "+ 添加主机"
+      }
+    },
+    "remote.host.action.rebuildConnection": {
+      "en": {
+        "text": "Rebuild connection"
+      },
+      "zh": {
+        "text": "重建连接"
+      }
+    },
+    "remote.host.aria.delete": {
+      "en": {
+        "text": "Delete {name}"
+      },
+      "zh": {
+        "text": "删除 {name}"
+      }
+    },
+    "remote.host.aria.edit": {
+      "en": {
+        "text": "Edit {name}"
+      },
+      "zh": {
+        "text": "编辑 {name}"
+      }
+    },
+    "remote.host.aria.editForm": {
+      "en": {
+        "text": "Edit remote host"
+      },
+      "zh": {
+        "text": "编辑远程主机"
+      }
+    },
+    "remote.host.aria.rebuildConnection": {
+      "en": {
+        "text": "Rebuild connection {name}"
+      },
+      "zh": {
+        "text": "重建连接 {name}"
+      }
+    },
+    "remote.host.aria.stages": {
+      "en": {
+        "text": "Test stages {name}"
+      },
+      "zh": {
+        "text": "测试阶段 {name}"
+      }
+    },
+    "remote.host.auth.agent": {
+      "en": {
+        "text": "Agent"
+      },
+      "zh": {
+        "text": "代理"
+      }
+    },
+    "remote.host.auth.agentSsh": {
+      "en": {
+        "text": "Agent (ssh-agent)"
+      },
+      "zh": {
+        "text": "代理(ssh-agent)"
+      }
+    },
+    "remote.host.auth.keyFile": {
+      "en": {
+        "text": "Key file"
+      },
+      "zh": {
+        "text": "密钥文件"
+      }
+    },
+    "remote.host.auth.password": {
+      "en": {
+        "text": "Password"
+      },
+      "zh": {
+        "text": "密码"
+      }
+    },
+    "remote.host.desc.desktopOnly": {
+      "en": {
+        "text": "Manage remote hosts on the desktop app."
+      },
+      "zh": {
+        "text": "请在桌面端管理远程主机。"
+      }
+    },
+    "remote.host.desc.intro": {
+      "en": {
+        "text": "Manage SSH hosts for remote workspaces."
+      },
+      "zh": {
+        "text": "管理远程工作区可连接的 SSH 主机。"
+      }
+    },
+    "remote.host.dialog.blockedRefs": {
+      "en": {
+        "text": "This host is referenced by the following projects. Remove or switch them first, then delete the host:"
+      },
+      "zh": {
+        "text": "以下项目仍引用该主机,请先移除或切换这些项目的工作区,再删除主机:"
+      }
+    },
+    "remote.host.dialog.deleteConfirm": {
+      "en": {
+        "text": "Delete host \"{name}\"? Connection target {host}. This cannot be undone."
+      },
+      "zh": {
+        "text": "将删除主机「{name}」,连接目标 {host}。此操作不可恢复。"
+      }
+    },
+    "remote.host.dialog.deleteTitle": {
+      "en": {
+        "text": "Delete host · {name}"
+      },
+      "zh": {
+        "text": "删除主机 · {name}"
+      }
+    },
+    "remote.host.dialog.editTitle": {
+      "en": {
+        "text": "Edit host · {name}"
+      },
+      "zh": {
+        "text": "编辑主机 · {name}"
+      }
+    },
+    "remote.host.error.hostRequired": {
+      "en": {
+        "text": "Host is required"
+      },
+      "zh": {
+        "text": "主机必填"
+      }
+    },
+    "remote.host.error.passwordRequired": {
+      "en": {
+        "text": "SSH password is required for password auth"
+      },
+      "zh": {
+        "text": "密码认证必须填写 SSH 密码"
+      }
+    },
+    "remote.host.error.portInvalid": {
+      "en": {
+        "text": "Port must be an integer between 1 and 65535"
+      },
+      "zh": {
+        "text": "端口必须是 1-65535 的整数"
+      }
+    },
+    "remote.host.error.usernameRequired": {
+      "en": {
+        "text": "Username is required"
+      },
+      "zh": {
+        "text": "用户名必填"
+      }
+    },
+    "remote.host.field.address": {
+      "en": {
+        "text": "Address"
+      },
+      "zh": {
+        "text": "连接目标"
+      }
+    },
+    "remote.host.field.auth": {
+      "en": {
+        "text": "Authentication"
+      },
+      "zh": {
+        "text": "认证方式"
+      }
+    },
+    "remote.host.field.authShort": {
+      "en": {
+        "text": "Auth"
+      },
+      "zh": {
+        "text": "认证"
+      }
+    },
+    "remote.host.field.host": {
+      "en": {
+        "text": "Host"
+      },
+      "zh": {
+        "text": "主机"
+      }
+    },
+    "remote.host.field.keyPassphrase": {
+      "en": {
+        "text": "Key passphrase (optional)"
+      },
+      "zh": {
+        "text": "密钥口令(可选)"
+      }
+    },
+    "remote.host.field.keyPath": {
+      "en": {
+        "text": "SSH key path (optional)"
+      },
+      "zh": {
+        "text": "SSH 私钥路径(可选)"
+      }
+    },
+    "remote.host.field.password": {
+      "en": {
+        "text": "SSH password"
+      },
+      "zh": {
+        "text": "SSH 密码"
+      }
+    },
+    "remote.host.field.port": {
+      "en": {
+        "text": "Port (optional)"
+      },
+      "zh": {
+        "text": "端口(可选)"
+      }
+    },
+    "remote.host.field.system": {
+      "en": {
+        "text": "System"
+      },
+      "zh": {
+        "text": "系统"
+      }
+    },
+    "remote.host.field.username": {
+      "en": {
+        "text": "Username"
+      },
+      "zh": {
+        "text": "用户名"
+      }
+    },
+    "remote.host.hint.secretKeep": {
+      "en": {
+        "text": "Set — leave blank to keep"
+      },
+      "zh": {
+        "text": "口令已设置,留空保持"
+      }
+    },
+    "remote.host.placeholder.device": {
+      "en": {
+        "text": "e.g. Office server"
+      },
+      "zh": {
+        "text": "如:办公室服务器"
+      }
+    },
+    "remote.host.placeholder.host": {
+      "en": {
+        "text": "Hostname or IP"
+      },
+      "zh": {
+        "text": "主机名或 IP"
+      }
+    },
+    "remote.host.placeholder.keyPassphrase": {
+      "en": {
+        "text": "Optional key passphrase"
+      },
+      "zh": {
+        "text": "可选密钥口令"
+      }
+    },
+    "remote.host.placeholder.password": {
+      "en": {
+        "text": "Enter password"
+      },
+      "zh": {
+        "text": "输入密码"
+      }
+    },
+    "remote.host.status.addedOk": {
+      "en": {
+        "text": "Added — connection OK"
+      },
+      "zh": {
+        "text": "已添加——连接正常"
+      }
+    },
+    "remote.host.status.adding": {
+      "en": {
+        "text": "Adding…"
+      },
+      "zh": {
+        "text": "添加中…"
+      }
+    },
+    "remote.host.status.empty": {
+      "en": {
+        "text": "No hosts yet."
+      },
+      "zh": {
+        "text": "暂无主机。"
+      }
+    },
+    "remote.host.title.add": {
+      "en": {
+        "text": "Add remote host"
+      },
+      "zh": {
+        "text": "添加远程主机"
       }
     },
     "schedule.action.create": {
@@ -8006,6 +8478,278 @@
       },
       "zh": {
         "text": "打开 Sunshinex"
+      }
+    },
+    "storage.action.clearAll": {
+      "en": {
+        "text": "Clear cache"
+      },
+      "zh": {
+        "text": "清理缓存"
+      }
+    },
+    "storage.action.clearRow": {
+      "en": {
+        "text": "Clear"
+      },
+      "zh": {
+        "text": "清理"
+      }
+    },
+    "storage.action.confirmClear": {
+      "en": {
+        "text": "Confirm clear"
+      },
+      "zh": {
+        "text": "确认清理"
+      }
+    },
+    "storage.cache.compaction-archives.desc": {
+      "en": {
+        "text": "Session journals stay the byte-exact authority"
+      },
+      "zh": {
+        "text": "会话档为逐字节权威，镜像可清"
+      }
+    },
+    "storage.cache.compaction-archives.label": {
+      "en": {
+        "text": "Compaction archive mirrors"
+      },
+      "zh": {
+        "text": "压缩归档镜像"
+      }
+    },
+    "storage.cache.computer-use-screenshots.desc": {
+      "en": {
+        "text": "Temporary screenshots from computer use"
+      },
+      "zh": {
+        "text": "电脑操作过程的临时截图"
+      }
+    },
+    "storage.cache.computer-use-screenshots.label": {
+      "en": {
+        "text": "Computer-use screenshots"
+      },
+      "zh": {
+        "text": "电脑操作截图"
+      }
+    },
+    "storage.cache.editor-icons.desc": {
+      "en": {
+        "text": "Regenerated on demand"
+      },
+      "zh": {
+        "text": "按需自动重新生成"
+      }
+    },
+    "storage.cache.editor-icons.label": {
+      "en": {
+        "text": "Editor icon cache"
+      },
+      "zh": {
+        "text": "编辑器图标缓存"
+      }
+    },
+    "storage.cache.http-cache.desc": {
+      "en": {
+        "text": "Login states are not touched"
+      },
+      "zh": {
+        "text": "登录态不受影响"
+      }
+    },
+    "storage.cache.http-cache.label": {
+      "en": {
+        "text": "Browser HTTP cache"
+      },
+      "zh": {
+        "text": "浏览器 HTTP 缓存"
+      }
+    },
+    "storage.cache.images-cache.desc": {
+      "en": {
+        "text": "Only copy on disk, past images become unviewable after clearing"
+      },
+      "zh": {
+        "text": "磁盘唯一副本，清理后历史消息中的图片将无法查看"
+      }
+    },
+    "storage.cache.images-cache.label": {
+      "en": {
+        "text": "Image attachment originals"
+      },
+      "zh": {
+        "text": "图片附件原图"
+      }
+    },
+    "storage.cache.plugin-logs.desc": {
+      "en": {
+        "text": "MCP host logs"
+      },
+      "zh": {
+        "text": "MCP 宿主运行日志"
+      }
+    },
+    "storage.cache.plugin-logs.label": {
+      "en": {
+        "text": "Plugin host logs"
+      },
+      "zh": {
+        "text": "插件宿主日志"
+      }
+    },
+    "storage.cache.pty-replay.desc": {
+      "en": {
+        "text": "PTY scrollback replay files"
+      },
+      "zh": {
+        "text": "终端回滚缓冲的落盘副本"
+      }
+    },
+    "storage.cache.pty-replay.label": {
+      "en": {
+        "text": "Terminal replay buffers"
+      },
+      "zh": {
+        "text": "终端回放缓存"
+      }
+    },
+    "storage.cache.tool-outputs.desc": {
+      "en": {
+        "text": "Previews stay in the chain, old recovery paths stop working"
+      },
+      "zh": {
+        "text": "链上保留预览，旧恢复路径将失效"
+      }
+    },
+    "storage.cache.tool-outputs.label": {
+      "en": {
+        "text": "Oversized tool outputs"
+      },
+      "zh": {
+        "text": "超长工具输出存档"
+      }
+    },
+    "storage.card.archivedSessions": {
+      "en": {
+        "text": "Archived sessions"
+      },
+      "zh": {
+        "text": "归档会话"
+      }
+    },
+    "storage.card.cache": {
+      "en": {
+        "text": "Cache"
+      },
+      "zh": {
+        "text": "缓存"
+      }
+    },
+    "storage.error.projectContextRequired": {
+      "en": {
+        "text": "Project-level settings need a project context — open settings inside a project"
+      },
+      "zh": {
+        "text": "项目级配置需项目上下文——请在项目内打开设置再修改"
+      }
+    },
+    "storage.hint.clearAll": {
+      "en": {
+        "text": "Clear all safe caches + browser HTTP cache"
+      },
+      "zh": {
+        "text": "清理全部安全缓存与浏览器 HTTP 缓存"
+      }
+    },
+    "storage.hint.confirmClear": {
+      "en": {
+        "text": "Click again within 3.5s to confirm"
+      },
+      "zh": {
+        "text": "3.5 秒内再次点击确认"
+      }
+    },
+    "storage.hint.envOverride": {
+      "en": {
+        "text": "Overridden by env — read-only"
+      },
+      "zh": {
+        "text": "env 覆盖中,改文件不生效"
+      }
+    },
+    "storage.label.lastAutoClean": {
+      "en": {
+        "text": "Last auto-clean"
+      },
+      "zh": {
+        "text": "上次自动清理"
+      }
+    },
+    "storage.placeholder.retention": {
+      "en": {
+        "text": "0 = keep forever"
+      },
+      "zh": {
+        "text": "0 = 永不清理"
+      }
+    },
+    "storage.status.applied": {
+      "en": {
+        "text": "Applied"
+      },
+      "zh": {
+        "text": "已生效"
+      }
+    },
+    "storage.status.autoCleanOff": {
+      "en": {
+        "text": "Auto-clean is off, 0 keeps everything"
+      },
+      "zh": {
+        "text": "自动清理已关闭，0 为永不"
+      }
+    },
+    "storage.status.browserCleared": {
+      "en": {
+        "text": "Browser cache cleared"
+      },
+      "zh": {
+        "text": "浏览器缓存已清"
+      }
+    },
+    "storage.status.lastRun": {
+      "en": {
+        "text": "{rel} · purged {count} sessions"
+      },
+      "zh": {
+        "text": "{rel} · 已清理 {count} 个会话"
+      }
+    },
+    "storage.status.loadingCache": {
+      "en": {
+        "text": "Loading cache info…"
+      },
+      "zh": {
+        "text": "加载缓存信息…"
+      }
+    },
+    "storage.status.notRunYet": {
+      "en": {
+        "text": "Not run yet"
+      },
+      "zh": {
+        "text": "尚未运行"
+      }
+    },
+    "storage.title.pane": {
+      "en": {
+        "text": "Storage"
+      },
+      "zh": {
+        "text": "存储"
       }
     },
     "sunx.field.charter": {

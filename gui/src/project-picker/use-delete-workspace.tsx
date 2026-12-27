@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Folder } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
 import { CardCopy } from '../components/project-row-ui';
@@ -62,29 +62,29 @@ export function useDeleteWorkspace(
 
   const deleteDialog = deleteDlg === null ? null : (
     <ModalShell
-      title={t('Delete workspace project', '删除工作区项目')}
+      title={msg('project.ops.delete.title')}
       onClose={() => { if (deleteDlg.deleting !== true) setDeleteDlg(null); }}
       modifier="sx-turn-confirm"
       portal
       closeButton={false}
     >
       <div className="sx-turn-confirm-body">
-        <p>{t(`Delete project "${deleteDlg.name}"?`, `删除项目「${deleteDlg.name}」?`)}</p>
+        <p>{msg('project.ops.delete.confirm', { name: deleteDlg.name })}</p>
         {deleteDlg.refs === null ? (
-          <p className="sx-turn-confirm-note">{t('Checking references…', '正在检查引用…')}</p>
+          <p className="sx-turn-confirm-note">{msg('project.ops.delete.checkingRefs')}</p>
         ) : (
           <>
             {deleteDlg.refs.channels.length > 0 && (
               <>
                 <p className="sx-turn-confirm-note" style={{ color: 'var(--err)' }}>
-                  {t('Channels still bound to this project. Delete them or switch their workspace first:', '以下通道仍绑定该项目,请先删除通道或在设置中更换其工作区绑定:')}
+                  {msg('project.ops.delete.channelsBound')}
                 </p>
                 <ul className="sx-turn-confirm-files">
                   {deleteDlg.refs.channels.map((c) => (
                     <li key={c.name}>
                       <span>{c.name}</span>
                       <span className="sx-turn-confirm-tag">{c.platform}</span>
-                      <CardCopy text={c.name} label={t('Copy channel name', '复制通道名')} />
+                      <CardCopy text={c.name} label={msg('project.ops.copy.channelName')} />
                     </li>
                   ))}
                 </ul>
@@ -93,7 +93,7 @@ export function useDeleteWorkspace(
             {deleteDlg.refs.sessions.count > 0 ? (
               <>
                 <p className="sx-turn-confirm-note" style={{ color: deleteDlg.refs.channels.length > 0 ? undefined : 'var(--err)' }}>
-                  {t(`This project still has ${deleteDlg.refs.sessions.count} sessions. Delete them in the sidebar first:`, `该项目仍有 ${deleteDlg.refs.sessions.count} 个会话,请先在侧栏项目组中删除这些会话:`)}
+                  {msg('project.ops.delete.sessionsBound', { count: deleteDlg.refs.sessions.count })}
                 </p>
                 <ul className="sx-turn-confirm-files">
                   {deleteDlg.refs.sessions.items.map((s, i) => {
@@ -109,18 +109,18 @@ export function useDeleteWorkspace(
                           {s.parent}
                         </span>
                       </span>
-                      <CardCopy text={s.title} label={t('Copy session title', '复制会话标题')} />
+                      <CardCopy text={s.title} label={msg('project.ops.copy.sessionTitle')} />
                     </li>
                     );
                   })}
                 </ul>
               </>
             ) : (
-              <p className="sx-turn-confirm-note">{t('No sessions in this project.', '该项目暂无会话。')}</p>
+              <p className="sx-turn-confirm-note">{msg('project.ops.delete.noSessions')}</p>
             )}
             {deleteDlg.refs.sessions.count === 0 && deleteDlg.refs.channels.length === 0 && (
               <p className="sx-turn-confirm-note">
-                {t('Deleting removes the project from the picker and clears its saved app data. Your project source folder is not touched.', '删除将移除工作区项目并清理其应用持久化数据（注册档/会话/记忆/任务账本），不会删除项目源文件夹中的文件。')}
+                {msg('project.ops.delete.note')}
               </p>
             )}
           </>
@@ -133,14 +133,14 @@ export function useDeleteWorkspace(
           if (blocked) {
             return (
               <button type="button" onClick={() => setDeleteDlg(null)}>
-                {t('Got it', '知道了')}
+                {msg('common.action.gotIt')}
               </button>
             );
           }
           return (
             <>
               <button type="button" disabled={deleteDlg.deleting === true} onClick={() => setDeleteDlg(null)}>
-                {t('Cancel', '取消')}
+                {msg('common.action.cancel')}
               </button>
               <button
                 type="button"
@@ -159,7 +159,7 @@ export function useDeleteWorkspace(
                   );
                 }}
               >
-                <BusyContent busy={deleteDlg.deleting === true}>{t('Delete workspace project', '删除工作区项目')}</BusyContent>
+                <BusyContent busy={deleteDlg.deleting === true}>{msg('project.ops.delete.title')}</BusyContent>
               </button>
             </>
           );
