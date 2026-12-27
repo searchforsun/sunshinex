@@ -118,6 +118,16 @@ export const settingsMessages = defineMessages({
     surface: 'button',
     context: 'Background image upload button label',
   },
+  'settings.aria.close': {
+    params: {},
+    surface: 'label',
+    context: 'Settings shell footer gear button accessible name and tooltip for closing settings',
+  },
+  'settings.aria.nav': {
+    params: {},
+    surface: 'label',
+    context: 'Settings shell navigation column accessible name',
+  },
   'settings.bubbleTheme.amber': {
     params: {},
     surface: 'label',
@@ -577,6 +587,16 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'error',
     context: 'Error thrown when project-level settings are saved without a project context',
+  },
+  'settings.globalRules.placeholder.example': {
+    params: {},
+    surface: 'label',
+    context: 'Global rules editor placeholder showing an example AGENTS.md skeleton when the file is empty',
+  },
+  'settings.globalRules.title': {
+    params: {},
+    surface: 'label',
+    context: 'Global rules pane heading for editing the global AGENTS.md',
   },
   'settings.group.appearance': {
     params: {},
@@ -1225,6 +1245,111 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Settings pane title for the models and providers pane',
   },
+  'settings.permissions.aria.add': {
+    params: { level: 'string', list: 'string' },
+    surface: 'label',
+    context: 'Permissions pane add-row input accessible name; list is the permission list key and level the scope column',
+  },
+  'settings.permissions.aria.addChip': {
+    params: { level: 'string', list: 'string' },
+    surface: 'label',
+    context: 'Permissions pane add-row submit button accessible name; list is the permission list key and level the scope column',
+  },
+  'settings.permissions.aria.browse': {
+    params: { level: 'string', list: 'string' },
+    surface: 'label',
+    context: 'Permissions pane trusted-directories browse button accessible name; list is the permission list key and level the scope column',
+  },
+  'settings.permissions.aria.remove': {
+    params: { level: 'string', list: 'string', value: 'string' },
+    surface: 'label',
+    context: 'Permissions pane chip remove button accessible name naming the list, scope column and rule value',
+  },
+  'settings.permissions.list.additionalDirs': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane trusted-directories list label carrying the settings key name',
+  },
+  'settings.permissions.list.additionalHosts': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane allowed-hosts list label carrying the settings key name',
+  },
+  'settings.permissions.list.allow': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane allow list label carrying the rule kind name',
+  },
+  'settings.permissions.list.deny': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane deny list label carrying the rule kind name',
+  },
+  'settings.permissions.note.evaluation': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane evaluation note explaining deny/allow/ask resolution and the new-sessions effective window',
+  },
+  'settings.permissions.placeholder.hosts': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane allowed-hosts input placeholder with the host pattern forms',
+  },
+  'settings.permissions.placeholder.rule': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane rule input placeholder with the Tool(specifier) form example',
+  },
+  'settings.permissions.state.empty': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane placeholder shown when a permission list has no entries',
+  },
+  'settings.permissions.status.loading': {
+    params: {},
+    surface: 'notice',
+    context: 'Permissions pane loading state shown while the permissions view is loading',
+  },
+  'settings.permissions.tip.additionalDirs': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane hover tip for the trusted-directories list explaining read/write resolution',
+  },
+  'settings.permissions.tip.additionalHosts': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane hover tip for the allowed-hosts list explaining proxy routing, host pattern forms and the new-sessions effective window',
+  },
+  'settings.permissions.tip.allow': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane hover tip for the allow list explaining matched actions skip approval',
+  },
+  'settings.permissions.tip.deny': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane hover tip for the deny list explaining matched actions are rejected outright',
+  },
+  'settings.permissions.warn.emptySpec': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane non-blocking warning that an empty Tool() specifier matches every action of the tool',
+  },
+  'settings.permissions.warn.leadSlash': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane warning that path rules never start with a slash and shows the valid path rule forms',
+  },
+  'settings.permissions.warn.relativeDir': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane non-blocking warning preferring an absolute directory path',
+  },
+  'settings.permissions.warn.syntax': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane warning that a bracketed rule that is not Tool(specifier) never matches',
+  },
   'settings.preview.bubbleBot': {
     params: {},
     surface: 'label',
@@ -1244,6 +1369,31 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'UI font preview glyph coverage sample line',
+  },
+  'settings.raw.action.verifySave': {
+    params: {},
+    surface: 'button',
+    context: 'Raw pane save button label emphasizing server-side validation before write',
+  },
+  'settings.raw.field.file': {
+    params: {},
+    surface: 'label',
+    context: 'Raw pane file select label naming the edited config file',
+  },
+  'settings.raw.placeholder.mcp': {
+    params: {},
+    surface: 'label',
+    context: 'Raw pane mcp.json editor placeholder showing an example mcpServers skeleton when the file is empty',
+  },
+  'settings.raw.placeholder.settings': {
+    params: {},
+    surface: 'label',
+    context: 'Raw pane settings.json editor placeholder showing an example providers skeleton when the file is empty',
+  },
+  'settings.raw.title': {
+    params: {},
+    surface: 'label',
+    context: 'Raw pane heading for the advanced raw-editing page',
   },
   'settings.row.appBackground': {
     params: {},
@@ -1360,6 +1510,116 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Settings scope select synthetic row for the cross-project view',
+  },
+  'settings.skills.aria.load': {
+    params: { id: 'string' },
+    surface: 'label',
+    context: 'Skills pane load switch accessible name for the skill id {id}',
+  },
+  'settings.skills.filter.all': {
+    params: {},
+    surface: 'label',
+    context: 'Skills pane source filter option for all sources',
+  },
+  'settings.skills.hint.envLocked': {
+    params: {},
+    surface: 'description',
+    context: 'Skills pane load switch tooltip when disabledSkills is overridden by an exported env variable',
+  },
+  'settings.skills.search.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Skills pane toolbar search input placeholder',
+  },
+  'settings.skills.source.learned': {
+    params: {},
+    surface: 'label',
+    context: 'Skills pane section and source filter label for learned skills',
+  },
+  'settings.skills.state.disabled': {
+    params: {},
+    surface: 'label',
+    context: 'Skills pane load switch tooltip when the skill is disabled and not loaded',
+  },
+  'settings.skills.state.loaded': {
+    params: {},
+    surface: 'label',
+    context: 'Skills pane load switch tooltip when the skill is loaded',
+  },
+  'settings.skills.state.shadowedByGlobal': {
+    params: {},
+    surface: 'label',
+    context: 'Skills pane shadow tag when a global-scope skill shadows this skill by id',
+  },
+  'settings.skills.state.shadowedByLearned': {
+    params: {},
+    surface: 'label',
+    context: 'Skills pane shadow tag when a learned skill shadows this skill by id',
+  },
+  'settings.skills.state.shadowedByPlugin': {
+    params: {},
+    surface: 'label',
+    context: 'Skills pane shadow tag when a plugin skill shadows this skill by id',
+  },
+  'settings.skills.state.shadowedBySource': {
+    params: { source: 'string' },
+    surface: 'label',
+    context: 'Skills pane shadow tag fallback naming the shadowing source for sources without a dedicated key',
+  },
+  'settings.skills.status.count': {
+    params: { count: 'number' },
+    surface: 'label',
+    context: 'Skills pane section header count of skills in the section',
+  },
+  'settings.skills.status.empty': {
+    params: {},
+    surface: 'notice',
+    context: 'Skills pane empty state when no skills are loaded at all',
+  },
+  'settings.skills.status.loading': {
+    params: {},
+    surface: 'notice',
+    context: 'Skills pane loading state shown while the skill list is loading',
+  },
+  'settings.skills.status.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Skills pane empty state when the search or source filter matches no skill',
+  },
+  'settings.source.builtin': {
+    params: {},
+    surface: 'label',
+    context: 'Source badge label for a bundled built-in plugin',
+  },
+  'settings.source.title.builtin': {
+    params: {},
+    surface: 'description',
+    context: 'Source badge hover tip explaining a bundled built-in plugin ships with the app',
+  },
+  'settings.source.title.env': {
+    params: {},
+    surface: 'description',
+    context: 'Source badge hover tip explaining an env override has the highest priority',
+  },
+  'settings.source.title.global': {
+    params: {},
+    surface: 'description',
+    context: 'Source badge hover tip explaining a global value comes from the user settings file',
+  },
+  'settings.source.title.project': {
+    params: {},
+    surface: 'description',
+    context: 'Source badge hover tip explaining a project value comes from the project settings file',
+  },
+  'settings.source.title.user': {
+    params: {},
+    surface: 'description',
+    context: 'Source badge hover tip explaining a user plugin lives in the user plugins directory',
+  },
+  'settings.source.user': {
+    params: {},
+    surface: 'label',
+    context: 'Source badge label for a user-level plugin',
   },
   'settings.status.loading': {
     params: {},

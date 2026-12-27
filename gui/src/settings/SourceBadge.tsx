@@ -7,16 +7,17 @@
  * 键值域加宽为加法(既有四态消费面不受扰)。
  */
 
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 type SettingsSource = 'env' | 'project' | 'global' | 'default' | 'builtin' | 'user';
 
-/** 非默认五态的文案与说明(default 无徽标不载;双语对渲染期 t() 求值——G14.213 设置面 i18n) */
-const BADGES: Record<Exclude<SettingsSource, 'default'>, { en: string; zh: string; titleEn: string; titleZh: string }> = {
-  env: { en: 'env', zh: 'env', titleEn: 'Overridden by env (highest priority)', titleZh: '环境变量覆盖(优先级最高)' },
-  project: { en: 'Project', zh: '项目', titleEn: 'Project settings (project settings file)', titleZh: '项目级配置(项目 settings 文件)' },
-  global: { en: 'Global', zh: '全局', titleEn: 'Global settings (user settings file)', titleZh: '全局配置(用户级 settings 文件)' },
-  builtin: { en: 'Builtin', zh: '内置', titleEn: 'Bundled plugin (ships with the app)', titleZh: '应用内置插件(随包分发)' },
-  user: { en: 'User', zh: '用户', titleEn: 'User plugin (user plugins directory)', titleZh: '用户级插件(用户插件目录)' },
+/** 非默认五态的文案与说明(default 无徽标不载;双语渲染期 msg() 求值——G14.213 设置面 i18n) */
+const BADGES: Record<Exclude<SettingsSource, 'default'>, { labelKey?: MessageKey; label?: string; titleKey: MessageKey }> = {
+  env: { label: 'env', titleKey: 'settings.source.title.env' },
+  project: { labelKey: 'agent.scope.project', titleKey: 'settings.source.title.project' },
+  global: { labelKey: 'agent.scope.global', titleKey: 'settings.source.title.global' },
+  builtin: { labelKey: 'settings.source.builtin', titleKey: 'settings.source.title.builtin' },
+  user: { labelKey: 'settings.source.user', titleKey: 'settings.source.title.user' },
 };
 
 export interface SourceBadgeProps {
@@ -27,8 +28,8 @@ export function SourceBadge({ source }: SourceBadgeProps): JSX.Element {
   if (source === 'default') return <span className="sx-src-badge sx-src-default" />;
   const b = BADGES[source];
   return (
-    <span className={`sx-src-badge sx-src-${source}`} data-tip={t(b.titleEn, b.titleZh)}>
-      {t(b.en, b.zh)}
+    <span className={`sx-src-badge sx-src-${source}`} data-tip={msg(b.titleKey)}>
+      {b.labelKey !== undefined ? msg(b.labelKey) : (b.label ?? '')}
     </span>
   );
 }

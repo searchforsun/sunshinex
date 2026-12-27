@@ -121,7 +121,7 @@ describe('PromptsPane(提示词策略,上下文与记忆组)', () => {
     expect(screen.getByRole('button', { name: 'Settings scope' })).toBeDefined();
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Customize in chat' })).toBeNull();
-    // 槽位一行说明(SLOT_DESC id 键映射;含批二新增三槽)
+    // 槽位一行说明(词库键 id 映射;含批二新增三槽)
     expect(within(rowOf('Memory extraction')).getByText('How conversations are distilled into memory entries (one-shot background pipeline call).')).toBeDefined();
     expect(within(rowOf('Compaction summary')).getByText('How compaction summarizes the conversation when the context budget fills.')).toBeDefined();
     expect(within(rowOf('/init writing norms')).getByText('How /init analyzes the repository and writes AGENTS.md.')).toBeDefined();

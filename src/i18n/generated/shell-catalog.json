@@ -53,6 +53,22 @@
         "text": "启用 {name}"
       }
     },
+    "agent.executor.followMain": {
+      "en": {
+        "text": "Follow main conversation"
+      },
+      "zh": {
+        "text": "跟随主对话"
+      }
+    },
+    "agent.executor.title": {
+      "en": {
+        "text": "Subagent model"
+      },
+      "zh": {
+        "text": "子智能体模型"
+      }
+    },
     "agent.external.action.addEnv": {
       "en": {
         "text": "+ Add env"
@@ -1805,6 +1821,14 @@
         "text": "版本"
       }
     },
+    "common.status.copied": {
+      "en": {
+        "text": "Copied"
+      },
+      "zh": {
+        "text": "已复制"
+      }
+    },
     "common.status.default": {
       "en": {
         "text": "Default"
@@ -2814,6 +2838,302 @@
         "text": "恢复轮跳过：会话忙"
       }
     },
+    "plugin.aria.toolToggles": {
+      "en": {
+        "text": "Tool toggles"
+      },
+      "zh": {
+        "text": "工具开关"
+      }
+    },
+    "plugin.chip.platformUnsupported": {
+      "en": {
+        "text": " · platform not supported"
+      },
+      "zh": {
+        "text": " · 平台不支持"
+      }
+    },
+    "plugin.chip.tools": {
+      "en": {
+        "text": " · tools ×{count}"
+      },
+      "zh": {
+        "text": " · 工具 ×{count}"
+      }
+    },
+    "plugin.chip.version": {
+      "en": {
+        "text": "v{version}"
+      },
+      "zh": {
+        "text": "v{version}"
+      }
+    },
+    "plugin.error.configNotObject": {
+      "en": {
+        "text": "Config must be a JSON object"
+      },
+      "zh": {
+        "text": "配置必须是 JSON 对象"
+      }
+    },
+    "plugin.error.invalidJson": {
+      "en": {
+        "text": "Invalid JSON: {message}"
+      },
+      "zh": {
+        "text": "JSON 非法: {message}"
+      }
+    },
+    "plugin.error.invalidNumber": {
+      "en": {
+        "text": "Invalid number for {key}: {value}"
+      },
+      "zh": {
+        "text": "{key} 不是合法数字: {value}"
+      }
+    },
+    "plugin.field.configJson": {
+      "en": {
+        "text": "Config JSON"
+      },
+      "zh": {
+        "text": "配置 JSON"
+      }
+    },
+    "plugin.label.useSystemBrowser": {
+      "en": {
+        "text": "Use system browser"
+      },
+      "zh": {
+        "text": "使用系统浏览器"
+      }
+    },
+    "plugin.modal.configure": {
+      "en": {
+        "text": "Configure {name}"
+      },
+      "zh": {
+        "text": "配置 {name}"
+      }
+    },
+    "plugin.placeholder.enterValue": {
+      "en": {
+        "text": "Enter value"
+      },
+      "zh": {
+        "text": "输入值"
+      }
+    },
+    "plugin.search.placeholder": {
+      "en": {
+        "text": "Search plugins"
+      },
+      "zh": {
+        "text": "搜索插件"
+      }
+    },
+    "plugin.state.platformUnsupported": {
+      "en": {
+        "text": "Platform not supported"
+      },
+      "zh": {
+        "text": "平台不支持"
+      }
+    },
+    "plugin.status.empty": {
+      "en": {
+        "text": "No plugins."
+      },
+      "zh": {
+        "text": "无已装载插件。"
+      }
+    },
+    "plugin.status.loadWarnings": {
+      "en": {
+        "text": "{count} plugin load warning(s)"
+      },
+      "zh": {
+        "text": "{count} 条插件装载告警"
+      }
+    },
+    "plugin.status.loading": {
+      "en": {
+        "text": "Loading plugins…"
+      },
+      "zh": {
+        "text": "加载插件清单…"
+      }
+    },
+    "plugin.tab.tools": {
+      "en": {
+        "text": "Tools"
+      },
+      "zh": {
+        "text": "工具"
+      }
+    },
+    "prompt.action.customizeInChat": {
+      "en": {
+        "text": "Customize in chat"
+      },
+      "zh": {
+        "text": "在会话中定制"
+      }
+    },
+    "prompt.notice.restoreFailed": {
+      "en": {
+        "text": "Restore failed — the override file may already be gone"
+      },
+      "zh": {
+        "text": "恢复失败——覆盖档可能已被移除"
+      }
+    },
+    "prompt.notice.restored": {
+      "en": {
+        "text": "Restored to built-in default (new sessions / next call)"
+      },
+      "zh": {
+        "text": "已恢复内置默认（新会话/下一次调用生效）"
+      }
+    },
+    "prompt.placeholder.body": {
+      "en": {
+        "text": "Write the prompt policy text here"
+      },
+      "zh": {
+        "text": "在此填写提示词策略正文"
+      }
+    },
+    "prompt.search.placeholder": {
+      "en": {
+        "text": "Search prompt policies"
+      },
+      "zh": {
+        "text": "搜索提示词策略"
+      }
+    },
+    "prompt.slot.compaction.title": {
+      "en": {
+        "text": "Compaction summary"
+      },
+      "zh": {
+        "text": "压缩摘要策略"
+      }
+    },
+    "prompt.slot.init-guide.title": {
+      "en": {
+        "text": "/init writing norms"
+      },
+      "zh": {
+        "text": "/init 写法策略"
+      }
+    },
+    "prompt.slot.learned-distill.title": {
+      "en": {
+        "text": "Skill distillation"
+      },
+      "zh": {
+        "text": "技能沉淀策略"
+      }
+    },
+    "prompt.slot.memory-consolidation.title": {
+      "en": {
+        "text": "Memory consolidation"
+      },
+      "zh": {
+        "text": "记忆整理策略"
+      }
+    },
+    "prompt.slot.memory-extraction.title": {
+      "en": {
+        "text": "Memory extraction"
+      },
+      "zh": {
+        "text": "记忆提取策略"
+      }
+    },
+    "prompt.slot.plan-doc.title": {
+      "en": {
+        "text": "Plan document structure"
+      },
+      "zh": {
+        "text": "计划书结构策略"
+      }
+    },
+    "prompt.slot.sunx-strategy.title": {
+      "en": {
+        "text": "Sunx orchestration strategy"
+      },
+      "zh": {
+        "text": "Sunx 编排策略"
+      }
+    },
+    "prompt.status.loading": {
+      "en": {
+        "text": "Loading prompt policies…"
+      },
+      "zh": {
+        "text": "加载提示词策略…"
+      }
+    },
+    "prompt.strategy.compaction.description": {
+      "en": {
+        "text": "How compaction summarizes the conversation when the context budget fills."
+      },
+      "zh": {
+        "text": "长会话触顶压缩时的摘要写作策略。"
+      }
+    },
+    "prompt.strategy.init-guide.description": {
+      "en": {
+        "text": "How /init analyzes the repository and writes AGENTS.md."
+      },
+      "zh": {
+        "text": "/init 分析仓库并撰写 AGENTS.md 的写作策略。"
+      }
+    },
+    "prompt.strategy.learned-distill.description": {
+      "en": {
+        "text": "How session experience is distilled into reusable learned skills."
+      },
+      "zh": {
+        "text": "会话经验提炼为学习级技能的沉淀策略。"
+      }
+    },
+    "prompt.strategy.memory-consolidation.description": {
+      "en": {
+        "text": "How memory entries are merged and superseded during consolidation."
+      },
+      "zh": {
+        "text": "记忆条目合并与汰换的整理策略（后台管线一次性调用）。"
+      }
+    },
+    "prompt.strategy.memory-extraction.description": {
+      "en": {
+        "text": "How conversations are distilled into memory entries (one-shot background pipeline call)."
+      },
+      "zh": {
+        "text": "会话内容提炼为记忆条目的提取策略（后台管线一次性调用）。"
+      }
+    },
+    "prompt.strategy.plan-doc.description": {
+      "en": {
+        "text": "Structure of the plan document submitted via exit_plan (plan mode)."
+      },
+      "zh": {
+        "text": "计划模式经 exit_plan 交稿的计划书结构策略。"
+      }
+    },
+    "prompt.strategy.sunx-strategy.description": {
+      "en": {
+        "text": "Dispatch-count guidance and ask-first boundary for Sunx orchestration sessions."
+      },
+      "zh": {
+        "text": "Sunx 编排会话的分派路数与问询边界指引。"
+      }
+    },
     "provider.action.addModel": {
       "en": {
         "text": "+ Add model"
@@ -3424,6 +3744,22 @@
       },
       "zh": {
         "text": "上传图片"
+      }
+    },
+    "settings.aria.close": {
+      "en": {
+        "text": "Close settings"
+      },
+      "zh": {
+        "text": "关闭设置"
+      }
+    },
+    "settings.aria.nav": {
+      "en": {
+        "text": "settings"
+      },
+      "zh": {
+        "text": "设置"
       }
     },
     "settings.bubbleTheme.amber": {
@@ -4160,6 +4496,22 @@
       },
       "zh": {
         "text": "项目级配置需项目上下文——请在项目内打开设置再修改"
+      }
+    },
+    "settings.globalRules.placeholder.example": {
+      "en": {
+        "text": "Example:\n# Conventions\n- Always respond in Chinese\n- Prefer small, reviewed changes"
+      },
+      "zh": {
+        "text": "示例:\n# 规范\n- 全程中文回复\n- 小步修改，逐条评审"
+      }
+    },
+    "settings.globalRules.title": {
+      "en": {
+        "text": "Global norms (AGENTS.md)"
+      },
+      "zh": {
+        "text": "全局规范(AGENTS.md)"
       }
     },
     "settings.group.appearance": {
@@ -5248,6 +5600,174 @@
         "text": "只读"
       }
     },
+    "settings.permissions.aria.add": {
+      "en": {
+        "text": "add {list} ({level})"
+      },
+      "zh": {
+        "text": "添加 {list} ({level})"
+      }
+    },
+    "settings.permissions.aria.addChip": {
+      "en": {
+        "text": "+ Add {list} ({level})"
+      },
+      "zh": {
+        "text": "+ 添加 {list} ({level})"
+      }
+    },
+    "settings.permissions.aria.browse": {
+      "en": {
+        "text": "browse {list} ({level})"
+      },
+      "zh": {
+        "text": "浏览 {list} ({level})"
+      }
+    },
+    "settings.permissions.aria.remove": {
+      "en": {
+        "text": "remove {list} ({level}) {value}"
+      },
+      "zh": {
+        "text": "移除 {list} ({level}) {value}"
+      }
+    },
+    "settings.permissions.list.additionalDirs": {
+      "en": {
+        "text": "Trusted directories"
+      },
+      "zh": {
+        "text": "信任目录 (additionalDirs)"
+      }
+    },
+    "settings.permissions.list.additionalHosts": {
+      "en": {
+        "text": "Allowed hosts"
+      },
+      "zh": {
+        "text": "放行域名 (additionalHosts)"
+      }
+    },
+    "settings.permissions.list.allow": {
+      "en": {
+        "text": "Allow"
+      },
+      "zh": {
+        "text": "允许 (allow)"
+      }
+    },
+    "settings.permissions.list.deny": {
+      "en": {
+        "text": "Deny"
+      },
+      "zh": {
+        "text": "拒绝 (deny)"
+      }
+    },
+    "settings.permissions.note.evaluation": {
+      "en": {
+        "text": "Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions."
+      },
+      "zh": {
+        "text": "命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。"
+      }
+    },
+    "settings.permissions.placeholder.hosts": {
+      "en": {
+        "text": "example.com or *.example.com"
+      },
+      "zh": {
+        "text": "example.com 或 *.example.com"
+      }
+    },
+    "settings.permissions.placeholder.rule": {
+      "en": {
+        "text": "Rule: Tool(specifier), e.g. Bash(pnpm test*)"
+      },
+      "zh": {
+        "text": "规则形态 Tool(specifier)，如 Bash(pnpm test*)"
+      }
+    },
+    "settings.permissions.state.empty": {
+      "en": {
+        "text": "(empty)"
+      },
+      "zh": {
+        "text": "(空)"
+      }
+    },
+    "settings.permissions.status.loading": {
+      "en": {
+        "text": "Loading permissions…"
+      },
+      "zh": {
+        "text": "加载权限…"
+      }
+    },
+    "settings.permissions.tip.additionalDirs": {
+      "en": {
+        "text": "Additional trusted directories: reads inside are allowed, writes follow the permission mode"
+      },
+      "zh": {
+        "text": "追加信任目录：目录内读直放、写按当前权限档"
+      }
+    },
+    "settings.permissions.tip.additionalHosts": {
+      "en": {
+        "text": "Outbound connections to matched hosts go through the proxy (networkPolicy on); forms: example.com / *.example.com / **.example.com. Changes apply to new sessions."
+      },
+      "zh": {
+        "text": "命中域名的网络出站经代理放行（networkPolicy on 时）：example.com / *.example.com / **.example.com 三形。变更对新会话生效。"
+      }
+    },
+    "settings.permissions.tip.allow": {
+      "en": {
+        "text": "Matched actions run without approval (hard safety floors still apply)"
+      },
+      "zh": {
+        "text": "命中的操作免审批直放（硬底线除外）"
+      }
+    },
+    "settings.permissions.tip.deny": {
+      "en": {
+        "text": "Matched actions are rejected; allow rules cannot override this list"
+      },
+      "zh": {
+        "text": "命中的操作直接拒绝，allow 抵消不了"
+      }
+    },
+    "settings.permissions.warn.emptySpec": {
+      "en": {
+        "text": "Empty specifier matches every action of this tool"
+      },
+      "zh": {
+        "text": "空 specifier 匹配该工具全部操作"
+      }
+    },
+    "settings.permissions.warn.leadSlash": {
+      "en": {
+        "text": "Path rules never start with / — use repo-relative (docs/**) or drive-absolute (D:/docs/**)"
+      },
+      "zh": {
+        "text": "路径规则不以 / 开头——用仓库相对（docs/**）或盘符绝对（D:/docs/**）形态"
+      }
+    },
+    "settings.permissions.warn.relativeDir": {
+      "en": {
+        "text": "Prefer an absolute path (relative paths resolve against the daemon working directory)"
+      },
+      "zh": {
+        "text": "建议绝对路径（相对路径按运行目录解析）"
+      }
+    },
+    "settings.permissions.warn.syntax": {
+      "en": {
+        "text": "Not a Tool(specifier) rule — it never matches anything"
+      },
+      "zh": {
+        "text": "非 Tool(specifier) 形态——该规则永不生效"
+      }
+    },
     "settings.preview.bubbleBot": {
       "en": {
         "text": "Assistant response stays on the page surface."
@@ -5278,6 +5798,46 @@
       },
       "zh": {
         "text": "界面字体预览：清晰、克制、易读。 !@#$%&*()[]{}<>+-=/"
+      }
+    },
+    "settings.raw.action.verifySave": {
+      "en": {
+        "text": "Verify & save"
+      },
+      "zh": {
+        "text": "验证并保存"
+      }
+    },
+    "settings.raw.field.file": {
+      "en": {
+        "text": "File"
+      },
+      "zh": {
+        "text": "文件"
+      }
+    },
+    "settings.raw.placeholder.mcp": {
+      "en": {
+        "text": "Example:\n{\n  \"mcpServers\": {\n    \"browser-use\": { \"command\": \"npx\", \"args\": [\"-y\", \"@playwright/mcp@latest\"] },\n    \"remote\": { \"url\": \"http://127.0.0.1:8808/mcp\", \"transport\": \"http\" }\n  }\n}"
+      },
+      "zh": {
+        "text": "示例:\n{\n  \"mcpServers\": {\n    \"browser-use\": { \"command\": \"npx\", \"args\": [\"-y\", \"@playwright/mcp@latest\"] },\n    \"remote\": { \"url\": \"http://127.0.0.1:8808/mcp\", \"transport\": \"http\" }\n  }\n}"
+      }
+    },
+    "settings.raw.placeholder.settings": {
+      "en": {
+        "text": "Example:\n{\n  \"version\": 1,\n  \"tier\": \"medium\",\n  \"reasoningEffort\": \"medium\",\n  \"providers\": [\n    {\n      \"name\": \"bigmodel\",\n      \"baseUrl\": \"https://open.bigmodel.cn/api/coding/paas/v4\",\n      \"models\": [{ \"model\": \"glm-5.3\", \"tier\": \"medium\" }]\n    }\n  ]\n}"
+      },
+      "zh": {
+        "text": "示例:\n{\n  \"version\": 1,\n  \"tier\": \"medium\",\n  \"reasoningEffort\": \"medium\",\n  \"providers\": [\n    {\n      \"name\": \"bigmodel\",\n      \"baseUrl\": \"https://open.bigmodel.cn/api/coding/paas/v4\",\n      \"models\": [{ \"model\": \"glm-5.3\", \"tier\": \"medium\" }]\n    }\n  ]\n}"
+      }
+    },
+    "settings.raw.title": {
+      "en": {
+        "text": "Advanced (raw editing)"
+      },
+      "zh": {
+        "text": "高级(原始编辑)"
       }
     },
     "settings.row.appBackground": {
@@ -5470,6 +6030,182 @@
       },
       "zh": {
         "text": "全部项目"
+      }
+    },
+    "settings.skills.aria.load": {
+      "en": {
+        "text": "Load skill {id}"
+      },
+      "zh": {
+        "text": "加载技能 {id}"
+      }
+    },
+    "settings.skills.filter.all": {
+      "en": {
+        "text": "All sources"
+      },
+      "zh": {
+        "text": "全部来源"
+      }
+    },
+    "settings.skills.hint.envLocked": {
+      "en": {
+        "text": "Set via exported SUNSHINEX_DISABLED_SKILLS env (read-only here)"
+      },
+      "zh": {
+        "text": "该键被导出环境变量覆盖,此处只读"
+      }
+    },
+    "settings.skills.search.placeholder": {
+      "en": {
+        "text": "Search skills…"
+      },
+      "zh": {
+        "text": "搜索技能…"
+      }
+    },
+    "settings.skills.source.learned": {
+      "en": {
+        "text": "Learned"
+      },
+      "zh": {
+        "text": "学习沉淀"
+      }
+    },
+    "settings.skills.state.disabled": {
+      "en": {
+        "text": "Disabled — not loaded"
+      },
+      "zh": {
+        "text": "已停用——不装载"
+      }
+    },
+    "settings.skills.state.loaded": {
+      "en": {
+        "text": "Loaded"
+      },
+      "zh": {
+        "text": "已装载"
+      }
+    },
+    "settings.skills.state.shadowedByGlobal": {
+      "en": {
+        "text": "Shadowed by global"
+      },
+      "zh": {
+        "text": "被全局遮蔽"
+      }
+    },
+    "settings.skills.state.shadowedByLearned": {
+      "en": {
+        "text": "Shadowed by learned"
+      },
+      "zh": {
+        "text": "被学习沉淀遮蔽"
+      }
+    },
+    "settings.skills.state.shadowedByPlugin": {
+      "en": {
+        "text": "Shadowed by plugin"
+      },
+      "zh": {
+        "text": "被插件遮蔽"
+      }
+    },
+    "settings.skills.state.shadowedBySource": {
+      "en": {
+        "text": "Shadowed by {source}"
+      },
+      "zh": {
+        "text": "被{source}遮蔽"
+      }
+    },
+    "settings.skills.status.count": {
+      "en": {
+        "text": "{count} skills"
+      },
+      "zh": {
+        "text": "{count} 个技能"
+      }
+    },
+    "settings.skills.status.empty": {
+      "en": {
+        "text": "No skills loaded."
+      },
+      "zh": {
+        "text": "无已装载技能。"
+      }
+    },
+    "settings.skills.status.loading": {
+      "en": {
+        "text": "Loading skills…"
+      },
+      "zh": {
+        "text": "加载技能清单…"
+      }
+    },
+    "settings.skills.status.noMatches": {
+      "en": {
+        "text": "No matching skills."
+      },
+      "zh": {
+        "text": "无匹配技能。"
+      }
+    },
+    "settings.source.builtin": {
+      "en": {
+        "text": "Builtin"
+      },
+      "zh": {
+        "text": "内置"
+      }
+    },
+    "settings.source.title.builtin": {
+      "en": {
+        "text": "Bundled plugin (ships with the app)"
+      },
+      "zh": {
+        "text": "应用内置插件(随包分发)"
+      }
+    },
+    "settings.source.title.env": {
+      "en": {
+        "text": "Overridden by env (highest priority)"
+      },
+      "zh": {
+        "text": "环境变量覆盖(优先级最高)"
+      }
+    },
+    "settings.source.title.global": {
+      "en": {
+        "text": "Global settings (user settings file)"
+      },
+      "zh": {
+        "text": "全局配置(用户级 settings 文件)"
+      }
+    },
+    "settings.source.title.project": {
+      "en": {
+        "text": "Project settings (project settings file)"
+      },
+      "zh": {
+        "text": "项目级配置(项目 settings 文件)"
+      }
+    },
+    "settings.source.title.user": {
+      "en": {
+        "text": "User plugin (user plugins directory)"
+      },
+      "zh": {
+        "text": "用户级插件(用户插件目录)"
+      }
+    },
+    "settings.source.user": {
+      "en": {
+        "text": "User"
+      },
+      "zh": {
+        "text": "用户"
       }
     },
     "settings.status.loading": {
@@ -5666,6 +6402,46 @@
         "description": "这个 Sunx 的品性与规则。"
       }
     },
+    "team.action.new": {
+      "en": {
+        "text": "New team"
+      },
+      "zh": {
+        "text": "新增团队"
+      }
+    },
+    "team.aria.addMember": {
+      "en": {
+        "text": "Add member"
+      },
+      "zh": {
+        "text": "添加成员"
+      }
+    },
+    "team.aria.delete": {
+      "en": {
+        "text": "Delete {id} {scope}"
+      },
+      "zh": {
+        "text": "删除 {id} {scope}"
+      }
+    },
+    "team.aria.edit": {
+      "en": {
+        "text": "Edit {id} {scope}"
+      },
+      "zh": {
+        "text": "编辑 {id} {scope}"
+      }
+    },
+    "team.aria.remove": {
+      "en": {
+        "text": "Remove {id}"
+      },
+      "zh": {
+        "text": "移除 {id}"
+      }
+    },
     "team.field.charter": {
       "en": {
         "text": "Team charter",
@@ -5674,6 +6450,142 @@
       "zh": {
         "text": "团队章程",
         "description": "这个团队的目标、流程与交接规则。"
+      }
+    },
+    "team.field.charterLabel": {
+      "en": {
+        "text": "Charter"
+      },
+      "zh": {
+        "text": "章程"
+      }
+    },
+    "team.field.id": {
+      "en": {
+        "text": "Id"
+      },
+      "zh": {
+        "text": "标识"
+      }
+    },
+    "team.field.lead": {
+      "en": {
+        "text": "Team leader"
+      },
+      "zh": {
+        "text": "团队领导者"
+      }
+    },
+    "team.hint.bodyLoadFailed": {
+      "en": {
+        "text": "Failed to load full body; fell back to preview: {error}"
+      },
+      "zh": {
+        "text": "章程全文装载失败,已回退预览:{error}"
+      }
+    },
+    "team.hint.bodyTruncated": {
+      "en": {
+        "text": "Body may exceed {cap} chars and was preview-truncated — rewrite the full body before saving, or edit teams/{id}/team.md directly"
+      },
+      "zh": {
+        "text": "原文可能超过 {cap} 字符已被预览截断——请改写完整章程后保存,或直接编辑 teams/{id}/team.md 文件"
+      }
+    },
+    "team.hint.charterPlaceholder": {
+      "en": {
+        "text": "Team charter: goals, workflow and handoff rules"
+      },
+      "zh": {
+        "text": "团队章程：目标、流程与交接规则"
+      }
+    },
+    "team.hint.chooseFromExisting": {
+      "en": {
+        "text": "Choose from existing agents"
+      },
+      "zh": {
+        "text": "从已有智能体中选择"
+      }
+    },
+    "team.hint.descriptionPlaceholder": {
+      "en": {
+        "text": "One-line team purpose"
+      },
+      "zh": {
+        "text": "一句话说明团队用途"
+      }
+    },
+    "team.hint.idFormat": {
+      "en": {
+        "text": "id must match /^[a-z0-9]+(-[a-z0-9]+)*$/ (used as a directory name)"
+      },
+      "zh": {
+        "text": "id 须匹配 /^[a-z0-9]+(-[a-z0-9]+)*$/(用作目录名)"
+      }
+    },
+    "team.hint.membersRequired": {
+      "en": {
+        "text": "frontmatter.members required (non-empty array of agent ids)"
+      },
+      "zh": {
+        "text": "members 必填(非空 agent id 数组)"
+      }
+    },
+    "team.placeholder.filterMembers": {
+      "en": {
+        "text": "Filter members"
+      },
+      "zh": {
+        "text": "筛选成员"
+      }
+    },
+    "team.placeholder.selectAgent": {
+      "en": {
+        "text": "Select an agent"
+      },
+      "zh": {
+        "text": "选择智能体"
+      }
+    },
+    "team.search.placeholder": {
+      "en": {
+        "text": "Search teams"
+      },
+      "zh": {
+        "text": "搜索团队"
+      }
+    },
+    "team.status.empty": {
+      "en": {
+        "text": "No teams."
+      },
+      "zh": {
+        "text": "无团队。"
+      }
+    },
+    "team.status.loading": {
+      "en": {
+        "text": "Loading teams…"
+      },
+      "zh": {
+        "text": "加载团队清单…"
+      }
+    },
+    "team.status.noKnownAgents": {
+      "en": {
+        "text": "No known agents — create them on the Agents page first."
+      },
+      "zh": {
+        "text": "无已知智能体——请先在「智能体」页创建。"
+      }
+    },
+    "team.status.noMatchingAgents": {
+      "en": {
+        "text": "No matching agents"
+      },
+      "zh": {
+        "text": "无匹配智能体"
       }
     },
     "tui.status.ledger": {

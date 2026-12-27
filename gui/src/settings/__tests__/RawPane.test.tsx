@@ -8,7 +8,7 @@ import type { RawPaneConn } from '../RawPane';
  * conn 全桩(settingsRaw/putSettingsRaw/settings 三面,不出网),用例——①注入 scope=project+
  * root 仍恒读写全局省参(壳注入退役的钉测);②文件切换(settings→mcp)重读且保存同文件;
  * ③scope 注入变化不触发重读(单次挂载读一遍);④409 hint 呈现(保存拒绝错误原文行内 alert
- * 透出)。空态示例占位(RAW_EXAMPLES)随 content='' 显 placeholder,读取落定后即真值。
+ * 透出)。空态示例占位(词库占位键)随 content='' 显 placeholder,读取落定后即真值。
  * 测试基准语言钉 en(test-setup G14.104),断言单语 en。
  */
 

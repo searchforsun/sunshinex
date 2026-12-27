@@ -4,7 +4,8 @@ import ReactMarkdown from 'react-markdown';
 import { Check, Copy, SquarePen } from 'lucide-react';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS, keepUrl, mdComponentsPlain } from '../pages/chat/md-render';
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import type { SkillsGroup, SettingsView } from '../connection';
@@ -51,16 +52,16 @@ type SkillsTarget = 'all' | '' | string;
 /** 来源筛选项值 */
 type SourceFilter = 'all' | SkillsGroup['source'];
 
-/** 来源筛选项(值恒定;标签渲染期 t() 求值——G14.213 设置面 i18n,模块常量不冻结文案) */
-const SOURCE_FILTER_OPTIONS: ReadonlyArray<{ v: SourceFilter; en: string; zh: string }> = [
-  { v: 'all', en: 'All sources', zh: '全部来源' },
-  { v: 'project', en: 'Project', zh: '项目' },
-  { v: 'user', en: 'Global', zh: '全局' },
-  { v: 'learned', en: 'Learned', zh: '学习沉淀' },
-  { v: 'plugin', en: 'Plugins', zh: '插件' },
+/** 来源筛选项(值恒定;标签渲染期 msg() 求值——G14.213 设置面 i18n,模块常量不冻结文案) */
+const SOURCE_FILTER_OPTIONS: ReadonlyArray<{ v: SourceFilter; key: MessageKey }> = [
+  { v: 'all', key: 'settings.skills.filter.all' },
+  { v: 'project', key: 'agent.scope.project' },
+  { v: 'user', key: 'agent.scope.global' },
+  { v: 'learned', key: 'settings.skills.source.learned' },
+  { v: 'plugin', key: 'settings.nav.plugins' },
 ];
 const sourceFilterOptions = (): Array<{ v: SourceFilter; l: string }> =>
-  SOURCE_FILTER_OPTIONS.map((o) => ({ v: o.v, l: t(o.en, o.zh) }));
+  SOURCE_FILTER_OPTIONS.map((o) => ({ v: o.v, l: msg(o.key) }));
 
 interface SkillRow {
   readonly id: string;
@@ -245,7 +246,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
       const key = `${s.source}|${s.project ?? ''}`;
       let sec = map.get(key);
       if (sec === undefined) {
-        const srcLabel = s.source === 'project' ? t('Project', '项目') : s.source === 'user' ? t('Global', '全局') : s.source === 'plugin' ? t('Plugins', '插件') : t('Learned', '学习沉淀');
+        const srcLabel = s.source === 'project' ? msg('agent.scope.project') : s.source === 'user' ? msg('agent.scope.global') : s.source === 'plugin' ? msg('settings.nav.plugins') : msg('settings.skills.source.learned');
         sec = { rank: rank[s.source], label: s.project !== undefined ? `${srcLabel} · ${s.project}` : srcLabel, rows: [] };
         map.set(key, sec);
       }
@@ -269,7 +270,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
             框」):allowAllProjects=「全部项目」跨项目视图行;触发条前缀图标随选中目标;行编辑族/
             添加弹窗随 scopeConn 在座 */}
         <ScopeSelect root={target} onChange={pickTarget} allowAllProjects conn={scopeConn as ScopeSelectConn | undefined} />
-        <SearchBar value={query} onChange={setQuery} placeholder={t('Search skills…', '搜索技能…')} />
+        <SearchBar value={query} onChange={setQuery} placeholder={msg('settings.skills.search.placeholder')} />
         <div className="sx-skills-filter">
           <Select
             ariaLabel="skills source"
@@ -281,23 +282,23 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
         {/* 「在会话中创建」(与 Agents/Teams/Mcp 工具栏同款钮):退设置层回欢迎页
             预填示例提示词(默认全局作用域);本面无「+ 新增」——此钮即本面唯一创建入口 */}
         {onCreateInChat !== undefined && (
-          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+          <button type="button" className="sx-add-button sx-create-in-chat" aria-label={msg('common.action.createInChat')} onClick={onCreateInChat}>
             <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-            {t('Create in chat', '在会话中创建')}
+            {msg('common.action.createInChat')}
           </button>
         )}
       </div>
-      {filtered === null && loadError === '' && <p className="home-loading">{t('Loading skills…', '加载技能清单…')}</p>}
+      {filtered === null && loadError === '' && <p className="home-loading">{msg('settings.skills.status.loading')}</p>}
       {filtered !== null && filtered.length === 0 && (
         <p className="home-loading">
-          {query.trim() === '' && sourceFilter === 'all' ? t('No skills loaded.', '无已装载技能。') : t('No matching skills.', '无匹配技能。')}
+          {query.trim() === '' && sourceFilter === 'all' ? msg('settings.skills.status.empty') : msg('settings.skills.status.noMatches')}
         </p>
       )}
       {sections !== null && sections.length > 0 && sections.map((sec) => (
         <section key={`${sec.rank}:${sec.label}`} className="sx-skill-section" aria-label={sec.label}>
           <h3 className="sx-skill-section-head">
             {sec.label}
-            <span className="sx-skill-section-count">{t(`${sec.rows.length} skills`, `${sec.rows.length} 个技能`)}</span>
+            <span className="sx-skill-section-count">{msg('settings.skills.status.count', { count: sec.rows.length })}</span>
           </h3>
           <div className="sx-skill-grid">
             {sec.rows.map((s) => (
@@ -312,14 +313,14 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
                 {s.shadowedBy !== undefined && (
                   <span className="sx-shadow-tag">
                     {s.shadowedBy === 'project'
-                      ? t('Shadowed by project', '被项目遮蔽')
+                      ? msg('agent.status.shadowedByProject')
                       : s.shadowedBy === 'user'
-                        ? t('Shadowed by global', '被全局遮蔽')
+                        ? msg('settings.skills.state.shadowedByGlobal')
                         : s.shadowedBy === 'learned'
-                          ? t('Shadowed by learned', '被学习沉淀遮蔽')
+                          ? msg('settings.skills.state.shadowedByLearned')
                           : s.shadowedBy === 'plugin'
-                            ? t('Shadowed by plugin', '被插件遮蔽')
-                            : t(`Shadowed by ${s.shadowedBy}`, `被${s.shadowedBy}遮蔽`)}
+                            ? msg('settings.skills.state.shadowedByPlugin')
+                            : msg('settings.skills.state.shadowedBySource', { source: s.shadowedBy })}
                   </span>
                 )}
                 {/* 加载开关(「项目标签位置换开关,控制是否加载,默认开启」):
@@ -327,8 +328,8 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
                 <Switch
                   on={!off}
                   onToggle={() => toggleSkill(s)}
-                  ariaLabel={`${t('Load skill', '加载技能')} ${s.id}`}
-                  title={envLocked ? t('Set via exported SUNSHINEX_DISABLED_SKILLS env (read-only here)', '该键被导出环境变量覆盖,此处只读') : off ? t('Disabled — not loaded', '已停用——不装载') : t('Loaded', '已装载')}
+                  ariaLabel={msg('settings.skills.aria.load', { id: s.id })}
+                  title={envLocked ? msg('settings.skills.hint.envLocked') : off ? msg('settings.skills.state.disabled') : msg('settings.skills.state.loaded')}
                   disabled={envLocked || busyId !== null || s.sourceDir === undefined}
                 />
               </div>
@@ -383,7 +384,7 @@ function SkillPreviewModal({
       modifier="sx-skill-preview"
       headerActions={
         body !== null && (
-          <button type="button" className="files-act" aria-label={copied === 'ok' ? 'copied' : 'copy content'} data-tip={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')} onClick={() => copy(body)}>
+          <button type="button" className="files-act" aria-label={copied === 'ok' ? 'copied' : 'copy content'} data-tip={copied === 'ok' ? msg('common.status.copied') : msg('common.action.copy')} onClick={() => copy(body)}>
             {copied === 'ok' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />}
           </button>
         )
@@ -394,7 +395,7 @@ function SkillPreviewModal({
           {...(description !== undefined ? { description } : {})} {...(sourceDir !== undefined ? { directory: sourceDir } : {})}
           {...(metadata !== undefined ? { metadata } : {})} />
         {body === null ? (
-          <p className="home-loading">{t('Loading…', '加载中…')}</p>
+          <p className="home-loading">{msg('common.status.loading')}</p>
         ) : (
           <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={mdComponentsPlain}>
             {normalizeMarkdownLinkPaths(body)}

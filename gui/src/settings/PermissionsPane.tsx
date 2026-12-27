@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { ScopeSelect } from './components';
@@ -41,28 +41,28 @@ export interface PermissionsPaneConn {
   dirpicker?: DirPickerConn['dirpicker'];
 }
 
-/** 权限两列级别徽标文案(标签渲染期 t() 求值——G14.213,模块常量不冻结文案) */
+/** 权限两列级别徽标文案(标签渲染期 msg() 求值——G14.213,模块常量不冻结文案) */
 const PERM_LEVELS = ['project', 'global'] as const;
 type PermLevel = (typeof PERM_LEVELS)[number];
-const permLabel = (lv: PermLevel): string => (lv === 'project' ? t('Project', '项目') : t('Global', '全局'));
+const permLabel = (lv: PermLevel): string => (lv === 'project' ? msg('agent.scope.project') : msg('agent.scope.global'));
 
-/** 列表双语标签+语义悬浮提示(渲染期 t() 求值——G14.213):tip 承载不可推导的命中效果(L52 保留面) */
+/** 列表标签+语义悬浮提示(渲染期 msg() 求值——G14.213):tip 承载不可推导的命中效果(L52 保留面) */
 const permListLabel = (list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts'): string =>
   list === 'deny'
-    ? t('Deny', '拒绝 (deny)')
+    ? msg('settings.permissions.list.deny')
     : list === 'allow'
-      ? t('Allow', '允许 (allow)')
+      ? msg('settings.permissions.list.allow')
       : list === 'additionalDirs'
-        ? t('Trusted directories', '信任目录 (additionalDirs)')
-        : t('Allowed hosts', '放行域名 (additionalHosts)');
+        ? msg('settings.permissions.list.additionalDirs')
+        : msg('settings.permissions.list.additionalHosts');
 const permListTip = (list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts'): string =>
   list === 'deny'
-    ? t('Matched actions are rejected; allow rules cannot override this list', '命中的操作直接拒绝，allow 抵消不了')
+    ? msg('settings.permissions.tip.deny')
     : list === 'allow'
-      ? t('Matched actions run without approval (hard safety floors still apply)', '命中的操作免审批直放（硬底线除外）')
+      ? msg('settings.permissions.tip.allow')
       : list === 'additionalDirs'
-        ? t('Additional trusted directories: reads inside are allowed, writes follow the permission mode', '追加信任目录：目录内读直放、写按当前权限档')
-        : t('Outbound connections to matched hosts go through the proxy (networkPolicy on); forms: example.com / *.example.com / **.example.com. Changes apply to new sessions.', '命中域名的网络出站经代理放行（networkPolicy on 时）：example.com / *.example.com / **.example.com 三形。变更对新会话生效。');
+        ? msg('settings.permissions.tip.additionalDirs')
+        : msg('settings.permissions.tip.additionalHosts');
 
 /** permissions 四数组键(deny/allow/additionalDirs/additionalHosts;daemon PermissionConfig 同序) */
 const PERM_LISTS = ['deny', 'allow', 'additionalDirs', 'additionalHosts'] as const;
@@ -72,7 +72,7 @@ type PermList = (typeof PERM_LISTS)[number];
  *  条目非工具规则——不走 ruleWarnKind(域名/路径串无该形态,误报死规则) */
 const isRuleList = (list: PermList): boolean => list === 'deny' || list === 'allow';
 
-/** 规则校验判定(纯函数,文案经 ruleWarnText 渲染期 t()):
+/** 规则校验判定(纯函数,文案经 ruleWarnText 渲染期 msg()):
  *  - 'syntax':含括号但非 Tool(specifier) 形态——parseRule(/^(\w+)\((.*)\)$/) 解析不出即
  *    永不匹配(死规则;裸工具名无括号=合法,匹配该工具全部调用)
  *  - 'lead-slash':非 Bash/mcp 工具的 specifier 以 / 开头——pathGlobMatch 的 specifiers
@@ -88,13 +88,13 @@ function ruleWarnKind(rule: string): RuleWarnKind | null {
   return null;
 }
 
-/** 校验告警文案(渲染期 t() 求值) */
+/** 校验告警文案(渲染期 msg() 求值) */
 function ruleWarnText(kind: RuleWarnKind): string {
   return kind === 'syntax'
-    ? t('Not a Tool(specifier) rule — it never matches anything', '非 Tool(specifier) 形态——该规则永不生效')
+    ? msg('settings.permissions.warn.syntax')
     : kind === 'lead-slash'
-      ? t('Path rules never start with / — use repo-relative (docs/**) or drive-absolute (D:/docs/**)', '路径规则不以 / 开头——用仓库相对（docs/**）或盘符绝对（D:/docs/**）形态')
-      : t('Empty specifier matches every action of this tool', '空 specifier 匹配该工具全部操作');
+      ? msg('settings.permissions.warn.leadSlash')
+      : msg('settings.permissions.warn.emptySpec');
 }
 
 /** additionalDirs 相对路径软提示判据:无盘符/非 / 或 UNC 开头即视为非绝对(harness 侧按运行目录 resolve,易偏离本意) */
@@ -195,12 +195,12 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
         </div>
       )}
       {permsError !== '' && <p className="home-error" role="alert">{permsError}</p>}
-      {perms === null && permsError === '' && <p className="home-loading">{t('Loading permissions…', '加载权限…')}</p>}
+      {perms === null && permsError === '' && <p className="home-loading">{msg('settings.permissions.status.loading')}</p>}
       {perms !== null && (
         <>
           {/* 求值说明条:命中效果与生效时机均不可从 UI 推导(L52 保留面) */}
           <p className="sx-perms-note">
-            {t('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.', '命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。')}
+            {msg('settings.permissions.note.evaluation')}
           </p>
           <div className="sx-perms-cols">
             {PERM_LEVELS.map((level) => {
@@ -223,7 +223,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                           <dt data-tip={permListTip(list)}>{permListLabel(list)}</dt>
                           <dd>
                             {values.length === 0 ? (
-                              <span className="sx-perm-empty">{t('(empty)', '(空)')}</span>
+                              <span className="sx-perm-empty">{msg('settings.permissions.state.empty')}</span>
                             ) : (
                               <span className="sx-agent-chips sx-perm-chips">
                                 {values.map((x) => {
@@ -237,7 +237,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                         <button
                                           type="button"
                                           className="sx-perm-chip-x"
-                                          aria-label={`${t('remove', '移除')} ${list} (${level}) ${x}`}
+                                          aria-label={msg('settings.permissions.aria.remove', { list, level, value: x })}
                                           aria-busy={acting === `remove:${level}:${list}:${x}`}
                                           disabled={saving}
                                           onClick={() => runOp('remove', level, list, x)}
@@ -260,8 +260,8 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                       <input
                                         type="text"
                                         className="sx-setting-input"
-                                        aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
-                                        placeholder={t('Absolute directory path', '目录绝对路径')}
+                                        aria-label={msg('settings.permissions.aria.add', { list, level })}
+                                        placeholder={msg('settings.field.dir.placeholder')}
                                         value={draft[dk] ?? ''}
                                         disabled={saving}
                                         spellCheck={false}
@@ -273,8 +273,8 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                       <button
                                         type="button"
                                         className="sx-setting-path-btn"
-                                        aria-label={t(`browse ${list} (${level})`, `浏览 ${list} (${level})`)}
-                                        data-tip={t('Choose folder', '选择文件夹')}
+                                        aria-label={msg('settings.permissions.aria.browse', { list, level })}
+                                        data-tip={msg('settings.action.chooseFolder')}
                                         disabled={saving}
                                         onClick={() => {
                                           const shell = window.sunshinex;
@@ -295,8 +295,8 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                     <input
                                       type="text"
                                       className="sx-setting-input"
-                                      aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
-                                      placeholder={list === 'additionalHosts' ? t('example.com or *.example.com', 'example.com 或 *.example.com') : t('Rule: Tool(specifier), e.g. Bash(pnpm test*)', '规则形态 Tool(specifier)，如 Bash(pnpm test*)')}
+                                      aria-label={msg('settings.permissions.aria.add', { list, level })}
+                                      placeholder={list === 'additionalHosts' ? msg('settings.permissions.placeholder.hosts') : msg('settings.permissions.placeholder.rule')}
                                       value={draft[dk] ?? ''}
                                       disabled={saving}
                                       spellCheck={false}
@@ -308,7 +308,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                   )}
                                   <button
                                     type="button"
-                                    aria-label={t(`+ Add ${list} (${level})`, `+ 添加 ${list} (${level})`)}
+                                    aria-label={msg('settings.permissions.aria.addChip', { list, level })}
                                     aria-busy={acting === `add:${level}:${list}`}
                                     disabled={saving || trimmed === '' || dup}
                                     onClick={() => addValue(level, list)}
@@ -319,7 +319,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                 {/* 校验告警行:实时随草稿(不阻断 Add——告警可能是有意保留) */}
                                 {draftWarn !== null && <span className="sx-perm-warn">{ruleWarnText(draftWarn)}</span>}
                                 {draftWarn === null && dirWarn && (
-                                  <span className="sx-perm-warn">{t('Prefer an absolute path (relative paths resolve against the daemon working directory)', '建议绝对路径（相对路径按运行目录解析）')}</span>
+                                  <span className="sx-perm-warn">{msg('settings.permissions.warn.relativeDir')}</span>
                                 )}
                               </>
                             )}

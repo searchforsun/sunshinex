@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, Pencil, Search, UsersRound, X } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import type { AgentsView, BuiltinRole, TeamEntryView, TeamFrontmatterInput, TeamsOpInput, TeamsView } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
@@ -224,8 +224,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
         );
       },
       (err: unknown) => {
-        const msg = t(`Failed to load full body; fell back to preview: ${errText(err)}`, `章程全文装载失败,已回退预览:${errText(err)}`);
-        setFormError((prev) => (prev === '' ? msg : prev));
+        const message = msg('team.hint.bodyLoadFailed', { error: errText(err) });
+        setFormError((prev) => (prev === '' ? message : prev));
       },
     );
   };
@@ -270,23 +270,23 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
     const id = form.id.trim();
     const name = form.name.trim();
     if (!form.editing && !TEAM_ID_RE.test(id)) {
-      setFormError(t('id must match /^[a-z0-9]+(-[a-z0-9]+)*$/ (used as a directory name)', 'id 须匹配 /^[a-z0-9]+(-[a-z0-9]+)*$/(用作目录名)'));
+      setFormError(msg('team.hint.idFormat'));
       return;
     }
     if (name === '') {
-      setFormError(t('name is required (first frontmatter key)', 'name 必填(frontmatter 首键)'));
+      setFormError(msg('agent.hint.nameRequired'));
       return;
     }
     const members = mergeMembers(form.members, form.extraMembers);
     if (members.length === 0) {
-      setFormError(t('frontmatter.members required (non-empty array of agent ids)', 'members 必填(非空 agent id 数组)'));
+      setFormError(msg('team.hint.membersRequired'));
       return;
     }
     /** 截断守卫（agents 同款兜底面）：播种面是 bodyPreview（200 字切片）时，长度触帽即原文可能
      *  被截，未改章程（仍=播种值）直接保存会把截断文写盘毁掉余文；用户已改写（≠播种值）=有意
      *  重写放行。bodyFull（全文装载成功）无截断风险——守卫退役。 */
     if (form.editing && !form.bodyFull && form.seededBody.length >= BODY_PREVIEW_CAP && form.body === form.seededBody) {
-      setFormError(t(`Body may exceed ${BODY_PREVIEW_CAP} chars and was preview-truncated — rewrite the full body before saving, or edit teams/${id}/team.md directly`, `原文可能超过 ${BODY_PREVIEW_CAP} 字符已被预览截断——请改写完整章程后保存,或直接编辑 teams/${id}/team.md 文件`));
+      setFormError(msg('team.hint.bodyTruncated', { cap: BODY_PREVIEW_CAP, id }));
       return;
     }
     const frontmatter: TeamFrontmatterInput = { name, members, enabled: form.enabled };
@@ -310,7 +310,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
       });
   };
 
-  const scopeTag = (source: TeamEntryView['source']): string => (source === 'project' ? t('Project', '项目') : t('Global', '全局'));
+  const scopeTag = (source: TeamEntryView['source']): string => (source === 'project' ? msg('agent.scope.project') : msg('agent.scope.global'));
 
   /** 过滤面：id/name/description 大小写不敏感包含 */
   const needle = query.trim().toLowerCase();
@@ -323,7 +323,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
   /** lead Select 选项=当前合并 members（随勾选/手输实时变——失效选项即时消失；行首图标+名称+id 描述，同成员下拉） */
   const mergedPreview = form !== null ? mergeMembers(form.members, form.extraMembers) : [];
   const leadOptions = [
-    { v: '', l: t('None', '无') },
+    { v: '', l: msg('common.field.none') },
     ...mergedPreview.map((m) => {
       const k = knownById.get(m);
       return { v: m, l: k?.name ?? m, desc: m, leading: logoSpan(k?.logo, 14) };
@@ -336,22 +336,22 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
 
   return (
     <section className="sx-settings-form" aria-label="settings pane teams">
-      <h2>{t('Agent Teams', '智能体团队')}</h2>
+      <h2>{msg('settings.nav.teams')}</h2>
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
-        scopeConn={conn} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
+        scopeConn={conn} searchPlaceholder={msg('team.search.placeholder')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
-      {data === null && loadError === '' && <EmptyState text={t('Loading teams…', '加载团队清单…')} />}
+      {data === null && loadError === '' && <EmptyState text={msg('team.status.loading')} />}
       {data !== null && (
         <>
           {(data.entries.length === 0 || visible.length === 0) && (
-            <EmptyState text={data.entries.length === 0 ? t('No teams.', '无团队。') : t('No matches.', '无匹配结果。')} />
+            <EmptyState text={data.entries.length === 0 ? msg('team.status.empty') : msg('mcp.status.noMatches')} />
           )}
           <ul className="sx-rc-list">
             {visible.map((e) => {
               const writable = canWrite(e);
               const toggle = switchOf(e);
-              const globalTip = t('Switch to Global scope to edit', '切到全局作用域可编辑');
+              const globalTip = msg('agent.hint.switchToGlobalToEdit');
               return (
                 <li key={`${e.source}:${e.id}`} className={`sx-rc sx-rc-row${e.shadowed ? ' shadowed' : ''}`}>
                   <span className="sx-agent-row-icon" aria-hidden="true">
@@ -362,7 +362,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                       <span className="sx-rc-title">{e.id}</span>
                       {e.name !== '' && <span className="sx-rc-subtitle">{e.name}</span>}
                       <SourceBadge source={e.source} />
-                      {e.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
+                      {e.shadowed && <span className="sx-shadow-tag">{msg('agent.status.shadowedByProject')}</span>}
                     </div>
                     {e.description !== undefined && e.description !== '' && (
                       <div className="sx-ext-line2">
@@ -374,8 +374,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                     <button
                       type="button"
                       className="sx-iconbtn"
-                      aria-label={`${t('Edit', '编辑')} ${e.id} ${scopeTag(e.source)}`}
-                      data-tip={writable ? t('Edit', '编辑') : globalTip}
+                      aria-label={msg('team.aria.edit', { id: e.id, scope: scopeTag(e.source) })}
+                      data-tip={writable ? msg('common.action.edit') : globalTip}
                       disabled={!writable || saving}
                       onClick={() => openDrawer(e)}
                     >
@@ -383,13 +383,13 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                     </button>
                     <ConfirmDeleteButton
                       icon
-                      ariaLabel={`${t('Delete', '删除')} ${e.id} ${scopeTag(e.source)}`}
-                      dataTip={writable ? t('Delete', '删除') : globalTip}
+                      ariaLabel={msg('team.aria.delete', { id: e.id, scope: scopeTag(e.source) })}
+                      dataTip={writable ? msg('common.action.delete') : globalTip}
                       disabled={!writable || saving}
                       onConfirm={() => runOp(opFor(e, 'delete'))}
                     />
                   </span>
-                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} disabled={saving} />}
+                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={msg('agent.aria.enable', { name: e.id })} disabled={saving} />}
                 </li>
               );
             })}
@@ -402,7 +402,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
       {drawer !== null && form !== null && (
         <EditorModal
           open
-          title={drawer.mode === 'add' ? t('New team', '新增团队') : t(`Edit ${drawer.id}`, `编辑 ${drawer.id}`)}
+          title={drawer.mode === 'add' ? msg('team.action.new') : msg('agent.aria.edit', { name: drawer.id })}
           onClose={() => {
             setDrawer(null);
             setForm(null);
@@ -412,25 +412,25 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
           onSubmit={submitDrawer}
           busy={saving}
         >
-          <ModalField label={t('Id', '标识')}>
+          <ModalField label={msg('team.field.id')}>
             <input className="sx-setting-input" aria-label="team id" value={form.id} readOnly={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="core-team" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Name', '名称')}>
+          <ModalField label={msg('common.field.name')}>
             <input className="sx-setting-input" aria-label="team name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Core team" spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Description', '描述')}>
-            <input className="sx-setting-input" aria-label="team description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('One-line team purpose', '一句话说明团队用途')} spellCheck={false} />
+          <ModalField label={msg('common.field.description')}>
+            <input className="sx-setting-input" aria-label="team description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={msg('team.hint.descriptionPlaceholder')} spellCheck={false} />
           </ModalField>
-          <ModalField label={t('Version', '版本')}>
+          <ModalField label={msg('common.field.version')}>
             <input className="sx-setting-input" aria-label="team version" value={form.version} placeholder="0.1.0" onChange={(e) => setForm({ ...form, version: e.target.value })} spellCheck={false} />
           </ModalField>
           {/* 成员选择：下拉筛选框（可输入过滤）选中一个即落一张成员卡，卡可移除；已选项下拉显 ✓ */}
-          <ModalField label={t('Members', '成员')} hint={t('Choose from existing agents', '从已有智能体中选择')}>
+          <ModalField label={msg('common.field.members')} hint={msg('team.hint.chooseFromExisting')}>
             <div className="sx-member-picker" ref={memberWrapRef}>
               <button
                 type="button"
                 className="sx-dd-trigger"
-                aria-label={t('Add member', '添加成员')}
+                aria-label={msg('team.aria.addMember')}
                 aria-haspopup="listbox"
                 aria-expanded={memberPickOpen}
                 onClick={() => {
@@ -438,7 +438,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                   setMemberPickOpen((o) => !o);
                 }}
               >
-                <span className="sx-dd-value placeholder">{t('Select an agent', '选择智能体')}</span>
+                <span className="sx-dd-value placeholder">{msg('team.placeholder.selectAgent')}</span>
                 <span className={`sx-dd-chevron${memberPickOpen ? ' up' : ''}`} aria-hidden="true" />
               </button>
               {memberPickOpen && (
@@ -449,8 +449,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                       autoFocus
                       type="text"
                       className="sx-dd-filter-input"
-                      aria-label={t('Filter members', '筛选成员')}
-                      placeholder={t('Filter members', '筛选成员')}
+                      aria-label={msg('team.placeholder.filterMembers')}
+                      placeholder={msg('team.placeholder.filterMembers')}
                       value={memberQuery}
                       onChange={(e) => setMemberQuery(e.target.value)}
                       onKeyDown={(e) => {
@@ -461,9 +461,9 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                       }}
                     />
                   </div>
-                  <ul role="listbox" aria-label={t('Members', '成员')} className="sx-dd-options">
+                  <ul role="listbox" aria-label={msg('common.field.members')} className="sx-dd-options">
                     {filteredKnown.length === 0 && (
-                      <li className="sx-dd-empty">{t('No matching agents', '无匹配智能体')}</li>
+                      <li className="sx-dd-empty">{msg('team.status.noMatchingAgents')}</li>
                     )}
                     {filteredKnown.map((k) => {
                       const on = form.members.includes(k.id);
@@ -496,7 +496,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
               )}
             </div>
             {knownAgents.length === 0 && (
-              <span className="sx-agent-desc">{t('No known agents — create them on the Agents page first.', '无已知智能体——请先在「智能体」页创建。')}</span>
+              <span className="sx-agent-desc">{msg('team.status.noKnownAgents')}</span>
             )}
             {mergedPreview.length > 0 && (
               <div className="sx-agent-pick sx-member-cards">
@@ -507,8 +507,8 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                       <button
                         type="button"
                         className="sx-member-remove"
-                        aria-label={`${t('Remove', '移除')} ${id}`}
-                        data-tip={t('Remove', '移除')}
+                        aria-label={msg('team.aria.remove', { id })}
+                        data-tip={msg('common.action.remove')}
                         onClick={() =>
                           setForm({
                             ...form,
@@ -532,7 +532,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
               </div>
             )}
           </ModalField>
-          <ModalField label={t('Team leader', '团队领导者')}>
+          <ModalField label={msg('team.field.lead')}>
             <Select
               ariaLabel="team lead"
               value={form.lead}
@@ -542,14 +542,14 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
           </ModalField>
           {/* 启用开关已移卡行（2026-12-19 用户裁定）——弹窗不再出该字段;保存播种 form.enabled
            *  （edit=卡现值,add=true）防整写重置 */}
-          <ModalField label={t('Charter', '章程')}>
+          <ModalField label={msg('team.field.charterLabel')}>
             <ExpandableTextarea
               ariaLabel="team body"
-              modalTitle={t('Charter', '章程')}
+              modalTitle={msg('team.field.charterLabel')}
               className="sx-team-body-editor"
               value={form.body}
               onChange={(body) => setForm({ ...form, body })}
-              placeholder={t('Team charter: goals, workflow and handoff rules', '团队章程：目标、流程与交接规则')}
+              placeholder={msg('team.hint.charterPlaceholder')}
               spellCheck={false}
             />
           </ModalField>

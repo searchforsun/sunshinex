@@ -241,6 +241,11 @@ export const commonMessages = defineMessages({
     surface: 'label',
     context: 'Generic label for a version field',
   },
+  'common.status.copied': {
+    params: {},
+    surface: 'label',
+    context: 'Shared clipboard copy-success feedback label shown on copy buttons and toasts',
+  },
   'common.status.default': {
     params: {},
     surface: 'label',

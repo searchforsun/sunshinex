@@ -31,6 +31,16 @@ export const agentMessages = defineMessages({
     surface: 'label',
     context: 'Agents pane switch accessible name for enabling the agent named {name}',
   },
+  'agent.executor.followMain': {
+    params: {},
+    surface: 'label',
+    context: 'Subagent model control label for following the main conversation model (trigger text and menu leading choice)',
+  },
+  'agent.executor.title': {
+    params: {},
+    surface: 'label',
+    context: 'Subagent model menu accessible name',
+  },
   'agent.field.customAgents': {
     params: {},
     surface: 'label',

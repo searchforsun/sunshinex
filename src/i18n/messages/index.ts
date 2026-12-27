@@ -8,6 +8,8 @@ import { commonMessages } from './common';
 import { errorMessages } from './errors';
 import { mcpMessages } from './mcp';
 import { noticeMessages } from './notices';
+import { pluginMessages } from './plugin';
+import { promptMessages } from './prompt';
 import { providerMessages } from './provider';
 import { settingsMessages } from './settings';
 import { shellMessages } from './shell';
@@ -26,6 +28,8 @@ export const MESSAGES = {
   ...commonMessages,
   ...errorMessages,
   ...noticeMessages,
+  ...pluginMessages,
+  ...promptMessages,
   ...providerMessages,
   ...settingsMessages,
   ...shellMessages,

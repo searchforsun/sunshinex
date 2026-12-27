@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { ModelMenu, currentChoiceOf, modelLabelOf } from '../model-menu';
 import type { ModelMenuChoice } from '../model-menu';
 import { EffortChip } from '../effort-slider';
@@ -85,7 +85,7 @@ export function SubagentModelControl(props: {
   }, [open]);
 
   const current = currentChoiceOf(choices, value);
-  const label = value === '' ? t('Follow main conversation', '跟随主对话') : current !== undefined ? modelLabelOf(current) : baseModelName(value);
+  const label = value === '' ? msg('agent.executor.followMain') : current !== undefined ? modelLabelOf(current) : baseModelName(value);
 
   return (
     <div className="sx-dd sx-setting-model-picker" ref={triggerWrapRef}>
@@ -118,11 +118,11 @@ export function SubagentModelControl(props: {
               choices={choices}
               current={value === '' ? undefined : value}
               effort={effort === '' ? 'medium' : effort}
-              ariaLabel={t('Subagent model', '子智能体模型')}
+              ariaLabel={msg('agent.executor.title')}
               onPick={(id) => onPickModel(id)}
               onEffort={onPickEffort}
               onManage={() => setOpen(false)}
-              leading={{ label: t('Follow main conversation', '跟随主对话'), active: value === '' && effort === '', onPick: onFollow }}
+              leading={{ label: msg('agent.executor.followMain'), active: value === '' && effort === '', onPick: onFollow }}
             />
           </div>,
           document.body,

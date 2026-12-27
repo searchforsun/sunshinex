@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import type { PluginRow } from '../connection';
 import { Select } from '../components/controls';
@@ -115,7 +115,7 @@ const buildValues = (
     } else if (type === 'number') {
       if (raw.trim() === '') continue;
       const n = Number(raw);
-      if (!Number.isFinite(n)) return { ok: false, error: t(`Invalid number for ${k}: ${raw}`, `${k} 不是合法数字: ${raw}`) };
+      if (!Number.isFinite(n)) return { ok: false, error: msg('plugin.error.invalidNumber', { key: k, value: raw }) };
       config[k] = n;
     } else {
       if (raw === '') continue;
@@ -232,11 +232,11 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
       try {
         parsed = JSON.parse(form.jsonText);
       } catch (e) {
-        setFormError(t(`Invalid JSON: ${e instanceof Error ? e.message : String(e)}`, `JSON 非法: ${e instanceof Error ? e.message : String(e)}`));
+        setFormError(msg('plugin.error.invalidJson', { message: e instanceof Error ? e.message : String(e) }));
         return;
       }
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        setFormError(t('Config must be a JSON object', '配置必须是 JSON 对象'));
+        setFormError(msg('plugin.error.configNotObject'));
         return;
       }
       const formattedJson = formatJsonIfValid(form.jsonText);
@@ -278,11 +278,11 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
   /** 卡副题行(「去掉这种标签,直接显示」):版本+工具计数纯文本 */
   const chipsOf = (p: PluginRow): ReactNode => (
     <span className="sx-rc-subtitle">
-      {t(`v${p.version}`, `v${p.version}`)}
+      {msg('plugin.chip.version', { version: p.version })}
       {p.exposedTools !== undefined && p.exposedTools.length > 0
-        ? t(` · tools ×${p.exposedTools.length}`, ` · 工具 ×${p.exposedTools.length}`)
+        ? msg('plugin.chip.tools', { count: p.exposedTools.length })
         : ''}
-      {!p.platformSupported ? t(' · platform not supported', ' · 平台不支持') : ''}
+      {!p.platformSupported ? msg('plugin.chip.platformUnsupported') : ''}
     </span>
   );
 
@@ -296,11 +296,11 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
           {description !== '' && <p className="sx-agent-desc">{description}</p>}
           {p.id === BROWSER_PLUGIN_ID && (
             <label className="sx-plugin-sysbrowser">
-              <span className="sx-plugin-sysbrowser-label">{t('Use system browser', '使用系统浏览器')}</span>
+              <span className="sx-plugin-sysbrowser-label">{msg('plugin.label.useSystemBrowser')}</span>
               <Switch
                 on={p.config?.useSystemBrowser === true}
                 onToggle={() => toggleSystemBrowser(p)}
-                ariaLabel={t('Use system browser', '使用系统浏览器')}
+                ariaLabel={msg('plugin.label.useSystemBrowser')}
                 disabled={!p.platformSupported || saving}
               />
             </label>
@@ -321,14 +321,14 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
 
   return (
     <section className="sx-settings-form" aria-label="settings pane plugins">
-      <h2>{t('Plugins', '插件')}</h2>
+      <h2>{msg('settings.nav.plugins')}</h2>
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
-        scopeConn={conn} searchPlaceholder={t('Search plugins', '搜索插件')} onCreateInChat={onCreateInChat} />
+        scopeConn={conn} searchPlaceholder={msg('plugin.search.placeholder')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
-      {rows === null && loadError === '' && <EmptyState text={t('Loading plugins…', '加载插件清单…')} />}
-      {rows !== null && rows.length === 0 && loadError === '' && <EmptyState text={t('No plugins.', '无已装载插件。')} />}
-      {rows !== null && rows.length > 0 && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
+      {rows === null && loadError === '' && <EmptyState text={msg('plugin.status.loading')} />}
+      {rows !== null && rows.length === 0 && loadError === '' && <EmptyState text={msg('plugin.status.empty')} />}
+      {rows !== null && rows.length > 0 && visible.length === 0 && <EmptyState text={msg('mcp.status.noMatches')} />}
       {visible.length > 0 && (
         <ul className="sx-rc-list">
           {visible.map((p) => {
@@ -347,12 +347,12 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
                 actions={p.source === 'builtin' ? undefined : (
                   <button
                     type="button"
-                    aria-label={`${t('Configure', '配置')} ${labels.name}`}
+                    aria-label={msg('plugin.modal.configure', { name: labels.name })}
                     disabled={!writable || saving}
-                    data-tip={!writable ? t('Platform not supported', '平台不支持') : undefined}
+                    data-tip={!writable ? msg('plugin.state.platformUnsupported') : undefined}
                     onClick={() => openDrawer(p)}
                   >
-                    {t('Configure', '配置')}
+                    {msg('common.action.configure')}
                   </button>
                 )}
               />
@@ -363,7 +363,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
       {/* pane 尾聚合装载告警:整插件被跳过(manifest 非法等)在此展开原因——spec §6 异常可见性出口 */}
       {viewWarnings.length > 0 && (
         <details className="sx-mcp-probe">
-          <summary>{t(`${viewWarnings.length} plugin load warning(s)`, `${viewWarnings.length} 条插件装载告警`)}</summary>
+          <summary>{msg('plugin.status.loadWarnings', { count: viewWarnings.length })}</summary>
           {viewWarnings.map((w, i) => (
             <p key={i} className="sx-agent-warn">
               {w}
@@ -374,7 +374,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
       {drawer !== null && form !== null && (
         <EditorModal
           open
-          title={t(`Configure ${pluginLabelsOf(drawer).name}`, `配置 ${pluginLabelsOf(drawer).name}`)}
+          title={msg('plugin.modal.configure', { name: pluginLabelsOf(drawer).name })}
           onClose={() => {
             setDrawer(null);
             setForm(null);
@@ -384,22 +384,22 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
         >
           <ModalTabs
             tabs={[
-              { id: 'config', label: t('Config', '配置') },
+              { id: 'config', label: msg('mcp.tab.config') },
               ...(drawer.exposedTools !== undefined && drawer.exposedTools.length > 0
-                ? [{ id: 'tools' as const, label: t('Tools', '工具') }]
+                ? [{ id: 'tools' as const, label: msg('plugin.tab.tools') }]
                 : []),
-              { id: 'source', label: t('Source', '源码') },
+              { id: 'source', label: msg('mcp.tab.source') },
             ]}
             active={form.tab}
             onChange={(id) => switchTab(id === 'source' ? 'source' : id === 'tools' ? 'tools' : 'config')}
           />
           {form.tab === 'source' ? (
             /* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」) */
-            <JsonSourceEditor label={t('Config JSON', '配置 JSON')} value={form.jsonText} onChange={(v) => setForm({ ...form, jsonText: v })} height={280} />
+            <JsonSourceEditor label={msg('plugin.field.configJson')} value={form.jsonText} onChange={(v) => setForm({ ...form, jsonText: v })} height={280} />
           ) : form.tab === 'tools' ? (
             /* 工具开关页(「配置弹窗控制哪些工具可用」):manifest 缺省暴露清单
                逐具开关——开=注册进模型工具面,关=装配期不注册(模型不可见);落 config.disabledTools */
-            <div className="sx-plugin-tools" role="group" aria-label={t('Tool toggles', '工具开关')}>
+            <div className="sx-plugin-tools" role="group" aria-label={msg('plugin.aria.toolToggles')}>
               {drawer.exposedTools!.map((name) => {
                 const off = form.disabled.includes(name);
                 return (
@@ -477,7 +477,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
                   className="sx-setting-input"
                   aria-label={k}
                   value={value}
-                  placeholder={s.type === 'number' ? '0' : t('Enter value', '输入值')}
+                  placeholder={s.type === 'number' ? '0' : msg('plugin.placeholder.enterValue')}
                   spellCheck={false}
                   onChange={(e) => setForm({ ...form, values: { ...form.values, [k]: e.target.value } })}
                 />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Pencil, RefreshCw, RotateCcw } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
 import { useRawEditor } from '../use-raw-editor';
@@ -53,16 +54,34 @@ interface PromptsPaneProps {
   readonly onCreateInChat?: () => void;
 }
 
+/** 槽位标题键映射（PROMPT_SLOTS 闭集七员,id 同源 harness/prompts/registry;标题词库值逐字镜像
+ *  注册表——wire 的 titleEn/titleZh 退役为未知 id 的英文回落面） */
+const SLOT_TITLES: Record<string, MessageKey> = {
+  'memory-extraction': 'prompt.slot.memory-extraction.title',
+  'memory-consolidation': 'prompt.slot.memory-consolidation.title',
+  'learned-distill': 'prompt.slot.learned-distill.title',
+  'compaction': 'prompt.slot.compaction.title',
+  'init-guide': 'prompt.slot.init-guide.title',
+  'plan-doc': 'prompt.slot.plan-doc.title',
+  'sunx-strategy': 'prompt.slot.sunx-strategy.title',
+};
+
+/** 槽位标题渲染单点:注册表成员=词库键(双语),未知 id(未来 daemon 新槽)=wire 英文标题回落 */
+const titleOf = (row: PromptSlotRow): string => {
+  const key = SLOT_TITLES[row.id];
+  return key !== undefined ? msg(key) : row.titleEn;
+};
+
 /** 槽位一行说明（「原编辑位置加一行简短说明」;id 键映射,缺席=无说明行;
- *  渲染期 t() 求值——G14.213 设置面 i18n 纪律） */
-const SLOT_DESC: Record<string, { readonly en: string; readonly zh: string }> = {
-  'memory-extraction': { en: 'How conversations are distilled into memory entries (one-shot background pipeline call).', zh: '会话内容提炼为记忆条目的提取策略（后台管线一次性调用）。' },
-  'memory-consolidation': { en: 'How memory entries are merged and superseded during consolidation.', zh: '记忆条目合并与汰换的整理策略（后台管线一次性调用）。' },
-  'learned-distill': { en: 'How session experience is distilled into reusable learned skills.', zh: '会话经验提炼为学习级技能的沉淀策略。' },
-  'compaction': { en: 'How compaction summarizes the conversation when the context budget fills.', zh: '长会话触顶压缩时的摘要写作策略。' },
-  'init-guide': { en: 'How /init analyzes the repository and writes AGENTS.md.', zh: '/init 分析仓库并撰写 AGENTS.md 的写作策略。' },
-  'plan-doc': { en: 'Structure of the plan document submitted via exit_plan (plan mode).', zh: '计划模式经 exit_plan 交稿的计划书结构策略。' },
-  'sunx-strategy': { en: 'Dispatch-count guidance and ask-first boundary for Sunx orchestration sessions.', zh: 'Sunx 编排会话的分派路数与问询边界指引。' },
+ *  渲染期 msg() 求值——G14.213 设置面 i18n 纪律） */
+const SLOT_DESC: Record<string, MessageKey> = {
+  'memory-extraction': 'prompt.strategy.memory-extraction.description',
+  'memory-consolidation': 'prompt.strategy.memory-consolidation.description',
+  'learned-distill': 'prompt.strategy.learned-distill.description',
+  'compaction': 'prompt.strategy.compaction.description',
+  'init-guide': 'prompt.strategy.init-guide.description',
+  'plan-doc': 'prompt.strategy.plan-doc.description',
+  'sunx-strategy': 'prompt.strategy.sunx-strategy.description',
 };
 
 export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick, onCreateInChat }: PromptsPaneProps): JSX.Element {
@@ -155,11 +174,11 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
     conn
       .promptDelete(row.id, { scope: myScope, ...(scopeRoot === undefined ? {} : { root: scopeRoot }) })
       .then(() => {
-        showToast(t('Restored to built-in default (new sessions / next call)', '已恢复内置默认（新会话/下一次调用生效）'));
+        showToast(msg('prompt.notice.restored'));
         reloadRows();
         if (sel === row.id) setSel(null); // 选中槽被恢复:弹窗随读面换新（builtin 回显）,收起防陈旧写
       })
-      .catch(() => showToast(t('Restore failed — the override file may already be gone', '恢复失败——覆盖档可能已被移除')))
+      .catch(() => showToast(msg('prompt.notice.restoreFailed')))
       .finally(() => setRestoring(''));
   };
 
@@ -167,11 +186,11 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
   const toast = paneToast ?? ed.toast; // 同一 sx-toast 槽位:恢复默认/保存二面共用
   /** 筛选面：标题/槽位 id 大小写不敏感包含 */
   const needle = query.trim().toLowerCase();
-  const visible = (rows ?? []).filter((r) => needle === '' || `${t(r.titleEn, r.titleZh)} ${r.id}`.toLowerCase().includes(needle));
+  const visible = (rows ?? []).filter((r) => needle === '' || `${titleOf(r)} ${r.id}`.toLowerCase().includes(needle));
 
   return (
     <section className="sx-settings-form" aria-label="settings pane prompts">
-      <h2>{t('Prompt policies', '提示词策略')}</h2>
+      <h2>{msg('settings.nav.prompts')}</h2>
       {/* 工具栏三件套（MCP 页同款——作用域下拉+筛选项+在会话中定制;
           本面无新增入口,「+ 添加」不渲染） */}
       <ResourceToolbar
@@ -182,13 +201,13 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
         query={query}
         onQueryChange={setQuery}
         scopeConn={conn}
-        searchPlaceholder={t('Search prompt policies', '搜索提示词策略')}
+        searchPlaceholder={msg('prompt.search.placeholder')}
         onCreateInChat={onCreateInChat}
-        createLabel={t('Customize in chat', '在会话中定制')}
+        createLabel={msg('prompt.action.customizeInChat')}
       />
       {listError !== '' && <ErrorBanner text={listError} />}
-      {rows === null && listError === '' && <EmptyState text={t('Loading prompt policies…', '加载提示词策略…')} />}
-      {rows !== null && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
+      {rows === null && listError === '' && <EmptyState text={msg('prompt.status.loading')} />}
+      {rows !== null && visible.length === 0 && <EmptyState text={msg('mcp.status.noMatches')} />}
       {/* 槽位清单（registry 序;行=标题+槽 id 副题+操作钮右置(sx-rc-head-acts 既有位)+说明行(body)
           ——状态徽章退役, 「不可新增删除,不必要区分」;「按钮右置+原编辑位置
           放一行简短说明」同裁定,行骨架沿 .sx-rc 既有类零新样式） */}
@@ -202,7 +221,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
                   <span className="sx-rc-icon" aria-hidden="true">
                     <FileText size={16} strokeWidth={1.75} />
                   </span>
-                  <span className="sx-rc-title">{t(row.titleEn, row.titleZh)}</span>
+                  <span className="sx-rc-title">{titleOf(row)}</span>
                   <span className="sx-rc-subtitle">{row.id}</span>
                   <span className="sx-rc-head-acts">
                     {/* sx-add-button=设置页文字钮既有胶囊族(技能页编辑钮同款),右置零新样式;
@@ -212,19 +231,19 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
                       <button type="button" className="sx-add-button sx-create-in-chat" disabled={restoring !== ''} aria-busy={restoring === row.id} onClick={() => restoreDefault(row)}>
                         <BusyContent busy={restoring === row.id}>
                           <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
-                          {t('Restore default', '恢复默认')}
+                          {msg('common.action.restoreDefault')}
                         </BusyContent>
                       </button>
                     )}
                     <button type="button" className="sx-add-button sx-create-in-chat" onClick={() => setSel(row.id)}>
                       <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
-                      {t('Edit', '编辑')}
+                      {msg('common.action.edit')}
                     </button>
                   </span>
                 </div>
                 {desc !== undefined && (
                   <div className="sx-rc-body">
-                    <p className="sx-agent-desc">{t(desc.en, desc.zh)}</p>
+                    <p className="sx-agent-desc">{msg(desc)}</p>
                   </div>
                 )}
               </li>
@@ -237,7 +256,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
       {sel !== null && (
         <EditorModal
           open
-          title={selRow !== undefined ? t(selRow.titleEn, selRow.titleZh) : sel}
+          title={selRow !== undefined ? titleOf(selRow) : sel}
           onClose={() => setSel(null)}
           onSubmit={ed.save}
           busy={ed.saving}
@@ -246,7 +265,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
             {/* 前缀图标:RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
             <button type="button" className="sx-add-button sx-create-in-chat" disabled={ed.reading} aria-busy={ed.reading} onClick={ed.readNow}>
               <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" style={ed.reading ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
-              {t('Reload', '重新读取')}
+              {msg('common.action.reload')}
             </button>
           </div>
           {ed.loadError !== '' && <ErrorBanner text={ed.loadError} />}
@@ -255,7 +274,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
             className="sx-raw-editor"
             ref={ed.editorRef}
             value={ed.content}
-            placeholder={t('Write the prompt policy text here', '在此填写提示词策略正文')}
+            placeholder={msg('prompt.placeholder.body')}
             onChange={(e) => ed.setContent(e.target.value)}
             rows={14}
             spellCheck={false}

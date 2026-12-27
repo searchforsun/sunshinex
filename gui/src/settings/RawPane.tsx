@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Select } from '../components/controls';
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { useRawEditor } from '../use-raw-editor';
 import { BusyContent } from '../components/busy';
 import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
@@ -25,17 +26,10 @@ import type { SettingsScope } from './components';
  * 编辑主流程);mount 拉一次。
  */
 
-/** 空文件示例占位(键位形状=服务端解析单点口径:settings=version+providers[{name,baseUrl,
- *  models[{model,tier}]}];mcp=mcpServers{name:{command,args}}——与主流 MCP 客户端键位兼容) */
-const RAW_EXAMPLES: Record<'settings' | 'mcp', { en: string; zh: string }> = {
-  settings: {
-    en: `Example:\n{\n  "version": 1,\n  "tier": "medium",\n  "reasoningEffort": "medium",\n  "providers": [\n    {\n      "name": "bigmodel",\n      "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4",\n      "models": [{ "model": "glm-5.3", "tier": "medium" }]\n    }\n  ]\n}`,
-    zh: `示例:\n{\n  "version": 1,\n  "tier": "medium",\n  "reasoningEffort": "medium",\n  "providers": [\n    {\n      "name": "bigmodel",\n      "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4",\n      "models": [{ "model": "glm-5.3", "tier": "medium" }]\n    }\n  ]\n}`,
-  },
-  mcp: {
-    en: `Example:\n{\n  "mcpServers": {\n    "browser-use": { "command": "npx", "args": ["-y", "@playwright/mcp@latest"] },\n    "remote": { "url": "http://127.0.0.1:8808/mcp", "transport": "http" }\n  }\n}`,
-    zh: `示例:\n{\n  "mcpServers": {\n    "browser-use": { "command": "npx", "args": ["-y", "@playwright/mcp@latest"] },\n    "remote": { "url": "http://127.0.0.1:8808/mcp", "transport": "http" }\n  }\n}`,
-  },
+/** 空文件示例占位按文件取词库键(settings/mcp 两键;键位形状=服务端解析单点口径) */
+const RAW_EXAMPLE_KEYS: Record<'settings' | 'mcp', MessageKey> = {
+  settings: 'settings.raw.placeholder.settings',
+  mcp: 'settings.raw.placeholder.mcp',
 };
 
 /** raw 面连接面(结构满足即收,App 传整只 Connection) */
@@ -90,7 +84,7 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
 
   return (
     <section className="sx-settings-form sx-settings-body" aria-label="settings pane raw">
-      <h2>{t('Advanced (raw editing)', '高级(原始编辑)')}</h2>
+      <h2>{msg('settings.raw.title')}</h2>
       {warnings.length > 0 && (
         <div className="sx-raw-warnings" role="alert">
           {warnings.map((w) => (
@@ -101,7 +95,7 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
       <div className="sx-card sx-raw-card">
         <div className="sx-raw-controls">
           <label>
-            {t('File', '文件')}
+            {msg('settings.raw.field.file')}
             <Select
               ariaLabel="raw file"
               value={file}
@@ -115,7 +109,7 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
           {/* 前缀图标:RefreshCw+行内 flex 族(sx-create-in-chat 复用) */}
           <button type="button" className="sx-add-button sx-create-in-chat" disabled={ed.reading} aria-busy={ed.reading} onClick={ed.readNow}>
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" style={ed.reading ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
-            {t('Reload', '重新读取')}
+            {msg('common.action.reload')}
           </button>
         </div>
         {ed.loadError !== '' && <p className="home-error" role="alert">{ed.loadError}</p>}
@@ -125,11 +119,11 @@ export function RawPane({ conn }: RawPaneProps): JSX.Element {
           value={ed.content}
           onChange={(v) => ed.setContent(v)}
           height={460}
-          placeholder={t(RAW_EXAMPLES[file].en, RAW_EXAMPLES[file].zh)}
+          placeholder={msg(RAW_EXAMPLE_KEYS[file])}
         />
         <div className="sx-save-bar">
           <button type="button" className="sx-settings-save" disabled={ed.saving || !ed.loaded} aria-busy={ed.saving} onClick={ed.save}>
-            <BusyContent busy={ed.saving}>{t('Verify & save', '验证并保存')}</BusyContent>
+            <BusyContent busy={ed.saving}>{msg('settings.raw.action.verifySave')}</BusyContent>
           </button>
         </div>
         {ed.saveError !== '' && <p className="home-error" role="alert">{ed.saveError}</p>}

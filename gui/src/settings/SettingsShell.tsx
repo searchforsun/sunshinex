@@ -4,7 +4,7 @@ import {
   Gauge, Brain, BookOpen, ScrollText, Terminal, Sparkles, Plug, Puzzle,
   Bot, BotMessageSquare, Users, ShieldCheck, Braces, Server, MessageSquareText, Mic,
 } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { chatMaxFor, THREAD_FILL_MAX_PX } from '../thread-width';
 import { SETTINGS_GROUPS } from './settings-groups';
 import { SettingsForm, SETTINGS_PANES } from './SettingsForm';
@@ -234,7 +234,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
     if (!dev && ADVANCED_IDS.has(activePane) && activePane !== requestedPane?.id) setActivePane('general');
   }, [dev, activePane, requestedPane]);
   /** G14.213 语言切换 tick:SettingsForm 语言键保存 → onLanguageChanged → 本壳重渲染
-   *  (t 非响应式——导航/分组/壳头等本组件的 t() 面不 tick 不翻面) */
+   *  (t 非响应式——导航/分组/壳头等本组件的文案面不 tick 不翻面) */
   const [, setLangTick] = useState(0);
   /** 作用域目标选择器状态(替换旧 scope 二值):targetRoot=当前目标
    *  项目 root('' = 全局;缺省=当前打开项目 root——root='' 时缺省全局)。root 维持快照语义
@@ -304,7 +304,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
     // path: default,选一次下拉才正常」根因):锚未解析前 targetRoot 仍是字面 'default',直接
     // 下发给 pane 会被端点 400 拒——等 workspaces 落定换真 root(或失败回落 '')再渲 pane
     if (targetRoot === 'default') {
-      return <p className="home-loading">{t('Loading…', '加载中…')}</p>;
+      return <p className="home-loading">{msg('common.status.loading')}</p>;
     }
     const formDef = SETTINGS_PANES.find((p) => p.id === activePane);
     if (formDef !== undefined)
@@ -350,11 +350,11 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         //  Skills 工具栏合并为项目下拉; 统一件=ScopeSelect v2
         // (scopeConn 直传)——'all' 态壳层不感知(pane 自持 scope=all 拉取,不上抛);全局/项目
         // 两态经 onScopeChange 同步本壳
-        return <SkillsPane key="skills" conn={conn} scopeConn={conn} title={t('Skills', '技能')} onScopeChange={onTargetChange} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
+        return <SkillsPane key="skills" conn={conn} scopeConn={conn} title={msg('settings.nav.skills')} onScopeChange={onTargetChange} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
       case 'permissions':
         // 权限页入目标选择器形态(2026-12-21):root/scopeConn/onScopeChange 同资源页换发——
         // 项目区随下拉目标读写(root='' 全局态项目列按 pane 既有 canWrite 退只读)
-        return <PermissionsPane key="permissions" conn={conn} root={targetRoot} title={t('Permissions', '权限')} scope={scope} scopeConn={conn} onScopeChange={onTargetChange} refreshTick={refreshTick.permissions} />;
+        return <PermissionsPane key="permissions" conn={conn} root={targetRoot} title={msg('settings.nav.permissions')} scope={scope} scopeConn={conn} onScopeChange={onTargetChange} refreshTick={refreshTick.permissions} />;
       case 'shortcuts':
         // 快捷键说明页(纯静态文档面,无连接面/读写)
         return <ShortcutsPane key="shortcuts" />;
@@ -371,14 +371,14 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
       {/* sx-settings-menu:设置态菜单列随窗收窄可缩(flex 0 1 auto),
           下限=导航最长项「知识库与搜索」min-content——窄窗先压左栏到导航可读下限,右侧表单
           (240px 控件列)不再被挤压逐字断行;会话态菜单列保持 flex:none 拖宽钉值不受此影响 */}
-      <nav className={`sx-menu sx-settings-menu${collapsed ? ' sx-settings-collapsed' : ''}`} aria-label={t('settings', '设置')}>
+      <nav className={`sx-menu sx-settings-menu${collapsed ? ' sx-settings-collapsed' : ''}`} aria-label={msg('settings.aria.nav')}>
         <header className="sx-menu-head sx-settings-head" data-drag-band>
           {/*  返回钮套用侧栏目录视图返回钮同款样式槽(sx-new-chat=图标+文字胶囊) */}
           {/* 悬浮提示带键位:Esc 与本钮同路径回会话态(§快捷键说明页);窄栏收图标态文字隐去,
               名称走 data-tip 右侧浮现(sx-settings-collapsed 样式面) */}
-          <button type="button" className="sx-new-chat" onClick={onBack} aria-label="back to sessions" data-tip={`${t('Back', '返回')} · Esc`} data-tip-pos={collapsed ? 'right' : undefined}>
+          <button type="button" className="sx-new-chat" onClick={onBack} aria-label="back to sessions" data-tip={`${msg('common.action.back')} · Esc`} data-tip-pos={collapsed ? 'right' : undefined}>
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>{t('Back', '返回')}</span>
+            <span>{msg('common.action.back')}</span>
           </button>
           {/*  头行「设置」字样退役(左栏身份由导航列表自明) */}
           {/*  壳顶作用域分段控件撤除——切换面下沉五资源页工具栏 ScopeSelect
@@ -414,7 +414,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         </ul>
         {/* 左栏右下角齿轮=会话态进入设置的同一钮同位(sx-menu-foot),再点即关设置——开关同位 */}
         <footer className="sx-menu-foot">
-          <button type="button" aria-label="close settings" className="sx-iconbtn" data-tip={`${t('Close settings', '关闭设置')} · Esc`} onClick={onBack}>
+          <button type="button" aria-label="close settings" className="sx-iconbtn" data-tip={`${msg('settings.aria.close')} · Esc`} onClick={onBack}>
             <Settings size={18} strokeWidth={1.75} />
           </button>
         </footer>

@@ -1,0 +1,109 @@
+import { defineMessages } from '../define';
+
+/**
+ * 提示词策略面（PromptsPane）词库：槽位标题/策略说明两族按 PROMPT_SLOTS 注册表 id 立键——
+ * 槽位是闭集七员（harness/prompts/registry 单点，daemon wire 的 titleEn/titleZh 同源），
+ * GUI 按 id 取键渲染，未知 id 回退 wire 英文标题（wire 层可判定回退）。
+ */
+export const promptMessages = defineMessages({
+  'prompt.action.customizeInChat': {
+    params: {},
+    surface: 'button',
+    context: 'Prompt policies pane toolbar button that exits to the chat composer pre-filled for in-chat customization',
+  },
+  'prompt.notice.restoreFailed': {
+    params: {},
+    surface: 'error',
+    context: 'Prompt policies pane toast when restoring a slot to its built-in default failed',
+  },
+  'prompt.notice.restored': {
+    params: {},
+    surface: 'notice',
+    context: 'Prompt policies pane toast after a slot override was deleted and the built-in default applies again',
+  },
+  'prompt.placeholder.body': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt policies editor textarea placeholder for the prompt policy text',
+  },
+  'prompt.search.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt policies pane toolbar search input placeholder',
+  },
+  'prompt.status.loading': {
+    params: {},
+    surface: 'notice',
+    context: 'Prompt policies pane empty state shown while the slot list is loading',
+  },
+  'prompt.slot.compaction.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the compaction summary strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+  },
+  'prompt.slot.init-guide.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the /init writing norms strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+  },
+  'prompt.slot.learned-distill.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the skill distillation strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+  },
+  'prompt.slot.memory-consolidation.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the memory consolidation strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+  },
+  'prompt.slot.memory-extraction.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the memory extraction strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+  },
+  'prompt.slot.plan-doc.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the plan document structure strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+  },
+  'prompt.slot.sunx-strategy.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the Sunx orchestration strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+  },
+  'prompt.strategy.compaction.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt slot one-line description for the compaction summary strategy',
+  },
+  'prompt.strategy.init-guide.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt slot one-line description for the /init writing norms strategy',
+  },
+  'prompt.strategy.learned-distill.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt slot one-line description for the skill distillation strategy',
+  },
+  'prompt.strategy.memory-consolidation.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt slot one-line description for the memory consolidation strategy',
+  },
+  'prompt.strategy.memory-extraction.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt slot one-line description for the memory extraction strategy',
+  },
+  'prompt.strategy.plan-doc.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt slot one-line description for the plan document structure strategy',
+  },
+  'prompt.strategy.sunx-strategy.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt slot one-line description for the Sunx orchestration strategy',
+  },
+});
