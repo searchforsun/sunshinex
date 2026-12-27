@@ -3558,6 +3558,1014 @@
         "text": "未配置密钥"
       }
     },
+    "schedule.action.create": {
+      "en": {
+        "text": "Create scheduled task"
+      },
+      "zh": {
+        "text": "创建定时任务"
+      }
+    },
+    "schedule.action.customKeep": {
+      "en": {
+        "text": "Custom (keep)"
+      },
+      "zh": {
+        "text": "自定义（沿用）"
+      }
+    },
+    "schedule.action.more": {
+      "en": {
+        "text": "More"
+      },
+      "zh": {
+        "text": "更多"
+      }
+    },
+    "schedule.action.moreCreate": {
+      "en": {
+        "text": "More create options"
+      },
+      "zh": {
+        "text": "更多创建方式"
+      }
+    },
+    "schedule.action.openSession": {
+      "en": {
+        "text": "Open session"
+      },
+      "zh": {
+        "text": "打开会话"
+      }
+    },
+    "schedule.action.runHistory": {
+      "en": {
+        "text": "Run history"
+      },
+      "zh": {
+        "text": "执行记录"
+      }
+    },
+    "schedule.action.runNow": {
+      "en": {
+        "text": "Run now"
+      },
+      "zh": {
+        "text": "立即执行"
+      }
+    },
+    "schedule.action.selectChannel": {
+      "en": {
+        "text": "Select channel chat"
+      },
+      "zh": {
+        "text": "选择通道聊天"
+      }
+    },
+    "schedule.action.selectSunx": {
+      "en": {
+        "text": "Select Sunx session"
+      },
+      "zh": {
+        "text": "选择 Sunx 会话"
+      }
+    },
+    "schedule.aria.deadlineHour": {
+      "en": {
+        "text": "Deadline hour"
+      },
+      "zh": {
+        "text": "截止小时"
+      }
+    },
+    "schedule.aria.deadlineMinute": {
+      "en": {
+        "text": "Deadline minute"
+      },
+      "zh": {
+        "text": "截止分钟"
+      }
+    },
+    "schedule.aria.every": {
+      "en": {
+        "text": "Every"
+      },
+      "zh": {
+        "text": "每隔"
+      }
+    },
+    "schedule.aria.instructionTarget": {
+      "en": {
+        "text": "Instruction target"
+      },
+      "zh": {
+        "text": "指令落点"
+      }
+    },
+    "schedule.aria.nextMonth": {
+      "en": {
+        "text": "Next month"
+      },
+      "zh": {
+        "text": "下个月"
+      }
+    },
+    "schedule.aria.openMenu": {
+      "en": {
+        "text": "Open menu"
+      },
+      "zh": {
+        "text": "打开菜单"
+      }
+    },
+    "schedule.aria.prevMonth": {
+      "en": {
+        "text": "Previous month"
+      },
+      "zh": {
+        "text": "上个月"
+      }
+    },
+    "schedule.aria.repeat": {
+      "en": {
+        "text": "Repeat"
+      },
+      "zh": {
+        "text": "周期"
+      }
+    },
+    "schedule.cadence.day": {
+      "en": {
+        "text": "Days"
+      },
+      "zh": {
+        "text": "天"
+      }
+    },
+    "schedule.cadence.hour": {
+      "en": {
+        "text": "Hours"
+      },
+      "zh": {
+        "text": "小时"
+      }
+    },
+    "schedule.cadence.minute": {
+      "en": {
+        "text": "Minutes"
+      },
+      "zh": {
+        "text": "分钟"
+      }
+    },
+    "schedule.cadence.month": {
+      "en": {
+        "text": "Months"
+      },
+      "zh": {
+        "text": "月"
+      }
+    },
+    "schedule.cadence.week": {
+      "en": {
+        "text": "Weeks"
+      },
+      "zh": {
+        "text": "周"
+      }
+    },
+    "schedule.chip.runs": {
+      "en": {
+        "text": "{count} runs"
+      },
+      "zh": {
+        "text": "已运行 {count} 次"
+      }
+    },
+    "schedule.col.duration": {
+      "en": {
+        "text": "Duration"
+      },
+      "zh": {
+        "text": "耗时"
+      }
+    },
+    "schedule.col.scheduled": {
+      "en": {
+        "text": "Scheduled"
+      },
+      "zh": {
+        "text": "计划时间"
+      }
+    },
+    "schedule.col.session": {
+      "en": {
+        "text": "Session"
+      },
+      "zh": {
+        "text": "会话"
+      }
+    },
+    "schedule.col.started": {
+      "en": {
+        "text": "Started"
+      },
+      "zh": {
+        "text": "开始时间"
+      }
+    },
+    "schedule.col.target": {
+      "en": {
+        "text": "Target"
+      },
+      "zh": {
+        "text": "目标"
+      }
+    },
+    "schedule.col.trigger": {
+      "en": {
+        "text": "Trigger"
+      },
+      "zh": {
+        "text": "触发方式"
+      }
+    },
+    "schedule.countdown.days": {
+      "en": {
+        "text": "{d}d {h}h"
+      },
+      "zh": {
+        "text": "{d} 天 {h} 小时后"
+      }
+    },
+    "schedule.countdown.hours": {
+      "en": {
+        "text": "{h}h"
+      },
+      "zh": {
+        "text": "{h} 小时后"
+      }
+    },
+    "schedule.countdown.hoursRemainder": {
+      "en": {
+        "text": "{h}h {rm}m"
+      },
+      "zh": {
+        "text": "{h} 小时 {rm} 分后"
+      }
+    },
+    "schedule.countdown.minutes": {
+      "en": {
+        "text": "{m}m"
+      },
+      "zh": {
+        "text": "{m} 分后"
+      }
+    },
+    "schedule.countdown.seconds": {
+      "en": {
+        "text": "{s}s"
+      },
+      "zh": {
+        "text": "{s} 秒后"
+      }
+    },
+    "schedule.duration.hms": {
+      "en": {
+        "text": "{h} h {m} min {s} s"
+      },
+      "zh": {
+        "text": "{h} 时 {m} 分 {s} 秒"
+      }
+    },
+    "schedule.duration.ms": {
+      "en": {
+        "text": "{m} min {s} s"
+      },
+      "zh": {
+        "text": "{m} 分 {s} 秒"
+      }
+    },
+    "schedule.duration.s": {
+      "en": {
+        "text": "{s} s"
+      },
+      "zh": {
+        "text": "{s} 秒"
+      }
+    },
+    "schedule.error.channelRequired": {
+      "en": {
+        "text": "Pick a channel chat"
+      },
+      "zh": {
+        "text": "请选择通道聊天"
+      }
+    },
+    "schedule.error.deadlineAfterStart": {
+      "en": {
+        "text": "Deadline must be after the start"
+      },
+      "zh": {
+        "text": "截止时间必须晚于开始"
+      }
+    },
+    "schedule.error.instructionRequired": {
+      "en": {
+        "text": "Instruction is required"
+      },
+      "zh": {
+        "text": "指令必填"
+      }
+    },
+    "schedule.error.pickWorkspaceFirst": {
+      "en": {
+        "text": "Pick a concrete workspace first"
+      },
+      "zh": {
+        "text": "请先选择具体工作区"
+      }
+    },
+    "schedule.error.sunxRequired": {
+      "en": {
+        "text": "Pick a Sunx session"
+      },
+      "zh": {
+        "text": "请选择 Sunx 会话"
+      }
+    },
+    "schedule.error.titleRequired": {
+      "en": {
+        "text": "Title is required"
+      },
+      "zh": {
+        "text": "标题必填"
+      }
+    },
+    "schedule.error.weekdayRequired": {
+      "en": {
+        "text": "Pick at least one weekday"
+      },
+      "zh": {
+        "text": "至少选择一个星期"
+      }
+    },
+    "schedule.field.channelChat": {
+      "en": {
+        "text": "Channel chat"
+      },
+      "zh": {
+        "text": "通道聊天"
+      }
+    },
+    "schedule.field.dayOfMonth": {
+      "en": {
+        "text": "Day of month"
+      },
+      "zh": {
+        "text": "几号"
+      }
+    },
+    "schedule.field.deadline": {
+      "en": {
+        "text": "Deadline"
+      },
+      "zh": {
+        "text": "截止时间"
+      }
+    },
+    "schedule.field.defaultGroup": {
+      "en": {
+        "text": "Default group"
+      },
+      "zh": {
+        "text": "默认群组"
+      }
+    },
+    "schedule.field.hour": {
+      "en": {
+        "text": "Hour"
+      },
+      "zh": {
+        "text": "小时"
+      }
+    },
+    "schedule.field.instruction": {
+      "en": {
+        "text": "Instruction"
+      },
+      "zh": {
+        "text": "指令"
+      }
+    },
+    "schedule.field.minute": {
+      "en": {
+        "text": "Minute"
+      },
+      "zh": {
+        "text": "分钟"
+      }
+    },
+    "schedule.field.next": {
+      "en": {
+        "text": "Next"
+      },
+      "zh": {
+        "text": "下次"
+      }
+    },
+    "schedule.field.schedule": {
+      "en": {
+        "text": "Schedule"
+      },
+      "zh": {
+        "text": "调度"
+      }
+    },
+    "schedule.field.sunxSession": {
+      "en": {
+        "text": "Sunx session"
+      },
+      "zh": {
+        "text": "Sunx 会话"
+      }
+    },
+    "schedule.field.targetSession": {
+      "en": {
+        "text": "Target session"
+      },
+      "zh": {
+        "text": "指定会话"
+      }
+    },
+    "schedule.field.time": {
+      "en": {
+        "text": "Time"
+      },
+      "zh": {
+        "text": "时间"
+      }
+    },
+    "schedule.field.title": {
+      "en": {
+        "text": "Title"
+      },
+      "zh": {
+        "text": "标题"
+      }
+    },
+    "schedule.field.totalRuns": {
+      "en": {
+        "text": "Total runs"
+      },
+      "zh": {
+        "text": "累计运行次数"
+      }
+    },
+    "schedule.field.unnamedChat": {
+      "en": {
+        "text": "Unnamed chat"
+      },
+      "zh": {
+        "text": "未命名聊天"
+      }
+    },
+    "schedule.field.until": {
+      "en": {
+        "text": "Until"
+      },
+      "zh": {
+        "text": "截至"
+      }
+    },
+    "schedule.field.weekdays": {
+      "en": {
+        "text": "Weekdays"
+      },
+      "zh": {
+        "text": "星期"
+      }
+    },
+    "schedule.filter.completed": {
+      "en": {
+        "text": "Completed"
+      },
+      "zh": {
+        "text": "完成"
+      }
+    },
+    "schedule.filter.running": {
+      "en": {
+        "text": "Running"
+      },
+      "zh": {
+        "text": "进行中"
+      }
+    },
+    "schedule.hint.next": {
+      "en": {
+        "text": "Next"
+      },
+      "zh": {
+        "text": "接下来"
+      }
+    },
+    "schedule.monthDay.list": {
+      "en": {
+        "text": "Day {days}"
+      },
+      "zh": {
+        "text": "{days}日"
+      }
+    },
+    "schedule.notice.triggered": {
+      "en": {
+        "text": "Triggered once"
+      },
+      "zh": {
+        "text": "已触发一次执行"
+      }
+    },
+    "schedule.placeholder.filterChannel": {
+      "en": {
+        "text": "Filter channel chats…"
+      },
+      "zh": {
+        "text": "筛选通道聊天…"
+      }
+    },
+    "schedule.placeholder.filterSessions": {
+      "en": {
+        "text": "Filter sessions…"
+      },
+      "zh": {
+        "text": "筛选会话…"
+      }
+    },
+    "schedule.placeholder.filterSunx": {
+      "en": {
+        "text": "Filter Sunx sessions…"
+      },
+      "zh": {
+        "text": "筛选 Sunx 会话…"
+      }
+    },
+    "schedule.placeholder.instruction": {
+      "en": {
+        "text": "e.g. Review commits from the last 24 hours, summarize possible bugs and fixes"
+      },
+      "zh": {
+        "text": "例如：检查最近 24 小时的提交，总结可能引入的问题和修复建议"
+      }
+    },
+    "schedule.state.customKept": {
+      "en": {
+        "text": "Custom cadence kept"
+      },
+      "zh": {
+        "text": "沿用原有自定义周期"
+      }
+    },
+    "schedule.state.dueNow": {
+      "en": {
+        "text": "Due now"
+      },
+      "zh": {
+        "text": "即将执行"
+      }
+    },
+    "schedule.state.ended": {
+      "en": {
+        "text": "Ended"
+      },
+      "zh": {
+        "text": "已结束"
+      }
+    },
+    "schedule.state.followSession": {
+      "en": {
+        "text": "Follow current session"
+      },
+      "zh": {
+        "text": "跟随当前会话"
+      }
+    },
+    "schedule.state.newSessionEachRun": {
+      "en": {
+        "text": "New session each run"
+      },
+      "zh": {
+        "text": "每次新建会话"
+      }
+    },
+    "schedule.state.noDeadline": {
+      "en": {
+        "text": "No deadline"
+      },
+      "zh": {
+        "text": "无截止"
+      }
+    },
+    "schedule.state.open": {
+      "en": {
+        "text": "Open"
+      },
+      "zh": {
+        "text": "已在座"
+      }
+    },
+    "schedule.state.paused": {
+      "en": {
+        "text": "Paused"
+      },
+      "zh": {
+        "text": "已暂停"
+      }
+    },
+    "schedule.state.pinnedSession": {
+      "en": {
+        "text": "Pinned session"
+      },
+      "zh": {
+        "text": "已选会话"
+      }
+    },
+    "schedule.state.untitled": {
+      "en": {
+        "text": "Untitled scheduled task"
+      },
+      "zh": {
+        "text": "未命名定时任务"
+      }
+    },
+    "schedule.status.failed": {
+      "en": {
+        "text": "Failed"
+      },
+      "zh": {
+        "text": "失败"
+      }
+    },
+    "schedule.status.interrupted": {
+      "en": {
+        "text": "Interrupted"
+      },
+      "zh": {
+        "text": "已中断"
+      }
+    },
+    "schedule.status.late": {
+      "en": {
+        "text": "Late"
+      },
+      "zh": {
+        "text": "延迟"
+      }
+    },
+    "schedule.status.noChannels": {
+      "en": {
+        "text": "No bound channel chats"
+      },
+      "zh": {
+        "text": "暂无已绑定的通道聊天"
+      }
+    },
+    "schedule.status.noCompletedTasks": {
+      "en": {
+        "text": "No completed tasks"
+      },
+      "zh": {
+        "text": "暂无已完成的任务"
+      }
+    },
+    "schedule.status.noFailedTasks": {
+      "en": {
+        "text": "No failed tasks"
+      },
+      "zh": {
+        "text": "暂无失败的任务"
+      }
+    },
+    "schedule.status.noMatches": {
+      "en": {
+        "text": "No matches"
+      },
+      "zh": {
+        "text": "无匹配项"
+      }
+    },
+    "schedule.status.noRunningTasks": {
+      "en": {
+        "text": "No running tasks"
+      },
+      "zh": {
+        "text": "暂无进行中的任务"
+      }
+    },
+    "schedule.status.noRuns": {
+      "en": {
+        "text": "No runs yet"
+      },
+      "zh": {
+        "text": "暂无执行记录"
+      }
+    },
+    "schedule.status.noSunx": {
+      "en": {
+        "text": "No Sunx sessions"
+      },
+      "zh": {
+        "text": "暂无 Sunx 会话"
+      }
+    },
+    "schedule.status.noTasks": {
+      "en": {
+        "text": "No scheduled tasks yet"
+      },
+      "zh": {
+        "text": "暂无定时任务"
+      }
+    },
+    "schedule.status.noWorkspaceSessions": {
+      "en": {
+        "text": "No sessions in this workspace"
+      },
+      "zh": {
+        "text": "该工作区暂无会话"
+      }
+    },
+    "schedule.status.skipped": {
+      "en": {
+        "text": "Skipped"
+      },
+      "zh": {
+        "text": "跳过"
+      }
+    },
+    "schedule.status.stopped": {
+      "en": {
+        "text": "Stopped"
+      },
+      "zh": {
+        "text": "已停止"
+      }
+    },
+    "schedule.status.succeeded": {
+      "en": {
+        "text": "Succeeded"
+      },
+      "zh": {
+        "text": "成功"
+      }
+    },
+    "schedule.summary.custom": {
+      "en": {
+        "text": "Keep the existing custom cadence"
+      },
+      "zh": {
+        "text": "沿用原有自定义周期"
+      }
+    },
+    "schedule.summary.day1": {
+      "en": {
+        "text": "Every 1 d at {time}"
+      },
+      "zh": {
+        "text": "每天 {time}"
+      }
+    },
+    "schedule.summary.dayN": {
+      "en": {
+        "text": "Every {every} d at {time}"
+      },
+      "zh": {
+        "text": "每 {every} 天 {time}"
+      }
+    },
+    "schedule.summary.minute": {
+      "en": {
+        "text": "Every {every} min"
+      },
+      "zh": {
+        "text": "每 {every} 分钟"
+      }
+    },
+    "schedule.summary.month1": {
+      "en": {
+        "text": "Every 1 mo on {days} at {time}"
+      },
+      "zh": {
+        "text": "每月 {days} {time}"
+      }
+    },
+    "schedule.summary.monthN": {
+      "en": {
+        "text": "Every {every} mo on {days} at {time}"
+      },
+      "zh": {
+        "text": "每 {every} 月 {days} {time}"
+      }
+    },
+    "schedule.summary.week1": {
+      "en": {
+        "text": "Every 1 w on {days} at {time}"
+      },
+      "zh": {
+        "text": "每{days} {time}"
+      }
+    },
+    "schedule.summary.weekN": {
+      "en": {
+        "text": "Every {every} w on {days} at {time}"
+      },
+      "zh": {
+        "text": "每 {every} 周{days} {time}"
+      }
+    },
+    "schedule.target.sunx": {
+      "en": {
+        "text": "SUNX"
+      },
+      "zh": {
+        "text": "SUNX"
+      }
+    },
+    "schedule.title.edit": {
+      "en": {
+        "text": "Edit scheduled task"
+      },
+      "zh": {
+        "text": "编辑定时任务"
+      }
+    },
+    "schedule.title.new": {
+      "en": {
+        "text": "New scheduled task"
+      },
+      "zh": {
+        "text": "新建定时任务"
+      }
+    },
+    "schedule.title.page": {
+      "en": {
+        "text": "Scheduled tasks"
+      },
+      "zh": {
+        "text": "定时任务"
+      }
+    },
+    "schedule.trigger.catchUp": {
+      "en": {
+        "text": "Catch-up"
+      },
+      "zh": {
+        "text": "补跑"
+      }
+    },
+    "schedule.trigger.manual": {
+      "en": {
+        "text": "Manual"
+      },
+      "zh": {
+        "text": "手动"
+      }
+    },
+    "schedule.trigger.schedule": {
+      "en": {
+        "text": "Schedule"
+      },
+      "zh": {
+        "text": "定时"
+      }
+    },
+    "schedule.unit.atMinute": {
+      "en": {
+        "text": "at minute"
+      },
+      "zh": {
+        "text": "第"
+      }
+    },
+    "schedule.unit.days": {
+      "en": {
+        "text": "days"
+      },
+      "zh": {
+        "text": "天"
+      }
+    },
+    "schedule.unit.every": {
+      "en": {
+        "text": "every"
+      },
+      "zh": {
+        "text": "每隔"
+      }
+    },
+    "schedule.unit.hours": {
+      "en": {
+        "text": "hours"
+      },
+      "zh": {
+        "text": "小时"
+      }
+    },
+    "schedule.unit.min": {
+      "en": {
+        "text": "min"
+      },
+      "zh": {
+        "text": "分钟"
+      }
+    },
+    "schedule.unit.minutes": {
+      "en": {
+        "text": "minutes"
+      },
+      "zh": {
+        "text": "分钟"
+      }
+    },
+    "schedule.unit.months": {
+      "en": {
+        "text": "months"
+      },
+      "zh": {
+        "text": "月"
+      }
+    },
+    "schedule.unit.pastHour": {
+      "en": {
+        "text": "past the hour"
+      },
+      "zh": {
+        "text": "分钟"
+      }
+    },
+    "schedule.unit.weeks": {
+      "en": {
+        "text": "weeks"
+      },
+      "zh": {
+        "text": "周"
+      }
+    },
+    "schedule.weekday.fri": {
+      "en": {
+        "text": "Fri"
+      },
+      "zh": {
+        "text": "周五"
+      }
+    },
+    "schedule.weekday.mon": {
+      "en": {
+        "text": "Mon"
+      },
+      "zh": {
+        "text": "周一"
+      }
+    },
+    "schedule.weekday.sat": {
+      "en": {
+        "text": "Sat"
+      },
+      "zh": {
+        "text": "周六"
+      }
+    },
+    "schedule.weekday.sun": {
+      "en": {
+        "text": "Sun"
+      },
+      "zh": {
+        "text": "周日"
+      }
+    },
+    "schedule.weekday.thu": {
+      "en": {
+        "text": "Thu"
+      },
+      "zh": {
+        "text": "周四"
+      }
+    },
+    "schedule.weekday.tue": {
+      "en": {
+        "text": "Tue"
+      },
+      "zh": {
+        "text": "周二"
+      }
+    },
+    "schedule.weekday.wed": {
+      "en": {
+        "text": "Wed"
+      },
+      "zh": {
+        "text": "周三"
+      }
+    },
     "settings.action.browse": {
       "en": {
         "text": "Browse"

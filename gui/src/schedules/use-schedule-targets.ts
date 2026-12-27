@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { SunxIcon } from '../sunx-icon';
 import { DEFAULT_GROUP_ID, groupIdOf } from '../group-contract';
 import { platformMeta } from '../channel-platforms';
@@ -42,8 +42,8 @@ export function useScheduleTargets(conn: Connection, target: ScheduleTargetKind,
             .filter((r) => (r as { archived?: boolean; side?: boolean }).archived !== true && (r as { side?: boolean }).side !== true)
             .map((r) => ({
               id: r.id,
-              title: r.title ?? r.firstUser ?? t('New session', '新会话'),
-              sub: r.liveSessionId !== undefined ? t('Open', '已在座') : undefined,
+              title: r.title ?? r.firstUser ?? msg('shell.session.untitled'),
+              sub: r.liveSessionId !== undefined ? msg('schedule.state.open') : undefined,
             })),
         );
       },
@@ -76,9 +76,9 @@ export function useScheduleTargets(conn: Connection, target: ScheduleTargetKind,
         const groupNames = new Map((groups as Array<{ id: string; name: string }>).map((g) => [g.id, g.name]));
         setSunxRows(
           rows.map((r) => {
-            const name = r.title ?? r.firstUser ?? t('New session', '新会话');
+            const name = r.title ?? r.firstUser ?? msg('shell.session.untitled');
             const gid = groupIdOf(r.groupId);
-            const group = groupNames.get(gid) ?? (gid === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : gid);
+            const group = groupNames.get(gid) ?? (gid === DEFAULT_GROUP_ID ? msg('schedule.field.defaultGroup') : gid);
             return {
               id: r.id,
               title: `${name} · ${group}`,
@@ -127,7 +127,7 @@ export function useScheduleTargets(conn: Connection, target: ScheduleTargetKind,
                 b.chatTitle ??
                 (row as { chatTitle?: string } | undefined)?.chatTitle ??
                 row?.title ??
-                t('Unnamed chat', '未命名聊天');
+                msg('schedule.field.unnamedChat');
               // 通道无自定义展示名时用平台名（飞书/Telegram…），不回退通道 id；行前挂平台图标
               const pm = platformMeta(cfgRow.platform);
               return {

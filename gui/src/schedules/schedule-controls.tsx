@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { t } from '../i18n';
+import { getLanguage, msg } from '../i18n';
 import { Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
 import { formatStamp, monthDayListLabel, pad2, weekdayLabel, weekdayListLabel } from './cycle';
@@ -31,12 +31,12 @@ export function TimeSelects({
   onMinute: (v: number) => void;
 }): JSX.Element {
   return (
-    <span className="sx-schedule-time" role="group" aria-label={t('Time', '时间')}>
+    <span className="sx-schedule-time" role="group" aria-label={msg('schedule.field.time')}>
       <Select
         className="sx-schedule-dd sx-schedule-dd-num"
         value={pad2(hour)}
         options={HOUR_OPTIONS}
-        ariaLabel={t('Hour', '小时')}
+        ariaLabel={msg('schedule.field.hour')}
         noTip
         onChange={(v) => onHour(Number(v))}
       />
@@ -45,7 +45,7 @@ export function TimeSelects({
         className="sx-schedule-dd sx-schedule-dd-num"
         value={pad2(minute)}
         options={MINUTE_OPTIONS}
-        ariaLabel={t('Minute', '分钟')}
+        ariaLabel={msg('schedule.field.minute')}
         noTip
         onChange={(v) => onMinute(Number(v))}
       />
@@ -87,12 +87,12 @@ export function MonthDayGrid({ value, onChange }: { value: number[]; onChange: (
       <button
         type="button"
         className="sx-dd-trigger"
-        aria-label={t('Day of month', '几号')}
+        aria-label={msg('schedule.field.dayOfMonth')}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="sx-dd-value">{t(label.en, label.zh)}</span>
+        <span className="sx-dd-value">{label}</span>
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
       </button>
       {open && (
@@ -100,7 +100,7 @@ export function MonthDayGrid({ value, onChange }: { value: number[]; onChange: (
           className="sx-dd-pop sx-schedule-monthday-pop"
           role="listbox"
           aria-multiselectable="true"
-          aria-label={t('Day of month', '几号')}
+          aria-label={msg('schedule.field.dayOfMonth')}
         >
           {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
             const on = value.includes(d);
@@ -150,19 +150,18 @@ export function WeekdaySelect({ value, onChange }: { value: number[]; onChange: 
       <button
         type="button"
         className="sx-dd-trigger"
-        aria-label={t('Weekdays', '星期')}
+        aria-label={msg('schedule.field.weekdays')}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="sx-dd-value">{t(label.en, label.zh)}</span>
+        <span className="sx-dd-value">{label}</span>
         <span className={`sx-dd-chevron${open ? ' up' : ''}`} aria-hidden="true" />
       </button>
       {open && (
-        <ul className="sx-dd-pop sx-schedule-weekday-pop" role="listbox" aria-multiselectable="true" aria-label={t('Weekdays', '星期')}>
+        <ul className="sx-dd-pop sx-schedule-weekday-pop" role="listbox" aria-multiselectable="true" aria-label={msg('schedule.field.weekdays')}>
           {[1, 2, 3, 4, 5, 6, 7].map((d) => {
             const on = value.includes(d);
-            const lab = weekdayLabel(d);
             return (
               <li key={d}>
                 <button
@@ -175,7 +174,7 @@ export function WeekdaySelect({ value, onChange }: { value: number[]; onChange: 
                     if (next.length > 0) onChange(next);
                   }}
                 >
-                  <span className="sx-dd-opt-label">{t(lab.en, lab.zh)}</span>
+                  <span className="sx-dd-opt-label">{msg(weekdayLabel(d))}</span>
                   {on && <span className="sx-dd-opt-check" aria-hidden="true">✓</span>}
                 </button>
               </li>
@@ -325,13 +324,13 @@ export function DeadlinePicker({ value, onChange }: { value: number | undefined;
   const selected = value !== undefined ? new Date(value) : undefined;
   const today = new Date();
   const todayKey = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
-  const label = value !== undefined ? `${t('Until', '截至')} ${formatStamp(value)}` : t('No deadline', '无截止');
+  const label = value !== undefined ? `${msg('schedule.field.until')} ${formatStamp(value)}` : msg('schedule.state.noDeadline');
   return (
     <div className="sx-schedule-deadline-anchor" ref={rootRef}>
       <button
         type="button"
         className="composer-pill sx-schedule-deadline-pill"
-        aria-label={t('Deadline', '截止时间')}
+        aria-label={msg('schedule.field.deadline')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -341,24 +340,27 @@ export function DeadlinePicker({ value, onChange }: { value: number | undefined;
         <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {open && (
-        <div className="sx-menu-pop sx-schedule-deadline-pop" role="dialog" aria-label={t('Deadline', '截止时间')}>
+        <div className="sx-menu-pop sx-schedule-deadline-pop" role="dialog" aria-label={msg('schedule.field.deadline')}>
           <div className="sx-deadline-body">
             <div className="sx-deadline-cal">
-              {/* 月份切换收在左栏内（「<> 显示在左边对齐」） */}
+              {/* 月份切换收在左栏内（「<> 显示在左边对齐」）。月标题 en「2026-12」补零 vs
+                  zh「2026 年 12 月」原值——占位集 {y,mm}/{y,m} 不全等被 PLACEHOLDER_MISMATCH 排除，
+                  值逐字红线排除折衷——按 EntryViews 唤醒先例 getLanguage 分支就地组合 */}
               <div className="sx-deadline-head">
-                <button type="button" className="sx-iconbtn" aria-label={t('Previous month', '上个月')} onClick={() => setView((v) => (v.m === 0 ? { y: v.y - 1, m: 11 } : { y: v.y, m: v.m - 1 }))}>
+                <button type="button" className="sx-iconbtn" aria-label={msg('schedule.aria.prevMonth')} onClick={() => setView((v) => (v.m === 0 ? { y: v.y - 1, m: 11 } : { y: v.y, m: v.m - 1 }))}>
                   <ChevronLeft size={16} strokeWidth={1.75} />
                 </button>
-                <span className="sx-deadline-month">{t(`${view.y}-${pad2(view.m + 1)}`, `${view.y} 年 ${view.m + 1} 月`)}</span>
-                <button type="button" className="sx-iconbtn" aria-label={t('Next month', '下个月')} onClick={() => setView((v) => (v.m === 11 ? { y: v.y + 1, m: 0 } : { y: v.y, m: v.m + 1 }))}>
+                <span className="sx-deadline-month">
+                  {getLanguage() === 'zh' ? `${view.y} 年 ${view.m + 1} 月` : `${view.y}-${pad2(view.m + 1)}`}
+                </span>
+                <button type="button" className="sx-iconbtn" aria-label={msg('schedule.aria.nextMonth')} onClick={() => setView((v) => (v.m === 11 ? { y: v.y + 1, m: 0 } : { y: v.y, m: v.m + 1 }))}>
                   <ChevronRight size={16} strokeWidth={1.75} />
                 </button>
               </div>
               <div className="sx-deadline-week">
-                {[1, 2, 3, 4, 5, 6, 7].map((d) => {
-                  const lab = weekdayLabel(d);
-                  return <span key={d}>{t(lab.en, lab.zh)}</span>;
-                })}
+                {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                  <span key={d}>{msg(weekdayLabel(d))}</span>
+                ))}
               </div>
               <div className="sx-deadline-grid">
                 {cells.map((day, i) => {
@@ -385,14 +387,14 @@ export function DeadlinePicker({ value, onChange }: { value: number | undefined;
               {/* 「无截止」与「时间」同列居中；表头行高对齐月历头 */}
               <div className="sx-deadline-time-head">
                 <button type="button" className={`sx-deadline-clear${value === undefined ? ' is-active' : ''}`} onClick={() => onChange(undefined)}>
-                  {t('No deadline', '无截止')}
+                  {msg('schedule.state.noDeadline')}
                 </button>
               </div>
-              <span className="sx-deadline-time-label">{t('Time', '时间')}</span>
+              <span className="sx-deadline-time-label">{msg('schedule.field.time')}</span>
               <div className="sx-wheel-pair">
-                <TimeWheel values={HOUR_VALUES} value={hour} ariaLabel={t('Deadline hour', '截止小时')} onChange={(h) => setTime(h, minute)} />
+                <TimeWheel values={HOUR_VALUES} value={hour} ariaLabel={msg('schedule.aria.deadlineHour')} onChange={(h) => setTime(h, minute)} />
                 <span className="sx-schedule-time-colon" aria-hidden="true">:</span>
-                <TimeWheel values={MINUTE_VALUES} value={minute} ariaLabel={t('Deadline minute', '截止分钟')} onChange={(m) => setTime(hour, m)} />
+                <TimeWheel values={MINUTE_VALUES} value={minute} ariaLabel={msg('schedule.aria.deadlineMinute')} onChange={(m) => setTime(hour, m)} />
                 <span className="sx-wheel-fade is-top" aria-hidden="true" />
                 <span className="sx-wheel-fade is-bottom" aria-hidden="true" />
               </div>

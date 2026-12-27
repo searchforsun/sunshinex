@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { ComponentType } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { ScheduleJobView, ScheduleTargetKind } from '../connection';
+import type { MessageKey } from '../i18n';
 import { TwoPartLabel } from '../project-picker/ProjectSelect';
 import { clampedPopupMaxHeight, clampedPopupShift } from '../use-clamped-popup';
 import { zoomScale } from '../ui-zoom';
@@ -13,11 +14,12 @@ import { zoomScale } from '../ui-zoom';
  */
 
 /** 指令落点三类：项目=按工作区建新会话（原行为不动）；
- *  SUNX/通道=发给已有会话（选择器只选不改，不透新建入口）。 */
-export const TARGET_OPTIONS: ReadonlyArray<{ id: ScheduleTargetKind; en: string; zh: string }> = [
-  { id: 'project', en: 'Project', zh: '项目' },
-  { id: 'sunx', en: 'SUNX', zh: 'SUNX' },
-  { id: 'channel', en: 'Channel', zh: '通道' },
+ *  SUNX/通道=发给已有会话（选择器只选不改，不透新建入口）。键渲染期 msg 求值；
+ *  project/channel 与 agent.scope/channel.platform 值同文共用一键，SUNX 为品牌词键 */
+export const TARGET_OPTIONS: ReadonlyArray<{ id: ScheduleTargetKind; key: MessageKey }> = [
+  { id: 'project', key: 'agent.scope.project' },
+  { id: 'sunx', key: 'schedule.target.sunx' },
+  { id: 'channel', key: 'channel.platform.fallback' },
 ];
 
 export interface TargetOpt {

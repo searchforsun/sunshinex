@@ -1,5 +1,5 @@
 import { Clock3, Folder, History, MessageSquare, MoreHorizontal, Pencil, Play, Trash2 } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { isDefaultWorkspacePath, pathBasename } from '../ui-util';
 import { SunxIcon } from '../sunx-icon';
 import { platformMeta } from '../channel-platforms';
@@ -35,29 +35,31 @@ interface ScheduleCardProps {
 
 /** 距下次触发的相对文案(秒/分/时/天四档;≤0=即将执行) */
 function countdown(ms: number): string {
-  if (ms <= 0) return t('Due now', '即将执行');
+  if (ms <= 0) return msg('schedule.state.dueNow');
   const s = Math.floor(ms / 1000);
-  if (s < 60) return t(`${s}s`, `${s} 秒后`);
+  if (s < 60) return msg('schedule.countdown.seconds', { s });
   const m = Math.floor(s / 60);
-  if (m < 60) return t(`${m}m`, `${m} 分后`);
+  if (m < 60) return msg('schedule.countdown.minutes', { m });
   const h = Math.floor(m / 60);
   const rm = m % 60;
-  if (h < 24) return t(`${h}h${rm > 0 ? ` ${rm}m` : ''}`, `${h} 小时${rm > 0 ? ` ${rm} 分` : ''}后`);
-  return t(`${Math.floor(h / 24)}d ${h % 24}h`, `${Math.floor(h / 24)} 天 ${h % 24} 小时后`);
+  if (h < 24) {
+    return rm > 0 ? msg('schedule.countdown.hoursRemainder', { h, rm }) : msg('schedule.countdown.hours', { h });
+  }
+  return msg('schedule.countdown.days', { d: Math.floor(h / 24), h: h % 24 });
 }
 
 /** 目标类型/显示名（「外侧卡片展示三种类型」）：旧任务 target 缺席=项目 */
 function targetOf(job: ScheduleJobView): { kind: ScheduleTargetKind; label: string } {
   const kind: ScheduleTargetKind = job.target === 'sunx' || job.target === 'channel' ? job.target : 'project';
   if (kind === 'sunx') {
-    return { kind, label: job.targetLabel ?? t('Sunx session', 'Sunx 会话') };
+    return { kind, label: job.targetLabel ?? msg('schedule.field.sunxSession') };
   }
   if (kind === 'channel') {
     const fallback = [job.targetChannelId, job.targetChatId].filter((x) => x !== undefined && x !== '').join(' · ');
-    return { kind, label: job.targetLabel ?? (fallback !== '' ? fallback : t('Channel', '通道')) };
+    return { kind, label: job.targetLabel ?? (fallback !== '' ? fallback : msg('channel.platform.fallback')) };
   }
   const base = job.root === 'default' ? '' : pathBasename(job.root);
-  const label = job.targetLabel ?? (base === '' || isDefaultWorkspacePath(job.root) ? t('Default workspace', '默认工作区') : base);
+  const label = job.targetLabel ?? (base === '' || isDefaultWorkspacePath(job.root) ? msg('common.field.defaultWorkspace') : base);
   return { kind, label };
 }
 
@@ -77,7 +79,7 @@ export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
           type="button"
           role="switch"
           aria-checked={job.enabled}
-          aria-label={job.enabled ? t('Disable', '停用') : t('Enable', '启用')}
+          aria-label={job.enabled ? msg('common.action.disable') : msg('common.action.enable')}
           className={`sx-switch${job.enabled ? ' on' : ''}`}
           disabled={busy}
           onClick={(e) => {
@@ -91,7 +93,7 @@ export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
         <button
           type="button"
           className="sx-iconbtn sx-schedule-more"
-          aria-label={t('More', '更多')}
+          aria-label={msg('schedule.action.more')}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={(e) => {
@@ -106,16 +108,16 @@ export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
             <button type="button" className="sx-menuitem" disabled={pendingAction !== null} aria-busy={pendingAction === 'run'} onClick={props.onRun}>
               <BusyContent busy={pendingAction === 'run'}>
                 <Play size={14} strokeWidth={1.75} />
-                {t('Run now', '立即执行')}
+                {msg('schedule.action.runNow')}
               </BusyContent>
             </button>
             <button type="button" className="sx-menuitem" onClick={props.onRecords}>
               <History size={14} strokeWidth={1.75} />
-              {t('Run history', '执行记录')}
+              {msg('schedule.action.runHistory')}
             </button>
             <button type="button" className="sx-menuitem" onClick={props.onEdit}>
               <Pencil size={14} strokeWidth={1.75} />
-              {t('Edit', '编辑')}
+              {msg('common.action.edit')}
             </button>
             <button
               type="button"
@@ -126,7 +128,7 @@ export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
             >
               <BusyContent busy={pendingAction === 'delete'}>
                 <Trash2 size={14} strokeWidth={1.75} />
-                {confirmDelete ? t('Confirm delete', '确认删除') : t('Delete', '删除')}
+                {confirmDelete ? msg('settings.action.confirmDelete') : msg('common.action.delete')}
               </BusyContent>
             </button>
           </div>
@@ -156,19 +158,19 @@ export function ScheduleCard(props: ScheduleCardProps): JSX.Element {
       <p className="sx-schedule-prompt">{job.prompt}</p>
       <div className="sx-schedule-next">
         <Clock3 size={14} strokeWidth={1.75} />
-        <span className="sx-schedule-next-cadence">{t(summary.en, summary.zh)}</span>
+        <span className="sx-schedule-next-cadence">{summary}</span>
         {job.enabled && job.ended !== true && <span className="sx-schedule-next-dot">·</span>}
-        <span className="sx-schedule-next-label">{t('Next', '下次')}</span>
+        <span className="sx-schedule-next-label">{msg('schedule.field.next')}</span>
         <span className={`count${job.enabled ? '' : ' off'}`}>
           {job.ended === true
-            ? t('Ended', '已结束')
+            ? msg('schedule.state.ended')
             : !job.enabled
-              ? t('Paused', '已暂停')
+              ? msg('schedule.state.paused')
               : countdown((job.nextRunAt ?? now) - now)}
         </span>
         {job.runCount > 0 && (
-          <span className="sx-schedule-runcount" data-tip={t('Total runs', '累计运行次数')}>
-            {t(`${job.runCount} runs`, `已运行 ${job.runCount} 次`)}
+          <span className="sx-schedule-runcount" data-tip={msg('schedule.field.totalRuns')}>
+            {msg('schedule.chip.runs', { count: job.runCount })}
           </span>
         )}
       </div>

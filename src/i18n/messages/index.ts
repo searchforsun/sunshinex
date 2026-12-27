@@ -11,6 +11,7 @@ import { noticeMessages } from './notices';
 import { pluginMessages } from './plugin';
 import { promptMessages } from './prompt';
 import { providerMessages } from './provider';
+import { scheduleMessages } from './schedule';
 import { settingsMessages } from './settings';
 import { shellMessages } from './shell';
 import { sunxMessages } from './sunx';
@@ -31,6 +32,7 @@ export const MESSAGES = {
   ...pluginMessages,
   ...promptMessages,
   ...providerMessages,
+  ...scheduleMessages,
   ...settingsMessages,
   ...shellMessages,
   ...sunxMessages,

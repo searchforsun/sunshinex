@@ -1,4 +1,6 @@
 import type { ScheduleRecurrence } from '../connection-types';
+import { getLanguage, msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 
 /** 周期口径（「周期：分钟/小时/天/周/月，每隔 N；分钟不带秒，小时带分钟，
  *  天带时分，周带 1234567+时分，月带 1-31 几号+时分」）：unit 五档 + 每档自己的时间面；
@@ -19,17 +21,26 @@ export interface ScheduleWhen {
   daysOfMonth: number[];
 }
 
-/** 周期下拉五档（custom 不出现在新建下拉；编辑既有年/多倍 day 等任务时由 whenOf 识别） */
-export const CADENCE_OPTIONS: ReadonlyArray<{ id: Exclude<ScheduleCadence, 'custom'>; label: { en: string; zh: string } }> = [
-  { id: 'minute', label: { en: 'Minutes', zh: '分钟' } },
-  { id: 'hour', label: { en: 'Hours', zh: '小时' } },
-  { id: 'day', label: { en: 'Days', zh: '天' } },
-  { id: 'week', label: { en: 'Weeks', zh: '周' } },
-  { id: 'month', label: { en: 'Months', zh: '月' } },
+/** 周期下拉五档（custom 不出现在新建下拉；编辑既有年/多倍 day 等任务时由 whenOf 识别）；
+ *  键渲染期 msg 求值——模块常量不冻结文案 */
+export const CADENCE_OPTIONS: ReadonlyArray<{ id: Exclude<ScheduleCadence, 'custom'>; key: MessageKey }> = [
+  { id: 'minute', key: 'schedule.cadence.minute' },
+  { id: 'hour', key: 'schedule.cadence.hour' },
+  { id: 'day', key: 'schedule.cadence.day' },
+  { id: 'week', key: 'schedule.cadence.week' },
+  { id: 'month', key: 'schedule.cadence.month' },
 ];
 
-const WEEKDAY_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const WEEKDAY_ZH = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+/** ISO 星期 1..7 → 词库键（下标即 day-1）；越界输入两处消费面（星期多选/月历表头）恒传 1..7 */
+const WEEKDAY_KEYS: ReadonlyArray<MessageKey> = [
+  'schedule.weekday.mon',
+  'schedule.weekday.tue',
+  'schedule.weekday.wed',
+  'schedule.weekday.thu',
+  'schedule.weekday.fri',
+  'schedule.weekday.sat',
+  'schedule.weekday.sun',
+];
 
 export function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -45,24 +56,27 @@ export function formatStamp(ts: number): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
-export function weekdayLabel(day: number): { en: string; zh: string } {
-  return { en: WEEKDAY_EN[day - 1] ?? '', zh: WEEKDAY_ZH[day - 1] ?? '' };
+export function weekdayLabel(day: number): MessageKey {
+  return WEEKDAY_KEYS[day - 1] ?? 'schedule.weekday.mon';
 }
 
-export function weekdayListLabel(days: readonly number[]): { en: string; zh: string } {
+/** 当前语言下的星期列表串（en 「Mon, Wed」/zh 「周一、周三」）：名取词库键，
+ *  连接符是各语言的列集格式规则（随语言在渲染期定），非词库文案 */
+export function weekdayListLabel(days: readonly number[]): string {
   const sorted = [...new Set(days)].sort((a, b) => a - b);
-  return {
-    en: sorted.map((d) => WEEKDAY_EN[d - 1] ?? '').join(', '),
-    zh: sorted.map((d) => WEEKDAY_ZH[d - 1] ?? '').join('、'),
-  };
+  const names = sorted.map((d) => {
+    const key = WEEKDAY_KEYS[d - 1];
+    return key !== undefined ? msg(key) : '';
+  });
+  return getLanguage() === 'zh' ? names.join('、') : names.join(', ');
 }
 
-export function monthDayListLabel(days: readonly number[]): { en: string; zh: string } {
+/** 当前语言下的「几号」列表串（en 「Day 1, 3」/zh 「1、3日」）：框句走词库键，
+ *  数字连接符同 weekdayList 属格式规则 */
+export function monthDayListLabel(days: readonly number[]): string {
   const sorted = [...new Set(days)].sort((a, b) => a - b);
-  return {
-    en: `Day ${sorted.join(', ')}`,
-    zh: `${sorted.join('、')}日`,
-  };
+  const list = getLanguage() === 'zh' ? sorted.join('、') : sorted.join(', ');
+  return msg('schedule.monthDay.list', { days: list });
 }
 
 /** HH:mm → {h,m}（坏值回落 09:00） */
@@ -143,37 +157,40 @@ export function buildWhen(
   };
 }
 
-/** 周期人话说明（every=1 走「每X」习惯用法；渲染期 t() 求值） */
-export function whenSummary(when: ScheduleWhen): { en: string; zh: string } {
+/** 周期人话说明（every=1 走「每X」习惯用法；当前语言单串，渲染期 msg 求值）。
+ *  hour 档例外：en「:05」补零分钟 vs zh「第 5 分钟」原值——两语占位集（{every,mm}/{every,minute}）
+ *  不全等，validate 的 PLACEHOLDER_MISMATCH 要求键内 en/zh 占位集全等，整句键化被词库校验规则
+ *  排除，而值逐字红线排除「补零进 zh」/「去补零进 en」的折衷——按 EntryViews 唤醒后缀先例，
+ *  该档就地 getLanguage 分支组合 */
+export function whenSummary(when: ScheduleWhen): string {
   const time = hhmm(when.hour, when.minute);
   switch (when.cadence) {
     case 'minute':
-      return { en: `Every ${when.every} min`, zh: `每 ${when.every} 分钟` };
+      return msg('schedule.summary.minute', { every: when.every });
     case 'hour':
-      return {
-        en: `Every ${when.every} h at :${pad2(when.minute)}`,
-        zh: when.every === 1 ? `每小时第 ${when.minute} 分钟` : `每 ${when.every} 小时第 ${when.minute} 分钟`,
-      };
+      return getLanguage() === 'zh'
+        ? when.every === 1
+          ? `每小时第 ${when.minute} 分钟`
+          : `每 ${when.every} 小时第 ${when.minute} 分钟`
+        : `Every ${when.every} h at :${pad2(when.minute)}`;
     case 'day':
-      return {
-        en: `Every ${when.every} d at ${time}`,
-        zh: when.every === 1 ? `每天 ${time}` : `每 ${when.every} 天 ${time}`,
-      };
+      return when.every === 1
+        ? msg('schedule.summary.day1', { time })
+        : msg('schedule.summary.dayN', { every: when.every, time });
     case 'week': {
-      const w = weekdayListLabel(when.weekdays);
-      return {
-        en: `Every ${when.every} w on ${w.en} at ${time}`,
-        zh: when.every === 1 ? `每${w.zh} ${time}` : `每 ${when.every} 周${w.zh} ${time}`,
-      };
+      const days = weekdayListLabel(when.weekdays);
+      return when.every === 1
+        ? msg('schedule.summary.week1', { days, time })
+        : msg('schedule.summary.weekN', { every: when.every, days, time });
     }
     case 'month': {
-      const md = monthDayListLabel(when.daysOfMonth);
-      return {
-        en: `Every ${when.every} mo on ${md.en.toLowerCase()} at ${time}`,
-        zh: when.every === 1 ? `每月 ${md.zh} ${time}` : `每 ${when.every} 月 ${md.zh} ${time}`,
-      };
+      // en 原文对 Day 列表取小写（'day 1, 3'）；zh 串 toLowerCase 恒等
+      const days = monthDayListLabel(when.daysOfMonth).toLowerCase();
+      return when.every === 1
+        ? msg('schedule.summary.month1', { days, time })
+        : msg('schedule.summary.monthN', { every: when.every, days, time });
     }
     case 'custom':
-      return { en: 'Keep the existing custom cadence', zh: '沿用原有自定义周期' };
+      return msg('schedule.summary.custom');
   }
 }

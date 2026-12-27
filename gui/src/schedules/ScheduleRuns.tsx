@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Folder, MessageSquare } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { errText, pathBasename } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { SunxIcon } from '../sunx-icon';
@@ -31,28 +32,30 @@ const STATUS_CLASS: Record<ScheduleRunStatus, string> = {
   stopped: 'task-status-cancelled',
   running: 'task-status-running',
 };
-const STATUS_LABEL: Record<ScheduleRunStatus, { en: string; zh: string }> = {
-  succeeded: { en: 'Succeeded', zh: '成功' },
-  failed: { en: 'Failed', zh: '失败' },
-  skipped: { en: 'Skipped', zh: '跳过' },
-  interrupted: { en: 'Interrupted', zh: '已中断' },
-  stopped: { en: 'Stopped', zh: '已停止' },
-  running: { en: 'Running', zh: '运行中' },
+const STATUS_LABEL: Record<ScheduleRunStatus, MessageKey> = {
+  succeeded: 'schedule.status.succeeded',
+  failed: 'schedule.status.failed',
+  skipped: 'schedule.status.skipped',
+  interrupted: 'schedule.status.interrupted',
+  stopped: 'schedule.status.stopped',
+  running: 'common.status.running',
 };
-const TRIGGER_LABEL: Record<ScheduleRunTrigger, { en: string; zh: string }> = {
-  schedule: { en: 'Schedule', zh: '定时' },
-  'catch-up': { en: 'Catch-up', zh: '补跑' },
-  manual: { en: 'Manual', zh: '手动' },
+const TRIGGER_LABEL: Record<ScheduleRunTrigger, MessageKey> = {
+  schedule: 'schedule.trigger.schedule',
+  'catch-up': 'schedule.trigger.catchUp',
+  manual: 'schedule.trigger.manual',
 };
 /** 未知枚举值容错(旧档/前瞻字段):原样显示,状态点走 cancelled 灰,不让一条坏行炸整表 */
-function statusLabel(s: ScheduleRunStatus): { en: string; zh: string } {
-  return STATUS_LABEL[s] ?? { en: String(s), zh: String(s) };
+function statusLabel(s: ScheduleRunStatus): string {
+  const key = STATUS_LABEL[s];
+  return key !== undefined ? msg(key) : String(s);
 }
 function statusClass(s: ScheduleRunStatus): string {
   return STATUS_CLASS[s] ?? 'task-status-cancelled';
 }
-function triggerLabel(tr: ScheduleRunTrigger): { en: string; zh: string } {
-  return TRIGGER_LABEL[tr] ?? { en: String(tr), zh: String(tr) };
+function triggerLabel(tr: ScheduleRunTrigger): string {
+  const key = TRIGGER_LABEL[tr];
+  return key !== undefined ? msg(key) : String(tr);
 }
 
 /** 时间戳 → 本地 `MM-DD HH:mm`(缺值=—;记录表窄列,不铺年份) */
@@ -70,9 +73,9 @@ function durationLabel(seconds: number): string {
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  if (h > 0) return t(`${h} h ${m} min ${s} s`, `${h} 时 ${m} 分 ${s} 秒`);
-  if (m > 0) return t(`${m} min ${s} s`, `${m} 分 ${s} 秒`);
-  return t(`${s} s`, `${s} 秒`);
+  if (h > 0) return msg('schedule.duration.hms', { h, m, s });
+  if (m > 0) return msg('schedule.duration.ms', { m, s });
+  return msg('schedule.duration.s', { s });
 }
 
 export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsProps): JSX.Element {
@@ -99,38 +102,37 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
   }, [conn, job.id, tick]);
   const { runs, error } = state;
   /** 记录目标：旧记录 target 缺席=项目；label 优先快照，回退根 basename */
-  const targetOf = (run: ScheduleRunView): { kind: ScheduleTargetKind; type: string; label: string } => {
+  const targetOf = (run: ScheduleRunView): { kind: ScheduleTargetKind; label: string } => {
     const kind: ScheduleTargetKind = run.target === 'sunx' || run.target === 'channel' ? run.target : 'project';
-    const type = kind === 'sunx' ? t('SUNX', 'SUNX') : kind === 'channel' ? t('Channel', '通道') : t('Project', '项目');
     const label = run.targetLabel ?? (kind === 'project' ? pathBasename(run.root) : '');
-    return { kind, type, label };
+    return { kind, label };
   };
   return (
     <div className="sx-schedule-records">
       {error !== '' ? (
         <p className="sx-schedule-error" role="alert">{error}</p>
       ) : runs === null ? (
-        <p className="sx-schedule-empty">{t('Loading…', '加载中…')}</p>
+        <p className="sx-schedule-empty">{msg('common.status.loading')}</p>
       ) : runs.length === 0 ? (
-        <p className="sx-schedule-empty">{t('No runs yet', '暂无执行记录')}</p>
+        <p className="sx-schedule-empty">{msg('schedule.status.noRuns')}</p>
       ) : (
         <div className="sx-schedule-table-scroll">
           <table className="sx-schedule-table">
           <thead>
             <tr>
-              <th>{t('Trigger', '触发方式')}</th>
-              <th>{t('Target', '目标')}</th>
-              <th>{t('Scheduled', '计划时间')}</th>
-              <th>{t('Started', '开始时间')}</th>
-              <th>{t('Status', '状态')}</th>
-              <th>{t('Duration', '耗时')}</th>
-              <th>{t('Session', '会话')}</th>
+              <th>{msg('schedule.col.trigger')}</th>
+              <th>{msg('schedule.col.target')}</th>
+              <th>{msg('schedule.col.scheduled')}</th>
+              <th>{msg('schedule.col.started')}</th>
+              <th>{msg('common.field.status')}</th>
+              <th>{msg('schedule.col.duration')}</th>
+              <th>{msg('schedule.col.session')}</th>
             </tr>
           </thead>
           <tbody>
             {runs.map((run) => (
               <tr key={run.id}>
-                <td>{t(triggerLabel(run.trigger).en, triggerLabel(run.trigger).zh)}</td>
+                <td>{triggerLabel(run.trigger)}</td>
                 <td>
                   {/* 目标 = 图标 + 名称一行（不再「类型 chip + 名字两行」） */}
                   {(() => {
@@ -156,9 +158,9 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
                 <td className="num">{timeLabel(run.scheduledAt)}</td>
                 <td className="num">{timeLabel(run.startedAt)}</td>
                 <td>
-                  <span className="sx-schedule-status"><span className={`tb-status-dot ${statusClass(run.status)}`} aria-hidden="true" />{t(statusLabel(run.status).en, statusLabel(run.status).zh)}</span>
+                  <span className="sx-schedule-status"><span className={`tb-status-dot ${statusClass(run.status)}`} aria-hidden="true" />{statusLabel(run.status)}</span>
                   {run.status === 'succeeded' && run.scheduledAt !== undefined && run.startedAt - run.scheduledAt > 60_000 ? (
-                    <div className="sx-schedule-note">{t('Late', '延迟')} {Math.round((run.startedAt - run.scheduledAt) / 60_000)} {t('min', '分钟')}</div>
+                    <div className="sx-schedule-note">{msg('schedule.status.late')} {Math.round((run.startedAt - run.scheduledAt) / 60_000)} {msg('schedule.unit.min')}</div>
                   ) : null}
                 </td>
                 <td className="num">{run.seconds !== undefined ? durationLabel(run.seconds) : '—'}</td>
@@ -172,7 +174,7 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
                         : onOpenSession(run.journalId!, run.root)
                     }
                   >
-                    {t('Open session', '打开会话')} <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+                    {msg('schedule.action.openSession')} <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 ) : '—'}</td>
               </tr>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ArrowLeft, ChevronDown, PanelLeft, Plus, RefreshCw, SquarePen } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { chatMaxFor } from '../thread-width';
@@ -37,11 +38,11 @@ type Filter = 'all' | 'running' | 'done' | 'failed';
 
 const FOCUS_MS = 1600;
 
-const FILTERS: ReadonlyArray<{ id: Filter; en: string; zh: string }> = [
-  { id: 'all', en: 'All', zh: '全部' },
-  { id: 'running', en: 'Running', zh: '进行中' },
-  { id: 'done', en: 'Completed', zh: '完成' },
-  { id: 'failed', en: 'Failed', zh: '失败' },
+const FILTERS: ReadonlyArray<{ id: Filter; key: MessageKey }> = [
+  { id: 'all', key: 'common.field.all' },
+  { id: 'running', key: 'schedule.filter.running' },
+  { id: 'done', key: 'schedule.filter.completed' },
+  { id: 'failed', key: 'schedule.status.failed' },
 ];
 
 /** 筛选口径：按最近一次 run 的终态（无 run 的任务只落「全部」） */
@@ -56,13 +57,13 @@ function matchesFilter(job: ScheduleJobView, filter: Filter): boolean {
 function emptyText(filter: Filter): string {
   switch (filter) {
     case 'all':
-      return t('No scheduled tasks yet', '暂无定时任务');
+      return msg('schedule.status.noTasks');
     case 'running':
-      return t('No running tasks', '暂无进行中的任务');
+      return msg('schedule.status.noRunningTasks');
     case 'done':
-      return t('No completed tasks', '暂无已完成的任务');
+      return msg('schedule.status.noCompletedTasks');
     case 'failed':
-      return t('No failed tasks', '暂无失败的任务');
+      return msg('schedule.status.noFailedTasks');
   }
 }
 
@@ -273,7 +274,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
         setActing(null);
         setMenuId('');
         // 成功提示改为上部居中 toast（普通 info），不再行内状态条
-        setNotice(t('Triggered once', '已触发一次执行'));
+        setNotice(msg('schedule.notice.triggered'));
         if (runReloadTimer.current !== null) clearTimeout(runReloadTimer.current);
         runReloadTimer.current = setTimeout(() => {
           runReloadTimer.current = null;
@@ -338,8 +339,8 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
           <button
             type="button"
             className="sx-winbtn sx-menu-reopen"
-            aria-label={t('Open menu', '打开菜单')}
-            data-tip={t('Open menu', '打开菜单')}
+            aria-label={msg('schedule.aria.openMenu')}
+            data-tip={msg('schedule.aria.openMenu')}
             onClick={onToggleMenu}
           >
             <PanelLeft size={14} strokeWidth={1.75} />
@@ -352,9 +353,9 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
         <div className="sx-schedules-content">
           {view.kind === 'list' ? (
             <div className="sx-schedule-head">
-              <h1 className="sx-schedule-title">{t('Scheduled tasks', '定时任务')}</h1>
+              <h1 className="sx-schedule-title">{msg('schedule.title.page')}</h1>
               <div className="sx-schedule-toolbar">
-                <div className="sx-schedule-filters" role="group" aria-label={t('Filter', '筛选')}>
+                <div className="sx-schedule-filters" role="group" aria-label={msg('common.action.filter')}>
                   {FILTERS.map((f) => (
                     <button
                       key={f.id}
@@ -363,7 +364,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
                       aria-pressed={filter === f.id}
                       onClick={() => setFilter(f.id)}
                     >
-                      {t(f.en, f.zh)}
+                      {msg(f.key)}
                     </button>
                   ))}
                 </div>
@@ -371,7 +372,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
                   <button
                     type="button"
                     className={`sx-iconbtn${refreshing ? ' is-spinning' : ''}`}
-                    aria-label={t('Refresh', '刷新')}
+                    aria-label={msg('common.action.refresh')}
                     aria-busy={refreshing}
                     disabled={refreshing}
                     onClick={manualReload}
@@ -385,14 +386,14 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
                       onClick={() => setView({ kind: 'config' })}
                     >
                       <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
-                      {t('Create scheduled task', '创建定时任务')}
+                      {msg('schedule.action.create')}
                     </button>
                     {onCreateInChat !== undefined && (
                       <>
                         <button
                           type="button"
                           className="sx-schedule-create-caret"
-                          aria-label={t('More create options', '更多创建方式')}
+                          aria-label={msg('schedule.action.moreCreate')}
                           aria-haspopup="menu"
                           aria-expanded={createOpen}
                           onClick={() => setCreateOpen((v) => !v)}
@@ -411,7 +412,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
                               }}
                             >
                               <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-                              {t('Create in chat', '在会话中创建')}
+                              {msg('common.action.createInChat')}
                             </button>
                           </div>
                         )}
@@ -424,11 +425,11 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
           ) : view.kind === 'records' ? (
             <div className="sx-schedule-head">
               {/* 大标题恒独占一行；返回与任务名在下一行 */}
-              <h1 className="sx-schedule-title">{t('Run history', '执行记录')}</h1>
+              <h1 className="sx-schedule-title">{msg('schedule.action.runHistory')}</h1>
               <div className="sx-schedule-subhead">
                 <button type="button" className="sx-schedule-back" onClick={() => backToList(recordsJob?.id)}>
                   <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Back', '返回')}
+                  {msg('common.action.back')}
                 </button>
                 <span className="sx-schedule-subtitle">{recordsJob?.name ?? ''}</span>
               </div>
@@ -441,7 +442,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
           )}
           {view.kind === 'list' &&
             (loadFailed && jobs === null ? null : jobs === null ? (
-              <p className="sx-schedule-empty">{t('Loading…', '加载中…')}</p>
+              <p className="sx-schedule-empty">{msg('common.status.loading')}</p>
             ) : visibleJobs.length === 0 ? (
               <p className="sx-schedule-empty">{emptyText(filter)}</p>
             ) : (

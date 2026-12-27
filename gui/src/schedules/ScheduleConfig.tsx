@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Cloud, FileText, MessageSquare, Monitor } from 'lucide-react';
-import { t } from '../i18n';
+import { msg, t } from '../i18n';
 import { errText, openSettingsPane } from '../ui-util';
 import { usePopOutsideClose } from '../use-pop-outside-close';
 import { isRemoteRoot } from '../root-scheme';
@@ -52,7 +52,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     setEveryDraft(String(when.every));
   }, [when.every]);
   const [until, setUntil] = useState<number | undefined>(job?.until);
-  const [name, setName] = useState(job?.name ?? t('Untitled scheduled task', '未命名定时任务'));
+  const [name, setName] = useState(job?.name ?? msg('schedule.state.untitled'));
   const [prompt, setPrompt] = useState(job?.prompt ?? '');
   const [effort, setEffort] = useState(job?.effort ?? 'medium');
   const [model, setModel] = useState<string | undefined>(job?.model);
@@ -63,7 +63,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
   const currentRaw = model !== undefined ? model : defaultModel !== '' ? defaultModel : undefined;
   const currentModelChoice = currentChoiceOf(modelChoices, currentRaw) ?? (currentRaw === undefined ? modelChoices[0] : undefined);
   const currentModelLabel = modelFollow
-    ? t('Follow current session', '跟随当前会话')
+    ? msg('schedule.state.followSession')
     : currentModelChoice !== undefined
       ? modelLabelOf(currentModelChoice)
       : baseModelName(currentRaw ?? modelChoices[0]?.id);
@@ -144,7 +144,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
    *  副段=设备,TwoPartLabel 拆段显形(渲染位),落档 targetLabel 仍整串 */
   const wsLabel = useMemo(() => {
     const r = picked.trim();
-    if (r === '' || r === 'default') return t('Default workspace', '默认工作区');
+    if (r === '' || r === 'default') return msg('common.field.defaultWorkspace');
     const row = rows.find((x) => x.root === r) as { name?: string; hostName?: string; isDefault?: boolean } | undefined;
     return `${projectRowLabel({ root: r, name: row?.name, isDefault: row?.isDefault }, t)} · ${pillDeviceLabel(r, row, t)}`; // 别名回显
   }, [picked, rows]);
@@ -182,27 +182,27 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     if (busy) return;
     const built = buildWhen(when, Date.now(), customSrc);
     if (name.trim() === '') {
-      setError(t('Title is required', '标题必填'));
+      setError(msg('schedule.error.titleRequired'));
       return;
     }
     if (prompt.trim() === '') {
-      setError(t('Instruction is required', '指令必填'));
+      setError(msg('schedule.error.instructionRequired'));
       return;
     }
     if (when.cadence === 'week' && when.weekdays.length === 0) {
-      setError(t('Pick at least one weekday', '至少选择一个星期'));
+      setError(msg('schedule.error.weekdayRequired'));
       return;
     }
     if (until !== undefined && until <= built.startAt) {
-      setError(t('Deadline must be after the start', '截止时间必须晚于开始'));
+      setError(msg('schedule.error.deadlineAfterStart'));
       return;
     }
     if (target === 'sunx' && sunxJid === '') {
-      setError(t('Pick a Sunx session', '请选择 Sunx 会话'));
+      setError(msg('schedule.error.sunxRequired'));
       return;
     }
     if (target === 'channel' && (chanId === '' || chatId === '')) {
-      setError(t('Pick a channel chat', '请选择通道聊天'));
+      setError(msg('schedule.error.channelRequired'));
       return;
     }
     setBusy(true);
@@ -267,14 +267,14 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
     <div className="sx-schedule-editor">
       <div className="sx-schedule-editor-head">
         {/* 大标题独占一行：返回与保存/创建在下一行 */}
-        <h1 className="sx-schedule-title">{job !== undefined ? t('Edit scheduled task', '编辑定时任务') : t('New scheduled task', '新建定时任务')}</h1>
+        <h1 className="sx-schedule-title">{job !== undefined ? msg('schedule.title.edit') : msg('schedule.title.new')}</h1>
         <div className="sx-schedule-editor-sub">
           <button type="button" className="sx-schedule-back" onClick={onBack}>
             <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
-            {t('Back', '返回')}
+            {msg('common.action.back')}
           </button>
           <button type="button" className="sx-schedule-save" disabled={busy || !canSave} aria-busy={busy} onClick={save}>
-            <BusyContent busy={busy}>{job !== undefined ? t('Save', '保存') : t('Create', '创建')}</BusyContent>
+            <BusyContent busy={busy}>{job !== undefined ? msg('common.action.save') : msg('common.action.create')}</BusyContent>
           </button>
         </div>
       </div>
@@ -287,7 +287,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
 
       <div className="sx-schedule-field sx-schedule-title-field">
         <label className="sx-schedule-field-label" htmlFor="sx-schedule-name">
-          {t('Title', '标题')}
+          {msg('schedule.field.title')}
         </label>
         <input
           id="sx-schedule-name"
@@ -300,28 +300,28 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
       </div>
 
       <div className="sx-schedule-field">
-        <span className="sx-schedule-field-label">{t('Schedule', '调度')}</span>
-        <div className="sx-schedule-when" role="group" aria-label={t('Schedule', '调度')}>
+        <span className="sx-schedule-field-label">{msg('schedule.field.schedule')}</span>
+        <div className="sx-schedule-when" role="group" aria-label={msg('schedule.field.schedule')}>
           <Select
             className="sx-schedule-dd sx-schedule-dd-unit"
             value={when.cadence}
             options={[
-              ...CADENCE_OPTIONS.map((o) => ({ v: o.id, l: t(o.label.en, o.label.zh) })),
-              ...(when.cadence === 'custom' ? [{ v: 'custom', l: t('Custom (keep)', '自定义（沿用）') }] : []),
+              ...CADENCE_OPTIONS.map((o) => ({ v: o.id, l: msg(o.key) })),
+              ...(when.cadence === 'custom' ? [{ v: 'custom', l: msg('schedule.action.customKeep') }] : []),
             ]}
-            ariaLabel={t('Repeat', '周期')}
+            ariaLabel={msg('schedule.aria.repeat')}
             noTip
             onChange={(v) => setWhen((w) => ({ ...w, cadence: v as ScheduleCadence }))}
           />
           {/* 每隔 N（「纯数字计数 >0 的数字输入框」）：仅正整数，失焦非法回落 1 */}
           {when.cadence !== 'custom' && (
             <>
-              <span className="sx-schedule-when-inline">{t('every', '每隔')}</span>
+              <span className="sx-schedule-when-inline">{msg('schedule.unit.every')}</span>
               <input
                 className="sx-schedule-every-input"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                aria-label={t('Every', '每隔')}
+                aria-label={msg('schedule.aria.every')}
                 value={everyDraft}
                 onChange={(e) => {
                   const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
@@ -334,26 +334,26 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
             </>
           )}
           {when.cadence === 'minute' && (
-            <span className="sx-schedule-when-inline">{t('minutes', '分钟')}</span>
+            <span className="sx-schedule-when-inline">{msg('schedule.unit.minutes')}</span>
           )}
           {when.cadence === 'hour' && (
             <>
-              <span className="sx-schedule-when-inline">{t('hours', '小时')}</span>
-              <span className="sx-schedule-when-inline">{t('at minute', '第')}</span>
+              <span className="sx-schedule-when-inline">{msg('schedule.unit.hours')}</span>
+              <span className="sx-schedule-when-inline">{msg('schedule.unit.atMinute')}</span>
               <Select
                 className="sx-schedule-dd sx-schedule-dd-num"
                 value={pad2(when.minute)}
                 options={MINUTE_OPTIONS}
-                ariaLabel={t('Minute', '分钟')}
+                ariaLabel={msg('schedule.field.minute')}
                 noTip
                 onChange={(v) => setWhen((w) => ({ ...w, minute: Number(v) }))}
               />
-              <span className="sx-schedule-when-inline">{t('past the hour', '分钟')}</span>
+              <span className="sx-schedule-when-inline">{msg('schedule.unit.pastHour')}</span>
             </>
           )}
           {when.cadence === 'day' && (
             <>
-              <span className="sx-schedule-when-inline">{t('days', '天')}</span>
+              <span className="sx-schedule-when-inline">{msg('schedule.unit.days')}</span>
               <TimeSelects
                 hour={when.hour}
                 minute={when.minute}
@@ -364,7 +364,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
           )}
           {when.cadence === 'week' && (
             <>
-              <span className="sx-schedule-when-inline">{t('weeks', '周')}</span>
+              <span className="sx-schedule-when-inline">{msg('schedule.unit.weeks')}</span>
               <WeekdaySelect value={when.weekdays} onChange={(days) => setWhen((w) => ({ ...w, weekdays: days }))} />
               <TimeSelects
                 hour={when.hour}
@@ -376,7 +376,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
           )}
           {when.cadence === 'month' && (
             <>
-              <span className="sx-schedule-when-inline">{t('months', '月')}</span>
+              <span className="sx-schedule-when-inline">{msg('schedule.unit.months')}</span>
               {/* 几号=1..31 多选换行网格（「显示成 1、3、4日，支持多选」） */}
               <MonthDayGrid value={when.daysOfMonth} onChange={(days) => setWhen((w) => ({ ...w, daysOfMonth: days }))} />
               <TimeSelects
@@ -387,20 +387,20 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
               />
             </>
           )}
-          {when.cadence === 'custom' && <span className="sx-schedule-when-inline">{t('Custom cadence kept', '沿用原有自定义周期')}</span>}
+          {when.cadence === 'custom' && <span className="sx-schedule-when-inline">{msg('schedule.state.customKept')}</span>}
           <DeadlinePicker value={until} onChange={setUntil} />
         </div>
         <p className="sx-schedule-hint">
-          {t(summary.en, summary.zh)} · {t('Next', '接下来')} {nextLabel}
-          {until !== undefined ? ` · ${t('Until', '截至')} ${formatStamp(until)}` : ''}
+          {summary} · {msg('schedule.hint.next')} {nextLabel}
+          {until !== undefined ? ` · ${msg('schedule.field.until')} ${formatStamp(until)}` : ''}
         </p>
       </div>
 
       <div className="sx-schedule-field">
         <div className="sx-schedule-instr-head">
-          <span className="sx-schedule-field-label">{t('Instruction', '指令')}</span>
+          <span className="sx-schedule-field-label">{msg('schedule.field.instruction')}</span>
           {/* 落点三选一：项目=建新会话；SUNX/通道=发给已有会话 */}
-          <div className="sx-schedule-target-tabs" role="tablist" aria-label={t('Instruction target', '指令落点')}>
+          <div className="sx-schedule-target-tabs" role="tablist" aria-label={msg('schedule.aria.instructionTarget')}>
             {TARGET_OPTIONS.map((o) => (
               <button
                 key={o.id}
@@ -414,19 +414,16 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   setTargetQuery('');
                 }}
               >
-                {t(o.en, o.zh)}
+                {msg(o.key)}
               </button>
             ))}
           </div>
         </div>
         <ComposerCard
-          label={t('Instruction', '指令')}
+          label={msg('schedule.field.instruction')}
           value={prompt}
           onChange={setPrompt}
-          placeholder={t(
-            'e.g. Review commits from the last 24 hours, summarize possible bugs and fixes',
-            '例如：检查最近 24 小时的提交，总结可能引入的问题和修复建议',
-          )}
+          placeholder={msg('schedule.placeholder.instruction')}
           rows={4}
           onKeyDown={() => undefined}
           className="sx-schedule-instruction"
@@ -437,7 +434,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   <button
                     type="button"
                     className="composer-pill"
-                    aria-label={t('Workspace', '工作区')}
+                    aria-label={msg('channel.field.workspace')}
                     data-tip={wsLabel}
                     aria-expanded={projOpen}
                     onClick={() => {
@@ -490,15 +487,15 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   <button
                     type="button"
                     className="composer-pill sx-schedule-target-pill"
-                    aria-label={target === 'sunx' ? t('Sunx session', 'Sunx 会话') : t('Channel chat', '通道聊天')}
+                    aria-label={target === 'sunx' ? msg('schedule.field.sunxSession') : msg('schedule.field.channelChat')}
                     data-tip={
                       target === 'sunx'
                         ? sunxLabel !== ''
                           ? sunxLabel
-                          : t('Select Sunx session', '选择 Sunx 会话')
+                          : msg('schedule.action.selectSunx')
                         : chanLabel !== ''
                           ? chanLabel
-                          : t('Select channel chat', '选择通道聊天')
+                          : msg('schedule.action.selectChannel')
                     }
                     aria-expanded={targetOpen}
                     onClick={() => {
@@ -521,27 +518,27 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                         text={target === 'sunx'
                           ? sunxLabel !== ''
                             ? sunxLabel
-                            : t('Select Sunx session', '选择 Sunx 会话')
+                            : msg('schedule.action.selectSunx')
                           : chanLabel !== ''
                             ? chanLabel
-                            : t('Select channel chat', '选择通道聊天')}
+                            : msg('schedule.action.selectChannel')}
                       />
                     </span>
                     <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                   {targetOpen && (
                     <TargetPickPop
-                      ariaLabel={target === 'sunx' ? t('Sunx session', 'Sunx 会话') : t('Channel chat', '通道聊天')}
-                      placeholder={target === 'sunx' ? t('Filter Sunx sessions…', '筛选 Sunx 会话…') : t('Filter channel chats…', '筛选通道聊天…')}
+                      ariaLabel={target === 'sunx' ? msg('schedule.field.sunxSession') : msg('schedule.field.channelChat')}
+                      placeholder={target === 'sunx' ? msg('schedule.placeholder.filterSunx') : msg('schedule.placeholder.filterChannel')}
                       query={targetQuery}
                       onQuery={setTargetQuery}
                       rows={filteredTargets}
                       empty={
                         targetRows.length === 0
                           ? target === 'sunx'
-                            ? t('No Sunx sessions', '暂无 Sunx 会话')
-                            : t('No bound channel chats', '暂无已绑定的通道聊天')
-                          : t('No matches', '无匹配项')
+                            ? msg('schedule.status.noSunx')
+                            : msg('schedule.status.noChannels')
+                          : msg('schedule.status.noMatches')
                       }
                       pickedId={target === 'sunx' ? sunxJid : `${chanId}:${chatId}`}
                       onPick={(id) => {
@@ -575,13 +572,13 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   <button
                     type="button"
                     className="composer-pill"
-                    aria-label={t('Target session', '指定会话')}
+                    aria-label={msg('schedule.field.targetSession')}
                     data-tip={
                       projSessionJid !== ''
                         ? projSessionLabel !== ''
                           ? projSessionLabel
-                          : t('Pinned session', '已选会话')
-                        : t('New session each run', '每次新建会话')
+                          : msg('schedule.state.pinnedSession')
+                        : msg('schedule.state.newSessionEachRun')
                     }
                     aria-expanded={projSessOpen}
                     onClick={() => {
@@ -597,28 +594,28 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                         text={projSessionJid !== ''
                           ? projSessionLabel !== ''
                             ? projSessionLabel
-                            : t('Pinned session', '已选会话')
-                          : t('New session each run', '每次新建会话')}
+                            : msg('schedule.state.pinnedSession')
+                          : msg('schedule.state.newSessionEachRun')}
                       />
                     </span>
                     <ChevronDown className="pill-chevron" size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                   {projSessOpen && (
                     <TargetPickPop
-                      ariaLabel={t('Target session', '指定会话')}
-                      placeholder={t('Filter sessions…', '筛选会话…')}
+                      ariaLabel={msg('schedule.field.targetSession')}
+                      placeholder={msg('schedule.placeholder.filterSessions')}
                       query={projSessQuery}
                       onQuery={setProjSessQuery}
                       rows={[
-                        { id: '', title: t('New session each run', '每次新建会话') },
+                        { id: '', title: msg('schedule.state.newSessionEachRun') },
                         ...(projSessRows ?? []),
                       ]}
                       empty={
                         picked.trim() === '' || picked.trim() === 'default'
-                          ? t('Pick a concrete workspace first', '请先选择具体工作区')
+                          ? msg('schedule.error.pickWorkspaceFirst')
                           : (projSessRows ?? []).length === 0
-                            ? t('No sessions in this workspace', '该工作区暂无会话')
-                            : t('No matches', '无匹配项')
+                            ? msg('schedule.status.noWorkspaceSessions')
+                            : msg('schedule.status.noMatches')
                       }
                       pickedId={projSessionJid}
                       onPick={(id) => {
@@ -673,7 +670,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                 className="composer-pill model-pill sx-schedule-model-pill"
                 aria-label="model"
                 aria-expanded={modelOpen}
-                data-tip={modelFollow ? t('Follow current session', '跟随当前会话') : (model ?? defaultModel ?? modelChoices[0]?.id)}
+                data-tip={modelFollow ? msg('schedule.state.followSession') : (model ?? defaultModel ?? modelChoices[0]?.id)}
                 onClick={() => setModelOpen((v) => !v)}
               >
                 {currentModelLabel}
@@ -687,7 +684,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                   current={model}
                   effort={effort}
                   leading={{
-                    label: t('Follow current session', '跟随当前会话'),
+                    label: msg('schedule.state.followSession'),
                     active: modelFollow,
                     onPick: () => setModel(undefined),
                   }}

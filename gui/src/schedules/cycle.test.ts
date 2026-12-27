@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildWhen, whenOf, whenSummary, weekdayListLabel } from './cycle';
+import { getLanguage, setLanguage } from '../i18n';
 import type { ScheduleWhen } from './cycle';
 
 const hourly = (minute: number): ScheduleWhen => ({ cadence: 'hour', every: 1, hour: 0, minute, weekdays: [1], daysOfMonth: [1] });
@@ -49,17 +50,29 @@ describe('调度值映射（周期 → recurrence/锚点）', () => {
     expect([anchor.getMinutes(), anchor.getSeconds(), anchor.getMilliseconds()]).toEqual([40, 0, 0]);
   });
 
-  it('人话说明/星期标签：every=1 走「每X」，>1 带间隔数', () => {
-    expect(whenSummary(hourly(30))).toEqual({ en: 'Every 1 h at :30', zh: '每小时第 30 分钟' });
-    expect(whenSummary(daily(9, 0)).zh).toBe('每天 09:00');
-    expect(whenSummary({ cadence: 'week', every: 1, hour: 9, minute: 0, weekdays: [1, 3], daysOfMonth: [1] })).toEqual({
-      en: 'Every 1 w on Mon, Wed at 09:00',
-      zh: '每周一、周三 09:00',
-    });
-    expect(whenSummary({ cadence: 'week', every: 2, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1] }).zh).toBe('每 2 周周一 09:00');
-    expect(whenSummary({ cadence: 'month', every: 1, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1, 3, 15] }).zh).toBe('每月 1、3、15日 09:00');
-    expect(whenSummary({ cadence: 'minute', every: 20, hour: 0, minute: 0, weekdays: [1], daysOfMonth: [1] }).zh).toBe('每 20 分钟');
-    expect(whenSummary({ cadence: 'custom', every: 1, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1] }).zh).toBe('沿用原有自定义周期');
-    expect(weekdayListLabel([5, 1, 3, 3])).toEqual({ en: 'Mon, Wed, Fri', zh: '周一、周三、周五' });
+  it('人话说明/星期标签：every=1 走「每X」，>1 带间隔数（迁词库后=当前语言渲染串，双语逐字）', () => {
+    const prev = getLanguage();
+    try {
+      setLanguage('en');
+      expect(whenSummary(hourly(30))).toBe('Every 1 h at :30');
+      expect(whenSummary(daily(9, 0))).toBe('Every 1 d at 09:00');
+      expect(whenSummary({ cadence: 'week', every: 1, hour: 9, minute: 0, weekdays: [1, 3], daysOfMonth: [1] })).toBe('Every 1 w on Mon, Wed at 09:00');
+      expect(whenSummary({ cadence: 'week', every: 2, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1] })).toBe('Every 2 w on Mon at 09:00');
+      expect(whenSummary({ cadence: 'month', every: 1, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1, 3, 15] })).toBe('Every 1 mo on day 1, 3, 15 at 09:00');
+      expect(whenSummary({ cadence: 'minute', every: 20, hour: 0, minute: 0, weekdays: [1], daysOfMonth: [1] })).toBe('Every 20 min');
+      expect(whenSummary({ cadence: 'custom', every: 1, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1] })).toBe('Keep the existing custom cadence');
+      expect(weekdayListLabel([5, 1, 3, 3])).toBe('Mon, Wed, Fri');
+      setLanguage('zh');
+      expect(whenSummary(hourly(30))).toBe('每小时第 30 分钟');
+      expect(whenSummary(daily(9, 0))).toBe('每天 09:00');
+      expect(whenSummary({ cadence: 'week', every: 1, hour: 9, minute: 0, weekdays: [1, 3], daysOfMonth: [1] })).toBe('每周一、周三 09:00');
+      expect(whenSummary({ cadence: 'week', every: 2, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1] })).toBe('每 2 周周一 09:00');
+      expect(whenSummary({ cadence: 'month', every: 1, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1, 3, 15] })).toBe('每月 1、3、15日 09:00');
+      expect(whenSummary({ cadence: 'minute', every: 20, hour: 0, minute: 0, weekdays: [1], daysOfMonth: [1] })).toBe('每 20 分钟');
+      expect(whenSummary({ cadence: 'custom', every: 1, hour: 9, minute: 0, weekdays: [1], daysOfMonth: [1] })).toBe('沿用原有自定义周期');
+      expect(weekdayListLabel([5, 1, 3, 3])).toBe('周一、周三、周五');
+    } finally {
+      setLanguage(prev);
+    }
   });
 });
