@@ -15,6 +15,17 @@
 
 /* 第一层画布全部透明：背景图统一在 body 底色上按设定透明度透出（IDEA: editor + all tool windows） */
 html[data-app-bg] body { background: var(--surface); }
+
+/* 窗格结构线透明态退役(2026-12-27 用户裁定「侧栏粗的黑色(暗)/亮色(亮)边框线」根因):
+   .sx-main/.sx-sidebar 的 2px surface-under 实色结构线(暗=#131313 黑/亮=#f9f9f9 白)在
+   透明模式表面全透明后裸露壁纸上=粗黑/粗白线;外缘结构线退役,主/侧交界线保留降为
+   1px 全局线(恒定灰,与全部边框同规) */
+html[data-app-bg] .sx-main,
+html[data-app-bg] .sx-sidebar {
+  border-color: transparent;
+  border-right-color: var(--border);
+  border-right-width: 1px;
+}
 html[data-app-bg] .sx-menu,
 html[data-app-bg] .sx-main,
 html[data-app-bg] .sx-sidebar,
@@ -307,6 +318,7 @@ html[data-app-bg][data-se-aa='1'] :is(
 ):hover:not(:disabled) {
   background: transparent; /* 恒透明只提边框(2026-12-27 用户裁定「hover 只放大边框线亮度,不改变背景色」) */
   border-color: var(--border-strong);
+  border-image: none; /* hover 态 se-aa 描边贴图回落会盖 border-color 提亮,一并退出 */
 }
 html[data-app-bg][data-theme='light'][data-se-aa='1'] .sx-settings-overlay :is(
   .sx-card,
