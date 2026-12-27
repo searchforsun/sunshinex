@@ -13,13 +13,18 @@
  *   node scripts/i18n-sweep-coverage.mjs --pairs --file <path>
  *       JSON (en, zh) pair array for one file (accepts repo-relative `gui/src/x.tsx` or
  *       gui/src-relative `src/x.tsx`), extracted by the shared TS AST scanner from i18n-catalog.mjs.
- *   node scripts/i18n-sweep-coverage.mjs --coverage
- *       Per-file value-fidelity report: every extracted pair is COVERED when some
- *       I18N_QUERY_INDEX entry has the exact same (text.en, text.zh); uncovered pairs are
- *       listed. Mid-sweep uncovered pairs are expected; batches assert per-file all-covered.
- *   node scripts/i18n-sweep-coverage.mjs --check
- *       Asserts src/i18n/sweep-manifest.json `files` counts equal the measured --sites counts
- *       exactly (two-way) and the manifest schema is valid; exit 1 with a diff-style report.
+ *   node scripts/i18n-sweep-coverage.mjs --coverage [--file <path>]... [--manifest <path>]
+ *       Per-file value-fidelity report over the sweep domain, or only over the --file files
+ *       when given (repeatable): every extracted pair is EXEMPT when its file is listed in
+ *       the manifest `exempt` map, else COVERED when some I18N_QUERY_INDEX entry has the
+ *       exact same (text.en, text.zh), else UNCOVERED and listed. Global mid-sweep uncovered
+ *       pairs are expected; a batch runs --coverage --file <its files> and asserts zero
+ *       uncovered on them. --manifest reads the exempt map from a manifest copy (default:
+ *       the committed src/i18n/sweep-manifest.json).
+ *   node scripts/i18n-sweep-coverage.mjs --check [--manifest <path>]
+ *       Asserts the manifest (default: src/i18n/sweep-manifest.json) `files` counts equal
+ *       the measured --sites counts exactly (two-way) and the manifest schema is valid;
+ *       exit 1 with a diff-style report.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -34,6 +39,7 @@ const SITE_RE = /\bt\(/g;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-gui', 'build', '.git', '__tests__']);
 const SKIP_FILE = /\.test\.(ts|tsx)$|\.d\.ts$/;
 const OUT_OF_DOMAIN = new Set(['gui/src/i18n.ts', 'gui/src/i18n-notice.ts']);
+const USAGE = 'usage: i18n-sweep-coverage.mjs --sites | --pairs --file <path> | --coverage [--file <path>]... [--manifest <path>] | --check [--manifest <path>]';
 
 function toPosix(p) {
   return p.split(path.sep).join('/');
@@ -79,6 +85,49 @@ function resolveGuiFile(arg) {
   process.exit(1);
 }
 
+/** Parse argv: exactly one mode flag; --file/--manifest validated against the chosen mode. */
+function parseArgv(argv) {
+  const MODES = new Set(['--sites', '--pairs', '--coverage', '--check']);
+  const modes = [];
+  const files = [];
+  let manifest = MANIFEST;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (MODES.has(arg)) {
+      modes.push(arg);
+    } else if (arg === '--file' || arg === '--manifest') {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('--')) {
+        console.error(`${arg} requires a value\n${USAGE}`);
+        process.exit(1);
+      }
+      if (arg === '--file') files.push(value);
+      else manifest = path.isAbsolute(value) ? value : path.join(REPO, value);
+    } else {
+      console.error(`unexpected argument "${arg}"\n${USAGE}`);
+      process.exit(1);
+    }
+  }
+  if (modes.length !== 1) {
+    console.error(`exactly one mode flag is required\n${USAGE}`);
+    process.exit(1);
+  }
+  const mode = modes[0];
+  if ((mode === '--sites' || mode === '--check') && files.length > 0) {
+    console.error(`--file applies to --pairs/--coverage only\n${USAGE}`);
+    process.exit(1);
+  }
+  if ((mode === '--sites' || mode === '--pairs') && manifest !== MANIFEST) {
+    console.error(`--manifest applies to --check/--coverage only\n${USAGE}`);
+    process.exit(1);
+  }
+  if (mode === '--pairs' && files.length !== 1) {
+    console.error(`--pairs requires exactly one --file <path>\n${USAGE}`);
+    process.exit(1);
+  }
+  return { mode, files, manifest };
+}
+
 /** (en, zh) pairs of I18N_QUERY_INDEX entries in the generated catalog, as a lookup set. */
 function indexPairSet() {
   const source = fs.readFileSync(QUERY_INDEX_TS, 'utf8');
@@ -100,29 +149,48 @@ function indexPairSet() {
   return set;
 }
 
-function coverageReport() {
+/**
+ * Per-file value-fidelity report. Each pair lands in exactly one bucket:
+ * exempt (file in manifest.exempt) → covered (index value hit) → uncovered.
+ * Invariant: pairs === covered + exempt + uncovered.length (per file and in summary).
+ */
+function coverageReport(manifestPath, fileFilter) {
+  const manifest = readManifest(manifestPath);
+  const exemptFiles = new Set(
+    typeof manifest.exempt === 'object' && manifest.exempt !== null ? Object.keys(manifest.exempt) : [],
+  );
   const coveredPairs = indexPairSet();
+  const scope = fileFilter.length > 0 ? [...new Set(fileFilter.map(resolveGuiFile))].sort() : domainFiles();
   const files = {};
-  const summary = { files: 0, pairs: 0, covered: 0, uncovered: 0 };
-  for (const rel of domainFiles()) {
+  const summary = { files: 0, pairs: 0, covered: 0, exempt: 0, uncovered: 0 };
+  for (const rel of scope) {
     const pairs = scanFile(path.join(REPO, rel));
     if (pairs.length === 0) continue;
-    const uncovered = pairs.filter((p) => !coveredPairs.has(`${p.en}\u0000${p.zh}`));
-    files[rel] = { pairs: pairs.length, covered: pairs.length - uncovered.length, uncovered };
+    const entry = { pairs: pairs.length, covered: 0, exempt: 0, uncovered: [] };
+    if (exemptFiles.has(rel)) {
+      entry.exempt = pairs.length;
+    } else {
+      for (const p of pairs) {
+        if (coveredPairs.has(`${p.en}\u0000${p.zh}`)) entry.covered += 1;
+        else entry.uncovered.push(p);
+      }
+    }
+    files[rel] = entry;
     summary.files += 1;
-    summary.pairs += pairs.length;
-    summary.covered += pairs.length - uncovered.length;
-    summary.uncovered += uncovered.length;
+    summary.pairs += entry.pairs;
+    summary.covered += entry.covered;
+    summary.exempt += entry.exempt;
+    summary.uncovered += entry.uncovered.length;
   }
   return { files, summary };
 }
 
-function readManifest() {
+function readManifest(manifestPath) {
   let raw;
   try {
-    raw = fs.readFileSync(MANIFEST, 'utf8');
+    raw = fs.readFileSync(manifestPath, 'utf8');
   } catch {
-    console.error(`sweep manifest missing: ${toPosix(path.relative(REPO, MANIFEST))}`);
+    console.error(`sweep manifest missing: ${toPosix(path.relative(REPO, manifestPath))}`);
     process.exit(1);
   }
   try {
@@ -170,42 +238,30 @@ function manifestViolations(manifest, measured) {
 }
 
 function main() {
-  const argv = process.argv.slice(2);
-  if (argv.includes('--sites')) {
+  const { mode, files, manifest } = parseArgv(process.argv.slice(2));
+  if (mode === '--sites') {
     console.log(JSON.stringify(siteCounts(), null, 2));
     return;
   }
-  const fileFlag = argv.indexOf('--file');
-  if (argv.includes('--pairs')) {
-    const arg = fileFlag >= 0 ? argv[fileFlag + 1] : undefined;
-    if (!arg) {
-      console.error('--pairs requires --file <path>');
-      process.exit(1);
-    }
-    const rel = resolveGuiFile(arg);
-    console.log(JSON.stringify(scanFile(path.join(REPO, rel)), null, 1));
+  if (mode === '--pairs') {
+    console.log(JSON.stringify(scanFile(path.join(REPO, resolveGuiFile(files[0]))), null, 1));
     return;
   }
-  if (argv.includes('--coverage')) {
-    console.log(JSON.stringify(coverageReport(), null, 1));
+  if (mode === '--coverage') {
+    console.log(JSON.stringify(coverageReport(manifest, files), null, 1));
     return;
   }
-  if (argv.includes('--check')) {
-    const violations = manifestViolations(readManifest(), siteCounts());
-    if (violations.length > 0) {
-      console.error(`sweep manifest does not match measured gui/src \\bt\\( sites (${violations.length} violation(s)):`);
-      for (const v of violations) console.error(`  ${v}`);
-      console.error('sweep manifest is shrink-only: update counts after each migrated batch, never add sites.');
-      process.exit(1);
-    }
-    const counts = siteCounts();
-    const files = Object.keys(counts).length;
-    const sites = Object.values(counts).reduce((a, b) => a + b, 0);
-    console.log(`sweep sites ok (${files} files, ${sites} sites; manifest two-way equal)`);
-    return;
+  // --check
+  const measured = siteCounts();
+  const violations = manifestViolations(readManifest(manifest), measured);
+  if (violations.length > 0) {
+    console.error(`sweep manifest does not match measured gui/src \\bt\\( sites (${violations.length} violation(s)):`);
+    for (const v of violations) console.error(`  ${v}`);
+    console.error('sweep manifest is shrink-only: update counts after each migrated batch, never add sites.');
+    process.exit(1);
   }
-  console.error('usage: i18n-sweep-coverage.mjs --sites | --pairs --file <path> | --coverage | --check');
-  process.exit(1);
+  const count = Object.values(measured);
+  console.log(`sweep sites ok (${count.length} files, ${count.reduce((a, b) => a + b, 0)} sites; manifest two-way equal)`);
 }
 
 main();
