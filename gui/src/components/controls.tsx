@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { RefObject } from 'react';
 import { Eye, EyeOff, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 
 /**
  * 设置页自绘控件（设置重构轮）：下拉 Select 与建议 Combo——弹层制（非原生 <select>），
@@ -392,8 +392,8 @@ export function MultiSelect(props: {
   readonly values: readonly string[];
   readonly options: readonly SelectOption[];
   readonly ariaLabel: string;
-  readonly allLabel: { en: string; zh: string };
-  readonly noneLabel: { en: string; zh: string };
+  readonly allLabel: string;
+  readonly noneLabel: string;
   readonly onChange: (next: string[]) => void;
 }): JSX.Element {
   const { values, options, ariaLabel, allLabel, noneLabel, onChange } = props;
@@ -415,12 +415,12 @@ export function MultiSelect(props: {
   const toggle = (v: string): void => {
     onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
   };
-  /** trigger 摘要:全选=「全部」/空=「不开启」/部分=已选项名逗号连 */
+  /** trigger 摘要:全选=「全部」/空=「不开启」/部分=已选项名逗号连（调用方 msg() 传入,渲染层零文案面） */
   const summary =
     values.length === options.length
-      ? t(allLabel.en, allLabel.zh)
+      ? allLabel
       : values.length === 0
-        ? t(noneLabel.en, noneLabel.zh)
+        ? noneLabel
         : options
             .filter((o) => values.includes(o.v))
             .map((o) => o.l)

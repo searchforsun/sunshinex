@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { qrSvgOf } from '../qr';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
 
 /**
@@ -99,17 +99,17 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
   return (
     <div className="sx-qc" data-status={status}>
       {status === 'unsupported' ? (
-        <p className="sx-provider-hint">{t('Quick create is unavailable on this connection — use manual setup.', '当前连接不支持扫码创建，请使用「自主创建」。')}</p>
+        <p className="sx-provider-hint">{msg('channel.qc.unsupported')}</p>
       ) : (
         <>
           {/* 卡片槽(「loading 图标显示在卡片里面」):白卡常驻占位,载入=卡内
               转圈环(白底配色,见 css),就绪=同卡内环→码原地替换——卡永不重挂,零抖动零闪动 */}
-          <div className="sx-qc-card" aria-label={status === 'loading' ? t('Generating QR code…', '正在生成二维码…') : t('Feishu QR code', '飞书二维码')}>
+          <div className="sx-qc-card" aria-label={status === 'loading' ? msg('channel.qc.generating') : msg('channel.qc.qrLabel')}>
             {status === 'loading' ? (
               <span className="run-spinner sx-qc-spinner" role="status" aria-hidden="true" />
             ) : (
               hasQr && (
-                <svg className="sx-qc-svg" role="img" aria-label={t('Feishu QR code', '飞书二维码')} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
+                <svg className="sx-qc-svg" role="img" aria-label={msg('channel.qc.qrLabel')} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
                   <rect x="0" y="0" width={size} height={size} fill="#fff" />
                   <path d={path} fill="#111" />
                 </svg>
@@ -118,14 +118,14 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
           </div>
           {/* 提示+刷新钮恒渲染(「下面的也要占位,避免上下抖动」):所有状态同一
               三行结构;异常态在提示与按钮之间插一行状态文本(按钮文案换「重试」) */}
-          <p className="sx-qc-step main">{t('Open Feishu and scan this code', '打开飞书，扫一扫')}</p>
+          <p className="sx-qc-step main">{msg('channel.qc.scanPrompt')}</p>
           {status === 'success' && (
-            <p className="sx-qc-status ok" role="status">{t('App created — connecting…', '应用已创建，正在连接…')}</p>
+            <p className="sx-qc-status ok" role="status">{msg('channel.qc.success')}</p>
           )}
-          {status === 'denied' && <p className="sx-qc-status err" role="alert">{t('Creation was cancelled', '已取消创建')}</p>}
-          {status === 'expired' && <p className="sx-qc-status err" role="alert">{t('QR code expired', '二维码已过期')}</p>}
+          {status === 'denied' && <p className="sx-qc-status err" role="alert">{msg('channel.qc.denied')}</p>}
+          {status === 'expired' && <p className="sx-qc-status err" role="alert">{msg('channel.qc.expired')}</p>}
           {status === 'error' && (
-            <p className="sx-qc-status err" role="alert">{beginError !== '' ? beginError : t('Something went wrong', '出错了')}</p>
+            <p className="sx-qc-status err" role="alert">{beginError !== '' ? beginError : msg('channel.qc.error')}</p>
           )}
           <button
             type="button"
@@ -136,8 +136,8 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
           >
             <RefreshCw size={14} strokeWidth={2} aria-hidden="true" style={status === 'loading' || refreshing ? { animation: 'sx-spin 1s linear infinite' } : undefined} />
             {status === 'denied' || status === 'expired' || status === 'error'
-              ? t('Try again', '重试')
-              : t('Refresh QR code', '刷新二维码')}
+              ? msg('channel.qc.tryAgain')
+              : msg('channel.qc.refresh')}
           </button>
         </>
       )}

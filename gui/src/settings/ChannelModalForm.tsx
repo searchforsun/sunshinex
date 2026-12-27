@@ -2,8 +2,8 @@ import { openSettingsPane } from '../ui-util';
 import { useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Cloud, FileText, Monitor } from 'lucide-react';
-import { t } from '../i18n';
-import { CHANNEL_PLATFORMS, platformMeta } from '../channel-platforms';
+import { msg, t } from '../i18n';
+import { CHANNEL_PLATFORMS, platformMeta, platformName } from '../channel-platforms';
 import { AdvancedCollapse, ErrorBanner } from './components';
 import { ModalField } from '../components/modal-shell';
 import { MultiSelect, SecretInput, Select } from '../components/controls';
@@ -79,32 +79,32 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
   const wsPicked = form.rootText.trim();
   const wsPickedRow = wsPicked === '' ? undefined : workspaceRows.find((r) => r.root === wsPicked) as { name?: string; hostName?: string; isDefault?: boolean } | undefined;
   const pickedLabel = wsPicked === '' || wsPicked === 'default'
-    ? t('Default workspace', '默认工作区')
-    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name, isDefault: wsPickedRow?.isDefault }, t)} · ${pillDeviceLabel(wsPicked, wsPickedRow, t)}`; // 一主一副:项目主+设备副,TwoPartLabel 拆段显形
+    ? msg('common.field.defaultWorkspace')
+    : `${projectRowLabel({ root: wsPicked, name: wsPickedRow?.name, isDefault: wsPickedRow?.isDefault }, t)} · ${pillDeviceLabel(wsPicked, wsPickedRow, t)}`; // 一主一副:项目主+设备副,TwoPartLabel 拆段显形;t 实参=ProjectSelect 助手契约(P4b 批8 辖区,本件零调用点)
   return (
     <>
       {/* 平台(C 端化:quick=钉飞书图钉行,图标=平台权威 Feather(
           「飞书图标不对」根修——此前误用 Bot);full 新增可选/编辑锁定)。说明行退役:与扫码件
           主提示冗余(「上面的说明去掉冗余描述」) */}
       {quick ? (
-        <div className="sx-qc-platform" aria-label={t('Platform', '平台')}>
+        <div className="sx-qc-platform" aria-label={msg('channel.field.platform')}>
           <FeishuIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>{t('Feishu', '飞书')}</span>
+          <span>{msg('channel.platform.feishu')}</span>
         </div>
       ) : (
-        <ModalField label={t('Platform', '平台')}>
+        <ModalField label={msg('channel.field.platform')}>
           {modal.mode === 'add' ? (
             <Select
-              ariaLabel={t('Platform', '平台')}
+              ariaLabel={msg('channel.field.platform')}
               value={form.platform}
-              placeholder={t('Choose a platform…', '选择平台…')}
+              placeholder={msg('channel.field.platformPlaceholder')}
               // 行级平台图标(「卡片和下拉选项选中都显示对应平台的图标」)
-              options={CHANNEL_PLATFORMS.filter((p) => p.supports).map((p) => ({ v: p.v, l: t(p.en, p.zh), icon: p.Icon }))}
+              options={CHANNEL_PLATFORMS.filter((p) => p.supports).map((p) => ({ v: p.v, l: platformName(p.v), icon: p.Icon }))}
               onChange={(v: string) => setForm({ ...form, platform: v })}
             />
           ) : (
             <Select
-              ariaLabel={t('Platform', '平台')}
+              ariaLabel={msg('channel.field.platform')}
               value={form.platform}
               disabled
               options={[{ v: form.platform, l: platformLabel(form.platform), icon: platformMeta(form.platform).Icon }]}
@@ -113,13 +113,13 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
           )}
         </ModalField>
       )}
-      <ModalField label={t('App name', '应用名称')}>
+      <ModalField label={msg('channel.field.appName')}>
         <input
           className="sx-setting-input"
-          aria-label={t('App name', '应用名称')}
+          aria-label={msg('channel.field.appName')}
           value={form.name}
           maxLength={NAME_MAX}
-          placeholder={t(NAME_PLACEHOLDERS[form.platform]?.en ?? 'My bot', NAME_PLACEHOLDERS[form.platform]?.zh ?? '我的机器人')}
+          placeholder={msg(NAME_PLACEHOLDERS[form.platform] ?? 'channel.placeholder.name.default')}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           spellCheck={false}
         />
@@ -127,25 +127,25 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
       {/* 凭证区(仅自主创建/编辑;quick 的凭证由扫码协议回传—— ;SecretInput 眼睛显隐切换) */}
       {!quick && form.platform === 'feishu' && (
         <>
-          <ModalField label={t('App ID', 'App ID')}>
+          <ModalField label={msg('channel.field.appId')}>
             <input
               className="sx-setting-input"
-              aria-label={t('App ID', 'App ID')}
+              aria-label={msg('channel.field.appId')}
               value={form.appId}
               placeholder="cli_aaaa0000bbbb1111"
               onChange={(e) => setForm({ ...form, appId: e.target.value })}
               spellCheck={false}
             />
           </ModalField>
-          <ModalField label={t('App secret', 'App Secret')}>
-            <SecretInput ariaLabel={t('App secret', 'App Secret')} value={form.secret} placeholder={t('Enter app secret', '输入 App Secret')} onChange={(v) => setForm({ ...form, secret: v })} />
+          <ModalField label={msg('channel.field.appSecret')}>
+            <SecretInput ariaLabel={msg('channel.field.appSecret')} value={form.secret} placeholder={msg('channel.field.secretPlaceholder')} onChange={(v) => setForm({ ...form, secret: v })} />
           </ModalField>
         </>
       )}
       {!quick && form.platform === 'telegram' && (
-        <ModalField label={t('Bot Token', 'Bot Token')} hint={t('Get it from @BotFather on Telegram', '在 Telegram 向 @BotFather 获取')}>
+        <ModalField label={msg('channel.field.botToken')} hint={msg('channel.hint.botToken')}>
           <SecretInput
-            ariaLabel={t('Bot Token', 'Bot Token')}
+            ariaLabel={msg('channel.field.botToken')}
             value={form.secret}
             autoComplete="new-password"
             placeholder="123456:ABC-DEF..."
@@ -155,8 +155,8 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
       )}
       {/* 高级折叠:非常设项全部收进 C 端折叠——工作区/会话模式/权限模式/
           默认模型/思考强度/准入/聊天命令;内容与拆分前逐字节一致 */}
-      <AdvancedCollapse label={t('Advanced', '高级设置')}>
-        <ModalField label={t('Workspace project', '工作区项目')}>
+      <AdvancedCollapse label={msg('channel.action.advanced')}>
+        <ModalField label={msg('channel.field.workspaceProject')}>
           {/* 公共项目组件·组件二(「通道高级设置也用这个组件选择」+
               「用 sunx 的样式,别直接显示下拉」+「手动路径整行移除」):pill 选择条(sunx 同款
               choose-project-bar)+锚定弹层,选中条=统一样式(图标 设备名 · 项目名) */}
@@ -164,7 +164,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             <button
               type="button"
               className="choose-project-bar sx-sunx-ws-bar"
-              aria-label={t('Workspace project', '工作区项目')}
+              aria-label={msg('channel.field.workspaceProject')}
               aria-expanded={wsOpen}
               onClick={() => {
                 setWsQuery('');
@@ -214,13 +214,13 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             建 Sunx 编排会话(品性冻结层,/new 重建仅品性复用——会话级,全异步驱动);展开「写入默认
             品性」钮+textarea,点击回填首个未遮蔽模板章程可改(下拉撤除,GUI 新建
             Sunx 弹窗同款交互) */}
-        <ModalField label={t('Session mode', '会话模式')}>
+        <ModalField label={msg('channel.field.sessionMode')}>
           <Select
-            ariaLabel={t('Session mode', '会话模式')}
+            ariaLabel={msg('channel.field.sessionMode')}
             value={form.sessionKind}
             options={[
-              { v: 'standard', l: t('Standard chat', '普通会话') },
-              { v: 'sunx', l: t('Sunx orchestration', 'Sunx 编排') },
+              { v: 'standard', l: msg('channel.sessionKind.standard') },
+              { v: 'sunx', l: msg('channel.sessionKind.sunx') },
             ]}
             onChange={(v) => setForm({ ...form, sessionKind: v as ChannelForm['sessionKind'] })}
           />
@@ -230,7 +230,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
                 <div className="sx-charter-head">
                   {/* 品性行标题(「左侧应该有一个品性的标题名」):左标签右钮,
                       标签同 ModalField 字段名款(.sx-modal-field-name 500/--fg) */}
-                  <span className="sx-charter-head-label">{t('Charter', '品性')}</span>
+                  <span className="sx-charter-head-label">{msg('sunx.field.charter')}</span>
                   <button
                     type="button"
                     className="sx-add-button sx-create-in-chat"
@@ -240,31 +240,31 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
                     }}
                   >
                     <FileText size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Insert default charter', '写入默认品性')}
+                    {msg('channel.action.insertCharter')}
                   </button>
                 </div>
               )}
               <ExpandableTextarea
                 className="sx-charter-area"
-                ariaLabel={t('Charter', '品性')}
-                modalTitle={t('Charter', '品性')}
+                ariaLabel={msg('sunx.field.charter')}
+                modalTitle={msg('sunx.field.charter')}
                 rows={6}
                 value={form.charter}
-                placeholder={t('Charter text applied to every new Sunx in this channel.', '品性章程原文——此通道每个新 Sunx 沿用。')}
+                placeholder={msg('channel.placeholder.charter')}
                 spellCheck={false}
                 onChange={(charter) => setForm({ ...form, charter })}
               />
             </>
           )}
         </ModalField>
-        <ModalField label={t('Access mode', '权限模式')}>
+        <ModalField label={msg('channel.field.accessMode')}>
           <Select
-            ariaLabel={t('Access mode', '权限模式')}
+            ariaLabel={msg('channel.field.accessMode')}
             value={form.mode}
             options={[
-              { v: 'read-only', l: t('Read-only', '只读') },
-              { v: 'acceptEdits', l: t('Accept edits', '接受编辑') },
-              { v: 'full-access', l: t('Full access', '完全访问') },
+              { v: 'read-only', l: msg('settings.permission.readOnly') },
+              { v: 'acceptEdits', l: msg('settings.permission.acceptEdits') },
+              { v: 'full-access', l: msg('settings.permission.fullAccess') },
             ]}
             onChange={(v) => {
               if (v === 'full-access' && form.mode !== 'full-access') { setFaConfirmOpen(true); return; }
@@ -272,76 +272,66 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             }}
           />
           {form.mode === 'full-access' && (
-            <p className="sx-provider-warn" role="alert">
-              {t(
-                'Full access lets chat run commands and write files in this workspace — only for channels you personally use.',
-                '完全访问允许聊天在该工作区执行命令与写盘——仅建议用于本人使用的通道。',
-              )}
-            </p>
+            <p className="sx-provider-warn" role="alert">{msg('channel.warn.fullAccess')}</p>
           )}
         </ModalField>
         {/* 字段说明退役(「不要加多余的解释」):默认模型/思考强度/聊天命令的
             hint 与标签同义反复,全部摘除;Bot Token 获取途径与两类红字警示是有用信息,保留 */}
-        <ModalField label={t('Default model', '默认模型')}>
+        <ModalField label={msg('settings.key.model')}>
           <Select
-            ariaLabel={t('Default model', '默认模型')}
+            ariaLabel={msg('settings.key.model')}
             value={form.model}
             options={[
-              { v: '', l: t('Follow global default', '跟随全局默认') },
+              { v: '', l: msg('channel.field.followGlobal') },
               ...modelChoices.map((m) => ({ v: m.id, l: m.displayName ?? m.model })),
             ]}
             onChange={(v) => setForm({ ...form, model: v })}
           />
         </ModalField>
-        <ModalField label={t('Reasoning effort', '思考强度')}>
+        <ModalField label={msg('settings.key.reasoningEffort')}>
           <Select
-            ariaLabel={t('Reasoning effort', '思考强度')}
+            ariaLabel={msg('settings.key.reasoningEffort')}
             value={form.effort}
             options={[
-              { v: '', l: t('Follow global default', '跟随全局默认') },
+              { v: '', l: msg('channel.field.followGlobal') },
               ...EFFORT_OPTIONS.map((o) => ({ v: o.v, l: effortLabel(o.v) })),
             ]}
             onChange={(v) => setForm({ ...form, effort: v })}
           />
         </ModalField>
-        <ModalField label={t('Admission', '准入')}>
+        <ModalField label={msg('channel.field.admission')}>
           <Select
-            ariaLabel={t('Admission', '准入')}
+            ariaLabel={msg('channel.field.admission')}
             value={form.allowKind}
             options={[
-              { v: 'first-user', l: t('First respondent only', '仅首次对话用户') },
-              { v: 'list', l: t('Custom allow-list', '自定义白名单') },
-              { v: 'all', l: t('Open to everyone', '不限') },
+              { v: 'first-user', l: msg('channel.allow.firstUser') },
+              { v: 'list', l: msg('channel.allow.customList') },
+              { v: 'all', l: msg('channel.allow.all') },
             ]}
             onChange={(v) => setForm({ ...form, allowKind: v as AllowKind })}
           />
           {form.allowKind === 'list' && (
             <textarea
               className="sx-setting-input"
-              aria-label={t('Allowed user IDs', '白名单 userIds')}
+              aria-label={msg('channel.field.allowedUserIds')}
               rows={3}
               value={form.userIdsText}
-              placeholder={t('User ids separated by spaces, commas or newlines', '空格/逗号/换行分隔的 userId')}
+              placeholder={msg('channel.placeholder.userIds')}
               spellCheck={false}
               onChange={(e) => setForm({ ...form, userIdsText: e.target.value })}
             />
           )}
           {form.allowKind === 'all' && (
-            <p className="sx-provider-warn" role="alert">
-              {t(
-                'Anyone who finds the bot can start sessions — strongly discouraged for public bots.',
-                '任何发现该机器人的用户都能开启会话——公开机器人强烈不建议。',
-              )}
-            </p>
+            <p className="sx-provider-warn" role="alert">{msg('channel.warn.publicBot')}</p>
           )}
         </ModalField>
-        <ModalField label={t('Chat commands', '聊天命令')}>
+        <ModalField label={msg('channel.field.chatCommands')}>
           <MultiSelect
-            ariaLabel={t('Chat commands', '聊天命令')}
+            ariaLabel={msg('channel.field.chatCommands')}
             values={form.commands}
-            options={COMMAND_OPTIONS.map((o) => ({ v: o.v, l: t(o.en, o.zh) }))}
-            allLabel={{ en: 'All commands', zh: '全部命令' }}
-            noneLabel={{ en: 'None', zh: '不开启' }}
+            options={COMMAND_OPTIONS.map((o) => ({ v: o.v, l: msg(o.labelKey) }))}
+            allLabel={msg('channel.commands.all')}
+            noneLabel={msg('channel.commands.none')}
             onChange={(next) => setForm({ ...form, commands: next })}
           />
         </ModalField>

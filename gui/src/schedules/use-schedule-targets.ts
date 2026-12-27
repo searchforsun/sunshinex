@@ -132,7 +132,7 @@ export function useScheduleTargets(conn: Connection, target: ScheduleTargetKind,
               const pm = platformMeta(cfgRow.platform);
               return {
                 id: b.key,
-                title: `${cfgRow.name ?? t(pm.en, pm.zh)} · ${chatTitle}`,
+                title: `${cfgRow.name ?? pm.name} · ${chatTitle}`,
                 icon: pm.Icon,
                 platform: cfgRow.platform,
               };

@@ -1,5 +1,5 @@
 import { Pencil, PlugZap, ShieldCheck, Trash2 } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { platformMeta, supportsPermissionCheck } from '../channel-platforms';
 import { Switch } from './components';
 import { BusyContent } from '../components/busy';
@@ -46,8 +46,8 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
           <button
             type="button"
             className="sx-iconbtn sx-del-iconbtn"
-            aria-label={`${t('Delete', '删除')} ${d.id}`}
-            data-tip={t('Delete', '删除')}
+            aria-label={msg('agent.aria.delete', { name: d.id })}
+            data-tip={msg('common.action.delete')}
             disabled={busy}
             onClick={onDelete}
           >
@@ -56,9 +56,9 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
           <button
             type="button"
             className="sx-iconbtn"
-            aria-label={`${t('Test connection', '测试连接')} ${d.id}`}
+            aria-label={msg('common.aria.testConnection', { name: d.id })}
             aria-busy={pendingAction === 'test'}
-            data-tip={t('Test connection', '测试连接')}
+            data-tip={msg('common.action.testConnection')}
             disabled={busy || pendingAction === 'test'}
             onClick={onTest}
           >
@@ -70,9 +70,9 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
           <button
             type="button"
             className="sx-iconbtn"
-            aria-label={`${t('Check permissions', '检查权限')} ${d.id}`}
+            aria-label={msg('channel.aria.checkPermissions', { name: d.id })}
             aria-busy={pendingAction === 'permissions'}
-            data-tip={t('Check permissions', '检查权限')}
+            data-tip={msg('channel.tip.checkPermissions')}
             disabled={busy || pendingAction === 'permissions' || !supportsPermissionCheck(d.platform)}
             onClick={onCheckPermissions}
           >
@@ -83,27 +83,27 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
           <button
             type="button"
             className="sx-iconbtn"
-            aria-label={`${t('Edit', '编辑')} ${d.id}`}
-            data-tip={t('Edit', '编辑')}
+            aria-label={msg('agent.aria.edit', { name: d.id })}
+            data-tip={msg('common.action.edit')}
             disabled={busy}
             onClick={onEdit}
           >
             <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <Switch on={d.enabled} onToggle={onToggle} ariaLabel={`${t('Enable', '启用')} ${d.id}`} disabled={busy} />
+          <Switch on={d.enabled} onToggle={onToggle} ariaLabel={msg('agent.aria.enable', { name: d.id })} disabled={busy} />
         </span>
       </div>
       {/* 卡片信息体(创建后显示较大的信息卡,非单独一行) */}
       <div className="sx-rc-info">
         {supportsPermissionCheck(d.platform) && d.appId !== '' && (
-          <div className="sx-rc-info-row"><span>{t('App ID', 'App ID')}</span><span>{d.appId}</span></div>
+          <div className="sx-rc-info-row"><span>{msg('channel.field.appId')}</span><span>{d.appId}</span></div>
         )}
         <div className="sx-rc-info-row">
-          <span>{t('Workspace', '工作区')}</span>
-          <span>{d.rootText === '' ? t('Default workspace', '默认工作区') : d.rootText}</span>
+          <span>{msg('channel.field.workspace')}</span>
+          <span>{d.rootText === '' ? msg('common.field.defaultWorkspace') : d.rootText}</span>
         </div>
-        <div className="sx-rc-info-row"><span>{t('Access mode', '权限模式')}</span><span>{modeLabel(d.mode)}</span></div>
-        <div className="sx-rc-info-row"><span>{t('Admission', '准入')}</span><span>{allowLabel(d)}</span></div>
+        <div className="sx-rc-info-row"><span>{msg('channel.field.accessMode')}</span><span>{modeLabel(d.mode)}</span></div>
+        <div className="sx-rc-info-row"><span>{msg('channel.field.admission')}</span><span>{allowLabel(d)}</span></div>
       </div>
     </li>
   );

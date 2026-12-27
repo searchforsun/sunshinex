@@ -1,7 +1,8 @@
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { newId } from '../../../src/ids';
 import { channelIdentityKey } from '../../../src/config/channels-schema';
-import { CHANNEL_PLATFORMS } from '../channel-platforms';
+import { CHANNEL_PLATFORMS, platformName } from '../channel-platforms';
 import type { ChannelConfigMsg, ChannelHealthRowMsg } from '../connection-api';
 
 /**
@@ -19,46 +20,48 @@ export type AllowKind = ChannelConfigMsg['allow']['kind'];
 export const NAME_MAX = 80;
 
 /** 应用名称占位随平台（新增下拉可选平台；CHANNEL_PLATFORMS 之外回落通用占位） */
-export const NAME_PLACEHOLDERS: Record<string, { en: string; zh: string }> = {
-  feishu: { en: 'My Feishu bot', zh: '我的飞书机器人' },
-  telegram: { en: 'My Telegram bot', zh: '我的 Telegram 机器人' },
+export const NAME_PLACEHOLDERS: Record<string, MessageKey> = {
+  feishu: 'channel.placeholder.name.feishu',
+  telegram: 'channel.placeholder.name.telegram',
 };
 
 /** 聊天命令目录（镜像 serve/channels/model.ts CHANNEL_COMMANDS——
  *  「配置可以给聊天执行的命令,一个下拉多选(每项的命令以及说明)」):label=命令+一句说明 */
-export const COMMAND_OPTIONS: ReadonlyArray<{ v: string; en: string; zh: string }> = [
-  { v: '/help', en: '/help — Show this help', zh: '/help — 显示本帮助' },
-  { v: '/stop', en: '/stop — Stop the current task', zh: '/stop — 停止当前任务' },
-  { v: '/new', en: '/new — Start a new conversation', zh: '/new — 开始新对话' },
-  { v: '/status', en: '/status — Check task status', zh: '/status — 查看任务状态' },
-  { v: '/workspace', en: '/workspace — View or switch workspace (reply with a number or full path)', zh: '/workspace — 查看/切换工作区（回复序号或直接发完整路径）' },
-  { v: '/model', en: '/model — View or switch model (reply with a number)', zh: '/model — 查看/切换模型（回复序号选择）' },
-  { v: '/effort', en: '/effort — View or switch reasoning effort (reply with a number)', zh: '/effort — 查看/切换思考强度（回复序号选择）' },
-  { v: '/compact', en: '/compact — Compact context', zh: '/compact — 压缩上下文' },
-  { v: '/context', en: '/context — Inspect context usage', zh: '/context — 查看上下文构成与窗口占用' },
-  { v: '/memory', en: '/memory — List persistent memories', zh: '/memory — 列出持久记忆' },
-  { v: '/memory-rm', en: '/memory-rm — Remove a memory (name or index)', zh: '/memory-rm — 删除记忆（名称或序号）' },
-  { v: '/memory-gc', en: '/memory-gc — Consolidate memories now', zh: '/memory-gc — 立即整理记忆' },
-  { v: '/memory-on', en: '/memory-on — Enable persistent memory', zh: '/memory-on — 本会话开启持久记忆' },
-  { v: '/memory-off', en: '/memory-off — Disable persistent memory', zh: '/memory-off — 本会话关闭持久记忆' },
-  { v: '/skills-list', en: '/skills-list — List available skills', zh: '/skills-list — 列出可用技能' },
-  { v: '/agents-list', en: '/agents-list — List available subagents', zh: '/agents-list — 列出可用子智能体' },
-  { v: '/teams-list', en: '/teams-list — List available agent teams', zh: '/teams-list — 列出可用智能体团队' },
+export const COMMAND_OPTIONS: ReadonlyArray<{ v: string; labelKey: MessageKey }> = [
+  { v: '/help', labelKey: 'channel.command.help' },
+  { v: '/stop', labelKey: 'channel.command.stop' },
+  { v: '/new', labelKey: 'channel.command.new' },
+  { v: '/status', labelKey: 'channel.command.status' },
+  { v: '/workspace', labelKey: 'channel.command.workspace' },
+  { v: '/model', labelKey: 'channel.command.model' },
+  { v: '/effort', labelKey: 'channel.command.effort' },
+  { v: '/compact', labelKey: 'channel.command.compact' },
+  { v: '/context', labelKey: 'channel.command.context' },
+  { v: '/memory', labelKey: 'channel.command.memory' },
+  { v: '/memory-rm', labelKey: 'channel.command.memoryRm' },
+  { v: '/memory-gc', labelKey: 'channel.command.memoryGc' },
+  { v: '/memory-on', labelKey: 'channel.command.memoryOn' },
+  { v: '/memory-off', labelKey: 'channel.command.memoryOff' },
+  { v: '/skills-list', labelKey: 'channel.command.skillsList' },
+  { v: '/agents-list', labelKey: 'channel.command.agentsList' },
+  { v: '/teams-list', labelKey: 'channel.command.teamsList' },
 ];
 export const COMMAND_KEYS: readonly string[] = COMMAND_OPTIONS.map((o) => o.v);
 
-const MODE_LABELS: Record<ModeValue, { en: string; zh: string }> = {
-  'read-only': { en: 'Read-only', zh: '只读' },
-  acceptEdits: { en: 'Accept edits', zh: '接受编辑' },
-  'full-access': { en: 'Full access', zh: '完全访问' },
+/** 权限模式标签单点（ChannelCard 卡体/ChannelModalForm 下拉经本行 helpers,ChannelsPane 无直连;
+ *  键复用 settings.permission.* 同文同义一键） */
+const MODE_KEYS: Record<ModeValue, MessageKey> = {
+  'read-only': 'settings.permission.readOnly',
+  acceptEdits: 'settings.permission.acceptEdits',
+  'full-access': 'settings.permission.fullAccess',
 };
-export const modeLabel = (m: ModeValue): string => t(MODE_LABELS[m].en, MODE_LABELS[m].zh);
+export const modeLabel = (m: ModeValue): string => msg(MODE_KEYS[m]);
 
 export const allowLabel = (d: ChannelDraft): string => {
-  if (d.allowKind === 'first-user') return t('First respondent only', '仅首次对话用户');
-  if (d.allowKind === 'all') return t('Open to everyone', '不限');
+  if (d.allowKind === 'first-user') return msg('channel.allow.firstUser');
+  if (d.allowKind === 'all') return msg('channel.allow.all');
   const n = splitUserIds(d.userIdsText).length;
-  return `${t('Allow-list', '白名单')}(${n})`;
+  return msg('channel.allow.list', { count: n });
 };
 
 /** 卡片展示名（「应用名称是飞书1,编辑 feishu-1 是什么」:显示名=应用名称;
@@ -68,12 +71,12 @@ export const allowLabel = (d: ChannelDraft): string => {
 export const displayNameOf = (d: ChannelDraft): string => {
   if (d.name !== '') return d.name;
   const ph = NAME_PLACEHOLDERS[d.platform];
-  return ph !== undefined ? t(ph.en, ph.zh) : d.id;
+  return ph !== undefined ? msg(ph) : d.id;
 };
 
 export const platformLabel = (v: string): string => {
   const p = CHANNEL_PLATFORMS.find((x) => x.v === v);
-  return p === undefined ? v : t(p.en, p.zh);
+  return p === undefined ? v : platformName(v);
 };
 
 /** 卡草稿(卡片显示 + 弹窗回填种子;id 运行期自动生成 platform-<序>)。secret=密钥内联(

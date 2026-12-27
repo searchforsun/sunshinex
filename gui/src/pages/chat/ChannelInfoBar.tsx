@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { pathBasename, relTime } from '../../ui-util';
 import { platformMeta } from '../../channel-platforms';
 import { splitBindingKey } from './use-channel-bound';
@@ -89,10 +89,10 @@ export function ChannelInfoBar(props: ChannelInfoBarProps): JSX.Element | null {
   /** 工作区归属三态(spec §9.3):cfg 缺席按缺省「auto=聊天专属沙箱域」口径;rootOverride
    *  在场=待生效态并列(下次 /new /解绑重聊才切,当前会话不动) */
   const override = binding.rootOverride;
-  const base = cfg === undefined || cfg.root === 'auto' ? t('Sandbox domain', '沙箱域') : `${t('Real project', '真实项目')}: ${cfg.root}`;
+  const base = cfg === undefined || cfg.root === 'auto' ? msg('channel.ownership.sandbox') : `${msg('channel.ownership.realProject')}: ${cfg.root}`;
   const ownership =
     override !== undefined && override !== ''
-      ? `${base} · ${t(`Switches to ${override} on next /new`, `下次 /new 将切至 ${override}`)}`
+      ? `${base} · ${msg('channel.ownership.switchPending', { target: override })}`
       : base;
   /** rootOverride 下拉改值:写 putChannelBinding 全量定态(null=清除切回聊天专属域)+本地
    *  乐观回显(服务端落盘后档面 updatedAt 变,本条下次挂载自然对齐) */
@@ -116,68 +116,68 @@ export function ChannelInfoBar(props: ChannelInfoBarProps): JSX.Element | null {
       .finally(() => setUnbinding(false));
   };
   const chatKindLabel =
-    binding.chatKind === 'group' ? t('group', '群聊') : binding.chatKind === 'direct' ? t('direct', '单聊') : '';
+    binding.chatKind === 'group' ? msg('channel.chatKind.group') : binding.chatKind === 'direct' ? msg('channel.chatKind.direct') : '';
   return (
     <div className="channel-info-bar" role="status" data-channel-key={binding.key}>
       {/* 平台(图标+名)/通道实例名/聊天 id(+单聊群聊标) */}
       <span className="channel-info-plt">
         <PlatformIcon size={14} strokeWidth={1.75} aria-hidden="true" />
-        <span>{t(meta.en, meta.zh)}</span>
+        <span>{meta.name}</span>
       </span>
-      <span className="channel-info-item" data-tip={t('Channel instance', '通道实例')}>{channelId}</span>
-      <span className="channel-info-item" data-tip={t('Chat ID', '聊天 ID')}>
-        {t('Chat', '聊天')} {chatId}
+      <span className="channel-info-item" data-tip={msg('channel.info.instance')}>{channelId}</span>
+      <span className="channel-info-item" data-tip={msg('channel.info.chatId')}>
+        {msg('channel.info.chat')} {chatId}
         {chatKindLabel !== '' && <span className="channel-info-chip">{chatKindLabel}</span>}
       </span>
       {/* 锁定用户(first-user 模式;缺席不渲染) */}
       {binding.lockedUserId !== undefined && binding.lockedUserId !== '' && (
-        <span className="channel-info-item" data-tip={t('Locked user (first-user)', '锁定用户(first-user)')}>
-          {t('Locked', '锁定')} {binding.lockedUserId}
+        <span className="channel-info-item" data-tip={msg('channel.info.lockedUser')}>
+          {msg('channel.info.locked')} {binding.lockedUserId}
         </span>
       )}
       {/* 绑定时间 */}
-      <span className="channel-info-item" data-tip={t('Bound at', '绑定时间')}>
-        {t('Bound', '绑定于')} {relTime(binding.updatedAt)}
+      <span className="channel-info-item" data-tip={msg('channel.info.boundAt')}>
+        {msg('channel.info.bound')} {relTime(binding.updatedAt)}
       </span>
       {/* 工作区归属三态(只读) */}
-      <span className="channel-info-item channel-info-own" data-tip={t('Workspace attribution', '工作区归属')}>
+      <span className="channel-info-item channel-info-own" data-tip={msg('channel.info.attribution')}>
         {ownership}
       </span>
       {/* 可编辑①:绑定工作区切换(聊天专属域(当前)/注册项目)——下次 /new 生效,当前会话不动 */}
       <select
         className="channel-ws-select"
-        aria-label={t('Binding workspace', '绑定工作区')}
+        aria-label={msg('channel.ownership.bindingWorkspace')}
         value={binding.rootOverride ?? ''}
         onChange={(e) => changeOverride(e.target.value)}
       >
-        <option value="">{t('Chat-owned domain (current)', '聊天专属域(当前)')}</option>
+        <option value="">{msg('channel.ownership.chatOwnedCurrent')}</option>
         {workspaces
           .filter((w) => w.root !== undefined && w.root !== '')
           .map((w) => (
             <option key={w.root} value={w.root}>{pathBasename(w.root ?? '')}</option>
           ))}
       </select>
-      <span className="channel-info-hint">{t('Applies on next /new — current session unchanged', '下次 /new 生效,当前会话不动')}</span>
+      <span className="channel-info-hint">{msg('channel.ownership.appliesNextNew')}</span>
       {/* 可编辑②:解绑(确认 morph;下一条 IM 消息起全新会话,等价 IM 侧 /new) */}
       {confirmOpen ? (
         <span className="channel-unbind-confirm">
-          <span className="channel-info-hint">{t('Next IM message starts a fresh session', '下一条 IM 消息起全新会话')}</span>
+          <span className="channel-info-hint">{msg('channel.unbind.nextFresh')}</span>
           <button type="button" className="channel-unbind-btn" disabled={unbinding} aria-busy={unbinding} onClick={confirmUnbind}>
-            <BusyContent busy={unbinding}>{t('Confirm unbind', '确认解绑')}</BusyContent>
+            <BusyContent busy={unbinding}>{msg('channel.unbind.confirm')}</BusyContent>
           </button>
           <button type="button" className="channel-unbind-cancel" disabled={unbinding} onClick={() => setConfirmOpen(false)}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
         </span>
       ) : (
         <button
           type="button"
           className="channel-unbind-btn"
-          aria-label={t('Unbind', '解绑')}
-          data-tip={t('Unbind — next IM message starts a fresh session', '解绑——下一条 IM 消息起全新会话')}
+          aria-label={msg('channel.unbind.button')}
+          data-tip={msg('channel.unbind.tip')}
           onClick={() => setConfirmOpen(true)}
         >
-          {t('Unbind', '解绑')}
+          {msg('channel.unbind.button')}
         </button>
       )}
     </div>

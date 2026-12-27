@@ -171,6 +171,11 @@ export const commonMessages = defineMessages({
     surface: 'label',
     context: 'Generic label for a command field',
   },
+  'common.field.defaultWorkspace': {
+    params: {},
+    surface: 'label',
+    context: 'Label for the built-in default workspace shown in workspace pickers and channel workspace rows',
+  },
   'common.field.description': {
     params: {},
     surface: 'label',

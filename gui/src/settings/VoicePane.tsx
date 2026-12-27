@@ -1,6 +1,6 @@
 import { Loader2, Pencil, PlugZap, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { useAutoToast } from '../use-auto-toast';
@@ -125,14 +125,14 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
       .probeVoiceModel(name)
       .then((r) => {
         if (r.ok) {
-          showToast({ tone: 'ok', text: t('Voice model compatible', '语音模型兼容，已启用') });
+          showToast({ tone: 'ok', text: msg('voice.probe.compatible') });
           return;
         }
-        showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+        showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}` });
         void runOp({ op: 'setEnabled', name, enabled: false });
       })
       .catch((err: unknown) => {
-        showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}` });
+        showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}: ${errText(err)}` });
         void runOp({ op: 'setEnabled', name, enabled: false });
       });
   };
@@ -162,15 +162,15 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
     const baseUrl = form.baseUrl.trim();
     const model = form.model.trim();
     if (name === '') {
-      setFormError(t('Name is required', '名称必填'));
+      setFormError(msg('voice.error.nameRequired'));
       return;
     }
     if (baseUrl === '') {
-      setFormError(t('Base URL is required', 'Base URL 必填'));
+      setFormError(msg('voice.error.baseUrlRequired'));
       return;
     }
     if (model === '') {
-      setFormError(t('Model is required', '模型 id 必填'));
+      setFormError(msg('voice.error.modelRequired'));
       return;
     }
     let params: Record<string, unknown> | undefined;
@@ -178,7 +178,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
       try {
         const parsed: unknown = JSON.parse(form.paramsText);
         if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          setFormError(t('Params must be a JSON object', '参数须为 JSON 对象'));
+          setFormError(msg('voice.error.paramsObject'));
           return;
         }
         const sanitized = sanitizeRequestParams(parsed, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS);
@@ -188,7 +188,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
         }
         if (Object.keys(sanitized.params).length > 0) params = sanitized.params as Record<string, unknown>;
       } catch {
-        setFormError(t('Params must be valid JSON', '参数须为合法 JSON'));
+        setFormError(msg('voice.error.paramsJson'));
         return;
       }
     }
@@ -217,10 +217,10 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
       .then((r) => {
         setTesting('');
         if (r.ok) {
-          showToast({ tone: 'ok', text: t(`${name} connected`, `${name} 连接正常`) });
+          showToast({ tone: 'ok', text: msg('voice.probe.ok', { name }) });
           return;
         }
-        showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+        showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}` });
       })
       .catch((err: unknown) => {
         setTesting('');
@@ -229,33 +229,25 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
   };
 
   const modeLabel = (mode: VoiceModelEntry['mode']): string =>
-    mode === 'stream' ? t('Streaming', '流式') : t('Batch', '批量');
+    mode === 'stream' ? msg('voice.mode.stream') : msg('voice.mode.batch');
 
   return (
     <div className="sx-settings-complex">
       {/* 上部:标准设置页头(h2 标题 + 设置行卡)——对齐「模型与提供方」页 SettingsForm 与存储页卡片 */}
       <section className="sx-settings-form sx-settings-body" aria-label="settings pane voice-input">
-        <h2>{t('Voice input', '语音输入')}</h2>
+        <h2>{msg('settings.nav.voice')}</h2>
         <div className="sx-card sx-settings-card">
           <div className="sx-card-head">
-            <span className="sx-card-title">{t('Voice input', '语音输入')}</span>
+            <span className="sx-card-title">{msg('settings.nav.voice')}</span>
           </div>
           <div className="sx-card-rows">
             <div className="sx-setting-row">
               <div className="sx-setting-main">
                 <div className="sx-setting-title">
-                  <span className="sx-setting-label">{t('Voice input switch', '语音输入总开关')}</span>
+                  <span className="sx-setting-label">{msg('voice.field.switch')}</span>
                 </div>
                 <p className="sx-setting-desc">
-                  {!hasEnabled
-                    ? t(
-                        'Add and enable a voice model first',
-                        '请先添加并启用语音模型',
-                      )
-                    : t(
-                        'Show the voice button in the message box; streaming dictates live and batch transcribes the whole utterance',
-                        '在输入框显示语音按钮，流式边说边出字，批量整段转写',
-                      )}
+                  {!hasEnabled ? msg('voice.hint.switchNeedsModel') : msg('voice.hint.switchModes')}
                 </p>
               </div>
               <div className="sx-setting-ctl">
@@ -271,7 +263,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                       .catch((err: unknown) => setActionError(errText(err)))
                       .finally(() => setVoiceSwitchBusy(false));
                   }}
-                  ariaLabel={t('Voice input', '语音输入')}
+                  ariaLabel={msg('settings.nav.voice')}
                 />
               </div>
             </div>
@@ -280,27 +272,22 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
       </section>
       {/* 语音模型节:与「模型与提供方」页提供方节同构(h3 节题 + toolbar 新增钮 + 卡片列表) */}
       <section className="sx-providers" aria-label="voice-models">
-        <h3>{t('Voice models', '语音模型')}</h3>
+        <h3>{msg('voice.title.models')}</h3>
         <div className="sx-res-toolbar">
           <button type="button" className="sx-add-button" onClick={openAddModal}>
-            {t('+ Add voice model', '+ 新增语音模型')}
+            {msg('voice.action.addModel')}
           </button>
           {onCreateInChat !== undefined && (
-            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={msg('common.action.createInChat')} onClick={onCreateInChat}>
               <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('Create in chat', '在会话中创建')}
+              {msg('common.action.createInChat')}
             </button>
           )}
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
         {actionError !== '' && <ErrorBanner text={actionError} />}
         {entries.length === 0 ? (
-          <EmptyState
-            text={t(
-              'No voice models yet',
-              '尚未配置语音模型',
-            )}
-          />
+          <EmptyState text={msg('voice.status.empty')} />
         ) : (
           <ul className="sx-rc-list">
             {entries.map((e) => {
@@ -310,7 +297,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                   <div className="sx-rc-head">
                     <span
                       className={`sx-api-dot ${e.apiKeyPresent ? 'present' : 'missing'}`}
-                      data-tip={e.apiKeyPresent ? t('Key configured', '已配置密钥') : t('No key configured', '未配置密钥')}
+                      data-tip={e.apiKeyPresent ? msg('provider.tip.keyConfigured') : msg('provider.tip.keyMissing')}
                       aria-hidden="true"
                     />
                     <span className="sx-rc-title">{e.name}</span>
@@ -318,16 +305,16 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                     <span className="sx-rc-head-acts">
                       <ConfirmDeleteButton
                         icon
-                        ariaLabel={`${t('Delete', '删除')} ${e.name}`}
-                        dataTip={t('Delete', '删除')}
+                        ariaLabel={msg('agent.aria.delete', { name: e.name })}
+                        dataTip={msg('common.action.delete')}
                         disabled={saving}
                         onConfirm={() => runOp({ op: 'remove', name: e.name })}
                       />
                       <button
                         type="button"
                         className="sx-iconbtn"
-                        aria-label={`${t('Test connection', '测试连接')} ${e.name}`}
-                        data-tip={t('Test connection', '测试连接')}
+                        aria-label={msg('common.aria.testConnection', { name: e.name })}
+                        data-tip={msg('common.action.testConnection')}
                         disabled={testing !== '' || saving}
                         onClick={() => testConnection(e.name)}
                       >
@@ -340,8 +327,8 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                       <button
                         type="button"
                         className="sx-iconbtn"
-                        aria-label={`${t('Edit', '编辑')} ${e.name}`}
-                        data-tip={t('Edit', '编辑')}
+                        aria-label={msg('agent.aria.edit', { name: e.name })}
+                        data-tip={msg('common.action.edit')}
                         disabled={saving}
                         onClick={() => openEditModal(e)}
                       >
@@ -349,7 +336,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                       </button>
                       <Switch
                         on={e.enabled}
-                        ariaLabel={`${t('Enable', '启用')} ${e.name}`}
+                        ariaLabel={msg('agent.aria.enable', { name: e.name })}
                         disabled={saving || modelToggle !== ''}
                         onToggle={() => {
                           if (modelToggle !== '') return;
@@ -366,11 +353,11 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                               if (r.ok) {
                                 return runOp({ op: 'setEnabled', name: e.name, enabled: true });
                               }
-                              showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+                              showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}` });
                               return undefined;
                             })
                             .catch((err: unknown) => {
-                              showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}` });
+                              showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}: ${errText(err)}` });
                             })
                             .finally(() => setModelToggle(''));
                         }}
@@ -380,7 +367,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                   <div className="sx-rc-chips">
                     <span className="sx-provider-chip">{modeLabel(e.mode)}</span>
                     <span className="sx-provider-chip">{e.model}</span>
-                    {inUse && <span className="sx-provider-chip">{t('In use', '使用中')}</span>}
+                    {inUse && <span className="sx-provider-chip">{msg('voice.status.inUse')}</span>}
                   </div>
                 </li>
               );
@@ -396,25 +383,25 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
       {modal !== null && (
         <EditorModal
           open
-          title={modal.mode === 'edit' ? t('Edit voice model', '编辑语音模型') : t('Add voice model', '添加语音模型')}
+          title={modal.mode === 'edit' ? msg('voice.modal.edit') : msg('voice.modal.add')}
           onClose={() => setModal(null)}
           onSubmit={saveForm}
           busy={saving}
         >
-          <ModalField label={t('Name', '名称')}>
+          <ModalField label={msg('common.field.name')}>
             <input
               className="sx-setting-input"
-              aria-label={t('Name', '名称')}
+              aria-label={msg('common.field.name')}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="Whisper"
               spellCheck={false}
             />
           </ModalField>
-          <ModalField label={t('Base URL', 'Base URL')}>
+          <ModalField label={msg('provider.field.baseUrl')}>
             <input
               className="sx-setting-input"
-              aria-label={t('Base URL', 'Base URL')}
+              aria-label={msg('provider.field.baseUrl')}
               value={form.baseUrl}
               onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
               spellCheck={false}
@@ -422,49 +409,42 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
             />
           </ModalField>
           <ModalField
-            label={t('Model ID', '模型标识')}
-            hint={
-              form.mode === 'stream'
-                ? t('Realtime transcription model', '流式转写模型')
-                : t('Batch transcription model', '批量转写模型')
-            }
+            label={msg('provider.field.modelId')}
+            hint={form.mode === 'stream' ? msg('voice.field.streamModel') : msg('voice.field.batchModel')}
           >
             <input
               className="sx-setting-input"
-              aria-label={t('Model ID', '模型标识')}
+              aria-label={msg('provider.field.modelId')}
               value={form.model}
               onChange={(e) => setForm({ ...form, model: e.target.value })}
               placeholder="whisper-1"
               spellCheck={false}
             />
           </ModalField>
-          <ModalField label={t('API key', 'API 密钥')}>
+          <ModalField label={msg('provider.field.apiKey')}>
             <SecretInput
-              ariaLabel={t('API key', 'API 密钥')}
+              ariaLabel={msg('provider.field.apiKey')}
               value={form.apiKey}
               autoComplete="new-password"
               placeholder="sk-..."
               onChange={(v) => setForm({ ...form, apiKey: v })}
             />
           </ModalField>
-          <ModalField
-            label={t('Mode', '模式')}
-            hint={t('Streaming dictates live; batch transcribes the whole utterance', '流式边说边出字，批量整段转写')}
-          >
+          <ModalField label={msg('common.field.mode')} hint={msg('voice.hint.mode')}>
             <Select
-              ariaLabel={t('Mode', '模式')}
+              ariaLabel={msg('common.field.mode')}
               value={form.mode}
               options={[
-                { v: 'stream', l: t('Streaming', '流式') },
-                { v: 'batch', l: t('Batch', '批量') },
+                { v: 'stream', l: msg('voice.mode.stream') },
+                { v: 'batch', l: msg('voice.mode.batch') },
               ]}
               onChange={(v) => setForm({ ...form, mode: v === 'batch' ? 'batch' : 'stream' })}
             />
           </ModalField>
-          <ModalField label={t('More parameters (JSON)', '更多参数（JSON）')}>
+          <ModalField label={msg('provider.field.paramsJson')}>
             {/* JsonSourceEditor 共享件(「JSON 高亮+保存自动格式化」;ProvidersPane 更多参数同款) */}
             <JsonSourceEditor
-              label={t('More parameters', '更多参数')}
+              label={msg('provider.field.params')}
               value={form.paramsText}
               onChange={(v) => setForm({ ...form, paramsText: v })}
               height={140}

@@ -461,6 +461,950 @@
         "text": "待确认"
       }
     },
+    "channel.action.advanced": {
+      "en": {
+        "text": "Advanced"
+      },
+      "zh": {
+        "text": "高级设置"
+      }
+    },
+    "channel.action.deleting": {
+      "en": {
+        "text": "Deleting…"
+      },
+      "zh": {
+        "text": "删除中…"
+      }
+    },
+    "channel.action.insertCharter": {
+      "en": {
+        "text": "Insert default charter"
+      },
+      "zh": {
+        "text": "写入默认品性"
+      }
+    },
+    "channel.action.manualSetup": {
+      "en": {
+        "text": "Manual setup"
+      },
+      "zh": {
+        "text": "自主创建"
+      }
+    },
+    "channel.action.newChannel": {
+      "en": {
+        "text": "+ New channel"
+      },
+      "zh": {
+        "text": "+ 新增通道"
+      }
+    },
+    "channel.action.quickCreate": {
+      "en": {
+        "text": "Quick create"
+      },
+      "zh": {
+        "text": "快速创建"
+      }
+    },
+    "channel.allow.all": {
+      "en": {
+        "text": "Open to everyone"
+      },
+      "zh": {
+        "text": "不限"
+      }
+    },
+    "channel.allow.customList": {
+      "en": {
+        "text": "Custom allow-list"
+      },
+      "zh": {
+        "text": "自定义白名单"
+      }
+    },
+    "channel.allow.firstUser": {
+      "en": {
+        "text": "First respondent only"
+      },
+      "zh": {
+        "text": "仅首次对话用户"
+      }
+    },
+    "channel.allow.list": {
+      "en": {
+        "text": "Allow-list({count})"
+      },
+      "zh": {
+        "text": "白名单({count})"
+      }
+    },
+    "channel.aria.checkPermissions": {
+      "en": {
+        "text": "Check permissions {name}"
+      },
+      "zh": {
+        "text": "检查权限 {name}"
+      }
+    },
+    "channel.chatKind.direct": {
+      "en": {
+        "text": "direct"
+      },
+      "zh": {
+        "text": "单聊"
+      }
+    },
+    "channel.chatKind.group": {
+      "en": {
+        "text": "group"
+      },
+      "zh": {
+        "text": "群聊"
+      }
+    },
+    "channel.command.agentsList": {
+      "en": {
+        "text": "/agents-list — List available subagents"
+      },
+      "zh": {
+        "text": "/agents-list — 列出可用子智能体"
+      }
+    },
+    "channel.command.compact": {
+      "en": {
+        "text": "/compact — Compact context"
+      },
+      "zh": {
+        "text": "/compact — 压缩上下文"
+      }
+    },
+    "channel.command.context": {
+      "en": {
+        "text": "/context — Inspect context usage"
+      },
+      "zh": {
+        "text": "/context — 查看上下文构成与窗口占用"
+      }
+    },
+    "channel.command.effort": {
+      "en": {
+        "text": "/effort — View or switch reasoning effort (reply with a number)"
+      },
+      "zh": {
+        "text": "/effort — 查看/切换思考强度（回复序号选择）"
+      }
+    },
+    "channel.command.help": {
+      "en": {
+        "text": "/help — Show this help"
+      },
+      "zh": {
+        "text": "/help — 显示本帮助"
+      }
+    },
+    "channel.command.memory": {
+      "en": {
+        "text": "/memory — List persistent memories"
+      },
+      "zh": {
+        "text": "/memory — 列出持久记忆"
+      }
+    },
+    "channel.command.memoryGc": {
+      "en": {
+        "text": "/memory-gc — Consolidate memories now"
+      },
+      "zh": {
+        "text": "/memory-gc — 立即整理记忆"
+      }
+    },
+    "channel.command.memoryOff": {
+      "en": {
+        "text": "/memory-off — Disable persistent memory"
+      },
+      "zh": {
+        "text": "/memory-off — 本会话关闭持久记忆"
+      }
+    },
+    "channel.command.memoryOn": {
+      "en": {
+        "text": "/memory-on — Enable persistent memory"
+      },
+      "zh": {
+        "text": "/memory-on — 本会话开启持久记忆"
+      }
+    },
+    "channel.command.memoryRm": {
+      "en": {
+        "text": "/memory-rm — Remove a memory (name or index)"
+      },
+      "zh": {
+        "text": "/memory-rm — 删除记忆（名称或序号）"
+      }
+    },
+    "channel.command.model": {
+      "en": {
+        "text": "/model — View or switch model (reply with a number)"
+      },
+      "zh": {
+        "text": "/model — 查看/切换模型（回复序号选择）"
+      }
+    },
+    "channel.command.new": {
+      "en": {
+        "text": "/new — Start a new conversation"
+      },
+      "zh": {
+        "text": "/new — 开始新对话"
+      }
+    },
+    "channel.command.skillsList": {
+      "en": {
+        "text": "/skills-list — List available skills"
+      },
+      "zh": {
+        "text": "/skills-list — 列出可用技能"
+      }
+    },
+    "channel.command.status": {
+      "en": {
+        "text": "/status — Check task status"
+      },
+      "zh": {
+        "text": "/status — 查看任务状态"
+      }
+    },
+    "channel.command.stop": {
+      "en": {
+        "text": "/stop — Stop the current task"
+      },
+      "zh": {
+        "text": "/stop — 停止当前任务"
+      }
+    },
+    "channel.command.teamsList": {
+      "en": {
+        "text": "/teams-list — List available agent teams"
+      },
+      "zh": {
+        "text": "/teams-list — 列出可用智能体团队"
+      }
+    },
+    "channel.command.workspace": {
+      "en": {
+        "text": "/workspace — View or switch workspace (reply with a number or full path)"
+      },
+      "zh": {
+        "text": "/workspace — 查看/切换工作区（回复序号或直接发完整路径）"
+      }
+    },
+    "channel.commands.all": {
+      "en": {
+        "text": "All commands"
+      },
+      "zh": {
+        "text": "全部命令"
+      }
+    },
+    "channel.commands.none": {
+      "en": {
+        "text": "None"
+      },
+      "zh": {
+        "text": "不开启"
+      }
+    },
+    "channel.delete.confirm": {
+      "en": {
+        "text": "This will permanently delete \"{name}\" and ALL its chat session records and data directories. This cannot be undone."
+      },
+      "zh": {
+        "text": "即将删除「{name}」以及它的全部会话记录和数据目录，此操作不可恢复。"
+      }
+    },
+    "channel.error.allowListEmpty": {
+      "en": {
+        "text": "Allow-list needs at least one user id"
+      },
+      "zh": {
+        "text": "白名单准入至少需要一个 userId"
+      }
+    },
+    "channel.error.choosePlatform": {
+      "en": {
+        "text": "Choose a platform"
+      },
+      "zh": {
+        "text": "请选择平台"
+      }
+    },
+    "channel.error.loadTimeout": {
+      "en": {
+        "text": "Loading channels timed out. Please retry."
+      },
+      "zh": {
+        "text": "加载通道超时，请重试。"
+      }
+    },
+    "channel.error.nameTooLong": {
+      "en": {
+        "text": "App name must be at most {max} characters"
+      },
+      "zh": {
+        "text": "应用名称至多 {max} 字"
+      }
+    },
+    "channel.error.notFound": {
+      "en": {
+        "text": "Channel not found"
+      },
+      "zh": {
+        "text": "通道不存在"
+      }
+    },
+    "channel.error.scanFirst": {
+      "en": {
+        "text": "Scan the QR code with Feishu first, or switch to manual setup."
+      },
+      "zh": {
+        "text": "请先用飞书扫码完成创建，或切换到「自主创建」。"
+      }
+    },
+    "channel.field.accessMode": {
+      "en": {
+        "text": "Access mode"
+      },
+      "zh": {
+        "text": "权限模式"
+      }
+    },
+    "channel.field.admission": {
+      "en": {
+        "text": "Admission"
+      },
+      "zh": {
+        "text": "准入"
+      }
+    },
+    "channel.field.allowedUserIds": {
+      "en": {
+        "text": "Allowed user IDs"
+      },
+      "zh": {
+        "text": "白名单 userIds"
+      }
+    },
+    "channel.field.appId": {
+      "en": {
+        "text": "App ID"
+      },
+      "zh": {
+        "text": "App ID"
+      }
+    },
+    "channel.field.appName": {
+      "en": {
+        "text": "App name"
+      },
+      "zh": {
+        "text": "应用名称"
+      }
+    },
+    "channel.field.appSecret": {
+      "en": {
+        "text": "App secret"
+      },
+      "zh": {
+        "text": "App Secret"
+      }
+    },
+    "channel.field.botToken": {
+      "en": {
+        "text": "Bot Token"
+      },
+      "zh": {
+        "text": "Bot Token"
+      }
+    },
+    "channel.field.chatCommands": {
+      "en": {
+        "text": "Chat commands"
+      },
+      "zh": {
+        "text": "聊天命令"
+      }
+    },
+    "channel.field.followGlobal": {
+      "en": {
+        "text": "Follow global default"
+      },
+      "zh": {
+        "text": "跟随全局默认"
+      }
+    },
+    "channel.field.platform": {
+      "en": {
+        "text": "Platform"
+      },
+      "zh": {
+        "text": "平台"
+      }
+    },
+    "channel.field.platformPlaceholder": {
+      "en": {
+        "text": "Choose a platform…"
+      },
+      "zh": {
+        "text": "选择平台…"
+      }
+    },
+    "channel.field.secretPlaceholder": {
+      "en": {
+        "text": "Enter app secret"
+      },
+      "zh": {
+        "text": "输入 App Secret"
+      }
+    },
+    "channel.field.sessionMode": {
+      "en": {
+        "text": "Session mode"
+      },
+      "zh": {
+        "text": "会话模式"
+      }
+    },
+    "channel.field.workspace": {
+      "en": {
+        "text": "Workspace"
+      },
+      "zh": {
+        "text": "工作区"
+      }
+    },
+    "channel.field.workspaceProject": {
+      "en": {
+        "text": "Workspace project"
+      },
+      "zh": {
+        "text": "工作区项目"
+      }
+    },
+    "channel.hint.botToken": {
+      "en": {
+        "text": "Get it from @BotFather on Telegram"
+      },
+      "zh": {
+        "text": "在 Telegram 向 @BotFather 获取"
+      }
+    },
+    "channel.hint.intro": {
+      "en": {
+        "text": "Connect third-party apps (e.g. Feishu, WeCom) to Sunshinex."
+      },
+      "zh": {
+        "text": "把三方应用（如飞书，企业微信）接入 Sunshinex。"
+      }
+    },
+    "channel.info.attribution": {
+      "en": {
+        "text": "Workspace attribution"
+      },
+      "zh": {
+        "text": "工作区归属"
+      }
+    },
+    "channel.info.bound": {
+      "en": {
+        "text": "Bound"
+      },
+      "zh": {
+        "text": "绑定于"
+      }
+    },
+    "channel.info.boundAt": {
+      "en": {
+        "text": "Bound at"
+      },
+      "zh": {
+        "text": "绑定时间"
+      }
+    },
+    "channel.info.chat": {
+      "en": {
+        "text": "Chat"
+      },
+      "zh": {
+        "text": "聊天"
+      }
+    },
+    "channel.info.chatId": {
+      "en": {
+        "text": "Chat ID"
+      },
+      "zh": {
+        "text": "聊天 ID"
+      }
+    },
+    "channel.info.instance": {
+      "en": {
+        "text": "Channel instance"
+      },
+      "zh": {
+        "text": "通道实例"
+      }
+    },
+    "channel.info.locked": {
+      "en": {
+        "text": "Locked"
+      },
+      "zh": {
+        "text": "锁定"
+      }
+    },
+    "channel.info.lockedUser": {
+      "en": {
+        "text": "Locked user (first-user)"
+      },
+      "zh": {
+        "text": "锁定用户(first-user)"
+      }
+    },
+    "channel.label.createMethod": {
+      "en": {
+        "text": "Create method"
+      },
+      "zh": {
+        "text": "创建方式"
+      }
+    },
+    "channel.modal.add": {
+      "en": {
+        "text": "Create bot channel"
+      },
+      "zh": {
+        "text": "创建机器人通道"
+      }
+    },
+    "channel.modal.delete": {
+      "en": {
+        "text": "Delete channel"
+      },
+      "zh": {
+        "text": "删除通道"
+      }
+    },
+    "channel.modal.edit": {
+      "en": {
+        "text": "Edit bot channel · {name}"
+      },
+      "zh": {
+        "text": "编辑机器人通道 · {name}"
+      }
+    },
+    "channel.ownership.appliesNextNew": {
+      "en": {
+        "text": "Applies on next /new — current session unchanged"
+      },
+      "zh": {
+        "text": "下次 /new 生效,当前会话不动"
+      }
+    },
+    "channel.ownership.bindingWorkspace": {
+      "en": {
+        "text": "Binding workspace"
+      },
+      "zh": {
+        "text": "绑定工作区"
+      }
+    },
+    "channel.ownership.chatOwnedCurrent": {
+      "en": {
+        "text": "Chat-owned domain (current)"
+      },
+      "zh": {
+        "text": "聊天专属域(当前)"
+      }
+    },
+    "channel.ownership.realProject": {
+      "en": {
+        "text": "Real project"
+      },
+      "zh": {
+        "text": "真实项目"
+      }
+    },
+    "channel.ownership.sandbox": {
+      "en": {
+        "text": "Sandbox domain"
+      },
+      "zh": {
+        "text": "沙箱域"
+      }
+    },
+    "channel.ownership.switchPending": {
+      "en": {
+        "text": "Switches to {target} on next /new"
+      },
+      "zh": {
+        "text": "下次 /new 将切至 {target}"
+      }
+    },
+    "channel.pane.title": {
+      "en": {
+        "text": "Channels"
+      },
+      "zh": {
+        "text": "通道"
+      }
+    },
+    "channel.perms.checking": {
+      "en": {
+        "text": "Checking permissions…"
+      },
+      "zh": {
+        "text": "正在检测权限…"
+      }
+    },
+    "channel.perms.granted": {
+      "en": {
+        "text": "Granted"
+      },
+      "zh": {
+        "text": "已开通"
+      }
+    },
+    "channel.perms.missing": {
+      "en": {
+        "text": "Missing"
+      },
+      "zh": {
+        "text": "缺失"
+      }
+    },
+    "channel.perms.none": {
+      "en": {
+        "text": "This platform has no permission probe."
+      },
+      "zh": {
+        "text": "该平台暂无可检测的权限项。"
+      }
+    },
+    "channel.perms.required": {
+      "en": {
+        "text": "Required"
+      },
+      "zh": {
+        "text": "必须"
+      }
+    },
+    "channel.perms.title": {
+      "en": {
+        "text": "Permissions · {name}"
+      },
+      "zh": {
+        "text": "权限检查 · {name}"
+      }
+    },
+    "channel.perms.unverified": {
+      "en": {
+        "text": "Unverified"
+      },
+      "zh": {
+        "text": "需自行确认"
+      }
+    },
+    "channel.placeholder.charter": {
+      "en": {
+        "text": "Charter text applied to every new Sunx in this channel."
+      },
+      "zh": {
+        "text": "品性章程原文——此通道每个新 Sunx 沿用。"
+      }
+    },
+    "channel.placeholder.name.default": {
+      "en": {
+        "text": "My bot"
+      },
+      "zh": {
+        "text": "我的机器人"
+      }
+    },
+    "channel.placeholder.name.feishu": {
+      "en": {
+        "text": "My Feishu bot"
+      },
+      "zh": {
+        "text": "我的飞书机器人"
+      }
+    },
+    "channel.placeholder.name.telegram": {
+      "en": {
+        "text": "My Telegram bot"
+      },
+      "zh": {
+        "text": "我的 Telegram 机器人"
+      }
+    },
+    "channel.placeholder.userIds": {
+      "en": {
+        "text": "User ids separated by spaces, commas or newlines"
+      },
+      "zh": {
+        "text": "空格/逗号/换行分隔的 userId"
+      }
+    },
+    "channel.platform.dingtalk": {
+      "en": {
+        "text": "DingTalk"
+      },
+      "zh": {
+        "text": "钉钉"
+      }
+    },
+    "channel.platform.fallback": {
+      "en": {
+        "text": "Channel"
+      },
+      "zh": {
+        "text": "通道"
+      }
+    },
+    "channel.platform.feishu": {
+      "en": {
+        "text": "Feishu"
+      },
+      "zh": {
+        "text": "飞书"
+      }
+    },
+    "channel.platform.wecom": {
+      "en": {
+        "text": "WeCom"
+      },
+      "zh": {
+        "text": "企业微信"
+      }
+    },
+    "channel.qc.denied": {
+      "en": {
+        "text": "Creation was cancelled"
+      },
+      "zh": {
+        "text": "已取消创建"
+      }
+    },
+    "channel.qc.error": {
+      "en": {
+        "text": "Something went wrong"
+      },
+      "zh": {
+        "text": "出错了"
+      }
+    },
+    "channel.qc.expired": {
+      "en": {
+        "text": "QR code expired"
+      },
+      "zh": {
+        "text": "二维码已过期"
+      }
+    },
+    "channel.qc.generating": {
+      "en": {
+        "text": "Generating QR code…"
+      },
+      "zh": {
+        "text": "正在生成二维码…"
+      }
+    },
+    "channel.qc.qrLabel": {
+      "en": {
+        "text": "Feishu QR code"
+      },
+      "zh": {
+        "text": "飞书二维码"
+      }
+    },
+    "channel.qc.refresh": {
+      "en": {
+        "text": "Refresh QR code"
+      },
+      "zh": {
+        "text": "刷新二维码"
+      }
+    },
+    "channel.qc.scanPrompt": {
+      "en": {
+        "text": "Open Feishu and scan this code"
+      },
+      "zh": {
+        "text": "打开飞书，扫一扫"
+      }
+    },
+    "channel.qc.success": {
+      "en": {
+        "text": "App created — connecting…"
+      },
+      "zh": {
+        "text": "应用已创建，正在连接…"
+      }
+    },
+    "channel.qc.tryAgain": {
+      "en": {
+        "text": "Try again"
+      },
+      "zh": {
+        "text": "重试"
+      }
+    },
+    "channel.qc.unsupported": {
+      "en": {
+        "text": "Quick create is unavailable on this connection — use manual setup."
+      },
+      "zh": {
+        "text": "当前连接不支持扫码创建，请使用「自主创建」。"
+      }
+    },
+    "channel.sessionKind.standard": {
+      "en": {
+        "text": "Standard chat"
+      },
+      "zh": {
+        "text": "普通会话"
+      }
+    },
+    "channel.sessionKind.sunx": {
+      "en": {
+        "text": "Sunx orchestration"
+      },
+      "zh": {
+        "text": "Sunx 编排"
+      }
+    },
+    "channel.status.empty": {
+      "en": {
+        "text": "No channels yet."
+      },
+      "zh": {
+        "text": "暂无通道。"
+      }
+    },
+    "channel.status.loading": {
+      "en": {
+        "text": "Loading channels…"
+      },
+      "zh": {
+        "text": "加载通道…"
+      }
+    },
+    "channel.test.code.connectFailed": {
+      "en": {
+        "text": "Connection failed"
+      },
+      "zh": {
+        "text": "连接失败"
+      }
+    },
+    "channel.test.code.identInvalid": {
+      "en": {
+        "text": "Invalid App ID"
+      },
+      "zh": {
+        "text": "App ID 无效"
+      }
+    },
+    "channel.test.code.secretMissing": {
+      "en": {
+        "text": "No secret configured"
+      },
+      "zh": {
+        "text": "未配置密钥"
+      }
+    },
+    "channel.test.failed": {
+      "en": {
+        "text": "Test failed：{brief}"
+      },
+      "zh": {
+        "text": "测试失败：{brief}"
+      }
+    },
+    "channel.test.passed": {
+      "en": {
+        "text": "Test passed · {botId}"
+      },
+      "zh": {
+        "text": "测试通过 · {botId}"
+      }
+    },
+    "channel.tip.checkPermissions": {
+      "en": {
+        "text": "Check permissions"
+      },
+      "zh": {
+        "text": "检查权限"
+      }
+    },
+    "channel.unbind.button": {
+      "en": {
+        "text": "Unbind"
+      },
+      "zh": {
+        "text": "解绑"
+      }
+    },
+    "channel.unbind.confirm": {
+      "en": {
+        "text": "Confirm unbind"
+      },
+      "zh": {
+        "text": "确认解绑"
+      }
+    },
+    "channel.unbind.nextFresh": {
+      "en": {
+        "text": "Next IM message starts a fresh session"
+      },
+      "zh": {
+        "text": "下一条 IM 消息起全新会话"
+      }
+    },
+    "channel.unbind.tip": {
+      "en": {
+        "text": "Unbind — next IM message starts a fresh session"
+      },
+      "zh": {
+        "text": "解绑——下一条 IM 消息起全新会话"
+      }
+    },
+    "channel.warn.alreadyConnected": {
+      "en": {
+        "text": "This app is already connected."
+      },
+      "zh": {
+        "text": "该通道应用已接入。"
+      }
+    },
+    "channel.warn.fullAccess": {
+      "en": {
+        "text": "Full access lets chat run commands and write files in this workspace — only for channels you personally use."
+      },
+      "zh": {
+        "text": "完全访问允许聊天在该工作区执行命令与写盘——仅建议用于本人使用的通道。"
+      }
+    },
+    "channel.warn.publicBot": {
+      "en": {
+        "text": "Anyone who finds the bot can start sessions — strongly discouraged for public bots."
+      },
+      "zh": {
+        "text": "任何发现该机器人的用户都能开启会话——公开机器人强烈不建议。"
+      }
+    },
     "cli.error.invalidFlag": {
       "en": {
         "text": "Invalid flag value: {keys}. Run sunshinex help for usage."
@@ -747,6 +1691,14 @@
       },
       "zh": {
         "text": "命令"
+      }
+    },
+    "common.field.defaultWorkspace": {
+      "en": {
+        "text": "Default workspace"
+      },
+      "zh": {
+        "text": "默认工作区"
       }
     },
     "common.field.description": {
@@ -4730,6 +5682,182 @@
       },
       "zh": {
         "text": "账本：{runs} runs / {tokens} tokens；消息 {messages} 条；待办 {todos} 项"
+      }
+    },
+    "voice.action.addModel": {
+      "en": {
+        "text": "+ Add voice model"
+      },
+      "zh": {
+        "text": "+ 新增语音模型"
+      }
+    },
+    "voice.error.baseUrlRequired": {
+      "en": {
+        "text": "Base URL is required"
+      },
+      "zh": {
+        "text": "Base URL 必填"
+      }
+    },
+    "voice.error.modelRequired": {
+      "en": {
+        "text": "Model is required"
+      },
+      "zh": {
+        "text": "模型 id 必填"
+      }
+    },
+    "voice.error.nameRequired": {
+      "en": {
+        "text": "Name is required"
+      },
+      "zh": {
+        "text": "名称必填"
+      }
+    },
+    "voice.error.paramsJson": {
+      "en": {
+        "text": "Params must be valid JSON"
+      },
+      "zh": {
+        "text": "参数须为合法 JSON"
+      }
+    },
+    "voice.error.paramsObject": {
+      "en": {
+        "text": "Params must be a JSON object"
+      },
+      "zh": {
+        "text": "参数须为 JSON 对象"
+      }
+    },
+    "voice.field.batchModel": {
+      "en": {
+        "text": "Batch transcription model"
+      },
+      "zh": {
+        "text": "批量转写模型"
+      }
+    },
+    "voice.field.streamModel": {
+      "en": {
+        "text": "Realtime transcription model"
+      },
+      "zh": {
+        "text": "流式转写模型"
+      }
+    },
+    "voice.field.switch": {
+      "en": {
+        "text": "Voice input switch"
+      },
+      "zh": {
+        "text": "语音输入总开关"
+      }
+    },
+    "voice.hint.mode": {
+      "en": {
+        "text": "Streaming dictates live; batch transcribes the whole utterance"
+      },
+      "zh": {
+        "text": "流式边说边出字，批量整段转写"
+      }
+    },
+    "voice.hint.switchModes": {
+      "en": {
+        "text": "Show the voice button in the message box; streaming dictates live and batch transcribes the whole utterance"
+      },
+      "zh": {
+        "text": "在输入框显示语音按钮，流式边说边出字，批量整段转写"
+      }
+    },
+    "voice.hint.switchNeedsModel": {
+      "en": {
+        "text": "Add and enable a voice model first"
+      },
+      "zh": {
+        "text": "请先添加并启用语音模型"
+      }
+    },
+    "voice.modal.add": {
+      "en": {
+        "text": "Add voice model"
+      },
+      "zh": {
+        "text": "添加语音模型"
+      }
+    },
+    "voice.modal.edit": {
+      "en": {
+        "text": "Edit voice model"
+      },
+      "zh": {
+        "text": "编辑语音模型"
+      }
+    },
+    "voice.mode.batch": {
+      "en": {
+        "text": "Batch"
+      },
+      "zh": {
+        "text": "批量"
+      }
+    },
+    "voice.mode.stream": {
+      "en": {
+        "text": "Streaming"
+      },
+      "zh": {
+        "text": "流式"
+      }
+    },
+    "voice.probe.compatible": {
+      "en": {
+        "text": "Voice model compatible"
+      },
+      "zh": {
+        "text": "语音模型兼容，已启用"
+      }
+    },
+    "voice.probe.incompatible": {
+      "en": {
+        "text": "Voice model incompatible"
+      },
+      "zh": {
+        "text": "语音模型不兼容"
+      }
+    },
+    "voice.probe.ok": {
+      "en": {
+        "text": "{name} connected"
+      },
+      "zh": {
+        "text": "{name} 连接正常"
+      }
+    },
+    "voice.status.empty": {
+      "en": {
+        "text": "No voice models yet"
+      },
+      "zh": {
+        "text": "尚未配置语音模型"
+      }
+    },
+    "voice.status.inUse": {
+      "en": {
+        "text": "In use"
+      },
+      "zh": {
+        "text": "使用中"
+      }
+    },
+    "voice.title.models": {
+      "en": {
+        "text": "Voice models"
+      },
+      "zh": {
+        "text": "语音模型"
       }
     }
   }

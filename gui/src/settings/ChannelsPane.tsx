@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SquarePen } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
 import { swrGet, swrSet } from '../swr-cache';
@@ -180,7 +180,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
     if (!loadedRef.current) {
       loadTimerRef.current = setTimeout(() => {
         if (aliveRef.current && !loadedRef.current) {
-          setLoadError(t('Loading channels timed out. Please retry.', '加载通道超时，请重试。'));
+          setLoadError(msg('channel.error.loadTimeout'));
         }
       }, LOAD_TIMEOUT_MS);
     }
@@ -310,17 +310,17 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
    *  失败档按结构化 code 映射(D111:免 daemon 文案子串耦合);旧 daemon/未知码回落自由文本首段 */
   const recordTest = (_id: string, r: { ok: boolean; botId?: string; error?: string; code?: string }): void => {
     if (r.ok) {
-      showToast({ tone: 'ok', text: `${t('Test passed', '测试通过')} · ${r.botId ?? ''}` });
+      showToast({ tone: 'ok', text: msg('channel.test.passed', { botId: r.botId ?? '' }) });
     } else {
       const brief =
         r.code === 'secret-missing'
-          ? t('No secret configured', '未配置密钥')
+          ? msg('channel.test.code.secretMissing')
           : r.code === 'ident-invalid'
-            ? t('Invalid App ID', 'App ID 无效')
+            ? msg('channel.test.code.identInvalid')
             : r.code === 'connect-failed'
-              ? t('Connection failed', '连接失败')
+              ? msg('channel.test.code.connectFailed')
               : (r.error ?? '').split('——')[0]!.split('（')[0]!;
-      showToast({ tone: 'err', text: `${t('Test failed', '测试失败')}：${brief}` });
+      showToast({ tone: 'err', text: msg('channel.test.failed', { brief }) });
     }
   };
 
@@ -393,26 +393,26 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
     const form = { ...formState, ...override };
     const platform = CHANNEL_PLATFORMS.find((p) => p.v === form.platform);
     if (modal.mode === 'add' && (platform === undefined || !platform.supports)) {
-      setFormError(t('Choose a platform', '请选择平台'));
+      setFormError(msg('channel.error.choosePlatform'));
       return;
     }
     const name = form.name.trim();
     if (name.length > NAME_MAX) {
-      setFormError(t(`App name must be at most ${NAME_MAX} characters`, `应用名称至多 ${NAME_MAX} 字`));
+      setFormError(msg('channel.error.nameTooLong', { max: NAME_MAX }));
       return;
     }
     const base = modal.mode === 'edit' ? drafts.find((d) => d.id === modal.id) : undefined;
     if (modal.mode === 'edit' && base === undefined) {
-      setFormError(t('Channel not found', '通道不存在'));
+      setFormError(msg('channel.error.notFound'));
       return;
     }
     if (form.allowKind === 'list' && splitUserIds(form.userIdsText).length === 0) {
-      setFormError(t('Allow-list needs at least one user id', '白名单准入至少需要一个 userId'));
+      setFormError(msg('channel.error.allowListEmpty'));
       return;
     }
     // 快速创建手动保存门:扫码未完成凭证为空——显式提示,不落死通道
     if (modal.mode === 'add' && createMode === 'quick' && override === undefined && (form.appId.trim() === '' || form.secret === '')) {
-      setFormError(t('Scan the QR code with Feishu first, or switch to manual setup.', '请先用飞书扫码完成创建，或切换到「自主创建」。'));
+      setFormError(msg('channel.error.scanFirst'));
       return;
     }
     // 唯一标识去重(「根据 AppID 去重,其他应用也根据唯一标识去重,保存时
@@ -420,7 +420,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
     const identity = identityOf(form.platform, form.appId.trim(), form.secret);
     const selfId = modal.mode === 'edit' ? modal.id : undefined; // 编辑=排除自身
     if (identity !== undefined && drafts.some((d) => d.id !== selfId && identityOf(d.platform, d.appId, d.secret) === identity)) {
-      showToast({ tone: 'warn', text: t('This app is already connected.', '该通道应用已接入。') });
+      showToast({ tone: 'warn', text: msg('channel.warn.alreadyConnected') });
       return;
     }
     const id = modal.mode === 'edit' ? modal.id! : newChannelId(platform!.v, drafts);
@@ -491,27 +491,25 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
     <button
       type="button"
       className="sx-add-button sx-create-in-chat"
-      aria-label={t('Create in chat', '在会话中创建')}
+      aria-label={msg('common.action.createInChat')}
       onClick={() => onCreateInChat()}
     >
       <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-      {t('Create in chat', '在会话中创建')}
+      {msg('common.action.createInChat')}
     </button>
   ) : null;
   return (
     <section className="sx-settings-form" aria-label="settings pane channels">
       {/* embedded 变体撤页头/简介/新增工具栏——宿主快建入口即创建面 */}
-      {variant === 'pane' && <h2>{t('Channels', '通道')}</h2>}
+      {variant === 'pane' && <h2>{msg('channel.pane.title')}</h2>}
       {/* 一句简介(本页主要作用; 文案精简裁定——仅此一句,无内部术语) */}
       {variant === 'pane' && (
-        <p className="sx-provider-hint">
-          {t('Connect third-party apps (e.g. Feishu, WeCom) to Sunshinex.', '把三方应用（如飞书，企业微信）接入 Sunshinex。')}
-        </p>
+        <p className="sx-provider-hint">{msg('channel.hint.intro')}</p>
       )}
       {variant === 'pane' && (
         <div className="sx-res-toolbar" data-setting-key="channels.add">
           <button type="button" className="sx-add-button" onClick={() => openModal(null)}>
-            {t('+ New channel', '+ 新增通道')}
+            {msg('channel.action.newChannel')}
           </button>
           {createInChatButton}
         </div>
@@ -531,7 +529,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
                   load();
                 }}
               >
-                {t('Retry', '重试')}
+                {msg('common.action.retry')}
               </button>
             </div>
           )}
@@ -541,8 +539,8 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       {cfgWarnings.map((w) => (
         <ErrorBanner key={w} text={w} />
       ))}
-      {loading && <EmptyState text={t('Loading channels…', '加载通道…')} />}
-      {!loading && drafts !== null && drafts.length === 0 && <EmptyState text={t('No channels yet.', '暂无通道。')} />}
+      {loading && <EmptyState text={msg('channel.status.loading')} />}
+      {!loading && drafts !== null && drafts.length === 0 && <EmptyState text={msg('channel.status.empty')} />}
       {/* 卡片列表(ProvidersPane sx-rc 克隆;卡簇 ChannelCard 单点) */}
       <ul className="sx-rc-list">
         {(drafts ?? []).map((d) => (
@@ -569,15 +567,15 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
         <EditorModal
           open
           title={modal.mode === 'add'
-            ? t('Create bot channel', '创建机器人通道')
-            : t(`Edit bot channel · ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`, `编辑机器人通道 · ${editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '')}`)}
+            ? msg('channel.modal.add')
+            : msg('channel.modal.edit', { name: editingDraft !== undefined ? displayNameOf(editingDraft) : (modal.id ?? '') })}
           onClose={() => setModal(null)}
           onSubmit={() => submitChannel()}
           busy={savingId !== ''}
           modifier="sx-channel-add" // 新增/编辑恒钉同高(「弹窗高度要固定,不要上下抖动」+「编辑也要同高度,不要变低」)
         >
           {modal.mode === 'add' && (
-            <div className="sx-seg" role="tablist" aria-label={t('Create method', '创建方式')}>
+            <div className="sx-seg" role="tablist" aria-label={msg('channel.label.createMethod')}>
               <button
                 type="button"
                 role="tab"
@@ -589,7 +587,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
                   setFormError('');
                 }}
               >
-                {t('Quick create', '快速创建')}
+                {msg('channel.action.quickCreate')}
               </button>
               <button
                 type="button"
@@ -601,7 +599,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
                   setFormError('');
                 }}
               >
-                {t('Manual setup', '自主创建')}
+                {msg('channel.action.manualSetup')}
               </button>
             </div>
           )}
@@ -622,7 +620,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       {/* 删除确认弹窗(「弹窗确认,不是原地二次确认」):文案明示真删除
           范围(应用+相关会话记录+数据目录)不可恢复;确认=DELETE /channels/:id 真删除 */}
       {delAsk !== null && (
-        <ModalShell title={t('Delete channel', '删除通道')} onClose={() => { if (savingId !== delAsk.id) setDelAsk(null); }} modifier="sx-turn-confirm">
+        <ModalShell title={msg('channel.modal.delete')} onClose={() => { if (savingId !== delAsk.id) setDelAsk(null); }} modifier="sx-turn-confirm">
           <form
             id="sx-channel-del-form"
             className="sx-turn-confirm-body"
@@ -631,34 +629,29 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
               confirmDelete();
             }}
           >
-            <p className="sx-provider-warn" role="alert">
-              {t(
-                `This will permanently delete "${delAsk.name}" and ALL its chat session records and data directories. This cannot be undone.`,
-                `即将删除「${delAsk.name}」以及它的全部会话记录和数据目录，此操作不可恢复。`,
-              )}
-            </p>
+            <p className="sx-provider-warn" role="alert">{msg('channel.delete.confirm', { name: delAsk.name })}</p>
           </form>
           {/* 按钮位(「按钮离边框太远,和其他弹窗不一致」):actions 移出 body
               form 成弹窗直接子级(sx-turn-confirm-actions 同构 EditorModal 尾栏——22px 侧衬/
               全出血分隔线);提交钮经 form 属性关联上方表单,回车提交不变 */}
           <div className="sx-turn-confirm-actions">
             <button type="button" disabled={savingId === delAsk.id} onClick={() => setDelAsk(null)}>
-              {t('Cancel', '取消')}
+              {msg('common.action.cancel')}
             </button>
             <button type="submit" form="sx-channel-del-form" className="sx-danger-solid" disabled={savingId === delAsk.id} aria-busy={savingId === delAsk.id}>
-              <BusyContent busy={savingId === delAsk.id}>{savingId === delAsk.id ? t('Deleting…', '删除中…') : t('Delete', '删除')}</BusyContent>
+              <BusyContent busy={savingId === delAsk.id}>{savingId === delAsk.id ? msg('channel.action.deleting') : msg('common.action.delete')}</BusyContent>
             </button>
           </div>
         </ModalShell>
       )}
       {/* 权限自检弹窗:列出必开/可选权限、当前状态与缺失时的兜底表现 */}
       {permAsk !== null && (
-        <ModalShell title={`${t('Permissions', '权限检查')} · ${permAsk.name}`} onClose={() => setPermAsk(null)} modifier="sx-turn-confirm">
+        <ModalShell title={msg('channel.perms.title', { name: permAsk.name })} onClose={() => setPermAsk(null)} modifier="sx-turn-confirm">
           <div className="sx-turn-confirm-body">
-            {permAsk.loading && <p>{t('Checking permissions…', '正在检测权限…')}</p>}
+            {permAsk.loading && <p>{msg('channel.perms.checking')}</p>}
             {permAsk.error !== undefined && permAsk.error !== '' && <ErrorBanner text={permAsk.error} />}
             {!permAsk.loading && permAsk.error === undefined && permAsk.rows.length === 0 && (
-              <p>{t('This platform has no permission probe.', '该平台暂无可检测的权限项。')}</p>
+              <p>{msg('channel.perms.none')}</p>
             )}
             {permAsk.rows.length > 0 && (
               <ul className="sx-perm-list">
@@ -668,13 +661,13 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
                       <span className="sx-perm-label">{r.label}</span>
                       <span className={`sx-perm-chip ${r.granted === true ? 'ok' : r.granted === false ? 'miss' : 'unknown'}`}>
                         {r.granted === true
-                          ? t('Granted', '已开通')
+                          ? msg('channel.perms.granted')
                           : r.granted === false
-                            ? t('Missing', '缺失')
-                            : t('Unverified', '需自行确认')}
+                            ? msg('channel.perms.missing')
+                            : msg('channel.perms.unverified')}
                       </span>
                     </div>
-                    <div className="sx-perm-scope">{r.scope}{r.required ? ` · ${t('Required', '必须')}` : ` · ${t('Optional', '可选')}`}</div>
+                    <div className="sx-perm-scope">{r.scope}{r.required ? ` · ${msg('channel.perms.required')}` : ` · ${msg('common.status.optional')}`}</div>
                     {r.granted !== true && <div className="sx-perm-fallback">{r.fallback}</div>}
                   </li>
                 ))}
@@ -682,7 +675,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             )}
           </div>
           <div className="sx-turn-confirm-actions">
-            <button type="button" onClick={() => setPermAsk(null)}>{t('Close', '关闭')}</button>
+            <button type="button" onClick={() => setPermAsk(null)}>{msg('common.action.close')}</button>
           </div>
         </ModalShell>
       )}
