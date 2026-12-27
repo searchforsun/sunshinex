@@ -28,9 +28,9 @@ test('goal 名称程序性生成：剥引号/取首行/与原文同文返回 nul
   const raw = '统计 .ts 行数';
   assert.equal(await distillGoalNameViaModel(new NameStub([stop('"统计 .ts 行数"\n第二行忽略')]), raw), null, '剥引号后与原文同文=null');
   assert.equal(await distillGoalNameViaModel(new NameStub([stop('   ')]), raw), null, '空出牌=null');
-  const long = 'x'.repeat(120);
+  const long = '长'.repeat(30);
   const got = await distillGoalNameViaModel(new NameStub([stop(long)]), raw);
-  assert.ok(got !== null && got.length <= 80, '超长截 80 字帽');
+  assert.ok(got !== null && [...got].length <= 15, '超长截 15 字帽（2026-12-28 用户裁定「目标名称小于 15 汉字」）');
 });
 
 test('goal 名称程序性生成：chat 抛错返回 null（fail-bounded,显示回退原文）', async () => {

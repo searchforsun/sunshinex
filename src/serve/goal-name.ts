@@ -6,11 +6,11 @@ import { buildGoalNamePrompt } from '../harness/prompts/goal-distill';
  *  小 chat 调用把原始请求蒸馏成一行短名——显示链（目标卡标题/顶栏 tab/goal 气泡）优先显示，
  *  缺失回退原文；调用失败/空出牌/与原文同文返回 null（fail-bounded）。 */
 
-/** 名称出牌清洗：剥引号/取首行/截 80 字帽 */
+/** 名称出牌清洗：剥引号/取首行/截 15 字帽（2026-12-28 用户裁定「目标名称小于 15 汉字」） */
 function cleanGoalName(content: string): string {
   const first = content.split('\n')[0] ?? '';
   const stripped = first.trim().replace(/^["'「『]+/, '').replace(/["'」』]+$/, '').trim();
-  return stripped.length > 80 ? stripped.slice(0, 80) : stripped;
+  return [...stripped].length > 15 ? [...stripped].slice(0, 15).join('') : stripped;
 }
 
 /** 程序性名称生成：模型无 chat 面/失败/空出牌/与原文同文 → null（调用方保持原文回退） */

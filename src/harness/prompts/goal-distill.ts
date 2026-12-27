@@ -4,7 +4,7 @@
  *  优先显示名称，缺失/失败回退原文；提示词恒英文（进模型上下文），名称随用户语言。 */
 
 const GOAL_NAME_PROMPT_LINES = [
-  'Distill the user request below into a short goal name: one line, at most 60 characters, same language as the request.',
+  'Distill the user request below into a short goal name: one line, at most 15 characters, same language as the request.',
   'Reply with the name only — no quotes, no explanation, no trailing punctuation.',
   'User request:',
 ];
