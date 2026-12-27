@@ -226,6 +226,25 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     expect(list.textContent).toContain('下载 Node.js v22.14.0');
   });
 
+  it('阶段行 sidecar 本地化(P4a Task 5):i18n 增量字段在场=词库值胜出(参数回填+进行中省略号按原始行尾补回);无旁车旧档行原样透出', async () => {
+    const sidecarHost: RemoteHost = mkHost({
+      id: 'h10', name: 'sidecar-box', host: 'root@10.10.10.10', state: 'ready',
+      stages: [
+        // 原始行与词库 en 值形态分歧用例:渲染出走词库即证 sidecar 通道在用(非 raw 透传)
+        { msg: 'raw-unmatched-progress…', level: 'run', ts: 1, i18n: { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } } },
+        { msg: '建立 SSH 连接与认证', level: 'ok', ts: 2 },
+      ],
+    });
+    setup({ hosts: [sidecarHost] });
+    expect(await screen.findByText('sidecar-box')).toBeDefined();
+    const list = screen.getByLabelText('Test stages sidecar-box');
+    const msgs = [...list.querySelectorAll('.sx-remote-stage-msg')].map((n) => n.textContent);
+    // en 测试环境出词库 en 通道值;进度省略号按原始行尾态补回(词库值不带省略号,补回恰一次)
+    assert.equal(msgs[0], 'Downloading Node.js v22.14.0 x64…');
+    // 无旁车行:legacy 表已清零,原样透出(旧档 §5.4 取舍)
+    assert.equal(msgs[1], '建立 SSH 连接与认证');
+  });
+
   it('config-changed 收帧重拉:refreshTick 递增=外部改动信号 → remoteHosts 重拉(零轮询)', async () => {
     const hostsCalls: number[] = [];
     const conn: RemoteHostsPaneConn = {

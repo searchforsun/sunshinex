@@ -101,6 +101,15 @@ test('群组 HTTP：建群/归群/群列表/详情/房间/发送回执/命令/�
     }, 5000);
     const snapCleared = await (await fetch(`${base}/session/${aLive}/snapshot`, { headers: AUTH })).json() as { queued: unknown[] };
     assert.equal(snapCleared.queued.length, 0, '/clear 清空排队');
+    // 群控制回执旁车随房间命令行（P4a Task 5：HTTP i18n 增量字段,写档英文不变——铸造恒取
+    // other 形态固定不变形模板,n=1 同发 messages 串,en 屈折归 P5）
+    const afterClear = await (await fetch(`${base}/sunx/groups/${gid}/messages`, { headers: AUTH })).json() as {
+      messages: Array<{ kind: string; command?: string; text?: string; i18n?: { key: string; params?: Record<string, unknown> } }>;
+    };
+    const clearRow = afterClear.messages.find((x) => x.kind === 'command' && x.command === '/clear');
+    assert.ok(clearRow !== undefined, '/clear 回执行在房间');
+    assert.equal(clearRow.text, 'Cleared 1 queued messages', '回执写档英文=词库 en 通道串逐字（固定模板）');
+    assert.deepEqual(clearRow.i18n, { key: 'notice.group.cleared', params: { count: 1 } }, '回执行随行 sidecar（HTTP 增量字段）');
 
     const stopSend = await fetch(`${base}/sunx/groups/${gid}/send`, { method: 'POST', headers: AUTH, body: JSON.stringify({ text: '/stop', mentions: [aJid] }) });
     assert.equal(stopSend.status, 200, '/stop 受理');

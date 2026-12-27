@@ -3,7 +3,7 @@ import { Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
 import { RemoteStatusBadge, CardCopy } from '../components/project-row-ui';
 import { t } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
-import { localizeNotice } from '../i18n-notice';
+import { localizeNoticeProgress } from '../i18n-notice';
 import { EmptyState, ErrorBanner } from './components';
 import { ModalShell } from '../components/modal-shell';
 import { RemoteHostForm } from '../components/remote-host-form';
@@ -260,7 +260,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   {(h.stages ?? []).map((s, i) => (
                     <li key={i} className={`sx-remote-stage is-${s.level}`}>
                       <span className="sx-remote-stage-mark" aria-hidden="true">{s.level === 'ok' ? '✓' : s.level === 'err' ? '✗' : '•'}</span>
-                      <span className="sx-remote-stage-msg">{localizeNotice(s.msg)}</span>
+                      <span className="sx-remote-stage-msg">{localizeNoticeProgress(s.msg, s.i18n)}</span>
                     </li>
                   ))}
                 </ol>

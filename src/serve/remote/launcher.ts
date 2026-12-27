@@ -30,7 +30,7 @@ import { ensureDeployed, nodePathPrepend, type DeployConn, type RemoteServerArch
 import { ProtocolSession } from './protocol-session';
 import { ensureSftpParentDirs, RawChannel, type PoolOptions } from './connection-pool';
 import { shq } from '../remote-route';
-import type { RemoteChannel } from '../../types';
+import type { I18nSidecar, RemoteChannel } from '../../types';
 
 interface LauncherOptions {
   /** 本地 bundle 目录(含 server.cjs + remote-server.version);缺省 <cwd>/dist-remote */
@@ -179,7 +179,7 @@ export function launchCommand(version: string): string {
 
 /** launcher 工厂:产出连接池 PoolOptions.launcher 缝的实现 `(conn, hooks) => Promise<RemoteChannel>`
  *  (hooks.onStage=部署/自动安装各阶段事件,池侧推 stages 台账+广播)。 */
-export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string) => void }) => Promise<RemoteChannel> {
+export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string, i18n?: I18nSidecar) => void }) => Promise<RemoteChannel> {
   // bundle 目录解析链(桌面端实测:CWD=system32 时 path.resolve('dist-remote') 落系统目录——
   // 快捷方式/服务形态无 repo CWD;安装包形态打包束 __dirname=resources/app-dist,
   // 旧「二级上溯」落安装根而非 resources,双候选全空回退 system32):①模块锚定(<包根>/dist-remote,
@@ -197,7 +197,7 @@ export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client, 
   const found = candidates.find((dir) => fs.existsSync(path.join(dir, 'remote-server.version')));
   const bundleDir = opts.bundleDir ?? (found !== undefined ? found : path.resolve('dist-remote'));
   const onDiag = opts.onDiagnostics ?? (() => {});
-  return async (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string) => void }): Promise<RemoteChannel> => {
+  return async (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string, i18n?: I18nSidecar) => void }): Promise<RemoteChannel> => {
     // (a) 部署(裸访问器,协议会话建立前;版本档三键对齐即秒级跳过;node 缺失/过旧=自动安装,
     //     初次连接提供初始化过程,远程准备环境)
     const archive = resolveArchive(bundleDir);

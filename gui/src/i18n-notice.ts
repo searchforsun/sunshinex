@@ -32,21 +32,11 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
   //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流
-  // —— 群控制回执（/stop /clear /continue；/rewind 文件回试行已迁 sidecar 词库）——
-  { re: /^Execution paused$/, zh: '已暂停执行' },
-  { re: /^Cleared (\d+) queued messages?$/, zh: '已清理 $1 条排队消息' },
-  { re: /^Queue resumed$/, zh: '已恢复排队' },
-  // —— 远程主机连接/部署阶段台账（serve/remote connection-pool.ts + deployer.ts；daemon 恒英文）——
-  { re: /^Connecting and authenticating over SSH(…)?$/, zh: '建立 SSH 连接与认证$1' },
-  { re: /^Remote environment ready$/, zh: '远程环境就绪' },
-  { re: /^Checking remote environment(…)?$/, zh: '检测远程环境$1' },
-  { re: /^Downloading Node\.js (\S+) ([^\s…]+)(…)?$/, zh: '下载 Node.js $1 $2 发行包$3' },
-  { re: /^Uploading to remote host(…)?$/, zh: '上传到远程机$1' },
-  { re: /^Node\.js (\S+) installed$/, zh: 'Node.js $1 安装完成' },
-  { re: /^Environment probe complete — node (\S+)$/, zh: '环境探测完成,node $1' },
-  { re: /^Auto-installing Node\.js (\S+)(…)?$/, zh: '自动安装 Node.js $1$2' },
-  { re: /^Remote server ready — version matches$/, zh: '远程 server 已就绪,版本一致' },
-  { re: /^Deploying remote server(…)?$/, zh: '部署远程 server$1' },
+  // —— 群控制回执三行与远程主机连接/部署阶段台账十行已撤（P4a Task 5：回执/阶段行改
+  //    daemon userNotice 铸 sidecar——群控制沿房间命令行 i18n 增量字段、远程阶段沿
+  //    RemoteTestStage.i18n 增量字段下行（HTTP JSON 纯增量）；远程进行中行的省略号属
+  //    进行态呈现不入键模板，显示层 localizeNoticeProgress 按原始行尾态补回；
+  //    无旁车旧档英文原样=既定 §5.4 取舍）——
 ];
 
 /** /context 明细标签中英对照：daemon 恒英文、整块本地化时逐行替换行首标签，
@@ -92,4 +82,13 @@ function legacyLocalize(md: string): string {
  *  src/i18n/render.ts）——无旁车调用点旧行为逐字节不变 */
 export function localizeNotice(md: string, i18n?: I18nSidecar): string {
   return renderNoticeText(md, i18n, legacyLocalize);
+}
+
+/** 远程阶段行渲染（RemoteHostsPane 台账单点消费）：sidecar 本地化 + 进行中省略号按原始行尾态补回。
+ *  词库模板不含省略号（键=进行/收口两态共用一键，daemon 推进收口时对原始行原地剥尾），省略号属
+ *  进行态呈现不入键——原始行尾带 '…' 且本地化结果未带时补回（en 透传形态已带省略号则不重复），
+ *  zh 词库值与 legacy 正则时代逐字节同形（如「建立 SSH 连接与认证…」/「建立 SSH 连接与认证」）。 */
+export function localizeNoticeProgress(md: string, i18n?: I18nSidecar): string {
+  const out = localizeNotice(md, i18n);
+  return md.endsWith('…') && !out.endsWith('…') ? `${out}…` : out;
 }

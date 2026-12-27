@@ -8,6 +8,8 @@ import { appendRoomCommand, appendRoomDelivery, isGroupControlCommand, replyPrev
 import { deliverToTarget } from './sunx-peers';
 import { runCommand } from './session-commands';
 import { readSessionMeta } from '../session/journal';
+import { userNotice } from '../i18n';
+import type { I18nSidecar } from '../types';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 
@@ -33,8 +35,9 @@ export async function applyGroupSettings(io: GroupsFanoutIo, prepared: GroupSend
   return undefined;
 }
 
-/** 群命令回执落房间（fan-out 控制命令/普通命令两分支共用——行装配与引用预览单点,preview 只取一次） */
-function appendRoomCommandOutcome(prepared: GroupSendPrepared, target: SunxRoomTarget, rt: SessionRuntime, command: string, text: string): void {
+/** 群命令回执落房间（fan-out 控制命令/普通命令两分支共用——行装配与引用预览单点,preview 只取一次;
+ *  i18n=userNotice 铸的旁车,仅控制回执三类固定文案随行,普通命令捕获输出为动态内容零旁车） */
+function appendRoomCommandOutcome(prepared: GroupSendPrepared, target: SunxRoomTarget, rt: SessionRuntime, command: string, text: string, i18n?: I18nSidecar): void {
   const runSeq = rt.openRunSeq();
   const preview = replyPreviewOf(prepared.groupId, prepared.messageId);
   appendRoomCommand(prepared.groupId, {
@@ -43,6 +46,7 @@ function appendRoomCommandOutcome(prepared: GroupSendPrepared, target: SunxRoomT
     text,
     command,
     replyTo: prepared.messageId,
+    ...(i18n !== undefined ? { i18n } : {}),
     ...(preview !== undefined ? { replyPreview: preview } : {}),
   });
 }
@@ -67,7 +71,8 @@ export async function fanoutGroupSend(io: GroupsFanoutIo, prepared: GroupSendPre
           outcome = { ok: false, error: 'archived Sunx instance' };
         } else if (control) {
           try {
-            appendRoomCommandOutcome(prepared, target, rt, prepared.command, runGroupControl(rt, prepared.command));
+            const receipt = runGroupControl(rt, prepared.command);
+            appendRoomCommandOutcome(prepared, target, rt, prepared.command, receipt.text, receipt.i18n);
             outcome = { ok: true };
           } catch (e) {
             outcome = { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -117,8 +122,10 @@ export async function fanoutGroupSend(io: GroupsFanoutIo, prepared: GroupSendPre
 }
 
 /** 群聊控制命令执行：/stop=中断当前执行并暂停队列；/clear=清空排队；
- *  /continue=恢复队列（idle 有排队即续跑第一条）。返回落房间的回执文本。 */
-export function runGroupControl(rt: SessionRuntime, cmd: string): string {
+ *  /continue=恢复队列（idle 有排队即续跑第一条）。返回落房间的回执文本+旁车
+ *  （text=userNotice 铸的词库 en 通道串,i18n 随房间命令行下行供 GUI 本地化;
+ *  count 铸造恒取 other 形态固定不变形模板,en 屈折归 P5——render.ts 铸造裁定同源）。 */
+export function runGroupControl(rt: SessionRuntime, cmd: string): { text: string; i18n?: I18nSidecar } {
   // 群控制回执恒英文单语（§14 daemon 回执；IM 面渲染语言随客户端）
   if (cmd === '/stop') {
     try {
@@ -127,15 +134,15 @@ export function runGroupControl(rt: SessionRuntime, cmd: string): string {
       /* idle：仅暂停队列 */
     }
     rt.queuePause();
-    return 'Execution paused';
+    return userNotice('notice.group.paused');
   }
   if (cmd === '/clear') {
     const n = rt.clearSteer();
-    return `Cleared ${n} queued message${n === 1 ? '' : 's'}`;
+    return userNotice('notice.group.cleared', { count: n });
   }
   if (cmd === '/continue') {
     rt.queueResume();
-    return 'Queue resumed';
+    return userNotice('notice.group.resumed');
   }
   throw new Error('unsupported command');
 }

@@ -910,6 +910,30 @@
         "text": "上下文压缩中"
       }
     },
+    "notice.group.cleared": {
+      "en": {
+        "text": "Cleared {count} queued messages"
+      },
+      "zh": {
+        "text": "已清理 {count} 条排队消息"
+      }
+    },
+    "notice.group.paused": {
+      "en": {
+        "text": "Execution paused"
+      },
+      "zh": {
+        "text": "已暂停执行"
+      }
+    },
+    "notice.group.resumed": {
+      "en": {
+        "text": "Queue resumed"
+      },
+      "zh": {
+        "text": "已恢复排队"
+      }
+    },
     "notice.memory.capacity": {
       "en": {
         "text": "[memory] saved: {slugs} — Memory index near limit: {lines}/{maxLines} lines, {bytes}/{maxBytes} bytes — merge entries or move detail into record bodies"
@@ -1148,6 +1172,86 @@
       },
       "zh": {
         "text": "请求重新计划——按此反馈修订计划后再次调用 exit_plan：{feedback}"
+      }
+    },
+    "notice.remote.autoInstalling": {
+      "en": {
+        "text": "Auto-installing Node.js {version}"
+      },
+      "zh": {
+        "text": "自动安装 Node.js {version}"
+      }
+    },
+    "notice.remote.checking": {
+      "en": {
+        "text": "Checking remote environment"
+      },
+      "zh": {
+        "text": "检测远程环境"
+      }
+    },
+    "notice.remote.connecting": {
+      "en": {
+        "text": "Connecting and authenticating over SSH"
+      },
+      "zh": {
+        "text": "建立 SSH 连接与认证"
+      }
+    },
+    "notice.remote.deploying": {
+      "en": {
+        "text": "Deploying remote server"
+      },
+      "zh": {
+        "text": "部署远程 server"
+      }
+    },
+    "notice.remote.downloading": {
+      "en": {
+        "text": "Downloading Node.js {version} {asset}"
+      },
+      "zh": {
+        "text": "下载 Node.js {version} {asset} 发行包"
+      }
+    },
+    "notice.remote.nodeInstalled": {
+      "en": {
+        "text": "Node.js {version} installed"
+      },
+      "zh": {
+        "text": "Node.js {version} 安装完成"
+      }
+    },
+    "notice.remote.probeComplete": {
+      "en": {
+        "text": "Environment probe complete — node {version}"
+      },
+      "zh": {
+        "text": "环境探测完成,node {version}"
+      }
+    },
+    "notice.remote.ready": {
+      "en": {
+        "text": "Remote environment ready"
+      },
+      "zh": {
+        "text": "远程环境就绪"
+      }
+    },
+    "notice.remote.serverReady": {
+      "en": {
+        "text": "Remote server ready — version matches"
+      },
+      "zh": {
+        "text": "远程 server 已就绪,版本一致"
+      }
+    },
+    "notice.remote.uploading": {
+      "en": {
+        "text": "Uploading to remote host"
+      },
+      "zh": {
+        "text": "上传到远程机"
       }
     },
     "notice.rewind.files": {

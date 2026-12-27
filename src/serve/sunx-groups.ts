@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { sunxContainerDir, sunxGroupsDir } from '../config/data-dir';
 import { newId } from '../ids';
 import { listSessions, readSessionMeta } from '../session/journal';
-import type { SunxPeerRef } from '../types';
+import type { I18nSidecar, SunxPeerRef } from '../types';
 import { COMMAND_SUPPORT, commandLineFromProtocol } from './session-commands';
 import { parseImagesParam } from '../images';
 
@@ -223,6 +223,9 @@ export interface SunxRoomMessage {
   clientMsgId?: string;
   updatedSeq?: number;
   runSeq?: number;
+  /** 群控制回执旁车（daemon userNotice 铸,仅 /stop /clear /continue 三类固定文案随行）：
+   *  写档英文 text 不变,显示层按词库以 key+params 本地化;无值零字段=旧档行形态逐字节不变 */
+  i18n?: I18nSidecar;
 }
 
 interface RoomMsgLine {
@@ -242,6 +245,7 @@ interface RoomMsgLine {
   targets?: SunxRoomTarget[];
   command?: string;
   clientMsgId?: string;
+  i18n?: I18nSidecar;
 }
 
 interface RoomDeliveryLine {
@@ -378,10 +382,10 @@ export function appendRoomPeer(
   return { id, seq };
 }
 
-/** 追加命令结果（from=目标成员，to=群主；replyTo=群主那条命令消息） */
+/** 追加命令结果（from=目标成员，to=群主；replyTo=群主那条命令消息;i18n=控制回执旁车可选随行） */
 export function appendRoomCommand(
   groupId: string,
-  input: { from: SunxPeerRef; to: SunxPeerRef; text: string; command: string; replyTo?: string; replyPreview?: SunxReplyPreview },
+  input: { from: SunxPeerRef; to: SunxPeerRef; text: string; command: string; replyTo?: string; replyPreview?: SunxReplyPreview; i18n?: I18nSidecar },
 ): { id: string; seq: number } {
   const id = mintMessageId();
   const seq = appendRoomLine(groupId, {
@@ -396,6 +400,7 @@ export function appendRoomCommand(
     ...(input.from.runSeq !== undefined ? { runSeq: input.from.runSeq } : {}),
     ...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
     ...(input.replyPreview !== undefined ? { replyPreview: input.replyPreview } : {}),
+    ...(input.i18n !== undefined ? { i18n: input.i18n } : {}),
   });
   return { id, seq };
 }

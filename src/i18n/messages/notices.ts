@@ -97,6 +97,21 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Running-state line shown in the static transcript while a /compact context compaction is in progress',
   },
+  'notice.group.cleared': {
+    params: { count: 'number' },
+    surface: 'notice',
+    context: 'Group room /clear control receipt after queued member messages were discarded; count is the number of queued messages removed',
+  },
+  'notice.group.paused': {
+    params: {},
+    surface: 'notice',
+    context: 'Group room /stop control receipt after interrupting the current run and pausing the member queue',
+  },
+  'notice.group.resumed': {
+    params: {},
+    surface: 'notice',
+    context: 'Group room /continue control receipt after queue resume (a queued run restarts when the member is idle)',
+  },
   'notice.memory.capacity': {
     params: { slugs: 'string', lines: 'number', maxLines: 'number', bytes: 'number', maxBytes: 'number' },
     surface: 'notice',
@@ -246,6 +261,56 @@ export const noticeMessages = defineMessages({
     params: { feedback: 'string' },
     surface: 'notice',
     context: 'exit_plan re-plan receipt carrying the user feedback verbatim (multi-line passthrough) for the model to revise and resubmit; English body is the model-visible chain line',
+  },
+  'notice.remote.autoInstalling': {
+    params: { version: 'string' },
+    surface: 'notice',
+    context: 'Remote host connection stage while Node.js is being auto-installed on the remote machine; version is the pinned Node.js distribution version; run row, daemon appends the progress ellipsis to the composed text',
+  },
+  'notice.remote.checking': {
+    params: {},
+    surface: 'notice',
+    context: 'Remote host connection stage while the remote environment (kernel/arch) is being checked before Node.js auto-install; run row, daemon appends the progress ellipsis to the composed text',
+  },
+  'notice.remote.connecting': {
+    params: {},
+    surface: 'notice',
+    context: 'Remote host connection stage while the SSH connection and authentication handshake is in progress; run row, daemon appends the progress ellipsis to the composed text',
+  },
+  'notice.remote.deploying': {
+    params: {},
+    surface: 'notice',
+    context: 'Remote host connection stage while the server bundle is being uploaded and swapped into place on the remote host; run row, daemon appends the progress ellipsis to the composed text',
+  },
+  'notice.remote.downloading': {
+    params: { version: 'string', asset: 'string' },
+    surface: 'notice',
+    context: 'Remote host connection stage while the Node.js distribution tarball is being downloaded locally before upload; version is the pinned Node.js version and asset the architecture segment (x64/arm64); run row, daemon appends the progress ellipsis to the composed text',
+  },
+  'notice.remote.nodeInstalled': {
+    params: { version: 'string' },
+    surface: 'notice',
+    context: 'Remote host connection stage after Node.js auto-install verified on the remote machine; version is the installed Node.js version line',
+  },
+  'notice.remote.probeComplete': {
+    params: { version: 'string' },
+    surface: 'notice',
+    context: 'Remote host connection stage after the environment probe returned HOME and node version; version is the remote node version line',
+  },
+  'notice.remote.ready': {
+    params: {},
+    surface: 'notice',
+    context: 'Remote host connection final stage row after the channel is established and the server bundle verified',
+  },
+  'notice.remote.serverReady': {
+    params: {},
+    surface: 'notice',
+    context: 'Remote host connection stage when the remote version manifest matches the local bundle so deployment is skipped',
+  },
+  'notice.remote.uploading': {
+    params: {},
+    surface: 'notice',
+    context: 'Remote host connection stage while the downloaded Node.js tarball is being uploaded to the remote machine; run row, daemon appends the progress ellipsis to the composed text',
   },
   'notice.rewind.files': {
     params: { restored: 'number', removed: 'number', skipped: 'number' },

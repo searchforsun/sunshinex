@@ -1,5 +1,5 @@
 import { describe, expect, it, test, beforeEach } from 'vitest';
-import { localizeNotice, LEGACY_PATTERN_COUNT } from './i18n-notice';
+import { localizeNotice, localizeNoticeProgress, LEGACY_PATTERN_COUNT } from './i18n-notice';
 import { setLanguage } from './i18n';
 
 /**
@@ -164,11 +164,19 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
     expect(localizeNotice('Memory removed: foo')).toBe('Memory removed: foo');
   });
 
-  it('群控制回执（/stop /clear /continue；/rewind 文件回试行已迁 sidecar 词库,见 BatchA 组）', () => {
-    expect(localizeNotice('Execution paused')).toBe('已暂停执行');
-    expect(localizeNotice('Cleared 1 queued message')).toBe('已清理 1 条排队消息');
-    expect(localizeNotice('Cleared 3 queued messages')).toBe('已清理 3 条排队消息');
-    expect(localizeNotice('Queue resumed')).toBe('已恢复排队');
+  it('群控制回执三行已迁 sidecar 词库（P4a Task 5：表行撤除,房间命令行 i18n 增量字段——mint 面 src/serve/remote.stage-sidecar.test 钉端到端）', () => {
+    expect(localizeNotice('Execution paused', { key: 'notice.group.paused' })).toBe('已暂停执行');
+    expect(localizeNotice('Cleared 3 queued messages', { key: 'notice.group.cleared', params: { count: 3 } })).toBe('已清理 3 条排队消息');
+    expect(localizeNotice('Queue resumed', { key: 'notice.group.resumed' })).toBe('已恢复排队');
+    // 铸造恒取 other 形态固定不变形模板（render.ts 铸造裁定,en 屈折归 P5）：n=1 同发 messages 串,zh 词库渲染不计数屈折
+    expect(localizeNotice('Cleared 1 queued messages', { key: 'notice.group.cleared', params: { count: 1 } })).toBe('已清理 1 条排队消息');
+  });
+
+  it('群控制 legacy 表行已撤：无旁车旧档回执英文原样透出（旧档 zh 渲染=既定 §5.4 取舍）', () => {
+    expect(localizeNotice('Execution paused')).toBe('Execution paused');
+    expect(localizeNotice('Cleared 1 queued message')).toBe('Cleared 1 queued message');
+    expect(localizeNotice('Cleared 3 queued messages')).toBe('Cleared 3 queued messages');
+    expect(localizeNotice('Queue resumed')).toBe('Queue resumed');
   });
 
   it('/archive /unarchive /delete 八回执已迁 sidecar 词库（P4a：表行撤除）', () => {
@@ -197,19 +205,38 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
   });
 });
 
-describe('localizeNotice 远程主机连接/部署阶段(daemon 恒英文)', () => {
-  it('阶段行中英映射:进行中省略号原样保留,推进收口后无省略号同样命中', () => {
-    expect(localizeNotice('Connecting and authenticating over SSH…')).toBe('建立 SSH 连接与认证…');
-    expect(localizeNotice('Connecting and authenticating over SSH')).toBe('建立 SSH 连接与认证');
-    expect(localizeNotice('Checking remote environment…')).toBe('检测远程环境…');
-    expect(localizeNotice('Downloading Node.js v22.22.3 x64…')).toBe('下载 Node.js v22.22.3 x64 发行包…');
-    expect(localizeNotice('Uploading to remote host…')).toBe('上传到远程机…');
-    expect(localizeNotice('Node.js v22.22.3 installed')).toBe('Node.js v22.22.3 安装完成');
-    expect(localizeNotice('Environment probe complete — node v22.22.3')).toBe('环境探测完成,node v22.22.3');
-    expect(localizeNotice('Auto-installing Node.js v22.22.3…')).toBe('自动安装 Node.js v22.22.3…');
-    expect(localizeNotice('Remote server ready — version matches')).toBe('远程 server 已就绪,版本一致');
-    expect(localizeNotice('Deploying remote server…')).toBe('部署远程 server…');
-    expect(localizeNotice('Remote environment ready')).toBe('远程环境就绪');
+describe('localizeNotice 远程主机连接/部署阶段（P4a Task 5：表行撤除,RemoteTestStage.i18n 增量字段——mint 面 src/serve/remote.stage-sidecar.test 钉端到端）', () => {
+  it('阶段行 sidecar 命中：十键词库值随语言,参数回填（nodeInstalled/probeComplete/downloading/autoInstalling）', () => {
+    expect(localizeNotice('Remote environment ready', { key: 'notice.remote.ready' })).toBe('远程环境就绪');
+    expect(localizeNotice('Node.js v22.14.0 installed', { key: 'notice.remote.nodeInstalled', params: { version: 'v22.14.0' } })).toBe('Node.js v22.14.0 安装完成');
+    expect(localizeNotice('Environment probe complete — node v22.14.0', { key: 'notice.remote.probeComplete', params: { version: 'v22.14.0' } })).toBe('环境探测完成,node v22.14.0');
+    expect(localizeNotice('Remote server ready — version matches', { key: 'notice.remote.serverReady' })).toBe('远程 server 已就绪,版本一致');
+    expect(localizeNotice('Downloading Node.js v22.14.0 x64', { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } })).toBe('下载 Node.js v22.14.0 x64 发行包');
+  });
+
+  it('进行中省略号不入键模板：localizeNoticeProgress 按原始行尾态补回,推进收口（剥尾）同键两态——zh 与 legacy 正则时代逐字节同形', () => {
+    expect(localizeNoticeProgress('Connecting and authenticating over SSH…', { key: 'notice.remote.connecting' })).toBe('建立 SSH 连接与认证…');
+    expect(localizeNoticeProgress('Connecting and authenticating over SSH', { key: 'notice.remote.connecting' })).toBe('建立 SSH 连接与认证');
+    expect(localizeNoticeProgress('Checking remote environment…', { key: 'notice.remote.checking' })).toBe('检测远程环境…');
+    expect(localizeNoticeProgress('Downloading Node.js v22.14.0 x64…', { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } })).toBe('下载 Node.js v22.14.0 x64 发行包…');
+    expect(localizeNoticeProgress('Uploading to remote host…', { key: 'notice.remote.uploading' })).toBe('上传到远程机…');
+    expect(localizeNoticeProgress('Auto-installing Node.js v22.14.0…', { key: 'notice.remote.autoInstalling', params: { version: 'v22.14.0' } })).toBe('自动安装 Node.js v22.14.0…');
+    expect(localizeNoticeProgress('Deploying remote server…', { key: 'notice.remote.deploying' })).toBe('部署远程 server…');
+    // ok 终态行无省略号:补回逻辑零触碰
+    expect(localizeNoticeProgress('Remote environment ready', { key: 'notice.remote.ready' })).toBe('远程环境就绪');
+    // en 门:en 透传形态已带省略号不重复补回;词库 en 通道与铸造英文(含追加后缀)逐字节同源
+    setLanguage('en');
+    expect(localizeNoticeProgress('Downloading Node.js v22.14.0 x64…', { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } })).toBe('Downloading Node.js v22.14.0 x64…');
+    expect(localizeNoticeProgress('Remote environment ready', { key: 'notice.remote.ready' })).toBe('Remote environment ready');
+    setLanguage('zh');
+  });
+
+  it('远程阶段 legacy 表行已撤：无旁车旧档行（含进行中省略号两态）英文原样透出（旧档 zh 渲染=既定 §5.4 取舍）', () => {
+    expect(localizeNotice('Connecting and authenticating over SSH…')).toBe('Connecting and authenticating over SSH…');
+    expect(localizeNotice('Connecting and authenticating over SSH')).toBe('Connecting and authenticating over SSH');
+    expect(localizeNotice('Downloading Node.js v22.22.3 x64…')).toBe('Downloading Node.js v22.22.3 x64…');
+    expect(localizeNotice('Remote environment ready')).toBe('Remote environment ready');
+    expect(localizeNotice('Deploying remote server…')).toBe('Deploying remote server…');
   });
 });
 
@@ -276,8 +303,8 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
     expect(localizeNotice('Execution paused', { key: 'common.action.save' })).toBe('保存');
   });
 
-  it('sidecar key 不在词库→回落 legacy 模式表（zh 映射不丢）', () => {
-    expect(localizeNotice('Execution paused', { key: 'no.such.key' })).toBe('已暂停执行');
+  it('sidecar key 不在词库→legacy 表已清零（P4a 目标态）：英文原样透出（未知/新增回执兜底不丢信息）', () => {
+    expect(localizeNotice('Execution paused', { key: 'no.such.key' })).toBe('Execution paused');
   });
 
   it('sidecar 路径随当前语言：en 词库值与铸造英文逐字节同源（词库 en 通道即唯一英文来源）', () => {
@@ -287,8 +314,8 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
     );
   });
 
-  it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，Task 6 守卫消费）', () => {
-    expect(LEGACY_PATTERN_COUNT).toBe(13);
+  it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，守卫消费——P4a Task 5 尾批清零）', () => {
+    expect(LEGACY_PATTERN_COUNT).toBe(0);
   });
 });
 

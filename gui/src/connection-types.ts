@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../src/types';
+import type { I18nSidecar, SessionEvent } from '../../src/types';
 import type { TaskBoardState } from '../../src/taskboard/model';
 import type { Delegation } from '../../src/delegation/projection';
 
@@ -206,8 +206,9 @@ export interface RemoteHost {
   /** 远端系统描述(test 面 uname 探测回填;缺省=未探测——主机卡片展示用) */
   os?: string;
   /** 最近一次连接/初始化的阶段台账(「点击测试连接有一个过程显示各个
-   *  阶段测试结果,从上到下」;卡片 stages 区逐行渲染,缺省=未试/无记录) */
-  stages?: Array<{ msg: string; level: 'ok' | 'run' | 'err'; ts: number }>;
+   *  阶段测试结果,从上到下」;卡片 stages 区逐行渲染,缺省=未试/无记录;
+   *  i18n=daemon userNotice 铸的旁车增量字段,旧档行/错误行无值零字段) */
+  stages?: Array<{ msg: string; level: 'ok' | 'run' | 'err'; ts: number; i18n?: I18nSidecar }>;
 }
 
 /** POST（全量）/PATCH（部分）写面载荷（对齐 serve hostFieldError 形状门）：create 必备
@@ -349,6 +350,9 @@ export interface SunxRoomMessage {
   clientMsgId?: string;
   updatedSeq?: number;
   runSeq?: number;
+  /** 群控制回执旁车（daemon userNotice 铸,仅 /stop /clear /continue 固定文案随行;
+   *  HTTP 纯增量字段——旧档行无值零字段,显示层按词库本地化） */
+  i18n?: I18nSidecar;
 }
 
 export interface SunxGroupDetail {

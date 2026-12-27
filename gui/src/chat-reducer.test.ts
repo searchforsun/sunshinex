@@ -697,11 +697,11 @@ describe('prependSeed(2026-10-26 三期历史链)', () => {
 });
 
 describe('固定头随语言渲染(2026-11-04 裁定细化:error 告警头/notice 回执头随 GUI 语言)', () => {
-  it('zh 语言:error 前缀翻「错误」且 notice 固定回执走模式表映射', () => {
+  it('zh 语言:error 前缀翻「错误」;notice 无旁车行原样透出（P4a Task 5 legacy 表清零——固定回执词库化走 sidecar,见下行 sidecar 用例）', () => {
     setLanguage('zh');
     const s = fold([ev('model-start'), ev('error', 'boom'), ev('notice', 'Execution paused')]);
     expect(s.entries[1]).toMatchObject({ kind: 'error', md: '错误: boom' });
-    expect(s.entries[2]).toMatchObject({ kind: 'notice', md: '已暂停执行' });
+    expect(s.entries[2]).toMatchObject({ kind: 'notice', md: 'Execution paused' });
   });
 
   it('i18n sidecar 随行:live 事件与快照播种条经 mapOne 同一委托,词库键优先于模式表(P2 Task 3)', () => {

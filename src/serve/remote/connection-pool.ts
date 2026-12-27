@@ -36,7 +36,8 @@ import * as ssh2 from 'ssh2';
 import { HostStore, type RemoteHost } from './host-store';
 import { shq } from '../remote-route';
 import { SIGNAL_NUMBERS } from './protocol';
-import type { PtyStreamHandle, RemoteChannel } from '../../types';
+import { userNotice } from '../../i18n';
+import type { I18nSidecar, PtyStreamHandle, RemoteChannel } from '../../types';
 
 /* ---------- 共享面类型 ---------- */
 
@@ -87,7 +88,7 @@ export interface PoolEntryState {
 export interface PoolOptions {
   /** 部署器注入缝(Task 4):缺省 rawChannelFrom 直接给裸 exec/sftp 面;hooks.onStage=部署/自动
    *  安装各阶段事件(池推入 stages 台账+onHostEvent 广播,GUI 卡片逐行可见) */
-  launcher?: (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string) => void }) => Promise<RemoteChannel>;
+  launcher?: (conn: ssh2.Client, hooks?: { onStage?: (level: 'ok' | 'run' | 'err', msg: string, i18n?: I18nSidecar) => void }) => Promise<RemoteChannel>;
   /** 主机面事件(stages 台账变化后回调;daemon 接 remote-hosts 帧广播) */
   onHostEvent?: () => void;
   /** SFTP 注入缝:测试注内存假件;生产缺省 ssh2 conn.sftp() */
@@ -455,11 +456,14 @@ export class RawChannel implements RemoteChannel {
 /* ---------- 连接池 ---------- */
 
 /** 连接/初始化阶段台账行(测试连接逐阶段结果展示面,从上到下显示):
- *  level=ok 完成/run 进行中/err 失败;msg 面向用户直显;ts=毫秒时刻。 */
+ *  level=ok 完成/run 进行中/err 失败;msg 面向用户直显;ts=毫秒时刻;
+ *  i18n=daemon userNotice 铸的旁车(固定阶段文案随行;err 行与旧档零字段=HTTP JSON 纯增量,
+ *  显示层按词库本地化,写档/链上英文 msg 逐字不变)。 */
 export interface RemoteTestStage {
   msg: string;
   level: 'ok' | 'run' | 'err';
   ts: number;
+  i18n?: I18nSidecar;
 }
 
 interface PoolEntry {
@@ -653,7 +657,9 @@ export class ConnectionPool {
     // 文案节奏(连接过程提示文案):run 行=进行中,推进时**原地收口**
     // (前一条 run 行转 ok 并去尾「…」)——检查清单一行一步,不堆叠重复行
     entry.stages = [];
-    const stage = (level: 'ok' | 'run' | 'err', msg: string): void => {
+    // 固定阶段文案经 userNotice 铸旁车随行(i18n 增量字段);进行中 run 行的组合串=词库 en 通道
+    // 串+进度省略号后缀(省略号属进行态呈现不入键模板——推进原地收口剥尾后同一旁车两态共用)
+    const stage = (level: 'ok' | 'run' | 'err', msg: string, i18n?: I18nSidecar): void => {
       // 原地收口只发生在正常推进(ok)时:err 行前一条 run 行保持 •(被打断的步骤如实呈进行中断)
       if (level !== 'err') {
         const last = entry.stages[entry.stages.length - 1];
@@ -662,12 +668,13 @@ export class ConnectionPool {
           last.msg = last.msg.replace(/…$/, '');
         }
       }
-      const s: RemoteTestStage = { msg, level, ts: Date.now() };
+      const s: RemoteTestStage = { msg, level, ts: Date.now(), ...(i18n !== undefined ? { i18n } : {}) };
       entry.stages.push(s);
       hooks?.onStage?.(s);
       this.opts.onHostEvent?.();
     };
-    stage('run', 'Connecting and authenticating over SSH…');
+    const connecting = userNotice('notice.remote.connecting');
+    stage('run', `${connecting.text}…`, connecting.i18n);
 
     // 在途跟踪登记(I-1):teardown/close 经 connectingAbort 同步收口,不经 socket 事件回环
     entry.connectingClient = client;
@@ -789,7 +796,7 @@ export class ConnectionPool {
     let channel: RemoteChannel;
     try {
       channel = this.opts.launcher !== undefined
-        ? await this.opts.launcher(client, { onStage: (level, msg) => stage(level, msg) })
+        ? await this.opts.launcher(client, { onStage: (level, msg, i18n) => stage(level, msg, i18n) })
         : this.rawChannelFrom(client);
     } catch (e) {
       settled = true;
@@ -814,7 +821,8 @@ export class ConnectionPool {
     entry.state = 'ready';
     // 连成就绪:初始化终态行(残留 run 行停在此处即「最后一步完成」的观感)+错误文本清账+广播
     for (const s of entry.stages) if (s.level === 'run') s.level = 'ok';
-    stage('ok', 'Remote environment ready');
+    const ready = userNotice('notice.remote.ready');
+    stage('ok', ready.text, ready.i18n);
     entry.error = undefined;
     // 通道级死亡监视(Task 10 自愈③):server 进程死亡(ssh 连接仍活)——协议会话断链经 onLost
     // 回传,先 end Client(onConnectionLost 只拆账本不 end Client:正常断线路径 Client 已死无需

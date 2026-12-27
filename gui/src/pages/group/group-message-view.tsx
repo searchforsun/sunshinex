@@ -331,8 +331,8 @@ export const GroupMessageRow = memo(function GroupMessageRow({ msg, quoted, acti
     ? (md: string) => (
       <div className="entry-md">
         <div className="entry-md-body">
-          {/* 成员回执/系统行随 GUI 语言渲染：localizeNotice 固定头模式表 */}
-          <MarkdownCached md={localizeNotice(md)} components={mdComponentsPlain} />
+          {/* 成员回执/系统行随 GUI 语言渲染：localizeNotice 旁车优先（群控制回执行携 i18n）/legacy 兜底 */}
+          <MarkdownCached md={localizeNotice(md, msg.i18n)} components={mdComponentsPlain} />
         </div>
       </div>
     )

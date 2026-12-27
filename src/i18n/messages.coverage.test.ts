@@ -280,6 +280,54 @@ test('skills-rm/archive/status/interrupted 十五键 canonical=notice.skills.*/n
   }
 });
 
+test('群控制三键+远程 stages 十键 canonical=notice.group.*/notice.remote.*：键集在册且双语值逐字（P4a Task 5 表行撤除改 daemon userNotice 铸 sidecar——群控制随房间命令行、远程阶段随 RemoteTestStage.i18n 增量字段）', () => {
+  for (const key of [
+    'notice.group.paused', 'notice.group.cleared', 'notice.group.resumed',
+    'notice.remote.connecting', 'notice.remote.ready', 'notice.remote.checking',
+    'notice.remote.downloading', 'notice.remote.uploading', 'notice.remote.nodeInstalled',
+    'notice.remote.probeComplete', 'notice.remote.autoInstalling', 'notice.remote.serverReady',
+    'notice.remote.deploying',
+  ]) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  assert.deepEqual(Object.keys((MESSAGES as Record<string, { params: Record<string, string> }>)['notice.group.cleared']!.params), ['count']);
+  assert.deepEqual(Object.keys((MESSAGES as Record<string, { params: Record<string, string> }>)['notice.remote.downloading']!.params), ['version', 'asset']);
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(msg('notice.group.paused'), 'Execution paused');
+    assert.equal(msg('notice.group.cleared', { count: 3 }), 'Cleared 3 queued messages');
+    assert.equal(msg('notice.group.resumed'), 'Queue resumed');
+    // 远程键 en=生产者组合串去进度省略号的基形逐字（省略号由 run 位点组合时追加,不入键模板）
+    assert.equal(msg('notice.remote.connecting'), 'Connecting and authenticating over SSH');
+    assert.equal(msg('notice.remote.ready'), 'Remote environment ready');
+    assert.equal(msg('notice.remote.checking'), 'Checking remote environment');
+    assert.equal(msg('notice.remote.downloading', { version: 'v22.14.0', asset: 'x64' }), 'Downloading Node.js v22.14.0 x64');
+    assert.equal(msg('notice.remote.uploading'), 'Uploading to remote host');
+    assert.equal(msg('notice.remote.nodeInstalled', { version: 'v22.14.0' }), 'Node.js v22.14.0 installed');
+    assert.equal(msg('notice.remote.probeComplete', { version: 'v22.14.0' }), 'Environment probe complete — node v22.14.0');
+    assert.equal(msg('notice.remote.autoInstalling', { version: 'v22.14.0' }), 'Auto-installing Node.js v22.14.0');
+    assert.equal(msg('notice.remote.serverReady'), 'Remote server ready — version matches');
+    assert.equal(msg('notice.remote.deploying'), 'Deploying remote server');
+    setLanguage('zh');
+    assert.equal(msg('notice.group.paused'), '已暂停执行');
+    assert.equal(msg('notice.group.cleared', { count: 1 }), '已清理 1 条排队消息');
+    assert.equal(msg('notice.group.resumed'), '已恢复排队');
+    assert.equal(msg('notice.remote.connecting'), '建立 SSH 连接与认证');
+    assert.equal(msg('notice.remote.ready'), '远程环境就绪');
+    assert.equal(msg('notice.remote.checking'), '检测远程环境');
+    assert.equal(msg('notice.remote.downloading', { version: 'v22.14.0', asset: 'x64' }), '下载 Node.js v22.14.0 x64 发行包');
+    assert.equal(msg('notice.remote.uploading'), '上传到远程机');
+    assert.equal(msg('notice.remote.nodeInstalled', { version: 'v22.14.0' }), 'Node.js v22.14.0 安装完成');
+    assert.equal(msg('notice.remote.probeComplete', { version: 'v22.14.0' }), '环境探测完成,node v22.14.0');
+    assert.equal(msg('notice.remote.autoInstalling', { version: 'v22.14.0' }), '自动安装 Node.js v22.14.0');
+    assert.equal(msg('notice.remote.serverReady'), '远程 server 已就绪,版本一致');
+    assert.equal(msg('notice.remote.deploying'), '部署远程 server');
+  } finally {
+    setLanguage(prev);
+  }
+});
+
 test('settings.key.* skeletons cleared: all 47 rows carry real bilingual text/description in both locales', () => {
   const settingKeys = Object.keys(MESSAGES).filter((key) => key.startsWith('settings.key.'));
   assert.equal(settingKeys.length, 47);
