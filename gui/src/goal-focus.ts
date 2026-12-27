@@ -42,7 +42,8 @@ export function onGoalFocus(cb: (d: GoalFocusDetail) => void): () => void {
 }
 
 /** 目标展示名：去掉内嵌验收标准段（观感简洁）；保留完整目标给模型与提示。 */
-export function goalDisplayName(text: string): string {
+export function goalDisplayName(text: string, name?: string): string {
+  if (name !== undefined && name.trim() !== '') return name.trim(); // 程序性蒸馏的目标名优先(2026-12-28 用户裁定「程序性调用直接生成目标名称」)
   const clean = text.replace(/[（(]\s*验收标准[：:][\s\S]*$/, '').replace(/[，,。.;；\s]+$/, '').trim();
   return clean !== '' ? clean : text.trim();
 }

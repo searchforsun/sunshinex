@@ -61,7 +61,7 @@ export function GoalBanner({ goals }: { readonly goals: readonly GoalRun[] }): J
       <button
         type="button"
         className="goal-top-chip"
-        data-tip={goalDisplayName(goal.text)}
+        data-tip={goalDisplayName(goal.text, goal.name)}
         aria-label={t('Goal', '目标')}
         onClick={() => openGoalTab({ goalId: goal.id })}
       >
@@ -89,7 +89,7 @@ export function GoalBanner({ goals }: { readonly goals: readonly GoalRun[] }): J
             stopMarquee();
           }}
         >
-          <span className="goal-chip-name-inner" ref={innerRef}>{goalDisplayName(goal.text)}</span>
+          <span className="goal-chip-name-inner" ref={innerRef}>{goalDisplayName(goal.text, goal.name)}</span>
         </span>
       </button>
     </span>

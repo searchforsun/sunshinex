@@ -1,7 +1,7 @@
 import { LoopContext, LoopTermination, NodeOutput } from '../types';
 import { LoopDeps, LoopEngine, LoopEngineNode } from './engine';
 import { loopIterationsEnv, mainTokenCapEnv } from '../config/termination-config';
-import { agentNode, checkNode, distillGoalNode, gateNode, routerNode } from './nodes';
+import { agentNode, checkNode, gateNode, routerNode } from './nodes';
 
 /** 三大模板缺省终止参数（opts.termination 可按项覆盖；env 语义键可放宽轮数，墙钟不进 settings）。
  *  maxTokens 缺省不设：token 硬顶是兜底不是限制（SUNSHINEX_MAX_TOKENS 显式注入才生效） */
@@ -105,11 +105,11 @@ export function codeRefactorTemplate(deps: LoopDeps, opts?: TemplateOpts): LoopT
   );
 }
 
-/** 测试闭环：distill(目标提炼,首步一次性小调用) → agent(生成/修复测试) → check(验证规则) → router(未过回 agent 修复) */
+/** 测试闭环：agent(生成/修复测试) → check(验证规则) → router(未过回 agent 修复) */
 export function testLoopTemplate(deps: LoopDeps, opts?: TemplateOpts): LoopTemplate {
   return assemble(
     'test-loop',
-    [distillGoalNode(deps), execAgentWithReply(deps), checkNode(deps, { ruleCheckers: opts?.ruleCheckers }), repairRouter()],
+    [execAgentWithReply(deps), checkNode(deps, { ruleCheckers: opts?.ruleCheckers }), repairRouter()],
     deps,
     opts,
   );

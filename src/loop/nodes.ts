@@ -1,7 +1,5 @@
 import { CriterionResult, HistoryStep, LoopContext, NodeOutput, ChatRequest, ChatResult } from '../types';
 import { buildJudgePrompt, JUDGE_TOOLS } from '../harness/prompts/judge';
-import { buildGoalDistillPrompt, GOAL_DISTILL_TOOLS } from '../harness/prompts/goal-distill';
-import type { DistilledGoal } from '../harness/prompts/goal-distill';
 import { ModelRouter } from '../model/adapter';
 import { Reactor } from '../harness/reactor';
 import { SPAWN_TOOL_NAME } from '../harness/subagent';
@@ -242,62 +240,6 @@ export function agentNode(deps: LoopDeps, opts?: { maxSteps?: number }): LoopEng
         ...(r.ttftRounds !== undefined ? { ttftRounds: r.ttftRounds } : {}),
         history: r.steps,
         ...(r.stopReason !== undefined ? { stopReason: r.stopReason } : {}),
-      };
-    },
-  };
-}
-
-/** 目标提炼节点（/goal 显示口径 2026-12-28 用户裁定「显示提取后的目标,不要显示原文」）：
- *  goal 循环首步前置一次独立小调用（judge 同款 chat 桩形态），把用户原始请求提炼成正式目标——
- *  submit_distilled_goal 工具协议强约束；ctx.state.goal 原地更新（后续 agent/check 消费提炼后），
- *  criteria 产物走 NodeOutput.criteria（check 输入清单第一优先级直用）并同时织回文本验收段
- *  （parseCriteria 协议段标,显示链与判据链共用同一提炼后文本）；解析失败按原文回退（fail-bounded） */
-export function distillGoalNode(deps: LoopDeps): LoopEngineNode {
-  return {
-    id: 'distill',
-    kind: 'agent',
-    run: async (ctx: LoopContext, _input: NodeOutput | null): Promise<NodeOutput> => {
-      const raw = typeof ctx.state.goal === 'string' ? ctx.state.goal : '';
-      if (raw.trim() === '') return { status: 'pass', tokens: 0 };
-      let distilled: DistilledGoal | null = null;
-      try {
-        const chat = deps.model.chat;
-        if (chat) {
-          const res = await chat.call(deps.model, {
-            messages: [{ role: 'user', content: buildGoalDistillPrompt(raw) }],
-            tools: GOAL_DISTILL_TOOLS,
-            ...(deps.signal !== undefined ? { signal: deps.signal } : {}),
-          });
-          const call = res.toolCalls.find((t) => t.name === 'submit_distilled_goal');
-          if (call) {
-            const j = JSON.parse(call.argsJson) as { goal?: unknown; criteria?: unknown };
-            if (typeof j.goal === 'string' && j.goal.trim() !== '') {
-              const criteria = Array.isArray(j.criteria)
-                ? j.criteria
-                    .filter((c): c is Record<string, unknown> => c !== null && typeof c === 'object')
-                    .map((c) => ({ id: String(c['id'] ?? '').trim(), desc: String(c['desc'] ?? '').trim() }))
-                    .filter((c) => c.id !== '' && c.desc !== '')
-                : null;
-              distilled = { goal: j.goal.trim(), criteria: criteria !== null && criteria.length > 0 ? criteria : null };
-            }
-          }
-        }
-      } catch {
-        // fail-bounded：提炼调用失败按原文回退（不阻断循环）
-      }
-      if (distilled === null) return { status: 'pass', tokens: 0 };
-      const goalText =
-        distilled.criteria !== null
-          ? `${distilled.goal}（验收标准：${distilled.criteria.map((c) => `${c.id}=${c.desc}`).join('; ')}）`
-          : distilled.goal;
-      ctx.state.goal = goalText;
-      return {
-        status: 'pass',
-        reply: goalText,
-        tokens: 0,
-        ...(distilled.criteria !== null
-          ? { criteria: distilled.criteria.map((c) => ({ id: c.id, desc: c.desc, passed: false })) }
-          : {}),
       };
     },
   };

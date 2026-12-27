@@ -171,7 +171,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                 <span className="goal-card-icon" aria-hidden="true">
                   <Goal size={15} strokeWidth={1.75} />
                 </span>
-                <span className="goal-card-title" data-tip={goal.text}>{goalDisplayName(goal.text)}</span>
+                <span className="goal-card-title" data-tip={goalDisplayName(goal.text, goal.name)}>{goalDisplayName(goal.text, goal.name)}</span>
                 {/* 状态字紧跟标题(2026-12-27「已完成跟随在目标后面」):弹性 spacer 吸收余量,
                     窄时 spacer 归零状态字自然贴右、标题隐现隐藏 */}
                 <span className={`goal-card-status ${goal.status}`}>{goalStatusLabel(goal.status)}</span>

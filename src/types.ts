@@ -415,6 +415,9 @@ export interface GoalIteration {
 }
 export interface GoalRun {
   id: string;
+  /** 目标名称（程序性小调用蒸馏的一行短名,2026-12-28 用户裁定「调整和新的目标发出时程序性调用直接生成目标名称」）：
+   *  显示链（目标卡标题/顶栏 tab/goal 气泡）优先显示,缺失回退 text 原文 */
+  name?: string;
   text: string;
   status: GoalStatus;
   startedAt: number;

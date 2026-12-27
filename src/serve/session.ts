@@ -31,6 +31,7 @@ import { buildWakeNotice } from '../session/wake-host';
 import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../session/wake';
 import { TimerController } from '../session/timer';
 import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
+import { distillGoalNameViaModel } from './goal-name';
 import { resolveRunWindow, wakeMaxChainEnv } from '../config/termination-config';
 import { settingsEnvForRoot } from '../config/settings';
 import { derivePlanName, parseNumberedSteps, planModeNote } from '../harness/plan-flow';
@@ -1243,6 +1244,16 @@ ${this.sessionCharter ?? ''}` }
       }
       this.activeGoalId = goalRecord.id;
       this.goalEndIntent = undefined;
+      // 目标名称程序性调用(2026-12-28 用户裁定「调整和新的目标发出时程序性调用直接生成目标名称」):
+      // 新建与调整/继续共用此分支——后台小调用不阻断执行,回填 record.name(缺失=显示原文)
+      void distillGoalNameViaModel(this.runtimeImpl.harness.model, goalRecord.text)
+        .then((name) => {
+          if (name === null || goalRecord === undefined || goalRecord.status === 'done' || goalRecord.status === 'ended') return;
+          goalRecord.name = name;
+          this.syncGoalsMeta();
+          this.emitGoalFrame();
+        })
+        .catch(() => { /* fail-bounded:名称生成失败保持原文 */ });
     }
     // 轮次 checkpoint 寻址键:run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址
@@ -1319,19 +1330,7 @@ ${this.sessionCharter ?? ''}` }
                 this.emitGoalFrame();
               }
             },
-            onNodeEnd: (node, out, ctx) => {
-              // 目标提炼回填（2026-12-28 用户裁定「显示提取后的目标,不要显示原文」）:distill 节点
-              // 首步把原文提炼成正式目标（ctx.state.goal 原地更新）,此处回填 goalRecord.text——
-              // 目标卡/气泡/goal 帧全链显示提炼后,判据链（check 读 state.goal）同源零第二份
-              if (goalRecord !== undefined && node.id === 'distill') {
-                const dg = typeof ctx?.state?.goal === 'string' ? ctx.state.goal : '';
-                if (dg.trim() !== '' && dg !== goalRecord.text) {
-                  goalRecord.text = dg;
-                  this.syncGoalsMeta();
-                  this.emitGoalFrame();
-                }
-                return;
-              }
+            onNodeEnd: (node, out) => {
               if (goalRecord === undefined || goalIteration === undefined || node.id !== 'check') return;
               const crit = (out.criteria ?? []).map((c) => ({
                 desc: (c.desc ?? '').trim() || 'condition',

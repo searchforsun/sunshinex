@@ -1,56 +1,15 @@
-import type { ChatTool } from '../../types';
+/** 目标名称程序性生成（2026-12-28 用户裁定「调整和新的目标发出时程序性调用直接生成目标名称」，
+ *  参考会话标题生成的程序性小调用形态——无 tools 协议、纯文本出牌）：
+ *  新 goal 提交/调整目标发出时后台小 chat 调用蒸馏一行短名——显示链（目标卡标题/顶栏 tab/goal 气泡）
+ *  优先显示名称，缺失/失败回退原文；提示词恒英文（进模型上下文），名称随用户语言。 */
 
-/** 目标提炼（/goal 显示口径 2026-12-28 用户裁定「显示提取后的目标,不要显示原文」）：
- *  goal 循环首节点前置一次独立小调用（judge 同款 chat 桩形态），把用户原始请求提炼成
- *  结构化正式目标——submit_distilled_goal 工具协议强约束（enum/free 文本经 schema 收口），
- *  解析失败按原文回退（fail-bounded,不阻断循环）。提示词恒英文（进模型上下文）。 */
-
-const DISTILL_PROMPT_LINES = [
-  'Distill the user request below into a formal, self-contained goal statement for an autonomous execution loop.',
-  'Rules: keep every concrete requirement and constraint; drop conversational filler; if the user already stated acceptance criteria, keep them verbatim; write the goal in the same language as the user request.',
-  'Then submit the distilled goal via the submit_distilled_goal tool. If acceptance criteria can be enumerated, list them as short id=description pairs.',
+const GOAL_NAME_PROMPT_LINES = [
+  'Distill the user request below into a short goal name: one line, at most 60 characters, same language as the request.',
+  'Reply with the name only — no quotes, no explanation, no trailing punctuation.',
   'User request:',
 ];
 
-/** 提炼提示词：原文尾部拼接（提示词恒英文骨架 + 原文按用户语言原样保留——模型产出不译纪律） */
-export function buildGoalDistillPrompt(rawGoal: string): string {
-  return [...DISTILL_PROMPT_LINES, rawGoal].join('\n');
-}
-
-/** 提炼 tools 面：submit_distilled_goal 单点——goal/criteria 经 parameters schema 强约束 */
-export const GOAL_DISTILL_TOOLS: ChatTool[] = [
-  {
-    type: 'function',
-    function: {
-      name: 'submit_distilled_goal',
-      description: 'Submit the distilled formal goal distilled from the user request',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['goal', 'criteria'],
-        properties: {
-          goal: { type: 'string', description: 'the distilled formal goal statement (self-contained, same language as the user request)' },
-          criteria: {
-            type: ['array', 'null'],
-            description: 'acceptance criteria as id=description pairs; null when the request has none',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              required: ['id', 'desc'],
-              properties: {
-                id: { type: 'string', description: 'short criterion id, e.g. t1' },
-                desc: { type: 'string', description: 'criterion description' },
-              },
-            },
-          },
-        },
-      },
-    },
-  },
-];
-
-/** 提炼产物形态（节点解析面）：criteria=判据基线（check 节点输入清单面直用） */
-export interface DistilledGoal {
-  goal: string;
-  criteria: Array<{ id: string; desc: string }> | null;
+/** 名称生成提示词：原文尾部拼接（原文按用户语言原样保留——模型产出不译纪律） */
+export function buildGoalNamePrompt(raw: string): string {
+  return [...GOAL_NAME_PROMPT_LINES, raw].join('\n');
 }

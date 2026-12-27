@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ScriptedAdapter } from '../model/adapter';
 import type { ModelAdapter } from '../model/adapter';
 import { DEFAULT_SUMMARY_STRATEGY } from '../harness/prompts/summarizer';
-import type { ChatRequest, ChatResult, LoopContext } from '../types';
+import type { ChatRequest, ChatResult } from '../types';
 
 /**
  * T5（原生 function calling 迁移）独立小调用 tools 面红灯：
@@ -172,45 +172,3 @@ test('记忆提取走 chat 面（tools 字段 submit_memory_items，五重闸门
 });
 
 
-test('goal 提炼节点：submit_distilled_goal 结构化出牌 → ctx.state.goal 原地更新（显示链/判据链同源）', async () => {
-  const { distillGoalNode } = await import('./nodes');
-  const stub = new ChatScriptStub([
-    {
-      finish: 'tool_calls',
-      content: '',
-      toolCalls: [
-        {
-          id: 'call_0',
-          name: 'submit_distilled_goal',
-          argsJson: JSON.stringify({ goal: 'Count lines of every .ts file under src/ and write one per line into line-report.txt', criteria: [{ id: 't1', desc: 'line-report.txt exists' }, { id: 't2', desc: 'line count per file matches wc -l' }] }),
-        },
-      ],
-    },
-  ]);
-  const node = distillGoalNode({ model: stub } as never);
-  const ctx = { iteration: 0, state: { goal: '把 src 下所有 .ts 文件的行数统计写入 line-report.txt' }, tokensUsed: 0, completionUsed: 0, genMs: 0, ttftMs: 0, ttftRounds: 0 } as unknown as LoopContext;
-  const out = await node.run(ctx, null);
-  // 提炼后目标织回文本（验收段=parseCriteria 协议段标,中文段标为数据格式非提示词）
-  const distilled = ctx.state.goal as string;
-  assert.ok(distilled.startsWith('Count lines'), '提炼后目标替换原文');
-  assert.ok(distilled.includes('验收标准：t1=line-report.txt exists; t2=line count per file matches wc -l'), 'criteria 织回验收段');
-  // criteria 走 NodeOutput.criteria（check 输入清单第一优先级直用）
-  assert.equal(out.status, 'pass');
-  assert.equal(out.criteria?.length, 2);
-  assert.equal(out.criteria?.[0].id, 't1');
-  // tools 字段含 submit_distilled_goal 结构化声明
-  const names = (stub.requests[0].tools ?? []).map((t) => t.function.name);
-  assert.deepEqual(names, ['submit_distilled_goal']);
-});
-
-test('goal 提炼节点：模型无 toolCall/解析失败按原文回退（fail-bounded 不阻断循环）', async () => {
-  const { distillGoalNode } = await import('./nodes');
-  const stub = new ChatScriptStub([{ finish: 'stop', content: 'plain text no tool call', toolCalls: [] }]);
-  const node = distillGoalNode({ model: stub } as never);
-  const raw = '把 src 下所有 .ts 文件的行数统计写入 line-report.txt';
-  const ctx = { iteration: 0, state: { goal: raw }, tokensUsed: 0, completionUsed: 0, genMs: 0, ttftMs: 0, ttftRounds: 0 } as unknown as LoopContext;
-  const out = await node.run(ctx, null);
-  assert.equal(ctx.state.goal, raw, '提炼失败原文回退');
-  assert.equal(out.status, 'pass');
-  assert.equal(out.criteria, undefined);
-});
