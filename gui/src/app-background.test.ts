@@ -99,7 +99,7 @@ describe('app-background 全局背景底层偏好', () => {
 
 describe('app-background 层级策略', () => {
   const css = fs.readFileSync(path.join(__dirname, 'app-background.css'), 'utf8');
-  it('透明背景全局描边档:边框令牌整域提不透明度(脏线根修——5–8% 线随图像明暗忽隐忽现;14% 中档不偏重)', () => {
+  it('透明背景全局描边档:半透明式与正文分割线同令牌(2026-12-27 复裁定回退不透明混底——壁纸上呈灰彩描边)', () => {
     expect(css).toMatch(
       /html\[data-app-bg\] \{\s*--border: color-mix\(in srgb, var\(--fg\) 14%, transparent\);\s*--border-subtle: color-mix\(in srgb, var\(--fg\) 9%, transparent\);\s*--border-strong: color-mix\(in srgb, var\(--fg\) 24%, transparent\);\s*\}/,
     );
@@ -157,6 +157,7 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] .mem-detail .mem-body-text { background: transparent; }');
     expect(css).toContain('html[data-app-bg] .view-toggle { background: transparent; }');
     // 侧栏各页签普查：DAG 节点/控件/团队卡输出/审查提交区/目录树头/产物图标瓦片等白块去底 + 细边
+    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save\s*\) \{\s*background: transparent;/);
     for (const sel of ['.welcome-options-bar', '.tb-dag-node', '.tb-dag-terminal', '.react-flow.tb-dag-reactflow', '.tb-card .bg-output', '.sx-changes-act', '.sx-changes-commit', '.sx-changes-commit-msg', '.sx-tree-searchhead', '.sx-tree-filter', '.sx-group-search .sx-search-input-wrap', '.sx-artifacts-tile', '.sx-tab-empty-card', '.files-path', '.files-load']) {
       expect(css).toContain(sel);
     }

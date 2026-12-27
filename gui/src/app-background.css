@@ -13,12 +13,10 @@
 }
 .sx-shell { position: relative; z-index: 1; }
 
-/* 透明背景全局描边档(2026-12-27 用户裁定「全局问题:透明下不同透明度背景的边框线渲染脏」;
-   同日复裁定 20% 档「偏重」落 14% 中档):
-   画布透出原图后,5–8% 半透明线随图像明暗忽隐忽现,卡缘跨「卡内衬底↔卡外原图」连续图像即成
-   断续脏线——bg 模式整域提描边不透明度(根令牌单点:全部页签/卡片/输入井/浮层一次跟上,
-   禁再按选择器逐面补线);亮暗主题各自以 --fg 派生零硬编码;暗码井等实底子树自带令牌覆写
-   (code-dark 组)按近层定义胜出,不受本档影响 */
+/* 透明背景全局描边档(2026-12-27 用户裁定 14% 中档;同日复裁定回退不透明混底——
+   「改反了,全局都改成颜色的了」:不透明 fg×surface 混色在壁纸上呈灰/彩色描边,反而背离
+   正文分割线(分割线即本令牌半透明式,页签用它天然一致)——恢复半透明式,整域 14/9/24;
+   暗码井等实底子树自带令牌覆写(code-dark 组)按近层定义胜出,不受本档影响 */
 html[data-app-bg] {
   --border: color-mix(in srgb, var(--fg) 14%, transparent);
   --border-subtle: color-mix(in srgb, var(--fg) 9%, transparent);
@@ -77,6 +75,14 @@ html[data-app-bg] .sx-composer,
 html[data-app-bg] .sx-group-ask-dock,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { background: var(--surface-elevated); }
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { position: relative; }
+/* ask/挂起 dock 边缘可见性(2026-12-27 用户裁定「ask 弹窗边框线看不见」):半透明卡叠亮壁纸时
+   全局 14% 线对比不足隐没——提一档 border-strong(仍属全局亮灰/暗灰语言,非新颜色) */
+html[data-app-bg] .sx-group-ask-dock {
+  border: 1px solid var(--border-strong);
+}
+html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card {
+  border-color: var(--border-strong);
+}
 html[data-app-bg] .sx-shell.sx-menu-float .sx-menu::before,
 html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar::before,
 html[data-app-bg] .sx-sidechat::before,
@@ -217,16 +223,34 @@ html[data-app-bg] .tb-dag-reactflow .react-flow__controls,
 html[data-app-bg] .tb-dag-reactflow .react-flow__controls button { background: transparent; }
 html[data-app-bg] .tb-card .bg-output {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
-  box-shadow: inset 0 0 0 1px var(--border);
 }
 html[data-app-bg] .goal-criteria {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
-  box-shadow: inset 0 0 0 1px var(--border);
-} /* 目标判据框透明特调(2026-12-27 用户裁定「参考透明下的后台命令:边框线+不一样的背景色,不是纯透明」=tb-card .bg-output 同款) */
+} /* 目标判据框透明特调(2026-12-27 用户裁定「参考透明下的后台命令:边框线+不一样的背景色,不是纯透明」=tb-card .bg-output 同款)。inset 描边环退役(2026-12-27 用户报障「边框线太宽」):基础规则已带 1px border(app.css),本组再叠 inset 0 0 0 1px=两条相邻环≈2px 宽线,只留透底一份 */
 html[data-app-bg] .sx-changes-act,
 html[data-app-bg] .sx-changes-commit,
 html[data-app-bg] .sx-changes-commit-msg,
 html[data-app-bg] .sx-changes-commit-foot button:not(.primary) { background: transparent; }
+
+/* 第一层底部动作钮透明(2026-12-27 用户裁定「确认/取消/提交等底部按钮也改透明」):
+   实底钮(surface-soft 跳过/取消、primary 白实 提交/验证并保存)改透明+描边供能;
+   primary 文字色随透明切 fg(原 fg-on-solid 白字在透明底不可读),hover 轻提亮 */
+html[data-app-bg] :is(
+  .ask-dock .ask-actions button,
+  .approval-card .card-actions button,
+  .plan-card .card-actions button,
+  .pending-card .card-actions button,
+  .sx-settings-save
+) {
+  background: transparent;
+  color: var(--fg);
+  border-color: var(--border-strong);
+}
+html[data-app-bg] :is(
+  .ask-dock .ask-actions button.primary,
+  .pending-card .card-actions button.primary,
+  .sx-settings-save
+):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); }
 html[data-app-bg] .sx-change.open .sx-change-row {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
   box-shadow: inset 0 0 0 1px var(--border);
