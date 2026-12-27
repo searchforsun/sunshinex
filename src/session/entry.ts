@@ -122,7 +122,7 @@ export interface KernelEntry {
   restored?: true;
   /** notice:目标迭代起始行标记（/goal 自动轮次 2+）——图形面渲染为类后台唤醒的迭代前缀,
    *  点击跳目标页签对应迭代行；本条不落模型上下文 */
-  goalIteration?: { goalId: string; round: number; startedAt?: number };
+  goalIteration?: { goalId: string; round: number; startedAt?: number; kind?: 'adjust' | 'resume' };
   /** thinking:段耗时秒(封段时首尾 ts 差取整) */
   seconds?: number;
   /** thinking:最近一条思考增量 ts(流式中随增量前移)——封段秒数=首增量→本字段(真实思考时长),
@@ -562,9 +562,11 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       const level = rawLevel === 'warn' || rawLevel === 'error' ? rawLevel : undefined;
       const giRaw = e.payload?.goalIteration;
       const giStartedAt = giRaw !== null && typeof giRaw === 'object' && typeof (giRaw as { startedAt?: unknown }).startedAt === 'number' ? (giRaw as { startedAt: number }).startedAt : undefined;
+      const giKindRaw = giRaw !== null && typeof giRaw === 'object' ? (giRaw as { kind?: unknown }).kind : undefined;
+      const giKind = giKindRaw === 'adjust' || giKindRaw === 'resume' ? (giKindRaw as 'adjust' | 'resume') : undefined;
       const goalIteration =
         giRaw !== null && typeof giRaw === 'object' && typeof (giRaw as { goalId?: unknown }).goalId === 'string' && typeof (giRaw as { round?: unknown }).round === 'number'
-          ? { goalId: (giRaw as { goalId: string }).goalId, round: (giRaw as { round: number }).round, ...(giStartedAt !== undefined ? { startedAt: giStartedAt } : {}) }
+          ? { goalId: (giRaw as { goalId: string }).goalId, round: (giRaw as { round: number }).round, ...(giStartedAt !== undefined ? { startedAt: giStartedAt } : {}), ...(giKind !== undefined ? { kind: giKind } : {}) }
           : undefined;
       const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}), ...(goalIteration !== undefined ? { goalIteration } : {}) };
       // 模型切换说明先于提交回显（提示应该在上面）：GUI 本地回显 user 条

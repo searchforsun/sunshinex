@@ -165,12 +165,14 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     expect(userBubbles()).toBe(1);
   });
 
-  it('⑤帧洞:权威行已落档而投影缺失(实时帧丢失)→ 全量 reseed 纠序(2026-12-27「首轮用户气泡渲染错位」根修)', async () => {
+  it('⑤帧丢失窗:乐观回显即气泡(t0 占位先于运行行,2026-12-27「先显示气泡再显示运行中」根修)——900ms 快照臂清登记不重投', async () => {
     let snap = emptySnap();
     const { sessionSnapshot } = mountWithSnapshot(() => snap);
     await act(async () => {});
-    await sendCommand(); // 协议形态登记(无本地回显);实时帧本用例不投=帧丢失
-    // 900ms 对账拉尾窗:权威行在档而投影缺失=帧洞 → reseed(全量 tail=2000,种子管线原序纠回)
+    await sendCommand(); // 协议形态同权乐观回显:气泡 t0 即在(实时帧本用例不投=帧丢失)
+    expect(userBubbles()).toBe(1); // 回显即气泡:帧丢失窗内顺序与内容都已正确
+    // 900ms 对账拉尾窗:权威行在档=journal 已落 → 清登记;user 行尾追合入已退役
+    // (applyChatEvent 恒尾追=补在 run 后错序,2026-12-27)——回显本身即正确气泡,不重投
     snap = {
       ...emptySnap(),
       messages: [{ seq: 11, ts: 1, kind: 'user', md: '[status](cmd:status)' }],
@@ -179,9 +181,9 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 1150));
     });
-    const reseedCalls = sessionSnapshot.mock.calls.filter((c) => (c[1] as Record<string, unknown>)?.tail === 2000);
-    expect(reseedCalls.length).toBeGreaterThanOrEqual(2); // 挂载播种 + 帧洞 reseed
-    expect(userBubbles()).toBe(1); // reseed 后权威气泡原序落位
+    const nudgeCalls = sessionSnapshot.mock.calls.filter((c) => (c[1] as Record<string, unknown>)?.tail === 20);
+    expect(nudgeCalls.length).toBe(1); // 900ms 恰 1 次 tail 小窗对账
+    expect(userBubbles()).toBe(1); // 回显持续在位:单气泡、顺序正确、无重投错序
   });
 
   it('③mdlink 路由:token/user 帧直投不叠泡——权威 user 帧落账单气泡(无 pending 冲刷臂,结构面简化)', async () => {

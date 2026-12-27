@@ -109,7 +109,7 @@ export function runElapsed(seconds: number): string {
  *  保留。memo 包裹:sealed 行 entry/tokens 双稳定→不随 token 帧重渲;tick 是组件内部 state 自驱动,
  *  memo 不影响;tokens 变化(usage 帧)仍重渲(期望行为)。种子历史无 run 条,重连后自下一轮
  *  model-start 恢复(spec §0) */
-export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, goalIteration, onOpenTask, taskAgentOf, retry }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; /** /goal 迭代前缀(chat-reducer 挂载,goalIteration notice 静默转挂;显示=bg-wake 同族前缀) */ goalIteration?: { goalId: string; round: number; startedAt?: number }; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined; /** 模型请求自动重连指示（瞬态；有值替代 Working 显示次数，恢复后清空） */ retry?: ChatRetryNotice }): JSX.Element {
+export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, goalIteration, onOpenTask, taskAgentOf, retry }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; /** /goal 迭代前缀(chat-reducer 挂载,goalIteration notice 静默转挂;显示=bg-wake 同族前缀) */ goalIteration?: { goalId: string; round: number; startedAt?: number; kind?: 'adjust' | 'resume' }; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined; /** 模型请求自动重连指示（瞬态；有值替代 Working 显示次数，恢复后清空） */ retry?: ChatRetryNotice }): JSX.Element {
   const [, setTick] = useState(0);
   const streaming = entry.streaming === true;
   useEffect(() => {
@@ -184,7 +184,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   // 版式,迭代名唯一可点段(stopPropagation 不触发折叠)跳目标页签对应迭代行(goal-focus 既有链)
   const goalPrefix = goalIteration !== undefined ? (
     <span className="wake-prefix">
-      <span className="wake-lead">{t('Goal iteration ', '目标迭代 ')}</span>
+      <span className="wake-lead">{goalIteration.kind === 'adjust' ? t('Goal adjusted ', '目标调整 ') : goalIteration.kind === 'resume' ? t('Goal continued ', '目标继续 ') : t('Goal iteration ', '目标迭代 ')}</span>
       <span
         className="wake-name"
         role="button"

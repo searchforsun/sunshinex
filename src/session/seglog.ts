@@ -284,6 +284,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
               goalId: (row.goalIteration as { goalId: string }).goalId,
               round: (row.goalIteration as { round: number }).round,
               ...(typeof (row.goalIteration as { startedAt?: unknown }).startedAt === 'number' ? { startedAt: (row.goalIteration as { startedAt: number }).startedAt } : {}),
+              ...(typeof (row.goalIteration as { kind?: unknown }).kind === 'string' && ((row.goalIteration as { kind: string }).kind === 'adjust' || (row.goalIteration as { kind: string }).kind === 'resume') ? { kind: (row.goalIteration as { kind: 'adjust' | 'resume' }).kind } : {}),
             } }
           : {}),
         ...(kind === 'user' && row.insert === true ? { insert: true as const } : {}),

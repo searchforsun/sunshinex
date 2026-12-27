@@ -136,7 +136,10 @@ const submitText = useCallback(
       const isProtocolCommand = looksLikeProtocolCommand && !protoShapeIllegal && (cd?.supported.some((c) => c.toLowerCase() === `/${protoName}`) ?? false);
       const commandish = isCommand || isProtocolCommand;
       const optimisticEcho = (): void => {
-        if (!running && !isProtocolCommand) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
+        // 协议命令同权乐观回显(2026-12-27 用户报障「新会话发系统命令先显示运行中,气泡迟到」根修):
+        // 回显 t0 占位=气泡恒先于运行行;权威 user 帧到达时按登记精确摘回显(帧丢失由帧洞审计 reseed 纠序),
+        // 与斜杠命令同一机制——零回显的旧协议形态只靠迟到帧/reseed 出泡=顺序倒挂
+        if (!running) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
       };
       // 普通提交：回执 compacting=true 时 daemon 会先广播压缩中提示、压缩完成后再 pump user 帧落气泡
       // （避免用户气泡先于压缩提示出现）；非压缩路径保持本地乐观回显；失败照旧保留回显并抛错。

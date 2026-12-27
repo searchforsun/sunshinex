@@ -420,6 +420,24 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   // 顶栏动态信息块+最近两轮快照+轮内步数 tokens 基线差收口 use-chat-dyn-blocks(D62 批I)
   const { dynBlocks, liveSteps, liveTokens } = useChatDynBlocks({ entries: chat.entries, board, todoTotal, todoActive, taskDone, taskRunning, planCardCount: planCards.length, bgCmdRunning, bgAgentRunning, subagentCounts, agentTeamsOn, running, sessionId, chatSteps: chat.steps, chatTokens: chat.tokens });
 
+  // 顶栏目标芯片显示时机(2026-12-27 用户裁定「参考近两个轮次,没有涉及这个目标就去除顶栏显示」):
+  // 最新目标运行中恒显(当前轮即目标轮);否则扫最近两个 run 轮的 goalIteration 归因——两轮都无关
+  // 即不传=芯片退场(目标页签仍可回看)
+  const chipGoals = useMemo(() => {
+    const latest = goals.length > 0 ? goals[goals.length - 1] : undefined;
+    if (latest === undefined) return [];
+    if (latest.status === 'running') return goals;
+    let recentRuns = 0;
+    let touched = false;
+    for (let i = chat.entries.length - 1; i >= 0 && recentRuns < 2; i -= 1) {
+      const e = chat.entries[i]!;
+      if (e.kind !== 'run') continue;
+      recentRuns += 1;
+      if (e.goalIteration?.goalId === latest.id) touched = true;
+    }
+    return touched ? goals : [];
+  }, [goals, chat.entries]);
+
   /** 同步 spawn 子智能体清单上抛(「子智能体页签含同步和异步」):结构键翻面
    *  重算——流式内容帧零重算(4B-1 同口径);异步腿由 App bgTasks 直供页签,此处只上抛同步腿 */
   const onSubagentsRef = useRef(onSubagents);
@@ -851,7 +869,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
         changesTotal={changesTotal}
         blocks={dynBlocks}
-        goals={goals}
+        goals={chipGoals}
         conn={conn}
         onOpenTab={onOpenTab}
         onOpError={onOpError}

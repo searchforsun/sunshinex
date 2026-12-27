@@ -275,8 +275,7 @@ export interface SessionRow {
   awaiting?: boolean;
   /** Sunx 所属群（群组规格）：/sunx/sessions 行透出有效归属（缺失由 daemon 补默认群） */
   groupId?: string;
-  /** 目标摘要（/goal 目标模式；列表行只下发紧凑摘要，不下发迭代明细） */
-  goal?: { text: string; status: string; startedAt: number; endedAt?: number; rounds: number };
+
 }
 
 // ─── 群组面（群组规格 §3.4）────────────────────────────────────────────────────────────

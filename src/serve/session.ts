@@ -1161,6 +1161,9 @@ ${this.sessionCharter ?? ''}` }
       loop?: boolean;
       /** 命令通道发起的任务：调用方已落命令行 user 条（runCommand/控制动作）——不再重复落 kernel user 条（防双气泡） */
       userEntry?: boolean;
+      /** 目标控制轮来源（adjust=调整目标/resume=续走）：该轮无命令行气泡，首轮即出唤醒标
+       *  （「目标调整/目标续走 {迭代名}，运行中」前缀；/goal 命令轮首轮免标=自带命令气泡，不设本项） */
+      goalWake?: 'adjust' | 'resume';
       /** 续跑同一目标记录（暂停后继续）：复用 GoalRun（轮次续号），不另开卡片 */
       goalId?: string;
     },
@@ -1303,10 +1306,12 @@ ${this.sessionCharter ?? ''}` }
                 delete goalRecord.endedAt;
                 delete goalRecord.error;
                 // 轮次头 marker(GUI 渲染「目标迭代 {名}，正在运行 N 秒」run 行前缀,bg-wake 同族;
-                // 2026-12-27 用户复裁定「第一轮就是正常的运行中,没有前缀」:首轮免标——首轮自带
-                // /goal 命令行用户气泡或 normal 运行行;第 2 轮起(含续走/调整目标的续轮)才出唤醒样式前缀
-                if (goalRound > 1) {
-                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt } }, ts: Date.now() });
+                // 2026-12-27 用户复裁定「第一轮就是正常的运行中,没有前缀」:首轮免标仅限 /goal 命令轮
+                // ——首轮自带 /goal 命令行用户气泡;调整/续走轮无命令气泡,首轮即出唤醒标
+                // (2026-12-27 用户报障「调整目标正文没有目标调整前缀,没识别成新一轮唤醒样式」),
+                // payload kind 随轮落档=GUI 前缀分流「目标调整/目标续走」)
+                if (goalRound > 1 || opts?.goalWake !== undefined) {
+                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt, ...(opts?.goalWake !== undefined ? { kind: opts.goalWake } : {}) } }, ts: Date.now() });
                 }
                 this.emitGoalFrame();
               } else if (node.id === 'check' && goalIteration !== undefined) {
@@ -1705,7 +1710,7 @@ ${this.sessionCharter ?? ''}` }
       if (this.current !== undefined) return { ok: false, error: 'session is running' };
       const paused = [...this.goals].reverse().find((g) => g.status === 'paused');
       if (paused === undefined) return { ok: false, error: 'no paused goal' };
-      const r = this.submit(paused.text, undefined, undefined, undefined, { loop: true, goalId: paused.id, userEntry: false });
+      const r = this.submit(paused.text, undefined, undefined, undefined, { loop: true, goalId: paused.id, userEntry: false, goalWake: 'resume' });
       return r.ok ? { ok: true, goalId: paused.id } : { ok: false, error: r.error };
     }
     const next = (text ?? '').trim();
@@ -1715,7 +1720,7 @@ ${this.sessionCharter ?? ''}` }
       await this.abortAndSettle();
     }
     this.goalEndIntent = undefined;
-    const r = this.submit(next, undefined, undefined, undefined, { loop: true, userEntry: false });
+    const r = this.submit(next, undefined, undefined, undefined, { loop: true, userEntry: false, goalWake: 'adjust' });
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 

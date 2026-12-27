@@ -577,17 +577,13 @@ export function useSessionEvents(deps: {
         // 4B-2 命令回显实时核销臂:登记中的命令其权威 user 回显帧到达=journal 行已广播——
         // 清登记(900ms 对账即 0 次 HTTP)并在落帧后收敛乐观双泡(同文并存去先落的本地回显)。
         // 播种窗内不抢:缓冲帧随 reseed 既有对账面收敛(pendingCmdEcho 快照臂)。
+        // 协议形态同权(2026-12-27「协议命令同权乐观回显」):回显 t0 占位后,权威帧同样落帧+摘回显——
+        // 旧「协议零回显直投」臂随协议回显的加入退役(其存在前提=协议无本地回显,已不成立)。
         if (e.type === 'user' && !seedingRef.current && pendingCmdEchoRef !== undefined) {
           const pe = pendingCmdEchoRef.current;
           if (pe !== null && pe.sessionId === sessionId && (e.text ?? '').trim() === pe.text.trim()) {
             pendingCmdEchoRef.current = null;
             flushStream(); // 先冲刷排队流式增量:回显帧不得越过更早 seq 的 assistant/thinking 批(转录序不变式,同 done/error 臂)
-            if (pe.protocol === true) {
-              // 协议命令形态(cmd mdlink):本地零乐观回显,直接落权威帧——摘泡启发式(倒数第二=回显)
-              // 不适用:此前同文行=权威行非回显,摘之即误删权威行(4B-4 同族回归)
-              startTransition(() => setChat((c) => applyChatEvent(c, e)));
-              return;
-            }
             // 先落权威帧再收敛:乐观回显先于本帧在投影,落帧后同文并存才可择权威去乐观
             startTransition(() => setChat((c) => dropOptimisticEchoDuplicate(applyChatEvent(c, e), pe.text)));
             return;

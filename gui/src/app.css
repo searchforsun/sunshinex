@@ -639,7 +639,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 
 /* === Chat 页(sx-main flex 列消费:顶栏/挂起卡区/消息流/输入条四段贴均分) === */.chat-topbar { display: flex; align-items: center; gap: 8px; flex: none; height: var(--toolbar-h); padding: 0 12px; background: transparent; }.chat-topbar .back { flex: none; padding: 2px 8px; border: none; border-radius: var(--radius-sm); color: var(--fg-secondary); }.chat-topbar .back:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.session-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: calc(14px * var(--fz)) var(--font-mono); color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-sm); padding: 1px 8px; }.status-text { font-size: calc(14px * var(--fz)); color: var(--fg-secondary); white-space: nowrap; }.status-text.status-running { color: var(--accent); }
 
-/* 挂起卡区(G14.88 卡片入 dock:approval/ask 同 pending-card 缺省边) */.pending-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }.ask-card { border-color: var(--border-strong); }.card-title { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }.card-reason { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.card-options { display: flex; flex-direction: column; gap: 4px; }.card-option { position: relative; display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fz)); color: var(--fg); cursor: pointer; border-radius: var(--radius-md); padding: 4px 8px; transition: background 0.16s ease; }.card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+/* 挂起卡区(G14.88 卡片入 dock:approval/ask 同 pending-card 缺省边) */.pending-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--elev-composer); } /* 确认框族(审批/问询/计划)四周投影=ask dock 同款 */.ask-card { border-color: var(--border-strong); }.card-title { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); }.card-reason { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.card-options { display: flex; flex-direction: column; gap: 4px; }.card-option { position: relative; display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fz)); color: var(--fg); cursor: pointer; border-radius: var(--radius-md); padding: 4px 8px; transition: background 0.16s ease; }.card-option:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
 /* 原生控件隐身,图标即选中面(2026-12-26 用户裁定:多选标识=方形图标、单选=圆圈——群弹窗
    AskCard 无 .ask-dock 作用域,裸露原生 checkbox 曾呈圆角方;统一收口到通用面,图标随选型变) */
 .card-option input { position: absolute; opacity: 0; pointer-events: none; }
@@ -5156,6 +5156,7 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
   --elev-object: 0 1px 2px rgba(0, 0, 0, 0.03), 0 3px 10px rgba(0, 0, 0, 0.05); /* 物件卡轻影亮色档(与设置卡专用轻影同式,2026-11-12 预置无消费面) */
 }
 [data-theme='light'] .sx-composer { border: 1px solid var(--border); }
+[data-theme='light'] .sx-group-ask-dock { border: 1px solid var(--border); } /* 亮色边框与输入框同款 */
 
 /* ===== 设置页亮色样式(2026-11-12 用户裁定五轮定版,全部 [data-theme='light'] 作用域,
    暗色零触碰=暗色保持原生令牌梯:页 #181818/卡 #212121/输入 #303030) =====
@@ -6010,7 +6011,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 2026-12-26 用户裁定「ask_question 多了一圈边框线，移除」：外框整圈撤除——面底分层
    （surface-elevated 浮面+与正文同源圆角）已足够勾出卡界，1px 边框在超椭圆圆角下即角部串珠
    （GUI-STYLE 铁律 5 同源，与主会话 .ask-card border:none 同口径） */
-.sx-group-ask-dock { border-radius: var(--radius-composer); background: var(--surface-elevated); border: none; overflow: hidden; margin-bottom: 8px; }
+.sx-group-ask-dock { border-radius: var(--radius-composer); background: var(--surface-elevated); border: none; overflow: hidden; margin-bottom: 8px; box-shadow: var(--elev-composer); } /* 输入框同款四周投影(2026-12-27 用户裁定「ask 弹窗和输入框一样,边框+阴影」) */
 .sx-group-ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 2px; }
 .sx-group-ask-pager { display: inline-flex; align-items: center; gap: 2px; color: var(--fg-secondary); }
 .sx-group-ask-count { font-size: calc(14px * var(--fz)); font-variant-numeric: tabular-nums; min-width: 34px; text-align: center; }
@@ -7051,7 +7052,7 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 /* 展开体=后台命令展开同族边框容器(bg-detail 语言:1px 边框+代码面圆角井,2026-12-27 用户
    裁定「判据也包裹在一个边框中」) */
 .goal-iter-body { padding: 4px 0 8px 0; display: flex; flex-direction: column; gap: 5px; } /* 展开体贴卡片内容缘(2026-12-27 用户裁定「展开的边框线太宽,参考后台命令」:撤 26px 左缩进,判据框与后台命令 .bg-output 同宽对齐) */ /* 分割横线退役(2026-12-27 用户裁定「去掉多余的展开横线」:判据框自带边框) */
-.goal-criteria { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-code); padding: 8px 10px; } /* 底=既有 surface-code(后台命令 .bg-output 同源,2026-12-27「参考已有的背景色,透明时也有不一样的背景色」);透明模式特调归 app-background.css */
+.goal-criteria { display: flex; flex-direction: column; gap: 6px; border: none; border-radius: var(--radius-md); background: var(--surface-soft); padding: 8px 10px; } /* 无边框+soft 底一档区分=后台命令 .bg-output 参考视觉(2026-12-27 用户裁定「非透明态没有背景颜色区分」:surface-code 与卡面同级难辨,提 surface-soft);透明模式特调归 app-background.css */
 .goal-criterion { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
 .goal-criterion-mark { flex: none; color: var(--fg-tertiary); }
 .goal-criterion.passed .goal-criterion-mark { color: var(--ok); }

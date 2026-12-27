@@ -5,9 +5,9 @@ import { t } from '../i18n';
 import type { Connection } from '../connection';
 import type { GoalRun } from '../../../src/types';
 import { BoardEmptyState } from './tab-bits';
+import { BusyContent } from '../components/busy';
 import {
   consumeGoalFocus,
-  formatGoalDuration,
   goalDisplayName,
   goalStatusLabel,
   iterationName,
@@ -235,13 +235,16 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                             <span className={`goal-iter-num goal-iter-${it.status}`} aria-hidden="true">{it.round}</span>
                           )}
                           <span className="goal-iter-name">{iterationName(it.round)}</span>
-                          {/* chevron=hover 显于迭代名右侧(2026-12-27 用户裁定「不要放最右侧」) */}
+                          {/* 状态字跟到名称后面(2026-12-27 用户裁定「迭代的状态也显示到文字后面,参考目标」) */}
+                          <span className={`goal-iter-status ${it.status}`}>{iterationStatusLabel(it.status)}</span>
+                          {/* chevron=hover 显于状态字后面(2026-12-27 复裁定「>再完成状态后面」) */}
                           <span className="goal-iter-chev" aria-hidden="true">
                             {open ? <ChevronDown size={14} strokeWidth={1.75} /> : <ChevronRight size={14} strokeWidth={1.75} />}
                           </span>
                           <span className="goal-iter-spacer" aria-hidden="true" />
-                          <span className={`goal-iter-status ${it.status}`}>{iterationStatusLabel(it.status)}</span>
-                          <span className="goal-iter-time">{formatGoalDuration(dur)}</span>
+                          {/* 耗时件=卡头创建时间 todo-card-time 同标准(图标/字号/灰度一致;hover 显运行时长
+                              ——2026-12-27 用户裁定「以目标行创建时间的图标和时间为标准,hover 显示运行时长」) */}
+                          <span className="todo-card-time" data-tip={t('Elapsed', '运行时长')}><AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />{fmtDurMs(dur)}</span>
                         </button>
                         {open && (
                           <div className="goal-iter-body">
@@ -301,9 +304,11 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                     type="button"
                     className="primary"
                     disabled={busy || adjustText.trim() === ''}
+                    aria-busy={busy}
                     onClick={() => act('adjust', adjustText.trim())}
                   >
-                    {t('Apply', '应用')}
+                    {/* 提交在途=转圈(2026-12-27 用户裁定「确认按钮应该 load 一下」=rename-dialog 同款) */}
+                    <BusyContent busy={busy}>{t('Apply', '应用')}</BusyContent>
                   </button>
                 </div>
               </div>

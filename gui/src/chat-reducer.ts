@@ -69,7 +69,7 @@ export interface ChatEntry {
   /** notice:目标迭代起始行标记（/goal 自动轮次）——本条静默不显示，引用转挂后继 run 条
    *  （2026-12-27 用户裁定「目标迭代 {名}，正在运行 合为一行」=bg-wake 唤醒前缀同族：
    *  run 行前缀渲染「目标迭代 {迭代名}」+可点跳目标页签，轮距 wake-start 60px 同口径） */
-  goalIteration?: { goalId: string; round: number; startedAt?: number };
+  goalIteration?: { goalId: string; round: number; startedAt?: number; kind?: 'adjust' | 'resume' };
   /** run 专用(bg-wake 批F spec §6):直接前驱唤醒 notice 的引用——映射期配对挂载
    *  (notice 本身 isQuietNotice 跳过不显示,引用转挂后继 run 行前缀;中间隔未跳过条目即作废) */
   wake?: WakeRef[];
@@ -174,7 +174,7 @@ export interface SnapshotTranscriptEntry {
   /** user:轮内插入标记(内核条目直序列化——快照/回放同字段) */
   insert?: boolean;
   /** notice:目标迭代起始行标记（内核条目直序列化——快照/回放同字段;显示归 run 行前缀,本条不显示） */
-  goalIteration?: { goalId: string; round: number; startedAt?: number };
+  goalIteration?: { goalId: string; round: number; startedAt?: number; kind?: 'adjust' | 'resume' };
   meta?: {
     seconds?: number;
     steps?: number;
