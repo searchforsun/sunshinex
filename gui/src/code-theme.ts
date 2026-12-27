@@ -4,6 +4,8 @@
  */
 import { notifyUiPref } from './ui-pref-sync';
 import { mixHex, PALETTE_THEMES, type PaletteTokens, type ThemeMode } from './palette';
+import { entryTexts } from './i18n';
+import type { MessageKey } from './i18n';
 
 export interface CodeTokens {
   readonly bg: string;
@@ -70,11 +72,17 @@ const DEFAULT_SYNTAX_DARK = {
   name: '#63a8f8',
 } as const;
 
+/** 词库 key → 双语名（entryTexts 直读注册表，不随当前语言；代码主题名在模块期按此合成双语面） */
+function namePairOf(key: MessageKey): { en: string; zh: string } {
+  const texts = entryTexts(key);
+  return { en: texts?.text.en ?? key, zh: texts?.text.zh ?? key };
+}
+
 function buildCodeTheme(
   slot: ThemeMode,
   src: ThemeMode,
   t: (typeof PALETTE_THEMES)[number],
-  suffix?: { en: string; zh: string },
+  suffix?: MessageKey,
 ): CodeTheme {
   const p = t[src];
   const isDefault = t.family === 'default';
@@ -82,11 +90,12 @@ function buildCodeTheme(
   const surface = isDefault ? (src === 'light' ? '#ffffff' : '#181818') : p.surface;
   const fg = p.fg;
   const syn = isDefault ? (src === 'light' ? DEFAULT_SYNTAX_LIGHT : DEFAULT_SYNTAX_DARK) : syntaxOf(src, p);
+  const baseName = namePairOf(t.name);
   if (slot === src) {
     return {
       id: `${slot}-${t.family}`,
       mode: slot,
-      name: t.name,
+      name: baseName,
       tokens: {
         bg,
         surface,
@@ -98,10 +107,11 @@ function buildCodeTheme(
       },
     };
   }
+  const suffixName = namePairOf(suffix!);
   return {
     id: `${slot}-x-${src}-${t.family}`,
     mode: slot,
-    name: suffix === undefined ? t.name : { en: `${t.name.en} ${suffix.en}`, zh: `${t.name.zh}${suffix.zh}` },
+    name: { en: `${baseName.en} ${suffixName.en}`, zh: `${baseName.zh}${suffixName.zh}` },
     tokens: {
       bg,
       surface,
@@ -115,18 +125,18 @@ function buildCodeTheme(
 }
 
 /** 跨极性补充：亮色界面可选少量暗色代码主题，暗色界面可选少量亮色代码主题 */
-const CROSS_THEMES: Record<ThemeMode, ReadonlyArray<{ family: string; en: string; zh: string }>> = {
+const CROSS_THEMES: Record<ThemeMode, ReadonlyArray<{ family: string; suffix: MessageKey }>> = {
   light: [
-    { family: 'vscode', en: 'Dark', zh: ' 暗色' },
-    { family: 'one', en: 'Dark', zh: ' 暗色' },
-    { family: 'monokai', en: 'Dark', zh: ' 暗色' },
-    { family: 'dracula', en: 'Dark', zh: ' 暗色' },
+    { family: 'vscode', suffix: 'settings.codeTheme.crossSuffix.dark' },
+    { family: 'one', suffix: 'settings.codeTheme.crossSuffix.dark' },
+    { family: 'monokai', suffix: 'settings.codeTheme.crossSuffix.dark' },
+    { family: 'dracula', suffix: 'settings.codeTheme.crossSuffix.dark' },
   ],
   dark: [
-    { family: 'vscode', en: 'Light', zh: ' 亮色' },
-    { family: 'github', en: 'Light', zh: ' 亮色' },
-    { family: 'solarized', en: 'Light', zh: ' 亮色' },
-    { family: 'one', en: 'Light', zh: ' 亮色' },
+    { family: 'vscode', suffix: 'settings.codeTheme.crossSuffix.light' },
+    { family: 'github', suffix: 'settings.codeTheme.crossSuffix.light' },
+    { family: 'solarized', suffix: 'settings.codeTheme.crossSuffix.light' },
+    { family: 'one', suffix: 'settings.codeTheme.crossSuffix.light' },
   ],
 };
 
@@ -137,7 +147,7 @@ export const CODE_THEMES: readonly CodeTheme[] = [
   ...BASE_CODE_FAMILIES.flatMap((t) => [buildCodeTheme('light', 'light', t), buildCodeTheme('dark', 'dark', t)]),
   ...(['light', 'dark'] as const).flatMap((slot) => {
     const src: ThemeMode = slot === 'light' ? 'dark' : 'light';
-    return CROSS_THEMES[slot].map((c) => buildCodeTheme(slot, src, BY_FAMILY.get(c.family)!, { en: c.en, zh: c.zh }));
+    return CROSS_THEMES[slot].map((c) => buildCodeTheme(slot, src, BY_FAMILY.get(c.family)!, c.suffix));
   }),
 ];
 

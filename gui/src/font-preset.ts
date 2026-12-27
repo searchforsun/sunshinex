@@ -7,6 +7,7 @@
  */
 import { notifyUiPref } from './ui-pref-sync';
 import { isSystemFontAvailable } from './font-availability';
+import type { MessageKey } from './i18n';
 
 export type FontPreset =
   | 'default' | 'serif' | 'noto-serif' | 'roomy' | 'mono' | 'geist-ui' | 'system-mono-ui'
@@ -76,32 +77,33 @@ const ALL_VARS = [...new Set(Object.values(PRESETS).flatMap((v) => Object.keys(v
 
 export interface FontPresetChoice {
   readonly v: FontPreset;
-  readonly l: { en: string; zh: string };
+  /** 选项名=词库 key（渲染期 msg 求值） */
+  readonly l: MessageKey;
   /** 本机系统字族候选名：全部缺失则下拉隐藏（内置字族/系统字栈/通用回退不填） */
   readonly systemProbes?: readonly string[];
 }
 
 export const FONT_PRESET_CHOICES: ReadonlyArray<FontPresetChoice> = [
-  { v: 'default', l: { en: 'Default', zh: '默认' } },
-  { v: 'serif', l: { en: 'Serif reading', zh: '衬线阅读' } },
-  { v: 'noto-serif', l: { en: 'Noto Serif', zh: '思源宋体' }, systemProbes: ['Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC'] },
-  { v: 'roomy', l: { en: 'Roomy', zh: '宽松' } },
-  { v: 'mono', l: { en: 'Terminal mono', zh: '终端等宽界面' } },
-  { v: 'geist-ui', l: { en: 'Geist Mono', zh: 'Geist Mono' } },
-  { v: 'system-mono-ui', l: { en: 'System mono', zh: '系统等宽界面' } },
-  { v: 'inter', l: { en: 'Inter', zh: 'Inter' } },
-  { v: 'geist-sans', l: { en: 'Geist', zh: 'Geist' } },
-  { v: 'roboto', l: { en: 'Roboto', zh: 'Roboto' } },
-  { v: 'source-sans', l: { en: 'Source Sans', zh: '思源黑体 Source Sans' } },
-  { v: 'ibm-plex-sans', l: { en: 'IBM Plex Sans', zh: 'IBM Plex Sans' } },
-  { v: 'mona-sans', l: { en: 'Mona Sans', zh: 'Mona Sans' } },
-  { v: 'atkinson-legible', l: { en: 'Atkinson Hyperlegible', zh: 'Atkinson Hyperlegible' } },
-  { v: 'lora', l: { en: 'Lora', zh: 'Lora' } },
-  { v: 'yahei', l: { en: 'Microsoft YaHei', zh: '微软雅黑' }, systemProbes: ['Microsoft YaHei'] },
-  { v: 'pingfang', l: { en: 'PingFang SC', zh: '苹方' }, systemProbes: ['PingFang SC'] },
-  { v: 'noto-sans', l: { en: 'Noto Sans', zh: '思源黑体' }, systemProbes: ['Noto Sans SC', 'Noto Sans CJK SC'] },
-  { v: 'misans', l: { en: 'MiSans', zh: '小米 MiSans' }, systemProbes: ['MiSans'] },
-  { v: 'lxgw-wenkai', l: { en: 'LXGW WenKai', zh: '霞鹜文楷' }, systemProbes: ['LXGW WenKai', 'LXGW WenKai Screen'] },
+  { v: 'default', l: 'settings.fontPreset.default' },
+  { v: 'serif', l: 'settings.fontPreset.serif' },
+  { v: 'noto-serif', l: 'settings.fontPreset.notoSerif', systemProbes: ['Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC'] },
+  { v: 'roomy', l: 'settings.fontPreset.roomy' },
+  { v: 'mono', l: 'settings.fontPreset.mono' },
+  { v: 'geist-ui', l: 'settings.fontPreset.geistUi' },
+  { v: 'system-mono-ui', l: 'settings.fontPreset.systemMonoUi' },
+  { v: 'inter', l: 'settings.fontPreset.inter' },
+  { v: 'geist-sans', l: 'settings.fontPreset.geistSans' },
+  { v: 'roboto', l: 'settings.fontPreset.roboto' },
+  { v: 'source-sans', l: 'settings.fontPreset.sourceSans' },
+  { v: 'ibm-plex-sans', l: 'settings.fontPreset.ibmPlexSans' },
+  { v: 'mona-sans', l: 'settings.fontPreset.monaSans' },
+  { v: 'atkinson-legible', l: 'settings.fontPreset.atkinsonLegible' },
+  { v: 'lora', l: 'settings.fontPreset.lora' },
+  { v: 'yahei', l: 'settings.fontPreset.yahei', systemProbes: ['Microsoft YaHei'] },
+  { v: 'pingfang', l: 'settings.fontPreset.pingfang', systemProbes: ['PingFang SC'] },
+  { v: 'noto-sans', l: 'settings.fontPreset.notoSans', systemProbes: ['Noto Sans SC', 'Noto Sans CJK SC'] },
+  { v: 'misans', l: 'settings.fontPreset.misans', systemProbes: ['MiSans'] },
+  { v: 'lxgw-wenkai', l: 'settings.fontPreset.lxgwWenkai', systemProbes: ['LXGW WenKai', 'LXGW WenKai Screen'] },
 ];
 
 /** 下拉可选清单：隐藏本机缺失的系统字族；当前选中项恒保留（跨机同步设置时触发器不空） */

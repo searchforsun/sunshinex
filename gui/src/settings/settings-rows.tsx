@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { Select } from '../components/controls';
 import { Switch } from './components';
-import { t } from '../i18n';
+import { describe, msg, t } from '../i18n';
 import { applyTheme, currentTheme, readThemePref, watchSystemTheme, watchThemeChange } from '../theme';
 import type { ThemePref } from '../theme';
 import { applyZoom, readZoomPref } from '../ui-zoom';
@@ -43,14 +43,14 @@ function FontRow(): JSX.Element {
     <div className="sx-setting-row sx-theme-preview-row" data-setting-key="font">
       <div className="sx-theme-head">
         <div className="sx-setting-main">
-          <div className="sx-setting-title"><span className="sx-setting-label">{t('UI font', '界面字体')}</span></div>
-          <p className="sx-setting-desc">{t('Font family and typography rhythm for interface text.', '界面文字的字族与排版节奏。')}</p>
+          <div className="sx-setting-title"><span className="sx-setting-label">{msg('settings.row.font')}</span></div>
+          <p className="sx-setting-desc">{describe('settings.row.font')}</p>
         </div>
         <div className="sx-setting-ctl">
           <Select
             ariaLabel="UI font"
             value={pref}
-            options={visibleFontPresetChoices(pref).map((p) => ({ v: p.v, l: t(p.l.en, p.l.zh) }))}
+            options={visibleFontPresetChoices(pref).map((p) => ({ v: p.v, l: msg(p.l) }))}
             onChange={(id) => {
               const next = id as FontPreset;
               setPref(next);
@@ -64,9 +64,9 @@ function FontRow(): JSX.Element {
         style={{ fontFamily: v['--font-ui'] ?? DEFAULT_UI_FAMILY, fontWeight: v['--fw-body'] ?? DEFAULT_BODY_WEIGHT, lineHeight: v['--f-body-lh'] ?? '1.7' }}
       >
         <div className="sx-theme-pv-font-body">
-          {t('The quick brown fox jumps over the lazy dog. 0123456789', 'The quick brown fox jumps over the lazy dog. 0123456789')}
+          {msg('settings.preview.fontBody')}
           <br />
-          {t('Clear, restrained, readable. !@#$%&*()[]{}<>+-=/', '界面字体预览：清晰、克制、易读。 !@#$%&*()[]{}<>+-=/')}
+          {msg('settings.preview.fontGlyphs')}
         </div>
         <div
           className="sx-theme-pv-font-tool"
@@ -129,18 +129,18 @@ function PaletteRow(): JSX.Element {
     <div className="sx-setting-row sx-theme-preview-row" data-setting-key="palette">
       <div className="sx-theme-head">
         <div className="sx-setting-main">
-          <div className="sx-setting-title"><span className="sx-setting-label">{t('Color theme', '配色主题')}</span></div>
+          <div className="sx-setting-title"><span className="sx-setting-label">{msg('settings.row.palette')}</span></div>
           <p className="sx-setting-desc">
             {mode === 'light'
-              ? t('Colors for light mode, following the interface theme automatically', '亮色模式下的界面配色，跟随界面主题自动切换')
-              : t('Colors for dark mode, following the interface theme automatically', '暗色模式下的界面配色，跟随界面主题自动切换')}
+              ? msg('settings.row.palette.descLight')
+              : msg('settings.row.palette.descDark')}
           </p>
         </div>
         <div className="sx-setting-ctl">
           <Select
             ariaLabel="Color theme"
             value={active}
-            options={palettesFor(mode).map((p) => ({ v: p.id, l: t(p.name.en, p.name.zh) }))}
+            options={palettesFor(mode).map((p) => ({ v: p.id, l: msg(p.name) }))}
             onChange={(id) => {
               setPalettePref(mode, id);
               setTick((n) => n + 1);
@@ -168,14 +168,14 @@ function CodeFontRow(): JSX.Element {
     <div className="sx-setting-row sx-theme-preview-row" data-setting-key="codefont">
       <div className="sx-theme-head">
         <div className="sx-setting-main">
-          <div className="sx-setting-title"><span className="sx-setting-label">{t('Code font', '代码字体')}</span></div>
-          <p className="sx-setting-desc">{t('Monospace font family for code blocks, file preview, diff, terminal and editors.', '代码块、文件预览、diff、终端与编辑器使用的等宽字族。')}</p>
+          <div className="sx-setting-title"><span className="sx-setting-label">{msg('settings.row.codeFont')}</span></div>
+          <p className="sx-setting-desc">{describe('settings.row.codeFont')}</p>
         </div>
         <div className="sx-setting-ctl">
           <Select
             ariaLabel="Code font"
             value={preset.id}
-            options={visibleCodeFontPresets(preset.id).map((p) => ({ v: p.id, l: t(p.en, p.zh) }))}
+            options={visibleCodeFontPresets(preset.id).map((p) => ({ v: p.id, l: msg(p.label) }))}
             onChange={(next) => {
               setId(next);
               applyCodeFont(next);
@@ -203,14 +203,14 @@ function BubbleThemeRow(): JSX.Element {
     <div className="sx-setting-row sx-theme-preview-row" data-setting-key="bubbletheme">
       <div className="sx-theme-head">
         <div className="sx-setting-main">
-          <div className="sx-setting-title"><span className="sx-setting-label">{t('Bubble theme', '气泡主题')}</span></div>
-          <p className="sx-setting-desc">{t('User message bubble style; follows the light/dark interface theme automatically.', '用户消息气泡主题；随界面主题自动切换亮/暗变体。')}</p>
+          <div className="sx-setting-title"><span className="sx-setting-label">{msg('settings.row.bubbleTheme')}</span></div>
+          <p className="sx-setting-desc">{describe('settings.row.bubbleTheme')}</p>
         </div>
         <div className="sx-setting-ctl">
           <Select
             ariaLabel="Bubble theme"
             value={id}
-            options={bubbleThemesFor(mode).map((p) => ({ v: p.id, l: t(p.name.en, p.name.zh) }))}
+            options={bubbleThemesFor(mode).map((p) => ({ v: p.id, l: msg(p.name) }))}
             onChange={(next) => {
               setBubbleTheme(mode, next);
               setTick((n) => n + 1);
@@ -223,9 +223,9 @@ function BubbleThemeRow(): JSX.Element {
           className="sx-theme-pv-bubble-user"
           style={{ background: tokens.bg, color: tokens.fg }}
         >
-          {t('Bubble theme preview: how does this reply look?', '气泡主题预览：这条消息看起来怎么样？')}
+          {msg('settings.preview.bubbleUser')}
         </div>
-        <div className="sx-theme-pv-bubble-bot">{t('Assistant response stays on the page surface.', '助手回复保持页面背景色。')}</div>
+        <div className="sx-theme-pv-bubble-bot">{msg('settings.preview.bubbleBot')}</div>
       </div>
     </div>
   );
@@ -243,8 +243,8 @@ function CodeThemeRow(): JSX.Element {
     <div className="sx-setting-row sx-theme-preview-row" data-setting-key="codetheme">
       <div className="sx-theme-head">
         <div className="sx-setting-main">
-          <div className="sx-setting-title"><span className="sx-setting-label">{t('Code theme', '代码主题')}</span></div>
-          <p className="sx-setting-desc">{t('Code block, file preview and diff colors; follows the light/dark interface theme automatically.', '代码块、文件预览与 diff 配色；随界面主题自动切换亮/暗变体。')}</p>
+          <div className="sx-setting-title"><span className="sx-setting-label">{msg('settings.row.codeTheme')}</span></div>
+          <p className="sx-setting-desc">{describe('settings.row.codeTheme')}</p>
         </div>
         <div className="sx-setting-ctl">
           <Select
@@ -295,9 +295,9 @@ function AppBackgroundRow(): JSX.Element {
     };
   }, []);
   const options = [
-    { v: 'none', l: t('Select image', '选择图片') },
-    ...APP_BG_PRESETS.map((p) => ({ v: p.id, l: t(p.en, p.zh) })),
-    ...(custom !== '' ? [{ v: 'custom', l: t('Custom image', '自定义图片') }] : []),
+    { v: 'none', l: msg('settings.appBg.selectImage') },
+    ...APP_BG_PRESETS.map((p) => ({ v: p.id, l: msg(p.label) })),
+    ...(custom !== '' ? [{ v: 'custom', l: msg('settings.appBg.customImage') }] : []),
   ];
   const image = appBgImageFor(preset, custom);
   const onUpload = (e: React.ChangeEvent<HTMLInputElement>): void => {
@@ -311,18 +311,18 @@ function AppBackgroundRow(): JSX.Element {
         const stored = setAppBgCustom(dataUrl);
         setCustom(dataUrl);
         setPreset('custom');
-        if (!stored) setError(t('Image is too large to persist; active for this session only.', '图片过大无法持久保存，仅本次会话生效。'));
+        if (!stored) setError(msg('settings.appBg.errorTooLarge'));
       },
-      () => setError(t('Failed to read image.', '读取图片失败。')),
+      () => setError(msg('settings.appBg.errorReadFailed')),
     ).finally(() => setBusy(false));
   };
   return (
     <div className="sx-setting-row sx-theme-preview-row" data-setting-key="appbackground">
       <div className="sx-theme-head">
         <div className="sx-setting-main">
-          <div className="sx-setting-title"><span className="sx-setting-label">{t('Background image', '背景图片')}</span></div>
+          <div className="sx-setting-title"><span className="sx-setting-label">{msg('settings.row.appBackground')}</span></div>
           <p className="sx-setting-desc">
-            {t('Global bottom background image with adjustable opacity; choose a preset or upload your own image.', '全局底层背景图片，可调节透明度；支持预置图片与上传自定义图片。')}
+            {describe('settings.row.appBackground')}
           </p>
         </div>
         <div className="sx-setting-ctl sx-bg-ctl">
@@ -338,13 +338,13 @@ function AppBackgroundRow(): JSX.Element {
           />
           <button type="button" className="sx-bg-upload" disabled={busy} onClick={() => fileRef.current?.click()}>
             <ImagePlus size={14} strokeWidth={1.75} aria-hidden="true" />
-            {busy ? t('Reading…', '读取中…') : t('Upload image', '上传图片')}
+            {busy ? msg('settings.appBg.reading') : msg('settings.appBg.upload')}
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="sx-bg-file-input" onChange={onUpload} aria-label="upload background image" />
         </div>
       </div>
       <div className="sx-bg-opacity-row">
-        <span>{t('Opacity', '透明度')}</span>
+        <span>{msg('settings.appBg.opacity')}</span>
         <input
           type="range"
           min={0}
@@ -370,7 +370,7 @@ function AppBackgroundRow(): JSX.Element {
           <div className="sx-bg-pv-side"><i /><i /><i /><i /></div>
           <div className="sx-bg-pv-main"><i /><i /><i /><i /></div>
         </div>
-        {image === '' && <span className="sx-bg-pv-empty">{t('No background image', '未设置背景图片')}</span>}
+        {image === '' && <span className="sx-bg-pv-empty">{msg('settings.appBg.emptyPreview')}</span>}
       </div>
     </div>
   );
@@ -384,18 +384,18 @@ function ThemeRow(): JSX.Element {
     <div className="sx-setting-row" data-setting-key="theme">
       <div className="sx-setting-main">
         <div className="sx-setting-title">
-          <span className="sx-setting-label">{t('Interface theme', '界面主题')}</span>
+          <span className="sx-setting-label">{msg('settings.row.theme')}</span>
         </div>
-        <p className="sx-setting-desc">{t('App theme color scheme: follow system / light / dark', '应用界面的主题配色')}</p>
+        <p className="sx-setting-desc">{describe('settings.row.theme')}</p>
       </div>
       <div className="sx-setting-ctl">
       <Select
         ariaLabel="theme"
         value={pref}
         options={[
-          { v: 'system', l: t('System', '跟随系统') },
-          { v: 'light', l: t('Light theme', '浅色主题') },
-          { v: 'dark', l: t('Dark theme', '深色主题') },
+          { v: 'system', l: msg('settings.theme.system') },
+          { v: 'light', l: msg('settings.theme.light') },
+          { v: 'dark', l: msg('settings.theme.dark') },
         ]}
         onChange={(v) => {
           setPref(v as ThemePref);
@@ -414,9 +414,9 @@ function ZoomRow(): JSX.Element {
     <div className="sx-setting-row" data-setting-key="zoom">
       <div className="sx-setting-main">
         <div className="sx-setting-title">
-          <span className="sx-setting-label">{t('UI zoom', '界面放缩')}</span>
+          <span className="sx-setting-label">{msg('settings.row.zoom')}</span>
         </div>
-        <p className="sx-setting-desc">{t('Global zoom for fonts / icons / layout', '全局放缩字体/图标/布局')}</p>
+        <p className="sx-setting-desc">{describe('settings.row.zoom')}</p>
       </div>
       <div className="sx-setting-ctl">
         <Select
@@ -512,8 +512,8 @@ function DarkSurfaceRow({ label, desc, aria, read, apply }: {
  *  (时刻保留)、会话悬停卡/tooltip 隐轮次步数;主对话与子智能体面同口径 */
 const UsageStatsRow = (): JSX.Element => (
   <DarkSurfaceRow
-    label={t('Usage stats', '用量统计')}
-    desc={t('Show steps, turns, and token counts in the context popover, run footers, and session cards.', '显示上下文弹层、轮尾与会话卡中的步数、轮次和 tokens 数量。')}
+    label={msg('settings.row.usageStats')}
+    desc={describe('settings.row.usageStats') ?? ''}
     aria="usage stats"
     read={readUsageStats}
     apply={applyUsageStats}
@@ -524,8 +524,8 @@ const UsageStatsRow = (): JSX.Element => (
  *  不渲染;产物仍登记在 runmeta(产物库页签/回放不受影响,只收渲染层)。持久经 artifact-cards.ts */
 const ArtifactCardsRow = (): JSX.Element => (
   <DarkSurfaceRow
-    label={t('Artifact cards', '产物卡')}
-    desc={t('Show the artifact cards at the end of each turn in the chat. Artifacts stay registered and visible in the Artifacts tab.', '在对话每轮末尾展示产物卡片。产物仍会登记，可在产物页签查看。')}
+    label={msg('settings.row.artifactCards')}
+    desc={describe('settings.row.artifactCards') ?? ''}
     aria="artifact cards"
     read={readArtifactCards}
     apply={applyArtifactCards}
@@ -537,8 +537,8 @@ const ArtifactCardsRow = (): JSX.Element => (
  *  显示 diff 卡条」):关=正文轮末改动卡条整块不渲染;改动仍登记在 runmeta(审查页不受影响) */
 const ChangeCardsRow = (): JSX.Element => (
   <DarkSurfaceRow
-    label={t('Change cards', '改动卡')}
-    desc={t('Show the change cards at the end of each turn in the chat. Changes stay registered and visible in review.', '在对话每轮末尾展示改动卡条。改动仍会登记，可在审查页查看。')}
+    label={msg('settings.row.changeCards')}
+    desc={describe('settings.row.changeCards') ?? ''}
     aria="change cards"
     read={readChangeCards}
     apply={applyChangeCards}
@@ -549,8 +549,8 @@ const ChangeCardsRow = (): JSX.Element => (
  *  关=侧栏会话行悬浮信息卡不渲染 */
 const SessionInfoCardsRow = (): JSX.Element => (
   <DarkSurfaceRow
-    label={t('Session info card', '会话信息卡')}
-    desc={t('Show the hover card with the session path, branch, turns, and creation time in the sidebar.', '在侧栏会话行悬停时展示路径、分支、轮次与建档时刻卡片。')}
+    label={msg('settings.row.sessionInfoCards')}
+    desc={describe('settings.row.sessionInfoCards') ?? ''}
     aria="session info card"
     read={readSessionInfoCards}
     apply={applySessionInfoCards}
@@ -560,8 +560,8 @@ const SessionInfoCardsRow = (): JSX.Element => (
  *  (隐藏终端/高级设置/工程详情类入口);开=完整工程能力。持久经 developer-mode.ts */
 const DeveloperModeRow = (): JSX.Element => (
   <DarkSurfaceRow
-    label={t('Developer mode', '开发者模式')}
-    desc={t('Show terminal, advanced settings, and other tools for developers.', '显示终端、高级设置等面向开发者的能力。')}
+    label={msg('settings.row.developerMode')}
+    desc={describe('settings.row.developerMode') ?? ''}
     aria="developer mode"
     read={readDeveloperMode}
     apply={applyDeveloperMode}
@@ -573,8 +573,8 @@ const DeveloperModeRow = (): JSX.Element => (
  *  运行中只显既有聚合行+当前运行行,跑完平滑并入;逃逸面=spawn/团队全家/ask/exit_plan/task_stop */
 const ConciseModeRow = (): JSX.Element => (
   <DarkSurfaceRow
-    label={t('Concise mode', '简洁模式')}
-    desc={t('Fold tool and thinking rows into one summary line.', '工具与思考行折叠为一条总结，跑完即并入。')}
+    label={msg('settings.row.conciseMode')}
+    desc={describe('settings.row.conciseMode') ?? ''}
     aria="concise mode"
     read={readConciseMode}
     apply={applyConciseMode}
@@ -587,10 +587,10 @@ function UiModeRow(): JSX.Element {  const mode = useUiMode();
     <div className="sx-setting-row">
       <div className="sx-setting-main">
         <div className="sx-setting-title">
-          <span className="sx-setting-label">{t('Interface mode', '界面模式')}</span>
+          <span className="sx-setting-label">{msg('settings.row.uiMode')}</span>
         </div>
         <p className="sx-setting-desc">
-          {t('Office mode focuses on action summaries and results; coding mode shows commands, output, and code change details.', '办公模式侧重操作摘要与结果；编程模式显示命令、输出和代码变更详情。')}
+          {describe('settings.row.uiMode')}
         </p>
       </div>
       <div className="sx-setting-ctl">
@@ -598,8 +598,8 @@ function UiModeRow(): JSX.Element {  const mode = useUiMode();
           ariaLabel="interface mode"
           value={mode}
           options={[
-            { v: 'code', l: t('Coding', '编程模式') },
-            { v: 'office', l: t('Office', '办公模式') },
+            { v: 'code', l: msg('settings.uiMode.coding') },
+            { v: 'office', l: msg('settings.uiMode.office') },
           ]}
           onChange={(v) => applyUiMode(v as UiMode)}
         />
@@ -610,8 +610,8 @@ function UiModeRow(): JSX.Element {  const mode = useUiMode();
 
 const UiFontRow = (): JSX.Element => (
   <FontSizeRow
-    label={t('UI font size', '界面字号')}
-    desc={t('Adjust the text size of the app interface; icons and layout are not affected.', '调整应用界面的文字大小，图标和布局尺寸不受影响。')}
+    label={msg('settings.row.uiFontSize')}
+    desc={describe('settings.row.uiFontSize') ?? ''}
     aria="ui font size"
     choices={UI_FONT_CHOICES}
     read={readUiFontSize}
@@ -621,8 +621,8 @@ const UiFontRow = (): JSX.Element => (
 
 const CodeFontSizeRow = (): JSX.Element => (
   <FontSizeRow
-    label={t('Code font size', '代码字号')}
-    desc={t('Adjust the size of code blocks, file previews, and diff views.', '调整代码块、文件预览和差异视图的字号。')}
+    label={msg('settings.row.codeFontSize')}
+    desc={describe('settings.row.codeFontSize') ?? ''}
     aria="code font size"
     choices={CODE_FONT_CHOICES}
     read={readCodeFontSize}

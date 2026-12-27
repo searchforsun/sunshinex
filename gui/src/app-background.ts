@@ -4,6 +4,7 @@
  * （离线可用、随主题色可读）；自定义图经 canvas 压缩后存 localStorage（不随公共档同步）。
  */
 import { notifyUiPref } from './ui-pref-sync';
+import type { MessageKey } from './i18n';
 
 function svgUri(svg: string): string {
   const raw = svg.replace(/\s+/g, ' ').trim();
@@ -19,8 +20,8 @@ function svgUri(svg: string): string {
 
 export interface AppBgPreset {
   readonly id: string;
-  readonly en: string;
-  readonly zh: string;
+  /** 预置图名=词库 key（渲染期 msg 求值） */
+  readonly label: MessageKey;
   /** 亮色主题专用：偏亮底色 */
   readonly light: string;
   /** 暗色主题专用：偏暗底色 */
@@ -62,14 +63,14 @@ const SVG_PAPER_LIGHT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16
 const SVG_PAPER_DARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24201b"/><stop offset=".5" stop-color="#2f2922"/><stop offset="1" stop-color="#3b3329"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#w)"/><g opacity=".35" stroke="#9c8768" stroke-width="2" fill="none"><path d="M0 160 C300 130 560 210 860 160 S1360 120 1600 180"/><path d="M0 300 C340 270 620 350 960 290 S1400 260 1600 320"/><path d="M0 440 C340 410 620 490 960 430 S1400 400 1600 460"/><path d="M0 580 C340 550 620 630 960 570 S1400 540 1600 600"/></g><circle cx="1330" cy="760" r="230" fill="#d59b61" opacity=".12"/><circle cx="180" cy="820" r="180" fill="#8ea6c8" opacity=".12"/></svg>`;
 
 export const APP_BG_PRESETS: readonly AppBgPreset[] = [
-  { id: 'aurora', en: 'Aurora', zh: '极光', light: svgUri(SVG_AURORA_LIGHT), dark: svgUri(SVG_AURORA_DARK) },
-  { id: 'dusk', en: 'Dusk', zh: '暮山', light: svgUri(SVG_DUSK_LIGHT), dark: svgUri(SVG_DUSK_DARK) },
-  { id: 'ocean', en: 'Ocean', zh: '海岸', light: svgUri(SVG_OCEAN_LIGHT), dark: svgUri(SVG_OCEAN_DARK) },
-  { id: 'forest', en: 'Forest', zh: '森林', light: svgUri(SVG_FOREST_LIGHT), dark: svgUri(SVG_FOREST_DARK) },
-  { id: 'sakura', en: 'Sakura', zh: '樱', light: svgUri(SVG_SAKURA_LIGHT), dark: svgUri(SVG_SAKURA_DARK) },
-  { id: 'starry', en: 'Starry', zh: '星空', light: svgUri(SVG_STARRY_LIGHT), dark: svgUri(SVG_STARRY_DARK) },
-  { id: 'minimal', en: 'Minimal', zh: '极简', light: svgUri(SVG_MINIMAL_LIGHT), dark: svgUri(SVG_MINIMAL_DARK) },
-  { id: 'paper', en: 'Paper', zh: '纸感', light: svgUri(SVG_PAPER_LIGHT), dark: svgUri(SVG_PAPER_DARK) },
+  { id: 'aurora', label: 'settings.appBg.aurora', light: svgUri(SVG_AURORA_LIGHT), dark: svgUri(SVG_AURORA_DARK) },
+  { id: 'dusk', label: 'settings.appBg.dusk', light: svgUri(SVG_DUSK_LIGHT), dark: svgUri(SVG_DUSK_DARK) },
+  { id: 'ocean', label: 'settings.appBg.ocean', light: svgUri(SVG_OCEAN_LIGHT), dark: svgUri(SVG_OCEAN_DARK) },
+  { id: 'forest', label: 'settings.appBg.forest', light: svgUri(SVG_FOREST_LIGHT), dark: svgUri(SVG_FOREST_DARK) },
+  { id: 'sakura', label: 'settings.appBg.sakura', light: svgUri(SVG_SAKURA_LIGHT), dark: svgUri(SVG_SAKURA_DARK) },
+  { id: 'starry', label: 'settings.appBg.starry', light: svgUri(SVG_STARRY_LIGHT), dark: svgUri(SVG_STARRY_DARK) },
+  { id: 'minimal', label: 'settings.appBg.minimal', light: svgUri(SVG_MINIMAL_LIGHT), dark: svgUri(SVG_MINIMAL_DARK) },
+  { id: 'paper', label: 'settings.appBg.paper', light: svgUri(SVG_PAPER_LIGHT), dark: svgUri(SVG_PAPER_DARK) },
 ];
 
 const PRESET_KEY = 'sunshinex.app-bg-preset';

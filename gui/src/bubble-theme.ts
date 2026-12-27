@@ -5,6 +5,7 @@
  */
 import { notifyUiPref } from './ui-pref-sync';
 import { currentPalette, mixHex, PALETTE_THEMES, type ThemeMode } from './palette';
+import type { MessageKey } from './i18n';
 
 export interface BubbleTokens {
   readonly bg: string;
@@ -15,7 +16,8 @@ export interface BubbleTokens {
 export interface BubbleTheme {
   readonly id: string;
   readonly mode: ThemeMode;
-  readonly name: { readonly en: string; readonly zh: string };
+  /** 气泡主题名=词库 key（渲染期 msg 求值） */
+  readonly name: MessageKey;
   readonly tokens: BubbleTokens;
 }
 
@@ -36,42 +38,41 @@ const INVERSE_TOKENS: Record<ThemeMode, BubbleTokens> = {
 /** 颜色命名气泡主题（亮/暗各一对 bg/fg）；色相覆盖蓝/紫/绿/粉/琥珀/青/石墨，避免近义重复 */
 const COLOR_SPECS: ReadonlyArray<{
   id: string;
-  en: string;
-  zh: string;
+  name: MessageKey;
   light: readonly [string, string];
   dark: readonly [string, string];
 }> = [
-  { id: 'blue', en: 'Blue', zh: '蓝色', light: ['#e6efff', '#1e3a8a'], dark: ['#162a4a', '#dbeafe'] },
-  { id: 'sky', en: 'Sky', zh: '天蓝', light: ['#e2f2ff', '#0c4a6e'], dark: ['#112b3d', '#d4ecff'] },
-  { id: 'indigo', en: 'Indigo', zh: '靛蓝', light: ['#e8eaff', '#312e81'], dark: ['#1d2146', '#e0e7ff'] },
-  { id: 'purple', en: 'Purple', zh: '紫色', light: ['#f1e9ff', '#4c1d95'], dark: ['#2d2145', '#ede9fe'] },
-  { id: 'lavender', en: 'Lavender', zh: '薰衣草', light: ['#f3f0ff', '#5b21b6'], dark: ['#29213f', '#ede9fe'] },
-  { id: 'pink', en: 'Pink', zh: '粉色', light: ['#fdeaf3', '#831843'], dark: ['#3f1d30', '#fce7f3'] },
-  { id: 'rose', en: 'Rose', zh: '玫瑰', light: ['#ffe9ef', '#881337'], dark: ['#3d1a24', '#ffe4e6'] },
-  { id: 'coral', en: 'Coral', zh: '珊瑚', light: ['#ffeae3', '#7c2d12'], dark: ['#3b211a', '#ffedd5'] },
-  { id: 'peach', en: 'Peach', zh: '蜜桃', light: ['#fff0df', '#9a3412'], dark: ['#3a2818', '#ffedd5'] },
-  { id: 'amber', en: 'Amber', zh: '琥珀', light: ['#fff3dc', '#78350f'], dark: ['#3b2a12', '#fef3c7'] },
-  { id: 'lemon', en: 'Lemon', zh: '柠檬', light: ['#fff8d9', '#713f12'], dark: ['#362f14', '#fef9c3'] },
-  { id: 'lime', en: 'Lime', zh: '青柠', light: ['#eefbe0', '#365314'], dark: ['#23311a', '#ecfccb'] },
-  { id: 'green', en: 'Green', zh: '绿色', light: ['#e6f6ec', '#14532d'], dark: ['#173225', '#dcfce7'] },
-  { id: 'emerald', en: 'Emerald', zh: '翡翠', light: ['#e0f7ee', '#064e3b'], dark: ['#113229', '#d1fae5'] },
-  { id: 'teal', en: 'Teal', zh: '青色', light: ['#e0f5f4', '#134e4a'], dark: ['#123335', '#ccfbf1'] },
-  { id: 'graphite', en: 'Graphite', zh: '石墨', light: ['#eceef2', '#1f2937'], dark: ['#2b3038', '#e5e7eb'] },
+  { id: 'blue', name: 'settings.bubbleTheme.blue', light: ['#e6efff', '#1e3a8a'], dark: ['#162a4a', '#dbeafe'] },
+  { id: 'sky', name: 'settings.bubbleTheme.sky', light: ['#e2f2ff', '#0c4a6e'], dark: ['#112b3d', '#d4ecff'] },
+  { id: 'indigo', name: 'settings.bubbleTheme.indigo', light: ['#e8eaff', '#312e81'], dark: ['#1d2146', '#e0e7ff'] },
+  { id: 'purple', name: 'settings.bubbleTheme.purple', light: ['#f1e9ff', '#4c1d95'], dark: ['#2d2145', '#ede9fe'] },
+  { id: 'lavender', name: 'settings.bubbleTheme.lavender', light: ['#f3f0ff', '#5b21b6'], dark: ['#29213f', '#ede9fe'] },
+  { id: 'pink', name: 'settings.bubbleTheme.pink', light: ['#fdeaf3', '#831843'], dark: ['#3f1d30', '#fce7f3'] },
+  { id: 'rose', name: 'settings.bubbleTheme.rose', light: ['#ffe9ef', '#881337'], dark: ['#3d1a24', '#ffe4e6'] },
+  { id: 'coral', name: 'settings.bubbleTheme.coral', light: ['#ffeae3', '#7c2d12'], dark: ['#3b211a', '#ffedd5'] },
+  { id: 'peach', name: 'settings.bubbleTheme.peach', light: ['#fff0df', '#9a3412'], dark: ['#3a2818', '#ffedd5'] },
+  { id: 'amber', name: 'settings.bubbleTheme.amber', light: ['#fff3dc', '#78350f'], dark: ['#3b2a12', '#fef3c7'] },
+  { id: 'lemon', name: 'settings.bubbleTheme.lemon', light: ['#fff8d9', '#713f12'], dark: ['#362f14', '#fef9c3'] },
+  { id: 'lime', name: 'settings.bubbleTheme.lime', light: ['#eefbe0', '#365314'], dark: ['#23311a', '#ecfccb'] },
+  { id: 'green', name: 'settings.bubbleTheme.green', light: ['#e6f6ec', '#14532d'], dark: ['#173225', '#dcfce7'] },
+  { id: 'emerald', name: 'settings.bubbleTheme.emerald', light: ['#e0f7ee', '#064e3b'], dark: ['#113229', '#d1fae5'] },
+  { id: 'teal', name: 'settings.bubbleTheme.teal', light: ['#e0f5f4', '#134e4a'], dark: ['#123335', '#ccfbf1'] },
+  { id: 'graphite', name: 'settings.bubbleTheme.graphite', light: ['#eceef2', '#1f2937'], dark: ['#2b3038', '#e5e7eb'] },
 ];
 
 /** 跨极性气泡：亮色界面可选的深色气泡 / 暗色界面可选的浅色气泡 */
-const CROSS_SPECS: Record<ThemeMode, ReadonlyArray<{ id: string; en: string; zh: string; bg: string; fg: string }>> = {
+const CROSS_SPECS: Record<ThemeMode, ReadonlyArray<{ id: string; name: MessageKey; bg: string; fg: string }>> = {
   light: [
-    { id: 'navy', en: 'Navy', zh: '藏青', bg: '#1e3a8a', fg: '#eff6ff' },
-    { id: 'deep-purple', en: 'Deep Purple', zh: '深紫', bg: '#4c1d95', fg: '#f5f3ff' },
-    { id: 'forest', en: 'Forest', zh: '墨绿', bg: '#14532d', fg: '#f0fdf4' },
-    { id: 'wine', en: 'Wine', zh: '酒红', bg: '#7f1d1d', fg: '#fef2f2' },
+    { id: 'navy', name: 'settings.bubbleTheme.navy', bg: '#1e3a8a', fg: '#eff6ff' },
+    { id: 'deep-purple', name: 'settings.bubbleTheme.deepPurple', bg: '#4c1d95', fg: '#f5f3ff' },
+    { id: 'forest', name: 'settings.bubbleTheme.forest', bg: '#14532d', fg: '#f0fdf4' },
+    { id: 'wine', name: 'settings.bubbleTheme.wine', bg: '#7f1d1d', fg: '#fef2f2' },
   ],
   dark: [
-    { id: 'light-blue', en: 'Light Blue', zh: '浅蓝', bg: '#dbeafe', fg: '#1e3a8a' },
-    { id: 'lilac', en: 'Lilac', zh: '丁香紫', bg: '#ede9fe', fg: '#4c1d95' },
-    { id: 'mint', en: 'Mint', zh: '浅绿', bg: '#dcfce7', fg: '#14532d' },
-    { id: 'cream', en: 'Cream', zh: '奶油黄', bg: '#fef3c7', fg: '#78350f' },
+    { id: 'light-blue', name: 'settings.bubbleTheme.lightBlue', bg: '#dbeafe', fg: '#1e3a8a' },
+    { id: 'lilac', name: 'settings.bubbleTheme.lilac', bg: '#ede9fe', fg: '#4c1d95' },
+    { id: 'mint', name: 'settings.bubbleTheme.mint', bg: '#dcfce7', fg: '#14532d' },
+    { id: 'cream', name: 'settings.bubbleTheme.cream', bg: '#fef3c7', fg: '#78350f' },
   ],
 };
 
@@ -80,25 +81,25 @@ export const BUBBLE_THEMES: readonly BubbleTheme[] = (['light', 'dark'] as const
   const defaultTheme: BubbleTheme = {
     id: `${mode}-default`,
     mode,
-    name: { en: 'Default', zh: '默认' },
+    name: 'settings.bubbleTheme.default',
     tokens: bubbleTokensFrom(base[mode].fg, base[mode].surface, mode),
   };
   const inverseTheme: BubbleTheme = {
     id: `${mode}-inverse`,
     mode,
-    name: mode === 'light' ? { en: 'Black', zh: '黑色' } : { en: 'White', zh: '白色' },
+    name: mode === 'light' ? 'settings.bubbleTheme.black' : 'settings.bubbleTheme.white',
     tokens: INVERSE_TOKENS[mode],
   };
   const colors = COLOR_SPECS.map((c): BubbleTheme => ({
     id: `${mode}-${c.id}`,
     mode,
-    name: { en: c.en, zh: c.zh },
+    name: c.name,
     tokens: bubbleTokens(c[mode][0], c[mode][1]),
   }));
   const cross = CROSS_SPECS[mode].map((c): BubbleTheme => ({
     id: `${mode}-${c.id}`,
     mode,
-    name: { en: c.en, zh: c.zh },
+    name: c.name,
     tokens: bubbleTokens(c.bg, c.fg),
   }));
   return [defaultTheme, inverseTheme, ...colors, ...cross];

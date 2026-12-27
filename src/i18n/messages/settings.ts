@@ -1,6 +1,31 @@
 import { defineMessages } from '../define';
 
 export const settingsMessages = defineMessages({
+  'settings.action.browse': {
+    params: {},
+    surface: 'label',
+    context: 'Settings path row pick button title prefix followed by the row key',
+  },
+  'settings.action.chooseFile': {
+    params: {},
+    surface: 'label',
+    context: 'Settings path row pick button title for choosing a file',
+  },
+  'settings.action.chooseFolder': {
+    params: {},
+    surface: 'label',
+    context: 'Settings path row pick button title for choosing a folder',
+  },
+  'settings.action.confirmDelete': {
+    params: {},
+    surface: 'button',
+    context: 'Two-step delete button label in its armed confirmation state',
+  },
+  'settings.action.details': {
+    params: {},
+    surface: 'label',
+    context: 'Settings resource card collapsible details toggle label',
+  },
   'settings.agent.crossSessionMemory': {
     params: {},
     surface: 'label',
@@ -12,6 +37,336 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Agents form: switch label for running this role in a separate Git worktree',
     needsDescription: true,
+  },
+  'settings.appBg.aurora': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preset name: aurora',
+  },
+  'settings.appBg.customImage': {
+    params: {},
+    surface: 'label',
+    context: 'Background image select option for the uploaded custom image',
+  },
+  'settings.appBg.dusk': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preset name: dusk',
+  },
+  'settings.appBg.emptyPreview': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preview placeholder when no image is set',
+  },
+  'settings.appBg.errorReadFailed': {
+    params: {},
+    surface: 'error',
+    context: 'Background image upload error when the file cannot be read',
+  },
+  'settings.appBg.errorTooLarge': {
+    params: {},
+    surface: 'error',
+    context: 'Background image upload error when the image is too large to persist',
+  },
+  'settings.appBg.forest': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preset name: forest',
+  },
+  'settings.appBg.minimal': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preset name: minimal',
+  },
+  'settings.appBg.ocean': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preset name: ocean',
+  },
+  'settings.appBg.opacity': {
+    params: {},
+    surface: 'label',
+    context: 'Background image opacity slider label',
+  },
+  'settings.appBg.paper': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preset name: paper',
+  },
+  'settings.appBg.reading': {
+    params: {},
+    surface: 'label',
+    context: 'Background image upload button busy state label',
+  },
+  'settings.appBg.sakura': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preset name: sakura',
+  },
+  'settings.appBg.selectImage': {
+    params: {},
+    surface: 'label',
+    context: 'Background image select option that turns the background off',
+  },
+  'settings.appBg.starry': {
+    params: {},
+    surface: 'label',
+    context: 'Background image preset name: starry',
+  },
+  'settings.appBg.upload': {
+    params: {},
+    surface: 'button',
+    context: 'Background image upload button label',
+  },
+  'settings.bubbleTheme.amber': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.black': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name for the high-contrast inverse bubble on light mode',
+  },
+  'settings.bubbleTheme.blue': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.coral': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.cream': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.deepPurple': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.default': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name for the palette-following default bubble',
+  },
+  'settings.bubbleTheme.emerald': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.forest': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.graphite': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.green': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.indigo': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.lavender': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.lemon': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.lightBlue': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.lilac': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.lime': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.mint': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.navy': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.peach': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.pink': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.purple': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.rose': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.sky': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.teal': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.bubbleTheme.white': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name for the high-contrast inverse bubble on dark mode',
+  },
+  'settings.bubbleTheme.wine': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preset name named after its color',
+  },
+  'settings.codeFont.cascadiaCode': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.commitMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.consolas': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.default': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name for the built-in default mono stack',
+  },
+  'settings.codeFont.firaCode': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.geistMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.googleSansCode': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.hack': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.ibmPlexMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.inconsolata': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.intelOneMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.jetbrainsMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.mapleMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.menlo': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.monaspace': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.robotoMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.sfMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.sourceCodePro': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.systemMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name for the operating system mono stack',
+  },
+  'settings.codeFont.ubuntuMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeFont.victorMono': {
+    params: {},
+    surface: 'label',
+    context: 'Code font preset name',
+  },
+  'settings.codeTheme.crossSuffix.dark': {
+    params: {},
+    surface: 'label',
+    context: 'Code theme name suffix for cross-polarity dark variants shown on light mode',
+  },
+  'settings.codeTheme.crossSuffix.light': {
+    params: {},
+    surface: 'label',
+    context: 'Code theme name suffix for cross-polarity light variants shown on dark mode',
   },
   'settings.effort.high': {
     params: {},
@@ -53,10 +408,255 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Settings row label for the default model',
   },
+  'settings.field.dir.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Shared input placeholder for directory path settings rows',
+  },
+  'settings.field.embeddingModel.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Combo input placeholder for the embedding model id row',
+  },
+  'settings.field.embeddingUrl.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Text input placeholder for the embedding API URL row',
+  },
+  'settings.field.example.placeholder': {
+    params: { n: 'number' },
+    surface: 'label',
+    context: 'Shared numeric settings row placeholder showing an example value',
+  },
+  'settings.field.globalAgents.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Input placeholder for the global AGENTS.md directory row',
+  },
+  'settings.field.noLimit.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Shared numeric settings row placeholder where 0 disables the limit',
+  },
   'settings.field.reasoningEffort': {
     params: {},
     surface: 'label',
     context: 'Settings row label for the reasoning effort',
+  },
+  'settings.field.shell.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Input placeholder for the shell executable path row',
+  },
+  'settings.field.websearchEndpoint.placeholder': {
+    params: {},
+    surface: 'label',
+    context: 'Text input placeholder for the web search endpoint row',
+  },
+  'settings.fontPreset.atkinsonLegible': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.default': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name for the built-in default stack',
+  },
+  'settings.fontPreset.geistSans': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.geistUi': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name for the Geist Mono interface stack',
+  },
+  'settings.fontPreset.ibmPlexSans': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.inter': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.lxgwWenkai': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.lora': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.misans': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.monaSans': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.mono': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name for the terminal mono interface stack',
+  },
+  'settings.fontPreset.notoSans': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.notoSerif': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.pingfang': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.roboto': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.roomy': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name for the roomy reading rhythm',
+  },
+  'settings.fontPreset.serif': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name for the serif reading stack',
+  },
+  'settings.fontPreset.sourceSans': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.fontPreset.systemMonoUi': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name for the system mono interface stack',
+  },
+  'settings.fontPreset.yahei': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preset choice name',
+  },
+  'settings.form.appliedToast': {
+    params: {},
+    surface: 'notice',
+    context: 'Toast shown after settings save succeeded',
+  },
+  'settings.form.editPathsOnDesktop': {
+    params: {},
+    surface: 'label',
+    context: 'Tip on path rows that are read-only in remote sessions',
+  },
+  'settings.form.envOverrideTip': {
+    params: {},
+    surface: 'label',
+    context: 'Tip on settings rows whose value is overridden by an environment variable',
+  },
+  'settings.form.filterPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Search bar placeholder that filters settings rows',
+  },
+  'settings.form.projectScopeRequired': {
+    params: {},
+    surface: 'error',
+    context: 'Error thrown when project-level settings are saved without a project context',
+  },
+  'settings.group.appearance': {
+    params: {},
+    surface: 'label',
+    context: 'Settings general pane group card title for appearance rows',
+  },
+  'settings.group.capacityAndTriggers': {
+    params: {},
+    surface: 'label',
+    context: 'Settings memory pane group card title for capacity and trigger rows',
+  },
+  'settings.group.commandExecution': {
+    params: {},
+    surface: 'label',
+    context: 'Settings paths pane group card title for the shell row',
+  },
+  'settings.group.developer': {
+    params: {},
+    surface: 'label',
+    context: 'Settings general pane group card title for developer rows',
+  },
+  'settings.group.embedding': {
+    params: {},
+    surface: 'label',
+    context: 'Settings knowledge base pane group card title for embedding rows',
+  },
+  'settings.group.functionality': {
+    params: {},
+    surface: 'label',
+    context: 'Settings general pane group card title for functionality rows',
+  },
+  'settings.group.knowledgeBase': {
+    params: {},
+    surface: 'label',
+    context: 'Settings knowledge base pane group card title for the backend rows',
+  },
+  'settings.group.paths': {
+    params: {},
+    surface: 'label',
+    context: 'Settings paths pane group card title for directory rows',
+  },
+  'settings.group.requestParameters': {
+    params: {},
+    surface: 'label',
+    context: 'Settings providers pane group card title for the request parameter rows',
+  },
+  'settings.group.pipelineSwitches': {
+    params: {},
+    surface: 'label',
+    context: 'Settings memory pane group card title for pipeline switch rows',
+  },
+  'settings.group.safetyFences': {
+    params: {},
+    surface: 'label',
+    context: 'Settings limits pane group card title for safety fence rows',
+  },
+  'settings.group.stepsAndLoops': {
+    params: {},
+    surface: 'label',
+    context: 'Settings limits pane group card title for step and loop rows',
+  },
+  'settings.group.subagentsAndTeam': {
+    params: {},
+    surface: 'label',
+    context: 'Settings limits pane group card title for subagent and team rows',
+  },
+  'settings.group.toolOutput': {
+    params: {},
+    surface: 'label',
+    context: 'Settings limits pane group card title for tool output rows',
+  },
+  'settings.group.turnDigests': {
+    params: {},
+    surface: 'label',
+    context: 'Settings memory pane group card title for turn digest rows',
+  },
+  'settings.group.webSearch': {
+    params: {},
+    surface: 'label',
+    context: 'Settings knowledge base pane group card title for web search rows',
   },
   'settings.key.agentTeams': {
     params: {},
@@ -355,6 +955,16 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Model tier selector option for the small tier',
   },
+  'settings.memory.entryCount': {
+    params: { count: 'number' },
+    surface: 'label',
+    context: 'Memory overview line showing the number of stored memories',
+  },
+  'settings.memory.lastWrite': {
+    params: { time: 'string' },
+    surface: 'label',
+    context: 'Memory overview suffix showing the last write time, concatenated after the entry count',
+  },
   'settings.nav.agents': {
     params: {},
     surface: 'label',
@@ -480,6 +1090,111 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Settings navigation entry for the voice input pane',
   },
+  'settings.palette.ayu': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.catppuccin': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.darcula': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.default': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name for the built-in default palette',
+  },
+  'settings.palette.dracula': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.everforest': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.flexoki': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.github': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.gruvbox': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.highContrast': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name for the high contrast palette',
+  },
+  'settings.palette.kanagawa': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.monokai': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.nightOwl': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.nord': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.one': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.palenight': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.rosePine': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.solarized': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.synthwave': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.tokyoNight': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
+  'settings.palette.vscode': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme preset name',
+  },
   'settings.pane.general': {
     params: {},
     surface: 'label',
@@ -509,5 +1224,216 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Settings pane title for the models and providers pane',
+  },
+  'settings.preview.bubbleBot': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preview assistant-side sample line',
+  },
+  'settings.preview.bubbleUser': {
+    params: {},
+    surface: 'label',
+    context: 'Bubble theme preview user-side sample line',
+  },
+  'settings.preview.fontBody': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preview pangram sample line with digits',
+  },
+  'settings.preview.fontGlyphs': {
+    params: {},
+    surface: 'label',
+    context: 'UI font preview glyph coverage sample line',
+  },
+  'settings.row.appBackground': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the global background image',
+    needsDescription: true,
+  },
+  'settings.row.artifactCards': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the artifact cards visibility switch',
+    needsDescription: true,
+  },
+  'settings.row.bubbleTheme': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the user bubble theme',
+    needsDescription: true,
+  },
+  'settings.row.changeCards': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the change cards visibility switch',
+    needsDescription: true,
+  },
+  'settings.row.codeFont': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the code font preset',
+    needsDescription: true,
+  },
+  'settings.row.codeFontSize': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the code font size',
+    needsDescription: true,
+  },
+  'settings.row.codeTheme': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the code theme',
+    needsDescription: true,
+  },
+  'settings.row.conciseMode': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the concise mode switch',
+    needsDescription: true,
+  },
+  'settings.row.developerMode': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the developer mode switch',
+    needsDescription: true,
+  },
+  'settings.row.font': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the UI font preset',
+    needsDescription: true,
+  },
+  'settings.row.palette': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label for the color theme; description varies by light/dark mode',
+  },
+  'settings.row.palette.descDark': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme row description shown while the dark interface theme is active',
+  },
+  'settings.row.palette.descLight': {
+    params: {},
+    surface: 'label',
+    context: 'Color theme row description shown while the light interface theme is active',
+  },
+  'settings.row.sessionInfoCards': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the session info hover card switch',
+    needsDescription: true,
+  },
+  'settings.row.theme': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the interface theme preference',
+    needsDescription: true,
+  },
+  'settings.row.uiFontSize': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the UI font size',
+    needsDescription: true,
+  },
+  'settings.row.uiMode': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the interface mode',
+    needsDescription: true,
+  },
+  'settings.row.usageStats': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the usage stats switch',
+    needsDescription: true,
+  },
+  'settings.row.zoom': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance row label and one-sentence description for the UI zoom preference',
+    needsDescription: true,
+  },
+  'settings.scope.allProjects': {
+    params: {},
+    surface: 'label',
+    context: 'Settings scope select synthetic row for the cross-project view',
+  },
+  'settings.status.loading': {
+    params: {},
+    surface: 'notice',
+    context: 'Loading state line while the settings view is fetched',
+  },
+  'settings.status.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state line when the settings row filter matches nothing',
+  },
+  'settings.theme.dark': {
+    params: {},
+    surface: 'label',
+    context: 'Interface theme preference option for dark mode',
+  },
+  'settings.theme.light': {
+    params: {},
+    surface: 'label',
+    context: 'Interface theme preference option for light mode',
+  },
+  'settings.theme.system': {
+    params: {},
+    surface: 'label',
+    context: 'Interface theme preference option for following the system theme',
+  },
+  'settings.uiMode.coding': {
+    params: {},
+    surface: 'label',
+    context: 'Interface mode option for the coding mode',
+  },
+  'settings.uiMode.office': {
+    params: {},
+    surface: 'label',
+    context: 'Interface mode option for the office mode',
+  },
+  'settings.value.effort.none': {
+    params: {},
+    surface: 'label',
+    context: 'Providers request parameters card reasoning effort option that disables extended thinking',
+  },
+  'settings.value.isolation.auto': {
+    params: {},
+    surface: 'label',
+    context: 'Isolation settings row option for automatic backend detection',
+  },
+  'settings.value.isolation.container': {
+    params: {},
+    surface: 'label',
+    context: 'Isolation settings row option for the container backend',
+  },
+  'settings.value.isolation.host': {
+    params: {},
+    surface: 'label',
+    context: 'Isolation settings row option for running on the host without isolation',
+  },
+  'settings.value.kbBackend.localJson': {
+    params: {},
+    surface: 'label',
+    context: 'Knowledge base vector backend option for the local JSON store',
+  },
+  'settings.value.readFence.all': {
+    params: {},
+    surface: 'label',
+    context: 'Read fence settings row option that fences every file',
+  },
+  'settings.value.readFence.off': {
+    params: {},
+    surface: 'label',
+    context: 'Read fence settings row option that disables the fence',
+  },
+  'settings.value.readFence.sensitive': {
+    params: {},
+    surface: 'label',
+    context: 'Read fence settings row option that fences sensitive files',
   },
 });

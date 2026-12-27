@@ -6,11 +6,12 @@
  */
 import { notifyUiPref } from './ui-pref-sync';
 import { isSystemFontAvailable } from './font-availability';
+import type { MessageKey } from './i18n';
 
 export interface CodeFontPreset {
   readonly id: string;
-  readonly en: string;
-  readonly zh: string;
+  /** 预设名=词库 key（渲染期 msg 求值） */
+  readonly label: MessageKey;
   readonly family: string;
   /** 本机系统字族候选名：全部缺失则下拉隐藏（内置字族/系统等宽不填） */
   readonly systemProbes?: readonly string[];
@@ -22,27 +23,27 @@ const CJK_FALLBACK = `'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', mono
 export const DEFAULT_CODE_FAMILY = `'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}`;
 
 export const CODE_FONT_PRESETS: readonly CodeFontPreset[] = [
-  { id: 'default', en: 'Default', zh: '默认', family: DEFAULT_CODE_FAMILY },
-  { id: 'geist-mono', en: 'Geist Mono', zh: 'Geist Mono', family: `'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
-  { id: 'jetbrains-mono', en: 'JetBrains Mono', zh: 'JetBrains Mono', family: `'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
-  { id: 'fira-code', en: 'Fira Code', zh: 'Fira Code', family: `'Fira Code', ui-monospace, 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
-  { id: 'cascadia-code', en: 'Cascadia Code', zh: 'Cascadia Code', family: `'Cascadia Code', 'Cascadia Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'google-sans-code', en: 'Google Sans Code', zh: 'Google Sans Code', family: `'Google Sans Code', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
-  { id: 'consolas', en: 'Consolas', zh: 'Consolas', family: `consolas, 'Cascadia Mono', ui-monospace, menlo, ${CJK_FALLBACK}`, systemProbes: ['Consolas'] },
-  { id: 'sf-mono', en: 'SF Mono', zh: 'SF Mono', family: `'SF Mono', 'SFMono-Regular', ui-monospace, menlo, monaco, ${CJK_FALLBACK}`, systemProbes: ['SF Mono'] },
-  { id: 'menlo', en: 'Menlo', zh: 'Menlo', family: `menlo, monaco, 'SF Mono', ui-monospace, consolas, ${CJK_FALLBACK}`, systemProbes: ['Menlo'] },
-  { id: 'source-code-pro', en: 'Source Code Pro', zh: 'Source Code Pro', family: `'Source Code Pro', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
-  { id: 'ibm-plex-mono', en: 'IBM Plex Mono', zh: 'IBM Plex Mono', family: `'IBM Plex Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
-  { id: 'roboto-mono', en: 'Roboto Mono', zh: 'Roboto Mono', family: `'Roboto Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
-  { id: 'ubuntu-mono', en: 'Ubuntu Mono', zh: 'Ubuntu Mono', family: `'Ubuntu Mono', ubuntu, ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'inconsolata', en: 'Inconsolata', zh: 'Inconsolata', family: `'Inconsolata', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'hack', en: 'Hack', zh: 'Hack', family: `'Hack', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'victor-mono', en: 'Victor Mono', zh: 'Victor Mono', family: `'Victor Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
-  { id: 'maple-mono', en: 'Maple Mono', zh: 'Maple Mono', family: `'Maple Mono', 'Maple Mono Normal', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
-  { id: 'monaspace', en: 'Monaspace', zh: 'Monaspace', family: `'Monaspace Neon', 'Monaspace Argon', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
-  { id: 'commit-mono', en: 'Commit Mono', zh: 'Commit Mono', family: `'Commit Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
-  { id: 'intel-one-mono', en: 'Intel One Mono', zh: 'Intel One Mono', family: `'Intel One Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
-  { id: 'system-mono', en: 'System Mono', zh: '系统等宽', family: `ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
+  { id: 'default', label: 'settings.codeFont.default', family: DEFAULT_CODE_FAMILY },
+  { id: 'geist-mono', label: 'settings.codeFont.geistMono', family: `'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
+  { id: 'jetbrains-mono', label: 'settings.codeFont.jetbrainsMono', family: `'JetBrains Mono', 'Cascadia Mono', ui-monospace, 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
+  { id: 'fira-code', label: 'settings.codeFont.firaCode', family: `'Fira Code', ui-monospace, 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
+  { id: 'cascadia-code', label: 'settings.codeFont.cascadiaCode', family: `'Cascadia Code', 'Cascadia Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
+  { id: 'google-sans-code', label: 'settings.codeFont.googleSansCode', family: `'Google Sans Code', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'consolas', label: 'settings.codeFont.consolas', family: `consolas, 'Cascadia Mono', ui-monospace, menlo, ${CJK_FALLBACK}`, systemProbes: ['Consolas'] },
+  { id: 'sf-mono', label: 'settings.codeFont.sfMono', family: `'SF Mono', 'SFMono-Regular', ui-monospace, menlo, monaco, ${CJK_FALLBACK}`, systemProbes: ['SF Mono'] },
+  { id: 'menlo', label: 'settings.codeFont.menlo', family: `menlo, monaco, 'SF Mono', ui-monospace, consolas, ${CJK_FALLBACK}`, systemProbes: ['Menlo'] },
+  { id: 'source-code-pro', label: 'settings.codeFont.sourceCodePro', family: `'Source Code Pro', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'ibm-plex-mono', label: 'settings.codeFont.ibmPlexMono', family: `'IBM Plex Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'roboto-mono', label: 'settings.codeFont.robotoMono', family: `'Roboto Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'ubuntu-mono', label: 'settings.codeFont.ubuntuMono', family: `'Ubuntu Mono', ubuntu, ui-monospace, consolas, ${CJK_FALLBACK}` },
+  { id: 'inconsolata', label: 'settings.codeFont.inconsolata', family: `'Inconsolata', ui-monospace, consolas, ${CJK_FALLBACK}` },
+  { id: 'hack', label: 'settings.codeFont.hack', family: `'Hack', ui-monospace, consolas, ${CJK_FALLBACK}` },
+  { id: 'victor-mono', label: 'settings.codeFont.victorMono', family: `'Victor Mono', ui-monospace, consolas, ${CJK_FALLBACK}` },
+  { id: 'maple-mono', label: 'settings.codeFont.mapleMono', family: `'Maple Mono', 'Maple Mono Normal', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'monaspace', label: 'settings.codeFont.monaspace', family: `'Monaspace Neon', 'Monaspace Argon', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'commit-mono', label: 'settings.codeFont.commitMono', family: `'Commit Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'intel-one-mono', label: 'settings.codeFont.intelOneMono', family: `'Intel One Mono', ui-monospace, 'SF Mono', consolas, ${CJK_FALLBACK}` },
+  { id: 'system-mono', label: 'settings.codeFont.systemMono', family: `ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}` },
 ];
 
 const KEY = 'sunshinex.code-font';

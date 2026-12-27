@@ -1,6 +1,7 @@
 import { Loader2, Pencil, PlugZap, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { SettingsForm } from './SettingsForm';
@@ -68,9 +69,15 @@ export interface ProvidersPaneConn extends SettingsFormConn {
 /** models 行 tier 闭集(effort 闭集与双语标签复用 effort-slider 单源 EFFORTS/EFFORT_LABELS) */
 const MODEL_TIERS: readonly string[] = ['small', 'medium', 'large'];
 /* 档位双语对(「label 走 i18n,不是改成中文」):l/lz 双语对形态——
- *  请求参数卡字段走 lz 管线(renderControl 渲染期 t 求值),模型行 Select 渲染期 t() 求值;
+ *  请求参数卡字段走 lz 管线(renderControl 渲染期 msg 求值),模型行 Select 渲染期 t() 求值;
  *  值本身(small/medium/large 等语义键)不随语言变 */
 const TIER_PAIRS: Record<string, { en: string; zh: string }> = { small: { en: 'Small', zh: '小' }, medium: { en: 'Medium', zh: '中' }, large: { en: 'Large', zh: '大' } };
+
+/** 请求参数卡选项=词库 key(lz 键化,P4b 批1 类型契约):档位复用 settings.level.*,思考强度复用
+ *  settings.effort.*——仅 none 档现行值(Off/关闭)与词库 effort.none(None/不开启)不同,单列
+ *  settings.value.effort.none 保值逐字 */
+const TIER_LZ: Record<string, MessageKey> = { small: 'settings.level.small', medium: 'settings.level.medium', large: 'settings.level.large' };
+const EFFORT_LZ: Record<string, MessageKey> = { none: 'settings.value.effort.none', minimal: 'settings.effort.minimal', low: 'settings.effort.low', medium: 'settings.effort.medium', high: 'settings.effort.high', xhigh: 'settings.effort.xhigh', max: 'settings.effort.max' };
 
 /** 请求参数卡(SettingsForm 复用):仅 tier/effort 两闭集下拉(spec §15);键名与 daemon
  *  SEMANTIC_KEYS 逐字对齐,写路径 PUT /settings 原样保留。
@@ -80,17 +87,17 @@ const PROVIDERS_PANE: SettingsPaneDef = {
   title: 'settings.pane.providers',
   groups: [
     {
-      title: { en: 'Request parameters', zh: '请求参数' },
+      title: 'settings.group.requestParameters',
       fields: [
         {
           key: 'tier',
           control: 'select',
-          options: MODEL_TIERS.map((v) => ({ v, l: TIER_PAIRS[v].en, lz: TIER_PAIRS[v].zh })),
+          options: MODEL_TIERS.map((v) => ({ v, l: TIER_PAIRS[v].en, lz: TIER_LZ[v]! })),
         },
         {
           key: 'reasoningEffort',
           control: 'select',
-          options: EFFORTS.map((v) => ({ v, l: EFFORT_LABELS[v].en, lz: EFFORT_LABELS[v].zh })),
+          options: EFFORTS.map((v) => ({ v, l: EFFORT_LABELS[v].en, lz: EFFORT_LZ[v]! })),
         },
       ],
     },

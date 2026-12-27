@@ -6,7 +6,7 @@ import { KEY_DESCRIPTIONS, SETTINGS_PANES } from '../SettingsForm';
  * 设置页描述规范（词库迁移轮）：说明句全部收进 settings.key.* 双语词库，断言改经
  * entryTexts 取双语（en+zh 同审，语言无关）；规则不变——描述不写默认值说明或特殊括号
  * 破折号符号；数字字段必须有显式下限（防 -1）；文字/数字输入项须有合适 placeholder 提示
- * （placeholder 仍 BiText，另测）。
+ * （placeholder=词库键+参数，P4b 批1 起键化；另测渲染值）。
  */
 const SPECIAL_SYMBOLS = /[（）()\[\]—–]/;
 const DEFAULT_WORDS = /default|默认|缺省/i;
@@ -48,10 +48,14 @@ describe('设置页描述与数字下限规范', () => {
     for (const fd of fields.filter((f) => f.control === 'text' || f.control === 'number' || f.control === 'path' || f.control === 'combo')) {
       expect(fd.placeholder, `${fd.key} 缺少 placeholder`).toBeDefined();
       const ph = fd.placeholder!;
-      expect(ph.en.trim().length, `${fd.key} en placeholder 为空`).toBeGreaterThan(0);
-      expect(ph.zh.trim().length, `${fd.key} zh placeholder 为空`).toBeGreaterThan(0);
-      expect(DEFAULT_WORDS.test(ph.en), `${fd.key} en placeholder 含默认值措辞: ${ph.en}`).toBe(false);
-      expect(DEFAULT_WORDS.test(ph.zh), `${fd.key} zh placeholder 含默认值措辞: ${ph.zh}`).toBe(false);
+      const texts = entryTexts(ph.key);
+      expect(texts, `${fd.key} placeholder 词库条目缺失: ${ph.key}`).toBeDefined();
+      const enPh = texts!.text.en ?? '';
+      const zhPh = texts!.text.zh ?? '';
+      expect(enPh.trim().length, `${fd.key} en placeholder 为空`).toBeGreaterThan(0);
+      expect(zhPh.trim().length, `${fd.key} zh placeholder 为空`).toBeGreaterThan(0);
+      expect(DEFAULT_WORDS.test(enPh), `${fd.key} en placeholder 含默认值措辞: ${enPh}`).toBe(false);
+      expect(DEFAULT_WORDS.test(zhPh), `${fd.key} zh placeholder 含默认值措辞: ${zhPh}`).toBe(false);
     }
   });
 });

@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { ChevronDown, FolderOpen, Globe } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { t } from '../i18n';
+import { msg, t } from '../i18n';
 import { isDefaultWorkspacePath, withMinSpin } from '../ui-util';
 import { SourceBadge } from './SourceBadge';
 import type { SourceBadgeProps } from './SourceBadge';
@@ -66,7 +66,7 @@ export function Switch({ on, onToggle, ariaLabel, disabled, title }: {
  * 样式零新依赖:全部走 app.css 既有令牌(--surface-elevated/--border/--radius 系列/--warn…),
  * 新类前缀 sx-scope-/sx-search-/sx-rc-/sx-drawer-field/sx-empty-/sx-error-(Task 21 追加段)+
  * sx-editor-modal-/sx-res-toolbar(追加段)+ sx-modal-field-(追加段,同纯加法纪律)。
- * 字符串一律渲染期 t(en,zh)(G14.213 设置面 i18n 纪律)。
+ * 字符串一律渲染期 msg() 求值(词库键;G14.213 设置面 i18n 纪律)。
  */
 
 /** 设置作用域(与 src/catalog/types 的 Scope 同形——gui 侧自持别名,面板 props 统一此名) */
@@ -127,13 +127,13 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
   // 行未到达前用路径串判定兜底(默认锚 root 末段),避免默认工作区回显成裸目录名
   const pickedIsDefault = pickedRow?.isDefault === true || (pickedRow === undefined && isDefaultWorkspacePath(root));
   const pickedLabel = root === ''
-    ? t('Global', '全局')
+    ? msg('agent.scope.global')
     : allowAllProjects && root === 'all'
-      ? t('All projects', '全部项目')
+      ? msg('settings.scope.allProjects')
       : projectRowLabel({ root, name: pickedRow?.name, isDefault: pickedIsDefault }, t);
   const topPicks: Array<{ id: string; label: string; icon: LucideIcon }> = [
-    { id: '', label: t('Global', '全局'), icon: Globe },
-    ...(allowAllProjects ? [{ id: 'all', label: t('All projects', '全部项目'), icon: FolderOpen }] : []),
+    { id: '', label: msg('agent.scope.global'), icon: Globe },
+    ...(allowAllProjects ? [{ id: 'all', label: msg('settings.scope.allProjects'), icon: FolderOpen }] : []),
   ];
   // 选中条前缀图标(「选中后,选中行前面显示对应图标」):全局 Globe/全部项目
   // FolderOpen/项目行=行图标同源单点(远程 Cloud/默认锚 Monitor/本地 Folder)
@@ -193,7 +193,7 @@ export function ScopeSelect({ root, onChange, conn, allowAllProjects = false, on
   );
 }
 
-/** ModalTabs 选项行:id=受控当值键;label=渲染期 t() 后的标签 */
+/** ModalTabs 选项行:id=受控当值键;label=渲染期求值后的标签 */
 interface ModalTabItem {
   readonly id: string;
   readonly label: string;
@@ -270,7 +270,7 @@ export function SearchBar({ value, placeholder, onChange }: SearchBarProps): JSX
     <input
       type="text"
       className="sx-setting-input sx-search-bar"
-      aria-label={t('Search', '搜索')}
+      aria-label={msg('common.action.search')}
       placeholder={placeholder}
       value={text}
       autoComplete="off"
@@ -327,7 +327,7 @@ export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onT
           <Switch
             on={on}
             onToggle={onToggle}
-            ariaLabel={`${t('Enable', '启用')} ${title}`}
+            ariaLabel={msg('agent.aria.enable', { name: title })}
             disabled={disabled}
           />
         )}
@@ -340,7 +340,7 @@ export function ResourceCard({ icon, title, subtitle, chips, badge, enabled, onT
         <details className="sx-rc-details">
           {/*  原生三角退役→胶囊开关(chevron 随开合旋转,面底语言同 ghost 钮) */}
           <summary>
-            {t('Details', '详情')}
+            {msg('settings.action.details')}
             <ChevronDown size={16} strokeWidth={2} className="sx-disc-chev" aria-hidden="true" />
           </summary>
           {children}
@@ -409,10 +409,10 @@ export function EditorModal({ open, title, onClose, onSubmit, busy = false, chil
         <div className="sx-card-actions sx-editor-modal-actions">
           {/* 按钮位（「取消等在左侧,确认保存等在右侧」）：取消左/保存右,容器 space-between */}
           <button type="button" disabled={busy} onClick={onClose}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
           <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
-            <BusyContent busy={busy}>{t('Save', '保存')}</BusyContent>
+            <BusyContent busy={busy}>{msg('common.action.save')}</BusyContent>
           </button>
         </div>
       </form>
@@ -523,7 +523,7 @@ export function ConfirmDeleteButton({ ariaLabel, disabled, dataTip, onConfirm, i
       }}
     >
       <BusyContent busy={pending}>
-        {icon ? <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> : armed ? t('Confirm delete', '确认删除') : t('Delete', '删除')}
+        {icon ? <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> : armed ? msg('settings.action.confirmDelete') : msg('common.action.delete')}
       </BusyContent>
     </button>
   );

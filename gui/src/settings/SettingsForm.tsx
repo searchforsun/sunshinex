@@ -8,7 +8,7 @@ import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, Cod
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
-import { describe, entryTexts, LOCALES, msg, parseLanguage, setGuiLanguage, SUPPORTED_LANGUAGES, t } from '../i18n';
+import { describe, entryTexts, LOCALES, msg, parseLanguage, setGuiLanguage, SUPPORTED_LANGUAGES } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
@@ -35,9 +35,11 @@ import type { ModelMenuChoice } from '../model-menu';
  * 一 pane 实例一过滤态;过滤激活时特例行(theme/zoom/font)一并滤除,全不命中显空态。
  */
 
-interface BiText {
-  readonly en: string;
-  readonly zh: string;
+/** 空值输入提示=词库键+运行时参数（不承载实际默认值——实际值由后端 source=default 行给出）；
+ *  params 形态在登记面与该 key 的 MsgParams 对齐，渲染期经 WireMsgFn 宽化求值 */
+interface SettingsPlaceholder {
+  readonly key: MessageKey;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 interface SettingsFieldDef {
@@ -46,8 +48,8 @@ interface SettingsFieldDef {
    *  switch=布尔开关(「有开关的下拉都换开关,默认值开或关」——按服务端实际值显态,拨动写 on/off);
    *  model=子智能体模型+思考强度选择器（复用主对话 ModelMenu，主键存模型，extraKeys[0] 存强度覆写） */
   readonly control: 'text' | 'number' | 'select' | 'combo' | 'path' | 'switch' | 'model';
-  /** 空值时的输入提示（示例/语义；不承载实际默认值——实际值由后端 source=default 行给出） */
-  readonly placeholder?: BiText;
+  /** 空值时的输入提示（示例/语义） */
+  readonly placeholder?: SettingsPlaceholder;
   /** 随主控件联合读写但不单列一行行的附加键（如 subagentModel 的 subagentReasoningEffort） */
   readonly extraKeys?: readonly string[];
   /** path 控件选择对象:dir=目录(桌面壳原生对话框,浏览器态回落应用内目录浏览)/file=文件(仅桌面壳) */
@@ -62,12 +64,11 @@ interface SettingsFieldDef {
   readonly step?: number;
 }
 
-/** 分组卡(设置重构轮):一卡一语义盒——标题+可选描述+字段行;themeRow/zoomRow=组首渲染
- *  外观/界面放缩行(GUI 本地偏好,非 settings 键)。标题双语对(G14.213):渲染期 t() 求值,
- *  模块常量只存数据不冻结文案(语言切换即翻) */
+/** 分组卡(设置重构轮):一卡一语义盒——标题+字段行;themeRow/zoomRow=组首渲染
+ *  外观/界面放缩行(GUI 本地偏好,非 settings 键)。标题=词库 key(settings.group.*),渲染期
+ *  msg() 求值,模块常量只存数据不冻结文案(语言切换即翻) */
 export interface SettingsGroupDef {
-  readonly title: { readonly en: string; readonly zh: string };
-  readonly desc?: { readonly en: string; readonly zh: string };
+  readonly title: MessageKey;
   readonly fields: readonly SettingsFieldDef[];
   readonly themeRow?: boolean;
   readonly zoomRow?: boolean;
@@ -187,24 +188,31 @@ const modelChoicesOf = (view: SettingsView): ModelMenuChoice[] =>
     provider: c.provider,
   }));
 
-const ABS_DIR_PH: BiText = { en: 'Absolute directory path', zh: '目录绝对路径' };
-const NO_LIMIT_PH: BiText = { en: '0 = no limit', zh: '0 = 不限制' };
-const ex = (n: number): BiText => ({ en: `e.g. ${n}`, zh: `如 ${n}` });
+/** wire 形态受控宽化（type-only 别名，与 src/i18n/render.ts 同款裁定）：占位符 key+params 为
+ *  数据形态（SettingsPlaceholder），编译期参数校验由键登记面承担，渲染期走运行时参数面 */
+type WireMsgFn = (key: MessageKey, params?: Readonly<Record<string, string | number>>) => string;
+
+/** 数据驱动占位符求值单点：msg 就地取引用（key/params 在登记面与 MsgParams 对齐） */
+const placeholderTextOf = (ph: SettingsPlaceholder): string => (msg as WireMsgFn)(ph.key, ph.params);
+
+const ABS_DIR_PH: SettingsPlaceholder = { key: 'settings.field.dir.placeholder' };
+const NO_LIMIT_PH: SettingsPlaceholder = { key: 'settings.field.noLimit.placeholder' };
+const ex = (n: number): SettingsPlaceholder => ({ key: 'settings.field.example.placeholder', params: { n } });
 
 /** 文本行(清值=存 null 删键) */
-const text = (key: string, placeholder: BiText): SettingsFieldDef => ({ key, control: 'text', placeholder });
+const text = (key: string, placeholder: SettingsPlaceholder): SettingsFieldDef => ({ key, control: 'text', placeholder });
 /** 路径行(目录/文件地址行右侧放选择钮,点开系统资源管理器选取) */
-const dirPath = (key: string, placeholder: BiText = ABS_DIR_PH): SettingsFieldDef => ({ key, control: 'path', pick: 'dir', placeholder });
-const filePath = (key: string, placeholder: BiText): SettingsFieldDef => ({ key, control: 'path', pick: 'file', placeholder });
-const num = (key: string, limits: { min?: number; max?: number; step?: number }, placeholder: BiText): SettingsFieldDef => ({
+const dirPath = (key: string, placeholder: SettingsPlaceholder = ABS_DIR_PH): SettingsFieldDef => ({ key, control: 'path', pick: 'dir', placeholder });
+const filePath = (key: string, placeholder: SettingsPlaceholder): SettingsFieldDef => ({ key, control: 'path', pick: 'file', placeholder });
+const num = (key: string, limits: { min?: number; max?: number; step?: number }, placeholder: SettingsPlaceholder): SettingsFieldDef => ({
   key,
   control: 'number',
   min: 0,
   placeholder,
   ...limits,
 });
-/** 闭集选项(lz=中文标签,渲染期 t 求值——选项标签曾于模块加载期 t() 冻结,切中文后仍显英文) */
-type SettingsOption = SelectOption & { readonly lz?: string };
+/** 闭集选项(lz=选项词库 key,渲染期 msg 求值——选项标签曾于模块加载期求值冻结(内联双语对),切中文后仍显英文) */
+type SettingsOption = SelectOption & { readonly lz?: MessageKey };
 const sel = (key: string, options: readonly SettingsOption[]): SettingsFieldDef => ({ key, control: 'select', options });
 /** 语言选项注册表化(P3):选项由 i18n 注册表派生——v=locale id、l=语言自称(LocaleDefinition.label),
  *  新语言注册即入选择器。值域变更:中文项 'zh-CN'→'zh'(新写入为 'zh';存量 'zh-CN' 经 parseLanguage
@@ -213,7 +221,7 @@ export const languageOptions = (): SettingsOption[] =>
   SUPPORTED_LANGUAGES.map((id) => ({ v: id, l: LOCALES[id].label }));
 /** 布尔开关行:on/off 二态键统一换 Switch——按服务端实际值显态 */
 const sw = (key: string): SettingsFieldDef => ({ key, control: 'switch' });
-const modelCombo = (key: string, placeholder: BiText): SettingsFieldDef => ({ key, control: 'combo', placeholder });
+const modelCombo = (key: string, placeholder: SettingsPlaceholder): SettingsFieldDef => ({ key, control: 'combo', placeholder });
 /** 子智能体模型/强度联合选择器行：主键=模型，extraKeys[0]=思考强度覆写（两者缺省空=跟随主对话） */
 const subagentModelPicker = (key: string, effortKey: string): SettingsFieldDef => ({ key, control: 'model', extraKeys: [effortKey] });
 
@@ -224,9 +232,9 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     id: 'general',
     title: 'settings.pane.general',
     groups: [
-      { title: { en: 'Developer', zh: '开发者' }, developerRow: true, fields: [] },
-      { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', languageOptions())] },
-      { title: { en: 'Functionality', zh: '功能' }, functionalRow: true, fields: [sw('terminalDock')] },
+      { title: 'settings.group.developer', developerRow: true, fields: [] },
+      { title: 'settings.group.appearance', themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', languageOptions())] },
+      { title: 'settings.group.functionality', functionalRow: true, fields: [sw('terminalDock')] },
       // 语音输入行迁移:总开关与条目配置整体迁独立「语音输入」页(VoicePane)——通用页不再承载
     ],
   },
@@ -236,10 +244,10 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: 'settings.pane.paths',
     groups: [
       {
-        title: { en: 'Paths', zh: '路径' },
-        fields: [dirPath('projectsDir'), dirPath('sunxDir'), dirPath('channelsDir'), dirPath('userSkillsDir'), dirPath('globalAgents', { en: 'Directory holding AGENTS.md', zh: 'AGENTS.md 所在目录' })], // 语义键 sunxDir（SUNSHINEX_SUNX_DIR 写槽）：容器切换对新建 Sunx 生效，既有域不迁移
+        title: 'settings.group.paths',
+        fields: [dirPath('projectsDir'), dirPath('sunxDir'), dirPath('channelsDir'), dirPath('userSkillsDir'), dirPath('globalAgents', { key: 'settings.field.globalAgents.placeholder' })], // 语义键 sunxDir（SUNSHINEX_SUNX_DIR 写槽）：容器切换对新建 Sunx 生效，既有域不迁移
       },
-      { title: { en: 'Command execution', zh: '命令执行' }, fields: [filePath('shell', { en: 'Shell executable path', zh: 'Shell 可执行文件路径' })] },
+      { title: 'settings.group.commandExecution', fields: [filePath('shell', { key: 'settings.field.shell.placeholder' })] },
     ],
   },
   {
@@ -247,31 +255,31 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: 'settings.pane.limits',
     scopeSelect: true,
     groups: [
-      { title: { en: 'Context window', zh: '上下文窗口' }, fields: [num('contextWindow', { min: 1 }, ex(128000)), num('maxTokens', { min: 0 }, NO_LIMIT_PH), num('compactionThreshold', { min: 10, max: 95, step: 5 }, ex(75))] },
+      { title: 'settings.key.contextWindow', fields: [num('contextWindow', { min: 1 }, ex(128000)), num('maxTokens', { min: 0 }, NO_LIMIT_PH), num('compactionThreshold', { min: 10, max: 95, step: 5 }, ex(75))] },
       {
-        title: { en: 'Tool output', zh: '工具输出' },
+        title: 'settings.group.toolOutput',
         fields: [
           num('toolOutputLimit', { min: 1, step: 1000 }, ex(20000)),
           num('toolOutputPreview', { min: 1, step: 500 }, ex(4000)),
         ],
       },
-      { title: { en: 'Subagents & team', zh: '子智能体与团队' }, fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap', { min: 0 }, NO_LIMIT_PH), num('teamTokenCap', { min: 0 }, NO_LIMIT_PH), sw('agentTeams')] },
-      { title: { en: 'Steps & loops', zh: '步数与循环' }, fields: [num('maxSteps', { min: 1 }, ex(300)), num('maxLoopIterations', { min: 1 }, ex(100)), num('maxGraphNodes', { min: 1 }, ex(500)), num('maxWakeChain', { min: 1 }, ex(5))] },
+      { title: 'settings.group.subagentsAndTeam', fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap', { min: 0 }, NO_LIMIT_PH), num('teamTokenCap', { min: 0 }, NO_LIMIT_PH), sw('agentTeams')] },
+      { title: 'settings.group.stepsAndLoops', fields: [num('maxSteps', { min: 1 }, ex(300)), num('maxLoopIterations', { min: 1 }, ex(100)), num('maxGraphNodes', { min: 1 }, ex(500)), num('maxWakeChain', { min: 1 }, ex(5))] },
       {
-        title: { en: 'Safety fences', zh: '安全围栏' },
+        title: 'settings.group.safetyFences',
         fields: [
           sel('readFence', [
-            { v: 'off', l: 'off', lz: '关闭' },
-            { v: 'sensitive', l: 'sensitive', lz: '敏感文件' },
-            { v: 'all', l: 'all', lz: '全部文件' },
+            { v: 'off', l: 'off', lz: 'settings.value.readFence.off' },
+            { v: 'sensitive', l: 'sensitive', lz: 'settings.value.readFence.sensitive' },
+            { v: 'all', l: 'all', lz: 'settings.value.readFence.all' },
           ]),
           sw('sandbox'),
           sel('isolation', [
-            { v: 'auto', l: 'auto', lz: '自动' },
+            { v: 'auto', l: 'auto', lz: 'settings.value.isolation.auto' },
             { v: 'landlock', l: 'Landlock' },
             { v: 'seatbelt', l: 'Seatbelt' },
-            { v: 'container', l: 'container', lz: '容器' },
-            { v: 'host', l: 'host', lz: '宿主机' },
+            { v: 'container', l: 'container', lz: 'settings.value.isolation.container' },
+            { v: 'host', l: 'host', lz: 'settings.value.isolation.host' },
           ]),
           sw('networkPolicy'),
         ],
@@ -284,9 +292,9 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     memoryOverview: true,
     scopeSelect: true,
     groups: [
-      { title: { en: 'Pipeline switches', zh: '管线开关' }, fields: [sw('autoMemory'), sw('learnedSkills')] },
-      { title: { en: 'Capacity & triggers', zh: '容量与触发' }, fields: [num('learnedSkillLimit', { min: 1, max: 1000 }, ex(30)), num('memoryIdleKickMs', { min: 1 }, ex(60000))] },
-      { title: { en: 'Turn digests', zh: '轮次摘要' }, fields: [num('stepDigestMaxSteps', { min: 1 }, ex(10)), num('stepDigestItemChars', { min: 1 }, ex(80)), num('stepDigestTotalChars', { min: 1 }, ex(1000))] },
+      { title: 'settings.group.pipelineSwitches', fields: [sw('autoMemory'), sw('learnedSkills')] },
+      { title: 'settings.group.capacityAndTriggers', fields: [num('learnedSkillLimit', { min: 1, max: 1000 }, ex(30)), num('memoryIdleKickMs', { min: 1 }, ex(60000))] },
+      { title: 'settings.group.turnDigests', fields: [num('stepDigestMaxSteps', { min: 1 }, ex(10)), num('stepDigestItemChars', { min: 1 }, ex(80)), num('stepDigestTotalChars', { min: 1 }, ex(1000))] },
     ],
   },
   {
@@ -294,25 +302,25 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: 'settings.pane.kb',
     groups: [
       {
-        title: { en: 'Knowledge base', zh: '知识库' },
+        title: 'settings.group.knowledgeBase',
         fields: [
           sel('kbBackend', [
-            { v: 'local-json', l: 'local-json', lz: '本地 JSON' },
+            { v: 'local-json', l: 'local-json', lz: 'settings.value.kbBackend.localJson' },
             { v: 'sqlite-vec', l: 'SQLite-vec' },
           ]),
           dirPath('kbDataDir'),
         ],
       },
-      { title: { en: 'Embedding', zh: 'Embedding' }, fields: [text('embeddingBaseUrl', { en: 'https://api.example.com/v1', zh: 'https://api.example.com/v1' }), modelCombo('embeddingModel', { en: 'text-embedding-3-small', zh: 'text-embedding-3-small' })] },
+      { title: 'settings.group.embedding', fields: [text('embeddingBaseUrl', { key: 'settings.field.embeddingUrl.placeholder' }), modelCombo('embeddingModel', { key: 'settings.field.embeddingModel.placeholder' })] },
       {
-        title: { en: 'Web search', zh: '网页搜索' },
+        title: 'settings.group.webSearch',
         fields: [
           sel('websearchProvider', [
             { v: 'bing-html', l: 'bing-html' },
             { v: 'duckduckgo', l: 'duckduckgo' },
             { v: 'bing', l: 'bing' },
           ]),
-          text('websearchEndpoint', { en: 'https://search.example.com', zh: 'https://search.example.com' }),
+          text('websearchEndpoint', { key: 'settings.field.websearchEndpoint.placeholder' }),
         ],
       },
     ],
@@ -326,7 +334,7 @@ interface SettingsFormProps {
   /** 项目上下文('' = 仅全局;读面归一为省参;source='project' 行的写回锚) */
   readonly root: string;
   readonly pane: SettingsPaneDef;
-  /** G14.213 语言键保存后上抛(壳层 tick 重渲染——t 非响应式,本组件外的 t() 面才需要) */
+  /** G14.213 语言键保存后上抛(壳层 tick 重渲染——t 非响应式,本组件外的内联文案面才需要) */
   readonly onLanguageChanged?: () => void;
   /** T21 设置壳注入:作用域(顶栏 ScopeSwitcher;'global'|'project')——可选,本任务零行为变化,
    *  T22+ 起解构消费(作用域感知的行读写锚切换) */
@@ -478,7 +486,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
         for (const p of pending) (p.isProject ? projectUpdates : globalUpdates)[p.key] = p.v;
         const hasProject = Object.keys(projectUpdates).length > 0;
         if (hasProject && root === '') {
-          throw new Error(t('Project-level settings need a project context — open settings inside a project', '项目级配置需项目上下文——请在项目内打开设置再修改'));
+          throw new Error(msg('settings.form.projectScopeRequired'));
         }
         let chain: Promise<void> = Promise.resolve();
         if (hasProject) chain = chain.then(() => conn.putSettings('project', root, projectUpdates));
@@ -487,7 +495,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       })
       .then(() => {
         // 语言键保存即热切换 GUI chrome 双语(G10-C3c;其余键新建会话起);onLanguageChanged 上抛
-        // 重渲染壳(G14.213——t 非响应式,导航/标题等本组件外的 t() 面不重拉不翻面)
+        // 重渲染壳(G14.213——t 非响应式,导航/标题等本组件外的内联文案面不重拉不翻面)
         for (const p of pending) {
           if (p.key === 'language' && typeof p.v === 'string') {
             const lang = parseLanguage(p.v);
@@ -497,7 +505,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
             }
           }
         }
-        showToast(t('Applied — takes effect for new sessions', '已生效：新建会话起'));
+        showToast(msg('settings.form.appliedToast'));
         load(); // 重拉:来源徽标重归因(保脏合并——在途编辑不被 clobber)
       })
       .catch((err: unknown) => {
@@ -512,8 +520,8 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
   const renderControl = (fd: SettingsFieldDef, row: SettingsKeyRow): JSX.Element => {
     const value = values[fd.key] ?? '';
     const disabled = row.envOverride || (fd.extraKeys ?? []).some((k) => rows?.[k]?.envOverride === true);
-    const title = disabled ? t('Overridden by env — read-only', 'env 覆盖中,改文件不生效') : undefined;
-    const placeholder = fd.placeholder !== undefined ? t(fd.placeholder.en, fd.placeholder.zh) : undefined;
+    const title = disabled ? msg('settings.form.envOverrideTip') : undefined;
+    const placeholder = fd.placeholder !== undefined ? placeholderTextOf(fd.placeholder) : undefined;
     if (fd.control === 'model') {
       const effortKey = fd.extraKeys?.[0];
       const effort = effortKey !== undefined ? (values[effortKey] ?? '') : '';
@@ -542,7 +550,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
     }
     if (fd.control === 'select') {
       const base0 = typeof fd.options === 'function' ? fd.options({ models }) : (fd.options ?? []);
-      const base = base0.map((o) => (o.lz !== undefined ? { ...o, l: t(o.l, o.lz) } : o));
+      const base = base0.map((o) => (o.lz !== undefined ? { ...o, l: msg(o.lz) } : o));
       const opts = base.some((o) => o.v === value) || value === '' ? base : [{ v: value, l: value }, ...base];
       return (
         <Select
@@ -595,7 +603,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       const nativePick = fd.pick === 'file' ? shellBridge?.pickFile : shellBridge?.pickFolder;
       const canPick = !remoteLocked && (nativePick !== undefined || (fd.pick === 'dir' && conn.dirpicker !== undefined));
       const pathDisabled = disabled || remoteLocked;
-      const pathTip = remoteLocked ? t('Edit local paths on desktop', '请在桌面端修改本地路径') : title;
+      const pathTip = remoteLocked ? msg('settings.form.editPathsOnDesktop') : title;
       const commit = (v: string): void => {
         setValues((vals) => ({ ...vals, [fd.key]: v }));
         persistField(fd, v);
@@ -632,8 +640,8 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
             <button
               type="button"
               className="sx-setting-path-btn"
-              aria-label={`${t('Browse', '浏览')} ${fd.key}`}
-              data-tip={fd.pick === 'file' ? t('Choose file', '选择文件') : t('Choose folder', '选择文件夹')}
+              aria-label={`${msg('settings.action.browse')} ${fd.key}`}
+              data-tip={fd.pick === 'file' ? msg('settings.action.chooseFile') : msg('settings.action.chooseFolder')}
               disabled={pathDisabled}
               onClick={pick}
             >
@@ -692,21 +700,21 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       {pane.scopeSelect === true && scopeConn !== undefined ? (
         <div className="sx-res-toolbar">
           <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />
-          <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
+          <SearchBar value={filter} onChange={setFilter} placeholder={msg('settings.form.filterPlaceholder')} />
         </div>
       ) : (
-        <SearchBar value={filter} onChange={setFilter} placeholder={t('Filter settings…', '筛选设置项…')} />
+        <SearchBar value={filter} onChange={setFilter} placeholder={msg('settings.form.filterPlaceholder')} />
       )}
       {pane.memoryOverview && stats !== null && (
         <div className="sx-card sx-memory-card">
           <p className="sx-memory-stats" aria-label="memory stats">
-            {t(`${stats.entries} memories`, `${stats.entries} 条记忆`)}
-            {stats.lastWriteAt !== null ? t(` · last write ${relTime(stats.lastWriteAt)}`, ` · 最近 ${relTime(stats.lastWriteAt)}`) : ''}
+            {msg('settings.memory.entryCount', { count: stats.entries })}
+            {stats.lastWriteAt !== null ? msg('settings.memory.lastWrite', { time: relTime(stats.lastWriteAt) }) : ''}
           </p>
         </div>
       )}
       {loadError !== '' && <p className="home-error" role="alert">{loadError}</p>}
-      {rows === null && loadError === '' && <p className="home-loading">{t('Loading settings…', '加载设置…')}</p>}
+      {rows === null && loadError === '' && <p className="home-loading">{msg('settings.status.loading')}</p>}
       {rows !== null &&
         pane.groups.map((g) => {
           const visible = g.fields.filter((fd) => rows[fd.key] !== undefined && rowMatches(fd, q));
@@ -735,9 +743,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
            *  外观特例行序插在简洁模式之后;普通态(开发者模式关)整行不渲染——终端下栏恒关 */
           const dockDef = visible.find((fd) => fd.key === 'terminalDock');
           return (
-            <div key={g.title.en} className="sx-card sx-settings-card">
+            <div key={g.title} className="sx-card sx-settings-card">
               <div className="sx-card-head">
-                <span className="sx-card-title">{t(g.title.en, g.title.zh)}</span>
+                <span className="sx-card-title">{msg(g.title)}</span>
               </div>
               <div className="sx-card-rows">
                 {g.developerRow && q === '' && <DeveloperModeRow />}
@@ -769,7 +777,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
           );
         })}
       {rows !== null && q !== '' && !pane.groups.some((g) => g.fields.some((fd) => rows[fd.key] !== undefined && rowMatches(fd, q))) && (
-        <EmptyState text={t('No matching settings.', '无匹配设置项。')} />
+        <EmptyState text={msg('settings.status.noMatches')} />
       )}
       {saveError !== '' && <p className="home-error" role="alert">{saveError}</p>}
       {toast !== null && (

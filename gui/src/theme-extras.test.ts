@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { applyTheme } from './theme';
+import { entryTexts } from './i18n';
 import { applyBubbleTheme, bubbleThemeOf, bubbleThemesFor, BUBBLE_THEMES, readBubbleTheme, setBubbleTheme } from './bubble-theme';
 import { applyCodeTheme, codeThemeOf, codeThemesFor, CODE_THEMES, currentCodeTheme, readCodeTheme, setCodeTheme } from './code-theme';
 import { applyCodeFont, CODE_FONT_PRESETS, codeFontPresetOf, readCodeFont } from './code-font';
 import { FONT_PRESET_CHOICES, readFontPreset, applyFontPreset } from './font-preset';
+
+/** 气泡主题名=词库 key（P4b 批1 键化）：断言经 entryTexts 取 en 通道值（值逐字不变） */
+const bubbleEnName = (t: { readonly name: Parameters<typeof entryTexts>[0] }): string => entryTexts(t.name)?.text.en ?? t.name;
 
 /**
  * 颜色性主题（配色/气泡/代码）与独立代码字体/界面字体预设：每类按业界流行与区分度精选，
@@ -21,10 +25,10 @@ describe('主题预设（气球/代码/字体）', () => {
   it('配色/气泡/代码主题亮暗成对且 id 唯一；气泡按颜色命名、代码与字体精选', () => {
     expect(bubbleThemesFor('light')).toHaveLength(22);
     expect(bubbleThemesFor('dark')).toHaveLength(22);
-    expect(bubbleThemesFor('light').slice(-4).map((t) => t.name.en)).toEqual(['Navy', 'Deep Purple', 'Forest', 'Wine']);
-    expect(bubbleThemesFor('dark').slice(-4).map((t) => t.name.en)).toEqual(['Light Blue', 'Lilac', 'Mint', 'Cream']);
-    expect(bubbleThemesFor('light').map((t) => t.name.en)).toEqual(['Default', 'Black', 'Blue', 'Sky', 'Indigo', 'Purple', 'Lavender', 'Pink', 'Rose', 'Coral', 'Peach', 'Amber', 'Lemon', 'Lime', 'Green', 'Emerald', 'Teal', 'Graphite', 'Navy', 'Deep Purple', 'Forest', 'Wine']);
-    expect(bubbleThemesFor('dark')[1]!.name.en).toBe('White');
+    expect(bubbleThemesFor('light').slice(-4).map(bubbleEnName)).toEqual(['Navy', 'Deep Purple', 'Forest', 'Wine']);
+    expect(bubbleThemesFor('dark').slice(-4).map(bubbleEnName)).toEqual(['Light Blue', 'Lilac', 'Mint', 'Cream']);
+    expect(bubbleThemesFor('light').map(bubbleEnName)).toEqual(['Default', 'Black', 'Blue', 'Sky', 'Indigo', 'Purple', 'Lavender', 'Pink', 'Rose', 'Coral', 'Peach', 'Amber', 'Lemon', 'Lime', 'Green', 'Emerald', 'Teal', 'Graphite', 'Navy', 'Deep Purple', 'Forest', 'Wine']);
+    expect(bubbleEnName(bubbleThemesFor('dark')[1]!)).toBe('White');
     expect(new Set(BUBBLE_THEMES.map((t) => t.id)).size).toBe(BUBBLE_THEMES.length);
     expect(codeThemesFor('light')).toHaveLength(24);
     expect(codeThemesFor('light').slice(-4).map((t) => t.name.en)).toEqual(['VS Code Dark', 'One Dark', 'Monokai Dark', 'Dracula Dark']);

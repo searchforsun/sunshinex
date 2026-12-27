@@ -1358,6 +1358,46 @@
         "text": "恢复轮跳过：会话忙"
       }
     },
+    "settings.action.browse": {
+      "en": {
+        "text": "Browse"
+      },
+      "zh": {
+        "text": "浏览"
+      }
+    },
+    "settings.action.chooseFile": {
+      "en": {
+        "text": "Choose file"
+      },
+      "zh": {
+        "text": "选择文件"
+      }
+    },
+    "settings.action.chooseFolder": {
+      "en": {
+        "text": "Choose folder"
+      },
+      "zh": {
+        "text": "选择文件夹"
+      }
+    },
+    "settings.action.confirmDelete": {
+      "en": {
+        "text": "Confirm delete"
+      },
+      "zh": {
+        "text": "确认删除"
+      }
+    },
+    "settings.action.details": {
+      "en": {
+        "text": "Details"
+      },
+      "zh": {
+        "text": "详情"
+      }
+    },
     "settings.agent.crossSessionMemory": {
       "en": {
         "text": "Cross-session memory",
@@ -1376,6 +1416,534 @@
       "zh": {
         "text": "独立工作区",
         "description": "在单独的 Git 工作树中运行。"
+      }
+    },
+    "settings.appBg.aurora": {
+      "en": {
+        "text": "Aurora"
+      },
+      "zh": {
+        "text": "极光"
+      }
+    },
+    "settings.appBg.customImage": {
+      "en": {
+        "text": "Custom image"
+      },
+      "zh": {
+        "text": "自定义图片"
+      }
+    },
+    "settings.appBg.dusk": {
+      "en": {
+        "text": "Dusk"
+      },
+      "zh": {
+        "text": "暮山"
+      }
+    },
+    "settings.appBg.emptyPreview": {
+      "en": {
+        "text": "No background image"
+      },
+      "zh": {
+        "text": "未设置背景图片"
+      }
+    },
+    "settings.appBg.errorReadFailed": {
+      "en": {
+        "text": "Failed to read image."
+      },
+      "zh": {
+        "text": "读取图片失败。"
+      }
+    },
+    "settings.appBg.errorTooLarge": {
+      "en": {
+        "text": "Image is too large to persist; active for this session only."
+      },
+      "zh": {
+        "text": "图片过大无法持久保存，仅本次会话生效。"
+      }
+    },
+    "settings.appBg.forest": {
+      "en": {
+        "text": "Forest"
+      },
+      "zh": {
+        "text": "森林"
+      }
+    },
+    "settings.appBg.minimal": {
+      "en": {
+        "text": "Minimal"
+      },
+      "zh": {
+        "text": "极简"
+      }
+    },
+    "settings.appBg.ocean": {
+      "en": {
+        "text": "Ocean"
+      },
+      "zh": {
+        "text": "海岸"
+      }
+    },
+    "settings.appBg.opacity": {
+      "en": {
+        "text": "Opacity"
+      },
+      "zh": {
+        "text": "透明度"
+      }
+    },
+    "settings.appBg.paper": {
+      "en": {
+        "text": "Paper"
+      },
+      "zh": {
+        "text": "纸感"
+      }
+    },
+    "settings.appBg.reading": {
+      "en": {
+        "text": "Reading…"
+      },
+      "zh": {
+        "text": "读取中…"
+      }
+    },
+    "settings.appBg.sakura": {
+      "en": {
+        "text": "Sakura"
+      },
+      "zh": {
+        "text": "樱"
+      }
+    },
+    "settings.appBg.selectImage": {
+      "en": {
+        "text": "Select image"
+      },
+      "zh": {
+        "text": "选择图片"
+      }
+    },
+    "settings.appBg.starry": {
+      "en": {
+        "text": "Starry"
+      },
+      "zh": {
+        "text": "星空"
+      }
+    },
+    "settings.appBg.upload": {
+      "en": {
+        "text": "Upload image"
+      },
+      "zh": {
+        "text": "上传图片"
+      }
+    },
+    "settings.bubbleTheme.amber": {
+      "en": {
+        "text": "Amber"
+      },
+      "zh": {
+        "text": "琥珀"
+      }
+    },
+    "settings.bubbleTheme.black": {
+      "en": {
+        "text": "Black"
+      },
+      "zh": {
+        "text": "黑色"
+      }
+    },
+    "settings.bubbleTheme.blue": {
+      "en": {
+        "text": "Blue"
+      },
+      "zh": {
+        "text": "蓝色"
+      }
+    },
+    "settings.bubbleTheme.coral": {
+      "en": {
+        "text": "Coral"
+      },
+      "zh": {
+        "text": "珊瑚"
+      }
+    },
+    "settings.bubbleTheme.cream": {
+      "en": {
+        "text": "Cream"
+      },
+      "zh": {
+        "text": "奶油黄"
+      }
+    },
+    "settings.bubbleTheme.deepPurple": {
+      "en": {
+        "text": "Deep Purple"
+      },
+      "zh": {
+        "text": "深紫"
+      }
+    },
+    "settings.bubbleTheme.default": {
+      "en": {
+        "text": "Default"
+      },
+      "zh": {
+        "text": "默认"
+      }
+    },
+    "settings.bubbleTheme.emerald": {
+      "en": {
+        "text": "Emerald"
+      },
+      "zh": {
+        "text": "翡翠"
+      }
+    },
+    "settings.bubbleTheme.forest": {
+      "en": {
+        "text": "Forest"
+      },
+      "zh": {
+        "text": "墨绿"
+      }
+    },
+    "settings.bubbleTheme.graphite": {
+      "en": {
+        "text": "Graphite"
+      },
+      "zh": {
+        "text": "石墨"
+      }
+    },
+    "settings.bubbleTheme.green": {
+      "en": {
+        "text": "Green"
+      },
+      "zh": {
+        "text": "绿色"
+      }
+    },
+    "settings.bubbleTheme.indigo": {
+      "en": {
+        "text": "Indigo"
+      },
+      "zh": {
+        "text": "靛蓝"
+      }
+    },
+    "settings.bubbleTheme.lavender": {
+      "en": {
+        "text": "Lavender"
+      },
+      "zh": {
+        "text": "薰衣草"
+      }
+    },
+    "settings.bubbleTheme.lemon": {
+      "en": {
+        "text": "Lemon"
+      },
+      "zh": {
+        "text": "柠檬"
+      }
+    },
+    "settings.bubbleTheme.lightBlue": {
+      "en": {
+        "text": "Light Blue"
+      },
+      "zh": {
+        "text": "浅蓝"
+      }
+    },
+    "settings.bubbleTheme.lilac": {
+      "en": {
+        "text": "Lilac"
+      },
+      "zh": {
+        "text": "丁香紫"
+      }
+    },
+    "settings.bubbleTheme.lime": {
+      "en": {
+        "text": "Lime"
+      },
+      "zh": {
+        "text": "青柠"
+      }
+    },
+    "settings.bubbleTheme.mint": {
+      "en": {
+        "text": "Mint"
+      },
+      "zh": {
+        "text": "浅绿"
+      }
+    },
+    "settings.bubbleTheme.navy": {
+      "en": {
+        "text": "Navy"
+      },
+      "zh": {
+        "text": "藏青"
+      }
+    },
+    "settings.bubbleTheme.peach": {
+      "en": {
+        "text": "Peach"
+      },
+      "zh": {
+        "text": "蜜桃"
+      }
+    },
+    "settings.bubbleTheme.pink": {
+      "en": {
+        "text": "Pink"
+      },
+      "zh": {
+        "text": "粉色"
+      }
+    },
+    "settings.bubbleTheme.purple": {
+      "en": {
+        "text": "Purple"
+      },
+      "zh": {
+        "text": "紫色"
+      }
+    },
+    "settings.bubbleTheme.rose": {
+      "en": {
+        "text": "Rose"
+      },
+      "zh": {
+        "text": "玫瑰"
+      }
+    },
+    "settings.bubbleTheme.sky": {
+      "en": {
+        "text": "Sky"
+      },
+      "zh": {
+        "text": "天蓝"
+      }
+    },
+    "settings.bubbleTheme.teal": {
+      "en": {
+        "text": "Teal"
+      },
+      "zh": {
+        "text": "青色"
+      }
+    },
+    "settings.bubbleTheme.white": {
+      "en": {
+        "text": "White"
+      },
+      "zh": {
+        "text": "白色"
+      }
+    },
+    "settings.bubbleTheme.wine": {
+      "en": {
+        "text": "Wine"
+      },
+      "zh": {
+        "text": "酒红"
+      }
+    },
+    "settings.codeFont.cascadiaCode": {
+      "en": {
+        "text": "Cascadia Code"
+      },
+      "zh": {
+        "text": "Cascadia Code"
+      }
+    },
+    "settings.codeFont.commitMono": {
+      "en": {
+        "text": "Commit Mono"
+      },
+      "zh": {
+        "text": "Commit Mono"
+      }
+    },
+    "settings.codeFont.consolas": {
+      "en": {
+        "text": "Consolas"
+      },
+      "zh": {
+        "text": "Consolas"
+      }
+    },
+    "settings.codeFont.default": {
+      "en": {
+        "text": "Default"
+      },
+      "zh": {
+        "text": "默认"
+      }
+    },
+    "settings.codeFont.firaCode": {
+      "en": {
+        "text": "Fira Code"
+      },
+      "zh": {
+        "text": "Fira Code"
+      }
+    },
+    "settings.codeFont.geistMono": {
+      "en": {
+        "text": "Geist Mono"
+      },
+      "zh": {
+        "text": "Geist Mono"
+      }
+    },
+    "settings.codeFont.googleSansCode": {
+      "en": {
+        "text": "Google Sans Code"
+      },
+      "zh": {
+        "text": "Google Sans Code"
+      }
+    },
+    "settings.codeFont.hack": {
+      "en": {
+        "text": "Hack"
+      },
+      "zh": {
+        "text": "Hack"
+      }
+    },
+    "settings.codeFont.ibmPlexMono": {
+      "en": {
+        "text": "IBM Plex Mono"
+      },
+      "zh": {
+        "text": "IBM Plex Mono"
+      }
+    },
+    "settings.codeFont.inconsolata": {
+      "en": {
+        "text": "Inconsolata"
+      },
+      "zh": {
+        "text": "Inconsolata"
+      }
+    },
+    "settings.codeFont.intelOneMono": {
+      "en": {
+        "text": "Intel One Mono"
+      },
+      "zh": {
+        "text": "Intel One Mono"
+      }
+    },
+    "settings.codeFont.jetbrainsMono": {
+      "en": {
+        "text": "JetBrains Mono"
+      },
+      "zh": {
+        "text": "JetBrains Mono"
+      }
+    },
+    "settings.codeFont.mapleMono": {
+      "en": {
+        "text": "Maple Mono"
+      },
+      "zh": {
+        "text": "Maple Mono"
+      }
+    },
+    "settings.codeFont.menlo": {
+      "en": {
+        "text": "Menlo"
+      },
+      "zh": {
+        "text": "Menlo"
+      }
+    },
+    "settings.codeFont.monaspace": {
+      "en": {
+        "text": "Monaspace"
+      },
+      "zh": {
+        "text": "Monaspace"
+      }
+    },
+    "settings.codeFont.robotoMono": {
+      "en": {
+        "text": "Roboto Mono"
+      },
+      "zh": {
+        "text": "Roboto Mono"
+      }
+    },
+    "settings.codeFont.sfMono": {
+      "en": {
+        "text": "SF Mono"
+      },
+      "zh": {
+        "text": "SF Mono"
+      }
+    },
+    "settings.codeFont.sourceCodePro": {
+      "en": {
+        "text": "Source Code Pro"
+      },
+      "zh": {
+        "text": "Source Code Pro"
+      }
+    },
+    "settings.codeFont.systemMono": {
+      "en": {
+        "text": "System Mono"
+      },
+      "zh": {
+        "text": "系统等宽"
+      }
+    },
+    "settings.codeFont.ubuntuMono": {
+      "en": {
+        "text": "Ubuntu Mono"
+      },
+      "zh": {
+        "text": "Ubuntu Mono"
+      }
+    },
+    "settings.codeFont.victorMono": {
+      "en": {
+        "text": "Victor Mono"
+      },
+      "zh": {
+        "text": "Victor Mono"
+      }
+    },
+    "settings.codeTheme.crossSuffix.dark": {
+      "en": {
+        "text": "Dark"
+      },
+      "zh": {
+        "text": " 暗色"
+      }
+    },
+    "settings.codeTheme.crossSuffix.light": {
+      "en": {
+        "text": "Light"
+      },
+      "zh": {
+        "text": " 亮色"
       }
     },
     "settings.effort.high": {
@@ -1442,12 +2010,404 @@
         "text": "默认模型"
       }
     },
+    "settings.field.dir.placeholder": {
+      "en": {
+        "text": "Absolute directory path"
+      },
+      "zh": {
+        "text": "目录绝对路径"
+      }
+    },
+    "settings.field.embeddingModel.placeholder": {
+      "en": {
+        "text": "text-embedding-3-small"
+      },
+      "zh": {
+        "text": "text-embedding-3-small"
+      }
+    },
+    "settings.field.embeddingUrl.placeholder": {
+      "en": {
+        "text": "https://api.example.com/v1"
+      },
+      "zh": {
+        "text": "https://api.example.com/v1"
+      }
+    },
+    "settings.field.example.placeholder": {
+      "en": {
+        "text": "e.g. {n}"
+      },
+      "zh": {
+        "text": "如 {n}"
+      }
+    },
+    "settings.field.globalAgents.placeholder": {
+      "en": {
+        "text": "Directory holding AGENTS.md"
+      },
+      "zh": {
+        "text": "AGENTS.md 所在目录"
+      }
+    },
+    "settings.field.noLimit.placeholder": {
+      "en": {
+        "text": "0 = no limit"
+      },
+      "zh": {
+        "text": "0 = 不限制"
+      }
+    },
     "settings.field.reasoningEffort": {
       "en": {
         "text": "Reasoning effort"
       },
       "zh": {
         "text": "思考强度"
+      }
+    },
+    "settings.field.shell.placeholder": {
+      "en": {
+        "text": "Shell executable path"
+      },
+      "zh": {
+        "text": "Shell 可执行文件路径"
+      }
+    },
+    "settings.field.websearchEndpoint.placeholder": {
+      "en": {
+        "text": "https://search.example.com"
+      },
+      "zh": {
+        "text": "https://search.example.com"
+      }
+    },
+    "settings.fontPreset.atkinsonLegible": {
+      "en": {
+        "text": "Atkinson Hyperlegible"
+      },
+      "zh": {
+        "text": "Atkinson Hyperlegible"
+      }
+    },
+    "settings.fontPreset.default": {
+      "en": {
+        "text": "Default"
+      },
+      "zh": {
+        "text": "默认"
+      }
+    },
+    "settings.fontPreset.geistSans": {
+      "en": {
+        "text": "Geist"
+      },
+      "zh": {
+        "text": "Geist"
+      }
+    },
+    "settings.fontPreset.geistUi": {
+      "en": {
+        "text": "Geist Mono"
+      },
+      "zh": {
+        "text": "Geist Mono"
+      }
+    },
+    "settings.fontPreset.ibmPlexSans": {
+      "en": {
+        "text": "IBM Plex Sans"
+      },
+      "zh": {
+        "text": "IBM Plex Sans"
+      }
+    },
+    "settings.fontPreset.inter": {
+      "en": {
+        "text": "Inter"
+      },
+      "zh": {
+        "text": "Inter"
+      }
+    },
+    "settings.fontPreset.lora": {
+      "en": {
+        "text": "Lora"
+      },
+      "zh": {
+        "text": "Lora"
+      }
+    },
+    "settings.fontPreset.lxgwWenkai": {
+      "en": {
+        "text": "LXGW WenKai"
+      },
+      "zh": {
+        "text": "霞鹜文楷"
+      }
+    },
+    "settings.fontPreset.misans": {
+      "en": {
+        "text": "MiSans"
+      },
+      "zh": {
+        "text": "小米 MiSans"
+      }
+    },
+    "settings.fontPreset.monaSans": {
+      "en": {
+        "text": "Mona Sans"
+      },
+      "zh": {
+        "text": "Mona Sans"
+      }
+    },
+    "settings.fontPreset.mono": {
+      "en": {
+        "text": "Terminal mono"
+      },
+      "zh": {
+        "text": "终端等宽界面"
+      }
+    },
+    "settings.fontPreset.notoSans": {
+      "en": {
+        "text": "Noto Sans"
+      },
+      "zh": {
+        "text": "思源黑体"
+      }
+    },
+    "settings.fontPreset.notoSerif": {
+      "en": {
+        "text": "Noto Serif"
+      },
+      "zh": {
+        "text": "思源宋体"
+      }
+    },
+    "settings.fontPreset.pingfang": {
+      "en": {
+        "text": "PingFang SC"
+      },
+      "zh": {
+        "text": "苹方"
+      }
+    },
+    "settings.fontPreset.roboto": {
+      "en": {
+        "text": "Roboto"
+      },
+      "zh": {
+        "text": "Roboto"
+      }
+    },
+    "settings.fontPreset.roomy": {
+      "en": {
+        "text": "Roomy"
+      },
+      "zh": {
+        "text": "宽松"
+      }
+    },
+    "settings.fontPreset.serif": {
+      "en": {
+        "text": "Serif reading"
+      },
+      "zh": {
+        "text": "衬线阅读"
+      }
+    },
+    "settings.fontPreset.sourceSans": {
+      "en": {
+        "text": "Source Sans"
+      },
+      "zh": {
+        "text": "思源黑体 Source Sans"
+      }
+    },
+    "settings.fontPreset.systemMonoUi": {
+      "en": {
+        "text": "System mono"
+      },
+      "zh": {
+        "text": "系统等宽界面"
+      }
+    },
+    "settings.fontPreset.yahei": {
+      "en": {
+        "text": "Microsoft YaHei"
+      },
+      "zh": {
+        "text": "微软雅黑"
+      }
+    },
+    "settings.form.appliedToast": {
+      "en": {
+        "text": "Applied — takes effect for new sessions"
+      },
+      "zh": {
+        "text": "已生效：新建会话起"
+      }
+    },
+    "settings.form.editPathsOnDesktop": {
+      "en": {
+        "text": "Edit local paths on desktop"
+      },
+      "zh": {
+        "text": "请在桌面端修改本地路径"
+      }
+    },
+    "settings.form.envOverrideTip": {
+      "en": {
+        "text": "Overridden by env — read-only"
+      },
+      "zh": {
+        "text": "env 覆盖中,改文件不生效"
+      }
+    },
+    "settings.form.filterPlaceholder": {
+      "en": {
+        "text": "Filter settings…"
+      },
+      "zh": {
+        "text": "筛选设置项…"
+      }
+    },
+    "settings.form.projectScopeRequired": {
+      "en": {
+        "text": "Project-level settings need a project context — open settings inside a project"
+      },
+      "zh": {
+        "text": "项目级配置需项目上下文——请在项目内打开设置再修改"
+      }
+    },
+    "settings.group.appearance": {
+      "en": {
+        "text": "Appearance"
+      },
+      "zh": {
+        "text": "外观"
+      }
+    },
+    "settings.group.capacityAndTriggers": {
+      "en": {
+        "text": "Capacity & triggers"
+      },
+      "zh": {
+        "text": "容量与触发"
+      }
+    },
+    "settings.group.commandExecution": {
+      "en": {
+        "text": "Command execution"
+      },
+      "zh": {
+        "text": "命令执行"
+      }
+    },
+    "settings.group.developer": {
+      "en": {
+        "text": "Developer"
+      },
+      "zh": {
+        "text": "开发者"
+      }
+    },
+    "settings.group.embedding": {
+      "en": {
+        "text": "Embedding"
+      },
+      "zh": {
+        "text": "Embedding"
+      }
+    },
+    "settings.group.functionality": {
+      "en": {
+        "text": "Functionality"
+      },
+      "zh": {
+        "text": "功能"
+      }
+    },
+    "settings.group.knowledgeBase": {
+      "en": {
+        "text": "Knowledge base"
+      },
+      "zh": {
+        "text": "知识库"
+      }
+    },
+    "settings.group.paths": {
+      "en": {
+        "text": "Paths"
+      },
+      "zh": {
+        "text": "路径"
+      }
+    },
+    "settings.group.pipelineSwitches": {
+      "en": {
+        "text": "Pipeline switches"
+      },
+      "zh": {
+        "text": "管线开关"
+      }
+    },
+    "settings.group.requestParameters": {
+      "en": {
+        "text": "Request parameters"
+      },
+      "zh": {
+        "text": "请求参数"
+      }
+    },
+    "settings.group.safetyFences": {
+      "en": {
+        "text": "Safety fences"
+      },
+      "zh": {
+        "text": "安全围栏"
+      }
+    },
+    "settings.group.stepsAndLoops": {
+      "en": {
+        "text": "Steps & loops"
+      },
+      "zh": {
+        "text": "步数与循环"
+      }
+    },
+    "settings.group.subagentsAndTeam": {
+      "en": {
+        "text": "Subagents & team"
+      },
+      "zh": {
+        "text": "子智能体与团队"
+      }
+    },
+    "settings.group.toolOutput": {
+      "en": {
+        "text": "Tool output"
+      },
+      "zh": {
+        "text": "工具输出"
+      }
+    },
+    "settings.group.turnDigests": {
+      "en": {
+        "text": "Turn digests"
+      },
+      "zh": {
+        "text": "轮次摘要"
+      }
+    },
+    "settings.group.webSearch": {
+      "en": {
+        "text": "Web search"
+      },
+      "zh": {
+        "text": "网页搜索"
       }
     },
     "settings.key.agentTeams": {
@@ -1944,6 +2904,22 @@
         "text": "小"
       }
     },
+    "settings.memory.entryCount": {
+      "en": {
+        "text": "{count} memories"
+      },
+      "zh": {
+        "text": "{count} 条记忆"
+      }
+    },
+    "settings.memory.lastWrite": {
+      "en": {
+        "text": " · last write {time}"
+      },
+      "zh": {
+        "text": " · 最近 {time}"
+      }
+    },
     "settings.nav.agents": {
       "en": {
         "text": "Agents"
@@ -2144,6 +3120,174 @@
         "text": "语音输入"
       }
     },
+    "settings.palette.ayu": {
+      "en": {
+        "text": "Ayu"
+      },
+      "zh": {
+        "text": "Ayu"
+      }
+    },
+    "settings.palette.catppuccin": {
+      "en": {
+        "text": "Catppuccin"
+      },
+      "zh": {
+        "text": "Catppuccin"
+      }
+    },
+    "settings.palette.darcula": {
+      "en": {
+        "text": "Darcula"
+      },
+      "zh": {
+        "text": "Darcula"
+      }
+    },
+    "settings.palette.default": {
+      "en": {
+        "text": "Default"
+      },
+      "zh": {
+        "text": "默认"
+      }
+    },
+    "settings.palette.dracula": {
+      "en": {
+        "text": "Dracula"
+      },
+      "zh": {
+        "text": "Dracula"
+      }
+    },
+    "settings.palette.everforest": {
+      "en": {
+        "text": "Everforest"
+      },
+      "zh": {
+        "text": "森野"
+      }
+    },
+    "settings.palette.flexoki": {
+      "en": {
+        "text": "Flexoki"
+      },
+      "zh": {
+        "text": "Flexoki"
+      }
+    },
+    "settings.palette.github": {
+      "en": {
+        "text": "GitHub"
+      },
+      "zh": {
+        "text": "GitHub"
+      }
+    },
+    "settings.palette.gruvbox": {
+      "en": {
+        "text": "Gruvbox"
+      },
+      "zh": {
+        "text": "暖棕"
+      }
+    },
+    "settings.palette.highContrast": {
+      "en": {
+        "text": "High contrast"
+      },
+      "zh": {
+        "text": "高对比"
+      }
+    },
+    "settings.palette.kanagawa": {
+      "en": {
+        "text": "Kanagawa"
+      },
+      "zh": {
+        "text": "神奈川"
+      }
+    },
+    "settings.palette.monokai": {
+      "en": {
+        "text": "Monokai"
+      },
+      "zh": {
+        "text": "Monokai"
+      }
+    },
+    "settings.palette.nightOwl": {
+      "en": {
+        "text": "Night Owl"
+      },
+      "zh": {
+        "text": "夜猫"
+      }
+    },
+    "settings.palette.nord": {
+      "en": {
+        "text": "Nord"
+      },
+      "zh": {
+        "text": "北境"
+      }
+    },
+    "settings.palette.one": {
+      "en": {
+        "text": "One"
+      },
+      "zh": {
+        "text": "One"
+      }
+    },
+    "settings.palette.palenight": {
+      "en": {
+        "text": "Palenight"
+      },
+      "zh": {
+        "text": "Palenight"
+      }
+    },
+    "settings.palette.rosePine": {
+      "en": {
+        "text": "Rosé Pine"
+      },
+      "zh": {
+        "text": "玫瑰松"
+      }
+    },
+    "settings.palette.solarized": {
+      "en": {
+        "text": "Solarized"
+      },
+      "zh": {
+        "text": "日晒"
+      }
+    },
+    "settings.palette.synthwave": {
+      "en": {
+        "text": "Synthwave '84"
+      },
+      "zh": {
+        "text": "合成波"
+      }
+    },
+    "settings.palette.tokyoNight": {
+      "en": {
+        "text": "Tokyo Night"
+      },
+      "zh": {
+        "text": "东京夜色"
+      }
+    },
+    "settings.palette.vscode": {
+      "en": {
+        "text": "VS Code"
+      },
+      "zh": {
+        "text": "VS Code"
+      }
+    },
     "settings.pane.general": {
       "en": {
         "text": "General"
@@ -2222,6 +3366,350 @@
       },
       "zh": {
         "text": "只读"
+      }
+    },
+    "settings.preview.bubbleBot": {
+      "en": {
+        "text": "Assistant response stays on the page surface."
+      },
+      "zh": {
+        "text": "助手回复保持页面背景色。"
+      }
+    },
+    "settings.preview.bubbleUser": {
+      "en": {
+        "text": "Bubble theme preview: how does this reply look?"
+      },
+      "zh": {
+        "text": "气泡主题预览：这条消息看起来怎么样？"
+      }
+    },
+    "settings.preview.fontBody": {
+      "en": {
+        "text": "The quick brown fox jumps over the lazy dog. 0123456789"
+      },
+      "zh": {
+        "text": "The quick brown fox jumps over the lazy dog. 0123456789"
+      }
+    },
+    "settings.preview.fontGlyphs": {
+      "en": {
+        "text": "Clear, restrained, readable. !@#$%&*()[]{}<>+-=/"
+      },
+      "zh": {
+        "text": "界面字体预览：清晰、克制、易读。 !@#$%&*()[]{}<>+-=/"
+      }
+    },
+    "settings.row.appBackground": {
+      "en": {
+        "text": "Background image",
+        "description": "Global bottom background image with adjustable opacity; choose a preset or upload your own image."
+      },
+      "zh": {
+        "text": "背景图片",
+        "description": "全局底层背景图片，可调节透明度；支持预置图片与上传自定义图片。"
+      }
+    },
+    "settings.row.artifactCards": {
+      "en": {
+        "text": "Artifact cards",
+        "description": "Show the artifact cards at the end of each turn in the chat. Artifacts stay registered and visible in the Artifacts tab."
+      },
+      "zh": {
+        "text": "产物卡",
+        "description": "在对话每轮末尾展示产物卡片。产物仍会登记，可在产物页签查看。"
+      }
+    },
+    "settings.row.bubbleTheme": {
+      "en": {
+        "text": "Bubble theme",
+        "description": "User message bubble style; follows the light/dark interface theme automatically."
+      },
+      "zh": {
+        "text": "气泡主题",
+        "description": "用户消息气泡主题；随界面主题自动切换亮/暗变体。"
+      }
+    },
+    "settings.row.changeCards": {
+      "en": {
+        "text": "Change cards",
+        "description": "Show the change cards at the end of each turn in the chat. Changes stay registered and visible in review."
+      },
+      "zh": {
+        "text": "改动卡",
+        "description": "在对话每轮末尾展示改动卡条。改动仍会登记，可在审查页查看。"
+      }
+    },
+    "settings.row.codeFont": {
+      "en": {
+        "text": "Code font",
+        "description": "Monospace font family for code blocks, file preview, diff, terminal and editors."
+      },
+      "zh": {
+        "text": "代码字体",
+        "description": "代码块、文件预览、diff、终端与编辑器使用的等宽字族。"
+      }
+    },
+    "settings.row.codeFontSize": {
+      "en": {
+        "text": "Code font size",
+        "description": "Adjust the size of code blocks, file previews, and diff views."
+      },
+      "zh": {
+        "text": "代码字号",
+        "description": "调整代码块、文件预览和差异视图的字号。"
+      }
+    },
+    "settings.row.codeTheme": {
+      "en": {
+        "text": "Code theme",
+        "description": "Code block, file preview and diff colors; follows the light/dark interface theme automatically."
+      },
+      "zh": {
+        "text": "代码主题",
+        "description": "代码块、文件预览与 diff 配色；随界面主题自动切换亮/暗变体。"
+      }
+    },
+    "settings.row.conciseMode": {
+      "en": {
+        "text": "Concise mode",
+        "description": "Fold tool and thinking rows into one summary line."
+      },
+      "zh": {
+        "text": "简洁模式",
+        "description": "工具与思考行折叠为一条总结，跑完即并入。"
+      }
+    },
+    "settings.row.developerMode": {
+      "en": {
+        "text": "Developer mode",
+        "description": "Show terminal, advanced settings, and other tools for developers."
+      },
+      "zh": {
+        "text": "开发者模式",
+        "description": "显示终端、高级设置等面向开发者的能力。"
+      }
+    },
+    "settings.row.font": {
+      "en": {
+        "text": "UI font",
+        "description": "Font family and typography rhythm for interface text."
+      },
+      "zh": {
+        "text": "界面字体",
+        "description": "界面文字的字族与排版节奏。"
+      }
+    },
+    "settings.row.palette": {
+      "en": {
+        "text": "Color theme"
+      },
+      "zh": {
+        "text": "配色主题"
+      }
+    },
+    "settings.row.palette.descDark": {
+      "en": {
+        "text": "Colors for dark mode, following the interface theme automatically"
+      },
+      "zh": {
+        "text": "暗色模式下的界面配色，跟随界面主题自动切换"
+      }
+    },
+    "settings.row.palette.descLight": {
+      "en": {
+        "text": "Colors for light mode, following the interface theme automatically"
+      },
+      "zh": {
+        "text": "亮色模式下的界面配色，跟随界面主题自动切换"
+      }
+    },
+    "settings.row.sessionInfoCards": {
+      "en": {
+        "text": "Session info card",
+        "description": "Show the hover card with the session path, branch, turns, and creation time in the sidebar."
+      },
+      "zh": {
+        "text": "会话信息卡",
+        "description": "在侧栏会话行悬停时展示路径、分支、轮次与建档时刻卡片。"
+      }
+    },
+    "settings.row.theme": {
+      "en": {
+        "text": "Interface theme",
+        "description": "App theme color scheme: follow system / light / dark"
+      },
+      "zh": {
+        "text": "界面主题",
+        "description": "应用界面的主题配色"
+      }
+    },
+    "settings.row.uiFontSize": {
+      "en": {
+        "text": "UI font size",
+        "description": "Adjust the text size of the app interface; icons and layout are not affected."
+      },
+      "zh": {
+        "text": "界面字号",
+        "description": "调整应用界面的文字大小，图标和布局尺寸不受影响。"
+      }
+    },
+    "settings.row.uiMode": {
+      "en": {
+        "text": "Interface mode",
+        "description": "Office mode focuses on action summaries and results; coding mode shows commands, output, and code change details."
+      },
+      "zh": {
+        "text": "界面模式",
+        "description": "办公模式侧重操作摘要与结果；编程模式显示命令、输出和代码变更详情。"
+      }
+    },
+    "settings.row.usageStats": {
+      "en": {
+        "text": "Usage stats",
+        "description": "Show steps, turns, and token counts in the context popover, run footers, and session cards."
+      },
+      "zh": {
+        "text": "用量统计",
+        "description": "显示上下文弹层、轮尾与会话卡中的步数、轮次和 tokens 数量。"
+      }
+    },
+    "settings.row.zoom": {
+      "en": {
+        "text": "UI zoom",
+        "description": "Global zoom for fonts / icons / layout"
+      },
+      "zh": {
+        "text": "界面放缩",
+        "description": "全局放缩字体/图标/布局"
+      }
+    },
+    "settings.scope.allProjects": {
+      "en": {
+        "text": "All projects"
+      },
+      "zh": {
+        "text": "全部项目"
+      }
+    },
+    "settings.status.loading": {
+      "en": {
+        "text": "Loading settings…"
+      },
+      "zh": {
+        "text": "加载设置…"
+      }
+    },
+    "settings.status.noMatches": {
+      "en": {
+        "text": "No matching settings."
+      },
+      "zh": {
+        "text": "无匹配设置项。"
+      }
+    },
+    "settings.theme.dark": {
+      "en": {
+        "text": "Dark theme"
+      },
+      "zh": {
+        "text": "深色主题"
+      }
+    },
+    "settings.theme.light": {
+      "en": {
+        "text": "Light theme"
+      },
+      "zh": {
+        "text": "浅色主题"
+      }
+    },
+    "settings.theme.system": {
+      "en": {
+        "text": "System"
+      },
+      "zh": {
+        "text": "跟随系统"
+      }
+    },
+    "settings.uiMode.coding": {
+      "en": {
+        "text": "Coding"
+      },
+      "zh": {
+        "text": "编程模式"
+      }
+    },
+    "settings.uiMode.office": {
+      "en": {
+        "text": "Office"
+      },
+      "zh": {
+        "text": "办公模式"
+      }
+    },
+    "settings.value.effort.none": {
+      "en": {
+        "text": "Off"
+      },
+      "zh": {
+        "text": "关闭"
+      }
+    },
+    "settings.value.isolation.auto": {
+      "en": {
+        "text": "auto"
+      },
+      "zh": {
+        "text": "自动"
+      }
+    },
+    "settings.value.isolation.container": {
+      "en": {
+        "text": "container"
+      },
+      "zh": {
+        "text": "容器"
+      }
+    },
+    "settings.value.isolation.host": {
+      "en": {
+        "text": "host"
+      },
+      "zh": {
+        "text": "宿主机"
+      }
+    },
+    "settings.value.kbBackend.localJson": {
+      "en": {
+        "text": "local-json"
+      },
+      "zh": {
+        "text": "本地 JSON"
+      }
+    },
+    "settings.value.readFence.all": {
+      "en": {
+        "text": "all"
+      },
+      "zh": {
+        "text": "全部文件"
+      }
+    },
+    "settings.value.readFence.off": {
+      "en": {
+        "text": "off"
+      },
+      "zh": {
+        "text": "关闭"
+      }
+    },
+    "settings.value.readFence.sensitive": {
+      "en": {
+        "text": "sensitive"
+      },
+      "zh": {
+        "text": "敏感文件"
       }
     },
     "shell.dialog.daemonStartFailed": {
