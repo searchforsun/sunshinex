@@ -56,9 +56,8 @@ function mergeEchoTail(s: ChatState, messages: readonly SnapshotTranscriptEntry[
     const ts = m.ts ?? Date.now();
     if (m.kind === 'notice' && !present('notice', text)) next = applyChatEvent(next, { type: 'notice', text, ts });
     else if (m.kind === 'error' && !present('error', text)) next = applyChatEvent(next, { type: 'error', text, ts });
-    // user 行(2026-12-27「新会话看不到目标用户气泡」收尾):登记中的命令其权威行已落档而
-    // 实时帧丢失时,小窗合入补投(同文乐观回显在场即跳过——幂等;协议形态无本地回显,此处即恢复面)
-    else if (m.kind === 'user' && !present('user', text)) next = applyChatEvent(next, { type: 'user', text, ts });
+    // user 行不入小窗合入(2026-12-27 用户实测「首轮用户气泡渲染错位」根修):applyChatEvent 恒尾追,
+    // 丢帧的权威 user 行补在 run 行之后=错序——帧洞交 nudgeEcho 的全量 reseed 纠序(种子管线原序)
   }
   return next;
 }
@@ -302,10 +301,15 @@ export function useSessionEvents(deps: {
         // 中断轮显示修复:非运行态快照里无 endedTs 的 run=重启被杀的中断轮——标停止
         // (运行条显「已停止」、轮尾复制/分叉行按 stopped 退场);在途轮(status running)不标
         if (snap.status !== 'running') next = markDanglingRunsStopped(next);
-        // 命令乐观回显存续(「同步命令先显气泡再出结果」):快照含该行=
-        // journal 已落(user 行在命令起点即入档),清登记走快照真身;快照缺行=同步命令在途
-        // (journal user 行完成时才落)——补显本地回显条,否则 900ms 对账 reseed 会把乐观气泡
-        // 冲掉(在途窗内用户再以为卡了)。skip 判同分支(缓存保留)不动:缓存本就含乐观条
+        // fork 分界横幅归 daemon attach 装载面合成(见 session-lifecycle:upToLine 边界 splice,内存态
+        // 不落档)——快照 messages 已含横幅条目,GUI 零注入;此前 GUI 重播种追加=每次重进漂到转录底部
+        let replayed = false;
+        for (const f of pendingRef.current) {
+          if (f.seq > snap.lastSeq) { seqMark(f.seq); next = applyChatEvent(next, f.e); replayed = true; } // ≤ 切割序:种子已含,丢(双应用防线)
+        }
+        // 命令乐观回显存续(「同步命令先显气泡再出结果」):挪到缓冲帧重放**之后**(2026-12-27 用户实测
+        // 「首轮用户气泡渲染错位」根修之二——补投先于重放时,重放的权威 user 行落在补投气泡之后=错序):
+        // 快照+重放后仍缺行才补投本地回显条,行在(种子或重放)即清登记走权威真身
         if (pendingCmdEchoRef !== undefined) {
           const pe = pendingCmdEchoRef.current;
           if (pe !== null && pe.sessionId === sessionId) {
@@ -313,12 +317,6 @@ export function useSessionEvents(deps: {
             if (present) pendingCmdEchoRef.current = null;
             else if (pe.protocol !== true) next = appendUserMessage(next, pe.text, pe.ts); // 协议形态不补本地回显:权威行由实时帧/对账面承(补之反致帧到双泡)
           }
-        }
-        // fork 分界横幅归 daemon attach 装载面合成(见 session-lifecycle:upToLine 边界 splice,内存态
-        // 不落档)——快照 messages 已含横幅条目,GUI 零注入;此前 GUI 重播种追加=每次重进漂到转录底部
-        let replayed = false;
-        for (const f of pendingRef.current) {
-          if (f.seq > snap.lastSeq) { seqMark(f.seq); next = applyChatEvent(next, f.e); replayed = true; } // ≤ 切割序:种子已含,丢(双应用防线)
         }
         pendingRef.current = [];
         seedingRef.current = false;
@@ -444,6 +442,13 @@ export function useSessionEvents(deps: {
             const present = snap.messages.some((m) => m.kind === 'user' && typeof m.md === 'string' && m.md.trim() === cur.text.trim());
             if (!present) return; // 命令仍在途(journal user 行未落):乐观气泡存续,登记不翻
             pendingCmdEchoRef.current = null; // 权威行已落档:清登记
+            // 帧洞检测(2026-12-27 用户实测「首轮用户气泡渲染错位」根修):权威行已落档而投影缺失
+            // =实时帧丢失——user 行小窗合入会尾追错序,改全量 reseed 走种子管线原序纠回
+            const hole = !chatStateRef.current.entries.some((en) => en.kind === 'user' && en.md.trim() === cur.text.trim());
+            if (hole) {
+              reseed();
+              return;
+            }
             setChat((c) => mergeEchoTail(c, snap.messages)); // 小窗合入(缺失 notice/error 补投),不清全量转录
           },
           () => {

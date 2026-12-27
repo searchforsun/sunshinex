@@ -722,7 +722,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   padding: 6px 8px 4px;
   font-size: calc(14px * var(--fz)); font-weight: 700; letter-spacing: 0.4px;
   color: var(--fg-secondary);
-}.sx-tree-head-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; font-weight: 400; } /* 不加粗(用户裁定) */.sx-tree-head-actions { display: inline-flex; gap: 2px; }.sx-tree-head-actions .sx-iconbtn { width: 22px; height: 22px; opacity: 1; } /* 2026-10-27 用户裁定:刷新/全部折叠常驻(hover 浮现退役) */.sx-tree-head:hover .sx-iconbtn, .sx-tree-head:focus-within .sx-iconbtn { opacity: 1; }
+}.sx-tree-head-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; text-transform: uppercase; font-weight: 400; } /* 不加粗(用户裁定) */.sx-tree-head-actions { display: inline-flex; gap: 2px; }.sx-tree-head-actions .sx-iconbtn { width: 22px; height: 22px; opacity: 1; } /* 2026-10-27 用户裁定:刷新/全部折叠常驻(hover 浮现退役) */.sx-tree-head:hover .sx-iconbtn, .sx-tree-head:focus-within .sx-iconbtn { opacity: 1; }
 /* G14.7 文件过滤框(VSCode「搜索文件」同位):圆角雾面输入 */.sx-tree-filter {
   display: flex; align-items: center; gap: 6px;
   margin: 2px 8px 6px; padding: 0 8px; height: 28px;
@@ -760,7 +760,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent);
   white-space: nowrap;
   font-weight: 600;
   color: var(--fg);
@@ -1426,7 +1426,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   /* G14.211 背景/圆角上移至 .thinking-scroll(边框固定)——弧度挂滚动视口,内滚不再滚成直角 */
   font: calc(14px * var(--fz))/1.6 var(--font-ui); color: var(--fg-secondary); /* 字体预设管线:思考=正文系散文(写死等宽在衬线预设下露馅,用户截图);行高由 --f-think-lh 预设令牌接管 */
   white-space: pre-wrap; overflow-wrap: anywhere;
-}.entry-tool .tool-summary { display: flex; align-items: center; gap: 6px; color: var(--fg-tertiary); } /* 2026-11-14 用户裁定「工具行图标与文字同亮度,折叠暗/hover·展开亮」:行色 tertiary,svg 去 fg 固定改继承 */.entry-tool .tool-summary svg { color: inherit; }.entry-tool .tool-verb { color: inherit; }.entry-tool .tool-result-inline { color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.chat-title { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); cursor: default; } /* gap 8→5(2026-12-10 用户实测「设备图标离标题有点远」:顶栏图标贴标题) */.chat-more { margin-left: auto; }.chat-more-pop { top: 40px; right: 8px; }
+}.entry-tool .tool-summary { display: flex; align-items: center; gap: 6px; color: var(--fg-tertiary); } /* 2026-11-14 用户裁定「工具行图标与文字同亮度,折叠暗/hover·展开亮」:行色 tertiary,svg 去 fg 固定改继承 */.entry-tool .tool-summary svg { color: inherit; }.entry-tool .tool-verb { color: inherit; }.entry-tool .tool-result-inline { color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.chat-title { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); cursor: default; } /* gap 8→5(2026-12-10 用户实测「设备图标离标题有点远」:顶栏图标贴标题) */.chat-more { margin-left: auto; }.chat-more-pop { top: 40px; right: 8px; }
 /* 标题信息卡(2026-12-10):sx-sess-card 同语言复位面——锚下左对齐(top=锚 bottom+6,不垂直居中),
    行宽随内容(帽=视口;路径行沿侧栏卡惯例换行不省略,分支/轮步行 .sx-sess-card-row 自带省略)。
    2026-12-10 用户实测「怎么跑上边了」根修:单类覆盖与 .sx-sess-card 同特异性,声明序在其后恒输,
@@ -2684,7 +2684,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 2026-11-04 待办行点击定位闪光:accent 描边 1.8s 自灭(Chat 端 ToolEntry「待办」字样触发) */
 .todo-card-goal-link { cursor: pointer; }
 
-.todo-card-goal { flex: 1; min-width: 0; font-size: calc(14px * var(--fz)); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-card-goal { flex: 1; min-width: 0; font-size: calc(14px * var(--fz)); color: var(--fg); overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; }
 /* 2026-11-25「去掉和用户消息的绑定」:卡头 goal 位改为静态「当前待办」标签(原为用户气泡回链,
    userKey 定位面随裁撤退役),不用 accent 强调,与时间戳同层级 */
 .todo-card-goal { color: var(--fg-secondary); font-weight: 400; }
@@ -2694,7 +2694,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .todo-card-time svg { flex: none; }
 .todo-card-list { padding: 4px 0 0 6px; }
 .tb-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 6px; /* 右内距同 .tb-task-main 水平 6px:队名行时标与下方任务行时标右沿对齐 */ }
-.tb-team-name { flex: 1; min-width: 0; font-size: calc(14px * var(--fz)); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-team-name { flex: 1; min-width: 0; font-size: calc(14px * var(--fz)); color: var(--fg); overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; }
 .tb-task-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .tb-task-row { position: relative; display: flex; flex-direction: column; gap: 2px; }
 .tb-struck { text-decoration: line-through; }
@@ -2758,7 +2758,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .tb-dag-node.clickable:hover { border-color: var(--border-strong); }
 .tb-dag-node .tb-stop { top: 4px; right: 4px; transform: none; }
 .tb-dag-node-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.tb-dag-node-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.tb-dag-node-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; color: var(--fg); }
 .tb-dag-node-agent { display: inline-flex; align-items: center; gap: 3px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tb-dag-node-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 /* START/END 虚拟节点:弱化虚线胶囊(纯形态,aria-hidden) */
@@ -3415,6 +3415,7 @@ input.sx-setting-input { width: 100%; }
 .todo-dot, .sx-session-dot, .sx-status-dot, .sx-tree-dot, .sx-api-dot, .sx-welcome-dot,
 .conn-dot, .tb-status-dot, .ctx-pop-row .ctx-dot, .ctx-ring-btn, .run-spinner,
 .sx-img-remove, .sx-pin-btn, .sx-src-badge::before, .sx-mcp-dot, .sx-switch .knob,
+.goal-iter-num,
 .effort-slider input[type="range"]::-webkit-slider-thumb { corner-shape: initial; }
 /* 后台/任务板状态点:盖过全局 * 超椭圆(同特异性时后写胜;再加 clip-path 双保险) */
 .tb-status-dot { corner-shape: initial; clip-path: circle(50% at 50% 50%); }
@@ -3477,7 +3478,7 @@ input.sx-setting-input { width: 100%; }
 /* ---- 标签宽:视口内优先均分(flex-grow,200 封顶/56 兜底);缩到最窄仍放不下才横滚,
    + 溢出入 is-pinned 贴 [|] 左。少数签受 max-width 封顶后 + 仍跟在末签后(余白在 + 右侧) ---- */
 .sx-tabstrip .sx-tab { flex: 1 1 0; min-width: 104px; max-width: 200px; padding: 3px 8px; overflow: hidden; } /* min 104:窄栏/多签溢出走滚区隐藏,不再把标题压成零宽导致渐隐吃光文字 */
-.sx-tab .sx-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sx-tab .sx-tab-title { overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; min-width: 0; }
 .sx-tab .sx-tab-close { flex: none; margin-left: auto; }
 /* G14.2xx 标题截断隐现(chrome 同形):无省略号——溢出时右缘渐隐以标识被截,未溢出无效果(data-cut 由 TabStrip 逐标题量溢出打点) */
 .sx-tab .sx-tab-title { text-overflow: clip; }
@@ -4863,7 +4864,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 /* 审查页两区(2026-11-09 用户裁定):区头=标题+计数+区操作钮;分支下拉钮;脏树确认框 */
 .sx-changes-section { margin-top: 6px; }
 .sx-changes-section-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; }
-.sx-changes-section-title { flex: 1; min-width: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-changes-section-title { flex: 1; min-width: 0; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); }
 .sx-changes-count { margin-left: 4px; font-weight: 500; color: var(--fg-tertiary); }
 .sx-changes-branch-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px; margin-left: -8px; border: none; border-radius: var(--radius-sm); background: none; color: var(--fg); cursor: pointer; }
 .sx-changes-branch-btn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
@@ -5261,12 +5262,18 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    悬浮提示 data-tip(§13.1 规则 2,禁原生 title) ===== */
 /* 唤醒轮 run 行=轮次开头(无用户气泡,普通轮距来自 .entry-user margin-top 60px——2026-10-27 裁定「新开场 60px」):同口径 60px 对齐轮距(bg-wake 验收裁定 2026-11-15) */
 .entry-run.wake-start { margin-top: 60px; }
-/* 唤醒前缀整行不换行:引导词/唤醒词定宽,任务名唯一可收缩段——空间不足出省略号不折行(bg-wake 验收裁定 2026-11-15「不够不要换行,省略任务名字」) */
+/* 唤醒前缀整行不换行:引导词/唤醒词定宽,任务名唯一可收缩段——空间不足截断不折行(bg-wake 验收裁定 2026-11-15「不够不要换行,省略任务名字」;
+   2026-12-27 用户裁定截断形态改隐现渐隐:句中「...」读作正文省略号=脏,任务名尾缘渐隐与 goal-chip 同语言)。
+   截断形态双语言评估结论(2026-12-27 用户裁定「有些地方适合省略号,有些适合隐现」):
+   标题/名称主体面(wake-name/goal-iter-name/todo-card-goal/tb-team-name/tb-dag-node-title/chat-title/
+   sx-sunxboard-name/sx-agent-card-name/sx-panel-head-title/sx-tab-title/sx-ws-name/sx-tree-head-name/
+   sx-artifacts-name/sx-changes-section-title/sx-schedule-name/sx-preview-title)=隐现渐隐(--sx-cut-fade);
+   列表行/路径/选项/紧凑元数据=保留 text-overflow: ellipsis(常规列表语言,零改动) */
 .entry-run { white-space: nowrap; }
 .wake-prefix { display: inline-flex; align-items: center; min-width: 0; flex: 0 3 auto; overflow: hidden; gap: 4px; }
 .wake-lead, .wake-tail, .run-sep, .run-status, .run-meta, .run-chev { flex: none; }
 .wake-name { flex: 0 1 auto; min-width: 0; }
-.wake-name { color: var(--accent); cursor: pointer; display: inline-block; vertical-align: bottom; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wake-name { color: var(--accent); cursor: pointer; display: inline-block; vertical-align: bottom; max-width: 16em; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; }
 .wake-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* ===== 「打开 ▾」分体钮共用件(2026-11-12 spec §5.4):产物卡/产物库同用;外框归 wrapper 单边一体,内部按钮无边框无中缝(2026-11-14 用户裁定「打开右侧竖线不需要显示」) ===== */
 .sx-artifacts-open { display: inline-flex; align-items: stretch; flex: none; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; } /* stretch=子钮 hover 满高(2026-11-14 用户裁定「∨ hover 没有占满」) */
@@ -5289,7 +5296,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-artifacts-tile { width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-soft); border-radius: 8px; }
 .sx-artifacts-thumb { width: 32px; height: 32px; flex: none; object-fit: cover; border-radius: 8px; }
 .sx-artifacts-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.sx-artifacts-name { color: var(--fg); font-weight: 600; font-size: calc(14px * var(--fz)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-artifacts-name { color: var(--fg); font-weight: 600; font-size: calc(14px * var(--fz)); overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; }
 .sx-artifacts-kind { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 2026-11-14 用户裁定:desc 限长省略不换行 */
 
 /* ===== 产物库页签(2026-11-12 spec §6):行式列表,Files 页同密度 ===== */
@@ -5375,7 +5382,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-sunxboard-card { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 420px; min-width: 0; text-align: left; background: var(--surface-elevated); color: var(--fg); border: none; border-radius: var(--radius-md); padding: 10px 12px; cursor: pointer; font-size: calc(14px * var(--fz)); }
 .sx-sunxboard-card:hover { background: color-mix(in srgb, var(--surface-elevated) 93%, var(--fg) 7%); }
 .sx-sunxboard-cardline { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.sx-sunxboard-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-sunxboard-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; }
 .sx-sunxboard-progress { color: var(--fg-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-sunxboard-activity { color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 「新建 Sunx」入口卡(spec §17.3):虚线边框=创建语义,与实例卡同宽栅格 */
@@ -5401,7 +5408,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-agent-card:hover:not(:disabled) { border-color: var(--border-strong); }
 .sx-agent-card.on { background: color-mix(in srgb, var(--fg) 8%, var(--surface-soft)); } /* 2026-11-17 用户裁定「选中不要高亮边框」:只提底色+勾标 */
 .sx-agent-card-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.sx-agent-card-name { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-agent-card-name { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; }
 .sx-agent-card-id { font: calc(14px * var(--fz)) var(--font-ui); font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-agent-card-desc { font-size: calc(14px * var(--fz)); line-height: 1.5; color: var(--fg-tertiary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* 团队成员下拉筛选框 + 已选成员卡（2026-12-25 用户裁定：团队卡同智能体样式；成员改下拉筛选、选中落卡可移除） */
@@ -5688,7 +5695,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-schedule-card-top .sx-switch { margin-left: 0; }
 /* 卡面字号随系统(2026-11-21 用户裁定「整个定时配置也字体大小类型受系统控制,不得小于当前默认
    14px」):全部走页根 --sx-font(=max(--f-base-size,14px)),不再写死 calc(Npx * --fz) 小字 */
-.sx-schedule-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sx-font); font-weight: 600; }
+.sx-schedule-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; font-size: var(--sx-font); font-weight: 600; }
 .sx-schedule-prompt { margin: 0; min-height: 44px; color: var(--fg-secondary); font-size: var(--sx-font); line-height: var(--f-base-lh, 1.6); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* 倒计时行:周期说明(左起)+下次倒计时+右端运行次数(2026-11-21 用户裁定);
    周期说明空间不足时不省略挤行,直接整段隐藏(2026-11-21 用户裁定「过窄直接隐藏说明」) */
@@ -5899,7 +5906,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 面板头右缘让位顶栏右侧三图标簇（desktop: 窗控 116 + 图标 112 + 缝 8；web: 贴右 12 + 图标 112 + 缝 8） */
 .sx-shell.sx-desktop .sx-group-page .sx-panel-head { padding-right: 236px; }
 .sx-shell:not(.sx-desktop) .sx-group-page .sx-panel-head { padding-right: 132px; }
-.sx-panel-head-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); letter-spacing: 0.5px; }
+.sx-panel-head-title { min-width: 0; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); letter-spacing: 0.5px; }
 /* Sunx 面板=群聊右栏（复用 SunxBoardTab/SUNX 总览卡面；groupId 过滤=群隔离）。
    边界对齐普通会话右栏（2026-11-27 二轮裁定「参考普通会话侧栏」）：左缘 1px 边界线；
    2026-11-28 三轮：拖宽加回（--sb-w+sx-resizer）。 */
@@ -6979,15 +6986,19 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-chip-name-inner { display: block; white-space: nowrap; }
 .goal-chip-name-inner[data-marquee-copy]::after { content: attr(data-marquee-copy); margin-left: var(--cut-marquee-gap, 28px); }
 .goal-tab .goal-cards { display: flex; flex-direction: column; gap: 10px; padding: 2px 4px 12px; flex: 1 1 auto; min-height: 0; }
-/* 卡面=待办卡/任务板卡同族(.todo-card/.tb-card 同规,主题特调随族):无边框+面提一档
-   (2026-12-27 用户裁定「参考后台目标/待办,使用透明的效果」) */
-.goal-card { border: none; border-radius: var(--radius-md); background: var(--surface-elevated); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: none; }
+/* 卡面=待办卡同族(.todo-card 同规,2026-12-27 用户复裁定「参考待办,不要自己做背景样式:
+   非透明背景用不同颜色区分,透明下才是边框线」——透明模式语言归 app-background.css
+   data-app-bg 规则组:elevated 面保留+1px 边框+独立背景图层) */
+.goal-card { background: var(--surface-elevated); border: none; border-radius: var(--radius-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: none; }
 .goal-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .goal-card-icon { flex: none; display: inline-flex; color: var(--fg-secondary); }
-/* 标题超宽=隐现裁切(mask 渐隐,不用省略号——2026-12-26 用户裁定),溢出量由组件实测落 --cut-overflow */
-.goal-card-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
+/* 标题超宽=隐现裁切(mask 渐隐,不用省略号——2026-12-26 用户裁定),溢出量由组件实测落 --cut-overflow;
+   状态字紧跟标题(2026-12-27「已完成跟随在目标后面,宽度不够才固定显示到最后」):标题可收缩,
+   弹性 spacer 吸收余量,窄时 spacer 归零状态字自然贴右、标题隐现隐藏 */
+.goal-card-title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
 .goal-card-title[data-cut] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--cut-fade, 12px)), transparent); }
 .goal-card-status { flex: none; font-size: calc(13px * var(--fz)); color: var(--fg-tertiary); }
+.goal-card-spacer { flex: 1 1 0; min-width: 0; }
 .goal-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 /* 控制钮=既有图标+文字钮族(无边框无底色;2026-12-27 用户裁定「hover 背景变色」=行悬停
    同款 fg 混底,图标+文字同盒变色) */
@@ -6997,9 +7008,10 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-action:disabled { opacity: 0.5; cursor: default; }
 /* 调整目标弹窗=既有弹窗族版式(rename-dialog 同规:标题下/按钮上留白;输入域=弹窗正文域
    同款 1px 边框,hover/focus 只提边色不外扩——2026-12-27 用户裁定「不要有过宽的 hover 边框线」) */
+.goal-adjust-dialog { width: min(680px, calc((100vw - 48px) / var(--ui-zoom, 1))); max-width: min(680px, calc((100vw - 48px) / var(--ui-zoom, 1))); }
 .goal-adjust-dialog .dirpicker-head { margin-bottom: 12px; }
 .goal-adjust-dialog .dirpicker-foot { margin-top: 16px; }
-.goal-adjust-input { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); font: calc(14px * var(--fz))/1.6 var(--font-ui); outline: none; }
+.goal-adjust-input { width: 100%; box-sizing: border-box; min-height: 200px; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); font: calc(14px * var(--fz))/1.6 var(--font-ui); outline: none; }
 .goal-adjust-input:hover, .goal-adjust-input:focus { border-color: var(--border-strong); }
 .goal-card-error { color: var(--err); font-size: calc(13px * var(--fz)); }
 .goal-iters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -7008,12 +7020,16 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-iter-head:hover { color: var(--fg); }
 /* 数字徽标=圆形环线(2026-12-27 用户裁定「参考待办是圆形的环线」=.todo-dot 同族描边环,
    透明底描边;状态色走环色+字色,不做填充面) */
-.goal-iter-num { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--fg-tertiary); background: transparent; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); font-variant-numeric: tabular-nums; }
+.goal-iter-num { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--fg-tertiary); background: transparent; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); font-variant-numeric: tabular-nums; }
 .goal-iter-num.goal-iter-passed { border-color: var(--ok); color: var(--ok); }
 .goal-iter-num.goal-iter-failed { border-color: var(--err); color: var(--err); }
-.goal-iter-num.goal-iter-live { border-color: var(--fg-tertiary); }
+.goal-iter-num.goal-iter-live { border: none; width: 14px; height: 14px; } /* 运行中=项目既有转圈图标单独示(2026-12-27 用户复裁定「不要用外圈包围」),与数字环徽标并列对齐 */
 .goal-iter-num.goal-iter-live .run-spinner { width: 12px; height: 12px; }
-.goal-iter-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: calc(14px * var(--fz)); }
+.goal-iter-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); white-space: nowrap; color: var(--fg); font-size: calc(14px * var(--fz)); }
+.goal-iter-spacer { flex: 1 1 0; min-width: 0; }
+/* chevron=hover 显于迭代名右侧(2026-12-27 用户裁定「不要放最右侧」):常态隐藏,行悬停显形 */
+.goal-iter-chev { display: inline-flex; flex: none; opacity: 0; color: var(--fg-icon); transition: opacity var(--dur-basic) var(--ease-enter); }
+.goal-iter-head:hover .goal-iter-chev, .goal-iter-head:focus-visible .goal-iter-chev { opacity: 1; }
 .goal-iter-status { flex: none; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
 .goal-iter-status.passed { color: var(--ok); }
 .goal-iter-status.failed, .goal-iter-status.impossible { color: var(--err); }
@@ -7021,8 +7037,8 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-iter-time { flex: none; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); font-variant-numeric: tabular-nums; }
 /* 展开体=后台命令展开同族边框容器(bg-detail 语言:1px 边框+代码面圆角井,2026-12-27 用户
    裁定「判据也包裹在一个边框中」) */
-.goal-iter-body { padding: 6px 0 8px 28px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; }
-.goal-criteria { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-code); padding: 8px 10px; }
+.goal-iter-body { padding: 4px 0 8px 0; display: flex; flex-direction: column; gap: 5px; } /* 展开体贴卡片内容缘(2026-12-27 用户裁定「展开的边框线太宽,参考后台命令」:撤 26px 左缩进,判据框与后台命令 .bg-output 同宽对齐) */ /* 分割横线退役(2026-12-27 用户裁定「去掉多余的展开横线」:判据框自带边框) */
+.goal-criteria { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-code); padding: 8px 10px; } /* 底=既有 surface-code(后台命令 .bg-output 同源,2026-12-27「参考已有的背景色,透明时也有不一样的背景色」);透明模式特调归 app-background.css */
 .goal-criterion { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
 .goal-criterion-mark { flex: none; color: var(--fg-tertiary); }
 .goal-criterion.passed .goal-criterion-mark { color: var(--ok); }

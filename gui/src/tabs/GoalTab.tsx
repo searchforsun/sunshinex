@@ -15,6 +15,7 @@ import {
   onGoalFocus,
   type GoalFocusDetail,
 } from '../goal-focus';
+import { ClampBlock } from '../clamp-block';
 import { fmtDurMs, markJumpHighlight, shortStampMs, withMinSpin } from '../ui-util';
 
 /** 目标页签（/goal 目标模式）：一个目标一张卡（面=待办卡同族透明语言，2026-12-27 用户裁定），
@@ -26,7 +27,8 @@ import { fmtDurMs, markJumpHighlight, shortStampMs, withMinSpin } from '../ui-ut
  *  （拉失败/空集回退实时投影）。 */
 export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly GoalRun[]; readonly conn: Connection; readonly sessionId: string }): JSX.Element {
   const [refreshing, setRefreshing] = useState(false);
-  /** 刷新面:快照拉到的 goals(权威投影);非空才覆盖实时帧面,空集=旧 daemon/无记录回退 */
+  /** 刷新面:快照拉到的 goals(权威投影);非空才覆盖实时帧面,空集=旧 daemon/无记录回退。
+   *  实时帧优先:goals 投影变更即清覆盖(防刷新面遮蔽实时状态——2026-12-27「页签没有实时更新目标状态」) */
   const [refreshed, setRefreshed] = useState<readonly GoalRun[]>([]);
   const refresh = (): void => {
     if (refreshing) return;
@@ -37,6 +39,16 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
       .finally(() => setRefreshing(false));
   };
   const list = refreshed.length > 0 ? refreshed : goals;
+  // 进入页签/切换会话自动加载(2026-12-27「切换会话后目标页签内容要加载出来」):mount+sessionId
+  // 变化即拉快照权威面,不依赖上抛链
+  useEffect(() => {
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, conn]);
+  // 实时帧优先:goals 投影一变即清刷新覆盖(状态翻转/新轮即时上签)
+  useEffect(() => {
+    setRefreshed([]);
+  }, [goals]);
   const latestId = list.length > 0 ? list[list.length - 1]!.id : '';
   const hasRunning = list.some((g) => g.status === 'running' || g.iterations.some((it) => it.status === 'running' || it.status === 'verifying'));
   const [, setTick] = useState(0);
@@ -77,12 +89,26 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
   };
 
   const focusRow = (d: GoalFocusDetail): void => {
-    if (d.goalId === undefined || d.round === undefined) return;
-    const key = `${d.goalId}:${d.round}`;
+    if (d.goalId === undefined) return;
+    const goalId = d.goalId;
+    const round = d.round;
+    if (round === undefined) {
+      // 卡级定位(顶栏目标芯片点击,2026-12-27「点击顶部目标右侧 3 秒高亮」):滚动+行级蓝亮
+      // (铁律 6 markJumpHighlight 3s 自动解除);下一帧等滚动容器就位
+      requestAnimationFrame(() => {
+        const el = rootRef.current?.querySelector(`[data-goal-card="${CSS.escape(goalId)}"]`);
+        if (el instanceof HTMLElement) {
+          el.scrollIntoView({ block: 'center' });
+          markJumpHighlight(el);
+        }
+      });
+      return;
+    }
+    const key = `${goalId}:${round}`;
     setExpanded((s) => (s.has(key) ? s : new Set([...s, key])));
     // 下一帧等展开与滚动容器就位后定位高亮
     requestAnimationFrame(() => {
-      const el = rootRef.current?.querySelector(`[data-goal-id="${CSS.escape(d.goalId!)}"][data-goal-round="${d.round}"]`);
+      const el = rootRef.current?.querySelector(`[data-goal-id="${CSS.escape(goalId)}"][data-goal-round="${round}"]`);
       if (el instanceof HTMLElement) {
         el.scrollIntoView({ block: 'center' });
         markJumpHighlight(el);
@@ -146,7 +172,10 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                   <Goal size={15} strokeWidth={1.75} />
                 </span>
                 <span className="goal-card-title" data-tip={goal.text}>{goalDisplayName(goal.text)}</span>
+                {/* 状态字紧跟标题(2026-12-27「已完成跟随在目标后面」):弹性 spacer 吸收余量,
+                    窄时 spacer 归零状态字自然贴右、标题隐现隐藏 */}
                 <span className={`goal-card-status ${goal.status}`}>{goalStatusLabel(goal.status)}</span>
+                <span className="goal-card-spacer" aria-hidden="true" />
                 {/* 右侧耗时+创建时间(后台任务行同款 bg-dur/todo-card-time 既有类) */}
                 <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
                   <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -198,22 +227,27 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                     return (
                       <li key={it.round} className={`goal-iter${open ? ' open' : ''}`} data-goal-id={goal.id} data-goal-round={it.round}>
                         <button type="button" className="goal-iter-head" aria-expanded={open} onClick={() => toggleRow(key)}>
-                          {/* 徽标=状态语言(2026-12-26 裁定数字圆圈;2026-12-27 复裁定「圆形环线」=待办
-                              .todo-dot 同族):passed=绿环,failed=红环,paused=灰环,running/verifying=转圈 */}
+                          {/* 徽标=状态语言(圆形环线=todo-dot 同族,已入 G14.207 豁免组修超椭圆扭椭圆):
+                              passed=绿环,failed=红环,paused=灰环,running/verifying=环内转圈 */}
                           {it.status === 'running' || it.status === 'verifying' ? (
                             <span className="goal-iter-num goal-iter-live" aria-hidden="true"><span className="run-spinner" /></span>
                           ) : (
                             <span className={`goal-iter-num goal-iter-${it.status}`} aria-hidden="true">{it.round}</span>
                           )}
                           <span className="goal-iter-name">{iterationName(it.round)}</span>
+                          {/* chevron=hover 显于迭代名右侧(2026-12-27 用户裁定「不要放最右侧」) */}
+                          <span className="goal-iter-chev" aria-hidden="true">
+                            {open ? <ChevronDown size={14} strokeWidth={1.75} /> : <ChevronRight size={14} strokeWidth={1.75} />}
+                          </span>
+                          <span className="goal-iter-spacer" aria-hidden="true" />
                           <span className={`goal-iter-status ${it.status}`}>{iterationStatusLabel(it.status)}</span>
                           <span className="goal-iter-time">{formatGoalDuration(dur)}</span>
-                          {open ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
                         </button>
                         {open && (
                           <div className="goal-iter-body">
                             {it.criteria !== undefined && it.criteria.length > 0 ? (
-                              <div className="goal-criteria">
+                              /* 判据框=限高可展开(ClampBlock 后台命令展开体同族,2026-12-27 用户裁定「有最大高度,可展开」) */
+                              <ClampBlock className="goal-criteria">
                                 {it.criteria.map((c, i) => (
                                   <div key={i} className={`goal-criterion${c.passed ? ' passed' : ' failed'}`}>
                                     <span className="goal-criterion-mark" aria-hidden="true">{c.passed ? '✓' : '✗'}</span>
@@ -221,7 +255,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                                     {c.evidence !== undefined && c.evidence !== '' && <span className="goal-criterion-evidence">{c.evidence}</span>}
                                   </div>
                                 ))}
-                              </div>
+                              </ClampBlock>
                             ) : (
                               <div className="goal-iter-empty">{t('No verdict details', '暂无裁决信息')}</div>
                             )}

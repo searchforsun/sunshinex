@@ -165,6 +165,25 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     expect(userBubbles()).toBe(1);
   });
 
+  it('⑤帧洞:权威行已落档而投影缺失(实时帧丢失)→ 全量 reseed 纠序(2026-12-27「首轮用户气泡渲染错位」根修)', async () => {
+    let snap = emptySnap();
+    const { sessionSnapshot } = mountWithSnapshot(() => snap);
+    await act(async () => {});
+    await sendCommand(); // 协议形态登记(无本地回显);实时帧本用例不投=帧丢失
+    // 900ms 对账拉尾窗:权威行在档而投影缺失=帧洞 → reseed(全量 tail=2000,种子管线原序纠回)
+    snap = {
+      ...emptySnap(),
+      messages: [{ seq: 11, ts: 1, kind: 'user', md: '[status](cmd:status)' }],
+      lastSeq: 11,
+    };
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 1150));
+    });
+    const reseedCalls = sessionSnapshot.mock.calls.filter((c) => (c[1] as Record<string, unknown>)?.tail === 2000);
+    expect(reseedCalls.length).toBeGreaterThanOrEqual(2); // 挂载播种 + 帧洞 reseed
+    expect(userBubbles()).toBe(1); // reseed 后权威气泡原序落位
+  });
+
   it('③mdlink 路由:token/user 帧直投不叠泡——权威 user 帧落账单气泡(无 pending 冲刷臂,结构面简化)', async () => {
     mountWithSnapshot(() => emptySnap());
     await act(async () => {});

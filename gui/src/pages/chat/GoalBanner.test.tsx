@@ -66,12 +66,14 @@ describe('GoalBanner(顶栏目标芯片 2026-12-26,12-27 精修)', () => {
     }
   });
 
-  it('点击派发 OPEN_GOAL_TAB_EVENT(开目标页签)', () => {
+  it('点击派发 OPEN_GOAL_TAB_EVENT 携 goalId(开目标页签+卡级 3s 蓝亮)', () => {
     const onOpen = vi.fn();
     window.addEventListener(OPEN_GOAL_TAB_EVENT, onOpen);
     render(<GoalBanner goals={[goal()]} />);
     fireEvent.click(screen.getByRole('button', { name: /目标|Goal/ }));
     expect(onOpen).toHaveBeenCalledTimes(1);
+    const detail = (onOpen.mock.calls[0]?.[0] as CustomEvent).detail as { goalId?: string };
+    expect(detail.goalId).toBe('g1');
     window.removeEventListener(OPEN_GOAL_TAB_EVENT, onOpen);
   });
 

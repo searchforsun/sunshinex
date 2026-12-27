@@ -13,6 +13,18 @@
 }
 .sx-shell { position: relative; z-index: 1; }
 
+/* 透明背景全局描边档(2026-12-27 用户裁定「全局问题:透明下不同透明度背景的边框线渲染脏」;
+   同日复裁定 20% 档「偏重」落 14% 中档):
+   画布透出原图后,5–8% 半透明线随图像明暗忽隐忽现,卡缘跨「卡内衬底↔卡外原图」连续图像即成
+   断续脏线——bg 模式整域提描边不透明度(根令牌单点:全部页签/卡片/输入井/浮层一次跟上,
+   禁再按选择器逐面补线);亮暗主题各自以 --fg 派生零硬编码;暗码井等实底子树自带令牌覆写
+   (code-dark 组)按近层定义胜出,不受本档影响 */
+html[data-app-bg] {
+  --border: color-mix(in srgb, var(--fg) 14%, transparent);
+  --border-subtle: color-mix(in srgb, var(--fg) 9%, transparent);
+  --border-strong: color-mix(in srgb, var(--fg) 24%, transparent);
+}
+
 /* 第一层画布全部透明：背景图统一在 body 底色上按设定透明度透出（IDEA: editor + all tool windows） */
 html[data-app-bg] body { background: var(--surface); }
 html[data-app-bg] .sx-menu,
@@ -72,7 +84,7 @@ html[data-app-bg] .sx-chat-opening::before,
 html[data-app-bg] .sx-changes-bar::before,
 html[data-app-bg] .sx-group-ask-dock::before,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before,
-html[data-app-bg] :is(.todo-card, .tb-card, .sx-sunxboard-card)::before {
+html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card)::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -132,7 +144,7 @@ html[data-app-bg] .jump-down:hover {
 }
 
 /* 第一层内容面：卡片保留 elevated 衬底 + 独立背景图；代码块/工具展开体/diff/mermaid/文件代码块透明直透背景图 */
-html[data-app-bg] :is(.todo-card, .tb-card, .sx-sunxboard-card) {
+html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card) {
   position: relative;
   background: var(--surface-elevated);
   isolation: isolate;
@@ -183,6 +195,7 @@ html[data-app-bg] .welcome-options-bar {
 }
 html[data-app-bg] .todo-card,
 html[data-app-bg] .tb-card,
+html[data-app-bg] .goal-card,
 html[data-app-bg] .sx-sunxboard-card { border: 1px solid var(--border); }
 html[data-app-bg] .tb-dag-node {
   background: color-mix(in srgb, var(--fg) 4%, transparent) !important;
@@ -206,6 +219,10 @@ html[data-app-bg] .tb-card .bg-output {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
   box-shadow: inset 0 0 0 1px var(--border);
 }
+html[data-app-bg] .goal-criteria {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
+} /* 目标判据框透明特调(2026-12-27 用户裁定「参考透明下的后台命令:边框线+不一样的背景色,不是纯透明」=tb-card .bg-output 同款) */
 html[data-app-bg] .sx-changes-act,
 html[data-app-bg] .sx-changes-commit,
 html[data-app-bg] .sx-changes-commit-msg,

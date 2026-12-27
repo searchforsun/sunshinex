@@ -1303,9 +1303,11 @@ ${this.sessionCharter ?? ''}` }
                 delete goalRecord.endedAt;
                 delete goalRecord.error;
                 // 轮次头 marker(GUI 渲染「目标迭代 {名}，正在运行 N 秒」run 行前缀,bg-wake 同族;
-                // 2026-12-27 用户裁定标记合入 run 行后全轮恒标——命令通道首轮不再免标,气泡与
-                // 轮次头各司其职:气泡=目标原文,前缀=轮次头)
-                this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt } }, ts: Date.now() });
+                // 2026-12-27 用户复裁定「第一轮就是正常的运行中,没有前缀」:首轮免标——首轮自带
+                // /goal 命令行用户气泡或 normal 运行行;第 2 轮起(含续走/调整目标的续轮)才出唤醒样式前缀
+                if (goalRound > 1) {
+                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt } }, ts: Date.now() });
+                }
                 this.emitGoalFrame();
               } else if (node.id === 'check' && goalIteration !== undefined) {
                 goalIteration.status = 'verifying';

@@ -41,12 +41,16 @@ describe('GoalTab(目标页签 2026-12-26,12-27 精修)', () => {
     // 卡头右侧=后台任务行同款时长+创建时间(既有类)
     expect(r.container.querySelector('.goal-card-head .bg-dur')).toBeTruthy();
     expect(r.container.querySelector('.goal-card-head .todo-card-time')).toBeTruthy();
+    // 状态字紧跟标题(2026-12-27「已完成跟随在目标后面」):标题与状态间无弹性占位,spacer 在状态之后
+    expect(r.container.querySelector('.goal-card-spacer')).toBeTruthy();
     // 卡题图标恒 Goal 旗靶(运行中也不转圈——2026-12-27「转圈显示到某个迭代就可以」)
     expect(r.container.querySelector('.goal-card-icon .run-spinner')).toBeNull();
     expect(r.container.querySelector('.goal-card-icon svg.lucide-goal')).toBeTruthy();
     // 迭代名(第一轮=执行目标,之后=修正并复验)
     expect(screen.getByText(/执行目标|Work the goal/)).toBeTruthy();
     expect(screen.getByText(/修正并复验|Fix and re-verify/)).toBeTruthy();
+    // chevron=hover 显于迭代名右侧(2026-12-27「不要放最右侧」):常驻 DOM 行悬停显形
+    expect(r.container.querySelector('.goal-iter-head .goal-iter-chev')).toBeTruthy();
     // 数字徽标=圆形环线(todo-dot 同族描边环——goal-iter-num 透明底+状态色环;live 轮=转圈)
     const nums = r.container.querySelectorAll('.goal-iter-num');
     expect(nums.length).toBe(2);
@@ -69,11 +73,35 @@ describe('GoalTab(目标页签 2026-12-26,12-27 精修)', () => {
     fireEvent.click(screen.getByText(/执行目标|Work the goal/));
     expect(screen.getByText('构建通过')).toBeTruthy();
     expect(screen.getByText('tsc 3 errors')).toBeTruthy();
-    // 判据=边框容器(.goal-criteria,后台命令展开同族)
-    expect(r.container.querySelector('.goal-iter-body .goal-criteria')).toBeTruthy();
+    // 判据=边框容器(.goal-criteria 后台命令展开同族)+限高可展开(ClampBlock)
+    expect(r.container.querySelector('.goal-iter-body .sx-clamp-wrap .goal-criteria')).toBeTruthy();
+    expect(r.container.querySelector('.goal-criteria .goal-criterion')).toBeTruthy();
     // 暂停态:继续+调整,无结束
     expect(screen.getByText(/继续|Continue/)).toBeTruthy();
     expect(screen.queryByText(/结束|End/)).toBeNull();
+  });
+
+  it('进入页签自动加载:mount 即拉快照权威面(2026-12-27「切换会话后目标页签内容要加载出来」)', () => {
+    const conn = connWith([goal({ id: 'g9', text: '自动加载来的目标', status: 'done' })]);
+    render(<GoalTab goals={[]} conn={conn} sessionId="s1" />);
+    expect(conn.sessionSnapshot).toHaveBeenCalled();
+  });
+
+  it('顶栏芯片 openGoalTab({goalId}) → 页签卡级 3s 蓝亮(无 round 不展开迭代)', async () => {
+    const conn = connWith();
+    const r = render(<GoalTab goals={[goal()]} conn={conn} sessionId="s1" />);
+    act(() => {
+      openGoalTab({ goalId: 'g1' });
+    });
+    // 卡级定位走 requestAnimationFrame:等一帧后断言
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 60));
+    });
+    // 目标卡落 .jump-hl 蓝亮(铁律 6 行级高亮),迭代不展开
+    const card = r.container.querySelector('[data-goal-card="g1"]');
+    expect(card).toBeTruthy();
+    expect(card!.classList.contains('jump-hl')).toBe(true);
+    expect(screen.queryByText('构建通过')).toBeNull();
   });
 
   it('正文轮次头 openGoalTab({goalId,round}) → 页签自动展开对应迭代行', () => {

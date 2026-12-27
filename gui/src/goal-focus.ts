@@ -21,9 +21,11 @@ export function openGoalTab(detail?: { goalId?: string; round?: number }): void 
     nonce: ++seq,
   };
   if (typeof window === 'undefined') return;
-  if (d.goalId !== undefined && d.round !== undefined) pendingFocus = d;
+  // goalId 在场即登记/派发定位(2026-12-27「点击顶部目标右侧 3 秒高亮」:卡级定位无 round;
+  // round 在场=行级定位)
+  if (d.goalId !== undefined) pendingFocus = d;
   window.dispatchEvent(new CustomEvent(OPEN_GOAL_TAB_EVENT, { detail: d }));
-  if (d.goalId !== undefined && d.round !== undefined) window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: d }));
+  if (d.goalId !== undefined) window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: d }));
 }
 
 export function consumeGoalFocus(): GoalFocusDetail | null {

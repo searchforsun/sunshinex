@@ -47,7 +47,7 @@ export function GoalBanner({ goals }: { readonly goals: readonly GoalRun[] }): J
       className="goal-top-chip"
       data-tip={goalDisplayName(goal.text)}
       aria-label={t('Goal', '目标')}
-      onClick={() => openGoalTab()}
+      onClick={() => openGoalTab({ goalId: goal.id })}
     >
       {running ? (
         <span className="run-spinner" aria-hidden="true" />
