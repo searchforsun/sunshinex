@@ -11,32 +11,47 @@ import { setLanguage } from './i18n';
 /** 映射面用例钉 zh（语言门：en 整行透传，专测见末组） */
 beforeEach(() => setLanguage('zh'));
 
-describe('localizeNotice exit_plan 裁决回执(工具行包裹的固定系统提示)', () => {
-  it('批准两档:档位词进中文(完全访问/工作区编辑,与模式 pill 同源措辞)', () => {
-    expect(localizeNotice('plan approved — implement via full access; maintain progress with todo_write as you go')).toBe(
+describe('localizeNotice exit_plan 裁决回执族（P4a：表行撤除，sidecar 词库通道——builtin.ts executor userNotice 铸造随 ExecResult.i18n）', () => {
+  it('sidecar 命中：批准两档+弃卡按当前语言渲染词库值', () => {
+    expect(localizeNotice('plan approved — implement via full access; maintain progress with todo_write as you go', { key: 'notice.plan.approvedFullAccess' })).toBe(
       '计划已批准——以完全访问实施；用 todo_write 保持进度',
     );
-    expect(localizeNotice('plan approved — implement via workspace edits; maintain progress with todo_write as you go')).toBe(
+    expect(localizeNotice('plan approved — implement via workspace edits; maintain progress with todo_write as you go', { key: 'notice.plan.approvedWorkspaceEdits' })).toBe(
       '计划已批准——以工作区编辑实施；用 todo_write 保持进度',
+    );
+    expect(localizeNotice('plan discarded — continue the current task normally; do not resubmit unless the user asks', { key: 'notice.plan.discarded' })).toBe(
+      '计划已弃——继续当前任务；除非用户要求，不要重新提交',
     );
   });
 
-  it('重新计划:反馈动态内容捕获透传(含多行反馈)', () => {
-    expect(localizeNotice('re-plan requested — revise the plan per this feedback and call exit_plan again: 第二步拆细')).toBe(
+  it('sidecar 命中：re-plan feedback 参数回填(多行反馈原样透传)', () => {
+    expect(localizeNotice('re-plan requested — revise the plan per this feedback and call exit_plan again: 第二步拆细', { key: 'notice.plan.replan', params: { feedback: '第二步拆细' } })).toBe(
       '请求重新计划——按此反馈修订计划后再次调用 exit_plan：第二步拆细',
     );
-    expect(localizeNotice('re-plan requested — revise the plan per this feedback and call exit_plan again: 第一步错了\n第二步缺验收')).toBe(
+    expect(localizeNotice('re-plan requested — revise the plan per this feedback and call exit_plan again: 第一步错了\n第二步缺验收', { key: 'notice.plan.replan', params: { feedback: '第一步错了\n第二步缺验收' } })).toBe(
       '请求重新计划——按此反馈修订计划后再次调用 exit_plan：第一步错了\n第二步缺验收',
     );
   });
 
-  it('弃卡提示与 en 门透传', () => {
-    expect(localizeNotice('plan discarded — continue the current task normally; do not resubmit unless the user asks')).toBe(
-      '计划已弃——继续当前任务；除非用户要求，不要重新提交',
-    );
+  it('en 门:词库 en 通道与铸造英文逐字节同源（en 用户零观感）', () => {
     setLanguage('en');
+    expect(localizeNotice('plan approved — implement via full access; maintain progress with todo_write as you go', { key: 'notice.plan.approvedFullAccess' })).toBe(
+      'plan approved — implement via full access; maintain progress with todo_write as you go',
+    );
+    expect(localizeNotice('re-plan requested — revise the plan per this feedback and call exit_plan again: step 2 too coarse', { key: 'notice.plan.replan', params: { feedback: 'step 2 too coarse' } })).toBe(
+      're-plan requested — revise the plan per this feedback and call exit_plan again: step 2 too coarse',
+    );
+  });
+
+  it('legacy 表行已撤：无旁车旧档回执英文原样透出（旧档 zh 渲染=既定 §5.4 取舍，同 /compact /plan 族）', () => {
     expect(localizeNotice('plan approved — implement via full access; maintain progress with todo_write as you go')).toBe(
       'plan approved — implement via full access; maintain progress with todo_write as you go',
+    );
+    expect(localizeNotice('re-plan requested — revise the plan per this feedback and call exit_plan again: 旧档反馈')).toBe(
+      're-plan requested — revise the plan per this feedback and call exit_plan again: 旧档反馈',
+    );
+    expect(localizeNotice('plan discarded — continue the current task normally; do not resubmit unless the user asks')).toBe(
+      'plan discarded — continue the current task normally; do not resubmit unless the user asks',
     );
   });
 });
@@ -229,7 +244,7 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
   });
 
   it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，Task 6 守卫消费）', () => {
-    expect(LEGACY_PATTERN_COUNT).toBe(32);
+    expect(LEGACY_PATTERN_COUNT).toBe(28);
   });
 });
 

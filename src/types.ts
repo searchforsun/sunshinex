@@ -564,6 +564,10 @@ export interface ExecResult {
   /** 工具结果随行图片（dataURL，MCP image content/截屏回流）：链行 images 通道的数据源；
    *  生产者负责视觉规范编码（≤1568 边/JPEG q0.85），harness 层零转码 */
   images?: string[];
+  /** 工具回执 i18n 旁车（P4a：exit_plan 裁决回执等固定提示随行）——只随 tool-result 事件旁车
+   *  字段下行（内核条目/快照/回放面），观察文本与链行零接触（写链英文逐字=词库 en 通道；
+   *  缺席=旧形态不变，永不进模型视图） */
+  i18n?: I18nSidecar;
 }
 
 /** 插入发送（front steer）让路面:会话层在置首插入时通知,工具执行期消费——pending=有待注入的置首条目,

@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { SessionKernel } from '../session/kernel';
 import { kernelEventRows, reduceSegRows } from '../session/seglog';
 import { SessionJournal, parseJournalFile, rewindCutOfTurn, sessionsDir } from '../session/journal';
-import { StubAdapter } from '../model/adapter';
+import { StubAdapter, ScriptedAdapter, type ModelAdapter } from '../model/adapter';
 import { MemoryStore } from '../harness/memory/store';
 import type { I18nSidecar, SessionEvent, ApprovalRequest, ApprovalDecision } from '../types';
 import { SessionRuntime } from './session';
@@ -107,8 +107,8 @@ test('sidecar threads through kernel entry, seg row, journal round-trip and snap
 // 同形态：nextSeq/broadcast/mintPid 注入桩，不起 HTTP/WS）。
 // ——————————————————————————————————————————————————————————————————————————————
 
-/** 控制器级装配样板：SUNSHINEX_DATA_DIR 钉文件私有 tmp，帧收集器在手 */
-async function withRuntime(fn: (ctx: { session: SessionRuntime; frames: DaemonFrame[]; tmp: string }) => Promise<void>): Promise<void> {
+/** 控制器级装配样板：SUNSHINEX_DATA_DIR 钉文件私有 tmp，帧收集器在手；model 可注入（exit_plan 用例=ScriptedAdapter 出牌） */
+async function withRuntime(fn: (ctx: { session: SessionRuntime; frames: DaemonFrame[]; tmp: string }) => Promise<void>, model: ModelAdapter = new StubAdapter()): Promise<void> {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-sidecar-batcha-'));
   const prevData = process.env.SUNSHINEX_DATA_DIR;
   process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
@@ -117,7 +117,7 @@ async function withRuntime(fn: (ctx: { session: SessionRuntime; frames: DaemonFr
   const session = new SessionRuntime({
     id: 's1',
     root: tmp,
-    model: new StubAdapter(),
+    model,
     nextSeq: () => {
       seq += 1;
       return seq;
@@ -607,6 +607,51 @@ test('P4a /plan 运行入队回执：Queued 帧 text 逐字不变 + notice.plan.
       else process.env.SUNSHINEX_COMPACTION_THRESHOLD = prevThreshold;
     }
   });
+});
+
+// ——————————————————————————————————————————————————————————————————————————————
+// P4a Task 3：exit_plan 裁决回执（模型可见链行的 sidecar 旁车通道）——builtin.ts executor
+// userNotice 铸造随 ExecResult.i18n 平行字段下行（BatchRunner 事件第 4 参→Reactor.emit→
+// tool-result 事件帧→内核条目/快照）。真链驱动：ScriptedAdapter 出牌 exit_plan→挂起表
+// plan-approval→resolvePendingPlanApproval(full-access)→executor 恢复回喂。硬约束：帧 text 与
+// 现行英文串逐字节一致（steering 内容模型可见零变化）+链行观察文本零 i18n 键（旁车不进模型视图，
+// 前缀缓存不击穿）。键值渲染面另钉 messages.coverage 与 GUI i18n-notice 组。
+// ——————————————————————————————————————————————————————————————————————————————
+
+test('P4a exit_plan 批准回执：帧 text 逐字不变 + notice.plan.approvedFullAccess 旁车三面同携 + 链行零旁车', async () => {
+  await withRuntime(
+    async ({ session, frames }) => {
+      assert.ok(session.submit('做一件事').ok, '提交入跑');
+      await pollUntil(() => session.hasPlanPending(), 'exit_plan 挂起卡注册');
+      const card = frames.find((fr) => fr.kind === 'plan-approval');
+      assert.ok(card !== undefined && card.kind === 'plan-approval', 'plan-approval 帧广播');
+      assert.equal(session.resolvePendingPlanApproval(card.pid, { approved: true, mode: 'full-access' }), true, '批准回填（full-access 档）');
+      await pollUntil(() => session.status() === 'idle', '裁决后续跑收束');
+      const text = 'plan approved — implement via full access; maintain progress with todo_write as you go';
+      const e = toolResultFrame(frames, text);
+      assert.ok(e !== undefined, 'tool-result 帧在');
+      assert.equal(e.text, text, '帧 text 与现行英文串逐字节一致');
+      assert.deepEqual(e.i18n, { key: 'notice.plan.approvedFullAccess' }, '无参 key 铸造零 params 字段');
+      assertZhRendering(e.text!, e.i18n, '计划已批准——以完全访问实施；用 todo_write 保持进度');
+      // 红线直钉：链行观察文本=英文回执逐字且零 i18n 键（旁车只随事件/条目平行字段，模型视图零变化）
+      const chain = session.runtime.harness.context.chainView() as Array<{ action?: string; observation: string }>;
+      const row = chain.find((s) => s.action === 'tool-result' && s.observation === text);
+      assert.ok(row !== undefined, '链行观察文本=英文回执逐字（模型视图零变化）');
+      assert.equal('i18n' in row, false, '链行零 i18n 键（旁车不进模型视图）');
+      // 内核 tool 条目（tool-result 配对归约路径）同值旁车
+      const entry = session.sessionKernel.replay().find((m) => m.kind === 'tool' && m.name === 'exit_plan' && m.result?.text === text);
+      assert.ok(entry !== undefined, '内核 tool 条目在档');
+      assert.deepEqual(entry.i18n, { key: 'notice.plan.approvedFullAccess' }, '内核条目同携 sidecar');
+      // 快照路径（snapshotResponse.messages=内核条目直序列化——GUI ToolEntry 展开体数据源）同值旁车
+      const snap = session.snapshotResponse().messages.find((m) => m.kind === 'tool' && m.result?.text === text);
+      assert.ok(snap !== undefined, '快照条目在档');
+      assert.deepEqual(snap.i18n, { key: 'notice.plan.approvedFullAccess' }, '快照路径同携 sidecar');
+    },
+    new ScriptedAdapter([
+      { toolCalls: [{ name: 'exit_plan', args: { name: '计划一', doc: '# 计划一\n1. 步骤A' } }] },
+      '{"done":true,"reply":"approved and done"}',
+    ]),
+  );
 });
 
 test('P4a live 命令回执臂：投影臂传 e.i18n——未匹配 md 证 sidecar 词库通道在用（旁车优先于 fallback regex）', async () => {

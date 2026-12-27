@@ -1006,12 +1006,36 @@
         "text": "已处于计划模式"
       }
     },
+    "notice.plan.approvedFullAccess": {
+      "en": {
+        "text": "plan approved — implement via full access; maintain progress with todo_write as you go"
+      },
+      "zh": {
+        "text": "计划已批准——以完全访问实施；用 todo_write 保持进度"
+      }
+    },
+    "notice.plan.approvedWorkspaceEdits": {
+      "en": {
+        "text": "plan approved — implement via workspace edits; maintain progress with todo_write as you go"
+      },
+      "zh": {
+        "text": "计划已批准——以工作区编辑实施；用 todo_write 保持进度"
+      }
+    },
     "notice.plan.busy": {
       "en": {
         "text": "Busy — leave plan mode when the session is idle"
       },
       "zh": {
         "text": "会话忙——空闲后再退出计划模式"
+      }
+    },
+    "notice.plan.discarded": {
+      "en": {
+        "text": "plan discarded — continue the current task normally; do not resubmit unless the user asks"
+      },
+      "zh": {
+        "text": "计划已弃——继续当前任务；除非用户要求，不要重新提交"
       }
     },
     "notice.plan.interrupted": {
@@ -1052,6 +1076,14 @@
       },
       "zh": {
         "text": "已入队：当前任务收口后将先规划"
+      }
+    },
+    "notice.plan.replan": {
+      "en": {
+        "text": "re-plan requested — revise the plan per this feedback and call exit_plan again: {feedback}"
+      },
+      "zh": {
+        "text": "请求重新计划——按此反馈修订计划后再次调用 exit_plan：{feedback}"
       }
     },
     "notice.rewind.files": {

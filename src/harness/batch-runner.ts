@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { ExecResult, PromoteGate, ToolCallSpec } from '../types';
+import { ExecResult, I18nSidecar, PromoteGate, ToolCallSpec } from '../types';
 import { Result } from '../result';
 import { ToolRegistry } from './tools';
 import { SafetyChain } from './security/chain';
@@ -25,8 +25,10 @@ function writeLockKey(root: string, raw: unknown): string | null {
 }
 
 /** 批次面事件旁路口（窄化为批次仅有的两类事件：tool-call 执行起点帧（行出生）/ tool-result 逐结果回发）——
- *  只收函数不收 Reactor 实例，抽出件可独立钉测；ts 盖点由注入方（Reactor.emit）单点负责 */
-export type BatchEventEmit = (type: 'tool-call' | 'tool-result', text: string, payload: Record<string, unknown>) => void;
+ *  只收函数不收 Reactor 实例，抽出件可独立钉测；ts 盖点由注入方（Reactor.emit）单点负责。
+ *  i18n 旁车可选第 4 参（P4a：工具回执固定提示随行，exit_plan 裁决回执起用）——只在事件面随行，
+ *  观察文本（链行/模型视图）零接触 */
+export type BatchEventEmit = (type: 'tool-call' | 'tool-result', text: string, payload: Record<string, unknown>, i18n?: I18nSidecar) => void;
 
 /** 批次结果记账口（整块注入）：观察行入链 + read/grep 成功后的文件追踪——
  *  链与上下文归 Reactor 所有，BatchRunner 只按约定回发、不持记账面 */
@@ -146,7 +148,10 @@ export class BatchRunner {
       const raw = r === null ? undefined : r.ok ? r.value.images : (r.error as { images?: string[] | undefined }).images;
       const imgs = raw !== undefined && raw.length > 0 ? raw : undefined;
       imgsOf[i] = imgs;
-      this.deps.emit('tool-result', obs.slice(0, 200), { ok: r !== null && r.ok, full: obs, tool: c.name, callId: callIds[i], status: r !== null && r.ok ? 'completed' : 'failed', ...(imgs !== undefined ? { images: imgs } : {}) });
+      // i18n 旁车随行（P4a）：成功态取 ExecResult.i18n（executor userNotice 铸造），失败/坏参/超限分支恒无——
+      // 只随事件面第 4 参下行，obs（链行/模型视图数据源）字节零接触
+      const i18n = r !== null && r.ok ? r.value.i18n : undefined;
+      this.deps.emit('tool-result', obs.slice(0, 200), { ok: r !== null && r.ok, full: obs, tool: c.name, callId: callIds[i], status: r !== null && r.ok ? 'completed' : 'failed', ...(imgs !== undefined ? { images: imgs } : {}) }, i18n);
       obsOf[i] = obs;
     };
     if (sequential) {

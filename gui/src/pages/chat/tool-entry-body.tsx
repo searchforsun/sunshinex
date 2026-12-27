@@ -225,7 +225,7 @@ export function ToolEntryBody({
                 {t('Open plan file', '打开计划文件')}
               </span>
             ) : null}
-            {planExecuting ? t('Awaiting user decision', '等待用户裁决') : fullResult !== '' ? localizeNotice(stripAnsi(fullResult)) : ''}
+            {planExecuting ? t('Awaiting user decision', '等待用户裁决') : fullResult !== '' ? localizeNotice(stripAnsi(fullResult), entry.i18n) : ''}
           </span>
         </div>
       </div>

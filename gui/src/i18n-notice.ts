@@ -17,12 +17,9 @@ import type { I18nSidecar } from './i18n';
 
 /** 模式表（legacy，冻结）：正则（捕获组透传）→ 中文模板（$1..$n 引用捕获组）。顺序即匹配序（先专后泛、整块先于前缀） */
 const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
-  // —— exit_plan 裁决回执（工具行包裹的固定系统提示；harness/tools/builtin.ts executor，
-  //    ToolEntry 展开体经 localizeNotice 渲染）——
-  { re: /^plan approved — implement via full access; maintain progress with todo_write as you go$/, zh: '计划已批准——以完全访问实施；用 todo_write 保持进度' },
-  { re: /^plan approved — implement via workspace edits; maintain progress with todo_write as you go$/, zh: '计划已批准——以工作区编辑实施；用 todo_write 保持进度' },
-  { re: /^re-plan requested — revise the plan per this feedback and call exit_plan again: ([\s\S]+)$/, zh: '请求重新计划——按此反馈修订计划后再次调用 exit_plan：$1' },
-  { re: /^plan discarded — continue the current task normally; do not resubmit unless the user asks$/, zh: '计划已弃——继续当前任务；除非用户要求，不要重新提交' },
+  // —— exit_plan 裁决回执四行已撤（P4a Task 3：builtin.ts executor 改 userNotice 铸 sidecar 随
+  //    ExecResult.i18n 平行字段下行（BatchRunner→事件→内核条目），ToolEntry 展开体 localizeNotice
+  //    按 entry.i18n 词库渲染——模型可见链行英文逐字不变；无旁车旧档英文原样=既定 §5.4 取舍）——
   // —— /plan 七行已撤（P4a Task 2：回执改 daemon userNotice 铸 sidecar 词库通道——
   //    notice.plan.modeOn/already/left/not/busy/queued/interrupted；无旁车旧档英文原样=既定 §5.4 取舍）——
   // —— /compact 四行已撤（P4a Task 1：回执改 daemon userNotice 铸 sidecar 词库通道——

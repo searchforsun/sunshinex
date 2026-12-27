@@ -19,6 +19,7 @@ import { TaskRegistry, wakeHintSuffix, type BackgroundTask } from '../tasks';
 import { MemoryWriteSeam } from '../memory/writer';
 import { MemoryScope } from '../memory/paths';
 import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
+import { userNotice } from '../../i18n';
 
 /** 工具入参路径归一单点：绝对路径原样（信封即语义），相对路径按项目根解析——兑现 schema 声明的
  *  "relative to the project root"。缺此归一相对路径按 Node 进程 cwd 解析，从父目录启动会话时
@@ -990,13 +991,18 @@ export function builtinTools(
         const doc = typeof input.doc === 'string' ? input.doc : '';
         if (doc.trim() === '') throw new CodedToolError('INVALID_ARG', 'doc must be the full plan document in markdown (non-empty)');
         const decision = await planSeam.awaitDecision(name, doc);
+        // 裁决回执=userNotice 铸造（链行英文=en 词库通道逐字，steering 内容模型可见零变化）；
+        // i18n 旁车只随 ExecResult 平行字段下行（tool-result 事件/内核条目/快照），观察文本零接触
         if (decision.approved) {
-          return execOut(`plan approved — implement via ${decision.mode === 'full-access' ? 'full access' : 'workspace edits'}; maintain progress with todo_write as you go`);
+          const receipt = userNotice(decision.mode === 'full-access' ? 'notice.plan.approvedFullAccess' : 'notice.plan.approvedWorkspaceEdits');
+          return { ...execOut(receipt.text), i18n: receipt.i18n };
         }
         if (decision.feedback !== undefined && decision.feedback.trim() !== '') {
-          return execOut(`re-plan requested — revise the plan per this feedback and call exit_plan again: ${decision.feedback}`);
+          const receipt = userNotice('notice.plan.replan', { feedback: decision.feedback });
+          return { ...execOut(receipt.text), i18n: receipt.i18n };
         }
-        return execOut('plan discarded — continue the current task normally; do not resubmit unless the user asks');
+        const receipt = userNotice('notice.plan.discarded');
+        return { ...execOut(receipt.text), i18n: receipt.i18n };
       },
     });
   }

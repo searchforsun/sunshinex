@@ -163,11 +163,12 @@ export class Reactor {
 
   constructor(private deps: ReactorDeps) {
     // 构造体接线（勿挪字段初始化器：ES2022 类字段先于构造体赋值，取不到参数属性 deps）；
-    // 事件旁路口窄化为批次两类事件直连本类 emit——ts 盖点单点、抽出件不捕 Reactor
+    // 事件旁路口窄化为批次两类事件直连本类 emit——ts 盖点单点、抽出件不捕 Reactor；
+    // i18n 旁车第 4 参透传（P4a：工具回执铸造随行，BatchRunner 只随事件面不触观察文本）
     this.batches = new BatchRunner({
       registry: deps.registry,
       safety: deps.safety,
-      emit: (type, text, payload) => this.emit(type, text, payload),
+      emit: (type, text, payload, i18n) => this.emit(type, text, payload, i18n),
     });
   }
 

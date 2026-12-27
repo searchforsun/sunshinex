@@ -157,10 +157,25 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Bare /plan receipt when plan mode was already armed (idempotent re-arm, nothing changed)',
   },
+  'notice.plan.approvedFullAccess': {
+    params: {},
+    surface: 'notice',
+    context: 'exit_plan approval receipt steering the model to implement in full-access mode; fixed system prompt wrapped in the tool row, English body is the model-visible chain line',
+  },
+  'notice.plan.approvedWorkspaceEdits': {
+    params: {},
+    surface: 'notice',
+    context: 'exit_plan approval receipt steering the model to implement within workspace edits; fixed system prompt wrapped in the tool row, English body is the model-visible chain line',
+  },
   'notice.plan.busy': {
     params: {},
     surface: 'notice',
     context: '/plan off receipt when the session cannot leave plan mode because a run is in flight; the user should retry when the session is idle',
+  },
+  'notice.plan.discarded': {
+    params: {},
+    surface: 'notice',
+    context: 'exit_plan discard receipt (no re-plan feedback) telling the model to continue normally; fixed system prompt wrapped in the tool row, English body is the model-visible chain line',
   },
   'notice.plan.interrupted': {
     params: {},
@@ -186,6 +201,11 @@ export const noticeMessages = defineMessages({
     params: {},
     surface: 'notice',
     context: '/plan with a goal receipt while a run is in flight; the goal was queued and planning starts when the current task finishes',
+  },
+  'notice.plan.replan': {
+    params: { feedback: 'string' },
+    surface: 'notice',
+    context: 'exit_plan re-plan receipt carrying the user feedback verbatim (multi-line passthrough) for the model to revise and resubmit; English body is the model-visible chain line',
   },
   'notice.rewind.files': {
     params: { restored: 'number', removed: 'number', skipped: 'number' },

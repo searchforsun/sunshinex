@@ -203,6 +203,30 @@ test('/plan 七键 canonical=notice.plan.*：键集在册且双语值逐字（P4
   }
 });
 
+test('exit_plan 裁决回执四键：键集在册且双语值逐字（P4a Task 3 表行撤除改 executor userNotice 铸造随 ExecResult.i18n 旁车）', () => {
+  for (const key of [
+    'notice.plan.approvedFullAccess', 'notice.plan.approvedWorkspaceEdits',
+    'notice.plan.replan', 'notice.plan.discarded',
+  ]) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(msg('notice.plan.approvedFullAccess'), 'plan approved — implement via full access; maintain progress with todo_write as you go');
+    assert.equal(msg('notice.plan.approvedWorkspaceEdits'), 'plan approved — implement via workspace edits; maintain progress with todo_write as you go');
+    assert.equal(msg('notice.plan.replan', { feedback: 'step 2 too coarse' }), 're-plan requested — revise the plan per this feedback and call exit_plan again: step 2 too coarse');
+    assert.equal(msg('notice.plan.discarded'), 'plan discarded — continue the current task normally; do not resubmit unless the user asks');
+    setLanguage('zh');
+    assert.equal(msg('notice.plan.approvedFullAccess'), '计划已批准——以完全访问实施；用 todo_write 保持进度');
+    assert.equal(msg('notice.plan.approvedWorkspaceEdits'), '计划已批准——以工作区编辑实施；用 todo_write 保持进度');
+    assert.equal(msg('notice.plan.replan', { feedback: '第一步错了\n第二步缺验收' }), '请求重新计划——按此反馈修订计划后再次调用 exit_plan：第一步错了\n第二步缺验收');
+    assert.equal(msg('notice.plan.discarded'), '计划已弃——继续当前任务；除非用户要求，不要重新提交');
+  } finally {
+    setLanguage(prev);
+  }
+});
+
 test('settings.key.* skeletons cleared: all 47 rows carry real bilingual text/description in both locales', () => {
   const settingKeys = Object.keys(MESSAGES).filter((key) => key.startsWith('settings.key.'));
   assert.equal(settingKeys.length, 47);
