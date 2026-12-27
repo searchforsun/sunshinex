@@ -165,6 +165,23 @@ describe('4B-2 nudgeEcho 瘦身', () => {
     expect(userBubbles()).toBe(1);
   });
 
+  it('⑥gap 门禁:结构帧缺口(丢帧)时后继帧挂缓冲不投,缺口补齐依序沥干(「先运行中后气泡再纠序」闪现根除)', async () => {
+    mountWithSnapshot(() => emptySnap());
+    await act(async () => {});
+    // seq 3 先到(缺口:1/2 丢失):挂缓冲不投——后至行不得先于缺口前行渲染
+    act(() => sinkRef.current!.on({ type: 'tool-call', text: 'later', payload: { callId: 'c1', input: {} }, ts: Date.now() }, 3));
+    await act(async () => {});
+    expect(document.querySelectorAll('.entry-tool').length).toBe(0); // 缓冲未投=零闪现
+    // 缺口补齐:seq 1(user)→2 依序沥干,三帧原序落位
+    act(() => sinkRef.current!.on({ type: 'user', text: '先到气泡', ts: Date.now() }, 1));
+    act(() => sinkRef.current!.on({ type: 'tool-call', text: 'middle', payload: { callId: 'c2', input: {} }, ts: Date.now() }, 2));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    const kinds = [...document.querySelectorAll('.entry-user, .entry-tool')].map((el) => (el.classList.contains('entry-user') ? 'user' : 'tool'));
+    expect(kinds).toEqual(['user', 'tool', 'tool']); // 原序:user → tool(2) → tool(3)
+  });
+
   it('⑤帧洞:权威行已落档而投影缺失(实时帧丢失)→ 全量 reseed 纠序(2026-12-27「首轮用户气泡渲染错位」根修)', async () => {
     let snap = emptySnap();
     const { sessionSnapshot } = mountWithSnapshot(() => snap);

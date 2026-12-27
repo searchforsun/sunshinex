@@ -177,9 +177,16 @@ export function useSessionEvents(deps: {
   };
   const seqReset = (): void => {
     seenSeqRef.current = { fifo: [], set: new Set() };
+    seqWatermarkRef.current = 0;
+    gapBufRef.current = [];
   };
   /** 种子在途窗到达的本会话帧缓冲(reseed 清空重来;unmount 随组件销毁) */
   const pendingRef = useRef<Array<{ e: SessionEvent; seq: number }>>([]);
+  /** 结构帧 gap 门禁水位(2026-12-27 用户实测「先运行中后气泡再纠序闪现」根修):本座已投最高帧序——
+   *  seg 帧严格连续,帧序 > 水位+1=缺口(丢帧)→后继帧挂 gapBuf 不投,后至行不得先于缺口前行渲染;
+   *  缺口由补帧沥干(原序回灌)或对账 reseed 纠回(种子原序),零「先渲染后纠序」闪现 */
+  const seqWatermarkRef = useRef(0);
+  const gapBufRef = useRef<Array<{ e: SessionEvent; seq: number }>>([]);
   /** 流式转录帧合并:每个 token 一次 setChat 会把增长中的整段
    *  markdown 解析/重渲一遍——会话越长、回答越长,边滚边流越卡(用户实测「轮次越长滑动越卡」)。
    *  同一次事件循环窗口内的帧合并成一次 reduce+render(32ms≈30fps);done/error 立即冲刷保终态,
@@ -304,9 +311,13 @@ export function useSessionEvents(deps: {
         // fork 分界横幅归 daemon attach 装载面合成(见 session-lifecycle:upToLine 边界 splice,内存态
         // 不落档)——快照 messages 已含横幅条目,GUI 零注入;此前 GUI 重播种追加=每次重进漂到转录底部
         let replayed = false;
+        let lastReplayed = snap.lastSeq;
         for (const f of pendingRef.current) {
-          if (f.seq > snap.lastSeq) { seqMark(f.seq); next = applyChatEvent(next, f.e); replayed = true; } // ≤ 切割序:种子已含,丢(双应用防线)
+          if (f.seq > snap.lastSeq) { seqMark(f.seq); lastReplayed = f.seq; next = applyChatEvent(next, f.e); replayed = true; } // ≤ 切割序:种子已含,丢(双应用防线)
         }
+        // gap 门禁水位置位(种子=权威基线):水位=lastSeq 与重放最高帧序取大;缓冲帧已随种子落位清空
+        seqWatermarkRef.current = Math.max(snap.lastSeq, lastReplayed);
+        gapBufRef.current = [];
         // 命令乐观回显存续(「同步命令先显气泡再出结果」):挪到缓冲帧重放**之后**(2026-12-27 用户实测
         // 「首轮用户气泡渲染错位」根修之二——补投先于重放时,重放的权威 user 行落在补投气泡之后=错序):
         // 快照+重放后仍缺行才补投本地回显条,行在(种子或重放)即清登记走权威真身
@@ -522,6 +533,29 @@ export function useSessionEvents(deps: {
       setInput((prev) => (prev.trim() === '' ? `${initialInsert} ` : `${prev.replace(/\s+$/, '')} ${initialInsert} `));
       onInsertConsumed?.(); // 消费即清页签档 insert 参数(重挂载/重启不再重放)
     }
+    /** live 结构帧投递单点(gap 门禁沥干复用):终态帧立即冲刷(先按序落账排队帧,再投终态),
+     *  其余帧按 STREAM_BATCH_MS 合批——见 streamQueueRef 注 */
+    const applyLive = (ev: SessionEvent): void => {
+      if (ev.type === 'done' || ev.type === 'error') {
+        flushStream();
+        startTransition(() => setChat((c) => applyChatEvent(c, ev)));
+        scheduleTailAudit(); // 轮收束对账:帧洞自愈(见 tailAuditTimerRef 注——丢结构帧的错序不再留到手动重进)
+        return;
+      }
+      if (STREAM_BATCH_MS === 0) {
+        startTransition(() => {
+          setChat((c) => applyChatEvent(c, ev));
+        });
+        return;
+      }
+      streamQueueRef.current.push(ev);
+      if (streamTimerRef.current === null) {
+        streamTimerRef.current = setTimeout(() => {
+          streamTimerRef.current = null;
+          flushStream();
+        }, STREAM_BATCH_MS);
+      }
+    };
     const sink: ChatSink = {
       on: (e, seq) => {
         // 挂起卡外部回执收口(「回答ask后没有关闭ask弹窗」):notice 携 pid=
@@ -582,6 +616,7 @@ export function useSessionEvents(deps: {
           if (pe !== null && pe.sessionId === sessionId && (e.text ?? '').trim() === pe.text.trim()) {
             pendingCmdEchoRef.current = null;
             flushStream(); // 先冲刷排队流式增量:回显帧不得越过更早 seq 的 assistant/thinking 批(转录序不变式,同 done/error 臂)
+            seqWatermarkRef.current = seq; // 回显臂直投(绕过 gap 门禁):同步推进水位
             if (pe.protocol === true) {
               // 协议命令形态(cmd mdlink):本地零乐观回显,直接落权威帧——摘泡启发式(倒数第二=回显)
               // 不适用:此前同文行=权威行非回显,摘之即误删权威行(4B-4 同族回归)
@@ -599,26 +634,21 @@ export function useSessionEvents(deps: {
           pendingRef.current.push({ e, seq }); // 种子在途:缓冲不投(直投会被种子整替清掉)
           return;
         }
+        // 结构帧 gap 门禁(闪现根除,见 seqWatermarkRef 注):缺口帧挂缓冲不投
+        if (seq > seqWatermarkRef.current + 1) {
+          gapBufRef.current.push({ e, seq });
+          seqMark(seq);
+          scheduleTailAudit(); // 缺口对账:tail 快照发现帧洞即 reseed 纠回(缓冲帧随种子原序落位)
+          return;
+        }
         seqMark(seq);
-        // 终态帧立即冲刷(先按序落账排队帧,再投终态),其余帧按 STREAM_BATCH_MS 合批——见 streamQueueRef 注
-        if (e.type === 'done' || e.type === 'error') {
-    flushStream();
-          startTransition(() => setChat((c) => applyChatEvent(c, e)));
-          scheduleTailAudit(); // 轮收束对账:帧洞自愈(见 tailAuditTimerRef 注——丢结构帧的错序不再留到手动重进)
-          return;
-        }
-        if (STREAM_BATCH_MS === 0) {
-          startTransition(() => {
-            setChat((c) => applyChatEvent(c, e));
-          });
-          return;
-        }
-        streamQueueRef.current.push(e);
-        if (streamTimerRef.current === null) {
-          streamTimerRef.current = setTimeout(() => {
-            streamTimerRef.current = null;
-            flushStream();
-          }, STREAM_BATCH_MS);
+        seqWatermarkRef.current = seq;
+        applyLive(e);
+        // 沥干:缓冲队首恰为水位+1 即依序回灌(原序落位,缺帧补齐瞬间整段呈现,零逐行闪现)
+        while (gapBufRef.current.length > 0 && gapBufRef.current[0]!.seq === seqWatermarkRef.current + 1) {
+          const bf = gapBufRef.current.shift()!;
+          seqWatermarkRef.current = bf.seq;
+          applyLive(bf.e);
         }
       },
       reset: () => reseed(),
