@@ -99,9 +99,9 @@ describe('app-background 全局背景底层偏好', () => {
 
 describe('app-background 层级策略', () => {
   const css = fs.readFileSync(path.join(__dirname, 'app-background.css'), 'utf8');
-  it('透明背景全局描边档:半透明式与正文分割线同令牌(2026-12-27 复裁定回退不透明混底——壁纸上呈灰彩描边)', () => {
+  it('透明背景全局描边档:边框令牌=恒定灰(暗色亮灰/亮色暗灰,不随壁纸色相偏色——2026-12-27 三复裁定)', () => {
     expect(css).toMatch(
-      /html\[data-app-bg\] \{\s*--border: color-mix\(in srgb, var\(--fg\) 14%, transparent\);\s*--border-subtle: color-mix\(in srgb, var\(--fg\) 9%, transparent\);\s*--border-strong: color-mix\(in srgb, var\(--fg\) 24%, transparent\);\s*\}/,
+      /html\[data-app-bg\] \{\s*--border: color-mix\(in srgb, var\(--fg\) 14%, var\(--surface\)\);\s*--border-subtle: color-mix\(in srgb, var\(--fg\) 9%, var\(--surface\)\);\s*--border-strong: color-mix\(in srgb, var\(--fg\) 24%, var\(--surface\)\);\s*\}/,
     );
   });
   it('画布/页面/代码井/编辑器显示背景；模态/浮层/终端/Web/挂起卡保持不透明', () => {

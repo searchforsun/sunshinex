@@ -13,14 +13,14 @@
 }
 .sx-shell { position: relative; z-index: 1; }
 
-/* 透明背景全局描边档(2026-12-27 用户裁定 14% 中档;同日复裁定回退不透明混底——
-   「改反了,全局都改成颜色的了」:不透明 fg×surface 混色在壁纸上呈灰/彩色描边,反而背离
-   正文分割线(分割线即本令牌半透明式,页签用它天然一致)——恢复半透明式,整域 14/9/24;
+/* 透明背景全局描边档(2026-12-27 用户三复裁定「暗色透明态边框线要和全局一致是灰白的」):
+   alpha 线叠壁纸会吃底图色相(蓝壁纸上线偏蓝=非灰白)——改 fg 混实底 surface 的**恒定灰**:
+   暗色主题=偏亮灰(≈#3c3c3c),亮色主题=偏暗灰(≈#dedede),任何壁纸上线色不变;
    暗码井等实底子树自带令牌覆写(code-dark 组)按近层定义胜出,不受本档影响 */
 html[data-app-bg] {
-  --border: color-mix(in srgb, var(--fg) 14%, transparent);
-  --border-subtle: color-mix(in srgb, var(--fg) 9%, transparent);
-  --border-strong: color-mix(in srgb, var(--fg) 24%, transparent);
+  --border: color-mix(in srgb, var(--fg) 14%, var(--surface));
+  --border-subtle: color-mix(in srgb, var(--fg) 9%, var(--surface));
+  --border-strong: color-mix(in srgb, var(--fg) 24%, var(--surface));
 }
 
 /* 第一层画布全部透明：背景图统一在 body 底色上按设定透明度透出（IDEA: editor + all tool windows） */
@@ -75,13 +75,13 @@ html[data-app-bg] .sx-composer,
 html[data-app-bg] .sx-group-ask-dock,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { background: var(--surface-elevated); }
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card { position: relative; }
-/* ask/挂起 dock 边缘可见性(2026-12-27 用户裁定「ask 弹窗边框线看不见」):半透明卡叠亮壁纸时
-   全局 14% 线对比不足隐没——提一档 border-strong(仍属全局亮灰/暗灰语言,非新颜色) */
-html[data-app-bg] .sx-group-ask-dock {
-  border: 1px solid var(--border-strong);
-}
+/* ask/挂起 dock=输入框同款边缘(2026-12-27 用户裁定「ask 弹窗和输入框一样,加上边框和四周阴影;
+   注意其他确认框,计划,权限确认等」——border-subtle 内环+elev-composer 四周投影,确认框族
+   .pending-card(approval/ask/plan)一并;布局 border 退场防与内环叠成双线) */
+html[data-app-bg] .sx-group-ask-dock,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card {
-  border-color: var(--border-strong);
+  border: none;
+  box-shadow: var(--elev-composer), inset 0 0 0 1px var(--border-subtle);
 }
 html[data-app-bg] .sx-shell.sx-menu-float .sx-menu::before,
 html[data-app-bg] .sx-shell.sx-sidebar-float .sx-sidebar::before,
@@ -244,13 +244,15 @@ html[data-app-bg] :is(
 ) {
   background: transparent;
   color: var(--fg);
-  border-color: var(--border-strong);
+  border: 1px solid var(--border-strong); /* 全量边框 shorthand:盖掉 base 的 border:none(设置保存钮)与 border-color:transparent(primary)——边框线齐全 */
 }
 html[data-app-bg] :is(
-  .ask-dock .ask-actions button.primary,
-  .pending-card .card-actions button.primary,
+  .ask-dock .ask-actions button,
+  .approval-card .card-actions button,
+  .plan-card .card-actions button,
+  .pending-card .card-actions button,
   .sx-settings-save
-):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+):hover:not(:disabled) { background: transparent; } /* hover 不变色(2026-12-27 用户裁定「hover 适配透明色不要变色」:撤实底钮的 hover 变底,透明恒透明) */
 html[data-app-bg] .sx-change.open .sx-change-row {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
   box-shadow: inset 0 0 0 1px var(--border);
