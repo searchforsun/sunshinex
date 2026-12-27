@@ -268,7 +268,7 @@ html[data-app-bg] :is(
   border-image: none !important;
   -webkit-mask-box-image: none !important;
   mask-box-image: none !important;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-composer) !important; /* 22px 大圆角——radius 必须 !important:se-aa 6505 块 radius:0 特异性 (0,4,2) 高于本规则 (0,3,2),非 important 必输(直角根因,2026-12-27 用户报障) */
 }
 html[data-app-bg] :is(
   .ask-dock .ask-actions button,
