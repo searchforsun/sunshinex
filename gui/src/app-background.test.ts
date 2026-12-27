@@ -99,6 +99,11 @@ describe('app-background 全局背景底层偏好', () => {
 
 describe('app-background 层级策略', () => {
   const css = fs.readFileSync(path.join(__dirname, 'app-background.css'), 'utf8');
+  it('透明背景全局描边档:边框令牌整域提不透明度(脏线根修——5–8% 线随图像明暗忽隐忽现;14% 中档不偏重)', () => {
+    expect(css).toMatch(
+      /html\[data-app-bg\] \{\s*--border: color-mix\(in srgb, var\(--fg\) 14%, transparent\);\s*--border-subtle: color-mix\(in srgb, var\(--fg\) 9%, transparent\);\s*--border-strong: color-mix\(in srgb, var\(--fg\) 24%, transparent\);\s*\}/,
+    );
+  });
   it('画布/页面/代码井/编辑器显示背景；模态/浮层/终端/Web/挂起卡保持不透明', () => {
     for (const sel of ['.sx-menu', '.sx-main', '.sx-sidebar', '.sx-tabbody', '.sx-group-page', '.sx-schedules-layer', '.sx-settings-overlay']) {
       expect(css).toContain(`html[data-app-bg] ${sel}`);

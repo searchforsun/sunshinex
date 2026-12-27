@@ -54,7 +54,7 @@
 .sx-preview-title {
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--sx-cut-fade, 12px)), transparent);
   white-space: nowrap;
   color: var(--fg);
   font-size: calc(14px * var(--fz));

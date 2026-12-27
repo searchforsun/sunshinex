@@ -359,8 +359,9 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
 
   // —— 提示词注入命令（2026-12-26 用户裁定「内置命令=注入特殊提示词，非系统操作」）：
   // 任务配方（协议外壳+策略槽正文）经 submit recipe 选项以链尾 note 入链，模型在主链用既有工具面
-  // 完成工作；用户气泡/转录=命令行本身（kernel user 条=尾参）。idle 门=任务启动面（IDLE_ONLY）。
-  // daemon 回执恒规范英文（渲染面中文归 GUI i18n-notice 模式表，两处同添）
+  // 完成工作；用户气泡/转录=命令行本身（runCommand 已落命令行 user 条,submit 恒 userEntry:false
+  // 防裸参数再落一条=双气泡,2026-12-27 用户报障;模型链不受影响——指令行走 appendInstructionLine）。
+  // idle 门=任务启动面（IDLE_ONLY）。daemon 回执恒规范英文（渲染面中文归 GUI i18n-notice 模式表，两处同添）
   if (cmd === '/init') {
     const arg = line.trim().split(/\s+/).slice(1).join(' ').trim();
     const file = path.join(s.root, 'AGENTS.md');
@@ -369,7 +370,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     const recipe = agentsInitGoal(s.root, existed, resolvePromptSlot('init-guide', s.root).body) + (arg !== '' ? `
 
 User directives: ${arg}` : '');
-    const r = s.submit(arg !== '' ? arg : 'Analyze the project and write the AGENTS.md convention file.', undefined, undefined, undefined, { recipe });
+    const r = s.submit(arg !== '' ? arg : 'Analyze the project and write the AGENTS.md convention file.', undefined, undefined, undefined, { recipe, userEntry: false });
     return r.ok ? 'ok' : 'busy';
   }
   if (cmd === '/goal') {
@@ -402,7 +403,7 @@ User directives: ${arg}` : '');
       : cmd === '/agent-team'
         ? agentTeamGoal(arg, resolvePromptSlot('agent-team-guide', s.root).body)
         : swarmGoal(arg, resolvePromptSlot('swarm-guide', s.root).body);
-    const r = s.submit(arg, undefined, undefined, undefined, { recipe });
+    const r = s.submit(arg, undefined, undefined, undefined, { recipe, userEntry: false });
     return r.ok ? 'ok' : 'busy';
   }
 

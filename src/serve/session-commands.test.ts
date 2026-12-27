@@ -98,6 +98,7 @@ test('命令通道：/init /scheduler /agent-team /swarm 配方注入 + /goal �
     assert.equal(init.calls.length, 1);
     assert.equal(init.calls[0].goal, 'Analyze the project and write the AGENTS.md convention file.');
     assert.ok(init.calls[0].options?.recipe?.includes('Analyze the current codebase'), 'agentsInitGoal 配方随 submit recipe');
+    assert.equal(init.calls[0].options?.userEntry, false, '/init 不再重复落 user 条（命令行即气泡,单气泡）');
     // /init 已有档=完善面回执；尾参=指令行直用+User directives 随配方
     fs.writeFileSync(path.join(root, 'AGENTS.md'), '# demo\n');
     const init2 = makeSubmitRt(root);
@@ -105,6 +106,7 @@ test('命令通道：/init /scheduler /agent-team /swarm 配方注入 + /goal �
     assert.ok(init2Run.text.includes('updating AGENTS.md'), '完善面启动回执');
     assert.equal(init2.calls[0].goal, '补一条构建说明');
     assert.ok(init2.calls[0].options?.recipe?.includes('User directives: 补一条构建说明'), '尾参随配方入链');
+    assert.equal(init2.calls[0].options?.userEntry, false, '/init 尾参形态同制（单气泡）');
     // /goal 裸=用法；带目标=loop:true 提交
     const goalBare = makeSubmitRt(root);
     const goalBareRun = await capture(goalBare.rt, '/goal');
@@ -130,6 +132,7 @@ test('命令通道：/init /scheduler /agent-team /swarm 配方注入 + /goal �
     assert.ok(schRun.text.includes('Creating scheduled task'), '启动回执');
     assert.ok(sch.calls[0].options?.recipe?.includes('create_scheduled_task tool.'), '定时配方随 submit');
     assert.equal(sch.calls[0].goal, '每天九点整理周报');
+    assert.equal(sch.calls[0].options?.userEntry, false, '/scheduler 不再重复落 user 条（单气泡）');
     // /scheduler 在 sunx 会话=unsupported（create_scheduled_task 不在 sunx 工具面）
     const schSunx = makeSubmitRt(root, { sessionKind: 'sunx' });
     assert.equal((await runCommand(schSunx.rt, '/scheduler 每天九点整理周报')), 'unsupported', 'sunx 面 /scheduler 不支持');
@@ -137,11 +140,13 @@ test('命令通道：/init /scheduler /agent-team /swarm 配方注入 + /goal �
     const team = makeSubmitRt(root);
     await capture(team.rt, '/agent-team 搭审核团队');
     assert.ok(team.calls[0].options?.recipe?.includes('Set up an agent team'), '建队配方随 submit');
+    assert.equal(team.calls[0].options?.userEntry, false, '/agent-team 不再重复落 user 条（单气泡）');
     const swarm = makeSubmitRt(root);
     const swarmRun = await capture(swarm.rt, '/swarm 三个模块重构');
     assert.equal(swarmRun.result, 'ok');
     assert.ok(swarmRun.text.includes('Assembling team to work the task'), '协作启动回执');
     assert.ok(swarm.calls[0].options?.recipe?.includes('swarm work'), '协作配方随 submit');
+    assert.equal(swarm.calls[0].options?.userEntry, false, '/swarm 不再重复落 user 条（单气泡）');
     // 运行中=busy（任务启动面 idle 门）
     const busy = makeSubmitRt(root, { status: 'running' });
     assert.equal(await runCommand(busy.rt, '/scheduler x'), 'busy', '运行中 /scheduler busy');
