@@ -135,10 +135,26 @@ describe('localizeNotice /context 构成回执', () => {
 });
 
 describe('localizeNotice skills/memory/archive/delete 族', () => {
-  it('/skills-rm 三态', () => {
-    expect(localizeNotice('Learned skill removed: web-docs')).toBe('已删除学习技能：web-docs');
-    expect(localizeNotice("No learned skill 'x' in this workspace")).toBe('本工作区没有学习技能 "x"');
-    expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace')).toBe('用法：/skills-rm <id>——删除本工作区的一个学习技能');
+  it('/skills-rm 三态已迁 sidecar 词库（P4a：表行撤除,usage 参数携斜杠命令本体）', () => {
+    expect(localizeNotice('Learned skill removed: web-docs', { key: 'notice.skills.learnedRemoved', params: { id: 'web-docs' } })).toBe('已删除学习技能：web-docs');
+    expect(localizeNotice("No learned skill 'x' in this workspace", { key: 'notice.skills.learnedNone', params: { id: 'x' } })).toBe('本工作区没有学习技能 "x"');
+    expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace', { key: 'notice.skills.learnedUsage', params: { usage: '/skills-rm <id>' } })).toBe(
+      '用法：/skills-rm <id>——删除本工作区的一个学习技能',
+    );
+  });
+
+  it('/skills-rm legacy 表行已撤：无旁车旧档回执英文原样透出（旧档 zh 渲染=既定 §5.4 取舍）', () => {
+    expect(localizeNotice('Learned skill removed: web-docs')).toBe('Learned skill removed: web-docs');
+    expect(localizeNotice("No learned skill 'x' in this workspace")).toBe("No learned skill 'x' in this workspace");
+    expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace')).toBe('Usage: /skills-rm <id> — remove a learned skill from this workspace');
+  });
+
+  it('/skills-rm en 门:词库 en 通道与铸造英文逐字节同源（en 用户零观感）', () => {
+    setLanguage('en');
+    expect(localizeNotice('Learned skill removed: web-docs', { key: 'notice.skills.learnedRemoved', params: { id: 'web-docs' } })).toBe('Learned skill removed: web-docs');
+    expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace', { key: 'notice.skills.learnedUsage', params: { usage: '/skills-rm <id>' } })).toBe(
+      'Usage: /skills-rm <id> — remove a learned skill from this workspace',
+    );
   });
 
   it('/memory 全族已迁 sidecar 词库（P2 BatchB 表行撤除,见 BatchB 组;此处钉无旁车旧档英文兜底不误翻）', () => {
@@ -155,15 +171,29 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
     expect(localizeNotice('Queue resumed')).toBe('已恢复排队');
   });
 
-  it('/archive /unarchive /delete 全部固定回执', () => {
-    expect(localizeNotice('Nothing to archive yet')).toBe('暂无可归档的会话档');
-    expect(localizeNotice('Session archived')).toBe('已归档');
-    expect(localizeNotice('Nothing to unarchive yet')).toBe('暂无可撤销归档的会话档');
-    expect(localizeNotice('Session is not archived')).toBe('该会话未在归档中');
-    expect(localizeNotice('Session unarchived')).toBe('已撤销归档');
-    expect(localizeNotice('Nothing to delete yet')).toBe('暂无可删除的会话档');
-    expect(localizeNotice('Archive first (/archive), then /delete')).toBe('先归档（/archive）再删除');
-    expect(localizeNotice('Session deleted')).toBe('已删除');
+  it('/archive /unarchive /delete 八回执已迁 sidecar 词库（P4a：表行撤除）', () => {
+    expect(localizeNotice('Nothing to archive yet', { key: 'notice.archive.none' })).toBe('暂无可归档的会话档');
+    expect(localizeNotice('Session archived', { key: 'notice.archive.done' })).toBe('已归档');
+    expect(localizeNotice('Nothing to unarchive yet', { key: 'notice.archive.unarchiveNone' })).toBe('暂无可撤销归档的会话档');
+    expect(localizeNotice('Session is not archived', { key: 'notice.archive.notArchived' })).toBe('该会话未在归档中');
+    expect(localizeNotice('Session unarchived', { key: 'notice.archive.unarchived' })).toBe('已撤销归档');
+    expect(localizeNotice('Nothing to delete yet', { key: 'notice.archive.deleteNone' })).toBe('暂无可删除的会话档');
+    expect(localizeNotice('Archive first (/archive), then /delete', { key: 'notice.archive.archiveFirst' })).toBe('先归档（/archive）再删除');
+    expect(localizeNotice('Session deleted', { key: 'notice.archive.deleteDone' })).toBe('已删除');
+  });
+
+  it('/archive 族 legacy 表行已撤：无旁车旧档回执英文原样透出（旧档 zh 渲染=既定 §5.4 取舍）', () => {
+    expect(localizeNotice('Nothing to archive yet')).toBe('Nothing to archive yet');
+    expect(localizeNotice('Session archived')).toBe('Session archived');
+    expect(localizeNotice('Session is not archived')).toBe('Session is not archived');
+    expect(localizeNotice('Archive first (/archive), then /delete')).toBe('Archive first (/archive), then /delete');
+    expect(localizeNotice('Session deleted')).toBe('Session deleted');
+  });
+
+  it('/archive 族 en 门:词库 en 通道与铸造英文逐字节同源（en 用户零观感）', () => {
+    setLanguage('en');
+    expect(localizeNotice('Session archived', { key: 'notice.archive.done' })).toBe('Session archived');
+    expect(localizeNotice('Nothing to delete yet', { key: 'notice.archive.deleteNone' })).toBe('Nothing to delete yet');
   });
 });
 
@@ -184,15 +214,29 @@ describe('localizeNotice 远程主机连接/部署阶段(daemon 恒英文)', () 
 });
 
 describe('localizeNotice /status、中断泛式与透传兜底', () => {
-  it('/status 行:状态闭集词拆分映射(running/idle),未知状态词落泛式透传', () => {
-    expect(localizeNotice('session abc · running · model gpt-x · mode plan')).toBe('会话 abc · 运行中 · 模型 gpt-x · 权限 plan');
-    expect(localizeNotice('session abc · idle · model gpt-x · mode acceptEdits')).toBe('会话 abc · 空闲 · 模型 gpt-x · 权限 acceptEdits');
-    expect(localizeNotice('session abc · busy · model gpt-x · mode plan')).toBe('会话 abc · busy · 模型 gpt-x · 权限 plan');
+  it('/status 行已迁 sidecar 词库（P4a：三行撤除）:running/idle 闭集拆键,未知状态词落泛式透传键(status 参数原样过链)', () => {
+    expect(localizeNotice('session abc · running · model gpt-x · mode plan', { key: 'notice.status.sessionRunning', params: { id: 'abc', model: 'gpt-x', mode: 'plan' } })).toBe(
+      '会话 abc · 运行中 · 模型 gpt-x · 权限 plan',
+    );
+    expect(localizeNotice('session abc · idle · model gpt-x · mode acceptEdits', { key: 'notice.status.sessionIdle', params: { id: 'abc', model: 'gpt-x', mode: 'acceptEdits' } })).toBe(
+      '会话 abc · 空闲 · 模型 gpt-x · 权限 acceptEdits',
+    );
+    expect(localizeNotice('session abc · busy · model gpt-x · mode plan', { key: 'notice.status.sessionGeneric', params: { id: 'abc', status: 'busy', model: 'gpt-x', mode: 'plan' } })).toBe(
+      '会话 abc · busy · 模型 gpt-x · 权限 plan',
+    );
   });
 
-  it('命令中断:/compact 专有行已迁 sidecar 词库(表行撤除,无旁车英文兜底),泛式按命令词透传', () => {
+  it('/status 与中断泛式 legacy 表行已撤：无旁车旧档回执英文原样透出（旧档 zh 渲染=既定 §5.4 取舍）', () => {
+    expect(localizeNotice('session abc · running · model gpt-x · mode plan')).toBe('session abc · running · model gpt-x · mode plan');
+    expect(localizeNotice('session abc · busy · model gpt-x · mode plan')).toBe('session abc · busy · model gpt-x · mode plan');
+    expect(localizeNotice('/status interrupted')).toBe('/status interrupted');
+  });
+
+  it('命令中断:/compact /plan 专有行已迁 sidecar 词库(表行撤除,见 /compact /plan 组),泛式行 P4a 迁 notice.session.interrupted', () => {
     expect(localizeNotice('Context compaction interrupted')).toBe('Context compaction interrupted');
-    expect(localizeNotice('/status interrupted')).toBe('/status 已中断');
+    expect(localizeNotice('/status interrupted', { key: 'notice.session.interrupted', params: { command: '/status' } })).toBe('/status 已中断');
+    setLanguage('en');
+    expect(localizeNotice('/status interrupted', { key: 'notice.session.interrupted', params: { command: '/status' } })).toBe('/status interrupted');
   });
 
   it('未命中模式原样透出(未知/新命令回执英文兜底不丢信息;模型正文/动态内容零触碰)', () => {
@@ -244,7 +288,7 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
   });
 
   it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，Task 6 守卫消费）', () => {
-    expect(LEGACY_PATTERN_COUNT).toBe(28);
+    expect(LEGACY_PATTERN_COUNT).toBe(13);
   });
 });
 

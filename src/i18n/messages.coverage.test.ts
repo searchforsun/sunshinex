@@ -227,6 +227,59 @@ test('exit_plan 裁决回执四键：键集在册且双语值逐字（P4a Task 3
   }
 });
 
+test('skills-rm/archive/status/interrupted 十五键 canonical=notice.skills.*/notice.archive.*/notice.status.session*/notice.session.interrupted：键集在册且双语值逐字（P4a 表行撤除改 daemon userNotice 铸 sidecar 词库通道）', () => {
+  for (const key of [
+    'notice.skills.learnedRemoved', 'notice.skills.learnedNone', 'notice.skills.learnedUsage',
+    'notice.archive.none', 'notice.archive.done', 'notice.archive.unarchiveNone',
+    'notice.archive.notArchived', 'notice.archive.unarchived', 'notice.archive.deleteNone',
+    'notice.archive.archiveFirst', 'notice.archive.deleteDone',
+    'notice.status.sessionRunning', 'notice.status.sessionIdle', 'notice.status.sessionGeneric',
+    'notice.session.interrupted',
+  ]) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  assert.deepEqual(Object.keys((MESSAGES as Record<string, { params: Record<string, string> }>)['notice.status.sessionGeneric']!.params), [
+    'id', 'status', 'model', 'mode',
+  ]);
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(msg('notice.skills.learnedRemoved', { id: 'web-docs' }), 'Learned skill removed: web-docs');
+    assert.equal(msg('notice.skills.learnedNone', { id: 'x' }), "No learned skill 'x' in this workspace");
+    assert.equal(msg('notice.skills.learnedUsage', { usage: '/skills-rm <id>' }), 'Usage: /skills-rm <id> — remove a learned skill from this workspace');
+    assert.equal(msg('notice.archive.none'), 'Nothing to archive yet');
+    assert.equal(msg('notice.archive.done'), 'Session archived');
+    assert.equal(msg('notice.archive.unarchiveNone'), 'Nothing to unarchive yet');
+    assert.equal(msg('notice.archive.notArchived'), 'Session is not archived');
+    assert.equal(msg('notice.archive.unarchived'), 'Session unarchived');
+    assert.equal(msg('notice.archive.deleteNone'), 'Nothing to delete yet');
+    assert.equal(msg('notice.archive.archiveFirst'), 'Archive first (/archive), then /delete');
+    assert.equal(msg('notice.archive.deleteDone'), 'Session deleted');
+    assert.equal(msg('notice.status.sessionRunning', { id: 'abc', model: 'gpt-x', mode: 'plan' }), 'session abc · running · model gpt-x · mode plan');
+    assert.equal(msg('notice.status.sessionIdle', { id: 'abc', model: 'gpt-x', mode: 'acceptEdits' }), 'session abc · idle · model gpt-x · mode acceptEdits');
+    assert.equal(msg('notice.status.sessionGeneric', { id: 'abc', status: 'busy', model: 'gpt-x', mode: 'plan' }), 'session abc · busy · model gpt-x · mode plan');
+    assert.equal(msg('notice.session.interrupted', { command: '/status' }), '/status interrupted');
+    setLanguage('zh');
+    assert.equal(msg('notice.skills.learnedRemoved', { id: 'web-docs' }), '已删除学习技能：web-docs');
+    assert.equal(msg('notice.skills.learnedNone', { id: 'x' }), '本工作区没有学习技能 "x"');
+    assert.equal(msg('notice.skills.learnedUsage', { usage: '/skills-rm <id>' }), '用法：/skills-rm <id>——删除本工作区的一个学习技能');
+    assert.equal(msg('notice.archive.none'), '暂无可归档的会话档');
+    assert.equal(msg('notice.archive.done'), '已归档');
+    assert.equal(msg('notice.archive.unarchiveNone'), '暂无可撤销归档的会话档');
+    assert.equal(msg('notice.archive.notArchived'), '该会话未在归档中');
+    assert.equal(msg('notice.archive.unarchived'), '已撤销归档');
+    assert.equal(msg('notice.archive.deleteNone'), '暂无可删除的会话档');
+    assert.equal(msg('notice.archive.archiveFirst'), '先归档（/archive）再删除');
+    assert.equal(msg('notice.archive.deleteDone'), '已删除');
+    assert.equal(msg('notice.status.sessionRunning', { id: 'abc', model: 'gpt-x', mode: 'plan' }), '会话 abc · 运行中 · 模型 gpt-x · 权限 plan');
+    assert.equal(msg('notice.status.sessionIdle', { id: 'abc', model: 'gpt-x', mode: 'acceptEdits' }), '会话 abc · 空闲 · 模型 gpt-x · 权限 acceptEdits');
+    assert.equal(msg('notice.status.sessionGeneric', { id: 'abc', status: 'busy', model: 'gpt-x', mode: 'plan' }), '会话 abc · busy · 模型 gpt-x · 权限 plan');
+    assert.equal(msg('notice.session.interrupted', { command: '/status' }), '/status 已中断');
+  } finally {
+    setLanguage(prev);
+  }
+});
+
 test('settings.key.* skeletons cleared: all 47 rows carry real bilingual text/description in both locales', () => {
   const settingKeys = Object.keys(MESSAGES).filter((key) => key.startsWith('settings.key.'));
   assert.equal(settingKeys.length, 47);

@@ -24,26 +24,18 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   //    notice.plan.modeOn/already/left/not/busy/queued/interrupted；无旁车旧档英文原样=既定 §5.4 取舍）——
   // —— /compact 四行已撤（P4a Task 1：回执改 daemon userNotice 铸 sidecar 词库通道——
   //    notice.compact.compressed/done/running/interrupted；无旁车旧档英文原样=既定 §5.4 取舍）——
+  // —— /skills-rm 三行/archive 八行/status 三行与命令中断泛式一行共十五行已撤（P4a Task 4：
+  //    回执改 daemon userNotice 铸 sidecar 词库通道——notice.skills.learnedRemoved/learnedNone/
+  //    learnedUsage、notice.archive.none/done/unarchiveNone/notArchived/unarchived/deleteNone/
+  //    archiveFirst/deleteDone、notice.status.sessionRunning/sessionIdle/sessionGeneric（未知状态词
+  //    status 参数原样透传）、notice.session.interrupted；无旁车旧档英文原样=既定 §5.4 取舍）——
   // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
   //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流
-  // —— /skills-rm ——
-  { re: /^Learned skill removed: (.+)$/, zh: '已删除学习技能：$1' },
-  { re: /^No learned skill '(.+)' in this workspace$/, zh: '本工作区没有学习技能 "$1"' },
-  { re: /^Usage: (\/skills-rm <id>) — remove a learned skill from this workspace$/, zh: '用法：$1——删除本工作区的一个学习技能' },
   // —— 群控制回执（/stop /clear /continue；/rewind 文件回试行已迁 sidecar 词库）——
   { re: /^Execution paused$/, zh: '已暂停执行' },
   { re: /^Cleared (\d+) queued messages?$/, zh: '已清理 $1 条排队消息' },
   { re: /^Queue resumed$/, zh: '已恢复排队' },
-  // —— /archive /unarchive /delete ——
-  { re: /^Nothing to archive yet$/, zh: '暂无可归档的会话档' },
-  { re: /^Session archived$/, zh: '已归档' },
-  { re: /^Nothing to unarchive yet$/, zh: '暂无可撤销归档的会话档' },
-  { re: /^Session is not archived$/, zh: '该会话未在归档中' },
-  { re: /^Session unarchived$/, zh: '已撤销归档' },
-  { re: /^Nothing to delete yet$/, zh: '暂无可删除的会话档' },
-  { re: /^Archive first \(\/archive\), then \/delete$/, zh: '先归档（/archive）再删除' },
-  { re: /^Session deleted$/, zh: '已删除' },
   // —— 远程主机连接/部署阶段台账（serve/remote connection-pool.ts + deployer.ts；daemon 恒英文）——
   { re: /^Connecting and authenticating over SSH(…)?$/, zh: '建立 SSH 连接与认证$1' },
   { re: /^Remote environment ready$/, zh: '远程环境就绪' },
@@ -55,11 +47,6 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Auto-installing Node\.js (\S+)(…)?$/, zh: '自动安装 Node.js $1$2' },
   { re: /^Remote server ready — version matches$/, zh: '远程 server 已就绪,版本一致' },
   { re: /^Deploying remote server(…)?$/, zh: '部署远程 server$1' },
-  // —— /status（状态词闭集拆分映射,未知状态词落泛式透传）与命令中断泛式（尾部兜底）——
-  { re: /^session (\S+) · running · model (.+?) · mode (.+)$/, zh: '会话 $1 · 运行中 · 模型 $2 · 权限 $3' },
-  { re: /^session (\S+) · idle · model (.+?) · mode (.+)$/, zh: '会话 $1 · 空闲 · 模型 $2 · 权限 $3' },
-  { re: /^session (\S+) · (\S+) · model (.+?) · mode (.+)$/, zh: '会话 $1 · $2 · 模型 $3 · 权限 $4' },
-  { re: /^(\/[\w-]+) interrupted$/, zh: '$1 已中断' },
 ];
 
 /** /context 明细标签中英对照：daemon 恒英文、整块本地化时逐行替换行首标签，

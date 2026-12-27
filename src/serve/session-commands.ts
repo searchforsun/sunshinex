@@ -156,12 +156,12 @@ export function contextBreakdownNotice(s: SessionRuntime): string {
   );
 }
 
-/** 命令中断文案(命令名专属;规范英文产出,中文渲染归显示层)。/compact /plan 铸词库旁车(userNotice——
- *  en 通道即唯一英文来源);其余命令无注册键=纯文本(渲染层英文原样/legacy 表兜底) */
+/** 命令中断文案(命令名专属;规范英文产出,中文渲染归显示层)。恒铸词库旁车(userNotice——en 通道即
+ *  唯一英文来源):/compact /plan 专列,其余命令走泛式键(command 参数原样过链,渲染层闭集/透传分流) */
 function interruptedNotice(cmd: string): { text: string; i18n?: I18nSidecar } {
   if (cmd === '/compact') return userNotice('notice.compact.interrupted');
   if (cmd === '/plan') return userNotice('notice.plan.interrupted');
-  return { text: `${cmd} interrupted` };
+  return userNotice('notice.session.interrupted', { command: cmd });
 }
 
 /** 命令体(三态包装拆出):notice=结果捕获(不再旁路落 notice 行;i18n=词库旁车随行) */
@@ -176,9 +176,12 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
 
   if (cmd === '/status') {
     const snap = s.snapshotResponse();
-    // daemon 恒规范英文产出（daemon 返回英文,gui 层按设置渲染）:
-    // 显示侧本地化=i18n-notice PATTERNS(/status 会话行已在表),此处不再做 daemon 侧翻译
-    notice(`session ${s.id} · ${snap.status} · model ${snap.model ?? 'default'} · mode ${snap.mode}`);
+    // daemon 恒规范英文产出（词库 en 通道=唯一英文来源,text 字节不变）;显示侧本地化=条目 i18n 词库
+    // 旁车（P4a 四件套:running/idle 闭集拆键+未知状态词泛式透传,GUI legacy 表三行撤除）
+    const model = snap.model ?? 'default';
+    if (snap.status === 'running') noticeUser('notice.status.sessionRunning', { id: s.id, model, mode: snap.mode });
+    else if (snap.status === 'idle') noticeUser('notice.status.sessionIdle', { id: s.id, model, mode: snap.mode });
+    else noticeUser('notice.status.sessionGeneric', { id: s.id, status: snap.status, model, mode: snap.mode });
     return 'ok';
   }
 
@@ -278,11 +281,11 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
   if (cmd === '/archive') {
     const jid = s.attachedJournalId;
     if (jid === undefined) {
-      notice('Nothing to archive yet');
+      noticeUser('notice.archive.none');
       return 'ok';
     }
     markSessionArchived(s.dataDir, jid, true); // 域绑定寻址：随域外窥——resolveDataDir(root) 对 sunx 会落 projects 区杂散 meta 违零污染;standard 字节不变
-    notice('Session archived');
+    noticeUser('notice.archive.done');
     return 'ok';
   }
   if (cmd === '/unarchive') {
@@ -290,27 +293,27 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     // 跨会话撤销走归档会话页（撤销钮同 markSessionArchived false 原语）
     const jid = s.attachedJournalId;
     if (jid === undefined) {
-      notice('Nothing to unarchive yet');
+      noticeUser('notice.archive.unarchiveNone');
       return 'ok';
     }
     const dataDir = s.dataDir; // 域绑定寻址（终审 Fix 3）：随域外窥——旧推导区对 sunx 恒 'not archived' 假回执
     if (readSessionMeta(dataDir, jid).archived !== true) {
-      notice('Session is not archived');
+      noticeUser('notice.archive.notArchived');
       return 'ok';
     }
     markSessionArchived(dataDir, jid, false);
-    notice('Session unarchived');
+    noticeUser('notice.archive.unarchived');
     return 'ok';
   }
   if (cmd === '/delete') {
     const jid = s.attachedJournalId;
     if (jid === undefined) {
-      notice('Nothing to delete yet');
+      noticeUser('notice.archive.deleteNone');
       return 'ok';
     }
     const dataDir = s.dataDir; // 域绑定寻址（终审 Fix 3）：随域外窥——旧推导区对 sunx 恒 'Archive first' 假成功、域内档残留
     if (readSessionMeta(dataDir, jid).archived !== true) {
-      notice('Archive first (/archive), then /delete');
+      noticeUser('notice.archive.archiveFirst');
       return 'ok';
     }
     // 序即正确性(终审 F2):notice 趁运行时在座广播(teardown 后 pump 只入快照不再外发)→ await
@@ -320,7 +323,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     // （kernel.pump→persistKernelEvent→journal.log）落封账门即弃行,「迟到写复活已清档」的复活源
     // 消失,让位不再必要;且异步让位窗内 existsSync 断言/读面可见已删档（竞态实测）,同步 purge 后
     // 响应即真删,读面恒一致。
-    notice('Session deleted');
+    noticeUser('notice.archive.deleteDone');
     await s.teardown();
     purgeSession(dataDir, jid);
     purgeSideJournals(dataDir, jid); // 辅助会话档连带删除:主删则 side 全家清
@@ -332,11 +335,12 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     // 只作用于学习根(learnedSkillsDir(root)),project/user 用户资产不可达;共享方=GUI 学习技能页签删除(POST /settings/skills/rm,config-handlers 同源 removeLearnedSkill)——TUI 无此命令(清单面 COMMAND_SUPPORT 独有)
     const id = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (id.length === 0) {
-      notice('Usage: /skills-rm <id> — remove a learned skill from this workspace');
+      noticeUser('notice.skills.learnedUsage', { usage: '/skills-rm <id>' }); // usage 参数携斜杠命令本体(legacy 捕获组语义,zh 模板定位)
       return 'ok';
     }
     const r = removeLearnedSkill(s.root, id);
-    notice(r === 'ok' ? `Learned skill removed: ${id}` : `No learned skill '${id}' in this workspace`);
+    if (r === 'ok') noticeUser('notice.skills.learnedRemoved', { id });
+    else noticeUser('notice.skills.learnedNone', { id });
     return 'ok';
   }
 

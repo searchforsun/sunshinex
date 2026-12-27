@@ -16,6 +16,46 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Approval pending resolved with decision deny; pid is the daemon-minted pending ticket id',
   },
+  'notice.archive.archiveFirst': {
+    params: {},
+    surface: 'notice',
+    context: '/delete receipt when the attached session journal is not archived; archive it first via /archive',
+  },
+  'notice.archive.deleteDone': {
+    params: {},
+    surface: 'notice',
+    context: '/delete receipt after the attached session journal was purged from disk',
+  },
+  'notice.archive.deleteNone': {
+    params: {},
+    surface: 'notice',
+    context: '/delete receipt when no journal is attached to this session so there is nothing to delete',
+  },
+  'notice.archive.done': {
+    params: {},
+    surface: 'notice',
+    context: '/archive receipt after the attached session journal was marked archived',
+  },
+  'notice.archive.none': {
+    params: {},
+    surface: 'notice',
+    context: '/archive receipt when no journal is attached to this session so there is nothing to archive',
+  },
+  'notice.archive.notArchived': {
+    params: {},
+    surface: 'notice',
+    context: '/unarchive receipt when the attached session journal is not marked archived',
+  },
+  'notice.archive.unarchiveNone': {
+    params: {},
+    surface: 'notice',
+    context: '/unarchive receipt when no journal is attached to this session so there is nothing to unarchive',
+  },
+  'notice.archive.unarchived': {
+    params: {},
+    surface: 'notice',
+    context: '/unarchive receipt after the archive mark was removed from the attached session journal',
+  },
   'notice.ask.answered': {
     params: { pid: 'string' },
     surface: 'notice',
@@ -212,15 +252,50 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Files rewound by /rewind restore plan; counts of restored/removed/skipped file operations',
   },
+  'notice.session.interrupted': {
+    params: { command: 'string' },
+    surface: 'notice',
+    context: 'Receipt when a command run was interrupted by the user; command is the slash-command name; grey system line, user-initiated stop rather than failure',
+  },
+  'notice.skills.learnedNone': {
+    params: { id: 'string' },
+    surface: 'notice',
+    context: '/skills-rm receipt when no learned skill with this id exists in the workspace; id is the raw argument',
+  },
   'notice.skills.learnedOrUpdated': {
     params: { id: 'string' },
     surface: 'notice',
     context: 'Learned-skill settle created a new skill (learned variant of the settle line); id is the skill id',
   },
+  'notice.skills.learnedRemoved': {
+    params: { id: 'string' },
+    surface: 'notice',
+    context: '/skills-rm receipt after a successful removal from the learned root; id is the removed skill id',
+  },
+  'notice.skills.learnedUsage': {
+    params: { usage: 'string' },
+    surface: 'notice',
+    context: 'Bare /skills-rm receipt; usage is the literal command skeleton (/skills-rm <id>) passed through so templates can position it',
+  },
   'notice.skills.updated': {
     params: { id: 'string' },
     surface: 'notice',
     context: 'Learned-skill settle merged into an existing skill in place; id is the skill id',
+  },
+  'notice.status.sessionGeneric': {
+    params: { id: 'string', status: 'string', model: 'string', mode: 'string' },
+    surface: 'notice',
+    context: '/status receipt for a session status outside the running/idle closed set; status is passed through verbatim, id is the session id, model the model display id (default when unset) and mode the permission mode',
+  },
+  'notice.status.sessionIdle': {
+    params: { id: 'string', model: 'string', mode: 'string' },
+    surface: 'notice',
+    context: '/status receipt for an idle session; id is the session id, model the model display id (default when unset) and mode the permission mode',
+  },
+  'notice.status.sessionRunning': {
+    params: { id: 'string', model: 'string', mode: 'string' },
+    surface: 'notice',
+    context: '/status receipt for a running session; id is the session id, model the model display id (default when unset) and mode the permission mode',
   },
   'notice.task.questionCancelled': {
     params: { label: 'string', taskId: 'string' },

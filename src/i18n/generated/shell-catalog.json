@@ -781,6 +781,70 @@
         "text": "审批 {pid} 已裁决：拒绝"
       }
     },
+    "notice.archive.archiveFirst": {
+      "en": {
+        "text": "Archive first (/archive), then /delete"
+      },
+      "zh": {
+        "text": "先归档（/archive）再删除"
+      }
+    },
+    "notice.archive.deleteDone": {
+      "en": {
+        "text": "Session deleted"
+      },
+      "zh": {
+        "text": "已删除"
+      }
+    },
+    "notice.archive.deleteNone": {
+      "en": {
+        "text": "Nothing to delete yet"
+      },
+      "zh": {
+        "text": "暂无可删除的会话档"
+      }
+    },
+    "notice.archive.done": {
+      "en": {
+        "text": "Session archived"
+      },
+      "zh": {
+        "text": "已归档"
+      }
+    },
+    "notice.archive.none": {
+      "en": {
+        "text": "Nothing to archive yet"
+      },
+      "zh": {
+        "text": "暂无可归档的会话档"
+      }
+    },
+    "notice.archive.notArchived": {
+      "en": {
+        "text": "Session is not archived"
+      },
+      "zh": {
+        "text": "该会话未在归档中"
+      }
+    },
+    "notice.archive.unarchiveNone": {
+      "en": {
+        "text": "Nothing to unarchive yet"
+      },
+      "zh": {
+        "text": "暂无可撤销归档的会话档"
+      }
+    },
+    "notice.archive.unarchived": {
+      "en": {
+        "text": "Session unarchived"
+      },
+      "zh": {
+        "text": "已撤销归档"
+      }
+    },
     "notice.ask.answered": {
       "en": {
         "text": "ask {pid} answered"
@@ -1094,6 +1158,22 @@
         "text": "文件已回退(恢复 {restored}、删除 {removed}、跳过 {skipped})"
       }
     },
+    "notice.session.interrupted": {
+      "en": {
+        "text": "{command} interrupted"
+      },
+      "zh": {
+        "text": "{command} 已中断"
+      }
+    },
+    "notice.skills.learnedNone": {
+      "en": {
+        "text": "No learned skill '{id}' in this workspace"
+      },
+      "zh": {
+        "text": "本工作区没有学习技能 \"{id}\""
+      }
+    },
     "notice.skills.learnedOrUpdated": {
       "en": {
         "text": "[skills] learned: {id}"
@@ -1102,12 +1182,52 @@
         "text": "[skills] 已沉淀：{id}"
       }
     },
+    "notice.skills.learnedRemoved": {
+      "en": {
+        "text": "Learned skill removed: {id}"
+      },
+      "zh": {
+        "text": "已删除学习技能：{id}"
+      }
+    },
+    "notice.skills.learnedUsage": {
+      "en": {
+        "text": "Usage: {usage} — remove a learned skill from this workspace"
+      },
+      "zh": {
+        "text": "用法：{usage}——删除本工作区的一个学习技能"
+      }
+    },
     "notice.skills.updated": {
       "en": {
         "text": "[skills] updated: {id}"
       },
       "zh": {
         "text": "[skills] 已更新：{id}"
+      }
+    },
+    "notice.status.sessionGeneric": {
+      "en": {
+        "text": "session {id} · {status} · model {model} · mode {mode}"
+      },
+      "zh": {
+        "text": "会话 {id} · {status} · 模型 {model} · 权限 {mode}"
+      }
+    },
+    "notice.status.sessionIdle": {
+      "en": {
+        "text": "session {id} · idle · model {model} · mode {mode}"
+      },
+      "zh": {
+        "text": "会话 {id} · 空闲 · 模型 {model} · 权限 {mode}"
+      }
+    },
+    "notice.status.sessionRunning": {
+      "en": {
+        "text": "session {id} · running · model {model} · mode {mode}"
+      },
+      "zh": {
+        "text": "会话 {id} · 运行中 · 模型 {model} · 权限 {mode}"
       }
     },
     "notice.task.questionCancelled": {

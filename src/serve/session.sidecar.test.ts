@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { SessionKernel } from '../session/kernel';
 import { kernelEventRows, reduceSegRows } from '../session/seglog';
-import { SessionJournal, parseJournalFile, rewindCutOfTurn, sessionsDir } from '../session/journal';
+import { SessionJournal, markSessionArchived, parseJournalFile, rewindCutOfTurn, sessionsDir } from '../session/journal';
 import { StubAdapter, ScriptedAdapter, type ModelAdapter } from '../model/adapter';
 import { MemoryStore } from '../harness/memory/store';
 import type { I18nSidecar, SessionEvent, ApprovalRequest, ApprovalDecision } from '../types';
@@ -652,6 +652,109 @@ test('P4a exit_plan 批准回执：帧 text 逐字不变 + notice.plan.approvedF
       '{"done":true,"reply":"approved and done"}',
     ]),
   );
+});
+
+// ——————————————————————————————————————————————————————————————————————————————
+// P4a Task 4：skills-rm/archive/status/interrupted 回执族（daemon 铸造，15 键）。三真链代表钉端到端
+// 三面同携：archive done（档在座直跑）/ status running（压缩门持锁造 running 态——同 Task 2 通道）/
+// delete done（真删域内档）。interrupted 泛式改 userNotice 铸造（interruptedNotice 非 /plan 分支，
+// emitInterrupted 条件展开携行）；家族其余键锚钉 session-commands.test（stub rt 事件收集），键值双语
+// 钉 messages.coverage 与 GUI i18n-notice 组。帧 text 与现行英文串逐字节一致是本组硬约束。
+// ——————————————————————————————————————————————————————————————————————————————
+
+/** withRuntime 会话挂档样板：SessionJournal 直构落 SUNSHINEX_DATA_DIR 重定向域（createSessionIn 同形） */
+function attachTmpJournal(session: SessionRuntime, tmp: string): void {
+  const journal = new SessionJournal(path.join(tmp, 'data'), { buffered: true });
+  journal.start();
+  session.attachJournal(journal);
+}
+
+test('P4a /archive 完成回执：Session archived 帧 text 逐字不变 + notice.archive.done 旁车三面同携', async () => {
+  await withRuntime(async ({ session, frames, tmp }) => {
+    attachTmpJournal(session, tmp);
+    assert.ok(session.attachedJournalId !== undefined, '前置：档在座');
+    assert.equal(await runCommand(session, '/archive'), 'ok');
+    const text = 'Session archived';
+    const e = toolResultFrame(frames, text);
+    assert.ok(e !== undefined, 'tool-result 帧在');
+    assert.equal(e.text, text, '帧 text 与现行英文串逐字节一致');
+    assert.deepEqual(e.i18n, { key: 'notice.archive.done' }, '无参 key 铸造零 params 字段');
+    assertZhRendering(e.text!, e.i18n, '已归档');
+    const entry = session.sessionKernel.replay().find((m) => m.kind === 'tool' && m.name === '/archive' && m.result?.text === text);
+    assert.ok(entry !== undefined, '内核 tool 条目在档');
+    assert.deepEqual(entry.i18n, { key: 'notice.archive.done' }, '内核条目同携 sidecar');
+    const snap = session.snapshotResponse().messages.find((m) => m.kind === 'tool' && m.result?.text === text);
+    assert.ok(snap !== undefined, '快照条目在档');
+    assert.deepEqual(snap.i18n, { key: 'notice.archive.done' }, '快照路径同携 sidecar');
+  });
+});
+
+test('P4a /delete 完成回执：Session deleted 帧 text 逐字不变 + notice.archive.deleteDone 旁车 + 真删域内档', async () => {
+  await withRuntime(async ({ session, frames, tmp }) => {
+    attachTmpJournal(session, tmp);
+    const jid = session.attachedJournalId;
+    assert.ok(jid !== undefined, '前置：档在座');
+    markSessionArchived(session.dataDir, jid, true); // /delete 门=archived
+    assert.equal(fs.existsSync(path.join(sessionsDir(session.dataDir), `${jid}.jsonl`)), true, '前置：档文件在盘');
+    assert.equal(await runCommand(session, '/delete'), 'ok');
+    const text = 'Session deleted';
+    const e = toolResultFrame(frames, text);
+    assert.ok(e !== undefined, 'tool-result 帧在');
+    assert.equal(e.text, text, '帧 text 与现行英文串逐字节一致');
+    assert.deepEqual(e.i18n, { key: 'notice.archive.deleteDone' }, '无参 key 铸造零 params 字段');
+    assertZhRendering(e.text!, e.i18n, '已删除');
+    assert.equal(fs.existsSync(path.join(sessionsDir(session.dataDir), `${jid}.jsonl`)), false, '回执即真删（序即正确性：notice→teardown→purge）');
+  });
+});
+
+test('P4a /status 回执（running 态）：帧 text 逐字不变 + notice.status.sessionRunning 旁车三面同携 + zh 闭集词', async () => {
+  const prevWindow = process.env.SUNSHINEX_CONTEXT_WINDOW;
+  const prevThreshold = process.env.SUNSHINEX_COMPACTION_THRESHOLD;
+  process.env.SUNSHINEX_CONTEXT_WINDOW = '20000';
+  process.env.SUNSHINEX_COMPACTION_THRESHOLD = '80';
+  await withRuntime(async ({ session, frames }) => {
+    try {
+      session.runtime.harness.context.appendChain([{ action: 'note', observation: 'x'.repeat(70000) }]); // ≈17.5k tokens > 80%×20k 线
+      let release!: () => void;
+      const gate = new Promise<void>((res) => {
+        release = res;
+      });
+      const restore = stubWindowCompact(session.runtime.harness.context, (orig) => async (...args) => {
+        await gate;
+        return orig(...args);
+      });
+      try {
+        assert.deepEqual(session.submit('基线任务'), { ok: true, compacting: true });
+        await pollUntil(() => session.status() === 'running', '运行锁在座（压缩阶段持锁）');
+        assert.equal(await runCommand(session, '/status'), 'ok');
+        const text = 'session s1 · running · model default · mode full-access';
+        const e = toolResultFrame(frames, text);
+        assert.ok(e !== undefined, 'tool-result 帧在');
+        assert.equal(e.text, text, '帧 text 与现行英文串逐字节一致');
+        assert.deepEqual(
+          e.i18n,
+          { key: 'notice.status.sessionRunning', params: { id: 's1', model: 'default', mode: 'full-access' } },
+          'running/idle 闭集拆键旁车值正确',
+        );
+        assertZhRendering(e.text!, e.i18n, '会话 s1 · 运行中 · 模型 default · 权限 full-access');
+        const entry = session.sessionKernel.replay().find((m) => m.kind === 'tool' && m.name === '/status' && m.result?.text === text);
+        assert.ok(entry !== undefined, '内核 tool 条目在档');
+        assert.deepEqual(entry.i18n, e.i18n, '内核条目同携 sidecar');
+        const snap = session.snapshotResponse().messages.find((m) => m.kind === 'tool' && m.result?.text === text);
+        assert.ok(snap !== undefined, '快照条目在档');
+        assert.deepEqual(snap.i18n, e.i18n, '快照路径同携 sidecar');
+      } finally {
+        release();
+        restore();
+      }
+      await pollUntil(() => session.status() === 'idle', '提交轮收束');
+    } finally {
+      if (prevWindow === undefined) delete process.env.SUNSHINEX_CONTEXT_WINDOW;
+      else process.env.SUNSHINEX_CONTEXT_WINDOW = prevWindow;
+      if (prevThreshold === undefined) delete process.env.SUNSHINEX_COMPACTION_THRESHOLD;
+      else process.env.SUNSHINEX_COMPACTION_THRESHOLD = prevThreshold;
+    }
+  });
 });
 
 test('P4a live 命令回执臂：投影臂传 e.i18n——未匹配 md 证 sidecar 词库通道在用（旁车优先于 fallback regex）', async () => {
