@@ -1,4 +1,4 @@
-import { t, msg, renderNoticeText } from '../i18n';
+import { msg, renderNoticeText } from '../i18n';
 import type { KernelEntry } from '../session/entry';
 import type { I18nSidecar } from '../types';
 
@@ -15,7 +15,7 @@ export function isCommandToolEntry(e: KernelEntry): boolean {
 export function commandRunningText(name: string, i18n?: I18nSidecar): string {
   const bare = name.replace(/^\//, '');
   return renderNoticeText(bare, i18n, () => {
-    if (name === '/compact') return msg('tui.compact.running');
+    if (name === '/compact') return msg('notice.compact.running');
     return bare;
   });
 }
@@ -24,22 +24,20 @@ export function commandRunningText(name: string, i18n?: I18nSidecar): string {
 export function commandActivityLabel(name: string, i18n?: I18nSidecar): string {
   const bare = name.replace(/^\//, '');
   return renderNoticeText(bare, i18n, () => {
-    if (name === '/compact') return msg('tui.compact.activity');
+    if (name === '/compact') return msg('notice.compact.activity');
     return bare;
   });
 }
 
-/** 命令结果回执本地化（daemon 恒英文单语落档，TUI 展示层映射双语；仅 /compact 有固定模式） */
+/** 命令结果回执本地化（daemon 恒英文单语落档，TUI 展示层映射双语；仅 /compact 有固定模式）。
+ *  fallback 闭包只服务无旁车旧事件：regex 捕获参数后查词库（与 sidecar 通道同库同值，重复内联 t() 已收口）；
+ *  ok 分支未命中原样透传。 */
 export function localizeCommandResultText(name: string, text: string, ok: boolean, i18n?: I18nSidecar): string {
   return renderNoticeText(text, i18n, (md) => {
     if (name === '/compact') {
-      if (!ok) return t(`Context compaction failed: ${md}`, `上下文压缩失败：${md}`);
+      if (!ok) return msg('notice.compact.failed', { text: md });
       const m = /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/.exec(md);
-      if (m !== null) {
-        const before = m[1]!;
-        const after = m[2]!;
-        return t(`Context compacted (ctx ${before} → ${after} tokens)`, `上下文已压缩（水位 ${before} → ${after} tokens）`);
-      }
+      if (m !== null) return msg('notice.compact.done', { before: Number(m[1]), after: Number(m[2]) });
     }
     return md;
   });

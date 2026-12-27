@@ -64,18 +64,43 @@ describe('localizeNotice /plan 全族', () => {
   });
 });
 
-describe('localizeNotice 压缩/构成回执', () => {
-  it('压缩完成行捕获组回填', () => {
-    expect(localizeNotice('Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)')).toBe(
+describe('localizeNotice /compact 族（P4a：表行撤除，sidecar 词库通道）', () => {
+  it('sidecar 命中：done/compressed/running/interrupted 按当前语言渲染词库值，参数回填', () => {
+    expect(localizeNotice('Context compacted (ctx 90000 → 40000 tokens)', { key: 'notice.compact.done', params: { before: 90000, after: 40000 } })).toBe(
+      '上下文已压缩（水位 90000 → 40000 tokens）',
+    );
+    expect(localizeNotice('Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)', { key: 'notice.compact.compressed', params: { count: 3, before: 90000, after: 40000 } })).toBe(
       '已压缩：3 个摘要块重注入（水位 90000 → 40000 tokens）',
+    );
+    expect(localizeNotice('Compacting context', { key: 'notice.compact.running' })).toBe('上下文压缩中');
+    expect(localizeNotice('Context compaction interrupted', { key: 'notice.compact.interrupted' })).toBe('上下文压缩已中断');
+    expect(localizeNotice('Context compaction failed: quota exceeded', { key: 'notice.compact.failed', params: { text: 'quota exceeded' } })).toBe(
+      '上下文压缩失败：quota exceeded',
     );
   });
 
-  it('压缩中提示:daemon 现文案无省略号,旧省略号形态兼容双命中', () => {
-    expect(localizeNotice('Compacting context')).toBe('上下文压缩中');
-    expect(localizeNotice('Compacting context…')).toBe('上下文压缩中');
+  it('en 门:词库 en 通道与铸造英文逐字节同源（en 用户零观感）', () => {
+    setLanguage('en');
+    expect(localizeNotice('Context compacted (ctx 90000 → 40000 tokens)', { key: 'notice.compact.done', params: { before: 90000, after: 40000 } })).toBe(
+      'Context compacted (ctx 90000 → 40000 tokens)',
+    );
+    expect(localizeNotice('Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)', { key: 'notice.compact.compressed', params: { count: 3, before: 90000, after: 40000 } })).toBe(
+      'Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)',
+    );
   });
 
+  it('legacy 表行已撤：无旁车旧档回执英文原样透出（旧档 zh 渲染=既定 §5.4 取舍，同 BatchA/B）', () => {
+    expect(localizeNotice('Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)')).toBe(
+      'Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)',
+    );
+    expect(localizeNotice('Context compacted (ctx 90000 → 40000 tokens)')).toBe('Context compacted (ctx 90000 → 40000 tokens)');
+    expect(localizeNotice('Compacting context')).toBe('Compacting context');
+    expect(localizeNotice('Compacting context…')).toBe('Compacting context…');
+    expect(localizeNotice('Context compaction interrupted')).toBe('Context compaction interrupted');
+  });
+});
+
+describe('localizeNotice /context 构成回执', () => {
   it('/context 整块:头/明细标签/尾总量全本地化(2026-11-28 八轮「不要一边英文一边中文」)', () => {
     const md = 'Context breakdown:\nstable segment: 1200 (30%)\ninstructions: 10 (1%)\nsubagents: 5 (0%)\nchain: 2800 (69%)\ntotal 4000 / 200000';
     expect(localizeNotice(md)).toBe('上下文构成：\n稳定段: 1200 (30%)\n指令: 10 (1%)\n子智能体: 5 (0%)\n主链: 2800 (69%)\n合计 4000 / 200000');
@@ -142,8 +167,8 @@ describe('localizeNotice /status、中断泛式与透传兜底', () => {
     expect(localizeNotice('session abc · busy · model gpt-x · mode plan')).toBe('会话 abc · busy · 模型 gpt-x · 权限 plan');
   });
 
-  it('命令中断:专有名先命中,泛式按命令词透传', () => {
-    expect(localizeNotice('Context compaction interrupted')).toBe('上下文压缩已中断');
+  it('命令中断:/compact 专有行已迁 sidecar 词库(表行撤除,无旁车英文兜底),泛式按命令词透传', () => {
+    expect(localizeNotice('Context compaction interrupted')).toBe('Context compaction interrupted');
     expect(localizeNotice('/status interrupted')).toBe('/status 已中断');
   });
 
@@ -200,7 +225,7 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
   });
 
   it('LEGACY_PATTERN_COUNT 导出且等于当前模式表条数（表冻结锚，Task 6 守卫消费）', () => {
-    expect(LEGACY_PATTERN_COUNT).toBe(43);
+    expect(LEGACY_PATTERN_COUNT).toBe(39);
   });
 });
 

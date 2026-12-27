@@ -1093,16 +1093,22 @@ ${this.sessionCharter ?? ''}` }
         summaryModel: this.runtimeImpl.harness.model,
         signal: abort.signal,
       });
+      // 终态铸造（P4a 四件套）：成功铸 done 键（en 通道=词库唯一英文来源,帧 text 字节不变）
+      const done = userNotice('notice.compact.done', { before: r.before, after: r.after });
       this.pump({
         type: 'tool-result',
-        text: `Context compacted (ctx ${r.before} → ${r.after} tokens)`,
+        text: done.text,
         payload: { callId, status: 'completed', ok: true },
+        i18n: done.i18n,
         ts: Date.now(),
       });
     } catch (err) {
       if (abort.signal.aborted) {
-        this.pump({ type: 'tool-result', text: 'Context compaction interrupted', payload: { callId, status: 'completed', ok: true, interrupted: true }, ts: Date.now() });
+        const interrupted = userNotice('notice.compact.interrupted');
+        this.pump({ type: 'tool-result', text: interrupted.text, payload: { callId, status: 'completed', ok: true, interrupted: true }, i18n: interrupted.i18n, ts: Date.now() });
       } else {
+        // 状态校验：失败文本=原始动态 err（无固定模板前缀）——不铸 failed 键（text 字节面会漂移），
+        // sidecar 缺席=渲染层英文原样兜底；失败回执永不携 done 键
         this.pump({ type: 'tool-result', text: err instanceof Error ? err.message : String(err), payload: { callId, status: 'failed', ok: false }, ts: Date.now() });
       }
     }

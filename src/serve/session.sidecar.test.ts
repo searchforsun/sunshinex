@@ -17,6 +17,9 @@ import { runCommand } from './session-commands';
 import { handleBranch, type SessionHandlerIo } from './session-handlers';
 import { createSessionIn, attachSessionIn, type SessionLifecycleIo } from './session-lifecycle';
 import { renderNoticeText, setLanguage, getLanguage, entryTexts } from '../i18n';
+import { localizeCommandResultText } from '../tui/command-entry';
+import { SessionController } from '../tui/session';
+import type { ContextWindow } from '../harness/context/window';
 
 /**
  * P2 Task 1 协议基座：i18n sidecar 旁车字段全链线程（零行为变化）。
@@ -270,7 +273,7 @@ test('BatchA rewind 文件回退位点（handleBranch 真链）：帧 text 逐�
 // 同值旁车。zh 渲染经 renderNoticeText 命中词库（GUI 渲染面值另钉 i18n-notice.test BatchB 组）。
 // ——————————————————————————————————————————————————————————————————————————————
 
-function toolResultFrame(frames: DaemonFrame[], text: string): { type?: string; text?: string; i18n?: I18nSidecar } | undefined {
+function toolResultFrame(frames: DaemonFrame[], text: string): { type?: string; text?: string; i18n?: I18nSidecar; payload?: Record<string, unknown> } | undefined {
   const f = frames.find((fr) => fr.kind === 'event' && fr.e?.type === 'tool-result' && fr.e.text === text);
   return f?.kind === 'event' ? f.e : undefined;
 }
@@ -353,5 +356,240 @@ test('capacity 双源字节钉：store.capacityNotice() 尾段与词库 notice.m
     } catch {
       // win32 收口目录偶发锁，不挡断言
     }
+  }
+});
+
+// ——————————————————————————————————————————————————————————————————————————————
+// P4a Task 1：/compact 四件套（daemon 铸造 + 状态校验）。六键 canonical=notice.compact.*（running/
+// activity/done/failed/interrupted/compressed，daemon/TUI 共用）：① 命令回执 Compressed 三面同携
+// ② 提交前置自动压缩 done 三面同携 ③ 状态校验——失败回执零 sidecar（动态文本不铸 done 键）
+// ④ 中断回执铸 interrupted 键（命令面与提交前置双点位）⑤ live 命令回执臂传 e.i18n ⑥ 未注册键
+// 分支回落 fallback。帧 text 与现行英文串逐字节一致是本组硬约束。
+// ——————————————————————————————————————————————————————————————————————————————
+
+/** window.compact 打桩（压缩必经点）：wrap 收到原实现（gate 挂起后放行 / 注入异常）——中断/失败两态的强制通道 */
+function stubWindowCompact(ctx: { window: ContextWindow }, wrap: (orig: ContextWindow['compact']) => ContextWindow['compact']): () => void {
+  const orig = ctx.window.compact.bind(ctx.window);
+  ctx.window.compact = wrap(orig as ContextWindow['compact']);
+  return () => {
+    ctx.window.compact = orig;
+  };
+}
+
+function compactFrame(frames: DaemonFrame[], re: RegExp): { type?: string; text?: string; i18n?: I18nSidecar; payload?: Record<string, unknown> } | undefined {
+  const f = frames.find((fr) => fr.kind === 'event' && fr.e?.type === 'tool-result' && typeof fr.e.text === 'string' && re.test(fr.e.text));
+  return f?.kind === 'event' ? f.e : undefined;
+}
+
+/** 压缩铸造三面断言：tool-result 帧 text 同构 + i18n 旁车（按帧捕获组重构期望）+ 内核条目 + 快照同携 + zh 渲染 */
+function assertCompactMint(
+  session: SessionRuntime,
+  frames: DaemonFrame[],
+  re: RegExp,
+  key: string,
+  paramsOf: (m: RegExpExecArray) => Record<string, number>,
+  zhOf: (m: RegExpExecArray) => string,
+): void {
+  const e = compactFrame(frames, re);
+  assert.ok(e !== undefined, `tool-result 帧在（${re.source}）`);
+  const m = re.exec(e.text ?? '');
+  assert.ok(m !== null, '帧 text 与现行英文串同构');
+  const i18n: I18nSidecar = { key, params: paramsOf(m) };
+  assert.deepEqual(e.i18n, i18n, '帧 i18n 旁车值正确（参数=帧 text 捕获组重构）');
+  assertZhRendering(e.text!, e.i18n, zhOf(m));
+  const entry = session.sessionKernel.replay().find((x) => x.kind === 'tool' && x.result?.text === e.text);
+  assert.ok(entry !== undefined, '内核 tool 条目在档');
+  assert.deepEqual(entry.i18n, i18n, '内核条目同携 sidecar');
+  const snap = session.snapshotResponse().messages.find((x) => x.kind === 'tool' && x.result?.text === e.text);
+  assert.ok(snap !== undefined, '快照条目在档');
+  assert.deepEqual(snap.i18n, i18n, '快照路径同携 sidecar');
+}
+
+test('P4a /compact 命令回执：Compressed 帧 text 逐字不变 + notice.compact.compressed 旁车三面同携', async () => {
+  await withRuntime(async ({ session, frames }) => {
+    session.runtime.harness.context.appendChain([{ action: 'note', observation: 'c'.repeat(12000) }]);
+    assert.equal(await runCommand(session, '/compact'), 'ok');
+    assertCompactMint(
+      session,
+      frames,
+      /^Compressed: (\d+) summary chunks re-injected \(ctx (\d+) → (\d+) tokens\)$/,
+      'notice.compact.compressed',
+      (m) => ({ count: Number(m[1]), before: Number(m[2]), after: Number(m[3]) }),
+      (m) => `已压缩：${m[1]} 个摘要块重注入（水位 ${m[2]} → ${m[3]} tokens）`,
+    );
+  });
+});
+
+test('P4a 提交前置自动压缩：done 帧 text 逐字不变 + notice.compact.done 旁车三面同携 + zh 词库渲染', async () => {
+  const prevWindow = process.env.SUNSHINEX_CONTEXT_WINDOW;
+  const prevThreshold = process.env.SUNSHINEX_COMPACTION_THRESHOLD;
+  process.env.SUNSHINEX_CONTEXT_WINDOW = '20000';
+  process.env.SUNSHINEX_COMPACTION_THRESHOLD = '80';
+  await withRuntime(async ({ session, frames }) => {
+    try {
+      session.runtime.harness.context.appendChain([{ action: 'note', observation: 'x'.repeat(70000) }]); // ≈17.5k tokens > 80%×20k 线
+      assert.deepEqual(session.submit('处理后任务'), { ok: true, compacting: true });
+      await pollUntil(() => session.status() === 'idle', '提交轮收束');
+      assertCompactMint(
+        session,
+        frames,
+        /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/,
+        'notice.compact.done',
+        (m) => ({ before: Number(m[1]), after: Number(m[2]) }),
+        (m) => `上下文已压缩（水位 ${m[1]} → ${m[2]} tokens）`,
+      );
+    } finally {
+      if (prevWindow === undefined) delete process.env.SUNSHINEX_CONTEXT_WINDOW;
+      else process.env.SUNSHINEX_CONTEXT_WINDOW = prevWindow;
+      if (prevThreshold === undefined) delete process.env.SUNSHINEX_COMPACTION_THRESHOLD;
+      else process.env.SUNSHINEX_COMPACTION_THRESHOLD = prevThreshold;
+    }
+  });
+});
+
+test('P4a 状态校验：压缩失败回执零 sidecar（动态文本不铸键——failed 绝不携 done）', async () => {
+  await withRuntime(async ({ session, frames }) => {
+    session.runtime.harness.context.appendChain([{ action: 'note', observation: 'f'.repeat(12000) }]);
+    const restore = stubWindowCompact(session.runtime.harness.context, () => async () => {
+      throw new Error('quota exceeded by test');
+    });
+    try {
+      await assert.rejects(runCommand(session, '/compact'), /quota exceeded/, '失败沿既有通道抛出');
+      const e = toolResultFrame(frames, 'quota exceeded by test');
+      assert.ok(e !== undefined, '失败 tool-result 帧在（text=原始动态错误）');
+      assert.equal(e.payload?.status, 'failed');
+      assert.equal(e.payload?.ok, false);
+      assert.equal(e.i18n, undefined, '失败回执零 sidecar（动态 err 文本无固定模板——绝不铸 done 键）');
+      const entry = session.sessionKernel.replay().find((x) => x.kind === 'tool' && x.result?.text === 'quota exceeded by test');
+      assert.ok(entry !== undefined, '内核失败条目在档');
+      assert.equal(entry.i18n, undefined, '内核失败条目零 sidecar');
+    } finally {
+      restore();
+    }
+  });
+});
+
+test('P4a 命令中断回执：铸 notice.compact.interrupted 键（无参零 params）+ zh 词库渲染', async () => {
+  await withRuntime(async ({ session, frames }) => {
+    session.runtime.harness.context.appendChain([{ action: 'note', observation: 'g'.repeat(12000) }]);
+    let release!: () => void;
+    const gate = new Promise<void>((res) => {
+      release = res;
+    });
+    const restore = stubWindowCompact(session.runtime.harness.context, (orig) => async (...args) => {
+      await gate;
+      return orig(...args);
+    });
+    try {
+      const pending = runCommand(session, '/compact');
+      await pollUntil(() => session.commandAbort !== undefined, '命令中止句柄挂载');
+      session.interrupt(); // idle 门内命令面：commandAbort 中止 → 中断回执先行落帧
+      release();
+      assert.equal(await pending, 'ok', '中断回执 HTTP 面照常 ok');
+      const e = toolResultFrame(frames, 'Context compaction interrupted');
+      assert.ok(e !== undefined, '中断回执帧在');
+      assert.equal(e.payload?.interrupted, true, '中断标记随行');
+      assert.deepEqual(e.i18n, { key: 'notice.compact.interrupted' }, '中断回执铸 interrupted 键');
+      assertZhRendering(e.text!, e.i18n, '上下文压缩已中断');
+    } finally {
+      release();
+      restore();
+    }
+  });
+});
+
+test('P4a 提交前置中断回执：铸 notice.compact.interrupted 键（session.ts 点位）', async () => {
+  const prevWindow = process.env.SUNSHINEX_CONTEXT_WINDOW;
+  const prevThreshold = process.env.SUNSHINEX_COMPACTION_THRESHOLD;
+  process.env.SUNSHINEX_CONTEXT_WINDOW = '20000';
+  process.env.SUNSHINEX_COMPACTION_THRESHOLD = '80';
+  await withRuntime(async ({ session, frames }) => {
+    try {
+      session.runtime.harness.context.appendChain([{ action: 'note', observation: 'x'.repeat(70000) }]);
+      let release!: () => void;
+      const gate = new Promise<void>((res) => {
+        release = res;
+      });
+      const restore = stubWindowCompact(session.runtime.harness.context, (orig) => async (...args) => {
+        await gate;
+        return orig(...args);
+      });
+      try {
+        assert.deepEqual(session.submit('处理后任务'), { ok: true, compacting: true });
+        await pollUntil(() => session.current !== undefined, 'run 锁在座（压缩阶段持锁）');
+        session.interrupt();
+        release();
+        await pollUntil(() => session.status() === 'idle', '提交轮收束');
+        const e = toolResultFrame(frames, 'Context compaction interrupted');
+        assert.ok(e !== undefined, '提交前置中断回执帧在');
+        assert.deepEqual(e.i18n, { key: 'notice.compact.interrupted' }, 'session.ts 中断点位铸 interrupted 键');
+        assertZhRendering(e.text!, e.i18n, '上下文压缩已中断');
+      } finally {
+        release();
+        restore();
+      }
+    } finally {
+      if (prevWindow === undefined) delete process.env.SUNSHINEX_CONTEXT_WINDOW;
+      else process.env.SUNSHINEX_CONTEXT_WINDOW = prevWindow;
+      if (prevThreshold === undefined) delete process.env.SUNSHINEX_COMPACTION_THRESHOLD;
+      else process.env.SUNSHINEX_COMPACTION_THRESHOLD = prevThreshold;
+    }
+  });
+});
+
+test('P4a live 命令回执臂：投影臂传 e.i18n——未匹配 md 证 sidecar 词库通道在用（旁车优先于 fallback regex）', async () => {
+  await withRuntime(async ({ tmp }) => {
+    const ctrl = new SessionController({ root: tmp });
+    const prev = getLanguage();
+    try {
+      // 呈现按 push 时刻语言求值（t() 调用时求值口径）——先设 zh 再泵事件
+      setLanguage('zh');
+      ctrl.onEventForTest({ type: 'tool-call', text: '/compact', payload: { input: {}, callId: 'c1', status: 'pending' }, ts: 1 });
+      ctrl.onEventForTest({
+        type: 'tool-result',
+        text: 'raw-unmatched-receipt',
+        payload: { callId: 'c1', status: 'completed', ok: true },
+        i18n: { key: 'notice.compact.done', params: { before: 12000, after: 4000 } },
+        ts: 2,
+      });
+      assert.ok(
+        ctrl.getState().messages.some((m) => m.role === 'system' && m.text === '上下文已压缩（水位 12000 → 4000 tokens）'),
+        'live 臂按旁车出词库值（fallback regex 对未匹配 md 只能原样透传）',
+      );
+      setLanguage('en');
+      ctrl.onEventForTest({ type: 'tool-call', text: '/compact', payload: { input: {}, callId: 'c2', status: 'pending' }, ts: 3 });
+      ctrl.onEventForTest({
+        type: 'tool-result',
+        text: 'raw-unmatched-receipt',
+        payload: { callId: 'c2', status: 'completed', ok: true },
+        i18n: { key: 'notice.compact.done', params: { before: 12000, after: 4000 } },
+        ts: 4,
+      });
+      assert.ok(
+        ctrl.getState().messages.some((m) => m.role === 'system' && m.text === 'Context compacted (ctx 12000 → 4000 tokens)'),
+        'en 门=词库 en 通道与铸造英文逐字节同源',
+      );
+    } finally {
+      setLanguage(prev);
+    }
+  });
+});
+
+test('P4a 未注册键分支：sidecar key 不在词库 → localizeCommandResultText 落 fallback（regex 捕获后查词库）', () => {
+  const prev = getLanguage();
+  try {
+    setLanguage('zh');
+    assert.equal(
+      localizeCommandResultText('/compact', 'Context compacted (ctx 1200 → 400 tokens)', true, { key: 'no.such.key' }),
+      '上下文已压缩（水位 1200 → 400 tokens）',
+      '未注册键回落 fallback regex→msg 词库值（旧档 zh 支持）',
+    );
+    setLanguage('en');
+    assert.equal(
+      localizeCommandResultText('/compact', 'Context compacted (ctx 1200 → 400 tokens)', true, { key: 'no.such.key' }),
+      'Context compacted (ctx 1200 → 400 tokens)',
+    );
+  } finally {
+    setLanguage(prev);
   }
 });

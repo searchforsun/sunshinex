@@ -798,6 +798,54 @@
         "other": "已清理 {count} 条排队消息"
       }
     },
+    "notice.compact.activity": {
+      "en": {
+        "text": "Compacting"
+      },
+      "zh": {
+        "text": "压缩中"
+      }
+    },
+    "notice.compact.compressed": {
+      "en": {
+        "text": "Compressed: {count} summary chunks re-injected (ctx {before} → {after} tokens)"
+      },
+      "zh": {
+        "text": "已压缩：{count} 个摘要块重注入（水位 {before} → {after} tokens）"
+      }
+    },
+    "notice.compact.done": {
+      "en": {
+        "text": "Context compacted (ctx {before} → {after} tokens)"
+      },
+      "zh": {
+        "text": "上下文已压缩（水位 {before} → {after} tokens）"
+      }
+    },
+    "notice.compact.failed": {
+      "en": {
+        "text": "Context compaction failed: {text}"
+      },
+      "zh": {
+        "text": "上下文压缩失败：{text}"
+      }
+    },
+    "notice.compact.interrupted": {
+      "en": {
+        "text": "Context compaction interrupted"
+      },
+      "zh": {
+        "text": "上下文压缩已中断"
+      }
+    },
+    "notice.compact.running": {
+      "en": {
+        "text": "Compacting context"
+      },
+      "zh": {
+        "text": "上下文压缩中"
+      }
+    },
     "notice.memory.capacity": {
       "en": {
         "text": "[memory] saved: {slugs} — Memory index near limit: {lines}/{maxLines} lines, {bytes}/{maxBytes} bytes — merge entries or move detail into record bodies"
@@ -1946,38 +1994,6 @@
       "zh": {
         "text": "团队章程",
         "description": "这个团队的目标、流程与交接规则。"
-      }
-    },
-    "tui.compact.activity": {
-      "en": {
-        "text": "Compacting"
-      },
-      "zh": {
-        "text": "压缩中"
-      }
-    },
-    "tui.compact.done": {
-      "en": {
-        "text": "Context compacted (ctx {before} → {after} tokens)"
-      },
-      "zh": {
-        "text": "上下文已压缩（水位 {before} → {after} tokens）"
-      }
-    },
-    "tui.compact.failed": {
-      "en": {
-        "text": "Context compaction failed: {text}"
-      },
-      "zh": {
-        "text": "上下文压缩失败：{text}"
-      }
-    },
-    "tui.compact.running": {
-      "en": {
-        "text": "Compacting context"
-      },
-      "zh": {
-        "text": "上下文压缩中"
       }
     },
     "tui.status.ledger": {

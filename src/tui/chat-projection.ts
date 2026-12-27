@@ -84,7 +84,8 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
         // 斜杠命令内联条目（Reactor 自动压缩等）：运行态由底部活动行承载，静态区只落终态回执
         if (e.result !== undefined && !ctrl.archivedToolSeqs.has(e.seq)) {
           ctrl.archivedToolSeqs.add(e.seq);
-          ctrl.pushMsg('system', localizeCommandResultText(e.name ?? '', e.result.text, e.result.ok), e.result.ok ? undefined : { level: 'error' });
+          // P4a live 臂接线：条目 i18n 旁车随行（daemon 铸造面）——sidecar 命中词库优先，fallback 仅旧档兜底
+          ctrl.pushMsg('system', localizeCommandResultText(e.name ?? '', e.result.text, e.result.ok, e.i18n), e.result.ok ? undefined : { level: 'error' });
         }
         return;
       }
@@ -109,7 +110,8 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
     if (isCommandToolEntry(e)) {
       if (e.result !== undefined && !ctrl.archivedToolSeqs.has(e.seq)) {
         ctrl.archivedToolSeqs.add(e.seq);
-        ctrl.pushMsg('system', localizeCommandResultText(e.name ?? '', e.result.text, e.result.ok), e.result.ok ? undefined : { level: 'error' });
+        // P4a live 臂接线：条目 i18n 旁车随行（seg-update 成对定格与 seg-open 孤儿臂同源）
+        ctrl.pushMsg('system', localizeCommandResultText(e.name ?? '', e.result.text, e.result.ok, e.i18n), e.result.ok ? undefined : { level: 'error' });
       }
       return;
     }

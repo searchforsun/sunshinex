@@ -173,6 +173,12 @@ const en = {
     one: 'Cleared {count} queued message',
     other: 'Cleared {count} queued messages',
   },
+  'notice.compact.activity': 'Compacting',
+  'notice.compact.compressed': 'Compressed: {count} summary chunks re-injected (ctx {before} → {after} tokens)',
+  'notice.compact.done': 'Context compacted (ctx {before} → {after} tokens)',
+  'notice.compact.failed': 'Context compaction failed: {text}',
+  'notice.compact.interrupted': 'Context compaction interrupted',
+  'notice.compact.running': 'Compacting context',
   'notice.memory.capacity':
     '[memory] saved: {slugs} — Memory index near limit: {lines}/{maxLines} lines, {bytes}/{maxBytes} bytes — merge entries or move detail into record bodies',
   'notice.memory.consolidated': 'Memory consolidated',
@@ -319,10 +325,6 @@ const en = {
     text: 'Team charter',
     description: 'Goals, workflow and handoff rules for this team.',
   },
-  'tui.compact.activity': 'Compacting',
-  'tui.compact.done': 'Context compacted (ctx {before} → {after} tokens)',
-  'tui.compact.failed': 'Context compaction failed: {text}',
-  'tui.compact.running': 'Compacting context',
   'tui.status.ledger': 'Ledger: {runs} runs / {tokens} tokens; messages: {messages}; todos: {todos}',
 } satisfies MessageTable<MessageKey>;
 

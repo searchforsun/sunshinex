@@ -31,11 +31,8 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   { re: /^Busy — leave plan mode when the session is idle$/, zh: '会话忙——空闲后再退出计划模式' },
   { re: /^Queued — planning will start when the current task finishes$/, zh: '已入队：当前任务收口后将先规划' },
   { re: /^Planning interrupted$/, zh: '规划已中断' },
-  // —— /compact ——
-  { re: /^Compressed: (\d+) summary chunks re-injected \(ctx (\d+) → (\d+) tokens\)$/, zh: '已压缩：$1 个摘要块重注入（水位 $2 → $3 tokens）' },
-  { re: /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/, zh: '上下文已压缩（水位 $1 → $2 tokens）' },
-  { re: /^Compacting context…?$/, zh: '上下文压缩中' },
-  { re: /^Context compaction interrupted$/, zh: '上下文压缩已中断' },
+  // —— /compact 四行已撤（P4a Task 1：回执改 daemon userNotice 铸 sidecar 词库通道——
+  //    notice.compact.compressed/done/running/interrupted；无旁车旧档英文原样=既定 §5.4 取舍）——
   // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
   //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流

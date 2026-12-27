@@ -906,6 +906,12 @@ test('运行中阈值压缩：先发 /compact pending，完成后回执，再进
     assert.equal(events[resultIdx]!.payload?.status, 'completed');
     assert.equal(events[resultIdx]!.payload?.ok, true);
     assert.match(events[resultIdx]!.text ?? '', /^Context compacted \(ctx \d+ → \d+ tokens\)$/);
+    // P4a 铸造：阈值压缩成功回执携 notice.compact.done 旁车（参数=帧 text 捕获组重构）
+    {
+      const m = /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/.exec(events[resultIdx]!.text ?? '');
+      assert.ok(m !== null);
+      assert.deepEqual(events[resultIdx]!.i18n, { key: 'notice.compact.done', params: { before: Number(m[1]), after: Number(m[2]) } });
+    }
     const priorToolResult = events.findIndex((e, i) => i < pendingIdx && e.type === 'tool-result');
     assert.ok(priorToolResult >= 0, '压缩应发生在上一轮工具结果行之后（运行中步边界）');
     const starts = events.map((e, i) => ({ e, i })).filter(({ e }) => e.type === 'model-start');
@@ -973,6 +979,12 @@ test('反应式溢出压缩同样发 /compact pending/completed 事件对', asyn
     const resultIdx = events.findIndex((e, i) => i > pendingIdx && e.type === 'tool-result' && e.payload?.callId === callId && e.payload?.status === 'completed');
     assert.ok(resultIdx > pendingIdx);
     assert.match(events[resultIdx]!.text ?? '', /^Context compacted \(ctx \d+ → \d+ tokens\)$/);
+    // P4a 铸造：反应式压缩成功回执携 notice.compact.done 旁车（参数=帧 text 捕获组重构）
+    {
+      const m = /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/.exec(events[resultIdx]!.text ?? '');
+      assert.ok(m !== null);
+      assert.deepEqual(events[resultIdx]!.i18n, { key: 'notice.compact.done', params: { before: Number(m[1]), after: Number(m[2]) } });
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

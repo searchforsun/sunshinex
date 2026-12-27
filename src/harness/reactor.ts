@@ -382,10 +382,13 @@ export class Reactor {
           } while (rounds < 2 && est.used > budget.total);
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
+          // 状态校验：失败文本=原始动态 err（无固定模板）——不铸键（sidecar 缺席=英文原样），绝不铸 done
           this.emit('tool-result', msg, { callId, status: 'failed', ok: false });
           throw e;
         }
-        this.emit('tool-result', `Context compacted (ctx ${before} → ${est.used} tokens)`, { callId, status: 'completed', ok: true });
+        // 终态铸造（P4a 四件套）：阈值压缩成功铸 done 键（en 通道=词库唯一英文来源,text 字节不变）
+        const compactDone = userNotice('notice.compact.done', { before, after: est.used });
+        this.emit('tool-result', compactDone.text, { callId, status: 'completed', ok: true }, compactDone.i18n);
       }
 
       // 上下文占用水位旁路上屏：think 前为装配面估算（exact:false，只允许向上预告）；
@@ -561,6 +564,7 @@ export class Reactor {
             reactive = await runCompaction(compactHost, items, compactOpts());
           } catch (ce) {
             const cmsg = ce instanceof Error ? ce.message : String(ce);
+            // 状态校验：失败文本=原始动态 err——不铸键（sidecar 缺席=英文原样），绝不铸 done
             this.emit('tool-result', cmsg, { callId, status: 'failed', ok: false });
             throw ce;
           }
@@ -569,7 +573,9 @@ export class Reactor {
           lastCompactStep = step;
           // 重试本步：步号由链尾派生（steps 未变则下轮同号），重建装配面后 continue
           items = assembleFor(this.toHistory(steps, compactedUpToStep));
-          this.emit('tool-result', `Context compacted (ctx ${before} → ${compactWindow.estimate(items).used} tokens)`, { callId, status: 'completed', ok: true });
+          // 终态铸造（P4a 四件套）：反应式压缩成功铸 done 键（text 字节不变）
+          const compactDone = userNotice('notice.compact.done', { before, after: compactWindow.estimate(items).used });
+          this.emit('tool-result', compactDone.text, { callId, status: 'completed', ok: true }, compactDone.i18n);
           // 退位重试（轮边界入链后收窄）：只移除未入链的末步——已入链行在 append-only 主链上不可撤销
           // （截尾需新 journal 词汇,兜底不值得）；失败轮零产出（steps.length == appendedCount）则保留
           // 原末步、下轮步号顺延（guardrail 多计一轮,可接受）

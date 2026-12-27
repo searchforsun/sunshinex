@@ -88,7 +88,14 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
   const emitInterrupted = (): void => {
     if (settled) return;
     settled = true;
-    s.pump({ type: 'tool-result', text: interruptedLabel(cmd), payload: { callId, status: 'completed', ok: true, interrupted: true }, ts: Date.now() });
+    const n = interruptedNotice(cmd);
+    s.pump({
+      type: 'tool-result',
+      text: n.text,
+      payload: { callId, status: 'completed', ok: true, interrupted: true },
+      ...(n.i18n !== undefined ? { i18n: n.i18n } : {}),
+      ts: Date.now(),
+    });
   };
   ac.signal.addEventListener('abort', emitInterrupted, { once: true });
   try {
@@ -111,6 +118,8 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
     }
     if (!settled) {
       settled = true;
+      // 状态校验（P4a 四件套）：失败文本=原始动态 err（无固定模板前缀）——不铸键（sidecar 缺席=
+      // 渲染层英文原样兜底），失败回执永不携 done 键
       s.pump({
         type: 'tool-result',
         text: err instanceof Error ? err.message : String(err),
@@ -147,11 +156,12 @@ export function contextBreakdownNotice(s: SessionRuntime): string {
   );
 }
 
-/** 命令中断文案(命令名专属;规范英文产出,GUI 模式表承载中文渲染) */
-function interruptedLabel(cmd: string): string {
-  if (cmd === '/compact') return 'Context compaction interrupted';
-  if (cmd === '/plan') return 'Planning interrupted';
-  return `${cmd} interrupted`;
+/** 命令中断文案(命令名专属;规范英文产出,中文渲染归显示层)。/compact 铸词库旁车(userNotice——
+ *  en 通道即唯一英文来源);其余命令无注册键=纯文本(渲染层英文原样/legacy 表兜底) */
+function interruptedNotice(cmd: string): { text: string; i18n?: I18nSidecar } {
+  if (cmd === '/compact') return userNotice('notice.compact.interrupted');
+  if (cmd === '/plan') return { text: 'Planning interrupted' };
+  return { text: `${cmd} interrupted` };
 }
 
 /** 命令体(三态包装拆出):notice=结果捕获(不再旁路落 notice 行;i18n=词库旁车随行) */
@@ -176,7 +186,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
     // 压缩协调单点(与 Reactor 自动压缩同链路):补链参与 → 压缩 → 摘要 → 折链(TUI /compact 同形移植)
     // 过程回执先行(发送后正文立即显示压缩中说明):压缩成功才落完成回执,
     // 中途失败/中断无完成行=链面自动回滚语义(runCompaction apply 前零副作用)
-    notice('Compacting context'); // 运行态由波纹承载,不用 … 标识
+    noticeUser('notice.compact.running'); // 运行态由波纹承载,不用 … 标识
     const focus = line.trim().split(/\s+/).slice(1).join(' ').trim();
     // 操作序单点 compactSessionChain(D82 批B 与 TUI 收编);signal 透传=apply 前检查,中断即零副作用回滚
     const r = await compactSessionChain(s.runtime.harness.context, {
@@ -184,7 +194,9 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
       ...(focus.length > 0 ? { focus } : {}),
       ...(signal !== undefined ? { signal } : {}),
     });
-    notice(`Compressed: ${r.chunks.length} summary chunks re-injected (ctx ${r.before} → ${r.after} tokens)`);
+    // 终态铸造(P4a 四件套):成功铸 compressed 键(en 通道=词库唯一英文来源,text 字节不变);
+    // 失败面在 runCommand catch=原始动态 err(无固定模板)不铸键——失败回执永不携 done 键
+    noticeUser('notice.compact.compressed', { count: r.chunks.length, before: r.before, after: r.after });
     return 'ok';
   }
 

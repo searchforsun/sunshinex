@@ -8,7 +8,7 @@ import type { I18nSidecar } from '../types';
 
 // P3 Task1 恢复面收口（P2 遗留）：entriesToChatItems 三臂（notice/error/斜杠命令）接 renderNoticeText
 // ——sidecar 命中词库按当前语言渲染；无旁车/未迁移事件英文原样=现状（TUI 无 legacy 表）。
-// /compact 族键入词库（tui.compact.*），命令回执通道 sidecar 命中词库优先、否则落既有迷你表（零行为变化）。
+// /compact 族键入词库（notice.compact.*），命令回执通道 sidecar 命中词库优先、否则落既有迷你表（零行为变化）。
 
 const TS = 1760000000000;
 
@@ -65,7 +65,7 @@ test('恢复面 /compact 臂：sidecar 命中词库优先于迷你表正则', ()
   const prev = getLanguage();
   try {
     // 正文与迷你表正则不匹配：若走迷你表应原样透传 raw 文本；sidecar 在场 → 渲染器按 params 出词库值
-    const e = compactToolEntry({ text: 'raw-unmatched-receipt', ok: true }, { key: 'tui.compact.done', params: { before: 12000, after: 4000 } });
+    const e = compactToolEntry({ text: 'raw-unmatched-receipt', ok: true }, { key: 'notice.compact.done', params: { before: 12000, after: 4000 } });
     setLanguage('zh');
     assert.equal(renderOne(e), '上下文已压缩（水位 12000 → 4000 tokens）');
     setLanguage('en');
@@ -78,7 +78,7 @@ test('恢复面 /compact 臂：sidecar 命中词库优先于迷你表正则', ()
 test('恢复面 /compact 臂：规范回执文本 + sidecar → 词库值（真实档形态）', () => {
   const prev = getLanguage();
   try {
-    const e = compactToolEntry({ text: 'Context compacted (ctx 12000 → 4000 tokens)', ok: true }, { key: 'tui.compact.done', params: { before: 12000, after: 4000 } });
+    const e = compactToolEntry({ text: 'Context compacted (ctx 12000 → 4000 tokens)', ok: true }, { key: 'notice.compact.done', params: { before: 12000, after: 4000 } });
     setLanguage('zh');
     assert.equal(renderOne(e), '上下文已压缩（水位 12000 → 4000 tokens）');
     setLanguage('en');
@@ -148,13 +148,13 @@ test('commandRunningText/commandActivityLabel：sidecar 命中词库优先，无
   const prev = getLanguage();
   try {
     setLanguage('zh');
-    assert.equal(commandRunningText('/compact', { key: 'tui.compact.running' }), '上下文压缩中');
+    assert.equal(commandRunningText('/compact', { key: 'notice.compact.running' }), '上下文压缩中');
     assert.equal(commandRunningText('/compact'), '上下文压缩中');
     // 活动行短语同样走 sidecar 通道：命中词库 → 完整短语（词库值），无旁车 → 现行短标签
-    assert.equal(commandActivityLabel('/compact', { key: 'tui.compact.running' }), '上下文压缩中');
+    assert.equal(commandActivityLabel('/compact', { key: 'notice.compact.running' }), '上下文压缩中');
     assert.equal(commandActivityLabel('/compact'), '压缩中');
     setLanguage('en');
-    assert.equal(commandRunningText('/compact', { key: 'tui.compact.running' }), 'Compacting context');
+    assert.equal(commandRunningText('/compact', { key: 'notice.compact.running' }), 'Compacting context');
     assert.equal(commandRunningText('/compact'), 'Compacting context');
     assert.equal(commandActivityLabel('/compact'), 'Compacting');
   } finally {
@@ -167,13 +167,13 @@ test('localizeCommandResultText：sidecar 通道命中词库优先，无旁车�
   try {
     setLanguage('zh');
     assert.equal(
-      localizeCommandResultText('/compact', 'quota exceeded', false, { key: 'tui.compact.failed', params: { text: 'quota exceeded' } }),
+      localizeCommandResultText('/compact', 'quota exceeded', false, { key: 'notice.compact.failed', params: { text: 'quota exceeded' } }),
       '上下文压缩失败：quota exceeded',
     );
     assert.equal(localizeCommandResultText('/compact', 'quota exceeded', false), '上下文压缩失败：quota exceeded');
     setLanguage('en');
     assert.equal(
-      localizeCommandResultText('/compact', 'quota exceeded', false, { key: 'tui.compact.failed', params: { text: 'quota exceeded' } }),
+      localizeCommandResultText('/compact', 'quota exceeded', false, { key: 'notice.compact.failed', params: { text: 'quota exceeded' } }),
       'Context compaction failed: quota exceeded',
     );
   } finally {

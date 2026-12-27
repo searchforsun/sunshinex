@@ -171,6 +171,12 @@ const zh = {
   'notice.chat.cleared': {
     other: '已清理 {count} 条排队消息',
   },
+  'notice.compact.activity': '压缩中',
+  'notice.compact.compressed': '已压缩：{count} 个摘要块重注入（水位 {before} → {after} tokens）',
+  'notice.compact.done': '上下文已压缩（水位 {before} → {after} tokens）',
+  'notice.compact.failed': '上下文压缩失败：{text}',
+  'notice.compact.interrupted': '上下文压缩已中断',
+  'notice.compact.running': '上下文压缩中',
   'notice.memory.capacity': '[memory] 已保存：{slugs}——记忆索引接近上限：{lines}/{maxLines} 行，{bytes}/{maxBytes} 字节——请合并条目或将细节移入记录正文',
   'notice.memory.consolidated': '记忆整理完成',
   'notice.memory.consolidateNeedsModel': '整理需要真实模型（当前通道为 stub/scripted）',
@@ -314,10 +320,6 @@ const zh = {
     text: '团队章程',
     description: '这个团队的目标、流程与交接规则。',
   },
-  'tui.compact.activity': '压缩中',
-  'tui.compact.done': '上下文已压缩（水位 {before} → {after} tokens）',
-  'tui.compact.failed': '上下文压缩失败：{text}',
-  'tui.compact.running': '上下文压缩中',
   'tui.status.ledger': '账本：{runs} runs / {tokens} tokens；消息 {messages} 条；待办 {todos} 项',
 } satisfies MessageTable<MessageKey>;
 

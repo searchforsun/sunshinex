@@ -112,8 +112,8 @@ test('cli usage 块与 flag 错误入词库：usage 单键双语全文（{langua
   }
 });
 
-test('TUI 运行态标签与 /status 账本行入词库：tui.compact.activity / tui.status.ledger 键与双语值', () => {
-  for (const key of ['tui.compact.activity', 'tui.status.ledger']) {
+test('TUI 运行态标签与 /status 账本行入词库：notice.compact.activity / tui.status.ledger 键与双语值', () => {
+  for (const key of ['notice.compact.activity', 'tui.status.ledger']) {
     assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
   }
   assert.deepEqual(Object.keys((MESSAGES as Record<string, { params: Record<string, string> }>)['tui.status.ledger']!.params), [
@@ -122,17 +122,52 @@ test('TUI 运行态标签与 /status 账本行入词库：tui.compact.activity /
   const prev = getLanguage();
   try {
     setLanguage('en');
-    assert.equal(msg('tui.compact.activity'), 'Compacting');
+    assert.equal(msg('notice.compact.activity'), 'Compacting');
     assert.equal(
       msg('tui.status.ledger', { runs: 3, tokens: 12000, messages: 8, todos: 2 }),
       'Ledger: 3 runs / 12000 tokens; messages: 8; todos: 2',
     );
     setLanguage('zh');
-    assert.equal(msg('tui.compact.activity'), '压缩中');
+    assert.equal(msg('notice.compact.activity'), '压缩中');
     assert.equal(
       msg('tui.status.ledger', { runs: 3, tokens: 12000, messages: 8, todos: 2 }),
       '账本：3 runs / 12000 tokens；消息 8 条；待办 2 项',
     );
+  } finally {
+    setLanguage(prev);
+  }
+});
+
+test('/compact 六键 canonical=notice.compact.*：键集在册且双语值逐字（P4a 改名复用+新键）', () => {
+  for (const key of [
+    'notice.compact.running', 'notice.compact.activity', 'notice.compact.done',
+    'notice.compact.failed', 'notice.compact.interrupted', 'notice.compact.compressed',
+  ]) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  for (const key of Object.keys(MESSAGES).filter((k) => k.startsWith('tui.compact.'))) {
+    assert.fail(`legacy tui.compact key must not remain: ${key}`);
+  }
+  assert.deepEqual(Object.keys((MESSAGES as Record<string, { params: Record<string, string> }>)['notice.compact.done']!.params), [
+    'before', 'after',
+  ]);
+  assert.deepEqual(Object.keys((MESSAGES as Record<string, { params: Record<string, string> }>)['notice.compact.compressed']!.params), [
+    'count', 'before', 'after',
+  ]);
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(msg('notice.compact.running'), 'Compacting context');
+    assert.equal(msg('notice.compact.done', { before: 12000, after: 4000 }), 'Context compacted (ctx 12000 → 4000 tokens)');
+    assert.equal(msg('notice.compact.failed', { text: 'quota exceeded' }), 'Context compaction failed: quota exceeded');
+    assert.equal(msg('notice.compact.interrupted'), 'Context compaction interrupted');
+    assert.equal(msg('notice.compact.compressed', { count: 3, before: 90000, after: 40000 }), 'Compressed: 3 summary chunks re-injected (ctx 90000 → 40000 tokens)');
+    setLanguage('zh');
+    assert.equal(msg('notice.compact.running'), '上下文压缩中');
+    assert.equal(msg('notice.compact.done', { before: 12000, after: 4000 }), '上下文已压缩（水位 12000 → 4000 tokens）');
+    assert.equal(msg('notice.compact.failed', { text: 'quota exceeded' }), '上下文压缩失败：quota exceeded');
+    assert.equal(msg('notice.compact.interrupted'), '上下文压缩已中断');
+    assert.equal(msg('notice.compact.compressed', { count: 3, before: 90000, after: 40000 }), '已压缩：3 个摘要块重注入（水位 90000 → 40000 tokens）');
   } finally {
     setLanguage(prev);
   }

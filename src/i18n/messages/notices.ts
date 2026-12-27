@@ -27,6 +27,36 @@ export const noticeMessages = defineMessages({
     context: 'Chat command /clear finished; count is the number of queued messages removed',
     plural: true,
   },
+  'notice.compact.activity': {
+    params: {},
+    surface: 'notice',
+    context: 'Short activity label shown on the spinner activity line while a /compact context compaction is in progress (no spaces, spinner splits the verb at the first space)',
+  },
+  'notice.compact.compressed': {
+    params: { count: 'number', before: 'number', after: 'number' },
+    surface: 'notice',
+    context: '/compact receipt after a successful manual compaction with summary chunks re-injected; count is the number of summary chunks, before/after are the context watermark token counts before and after compaction',
+  },
+  'notice.compact.done': {
+    params: { before: 'number', after: 'number' },
+    surface: 'notice',
+    context: '/compact receipt after a successful context compaction (auto compaction before submit and reactor threshold/reactive compaction); before/after are the context watermark token counts before and after compaction',
+  },
+  'notice.compact.failed': {
+    params: { text: 'string' },
+    surface: 'notice',
+    context: '/compact receipt when context compaction failed; text is the failure reason passed through verbatim',
+  },
+  'notice.compact.interrupted': {
+    params: {},
+    surface: 'notice',
+    context: '/compact receipt when the context compaction was interrupted by the user; grey system line, user-initiated stop rather than failure',
+  },
+  'notice.compact.running': {
+    params: {},
+    surface: 'notice',
+    context: 'Running-state line shown in the static transcript while a /compact context compaction is in progress',
+  },
   'notice.memory.capacity': {
     params: { slugs: 'string', lines: 'number', maxLines: 'number', bytes: 'number', maxBytes: 'number' },
     surface: 'notice',
