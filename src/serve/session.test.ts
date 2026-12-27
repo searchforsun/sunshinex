@@ -8,6 +8,8 @@ import type { DaemonFrame } from './daemon-wire';
 import type { SessionRuntimeOpts } from './session';
 import { liveSessionByJournal } from './sessions-list-handlers';
 import { ScriptedAdapter } from '../model/adapter';
+import { SessionJournal, writeSessionMeta } from '../session/journal';
+import { resolveDataDir } from '../config/data-dir';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult } from '../types';
 import { MemoryAgentTeamStore } from '../taskboard/team-registry';
@@ -440,4 +442,49 @@ test('板影子重启对齐:journal 回放打开态后 reconcile→cancelled;sto
     ctx.session.syncBoardStopToShadow('task-stuck');
     assert.equal(ctx.session.shadowBoard.tasks['task-stuck']?.status, 'cancelled');
   });
+});
+
+
+test('goal 重启恢复口径：meta 残留 running 的目标装载即落 paused，继续可用（死态根修 2026-12-27 用户裁定「重启时应该是暂停的吧」）', { timeout: 15000 }, async () => {
+  const tmp = tmpdir('sunshinex-session-goal-restore-');
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  const dataDir = resolveDataDir(tmp);
+  // 磁盘先造重启前残留：goal running + 迭代行 running（进程重启未落终态的典型残迹）
+  const j = new SessionJournal(dataDir);
+  j.start(3);
+  const jid = j.currentId!;
+  writeSessionMeta(dataDir, jid, {
+    goals: [{ id: 'goal-1', text: 'do it（验收标准：t1=ok）', status: 'running', startedAt: Date.now(), iterations: [{ round: 1, status: 'running', startedAt: Date.now(), text: '执行目标' }] }],
+  } as never);
+  let seq = 0;
+  let pidSeq = 0;
+  const frames: DaemonFrame[] = [];
+  const session = new SessionRuntime({
+    id: 's-goal',
+    root: tmp,
+    model: new ScriptedAdapter(['{"done":true,"reply":"ok"}']),
+    nextSeq: () => {
+      seq += 1;
+      return seq;
+    },
+    broadcast: (f) => frames.push(f),
+    mintPid: () => `pt${(pidSeq += 1)}`,
+  });
+  session.attachJournal(j);
+  try {
+    // 恢复装载黑盒：若 running 未落 paused，resume 报「no paused goal」409；恢复成功=起跑受理
+    const r = await session.controlGoal('resume');
+    assert.equal(r.ok, true, '残留 running 装载即 paused → resume 受理（死态根修锚）');
+    // 对照：paused 态（current 缺失）pause 仍 409 面——恢复态的控制钮语义=继续，不冲突
+    await session.teardown();
+  } finally {
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevData;
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // win32 目录锁兜底
+    }
+  }
 });

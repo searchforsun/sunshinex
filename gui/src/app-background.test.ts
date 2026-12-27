@@ -162,11 +162,14 @@ describe('app-background 层级策略', () => {
     // 侧栏各页签普查：DAG 节点/控件/团队卡输出/审查提交区/目录树头/产物图标瓦片等白块去底 + 细边
     expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save,\s*\.sx-changes-commit-foot button\.primary\s*\) \{\s*background: transparent !important;[^}]*border: 1px solid var\(--border\);[^}]*mask-box-image: none !important;/);
     // hover 只动透明度+边框亮度：轻 fg 混色（浅于图标钮 8%）+ border→border-strong 既有提亮梯度，不变色相
-    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save,\s*\.sx-changes-commit-foot button\.primary\s*\):hover:not\(:disabled\) \{\s*background: transparent !important;[^}]*border-color: var\(--border-strong\);[^}]*border-image: none !important;/);
+    expect(css).toMatch(/html\[data-app-bg\] :is\(\s*\.ask-dock \.ask-actions button,\s*\.approval-card \.card-actions button,\s*\.plan-card \.card-actions button,\s*\.pending-card \.card-actions button,\s*\.sx-settings-save,\s*\.sx-changes-commit-foot button\.primary\s*\):hover:not\(:disabled\) \{\s*background: transparent !important;[^}]*color: var\(--fg\) !important;[^}]*border-color: var\(--border-strong\) !important;[^}]*border-image: none !important;/);
     for (const sel of ['.welcome-options-bar', '.tb-dag-node', '.tb-dag-terminal', '.react-flow.tb-dag-reactflow', '.tb-card .bg-output', '.sx-changes-act', '.sx-changes-commit', '.sx-changes-commit-msg', '.sx-tree-searchhead', '.sx-tree-filter', '.sx-group-search .sx-search-input-wrap', '.sx-artifacts-tile', '.sx-tab-empty-card', '.files-path', '.files-load']) {
       expect(css).toContain(sel);
     }
     expect(css).toContain('html[data-app-bg] .todo-card,');
+    // 侧栏各页签卡面边框(待办/任务板/目标/产物):background-clip:padding-box 让半透明 --border
+    // 直接叠在背景图上(与全局分割线同源),不再先叠卡面 elevated 实底(暗色压暗灰/亮色抬亮灰)
+    expect(css).toMatch(/html\[data-app-bg\] \.todo-card,\r?\nhtml\[data-app-bg\] \.tb-card,\r?\nhtml\[data-app-bg\] \.goal-card,\r?\nhtml\[data-app-bg\] \.sx-sunxboard-card \{ border: 1px solid var\(--border\); background-clip: padding-box; \}/);
     expect(css).toContain('html[data-app-bg] .tb-dag-node.clickable:hover');
     expect(css).toContain('html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,');
     // 覆盖式第一层面（浮窗抽屉/冷开过渡/吸顶条/输入卡/问答卡）自持实底+视口对齐背景图层，不透出下层文字

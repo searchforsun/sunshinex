@@ -1671,7 +1671,18 @@ ${this.sessionCharter ?? ''}` }
     if (jid === undefined) return;
     const meta = readSessionMeta(this.dataDir, jid);
     if (Array.isArray(meta.goals) && meta.goals.length > 0) {
-      this.goals = meta.goals.map((g) => ({ ...g, iterations: g.iterations.map((it) => ({ ...it, ...(it.criteria !== undefined ? { criteria: it.criteria.map((c) => ({ ...c })) } : {}) })) }));
+      // 重启恢复口径(2026-12-27 用户裁定「重启时应该是暂停的吧」):进程重启后 run 不可续,
+      // 残留 running/verifying 的目标与其迭代行一律落 paused——死态根修(残留 running+current
+      // 缺失 → 暂停/继续全 409「no active goal」),用户以「继续」显式恢复执行
+      this.goals = meta.goals.map((g) => ({
+        ...g,
+        status: g.status === 'running' ? 'paused' : g.status,
+        iterations: g.iterations.map((it) => ({
+          ...it,
+          status: it.status === 'running' || it.status === 'verifying' ? 'paused' : it.status,
+          ...(it.criteria !== undefined ? { criteria: it.criteria.map((c) => ({ ...c })) } : {}),
+        })),
+      }));
     }
   }
 

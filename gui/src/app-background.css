@@ -100,7 +100,7 @@ html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card)::bef
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  background-attachment: fixed;
+  background-attachment: scroll; /* 全组撤 fixed(2026-12-27 用户报障「侧栏折叠隐藏时偏黑,谁改回去了」):fixed 负 z ::before 在宿主形成层叠上下文时被压到宿主底色之下=isolation 实底黑露出(sx-menu 实测 rgb(19,19,19) 露黑),scroll+cover 卡面裁切=与 composer/挂起卡族同款「单独渲染」,diag10 实证复现 */
   opacity: var(--sx-app-bg-opacity, 0);
 }
 /* 挂起卡族(问答 dock/审批/计划卡)对齐输入卡口径(2026-12-27 用户裁定「和输入框一样单独渲染背景」):
@@ -110,6 +110,11 @@ html[data-app-bg] .sx-group-ask-dock::before,
 html[data-app-bg] .chat-dock:not(.sx-group-dock) .pending-card::before {
   background-attachment: scroll;
 }
+/* 停靠右栏/下栏容器撤 surface 黑底(2026-12-27 用户报障「侧栏和下栏折叠隐藏时偏黑,谁改回去了」,
+   diag10 实证:sx-sidebar rgb(24,24,24)/sx-pty var(--surface) 黑底从未进透明名单,壁纸层透不出;
+   浮窗形态(sidebar-float/menu-float)保留「实底+图层」挡字口径不动) */
+html[data-app-bg] .sx-sidebar { background: transparent; }
+html[data-app-bg] .sx-pty { background: transparent; }
 /* ask dock 双层卡收口(2026-12-27 用户报障「背景图被边框线截断,就是这条线」):容器
    (.sx-group-ask-dock)已自持面+框+图层,内层题目卡(AskCard 根 .pending-card)再自带一层
    框+面+自己的图层——两层各自 cover 裁切,图案在内层卡边界处错断=用户看到的截断线。
@@ -217,10 +222,15 @@ html[data-app-bg] .welcome-options-bar {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--border);
 }
+/* 侧栏各页签卡面边框与全局分割线同色(2026-12-28 用户报障「暗色偏暗灰/亮色偏亮灰」):
+   半透明 --border 默认在 border-box 下先叠卡面实底 surface-elevated(暗 #212121/亮 #fff),
+   再上壁纸图层=色相与明度反相(暗 8% 亮灰压成暗灰/亮 8% 暗灰抬成亮灰);background-clip:padding-box
+   让卡面实底止于 padding 边、1px 边框直接叠在背景图上,与全局分割线同源 */
 html[data-app-bg] .todo-card,
 html[data-app-bg] .tb-card,
 html[data-app-bg] .goal-card,
-html[data-app-bg] .sx-sunxboard-card { border: 1px solid var(--border); }
+html[data-app-bg] .sx-sunxboard-card { border: 1px solid var(--border); background-clip: padding-box; }
+html[data-app-bg] .sx-sunxboard-card:hover { background-clip: padding-box; } /* hover 背景简写不吃回 border-box */
 html[data-app-bg] .tb-dag-node {
   background: color-mix(in srgb, var(--fg) 4%, transparent) !important;
   border: 1px solid var(--border) !important;
@@ -279,7 +289,8 @@ html[data-app-bg] :is(
   .sx-changes-commit-foot button.primary
 ):hover:not(:disabled) {
   background: transparent !important; /* 恒透明只提边框(2026-12-27 用户裁定「hover 只放大边框线亮度,不改变背景色」)——压掉 primary 原生 hover 黑系提亮(651/1177/4553 全家非 important)与 surface-under 实灰 hover */
-  border-color: var(--border-strong); /* 边框亮度=border→strong 既有提亮梯度(.sx-card-actions button 同款) */
+  color: var(--fg) !important; /* primary hover 字色(=4553 块 --fg-on-solid 白字)与跳过一致恒 --fg(2026-12-28 用户报障「提交 hover 变色」) */
+  border-color: var(--border-strong) !important; /* 边框亮度=border→strong 既有提亮梯度(.sx-card-actions button 同款);!important 压过 4553 块 border-color:transparent(2026-12-28 用户报障「提交 hover 边框线不见了」) */
   border-image: none !important;
 }
 /* 亮色 se-aa 玻璃贴图排除(2026-12-27 用户裁定「设置页亮色与暗色一样透明」):
