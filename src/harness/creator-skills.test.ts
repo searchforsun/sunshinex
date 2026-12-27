@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { I18N_CATALOG } from '../i18n-catalog.generated';
 import { I18N_QUERY_INDEX } from '../i18n/generated/catalog.generated';
+import { lookupLabel } from '../cli/commands/i18n';
 
 const REPO = path.resolve(__dirname, '..', '..');
 const SKILLS = path.join(REPO, 'plugins', 'sunshinex', 'skills');
@@ -72,6 +73,27 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
     } else {
       assert.ok(s.includes('By default create a new item'), `${id} must default to creating a new item and only modify on request`);
     }
+  }
+});
+
+test('external-agent-creator label request resolves via runtime adjudication; ambiguity set is the pinned bounded regression (P4b 批2)', () => {
+  // 有效性模型升级：上面的 set 隶属断言只验「词条存在」，看不见 lookupLabel 的裁决语义（歧义/missing）——
+  // 本测试对该 skill 的完整 label 串跑真索引解析，把运行时形态显式钉死。
+  // 钉住型用例（非 RED 先行——歧义在批 2 已发生，TDD 例外经评审裁定接受）：
+  // 'Env key'/'Env value' 同 en 异 zh 双 label 词条（mcp.field.envKey='环境键'/envValue='环境值'
+  // vs agent.external.field.envKey='变量名'/envValue='变量值'），legacy 仲裁行随 McpPane 迁移删除
+  // → 可判定歧义（spec §3.7 容许形态；该 skill zh 答复对此两标签回退英文）。
+  // 歧义集只许收敛不许扩大；终局消除=P4d 同 en 异 zh 组随 --keys 迁移（义务登记见批 2 报告）。
+  const calls = [...read('external-agent-creator').matchAll(/sunshinex i18n --json --labels=([^`\n]+)/g)];
+  assert.ok(calls.length > 0, 'external-agent-creator must include a labels lookup');
+  const labels = calls[0]![1].split(',').map((x) => x.trim()).filter((x) => x !== '');
+  assert.ok(labels.length > 0, 'labels lookup must not be empty');
+  const result = lookupLabel(labels, 'zh');
+  assert.deepEqual(result.ambiguous, ['Env key', 'Env value']);
+  assert.deepEqual(result.missing, []);
+  for (const label of labels) {
+    if (result.ambiguous.includes(label)) continue;
+    assert.ok(label in result.terms, `label "${label}" must resolve via lookupLabel`);
   }
 });
 
