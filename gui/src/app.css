@@ -582,7 +582,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
   border: 1px solid var(--border); border-radius: var(--radius-sm);
   padding: 6px 8px; font: calc(14px * var(--fz))/1.5 var(--font-ui); outline: none;
 }.sx-changes-commit-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }.sx-changes-commit-foot button {
-  padding: 4px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  padding: 4px 14px; border-radius: var(--radius-sm); border: none;
   background: var(--surface-soft); color: var(--fg); font-size: calc(14px * var(--fz)); cursor: pointer;
 }.sx-changes-commit-foot button.primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }.sx-changes-commit-foot button:disabled { opacity: 0.5; cursor: not-allowed; }.sx-changes-result { margin: 8px 12px 0; padding: 6px 10px; border-radius: var(--radius-sm); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.sx-changes-result.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); }.sx-changes-result.err { background: color-mix(in srgb, var(--err) 12%, transparent); color: var(--err); }.sx-changes-list { padding: 6px 8px 16px; }
 /* G14.120 展开态:灰底只在文件头行(内容面透明平铺,与文件标签正文同底色);单开 accordion */.sx-change { border-radius: var(--radius-md); }.sx-change.open { margin-bottom: 8px; }.sx-change.open .sx-change-row { background: var(--surface-soft); border-radius: var(--radius-md); }.sx-change-row {
@@ -1942,16 +1942,16 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
   flex: none; display: flex; justify-content: flex-end; gap: 8px;
   padding: 10px 2px 2px;
 }.ask-dock .ask-actions button {
-  padding: 5px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  padding: 5px 14px; border-radius: var(--radius-sm); border: none;
   background: var(--surface-soft); color: var(--fg); font-size: calc(14px * var(--fz)); cursor: pointer;
 }.ask-dock .ask-actions button.primary {
-  border-color: transparent; color: var(--fg-on-solid);
+  border: none; color: var(--fg-on-solid);
   background: var(--fg);
 }.ask-dock .ask-actions button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
 /* G14.90 审批确认卡同 dock 面:图标+标题卡头,按钮右下;提到渐隐层上;圆角与输入框一致。
    plan-card(task 10,spec §5.2 计划确认卡)按钮面与 approval-card 共享同一右下双钮款 */
 .chat-dock .approval-card { position: relative; z-index: 1; border-radius: var(--radius-composer); }.approval-card .card-head { display: flex; align-items: center; gap: 8px; }.approval-card .card-head-icon { display: inline-flex; color: var(--warn); flex: none; }.approval-card .card-actions, .plan-card .card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }.approval-card .card-actions button, .plan-card .card-actions button {
-  padding: 5px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  padding: 5px 14px; border-radius: var(--radius-sm); border: none;
   background: var(--surface-soft); color: var(--fg); font-size: calc(14px * var(--fz)); cursor: pointer;
 }/* plan-card 按钮排布(2026-11-04 用户裁定):取消|重新计划|实施——前置图标+文字;重新计划空反馈禁用;
    完全访问=warn 黄警示(全访问 pill 同语义同色);窄应用框容器查询折叠(icons 容器=卡片自身):
@@ -1967,7 +1967,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .chat-dock .approval-card .card-actions button.primary, .chat-dock .plan-card .card-actions button.primary {
   /* 2026-11-03 修:加 .chat-dock 前缀抬优先级压过 .pending-card .card-actions button:not(.approve):not(.deny)
      的 color:var(--fg)(4 类>3 类且本规则在后)——浅色字叠浅色胶囊=主按钮文字隐形(实测计划卡主按钮空胶囊) */
-  padding: 5px 14px; border-radius: var(--radius-sm); border: 1px solid transparent;
+  padding: 5px 14px; border-radius: var(--radius-sm); border: none;
   color: var(--fg-on-solid); background: var(--fg);
 }
 /* 计划确认卡体(2026-11-03 修订重排):计划书 md 滚动区(限高纵向滚——长计划书不再把 dock 撑到顶,
@@ -1980,7 +1980,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* 计划名蓝色统一面(2026-11-03 用户裁定「计划名称显示蓝色,弹出层+工具层」):确认卡卡头/交稿工具行展开体共用 */.plan-name-link { color: var(--accent); font-weight: 600; cursor: pointer; } /* 2026-11-14 子智能体 ask 路由:归因行(来源标签+超链接,同 plan-name-link 蓝链语言) */
 .ask-card-source { display: flex; align-items: center; gap: 6px; margin: 2px 2px 0; font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); }
 .ask-card-agent-link { display: inline-flex; align-items: center; gap: 4px; border: none; background: transparent; padding: 0 2px; font: inherit; font-size: calc(14px * var(--fz)); color: var(--accent); font-weight: 600; cursor: pointer; border-radius: var(--radius-xs); } /* 图标+名称一体全蓝,hover 整体下划线,字号 14px(2026-12-26 用户裁定) */
-.ask-card-agent-link:hover { text-decoration: underline; } /* 2026-11-04 用户裁定:可点即手势(计划卡卡头链接) */.plan-card-doc { max-height: min(44vh, 460px); overflow-y: auto; padding: 10px 14px 16px; border-radius: var(--radius-md); } /* 2026-11-14 用户复裁定「补左右和上下空区域填充,避免贴边字体不清」:暗底上移到本容器(code-dark 块)+四周内距,圆角恒裁四角 */.plan-card-feedback { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }.plan-card-feedback-input { background: var(--surface-under); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 8px; font: inherit; font-size: calc(14px * var(--fz)); resize: vertical; } /* 2026-11-13 用户裁定:亮色下太灰→surface-soft 换菜单灰(同设置输入井);hover 边框变化去掉 */.plan-card-feedback-input::placeholder { color: var(--fg-tertiary); }.plan-card-feedback-input:hover { border-color: var(--border); }.plan-card-feedback-input:focus, .plan-card-feedback-input:focus-visible { outline: none; border-color: var(--border); } /* 2026-11-14 用户实测「hover 时显示粗的边框」根修:粗框=点进输入框后的 UA 焦点环(2px outline),抑制回 1px 边框;hover 本就不变色 */
+.ask-card-agent-link:hover { text-decoration: underline; } /* 2026-11-04 用户裁定:可点即手势(计划卡卡头链接) */.plan-card-doc { max-height: min(44vh, 460px); overflow-y: auto; padding: 10px 14px 16px; border: none; border-radius: var(--radius-md); background: var(--surface-under); } /* 2026-11-14 用户复裁定「补左右和上下空区域填充,避免贴边字体不清」:暗底上移到本容器(code-dark 块)+四周内距,圆角恒裁四角;2026-12-28 非透明态以 surface-under 面色差识别计划书区域(无边框)，与下方输入框同底同宽对齐，透明态特调归 app-background.css */.plan-card-feedback { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }.plan-card-feedback-input { background: var(--surface-under); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 8px; font: inherit; font-size: calc(14px * var(--fz)); resize: vertical; } /* 2026-11-13 用户裁定:亮色下太灰→surface-soft 换菜单灰(同设置输入井);hover 边框变化去掉 */.plan-card-feedback-input::placeholder { color: var(--fg-tertiary); }.plan-card-feedback-input:hover { border-color: var(--border); }.plan-card-feedback-input:focus, .plan-card-feedback-input:focus-visible { outline: none; border-color: var(--border); } /* 2026-11-14 用户实测「hover 时显示粗的边框」根修:粗框=点进输入框后的 UA 焦点环(2px outline),抑制回 1px 边框;hover 本就不变色 */
 
 /* fork 血缘横幅(2026-11-04 用户裁定「分叉于会话」分叉点系统提示,点击回父会话):图标在文字**前面**
    行内排(标准通知行的 .entry-icon 为前置列需 .entry-md.has-icon 包裹,横幅直接子级会纵排到文字上方
@@ -4555,6 +4555,16 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .token-gate button[type='submit']:is(:hover, :focus-visible):not(:disabled) {
   background: color-mix(in srgb, var(--fg) 85%, #fff); color: var(--fg-on-solid); border-color: transparent;
 }
+/* 非透明态第一层动作钮（ask/审批/计划/审查提交尾栏）与弹窗按钮同规：无边框、ghost=surface-soft 面底、
+   hover 只变底色提示选中；primary 反色实心（--fg+--fg-on-solid，hover 原色提亮）。
+   透明态由 app-background.css html[data-app-bg] 规则 !important 接管（透明+1px 边框+hover 提边框） */
+.ask-dock .ask-actions button:not(.primary):hover:not(:disabled),
+.approval-card .card-actions button:not(.primary):hover:not(:disabled),
+.plan-card .card-actions button:not(.primary):hover:not(:disabled),
+.sx-changes-commit-foot button:not(.primary):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 10%, var(--surface-soft));
+  border-color: transparent;
+}
 
 /* 2026-11-06 撤框轮残留收口(2026-12-01 方案 1+2 根治超椭角毛刺后:输入/搜索/下拉/表单控件恢复 1px 边线，
    见文尾全局表单边线收敛块；chip/暗色分组卡继续保持无线面底分层) */
@@ -5234,6 +5244,12 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
    (--surface-under,亮色 #f9f9f9),与加深的卡面(≈#efefef)深浅分层;展开壳透明让卡色透出;
    命令/输出字体接代码字体管线(--f-code/--font-mono) */
 .tb-card .bg-output { background: var(--surface-under); }
+/* 亮色非透明展开井(后台命令输出/目标判据框): 卡面=fg4%叠白(#f6), surface-under 提浅后与卡面同色——
+   井面再叠 3% fg 微压一档保「有一点背景色区分」(暗色保持 surface-under 偏黑; 透明态归 app-background.css) */
+[data-theme='light'] .tb-card .bg-output,
+[data-theme='light'] .goal-criteria {
+  background: color-mix(in srgb, var(--fg) 3%, var(--surface-under));
+}
 .tb-card .bg-output, .tb-card .bg-cmd, .tb-card .bg-output .exec-output, .tb-card .bg-cmd-text { font-family: var(--font-mono); font-size: var(--f-code, 12px); }
 
 /* 亮色+暗色气泡内前景令牌族覆写(2026-11-13 用户实测「暗色气泡里的下拉展开钮图标看不清」):
@@ -6399,10 +6415,7 @@ body:has(.sx-drawer-wide) .sx-winbtns { visibility: hidden; }
   .sx-mcp-envrow button,
   .sx-expose-stop,
   .sx-expose-alt-row button,
-  .sx-expose-quick-row button,
-  .ask-dock .ask-actions button:not(.primary),
-  .approval-card .card-actions button:not(.primary),
-  .plan-card .card-actions button:not(.primary)
+  .sx-expose-quick-row button
 ) {
   background: var(--surface-under);
 }
@@ -6440,10 +6453,7 @@ body:has(.sx-drawer-wide) .sx-winbtns { visibility: hidden; }
   .sx-mcp-envrow button,
   .sx-expose-stop,
   .sx-expose-alt-row button,
-  .sx-expose-quick-row button,
-  .ask-dock .ask-actions button:not(.primary),
-  .approval-card .card-actions button:not(.primary),
-  .plan-card .card-actions button:not(.primary)
+  .sx-expose-quick-row button
 ):is(:hover, :focus, :focus-visible):not(:disabled) {
   background: var(--surface-under);
   border-color: var(--border-strong);
@@ -6600,9 +6610,6 @@ html[data-se-aa='1'] :is(
   .sx-raw-controls select,
   .sx-qc-retry-btn,
   .sx-mcp-envrow button,
-  .ask-dock .ask-actions button:where(:not(.primary)),
-  .approval-card .card-actions button:where(:not(.primary)),
-  .plan-card .card-actions button:where(:not(.primary)),
   .sx-add-button,
   .sx-card-actions:where(:not(.sx-editor-modal-actions)) button:where(:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid))
 ),
@@ -6644,9 +6651,6 @@ html[data-se-aa='1'] :is(
   .sx-expose-stop,
   .sx-expose-alt-row button,
   .sx-expose-quick-row button,
-  .ask-dock .ask-actions button:where(:not(.primary)),
-  .approval-card .card-actions button:where(:not(.primary)),
-  .plan-card .card-actions button:where(:not(.primary)),
   .sx-add-button,
   .sx-card-actions:where(:not(.sx-editor-modal-actions)) button:where(:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid))
 ):is(:hover, :focus, :focus-visible):not(:disabled),
@@ -7057,7 +7061,7 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 /* 展开体=后台命令展开同族边框容器(bg-detail 语言:1px 边框+代码面圆角井,2026-12-27 用户
    裁定「判据也包裹在一个边框中」) */
 .goal-iter-body { padding: 4px 0 8px 0; display: flex; flex-direction: column; gap: 5px; } /* 展开体贴卡片内容缘(2026-12-27 用户裁定「展开的边框线太宽,参考后台命令」:撤 26px 左缩进,判据框与后台命令 .bg-output 同宽对齐) */ /* 分割横线退役(2026-12-27 用户裁定「去掉多余的展开横线」:判据框自带边框) */
-.goal-criteria { display: flex; flex-direction: column; gap: 6px; border: none; border-radius: var(--radius-md); background: var(--surface-soft); padding: 8px 10px; } /* 无边框+soft 底一档区分=后台命令 .bg-output 参考视觉(2026-12-27 用户裁定「非透明态没有背景颜色区分」:surface-code 与卡面同级难辨,提 surface-soft);透明模式特调归 app-background.css */
+.goal-criteria { display: flex; flex-direction: column; gap: 6px; border: none; border-radius: var(--radius-md); background: var(--surface-under); padding: 8px 10px; } /* 对齐后台命令展开 .bg-output 同底(--surface-under,暗色偏黑/亮色浅灰;2026-12-28 用户裁定「目标判据暗色下应偏黑不是亮色，亮色同对标后台命令」);透明模式特调归 app-background.css */
 .goal-criterion { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; font-size: calc(13px * var(--fz)); color: var(--fg-secondary); }
 .goal-criterion-mark { flex: none; color: var(--fg-tertiary); }
 .goal-criterion.passed .goal-criterion-mark { color: var(--ok); }

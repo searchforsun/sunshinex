@@ -44,7 +44,8 @@ const SPECS: ReadonlyArray<{ family: string; en: string; zh: string; light: read
     light: ['#fdfdfd', '#f9f9f9', '#ffffff', '#f2f2f2', '#fcfcfc', '#1a1c1f', '#339cff'],
     dark: ['#181818', '#131313', '#212121', '#303030', '#101010', '#dfdfdf', '#339cff'] },
   { family: 'vscode', en: 'VS Code', zh: 'VS Code',
-    light: ['#ffffff', '#f3f3f3', '#ffffff', '#ececec', '#f5f5f5', '#1f1f1f', '#007acc'],
+    // 2026-12-28 用户裁定「亮色菜单/输入框太灰，和左侧卡片浅色一致」：surfaceUnder #f3f3f3→#f6f6f6(=fg4%叠白目标卡浅底)
+    light: ['#ffffff', '#f6f6f6', '#ffffff', '#ececec', '#f5f5f5', '#1f1f1f', '#007acc'],
     dark: ['#1e1e1e', '#181818', '#252526', '#2d2d30', '#1b1b1b', '#d4d4d4', '#007acc'] },
   { family: 'github', en: 'GitHub', zh: 'GitHub',
     light: ['#ffffff', '#f6f8fa', '#ffffff', '#eaeef2', '#f6f8fa', '#1f2328', '#0969da'],

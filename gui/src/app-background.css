@@ -235,9 +235,12 @@ html[data-app-bg] .goal-criteria {
 }
 /* 计划书预览区与反馈输入框透明特调：边框线+轻混色底区分区域（不铺不透明实底；2026-12-28 用户报障
    「计划书内预览没有边框线识别不出区域，下面输入框没有适配透明背景」） */
-html[data-app-bg] .plan-card-doc,
-html[data-app-bg] .plan-card-feedback-input {
+html[data-app-bg] .plan-card-doc {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
+  border: 1px solid var(--border);
+}
+html[data-app-bg] .plan-card-feedback-input {
+  background: color-mix(in srgb, var(--fg) 4%, transparent) !important; /* 亮色高特异 :is() 规则会铺 surface-under 实底，!important 保透明特调生效 */
   border: 1px solid var(--border);
 } /* 目标判据框透明特调(2026-12-27 用户裁定「参考透明下的后台命令:边框线+不一样的背景色,不是纯透明」=tb-card .bg-output 同款)。inset 描边环退役(2026-12-27 用户报障「边框线太宽」):基础规则已带 1px border(app.css),本组再叠 inset 0 0 0 1px=两条相邻环≈2px 宽线,只留透底一份 */
 html[data-app-bg] .sx-changes-act,

@@ -193,8 +193,9 @@ describe('app-background 层级策略', () => {
     expect(css).toMatch(/html\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.sx-group-ask-dock \.pending-card::before \{\s*content: none;/);
     // 计划/审批卡外框与全局边框同色:background-clip:padding-box 让半透明边框叠壁纸不吃实底
     expect(css).toMatch(/html\[data-app-bg\] \.sx-group-ask-dock,\r?\nhtml\[data-app-bg\] \.chat-dock:not\(\.sx-group-dock\) \.pending-card \{\s*box-shadow: var\(--elev-composer\);\s*background-clip: padding-box;/);
-    // 计划书预览区/反馈输入框透明特调:边框线+轻混色底区分区域
-    expect(css).toMatch(/html\[data-app-bg\] \.plan-card-doc,\r?\nhtml\[data-app-bg\] \.plan-card-feedback-input \{\s*background: color-mix\(in srgb, var\(--fg\) 4%, transparent\);\s*border: 1px solid var\(--border\);/);
+    // 计划书预览区/反馈输入框透明特调:边框线+轻混色底区分区域(亮色高特异覆盖须 !important 压回透明底)
+    expect(css).toMatch(/html\[data-app-bg\] \.plan-card-doc \{\s*background: color-mix\(in srgb, var\(--fg\) 4%, transparent\);\s*border: 1px solid var\(--border\);/);
+    expect(css).toMatch(/html\[data-app-bg\] \.plan-card-feedback-input \{\s*background: color-mix\(in srgb, var\(--fg\) 4%, transparent\) !important;[^}]*border: 1px solid var\(--border\);/);
     // 设置背景效果预览框边框叠设置页背景图(不吃自身预览画布实底)
     expect(css).toMatch(/html\[data-app-bg\] \.sx-settings-overlay \.sx-theme-pv-appbg \{ background-clip: padding-box; \}/);
     // 设置页：整页首层（含卡片/区块头/控件/其他预览框）透出自层背景图；仅背景效果预览豁免
@@ -235,5 +236,24 @@ describe('app-background 层级策略', () => {
     expect(appCss).toMatch(/\.goal-card:hover \.goal-card-title \{ color: var\(--fg\); \}/);
     expect(appCss).toMatch(/\.goal-iter-name \{[^}]*color: var\(--fg-secondary\);/);
     expect(appCss).toMatch(/\.goal-iter-head:hover \.goal-iter-name, \.goal-iter-head:focus-visible \.goal-iter-name \{ color: var\(--fg\); \}/);
+  });
+  it('第一层动作钮非透明态=无边框面色底/primary 反色实心，hover 只变色(同弹窗按钮)；亮色高特异规则不再覆盖', () => {
+    const appCss = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
+    expect(appCss).toMatch(/\.ask-dock \.ask-actions button \{[^}]*border: none;[^}]*background: var\(--surface-soft\);/);
+    expect(appCss).toMatch(/\.approval-card \.card-actions button, \.plan-card \.card-actions button \{[^}]*border: none;[^}]*background: var\(--surface-soft\);/);
+    expect(appCss).toMatch(/\.sx-changes-commit-foot button \{[^}]*border: none;[^}]*background: var\(--surface-soft\);/);
+    expect(appCss).toMatch(/\.ask-dock \.ask-actions button:not\(\.primary\):hover:not\(:disabled\),\s*\.approval-card \.card-actions button:not\(\.primary\):hover:not\(:disabled\),\s*\.plan-card \.card-actions button:not\(\.primary\):hover:not\(:disabled\),\s*\.sx-changes-commit-foot button:not\(\.primary\):hover:not\(:disabled\) \{\s*background: color-mix\(in srgb, var\(--fg\) 10%, var\(--surface-soft\)\);/);
+    expect(appCss).toMatch(/\.chat-dock \.approval-card \.card-actions button\.primary, \.chat-dock \.plan-card \.card-actions button\.primary \{[^}]*border: none;[^}]*color: var\(--fg-on-solid\);[^}]*background: var\(--fg\);/);
+    expect((appCss.match(/\.ask-dock \.ask-actions button:not\(\.primary\)/g) ?? []).length).toBe(1); // 仅剩通用 hover 一条，亮色高特异覆盖已退场
+    // 非透明态计划书区=surface-under 面色差识别(无边框)，与下方输入框同底同宽对齐；透明态特调归 app-background.css
+    expect(appCss).toMatch(/\.plan-card-doc \{[^}]*border: none;[^}]*background: var\(--surface-under\);/);
+    // 目标判据框与后台命令展开 .bg-output 同底(surface-under；暗色偏黑/亮色浅灰，透明态归 app-background.css)
+    expect(appCss).toMatch(/\.goal-criteria \{[^}]*background: var\(--surface-under\);/);
+    // 亮色非透明展开井再微压3% fg与卡面(#f6)保轻微背景色区分
+    expect(appCss).toMatch(/\[data-theme='light'\] \.tb-card \.bg-output,\r?\n\[data-theme='light'\] \.goal-criteria \{\s*background: color-mix\(in srgb, var\(--fg\) 3%, var\(--surface-under\)\);/);
+    // se-aa 九宫格描边不得再命中 ask/审批/计划 ghost 按钮(否则非透明 border:none 仍画 1px 描边环)
+    for (const sel of ['.ask-dock .ask-actions button:where(:not(.primary))', '.approval-card .card-actions button:where(:not(.primary))', '.plan-card .card-actions button:where(:not(.primary))']) {
+      expect(appCss).not.toContain(sel);
+    }
   });
 });
