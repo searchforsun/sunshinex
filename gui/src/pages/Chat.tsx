@@ -43,7 +43,7 @@ import { useChatTerminalDock } from './chat/use-chat-terminal-dock';
 import { useCollapseTransition } from '../use-collapse-transition';
 import { expandFileRefs, expandRefContents, hasMentionTokens, renderMentionSpans, slashTokenAt } from './chat/mention';
 import { expandEntityRefs, entityRefOfRefItem, insertEntityPick, type EntityRef } from '../components/entity-ref';
-import { filterAtEntities, setSlashIconResolver, type AtEntityRow } from './chat/mention';
+import { filterAtEntities, rebuildPickTokens, setSlashIconResolver, type AtEntityRow } from './chat/mention';
 import { atEntitiesOf, catalogAgentRowsOf, subagentRunsOf, useSessionPicks } from '../components/use-session-picks';
 export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, rankFileHits, rebuildPickTokens, RefTokenChip, renderMentionSpans, renderUserMd, slashTokenAt, splitBrowserFences, splitMentionTokens, tokenDeleteRange, tokenGuardVerdict, tokenSpanAt } from './chat/mention';
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
@@ -88,6 +88,29 @@ import type { ComposerEnv } from './chat/edit-composer';
 
 /** G14.95 slash 面板令牌解析:原语下沉 mention.ts(与 atomicRange 同族单点),原路径再导出保消费方 */
 
+/** 发送 loading 基线之后的新条目:优先按基线 key 定位;重播种等基线条目暂缺时按 `k<seq>`
+ *  序数过滤,历史条目永不算「本次发送产生」 */
+function entriesAfterBaseline(entries: readonly ChatEntry[], baselineKey: string): readonly ChatEntry[] {
+  if (baselineKey === '') return entries;
+  const idx = entries.findIndex((e) => e.key === baselineKey);
+  if (idx >= 0) return entries.slice(idx + 1);
+  const base = /^k(\d+)$/.exec(baselineKey);
+  if (base === null) return [];
+  const baseSeq = Number(base[1]);
+  return entries.filter((e) => {
+    const m = /^k(\d+)$/.exec(e.key);
+    return m !== null && Number(m[1]) > baseSeq;
+  });
+}
+
+/** 队列编辑目标内容匹配(seq 仅是位置下标,重排/删行后会变——编辑目标按原内容锚定迁移) */
+function queueContentMatches(a: { text: string; images?: string[] }, b: { text: string; images?: string[] }): boolean {
+  if (a.text !== b.text) return false;
+  const ai = a.images ?? [];
+  const bi = b.images ?? [];
+  return ai.length === bi.length && ai.every((v, i) => v === bi[i]);
+}
+
 export function Chat({ conn, active = true, sessionId, connState, opening = false, sinkRef, onSeeded, onOpenFile, onOpenDiff, onOpenTurnDiff, onOpenAgent, onOpenWeb, onRunInTerminal, onOpenMemory, onOpenLearned, onOpenTask, board, teams, members, onFork, onOpError, onOpenArtifacts, pendingGoal, onPendingGoalDone, root, onRenamed, onSideChat, fixedTitle, kindHint, sideChat, journalId, onTodos, onSubagents, initialInsert, initialInsertContent, onInsertConsumed, onTodoBatches, onGoals, onOpenTab, agentTeamsOn = true, bgCmdRunning = 0, bgAgentRunning = 0, bgTasks, subagentCounts, chatMem, onSessionsMutated, pins, persistPins, menuClosed, onToggleMenu, nav, onRunStart, leaderFocus, onSideAsk, onTodoLocate, onOpenSession, onOpenSunx, onOpenSunxBubble, onOpenGroupChat, sunxPeerFocus, onSunxPeerFocusDone, onRewind, ptyIdFor, onPtyAllocated, onCloseDockTab }: ChatProps): JSX.Element {
   // 外置智能体注册表一次性回灌（settings 读 daemon 侧缓存,廉价;子智能体页签/转录头 logo 路由消费——
   // 失败静默:呈现面回落 lucide Bot,主面零牵连）
@@ -107,6 +130,41 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const [chat, setChat] = useState<ChatState>(() => chatMem?.get(archiveKey) ?? initialChatState());
   const chatRef = useRef<ChatState>(chat);
   chatRef.current = chat;
+  /** 发送 loading(点击发送→新 run 时间线落地;命令/队列/失败另有收口) */
+  const [awaitModelSince, setAwaitModelSince] = useState<number | null>(
+    pendingGoal !== undefined && pendingGoal !== null ? Date.now() : null,
+  );
+  /** loading 判据基线:发送瞬间/接力播种落定后的末条 key(null=尚未取得基线,不误收) */
+  const loadingBaselineRef = useRef<string | null>(null);
+  /** 待清输入快照:用户气泡真正出现(或消息转队列/旁路消费)后才清空输入与附件 */
+  const pendingComposerSendRef = useRef<{ rawText: string; rawImages: string[] } | null>(
+    pendingGoal !== undefined && pendingGoal !== null
+      ? (pendingGoal.rawText !== undefined && pendingGoal.rawText !== ''
+          ? { rawText: pendingGoal.rawText, rawImages: pendingGoal.images ?? [] }
+          : pendingGoal.images !== undefined && pendingGoal.images.length > 0
+            ? { rawText: '', rawImages: pendingGoal.images }
+            : null)
+      : null,
+  );
+  /** 队列编辑会话:editingSeq=编辑中的队列行(行原地保留,仅显示取消编辑钮);stash=进入编辑前
+   *  的输入框原文+图片(切行编辑保留原草稿,取消/提交后回填);同一时刻仅一行编辑态 */
+  const queuedEditStashRef = useRef<{ text: string; images: string[] } | null>(null);
+  const queuedEditTargetRef = useRef<{ seq: number; text: string; images?: string[] } | null>(null);
+  const [queuedEditSeq, setQueuedEditSeq] = useState<number | null>(null);
+  /** 队列发送(运行中入队/editSteer 提交)在途快照:成功按快照清输入/回填草稿并收 loading */
+  const queueSendSnapshotRef = useRef<{ rawText: string; rawImages: string[] } | null>(null);
+  const prevSessionIdRef = useRef(sessionId);
+  useEffect(() => {
+    if (prevSessionIdRef.current === sessionId) return;
+    prevSessionIdRef.current = sessionId;
+    pendingComposerSendRef.current = null;
+    loadingBaselineRef.current = null;
+    queuedEditStashRef.current = null;
+    queuedEditTargetRef.current = null;
+    queueSendSnapshotRef.current = null;
+    setQueuedEditSeq(null);
+    setAwaitModelSince(null);
+  }, [sessionId]);
   // 渲染窗口镜像(切回卡顿实测轮):挂载读缓存上次展开宽度作为**后台补齐目标**
   // (MessageList 首帧恒只挂入口窗,空闲分批爬到目标);无缓存=MAX 预暖(冷会话平滑补齐口径不变)。
   // 每拍上抛即更 ref,卸载随 chatMem 写回——ref 而非 state:回放每批免整树重渲
@@ -128,7 +186,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const refContentsRef = useRef(new Map<string, string>());
   /** 实体引用账本（会话/群聊/子智能体/后台命令 chip）：随草稿同键持久化+回灌 */
   const entityRefsRef = useRef(new Map<string, EntityRef>());
-  const { input, setInput } = useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef });
+  const { input, setInput } = useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef, pendingText: pendingGoal?.rawText });
 
   /** 终端下栏:显能读 settings·terminalDock(on/off,缺省 on;use-chat-session-info
    *  同款挂载拉取+config-changed 重拉),面板显隐本地态(入口钮切;设置翻 off 即卸载 dock)。
@@ -281,6 +339,20 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** 命令乐观回显登记面(「同步命令先显气泡再出结果」):提交侧派发即登记,重播种
    *  快照缺行时补显本地回显条、行已在(journal 落)则清——乐观气泡跨 900ms 对账 reseed 存续 */
   const pendingCmdEchoRef = useRef<{ sessionId: string; text: string; ts: number } | null>(null);
+  const onPendingGoalSubmit = useCallback((entries: readonly ChatEntry[], goal: { rawText?: string; images?: string[] }): void => {
+    loadingBaselineRef.current = entries[entries.length - 1]?.key ?? '';
+    if (goal.rawText !== undefined && goal.rawText !== '') {
+      pendingComposerSendRef.current = { rawText: goal.rawText, rawImages: goal.images ?? [] };
+    } else if (goal.images !== undefined && goal.images.length > 0) {
+      pendingComposerSendRef.current = { rawText: '', rawImages: goal.images };
+    }
+    setAwaitModelSince((prev) => prev ?? Date.now());
+  }, []);
+  const onPendingGoalAborted = useCallback((): void => {
+    pendingComposerSendRef.current = null;
+    loadingBaselineRef.current = null;
+    setAwaitModelSince(null);
+  }, []);
   /** 会话事件 hook(D32 批C):播种门/种子窗缓冲/挂起卡/事件分流 sink 装配 + G5 idle 清卡——
    *  投影态与队列/pill 设定器注入(G6 工具 input 旁路暂存 P11 T7 退役);行为零变化(Chat.test 为锚) */
   const { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho, goals } = useSessionEvents({
@@ -291,6 +363,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     chat,
     pendingGoal,
     onPendingGoalDone,
+    onPendingGoalSubmit,
+    onPendingGoalAborted,
     onSeeded,
     onTodos,
     initialInsert,
@@ -449,7 +523,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** 目标记录上抛目标页签；目标状态/轮次变化时刷新侧栏行摘要 */
   const onGoalsRef = useRef(onGoals);
   onGoalsRef.current = onGoals;
-  const goalsKey = goals.map((g) => `${g.id}:${g.status}:${g.iterations.length}`).join('|');
+  const goalsKey = goals.map((g) => `${g.id}:${g.status}:${g.iterations.length}:${g.name ?? ''}`).join('|'); /* name 入键:程序性名称回填只改 name(状态/轮数不变),缺它则 shell 侧栏卡收不到回填帧(2026-12-28 用户报障「侧栏卡片没更新名称,刷新才有」) */
   useEffect(() => {
     onGoalsRef.current?.(goals);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -494,34 +568,79 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   }, []);
   /** G14.74 回到底部钮:非贴底即显(滚动 handler 里置态,值不变时 React 自动跳过重渲染) */
   const [atBottom, setAtBottom] = useState(scrollRestoreRef.current === null); // G14.212 恢复中非贴底:跳底钮即显
-  /** 等待模型待态:idle 提交被接受→run-open 落地之间的空窗计时——上游首 token
-   *  延迟实测 29-60s 且此间零反馈(用户「卡住 1 分钟不显示计时」)。run 条出现/error 条即收 */
-  const [awaitModelSince, setAwaitModelSince] = useState<number | null>(null);
-  const prevRunningRef = useRef(false);
-  useEffect(() => {
-    setAwaitModelSince(null);
-  }, [sessionId]);
-  useEffect(() => {
-    if (awaitModelSince === null) { prevRunningRef.current = running; return; }
-    // running 即收(抖动防御):run-open 落地晚于提交回执 resolve 时(onAccepted 重置
-    // 时间戳),此后若条目不再以 run/error/tool 收尾(慢端点零反馈窗),拦截会滞留吞掉后续发送——
-    // 会话已在跑=等待待态定义上结束,running 翻真一律解除
-    if (running) { setAwaitModelSince(null); prevRunningRef.current = true; return; }
-    // run 完成(true→false)即收(二修):极载下提交回执可在整轮收束后才 resolve——
-    // onAccepted 晚到重置时轮已收尾,尾条目形态不定(assistant 终答/notice 说明行)——按转换清,
-    // 不赌尾条目形态
-    if (prevRunningRef.current) { setAwaitModelSince(null); prevRunningRef.current = false; return; }
-    prevRunningRef.current = false;
-    const last = chat.entries[chat.entries.length - 1];
-    // tool 条亦收(命令三态行无 run-open;防御:任何非 user 新条即表示 daemon 已响应;assistant 亦收
-    // ——sealed run 尾条目=终答,非 user 新条同义)
-    if (last !== undefined && (last.kind === 'run' || last.kind === 'error' || last.kind === 'tool' || last.kind === 'assistant')) setAwaitModelSince(null);
-  }, [chat.entries, awaitModelSince, running]);
-
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   /** 图片附件簇(待发列/草稿图持久化/灯箱源/提示条/承接单点)收口 use-chat-images(D62 批I) */
   const { pendingImages, setPendingImages, lightboxSrc, setLightboxSrc, imgHint, showImgHint, modelSupportsImages, addImageFiles } = useChatImages({ archiveKey, modelInfo });
+
+  /** 暂存草稿回填单点:清编辑态/目标并把队列编辑前输入框内容(含图片)填回 */
+  const restoreQueuedEditDraft = useCallback((): void => {
+    const stash = queuedEditStashRef.current;
+    queuedEditStashRef.current = null;
+    queuedEditTargetRef.current = null;
+    setQueuedEditSeq(null);
+    if (stash === null) return;
+    setInput(stash.text);
+    setPendingImages(stash.images);
+  }, [setInput, setPendingImages]);
+  const cancelQueuedEdit = useCallback((): void => {
+    restoreQueuedEditDraft();
+  }, [restoreQueuedEditDraft]);
+  /** 编辑队列行:首次进入暂存原输入(含图片),行原地保留并进入编辑态;
+   *  点另一行 Edit=切换编辑目标(旧行回常态,原草稿暂存不变) */
+  const beginQueuedEdit = useCallback((q: { seq: number; text: string; images?: string[] }): void => {
+    const target = queuedEditTargetRef.current;
+    if (target !== null && target.seq === q.seq && queueContentMatches(q, target)) return;
+    if (queuedEditStashRef.current === null) {
+      queuedEditStashRef.current = { text: input, images: [...pendingImages] };
+    }
+    queuedEditTargetRef.current = { seq: q.seq, text: q.text, ...(q.images !== undefined ? { images: [...q.images] } : {}) };
+    setQueuedEditSeq(q.seq);
+    setInput(q.text === '' ? '' : rebuildPickTokens(q.text));
+    setPendingImages(q.images !== undefined ? [...q.images] : []);
+  }, [input, pendingImages, setInput, setPendingImages]);
+  /** 队列帧对账:编辑行 seq 随时间线重排/他人删行迁移(内容锚定);行离开队列则退出编辑回填草稿 */
+  useEffect(() => {
+    const target = queuedEditTargetRef.current;
+    if (target === null) return;
+    if (queued.some((q) => q.seq === target.seq && queueContentMatches(q, target))) return;
+    const matched = queued.find((q) => queueContentMatches(q, target));
+    if (matched !== undefined) {
+      if (matched.seq !== target.seq) {
+        queuedEditTargetRef.current = { ...target, seq: matched.seq };
+        setQueuedEditSeq(matched.seq);
+      }
+      return;
+    }
+    restoreQueuedEditDraft();
+  }, [queued, restoreQueuedEditDraft]);
+
+  /** 发送 loading 与输入保留契约:点击发送即 loading(awaitModelSince!=null);输入/图片保留到
+   *  发送基线之后首个用户气泡落屏才清空;loading 持续到基线之后出现新 run 时间线
+   *  (error/失败/命令/队列另有收口) */
+  useEffect(() => {
+    const baselineKey = loadingBaselineRef.current;
+    const newEntries = baselineKey === null ? [] : entriesAfterBaseline(chat.entries, baselineKey);
+    const userAppeared = newEntries.some((e) => e.kind === 'user');
+    const errorAppeared = newEntries.some((e) => e.kind === 'error');
+    const terminalAppeared = newEntries.some((e) => e.kind === 'run' || e.kind === 'error');
+    const pending = pendingComposerSendRef.current;
+    if (pending !== null && baselineKey !== null) {
+      if (userAppeared) {
+        pendingComposerSendRef.current = null;
+        setInput((cur) => (cur === pending.rawText ? '' : cur));
+        setPendingImages((cur) => (cur === pending.rawImages ? [] : cur));
+      } else if (errorAppeared) {
+        // 失败且无气泡:结束等待但保留输入供重试
+        pendingComposerSendRef.current = null;
+      }
+    }
+    if (awaitModelSince !== null && baselineKey !== null && terminalAppeared) {
+      setAwaitModelSince(null);
+    }
+    // 基线与 loading/待清输入同生命周期:run 先于气泡到达时保留基线,气泡落屏仍能清输入
+    if (pendingComposerSendRef.current === null && awaitModelSince === null) loadingBaselineRef.current = null;
+  }, [chat.entries, awaitModelSince, setInput, setPendingImages]);
 
 
 
@@ -532,6 +651,23 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** 归档/撤销归档+事件同步+运行收束/journalId 到位压已读簇收口 use-chat-seen-archive(D62 批I) */
   const { onArchive } = useChatSeenArchive({ conn, sessionId, journalId, running, setArchived, onOpError, onSessionsMutated });
 
+  /** 输入与附件按点击时快照消费(仅当仍未被用户改动时清空) */
+  const consumePendingComposerSend = (): void => {
+    const pending = pendingComposerSendRef.current;
+    const queueSnap = queueSendSnapshotRef.current;
+    pendingComposerSendRef.current = null;
+    queueSendSnapshotRef.current = null;
+    const snap = queueSnap ?? pending;
+    if (snap === null) return;
+    setInput((cur) => (cur === snap.rawText ? '' : cur));
+    setPendingImages((cur) => (cur === snap.rawImages ? [] : cur));
+  };
+  /** 结束队列发送 loading(不清输入：成功清空走 consume/编辑回填；失败保留输入) */
+  const endQueueSendLoading = (): void => {
+    queueSendSnapshotRef.current = null;
+    loadingBaselineRef.current = null;
+    setAwaitModelSince(null);
+  };
   // 提交路径 §7(批F-7a):hook 返还三件;ref 赋值留此(声明在事件 hook 前,恒取最新)
   const { submitText, send: sendRaw, interrupt } = useChatSubmit({
     conn,
@@ -553,10 +689,55 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     onSideChat,
     refreshQueued,
     input,
-    setInput,
     images: pendingImages,
-    setImages: setPendingImages,
-    onAccepted: () => { setAwaitModelSince(Date.now()); onRunStart?.(); },
+    onSendStart: ({ rawText, rawImages }) => {
+      const entries = chatRef.current.entries;
+      loadingBaselineRef.current = entries.length > 0 ? entries[entries.length - 1]!.key : '';
+      pendingComposerSendRef.current = { rawText, rawImages };
+      setAwaitModelSince(Date.now());
+    },
+    onSendFailed: () => {
+      setAwaitModelSince(null);
+    },
+    editSteerSeq: queuedEditSeq,
+    onQueueSendStart: ({ rawText, rawImages }) => {
+      pendingComposerSendRef.current = null;
+      loadingBaselineRef.current = null;
+      queueSendSnapshotRef.current = { rawText, rawImages };
+      setAwaitModelSince(Date.now());
+    },
+    onQueueSendDone: () => {
+      consumePendingComposerSend();
+      loadingBaselineRef.current = null;
+      setAwaitModelSince(null);
+    },
+    onQueueSendFailed: endQueueSendLoading,
+    onQueueEditDone: () => {
+      endQueueSendLoading();
+      restoreQueuedEditDraft();
+    },
+    onQueueEditFailed: endQueueSendLoading,
+    onSendConsumed: () => {
+      consumePendingComposerSend();
+      loadingBaselineRef.current = null;
+      setAwaitModelSince(null);
+    },
+    onSendQueued: () => {
+      consumePendingComposerSend();
+      loadingBaselineRef.current = null;
+      setAwaitModelSince(null);
+    },
+    onCommandDone: () => {
+      setAwaitModelSince(null);
+    },
+    onAccepted: () => {
+      if (loadingBaselineRef.current === null) {
+        const entries = chatRef.current.entries;
+        loadingBaselineRef.current = entries.length > 0 ? entries[entries.length - 1]!.key : '';
+        setAwaitModelSince((prev) => prev ?? Date.now());
+      }
+      onRunStart?.();
+    },
     sendBlocked: awaitModelSince !== null,
     onPlanModeChanged: setSessMode,
     onInterrupted: pauseQueue, // 停止钮联动队列暂停（「中断同时暂停队列」）
@@ -977,6 +1158,9 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         pauseAndSend={pauseAndSend}
         inflight={inflight}
         markInflight={markInflight}
+        editingQueuedSeq={queuedEditSeq}
+        onEditQueued={beginQueuedEdit}
+        onCancelQueuedEdit={cancelQueuedEdit}
         atBottom={atBottom}
         chatScrollRef={chatScrollRef}
         askCards={askCards}
