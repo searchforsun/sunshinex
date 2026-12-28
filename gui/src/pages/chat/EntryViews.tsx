@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenMemory } from './row-view-memory';
 import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, systemIconOf } from './entry-notice';
-import type { Components } from 'react-markdown';
 import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
 import { iterationName, openGoalTab } from '../../goal-focus';
 import { AgentLogo } from '../../components/agent-logo';
@@ -16,9 +15,8 @@ import type { WakeRef } from '../../../../src/session/entry';
 import { RunChangesBar, RunFooter, TipButton } from './RunFooter';
 import { ArtifactsStrip } from './ArtifactsStrip';
 import { useChangeCards } from '../../change-cards';
-import { buildMdComponents, MarkdownCached, renderMdCached, useDirOpener, useDirResolver } from './md-render';
-import { sealPartialImage, sealPartialLinks, streamMdCut, unclosedFenceLang } from './stream-md';
-import { useSmoothStreamText } from './stream-pace';
+import { buildMdComponents, MarkdownCached, MermaidDraftContext, useDirOpener, useDirResolver } from './md-render';
+import { sealPartialImage, sealPartialLinks, streamMdBlocks, unclosedFenceLang } from './stream-md';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { CollapsibleBubble, PlainUserText } from './entry-user-bubble';
 import { useScrollFadeRef } from '../../use-scroll-fade';
@@ -28,59 +26,14 @@ export { UserEntryView, CollapsibleBubble, ImageMissing } from './entry-user-bub
 /** 斜杠命令三态行谓词=transcript-units.ts 纯投影单点(facade 再导出同先例) */
 export { isCommandEntry } from './transcript-units';
 
-/** 流式尾块节流渲染(「输入卡顿又复现」):ms=0 直通(逐批渲染);
- *  ms>0 时值最多每 ms 更新一次。场景:长代码块流式期间,尾块=整个未闭合围栏(streamMdCut
- *  对围栏内空行不切断→head='' tail=全文),每个 32ms 批次都全量重解析+重高亮整个已累积
- *  围栏——块越长越贵(O(n²)),与贴底布局一起把主线程吃满,键入回显排队=「输入又卡」。
- *  未闭合围栏期降到 120ms(~8 帧/s)后,代码仍连续出现但阻塞段缩短 4 倍;围栏闭合/流结束
- *  走各自分支即时渲染,最终态不受影响 */
-export const STREAM_FENCE_TAIL_MS = 120;
-/** 超长非围栏尾块(大表格/长清单)同样降频的字符门槛:达到即视为重渲染重灾区 */
-export const STREAM_LONG_TAIL_CHARS = 2048;
-
-/** 尾块节流统一裁决(4A-2):mermaid 未闭合=草稿态 ms=0(自有节流成图链);其他未闭合**代码**
- *  围栏降频 STREAM_FENCE_TAIL_MS(修复旧 fenceDraft=A&&!A 恒 false 的死节流);非围栏但
- *  tailMd≥STREAM_LONG_TAIL_CHARS 同样降频;短文本/围栏已闭合/流结束 ms=0 即时追平 */
+/** 尾块节流契约（2026-12-28 用户裁定「正文中除了 mermaid 其他都平滑输出」）：全正文（含未闭合
+ *  代码围栏/长尾）不降频，平滑由时间片渐显承担；仅 mermaid 未闭合需要草稿态标记（成图链自带节流）。 */
 export function resolveTailThrottleMs(
   streaming: boolean,
   tailMd: string,
 ): { mermaidDraft: boolean; throttleMs: number } {
   if (!streaming) return { mermaidDraft: false, throttleMs: 0 };
-  const openLang = unclosedFenceLang(tailMd);
-  const mermaidDraft = openLang === 'mermaid';
-  if (mermaidDraft) return { mermaidDraft: true, throttleMs: 0 };
-  const needThrottle = openLang !== null || tailMd.length >= STREAM_LONG_TAIL_CHARS;
-  return { mermaidDraft: false, throttleMs: needThrottle ? STREAM_FENCE_TAIL_MS : 0 };
-}
-
-function useThrottledValue(value: string, ms: number): string {
-  const [shown, setShown] = useState(value);
-  const lastAtRef = useRef(0);
-  const timerRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (ms <= 0) {
-      if (timerRef.current !== null) { clearTimeout(timerRef.current); timerRef.current = null; }
-      setShown(value);
-      return;
-    }
-    const now = performance.now();
-    if (now - lastAtRef.current >= ms) {
-      lastAtRef.current = now;
-      setShown(value);
-      return;
-    }
-    // 值一变即重排(旧定时器闭包是旧值,不清会落后一拍):仍在 ms 窗口内就排到窗口尾
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      lastAtRef.current = performance.now();
-      setShown(value);
-    }, ms - (now - lastAtRef.current));
-  }, [value, ms]);
-  useEffect(() => () => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-  }, []);
-  return ms <= 0 ? value : shown;
+  return { mermaidDraft: unclosedFenceLang(tailMd) === 'mermaid', throttleMs: 0 };
 }
 
 /** 会话条目渲染件群（D32 批C-4 拆分自 Chat.tsx；D73 批用户气泡族出叶 entry-user-bubble.tsx,
@@ -189,7 +142,6 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
         className="wake-name"
         role="button"
         tabIndex={0}
-        data-tip={t('View this round in Goal tab', '在目标页签查看本轮')}
         onClick={(e) => {
           e.stopPropagation();
           openGoalTab({ goalId: goalIteration.goalId, round: goalIteration.round });
@@ -394,16 +346,10 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry, foldSc
  *  而非元素)——调用面传 `runFooterByEntry.get(entry.key)`(undefined 恒稳定,reducer 保条目引用,浅
  *  比较恢复命中),组件内在场时自渲染 RunFooter;终审前传 ReactNode 每帧新建元素击穿 memo,长会话
  *  每 token 触发历史末条全文重解析 */
-/** 流式分域渲染(对齐 TUI 块缓冲口径,「正文流式期间状态行向下抖动」):
- *  已完成块=整块 markdown(memo——头串稳定即跳过重解析),在途尾块=markdown 实时渲染。
- *  「实时渲染从上层统一定,穷尽不完」:结构前缀枚举(tailIsStructured)
- *  退役——代码块/引用行等随 token 成形;切分见 streamMdCut(围栏内空行不切断)。mermaid 未闭合=
- *  live 试渲流式(节流成图随流生长,半截语法保留上一帧;「无法实时流式渲染」
- *  推翻此前零 render 等闭合策略);闭合后正式成图入缓存。尾块=在途块,晋升并入 memo 头 */
-const MarkdownHead = memo(function MarkdownHead({ md, components }: { md: string; components: Components }): JSX.Element {
-  if (md === '') return <></>;
-  return <>{renderMdCached(md, components)}</>;
-});
+/** 流式分域渲染：按安全空行切分为稳定序号的块组件列表，每块各自是一个 memo 化 MarkdownCached
+ *  （只重渲在途尾块）；块完成时序号/父级/组件身份不变——不重挂，旧的已渲染 DOM 不闪。
+ *  mermaid 未闭合=尾块草稿态 live 试渲，闭合后由 Context 翻正式态（组件身份不变）。
+ *  代码块未闭合期走稳定纯文本节点，闭围栏才高亮一次（切分见 streamMdBlocks）。 */
 
 /** 斜杠命令三态系统提示行(「显示成系统提示行,不是普通工具行;系统提示也要
  *  三态;不受工具折叠影响」):daemon runCommand 落的 tool-call/tool-result 行(name=/cmd)在此以
@@ -453,27 +399,22 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   const openDir = useDirOpener();
   const mdc = useMemo(() => buildMdComponents(onOpenFile ?? (() => undefined), isDir, { onOpenDirectory: openDir ?? undefined }), [onOpenFile, isDir, openDir]);
   const streaming = entry.streaming === true;
-  const smoothMd = useSmoothStreamText(entry.md, streaming); // 输出平滑器：突发 token 按帧均匀吐出（测试态直出）
-  // 闭流 settle 期平滑器仍在追平（smoothMd 落后于终稿）：继续走流式尾块渲染，避免半截链接/不完整 md 外露与终稿重排跳动
-  const settling = !streaming && accent === null && smoothMd !== entry.md;
-  const streamLike = accent === null && (streaming || settling);
-  // 块缓冲切分:安全空行为界(未闭合围栏不切断)——前段=已完成块,尾段=在途块
-  let headMd = '';
-  let tailMd = '';
-  if (streamLike) {
-    const cut = streamMdCut(smoothMd);
-    headMd = cut.head;
-    tailMd = sealPartialImage(sealPartialLinks(cut.tail)); // 半截链接/图片语法收口,不外露 md 原始目标
-  }
-  // 尾块节流统一裁决(见 resolveTailThrottleMs 注):未闭合**代码**围栏降频重渲(修复旧
-  // fenceDraft=streaming&&hasUnclosedFence&&!mermaidDraft 恒 false 的死节流);mermaid 草稿
-  // 有自己的节流成图链走 ms=0;超长非围栏尾块(大表格)同样降频;闭合/流结束即时追平。
-  const { mermaidDraft, throttleMs } = resolveTailThrottleMs(streaming, tailMd);
-  const mdcTail = useMemo(
-    () => buildMdComponents(onOpenFile ?? (() => undefined), isDir, { mermaidDraft, onOpenDirectory: openDir ?? undefined }),
-    [onOpenFile, isDir, mermaidDraft, openDir],
-  );
-  const tailShown = useThrottledValue(tailMd, throttleMs);
+  /** 流式布局粘滞：一旦本条目流过流，收流后保持同一分块 DOM（不切静态整树重挂——块重挂/包裹层
+   *  切换会触发高度与滚动跳动）；历史/非流式条目直接静态单件渲染。 */
+  const streamLayoutRef = useRef(false);
+  if (accent === null && streaming) streamLayoutRef.current = true;
+  const streamLike = accent === null && (streaming || streamLayoutRef.current);
+  const split = streamLike ? streamMdBlocks(entry.md) : null;
+  const streamBlocks = split?.blocks ?? [];
+  const rawTail = split?.tail ?? '';
+  const tailMd = rawTail === '' ? '' : streaming ? sealPartialImage(sealPartialLinks(rawTail)) : rawTail;
+  const { mermaidDraft } = resolveTailThrottleMs(streaming, tailMd);
+  const streamItems = streamLike
+    ? [
+        ...streamBlocks.map((md) => ({ md, isTail: false })),
+        ...(tailMd !== '' ? [{ md: tailMd, isTail: true }] : []),
+      ]
+    : [];
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (msg !== null) {
@@ -567,19 +508,15 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
         {icon !== null && <span className={`entry-icon${accent !== null ? ' accent' : ''}`}>{icon}</span>}
         <div className="entry-md-body">
           {streamLike ? (
-            <>
-              <MarkdownHead md={headMd} components={mdc} />
-              {/* 尾块:未闭合 mermaid=live 试渲随流成图;闭合后正式成图(迁头块,缓存命中零闪)。
-                  渲染串用 tailShown(未闭合围栏期 120ms 节流,见上方注) */}
-              {tailShown !== '' && (
-                <div className="entry-stream-tail-md">
-                  {/* draft=true:流式尾块逐批新串绕缓存(不污染窗口);processor 单例仍省装配 */}
-                  <MarkdownCached md={tailShown} components={mdcTail} draft />
+            streamItems.map((item, i) => (
+              <MermaidDraftContext.Provider key={i} value={item.isTail ? mermaidDraft : false}>
+                <div className={`entry-stream-block${item.isTail ? ' entry-stream-tail-md' : ''}`}>
+                  <MarkdownCached md={item.md} components={mdc} draft />
                 </div>
-              )}
-            </>
+              </MermaidDraftContext.Provider>
+            ))
           ) : (
-            <MarkdownCached md={accent !== null ? accent.md : smoothMd} components={mdc} />
+            <MarkdownCached md={accent !== null ? accent.md : entry.md} components={mdc} />
           )}
         </div>
       </div>

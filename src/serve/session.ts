@@ -302,9 +302,9 @@ export class SessionRuntime {
   /** 实例品性原文（sunx §17.1）：assemble() 每次换铸透传 ContextManager 品性冻结层；
    *  reCast 唯一写点 */
   private sessionCharter: string | undefined;
-  /** 品性当前态（sunx P2 Task 7 GET 读面事实源）：出生 charter 起步，编辑端点
-   *  noteCharterEdit 单点推进——charterLayer 构造即冻结不随编辑动（前缀缓存纪律+append-only
-   *  替代行语义），读面若直读冻结层，编辑后 GET 会落出生旧文（合同测试 ⑨b 红检实证） */
+  /** 品性当前态（sunx P2 Task 7 GET 读面事实源）：出生 charter 起步，applyCharterUpdate 单点推进
+   *  （POST /charter 编辑端点）——当前快照仍冻结旧层（前缀缓存纪律+链尾替代行），
+   *  同时把新层登记为 ContextManager 待装层，压缩/刷新点重建快照即生效，压缩后不丢 */
   private charterCurrent: string | null;
   /** 装配入参（rehomeRoot 换根唯一写点）。公开 = 拆分件 session-approval（mintPid 票据/broadcast 帧）
    *  与 session-journal（channelMeta/groupId 出生 meta 判定）消费（D116 批2）；常规读面走
@@ -689,6 +689,7 @@ export class SessionRuntime {
    *  同点换新。P6 §4 挂起接缝无条件注入（守卫在 suspend* 内）：acceptEdits 审批走本会话挂起表
    *  （isAcceptEdits 判定),ask_question 任意档挂起（G14.93 裁定）,ghost 窗（isAborted）直接回落不入表 */
   private assemble(): KernelRuntime {
+    const charterLayer = this.effectiveCharterLayer();
     const rt = createKernelRuntime({
       root: this.opts.root,
       // 远程配置面（spec R1 装配读五件）：ssh:// root → 配置镜像读根（建席前 session-handlers 已
@@ -708,19 +709,8 @@ export class SessionRuntime {
       // 通道会话独立分支（「和 sunx 是隔离的,应该注入的是应用名称,不是第一个
       // 会话'数字1'」）：通道聊天会话的身份来源=通道配置应用名称（channelMeta.appName），与 sunx
       // 会话名通道隔离——身份由数据来源决定（sessionName 对通道会话只是显示兜底,不进身份层）；
-      // 品性（cfg.charter）在场仍随附
-      ...(this.opts.channelMeta !== undefined
-        ? {
-            charter: [
-              channelMetaCharter(this.opts.channelMeta),
-              ...(this.sessionCharter !== undefined && this.sessionCharter !== '' ? [this.sessionCharter] : []),
-            ].join('\n\n'),
-          }
-        : this.sessionKind === 'sunx' && this.sessionName !== undefined && this.sessionName !== ''
-          ? { charter: `Your name: ${this.sessionName}.
-
-${this.sessionCharter ?? ''}` }
-          : this.sessionCharter !== undefined ? { charter: this.sessionCharter } : {}),
+      // 品性（cfg.charter/当前态）在场仍随附
+      ...(charterLayer !== undefined ? { charter: charterLayer } : {}),
       // 持久化域透传（sunx P3 Task 2 域绑定）：缺席=既有推导零变化
       ...(this.opts.dataDir !== undefined ? { dataDir: this.opts.dataDir } : {}),
       // 学习沉淀关闸（P2 遗留义务清偿,P3 Task 2 裁定）：sunx 装配 learnSkills:false——编排轮不沉淀
@@ -942,16 +932,54 @@ ${this.sessionCharter ?? ''}` }
   }
 
   /** 品性读面（sunx P2 Task 7 GET /session/:id/charter 消费）：当前品性原文，
-   *  null=无品性层。事实源=charterCurrent（出生 charter 起步、编辑端点回写推进）——非
-   *  charterLayer（构造即冻结，编辑走链上替代行不回写冻结层，直读会落出生旧文） */
+   *  null=无品性层。事实源=charterCurrent（出生 charter 起步、applyCharterUpdate 回写推进）——非
+   *  charterLayer（当前快照冻结旧层，编辑走链上替代行，直读会落出生旧文） */
   charterText(): string | null {
     return this.charterCurrent;
   }
 
+  /** 品性冻结层有效文本（assemble 透传 + 待装层同步单点）：与既有出生装配字节同形
+   *  （通道=应用身份+品性；Sunx=名字行+品性；其余=品性原样） */
+  private effectiveCharterLayer(): string | undefined {
+    const current = this.charterCurrent;
+    if (this.opts.channelMeta !== undefined) {
+      return [channelMetaCharter(this.opts.channelMeta), ...(current !== null && current !== '' ? [current] : [])].join('\n\n');
+    }
+    if (this.sessionKind === 'sunx' && this.sessionName !== undefined && this.sessionName !== '') {
+      return `Your name: ${this.sessionName}.
+
+${current ?? ''}`;
+    }
+    return current !== null ? current : undefined;
+  }
+
+  /** 把当前品性登记为 ContextManager 待装层（不重建当前快照；压缩/刷新点一次换新） */
+  syncCharterLayer(): void {
+    this.runtimeImpl.harness.context.setCharterLayer(this.effectiveCharterLayer() ?? null);
+  }
+
   /** 品性编辑回写单点（sunx P2 Task 7）：charter 编辑端点落替代链行后调——
-   *  读面与链尾替代行一致（GET 预填=当前全文，非出生旧文） */
-  noteCharterEdit(text: string): void {
+   *  读面与链尾替代行一致（GET 预填=当前全文，非出生旧文），并登记待装层 */
+  noteCharterEdit(text: string | null): void {
     this.charterCurrent = text;
+    this.syncCharterLayer();
+  }
+
+  /** 品性更新单点（POST /session/:id/charter）：递增 rev → 尾追替代链行 → meta 双键落盘 →
+   *  读面/待装层推进。运行中可调（append-only 链行）；模型下一轮见链尾新章程，
+   *  压缩后由待装层重建进冻结快照，重启由 meta.charterText 还原当前态。 */
+  applyCharterUpdate(text: string): { ok: true; charterRev: number } | { ok: false; error: string } {
+    if (this.sessionKind !== 'sunx') return { ok: false, error: 'not a sunx session' };
+    if (text.trim() === '') return { ok: false, error: 'charter must be a non-empty string' };
+    this.ensureJournalMinted();
+    const jid = this.attachedJournalId;
+    if (jid === undefined) return { ok: false, error: 'no journaled session' };
+    const dataDir = this.dataDir;
+    const rev = (readSessionMeta(dataDir, jid).charterRev ?? 0) + 1;
+    this.runtimeImpl.harness.context.appendChain([{ action: 'note', observation: `[charter v${rev}] supersedes the earlier charter; from now on follow the charter below.\n\n${text}` }]);
+    writeSessionMeta(dataDir, jid, { charterRev: rev, charterText: text });
+    this.noteCharterEdit(text);
+    return { ok: true, charterRev: rev };
   }
 
   /** 快照落档单点（spec §2）：出生写与翻新写共用——出生写后每次 newSession 即铸造
@@ -1311,7 +1339,12 @@ ${this.sessionCharter ?? ''}` }
               if (goalRecord === undefined) return;
               if (node.id === 'agent') {
                 goalRound += 1;
-                goalIteration = { round: goalRound, startedAt: Date.now(), status: 'running' };
+                // 轮次来源标记(2026-12-28 用户裁定「第一次调整是目标调整,下面就是目标迭代了」):
+                // adjust 轮首调=adjust(前缀「目标调整」)、后续=iteration(payload 无 kind=「目标迭代」分支)
+                const iterKind = opts?.goalWake === 'adjust'
+                  ? (goalRecord.iterations.some((it) => it.kind === 'adjust') ? 'iteration' : 'adjust')
+                  : opts?.goalWake;
+                goalIteration = { round: goalRound, ...(iterKind !== undefined ? { kind: iterKind } : {}), startedAt: Date.now(), status: 'running' };
                 goalRecord.iterations.push(goalIteration);
                 goalRecord.status = 'running';
                 delete goalRecord.endedAt;
@@ -1322,7 +1355,8 @@ ${this.sessionCharter ?? ''}` }
                 // (2026-12-27 用户报障「调整目标正文没有目标调整前缀,没识别成新一轮唤醒样式」),
                 // payload kind 随轮落档=GUI 前缀分流「目标调整/目标续走」)
                 if (goalRound > 1 || opts?.goalWake !== undefined) {
-                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt, ...(opts?.goalWake !== undefined ? { kind: opts.goalWake } : {}) } }, ts: Date.now() });
+                  const wakeKind = opts?.goalWake === 'adjust' ? (iterKind === 'adjust' ? 'adjust' : undefined) : opts?.goalWake;
+                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt, ...(wakeKind !== undefined ? { kind: wakeKind } : {}) } }, ts: Date.now() });
                 }
                 this.emitGoalFrame();
               } else if (node.id === 'check' && goalIteration !== undefined) {
@@ -1925,9 +1959,10 @@ ${this.sessionCharter ?? ''}` }
     return ok;
   }
 
-  /** P5 队列编辑(spec §12.2):第 seq 条文本改写;越界/空白 false */
-  steerEdit(seq: number, text: string): boolean {
-    return this.kernel.steerEditAt(seq, text);
+  /** P5 队列编辑(spec §12.2):第 seq 条文本/图片改写;越界/空内容 false */
+  steerEdit(seq: number, text: string, images?: string[]): boolean {
+    const spilled = images === undefined ? undefined : (spillImages(this.root, images) ?? []);
+    return this.kernel.steerEditAt(seq, text, spilled);
   }
 
   /** 排队插话(G10-C1d):内核队列快照(P5),seq=位置下标(每次变更重排,cancel 寻址键) */

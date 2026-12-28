@@ -408,6 +408,10 @@ export interface GoalCriterionResult {
 export interface GoalIteration {
   /** 1-based 轮次（每轮=执行者完成一次工作 + 一次验收） */
   round: number;
+  /** 轮次来源标记（落档面）：adjust=首次调整轮（前缀「目标调整」）；iteration=后续调整轮（前缀「目标迭代」，
+   *  2026-12-28 用户裁定「第一次调整是目标调整，下面就是目标迭代了」）；resume=续走轮——payload 面只传
+   *  adjust/resume（无 kind=「目标迭代」分支，GUI 零改） */
+  kind?: 'adjust' | 'iteration' | 'resume';
   startedAt: number;
   endedAt?: number;
   status: GoalIterationStatus;
