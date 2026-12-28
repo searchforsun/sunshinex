@@ -535,6 +535,7 @@ const en = {
   'common.action.cancel': 'Cancel',
   'common.action.clear': 'Clear',
   'common.action.close': 'Close',
+  'common.action.confirm': 'Confirm',
   'common.action.configure': 'Configure',
   'common.action.copy': 'Copy',
   'common.action.create': 'Create',

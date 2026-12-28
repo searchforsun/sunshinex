@@ -2263,6 +2263,14 @@
         "text": "配置"
       }
     },
+    "common.action.confirm": {
+      "en": {
+        "text": "Confirm"
+      },
+      "zh": {
+        "text": "确认"
+      }
+    },
     "common.action.copy": {
       "en": {
         "text": "Copy"

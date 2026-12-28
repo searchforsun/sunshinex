@@ -643,7 +643,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
               <div className="dirpicker-foot">
                 <button disabled={renameBusy} onClick={() => setTitleEditing(false)}>{msg('common.action.cancel')}</button>
                 <button className="primary" disabled={renameBusy} aria-busy={renameBusy} onClick={submitRename}>
-                  <BusyContent busy={renameBusy}>{msg('tabs.diff.confirmArm')}</BusyContent>
+                  <BusyContent busy={renameBusy}>{msg('common.action.confirm')}</BusyContent>
                 </button>
               </div>
             </div>

@@ -31,6 +31,11 @@ export const commonMessages = defineMessages({
     surface: 'button',
     context: 'Shared action button label for closing a dialog or panel',
   },
+  'common.action.confirm': {
+    params: {},
+    surface: 'button',
+    context: 'Shared standalone confirm button label for dialogs (chat session rename dialog first; distinct from tabs.diff.confirmArm, a sentence fragment prefixed to an action label)',
+  },
   'common.action.configure': {
     params: {},
     surface: 'button',

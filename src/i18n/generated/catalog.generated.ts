@@ -288,6 +288,7 @@ export const I18N_QUERY_INDEX: readonly QueryIndexEntry[] = [
   {"key":"common.action.clear","params":{},"surface":"button","text":{"en":"Clear","zh":"清除"},"description":{}},
   {"key":"common.action.close","params":{},"surface":"button","text":{"en":"Close","zh":"关闭"},"description":{}},
   {"key":"common.action.configure","params":{},"surface":"button","text":{"en":"Configure","zh":"配置"},"description":{}},
+  {"key":"common.action.confirm","params":{},"surface":"button","text":{"en":"Confirm","zh":"确认"},"description":{}},
   {"key":"common.action.copy","params":{},"surface":"button","text":{"en":"Copy","zh":"复制"},"description":{}},
   {"key":"common.action.create","params":{},"surface":"button","text":{"en":"Create","zh":"创建"},"description":{}},
   {"key":"common.action.createInChat","params":{},"surface":"button","text":{"en":"Create in chat","zh":"在会话中创建"},"description":{}},

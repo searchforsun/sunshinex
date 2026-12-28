@@ -526,6 +526,7 @@ const zh = {
   'common.action.cancel': '取消',
   'common.action.clear': '清除',
   'common.action.close': '关闭',
+  'common.action.confirm': '确认',
   'common.action.configure': '配置',
   'common.action.copy': '复制',
   'common.action.create': '创建',
