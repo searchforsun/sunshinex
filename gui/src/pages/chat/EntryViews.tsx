@@ -346,10 +346,9 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry, foldSc
  *  而非元素)——调用面传 `runFooterByEntry.get(entry.key)`(undefined 恒稳定,reducer 保条目引用,浅
  *  比较恢复命中),组件内在场时自渲染 RunFooter;终审前传 ReactNode 每帧新建元素击穿 memo,长会话
  *  每 token 触发历史末条全文重解析 */
-/** 流式分域渲染：按安全空行切分为稳定序号的块组件列表，每块各自是一个 memo 化 MarkdownCached
- *  （只重渲在途尾块）；块完成时序号/父级/组件身份不变——不重挂，旧的已渲染 DOM 不闪。
- *  mermaid 未闭合=尾块草稿态 live 试渲，闭合后由 Context 翻正式态（组件身份不变）。
- *  代码块未闭合期走稳定纯文本节点，闭围栏才高亮一次（切分见 streamMdBlocks）。 */
+/** 流式分域渲染：按安全空行切分为稳定序号的块组件列表，每块各自 memo 化 MarkdownCached
+ *  （只重渲在途尾块）；块完成时序号/父级/组件身份不变——不重挂，消块渲染后/晋升时闪一下。
+ *  mermaid 未闭合=尾块草稿态 live 试渲，闭合后由 Context 翻正式态（组件身份不变）；切分见 streamMdBlocks。 */
 
 /** 斜杠命令三态系统提示行(「显示成系统提示行,不是普通工具行;系统提示也要
  *  三态;不受工具折叠影响」):daemon runCommand 落的 tool-call/tool-result 行(name=/cmd)在此以

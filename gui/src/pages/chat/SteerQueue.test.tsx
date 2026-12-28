@@ -3,12 +3,12 @@
  * 恢复,和插入时一样,避免状态死锁」):
  * ①立即/插入点击上报在途条（markInflight）+ 行内转圈，队列清空后由在途条呈现 ghost 行转圈；
  * ②seq 重排 recycled 行不错锁(实际行转圈要求载荷文本与行文本同源);
- * ③编辑拦截 toast。
+ * ③编辑点击交宿主统一回填(支持输入框已有内容暂存);editing 在途锁全部队列动作。
  * 在途状态的保留/收口规则（气泡落出/队列帧摘除/暂停态清空）归 useQueue，见 use-queue.test；
  * 真实 Chat 挂载下队列清空不丢 loading 见 Chat.pause-send.test。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { SteerQueue } from './SteerQueue';
 import type { Connection } from '../../connection';
 import type { QueueInflightEntry } from './use-queue';
@@ -20,17 +20,19 @@ function mountSteer(
     queued: QueuedRow[];
     queuePaused: boolean;
     inflight: ReadonlyMap<number, QueueInflightEntry>;
-    editBlocked: boolean;
+    editingSeq: number | null;
   }> = {},
 ): {
-  rerender: (overrides: Partial<{ queued: QueuedRow[]; queuePaused: boolean; inflight: ReadonlyMap<number, QueueInflightEntry>; editBlocked: boolean }>) => void;
+  rerender: (overrides: Partial<{ queued: QueuedRow[]; queuePaused: boolean; inflight: ReadonlyMap<number, QueueInflightEntry>; editingSeq: number | null }>) => void;
   pauseAndSend: ReturnType<typeof vi.fn>;
   markInflight: ReturnType<typeof vi.fn>;
-  setInput: ReturnType<typeof vi.fn>;
+  onEditQueued: ReturnType<typeof vi.fn>;
+  onCancelEdit: ReturnType<typeof vi.fn>;
 } {
   const pauseAndSend = vi.fn(() => Promise.resolve());
   const markInflight = vi.fn();
-  const setInput = vi.fn();
+  const onEditQueued = vi.fn();
+  const onCancelEdit = vi.fn();
   const base = {
     queued: [{ seq: 0, text: '排队的一条' }] as QueuedRow[],
     queueFolded: false,
@@ -42,11 +44,11 @@ function mountSteer(
     sessionId: 's1',
     refreshQueued: () => {},
     pauseAndSend,
-    setInput,
-    setImages: () => {},
+    editingSeq: null,
+    onEditQueued,
+    onCancelEdit,
     inflight: new Map<number, QueueInflightEntry>(),
     markInflight,
-    editBlocked: false,
     ...overrides,
   };
   const { rerender } = render(<SteerQueue {...base} />);
@@ -57,11 +59,11 @@ function mountSteer(
         queued={o.queued ?? base.queued}
         queuePaused={o.queuePaused ?? base.queuePaused}
         inflight={o.inflight ?? base.inflight}
-        editBlocked={o.editBlocked ?? base.editBlocked}
+        editingSeq={o.editingSeq === undefined ? base.editingSeq : o.editingSeq}
       />,
     );
   };
-  return { rerender: mount, pauseAndSend, markInflight, setInput };
+  return { rerender: mount, pauseAndSend, markInflight, onEditQueued, onCancelEdit };
 }
 
 const spinnerRows = (): number => document.querySelectorAll('.run-spinner').length;
@@ -126,16 +128,37 @@ describe('SteerQueue 立即/插入转圈呈现', () => {
     expect(spinnerRows()).toBe(0);
   });
 
-  it('编辑拦截(2026-12-16 用户裁定「输入框存在内容,不可编辑」):editBlocked 时点编辑弹 toast 不回填;空输入放行', () => {
-    const { setInput } = mountSteer({ editBlocked: true });
+  it('编辑点击交宿主统一回填(不因输入框已有内容拦截)', () => {
+    const { onEditQueued } = mountSteer({ queued: [{ seq: 2, text: '排队的一条', images: ['data:image/png;base64,QQ=='] }] });
     fireEvent.click(screen.getByRole('button', { name: 'Edit in input box' }));
-    expect(screen.getByText('Input box has content. Edit blocked.')).toBeTruthy(); // toast 在场
-    expect(setInput).not.toHaveBeenCalled(); // 不回填顶掉用户内容
-    // 空输入放行:回填+队列行移除
-    cleanup();
-    const { setInput: setInput2 } = mountSteer({ editBlocked: false });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit in input box' }));
-    expect(setInput2).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Input box has content. Edit blocked.')).toBeNull();
+    expect(onEditQueued).toHaveBeenCalledWith({ seq: 2, text: '排队的一条', images: ['data:image/png;base64,QQ=='] });
+  });
+
+  it('编辑行只保留取消编辑图标钮;其余行全部按钮保持可点(点 Edit 切换调用回调)', () => {
+    const queue = [
+      { seq: 0, text: '第一条' },
+      { seq: 1, text: '第二条' },
+      { seq: 2, text: '第三条' },
+    ];
+    const { onEditQueued, onCancelEdit } = mountSteer({ queued: queue, editingSeq: 1 });
+    const rows = [...document.querySelectorAll<HTMLElement>('.steer-row')];
+    expect(rows).toHaveLength(3);
+    const editingActs = [...rows[1]!.querySelectorAll<HTMLButtonElement>('.steer-act')];
+    expect(editingActs).toHaveLength(1);
+    expect(editingActs[0]!.getAttribute('aria-label')).toBe('Cancel edit');
+    const hint = rows[1]!.querySelector('.steer-edit-hint');
+    expect(hint?.textContent).toBe('Editing below');
+    expect(hint!.nextElementSibling).toBe(editingActs[0]);
+    fireEvent.click(editingActs[0]!);
+    expect(onCancelEdit).toHaveBeenCalledTimes(1);
+    // 其他两行:Now/Insert/Edit/Delete 全在且可用;点另一行 Edit 触发切换回调
+    for (const idx of [0, 2]) {
+      const acts = [...rows[idx]!.querySelectorAll<HTMLButtonElement>('.steer-act')];
+      expect(acts).toHaveLength(4);
+      expect(acts.every((b) => !b.disabled)).toBe(true);
+    }
+    const otherEdit = rows[2]!.querySelector<HTMLButtonElement>('button[aria-label="Edit in input box"]')!;
+    fireEvent.click(otherEdit);
+    expect(onEditQueued).toHaveBeenCalledWith({ seq: 2, text: '第三条' });
   });
 });

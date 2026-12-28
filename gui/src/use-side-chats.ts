@@ -28,7 +28,7 @@ export function useSideChats(deps: {
   /** 草稿升级(首条发送才 fork):fork 主会话(side 标记;daemon 运行中亦放行——
    *  只读复制与源会话互不干扰)→ 取持久化编号题 → 首条文本登记 App 态位(挂真 Chat 后经
    *  pendingGoal 自动提交;重启态位丢失=不发,安全)→ params 落 sideId(判重键/真 Chat 随之挂) */
-  const [sideGoals, setSideGoals] = useState<Map<string, { root: string; goal: string }>>(new Map());
+  const [sideGoals, setSideGoals] = useState<Map<string, { root: string; goal: string; rawText?: string; images?: string[] }>>(new Map());
   const upgradeSideChat = async (uid: string, text: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }): Promise<void> => {
     const conn = connRef.current;
     if (conn === null || openSessionId === '') return;
@@ -47,7 +47,7 @@ export function useSideChats(deps: {
     // 本会话是辅助会话(用于辅助主会话相关内容,不影响主会话)。模型此前只能从复制内容自行推断
     const mainTitle = await conn.getSessionTitle(openSessionId).then((x) => (typeof x.title === 'string' && x.title !== '' ? x.title : openSessionId)).catch(() => openSessionId);
     if (text.trim() !== '') {
-      setSideGoals((m) => new Map(m).set(uid, { root: openRoot, goal: buildSideNote(mainTitle) + text }));
+      setSideGoals((m) => new Map(m).set(uid, { root: openRoot, goal: buildSideNote(mainTitle) + text, rawText: text }));
     }
     // 「发送后升级会话中,输入框多一枚文本片段」根修:params.insert 是草稿期
     //  圈选注入通道,草稿已消费(appended);不清则升级后的真 Chat 经 initialInsert 再注入一遍=残留。

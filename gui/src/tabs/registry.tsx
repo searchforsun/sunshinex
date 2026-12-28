@@ -121,8 +121,9 @@ export interface TabRenderProps {
    *  params 落 sideId 并登记首条目标(sideGoal);selection=草稿里选定的模型/思考强度(落新 side 会话);
    *  拒绝(无会话/连接断)以 rejection 上抛 */
   readonly upgradeSideChat?: (uid: string, text: string, selection?: { model?: string; effort?: string }) => Promise<void>;
-  /** 首条目标(升级后挂真 Chat 时经 pendingGoal 播种落定自动提交;App 态位,done 即清) */
-  readonly sideGoal?: { root: string; goal: string };
+  /** 首条目标(升级后挂真 Chat 时经 pendingGoal 播种落定自动提交;App 态位,done 即清)
+   *  rawText=草稿原文(真 Chat 输入框先显示它,用户气泡落屏后才清空) */
+  readonly sideGoal?: { root: string; goal: string; rawText?: string; images?: string[] };
   readonly onSideGoalDone?: (uid: string) => void;
   /** 草稿文本持久化(「欢迎页输入框内容持久化,页签打开状态下」):回档初值
    *  与变更上报——App 落 params.draftText 随 gui-state 落盘 */
@@ -499,7 +500,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     render: (p) =>
       p.params.sideId !== undefined && p.sideReady?.(p.params.sideId) === false ? (
         <div className="sx-sidechat">
-          <BoardEmptyState title={t('Restoring side chat...', '正在恢复辅助对话...')} />
+          <div className="sx-tab-loading" role="status">{t('Restoring side chat...', '正在恢复辅助对话...')}</div>
         </div>
       ) : p.chatSinkRef !== undefined && p.params.sideId !== undefined ? (
         // G14.30 贴地壳:窄面板内 flex 列(头部/流区滚动/composer 钉底)

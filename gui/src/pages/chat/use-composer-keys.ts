@@ -79,6 +79,9 @@ export function useComposerKeys(deps: {
   readonly sessionId: string;
   readonly send: () => void;
   readonly onOpenMemory?: () => void;
+  /** 输入框上下文建议：Tab 接受为可编辑草稿、Esc 取消（返回 true=已消费键；缺省不接建议） */
+  readonly onAcceptSuggestion?: () => boolean;
+  readonly onDismissSuggestion?: () => boolean;
 }): {
   onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
   onBeforeInput: (e: FormEvent<HTMLTextAreaElement>) => void;
@@ -88,9 +91,22 @@ export function useComposerKeys(deps: {
   onSelectGuard: () => void;
 } {
   // conn/sessionId 随整行直跑分支退役自解构移除,接口字段保留(调用面零改)
-  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, onPickRefEntity, onPickSlashItem, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory, cmdDismissed } = deps;
+  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, onPickRefEntity, onPickSlashItem, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory, cmdDismissed, onAcceptSuggestion, onDismissSuggestion } = deps;
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    // 输入框上下文建议（空输入态）:Tab 接受为草稿 / Esc 取消；其他面板键面不受影响（建议仅在空输入时存在）
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.nativeEvent.isComposing) {
+      if (onAcceptSuggestion?.() === true) {
+        e.preventDefault();
+        return;
+      }
+    }
+    if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+      if (onDismissSuggestion?.() === true) {
+        e.preventDefault();
+        return;
+      }
+    }
     // G14.212 token 原子性:不可在 token 中间落字(字符键/空格/IME Process)——阻止并把
     // 光标钉到 token 尾,下一击落边界;边界编辑(:L 行锚续写)放行
     if ((e.key.length === 1 || e.key === 'Process') && !e.ctrlKey && !e.metaKey && !e.altKey) {

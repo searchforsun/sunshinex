@@ -57,6 +57,7 @@ import type { RefItem } from '../ref-palette';
 import { expandRefNames, refPanelItems as buildRefPanelItems, unknownRefTokens } from '../ref-palette';
 import { useQueue } from './chat/use-queue';
 import { useComposerKeys } from './chat/use-composer-keys';
+import { useComposerSuggestion } from './chat/use-composer-suggestion';
 import { ChatComposerDock } from './chat/chat-composer-dock';
 import { ChatTranscript } from './chat/chat-transcript';
 import { RENDER_WINDOW_MAX } from './chat/MessageList';
@@ -572,6 +573,28 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
   /** 图片附件簇(待发列/草稿图持久化/灯箱源/提示条/承接单点)收口 use-chat-images(D62 批I) */
   const { pendingImages, setPendingImages, lightboxSrc, setLightboxSrc, imgHint, showImgHint, modelSupportsImages, addImageFiles } = useChatImages({ archiveKey, modelInfo });
+  /** 输入框上下文建议(Codex Composer predictions 同向):assistant 回复收束后空输入空闲触发,
+   *  流式 ghost 浅色显示, Tab 接受/输入或 Esc 取消;挂起卡/队列编辑期不触发 */
+  const composerSuggestionBlocked = queuedEditSeq !== null || askCards.length > 0 || approvalCards.length > 0 || planCards.length > 0;
+  const {
+    suggestion: composerSuggestion,
+    acceptSuggestion: acceptComposerSuggestion,
+    dismissSuggestion: dismissComposerSuggestion,
+  } = useComposerSuggestion({
+    conn,
+    sessionId,
+    active,
+    connState,
+    seeding,
+    opening,
+    running,
+    blocked: composerSuggestionBlocked,
+    input,
+    imagesCount: pendingImages.length,
+    entries: chat.entries,
+    setInput,
+    inputRef,
+  });
 
   /** 暂存草稿回填单点:清编辑态/目标并把队列编辑前输入框内容(含图片)填回 */
   const restoreQueuedEditDraft = useCallback((): void => {
@@ -861,6 +884,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     send,
     onOpenMemory,
     cmdDismissed,
+    onAcceptSuggestion: acceptComposerSuggestion,
+    onDismissSuggestion: dismissComposerSuggestion,
   });
   /** / 命令/技能图标解析单点注册（mention 模块单点,输入框高亮/气泡/队列渲染共用）：
    *  已注册命令(supported 清单)或技能(skills 清单)才渲染图标前缀;mid-typing 未知名原样。
@@ -1190,6 +1215,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         addImageFiles={addImageFiles}
         imgHint={imgHint}
         modelSupportsImages={modelSupportsImages}
+        suggestion={composerSuggestion}
         input={input}
         setInput={setInput}
         inputRef={inputRef}

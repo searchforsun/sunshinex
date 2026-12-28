@@ -150,8 +150,9 @@ export interface ChatProps {
    *  「fork 显示点击点之上所有记录」:收轮次序位(turn=1-based,点击的
    *  run 在转录中的序),宿主按该轮锚点分档——新会话时间线=点击点之上全部记录 */
   onFork?: (turn: number) => void | Promise<unknown>;
-  /** G10 欢迎页接力:播种完成后提交的 welcome 目标(setWelcomeGoal 写入;提交即回调清位) */
-  pendingGoal?: { root: string; goal: string; images?: string[] };
+  /** G10 欢迎页/辅助对话首问接力:播种完成后提交的目标(提交即回调清位);
+   *  rawText=输入框原文(有则先留在输入框,直到用户气泡落屏才清空) */
+  pendingGoal?: { root: string; goal: string; images?: string[]; rawText?: string };
   onPendingGoalDone?: () => void;
   /** 会话所属工作区 root(G10 项目条显示;default 会话='default') */
   root?: string;

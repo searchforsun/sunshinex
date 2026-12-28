@@ -153,7 +153,12 @@ test('批三 builtin 模板: interview 反向采访建席——charter 全文/�
     const bi = bare.entries.find((e) => e.id === 'interview' && e.source === 'builtin');
     assert.ok(bi !== undefined && bi.shadowed === false, '无用户档时 builtin 生效');
     assert.ok(bi.charter.includes('ONE question per turn'), 'charter 锚:一次一问');
+    assert.ok(bi.charter.includes('ask_question') && bi.charter.includes('allowCustom: true'), 'charter 锚:推进采访每步优先用 ask_question(选项+自由输入)');
     assert.ok(bi.charter.includes('first scheduled task'), 'charter 锚:首条 schedule 建议');
+    assert.ok(bi.charter.includes('Edit Sunx') && bi.charter.includes('paste it into the charter field'), 'charter 锚:定稿提示用户复制章程到编辑 Sunx 弹窗覆盖');
+    const biZh = listSunxTemplates(path.join(root, 'other-proj'), undefined, 'zh').entries.find((e) => e.id === 'interview' && e.source === 'builtin');
+    assert.ok(biZh !== undefined && biZh.charter.includes('ask_question') && biZh.charter.includes('allowCustom: true'), 'zh charter 锚:推进采访每步优先用 ask_question(选项+自由输入)');
+    assert.ok(biZh !== undefined && biZh.charter.includes('编辑 Sunx') && biZh.charter.includes('粘贴'), 'zh charter 锚:编辑 Sunx 粘贴覆盖');
     // 链底恒末位（用户行之后）
     const ids = bare.entries.map((e) => e.id);
     assert.equal(ids[ids.length - 1], 'interview', 'builtin 恒链底末位');

@@ -113,8 +113,30 @@ export function TabStrip(props: TabStripProps): JSX.Element {
     return [...visible.filter((e) => RESIDENT_MENU.has(e.id)), ...visible.filter((e) => !RESIDENT_MENU.has(e.id))];
   }, [dev, showMore, hiddenMenuIds, welcomeOnly]);
   /** 「+」弹层 portal→body 的钉屏坐标(入滚动区后 absolute 会被 overflow 裁切/sticky 层叠压住页签体;
-      开层瞬间以触发钮屏幕矩形定位,弹层右缘对齐钮右缘) */
-  const [popPos, setPopPos] = useState<{ top: number; right: number } | null>(null);
+      开层瞬间以触发钮屏幕矩形定位,弹层右缘对齐钮右缘;maxHeight 按锚钮到底部视口余量算——
+      菜单内容完整可显示时绝不出现滚动条,仅应用高度不足装下全部项时才纵滚) */
+  const [popPos, setPopPos] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
+  const popPosOf = (btn: HTMLElement): { top: number; right: number; maxHeight: number } => {
+    const r = btn.getBoundingClientRect();
+    // fixed 钉屏偏移按 ui-zoom 跨空间契约归一:gBCR/innerWidth 是视觉 px,fixed 样式吃
+    // 本地 px——zoom≠1 桌面不归一即漂移 zoom 倍(先例:821ea9d 两栏拖拽/db5bf3e④ tooltip)
+    const z = zoomScale();
+    const margin = 12;
+    return {
+      top: (r.bottom + 4) / z,
+      right: (window.innerWidth - r.right) / z,
+      maxHeight: Math.max(120, Math.floor((window.innerHeight - r.bottom - margin) / z)),
+    };
+  };
+  useEffect(() => {
+    if (!menuOpen) return;
+    const recalc = (): void => {
+      const btn = menuAnchorRef.current?.querySelector('button');
+      if (btn !== null && btn !== undefined) setPopPos(popPosOf(btn));
+    };
+    window.addEventListener('resize', recalc);
+    return () => window.removeEventListener('resize', recalc);
+  }, [menuOpen]);
   // G14.2xx 标签搜索弹窗(最左触发,纵向列打开的/最近关闭的标签页)
   const [searchOpen, setSearchOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -356,11 +378,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
           className="sx-iconbtn"
           disabled={disabled}
           onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            // fixed 钉屏偏移按 ui-zoom 跨空间契约归一:gBCR/innerWidth 是视觉 px,fixed 样式吃
-            // 本地 px——zoom≠1 桌面不归一即漂移 zoom 倍(先例:821ea9d 两栏拖拽/db5bf3e④ tooltip)
-            const z = zoomScale();
-            setPopPos({ top: (r.bottom + 4) / z, right: (window.innerWidth - r.right) / z });
+            setPopPos(popPosOf(e.currentTarget));
             setMenuOpen((o) => !o);
           }}
         >
@@ -372,7 +390,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
         <div
           ref={menuPopRef}
           className="sx-menu-pop sx-strip-newtab-pop"
-          style={{ position: 'fixed', top: popPos.top, right: popPos.right, zIndex: FIXED_MENU_POP_Z }}
+          style={{ position: 'fixed', top: popPos.top, right: popPos.right, maxHeight: popPos.maxHeight, zIndex: FIXED_MENU_POP_Z }}
           role="menu"
           aria-label="new tab types"
         >

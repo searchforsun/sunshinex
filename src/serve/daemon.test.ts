@@ -2330,12 +2330,12 @@ interface SunxTemplatesBody {
 /** 批三 builtin interview 模板 charter 镜像断言面:与 catalog/sunx.ts BUILTIN_SUNX_TEMPLATES 同源
  *  逐字断言(防漂移:改模板必同步此处)。 */
 const BUILTIN_INTERVIEW_CHARTER = [
-  'Build the Sunx charter by interviewing the user — ask exactly ONE question per turn, wait for the answer, then continue. Never batch questions.',
+  'Build the Sunx charter by interviewing the user. Use the ask_question tool to advance the interview at every step: offer 2-5 concrete options and enable free-form input (allowCustom: true) so the user can pick an option or answer in their own words. Ask exactly ONE question per turn and wait for the answer before continuing; never batch questions. Fall back to a single concise plain-text question only if ask_question is unavailable.',
   '',
-  "1. Outcome. Ask what the Sunx should drive toward, in the user's own words.",
-  '2. Restate. Summarize the goal and the working flow back in plain language; have the user confirm or correct it.',
-  '3. Pin down, one question each: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
-  '4. Finalize. Write the charter from the answers, then propose the first scheduled task for user approval before creating anything.',
+  "1. Outcome. Use ask_question to ask what the Sunx should drive toward, in the user's own words.",
+  '2. Restate. Summarize the goal and the working flow back in plain language; call ask_question to have the user confirm or correct it.',
+  '3. Pin down, one question each via ask_question: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
+  '4. Finalize. Write the charter from the answers, show the complete final charter to the user, and call ask_question for explicit confirmation. After the user confirms, tell the user to copy that exact charter text, open this Sunx\'s "Edit Sunx" dialog, paste it into the charter field, and save to overwrite the default charter; do not claim it changed before the user confirms it is saved. Then call ask_question to propose the first scheduled task and wait for approval before creating anything.',
 ].join('\n');
 
 describe('sunx P2 /settings/sunx-templates 端点', () => {

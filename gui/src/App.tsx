@@ -777,6 +777,7 @@ function AppShell(): JSX.Element {
     mainHidden,
     tabCollapsed: tabState.collapsed,
     tabWidth: tabState.width,
+    opening: openingSession !== null,
     setTabStates,
   });
   /** 记忆/技能/目录/文件/任务定位/SUNX 实例开签簇收口 use-app-links(D62 批H;setMenuClosed
@@ -922,7 +923,8 @@ function AppShell(): JSX.Element {
    *  左菜单/右栏均条件渲染,收起时先保留挂载 200ms 让根节点关闭类跑完宽度过渡再卸载;
    *  打开立即挂载,根节点自带 sx-panel-in 入场 keyframe */
   const menuAnim = useCollapseTransition(!menuClosed);
-  const sidebarAnim = useCollapseTransition((page === 'chat' || page === 'welcome') && !tabState.collapsed);
+  // 冷开 loading 期右栏临时收起（只影响本帧视觉/布局，不改 tabState.collapsed 持久态）
+  const sidebarAnim = useCollapseTransition((page === 'chat' || page === 'welcome') && !tabState.collapsed && openingSession === null);
 
   useWindowDrag();
 

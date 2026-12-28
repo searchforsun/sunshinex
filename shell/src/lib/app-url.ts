@@ -4,6 +4,8 @@
  *  (appUrl/入口提示行)共用本模块 LOOPBACK 常量。 */
 export const LOOPBACK = '127.0.0.1';
 
-export function appUrl(port: number, token: string): string {
-  return `http://${LOOPBACK}:${port}/?token=${encodeURIComponent(token)}`;
+export function appUrl(port: number, token?: string): string {
+  const base = `http://${LOOPBACK}:${port}/`;
+  // 桌面缺省免鉴权档（token undefined）：不留 ?token=undefined 伪参；显式 --token 才拼查询
+  return token === undefined || token === '' ? base : `${base}?token=${encodeURIComponent(token)}`;
 }

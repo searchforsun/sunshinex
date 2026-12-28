@@ -300,6 +300,70 @@ export function createConnection(opts: ConnectionOpts): Connection {
     sessionTitle(id: string, text: string) {
       return postJson<{ ok: true; title: string }>('/session/' + encodeURIComponent(id) + '/title', { text });
     },
+    async sessionSuggest(id: string, onDelta: (delta: string) => void, signal?: AbortSignal): Promise<{ text: string }> {
+      const res = await fetch(`${base}/session/${encodeURIComponent(id)}/suggest`, {
+        method: 'POST',
+        headers: authHeaders,
+        ...(signal !== undefined ? { signal } : {}),
+      });
+      if (!res.ok) throw new Error(`/session/${id}/suggest -> ${res.status}`);
+      const body = res.body;
+      if (body === null) throw new Error('suggest response has no body');
+      const reader = body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let text = '';
+      let finished = false;
+      const handleLine = (line: string): void => {
+        const trimmed = line.trim();
+        if (trimmed === '') return;
+        let msg: { delta?: unknown; done?: unknown; text?: unknown; error?: unknown };
+        try {
+          msg = JSON.parse(trimmed) as typeof msg;
+        } catch {
+          return;
+        }
+        if (typeof msg.delta === 'string' && msg.delta !== '') {
+          text += msg.delta;
+          onDelta(msg.delta);
+        }
+        if (typeof msg.error === 'string') throw new Error(msg.error);
+        if (msg.done === true) {
+          if (typeof msg.text === 'string') text = msg.text;
+          finished = true;
+        }
+      };
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let nl = buf.indexOf('\n');
+          while (nl >= 0) {
+            const line = buf.slice(0, nl);
+            buf = buf.slice(nl + 1);
+            handleLine(line);
+            nl = buf.indexOf('\n');
+          }
+          if (finished) {
+            await reader.cancel().catch(() => undefined);
+            break;
+          }
+        }
+        buf += decoder.decode();
+        if (!finished && buf.trim() !== '') handleLine(buf);
+      } catch (err) {
+        await reader.cancel().catch(() => undefined);
+        throw err;
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch {
+          /* stream already released */
+        }
+      }
+      return { text };
+    },
     btw(id: string, question: string) {
       return postJson<{ reply: string; sessionId: string }>('/session/' + encodeURIComponent(id) + '/btw', { question });
     },
@@ -370,8 +434,8 @@ export function createConnection(opts: ConnectionOpts): Connection {
     async frontSteer(id: string, seq: number): Promise<void> {
       await post('/session/' + encodeURIComponent(id) + '/steer/front', { seq });
     },
-    async editSteer(id: string, seq: number, text: string): Promise<void> {
-      await post('/session/' + encodeURIComponent(id) + '/steer/edit', { seq, text });
+    async editSteer(id: string, seq: number, text: string, images?: string[]): Promise<void> {
+      await post('/session/' + encodeURIComponent(id) + '/steer/edit', { seq, text, ...(images !== undefined ? { images } : {}) });
     },
     async rewindSession(id: string, target: RewindTarget, restoreFiles?: boolean): Promise<RewindResult> {
       const res = await fetch(`${base}/session/${encodeURIComponent(id)}/rewind`, {

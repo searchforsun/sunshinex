@@ -85,9 +85,15 @@ export function useSessionEvents(deps: {
   /** 投影态读面(G5 idle 清卡的 status 转换侦测);声明与写面归 Chat */
   chat: ChatState;
   setChat: Dispatch<SetStateAction<ChatState>>;
-  /** G10 欢迎页接力:播种完成后提交的 welcome 目标(提交即回调清位) */
-  pendingGoal?: { root: string; goal: string; images?: string[] };
+  /** G10 欢迎页/辅助对话首问接力:播种完成后提交的目标(提交即回调清位);
+   *  rawText=输入框原文(交接后输入框保留到用户气泡落屏) */
+  pendingGoal?: { root: string; goal: string; images?: string[]; rawText?: string };
   onPendingGoalDone?: () => void;
+  /** 接力目标即将提交(播种已落定):下发 loading 基线=播种后末条 key,
+   *  并登记原始输入快照(气泡落屏判据) */
+  onPendingGoalSubmit?: (entries: readonly ChatEntry[], goal: { rawText?: string; images?: string[] }) => void;
+  /** 接力目标未能提交(连接未开等):解除等待 loading,输入内容保留 */
+  onPendingGoalAborted?: () => void;
   /** G5 快照落定回调(App 借此取 snapshot.team) */
   onSeeded?: (snap: SnapshotResponse) => void;
   /** G14.137 todo_write 清单上抛 */
@@ -139,6 +145,8 @@ export function useSessionEvents(deps: {
     chat,
     pendingGoal,
     onPendingGoalDone,
+    onPendingGoalSubmit,
+    onPendingGoalAborted,
     onSeeded,
     onTodos,
     initialInsert,
@@ -223,6 +231,10 @@ export function useSessionEvents(deps: {
   pendingGoalRef.current = pendingGoal ?? null;
   const onPendingGoalDoneRef = useRef(onPendingGoalDone);
   onPendingGoalDoneRef.current = onPendingGoalDone;
+  const onPendingGoalSubmitRef = useRef(onPendingGoalSubmit);
+  onPendingGoalSubmitRef.current = onPendingGoalSubmit;
+  const onPendingGoalAbortedRef = useRef(onPendingGoalAborted);
+  onPendingGoalAbortedRef.current = onPendingGoalAborted;
 
   /** G4 卡增(同 pid 防重挂——连接层已去重,本地二次防线;G7 reseed 重建复用)与移(回执落定即移) */
   const addCard = useCallback((card: PendingCard): void => {
@@ -341,21 +353,32 @@ export function useSessionEvents(deps: {
         // G10 欢迎页接力:播种落定即提交 welcome 目标(一次性——done 回调清 App 态位)。
         // G14.51:先本地回显再提交——daemon 不广播 user 事件,接力目标不回显则运行全程不可见
         const pg = pendingGoalRef.current;
-        if (pg !== null && pg.goal.trim() !== '') {
+        if (pg !== null) {
           pendingGoalRef.current = null;
           onPendingGoalDoneRef.current?.();
-          // G14.213 走 submitText 单点(命令门控随行):欢迎页 /命令 目标建会话后按 supported
-          // 清单走命令通道,skills/普通文本照文本提交——此前裸 sessionSubmit,/命令全成纯文本
-          // 外层吞错属良性:submitText 内部已倒 error 条(失败可见),此处仅吸收 rejection 形态
-          // 编辑重发时源气泡已随回退消失,提交失败把文本落回输入框(错误条已由 submitText 落)
-          // WS 开门再发(抖动根修):接力提交早于 WS 握手完成时,daemon 广播帧只达
-          // 已连接客户端(事件帧不排队)——run/token 帧永久丢失,GUI 停在等待待态空转;composer
-          // 同款 connState 门,接力补齐。开门超时(false)=目标落回输入框可见化——静默丢弃即
-          // 接力目标无声消失(D30 口径);不选「超时照发」:WS 持续未开时 HTTP 提交可成而帧丢失,
-          // 恰复现本门要堵的空转形态
-          const submitHandoff = (): void => { void submitTextRef.current(pg.goal, pg.images).catch(() => setInput((cur) => (cur.trim() === '' ? pg.goal : cur))); };
-          if (conn.state() === 'open') { submitHandoff(); }
-          else { void conn.whenOpen().then((open) => { if (open) submitHandoff(); else setInput((cur) => (cur.trim() === '' ? pg.goal : cur)); }); }
+          if (pg.goal.trim() === '') {
+            onPendingGoalAbortedRef.current?.();
+          } else {
+            // 基线=播种后末条 key:loading 只在随后出现的新 run/error 收口(历史轮不算)
+            onPendingGoalSubmitRef.current?.(next.entries, pg);
+            // G14.213 走 submitText 单点(命令门控随行):欢迎页 /命令 目标建会话后按 supported
+            // 清单走命令通道,skills/普通文本照文本提交——此前裸 sessionSubmit,/命令全成纯文本
+            // 外层吞错属良性:submitText 内部已倒 error 条(失败可见),此处仅吸收 rejection 形态
+            // 编辑重发时源气泡已随回退消失,提交失败把文本落回输入框(错误条已由 submitText 落)
+            // WS 开门再发(抖动根修):接力提交早于 WS 握手完成时,daemon 广播帧只达
+            // 已连接客户端(事件帧不排队)——run/token 帧永久丢失,GUI 停在等待待态空转;composer
+            // 同款 connState 门,接力补齐。开门超时(false)=目标落回输入框可见化——静默丢弃即
+            // 接力目标无声消失(D30 口径);不选「超时照发」:WS 持续未开时 HTTP 提交可成而帧丢失,
+            // 恰复现本门要堵的空转形态
+            const submitHandoff = (): void => { void submitTextRef.current(pg.goal, pg.images).catch(() => setInput((cur) => (cur.trim() === '' ? pg.goal : cur))); };
+            if (conn.state() === 'open') { submitHandoff(); }
+            else {
+              void conn.whenOpen().then((open) => {
+                if (open) submitHandoff();
+                else { onPendingGoalAbortedRef.current?.(); setInput((cur) => (cur.trim() === '' ? pg.goal : cur)); }
+              });
+            }
+          }
         }
         onSeededRef.current?.(snap); // G5:App 借快照取 team(每次 reseed 均回填——重播种即更新)
         // G7 挂起卡重建:快照 pending 段逐项(挂起中=status running,reseed 瞬态豁免保卡不误清);

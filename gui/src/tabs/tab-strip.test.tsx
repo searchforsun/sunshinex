@@ -127,6 +127,25 @@ describe('TabStrip(spec §1 标签条)', () => {
     expect(handlers.onOpenType).toHaveBeenCalledWith('tasks');
   });
 
+  it('「+」菜单高度按视口余量自适应（不再被固定 480px 卡出滚动条；应用高度不足才限高）', () => {
+    const orig = window.innerHeight;
+    try {
+      render(<TabStrip {...base} tabs={[]} activeUid={null} />);
+      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+      const menu = screen.getByRole('menu', { name: 'new tab types' }) as HTMLElement;
+      const initialMax = parseFloat(menu.style.maxHeight);
+      expect(initialMax).toBeGreaterThan(480);
+      // 应用高度变小（无法完整显示菜单）→ maxHeight 跟随 shrink，由 overflow-y:auto 兜底滚动
+      Object.defineProperty(window, 'innerHeight', { value: 260, configurable: true, writable: true });
+      fireEvent(window, new Event('resize'));
+      const shrunk = parseFloat(menu.style.maxHeight);
+      expect(shrunk).toBeLessThanOrEqual(260);
+      expect(shrunk).toBeGreaterThanOrEqual(120);
+    } finally {
+      Object.defineProperty(window, 'innerHeight', { value: orig, configurable: true, writable: true });
+    }
+  });
+
   it('2026-11-17 欢迎页普通态不渲染「更多」行(欢迎页分支不消费 showMore,死控件收口)', () => {
     render(<TabStrip {...base} tabs={[]} activeUid={null} welcomeOnly />);
     fireEvent.click(screen.getByRole('button', { name: 'new tab' }));

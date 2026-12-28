@@ -43,14 +43,34 @@ export function hasUnclosedFence(md: string): boolean {
   return unclosedFenceLang(md) !== null;
 }
 
-/** 单遍正向扫描：定位最后一个不落在未闭合围栏内的 `\n\n` 切点；无安全切点则整段进尾块 */
-export function streamMdCut(md: string): { head: string; tail: string } {
+/** 空行后下一行是否属于可续接块（松散列表/引用/缩进续行）：切在这里会把一个块拆成两个，
+ *  产生额外段距或编号重置（流式块晋升跳动）——跳过该切点，整段落在上一个安全边界 */
+function continuesAfterBlank(next: string): boolean {
+  if (next === '') return false;
+  return /^(?: {0,3}(?:[-+*]|\d+[.)])(?:\s|$)| {0,3}>|\t| {2,}\S)/.test(next);
+}
+
+/** 单遍正向扫描（遇空行向后窥非空行判可续接块）：收集所有不落在未闭合围栏内、
+ *  且不会切散松散列表/引用/缩进续行的 `\n\n` 切点（切点=末行换行符下标） */
+function safeCutPoints(md: string): number[] {
+  const cuts: number[] = [];
   let inFence = false;
   let fenceChar = '';
   let fenceLen = 0;
-  let lastSafeCut = -1;
   let pos = 0;
   const len = md.length;
+  const nextNonEmptyLine = (from: number): string => {
+    let p = from;
+    while (p < len) {
+      const e = md.indexOf('\n', p);
+      const end = e === -1 ? len : e;
+      const line = md.slice(p, end);
+      if (line.trim() !== '') return line;
+      if (e === -1) return '';
+      p = e + 1;
+    }
+    return '';
+  };
   while (pos <= len) {
     const nl = md.indexOf('\n', pos);
     const end = nl === -1 ? len : nl;
@@ -67,14 +87,42 @@ export function streamMdCut(md: string): { head: string; tail: string } {
         inFence = false;
       }
     }
-    if (!inFence && nl !== -1 && nl + 1 < len && md.charCodeAt(nl + 1) === 10) {
-      lastSafeCut = nl;
+    if (
+      !inFence
+      && nl !== -1
+      && nl + 1 < len
+      && md.charCodeAt(nl + 1) === 10
+      && !continuesAfterBlank(nextNonEmptyLine(nl + 1))
+    ) {
+      cuts.push(nl);
     }
     if (nl === -1) break;
     pos = nl + 1;
   }
-  if (lastSafeCut < 0) return { head: '', tail: md };
-  return { head: md.slice(0, lastSafeCut), tail: md.slice(lastSafeCut).replace(/^\n+/, '') };
+  return cuts;
+}
+
+/** 末个安全切点：前段=已完成块，尾段=在途块；无安全切点则整段留尾块 */
+export function streamMdCut(md: string): { head: string; tail: string } {
+  const cuts = safeCutPoints(md);
+  const last = cuts[cuts.length - 1];
+  if (last === undefined) return { head: '', tail: md };
+  return { head: md.slice(0, last), tail: md.slice(last).replace(/^\n+/, '') };
+}
+
+/** 全部安全切点分块：稳定块序号作为流式 DOM 身份锚（块渲染后不因尾块增长改父/改 key 而重挂闪烁） */
+export function streamMdBlocks(md: string): { blocks: string[]; tail: string } {
+  const cuts = safeCutPoints(md);
+  const blocks: string[] = [];
+  let start = 0;
+  for (const cut of cuts) {
+    if (cut <= start) continue;
+    const block = md.slice(start, cut);
+    if (block.trim() !== '') blocks.push(block);
+    start = cut + 1;
+    while (start < md.length && md.charCodeAt(start) === 10) start += 1;
+  }
+  return { blocks, tail: md.slice(start) };
 }
 
 /** 在途图片占位 src(MdImage 识别为「语法未写完」→ 占位框,不触发读文件) */

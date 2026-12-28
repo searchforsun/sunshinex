@@ -62,10 +62,14 @@ describe('会话输入 dock 静态底栏（流区止于输入卡上檐，无覆�
     expect(bg).not.toContain('html[data-app-bg] .sx-sidechat::before,');
   });
 
-  it('冷开加载面替换当前会话内容（切会话先显加载面，旧会话/欢迎页仅隐藏保留挂载）', () => {
-    expect(read('app-shell-panes.tsx')).toContain("sx-session-opening");
+  it('冷开加载面替换当前会话内容（切会话先显加载面，旧会话/欢迎页仅隐藏保留挂载）；右栏加载期视觉收起不改持久态', () => {
+    expect(read('app-shell-panes.tsx')).toContain("openingSession !== null ? 'sx-session-opening' : ''");
+    expect(read('app.tsx')).toContain('!tabState.collapsed && openingSession === null');
+    expect(read('use-shell-layout.ts')).toContain('!opening && !sidebarFloating');
+    expect(read('app-shell-panes.tsx')).toContain('openingSession === null && activeTab?.type === \'web\'');
     const css = read('app.css');
     expect(css).toMatch(/\.sx-main\.sx-session-opening > :not\(\.sx-chat-opening\) \{ display: none !important; \}/);
+    expect(css).toContain('.sx-shell.sx-session-opening > .sx-sidebar { display: none !important; }');
   });
 
   it('欢迎页 dock 不用 transform 居中（避免 fixed 背景图层失准），输入卡独立背景图层统一生效', () => {

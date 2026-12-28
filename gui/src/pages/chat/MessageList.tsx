@@ -296,10 +296,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const opt = <T,>(wrapper: T, raw: T | undefined): T | undefined => (raw === undefined ? undefined : wrapper);
   const onOpenFileStable = useCallback((p: string) => propsRef.current.onOpenFile?.(p), []);
   const onOpenDiffStable = useCallback((callId: string, p: string) => propsRef.current.onOpenDiff?.(callId, p), []);
-  /** 折叠开合点击时间戳(收合动画分流用,见 ToolSegBlock data-instant):捕获层记一次再透传 */
-  const lastFoldClickRef = useRef(0);
   const onEntryToggleClickStable = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
-    lastFoldClickRef.current = performance.now();
     propsRef.current.onEntryToggleClick(e);
   }, []);
   const onOpenAgentStable = useCallback((label: string, agentTitle: string, task?: string, activityKey?: string) => propsRef.current.onOpenAgent?.(label, agentTitle, task, activityKey), []);
@@ -1154,12 +1151,12 @@ export function MessageList(props: MessageListProps): JSX.Element {
         const key = node.dataset.unitKey ?? '';
         if (key === '') continue;
         // 已脱离文档的块:RO 卸载收尾会交付一条 height=0 条目,不是真实收缩,丢弃(剪枝已删表);
-        // 只有仍挂载在可见容器内的已知块真降到 0(收合瞬时翻零 data-instant)才落账
+        // 只有仍挂载在可见容器内的已知块真降到 0(收合完成)才落账
         if (!node.isConnected) continue;
         const h = en.contentRect.height;
         const old = pending.get(key) ?? heightsRef.current.get(key);
         if (old !== undefined && Math.abs(old - h) <= 0.5) continue;
-        // 0 高缺省不落账(空壳噪声);但挂载可见的已知块真降到 0 必须落账——收合瞬时翻零(data-instant)
+        // 0 高缺省不落账(空壳噪声);但挂载可见的已知块真降到 0 必须落账——收合收口
         // 不落账=模型永停旧高。为何立即落账安全:已挂块的模型高只进 offsets,不改任何 spacer
         // (顶部 spacer=块前缀和、底部=总高−块后缀和,同源同减),滚动中落账零布局抖动;反而
         // 不落账=陈旧高在窗口边界换挂时 ±旧高振荡=「滚动条上下闪」(实机报障),立即落账即根治
@@ -1301,7 +1298,6 @@ export function MessageList(props: MessageListProps): JSX.Element {
           closed={hiddenKeys.has(segEntries[0]!.key)}
           taskAgentOf={taskAgentOfStable}
           runFolded={liveRunSegs.has(u.key)}
-          userFoldAtRef={lastFoldClickRef}
           foldScope={viewScope}
           renderTool={renderTool}
           renderThinking={renderThinking}

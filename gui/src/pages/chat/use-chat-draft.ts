@@ -24,22 +24,28 @@ const DRAFT_MAXAGE_MS = 2000;
  * 往返);首问 token 内容入私有账本亦渲染期直写(实测时序根修:子组件 ComposerCard 的
  * 规范化 effect 先于本组件 effect 执行,种子晚于改名=键对不上=回落全局注册表取到别会话内容)。
  */
-export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef }: {
+export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef, pendingText }: {
   archiveKey: string;
   refContentsRef: { current: Map<string, string> };
   initialInsert: string | undefined;
   initialInsertContent: string | undefined;
   /** 实体引用账本（会话/子智能体/后台命令 chip，随草稿同键持久化） */
   entityRefsRef?: { current: Map<string, EntityRef> };
+  /** 升级接力原文(辅助对话草稿→真 Chat):盘档无草稿时先占位显示,
+   *  直到用户气泡落屏由提交面清空——输入框内容不早于气泡消失 */
+  pendingText?: string;
 }): { input: string; setInput: Dispatch<SetStateAction<string>> } {
   const [input, setInput] = useState<string>(() => {
     const mirrored = draftMem.get(archiveKey);
     if (mirrored !== undefined) return mirrored;
+    let stored = '';
     try {
-      return localStorage.getItem(`sx-draft:${archiveKey}`) ?? '';
+      stored = localStorage.getItem(`sx-draft:${archiveKey}`) ?? '';
     } catch {
-      return '';
+      stored = '';
     }
+    if (stored !== '') return stored;
+    return pendingText ?? '';
   });
 
   /** 落盘去同步化(「输入卡顿粘滞,CPU 0.5%→1.2%」根修):旧实现每键同步

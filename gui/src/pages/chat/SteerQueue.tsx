@@ -1,21 +1,20 @@
-import { ArrowUpToLine, ChevronDown, CornerDownRight, GripVertical, Image as ImageIcon, PenLine, Trash2 } from 'lucide-react';
+import { ArrowUpToLine, ChevronDown, CornerDownRight, GripVertical, Image as ImageIcon, PenLine, Trash2, X } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { BusyContent } from '../../components/busy';
 import { withMinSpin } from '../../ui-util';
 import type { Connection } from '../../connection';
-import { RefTokenChip, rebuildPickTokens, renderMentionSpans, splitBrowserFences } from './mention';
+import { RefTokenChip, renderMentionSpans, splitBrowserFences } from './mention';
 import { useDragSort } from '../../use-drag-sort';
-import { useAutoToast } from '../../use-auto-toast';
 import type { QueueInflightEntry, QueueInflightKind } from './use-queue';
 
 /** 排队 chips 条(D32 第六批批F-2 自 Chat.tsx 平移):折叠摘要行+拖拽排序清单,立即/插入/
- *  放回输入框编辑/删除四动作。内联编辑退役(队列编辑统一走输入框——
- *  「放回输入框」带图回填后重发,内联单行 input 承载不了图片附件)。队列态由 queue 帧实时推
+ *  放回输入框编辑/删除四动作。台账编辑在场时该行只保留「取消编辑」图标钮,其余行全部动作
+ *  保持可点(点另一行编辑=切换编辑行,原编辑行回常态,无全局锁);队列态由 queue 帧实时推
  *  (P5)——动作后快照重拉仅作显式确认(refreshQueued),轮询已退役。开关与队列态 props 注入。
  *  防竞态:立即/插入点击后本条显示转圈(会话标题运行中同款 run-spinner),
- *  直至对应文本落出正文(用户条文本命中);期间全部行的四动作禁点(拖拽同锁)。
+ *  直至对应文本落出正文(用户条文本命中);在途期间全部行的四动作禁点(拖拽同锁)。
  *  「立即也要 loading 直到气泡显示出来;暂停时正常恢复,和插入时一样,
  *  避免状态死锁」:①转圈载荷带文本锚(kind+text)——立即行经 cancelSteer 队列帧摘除后转
  *  ghost 行(列表顶部,转圈持续),气泡落出(entryTexts 命中)才撤;seq 重排 recycled 行不再
@@ -35,21 +34,21 @@ interface SteerQueueProps {
   readonly sessionId: string;
   readonly refreshQueued: () => void;
   readonly pauseAndSend: (q: { seq: number; text: string; images?: string[] }) => void;
-  readonly setInput: Dispatch<SetStateAction<string>>;
-  /** 放回输入框编辑时随行回填图片附件(composer 待发态,Chat 持有) */
-  readonly setImages: Dispatch<SetStateAction<string[]>>;
+  /** 当前编辑中的队列行 seq：该行只保留取消编辑钮，其余行动作全开；null=无编辑 */
+  readonly editingSeq?: number | null;
+  /** 「放回输入框编辑」交由宿主统一处理:暂存当前输入框原文(含图片)、回填本条文本/图片;
+   *  队列行原地保留并进入编辑态(不撤回);点另一行编辑则切换宿主编辑目标 */
+  readonly onEditQueued: (q: { seq: number; text: string; images?: string[] }) => void;
+  /** 编辑行「取消编辑」:退出编辑态并回填暂存草稿(队列行保持原样) */
+  readonly onCancelEdit?: () => void;
   /** 在途条（useQueue 持有——SteerQueue 卸载不丢） */
   readonly inflight: ReadonlyMap<number, QueueInflightEntry>;
   readonly markInflight: (seq: number, kind: QueueInflightKind, text: string) => void;
-  /** 输入框占用(「输入框存在内容时点编辑→底部 toast 提示,不可编辑」):
-   *  真=文本非空白或携图——「放回输入框编辑」改弹 toast 不回填(回填即静默顶掉用户已键内容) */
-  readonly editBlocked?: boolean;
 }
 
 export function SteerQueue(props: SteerQueueProps): JSX.Element {
-  const { queued, queueFolded, queuePaused, onResumeQueue, setQueueFolded, setQueued, conn, sessionId, refreshQueued, pauseAndSend, setInput, setImages, inflight, markInflight, editBlocked = false } = props;
-  /** 编辑拦截 toast:3s 自隐(use-auto-toast 单点),sx-toast 底部居中形态 */
-  const { toast: editToast, showToast: showEditToast } = useAutoToast<string>();
+  const { queued, queueFolded, queuePaused, onResumeQueue, setQueueFolded, setQueued, conn, sessionId, refreshQueued, pauseAndSend, editingSeq = null, onEditQueued, onCancelEdit, inflight, markInflight } = props;
+  /** 队列操作锁只对在途送出(立即/插入)生效；编辑态不再锁其他行 */
   const locked = inflight.size > 0;
   const [resuming, setResuming] = useState(false);
   const resume = (): void => {
@@ -86,10 +85,6 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
   const ghosts = [...inflight.entries()].filter(([, p]) => p.kind === 'now' && !queuedTexts.has(p.text));
   return (
         <div className="steer-queue" aria-label="queued messages">
-          {/* 编辑拦截 toast(fixed 底部居中,3s 自隐;渲染位无关视觉) */}
-          {editToast !== null && (
-            <div className="sx-toast" role="status">{editToast}</div>
-          )}
           {/* G14.87 折叠摘要行:嵌条头部(欢迎页 options-bar 同形),折叠只留此行不推高 dock；
               队列清空只剩立即 ghost 转圈时隐藏 0 计数头与折叠态，ghost loading 恒可见 */}
           {queued.length > 0 && (
@@ -149,11 +144,12 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
           {queued.map((q, i) => {
             const p = inflight.get(q.seq);
             const busy = p !== undefined && p.text === q.text;
+            const isEditing = editingSeq === q.seq;
             return (
             <div
               key={q.seq}
               data-sort-item=""
-              className="steer-row"
+              className={`steer-row${isEditing ? ' editing' : ''}`}
               style={sort.style(i)}
               draggable={!locked}
               onDragStart={(e) => {
@@ -181,7 +177,24 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
                 {queueText(q.text)}
               </span>
               <span className="steer-row-actions">
-                {busy ? (
+                {isEditing ? (
+                  <>
+                    <span className="steer-edit-hint">{t('Editing below', '正在下方编辑')}</span>
+                    <button
+                      type="button"
+                      className="steer-act steer-act-icon"
+                      aria-label={t('Cancel edit', '取消编辑')}
+                      data-tip={t('Cancel edit', '取消编辑')}
+                      disabled={locked}
+                      onClick={() => {
+                        if (locked) return;
+                        onCancelEdit?.();
+                      }}
+                    >
+                      <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </>
+                ) : busy ? (
                   // 在途=会话标题运行中同款转圈,直至对应文本落出正文(四动作整体让位)
                   <span className="run-spinner" aria-label={t('Sending queued message', '正在送出排队消息')} />
                 ) : (
@@ -219,20 +232,8 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
                   data-tip={t('Edit in input box', '放回输入框编辑')}
                   disabled={locked}
                   onClick={() => {
-                    // 输入框占用(文本非空白或携图):回填即静默顶掉用户已键内容——弹 toast 拦下,
-                    // 条目原位不动
-                    if (editBlocked === true) {
-                      showEditToast(t('Input box has content. Edit blocked.', '输入框存在内容，不可编辑'));
-                      return;
-                    }
-                    setQueued((qs) => qs.filter((x) => x.seq !== q.seq));
-                    // cancel 失败=daemon 队列保留原条目,下次 refreshQueued 重拉自纠(行重现可再操作)
-                    conn.cancelSteer(sessionId, q.seq).catch(() => {});
-                    // 队列编辑统一走输入框(裁定):文本+随行图片一并回填,编辑后重发;
-                    // :回填重 token 化(围栏折回芯片+注册表记账)——q.text 是展开档,
-                    // 直灌输入框=裸围栏原文(用户实测截图),重发还会二次展开
-                    setInput(q.text === '' ? '' : rebuildPickTokens(q.text));
-                    setImages(q.images ?? []);
+                    if (locked) return;
+                    onEditQueued(q);
                   }}
                 >
                   <PenLine size={14} strokeWidth={1.75} aria-hidden="true" />

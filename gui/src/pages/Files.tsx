@@ -782,7 +782,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         /*  「目录占位提示卡卸载」:空态只余加载/错误面(目录点击已分流左侧树
          *  定位/外开,不再落此;常驻输入行同卸——注释口径「无常驻输入行/加载钮」本就如此) */
         <div className="files-empty">
-          {load.loading && <BoardEmptyState title={t('Loading...', '加载中...')} />}
+          {load.loading && <div className="sx-tab-loading" role="status">{t('Loading...', '加载中...')}</div>}
           {load.error !== null && (() => {
             /*  「无法预览的文件用普通黑色文字说明即可,不要暴露错误信息,不要红框」:
              *  常见状态码人话一句(404 不存在/403 越界/415 过大),其余一律归「不支持预览」——

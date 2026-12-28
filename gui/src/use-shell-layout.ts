@@ -27,6 +27,8 @@ export interface ShellLayoutDeps {
   /** 会话标签态的两项几何入参(width=持久宽,collapsed=折叠) */
   readonly tabCollapsed: boolean;
   readonly tabWidth: number;
+  /** 冷开 loading 期：右栏视觉收起（不写持久 collapsed、不参与占宽/浮窗点外关闭） */
+  readonly opening?: boolean;
   readonly setTabStates: Dispatch<SetStateAction<TabStates>>;
 }
 
@@ -66,7 +68,7 @@ interface ShellLayout {
 const NARROW_DRAWER_BP = 480;
 
 export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
-  const { shellRef, sidebarRef, resizeCleanupRef, page, settingsOpen, openSessionId, mainHidden, tabCollapsed, tabWidth, setTabStates } = deps;
+  const { shellRef, sidebarRef, resizeCleanupRef, page, settingsOpen, openSessionId, mainHidden, tabCollapsed, tabWidth, opening = false, setTabStates } = deps;
 
   /** 视口宽跟踪(越视口修复的数据源):持久宽只在拖拽中钳制,窗口缩窄/换页后
    *  渲染态从不重钳——残留宽令 .sx-menu 被 max-width 挤成缝隙、三栏行整体溢出视口。
@@ -142,7 +144,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   /** 浮窗抽屉点外自动关闭（「左右两侧变成浮窗时，点击非浮窗区域可以关闭浮窗」）：
    *  放行抽屉本体、各自呼出/切换钮、以及模态弹窗/弹层菜单（避免在抽屉内点开右键菜单或确认框时误关抽屉） */
   const leftFloatOpen = menuFloating && !menuClosed;
-  const rightFloatOpen = sidebarFloating && !tabCollapsed && !settingsOpen && (page === 'chat' || page === 'welcome');
+  const rightFloatOpen = sidebarFloating && !tabCollapsed && !opening && !settingsOpen && (page === 'chat' || page === 'welcome');
   useEffect(() => {
     if (!leftFloatOpen && !rightFloatOpen) return;
     const onPointerDown = (e: PointerEvent): void => {
@@ -159,7 +161,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [leftFloatOpen, rightFloatOpen, page, openSessionId, setTabStates]);
+  }, [leftFloatOpen, rightFloatOpen, page, openSessionId, opening, setTabStates]);
   /** 菜单渲染期钳制(压缩顺序:右缘缩窗=侧栏→主栏→菜单→浮窗):视口装不下
    *  右栏最小 296+主栏最小 320 时,菜单先让出富余宽(拖宽态 menuWidth 不丢,只钳渲染),下限 240。
    *  「浮窗抽屉可随意调宽,有最大最小宽度」:浮窗=覆盖层,帽放宽为
@@ -195,7 +197,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
   );
   const sidebarRenderW = sidebarFloating ? floatClampedW : clampedSidebarW;
   /** 右栏实际占宽(未渲染=0:欢迎页/折叠/settings/浮窗态——浮窗不占布局宽,菜单/主栏不受钳) */
-  const sidebarOccupied = !settingsOpen && (page === 'chat' || page === 'welcome') && !tabCollapsed && !sidebarFloating ? sidebarRenderW : 0;
+  const sidebarOccupied = !settingsOpen && (page === 'chat' || page === 'welcome') && !tabCollapsed && !opening && !sidebarFloating ? sidebarRenderW : 0;
 
   /** 拖宽边条 mousedown:window mousemove 计算宽(右栏在右侧,向左拖=变宽;min 296 在
    *  tab-state.setWidth 单点,拖拽上界=视口−菜单−主栏最小宽——无固定最大宽但不越视口,G14.2xx 用户
@@ -210,7 +212,7 @@ export function useShellLayout(deps: ShellLayoutDeps): ShellLayout {
    *  隐藏态本手柄不渲染(CSS display:none)且此处早退——调宽走 useMenuResize(菜单右缘),
    *  侧栏占满余宽随菜单宽联动(见 use-menu-resize 隐藏态上界)。 */
   const startResize = (e: ReactMouseEvent<HTMLDivElement>): void => {
-    if (tabCollapsed || (page !== 'chat' && page !== 'welcome')) return;
+    if (tabCollapsed || opening || (page !== 'chat' && page !== 'welcome')) return;
     if (mainHidden) return; // 主区覆盖态:分割线由左菜单右缘承担
     e.preventDefault(); // 拖宽期间禁原生文本选择拖选(G8e 终审 B;.sx-resizer 另挂 user-select:none)
     const el = e.currentTarget;

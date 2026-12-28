@@ -483,6 +483,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         // 群聊页在座（「进入群聊后去掉会话的 hover」）：会话行悬浮卡
         // fixed 高层会浮到群页之上,整壳抑制(行 hover 底色不受影响)
         groupChatId !== null ? 'sx-group-open' : '',
+        // 会话冷开 loading 期：右栏临时视觉收起（不改 tabState.collapsed 持久态）
+        openingSession !== null ? 'sx-session-opening' : '',
       ].filter(Boolean).join(' ')}
       ref={shellRef}
       style={{
@@ -904,7 +906,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         <WebTabPool
           conn={connInstance}
           items={webPoolItems}
-          visibleKey={(page === 'chat' || page === 'welcome') && !settingsOpen && !schedulesMain && !tabState.collapsed && activeTab?.type === 'web' ? poolKey(curSeatRef.current, activeTab.uid) : null}
+          visibleKey={(page === 'chat' || page === 'welcome') && !settingsOpen && !schedulesMain && !tabState.collapsed && openingSession === null && activeTab?.type === 'web' ? poolKey(curSeatRef.current, activeTab.uid) : null}
           activeKey={activeTab?.type === 'web' ? poolKey(curSeatRef.current, activeTab.uid) : null}
           runningSeats={runningIds}
           anchorRef={tabBodyRef}

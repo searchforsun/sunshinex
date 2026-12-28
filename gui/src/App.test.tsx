@@ -1077,7 +1077,7 @@ describe('底部输入区:Enter 分流与 Stop(会话维 :id)', () => {
     pressEnter();
     expect(conn.sessionSteerCalls).toEqual([['s1', 'mid-run nudge']]);
     expect(conn.sessionSubmitCalls).toEqual([]);
-    expect(screen.queryByText('mid-run nudge')).toBeNull(); // 入队不回显——气泡随补跑轮的 user 帧上屏
+    expect([...document.querySelectorAll('.entry-user')].some((el) => (el.textContent ?? '').includes('mid-run nudge'))).toBe(false); // 入队不回显——气泡随补跑轮的 user 帧上屏
   });
 
   it('Stop 按钮:running 在场且点击 sessionInterrupt(id);idle 态退场', async () => {

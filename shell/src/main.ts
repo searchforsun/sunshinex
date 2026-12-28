@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, Tray, webContents } from 'electron';
 import { resolveDaemonPaths } from './lib/paths';
 import { clampSize, lockedDragBounds } from './lib/window-drag';
@@ -16,6 +17,8 @@ import { ComputerUseTracker, overlayThemeOfColor } from './lib/computer-use-over
 import { createComputerUseOverlay, type ComputerUseOverlay } from './overlay-window';
 import { startDaemon } from './daemon';
 import type { ShellDaemon } from './daemon';
+import { installShellLog } from './lib/shell-log';
+import { clearHeartbeat, HEARTBEAT_INTERVAL_MS, isHeartbeatStale, readHeartbeat, writeHeartbeat } from './lib/instance-heartbeat';
 
 // M2 内置浏览器融合:真实 CDP 调试口(Chromium 写 userData/DevToolsActivePort,daemon 内 facade
 // 过滤代理只向插件暴露侧栏 <webview> target——应用自身 UI 永不可见)。ready 前装配。
@@ -88,13 +91,17 @@ const runQuit = (): void => {
   if (quitInitiated) return;
   quitInitiated = true;
   quitting = true; // 退出流程中：后续关窗事件放行真关闭（before-quit 再置为双置幂等）
+  console.log('[shell] quit sequence start');
   try {
     computerUseOverlay?.dispose();
     computerUseOverlay = undefined;
   } catch {
     /* 退出竞态忽略 */
   }
-  void closeDaemonBounded().finally(() => app.quit());
+  void closeDaemonBounded().finally(() => {
+    clearHeartbeat(userDataDir, process.pid);
+    app.quit();
+  });
 };
 
 /** 托盘最近会话:/workspaces 枚举工作区 → 各 /sessions?root= 并发拉取,跨工作区按活跃度取前 5
@@ -103,7 +110,7 @@ const runQuit = (): void => {
 async function fetchTrayRecents(lang: UiLang): Promise<TrayRecent[]> {
   if (daemon === undefined) return [];
   const base = `http://${LOOPBACK}:${daemon.port}`;
-  const headers = { authorization: `Bearer ${daemon.token}` };
+  const headers: Record<string, string> = daemon.token === undefined ? {} : { authorization: `Bearer ${daemon.token}` };
   const signal = AbortSignal.timeout(1500);
   const get = async <T>(p: string): Promise<T> => {
     const r = await fetch(base + p, { headers, signal });
@@ -144,11 +151,86 @@ function focusMainWindow(): void {
   mainWindow.focus();
 }
 
-// 单实例锁（spec H §3）：二实例拿锁失败即退；首实例经 'second-instance' 收编呈现
+const bootAt = Date.now();
+const userDataDir = app.getPath('userData');
+try {
+  installShellLog(userDataDir);
+} catch {
+  /* 日志不可用不阻启动 */
+}
+console.log(`[shell] boot start pid=${process.pid} version=${app.getVersion()} electron=${process.versions.electron ?? ''} platform=${process.platform} arch=${process.arch}`);
+// 单实例锁（spec H §3）：二实例拿锁失败即退；首实例经 'second-instance' 收编呈现。
+// 旧主进程主线程卡死时无法处理 second-instance（表现为重启无窗口/结束不掉），据心跳陈旧判死后
+// 强制接管并重新拉起；健康主进程（含驻留托盘隐藏）心跳新鲜走正常收编呈现。
 if (!app.requestSingleInstanceLock()) {
+  const hb = readHeartbeat(userDataDir);
+  if (isHeartbeatStale(hb, Date.now()) && process.env.SUNSHINEX_TAKEOVER_ATTEMPT !== '1') {
+    const stalePid = hb!.pid;
+    console.log(`[shell] stale primary pid=${stalePid} heartbeat age=${Date.now() - hb!.at}ms — taking over`);
+    let isSunshinex = true;
+    if (process.platform === 'win32') {
+      try {
+        const r = spawnSync('tasklist', ['/FI', `PID eq ${stalePid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8' });
+        isSunshinex = (r.stdout ?? '').toLowerCase().includes('sunshinex.exe');
+      } catch {
+        isSunshinex = false;
+      }
+    }
+    if (isSunshinex) {
+      let killed = false;
+      try {
+        process.kill(stalePid, 'SIGKILL');
+        killed = true;
+      } catch (err) {
+        console.error(`[shell] terminate stale primary pid=${stalePid} failed:`, err);
+      }
+      if (killed) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+        try {
+          const child = spawn(process.execPath, process.argv.slice(1), {
+            detached: true,
+            stdio: 'ignore',
+            cwd: process.cwd(),
+            env: { ...process.env, SUNSHINEX_TAKEOVER_ATTEMPT: '1' },
+          });
+          child.unref();
+        } catch (err) {
+          console.error('[shell] relaunch after takeover failed:', err);
+        }
+      }
+    }
+  } else {
+    console.log(`[shell] single-instance lock held — exiting${hb !== undefined ? ` (primary pid=${hb.pid})` : ''}`);
+  }
   app.quit();
 } else {
+  writeHeartbeat(userDataDir, process.pid);
+  const heartbeatTimer = setInterval(() => writeHeartbeat(userDataDir, process.pid), HEARTBEAT_INTERVAL_MS);
+  heartbeatTimer.unref?.();
+  process.on('uncaughtException', (err) => {
+    console.error('[shell] uncaughtException:', err);
+    app.exit(1);
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('[shell] unhandledRejection:', reason);
+  });
+  app.on('child-process-gone', (_event, details) => {
+    console.error(`[shell] child-process-gone type=${details.type} reason=${details.reason} exitCode=${details.exitCode} name=${details.name ?? ''} serviceName=${details.serviceName ?? ''}`);
+  });
+  app.on('render-process-gone', (_event, wc, details) => {
+    console.error(`[shell] render-process-gone type=${wc.getType()} reason=${details.reason} exitCode=${details.exitCode}`);
+  });
+  // 主线程事件循环卡顿探针：interval 延迟超 3s 即记录实际卡死时长（回调推迟恢复后补记）
+  let lastTick = Date.now();
+  const stallTimer = setInterval(() => {
+    const now = Date.now();
+    const gap = now - lastTick;
+    if (gap > 3_000) console.error(`[shell] main thread stall ${gap}ms`);
+    lastTick = now;
+  }, 1_000);
+  stallTimer.unref?.();
   void app.whenReady().then(async () => {
+    console.log(`[shell] app ready in ${Date.now() - bootAt}ms`);
     void verifyDebugPort(app.getPath('userData'), debugPort).then((r) => {
       if (!r.ok) console.error(`[shell] remote-debugging-port ${debugPort} 未绑定,下次启动改用 ${r.next}`);
     });
@@ -178,8 +260,9 @@ if (!app.requestSingleInstanceLock()) {
       }
       // 2026-11-19 安装器「完成」未响应回归:daemon 重活前后各让消息循环一口(细节见 daemon.ts yieldLoop)
       await new Promise((resolve) => setTimeout(resolve, 0));
+      const daemonStartAt = Date.now();
       daemon = await startDaemon(paths, preferredPort);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      console.log(`[shell] daemon started in ${Date.now() - daemonStartAt}ms (total ${Date.now() - bootAt}ms)`);
       try {
         fs.writeFileSync(portFile, JSON.stringify({ port: daemon.port }));
       } catch {
@@ -194,7 +277,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     // 入口提示一行（沿 serve 惯例：port + token；回环字面量就地维护，见 lib/app-url.ts 头注）
-    console.log(`[shell] daemon listening at http://${LOOPBACK}:${daemon.port} (token: ${daemon.token})`);
+    console.log(`[shell] daemon listening at http://${LOOPBACK}:${daemon.port}${daemon.token === undefined ? ' (no token)' : ' (token set)'}`);
     // 窗口背景跟随应用主题（renderer palette.ts 经 win:theme-bg 同步）：缺省按系统亮暗。
     // Win11 常驻 DWM acrylic 系统材质（同 ZCode 基线）：窗口底透明、桌面在背后磨砂——开机玻璃蒙版
     // 透出磨砂桌面，应用面就位后 body 回实底盖住材质；最小化还原/丢帧间隙露出的是磨砂玻璃而非
@@ -212,6 +295,9 @@ if (!app.requestSingleInstanceLock()) {
     const win = new BrowserWindow({
       width: 1200,
       height: 800,
+      // 首帧就绪（ready-to-show）再 show：避免慢启动/GPU 初始化间隙露出空白灰白窗口；
+      // 4s 兜底 show 保证异常时窗口仍可被用户看见/关闭
+      show: false,
       // 首绘前底色：Win11 透明底由 acrylic 系统材质承接（开机画面即磨砂玻璃）；其余平台用开机画面
       // 同值实底（index.html #boot 暗 #131313/亮 #f9f9f9）——窗口现形到 HTML 首绘之间不闪。
       // 按系统亮暗取色:外观缺省恒「跟随系统」
@@ -229,8 +315,69 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     mainWindow = win;
+    console.log(`[shell] main window created in ${Date.now() - bootAt}ms`);
     win.setMenu(null);
     Menu.setApplicationMenu(null); // 托盘右键菜单独立建template,不受应用菜单清空影响
+    let shown = false;
+    const showMainWindow = (reason: string): void => {
+      if (shown || win.isDestroyed()) return;
+      shown = true;
+      console.log(`[shell] show main window (${reason}, ${Date.now() - bootAt}ms)`);
+      win.show();
+    };
+    win.once('ready-to-show', () => showMainWindow('ready-to-show'));
+    const showFallback = setTimeout(() => showMainWindow('fallback-timeout'), 4_000);
+    showFallback.unref?.();
+    let rendererGone = false;
+    let reloadWindowAt = 0;
+    let reloadWindowCount = 0;
+    const reloadMainWindow = (reason: string): void => {
+      if (quitting || win.isDestroyed() || win.webContents.isDestroyed()) return;
+      const now = Date.now();
+      if (now - reloadWindowAt > 60_000) {
+        reloadWindowAt = now;
+        reloadWindowCount = 0;
+      }
+      reloadWindowCount += 1;
+      if (reloadWindowCount > 3) {
+        console.error(`[shell] skip window reload (${reason}): attempt cap reached`);
+        return;
+      }
+      console.error(`[shell] reload window (${reason}, attempt ${reloadWindowCount}/3)`);
+      try {
+        win.webContents.reload();
+      } catch (err) {
+        console.error('[shell] reload window failed:', err);
+      }
+    };
+    win.webContents.on('render-process-gone', (_event, details) => {
+      rendererGone = true;
+      console.error(`[shell] renderer gone reason=${details.reason} exitCode=${details.exitCode}`);
+      if (!quitting) setTimeout(() => reloadMainWindow(`renderer-gone:${details.reason}`), 200);
+    });
+    win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      console.error(`[shell] did-fail-load code=${errorCode} desc=${errorDescription} url=${validatedURL} main=${isMainFrame}`);
+      if (isMainFrame && !quitting) setTimeout(() => reloadMainWindow(`did-fail-load:${errorCode}`), 500);
+    });
+    win.webContents.on('did-finish-load', () => {
+      rendererGone = false;
+      console.log(`[shell] window loaded in ${Date.now() - bootAt}ms`);
+    });
+    let unresponsiveTimer: ReturnType<typeof setTimeout> | undefined;
+    win.on('unresponsive', () => {
+      console.error('[shell] window unresponsive');
+      if (unresponsiveTimer !== undefined) clearTimeout(unresponsiveTimer);
+      unresponsiveTimer = setTimeout(() => {
+        unresponsiveTimer = undefined;
+        reloadMainWindow('unresponsive');
+      }, 5_000);
+      unresponsiveTimer.unref?.();
+    });
+    win.on('responsive', () => {
+      if (unresponsiveTimer !== undefined) clearTimeout(unresponsiveTimer);
+      unresponsiveTimer = undefined;
+      console.log('[shell] window responsive');
+    });
     // 麦克风放行(2026-12-05 桌面语音输入):GUI 录音经 getUserMedia 采集 PCM→daemon 转写。
     // 显式 handler 钉住「全允许」默认面(Electron 缺 handler 时本就自动批准,显式化防上游默认
     // 收紧;不在壳层做权限收窄——单用户本机工具,安全第一道=回环绑定,GUI/daemon 侧自有权限面)
@@ -419,6 +566,7 @@ if (!app.requestSingleInstanceLock()) {
       const p = typeof webPreferences.partition === 'string' && webPreferences.partition !== '' ? webPreferences.partition : params.partition;
       if (typeof p === 'string' && p.startsWith('persist:')) webviewPartitions.add(p);
     });
+    console.log(`[shell] loadURL ${appUrl(daemon.port, daemon.token)}`);
     win.loadURL(appUrl(daemon.port, daemon.token)).catch((err) => console.error('[shell] loadURL failed:', err));
 
     // Web 标签「外开」（H2-T3）：window.open / target=_blank 一律放行为原生新窗（同 session——
@@ -602,12 +750,16 @@ if (!app.requestSingleInstanceLock()) {
     win.on('close', (event) => {
       if (shouldHideOnClose(quitting)) {
         event.preventDefault();
+        console.log('[shell] close intercepted — hidden to tray');
         win.hide();
       }
     });
 
     // 二实例收编呈现：改走破窗守卫版（原裸 win.show/focus 在窗毁后即抛——H1 已知跟进清偿）
     app.on('second-instance', () => {
+      console.log('[shell] second-instance event');
+      // 旧主窗若曾 renderer 崩溃/空白，借二实例唤起先重载，避免 show 出一张死白窗
+      if (rendererGone) reloadMainWindow('second-instance');
       focusMainWindow();
     });
 
@@ -668,6 +820,8 @@ if (!app.requestSingleInstanceLock()) {
   // 不阻关机；runQuit 路径已先行置位，此处重置幂等。
   app.on('before-quit', () => {
     quitting = true;
+    clearHeartbeat(userDataDir, process.pid);
+    console.log('[shell] before-quit');
   });
 
   // 退出兜底（runQuit 语义）：非 runQuit 路径直落至此（如系统关机/他处 app.quit）时挂起 quit，

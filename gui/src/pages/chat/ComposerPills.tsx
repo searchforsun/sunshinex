@@ -159,8 +159,7 @@ interface PillsRightProps {
   readonly seeding: boolean;
   /** 冷打开在途(attach→快照)——发送同禁(与输入框同门) */
   readonly opening?: boolean;
-  /** 等待模型待态(提交被接受→run-open 间 loading 效果挂在发送钮上,
-   *  正文等待文字退役)——true 时发送钮转圈 */
+  /** 发送/等待模型 loading(点击发送→运行中时间线出现/命令收口):true 时发送钮转圈并禁重发 */
   readonly sendLoading?: boolean;
   /** 终端下栏:显能开关(settings·terminalDock)与开关回调——true 才渲染入口钮
    *  (欢迎页/辅助对话等旁路面不传=恒隐);点击切 dock 显隐 */
