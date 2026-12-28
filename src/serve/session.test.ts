@@ -488,3 +488,36 @@ test('goal 重启恢复口径：meta 残留 running 的目标装载即落 paused
     }
   }
 });
+
+
+test('goal 名称程序性生成：新建（/goal 命令路径）与 adjust 双路径回填 name', { timeout: 20000 }, async () => {
+  // 双路径共用 submit 分支接线（新建=无 goalId 开卡；adjust=同分支新建新卡）——
+  // 用户桌面端观察「新建没名称」的卡=部署前旧束创建（无名称机制时期），当前束两路径恒触发
+  const model = new ScriptedAdapter([
+    { content: '统计 src 行数报告' },   // 新建的名称蒸馏出牌
+    '{"done":true,"reply":"ok"}',        // 新建 runLoop 轮收口
+    { content: '统计 src 行数报告 v2' }, // adjust 的名称蒸馏出牌
+    '{"done":true,"reply":"ok"}',        // adjust runLoop 轮收口
+  ]);
+  await withSession(model, async (ctx) => {
+    // ① 新建路径（/goal 命令同款 submit 形态）
+    const r1 = ctx.session.submit('把 src 下所有 .ts 文件的行数统计写入 line-report.txt', undefined, undefined, undefined, { loop: true, userEntry: false });
+    assert.equal(r1.ok, true, '新建受理');
+    await new Promise((res) => setTimeout(res, 250));
+    const goalsAfterCreate = ctx.session.snapshotResponse();
+    const snapGoal = (goalsAfterCreate as unknown as { goals?: Array<{ name?: string }> }).goals;
+    void snapGoal;
+    // ② adjust 路径（GoalTab 调整确认同款 controlGoal）
+    const r2 = await ctx.session.controlGoal('adjust', '统计 src 下 .ts 文件行数并生成报告');
+    assert.equal(r2.ok, true, 'adjust 受理');
+    await new Promise((res) => setTimeout(res, 250));
+    // goal 帧面双卡名称断言
+    const gf = [...ctx.frames].reverse().find((f) => {
+      const e = (f as { e?: { type?: string; payload?: { goals?: Array<{ name?: string }> } } }).e;
+      return e?.type === 'goal' && Array.isArray(e.payload?.goals);
+    }) as { e?: { payload?: { goals?: Array<{ name?: string }> } } } | undefined;
+    const goals = gf?.e?.payload?.goals ?? [];
+    const withName = goals.filter((g) => g.name !== undefined && g.name !== '');
+    assert.ok(withName.length >= 2, `双路径名称回填在场（got ${goals.map((g) => g.name ?? '(原文)').join(' / ')}）`);
+  });
+});
