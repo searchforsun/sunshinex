@@ -6,7 +6,7 @@ import { swrSet } from '../swr-cache';
 import { ScopeSelect, SearchBar } from './components';
 import type { ScopeSelectConn } from './components';
 import type { SettingsScope } from './components';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /**
  * settings 资源面骨架单点（D91 收敛，Agents/Teams/Mcp/Plugins 四 Pane 同构族）：作用域裁定
@@ -60,13 +60,13 @@ export function ResourceToolbar({ root, myScope, onScopeChange, query, onQueryCh
       <SearchBar value={query} onChange={onQueryChange} placeholder={searchPlaceholder} />
       {onNew !== undefined && (
         <button type="button" className="sx-add-button" onClick={onNew}>
-          {newLabel ?? t('+ New', '+ 新增')}
+          {newLabel ?? msg('settings.resource.new')}
         </button>
       )}
       {onCreateInChat !== undefined && (
-        <button type="button" className="sx-add-button sx-create-in-chat" aria-label={createLabel ?? t('Create in chat', '在会话中创建')} onClick={onCreateInChat}>
+        <button type="button" className="sx-add-button sx-create-in-chat" aria-label={createLabel ?? msg('common.action.createInChat')} onClick={onCreateInChat}>
           <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-          {createLabel ?? t('Create in chat', '在会话中创建')}
+          {createLabel ?? msg('common.action.createInChat')}
         </button>
       )}
     </div>

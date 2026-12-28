@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, FileText, ChevronsDown, Globe, PanelLeft } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { FIXED_MENU_POP_Z } from '../ui-util';
 import { FileIcon, hasFileTypeIcon } from '../file-icon';
@@ -186,7 +186,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   // 折叠钮退役——[|] 唯一渲染=固定窗控簇(页签条自有钮与收起迷你条
   // 双实现致切换变尺寸);本组件恒为展开态(App 仅在右栏展开时挂载)
   const stripStyle = disabled ? { opacity: 0.5 } : undefined;
-  const stripTitle = disabled ? t('Select a session on the left first', '先从左侧选择会话') : undefined;
+  const stripTitle = disabled ? msg('tabs.strip.noSession') : undefined;
 
   return (
     <div className="sx-tabstrip" ref={rootRef} style={stripStyle} data-tip={stripTitle} data-drag-band>
@@ -200,7 +200,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
             type="button"
             aria-label="toggle main area"
             className="sx-iconbtn"
-            data-tip={mainToggle.hidden ? t('Show main chat', '显示主对话') : t('Cover main chat', '覆盖主对话')}
+            data-tip={mainToggle.hidden ? msg('tabs.strip.showMainChat') : msg('tabs.strip.coverMainChat')}
             onClick={mainToggle.onToggle}
           >
             <PanelLeft size={14} strokeWidth={1.75} />
@@ -211,7 +211,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
       <div style={{ position: 'relative', display: 'inline-flex', flex: 'none' }} ref={searchAnchorRef}>
         <button
           type="button"
-          aria-label={t('Search tabs', '搜索标签页')}
+          aria-label={msg('tabs.strip.searchTabs')}
           className="sx-iconbtn"
           disabled={disabled}
           onClick={() => setSearchOpen((o) => !o)}
@@ -381,7 +381,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
           })()}
           {!dev && !welcomeOnly && (
             <button type="button" role="menuitem" className="sx-menuitem sx-menuitem-more" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
-              {showMore ? t('Show less', '收起') : t('Show more', '显示更多')}
+              {showMore ? msg('tabs.strip.showLess') : msg('sidebar.group.showMore')}
             </button>
           )}
         </div>,

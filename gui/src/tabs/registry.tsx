@@ -10,7 +10,7 @@ import { lazy } from 'react';
 import { useState } from 'react';
 import { SideChatComposer } from './side-chat-composer';
 import { useAgentActivities } from '../agent-activities-context';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { newId } from '../../../src/ids';
 import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
@@ -239,7 +239,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     id: 'file',
     group: 'content',
     // G14.114 文件类标签只显文件名(全路径在标签体内已有:file 面包屑/diff 头)——win/posix 双分隔
-    title: (params) => (params.path !== undefined ? baseName(params.path) : t('File', '文件')),
+    title: (params) => (params.path !== undefined ? baseName(params.path) : msg('settings.raw.field.file')),
     // 同文件判同键——路径归一(win 分隔统一/连续分隔收敛/剥 ./ 前缀),
     // 否则工具行相对形态(./gomoku.bat)与树内/链接形态(gomoku.bat)各开一签
     resolveKey: (params) => (params.path ?? '').replace(/\\/g, '/').replace(/\/{2,}/g, '/').replace(/(?:^|\/)\.\//g, '$1'),
@@ -263,7 +263,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     id: 'diff',
     group: 'content',
     // title:文件名可读优先(callId 兜底;裸开档 'Diff')——标签条/标题行同源
-    title: (params) => (params.path !== undefined ? baseName(params.path) : params.callId ?? t('Review', '审查')),
+    title: (params) => (params.path !== undefined ? baseName(params.path) : params.callId ?? msg('tabs.registry.review')),
     // by callId 多实例:同 write 调用重开=聚焦,异 callId 并存
     resolveKey: (params) => params.callId ?? '',
     singleton: false,
@@ -275,7 +275,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // 本轮改动单文件页签(「每轮精确看到自己的改动」):run+path=冻结轮 diff
     // (runmeta.turn 前像/后像 blob,后续轮次不漂移);callId+path=write/edit 工具行跳转同页签复用
     // (/diff 端点)。被动入口(轮尾改动条/工具行,菜单不列)
-    title: (params) => (params.path !== undefined ? baseName(params.path) : t('This turn', '本轮')),
+    title: (params) => (params.path !== undefined ? baseName(params.path) : msg('tabs.registry.thisTurn')),
     resolveKey: (params) => (params.callId !== undefined && params.callId !== '' ? params.callId : `${params.run ?? ''}:${(params.path ?? '').replace(/\\/g, '/')}`),
     singleton: false,
     render: (p) => <TurnDiffTab conn={p.conn} sessionId={p.sessionId} params={p.params} root={p.root} onOpenFile={fileTabOf(p)} />,
@@ -284,7 +284,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     id: 'tasks',
     group: 'session',
     // G14.174 重定位:任务页签 → 待办(会话级当前待办单卡,「一个就是一个」;原看板迁任务板页签)
-    title: () => t('Todos', '待办'),
+    title: () => msg('tabs.registry.todos'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -301,7 +301,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     id: 'plans',
     group: 'session',
     // 计划页签:数据目录计划书清单——每行=计划名+生成时间,点击开侧栏原文
-    title: () => t('Plans', '计划'),
+    title: () => msg('tabs.registry.plans'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -312,7 +312,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     id: 'agents',
     group: 'session',
     // 智能体团队页签(一队一卡；卡内成员|任务|编排)
-    title: () => t('Agent teams', '智能体团队'),
+    title: () => msg('tabs.registry.agentTeams'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -347,7 +347,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // 子智能体(账本 spawn 行+同步 spawn)=subagents 页分立
     id: 'bgtasks',
     group: 'session',
-    title: () => t('Background commands', '后台命令'),
+    title: () => msg('tabs.registry.bgtasks'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -366,7 +366,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'subagents',
     group: 'session',
-    title: () => t('Subagents', '子智能体'),
+    title: () => msg('tabs.subagents.title'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -398,7 +398,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'memory',
     group: 'session',
-    title: () => t('Memory', '记忆'),
+    title: () => msg('settings.nav.memory'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -415,7 +415,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'learned',
     group: 'session',
-    title: () => t('Learned skills', '学习技能'),
+    title: () => msg('tabs.registry.learned'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -432,7 +432,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'terminal',
     group: 'tools',
-    title: () => t('Terminal', '终端'),
+    title: () => msg('tabs.terminal.title'),
     // nonce 即判重键:mintParams 铸唯一 → 多实例并存;无 nonce 开档 key='' 互判重(聚焦既有)
     resolveKey: (params) => params.nonce ?? '',
     singleton: false,
@@ -458,7 +458,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // +菜单项同源 title({}));判重键归一化 url——页内导航经 onTabMeta 回写 params,标题/键随页
     // 演进(多浏览器标签并存:同 url 重开=聚焦,异 url/裸开=新档)
     title: (params) =>
-      params.pageTitle ?? (params.url !== undefined ? webPageName(normalizeWebUrl(params.url)) : t('Browser', '浏览器')),
+      params.pageTitle ?? (params.url !== undefined ? webPageName(normalizeWebUrl(params.url)) : msg('tabs.registry.browser')),
     resolveKey: (params) => (params.url !== undefined ? normalizeWebUrl(params.url) : ''),
     singleton: false,
     render: (p) => (
@@ -481,13 +481,13 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // 「首条发送才 fork」:无 sideId=草稿页(复用同一页,类似欢迎页临时会话)——
     // SideChatDraft 收首条 → upgradeSideChat fork 主对话整档 → params 落 sideId 挂真 Chat,
     // 首条文本经 sideGoal/pendingGoal 播种落定自动提交
-    title: (params) => params.title ?? t('Side chat', '辅助对话'),
+    title: (params) => params.title ?? msg('tabs.registry.sideChat'),
     resolveKey: (params) => params.sideId ?? '',
     singleton: false,
     render: (p) =>
       p.params.sideId !== undefined && p.sideReady?.(p.params.sideId) === false ? (
         <div className="sx-sidechat">
-          <BoardEmptyState title={t('Restoring side chat…', '正在恢复辅助对话…')} />
+          <BoardEmptyState title={msg('tabs.registry.restoringSideChat')} />
         </div>
       ) : p.chatSinkRef !== undefined && p.params.sideId !== undefined ? (
         // G14.30 贴地壳:窄面板内 flex 列(头部/流区滚动/composer 钉底)
@@ -536,8 +536,8 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         // 防御面:无 upgrade 通道的旧装配/测试桩
         <div className="sx-sidechat">
           <BoardEmptyState
-            title={t('Side chat', '辅助对话')}
-            hint={t('A side discussion around the main chat.', '围绕主会话的辅助讨论。')}
+            title={msg('tabs.registry.sideChat')}
+            hint={msg('tabs.registry.sideChatHint')}
           />
         </div>
       ),
@@ -547,7 +547,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     group: 'content',
     // 产物库页签(spec §6):会话级聚合,跨 run 按 path 去重保留最新(含子 run);
     // 被动入口(轮末卡区节头链接)为主,「+」菜单不刻意推广
-    title: () => t('Artifacts', '产物'),
+    title: () => msg('tabs.registry.artifacts'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -570,7 +570,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // 「群隔离,去掉其他任何地方入口」):「+」菜单隐藏,侧栏/菜单/搜索入口全退役;
     // 注册表条目保留=存量页签照常渲染。
     group: 'tools',
-    title: () => t('Sunx board', 'Sunx 看板'),
+    title: () => msg('tabs.registry.sunxBoard'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => (
@@ -608,8 +608,8 @@ function SideChatDraft({ uid, sessionId, insert, insertContent, draftText, draft
   return (
     <div className="sx-sidechat sx-sidechat-draft">
       <div className="sx-sidechat-draft-head">
-        <h2>{t('Side chat', '辅助会话')}</h2>
-        <p role="status">{t('A side discussion around the main chat.', '围绕主会话的辅助讨论。')}</p>
+        <h2>{msg('tabs.registry.sideChatDraft')}</h2>
+        <p role="status">{msg('tabs.registry.sideChatHint')}</p>
       </div>
       <div className="composer sx-sidechat-draft-composer">
         <SideChatComposer conn={conn} sessionId={sessionId} root={root} bgTasks={bgTasks} board={board} insert={insert} insertContent={insertContent} busy={busy} onSend={send} initialText={draftText} draftRefContents={draftRefContents} onTextChange={onDraftText !== undefined ? (v) => onDraftText(uid, v) : undefined} onRefContentsChange={onDraftRefContents !== undefined ? (json) => onDraftRefContents(uid, json) : undefined} />

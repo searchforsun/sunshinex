@@ -3,7 +3,7 @@ import { AlarmClock, Clock, RefreshCw, Square } from 'lucide-react';
 import { AgentLogo } from '../components/agent-logo';
 import { extAgentIdOf } from '../ext-agent-logos';
 import type { TaskBoardState, Delegation, BoardTask } from '../projection';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { dateStampMs, fmtDurMs, markJumpHighlight, withMinSpin } from '../ui-util';
 import { BusyContent } from '../components/busy';
 import { BoardEmptyState } from './tab-bits';
@@ -85,7 +85,7 @@ function teamLabel(teamId: string, teams: readonly BoardTeamRef[]): string {
   const hit = teams.find((team) => team.teamId === teamId);
   if (hit !== undefined && hit.name !== '') return hit.name;
   if (teamId !== '') return teamId;
-  return t('Team', '团队');
+  return msg('tabs.board.teamFallback');
 }
 
   /** 一队一卡。已知团队（含尚无任务的空队）按 createdAt 新者在上；快照未列的 teamId 按 id 排在后面。 */
@@ -221,18 +221,18 @@ function TaskCard({
       <div className="tb-card-head">
         <div className="view-toggle" role="group" aria-label="task card view">
           <button type="button" aria-pressed={view === 'members'} className={view === 'members' ? 'active' : ''} onClick={() => setView('members')}>
-            {t('Members', '成员')}
+            {msg('common.field.members')}
           </button>
           <button type="button" aria-pressed={view === 'tasks'} className={view === 'tasks' ? 'active' : ''} onClick={() => setView('tasks')}>
-            {t('Tasks', '任务')}
+            {msg('tabs.board.tasks')}
           </button>
           <button type="button" aria-pressed={view === 'orchestration'} className={view === 'orchestration' ? 'active' : ''} onClick={() => setView('orchestration')}>
-            {t('Orchestration', '编排')}
+            {msg('tabs.board.orchestration')}
           </button>
         </div>
         <span className="tb-team-name">{group.name}</span>
         {headStamp > 0 && (
-          <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+          <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
             <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
             {dateStampMs(headStamp)}
           </span>
@@ -240,7 +240,7 @@ function TaskCard({
       </div>
       {view === 'members' ? (
         teamMembers.length === 0 ? (
-          <BoardEmptyState title={t('No members', '暂无成员')} />
+          <BoardEmptyState title={msg('tabs.board.noMembers')} />
         ) : (
           <ul className="tb-task-list" aria-label="member list">
             {teamMembers.map((m) => (
@@ -250,17 +250,17 @@ function TaskCard({
                   className="tb-task-main"
                   data-member-name={m.name}
                   aria-label={`${m.name}${m.busy ? ' [busy]' : ''}`}
-                  data-tip={t('Open subagent', '打开子智能体')}
+                  data-tip={msg('tabs.subagent.open')}
                   onClick={() => onOpenAgent?.(m.name, m.name)}
                 >
                   <span className={`tb-status-dot${m.busy ? ' task-status-running' : ' task-status-pending'}`} aria-hidden="true" />
                   <span className="tb-task-title">{m.name}</span>
                   <span className="tb-task-agent">
                     <AgentLogo external={extAgentIdOf(m.externalAgent, m.name)} size={14} />
-                    {m.busy ? t('busy', '忙碌') : t('idle', '空闲')}
+                    {m.busy ? msg('tabs.board.busy') : msg('tabs.board.idle')}
                   </span>
                   {typeof m.createdAt === 'number' && m.createdAt > 0 && (
-                    <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                    <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
                       <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
                       {dateStampMs(m.createdAt)}
                     </span>
@@ -283,7 +283,7 @@ function TaskCard({
                   type="button"
                   className="tb-task-main" data-task-id={task.id} data-task-title={task.title}
                   aria-label={`${task.id} [${task.status}] ${task.title}`}
-                  data-tip={agentName !== '' ? t('View subagent', '查看子智能体') : undefined}
+                  data-tip={agentName !== '' ? msg('tabs.board.viewSubagent') : undefined}
                   onClick={() => openTaskAgent(task)}
                 >
                   <span className={`tb-status-dot task-status-${task.status}`} aria-hidden="true" />
@@ -295,13 +295,13 @@ function TaskCard({
                     </span>
                   )}
                   {dur !== undefined && (
-                    <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
+                    <span className="bg-dur" data-tip={msg('tabs.common.elapsed')}>
                       <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
                       {fmtDurMs(dur)}
                     </span>
                   )}
                   {task.createdAt > 0 && (
-                    <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                    <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
                       <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
                       {dateStampMs(task.createdAt)}
                     </span>
@@ -311,9 +311,9 @@ function TaskCard({
                   <button
                     type="button"
                     className={`tb-stop${armedStop === task.id || stopping === task.id ? ' arm' : ''}`}
-                    aria-label={`${t('Stop', '停止')} ${task.id}`}
+                    aria-label={`${msg('expose.action.stop')} ${task.id}`}
                     aria-busy={stopping === task.id}
-                    data-tip={armedStop === task.id ? t('Click again to confirm', '再次点击确认') : t('Stop', '停止')}
+                    data-tip={armedStop === task.id ? msg('tabs.common.confirmAgain') : msg('expose.action.stop')}
                     disabled={stopping !== null}
                     onClick={() => {
                       if (stopping !== null) return;
@@ -342,7 +342,7 @@ function TaskCard({
       ) : (
         <div className="tb-dag-wrap">
           <div className="board-dag-scroll tb-dag-scroll">
-            <Suspense fallback={<div className="tb-dag-loading">{t('Loading graph…', '流程图加载中…')}</div>}>
+            <Suspense fallback={<div className="tb-dag-loading">{msg('tabs.board.loadingGraph')}</div>}>
               <TaskDag
                 tasks={group.tasks}
                 agentOf={(taskId) => {
@@ -383,7 +383,7 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
     setRefreshing(true);
     void withMinSpin(onRefresh())
       .then(() => setActError(''))
-      .catch((err: unknown) => setActError(`${t('Refresh failed', '刷新失败')}: ${err instanceof Error ? err.message : String(err)}`))
+      .catch((err: unknown) => setActError(`${msg('tabs.board.refreshFailed')}: ${err instanceof Error ? err.message : String(err)}`))
       .finally(() => setRefreshing(false));
   };
   // 正文打开 / 工具行定位:主动拉快照(成员名册仅快照有;busy 靠 delegation 直播)
@@ -399,7 +399,7 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
   }, [focus?.nonce]);
   const bar = onRefresh !== undefined && (
     <div className="insight-bar tb-board-bar">
-      <button type="button" className="sx-changes-act" aria-label="refresh" data-tip={refreshing ? t('Refreshing…', '刷新中…') : t('Refresh', '刷新')} disabled={refreshing} onClick={refresh}>
+      <button type="button" className="sx-changes-act" aria-label="refresh" data-tip={refreshing ? msg('tabs.board.refreshing') : msg('common.action.refresh')} disabled={refreshing} onClick={refresh}>
         <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
       </button>
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
@@ -466,8 +466,8 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
         {bar}
         <div className="taskboard-cards" aria-label="agent teams" ref={rootRef}>
           <BoardEmptyState
-            title={t('Agent teams is empty', '智能体团队为空')}
-            hint={t('Teams appear here once agents create them.', '智能体创建团队后会显示在这里。')}
+            title={msg('tabs.board.agentTeamsEmpty')}
+            hint={msg('tabs.board.agentTeamsHint')}
           />
         </div>
       </div>

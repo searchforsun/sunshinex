@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Search, X, FileText } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { FileIcon, hasFileTypeIcon } from '../file-icon';
 import { TAB_ICONS, tabEntry } from './registry';
@@ -47,12 +47,12 @@ interface TabSearchPopProps {
 function fmtAge(ts: number | undefined, now: number): string {
   if (ts === undefined || ts <= 0) return ''; // 0=盘档未知时刻:留空
   const s = Math.max(0, Math.floor((now - ts) / 1000));
-  if (s < 60) return t('just now', '刚刚');
+  if (s < 60) return msg('tabs.tabsearch.justNow');
   const m = Math.floor(s / 60);
-  if (m < 60) return t(`${m}m`, `${m}分`);
+  if (m < 60) return msg('tabs.tabsearch.ageMinutes', { m });
   const h = Math.floor(m / 60);
-  if (h < 24) return t(`${h}h`, `${h}小时`);
-  return t(`${Math.floor(h / 24)}d`, `${Math.floor(h / 24)}天`);
+  if (h < 24) return msg('tabs.tabsearch.ageHours', { h });
+  return msg('tabs.tabsearch.ageDays', { d: Math.floor(h / 24) });
 }
 
 export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseTab, onReopen, onDone }: TabSearchPopProps): JSX.Element {
@@ -143,14 +143,14 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
     return <Icon size={16} strokeWidth={1.75} />;
   };
   return (
-    <div ref={rootRef} className="sx-tabsearch" role="dialog" aria-label={t('Search tabs', '搜索标签页')}>
+    <div ref={rootRef} className="sx-tabsearch" role="dialog" aria-label={msg('tabs.strip.searchTabs')}>
       <div className="sx-tabsearch-head">
         <Search size={14} strokeWidth={1.75} aria-hidden="true" />
         <input
           ref={inputRef}
           value={q}
-          placeholder={t('Search tabs…', '搜索标签页…')}
-          aria-label={t('Search tabs', '搜索标签页')}
+          placeholder={msg('tabs.tabsearch.searchPlaceholder')}
+          aria-label={msg('tabs.strip.searchTabs')}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -164,15 +164,15 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
       </div>
       <SearchCatBar
         cats={[
-          { id: 'all', en: 'All', zh: '全部' },
-          { id: 'open', en: 'Open tabs', zh: '打开的标签页' },
-          { id: 'closed', en: 'Recently closed', zh: '最近关闭' },
+          { id: 'all', en: msg('common.field.all'), zh: msg('common.field.all') },
+          { id: 'open', en: msg('tabs.tabsearch.catOpen'), zh: msg('tabs.tabsearch.catOpen') },
+          { id: 'closed', en: msg('tabs.tabsearch.catClosed'), zh: msg('tabs.tabsearch.catClosed') },
         ]}
         active={cat}
         onPick={pickCat}
       />
       <div className="sx-tabsearch-body">
-        {showOpen && openRows.length > 0 && <SearchSectionHead label={t('Open tabs', '打开的标签页')} />}
+        {showOpen && openRows.length > 0 && <SearchSectionHead label={msg('tabs.tabsearch.catOpen')} />}
         {showOpen && openRows.map(({ tab, title }, i) => (
           <div
             key={tab.uid}
@@ -191,7 +191,7 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
             <span className="sx-tabsearch-time">{fmtAge(tab.createdAt, now)}</span>
             <span
               role="button"
-              aria-label={`${t('Close tab', '关闭标签')} ${title}`}
+              aria-label={`${msg('tabs.tabsearch.closeTab')} ${title}`}
               className="sx-tabsearch-close"
               onClick={(e) => {
                 e.stopPropagation();
@@ -208,7 +208,7 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
             </span>
           </div>
         ))}
-        {showClosed && closedRows.length > 0 && <SearchSectionHead label={t('Recently closed', '最近关闭的标签页')} />}
+        {showClosed && closedRows.length > 0 && <SearchSectionHead label={msg('tabs.tabsearch.closedHead')} />}
         {showClosed && closedRows.map(({ closed, index, title }, i) => {
           const idx = closedOffset + i;
           return (
@@ -231,7 +231,7 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
             </div>
           );
         })}
-        {entries.length === 0 && <div className="sx-tabsearch-empty">{t('No matching tabs', '无匹配标签页')}</div>}
+        {entries.length === 0 && <div className="sx-tabsearch-empty">{msg('tabs.tabsearch.noMatches')}</div>}
       </div>
     </div>
   );

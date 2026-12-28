@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Folder } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { DirPickerResp } from '../connection';
 
 /**
@@ -119,9 +119,9 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
     <div className="dirbrowse-panel">
       <div className="dirpicker-custom">
         <input
-          aria-label={t('Directory path', '目录路径')}
+          aria-label={msg('dir.picker.field.path')}
           value={inputPath}
-          placeholder={t('or type an absolute path', '或输入绝对路径')}
+          placeholder={msg('dir.picker.placeholder.customPath')}
           spellCheck={false}
           onChange={(e) => setCustom(e.target.value)}
           onKeyDown={(e) => {
@@ -132,7 +132,7 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
           }}
         />
         <button type="button" disabled={inputPath.trim() === '' || loading} onClick={go}>
-          {t('Jump', '跳转')}
+          {msg('dir.picker.action.jump')}
         </button>
         {hiddenToggle && (
           <button
@@ -141,7 +141,7 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
             aria-pressed={showHidden}
             onClick={() => setShowHidden((v) => !v)}
           >
-            {showHidden ? t('Collapse hidden directories', '收起隐藏目录') : t('Show hidden directories', '显示隐藏目录')}
+            {showHidden ? msg('dir.picker.action.hideHidden') : msg('dir.picker.action.showHidden')}
           </button>
         )}
       </div>
@@ -156,7 +156,7 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
             {/* 上级行与其他条目同形:文件夹图标 + .. */}
             <button type="button" className="dir-parent" disabled={atRoot} onClick={() => loadAt(current.parent)}>
               <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('..', '..')}
+              {msg('dir.picker.action.parent')}
             </button>
           </li>
         )}
@@ -176,18 +176,18 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
         {current !== null && dirs.length === 0 && (
           <li className="dir-empty">
             {filteredCount
-              ? t('No visible subdirectories — toggle hidden directories', '无可见子目录——可开启「显示隐藏目录」')
-              : t('No subdirectories', '无子目录')}
+              ? msg('dir.picker.empty.hiddenDirs')
+              : msg('dir.picker.empty.dirs')}
           </li>
         )}
         {current === null && loading && (
-          <li className="dir-empty">{t('Loading…', '加载中…')}</li>
+          <li className="dir-empty">{msg('common.status.loading')}</li>
         )}
       </ul>
       {!hideConfirm && (
         <footer className="dirpicker-foot">
           <button type="button" className="primary" disabled={!canConfirm} onClick={() => onConfirm?.(custom.trim() !== '' ? custom.trim() : (current?.path ?? ''))}>
-            {confirmLabel ?? t('Choose this directory', '选择此目录')}
+            {confirmLabel ?? msg('dir.picker.action.chooseThis')}
           </button>
         </footer>
       )}

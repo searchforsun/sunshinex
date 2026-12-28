@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Plus, SquareTerminal, X } from 'lucide-react';
 import type { Connection } from '../connection';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { pathBasename } from '../ui-util';
 import { TerminalTab } from './TerminalTab';
@@ -73,7 +73,7 @@ const lsWrite = (key: string, value: unknown): void => {
 
 /** 会话首开缺省:一签,名=项目名(无编号);二签起=项目名+序号(用户裁定「不是 终端123,是项目名123」) */
 const defaultTab = (root: string, n: number): DockTab => {
-  const base = pathBasename(root || '') || t('Terminal', '终端');
+  const base = pathBasename(root || '') || msg('tabs.terminal.title');
   return { uid: `dock-term-${n}`, name: n === 1 ? base : `${base}${n}` };
 };
 
@@ -170,7 +170,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
 
   const activeTab = tabs.find((x) => x.uid === active) ?? tabs[0];
 
-  /** + 追加新签并激活(uid 序号续号,名字 t() 随语言) */
+  /** + 追加新签并激活(uid 序号续号,名字 msg() 随语言) */
   const addTab = useCallback((): void => {
     const { uid, n } = nextUidOf(tabs);
     setTabs((cur) => [...cur, defaultTab(root ?? '', n)]);
@@ -194,7 +194,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
   const commitRename = useCallback((): void => {
     if (renaming === null) return;
     const uid = renaming;
-    const name = renameDraft.trim().slice(0, 40) || t('Terminal', '终端');
+    const name = renameDraft.trim().slice(0, 40) || msg('tabs.terminal.title');
     setRenaming(null);
     setTabs((cur) => cur.map((x) => (x.uid === uid ? { ...x, name } : x)));
   }, [renaming, renameDraft]);
@@ -221,7 +221,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
         className="terminal-dock-handle"
         role="separator"
         aria-orientation="horizontal"
-        aria-label={t('Resize terminal dock', '拖动调整终端下栏高度')}
+        aria-label={msg('tabs.terminaldock.resize')}
         onPointerDown={onHandlePointerDown}
         onPointerMove={onHandlePointerMove}
         onPointerUp={onHandlePointerUp}
@@ -280,7 +280,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
                 autoFocus
                 value={renameDraft}
                 maxLength={40}
-                aria-label={t('Rename terminal tab', '重命名终端标签')}
+                aria-label={msg('tabs.terminaldock.rename')}
                 onChange={(e) => setRenameDraft(e.target.value)}
                 onBlur={commitRename}
                 onKeyDown={(e) => {
@@ -310,14 +310,14 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
               type="button"
               className="sx-iconbtn terminal-dock-tab-close"
               aria-label={`close terminal ${x.name}`}
-              data-tip={t('Close tab', '关闭标签')}
+              data-tip={msg('tabs.tabsearch.closeTab')}
               onClick={() => removeTab(x.uid)}
             >
               <X size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         ))}
-        <button type="button" className="sx-iconbtn terminal-dock-add" aria-label="add terminal" data-tip={t('New terminal', '新建终端')} onClick={addTab}>
+        <button type="button" className="sx-iconbtn terminal-dock-add" aria-label="add terminal" data-tip={msg('tabs.terminaldock.new')} onClick={addTab}>
           <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>
         {/* 面板 ×:只收面板不 kill pty/不清标签档——再点入口原样恢复(同 uid 重连 replay) */}
@@ -325,7 +325,7 @@ export function TerminalDock({ conn, sessionId, root, ptyIdFor, onPtyAllocated, 
           type="button"
           className="sx-iconbtn terminal-dock-close"
           aria-label="close terminal dock"
-          data-tip={t('Hide terminal', '收起终端')}
+          data-tip={msg('tabs.terminaldock.hide')}
           onClick={() => {
             setRenaming(null);
             onHide();

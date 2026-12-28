@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react';
 import { ArrowDown, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { chaseScrollBottom, fmtTokens, messageTimeMs } from '../ui-util';
 import type { AgentActivity } from './agent-activity';
 import type { TaskBoardState } from '../projection';
@@ -92,7 +92,7 @@ const TranscriptUserBubble = memo(function TranscriptUserBubble({ text, insert, 
         {ts !== undefined && <span className="user-time">{messageTimeMs(ts)}</span>}
         <TipButton
           className="user-action"
-          tip={copied ? t('Copied', '已复制') : t('Copy', '复制')}
+          tip={copied ? msg('common.status.copied') : msg('common.action.copy')}
           label="Copy"
           icon={copied ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
           onClick={onCopy}
@@ -125,8 +125,8 @@ function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
       : undefined;
   const dur = sec !== undefined ? runElapsed(sec) : undefined;
   const status = streaming
-    ? dur !== undefined ? t(`Running ${dur}`, `运行中 ${dur}`) : t('Running', '运行中')
-    : dur !== undefined ? t(`Worked for ${dur}`, `已运行 ${dur}`) : t('Worked', '已运行');
+    ? dur !== undefined ? msg('tabs.agenttranscript.running', { dur }) : msg('common.status.running')
+    : dur !== undefined ? msg('tabs.agenttranscript.workedFor', { dur }) : msg('tabs.agenttranscript.worked');
   const inner = (
     <>
       <span className="sx-agent-ext-brand-logo" aria-hidden="true" dangerouslySetInnerHTML={{ __html: logo }} />
@@ -145,7 +145,7 @@ function ExtRoundBrand({ logo, name, run, hasProcess, collapsed, onToggle }: {
         type="button"
         className="sx-agent-ext-brand sx-agent-ext-brand-round sx-agent-ext-brand-toggle"
         aria-expanded={!collapsed}
-        aria-label={collapsed ? t('Expand tool and thinking rows', '展开工具与思考行') : t('Collapse tool and thinking rows', '收起工具与思考行')}
+        aria-label={collapsed ? msg('tabs.agenttranscript.expandRows') : msg('tabs.agenttranscript.collapseRows')}
         onClick={onToggle}
       >
         {inner}
@@ -390,8 +390,8 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
             {brandFallbackEl}
             {userText === '' ? (
               <BoardEmptyState
-                title={t('No agent activity', '无活动记录')}
-                hint={t('This agent has no activity in this session.', '该子智能体在本会话内暂无活动记录。')}
+                title={msg('tabs.agenttranscript.emptyTitle')}
+                hint={msg('tabs.agenttranscript.emptyHint')}
               />
             ) : null}
           </>
@@ -402,7 +402,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
             <span className="run-spinner" aria-hidden="true" />
-            {usageOn && <span>{t(`${liveSteps} steps`, `${liveSteps} 步`)}</span>}
+            {usageOn && <span>{msg('tabs.agenttranscript.liveSteps', { steps: liveSteps })}</span>}
             {usageOn && <span>{fmtTokens(liveTokens)}</span>}
           </div>
         )}
@@ -413,7 +413,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
           type="button"
           className="jump-down sx-agent-jump"
           aria-label="scroll to bottom"
-          data-tip={t('Scroll to bottom', '回到底部')}
+          data-tip={msg('tabs.agenttranscript.scrollToBottom')}
           onClick={() => {
             const el = bodyRef.current;
             // 迭代校正(同主对话):CV 估算高一次 scrollTo 落点偏短要连点多次

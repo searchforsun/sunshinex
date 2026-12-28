@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import type { Connection, TreeEntry, TreeSearchHit } from '../connection';
 import type { TabTypeId, TabParams } from './tab-state';
 import { FileIcon } from '../file-icon';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { joinWsPath } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import { SearchCatBar, useSearchListNav } from '../search-kit';
@@ -507,14 +507,14 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
    *  口径:ignored 整行灰/文件字母徽标/目录聚合圆点。 */
   const renderSearch = (): JSX.Element => {
     if (search.status === 'loading') {
-      return <div className="sx-tree-row sx-tree-status">{t('Searching…', '搜索中…')}</div>;
+      return <div className="sx-tree-row sx-tree-status">{msg('tabs.directory.searching')}</div>;
     }
     if (search.status === 'error') {
       return <div className="sx-tree-row sx-tree-error">{search.message}</div>;
     }
     if (search.status === 'idle') return renderLevel('', 0); // 不可达(调用面 idle 才走树面)——类型收窄兜底
     if (shownHits.length === 0) {
-      return <div className="sx-tree-row sx-tree-status">{t('No matches', '无匹配')}</div>;
+      return <div className="sx-tree-row sx-tree-status">{msg('tabs.directory.noMatches')}</div>;
     }
     return (
       <>
@@ -565,7 +565,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
             </button>
           );
         })}
-        {search.truncated && <div className="sx-tree-row sx-tree-truncated">…{t('truncated', '已截断')}</div>}
+        {search.truncated && <div className="sx-tree-row sx-tree-truncated">…{msg('tabs.directory.truncated')}</div>}
       </>
     );
   };
@@ -578,7 +578,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
     if (st.status === 'loading') {
       return (
         <div className="sx-tree-row sx-tree-status" style={indent(depth)} key={`${dirPath}\u0000loading`}>
-          {t('Loading…', '加载中…')}
+          {msg('common.status.loading')}
         </div>
       );
     }
@@ -660,7 +660,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
         })}
         {st.truncated && (
           <div className="sx-tree-row sx-tree-truncated" style={indent(depth)}>
-            …{t('truncated', '已截断')}
+            …{msg('tabs.directory.truncated')}
           </div>
         )}
       </Fragment>
@@ -676,18 +676,18 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
           用户裁定「侧栏本地和远程的目录都能打开」) + 刷新/全部折叠 */}
       {wsName !== undefined && (
         <div className="sx-tree-head">
-          <span className="sx-tree-head-name" data-tip={dev === 'local' ? localBase || t('This PC', '此电脑') : root}>
-            {dev === 'local' ? t('This PC', '此电脑') : wsName}
+          <span className="sx-tree-head-name" data-tip={dev === 'local' ? localBase || msg('common.field.thisPc') : root}>
+            {dev === 'local' ? msg('common.field.thisPc') : wsName}
           </span>
           <span className="sx-tree-head-actions">
             {isRemote && (
-              <span className="sx-tree-devseg" role="group" aria-label={t('Browse device', '浏览设备')}>
+              <span className="sx-tree-devseg" role="group" aria-label={msg('tabs.directory.browseDevice')}>
                 <button
                   type="button"
                   className={`sx-tree-devbtn${dev === 'session' ? ' active' : ''}`}
                   aria-pressed={dev === 'session'}
-                  aria-label={t('Remote host', '远程主机')}
-                  data-tip={t('Browse remote host', '浏览远程主机')}
+                  aria-label={msg('tabs.directory.remoteHost')}
+                  data-tip={msg('tabs.directory.browseRemote')}
                   onClick={() => setDev('session')}
                 >
                   <Cloud size={14} strokeWidth={1.75} />
@@ -696,18 +696,18 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
                   type="button"
                   className={`sx-tree-devbtn${dev === 'local' ? ' active' : ''}`}
                   aria-pressed={dev === 'local'}
-                  aria-label={t('This PC', '此电脑')}
-                  data-tip={t('Browse this PC', '浏览此电脑')}
+                  aria-label={msg('common.field.thisPc')}
+                  data-tip={msg('tabs.directory.browseThisPc')}
                   onClick={() => setDev('local')}
                 >
                   <Monitor size={14} strokeWidth={1.75} />
                 </button>
               </span>
             )}
-            <button type="button" className="sx-iconbtn" aria-label="refresh" aria-busy={refreshing} data-tip={t('Refresh', '刷新')} disabled={refreshing} onClick={refresh}>
+            <button type="button" className="sx-iconbtn" aria-label="refresh" aria-busy={refreshing} data-tip={msg('common.action.refresh')} disabled={refreshing} onClick={refresh}>
               <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
             </button>
-            <button type="button" className="sx-iconbtn" aria-label="collapse all" data-tip={t('Collapse All', '全部折叠')} onClick={collapseAll}>
+            <button type="button" className="sx-iconbtn" aria-label="collapse all" data-tip={msg('tabs.directory.collapseAll')} onClick={collapseAll}>
               <ChevronsDownUp size={14} strokeWidth={1.75} />
             </button>
           </span>
@@ -723,7 +723,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
             ref={hitInputRef}
             aria-label="filter files"
             value={filter}
-            placeholder={t('Search files…', '搜索文件…')}
+            placeholder={msg('tabs.directory.searchPlaceholder')}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
@@ -742,9 +742,9 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
         {filter.trim() !== '' && (
           <SearchCatBar
             cats={[
-              { id: 'all', en: 'All', zh: '全部' },
-              { id: 'file', en: 'Files', zh: '文件' },
-              { id: 'dir', en: 'Folders', zh: '目录' },
+              { id: 'all', en: msg('common.field.all'), zh: msg('common.field.all') },
+              { id: 'file', en: msg('tabs.directory.catFiles'), zh: msg('tabs.directory.catFiles') },
+              { id: 'dir', en: msg('tabs.directory.catFolders'), zh: msg('tabs.directory.catFolders') },
             ]}
             active={hitCat}
             onPick={pickHitCat}

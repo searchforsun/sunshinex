@@ -8,6 +8,7 @@ import { commonMessages } from './common';
 import { dirPickerMessages } from './dir-picker';
 import { errorMessages } from './errors';
 import { exposeMessages } from './expose';
+import { filesMessages } from './files';
 import { mcpMessages } from './mcp';
 import { noticeMessages } from './notices';
 import { pluginMessages } from './plugin';
@@ -24,6 +25,7 @@ import { shellMessages } from './shell';
 import { storageMessages } from './storage';
 import { sunxMessages } from './sunx';
 import { teamMessages } from './team';
+import { tabsMessages } from './tabs';
 import { tuiMessages } from './tui';
 import { voiceMessages } from './voice';
 import { welcomeMessages } from './welcome';
@@ -39,6 +41,7 @@ export const MESSAGES = {
   ...dirPickerMessages,
   ...errorMessages,
   ...exposeMessages,
+  ...filesMessages,
   ...noticeMessages,
   ...pluginMessages,
   ...projectOpsMessages,
@@ -54,6 +57,7 @@ export const MESSAGES = {
   ...storageMessages,
   ...sunxMessages,
   ...teamMessages,
+  ...tabsMessages,
   ...tuiMessages,
   ...voiceMessages,
   ...welcomeMessages,

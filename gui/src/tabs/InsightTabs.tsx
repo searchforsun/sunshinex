@@ -9,7 +9,7 @@ import { useCopyFeedback } from '../use-copy-feedback';
 import { MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS, keepUrl } from '../pages/Chat';
 import type { Connection } from '../connection';
 import type { BgTaskRow } from '../projection';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { TabParams, TabTypeId } from './tab-state';
 import { markJumpHighlight, shortStampMs, withMinSpin } from '../ui-util';
 import { ClampBlock } from '../clamp-block';
@@ -158,7 +158,7 @@ export function BgTasksTab({
     void withMinSpin(
       conn.taskStop(sessionId, id)
         .then(() => { setActError(''); return onRefresh?.(); })
-        .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`)),
+        .catch((err: unknown) => setActError(`${msg('tabs.bgtasks.stopFailed')}: ${err instanceof Error ? err.message : String(err)}`)),
     ).finally(() => setStopping(''));
   };
   const rows = [...liveRows].sort((a, b) => b.startedAt - a.startedAt);
@@ -170,7 +170,7 @@ export function BgTasksTab({
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {rows.length === 0 && (
-        <BoardEmptyState title={t('No background tasks', '暂无后台任务')} hint={t('Background exec/spawn tasks will appear here.', '后台 exec/spawn 任务会显示在这里。')} />
+        <BoardEmptyState title={msg('tabs.bgtasks.emptyTitle')} hint={msg('tabs.bgtasks.emptyHint')} />
       )}
       {rows.length > 0 && (
         <div className="todo-cards" aria-label="background tasks">
@@ -197,7 +197,7 @@ export function BgTasksTab({
                   role="button"
                   tabIndex={0}
                   aria-expanded={isSub ? undefined : open}
-                  data-tip={isSub ? t('Open subagent', '打开子智能体') : undefined}
+                  data-tip={isSub ? msg('tabs.subagent.open') : undefined}
                   onClick={onHead}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -221,7 +221,7 @@ export function BgTasksTab({
                       className={`sx-changes-act bg-act${armedId === r.id || stopping === r.id ? ' arm' : ''}`}
                       aria-label={`stop ${r.id}`}
                       aria-busy={stopping === r.id}
-                      data-tip={armedId === r.id ? t('Click again to confirm', '再次点击确认') : t('Stop', '停止')}
+                      data-tip={armedId === r.id ? msg('tabs.common.confirmAgain') : msg('expose.action.stop')}
                       disabled={stopping !== ''}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -239,11 +239,11 @@ export function BgTasksTab({
                     </button>
                   )}
                   {/* 耗时右侧(「时间放右侧,创建时间之前」):开头位退役 */}
-                  <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
+                  <span className="bg-dur" data-tip={msg('tabs.common.elapsed')}>
                     <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
                     {durOf(r)}
                   </span>
-                  <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                  <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
                     <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
                     {shortStampMs(r.startedAt)}
                   </span>
@@ -268,7 +268,7 @@ export function BgTasksTab({
                             <span className="exec-output">
                               {stripAnsi(r.outputTail)}
                               {r.outputTruncated === true && `
-…${t('output truncated (showing last 4KB)', '输出已截断(仅示末 4KB)')}`}
+…${msg('tabs.bgtasks.outputTruncated')}`}
                             </span>
                           </>
                         )}
@@ -277,7 +277,7 @@ export function BgTasksTab({
                         <TipButton
                           className="sx-changes-act"
                           label={`copy command ${r.id}`}
-                          tip={copied(r.id) ? t('Copied', '已复制') : t('Copy command', '复制命令')}
+                          tip={copied(r.id) ? msg('common.status.copied') : msg('tabs.common.copyCommand')}
                           icon={copied(r.id) ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
                           onClick={() => copyCmd(r.id, r.label)}
                         />
@@ -349,7 +349,7 @@ export function MemoryTab({
         setActError('');
         reload();
       }).catch((err: unknown) => {
-        setActError(`${t('Delete failed', '删除失败')}: ${err instanceof Error ? err.message : String(err)}`);
+        setActError(`${msg('tabs.common.deleteFailed')}: ${err instanceof Error ? err.message : String(err)}`);
       }),
     ).finally(() => setDeleting(null));
   };
@@ -361,10 +361,10 @@ export function MemoryTab({
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {root === '' && (
-        <BoardEmptyState title={t('No project selected', '未选择项目')} hint={t('Select a project to view memory', '选择项目后可查看记忆')} />
+        <BoardEmptyState title={msg('tabs.insight.noProject')} hint={msg('tabs.memory.emptyHintProject')} />
       )}
       {root !== '' && data !== null && data.length === 0 && (
-        <BoardEmptyState title={t('No persistent memory yet', '暂无持久记忆')} hint={t('Memories saved by the agent will appear here.', '智能体保存的记忆会显示在这里。')} />
+        <BoardEmptyState title={msg('tabs.memory.emptyTitle')} hint={msg('tabs.memory.emptyHint')} />
       )}
       {root !== '' && data !== null && data.length > 0 && (
         <ul className="mem-list">
@@ -399,7 +399,7 @@ export function MemoryTab({
                   className={`sx-changes-act mem-del${armSlug === m.slug || deleting === m.slug ? ' arm' : ''}`}
                   aria-label={armSlug === m.slug ? `confirm delete ${m.slug}` : `delete ${m.slug}`}
                   aria-busy={deleting === m.slug}
-                  data-tip={armSlug === m.slug ? t('Click again to confirm', '再次点击确认') : t('Delete', '删除')}
+                  data-tip={armSlug === m.slug ? msg('tabs.common.confirmAgain') : msg('common.action.delete')}
                   disabled={deleting !== null}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -502,7 +502,7 @@ export function LearnedSkillsTab({
     void withMinSpin(
       conn.skillsRemove(root, id)
         .then(() => { setActError(''); return reload(); })
-        .catch((err: unknown) => setActError(`${t('Delete failed', '删除失败')}: ${err instanceof Error ? err.message : String(err)}`)),
+        .catch((err: unknown) => setActError(`${msg('tabs.common.deleteFailed')}: ${err instanceof Error ? err.message : String(err)}`)),
     ).finally(() => setDeleting(null));
   };
   return (
@@ -513,10 +513,10 @@ export function LearnedSkillsTab({
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {root === '' && (
-        <BoardEmptyState title={t('No project selected', '未选择项目')} hint={t('Select a project to view learned skills', '选择项目后可查看学习技能')} />
+        <BoardEmptyState title={msg('tabs.insight.noProject')} hint={msg('tabs.learned.emptyHintProject')} />
       )}
       {root !== '' && data !== null && learned.length === 0 && (
-        <BoardEmptyState title={t('No learned skills yet', '暂无学习技能')} hint={t('Skills the agent learns will appear here.', '智能体学到的技能会显示在这里。')} />
+        <BoardEmptyState title={msg('tabs.learned.emptyTitle')} hint={msg('tabs.learned.emptyHint')} />
       )}
       {learned.length > 0 && (
         <ul className="mem-list" ref={listRef}>
@@ -543,7 +543,7 @@ export function LearnedSkillsTab({
                   className={`sx-changes-act mem-del${armId === s.id || deleting === s.id ? ' arm' : ''}`}
                   aria-label={armId === s.id ? `confirm delete ${s.id}` : `delete ${s.id}`}
                   aria-busy={deleting === s.id}
-                  data-tip={armId === s.id ? t('Click again to confirm', '再次点击确认') : t('Delete', '删除')}
+                  data-tip={armId === s.id ? msg('tabs.common.confirmAgain') : msg('common.action.delete')}
                   disabled={deleting !== null}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -571,7 +571,7 @@ export function LearnedSkillsTab({
                   ) : (
                     <ClampBlock className="mem-body-text mem-body-md">
                       <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl}>
-                        {normalizeMarkdownLinkPaths(s.description ?? t('(no description)', '(无描述)'))}
+                        {normalizeMarkdownLinkPaths(s.description ?? msg('tabs.learned.noDescription'))}
                       </ReactMarkdown>
                     </ClampBlock>
                   )}
@@ -657,7 +657,7 @@ export function SubagentsTab({
     const op = r.origin === 'async' ? conn.taskStop(sessionId, r.key) : conn.sessionInterrupt(sessionId);
     void withMinSpin(
       op.then(() => { setActError(''); return onRefresh?.(); })
-        .catch((err: unknown) => setActError(`${t('Stop failed', '停止失败')}: ${err instanceof Error ? err.message : String(err)}`)),
+        .catch((err: unknown) => setActError(`${msg('tabs.bgtasks.stopFailed')}: ${err instanceof Error ? err.message : String(err)}`)),
     ).finally(() => setStopping(''));
   };
   const rowRefs = useRef(new Map<string, HTMLElement>());
@@ -679,14 +679,14 @@ export function SubagentsTab({
   const durOf = (r: import('../pages/chat/use-chat-derived').SubagentListRow): string =>
     fmtDur(Math.max(0, (r.endedAt ?? now) - r.ts));
   return (
-    <div className="insight-tab" aria-label={t('Subagents', '子智能体')}>
+    <div className="insight-tab" aria-label={msg('tabs.subagents.title')}>
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {chrono.length === 0 ? (
-        <BoardEmptyState title={t('No subagents yet', '暂无子智能体')} hint={t('Sync and background subagents will appear here.', '同步与后台子智能体会显示在这里。')} />
+        <BoardEmptyState title={msg('tabs.subagents.emptyTitle')} hint={msg('tabs.subagents.emptyHint')} />
       ) : (
         <div className="todo-cards" aria-label="subagents">
           {chrono.map((r) => {
@@ -726,7 +726,7 @@ export function SubagentsTab({
                       className={`sx-changes-act bg-act${armedId === r.key || stopping === r.key ? ' arm' : ''}`}
                       aria-label={`stop ${r.key}`}
                       aria-busy={stopping === r.key}
-                      data-tip={armedId === r.key ? t('Click again to confirm', '再次点击确认') : r.origin === 'sync' ? t('Stop (interrupts the running turn)', '停止（将中止本轮运行）') : t('Stop', '停止')}
+                      data-tip={armedId === r.key ? msg('tabs.common.confirmAgain') : r.origin === 'sync' ? msg('tabs.subagents.stopInterrupts') : msg('expose.action.stop')}
                       disabled={stopping !== ''}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -743,11 +743,11 @@ export function SubagentsTab({
                       </BusyContent>
                     </button>
                   )}
-                  <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
+                  <span className="bg-dur" data-tip={msg('tabs.common.elapsed')}>
                     <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
                     {durOf(r)}
                   </span>
-                  <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                  <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
                     <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
                     {shortStampMs(r.ts)}
                   </span>

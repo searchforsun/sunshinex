@@ -4,7 +4,7 @@ import { pathBasename, withMinSpin } from '../ui-util';
 import { Check, ChevronDown, ChevronUp, GitBranch, GitCommitVertical, Loader2, Plus, RefreshCw, Undo2, Upload } from 'lucide-react';
 import { DiffLines } from '../diff-lines';
 import { FileIcon } from '../file-icon';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { BusyContent } from '../components/busy';
 import type { Connection } from '../connection';
 import type { TabParams } from './tab-state';
@@ -212,7 +212,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
       loadBranches();
       notifyGitChanged();
     },
-    onError: (msg) => setResult({ ok: false, text: `${t('Branch switch failed', '切换分支失败')}: ${msg}` }),
+    onError: (err) => setResult({ ok: false, text: `${msg('tabs.diff.branchSwitchFailed')}: ${err}` }),
   });
 
   const actBtn = (o: { label: string; icon: JSX.Element; onClick: () => void; disabled?: boolean; armKey?: string }): JSX.Element => {
@@ -222,7 +222,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
         type="button"
         className={`sx-changes-act${isArmed ? ' arm' : ''}`}
         aria-label={o.label}
-        data-tip={isArmed ? `${t('Confirm', '确认')}${o.label}` : o.label}
+        data-tip={isArmed ? `${msg('tabs.diff.confirmArm')}${o.label}` : o.label}
         disabled={o.disabled === true || busy !== null}
         onClick={(e) => {
           e.stopPropagation();
@@ -244,7 +244,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
         const key = `${area}:${f.path}`;
         const open = openKey === key;
         const c = contents[key];
-        const revertLabel = area === 'staged' ? t('Unstage', '撤销暂存') : t('Discard', '撤销改动');
+        const revertLabel = area === 'staged' ? msg('tabs.diff.unstage') : msg('tabs.diff.discard');
         return (
           <div key={key} className={`sx-change${open ? ' open' : ''}`}>
             <div className="sx-change-row" role="button" tabIndex={-1} aria-expanded={open} onClick={() => toggle(area, f.path)}>
@@ -252,7 +252,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
               <button
                 type="button"
                 className="sx-change-name"
-                data-tip={t('Open file', '打开文件')}
+                data-tip={msg('tabs.diff.openFile')}
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenFile?.(f.path);
@@ -303,7 +303,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
               className="sx-changes-branch sx-changes-branch-btn"
               aria-label="review branch"
               aria-expanded={branchOpen}
-              data-tip={t('Switch branch', '切换分支')}
+              data-tip={msg('sidebar.branch.switchAria')}
               onClick={() => {
                 if (!branchOpen) loadBranches();
                 setBranchOpen((v) => !v);
@@ -347,11 +347,11 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
             onClick={() => setFilterOpen((v) => !v)}
           >
             {areaFilter === 'staged' ? <CircleDot size={14} strokeWidth={1.75} aria-hidden="true" /> : <Circle size={14} strokeWidth={1.75} aria-hidden="true" />}
-            <span className="sx-changes-branch-name">{areaFilter === 'staged' ? t('Staged', '已暂存') : t('Unstaged', '未暂存')}</span>
+            <span className="sx-changes-branch-name">{areaFilter === 'staged' ? msg('tabs.diff.staged') : msg('tabs.diff.unstaged')}</span>
             <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
           {filterOpen && (
-            <div className="sx-menu-pop branch-pop sx-area-pop" role="menu" aria-label={t('Changes area', '改动区')}>
+            <div className="sx-menu-pop branch-pop sx-area-pop" role="menu" aria-label={msg('tabs.diff.changesArea')}>
               {(['staged', 'unstaged'] as const).map((a) => (
                 <button
                   key={a}
@@ -365,7 +365,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                   }}
                 >
                   {a === 'staged' ? <CircleDot size={14} strokeWidth={1.75} aria-hidden="true" /> : <Circle size={14} strokeWidth={1.75} aria-hidden="true" />}
-                  <span className="branch-pop-name">{a === 'staged' ? t('Staged', '已暂存') : t('Unstaged', '未暂存')}</span>
+                  <span className="branch-pop-name">{a === 'staged' ? msg('tabs.diff.staged') : msg('tabs.diff.unstaged')}</span>
                   {areaFilter === a && <Check size={16} strokeWidth={2} className="branch-pop-check" aria-hidden="true" />}
                 </button>
               ))}
@@ -377,18 +377,18 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
           {areaFilter === 'staged' ? (
             <>
               {actBtn({
-                label: t('Commit staged', '提交已暂存'),
+                label: msg('tabs.diff.commitStaged'),
                 icon: flash === 'commit' ? <Check size={14} strokeWidth={2.25} aria-hidden="true" /> : spinOr('commit', <GitCommitVertical size={14} strokeWidth={1.75} aria-hidden="true" />),
                 disabled: staged.length === 0,
                 onClick: () => setCommitOpen((v) => !v),
               })}
               {actBtn({
-                label: t('Push', '推送'),
+                label: msg('tabs.diff.push'),
                 icon: flash === 'push' ? <Check size={14} strokeWidth={2.25} aria-hidden="true" /> : spinOr('push', <Upload size={14} strokeWidth={1.75} aria-hidden="true" />),
                 onClick: () => run('push', () => conn.pushChanges(sessionId), undefined, () => flashOk('push')), // 成功只走图标 √ 闪 2s,不落大占位提示
               })}
               {actBtn({
-                label: t('Unstage all', '撤销全部暂存'),
+                label: msg('tabs.diff.unstageAll'),
                 icon: spinOr('unstage-all', <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />),
                 disabled: staged.length === 0,
                 armKey: 'unstage-all',
@@ -398,13 +398,13 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
           ) : (
             <>
               {actBtn({
-                label: t('Stage all', '暂存全部'),
+                label: msg('tabs.diff.stageAll'),
                 icon: spinOr('stage-all', <Plus size={14} strokeWidth={1.75} aria-hidden="true" />),
                 disabled: unstaged.length === 0,
                 onClick: () => run('stage-all', () => conn.stageChanges(sessionId)),
               })}
               {actBtn({
-                label: t('Discard all changes', '撤回全部未暂存'),
+                label: msg('tabs.diff.discardAll'),
                 icon: spinOr('discard-all', <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />),
                 disabled: unstaged.length === 0,
                 armKey: 'discard-all',
@@ -412,7 +412,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
               })}
             </>
           )}
-          {actBtn({ label: t('Refresh', '刷新'), icon: <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" className={refreshing ? 'sx-fetching' : undefined} />, onClick: refresh })}
+          {actBtn({ label: msg('common.action.refresh'), icon: <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" className={refreshing ? 'sx-fetching' : undefined} />, onClick: refresh })}
         </span>
       </div>
       <div className="sx-changes-scroll">
@@ -433,13 +433,13 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                 aria-label="commit message"
                 className="sx-changes-commit-msg"
                 rows={3}
-                placeholder={t('Commit message…', '提交信息…')}
+                placeholder={msg('tabs.diff.commitPlaceholder')}
                 value={commitMsg}
                 onChange={(e) => setCommitMsg(e.target.value)}
               />
               <div className="sx-changes-commit-foot">
                 <button type="button" disabled={busy !== null} onClick={() => { setCommitOpen(false); setResult(null); }}>
-                  {t('Cancel', '取消')}
+                  {msg('common.action.cancel')}
                 </button>
                 <button
                   type="button"
@@ -455,7 +455,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
                   }
                 >
                   <BusyContent busy={busy === 'commit'}>
-                    {busy === 'commit' ? t('Committing…', '提交中…') : t('Commit', '提交')}
+                    {busy === 'commit' ? msg('sidebar.branch.committing') : msg('tabs.diff.commit')}
                   </BusyContent>
                 </button>
               </div>
@@ -467,8 +467,8 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
 
       {staged.length === 0 && unstaged.length === 0 && loadErr === null && (
         <BoardEmptyState
-          title={t('No uncommitted changes', '没有未提交的改动')}
-          hint={t('Working tree changes will appear here.', '工作区改动会显示在这里。')}
+          title={msg('tabs.diff.emptyTitle')}
+          hint={msg('tabs.diff.emptyHint')}
         />
       )}
       </div>

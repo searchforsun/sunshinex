@@ -86,10 +86,20 @@ export const commonMessages = defineMessages({
     surface: 'button',
     context: 'Shared acknowledgment button that dismisses a blocked/confirmation dialog without further action',
   },
+  'common.action.addToTask': {
+    params: {},
+    surface: 'button',
+    context: 'Shared selection-bar action quoting the selection as a reference chip into the current task',
+  },
   'common.action.hide': {
     params: {},
     surface: 'button',
     context: 'Shared action button label for hiding a section or item',
+  },
+  'common.action.moreActions': {
+    params: {},
+    surface: 'button',
+    context: 'Shared tip/aria of a more (…) overflow menu button',
   },
   'common.action.new': {
     params: {},

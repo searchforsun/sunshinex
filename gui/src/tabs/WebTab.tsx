@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bug, ChevronDown, ExternalLink, Lock, MonitorSmartphone, MoreHorizontal, MousePointerClick, RotateCw } from 'lucide-react';
 import type { TabParams } from './tab-state';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { zoomScale } from '../ui-zoom';
 import { openExternalUrl } from '../ui-util';
 import { BoardEmptyState } from './tab-bits';
@@ -456,8 +456,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
         <button
           type="button"
           className="sx-web-nav"
-          aria-label={t('Back', '后退')}
-          data-tip={t('Back', '后退')}
+          aria-label={msg('tabs.web.back')}
+          data-tip={msg('tabs.web.back')}
           disabled={builtin ? !wvCanBack : nav.index <= 0}
           onClick={back}
         >
@@ -466,8 +466,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
         <button
           type="button"
           className="sx-web-nav"
-          aria-label={t('Forward', '前进')}
-          data-tip={t('Forward', '前进')}
+          aria-label={msg('tabs.web.forward')}
+          data-tip={msg('tabs.web.forward')}
           disabled={builtin ? !wvCanFwd : nav.index >= nav.urls.length - 1}
           onClick={forward}
         >
@@ -476,8 +476,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
         <button
           type="button"
           className="sx-web-nav"
-          aria-label={t('Reload', '刷新')}
-          data-tip={t('Reload', '刷新')}
+          aria-label={msg('tabs.web.reload')}
+          data-tip={msg('tabs.web.reload')}
           disabled={builtin ? wvTarget === null : active === null}
           onClick={reload}
         >
@@ -491,7 +491,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
             className="sx-web-url"
             aria-label="web url input"
             value={builtin ? (input !== '' && input !== wvUrl ? input : (wvUrl || input)) : input}
-            placeholder={t('Type a URL and press Enter', '输入网址后回车')}
+            placeholder={msg('tabs.web.urlPlaceholder')}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') navigate();
@@ -504,8 +504,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
           <button
             type="button"
             className={`sx-web-nav${moreOpen ? ' active' : ''}`}
-            aria-label={t('More actions', '更多操作')}
-            data-tip={t('More actions', '更多操作')}
+            aria-label={msg('common.action.moreActions')}
+            data-tip={msg('common.action.moreActions')}
             aria-expanded={moreOpen}
             onClick={(e) => {
               e.stopPropagation();
@@ -517,7 +517,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
           {moreOpen && (
             <>
               <div style={{ position: 'fixed', inset: 0, zIndex: 24, background: 'transparent' }} onClick={() => setMoreOpen(false)} />
-              <div className="sx-web-dev-menu sx-web-more-menu" role="menu" aria-label={t('More actions', '更多操作')} style={{ zIndex: 25 }}>
+              <div className="sx-web-dev-menu sx-web-more-menu" role="menu" aria-label={msg('common.action.moreActions')} style={{ zIndex: 25 }}>
                 <button
                   type="button"
                   role="menuitem"
@@ -528,7 +528,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
                   }}
                 >
                   <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Open in system browser', '在默认浏览器中打开')}
+                  {msg('tabs.web.openInBrowser')}
                 </button>
                 {devtoolsBridge !== undefined && (
                   <button
@@ -543,7 +543,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
                     }}
                   >
                     <Bug size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Open DevTools', '打开调试工具')}
+                    {msg('tabs.web.openDevtools')}
                   </button>
                 )}
               </div>
@@ -556,9 +556,9 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
           <button
             type="button"
             className={`sx-web-nav${pickState === 'picking' ? ' active' : ''}`}
-            aria-label={t('Pick element', '选取元素')}
+            aria-label={msg('tabs.web.pickElement')}
             aria-pressed={pickState === 'picking'}
-            data-tip={t('Pick element', '选取元素')}
+            data-tip={msg('tabs.web.pickElement')}
             onClick={() => void pickElement()}
           >
             <MousePointerClick size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -570,8 +570,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
         <button
           type="button"
           className={`sx-web-nav${deviceMode ? ' active' : ''}`}
-          aria-label={t('Custom size', '自由尺寸')}
-          data-tip={t('Custom size', '自由尺寸')}
+          aria-label={msg('tabs.web.customSize')}
+          data-tip={msg('tabs.web.customSize')}
           onClick={() => {
             if (!deviceMode) {
               if (devW === null) setDevW(1280);
@@ -587,7 +587,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
         <div className="sx-web-dev-row">
           <input
             className="sx-web-dev-input"
-            aria-label={t('Viewport width (px)', '视口宽(px)')}
+            aria-label={msg('tabs.web.viewportWidth')}
             value={wDraft ?? String(deviceW)}
             onChange={(e) => setWDraft(e.target.value)}
             onBlur={() => {
@@ -605,7 +605,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
           <span className="sx-web-dev-x">×</span>
           <input
             className="sx-web-dev-input"
-            aria-label={t('Viewport height (px)', '视口高(px)')}
+            aria-label={msg('tabs.web.viewportHeight')}
             value={hDraft ?? String(deviceH)}
             onChange={(e) => setHDraft(e.target.value)}
             onBlur={() => {
@@ -624,15 +624,15 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
             <button
               type="button"
               className="sx-web-dev-btn"
-              aria-label={t('Scale', '缩放')}
+              aria-label={msg('tabs.web.scale')}
               aria-expanded={scaleOpen}
               onClick={() => setScaleOpen((v) => !v)}
             >
-              {devFit ? t('Fit window', '适应窗口') : `${Math.round(devZoom * 100)}%`}
+              {devFit ? msg('tabs.web.fitWindow') : `${Math.round(devZoom * 100)}%`}
               <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
             {scaleOpen && (
-              <div className="sx-web-dev-menu" role="menu" aria-label={t('Scale', '缩放')}>
+              <div className="sx-web-dev-menu" role="menu" aria-label={msg('tabs.web.scale')}>
                 <button
                   type="button"
                   role="menuitem"
@@ -642,7 +642,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
                     setScaleOpen(false);
                   }}
                 >
-                  {t('Fit window', '适应窗口')}
+                  {msg('tabs.web.fitWindow')}
                 </button>
                 {DEVICE_SCALES.map((pct) => (
                   <button
@@ -686,8 +686,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
               wvTarget === null ? (
                 <BoardEmptyState
                   className="sx-web-empty"
-                  title={t('No page open', '未打开网页')}
-                  hint={t('Paste or type a URL to open a page.', '粘贴或输入 URL 以打开网页。')}
+                  title={msg('tabs.web.emptyTitle')}
+                  hint={msg('tabs.web.emptyHint')}
                 />
               ) : (
                 /* M1 真实嵌入页面:partition 持久化登录态(独立于应用会话);弹窗放行由壳侧
@@ -705,8 +705,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
             ) : active === null ? (
               <BoardEmptyState
                 className="sx-web-empty"
-                title={t('No page open', '未打开网页')}
-                hint={t('Paste or type a URL to open a page.', '粘贴或输入 URL 以打开网页。')}
+                title={msg('tabs.web.emptyTitle')}
+                hint={msg('tabs.web.emptyHint')}
               />
             ) : (
               <iframe
@@ -729,7 +729,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
       </div>
       {pickState === 'failed' && (
         <div className="sx-web-pickhint err" role="alert">
-          {t('Element picking unavailable on this page', '当前页面无法选取元素')}
+          {msg('tabs.web.pickUnavailable')}
         </div>
       )}
       {/* 拖拽遮罩:挡住 webview 吞事件(拖到网页内断触根因),光标随拖拽方向轴 */}

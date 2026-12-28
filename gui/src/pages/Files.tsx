@@ -7,7 +7,7 @@ import type { FileResp } from '../connection';
 import { zoomScale } from '../ui-zoom';
 import { monacoLangOf, useSxTheme } from '../monaco-setup';
 import { monacoCodeFontOptions } from '../font-preset';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { FileIcon } from '../file-icon';
 import { isAbsPath, isRemoteExpose, joinWsPath, normRel, OPEN_DEFAULT_KEY, pathBasename, remoteAbsOf, isWinAbs, JUMP_HIGHLIGHT_MS } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
@@ -441,7 +441,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
     const name = pathBasename(f.path) || 'download';
     const fallback = (): void => {
       browserDownloadFile(f);
-      showSaveToast(t('Download started', '已开始下载'));
+      showSaveToast(msg('files.save.downloadStarted'));
     };
     if (rootRemote || typeof window.showSaveFilePicker !== 'function') {
       fallback();
@@ -455,8 +455,8 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
         await writable.close();
         showSaveToast(
           f.truncated === true
-            ? t('Saved preview (truncated at 512 KB)', '已保存预览内容（截断至 512KB）')
-            : t('Saved', '已保存'),
+            ? msg('files.save.savedTruncated')
+            : msg('common.status.saved'),
         );
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -485,7 +485,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                     <button
                       type="button"
                       className="files-crumb-seg files-crumb-dir"
-                      aria-label={t(`Open folder ${item.label}`, `打开文件夹 ${item.label}`)}
+                      aria-label={msg('files.breadcrumb.openFolder', { name: item.label })}
                       onClick={() => onOpenFile(dirOpenPath(item.dir!))}
                     >
                       {item.label}
@@ -501,7 +501,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                 type="button"
                 className="sx-iconbtn"
                 aria-label="path actions"
-                data-tip={t('More actions', '更多操作')}
+                data-tip={msg('common.action.moreActions')}
                 onClick={(e) => {
                   e.stopPropagation();
                   const b = e.currentTarget.getBoundingClientRect();
@@ -516,7 +516,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   type="button"
                   className="sx-iconbtn"
                   aria-label="open externally"
-                  data-tip={t('Open externally', '外部打开')}
+                  data-tip={msg('files.action.openExternally')}
                   onClick={openExternally}
                 >
                   <ExternalLink size={14} strokeWidth={1.75} />
@@ -536,7 +536,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   ? [
                       {
                         id: 'preview-toggle',
-                        label: preview ? t('Source', '源码') : t('Preview', '预览'),
+                        label: preview ? msg('mcp.tab.source') : msg('files.action.preview'),
                         icon: preview ? <CodeXml size={14} strokeWidth={1.75} /> : <Eye size={14} strokeWidth={1.75} />,
                         onSelect: () => setPreview((v) => !v),
                       },
@@ -546,7 +546,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   ? [
                       {
                         id: 'wrap-toggle',
-                        label: wrap ? t('Overflow scroll', '横向滚动') : t('Wrap long lines', '自动换行'),
+                        label: wrap ? msg('files.action.overflowScroll') : msg('files.action.wrapLines'),
                         icon: <WrapText size={14} strokeWidth={1.75} className={wrap ? 'code-wrap-on' : undefined} />,
                         active: wrap,
                         onSelect: () => setWrap((v) => !v),
@@ -558,7 +558,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                       {
                         id: 'copy-content',
                         // 复制反馈=前置复制图标换 ✓(keepOpen 留显,全局同款)
-                        label: copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制'),
+                        label: copied === 'ok' ? msg('common.status.copied') : msg('common.action.copy'),
                         icon: copied === 'ok' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />,
                         keepOpen: true,
                         onSelect: copyContent,
@@ -567,14 +567,14 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   : []),
                 {
                   id: 'save-as',
-                  label: t('Save as…', '另存为…'),
+                  label: msg('files.action.saveAs'),
                   icon: <Download size={14} strokeWidth={1.75} />,
                   onSelect: saveAs,
                 },
                 { id: 'path-sep', divider: true, label: '', onSelect: () => undefined },
                 {
                   id: 'copy-abs',
-                  label: t('Copy absolute path', '复制绝对路径'),
+                  label: msg('files.action.copyAbsPath'),
                   // 复制反馈=前置复制图标换 ✓(全局同款)
                   icon: pathCopied === 'abs' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />,
                   keepOpen: true,
@@ -582,7 +582,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                 },
                 {
                   id: 'copy-rel',
-                  label: t('Copy relative path', '复制相对路径'),
+                  label: msg('files.action.copyRelPath'),
                   icon: pathCopied === 'rel' ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />,
                   keepOpen: true,
                   onSelect: () => copyPath(relOf(), 'rel'),
@@ -592,7 +592,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
           )}
           {load.file.truncated === true && (
             <div className="files-truncated" role="status">
-              {t('File exceeds 512 KB — preview truncated to the first 512 KB', '文件超过 512KB,已截断为首 512KB 预览')}
+              {msg('files.notice.truncated512')}
             </div>
           )}
           <div className="files-body" ref={bodyRef}>
@@ -613,7 +613,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   setSelBar(null);
                 }}
               >
-                {t('Add to current task', '添加到当前任务')}
+                {msg('common.action.addToTask')}
               </button>
               <button
                 type="button"
@@ -623,7 +623,7 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
                   setSelBar(null);
                 }}
               >
-                {t('Ask in side chat', '在辅助对话中提问')}
+                {msg('files.selbar.askInSide')}
               </button>
               <TipButton
                 className="files-selbar-copy"
@@ -776,13 +776,13 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
               </div>
             )}
           </div>
-          {load.loading && <div className="files-loading" role="status">{t('Loading…', '加载中…')}</div>}
+          {load.loading && <div className="files-loading" role="status">{msg('common.status.loading')}</div>}
         </>
       ) : (
         /*  「目录占位提示卡卸载」:空态只余加载/错误面(目录点击已分流左侧树
          *  定位/外开,不再落此;常驻输入行同卸——注释口径「无常驻输入行/加载钮」本就如此) */
         <div className="files-empty">
-          {load.loading && <BoardEmptyState title={t('Loading…', '加载中…')} />}
+          {load.loading && <BoardEmptyState title={msg('common.status.loading')} />}
           {load.error !== null && (() => {
             /*  「无法预览的文件用普通黑色文字说明即可,不要暴露错误信息,不要红框」:
              *  常见状态码人话一句(404 不存在/403 越界/415 过大),其余一律归「不支持预览」——
@@ -790,17 +790,17 @@ export function Files({ conn, sessionId, initialPath, initialLine, initialLineEn
             const m = /-> (\d{3})\s*$/.exec(load.error);
             const status = m?.[1];
             const notice =
-              status === '404' ? t('File not found — it may have been moved or deleted.', '文件不存在，可能已被移动或删除。')
-              : status === '503' ? t('Remote host not connected — check the connection and reopen the file.', '远程主机未连接，请检查连接后重新打开。')
-              : status === '403' ? t('This path cannot be previewed.', '该路径不支持预览。')
-              : status === '415' ? t('File too large to preview.', '文件过大，无法预览。')
-              : t('This file type does not support preview.', '该文件类型不支持预览。');
+              status === '404' ? msg('files.error.notFound')
+              : status === '503' ? msg('files.error.remoteDisconnected')
+              : status === '403' ? msg('files.error.pathNotPreviewable')
+              : status === '415' ? msg('files.error.tooLarge')
+              : msg('files.error.typeNotPreviewable');
             return <BoardEmptyState title={notice} />;
           })()}
           {!load.loading && load.error === null && (
             <BoardEmptyState
-              title={t('No file selected', '未选择文件')}
-              hint={t('Pick a file from the directory tree to preview it.', '从目录树选择文件即可预览。')}
+              title={msg('files.empty.title')}
+              hint={msg('files.empty.hint')}
             />
           )}
         </div>

@@ -1395,6 +1395,11 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Raw pane heading for the advanced raw-editing page',
   },
+  'settings.resource.new': {
+    params: {},
+    surface: 'button',
+    context: 'Resource pane toolbar default create button label (Agents/Teams/Mcp panes; overridable via newLabel)',
+  },
   'settings.row.appBackground': {
     params: {},
     surface: 'label',

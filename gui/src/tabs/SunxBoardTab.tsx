@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { Connection, SessionRow } from '../connection';
 import { SESSION_KIND_SUNX } from '../connection';
 import { relTime, withMinSpin } from '../ui-util';
@@ -110,42 +110,42 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
               零计数 chip 不显(聚合条降噪) */}
           <span className="sx-sunxboard-stat">
             <span className={`tb-status-dot${agg.running > 0 ? ' task-status-running' : ''}`} aria-hidden="true" />
-            {t('Running', '运行中')} {agg.running}
+            {msg('common.status.running')} {agg.running}
           </span>
           {agg.tasks.running > 0 && (
             <span className="sx-sunxboard-stat">
               <span className="tb-status-dot task-status-running" aria-hidden="true" />
-              {t('Active tasks', '进行中任务')} {agg.tasks.running}
+              {msg('tabs.sunxboard.activeTasks')} {agg.tasks.running}
             </span>
           )}
           {agg.tasks.pending > 0 && (
             <span className="sx-sunxboard-stat">
               <span className="tb-status-dot task-status-pending" aria-hidden="true" />
-              {t('Waiting', '等待')} {agg.tasks.pending}
+              {msg('tabs.sunxboard.waiting')} {agg.tasks.pending}
             </span>
           )}
           {agg.tasks.done > 0 && (
             <span className="sx-sunxboard-stat">
               <span className="tb-status-dot task-status-success" aria-hidden="true" />
-              {t('Done', '完成')} {agg.tasks.done}
+              {msg('common.action.done')} {agg.tasks.done}
             </span>
           )}
           {agg.tasks.failed > 0 && (
             <span className="sx-sunxboard-stat">
               <span className="tb-status-dot task-status-failed" aria-hidden="true" />
-              {t('Failed', '失败')} {agg.tasks.failed}
+              {msg('schedule.status.failed')} {agg.tasks.failed}
             </span>
           )}
           {agg.tasks.cancelled > 0 && (
             <span className="sx-sunxboard-stat">
               <span className="tb-status-dot task-status-cancelled" aria-hidden="true" />
-              {t('Cancelled', '已取消')} {agg.tasks.cancelled}
+              {msg('tabs.sunxboard.cancelled')} {agg.tasks.cancelled}
             </span>
           )}
           {agg.awaiting > 0 && (
             <span className="sx-sunxboard-stat">
               <CircleHelp size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('Awaiting input', '等待确认')} {agg.awaiting}
+              {msg('tabs.sunxboard.awaiting')} {agg.awaiting}
             </span>
           )}
         </span>
@@ -154,8 +154,8 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {cards !== null && cards.length === 0 && (
         <BoardEmptyState
-          title={t('No Sunx instances yet', '还没有 Sunx 实例')}
-          hint={t('Sunx instances you create will appear here.', '创建的 Sunx 实例会显示在这里。')}
+          title={msg('tabs.sunxboard.emptyTitle')}
+          hint={msg('tabs.sunxboard.emptyHint')}
         />
       )}
       {sections.map((sec) => (
@@ -168,11 +168,11 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
               // 任务五态 chips(图标/大小=团队板 .tb-status-dot 同件;词汇对齐
               // 后台任务语义:stopped=已取消;零计数不显)
               const chips: Array<{ cls: string; label: string; n: number }> = [
-                { cls: 'task-status-running', label: t('Active', '进行中'), n: c.tasks.running },
-                { cls: 'task-status-pending', label: t('Waiting', '等待'), n: c.tasks.pending },
-                { cls: 'task-status-success', label: t('Done', '完成'), n: c.tasks.done },
-                { cls: 'task-status-failed', label: t('Failed', '失败'), n: c.tasks.failed },
-                { cls: 'task-status-cancelled', label: t('Cancelled', '已取消'), n: c.tasks.cancelled },
+                { cls: 'task-status-running', label: msg('tabs.sunxboard.active'), n: c.tasks.running },
+                { cls: 'task-status-pending', label: msg('tabs.sunxboard.waiting'), n: c.tasks.pending },
+                { cls: 'task-status-success', label: msg('common.action.done'), n: c.tasks.done },
+                { cls: 'task-status-failed', label: msg('schedule.status.failed'), n: c.tasks.failed },
+                { cls: 'task-status-cancelled', label: msg('tabs.sunxboard.cancelled'), n: c.tasks.cancelled },
               ];
               return (
                 <button
@@ -183,16 +183,16 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
                 >
                   <span className="sx-sunxboard-cardline">
                     <span className={`tb-status-dot${c.live ? ' task-status-running' : ''}`} aria-hidden="true" />
-                    <span className="sx-sunxboard-name">{c.name === '' ? t('Untitled Sunx', '未命名 Sunx') : c.name}</span>
+                    <span className="sx-sunxboard-name">{c.name === '' ? msg('tabs.sunxboard.untitled') : c.name}</span>
                     {badge && (
                       <span className="sx-sunx-badge">
-                        {c.awaitingKnown && c.awaiting > 0 ? `${t('Awaiting input', '等待确认')} ${c.awaiting}` : t('Awaiting input', '等待确认')}
+                        {c.awaitingKnown && c.awaiting > 0 ? `${msg('tabs.sunxboard.awaiting')} ${c.awaiting}` : msg('tabs.sunxboard.awaiting')}
                       </span>
                     )}
                   </span>
                   <span className="sx-sunxboard-progress">
                     {chips.filter((x) => x.n > 0).length === 0 ? (
-                      t('No tasks', '暂无任务')
+                      msg('tabs.sunxboard.noTasks')
                     ) : (
                       chips.filter((x) => x.n > 0).map((x) => (
                         <span key={x.cls} className="sx-sunxboard-chip">
@@ -215,7 +215,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
       {/* 「新建 Sunx」入口卡(spec §17.3:与实例卡同网格语义;复用 P1 弹窗,props 形态=侧栏接线同款) */}
       <button type="button" className="sx-sunxboard-entry" aria-label="new sunx" onClick={() => setDialogOpen(true)}>
         <SunxIcon size={14} strokeWidth={1.75} aria-hidden="true" />
-        {t('New Sunx', '新建 Sunx')}
+        {msg('welcome.newSunx.title.new')}
       </button>
       {dialogOpen && (
         <NewSunxDialog

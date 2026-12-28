@@ -1445,6 +1445,14 @@
         "text": "添加"
       }
     },
+    "common.action.addToTask": {
+      "en": {
+        "text": "Add to current task"
+      },
+      "zh": {
+        "text": "添加到当前任务"
+      }
+    },
     "common.action.back": {
       "en": {
         "text": "Back"
@@ -1571,6 +1579,14 @@
       },
       "zh": {
         "text": "隐藏"
+      }
+    },
+    "common.action.moreActions": {
+      "en": {
+        "text": "More actions"
+      },
+      "zh": {
+        "text": "更多操作"
       }
     },
     "common.action.new": {
@@ -2005,6 +2021,38 @@
         "text": "前往"
       }
     },
+    "dir.picker.action.hideHidden": {
+      "en": {
+        "text": "Collapse hidden directories"
+      },
+      "zh": {
+        "text": "收起隐藏目录"
+      }
+    },
+    "dir.picker.action.jump": {
+      "en": {
+        "text": "Jump"
+      },
+      "zh": {
+        "text": "跳转"
+      }
+    },
+    "dir.picker.action.parent": {
+      "en": {
+        "text": ".."
+      },
+      "zh": {
+        "text": ".."
+      }
+    },
+    "dir.picker.action.showHidden": {
+      "en": {
+        "text": "Show hidden directories"
+      },
+      "zh": {
+        "text": "显示隐藏目录"
+      }
+    },
     "dir.picker.action.up": {
       "en": {
         "text": "↑ Up"
@@ -2021,12 +2069,28 @@
         "text": "无子目录"
       }
     },
+    "dir.picker.empty.hiddenDirs": {
+      "en": {
+        "text": "No visible subdirectories — toggle hidden directories"
+      },
+      "zh": {
+        "text": "无可见子目录——可开启「显示隐藏目录」"
+      }
+    },
     "dir.picker.error.loadHosts": {
       "en": {
         "text": "Failed to load remote hosts"
       },
       "zh": {
         "text": "远程主机清单读取失败"
+      }
+    },
+    "dir.picker.field.path": {
+      "en": {
+        "text": "Directory path"
+      },
+      "zh": {
+        "text": "目录路径"
       }
     },
     "dir.picker.field.workspaceEdits": {
@@ -2691,6 +2755,158 @@
       },
       "zh": {
         "text": "远程访问"
+      }
+    },
+    "files.action.copyAbsPath": {
+      "en": {
+        "text": "Copy absolute path"
+      },
+      "zh": {
+        "text": "复制绝对路径"
+      }
+    },
+    "files.action.copyRelPath": {
+      "en": {
+        "text": "Copy relative path"
+      },
+      "zh": {
+        "text": "复制相对路径"
+      }
+    },
+    "files.action.openExternally": {
+      "en": {
+        "text": "Open externally"
+      },
+      "zh": {
+        "text": "外部打开"
+      }
+    },
+    "files.action.overflowScroll": {
+      "en": {
+        "text": "Overflow scroll"
+      },
+      "zh": {
+        "text": "横向滚动"
+      }
+    },
+    "files.action.preview": {
+      "en": {
+        "text": "Preview"
+      },
+      "zh": {
+        "text": "预览"
+      }
+    },
+    "files.action.saveAs": {
+      "en": {
+        "text": "Save as…"
+      },
+      "zh": {
+        "text": "另存为…"
+      }
+    },
+    "files.action.wrapLines": {
+      "en": {
+        "text": "Wrap long lines"
+      },
+      "zh": {
+        "text": "自动换行"
+      }
+    },
+    "files.breadcrumb.openFolder": {
+      "en": {
+        "text": "Open folder {name}"
+      },
+      "zh": {
+        "text": "打开文件夹 {name}"
+      }
+    },
+    "files.empty.hint": {
+      "en": {
+        "text": "Pick a file from the directory tree to preview it."
+      },
+      "zh": {
+        "text": "从目录树选择文件即可预览。"
+      }
+    },
+    "files.empty.title": {
+      "en": {
+        "text": "No file selected"
+      },
+      "zh": {
+        "text": "未选择文件"
+      }
+    },
+    "files.error.notFound": {
+      "en": {
+        "text": "File not found — it may have been moved or deleted."
+      },
+      "zh": {
+        "text": "文件不存在，可能已被移动或删除。"
+      }
+    },
+    "files.error.pathNotPreviewable": {
+      "en": {
+        "text": "This path cannot be previewed."
+      },
+      "zh": {
+        "text": "该路径不支持预览。"
+      }
+    },
+    "files.error.remoteDisconnected": {
+      "en": {
+        "text": "Remote host not connected — check the connection and reopen the file."
+      },
+      "zh": {
+        "text": "远程主机未连接，请检查连接后重新打开。"
+      }
+    },
+    "files.error.tooLarge": {
+      "en": {
+        "text": "File too large to preview."
+      },
+      "zh": {
+        "text": "文件过大，无法预览。"
+      }
+    },
+    "files.error.typeNotPreviewable": {
+      "en": {
+        "text": "This file type does not support preview."
+      },
+      "zh": {
+        "text": "该文件类型不支持预览。"
+      }
+    },
+    "files.notice.truncated512": {
+      "en": {
+        "text": "File exceeds 512 KB — preview truncated to the first 512 KB"
+      },
+      "zh": {
+        "text": "文件超过 512KB,已截断为首 512KB 预览"
+      }
+    },
+    "files.save.downloadStarted": {
+      "en": {
+        "text": "Download started"
+      },
+      "zh": {
+        "text": "已开始下载"
+      }
+    },
+    "files.save.savedTruncated": {
+      "en": {
+        "text": "Saved preview (truncated at 512 KB)"
+      },
+      "zh": {
+        "text": "已保存预览内容（截断至 512KB）"
+      }
+    },
+    "files.selbar.askInSide": {
+      "en": {
+        "text": "Ask in side chat"
+      },
+      "zh": {
+        "text": "在辅助对话中提问"
       }
     },
     "mcp.action.add": {
@@ -8168,6 +8384,14 @@
         "text": "高级(原始编辑)"
       }
     },
+    "settings.resource.new": {
+      "en": {
+        "text": "+ New"
+      },
+      "zh": {
+        "text": "+ 新增"
+      }
+    },
     "settings.row.appBackground": {
       "en": {
         "text": "Background image",
@@ -9810,6 +10034,1150 @@
       "zh": {
         "text": "品性",
         "description": "这个 Sunx 的品性与规则。"
+      }
+    },
+    "tabs.agenttranscript.collapseRows": {
+      "en": {
+        "text": "Collapse tool and thinking rows"
+      },
+      "zh": {
+        "text": "收起工具与思考行"
+      }
+    },
+    "tabs.agenttranscript.emptyHint": {
+      "en": {
+        "text": "This agent has no activity in this session."
+      },
+      "zh": {
+        "text": "该子智能体在本会话内暂无活动记录。"
+      }
+    },
+    "tabs.agenttranscript.emptyTitle": {
+      "en": {
+        "text": "No agent activity"
+      },
+      "zh": {
+        "text": "无活动记录"
+      }
+    },
+    "tabs.agenttranscript.expandRows": {
+      "en": {
+        "text": "Expand tool and thinking rows"
+      },
+      "zh": {
+        "text": "展开工具与思考行"
+      }
+    },
+    "tabs.agenttranscript.liveSteps": {
+      "en": {
+        "text": "{steps} steps"
+      },
+      "zh": {
+        "text": "{steps} 步"
+      }
+    },
+    "tabs.agenttranscript.running": {
+      "en": {
+        "text": "Running {dur}"
+      },
+      "zh": {
+        "text": "运行中 {dur}"
+      }
+    },
+    "tabs.agenttranscript.scrollToBottom": {
+      "en": {
+        "text": "Scroll to bottom"
+      },
+      "zh": {
+        "text": "回到底部"
+      }
+    },
+    "tabs.agenttranscript.worked": {
+      "en": {
+        "text": "Worked"
+      },
+      "zh": {
+        "text": "已运行"
+      }
+    },
+    "tabs.agenttranscript.workedFor": {
+      "en": {
+        "text": "Worked for {dur}"
+      },
+      "zh": {
+        "text": "已运行 {dur}"
+      }
+    },
+    "tabs.bgtasks.emptyHint": {
+      "en": {
+        "text": "Background exec/spawn tasks will appear here."
+      },
+      "zh": {
+        "text": "后台 exec/spawn 任务会显示在这里。"
+      }
+    },
+    "tabs.bgtasks.emptyTitle": {
+      "en": {
+        "text": "No background tasks"
+      },
+      "zh": {
+        "text": "暂无后台任务"
+      }
+    },
+    "tabs.bgtasks.outputTruncated": {
+      "en": {
+        "text": "output truncated (showing last 4KB)"
+      },
+      "zh": {
+        "text": "输出已截断(仅示末 4KB)"
+      }
+    },
+    "tabs.bgtasks.stopFailed": {
+      "en": {
+        "text": "Stop failed"
+      },
+      "zh": {
+        "text": "停止失败"
+      }
+    },
+    "tabs.board.agentTeamsEmpty": {
+      "en": {
+        "text": "Agent teams is empty"
+      },
+      "zh": {
+        "text": "智能体团队为空"
+      }
+    },
+    "tabs.board.agentTeamsHint": {
+      "en": {
+        "text": "Teams appear here once agents create them."
+      },
+      "zh": {
+        "text": "智能体创建团队后会显示在这里。"
+      }
+    },
+    "tabs.board.busy": {
+      "en": {
+        "text": "busy"
+      },
+      "zh": {
+        "text": "忙碌"
+      }
+    },
+    "tabs.board.idle": {
+      "en": {
+        "text": "idle"
+      },
+      "zh": {
+        "text": "空闲"
+      }
+    },
+    "tabs.board.loadingGraph": {
+      "en": {
+        "text": "Loading graph…"
+      },
+      "zh": {
+        "text": "流程图加载中…"
+      }
+    },
+    "tabs.board.noMembers": {
+      "en": {
+        "text": "No members"
+      },
+      "zh": {
+        "text": "暂无成员"
+      }
+    },
+    "tabs.board.orchestration": {
+      "en": {
+        "text": "Orchestration"
+      },
+      "zh": {
+        "text": "编排"
+      }
+    },
+    "tabs.board.refreshFailed": {
+      "en": {
+        "text": "Refresh failed"
+      },
+      "zh": {
+        "text": "刷新失败"
+      }
+    },
+    "tabs.board.refreshing": {
+      "en": {
+        "text": "Refreshing…"
+      },
+      "zh": {
+        "text": "刷新中…"
+      }
+    },
+    "tabs.board.tasks": {
+      "en": {
+        "text": "Tasks"
+      },
+      "zh": {
+        "text": "任务"
+      }
+    },
+    "tabs.board.teamFallback": {
+      "en": {
+        "text": "Team"
+      },
+      "zh": {
+        "text": "团队"
+      }
+    },
+    "tabs.board.viewSubagent": {
+      "en": {
+        "text": "View subagent"
+      },
+      "zh": {
+        "text": "查看子智能体"
+      }
+    },
+    "tabs.common.confirmAgain": {
+      "en": {
+        "text": "Click again to confirm"
+      },
+      "zh": {
+        "text": "再次点击确认"
+      }
+    },
+    "tabs.common.copyCommand": {
+      "en": {
+        "text": "Copy command"
+      },
+      "zh": {
+        "text": "复制命令"
+      }
+    },
+    "tabs.common.created": {
+      "en": {
+        "text": "Created"
+      },
+      "zh": {
+        "text": "创建时间"
+      }
+    },
+    "tabs.common.deleteFailed": {
+      "en": {
+        "text": "Delete failed"
+      },
+      "zh": {
+        "text": "删除失败"
+      }
+    },
+    "tabs.common.elapsed": {
+      "en": {
+        "text": "Elapsed"
+      },
+      "zh": {
+        "text": "运行时长"
+      }
+    },
+    "tabs.diff.branchSwitchFailed": {
+      "en": {
+        "text": "Branch switch failed"
+      },
+      "zh": {
+        "text": "切换分支失败"
+      }
+    },
+    "tabs.diff.changesArea": {
+      "en": {
+        "text": "Changes area"
+      },
+      "zh": {
+        "text": "改动区"
+      }
+    },
+    "tabs.diff.commit": {
+      "en": {
+        "text": "Commit"
+      },
+      "zh": {
+        "text": "提交"
+      }
+    },
+    "tabs.diff.commitPlaceholder": {
+      "en": {
+        "text": "Commit message…"
+      },
+      "zh": {
+        "text": "提交信息…"
+      }
+    },
+    "tabs.diff.commitStaged": {
+      "en": {
+        "text": "Commit staged"
+      },
+      "zh": {
+        "text": "提交已暂存"
+      }
+    },
+    "tabs.diff.confirmArm": {
+      "en": {
+        "text": "Confirm"
+      },
+      "zh": {
+        "text": "确认"
+      }
+    },
+    "tabs.diff.discard": {
+      "en": {
+        "text": "Discard"
+      },
+      "zh": {
+        "text": "撤销改动"
+      }
+    },
+    "tabs.diff.discardAll": {
+      "en": {
+        "text": "Discard all changes"
+      },
+      "zh": {
+        "text": "撤回全部未暂存"
+      }
+    },
+    "tabs.diff.emptyHint": {
+      "en": {
+        "text": "Working tree changes will appear here."
+      },
+      "zh": {
+        "text": "工作区改动会显示在这里。"
+      }
+    },
+    "tabs.diff.emptyTitle": {
+      "en": {
+        "text": "No uncommitted changes"
+      },
+      "zh": {
+        "text": "没有未提交的改动"
+      }
+    },
+    "tabs.diff.openFile": {
+      "en": {
+        "text": "Open file"
+      },
+      "zh": {
+        "text": "打开文件"
+      }
+    },
+    "tabs.diff.push": {
+      "en": {
+        "text": "Push"
+      },
+      "zh": {
+        "text": "推送"
+      }
+    },
+    "tabs.diff.stageAll": {
+      "en": {
+        "text": "Stage all"
+      },
+      "zh": {
+        "text": "暂存全部"
+      }
+    },
+    "tabs.diff.staged": {
+      "en": {
+        "text": "Staged"
+      },
+      "zh": {
+        "text": "已暂存"
+      }
+    },
+    "tabs.diff.unstage": {
+      "en": {
+        "text": "Unstage"
+      },
+      "zh": {
+        "text": "撤销暂存"
+      }
+    },
+    "tabs.diff.unstageAll": {
+      "en": {
+        "text": "Unstage all"
+      },
+      "zh": {
+        "text": "撤销全部暂存"
+      }
+    },
+    "tabs.diff.unstaged": {
+      "en": {
+        "text": "Unstaged"
+      },
+      "zh": {
+        "text": "未暂存"
+      }
+    },
+    "tabs.directory.browseDevice": {
+      "en": {
+        "text": "Browse device"
+      },
+      "zh": {
+        "text": "浏览设备"
+      }
+    },
+    "tabs.directory.browseRemote": {
+      "en": {
+        "text": "Browse remote host"
+      },
+      "zh": {
+        "text": "浏览远程主机"
+      }
+    },
+    "tabs.directory.browseThisPc": {
+      "en": {
+        "text": "Browse this PC"
+      },
+      "zh": {
+        "text": "浏览此电脑"
+      }
+    },
+    "tabs.directory.catFiles": {
+      "en": {
+        "text": "Files"
+      },
+      "zh": {
+        "text": "文件"
+      }
+    },
+    "tabs.directory.catFolders": {
+      "en": {
+        "text": "Folders"
+      },
+      "zh": {
+        "text": "目录"
+      }
+    },
+    "tabs.directory.collapseAll": {
+      "en": {
+        "text": "Collapse All"
+      },
+      "zh": {
+        "text": "全部折叠"
+      }
+    },
+    "tabs.directory.noMatches": {
+      "en": {
+        "text": "No matches"
+      },
+      "zh": {
+        "text": "无匹配"
+      }
+    },
+    "tabs.directory.remoteHost": {
+      "en": {
+        "text": "Remote host"
+      },
+      "zh": {
+        "text": "远程主机"
+      }
+    },
+    "tabs.directory.searchPlaceholder": {
+      "en": {
+        "text": "Search files…"
+      },
+      "zh": {
+        "text": "搜索文件…"
+      }
+    },
+    "tabs.directory.searching": {
+      "en": {
+        "text": "Searching…"
+      },
+      "zh": {
+        "text": "搜索中…"
+      }
+    },
+    "tabs.directory.truncated": {
+      "en": {
+        "text": "truncated"
+      },
+      "zh": {
+        "text": "已截断"
+      }
+    },
+    "tabs.insight.noProject": {
+      "en": {
+        "text": "No project selected"
+      },
+      "zh": {
+        "text": "未选择项目"
+      }
+    },
+    "tabs.learned.emptyHint": {
+      "en": {
+        "text": "Skills the agent learns will appear here."
+      },
+      "zh": {
+        "text": "智能体学到的技能会显示在这里。"
+      }
+    },
+    "tabs.learned.emptyHintProject": {
+      "en": {
+        "text": "Select a project to view learned skills"
+      },
+      "zh": {
+        "text": "选择项目后可查看学习技能"
+      }
+    },
+    "tabs.learned.emptyTitle": {
+      "en": {
+        "text": "No learned skills yet"
+      },
+      "zh": {
+        "text": "暂无学习技能"
+      }
+    },
+    "tabs.learned.noDescription": {
+      "en": {
+        "text": "(no description)"
+      },
+      "zh": {
+        "text": "(无描述)"
+      }
+    },
+    "tabs.memory.emptyHint": {
+      "en": {
+        "text": "Memories saved by the agent will appear here."
+      },
+      "zh": {
+        "text": "智能体保存的记忆会显示在这里。"
+      }
+    },
+    "tabs.memory.emptyHintProject": {
+      "en": {
+        "text": "Select a project to view memory"
+      },
+      "zh": {
+        "text": "选择项目后可查看记忆"
+      }
+    },
+    "tabs.memory.emptyTitle": {
+      "en": {
+        "text": "No persistent memory yet"
+      },
+      "zh": {
+        "text": "暂无持久记忆"
+      }
+    },
+    "tabs.registry.agentTeams": {
+      "en": {
+        "text": "Agent teams"
+      },
+      "zh": {
+        "text": "智能体团队"
+      }
+    },
+    "tabs.registry.artifacts": {
+      "en": {
+        "text": "Artifacts"
+      },
+      "zh": {
+        "text": "产物"
+      }
+    },
+    "tabs.registry.bgtasks": {
+      "en": {
+        "text": "Background commands"
+      },
+      "zh": {
+        "text": "后台命令"
+      }
+    },
+    "tabs.registry.browser": {
+      "en": {
+        "text": "Browser"
+      },
+      "zh": {
+        "text": "浏览器"
+      }
+    },
+    "tabs.registry.learned": {
+      "en": {
+        "text": "Learned skills"
+      },
+      "zh": {
+        "text": "学习技能"
+      }
+    },
+    "tabs.registry.plans": {
+      "en": {
+        "text": "Plans"
+      },
+      "zh": {
+        "text": "计划"
+      }
+    },
+    "tabs.registry.restoringSideChat": {
+      "en": {
+        "text": "Restoring side chat…"
+      },
+      "zh": {
+        "text": "正在恢复辅助对话…"
+      }
+    },
+    "tabs.registry.review": {
+      "en": {
+        "text": "Review"
+      },
+      "zh": {
+        "text": "审查"
+      }
+    },
+    "tabs.registry.sideChat": {
+      "en": {
+        "text": "Side chat"
+      },
+      "zh": {
+        "text": "辅助对话"
+      }
+    },
+    "tabs.registry.sideChatDraft": {
+      "en": {
+        "text": "Side chat"
+      },
+      "zh": {
+        "text": "辅助会话"
+      }
+    },
+    "tabs.registry.sideChatHint": {
+      "en": {
+        "text": "A side discussion around the main chat."
+      },
+      "zh": {
+        "text": "围绕主会话的辅助讨论。"
+      }
+    },
+    "tabs.registry.sunxBoard": {
+      "en": {
+        "text": "Sunx board"
+      },
+      "zh": {
+        "text": "Sunx 看板"
+      }
+    },
+    "tabs.registry.thisTurn": {
+      "en": {
+        "text": "This turn"
+      },
+      "zh": {
+        "text": "本轮"
+      }
+    },
+    "tabs.registry.todos": {
+      "en": {
+        "text": "Todos"
+      },
+      "zh": {
+        "text": "待办"
+      }
+    },
+    "tabs.skeleton.loading": {
+      "en": {
+        "text": "Loading tab"
+      },
+      "zh": {
+        "text": "标签加载中"
+      }
+    },
+    "tabs.strip.coverMainChat": {
+      "en": {
+        "text": "Cover main chat"
+      },
+      "zh": {
+        "text": "覆盖主对话"
+      }
+    },
+    "tabs.strip.noSession": {
+      "en": {
+        "text": "Select a session on the left first"
+      },
+      "zh": {
+        "text": "先从左侧选择会话"
+      }
+    },
+    "tabs.strip.searchTabs": {
+      "en": {
+        "text": "Search tabs"
+      },
+      "zh": {
+        "text": "搜索标签页"
+      }
+    },
+    "tabs.strip.showLess": {
+      "en": {
+        "text": "Show less"
+      },
+      "zh": {
+        "text": "收起"
+      }
+    },
+    "tabs.strip.showMainChat": {
+      "en": {
+        "text": "Show main chat"
+      },
+      "zh": {
+        "text": "显示主对话"
+      }
+    },
+    "tabs.subagent.open": {
+      "en": {
+        "text": "Open subagent"
+      },
+      "zh": {
+        "text": "打开子智能体"
+      }
+    },
+    "tabs.subagents.emptyHint": {
+      "en": {
+        "text": "Sync and background subagents will appear here."
+      },
+      "zh": {
+        "text": "同步与后台子智能体会显示在这里。"
+      }
+    },
+    "tabs.subagents.emptyTitle": {
+      "en": {
+        "text": "No subagents yet"
+      },
+      "zh": {
+        "text": "暂无子智能体"
+      }
+    },
+    "tabs.subagents.stopInterrupts": {
+      "en": {
+        "text": "Stop (interrupts the running turn)"
+      },
+      "zh": {
+        "text": "停止（将中止本轮运行）"
+      }
+    },
+    "tabs.subagents.title": {
+      "en": {
+        "text": "Subagents"
+      },
+      "zh": {
+        "text": "子智能体"
+      }
+    },
+    "tabs.sunxboard.active": {
+      "en": {
+        "text": "Active"
+      },
+      "zh": {
+        "text": "进行中"
+      }
+    },
+    "tabs.sunxboard.activeTasks": {
+      "en": {
+        "text": "Active tasks"
+      },
+      "zh": {
+        "text": "进行中任务"
+      }
+    },
+    "tabs.sunxboard.awaiting": {
+      "en": {
+        "text": "Awaiting input"
+      },
+      "zh": {
+        "text": "等待确认"
+      }
+    },
+    "tabs.sunxboard.cancelled": {
+      "en": {
+        "text": "Cancelled"
+      },
+      "zh": {
+        "text": "已取消"
+      }
+    },
+    "tabs.sunxboard.emptyHint": {
+      "en": {
+        "text": "Sunx instances you create will appear here."
+      },
+      "zh": {
+        "text": "创建的 Sunx 实例会显示在这里。"
+      }
+    },
+    "tabs.sunxboard.emptyTitle": {
+      "en": {
+        "text": "No Sunx instances yet"
+      },
+      "zh": {
+        "text": "还没有 Sunx 实例"
+      }
+    },
+    "tabs.sunxboard.noTasks": {
+      "en": {
+        "text": "No tasks"
+      },
+      "zh": {
+        "text": "暂无任务"
+      }
+    },
+    "tabs.sunxboard.untitled": {
+      "en": {
+        "text": "Untitled Sunx"
+      },
+      "zh": {
+        "text": "未命名 Sunx"
+      }
+    },
+    "tabs.sunxboard.waiting": {
+      "en": {
+        "text": "Waiting"
+      },
+      "zh": {
+        "text": "等待"
+      }
+    },
+    "tabs.tabsearch.ageDays": {
+      "en": {
+        "text": "{d}d"
+      },
+      "zh": {
+        "text": "{d}天"
+      }
+    },
+    "tabs.tabsearch.ageHours": {
+      "en": {
+        "text": "{h}h"
+      },
+      "zh": {
+        "text": "{h}小时"
+      }
+    },
+    "tabs.tabsearch.ageMinutes": {
+      "en": {
+        "text": "{m}m"
+      },
+      "zh": {
+        "text": "{m}分"
+      }
+    },
+    "tabs.tabsearch.catClosed": {
+      "en": {
+        "text": "Recently closed"
+      },
+      "zh": {
+        "text": "最近关闭"
+      }
+    },
+    "tabs.tabsearch.catOpen": {
+      "en": {
+        "text": "Open tabs"
+      },
+      "zh": {
+        "text": "打开的标签页"
+      }
+    },
+    "tabs.tabsearch.closeTab": {
+      "en": {
+        "text": "Close tab"
+      },
+      "zh": {
+        "text": "关闭标签"
+      }
+    },
+    "tabs.tabsearch.closedHead": {
+      "en": {
+        "text": "Recently closed"
+      },
+      "zh": {
+        "text": "最近关闭的标签页"
+      }
+    },
+    "tabs.tabsearch.justNow": {
+      "en": {
+        "text": "just now"
+      },
+      "zh": {
+        "text": "刚刚"
+      }
+    },
+    "tabs.tabsearch.noMatches": {
+      "en": {
+        "text": "No matching tabs"
+      },
+      "zh": {
+        "text": "无匹配标签页"
+      }
+    },
+    "tabs.tabsearch.searchPlaceholder": {
+      "en": {
+        "text": "Search tabs…"
+      },
+      "zh": {
+        "text": "搜索标签页…"
+      }
+    },
+    "tabs.terminal.askInSide": {
+      "en": {
+        "text": "Ask in side chat"
+      },
+      "zh": {
+        "text": "在辅助会话中提问"
+      }
+    },
+    "tabs.terminal.disconnected": {
+      "en": {
+        "text": "Disconnected — reconnect to restore"
+      },
+      "zh": {
+        "text": "连接已断开——重连将恢复"
+      }
+    },
+    "tabs.terminal.exitCode": {
+      "en": {
+        "text": "Process exited (code {code})"
+      },
+      "zh": {
+        "text": "进程已退出(code {code})"
+      }
+    },
+    "tabs.terminal.exitWithCode": {
+      "en": {
+        "text": "Process exited with code {code}"
+      },
+      "zh": {
+        "text": "进程已退出 code {code}"
+      }
+    },
+    "tabs.terminal.fallback": {
+      "en": {
+        "text": "Terminal rendering requires a real browser window"
+      },
+      "zh": {
+        "text": "终端渲染需要真浏览器窗口"
+      }
+    },
+    "tabs.terminal.title": {
+      "en": {
+        "text": "Terminal"
+      },
+      "zh": {
+        "text": "终端"
+      }
+    },
+    "tabs.terminaldock.hide": {
+      "en": {
+        "text": "Hide terminal"
+      },
+      "zh": {
+        "text": "收起终端"
+      }
+    },
+    "tabs.terminaldock.new": {
+      "en": {
+        "text": "New terminal"
+      },
+      "zh": {
+        "text": "新建终端"
+      }
+    },
+    "tabs.terminaldock.rename": {
+      "en": {
+        "text": "Rename terminal tab"
+      },
+      "zh": {
+        "text": "重命名终端标签"
+      }
+    },
+    "tabs.terminaldock.resize": {
+      "en": {
+        "text": "Resize terminal dock"
+      },
+      "zh": {
+        "text": "拖动调整终端下栏高度"
+      }
+    },
+    "tabs.turndiff.backToSource": {
+      "en": {
+        "text": "Back to source file"
+      },
+      "zh": {
+        "text": "回到源文件"
+      }
+    },
+    "tabs.turndiff.nothingToShow": {
+      "en": {
+        "text": "Nothing to show"
+      },
+      "zh": {
+        "text": "没有可展示的内容"
+      }
+    },
+    "tabs.turndiff.revertFailed": {
+      "en": {
+        "text": "Revert failed"
+      },
+      "zh": {
+        "text": "撤销失败"
+      }
+    },
+    "tabs.turndiff.revertFile": {
+      "en": {
+        "text": "Revert this file"
+      },
+      "zh": {
+        "text": "撤销此文件"
+      }
+    },
+    "tabs.turndiff.revertHint": {
+      "en": {
+        "text": "Revert this file to its state before this turn"
+      },
+      "zh": {
+        "text": "撤销本轮改动(恢复到本轮之前)"
+      }
+    },
+    "tabs.turndiff.reverted": {
+      "en": {
+        "text": "Reverted"
+      },
+      "zh": {
+        "text": "已撤销"
+      }
+    },
+    "tabs.turndiff.revertedDone": {
+      "en": {
+        "text": "Reverted to the state before this turn."
+      },
+      "zh": {
+        "text": "已恢复到本轮之前的状态。"
+      }
+    },
+    "tabs.turndiff.stale": {
+      "en": {
+        "text": "Changed by a later turn — revert disabled"
+      },
+      "zh": {
+        "text": "后续轮次已再次修改此文件，已停用撤销"
+      }
+    },
+    "tabs.web.back": {
+      "en": {
+        "text": "Back"
+      },
+      "zh": {
+        "text": "后退"
+      }
+    },
+    "tabs.web.customSize": {
+      "en": {
+        "text": "Custom size"
+      },
+      "zh": {
+        "text": "自由尺寸"
+      }
+    },
+    "tabs.web.emptyHint": {
+      "en": {
+        "text": "Paste or type a URL to open a page."
+      },
+      "zh": {
+        "text": "粘贴或输入 URL 以打开网页。"
+      }
+    },
+    "tabs.web.emptyTitle": {
+      "en": {
+        "text": "No page open"
+      },
+      "zh": {
+        "text": "未打开网页"
+      }
+    },
+    "tabs.web.fitWindow": {
+      "en": {
+        "text": "Fit window"
+      },
+      "zh": {
+        "text": "适应窗口"
+      }
+    },
+    "tabs.web.forward": {
+      "en": {
+        "text": "Forward"
+      },
+      "zh": {
+        "text": "前进"
+      }
+    },
+    "tabs.web.openDevtools": {
+      "en": {
+        "text": "Open DevTools"
+      },
+      "zh": {
+        "text": "打开调试工具"
+      }
+    },
+    "tabs.web.openInBrowser": {
+      "en": {
+        "text": "Open in system browser"
+      },
+      "zh": {
+        "text": "在默认浏览器中打开"
+      }
+    },
+    "tabs.web.pickElement": {
+      "en": {
+        "text": "Pick element"
+      },
+      "zh": {
+        "text": "选取元素"
+      }
+    },
+    "tabs.web.pickUnavailable": {
+      "en": {
+        "text": "Element picking unavailable on this page"
+      },
+      "zh": {
+        "text": "当前页面无法选取元素"
+      }
+    },
+    "tabs.web.reload": {
+      "en": {
+        "text": "Reload"
+      },
+      "zh": {
+        "text": "刷新"
+      }
+    },
+    "tabs.web.scale": {
+      "en": {
+        "text": "Scale"
+      },
+      "zh": {
+        "text": "缩放"
+      }
+    },
+    "tabs.web.urlPlaceholder": {
+      "en": {
+        "text": "Type a URL and press Enter"
+      },
+      "zh": {
+        "text": "输入网址后回车"
+      }
+    },
+    "tabs.web.viewportHeight": {
+      "en": {
+        "text": "Viewport height (px)"
+      },
+      "zh": {
+        "text": "视口高(px)"
+      }
+    },
+    "tabs.web.viewportWidth": {
+      "en": {
+        "text": "Viewport width (px)"
+      },
+      "zh": {
+        "text": "视口宽(px)"
       }
     },
     "team.action.new": {

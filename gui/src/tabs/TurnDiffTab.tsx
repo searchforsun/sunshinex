@@ -3,7 +3,7 @@ import { Undo2, FileText } from 'lucide-react';
 import { pathBasename, withMinSpin } from '../ui-util';
 import { DiffLines } from '../diff-lines';
 import { FileIcon } from '../file-icon';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { BusyContent } from '../components/busy';
 import { notifyGitChanged } from '../pages/chat/use-live-changes';import type { Connection } from '../connection';
 import type { TabParams } from './tab-state';
@@ -48,7 +48,7 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
   const rel = path ?? '';
   const load = useCallback((): void => {
     if (rel === '') {
-      setLoadErr(t('Nothing to show', '没有可展示的内容'));
+      setLoadErr(msg('tabs.turndiff.nothingToShow'));
       return;
     }
     // run 缺场+callId 空=path-only 兜底:旧装配回退/参数残缺页签不再死面——服务端
@@ -96,7 +96,7 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
         else if (row !== undefined && row.ok) {
           setRestored(true);
           notifyGitChanged();
-        } else setLoadErr(t('Revert failed', '撤销失败'));
+        } else setLoadErr(msg('tabs.turndiff.revertFailed'));
       },
       (err: unknown) => {
         setBusy(false);
@@ -120,8 +120,8 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
           <button
             type="button"
             className="sx-changes-act"
-            aria-label={t('Back to source file', '回到源文件')}
-            data-tip={t('Back to source file', '回到源文件')}
+            aria-label={msg('tabs.turndiff.backToSource')}
+            data-tip={msg('tabs.turndiff.backToSource')}
             onClick={() => onOpenFile?.(norm)}
           >
             <FileText size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -130,15 +130,15 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
             <button
               type="button"
               className={`sx-changes-act${armed ? ' arm' : ''}`}
-              aria-label={t('Revert this file', '撤销此文件')}
+              aria-label={msg('tabs.turndiff.revertFile')}
               data-tip={
                 restored
-                  ? t('Reverted', '已撤销')
+                  ? msg('tabs.turndiff.reverted')
                   : stale
-                    ? t('Changed by a later turn — revert disabled', '后续轮次已再次修改此文件，已停用撤销')
+                    ? msg('tabs.turndiff.stale')
                     : armed
-                      ? t('Click again to confirm', '再次点击确认')
-                      : t('Revert this file to its state before this turn', '撤销本轮改动(恢复到本轮之前)')
+                      ? msg('tabs.common.confirmAgain')
+                      : msg('tabs.turndiff.revertHint')
               }
               disabled={busy || stale || restored}
               aria-busy={busy}
@@ -152,7 +152,7 @@ export function TurnDiffTab({ conn, sessionId, params, root, onOpenFile }: TurnD
         </span>
       </div>
       {loadErr !== null && <div className="sx-changes-result err">{loadErr}</div>}
-      {restored && <div className="sx-changes-result ok" role="status">{t('Reverted to the state before this turn.', '已恢复到本轮之前的状态。')}</div>}
+      {restored && <div className="sx-changes-result ok" role="status">{msg('tabs.turndiff.revertedDone')}</div>}
       {content !== null && (
         <div className="sx-change-body sx-turn-diff-body">
           {/* 每刀截断面(「不可展开,直接截断,和审查区分开」):折叠可展开退役 */}
