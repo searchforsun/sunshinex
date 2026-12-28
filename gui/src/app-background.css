@@ -376,8 +376,18 @@ html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-
   background-color: transparent !important;
 }
 
-/* 左栏项目行悬浮动作簇：去掉 surface-under 渐隐垫与任何独立底色，图标簇直接浮于背景图上、与菜单一体 */
+/* 左栏项目行悬浮动作簇：去掉 surface-under 渐隐垫与任何独立底色，图标簇直接浮于背景图上、与菜单一体；
+   hover/focus 时对组头本体（项目/通道/sunx 分组名）右缘做 alpha mask 隐现，名尾在悬浮图标簇下淡出、
+   按钮完整可读（不铺实色渐变，透明壁纸无偏色；行宽/实际动作簇宽按组别贴齐） */
 html[data-app-bg] .workspace-item .ws-row-actions::before { content: none; }
+html[data-app-bg] .workspace-row > .sx-group-head { --ws-actions-w: 102px; }
+html[data-app-bg] .workspace-row > .sx-channel-group-head { --ws-actions-w: 50px; }
+html[data-app-bg] .workspace-row > .sx-sunx-group-head { --ws-actions-w: 76px; }
+html[data-app-bg] .workspace-item:hover .workspace-row > .sx-group-head,
+html[data-app-bg] .workspace-item:focus-within .workspace-row > .sx-group-head {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--ws-actions-w) - 26px), transparent calc(100% - var(--ws-actions-w)));
+  mask-image: linear-gradient(90deg, #000 calc(100% - var(--ws-actions-w) - 26px), transparent calc(100% - var(--ws-actions-w)));
+}
 
 /* 定时任务配置页表单控件：首层透明直透背景图（边框保留可辨；亮色大分组规则含高特异 :not 链，!important 压过） */
 html[data-app-bg] .sx-schedule-name-input,

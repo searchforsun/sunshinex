@@ -211,6 +211,12 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,');
     // 侧栏项目行动作簇不再铺独立底（hover 与背景图一体）/ 定时任务配置表单控件首层透明透背景图
     expect(css).toContain('html[data-app-bg] .workspace-item .ws-row-actions::before { content: none; }');
+    // 侧栏分组名 hover 隐现：透明态以组头右缘 alpha mask 淡出名尾（项目/通道/sunx 各自动作簇宽），
+    // 替代实色渐隐垫——后置图标按钮完整可读且无壁纸偏色
+    expect(css).toMatch(/html\[data-app-bg\] \.workspace-row > \.sx-group-head \{ --ws-actions-w: 102px; \}/);
+    expect(css).toMatch(/html\[data-app-bg\] \.workspace-row > \.sx-channel-group-head \{ --ws-actions-w: 50px; \}/);
+    expect(css).toMatch(/html\[data-app-bg\] \.workspace-row > \.sx-sunx-group-head \{ --ws-actions-w: 76px; \}/);
+    expect(css).toMatch(/html\[data-app-bg\] \.workspace-item:hover \.workspace-row > \.sx-group-head,\r?\nhtml\[data-app-bg\] \.workspace-item:focus-within \.workspace-row > \.sx-group-head \{\s*-webkit-mask-image: linear-gradient\(90deg, #000 calc\(100% - var\(--ws-actions-w\) - 26px\), transparent calc\(100% - var\(--ws-actions-w\)\)\);\s*mask-image: linear-gradient\(90deg, #000 calc\(100% - var\(--ws-actions-w\) - 26px\), transparent calc\(100% - var\(--ws-actions-w\)\)\);/);
     expect(css).toContain('html[data-app-bg] .sx-schedule-name-input');
     expect(css).toContain('html[data-app-bg] .sx-schedule-every-input');
     expect(css).toContain('background-attachment: fixed;');

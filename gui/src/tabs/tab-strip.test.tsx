@@ -145,6 +145,31 @@ describe('TabStrip(spec §1 标签条)', () => {
     expect(expanded).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', 'Review', 'Goal', 'Plans', 'Agent teams', 'Background commands', 'Subagents', 'Memory', 'Learned skills', 'Terminal', 'Show less']); // 2026-12-07 页签拆分:后台任务→后台命令+子智能体两页;2026-12-26:+ Goal(/goal 目标页签)
   });
 
+  it('2026-12-28 「+」类型菜单按作用分组横线:常驻常用|审查与规划|智能体与后台|记忆与学习|终端,控制项独立一组', () => {
+    render(<TabStrip {...base} tabs={[]} activeUid={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    const menu = screen.getByRole('menu', { name: 'new tab types' });
+    const seq = (): string[] => [...menu.children].map((el) => (el.classList.contains('sx-menu-divider') ? '---' : el.textContent ?? ''));
+    // 折叠态:常驻四项后横线隔开「显示更多」
+    expect(seq()).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', '---', 'Show more']);
+    expect(menu.querySelectorAll('[role="separator"]').length).toBe(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show more' }));
+    expect(seq()).toEqual([
+      'Artifacts', 'Todos', 'Side chat', 'Browser',
+      '---',
+      'Review', 'Goal', 'Plans',
+      '---',
+      'Agent teams', 'Background commands', 'Subagents',
+      '---',
+      'Memory', 'Learned skills',
+      '---',
+      'Terminal',
+      '---',
+      'Show less',
+    ]);
+    expect(menu.querySelectorAll('.sx-menu-divider[role="separator"]').length).toBe(5);
+  });
+
   it('+ 在滚区内跟末签;宽裕不钉 is-pinned', () => {
     let s = ensureSession({}, 's1', registryProbe());
     s = openTab(s, 's1', 'file', { path: 'a.ts' }, registryProbe());
