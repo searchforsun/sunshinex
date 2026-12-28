@@ -3,24 +3,25 @@
  *  (reasoning_effort:"none",端点真关思考,不支持时适配器逐档回退) */
 export const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 import type { CSSProperties } from 'react';
-import { t } from './i18n';
+import { msg, type MessageKey } from './i18n';
 
 /** 档位显示名（协议值恒发英文——daemon effort 白名单;此处只管显示面）。
- *  「关闭/最低/低/中/高/超高/最高,不要极简这类量词」 */
-export const EFFORT_LABELS: Record<(typeof EFFORTS)[number], { en: string; zh: string }> = {
-  none: { en: 'Off', zh: '关闭' },
-  minimal: { en: 'Minimal', zh: '最低' },
-  low: { en: 'Low', zh: '低' },
-  medium: { en: 'Medium', zh: '中' },
-  high: { en: 'High', zh: '高' },
-  xhigh: { en: 'XHigh', zh: '超高' },
-  max: { en: 'Max', zh: '最高' },
+ *  「关闭/最低/低/中/高/超高/最高,不要极简这类量词」——档位名查表复用 settings
+ *  词汇（settings.value.effort.none 与 settings.effort.*） */
+const EFFORT_LABEL_KEYS: Record<string, MessageKey> = {
+  none: 'settings.value.effort.none',
+  minimal: 'settings.effort.minimal',
+  low: 'settings.effort.low',
+  medium: 'settings.effort.medium',
+  high: 'settings.effort.high',
+  xhigh: 'settings.effort.xhigh',
+  max: 'settings.effort.max',
 };
 
-/** 档位显示名单点（滑杆刻度与强度徽标共用）：调用期求值 t()——语言热切换即生效;未知值回显原串 */
+/** 档位显示名单点（滑杆刻度与强度徽标共用）：调用期求值 msg()——语言热切换即生效;未知值回显原串 */
 export function effortLabel(v: string): string {
-  const pair = (EFFORT_LABELS as Partial<Record<string, { en: string; zh: string }>>)[v];
-  return pair === undefined ? v : t(pair.en, pair.zh);
+  const key = EFFORT_LABEL_KEYS[v];
+  return key === undefined ? v : msg(key);
 }
 
 /** 思考强度滑动块(G14.14 共享):欢迎页/会话菜单同一渲染——原生 range + 当值/两端刻度。

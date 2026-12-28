@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { useClampedPopup } from '../use-clamped-popup';
 import { Eye, NotebookPen, ShieldCheck, Unlock } from 'lucide-react';
 
@@ -9,18 +9,18 @@ export type SessionMode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
 /** pill 回显文案四态（data-tip 与 pill-label 同源；窄视口 CSS 塌缩面 sx-main-narrow 不变） */
 export function sessionModeLabel(mode: SessionMode): string {
   return mode === 'plan'
-    ? t('Plan mode', '计划模式')
+    ? msg('chat.mode.label.plan')
     : mode === 'read-only'
-      ? t('Read-only', '只读模式')
+      ? msg('chat.mode.label.readOnly')
       : mode === 'acceptEdits'
-        ? t('Workspace edits', '工作区编辑')
-        : t('Full access', '完全访问');
+        ? msg('dir.picker.field.workspaceEdits')
+        : msg('settings.permission.fullAccess');
 }
 
 /** 远程 root 提示注脚（remote-workspace-ssh Task 14,spec §9）：full-access 在远程工作区将落到
- *  远端机器执行——pill 悬浮提示与权限菜单 full-access 行同源注脚（双语键就地成对） */
+ *  远端机器执行——pill 悬浮提示与权限菜单 full-access 行同源注脚（chat.mode.remoteNote 单点） */
 export function remoteModeNote(): string {
-  return t('Runs on the remote machine', '将在远程机器执行');
+  return msg('chat.mode.remoteNote');
 }
 
 /** pill 悬浮提示（Task 14）：远程 root 且 full-access 时在模式名后追加远程注脚；其余四态零变化 */
@@ -46,13 +46,13 @@ export function ModeMenu({ mode, ariaLabel, onPick, allowPlan = true, leading, r
   const modeRows: ModeMenuRow[] = [
     ...(allowPlan
       ? ([
-          { m: 'plan' as const, label: t('Plan mode', '计划模式'), desc: t('Plan first, execute on approval', '先规划，批准后执行'), icon: <NotebookPen size={15} strokeWidth={1.75} aria-hidden="true" /> },
+          { m: 'plan' as const, label: msg('chat.mode.label.plan'), desc: msg('chat.mode.desc.plan'), icon: <NotebookPen size={15} strokeWidth={1.75} aria-hidden="true" /> },
           { separator: true },
         ] as ModeMenuRow[])
       : []),
-    { m: 'read-only' as const, label: t('Read-only', '只读模式'), desc: t('Read-only analysis, no changes', '只读分析，不改文件'), icon: <Eye size={15} strokeWidth={1.75} aria-hidden="true" /> },
-    { m: 'acceptEdits' as const, label: t('Workspace edits', '工作区编辑'), desc: t('Direct edits in-workspace, asks outside', '工作区内直接改，域外需确认'), icon: <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" /> },
-    { m: 'full-access' as const, label: t('Full access', '完全访问'), desc: t('Fully automatic, blocks destructive commands', '全自动执行，仅拦破坏性命令') + (remoteRoot === true ? ` · ${remoteModeNote()}` : ''), icon: <Unlock size={15} strokeWidth={1.75} aria-hidden="true" /> },
+    { m: 'read-only' as const, label: msg('chat.mode.label.readOnly'), desc: msg('chat.mode.desc.readOnly'), icon: <Eye size={15} strokeWidth={1.75} aria-hidden="true" /> },
+    { m: 'acceptEdits' as const, label: msg('dir.picker.field.workspaceEdits'), desc: msg('chat.mode.desc.acceptEdits'), icon: <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" /> },
+    { m: 'full-access' as const, label: msg('settings.permission.fullAccess'), desc: msg('chat.mode.desc.fullAccess') + (remoteRoot === true ? ` · ${remoteModeNote()}` : ''), icon: <Unlock size={15} strokeWidth={1.75} aria-hidden="true" /> },
   ];
   return (
     <div ref={popRef} className="sx-menu-pop pill-pop mode-pop" role="menu" aria-label={ariaLabel}>
@@ -83,7 +83,7 @@ export function ModeMenu({ mode, ariaLabel, onPick, allowPlan = true, leading, r
               role="menuitem"
               className={`mode-item${!row.disabled && mode === row.m ? ' active' : ''}`}
               aria-disabled={row.disabled === true ? true : undefined}
-              data-tip={row.disabled === true ? t('Coming soon', '即将可用') : undefined}
+              data-tip={row.disabled === true ? msg('chat.mode.comingSoon') : undefined}
               onClick={() => {
                 if (row.disabled === true) return; // 阶段一 plan 置灰:不可选(阶段三 plan-arm 接通)
                 onPick(row.m);

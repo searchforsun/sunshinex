@@ -9,7 +9,7 @@ import { Fragment, memo, useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { zoomScale } from './ui-zoom';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { FileIcon } from './file-icon';
 import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
 import { Command, Sparkles, Users } from 'lucide-react';
@@ -88,13 +88,13 @@ export interface AtEntityRow {
 /** 实体分组头（「不要分太多组：项目 / 远程项目 / SUNX / 通道」——
  *  会话域按落位域分四组,SUNX 群聊并入 SUNX 组(行自有群聊图标区分);后台命令/团队任务独立组） */
 export function atEntityHeadOf(kind: EntityRef['kind']): string {
-  return kind === 'subagent' || kind === 'member' ? t('Sub-agents', '子智能体')
-    : kind === 'bg' ? t('Background commands', '后台命令')
-    : kind === 'board' ? t('Team tasks', '团队任务')
-    : kind === 'channel' ? t('Channels', '通道')
-    : kind === 'remote' ? t('Remote projects', '远程项目')
-    : kind === 'sunx' || kind === 'group' ? t('SUNX', 'SUNX')
-    : t('Projects', '项目');
+  return kind === 'subagent' || kind === 'member' ? msg('composer.plus.subagents')
+    : kind === 'bg' ? msg('tabs.registry.bgtasks')
+    : kind === 'board' ? msg('composer.mention.headBoard')
+    : kind === 'channel' ? msg('channel.pane.title')
+    : kind === 'remote' ? msg('composer.mention.headRemote')
+    : kind === 'sunx' || kind === 'group' ? msg('sidebar.section.sunx')
+    : msg('project.select.menuLabel');
 }
 
 /** @ 实体候选过滤（名称/id 子序列命中，与文件 fileHit 同口径） */
@@ -129,7 +129,7 @@ export function FilePalette({
   const ents = entityRows ?? [];
   const entCount = ents.length;
   return (
-    <div className="file-palette" role="listbox" aria-label={t('Workspace files', '工作区文件')}>
+    <div className="file-palette" role="listbox" aria-label={msg('composer.mention.filesAria')}>
       {ents.map((row, gi) => {
         // 分组断行按**组头文案**判(「不要分太多组」):SUNX 群聊并入 SUNX 组,
         // 不会因 kind 交错把同头拆成多段
@@ -154,8 +154,8 @@ export function FilePalette({
           </Fragment>
         );
       })}
-      {entCount > 0 && <div className="sx-plus-sec">{t('Files', '文件')}</div>}
-      {items.length === 0 && entCount === 0 && <div className="file-palette-empty">{t('No matching files', '无匹配文件')}</div>}
+      {entCount > 0 && <div className="sx-plus-sec">{msg('tabs.directory.catFiles')}</div>}
+      {items.length === 0 && entCount === 0 && <div className="file-palette-empty">{msg('composer.mention.noFiles')}</div>}
       {items.map((f, i) => {
         // 目录项(工作区索引 dirs,尾斜杠内部标记):黄目录图标(FileIcon 尾斜杠判)即区分,
         // 名/父目录后缀按剥斜杠取,显示不再追加斜杠
@@ -210,22 +210,22 @@ export function RefPalette({
     activeRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [active, items]);
   return (
-    <div className="ref-palette" role="listbox" aria-label={t('Sub-agents and agent teams', '子智能体与智能体团队')}>
+    <div className="ref-palette" role="listbox" aria-label={msg('composer.mention.refsAria')}>
       {/* 组头(实时实体入池):$ 域守恒旧单头;# 域按 item.section 分段(本会话团队/
           本会话任务/目录团队),实时段在场才加段——实时全空=旧形无头零回归 */}
       {items.length > 0 && items[0].section === undefined && (
-        <div className="sx-plus-sec">{items[0].sym === '#' ? t('Agent teams', '智能体团队') : t('Sub-agents', '子智能体')}</div>
+        <div className="sx-plus-sec">{items[0].sym === '#' ? msg('tabs.registry.agentTeams') : msg('composer.plus.subagents')}</div>
       )}
       {items.length === 0 && emptyHint !== undefined && <div className="ref-palette-empty">{emptyHint}</div>}
       {items.map((item, i) => {
         // 组头文字退役(#$ 面板不显示「智能体」等文字头——行首符号着色已
         // 自明,$/# 又拆开各自单域,头部再标域属冗余)
         const secLabel = item.section !== undefined
-          ? item.section === 'Live teams' ? t('In this session: teams', '本会话团队')
-            : item.section === 'Live tasks' ? t('In this session: tasks', '本会话任务')
-              : item.section === 'Live members' ? t('In this session: members', '本会话成员')
-              : item.section === 'Catalog agents' ? t('Catalog agents', '目录成员')
-              : t('Catalog teams', '目录团队')
+          ? item.section === 'Live teams' ? msg('composer.mention.secLiveTeams')
+            : item.section === 'Live tasks' ? msg('composer.mention.secLiveTasks')
+              : item.section === 'Live members' ? msg('composer.mention.secLiveMembers')
+              : item.section === 'Catalog agents' ? msg('composer.mention.secCatalogAgents')
+              : msg('composer.mention.secCatalogTeams')
           : undefined;
         const showSec = secLabel !== undefined && (i === 0 || items[i - 1]!.section !== item.section);
         return (
@@ -256,7 +256,7 @@ export function RefPalette({
               <span className="ref-palette-name">{item.name !== '' && item.name !== item.id ? item.name : item.id}</span>
               {item.note !== undefined && (
                 <span className="ref-palette-note">
-                  {item.note === 'running' ? t('running', '运行中') : t('waiting', '等待')}
+                  {item.note === 'running' ? msg('sidebar.subagent.running') : msg('composer.mention.waiting')}
                 </span>
               )}
             </button>
@@ -496,11 +496,11 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       }
       const isTerm = inner.startsWith('终端');
       // 显示标签 i18n(§15 外观双语):键保持 zh 规范形,显示随界面语言;重组回头部占位区
-      inner = pad + (inner.startsWith('文本片段') ? t('Text snippet', '文本片段') + inner.slice(4)
-        : inner.startsWith('正文片段') ? t('Body snippet', '正文片段') + inner.slice(4)
-        : inner.startsWith('终端片段') ? t('Terminal snippet', '终端片段') + inner.slice(4)
-        : inner.startsWith('网页#') ? `${t('Web', '网页')}#${inner.slice(3)}`
-        : inner === '网页元素' ? t('Web element', '网页元素')
+      inner = pad + (inner.startsWith('文本片段') ? msg('composer.mention.snippetText') + inner.slice(4)
+        : inner.startsWith('正文片段') ? msg('composer.mention.snippetBody') + inner.slice(4)
+        : inner.startsWith('终端片段') ? msg('composer.mention.snippetTerm') + inner.slice(4)
+        : inner.startsWith('网页#') ? `${msg('composer.mention.web')}#${inner.slice(3)}`
+        : inner === '网页元素' ? msg('composer.mention.webElement')
         : inner);
       const content = refContents?.get(tk.text) ?? refContentRegistry.get(tk.text) ?? '';
       return <RefTokenChip key={i} inner={inner} isTerm={isTerm} content={content} composer={composer === true} />;
@@ -783,14 +783,14 @@ export function splitBrowserFences(md: string): Array<{ text: string } | { fence
     const body = m[2] ?? '';
     if (kind === 'text-selection') {
       termSeq += 1;
-      out.push({ fence: body, kind, label: t('Terminal snippet', '终端片段') + `${termSeq}`, token: `⟦   终端片段${termSeq}⟧` });
+      out.push({ fence: body, kind, label: msg('composer.mention.snippetTerm') + `${termSeq}`, token: `⟦   终端片段${termSeq}⟧` });
     } else if (kind === 'body-snippet') {
       bodySeq += 1;
-      out.push({ fence: body, kind, label: t('Text snippet', '文本片段') + `${bodySeq}`, token: `⟦   文本片段${bodySeq}⟧` });
+      out.push({ fence: body, kind, label: msg('composer.mention.snippetText') + `${bodySeq}`, token: `⟦   文本片段${bodySeq}⟧` });
     } else {
       const pid = /页签 #(t-[0-9a-z]+)/.exec(body)?.[1] ?? /页签 #(\S+)/.exec(body)?.[1] ?? '';
       const loc = /定位: (\S+)/.exec(body)?.[1] ?? '';
-      const label = pid !== '' ? `${t('Web', '网页')}#${pid}${loc !== '' ? ` · ${loc}` : ''}` : t('Web element', '网页元素');
+      const label = pid !== '' ? `${msg('composer.mention.web')}#${pid}${loc !== '' ? ` · ${loc}` : ''}` : msg('composer.mention.webElement');
       out.push({ fence: body, kind, label, token: `⟦   ${label}⟧` });
     }
     last = idx + m[0].length;

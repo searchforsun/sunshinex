@@ -1,7 +1,7 @@
 import { ArrowUp, ChevronDown, Mic, Square, SquareTerminal } from 'lucide-react';
 import { useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { ContextRing } from '../../context-ring';
 import { EffortChip } from '../../effort-slider';
 import { ModelMenu, currentChoiceOf, modelLabelOf } from '../../model-menu';
@@ -67,7 +67,7 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
               className="composer-pill composer-plus-btn"
               aria-label="add attachment"
               aria-expanded={pillOpen === 'plus'}
-              data-tip={t('Add context', '添加上下文')}
+              data-tip={msg('welcome.composer.addContext')}
               onClick={() => setPillOpen((v) => (v === 'plus' ? null : 'plus'))}
             >
               <PlusAddIcon size={16} />
@@ -111,7 +111,7 @@ export function ComposerPillsLeft(props: PillsLeftProps & { terminalDockEnabled?
                 className="composer-pill composer-plus-btn terminal-dock-entry"
                 aria-label="toggle terminal dock"
                 aria-expanded={props.dockOpen === true}
-                data-tip={t('Terminal', '终端')}
+                data-tip={msg('tabs.terminal.title')}
                 onClick={() => props.onToggleDock?.()}
               >
                 <SquareTerminal size={16} strokeWidth={2} aria-hidden="true" />
@@ -286,7 +286,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                   className={'sx-voice-btn' + (voice.listening ? ' listening' : '') + (voiceSolo ? ' solo' : '') + (voice.transcribing ? ' transcribing' : '')}
                   aria-label={voice.listening ? 'stop voice input' : 'voice input'}
                   aria-pressed={voice.listening}
-                  data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
+                  data-tip={voice.listening ? msg('welcome.composer.voiceStop') : voiceKeys === null ? msg('settings.nav.voice') : `${msg('settings.nav.voice')} · ${voiceKeys}`}
                   onClick={voice.toggle}
                 >
                   {voice.transcribing ? (
@@ -306,7 +306,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
               </div>
             )}
             {running && !hasContent && (
-              <button type="button" className="send" aria-label="stop" aria-busy={stopping} data-tip={t('Stop', '停止')} disabled={stopping} onClick={stop}>
+              <button type="button" className="send" aria-label="stop" aria-busy={stopping} data-tip={msg('expose.action.stop')} disabled={stopping} onClick={stop}>
                 <BusyContent busy={stopping}>
                   <Square size={14} strokeWidth={2.5} aria-hidden="true" />
                 </BusyContent>
@@ -317,7 +317,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                 type="button"
                 className={`send tip-right${sendLoading === true ? ' loading' : ''}`}
                 aria-label="send"
-                data-tip={`${t('Send', '发送')} · Enter`}
+                data-tip={`${msg('common.action.send')} · Enter`}
                 onClick={send}
                 /* 「没有任何输入发送钮仍可点」:占位渲染(!voiceActive && !running,
                    无语音钮时保位防布局跳动)不等于可发送——无内容且未在运行即禁用 */

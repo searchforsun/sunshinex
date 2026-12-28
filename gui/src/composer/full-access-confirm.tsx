@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { ModalShell } from '../components/modal-shell';
 import { BusyContent } from '../components/busy';
 import { withMinSpin } from '../ui-util';
@@ -20,20 +20,20 @@ export function FullAccessConfirmDialog({ onCancel, onConfirm }: { onCancel: () 
   };
   return (
     <ModalShell
-      title={t('Enable full access?', '开启完全访问？')}
+      title={msg('chat.mode.faConfirm.title')}
       onClose={() => { if (!pending) onCancel(); }}
       modifier="sx-turn-confirm"
       portal
       closeButton={false}
     >
       <div className="sx-turn-confirm-body sx-fa-confirm-body">
-        <p>{t("The agent will run any command with your account's permissions, without asking.", 'AI 将以你的账户权限执行任意命令，不再逐条确认。')}</p>
-        <p>{t('Local files and credentials can be read and sent out; some actions cannot be undone.', '本机文件与凭据可被读取或外发，部分操作无法撤销。')}</p>
+        <p>{msg('chat.mode.faConfirm.bodyAccount')}</p>
+        <p>{msg('chat.mode.faConfirm.bodyCredentials')}</p>
       </div>
       <div className="sx-turn-confirm-actions">
-        <button type="button" disabled={pending} onClick={onCancel}>{t('Cancel', '取消')}</button>
+        <button type="button" disabled={pending} onClick={onCancel}>{msg('common.action.cancel')}</button>
         <button type="button" className="primary" disabled={pending} aria-busy={pending} onClick={confirm}>
-          <BusyContent busy={pending}>{t('Enable full access', '开启完全访问')}</BusyContent>
+          <BusyContent busy={pending}>{msg('chat.mode.faConfirm.confirm')}</BusyContent>
         </button>
       </div>
     </ModalShell>

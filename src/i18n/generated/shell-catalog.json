@@ -1421,6 +1421,326 @@
         "text": "任何发现该机器人的用户都能开启会话——公开机器人强烈不建议。"
       }
     },
+    "chat.mode.comingSoon": {
+      "en": {
+        "text": "Coming soon"
+      },
+      "zh": {
+        "text": "即将可用"
+      }
+    },
+    "chat.mode.desc.acceptEdits": {
+      "en": {
+        "text": "Direct edits in-workspace, asks outside"
+      },
+      "zh": {
+        "text": "工作区内直接改，域外需确认"
+      }
+    },
+    "chat.mode.desc.fullAccess": {
+      "en": {
+        "text": "Fully automatic, blocks destructive commands"
+      },
+      "zh": {
+        "text": "全自动执行，仅拦破坏性命令"
+      }
+    },
+    "chat.mode.desc.plan": {
+      "en": {
+        "text": "Plan first, execute on approval"
+      },
+      "zh": {
+        "text": "先规划，批准后执行"
+      }
+    },
+    "chat.mode.desc.readOnly": {
+      "en": {
+        "text": "Read-only analysis, no changes"
+      },
+      "zh": {
+        "text": "只读分析，不改文件"
+      }
+    },
+    "chat.mode.faConfirm.bodyAccount": {
+      "en": {
+        "text": "The agent will run any command with your account's permissions, without asking."
+      },
+      "zh": {
+        "text": "AI 将以你的账户权限执行任意命令，不再逐条确认。"
+      }
+    },
+    "chat.mode.faConfirm.bodyCredentials": {
+      "en": {
+        "text": "Local files and credentials can be read and sent out; some actions cannot be undone."
+      },
+      "zh": {
+        "text": "本机文件与凭据可被读取或外发，部分操作无法撤销。"
+      }
+    },
+    "chat.mode.faConfirm.confirm": {
+      "en": {
+        "text": "Enable full access"
+      },
+      "zh": {
+        "text": "开启完全访问"
+      }
+    },
+    "chat.mode.faConfirm.title": {
+      "en": {
+        "text": "Enable full access?"
+      },
+      "zh": {
+        "text": "开启完全访问？"
+      }
+    },
+    "chat.mode.label.plan": {
+      "en": {
+        "text": "Plan mode"
+      },
+      "zh": {
+        "text": "计划模式"
+      }
+    },
+    "chat.mode.label.readOnly": {
+      "en": {
+        "text": "Read-only"
+      },
+      "zh": {
+        "text": "只读模式"
+      }
+    },
+    "chat.mode.remoteNote": {
+      "en": {
+        "text": "Runs on the remote machine"
+      },
+      "zh": {
+        "text": "将在远程机器执行"
+      }
+    },
+    "chat.pending.always": {
+      "en": {
+        "text": "Always"
+      },
+      "zh": {
+        "text": "总是允许"
+      }
+    },
+    "chat.pending.approvalTitle": {
+      "en": {
+        "text": "[approval {kind}]"
+      },
+      "zh": {
+        "text": "[审批 {kind}]"
+      }
+    },
+    "chat.pending.approvalTitleLocal": {
+      "en": {
+        "text": "[approval {kind} · local]"
+      },
+      "zh": {
+        "text": "[审批 {kind} · 本机]"
+      }
+    },
+    "chat.pending.askedBySubagent": {
+      "en": {
+        "text": "Asked by sub-agent"
+      },
+      "zh": {
+        "text": "来自子智能体"
+      }
+    },
+    "chat.pending.otherFreeInput": {
+      "en": {
+        "text": "Other… free input"
+      },
+      "zh": {
+        "text": "其他… 自由输入"
+      }
+    },
+    "chat.pending.untitled": {
+      "en": {
+        "text": "(untitled)"
+      },
+      "zh": {
+        "text": "(无标题)"
+      }
+    },
+    "chat.rewind.bodyResend": {
+      "en": {
+        "text": "This message and everything after it will be removed, including sidebar content, then your edited text is sent."
+      },
+      "zh": {
+        "text": "这条消息及其之后的全部内容(含侧栏)都会被移除,然后发送修改后的内容。"
+      }
+    },
+    "chat.rewind.bodyTurn": {
+      "en": {
+        "text": "This turn and everything after it will be removed, including sidebar content."
+      },
+      "zh": {
+        "text": "这一轮及其之后的全部内容(含侧栏)都会被移除。"
+      }
+    },
+    "chat.rewind.checking": {
+      "en": {
+        "text": "Checking file changes…"
+      },
+      "zh": {
+        "text": "正在检查文件改动…"
+      }
+    },
+    "chat.rewind.confirmFiles": {
+      "en": {
+        "text": "Rewind session and files"
+      },
+      "zh": {
+        "text": "回退会话和文件"
+      }
+    },
+    "chat.rewind.confirmSession": {
+      "en": {
+        "text": "Rewind session"
+      },
+      "zh": {
+        "text": "回退会话"
+      }
+    },
+    "chat.rewind.fileToolsNote": {
+      "en": {
+        "text": "Only edits made by file tools are tracked; changes from shell commands are not rewound."
+      },
+      "zh": {
+        "text": "只记录文件工具的改动,命令行产生的改动不会回退。"
+      }
+    },
+    "chat.rewind.filesAffected": {
+      "en": {
+        "text": "Rewinding files affects {count}:"
+      },
+      "zh": {
+        "text": "回退文件将影响 {count} 个文件:"
+      }
+    },
+    "chat.rewind.noChanges": {
+      "en": {
+        "text": "No recorded file changes to rewind."
+      },
+      "zh": {
+        "text": "没有可回退的文件改动记录。"
+      }
+    },
+    "chat.rewind.titleResend": {
+      "en": {
+        "text": "Rewind and resend?"
+      },
+      "zh": {
+        "text": "回退并重新发送?"
+      }
+    },
+    "chat.rewind.titleTurn": {
+      "en": {
+        "text": "Rewind to this turn?"
+      },
+      "zh": {
+        "text": "回退到这一轮?"
+      }
+    },
+    "chat.rewind.willBeDeleted": {
+      "en": {
+        "text": "will be deleted"
+      },
+      "zh": {
+        "text": "将删除"
+      }
+    },
+    "chat.steer.dragReorder": {
+      "en": {
+        "text": "Drag to reorder"
+      },
+      "zh": {
+        "text": "拖拽调整排序"
+      }
+    },
+    "chat.steer.editBlocked": {
+      "en": {
+        "text": "Input box has content. Edit blocked."
+      },
+      "zh": {
+        "text": "输入框存在内容，不可编辑"
+      }
+    },
+    "chat.steer.editInBox": {
+      "en": {
+        "text": "Edit in input box"
+      },
+      "zh": {
+        "text": "放回输入框编辑"
+      }
+    },
+    "chat.steer.imageOnly": {
+      "en": {
+        "text": "(image)"
+      },
+      "zh": {
+        "text": "(图片)"
+      }
+    },
+    "chat.steer.insert": {
+      "en": {
+        "text": "Insert"
+      },
+      "zh": {
+        "text": "插入"
+      }
+    },
+    "chat.steer.insertTip": {
+      "en": {
+        "text": "Insert this message into the session"
+      },
+      "zh": {
+        "text": "插入消息到会话中"
+      }
+    },
+    "chat.steer.pausedNotice": {
+      "en": {
+        "text": "Session interrupted — the queue is paused."
+      },
+      "zh": {
+        "text": "由于你中断了会话，队列已暂停。"
+      }
+    },
+    "chat.steer.resume": {
+      "en": {
+        "text": "Resume"
+      },
+      "zh": {
+        "text": "继续"
+      }
+    },
+    "chat.steer.sendNow": {
+      "en": {
+        "text": "Now"
+      },
+      "zh": {
+        "text": "立即"
+      }
+    },
+    "chat.steer.sendNowTip": {
+      "en": {
+        "text": "Pause the session and send this now"
+      },
+      "zh": {
+        "text": "暂停会话并立即发送消息"
+      }
+    },
+    "chat.steer.sending": {
+      "en": {
+        "text": "Sending queued message"
+      },
+      "zh": {
+        "text": "正在送出排队消息"
+      }
+    },
     "cli.error.invalidFlag": {
       "en": {
         "text": "Invalid flag value: {keys}. Run sunshinex help for usage."
@@ -1987,6 +2307,486 @@
       },
       "zh": {
         "text": "保存中…"
+      }
+    },
+    "composer.card.imageAlt": {
+      "en": {
+        "text": "Attached image"
+      },
+      "zh": {
+        "text": "附件图片"
+      }
+    },
+    "composer.card.imagesAria": {
+      "en": {
+        "text": "Attached images"
+      },
+      "zh": {
+        "text": "附件图片"
+      }
+    },
+    "composer.card.removeImage": {
+      "en": {
+        "text": "Remove image"
+      },
+      "zh": {
+        "text": "移除图片"
+      }
+    },
+    "composer.dock.imgUnsupported": {
+      "en": {
+        "text": "Current model does not support image input"
+      },
+      "zh": {
+        "text": "当前模型不支持图片输入"
+      }
+    },
+    "composer.dock.phContinue": {
+      "en": {
+        "text": "Continue or ask for details"
+      },
+      "zh": {
+        "text": "继续交代或追问细节"
+      }
+    },
+    "composer.dock.phEmpty": {
+      "en": {
+        "text": "Describe the goal to begin"
+      },
+      "zh": {
+        "text": "描述目标即可开始"
+      }
+    },
+    "composer.dock.phPlan": {
+      "en": {
+        "text": "Describe the goal to plan first"
+      },
+      "zh": {
+        "text": "描述目标以规划执行方案"
+      }
+    },
+    "composer.dock.phReadOnly": {
+      "en": {
+        "text": "Describe what needs read-only analysis"
+      },
+      "zh": {
+        "text": "描述需只读分析的目标"
+      }
+    },
+    "composer.dock.phRunning": {
+      "en": {
+        "text": "Add more whenever you like"
+      },
+      "zh": {
+        "text": "有补充可直接说明"
+      }
+    },
+    "composer.dock.phSide": {
+      "en": {
+        "text": "Questions here do not affect the main task"
+      },
+      "zh": {
+        "text": "提问不影响主任务"
+      }
+    },
+    "composer.dock.phSunx": {
+      "en": {
+        "text": "Assign {name} a task"
+      },
+      "zh": {
+        "text": "给 {name} 指派任务"
+      }
+    },
+    "composer.edit.placeholder": {
+      "en": {
+        "text": "Edit message"
+      },
+      "zh": {
+        "text": "编辑消息"
+      }
+    },
+    "composer.mention.filesAria": {
+      "en": {
+        "text": "Workspace files"
+      },
+      "zh": {
+        "text": "工作区文件"
+      }
+    },
+    "composer.mention.headBoard": {
+      "en": {
+        "text": "Team tasks"
+      },
+      "zh": {
+        "text": "团队任务"
+      }
+    },
+    "composer.mention.headRemote": {
+      "en": {
+        "text": "Remote projects"
+      },
+      "zh": {
+        "text": "远程项目"
+      }
+    },
+    "composer.mention.noFiles": {
+      "en": {
+        "text": "No matching files"
+      },
+      "zh": {
+        "text": "无匹配文件"
+      }
+    },
+    "composer.mention.refsAria": {
+      "en": {
+        "text": "Sub-agents and agent teams"
+      },
+      "zh": {
+        "text": "子智能体与智能体团队"
+      }
+    },
+    "composer.mention.secCatalogAgents": {
+      "en": {
+        "text": "Catalog agents"
+      },
+      "zh": {
+        "text": "目录成员"
+      }
+    },
+    "composer.mention.secCatalogTeams": {
+      "en": {
+        "text": "Catalog teams"
+      },
+      "zh": {
+        "text": "目录团队"
+      }
+    },
+    "composer.mention.secLiveMembers": {
+      "en": {
+        "text": "In this session: members"
+      },
+      "zh": {
+        "text": "本会话成员"
+      }
+    },
+    "composer.mention.secLiveTasks": {
+      "en": {
+        "text": "In this session: tasks"
+      },
+      "zh": {
+        "text": "本会话任务"
+      }
+    },
+    "composer.mention.secLiveTeams": {
+      "en": {
+        "text": "In this session: teams"
+      },
+      "zh": {
+        "text": "本会话团队"
+      }
+    },
+    "composer.mention.snippetBody": {
+      "en": {
+        "text": "Body snippet"
+      },
+      "zh": {
+        "text": "正文片段"
+      }
+    },
+    "composer.mention.snippetTerm": {
+      "en": {
+        "text": "Terminal snippet"
+      },
+      "zh": {
+        "text": "终端片段"
+      }
+    },
+    "composer.mention.snippetText": {
+      "en": {
+        "text": "Text snippet"
+      },
+      "zh": {
+        "text": "文本片段"
+      }
+    },
+    "composer.mention.waiting": {
+      "en": {
+        "text": "waiting"
+      },
+      "zh": {
+        "text": "等待"
+      }
+    },
+    "composer.mention.web": {
+      "en": {
+        "text": "Web"
+      },
+      "zh": {
+        "text": "网页"
+      }
+    },
+    "composer.mention.webElement": {
+      "en": {
+        "text": "Web element"
+      },
+      "zh": {
+        "text": "网页元素"
+      }
+    },
+    "composer.plus.addFile": {
+      "en": {
+        "text": "Add file"
+      },
+      "zh": {
+        "text": "添加文件"
+      }
+    },
+    "composer.plus.attach": {
+      "en": {
+        "text": "Attach"
+      },
+      "zh": {
+        "text": "附件"
+      }
+    },
+    "composer.plus.browseTools": {
+      "en": {
+        "text": "Browse commands & skills"
+      },
+      "zh": {
+        "text": "浏览命令与技能"
+      }
+    },
+    "composer.plus.commands": {
+      "en": {
+        "text": "Commands"
+      },
+      "zh": {
+        "text": "命令"
+      }
+    },
+    "composer.plus.filterBgCommands": {
+      "en": {
+        "text": "Filter background commands"
+      },
+      "zh": {
+        "text": "筛选后台命令"
+      }
+    },
+    "composer.plus.filterBgCommandsPh": {
+      "en": {
+        "text": "Filter background commands…"
+      },
+      "zh": {
+        "text": "筛选后台命令…"
+      }
+    },
+    "composer.plus.filterCommands": {
+      "en": {
+        "text": "Filter commands"
+      },
+      "zh": {
+        "text": "筛选命令"
+      }
+    },
+    "composer.plus.filterCommandsPh": {
+      "en": {
+        "text": "Filter commands…"
+      },
+      "zh": {
+        "text": "筛选命令…"
+      }
+    },
+    "composer.plus.filterFiles": {
+      "en": {
+        "text": "Filter files"
+      },
+      "zh": {
+        "text": "筛选文件"
+      }
+    },
+    "composer.plus.filterFilesPh": {
+      "en": {
+        "text": "Filter files…"
+      },
+      "zh": {
+        "text": "筛选文件…"
+      }
+    },
+    "composer.plus.filterSessions": {
+      "en": {
+        "text": "Filter sessions"
+      },
+      "zh": {
+        "text": "筛选会话"
+      }
+    },
+    "composer.plus.filterSessionsPh": {
+      "en": {
+        "text": "Filter sessions…"
+      },
+      "zh": {
+        "text": "筛选会话…"
+      }
+    },
+    "composer.plus.filterSkills": {
+      "en": {
+        "text": "Filter skills"
+      },
+      "zh": {
+        "text": "筛选技能"
+      }
+    },
+    "composer.plus.filterSkillsPh": {
+      "en": {
+        "text": "Filter skills…"
+      },
+      "zh": {
+        "text": "筛选技能…"
+      }
+    },
+    "composer.plus.filterSubagentDefs": {
+      "en": {
+        "text": "Filter sub-agent definitions"
+      },
+      "zh": {
+        "text": "筛选子智能体定义"
+      }
+    },
+    "composer.plus.filterSubagentDefsPh": {
+      "en": {
+        "text": "Filter sub-agent definitions…"
+      },
+      "zh": {
+        "text": "筛选子智能体定义…"
+      }
+    },
+    "composer.plus.filterSubagents": {
+      "en": {
+        "text": "Filter sub-agents"
+      },
+      "zh": {
+        "text": "筛选子智能体"
+      }
+    },
+    "composer.plus.filterSubagentsPh": {
+      "en": {
+        "text": "Filter sub-agents…"
+      },
+      "zh": {
+        "text": "筛选子智能体…"
+      }
+    },
+    "composer.plus.filterTeams": {
+      "en": {
+        "text": "Filter teams"
+      },
+      "zh": {
+        "text": "筛选团队"
+      }
+    },
+    "composer.plus.filterTeamsPh": {
+      "en": {
+        "text": "Filter teams…"
+      },
+      "zh": {
+        "text": "筛选团队…"
+      }
+    },
+    "composer.plus.hideTools": {
+      "en": {
+        "text": "Hide commands & skills"
+      },
+      "zh": {
+        "text": "收起命令与技能"
+      }
+    },
+    "composer.plus.noCommands": {
+      "en": {
+        "text": "No commands"
+      },
+      "zh": {
+        "text": "暂无命令"
+      }
+    },
+    "composer.plus.noSkills": {
+      "en": {
+        "text": "No skills"
+      },
+      "zh": {
+        "text": "暂无技能"
+      }
+    },
+    "composer.plus.noSubagentDefs": {
+      "en": {
+        "text": "No sub-agent definitions"
+      },
+      "zh": {
+        "text": "暂无子智能体定义"
+      }
+    },
+    "composer.plus.noTeams": {
+      "en": {
+        "text": "No teams"
+      },
+      "zh": {
+        "text": "暂无团队"
+      }
+    },
+    "composer.plus.panelAria": {
+      "en": {
+        "text": "Add context"
+      },
+      "zh": {
+        "text": "添加附件"
+      }
+    },
+    "composer.plus.pasteImage": {
+      "en": {
+        "text": "Paste image"
+      },
+      "zh": {
+        "text": "粘贴图片"
+      }
+    },
+    "composer.plus.pickCmdOrSkill": {
+      "en": {
+        "text": "Pick command or skill"
+      },
+      "zh": {
+        "text": "选择命令或技能"
+      }
+    },
+    "composer.plus.pickImages": {
+      "en": {
+        "text": "Select images"
+      },
+      "zh": {
+        "text": "选择图片"
+      }
+    },
+    "composer.plus.pickImagesTip": {
+      "en": {
+        "text": "Open file picker, up to 8"
+      },
+      "zh": {
+        "text": "打开文件选择器,最多 8 张"
+      }
+    },
+    "composer.plus.subagents": {
+      "en": {
+        "text": "Sub-agents"
+      },
+      "zh": {
+        "text": "子智能体"
+      }
+    },
+    "composer.plus.truncated": {
+      "en": {
+        "text": "…truncated"
+      },
+      "zh": {
+        "text": "…已截断"
       }
     },
     "dir.picker.action.addHost": {
@@ -3211,6 +4011,46 @@
       },
       "zh": {
         "text": "源码"
+      }
+    },
+    "model.menu.manage": {
+      "en": {
+        "text": "Manage models"
+      },
+      "zh": {
+        "text": "管理模型"
+      }
+    },
+    "model.menu.noMatches": {
+      "en": {
+        "text": "No matching models"
+      },
+      "zh": {
+        "text": "无匹配模型"
+      }
+    },
+    "model.menu.providerFallback": {
+      "en": {
+        "text": "Models"
+      },
+      "zh": {
+        "text": "模型"
+      }
+    },
+    "model.menu.searchAria": {
+      "en": {
+        "text": "Search models"
+      },
+      "zh": {
+        "text": "搜索模型"
+      }
+    },
+    "model.menu.searchPh": {
+      "en": {
+        "text": "Search models…"
+      },
+      "zh": {
+        "text": "搜索模型…"
       }
     },
     "notice.approval.resolvedAllow": {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Check, Circle, MessageCircleQuestion, PenLine, ShieldCheck } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { BusyContent } from '../../components/busy';
 import type { GuiApprovalReq, GuiAskReq } from '../../connection';
 
@@ -27,18 +27,18 @@ export function ApprovalCard({ req, onDecision }: { req: GuiApprovalReq; onDecis
         <span className="card-head-icon">
           <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" />
         </span>
-        <div className="card-title">{`${t(`[approval ${req.kind ?? '?'}${req.host === 'local' ? ' · local' : ''}]`, `[审批 ${req.kind ?? '?'}${req.host === 'local' ? ' · 本机' : ''}]`)} ${req.subject ?? t('(untitled)', '(无标题)')}`}</div>
+        <div className="card-title">{`${req.host === 'local' ? msg('chat.pending.approvalTitleLocal', { kind: req.kind ?? '?' }) : msg('chat.pending.approvalTitle', { kind: req.kind ?? '?' })} ${req.subject ?? msg('chat.pending.untitled')}`}</div>
       </div>
       {req.reason !== undefined && req.reason !== '' && <div className="card-reason">{req.reason}</div>}
       <div className="card-actions">
         <button type="button" className="primary" disabled={pending !== null} aria-busy={pending === 'allow'} onClick={() => act('allow')}>
-          <BusyContent busy={pending === 'allow'}>{t('Allow', '允许')}</BusyContent>
+          <BusyContent busy={pending === 'allow'}>{msg('approval.action.allow')}</BusyContent>
         </button>
         <button type="button" disabled={pending !== null} aria-busy={pending === 'deny'} onClick={() => act('deny')}>
-          <BusyContent busy={pending === 'deny'}>{t('Deny', '拒绝')}</BusyContent>
+          <BusyContent busy={pending === 'deny'}>{msg('approval.action.deny')}</BusyContent>
         </button>
         <button type="button" disabled={pending !== null} aria-busy={pending === 'always'} onClick={() => act('always')}>
-          <BusyContent busy={pending === 'always'}>{t('Always', '总是允许')}</BusyContent>
+          <BusyContent busy={pending === 'always'}>{msg('chat.pending.always')}</BusyContent>
         </button>
       </div>
     </div>
@@ -103,7 +103,7 @@ export function AskCard({ req, pick, onPick, onOpenAgent, headRight, hideSource 
           父接缝路由到主对话——卡头下发起来源行,点击开该子智能体的转录页签(在飞聚焦) */}
       {req.askedBy !== undefined && hideSource !== true && (
         <div className="ask-card-source">
-          <span>{t('Asked by sub-agent', '来自子智能体')}</span>
+          <span>{msg('chat.pending.askedBySubagent')}</span>
           <button
             type="button"
             className="ask-card-agent-link"
@@ -138,7 +138,7 @@ export function AskCard({ req, pick, onPick, onOpenAgent, headRight, hideSource 
             aria-label="custom answer"
             className="card-custom"
             value={pick.custom}
-            placeholder={t('Other… free input', '其他… 自由输入')}
+            placeholder={msg('chat.pending.otherFreeInput')}
             onFocus={() => {
               setCustomFocused(true);
               // 单选互斥:点自由输入=选中输入卡,上方单选去选中

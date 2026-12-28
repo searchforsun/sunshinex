@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ImagePlus } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { useDeveloperMode } from '../developer-mode';
 import { cmdDescOf } from '../CommandPalette';
 import { IMAGE_ACCEPT } from '../images';
@@ -41,7 +41,7 @@ function parentOf(path: string): string {
 }
 
 /** 内置命令描述 zh 面已上移 CommandPalette.cmdDescOf 单源(两面板同数据源同口径,
- *  渲染期 t 求值随语言切换——原 getLanguage() 装载期取词在切换后滞后,一并退役) */
+ *  渲染期 msg 求值随语言切换——原 getLanguage() 装载期取词在切换后滞后,一并退役) */
 
 /** 组内筛选行(「+ 中所有组超过一定数量都支持内部筛选」):>6 行现身,与会话/技能既有
  *  筛选同款(.sx-plus-search);keydown stopPropagation=composer 键链不接管筛选输入 */
@@ -290,21 +290,21 @@ export function ComposerPlusPanel({
     } else setCover(false);
   }, []);
   return (
-    <div ref={panelRef} className={'sx-plus-panel' + (cover ? ' cover' : '')} role="menu" aria-label={t('Add context', '添加附件')}>
+    <div ref={panelRef} className={'sx-plus-panel' + (cover ? ' cover' : '')} role="menu" aria-label={msg('composer.plus.panelAria')}>
       <div className="sx-plus-scroll">
       {/* 附件区(置首):图片选择开系统文件资源管理器;隐藏 input 承接 onChange */}
       {onAttachImages !== undefined && (
         <>
-          <div className="sx-plus-sec">{t('Attach', '附件')}</div>
+          <div className="sx-plus-sec">{msg('composer.plus.attach')}</div>
           <button
             type="button"
             role="menuitem"
             className="sx-plus-row"
-            data-tip={t('Open file picker, up to 8', '打开文件选择器,最多 8 张')}
+            data-tip={msg('composer.plus.pickImagesTip')}
             onClick={() => filePickRef.current?.click()}
           >
             <ImagePlus size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span className="sx-plus-name">{t('Select images', '选择图片')}</span>
+            <span className="sx-plus-name">{msg('composer.plus.pickImages')}</span>
           </button>
           <input
             ref={filePickRef}
@@ -325,13 +325,13 @@ export function ComposerPlusPanel({
       {/*  会话引用区（普通态常显，use-session-picks 单点聚合，点击插入可点芯片） */}
       {onInsertEntity !== undefined && sessionPicks !== null && (
         <>
-          <div className="sx-plus-sec">{t('Sessions', '会话')}</div>
+          <div className="sx-plus-sec">{msg('sidebar.section.sessions')}</div>
           {sessionPicks !== null && sessionPicks.length > 6 && (
-            <PlusGroupFilter label={t('Filter sessions', '筛选会话')} placeholder={t('Filter sessions…', '筛选会话…')} value={sessionQuery} onValue={setSessionQuery} />
+            <PlusGroupFilter label={msg('composer.plus.filterSessions')} placeholder={msg('composer.plus.filterSessionsPh')} value={sessionQuery} onValue={setSessionQuery} />
           )}
-          {filteredSessions === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
+          {filteredSessions === null && <div className="sx-plus-empty">{msg('common.status.loading')}</div>}
           {filteredSessions !== null && filteredSessions.length === 0 && (
-            <div className="sx-plus-empty">{t('No sessions', '暂无会话')}</div>
+            <div className="sx-plus-empty">{msg('sidebar.group.noSessions')}</div>
           )}
           {filteredSessions?.map((it) => (
             <button
@@ -352,9 +352,9 @@ export function ComposerPlusPanel({
           与下方目录定义分区隔离；外置智能体按 externalAgent 出官方产品图标（内置 Bot 兜底） */}
       {onInsertEntity !== undefined && runtimeSubagents !== undefined && runtimeSubagents.length > 0 && (
         <>
-          <div className="sx-plus-sec">{t('Sub-agents', '子智能体')}</div>
+          <div className="sx-plus-sec">{msg('composer.plus.subagents')}</div>
           {runtimeSubagents.length > 6 && (
-            <PlusGroupFilter label={t('Filter sub-agents', '筛选子智能体')} placeholder={t('Filter sub-agents…', '筛选子智能体…')} value={runtimeQuery} onValue={setRuntimeQuery} />
+            <PlusGroupFilter label={msg('composer.plus.filterSubagents')} placeholder={msg('composer.plus.filterSubagentsPh')} value={runtimeQuery} onValue={setRuntimeQuery} />
           )}
           {runtimeSubagents
             .filter((r) => groupHit(runtimeQuery.trim().toLowerCase(), r.label))
@@ -386,11 +386,11 @@ export function ComposerPlusPanel({
           chip（发送期展开 subagent:/team: mdlink，与气泡同件）。 */}
       {conn.agentsView !== undefined && (
         <>
-          <div className="sx-plus-sec">{t('Sub-agent definitions', '子智能体定义')}</div>
-          {agents === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-          {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{t('No sub-agent definitions', '暂无子智能体定义')}</div>}
+          <div className="sx-plus-sec">{msg('sidebar.subagent.definitions')}</div>
+          {agents === null && <div className="sx-plus-empty">{msg('common.status.loading')}</div>}
+          {agents !== null && agents.length === 0 && <div className="sx-plus-empty">{msg('composer.plus.noSubagentDefs')}</div>}
           {agents !== null && agents.length > 6 && (
-            <PlusGroupFilter label={t('Filter sub-agent definitions', '筛选子智能体定义')} placeholder={t('Filter sub-agent definitions…', '筛选子智能体定义…')} value={defsQuery} onValue={setDefsQuery} />
+            <PlusGroupFilter label={msg('composer.plus.filterSubagentDefs')} placeholder={msg('composer.plus.filterSubagentDefsPh')} value={defsQuery} onValue={setDefsQuery} />
           )}
           {agents
             ?.filter((a) => groupHit(defsQuery.trim().toLowerCase(), a.name, a.id))
@@ -419,11 +419,11 @@ export function ComposerPlusPanel({
       )}
       {conn.teamsView !== undefined && (
         <>
-          <div className="sx-plus-sec">{t('Agent Teams', '智能体团队')}</div>
-          {teams === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-          {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{t('No teams', '暂无团队')}</div>}
+          <div className="sx-plus-sec">{msg('settings.nav.teams')}</div>
+          {teams === null && <div className="sx-plus-empty">{msg('common.status.loading')}</div>}
+          {teams !== null && teams.length === 0 && <div className="sx-plus-empty">{msg('composer.plus.noTeams')}</div>}
           {teams !== null && teams.length > 6 && (
-            <PlusGroupFilter label={t('Filter teams', '筛选团队')} placeholder={t('Filter teams…', '筛选团队…')} value={teamQuery} onValue={setTeamQuery} />
+            <PlusGroupFilter label={msg('composer.plus.filterTeams')} placeholder={msg('composer.plus.filterTeamsPh')} value={teamQuery} onValue={setTeamQuery} />
           )}
           {teams
             ?.filter((tm) => groupHit(teamQuery.trim().toLowerCase(), tm.name, tm.id))
@@ -448,9 +448,9 @@ export function ComposerPlusPanel({
           子智能体运行实例在独立「临时分配的子智能体」区（与目录定义分区隔离） */}
       {onInsertEntity !== undefined && bgCommands !== undefined && bgCommands.length > 0 && (
         <>
-          <div className="sx-plus-sec">{t('Background commands', '后台命令')}</div>
+          <div className="sx-plus-sec">{msg('tabs.registry.bgtasks')}</div>
           {bgCommands.length > 6 && (
-            <PlusGroupFilter label={t('Filter background commands', '筛选后台命令')} placeholder={t('Filter background commands…', '筛选后台命令…')} value={bgQuery} onValue={setBgQuery} />
+            <PlusGroupFilter label={msg('composer.plus.filterBgCommands')} placeholder={msg('composer.plus.filterBgCommandsPh')} value={bgQuery} onValue={setBgQuery} />
           )}
           {bgCommands
             .filter((ent) => groupHit(bgQuery.trim().toLowerCase(), ent.label, ent.id))
@@ -472,17 +472,17 @@ export function ComposerPlusPanel({
       {!dev && (
         <button type="button" role="menuitem" className="sx-plus-row" aria-expanded={showTools} onClick={() => setShowTools((v) => !v)}>
           {showTools ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
-          <span className="sx-plus-name">{showTools ? t('Hide commands & skills', '收起命令与技能') : t('Browse commands & skills', '浏览命令与技能')}</span>
+          <span className="sx-plus-name">{showTools ? msg('composer.plus.hideTools') : msg('composer.plus.browseTools')}</span>
         </button>
       )}
       {/* 引用区已退役(改为技能区后的 智能体/智能体团队 实体分组——见下) */}
       {(dev || showTools) && (
         <>
-      <div className="sx-plus-sec">{t('Commands', '命令')}</div>
-      {cmds === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-      {cmds !== null && cmds.length === 0 && <div className="sx-plus-empty">{t('No commands', '暂无命令')}</div>}
+      <div className="sx-plus-sec">{msg('composer.plus.commands')}</div>
+      {cmds === null && <div className="sx-plus-empty">{msg('common.status.loading')}</div>}
+      {cmds !== null && cmds.length === 0 && <div className="sx-plus-empty">{msg('composer.plus.noCommands')}</div>}
       {cmds !== null && cmds.length > 6 && (
-        <PlusGroupFilter label={t('Filter commands', '筛选命令')} placeholder={t('Filter commands…', '筛选命令…')} value={cmdQuery} onValue={setCmdQuery} />
+        <PlusGroupFilter label={msg('composer.plus.filterCommands')} placeholder={msg('composer.plus.filterCommandsPh')} value={cmdQuery} onValue={setCmdQuery} />
       )}
       {cmds
         ?.filter((c) => groupHit(cmdQuery.trim().toLowerCase(), c.name, c.desc))
@@ -507,13 +507,13 @@ export function ComposerPlusPanel({
           <span className="sx-plus-desc">{cmdDescOf(c.name, c.desc)}</span>
         </button>
         ))}
-      <div className="sx-plus-sec">{t('Skills', '技能')}</div>
+      <div className="sx-plus-sec">{msg('settings.nav.skills')}</div>
       {/*  「技能下面也要添加一行筛选框」:清单 >6 行才弹(零噪音,会话区同口径) */}
       {skills !== null && skills.length > 6 && (
-        <PlusGroupFilter label={t('Filter skills', '筛选技能')} placeholder={t('Filter skills…', '筛选技能…')} value={skillQuery} onValue={setSkillQuery} />
+        <PlusGroupFilter label={msg('composer.plus.filterSkills')} placeholder={msg('composer.plus.filterSkillsPh')} value={skillQuery} onValue={setSkillQuery} />
       )}
-      {skills === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-      {skills !== null && skills.length === 0 && <div className="sx-plus-empty">{t('No skills', '暂无技能')}</div>}
+      {skills === null && <div className="sx-plus-empty">{msg('common.status.loading')}</div>}
+      {skills !== null && skills.length === 0 && <div className="sx-plus-empty">{msg('composer.plus.noSkills')}</div>}
       {skills
         ?.filter((s) => skillQuery.trim() === '' || s.id.toLowerCase().includes(skillQuery.trim().toLowerCase()) || s.desc.toLowerCase().includes(skillQuery.trim().toLowerCase()) || (s.pluginId ?? '').toLowerCase().includes(skillQuery.trim().toLowerCase()))
         .map((s) => (
@@ -539,13 +539,13 @@ export function ComposerPlusPanel({
       {/* G14.128 文件区:root 索引在场即渲染(欢迎页也可用);否则会话内回落 tree 浏览 */}
       {(indexed !== null || sessionId !== undefined) && (
         <>
-          <div className="sx-plus-sec">{t('Add file', '添加文件')}</div>
+          <div className="sx-plus-sec">{msg('composer.plus.addFile')}</div>
           {indexed !== null ? (
             <>
               {/* G14.128 平铺索引:名+相对目录后缀(@ 同源),点击插入 @相对路径 */}
-              {indexed.length === 0 && <div className="sx-plus-empty">{t('(empty)', '(空)')}</div>}
+              {indexed.length === 0 && <div className="sx-plus-empty">{msg('settings.permissions.state.empty')}</div>}
               {indexed.length > 6 && (
-                <PlusGroupFilter label={t('Filter files', '筛选文件')} placeholder={t('Filter files…', '筛选文件…')} value={fileQuery} onValue={setFileQuery} />
+                <PlusGroupFilter label={msg('composer.plus.filterFiles')} placeholder={msg('composer.plus.filterFilesPh')} value={fileQuery} onValue={setFileQuery} />
               )}
               {indexed
                 .filter((f) => groupHit(fileQuery.trim().toLowerCase(), f.base, f.rel, f.dir))
@@ -570,8 +570,8 @@ export function ComposerPlusPanel({
                   <span className="sx-plus-desc">{path}</span>
                 </button>
               )}
-              {entries === null && <div className="sx-plus-empty">{t('Loading…', '加载中…')}</div>}
-              {entries !== null && entries.length === 0 && <div className="sx-plus-empty">{t('(empty)', '(空)')}</div>}
+              {entries === null && <div className="sx-plus-empty">{msg('common.status.loading')}</div>}
+              {entries !== null && entries.length === 0 && <div className="sx-plus-empty">{msg('settings.permissions.state.empty')}</div>}
               {entries?.map((e) => {
                 const rel = path === '' ? e.name : `${path}/${e.name}`;
                 return e.kind === 'dir' ? (
@@ -586,7 +586,7 @@ export function ComposerPlusPanel({
                   </button>
                 );
               })}
-              {truncated && <div className="sx-plus-empty">{t('…truncated', '…已截断')}</div>}
+              {truncated && <div className="sx-plus-empty">{msg('composer.plus.truncated')}</div>}
             </>
           )}
         </>
@@ -594,11 +594,11 @@ export function ComposerPlusPanel({
       </div>
       {/* 快捷键提示脚行:钉底恒显——@ 添加文件(atHint 可换,群聊=群成员) / 选择命令或技能 / $ # 引用 / Ctrl+V 粘贴图片 */}
       <div className="sx-plus-foot">
-        <span className="sx-plus-hint"><kbd>@</kbd>{atHint ?? t('Add context', '添加上下文')}</span>
-        <span className="sx-plus-hint"><kbd>/</kbd>{t('Pick command or skill', '选择命令或技能')}</span>
-        <span className="sx-plus-hint"><kbd>$</kbd>{t('Sub-agents', '子智能体')}</span>
-        <span className="sx-plus-hint"><kbd>#</kbd>{t('Agent teams', '智能体团队')}</span>
-        <span className="sx-plus-hint"><kbd>Ctrl+V</kbd>{t('Paste image', '粘贴图片')}</span>
+        <span className="sx-plus-hint"><kbd>@</kbd>{atHint ?? msg('welcome.composer.addContext')}</span>
+        <span className="sx-plus-hint"><kbd>/</kbd>{msg('composer.plus.pickCmdOrSkill')}</span>
+        <span className="sx-plus-hint"><kbd>$</kbd>{msg('composer.plus.subagents')}</span>
+        <span className="sx-plus-hint"><kbd>#</kbd>{msg('tabs.registry.agentTeams')}</span>
+        <span className="sx-plus-hint"><kbd>Ctrl+V</kbd>{msg('composer.plus.pasteImage')}</span>
       </div>
     </div>
   );

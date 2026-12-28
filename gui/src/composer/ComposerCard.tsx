@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ClipboardEvent, CompositionEvent, FormEvent, KeyboardEvent, MutableRefObject, ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { canonicalizeRefTokens, tokenSpanAt } from '../mention-lexer';
 import {
   ENTITY_DRAG_MIME,
@@ -266,16 +266,16 @@ export function ComposerCard({
     <div className={className !== undefined ? `sx-composer ${className}` : 'sx-composer'}>
       {overlays}
       {strip && (
-        <div className="sx-img-strip" aria-label={t('Attached images', '附件图片')}>
+        <div className="sx-img-strip" aria-label={msg('composer.card.imagesAria')}>
           {images!.map((src, i) => (
             <div key={`${i}:${src.slice(-24)}`} className="sx-img-thumb">
-              <img src={src} alt={`${t('Attached image', '附件图片')} ${i + 1}`} decoding="async" onClick={() => onImageOpen?.(src)} />
+              <img src={src} alt={`${msg('composer.card.imageAlt')} ${i + 1}`} decoding="async" onClick={() => onImageOpen?.(src)} />
               {onRemoveImage !== undefined && (
                 <button
                   type="button"
                   className="sx-img-remove"
-                  aria-label={t('Remove image', '移除图片')}
-                  data-tip={t('Remove', '移除')}
+                  aria-label={msg('composer.card.removeImage')}
+                  data-tip={msg('common.action.remove')}
                   onClick={() => onRemoveImage(i)}
                 >
                   <X size={14} strokeWidth={2} aria-hidden="true" />

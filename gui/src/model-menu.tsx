@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Cpu, Search } from 'lucide-react';
 import { baseModelName } from './ui-util';
 import { EffortSlider } from './effort-slider';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { openSettingsPane } from './ui-util';
 import { useClampedPopup } from './use-clamped-popup';
 
@@ -29,7 +29,7 @@ interface ModelMenuGroup {
 function providerOf(c: ModelMenuChoice): string {
   if (c.provider !== undefined && c.provider !== '') return c.provider;
   const cut = c.id.lastIndexOf('/');
-  return cut > 0 ? c.id.slice(0, cut) : t('Models', '模型');
+  return cut > 0 ? c.id.slice(0, cut) : msg('model.menu.providerFallback');
 }
 
 /** 显示名单点：配置显示名优先 → model → id 末段（模型弹窗「显示名称」即用户面全量同源） */
@@ -119,8 +119,8 @@ export function ModelMenu({
           <Search size={14} strokeWidth={1.75} aria-hidden="true" />
           <input
             type="search"
-            aria-label={t('Search models', '搜索模型')}
-            placeholder={t('Search models…', '搜索模型…')}
+            aria-label={msg('model.menu.searchAria')}
+            placeholder={msg('model.menu.searchPh')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -133,8 +133,8 @@ export function ModelMenu({
         <button
           type="button"
           className="sx-iconbtn model-menu-manage"
-          aria-label={t('Manage models', '管理模型')}
-          data-tip={t('Manage models', '管理模型')}
+          aria-label={msg('model.menu.manage')}
+          data-tip={msg('model.menu.manage')}
           onClick={() => {
             openSettingsPane('providers');
             onManage?.();
@@ -165,12 +165,12 @@ export function ModelMenu({
                 onClick={() => onPick(c.id, c.effort)}
               >
                 <span className="model-menu-name">{modelLabelOf(c)}</span>
-                {c.supportsImages === true && <span className="sx-provider-chip model-menu-vision">{t('Vision', '视觉')}</span>}
+                {c.supportsImages === true && <span className="sx-provider-chip model-menu-vision">{msg('provider.capability.vision')}</span>}
               </button>
             ))}
           </div>
         ))}
-        {shown === 0 && <div className="model-menu-empty">{t('No matching models', '无匹配模型')}</div>}
+        {shown === 0 && <div className="model-menu-empty">{msg('model.menu.noMatches')}</div>}
       </div>
       <EffortSlider value={effort} onChange={onEffort} />
     </div>

@@ -22,7 +22,7 @@ import { useComposerKeys } from './use-composer-keys';
 import type { ChatProps } from './chat-types';
 import { applyFilePick, chaseScrollBottom, dropRefsOf, insertRefBase, insertRefToken } from '../../ui-util';
 import { isRemoteRoot } from '../../root-scheme';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 
 type QueuedRow = { seq: number; text: string; images?: string[] };
 type Mode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
@@ -163,18 +163,18 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
    *  分档——占位=动作邀请而非说明书:运行中讲清可插话,辅助对话讲清不打断主任务,计划模式讲清
    *  先计划后执行,只读讲清不改文件 */
   const composerPlaceholder = running
-    ? t('Add more whenever you like', '有补充可直接说明')
+    ? msg('composer.dock.phRunning')
     : sideChat === true
-      ? t('Questions here do not affect the main task', '提问不影响主任务')
+      ? msg('composer.dock.phSide')
       : sunxName !== undefined
-        ? t(`Assign ${sunxName} a task`, `给 ${sunxName} 指派任务`)
+        ? msg('composer.dock.phSunx', { name: sunxName })
         : sessMode === 'plan'
-          ? t('Describe the goal to plan first', '描述目标以规划执行方案')
+          ? msg('composer.dock.phPlan')
           : sessMode === 'read-only'
-            ? t('Describe what needs read-only analysis', '描述需只读分析的目标')
+            ? msg('composer.dock.phReadOnly')
             : emptyChat
-              ? t('Describe the goal to begin', '描述目标即可开始')
-              : t('Continue or ask for details', '继续交代或追问细节');
+              ? msg('composer.dock.phEmpty')
+              : msg('composer.dock.phContinue');
   // 队列清空但「立即」仍在途(ghost 转圈期):保持 SteerQueue 挂载，loading 不因卸载丢失
   const hasNowGhost = [...inflight.values()].some(
     (p) => p.kind === 'now' && !queued.some((q) => q.text === p.text),
@@ -206,7 +206,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
           type="button"
           className="jump-down"
           aria-label="scroll to bottom"
-          data-tip={t('Scroll to bottom', '回到底部')}
+          data-tip={msg('tabs.agenttranscript.scrollToBottom')}
           onClick={() => {
             const el = chatScrollRef.current;
             // G14.74 跳底 + 迭代校正:CV 估算高一次 scrollTo 落点偏短要连点多次,追平收口
@@ -246,7 +246,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
             imgHint !== undefined ? (
               <div className="sx-img-hint" role="status">{imgHint}</div>
             ) : pendingImages.length > 0 && !modelSupportsImages ? (
-              <div className="sx-img-hint warn" role="status">{t('Current model does not support image input', '当前模型不支持图片输入')}</div>
+              <div className="sx-img-hint warn" role="status">{msg('composer.dock.imgUnsupported')}</div>
             ) : undefined
           }
           value={input}
@@ -293,11 +293,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                 items={refPanelItems}
                 emptyHint={
                   refEntries.agents.length === 0 && refEntries.teams.length === 0
-                    ? t(
-                        'No registered sub-agents or teams yet — create them in Settings → Agents / Agent Teams, then reference here with $ or #',
-                        '尚无在册子智能体/团队 — 在 设置 → 智能体 / 智能体团队 创建后，即可在此 $ 引用 / # 拉队',
-                      )
-                    : t('No matching entry', '无匹配条目')
+                    ? msg('welcome.overlay.emptyNoAgents')
+                    : msg('welcome.overlay.empty')
                 }
                 active={Math.max(0, Math.min(refActive, refPanelItems.length - 1))}
                 onHover={setRefActive}

@@ -3,13 +3,16 @@ import { agentExternalMessages } from './agent-external';
 import { agentMessages } from './agent';
 import { approvalMessages } from './approval';
 import { channelMessages } from './channel';
+import { chatMessages } from './chat';
 import { cliMessages } from './cli';
+import { composerMessages } from './composer';
 import { commonMessages } from './common';
 import { dirPickerMessages } from './dir-picker';
 import { errorMessages } from './errors';
 import { exposeMessages } from './expose';
 import { filesMessages } from './files';
 import { mcpMessages } from './mcp';
+import { modelMessages } from './model';
 import { noticeMessages } from './notices';
 import { pluginMessages } from './plugin';
 import { projectOpsMessages } from './project-ops';
@@ -35,7 +38,10 @@ export const MESSAGES = {
   ...agentExternalMessages,
   ...approvalMessages,
   ...channelMessages,
+  ...chatMessages,
+  ...composerMessages,
   ...mcpMessages,
+  ...modelMessages,
   ...cliMessages,
   ...commonMessages,
   ...dirPickerMessages,

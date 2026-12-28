@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { useConfigChanged } from '../use-config-changed';
 import type { Connection } from '../connection';
 import type { BgTaskRow, TaskBoardState } from '../projection';
@@ -340,7 +340,7 @@ export function SideChatComposer(props: {
       {refPal !== null && refItems !== null ? (
         <RefPalette
           items={refItems}
-          emptyHint={t('No matching entry', '无匹配条目')}
+          emptyHint={msg('welcome.overlay.empty')}
           active={Math.max(0, Math.min(refActive, refItems.length - 1))}
           onHover={setRefActive}
           onPick={(item) => {
@@ -404,7 +404,7 @@ export function SideChatComposer(props: {
       }}
       value={text}
       rows={Math.min(6, Math.max(1, (text.match(/\n/g) ?? []).length + 1))}
-      placeholder={t('Questions here do not affect the main task', '提问不影响主任务')}
+      placeholder={msg('composer.dock.phSide')}
       disabled={busy}
       onChange={onChange}
       onKeyDown={onKeyDown}

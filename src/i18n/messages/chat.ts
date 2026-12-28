@@ -1,0 +1,211 @@
+import { defineMessages } from '../define';
+
+/**
+ * 会话域（P4b 批11）：会话输入 dock 周边的调度/挂起/确认面——队列条（SteerQueue，chat.steer）、
+ * 挂起审批与问询卡（PendingCards，chat.pending）、回退二次确认弹窗（rewind-confirm，chat.rewind）、
+ * 权限档菜单与 full-access 升档确认（mode-menu/full-access-confirm，chat.mode）的用户可见文案。
+ * 权限档「Full access」标签与设置页同文复用 settings.permission.fullAccess；Allow/Deny 复用
+ * approval.action、Queued 复用 common.status、Cancel/Delete 复用 common.action，本域不重复登记。
+ */
+export const chatMessages = defineMessages({
+  'chat.mode.comingSoon': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of a disabled permission-mode row in the mode menu',
+  },
+  'chat.mode.desc.acceptEdits': {
+    params: {},
+    surface: 'description',
+    context: 'Explanation line of the workspace-edits permission row in the mode menu',
+  },
+  'chat.mode.desc.fullAccess': {
+    params: {},
+    surface: 'description',
+    context: 'Explanation line of the full-access permission row in the mode menu',
+  },
+  'chat.mode.desc.plan': {
+    params: {},
+    surface: 'description',
+    context: 'Explanation line of the plan permission row in the mode menu',
+  },
+  'chat.mode.desc.readOnly': {
+    params: {},
+    surface: 'description',
+    context: 'Explanation line of the read-only permission row in the mode menu',
+  },
+  'chat.mode.faConfirm.bodyAccount': {
+    params: {},
+    surface: 'notice',
+    context: 'First warning paragraph of the full-access confirmation dialog',
+  },
+  'chat.mode.faConfirm.bodyCredentials': {
+    params: {},
+    surface: 'notice',
+    context: 'Second warning paragraph of the full-access confirmation dialog',
+  },
+  'chat.mode.faConfirm.confirm': {
+    params: {},
+    surface: 'button',
+    context: 'Confirm button of the full-access confirmation dialog',
+  },
+  'chat.mode.faConfirm.title': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the full-access confirmation dialog',
+  },
+  'chat.mode.label.plan': {
+    params: {},
+    surface: 'label',
+    context: 'Plan permission-mode label used by the mode pill echo and the mode menu row',
+  },
+  'chat.mode.label.readOnly': {
+    params: {},
+    surface: 'label',
+    context: 'Read-only permission-mode label used by the mode pill echo and the mode menu row',
+  },
+  'chat.mode.remoteNote': {
+    params: {},
+    surface: 'description',
+    context: 'Footnote appended to full-access surfaces when the workspace root is a remote machine',
+  },
+  'chat.pending.always': {
+    params: {},
+    surface: 'button',
+    context: 'Third approval-card button allowing this tool for the rest of the session',
+  },
+  'chat.pending.approvalTitle': {
+    params: { kind: 'string' },
+    surface: 'label',
+    context: 'Approval-card title bracket with the request kind, local-host variant omitted',
+  },
+  'chat.pending.approvalTitleLocal': {
+    params: { kind: 'string' },
+    surface: 'label',
+    context: 'Approval-card title bracket with the request kind, marked as executed on the local host',
+  },
+  'chat.pending.askedBySubagent': {
+    params: {},
+    surface: 'label',
+    context: 'Source line above an ask card routed from a sub-agent',
+  },
+  'chat.pending.otherFreeInput': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder of the free-input answer card in an ask card',
+  },
+  'chat.pending.untitled': {
+    params: {},
+    surface: 'label',
+    context: 'Approval-card subject fallback when the request carries no subject',
+  },
+  'chat.rewind.bodyResend': {
+    params: {},
+    surface: 'notice',
+    context: 'Body of the rewind dialog in edit-resend variant, where the edited text is sent after the rewind',
+  },
+  'chat.rewind.bodyTurn': {
+    params: {},
+    surface: 'notice',
+    context: 'Body of the rewind dialog in pure-rewind variant',
+  },
+  'chat.rewind.checking': {
+    params: {},
+    surface: 'notice',
+    context: 'Note line while the rewind dialog is still loading the file restore plan',
+  },
+  'chat.rewind.confirmFiles': {
+    params: {},
+    surface: 'button',
+    context: 'Confirm button of the rewind dialog that also restores tracked file changes',
+  },
+  'chat.rewind.confirmSession': {
+    params: {},
+    surface: 'button',
+    context: 'Confirm button of the rewind dialog that only rewinds the session transcript',
+  },
+  'chat.rewind.fileToolsNote': {
+    params: {},
+    surface: 'notice',
+    context: 'Note under the file list explaining only file-tool edits are tracked and rewound',
+  },
+  'chat.rewind.filesAffected': {
+    params: { count: 'number' },
+    surface: 'notice',
+    context: 'Note line introducing the list of files affected by the rewind',
+  },
+  'chat.rewind.noChanges': {
+    params: {},
+    surface: 'notice',
+    context: 'Note line when there are no recorded file changes to rewind',
+  },
+  'chat.rewind.titleResend': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the rewind dialog in edit-resend variant',
+  },
+  'chat.rewind.titleTurn': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the rewind dialog in pure-rewind variant',
+  },
+  'chat.rewind.willBeDeleted': {
+    params: {},
+    surface: 'label',
+    context: 'Tag on a rewind file row whose change was a deletion',
+  },
+  'chat.steer.dragReorder': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the drag grip on a queued-message row',
+  },
+  'chat.steer.editBlocked': {
+    params: {},
+    surface: 'notice',
+    context: 'Toast when putting a queued message back into a non-empty input box is blocked',
+  },
+  'chat.steer.editInBox': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name and tooltip of the put-back-into-input action on a queued-message row',
+  },
+  'chat.steer.imageOnly': {
+    params: {},
+    surface: 'label',
+    context: 'Text placeholder of a queued message that carries only images',
+  },
+  'chat.steer.insert': {
+    params: {},
+    surface: 'button',
+    context: 'Queued-row action that inserts the message into the session without pausing',
+  },
+  'chat.steer.insertTip': {
+    params: {},
+    surface: 'description',
+    context: 'Tooltip of the insert action on a queued-message row',
+  },
+  'chat.steer.pausedNotice': {
+    params: {},
+    surface: 'notice',
+    context: 'Banner text above the queue after the session was interrupted and the queue paused',
+  },
+  'chat.steer.resume': {
+    params: {},
+    surface: 'button',
+    context: 'Banner button that resumes the paused queue',
+  },
+  'chat.steer.sendNow': {
+    params: {},
+    surface: 'button',
+    context: 'Queued-row action that pauses the session and sends this message immediately',
+  },
+  'chat.steer.sendNowTip': {
+    params: {},
+    surface: 'description',
+    context: 'Tooltip of the send-now action on a queued-message row',
+  },
+  'chat.steer.sending': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the in-flight spinner on a queued-message row being sent',
+  },
+});

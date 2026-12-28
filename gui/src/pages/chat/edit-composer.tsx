@@ -8,7 +8,7 @@ import { CommandPalette } from '../../CommandPalette';
 import type { CmdItem } from '../../CommandPalette';
 import { applyFilePick, dropRefsOf } from '../../ui-util';
 import { zoomScale } from '../../ui-zoom';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { PlusAddIcon } from '../../components/project-row-ui';
 import { AtEntityRow, FilePalette, RefPalette, fileHit, filterAtEntities, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
 import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from '../../components/entity-ref';
@@ -195,7 +195,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
         {refPal !== null && refPanelItems !== null ? (
           <RefPalette
             items={refPanelItems}
-            emptyHint={t('No matching entry', '无匹配条目')}
+            emptyHint={msg('welcome.overlay.empty')}
             active={Math.max(0, Math.min(refActive, refPanelItems.length - 1))}
             onHover={setRefActive}
             onPick={(item) => {
@@ -383,7 +383,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
         refLedger={editLedger}
         entityLedger={editEntityLedger}
         value={value}
-        placeholder={t('Edit message', '编辑消息')}
+        placeholder={msg('composer.edit.placeholder')}
         rows={Math.min(6, Math.max(1, (value.match(/\n/g) ?? []).length + 1))}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
@@ -430,7 +430,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
               className="composer-pill composer-plus-btn"
               aria-label="add"
               aria-expanded={pillOpen === 'plus'}
-              data-tip={t('Add context', '添加上下文')}
+              data-tip={msg('welcome.composer.addContext')}
               onClick={() => setPillOpen((v) => (v === 'plus' ? null : 'plus'))}
             >
               <PlusAddIcon size={16} />
@@ -443,12 +443,12 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
               type="button"
               className="user-edit-cancel"
               aria-label="cancel edit"
-              data-tip={t('Cancel', '取消')}
+              data-tip={msg('common.action.cancel')}
               onClick={onCancel}
             >
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
-            <button type="button" className="send tip-right" aria-label="send edit" data-tip={`${t('Send', '发送')} · Enter`} disabled={sending} aria-busy={sending} onClick={onSend}>
+            <button type="button" className="send tip-right" aria-label="send edit" data-tip={`${msg('common.action.send')} · Enter`} disabled={sending} aria-busy={sending} onClick={onSend}>
               <BusyContent busy={sending}>
                 <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
               </BusyContent>

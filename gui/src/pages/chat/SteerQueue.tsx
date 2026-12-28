@@ -1,7 +1,7 @@
 import { ArrowUpToLine, ChevronDown, CornerDownRight, GripVertical, Image as ImageIcon, PenLine, Trash2 } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { BusyContent } from '../../components/busy';
 import { withMinSpin } from '../../ui-util';
 import type { Connection } from '../../connection';
@@ -78,7 +78,7 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
     ) : (
       <span className="steer-img-only">
         <ImageIcon size={14} strokeWidth={1.75} aria-hidden="true" />
-        {t('(image)', '(图片)')}
+        {msg('chat.steer.imageOnly')}
       </span>
     );
   /** 立即 ghost 行(帧已摘除、气泡未落):文本不在队列面即在途=送出中,置列表顶(下一发语义) */
@@ -100,7 +100,7 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
               onClick={() => setQueueFolded((v) => !v)}
             >
               <span>
-                {t('Queued', '排队')} · {queued.length}
+                {msg('common.status.queued')} · {queued.length}
               </span>
               <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className={queueFolded ? 'steer-fold-chev up' : 'steer-fold-chev'} />
             </button>
@@ -127,9 +127,9 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
              （无框无图标纯文字）——点击解除暂停,daemon idle 即按序自动发送,running 由收束 gate 接力 */}
           {(queuePaused === true || resuming) && (
             <div className="steer-paused" role="status">
-              <span className="steer-paused-text">{t('Session interrupted — the queue is paused.', '由于你中断了会话，队列已暂停。')}</span>
+              <span className="steer-paused-text">{msg('chat.steer.pausedNotice')}</span>
               <button type="button" className="steer-resume" disabled={resuming} aria-busy={resuming} onClick={resume}>
-                <BusyContent busy={resuming}>{t('Resume', '继续')}</BusyContent>
+                <BusyContent busy={resuming}>{msg('chat.steer.resume')}</BusyContent>
               </button>
             </div>
           )}
@@ -142,7 +142,7 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
               </span>
               <span className="steer-row-text">{queueText(p.text)}</span>
               <span className="steer-row-actions">
-                <span className="run-spinner" aria-label={t('Sending queued message', '正在送出排队消息')} />
+                <span className="run-spinner" aria-label={msg('chat.steer.sending')} />
               </span>
             </div>
           ))}
@@ -170,7 +170,7 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
               }}
               onDragEnd={() => sort.revert()}
             >
-              <span className="steer-grip" data-tip={locked ? undefined : t('Drag to reorder', '拖拽调整排序')}>
+              <span className="steer-grip" data-tip={locked ? undefined : msg('chat.steer.dragReorder')}>
                 <GripVertical size={14} strokeWidth={1.75} aria-hidden="true" />
               </span>
               <span className="steer-row-text">
@@ -183,46 +183,46 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
               <span className="steer-row-actions">
                 {busy ? (
                   // 在途=会话标题运行中同款转圈,直至对应文本落出正文(四动作整体让位)
-                  <span className="run-spinner" aria-label={t('Sending queued message', '正在送出排队消息')} />
+                  <span className="run-spinner" aria-label={msg('chat.steer.sending')} />
                 ) : (
                   <>
                 <button
                   type="button"
                   className="steer-act"
                   disabled={locked}
-                  data-tip={t('Pause the session and send this now', '暂停会话并立即发送消息')}
+                  data-tip={msg('chat.steer.sendNowTip')}
                   onClick={() => {
                     markInflight(q.seq, 'now', q.text);
                     void pauseAndSend(q);
                   }}
                 >
                   <ArrowUpToLine size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Now', '立即')}
+                  {msg('chat.steer.sendNow')}
                 </button>
                 <button
                   type="button"
                   className="steer-act"
                   disabled={locked}
-                  data-tip={t('Insert this message into the session', '插入消息到会话中')}
+                  data-tip={msg('chat.steer.insertTip')}
                   onClick={() => {
                     markInflight(q.seq, 'insert', q.text);
                     conn.frontSteer(sessionId, q.seq).then(refreshQueued, () => {});
                   }}
                 >
                   <CornerDownRight size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {t('Insert', '插入')}
+                  {msg('chat.steer.insert')}
                 </button>
                 <button
                   type="button"
                   className="steer-act steer-act-icon"
-                  aria-label={t('Edit in input box', '放回输入框编辑')}
-                  data-tip={t('Edit in input box', '放回输入框编辑')}
+                  aria-label={msg('chat.steer.editInBox')}
+                  data-tip={msg('chat.steer.editInBox')}
                   disabled={locked}
                   onClick={() => {
                     // 输入框占用(文本非空白或携图):回填即静默顶掉用户已键内容——弹 toast 拦下,
                     // 条目原位不动
                     if (editBlocked === true) {
-                      showEditToast(t('Input box has content. Edit blocked.', '输入框存在内容，不可编辑'));
+                      showEditToast(msg('chat.steer.editBlocked'));
                       return;
                     }
                     setQueued((qs) => qs.filter((x) => x.seq !== q.seq));
@@ -240,8 +240,8 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
                 <button
                   type="button"
                   className="steer-act steer-act-icon"
-                  aria-label={t('Delete', '删除')}
-                  data-tip={t('Delete', '删除')}
+                  aria-label={msg('common.action.delete')}
+                  data-tip={msg('common.action.delete')}
                   disabled={locked}
                   onClick={() => {
                     setQueued((qs) => qs.filter((x) => x.seq !== q.seq));
