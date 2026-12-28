@@ -182,6 +182,26 @@ export const remoteHostMessages = defineMessages({
     surface: 'label',
     context: 'SSH password input placeholder in create mode',
   },
+  'remote.host.state.connected': {
+    params: {},
+    surface: 'label',
+    context: 'Unified remote status badge text for the ready state (host card / session hover card / device dropdown)',
+  },
+  'remote.host.state.connecting': {
+    params: {},
+    surface: 'label',
+    context: 'Unified remote status badge text for the connecting state (host card / session hover card / device dropdown)',
+  },
+  'remote.host.state.disconnected': {
+    params: {},
+    surface: 'label',
+    context: 'Unified remote status badge text for the idle/disconnected state (host card / session hover card / device dropdown)',
+  },
+  'remote.host.state.failed': {
+    params: {},
+    surface: 'label',
+    context: 'Unified remote status badge text for the error state (host card / session hover card / device dropdown)',
+  },
   'remote.host.status.addedOk': {
     params: {},
     surface: 'notice',

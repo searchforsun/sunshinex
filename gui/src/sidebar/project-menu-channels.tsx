@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { Archive, ChevronRight, Settings } from 'lucide-react';
-import { t, useLanguage } from '../i18n';
+import { msg, useLanguage } from '../i18n';
 import { SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
 import type { SessionEditTarget } from './project-menu-util';
 import { platformMeta } from '../channel-platforms';
@@ -61,7 +61,7 @@ const workspaceOf = (domainDir: string | undefined): string | undefined => {
 };
 
 export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSectionProps): JSX.Element | null {
-  useLanguage(); // memo 响应面:语言同步(en→zh)强制重渲染,区块头标签随 t() 调用时求值归位
+  useLanguage(); // memo 响应面:语言同步(en→zh)强制重渲染,区块头标签随 msg() 调用时求值归位
   const { rows, channels, activeSessionId, runningIds, journalOfSession, isUnseen, busy, onAttach, onArchiveRow, onOpenArchive, onOpenSettings, hostAddrById, hostStateById, hostNameById, onEditRow } = props;
   /** 分区折叠(本组件自持) */
   const [open, setOpen] = useState(true);
@@ -132,14 +132,14 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
           }
         }}
       >
-        <span>{t('Channels', '通道')}</span>
+        <span>{msg('channel.pane.title')}</span>
         <ChevronRight size={14} strokeWidth={2} aria-hidden="true" className={`sx-side-chev${open ? ' open' : ''}`} />
         <span className="sx-side-head-actions">
           {/* 计数 chip 在图标钮**左**(「数字显示在行图标按钮前面,和其他保持一致」) */}
           <span className="sx-sunx-count" aria-label="channel count">{groups.length}</span>
           {/* 归档通道层入口(项目组头归档箱钮同款;「通道归档单独成域」) */}
           {onOpenArchive !== undefined && (
-            <button type="button" className="sx-iconbtn" data-tip={t('Archived channels', '归档通道')}
+            <button type="button" className="sx-iconbtn" data-tip={msg('sidebar.channels.archivedEntry')}
               aria-label="archived channels"
               onClick={(e) => { e.stopPropagation(); onOpenArchive(); }}>
               <Archive size={14} strokeWidth={1.75} />
@@ -176,7 +176,7 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                     <button
                       type="button"
                       className="ws-count sx-count"
-                      aria-label={`${t('Sessions', '会话数')} ${g.sessions.length}`}
+                      aria-label={`${msg('sidebar.group.sessionCount')} ${g.sessions.length}`}
                       onClick={() => toggleGroup(g.key)}
                     >
                       {g.sessions.length}
@@ -184,9 +184,9 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                     {onOpenSettings !== undefined && (
                       <button
                         type="button"
-                        aria-label={`${t('Channel settings', '通道设置')} ${g.key}`}
+                        aria-label={`${msg('sidebar.channels.settings')} ${g.key}`}
                         className="sx-iconbtn"
-                        data-tip={t('Channel settings', '通道设置')}
+                        data-tip={msg('sidebar.channels.settings')}
                         onMouseDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -209,7 +209,7 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                       // 「后台任务执行中,不是主 agent 执行,不应该显示运行中图标」）——「live
                       // 即转圈」会把活着的空闲会话全部假运行
                       const running = active ? runningIds.has(activeSessionId) : sr.status === 'running';
-                      const title = sr.title ?? sr.firstUser ?? t('New session', '新会话');
+                      const title = sr.title ?? sr.firstUser ?? msg('shell.session.untitled');
                       // 行=一主一副(「全局 · 分隔改一主一副;通道:会话名称{聊天名称}」):
                       // 主=会话标题,副=聊天名称(小号暗色,labelSub)——旧「聊天名 · 会话标题」点串退役;
                       // 悬浮卡头行只显主段(同日「hover 不要显示聊天名」)

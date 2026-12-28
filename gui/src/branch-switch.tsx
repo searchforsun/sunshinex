@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { BusyContent } from './components/busy';
 
 /** 分支切换单点(「每次切换都弹确认,说明代价」):
@@ -22,13 +22,13 @@ export function useBranchSwitch(opts: {
 }): { switchTo: (branch: string, create?: boolean) => void; dialog: JSX.Element | null } {
   const { conn, root, onSwitched, onError } = opts;
   const [pending, setPending] = useState<{ branch: string; create: boolean; stat: { files: number; added: number; deleted: number; dirty: number; dirtyAdded: number; dirtyDeleted: number; missing: boolean } | null } | null>(null);
-  const [msg, setMsg] = useState('');
+  const [commitMsg, setCommitMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const msgInputRef = useRef<HTMLInputElement | null>(null);
   const msgOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
   const switchTo = (branch: string, create = false): void => {
     // 每次都确认:先弹(无数字),代价面异步到齐即补——选分支到弹窗零延迟,数字慢于首帧可接受
-    setMsg('');
+    setCommitMsg('');
     setPending({ branch, create, stat: null });
     conn.branchDiffStat?.(root, branch).then(
       (stat) => {
@@ -42,13 +42,13 @@ export function useBranchSwitch(opts: {
     if (pending === null) return;
     const op =
       dirty && typeof conn.gitCommitCheckout === 'function'
-        ? conn.gitCommitCheckout(root, pending.branch, pending.create, msg)
+        ? conn.gitCommitCheckout(root, pending.branch, pending.create, commitMsg)
         : conn.gitCheckout(root, pending.branch, pending.create);
     setBusy(true);
     op.then(onSwitched, (err: unknown) => onError(msgOf(err))).finally(() => {
       setBusy(false);
       setPending(null);
-      setMsg('');
+      setCommitMsg('');
     });
   };
   const dirty = (pending?.stat?.dirty ?? 0) > 0;
@@ -59,30 +59,30 @@ export function useBranchSwitch(opts: {
       ? null
       : createPortal(
           <div className="modal-overlay" onClick={() => !busy && setPending(null)}>
-            <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={t('Switch branch', '切换分支')} aria-busy={counting} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-body sx-dirty-dialog" role="dialog" aria-label={msg('sidebar.branch.switchAria')} aria-busy={counting} onClick={(e) => e.stopPropagation()}>
               <p className="sx-dirty-target">
-                {pending.create ? t('Create and switch to', '新建并切换到') : t('Switch to', '切换到')} <b>{pending.branch}</b>
+                {pending.create ? msg('sidebar.branch.createSwitchTo') : msg('sidebar.branch.switchTo')} <b>{pending.branch}</b>
               </p>
               <p className="sx-dirty-text">
                 {counting
-                  ? t('Counting branch differences…', '正在统计分支差异…')
+                  ? msg('sidebar.branch.counting')
                   : hasStat
                   ? dirty
-                    ? t(`Uncommitted changes (+${pending.stat!.dirtyAdded} −${pending.stat!.dirtyDeleted}) will be committed first; type a message or leave empty for the default.`, `有未提交改动（+${pending.stat!.dirtyAdded} −${pending.stat!.dirtyDeleted}），将先提交；可输入提交信息，留空用缺省`)
+                    ? msg('sidebar.branch.dirtyCommit', { added: pending.stat!.dirtyAdded, deleted: pending.stat!.dirtyDeleted })
                     : pending.stat!.files === 0
-                      ? t('No file differences between the branches.', '目标分支与当前无文件差异')
-                      : t(`The workspace will update ${pending.stat!.files} files (+${pending.stat!.added} −${pending.stat!.deleted}).`, `工作区 ${pending.stat!.files} 个文件将被更新（+${pending.stat!.added} −${pending.stat!.deleted}）`)
-                  : t('Uncommitted changes may block the switch; committed history is unaffected.', '未提交改动可能阻断切换；已提交历史不受影响')}
+                      ? msg('sidebar.branch.noDiff')
+                      : msg('sidebar.branch.willUpdate', { files: pending.stat!.files, added: pending.stat!.added, deleted: pending.stat!.deleted })
+                  : msg('sidebar.branch.mayBlock')}
               </p>
               {dirty && (
                 <input
                   ref={msgInputRef}
                   className="sx-dirty-msg"
-                  aria-label={t('Commit message', '提交信息')}
-                  placeholder={t('Commit message (optional)', '提交信息（可留空）')}
-                  value={msg}
+                  aria-label={msg('sidebar.branch.commitLabel')}
+                  placeholder={msg('sidebar.branch.commitPlaceholder')}
+                  value={commitMsg}
                   maxLength={200}
-                  onChange={(e) => setMsg(e.target.value)}
+                  onChange={(e) => setCommitMsg(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') run(true);
                     if (e.key === 'Escape') setPending(null);
@@ -91,18 +91,18 @@ export function useBranchSwitch(opts: {
               )}
               <div className="sx-dirty-actions">
                 <button type="button" disabled={busy} onClick={() => setPending(null)}>
-                  {t('Cancel', '取消')}
+                  {msg('common.action.cancel')}
                 </button>
                 {dirty && typeof conn.gitCommitCheckout === 'function' ? (
                   <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={() => run(true)}>
                     <BusyContent busy={counting || busy}>
-                      {counting ? t('Counting…', '统计中…') : busy ? t('Committing…', '提交中…') : t('Commit and switch', '提交并切换')}
+                      {counting ? msg('sidebar.branch.countingShort') : busy ? msg('sidebar.branch.committing') : msg('sidebar.branch.commitAndSwitch')}
                     </BusyContent>
                   </button>
                 ) : (
                   <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={() => run(false)}>
                     <BusyContent busy={counting || busy}>
-                      {counting ? t('Counting…', '统计中…') : busy ? t('Switching…', '切换中…') : t('Switch', '切换')}
+                      {counting ? msg('sidebar.branch.countingShort') : busy ? msg('sidebar.branch.switching') : msg('sidebar.branch.switchBtn')}
                     </BusyContent>
                   </button>
                 )}

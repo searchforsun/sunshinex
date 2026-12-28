@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ArchiveRestore, CircleHelp, Folder, MessagesSquare, Trash2 } from 'lucide-react';
-import { t, useLanguage } from '../i18n';
+import { msg, useLanguage } from '../i18n';
 import { pathBasename, relTime } from '../ui-util';
 import { RECENT_VISIBLE_DEFAULT, RECENT_VISIBLE_STEP, rowRunning, useConfirmOutsideCancel } from './project-menu-util';
 import { BusyContent } from '../components/busy';
@@ -70,9 +70,9 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
   const hidden = (rows ?? []).length - visible.length;
   return (
     <ul className="recent-list sx-archive-list" aria-label="archived sessions">
-      {rows === null && <li className="no-sessions">{t('Loading…', '加载中…')}</li>}
+      {rows === null && <li className="no-sessions">{msg('common.status.loading')}</li>}
       {rows !== null && rows.length === 0 && (
-    <li className="no-sessions">{scope === 'sunx' ? t('No archived Sunx', '暂无归档 Sunx') : scope === 'channel' ? t('No archived channels', '暂无归档通道') : t('No archived sessions', '暂无归档会话')}</li>
+    <li className="no-sessions">{scope === 'sunx' ? msg('sidebar.archive.emptySunx') : scope === 'channel' ? msg('sidebar.archive.emptyChannels') : msg('sidebar.archive.emptySessions')}</li>
   )}
       {visible.map((r) => {
         const active = activeSessionId !== '' && (r.liveSessionId === activeSessionId || journalOfSession?.get(activeSessionId) === r.id);
@@ -120,9 +120,9 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
                   <button
                     type="button"
                     className="sx-arm"
-                    aria-label={`${t('Confirm delete', '确认删除')} ${r.id}`}
+                    aria-label={`${msg('sidebar.archive.confirmDelete')} ${r.id}`}
                     aria-busy={deletingId === r.id}
-                    data-tip={t('Confirm delete', '确认删除')}
+                    data-tip={msg('sidebar.archive.confirmDelete')}
                     disabled={deletingId === r.id}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -148,8 +148,8 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
                     <button
                       type="button"
                       className="sx-iconbtn"
-                      data-tip={t('Unarchive', '撤销归档')}
-                      aria-label={`${t('Unarchive', '撤销归档')} ${r.id}`}
+                      data-tip={msg('sidebar.archive.unarchive')}
+                      aria-label={`${msg('sidebar.archive.unarchive')} ${r.id}`}
                       disabled={unarchivingId === r.id}
                       aria-busy={unarchivingId === r.id}
                       onClick={(e) => {
@@ -171,8 +171,8 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
                     <button
                       type="button"
                       className="sx-iconbtn sx-danger"
-                      data-tip={t('Delete', '删除')}
-                      aria-label={`${t('Delete', '删除')} ${r.id}`}
+                      data-tip={msg('common.action.delete')}
+                      aria-label={`${msg('common.action.delete')} ${r.id}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setConfirmId(r.id);
@@ -201,7 +201,7 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
             }
           }}
         >
-          {t('Show more', '显示更多')}
+          {msg('sidebar.group.showMore')}
         </li>
       )}
     </ul>

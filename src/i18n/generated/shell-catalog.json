@@ -4814,6 +4814,38 @@
         "text": "输入密码"
       }
     },
+    "remote.host.state.connected": {
+      "en": {
+        "text": "Connected"
+      },
+      "zh": {
+        "text": "已连接"
+      }
+    },
+    "remote.host.state.connecting": {
+      "en": {
+        "text": "Connecting"
+      },
+      "zh": {
+        "text": "连接中"
+      }
+    },
+    "remote.host.state.disconnected": {
+      "en": {
+        "text": "Disconnected"
+      },
+      "zh": {
+        "text": "已断开"
+      }
+    },
+    "remote.host.state.failed": {
+      "en": {
+        "text": "Connect failed"
+      },
+      "zh": {
+        "text": "连接失败"
+      }
+    },
     "remote.host.status.addedOk": {
       "en": {
         "text": "Added — connection OK"
@@ -8686,6 +8718,848 @@
       },
       "zh": {
         "text": "打开 Sunshinex"
+      }
+    },
+    "sidebar.action.archive": {
+      "en": {
+        "text": "Archive"
+      },
+      "zh": {
+        "text": "归档"
+      }
+    },
+    "sidebar.action.confirmArchive": {
+      "en": {
+        "text": "Confirm archive"
+      },
+      "zh": {
+        "text": "确认归档"
+      }
+    },
+    "sidebar.action.pin": {
+      "en": {
+        "text": "Pin"
+      },
+      "zh": {
+        "text": "置顶"
+      }
+    },
+    "sidebar.action.unpin": {
+      "en": {
+        "text": "Unpin"
+      },
+      "zh": {
+        "text": "取消置顶"
+      }
+    },
+    "sidebar.archive.confirmDelete": {
+      "en": {
+        "text": "Confirm delete"
+      },
+      "zh": {
+        "text": "确认删除"
+      }
+    },
+    "sidebar.archive.emptyChannels": {
+      "en": {
+        "text": "No archived channels"
+      },
+      "zh": {
+        "text": "暂无归档通道"
+      }
+    },
+    "sidebar.archive.emptySessions": {
+      "en": {
+        "text": "No archived sessions"
+      },
+      "zh": {
+        "text": "暂无归档会话"
+      }
+    },
+    "sidebar.archive.emptySunx": {
+      "en": {
+        "text": "No archived Sunx"
+      },
+      "zh": {
+        "text": "暂无归档 Sunx"
+      }
+    },
+    "sidebar.archive.exit": {
+      "en": {
+        "text": "Exit archive"
+      },
+      "zh": {
+        "text": "退出归档"
+      }
+    },
+    "sidebar.archive.titleChannels": {
+      "en": {
+        "text": "Archive channels"
+      },
+      "zh": {
+        "text": "归档通道"
+      }
+    },
+    "sidebar.archive.titleSunx": {
+      "en": {
+        "text": "Archive Sunx"
+      },
+      "zh": {
+        "text": "归档 Sunx"
+      }
+    },
+    "sidebar.archive.unarchive": {
+      "en": {
+        "text": "Unarchive"
+      },
+      "zh": {
+        "text": "撤销归档"
+      }
+    },
+    "sidebar.branch.commitAndSwitch": {
+      "en": {
+        "text": "Commit and switch"
+      },
+      "zh": {
+        "text": "提交并切换"
+      }
+    },
+    "sidebar.branch.commitLabel": {
+      "en": {
+        "text": "Commit message"
+      },
+      "zh": {
+        "text": "提交信息"
+      }
+    },
+    "sidebar.branch.commitPlaceholder": {
+      "en": {
+        "text": "Commit message (optional)"
+      },
+      "zh": {
+        "text": "提交信息（可留空）"
+      }
+    },
+    "sidebar.branch.committing": {
+      "en": {
+        "text": "Committing…"
+      },
+      "zh": {
+        "text": "提交中…"
+      }
+    },
+    "sidebar.branch.counting": {
+      "en": {
+        "text": "Counting branch differences…"
+      },
+      "zh": {
+        "text": "正在统计分支差异…"
+      }
+    },
+    "sidebar.branch.countingShort": {
+      "en": {
+        "text": "Counting…"
+      },
+      "zh": {
+        "text": "统计中…"
+      }
+    },
+    "sidebar.branch.createSwitchTo": {
+      "en": {
+        "text": "Create and switch to"
+      },
+      "zh": {
+        "text": "新建并切换到"
+      }
+    },
+    "sidebar.branch.dirtyCommit": {
+      "en": {
+        "text": "Uncommitted changes (+{added} −{deleted}) will be committed first; type a message or leave empty for the default."
+      },
+      "zh": {
+        "text": "有未提交改动（+{added} −{deleted}），将先提交；可输入提交信息，留空用缺省"
+      }
+    },
+    "sidebar.branch.mayBlock": {
+      "en": {
+        "text": "Uncommitted changes may block the switch; committed history is unaffected."
+      },
+      "zh": {
+        "text": "未提交改动可能阻断切换；已提交历史不受影响"
+      }
+    },
+    "sidebar.branch.noDiff": {
+      "en": {
+        "text": "No file differences between the branches."
+      },
+      "zh": {
+        "text": "目标分支与当前无文件差异"
+      }
+    },
+    "sidebar.branch.switchAria": {
+      "en": {
+        "text": "Switch branch"
+      },
+      "zh": {
+        "text": "切换分支"
+      }
+    },
+    "sidebar.branch.switchBtn": {
+      "en": {
+        "text": "Switch"
+      },
+      "zh": {
+        "text": "切换"
+      }
+    },
+    "sidebar.branch.switchTo": {
+      "en": {
+        "text": "Switch to"
+      },
+      "zh": {
+        "text": "切换到"
+      }
+    },
+    "sidebar.branch.switching": {
+      "en": {
+        "text": "Switching…"
+      },
+      "zh": {
+        "text": "切换中…"
+      }
+    },
+    "sidebar.branch.willUpdate": {
+      "en": {
+        "text": "The workspace will update {files} files (+{added} −{deleted})."
+      },
+      "zh": {
+        "text": "工作区 {files} 个文件将被更新（+{added} −{deleted}）"
+      }
+    },
+    "sidebar.card.copyBranch": {
+      "en": {
+        "text": "Copy branch name"
+      },
+      "zh": {
+        "text": "复制分支名"
+      }
+    },
+    "sidebar.card.copyChatId": {
+      "en": {
+        "text": "Copy chat ID"
+      },
+      "zh": {
+        "text": "复制聊天 ID"
+      }
+    },
+    "sidebar.card.copyName": {
+      "en": {
+        "text": "Copy session name"
+      },
+      "zh": {
+        "text": "复制会话名"
+      }
+    },
+    "sidebar.card.copyProjectPath": {
+      "en": {
+        "text": "Copy project path"
+      },
+      "zh": {
+        "text": "复制项目地址"
+      }
+    },
+    "sidebar.card.copyWorkspacePath": {
+      "en": {
+        "text": "Copy workspace path"
+      },
+      "zh": {
+        "text": "复制工作区路径"
+      }
+    },
+    "sidebar.channels.archivedEntry": {
+      "en": {
+        "text": "Archived channels"
+      },
+      "zh": {
+        "text": "归档通道"
+      }
+    },
+    "sidebar.channels.settings": {
+      "en": {
+        "text": "Channel settings"
+      },
+      "zh": {
+        "text": "通道设置"
+      }
+    },
+    "sidebar.group.collapse": {
+      "en": {
+        "text": "Collapse"
+      },
+      "zh": {
+        "text": "收起"
+      }
+    },
+    "sidebar.group.noSessions": {
+      "en": {
+        "text": "No sessions"
+      },
+      "zh": {
+        "text": "暂无会话"
+      }
+    },
+    "sidebar.group.sessionCount": {
+      "en": {
+        "text": "Sessions"
+      },
+      "zh": {
+        "text": "会话数"
+      }
+    },
+    "sidebar.group.showMore": {
+      "en": {
+        "text": "Show more"
+      },
+      "zh": {
+        "text": "显示更多"
+      }
+    },
+    "sidebar.menu.close": {
+      "en": {
+        "text": "Close menu"
+      },
+      "zh": {
+        "text": "收起菜单"
+      }
+    },
+    "sidebar.menu.remoteConnected": {
+      "en": {
+        "text": "Remote control · Connected"
+      },
+      "zh": {
+        "text": "手机控制 · 已连接"
+      }
+    },
+    "sidebar.menu.remoteControl": {
+      "en": {
+        "text": "Remote control"
+      },
+      "zh": {
+        "text": "手机控制"
+      }
+    },
+    "sidebar.menu.tokenExpired": {
+      "en": {
+        "text": "Token expired — reopen the URL printed by `serve` (or append ?token=<new> to the address)"
+      },
+      "zh": {
+        "text": "token 已失效——请重新打开 serve 启动时打印的链接(或在地址后追加 ?token=<新 token>)"
+      }
+    },
+    "sidebar.projects.actions": {
+      "en": {
+        "text": "Workspace actions"
+      },
+      "zh": {
+        "text": "工作区操作"
+      }
+    },
+    "sidebar.projects.addFolder": {
+      "en": {
+        "text": "Open a folder as workspace"
+      },
+      "zh": {
+        "text": "打开文件夹作为工作区"
+      }
+    },
+    "sidebar.projects.delete": {
+      "en": {
+        "text": "Delete workspace project"
+      },
+      "zh": {
+        "text": "删除工作区项目"
+      }
+    },
+    "sidebar.projects.empty": {
+      "en": {
+        "text": "No projects yet"
+      },
+      "zh": {
+        "text": "暂无项目"
+      }
+    },
+    "sidebar.projects.hostSettings": {
+      "en": {
+        "text": "Remote host settings"
+      },
+      "zh": {
+        "text": "远程主机设置"
+      }
+    },
+    "sidebar.projects.loading": {
+      "en": {
+        "text": "Loading workspaces…"
+      },
+      "zh": {
+        "text": "加载工作区…"
+      }
+    },
+    "sidebar.projects.newChatIn": {
+      "en": {
+        "text": "New chat in this project"
+      },
+      "zh": {
+        "text": "在此项目中新对话"
+      }
+    },
+    "sidebar.projects.openDirectory": {
+      "en": {
+        "text": "Open directory tab"
+      },
+      "zh": {
+        "text": "打开目录页签"
+      }
+    },
+    "sidebar.projects.remove": {
+      "en": {
+        "text": "Remove project"
+      },
+      "zh": {
+        "text": "移除项目"
+      }
+    },
+    "sidebar.projects.removeAndDelete": {
+      "en": {
+        "text": "Remove and delete sessions"
+      },
+      "zh": {
+        "text": "移除并删除会话"
+      }
+    },
+    "sidebar.projects.removeAsk": {
+      "en": {
+        "text": "Remove \"{name}\" from the sidebar project list?"
+      },
+      "zh": {
+        "text": "将「{name}」从侧栏项目列表中移除?"
+      }
+    },
+    "sidebar.projects.removeDanger": {
+      "en": {
+        "text": "All sessions of this project will be permanently deleted. This cannot be undone."
+      },
+      "zh": {
+        "text": "该项目的全部会话将被永久删除,此操作不可恢复。"
+      }
+    },
+    "sidebar.projects.removeDeleteAll": {
+      "en": {
+        "text": "Also delete all session data (permanent)"
+      },
+      "zh": {
+        "text": "同时删除全部会话数据(永久)"
+      }
+    },
+    "sidebar.projects.removeKeep": {
+      "en": {
+        "text": "Session data is kept."
+      },
+      "zh": {
+        "text": "会话数据保留。"
+      }
+    },
+    "sidebar.projects.removeNote": {
+      "en": {
+        "text": "Removing only hides it. The project stays selectable, and re-adding restores its sessions."
+      },
+      "zh": {
+        "text": "仅移除:项目仍可在下拉中选用,重新添加即可找回全部会话。"
+      }
+    },
+    "sidebar.projects.runningSession": {
+      "en": {
+        "text": "Running session"
+      },
+      "zh": {
+        "text": "运行中会话"
+      }
+    },
+    "sidebar.projects.runningTip": {
+      "en": {
+        "text": "This project has a running session"
+      },
+      "zh": {
+        "text": "该项目有运行中的会话"
+      }
+    },
+    "sidebar.projects.sortCreated": {
+      "en": {
+        "text": "Created time"
+      },
+      "zh": {
+        "text": "创建时间"
+      }
+    },
+    "sidebar.projects.sortLabel": {
+      "en": {
+        "text": "Sort projects"
+      },
+      "zh": {
+        "text": "项目排序"
+      }
+    },
+    "sidebar.projects.sortNatural": {
+      "en": {
+        "text": "Natural order"
+      },
+      "zh": {
+        "text": "自然顺序"
+      }
+    },
+    "sidebar.projects.sortUpdated": {
+      "en": {
+        "text": "Updated time"
+      },
+      "zh": {
+        "text": "更新时间"
+      }
+    },
+    "sidebar.recents.empty": {
+      "en": {
+        "text": "No recent sessions"
+      },
+      "zh": {
+        "text": "暂无最近会话"
+      }
+    },
+    "sidebar.search.catActions": {
+      "en": {
+        "text": "Actions"
+      },
+      "zh": {
+        "text": "操作"
+      }
+    },
+    "sidebar.search.catScheduled": {
+      "en": {
+        "text": "Scheduled"
+      },
+      "zh": {
+        "text": "定时任务"
+      }
+    },
+    "sidebar.search.dueNow": {
+      "en": {
+        "text": "due now"
+      },
+      "zh": {
+        "text": "即将运行"
+      }
+    },
+    "sidebar.search.inDays": {
+      "en": {
+        "text": "in {d}d"
+      },
+      "zh": {
+        "text": "{d} 天后"
+      }
+    },
+    "sidebar.search.inHours": {
+      "en": {
+        "text": "in {h}h"
+      },
+      "zh": {
+        "text": "{h} 小时后"
+      }
+    },
+    "sidebar.search.inMinutes": {
+      "en": {
+        "text": "in {m}m"
+      },
+      "zh": {
+        "text": "{m} 分钟后"
+      }
+    },
+    "sidebar.search.loadingSchedules": {
+      "en": {
+        "text": "Loading scheduled tasks…"
+      },
+      "zh": {
+        "text": "正在加载定时任务…"
+      }
+    },
+    "sidebar.search.loadingSessions": {
+      "en": {
+        "text": "Loading sessions…"
+      },
+      "zh": {
+        "text": "正在加载会话…"
+      }
+    },
+    "sidebar.search.loadingSunx": {
+      "en": {
+        "text": "Loading SUNX sessions…"
+      },
+      "zh": {
+        "text": "正在加载 SUNX…"
+      }
+    },
+    "sidebar.search.noActions": {
+      "en": {
+        "text": "No matching actions"
+      },
+      "zh": {
+        "text": "无匹配操作"
+      }
+    },
+    "sidebar.search.noProjects": {
+      "en": {
+        "text": "No matching projects"
+      },
+      "zh": {
+        "text": "无匹配项目"
+      }
+    },
+    "sidebar.search.noSchedules": {
+      "en": {
+        "text": "No matching scheduled tasks"
+      },
+      "zh": {
+        "text": "无匹配定时任务"
+      }
+    },
+    "sidebar.search.noSessions": {
+      "en": {
+        "text": "No matching sessions"
+      },
+      "zh": {
+        "text": "无匹配会话"
+      }
+    },
+    "sidebar.search.noSettings": {
+      "en": {
+        "text": "No matching settings"
+      },
+      "zh": {
+        "text": "无匹配设置项"
+      }
+    },
+    "sidebar.search.noSunx": {
+      "en": {
+        "text": "No matching SUNX sessions"
+      },
+      "zh": {
+        "text": "无匹配 SUNX"
+      }
+    },
+    "sidebar.search.placeholder": {
+      "en": {
+        "text": "Search projects, sessions, settings, actions…"
+      },
+      "zh": {
+        "text": "搜索项目、会话、设置项、操作…"
+      }
+    },
+    "sidebar.search.scheduledIdle": {
+      "en": {
+        "text": "Scheduled"
+      },
+      "zh": {
+        "text": "已排期"
+      }
+    },
+    "sidebar.search.title": {
+      "en": {
+        "text": "Search everything"
+      },
+      "zh": {
+        "text": "搜索全部"
+      }
+    },
+    "sidebar.section.pinned": {
+      "en": {
+        "text": "Pinned"
+      },
+      "zh": {
+        "text": "置顶"
+      }
+    },
+    "sidebar.section.recents": {
+      "en": {
+        "text": "Recents"
+      },
+      "zh": {
+        "text": "最近会话"
+      }
+    },
+    "sidebar.section.sessions": {
+      "en": {
+        "text": "Sessions"
+      },
+      "zh": {
+        "text": "会话"
+      }
+    },
+    "sidebar.section.sunx": {
+      "en": {
+        "text": "SUNX"
+      },
+      "zh": {
+        "text": "SUNX"
+      }
+    },
+    "sidebar.session.createdAt": {
+      "en": {
+        "text": "created {time}"
+      },
+      "zh": {
+        "text": "创建于 {time}"
+      }
+    },
+    "sidebar.session.runs": {
+      "en": {
+        "one": "{runs} run",
+        "other": "{runs} runs"
+      },
+      "zh": {
+        "other": "{runs} 轮"
+      }
+    },
+    "sidebar.session.scheduledIcon": {
+      "en": {
+        "text": "Scheduled task"
+      },
+      "zh": {
+        "text": "定时任务"
+      }
+    },
+    "sidebar.session.steps": {
+      "en": {
+        "one": "{steps} step",
+        "other": "{steps} steps"
+      },
+      "zh": {
+        "other": "{steps} 步"
+      }
+    },
+    "sidebar.subagent.definitions": {
+      "en": {
+        "text": "Sub-agent definitions"
+      },
+      "zh": {
+        "text": "子智能体定义"
+      }
+    },
+    "sidebar.subagent.done": {
+      "en": {
+        "text": "done"
+      },
+      "zh": {
+        "text": "已完成"
+      }
+    },
+    "sidebar.subagent.failed": {
+      "en": {
+        "text": "failed"
+      },
+      "zh": {
+        "text": "失败"
+      }
+    },
+    "sidebar.subagent.running": {
+      "en": {
+        "text": "running"
+      },
+      "zh": {
+        "text": "运行中"
+      }
+    },
+    "sidebar.subagent.stopped": {
+      "en": {
+        "text": "stopped"
+      },
+      "zh": {
+        "text": "已停止"
+      }
+    },
+    "sidebar.sunx.groupSource": {
+      "en": {
+        "text": "SUNX group"
+      },
+      "zh": {
+        "text": "SUNX 群聊"
+      }
+    },
+    "sidebar.sunx.memberCount": {
+      "en": {
+        "text": "Members"
+      },
+      "zh": {
+        "text": "成员数"
+      }
+    },
+    "sidebar.sunx.newGroup": {
+      "en": {
+        "text": "New group"
+      },
+      "zh": {
+        "text": "新建群组"
+      }
+    },
+    "sidebar.sunx.newInGroup": {
+      "en": {
+        "text": "New Sunx in this group"
+      },
+      "zh": {
+        "text": "在本群新建 Sunx"
+      }
+    },
+    "sidebar.sunx.noGroups": {
+      "en": {
+        "text": "No groups yet"
+      },
+      "zh": {
+        "text": "暂无群组"
+      }
+    },
+    "sidebar.sunx.noSunx": {
+      "en": {
+        "text": "No Sunx yet"
+      },
+      "zh": {
+        "text": "暂无Sunx"
+      }
+    },
+    "sidebar.sunx.openGroupChat": {
+      "en": {
+        "text": "Open group chat"
+      },
+      "zh": {
+        "text": "进入群聊"
+      }
+    },
+    "sidebar.sunx.sortLabel": {
+      "en": {
+        "text": "Sort Sunx"
+      },
+      "zh": {
+        "text": "Sunx 排序"
+      }
+    },
+    "sidebar.sunx.sortName": {
+      "en": {
+        "text": "By name"
+      },
+      "zh": {
+        "text": "按名称"
+      }
+    },
+    "sidebar.sunx.sortRecent": {
+      "en": {
+        "text": "By recent activity"
+      },
+      "zh": {
+        "text": "按最近活动"
       }
     },
     "storage.action.clearRow": {

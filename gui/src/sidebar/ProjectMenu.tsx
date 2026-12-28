@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { Connection, ScheduleJobView, SessionRow, SunxGroupRow, SunxTemplateEntry, WorkspaceRow } from '../connection';
 import { openExternalUrl, wsName } from '../ui-util';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { SESSION_ARCHIVE_CHANGED_EVENT, SESSION_RENAMED_EVENT } from '../session-events';
 import type { SessionRenamedDetail } from '../session-events';
 import { ArrowLeft, Clock, PanelLeft, Search, Settings, Smartphone, SquarePen } from 'lucide-react';
@@ -248,7 +248,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     if (message === lastListErrorRef.current) return;
     lastListErrorRef.current = message;
     onActionError?.(new Error(message.startsWith('-> 401')
-      ? t('Token expired — reopen the URL printed by `serve` (or append ?token=<new> to the address)', 'token 已失效——请重新打开 serve 启动时打印的链接(或在地址后追加 ?token=<新 token>)')
+      ? msg('sidebar.menu.tokenExpired')
       : message));
   }, [onActionError]);
   /** 轮询/聚焦时展开组会话行同步重拉（宿主 reloadOpenGroups 声明序在后——ref 注入数据钩） */
@@ -698,7 +698,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       const groupNames = new Map((sunxGroups ?? []).map((g) => [g.id, g.name]));
       return (sunxRows ?? []).filter((r) => r.archived === true).map((r) => {
         const gid = groupIdOf(r.groupId);
-        const groupLabel = groupNames.get(gid) ?? (gid === DEFAULT_GROUP_ID ? t('Default group', '默认群组') : gid);
+        const groupLabel = groupNames.get(gid) ?? (gid === DEFAULT_GROUP_ID ? msg('schedule.field.defaultGroup') : gid);
         return {
           id: r.id, slug: '', root: r.root ?? '', ...(r.title !== undefined ? { title: r.title } : {}), updatedAt: r.updatedAt, archivedAt: r.updatedAt,
           kind: 'sunx' as const, groupLabel,
@@ -843,7 +843,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             margin 安全边两侧避让)——空白带与收起钮几何互斥两全(zoom 下按容器整体拖拽会吞钮) */}
         <div className="sx-menu-head-drag" data-drag-band aria-hidden="true" />
         {/* 收起钮=原面板展开图标镜像(PanelLeft),菜单头右上;顶栏 [|] 与之互斥不双显。 */}
-        <button type="button" aria-label="collapse menu" className="sx-winbtn" data-tip={t('Close menu', '收起菜单')} onClick={props.onCollapse}>
+        <button type="button" aria-label="collapse menu" className="sx-winbtn" data-tip={msg('sidebar.menu.close')} onClick={props.onCollapse}>
           <PanelLeft size={14} strokeWidth={1.75} />
         </button>
       </header>
@@ -851,7 +851,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         /* 目录视图的返回钮占「新对话」位(同款样式槽),根路径文字不显 */
         <button type="button" className="sx-new-chat" aria-label="back to menu" onClick={onCloseDirView}>
           <ArrowLeft size={16} strokeWidth={1.75} />
-          <span>{t('Back', '返回')}</span>
+          <span>{msg('common.action.back')}</span>
         </button>
       ) : (
         <button
@@ -861,7 +861,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           onClick={onNewChat}
         >
           <SquarePen size={16} strokeWidth={1.75} />
-          <span>{t('New chat', '新对话')}</span>
+          <span>{msg('shell.tray.newChat')}</span>
           <MenuKbd id="app.newChat" />
         </button>
       )}
@@ -874,7 +874,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         onClick={() => setSunxOpen(true)}
       >
         <SunxIcon size={16} strokeWidth={1.75} />
-        <span>{t('New Sunx', '新建 Sunx')}</span>
+        <span>{msg('welcome.newSunx.title.new')}</span>
         <MenuKbd id="app.newSunx" />
       </button>) : null}
       {/* 定时任务主区页入口:「新建 Sunx」下方、「搜索」上方;dirView 态随同隐藏 */}
@@ -886,7 +886,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           onClick={onOpenSchedules}
         >
           <Clock size={16} strokeWidth={1.75} />
-          <span>{t('Scheduled tasks', '定时任务')}</span>
+          <span>{msg('schedule.title.page')}</span>
           <MenuKbd id="app.schedules" />
         </button>
       ) : null}
@@ -898,7 +898,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         onClick={() => setSearchOpen((v) => !v)}
       >
         <Search size={16} strokeWidth={1.75} />
-        <span>{t('Search', '搜索')}</span>
+        <span>{msg('common.action.search')}</span>
         <MenuKbd id="app.search" />
       </button>) : null}
       {searchOpen && (
@@ -1189,7 +1189,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
               type="button"
               aria-label="open expose"
               className={`sx-iconbtn sx-expose-btn${props.exposeConnected === true ? ' connected' : ''}`}
-              data-tip={props.exposeConnected === true ? t('Remote control · Connected', '手机控制 · 已连接') : t('Remote control', '手机控制')}
+              data-tip={props.exposeConnected === true ? msg('sidebar.menu.remoteConnected') : msg('sidebar.menu.remoteControl')}
               onClick={onOpenExpose}
             >
               <Smartphone size={18} strokeWidth={1.75} />
@@ -1200,7 +1200,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
               type="button"
               aria-label="open settings"
               className="sx-iconbtn"
-              data-tip={t('Settings', '设置')}
+              data-tip={msg('shell.tray.settings')}
               onClick={onOpenSettings}
             >
               <Settings size={18} strokeWidth={1.75} />

@@ -1,7 +1,8 @@
 import { memo, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { SessionRow, WorkspaceRow } from '../connection';
-import { t, useLanguage } from '../i18n';
+import { msg, useLanguage } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
 import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, Settings, SquarePen, Trash2, X } from 'lucide-react';
 import { SessionRow as SessionRowView, SortPop, useConfirmOutsideCancel } from './project-menu-util';
@@ -18,10 +19,10 @@ import { BusyContent } from '../components/busy';
  *  natural=名称自然顺序;选择持久化 localStorage */
 type WsSortMode = 'created' | 'updated' | 'natural';
 const WS_SORT_KEY = 'sunshinex.ws-sort';
-const WS_SORT_LABELS: Record<WsSortMode, { en: string; zh: string }> = {
-  created: { en: 'Created time', zh: '创建时间' },
-  updated: { en: 'Updated time', zh: '更新时间' },
-  natural: { en: 'Natural order', zh: '自然顺序' },
+const WS_SORT_KEYS: Record<WsSortMode, MessageKey> = {
+  created: 'sidebar.projects.sortCreated',
+  updated: 'sidebar.projects.sortUpdated',
+  natural: 'sidebar.projects.sortNatural',
 };
 const loadWsSort = (): WsSortMode => {
   const v = localStorage.getItem(WS_SORT_KEY);
@@ -135,9 +136,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
     return (
       <>
         <div className="sx-side-head sx-side-head-row sx-side-head-btn">
-          <span>{archiveScope === 'sunx' ? t('Archive Sunx', '归档 Sunx') : archiveScope === 'channel' ? t('Archive channels', '归档通道') : t('Archived sessions', '归档会话')}</span>
+          <span>{archiveScope === 'sunx' ? msg('sidebar.archive.titleSunx') : archiveScope === 'channel' ? msg('sidebar.archive.titleChannels') : msg('storage.card.archivedSessions')}</span>
           <span className="sx-side-head-actions">
-            <button type="button" className="sx-iconbtn sx-archive-exit" data-tip={t('Exit archive', '退出归档')}
+            <button type="button" className="sx-iconbtn sx-archive-exit" data-tip={msg('sidebar.archive.exit')}
               aria-label="exit archive"
               onClick={(e) => { e.stopPropagation(); onExitArchive?.(); }}>
               <X size={14} strokeWidth={1.75} />
@@ -162,7 +163,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             }
           }}
         >
-          <span>{t('Projects', '项目')}</span>
+          <span>{msg('project.select.menuLabel')}</span>
           <ChevronRight size={14}
             strokeWidth={2}
             aria-hidden="true"
@@ -173,16 +174,16 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             {/* 排序钮(归档左侧)+三选弹层(SortPop 共用件) */}
             <SortPop
               open={sortOpen}
-              ariaLabel={t('Sort projects', '项目排序')}
+              ariaLabel={msg('sidebar.projects.sortLabel')}
               buttonLabel="sort projects"
-              items={(['created', 'updated', 'natural'] as const).map((m) => ({ mode: m, label: t(WS_SORT_LABELS[m].en, WS_SORT_LABELS[m].zh) }))}
+              items={(['created', 'updated', 'natural'] as const).map((m) => ({ mode: m, label: msg(WS_SORT_KEYS[m]) }))}
               mode={wsSort}
               onPick={pickSort}
               onClose={() => setSortOpen(false)}
               onToggle={() => setSortOpen((v) => !v)}
             />
             {onOpenArchived !== undefined && (
-              <button type="button" className="sx-iconbtn" data-tip={t('Archived sessions', '归档会话')}
+              <button type="button" className="sx-iconbtn" data-tip={msg('storage.card.archivedSessions')}
                 aria-label="archived sessions"
                 onClick={(e) => { e.stopPropagation(); onOpenArchived(); }}>
                 <Archive size={14} strokeWidth={1.75} />
@@ -193,7 +194,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 type="button"
                 className="sx-iconbtn"
                 aria-label="add workspace"
-                data-tip={t('Open a folder as workspace', '打开文件夹作为工作区')}
+                data-tip={msg('sidebar.projects.addFolder')}
                 disabled={busy}
                 onClick={onAddWorkspace}
               >
@@ -204,9 +205,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
         </div>
         <div className={`sx-collapse${projectsOpen ? ' open' : ''}`}>
           <ul className="workspace-list sx-groups" aria-label="workspace groups">
-            {loadingWorkspaces && <li className="home-loading">{t('Loading workspaces…', '加载工作区…')}</li>}
+            {loadingWorkspaces && <li className="home-loading">{msg('sidebar.projects.loading')}</li>}
             {rows !== null && shownWorkspaces.length === 0 && (
-              <li className="no-sessions">{t('No projects yet', '暂无项目')}</li>
+              <li className="no-sessions">{msg('sidebar.projects.empty')}</li>
             )}
             {shownWorkspaces.map((row) => {
               const root = row.root; // const 捕获:root 收窄可入回调
@@ -274,8 +275,8 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                         <span
                           className="sx-ws-running-dot"
                           role="img"
-                          aria-label={t('Running session', '运行中会话')}
-                          data-tip={t('This project has a running session', '该项目有运行中的会话')}
+                          aria-label={msg('sidebar.projects.runningSession')}
+                          data-tip={msg('sidebar.projects.runningTip')}
                         />
                       )}
                       {(() => {
@@ -293,7 +294,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       <button
                         type="button"
                         className="ws-count sx-count"
-                        aria-label={`${t('Sessions', '会话数')} ${row.sessionCount}`}
+                        aria-label={`${msg('sidebar.group.sessionCount')} ${row.sessionCount}`}
                         disabled={root === undefined}
                         onClick={() => onToggleGroup(row)}
                       >
@@ -306,7 +307,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                           type="button"
                           aria-label={`workspace actions ${row.slug}`}
                           className="sx-iconbtn"
-                          data-tip={t('Workspace actions', '工作区操作')}
+                          data-tip={msg('sidebar.projects.actions')}
                           onMouseDown={(e) => e.stopPropagation()} // 锚钮自身不触发 document 外点收(toggle 不被击穿)
                           onClick={(e) => {
                             e.stopPropagation();
@@ -324,7 +325,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                           type="button"
                           aria-label={`open directory ${row.slug}`}
                           className="sx-iconbtn"
-                          data-tip={t('Open directory tab', '打开目录页签')}
+                          data-tip={msg('sidebar.projects.openDirectory')}
                           onMouseDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -339,7 +340,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                           type="button"
                           aria-label={`new session in ${row.slug}`}
                           className="sx-iconbtn"
-                          data-tip={t('New chat in this project', '在此项目中新对话')}
+                          data-tip={msg('sidebar.projects.newChatIn')}
                           onClick={() => onComposeIn(root)}
                         >
                           <SquarePen size={14} strokeWidth={1.75} />
@@ -352,7 +353,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                       <ul className="session-list" aria-label="sessions">
                         {/* G14.35:RECENTS 只收默认锚点会话,组内列表恢复展示本项目全部会话 */}
                         {groupSessions !== null && groupSessions.length === 0 && (
-                          <li className="no-sessions">{t('No sessions', '暂无会话')}</li>
+                          <li className="no-sessions">{msg('sidebar.group.noSessions')}</li>
                         )}
                         {visible.map((sr) => {
                           // G14.2xx running 身份按会话记(runningIds 含本行映射会话);他会话看 daemon 标注
@@ -362,7 +363,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                           const running = active
                             ? runningIds.has(activeSessionId)
                             : sr.liveSessionId !== undefined && sr.liveSessionId !== activeSessionId;
-                          const label = sr.title ?? sr.firstUser ?? t('New session', '新会话');
+                          const label = sr.title ?? sr.firstUser ?? msg('shell.session.untitled');
                           // G14.188 项目组会话行同样 hover 出会话信息(与最近会话行同款;贴主对话缘);
                           // 四段悬浮卡制:文本 meta 行退役,info 直传卡面(分支名根组取)
                           return (
@@ -421,7 +422,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                         {hidden > 0 && (
                           <li key="more" className="session-more" role="button" tabIndex={0} onClick={groupShowMore}
                             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); groupShowMore(); } }}>
-                            {t('Show more', '显示更多')}
+                            {msg('sidebar.group.showMore')}
                           </li>
                         )}
                       </ul>
@@ -448,7 +449,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 ? [
                     {
                       id: 'edit',
-                      label: t('Edit workspace project', '编辑工作区项目'),
+                      label: msg('project.select.action.editProject'),
                       icon: <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />,
                       onSelect: () => {
                         const row = (rows ?? []).find((x) => x.slug === removeAsk.slug);
@@ -463,7 +464,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 ? [
                     {
                       id: 'host-settings',
-                      label: t('Remote host settings', '远程主机设置'),
+                      label: msg('sidebar.projects.hostSettings'),
                       icon: <Settings size={14} strokeWidth={1.75} aria-hidden="true" />,
                       onSelect: () => onOpenHostSettings(),
                     },
@@ -471,7 +472,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 : []),
               {
                 id: 'remove',
-                label: t('Remove project', '移除项目'),
+                label: msg('sidebar.projects.remove'),
                 icon: <X size={14} strokeWidth={1.75} aria-hidden="true" />,
                 onSelect: () => {
                   setRemoveDlg({ slug: removeAsk.slug, name: askRow !== undefined ? wsName(askRow) : removeAsk.slug, deleteSessions: false });
@@ -483,7 +484,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 ? [
                     {
                       id: 'delete',
-                      label: t('Delete workspace project', '删除工作区项目'),
+                      label: msg('sidebar.projects.delete'),
                       icon: <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />,
                       danger: true,
                       onSelect: () => {
@@ -502,16 +503,16 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             添加找回会话),勾选=彻底铲除(全部会话永久删除,按钮转红) */}
         {removeDlg !== null && (
           <ModalShell
-            title={t('Remove project', '移除项目')}
+            title={msg('sidebar.projects.remove')}
             onClose={() => { if (!removeBusy) setRemoveDlg(null); }}
             modifier="sx-turn-confirm"
             portal
             closeButton={false}
           >
             <div className="sx-turn-confirm-body">
-              <p>{t(`Remove "${removeDlg.name}" from the sidebar project list?`, `将「${removeDlg.name}」从侧栏项目列表中移除?`)}</p>
+              <p>{msg('sidebar.projects.removeAsk', { name: removeDlg.name })}</p>
               <p className="sx-turn-confirm-note">
-                {t('Removing only hides it. The project stays selectable, and re-adding restores its sessions.', '仅移除:项目仍可在下拉中选用,重新添加即可找回全部会话。')}
+                {msg('sidebar.projects.removeNote')}
               </p>
               <label className="sx-turn-confirm-check">
                 <input
@@ -519,17 +520,17 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                   checked={removeDlg.deleteSessions}
                   onChange={(e) => setRemoveDlg({ ...removeDlg, deleteSessions: e.target.checked })}
                 />
-                <span>{t('Also delete all session data (permanent)', '同时删除全部会话数据(永久)')}</span>
+                <span>{msg('sidebar.projects.removeDeleteAll')}</span>
               </label>
               <p className="sx-turn-confirm-note" style={{ color: removeDlg.deleteSessions ? 'var(--err)' : undefined }}>
                 {removeDlg.deleteSessions
-                  ? t('All sessions of this project will be permanently deleted. This cannot be undone.', '该项目的全部会话将被永久删除,此操作不可恢复。')
-                  : t('Session data is kept.', '会话数据保留。')}
+                  ? msg('sidebar.projects.removeDanger')
+                  : msg('sidebar.projects.removeKeep')}
               </p>
             </div>
             <div className="sx-turn-confirm-actions">
               <button type="button" disabled={removeBusy} onClick={() => setRemoveDlg(null)}>
-                {t('Cancel', '取消')}
+                {msg('common.action.cancel')}
               </button>
               <button
                 type="button"
@@ -551,7 +552,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 }}
               >
                 <BusyContent busy={removeBusy}>
-                  {removeDlg.deleteSessions ? t('Remove and delete sessions', '移除并删除会话') : t('Remove', '移除')}
+                  {removeDlg.deleteSessions ? msg('sidebar.projects.removeAndDelete') : msg('common.action.remove')}
                 </BusyContent>
               </button>
             </div>

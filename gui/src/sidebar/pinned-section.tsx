@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Archive, CircleHelp, PinOff } from 'lucide-react';
-import { t, useLanguage } from '../i18n';
+import { msg, useLanguage } from '../i18n';
 import { relTime } from '../ui-util';
 import { BusyContent } from '../components/busy';
 import { rowRunning, SESSION_DOUBLE_CLICK_DELAY_MS, useConfirmOutsideCancel } from './project-menu-util';
@@ -70,7 +70,7 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
   return (
     <>
       <div className="sx-side-head sx-side-head-row sx-side-head-btn">
-        <span>{t('Pinned', '置顶')}</span>
+        <span>{msg('sidebar.section.pinned')}</span>
       </div>
       <ul className="sx-pin-list" aria-label="pinned sessions">
         {visiblePins.map((p) => {
@@ -134,8 +134,8 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
               <button
                 type="button"
                 className="sx-pin-btn"
-                data-tip={t('Unpin', '取消置顶')}
-                aria-label={`${t('Unpin', '取消置顶')} ${p.id}`}
+                data-tip={msg('sidebar.action.unpin')}
+                aria-label={`${msg('sidebar.action.unpin')} ${p.id}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onUnpin(p.id);
@@ -161,8 +161,8 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
                 <button
                   type="button"
                   className="sx-arm"
-                  aria-label={`${t('Confirm archive', '确认归档')} ${p.id}`}
-                  data-tip={t('Confirm archive', '确认归档')}
+                  aria-label={`${msg('sidebar.action.confirmArchive')} ${p.id}`}
+                  data-tip={msg('sidebar.action.confirmArchive')}
                   disabled={archivingId === p.id}
                   aria-busy={archivingId === p.id}
                   onClick={(e) => {
@@ -192,8 +192,8 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
                   <button
                     type="button"
                     className="sx-iconbtn sx-pin-archive"
-                    data-tip={t('Archive', '归档')}
-                    aria-label={`${t('Archive', '归档')} ${p.id}`}
+                    data-tip={msg('sidebar.action.archive')}
+                    aria-label={`${msg('sidebar.action.archive')} ${p.id}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       setConfirmId(p.id);

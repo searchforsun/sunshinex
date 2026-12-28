@@ -19,6 +19,7 @@ import { providerMessages } from './provider';
 import { remoteHostMessages } from './remote-host';
 import { scheduleMessages } from './schedule';
 import { settingsMessages } from './settings';
+import { sidebarMessages } from './sidebar';
 import { shellMessages } from './shell';
 import { storageMessages } from './storage';
 import { sunxMessages } from './sunx';
@@ -49,6 +50,7 @@ export const MESSAGES = {
   ...scheduleMessages,
   ...settingsMessages,
   ...shellMessages,
+  ...sidebarMessages,
   ...storageMessages,
   ...sunxMessages,
   ...teamMessages,

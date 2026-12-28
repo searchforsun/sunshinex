@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ScheduleJobView, SessionRow, WorkspaceRow } from '../connection';
 import {  relTime , wsName } from '../ui-util';
-import { t } from '../i18n';
+import { getLanguage, msg } from '../i18n';
 import { Clock, Folder, Keyboard, Search, Settings, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { fuzzyHit, rowRunning, sessionMetaLine, visibleWorkspaces } from './project-menu-util';
@@ -11,6 +11,10 @@ import type { SettingsSearchItem } from '../settings/settings-search';
 import type { SearchAction } from '../search-actions';
 
 /** 分类过滤(搜索框下常驻:内容类型 + 设置项 + 操作,全 App 可搜) */
+
+/** BiText 呈现取词(词库外数据契约——settings-search 索引对与宿主注入 SearchAction 对——的
+ *  当前语言面;词库键一律走 msg)。两面板契约在宿主批次退役前以此桥接呈现 */
+const pickBi = (en: string, zh: string): string => (getLanguage() === 'zh' ? zh : en);
 type SearchCat = 'all' | 'project' | 'session' | 'sunx' | 'schedule' | 'settings' | 'action';
 
 type SessionHit = SessionRow & { root: string; slug: string };
@@ -23,17 +27,17 @@ type SearchEntry =
 
 /** 定时任务行右侧元信息:终态/暂停优先,其次下次运行倒计时(UI 相对时间,非写链面) */
 function scheduleMetaOf(job: ScheduleJobView): string {
-  if (job.ended === true) return t('Ended', '已结束');
-  if (job.enabled === false) return t('Paused', '已暂停');
-  if (job.nextRunAt === null) return t('Scheduled', '已排期');
+  if (job.ended === true) return msg('schedule.state.ended');
+  if (job.enabled === false) return msg('schedule.state.paused');
+  if (job.nextRunAt === null) return msg('sidebar.search.scheduledIdle');
   const diff = job.nextRunAt - Date.now();
-  if (diff <= 0) return t('due now', '即将运行');
+  if (diff <= 0) return msg('sidebar.search.dueNow');
   const m = Math.floor(diff / 60_000);
-  if (m < 60) return t(`in ${m}m`, `${m} 分钟后`);
+  if (m < 60) return msg('sidebar.search.inMinutes', { m });
   const h = Math.floor(m / 60);
-  if (h < 24) return t(`in ${h}h`, `${h} 小时后`);
+  if (h < 24) return msg('sidebar.search.inHours', { h });
   const d = Math.floor(h / 24);
-  return t(`in ${d}d`, `${d} 天后`);
+  return msg('sidebar.search.inDays', { d });
 }
 
 /** 查找面板(G10-C13):品牌行查找钮开的全 App 搜索弹层(D32 批PM-2 自 ProjectMenu 平移)。
@@ -164,7 +168,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
       <div
         className="sx-search-modal"
         role="search"
-        aria-label={t('Search everything', '搜索全部')}
+        aria-label={msg('sidebar.search.title')}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sx-search-input-wrap">
@@ -173,7 +177,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
             ref={inputRef}
             autoFocus
             value={query}
-            placeholder={t('Search projects, sessions, settings, actions…', '搜索项目、会话、设置项、操作…')}
+            placeholder={msg('sidebar.search.placeholder')}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -186,13 +190,13 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
         </div>
         <SearchCatBar
           cats={[
-            { id: 'all', en: 'All', zh: '全部' },
-            { id: 'project', en: 'Projects', zh: '项目' },
-            { id: 'session', en: 'Sessions', zh: '会话' },
-            { id: 'sunx', en: 'SUNX', zh: 'SUNX' },
-            ...(onOpenSchedule !== undefined ? [{ id: 'schedule', en: 'Scheduled', zh: '定时任务' }] : []),
-            ...(onOpenSettingsItem !== undefined ? [{ id: 'settings', en: 'Settings', zh: '设置' }] : []),
-            ...(searchActions.length > 0 ? [{ id: 'action', en: 'Actions', zh: '操作' }] : []),
+            { id: 'all', en: msg('common.field.all'), zh: msg('common.field.all') },
+            { id: 'project', en: msg('project.select.menuLabel'), zh: msg('project.select.menuLabel') },
+            { id: 'session', en: msg('sidebar.section.sessions'), zh: msg('sidebar.section.sessions') },
+            { id: 'sunx', en: msg('sidebar.section.sunx'), zh: msg('sidebar.section.sunx') },
+            ...(onOpenSchedule !== undefined ? [{ id: 'schedule', en: msg('sidebar.search.catScheduled'), zh: msg('sidebar.search.catScheduled') }] : []),
+            ...(onOpenSettingsItem !== undefined ? [{ id: 'settings', en: msg('shell.tray.settings'), zh: msg('shell.tray.settings') }] : []),
+            ...(searchActions.length > 0 ? [{ id: 'action', en: msg('sidebar.search.catActions'), zh: msg('sidebar.search.catActions') }] : []),
           ]}
           active={cat}
           onPick={pickCat}
@@ -200,7 +204,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
         <div className="sx-search-modal-list">
           {showProjects && (
             <>
-              <SearchSectionHead label={t('Projects', '项目')} />
+              <SearchSectionHead label={msg('project.select.menuLabel')} />
               {projects.map((r, i) => (
                 <button
                   key={r.slug}
@@ -214,18 +218,18 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                   <span className="sx-search-label">{wsName(r)}</span>
                 </button>
               ))}
-              {projects.length === 0 && <div className="sx-search-empty">{t('No matching projects', '无匹配项目')}</div>}
+              {projects.length === 0 && <div className="sx-search-empty">{msg('sidebar.search.noProjects')}</div>}
             </>
           )}
           {showSessions && (
             <>
-              <SearchSectionHead label={t('Sessions', '会话')} />
-              {allSessions === null && <div className="sx-search-empty">{t('Loading sessions…', '正在加载会话…')}</div>}
+              <SearchSectionHead label={msg('sidebar.section.sessions')} />
+              {allSessions === null && <div className="sx-search-empty">{msg('sidebar.search.loadingSessions')}</div>}
               {sessions.map((r, i) => {
                 const index = sessionOffset + i;
                 // G14.2xx running 身份按会话记(runningIds 含本行映射会话);他会话看 daemon 标注
                 const { running } = sessionStatusOf(r);
-                const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+                const label = r.title ?? r.firstUser ?? msg('shell.session.untitled');
                 const metaLine = sessionMetaLine(r);
                 return (
                   <button
@@ -244,17 +248,17 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                   </button>
                 );
               })}
-              {allSessions !== null && sessions.length === 0 && <div className="sx-search-empty">{t('No matching sessions', '无匹配会话')}</div>}
+              {allSessions !== null && sessions.length === 0 && <div className="sx-search-empty">{msg('sidebar.search.noSessions')}</div>}
             </>
           )}
           {showSunx && (
             <>
               <SearchSectionHead label="SUNX" />
-              {allSunx === null && <div className="sx-search-empty">{t('Loading SUNX sessions…', '正在加载 SUNX…')}</div>}
+              {allSunx === null && <div className="sx-search-empty">{msg('sidebar.search.loadingSunx')}</div>}
               {sunx.map((r, i) => {
                 const index = sunxOffset + i;
                 const { running } = sessionStatusOf(r);
-                const label = r.title ?? r.firstUser ?? t('New Sunx', '新建 Sunx');
+                const label = r.title ?? r.firstUser ?? msg('welcome.newSunx.title.new');
                 const metaLine = sessionMetaLine(r);
                 return (
                   <button
@@ -274,13 +278,13 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                   </button>
                 );
               })}
-              {allSunx !== null && sunx.length === 0 && <div className="sx-search-empty">{t('No matching SUNX sessions', '无匹配 SUNX')}</div>}
+              {allSunx !== null && sunx.length === 0 && <div className="sx-search-empty">{msg('sidebar.search.noSunx')}</div>}
             </>
           )}
           {showSchedules && (
             <>
-              <SearchSectionHead label={t('Scheduled tasks', '定时任务')} />
-              {schedules === null && <div className="sx-search-empty">{t('Loading scheduled tasks…', '正在加载定时任务…')}</div>}
+              <SearchSectionHead label={msg('schedule.title.page')} />
+              {schedules === null && <div className="sx-search-empty">{msg('sidebar.search.loadingSchedules')}</div>}
               {scheduleHits.map((job, i) => {
                 const index = scheduleOffset + i;
                 const label = job.name !== '' ? job.name : job.prompt;
@@ -301,17 +305,17 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                 );
               })}
               {schedules !== null && scheduleHits.length === 0 && (
-                <div className="sx-search-empty">{t('No matching scheduled tasks', '无匹配定时任务')}</div>
+                <div className="sx-search-empty">{msg('sidebar.search.noSchedules')}</div>
               )}
             </>
           )}
           {showSettings && (
             <>
-              <SearchSectionHead label={t('Settings', '设置')} />
+              <SearchSectionHead label={msg('shell.tray.settings')} />
               {settingsHits.map((it, i) => {
                 const index = settingsOffset + i;
-                const label = t(it.label.en, it.label.zh);
-                const desc = it.desc !== undefined ? t(it.desc.en, it.desc.zh) : '';
+                const label = pickBi(it.label.en, it.label.zh);
+                const desc = it.desc !== undefined ? pickBi(it.desc.en, it.desc.zh) : '';
                 return (
                   <button
                     key={'setting:' + it.id}
@@ -324,16 +328,16 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                   >
                     {it.keys !== undefined ? <Keyboard size={14} strokeWidth={1.75} aria-hidden="true" /> : <Settings size={14} strokeWidth={1.75} aria-hidden="true" />}
                     <span className="sx-search-label">{label}</span>
-                    <span className="sx-search-meta">{it.keys !== undefined ? it.keys.join(' + ') : t(it.paneTitle.en, it.paneTitle.zh)}</span>
+                    <span className="sx-search-meta">{it.keys !== undefined ? it.keys.join(' + ') : pickBi(it.paneTitle.en, it.paneTitle.zh)}</span>
                   </button>
                 );
               })}
-              {settingsHits.length === 0 && <div className="sx-search-empty">{t('No matching settings', '无匹配设置项')}</div>}
+              {settingsHits.length === 0 && <div className="sx-search-empty">{msg('sidebar.search.noSettings')}</div>}
             </>
           )}
           {showActions && (
             <>
-              <SearchSectionHead label={t('Actions', '操作')} />
+              <SearchSectionHead label={msg('sidebar.search.catActions')} />
               {actionHits.map((a, i) => {
                 const index = actionOffset + i;
                 return (
@@ -346,12 +350,12 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     onClick={() => pick(index)}
                   >
                     <Zap size={14} strokeWidth={1.75} aria-hidden="true" />
-                    <span className="sx-search-label">{t(a.en, a.zh)}</span>
+                    <span className="sx-search-label">{pickBi(a.en, a.zh)}</span>
                     {a.hint !== undefined && <span className="sx-search-meta">{a.hint}</span>}
                   </button>
                 );
               })}
-              {actionHits.length === 0 && <div className="sx-search-empty">{t('No matching actions', '无匹配操作')}</div>}
+              {actionHits.length === 0 && <div className="sx-search-empty">{msg('sidebar.search.noActions')}</div>}
             </>
           )}
         </div>

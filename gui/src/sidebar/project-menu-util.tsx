@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
 import { isDefaultWorkspaceRow, loadStoredMap, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
 import { zoomScale } from '../ui-zoom';
@@ -154,9 +154,9 @@ export function sessionMetaLine(r: { runs?: number; steps?: number; createdAt?: 
   if (branch) parts.push(branch);
   // 用量统计开关:关=tooltip 不带轮次步数段(时刻保留)
   const usageOn = readUsageStats();
-  if (usageOn && r.runs !== undefined) parts.push(t(`${r.runs} run${r.runs === 1 ? '' : 's'}`, `${r.runs} 轮`));
-  if (usageOn && r.steps !== undefined) parts.push(t(`${r.steps} step${r.steps === 1 ? '' : 's'}`, `${r.steps} 步`));
-  if (r.createdAt !== undefined) parts.push(t(`created ${shortLocalTime(r.createdAt)}`, `创建于 ${shortLocalTime(r.createdAt)}`));
+  if (usageOn && r.runs !== undefined) parts.push(msg('sidebar.session.runs', { runs: r.runs }));
+  if (usageOn && r.steps !== undefined) parts.push(msg('sidebar.session.steps', { steps: r.steps }));
+  if (r.createdAt !== undefined) parts.push(msg('sidebar.session.createdAt', { time: shortLocalTime(r.createdAt) }));
   return parts.join(' · ');
 }
 
@@ -193,8 +193,8 @@ function ArchiveConfirmButton(props: {
     <button
       type="button"
       className="sx-arm"
-      aria-label={`${t('Confirm archive', '确认归档')} ${props.rowId}`}
-      data-tip={t('Confirm archive', '确认归档')}
+      aria-label={`${msg('sidebar.action.confirmArchive')} ${props.rowId}`}
+      data-tip={msg('sidebar.action.confirmArchive')}
       disabled={pending}
       aria-busy={pending}
       onClick={(e) => {
@@ -210,8 +210,8 @@ function ArchiveConfirmButton(props: {
     <button
       type="button"
       className="sx-iconbtn"
-      data-tip={t('Archive', '归档')}
-      aria-label={`${t('Archive', '归档')} ${props.rowId}`}
+      data-tip={msg('sidebar.action.archive')}
+      aria-label={`${msg('sidebar.action.archive')} ${props.rowId}`}
       onClick={(e) => {
         e.stopPropagation();
         props.onArm();
@@ -281,7 +281,7 @@ function SessionHoverCard(props: {
       remotePath = rootPath; // 谓词过而解析炸=配置畸变,原样兜底不渲染空行
     }
   }
-  const hostLabel = hostName !== undefined && hostName !== '' ? hostName : t('Remote workspace', '远程工作区');
+  const hostLabel = hostName !== undefined && hostName !== '' ? hostName : msg('project.select.deviceFallback');
   // 设备归属行(C3,「会话 hover 加所属设备信息 ip 用户」;云图标):Cloud+主机名·用户@IP
   // (地址=档案 host 串,缺席只显主机名);路径行回归纯路径(主机归属不再拼进路径行,免重复)
   // 聊天名行(「群组名称应该是群组的图标加上名称,单独一行,不是后面副标题
@@ -291,8 +291,8 @@ function SessionHoverCard(props: {
   // 用量统计开关:关=悬停卡隐轮次步数行
   const usageOn = readUsageStats();
   const stats: string[] = [];
-  if (usageOn && runs !== undefined) stats.push(t(`${runs} run${runs === 1 ? '' : 's'}`, `${runs} 轮`));
-  if (usageOn && steps !== undefined) stats.push(t(`${steps} step${steps === 1 ? '' : 's'}`, `${steps} 步`));
+  if (usageOn && runs !== undefined) stats.push(msg('sidebar.session.runs', { runs }));
+  if (usageOn && steps !== undefined) stats.push(msg('sidebar.session.steps', { steps }));
   const card = (
     <div
       className="sx-sess-card"
@@ -302,7 +302,7 @@ function SessionHoverCard(props: {
     >
       <div className="sx-sess-card-name">
         {props.label}
-        <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
+        <CardCopy text={props.label} label={msg('sidebar.card.copyName')} />
       </div>
       {/* SUNX 所属群组行（「hover 信息增加群组信息,群组图标+名称」）：
           群组图标+群名,紧随会话名,通道行/普通行不传不显 */}
@@ -323,7 +323,7 @@ function SessionHoverCard(props: {
             <MessagesSquare size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>{chatName}</span>
             {(chatTitle === undefined || chatTitle === '') && chatId !== undefined && chatId !== '' && (
-              <CardCopy text={chatId} label={t('Copy chat ID', '复制聊天 ID')} />
+              <CardCopy text={chatId} label={msg('sidebar.card.copyChatId')} />
             )}
           </div>
         </>
@@ -356,7 +356,7 @@ function SessionHoverCard(props: {
           <div className="sx-sess-card-path">
             <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>{remote ? (remotePath ?? rootPath) : rootPath}</span>
-            <CardCopy text={rootPath} label={chatId !== undefined && chatId !== '' ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
+            <CardCopy text={rootPath} label={chatId !== undefined && chatId !== '' ? msg('sidebar.card.copyWorkspacePath') : msg('sidebar.card.copyProjectPath')} />
           </div>
         </>
       )}
@@ -364,7 +364,7 @@ function SessionHoverCard(props: {
         <div className="sx-sess-card-row">
           <GitBranch size={14} strokeWidth={1.75} />
           <span>{branch}</span>
-          <CardCopy text={branch} label={t('Copy branch name', '复制分支名')} />
+          <CardCopy text={branch} label={msg('sidebar.card.copyBranch')} />
         </div>
       )}
       {stats.length > 0 && (
@@ -376,7 +376,7 @@ function SessionHoverCard(props: {
       {createdAt !== undefined && (
         <div className="sx-sess-card-row">
           <Clock size={14} strokeWidth={1.75} />
-          <span>{t(`created ${shortLocalTime(createdAt)}`, `创建于 ${shortLocalTime(createdAt)}`)}</span>
+          <span>{msg('sidebar.session.createdAt', { time: shortLocalTime(createdAt) })}</span>
         </div>
       )}
     </div>
@@ -537,8 +537,8 @@ export function SessionRow(props: {
       }}
     >
       {props.pin !== undefined && (
-        <button type="button" className="sx-pin-btn" data-tip={t('Pin', '置顶')}
-          aria-label={`${t('Pin', '置顶')} ${props.rowId}`}
+        <button type="button" className="sx-pin-btn" data-tip={msg('sidebar.action.pin')}
+          aria-label={`${msg('sidebar.action.pin')} ${props.rowId}`}
           onClick={(e) => {
             e.stopPropagation();
             props.pin?.onPin();
@@ -590,7 +590,7 @@ export function SessionRow(props: {
       )}
       <span className="session-meta">
         {props.scheduled === true && (
-          <span className="session-sched-icon" data-tip={t('Scheduled task', '定时任务')}>
+          <span className="session-sched-icon" data-tip={msg('sidebar.session.scheduledIcon')}>
             <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
           </span>
         )}
@@ -666,7 +666,7 @@ const SORT_POP_Z = 45;
 
 /** 组头排序钮+radio 弹层共用件（D75 收敛：sunx 二选与 projects 三选近逐字双写
  *  收编单点）——遮罩点击即收（不挡弹层自身,z 序在弹层之下）、选中项 Check 徽标、选项面经
- *  items 注入（label 为已 t() 化文案）。buttonMouseDown=sunx 组头同款 mousedown 截断（projects
+ *  items 注入（label 为已 msg() 化文案）。buttonMouseDown=sunx 组头同款 mousedown 截断（projects
  *  头无此语义不传） */
 export function SortPop<M extends string>({ open, ariaLabel, buttonLabel, items, mode, onPick, onClose, onToggle, buttonMouseDown }: {
   open: boolean;
@@ -699,7 +699,7 @@ export function SortPop<M extends string>({ open, ariaLabel, buttonLabel, items,
         className="sx-iconbtn"
         aria-label={buttonLabel}
         // 「排序不是 i18n」:buttonLabel 是英文测试钩子(aria 定位用),
-        // 人类可见提示取 ariaLabel(调用点传 t('Sort Sunx','Sunx 排序') 之类)——两者职责分离
+        // 人类可见提示取 ariaLabel(调用点传 msg('sidebar.sunx.sortLabel') 之类)——两者职责分离
         data-tip={ariaLabel}
         onMouseDown={buttonMouseDown}
         onClick={(e) => {

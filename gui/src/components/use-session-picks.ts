@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { isDefaultWorkspaceRow, pathBasename } from '../ui-util';
 import { isRemoteRoot } from '../root-scheme';
 import type { SessionRow, SunxGroupRow, WorkspaceRow } from '../connection-types';
@@ -90,7 +90,7 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
         const kind: EntityRef['kind'] = ws.kind === 'remote' || isRemoteRoot(ws.root ?? '') ? 'remote' : 'session';
         for (const r of rows) {
           if (r.archived === true) continue;
-          const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+          const label = r.title ?? r.firstUser ?? msg('shell.session.untitled');
           push({
             ref: {
               kind,
@@ -106,7 +106,7 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
       }
       for (const r of recRes) {
         if (r.archived === true) continue;
-        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+        const label = r.title ?? r.firstUser ?? msg('shell.session.untitled');
         const kind: EntityRef['kind'] =
           r.kind === 'sunx' ? 'sunx' : r.kind === 'channel' ? 'channel' : isRemoteRoot(r.root) ? 'remote' : 'session';
         push({
@@ -117,13 +117,13 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
             ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
             root: r.root,
           },
-          source: t('Recents', '最近会话'),
+          source: msg('sidebar.section.recents'),
           updatedAt: r.updatedAt,
         });
       }
       for (const r of sunxRes) {
         if (r.archived === true) continue;
-        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+        const label = r.title ?? r.firstUser ?? msg('shell.session.untitled');
         const gName = r.groupId !== undefined ? groupNameById.get(r.groupId) : undefined;
         push({
           ref: {
@@ -146,13 +146,13 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
             label: g.name,
             ...(g.file !== undefined && g.file !== '' ? { file: g.file } : {}),
           },
-          source: t('SUNX group', 'SUNX 群聊'),
+          source: msg('sidebar.sunx.groupSource'),
           updatedAt: g.lastMessageAt ?? g.updatedAt ?? g.createdAt ?? 0,
         });
       }
       for (const r of chanRes) {
         if (r.archived === true) continue;
-        const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+        const label = r.title ?? r.firstUser ?? msg('shell.session.untitled');
         const cfg = r.channel !== undefined ? chanMetaById.get(r.channel) : undefined;
         push({
           ref: {
@@ -163,7 +163,7 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
             ...(cfg?.platform !== undefined ? { platform: cfg.platform } : {}),
             ...(r.root !== undefined ? { root: r.root } : {}),
           },
-          source: cfg?.name ?? r.channel ?? t('Channel', '通道'),
+          source: cfg?.name ?? r.channel ?? msg('channel.platform.fallback'),
           updatedAt: r.updatedAt,
         });
       }
@@ -188,10 +188,10 @@ export interface SubagentRun {
 
 /** 子智能体运行态本地化单点（+ / @ 两面板同词） */
 export function subagentStatusLabel(status: string | undefined): string {
-  if (status === 'running' || status === 'pending') return t('running', '运行中');
-  if (status === 'failed') return t('failed', '失败');
-  if (status === 'stopped') return t('stopped', '已停止');
-  return t('done', '已完成');
+  if (status === 'running' || status === 'pending') return msg('sidebar.subagent.running');
+  if (status === 'failed') return msg('sidebar.subagent.failed');
+  if (status === 'stopped') return msg('sidebar.subagent.stopped');
+  return msg('sidebar.subagent.done');
 }
 
 /** 运行实例清单单点（右栏子智能体页签 / + 面板 / @ 面板同源）：
@@ -269,7 +269,7 @@ export function atEntitiesOf(
     });
   }
   for (const d of catalogAgentRows) {
-    rows[5].push({ ...d, head: t('Sub-agent definitions', '子智能体定义') });
+    rows[5].push({ ...d, head: msg('sidebar.subagent.definitions') });
   }
   for (const r of bgTasks ?? []) {
     if (r.kind === 'subagent') continue;

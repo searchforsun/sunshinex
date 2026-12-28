@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import type { SessionRow } from '../connection';
-import { t, useLanguage } from '../i18n';
+import { msg, useLanguage } from '../i18n';
 import { ChevronRight, SquarePen } from 'lucide-react';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { RECENT_VISIBLE_DEFAULT, SessionRow as SessionRowView, useConfirmOutsideCancel } from './project-menu-util';
@@ -69,7 +69,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
             }
           }}
         >
-          <span>{t('Recents', '最近会话')}</span>
+          <span>{msg('sidebar.section.recents')}</span>
           <ChevronRight size={14}
             strokeWidth={2}
             aria-hidden="true"
@@ -87,7 +87,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
               type="button"
               className="sx-iconbtn"
               aria-label="new default chat"
-              data-tip={t('New chat', '新对话')}
+              data-tip={msg('shell.tray.newChat')}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
@@ -100,7 +100,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
         </div>
         <div className={`sx-collapse sx-collapse-recents${recentsOpen ? ' open' : ''}`}>
         <ul className="recent-list" aria-label="recent sessions">
-          {recents !== null && recents.length === 0 && <li className="no-sessions">{t('No recent sessions', '暂无最近会话')}</li>}
+          {recents !== null && recents.length === 0 && <li className="no-sessions">{msg('sidebar.recents.empty')}</li>}
           {orderedRecents.filter((r) => !pinnedIds.has(r.id)).slice(0, recentLimit).map((r) => {
             // G14.2xx running 身份按会话记(runningIds 含本行映射会话);他会话看 daemon 标注
             const active =
@@ -109,7 +109,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
             const running = active
               ? runningIds.has(activeSessionId)
               : r.liveSessionId !== undefined && r.liveSessionId !== activeSessionId;
-            const label = r.title ?? r.firstUser ?? t('New session', '新会话');
+            const label = r.title ?? r.firstUser ?? msg('shell.session.untitled');
             return (
               <SessionRowView
                 key={`${r.root}/${r.id}`}
@@ -168,7 +168,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                   }
                 }}
               >
-                {t('Show more', '显示更多')}
+                {msg('sidebar.group.showMore')}
               </li>
             ) : recentLimit > RECENT_VISIBLE_DEFAULT ? (
               <li
@@ -184,7 +184,7 @@ export const RecentsSection = memo(function RecentsSection(props: RecentsSection
                   }
                 }}
               >
-                {t('Collapse', '收起')}
+                {msg('sidebar.group.collapse')}
               </li>
             ) : null
           )}

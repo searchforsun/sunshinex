@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 项目行 UI 原子件中性单点（原落 sidebar/project-menu-util.tsx；Q 类目录级互引收敛
  *  ——settings/project-picker/welcome/pages 五域消费面直连中性 components，sidebar 域内
@@ -54,12 +54,12 @@ export function PlusAddIcon({ size = 16, strokeWidth = 2 }: { size?: number; str
  *  title 透传=状态点悬停看最近原因(池观测 lastError)。 */
 export function RemoteStatusBadge({ state, title }: { state: 'ready' | 'idle' | 'connecting' | 'error'; title?: string }): JSX.Element {
   const meta = state === 'ready'
-    ? { ch: '●', cls: 'is-ready', text: t('Connected', '已连接') }
+    ? { ch: '●', cls: 'is-ready', text: msg('remote.host.state.connected') }
     : state === 'connecting'
-      ? { ch: '○', cls: 'is-idle', text: t('Connecting', '连接中') }
+      ? { ch: '○', cls: 'is-idle', text: msg('remote.host.state.connecting') }
       : state === 'error'
-        ? { ch: '⨯', cls: 'is-error', text: t('Connect failed', '连接失败') }
-        : { ch: '○', cls: 'is-idle', text: t('Disconnected', '已断开') };
+        ? { ch: '⨯', cls: 'is-error', text: msg('remote.host.state.failed') }
+        : { ch: '○', cls: 'is-idle', text: msg('remote.host.state.disconnected') };
   return (
     <span className={`sx-remote-status ${meta.cls}`} title={title}>
       <span className={`dp-src-dot ${meta.cls}`} aria-hidden="true">{meta.ch}</span>

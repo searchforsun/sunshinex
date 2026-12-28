@@ -5,7 +5,7 @@
  */
 import { memo, useMemo, useState } from 'react';
 import type { SessionRow, SunxGroupRow } from '../connection';
-import { t, useLanguage } from '../i18n';
+import { msg, useLanguage } from '../i18n';
 import { Archive, ChevronRight, FolderPlus, MessagesSquare } from 'lucide-react';
 import { isRemoteRoot, parseRemoteRoot } from '../root-scheme';
 import { SunxIcon } from '../sunx-icon';
@@ -98,9 +98,9 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
     if (groups !== null && groups.length > 0) {
       // 默认群名显示层中文化（「每次重启后群聊名称怎么回到英文了」）：daemon
       // 存档名为英文 'Default group',显示层按 isDefault 直接本地化（用户自定义改名不在此列）
-      for (const g of groups) add(g.id, g.isDefault === true && (g.name === '默认群组' || g.name === 'Default group') ? t('Default group', '默认群组') : g.name, g.isDefault === true, g.file);
+      for (const g of groups) add(g.id, g.isDefault === true && (g.name === '默认群组' || g.name === 'Default group') ? msg('schedule.field.defaultGroup') : g.name, g.isDefault === true, g.file);
     } else {
-      add(DEFAULT_GROUP_ID, t('Default group', '默认群组'), true);
+      add(DEFAULT_GROUP_ID, msg('schedule.field.defaultGroup'), true);
     }
     for (const r of visibleRows ?? []) {
       const gid = r.groupId !== undefined && r.groupId !== '' ? r.groupId : DEFAULT_GROUP_ID;
@@ -119,7 +119,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
     // 默认群是虚拟桶（行 groupId 缺失=默认群），非用户新建的实体——空桶不再出组头+「暂无Sunx」
     // 占位；真实群组空态仍常驻。id 同判兜底合成路径（未知 gid 合成行 isDefault 未标记）。
     return base.filter((g) => !((g.isDefault === true || g.id === DEFAULT_GROUP_ID) && g.members.length === 0));
-  }, [groups, sortMode, t, visibleRows]);
+  }, [groups, sortMode, visibleRows]);
 
   const total = visibleRows?.length ?? 0;
 
@@ -148,17 +148,17 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
           }
         }}
       >
-        <span>{t('SUNX', 'SUNX')}</span>
+        <span>{msg('sidebar.section.sunx')}</span>
         <ChevronRight size={14} strokeWidth={2} aria-hidden="true" className={`sx-side-chev${open ? ' open' : ''}`} />
         <span className="sx-side-head-actions">
           {visibleRows !== null && <span className="sx-sunx-count" aria-label="sunx count">{total}</span>}
           <SortPop
             open={sortOpen}
-            ariaLabel={t('Sort Sunx', 'Sunx 排序')}
+            ariaLabel={msg('sidebar.sunx.sortLabel')}
             buttonLabel="sort sunx"
             items={[
-              { mode: 'updated', label: t('By recent activity', '按最近活动') },
-              { mode: 'name', label: t('By name', '按名称') },
+              { mode: 'updated', label: msg('sidebar.sunx.sortRecent') },
+              { mode: 'name', label: msg('sidebar.sunx.sortName') },
             ]}
             mode={sortMode}
             onPick={(m) => { setSortMode(m); setSortOpen(false); }}
@@ -171,7 +171,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
               type="button"
               className="sx-iconbtn"
               aria-label="archive sunx"
-              data-tip={t('Archive Sunx', '归档 Sunx')}
+              data-tip={msg('sidebar.archive.titleSunx')}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); onOpenArchive(); }}
             >
@@ -183,7 +183,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
               type="button"
               className="sx-iconbtn"
               aria-label="new group"
-              data-tip={t('New group', '新建群组')}
+              data-tip={msg('sidebar.sunx.newGroup')}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); onNewGroup(); }}
             >
@@ -196,7 +196,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
         {rows !== null && (
         <ul className="workspace-list sx-groups" aria-label="sunx sessions">
         {rows !== null && groupViews.length === 0 && (
-          <li className="no-sessions">{t('No groups yet', '暂无群组')}</li>
+          <li className="no-sessions">{msg('sidebar.sunx.noGroups')}</li>
         )}
         {groupViews.map((g) => {
           const groupOpen = !collapsed.has(g.id);
@@ -237,7 +237,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                   <button
                     type="button"
                     className="ws-count sx-count"
-                    aria-label={`${t('Members', '成员数')} ${g.members.length}`}
+                    aria-label={`${msg('sidebar.sunx.memberCount')} ${g.members.length}`}
                     onClick={() => toggleGroup(g.id)}
                   >
                     {g.members.length}
@@ -247,7 +247,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                       type="button"
                       aria-label="new sunx in group"
                       className="sx-iconbtn"
-                      data-tip={t('New Sunx in this group', '在本群新建 Sunx')}
+                      data-tip={msg('sidebar.sunx.newInGroup')}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => { e.stopPropagation(); onNewSunxInGroup(g.id); }}
                     >
@@ -259,7 +259,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                       type="button"
                       aria-label="open group chat"
                       className="sx-iconbtn"
-                      data-tip={t('Open group chat', '进入群聊')}
+                      data-tip={msg('sidebar.sunx.openGroupChat')}
                       onMouseDown={(e) => e.stopPropagation()}
                       onClick={(e) => { e.stopPropagation(); onOpenGroupChat(g.id); }}
                     >
@@ -270,7 +270,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
               </div>
               <div className={`sx-collapse${groupOpen ? ' open' : ''}`}>
                 <ul className="session-list" aria-label={`sunx group ${g.name}`}>
-                  {g.members.length === 0 && <li className="no-sessions">{t('No Sunx yet', '暂无Sunx')}</li>}
+                  {g.members.length === 0 && <li className="no-sessions">{msg('sidebar.sunx.noSunx')}</li>}
                   {g.members.map((sr) => {
                     const active =
                       activeSessionId !== '' &&
@@ -278,7 +278,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                     const running = active
                       ? runningIds.has(activeSessionId)
                       : sr.liveSessionId !== undefined && sr.liveSessionId !== activeSessionId;
-                    const label = sr.title ?? sr.firstUser ?? t('New session', '新会话');
+                    const label = sr.title ?? sr.firstUser ?? msg('shell.session.untitled');
                     return (
                       <SessionRowView
                         key={sr.id}
