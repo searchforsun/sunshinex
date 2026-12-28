@@ -14,6 +14,12 @@
  * --coverage 条目形态：{ pairs, covered, exempt, uncovered[] }，恒等式
  * pairs === covered + exempt + uncovered.length；summary 同构并带同名总量字段。
  * --check / --coverage 支持临时 manifest 副本经 --manifest 注入（测试与批内预演用）。
+ *
+ * 终态核算（值保真承接声明，P4b Task 13 评审 Vacuous true 语义收口——登记句，非代码变化）：
+ * 位点清零后 gui 面值保真由「旧目录删除对账 + settings-search 10 对 P4d 辖区登记」承接——
+ * covered 桶对已迁文件自然归空（对账断言空转成立），旧 KV 目录（src/i18n-catalog.generated.ts）
+ * 删除前的全量值命中对账归 P4d/P5；settings-search.ts 词库 BiText 外表 10 对留 uncovered 桶
+ * 保可见（豁免即隐没），P4d 表头拆分时随迁。本守卫终态职责=位点清零钉守 + exempt 面清单。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
