@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Copy, Minus, PanelRight, Square, X } from 'lucide-react';
-import { t } from './i18n';
+import { msg } from './i18n';
 
 /** 桌面壳窗控面（D62 批B，自 App.tsx 外提——逐字平移零行为变化）：壳判定/窗控桥/窗控簇/程序化拖拽 */
 
@@ -35,7 +35,7 @@ export function WindowControls({
   return (
     <div className="sx-wincontrols">
       {groupChat === true ? null : showSideToggle && (
-        <button type="button" className="sx-winbtn" aria-label="toggle side panel" data-tip={t('Open side panel', '打开侧边栏')} onClick={onToggleRightSidebar}>
+        <button type="button" className="sx-winbtn" aria-label="toggle side panel" data-tip={msg('app.shell.openSidePanel')} onClick={onToggleRightSidebar}>
           <PanelRight size={14} strokeWidth={1.75} />
         </button>
       )}

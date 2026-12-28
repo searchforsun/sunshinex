@@ -130,6 +130,11 @@ export const welcomeMessages = defineMessages({
     surface: 'label',
     context: 'Welcome page hero headline',
   },
+  'welcome.heading.newSession': {
+    params: {},
+    surface: 'label',
+    context: 'Headline of the empty-chat welcome hero before the first user message (pairs with welcome.composer.tagline)',
+  },
   'welcome.composer.voiceStop': {
     params: {},
     surface: 'description',

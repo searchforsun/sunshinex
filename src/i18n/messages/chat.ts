@@ -444,4 +444,244 @@ export const chatMessages = defineMessages({
     surface: 'button',
     context: 'Click-to-retry bar shown when loading older transcript history failed',
   },
+  'chat.ctx.cacheHit': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring details row label for the prompt-cache hit rate',
+  },
+  'chat.ctx.chain': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring segment name for the persisted session chain',
+  },
+  'chat.ctx.compacted': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring segment name for compacted-away history',
+  },
+  'chat.ctx.details': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the context ring details popover',
+  },
+  'chat.ctx.instructions': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring segment name for the frozen instruction snapshot',
+  },
+  'chat.ctx.label': {
+    params: {},
+    surface: 'label',
+    context: 'Short label heading the context ring details popover',
+  },
+  'chat.ctx.memory': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring segment name for persistent memory',
+  },
+  'chat.ctx.pendingSkill': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring segment name for the skill pending injection into the next turn',
+  },
+  'chat.ctx.skills': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring segment name for the injected skills snapshot',
+  },
+  'chat.ctx.system': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring segment name for the system segment',
+  },
+  'chat.ctx.teams': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring segment name for agent teams',
+  },
+  'chat.ctx.tokenSpeed': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring details row label for the token throughput speed',
+  },
+  'chat.ctx.ttft': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring details row label for time-to-first-token latency',
+  },
+  'chat.ctx.turnsSteps': {
+    params: {},
+    surface: 'label',
+    context: 'Context ring details row label pairing turn count with step count',
+  },
+  'chat.ctx.usage': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the context usage ring in the chat topbar',
+  },
+  'chat.dur.daysHours': {
+    params: { days: 'number', hours: 'number' },
+    surface: 'label',
+    context: 'Run elapsed time in days and hours (transcript run summaries)',
+  },
+  'chat.dur.hoursMin': {
+    params: { hours: 'number', minutes: 'number' },
+    surface: 'label',
+    context: 'Run elapsed time in hours and minutes (transcript run summaries)',
+  },
+  'chat.dur.minSec': {
+    params: { minutes: 'number', seconds: 'number' },
+    surface: 'label',
+    context: 'Run elapsed time in minutes and seconds (transcript run summaries)',
+  },
+  'chat.dur.seconds': {
+    params: { seconds: 'number' },
+    surface: 'label',
+    context: 'Run elapsed time under a minute (transcript run summaries)',
+  },
+  'chat.edit.maxImages': {
+    params: { n: 'number' },
+    surface: 'error',
+    context: 'Edit-card hint when attached images exceed the per-message limit',
+  },
+  'chat.edit.runningBlocked': {
+    params: {},
+    surface: 'error',
+    context: 'Edit-card hint telling the user to stop the running session before editing and resending',
+  },
+  'chat.empty.giveGoal': {
+    params: { name: 'string' },
+    surface: 'label',
+    context: 'Welcome tagline variant addressing a named Sunx instance',
+  },
+  'chat.entry.comma': {
+    params: {},
+    surface: 'label',
+    context: 'Full-width comma separator between run prefix and run status in transcript summaries',
+  },
+  'chat.entry.forkedFrom': {
+    params: {},
+    surface: 'label',
+    context: 'Fork-origin notice lead declaring the content above forked from another session',
+  },
+  'chat.entry.showEarlier': {
+    params: { n: 'number' },
+    surface: 'button',
+    context: 'Bar button loading earlier hidden transcript entries',
+  },
+  'chat.entry.steps': {
+    params: { n: 'number' },
+    surface: 'label',
+    context: 'Live run status line step counter',
+  },
+  'chat.entry.thinking': {
+    params: { seconds: 'number' },
+    surface: 'label',
+    context: 'Thinking-row live label while the model is streaming a thought',
+  },
+  'chat.entry.thought': {
+    params: {},
+    surface: 'label',
+    context: 'Thinking-row label when the round had a thought without recorded duration',
+  },
+  'chat.entry.thoughtFor': {
+    params: { seconds: 'number' },
+    surface: 'label',
+    context: 'Thinking-row settled label with the thought duration in seconds',
+  },
+  'chat.entry.workedFor': {
+    params: { elapsed: 'string' },
+    surface: 'label',
+    context: 'Run summary status with elapsed time (preformatted duration follows the label)',
+  },
+  'chat.entry.working': {
+    params: {},
+    surface: 'label',
+    context: 'Run summary status while the round is still streaming',
+  },
+  'chat.img.unavailable': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder for an image that failed to resolve (accessible name and tooltip lead)',
+  },
+  'chat.notice.memorySaved': {
+    params: {},
+    surface: 'label',
+    context: 'Localized verb lead of a [memory] saved system notice',
+  },
+  'chat.notice.memoryUpdated': {
+    params: {},
+    surface: 'label',
+    context: 'Localized verb lead of a [memory] updated system notice',
+  },
+  'chat.notice.reconnecting': {
+    params: { attempt: 'number', max: 'number' },
+    surface: 'notice',
+    context: 'Reconnect indicator with attempt and max counters (reason, when present, follows after a separator)',
+  },
+  'chat.notice.skillAdded': {
+    params: {},
+    surface: 'label',
+    context: 'Localized verb lead of a [skills] learned system notice',
+  },
+  'chat.notice.skillUpdated': {
+    params: {},
+    surface: 'label',
+    context: 'Localized verb lead of a [skills] updated system notice',
+  },
+  'chat.sel.addToMain': {
+    params: {},
+    surface: 'button',
+    context: 'Selection overlay button inserting the selected body text into the main chat as a reference chip',
+  },
+  'chat.sel.askSide': {
+    params: {},
+    surface: 'button',
+    context: 'Selection overlay button asking about the selection in the side chat',
+  },
+  'chat.uid.copy': {
+    params: {},
+    surface: 'button',
+    context: 'Copy button on a channel source badge copying the sender user id',
+  },
+  'chat.wake.commandLead': {
+    params: {},
+    surface: 'label',
+    context: 'Wake prefix lead before the background command name (trailing space separates the name; zh appends a wake tail after it)',
+  },
+  'chat.wake.commandName': {
+    params: {},
+    surface: 'label',
+    context: 'Wake prefix when a background command woke the round and no task name is available',
+  },
+  'chat.wake.interrupted': {
+    params: {},
+    surface: 'label',
+    context: 'Wake prefix for a round resumed after daemon restart (interrupted auto-wake)',
+  },
+  'chat.wake.scheduled': {
+    params: {},
+    surface: 'label',
+    context: 'Wake prefix for a schedule-triggered round',
+  },
+  'chat.wake.subagentLead': {
+    params: {},
+    surface: 'label',
+    context: 'Wake prefix lead before the subagent name (trailing space separates the name; zh appends a wake tail after it)',
+  },
+  'chat.wake.subagentName': {
+    params: {},
+    surface: 'label',
+    context: 'Wake prefix when a subagent woke the round and no task name is available',
+  },
+  'chat.wake.taskLead': {
+    params: {},
+    surface: 'label',
+    context: 'Generic wake prefix lead before the background task name when no finer origin is known',
+  },
+  'chat.wake.taskName': {
+    params: {},
+    surface: 'label',
+    context: 'Wake prefix when a background task woke the round and no task name is available',
+  },
 });

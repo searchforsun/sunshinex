@@ -1,11 +1,11 @@
 import { AlertCircle, Bot, Database, Info, MessageSquare, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ChatEntry, ChatRetryNotice } from '../../chat-reducer';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 
 /** 重连指示文案单点（运行态行与底部运行条共用）：次数 + 可选原因，恢复后由状态清空移除 */
 export function retryNoticeText(retry: ChatRetryNotice): string {
-  const base = t(`Reconnecting ${retry.attempt}/${retry.max}`, `重连中 ${retry.attempt}/${retry.max}`);
+  const base = msg('chat.notice.reconnecting', { attempt: retry.attempt, max: retry.max });
   return retry.reason !== undefined && retry.reason !== '' ? `${base} · ${retry.reason}` : base;
 }
 
@@ -26,7 +26,7 @@ export function agentMessageOf(entry: ChatEntry): { from: string; text: string }
 }
 
 /** 模型切换说明行判定（「模型切换系统提示要和 fork 系统提示一样,和上侧保持
- *  距离」）:notice 正文由 session.ts 单点 t() 生成（中/英两语),此处按同一文案形态识别——
+ *  距离」）:notice 正文由 session.ts 单点按语言生成（中/英两语),此处按同一文案形态识别——
  *  命中即按 fork-origin 同档上边距渲染（与上侧内容拉开分节距离） */
 export function isModelSwitchNotice(md: string): boolean {
   return /^(?:模型从 .+ 切换至 .+|Model switched from .+ to .+)$/.test(md);
@@ -42,7 +42,7 @@ export function noticeAccentOf(entry: ChatEntry): { icon: ReactNode; md: string;
     const rest = entry.md.slice('[skills]'.length).trimStart();
     const m = /^(learned|updated):\s*(\S+)/.exec(rest);
     if (m !== null) {
-      const zh = m[1] === 'learned' ? t('Skill added', '添加技能') : t('Skill updated', '更新技能');
+      const zh = m[1] === 'learned' ? msg('chat.notice.skillAdded') : msg('chat.notice.skillUpdated');
       return { icon: <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />, md: `${zh}: ${m[2]}`, tag: 'skills', ref: m[2] };
     }
     return { icon: <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />, md: rest };
@@ -51,7 +51,7 @@ export function noticeAccentOf(entry: ChatEntry): { icon: ReactNode; md: string;
     const rest = entry.md.slice('[memory]'.length).trimStart();
     const m = /^(saved|updated):\s*(.+)$/.exec(rest);
     if (m !== null) {
-      const zh = m[1] === 'saved' ? t('Memory saved', '添加记忆') : t('Memory updated', '更新记忆');
+      const zh = m[1] === 'saved' ? msg('chat.notice.memorySaved') : msg('chat.notice.memoryUpdated');
       const first = m[2].split(',')[0]?.trim() ?? '';
       return { icon: <Database size={14} strokeWidth={1.75} aria-hidden="true" />, md: `${zh}: ${m[2]}`, tag: 'memory', ref: first };
     }

@@ -337,7 +337,7 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     const run = vi.fn();
     renderMenu(conn, {
       onOpenSettingsItem,
-      searchActions: [{ id: 'toggle-sidebar', en: 'Toggle side bar', zh: '切换侧栏', run }],
+      searchActions: [{ id: 'toggle-sidebar', key: 'app.search.toggleSidePanel', run }],
     });
     await screen.findByText('p1');
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
@@ -352,8 +352,8 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
     const input2 = document.querySelector('.sx-search-modal input') as HTMLInputElement;
     fireEvent.change(input2, { target: { value: '切换侧栏' } });
-    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('Toggle side bar'));
-    const actionRow = Array.from(document.querySelectorAll('.sx-search-modal .sx-search-row')).find((b) => (b.textContent ?? '').includes('Toggle side bar'));
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('Toggle side panel'));
+    const actionRow = Array.from(document.querySelectorAll('.sx-search-modal .sx-search-row')).find((b) => (b.textContent ?? '').includes('Toggle side panel'));
     fireEvent.click(actionRow!);
     expect(run).toHaveBeenCalledTimes(1);
   });

@@ -10,9 +10,9 @@ describe('SearchCatBar', () => {
     render(
       <SearchCatBar
         cats={[
-          { id: 'all', en: 'All', zh: '全部' },
-          { id: 'project', en: 'Projects', zh: '项目' },
-          { id: 'action', en: 'Actions', zh: '操作' },
+          { id: 'all', label: '全部' },
+          { id: 'project', label: '项目' },
+          { id: 'action', label: '操作' },
         ]}
         active="project"
         onPick={onPick}
@@ -22,7 +22,7 @@ describe('SearchCatBar', () => {
     expect(tabs).toHaveLength(3);
     expect(tabs[1]!.getAttribute('aria-selected')).toBe('true');
     expect(tabs[0]!.getAttribute('aria-selected')).toBe('false');
-    expect(tabs[0]!.textContent).toBe('All'); // 2026-11-21 用户裁定:分类条不显示数量
+    expect(tabs[0]!.textContent).toBe('全部'); // 2026-11-21 用户裁定:分类条不显示数量;label=调用方 msg() 已本地化串(批14 契约)
     fireEvent.click(tabs[0]!);
     expect(onPick).toHaveBeenCalledWith('all');
   });

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from './RunFooter';
 import { zoomScale } from '../../ui-zoom';
@@ -137,7 +137,7 @@ export function SelActionsOverlay(props: {
           setSel(null);
         }}
       >
-        {insertLabel ?? t('Add to main chat', '添加到主对话')}
+        {insertLabel ?? msg('chat.sel.addToMain')}
       </button>
       {onSideAsk !== undefined && (
         <button
@@ -153,7 +153,7 @@ export function SelActionsOverlay(props: {
             setSel(null);
           }}
         >
-          {t('Ask in side chat', '辅助会话提问')}
+          {msg('chat.sel.askSide')}
         </button>
       )}
       {/* 「复制/已复制 提示不用显示,显示成 √ 就可以」:无 tooltip,

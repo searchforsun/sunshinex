@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { SessionRowMenu, type SessionRowMenuItem } from '../../components/session-row-menu';
 import { editorIconCached, editorIconPut, isRemoteExpose } from '../../ui-util';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import type { Connection } from '../../connection';
 
 /** 编辑器清单模块级缓存:产物卡×N 只发一次 /app/editors(与 ChatTopbar 抖动根修同口径) */
@@ -103,7 +103,7 @@ export function OpenSplit({ conn, onOpError, useEditors = false, label, onOpenDe
         { id: 'sx-divider', label: '', divider: true, onSelect: () => {} },
         {
           id: 'default',
-          label: t('System default', '系统默认'),
+          label: msg('app.open.systemDefault'),
           icon: <ExternalLink size={14} strokeWidth={1.75} />,
           onSelect: () => {
             setMenu(null);
@@ -118,14 +118,14 @@ export function OpenSplit({ conn, onOpError, useEditors = false, label, onOpenDe
   return (
     <span className="sx-artifacts-open">
       <button type="button" className="sx-artifacts-openbtn" aria-label={ariaLabel} onClick={onOpenDefault}>
-        {label ?? t('Open', '打开')}
+        {label ?? msg('common.action.open')}
       </button>
       {!hideCaret && (
         <button
           type="button"
           className="sx-artifacts-caret"
           aria-label="options"
-          data-tip={t('Options', '更多方式')}
+          data-tip={msg('app.open.moreWays')}
           onClick={(e) => toggle(e.currentTarget)}
         >
           <ChevronDown size={14} strokeWidth={2} />

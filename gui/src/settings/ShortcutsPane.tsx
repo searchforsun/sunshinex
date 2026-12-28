@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { EDITABLE_GROUPS, SHORTCUT_DEFS, STATIC_SHORTCUT_GROUPS, comboAllowed, comboParts, eventToCombo } from '../shortcuts/registry';
 import { resetAllShortcuts, resetShortcut, resolveShortcutKeys, setShortcutCapturing, setShortcutOverride, shortcutConflict, useShortcutOverrides } from '../shortcuts/store';
 import type { ShortcutId } from '../shortcuts/registry';
@@ -10,12 +10,12 @@ import type { ShortcutId } from '../shortcuts/registry';
  * 进入录制态,按新组合即改(与默认同值=回落档删除;Backspace 清除=显示「无」;Esc 取消;
  * 冲突行内红字提示且不落档),行尾 ↺ 单条重置、有改键时页头「全部恢复默认」。
  * 其余组=静态说明(STATIC_SHORTCUT_GROUPS:组件局部键面不可改键;输入框微导航已按调研裁定
- * 精简不上面板)。键位以 <kbd> 徽标渲染(样式 .sx-kbd),描述双语 t()。
+ * 精简不上面板)。键位以 <kbd> 徽标渲染(样式 .sx-kbd),描述经词库键 msg() 渲染。
  */
 
 function shortcutLabel(id: ShortcutId): string {
   const def = SHORTCUT_DEFS.find((d) => d.id === id);
-  return def !== undefined ? t(def.label.en, def.label.zh) : id;
+  return def !== undefined ? msg(def.label) : id;
 }
 
 export function ShortcutsPane(): JSX.Element {
@@ -81,7 +81,7 @@ export function ShortcutsPane(): JSX.Element {
   return (
     <section className="sx-settings-form sx-settings-body" aria-label="settings pane shortcuts">
       {/* 与 SettingsForm 各面板同款 <h2> 标题(导航项文字一致),对齐设置页版式 */}
-      <h2>{t('Shortcuts', '快捷键')}</h2>
+      <h2>{msg('settings.nav.shortcuts')}</h2>
       <div className="sx-shortcuts-page">
         {/* 页首说明文字撤下(其他设置页无此形态);分组改深色背景块卡。
             有改键时页头出「全部恢复默认」 */}
@@ -96,14 +96,14 @@ export function ShortcutsPane(): JSX.Element {
                 resetAllShortcuts();
               }}
             >
-              {t('Reset all to defaults', '全部恢复默认')}
+              {msg('shortcuts.pane.resetAll')}
             </button>
           </div>
         )}
         {/* 可编辑动作组(注册表驱动):键位格=录制触发钮;行尾 ↺ 仅改过键的行渲染 */}
         {EDITABLE_GROUPS.map((g) => (
           <div key={g.id} className="sx-shortcuts-group">
-            <h3 className="sx-shortcuts-title">{t(g.title.en, g.title.zh)}</h3>
+            <h3 className="sx-shortcuts-title">{msg(g.title)}</h3>
             <div className="sx-shortcuts-rows">
               {SHORTCUT_DEFS.filter((d) => d.group === g.id).map((def) => {
                 const recording = recId === def.id;
@@ -114,7 +114,7 @@ export function ShortcutsPane(): JSX.Element {
                     <button
                       type="button"
                       className={`sx-shortcut-edit${recording ? (recConflict !== null ? ' recording conflict' : ' recording') : ''}`}
-                      data-tip={recording ? undefined : t('Click to rebind', '点击修改')}
+                      data-tip={recording ? undefined : msg('shortcuts.pane.clickToRebind')}
                       aria-label={`${def.id} keybinding`}
                       onClick={() => {
                         if (recording) {
@@ -130,11 +130,11 @@ export function ShortcutsPane(): JSX.Element {
                       {recording ? (
                         <span className={`sx-shortcut-rec-hint${recConflict !== null ? ' conflict' : ''}`}>
                           {recConflict !== null
-                            ? `${t('Already used by ', '与「')}${shortcutLabel(recConflict)}${t('', '」冲突')}`
-                            : t('Press new keys', '按下新组合键')}
+                            ? msg('shortcuts.pane.usedBy', { name: shortcutLabel(recConflict) })
+                            : msg('shortcuts.pane.pressNewKeys')}
                         </span>
                       ) : cur === null ? (
-                        <kbd className="sx-kbd sx-kbd-none">{t('None', '无')}</kbd>
+                        <kbd className="sx-kbd sx-kbd-none">{msg('common.field.none')}</kbd>
                       ) : (
                         comboParts(cur).map((chip, i) => (
                           <kbd key={i} className="sx-kbd">
@@ -143,13 +143,13 @@ export function ShortcutsPane(): JSX.Element {
                         ))
                       )}
                     </button>
-                    <span className="sx-shortcut-desc">{t(def.label.en, def.label.zh)}</span>
+                    <span className="sx-shortcut-desc">{msg(def.label)}</span>
                     {overridden && !recording ? (
                       <button
                         type="button"
                         className="sx-shortcut-reset"
-                        data-tip={t('Reset to default', '恢复默认')}
-                        aria-label={t('Reset to default', '恢复默认')}
+                        data-tip={msg('shortcuts.pane.resetOne')}
+                        aria-label={msg('shortcuts.pane.resetOne')}
                         onClick={() => resetShortcut(def.id)}
                       >
                         ↺
@@ -164,7 +164,7 @@ export function ShortcutsPane(): JSX.Element {
         {/* 静态说明组(组件局部键面,不可改键;行锚 shortcut:static:<组>:<行> 与设置搜索同源) */}
         {STATIC_SHORTCUT_GROUPS.map((g, gi) => (
           <div key={g.id} className="sx-shortcuts-group">
-            <h3 className="sx-shortcuts-title">{t(g.title.en, g.title.zh)}</h3>
+            <h3 className="sx-shortcuts-title">{msg(g.title)}</h3>
             <div className="sx-shortcuts-rows">
               {g.rows.map((r, ri) => (
                 <div key={ri} className="sx-shortcut-row" data-setting-key={`shortcut:static:${gi}:${ri}`}>
@@ -175,7 +175,7 @@ export function ShortcutsPane(): JSX.Element {
                       </kbd>
                     ))}
                   </span>
-                  <span className="sx-shortcut-desc">{t(r.desc.en, r.desc.zh)}</span>
+                  <span className="sx-shortcut-desc">{msg(r.desc)}</span>
                 </div>
               ))}
             </div>

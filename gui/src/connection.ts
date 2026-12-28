@@ -1,5 +1,5 @@
 import { SESSION_DELETED_EVENT, SESSION_ARCHIVED_EVENT, SESSION_ARCHIVE_CHANGED_EVENT } from './session-events';
-import { getLanguage, t } from './i18n';
+import { getLanguage, msg } from './i18n';
 import { createConnectionTransport, DEFAULT_BACKOFF_BASE_MS } from './connection-transport';
 import type { ModelMenuChoice } from './model-menu';
 
@@ -442,7 +442,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error !== undefined && body.error !== '' ? body.error : `${t('Fetch failed', '拉取失败')} (${res.status})`);
+        throw new Error(body?.error !== undefined && body.error !== '' ? body.error : `${msg('app.conn.fetchFailed')} (${res.status})`);
       }
       return (await res.json()) as { fetched: string[]; warning?: string };
     },

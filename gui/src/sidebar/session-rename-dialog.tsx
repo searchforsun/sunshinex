@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { BusyContent } from '../components/busy';
 
 /**
@@ -31,14 +31,14 @@ export function SessionRenameDialog(props: {
   }, [busy, props.onCancel]);
   return createPortal(
     <div className="modal-overlay">
-      <div className="modal-body rename-dialog" role="dialog" aria-modal="true" aria-label={t('Rename session', '重命名会话')}>
-        <div className="dirpicker-head">{t('Rename session', '重命名会话')}</div>
+      <div className="modal-body rename-dialog" role="dialog" aria-modal="true" aria-label={msg('chat.topbar.menu.rename')}>
+        <div className="dirpicker-head">{msg('chat.topbar.menu.rename')}</div>
         <input
           className="chat-title-input"
           value={draft}
           maxLength={40}
           autoFocus
-          aria-label={t('Session title', '会话标题')}
+          aria-label={msg('chat.topbar.rename.titleLabel')}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -53,10 +53,10 @@ export function SessionRenameDialog(props: {
         />
         <div className="dirpicker-foot">
           <button type="button" disabled={busy} onClick={props.onCancel}>
-            {t('Cancel', '取消')}
+            {msg('common.action.cancel')}
           </button>
           <button type="button" className="primary" disabled={busy || draft.trim() === ''} aria-busy={busy} onClick={submit}>
-            <BusyContent busy={busy}>{t('Confirm', '确认')}</BusyContent>
+            <BusyContent busy={busy}>{msg('common.action.confirm')}</BusyContent>
           </button>
         </div>
       </div>

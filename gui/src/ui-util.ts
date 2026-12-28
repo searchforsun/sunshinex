@@ -3,7 +3,7 @@
  * ProjectMenu)抽一单源——行为逐字保持,既有测试面零破。
  */
 
-import { t } from './i18n';
+import { msg } from './i18n';
 import type { Connection } from './connection';
 
 /** 编辑器原生图标模块级缓存(「应用启动时就加载」避免会话展开抖动):
@@ -54,11 +54,11 @@ export const prefetchEditorIcons = (conn: Connection): void => {
 /** 相对时间(简易,纯刻度不带后缀):<60s 刚刚;<60m N分钟;<24h N小时;否则 N天(G14.118 中文单位) */
 export function relTime(ts: number): string {
   const diff = Date.now() - ts;
-  if (diff < 60_000) return t('now', '刚刚');
-  if (diff < 3_600_000) { const m = Math.floor(diff / 60_000); return t(`${m}m`, `${m}分钟`); }
-  if (diff < 86_400_000) { const h = Math.floor(diff / 3_600_000); return t(`${h}h`, `${h}小时`); }
+  if (diff < 60_000) return msg('app.util.now');
+  if (diff < 3_600_000) { const m = Math.floor(diff / 60_000); return msg('app.util.minutes', { n: m }); }
+  if (diff < 86_400_000) { const h = Math.floor(diff / 3_600_000); return msg('app.util.hours', { n: h }); }
   const d = Math.floor(diff / 86_400_000);
-  return t(`${d}d`, `${d}天`);
+  return msg('app.util.days', { n: d });
 }
 
 /** 错误文案归一:Error.message 优先,否则 String(err)(Promise 拒因透出行内错误条) */
@@ -104,7 +104,7 @@ export function fmtTtftValue(ttftMs: number | undefined, ttftRounds: number | un
 /** 带标签形态(轮尾统计行用,弹层行有 .k 标签走 fmtTtftValue):「TTFT 1.2s」/「首字 1.2s」 */
 export function fmtTtft(ttftMs: number | undefined, ttftRounds: number | undefined): string | undefined {
   const v = fmtTtftValue(ttftMs, ttftRounds);
-  return v === undefined ? undefined : `${t('TTFT', '首字')} ${v}`;
+  return v === undefined ? undefined : `${msg('app.util.ttft')} ${v}`;
 }
 
 /** 字节量格式(存储页体积/toast):B 直显,KB 起一位小数(≥100 取整) */
@@ -317,8 +317,8 @@ export function messageTimeMs(ms: number, now: number = Date.now()): string {
   const dayStart = (x: Date): number => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((dayStart(new Date(now)) - dayStart(d)) / 86_400_000);
   if (days <= 0) return hm;
-  if (days === 1) return t(`Yesterday ${hm}`, `昨天 ${hm}`);
-  return t(`${d.getMonth() + 1}/${d.getDate()} ${hm}`, `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`);
+  if (days === 1) return msg('app.util.yesterdayAt', { time: hm });
+  return msg('app.util.dateTime', { month: d.getMonth() + 1, day: d.getDate(), time: hm });
 }
 
 /** G14.69 原生工作区选择面(pickWorkspaceFolder,showDirectoryPicker+标记定位)已随「选择工作
@@ -568,7 +568,7 @@ export function isWinAbs(p: string): boolean {
  *  ——'openai/gpt-5.2' → 'gpt-5.2'(id 全文留 title);空值回落「选择模型」
  *  （「去掉默认模型占位」:清单未加载/无选择即引导选择,不再显示「默认模型」） */
 export function baseModelName(id: string | undefined): string {
-  if (id === undefined || id === '') return t('Select model', '选择模型');
+  if (id === undefined || id === '') return msg('app.model.selectPlaceholder');
   return pathBasename(id);
 }
 

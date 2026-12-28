@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 弹窗壳/表单行中性单点（原落 settings/components.tsx；Q 类目录级互引收敛——
  *  sidebar/project-picker/pages/mobile-expose 五域消费面直连中性 components，settings 域内
@@ -102,7 +102,7 @@ export function ModalShell(props: {
           <h3>{titleIcon}{title}</h3>
           <span className="sx-modal-head-actions">{headerActions}</span>
           {closeButton && (
-            <button type="button" className="sx-editor-modal-close" aria-label={t('Close', '关闭')} onClick={onClose}>
+            <button type="button" className="sx-editor-modal-close" aria-label={msg('common.action.close')} onClick={onClose}>
               ×
             </button>
           )}

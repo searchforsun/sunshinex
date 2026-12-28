@@ -16,7 +16,7 @@ import { readPersistedProject } from './welcome/use-welcome-persisted';
 import type { WelcomeGoal } from './welcome/WelcomeComposer';
 import { CHAT_MAX_EVENT, chatMaxFor } from './thread-width';
 import { useDeveloperMode } from './developer-mode';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { applyTheme, currentTheme } from './theme';
 import type { SearchAction } from './search-actions';
 import { useAppearanceSync } from './use-appearance-sync';
@@ -881,26 +881,25 @@ function AppShell(): JSX.Element {
    *  不另造旁路;键位提示只登记界面真实存在的键(无键位不显示) */
   const searchActions = useMemo<readonly SearchAction[]>(
     () => [
-      { id: 'new-chat', en: 'New chat', zh: '新对话', run: newChatFromMenu },
-      { id: 'schedules', en: 'Scheduled tasks', zh: '定时任务', run: openSchedulesFromMenu },
-      { id: 'settings', en: 'Settings', zh: '设置', run: openSettingsFromMenu },
-      { id: 'shortcuts', en: 'Keyboard shortcuts', zh: '快捷键说明', run: () => openSettingsPaneStable('shortcuts') },
-      { id: 'settings-skills', en: 'Open skills settings', zh: '打开技能设置', run: () => openSettingsPaneStable('skills') },
-      { id: 'settings-providers', en: 'Open models & providers', zh: '打开模型与提供方', run: () => openSettingsPaneStable('providers') },
-      { id: 'toggle-sidebar', en: 'Toggle side panel', zh: '切换侧栏', run: toggleRightSidebarStable },
-      { id: 'clear-cache', en: 'Clear cache', zh: '清理缓存', run: clearCacheNow },
+      { id: 'new-chat', key: 'shell.tray.newChat', run: newChatFromMenu },
+      { id: 'schedules', key: 'schedule.title.page', run: openSchedulesFromMenu },
+      { id: 'settings', key: 'shell.tray.settings', run: openSettingsFromMenu },
+      { id: 'shortcuts', key: 'app.search.shortcuts', run: () => openSettingsPaneStable('shortcuts') },
+      { id: 'settings-skills', key: 'app.search.openSkillsSettings', run: () => openSettingsPaneStable('skills') },
+      { id: 'settings-providers', key: 'app.search.openProviders', run: () => openSettingsPaneStable('providers') },
+      { id: 'toggle-sidebar', key: 'app.search.toggleSidePanel', run: toggleRightSidebarStable },
+      { id: 'clear-cache', key: 'shell.tray.clearCache', run: clearCacheNow },
       {
         id: 'toggle-theme',
-        en: 'Toggle light / dark theme',
-        zh: '切换亮色 / 暗色主题',
+        key: 'app.search.toggleTheme',
         run: () => applyTheme(currentTheme() === 'light' ? 'dark' : 'light'),
       },
-      { id: 'tab-terminal', en: 'Add terminal tab', zh: '添加终端标签', run: () => openTabType('terminal') },
-      { id: 'tab-web', en: 'Add browser tab', zh: '添加浏览器标签', run: () => openTabType('web') },
-      { id: 'tab-memory', en: 'Open memory', zh: '打开记忆', run: () => openMemoryTab() },
-      { id: 'tab-learned', en: 'Open learned skills', zh: '打开学习技能', run: () => openLearnedTab() },
-      { id: 'tab-artifacts', en: 'Open artifacts', zh: '打开产物', run: openArtifactsTab },
-      { id: 'tab-board', en: 'Open task board', zh: '打开任务板', run: openBoardTab },
+      { id: 'tab-terminal', key: 'app.search.addTerminalTab', run: () => openTabType('terminal') },
+      { id: 'tab-web', key: 'app.search.addBrowserTab', run: () => openTabType('web') },
+      { id: 'tab-memory', key: 'app.search.openMemory', run: () => openMemoryTab() },
+      { id: 'tab-learned', key: 'app.search.openLearnedSkills', run: () => openLearnedTab() },
+      { id: 'tab-artifacts', key: 'app.search.openArtifacts', run: openArtifactsTab },
+      { id: 'tab-board', key: 'app.search.openTaskBoard', run: openBoardTab },
     ],
     [newChatFromMenu, openSchedulesFromMenu, openSettingsFromMenu, openSettingsPaneStable, toggleRightSidebarStable, clearCacheNow, openTabType, openMemoryTab, openLearnedTab, openArtifactsTab, openBoardTab],
   );
@@ -1113,18 +1112,18 @@ function AppShell(): JSX.Element {
           连接过程门在座期整体抑制（门面即更完整的连接/异常呈现，双层同显反而噪声）。
           role=alert（kicked）与 status（提示性）分语义 */}
       {exposeHidden && exposeGate === null && (() => {
-        const kickedMsg = t('This link was opened on another device — this session is offline.', '链接已在其他设备打开，本机已下线。');
-        const changedMsg = t('Link changed — scan the new QR code.', '链接已变更，请重新扫码。');
+        const kickedMsg = msg('app.expose.kicked');
+        const changedMsg = msg('app.expose.linkChanged');
         const connMsg = connState === 'connecting'
-          ? t('Connecting to server…', '正在连接服务器…')
+          ? msg('app.conn.connecting')
           : connState === 'reconnecting' || connState === 'closed'
-            ? t('Connection lost — reconnecting…', '连接断开，正在重连…')
+            ? msg('app.conn.reconnecting')
             : '';
-        const msg = exposeKicked ? kickedMsg : exposeUrlChanged ? changedMsg : connMsg;
-        if (msg === '') return null;
+        const bannerText = exposeKicked ? kickedMsg : exposeUrlChanged ? changedMsg : connMsg;
+        if (bannerText === '') return null;
         return (
           <div className="sx-expose-banner" role={exposeKicked ? 'alert' : 'status'}>
-            {msg}
+            {bannerText}
           </div>
         );
       })()}

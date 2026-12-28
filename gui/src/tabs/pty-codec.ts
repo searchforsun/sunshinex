@@ -42,7 +42,7 @@ export type PtyFrame =
   | { t: 'error'; message: string };
 
 /**
- * S→C 帧解析:坏 JSON/非对象/未知 t(含 C→S 专属的 in/resize)/必填字段缺场或类型不符
+ * S→C 帧解析:坏 JSON/非对象/未知帧型(C→S 专属的 in/resize 同算)/必填字段缺场或类型不符
  * → null(调用方吞);多余字段容忍(daemon 加字段不破 gui)。
  */
 export function decFrame(raw: string): PtyFrame | null {

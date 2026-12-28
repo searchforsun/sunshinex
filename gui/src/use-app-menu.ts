@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { setCollapsed, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import type { TabStates, TabTypeId, TabParams } from './tabs/tab-state';
 import { creatorEntity, creatorToken } from './settings/create-in-chat';
@@ -14,10 +14,7 @@ import { revealMain } from './main-reveal';
 /** 定时任务「在会话中创建」示例提示词（点击时按当前语言求值）：只说时间 + 要做什么，
  *  名称由 agent 自动起；工作区/权限/强度全部沿用当前输入框（工具缺省随会话活值）。 */
 function scheduleCreateExample(): string {
-  return t(
-    'Create a daily 9:00 scheduled task: review project changes and flag risks.',
-    '帮我创建一个每天 9:00 的定时任务：检查项目代码变更并给出风险提示。',
-  );
+  return msg('schedule.action.createExample');
 }
 
 /** 菜单包装回调簇(D62 专项 二段五段 自 App.tsx 逐字平迁,行为零变化):菜单头导航对/侧栏入口

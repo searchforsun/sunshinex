@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
-import { t } from './i18n';
+import { msg } from './i18n';
 
 /**
  * 搜索面统一件(「各个类型的所有搜索框下边可以置顶分类,搜索出来内容
@@ -8,11 +8,10 @@ import { t } from './i18n';
  *  移动、Enter 直达目标。侧栏聚合搜索/标签页搜索/目录树搜索三面同源,行为不再各写一套。
  */
 
-/** 分类条单项 */
-interface SearchCatDef {
+/** 分类条单项(label=调用方 msg() 已本地化串——渲染层零文案面) */
+export interface SearchCatDef {
   readonly id: string;
-  readonly en: string;
-  readonly zh: string;
+  readonly label: string;
 }
 
 /** 分类条:位于搜索框下方、结果滚动区之外——列表滚到底也恒在 */
@@ -22,7 +21,7 @@ export function SearchCatBar(props: {
   readonly onPick: (id: string) => void;
 }): JSX.Element {
   return (
-    <div className="sx-search-cats" role="tablist" aria-label={t('Search categories', '搜索分类')}>
+    <div className="sx-search-cats" role="tablist" aria-label={msg('app.search.catBar')}>
       {props.cats.map((c) => {
         const on = c.id === props.active;
         return (
@@ -34,7 +33,7 @@ export function SearchCatBar(props: {
             className={`sx-search-cat${on ? ' active' : ''}`}
             onClick={() => props.onPick(c.id)}
           >
-            <span>{t(c.en, c.zh)}</span>
+            <span>{c.label}</span>
           </button>
         );
       })}

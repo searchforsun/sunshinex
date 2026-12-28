@@ -73,35 +73,40 @@ test('--coverage: per-file value-fidelity report parses with summary structure',
 });
 
 test('--check: tampered manifest count goes red with a diff-style line', () => {
+  // 批14 后 gui/src 位点清零、manifest.files 收空——夹具改为塞入幽灵条目（实测 0 对 allowlist N），
+  // 双向相等断言同样以 diff 行报红。
   const copy = tempManifest((m) => {
-    m.files['gui/src/App.tsx'] += 1;
+    m.files['gui/src/App.tsx'] = 5;
   });
   try {
     const r = spawn(['--check', '--manifest', copy]);
     assert.notEqual(r.status, 0);
-    assert.match(r.stderr, /~ gui\/src\/App\.tsx: manifest \d+ vs measured \d+/);
+    assert.match(r.stderr, /- gui\/src\/App\.tsx: manifest lists 5 sites, file now measures 0/);
   } finally {
     fs.rmSync(path.dirname(copy), { recursive: true, force: true });
   }
 });
 
 test('--coverage: --file filters the report and manifest.exempt files land in the exempt bucket', () => {
-  // window-shell.tsx 当前 1 对且未覆盖（covered=0）——豁免后必须进 exempt 桶而非 covered/uncovered。
+  // 批14 起 window-shell.tsx 已迁词库（0 对，不进报告）——fixture 换 settings-search.ts：
+  // 词库 BiText 表仍在扫域（SPECIAL_ROWS 等，P4d 辖区），文件级豁免后全部对必须进 exempt 桶
+  // 而非 covered/uncovered（对数动态断言，不钉具体计数）。
   const copy = tempManifest((m) => {
-    m.exempt['gui/src/window-shell.tsx'] = 'fix-round test exemption';
+    m.exempt['gui/src/settings/settings-search.ts'] = 'fix-round test exemption';
   });
   try {
-    const r = spawn(['--coverage', '--file', 'gui/src/window-shell.tsx', '--manifest', copy]);
+    const r = spawn(['--coverage', '--file', 'gui/src/settings/settings-search.ts', '--manifest', copy]);
     const out = `${r.stdout}${r.stderr}`;
     assert.equal(r.status, 0, out);
     const report = JSON.parse(r.stdout ?? '{}') as CoverageReport;
-    assert.deepEqual(Object.keys(report.files), ['gui/src/window-shell.tsx']);
-    const entry = report.files['gui/src/window-shell.tsx'];
+    assert.deepEqual(Object.keys(report.files), ['gui/src/settings/settings-search.ts']);
+    const entry = report.files['gui/src/settings/settings-search.ts'];
+    assert.ok(entry.pairs > 0, 'fixture file must carry at least one extracted pair');
     assert.deepEqual(
-      { pairs: entry.pairs, covered: entry.covered, exempt: entry.exempt, uncovered: entry.uncovered },
-      { pairs: 1, covered: 0, exempt: 1, uncovered: [] },
+      { covered: entry.covered, exempt: entry.exempt, uncovered: entry.uncovered },
+      { covered: 0, exempt: entry.pairs, uncovered: [] },
     );
-    assert.deepEqual(report.summary, { files: 1, pairs: 1, covered: 0, exempt: 1, uncovered: 0 });
+    assert.deepEqual(report.summary, { files: 1, pairs: entry.pairs, covered: 0, exempt: entry.pairs, uncovered: 0 });
   } finally {
     fs.rmSync(path.dirname(copy), { recursive: true, force: true });
   }

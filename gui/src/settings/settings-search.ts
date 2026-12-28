@@ -164,7 +164,7 @@ function buildIndex(): SettingsSearchItem[] {
       pane: 'shortcuts',
       paneTitle: shortcutsTitle,
       row: `shortcut:${def.id}`,
-      label: def.label,
+      label: biTextOf(def.label),
       keys: [...comboParts(def.keys)],
     });
   }
@@ -175,7 +175,7 @@ function buildIndex(): SettingsSearchItem[] {
         pane: 'shortcuts',
         paneTitle: shortcutsTitle,
         row: `shortcut:static:${gi}:${ri}`,
-        label: r.desc,
+        label: biTextOf(r.desc),
         keys: [...r.keys],
       });
     });

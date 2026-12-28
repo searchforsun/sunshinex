@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ScheduleJobView, SessionRow, WorkspaceRow } from '../connection';
 import {  relTime , wsName } from '../ui-util';
-import { getLanguage, msg } from '../i18n';
+import { entryTexts, getLanguage, msg } from '../i18n';
 import { Clock, Folder, Keyboard, Search, Settings, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { fuzzyHit, rowRunning, sessionMetaLine, visibleWorkspaces } from './project-menu-util';
@@ -12,9 +12,13 @@ import type { SearchAction } from '../search-actions';
 
 /** 分类过滤(搜索框下常驻:内容类型 + 设置项 + 操作,全 App 可搜) */
 
-/** BiText 呈现取词(词库外数据契约——settings-search 索引对与宿主注入 SearchAction 对——的
- *  当前语言面;词库键一律走 msg)。两面板契约在宿主批次退役前以此桥接呈现 */
+/** BiText 呈现取词(词库外数据契约——settings-search 索引对的当前语言面;词库键一律走 msg) */
 const pickBi = (en: string, zh: string): string => (getLanguage() === 'zh' ? zh : en);
+/** 搜索动作双语匹配面(entryTexts 直读注册表,en+zh+键位提示全进索引,语言无关检索) */
+const actionTextsOf = (a: SearchAction): string => {
+  const t = entryTexts(a.key);
+  return `${t?.text.en ?? ''} ${t?.text.zh ?? ''} ${a.hint ?? ''}`;
+};
 type SearchCat = 'all' | 'project' | 'session' | 'sunx' | 'schedule' | 'settings' | 'action';
 
 type SessionHit = SessionRow & { root: string; slug: string };
@@ -102,7 +106,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
       ).slice(0, 60)
     : [];
   const actionHits = showActions
-    ? searchActions.filter((a) => fuzzyHit(`${a.en} ${a.zh} ${a.hint ?? ''}`, query))
+    ? searchActions.filter((a) => fuzzyHit(actionTextsOf(a), query))
     : [];
   const showProjects = cat === 'all' || cat === 'project';
   const showSessions = cat === 'all' || cat === 'session';
@@ -190,13 +194,13 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
         </div>
         <SearchCatBar
           cats={[
-            { id: 'all', en: msg('common.field.all'), zh: msg('common.field.all') },
-            { id: 'project', en: msg('project.select.menuLabel'), zh: msg('project.select.menuLabel') },
-            { id: 'session', en: msg('sidebar.section.sessions'), zh: msg('sidebar.section.sessions') },
-            { id: 'sunx', en: msg('sidebar.section.sunx'), zh: msg('sidebar.section.sunx') },
-            ...(onOpenSchedule !== undefined ? [{ id: 'schedule', en: msg('sidebar.search.catScheduled'), zh: msg('sidebar.search.catScheduled') }] : []),
-            ...(onOpenSettingsItem !== undefined ? [{ id: 'settings', en: msg('shell.tray.settings'), zh: msg('shell.tray.settings') }] : []),
-            ...(searchActions.length > 0 ? [{ id: 'action', en: msg('sidebar.search.catActions'), zh: msg('sidebar.search.catActions') }] : []),
+            { id: 'all', label: msg('common.field.all') },
+            { id: 'project', label: msg('project.select.menuLabel') },
+            { id: 'session', label: msg('sidebar.section.sessions') },
+            { id: 'sunx', label: msg('sidebar.section.sunx') },
+            ...(onOpenSchedule !== undefined ? [{ id: 'schedule', label: msg('sidebar.search.catScheduled') }] : []),
+            ...(onOpenSettingsItem !== undefined ? [{ id: 'settings', label: msg('shell.tray.settings') }] : []),
+            ...(searchActions.length > 0 ? [{ id: 'action', label: msg('sidebar.search.catActions') }] : []),
           ]}
           active={cat}
           onPick={pickCat}
@@ -350,7 +354,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     onClick={() => pick(index)}
                   >
                     <Zap size={14} strokeWidth={1.75} aria-hidden="true" />
-                    <span className="sx-search-label">{pickBi(a.en, a.zh)}</span>
+                    <span className="sx-search-label">{msg(a.key)}</span>
                     {a.hint !== undefined && <span className="sx-search-meta">{a.hint}</span>}
                   </button>
                 );

@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { Select } from '../components/controls';
 import { Switch } from './components';
-import { describe, msg, t } from '../i18n';
+import { describe, getLanguage, msg } from '../i18n';
 import { applyTheme, currentTheme, readThemePref, watchSystemTheme, watchThemeChange } from '../theme';
 import type { ThemePref } from '../theme';
 import { applyZoom, readZoomPref } from '../ui-zoom';
@@ -250,7 +250,7 @@ function CodeThemeRow(): JSX.Element {
           <Select
             ariaLabel="Code theme"
             value={id}
-            options={codeThemesFor(mode).map((p) => ({ v: p.id, l: t(p.name.en, p.name.zh) }))}
+            options={codeThemesFor(mode).map((p) => ({ v: p.id, l: getLanguage() === 'zh' ? p.name.zh : p.name.en }))}
             onChange={(next) => {
               setCodeTheme(mode, next);
               setTick((n) => n + 1);

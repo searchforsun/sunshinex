@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { BusyContent } from '../../components/busy';
 import { AgentLogo } from '../../components/agent-logo';
 import { useState, type Dispatch, type SetStateAction } from 'react';
@@ -61,7 +61,7 @@ export function AskDock(props: AskDockProps): JSX.Element {
     <div className="ask-top-line">
       {askedBy !== undefined ? (
         <span className="ask-source-who">
-          <span>{t('From', '来自')}</span>
+          <span>{msg('group.ask.from')}</span>
           <AgentLogo label={askedBy.label} size={14} />
           <button type="button" className="ask-card-agent-link" onClick={() => onOpenAgent?.(askedBy.label, askedBy.label)}>
             {askedBy.label}
@@ -106,10 +106,10 @@ export function AskDock(props: AskDockProps): JSX.Element {
             clearPick(card.pid);
           }}
         >
-          <BusyContent busy={pending === 'skip'}>{t('Skip', '跳过')}</BusyContent>
+          <BusyContent busy={pending === 'skip'}>{msg('group.ask.skip')}</BusyContent>
         </button>
         <button type="button" className="primary" disabled={!submittable || pending !== null} aria-busy={pending === 'submit'} onClick={submit}>
-          <BusyContent busy={pending === 'submit'}>{t('Submit', '提交')}</BusyContent>
+          <BusyContent busy={pending === 'submit'}>{msg('group.ask.submit')}</BusyContent>
         </button>
       </div>
     </div>

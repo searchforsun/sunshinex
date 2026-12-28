@@ -86,4 +86,34 @@ export const pluginMessages = defineMessages({
     surface: 'label',
     context: 'Plugin config modal tab label for the exposed-tools switches (config/source tabs share the MCP tab keys by value)',
   },
+  'plugin.desc.browserUse': {
+    params: {},
+    surface: 'description',
+    context: 'Built-in browser-use plugin card description (localized display name for the bundled plugin whose manifest ships one language)',
+  },
+  'plugin.desc.computerUse': {
+    params: {},
+    surface: 'description',
+    context: 'Built-in computer-use plugin card description (localized display name for the bundled plugin whose manifest ships one language)',
+  },
+  'plugin.desc.sunshinex': {
+    params: {},
+    surface: 'description',
+    context: 'Built-in sunshinex plugin card description (localized display name for the bundled plugin whose manifest ships one language)',
+  },
+  'plugin.name.browserUse': {
+    params: {},
+    surface: 'label',
+    context: 'Built-in browser-use plugin display name (localized in place of the single-language manifest name)',
+  },
+  'plugin.name.computerUse': {
+    params: {},
+    surface: 'label',
+    context: 'Built-in computer-use plugin display name (localized in place of the single-language manifest name)',
+  },
+  'plugin.name.sunshinex': {
+    params: {},
+    surface: 'label',
+    context: 'Built-in sunshinex plugin display name (localized in place of the single-language manifest name)',
+  },
 });

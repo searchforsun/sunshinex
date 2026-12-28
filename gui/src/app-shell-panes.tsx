@@ -1,7 +1,7 @@
 import { memo, useCallback, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { GitCompare, Globe, MessageCircle, PanelLeft, SquareTerminal, type LucideIcon } from 'lucide-react';
-import { t, t as tLabel } from './i18n';
+import { msg } from './i18n';
 import { CHAT_MAX_EVENT, chatMaxFor } from './thread-width';
 import type { Connection, ConnectionState, SnapshotResponse } from './connection';
 import type { TodoItem } from '../../src/types';
@@ -400,7 +400,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
         if (conn === null) return;
         const skillRoot = ref.root !== undefined && ref.root !== '' ? ref.root : openRoot;
         if (skillRoot === '') {
-          showOpMessage(t('No project root to resolve this skill', '当前没有项目根，无法定位技能文件'));
+          showOpMessage(msg('app.shell.skillNoRoot'));
           return;
         }
         void conn.resolveSkill(ref.id, skillRoot).then(
@@ -411,8 +411,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             }
             showOpMessage(
               r.state === 'disabled'
-                ? t(`Skill "${ref.id}" is disabled (shadowed by a higher-priority entry)`, `技能「${ref.id}」已停用（被更高优先级同名条目遮蔽）`)
-                : t(`Skill "${ref.id}" is not installed in this project`, `本项目未安装技能「${ref.id}」`),
+                ? msg('app.shell.skillDisabled', { id: ref.id })
+                : msg('app.shell.skillNotInstalled', { id: ref.id }),
             );
           },
           showOpError,
@@ -553,7 +553,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             />
           ) : (
             <nav className="sx-menu" aria-label="projects">
-              <p className="home-loading">{t('Connecting…', '连接装配中…')}</p>
+              <p className="home-loading">{msg('app.shell.connecting')}</p>
             </nav>
           ))}
           {/* G12 左栏拖宽手柄:overlay 在 nav 右缘(负 margin 零布局占位),拖动改 --menu-w */}
@@ -561,8 +561,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             className="sx-menu-resizer"
             role="separator"
             aria-orientation="vertical"
-            aria-label={t('Resize sidebar', '调整侧栏宽度')}
-            data-tip={t('Drag to resize', '拖动调整宽度')}
+            aria-label={msg('app.shell.resizeSidebar')}
+            data-tip={msg('group.panel.resizeTip')}
             onMouseDown={startMenuResize}
           />
           {/* 中栏:Chat 恒挂(无会话=欢迎空态);归档视图已内驻左栏 ArchiveSection。
@@ -678,7 +678,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                     type="button"
                     className="sx-winbtn sx-menu-reopen"
                     aria-label="toggle menu"
-                    data-tip={t('Open menu', '打开菜单')}
+                    data-tip={msg('schedule.aria.openMenu')}
                     onClick={() => setMenuClosed(false)}
                   >
                     <PanelLeft size={14} strokeWidth={1.75} />
@@ -708,7 +708,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             {openingSession !== null && (
               <div className="sx-chat-opening" role="status" aria-live="polite">
                 <span className="run-spinner" aria-hidden="true" />
-                <span>{t('Loading session', '加载会话中')}</span>
+                <span>{msg('group.page.loading')}</span>
               </div>
             )}
           </main>
@@ -803,8 +803,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                           'sunxboard' 应用级(数据自拉全量 sunx 实例)不绑会话,
                           欢迎页座同渲染(看板钮从侧栏/欢迎页都可进总览) */
                       <div className="sx-tab-empty">
-                        <div className="sx-tab-empty-title">{tLabel('Available after a session starts', '会话开始后可用')}</div>
-                        <div className="sx-tab-empty-sub">{tLabel('This panel is session-bound. Send a message to bind the draft sidebar to a session.', '此面板绑定会话。发送一条消息即可把当前草稿侧栏绑定到会话。')}</div>
+                        <div className="sx-tab-empty-title">{msg('app.shell.pickerBoundTitle')}</div>
+                        <div className="sx-tab-empty-sub">{msg('app.shell.pickerBoundHint')}</div>
                       </div>
                     ) : t.type === 'web' ? (
                       // 浏览器页签体=占位框:webview 常驻在应用根的页签池(WebTabPool),按此框对位显示
@@ -867,15 +867,15 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
             {(page === 'chat' || page === 'welcome') && !tabState.collapsed && activeTab === null && (
               // G14.27 零标签空态=Codex 推荐项:标题+副题+常用页卡(点击即开,不再默认开任务页);
               <div className="sx-tab-empty">
-                <div className="sx-tab-empty-title">{t('Open tabs', '打开标签页')}</div>
-                <div className="sx-tab-empty-sub">{t('Choose tabs to open in the side panel.', '选择要在侧边面板中打开的标签。')}</div>
+                <div className="sx-tab-empty-title">{msg('app.shell.openTabs')}</div>
+                <div className="sx-tab-empty-sub">{msg('app.shell.chooseTabs')}</div>
                 <div className="sx-tab-empty-cards">
                   {emptyTabCardIds(isWelcome, dev).map((key) => {
                     const cards: Record<string, [LucideIcon, string, () => void]> = {
-                      web: [Globe, t('Browser', '浏览器'), (): void => openTabInSession('web')],
-                      terminal: [SquareTerminal, t('Terminal', '终端'), (): void => openTabInSession('terminal')],
-                      side: [MessageCircle, t('Side chat', '辅助对话'), (): void => startSideChat()],
-                      diff: [GitCompare, t('Review', '审查'), (): void => openTabInSession('diff')],
+                      web: [Globe, msg('tabs.registry.browser'), (): void => openTabInSession('web')],
+                      terminal: [SquareTerminal, msg('tabs.terminal.title'), (): void => openTabInSession('terminal')],
+                      side: [MessageCircle, msg('tabs.registry.sideChat'), (): void => startSideChat()],
+                      diff: [GitCompare, msg('tabs.registry.review'), (): void => openTabInSession('diff')],
                     };
                     const [Icon, label, onClick] = cards[key]!;
                     return (

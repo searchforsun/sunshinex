@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, Eye, Maximize2, Pencil, X } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { useCopyFeedback } from '../use-copy-feedback';
 import { MarkdownCached, mdComponentsPlain } from '../pages/chat/md-render';
 import { ModalShell } from './modal-shell';
@@ -58,8 +58,8 @@ export function ExpandableTextarea({
       <button
         type="button"
         className="sx-expandable-btn"
-        aria-label={t(`Expand ${modalTitle}`, `弹窗编辑${modalTitle}`)}
-        data-tip={t('Open in a larger editor', '弹窗编辑')}
+        aria-label={msg('app.editor.expandAria', { title: modalTitle })}
+        data-tip={msg('app.editor.openLarger')}
         disabled={disabled}
         onClick={openModal}
       >
@@ -79,8 +79,8 @@ export function ExpandableTextarea({
               <button
                 type="button"
                 className="sx-iconbtn sx-textarea-expand-act"
-                aria-label={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
-                data-tip={copied === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+                aria-label={copied === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
+                data-tip={copied === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
                 onClick={() => copy(value)}
               >
                 {copied === 'ok' ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
@@ -88,9 +88,9 @@ export function ExpandableTextarea({
               <button
                 type="button"
                 className={`sx-iconbtn sx-textarea-expand-act${mode === 'edit' ? ' active' : ''}`}
-                aria-label={t('Edit', '编辑')}
+                aria-label={msg('common.action.edit')}
                 aria-pressed={mode === 'edit'}
-                data-tip={t('Edit', '编辑')}
+                data-tip={msg('common.action.edit')}
                 onClick={() => setMode('edit')}
               >
                 <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -98,9 +98,9 @@ export function ExpandableTextarea({
               <button
                 type="button"
                 className={`sx-iconbtn sx-textarea-expand-act${mode === 'preview' ? ' active' : ''}`}
-                aria-label={t('Markdown preview', 'Markdown 预览')}
+                aria-label={msg('app.editor.mdPreview')}
                 aria-pressed={mode === 'preview'}
-                data-tip={t('Markdown preview', 'Markdown 预览')}
+                data-tip={msg('app.editor.mdPreview')}
                 onClick={() => setMode('preview')}
               >
                 <Eye size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -108,8 +108,8 @@ export function ExpandableTextarea({
               <button
                 type="button"
                 className="sx-editor-modal-close"
-                aria-label={t('Close', '关闭')}
-                data-tip={t('Close', '关闭')}
+                aria-label={msg('common.action.close')}
+                data-tip={msg('common.action.close')}
                 onClick={closeModal}
               >
                 <X size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -120,7 +120,7 @@ export function ExpandableTextarea({
           {mode === 'edit' ? (
             <div className="sx-textarea-expand-body">
               <textarea
-                aria-label={t(`${modalTitle} editor`, `${modalTitle}编辑`)}
+                aria-label={msg('app.editor.modalAria', { title: modalTitle })}
                 value={value}
                 placeholder={placeholder}
                 disabled={disabled}
@@ -130,9 +130,9 @@ export function ExpandableTextarea({
               />
             </div>
           ) : (
-            <div className="sx-textarea-expand-preview files-md" aria-label={t(`${modalTitle} preview`, `${modalTitle}预览`)}>
+            <div className="sx-textarea-expand-preview files-md" aria-label={msg('app.editor.previewAria', { title: modalTitle })}>
               {value.trim() === '' ? (
-                <p className="sx-textarea-expand-empty">{t('Nothing to preview', '暂无可预览内容')}</p>
+                <p className="sx-textarea-expand-empty">{msg('app.editor.nothingToPreview')}</p>
               ) : (
                 <MarkdownCached md={value} components={mdComponentsPlain} />
               )}

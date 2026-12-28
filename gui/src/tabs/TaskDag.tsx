@@ -5,7 +5,7 @@ import { Graph as DagreGraph, layout as dagreLayout } from '@dagrejs/dagre';
 import { AlarmClock, Square } from 'lucide-react';
 import { AgentLogo } from '../components/agent-logo';
 import type { BoardTask } from '../projection';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { fmtDurMs, withMinSpin } from '../ui-util';
 import { BusyContent } from '../components/busy';
 import '@xyflow/react/dist/style.css';
@@ -97,7 +97,7 @@ export function layoutTaskDag(
         target: to,
         animated: false,
         className: 'tb-dag-retry',
-        label: t('Retry', '重试'),
+        label: msg('common.action.retry'),
         style: { strokeDasharray: '6 4' },
       });
       return;
@@ -138,7 +138,7 @@ export function layoutTaskDag(
   });
   return {
     nodes: [
-      terminal(START_ID, t('▶ start', '▶ 开始')),
+      terminal(START_ID, msg('tabs.taskdag.start')),
       ...sorted.map((task) => {
         const h = heightOf(task);
         const agent = agentOf(task.id);
@@ -162,7 +162,7 @@ export function layoutTaskDag(
           },
         };
       }),
-      terminal(END_ID, t('◼ end', '◼ 结束')),
+      terminal(END_ID, msg('tabs.taskdag.end')),
     ],
     edges,
   };
@@ -188,9 +188,9 @@ function TaskNode({ data, selected }: NodeProps<Node<TaskNodeData, 'task'>>): JS
           <button
             type="button"
             className="tb-stop"
-            aria-label={`${t('Stop', '停止')} ${data.id}`}
+            aria-label={`${msg('tabs.taskdag.stop')} ${data.id}`}
             aria-busy={stopping}
-            data-tip={t('Stop', '停止')}
+            data-tip={msg('tabs.taskdag.stop')}
             disabled={stopping}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -220,7 +220,7 @@ function TaskNode({ data, selected }: NodeProps<Node<TaskNodeData, 'task'>>): JS
             </span>
           )}
           {data.durationMs !== undefined && (
-            <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
+            <span className="bg-dur" data-tip={msg('tabs.common.elapsed')}>
               <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
               {fmtDurMs(data.durationMs)}
             </span>

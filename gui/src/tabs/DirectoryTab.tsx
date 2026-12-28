@@ -742,9 +742,9 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
         {filter.trim() !== '' && (
           <SearchCatBar
             cats={[
-              { id: 'all', en: msg('common.field.all'), zh: msg('common.field.all') },
-              { id: 'file', en: msg('tabs.directory.catFiles'), zh: msg('tabs.directory.catFiles') },
-              { id: 'dir', en: msg('tabs.directory.catFolders'), zh: msg('tabs.directory.catFolders') },
+              { id: 'all', label: msg('common.field.all') },
+              { id: 'file', label: msg('tabs.directory.catFiles') },
+              { id: 'dir', label: msg('tabs.directory.catFolders') },
             ]}
             active={hitCat}
             onPick={pickHitCat}

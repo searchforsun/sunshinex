@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ElementType, type ReactNode, type RefObject } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { t } from './i18n';
+import { msg } from './i18n';
 
 /** 详情限高(记忆/学习技能/后台任务输出/团队章程同一值,320) */
 export const DETAIL_MAX_HEIGHT = 320;
@@ -14,7 +14,7 @@ export function ClampToggle({ open, onToggle }: { open: boolean; onToggle: () =>
       type="button"
       className="sx-clamp-toggle"
       aria-expanded={open}
-      aria-label={open ? t('Collapse', '收起') : t('Expand', '展开')}
+      aria-label={open ? msg('app.block.collapse') : msg('app.block.expand')}
       onClick={(e) => {
         e.stopPropagation();
         onToggle();

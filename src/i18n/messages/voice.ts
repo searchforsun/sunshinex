@@ -112,4 +112,69 @@ export const voiceMessages = defineMessages({
     surface: 'label',
     context: 'Voice pane voice-models section heading',
   },
+  'voice.error.dictationFallback': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when real-time dictation is unavailable and the hook switched to record-and-transcribe',
+  },
+  'voice.error.environment': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when speech recognition is unavailable in the current environment and the browser form is required',
+  },
+  'voice.error.langUnsupported': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when the recognition service does not support the current language',
+  },
+  'voice.error.micDenied': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when microphone permission was denied',
+  },
+  'voice.error.micPage': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when the microphone is unavailable on the current page (HTTPS or localhost required)',
+  },
+  'voice.error.noMic': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when no microphone device was found',
+  },
+  'voice.error.notConfigured': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error pointing at the voice input settings when no voice model is configured',
+  },
+  'voice.error.network': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when the speech service request failed at the network level',
+  },
+  'voice.error.recognitionFailed': {
+    params: {},
+    surface: 'error',
+    context: 'Generic composer voice error when recognition failed without a more specific cause',
+  },
+  'voice.error.streamFallback': {
+    params: { reason: 'string' },
+    surface: 'error',
+    context: 'Composer voice error when streaming transcription failed mid-stream and the hook switched to the fallback engine; reason carries the endpoint error detail',
+  },
+  'voice.error.streamNotStarted': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when the voice model did not start streaming (OpenAI Realtime-compatible endpoint required) and the fallback engine took over',
+  },
+  'voice.error.summonFailed': {
+    params: {},
+    surface: 'error',
+    context: 'Composer voice error when the Windows voice-typing panel could not be summoned',
+  },
+  'voice.error.transcribeFailed': {
+    params: { detail: 'string' },
+    surface: 'error',
+    context: 'Composer voice error carrying the batch transcription failure detail',
+  },
 });

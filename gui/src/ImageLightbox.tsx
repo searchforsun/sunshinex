@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Check, Copy, Download, Minus, Plus, RotateCcw, X } from 'lucide-react';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { COPY_RESET_MS } from './use-copy-feedback';
 
 /**
@@ -84,7 +84,7 @@ export function ImageLightbox({ src, name, onClose }: { src: string; name?: stri
     <div
       className="sx-lightbox"
       role="dialog"
-      aria-label={t('Image viewer', '图片查看')}
+      aria-label={msg('app.lightbox.title')}
       onClick={() => dragRef.current === null && onClose()}
       onWheel={(e) => {
         e.preventDefault();
@@ -113,18 +113,18 @@ export function ImageLightbox({ src, name, onClose }: { src: string; name?: stri
         }}
       />
       <div className="sx-lightbox-bar" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="sx-lightbox-act" aria-label={t('Zoom in', '放大')} data-tip={`${t('Zoom in', '放大')} · +`} onClick={() => zoomBy(SCALE_STEP)}>
+        <button type="button" className="sx-lightbox-act" aria-label={msg('chat.render.zoomIn')} data-tip={`${msg('chat.render.zoomIn')} · +`} onClick={() => zoomBy(SCALE_STEP)}>
           <Plus size={14} strokeWidth={2} aria-hidden="true" />
         </button>
         <span className="sx-lightbox-pct" aria-live="polite">{pct}%</span>
-        <button type="button" className="sx-lightbox-act" aria-label={t('Zoom out', '缩小')} data-tip={`${t('Zoom out', '缩小')} · -`} onClick={() => zoomBy(1 / SCALE_STEP)}>
+        <button type="button" className="sx-lightbox-act" aria-label={msg('chat.render.zoomOut')} data-tip={`${msg('chat.render.zoomOut')} · -`} onClick={() => zoomBy(1 / SCALE_STEP)}>
           <Minus size={14} strokeWidth={2} aria-hidden="true" />
         </button>
         <button
           type="button"
           className="sx-lightbox-act"
-          aria-label={t('Reset zoom', '重置缩放')}
-          data-tip={`${t('Reset zoom', '重置缩放')} · 0`}
+          aria-label={msg('app.lightbox.zoomReset')}
+          data-tip={`${msg('app.lightbox.zoomReset')} · 0`}
           onClick={() => {
             setScale(1);
             setOffset({ x: 0, y: 0 });
@@ -136,17 +136,17 @@ export function ImageLightbox({ src, name, onClose }: { src: string; name?: stri
         <button
           type="button"
           className="sx-lightbox-act"
-          aria-label={copyState === 'ok' ? t('Copied', '已复制') : copyState === 'fail' ? t('Not copied', '未复制') : t('Copy image', '复制图片')}
-          data-tip={copyState === 'ok' ? t('Copied', '已复制') : copyState === 'fail' ? t('Not copied', '未复制') : t('Copy image', '复制图片')}
+          aria-label={copyState === 'ok' ? msg('common.status.copied') : copyState === 'fail' ? msg('app.clipboard.notCopied') : msg('app.lightbox.copyImage')}
+          data-tip={copyState === 'ok' ? msg('common.status.copied') : copyState === 'fail' ? msg('app.clipboard.notCopied') : msg('app.lightbox.copyImage')}
           onClick={copyImage}
         >
           {copyState === 'ok' ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : <Copy size={14} strokeWidth={2} aria-hidden="true" />}
         </button>
-        <a className="sx-lightbox-act" href={src} download={name ?? 'image.png'} aria-label={t('Download', '下载')} data-tip={t('Download', '下载')} role="button" onClick={(e) => e.stopPropagation()}>
+        <a className="sx-lightbox-act" href={src} download={name ?? 'image.png'} aria-label={msg('app.lightbox.download')} data-tip={msg('app.lightbox.download')} role="button" onClick={(e) => e.stopPropagation()}>
           <Download size={14} strokeWidth={2} aria-hidden="true" />
         </a>
         <span className="sx-lightbox-sep" aria-hidden="true" />
-        <button type="button" className="sx-lightbox-act" aria-label={t('Close', '关闭')} data-tip={`${t('Close', '关闭')} · Esc`} onClick={onClose}>
+        <button type="button" className="sx-lightbox-act" aria-label={msg('common.action.close')} data-tip={`${msg('common.action.close')} · Esc`} onClick={onClose}>
           <X size={14} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>

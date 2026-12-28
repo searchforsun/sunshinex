@@ -3,7 +3,7 @@ import type { ComposerEnv } from './edit-composer';
 import type { MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { zoomScale } from '../../ui-zoom';
 import type { Connection } from '../../connection';
 import { fmtTokens as fmtTokensShared, rAFConverge } from '../../ui-util';
@@ -197,7 +197,7 @@ function ChannelEmpty({ platform }: { platform?: string }): JSX.Element {
   return (
     <div className="chat-empty chat-empty-welcome chat-empty-channel" aria-label="chat empty">
       <ChannelIcon size={72} strokeWidth={1.25} className="chat-empty-mark" />
-      <h1 className="welcome-tagline">{t('New session', '新会话')}</h1>
+      <h1 className="welcome-tagline">{msg('welcome.heading.newSession')}</h1>
     </div>
   );
 }
@@ -1657,18 +1657,18 @@ export function MessageList(props: MessageListProps): JSX.Element {
           <div className={`chat-empty chat-empty-welcome${sunxName !== undefined ? ' chat-empty-sunx' : ''}`} aria-label="chat empty">
             {sunxName !== undefined ? <SunxMark size={72} className="chat-empty-mark" /> : <WelcomeLogo />}
             <h1 className="welcome-tagline">
-              {sunxName !== undefined ? t(`Give ${sunxName} a goal`, `给 ${sunxName} 一个目标`) : t('What should we do today?', '今天要做些什么？')}
+              {sunxName !== undefined ? msg('chat.empty.giveGoal', { name: sunxName }) : msg('welcome.composer.tagline')}
             </h1>
           </div>
         ) : entries.length === 0 && sideChat === true ? (
           <div className="chat-empty" aria-label="chat empty">
-            <div className="chat-empty-title">{t('Side chat', '辅助对话')}</div>
-            <div className="chat-empty-hint">{t('Questions here do not affect the main task', '提问不影响主任务')}</div>
+            <div className="chat-empty-title">{msg('tabs.registry.sideChat')}</div>
+            <div className="chat-empty-hint">{msg('composer.dock.phSide')}</div>
           </div>
         ) : null}
         {hiddenCount > 0 && (
           <button type="button" className="chat-earlier" onClick={() => showEarlier()}>
-            {t(`Show ${hiddenCount} earlier entries`, `显示更早的 ${hiddenCount} 条`)}
+            {msg('chat.entry.showEarlier', { n: hiddenCount })}
           </button>
         )}
         {/* 会话流(结构性改造):窗口内条目按「块」渲染——虚拟窗口只挂视口±overscan,
@@ -1693,7 +1693,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
               <span className="run-retrying">{retryNoticeText(retry)}</span>
             ) : (
               <>
-                {usageOn && <span>{t(`${liveSteps} steps`, `${liveSteps} 步`)}</span>}
+                {usageOn && <span>{msg('chat.entry.steps', { n: liveSteps })}</span>}
                 {usageOn && <span>{fmtTokens(liveTokens)}</span>}
               </>
             )}

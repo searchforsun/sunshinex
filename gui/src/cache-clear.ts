@@ -1,4 +1,4 @@
-import { t } from './i18n';
+import { msg } from './i18n';
 import { fmtBytes } from './ui-util';
 import type { CacheClearResp } from './connection-types';
 
@@ -23,7 +23,7 @@ export async function clearCacheAll(conn: { clearCache(categories?: string[]): P
 
 /** 清理结果展示文案单点（失败计数 > freed > 已净，三档；两面同词） */
 export function cacheClearResultText(r: { freed: number; failed: number }): string {
-  if (r.failed > 0) return t(`${r.failed} item(s) failed to clear`, `${r.failed} 项清理失败`);
-  if (r.freed > 0) return t(`Cleared — freed ${fmtBytes(r.freed)}`, `已清理，释放 ${fmtBytes(r.freed)}`);
-  return t('Cache is already clean', '缓存本来就很干净');
+  if (r.failed > 0) return msg('app.cache.cleans', { n: r.failed });
+  if (r.freed > 0) return msg('app.cache.freed', { bytes: fmtBytes(r.freed) });
+  return msg('app.cache.clean');
 }

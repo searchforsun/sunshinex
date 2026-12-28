@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { errText } from './ui-util';
 import { useAutoToast } from './use-auto-toast';
 
@@ -119,7 +119,7 @@ export function useRawEditor(opts: RawEditorOpts): {
     write(content).then(
       () => {
         setSaving(false);
-        showToast(t('Saved — applies to new sessions', '已保存：新建会话起'));
+        showToast(msg('settings.raw.toast.savedNewSessions'));
       },
       (err: unknown) => {
         setSaving(false);

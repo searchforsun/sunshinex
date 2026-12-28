@@ -164,9 +164,9 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
       </div>
       <SearchCatBar
         cats={[
-          { id: 'all', en: msg('common.field.all'), zh: msg('common.field.all') },
-          { id: 'open', en: msg('tabs.tabsearch.catOpen'), zh: msg('tabs.tabsearch.catOpen') },
-          { id: 'closed', en: msg('tabs.tabsearch.catClosed'), zh: msg('tabs.tabsearch.catClosed') },
+          { id: 'all', label: msg('common.field.all') },
+          { id: 'open', label: msg('tabs.tabsearch.catOpen') },
+          { id: 'closed', label: msg('tabs.tabsearch.catClosed') },
         ]}
         active={cat}
         onPick={pickCat}

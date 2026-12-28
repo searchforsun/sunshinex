@@ -1395,6 +1395,11 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Raw pane heading for the advanced raw-editing page',
   },
+  'settings.raw.toast.savedNewSessions': {
+    params: {},
+    surface: 'notice',
+    context: 'Raw editor save toast noting the change applies to newly created sessions only',
+  },
   'settings.resource.new': {
     params: {},
     surface: 'button',

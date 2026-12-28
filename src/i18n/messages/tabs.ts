@@ -723,4 +723,34 @@ export const tabsMessages = defineMessages({
     surface: 'label',
     context: 'Accessible name of the device-emulation viewport width input',
   },
+  'tabs.taskdag.end': {
+    params: {},
+    surface: 'label',
+    context: 'Task DAG terminal node marking where the task chain ends',
+  },
+  'tabs.taskdag.start': {
+    params: {},
+    surface: 'label',
+    context: 'Task DAG terminal node marking where the task chain starts',
+  },
+  'tabs.taskdag.stop': {
+    params: {},
+    surface: 'button',
+    context: 'Inline stop button on a pending/running task DAG node',
+  },
+  'tabs.todo.empty': {
+    params: {},
+    surface: 'notice',
+    context: 'Todo cards tab empty-state title',
+  },
+  'tabs.todo.emptyHint': {
+    params: {},
+    surface: 'notice',
+    context: 'Todo cards tab empty-state hint pointing at the agent todo list',
+  },
+  'tabs.todo.untitled': {
+    params: {},
+    surface: 'label',
+    context: 'Fallback goal line of a todo batch card with no goal title',
+  },
 });

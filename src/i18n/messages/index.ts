@@ -1,9 +1,11 @@
 import type { MessageDefinitions } from '../types';
 import { agentExternalMessages } from './agent-external';
 import { agentMessages } from './agent';
+import { appMessages } from './app';
 import { approvalMessages } from './approval';
 import { artifactsMessages } from './artifacts';
 import { channelMessages } from './channel';
+import { commandMessages } from './commands';
 import { chatMessages } from './chat';
 import { cliMessages } from './cli';
 import { composerMessages } from './composer';
@@ -26,6 +28,7 @@ import { providerMessages } from './provider';
 import { remoteHostMessages } from './remote-host';
 import { scheduleMessages } from './schedule';
 import { settingsMessages } from './settings';
+import { shortcutMessages } from './shortcuts';
 import { sidebarMessages } from './sidebar';
 import { shellMessages } from './shell';
 import { storageMessages } from './storage';
@@ -40,10 +43,12 @@ import { welcomeMessages } from './welcome';
 export const MESSAGES = {
   ...agentMessages,
   ...agentExternalMessages,
+  ...appMessages,
   ...approvalMessages,
   ...artifactsMessages,
   ...channelMessages,
   ...chatMessages,
+  ...commandMessages,
   ...composerMessages,
   ...mcpMessages,
   ...modelMessages,
@@ -65,6 +70,7 @@ export const MESSAGES = {
   ...remoteHostMessages,
   ...scheduleMessages,
   ...settingsMessages,
+  ...shortcutMessages,
   ...shellMessages,
   ...sidebarMessages,
   ...storageMessages,

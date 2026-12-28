@@ -6,6 +6,11 @@ export const scheduleMessages = defineMessages({
     surface: 'button',
     context: 'Schedule page primary button that opens the new-task configuration page',
   },
+  'schedule.action.createExample': {
+    params: {},
+    surface: 'label',
+    context: 'Sample prompt prefilled into the composer when creating a schedule in-chat (menu entry for schedule creation)',
+  },
   'schedule.action.customKeep': {
     params: {},
     surface: 'label',

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { bytesToBase64 } from '../b64';
 import { PcmRecorder } from './pcm-recorder';
 import { VOICE_WAVE_BARS } from './VoiceWaveIndicator';
@@ -223,7 +223,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     // 桌面引擎在 stop 分支收束;此处 Web Speech 起听
     const Ctor = voiceCtor();
     if (Ctor === null) {
-      setError(t('Voice input is not available in this environment — use the browser form (Chrome/Edge)', '当前环境不支持语音识别 — 请用浏览器形态(Chrome/Edge)'));
+      setError(msg('voice.error.environment'));
       return;
     }
     const el = liveRef.current.inputRef.current;
@@ -268,7 +268,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
         if ((e.error === 'network' || e.error === 'service-not-allowed') && typeof deps.conn?.transcribeAudio === 'function') {
           webBatchRef.current = true;
           void startBatch().then((ok) => {
-            if (ok) setError(t('Real-time dictation unavailable — switched to record-and-transcribe; click the mic again to finish', '实时听写不可用 — 已切换录音转写,说完点语音钮收束'));
+            if (ok) setError(msg('voice.error.dictationFallback'));
           });
           return;
         }
@@ -308,7 +308,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     const conn = deps.conn;
     if (conn === undefined || typeof conn.transcribeAudio !== 'function') {
       // 无识别 API 也无转写通道:如实提示(旧降级文案;有通道时 mic/HTTPS 错误在下方各自分流)
-      setError(t('Voice input is not available in this environment — use the browser form (Chrome/Edge)', '当前环境不支持语音识别 — 请用浏览器形态(Chrome/Edge)'));
+      setError(msg('voice.error.environment'));
       return false;
     }
     const el = liveRef.current.inputRef.current;
@@ -326,10 +326,10 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       await rec.start();
     } catch (e) {
       pcmRef.current = null;
-      const msg = e instanceof Error ? e.message : String(e);
+      const raw = e instanceof Error ? e.message : String(e);
       // 权限拒绝/无麦克风:Chromium NotAllowedError/NotFoundError 家族按文案分流,其余原样透出
       // 分流顺序固定:mediaDevices(非安全上下文)先于 device 判定——'mediaDevices' 词面含 'device'
-      setError(/denied|permission/i.test(msg) ? t('Microphone permission denied — allow mic access and retry', '麦克风权限被拒 — 允许麦克风后重试') : /mediaDevices/i.test(msg) ? t('Microphone unavailable on this page — requires HTTPS (or localhost)', '当前页面无法用麦克风 — 需 HTTPS 或本机页面') : /find|not.*available|device/i.test(msg) ? t('No microphone found', '未检测到麦克风') : msg.slice(0, 120));
+      setError(/denied|permission/i.test(raw) ? msg('voice.error.micDenied') : /mediaDevices/i.test(raw) ? msg('voice.error.micPage') : /find|not.*available|device/i.test(raw) ? msg('voice.error.noMic') : raw.slice(0, 120));
       return false;
     }
     rec.onCap = () => {
@@ -359,8 +359,8 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
         compose('');
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(/503|not-configured/i.test(msg) ? t('Voice input not configured — Settings → Voice input', '语音输入未配置 — 设置 → 语音输入') : t('Transcription failed: ', '转写失败：') + msg.slice(0, 100));
+      const raw = e instanceof Error ? e.message : String(e);
+      setError(/503|not-configured/i.test(raw) ? msg('voice.error.notConfigured') : msg('voice.error.transcribeFailed', { detail: raw.slice(0, 100) }));
     } finally {
       setTranscribing(false);
     }
@@ -397,7 +397,8 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       settled = true;
       streamCleanup();
     });
-    const failOver = (copy: { en: string; zh: string }): void => {
+    // key 收窄到字面量联合(msg() 泛型按字面量键推导参数形态;MessageKey 全联合会塌缩 MsgArgs)
+    const failOver = (key: 'voice.error.streamFallback', params: { reason: string }): void => {
       if (settled) return;
       settled = true;
       try { ch.close(); } catch { /* 已死连接 */ }
@@ -405,7 +406,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       // 降级链先行(startBatch 入口清错误面——其自身失败自出 HTTPS/权限文案),落地后补
       // 「不支持流式」切换说明(Web Speech 网络降级同序:降级通知后置)
       streamFallbackRef.current();
-      setError(t(copy.en, copy.zh));
+      setError(msg(key, params));
     };
     ch.onMessage((text) => {
       let f: { kind?: string; text?: string; error?: string; detail?: string };
@@ -431,8 +432,8 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
             settled = true;
             try { ch.close(); } catch { /* 已死连接 */ }
             streamCleanup();
-            const msg = e instanceof Error ? e.message : String(e);
-            setError(/denied|permission/i.test(msg) ? t('Microphone permission denied — allow mic access and retry', '麦克风权限被拒 — 允许麦克风后重试') : /find|not.*available|device/i.test(msg) ? t('No microphone found', '未检测到麦克风') : msg.slice(0, 120));
+            const raw = e instanceof Error ? e.message : String(e);
+            setError(/denied|permission/i.test(raw) ? msg('voice.error.micDenied') : /find|not.*available|device/i.test(raw) ? msg('voice.error.noMic') : raw.slice(0, 120));
           }
         })();
         return;
@@ -454,9 +455,9 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
         return;
       }
       if (f.kind === 'error') {
-        failOver({
-          en: `Streaming transcription failed${f.error !== undefined ? ` (${f.error}${f.detail !== undefined ? `: ${f.detail.slice(0, 80)}` : ''})` : ''} — voice model may not support streaming (OpenAI Realtime required); switched to fallback`,
-          zh: `流式转写失败${f.error !== undefined ? `（${f.error}${f.detail !== undefined ? `：${f.detail.slice(0, 80)}` : ''}）` : ''}——语音模型可能不支持流式(需 OpenAI Realtime 兼容端点)，已切换备用引擎`,
+        failOver('voice.error.streamFallback', {
+          // 错误细节为端点回传技术串(半角括号双语言一致;句式主干的标点差异由词库键承载)
+          reason: f.error !== undefined ? ` (${f.error}${f.detail !== undefined ? `: ${f.detail.slice(0, 80)}` : ''})` : '',
         });
       }
     });
@@ -469,7 +470,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
       try { ch.close(); } catch { /* 已死连接 */ }
       streamCleanup();
       streamFallbackRef.current();
-      setError(t('Voice model did not start streaming (requires an OpenAI Realtime-compatible endpoint) — switched to fallback', '语音模型未进入流式(需 OpenAI Realtime 兼容端点)——已切换备用引擎'));
+      setError(msg('voice.error.streamNotStarted'));
     }, VOICE_STREAM_READY_TIMEOUT_MS);
   }, [deps.conn, deps.streamRecorderFactory, compose, reanchorIfEdited, streamCleanup, pushLevel]);
 
@@ -513,7 +514,7 @@ export function useVoiceInput(deps: VoiceInputDeps): VoiceInput {  const { input
     try {
       br.voiceDictate();
     } catch (e) {
-      setError(t('Failed to summon Windows voice typing', '系统听写唤起失败') + (e instanceof Error ? `: ${e.message.slice(0, 80)}` : ''));
+      setError(msg('voice.error.summonFailed') + (e instanceof Error ? `: ${e.message.slice(0, 80)}` : ''));
     }
   }, []);
 
@@ -667,14 +668,14 @@ function voiceErrorText(code: string): string {
   switch (code) {
     case 'not-allowed':
     case 'service-not-allowed':
-      return t('Microphone permission denied — allow mic access and retry', '麦克风权限被拒 — 允许麦克风后重试');
+      return msg('voice.error.micDenied');
     case 'audio-capture':
-      return t('No microphone found', '未检测到麦克风');
+      return msg('voice.error.noMic');
     case 'network':
-      return t('Speech service network error — check your connection', '语音识别网络异常 — 请检查网络');
+      return msg('voice.error.network');
     case 'language-not-supported':
-      return t('Recognition language not supported', '当前语言不支持识别');
+      return msg('voice.error.langUnsupported');
     default:
-      return t('Voice recognition failed', '语音识别失败');
+      return msg('voice.error.recognitionFailed');
   }
 }

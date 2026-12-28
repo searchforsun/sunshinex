@@ -4,7 +4,7 @@ import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, s
 import type { Components } from 'react-markdown';
 import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
 import { AgentLogo } from '../../components/agent-logo';
-import { t, getLanguage } from '../../i18n';
+import { getLanguage, msg } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
 import { commandRunningLabel } from './ToolEntry';
 import { messageTimeMs } from '../../ui-util';
@@ -87,16 +87,16 @@ function useThrottledValue(value: string, ms: number): string {
  *  ≥1d 「2天 3小时」(运行态行/外置轮品牌行共用;en 恒英文单位)——长任务(361分)不再挤在分钟档。
  *  导出:外置轮品牌行(AgentTranscriptTab)复用同一格式 */
 export function runElapsed(seconds: number): string {
-  if (seconds < 60) return t(`${seconds}s`, `${seconds}秒`);
-  if (seconds < 3600) return t(`${Math.floor(seconds / 60)}m ${seconds % 60}s`, `${Math.floor(seconds / 60)}分 ${seconds % 60}秒`); // G14.185b 分秒之间加间隙
+  if (seconds < 60) return msg('chat.dur.seconds', { seconds });
+  if (seconds < 3600) return msg('chat.dur.minSec', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }); // G14.185b 分秒之间加间隙
   if (seconds < 86_400) {
     const h = Math.floor(seconds / 3600);
     const m = Math.floor((seconds % 3600) / 60);
-    return t(`${h}h ${m}m`, `${h}小时 ${m}分`);
+    return msg('chat.dur.hoursMin', { hours: h, minutes: m });
   }
   const d = Math.floor(seconds / 86_400);
   const h = Math.floor((seconds % 86_400) / 3600);
-  return t(`${d}d ${h}h`, `${d}天 ${h}小时`);
+  return msg('chat.dur.daysHours', { days: d, hours: h });
 }
 
 
@@ -148,9 +148,9 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   // subagent=子智能体;板任务/映射也无出处才回落泛称「后台任务」。中文有名尾段「唤醒」同构随类
   const wakeLead = (() => {
     if (first === undefined) return undefined;
-    if (firstKind === 'exec') return first.name !== undefined ? t('Woken by background command ', '后台命令 ') : t('Woken by background command', '后台命令唤醒');
-    if (firstKind === 'subagent') return first.name !== undefined ? t('Woken by subagent ', '子智能体 ') : t('Woken by subagent', '子智能体唤醒');
-    return first.name !== undefined ? t('Woken by background task ', '后台任务 ') : t('Woken by background task', '后台任务唤醒');
+    if (firstKind === 'exec') return first.name !== undefined ? msg('chat.wake.commandLead') : msg('chat.wake.commandName');
+    if (firstKind === 'subagent') return first.name !== undefined ? msg('chat.wake.subagentLead') : msg('chat.wake.subagentName');
+    return first.name !== undefined ? msg('chat.wake.taskLead') : msg('chat.wake.taskName');
   })();
   const wakePrefix = first !== undefined ? (
     <span className="wake-prefix">
@@ -164,7 +164,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   // (无任务名段无点击),单行 flex 版式与 bg-wake 前缀同族;与 wake 互斥(一轮只属一族)
   const scheduledPrefix = first === undefined && scheduled === true ? (
     <span className="wake-prefix">
-      <span className="wake-lead">{t('Scheduled wake', '定时唤醒')}</span>
+      <span className="wake-lead">{msg('chat.wake.scheduled')}</span>
     </span>
   ) : undefined;
   // 重启自动唤醒前缀(「重启自动唤醒也要和后台任务唤醒一样显示」):restored
@@ -172,7 +172,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   // 变为「中断自动唤醒，运行中 N 秒 >」(run-sep 逗号既有)
   const restoredPrefix = first === undefined && scheduled !== true && restored === true ? (
     <span className="wake-prefix">
-      <span className="wake-lead">{t('Interrupted auto-wake', '中断自动唤醒')}</span>
+      <span className="wake-lead">{msg('chat.wake.interrupted')}</span>
     </span>
   ) : undefined;
   const runPrefix = wakePrefix ?? scheduledPrefix ?? restoredPrefix;
@@ -201,13 +201,13 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
         }
       >
         {runPrefix}
-        {runPrefix !== undefined && <span className="run-sep">{t(', ', '，')}</span>}
+        {runPrefix !== undefined && <span className="run-sep">{msg('chat.entry.comma')}</span>}
         <span className="run-status">
           {entry.stopped === true
-            ? t('Stopped', '已停止')
+            ? msg('schedule.status.stopped')
             : entry.seconds !== undefined
-              ? t(`Worked for ${runElapsed(entry.seconds)}`, `已运行 ${runElapsed(entry.seconds)}`)
-              : t('Worked', '已运行')}
+              ? msg('chat.entry.workedFor', { elapsed: runElapsed(entry.seconds) })
+              : msg('tabs.agenttranscript.worked')}
         </span>
         {onToggle !== undefined && (
           <span className="run-chev" aria-hidden="true">
@@ -242,9 +242,9 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
       }
     >
       {runPrefix}
-      {runPrefix !== undefined && <span className="run-sep">{t(', ', '，')}</span>}
+      {runPrefix !== undefined && <span className="run-sep">{msg('chat.entry.comma')}</span>}
       <span className={`run-status${retry !== undefined ? ' run-retrying' : ''}`}>
-        {retry !== undefined ? retryNoticeText(retry) : t('Working', '运行中')}
+        {retry !== undefined ? retryNoticeText(retry) : msg('chat.entry.working')}
       </span>
       <span className="run-meta" aria-hidden="true">{runElapsed(elapsed)}</span>
       {onToggle !== undefined && (
@@ -309,15 +309,15 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry, foldSc
           {streaming && quiet ? (
             /* 思考流静默=思考已完成:就地定格「思考了 N秒」(真实思考时长,不再走表)——
                与内核封口(streamTs 口径)同值,接棒零跳变 */
-            t(`Thought for ${quietSeconds}s`, `思考了 ${quietSeconds}秒`)
+            msg('chat.entry.thoughtFor', { seconds: quietSeconds })
           ) : streaming ? (
             /* 流光文字(思考行与执行行同语言);秒数向上取整最少 1s(
                「思考最少 1s,向上取整」——亚秒/0 值不再显 0 秒) */
-            <span className="exec-running-text">{t(`Thinking ${Math.max(1, Math.ceil(elapsed ?? 0))}s`, `思考中 ${Math.max(1, Math.ceil(elapsed ?? 0))}秒`)}</span>
+            <span className="exec-running-text">{msg('chat.entry.thinking', { seconds: Math.max(1, Math.ceil(elapsed ?? 0)) })}</span>
           ) : entry.seconds !== undefined ? (
-            t(`Thought for ${Math.max(1, Math.ceil(entry.seconds))}s`, `思考了 ${Math.max(1, Math.ceil(entry.seconds))}秒`)
+            msg('chat.entry.thoughtFor', { seconds: Math.max(1, Math.ceil(entry.seconds)) })
           ) : (
-            t('Thought', '思考')
+            msg('chat.entry.thought')
           )}
         </span>
         {streaming && !open && !quiet && flow !== '' && (
@@ -401,7 +401,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   const office = useUiMode() === 'office';
   /** 改动卡条显隐(普通态不显示,开发者模式缺省开) */
   const changeCards = useChangeCards();
-  const msg = agentMessageOf(entry);
+  const notice = agentMessageOf(entry);
   /** 插入气泡(成员报告/send_message)不支持编辑(「插入会话去掉编辑能力和入口,
    *  包括智能体团队的 send_message」):能力与入口一并撤除——气泡只读,复制保留 */
   const accent = noticeAccentOf(entry);
@@ -434,11 +434,11 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   const tailShown = useThrottledValue(tailMd, throttleMs);
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
-  if (msg !== null) {
+  if (notice !== null) {
     // 与插入档用户胶囊同形(+发送人名可点;无编辑):限高折叠 + 下沿复制。
     // from=leader:点击=定位主对话对应发送气泡
-    const fromLeader = msg.from === 'leader';
-    const fromLabel = fromLeader ? 'leader' : msg.from;
+    const fromLeader = notice.from === 'leader';
+    const fromLabel = fromLeader ? 'leader' : notice.from;
     return (
       <div className="entry entry-user entry-user-insert agent-msg" data-from={fromLabel}>
         <div className="agent-msg-head">
@@ -448,7 +448,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
             <button
               type="button"
               className="agent-msg-from"
-              onClick={() => onOpenLeader({ from: 'leader', text: msg.text })}
+              onClick={() => onOpenLeader({ from: 'leader', text: notice.text })}
             >
               <AgentLogo label={fromLabel} size={16} />
               <span>{fromLabel}</span>
@@ -457,7 +457,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
             <button
               type="button"
               className="agent-msg-from"
-              onClick={() => onOpenAgent(msg.from, msg.from)}
+              onClick={() => onOpenAgent(notice.from, notice.from)}
             >
               <AgentLogo label={fromLabel} size={16} />
               <span>{fromLabel}</span>
@@ -469,17 +469,17 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
             </span>
           )}
         </div>
-        {msg.text !== '' && (
-          <CollapsibleBubble text={msg.text} render={(md) => <div className="agent-msg-text"><PlainUserText md={md} onOpenFile={onOpenFile} /></div>} />
+        {notice.text !== '' && (
+          <CollapsibleBubble text={notice.text} render={(md) => <div className="agent-msg-text"><PlainUserText md={md} onOpenFile={onOpenFile} /></div>} />
         )}
         <div className="user-actions">
           {entry.ts !== undefined && <span className="user-time">{messageTimeMs(entry.ts)}</span>}
           <TipButton
             className="user-action"
-            tip={copied === 'ok' ? t('Copied', '已复制') : copied === 'fail' ? t('Not copied', '未复制') : t('Copy', '复制')}
+            tip={copied === 'ok' ? msg('common.status.copied') : copied === 'fail' ? msg('app.clipboard.notCopied') : msg('common.action.copy')}
             label="Copy"
             icon={copied === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
-            onClick={() => copyText(msg.text)}
+            onClick={() => copyText(notice.text)}
           />
         </div>
       </div>
@@ -505,7 +505,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
             <GitFork size={14} strokeWidth={1.75} aria-hidden="true" />
           </span>
           <div className="entry-md">
-            {t('Content above forked from session', '以上内容分叉自会话')}：
+            {msg('chat.entry.forkedFrom')}：
             <button type="button" className="fork-origin-link" onClick={() => onOpenSession?.(info!.sessionId)}>
               {info!.title}
             </button>

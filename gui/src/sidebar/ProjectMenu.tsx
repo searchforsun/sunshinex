@@ -298,7 +298,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   /** 搜索「操作」分类:本面动作(新建 Sunx)+ App 注入的菜单/页面动作 */
   const searchActions = useMemo<readonly SearchAction[]>(
     () => [
-      { id: 'new-sunx', en: 'New Sunx', zh: '新建 Sunx', run: () => setSunxOpen(true) },
+      { id: 'new-sunx', key: 'welcome.newSunx.title.new', run: () => setSunxOpen(true) },
       ...(props.searchActions ?? []),
     ],
     [props.searchActions],

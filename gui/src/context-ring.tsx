@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { useUsageStats } from './usage-stats';
 import { fmtSpeed, fmtTtftValue } from './ui-util';
 import { useClampedPopup } from './use-clamped-popup';
@@ -44,23 +44,23 @@ interface ContextRingProps {
 function partName(id: string): string {
   switch (id) {
     case 'stable':
-      return t('System', '系统段');
+      return msg('chat.ctx.system');
     case 'instructions':
-      return t('Instructions', '指令快照');
+      return msg('chat.ctx.instructions');
     case 'skills':
-      return t('Skills', '技能快照');
+      return msg('chat.ctx.skills');
     case 'agents':
-      return t('Sub-agents', '子智能体');
+      return msg('composer.plus.subagents');
     case 'teams':
-      return t('Agent teams', '智能体团队');
+      return msg('chat.ctx.teams');
     case 'memory':
-      return t('Memory', '记忆');
+      return msg('chat.ctx.memory');
     case 'compacted':
-      return t('Compacted', '压缩块');
+      return msg('chat.ctx.compacted');
     case 'chain':
-      return t('Chain', '会话链');
+      return msg('chat.ctx.chain');
     case 'skill':
-      return t('Pending skill', '待注入技能');
+      return msg('chat.ctx.pendingSkill');
     default:
       return id;
   }
@@ -128,7 +128,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
       <button
         type="button"
         className="ctx-ring-btn tip-right"
-        aria-label={t('Context usage', '上下文占用')}
+        aria-label={msg('chat.ctx.usage')}
         aria-expanded={open}
         onFocus={() => { if (!isTouchMode()) show(); }}
         onBlur={() => { if (!isTouchMode()) hide(); }}
@@ -160,7 +160,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
           ref={popRef}
           className="sx-menu-pop pill-pop pill-pop-right ctx-pop"
           role="status"
-          aria-label={t('Context details', '上下文详情')}
+          aria-label={msg('chat.ctx.details')}
           onMouseEnter={show}
           onMouseLeave={hide}
         >
@@ -168,7 +168,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
               二轮裁定(参考图):总量一根条(占用率色阶),构成段行改彩色圆点+数值——
               不再每段一根条;数值括号形态;缓存命中率行同括号口径 */}
           <div className="ctx-pop-row">
-            <span className="k">{t('Context', '上下文')}</span>
+            <span className="k">{msg('chat.ctx.label')}</span>
             <span className="v">{`${fmt(used)}/${fmt(win)}(${pct1((used / Math.max(1, win)) * 100)})`}</span>
           </div>
           <div className="ctx-pop-bar" aria-hidden="true">
@@ -191,7 +191,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
           {usageOn && <div className="ctx-pop-sep" />}
           {usageOn && (
             <div className="ctx-pop-row">
-              <span className="k">{t('Turns / Steps', '轮次 / 步数')}</span>
+              <span className="k">{msg('chat.ctx.turnsSteps')}</span>
               <span className="v">{`${runs} / ${steps}`}</span>
             </div>
           )}
@@ -200,13 +200,13 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
               步数行归用量统计开关(关=隐),任一元缺场整行隐藏。TTFT 平均值紧随其后同行区 */}
           {usageOn && fmtSpeed(completionTokens, genMs, ttftMs) !== undefined && (
             <div className="ctx-pop-row">
-              <span className="k">{t('Token speed', 'token 速度')}</span>
+              <span className="k">{msg('chat.ctx.tokenSpeed')}</span>
               <span className="v">{fmtSpeed(completionTokens, genMs, ttftMs)}</span>
             </div>
           )}
           {usageOn && fmtTtftValue(ttftMs, ttftRounds) !== undefined && (
             <div className="ctx-pop-row">
-              <span className="k">{t('TTFT', '首字延迟')}</span>
+              <span className="k">{msg('chat.ctx.ttft')}</span>
               <span className="v">{fmtTtftValue(ttftMs, ttftRounds)}</span>
             </div>
           )}
@@ -214,7 +214,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element {
               关态只隐轮次/步数行与其上分割线,缓存段保持独立分割形态 */}
           <div className="ctx-pop-sep" />
           <div className="ctx-pop-row">
-            <span className="k">{t('Cache hit rate', '缓存命中率')}</span>
+            <span className="k">{msg('chat.ctx.cacheHit')}</span>
             <span className="v">
               {!usageOn
                 ? tokens > 0 ? pct1((cacheTokens / tokens) * 100) : '0.0%'

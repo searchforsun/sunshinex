@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, Check, Clock, RefreshCw } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { markJumpHighlight, shortStampMs, withMinSpin } from '../ui-util';
 import type { Connection } from '../connection';
 import type { TodoBatch } from '../pages/Chat';
@@ -85,7 +85,7 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
           type="button"
           className="sx-changes-act"
           aria-label="refresh"
-          data-tip={refreshing ? t('Refreshing…', '刷新中…') : t('Refresh', '刷新')}
+          data-tip={refreshing ? msg('tabs.board.refreshing') : msg('common.action.refresh')}
           disabled={refreshing}
           onClick={refresh}
         >
@@ -95,8 +95,8 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
       <div className="todo-cards" aria-label="todo cards">
         {view.length === 0 && (
           <BoardEmptyState
-            title={t('No todos yet', '暂无待办')}
-            hint={t("The agent's current todo list will appear here.", '智能体记录的当前待办会显示在这里。')}
+            title={msg('tabs.todo.empty')}
+            hint={msg('tabs.todo.emptyHint')}
           />
         )}
         {[...view].reverse().map((b) => {
@@ -107,8 +107,8 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
               <button type="button" className="todo-card-head" aria-expanded={open} onClick={() => toggle(b.key)}>
                 {open ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
                 <span className="todo-card-count">{`${done}/${b.items.length}`}</span>
-                <span className="todo-card-goal">{b.title !== undefined && b.title !== '' ? b.title : t('Untitled todos', '未命名待办')}</span>
-                <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                <span className="todo-card-goal">{b.title !== undefined && b.title !== '' ? b.title : msg('tabs.todo.untitled')}</span>
+                <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
                   <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
                   {shortStampMs(b.ts)}
                 </span>

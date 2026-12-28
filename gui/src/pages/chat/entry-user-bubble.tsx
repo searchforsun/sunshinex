@@ -2,7 +2,7 @@ import { Fragment, memo, useCallback, useLayoutEffect, useRef, useState } from '
 import { useOpenMemory } from './row-view-memory';
 import type { ReactNode } from 'react';
 import { ArrowUp, Check, Copy, ImageOff, PenLine, X } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { BUBBLE_MAX_HEIGHT, ClampToggle, useClampMotion } from '../../clamp-block';
 import { messageTimeMs, withMinSpin } from '../../ui-util';
 import { useResolvedImages } from '../../images-cache';
@@ -72,8 +72,8 @@ export function ImageMissing({ name, size = 96 }: { name: string; size?: number 
     <span
       className="img-missing"
       role="img"
-      aria-label={t('Image unavailable', '图片不可用')}
-      data-tip={`${t('Image unavailable', '图片不可用')}
+      aria-label={msg('chat.img.unavailable')}
+      data-tip={`${msg('chat.img.unavailable')}
 ${name}`}
       style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, width: size, height: size, borderRadius: 'var(--radius-sm)', border: '1px dashed var(--border)', color: 'var(--fg-secondary)', background: 'color-mix(in srgb, var(--fg-secondary) 6%, transparent)', fontSize: 10, overflow: 'hidden', padding: 4, textAlign: 'center', wordBreak: 'break-all', lineHeight: 1.2 }}
     >
@@ -95,7 +95,7 @@ function UserImageStrip({ conn, root, images, onOpen }: { conn?: Connection | nu
         <img
           key={`${i}:${src.slice(-24)}`}
           src={resolved[i] || src}
-          alt={`${t('Attached image', '附件图片')} ${i + 1}`}
+          alt={`${msg('composer.card.imageAlt')} ${i + 1}`}
           /* 懒加载+异步解码(大截图首滚入视口的主线程解码冻结)——边框/圆角统一在
              app.css .user-img-strip img(明暗主题自适应 color-mix,气泡/输入框/编辑卡同源) */
           loading="lazy"
@@ -209,8 +209,8 @@ function ChannelFromBadge({ from, userId, platform }: { from: string; userId?: s
               <button
                 type="button"
                 className="sx-iconbtn"
-                aria-label={t('Copy user ID', '复制用户 ID')}
-                data-tip={t('Copy user ID', '复制用户 ID')}
+                aria-label={msg('chat.uid.copy')}
+                data-tip={msg('chat.uid.copy')}
                 onClick={(e) => {
                   e.stopPropagation();
                   copy(userId);
@@ -270,7 +270,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
     void loadImages(files).then((imgs) => {
       setDraftImages((cur) => {
         const { images: next, overflow } = appendImages(cur, imgs);
-        if (overflow > 0) setEditHint(t(`Up to ${MAX_IMAGES} images per message`, `每条消息最多 ${MAX_IMAGES} 张图片`));
+        if (overflow > 0) setEditHint(msg('chat.edit.maxImages', { n: MAX_IMAGES }));
         return next;
       });
     });
@@ -291,7 +291,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
     }
     if (rewindOps !== undefined) {
       if (rewindOps.busy()) {
-        setEditHint(t('The session is running. Stop it before editing and resending.', '会话运行中,请先停止再编辑重发'));
+        setEditHint(msg('chat.edit.runningBlocked'));
         return;
       }
       setEditHint('');
@@ -336,7 +336,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
           <ComposerCard
             label="edit message"
             value={draft}
-            placeholder={t('Edit message', '编辑消息')}
+            placeholder={msg('composer.edit.placeholder')}
             onChange={setDraft}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
@@ -352,10 +352,10 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
             onImageOpen={setEditLightbox}
             footRight={
               <div className="composer-pills">
-                <button type="button" className="user-edit-cancel" aria-label="cancel edit" data-tip={t('Cancel', '取消')} onClick={() => setEditing(false)}>
+                <button type="button" className="user-edit-cancel" aria-label="cancel edit" data-tip={msg('common.action.cancel')} onClick={() => setEditing(false)}>
                   <X size={16} strokeWidth={2} aria-hidden="true" />
                 </button>
-                <button type="button" className="send tip-right" aria-label="send edit" data-tip={`${t('Send', '发送')} · Enter`} disabled={editSending} aria-busy={editSending} onClick={sendEdit}>
+                <button type="button" className="send tip-right" aria-label="send edit" data-tip={`${msg('common.action.send')} · Enter`} disabled={editSending} aria-busy={editSending} onClick={sendEdit}>
                   <BusyContent busy={editSending}>
                     <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
                   </BusyContent>
@@ -423,7 +423,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
         {entry.ts !== undefined && <span className="user-time">{messageTimeMs(entry.ts)}</span>}
         <TipButton
           className="user-action"
-          tip={copied === 'ok' ? t('Copied', '已复制') : copied === 'fail' ? t('Not copied', '未复制') : t('Copy', '复制')}
+          tip={copied === 'ok' ? msg('common.status.copied') : copied === 'fail' ? msg('app.clipboard.notCopied') : msg('common.action.copy')}
           label="Copy"
           icon={copied === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
           onClick={copy}
@@ -432,7 +432,7 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
             辅助会话正文与轮内插入档用户气泡均不给编辑——插入=运行中追加的历史,重发会打乱轮序;
             可编辑面只剩常规(非插入)用户气泡 */}
         {onSend !== undefined && sideChat !== true && insert !== true && (
-          <TipButton className="user-action" tip={t('Edit', '编辑')} label="Edit" icon={<PenLine size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={openEdit} />
+          <TipButton className="user-action" tip={msg('common.action.edit')} label="Edit" icon={<PenLine size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={openEdit} />
         )}
       </div>
       {confirmDialog}
