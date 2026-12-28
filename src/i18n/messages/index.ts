@@ -2,6 +2,7 @@ import type { MessageDefinitions } from '../types';
 import { agentExternalMessages } from './agent-external';
 import { agentMessages } from './agent';
 import { approvalMessages } from './approval';
+import { artifactsMessages } from './artifacts';
 import { channelMessages } from './channel';
 import { chatMessages } from './chat';
 import { cliMessages } from './cli';
@@ -14,6 +15,7 @@ import { filesMessages } from './files';
 import { mcpMessages } from './mcp';
 import { modelMessages } from './model';
 import { noticeMessages } from './notices';
+import { planMessages } from './plan';
 import { pluginMessages } from './plugin';
 import { projectOpsMessages } from './project-ops';
 import { projectSelectMessages } from './project-select';
@@ -29,6 +31,7 @@ import { storageMessages } from './storage';
 import { sunxMessages } from './sunx';
 import { teamMessages } from './team';
 import { tabsMessages } from './tabs';
+import { toolMessages } from './tool';
 import { tuiMessages } from './tui';
 import { voiceMessages } from './voice';
 import { welcomeMessages } from './welcome';
@@ -37,6 +40,7 @@ export const MESSAGES = {
   ...agentMessages,
   ...agentExternalMessages,
   ...approvalMessages,
+  ...artifactsMessages,
   ...channelMessages,
   ...chatMessages,
   ...composerMessages,
@@ -49,6 +53,7 @@ export const MESSAGES = {
   ...exposeMessages,
   ...filesMessages,
   ...noticeMessages,
+  ...planMessages,
   ...pluginMessages,
   ...projectOpsMessages,
   ...projectSelectMessages,
@@ -64,6 +69,7 @@ export const MESSAGES = {
   ...sunxMessages,
   ...teamMessages,
   ...tabsMessages,
+  ...toolMessages,
   ...tuiMessages,
   ...voiceMessages,
   ...welcomeMessages,

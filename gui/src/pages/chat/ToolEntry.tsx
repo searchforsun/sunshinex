@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { useNumberSetMemory, useOpenMemory } from './row-view-memory';
 import { Fragment, memo, useEffect, useState } from 'react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import type { ChatEntry } from '../../chat-reducer';
 import type { Connection } from '../../connection';
 import { FileIcon } from '../../file-icon';
@@ -226,20 +226,20 @@ export const ToolEntryView = memo(function ToolEntryView({
   const waitLineVerb = toolName === 'task_wait' && !office
     ? (kind: 'exec' | 'subagent' | undefined): string => {
         if (executing) {
-          if (kind === 'exec') return t('Waiting for background commands', '正在等待后台命令');
-          if (kind === 'subagent') return t('Waiting for subagents', '正在等待子智能体');
-          return t('Waiting for tasks', '正在等待任务');
+          if (kind === 'exec') return msg('tool.wait.runningExec');
+          if (kind === 'subagent') return msg('tool.wait.runningAgent');
+          return msg('tool.wait.runningAny');
         }
-        if (kind === 'exec') return t('Waited for background commands', '等待后台命令');
-        if (kind === 'subagent') return t('Waited for subagents', '等待子智能体');
-        return t('Wait for task', '等待任务');
+        if (kind === 'exec') return msg('tool.wait.doneExec');
+        if (kind === 'subagent') return msg('tool.wait.doneAgent');
+        return msg('tool.name.task-wait');
       }
     : undefined;
   /** 整行动词(null=等全部在跑,类不可辨):等待后台任务;运行态由 runningLabel 分型(正在等待后台任务) */
   const waitVerb = toolName === 'task_wait' && !office
     ? (() => {
         const c = waitClassOf(input.taskIds, taskAgentOf);
-        if (c === 'mixed' || c === 'any') return t('Waiting on background tasks', '等待后台任务');
+        if (c === 'mixed' || c === 'any') return msg('tool.wait.mixed');
         return undefined;
       })()
     : undefined;
@@ -338,7 +338,7 @@ export const ToolEntryView = memo(function ToolEntryView({
       <span className="exec-running-text">
         {executing && toolName === 'spawn' && spawnAgentName !== '' && onOpenAgent !== undefined ? (
           <>
-            {t('Subagent', '子智能体')}
+            {msg('tool.name.spawn')}
             <span
               role="button"
               tabIndex={-1}
@@ -686,7 +686,7 @@ export const ToolEntryView = memo(function ToolEntryView({
       ) : !hideTargetWhileRunning && toolName === 'task_wait' ? (
         /* G14.167 null=等全部在跑(显式数组的逐目标行走 collapsed 首分支,不经此处) */
         <span className="tool-file-base tool-cmd">
-          {' '}{Array.isArray(input.taskIds) ? '' : t('all background tasks', '全部后台任务')}
+          {' '}{Array.isArray(input.taskIds) ? '' : msg('tool.wait.allBackgroundTasks')}
         </span>
       ) : !hideTargetWhileRunning && toolName === 'agent_team_task_wait' ? (
         /* 板等待:链接开智能体团队定位对应任务卡(与 task_wait 后台账本分立) */
@@ -716,7 +716,7 @@ export const ToolEntryView = memo(function ToolEntryView({
               ? waitTasks.map((x) => x.name).join(', ')
               : Array.isArray(input.taskIds)
                 ? ''
-                : t('all board tasks', '全部团队任务')}
+                : msg('tool.wait.allBoardTasks')}
           </span>
         )
       ) : !hideTargetWhileRunning && toolName === 'dispatch_task' && dispatchLabel !== '' ? (

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { Clock, NotebookPen } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { Connection } from '../connection';
 import { shortStampMs } from '../ui-util';
 import { useFetch } from '../use-fetch';
@@ -36,7 +36,7 @@ export function PlansTab({
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {data !== null && data.length === 0 && (
-        <BoardEmptyState title={t('No plans yet', '还没有计划')} hint={t('Plans from the agent will appear here.', '智能体生成的计划会显示在这里。')} />
+        <BoardEmptyState title={msg('plan.tab.empty')} hint={msg('plan.tab.emptyHint')} />
       )}
       {data !== null && data.length > 0 && (
         <ul className="mem-list">
@@ -55,7 +55,7 @@ export function PlansTab({
                     if (e.key === 'Enter') onOpenFile(pl.path);
                   }}
                 >
-                  {pl.name === '' ? t('Untitled plan', '未命名计划') : pl.name}
+                  {pl.name === '' ? msg('plan.tab.untitled') : pl.name}
                 </span>
                 <span className="mem-date"><Clock size={14} strokeWidth={1.75} aria-hidden="true" />{shortStampMs(pl.mtime)}</span>
               </div>

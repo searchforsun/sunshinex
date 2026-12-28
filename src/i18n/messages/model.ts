@@ -2,7 +2,7 @@ import { defineMessages } from '../define';
 
 /**
  * 模型域（P4b 批11）：模型弹层（gui/src/model-menu——会话模型 pill、欢迎页与定时任务配置
- * 共用）的用户可见文案。思考强度档位名（effort-slider EFFORT_LABELS 查表）按同文复用
+ * 共用）的用户可见文案。思考强度档位名（effort-slider EFFORT_LABEL_KEYS 查表）按同文复用
  * settings.effort.* 与 settings.value.effort.none，本域不重复登记。
  */
 export const modelMessages = defineMessages({

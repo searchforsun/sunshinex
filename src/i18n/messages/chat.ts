@@ -3,7 +3,8 @@ import { defineMessages } from '../define';
 /**
  * 会话域（P4b 批11）：会话输入 dock 周边的调度/挂起/确认面——队列条（SteerQueue，chat.steer）、
  * 挂起审批与问询卡（PendingCards，chat.pending）、回退二次确认弹窗（rewind-confirm，chat.rewind）、
- * 权限档菜单与 full-access 升档确认（mode-menu/full-access-confirm，chat.mode）的用户可见文案。
+ * 权限档菜单与 full-access 升档确认（mode-menu/full-access-confirm，chat.mode）、md 渲染 chrome
+ * 与 diff 折叠条/run 尾条（md-render/diff-lines/RunFooter，chat.render）的用户可见文案。
  * 权限档「Full access」标签与设置页同文复用 settings.permission.fullAccess；Allow/Deny 复用
  * approval.action、Queued 复用 common.status、Cancel/Delete 复用 common.action，本域不重复登记。
  */
@@ -97,6 +98,106 @@ export const chatMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Approval-card subject fallback when the request carries no subject',
+  },
+  'chat.render.codePreview': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the code block preview dialog',
+  },
+  'chat.render.copyTable': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the md table copy button',
+  },
+  'chat.render.diffCollapse': {
+    params: {},
+    surface: 'button',
+    context: 'Fold bar that collapses an expanded diff hunk',
+  },
+  'chat.render.diffExpand': {
+    params: { count: 'number' },
+    surface: 'button',
+    context: 'Fold bar that expands a collapsible diff hunk',
+  },
+  'chat.render.diffUnchanged': {
+    params: { count: 'number' },
+    surface: 'notice',
+    context: 'Static truncation bar listing the omitted unchanged diff lines',
+  },
+  'chat.render.expandAll': {
+    params: { count: 'number' },
+    surface: 'button',
+    context: 'Fold bar of an over-threshold code block with its total line count',
+  },
+  'chat.render.mermaidPreview': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the mermaid lightbox dialog',
+  },
+  'chat.render.previewTable': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the md table preview button',
+  },
+  'chat.render.resetView': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the mermaid lightbox reset-view button',
+  },
+  'chat.render.runFork': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the run footer fork button',
+  },
+  'chat.render.runSteps': {
+    params: { count: 'number' },
+    surface: 'label',
+    context: 'Run footer step count',
+  },
+  'chat.render.runChangesAria': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the run changes bar',
+  },
+  'chat.render.runFilesChanged': {
+    params: { count: 'number' },
+    surface: 'label',
+    context: 'Run changes bar toggle with the changed file count',
+  },
+  'chat.render.runOverwritten': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of a change row overwritten by a later turn',
+  },
+  'chat.render.runRevertAll': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the run changes bar revert-all button',
+  },
+  'chat.render.runUndo': {
+    params: {},
+    surface: 'label',
+    context: 'Visible text of the run changes undo buttons',
+  },
+  'chat.render.tablePreview': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the md table preview dialog',
+  },
+  'chat.render.zoom': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the mermaid zoom button',
+  },
+  'chat.render.zoomIn': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the mermaid lightbox zoom-in button',
+  },
+  'chat.render.zoomOut': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the mermaid lightbox zoom-out button',
   },
   'chat.rewind.bodyResend': {
     params: {},

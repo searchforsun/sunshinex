@@ -1,4 +1,4 @@
-import { t } from './i18n';
+import { msg } from './i18n';
 import { useMemo, useState } from 'react';
 import { ChevronUp, MoreHorizontal } from 'lucide-react';
 import { highlightCode } from './highlight';
@@ -228,7 +228,7 @@ export function DiffLines({
       onClick={() => setExpanded((s) => new Set(s).add(segKey))}
     >
       <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
-      <span>{t(`${count} unchanged lines`, `展开 ${count} 行未变更`)}</span>
+      <span>{msg('chat.render.diffExpand', { count })}</span>
     </button>
   );
   const unfoldBar = (segKey: number): JSX.Element => (
@@ -242,7 +242,7 @@ export function DiffLines({
       })}
     >
       <ChevronUp size={14} strokeWidth={1.75} aria-hidden="true" />
-      <span>{t('collapse', '收起')}</span>
+      <span>{msg('chat.render.diffCollapse')}</span>
     </button>
   );
   let key = 0;
@@ -262,7 +262,7 @@ export function DiffLines({
           return (
             <div key={`f${segKey}`} className="diff-fold static">
               <MoreHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{t(`${seg.rows.length} unchanged lines`, `${seg.rows.length} 行未变更`)}</span>
+              <span>{msg('chat.render.diffUnchanged', { count: seg.rows.length })}</span>
             </div>
           );
         }

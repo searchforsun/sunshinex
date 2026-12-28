@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { FullAccessConfirmDialog } from '../../composer/full-access-confirm';
 import ReactMarkdown from 'react-markdown';
 import { NotebookPen, ShieldCheck, Unlock } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { BusyContent } from '../../components/busy';
 import { buildMdComponents, keepUrl, MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS } from './md-render';
 
@@ -57,14 +57,14 @@ export function PlanCard({ doc, name, path, onOpenFile, onDecide, mode = 'plan' 
         <span className="card-head-icon">
           <NotebookPen size={15} strokeWidth={1.75} aria-hidden="true" />
         </span>
-        <div className="card-title">{t('Plan approval', '计划确认')}</div>
+        <div className="card-title">{msg('plan.card.title')}</div>
         {name !== undefined && name !== '' ? (
           path !== undefined && onOpenFile !== undefined ? (
             <span
               role="button"
               tabIndex={-1}
               className="card-title plan-name-link"
-              data-tip={t('Open plan file', '打开计划文件')}
+              data-tip={msg('plan.action.openFile')}
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenFile(path);
@@ -92,7 +92,7 @@ export function PlanCard({ doc, name, path, onOpenFile, onDecide, mode = 'plan' 
           className="plan-card-feedback-input"
           rows={2}
           value={feedback}
-          placeholder={t('What should change? (optional — Enter re-plans with feedback)', '需要调整什么？（可不填——Enter 带反馈重新计划）')}
+          placeholder={msg('plan.card.feedbackPlaceholder')}
           onChange={(e) => setFeedback(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -110,33 +110,33 @@ export function PlanCard({ doc, name, path, onOpenFile, onDecide, mode = 'plan' 
           实施钮=「{图标} 实施」双域统一(档名后缀撤下,hover 显落档说明),取消/重新计划纯文字;容器查询 <480px 隐文字纯图标,再窄 flex-wrap 换行 */}
       <div className="card-actions">
         <button type="button" disabled={pending !== null} aria-busy={pending === 'cancel'} onClick={() => decide('cancel', { approved: false })}>
-          <BusyContent busy={pending === 'cancel'}>{t('Cancel', '取消')}</BusyContent>
+          <BusyContent busy={pending === 'cancel'}>{msg('common.action.cancel')}</BusyContent>
         </button>
         <button type="button" disabled={pending !== null || feedback.trim() === ''} aria-busy={pending === 'replan'} onClick={sendRePlan}>
-          <BusyContent busy={pending === 'replan'}>{t('Re-plan', '重新计划')}</BusyContent>
+          <BusyContent busy={pending === 'replan'}>{msg('plan.card.replan')}</BusyContent>
         </button>
         {writable ? (
-          <button type="button" className="primary" disabled={pending !== null} aria-busy={pending === 'impl'} data-tip={mode === 'full-access' ? t('Implement under full access', '在完全访问下实施') : t('Implement under workspace edits', '在工作区编辑下实施')} onClick={() => decide('impl', { approved: true, mode })}>
+          <button type="button" className="primary" disabled={pending !== null} aria-busy={pending === 'impl'} data-tip={mode === 'full-access' ? msg('plan.card.implFullAccess') : msg('plan.card.implAcceptEdits')} onClick={() => decide('impl', { approved: true, mode })}>
             <BusyContent busy={pending === 'impl'}>
               {mode === 'full-access' ? <Unlock size={14} strokeWidth={2} aria-hidden="true" className="ico-warn" /> : <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />}
-              <span className="btn-label">{t('Implement', '实施')}</span>
+              <span className="btn-label">{msg('plan.card.implement')}</span>
             </BusyContent>
           </button>
         ) : (
           <>
             {/* 实施钮=「{图标} 实施」:档名后缀撤下——落档说明收进 hover
                 (data-tip 全局 tooltip;可访问名=aria-label,与 hover 文案同源) */}
-            <button type="button" className="primary" disabled={pending !== null} aria-busy={pending === 'impl-edit'} aria-label={t('Implement under workspace edits', '在工作区编辑下实施')} data-tip={t('Implement under workspace edits', '在工作区编辑下实施')} onClick={() => decide('impl-edit', { approved: true, mode: 'acceptEdits' })}>
+            <button type="button" className="primary" disabled={pending !== null} aria-busy={pending === 'impl-edit'} aria-label={msg('plan.card.implAcceptEdits')} data-tip={msg('plan.card.implAcceptEdits')} onClick={() => decide('impl-edit', { approved: true, mode: 'acceptEdits' })}>
               <BusyContent busy={pending === 'impl-edit'}>
                 <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
-                <span className="btn-label">{t('Implement', '实施')}</span>
+                <span className="btn-label">{msg('plan.card.implement')}</span>
               </BusyContent>
             </button>
-            <button type="button" className="primary" disabled={pending !== null} aria-busy={pending === 'impl-fa'} aria-label={t('Implement under full access', '在完全访问下实施')} data-tip={t('Implement under full access', '在完全访问下实施')} onClick={() => setFaConfirmOpen(true)}>
+            <button type="button" className="primary" disabled={pending !== null} aria-busy={pending === 'impl-fa'} aria-label={msg('plan.card.implFullAccess')} data-tip={msg('plan.card.implFullAccess')} onClick={() => setFaConfirmOpen(true)}>
               <BusyContent busy={pending === 'impl-fa'}>
                 {/* 完全访问=黄图标警示(「图标显示黄色就可以」——整钮黄退役) */}
                 <Unlock size={14} strokeWidth={2} aria-hidden="true" className="ico-warn" />
-                <span className="btn-label">{t('Implement', '实施')}</span>
+                <span className="btn-label">{msg('plan.card.implement')}</span>
               </BusyContent>
             </button>
           </>

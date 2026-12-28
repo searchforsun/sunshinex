@@ -477,6 +477,86 @@
         "text": "待确认"
       }
     },
+    "artifacts.kind.data": {
+      "en": {
+        "text": "Data"
+      },
+      "zh": {
+        "text": "数据"
+      }
+    },
+    "artifacts.kind.document": {
+      "en": {
+        "text": "Document"
+      },
+      "zh": {
+        "text": "文档"
+      }
+    },
+    "artifacts.kind.slides": {
+      "en": {
+        "text": "Slides"
+      },
+      "zh": {
+        "text": "演示"
+      }
+    },
+    "artifacts.kind.spreadsheet": {
+      "en": {
+        "text": "Spreadsheet"
+      },
+      "zh": {
+        "text": "表格"
+      }
+    },
+    "artifacts.kind.website": {
+      "en": {
+        "text": "Website"
+      },
+      "zh": {
+        "text": "网站"
+      }
+    },
+    "artifacts.page.empty": {
+      "en": {
+        "text": "No artifacts yet"
+      },
+      "zh": {
+        "text": "暂无产物"
+      }
+    },
+    "artifacts.page.emptyHint": {
+      "en": {
+        "text": "Files and links the assistant produces will appear here."
+      },
+      "zh": {
+        "text": "助手产出的文件和链接会显示在这里。"
+      }
+    },
+    "artifacts.strip.all": {
+      "en": {
+        "text": "All artifacts"
+      },
+      "zh": {
+        "text": "全部产物"
+      }
+    },
+    "artifacts.strip.openInTerminal": {
+      "en": {
+        "text": "Open in terminal"
+      },
+      "zh": {
+        "text": "终端打开"
+      }
+    },
+    "artifacts.strip.systemBrowser": {
+      "en": {
+        "text": "System browser"
+      },
+      "zh": {
+        "text": "系统浏览器"
+      }
+    },
     "channel.action.advanced": {
       "en": {
         "text": "Advanced"
@@ -1563,6 +1643,166 @@
       },
       "zh": {
         "text": "(无标题)"
+      }
+    },
+    "chat.render.codePreview": {
+      "en": {
+        "text": "Code preview"
+      },
+      "zh": {
+        "text": "代码预览"
+      }
+    },
+    "chat.render.copyTable": {
+      "en": {
+        "text": "Copy table"
+      },
+      "zh": {
+        "text": "复制表格"
+      }
+    },
+    "chat.render.diffCollapse": {
+      "en": {
+        "text": "collapse"
+      },
+      "zh": {
+        "text": "收起"
+      }
+    },
+    "chat.render.diffExpand": {
+      "en": {
+        "text": "{count} unchanged lines"
+      },
+      "zh": {
+        "text": "展开 {count} 行未变更"
+      }
+    },
+    "chat.render.diffUnchanged": {
+      "en": {
+        "text": "{count} unchanged lines"
+      },
+      "zh": {
+        "text": "{count} 行未变更"
+      }
+    },
+    "chat.render.expandAll": {
+      "en": {
+        "text": "Collapsed, {count} lines · Expand all"
+      },
+      "zh": {
+        "text": "已折叠，共 {count} 行 · 展开全部"
+      }
+    },
+    "chat.render.mermaidPreview": {
+      "en": {
+        "text": "Mermaid preview"
+      },
+      "zh": {
+        "text": "Mermaid 预览"
+      }
+    },
+    "chat.render.previewTable": {
+      "en": {
+        "text": "Preview table"
+      },
+      "zh": {
+        "text": "预览表格"
+      }
+    },
+    "chat.render.resetView": {
+      "en": {
+        "text": "Reset view"
+      },
+      "zh": {
+        "text": "复位"
+      }
+    },
+    "chat.render.runChangesAria": {
+      "en": {
+        "text": "run changes"
+      },
+      "zh": {
+        "text": "本轮改动"
+      }
+    },
+    "chat.render.runFilesChanged": {
+      "en": {
+        "text": "{count} files changed"
+      },
+      "zh": {
+        "text": "{count} 个文件改动"
+      }
+    },
+    "chat.render.runFork": {
+      "en": {
+        "text": "Fork"
+      },
+      "zh": {
+        "text": "分叉"
+      }
+    },
+    "chat.render.runOverwritten": {
+      "en": {
+        "text": "Overwritten by a later turn — view only"
+      },
+      "zh": {
+        "text": "后续轮次已覆盖，只能查看"
+      }
+    },
+    "chat.render.runRevertAll": {
+      "en": {
+        "text": "Revert all changes in this turn"
+      },
+      "zh": {
+        "text": "撤销本轮全部改动"
+      }
+    },
+    "chat.render.runSteps": {
+      "en": {
+        "text": "{count} steps"
+      },
+      "zh": {
+        "text": "{count} 步"
+      }
+    },
+    "chat.render.runUndo": {
+      "en": {
+        "text": "Undo"
+      },
+      "zh": {
+        "text": "撤销"
+      }
+    },
+    "chat.render.tablePreview": {
+      "en": {
+        "text": "Table preview"
+      },
+      "zh": {
+        "text": "表格预览"
+      }
+    },
+    "chat.render.zoom": {
+      "en": {
+        "text": "Zoom"
+      },
+      "zh": {
+        "text": "放大"
+      }
+    },
+    "chat.render.zoomIn": {
+      "en": {
+        "text": "Zoom in"
+      },
+      "zh": {
+        "text": "放大"
+      }
+    },
+    "chat.render.zoomOut": {
+      "en": {
+        "text": "Zoom out"
+      },
+      "zh": {
+        "text": "缩小"
       }
     },
     "chat.rewind.bodyResend": {
@@ -4652,6 +4892,86 @@
       },
       "zh": {
         "text": "恢复轮跳过：会话忙"
+      }
+    },
+    "plan.action.openFile": {
+      "en": {
+        "text": "Open plan file"
+      },
+      "zh": {
+        "text": "打开计划文件"
+      }
+    },
+    "plan.card.feedbackPlaceholder": {
+      "en": {
+        "text": "What should change? (optional — Enter re-plans with feedback)"
+      },
+      "zh": {
+        "text": "需要调整什么？（可不填——Enter 带反馈重新计划）"
+      }
+    },
+    "plan.card.implAcceptEdits": {
+      "en": {
+        "text": "Implement under workspace edits"
+      },
+      "zh": {
+        "text": "在工作区编辑下实施"
+      }
+    },
+    "plan.card.implFullAccess": {
+      "en": {
+        "text": "Implement under full access"
+      },
+      "zh": {
+        "text": "在完全访问下实施"
+      }
+    },
+    "plan.card.implement": {
+      "en": {
+        "text": "Implement"
+      },
+      "zh": {
+        "text": "实施"
+      }
+    },
+    "plan.card.replan": {
+      "en": {
+        "text": "Re-plan"
+      },
+      "zh": {
+        "text": "重新计划"
+      }
+    },
+    "plan.card.title": {
+      "en": {
+        "text": "Plan approval"
+      },
+      "zh": {
+        "text": "计划确认"
+      }
+    },
+    "plan.tab.empty": {
+      "en": {
+        "text": "No plans yet"
+      },
+      "zh": {
+        "text": "还没有计划"
+      }
+    },
+    "plan.tab.emptyHint": {
+      "en": {
+        "text": "Plans from the agent will appear here."
+      },
+      "zh": {
+        "text": "智能体生成的计划会显示在这里。"
+      }
+    },
+    "plan.tab.untitled": {
+      "en": {
+        "text": "Untitled plan"
+      },
+      "zh": {
+        "text": "未命名计划"
       }
     },
     "plugin.aria.toolToggles": {
@@ -12204,6 +12524,1966 @@
       },
       "zh": {
         "text": "无匹配智能体"
+      }
+    },
+    "tool.body.awaitingDecision": {
+      "en": {
+        "text": "Awaiting user decision"
+      },
+      "zh": {
+        "text": "等待用户裁决"
+      }
+    },
+    "tool.body.empty": {
+      "en": {
+        "text": "(empty)"
+      },
+      "zh": {
+        "text": "（空）"
+      }
+    },
+    "tool.body.emptyList": {
+      "en": {
+        "text": "(empty list)"
+      },
+      "zh": {
+        "text": "（空清单）"
+      }
+    },
+    "tool.body.noResult": {
+      "en": {
+        "text": "(no result)"
+      },
+      "zh": {
+        "text": "(无结果)"
+      }
+    },
+    "tool.body.openChangesTab": {
+      "en": {
+        "text": "Open changes tab"
+      },
+      "zh": {
+        "text": "打开改动标签"
+      }
+    },
+    "tool.body.plan": {
+      "en": {
+        "text": "Plan"
+      },
+      "zh": {
+        "text": "计划"
+      }
+    },
+    "tool.body.previewInFileTab": {
+      "en": {
+        "text": "Preview in file tab"
+      },
+      "zh": {
+        "text": "在文件标签预览"
+      }
+    },
+    "tool.body.skipped": {
+      "en": {
+        "text": "Skipped"
+      },
+      "zh": {
+        "text": "已跳过"
+      }
+    },
+    "tool.body.targetGroup": {
+      "en": {
+        "text": "Target group"
+      },
+      "zh": {
+        "text": "目标群"
+      }
+    },
+    "tool.body.targetSunx": {
+      "en": {
+        "text": "Target Sunx"
+      },
+      "zh": {
+        "text": "目标 Sunx"
+      }
+    },
+    "tool.body.waitingAnswer": {
+      "en": {
+        "text": "Waiting for answer"
+      },
+      "zh": {
+        "text": "等待回答"
+      }
+    },
+    "tool.group.editedFiles": {
+      "en": {
+        "text": "Edited files"
+      },
+      "zh": {
+        "text": "修改了文件"
+      }
+    },
+    "tool.group.inspect": {
+      "en": {
+        "text": "Read files ×{count}"
+      },
+      "zh": {
+        "text": "查阅了 {count} 次文件"
+      }
+    },
+    "tool.group.loadedSkills": {
+      "en": {
+        "text": "Loaded skills"
+      },
+      "zh": {
+        "text": "加载了技能"
+      }
+    },
+    "tool.group.ranCommands": {
+      "en": {
+        "text": "Ran commands"
+      },
+      "zh": {
+        "text": "运行了命令"
+      }
+    },
+    "tool.group.readFiles": {
+      "en": {
+        "text": "Read files"
+      },
+      "zh": {
+        "text": "查阅了文件"
+      }
+    },
+    "tool.group.savedMemory": {
+      "en": {
+        "text": "Saved memory"
+      },
+      "zh": {
+        "text": "保存了记忆"
+      }
+    },
+    "tool.group.searchedKb": {
+      "en": {
+        "text": "Searched knowledge base"
+      },
+      "zh": {
+        "text": "检索了知识库"
+      }
+    },
+    "tool.group.switchedWorktree": {
+      "en": {
+        "text": "Switched worktree"
+      },
+      "zh": {
+        "text": "切换了工作树"
+      }
+    },
+    "tool.group.updatedTodos": {
+      "en": {
+        "text": "Updated todos"
+      },
+      "zh": {
+        "text": "更新了待办"
+      }
+    },
+    "tool.group.usedTools": {
+      "en": {
+        "text": "Used tools"
+      },
+      "zh": {
+        "text": "调用了工具"
+      }
+    },
+    "tool.group.wait": {
+      "en": {
+        "text": "Waited on tasks ×{count}"
+      },
+      "zh": {
+        "text": "等待了 {count} 项任务"
+      }
+    },
+    "tool.group.waitAgent": {
+      "en": {
+        "text": "Waited on subagents ×{count}"
+      },
+      "zh": {
+        "text": "等待子智能体 ×{count}"
+      }
+    },
+    "tool.group.waitExec": {
+      "en": {
+        "text": "Waited on background commands ×{count}"
+      },
+      "zh": {
+        "text": "等待后台命令 ×{count}"
+      }
+    },
+    "tool.group.waitMixed": {
+      "en": {
+        "text": "Waited on background tasks ×{count}"
+      },
+      "zh": {
+        "text": "等待后台任务 ×{count}"
+      }
+    },
+    "tool.group.waitedOnTasks": {
+      "en": {
+        "text": "Waited on tasks"
+      },
+      "zh": {
+        "text": "等待了任务"
+      }
+    },
+    "tool.group.websearch": {
+      "en": {
+        "text": "Searched the web ×{count}"
+      },
+      "zh": {
+        "text": "搜索了 {count} 次网页"
+      }
+    },
+    "tool.media.image": {
+      "en": {
+        "text": "Tool image"
+      },
+      "zh": {
+        "text": "工具图片"
+      }
+    },
+    "tool.media.loading": {
+      "en": {
+        "text": "loading image…"
+      },
+      "zh": {
+        "text": "图片加载中…"
+      }
+    },
+    "tool.media.unavailable": {
+      "en": {
+        "text": "image unavailable"
+      },
+      "zh": {
+        "text": "图片不可用"
+      }
+    },
+    "tool.name.agent-team-task-stop": {
+      "en": {
+        "text": "Stop team task"
+      },
+      "zh": {
+        "text": "停止团队任务"
+      }
+    },
+    "tool.name.agent-team-task-wait": {
+      "en": {
+        "text": "Wait for team task"
+      },
+      "zh": {
+        "text": "等待团队任务"
+      }
+    },
+    "tool.name.app": {
+      "en": {
+        "text": "Switch app"
+      },
+      "zh": {
+        "text": "切换应用"
+      }
+    },
+    "tool.name.ask-question": {
+      "en": {
+        "text": "Ask"
+      },
+      "zh": {
+        "text": "提问"
+      }
+    },
+    "tool.name.assign": {
+      "en": {
+        "text": "Assign"
+      },
+      "zh": {
+        "text": "分派"
+      }
+    },
+    "tool.name.browser-annotate": {
+      "en": {
+        "text": "Annotate"
+      },
+      "zh": {
+        "text": "页面标注"
+      }
+    },
+    "tool.name.browser-check": {
+      "en": {
+        "text": "Check"
+      },
+      "zh": {
+        "text": "勾选"
+      }
+    },
+    "tool.name.browser-click": {
+      "en": {
+        "text": "Click"
+      },
+      "zh": {
+        "text": "点击"
+      }
+    },
+    "tool.name.browser-close": {
+      "en": {
+        "text": "Close page"
+      },
+      "zh": {
+        "text": "关闭页面"
+      }
+    },
+    "tool.name.browser-console-clear": {
+      "en": {
+        "text": "Clear console"
+      },
+      "zh": {
+        "text": "清控制台"
+      }
+    },
+    "tool.name.browser-console-messages": {
+      "en": {
+        "text": "Console"
+      },
+      "zh": {
+        "text": "读控制台"
+      }
+    },
+    "tool.name.browser-cookie-clear": {
+      "en": {
+        "text": "Clear cookies"
+      },
+      "zh": {
+        "text": "清 Cookie"
+      }
+    },
+    "tool.name.browser-cookie-delete": {
+      "en": {
+        "text": "Delete cookie"
+      },
+      "zh": {
+        "text": "删 Cookie"
+      }
+    },
+    "tool.name.browser-cookie-get": {
+      "en": {
+        "text": "Get cookie"
+      },
+      "zh": {
+        "text": "读 Cookie"
+      }
+    },
+    "tool.name.browser-cookie-list": {
+      "en": {
+        "text": "Cookie list"
+      },
+      "zh": {
+        "text": "Cookie 列表"
+      }
+    },
+    "tool.name.browser-cookie-set": {
+      "en": {
+        "text": "Set cookie"
+      },
+      "zh": {
+        "text": "设 Cookie"
+      }
+    },
+    "tool.name.browser-drag": {
+      "en": {
+        "text": "Drag"
+      },
+      "zh": {
+        "text": "拖拽"
+      }
+    },
+    "tool.name.browser-drop": {
+      "en": {
+        "text": "Drop"
+      },
+      "zh": {
+        "text": "拖放"
+      }
+    },
+    "tool.name.browser-emulate-media": {
+      "en": {
+        "text": "Emulate media"
+      },
+      "zh": {
+        "text": "模拟媒体"
+      }
+    },
+    "tool.name.browser-evaluate": {
+      "en": {
+        "text": "Evaluate"
+      },
+      "zh": {
+        "text": "执行脚本"
+      }
+    },
+    "tool.name.browser-file-upload": {
+      "en": {
+        "text": "Upload file"
+      },
+      "zh": {
+        "text": "上传文件"
+      }
+    },
+    "tool.name.browser-fill": {
+      "en": {
+        "text": "Fill"
+      },
+      "zh": {
+        "text": "填充"
+      }
+    },
+    "tool.name.browser-fill-form": {
+      "en": {
+        "text": "Fill form"
+      },
+      "zh": {
+        "text": "填表单"
+      }
+    },
+    "tool.name.browser-find": {
+      "en": {
+        "text": "Find"
+      },
+      "zh": {
+        "text": "查找"
+      }
+    },
+    "tool.name.browser-generate-locator": {
+      "en": {
+        "text": "Locator"
+      },
+      "zh": {
+        "text": "生成定位器"
+      }
+    },
+    "tool.name.browser-get-config": {
+      "en": {
+        "text": "Browser config"
+      },
+      "zh": {
+        "text": "读浏览器配置"
+      }
+    },
+    "tool.name.browser-handle-dialog": {
+      "en": {
+        "text": "Handle dialog"
+      },
+      "zh": {
+        "text": "处理对话框"
+      }
+    },
+    "tool.name.browser-hide-highlight": {
+      "en": {
+        "text": "Clear highlight"
+      },
+      "zh": {
+        "text": "清高亮"
+      }
+    },
+    "tool.name.browser-highlight": {
+      "en": {
+        "text": "Highlight"
+      },
+      "zh": {
+        "text": "高亮元素"
+      }
+    },
+    "tool.name.browser-hover": {
+      "en": {
+        "text": "Hover"
+      },
+      "zh": {
+        "text": "悬停"
+      }
+    },
+    "tool.name.browser-install": {
+      "en": {
+        "text": "Install browser"
+      },
+      "zh": {
+        "text": "安装浏览器"
+      }
+    },
+    "tool.name.browser-keydown": {
+      "en": {
+        "text": "Key down"
+      },
+      "zh": {
+        "text": "按下"
+      }
+    },
+    "tool.name.browser-keyup": {
+      "en": {
+        "text": "Key up"
+      },
+      "zh": {
+        "text": "松开"
+      }
+    },
+    "tool.name.browser-localstorage-clear": {
+      "en": {
+        "text": "Clear local storage"
+      },
+      "zh": {
+        "text": "清本地存储"
+      }
+    },
+    "tool.name.browser-localstorage-delete": {
+      "en": {
+        "text": "Delete local storage"
+      },
+      "zh": {
+        "text": "删本地存储"
+      }
+    },
+    "tool.name.browser-localstorage-get": {
+      "en": {
+        "text": "Get local storage"
+      },
+      "zh": {
+        "text": "读本地存储"
+      }
+    },
+    "tool.name.browser-localstorage-list": {
+      "en": {
+        "text": "Local storage list"
+      },
+      "zh": {
+        "text": "列本地存储"
+      }
+    },
+    "tool.name.browser-localstorage-set": {
+      "en": {
+        "text": "Set local storage"
+      },
+      "zh": {
+        "text": "写本地存储"
+      }
+    },
+    "tool.name.browser-mouse-click-xy": {
+      "en": {
+        "text": "Click at"
+      },
+      "zh": {
+        "text": "坐标点击"
+      }
+    },
+    "tool.name.browser-mouse-down": {
+      "en": {
+        "text": "Mouse down"
+      },
+      "zh": {
+        "text": "按下鼠标"
+      }
+    },
+    "tool.name.browser-mouse-drag-xy": {
+      "en": {
+        "text": "Drag at"
+      },
+      "zh": {
+        "text": "坐标拖拽"
+      }
+    },
+    "tool.name.browser-mouse-move-xy": {
+      "en": {
+        "text": "Move mouse"
+      },
+      "zh": {
+        "text": "移动鼠标"
+      }
+    },
+    "tool.name.browser-mouse-up": {
+      "en": {
+        "text": "Mouse up"
+      },
+      "zh": {
+        "text": "松开鼠标"
+      }
+    },
+    "tool.name.browser-mouse-wheel": {
+      "en": {
+        "text": "Wheel"
+      },
+      "zh": {
+        "text": "滚轮"
+      }
+    },
+    "tool.name.browser-navigate": {
+      "en": {
+        "text": "Open page"
+      },
+      "zh": {
+        "text": "打开网页"
+      }
+    },
+    "tool.name.browser-navigate-back": {
+      "en": {
+        "text": "Back"
+      },
+      "zh": {
+        "text": "网页后退"
+      }
+    },
+    "tool.name.browser-navigate-forward": {
+      "en": {
+        "text": "Forward"
+      },
+      "zh": {
+        "text": "网页前进"
+      }
+    },
+    "tool.name.browser-network-clear": {
+      "en": {
+        "text": "Clear network"
+      },
+      "zh": {
+        "text": "清网络记录"
+      }
+    },
+    "tool.name.browser-network-request": {
+      "en": {
+        "text": "Request detail"
+      },
+      "zh": {
+        "text": "看网络请求"
+      }
+    },
+    "tool.name.browser-network-requests": {
+      "en": {
+        "text": "Network requests"
+      },
+      "zh": {
+        "text": "网络请求"
+      }
+    },
+    "tool.name.browser-network-state-set": {
+      "en": {
+        "text": "Set network state"
+      },
+      "zh": {
+        "text": "设网络状态"
+      }
+    },
+    "tool.name.browser-pdf": {
+      "en": {
+        "text": "Export PDF"
+      },
+      "zh": {
+        "text": "导出 PDF"
+      }
+    },
+    "tool.name.browser-pdf-save": {
+      "en": {
+        "text": "Save PDF"
+      },
+      "zh": {
+        "text": "存为 PDF"
+      }
+    },
+    "tool.name.browser-press-key": {
+      "en": {
+        "text": "Press key"
+      },
+      "zh": {
+        "text": "按键"
+      }
+    },
+    "tool.name.browser-press-sequentially": {
+      "en": {
+        "text": "Type keys"
+      },
+      "zh": {
+        "text": "逐键输入"
+      }
+    },
+    "tool.name.browser-reload": {
+      "en": {
+        "text": "Reload"
+      },
+      "zh": {
+        "text": "刷新页面"
+      }
+    },
+    "tool.name.browser-resize": {
+      "en": {
+        "text": "Resize"
+      },
+      "zh": {
+        "text": "调整窗口"
+      }
+    },
+    "tool.name.browser-resume": {
+      "en": {
+        "text": "Resume"
+      },
+      "zh": {
+        "text": "恢复执行"
+      }
+    },
+    "tool.name.browser-route": {
+      "en": {
+        "text": "Set route"
+      },
+      "zh": {
+        "text": "设路由拦截"
+      }
+    },
+    "tool.name.browser-route-list": {
+      "en": {
+        "text": "Route list"
+      },
+      "zh": {
+        "text": "路由列表"
+      }
+    },
+    "tool.name.browser-run-code-unsafe": {
+      "en": {
+        "text": "Run code"
+      },
+      "zh": {
+        "text": "运行代码"
+      }
+    },
+    "tool.name.browser-screenshot": {
+      "en": {
+        "text": "Screenshot"
+      },
+      "zh": {
+        "text": "网页截图"
+      }
+    },
+    "tool.name.browser-select": {
+      "en": {
+        "text": "Select"
+      },
+      "zh": {
+        "text": "选择"
+      }
+    },
+    "tool.name.browser-select-option": {
+      "en": {
+        "text": "Select option"
+      },
+      "zh": {
+        "text": "选下拉项"
+      }
+    },
+    "tool.name.browser-sessionstorage-clear": {
+      "en": {
+        "text": "Clear session storage"
+      },
+      "zh": {
+        "text": "清会话存储"
+      }
+    },
+    "tool.name.browser-sessionstorage-delete": {
+      "en": {
+        "text": "Delete session storage"
+      },
+      "zh": {
+        "text": "删会话存储"
+      }
+    },
+    "tool.name.browser-sessionstorage-get": {
+      "en": {
+        "text": "Get session storage"
+      },
+      "zh": {
+        "text": "读会话存储"
+      }
+    },
+    "tool.name.browser-sessionstorage-list": {
+      "en": {
+        "text": "Session storage list"
+      },
+      "zh": {
+        "text": "列会话存储"
+      }
+    },
+    "tool.name.browser-sessionstorage-set": {
+      "en": {
+        "text": "Set session storage"
+      },
+      "zh": {
+        "text": "写会话存储"
+      }
+    },
+    "tool.name.browser-set-storage-state": {
+      "en": {
+        "text": "Set storage state"
+      },
+      "zh": {
+        "text": "设存储状态"
+      }
+    },
+    "tool.name.browser-snapshot": {
+      "en": {
+        "text": "Snapshot"
+      },
+      "zh": {
+        "text": "页面快照"
+      }
+    },
+    "tool.name.browser-start-recording": {
+      "en": {
+        "text": "Start recording"
+      },
+      "zh": {
+        "text": "开始录制"
+      }
+    },
+    "tool.name.browser-start-tracing": {
+      "en": {
+        "text": "Start tracing"
+      },
+      "zh": {
+        "text": "开始追踪"
+      }
+    },
+    "tool.name.browser-start-video": {
+      "en": {
+        "text": "Start video"
+      },
+      "zh": {
+        "text": "开始录屏"
+      }
+    },
+    "tool.name.browser-stop-recording": {
+      "en": {
+        "text": "Stop recording"
+      },
+      "zh": {
+        "text": "停止录制"
+      }
+    },
+    "tool.name.browser-stop-tracing": {
+      "en": {
+        "text": "Stop tracing"
+      },
+      "zh": {
+        "text": "停止追踪"
+      }
+    },
+    "tool.name.browser-stop-video": {
+      "en": {
+        "text": "Stop video"
+      },
+      "zh": {
+        "text": "停止录屏"
+      }
+    },
+    "tool.name.browser-storage-state": {
+      "en": {
+        "text": "Storage state"
+      },
+      "zh": {
+        "text": "读存储状态"
+      }
+    },
+    "tool.name.browser-tab-list": {
+      "en": {
+        "text": "Tab list"
+      },
+      "zh": {
+        "text": "标签列表"
+      }
+    },
+    "tool.name.browser-tab-new": {
+      "en": {
+        "text": "New tab"
+      },
+      "zh": {
+        "text": "新建标签"
+      }
+    },
+    "tool.name.browser-tab-select": {
+      "en": {
+        "text": "Select tab"
+      },
+      "zh": {
+        "text": "切换标签"
+      }
+    },
+    "tool.name.browser-tab-update": {
+      "en": {
+        "text": "Update tab"
+      },
+      "zh": {
+        "text": "更新标签"
+      }
+    },
+    "tool.name.browser-tabs": {
+      "en": {
+        "text": "Tabs"
+      },
+      "zh": {
+        "text": "标签管理"
+      }
+    },
+    "tool.name.browser-take-screenshot": {
+      "en": {
+        "text": "Screenshot"
+      },
+      "zh": {
+        "text": "网页截图"
+      }
+    },
+    "tool.name.browser-type": {
+      "en": {
+        "text": "Type"
+      },
+      "zh": {
+        "text": "输入"
+      }
+    },
+    "tool.name.browser-uncheck": {
+      "en": {
+        "text": "Uncheck"
+      },
+      "zh": {
+        "text": "取消勾选"
+      }
+    },
+    "tool.name.browser-unroute": {
+      "en": {
+        "text": "Remove route"
+      },
+      "zh": {
+        "text": "撤路由"
+      }
+    },
+    "tool.name.browser-verify-element-visible": {
+      "en": {
+        "text": "Verify element"
+      },
+      "zh": {
+        "text": "验证元素可见"
+      }
+    },
+    "tool.name.browser-verify-list-visible": {
+      "en": {
+        "text": "Verify list"
+      },
+      "zh": {
+        "text": "验证列表可见"
+      }
+    },
+    "tool.name.browser-verify-text-visible": {
+      "en": {
+        "text": "Verify text"
+      },
+      "zh": {
+        "text": "验证文本可见"
+      }
+    },
+    "tool.name.browser-verify-value": {
+      "en": {
+        "text": "Verify value"
+      },
+      "zh": {
+        "text": "验证取值"
+      }
+    },
+    "tool.name.browser-video-chapter": {
+      "en": {
+        "text": "Video chapter"
+      },
+      "zh": {
+        "text": "视频章节"
+      }
+    },
+    "tool.name.browser-video-hide-actions": {
+      "en": {
+        "text": "Hide actions"
+      },
+      "zh": {
+        "text": "隐藏操作标注"
+      }
+    },
+    "tool.name.browser-video-show-actions": {
+      "en": {
+        "text": "Show actions"
+      },
+      "zh": {
+        "text": "显示操作标注"
+      }
+    },
+    "tool.name.browser-wait-for": {
+      "en": {
+        "text": "Wait for"
+      },
+      "zh": {
+        "text": "等待至"
+      }
+    },
+    "tool.name.browser-webmcp-call": {
+      "en": {
+        "text": "Call page MCP"
+      },
+      "zh": {
+        "text": "调页面 MCP"
+      }
+    },
+    "tool.name.browser-webmcp-list": {
+      "en": {
+        "text": "Page MCP list"
+      },
+      "zh": {
+        "text": "列页面 MCP"
+      }
+    },
+    "tool.name.click": {
+      "en": {
+        "text": "Click"
+      },
+      "zh": {
+        "text": "点击"
+      }
+    },
+    "tool.name.create-agent-team": {
+      "en": {
+        "text": "Create agent team"
+      },
+      "zh": {
+        "text": "创建智能体团队"
+      }
+    },
+    "tool.name.create-agent-team-task": {
+      "en": {
+        "text": "Create team task"
+      },
+      "zh": {
+        "text": "创建团队任务"
+      }
+    },
+    "tool.name.create-agent-teammate": {
+      "en": {
+        "text": "Create team member"
+      },
+      "zh": {
+        "text": "创建团队成员"
+      }
+    },
+    "tool.name.dispatch-task": {
+      "en": {
+        "text": "Dispatch task"
+      },
+      "zh": {
+        "text": "分派任务"
+      }
+    },
+    "tool.name.drag": {
+      "en": {
+        "text": "Drag"
+      },
+      "zh": {
+        "text": "拖拽"
+      }
+    },
+    "tool.name.exec": {
+      "en": {
+        "text": "Exec"
+      },
+      "zh": {
+        "text": "执行"
+      }
+    },
+    "tool.name.exit-plan": {
+      "en": {
+        "text": "Submit plan"
+      },
+      "zh": {
+        "text": "提交计划"
+      }
+    },
+    "tool.name.get-agent-team-board": {
+      "en": {
+        "text": "View team board"
+      },
+      "zh": {
+        "text": "查看团队看板"
+      }
+    },
+    "tool.name.get-task": {
+      "en": {
+        "text": "Read task"
+      },
+      "zh": {
+        "text": "读取任务"
+      }
+    },
+    "tool.name.glob": {
+      "en": {
+        "text": "Glob"
+      },
+      "zh": {
+        "text": "查找"
+      }
+    },
+    "tool.name.grep": {
+      "en": {
+        "text": "Grep"
+      },
+      "zh": {
+        "text": "搜索"
+      }
+    },
+    "tool.name.kb-search": {
+      "en": {
+        "text": "Search knowledge base"
+      },
+      "zh": {
+        "text": "检索知识库"
+      }
+    },
+    "tool.name.key": {
+      "en": {
+        "text": "Key"
+      },
+      "zh": {
+        "text": "按键"
+      }
+    },
+    "tool.name.list-sunx-peers": {
+      "en": {
+        "text": "List Sunx peers"
+      },
+      "zh": {
+        "text": "发现 Sunx"
+      }
+    },
+    "tool.name.load-agent-teams": {
+      "en": {
+        "text": "Load agent teams"
+      },
+      "zh": {
+        "text": "加载智能体团队"
+      }
+    },
+    "tool.name.load-subagent": {
+      "en": {
+        "text": "Load subagent"
+      },
+      "zh": {
+        "text": "加载子智能体"
+      }
+    },
+    "tool.name.memory-write": {
+      "en": {
+        "text": "Save memory"
+      },
+      "zh": {
+        "text": "保存记忆"
+      }
+    },
+    "tool.name.probe": {
+      "en": {
+        "text": "Probe"
+      },
+      "zh": {
+        "text": "探测"
+      }
+    },
+    "tool.name.read": {
+      "en": {
+        "text": "Read"
+      },
+      "zh": {
+        "text": "读取"
+      }
+    },
+    "tool.name.report-artifacts": {
+      "en": {
+        "text": "Register artifacts"
+      },
+      "zh": {
+        "text": "登记产物"
+      }
+    },
+    "tool.name.schedule-task": {
+      "en": {
+        "text": "Schedule task"
+      },
+      "zh": {
+        "text": "定时分派"
+      }
+    },
+    "tool.name.schedule-wakeup": {
+      "en": {
+        "text": "Schedule wake-up"
+      },
+      "zh": {
+        "text": "定时唤醒"
+      }
+    },
+    "tool.name.screenshot": {
+      "en": {
+        "text": "Screenshot"
+      },
+      "zh": {
+        "text": "截屏"
+      }
+    },
+    "tool.name.scroll": {
+      "en": {
+        "text": "Scroll"
+      },
+      "zh": {
+        "text": "滚动"
+      }
+    },
+    "tool.name.send-agent-team-message": {
+      "en": {
+        "text": "Send team message"
+      },
+      "zh": {
+        "text": "发送团队消息"
+      }
+    },
+    "tool.name.send-sunx-messages": {
+      "en": {
+        "text": "Message Sunx"
+      },
+      "zh": {
+        "text": "发送 Sunx 消息"
+      }
+    },
+    "tool.name.set-dependency": {
+      "en": {
+        "text": "Set dependency"
+      },
+      "zh": {
+        "text": "设置依赖"
+      }
+    },
+    "tool.name.skill": {
+      "en": {
+        "text": "Load skill"
+      },
+      "zh": {
+        "text": "加载技能"
+      }
+    },
+    "tool.name.spawn": {
+      "en": {
+        "text": "Subagent"
+      },
+      "zh": {
+        "text": "子智能体"
+      }
+    },
+    "tool.name.task-status": {
+      "en": {
+        "text": "Task status"
+      },
+      "zh": {
+        "text": "任务状态"
+      }
+    },
+    "tool.name.task-stop": {
+      "en": {
+        "text": "Stop task"
+      },
+      "zh": {
+        "text": "停止任务"
+      }
+    },
+    "tool.name.task-wait": {
+      "en": {
+        "text": "Wait for task"
+      },
+      "zh": {
+        "text": "等待任务"
+      }
+    },
+    "tool.name.todo-write": {
+      "en": {
+        "text": "Update todos"
+      },
+      "zh": {
+        "text": "更新待办"
+      }
+    },
+    "tool.name.type": {
+      "en": {
+        "text": "Type"
+      },
+      "zh": {
+        "text": "输入"
+      }
+    },
+    "tool.name.uia-snapshot": {
+      "en": {
+        "text": "UI snapshot"
+      },
+      "zh": {
+        "text": "界面快照"
+      }
+    },
+    "tool.name.update-agent-team-task": {
+      "en": {
+        "text": "Update team task"
+      },
+      "zh": {
+        "text": "更新团队任务"
+      }
+    },
+    "tool.name.wait": {
+      "en": {
+        "text": "Wait"
+      },
+      "zh": {
+        "text": "等待"
+      }
+    },
+    "tool.name.wait-for": {
+      "en": {
+        "text": "Wait for"
+      },
+      "zh": {
+        "text": "等待至"
+      }
+    },
+    "tool.name.webfetch": {
+      "en": {
+        "text": "Fetch"
+      },
+      "zh": {
+        "text": "抓取"
+      }
+    },
+    "tool.name.window-list": {
+      "en": {
+        "text": "Window list"
+      },
+      "zh": {
+        "text": "窗口列表"
+      }
+    },
+    "tool.name.worktree": {
+      "en": {
+        "text": "Worktree"
+      },
+      "zh": {
+        "text": "工作树"
+      }
+    },
+    "tool.name.write": {
+      "en": {
+        "text": "Write"
+      },
+      "zh": {
+        "text": "写入"
+      }
+    },
+    "tool.op.assign": {
+      "en": {
+        "text": "Assigning {name}"
+      },
+      "zh": {
+        "text": "正在分派 {name}"
+      }
+    },
+    "tool.op.get-task": {
+      "en": {
+        "text": "Reading task {name}"
+      },
+      "zh": {
+        "text": "正在读取任务 {name}"
+      }
+    },
+    "tool.op.set-dependency": {
+      "en": {
+        "text": "Setting dependency of {name}"
+      },
+      "zh": {
+        "text": "正在设置依赖 {name}"
+      }
+    },
+    "tool.op.task-stop": {
+      "en": {
+        "text": "Stopping {name}"
+      },
+      "zh": {
+        "text": "正在停止 {name}"
+      }
+    },
+    "tool.op.update-agent-team-task": {
+      "en": {
+        "text": "Updating {name}"
+      },
+      "zh": {
+        "text": "正在更新 {name}"
+      }
+    },
+    "tool.running.agent-team-task-stop": {
+      "en": {
+        "text": "Stopping team task"
+      },
+      "zh": {
+        "text": "正在停止团队任务"
+      }
+    },
+    "tool.running.agent-team-task-wait": {
+      "en": {
+        "text": "Waiting for team tasks"
+      },
+      "zh": {
+        "text": "正在等待团队任务"
+      }
+    },
+    "tool.running.ask-question": {
+      "en": {
+        "text": "Waiting for answer"
+      },
+      "zh": {
+        "text": "正在等待回答"
+      }
+    },
+    "tool.running.assign": {
+      "en": {
+        "text": "Assigning task"
+      },
+      "zh": {
+        "text": "正在分派任务"
+      }
+    },
+    "tool.running.cmd.archive": {
+      "en": {
+        "text": "Archiving session"
+      },
+      "zh": {
+        "text": "归档会话"
+      }
+    },
+    "tool.running.cmd.compact": {
+      "en": {
+        "text": "Compacting context"
+      },
+      "zh": {
+        "text": "上下文压缩中"
+      }
+    },
+    "tool.running.cmd.context": {
+      "en": {
+        "text": "Inspecting context"
+      },
+      "zh": {
+        "text": "检查上下文"
+      }
+    },
+    "tool.running.cmd.delete": {
+      "en": {
+        "text": "Deleting session"
+      },
+      "zh": {
+        "text": "删除会话"
+      }
+    },
+    "tool.running.cmd.memory": {
+      "en": {
+        "text": "Listing memories"
+      },
+      "zh": {
+        "text": "查询记忆"
+      }
+    },
+    "tool.running.cmd.memory-gc": {
+      "en": {
+        "text": "Consolidating memory"
+      },
+      "zh": {
+        "text": "整理记忆"
+      }
+    },
+    "tool.running.cmd.memory-off": {
+      "en": {
+        "text": "Disabling memory"
+      },
+      "zh": {
+        "text": "关闭记忆"
+      }
+    },
+    "tool.running.cmd.memory-on": {
+      "en": {
+        "text": "Enabling memory"
+      },
+      "zh": {
+        "text": "开启记忆"
+      }
+    },
+    "tool.running.cmd.memory-rm": {
+      "en": {
+        "text": "Removing memory"
+      },
+      "zh": {
+        "text": "删除记忆"
+      }
+    },
+    "tool.running.cmd.plan": {
+      "en": {
+        "text": "Preparing plan"
+      },
+      "zh": {
+        "text": "准备计划"
+      }
+    },
+    "tool.running.cmd.skills-rm": {
+      "en": {
+        "text": "Removing learned skill"
+      },
+      "zh": {
+        "text": "删除学习技能"
+      }
+    },
+    "tool.running.cmd.status": {
+      "en": {
+        "text": "Querying status"
+      },
+      "zh": {
+        "text": "查询状态"
+      }
+    },
+    "tool.running.cmd.unarchive": {
+      "en": {
+        "text": "Unarchiving session"
+      },
+      "zh": {
+        "text": "取消归档"
+      }
+    },
+    "tool.running.create-agent-team": {
+      "en": {
+        "text": "Creating team"
+      },
+      "zh": {
+        "text": "正在创建智能体团队"
+      }
+    },
+    "tool.running.create-agent-team-named": {
+      "en": {
+        "text": "Creating team {name}"
+      },
+      "zh": {
+        "text": "正在创建智能体团队 {name}"
+      }
+    },
+    "tool.running.create-agent-team-task": {
+      "en": {
+        "text": "Creating team task"
+      },
+      "zh": {
+        "text": "正在创建团队任务"
+      }
+    },
+    "tool.running.create-agent-team-task-named": {
+      "en": {
+        "text": "Creating team task {name}"
+      },
+      "zh": {
+        "text": "正在创建团队任务 {name}"
+      }
+    },
+    "tool.running.create-agent-teammate": {
+      "en": {
+        "text": "Creating member"
+      },
+      "zh": {
+        "text": "正在创建团队成员"
+      }
+    },
+    "tool.running.create-agent-teammate-named": {
+      "en": {
+        "text": "Creating member {name}"
+      },
+      "zh": {
+        "text": "正在创建团队成员 {name}"
+      }
+    },
+    "tool.running.dispatch-task": {
+      "en": {
+        "text": "Dispatching task"
+      },
+      "zh": {
+        "text": "正在分派任务"
+      }
+    },
+    "tool.running.edit": {
+      "en": {
+        "text": "Editing file"
+      },
+      "zh": {
+        "text": "正在编辑"
+      }
+    },
+    "tool.running.exec": {
+      "en": {
+        "text": "Running command"
+      },
+      "zh": {
+        "text": "正在执行"
+      }
+    },
+    "tool.running.exit-plan": {
+      "en": {
+        "text": "Presenting plan"
+      },
+      "zh": {
+        "text": "正在提交计划"
+      }
+    },
+    "tool.running.generic": {
+      "en": {
+        "text": "Running"
+      },
+      "zh": {
+        "text": "正在执行"
+      }
+    },
+    "tool.running.get-agent-team-board": {
+      "en": {
+        "text": "Reading team board"
+      },
+      "zh": {
+        "text": "正在查看团队看板"
+      }
+    },
+    "tool.running.get-task": {
+      "en": {
+        "text": "Reading task"
+      },
+      "zh": {
+        "text": "正在读取任务"
+      }
+    },
+    "tool.running.glob": {
+      "en": {
+        "text": "Searching files"
+      },
+      "zh": {
+        "text": "正在搜索文件"
+      }
+    },
+    "tool.running.grep": {
+      "en": {
+        "text": "Searching"
+      },
+      "zh": {
+        "text": "正在搜索"
+      }
+    },
+    "tool.running.kb-search": {
+      "en": {
+        "text": "Searching knowledge base"
+      },
+      "zh": {
+        "text": "正在检索知识库"
+      }
+    },
+    "tool.running.list-sunx-peers": {
+      "en": {
+        "text": "Listing Sunx peers"
+      },
+      "zh": {
+        "text": "正在发现 Sunx"
+      }
+    },
+    "tool.running.mcp": {
+      "en": {
+        "text": "Calling {name}"
+      },
+      "zh": {
+        "text": "正在调用 {name}"
+      }
+    },
+    "tool.running.memory-write": {
+      "en": {
+        "text": "Saving memory"
+      },
+      "zh": {
+        "text": "正在保存记忆"
+      }
+    },
+    "tool.running.probe": {
+      "en": {
+        "text": "Probing"
+      },
+      "zh": {
+        "text": "正在探测"
+      }
+    },
+    "tool.running.read": {
+      "en": {
+        "text": "Reading file"
+      },
+      "zh": {
+        "text": "正在读取文件"
+      }
+    },
+    "tool.running.schedule-task": {
+      "en": {
+        "text": "Scheduling task"
+      },
+      "zh": {
+        "text": "正在设置定时分派"
+      }
+    },
+    "tool.running.schedule-wakeup": {
+      "en": {
+        "text": "Scheduling wake-up"
+      },
+      "zh": {
+        "text": "正在设置定时唤醒"
+      }
+    },
+    "tool.running.send-agent-team-message": {
+      "en": {
+        "text": "Sending team message"
+      },
+      "zh": {
+        "text": "正在发送团队消息"
+      }
+    },
+    "tool.running.send-agent-team-message-named": {
+      "en": {
+        "text": "Sending team message to {name}"
+      },
+      "zh": {
+        "text": "正在发送团队消息给 {name}"
+      }
+    },
+    "tool.running.send-sunx-messages": {
+      "en": {
+        "text": "Messaging Sunx"
+      },
+      "zh": {
+        "text": "正在发送 Sunx 消息"
+      }
+    },
+    "tool.running.set-dependency": {
+      "en": {
+        "text": "Setting dependency"
+      },
+      "zh": {
+        "text": "正在设置依赖"
+      }
+    },
+    "tool.running.skill": {
+      "en": {
+        "text": "Loading skill"
+      },
+      "zh": {
+        "text": "正在加载技能"
+      }
+    },
+    "tool.running.skill-named": {
+      "en": {
+        "text": "Loading skill {name}"
+      },
+      "zh": {
+        "text": "正在加载技能 {name}"
+      }
+    },
+    "tool.running.spawn-named": {
+      "en": {
+        "text": "Subagent {name}"
+      },
+      "zh": {
+        "text": "子智能体 {name}"
+      }
+    },
+    "tool.running.task-status": {
+      "en": {
+        "text": "Checking task"
+      },
+      "zh": {
+        "text": "正在查看任务"
+      }
+    },
+    "tool.running.task-stop": {
+      "en": {
+        "text": "Stopping task"
+      },
+      "zh": {
+        "text": "正在停止任务"
+      }
+    },
+    "tool.running.task-wait": {
+      "en": {
+        "text": "Waiting for background tasks"
+      },
+      "zh": {
+        "text": "正在等待后台任务"
+      }
+    },
+    "tool.running.todo-write": {
+      "en": {
+        "text": "Updating todos"
+      },
+      "zh": {
+        "text": "正在更新待办"
+      }
+    },
+    "tool.running.update-agent-team-task": {
+      "en": {
+        "text": "Updating team task"
+      },
+      "zh": {
+        "text": "正在更新团队任务"
+      }
+    },
+    "tool.running.webfetch": {
+      "en": {
+        "text": "Fetching page"
+      },
+      "zh": {
+        "text": "正在抓取网页"
+      }
+    },
+    "tool.running.websearch": {
+      "en": {
+        "text": "Searching the web"
+      },
+      "zh": {
+        "text": "正在搜索网页"
+      }
+    },
+    "tool.running.worktree": {
+      "en": {
+        "text": "Preparing worktree"
+      },
+      "zh": {
+        "text": "正在准备工作树"
+      }
+    },
+    "tool.running.write": {
+      "en": {
+        "text": "Writing file"
+      },
+      "zh": {
+        "text": "正在写入"
+      }
+    },
+    "tool.summary.fetchedPage": {
+      "en": {
+        "text": "Fetched a web page"
+      },
+      "zh": {
+        "text": "抓取了网页"
+      }
+    },
+    "tool.summary.ranCommand": {
+      "en": {
+        "text": "Ran a command"
+      },
+      "zh": {
+        "text": "执行了命令"
+      }
+    },
+    "tool.summary.ranMcp": {
+      "en": {
+        "text": "Ran {name}"
+      },
+      "zh": {
+        "text": "执行了 {name}"
+      }
+    },
+    "tool.summary.searchedFiles": {
+      "en": {
+        "text": "Searched files"
+      },
+      "zh": {
+        "text": "查询了文件"
+      }
+    },
+    "tool.summary.searchedWeb": {
+      "en": {
+        "text": "Searched the web"
+      },
+      "zh": {
+        "text": "搜索了网页"
+      }
+    },
+    "tool.summary.waitedForTasks": {
+      "en": {
+        "text": "Waited for tasks"
+      },
+      "zh": {
+        "text": "等待了任务"
+      }
+    },
+    "tool.wait.allBackgroundTasks": {
+      "en": {
+        "text": "all background tasks"
+      },
+      "zh": {
+        "text": "全部后台任务"
+      }
+    },
+    "tool.wait.allBoardTasks": {
+      "en": {
+        "text": "all board tasks"
+      },
+      "zh": {
+        "text": "全部团队任务"
+      }
+    },
+    "tool.wait.doneAgent": {
+      "en": {
+        "text": "Waited for subagents"
+      },
+      "zh": {
+        "text": "等待子智能体"
+      }
+    },
+    "tool.wait.doneExec": {
+      "en": {
+        "text": "Waited for background commands"
+      },
+      "zh": {
+        "text": "等待后台命令"
+      }
+    },
+    "tool.wait.mixed": {
+      "en": {
+        "text": "Waiting on background tasks"
+      },
+      "zh": {
+        "text": "等待后台任务"
+      }
+    },
+    "tool.wait.runningAgent": {
+      "en": {
+        "text": "Waiting for subagents"
+      },
+      "zh": {
+        "text": "正在等待子智能体"
+      }
+    },
+    "tool.wait.runningAny": {
+      "en": {
+        "text": "Waiting for tasks"
+      },
+      "zh": {
+        "text": "正在等待任务"
+      }
+    },
+    "tool.wait.runningExec": {
+      "en": {
+        "text": "Waiting for background commands"
+      },
+      "zh": {
+        "text": "正在等待后台命令"
       }
     },
     "tui.status.ledger": {

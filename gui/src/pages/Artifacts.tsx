@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArtifactCardView } from './chat/ArtifactsStrip';
 import { artifactKey, type ArtifactRow } from '../artifacts';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { Connection } from '../connection';
 import { BoardEmptyState } from '../tabs/tab-bits';
 
@@ -43,11 +43,11 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
   return (
     <div className="sx-artifacts-page">
       {error !== '' && <div className="sx-artifacts-empty">{error}</div>}
-      {error === '' && items === null && <div className="sx-artifacts-empty">{t('Loading…', '加载中…')}</div>}
+      {error === '' && items === null && <div className="sx-artifacts-empty">{msg('common.status.loading')}</div>}
       {empty && (
         <BoardEmptyState
-          title={t('No artifacts yet', '暂无产物')}
-          hint={t('Files and links the assistant produces will appear here.', '助手产出的文件和链接会显示在这里。')}
+          title={msg('artifacts.page.empty')}
+          hint={msg('artifacts.page.emptyHint')}
         />
       )}
       {items !== null && items.length > 0 && (

@@ -3,7 +3,7 @@ import { Check, Copy, ExternalLink, Globe, Terminal } from 'lucide-react';
 import { FileIcon } from '../../file-icon';
 import { OpenSplit } from './OpenSplit';
 import { artifactKey, artifactKindLabel, artifactTitleOf, type Artifact } from '../../artifacts';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
 import { isRemoteRoot } from '../../root-scheme';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -57,12 +57,12 @@ export function ArtifactCardView({ a, conn, root, actions, variant = 'strip' }: 
     );
     actionRow = (
       <OpenSplit
-        ariaLabel={`${t('Open', '打开')} ${name}`}
+        ariaLabel={`${msg('common.action.open')} ${name}`}
         onOpenDefault={() => actions.onOpenWeb?.(a.url)}
         items={[
           {
             id: 'browser',
-            label: t('System browser', '系统浏览器'),
+            label: msg('artifacts.strip.systemBrowser'),
             icon: <ExternalLink size={14} strokeWidth={1.75} />,
             onSelect: () => openExternalUrl(a.url),
           },
@@ -77,7 +77,7 @@ export function ArtifactCardView({ a, conn, root, actions, variant = 'strip' }: 
     );
     actionRow = (
       <OpenSplit
-        ariaLabel={`${t('Open in terminal', '终端打开')} ${name}`}
+        ariaLabel={`${msg('artifacts.strip.openInTerminal')} ${name}`}
         onOpenDefault={() => {
           // 主钮=打开终端页签并自动写入声明命令(seedCmd 不带回车,用户过目后回车);未接线时回落复制
           if (actions.onRunInTerminal !== undefined) actions.onRunInTerminal(a.command);
@@ -86,7 +86,7 @@ export function ArtifactCardView({ a, conn, root, actions, variant = 'strip' }: 
         items={[
           {
             id: 'copy',
-            label: t('Copy command', '复制命令'),
+            label: msg('tabs.common.copyCommand'),
             // 复制回显=前面的复制图标原地变 √(非行尾尾标),留 COPY_RESET_MS 再自动关
             icon: status === 'ok' ? <Check size={14} strokeWidth={2.25} /> : <Copy size={14} strokeWidth={1.75} />,
             keepOpen: true,
@@ -108,7 +108,7 @@ export function ArtifactCardView({ a, conn, root, actions, variant = 'strip' }: 
         /* 远程工作区根(Task 14):桌面编辑器下拉隐藏(直调 400 双保险),应用内预览主钮保留 */
         remoteRoot={root !== undefined && isRemoteRoot(root)}
         onOpError={actions.onOpError}
-        ariaLabel={`${t('Open', '打开')} ${name}`}
+        ariaLabel={`${msg('common.action.open')} ${name}`}
         onOpenDefault={() => actions.onOpenFile?.(a.path)}
         onOpenWith={(id) => openExternal(a.path, id)}
       />
@@ -156,12 +156,12 @@ export function ArtifactsStrip({ artifacts, conn, onRunInTerminal, root, onOpenF
       <div className="sx-artifacts-head">
         {artifacts.length > FOLD_AT && (
           <button type="button" className="sx-artifacts-fold" onClick={() => setOpen((v) => !v)}>
-            {open ? t('Collapse', '收起') : t('Show more', '显示更多')}
+            {open ? msg('sidebar.group.collapse') : msg('sidebar.group.showMore')}
           </button>
         )}
         {onOpenArtifacts !== undefined && (
           <button type="button" className="sx-artifacts-link" onClick={onOpenArtifacts}>
-            {t('All artifacts', '全部产物')}
+            {msg('artifacts.strip.all')}
           </button>
         )}
       </div>

@@ -2,7 +2,7 @@ import { useContext, useRef, useState } from 'react';
 import { useOpenMemory } from './row-view-memory';
 import type { ReactNode } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, GitFork, Undo2 } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { fmtTokens, fmtSpeed, fmtTtft, pathBasename, withMinSpin } from '../../ui-util';
 import { messageTimeMs } from '../../ui-util';
 import { loadTurnUndone, undonePaths, TurnUndoContext } from './turn-undone-context';
@@ -50,15 +50,15 @@ export function RunFooter({ text, run, onFork }: { text: string; run: ChatEntry 
   return (
     <div className="run-footer">
       <TipButton
-        tip={status === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+        tip={status === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
         label="copy reply"
         icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
         onClick={() => copy(text)}
       />
-      {onFork !== undefined && run !== undefined && <TipButton tip={t('Fork', '分叉')} label="fork session" icon={<GitFork size={14} strokeWidth={1.75} aria-hidden="true" />} busy={forking} onClick={fork} />}
+      {onFork !== undefined && run !== undefined && <TipButton tip={msg('chat.render.runFork')} label="fork session" icon={<GitFork size={14} strokeWidth={1.75} aria-hidden="true" />} busy={forking} onClick={fork} />}
       {(run?.steps !== undefined || run?.tokens !== undefined || time !== undefined) && (
         <span className="run-stats">
-          {usageOn && run?.steps !== undefined && <span>{t(`${run.steps} steps`, `${run.steps} 步`)}</span>}
+          {usageOn && run?.steps !== undefined && <span>{msg('chat.render.runSteps', { count: run.steps })}</span>}
           {usageOn && run?.tokens !== undefined && <span>{fmtTokens(run.tokens)}</span>}
           {usageOn && speed !== undefined && <span>{speed}</span>}
           {usageOn && ttft !== undefined && <span>{ttft}</span>}
@@ -212,12 +212,12 @@ export function RunChangesBar({
   };
   if (office || visible.length === 0) return null; // 办公模式不显示代码变动(ui-mode.ts)
   return (
-    <div className="run-changes" aria-label={t('run changes', '本轮改动')}>
+    <div className="run-changes" aria-label={msg('chat.render.runChangesAria')}>
       <div className="run-changes-head">
         <button type="button" className="run-changes-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
           <span>
-            {t(`${visible.length} files changed`, `${visible.length} 个文件改动`)}
+            {msg('chat.render.runFilesChanged', { count: visible.length })}
           </span>
           <span className="run-changes-stat">
             <ChangeStat add={add} del={del} />
@@ -226,14 +226,14 @@ export function RunChangesBar({
         <button
           type="button"
           className={`run-changes-undo${armed === 'all' || undoing === 'all' ? ' arm' : ''}`}
-          data-tip={armed === 'all' ? t('Click again to confirm', '再次点击确认') : t('Revert all changes in this turn', '撤销本轮全部改动')}
+          data-tip={armed === 'all' ? msg('tabs.common.confirmAgain') : msg('chat.render.runRevertAll')}
           disabled={undoing !== null}
           aria-busy={undoing === 'all'}
           onClick={() => restoreAll('all')}
         >
           <BusyContent busy={undoing === 'all'}>
             <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
-            {t('Undo', '撤销')}
+            {msg('chat.render.runUndo')}
           </BusyContent>
         </button>
       </div>
@@ -275,16 +275,16 @@ export function RunChangesBar({
                   aria-busy={undoing === armKey}
                   data-tip={
                     isStale || superseded
-                      ? t('Overwritten by a later turn — view only', '后续轮次已覆盖，只能查看')
+                      ? msg('chat.render.runOverwritten')
                       : armed === armKey
-                        ? t('Click again to confirm', '再次点击确认')
-                        : t('Revert this file', '撤销此文件')
+                        ? msg('tabs.common.confirmAgain')
+                        : msg('tabs.turndiff.revertFile')
                   }
                   onClick={(e) => { e.stopPropagation(); runUndo(armKey, () => restore(c.path)); }}
                 >
                   <BusyContent busy={undoing === armKey}>
                     <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Undo', '撤销')}
+                    {msg('chat.render.runUndo')}
                   </BusyContent>
                 </button>
               </div>

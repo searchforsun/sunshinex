@@ -1,34 +1,34 @@
 import { memo, useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 import { ChevronRight, FolderSearch, Globe, Hourglass, type LucideIcon } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg, type MessageKey } from '../../i18n';
 import { waitClassOf } from './tool-entry-data';
 import { useOpenMemory, useStringSetMemory } from './row-view-memory';
 import type { ChatEntry } from '../../chat-reducer';
 import { useConciseMode } from '../../concise-mode';
 import { CONCISE_ESCAPE, isConciseFoldableSeg } from './transcript-units';
 
-/** 并入面类别动词(总结头文案, 「不写数量」——只列类别动词,按首次出现排序去重) */
-const CONCISE_VERB: Record<string, [string, string]> = {
-  exec: ['Ran commands', '运行了命令'],
-  read: ['Read files', '查阅了文件'], grep: ['Read files', '查阅了文件'], glob: ['Read files', '查阅了文件'],
-  webfetch: ['Searched the web', '搜索了网页'], websearch: ['Searched the web', '搜索了网页'],
-  write: ['Edited files', '修改了文件'], edit: ['Edited files', '修改了文件'],
-  skill: ['Loaded skills', '加载了技能'], kb_search: ['Searched knowledge base', '检索了知识库'],
-  memory_write: ['Saved memory', '保存了记忆'], todo_write: ['Updated todos', '更新了待办'],
-  task_wait: ['Waited on tasks', '等待了任务'], worktree: ['Switched worktree', '切换了工作树'],
+/** 并入面类别动词键查表(总结头文案, 「不写数量」——只列类别动词,按首次出现排序去重;
+ *  webfetch/websearch 与办公模式头同文复用 tool.summary.searchedWeb) */
+const CONCISE_VERB: Record<string, MessageKey> = {
+  exec: 'tool.group.ranCommands',
+  read: 'tool.group.readFiles', grep: 'tool.group.readFiles', glob: 'tool.group.readFiles',
+  webfetch: 'tool.summary.searchedWeb', websearch: 'tool.summary.searchedWeb',
+  write: 'tool.group.editedFiles', edit: 'tool.group.editedFiles',
+  skill: 'tool.group.loadedSkills', kb_search: 'tool.group.searchedKb',
+  memory_write: 'tool.group.savedMemory', todo_write: 'tool.group.updatedTodos',
+  task_wait: 'tool.group.waitedOnTasks', worktree: 'tool.group.switchedWorktree',
 };
 
-/** 段级总结文案:并入面逐条映射类别动词,按首次出现排序去重;思考行不计入总结(
- *  用户裁定「思考是不用显示的」——思考随段并入但不出现在总结文案里) */
-function conciseSummary(seg: ChatEntry[]): [string, string] {
-  const en: string[] = [];
-  const zh: string[] = [];
+/** 段级总结文案键列:并入面逐条映射类别动词,按首次出现排序去重;思考行不计入总结(
+ *  用户裁定「思考是不用显示的」——思考随段并入但不出现在总结文案里);渲染期 msg() 求值拼装 */
+function conciseSummary(seg: ChatEntry[]): MessageKey[] {
+  const keys: MessageKey[] = [];
   for (const e of seg) {
     if (e.kind !== 'tool' || e.name === undefined || CONCISE_ESCAPE.has(e.name)) continue;
-    const pair = CONCISE_VERB[e.name] ?? ['Used tools', '调用了工具'];
-    if (!en.includes(pair[0])) { en.push(pair[0]); zh.push(pair[1]); }
+    const key = CONCISE_VERB[e.name] ?? 'tool.group.usedTools';
+    if (!keys.includes(key)) keys.push(key);
   }
-  return [en.join(' · '), zh.join(' · ')];
+  return keys;
 }
 
 
@@ -69,15 +69,17 @@ const GROUP_KIND_OF: Record<string, ToolGroupKind> = {
   task_wait: 'wait',
 };
 
-const GROUP_META: Record<ToolGroupKind, { icon: LucideIcon; label: (n: number) => [string, string] }> = {
+/** 聚合头键联合(六键同 {count} 参数面——msg 按联合求交,渲染期带计数求值) */
+type GroupLabelKey = 'tool.group.inspect' | 'tool.group.websearch' | 'tool.group.wait' | 'tool.group.waitExec' | 'tool.group.waitAgent' | 'tool.group.waitMixed';
+const GROUP_META: Record<ToolGroupKind, { icon: LucideIcon; label: GroupLabelKey }> = {
   //  「工具思考行文案更自然」:聚合头带量词名词——「查阅了 N 次文件」;
   // 等待头按类型分立(同裁定「区分等待后台命令/等待子智能体」),不可辨回落泛称
-  inspect: { icon: FolderSearch, label: (n) => [`Read files ×${n}`, `查阅了 ${n} 次文件`] },
-  websearch: { icon: Globe, label: (n) => [`Searched the web ×${n}`, `搜索了 ${n} 次网页`] },
-  wait: { icon: Hourglass, label: (n) => [`Waited on tasks ×${n}`, `等待了 ${n} 项任务`] },
-  'wait:exec': { icon: Hourglass, label: (n) => [`Waited on background commands ×${n}`, `等待后台命令 ×${n}`] },
-  'wait:agent': { icon: Hourglass, label: (n) => [`Waited on subagents ×${n}`, `等待子智能体 ×${n}`] },
-  'wait:mixed': { icon: Hourglass, label: (n) => [`Waited on background tasks ×${n}`, `等待后台任务 ×${n}`] },
+  inspect: { icon: FolderSearch, label: 'tool.group.inspect' },
+  websearch: { icon: Globe, label: 'tool.group.websearch' },
+  wait: { icon: Hourglass, label: 'tool.group.wait' },
+  'wait:exec': { icon: Hourglass, label: 'tool.group.waitExec' },
+  'wait:agent': { icon: Hourglass, label: 'tool.group.waitAgent' },
+  'wait:mixed': { icon: Hourglass, label: 'tool.group.waitMixed' },
 };
 
 /** 执行中判定(P11 与 ToolEntryView 折叠行同口径:三态 status 直读——md 占位判定退役) */
@@ -147,11 +149,11 @@ export function buildSegNodes(seg: ChatEntry[], taskAgentOf?: (id: string) => { 
 
 /** 简洁模式段级折叠头:交织双方形图标+类别动词总结(不带数量);点击展开内层
  *  既有聚合=第二层。grid 0fr/1fr 高度过渡=并入动画(成员行收起即「向上并入」观感) */
-function ConciseFold({ open, onToggle, summary }: { open: boolean; onToggle: () => void; summary: [string, string] }): JSX.Element {
+function ConciseFold({ open, onToggle, summary }: { open: boolean; onToggle: () => void; summary: MessageKey[] }): JSX.Element {
   return (
     <button type="button" className={`concise-fold${open ? ' open' : ''}`} aria-expanded={open} onClick={onToggle}>
       <ConciseIcon />
-      <span className="concise-fold-label">{t(summary[0], summary[1])}</span>
+      <span className="concise-fold-label">{summary.map((key) => msg(key)).join(' · ')}</span>
       {/*  「展开图标 hover 时才显示,紧跟文字行后」:label 去 flex 撑开,箭头随文字 */}
       <ChevronRight className="concise-chev" size={14} strokeWidth={1.75} aria-hidden="true" />
     </button>
@@ -310,7 +312,6 @@ export const ToolSegBlock = memo(function ToolSegBlock({
     const isOpen = expanded.has(n.gkey);
     const meta = GROUP_META[n.kind];
     const Icon = meta.icon;
-    const [en, zh] = meta.label(n.entries.length);
     // 任一成员在跑 = 组头流光（用户裁定:有一个文件显示运行中,折叠行即显流光状态）
     const executing = n.entries.some((e) => executingOf(e));
     return (
@@ -324,7 +325,7 @@ export const ToolSegBlock = memo(function ToolSegBlock({
           <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
           {/* key=计数：计数增长即重挂重播 pop 动画（语言切换不换 key 不重播）;运行中=流光文字 */}
           <span className="tool-group-label" key={n.entries.length}>
-            <span className={executing ? 'exec-running-text' : undefined}>{t(en, zh)}</span>
+            <span className={executing ? 'exec-running-text' : undefined}>{msg(meta.label, { count: n.entries.length })}</span>
           </span>
           <ChevronRight className="tool-chev" size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>

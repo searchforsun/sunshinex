@@ -14,7 +14,7 @@ import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
 import type { Components } from 'react-markdown';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { highlightFence } from '../../highlight';
 import { zoomScale } from '../../ui-zoom';
 import { normRel, openExternalUrl } from '../../ui-util';
@@ -449,7 +449,7 @@ function PreviewModal({
             {copyText !== undefined && (
               <TipButton
                 className="sx-tip-right"
-                tip={status === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+                tip={status === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
                 label="copy preview content"
                 icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
                 onClick={() => copy(copyText)}
@@ -459,8 +459,8 @@ function PreviewModal({
             <button
               type="button"
               className="sx-tip sx-tip-right"
-              aria-label={t('Close', '关闭')}
-              data-tip={t('Close', '关闭')}
+              aria-label={msg('common.action.close')}
+              data-tip={msg('common.action.close')}
               onClick={onClose}
             >
               <X size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -497,14 +497,14 @@ function MdTable({ children }: { children?: ReactNode }): JSX.Element {
       <span className="table-actions">
         <TipButton
           className="sx-tip-right"
-          tip={t('Preview table', '预览表格')}
+          tip={msg('chat.render.previewTable')}
           label="preview table"
           icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => setOpen(true)}
         />
         <TipButton
           className="sx-tip-right"
-          tip={status === 'ok' ? t('Copied', '已复制') : t('Copy table', '复制表格')}
+          tip={status === 'ok' ? msg('common.status.copied') : msg('chat.render.copyTable')}
           label="copy table"
           icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => copy(serialize())}
@@ -516,7 +516,7 @@ function MdTable({ children }: { children?: ReactNode }): JSX.Element {
         </div>
       </div>
       {open && (
-        <PreviewModal title={t('Table preview', '表格预览')} onClose={() => setOpen(false)} copyText={serialize()}>
+        <PreviewModal title={msg('chat.render.tablePreview')} onClose={() => setOpen(false)} copyText={serialize()}>
           <div
             className="sx-preview-table"
             onClickCapture={(e) => {
@@ -610,21 +610,21 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
         <span className="code-head-actions">
           <TipButton
             className="sx-tip-right"
-            tip={t('Preview', '预览')}
+            tip={msg('files.action.preview')}
             label="preview code"
             icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => setPreviewOpen(true)}
           />
           <TipButton
             className="sx-tip-right"
-            tip={wrap ? t('Overflow scroll', '横向滚动') : t('Wrap long lines', '自动换行')}
+            tip={wrap ? msg('files.action.overflowScroll') : msg('files.action.wrapLines')}
             label="toggle code wrap"
             icon={<WrapText size={14} strokeWidth={1.75} aria-hidden="true" className={wrap ? 'code-wrap-on' : undefined} />}
             onClick={() => setWrap((v) => !v)}
           />
           <TipButton
             className="sx-tip-right"
-            tip={status === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+            tip={status === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
             label="copy code"
             icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => copy(code)}
@@ -636,18 +636,18 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
       </pre>
       {lines.length > CODE_COLLAPSE_THRESHOLD && (
         <button type="button" className="code-foot" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
-          {expanded ? t('Collapse', '收起') : t(`Collapsed, ${lines.length} lines · Expand all`, `已折叠，共 ${lines.length} 行 · 展开全部`)}
+          {expanded ? msg('sidebar.group.collapse') : msg('chat.render.expandAll', { count: lines.length })}
         </button>
       )}
       {previewOpen && (
         <PreviewModal
-          title={lang !== undefined && lang !== '' ? `${lang} · ${t('Code preview', '代码预览')}` : t('Code preview', '代码预览')}
+          title={lang !== undefined && lang !== '' ? `${lang} · ${msg('chat.render.codePreview')}` : msg('chat.render.codePreview')}
           onClose={() => setPreviewOpen(false)}
           copyText={code}
           extraActions={(
             <TipButton
               className="sx-tip-right"
-              tip={previewWrap ? t('Overflow scroll', '横向滚动') : t('Wrap long lines', '自动换行')}
+              tip={previewWrap ? msg('files.action.overflowScroll') : msg('files.action.wrapLines')}
               label="toggle preview wrap"
               icon={<WrapText size={14} strokeWidth={1.75} aria-hidden="true" className={previewWrap ? 'code-wrap-on' : undefined} />}
               onClick={() => setPreviewWrap((v) => !v)}
@@ -841,11 +841,11 @@ export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: str
       {renderOk !== null && !draft && (
         <div className="mermaid-actions">
           {renderOk && (
-            <TipButton className="sx-tip-right" tip={t('Zoom', '放大')} label="zoom mermaid" icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={() => setZoom(true)} />
+            <TipButton className="sx-tip-right" tip={msg('chat.render.zoom')} label="zoom mermaid" icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />} onClick={() => setZoom(true)} />
           )}
           <TipButton
             className="sx-tip-right"
-            tip={status === 'ok' ? t('Copied', '已复制') : t('Copy', '复制')}
+            tip={status === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
             label="copy mermaid"
             icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => copyChart(errorMsg !== null ? `${errorMsg}\n\n${chart}` : chart)}
@@ -858,7 +858,7 @@ export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: str
         <div
           className="mermaid-lightbox"
           role="dialog"
-          aria-label={t('Mermaid preview', 'Mermaid 预览')}
+          aria-label={msg('chat.render.mermaidPreview')}
           onClick={() => setZoom(false)}
         >
           {/* 拖动平移:svg wrapper 上 mousedown 捕获,window move/up 驱动(钳制在 clampView);
@@ -873,14 +873,14 @@ export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: str
             }}
           >
             <div className="mermaid-lb-actions" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
-              <button type="button" aria-label={t('Zoom out', '缩小')} onClick={() => zoomAt(1 / 1.2)}>−</button>
+              <button type="button" aria-label={msg('chat.render.zoomOut')} onClick={() => zoomAt(1 / 1.2)}>−</button>
               {/* G14.117 缩放百分比(− + 之间);方框钮=复位视图 */}
               <span className="mermaid-lb-zoom">{Math.round(view.s * 100)}%</span>
-              <button type="button" aria-label={t('Zoom in', '放大')} onClick={() => zoomAt(1.2)}>+</button>
-              <button type="button" aria-label={t('Reset view', '复位')} onClick={() => setView({ x: 0, y: 0, s: 1 })}>
+              <button type="button" aria-label={msg('chat.render.zoomIn')} onClick={() => zoomAt(1.2)}>+</button>
+              <button type="button" aria-label={msg('chat.render.resetView')} onClick={() => setView({ x: 0, y: 0, s: 1 })}>
                 <Square size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
-              <button type="button" aria-label={t('Close', '关闭')} onClick={() => setZoom(false)}>✕</button>
+              <button type="button" aria-label={msg('common.action.close')} onClick={() => setZoom(false)}>✕</button>
             </div>
             <div
               ref={panRef}

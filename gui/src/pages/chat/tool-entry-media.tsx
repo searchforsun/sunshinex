@@ -4,7 +4,7 @@
  * 不依赖 result 帧随行 images、灯箱缩放）。props 注入零闭包依赖，ToolEntry 原位消费。
  */
 import { useContext, useEffect, useState } from 'react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { ImageLightbox } from '../../ImageLightbox';
 import { ImageMissing } from './entry-user-bubble';
 import { MdImageContext } from './md-render';
@@ -41,7 +41,7 @@ export function ToolImageThumb({ src, onOpen }: { src: string; onOpen: (src: str
   return (
     <img
       src={resolved}
-      alt={t('Tool image', '工具图片')}
+      alt={msg('tool.media.image')}
       className="tool-image-thumb"
       /* 原始长宽比同比缩小(「保持原始长宽比,同比缩小,不超过工具行宽度」):
          width/height auto + maxWidth 100% + maxHeight 240(与 ReadImageBody 展开体同口径) */
@@ -81,6 +81,6 @@ export function ReadImageBody({ path }: { path: string }): JSX.Element {
       </div>
     );
   }
-  if (failed) return <span className="tool-image-miss">{t('image unavailable', '图片不可用')}</span>;
-  return <span className="tool-image-miss">{t('loading image…', '图片加载中…')}</span>;
+  if (failed) return <span className="tool-image-miss">{msg('tool.media.unavailable')}</span>;
+  return <span className="tool-image-miss">{msg('tool.media.loading')}</span>;
 }

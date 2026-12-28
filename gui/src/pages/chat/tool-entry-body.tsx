@@ -1,7 +1,7 @@
 import { Check, ArrowRight, Copy } from 'lucide-react';
 import { TipButton } from './RunFooter';
 import { useCopyFeedback } from '../../use-copy-feedback';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
 import { isGroupChatId } from '../../group-contract';
 import { highlightCommand, stripAnsi } from '../../highlight';
@@ -72,14 +72,14 @@ export function ToolEntryBody({
       <div className="tool-md tool-msg">
         {messageText !== '' && <div className="tool-msg-body">{messageText}</div>}
         {resultText !== '' && <div className="tool-msg-receipt">{resultText}</div>}
-        {messageText === '' && resultText === '' && <div className="tool-todo-empty">{t('(empty)', '（空）')}</div>}
+        {messageText === '' && resultText === '' && <div className="tool-todo-empty">{msg('tool.body.empty')}</div>}
       </div>
     );
   } else if (toolName === 'todo_write') {
     const arr = Array.isArray(input.todos) ? (input.todos as Array<Record<string, unknown>>) : [];
     body = (
       <div className="tool-todos" aria-label="todo list">
-        {arr.length === 0 && <div className="tool-todo tool-todo-empty">{t('(empty list)', '（空清单）')}</div>}
+        {arr.length === 0 && <div className="tool-todo tool-todo-empty">{msg('tool.body.emptyList')}</div>}
         {arr.map((o, i) => {
           const st = (o ?? {}).status === 'completed' ? 'completed' : (o ?? {}).status === 'in_progress' ? 'in_progress' : 'pending';
           return (
@@ -126,7 +126,7 @@ export function ToolEntryBody({
             }
           : undefined;
     const openDiffTitle =
-      onOpenDiff !== undefined && callId !== undefined ? t('Open changes tab', '打开改动标签') : t('Preview in file tab', '在文件标签预览');
+      onOpenDiff !== undefined && callId !== undefined ? msg('tool.body.openChangesTab') : msg('tool.body.previewInFileTab');
     body = (
       <div className="tool-detail">
         {/* G14.51:自绘行级 diff;⇄ 开 diff 标签钮迁入(原 DiffPanel 角标钮,可及名=路径) */}
@@ -159,7 +159,7 @@ export function ToolEntryBody({
     body = (
       <div className="tool-md tool-sunx-msg">
         <div className="tool-sunx-target">
-          {isGroupChatId(toId) ? t('Target group', '目标群') : t('Target Sunx', '目标 Sunx')}: {toName !== '' ? `${toName} (${toId})` : toId}
+          {isGroupChatId(toId) ? msg('tool.body.targetGroup') : msg('tool.body.targetSunx')}: {toName !== '' ? `${toName} (${toId})` : toId}
         </div>
         {sent !== '' && <div className="tool-sunx-body">{sent}</div>}
       </div>
@@ -187,8 +187,8 @@ export function ToolEntryBody({
         : askAnswer.kind === 'custom'
           ? { kind: 'custom' as const, text: askAnswer.text }
           : askAnswer.kind === 'dismissed'
-            ? { kind: 'dismissed' as const, text: t('Skipped', '已跳过') }
-            : { kind: 'waiting' as const, text: t('Waiting for answer', '等待回答') };
+            ? { kind: 'dismissed' as const, text: msg('tool.body.skipped') }
+            : { kind: 'waiting' as const, text: msg('tool.body.waitingAnswer') };
     // G14.84/G14.102:展开体=问题(加重)+回答结果,普通展开区域包裹(选项清单挂起表单已示,不复读)
     body = (
       <div className="tool-md ask-record">
@@ -208,7 +208,7 @@ export function ToolEntryBody({
     body = (
       <div className="tool-md ask-record">
         {/* 展开体计划名不可交互不蓝——plan-name-link 摘除 */}
-        <div className="ask-q">{planName !== '' ? planName : t('Plan', '计划')}</div>
+        <div className="ask-q">{planName !== '' ? planName : msg('tool.body.plan')}</div>
         <div className={`ask-answer ${planExecuting ? 'kind-waiting' : 'kind-answer'}`}>
           {planExecuting && <span className="run-spinner" aria-hidden="true" />}
           <span className="ask-answer-text">
@@ -222,10 +222,10 @@ export function ToolEntryBody({
                   onOpenFile(planFilePath);
                 }}
               >
-                {t('Open plan file', '打开计划文件')}
+                {msg('plan.action.openFile')}
               </span>
             ) : null}
-            {planExecuting ? t('Awaiting user decision', '等待用户裁决') : fullResult !== '' ? localizeNotice(stripAnsi(fullResult), entry.i18n) : ''}
+            {planExecuting ? msg('tool.body.awaitingDecision') : fullResult !== '' ? localizeNotice(stripAnsi(fullResult), entry.i18n) : ''}
           </span>
         </div>
       </div>
@@ -240,7 +240,7 @@ export function ToolEntryBody({
           <span className="exec-prompt" aria-hidden="true">$ </span>
           <code dangerouslySetInnerHTML={{ __html: highlightCommand(command) }} />
           {'\n'}
-          <span className="exec-output">{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</span>
+          <span className="exec-output">{fullResult !== '' ? stripAnsi(fullResult) : msg('tool.body.noResult')}</span>
         </pre>
       </div>
     );
@@ -261,7 +261,7 @@ export function ToolEntryBody({
           <span className="exec-prompt" aria-hidden="true">params </span>
           <code>{params}</code>
           {'\n'}
-          <span className="exec-output">{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</span>
+          <span className="exec-output">{fullResult !== '' ? stripAnsi(fullResult) : msg('tool.body.noResult')}</span>
         </pre>
         {/* 回显带图(「回显也要显示截图的图片」):截屏类工具的截图在展开体
             结果后同样渲染——回显卡不只有参数/元数据,图片就近可看(缩略行同款,点击开灯箱) */}
@@ -306,10 +306,10 @@ export function ToolEntryBody({
             ))}
         </div>
       ) : (
-        <pre className="tool-io-pre">{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</pre>
+        <pre className="tool-io-pre">{fullResult !== '' ? stripAnsi(fullResult) : msg('tool.body.noResult')}</pre>
       );
   } else {
-    body = <pre className="tool-io-pre">{fullResult !== '' ? stripAnsi(fullResult) : t('(no result)', '(无结果)')}</pre>;
+    body = <pre className="tool-io-pre">{fullResult !== '' ? stripAnsi(fullResult) : msg('tool.body.noResult')}</pre>;
   }
   return body;
 }
@@ -322,7 +322,7 @@ function ExecCopy({ text }: { text: string }): JSX.Element {
       <TipButton
         className="sx-changes-act"
         label="copy command"
-        tip={status === 'ok' ? t('Copied', '已复制') : t('Copy command', '复制命令')}
+        tip={status === 'ok' ? msg('common.status.copied') : msg('tabs.common.copyCommand')}
         icon={status === 'ok' ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
         onClick={() => copy(text)}
       />

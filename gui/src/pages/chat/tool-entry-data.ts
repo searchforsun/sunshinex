@@ -1,12 +1,12 @@
 /**
- * 工具行纯数据/纯函数单点（D62 批A 外提，行为零变化）：i18n 映射表（TOOL_VERB_ZH/MCP_TOOL_LABELS/
- * RUNNING_LABELS/TASK_OP_RUNNING）、解析与拆分纯函数（mcpToolParts/zhToolName/toolTargetOf/
+ * 工具行纯数据/纯函数单点（D62 批A 外提，行为零变化）：i18n 键查表（RUNNING_LABELS/TASK_OP_RUNNING）、
+ * 解析与拆分纯函数（mcpToolParts/zhToolName/toolTargetOf/
  * commandRunningLabel/fileLabelOf/writeStatOf/parseWebSearchOutput）与 TodoBatch 类型——
  * ToolEntry.tsx 保留渲染件（ToolIcon/ToolEntryView/图片件），本模块零 JSX 零 React 依赖。
  * 公开符号经 ToolEntry 原路径再导出（消费面零迁移，D32 纪律）。
  */
-import { t } from '../../i18n';
-import { MCP_TOOL_LABELS, mcpToolParts } from '../../tool-names';
+import { msg, type MessageKey } from '../../i18n';
+import { MCP_TOOL_NAME_KEYS, mcpToolParts } from '../../tool-names';
 import { pathBasename } from '../../ui-util';
 
 /** 内置宿主插件 server 名单(镜像 src/harness/plugin-host HOSTED 键——purpose=宿主注入的模型自拟
@@ -161,76 +161,81 @@ export function toolTargetOf(name: string, input: Record<string, unknown>): stri
   return `${flat.slice(0, 48)}…${flat.slice(-20)}`;
 }
 
-/** 各工具执行中标签(G14.13):「正在…」双语;未知工具回落 正在执行 */
+/** 各工具执行中标签(G14.13):「正在…」双语;未知工具回落 正在执行。词库键查表
+ *  (P4b 批12):斜杠命令落 tool.running.cmd.*,工具落 tool.running.<id 连字化>,
+ *  spawn 同文复用 tool.name.spawn */
 /** 斜杠命令运行态标签外窥(系统提示行三态渲染,EntryViews CommandEntryView 消费) */
 export function commandRunningLabel(name: string): string {
-  const pair = RUNNING_LABELS[name] ?? ['Running', '正在执行'];
-  return t(pair[0], pair[1]);
+  const key = RUNNING_LABELS[name] ?? 'tool.running.generic';
+  return msg(key);
 }
 
-const RUNNING_LABELS: Record<string, [string, string]> = {
+const RUNNING_LABELS: Record<string, MessageKey> = {
   // 斜杠命令三态行(「命令执行与工具行三态一致」):/cmd 名即工具名
-  '/compact': ['Compacting context', '上下文压缩中'],
-  '/status': ['Querying status', '查询状态'],
-  '/context': ['Inspecting context', '检查上下文'],
-  '/skills-rm': ['Removing learned skill', '删除学习技能'],
-  '/memory': ['Listing memories', '查询记忆'],
-  '/memory-rm': ['Removing memory', '删除记忆'],
-  '/memory-gc': ['Consolidating memory', '整理记忆'],
-  '/memory-on': ['Enabling memory', '开启记忆'],
-  '/memory-off': ['Disabling memory', '关闭记忆'],
-  '/archive': ['Archiving session', '归档会话'],
-  '/unarchive': ['Unarchiving session', '取消归档'],
-  '/delete': ['Deleting session', '删除会话'],
-  '/plan': ['Preparing plan', '准备计划'],
-  read: ['Reading file', '正在读取文件'],
-  write: ['Writing file', '正在写入'],
-  edit: ['Editing file', '正在编辑'],
-  exec: ['Running command', '正在执行'],
-  glob: ['Searching files', '正在搜索文件'],
-  grep: ['Searching', '正在搜索'],
-  skill: ['Loading skill', '正在加载技能'],
-  webfetch: ['Fetching page', '正在抓取网页'],
-  websearch: ['Searching the web', '正在搜索网页'],
-  memory_write: ['Saving memory', '正在保存记忆'],
-  spawn: ['Subagent', '子智能体'],
-  create_agent_teammate: ['Creating member', '正在创建团队成员'],
-  create_agent_team: ['Creating team', '正在创建智能体团队'],
-  update_agent_team_task: ['Updating team task', '正在更新团队任务'], get_agent_team_board: ['Reading team board', '正在查看团队看板'], probe: ['Probing', '正在探测'],
-  send_agent_team_message: ['Sending team message', '正在发送团队消息'], get_task: ['Reading task', '正在读取任务'],
-  task_wait: ['Waiting for background tasks', '正在等待后台任务'], // null=等全部在跑(运行态动词分型,显式数组按目标类逐行)
-  agent_team_task_wait: ['Waiting for team tasks', '正在等待团队任务'],
-  task_stop: ['Stopping task', '正在停止任务'],
-  agent_team_task_stop: ['Stopping team task', '正在停止团队任务'],
-  todo_write: ['Updating todos', '正在更新待办'],
-  worktree: ['Preparing worktree', '正在准备工作树'],
-  kb_search: ['Searching knowledge base', '正在检索知识库'],
-  ask_question: ['Waiting for answer', '正在等待回答'],
-  exit_plan: ['Presenting plan', '正在提交计划'],
-  create_agent_team_task: ['Creating team task', '正在创建团队任务'],
-  set_dependency: ['Setting dependency', '正在设置依赖'],
-  assign: ['Assigning task', '正在分派任务'],
-  // sunx 编排/调度域运行态(i18n 补齐,与 TOOL_VERBS 同批)
-  dispatch_task: ['Dispatching task', '正在分派任务'],
-  task_status: ['Checking task', '正在查看任务'],
-  schedule_wakeup: ['Scheduling wake-up', '正在设置定时唤醒'],
-  schedule_task: ['Scheduling task', '正在设置定时分派'],
-  list_sunx_peers: ['Listing Sunx peers', '正在发现 Sunx'],
-  send_sunx_messages: ['Messaging Sunx', '正在发送 Sunx 消息'],
+  '/compact': 'tool.running.cmd.compact',
+  '/status': 'tool.running.cmd.status',
+  '/context': 'tool.running.cmd.context',
+  '/skills-rm': 'tool.running.cmd.skills-rm',
+  '/memory': 'tool.running.cmd.memory',
+  '/memory-rm': 'tool.running.cmd.memory-rm',
+  '/memory-gc': 'tool.running.cmd.memory-gc',
+  '/memory-on': 'tool.running.cmd.memory-on',
+  '/memory-off': 'tool.running.cmd.memory-off',
+  '/archive': 'tool.running.cmd.archive',
+  '/unarchive': 'tool.running.cmd.unarchive',
+  '/delete': 'tool.running.cmd.delete',
+  '/plan': 'tool.running.cmd.plan',
+  read: 'tool.running.read',
+  write: 'tool.running.write',
+  edit: 'tool.running.edit',
+  exec: 'tool.running.exec',
+  glob: 'tool.running.glob',
+  grep: 'tool.running.grep',
+  skill: 'tool.running.skill',
+  webfetch: 'tool.running.webfetch',
+  websearch: 'tool.running.websearch',
+  memory_write: 'tool.running.memory-write',
+  spawn: 'tool.name.spawn',
+  create_agent_teammate: 'tool.running.create-agent-teammate',
+  create_agent_team: 'tool.running.create-agent-team',
+  update_agent_team_task: 'tool.running.update-agent-team-task', get_agent_team_board: 'tool.running.get-agent-team-board', probe: 'tool.running.probe',
+  send_agent_team_message: 'tool.running.send-agent-team-message', get_task: 'tool.running.get-task',
+  task_wait: 'tool.running.task-wait', // null=等全部在跑(运行态动词分型,显式数组按目标类逐行)
+  agent_team_task_wait: 'tool.running.agent-team-task-wait',
+  task_stop: 'tool.running.task-stop',
+  agent_team_task_stop: 'tool.running.agent-team-task-stop',
+  todo_write: 'tool.running.todo-write',
+  worktree: 'tool.running.worktree',
+  kb_search: 'tool.running.kb-search',
+  ask_question: 'tool.running.ask-question',
+  exit_plan: 'tool.running.exit-plan',
+  create_agent_team_task: 'tool.running.create-agent-team-task',
+  set_dependency: 'tool.running.set-dependency',
+  assign: 'tool.running.assign',
+  // sunx 编排/调度域运行态(i18n 补齐,与折叠行动词同批)
+  dispatch_task: 'tool.running.dispatch-task',
+  task_status: 'tool.running.task-status',
+  schedule_wakeup: 'tool.running.schedule-wakeup',
+  schedule_task: 'tool.running.schedule-task',
+  list_sunx_peers: 'tool.running.list-sunx-peers',
+  send_sunx_messages: 'tool.running.send-sunx-messages',
 };
 
 /** 单 taskId 工具集合（折叠行/运行态带任务名；task_wait 已单列）：入参均含 taskId 字符串，
  *  折叠行默认分型只出动词——任务名经 taskNameOf 单点解析后跟行 */
 const TASK_OP_TOOLS = new Set(['task_stop', 'agent_team_task_stop', 'update_agent_team_task', 'assign', 'set_dependency', 'get_task']);
 
-/** G14.214 运行态动词对（拼接任务名替代泛文案，仿 spawn G14.166 先例）；折叠行动词走 zhToolName 既有映射 */
-const TASK_OP_RUNNING: Record<string, [string, string]> = {
-  task_stop: ['Stopping', '正在停止'],
-  agent_team_task_stop: ['Stopping', '正在停止'],
-  update_agent_team_task: ['Updating', '正在更新'],
-  assign: ['Assigning', '正在分派'],
-  set_dependency: ['Setting dependency of', '正在设置依赖'],
-  get_task: ['Reading task', '正在读取任务'],
+/** G14.214 运行态动词键（拼接任务名替代泛文案，仿 spawn G14.166 先例）；折叠行动词走 zhToolName 既有映射。
+ *  同文复用:agent_team_task_stop 并回 task_stop、get_task 运行态标签并回读任务动词;
+ *  值型收窄到本表键联合——msg(opKey,{name}) 参数面按联合求交 */
+type TaskOpKey = 'tool.op.task-stop' | 'tool.op.update-agent-team-task' | 'tool.op.assign' | 'tool.op.set-dependency' | 'tool.op.get-task';
+const TASK_OP_RUNNING: Record<string, TaskOpKey> = {
+  task_stop: 'tool.op.task-stop',
+  agent_team_task_stop: 'tool.op.task-stop',
+  update_agent_team_task: 'tool.op.update-agent-team-task',
+  assign: 'tool.op.assign',
+  set_dependency: 'tool.op.set-dependency',
+  get_task: 'tool.op.get-task',
 };
 
 /** 文件行拆分(G14.8):basename + 所在目录(恒显,根目录 = './')——文件名后永远看得到位置 */
@@ -389,29 +394,27 @@ export function runningLabelOf(deps: {
 }): string {
   const { toolName, input } = deps;
   // G14.166 spawn 运行态带子智能体名(label 必传);「只显示子智能体 {}」(不再分派/正在字样)
-  if (toolName === 'spawn' && deps.spawnAgentName !== '') return t(`Subagent ${deps.spawnAgentName}`, `子智能体 ${deps.spawnAgentName}`);
-  if (toolName === 'create_agent_teammate' && deps.teammateName !== '') return t(`Creating member ${deps.teammateName}`, `正在创建团队成员 ${deps.teammateName}`);
-  if (toolName === 'create_agent_team' && deps.teamName !== '') return t(`Creating team ${deps.teamName}`, `正在创建智能体团队 ${deps.teamName}`);
-  if (toolName === 'send_agent_team_message' && deps.messageTo !== '') return t(`Sending team message to ${deps.messageToLabel}`, `正在发送团队消息给 ${deps.messageToLabel}`);
+  if (toolName === 'spawn' && deps.spawnAgentName !== '') return msg('tool.running.spawn-named', { name: deps.spawnAgentName });
+  if (toolName === 'create_agent_teammate' && deps.teammateName !== '') return msg('tool.running.create-agent-teammate-named', { name: deps.teammateName });
+  if (toolName === 'create_agent_team' && deps.teamName !== '') return msg('tool.running.create-agent-team-named', { name: deps.teamName });
+  if (toolName === 'send_agent_team_message' && deps.messageTo !== '') return msg('tool.running.send-agent-team-message-named', { name: deps.messageToLabel });
   // create_agent_team_task 运行态带任务标题——「正在创建团队任务 …」,id 不进折叠行
   if (toolName === 'create_agent_team_task' && typeof input.title === 'string' && input.title !== '') {
-    return t(`Creating team task ${input.title}`, `正在创建团队任务 ${input.title}`);
+    return msg('tool.running.create-agent-team-task-named', { name: input.title });
   }
   // G14.2xx skill 运行态带技能名(与完成态「加载技能 xxx」同构,回溯前后显示一致)
-  if (toolName === 'skill' && deps.target !== undefined) return t(`Loading skill ${deps.target}`, `正在加载技能 ${deps.target}`);
+  if (toolName === 'skill' && deps.target !== undefined) return msg('tool.running.skill-named', { name: deps.target });
   // task_* 运行态带任务名——「正在更新 架构评审」替代泛文案（taskOpName 已在场即有值）
-  const opPair = deps.taskOpName !== undefined ? TASK_OP_RUNNING[toolName] : undefined;
-  if (opPair !== undefined && deps.taskOpName !== undefined) return t(`${opPair[0]} ${deps.taskOpName}`, `${opPair[1]} ${deps.taskOpName}`);
+  const opKey = deps.taskOpName !== undefined ? TASK_OP_RUNNING[toolName] : undefined;
+  if (opKey !== undefined && deps.taskOpName !== undefined) return msg(opKey, { name: deps.taskOpName });
   // exit_plan 运行态带计划名——「正在提交计划 重构认证模块」
-  if (toolName === 'exit_plan' && deps.planName !== '') return t('Presenting plan', '正在提交计划'); // 计划名归蓝链(「只显示蓝色」——折叠行名+链双显退役)
-  // MCP 工具运行态带本地化工具名(双语对渲染期求值)
+  if (toolName === 'exit_plan' && deps.planName !== '') return msg('tool.running.exit-plan'); // 计划名归蓝链(「只显示蓝色」——折叠行名+链双显退役)
+  // MCP 工具运行态带本地化工具名(词库键渲染期求值)
   const mcp = mcpToolParts(toolName);
   if (mcp !== null) {
-    const pair = MCP_TOOL_LABELS[mcp.tool];
-    return pair !== undefined
-      ? t(`Calling ${pair.en}`, `正在调用 ${pair.zh}`)
-      : t(`Calling ${mcp.tool}`, `正在调用 ${mcp.tool}`);
+    const nameKey = MCP_TOOL_NAME_KEYS[mcp.tool];
+    return msg('tool.running.mcp', { name: nameKey !== undefined ? msg(nameKey) : mcp.tool });
   }
-  const pair = RUNNING_LABELS[toolName] ?? ['Running', '正在执行'];
-  return t(pair[0], pair[1]);
+  const key = RUNNING_LABELS[toolName] ?? 'tool.running.generic';
+  return msg(key);
 }

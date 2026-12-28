@@ -1,6 +1,7 @@
 /** 产物共享面（spec §3.2;kind 化改宗——内核登记点 src/types.ts Artifact,
- *  gui 侧同形局部声明不引,惯例同 ChangeFile）：file/url/command 三类判别 + 类目标签 */
-import { t } from './i18n';
+ *  gui 侧同形局部声明不引,惯例同 ChangeFile）：file/url/command 三类判别 + 类目标签。
+ *  类目词走词库键查表(P4b 批12):扩展名 → artifacts.kind.*(Image 复用 provider.capability.image) */
+import { msg, type MessageKey } from './i18n';
 
 export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
 
@@ -19,12 +20,12 @@ export function artifactKey(a: Artifact): string {
 /** 产物库聚合行（GET /session/:id/artifacts items 直映） */
 export type ArtifactRow = Artifact & { runSeq: number; endedTs?: number };
 
-const KIND_LABELS: Readonly<Record<string, { en: string; zh: string }>> = {
-  md: { en: 'Document', zh: '文档' }, txt: { en: 'Document', zh: '文档' }, pdf: { en: 'Document', zh: '文档' }, rst: { en: 'Document', zh: '文档' }, docx: { en: 'Document', zh: '文档' }, doc: { en: 'Document', zh: '文档' },
-  png: { en: 'Image', zh: '图片' }, jpg: { en: 'Image', zh: '图片' }, jpeg: { en: 'Image', zh: '图片' }, webp: { en: 'Image', zh: '图片' }, gif: { en: 'Image', zh: '图片' }, svg: { en: 'Image', zh: '图片' },
-  xlsx: { en: 'Spreadsheet', zh: '表格' }, xls: { en: 'Spreadsheet', zh: '表格' }, csv: { en: 'Spreadsheet', zh: '表格' }, tsv: { en: 'Spreadsheet', zh: '表格' },
-  pptx: { en: 'Slides', zh: '演示' }, ppt: { en: 'Slides', zh: '演示' },
-  json: { en: 'Data', zh: '数据' }, yaml: { en: 'Data', zh: '数据' }, yml: { en: 'Data', zh: '数据' }, toml: { en: 'Data', zh: '数据' }, xml: { en: 'Data', zh: '数据' },
+const KIND_LABELS: Readonly<Record<string, MessageKey>> = {
+  md: 'artifacts.kind.document', txt: 'artifacts.kind.document', pdf: 'artifacts.kind.document', rst: 'artifacts.kind.document', docx: 'artifacts.kind.document', doc: 'artifacts.kind.document',
+  png: 'provider.capability.image', jpg: 'provider.capability.image', jpeg: 'provider.capability.image', webp: 'provider.capability.image', gif: 'provider.capability.image', svg: 'provider.capability.image',
+  xlsx: 'artifacts.kind.spreadsheet', xls: 'artifacts.kind.spreadsheet', csv: 'artifacts.kind.spreadsheet', tsv: 'artifacts.kind.spreadsheet',
+  pptx: 'artifacts.kind.slides', ppt: 'artifacts.kind.slides',
+  json: 'artifacts.kind.data', yaml: 'artifacts.kind.data', yml: 'artifacts.kind.data', toml: 'artifacts.kind.data', xml: 'artifacts.kind.data',
 };
 
 /** 原型链免疫直查(SDD T8 修复轮 2 裁定:属性读取同样走原型链,in 与 [ext]!==undefined 等价,
@@ -44,11 +45,10 @@ export function isDeliverablePath(relPath: string): boolean {
 
 /** file 类「类目 · 大写扩展名」标签；url/command 走 kind 词。始终有值(三类各有标签) */
 export function artifactKindLabel(a: Artifact): string {
-  if (a.kind === 'url') return t('Website', '网站');
-  if (a.kind === 'command') return t('Command', '命令');
+  if (a.kind === 'url') return msg('artifacts.kind.website');
+  if (a.kind === 'command') return msg('common.field.command');
   const ext = extOf(a.path)!;
-  const label = KIND_LABELS[ext]!;
-  return `${t(label.en, label.zh)} · ${ext.toUpperCase()}`;
+  return `${msg(KIND_LABELS[ext]!)} · ${ext.toUpperCase()}`;
 }
 
 /** 卡面第一行:原始名称(「展示原本的名称」——网址=完整地址,命令=完整命令,
