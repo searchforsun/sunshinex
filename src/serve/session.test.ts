@@ -8,7 +8,7 @@ import type { DaemonFrame } from './daemon-wire';
 import type { SessionRuntimeOpts } from './session';
 import { liveSessionByJournal } from './sessions-list-handlers';
 import { ScriptedAdapter } from '../model/adapter';
-import { SessionJournal, writeSessionMeta } from '../session/journal';
+import { SessionJournal, readSessionMeta, writeSessionMeta } from '../session/journal';
 import { resolveDataDir } from '../config/data-dir';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult } from '../types';
@@ -520,4 +520,29 @@ test('goal 名称程序性生成：新建（/goal 命令路径）与 adjust 双�
     const withName = goals.filter((g) => g.name !== undefined && g.name !== '');
     assert.ok(withName.length >= 2, `双路径名称回填在场（got ${goals.map((g) => g.name ?? '(原文)').join(' / ')}）`);
   });
+});
+
+
+test('goal meta 往返：name/kind 过 sanitize 白名单（重启恢复不丢名称与前缀标记,2026-12-28 用户报障「重启后目标名称变成原文了」）', () => {
+  const tmp = tmpdir('sunshinex-goal-meta-');
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  try {
+    const dataDir = resolveDataDir(tmp);
+    writeSessionMeta(dataDir, 'j-goalmeta', {
+      goals: [{ id: 'g1', text: '把 src 下所有 .ts 文件的行数统计写入 line-report.txt', name: '统计 src 行数报告', status: 'paused', startedAt: 1, iterations: [{ round: 1, kind: 'adjust', startedAt: 1, status: 'passed' }] }],
+    } as never);
+    const meta = readSessionMeta(dataDir, 'j-goalmeta');
+    const g = meta.goals?.[0];
+    assert.equal(g?.name, '统计 src 行数报告', 'name 过白名单（缺失=重启后显示原文的根因）');
+    assert.equal(g?.iterations?.[0]?.kind, 'adjust', '迭代 kind 过白名单（缺失=重启后前缀分层失效）');
+  } finally {
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevData;
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // win32 目录锁兜底
+    }
+  }
 });

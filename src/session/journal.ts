@@ -238,6 +238,7 @@ function sanitizeGoalRun(raw: unknown): GoalRun | null {
       }
       iterations.push({
         round: x.round,
+        ...(x.kind === 'adjust' || x.kind === 'iteration' || x.kind === 'resume' ? { kind: x.kind } : {}),
         startedAt: x.startedAt,
         ...(typeof x.endedAt === 'number' && Number.isFinite(x.endedAt) ? { endedAt: x.endedAt } : {}),
         status: st,
@@ -248,6 +249,7 @@ function sanitizeGoalRun(raw: unknown): GoalRun | null {
   return {
     id: o.id,
     text: o.text,
+    ...(typeof o.name === 'string' && o.name !== '' ? { name: o.name } : {}),
     status,
     startedAt: o.startedAt,
     ...(typeof o.endedAt === 'number' && Number.isFinite(o.endedAt) ? { endedAt: o.endedAt } : {}),
