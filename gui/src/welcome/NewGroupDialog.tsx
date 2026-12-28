@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MessagesSquare, SquarePen } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { BusyContent } from '../components/busy';
 
 export interface NewGroupConn {
@@ -70,22 +70,22 @@ export function NewGroupDialog(props: {
   return createPortal(
     // 点外不关（与新建 Sunx 同口径：编辑性弹窗误触空白不丢表单；关闭走 ×/取消/Esc）
     <div className="modal-overlay">
-      <div className="modal-body rename-dialog" role="dialog" aria-label={t('New group', '新建群组')}>
+      <div className="modal-body rename-dialog" role="dialog" aria-label={msg('sidebar.sunx.newGroup')}>
         <header className="dirpicker-head">
           <MessagesSquare size={24} strokeWidth={1.75} className="sx-sunx-dialog-mark" aria-hidden="true" />
-          <span>{t('New group', '新建群组')}</span>
+          <span>{msg('sidebar.sunx.newGroup')}</span>
           <button type="button" aria-label="close group dialog" disabled={busy} onClick={onClose}>
             ✕
           </button>
         </header>
         <label className="sx-sunx-field">
-          <span>{t('Name', '名称')}</span>
+          <span>{msg('common.field.name')}</span>
           <input
             ref={inputRef}
-            aria-label={t('Group name', '群组名称')}
+            aria-label={msg('group.new.nameLabel')}
             value={name}
             maxLength={60}
-            placeholder={t('Group name (1-60 chars)', '群组名称（1-60 字符）')}
+            placeholder={msg('group.new.namePlaceholder')}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
           />
@@ -96,7 +96,7 @@ export function NewGroupDialog(props: {
             <button
               type="button"
               className="sx-add-button sx-create-in-chat"
-              aria-label={t('Create in chat', '在会话中创建')}
+              aria-label={msg('common.action.createInChat')}
               disabled={busy}
               onClick={() => {
                 onClose();
@@ -104,10 +104,10 @@ export function NewGroupDialog(props: {
               }}
             >
               <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('Create in chat', '在会话中创建')}
+              {msg('common.action.createInChat')}
             </button>
           )}
-          <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
+          <button type="button" disabled={busy} onClick={onClose}>{msg('common.action.cancel')}</button>
           <button
             type="button"
             className="primary"
@@ -115,7 +115,7 @@ export function NewGroupDialog(props: {
             aria-busy={busy}
             onClick={() => { void submit(); }}
           >
-            <BusyContent busy={busy}>{busy ? t('Creating…', '创建中…') : t('Create', '创建')}</BusyContent>
+            <BusyContent busy={busy}>{busy ? msg('common.status.creating') : msg('common.action.create')}</BusyContent>
           </button>
         </footer>
       </div>

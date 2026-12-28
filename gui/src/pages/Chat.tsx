@@ -6,7 +6,7 @@ import { initialChatState } from '../chat-reducer';
 import type { ChatState } from '../chat-reducer';
 import { pathBasename } from '../ui-util';
 import type { CmdItem } from '../CommandPalette';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { setExtAgentEntries } from '../ext-agent-logos';
 
 /**
@@ -556,7 +556,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       const unknown = unknownRefTokens(input, liveRefEntries);
       if (unknown.length > 0) {
         const list = unknown.join(' ');
-        showImgHint(t(`No registered match for ${list} — sent as-is`, `${list} 未匹配到在册条目——已按原文发送`));
+        showImgHint(msg('composer.dock.unknownRefs', { tokens: list }));
       }
     }
     jumpToBottom();

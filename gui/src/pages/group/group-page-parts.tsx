@@ -14,7 +14,7 @@ type AskAnswer = Parameters<Connection['replyAsk']>[1];
 import type { Connection } from '../../connection';
 import type { NavControls } from '../../nav-history';
 import { NavButtons } from '../../NavButtons';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { SunxIcon } from '../../sunx-icon';
 import { AskCard, pickAnswered } from '../chat/PendingCards';
 import type { AskPick } from '../chat/PendingCards';
@@ -89,7 +89,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
             type="button"
             className="sx-winbtn sx-menu-reopen"
             aria-label="toggle menu"
-            data-tip={t('Open menu', '打开菜单')}
+            data-tip={msg('schedule.aria.openMenu')}
             onClick={onToggleMenu}
           >
             <PanelLeft size={14} strokeWidth={1.75} />
@@ -109,13 +109,13 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
         {menuOpen && (
           <div className="sx-menu-pop sx-group-more-pop" role="menu">
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => { setMenuOpen(false); setNewSunxOpen(true); }}>
-              <SunxIcon size={14} /> {t('New Sunx', '新建 SUNX')}
+              <SunxIcon size={14} /> {msg('group.menu.newSunx')}
             </button>
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => { setMenuOpen(false); setNameDraft(renameSeed); setNameOpen(true); }}>
-              <MessagesSquare size={14} strokeWidth={1.75} /> {t('Rename group', '编辑群名')}
+              <MessagesSquare size={14} strokeWidth={1.75} /> {msg('group.menu.rename')}
             </button>
             <button type="button" role="menuitem" className="sx-menuitem" onClick={onOpenGroupSettings}>
-              <Gauge size={14} strokeWidth={1.75} /> {t('Group settings', '群聊设置')}
+              <Gauge size={14} strokeWidth={1.75} /> {msg('group.menu.settings')}
             </button>
             {/* 复制群主 ID（「不要下方 toast,和项目风格一样,前缀图标原地显√」）：
                 点击复制,前缀图标 Copy→Check 原地回执 1.2s */}
@@ -131,13 +131,13 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
                 }, 1200);
               }, () => setMenuOpen(false));
             }}>
-              {ownerCopied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} />} {t('Copy owner ID', '复制群主 ID')}
+              {ownerCopied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} />} {msg('group.menu.copyOwnerId')}
             </button>
             {canDeleteGroup && (
               <>
                 <div className="sx-menu-divider" role="separator" />
                 <button type="button" role="menuitem" className="sx-menuitem sx-menuitem-danger" onClick={() => { setMenuOpen(false); onOpenDelete(); }}>
-                  <Trash2 size={14} strokeWidth={1.75} /> {t('Delete group', '删除群聊')}
+                  <Trash2 size={14} strokeWidth={1.75} /> {msg('group.menu.delete')}
                 </button>
               </>
             )}
@@ -147,7 +147,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
       {/* 运行中成员速览（「顶部 ⋯ 右侧显示正在运行的 sunx:转圈图标+名称,点击跳转」）：
           数据=成员 1.5s 轮询的 running 位;点击跳该 sunx 会话 */}
       {members.filter((m) => m.running === true).map((m) => (
-        <button key={m.id} type="button" className="sx-group-runpill" data-tip={t('Open session', '打开会话')} onClick={() => onOpenMember(m.id)}>
+        <button key={m.id} type="button" className="sx-group-runpill" data-tip={msg('schedule.action.openSession')} onClick={() => onOpenMember(m.id)}>
           <span className="run-spinner" aria-hidden="true" />
           <span className="sx-group-runpill-name">{m.name}</span>
         </button>
@@ -156,11 +156,11 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
         <button
           type="button"
           className="sx-iconbtn"
-          aria-label={t('Member interactions', '成员交互消息')}
+          aria-label={msg('group.toggle.interactions')}
           aria-pressed={hideMemberInteractions}
           aria-busy={toggleInteractionsBusy === true}
           disabled={toggleInteractionsBusy === true}
-          data-tip={hideMemberInteractions ? t('Show member interactions', '显示成员交互消息') : t('Hide member interactions', '隐藏成员交互消息')}
+          data-tip={hideMemberInteractions ? msg('group.toggle.show') : msg('group.toggle.hide')}
           onClick={onToggleInteractions}
         >
           <BusyContent busy={toggleInteractionsBusy === true} size={16}>
@@ -172,7 +172,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
           className="sx-iconbtn"
           aria-label="sunx panel"
           aria-expanded={sunxPanelOpen}
-          data-tip={t('Sunx panel', 'SUNX 面板')}
+          data-tip={msg('group.panel.sunx')}
           onClick={() => {
             if (!sunxPanelOpen && searchOpen) onSearchClose();
             setSunxPanelOpen((v) => !v);
@@ -185,7 +185,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
           className="sx-iconbtn"
           aria-label="search group messages"
           aria-expanded={searchOpen}
-          data-tip={t('Search group messages', '查询群消息')}
+          data-tip={msg('group.search.title')}
           onClick={onToggleSearch}
         >
           <Search size={16} strokeWidth={1.75} />
@@ -223,7 +223,7 @@ export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick
     <div className="ask-dock sx-group-ask-dock">
       <div className="sx-group-ask-head">
         <span className="sx-group-ask-source">
-          <span>{t('From', '来自')}</span>
+          <span>{msg('group.ask.from')}</span>
           {/* 来源=图标+名称,蓝色可点跳成员会话 */}
           <button type="button" className="sx-group-ask-who" onClick={() => onOpenMember(item.member.id)}>
             <SunxIcon size={14} strokeWidth={1.75} />
@@ -237,10 +237,10 @@ export function GroupAskDock({ askItems, askPicks, askCur, setAskIdx, setAskPick
       </div>
       <div className="ask-actions">
         <button type="button" disabled={pending !== null} aria-busy={pending === 'skip'} onClick={() => { if (pending !== null) return; track('skip', answerAsk(item.pid, { type: 'dismissed' })); }}>
-          <BusyContent busy={pending === 'skip'}>{t('Skip', '跳过')}</BusyContent>
+          <BusyContent busy={pending === 'skip'}>{msg('group.ask.skip')}</BusyContent>
         </button>
         <button type="button" className="primary" disabled={!pickAnswered(pick) || pending !== null} aria-busy={pending === 'submit'} onClick={() => { if (pending !== null) return; track('submit', submitAsk(item)); }}>
-          <BusyContent busy={pending === 'submit'}>{t('Submit', '提交')}</BusyContent>
+          <BusyContent busy={pending === 'submit'}>{msg('group.ask.submit')}</BusyContent>
         </button>
       </div>
     </div>
@@ -278,9 +278,9 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
 }): JSX.Element {
   /** 底栏 pill 文案（空串=跟随成员；配置显示名优先，缺省模型标识短名） */
   const modelLabel = model === ''
-    ? t('Follow members', '跟随成员')
+    ? msg('group.pills.followMembers')
     : (() => { const found = models.find((m) => m.id === model); return found !== undefined ? modelLabelOf(found) : baseModelName(model); })();
-  const modeLabel = mode === '' ? t('Follow members', '跟随成员') : sessionModeLabel(mode);
+  const modeLabel = mode === '' ? msg('group.pills.followMembers') : sessionModeLabel(mode);
   // 语音输入（主对话同件同矩阵）：不可用不渲染；solo（空草稿独占发送
   // 槽位）白底同 .send 形，落字后无底从属位恒在发送·投递左侧随时续说。未接线/不可用回旧形。
   const voice = useVoiceInput({ input, setValue: setInput ?? noSetValue, inputRef: inputRef ?? { current: null }, conn });
@@ -302,7 +302,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
           className="composer-pill composer-plus-btn"
           data-pill-toggle="1"
           aria-label="add attachment"
-          data-tip={t('Add', '添加')}
+          data-tip={msg('common.action.add')}
           onClick={() => { setMentionOpen(false); setSettingsPop(null); setPlusOpen((v) => !v); }}
         >
           <PlusAddIcon size={16} />
@@ -312,7 +312,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
             type="button"
             className={`composer-pill${mode === 'full-access' ? ' mode-pill-warn' : ''}`}
             data-pill-toggle="1"
-            aria-label={t('Permission', '权限')}
+            aria-label={msg('group.pills.permission')}
             aria-expanded={settingsPop === 'mode'}
             data-tip={modeLabel}
             onClick={() => { setPlusOpen(false); setMentionOpen(false); setSettingsPop((v) => (v === 'mode' ? null : 'mode')); }}
@@ -326,11 +326,11 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
           {settingsPop === 'mode' && (
             <ModeMenu
               mode={mode === '' ? null : mode} // null=无权限行高亮（跟随成员行亮）
-              ariaLabel={t('Permission', '权限')}
+              ariaLabel={msg('group.pills.permission')}
               allowPlan={false}
               leading={{
-                label: t('Follow members', '跟随成员'),
-                desc: t('Each member runs with its own permission', '各成员按自己的权限档执行'),
+                label: msg('group.pills.followMembers'),
+                desc: msg('group.pills.followMembersDesc'),
                 icon: <Users size={15} strokeWidth={1.75} aria-hidden="true" />,
                 active: mode === '',
                 onPick: () => { setMode(''); setSettingsPop(null); },
@@ -359,7 +359,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
             type="button"
             className="composer-pill model-pill"
             data-pill-toggle="1"
-            aria-label={t('Model', '模型')}
+            aria-label={msg('common.field.model')}
             aria-expanded={settingsPop === 'model'}
             onClick={() => { setPlusOpen(false); setMentionOpen(false); setSettingsPop((v) => (v === 'model' ? null : 'model')); }}
           >
@@ -378,14 +378,14 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
               choices={models} /* 全字段直传（display 名/视觉位/缺省强度）——与主对话同观感（2026-12-22 用户裁定） */
               current={model === '' ? undefined : model}
               effort={effort === '' ? 'medium' : effort}
-              ariaLabel={t('Model', '模型')}
+              ariaLabel={msg('common.field.model')}
               onPick={(id, choiceEffort) => {
                 setModel(id);
                 const next = choiceEffort ?? (effort === '' ? 'medium' : effort);
                 if (next !== '') setEffort(next);
               }}
               onEffort={(ev) => { setEffort(ev); }}
-              leading={{ label: t('Follow members', '跟随成员'), active: model === '', onPick: () => { setModel(''); setEffort(''); } }}
+              leading={{ label: msg('group.pills.followMembers'), active: model === '', onPick: () => { setModel(''); setEffort(''); } }}
             />
           )}
         </span>
@@ -396,7 +396,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
               className={'sx-voice-btn' + (voice.listening ? ' listening' : '') + (voiceSolo ? ' solo' : '') + (voice.transcribing ? ' transcribing' : '')}
               aria-label={voice.listening ? 'stop voice input' : 'voice input'}
               aria-pressed={voice.listening}
-              data-tip={voice.listening ? t('Stop voice', '停止语音') : voiceKeys === null ? t('Voice input', '语音输入') : `${t('Voice input', '语音输入')} · ${voiceKeys}`}
+              data-tip={voice.listening ? msg('welcome.composer.voiceStop') : voiceKeys === null ? msg('settings.nav.voice') : `${msg('settings.nav.voice')} · ${voiceKeys}`}
               onClick={voice.toggle}
             >
               {voice.transcribing ? (
@@ -416,7 +416,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
           </div>
         )}
         {(hasDraftContent || sending || !voiceActive) && (
-          <button type="button" className={`send tip-right${sending ? ' loading' : ''}`} aria-label="send" data-tip={`${t('Send', '发送')} · Enter`} disabled={sending || (input.trim() === '' && images.length === 0)} onClick={() => { void send(); }}>
+          <button type="button" className={`send tip-right${sending ? ' loading' : ''}`} aria-label="send" data-tip={`${msg('common.action.send')} · Enter`} disabled={sending || (input.trim() === '' && images.length === 0)} onClick={() => { void send(); }}>
             {/* 投递在途转圈（移植主对话 send-loading 同语言） */}
             {sending ? <span className="run-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
           </button>
@@ -432,7 +432,7 @@ export function GroupMessagesEmpty({ groupName }: { groupName: string }): JSX.El
     <div className="chat-empty">
       <MessagesSquare size={44} strokeWidth={1.5} aria-hidden="true" className="sx-group-empty-ico" />
       <div className="chat-empty-title">
-        {t('Assign tasks to members of {group}', '给 {group} 群成员分派任务').replace('{group}', groupName)}
+        {msg('group.empty.assignTasks', { group: groupName })}
       </div>
     </div>
   );
@@ -465,7 +465,7 @@ function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialD
     const rate = parseLimit(rateDraft);
     const loop = parseLimit(loopDraft);
     if (rate === undefined || loop === undefined) {
-      setError(t('Enter a whole number from 0 to 1000', '请输入 0 到 1000 的整数'));
+      setError(msg('group.settings.badNumber'));
       return;
     }
     setBusy(true);
@@ -483,25 +483,22 @@ function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialD
       setError(e instanceof Error ? e.message : String(e));
     }
   };
-  const duplicateLabel = t('Block duplicate messages', '拦截重复消息');
-  const hideLabel = t('Hide member interactions', '隐藏成员交互消息');
+  const duplicateLabel = msg('group.settings.duplicateGuard');
+  const hideLabel = msg('group.toggle.hide');
   return createPortal(
     <div className="modal-overlay" onClick={() => { if (!busy) onClose(); }}>
-      <div className="modal-body rename-dialog" role="dialog" aria-label={t('Group settings', '群聊设置')} onClick={(e) => e.stopPropagation()}>
-        <div className="dirpicker-head">{t('Group settings', '群聊设置')}</div>
+      <div className="modal-body rename-dialog" role="dialog" aria-label={msg('group.menu.settings')} onClick={(e) => e.stopPropagation()}>
+        <div className="dirpicker-head">{msg('group.menu.settings')}</div>
         <div className="sx-group-settings-fields">
           <label className="sx-sunx-field">
-            <span>{t('Member message rate limit', '成员私信限流')}</span>
+            <span>{msg('group.settings.rateLimit')}</span>
             <input
               type="number"
               min={0}
               max={1000}
               step={1}
-              aria-label={t('Member message rate limit', '成员私信限流')}
-              placeholder={t(
-                `Default ${DEFAULT_PEER_RATE_LIMIT_PER_MINUTE} per minute, 0 means unlimited`,
-                `缺省每分钟 ${DEFAULT_PEER_RATE_LIMIT_PER_MINUTE} 条，0 不限流`,
-              )}
+              aria-label={msg('group.settings.rateLimit')}
+              placeholder={msg('group.settings.rateLimitPlaceholder', { count: DEFAULT_PEER_RATE_LIMIT_PER_MINUTE })}
               value={rateDraft}
               onChange={(e) => setRateDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
@@ -509,17 +506,14 @@ function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialD
             />
           </label>
           <label className="sx-sunx-field">
-            <span>{t('Member message loop guard', '成员私信回环限流')}</span>
+            <span>{msg('group.settings.loopGuard')}</span>
             <input
               type="number"
               min={0}
               max={1000}
               step={1}
-              aria-label={t('Member message loop guard', '成员私信回环限流')}
-              placeholder={t(
-                `Default ${DEFAULT_PEER_LOOP_DEPTH_CAP} turns, 0 means unlimited`,
-                `缺省 ${DEFAULT_PEER_LOOP_DEPTH_CAP} 轮，0 不限制`,
-              )}
+              aria-label={msg('group.settings.loopGuard')}
+              placeholder={msg('group.settings.loopPlaceholder', { count: DEFAULT_PEER_LOOP_DEPTH_CAP })}
               value={loopDraft}
               onChange={(e) => setLoopDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
@@ -558,9 +552,9 @@ function GroupSettingsDialog({ rateLimit, loopDepthCap, duplicateGuard: initialD
         </div>
         {error !== '' && <p className="dirpicker-error" role="alert">{error}</p>}
         <div className="dirpicker-foot">
-          <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
+          <button type="button" disabled={busy} onClick={onClose}>{msg('common.action.cancel')}</button>
           <button type="button" className="primary" disabled={busy} aria-busy={busy} onClick={() => { void submit(); }}>
-            <BusyContent busy={busy}>{t('Save', '保存')}</BusyContent>
+            <BusyContent busy={busy}>{msg('common.action.save')}</BusyContent>
           </button>
         </div>
       </div>
@@ -590,20 +584,20 @@ function GroupDeleteDialog({ onClose, onConfirm }: {
   };
   return (
     <ModalShell
-      title={t('Delete group', '删除群聊')}
+      title={msg('group.menu.delete')}
       onClose={() => { if (!busy) onClose(); }}
       modifier="sx-turn-confirm"
       portal
       closeButton={false}
     >
       <div className="sx-turn-confirm-body">
-        <p>{t('This deletes all members and group data. This cannot be undone.', '将删除该群聊的全部成员和群聊数据，无法恢复。')}</p>
+        <p>{msg('group.delete.body')}</p>
         {error !== '' && <p className="dirpicker-error" role="alert">{error}</p>}
       </div>
       <div className="sx-turn-confirm-actions">
-        <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', '取消')}</button>
+        <button type="button" disabled={busy} onClick={onClose}>{msg('common.action.cancel')}</button>
         <button type="button" className="sx-danger-solid" disabled={busy} aria-busy={busy} onClick={() => { void submit(); }}>
-          <BusyContent busy={busy}>{busy ? t('Deleting…', '删除中…') : t('Delete group', '删除群聊')}</BusyContent>
+          <BusyContent busy={busy}>{busy ? msg('channel.action.deleting') : msg('group.menu.delete')}</BusyContent>
         </button>
       </div>
     </ModalShell>
@@ -650,14 +644,14 @@ export function GroupDialogs({ nameOpen, setNameOpen, nameDraft, setNameDraft, r
     <>
       {nameOpen && createPortal(
         <div className="modal-overlay" onClick={() => { if (!renaming) setNameOpen(false); }}>
-          <div className="modal-body rename-dialog" role="dialog" aria-label={t('Rename group', '编辑群名')} onClick={(e) => e.stopPropagation()}>
-            <div className="dirpicker-head">{t('Rename group', '编辑群名')}</div>
+          <div className="modal-body rename-dialog" role="dialog" aria-label={msg('group.menu.rename')} onClick={(e) => e.stopPropagation()}>
+            <div className="dirpicker-head">{msg('group.menu.rename')}</div>
             {/* 编辑群名（「和编辑会话名一致,不要前缀图标」）：裸输入框 */}
             <input className="chat-title-input" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submitRename(); }} autoFocus />
             <div className="dirpicker-foot">
-              <button type="button" disabled={renaming} onClick={() => setNameOpen(false)}>{t('Cancel', '取消')}</button>
+              <button type="button" disabled={renaming} onClick={() => setNameOpen(false)}>{msg('common.action.cancel')}</button>
               <button type="button" className="primary" disabled={renaming} aria-busy={renaming} onClick={submitRename}>
-                <BusyContent busy={renaming}>{t('Save', '保存')}</BusyContent>
+                <BusyContent busy={renaming}>{msg('common.action.save')}</BusyContent>
               </button>
             </div>
           </div>

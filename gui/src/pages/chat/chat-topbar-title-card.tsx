@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { Clock, Cloud, Folder, GitBranch, Layers, MessagesSquare, Server } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { shortLocalTime } from '../../ui-util';
 import { isRemoteRoot } from '../../root-scheme';
 import { CardCopy, RemoteStatusBadge } from '../../components/project-row-ui';
@@ -37,17 +37,17 @@ export function TitleMetaCard(props: {
   const avail = (window.innerWidth - props.pos.x - 12) / z;
   const width = Math.max(120, Math.min(280, avail));
   const remote = m?.rootPath !== undefined && m.rootPath !== '' && isRemoteRoot(m.rootPath);
-  const hostLabel = m?.hostName !== undefined && m.hostName !== '' ? m.hostName : t('Remote workspace', '远程工作区');
+  const hostLabel = m?.hostName !== undefined && m.hostName !== '' ? m.hostName : msg('project.select.deviceFallback');
   const usageOn = readUsageStats();
   const stats: string[] = [];
-  if (usageOn && m?.runs !== undefined) stats.push(t(`${m.runs} run${m.runs === 1 ? '' : 's'}`, `${m.runs} 轮`));
-  if (usageOn && m?.steps !== undefined) stats.push(t(`${m.steps} step${m.steps === 1 ? '' : 's'}`, `${m.steps} 步`));
+  if (usageOn && m?.runs !== undefined) stats.push(msg('chat.topbar.meta.runs', { runs: m.runs }));
+  if (usageOn && m?.steps !== undefined) stats.push(msg('chat.topbar.meta.steps', { steps: m.steps }));
   const chatId = props.chatId;
   return createPortal(
     <div className="sx-sess-card sx-title-meta-pop" style={{ left: props.pos.x / z, top: props.pos.y / z, width }} onMouseEnter={props.onEnter} onMouseLeave={props.onLeave}>
       <div className="sx-sess-card-name">
         {props.label}
-        <CardCopy text={props.label} label={t('Copy session name', '复制会话名')} />
+        <CardCopy text={props.label} label={msg('sidebar.card.copyName')} />
       </div>
       {m?.group !== undefined && m.group !== '' && (
         <>
@@ -66,7 +66,7 @@ export function TitleMetaCard(props: {
             <span>{m?.chatTitle ?? chatId}</span>
             {/* 聊天名缺席只剩 id 时才出复制钮(侧栏卡同口径:有名字时复制在会话名/菜单) */}
             {m?.chatTitle === undefined && chatId !== undefined && chatId !== '' && (
-              <CardCopy text={chatId} label={t('Copy chat ID', '复制聊天 ID')} />
+              <CardCopy text={chatId} label={msg('sidebar.card.copyChatId')} />
             )}
           </div>
         </>
@@ -93,7 +93,7 @@ export function TitleMetaCard(props: {
           <div className="sx-sess-card-path">
             <Folder size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>{remote ? (m.remotePath ?? m.rootPath) : m.rootPath}</span>
-            <CardCopy text={m.rootPath} label={props.isChannelChat ? t('Copy workspace path', '复制工作区路径') : t('Copy project path', '复制项目地址')} />
+            <CardCopy text={m.rootPath} label={props.isChannelChat ? msg('sidebar.card.copyWorkspacePath') : msg('sidebar.card.copyProjectPath')} />
           </div>
         </>
       )}
@@ -101,7 +101,7 @@ export function TitleMetaCard(props: {
         <div className="sx-sess-card-row">
           <GitBranch size={14} strokeWidth={1.75} />
           <span>{m.branch}</span>
-          <CardCopy text={m.branch} label={t('Copy branch name', '复制分支名')} />
+          <CardCopy text={m.branch} label={msg('sidebar.card.copyBranch')} />
         </div>
       )}
       {stats.length > 0 && (
@@ -113,7 +113,7 @@ export function TitleMetaCard(props: {
       {m?.createdAt !== undefined && (
         <div className="sx-sess-card-row">
           <Clock size={14} strokeWidth={1.75} />
-          <span>{t(`created ${shortLocalTime(m.createdAt)}`, `创建于 ${shortLocalTime(m.createdAt)}`)}</span>
+          <span>{msg('chat.topbar.meta.createdAt', { time: shortLocalTime(m.createdAt) })}</span>
         </div>
       )}
     </div>,

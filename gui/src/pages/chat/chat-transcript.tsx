@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { memo, useCallback, useRef } from 'react';
 import type { ChatEntry, ChatState } from '../../chat-reducer';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { MessageList } from './MessageList';
 import type { MessageListProps } from './MessageList';
 import { SelActionsOverlay } from './SelActionsOverlay';
@@ -60,13 +60,13 @@ export const ChatTranscript = memo(function ChatTranscript(props: Omit<MessageLi
 
             >
 
-              {t('Older history failed to load — click to retry', '更早的会话加载失败——点击重试')}
+              {msg('chat.transcript.olderFailed')}
 
             </button>
 
           ) : (
 
-            t('Loading earlier history…', '正在加载更早的会话…')
+            msg('chat.transcript.loadingOlder')
 
           )}
 

@@ -12,7 +12,7 @@ import type { NavControls } from '../../nav-history';
 import type { Connection } from '../../connection';
 import type { SunxGroupPatch, SunxRoomTarget } from '../../connection-types';
 import { DEFAULT_GROUP_ID, GROUP_SIDE_MIN_WIDTH } from '../../group-contract';
-import { t, useLanguage } from '../../i18n';
+import { msg, useLanguage } from '../../i18n';
 import { BusyContent } from '../../components/busy';
 import { groupTokenKeydownPrologue, useGroupTokenGuards } from './use-group-token-guards';
 import { useGroupInputPalette } from './use-group-input-palette';
@@ -221,7 +221,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     if (loaded.length === 0) return;
     // 超限提示（移植主对话）：静默截断改提示行（warn 槽,发信即清）
     if (images.length + loaded.length > MAX_IMAGES) {
-      setError(t(`Up to ${MAX_IMAGES} images per message`, `每条消息最多 ${MAX_IMAGES} 张图片`));
+      setError(msg('welcome.images.limitHint', { max: MAX_IMAGES }));
     }
     setImages((prev) => [...prev, ...loaded].slice(0, MAX_IMAGES));
   }, [images]);
@@ -263,15 +263,15 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
       ? mentions
       : members.filter((m) => text.includes(`@${m.name}`)).map((m) => ({ id: m.id, name: m.name }));
     if (isCommand && images.length > 0) {
-      setError(t('Commands do not accept images', '命令不能附带图片'));
+      setError(msg('group.send.cmdNoImages'));
       return;
     }
     if (isCommand && DESTRUCTIVE.has(token) && (mentionAll || effectiveMentions.length !== 1)) {
-      setError(t('Destructive commands require exactly one member (not @all)', '破坏性命令只允许单个成员执行（不能 @全体/多选）'));
+      setError(msg('group.send.destructiveSingle'));
       return;
     }
     if (isCommand && effectiveMentions.length === 0 && !mentionAll) {
-      setError(t('Select at least one member to run a command', '选择至少一个成员执行命令'));
+      setError(msg('group.send.needMember'));
       return;
     }
     const liveMentions = effectiveMentions.filter((m) => text.includes(`@${m.name}`));
@@ -280,7 +280,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     if (refEntriesLoadedRef.current && (refEntries.agents.length > 0 || refEntries.teams.length > 0)) {
       const unknown = unknownRefTokens(text, refEntries);
       if (unknown.length > 0) {
-        setHint(t('No registered match for {tokens} — sent as-is', '{tokens} 未匹配到在册条目——已按原文发送').replace('{tokens}', unknown.join(' ')));
+        setHint(msg('composer.dock.unknownRefs', { tokens: unknown.join(' ') }));
       }
     }
     setSending(true);
@@ -359,9 +359,9 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
   /** 群名显示层本地化（「重启后群聊名称回到英文」）：daemon 存档默认群名为
    *  英文 'Default group',isDefault 且未自定义改名时显示层直接本地化（侧栏同口径） */
   const groupName = detail === null
-    ? t('Group', '群组')
+    ? msg('common.field.group')
     : detail.group.isDefault === true && (detail.group.name === 'Default group' || detail.group.name === '默认群组')
-      ? t('Default group', '默认群组')
+      ? msg('schedule.field.defaultGroup')
       : detail.group.name;
   // token 原子性守卫簇（D114 批3 外提 use-group-token-guards:四闭包+IME 压平+守卫区间双源,逐字平迁）
   const { guardSpans, composingRef, compRange, onCompositionRange: setCompRangeGuarded, onBeforeInputGuard, onPasteGuard, onCompositionGuard, onCompositionEndGuard, onSelectGuard } = useGroupTokenGuards({ input, setInput, inputRef, memberNames: members.map((m) => m.name) });
@@ -476,7 +476,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
     return true;
   }, [messages, revealSeqBridged]);
   return (
-    <div className={`sx-group-page${searchOpen ? ' searching' : ''}${sunxPanelOpen ? ' paneled' : ''}`} style={{ '--group-side-min': `${GROUP_SIDE_MIN_WIDTH}px` } as CSSProperties} aria-label={t('Group chat', '群聊')}>
+    <div className={`sx-group-page${searchOpen ? ' searching' : ''}${sunxPanelOpen ? ' paneled' : ''}`} style={{ '--group-side-min': `${GROUP_SIDE_MIN_WIDTH}px` } as CSSProperties} aria-label={msg('group.page.aria')}>
       <div className="sx-group-main" ref={mainRef}>
         {/* 顶栏（D114 批6 拆分件）：⋯菜单/运行中速览/右缘钮对——ownerCopied 回执态随件自管,
             menuOpen 入 popsOpen 外点收口计算留宿主 */}
@@ -521,14 +521,14 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
             <div className="chat-empty">
               <div className="sx-chat-opening-inline" role="status" aria-live="polite">
                 <span className="run-spinner" aria-hidden="true" />
-                <span>{t('Loading session', '加载会话中')}</span>
+                <span>{msg('group.page.loading')}</span>
               </div>
             </div>
           )}
           {!loading && visibleMessages.length === 0 && <GroupMessagesEmpty groupName={groupName} />}
           {hasMore && (
             <button type="button" className="chat-earlier" disabled={loadingOlder} aria-busy={loadingOlder} onClick={() => { void loadOlder(); }}>
-              <BusyContent busy={loadingOlder}>{t('Load earlier', '加载更早')}</BusyContent>
+              <BusyContent busy={loadingOlder}>{msg('group.page.loadEarlier')}</BusyContent>
             </button>
           )}
           {virtualOn && firstMsg > 0 && (
@@ -564,7 +564,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
               type="button"
               className="jump-down"
               aria-label="scroll to bottom"
-              data-tip={t('Scroll to bottom', '回到底部')}
+              data-tip={msg('tabs.agenttranscript.scrollToBottom')}
               onClick={() => { const el = scrollRef.current; if (el !== null) chaseScrollBottom(el); }}
             >
               <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
@@ -586,7 +586,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           )}
           <ComposerCard
             className="chat-composer"
-            label={t('Use @ to pick members; @all dispatches to everyone.', '使用 @ 选择成员，@全体成员 进行分派')}
+            label={msg('group.composer.placeholder')}
             inputRef={inputRef}
             refLedger={refLedgerRef}
             entityLedger={entityLedgerRef}
@@ -594,7 +594,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
               insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: entityLedgerRef.current });
             }}
             value={input}
-            placeholder={t('Use @ to pick members; @all dispatches to everyone.', '使用 @ 选择成员，@全体成员 进行分派')}
+            placeholder={msg('group.composer.placeholder')}
             rows={1}
             images={images}
             onRemoveImage={(i) => setImages((prev) => prev.filter((_, j) => j !== i))}
@@ -691,7 +691,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                     currentJournalId={undefined}
                     excludeCommands={SUNX_EXCLUDED_COMMANDS}
                     extraCommands={SUNX_GROUP_COMMANDS}
-                    atHint={t('Group members', '群成员')}
+                    atHint={msg('group.palette.membersHead')}
                     onInsertEntity={(ref) => {
                       insertEntityChip(ref, { get: () => input, set: setInput, ta: () => inputRef.current, ledger: entityLedgerRef.current });
                       setPlusOpen(false);
@@ -718,7 +718,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                         onMouseEnter={() => setMentionActive(0)}
                         onClick={addAll}
                       >
-                        <Users size={14} strokeWidth={1.75} aria-hidden="true" /> {t('All members', '全体成员')}
+                        <Users size={14} strokeWidth={1.75} aria-hidden="true" /> {msg('group.palette.allMembers')}
                       </button>
                       {mentionCandidates.map((member, i) => (
                         <button
@@ -732,12 +732,12 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                         >
                           <SunxIcon size={14} /> {member.name}
                           <span className="sx-group-muted">
-                            {member.awaiting === true ? t('awaiting input', '等待回答') : member.running ? t('running', '运行中') : member.live ? t('idle', '空闲') : t('not open', '未打开')}
+                            {member.awaiting === true ? msg('group.member.awaitingInput') : member.running ? msg('sidebar.subagent.running') : member.live ? msg('tabs.board.idle') : msg('group.member.notOpen')}
                           </span>
                         </button>
                       ))}
                     </div>
-                    {mentionCandidates.length === 0 && <div className="proj-empty">{t('No members', '暂无成员')}</div>}
+                    {mentionCandidates.length === 0 && <div className="proj-empty">{msg('tabs.board.noMembers')}</div>}
                   </div>
                 )}
                 {/* $/# 引用面板（「# $ 也要提示和 chip」）：主对话 RefPalette
@@ -746,8 +746,8 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                   <RefPalette
                     items={refItems}
                     emptyHint={refEntries.agents.length === 0 && refEntries.teams.length === 0
-                      ? t('No registered sub-agents or teams yet — reference here with $ or #', '尚无在册子智能体/团队 — 可在此 $ 引用 / # 拉队')
-                      : t('No matching entry', '无匹配条目')}
+                      ? msg('group.palette.refsEmpty')
+                      : msg('welcome.overlay.empty')}
                     active={Math.max(0, Math.min(refActive, refItems.length - 1))}
                     onHover={setRefActive}
                     onPick={pickRef}
@@ -820,7 +820,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           主对话 SelActionsOverlay 同件——选区非空浮出,token 铸 ⟦文本片段⟧ 落群 composer 折芯片 */}
       <SelActionsOverlay
         containerRef={scrollRef}
-        insertLabel={t('Add to chat', '添加到会话')}
+        insertLabel={msg('group.page.addToChat')}
         onInsert={(token, content) => {
           // 片段入群 composer（沿普通会话链路）：token→私有账本,全局注册表
           // 落地即清（内容只存本面账本,跨面同键不再串内容）,再追加进输入

@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Cloud, Code2, Copy, GitCompare, ListTodo, MailOpen, MessagesSquare, Monitor, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, SquareTerminal, UsersRound } from 'lucide-react';
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
+import type { MessageKey } from '../../i18n';
 import { editorIconCached, editorIconPut, isRemoteExpose, OPEN_DEFAULT_KEY } from '../../ui-util';
 import { isRemoteRoot, parseRemoteRoot } from '../../root-scheme';
 import { SESSION_KIND_SUNX } from '../../connection';
@@ -39,13 +40,14 @@ export interface DynBlock {
   state: 'running' | 'done';
 }
 
-const DYN_META: Record<DynBlockKind, { label: { en: string; zh: string }; icon: typeof ListTodo; tab: 'tasks' | 'agents' | 'bgtasks' | 'plans' | 'subagents' }> = {
-  todo: { label: { en: 'Todos', zh: '待办' }, icon: ListTodo, tab: 'tasks' },
-  plan: { label: { en: 'Plan', zh: '计划' }, icon: NotebookPen, tab: 'plans' },
-  task: { label: { en: 'Team tasks', zh: '团队任务' }, icon: UsersRound, tab: 'agents' }, // 团队域=双人(Bot 归子智能体)
+const DYN_META: Record<DynBlockKind, { labelKey: MessageKey; icon: typeof ListTodo; tab: 'tasks' | 'agents' | 'bgtasks' | 'plans' | 'subagents' }> = {
+  // 标签同文复用既有键(页签/面板组头同词)
+  todo: { labelKey: 'tabs.registry.todos', icon: ListTodo, tab: 'tasks' },
+  plan: { labelKey: 'tool.body.plan', icon: NotebookPen, tab: 'plans' },
+  task: { labelKey: 'composer.mention.headBoard', icon: UsersRound, tab: 'agents' }, // 团队域=双人(Bot 归子智能体)
   // 后台两枚分立(「区分后台命令/子智能体」;子智能体钮开子智能体页签)
-  bgcmd: { label: { en: 'Background commands', zh: '后台命令' }, icon: SquareTerminal, tab: 'bgtasks' },
-  bgagent: { label: { en: 'Sub-agents', zh: '子智能体' }, icon: Bot, tab: 'subagents' },
+  bgcmd: { labelKey: 'tabs.registry.bgtasks', icon: SquareTerminal, tab: 'bgtasks' },
+  bgagent: { labelKey: 'composer.plus.subagents', icon: Bot, tab: 'subagents' },
 };
 
 /** 顶栏动态信息块(改版):最近两轮(中断轮额外回溯)每类「最后生效块」的终态——
@@ -72,14 +74,14 @@ function ChatDynButtons({ blocks, onOpenTab }: {
     <div className={`chat-dyn-buttons${tight ? ' tight' : ''}`} ref={wrapRef} role="group" aria-label="live counters">
       {blocks.map((b) => {
         const meta = DYN_META[b.kind];
-        const label = t(meta.label.en, meta.label.zh);
+        const label = msg(meta.labelKey);
         const Prefix = meta.icon;
         return (
           <button
             key={b.kind}
             type="button"
             className={`chat-dyn-btn dyn-${b.state}`}
-            data-tip={b.state === 'running' ? `${label}: ${t('Running', '运行中')}` : label}
+            data-tip={b.state === 'running' ? `${label}: ${msg('common.status.running')}` : label}
             onClick={() => onOpenTab?.(meta.tab)}
           >
             {/* 运行中=转圈替换前置图标(「不然太啰嗦」);非运行=前置图标原样 */}
@@ -289,7 +291,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     const now = Date.now();
     const rest = pins.filter((p) => p.id !== journalId);
     // 新钉居前(与侧栏 pinRow 同口径);乐观直更(App 单源 setPins 即侧栏即时生效,零往返)
-    const next = isPinned ? rest : [{ id: journalId, root: root ?? '', title: displayTitle !== '' ? displayTitle : t('New session', '新会话'), updatedAt: now }, ...rest];
+    const next = isPinned ? rest : [{ id: journalId, root: root ?? '', title: displayTitle !== '' ? displayTitle : msg('shell.session.untitled'), updatedAt: now }, ...rest];
     setPinned(!isPinned);
     persistPins?.(next);
     // 置顶即正在看:已读戳压到钉档同一时刻(钉组判未读不同刻恒亮蓝点);落库后联动侧栏
@@ -492,7 +494,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
       ? [
           {
             id: 'pin',
-            label: pinned ? t('Unpin session', '取消置顶会话') : t('Pin session', '置顶会话'),
+            label: pinned ? msg('chat.topbar.menu.unpin') : msg('chat.topbar.menu.pin'),
             icon: pinned ? <PinOff size={14} strokeWidth={1.75} aria-hidden="true" /> : <Pin size={14} strokeWidth={1.75} aria-hidden="true" />,
             // 已归档冻结置顶态;撤运行中禁用(「运行中也能
             // 置顶,只是切换显示位置」)
@@ -509,7 +511,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
       ? [
           {
             id: 'archive',
-            label: archived ? t('Unarchive session', '取消归档会话') : t('Archive session', '归档会话'),
+            label: archived ? msg('chat.topbar.menu.unarchive') : msg('chat.topbar.menu.archive'),
             icon: archived ? <ArchiveRestore size={14} strokeWidth={1.75} aria-hidden="true" /> : <Archive size={14} strokeWidth={1.75} aria-hidden="true" />,
             // 撤运行中禁用:归档运行中会话=切换显示位置(卷起),不杀运行;
             // 通道会话归档保留(只去置顶——归档走「归档通道」专域);
@@ -531,7 +533,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
       id: 'rename',
       // 手建 Sunx=编辑 Sunx(品性/定义;名称即身份走创建名);通道 Sunx=重命名会话(品性在通道
       // 配置,页面只可重命名);standard=重命名会话
-      label: isChannelSunx || sessionKind !== SESSION_KIND_SUNX ? t('Rename session', '重命名会话') : t('Edit Sunx', '编辑 Sunx'),
+      label: isChannelSunx || sessionKind !== SESSION_KIND_SUNX ? msg('chat.topbar.menu.rename') : msg('welcome.newSunx.title.edit'),
       icon: <PenLine size={14} strokeWidth={1.75} aria-hidden="true" />,
       onSelect: () => {
         if (sessionKind === SESSION_KIND_SUNX && !isChannelSunx) {
@@ -544,7 +546,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     },
     {
       id: 'mark-unread',
-      label: t('Mark as unread', '标记为未读'),
+      label: msg('chat.topbar.menu.markUnread'),
       icon: <MailOpen size={14} strokeWidth={1.75} aria-hidden="true" />,
       onSelect: () => {
         markUnread(); // 联动已内含(落库后上抛)
@@ -553,7 +555,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     { id: 'divider-2', divider: true, label: '', onSelect: () => undefined },
     {
       id: 'copy-id',
-      label: sessionKind === SESSION_KIND_SUNX && !isChannelSunx ? t('Copy Sunx ID', '复制 Sunx ID') : t('Copy session ID', '复制会话 ID'),
+      label: sessionKind === SESSION_KIND_SUNX && !isChannelSunx ? msg('chat.topbar.menu.copySunxId') : msg('chat.topbar.menu.copySessionId'),
       icon: copiedTag === 'id' ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
       keepOpen: true,
       // 通道会话复制**平台聊天 id**(「复制会话 ID 改成飞书的会话 ID」——
@@ -562,7 +564,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     },
     {
       id: 'copy-path',
-      label: t('Copy path', '复制路径'),
+      label: msg('chat.topbar.menu.copyPath'),
       icon: copiedTag === 'path' ? <Check size={14} strokeWidth={2} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
       keepOpen: true,
       onSelect: () => copyText(root ?? '', 'path'),
@@ -581,7 +583,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             type="button"
             className="sx-winbtn sx-menu-toggle"
             aria-label="toggle menu"
-            data-tip={t('Open menu', '打开菜单')}
+            data-tip={msg('schedule.aria.openMenu')}
             onClick={onToggleMenu}
           >
             <PanelLeft size={14} strokeWidth={1.75} />
@@ -597,7 +599,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             type="button"
             className="sx-winbtn sx-open-main"
             aria-label="open workspace"
-            data-tip={t('Open workspace', '打开工作区')}
+            data-tip={msg('chat.topbar.open.workspace')}
             disabled={root === undefined || root === ''}
             onClick={() => openIn(defaultEditor)}
           >
@@ -607,7 +609,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             type="button"
             className="sx-winbtn sx-open-caret"
             aria-label="choose app"
-            data-tip={t('Open with', '打开方式')}
+            data-tip={msg('chat.topbar.open.with')}
             disabled={root === undefined || root === ''}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => toggleEditorMenu(e.currentTarget)}
@@ -623,15 +625,15 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
           /* 改名=弹窗(⋯ 菜单「重命名会话」触发),内联输入退役;
              编辑弹窗不点空白关闭(误触不丢草稿),关闭走取消/确认/Esc */
           <div className="modal-overlay">
-            <div className="modal-body rename-dialog" role="dialog" aria-modal="true" aria-label={t('Rename session', '重命名会话')}>
-              <div className="dirpicker-head">{t('Rename session', '重命名会话')}</div>
+            <div className="modal-body rename-dialog" role="dialog" aria-modal="true" aria-label={msg('chat.topbar.menu.rename')}>
+              <div className="dirpicker-head">{msg('chat.topbar.menu.rename')}</div>
               <input
                 className="chat-title-input"
                 value={titleDraft}
                 maxLength={40}
                 autoFocus
                 disabled={renameBusy}
-                aria-label={t('Session title', '会话标题')}
+                aria-label={msg('chat.topbar.rename.titleLabel')}
                 onChange={(e) => setTitleDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') submitRename();
@@ -639,9 +641,9 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
                 }}
               />
               <div className="dirpicker-foot">
-                <button disabled={renameBusy} onClick={() => setTitleEditing(false)}>{t('Cancel', '取消')}</button>
+                <button disabled={renameBusy} onClick={() => setTitleEditing(false)}>{msg('common.action.cancel')}</button>
                 <button className="primary" disabled={renameBusy} aria-busy={renameBusy} onClick={submitRename}>
-                  <BusyContent busy={renameBusy}>{t('Confirm', '确认')}</BusyContent>
+                  <BusyContent busy={renameBusy}>{msg('tabs.diff.confirmArm')}</BusyContent>
                 </button>
               </div>
             </div>
@@ -678,8 +680,8 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             辅助对话不渲染(fixedTitle==='' 即辅助会话,无会话级操作面)。
             紧跟标题左聚(不再被计数钮的 auto 边距推到最右),计数钮居其右 */}
         {fixedTitle !== '' && (
-          <button type="button" className="sx-iconbtn" data-tip={t('Session actions', '会话操作')}
-            aria-label={t('Session actions', '会话操作')}
+          <button type="button" className="sx-iconbtn" data-tip={msg('chat.topbar.menu.actions')}
+            aria-label={msg('chat.topbar.menu.actions')}
             onMouseDown={(e) => e.stopPropagation()} // 锚钮自身不触发 document 外点收(toggle 不被击穿)
             onClick={(e) => {
               e.stopPropagation();
@@ -703,7 +705,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
         {/* 工作区总改动(「放右侧更和谐;实时 +A −D,点击开审查页」):ghost 钮贴窗控簇左,
             图标+±行数同审查页口径,零变动/非 git 不渲染 */}
         {changesTotal !== undefined && changesTotal !== null && (
-          <button type="button" className="chat-changes-total" data-tip={t('Open review', '打开审查')} aria-label="open review" onClick={() => onOpenTab?.('diff')}>
+          <button type="button" className="chat-changes-total" data-tip={msg('chat.topbar.changes.openReview')} aria-label="open review" onClick={() => onOpenTab?.('diff')}>
             <GitCompare size={14} strokeWidth={1.75} aria-hidden="true" />
             <span className="sx-change-add">+{changesTotal.add}</span>
             <span className="sx-change-del">−{changesTotal.del}</span>
@@ -716,7 +718,7 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             type="button"
             className="sx-iconbtn chat-group-open"
             aria-label="open group chat"
-            data-tip={t('Open group chat', '进入群聊')}
+            data-tip={msg('sidebar.sunx.openGroupChat')}
             onClick={() => onOpenGroupChat(sessionGroupId)}
           >
             <MessagesSquare size={16} strokeWidth={1.75} />
@@ -765,9 +767,9 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
             onClose={() => setAskArchive(null)}
             items={[
               // 确认文案随域(sunx 走本弹窗=归档 Sunx 语义,与标准 归档会话 区分)
-              { id: 'confirm', label: t('Confirm archive', '确认归档'), onSelect: () => onArchive(true) },
+              { id: 'confirm', label: msg('sidebar.action.confirmArchive'), onSelect: () => onArchive(true) },
 
-              { id: 'cancel', label: t('Cancel', '取消'), onSelect: () => undefined },
+              { id: 'cancel', label: msg('common.action.cancel'), onSelect: () => undefined },
             ]}
           />
         )}

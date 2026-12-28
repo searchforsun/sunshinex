@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { MutableRefObject } from 'react';
 import { memo } from 'react';
 import type { ChatEntry } from '../../chat-reducer';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { zoomScale } from '../../ui-zoom';
 import { rAFConverge } from '../../ui-util';
 import { CHAT_MAX_EVENT } from '../../thread-width';
@@ -64,7 +64,7 @@ function applyRailGeo(a: { left: number; top: number; cap: number }, inner: HTML
 function previewText(md: string): string {
   const flat = md
     .replace(/^>\s?/gm, '')
-    .replace(MD_IMAGE_STRIP_RE, t('[image]', '[图]'))
+    .replace(MD_IMAGE_STRIP_RE, msg('chat.rail.image'))
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[#*`_~]/g, '')
     .split('\n')
@@ -169,7 +169,7 @@ export const ChatRail = memo(function ChatRail(props: {
     // (群聊页)回落行内引用。user 条 append-only(md 恒不变),行内引用即最新
     const reply = r.reply !== undefined ? (liveReplyOf(props.entriesRef, r.reply.key) ?? r.reply) : undefined;
     // 纯图条无正文:预览卡显占位文案(图片条数),不落空卡
-    const pv = r.user.md.trim() !== '' ? previewText(r.user.md) : t('Image', '图片') + ((r.user.images?.length ?? 0) > 1 ? ` ×${r.user.images!.length}` : '');
+    const pv = r.user.md.trim() !== '' ? previewText(r.user.md) : msg('provider.capability.image') + ((r.user.images?.length ?? 0) > 1 ? ` ×${r.user.images!.length}` : '');
     return { pv, reply: reply !== undefined ? previewText(reply.md) : undefined };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- entriesRef 对象引用恒定(宿主镜像),悬停翻拍即读 .current
   }, [hover, rows, props.entriesRef]);
@@ -416,7 +416,7 @@ export const ChatRail = memo(function ChatRail(props: {
         }}
         className="sx-rail-inner"
         role="navigation"
-        aria-label={t('Session outline rail', '会话刻度导航')}
+        aria-label={msg('chat.rail.aria')}
       >
         <div className="sx-rail-list" ref={listRef}>
           {rows.map((r, i) => (
@@ -427,7 +427,7 @@ export const ChatRail = memo(function ChatRail(props: {
               }}
               type="button"
               className="sx-rail-tick"
-              aria-label={t(`Message ${i + 1}`, `第 ${i + 1} 条消息`)}
+              aria-label={msg('chat.rail.messageN', { n: i + 1 })}
               onClick={() => jump(i)}
               onMouseEnter={(e) => { if (!isTouchMode()) hoverAt(i, e.currentTarget); }}
               onMouseLeave={() => hoverClear(i)}

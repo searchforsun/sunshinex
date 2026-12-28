@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 
 /**
  * Win 完成通知卡(Chat 外提,D62 批I;「桌面端支持 win 的完成右下角卡片提示」):
@@ -17,8 +17,8 @@ export function useChatNotify({ running, displayTitle }: { running: boolean; dis
     if (document.hasFocus()) return; // 前台在看=无需提醒
     const name = displayTitle.trim();
     try {
-      const n = new Notification(t('Run finished', '运行完成'), {
-        body: name !== '' ? `${t('Task', '任务')}：${name}` : t('The session task has completed.', '会话任务已完成。'),
+      const n = new Notification(msg('chat.notify.runFinished'), {
+        body: name !== '' ? msg('chat.notify.taskBody', { name }) : msg('chat.notify.completed'),
         silent: false,
       });
       n.onclick = (): void => {

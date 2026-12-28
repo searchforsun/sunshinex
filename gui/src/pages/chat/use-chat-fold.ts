@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, MouseEvent as ReactMouseEvent, MutableRefObject, SetStateAction } from 'react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { zoomScale } from '../../ui-zoom';
 import type { Connection } from '../../connection';
 import { applyChatEvent } from '../../chat-reducer';
@@ -278,7 +278,7 @@ const onEntryToggleClick = useCallback((e: ReactMouseEvent<HTMLDivElement>): voi
 const onEntryOpenDiff = useCallback((p: string): void => { onOpenDiff?.('', p); }, [onOpenDiff]);
 const onEntryRestore = useCallback((p: string): Promise<void> =>
   conn.restoreChange(sessionId, p).then(notifyGitChanged, () => {
-    setChat((c) => applyChatEvent(c, { type: 'error', text: t('Revert failed', '撤销失败'), ts: Date.now() }));
+    setChat((c) => applyChatEvent(c, { type: 'error', text: msg('tabs.turndiff.revertFailed'), ts: Date.now() }));
   }), [conn, sessionId]);
   return { collapsedRuns, toggleRun, hiddenKeys, onEntryToggleClick, onEntryOpenDiff, onEntryRestore };
 }

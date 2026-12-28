@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { MAX_IMAGES, appendImages, loadImages } from '../../images';
 import { loadDraftImages, saveDraftImages } from '../../draft-images';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 
 /**
  * 图片附件簇(Chat 外提,D62 批I):composer 待发 dataURL 列(≤8 张)——粘贴/附件
@@ -63,14 +63,14 @@ export function useChatImages({ archiveKey, modelInfo }: {
   const addImageFiles = useCallback(
     (files: File[]): void => {
       if (!modelSupportsImages) {
-        showImgHint(t('Current model does not support image input', '当前模型不支持图片输入'));
+        showImgHint(msg('composer.dock.imgUnsupported'));
         return;
       }
       void loadImages(files).then((imgs) => {
         if (imgs.length === 0) return;
         setPendingImages((cur) => {
           const { images, overflow } = appendImages(cur, imgs);
-          if (overflow > 0) showImgHint(t(`Up to ${MAX_IMAGES} images per message`, `每条消息最多 ${MAX_IMAGES} 张图片`));
+          if (overflow > 0) showImgHint(msg('welcome.images.limitHint', { max: MAX_IMAGES }));
           return images;
         });
       });

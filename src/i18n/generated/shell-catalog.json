@@ -1597,6 +1597,30 @@
         "text": "将在远程机器执行"
       }
     },
+    "chat.notify.completed": {
+      "en": {
+        "text": "The session task has completed."
+      },
+      "zh": {
+        "text": "会话任务已完成。"
+      }
+    },
+    "chat.notify.runFinished": {
+      "en": {
+        "text": "Run finished"
+      },
+      "zh": {
+        "text": "运行完成"
+      }
+    },
+    "chat.notify.taskBody": {
+      "en": {
+        "text": "Task：{name}"
+      },
+      "zh": {
+        "text": "任务：{name}"
+      }
+    },
     "chat.pending.always": {
       "en": {
         "text": "Always"
@@ -1643,6 +1667,30 @@
       },
       "zh": {
         "text": "(无标题)"
+      }
+    },
+    "chat.rail.aria": {
+      "en": {
+        "text": "Session outline rail"
+      },
+      "zh": {
+        "text": "会话刻度导航"
+      }
+    },
+    "chat.rail.image": {
+      "en": {
+        "text": "[image]"
+      },
+      "zh": {
+        "text": "[图]"
+      }
+    },
+    "chat.rail.messageN": {
+      "en": {
+        "text": "Message {n}"
+      },
+      "zh": {
+        "text": "第 {n} 条消息"
       }
     },
     "chat.render.codePreview": {
@@ -1979,6 +2027,168 @@
       },
       "zh": {
         "text": "正在送出排队消息"
+      }
+    },
+    "chat.topbar.changes.openReview": {
+      "en": {
+        "text": "Open review"
+      },
+      "zh": {
+        "text": "打开审查"
+      }
+    },
+    "chat.topbar.menu.actions": {
+      "en": {
+        "text": "Session actions"
+      },
+      "zh": {
+        "text": "会话操作"
+      }
+    },
+    "chat.topbar.menu.archive": {
+      "en": {
+        "text": "Archive session"
+      },
+      "zh": {
+        "text": "归档会话"
+      }
+    },
+    "chat.topbar.menu.copyPath": {
+      "en": {
+        "text": "Copy path"
+      },
+      "zh": {
+        "text": "复制路径"
+      }
+    },
+    "chat.topbar.menu.copySessionId": {
+      "en": {
+        "text": "Copy session ID"
+      },
+      "zh": {
+        "text": "复制会话 ID"
+      }
+    },
+    "chat.topbar.menu.copySunxId": {
+      "en": {
+        "text": "Copy Sunx ID"
+      },
+      "zh": {
+        "text": "复制 Sunx ID"
+      }
+    },
+    "chat.topbar.menu.markUnread": {
+      "en": {
+        "text": "Mark as unread"
+      },
+      "zh": {
+        "text": "标记为未读"
+      }
+    },
+    "chat.topbar.menu.pin": {
+      "en": {
+        "text": "Pin session"
+      },
+      "zh": {
+        "text": "置顶会话"
+      }
+    },
+    "chat.topbar.menu.rename": {
+      "en": {
+        "text": "Rename session"
+      },
+      "zh": {
+        "text": "重命名会话"
+      }
+    },
+    "chat.topbar.menu.unarchive": {
+      "en": {
+        "text": "Unarchive session"
+      },
+      "zh": {
+        "text": "取消归档会话"
+      }
+    },
+    "chat.topbar.menu.unpin": {
+      "en": {
+        "text": "Unpin session"
+      },
+      "zh": {
+        "text": "取消置顶会话"
+      }
+    },
+    "chat.topbar.meta.createdAt": {
+      "en": {
+        "text": "created {time}"
+      },
+      "zh": {
+        "text": "创建于 {time}"
+      }
+    },
+    "chat.topbar.meta.runs": {
+      "en": {
+        "one": "{runs} run",
+        "other": "{runs} runs"
+      },
+      "zh": {
+        "other": "{runs} 轮"
+      }
+    },
+    "chat.topbar.meta.steps": {
+      "en": {
+        "one": "{steps} step",
+        "other": "{steps} steps"
+      },
+      "zh": {
+        "other": "{steps} 步"
+      }
+    },
+    "chat.topbar.open.with": {
+      "en": {
+        "text": "Open with"
+      },
+      "zh": {
+        "text": "打开方式"
+      }
+    },
+    "chat.topbar.open.workspace": {
+      "en": {
+        "text": "Open workspace"
+      },
+      "zh": {
+        "text": "打开工作区"
+      }
+    },
+    "chat.topbar.rename.titleLabel": {
+      "en": {
+        "text": "Session title"
+      },
+      "zh": {
+        "text": "会话标题"
+      }
+    },
+    "chat.transcript.errorHeader": {
+      "en": {
+        "text": "Error"
+      },
+      "zh": {
+        "text": "错误"
+      }
+    },
+    "chat.transcript.loadingOlder": {
+      "en": {
+        "text": "Loading earlier history…"
+      },
+      "zh": {
+        "text": "正在加载更早的会话…"
+      }
+    },
+    "chat.transcript.olderFailed": {
+      "en": {
+        "text": "Older history failed to load — click to retry"
+      },
+      "zh": {
+        "text": "更早的会话加载失败——点击重试"
       }
     },
     "cli.error.invalidFlag": {
@@ -2635,6 +2845,14 @@
       },
       "zh": {
         "text": "给 {name} 指派任务"
+      }
+    },
+    "composer.dock.unknownRefs": {
+      "en": {
+        "text": "No registered match for {tokens} — sent as-is"
+      },
+      "zh": {
+        "text": "{tokens} 未匹配到在册条目——已按原文发送"
       }
     },
     "composer.edit.placeholder": {
@@ -3947,6 +4165,390 @@
       },
       "zh": {
         "text": "在辅助对话中提问"
+      }
+    },
+    "group.ask.from": {
+      "en": {
+        "text": "From"
+      },
+      "zh": {
+        "text": "来自"
+      }
+    },
+    "group.ask.skip": {
+      "en": {
+        "text": "Skip"
+      },
+      "zh": {
+        "text": "跳过"
+      }
+    },
+    "group.ask.submit": {
+      "en": {
+        "text": "Submit"
+      },
+      "zh": {
+        "text": "提交"
+      }
+    },
+    "group.composer.placeholder": {
+      "en": {
+        "text": "Use @ to pick members; @all dispatches to everyone."
+      },
+      "zh": {
+        "text": "使用 @ 选择成员，@全体成员 进行分派"
+      }
+    },
+    "group.delete.body": {
+      "en": {
+        "text": "This deletes all members and group data. This cannot be undone."
+      },
+      "zh": {
+        "text": "将删除该群聊的全部成员和群聊数据，无法恢复。"
+      }
+    },
+    "group.empty.assignTasks": {
+      "en": {
+        "text": "Assign tasks to members of {group}"
+      },
+      "zh": {
+        "text": "给 {group} 群成员分派任务"
+      }
+    },
+    "group.member.awaitingInput": {
+      "en": {
+        "text": "awaiting input"
+      },
+      "zh": {
+        "text": "等待回答"
+      }
+    },
+    "group.member.notOpen": {
+      "en": {
+        "text": "not open"
+      },
+      "zh": {
+        "text": "未打开"
+      }
+    },
+    "group.mention.allChip": {
+      "en": {
+        "text": "all"
+      },
+      "zh": {
+        "text": "全体成员"
+      }
+    },
+    "group.mention.allToken": {
+      "en": {
+        "text": "@all"
+      },
+      "zh": {
+        "text": "@全体成员"
+      }
+    },
+    "group.menu.copyOwnerId": {
+      "en": {
+        "text": "Copy owner ID"
+      },
+      "zh": {
+        "text": "复制群主 ID"
+      }
+    },
+    "group.menu.delete": {
+      "en": {
+        "text": "Delete group"
+      },
+      "zh": {
+        "text": "删除群聊"
+      }
+    },
+    "group.menu.newSunx": {
+      "en": {
+        "text": "New Sunx"
+      },
+      "zh": {
+        "text": "新建 SUNX"
+      }
+    },
+    "group.menu.rename": {
+      "en": {
+        "text": "Rename group"
+      },
+      "zh": {
+        "text": "编辑群名"
+      }
+    },
+    "group.menu.settings": {
+      "en": {
+        "text": "Group settings"
+      },
+      "zh": {
+        "text": "群聊设置"
+      }
+    },
+    "group.new.nameLabel": {
+      "en": {
+        "text": "Group name"
+      },
+      "zh": {
+        "text": "群组名称"
+      }
+    },
+    "group.new.namePlaceholder": {
+      "en": {
+        "text": "Group name (1-60 chars)"
+      },
+      "zh": {
+        "text": "群组名称（1-60 字符）"
+      }
+    },
+    "group.page.addToChat": {
+      "en": {
+        "text": "Add to chat"
+      },
+      "zh": {
+        "text": "添加到会话"
+      }
+    },
+    "group.page.aria": {
+      "en": {
+        "text": "Group chat"
+      },
+      "zh": {
+        "text": "群聊"
+      }
+    },
+    "group.page.loadEarlier": {
+      "en": {
+        "text": "Load earlier"
+      },
+      "zh": {
+        "text": "加载更早"
+      }
+    },
+    "group.page.loading": {
+      "en": {
+        "text": "Loading session"
+      },
+      "zh": {
+        "text": "加载会话中"
+      }
+    },
+    "group.palette.allMembers": {
+      "en": {
+        "text": "All members"
+      },
+      "zh": {
+        "text": "全体成员"
+      }
+    },
+    "group.palette.membersHead": {
+      "en": {
+        "text": "Group members"
+      },
+      "zh": {
+        "text": "群成员"
+      }
+    },
+    "group.palette.refsEmpty": {
+      "en": {
+        "text": "No registered sub-agents or teams yet — reference here with $ or #"
+      },
+      "zh": {
+        "text": "尚无在册子智能体/团队 — 可在此 $ 引用 / # 拉队"
+      }
+    },
+    "group.panel.resize": {
+      "en": {
+        "text": "Resize panel"
+      },
+      "zh": {
+        "text": "调整侧栏宽度"
+      }
+    },
+    "group.panel.resizeTip": {
+      "en": {
+        "text": "Drag to resize"
+      },
+      "zh": {
+        "text": "拖动调整宽度"
+      }
+    },
+    "group.panel.sunx": {
+      "en": {
+        "text": "Sunx panel"
+      },
+      "zh": {
+        "text": "SUNX 面板"
+      }
+    },
+    "group.panel.sunxTitle": {
+      "en": {
+        "text": "Sunx"
+      },
+      "zh": {
+        "text": "SUNX"
+      }
+    },
+    "group.pills.followMembers": {
+      "en": {
+        "text": "Follow members"
+      },
+      "zh": {
+        "text": "跟随成员"
+      }
+    },
+    "group.pills.followMembersDesc": {
+      "en": {
+        "text": "Each member runs with its own permission"
+      },
+      "zh": {
+        "text": "各成员按自己的权限档执行"
+      }
+    },
+    "group.pills.permission": {
+      "en": {
+        "text": "Permission"
+      },
+      "zh": {
+        "text": "权限"
+      }
+    },
+    "group.role.owner": {
+      "en": {
+        "text": "Owner"
+      },
+      "zh": {
+        "text": "群主"
+      }
+    },
+    "group.search.placeholder": {
+      "en": {
+        "text": "Type to search"
+      },
+      "zh": {
+        "text": "输入关键词查询"
+      }
+    },
+    "group.search.resize": {
+      "en": {
+        "text": "Resize search panel"
+      },
+      "zh": {
+        "text": "调整查询侧栏宽度"
+      }
+    },
+    "group.search.title": {
+      "en": {
+        "text": "Search group messages"
+      },
+      "zh": {
+        "text": "查询群消息"
+      }
+    },
+    "group.send.cmdNoImages": {
+      "en": {
+        "text": "Commands do not accept images"
+      },
+      "zh": {
+        "text": "命令不能附带图片"
+      }
+    },
+    "group.send.destructiveSingle": {
+      "en": {
+        "text": "Destructive commands require exactly one member (not @all)"
+      },
+      "zh": {
+        "text": "破坏性命令只允许单个成员执行（不能 @全体/多选）"
+      }
+    },
+    "group.send.needMember": {
+      "en": {
+        "text": "Select at least one member to run a command"
+      },
+      "zh": {
+        "text": "选择至少一个成员执行命令"
+      }
+    },
+    "group.settings.badNumber": {
+      "en": {
+        "text": "Enter a whole number from 0 to 1000"
+      },
+      "zh": {
+        "text": "请输入 0 到 1000 的整数"
+      }
+    },
+    "group.settings.duplicateGuard": {
+      "en": {
+        "text": "Block duplicate messages"
+      },
+      "zh": {
+        "text": "拦截重复消息"
+      }
+    },
+    "group.settings.loopGuard": {
+      "en": {
+        "text": "Member message loop guard"
+      },
+      "zh": {
+        "text": "成员私信回环限流"
+      }
+    },
+    "group.settings.loopPlaceholder": {
+      "en": {
+        "text": "Default {count} turns, 0 means unlimited"
+      },
+      "zh": {
+        "text": "缺省 {count} 轮，0 不限制"
+      }
+    },
+    "group.settings.rateLimit": {
+      "en": {
+        "text": "Member message rate limit"
+      },
+      "zh": {
+        "text": "成员私信限流"
+      }
+    },
+    "group.settings.rateLimitPlaceholder": {
+      "en": {
+        "text": "Default {count} per minute, 0 means unlimited"
+      },
+      "zh": {
+        "text": "缺省每分钟 {count} 条，0 不限流"
+      }
+    },
+    "group.target.to": {
+      "en": {
+        "text": "to"
+      },
+      "zh": {
+        "text": "发送给"
+      }
+    },
+    "group.toggle.hide": {
+      "en": {
+        "text": "Hide member interactions"
+      },
+      "zh": {
+        "text": "隐藏成员交互消息"
+      }
+    },
+    "group.toggle.interactions": {
+      "en": {
+        "text": "Member interactions"
+      },
+      "zh": {
+        "text": "成员交互消息"
+      }
+    },
+    "group.toggle.show": {
+      "en": {
+        "text": "Show member interactions"
+      },
+      "zh": {
+        "text": "显示成员交互消息"
       }
     },
     "mcp.action.add": {

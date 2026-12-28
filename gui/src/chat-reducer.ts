@@ -2,7 +2,7 @@ import type { SessionEvent, TurnFileChange, Artifact, ModelRetryPayload, I18nSid
 import { artifactKey } from '../../src/types';
 import { applySeed, applySubagentEvent, initialKernelState, isQuietNotice, type KernelEntry, type KernelState, type WakeRef } from '../../src/session/entry';
 import { localizeNotice } from './i18n-notice';
-import { getLanguage, t } from './i18n';
+import { getLanguage, msg } from './i18n';
 
 /**
  * G3 chat 投影 → P4 内核视图层(session-kernel spec §6 P4):本模块=「同一内核 reducer(applyEvent
@@ -235,7 +235,7 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
     // 优先/模式表兜底,动态内容捕获组透传;e.i18n 旁车随内核条目,live 归约与快照播种两源同达;
     // error 面自 P2 BatchA 起消费 sidecar——如 error.context.overflow 反应式压缩提示);
     // error 固定告警头 `Error: ` 随 GUI 语言
-    const md = e.kind === 'notice' ? localizeNotice(e.md, e.i18n) : e.kind === 'error' ? `${t('Error', '错误')}: ${localizeNotice(e.md, e.i18n)}` : e.md;
+    const md = e.kind === 'notice' ? localizeNotice(e.md, e.i18n) : e.kind === 'error' ? `${msg('chat.transcript.errorHeader')}: ${localizeNotice(e.md, e.i18n)}` : e.md;
     const view: ChatEntry = {
       key: `k${e.seq}`,
       kind: e.kind,

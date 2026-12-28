@@ -7,6 +7,9 @@ import { defineMessages } from '../define';
  * 与 diff 折叠条/run 尾条（md-render/diff-lines/RunFooter，chat.render）的用户可见文案。
  * 权限档「Full access」标签与设置页同文复用 settings.permission.fullAccess；Allow/Deny 复用
  * approval.action、Queued 复用 common.status、Cancel/Delete 复用 common.action，本域不重复登记。
+ * 批13（P4b）：顶栏（ChatTopbar 动态计数钮/⋯ 菜单/打开分体钮/改名弹窗/归档确认，chat.topbar）、
+ * 刻度导航（ChatRail，chat.rail）、转录面（chat-transcript 分页条与 error 固定告警头，
+ * chat.transcript）、完成通知（use-chat-notify，chat.notify）、标题信息卡用量行（chat.topbar.meta）。
  */
 export const chatMessages = defineMessages({
   'chat.mode.comingSoon': {
@@ -69,6 +72,21 @@ export const chatMessages = defineMessages({
     surface: 'description',
     context: 'Footnote appended to full-access surfaces when the workspace root is a remote machine',
   },
+  'chat.notify.completed': {
+    params: {},
+    surface: 'notice',
+    context: 'Desktop notification body when the finished run has no session title',
+  },
+  'chat.notify.runFinished': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the desktop notification shown when a run finishes while the window is unfocused',
+  },
+  'chat.notify.taskBody': {
+    params: { name: 'string' },
+    surface: 'notice',
+    context: 'Desktop notification body naming the finished session title',
+  },
   'chat.pending.always': {
     params: {},
     surface: 'button',
@@ -98,6 +116,21 @@ export const chatMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Approval-card subject fallback when the request carries no subject',
+  },
+  'chat.rail.aria': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the session outline rail pinned to the chat left edge',
+  },
+  'chat.rail.image': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder replacing an image segment in the rail tick hover preview text',
+  },
+  'chat.rail.messageN': {
+    params: { n: 'number' },
+    surface: 'label',
+    context: 'Accessible name of a rail tick with its one-based message index',
   },
   'chat.render.codePreview': {
     params: {},
@@ -308,5 +341,107 @@ export const chatMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Accessible name of the in-flight spinner on a queued-message row being sent',
+  },
+  'chat.topbar.changes.openReview': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the workspace changes button that opens the review tab',
+  },
+  'chat.topbar.menu.actions': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip and accessible name of the session actions (⋯) button in the chat topbar',
+  },
+  'chat.topbar.menu.archive': {
+    params: {},
+    surface: 'button',
+    context: 'Session actions menu item that archives the session',
+  },
+  'chat.topbar.menu.copyPath': {
+    params: {},
+    surface: 'button',
+    context: 'Session actions menu item copying the session workspace path',
+  },
+  'chat.topbar.menu.copySessionId': {
+    params: {},
+    surface: 'button',
+    context: 'Session actions menu item copying the internal session id',
+  },
+  'chat.topbar.menu.copySunxId': {
+    params: {},
+    surface: 'button',
+    context: 'Session actions menu item copying the Sunx id on hand-built Sunx sessions',
+  },
+  'chat.topbar.menu.markUnread': {
+    params: {},
+    surface: 'button',
+    context: 'Session actions menu item marking the session unread',
+  },
+  'chat.topbar.menu.pin': {
+    params: {},
+    surface: 'button',
+    context: 'Session actions menu item pinning the session',
+  },
+  'chat.topbar.menu.rename': {
+    params: {},
+    surface: 'label',
+    context: 'Session actions menu item renaming the session; also the rename dialog title and accessible name',
+  },
+  'chat.topbar.menu.unarchive': {
+    params: {},
+    surface: 'button',
+    context: 'Session actions menu item unarchiving the session',
+  },
+  'chat.topbar.menu.unpin': {
+    params: {},
+    surface: 'button',
+    context: 'Session actions menu item unpinning the session',
+  },
+  'chat.topbar.meta.createdAt': {
+    params: { time: 'string' },
+    surface: 'label',
+    context: 'Created-at line of the title meta card, time preformatted by the caller',
+  },
+  'chat.topbar.meta.runs': {
+    params: { runs: 'number' },
+    surface: 'label',
+    context: 'Run count line of the title meta card usage stats',
+    plural: true,
+  },
+  'chat.topbar.meta.steps': {
+    params: { steps: 'number' },
+    surface: 'label',
+    context: 'Step count line of the title meta card usage stats',
+    plural: true,
+  },
+  'chat.topbar.open.with': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the caret button listing installed editors for the workspace',
+  },
+  'chat.topbar.open.workspace': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip of the main split button opening the workspace in the default app',
+  },
+  'chat.topbar.rename.titleLabel': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the title input in the rename dialog',
+  },
+  'chat.transcript.errorHeader': {
+    params: {},
+    surface: 'label',
+    context: 'Fixed alert header prefixed to error entries in the chat transcript; the localized body follows after the colon',
+  },
+  'chat.transcript.loadingOlder': {
+    params: {},
+    surface: 'notice',
+    context: 'Bar shown while earlier history is being loaded into the transcript',
+  },
+  'chat.transcript.olderFailed': {
+    params: {},
+    surface: 'button',
+    context: 'Click-to-retry bar shown when loading older transcript history failed',
   },
 });

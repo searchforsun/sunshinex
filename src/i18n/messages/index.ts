@@ -12,6 +12,7 @@ import { dirPickerMessages } from './dir-picker';
 import { errorMessages } from './errors';
 import { exposeMessages } from './expose';
 import { filesMessages } from './files';
+import { groupMessages } from './group';
 import { mcpMessages } from './mcp';
 import { modelMessages } from './model';
 import { noticeMessages } from './notices';
@@ -52,6 +53,7 @@ export const MESSAGES = {
   ...errorMessages,
   ...exposeMessages,
   ...filesMessages,
+  ...groupMessages,
   ...noticeMessages,
   ...planMessages,
   ...pluginMessages,

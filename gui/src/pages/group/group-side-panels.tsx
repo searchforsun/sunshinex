@@ -3,7 +3,7 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent, MutableRefObject } f
 import { MessagesSquare, Search, X } from 'lucide-react';
 import type { Connection } from '../../connection';
 import type { SunxGroupSearchHit } from '../../connection-types';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { SunxIcon } from '../../sunx-icon';
 import { SunxBoardTab } from '../../tabs/SunxBoardTab';
 import { fmtTime } from './group-message-view';
@@ -66,18 +66,18 @@ export function GroupSunxPanel({ conn, groupId, onClose, onOpenMember, onOpenSes
       ref={sunxPanelRef}
       className="sx-sidebar sx-group-sunx-panel"
       style={{ '--sb-w': `${sunxPanelWidth}px` } as CSSProperties}
-      aria-label={t('Sunx panel', 'SUNX 面板')}
+      aria-label={msg('group.panel.sunx')}
     >
       <div
         className="sx-resizer"
         role="separator"
         aria-orientation="vertical"
-        aria-label={t('Resize panel', '调整侧栏宽度')}
-        data-tip={t('Drag to resize', '拖动调整宽度')}
+        aria-label={msg('group.panel.resize')}
+        data-tip={msg('group.panel.resizeTip')}
         onMouseDown={(e) => startPanelResize(e, sunxPanelRef, sunxPanelWidth, setSunxPanelWidth)}
       />
       <div className="sx-panel-head">
-        <span className="sx-panel-head-title">{t('Sunx', 'SUNX')}</span>
+        <span className="sx-panel-head-title">{msg('group.panel.sunxTitle')}</span>
         <button type="button" className="sx-iconbtn" aria-label="close sunx panel" onClick={onClose}><X size={14} /></button>
       </div>
       <SunxBoardTab
@@ -147,20 +147,20 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
       ref={searchRef}
       className="sx-sidebar sx-group-search"
       style={{ '--sb-w': `${searchWidth}px` } as CSSProperties}
-      aria-label={t('Search group messages', '查询群消息')}
+      aria-label={msg('group.search.title')}
     >
       <div
         className="sx-resizer"
         role="separator"
         aria-orientation="vertical"
-        aria-label={t('Resize search panel', '调整查询侧栏宽度')}
-        data-tip={t('Drag to resize', '拖动调整宽度')}
+        aria-label={msg('group.search.resize')}
+        data-tip={msg('group.panel.resizeTip')}
         onMouseDown={(e) => startPanelResize(e, searchRef, searchWidth, setSearchWidth)}
       />
       {/* 头行顶置（「顶部同样位置显示 查询群消息 X 分割线」）：与 SUNX
           面板同款 .sx-panel-head,占 toolbar 条高,X 紧跟标题,分割线在行下 */}
       <div className="sx-panel-head">
-        <span className="sx-panel-head-title">{t('Search group messages', '查询群消息')}</span>
+        <span className="sx-panel-head-title">{msg('group.search.title')}</span>
         <button type="button" className="sx-iconbtn" aria-label="close search" onClick={onClose}><X size={14} /></button>
       </div>
       {/* 关键词活滤（「筛选框 输入关键词查询,去掉后面查询按钮」）：
@@ -173,8 +173,8 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
           <input
             ref={searchInputRef}
             value={searchQ}
-            aria-label={t('Type to search', '输入关键词查询')}
-            placeholder={t('Type to search', '输入关键词查询')}
+            aria-label={msg('group.search.placeholder')}
+            placeholder={msg('group.search.placeholder')}
             onChange={(e) => setSearchQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void runSearch(searchQ); }}
           />
@@ -183,7 +183,7 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
       <div className="sx-search-modal-list">
         {searchHits.length === 0 && (
           <div className="sx-search-empty">
-            {t('No matches', '无匹配结果')}
+            {msg('common.status.noMatches')}
           </div>
         )}
         {searchHits.map((h) => (
@@ -195,7 +195,7 @@ export function GroupSearchPanel({ conn, groupId, onClose, onError, revealSeq, a
           >
             {h.from.kind === 'group' ? <MessagesSquare size={14} strokeWidth={1.75} /> : <SunxIcon size={14} />}
             <span className="sx-search-label">{h.text}</span>
-            <span className="sx-search-meta">{h.from.kind === 'group' ? t('Owner', '群主') : h.from.name} · {fmtTime(h.ts)}</span>
+            <span className="sx-search-meta">{h.from.kind === 'group' ? msg('group.role.owner') : h.from.name} · {fmtTime(h.ts)}</span>
           </button>
         ))}
       </div>

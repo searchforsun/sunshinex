@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { applyChatEvent } from '../../chat-reducer';
 import type { ChatEntry, ChatState } from '../../chat-reducer';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { notifyGitChanged } from './use-live-changes';
 import type { ChatProps, RewindOps, RewindRequest } from './chat-types';
 
@@ -80,7 +80,7 @@ export function useChatUndo({ conn, sessionId, chatRef, entries, expandRefsRef, 
         return r.results;
       },
       (err: unknown) => {
-        setChat((c) => applyChatEvent(c, { type: 'error', text: `${t('Revert failed', '撤销失败')}: ${err instanceof Error ? err.message : String(err)}`, ts: Date.now() }));
+        setChat((c) => applyChatEvent(c, { type: 'error', text: `${msg('tabs.turndiff.revertFailed')}: ${err instanceof Error ? err.message : String(err)}`, ts: Date.now() }));
         return [];
       },
     ), [conn, sessionId, setChat]);

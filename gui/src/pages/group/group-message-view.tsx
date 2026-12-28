@@ -1,7 +1,7 @@
 import { Fragment, memo, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
 import { CornerUpLeft, Users } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
 import { isGroupChatId } from '../../group-contract';
 import { SunxIcon } from '../../sunx-icon';
@@ -27,7 +27,7 @@ import { UserEntryView } from '../chat/EntryViews';
  *  （英文 @all / 中文 @全体成员）,识别同时认两种历史形（旧档/旧草稿照常命中）。 */
 export const ALL_MENTION_TOKENS = ['@全体成员', '@all'] as const;
 export function allMentionToken(): string {
-  return t('@all', '@全体成员');
+  return msg('group.mention.allToken');
 }
 
 export function fmtTime(ts: number): string {
@@ -82,7 +82,7 @@ export function GroupMentions({ text, mentions = [], mentionAll = false, onOpenM
             </span>
             {/* 「英文下用一个单词标识全体成员」：气泡 chip 显示层本地化
                 （EN=Everyone 单词;底层令牌与输入框 chip 恒原文——输入框高亮层有字宽对齐硬约束） */}
-            {isAll ? t('all', '全体成员') : part.slice(1)}
+            {isAll ? msg('group.mention.allChip') : part.slice(1)}
           </span>
         );
       })}
@@ -136,9 +136,9 @@ export function GroupTarget({ target, onOpenMember, text }: {
   const isGroup = target.kind === 'group' || isGroupChatId(target.id);
   return (
     <>
-      <span>{t('to', '发送给')}</span>
+      <span>{msg('group.target.to')}</span>
       {isGroup ? (
-        <span className="sx-sunx-badge">{t('Owner', '群主')}</span>
+        <span className="sx-sunx-badge">{msg('group.role.owner')}</span>
       ) : (
         <button type="button" className="user-from-sunx-btn" onClick={() => onOpenMember(target.id, text)}>
           <SunxIcon size={16} strokeWidth={1.75} aria-hidden="true" />

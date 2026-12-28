@@ -32,6 +32,11 @@ export const composerMessages = defineMessages({
     surface: 'notice',
     context: 'Inline hint under the input when images are attached but the current model cannot read them',
   },
+  'composer.dock.unknownRefs': {
+    params: { tokens: 'string' },
+    surface: 'notice',
+    context: 'Transient send hint listing $/# tokens that match no registered entry; the raw text is sent as-is (main chat and group chat share the wording)',
+  },
   'composer.dock.phContinue': {
     params: {},
     surface: 'label',
