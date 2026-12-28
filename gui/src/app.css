@@ -3720,6 +3720,7 @@ input.sx-setting-input { width: 100%; }
 .sx-img-strip{display:flex;flex-wrap:wrap;gap:8px;padding:2px 2px 0}
 .sx-img-thumb{position:relative;width:96px;height:96px;border-radius:var(--radius-sm);overflow:hidden;border:1px solid var(--border);flex:none}
 .sx-img-thumb img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.sx-img-thumb .sx-img-loading,.sx-img-thumb .sx-img-missing{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--fg-tertiary);background:color-mix(in srgb,var(--fg) 6%,transparent)}
 .sx-img-remove{position:absolute;top:4px;right:4px;width:18px;height:18px;border:none;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .12s;padding:0}
 .sx-img-thumb:hover .sx-img-remove,.sx-img-remove:focus-visible{opacity:1}
 .sx-img-hint{margin:4px 2px 0;font-size: calc(14px * var(--fz));color:var(--fg);opacity:.65}
@@ -7054,7 +7055,7 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-iter-num { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--fg-tertiary); background: transparent; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); font-variant-numeric: tabular-nums; }
 .goal-iter-num.goal-iter-passed { border-color: var(--ok); color: var(--ok); }
 .goal-iter-num.goal-iter-failed { border-color: var(--err); color: var(--err); }
-.goal-iter-num.goal-iter-live { border: none; width: 14px; height: 14px; } /* 运行中=项目既有转圈图标单独示(2026-12-27 用户复裁定「不要用外圈包围」),与数字环徽标并列对齐 */
+.goal-iter-num.goal-iter-live { border: none; width: 14px; height: 14px; margin-top: 1px; align-self: center; } /* 运行中=转圈单独示(「不要用外圈包围」);margin-top 兜底 14px 图标盒对 14px 文字行高的光学居中(2026-12-28 用户复裁定「前面图标上下还是没有对齐」) */
 .goal-iter-num.goal-iter-live .run-spinner { width: 12px; height: 12px; }
 .goal-iter-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 .goal-iter-head:hover .goal-iter-name, .goal-iter-head:focus-visible .goal-iter-name { color: var(--fg); } /* 常态降一档亮度、hover/focus 提亮(2026-12-28 用户裁定) */
@@ -7065,7 +7066,7 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-iter-status { flex: none; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
 .goal-iter-status.passed { color: var(--ok); }
 .goal-iter-status.failed, .goal-iter-status.impossible { color: var(--err); }
-.goal-iter-status.running, .goal-iter-status.verifying { color: var(--fg-secondary); }
+.goal-iter-status.running, .goal-iter-status.verifying { color: var(--fg-tertiary); } /* 对齐卡头状态字档位(2026-12-28 用户裁定「执行中文字太亮,参考上面的执行中的样式」) */
 /* 展开体=后台命令展开同族边框容器(bg-detail 语言:1px 边框+代码面圆角井,2026-12-27 用户
    裁定「判据也包裹在一个边框中」) */
 .goal-iter-body { padding: 4px 0 8px 0; display: flex; flex-direction: column; gap: 5px; } /* 展开体贴卡片内容缘(2026-12-27 用户裁定「展开的边框线太宽,参考后台命令」:撤 26px 左缩进,判据框与后台命令 .bg-output 同宽对齐) */ /* 分割横线退役(2026-12-27 用户裁定「去掉多余的展开横线」:判据框自带边框) */
