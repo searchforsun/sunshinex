@@ -21,8 +21,9 @@ import type { Binding, ChannelConfig, InboundMessage } from './model';
 import type { ChannelsBindingsStore } from './store';
 import type { SessionRuntime } from '../session';
 import type { DaemonFrame } from '../daemon-wire';
-import type { AskUserAnswer } from '../../types';
+import type { AskUserAnswer, I18nSidecar } from '../../types';
 import type { Result } from '../../result';
+import { renderNoticeText } from '../../i18n';
 
 /** 会话 IO 面（engine/Task 7 装配 daemon 既有单点：createSession/attach 走 session-lifecycle、
  *  resolveApproval 接审批回执路由同款方法） */
@@ -46,6 +47,14 @@ export interface ChannelsSessionIo {
    *  在座通道会话释放让位（在飞任务中断,ledger 孤儿经新座 redriveInterruptedTasks 重派;
    *  journal 留档可回看）;缺席=不讓位(窄桩) */
   retireOtherChatSessions?(chatId: string, keepSessionId: string): void;
+}
+
+/** commandText 回执双字段（P4c capture 边界收口）：text=规范英文串（daemon 铸造面不变），
+ *  i18n=词库旁车随行（runCommand notice 闭包铸造；缺席=旧形态）。IM 呈现层（cmdViaCommandText）
+ *  经 renderNoticeText 按当前语言渲染后 ack——IM 平台无渲染层，旁车就地消费 */
+export interface CommandTextReceipt {
+  text: string;
+  i18n?: I18nSidecar;
 }
 
 export interface ChannelRouterDeps {
@@ -80,7 +89,7 @@ export interface ChannelRouterDeps {
   compact?: (rt: SessionRuntime) => Promise<'ok' | 'unsupported' | 'busy'>;
   /** 只读命令文本捕获（/context,engine 缺省装配 runCommand capture 旁路——命令气泡/三态行照落
    *  转录,回执文本旁路给 IM;测试注入桩）;undefined=命令不可用 */
-  commandText?: (rt: SessionRuntime, line: string) => Promise<string | undefined>;
+  commandText?: (rt: SessionRuntime, line: string) => Promise<CommandTextReceipt | undefined>;
   now?: () => number;
 }
 
@@ -478,7 +487,9 @@ export class ChannelRouter {
       return;
     }
     try {
-      const text = await this.deps.commandText(rt, line);
+      const r = await this.deps.commandText(rt, line);
+      // 旁车就地渲染（IM 平台无渲染层）：sidecar 命中词库→当前语言值；缺席/未登记键→英文原样（旧形态零变化）
+      const text = r !== undefined ? renderNoticeText(r.text, r.i18n, (md) => md) : undefined;
       await this.deps.ack(msg, text !== undefined && text !== '' ? text : '该命令未执行成功，请稍后重试。');
     } catch {
       await this.deps.ack(msg, '执行失败，请稍后重试。');

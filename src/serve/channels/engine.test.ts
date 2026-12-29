@@ -18,6 +18,7 @@ import { bindingKey } from './model';
 import type { ChannelConfig, InboundMessage } from './model';
 import type { SessionRuntime } from '../session';
 import type { DaemonFrame } from '../daemon-wire';
+import { getLanguage, setLanguage } from '../../i18n';
 
 process.env.SUNSHINEX_CHANNELS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'chan-engine-'));
 
@@ -38,16 +39,22 @@ interface RtStub {
   /** 链注入捕获面（应用名称广播消费） */
   notes: string[];
   runtime: { harness: { context: { appendChain: (rows: Array<{ observation: string }>) => void } } };
+  /** runCommand 通道桩（⑧ commandText 回执链路：user/tool 帧无声收集;pump+root=runCommand 依赖面） */
+  pump: (e: unknown) => void;
+  root: string;
 }
 
 function makeRuntime(): RtStub {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chan-rt-'));
   const rt: RtStub = {
     _status: 'idle',
     status: () => rt._status,
     submits: [],
     runEndCbs: [],
     notes: [],
+    root: dir,
     runtime: { harness: { context: { appendChain: (rows) => { rt.notes.push(rows[0]!.observation); } } } },
+    pump: () => {},
     submit: (text, images) => {
       rt.submits.push({ text, images });
       return { ok: true };
@@ -60,7 +67,7 @@ function makeRuntime(): RtStub {
     interrupt: () => ({ ok: true }),
     ensureJournalMinted: () => {},
     attachedJournalId: 'j1',
-    dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'chan-rt-')),
+    dataDir: dir,
     onRunEnd: (cb) => {
       rt.runEndCbs.push(cb);
       return () => {
@@ -349,4 +356,30 @@ test('⑦ 应用名称变更 → 该通道全部活会话收到 [rename] 广播�
   h.engine.applyConfigs([mkCfg({ name: '二号机器人' })]); // 清空→再命名:仍广播新名
   assert.equal(h.runtimes.get('s-live')!.notes.length, 2);
   assert.ok(h.runtimes.get('s-live')!.notes[1]!.includes('二号机器人'));
+});
+
+// ⑧ commandText 回执旁车线程（P4c 携带项收口）：runCommand notice 闭包 mint 的 sidecar 经 capture
+// 双字段边界 → commandText 回执面 → IM ack 词库渲染。zh 断言= capture 边界截断期恒英文（RED 基线）；
+// en 断言= 词库 en 通道与铸造英文逐字节同源（零行为变化锚）。真实 runCommand 走桩 runtime（pump 无声+
+// root 空 MemoryStore=空清单 mint notice.memory.none）
+test('⑧ commandText 回执旁车线程:/memory 空清单 mint 经词库渲染到 IM ack(zh 暂无记忆/en 字节不变)', async () => {
+  const h = makeHarness([mkCfg()]);
+  h.engine.applyConfigs([mkCfg()]);
+  const mock = h.engine.mockAdapter('m1');
+  assert.ok(mock !== undefined);
+  const prev = getLanguage();
+  try {
+    mock.emit(mkMsg({ msgId: 'x1', text: '先聊一句' })); // 建绑定(同 ④/㉓ 形)
+    await drain();
+    setLanguage('zh');
+    mock.emit(mkMsg({ msgId: 'x2', text: '/memory' }));
+    await drain();
+    assert.ok(mock.replied.some((r) => r.msgId === 'x2' && r.msg.text === '暂无记忆'), `zh 词库渲染到 IM 回执,实际=${JSON.stringify(mock.replied.map((r) => r.msg.text))}`);
+    setLanguage('en');
+    mock.emit(mkMsg({ msgId: 'x3', text: '/memory' }));
+    await drain();
+    assert.ok(mock.replied.some((r) => r.msgId === 'x3' && r.msg.text === 'No memories yet'), 'en 渲染=词库 en 通道,与铸造英文逐字节同源');
+  } finally {
+    setLanguage(prev);
+  }
 });

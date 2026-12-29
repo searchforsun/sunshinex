@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ChannelRouter } from './router';
-import type { ChannelsSessionIo, ChannelRouterDeps } from './router';
+import type { ChannelsSessionIo, ChannelRouterDeps, CommandTextReceipt } from './router';
 import { ChannelsBindingsStore } from './store';
 import { channelChatWorkspaceRoot } from '../../config/channels';
 import { readSessionMeta } from '../../session/journal';
@@ -90,7 +90,7 @@ interface HarnessOpts {
   /** /compact 执行桩(㉑;缺省不注=deps.compact 缺席,cmdCompact 走 unsupported 分支) */
   compact?: (rt: SessionRuntime) => Promise<'ok' | 'unsupported' | 'busy'>;
   /** 只读命令文本桩(㉓ /context;缺省不注=deps.commandText 缺席,cmdContext 回不可用提示) */
-  commandText?: (rt: SessionRuntime, line: string) => Promise<string | undefined>;
+  commandText?: (rt: SessionRuntime, line: string) => Promise<CommandTextReceipt | undefined>;
   /** noteRunSubmit 捕获(bug2 run 起源):[sessionId, msgId] 序对 */
   noteRunSubmits?: Array<{ sessionId: string; msgId: string }>;
   /** config-changed 广播计数（模型/强度实时同步；裸序号选择路径同口径） */
@@ -828,7 +828,7 @@ test('㉒ 列表序号选择:workspace 裸序号落 rootOverride;越界提示;mo
 // 等等业务的命令也加上」）：/context 走 commandText 捕获;三清单各回目录行+使用提示;无绑定引导
 test('㉓ /context 捕获回执;agents/teams 清单回行+使用提示;无绑定引导', async () => {
   // /context
-  const h = makeHarness({ commandText: async () => 'Context breakdown:\ninstructions: 1.2k (10%)' });
+  const h = makeHarness({ commandText: async () => ({ text: 'Context breakdown:\ninstructions: 1.2k (10%)' }) });
   await h.router.handleInbound(mkMsg({ msgId: 'c1', text: '先聊一句' }));
   await h.router.handleInbound(mkMsg({ msgId: 'c2', text: '/context' }));
   assert.ok(h.acks[1]!.text.includes('Context breakdown'));

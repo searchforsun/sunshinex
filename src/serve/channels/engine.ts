@@ -26,6 +26,7 @@
  *  与 projector 共用同款包装。 */
 import { loadChannels } from '../../config/channels';
 import type { ChannelConfig, ChannelPlatform, InboundMessage, OutboundMessage } from './model';
+import type { I18nSidecar } from '../../types';
 import type { ChannelsBindingsStore } from './store';
 import { ChannelRouter } from './router';
 import type { ChannelsSessionIo } from './router';
@@ -179,16 +180,19 @@ export class ChannelsEngine {
       // serve runCommand 直通——GUI/TUI 聊天命令同链路(命令气泡/工具三态行/压缩回执全落转录)
       compact: (rt) => runCommand(rt, '/compact'),
       // 只读命令文本捕获(TUI 同款业务命令族):runCommand
-      // capture 旁路——命令气泡/三态行照落转录,回执文本旁路给 IM 回执面
+      // capture 双字段旁路(P4c)——命令气泡/三态行照落转录,回执文本+词库旁车随行给 IM 呈现面
+      // (router cmdViaCommandText 经 renderNoticeText 就地渲染——IM 平台无渲染层)
       commandText: async (rt, line) => {
         // /context=通道面中文摘要(按当前语言 i18n;命令气泡
         // /三态行仍走 runCommand 落转录——runCommand 不重复执行,此处只取格式化面)
-        if (line === '/context') return contextBreakdownNotice(rt);
+        if (line === '/context') return { text: contextBreakdownNotice(rt) };
         let text: string | undefined;
-        const r = await runCommand(rt, line, (t) => {
+        let receiptI18n: I18nSidecar | undefined;
+        const r = await runCommand(rt, line, (t, i18n) => {
           text = t;
+          receiptI18n = i18n;
         });
-        return r === 'ok' ? text : undefined;
+        return r === 'ok' && text !== undefined ? { text, ...(receiptI18n !== undefined ? { i18n: receiptI18n } : {}) } : undefined;
       },
     });
   }

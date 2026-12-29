@@ -1223,7 +1223,8 @@ export class SessionController {
         ...(focus.length > 0 ? { focus } : {}),
       });
       this.state = { ...this.state, metrics: { ...this.state.metrics, ctxUsed: r.after } };
-      this.pushNotice(t(`Compressed: ${r.chunks.length} summary chunks re-injected (ctx ${r.before} → ${r.after} tokens)`, `已压缩：${r.chunks.length} 个摘要块重注入（水位 ${r.before} → ${r.after} tokens）`));
+      // 完成回执经词库（notice.compact.compressed 双语同源——与 daemon noticeUser 铸造面共键零第二内联）
+      this.pushNotice(msg('notice.compact.compressed', { count: r.chunks.length, before: r.before, after: r.after }));
       return;
     }
     if (cmd === '/context') {

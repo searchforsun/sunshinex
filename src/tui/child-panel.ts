@@ -118,8 +118,9 @@ export function onChildEvent(ctrl: SessionController, e: SessionEvent, label: st
       // 双行入列时 pairChildResults 的 byId 后写覆盖前写,结果行挂到升级条、pending 条裸奔即错位病根
       const name = e.text ?? '';
       const isCommand = name.startsWith('/');
-      const callText = isCommand ? commandRunningText(name) : toolCallLine(name, e.payload?.input, ctrl.runtime.toolDisplay);
-      const activityTarget = isCommand ? commandActivityLabel(name) : callText;
+      // 命令行旁车随行（P4c：调用事件 i18n sidecar 命中词库优先——现行铸造面 tool-call 零旁车，此处为通道预留）
+      const callText = isCommand ? commandRunningText(name, e.i18n) : toolCallLine(name, e.payload?.input, ctrl.runtime.toolDisplay);
+      const activityTarget = isCommand ? commandActivityLabel(name, e.i18n) : callText;
       const duplicatedCall = callId !== '' && transcript.some((l) => l.kind === 'call' && l.callId === callId);
       transcript = duplicatedCall
         ? transcript
@@ -137,9 +138,14 @@ export function onChildEvent(ctrl: SessionController, e: SessionEvent, label: st
       const callId = typeof e.payload?.callId === 'string' ? e.payload.callId : '';
       const ok = e.payload?.ok === true;
       const rawText = e.text ?? '';
-      // 子智能体事件不带工具名：压缩回执走特征识别，其余命令按调用行文本锚定 /compact
+      // 子智能体事件不带工具名：压缩回执走特征识别，其余命令按调用行文本锚定 /compact。
+      // 归属比较（commandRunningText）不传 e.i18n——e 是 result 事件，其旁车是结果键（done/interrupted），
+      // 传入会把比较串渲染成结果文本、破坏与调用行（运行态串）的等值判定；无旁车 fallback 与
+      // 调用行同一渲染序（当前语言），语言未变的会话内恒相等。
       const commandName = looksLikeCompactResult(rawText) || transcript.some((l) => l.kind === 'call' && l.callId === callId && l.text === commandRunningText('/compact')) ? '/compact' : undefined;
-      transcript = [...transcript, { kind: 'result', text: commandName !== undefined ? localizeCommandResultText(commandName, rawText, ok) : rawText, ok, ...(callId ? { callId } : {}) }];
+      // 结果行旁车渲染（P4c）：result 事件 i18n sidecar 命中词库优先（interrupted 等非 regex 兜底形态
+      // 是词库通道的净增益），缺席/未登记键→regex 兜底→原样（旧档零变化）
+      transcript = [...transcript, { kind: 'result', text: commandName !== undefined ? localizeCommandResultText(commandName, rawText, ok, e.i18n) : rawText, ok, ...(callId ? { callId } : {}) }];
       const calls = callId ? (child.calls ?? []).filter((c) => c.callId !== callId) : child.calls;
       commitChild(ctrl, list, idx, { ...child, transcript, steps, tokens, calls, bufText: buf || undefined, bufThink, thinkStartedAt }, buf);
       return;

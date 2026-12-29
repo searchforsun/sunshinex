@@ -56,7 +56,7 @@ export function commandLineFromProtocol(text: string, extraSupported: readonly s
   return `${cmd}${args !== '' ? ` ${args}` : ''}`;
 }
 
-export async function runCommand(s: SessionRuntime, line: string, capture?: (text: string) => void, fromSunx?: SunxPeerRef, displayText?: string): Promise<CommandRunResult> {
+export async function runCommand(s: SessionRuntime, line: string, capture?: (text: string, i18n?: I18nSidecar) => void, fromSunx?: SunxPeerRef, displayText?: string): Promise<CommandRunResult> {
   const cmd = line.split(/\s/)[0] ?? '';
   if (!isCommandSupported(line)) return 'unsupported';
   // Sunx 无 exit_plan 出牌面（SUNX_FACE_TOOLS 不含）——计划模式在 Sunx 无闭环
@@ -77,7 +77,7 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
   const notice = (text: string, i18n?: I18nSidecar): void => {
     resultText = text; // 捕获为工具结果载荷(不再单独落 notice——三态行即回执面)
     resultI18n = i18n; // 词库旁车随行(完成 tool-result 事件+内核 tool 条目同携——GUI 回执面词库渲染)
-    capture?.(text); // IM 通道回执面(channels /context 等):同文本旁路捕获,帧面零变化
+    capture?.(text, resultI18n); // IM 通道回执面(channels commandText 等):同文本旁路捕获+词库旁车随行(渲染归 IM 呈现层),帧面零变化
   };
   // 命令中断(命令运行态可中断,中断回执=对应命令的专属文案):中止信号
   // 挂 Session.commandAbort,interrupt 端点无 run 在途即中止命令;中断即刻落终态回执(命令名专属文案,

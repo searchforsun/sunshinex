@@ -420,6 +420,27 @@ test('P4a /compact 命令回执：Compressed 帧 text 逐字不变 + notice.comp
   });
 });
 
+test('P4c capture 边界双字段：/compact 双 mint（running+compressed）携 sidecar 到 capture（IM 通道线程源点）', async () => {
+  await withRuntime(async ({ session }) => {
+    session.runtime.harness.context.appendChain([{ action: 'note', observation: 'c'.repeat(12000) }]);
+    const captured: Array<{ text: string; i18n?: I18nSidecar }> = [];
+    assert.equal(
+      await runCommand(session, '/compact', (text, i18n) => captured.push({ text, ...(i18n !== undefined ? { i18n } : {}) })),
+      'ok',
+    );
+    assert.equal(captured.length, 2, 'running+compressed 双 mint 都到 capture');
+    assert.equal(captured[0]!.text, 'Compacting context', 'running mint text=词库 en 通道（进程语言 en）');
+    assert.deepEqual(captured[0]!.i18n, { key: 'notice.compact.running' }, 'running mint 携 running 键旁车');
+    const m = /^Compressed: (\d+) summary chunks re-injected \(ctx (\d+) → (\d+) tokens\)$/.exec(captured[1]!.text);
+    assert.ok(m !== null, 'compressed mint text 与现行英文串同构');
+    assert.deepEqual(
+      captured[1]!.i18n,
+      { key: 'notice.compact.compressed', params: { count: Number(m![1]), before: Number(m![2]), after: Number(m![3]) } },
+      'compressed mint 携 compressed 键旁车（参数=帧捕获组重构）',
+    );
+  });
+});
+
 test('P4a 提交前置自动压缩：done 帧 text 逐字不变 + notice.compact.done 旁车三面同携 + zh 词库渲染', async () => {
   const prevWindow = process.env.SUNSHINEX_CONTEXT_WINDOW;
   const prevThreshold = process.env.SUNSHINEX_COMPACTION_THRESHOLD;

@@ -66,7 +66,7 @@
     "src/tui/event-route.ts": 1,
     "src/tui/format.ts": 12,
     "src/tui/selfcheck-smoke.ts": 1,
-    "src/tui/session.ts": 59,
+    "src/tui/session.ts": 58,
     "src/tui/slash-commands.ts": 37,
     "src/tui/stop-reason.ts": 4,
     "src/tui/tool-verbs.ts": 1
