@@ -9,6 +9,7 @@
  * {command, args, installDir?} 无 env 面）。宽容口径同 external-agents：形状坏跳条目不炸整体，
  * 顶层面坏（非对象/agents 缺席）才整体 EXTERNAL。
  */
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,9 +18,9 @@ import { fail, ok, type Result } from '../result';
 export const ACP_REGISTRY_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
 
 export interface RegistryBinaryEntry {
-  /** 压缩包下载地址（tar.gz/zip，原样落盘——解包与可执行定位属消费面） */
+  /** 压缩包下载地址（tar.gz/zip，原样落盘后本模块解包并定位 cmd） */
   archive: string;
-  /** 包内相对命令路径（registry 原样保留，供解包侧定位可执行） */
+  /** 包内相对命令路径（解包后按包根直连 → 唯一顶层子目录回退定位可执行） */
   cmd: string;
   /** 压缩包 sha256（hex）——下载后强校验，不符即拒 */
   sha256: string;
@@ -40,7 +41,7 @@ export interface AcpRegistryAgent {
   install?: RegistryInstall;
 }
 
-/** 安装决议产物：npx/uvx 形零落盘直返命令行；binary 形返回下载产物绝对路径 */
+/** 安装决议产物：npx/uvx 形零落盘直返命令行；binary 形返回解包后可执行绝对路径（可 spawn） */
 export interface RegistryInstallResult {
   command: string;
   args: string[];
@@ -66,6 +67,8 @@ const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const DEFAULT_FETCH_TIMEOUT_MS = 5_000;
 /** binary 压缩包体积达数十 MB——超时按长任务量级（§11 缺省放宽），与 registry 清单 5s 分开取值 */
 const DEFAULT_DOWNLOAD_TIMEOUT_MS = 300_000;
+/** binary 解包超时（spawnSync 到点 kill——失控保底非期望路径；压缩包数十 MB 本地解包秒级即完） */
+const DEFAULT_EXTRACT_TIMEOUT_MS = 120_000;
 
 function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -214,9 +217,30 @@ function archiveFilename(archiveUrl: string): string | undefined {
 }
 
 /**
+ * 解包后可执行定位：entry.cmd 是包内相对路径——先试 installDir 直连（包根即命令根），再试唯一
+ * 顶层子目录回退（GitHub release 压缩包常见「单顶层目录」包装，cmd 相对该目录）。两处皆不在场
+ * → undefined（调用侧 EXTERNAL）。fs 探测异常（EPERM 等）按不在场收口，与宽容解析同律
+ */
+function resolveExtractedCmd(installDir: string, cmd: string): string | undefined {
+  try {
+    const direct = path.join(installDir, cmd);
+    if (fs.existsSync(direct)) return direct;
+    const subdirs = fs.readdirSync(installDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+    if (subdirs.length === 1) {
+      const nested = path.join(installDir, subdirs[0]!.name, cmd);
+      if (fs.existsSync(nested)) return nested;
+    }
+  } catch {
+    // 目录读失败按不可定位收口（调用侧 EXTERNAL）
+  }
+  return undefined;
+}
+
+/**
  * 安装决议：npx/uvx 形零落盘直返命令行（npx 恒 -y 起步、uvx 包名起步，各自尾追 registry 声明 args）；
  * binary 形下载压缩包到 `<dataDir>/external-agents/<id>/<version|latest>/<文件名>`——先校 sha256 后写盘
- * （坏哈希零写盘 + 清陈旧残留），不符 → EXTERNAL checksum mismatch。
+ * （坏哈希零写盘 + 清陈旧残留），不符 → EXTERNAL checksum mismatch；写盘后 tar 解包到安装目录并
+ * 定位 entry.cmd 相对可执行（posix 补执行位），返回 command=可执行绝对路径（可 spawn）。
  */
 export async function installRegistryAgent(agent: AcpRegistryAgent, deps: RegistryInstallDeps): Promise<Result<RegistryInstallResult>> {
   const install = agent.install;
@@ -272,5 +296,33 @@ export async function installRegistryAgent(agent: AcpRegistryAgent, deps: Regist
   } catch (e) {
     return fail('EXTERNAL', `acp registry agent "${agent.id}" install write failed: ${errorMessage(e)}`);
   }
-  return ok({ command: target, args: [], installDir });
+  // 解包：tar -xf（bsdtar 自动识别 tar.gz/zip——Windows 10+ 内置 tar.exe、posix tar）。config 层
+  // 直调进程面（skills-install git 同律：spawnSync 参数数组零 shell 拼接）。cwd=installDir + 包内
+  // 相对名——GNU tar（Git Bash usr/bin）把 argv 里的 'C:\...' 盘符当远程主机（'Cannot connect to
+  // C: resolve failed'），盘符不进 argv 即绕开；'./' 前缀防文件名 '-...' 被吃成选项
+  const tar = process.platform === 'win32' ? 'tar.exe' : 'tar';
+  const extracted = spawnSync(tar, ['-xf', `./${filename}`, '-C', '.'], {
+    cwd: installDir,
+    encoding: 'utf8',
+    timeout: DEFAULT_EXTRACT_TIMEOUT_MS,
+    windowsHide: true,
+  });
+  if (extracted.error !== undefined || extracted.status !== 0) {
+    const detail = extracted.error !== undefined
+      ? errorMessage(extracted.error)
+      : `exit ${extracted.status}${extracted.stderr.trim() !== '' ? `: ${extracted.stderr.trim()}` : ''}`;
+    return fail('EXTERNAL', `acp registry agent "${agent.id}" extraction failed: ${detail}`);
+  }
+  const exe = resolveExtractedCmd(installDir, entry.cmd);
+  if (exe === undefined) {
+    return fail('EXTERNAL', `resolved cmd not found after extraction: ${entry.cmd}`);
+  }
+  if (process.platform !== 'win32') {
+    try {
+      fs.chmodSync(exe, 0o755); // 压缩包内可执行位经 tar 落盘常失真——posix 恒补
+    } catch (e) {
+      return fail('EXTERNAL', `acp registry agent "${agent.id}" install chmod failed: ${errorMessage(e)}`);
+    }
+  }
+  return ok({ command: exe, args: [], installDir });
 }

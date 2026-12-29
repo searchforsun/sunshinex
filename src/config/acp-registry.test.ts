@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -10,7 +11,8 @@ import { fetchRegistry, installRegistryAgent, type AcpRegistryAgent } from './ac
  * AcpRegistrySource（fetch/宽容解析/install）直测：解析面以真实抓样夹具钉形（Step 0 实测
  * cdn.agentclientprotocol.com registry.json v1：顶层 {version, agents, extensions}，agent 分布
  * npx/uvx（package+args+env）与 binary（平台键 → archive/cmd/sha256）三形）；安装面 npx/uvx 零落盘、
- * binary 下载 sha256 校验好/坏/缺台——网络全注入，零真实出网。
+ * binary 下载 sha256 校验好/坏/缺台 + 真解包/可执行定位 e2e（真 tar.gz 物料，系统 tar 打包——
+ * 与产线解包同形）——网络全注入，零真实出网。
  */
 
 /** 夹具在 src/config（源树），测试编译后跑在 dist/config——经 __dirname 回源树取 */
@@ -160,8 +162,33 @@ test('installRegistryAgent：无可用 install 信息 → EXTERNAL', async () =>
   assert.equal(r.error.code, 'EXTERNAL');
 });
 
-test('installRegistryAgent：binary 形下载 + sha256 相符 → 落盘字节一致，路径 <dataDir>/external-agents/<id>/<version>/<file>', async () => {
-  const bytes = Buffer.from('archive-bytes-ß-✓-binary-payload-0123456789');
+/* ---------- binary 安装补全 e2e（Task 14）：真 tar.gz 下载+校验+解包+cmd 定位 ---------- */
+
+/** 运行时对应的 registry 平台键（与 runtimePlatformKey 派生同式，测试显式钉定） */
+const RUNTIME_PLATFORM = process.platform === 'win32' ? 'windows-x86_64' : 'linux-x86_64';
+
+/** 包内可执行文件名（win32 走 .cmd 批处理，posix 走 shell 脚本——真可拉起物料） */
+const EXE_NAME = process.platform === 'win32' ? 'agent.cmd' : 'agent';
+
+/** binary e2e 物料：真 tar.gz（系统 tar 打包——与产线解包同形）。布局二选一：
+ *  'wrapped'=顶层 pkg/ 目录包 exe（cmd 包根直连布局）；'nested'=顶层单目录 only-top/ 包 exe
+ *  （GitHub release 常见单顶层目录包装，cmd 相对该目录 → 唯一子目录回退布局） */
+function makeArchiveBytes(layout: 'wrapped' | 'nested'): Buffer {
+  const work = tmpdir();
+  const src = path.join(work, 'src');
+  const top = layout === 'wrapped' ? 'pkg' : 'only-top';
+  fs.mkdirSync(path.join(src, top), { recursive: true });
+  fs.writeFileSync(path.join(src, top, EXE_NAME), process.platform === 'win32' ? '@echo ok\r\n' : '#!/bin/sh\necho ok\n', { mode: 0o755 });
+  const archive = path.join(work, 'fixture.tar.gz');
+  // cwd=work + 相对名：GNU tar（Git Bash usr/bin）把 argv 里的 'C:\...' 盘符当远程主机
+  //（'Cannot connect to C: resolve failed'），盘符不进 argv 即绕开
+  const tared = spawnSync(process.platform === 'win32' ? 'tar.exe' : 'tar', ['czf', 'fixture.tar.gz', '-C', 'src', top], { cwd: work, encoding: 'utf8', windowsHide: true });
+  assert.equal(tared.status, 0, `test fixture tar czf failed: ${tared.stderr}`);
+  return fs.readFileSync(archive);
+}
+
+test('installRegistryAgent：binary 形 e2e——下载+sha256+真解包 → command=包内 cmd 直连可执行（posix 补执行位）', async () => {
+  const bytes = makeArchiveBytes('wrapped');
   const sha = crypto.createHash('sha256').update(bytes).digest('hex');
   const agent: AcpRegistryAgent = {
     id: 'bin-agent',
@@ -170,20 +197,78 @@ test('installRegistryAgent：binary 形下载 + sha256 相符 → 落盘字节�
     install: {
       kind: 'binary',
       platforms: {
-        'linux-x86_64': { archive: 'https://example.test/download/v1.2.3/bin-agent-1.2.3.tar.gz', cmd: './bin-agent', sha256: sha },
+        [RUNTIME_PLATFORM]: { archive: 'https://example.test/download/v1.2.3/bin-agent-1.2.3.tar.gz', cmd: `pkg/${EXE_NAME}`, sha256: sha },
       },
     },
   };
   const dataDir = tmpdir();
-  const r = await installRegistryAgent(agent, { dataDir, fetch: bytesFetch(bytes), platform: 'linux-x86_64' });
-  assert.equal(r.ok, true);
+  const r = await installRegistryAgent(agent, { dataDir, fetch: bytesFetch(bytes), platform: RUNTIME_PLATFORM });
+  assert.equal(r.ok, true, r.ok ? '' : r.error.message);
   if (!r.ok) return;
   const installDir = path.join(dataDir, 'external-agents', 'bin-agent', '1.2.3');
   assert.equal(r.value.installDir, installDir);
-  const target = path.join(installDir, 'bin-agent-1.2.3.tar.gz');
-  assert.equal(r.value.command, target);
+  assert.equal(r.value.command, path.join(installDir, 'pkg', EXE_NAME), 'cmd 包根直连命中');
+  assert.ok(fs.existsSync(r.value.command), 'resolved exe must exist on disk');
   assert.deepEqual(r.value.args, []);
-  assert.deepEqual(fs.readFileSync(target), bytes, 'written bytes must equal downloaded bytes');
+  assert.deepEqual(fs.readFileSync(path.join(installDir, 'bin-agent-1.2.3.tar.gz')), bytes, 'raw archive bytes kept on disk');
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(r.value.command).mode & 0o111, 0o111, 'posix exe must carry the executable bit');
+  }
+});
+
+test('installRegistryAgent：binary 形单顶层目录布局 + cmd 相对该目录 → 唯一子目录回退定位（version 缺席落 latest）', async () => {
+  const bytes = makeArchiveBytes('nested');
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  const agent: AcpRegistryAgent = {
+    id: 'bin-agent',
+    name: 'Bin Agent',
+    install: {
+      kind: 'binary',
+      platforms: { [RUNTIME_PLATFORM]: { archive: 'https://example.test/b.tar.gz', cmd: EXE_NAME, sha256: sha } },
+    },
+  };
+  const dataDir = tmpdir();
+  const r = await installRegistryAgent(agent, { dataDir, fetch: bytesFetch(bytes), platform: RUNTIME_PLATFORM });
+  assert.equal(r.ok, true, r.ok ? '' : r.error.message);
+  if (!r.ok) return;
+  assert.equal(r.value.command, path.join(dataDir, 'external-agents', 'bin-agent', 'latest', 'only-top', EXE_NAME), '唯一顶层子目录回退命中');
+  assert.ok(fs.existsSync(r.value.command), 'resolved exe must exist on disk');
+});
+
+test('installRegistryAgent：binary 形解包后 cmd 不在场 → EXTERNAL resolved cmd not found', async () => {
+  const bytes = makeArchiveBytes('wrapped'); // 包内只有 pkg/<exe>——cmd 指向别处
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  const agent: AcpRegistryAgent = {
+    id: 'bin-agent',
+    name: 'Bin Agent',
+    install: {
+      kind: 'binary',
+      platforms: { [RUNTIME_PLATFORM]: { archive: 'https://example.test/b.tar.gz', cmd: 'pkg/no-such-exe', sha256: sha } },
+    },
+  };
+  const r = await installRegistryAgent(agent, { dataDir: tmpdir(), fetch: bytesFetch(bytes), platform: RUNTIME_PLATFORM });
+  assert.equal(r.ok, false);
+  if (r.ok) return;
+  assert.equal(r.error.code, 'EXTERNAL');
+  assert.ok(r.error.message.includes('resolved cmd not found after extraction: pkg/no-such-exe'), r.error.message);
+});
+
+test('installRegistryAgent：binary 形字节非压缩包（sha256 相符）→ EXTERNAL extraction failed', async () => {
+  const bytes = Buffer.from('this is definitely not a tar or zip archive payload');
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  const agent: AcpRegistryAgent = {
+    id: 'bin-agent',
+    name: 'Bin Agent',
+    install: {
+      kind: 'binary',
+      platforms: { [RUNTIME_PLATFORM]: { archive: 'https://example.test/b.tar.gz', cmd: 'pkg/x', sha256: sha } },
+    },
+  };
+  const r = await installRegistryAgent(agent, { dataDir: tmpdir(), fetch: bytesFetch(bytes), platform: RUNTIME_PLATFORM });
+  assert.equal(r.ok, false);
+  if (r.ok) return;
+  assert.equal(r.error.code, 'EXTERNAL');
+  assert.match(r.error.message, /extraction failed/);
 });
 
 test('installRegistryAgent：binary 形 sha256 不符 → EXTERNAL checksum mismatch + 残留清除（含陈旧文件）', async () => {

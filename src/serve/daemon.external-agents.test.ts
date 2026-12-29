@@ -7,6 +7,8 @@
  *  钉 tmpHome/.sunshinex）、SUNSHINEX_DATA_DIR 钉 tmp，结束全量复位 + tmp 清理。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -262,7 +264,8 @@ test('probe acp 握手:initialize 响应→ok+收割(pid+stdin end);先退/错�
   assert.ok(String(exitedResult.detail).includes('3'));
 });
 
-/* ---------- P5 Task 12：ACP Registry 列表/安装端点（GuiDaemonOpts.registryFetch 注入缝） ---------- */
+/* ---------- P5 Task 12/14：ACP Registry 列表/安装端点（GuiDaemonOpts.registryFetch 注入缝；
+ *  Task 14 binary 形解包安装 + 安装即初始化 probe 信息性回执） ---------- */
 
 /** registry fixture（acp-registry 解析面 distribution 三形代表：npx 带 args / uvx 仅 package /
  *  binary 平台图——单测内联真 JSON，fetchRegistry 的 sanitize 全链真跑） */
@@ -275,9 +278,17 @@ const REGISTRY_FIXTURE = {
   ],
 };
 
-/** fake fetch：恒回 fixture 200（Response 构造——fetchRegistry 走 res.ok/res.text 真消费面） */
-function registryFetchOk(): typeof fetch {
-  return async () => new Response(JSON.stringify(REGISTRY_FIXTURE), { status: 200, headers: { 'content-type': 'application/json' } });
+/** fake fetch：恒回 fixture 200（Response 构造——fetchRegistry 走 res.ok/res.text 真消费面）；
+ *  opts.archive（binary 安装下载缝）：archiveUrl 命中 → 回真 tar.gz 字节（installRegistryAgent 的
+ *  arrayBuffer 消费面），其余 URL 一律 fixture（registry 清单取数） */
+function registryFetchOk(opts: { fixture?: unknown; archiveUrl?: string; archiveBytes?: Buffer } = {}): typeof fetch {
+  const fixtureBody = JSON.stringify(opts.fixture ?? REGISTRY_FIXTURE);
+  return async (input: RequestInfo | URL) => {
+    if (opts.archiveUrl !== undefined && String(input) === opts.archiveUrl) {
+      return new Response(opts.archiveBytes as BodyInit, { status: 200 });
+    }
+    return new Response(fixtureBody, { status: 200, headers: { 'content-type': 'application/json' } });
+  };
 }
 
 test('GET /settings/external-agents/registry:注入 fetch → 200 agents(installKind 派生面);fetch 失败 → 502', async () => {
@@ -300,58 +311,117 @@ test('GET /settings/external-agents/registry:注入 fetch → 200 agents(install
   }, { registryFetch: async () => { throw new Error('boom'); } });
 });
 
-test('op install-registry:npx/uvx → 200+settings 落盘(transport/dialect acp+registry 钉定);重复 → 409;unknown → 400;binary → 400 零落盘', async () => {
-  await withDaemon(async ({ http, H, readDoc }) => {
-    const extArr = (): Array<Record<string, unknown>> => readDoc()['externalAgents'] as Array<Record<string, unknown>>;
+/** probe stub PATH 垫片：install-registry 安装即初始化会真拉起 npx/uvx（真出网 npm/PyPI 源、依赖宿主
+ *  装没装）——垫片即刻退（exit 1）保测试零出网零宿主依赖。bash/sh 走无扩展名 shebang 脚本（MSYS
+ *  noacl 全文件可执行），cmd 兜底 .cmd */
+function makeProbeStubDir(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-probe-stub-'));
+  for (const name of ['npx', 'uvx']) {
+    fs.writeFileSync(path.join(dir, name), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(dir, `${name}.cmd`), '@echo off\r\nexit /b 1\r\n');
+  }
+  return dir;
+}
 
-    // npx happy path：条目 id=registry id、command/args=安装决议产物、transport/dialect=acp、registry 元信息钉定
-    let r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-npx' });
-    assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { ok: true, id: 'reg-npx' });
-    assert.deepEqual(extArr(), [{
-      id: 'reg-npx',
-      name: 'Reg Npx',
-      description: 'npx form agent',
-      transport: 'acp',
-      command: 'npx',
-      args: ['-y', 'reg-npx-pkg@1.2.3', '--acp'],
-      dialect: 'acp',
-      registry: { id: 'reg-npx', version: '1.2.3' },
-    }]);
+test('op install-registry:npx/uvx → 200+settings 落盘(transport/dialect acp+registry 钉定)+probe 信息性回执;重复 → 409;unknown → 400', async () => {
+  const stubDir = makeProbeStubDir();
+  const prevPath = process.env.PATH;
+  process.env.PATH = `${stubDir}${path.delimiter}${prevPath ?? ''}`;
+  try {
+    await withDaemon(async ({ http, H, readDoc }) => {
+      const extArr = (): Array<Record<string, unknown>> => readDoc()['externalAgents'] as Array<Record<string, unknown>>;
 
-    // 重复安装（同 registry id 条目已在档）→ 409 duplicate external agent id
-    r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-npx' });
-    assert.equal(r.status, 409);
-    assert.equal(r.body['error'], 'duplicate external agent id');
-    assert.equal(extArr().length, 1, '409 零写盘');
+      // npx happy path：条目 id=registry id、command/args=安装决议产物、transport/dialect=acp、registry 元信息
+      // 钉定；安装即初始化——probe 信息性回执（stub 即刻退 → 握手不成，安装不回滚 ok 恒真）
+      let r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-npx' });
+      assert.equal(r.status, 200);
+      assert.equal(r.body['ok'], true);
+      assert.equal(r.body['id'], 'reg-npx');
+      assert.ok(typeof (r.body['probe'] as Record<string, unknown>)['status'] === 'string', 'install response carries informational probe status');
+      assert.deepEqual(extArr(), [{
+        id: 'reg-npx',
+        name: 'Reg Npx',
+        description: 'npx form agent',
+        transport: 'acp',
+        command: 'npx',
+        args: ['-y', 'reg-npx-pkg@1.2.3', '--acp'],
+        dialect: 'acp',
+        registry: { id: 'reg-npx', version: '1.2.3' },
+      }]);
 
-    // 未知 registryId → 400
-    r = await opFetch(http, H, { op: 'install-registry', registryId: 'nope' });
-    assert.equal(r.status, 400);
-    assert.equal(r.body['error'], 'registry agent not found: nope');
+      // 重复安装（同 registry id 条目已在档）→ 409 duplicate external agent id
+      r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-npx' });
+      assert.equal(r.status, 409);
+      assert.equal(r.body['error'], 'duplicate external agent id');
+      assert.equal(extArr().length, 1, '409 零写盘');
 
-    // binary 形 → 400（T12 裁定文案）零落盘——压缩包不下载、不可 spawn 条目不创建
-    r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-bin' });
-    assert.equal(r.status, 400);
-    assert.equal(r.body['error'], 'binary-form registry agents are not supported for direct install');
-    assert.equal(extArr().length, 1);
+      // 未知 registryId → 400
+      r = await opFetch(http, H, { op: 'install-registry', registryId: 'nope' });
+      assert.equal(r.status, 400);
+      assert.equal(r.body['error'], 'registry agent not found: nope');
 
-    // uvx happy path（version 缺席 → registry.version 兜 'unknown'）
-    r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-uvx' });
-    assert.equal(r.status, 200);
-    assert.deepEqual(extArr().find((e) => e['id'] === 'reg-uvx'), {
-      id: 'reg-uvx',
-      name: 'Reg Uvx',
-      transport: 'acp',
-      command: 'uvx',
-      args: ['reg-uvx-pkg', 'serve'],
-      dialect: 'acp',
-      registry: { id: 'reg-uvx', version: 'unknown' },
-    });
+      // uvx happy path（version 缺席 → registry.version 兜 'unknown'；probe 信息性同 npx 形）
+      r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-uvx' });
+      assert.equal(r.status, 200);
+      assert.ok(typeof (r.body['probe'] as Record<string, unknown>)['status'] === 'string');
+      assert.deepEqual(extArr().find((e) => e['id'] === 'reg-uvx'), {
+        id: 'reg-uvx',
+        name: 'Reg Uvx',
+        transport: 'acp',
+        command: 'uvx',
+        args: ['reg-uvx-pkg', 'serve'],
+        dialect: 'acp',
+        registry: { id: 'reg-uvx', version: 'unknown' },
+      });
 
-    // registryId 缺失/非串 → 400（请求形状）
-    r = await opFetch(http, H, { op: 'install-registry' });
-    assert.equal(r.status, 400);
-    assert.ok(String(r.body['error']).includes('registryId required'));
-  }, { registryFetch: registryFetchOk() });
+      // registryId 缺失/非串 → 400（请求形状）
+      r = await opFetch(http, H, { op: 'install-registry' });
+      assert.equal(r.status, 400);
+      assert.ok(String(r.body['error']).includes('registryId required'));
+    }, { registryFetch: registryFetchOk() });
+  } finally {
+    if (prevPath === undefined) delete process.env.PATH; else process.env.PATH = prevPath;
+    fs.rmSync(stubDir, { recursive: true, force: true });
+  }
+});
+
+test('op install-registry:binary 形 → 200 真解包落盘+command=可执行(在盘)+probe 信息性;T12 400 拒装闸已废', async () => {
+  // 真 tar.gz 物料（acp-registry.test makeArchiveBytes 同构）：包内 pkg/<exe>
+  const platformKey = process.platform === 'win32' ? 'windows-x86_64' : 'linux-x86_64';
+  const exeName = process.platform === 'win32' ? 'agent.cmd' : 'agent';
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reg-bin-src-'));
+  try {
+    const src = path.join(work, 'src');
+    fs.mkdirSync(path.join(src, 'pkg'), { recursive: true });
+    fs.writeFileSync(path.join(src, 'pkg', exeName), process.platform === 'win32' ? '@echo ok\r\n' : '#!/bin/sh\necho ok\n', { mode: 0o755 });
+    const archivePath = path.join(work, 'reg-bin.tar.gz');
+    // cwd=work 内相对名打包——盘符不进 argv（GNU tar 把 'C:\...' 当远程主机，见 acp-registry.test 同注）
+    const tared = spawnSync(process.platform === 'win32' ? 'tar.exe' : 'tar', ['czf', 'reg-bin.tar.gz', '-C', 'src', 'pkg'], { cwd: work, encoding: 'utf8', windowsHide: true });
+    assert.equal(tared.status, 0, `test fixture tar czf failed: ${tared.stderr}`);
+    const archiveBytes = fs.readFileSync(archivePath);
+    const sha = crypto.createHash('sha256').update(archiveBytes).digest('hex');
+    const archiveUrl = 'https://cdn.example.invalid/reg-bin-9.9.9.tar.gz';
+    const fixture = {
+      version: '2026-01-01',
+      agents: [{
+        id: 'reg-bin',
+        name: 'Reg Bin',
+        version: '9.9.9',
+        description: 'binary form agent',
+        distribution: { binary: { [platformKey]: { archive: archiveUrl, cmd: `pkg/${exeName}`, sha256: sha } } },
+      }],
+    };
+    await withDaemon(async ({ http, H, readDoc }) => {
+      const r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-bin' });
+      assert.equal(r.status, 200, `binary install must succeed, got ${r.status}: ${JSON.stringify(r.body)}`);
+      assert.equal(r.body['ok'], true);
+      assert.equal(r.body['id'], 'reg-bin');
+      assert.ok(typeof (r.body['probe'] as Record<string, unknown>)['status'] === 'string', 'binary install carries informational probe status');
+      const entry = (readDoc()['externalAgents'] as Array<Record<string, unknown>>).find((e) => e['id'] === 'reg-bin') as Record<string, unknown>;
+      assert.equal(entry['transport'], 'acp');
+      assert.ok(fs.existsSync(String(entry['command'])), 'entry command = resolved executable on disk');
+    }, { registryFetch: registryFetchOk({ fixture, archiveUrl, archiveBytes }) });
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
 });
