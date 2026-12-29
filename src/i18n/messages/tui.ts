@@ -1,7 +1,7 @@
 import { defineMessages } from '../define';
 
 /**
- * TUI 交互面域（P4c 批A 命令回执面为主）。键族 `tui.<主体>.<角色>`：
+ * TUI 交互面域（P4c 批A 命令回执面 + 批B chrome 面）。键族 `tui.<主体>.<角色>`：
  * - tui.common.*　批内多文件共用词（busy 守卫/shadowed/warning 行/徽标词）
  * - tui.catalog.*　catalog 命令族共件（commands-common 读/写遏制错误行，名词经参数注入；
  * 　　noun.* 五键在调用点以裸键字面量（NOUN 常量）传入 readListing/runCatalogWriteTui，
@@ -9,6 +9,16 @@ import { defineMessages } from '../define';
  * 　　对这五键误报 unused（migration backlog），消费真源=各 commands-*.ts 的 NOUN 常量，勿按 unused 清键
  * - tui.memory/session/model/mcp/provider/teams/agents/plugins/plan/interrupt.*
  * 　各斜杠命令族回执、选择卡问句与状态行；值与被迁 t() 调用逐字同源。
+ * - tui.help.*　/help 清单行（chat-model slashHelp）与命令面板描述（slash-commands）；整行单键保对齐空格逐字
+ * - tui.hints.*　恒驻键提示条动作词与暂停键名（KeyHints）
+ * - tui.input.placeholder.*　输入框占位文案按会话状态分流（App inputPlaceholder）
+ * - tui.approval/ask/plan(option)　审批卡/问询卡/计划确认卡的标题、选项与键位提示行（App 选择卡）
+ * - tui.context.*　/context 构成报表分段标签与行尾注（format）
+ * - tui.status.state.*　状态栏状态词（StatusBar）；tui.stopReason.*　未完成终止文案（stop-reason）
+ * - tui.menu/skills/stats/clipboard　命令面板溢出行/技能标注/任务收尾统计行/剪贴板贴图提示
+ * - tui.status.state.* 六键经 StatusBar 的 Record<SessionStatus, MessageKey> 键表消费，
+ * 　　不落 msg('键') 直参形态——generator 的 unused 参照扫描误报 unused（noun.* 同款 migration backlog），
+ * 　　消费真源=StatusBar statusLabel 键表，勿按 unused 清键
  */
 export const tuiMessages = defineMessages({
   'tui.status.ledger': {
@@ -711,5 +721,770 @@ export const tuiMessages = defineMessages({
     params: {},
     surface: 'tui',
     context: '/teams listing trailing hint for referencing a team via #<team-id> in a message',
+  },
+  'tui.approval.cardTitle': {
+    params: {},
+    surface: 'tui',
+    context: 'approval card header word prefixed to the request id and kind',
+  },
+  'tui.approval.faKeyline': {
+    params: {},
+    surface: 'tui',
+    context: 'full-access confirm card hint line with the y/n key set',
+  },
+  'tui.approval.faWarning': {
+    params: {},
+    surface: 'tui',
+    context: 'full-access confirm card question spelling out the account-wide command risk',
+  },
+  'tui.approval.keyline': {
+    params: {},
+    surface: 'tui',
+    context: 'approval card hint line with the y/a/n/Esc key set',
+  },
+  'tui.approval.localSuffix': {
+    params: {},
+    surface: 'tui',
+    context: 'approval card title suffix marking a locally executed request',
+  },
+  'tui.approval.option.allowSession': {
+    params: {},
+    surface: 'tui',
+    context: 'approval card second option label allowing the subject for the whole session',
+  },
+  'tui.approval.option.allowSessionHint': {
+    params: {},
+    surface: 'tui',
+    context: 'approval card second option description; the same subject will not ask again',
+  },
+  'tui.approval.option.approveOnce': {
+    params: {},
+    surface: 'tui',
+    context: 'approval card first option label approving only this action',
+  },
+  'tui.approval.option.approveOnceHint': {
+    params: {},
+    surface: 'tui',
+    context: 'approval card first option description; scope is this action only',
+  },
+  'tui.approval.option.denyHint': {
+    params: {},
+    surface: 'tui',
+    context: 'approval card third option description noting Esc denies too',
+  },
+  'tui.ask.hintCustom': {
+    params: {},
+    surface: 'tui',
+    context: 'AskQuestion card hint in the free-form answer state',
+  },
+  'tui.ask.hintFilter': {
+    params: {},
+    surface: 'tui',
+    context: 'AskQuestion card hint in the filterable options state',
+  },
+  'tui.ask.title': {
+    params: {},
+    surface: 'tui',
+    context: 'AskQuestion card header word',
+  },
+  'tui.clipboard.noImage': {
+    params: {},
+    surface: 'tui',
+    context: 'system line when Ctrl+V finds no image in the clipboard',
+  },
+  'tui.clipboard.tooManyImages': {
+    params: { max: 'number' },
+    surface: 'tui',
+    context: 'system line when a paste exceeds the per-message image cap; max is the cap',
+  },
+  'tui.context.header': {
+    params: { total: 'string', window: 'string', usedPct: 'string', free: 'string' },
+    surface: 'tui',
+    context: '/context report header line; totals are preformatted by the caller (locale-grouped digits, one-decimal percent)',
+  },
+  'tui.context.note.compacted': {
+    params: { count: 'number', chainFrom: 'number' },
+    surface: 'tui',
+    context: '/context compacted-part note; count is the block count, chainFrom the folded chain-prefix steps',
+  },
+  'tui.context.note.lines': {
+    params: { count: 'number' },
+    surface: 'tui',
+    context: '/context instructions-part note; count is the instruction line count',
+  },
+  'tui.context.note.steps': {
+    params: { count: 'number' },
+    surface: 'tui',
+    context: '/context chain-part note; count is the chain step count',
+  },
+  'tui.context.part.agents': {
+    params: {},
+    surface: 'tui',
+    context: '/context row label for the sub-agents index segment',
+  },
+  'tui.context.part.chain': {
+    params: {},
+    surface: 'tui',
+    context: '/context row label for the session chain segment',
+  },
+  'tui.context.part.compacted': {
+    params: {},
+    surface: 'tui',
+    context: '/context row label for the compacted summary segment',
+  },
+  'tui.context.part.instructions': {
+    params: {},
+    surface: 'tui',
+    context: '/context row label for the two-level AGENTS.md instructions segment',
+  },
+  'tui.context.part.memory': {
+    params: {},
+    surface: 'tui',
+    context: '/context row label for the memory index segment',
+  },
+  'tui.context.part.skills': {
+    params: {},
+    surface: 'tui',
+    context: '/context row label for the skills index segment',
+  },
+  'tui.context.part.stable': {
+    params: {},
+    surface: 'tui',
+    context: '/context row label for the stable system prompt segment',
+  },
+  'tui.context.part.teams': {
+    params: {},
+    surface: 'tui',
+    context: '/context row label for the agent teams index segment',
+  },
+  'tui.help.desc.add-dir': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /add-dir',
+  },
+  'tui.help.desc.add-host': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /add-host',
+  },
+  'tui.help.desc.agents': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /agents',
+  },
+  'tui.help.desc.archive': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /archive',
+  },
+  'tui.help.desc.btw': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /btw',
+  },
+  'tui.help.desc.compact': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /compact',
+  },
+  'tui.help.desc.context': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /context',
+  },
+  'tui.help.desc.delete': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /delete',
+  },
+  'tui.help.desc.fork': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /fork',
+  },
+  'tui.help.desc.goal': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /goal',
+  },
+  'tui.help.desc.help': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /help',
+  },
+  'tui.help.desc.init': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /init',
+  },
+  'tui.help.desc.kb-index': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /kb-index',
+  },
+  'tui.help.desc.mcp': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /mcp',
+  },
+  'tui.help.desc.memory': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /memory',
+  },
+  'tui.help.desc.memory-add': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /memory-add',
+  },
+  'tui.help.desc.memory-gc': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /memory-gc',
+  },
+  'tui.help.desc.memory-off': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /memory-off',
+  },
+  'tui.help.desc.memory-on': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /memory-on',
+  },
+  'tui.help.desc.memory-rm': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /memory-rm',
+  },
+  'tui.help.desc.model': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /model',
+  },
+  'tui.help.desc.model-effort': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /model-effort',
+  },
+  'tui.help.desc.model-tier': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /model-tier',
+  },
+  'tui.help.desc.new': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /new',
+  },
+  'tui.help.desc.plan': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /plan',
+  },
+  'tui.help.desc.plugins': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /plugins',
+  },
+  'tui.help.desc.providers': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /providers',
+  },
+  'tui.help.desc.resume': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /resume',
+  },
+  'tui.help.desc.rewind': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /rewind',
+  },
+  'tui.help.desc.side': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /side',
+  },
+  'tui.help.desc.skill': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /skill',
+  },
+  'tui.help.desc.status': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /status',
+  },
+  'tui.help.desc.tasks': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /tasks',
+  },
+  'tui.help.desc.teams': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /teams',
+  },
+  'tui.help.desc.terminal-setup': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /terminal-setup',
+  },
+  'tui.help.desc.unarchive': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /unarchive',
+  },
+  'tui.help.header': {
+    params: {},
+    surface: 'tui',
+    context: '/help listing header word',
+  },
+  'tui.help.line.add-dir': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /add-dir; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.add-host': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /add-host; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.agents': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /agents; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.archive': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /archive; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.btw': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /btw; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.compact': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /compact; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.context': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /context; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.delete': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /delete; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.fork': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /fork; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.goal': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /goal; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.help': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /help; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.init': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /init; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.kb-index': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /kb-index; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.mcp': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /mcp; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.memory': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /memory; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.memory-add': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /memory-add; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.memory-gc': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /memory-gc; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.memory-off': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /memory-off; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.memory-on': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /memory-on; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.memory-rm': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /memory-rm; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.model': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /model; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.model-effort': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /model-effort; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.model-tier': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /model-tier; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.new': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /new; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.plan': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /plan; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.plugins': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /plugins; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.providers': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /providers; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.resume': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /resume; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.rewind': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /rewind; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.side': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /side; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.skill': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /skill; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.status': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /status; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.terminal-setup': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /terminal-setup; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.tasks': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /tasks; leading spaces carry the column alignment verbatim',
+  },
+  'tui.help.line.teams': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /teams; leading spaces carry the column alignment verbatim',
+  },
+  'tui.hints.complete': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu key hint action for Tab completion',
+  },
+  'tui.hints.delete': {
+    params: {},
+    surface: 'tui',
+    context: 'queue panel key hint action for D delete',
+  },
+  'tui.hints.detail': {
+    params: {},
+    surface: 'tui',
+    context: 'running key hint action for Ctrl+O latest-turn detail',
+  },
+  'tui.hints.edit': {
+    params: {},
+    surface: 'tui',
+    context: 'queue panel key hint action for E edit',
+  },
+  'tui.hints.exit': {
+    params: {},
+    surface: 'tui',
+    context: 'modal view key hint action for Esc exit',
+  },
+  'tui.hints.history': {
+    params: {},
+    surface: 'tui',
+    context: 'idle key hint action for up-arrow input history',
+  },
+  'tui.hints.insert': {
+    params: {},
+    surface: 'tui',
+    context: 'queue panel key hint action for I insert',
+  },
+  'tui.hints.inspect': {
+    params: {},
+    surface: 'tui',
+    context: 'browse key hint action for Enter inspect',
+  },
+  'tui.hints.keepRunning': {
+    params: {},
+    surface: 'tui',
+    context: 'pause confirm card key hint action for Esc keep running',
+  },
+  'tui.hints.move': {
+    params: {},
+    surface: 'tui',
+    context: 'list key hint action for up/down cursor move',
+  },
+  'tui.hints.newline': {
+    params: {},
+    surface: 'tui',
+    context: 'input key hint action for Shift+Enter newline',
+  },
+  'tui.hints.pasteImage': {
+    params: {},
+    surface: 'tui',
+    context: 'input key hint action for Ctrl+V clipboard image paste',
+  },
+  'tui.hints.pause': {
+    params: {},
+    surface: 'tui',
+    context: 'running key hint action for Ctrl+C two-step pause',
+  },
+  'tui.hints.pressAgain': {
+    params: {},
+    surface: 'tui',
+    context: 'pause confirm card key name for the second Ctrl+C',
+  },
+  'tui.hints.reorder': {
+    params: {},
+    surface: 'tui',
+    context: 'queue panel key hint action for Ctrl+up/down reorder',
+  },
+  'tui.hints.sendNow': {
+    params: {},
+    surface: 'tui',
+    context: 'queue panel key hint action for N send now',
+  },
+  'tui.hints.stop': {
+    params: {},
+    surface: 'tui',
+    context: 'live inspector key hint action for Ctrl+C stop this subagent',
+  },
+  'tui.hints.stopSubagent': {
+    params: {},
+    surface: 'tui',
+    context: 'pause confirm card key hint action in the live inspector; scope is this subagent only',
+  },
+  'tui.hints.subagents': {
+    params: {},
+    surface: 'tui',
+    context: 'key hint action for Ctrl+B subagent browse',
+  },
+  'tui.hints.tasks': {
+    params: {},
+    surface: 'tui',
+    context: 'key hint action for Ctrl+T task board',
+  },
+  'tui.hints.timeline': {
+    params: {},
+    surface: 'tui',
+    context: 'inspector key hint action for Tab timeline expand',
+  },
+  'tui.hints.toFront': {
+    params: {},
+    surface: 'tui',
+    context: 'queue panel key hint action for F move to front',
+  },
+  'tui.hints.todo': {
+    params: {},
+    surface: 'tui',
+    context: 'running key hint action for Tab todo toggle',
+  },
+  'tui.hints.queued': {
+    params: {},
+    surface: 'tui',
+    context: 'key hint action for Ctrl+Q queue panel',
+  },
+  'tui.input.placeholder.approval': {
+    params: {},
+    surface: 'tui',
+    context: 'input placeholder while an approval card waits',
+  },
+  'tui.input.placeholder.default': {
+    params: {},
+    surface: 'tui',
+    context: 'input placeholder in the idle default state',
+  },
+  'tui.input.placeholder.error': {
+    params: {},
+    surface: 'tui',
+    context: 'input placeholder after a failed task',
+  },
+  'tui.input.placeholder.plan': {
+    params: {},
+    surface: 'tui',
+    context: 'input placeholder while a plan card waits',
+  },
+  'tui.input.placeholder.planArmed': {
+    params: {},
+    surface: 'tui',
+    context: 'input placeholder while plan mode is armed',
+  },
+  'tui.input.placeholder.question': {
+    params: {},
+    surface: 'tui',
+    context: 'input placeholder while a question card waits',
+  },
+  'tui.input.placeholder.running': {
+    params: {},
+    surface: 'tui',
+    context: 'input placeholder while a task runs and submissions queue',
+  },
+  'tui.menu.moreRows': {
+    params: { count: 'number' },
+    surface: 'tui',
+    context: 'slash menu overflow line; count is the number of entries below the visible window',
+  },
+  'tui.plan.confirmKeyline': {
+    params: {},
+    surface: 'tui',
+    context: 'plan confirm card hint line with the y/f/n/Esc key set',
+  },
+  'tui.plan.confirmQuestion': {
+    params: {},
+    surface: 'tui',
+    context: 'plan confirm card question',
+  },
+  'tui.plan.option.implEdits': {
+    params: {},
+    surface: 'tui',
+    context: 'plan confirm card option label for implementing with workspace edits',
+  },
+  'tui.plan.option.implEditsHint': {
+    params: {},
+    surface: 'tui',
+    context: 'plan confirm card option description; lands acceptEdits and runs the steps (default)',
+  },
+  'tui.plan.option.implFull': {
+    params: {},
+    surface: 'tui',
+    context: 'plan confirm card option label for implementing with full access',
+  },
+  'tui.plan.option.implFullHint': {
+    params: {},
+    surface: 'tui',
+    context: 'plan confirm card option description; lands full-access and runs the steps',
+  },
+  'tui.plan.option.replan': {
+    params: {},
+    surface: 'tui',
+    context: 'plan confirm card option label for re-planning with feedback',
+  },
+  'tui.plan.option.replanHint': {
+    params: {},
+    surface: 'tui',
+    context: 'plan confirm card option description; typing revises, Esc discards the round',
+  },
+  'tui.skills.shadowedBy': {
+    params: { by: 'string' },
+    surface: 'tui',
+    context: 'slash menu skill row annotation naming the shadowing source id',
+  },
+  'tui.skills.sourceLabel': {
+    params: { source: 'string' },
+    surface: 'tui',
+    context: 'slash menu skill row annotation naming the skill source; source is the source id',
+  },
+  'tui.stats.baseLine': {
+    params: { line: 'string' },
+    surface: 'tui',
+    context: 'task closing stats line without a subagent segment; line is the prejoined duration/steps/tokens body',
+  },
+  'tui.stats.withSubagents': {
+    params: { line: 'string', child: 'string' },
+    surface: 'tui',
+    context: 'task closing stats line suffix; line is the prejoined body, child the formatted subagent token total',
+  },
+  'tui.status.state.awaitingApproval': {
+    params: {},
+    surface: 'tui',
+    context: 'status bar state word while an approval card waits',
+  },
+  'tui.status.state.awaitingPlan': {
+    params: {},
+    surface: 'tui',
+    context: 'status bar state word while a plan card waits',
+  },
+  'tui.status.state.awaitingQuestion': {
+    params: {},
+    surface: 'tui',
+    context: 'status bar state word while a question card waits',
+  },
+  'tui.status.state.error': {
+    params: {},
+    surface: 'tui',
+    context: 'status bar state word after a failed task',
+  },
+  'tui.status.state.idle': {
+    params: {},
+    surface: 'tui',
+    context: 'status bar state word when idle',
+  },
+  'tui.status.state.running': {
+    params: {},
+    surface: 'tui',
+    context: 'status bar state word while a task runs',
+  },
+  'tui.stopReason.budget': {
+    params: {},
+    surface: 'tui',
+    context: 'incomplete-stop line when the token budget ran out and the run is resumable',
+  },
+  'tui.stopReason.deadline': {
+    params: {},
+    surface: 'tui',
+    context: 'incomplete-stop line when the submission time limit was reached',
+  },
+  'tui.stopReason.maxSteps': {
+    params: {},
+    surface: 'tui',
+    context: 'incomplete-stop line when the step cap was reached',
+  },
+  'tui.stopReason.unknown': {
+    params: { reason: 'string' },
+    surface: 'tui',
+    context: 'incomplete-stop fallback line for an unrecognized stop reason; reason is the raw enum value',
   },
 });

@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { theme } from '../theme';
 import { displayWidth, elideByWidth } from '../text-band';
 
@@ -56,7 +56,7 @@ export function SlashMenu({
         );
       })}
       {entries.length > count ? (
-        <Text dimColor>{t(`… ${entries.length - count} more · ↑↓ move`, `… 还有 ${entries.length - count} 条 · ↑↓ 移动`)}</Text>
+        <Text dimColor>{msg('tui.menu.moreRows', { count: entries.length - count })}</Text>
       ) : null}
     </Box>
   );

@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { Text } from 'ink';
 import { displayWidth } from '../text-band';
 import type { TuiState } from '../session';
@@ -48,15 +48,15 @@ export function keyHintsFor(s: {
     if (s.inspectLive) {
       return {
         items: [
-          { key: t('ctrl+c again', '再按 Ctrl+C'), action: t('stop this subagent', '停止此子智能体') },
-          { key: 'Esc', action: t('keep running', '继续运行') },
+          { key: msg('tui.hints.pressAgain'), action: msg('tui.hints.stopSubagent') },
+          { key: 'Esc', action: msg('tui.hints.keepRunning') },
         ],
       };
     }
     return {
       items: [
-        { key: t('ctrl+c again', '再按 Ctrl+C'), action: t('pause', '暂停') },
-        { key: 'Esc', action: t('keep running', '继续运行') },
+        { key: msg('tui.hints.pressAgain'), action: msg('tui.hints.pause') },
+        { key: 'Esc', action: msg('tui.hints.keepRunning') },
       ],
     };
   }
@@ -64,17 +64,17 @@ export function keyHintsFor(s: {
   if (s.browse) {
     return {
       items: [
-        { key: '↑↓', action: t('move', '移动') },
-        { key: 'Enter', action: t('inspect', '查看') },
-        { key: 'Esc', action: t('exit', '退出') },
+        { key: '↑↓', action: msg('tui.hints.move') },
+        { key: 'Enter', action: msg('tui.hints.inspect') },
+        { key: 'Esc', action: msg('tui.hints.exit') },
       ],
     };
   }
   if (s.board) {
     return {
       items: [
-        { key: '↑↓', action: t('move', '移动') },
-        { key: 'Esc', action: t('exit', '退出') },
+        { key: '↑↓', action: msg('tui.hints.move') },
+        { key: 'Esc', action: msg('tui.hints.exit') },
       ],
     };
   }
@@ -82,14 +82,14 @@ export function keyHintsFor(s: {
   if (s.queue) {
     return {
       items: [
-        { key: '↑↓', action: t('move', '移动') },
-        { key: 'E', action: t('edit', '编辑') },
-        { key: 'D', action: t('delete', '删除') },
-        { key: 'N', action: t('send now', '直接发送') },
-        { key: 'I', action: t('insert', '插入') },
-        { key: 'F', action: t('to front', '置首') },
-        { key: 'Ctrl+↑↓', action: t('reorder', '重排') },
-        { key: 'Esc', action: t('exit', '退出') },
+        { key: '↑↓', action: msg('tui.hints.move') },
+        { key: 'E', action: msg('tui.hints.edit') },
+        { key: 'D', action: msg('tui.hints.delete') },
+        { key: 'N', action: msg('tui.hints.sendNow') },
+        { key: 'I', action: msg('tui.hints.insert') },
+        { key: 'F', action: msg('tui.hints.toFront') },
+        { key: 'Ctrl+↑↓', action: msg('tui.hints.reorder') },
+        { key: 'Esc', action: msg('tui.hints.exit') },
       ],
     };
   }
@@ -98,15 +98,15 @@ export function keyHintsFor(s: {
     return s.inspectLive
       ? {
           items: [
-            { key: 'Tab', action: t('timeline', '时间线') },
-            { key: 'Ctrl+C', action: t('stop', '停止') },
-            { key: 'Esc', action: t('exit', '退出') },
+            { key: 'Tab', action: msg('tui.hints.timeline') },
+            { key: 'Ctrl+C', action: msg('tui.hints.stop') },
+            { key: 'Esc', action: msg('tui.hints.exit') },
           ],
         }
       : {
           items: [
-            { key: 'Tab', action: t('timeline', '时间线') },
-            { key: 'Esc', action: t('exit', '退出') },
+            { key: 'Tab', action: msg('tui.hints.timeline') },
+            { key: 'Esc', action: msg('tui.hints.exit') },
           ],
         };
   }
@@ -114,23 +114,23 @@ export function keyHintsFor(s: {
   // 板投影运行期经 task-* 事件持续更新）
   if (s.status === 'running') {
     const items: KeyHintItem[] = [
-      { key: 'Ctrl+C', action: t('pause', '暂停') },
-      { key: 'Shift+Enter', action: t('newline', '换行') },
-      { key: 'Ctrl+V', action: t('paste image', '贴图') },
-      { key: 'Tab', action: t('todo', '待办') },
-      { key: 'Ctrl+O', action: t('detail', '详情') },
+      { key: 'Ctrl+C', action: msg('tui.hints.pause') },
+      { key: 'Shift+Enter', action: msg('tui.hints.newline') },
+      { key: 'Ctrl+V', action: msg('tui.hints.pasteImage') },
+      { key: 'Tab', action: msg('tui.hints.todo') },
+      { key: 'Ctrl+O', action: msg('tui.hints.detail') },
     ];
-    if (s.hasChildren) items.push({ key: 'Ctrl+B', action: t('subagents', '子智能体') });
-    items.push({ key: 'Ctrl+T', action: t('tasks', '任务') });
-    items.push({ key: 'Ctrl+Q', action: t('queued', '队列') });
+    if (s.hasChildren) items.push({ key: 'Ctrl+B', action: msg('tui.hints.subagents') });
+    items.push({ key: 'Ctrl+T', action: msg('tui.hints.tasks') });
+    items.push({ key: 'Ctrl+Q', action: msg('tui.hints.queued') });
     return { items };
   }
   // 空闲/出错 + 斜杠菜单在场：面板键（Enter 执行不进条——占位符已引导）
   if (s.menuVisible) {
     return {
       items: [
-        { key: '↑↓', action: t('move', '移动') },
-        { key: 'Tab', action: t('complete', '补全') },
+        { key: '↑↓', action: msg('tui.hints.move') },
+        { key: 'Tab', action: msg('tui.hints.complete') },
       ],
     };
   }
@@ -138,12 +138,12 @@ export function keyHintsFor(s: {
   // 是折叠历史视图，缺省条写「Tab 补全」即误导，故撤出）
   return {
     items: [
-      { key: 'Shift+Enter', action: t('newline', '换行') },
-      { key: '↑', action: t('history', '历史') },
-      { key: 'Ctrl+V', action: t('paste image', '贴图') },
-      { key: 'Ctrl+B', action: t('subagents', '子智能体') },
-      { key: 'Ctrl+T', action: t('tasks', '任务') },
-      { key: 'Ctrl+Q', action: t('queued', '队列') },
+      { key: 'Shift+Enter', action: msg('tui.hints.newline') },
+      { key: '↑', action: msg('tui.hints.history') },
+      { key: 'Ctrl+V', action: msg('tui.hints.pasteImage') },
+      { key: 'Ctrl+B', action: msg('tui.hints.subagents') },
+      { key: 'Ctrl+T', action: msg('tui.hints.tasks') },
+      { key: 'Ctrl+Q', action: msg('tui.hints.queued') },
     ],
   };
 }

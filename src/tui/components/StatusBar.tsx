@@ -1,22 +1,21 @@
-import { t } from '../../i18n';
+import { msg, type MessageKey } from '../../i18n';
 import { Text, useStdout } from 'ink';
 import { SessionStatus, StatusMetrics } from '../session';
 import { ReasoningEffort } from '../../types';
 import { formatTokens } from '../format';
 import { displayWidth, elideByWidth } from '../text-band';
 
-/** 状态词（运行期求值：语言随 --language 装配后设定，禁止模块级 t() 冻结） */
+/** 状态词（msg 调用时求值：语言随 --language 装配后设定，禁止模块级冻结） */
 function statusLabel(status: SessionStatus): string {
-  const labels: Record<SessionStatus, [string, string]> = {
-    idle: ['idle', '空闲'],
-    running: ['running', '运行中'],
-    'awaiting-approval': ['awaiting approval', '等待审批'],
-    'awaiting-plan': ['awaiting plan', '待确认计划'],
-    'awaiting-question': ['awaiting question', '待回答问询'],
-    error: ['error', '出错'],
+  const keys: Record<SessionStatus, MessageKey> = {
+    idle: 'tui.status.state.idle',
+    running: 'tui.status.state.running',
+    'awaiting-approval': 'tui.status.state.awaitingApproval',
+    'awaiting-plan': 'tui.status.state.awaitingPlan',
+    'awaiting-question': 'tui.status.state.awaitingQuestion',
+    error: 'tui.status.state.error',
   };
-  const [en, zh] = labels[status];
-  return t(en, zh);
+  return msg(keys[status]);
 }
 
 /** 状态栏段降级适配（纯函数，导出供钉测试）：head/tail 恒保留（↑tokens / 状态词），mid 各段自带

@@ -1,5 +1,5 @@
 import { OptionSelector, filterOptions } from './OptionSelector';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import * as React from 'react';
 import { Box, Text, useStdout } from 'ink';
 import useInput, { RawKey, keyTrace } from './use-input';
@@ -52,8 +52,8 @@ interface SlashMenuSkillSource {
 
 /** 技能行来源/遮蔽标注（Task 20 轻改单点）：被遮蔽标胜者来源名（跨源同 id 可见性），正选标来源段 */
 function skillSourceAnnotation(s: SlashMenuSkillSource): string {
-  if (s.shadowedBy !== undefined) return t(`shadowed by ${s.shadowedBy}`, `被${s.shadowedBy}遮蔽`);
-  if (s.source !== undefined) return t(`source: ${s.source}`, `来源：${s.source}`);
+  if (s.shadowedBy !== undefined) return msg('tui.skills.shadowedBy', { by: s.shadowedBy });
+  if (s.source !== undefined) return msg('tui.skills.sourceLabel', { source: s.source });
   return '';
 }
 
@@ -83,23 +83,23 @@ export function buildSlashMenu(buffer: string, skills: readonly SlashMenuSkillSo
  *  没直接执行」的第一解释位;纯函数便于断言） */
 function inputPlaceholder(status: TuiState['status'], planArmed = false): string {
   switch (status) {
-    case 'awaiting-approval': return t('Awaiting approval: y approve once / a allow for session / n deny', '等待审批：y 放行一次 / a 本会话放行 / n 拒绝');
-    case 'awaiting-plan': return t('Plan awaiting confirmation: y implement (workspace edits) / f implement (full access) / n re-plan with feedback / Esc discard', '计划待确认：y 实施（工作区编辑）/ f 实施（完全访问）/ n 重新计划（附反馈）/ Esc 放弃');
-    case 'awaiting-question': return t('Answer the question above: up/down move · space select · enter submit · esc dismiss', '请回答上方问题：↑/↓ 移动 · 空格选定 · 回车提交 · Esc 放弃');
-    case 'running': return t('Running… (input will queue)', '运行中…（输入将排队）');
-    case 'error': return t('Previous task failed; enter a new task to continue', '上次任务出错；输入新任务继续');
+    case 'awaiting-approval': return msg('tui.input.placeholder.approval');
+    case 'awaiting-plan': return msg('tui.input.placeholder.plan');
+    case 'awaiting-question': return msg('tui.input.placeholder.question');
+    case 'running': return msg('tui.input.placeholder.running');
+    case 'error': return msg('tui.input.placeholder.error');
     default: return planArmed
-      ? t('Plan mode — submissions will be planned first (/plan off to leave)', '计划模式：提交将先规划再确认实施（/plan off 退出）')
-      : t('Type a task, Enter to send · /help for commands', '输入任务，Enter 发送 · /help 查看命令');
+      ? msg('tui.input.placeholder.planArmed')
+      : msg('tui.input.placeholder.default');
   }
 }
 
-/** 审批选择器选项（与 approvalKeyToDecision 同序：Approve once / Allow for session / Deny；运行期求值防 t() 冻结） */
+/** 审批选择器选项（与 approvalKeyToDecision 同序：Approve once / Allow for session / Deny；msg 调用时求值防语言装配冻结） */
 export function approvalSelectorOptions(): { label: string; description?: string }[] {
   return [
-    { label: t('Approve once', '放行一次'), description: t('approve this action', '仅本次放行') },
-    { label: t('Allow for session', '本会话放行'), description: t('same subject will not ask again', '同主体后续不再询问') },
-    { label: t('Deny', '拒绝'), description: t('esc also denies', 'Esc 同效') },
+    { label: msg('tui.approval.option.approveOnce'), description: msg('tui.approval.option.approveOnceHint') },
+    { label: msg('tui.approval.option.allowSession'), description: msg('tui.approval.option.allowSessionHint') },
+    { label: msg('approval.action.deny'), description: msg('tui.approval.option.denyHint') },
   ];
 }
 
@@ -107,9 +107,9 @@ export function approvalSelectorOptions(): { label: string; description?: string
  *  实施完全访问（显式选择）/ 重新计划附反馈;Esc 同中断=放弃本轮） */
 function planSelectorOptions(): { label: string; description?: string }[] {
   return [
-    { label: t('Implement (workspace edits)', '实施（工作区编辑）'), description: t('land acceptEdits and run the steps (default)', '落工作区编辑档逐项执行（缺省）') },
-    { label: t('Implement (full access)', '实施（完全访问）'), description: t('land full-access and run the steps', '落完全访问档逐项执行') },
-    { label: t('Re-plan with feedback (n)', '重新计划（n）'), description: t('enter feedback to revise; Esc discards this round', '输入反馈修订；Esc 放弃本轮') },
+    { label: msg('tui.plan.option.implEdits'), description: msg('tui.plan.option.implEditsHint') },
+    { label: msg('tui.plan.option.implFull'), description: msg('tui.plan.option.implFullHint') },
+    { label: msg('tui.plan.option.replan'), description: msg('tui.plan.option.replanHint') },
   ];
 }
 
@@ -531,12 +531,12 @@ export function App({
       void (async () => {
         const src = await (readPasteImage ?? readClipboardImage)();
         if (src === undefined) {
-          controller.pushMsg('system', t('No image in clipboard', '剪贴板中没有图片'));
+          controller.pushMsg('system', msg('tui.clipboard.noImage'));
           return;
         }
         const { images, overflow } = appendImages(attachmentsRef.current, [src]);
         setAttachments(images);
-        if (overflow > 0) controller.pushMsg('system', t(`Up to ${MAX_IMAGES} images per message`, `每条消息最多 ${MAX_IMAGES} 张图片`));
+        if (overflow > 0) controller.pushMsg('system', msg('tui.clipboard.tooManyImages', { max: MAX_IMAGES }));
       })();
       return;
     }
@@ -626,36 +626,36 @@ export function App({
       ) : null}
       {state.approval ? (
         <OptionSelector
-          title={`${t('Approval', '审批')} ${state.approval.id} (${state.approval.kind}${state.approval.host === 'local' ? t(' · local', ' · 本机') : ''})`}
+          title={`${msg('tui.approval.cardTitle')} ${state.approval.id} (${state.approval.kind}${state.approval.host === 'local' ? msg('tui.approval.localSuffix') : ''})`}
           question={state.approval.subject}
           options={approvalSelectorOptions()}
           cursor={aCursorState}
           picked={[]}
-          hint={t('y approve once · a allow for session · n deny · esc deny', 'y 放行一次 · a 本会话放行 · n 拒绝 · Esc 拒绝')}
+          hint={msg('tui.approval.keyline')}
         />
       ) : null}
       {state.fullAccessConfirm === true ? (
         // 武装确认卡（路线 5）：plan 卡 f 路径两段式——切档动作弹一次确认（与 GUI 弹窗同语义），
         // 确认卡在场替换计划卡渲染（底层计划卡不摘,取消即原样回卡）
         <OptionSelector
-          title={t('Full access', '完全访问')}
-          question={t("The agent will run any command with your account's permissions, without asking. Local files and credentials can be read and sent out; some actions cannot be undone.", 'AI 将以你的账户权限执行任意命令，不再逐条确认。本机文件与凭据可被读取并外发，部分操作无法撤销。')}
+          title={msg('settings.permission.fullAccess')}
+          question={msg('tui.approval.faWarning')}
           options={[
-            { label: t('Enable full access', '开启完全访问') },
-            { label: t('Cancel', '取消') },
+            { label: msg('chat.mode.faConfirm.confirm') },
+            { label: msg('common.action.cancel') },
           ]}
           cursor={faCursorState}
           picked={[]}
-          hint={t('y enable · n cancel', 'y 开启 · n 取消')}
+          hint={msg('tui.approval.faKeyline')}
         />
       ) : state.status === 'awaiting-plan' ? (
         <OptionSelector
-          title={t('Plan', '计划')}
-          question={t('Execute this plan?', '执行这份计划？')}
+          title={msg('tool.body.plan')}
+          question={msg('tui.plan.confirmQuestion')}
           options={planSelectorOptions()}
           cursor={pCursorState}
           picked={[]}
-          hint={t('y implement (workspace edits) · f implement (full access) · n re-plan with feedback · esc discard', 'y 实施（工作区编辑）· f 实施（完全访问）· n 重新计划（附反馈）· Esc 放弃')}
+          hint={msg('tui.plan.confirmKeyline')}
         />
       ) : null}
       {state.question ? (
@@ -668,12 +668,12 @@ export function App({
             multiple={state.question.multiple}
             filter={fq ? qFilter : undefined}
             indexMap={fq ? fq.map : undefined}
-            title={t('AskQuestion', '问询')}
+            title={msg('tui.ask.title')}
             hint={
               fq
-                ? t('type to filter · enter submit · esc clear/cancel', '输入筛选 · 回车提交 · Esc 清词/取消')
+                ? msg('tui.ask.hintFilter')
                 : qCustom
-                  ? t('type your answer · enter submit · esc back to options', '输入回答 · 回车提交 · Esc 返回选项')
+                  ? msg('tui.ask.hintCustom')
                   : undefined
             }
           />

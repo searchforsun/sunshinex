@@ -16712,6 +16712,110 @@
         "text": "用法：/agents enable|disable <id>"
       }
     },
+    "tui.approval.cardTitle": {
+      "en": {
+        "text": "Approval"
+      },
+      "zh": {
+        "text": "审批"
+      }
+    },
+    "tui.approval.faKeyline": {
+      "en": {
+        "text": "y enable · n cancel"
+      },
+      "zh": {
+        "text": "y 开启 · n 取消"
+      }
+    },
+    "tui.approval.faWarning": {
+      "en": {
+        "text": "The agent will run any command with your account's permissions, without asking. Local files and credentials can be read and sent out; some actions cannot be undone."
+      },
+      "zh": {
+        "text": "AI 将以你的账户权限执行任意命令，不再逐条确认。本机文件与凭据可被读取并外发，部分操作无法撤销。"
+      }
+    },
+    "tui.approval.keyline": {
+      "en": {
+        "text": "y approve once · a allow for session · n deny · esc deny"
+      },
+      "zh": {
+        "text": "y 放行一次 · a 本会话放行 · n 拒绝 · Esc 拒绝"
+      }
+    },
+    "tui.approval.localSuffix": {
+      "en": {
+        "text": " · local"
+      },
+      "zh": {
+        "text": " · 本机"
+      }
+    },
+    "tui.approval.option.allowSession": {
+      "en": {
+        "text": "Allow for session"
+      },
+      "zh": {
+        "text": "本会话放行"
+      }
+    },
+    "tui.approval.option.allowSessionHint": {
+      "en": {
+        "text": "same subject will not ask again"
+      },
+      "zh": {
+        "text": "同主体后续不再询问"
+      }
+    },
+    "tui.approval.option.approveOnce": {
+      "en": {
+        "text": "Approve once"
+      },
+      "zh": {
+        "text": "放行一次"
+      }
+    },
+    "tui.approval.option.approveOnceHint": {
+      "en": {
+        "text": "approve this action"
+      },
+      "zh": {
+        "text": "仅本次放行"
+      }
+    },
+    "tui.approval.option.denyHint": {
+      "en": {
+        "text": "esc also denies"
+      },
+      "zh": {
+        "text": "Esc 同效"
+      }
+    },
+    "tui.ask.hintCustom": {
+      "en": {
+        "text": "type your answer · enter submit · esc back to options"
+      },
+      "zh": {
+        "text": "输入回答 · 回车提交 · Esc 返回选项"
+      }
+    },
+    "tui.ask.hintFilter": {
+      "en": {
+        "text": "type to filter · enter submit · esc clear/cancel"
+      },
+      "zh": {
+        "text": "输入筛选 · 回车提交 · Esc 清词/取消"
+      }
+    },
+    "tui.ask.title": {
+      "en": {
+        "text": "AskQuestion"
+      },
+      "zh": {
+        "text": "问询"
+      }
+    },
     "tui.catalog.listingFailed": {
       "en": {
         "text": "{noun} listing failed: {error}"
@@ -16776,6 +16880,22 @@
         "text": "{noun}写入失败：{error}"
       }
     },
+    "tui.clipboard.noImage": {
+      "en": {
+        "text": "No image in clipboard"
+      },
+      "zh": {
+        "text": "剪贴板中没有图片"
+      }
+    },
+    "tui.clipboard.tooManyImages": {
+      "en": {
+        "text": "Up to {max} images per message"
+      },
+      "zh": {
+        "text": "每条消息最多 {max} 张图片"
+      }
+    },
     "tui.common.busyCommand": {
       "en": {
         "text": "A task is running; /{cmd} unavailable now"
@@ -16822,6 +16942,926 @@
       },
       "zh": {
         "text": "警告：{warning}"
+      }
+    },
+    "tui.context.header": {
+      "en": {
+        "text": "Context: {total} / {window} tokens ({usedPct}% used, {free} free) — estimated, tools schema not included"
+      },
+      "zh": {
+        "text": "上下文：{total} / {window} tokens（已用 {usedPct}%，空闲 {free}）——估算口径，工具 schema 未计入"
+      }
+    },
+    "tui.context.note.compacted": {
+      "en": {
+        "text": "{count} block(s), folding {chainFrom} chain steps"
+      },
+      "zh": {
+        "text": "{count} 块，已折叠链前缀 {chainFrom} 行"
+      }
+    },
+    "tui.context.note.lines": {
+      "en": {
+        "text": "{count} lines"
+      },
+      "zh": {
+        "text": "{count} 行"
+      }
+    },
+    "tui.context.note.steps": {
+      "en": {
+        "text": "{count} steps"
+      },
+      "zh": {
+        "text": "{count} 行"
+      }
+    },
+    "tui.context.part.agents": {
+      "en": {
+        "text": "sub-agents index"
+      },
+      "zh": {
+        "text": "子智能体清单"
+      }
+    },
+    "tui.context.part.chain": {
+      "en": {
+        "text": "session chain"
+      },
+      "zh": {
+        "text": "会话链"
+      }
+    },
+    "tui.context.part.compacted": {
+      "en": {
+        "text": "compacted summary"
+      },
+      "zh": {
+        "text": "压缩摘要"
+      }
+    },
+    "tui.context.part.instructions": {
+      "en": {
+        "text": "instructions (AGENTS.md)"
+      },
+      "zh": {
+        "text": "指令（AGENTS.md 两层）"
+      }
+    },
+    "tui.context.part.memory": {
+      "en": {
+        "text": "memory index"
+      },
+      "zh": {
+        "text": "记忆索引"
+      }
+    },
+    "tui.context.part.skills": {
+      "en": {
+        "text": "skills index"
+      },
+      "zh": {
+        "text": "技能清单"
+      }
+    },
+    "tui.context.part.stable": {
+      "en": {
+        "text": "system prompt (stable)"
+      },
+      "zh": {
+        "text": "系统提示词（稳定段）"
+      }
+    },
+    "tui.context.part.teams": {
+      "en": {
+        "text": "agent teams index"
+      },
+      "zh": {
+        "text": "智能体团队清单"
+      }
+    },
+    "tui.help.desc.add-dir": {
+      "en": {
+        "text": "extend trusted directories"
+      },
+      "zh": {
+        "text": "扩展信任目录"
+      }
+    },
+    "tui.help.desc.add-host": {
+      "en": {
+        "text": "add an allowed network host (live)"
+      },
+      "zh": {
+        "text": "添加网络放行域名（运行期生效）"
+      }
+    },
+    "tui.help.desc.agents": {
+      "en": {
+        "text": "subagents panel (list / enable|disable)"
+      },
+      "zh": {
+        "text": "子智能体面板（清单/启停）"
+      }
+    },
+    "tui.help.desc.archive": {
+      "en": {
+        "text": "archive this session (move out of main lists)"
+      },
+      "zh": {
+        "text": "归档当前会话（移出主列表）"
+      }
+    },
+    "tui.help.desc.btw": {
+      "en": {
+        "text": "side Q&A on a forked side session: /btw <question>"
+      },
+      "zh": {
+        "text": "辅助问答（fork 旁路，不进主链）：/btw <问题>"
+      }
+    },
+    "tui.help.desc.compact": {
+      "en": {
+        "text": "compress context"
+      },
+      "zh": {
+        "text": "压缩上下文"
+      }
+    },
+    "tui.help.desc.context": {
+      "en": {
+        "text": "context usage breakdown"
+      },
+      "zh": {
+        "text": "上下文各段占比与大小"
+      }
+    },
+    "tui.help.desc.delete": {
+      "en": {
+        "text": "delete this session (must be archived first)"
+      },
+      "zh": {
+        "text": "删除当前会话（须先归档）"
+      }
+    },
+    "tui.help.desc.fork": {
+      "en": {
+        "text": "fork a parallel session"
+      },
+      "zh": {
+        "text": "分叉出平行会话"
+      }
+    },
+    "tui.help.desc.goal": {
+      "en": {
+        "text": "run the verify-fix loop"
+      },
+      "zh": {
+        "text": "运行完整验收修正环"
+      }
+    },
+    "tui.help.desc.help": {
+      "en": {
+        "text": "show available commands"
+      },
+      "zh": {
+        "text": "查看可用命令"
+      }
+    },
+    "tui.help.desc.init": {
+      "en": {
+        "text": "analyze & write AGENTS.md"
+      },
+      "zh": {
+        "text": "分析生成/完善 AGENTS.md"
+      }
+    },
+    "tui.help.desc.kb-index": {
+      "en": {
+        "text": "build the knowledge-base index"
+      },
+      "zh": {
+        "text": "构建知识库索引"
+      }
+    },
+    "tui.help.desc.mcp": {
+      "en": {
+        "text": "MCP servers panel (list / enable|disable|approve|deny)"
+      },
+      "zh": {
+        "text": "MCP 服务器面板（清单/启停/批准/拒绝）"
+      }
+    },
+    "tui.help.desc.memory": {
+      "en": {
+        "text": "list persistent memories"
+      },
+      "zh": {
+        "text": "列出持久记忆"
+      }
+    },
+    "tui.help.desc.memory-add": {
+      "en": {
+        "text": "add a memory"
+      },
+      "zh": {
+        "text": "添加记忆"
+      }
+    },
+    "tui.help.desc.memory-gc": {
+      "en": {
+        "text": "consolidate memories now"
+      },
+      "zh": {
+        "text": "立即整理记忆"
+      }
+    },
+    "tui.help.desc.memory-off": {
+      "en": {
+        "text": "disable memory for this session"
+      },
+      "zh": {
+        "text": "本会话关闭持久记忆"
+      }
+    },
+    "tui.help.desc.memory-on": {
+      "en": {
+        "text": "enable memory for this session"
+      },
+      "zh": {
+        "text": "本会话开启持久记忆"
+      }
+    },
+    "tui.help.desc.memory-rm": {
+      "en": {
+        "text": "delete memories (multi-select)"
+      },
+      "zh": {
+        "text": "删除记忆（多选卡）"
+      }
+    },
+    "tui.help.desc.model": {
+      "en": {
+        "text": "switch model (settings providers)"
+      },
+      "zh": {
+        "text": "切换模型（多源清单）"
+      }
+    },
+    "tui.help.desc.model-effort": {
+      "en": {
+        "text": "switch reasoning effort"
+      },
+      "zh": {
+        "text": "切换思考强度"
+      }
+    },
+    "tui.help.desc.model-tier": {
+      "en": {
+        "text": "switch model tier"
+      },
+      "zh": {
+        "text": "切换模型档位"
+      }
+    },
+    "tui.help.desc.new": {
+      "en": {
+        "text": "new session (soft reset)"
+      },
+      "zh": {
+        "text": "新会话（软重置）"
+      }
+    },
+    "tui.help.desc.plan": {
+      "en": {
+        "text": "plan mode: bare=arm · /plan <goal> plan it · /plan off leave"
+      },
+      "zh": {
+        "text": "计划模式：裸 /plan 武装 · /plan <目标> 规划 · /plan off 退出"
+      }
+    },
+    "tui.help.desc.plugins": {
+      "en": {
+        "text": "plugins panel (list / enable|disable)"
+      },
+      "zh": {
+        "text": "插件面板（清单/启停）"
+      }
+    },
+    "tui.help.desc.providers": {
+      "en": {
+        "text": "model providers panel (read-only list)"
+      },
+      "zh": {
+        "text": "模型提供方面板（只读清单）"
+      }
+    },
+    "tui.help.desc.resume": {
+      "en": {
+        "text": "resume a saved session"
+      },
+      "zh": {
+        "text": "恢复已保存会话"
+      }
+    },
+    "tui.help.desc.rewind": {
+      "en": {
+        "text": "rewind to an earlier turn"
+      },
+      "zh": {
+        "text": "回退到更早的任务轮"
+      }
+    },
+    "tui.help.desc.side": {
+      "en": {
+        "text": "side Q&A (alias of /btw)"
+      },
+      "zh": {
+        "text": "辅助问答（/btw 别名）"
+      }
+    },
+    "tui.help.desc.skill": {
+      "en": {
+        "text": "insert a skill reference into the input"
+      },
+      "zh": {
+        "text": "插入技能引用到输入框"
+      }
+    },
+    "tui.help.desc.status": {
+      "en": {
+        "text": "session & ledger summary"
+      },
+      "zh": {
+        "text": "会话与账本摘要"
+      }
+    },
+    "tui.help.desc.tasks": {
+      "en": {
+        "text": "list background tasks"
+      },
+      "zh": {
+        "text": "列出后台任务"
+      }
+    },
+    "tui.help.desc.teams": {
+      "en": {
+        "text": "agent teams panel (read-only listing)"
+      },
+      "zh": {
+        "text": "智能体团队面板（只读清单）"
+      }
+    },
+    "tui.help.desc.terminal-setup": {
+      "en": {
+        "text": "configure terminal keys (Shift+Enter newline, Windows Terminal)"
+      },
+      "zh": {
+        "text": "配置终端键位（Shift+Enter 换行，Windows Terminal）"
+      }
+    },
+    "tui.help.desc.unarchive": {
+      "en": {
+        "text": "unarchive an archived session (picker)"
+      },
+      "zh": {
+        "text": "撤销归档（选择卡）"
+      }
+    },
+    "tui.help.header": {
+      "en": {
+        "text": "Commands:"
+      },
+      "zh": {
+        "text": "命令："
+      }
+    },
+    "tui.help.line.add-dir": {
+      "en": {
+        "text": "  /add-dir <dir>  extend trusted directories (read+write, this session)"
+      },
+      "zh": {
+        "text": "  /add-dir <dir>  扩展信任目录（读写，本会话内生效）"
+      }
+    },
+    "tui.help.line.add-host": {
+      "en": {
+        "text": "  /add-host <host>  add an allowed network host (live, this session)"
+      },
+      "zh": {
+        "text": "  /add-host <主机>  添加网络放行域名（运行期生效，本会话内）"
+      }
+    },
+    "tui.help.line.agents": {
+      "en": {
+        "text": "  /agents        subagents panel: list / enable|disable <id>"
+      },
+      "zh": {
+        "text": "  /agents        子智能体面板：清单/启停"
+      }
+    },
+    "tui.help.line.archive": {
+      "en": {
+        "text": "  /archive        archive this session (move out of main lists)"
+      },
+      "zh": {
+        "text": "  /archive        归档当前会话（移出主列表）"
+      }
+    },
+    "tui.help.line.btw": {
+      "en": {
+        "text": "  /btw <question>  side Q&A on a fork (stays off the main chain)"
+      },
+      "zh": {
+        "text": "  /btw <问题>    辅助问答（fork 旁路，不进主链）"
+      }
+    },
+    "tui.help.line.compact": {
+      "en": {
+        "text": "  /compact       compress context: /compact [focus]"
+      },
+      "zh": {
+        "text": "  /compact       压缩上下文：/compact [关注点]"
+      }
+    },
+    "tui.help.line.context": {
+      "en": {
+        "text": "  /context       context usage breakdown (parts, size, share)"
+      },
+      "zh": {
+        "text": "  /context       上下文构成（各段大小与占比）"
+      }
+    },
+    "tui.help.line.delete": {
+      "en": {
+        "text": "  /delete         delete this session (must be archived first)"
+      },
+      "zh": {
+        "text": "  /delete         删除当前会话（须先归档）"
+      }
+    },
+    "tui.help.line.fork": {
+      "en": {
+        "text": "  /fork          fork a parallel session from any past turn"
+      },
+      "zh": {
+        "text": "  /fork          从任意历史轮分叉出平行会话"
+      }
+    },
+    "tui.help.line.goal": {
+      "en": {
+        "text": "  /goal          run the verify-fix loop: /goal <goal>"
+      },
+      "zh": {
+        "text": "  /goal          运行完整验收修正环：/goal <目标>"
+      }
+    },
+    "tui.help.line.help": {
+      "en": {
+        "text": "  /help          show this list"
+      },
+      "zh": {
+        "text": "  /help          本清单"
+      }
+    },
+    "tui.help.line.init": {
+      "en": {
+        "text": "  /init          analyze & write AGENTS.md"
+      },
+      "zh": {
+        "text": "  /init          分析生成/完善 AGENTS.md"
+      }
+    },
+    "tui.help.line.kb-index": {
+      "en": {
+        "text": "  /kb-index [dir] build the knowledge-base index (md/txt, billed embedding)"
+      },
+      "zh": {
+        "text": "  /kb-index [目录] 构建知识库索引（md/txt，走计费 embedding）"
+      }
+    },
+    "tui.help.line.mcp": {
+      "en": {
+        "text": "  /mcp           MCP servers panel: list / enable|disable|approve|deny <name>"
+      },
+      "zh": {
+        "text": "  /mcp           MCP 服务器面板：清单/启停/批准/拒绝"
+      }
+    },
+    "tui.help.line.memory": {
+      "en": {
+        "text": "  /memory        list persistent memories"
+      },
+      "zh": {
+        "text": "  /memory        列出持久记忆"
+      }
+    },
+    "tui.help.line.memory-add": {
+      "en": {
+        "text": "  /memory-add    add a memory: /memory-add <text>"
+      },
+      "zh": {
+        "text": "  /memory-add    添加记忆：/memory-add <内容>"
+      }
+    },
+    "tui.help.line.memory-gc": {
+      "en": {
+        "text": "  /memory-gc     consolidate memories now"
+      },
+      "zh": {
+        "text": "  /memory-gc     立即整理记忆"
+      }
+    },
+    "tui.help.line.memory-off": {
+      "en": {
+        "text": "  /memory-off    disable memory for this session"
+      },
+      "zh": {
+        "text": "  /memory-off    本会话关闭持久记忆"
+      }
+    },
+    "tui.help.line.memory-on": {
+      "en": {
+        "text": "  /memory-on     enable memory for this session"
+      },
+      "zh": {
+        "text": "  /memory-on     本会话开启持久记忆"
+      }
+    },
+    "tui.help.line.memory-rm": {
+      "en": {
+        "text": "  /memory-rm     delete memories (multi-select)"
+      },
+      "zh": {
+        "text": "  /memory-rm     删除记忆（多选卡）"
+      }
+    },
+    "tui.help.line.model": {
+      "en": {
+        "text": "  /model         switch model (provider list from settings.json)"
+      },
+      "zh": {
+        "text": "  /model         切换模型（settings.json 多源清单选择卡）"
+      }
+    },
+    "tui.help.line.model-effort": {
+      "en": {
+        "text": "  /model-effort  switch reasoning effort (selector)"
+      },
+      "zh": {
+        "text": "  /model-effort  切换思考强度（选择卡）"
+      }
+    },
+    "tui.help.line.model-tier": {
+      "en": {
+        "text": "  /model-tier    switch model tier (selector)"
+      },
+      "zh": {
+        "text": "  /model-tier    切换模型档位（选择卡）"
+      }
+    },
+    "tui.help.line.new": {
+      "en": {
+        "text": "  /new           new session (soft reset)"
+      },
+      "zh": {
+        "text": "  /new           新会话（软重置）"
+      }
+    },
+    "tui.help.line.plan": {
+      "en": {
+        "text": "  /plan          plan first, execute on approval: /plan <goal>"
+      },
+      "zh": {
+        "text": "  /plan          先规划后执行：/plan <目标>"
+      }
+    },
+    "tui.help.line.plugins": {
+      "en": {
+        "text": "  /plugins       plugins panel: list / enable|disable <id>"
+      },
+      "zh": {
+        "text": "  /plugins       插件面板：清单/启停"
+      }
+    },
+    "tui.help.line.providers": {
+      "en": {
+        "text": "  /providers     model providers panel (read-only, edit via CLI)"
+      },
+      "zh": {
+        "text": "  /providers     模型提供方面板（只读，编辑走 CLI）"
+      }
+    },
+    "tui.help.line.resume": {
+      "en": {
+        "text": "  /resume        resume a saved session (selector, auto-scroll window)"
+      },
+      "zh": {
+        "text": "  /resume        恢复已保存会话（选择卡，滑窗自动翻页）"
+      }
+    },
+    "tui.help.line.rewind": {
+      "en": {
+        "text": "  /rewind        rewind current session to an earlier turn"
+      },
+      "zh": {
+        "text": "  /rewind        回退当前会话到更早的任务轮"
+      }
+    },
+    "tui.help.line.side": {
+      "en": {
+        "text": "  /side <question>  alias of /btw"
+      },
+      "zh": {
+        "text": "  /side <问题>   辅助问答（/btw 别名）"
+      }
+    },
+    "tui.help.line.skill": {
+      "en": {
+        "text": "  /skill         insert a skill reference (selector, type to filter)"
+      },
+      "zh": {
+        "text": "  /skill         插入技能引用（选择卡，输入筛选）"
+      }
+    },
+    "tui.help.line.status": {
+      "en": {
+        "text": "  /status        session & ledger summary"
+      },
+      "zh": {
+        "text": "  /status        会话与账本摘要"
+      }
+    },
+    "tui.help.line.tasks": {
+      "en": {
+        "text": "  /tasks         list background tasks (id/kind/status/label, output path)"
+      },
+      "zh": {
+        "text": "  /tasks         列出后台任务（id/类型/状态/标签，输出路径）"
+      }
+    },
+    "tui.help.line.teams": {
+      "en": {
+        "text": "  /teams         agent teams panel (read-only listing)"
+      },
+      "zh": {
+        "text": "  /teams         智能体团队面板（只读清单）"
+      }
+    },
+    "tui.help.line.terminal-setup": {
+      "en": {
+        "text": "  /terminal-setup configure terminal keys (Shift+Enter newline, Windows Terminal)"
+      },
+      "zh": {
+        "text": "  /terminal-setup 配置终端键位（Shift+Enter 换行，Windows Terminal）"
+      }
+    },
+    "tui.hints.complete": {
+      "en": {
+        "text": "complete"
+      },
+      "zh": {
+        "text": "补全"
+      }
+    },
+    "tui.hints.delete": {
+      "en": {
+        "text": "delete"
+      },
+      "zh": {
+        "text": "删除"
+      }
+    },
+    "tui.hints.detail": {
+      "en": {
+        "text": "detail"
+      },
+      "zh": {
+        "text": "详情"
+      }
+    },
+    "tui.hints.edit": {
+      "en": {
+        "text": "edit"
+      },
+      "zh": {
+        "text": "编辑"
+      }
+    },
+    "tui.hints.exit": {
+      "en": {
+        "text": "exit"
+      },
+      "zh": {
+        "text": "退出"
+      }
+    },
+    "tui.hints.history": {
+      "en": {
+        "text": "history"
+      },
+      "zh": {
+        "text": "历史"
+      }
+    },
+    "tui.hints.insert": {
+      "en": {
+        "text": "insert"
+      },
+      "zh": {
+        "text": "插入"
+      }
+    },
+    "tui.hints.inspect": {
+      "en": {
+        "text": "inspect"
+      },
+      "zh": {
+        "text": "查看"
+      }
+    },
+    "tui.hints.keepRunning": {
+      "en": {
+        "text": "keep running"
+      },
+      "zh": {
+        "text": "继续运行"
+      }
+    },
+    "tui.hints.move": {
+      "en": {
+        "text": "move"
+      },
+      "zh": {
+        "text": "移动"
+      }
+    },
+    "tui.hints.newline": {
+      "en": {
+        "text": "newline"
+      },
+      "zh": {
+        "text": "换行"
+      }
+    },
+    "tui.hints.pasteImage": {
+      "en": {
+        "text": "paste image"
+      },
+      "zh": {
+        "text": "贴图"
+      }
+    },
+    "tui.hints.pause": {
+      "en": {
+        "text": "pause"
+      },
+      "zh": {
+        "text": "暂停"
+      }
+    },
+    "tui.hints.pressAgain": {
+      "en": {
+        "text": "ctrl+c again"
+      },
+      "zh": {
+        "text": "再按 Ctrl+C"
+      }
+    },
+    "tui.hints.queued": {
+      "en": {
+        "text": "queued"
+      },
+      "zh": {
+        "text": "队列"
+      }
+    },
+    "tui.hints.reorder": {
+      "en": {
+        "text": "reorder"
+      },
+      "zh": {
+        "text": "重排"
+      }
+    },
+    "tui.hints.sendNow": {
+      "en": {
+        "text": "send now"
+      },
+      "zh": {
+        "text": "直接发送"
+      }
+    },
+    "tui.hints.stop": {
+      "en": {
+        "text": "stop"
+      },
+      "zh": {
+        "text": "停止"
+      }
+    },
+    "tui.hints.stopSubagent": {
+      "en": {
+        "text": "stop this subagent"
+      },
+      "zh": {
+        "text": "停止此子智能体"
+      }
+    },
+    "tui.hints.subagents": {
+      "en": {
+        "text": "subagents"
+      },
+      "zh": {
+        "text": "子智能体"
+      }
+    },
+    "tui.hints.tasks": {
+      "en": {
+        "text": "tasks"
+      },
+      "zh": {
+        "text": "任务"
+      }
+    },
+    "tui.hints.timeline": {
+      "en": {
+        "text": "timeline"
+      },
+      "zh": {
+        "text": "时间线"
+      }
+    },
+    "tui.hints.toFront": {
+      "en": {
+        "text": "to front"
+      },
+      "zh": {
+        "text": "置首"
+      }
+    },
+    "tui.hints.todo": {
+      "en": {
+        "text": "todo"
+      },
+      "zh": {
+        "text": "待办"
+      }
+    },
+    "tui.input.placeholder.approval": {
+      "en": {
+        "text": "Awaiting approval: y approve once / a allow for session / n deny"
+      },
+      "zh": {
+        "text": "等待审批：y 放行一次 / a 本会话放行 / n 拒绝"
+      }
+    },
+    "tui.input.placeholder.default": {
+      "en": {
+        "text": "Type a task, Enter to send · /help for commands"
+      },
+      "zh": {
+        "text": "输入任务，Enter 发送 · /help 查看命令"
+      }
+    },
+    "tui.input.placeholder.error": {
+      "en": {
+        "text": "Previous task failed; enter a new task to continue"
+      },
+      "zh": {
+        "text": "上次任务出错；输入新任务继续"
+      }
+    },
+    "tui.input.placeholder.plan": {
+      "en": {
+        "text": "Plan awaiting confirmation: y implement (workspace edits) / f implement (full access) / n re-plan with feedback / Esc discard"
+      },
+      "zh": {
+        "text": "计划待确认：y 实施（工作区编辑）/ f 实施（完全访问）/ n 重新计划（附反馈）/ Esc 放弃"
+      }
+    },
+    "tui.input.placeholder.planArmed": {
+      "en": {
+        "text": "Plan mode — submissions will be planned first (/plan off to leave)"
+      },
+      "zh": {
+        "text": "计划模式：提交将先规划再确认实施（/plan off 退出）"
+      }
+    },
+    "tui.input.placeholder.question": {
+      "en": {
+        "text": "Answer the question above: up/down move · space select · enter submit · esc dismiss"
+      },
+      "zh": {
+        "text": "请回答上方问题：↑/↓ 移动 · 空格选定 · 回车提交 · Esc 放弃"
+      }
+    },
+    "tui.input.placeholder.running": {
+      "en": {
+        "text": "Running… (input will queue)"
+      },
+      "zh": {
+        "text": "运行中…（输入将排队）"
       }
     },
     "tui.interrupt.interrupted": {
@@ -17121,6 +18161,14 @@
         "text": "无法识别命令，使用 /help 查看使用方法"
       }
     },
+    "tui.menu.moreRows": {
+      "en": {
+        "text": "… {count} more · ↑↓ move"
+      },
+      "zh": {
+        "text": "… 还有 {count} 条 · ↑↓ 移动"
+      }
+    },
     "tui.model.currentOverrideBadge": {
       "en": {
         "text": "current override"
@@ -17265,6 +18313,22 @@
         "text": "计划确认卡（/plan）"
       }
     },
+    "tui.plan.confirmKeyline": {
+      "en": {
+        "text": "y implement (workspace edits) · f implement (full access) · n re-plan with feedback · esc discard"
+      },
+      "zh": {
+        "text": "y 实施（工作区编辑）· f 实施（完全访问）· n 重新计划（附反馈）· Esc 放弃"
+      }
+    },
+    "tui.plan.confirmQuestion": {
+      "en": {
+        "text": "Execute this plan?"
+      },
+      "zh": {
+        "text": "执行这份计划？"
+      }
+    },
     "tui.plan.discarded": {
       "en": {
         "text": "Plan discarded, back to input"
@@ -17327,6 +18391,54 @@
       },
       "zh": {
         "text": "计划：{name}"
+      }
+    },
+    "tui.plan.option.implEdits": {
+      "en": {
+        "text": "Implement (workspace edits)"
+      },
+      "zh": {
+        "text": "实施（工作区编辑）"
+      }
+    },
+    "tui.plan.option.implEditsHint": {
+      "en": {
+        "text": "land acceptEdits and run the steps (default)"
+      },
+      "zh": {
+        "text": "落工作区编辑档逐项执行（缺省）"
+      }
+    },
+    "tui.plan.option.implFull": {
+      "en": {
+        "text": "Implement (full access)"
+      },
+      "zh": {
+        "text": "实施（完全访问）"
+      }
+    },
+    "tui.plan.option.implFullHint": {
+      "en": {
+        "text": "land full-access and run the steps"
+      },
+      "zh": {
+        "text": "落完全访问档逐项执行"
+      }
+    },
+    "tui.plan.option.replan": {
+      "en": {
+        "text": "Re-plan with feedback (n)"
+      },
+      "zh": {
+        "text": "重新计划（n）"
+      }
+    },
+    "tui.plan.option.replanHint": {
+      "en": {
+        "text": "enter feedback to revise; Esc discards this round"
+      },
+      "zh": {
+        "text": "输入反馈修订；Esc 放弃本轮"
       }
     },
     "tui.plugins.disabled": {
@@ -17721,12 +18833,124 @@
         "text": "已撤销 {id} 的归档；/resume 可切换过去"
       }
     },
+    "tui.skills.shadowedBy": {
+      "en": {
+        "text": "shadowed by {by}"
+      },
+      "zh": {
+        "text": "被{by}遮蔽"
+      }
+    },
+    "tui.skills.sourceLabel": {
+      "en": {
+        "text": "source: {source}"
+      },
+      "zh": {
+        "text": "来源：{source}"
+      }
+    },
+    "tui.stats.baseLine": {
+      "en": {
+        "text": "{line}"
+      },
+      "zh": {
+        "text": "{line}"
+      }
+    },
+    "tui.stats.withSubagents": {
+      "en": {
+        "text": "{line} (subagents {child})"
+      },
+      "zh": {
+        "text": "{line}（含子智能体 {child}）"
+      }
+    },
     "tui.status.ledger": {
       "en": {
         "text": "Ledger: {runs} runs / {tokens} tokens; messages: {messages}; todos: {todos}"
       },
       "zh": {
         "text": "账本：{runs} runs / {tokens} tokens；消息 {messages} 条；待办 {todos} 项"
+      }
+    },
+    "tui.status.state.awaitingApproval": {
+      "en": {
+        "text": "awaiting approval"
+      },
+      "zh": {
+        "text": "等待审批"
+      }
+    },
+    "tui.status.state.awaitingPlan": {
+      "en": {
+        "text": "awaiting plan"
+      },
+      "zh": {
+        "text": "待确认计划"
+      }
+    },
+    "tui.status.state.awaitingQuestion": {
+      "en": {
+        "text": "awaiting question"
+      },
+      "zh": {
+        "text": "待回答问询"
+      }
+    },
+    "tui.status.state.error": {
+      "en": {
+        "text": "error"
+      },
+      "zh": {
+        "text": "出错"
+      }
+    },
+    "tui.status.state.idle": {
+      "en": {
+        "text": "idle"
+      },
+      "zh": {
+        "text": "空闲"
+      }
+    },
+    "tui.status.state.running": {
+      "en": {
+        "text": "running"
+      },
+      "zh": {
+        "text": "运行中"
+      }
+    },
+    "tui.stopReason.budget": {
+      "en": {
+        "text": "Incomplete: token budget exhausted (resumable)"
+      },
+      "zh": {
+        "text": "未完成终止：token 预算耗尽（可续跑）"
+      }
+    },
+    "tui.stopReason.deadline": {
+      "en": {
+        "text": "Incomplete: submission time limit reached"
+      },
+      "zh": {
+        "text": "未完成终止：已达单次提交时间上限"
+      }
+    },
+    "tui.stopReason.maxSteps": {
+      "en": {
+        "text": "Incomplete: max steps reached"
+      },
+      "zh": {
+        "text": "未完成终止：已达步数上限"
+      }
+    },
+    "tui.stopReason.unknown": {
+      "en": {
+        "text": "Incomplete: {reason}"
+      },
+      "zh": {
+        "text": "未完成终止：{reason}"
       }
     },
     "tui.teams.empty": {

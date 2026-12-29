@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { BreakdownPartId, ContextBreakdown } from '../harness/context/breakdown';
 import { displayWidth } from './text-band';
 
@@ -24,23 +24,23 @@ export function formatDuration(secs: number): string {
 /** /context 分段标签（外观双语；id 与装配面一一对应，呈现序即 parts 序） */
 function partLabel(id: BreakdownPartId): string {
   switch (id) {
-    case 'stable': return t('system prompt (stable)', '系统提示词（稳定段）');
-    case 'instructions': return t('instructions (AGENTS.md)', '指令（AGENTS.md 两层）');
-    case 'skills': return t('skills index', '技能清单');
-    case 'agents': return t('sub-agents index', '子智能体清单');
-    case 'teams': return t('agent teams index', '智能体团队清单');
-    case 'memory': return t('memory index', '记忆索引');
-    case 'compacted': return t('compacted summary', '压缩摘要');
-    case 'chain': return t('session chain', '会话链');
+    case 'stable': return msg('tui.context.part.stable');
+    case 'instructions': return msg('tui.context.part.instructions');
+    case 'skills': return msg('tui.context.part.skills');
+    case 'agents': return msg('tui.context.part.agents');
+    case 'teams': return msg('tui.context.part.teams');
+    case 'memory': return msg('tui.context.part.memory');
+    case 'compacted': return msg('tui.context.part.compacted');
+    case 'chain': return msg('tui.context.part.chain');
   }
 }
 
 /** /context 分段行尾注（条目数说明；压缩段附折叠前缀行数——链短的原因可解释） */
 function partNote(id: BreakdownPartId, count: number, chainFrom: number): string {
   switch (id) {
-    case 'instructions': return count > 0 ? t(`${count} lines`, `${count} 行`) : '';
-    case 'compacted': return count > 0 ? t(`${count} block(s), folding ${chainFrom} chain steps`, `${count} 块，已折叠链前缀 ${chainFrom} 行`) : '';
-    case 'chain': return count > 0 ? t(`${count} steps`, `${count} 行`) : '';
+    case 'instructions': return count > 0 ? msg('tui.context.note.lines', { count }) : '';
+    case 'compacted': return count > 0 ? msg('tui.context.note.compacted', { count, chainFrom }) : '';
+    case 'chain': return count > 0 ? msg('tui.context.note.steps', { count }) : '';
     default: return '';
   }
 }
@@ -53,10 +53,12 @@ export function formatContextBreakdown(b: ContextBreakdown): string {
   const pct = (n: number): string => (b.window > 0 ? ((n / b.window) * 100).toFixed(1) : '0.0');
   const padEnd = (s: string, w: number): string => s + ' '.repeat(Math.max(0, w - displayWidth(s)));
   const padStart = (s: string, w: number): string => ' '.repeat(Math.max(0, w - displayWidth(s))) + s;
-  const header = t(
-    `Context: ${fmt(b.total)} / ${fmt(b.window)} tokens (${pct(b.total)}% used, ${fmt(b.free)} free) — estimated, tools schema not included`,
-    `上下文：${fmt(b.total)} / ${fmt(b.window)} tokens（已用 ${pct(b.total)}%，空闲 ${fmt(b.free)}）——估算口径，工具 schema 未计入`,
-  );
+  const header = msg('tui.context.header', {
+    total: fmt(b.total),
+    window: fmt(b.window),
+    usedPct: pct(b.total),
+    free: fmt(b.free),
+  });
   const tokW = Math.max(...b.parts.map((p) => displayWidth(fmt(p.tokens))));
   const labelW = Math.max(...b.parts.map((p) => displayWidth(partLabel(p.id))));
   const rows = b.parts.map((p) => {

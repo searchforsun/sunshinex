@@ -1,5 +1,5 @@
 import type { ApprovalDecision, ApprovalRequest, AskUserRequest, AskUserSeam, ModelTier, ReasoningEffort, TodoItem } from '../types';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { formatDuration, formatTokens } from './format';
 import type { ModelSwitcher } from '../model/catalog';
 import type { KernelRuntime, KernelRuntimeOpts } from '../session/runtime';
@@ -172,8 +172,8 @@ export function serializeMultiline(text: string): string {
 export function formatTaskStatsLine(durationS: number, steps: number, totalTokens: number, childTokens: number): string {
   const base = `${formatDuration(Math.max(0, durationS))} · ${Math.max(0, steps)} steps · ↑${formatTokens(Math.max(0, totalTokens))} tokens`;
   return childTokens > 0
-    ? t(`${base} (subagents ${formatTokens(childTokens)})`, `${base}（含子智能体 ${formatTokens(childTokens)}）`)
-    : t(base, base);
+    ? msg('tui.stats.withSubagents', { line: base, child: formatTokens(childTokens) })
+    : msg('tui.stats.baseLine', { line: base });
 }
 
 export interface TuiState {
@@ -270,42 +270,42 @@ export function runningDelegations(st: Pick<TuiState, 'delegations'>): { label: 
 
 export function slashHelp(): string[] {
   const lines = [
-    t('Commands:', '命令：'),
-    t('  /init          analyze & write AGENTS.md', '  /init          分析生成/完善 AGENTS.md'),
-    t('  /goal          run the verify-fix loop: /goal <goal>', '  /goal          运行完整验收修正环：/goal <目标>'),
-    t('  /plan          plan first, execute on approval: /plan <goal>', '  /plan          先规划后执行：/plan <目标>'),
-    t('  /new           new session (soft reset)', '  /new           新会话（软重置）'),
-    t('  /resume        resume a saved session (selector, auto-scroll window)', '  /resume        恢复已保存会话（选择卡，滑窗自动翻页）'),
-    t('  /rewind        rewind current session to an earlier turn', '  /rewind        回退当前会话到更早的任务轮'),
-    t('  /fork          fork a parallel session from any past turn', '  /fork          从任意历史轮分叉出平行会话'),
-    t('  /btw <question>  side Q&A on a fork (stays off the main chain)', '  /btw <问题>    辅助问答（fork 旁路，不进主链）'),
-    t('  /side <question>  alias of /btw', '  /side <问题>   辅助问答（/btw 别名）'),
-    t('  /archive        archive this session (move out of main lists)', '  /archive        归档当前会话（移出主列表）'),
-    t('  /delete         delete this session (must be archived first)', '  /delete         删除当前会话（须先归档）'),
-    t('  /compact       compress context: /compact [focus]', '  /compact       压缩上下文：/compact [关注点]'),
-    t('  /context       context usage breakdown (parts, size, share)', '  /context       上下文构成（各段大小与占比）'),
-    t('  /model         switch model (provider list from settings.json)', '  /model         切换模型（settings.json 多源清单选择卡）'),
-    t('  /model-tier    switch model tier (selector)', '  /model-tier    切换模型档位（选择卡）'),
-    t('  /model-effort  switch reasoning effort (selector)', '  /model-effort  切换思考强度（选择卡）'),
-    t('  /mcp           MCP servers panel: list / enable|disable|approve|deny <name>', '  /mcp           MCP 服务器面板：清单/启停/批准/拒绝'),
-    t('  /agents        subagents panel: list / enable|disable <id>', '  /agents        子智能体面板：清单/启停'),
-    t('  /teams         agent teams panel (read-only listing)', '  /teams         智能体团队面板（只读清单）'),
-    t('  /plugins       plugins panel: list / enable|disable <id>', '  /plugins       插件面板：清单/启停'),
-    t('  /providers     model providers panel (read-only, edit via CLI)', '  /providers     模型提供方面板（只读，编辑走 CLI）'),
-    t('  /add-dir <dir>  extend trusted directories (read+write, this session)', '  /add-dir <dir>  扩展信任目录（读写，本会话内生效）'),
-    t('  /add-host <host>  add an allowed network host (live, this session)', '  /add-host <主机>  添加网络放行域名（运行期生效，本会话内）'),
-    t('  /kb-index [dir] build the knowledge-base index (md/txt, billed embedding)', '  /kb-index [目录] 构建知识库索引（md/txt，走计费 embedding）'),
-    t('  /memory        list persistent memories', '  /memory        列出持久记忆'),
-    t('  /memory-add    add a memory: /memory-add <text>', '  /memory-add    添加记忆：/memory-add <内容>'),
-    t('  /memory-rm     delete memories (multi-select)', '  /memory-rm     删除记忆（多选卡）'),
-    t('  /memory-gc     consolidate memories now', '  /memory-gc     立即整理记忆'),
-    t('  /memory-on     enable memory for this session', '  /memory-on     本会话开启持久记忆'),
-    t('  /memory-off    disable memory for this session', '  /memory-off    本会话关闭持久记忆'),
-    t('  /tasks         list background tasks (id/kind/status/label, output path)', '  /tasks         列出后台任务（id/类型/状态/标签，输出路径）'),
-    t('  /skill         insert a skill reference (selector, type to filter)', '  /skill         插入技能引用（选择卡，输入筛选）'),
-    t('  /status        session & ledger summary', '  /status        会话与账本摘要'),
-    t('  /terminal-setup configure terminal keys (Shift+Enter newline, Windows Terminal)', '  /terminal-setup 配置终端键位（Shift+Enter 换行，Windows Terminal）'),
-    t('  /help          show this list', '  /help          本清单'),
+    msg('tui.help.header'),
+    msg('tui.help.line.init'),
+    msg('tui.help.line.goal'),
+    msg('tui.help.line.plan'),
+    msg('tui.help.line.new'),
+    msg('tui.help.line.resume'),
+    msg('tui.help.line.rewind'),
+    msg('tui.help.line.fork'),
+    msg('tui.help.line.btw'),
+    msg('tui.help.line.side'),
+    msg('tui.help.line.archive'),
+    msg('tui.help.line.delete'),
+    msg('tui.help.line.compact'),
+    msg('tui.help.line.context'),
+    msg('tui.help.line.model'),
+    msg('tui.help.line.model-tier'),
+    msg('tui.help.line.model-effort'),
+    msg('tui.help.line.mcp'),
+    msg('tui.help.line.agents'),
+    msg('tui.help.line.teams'),
+    msg('tui.help.line.plugins'),
+    msg('tui.help.line.providers'),
+    msg('tui.help.line.add-dir'),
+    msg('tui.help.line.add-host'),
+    msg('tui.help.line.kb-index'),
+    msg('tui.help.line.memory'),
+    msg('tui.help.line.memory-add'),
+    msg('tui.help.line.memory-rm'),
+    msg('tui.help.line.memory-gc'),
+    msg('tui.help.line.memory-on'),
+    msg('tui.help.line.memory-off'),
+    msg('tui.help.line.tasks'),
+    msg('tui.help.line.skill'),
+    msg('tui.help.line.status'),
+    msg('tui.help.line.terminal-setup'),
+    msg('tui.help.line.help'),
   ];
   return lines;
 }

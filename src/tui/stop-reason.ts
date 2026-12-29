@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { StopReason } from '../types';
 
 /**
@@ -10,11 +10,11 @@ import { StopReason } from '../types';
 export function describeIncomplete(stopReason: StopReason | undefined): string {
   switch (stopReason) {
     case 'deadline':
-      return t('Incomplete: submission time limit reached', '未完成终止：已达单次提交时间上限');
+      return msg('tui.stopReason.deadline');
     case 'budget':
-      return t('Incomplete: token budget exhausted (resumable)', '未完成终止：token 预算耗尽（可续跑）');
+      return msg('tui.stopReason.budget');
     case 'max-steps':
-      return t('Incomplete: max steps reached', '未完成终止：已达步数上限');
+      return msg('tui.stopReason.maxSteps');
     case 'done':
     case 'model-error':
     case 'interrupted': // 用户主动中断：回执由 session 层发（Esc/Ctrl+C 语义），此处不重复
@@ -23,7 +23,7 @@ export function describeIncomplete(stopReason: StopReason | undefined): string {
     default: {
       // 枚举扩展守卫：类型层不可达；运行时脏值兜底为显式文案而非空串
       const exhaustive: never = stopReason;
-      return t(`Incomplete: ${String(exhaustive)}`, `未完成终止：${String(exhaustive)}`);
+      return msg('tui.stopReason.unknown', { reason: String(exhaustive) });
     }
   }
 }
