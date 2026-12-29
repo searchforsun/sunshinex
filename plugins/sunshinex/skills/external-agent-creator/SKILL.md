@@ -2,7 +2,7 @@
 name: external-agent-creator
 description: >-
   Guide the user through configuring and probing an external coding agent (a preset or a custom command) with plain-language choices and verification.
-version: 1.1.0
+version: 1.2.0
 ---
 
 # External Agent Creator
@@ -63,6 +63,12 @@ Show one short confirmation list using the localized labels: Name, Description, 
 - New entries are enabled by default. To turn one off, use `sunshinex external-agents disable <id> --json`.
 - A remote workspace session stages the spec with `write host:'local'` under `specDir` on the daemon host and runs every `sunshinex` command with `exec host:'local'`.
 - On `{ok:false}`, read `code`/`error` internally, correct the input, and retry. Write-time validation covers the whole list, so an unrelated entry with an undefined environment variable reference may need that variable defined first; explain this in plain language if it blocks the save.
+
+### Initialization for registry-installed entries
+
+- Entries carrying a `registry` field (installed from the ACP Registry) initialize on their first test: initialization means downloading/warming the package plus the first handshake, and the test command in the next step IS the initializer - always run it after applying, nothing extra is needed. Binary-form registry entries were installed with the executable already extracted to an absolute command path; the test still verifies that it starts.
+- npx-form registry entries download their package on the first test, so the first run may take a while; later runs reuse the cache.
+- If the test fails, report the result together with the entry's login hint: a missing login is the most common first-run state, not an installation error.
 
 ## 4. Verify and hand over
 

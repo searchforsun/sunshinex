@@ -118,9 +118,9 @@ export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.I
 /* ---------- ACP Registry 目录面（P5 Task 12）：列表读端点 + install-registry op ---------- */
 
 /** registry 行 wire 形（AcpRegistryAgent 净化产物 + installKind 派生面）：install 原始对象不出
- *  wire（binary 平台图/压缩包 URL/sha256 属安装决议内部面）——GUI 只需 kind 分流可装性
- *  （installKind 缺席 = 该条目无可用 distribution，不可装）。清单全量回传（binary 行也在场），
- *  过滤裁量归消费面（GUI 弹窗滤 npx/uvx——T12 裁定见 handleInstallRegistryOp 注） */
+ *  wire（binary 平台图/压缩包 URL/sha256 属安装决议内部面）——GUI 只需 kind 展示（installKind 缺席
+ *  = 该条目无可用 install info，初始化 400）。清单全量回传（三形都在场，弹窗全量可初始化——三形
+ *  全装口径见 handleInstallRegistryOp 注；binary 行安装即解压出可执行绝对路径命令） */
 function registryRowOf(agent: AcpRegistryAgent): Record<string, unknown> {
   return {
     id: agent.id,
