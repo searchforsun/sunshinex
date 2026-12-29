@@ -17,3 +17,88 @@
   !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
   !insertmacro MUI_PAGE_FINISH
 !macroend
+
+; 运行中进程检查覆写（2026-12-29 用户实测「Sunshinex 无法关闭」重试死循环）：
+; electron-builder 26.15.3 模板 allowOnlyOneInstallerInstance.nsh 的 FIND_PROCESS/KILL_PROCESS 三处缺陷：
+;   1) PowerShell `(Get-CimInstance Win32_Process | ? {...}).Count -gt 0`：Windows PowerShell 5.1 下只有
+;      一个进程命中时 .Count 为 $null（单 CimInstance 无 Count）→ 误判「未运行」，跳过关闭；旧 uninstaller
+;      或 7z 拷贝撞上被占文件后弹出 appCannotBeClosed 重试/取消死循环（electron-builder #10454）。
+;   2) 匹配条件 `Path.StartsWith('$INSTDIR')` 无 '\' 边界（同前缀兄弟目录误命中），且不排除自身 PID
+;      （in-place uninstaller 或从安装目录运行的安装器会把自己当运行中应用）。
+;   3) 仅匹配新 $INSTDIR，per-user ↔ per-machine 升级时旧安装目录里的运行实例漏检（#10024）。
+; 覆写：`@(...)` 恒数组取 Count；根目录 = $INSTDIR + 注册表 HKCU/HKLM InstallLocation，统一加 '\' 边界；
+; 排除当前进程 PID 与发起安装器 PID（经环境变量传给 uninstaller 子进程）；交互文案沿用 electron-builder 语言串。
+!macro SX_CHECK_APP_FIND
+  nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@($$env:SUNSHINEX_INSTALL_DIR,$$env:SUNSHINEX_PREV_USER_DIR,$$env:SUNSHINEX_PREV_MACHINE_DIR) | Where-Object { $$_ } | ForEach-Object { $$_.TrimEnd('\') + '\' }; $$me=@([int]$$env:SUNSHINEX_CHECK_PID); if ($$env:SUNSHINEX_INSTALLER_PID) { $$me += [int]$$env:SUNSHINEX_INSTALLER_PID }; $$hit=@(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop | Where-Object { $$p=$$_.Path; ($$me -notcontains [int]$$_.ProcessId) -and $$p -and (@($$roots | Where-Object { $$p.StartsWith($$_, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) }); if ($$hit.Count -gt 0) { exit 0 } else { exit 1 }"`
+  Pop $R0
+!macroend
+
+!macro SX_CHECK_APP_KILL
+  nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@($$env:SUNSHINEX_INSTALL_DIR,$$env:SUNSHINEX_PREV_USER_DIR,$$env:SUNSHINEX_PREV_MACHINE_DIR) | Where-Object { $$_ } | ForEach-Object { $$_.TrimEnd('\') + '\' }; $$me=@([int]$$env:SUNSHINEX_CHECK_PID); if ($$env:SUNSHINEX_INSTALLER_PID) { $$me += [int]$$env:SUNSHINEX_INSTALLER_PID }; Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | Where-Object { $$p=$$_.Path; ($$me -notcontains [int]$$_.ProcessId) -and $$p -and (@($$roots | Where-Object { $$p.StartsWith($$_, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+  Pop $R0
+!macroend
+
+!macro customCheckAppRunning
+  Push $R0
+  Push $R1
+  Push $R2
+
+  System::Call 'kernel32::GetCurrentProcessId() i.R0'
+  IntFmt $R1 "%d" $R0
+  System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_CHECK_PID", t "$R1")i.R0'
+  !ifdef BUILD_UNINSTALLER
+    ReadEnvStr $R1 "SUNSHINEX_INSTALLER_PID"
+    System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_INSTALLER_PID", t "$R1")i.R0'
+  !else
+    System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_INSTALLER_PID", t "$R1")i.R0'
+  !endif
+
+  StrCpy $R0 "$INSTDIR"
+  StrCpy $R1 "$R0" 1 -1
+  StrCmp $R1 "\" 0 +2
+    StrCpy $R0 "$R0" -1
+  System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_INSTALL_DIR", t "$R0")i.R0'
+  ReadRegStr $R0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+  System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_PREV_USER_DIR", t "$R0")i.R0'
+  ReadRegStr $R0 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+  System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_PREV_MACHINE_DIR", t "$R0")i.R0'
+
+  !insertmacro SX_CHECK_APP_FIND
+  StrCmp $R0 "0" sxCheck_found
+  Goto sxCheck_done
+
+  sxCheck_found:
+    ${If} ${isUpdated}
+      Sleep 300
+      Goto sxCheck_close
+    ${EndIf}
+    ${IfNot} ${Silent}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK sxCheck_close
+      Quit
+    ${EndIf}
+
+  sxCheck_close:
+    DetailPrint "$(appClosing)"
+    StrCpy $R2 "0"
+  sxCheck_kill_loop:
+    IntOp $R2 $R2 + 1
+    !insertmacro SX_CHECK_APP_KILL
+    Sleep 1000
+    !insertmacro SX_CHECK_APP_FIND
+    StrCmp $R0 "0" 0 sxCheck_done
+    IntCmp $R2 2 sxCheck_still sxCheck_kill_loop sxCheck_still
+
+  sxCheck_still:
+    ${If} ${Silent}
+      SetErrorLevel 2
+      Quit
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY sxCheck_kill_loop
+    SetErrorLevel 2
+    Quit
+
+  sxCheck_done:
+    Pop $R2
+    Pop $R1
+    Pop $R0
+!macroend
