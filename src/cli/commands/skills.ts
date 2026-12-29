@@ -17,13 +17,10 @@ import { listSkills } from '../../catalog/skills';
 import { rejectRemoteRoot } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { PluginOperationError, removePlugin } from './skills-install';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 
 function printUsage(): void {
-  console.error(t(
-    'Usage: sunshinex skills list [--scope=all|project|global] [--root <dir>] [--json] | sunshinex skills remove <plugin-id> [--json]',
-    '用法：sunshinex skills list [--scope=all|project|global] [--root <目录>] [--json] | sunshinex skills remove <插件 id> [--json]',
-  ));
+  console.error(msg('cli.skills.usage'));
 }
 
 function listCmd(args: string[]): number {
@@ -76,11 +73,11 @@ function listCmd(args: string[]): number {
     // 启用态列（B-P2,spec §9.3）仅插件段在座时追加——停用插件技能行显「停」
     const hasPluginRows = entries.some((e) => e.source === 'plugin');
     const table = new CliTable3({
-      head: ['id', 'name', t('source', '来源'), t('shadowed', '遮蔽'), ...(hasPluginRows ? [t('plugin', '插件')] : [])],
+      head: ['id', 'name', msg('cli.common.source'), msg('cli.common.shadowed'), ...(hasPluginRows ? [msg('cli.skills.pluginHead')] : [])],
       style: { head: [], border: [] },
     });
     for (const e of entries) {
-      const enabledCell = e.pluginEnabled === undefined ? '' : e.pluginEnabled ? t('on', '启用') : t('off', '停用');
+      const enabledCell = e.pluginEnabled === undefined ? '' : e.pluginEnabled ? msg('cli.skills.on') : msg('cli.skills.off');
       table.push([e.id, e.name, e.source, e.shadowedBy ?? '', ...(hasPluginRows ? [enabledCell] : [])]);
     }
     console.log(table.toString());
@@ -123,7 +120,7 @@ function removeCmd(args: string[]): number {
     emitJson({ ok: true, id: name });
     return 0;
   }
-  console.log(t(`[skills] plugin removed: ${name}`, `[skills] 插件已删除：${name}`));
+  console.log(msg('cli.skills.removeOk', { name }));
   return 0;
 }
 

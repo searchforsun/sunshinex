@@ -14,7 +14,7 @@ import { CatalogWriteError } from '../../catalog/io';
 import { listTeams, removeTeam, setTeamEnabled, upsertTeam } from '../../catalog/teams';
 import type { TeamUpsertSpec } from '../../catalog/teams';
 import type { Scope } from '../../catalog/types';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { rejectRemoteRoot } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
@@ -32,16 +32,7 @@ const ADD_RESOURCE_FLAGS = ['name', 'description', 'version', 'members', 'lead',
 export const TEAMS_FLAG_KEYS: readonly string[] = [...SCHEMA.value, ...SCHEMA.bool];
 
 function usage(): string {
-  return t(
-    'usage: sunshinex teams list [--scope=global|project] [--root <dir>] [--json]'
-    + ' | add <id> --name=<n> [--description=<d>] [--version=<v>] [--members=a,b] [--lead=<id>] [--body-file=<path>] [--scope=global|project] [--root <dir>] [--json]'
-    + ' | add <id> [--spec-file=<abs>] [--consume-spec] [--scope=global|project] [--root <dir>] [--json]'
-    + ' | remove|enable|disable <id> [--scope=global|project] [--root <dir>] [--json]',
-    '用法：sunshinex teams list [--scope=global|project] [--root <目录>] [--json]'
-    + ' | add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>] [--scope=global|project] [--root <目录>] [--json]'
-    + ' | add <id> [--spec-file=<绝对路径>] [--consume-spec] [--scope=global|project] [--root <目录>] [--json]'
-    + ' | remove|enable|disable <id> [--scope=global|project] [--root <目录>] [--json]',
-  );
+  return msg('cli.teams.usage');
 }
 
 /** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
@@ -113,7 +104,7 @@ function listCmd(args: string[]): number {
     emitJson({ ok: true, entries, warnings: listing.warnings });
   } else {
     const table = new CliTable3({
-      head: ['id', 'name', 'scope', t('enabled', '启用'), t('shadowed', '遮蔽')],
+      head: ['id', 'name', 'scope', msg('cli.common.enabled'), msg('cli.common.shadowed')],
       style: { head: [], border: [] },
     });
     for (const e of entries) {
@@ -191,7 +182,7 @@ function addCmd(args: string[]): number {
     throw e;
   }
   if (json) emitJson({ ok: true, id, scope: target.scope });
-  else console.log(t(`ok: team ${id} saved (${target.scope})`, `ok：团队 ${id} 已保存（${target.scope}）`));
+  else console.log(msg('cli.teams.addOk', { id, scope: target.scope }));
   return 0;
 }
 
@@ -211,7 +202,7 @@ function removeCmd(args: string[]): number {
     throw e;
   }
   if (json) emitJson({ ok: true, id, scope: target.scope });
-  else console.log(t(`ok: removed team ${id} (${target.scope})`, `ok：已移除团队 ${id}（${target.scope}）`));
+  else console.log(msg('cli.teams.removeOk', { id, scope: target.scope }));
   return 0;
 }
 
@@ -229,10 +220,9 @@ function toggleCmd(args: string[], enabled: boolean): number {
     throw e;
   }
   if (json) emitJson({ ok: true, id, scope: target.scope, enabled });
-  else console.log(t(
-    `ok: team ${id} ${enabled ? 'enabled' : 'disabled'} (${target.scope})`,
-    `ok：团队 ${id} 已${enabled ? '启用' : '停用'}（${target.scope}）`,
-  ));
+  // zh 方向词分叉（已启用/已停用），按方向择键（cli.providers.modelMoveOkUp/Down 先例）
+  else if (enabled) console.log(msg('cli.teams.enableOk', { id, scope: target.scope }));
+  else console.log(msg('cli.teams.disableOk', { id, scope: target.scope }));
   return 0;
 }
 

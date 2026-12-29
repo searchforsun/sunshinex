@@ -3175,6 +3175,14 @@
         "text": "验证链接"
       }
     },
+    "cli.common.enabled": {
+      "en": {
+        "text": "enabled"
+      },
+      "zh": {
+        "text": "启用"
+      }
+    },
     "cli.common.name": {
       "en": {
         "text": "name"
@@ -3183,12 +3191,292 @@
         "text": "名称"
       }
     },
+    "cli.common.shadowed": {
+      "en": {
+        "text": "shadowed"
+      },
+      "zh": {
+        "text": "遮蔽"
+      }
+    },
+    "cli.common.source": {
+      "en": {
+        "text": "source"
+      },
+      "zh": {
+        "text": "来源"
+      }
+    },
     "cli.error.invalidFlag": {
       "en": {
         "text": "Invalid flag value: {keys}. Run sunshinex help for usage."
       },
       "zh": {
         "text": "非法的 flag 取值：{keys}。使用 sunshinex help 查看使用方法"
+      }
+    },
+    "cli.externalAgents.addOk": {
+      "en": {
+        "text": "ok: external agent {id} saved"
+      },
+      "zh": {
+        "text": "ok：外置智能体 {id} 已保存"
+      }
+    },
+    "cli.externalAgents.detail": {
+      "en": {
+        "text": "detail"
+      },
+      "zh": {
+        "text": "详情"
+      }
+    },
+    "cli.externalAgents.disableOk": {
+      "en": {
+        "text": "ok: external agent {id} disabled"
+      },
+      "zh": {
+        "text": "ok：外置智能体 {id} 已停用"
+      }
+    },
+    "cli.externalAgents.enableOk": {
+      "en": {
+        "text": "ok: external agent {id} enabled"
+      },
+      "zh": {
+        "text": "ok：外置智能体 {id} 已启用"
+      }
+    },
+    "cli.externalAgents.removeOk": {
+      "en": {
+        "text": "ok: removed external agent {id}"
+      },
+      "zh": {
+        "text": "ok：已移除外置智能体 {id}"
+      }
+    },
+    "cli.externalAgents.status": {
+      "en": {
+        "text": "status"
+      },
+      "zh": {
+        "text": "状态"
+      }
+    },
+    "cli.externalAgents.updateOk": {
+      "en": {
+        "text": "ok: external agent {id} updated"
+      },
+      "zh": {
+        "text": "ok：外置智能体 {id} 已更新"
+      }
+    },
+    "cli.externalAgents.usage": {
+      "en": {
+        "text": "usage: sunshinex external-agents list [--json] | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<h>] [--probe-arg=<a>]...) [--json] | add|update [<id>] --spec-file=<abs> [--consume-spec] [--json] | remove|enable|disable|test <id> [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex external-agents list [--json] | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json] | add|update [<id>] --spec-file=<绝对路径> [--consume-spec] [--json] | remove|enable|disable|test <id> [--json]"
+      }
+    },
+    "cli.externalAgents.version": {
+      "en": {
+        "text": "version"
+      },
+      "zh": {
+        "text": "版本"
+      }
+    },
+    "cli.kbIndex.built": {
+      "en": {
+        "text": "Knowledge base index built: {chunks} chunks (backend={backend}, dataDir={dataDir})"
+      },
+      "zh": {
+        "text": "知识库索引已构建：{chunks} 块（backend={backend}，数据目录 {dataDir}）"
+      }
+    },
+    "cli.kbIndex.extraArgs": {
+      "en": {
+        "text": "ignoring extra positional args: {args}"
+      },
+      "zh": {
+        "text": "多余位置参数已忽略：{args}"
+      }
+    },
+    "cli.kbIndex.notDirectory": {
+      "en": {
+        "text": "Not a directory: {dir}"
+      },
+      "zh": {
+        "text": "目录不存在或不是目录：{dir}"
+      }
+    },
+    "cli.mcp.addOk": {
+      "en": {
+        "text": "ok: mcp server {name} ({scope} {file})"
+      },
+      "zh": {
+        "text": "ok：mcp server {name}（{scope} {file}）"
+      }
+    },
+    "cli.mcp.approveHint": {
+      "en": {
+        "text": "hint: first load requires approval — sunshinex mcp approve {name}"
+      },
+      "zh": {
+        "text": "hint：首次加载需 approve（sunshinex mcp approve {name}）"
+      }
+    },
+    "cli.mcp.approveOk": {
+      "en": {
+        "text": "ok: mcp server {name} approved for project ({root})"
+      },
+      "zh": {
+        "text": "ok：mcp server {name} 已批准（项目 {root}）"
+      }
+    },
+    "cli.mcp.denyOk": {
+      "en": {
+        "text": "ok: mcp server {name} denied for project ({root})"
+      },
+      "zh": {
+        "text": "ok：mcp server {name} 已拒绝（项目 {root}）"
+      }
+    },
+    "cli.mcp.disableOk": {
+      "en": {
+        "text": "ok: mcp server {name} disabled ({scope})"
+      },
+      "zh": {
+        "text": "ok：mcp server {name} 已停用（{scope}）"
+      }
+    },
+    "cli.mcp.enableOk": {
+      "en": {
+        "text": "ok: mcp server {name} enabled ({scope})"
+      },
+      "zh": {
+        "text": "ok：mcp server {name} 已启用（{scope}）"
+      }
+    },
+    "cli.mcp.endpointHead": {
+      "en": {
+        "text": "endpoint"
+      },
+      "zh": {
+        "text": "端点"
+      }
+    },
+    "cli.mcp.removeOk": {
+      "en": {
+        "text": "ok: removed mcp server {name} ({scope})"
+      },
+      "zh": {
+        "text": "ok：已移除 mcp server {name}（{scope}）"
+      }
+    },
+    "cli.mcp.usage": {
+      "en": {
+        "text": "Usage: sunshinex mcp list [--scope=global|project] [--root <dir>] [--json] [--redact] | add <name> (--command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<tool>] | --url=<u> [--transport=stdio|http|sse] [--header=K:V] [--disabled-tool=<tool>]) | add [<name>] --spec-file=<abs> [--consume-spec] | remove|enable|disable|test|approve|deny <name> [--scope=global|project] [--root <dir>] [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex mcp list [--scope=global|project] [--root <目录>] [--json] [--redact] | add <名称>（--command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--transport=stdio|http|sse] [--header=K:V] [--disabled-tool=<工具>]） | add [<名称>] --spec-file=<绝对路径> [--consume-spec] | remove|enable|disable|test|approve|deny <名称> [--scope=global|project] [--root <目录>] [--json]"
+      }
+    },
+    "cli.plugins.disableOk": {
+      "en": {
+        "text": "ok: plugin {id} disabled ({scope})"
+      },
+      "zh": {
+        "text": "ok：插件 {id} 已停用（{scope}）"
+      }
+    },
+    "cli.plugins.enableOk": {
+      "en": {
+        "text": "ok: plugin {id} enabled ({scope})"
+      },
+      "zh": {
+        "text": "ok：插件 {id} 已启用（{scope}）"
+      }
+    },
+    "cli.plugins.installOk": {
+      "en": {
+        "text": "ok: plugin {id}@{version} installed at {dir}"
+      },
+      "zh": {
+        "text": "ok：插件 {id}@{version} 已安装到 {dir}"
+      }
+    },
+    "cli.plugins.platformHead": {
+      "en": {
+        "text": "platform"
+      },
+      "zh": {
+        "text": "平台"
+      }
+    },
+    "cli.plugins.usage": {
+      "en": {
+        "text": "Usage: sunshinex plugins list [--root <abs>] [--json] | validate <dir> [--json] | install <dir> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--root <dir>] [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex plugins list [--root <绝对路径>] [--json] | validate <目录> [--json] | install <目录> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--root <目录>] [--json]"
+      }
+    },
+    "cli.plugins.validateOk": {
+      "en": {
+        "text": "ok: plugin {id}@{version} ({path})"
+      },
+      "zh": {
+        "text": "ok：插件 {id}@{version}（{path}）"
+      }
+    },
+    "cli.plugins.warningsHead": {
+      "en": {
+        "text": "warnings"
+      },
+      "zh": {
+        "text": "告警"
+      }
+    },
+    "cli.prompts.deleteOk": {
+      "en": {
+        "text": "ok: prompt override {slot} deleted ({scope})"
+      },
+      "zh": {
+        "text": "ok：提示词槽位覆盖 {slot} 已删除（{scope}）"
+      }
+    },
+    "cli.prompts.overridesHead": {
+      "en": {
+        "text": "overrides"
+      },
+      "zh": {
+        "text": "覆盖"
+      }
+    },
+    "cli.prompts.setOk": {
+      "en": {
+        "text": "ok: prompt override {slot} written ({scope} {file})"
+      },
+      "zh": {
+        "text": "ok：提示词槽位覆盖 {slot} 已写入（{scope} {file}）"
+      }
+    },
+    "cli.prompts.titleHead": {
+      "en": {
+        "text": "title"
+      },
+      "zh": {
+        "text": "标题"
+      }
+    },
+    "cli.prompts.usage": {
+      "en": {
+        "text": "usage: sunshinex prompts list [--scope=all|global|project] [--root <dir>] [--json] | get <slot> [--scope=global|project] [--root <dir>] [--json] | set <slot> --scope=global|project [--root <dir>] [--mode=append|replace] (--content-file=<path> | --spec-file=<abs>) [--json] | delete <slot> [--scope=global|project] [--root <dir>] [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex prompts list [--scope=all|global|project] [--root <目录>] [--json] | get <槽位> [--scope=global|project] [--root <目录>] [--json] | set <槽位> --scope=global|project [--root <目录>] [--mode=append|replace]（--content-file=<路径> | --spec-file=<绝对路径>）[--json] | delete <槽位> [--scope=global|project] [--root <目录>] [--json]"
       }
     },
     "cli.providers.aborted": {
@@ -3351,6 +3639,190 @@
         "text": "用法：sunshinex providers list [--scope=global|project] [--root <目录>] [--json] [--redact] | add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec] | set <名称>（同 add 字段，增量更新；支持 --spec-file） | remove|key|test <名称> | model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>] | model remove <源> <模型> | model move <源> <模型> --direction=up|down | model test <源> <模型> [--json]"
       }
     },
+    "cli.remoteHosts.addOk": {
+      "en": {
+        "text": "ok: remote host {name} ({id}) added"
+      },
+      "zh": {
+        "text": "ok：远程主机 {name}（{id}）已添加"
+      }
+    },
+    "cli.remoteHosts.empty": {
+      "en": {
+        "text": "no remote hosts"
+      },
+      "zh": {
+        "text": "暂无远程主机"
+      }
+    },
+    "cli.remoteHosts.removeOk": {
+      "en": {
+        "text": "ok: removed remote host {id}"
+      },
+      "zh": {
+        "text": "ok：已移除远程主机 {id}"
+      }
+    },
+    "cli.remoteHosts.testFailed": {
+      "en": {
+        "text": "connection test: failed"
+      },
+      "zh": {
+        "text": "连接测试：失败"
+      }
+    },
+    "cli.remoteHosts.testPassed": {
+      "en": {
+        "text": "connection test: passed"
+      },
+      "zh": {
+        "text": "连接测试：通过"
+      }
+    },
+    "cli.remoteHosts.updateOk": {
+      "en": {
+        "text": "ok: remote host {name} ({id}) updated"
+      },
+      "zh": {
+        "text": "ok：远程主机 {name}（{id}）已更新"
+      }
+    },
+    "cli.remoteHosts.usage": {
+      "en": {
+        "text": "usage: sunshinex remote-hosts list [--json] | add --host=<host> [--username=<u>] [--name=<n>] [--port=<n>] --auth=agent|key|password [--key-path=<path>] [--key-passphrase=<p>] [--password=<p>] [--test] [--json] | update <id> [host flags] [--test] [--json] | remove <id> [--json] | test <id> [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex remote-hosts list [--json] | add --host=<主机> [--username=<用户>] [--name=<名称>] [--port=<端口>] --auth=agent|key|password [--key-path=<路径>] [--key-passphrase=<口令>] [--password=<密码>] [--test] [--json] | update <id>（主机旗标）[--test] [--json] | remove <id> [--json] | test <id> [--json]"
+      }
+    },
+    "cli.serve.activeSession": {
+      "en": {
+        "text": "active session: {session} (root: {root})"
+      },
+      "zh": {
+        "text": "激活会话：{session}（根目录：{root}）"
+      }
+    },
+    "cli.serve.invalidPort": {
+      "en": {
+        "text": "Invalid --port value: {port} (digits only, 0-65535, 0 = ephemeral)"
+      },
+      "zh": {
+        "text": "非法的 --port 取值：{port}（纯数字，0-65535，0=临时端口）"
+      }
+    },
+    "cli.serve.invalidRoot": {
+      "en": {
+        "text": "Invalid root: {root} ({reason})"
+      },
+      "zh": {
+        "text": "非法的根目录：{root}（{reason}）"
+      }
+    },
+    "cli.serve.noPreselect": {
+      "en": {
+        "text": "no preselected root — create sessions via the GUI home or POST /session/new"
+      },
+      "zh": {
+        "text": "未预选根目录——会话经 GUI 首页或 POST /session/new 创建"
+      }
+    },
+    "cli.serve.openLocal": {
+      "en": {
+        "text": "open {url} in a browser (local access, no token)"
+      },
+      "zh": {
+        "text": "在浏览器打开 {url}（本地访问,免 token）"
+      }
+    },
+    "cli.serve.openToken": {
+      "en": {
+        "text": "open {url} in a browser (token: {token})"
+      },
+      "zh": {
+        "text": "在浏览器打开 {url}（token: {token}）"
+      }
+    },
+    "cli.serve.settingsWarning": {
+      "en": {
+        "text": "settings warning: {warning}"
+      },
+      "zh": {
+        "text": "settings 警告：{warning}"
+      }
+    },
+    "cli.serve.staticRoot": {
+      "en": {
+        "text": "static root: {root}"
+      },
+      "zh": {
+        "text": "静态根：{root}"
+      }
+    },
+    "cli.serve.staticRootNotBuilt": {
+      "en": {
+        "text": "static root: {root} (GUI assets not built — run pnpm --filter gui build)"
+      },
+      "zh": {
+        "text": "静态根：{root}（GUI 产物未构建——运行 pnpm --filter gui build）"
+      }
+    },
+    "cli.settings.commentsUnsupported": {
+      "en": {
+        "text": "error: settings file contains comments in an unsupported layout; edit it manually"
+      },
+      "zh": {
+        "text": "error：settings 文件含本面不支持的注释排版；请手工编辑该文件"
+      }
+    },
+    "cli.settings.invalidJson": {
+      "en": {
+        "text": "error: settings file is not valid JSON: {file}: {reason}"
+      },
+      "zh": {
+        "text": "error：settings 文件非合法 JSON：{file}：{reason}"
+      }
+    },
+    "cli.settings.rootNotObject": {
+      "en": {
+        "text": "error: settings root must be a JSON object: {file}"
+      },
+      "zh": {
+        "text": "error：settings 根必须是 JSON 对象：{file}"
+      }
+    },
+    "cli.settings.setOk": {
+      "en": {
+        "text": "ok: {key}={value} ({scope} {file})"
+      },
+      "zh": {
+        "text": "ok：{key}={value}（{scope} {file}）"
+      }
+    },
+    "cli.settings.unknownKey": {
+      "en": {
+        "text": "error: unknown settings key: {key}"
+      },
+      "zh": {
+        "text": "error：未知设置键：{key}"
+      }
+    },
+    "cli.settings.unsupportedVersion": {
+      "en": {
+        "text": "error: unsupported settings version: {version}: {file}"
+      },
+      "zh": {
+        "text": "error：settings version 仅支持 1，收到 {version}：{file}"
+      }
+    },
+    "cli.settings.usage": {
+      "en": {
+        "text": "Usage: sunshinex settings get <key> | set <key> <value> [--scope=global|project]"
+      },
+      "zh": {
+        "text": "用法：sunshinex settings get <键> | set <键> <值> [--scope=global|project]"
+      }
+    },
     "cli.skills.builtinPlugin": {
       "en": {
         "text": "\"{name}\" is the built-in sunshinex plugin and cannot be removed."
@@ -3455,12 +3927,36 @@
         "text": "未发现技能：期望 skills/、项目技能根（.sunshinex/.agents/.claude/.codex/.cursor）或仓库根下直接含 {id}/SKILL.md"
       }
     },
+    "cli.skills.off": {
+      "en": {
+        "text": "off"
+      },
+      "zh": {
+        "text": "停用"
+      }
+    },
+    "cli.skills.on": {
+      "en": {
+        "text": "on"
+      },
+      "zh": {
+        "text": "启用"
+      }
+    },
     "cli.skills.pluginConflict": {
       "en": {
         "text": "Plugin already installed: {target} (use --force to replace)"
       },
       "zh": {
         "text": "插件已安装：{target}（--force 覆盖重装）"
+      }
+    },
+    "cli.skills.pluginHead": {
+      "en": {
+        "text": "plugin"
+      },
+      "zh": {
+        "text": "插件"
       }
     },
     "cli.skills.pluginInstalled": {
@@ -3503,6 +3999,14 @@
         "text": "拒删：{target} 缺 plugin.json（非 sunshinex 插件目录）"
       }
     },
+    "cli.skills.removeOk": {
+      "en": {
+        "text": "[skills] plugin removed: {name}"
+      },
+      "zh": {
+        "text": "[skills] 插件已删除：{name}"
+      }
+    },
     "cli.skills.reservedPluginId": {
       "en": {
         "text": "Plugin id \"{name}\" is reserved by the built-in sunshinex plugin — choose another name with --as."
@@ -3525,6 +4029,14 @@
       },
       "zh": {
         "text": "安装来源不存在：{sourceRoot}"
+      }
+    },
+    "cli.skills.usage": {
+      "en": {
+        "text": "Usage: sunshinex skills list [--scope=all|project|global] [--root <dir>] [--json] | sunshinex skills remove <plugin-id> [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex skills list [--scope=all|project|global] [--root <目录>] [--json] | sunshinex skills remove <插件 id> [--json]"
       }
     },
     "cli.sunx.charterLabel": {
@@ -3637,6 +4149,46 @@
       },
       "zh": {
         "text": "用法：sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | create --spec-file=<绝对路径> [--consume-spec] [--json] | show <id|标题> [--json] | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list [--json] | groups create <名称> [--json] | groups rename <id> <名称> [--json] | templates list [--json]"
+      }
+    },
+    "cli.teams.addOk": {
+      "en": {
+        "text": "ok: team {id} saved ({scope})"
+      },
+      "zh": {
+        "text": "ok：团队 {id} 已保存（{scope}）"
+      }
+    },
+    "cli.teams.disableOk": {
+      "en": {
+        "text": "ok: team {id} disabled ({scope})"
+      },
+      "zh": {
+        "text": "ok：团队 {id} 已停用（{scope}）"
+      }
+    },
+    "cli.teams.enableOk": {
+      "en": {
+        "text": "ok: team {id} enabled ({scope})"
+      },
+      "zh": {
+        "text": "ok：团队 {id} 已启用（{scope}）"
+      }
+    },
+    "cli.teams.removeOk": {
+      "en": {
+        "text": "ok: removed team {id} ({scope})"
+      },
+      "zh": {
+        "text": "ok：已移除团队 {id}（{scope}）"
+      }
+    },
+    "cli.teams.usage": {
+      "en": {
+        "text": "usage: sunshinex teams list [--scope=global|project] [--root <dir>] [--json] | add <id> --name=<n> [--description=<d>] [--version=<v>] [--members=a,b] [--lead=<id>] [--body-file=<path>] [--scope=global|project] [--root <dir>] [--json] | add <id> [--spec-file=<abs>] [--consume-spec] [--scope=global|project] [--root <dir>] [--json] | remove|enable|disable <id> [--scope=global|project] [--root <dir>] [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex teams list [--scope=global|project] [--root <目录>] [--json] | add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>] [--scope=global|project] [--root <目录>] [--json] | add <id> [--spec-file=<绝对路径>] [--consume-spec] [--scope=global|project] [--root <目录>] [--json] | remove|enable|disable <id> [--scope=global|project] [--root <目录>] [--json]"
       }
     },
     "cli.usage.text": {

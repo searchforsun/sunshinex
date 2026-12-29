@@ -6,7 +6,7 @@ import { resolveDataDir } from '../../config/data-dir';
 import { ensureCliShim, prependShimPath } from '../../config/cli-shim';
 import type { CliArgs } from '../../entry-shared';
 import { resolveCommandDir } from '../dir-arg';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 
 /** 缺省端口（spec §4.3 鉴权/监听裁定的用户面常量）：--port=N 可覆盖；--port=0 临时端口（listen(0)，回执报实际监听端口——daemon handle s.port 恒回真实绑定值） */
 const SERVE_DEFAULT_PORT = 7788;
@@ -39,13 +39,14 @@ export async function runServe(args: CliArgs): Promise<void> {
   let port = SERVE_DEFAULT_PORT;
   if (portRaw !== undefined && portRaw !== '') {
     if (typeof portRaw !== 'string' || !/^\d+$/.test(portRaw)) {
-      console.error(t(`Invalid --port value: ${String(portRaw)} (digits only, 0-65535, 0 = ephemeral)`, `非法的 --port 取值：${String(portRaw)}（纯数字，0-65535，0=临时端口）`));
+      // port 经 String() 保形（原始旗标值任意串，模板插值语义逐字节不变）
+      console.error(msg('cli.serve.invalidPort', { port: String(portRaw) }));
       process.exitCode = 1;
       return;
     }
     const n = Number(portRaw);
     if (n < 0 || n > 65535) {
-      console.error(t(`Invalid --port value: ${String(portRaw)} (digits only, 0-65535, 0 = ephemeral)`, `非法的 --port 取值：${String(portRaw)}（纯数字，0-65535，0=临时端口）`));
+      console.error(msg('cli.serve.invalidPort', { port: String(portRaw) }));
       process.exitCode = 1;
       return;
     }
@@ -69,7 +70,7 @@ export async function runServe(args: CliArgs): Promise<void> {
   // 唯一事实源,choices 非空恒切首个源模型（default 选项不再露出）。
   const providerRoot = preselect ?? process.cwd();
   const assembled = assembleGuiModel(buildModel(args.flags), providerRoot, args.flags);
-  for (const w of assembled.warnings) console.error(t(`settings warning: ${w}`, `settings 警告：${w}`));
+  for (const w of assembled.warnings) console.error(msg('cli.serve.settingsWarning', { warning: w }));
   const daemon = new GuiDaemon({ model: assembled.model, staticRoot, providerRoot });
   const s = await daemon.start({ port, ...(tokenFlag !== undefined ? { token: tokenFlag } : {}), discovery: { source: 'serve' } });
 
@@ -103,17 +104,16 @@ export async function runServe(args: CliArgs): Promise<void> {
   if (staticMounted) {
     console.log(
       s.token !== undefined
-        ? t(`open http://${LOOPBACK_HOST}:${s.port} in a browser (token: ${s.token})`, `在浏览器打开 http://${LOOPBACK_HOST}:${s.port}（token: ${s.token}）`)
-        : t(`open http://${LOOPBACK_HOST}:${s.port} in a browser (local access, no token)`, `在浏览器打开 http://${LOOPBACK_HOST}:${s.port}（本地访问,免 token）`),
+        ? msg('cli.serve.openToken', { url: `http://${LOOPBACK_HOST}:${s.port}`, token: s.token })
+        : msg('cli.serve.openLocal', { url: `http://${LOOPBACK_HOST}:${s.port}` }),
     );
   } else if (s.token !== undefined) {
     console.log(`token: ${s.token}`);
   }
   console.log(
-    t(
-      `static root: ${staticRoot}${staticMounted ? '' : ' (GUI assets not built — run pnpm --filter gui build)'}`,
-      `静态根：${staticRoot}${staticMounted ? '' : '（GUI 产物未构建——运行 pnpm --filter gui build）'}`,
-    ),
+    staticMounted
+      ? msg('cli.serve.staticRoot', { root: staticRoot })
+      : msg('cli.serve.staticRootNotBuilt', { root: staticRoot }),
   );
 
   // --root 预选降级（spec §3 裁定）：给了目录即 createSession 并激活（无头/开发场景保旧形态），打印
@@ -127,14 +127,14 @@ export async function runServe(args: CliArgs): Promise<void> {
     const acceptEdits = args.flags.manual === true || args.flags.mode === 'acceptEdits';
     const r = daemon.createSession(preselect, acceptEdits ? { mode: 'acceptEdits' } : undefined);
     if (!r.ok) {
-      console.error(t(`Invalid root: ${preselect} (${r.error.message})`, `非法的根目录：${preselect}（${r.error.message}）`));
+      console.error(msg('cli.serve.invalidRoot', { root: preselect, reason: r.error.message }));
       await daemon.close();
       process.exitCode = 1;
       return;
     }
-    console.log(t(`active session: ${r.value.sessionId} (root: ${preselect})`, `激活会话：${r.value.sessionId}（根目录：${preselect}）`));
+    console.log(msg('cli.serve.activeSession', { session: r.value.sessionId, root: preselect }));
   } else {
-    console.log(t('no preselected root — create sessions via the GUI home or POST /session/new', '未预选根目录——会话经 GUI 首页或 POST /session/new 创建'));
+    console.log(msg('cli.serve.noPreselect'));
   }
 
   // 信号收口：单次化（closing 防双信号重入），await 完整 teardown 序再退（exit 0——用户主动停机非故障）。

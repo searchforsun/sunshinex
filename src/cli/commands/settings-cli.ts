@@ -22,14 +22,11 @@ import {
 } from '../../config/settings';
 import { effectiveKeyRow, fileSlots } from '../../serve/config-helpers';
 import { notifyCatalogWrite, settingsPathOf, writeJsonAtomic } from '../../catalog/io';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { emitRemoteRootError, resolveTarget } from './catalog-common';
 
 function printUsage(): void {
-  console.error(t(
-    'Usage: sunshinex settings get <key> | set <key> <value> [--scope=global|project]',
-    '用法：sunshinex settings get <键> | set <键> <值> [--scope=global|project]',
-  ));
+  console.error(msg('cli.settings.usage'));
 }
 
 function getCmd(args: string[]): number {
@@ -45,7 +42,7 @@ function getCmd(args: string[]): number {
     return 1;
   }
   if (!Object.hasOwn(SEMANTIC_KEYS, key)) {
-    console.error(t(`error: unknown settings key: ${key}`, `error：未知设置键：${key}`));
+    console.error(msg('cli.settings.unknownKey', { key }));
     return 1;
   }
   // 来源归因与 GUI /settings 同源（effectiveKeyRow 单点）：selfFilled 由入口 main 的 loadSettingsChain
@@ -75,7 +72,7 @@ function setCmd(args: string[]): number {
     return 1;
   }
   if (!Object.hasOwn(SEMANTIC_KEYS, key)) {
-    console.error(t(`error: unknown settings key: ${key}`, `error：未知设置键：${key}`));
+    console.error(msg('cli.settings.unknownKey', { key }));
     return 1;
   }
   const file = settingsPathOf(target.scope, target.root);
@@ -85,23 +82,14 @@ function setCmd(args: string[]): number {
   const applied = applySettingsUpdates(raw, { [key]: value });
   if (!applied.ok) {
     if (applied.reason === 'comments-unsupported') {
-      console.error(t(
-        'error: settings file contains comments in an unsupported layout; edit it manually',
-        'error：settings 文件含本面不支持的注释排版；请手工编辑该文件',
-      ));
+      console.error(msg('cli.settings.commentsUnsupported'));
     } else if (applied.reason === 'invalid-json') {
       const reason = applied.detail ?? '';
-      console.error(t(
-        `error: settings file is not valid JSON: ${file}: ${reason}`,
-        `error：settings 文件非合法 JSON：${file}：${reason}`,
-      ));
+      console.error(msg('cli.settings.invalidJson', { file, reason }));
     } else if (applied.reason === 'root-not-object') {
-      console.error(t(`error: settings root must be a JSON object: ${file}`, `error：settings 根必须是 JSON 对象：${file}`));
+      console.error(msg('cli.settings.rootNotObject', { file }));
     } else {
-      console.error(t(
-        `error: unsupported settings version: ${applied.detail ?? ''}: ${file}`,
-        `error：settings version 仅支持 1，收到 ${applied.detail ?? ''}：${file}`,
-      ));
+      console.error(msg('cli.settings.unsupportedVersion', { version: applied.detail ?? '', file }));
     }
     return 1;
   }
@@ -110,10 +98,7 @@ function setCmd(args: string[]): number {
   // 写通知（catalog 纪律同构）：settings 语义键落盘 → ('settings', scope, root)（watcher 映射同构；
   // scope=global 由 notify 单点归一 root=null）
   notifyCatalogWrite('settings', target.scope, target.root);
-  console.log(t(
-    `ok: ${key}=${value} (${target.scope} ${file})`,
-    `ok：${key}=${value}（${target.scope} ${file}）`,
-  ));
+  console.log(msg('cli.settings.setOk', { key, value, scope: target.scope, file }));
   return 0;
 }
 

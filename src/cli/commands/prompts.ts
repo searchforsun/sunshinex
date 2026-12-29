@@ -16,7 +16,7 @@ import type { Scope } from '../../catalog/types';
 import { parseFrontmatterKV } from '../../frontmatter';
 import { PROMPT_SLOTS, promptOverridePath } from '../../harness/prompts/registry';
 import type { PromptSlotId, PromptSlotMode } from '../../harness/prompts/registry';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { rejectRemoteRoot } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
@@ -25,16 +25,7 @@ import { loadSpecFile } from './spec-file';
 export const PROMPTS_FLAG_KEYS: readonly string[] = ['scope', 'root', 'mode', 'content-file', 'spec-file', 'json', 'consume-spec'];
 
 function usage(): string {
-  return t(
-    'usage: sunshinex prompts list [--scope=all|global|project] [--root <dir>] [--json]'
-    + ' | get <slot> [--scope=global|project] [--root <dir>] [--json]'
-    + ' | set <slot> --scope=global|project [--root <dir>] [--mode=append|replace] (--content-file=<path> | --spec-file=<abs>) [--json]'
-    + ' | delete <slot> [--scope=global|project] [--root <dir>] [--json]',
-    '用法：sunshinex prompts list [--scope=all|global|project] [--root <目录>] [--json]'
-    + ' | get <槽位> [--scope=global|project] [--root <目录>] [--json]'
-    + ' | set <槽位> --scope=global|project [--root <目录>] [--mode=append|replace]（--content-file=<路径> | --spec-file=<绝对路径>）[--json]'
-    + ' | delete <槽位> [--scope=global|project] [--root <目录>] [--json]',
-  );
+  return msg('cli.prompts.usage');
 }
 
 type ItemTarget = { scope: Scope; root: string | null } | { code: 'INVALID_ARG' | 'UNSUPPORTED_REMOTE_ROOT'; error: string };
@@ -86,7 +77,7 @@ function listCmd(args: string[]): number {
     emitJson({ ok: true, entries, ...(listing.warnings.length > 0 ? { warnings: listing.warnings } : {}) });
   } else {
     const table = new CliTable3({
-      head: ['id', t('title', '标题'), 'timing', t('overrides', '覆盖')],
+      head: ['id', msg('cli.prompts.titleHead'), 'timing', msg('cli.prompts.overridesHead')],
       style: { head: [], border: [] },
     });
     for (const e of entries) {
@@ -172,7 +163,7 @@ function setCmd(args: string[]): number {
   try {
     const file = writePromptOverrideLocal(slot as PromptSlotId, target.scope, target.root, mode, content);
     if (json) emitJson({ ok: true, id: slot, scope: target.scope, path: file });
-    else console.log(t(`ok: prompt override ${slot} written (${target.scope} ${file})`, `ok：提示词槽位覆盖 ${slot} 已写入（${target.scope} ${file}）`));
+    else console.log(msg('cli.prompts.setOk', { slot, scope: target.scope, file }));
     return 0;
   } catch (e) {
     if (e instanceof CatalogWriteError) return emitError(e.code, e.message, json);
@@ -200,7 +191,7 @@ function deleteCmd(args: string[]): number {
     throw e;
   }
   if (json) emitJson({ ok: true, id: slot, scope: target.scope });
-  else console.log(t(`ok: prompt override ${slot} deleted (${target.scope})`, `ok：提示词槽位覆盖 ${slot} 已删除（${target.scope}）`));
+  else console.log(msg('cli.prompts.deleteOk', { slot, scope: target.scope }));
   return 0;
 }
 

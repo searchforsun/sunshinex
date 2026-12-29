@@ -24,7 +24,7 @@ import * as path from 'node:path';
 import { loadEffectivePlugins, parsePluginManifest } from '../../config/plugins';
 import { CatalogWriteError } from '../../catalog/io';
 import { installPluginFromDir, setPluginEnabled } from '../../catalog/plugins';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { emitRemoteRootError, rejectRemoteRoot, resolveTarget, runCatalogWrite } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
@@ -38,10 +38,7 @@ export const PLUGINS_FLAG_KEYS: readonly string[] = ['scope', 'root', 'json', 'a
 const USAGE_SHORT = 'usage: sunshinex plugins list|validate|install|enable|disable ...';
 
 function printUsage(): void {
-  console.error(t(
-    'Usage: sunshinex plugins list [--root <abs>] [--json] | validate <dir> [--json] | install <dir> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--root <dir>] [--json]',
-    '用法：sunshinex plugins list [--root <绝对路径>] [--json] | validate <目录> [--json] | install <目录> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--root <目录>] [--json]',
-  ));
+  console.error(msg('cli.plugins.usage'));
 }
 
 /** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
@@ -66,7 +63,7 @@ function listCmd(args: string[], opts: LoadOpts): number {
   }
   // 表格（cli-table3 依赖已有；style 清空色码沿 markdown.ts alignTable 先例，输出保持纯文本可管道）
   const table = new CliTable3({
-    head: ['id', 'version', t('source', '来源'), t('enabled', '启用'), t('platform', '平台'), 'server', t('warnings', '告警')],
+    head: ['id', 'version', msg('cli.common.source'), msg('cli.common.enabled'), msg('cli.plugins.platformHead'), 'server', msg('cli.plugins.warningsHead')],
     style: { head: [], border: [] },
   });
   for (const p of plugins) {
@@ -98,10 +95,7 @@ function validateCmd(args: string[]): number {
   for (const e of errors) console.error(`error: ${e}`);
   for (const w of warnings) console.warn(`warn: ${w}`);
   if (manifest !== null) {
-    console.log(t(
-      `ok: plugin ${manifest.id}@${manifest.version} (${abs})`,
-      `ok：插件 ${manifest.id}@${manifest.version}（${abs}）`,
-    ));
+    console.log(msg('cli.plugins.validateOk', { id: manifest.id, version: manifest.version, path: abs }));
   }
   return errors.length > 0 ? 1 : 0;
 }
@@ -118,10 +112,7 @@ function installCmd(args: string[]): number {
   try {
     const r = installPluginFromDir(p.positional[0]!, opts);
     if (json) emitJson({ ok: true, id: r.id, version: r.version, targetDir: r.targetDir });
-    else console.log(t(
-      `ok: plugin ${r.id}@${r.version} installed at ${r.targetDir}`,
-      `ok：插件 ${r.id}@${r.version} 已安装到 ${r.targetDir}`,
-    ));
+    else console.log(msg('cli.plugins.installOk', { id: r.id, version: r.version, dir: r.targetDir }));
     return 0;
   } catch (e) {
     if (e instanceof CatalogWriteError) return emitError(e.code, e.message, json);
@@ -142,10 +133,9 @@ function toggleCmd(args: string[], enabled: boolean): number {
   const code = runCatalogWrite(() => setPluginEnabled(target.root, target.scope, id, enabled), target.json);
   if (code !== 0) return code;
   if (target.json) emitJson({ ok: true, id, scope: target.scope, enabled });
-  else console.log(t(
-    `ok: plugin ${id} ${enabled ? 'enabled' : 'disabled'} (${target.scope})`,
-    `ok：插件 ${id} 已${enabled ? '启用' : '停用'}（${target.scope}）`,
-  ));
+  // zh 方向词分叉（已启用/已停用），按方向择键（cli.providers.modelMoveOkUp/Down 先例）
+  else if (enabled) console.log(msg('cli.plugins.enableOk', { id, scope: target.scope }));
+  else console.log(msg('cli.plugins.disableOk', { id, scope: target.scope }));
   return 0;
 }
 

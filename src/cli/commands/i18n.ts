@@ -134,6 +134,8 @@ export function runI18n(args: string[]): number {
     } else {
       for (const [key, text] of Object.entries(terms)) console.log(`${key} = ${text}`);
       for (const [key, description] of Object.entries(descriptions)) console.log(`${key}.description = ${description}`);
+      // 键清单连接符语言相关（en ', ' / zh '、'），词库单键单参数集无法逐字承载双形态——本位点暂留迁移期
+      // 双语兼容桥，待词库支持语言相关参数渲染后迁入词库（sweep 计数保留，i18n.ts 三处同根因）
       if (missing.length > 0) console.error(t(`unknown keys: ${missing.join(', ')}`, `未知键：${missing.join('、')}`));
     }
     return 0;
@@ -152,6 +154,7 @@ export function runI18n(args: string[]): number {
     });
   } else {
     for (const [en, localized] of Object.entries(terms)) console.log(`${en} = ${localized}`);
+    // 标签/歧义清单连接符语言相关（en ', ' / zh '、'）——与上方 unknown keys 同根因，暂留迁移期双语兼容桥
     if (missing.length > 0) console.error(t(`unknown labels: ${missing.join(', ')}`, `未知标签：${missing.join('、')}`));
     if (ambiguous.length > 0) console.error(t(`ambiguous labels: ${ambiguous.join(', ')}`, `歧义标签：${ambiguous.join('、')}`));
   }

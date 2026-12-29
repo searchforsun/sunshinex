@@ -6,7 +6,7 @@
  * sanitizeHost 剥除，仅保留 hasPassword/hasPassphrase 布尔。
  */
 import CliTable3 from 'cli-table3';
-import { t } from '../../i18n';
+import { msg, userNotice } from '../../i18n';
 import { DaemonClientError, daemonRequest, expectOk } from '../daemon-client';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -23,22 +23,11 @@ export const REMOTE_HOSTS_FLAG_KEYS: readonly string[] = [...SCHEMA.value, ...SC
 const AUTH_VALUES = ['agent', 'key', 'password'] as const;
 type AuthKind = (typeof AUTH_VALUES)[number];
 
-const USAGE_EN = 'usage: sunshinex remote-hosts list [--json]'
-  + ' | add --host=<host> [--username=<u>] [--name=<n>] [--port=<n>] --auth=agent|key|password [--key-path=<path>] [--key-passphrase=<p>] [--password=<p>] [--test] [--json]'
-  + ' | update <id> [host flags] [--test] [--json] | remove <id> [--json] | test <id> [--json]';
-
-function usage(): string {
-  return t(
-    USAGE_EN,
-    '用法：sunshinex remote-hosts list [--json]'
-    + ' | add --host=<主机> [--username=<用户>] [--name=<名称>] [--port=<端口>] --auth=agent|key|password [--key-path=<路径>] [--key-passphrase=<口令>] [--password=<密码>] [--test] [--json]'
-    + ' | update <id>（主机旗标）[--test] [--json] | remove <id> [--json] | test <id> [--json]',
-  );
-}
-
-/** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
+/** 用法错：--json 给英文 usage 信封（词库 en 通道=唯一英文来源，语言无关），否则本地化 usage 走 stderr */
 function invalidArg(json: boolean): number {
-  return emitError('INVALID_ARG', json ? USAGE_EN : usage(), json);
+  if (json) return emitError('INVALID_ARG', userNotice('cli.remoteHosts.usage').text, true);
+  console.error(msg('cli.remoteHosts.usage'));
+  return 1;
 }
 
 function asRecord(v: unknown): Record<string, unknown> | undefined {
@@ -92,11 +81,11 @@ async function listCmd(json: boolean): Promise<number> {
     return 0;
   }
   if (entries.length === 0) {
-    console.log(t('no remote hosts', '暂无远程主机'));
+    console.log(msg('cli.remoteHosts.empty'));
     return 0;
   }
   const table = new CliTable3({
-    head: ['id', t('name', '名称'), 'host', 'port', 'auth', t('enabled', '启用'), 'state'],
+    head: ['id', msg('cli.common.name'), 'host', 'port', 'auth', msg('cli.common.enabled'), 'state'],
     style: { head: [], border: [] },
   });
   for (const e of entries) {
@@ -128,11 +117,11 @@ async function probeHost(id: string, tolerant: boolean): Promise<unknown> {
 function printTestResult(result: unknown): void {
   const rec = asRecord(result) ?? {};
   if (rec['ok'] === true) {
-    console.log(t('connection test: passed', '连接测试：通过'));
+    console.log(msg('cli.remoteHosts.testPassed'));
     return;
   }
   const err = typeof rec['error'] === 'string' && rec['error'] !== '' ? `: ${rec['error']}` : '';
-  console.log(`${t('connection test: failed', '连接测试：失败')}${err}`);
+  console.log(`${msg('cli.remoteHosts.testFailed')}${err}`);
 }
 
 async function addCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
@@ -176,10 +165,10 @@ async function addCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (json) {
     emitJson(test !== undefined ? { ok: true, host: hostView, test } : { ok: true, host: hostView });
   } else {
-    console.log(t(
-      `ok: remote host ${String(hostView['name'] ?? name)} (${String(hostView['id'] ?? '')}) added`,
-      `ok：远程主机 ${String(hostView['name'] ?? name)}（${String(hostView['id'] ?? '')}）已添加`,
-    ));
+    console.log(msg('cli.remoteHosts.addOk', {
+      name: String(hostView['name'] ?? name),
+      id: String(hostView['id'] ?? ''),
+    }));
     if (test !== undefined) printTestResult(test);
   }
   return 0;
@@ -230,10 +219,7 @@ async function updateCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (json) {
     emitJson(test !== undefined ? { ok: true, host: hostView, test } : { ok: true, host: hostView });
   } else {
-    console.log(t(
-      `ok: remote host ${String(hostView['name'] ?? '')} (${id}) updated`,
-      `ok：远程主机 ${String(hostView['name'] ?? '')}（${id}）已更新`,
-    ));
+    console.log(msg('cli.remoteHosts.updateOk', { name: String(hostView['name'] ?? ''), id }));
     if (test !== undefined) printTestResult(test);
   }
   return 0;
@@ -245,7 +231,7 @@ async function removeCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (id === '') return emitError('INVALID_ARG', 'remote host id required', json);
   expectOk(await daemonRequest('DELETE', `/remote/hosts/${encodeURIComponent(id)}`));
   if (json) emitJson({ ok: true, id });
-  else console.log(t(`ok: removed remote host ${id}`, `ok：已移除远程主机 ${id}`));
+  else console.log(msg('cli.remoteHosts.removeOk', { id }));
   return 0;
 }
 

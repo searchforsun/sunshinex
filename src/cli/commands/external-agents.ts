@@ -18,7 +18,7 @@ import type { ExternalDialect } from '../../config/external-agents';
 import { probeExternalAgent } from '../../config/external-agent-probe';
 import type { ExternalAgentProbeResult } from '../../config/external-agent-probe';
 import { ProcessSandbox } from '../../harness/security/sandbox';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -42,16 +42,7 @@ const isApproval = (v: string): v is Approval => (APPROVALS as readonly string[]
 export const EXTERNAL_AGENTS_FLAG_KEYS: readonly string[] = [...WRITE_SCHEMA.value, ...WRITE_SCHEMA.multi, ...WRITE_SCHEMA.bool];
 
 function usage(): string {
-  return t(
-    'usage: sunshinex external-agents list [--json]'
-    + ' | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<h>] [--probe-arg=<a>]...) [--json]'
-    + ' | add|update [<id>] --spec-file=<abs> [--consume-spec] [--json]'
-    + ' | remove|enable|disable|test <id> [--json]',
-    '用法：sunshinex external-agents list [--json]'
-    + ' | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json]'
-    + ' | add|update [<id>] --spec-file=<绝对路径> [--consume-spec] [--json]'
-    + ' | remove|enable|disable|test <id> [--json]',
-  );
+  return msg('cli.externalAgents.usage');
 }
 
 /** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
@@ -157,7 +148,7 @@ function listCmd(args: string[]): number {
     });
   } else {
     const table = new CliTable3({
-      head: ['id', 'name', t('enabled', '启用'), 'command', 'dialect', 'approval'],
+      head: ['id', 'name', msg('cli.common.enabled'), 'command', 'dialect', 'approval'],
       style: { head: [], border: [] },
     });
     for (const e of loaded.entries) {
@@ -210,10 +201,9 @@ function writeCmd(args: string[], verb: 'add' | 'update'): number {
     throw e;
   }
   if (json) emitJson({ ok: true, id });
-  else console.log(t(
-    `ok: external agent ${id} ${verb === 'add' ? 'saved' : 'updated'}`,
-    `ok：外置智能体 ${id} 已${verb === 'add' ? '保存' : '更新'}`,
-  ));
+  // zh 方向词分叉（已保存/已更新），按动词择键（cli.providers.modelMoveOkUp/Down 先例）
+  else if (verb === 'add') console.log(msg('cli.externalAgents.addOk', { id }));
+  else console.log(msg('cli.externalAgents.updateOk', { id }));
   return 0;
 }
 
@@ -232,7 +222,7 @@ function removeCmd(args: string[]): number {
     throw e;
   }
   if (json) emitJson({ ok: true, id });
-  else console.log(t(`ok: removed external agent ${id}`, `ok：已移除外置智能体 ${id}`));
+  else console.log(msg('cli.externalAgents.removeOk', { id }));
   return 0;
 }
 
@@ -249,10 +239,9 @@ function toggleCmd(args: string[], enabled: boolean): number {
     throw e;
   }
   if (json) emitJson({ ok: true, id, enabled });
-  else console.log(t(
-    `ok: external agent ${id} ${enabled ? 'enabled' : 'disabled'}`,
-    `ok：外置智能体 ${id} 已${enabled ? '启用' : '停用'}`,
-  ));
+  // zh 方向词分叉（已启用/已停用），按方向择键（cli.providers.modelMoveOkUp/Down 先例）
+  else if (enabled) console.log(msg('cli.externalAgents.enableOk', { id }));
+  else console.log(msg('cli.externalAgents.disableOk', { id }));
   return 0;
 }
 
@@ -281,9 +270,9 @@ async function testCmd(args: string[]): Promise<number> {
       ...(result.version !== undefined ? { version: result.version } : {}),
     });
   } else {
-    console.log(`${t('status', '状态')}: ${result.status}`);
-    if (result.version !== undefined) console.log(`${t('version', '版本')}: ${result.version}`);
-    if (result.detail !== undefined) console.log(`${t('detail', '详情')}: ${result.detail}`);
+    console.log(`${msg('cli.externalAgents.status')}: ${result.status}`);
+    if (result.version !== undefined) console.log(`${msg('cli.externalAgents.version')}: ${result.version}`);
+    if (result.detail !== undefined) console.log(`${msg('cli.externalAgents.detail')}: ${result.detail}`);
   }
   return 0;
 }

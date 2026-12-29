@@ -25,7 +25,7 @@ import type { McpServerEntry } from '../../catalog/mcp';
 import { approveMcpServer, denyMcpServer } from '../../catalog/approvals';
 import type { Scope } from '../../catalog/types';
 import { probeMcpServer } from '../../serve/config-helpers';
-import { t } from '../../i18n';
+import { msg, t } from '../../i18n';
 import { rejectRemoteRoot, runCatalogWrite } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
@@ -44,16 +44,7 @@ const SERVER_SPEC_KEYS = ['transport', 'command', 'args', 'env', 'url', 'headers
 const ADD_RESOURCE_FLAGS = ['command', 'url', 'transport', 'arg', 'env', 'header', 'disabled-tool'] as const;
 
 function printUsage(): void {
-  console.error(t(
-    'Usage: sunshinex mcp list [--scope=global|project] [--root <dir>] [--json] [--redact]'
-    + ' | add <name> (--command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<tool>] | --url=<u> [--transport=stdio|http|sse] [--header=K:V] [--disabled-tool=<tool>])'
-    + ' | add [<name>] --spec-file=<abs> [--consume-spec]'
-    + ' | remove|enable|disable|test|approve|deny <name> [--scope=global|project] [--root <dir>] [--json]',
-    '用法：sunshinex mcp list [--scope=global|project] [--root <目录>] [--json] [--redact]'
-    + ' | add <名称>（--command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--transport=stdio|http|sse] [--header=K:V] [--disabled-tool=<工具>]）'
-    + ' | add [<名称>] --spec-file=<绝对路径> [--consume-spec]'
-    + ' | remove|enable|disable|test|approve|deny <名称> [--scope=global|project] [--root <目录>] [--json]',
-  ));
+  console.error(msg('cli.mcp.usage'));
 }
 
 /** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
@@ -195,7 +186,7 @@ function listCmd(args: string[]): number {
   } else {
     // 表格（cli-table3，style 清空色码沿 plugins 先例，输出保持纯文本可管道）
     const table = new CliTable3({
-      head: ['name', 'scope', t('enabled', '启用'), 'approval', t('shadowed', '遮蔽'), t('endpoint', '端点')],
+      head: ['name', 'scope', msg('cli.common.enabled'), 'approval', msg('cli.common.shadowed'), msg('cli.mcp.endpointHead')],
       style: { head: [], border: [] },
     });
     for (const e of entries) {
@@ -293,10 +284,10 @@ function addCmd(args: string[]): number {
     emitJson({ ok: true, name, scope: target.scope });
   } else {
     const file = mcpJsonPath(target.scope, target.root);
-    console.log(t(`ok: mcp server ${name} (${target.scope} ${file})`, `ok：mcp server ${name}（${target.scope} ${file}）`));
+    console.log(msg('cli.mcp.addOk', { name, scope: target.scope, file }));
     // 安全阀指引：project 条目随仓库分发、未审不装载——上屏一行 approve 指引（诊断面，不混数据管道）
     if (target.scope === 'project') {
-      console.error(t(`hint: first load requires approval — sunshinex mcp approve ${name}`, `hint：首次加载需 approve（sunshinex mcp approve ${name}）`));
+      console.error(msg('cli.mcp.approveHint', { name }));
     }
   }
   return 0;
@@ -314,7 +305,7 @@ function removeCmd(args: string[]): number {
   const code = runCatalogWrite(() => removeMcpServer(target.root, target.scope, name), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, name, scope: target.scope });
-  else console.log(t(`ok: removed mcp server ${name} (${target.scope})`, `ok：已移除 mcp server ${name}（${target.scope}）`));
+  else console.log(msg('cli.mcp.removeOk', { name, scope: target.scope }));
   return 0;
 }
 
@@ -328,10 +319,9 @@ function toggleCmd(args: string[], enabled: boolean): number {
   const code = runCatalogWrite(() => setMcpServerEnabled(target.root, target.scope, name, enabled), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, name, scope: target.scope, enabled });
-  else console.log(t(
-    `ok: mcp server ${name} ${enabled ? 'enabled' : 'disabled'} (${target.scope})`,
-    `ok：mcp server ${name} 已${enabled ? '启用' : '停用'}（${target.scope}）`,
-  ));
+  // zh 方向词分叉（已启用/已停用）且语序不同，按方向择键（cli.providers.modelMoveOkUp/Down 先例）
+  else if (enabled) console.log(msg('cli.mcp.enableOk', { name, scope: target.scope }));
+  else console.log(msg('cli.mcp.disableOk', { name, scope: target.scope }));
   return 0;
 }
 
@@ -352,10 +342,9 @@ function approvalCmd(args: string[], kind: 'approve' | 'deny'): number {
   if (json) {
     emitJson({ ok: true, name, scope: 'project', approval: kind === 'approve' ? 'approved' : 'denied' });
   } else {
-    console.log(t(
-      `ok: mcp server ${name} ${kind}d for project (${root})`,
-      `ok：mcp server ${name} 已${kind === 'approve' ? '批准' : '拒绝'}（项目 ${root}）`,
-    ));
+    // zh 方向词分叉（已批准/已拒绝），按方向择键（cli.providers.modelMoveOkUp/Down 先例）
+    if (kind === 'approve') console.log(msg('cli.mcp.approveOk', { name, root }));
+    else console.log(msg('cli.mcp.denyOk', { name, root }));
   }
   return 0;
 }
@@ -389,6 +378,8 @@ async function testCmd(args: string[]): Promise<number> {
     console.error(`error: ${r.error}`);
     return 1;
   }
+  // 工具清单连接符语言相关（en ', ' / zh '、'，连同清单前导符 ': '/'：'），词库单键单参数集无法
+  // 逐字承载双形态——本位点暂留迁移期双语兼容桥，待词库支持语言相关参数渲染后迁入词库（sweep 计数保留 1）
   console.log(t(
     `ok: ${entry.name} (${r.tools.length} tools${r.tools.length > 0 ? ': ' + r.tools.map((x) => x.name).join(', ') : ''})`,
     `ok：${entry.name}（${r.tools.length} 个工具${r.tools.length > 0 ? '：' + r.tools.map((x) => x.name).join('、') : ''}）`,

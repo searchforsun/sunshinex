@@ -3,10 +3,13 @@ import { defineMessages } from '../define';
 /** CLI 帮助与 flag 校验错误族：usage 块单键双语全文（--language 行以 {languages} 占位符参数化，
  *  注册表驱动——新增语言注册进 LOCALES 即自动更新该行，usageText 调用时求值）；
  *  flag 非法值 fail-fast 报错随附 help 指引（{keys} 为违规旗标原值逗号清单）。
- *  P4c 批D（providers/channels/sunx/skills-install 命令面）同库：usage 块沿 cli.usage.text 先例单键全文，
- *  表头/ok 行/错误行走 cli.<命令>.<角色>；cli.common.* 收纳跨命令同值表头标签（同文去重）。
+ *  P4c 批D（providers/channels/sunx/skills-install）与批E（serve/settings-cli/remote-hosts/mcp/
+ *  external-agents/plugins/teams/skills/prompts/kb-index 命令面）同库：usage 块沿 cli.usage.text 先例
+ *  单键全文，表头/ok 行/错误行走 cli.<命令>.<角色>；cli.common.* 收纳跨命令同值表头标签（同文去重）。
  *  cli.skills.noSkillsFound 的 {id} 为字面模式记号（提示用户任意技能 id 形态）——声明参数以满足
- *  占位符全集校验，调用点零参数渲染即原样显示。 */
+ *  占位符全集校验，调用点零参数渲染即原样显示。
+ *  清单连接符类语言相关参数渲染位点（en ', ' / zh '、'，mcp test ok 行 / kb-index 未配置行 /
+ *  i18n 查询错误行）词库单键单参数集无法逐字承载，留迁移期双语兼容桥不强迁（sweep 计数保留）。 */
 export const cliMessages = defineMessages({
   'cli.error.invalidFlag': {
     params: { keys: 'string' },
@@ -392,5 +395,361 @@ export const cliMessages = defineMessages({
     params: { id: 'string' },
     surface: 'cli',
     context: 'sunx create success receipt first part; model/effort/mode overrides are appended by the caller as key=value parts',
+  },
+
+  'cli.common.enabled': {
+    params: {},
+    surface: 'cli',
+    context: 'CLI table head "enabled" shared across command families (remote-hosts/mcp/external-agents/plugins/teams list tables)',
+  },
+  'cli.common.shadowed': {
+    params: {},
+    surface: 'cli',
+    context: 'CLI table head "shadowed" shared across command families (mcp and teams list tables)',
+  },
+  'cli.common.source': {
+    params: {},
+    surface: 'cli',
+    context: 'CLI table head "source" shared across command families (plugins and skills list tables)',
+  },
+
+  'cli.serve.invalidPort': {
+    params: { port: 'string' },
+    surface: 'cli',
+    context: 'serve fail-fast stderr error when --port is not a digits-only string or out of range; port is rendered via String() to keep the raw flag value verbatim',
+  },
+  'cli.serve.settingsWarning': {
+    params: { warning: 'string' },
+    surface: 'cli',
+    context: 'serve stderr line per settings-chain warning emitted during model assembly; warning is the pre-rendered warning text',
+  },
+  'cli.serve.openToken': {
+    params: { url: 'string', token: 'string' },
+    surface: 'cli',
+    context: 'serve browser entry hint when static GUI is mounted and a token was issued; url is the loopback listen URL, token the bearer token',
+  },
+  'cli.serve.openLocal': {
+    params: { url: 'string' },
+    surface: 'cli',
+    context: 'serve browser entry hint when static GUI is mounted without auth; url is the loopback listen URL',
+  },
+  'cli.serve.staticRoot': {
+    params: { root: 'string' },
+    surface: 'cli',
+    context: 'serve static-root line when the GUI assets are built and mounted; root is the resolved static root directory',
+  },
+  'cli.serve.staticRootNotBuilt': {
+    params: { root: 'string' },
+    surface: 'cli',
+    context: 'serve static-root line when GUI assets are not built (API-only mode); root is the resolved static root directory',
+  },
+  'cli.serve.invalidRoot': {
+    params: { root: 'string', reason: 'string' },
+    surface: 'cli',
+    context: 'serve fail-fast stderr error when the --root preselected directory is invalid; reason is the daemon creation error message',
+  },
+  'cli.serve.activeSession': {
+    params: { session: 'string', root: 'string' },
+    surface: 'cli',
+    context: 'serve receipt when a session was preselected and activated; session is the session id, root the resolved workspace directory',
+  },
+  'cli.serve.noPreselect': {
+    params: {},
+    surface: 'cli',
+    context: 'serve line when no root was preselected (empty-registry startup; sessions are created via the GUI home or POST /session/new)',
+  },
+
+  'cli.settings.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full settings CLI usage line printed to stderr on a usage error (human path)',
+  },
+  'cli.settings.unknownKey': {
+    params: { key: 'string' },
+    surface: 'cli',
+    context: 'settings get/set rejection when the key is not a registered semantic key',
+  },
+  'cli.settings.commentsUnsupported': {
+    params: {},
+    surface: 'cli',
+    context: 'settings set rejection when the settings file contains comments in a layout the surgical writer does not support (manual edit required, no disk side effect)',
+  },
+  'cli.settings.invalidJson': {
+    params: { file: 'string', reason: 'string' },
+    surface: 'cli',
+    context: 'settings set rejection when the settings file is not valid JSON; reason is the parse error detail (may be empty)',
+  },
+  'cli.settings.rootNotObject': {
+    params: { file: 'string' },
+    surface: 'cli',
+    context: 'settings set rejection when the settings file root is not a JSON object',
+  },
+  'cli.settings.unsupportedVersion': {
+    params: { version: 'string', file: 'string' },
+    surface: 'cli',
+    context: 'settings set rejection when the settings file version is unsupported (only version 1 is accepted); version is the raw version detail rendered via ?? \'\' (may be empty)',
+  },
+  'cli.settings.setOk': {
+    params: { key: 'string', value: 'string', scope: 'string', file: 'string' },
+    surface: 'cli',
+    context: 'settings set success receipt; file is the settings file path the write landed in, scope the effective scope',
+  },
+
+  'cli.kbIndex.extraArgs': {
+    params: { args: 'string' },
+    surface: 'cli',
+    context: 'kb-index warning when extra positional arguments beyond the target directory were given; args is the space-joined surplus list (language-neutral join)',
+  },
+  'cli.kbIndex.notDirectory': {
+    params: { dir: 'string' },
+    surface: 'cli',
+    context: 'kb-index rejection when the target path is not a directory',
+  },
+  'cli.kbIndex.built': {
+    params: { chunks: 'number', backend: 'string', dataDir: 'string' },
+    surface: 'cli',
+    context: 'kb-index success receipt; chunks the indexed chunk count, backend the embedding backend id, dataDir the KB data directory',
+  },
+
+  'cli.remoteHosts.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full remote-hosts CLI usage block; the en channel value doubles as the stable --json INVALID_ARG envelope text (single English source)',
+  },
+  'cli.remoteHosts.empty': {
+    params: {},
+    surface: 'cli',
+    context: 'remote-hosts list output when the daemon returned zero hosts',
+  },
+  'cli.remoteHosts.testPassed': {
+    params: {},
+    surface: 'cli',
+    context: 'remote-hosts connection probe success verdict line',
+  },
+  'cli.remoteHosts.testFailed': {
+    params: {},
+    surface: 'cli',
+    context: 'remote-hosts connection probe failure verdict line; the caller appends the ": <error>" suffix when present',
+  },
+  'cli.remoteHosts.addOk': {
+    params: { name: 'string', id: 'string' },
+    surface: 'cli',
+    context: 'remote-hosts add success receipt; name/id are the sanitized host view fields',
+  },
+  'cli.remoteHosts.updateOk': {
+    params: { name: 'string', id: 'string' },
+    surface: 'cli',
+    context: 'remote-hosts update success receipt; name is the sanitized host view name, id the updated host id',
+  },
+  'cli.remoteHosts.removeOk': {
+    params: { id: 'string' },
+    surface: 'cli',
+    context: 'remote-hosts remove success receipt',
+  },
+
+  'cli.mcp.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full mcp CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.mcp.endpointHead': {
+    params: {},
+    surface: 'cli',
+    context: 'mcp list table head: endpoint column (url or command projection)',
+  },
+  'cli.mcp.addOk': {
+    params: { name: 'string', scope: 'string', file: 'string' },
+    surface: 'cli',
+    context: 'mcp add success receipt; file is the mcp.json path the write landed in, scope the effective scope',
+  },
+  'cli.mcp.approveHint': {
+    params: { name: 'string' },
+    surface: 'cli',
+    context: 'mcp add stderr hint for project-scope entries (first load requires approval); diagnostic face, not the data pipeline',
+  },
+  'cli.mcp.removeOk': {
+    params: { name: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'mcp remove success receipt',
+  },
+  'cli.mcp.enableOk': {
+    params: { name: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'mcp enable success receipt (zh wording differs per direction, hence two keys)',
+  },
+  'cli.mcp.disableOk': {
+    params: { name: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'mcp disable success receipt (zh wording differs per direction, hence two keys)',
+  },
+  'cli.mcp.approveOk': {
+    params: { name: 'string', root: 'string' },
+    surface: 'cli',
+    context: 'mcp approve success receipt (zh wording differs per direction, hence two keys); root is the project root',
+  },
+  'cli.mcp.denyOk': {
+    params: { name: 'string', root: 'string' },
+    surface: 'cli',
+    context: 'mcp deny success receipt (zh wording differs per direction, hence two keys); root is the project root',
+  },
+
+  'cli.externalAgents.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full external-agents CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.externalAgents.addOk': {
+    params: { id: 'string' },
+    surface: 'cli',
+    context: 'external-agents add success receipt (zh wording differs per verb, hence two keys)',
+  },
+  'cli.externalAgents.updateOk': {
+    params: { id: 'string' },
+    surface: 'cli',
+    context: 'external-agents update success receipt (zh wording differs per verb, hence two keys)',
+  },
+  'cli.externalAgents.removeOk': {
+    params: { id: 'string' },
+    surface: 'cli',
+    context: 'external-agents remove success receipt',
+  },
+  'cli.externalAgents.enableOk': {
+    params: { id: 'string' },
+    surface: 'cli',
+    context: 'external-agents enable success receipt (zh wording differs per direction, hence two keys)',
+  },
+  'cli.externalAgents.disableOk': {
+    params: { id: 'string' },
+    surface: 'cli',
+    context: 'external-agents disable success receipt (zh wording differs per direction, hence two keys)',
+  },
+  'cli.externalAgents.status': {
+    params: {},
+    surface: 'cli',
+    context: 'external-agents test output line label before the probe status value',
+  },
+  'cli.externalAgents.version': {
+    params: {},
+    surface: 'cli',
+    context: 'external-agents test output line label before the reported version value',
+  },
+  'cli.externalAgents.detail': {
+    params: {},
+    surface: 'cli',
+    context: 'external-agents test output line label before the probe detail value',
+  },
+
+  'cli.plugins.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full plugins CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.plugins.platformHead': {
+    params: {},
+    surface: 'cli',
+    context: 'plugins list table head: platform column',
+  },
+  'cli.plugins.warningsHead': {
+    params: {},
+    surface: 'cli',
+    context: 'plugins list table head: warnings column',
+  },
+  'cli.plugins.validateOk': {
+    params: { id: 'string', version: 'string', path: 'string' },
+    surface: 'cli',
+    context: 'plugins validate success line; path is the validated plugin directory',
+  },
+  'cli.plugins.installOk': {
+    params: { id: 'string', version: 'string', dir: 'string' },
+    surface: 'cli',
+    context: 'plugins install success receipt; dir is the installed plugin directory',
+  },
+  'cli.plugins.enableOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'plugins enable success receipt (zh wording differs per direction, hence two keys)',
+  },
+  'cli.plugins.disableOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'plugins disable success receipt (zh wording differs per direction, hence two keys)',
+  },
+
+  'cli.teams.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full teams CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.teams.addOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'teams add success receipt',
+  },
+  'cli.teams.removeOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'teams remove success receipt',
+  },
+  'cli.teams.enableOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'teams enable success receipt (zh wording differs per direction, hence two keys)',
+  },
+  'cli.teams.disableOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'teams disable success receipt (zh wording differs per direction, hence two keys)',
+  },
+
+  'cli.prompts.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full prompts CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.prompts.titleHead': {
+    params: {},
+    surface: 'cli',
+    context: 'prompts list table head: title column',
+  },
+  'cli.prompts.overridesHead': {
+    params: {},
+    surface: 'cli',
+    context: 'prompts list table head: overrides column',
+  },
+  'cli.prompts.setOk': {
+    params: { slot: 'string', scope: 'string', file: 'string' },
+    surface: 'cli',
+    context: 'prompts set success receipt; file is the prompts file path the write landed in, scope the effective scope',
+  },
+  'cli.prompts.deleteOk': {
+    params: { slot: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'prompts delete success receipt',
+  },
+
+  'cli.skills.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full skills list/remove CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.skills.pluginHead': {
+    params: {},
+    surface: 'cli',
+    context: 'skills list table head: plugin column (present only when plugin rows exist)',
+  },
+  'cli.skills.on': {
+    params: {},
+    surface: 'cli',
+    context: 'skills list enabled cell when the plugin-provided skill is enabled',
+  },
+  'cli.skills.off': {
+    params: {},
+    surface: 'cli',
+    context: 'skills list enabled cell when the plugin-provided skill is disabled',
+  },
+  'cli.skills.removeOk': {
+    params: { name: 'string' },
+    surface: 'cli',
+    context: 'skills remove success receipt',
   },
 });
