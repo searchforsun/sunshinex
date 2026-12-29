@@ -5,14 +5,12 @@
  *  「不抛死会话」契约：submit 是 fire-and-forget，handleSlash 拒绝即未处理拒绝杀进程——
  *  读面与写面同履（T20 评审修补语义，随本单点全族统一承载）。 */
 import { CatalogWriteError } from '../catalog/io';
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import type { SessionController } from './session';
 
-/** 错误文案名词（en 进英文句模板、zh 进中文句前段，见各装配处） */
-interface CatalogNoun {
-  readonly en: string;
-  readonly zh: string;
-}
+/** 错误文案名词（en 进英文句模板、zh 进中文句前段，见各装配处；名词以词库键注入，渲染时按当前语言取键值侧） */
+type CatalogNoun = MessageKey;
 
 /** 读面遏制：catalog 读面失败（目录竞态不可读/畸形 settings fail-fast）统一 try/catch → warn
  *  错误行（与写面错误行同形状），undefined = 已出错误行，调用方短路后续定位/写路径 */
@@ -20,10 +18,7 @@ export function readListing<T>(ctrl: SessionController, noun: CatalogNoun, fn: (
   try {
     return fn();
   } catch (e) {
-    ctrl.pushNotice(t(
-      `${noun.en} listing failed: ${e instanceof Error ? e.message : String(e)}`,
-      `${noun.zh}清单读取失败：${e instanceof Error ? e.message : String(e)}`,
-    ), 'warn');
+    ctrl.pushNotice(msg('tui.catalog.listingFailed', { noun: msg(noun), error: e instanceof Error ? e.message : String(e) }), 'warn');
     return undefined;
   }
 }
@@ -35,10 +30,11 @@ export function runCatalogWriteTui(ctrl: SessionController, noun: CatalogNoun, f
     fn();
     return true;
   } catch (e) {
-    ctrl.pushNotice(e instanceof CatalogWriteError ? t(`${e.code}: ${e.message}`, `${e.code}：${e.message}`) : t(
-      `${noun.en} write failed: ${e instanceof Error ? e.message : String(e)}`,
-      `${noun.zh}写入失败：${e instanceof Error ? e.message : String(e)}`,
-    ), 'error');
+    if (e instanceof CatalogWriteError) {
+      ctrl.pushNotice(msg('tui.catalog.writeError', { code: e.code, message: e.message }), 'error');
+    } else {
+      ctrl.pushNotice(msg('tui.catalog.writeFailed', { noun: msg(noun), error: e instanceof Error ? e.message : String(e) }), 'error');
+    }
     return false;
   }
 }
@@ -46,6 +42,6 @@ export function runCatalogWriteTui(ctrl: SessionController, noun: CatalogNoun, f
 /** 面板前置守卫：任务进行中即 warn 拒行（/<cmd> unavailable now）并返回 false，idle 放行 true */
 export function idleGuard(ctrl: SessionController, cmd: string): boolean {
   if (ctrl.state.status === 'idle') return true;
-  ctrl.pushNotice(t(`A task is running; /${cmd} unavailable now`, `当前有任务进行中，暂不能执行 /${cmd}`), 'warn');
+  ctrl.pushNotice(msg('tui.common.busyCommand', { cmd }), 'warn');
   return false;
 }

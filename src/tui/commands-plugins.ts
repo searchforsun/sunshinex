@@ -1,6 +1,6 @@
 import { listPlugins, setPluginEnabled } from '../catalog/plugins';
 import type { EffectivePlugin } from '../config/plugins';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { idleGuard, readListing, runCatalogWriteTui } from './commands-common';
 import type { SessionController } from './session';
 
@@ -16,25 +16,25 @@ function effectiveEntry(plugins: EffectivePlugin[], id: string): EffectivePlugin
 /** 列表卡行（无参清单与带参回执重绘共用单点）：id/启停状态点/来源段（builtin/user）/平台可用性 + name·description */
 function pluginRow(p: EffectivePlugin): string {
   const state = p.enabled ? 'on' : 'off';
-  const platform = p.platformSupported ? '' : ` · ${t('platform unsupported', '平台不可用')}`;
+  const platform = p.platformSupported ? '' : ` · ${msg('tui.plugins.platformUnsupported')}`;
   return `- ${p.manifest.id} ${state} (${p.source})${platform} — ${p.manifest.name}: ${p.manifest.description}`;
 }
 
 /** 读面/写面遏制与 idle 守卫走 commands-common 单点（D87：原本文件手写两件退役）；名词注入 */
-const NOUN = { en: 'Plugin', zh: '插件' };
+const NOUN = 'tui.catalog.noun.plugins' as const;
 
 /** 列表卡（无参查看态 + 带参执行后重绘态共用）：两级清单 + 装配告警 + 用法行 */
 function pluginsListing(ctrl: SessionController): void {
   const listing = readListing(ctrl, NOUN, () => listPlugins(ctrl.root));
   if (listing === undefined) return; // 读面遏制已出错误行
   const { plugins, warnings } = listing;
-  const lines = [t(`Plugins (${plugins.length}):`, `插件（${plugins.length} 个）：`)];
+  const lines = [msg('tui.plugins.listHeader', { count: plugins.length })];
   if (plugins.length === 0) {
-    lines.push(t('No plugins installed.', '未安装插件。'));
+    lines.push(msg('tui.plugins.empty'));
   }
   for (const p of plugins) lines.push(pluginRow(p));
-  for (const w of warnings) lines.push(t(`warning: ${w}`, `警告：${w}`));
-  lines.push(t('Usage: /plugins enable|disable <id>', '用法：/plugins enable|disable <id>'));
+  for (const w of warnings) lines.push(msg('tui.common.warningLine', { warning: w }));
+  lines.push(msg('tui.plugins.usage'));
   ctrl.pushNotice(lines.join('\n'));
 }
 
@@ -48,7 +48,7 @@ export function pluginsPanel(ctrl: SessionController, rest: string): void {
   const action = parts[0]!;
   const id = parts[1] ?? '';
   if ((action !== 'enable' && action !== 'disable') || id === '' || parts.length !== 2) {
-    ctrl.pushNotice(t('Usage: /plugins enable|disable <id>', '用法：/plugins enable|disable <id>'), 'warn');
+    ctrl.pushNotice(msg('tui.plugins.usage'), 'warn');
     return;
   }
   // 读面一次 + 就地定位（同一遏制单点）：读失败 warn 已出即短路，不落写、不误报 not-found
@@ -56,15 +56,12 @@ export function pluginsPanel(ctrl: SessionController, rest: string): void {
   if (listing === undefined) return;
   const plugin = effectiveEntry(listing.plugins, id);
   if (plugin === undefined) {
-    ctrl.pushNotice(t(`Plugin not found: ${id}`, `找不到插件：${id}`), 'warn');
+    ctrl.pushNotice(msg('tui.plugins.notFound', { id }), 'warn');
     return;
   }
   const enabled = action === 'enable';
   const ok = runCatalogWriteTui(ctrl, NOUN, () => setPluginEnabled(ctrl.root, 'project', id, enabled));
   if (!ok) return;
-  ctrl.pushNotice(t(
-    `ok: plugin ${id} ${enabled ? 'enabled' : 'disabled'} (project); takes effect on next assembly`,
-    `ok：插件 ${id} 已${enabled ? '启用' : '停用'}（项目）；下次装配生效`,
-  ));
+  ctrl.pushNotice(enabled ? msg('tui.plugins.enabled', { id }) : msg('tui.plugins.disabled', { id }));
   pluginsListing(ctrl);
 }

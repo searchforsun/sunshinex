@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { t, renderNoticeText } from '../i18n';
+import { msg, renderNoticeText } from '../i18n';
 import { resolveDataDir } from '../config/data-dir';
 import { listSessions, markSessionArchived, parseJournalFile, reduceJournal, listAnchors, branchFrom, forkIncludeCut, rewindCutOfTurn, sessionsDir, writeSessionMeta, type SessionMeta } from '../session/journal';
 import { createKernelRuntime } from '../session/runtime';
@@ -28,24 +28,24 @@ export async function resumeFlow(ctrl: SessionController): Promise<void> {
   const currentId = ctrl.journal?.currentId;
   const sessions = listSessions(dataDir).filter((s) => s.id !== currentId && s.archived !== true);
   if (sessions.length === 0) {
-    ctrl.pushNotice(t('No saved sessions yet', '暂无已保存会话'), 'warn');
+    ctrl.pushNotice(msg('tui.session.noSaved'), 'warn');
     return;
   }
   // >8 项切 filterable 卡（规格 D6/D8）：全量直出、渲染层筛选，一次问询直达；≤8 项维持既有循环形态不变
   if (sessions.length > 8) {
-    const items = sessions.map((s) => ({ label: s.id, description: (s.title ?? s.firstUser) ? (s.title ?? s.firstUser)!.slice(0, 60) : t('(no user input)', '（无用户输入）') }));
+    const items = sessions.map((s) => ({ label: s.id, description: (s.title ?? s.firstUser) ? (s.title ?? s.firstUser)!.slice(0, 60) : msg('tui.session.noUserInput') }));
     const answer = await ctrl.askUser({
-      question: t('Resume which session? (type to filter)', '恢复哪个会话？（输入即筛选）'),
+      question: msg('tui.session.resumeQuestionFiltered'),
       options: items,
       filterable: true,
     });
     if (answer.type !== 'selected') {
-      ctrl.pushNotice(t('Resume cancelled', '已取消恢复'));
+      ctrl.pushNotice(msg('tui.session.resumeCancelled'));
       return;
     }
     const pick = sessions.find((s) => s.id === answer.labels[0]);
     if (!pick) {
-      ctrl.pushNotice(t('No such session: ' + (answer.labels[0] ?? ''), '没有这个会话：' + (answer.labels[0] ?? '')), 'warn');
+      ctrl.pushNotice(msg('tui.session.noSuchSession', { id: answer.labels[0] ?? '' }), 'warn');
       return;
     }
     await restoreOrFork(ctrl, pick);
@@ -53,17 +53,17 @@ export async function resumeFlow(ctrl: SessionController): Promise<void> {
   }
   // ≤8 档全量直出（翻页口径统一：滑窗自动翻页由渲染层承载，More…/Back… 循环退役）
   const answer = await ctrl.askUser({
-    question: t('Resume which session?', '恢复哪个会话？'),
-    options: sessions.map((s) => ({ label: s.id, description: (s.title ?? s.firstUser) ? (s.title ?? s.firstUser)!.slice(0, 60) : t('(no user input)', '（无用户输入）') })),
+    question: msg('tui.session.resumeQuestion'),
+    options: sessions.map((s) => ({ label: s.id, description: (s.title ?? s.firstUser) ? (s.title ?? s.firstUser)!.slice(0, 60) : msg('tui.session.noUserInput') })),
   });
   if (answer.type === 'dismissed') {
-    ctrl.pushNotice(t('Resume cancelled', '已取消恢复'));
+    ctrl.pushNotice(msg('tui.session.resumeCancelled'));
     return;
   }
   const pickedId = answer.type === 'custom' ? answer.text.trim() : (answer.labels[0] ?? '');
   const pick = sessions.find((s) => s.id === pickedId);
   if (!pick) {
-    ctrl.pushNotice(t('No such session: ' + pickedId, '没有这个会话：' + pickedId), 'warn');
+    ctrl.pushNotice(msg('tui.session.noSuchSession', { id: pickedId }), 'warn');
     return;
   }
   await restoreOrFork(ctrl, pick);
@@ -78,25 +78,25 @@ export async function unarchiveFlow(ctrl: SessionController): Promise<void> {
     .filter((s) => s.archived === true)
     .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
   if (sessions.length === 0) {
-    ctrl.pushNotice(t('No archived sessions', '暂无归档会话'), 'warn');
+    ctrl.pushNotice(msg('sidebar.archive.emptySessions'), 'warn');
     return;
   }
   const answer = await ctrl.askUser({
-    question: t('Unarchive which session? (type to filter)', '撤销哪个会话的归档？（输入即筛选）'),
-    options: sessions.map((s) => ({ label: s.id, description: (s.title ?? s.firstUser) ? (s.title ?? s.firstUser)!.slice(0, 60) : t('(no user input)', '（无用户输入）') })),
+    question: msg('tui.session.unarchiveQuestion'),
+    options: sessions.map((s) => ({ label: s.id, description: (s.title ?? s.firstUser) ? (s.title ?? s.firstUser)!.slice(0, 60) : msg('tui.session.noUserInput') })),
     filterable: true,
   });
   if (answer.type !== 'selected') {
-    ctrl.pushNotice(t('Unarchive cancelled', '已取消撤销归档'));
+    ctrl.pushNotice(msg('tui.session.unarchiveCancelled'));
     return;
   }
   const pick = sessions.find((s) => s.id === answer.labels[0]);
   if (!pick) {
-    ctrl.pushNotice(t('No such session: ' + (answer.labels[0] ?? ''), '没有这个会话：' + (answer.labels[0] ?? '')), 'warn');
+    ctrl.pushNotice(msg('tui.session.noSuchSession', { id: answer.labels[0] ?? '' }), 'warn');
     return;
   }
   markSessionArchived(dataDir, pick.id, false);
-  ctrl.pushNotice(t(`Session ${pick.id} unarchived; /resume to switch to it`, `已撤销 ${pick.id} 的归档；/resume 可切换过去`));
+  ctrl.pushNotice(msg('tui.session.unarchived', { id: pick.id }));
 }
 
 /** --continue（规格 D1/D3）：续接最近会话（listSessions mtime 降序首项，对标 CC -c）；无档提示后按新会话继续（不静默吞）。
@@ -105,7 +105,7 @@ export function resumeLatest(ctrl: SessionController): void {
   const dataDir = resolveDataDir(ctrl.root);
   const meta = listSessions(dataDir).filter((s) => s.archived !== true)[0];
   if (!meta) {
-    ctrl.pushNotice(t('No saved session to continue; started a fresh one', '没有可续接的已保存会话，已开启新会话'), 'warn');
+    ctrl.pushNotice(msg('tui.session.noSavedContinue'), 'warn');
     return;
   }
   restoreFromSession(ctrl, meta);
@@ -161,7 +161,7 @@ export function entriesToChatItems(entries: readonly KernelEntry[], mdWidth: () 
       // P10 前缀归渲染词汇且双语对齐 live 面(内核 md=裸文本);正文经 sidecar 渲染器
       // (P3 恢复面收口,与 live 臂 chat-projection 同构——sidecar 在场→词库值,无旁车英文原样)
       const body = renderNoticeText(e.md, e.i18n, (md) => md);
-      items.push({ role: 'system', level: 'error', text: t(`Error: ${body}`, `错误：${body}`), ts: e.ts, seq });
+      items.push({ role: 'system', level: 'error', text: msg('tui.session.errorLine', { body }), ts: e.ts, seq });
       continue;
     }
     if (e.kind === 'notice') {
@@ -183,7 +183,7 @@ function restoreFromSession(ctrl: SessionController, meta: SessionMeta): void {
   const parsed = parseJournalFile(meta.file);
   const replay = reduceJournal(parsed.events);
   if (replay.version !== 3) {
-    ctrl.pushNotice(t('Cannot restore this session: unsupported journal version', '无法恢复该会话：日志版本不受支持'), 'error');
+    ctrl.pushNotice(msg('tui.session.badJournalVersion'), 'error');
     return;
   }
   // 转录面:seg 行重放 → 消息区重建 + 内核 seed(后续 live 条目 seq 续接,落档零双写)
@@ -205,7 +205,7 @@ function restoreFromSession(ctrl: SessionController, meta: SessionMeta): void {
   if (ctrl.modelSwitcher) {
     const ok = ctrl.modelSwitcher.switchTo(replay.modelId);
     restoredModelId = ctrl.modelSwitcher.currentId();
-    if (!ok) modelDriftWarn = t(`Saved model "${replay.modelId}" is no longer in settings.json providers; keeping the current model`, `存档模型「${replay.modelId}」已不在 settings.json providers 清单，保持当前模型`);
+    if (!ok) modelDriftWarn = msg('tui.session.modelDrift', { model: String(replay.modelId) });
   }
   ctrl.state = {
     ...ctrl.state,
@@ -246,9 +246,9 @@ function restoreFromSession(ctrl: SessionController, meta: SessionMeta): void {
   if (modelDriftWarn !== undefined) ctrl.pushNotice(modelDriftWarn, 'warn');
   // 横幅在状态注入后上屏（注入前 push 会被 messages 覆盖吞掉）；撕裂场景合并提示，保持「消息 + 单条提示行」
   if (parsed.truncated) {
-    ctrl.pushNotice(t('Session restored: ' + meta.id + ' — journal tail was truncated (previous crash?); restored up to the last complete event', '已恢复会话：' + meta.id + '（日志尾部截断，此前可能异常退出；已恢复到最后一条完整事件）'), 'warn');
+    ctrl.pushNotice(msg('tui.session.restoredTruncated', { id: meta.id }), 'warn');
   } else {
-    ctrl.pushNotice(t('Session restored: ' + meta.id, '已恢复会话：' + meta.id));
+    ctrl.pushNotice(msg('tui.session.restored', { id: meta.id }));
   }
 }
 
@@ -256,11 +256,11 @@ function restoreFromSession(ctrl: SessionController, meta: SessionMeta): void {
  *  不走「先 restore 源会话再 branch」：事件级落盘下中间 restore 会把横幅行追加进源档（违背 §7.2 源会话原地保留）并污染分档前缀 */
 async function restoreOrFork(ctrl: SessionController, pick: SessionMeta): Promise<void> {
   const mode = await ctrl.askUser({
-    question: t('Restore this session, or fork from it?', '恢复该会话，还是从它分叉？'),
+    question: msg('tui.session.restoreOrForkQuestion'),
     options: [{ label: 'restore' }, { label: 'Fork from…' }],
   });
   if (mode.type === 'dismissed') {
-    ctrl.pushNotice(t('Resume cancelled', '已取消恢复'));
+    ctrl.pushNotice(msg('tui.session.resumeCancelled'));
     return;
   }
   const mpick = mode.type === 'custom' ? mode.text.trim() : (mode.labels[0] ?? '');
@@ -278,30 +278,30 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
   const srcId = source?.id ?? ctrl.journal?.currentId;
   const srcFile = srcId ? path.join(sessionsDir(dataDir), srcId + '.jsonl') : undefined;
   if (!srcId || !srcFile || !fs.existsSync(srcFile)) {
-    ctrl.pushNotice(t(kind === 'rewind' ? 'No journaled session to rewind' : 'No journaled session to fork', kind === 'rewind' ? '当前会话没有可回退的日志' : '当前会话没有可分叉的日志'), 'warn');
+    ctrl.pushNotice(kind === 'rewind' ? msg('tui.session.noJournaledRewind') : msg('tui.session.noJournaledFork'), 'warn');
     return;
   }
   const parsed = parseJournalFile(srcFile);
   const anchors = listAnchors(parsed);
   if (anchors.length === 0) {
-    ctrl.pushNotice(t(kind === 'rewind' ? 'No turns to rewind yet' : 'No turns to fork yet', kind === 'rewind' ? '暂无可回退的任务轮' : '暂无可分叉的任务轮'), 'warn');
+    ctrl.pushNotice(kind === 'rewind' ? msg('tui.session.noTurnsRewind') : msg('tui.session.noTurnsFork'), 'warn');
     return;
   }
   const a = await ctrl.askUser({
-    question: t(kind === 'rewind' ? 'Rewind to which turn?' : 'Fork from which turn?', kind === 'rewind' ? '回退到哪一轮？' : '从哪一轮分叉？'),
+    question: kind === 'rewind' ? msg('tui.session.rewindQuestion') : msg('tui.session.forkQuestion'),
     options: anchors.map((x, i) => ({
       label: String(i + 1),
       description: x.text.length > 48 ? x.text.slice(0, 48) + '…' : x.text,
     })),
   });
   if (a.type === 'dismissed') {
-    ctrl.pushNotice(t(kind === 'rewind' ? 'Rewind cancelled' : 'Fork cancelled', kind === 'rewind' ? '已取消回退' : '已取消分叉'));
+    ctrl.pushNotice(kind === 'rewind' ? msg('tui.session.rewindCancelled') : msg('tui.session.forkCancelled'));
     return;
   }
   const idx = Number.parseInt(a.type === 'custom' ? a.text.trim() : (a.labels[0] ?? ''), 10) - 1;
   const anchor = Number.isInteger(idx) && idx >= 0 && idx < anchors.length ? anchors[idx] : undefined;
   if (!anchor) {
-    ctrl.pushNotice(t('No such turn', '没有这一轮'), 'warn');
+    ctrl.pushNotice(msg('tui.session.noSuchTurn'), 'warn');
     return;
   }
   let codeAction = false;
@@ -309,22 +309,22 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
     const hasFiles = collectRestorePlan(srcFile, anchor.line).length > 0; // 提示面粗界(真边界=cut+1,申请面下方统一)
     const opts = hasFiles ? ['code and conversation', 'conversation only', 'code only'] : ['conversation only'];
     const b = await ctrl.askUser({
-      question: t('What to restore?', '恢复哪些内容？'),
+      question: msg('tui.session.restoreWhatQuestion'),
       options: opts.map((label) => ({ label })),
     });
     if (b.type === 'dismissed') {
-      ctrl.pushNotice(t('Rewind cancelled', '已取消回退'));
+      ctrl.pushNotice(msg('tui.session.rewindCancelled'));
       return;
     }
     const picked = b.type === 'custom' ? b.text.trim() : (b.labels[0] ?? '');
     if (picked === 'code and conversation' || picked === 'code only') codeAction = true;
   } else {
     const c = await ctrl.askUser({
-      question: t('Fork a parallel session from this turn?', '从这一轮分叉出平行会话？'),
+      question: msg('tui.session.forkParallelQuestion'),
       options: [{ label: 'fork' }],
     });
     if (c.type === 'dismissed') {
-      ctrl.pushNotice(t('Fork cancelled', '已取消分叉'));
+      ctrl.pushNotice(msg('tui.session.forkCancelled'));
       return;
     }
   }
@@ -338,7 +338,7 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
   if (kind === 'rewind') {
     const cut = rewindCutOfTurn(parsed, turn);
     if (cut === undefined) {
-      ctrl.pushNotice(t('No such turn', '没有这一轮'), 'warn');
+      ctrl.pushNotice(msg('tui.session.noSuchTurn'), 'warn');
       return;
     }
     cutLine = cut.cut;
@@ -349,7 +349,7 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
   try {
     newId = branchFrom(dataDir, srcId, cutLine, kind, kind === 'rewind' ? { inheritLineage: true } : undefined); // 切点后行不进新档（规格 §5.2）
   } catch (err) {
-    ctrl.pushNotice(t('Branch failed: ' + String((err as Error).message), '分档失败：' + String((err as Error).message)), 'warn');
+    ctrl.pushNotice(msg('tui.session.branchFailed', { error: String((err as Error).message) }), 'warn');
     return;
   }
   // 续挂新档并切指针（不可变分档：源档零改动；事件级落盘下 restore 无收口写回面）
@@ -363,13 +363,13 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
       r.removed.length > 0 ? `${r.removed.length} removed` : '',
       r.skipped.length > 0 ? `${r.skipped.length} skipped` : '',
     ].filter(Boolean).join(', ');
-    ctrl.pushNotice(t('Code restored to turn start (' + parts + ')', '代码已回退到该轮起点（' + parts + '）'), r.skipped.length > 0 ? 'warn' : undefined);
+    ctrl.pushNotice(msg('tui.session.codeRestored', { parts }), r.skipped.length > 0 ? 'warn' : undefined);
   }
   const anchorIdx = turn;
   if (kind === 'rewind') {
-    ctrl.pushNotice(t(`Rewound to turn ${anchorIdx} — previous timeline kept, /resume to return`, `已回退到第 ${anchorIdx} 轮——原时间线保留，/resume 可回`));
+    ctrl.pushNotice(msg('tui.session.rewound', { turn: anchorIdx }));
   } else {
-    ctrl.pushNotice(t(`Forked new session from turn ${anchorIdx} — source session kept`, `已从第 ${anchorIdx} 轮分叉出新会话——源会话保留`));
+    ctrl.pushNotice(msg('tui.session.forked', { turn: anchorIdx }));
   }
   ctrl.state = { ...ctrl.state, backfill: anchor.text }; // 锚点轮输入回填（重发经正常任务提交进链）
   ctrl.notify();
@@ -381,7 +381,7 @@ export async function branchFlow(ctrl: SessionController, kind: 'rewind' | 'fork
 export async function btwFlow(ctrl: SessionController, question: string): Promise<void> {
   const journalId = ctrl.ensureJournal().currentId;
   if (journalId === undefined) {
-    ctrl.pushNotice(t('No journaled session to fork', '无已建档会话可 fork'), 'warn');
+    ctrl.pushNotice(msg('tui.session.btwNoJournal'), 'warn');
     return;
   }
   const dataDir = resolveDataDir(ctrl.root);
@@ -390,19 +390,19 @@ export async function btwFlow(ctrl: SessionController, question: string): Promis
     const parsed = parseJournalFile(path.join(sessionsDir(dataDir), journalId + '.jsonl'));
     forkId = branchFrom(dataDir, journalId, parsed.lines.length, 'fork');
   } catch (err) {
-    ctrl.pushNotice(t(`Fork failed: ${err instanceof Error ? err.message : String(err)}`, `分档失败：${err instanceof Error ? err.message : String(err)}`), 'warn');
+    ctrl.pushNotice(msg('tui.session.forkFailed', { error: err instanceof Error ? err.message : String(err) }), 'warn');
     return;
   }
   writeSessionMeta(dataDir, forkId, { side: true });
-  ctrl.pushNotice(t('⪽ side session: thinking on a forked side chain…', '⪽ 辅助会话：fork 旁路思考中…'));
+  ctrl.pushNotice(msg('tui.session.sideThinking'));
   const rt = createKernelRuntime({ root: ctrl.root, model: ctrl.runtime.harness.model, onEvent: () => {} });
   try {
     rt.harness.context.appendInstructionLine(question);
     const outcome = await rt.runTask(question);
     const reply = (outcome?.reply ?? '').trim();
-    ctrl.pushNotice(reply === '' ? t('⪽ side session: no reply', '⪽ 辅助会话：无回复') : `⪽ ${reply}`);
+    ctrl.pushNotice(reply === '' ? msg('tui.session.sideNoReply') : `⪽ ${reply}`);
   } catch (err) {
-    ctrl.pushNotice(t(`⪽ side failed: ${err instanceof Error ? err.message : String(err)}`, `⪽ 辅助会话失败：${err instanceof Error ? err.message : String(err)}`), 'warn');
+    ctrl.pushNotice(msg('tui.session.sideFailed', { error: err instanceof Error ? err.message : String(err) }), 'warn');
   } finally {
     void rt.harness.mcpClose?.().catch(() => undefined);
   }

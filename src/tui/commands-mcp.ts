@@ -1,7 +1,7 @@
 import { listMcpServers, setMcpServerEnabled } from '../catalog/mcp';
 import type { McpServerEntry } from '../catalog/mcp';
 import { approveMcpServer, denyMcpServer } from '../catalog/approvals';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { idleGuard, readListing, runCatalogWriteTui } from './commands-common';
 import type { SessionController } from './session';
 
@@ -20,32 +20,29 @@ function effectiveEntry(entries: McpServerEntry[], name: string): McpServerEntry
  *  pending 附待确认徽标 + approve 指引（项目条目未审不装载——安全阀可见性），全局条目恒 none 不标注 */
 function mcpRow(e: McpServerEntry): string {
   const state = e.server.enabled === false ? 'off' : 'on';
-  const shadowed = e.shadowed ? ` · ${t('shadowed', '被遮蔽')}` : '';
+  const shadowed = e.shadowed ? ` · ${msg('tui.common.shadowed')}` : '';
   const approval = e.approval === 'none'
     ? ''
     : e.approval === 'pending'
-      ? ` · ${t('approval: pending (awaiting approval — /mcp approve ' + e.name + ')', '审批：待确认（/mcp approve ' + e.name + ' 批准后装载）')}`
-      : ` · ${t('approval: ' + e.approval, '审批：' + (e.approval === 'approved' ? '已批准' : '已拒绝'))}`;
+      ? ` · ${msg('tui.mcp.approvalPending', { name: e.name })}`
+      : ` · ${e.approval === 'approved' ? msg('tui.mcp.approvalApproved') : msg('tui.mcp.approvalDenied')}`;
   return `- ${e.name} [${e.scope}] ${state}${shadowed}${approval}`;
 }
 
 /** 读面遏制与 idle 守卫走 commands-common 单点（D87：原本文件手写件退役）；名词注入 */
-const NOUN = { en: 'MCP', zh: 'MCP' };
+const NOUN = 'tui.catalog.noun.mcp' as const;
 
 /** 列表卡（无参查看态 + 带参执行后重绘态共用）：两级清单（global 先 project 后）+ 装配告警 + 用法行 */
 function mcpListing(ctrl: SessionController): void {
   const listing = readListing(ctrl, NOUN, () => listMcpServers(ctrl.root));
   if (listing === undefined) return; // 读面遏制已出错误行
-  const lines = [t(`MCP servers (${listing.entries.length}):`, `MCP 服务器（${listing.entries.length} 台）：`)];
+  const lines = [msg('tui.mcp.listHeader', { count: listing.entries.length })];
   if (listing.entries.length === 0) {
-    lines.push(t(
-      'No servers configured — global ~/.sunshinex/mcp.json or project .sunshinex/mcp.json (see MANUAL); add via: sunshinex mcp add',
-      '未配置服务器——全局 ~/.sunshinex/mcp.json 或项目 .sunshinex/mcp.json（见 MANUAL）；新增经：sunshinex mcp add',
-    ));
+    lines.push(msg('tui.mcp.empty'));
   }
   for (const e of listing.entries) lines.push(mcpRow(e));
-  for (const w of listing.warnings) lines.push(t(`warning: ${w}`, `警告：${w}`));
-  lines.push(t('Usage: /mcp enable|disable|approve|deny <name>', '用法：/mcp enable|disable|approve|deny <名称>'));
+  for (const w of listing.warnings) lines.push(msg('tui.common.warningLine', { warning: w }));
+  lines.push(msg('tui.mcp.usage'));
   ctrl.pushNotice(lines.join('\n'));
 }
 
@@ -61,7 +58,7 @@ export function mcpPanel(ctrl: SessionController, rest: string): void {
   const action = parts[0]!;
   const name = parts[1] ?? '';
   if ((action !== 'approve' && action !== 'deny' && action !== 'enable' && action !== 'disable') || name === '' || parts.length !== 2) {
-    ctrl.pushNotice(t('Usage: /mcp enable|disable|approve|deny <name>', '用法：/mcp enable|disable|approve|deny <名称>'), 'warn');
+    ctrl.pushNotice(msg('tui.mcp.usage'), 'warn');
     return;
   }
   // 读面一次 + 就地定位（同一遏制单点）：读失败 warn 已出即短路，不落写、不误报 not-found
@@ -69,34 +66,25 @@ export function mcpPanel(ctrl: SessionController, rest: string): void {
   if (listing === undefined) return;
   const entry = effectiveEntry(listing.entries, name);
   if (entry === undefined) {
-    ctrl.pushNotice(t(`MCP server not found: ${name}`, `找不到 mcp server：${name}`), 'warn');
+    ctrl.pushNotice(msg('tui.mcp.notFound', { name }), 'warn');
     return;
   }
   if (action === 'approve' || action === 'deny') {
     // 批准阀按项目根 slug 记账（approveMcpServer root 必传）；全局条目恒不过阀（用户手配非仓库供给）
     if (entry.scope !== 'project') {
-      ctrl.pushNotice(t(
-        `Approval applies to project-scope servers only; ${name} is global (user-configured, loads without the gate)`,
-        `批准阀只适用项目作用域；${name} 是全局条目（用户手配，装载不过阀）`,
-      ), 'warn');
+      ctrl.pushNotice(msg('tui.mcp.approvalGlobalOnly', { name }), 'warn');
       return;
     }
     const ok = runCatalogWriteTui(ctrl, NOUN, () => (action === 'approve' ? approveMcpServer(ctrl.root, name) : denyMcpServer(ctrl.root, name)));
     if (!ok) return;
-    ctrl.pushNotice(t(
-      `ok: mcp server ${name} ${action}d for project; takes effect on next assembly`,
-      `ok：mcp server ${name} 已${action === 'approve' ? '批准' : '拒绝'}（项目）；下次装配生效`,
-    ));
+    ctrl.pushNotice(action === 'approve' ? msg('tui.mcp.approved', { name }) : msg('tui.mcp.denied', { name }));
     return mcpListing(ctrl);
   }
   const enabled = action === 'enable';
   const scope = entry.scope;
   const ok = runCatalogWriteTui(ctrl, NOUN, () => setMcpServerEnabled(ctrl.root, scope, name, enabled));
   if (!ok) return;
-  ctrl.pushNotice(t(
-    `ok: mcp server ${name} ${enabled ? 'enabled' : 'disabled'} (${scope}); takes effect on next assembly`,
-    `ok：mcp server ${name} 已${enabled ? '启用' : '停用'}（${scope}）；下次装配生效`,
-  ));
+  ctrl.pushNotice(enabled ? msg('tui.mcp.enabled', { name, scope }) : msg('tui.mcp.disabled', { name, scope }));
   mcpListing(ctrl);
 }
 
@@ -111,16 +99,10 @@ export function pushPendingMcpHint(ctrl: SessionController): void {
   try {
     pending = listMcpServers(ctrl.root).entries.filter((e) => e.scope === 'project' && e.approval === 'pending');
   } catch (e) {
-    console.warn(t(
-      `pending MCP hint skipped (project MCP listing failed): ${e instanceof Error ? e.message : String(e)}`,
-      `跳过项目 MCP 未批准提示（清单读取失败）：${e instanceof Error ? e.message : String(e)}`,
-    ));
+    console.warn(msg('tui.mcp.pendingHintSkipped', { error: e instanceof Error ? e.message : String(e) }));
     return;
   }
   if (pending.length === 0) return;
   const names = pending.map((e) => e.name).join(', ');
-  ctrl.pushNotice(t(
-    `Project MCP has ${pending.length} server(s) awaiting approval (${names}) — /mcp to review; unapproved servers stay unloaded`,
-    `项目 MCP 有 ${pending.length} 个待确认服务器（${names}）——/mcp 查看；未批准不装载`,
-  ), 'warn');
+  ctrl.pushNotice(msg('tui.mcp.pendingHint', { count: pending.length, names }), 'warn');
 }

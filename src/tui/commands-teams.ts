@@ -1,7 +1,7 @@
 import { listTeams } from '../catalog/teams';
 import type { TeamEntry } from '../catalog/teams';
 import { listAgentDefs } from '../harness/subagent';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { idleGuard, readListing } from './commands-common';
 import type { SessionController } from './session';
 
@@ -14,36 +14,30 @@ import type { SessionController } from './session';
 /** 列表卡行（无参清单共用单点，镜像 agentRow）：id/来源/启停状态点/遮蔽标注 + name·description + 成员清单 */
 function teamRow(e: TeamEntry): string {
   const state = e.enabled ? 'on' : 'off';
-  const origin = e.shadowedBy ? ` · ${t('shadowed', '被遮蔽')}` : '';
-  return `- ${e.id} [${e.source}] ${state}${origin} — ${e.name}: ${e.description} (${t('members', '成员')}: ${e.members.join(', ')})`;
+  const origin = e.shadowedBy ? ` · ${msg('tui.common.shadowed')}` : '';
+  return `- ${e.id} [${e.source}] ${state}${origin} — ${e.name}: ${e.description} (${msg('tui.common.members')}: ${e.members.join(', ')})`;
 }
 
 /** 读面遏制走 commands-common 单点（D87：原「镜像 commands-agents」手写件退役——镜像注释即漂移温床） */
-const NOUN = { en: 'Teams', zh: '团队' };
+const NOUN = 'tui.catalog.noun.teams' as const;
 
 /** 列表卡（无参查看态）：两级位置清单（global → project，项目遮蔽全局标 shadowed）+ missing 成员
  *  警示行 + 装配告警 + 用法行 */
 function teamsListing(ctrl: SessionController): void {
   const listing = readListing(ctrl, NOUN, () => listTeams(ctrl.root));
   if (listing === undefined) return; // 读面遏制已出错误行
-  const lines = [t(`Teams (${listing.entries.length}):`, `团队（${listing.entries.length} 个）：`)];
+  const lines = [msg('tui.teams.listHeader', { count: listing.entries.length })];
   if (listing.entries.length === 0) {
-    lines.push(t(
-      'No teams defined — project .sunshinex/teams/<id>/team.md or global ~/.sunshinex/teams/<id>/team.md; manage via GUI settings (Agent Teams)',
-      '未定义团队——项目 .sunshinex/teams/<id>/team.md 或全局 ~/.sunshinex/teams/<id>/team.md；管理经 GUI 设置（Agent Teams）',
-    ));
+    lines.push(msg('tui.teams.empty'));
   }
   for (const e of listing.entries) {
     lines.push(teamRow(e));
     if (e.missing.length > 0) {
-      lines.push(t(`  ⚠ missing agents: ${e.missing.join(', ')}`, `  ⚠ 缺失智能体：${e.missing.join(', ')}`));
+      lines.push(msg('tui.teams.missingAgents', { names: e.missing.join(', ') }));
     }
   }
-  for (const w of listing.warnings) lines.push(t(`warning: ${w}`, `警告：${w}`));
-  lines.push(t(
-    'Usage: reference a team in your message as #<team-id> — manage in GUI settings (Agent Teams)',
-    '用法：在消息中以 #<team-id> 引用团队——管理经 GUI 设置（Agent Teams）',
-  ));
+  for (const w of listing.warnings) lines.push(msg('tui.common.warningLine', { warning: w }));
+  lines.push(msg('tui.teams.usage'));
   ctrl.pushNotice(lines.join('\n'));
 }
 
@@ -52,10 +46,7 @@ function teamsListing(ctrl: SessionController): void {
 export function teamsPanel(ctrl: SessionController, rest: string): void {
   if (!idleGuard(ctrl, 'teams')) return;
   if (rest === '') return teamsListing(ctrl);
-  ctrl.pushNotice(t(
-    'Team edits live in the GUI settings (Agent Teams) / CLI catalog API — TUI panel is read-only',
-    '团队编辑在 GUI 设置（Agent Teams）/ CLI catalog API——TUI 面板只读',
-  ));
+  ctrl.pushNotice(msg('tui.teams.readOnlyHint'));
 }
 
 /**
@@ -89,8 +80,5 @@ export function pushUnknownRefHint(ctrl: SessionController, text: string): void 
   }
   if (unknown.length === 0) return;
   const list = unknown.join(' ');
-  ctrl.pushNotice(t(
-    `No registered match for ${list} — sent as-is (see /agents, /teams)`,
-    `${list} 未匹配到在册条目——已按原文发送（/agents /teams 查看在册）`,
-  ));
+  ctrl.pushNotice(msg('tui.teams.unknownRef', { list }));
 }

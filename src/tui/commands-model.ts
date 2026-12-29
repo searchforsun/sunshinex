@@ -1,7 +1,7 @@
 import { EFFORT_ORDER, parseEffort } from '../model/adapter';
 import { parseTier } from '../runtime';
 import { formatTokens } from './format';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { idleGuard } from './commands-common';
 import type { SessionController } from './session';
 
@@ -13,10 +13,7 @@ export async function modelSwitch(ctrl: SessionController): Promise<void> {
   if (!idleGuard(ctrl, 'model')) return;
   const sw = ctrl.modelSwitcher;
   if (!sw || sw.choices().length === 0) {
-    ctrl.pushNotice(t(
-      'No switchable models: add a "providers" array to settings.json (each entry: name + baseUrl + models), then restart',
-      '无可切换模型：在 settings.json 增加 "providers" 数组（每项 name + baseUrl + models）后重启',
-    ), 'warn');
+    ctrl.pushNotice(msg('tui.model.noSwitchable'), 'warn');
     return;
   }
   const current = sw.currentId();
@@ -26,17 +23,17 @@ export async function modelSwitch(ctrl: SessionController): Promise<void> {
   const options = sw.choices().map((c, i) => {
     const detail = [c.baseUrl, c.contextWindow !== undefined ? formatTokens(c.contextWindow) : undefined, c.reasoningEffort !== undefined ? `effort ${c.reasoningEffort}` : undefined].filter((x) => x !== undefined).join(' · ');
     const badges = [
-      ...(i === 0 ? [t('default', '默认')] : []),
-      ...(c.id === current ? [t('current', '当前')] : []),
+      ...(i === 0 ? [msg('tui.common.defaultBadge')] : []),
+      ...(c.id === current ? [msg('tui.common.currentBadge')] : []),
     ];
     return { label: c.id, description: [...badges, ...(detail !== '' ? [detail] : [])].join(' · ') };
   });
   const answer = await ctrl.askUser({
-    question: t(current ? `Switch model (current: ${current})` : 'Switch model (current: first provider model)', current ? `切换模型（当前 ${current}）` : '切换模型（当前首个 provider 模型）'),
+    question: current ? msg('tui.model.switchQuestion', { current }) : msg('tui.model.switchQuestionFirst'),
     options,
   });
   if (answer.type !== 'selected') {
-    ctrl.pushNotice(t('Model unchanged', '模型未变更'));
+    ctrl.pushNotice(msg('tui.model.unchanged'));
     return;
   }
   const picked = answer.labels[0] ?? '';
@@ -44,7 +41,7 @@ export async function modelSwitch(ctrl: SessionController): Promise<void> {
   ctrl.state = { ...ctrl.state, modelId: picked, modelLabel: sw.label, ...(sw.contextWindow !== undefined ? { modelWindow: sw.contextWindow } : { modelWindow: undefined }) };
   ctrl.notify();
   ctrl.logModel();
-  ctrl.pushNotice(t(`Model set to ${picked}; applies to subsequent tasks`, `模型已设为 ${picked}；对后续任务生效`));
+  ctrl.pushNotice(msg('tui.model.set', { model: picked }));
 }
 
 /** /model-tier：用户级档位切换（small/medium/large 选择卡），对后续任务生效 */
@@ -52,11 +49,11 @@ export async function modelTierSwitch(ctrl: SessionController): Promise<void> {
   if (!idleGuard(ctrl, 'model-tier')) return;
   const current = ctrl.state.tier;
   const answer = await ctrl.askUser({
-    question: t(current ? `Switch model tier (current: ${current})` : 'Switch model tier (current: default)', current ? `切换模型档位（当前 ${current}）` : '切换模型档位（当前默认）'),
-    options: (['small', 'medium', 'large'] as const).map((tier) => ({ label: tier, description: tier === current ? t('current', '当前档') : undefined })),
+    question: current ? msg('tui.model.tierQuestion', { current }) : msg('tui.model.tierQuestionDefault'),
+    options: (['small', 'medium', 'large'] as const).map((tier) => ({ label: tier, description: tier === current ? msg('tui.model.currentTierBadge') : undefined })),
   });
   if (answer.type !== 'selected') {
-    ctrl.pushNotice(t('Model tier unchanged', '模型档位未变更'));
+    ctrl.pushNotice(msg('tui.model.tierUnchanged'));
     return;
   }
   const tier = parseTier(answer.labels[0] ?? '');
@@ -64,7 +61,7 @@ export async function modelTierSwitch(ctrl: SessionController): Promise<void> {
   ctrl.state = { ...ctrl.state, tier };
   ctrl.notify();
   ctrl.logModel();
-  ctrl.pushNotice(t(`Model tier set to ${tier}; applies to subsequent tasks`, `模型档位已设为 ${tier}；对后续任务生效`));
+  ctrl.pushNotice(msg('tui.model.tierSet', { tier }));
 }
 
 /** /model-effort：思考强度切换（选择卡，default 清除回适配器缺省），对后续任务生效 */
@@ -72,11 +69,11 @@ export async function modelEffortSwitch(ctrl: SessionController): Promise<void> 
   if (!idleGuard(ctrl, 'model-effort')) return;
   const current = ctrl.state.effort;
   const answer = await ctrl.askUser({
-    question: t(current ? `Switch reasoning effort (current: ${current})` : 'Switch reasoning effort (current: adapter default)', current ? `切换思考强度（当前 ${current}）` : '切换思考强度（当前适配器缺省）'),
-    options: [...EFFORT_ORDER, 'default' as const].map((v) => ({ label: v, description: v === current ? t('current override', '当前覆盖') : undefined })),
+    question: current ? msg('tui.model.effortQuestion', { current }) : msg('tui.model.effortQuestionDefault'),
+    options: [...EFFORT_ORDER, 'default' as const].map((v) => ({ label: v, description: v === current ? msg('tui.model.currentOverrideBadge') : undefined })),
   });
   if (answer.type !== 'selected') {
-    ctrl.pushNotice(t('Reasoning effort unchanged', '思考强度未变更'));
+    ctrl.pushNotice(msg('tui.model.effortUnchanged'));
     return;
   }
   const value = answer.labels[0] ?? '';
@@ -84,7 +81,7 @@ export async function modelEffortSwitch(ctrl: SessionController): Promise<void> 
     ctrl.state = { ...ctrl.state, effort: undefined };
     ctrl.notify();
     ctrl.logModel();
-    ctrl.pushNotice(t('Reasoning effort cleared; adapter default applies to subsequent tasks', '思考强度已清除；后续任务回适配器缺省'));
+    ctrl.pushNotice(msg('tui.model.effortCleared'));
     return;
   }
   const effort = parseEffort(value);
@@ -94,5 +91,5 @@ export async function modelEffortSwitch(ctrl: SessionController): Promise<void> 
   ctrl.logModel();
   // 回执回显实际生效档（规格 §5.2）：端点不支持时探测降级，取 adapter 探测缓存；接口未实现/未探测时与请求档一致
   const resolved = ctrl.runtime.harness.model.resolvedEffort?.(effort) ?? effort;
-  ctrl.pushNotice(t(`Reasoning effort set to ${resolved}; applies to subsequent tasks`, `思考强度已设为 ${resolved}；对后续任务生效`));
+  ctrl.pushNotice(msg('tui.model.effortSet', { effort: resolved }));
 }

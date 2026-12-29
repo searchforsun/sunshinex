@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { derivePlanName, parseNumberedSteps } from '../harness/plan-flow';
 import type { PlanDecision, PlanLandMode } from '../harness/plan-flow';
 import { writePlanDoc } from '../session/journal';
@@ -20,17 +20,17 @@ import type { SessionController } from './session';
  *  可写域（acceptEdits/full-access）两键=维持当前档实施（f 隐藏——档位切换不混入计划卡） */
 function planKeyline(items: string[], mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan'): string {
   if (mode === 'acceptEdits' || mode === 'full-access') {
-    const impl = mode === 'full-access' ? t('implement (full access)', '实施（完全访问）') : t('implement (workspace edits)', '实施（工作区编辑）');
-    return t(`${items.length} items; y ${impl} / n re-plan with feedback / Esc discard`, `${items.length} 项；y ${impl} / n 重新计划（附反馈）/ Esc 放弃`);
+    const impl = mode === 'full-access' ? msg('tui.plan.implFull') : msg('tui.plan.implEdits');
+    return msg('tui.plan.keylineTwo', { count: items.length, impl });
   }
-  return t(`${items.length} items; y implement (workspace edits) / f implement (full access) / n re-plan with feedback / Esc discard`, `${items.length} 项；y 实施（工作区编辑）/ f 实施（完全访问）/ n 重新计划（附反馈）/ Esc 放弃`);
+  return msg('tui.plan.keylineThree', { count: items.length });
 }
 
 /** 出牌确认卡文案（计划名行+计划书全文+键位） */
 function planCardText(name: string, doc: string, items: string[], mode: 'read-only' | 'acceptEdits' | 'full-access' | 'plan'): string {
   return [
-    t('Plan confirmation (/plan)', '计划确认卡（/plan）'),
-    t(`Plan: ${name}`, `计划：${name}`),
+    msg('tui.plan.cardTitle'),
+    msg('tui.plan.nameLine', { name }),
     doc,
     '---',
     ...items.map((item, i) => `${i + 1}. ${item}`),
@@ -66,7 +66,7 @@ export async function planAwaitDecisionOn(ctrl: SessionController, name: string,
     ctrl.runtime.harness.security.exitModeOverride();
     landModeOn(ctrl, decision.mode ?? 'acceptEdits');
     ctrl.setTodos(items.map((it) => ({ text: it, status: 'pending' as const })));
-    ctrl.pushNotice(t('Plan approved — implement; update todos with todo_write as you go', '计划已批准——开始实施；随进度用 todo_write 维护待办'));
+    ctrl.pushNotice(msg('tui.plan.approved'));
   }
   return decision;
 }
@@ -91,7 +91,7 @@ export async function confirmPlanOn(ctrl: SessionController, yes: boolean, feedb
     // 空反馈=放弃本轮:中断 run(执行中计划/调研即刻中止)回输入态
     interrupt(ctrl);
     ctrl.state = { ...ctrl.state, status: 'idle', pauseConfirm: undefined };
-    ctrl.pushNotice(t('Plan discarded, back to input', '已放弃执行计划，回到输入态'));
+    ctrl.pushNotice(msg('tui.plan.discarded'));
   }
 }
 
@@ -104,5 +104,5 @@ function landModeOn(ctrl: SessionController, mode: PlanLandMode): void {
   if (ctrl.runtime.harness.security.mode === mode) return;
   ctrl.runtime.harness.security.setBaseMode(mode);
   if (mode === 'acceptEdits') ctrl.runtime.harness.security.setAsker(suspendAskerFor(ctrl));
-  ctrl.pushNotice(mode === 'full-access' ? t('Switched to full access mode', '已切换到完全访问档') : t('Switched to workspace edit mode', '已切换到工作区编辑档'));
+  ctrl.pushNotice(mode === 'full-access' ? msg('tui.plan.landedFull') : msg('tui.plan.landedEdits'));
 }
