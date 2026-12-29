@@ -13,7 +13,7 @@ import { EXTERNAL_AGENT_PRESETS } from '../../../src/config/external-agent-prese
 import { useAutoToast } from '../use-auto-toast';
 import { createPersistedRegistry } from '../components/persisted-registry';
 import { presetIdOfEntry, presetLogoOf, presetLogoOfEntry, presetNameOf, setExtAgentEntries } from '../ext-agent-logos';
-import type { AcpRegistryAgentView, ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
+import type { AcpRegistryAgentView, AcpRegistryInstallResultView, ExternalAgentEntryView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
 
 /**
  * ExternalAgentsPane（外置智能体设置页,external-agents spec §6 / plan Task 12;2026-12-19 截图
@@ -54,12 +54,15 @@ import type { AcpRegistryAgentView, ExternalAgentEntryView, ExternalAgentProbeVi
  * 显式变体入口）：编辑态按钮,预填当前条目全字段,id 换 base+随机后缀转新增态,保存即 add。
  * config-changed 订阅: refreshTick.settings 变化即重拉（写内 notify resource='settings',零轮询）。
  *
- * **从 ACP Registry 添加**（P5 Task 12）：工具栏钮 → ModalShell 弹窗列 daemon 侧取回的 ACP 官方
- * registry 清单（GET /settings/external-agents/registry）——行=name+version+description,逐行安装钮
- * 发 install-registry op（条目 id=registry id,成功关弹窗+pane 重拉）。**binary 形行滤除**
- * （daemon 写面同口径裁定:安装产物非可 spawn 命令且前置数十 MB 下载——installKind 非 npx/uvx 不进
- * 可装列表）。弹窗取数/安装错误落弹窗行内 ErrorBanner（弹窗不关可重试）;在途钮原地 spinner 禁连点
- * （loading-feedback 规范:工具栏钮与逐行安装钮同律）。
+ * **从 ACP Registry 添加**（P5 Task 12;Task 15 初始化闭环）：工具栏钮 → ModalShell 弹窗列 daemon
+ * 侧取回的 ACP 官方 registry 清单（GET /settings/external-agents/registry）——行=name+version+
+ * description,逐行「初始化」钮发 install-registry op（**安装即初始化**:安装+首跑预热/验活一键,
+ * Task 14 三形全装——binary 下载解包落可执行绝对路径,npx/uvx 直返命令行;仅 installKind 缺席行
+ * 滤除=无可用 install info,服务端 400 同口径）。op 应答携初始化 probe 回执（**信息性**:登录缺失/
+ * 握手失败是 CLI 首跑常态,不判失败不回滚）→ 行内回执区呈现（ok=绿「已初始化,可派发」;其余=警示行
+ * 携 status+detail+loginHint 登录指引）,成功 pane 重拉,弹窗保持开让用户看到结果。弹窗取数/初始化
+ * 错误落弹窗行内 ErrorBanner（弹窗不关可重试）;在途钮原地 spinner 禁连点（loading-feedback 规范:
+ * 工具栏钮与逐行初始化钮同律）。
  */
 
 /** 外置智能体面连接面（结构满足即收,App 传整只 Connection） */
@@ -70,6 +73,9 @@ export interface ExternalAgentsPaneConn {
   probeExternalAgent(id: string): Promise<ExternalAgentProbeView>;
   /** ACP registry 清单（「从 ACP Registry 添加」弹窗数据源,P5 Task 12）：上游失败以 HTTP 失败抛错 */
   externalRegistryList(): Promise<AcpRegistryAgentView[]>;
+  /** install-registry op（Registry 弹窗「初始化」钮,Task 14 安装即初始化）：三形全装+真实 probe
+   *  验活预热,应答携 probe 信息性回执;失败（400/409/502）以 HTTP 失败抛错（{error} 原文） */
+  externalRegistryInstall(registryId: string): Promise<AcpRegistryInstallResultView>;
 }
 
 /** daemon AGENT_ID_RE 同款（id 词法,AgentsPane 面同串） */
@@ -315,11 +321,13 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
 
   /* ---------- 从 ACP Registry 添加（P5 Task 12）---------- */
 
-  /** registry 弹窗态：开合/清单（null=装载中）/行内错误/逐行安装在途（per-id 同 probe 在途位） */
+  /** registry 弹窗态：开合/清单（null=装载中）/行内错误/逐行初始化在途（per-id 同 probe 在途位）/
+   *  逐行初始化回执（Task 15——probe 信息性行内承载,弹窗不关让用户看到结果） */
   const [registryOpen, setRegistryOpen] = useState(false);
   const [registryAgents, setRegistryAgents] = useState<AcpRegistryAgentView[] | null>(null);
   const [registryError, setRegistryError] = useState('');
   const [registryBusy, setRegistryBusy] = useState<Record<string, boolean>>({});
+  const [registryProbe, setRegistryProbe] = useState<Record<string, AcpRegistryInstallResultView['probe'] | undefined>>({});
   const [registryFetching, setRegistryFetching] = useState(false);
 
   /** 开弹窗即拉清单（每次打开重拉——registry 是上游活清单,不缓存陈旧面）;失败落弹窗横幅可关闭重开 */
@@ -329,6 +337,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
     setRegistryAgents(null);
     setRegistryError('');
     setRegistryBusy({});
+    setRegistryProbe({});
     setRegistryFetching(true);
     conn
       .externalRegistryList()
@@ -343,17 +352,18 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       });
   };
 
-  /** registry 安装（install-registry op 单点）：成功关弹窗+pane 重拉（config-changed notify 亦触发
-   *  refreshTick 重拉,双走幂等）;失败错误落弹窗横幅,弹窗不关可重试（per-row 在途位复位） */
+  /** registry 初始化（install-registry op 单点,Task 15 安装即初始化）：成功 → probe 回执进行内
+   *  回执区（弹窗保持开——结果承载在行;pane 重拉,config-changed notify 亦触发 refreshTick 重拉,
+   *  双走幂等）;失败错误落弹窗横幅,弹窗不关可重试（per-row 在途位复位） */
   const installFromRegistry = (agent: AcpRegistryAgentView): void => {
     if (registryBusy[agent.id] === true) return;
     setRegistryBusy((m) => ({ ...m, [agent.id]: true }));
     setRegistryError('');
     conn
-      .putExternalAgentsOp({ op: 'install-registry', registryId: agent.id })
-      .then(() => {
-        setRegistryOpen(false);
-        setRegistryBusy({});
+      .externalRegistryInstall(agent.id)
+      .then((r) => {
+        setRegistryBusy((m) => ({ ...m, [agent.id]: false }));
+        setRegistryProbe((m) => ({ ...m, [agent.id]: r.probe }));
         load(); // 安装后重拉条目清单
       })
       .catch((err: unknown) => {
@@ -362,9 +372,23 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       });
   };
 
-  /** 可装行过滤（T12 裁定：binary 形滤除——daemon 写面 400 同口径;installKind 缺席=无可用
-   *  distribution 同滤）。installKind 在 server 行是派生面,npx/uvx 才有可 spawn 的安装决议产物 */
-  const registryInstallable = (registryAgents ?? []).filter((a) => a.installKind === 'npx' || a.installKind === 'uvx');
+  /** 可装行过滤（Task 14 三形全装——npx/uvx/binary 全进座;仅滤 installKind 缺席行=无可用 install
+   *  info,装了必 400 的行不出钮,服务端安装面同口径） */
+  const registryInstallable = (registryAgents ?? []).filter((a) => a.installKind !== undefined);
+
+  /** 行内初始化回执（Task 15 安装即初始化呈现,probe 信息性）：ok=绿「已初始化,可派发」;其余状态=
+   *  警示行携 status+detail+loginHint（登录指引——登录缺失/握手失败是 CLI 首跑常态,不判失败,
+   *  走警示行不走错误横幅）。未初始化行返回 null */
+  const registryProbeLineOf = (a: AcpRegistryAgentView): JSX.Element | null => {
+    const p = registryProbe[a.id];
+    if (p === undefined) return null;
+    if (p.status === 'ok') {
+      return <div className="sx-ext-registry-probe ok" role="status">{t('Initialized — ready to dispatch', '已初始化，可派发')}</div>;
+    }
+    const facts = [p.status, p.detail].filter((s) => typeof s === 'string' && s !== '').join(': ');
+    const hint = p.loginHint !== undefined && p.loginHint !== '' ? ` — ${p.loginHint}` : '';
+    return <div className="sx-ext-registry-probe warn" role="status">{`${t('Init check did not pass', '初始化检查未通过')}: ${facts}${hint}`}</div>;
+  };
 
   /** 过滤面：id/name/description 大小写不敏感包含（AgentsPane 同款） */
   const needle = query.trim().toLowerCase();
@@ -694,19 +718,21 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                           {a.description ?? a.id}
                         </span>
                       </div>
+                      {/* 行内初始化回执（Task 15）：安装+首跑验活一键的结果承载,弹窗不关让用户看到 */}
+                      {registryProbeLineOf(a)}
                     </div>
                     <span className="sx-rc-head-acts">
                       <button
                         type="button"
                         className="sx-add-button"
-                        aria-label={`${t('Install', '安装')} ${a.name}`}
+                        aria-label={`${t('Initialize', '初始化')} ${a.name}`}
                         aria-busy={registryBusy[a.id] === true}
                         disabled={registryBusy[a.id] === true}
                         onClick={() => installFromRegistry(a)}
                       >
                         <BusyContent busy={registryBusy[a.id] === true}>
                           <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-                          {t('Install', '安装')}
+                          {t('Initialize', '初始化')}
                         </BusyContent>
                       </button>
                     </span>

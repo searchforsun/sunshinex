@@ -60,6 +60,7 @@ const externalAgentsConn = (): ExternalAgentsPaneConn => ({
   putExternalAgentsOp: () => Promise.resolve(),
   probeExternalAgent: () => Promise.resolve({ status: 'ok' }),
   externalRegistryList: () => Promise.resolve([]),
+  externalRegistryInstall: () => Promise.resolve({ ok: true, id: 'x', probe: { status: 'ok' } }),
 });
 
 const providersConn = (): ProvidersPaneConn => ({

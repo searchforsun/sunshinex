@@ -16,6 +16,7 @@ import type {
   DirPickerResp,
   DiffResp,
   AcpRegistryAgentView,
+  AcpRegistryInstallResultView,
   ExternalAgentsOpInput,
   ExternalAgentProbeView,
   ExternalSessionOpBody,
@@ -193,6 +194,19 @@ export function createConnection(opts: ConnectionOpts): Connection {
       body: JSON.stringify(body),
     });
     if (!res.ok) throw await opError(path, res);
+  }
+
+  /** PUT 带 JSON 应答+失败 opError（postJsonOp 的 PUT 对位；external-agents install-registry 专面,
+   *  Task 14 安装即初始化）：失败面与 putOp 同律；成功面读体——install-registry 应答
+   *  {ok:true, id, probe} 携初始化回执，其余 op 应答 {ok:true} 无读体价值仍走 putOp */
+  async function putJsonOp<T>(path: string, body: unknown): Promise<T> {
+    const res = await fetch(`${base}${path}`, {
+      method: 'PUT',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw await opError(path, res);
+    return (await res.json()) as T;
   }
 
   /** POST 带 JSON 应答（G8c mcpProbe——联合应答 200 两态均正常落定，非 2xx 才是错误） */
@@ -972,6 +986,12 @@ export function createConnection(opts: ConnectionOpts): Connection {
      *  「acp registry fetch failed: …」上游文案，不丢成裸 status 行） */
     externalRegistryList(): Promise<AcpRegistryAgentView[]> {
       return getJsonOp<{ agents: AcpRegistryAgentView[] }>('/settings/external-agents/registry').then((v) => v.agents);
+    },
+    /** install-registry op（P5 Task 12 Registry 弹窗初始化钮；Task 14 三形全装+安装即初始化）：
+     *  putJsonOp 读体承载 {ok:true, id, probe} 初始化回执（probe 信息性——GUI 行内呈现,登录缺失
+     *  是常态不判失败）；失败 400/409/502 以 HTTP 失败抛错（opError 透出 {error} 原文,弹窗横幅） */
+    externalRegistryInstall(registryId: string): Promise<AcpRegistryInstallResultView> {
+      return putJsonOp('/settings/external-agents/op', { op: 'install-registry', registryId });
     },
     /** 外置智能体安装态探测（设置页测试钮）：cli=版本行 / acp=initialize 握手，被动零副作用；
      *  状态闭集见主仓 ExternalAgentProbeResult（失败即结果非错误码） */

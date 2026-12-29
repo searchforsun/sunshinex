@@ -703,7 +703,7 @@ export interface ExternalAgentsView {
  *  （P5 Task 12 增 install-registry——不携 id，按 registryId 定位 registry 条目，条目 id=registry id），
  *  恒写全局档（voice-models op 同构差异：无 scope/root 参数）；add|update 携 entry 补丁
  *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；响应恒 {ok:true}
- *  （install-registry 为 {ok:true, id}） */
+ *  （install-registry 为 {ok:true, id, probe}——externalRegistryInstall 读体承载，其余 op 不读体） */
 export interface ExternalAgentsOpInput {
   op: 'add' | 'update' | 'remove' | 'setEnabled' | 'install-registry';
   /** add|update|remove|setEnabled 目标条目 id；install-registry 不携（registryId 即定位面） */
@@ -739,17 +739,33 @@ export interface ExternalAgentProbeView {
   version?: string;
 }
 
-/* ---- ACP Registry 目录面（external-acp P5 Task 12）：GET /settings/external-agents/registry ---- */
+/* ---- ACP Registry 目录面（external-acp P5 Task 12）：GET /settings/external-agents/registry
+ *      + install-registry op（Task 14 三形全装+安装即初始化） ---- */
 
 /** GET /settings/external-agents/registry 行形（主仓 AcpRegistryAgent 净化产物镜像 + installKind
  *  派生面）：install 原始对象不出 wire（binary 平台图/压缩包 URL/sha256 属安装决议内部面）——GUI
- *  只需 kind 分流可装性；installKind 缺席 = 该条目无可用 distribution（不可装） */
+ *  只按 installKind 缺席滤行（无可用 install info，服务端安装面 400 同口径）；三形（npx/uvx/binary）
+ *  均进座（Task 14 起 binary 可装，npx/uvx/binary 分流归安装决议面，GUI 不再按 kind 滤） */
 export interface AcpRegistryAgentView {
   id: string;
   name: string;
   version?: string;
   description?: string;
   installKind?: 'npx' | 'uvx' | 'binary';
+}
+
+/** install-registry op 应答（主仓 handleInstallRegistryOp 契约镜像，Task 14 安装即初始化）：
+ *  {ok:true, id, probe}——probe 信息性回执（登录缺失/握手失败是 CLI 首跑常态，不判 op 失败、
+ *  不回滚安装），loginHint 从创建条目带出供 GUI 登录指引 */
+export interface AcpRegistryInstallResultView {
+  ok: boolean;
+  /** 安装落档条目 id（=registry id 主键） */
+  id: string;
+  probe: {
+    status: ExternalAgentProbeView['status'];
+    detail?: string;
+    loginHint?: string;
+  };
 }
 
 /* ---- 外置智能体常驻会话面（external-acp P3–P5 Task 6）：/session/:id/external-sessions* 端点契约 ---- */

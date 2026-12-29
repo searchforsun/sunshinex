@@ -6814,6 +6814,10 @@ html[data-se-aa='1'] :is(.ask-dock .card-custom-card.filled, .ask-dock .card-cus
 .sx-ext-registry .sx-ext-line1 { flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .sx-ext-registry .sx-ext-line1 .sx-rc-title { flex: none; }
 .sx-ext-registry .sx-ext-line1 .sx-ext-desc { flex: none; color: var(--fg-secondary); }
+/* 初始化回执行(Task 15 安装即初始化呈现):行内小字状态——ok 绿/warn 橙,色值走既有 token 零新色 */
+.sx-ext-registry-probe { font-size: calc(12px * var(--fz)); line-height: 1.5; overflow-wrap: anywhere; }
+.sx-ext-registry-probe.ok { color: var(--ok); }
+.sx-ext-registry-probe.warn { color: var(--warn); }
 /* 原厂 logo:40px 盒,官方 glyph fill=currentColor 随主题换色(缺省暗色下黑 glyph 不可见——img 隔离文档不吃宿主 color,故 ?raw 内联) */
 .sx-ext-logo { display: inline-flex; flex: none; color: inherit; }
 .sx-ext-logo svg { width: 40px; height: 40px; display: block; }
