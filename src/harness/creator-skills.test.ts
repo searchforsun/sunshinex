@@ -83,7 +83,8 @@ test('external-agent-creator label request resolves via runtime adjudication; am
   // 'Env key'/'Env value' 同 en 异 zh 双 label 词条（mcp.field.envKey='环境键'/envValue='环境值'
   // vs agent.external.field.envKey='变量名'/envValue='变量值'），legacy 仲裁行随 McpPane 迁移删除
   // → 可判定歧义（spec §3.7 容许形态；该 skill zh 答复对此两标签回退英文）。
-  // 歧义集只许收敛不许扩大；终局消除=P4d 同 en 异 zh 组随 --keys 迁移（义务登记见批 2/批 12 报告）。
+  // 歧义集=有界回归钉面，随 legacy 目录清零进程按实测现值轮换（见下批13 'Name' 注记）；
+  // 终局消除=P4d 同 en 异 zh 组随 --keys 迁移（义务登记见批 2/批 12 报告）。
   // 'Ask' 歧义系批 12 tool.name.ask-question('提问') 与 approval.action.ask('询问') 同 en 异 zh 所致
   // （HEAD c82ebced 实测已红，非本批引入——本批按实测现值收正钉面并披露）。
   // 批13 'Name'：精确仲裁行随 NewGroupDialog 迁移删除后，旧目录小写 'name' 行兜底命中（键落
