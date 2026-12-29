@@ -31,11 +31,14 @@ export class ProcessSandbox implements ToolBackend {
     return this.runSignal;
   }
 
-  /** 中止收割:杀进程树(win32 taskkill /T /F;POSIX SIGKILL),打中止标记,摘出活表 */
+  /** 中止收割:杀进程树(win32 taskkill /T /F;POSIX SIGKILL),打中止标记,摘出活表。
+   *  树杀投递异步化:满载下 taskkill 树枚举可拖到秒级,同步等待把中止回执与收割完成耦合
+   *  (全量两轮实测把 EXEC_ABORTED 回执拖过 3.5s 断言线)——POSIX 的 SIGKILL 信号投递本就
+   *  即时返回,win32 拉齐同面;投递单发不重试,与 POSIX 单发语义一致(残留由命令自然退出收口) */
   private abortKill(child: ChildProcess): void {
     this.liveChildren.delete(child);
     if (process.platform === 'win32') {
-      spawnSync('taskkill', ['/PID', String(child.pid ?? 0), '/T', '/F'], { windowsHide: true });
+      spawn('taskkill', ['/PID', String(child.pid ?? 0), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).unref();
     } else {
       try { child.kill('SIGKILL'); } catch { /* 已退出 */ }
     }
@@ -141,11 +144,7 @@ export class ProcessSandbox implements ToolBackend {
     return new Promise((resolve) => {
       let abortedBySignal = false;
       const child = execFile(file, args, { cwd: opts?.cwd, ...(opts?.env !== undefined ? { env: opts.env } : {}), timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
-        if (abortedBySignal) {
-          // G14.2xx 立即停止:被 run 信号收割的在途命令落 EXEC_ABORTED(非 ok/超时)——转录如实显「已中止」
-          resolve(fail('EXEC_ABORTED', 'aborted by user'));
-          return;
-        }
+        if (abortedBySignal) return; // 中止回执已在信号点即落(下方 markAborted),close 回程无分类作用
         if (err) {
           const code = (err as NodeJS.ErrnoException).code;
           if (code === 'ETIMEDOUT' || (err as { killed?: boolean }).killed) {
@@ -157,7 +156,12 @@ export class ProcessSandbox implements ToolBackend {
         }
         resolve(ok({ exitCode: 0, stdout, stderr, timedOut: false }));
       });
-      this.armAbortKill(child, () => { abortedBySignal = true; });
+      // G14.2xx 立即停止:被 run 信号收割的在途命令即时刻落 EXEC_ABORTED(非 ok/超时)——
+      // 回执与树杀完成解耦(abortKill 异步投递),不等子进程退出
+      this.armAbortKill(child, () => {
+        abortedBySignal = true;
+        resolve(fail('EXEC_ABORTED', 'aborted by user'));
+      });
     });
   }
 
