@@ -18,24 +18,24 @@
   !insertmacro MUI_PAGE_FINISH
 !macroend
 
-; 运行中进程检查覆写（2026-12-29 用户实测「Sunshinex 无法关闭」重试死循环）：
-; electron-builder 26.15.3 模板 allowOnlyOneInstallerInstance.nsh 的 FIND_PROCESS/KILL_PROCESS 三处缺陷：
-;   1) PowerShell `(Get-CimInstance Win32_Process | ? {...}).Count -gt 0`：Windows PowerShell 5.1 下只有
-;      一个进程命中时 .Count 为 $null（单 CimInstance 无 Count）→ 误判「未运行」，跳过关闭；旧 uninstaller
-;      或 7z 拷贝撞上被占文件后弹出 appCannotBeClosed 重试/取消死循环（electron-builder #10454）。
-;   2) 匹配条件 `Path.StartsWith('$INSTDIR')` 无 '\' 边界（同前缀兄弟目录误命中），且不排除自身 PID
-;      （in-place uninstaller 或从安装目录运行的安装器会把自己当运行中应用）。
-;   3) 仅匹配新 $INSTDIR，per-user ↔ per-machine 升级时旧安装目录里的运行实例漏检（#10024）。
-; 覆写：`@(...)` 恒数组取 Count；根目录 = $INSTDIR + 注册表 HKCU/HKLM InstallLocation，统一加 '\' 边界；
-; 排除当前进程 PID 与发起安装器 PID（经环境变量传给 uninstaller 子进程）；交互文案沿用 electron-builder 语言串。
+; 运行中进程检查覆写（2026-12-29 二轮：原生 tasklist/taskkill，去掉 PowerShell/WMI 依赖）：
+; 首轮覆写依赖 PowerShell `Get-CimInstance Win32_Process` 路径匹配；在开启终端安全/限制 PowerShell 的机器上
+; 检查会静默失败（结果非 0/1 被当作未命中），或运行实例不在注册表/新 $INSTDIR 路径下时漏检，安装器仍会卡在
+; appCannotBeClosed 重试循环。现改为按镜像名 `${APP_EXECUTABLE_FILENAME}`（Sunshinex.exe）用系统自带
+; tasklist/findstr 探测、taskkill /F /T 关闭：
+;   - 不依赖 PowerShell/WMI/脚本执行策略；
+;   - CSV 首列锚定精确匹配镜像名：不会命中安装器自身（setup/old-uninstaller/Uninstall 名字不同），天然无自匹配；
+;   - 不受安装目录影响（旧 per-user/per-machine/自定义路径/残留目录同名进程都能命中）；
+;   - Electron 主进程与各子进程同名，一网打尽；单进程无计数陷阱（绕开 PowerShell 5.1 单对象 .Count 为 null）。
+; 交互文案沿用 electron-builder 语言串；诊断日志落 %TEMP%\sunshinex-install-check.log。
 !macro SX_CHECK_APP_FIND
-  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@($$env:SUNSHINEX_INSTALL_DIR,$$env:SUNSHINEX_PREV_USER_DIR,$$env:SUNSHINEX_PREV_MACHINE_DIR) | Where-Object { $$_ } | ForEach-Object { $$_.TrimEnd('\') + '\' }; $$me=@([int]$$env:SUNSHINEX_CHECK_PID); if ($$env:SUNSHINEX_INSTALLER_PID) { $$me += [int]$$env:SUNSHINEX_INSTALLER_PID }; $$hit=@(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop | Where-Object { $$p=$$_.Path; ($$me -notcontains [int]$$_.ProcessId) -and $$p -and (@($$roots | Where-Object { $$p.StartsWith($$_, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) }); if ($$hit.Count -gt 0) { exit 0 } else { exit 1 }"`
+  nsExec::Exec `"$SYSDIR\cmd.exe" /C tasklist /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\""`
   Pop $R0
 !macroend
 
 !macro SX_CHECK_APP_KILL
-  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@($$env:SUNSHINEX_INSTALL_DIR,$$env:SUNSHINEX_PREV_USER_DIR,$$env:SUNSHINEX_PREV_MACHINE_DIR) | Where-Object { $$_ } | ForEach-Object { $$_.TrimEnd('\') + '\' }; $$me=@([int]$$env:SUNSHINEX_CHECK_PID); if ($$env:SUNSHINEX_INSTALLER_PID) { $$me += [int]$$env:SUNSHINEX_INSTALLER_PID }; Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | Where-Object { $$p=$$_.Path; ($$me -notcontains [int]$$_.ProcessId) -and $$p -and (@($$roots | Where-Object { $$p.StartsWith($$_, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
-  Pop $R0
+  nsExec::Exec `"$SYSDIR\taskkill.exe" /F /T /IM "${APP_EXECUTABLE_FILENAME}"`
+  Pop $R1
 !macroend
 
 !macro SX_CHECK_APP_RUNNING_BODY
@@ -43,28 +43,22 @@
   Push $R0
   Push $R1
   Push $R2
+  Push $R3
 
-  System::Call 'kernel32::GetCurrentProcessId() i.R0'
-  IntFmt $R1 "%d" $R0
-  System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_CHECK_PID", t "$R1")i.R0'
-  !ifdef BUILD_UNINSTALLER
-    ReadEnvStr $R1 "SUNSHINEX_INSTALLER_PID"
-    System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_INSTALLER_PID", t "$R1")i.R0'
-  !else
-    System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_INSTALLER_PID", t "$R1")i.R0'
-  !endif
-
-  StrCpy $R0 "$INSTDIR"
-  StrCpy $R1 "$R0" 1 -1
-  StrCmp $R1 "\" 0 +2
-    StrCpy $R0 "$R0" -1
-  System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_INSTALL_DIR", t "$R0")i.R0'
-  ReadRegStr $R0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
-  System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_PREV_USER_DIR", t "$R0")i.R0'
-  ReadRegStr $R0 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
-  System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_PREV_MACHINE_DIR", t "$R0")i.R0'
+  ClearErrors
+  FileOpen $R3 "$TEMP\sunshinex-install-check.log" a
+  ${IfNot} ${Errors}
+    FileWrite $R3 "check-rev4 instdir=[$INSTDIR]$\r$\n"
+    FileClose $R3
+  ${EndIf}
 
   !insertmacro SX_CHECK_APP_FIND
+  ClearErrors
+  FileOpen $R3 "$TEMP\sunshinex-install-check.log" a
+  ${IfNot} ${Errors}
+    FileWrite $R3 " find exit=$R0$\r$\n"
+    FileClose $R3
+  ${EndIf}
   StrCmp $R0 "0" sxCheck_found_${SX_CHECK_UID}
   Goto sxCheck_done_${SX_CHECK_UID}
 
@@ -86,10 +80,22 @@
     !insertmacro SX_CHECK_APP_KILL
     Sleep 1000
     !insertmacro SX_CHECK_APP_FIND
+    ClearErrors
+    FileOpen $R3 "$TEMP\sunshinex-install-check.log" a
+    ${IfNot} ${Errors}
+      FileWrite $R3 " kill exit=$R1 find-after=$R0$\r$\n"
+      FileClose $R3
+    ${EndIf}
     StrCmp $R0 "0" 0 sxCheck_done_${SX_CHECK_UID}
     IntCmp $R2 2 sxCheck_still_${SX_CHECK_UID} sxCheck_kill_loop_${SX_CHECK_UID} sxCheck_still_${SX_CHECK_UID}
 
   sxCheck_still_${SX_CHECK_UID}:
+    ClearErrors
+    FileOpen $R3 "$TEMP\sunshinex-install-check.log" a
+    ${IfNot} ${Errors}
+      FileWrite $R3 " still-running after retries$\r$\n"
+      FileClose $R3
+    ${EndIf}
     ${If} ${Silent}
       SetErrorLevel 2
       Quit
@@ -99,7 +105,8 @@
     Quit
 
   sxCheck_done_${SX_CHECK_UID}:
-    Pop $R2
+    Pop $R3
+  Pop $R2
     Pop $R1
     Pop $R0
   !undef SX_CHECK_UID
