@@ -3,8 +3,9 @@ import { defineMessages } from '../define';
 /** CLI 帮助与 flag 校验错误族：usage 块单键双语全文（--language 行以 {languages} 占位符参数化，
  *  注册表驱动——新增语言注册进 LOCALES 即自动更新该行，usageText 调用时求值）；
  *  flag 非法值 fail-fast 报错随附 help 指引（{keys} 为违规旗标原值逗号清单）。
- *  P4c 批D（providers/channels/sunx/skills-install）与批E（serve/settings-cli/remote-hosts/mcp/
- *  external-agents/plugins/teams/skills/prompts/kb-index 命令面）同库：usage 块沿 cli.usage.text 先例
+ *  P4c 批D（providers/channels/sunx/skills-install）、批E（serve/settings-cli/remote-hosts/mcp/
+ *  external-agents/plugins/teams/skills/prompts/kb-index 命令面）与批F（headless/dir-arg/selfcheck/
+ *  rules/projects/voice-models/expose/agents/paths 命令面）同库：usage 块沿 cli.usage.text 先例
  *  单键全文，表头/ok 行/错误行走 cli.<命令>.<角色>；cli.common.* 收纳跨命令同值表头标签（同文去重）。
  *  cli.skills.noSkillsFound 的 {id} 为字面模式记号（提示用户任意技能 id 形态）——声明参数以满足
  *  占位符全集校验，调用点零参数渲染即原样显示。
@@ -111,7 +112,7 @@ export const cliMessages = defineMessages({
   'cli.common.name': {
     params: {},
     surface: 'cli',
-    context: 'CLI table head / line label "name" shared across command families (channels list table and quick-create receipt, sunx groups and templates tables)',
+    context: 'CLI table head / line label "name" shared across command families (channels list table and quick-create receipt, sunx groups and templates tables, projects list table)',
   },
 
   'cli.providers.usage': {
@@ -400,12 +401,12 @@ export const cliMessages = defineMessages({
   'cli.common.enabled': {
     params: {},
     surface: 'cli',
-    context: 'CLI table head "enabled" shared across command families (remote-hosts/mcp/external-agents/plugins/teams list tables)',
+    context: 'CLI table head "enabled" shared across command families (remote-hosts/mcp/external-agents/plugins/teams/voice-models/agents list tables)',
   },
   'cli.common.shadowed': {
     params: {},
     surface: 'cli',
-    context: 'CLI table head "shadowed" shared across command families (mcp and teams list tables)',
+    context: 'CLI table head "shadowed" shared across command families (mcp/teams/agents list tables)',
   },
   'cli.common.source': {
     params: {},
@@ -751,5 +752,213 @@ export const cliMessages = defineMessages({
     params: { name: 'string' },
     surface: 'cli',
     context: 'skills remove success receipt',
+  },
+
+  'cli.error.unrecognized': {
+    params: {},
+    surface: 'cli',
+    context: 'Error printed when CLI dispatch cannot match a top-level command (headless runner and the dir-arg guard leaf)',
+  },
+  'cli.tui.unavailable': {
+    params: {},
+    surface: 'cli',
+    context: 'Error printed when the tui command is invoked in a CLI bundle built without the interactive TUI entry',
+  },
+  'cli.dirArg.workdirPrecedence': {
+    params: { dir: 'string' },
+    surface: 'cli',
+    context: 'Warning printed when a positional directory is ignored because --workdir takes precedence; dir is the ignored positional value',
+  },
+
+  'cli.selfcheck.mcp': {
+    params: { servers: 'number', tools: 'number' },
+    surface: 'cli',
+    context: 'selfcheck MCP posture line; servers is the configured MCP server count, tools the registered mcp__-prefixed tool count',
+  },
+  'cli.selfcheck.kbReady': {
+    params: { backend: 'string', embedding: 'string', chunks: 'number' },
+    surface: 'cli',
+    context: 'selfcheck knowledge line when the knowledge base assembled; backend the vector backend name, embedding the embedding model name, chunks the loaded index chunk count',
+  },
+  'cli.selfcheck.kbNotConfigured': {
+    params: {},
+    surface: 'cli',
+    context: 'selfcheck knowledge line on machines without KB env (legal deterministic state); points at the shortest enable path',
+  },
+
+  'cli.rules.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full rules CLI usage block; consumed by the INVALID_ARG error envelope on both --json and human paths (pre-existing quirk kept verbatim)',
+  },
+  'cli.rules.notFound': {
+    params: { file: 'string' },
+    surface: 'cli',
+    context: 'rules get stdout line when no global rules file exists; file is the global AGENTS.md path',
+  },
+  'cli.rules.setOk': {
+    params: { file: 'string' },
+    surface: 'cli',
+    context: 'rules set success receipt; file is the global AGENTS.md path written',
+  },
+
+  'cli.projects.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full projects CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.projects.empty': {
+    params: {},
+    surface: 'cli',
+    context: 'projects list stdout line when the daemon workspace registry has zero entries',
+  },
+  'cli.projects.sessionsHead': {
+    params: {},
+    surface: 'cli',
+    context: 'projects list table head: sessions count column',
+  },
+  'cli.projects.addOk': {
+    params: { name: 'string', root: 'string' },
+    surface: 'cli',
+    context: 'projects add success receipt; name the display name, root the registered root',
+  },
+  'cli.projects.renameOk': {
+    params: { slug: 'string', name: 'string' },
+    surface: 'cli',
+    context: 'projects rename success receipt; slug the project slug, name the new display name',
+  },
+  'cli.projects.refs': {
+    params: { slug: 'string', count: 'number', channels: 'number' },
+    surface: 'cli',
+    context: 'projects refs receipt; slug the project slug, count the referencing session count, channels the referencing channel count',
+  },
+  'cli.projects.deleteOk': {
+    params: { slug: 'string' },
+    surface: 'cli',
+    context: 'projects delete success receipt; slug the deleted project slug',
+  },
+
+  'cli.voiceModels.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full voice-models CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.voiceModels.addOk': {
+    params: { name: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'voice-models add success receipt; scope the effective scope',
+  },
+  'cli.voiceModels.updateOk': {
+    params: { name: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'voice-models update success receipt; scope the effective scope',
+  },
+  'cli.voiceModels.removeOk': {
+    params: { name: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'voice-models remove success receipt; scope the effective scope',
+  },
+  'cli.voiceModels.enableOk': {
+    params: { name: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'voice-models enable success receipt; scope the effective scope',
+  },
+  'cli.voiceModels.disableOk': {
+    params: { name: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'voice-models disable success receipt; scope the effective scope',
+  },
+  'cli.voiceModels.testOk': {
+    params: {},
+    surface: 'cli',
+    context: 'voice-models test stdout line when the compatibility probe succeeded',
+  },
+
+  'cli.expose.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full expose CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.expose.statusLine': {
+    params: { status: 'string' },
+    surface: 'cli',
+    context: 'expose human summary labeled line: tunnel status value from the daemon snapshot',
+  },
+  'cli.expose.urlLine': {
+    params: { url: 'string' },
+    surface: 'cli',
+    context: 'expose human summary labeled line: tunnel URL, present only when the daemon reports one',
+  },
+  'cli.expose.errorLine': {
+    params: { error: 'string' },
+    surface: 'cli',
+    context: 'expose human summary labeled line: tunnel error, present only when the daemon reports one',
+  },
+  'cli.expose.customDomainEnabled': {
+    params: { host: 'string' },
+    surface: 'cli',
+    context: 'expose human summary line when the custom domain is present and enabled; host the custom domain',
+  },
+  'cli.expose.customDomainDisabled': {
+    params: { host: 'string' },
+    surface: 'cli',
+    context: 'expose human summary line when the custom domain is present but disabled; host the custom domain',
+  },
+  'cli.expose.phoneConnectedYes': {
+    params: {},
+    surface: 'cli',
+    context: 'expose human summary line when phone connectivity is reported and true',
+  },
+  'cli.expose.phoneConnectedNo': {
+    params: {},
+    surface: 'cli',
+    context: 'expose human summary line when phone connectivity is reported and false',
+  },
+
+  'cli.agents.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full agents CLI usage block printed to stderr on a usage error (human path)',
+  },
+  'cli.agents.bodyFileError': {
+    params: { file: 'string', detail: 'string' },
+    surface: 'cli',
+    context: 'agents add stderr error when --body-file cannot be read; detail the underlying fs error message',
+  },
+  'cli.agents.addOk': {
+    params: { id: 'string', scope: 'string', dir: 'string' },
+    surface: 'cli',
+    context: 'agents add success receipt; dir the agents directory the write landed in',
+  },
+  'cli.agents.removeOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'agents remove success receipt; scope the effective scope',
+  },
+  'cli.agents.enableOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'agents enable success receipt; scope the effective scope',
+  },
+  'cli.agents.disableOk': {
+    params: { id: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'agents disable success receipt; scope the effective scope',
+  },
+
+  'cli.paths.configDir': {
+    params: {},
+    surface: 'cli',
+    context: 'paths output line label: user config directory',
+  },
+  'cli.paths.specDir': {
+    params: {},
+    surface: 'cli',
+    context: 'paths output line label: spec staging directory',
+  },
+  'cli.paths.daemon': {
+    params: {},
+    surface: 'cli',
+    context: 'paths output line label: daemon discovery row (value is daemon source/pid/port or none)',
   },
 });

@@ -3,7 +3,7 @@
  * 状态/配置/启停/轮换 token 全经 daemon HTTP（daemon-client 单点），CLI 不直接操作 cloudflared。
  * 安全边界：任何输出只摘白名单摘要字段，token/customToken 永不上屏（--json 与人类文本同源脱敏）。
  */
-import { t } from '../../i18n';
+import { msg, userNotice } from '../../i18n';
 import { extractTunnelToken } from '../../config/expose-input';
 import { DaemonClientError, daemonRequest, expectOk } from '../daemon-client';
 import { emitError, emitJson } from './json-out';
@@ -15,18 +15,14 @@ export const EXPOSE_FLAG_KEYS: readonly string[] = ['json', 'host', 'token', 'cl
 /** /expose/enable 会拉起或切换隧道（daemon 侧下载/启动可达 90s+）：CLI 单次请求给足 180s，避免 30s 缺省超时误杀 */
 export const EXPOSE_ENABLE_TIMEOUT_MS = 180_000;
 
-const USAGE_EN = 'usage: sunshinex expose status [--json] | config (--host=<domain> --token=<token|install command> | --clear) [--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]';
-
 function usage(): string {
-  return t(
-    USAGE_EN,
-    '用法：sunshinex expose status [--json] | config（--host=<域名> --token=<token|整条安装命令> | --clear）[--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]',
-  );
+  return msg('cli.expose.usage');
 }
 
-/** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr（channels 同款） */
+/** 用法错：--json 给英文 usage 信封（词库 en 通道=唯一英文来源，语言无关），否则本地化 usage 走 stderr（channels 同款） */
 function invalidArg(json: boolean): number {
-  return emitError('INVALID_ARG', json ? USAGE_EN : usage(), json);
+  if (json) return emitError('INVALID_ARG', userNotice('cli.expose.usage').text, true);
+  return emitError('INVALID_ARG', usage(), json);
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -84,17 +80,17 @@ function emitSummary(summary: ExposeSummary, json: boolean): number {
     emitJson(summary);
     return 0;
   }
-  const lines: string[] = [t(`status: ${summary.status}`, `状态：${summary.status}`)];
-  if (summary.url !== undefined) lines.push(t(`url: ${summary.url}`, `地址：${summary.url}`));
-  if (summary.error !== undefined) lines.push(t(`error: ${summary.error}`, `错误：${summary.error}`));
+  const lines: string[] = [msg('cli.expose.statusLine', { status: summary.status })];
+  if (summary.url !== undefined) lines.push(msg('cli.expose.urlLine', { url: summary.url }));
+  if (summary.error !== undefined) lines.push(msg('cli.expose.errorLine', { error: summary.error }));
   if (summary.customHost !== undefined) {
-    lines.push(t(
-      `custom domain: ${summary.customHost} (${summary.customEnabled === true ? 'enabled' : 'disabled'})`,
-      `自定义域名：${summary.customHost}（${summary.customEnabled === true ? '已启用' : '已停用'}）`,
-    ));
+    // 语言相关状态尾巴（en enabled/disabled vs zh 已启用/已停用）：按态分支字面键（批D 方向分叉先例）
+    if (summary.customEnabled === true) lines.push(msg('cli.expose.customDomainEnabled', { host: summary.customHost }));
+    else lines.push(msg('cli.expose.customDomainDisabled', { host: summary.customHost }));
   }
   if (summary.phoneConnected !== undefined) {
-    lines.push(t(`phone connected: ${summary.phoneConnected ? 'yes' : 'no'}`, `手机已连接：${summary.phoneConnected ? '是' : '否'}`));
+    if (summary.phoneConnected) lines.push(msg('cli.expose.phoneConnectedYes'));
+    else lines.push(msg('cli.expose.phoneConnectedNo'));
   }
   console.log(lines.join('\n'));
   return 0;

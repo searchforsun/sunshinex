@@ -8,7 +8,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { globalAgentsPath, readGlobalAgentsText, writeGlobalAgents } from '../../harness/context/loader';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 import { loadSpecFile } from './spec-file';
@@ -16,10 +16,7 @@ import { loadSpecFile } from './spec-file';
 export const RULES_FLAG_KEYS: readonly string[] = ['file', 'spec-file', 'json', 'consume-spec'];
 
 function usage(): string {
-  return t(
-    'usage: sunshinex rules get [--json] | set (--file=<path> | --spec-file=<abs>) [--json]',
-    '用法：sunshinex rules get [--json] | set（--file=<路径> | --spec-file=<绝对路径>）[--json]',
-  );
+  return msg('cli.rules.usage');
 }
 
 function getCmd(args: string[]): number {
@@ -32,7 +29,7 @@ function getCmd(args: string[]): number {
   if (json) {
     emitJson({ ok: true, path: file, exists, content });
   } else {
-    console.log(exists ? content : t(`(no global rules file: ${file})`, `（无全局规范文件：${file}）`));
+    console.log(exists ? content : msg('cli.rules.notFound', { file }));
   }
   return 0;
 }
@@ -63,7 +60,7 @@ function setCmd(args: string[]): number {
   const target = globalAgentsPath();
   writeGlobalAgents(content);
   if (json) emitJson({ ok: true, path: target });
-  else console.log(t(`ok: global rules written (${target})`, `ok：全局规范已写入（${target}）`));
+  else console.log(msg('cli.rules.setOk', { file: target }));
   return 0;
 }
 

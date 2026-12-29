@@ -40,16 +40,17 @@ function runCli(args: string[], home: string) {
 test('i18n --labels keeps legacy UI-label lookup (zh/en) and reports missing labels', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'i18ncli-'));
   try {
-    // 'Name' 精确仲裁行随批13 NewGroupDialog 迁移删除；旧目录现存小写 'name' 行经 toLowerCase
-    // 兜底命中——键随旧目录原文落 terms['name']，'Name' 键缺席且不入 ambiguous（歧义面不扩）
+    // 'Name' 精确仲裁行随批13 NewGroupDialog 迁移删除后，旧目录小写 'name' 行曾经 toLowerCase
+    // 兜底命中（terms['name']='名称'，歧义面不扩）；该行随批F projects.ts 迁移删除（词库键
+    // cli.common.name 承接，旧目录对随之消失）→ 'Name' 落回新目录真歧义（common.field.name='名称'
+    // vs welcome.newSunx.field.name='姓名'，spec §3.7 可判定形态；终局收敛=P4d 同 en 异 zh 组消除）
     const zh = runCli(['--language=zh', 'i18n', '--json', '--labels=Name,Model,Reasoning effort,No Such Label'], home);
     assert.equal(zh.status, 0, zh.stderr);
     const zj = JSON.parse(zh.stdout ?? '') as { ok: boolean; language: string; terms: Record<string, string>; missing?: string[]; ambiguous?: string[] };
     assert.equal(zj.ok, true);
     assert.equal(zj.language, 'zh');
     assert.equal(zj.terms['Name'], undefined);
-    assert.equal(zj.terms['name'], '名称');
-    assert.equal(zj.ambiguous, undefined);
+    assert.deepEqual(zj.ambiguous, ['Name']);
     assert.equal(zj.terms['Model'], '模型');
     assert.equal(zj.terms['Reasoning effort'], '思考强度');
     assert.deepEqual(zj.missing, ['No Such Label']);

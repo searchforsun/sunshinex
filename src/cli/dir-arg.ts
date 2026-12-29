@@ -1,7 +1,7 @@
 /** CLI 路径形态与目录参数守卫叶（D101 收敛 + Q 环解：自 cli/index 下沉，消除
  *  cli/index↔commands/{run-loop,run-pipeline,serve} 值环；cli/index 原路径再导出）。 */
 import type { CliArgs } from '../entry-shared';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 路径形态判据（规格 §6.2）：绝对路径（POSIX `/` 前缀、Windows 盘符）、`.`/`..` 显式相对形态、或含路径分隔符 */
 export function isPathForm(arg: string): boolean {
@@ -27,10 +27,10 @@ export function resolveDirArg(args: CliArgs): { dir?: string; ignored?: string; 
 export function resolveCommandDir(args: CliArgs): { dir?: string; ignored?: string } | undefined {
   const d = resolveDirArg(args);
   if (d.unrecognized !== undefined) {
-    console.error(t('Unrecognized command. Run sunshinex help for usage.', '无法识别命令，使用 sunshinex help 查看使用方法'));
+    console.error(msg('cli.error.unrecognized'));
     process.exitCode = 1;
     return undefined;
   }
-  if (d.ignored !== undefined) console.warn(t(`--workdir takes precedence; ignoring positional dir ${d.ignored}`, `--workdir 优先，位置参数目录 ${d.ignored} 已忽略`));
+  if (d.ignored !== undefined) console.warn(msg('cli.dirArg.workdirPrecedence', { dir: d.ignored }));
   return { dir: d.dir, ignored: d.ignored };
 }

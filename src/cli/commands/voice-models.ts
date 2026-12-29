@@ -17,7 +17,7 @@ import { CatalogWriteError } from '../../catalog/io';
 import { listVoiceModels, removeVoiceModel, setVoiceModelEnabled, upsertVoiceModel } from '../../catalog/voice-models';
 import type { VoiceModelPatch } from '../../catalog/voice-models';
 import type { Scope } from '../../catalog/types';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { probeVoiceModel } from '../../serve/voice-models-probe';
 import { rejectRemoteRoot } from './catalog-common';
 import { emitError, emitJson } from './json-out';
@@ -36,16 +36,7 @@ const WRITE_FLAG_KEYS = ['base-url', 'model', 'mode', 'api-key', 'params-file', 
 export const VOICE_FLAG_KEYS: readonly string[] = [...WRITE_SCHEMA.value, ...WRITE_SCHEMA.bool];
 
 function usage(): string {
-  return t(
-    'usage: sunshinex voice-models list [--scope=global|project] [--root <dir>] [--json]'
-    + ' | add|update <name> [--base-url=<u>] [--model=<m>] [--mode=stream|batch] [--api-key=<k>] [--params-file=<json>] [--enabled] [--scope=global|project] [--root <dir>] [--json]'
-    + ' | add|update [<name>] --spec-file=<abs> [--consume-spec] [--scope=global|project] [--root <dir>] [--json]'
-    + ' | remove|enable|disable|test <name> [--scope=global|project] [--root <dir>] [--json]',
-    '用法：sunshinex voice-models list [--scope=global|project] [--root <目录>] [--json]'
-    + ' | add|update <名称> [--base-url=<地址>] [--model=<模型>] [--mode=stream|batch] [--api-key=<密钥>] [--params-file=<JSON 路径>] [--enabled] [--scope=global|project] [--root <目录>] [--json]'
-    + ' | add|update [<名称>] --spec-file=<绝对路径> [--consume-spec] [--scope=global|project] [--root <目录>] [--json]'
-    + ' | remove|enable|disable|test <名称> [--scope=global|project] [--root <目录>] [--json]',
-  );
+  return msg('cli.voiceModels.usage');
 }
 
 /** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
@@ -163,7 +154,7 @@ function listCmd(args: string[]): number {
     });
   } else {
     const table = new CliTable3({
-      head: ['name', 'model', 'mode', t('enabled', '启用'), 'baseUrl', 'apiKey'],
+      head: ['name', 'model', 'mode', msg('cli.common.enabled'), 'baseUrl', 'apiKey'],
       style: { head: [], border: [] },
     });
     for (const e of view.entries) {
@@ -213,10 +204,9 @@ function writeCmd(args: string[], verb: 'add' | 'update'): number {
     throw e;
   }
   if (json) emitJson({ ok: true, name, scope: target.scope });
-  else console.log(t(
-    `ok: voice model ${name} ${verb === 'add' ? 'saved' : 'updated'} (${target.scope})`,
-    `ok：语音模型 ${name} 已${verb === 'add' ? '保存' : '更新'}（${target.scope}）`,
-  ));
+  // zh 方向词序分叉（en 后缀 saved/updated vs zh 前缀已保存/已更新）：按 verb 分支字面键（批D 先例）
+  else if (verb === 'add') console.log(msg('cli.voiceModels.addOk', { name, scope: target.scope }));
+  else console.log(msg('cli.voiceModels.updateOk', { name, scope: target.scope }));
   return 0;
 }
 
@@ -237,7 +227,7 @@ function removeCmd(args: string[]): number {
     throw e;
   }
   if (json) emitJson({ ok: true, name, scope: target.scope });
-  else console.log(t(`ok: removed voice model ${name} (${target.scope})`, `ok：已移除语音模型 ${name}（${target.scope}）`));
+  else console.log(msg('cli.voiceModels.removeOk', { name, scope: target.scope }));
   return 0;
 }
 
@@ -256,10 +246,9 @@ function toggleCmd(args: string[], enabled: boolean): number {
     throw e;
   }
   if (json) emitJson({ ok: true, name, scope: target.scope, enabled });
-  else console.log(t(
-    `ok: voice model ${name} ${enabled ? 'enabled' : 'disabled'} (${target.scope})`,
-    `ok：语音模型 ${name} 已${enabled ? '启用' : '停用'}（${target.scope}）`,
-  ));
+  // zh 方向词序分叉：按 enabled 分支字面键（批D 先例）
+  else if (enabled) console.log(msg('cli.voiceModels.enableOk', { name, scope: target.scope }));
+  else console.log(msg('cli.voiceModels.disableOk', { name, scope: target.scope }));
   return 0;
 }
 
@@ -289,7 +278,7 @@ async function testCmd(args: string[]): Promise<number> {
     outcome = { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
   if (json) emitJson(outcome.ok ? { ok: true } : { ok: false, error: outcome.error ?? 'incompatible' });
-  else console.log(outcome.ok ? t('ok: voice model is compatible', 'ok：语音模型连接正常') : `failed: ${outcome.error ?? 'incompatible'}`);
+  else console.log(outcome.ok ? msg('cli.voiceModels.testOk') : `failed: ${outcome.error ?? 'incompatible'}`);
   return 0;
 }
 

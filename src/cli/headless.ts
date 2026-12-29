@@ -30,7 +30,7 @@ import { loadSettingsChain } from '../config/settings';
 import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
 import { ensureCliShim, prependShimPath } from '../config/cli-shim';
 import { sweepSpecDir } from '../config/spec-dir';
-import { parseLanguage, setLanguage, t } from '../i18n';
+import { parseLanguage, setLanguage, msg } from '../i18n';
 import path from 'node:path';
 import type { CliArgs } from '../entry-shared';
 import { resolveCommandDir } from './dir-arg';
@@ -80,7 +80,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
   // specDir 24h 残留清理（spec §2.2）：CLI 启动尽力清一次，失败不阻塞任何命令（version/help 已提前返回）
   try { sweepSpecDir(); } catch { /* best effort */ }
   if (args.command === 'unrecognized') {
-    console.error(t('Unrecognized command. Run sunshinex help for usage.', '无法识别命令，使用 sunshinex help 查看使用方法'));
+    console.error(msg('cli.error.unrecognized'));
     process.exit(1);
   }
   switch (args.command) {
@@ -170,7 +170,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       return dispatchCatalogCommand(args, I18N_FLAG_KEYS, async (rest) => runI18n(rest));
     case 'tui': {
       if (opts.runTui === undefined) {
-        console.error(t('interactive TUI is not available in this CLI bundle', '此 CLI 束不提供交互式 TUI'));
+        console.error(msg('cli.tui.unavailable'));
         console.error(usageText());
         process.exitCode = 1;
         return;

@@ -23,7 +23,7 @@ import CliTable3 from 'cli-table3';
 import { agentsDir, listAgents, removeAgent, setAgentEnabled, upsertAgent } from '../../catalog/agents';
 import type { AgentUpsertSpec } from '../../catalog/agents';
 import type { Scope } from '../../catalog/types';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { rejectRemoteRoot, runCatalogWrite } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
@@ -39,16 +39,7 @@ const SPEC_KEYS = ['id', 'name', 'description', 'memory', 'isolation', 'executor
 const ADD_RESOURCE_FLAGS = ['name', 'description', 'memory', 'no-memory', 'isolation', 'executor', 'body-file', 'model', 'effort', 'enabled', 'disabled'] as const;
 
 function printUsage(): void {
-  console.error(t(
-    'Usage: sunshinex agents list [--scope=global|project] [--root <dir>] [--json]'
-    + ' | add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<m>] [--effort=<e>] [--enabled|--disabled] [--body-file=<path>]'
-    + ' | add [<id>] --spec-file=<abs> [--consume-spec]'
-    + ' | remove|enable|disable <id> [--scope=global|project] [--root <dir>] [--json]',
-    '用法：sunshinex agents list [--scope=global|project] [--root <目录>] [--json]'
-    + ' | add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<模型>] [--effort=<强度>] [--enabled|--disabled] [--body-file=<路径>]'
-    + ' | add [<id>] --spec-file=<绝对路径> [--consume-spec]'
-    + ' | remove|enable|disable <id> [--scope=global|project] [--root <目录>] [--json]',
-  ));
+  console.error(msg('cli.agents.usage'));
 }
 
 /** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
@@ -132,7 +123,7 @@ function listCmd(args: string[]): number {
   } else {
     // 表格（cli-table3，style 清空色码沿 plugins 先例，输出保持纯文本可管道）
     const table = new CliTable3({
-      head: ['id', 'name', 'scope', t('enabled', '启用'), t('shadowed', '遮蔽')],
+      head: ['id', 'name', 'scope', msg('cli.common.enabled'), msg('cli.common.shadowed')],
       style: { head: [], border: [] },
     });
     for (const e of entries) {
@@ -203,10 +194,7 @@ function addCmd(args: string[]): number {
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
       if (json) return emitError('INVALID_ARG', `cannot read --body-file: ${bodyFile} (${detail})`, true);
-      console.error(t(
-        `error: cannot read --body-file: ${bodyFile} (${detail})`,
-        `error：--body-file 不可读：${bodyFile}（${detail}）`,
-      ));
+      console.error(msg('cli.agents.bodyFileError', { file: bodyFile, detail }));
       return 1;
     }
   }
@@ -226,10 +214,7 @@ function addCmd(args: string[]): number {
   const code = runCatalogWrite(() => upsertAgent(target.root, target.scope, id, specInput), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, id, scope: target.scope });
-  else console.log(t(
-    `ok: agent ${id} (${target.scope} ${agentsDir(target.scope, target.root)})`,
-    `ok：agent ${id}（${target.scope} ${agentsDir(target.scope, target.root)}）`,
-  ));
+  else console.log(msg('cli.agents.addOk', { id, scope: target.scope, dir: agentsDir(target.scope, target.root) }));
   return 0;
 }
 
@@ -245,7 +230,7 @@ function removeCmd(args: string[]): number {
   const code = runCatalogWrite(() => removeAgent(target.root, target.scope, id), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, id, scope: target.scope });
-  else console.log(t(`ok: removed agent ${id} (${target.scope})`, `ok：已移除 agent ${id}（${target.scope}）`));
+  else console.log(msg('cli.agents.removeOk', { id, scope: target.scope }));
   return 0;
 }
 
@@ -259,10 +244,9 @@ function toggleCmd(args: string[], enabled: boolean): number {
   const code = runCatalogWrite(() => setAgentEnabled(target.root, target.scope, id, enabled), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, id, scope: target.scope });
-  else console.log(t(
-    `ok: agent ${id} ${enabled ? 'enabled' : 'disabled'} (${target.scope})`,
-    `ok：agent ${id} 已${enabled ? '启用' : '停用'}（${target.scope}）`,
-  ));
+  // zh 方向词序分叉：按 enabled 分支字面键（批D 先例）
+  else if (enabled) console.log(msg('cli.agents.enableOk', { id, scope: target.scope }));
+  else console.log(msg('cli.agents.disableOk', { id, scope: target.scope }));
   return 0;
 }
 

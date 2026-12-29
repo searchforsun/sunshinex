@@ -9,7 +9,7 @@
 import * as path from 'node:path';
 import CliTable3 from 'cli-table3';
 import { isRemoteRoot, parseRemoteRoot } from '../../config/root-scheme';
-import { t } from '../../i18n';
+import { msg, userNotice } from '../../i18n';
 import { DaemonClientError, daemonRequest, expectOk } from '../daemon-client';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -20,18 +20,14 @@ const SCHEMA = { value: ['path', 'remote-host', 'name'], bool: ['json'] } as con
 /** projects 族旗标词汇表（headless dispatch 回填单点） */
 export const PROJECTS_FLAG_KEYS: readonly string[] = [...SCHEMA.value, ...SCHEMA.bool];
 
-const USAGE_EN = 'usage: sunshinex projects list [--json] | add (--path=<abs> | --remote-host=<host-id> --path=<abs>) [--name=<display>] [--json] | rename <slug> --name=<display> [--json] | refs <slug> [--json] | delete <slug> [--json]';
-
 function usage(): string {
-  return t(
-    USAGE_EN,
-    '用法：sunshinex projects list [--json] | add（--path=<绝对路径> | --remote-host=<主机 id> --path=<绝对路径>）[--name=<显示名>] [--json] | rename <slug> --name=<显示名> [--json] | refs <slug> [--json] | delete <slug> [--json]',
-  );
+  return msg('cli.projects.usage');
 }
 
-/** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
+/** 用法错：--json 给英文 usage 信封（词库 en 通道=唯一英文来源，语言无关），否则本地化 usage 走 stderr */
 function invalidArg(json: boolean): number {
-  return emitError('INVALID_ARG', json ? USAGE_EN : usage(), json);
+  if (json) return emitError('INVALID_ARG', userNotice('cli.projects.usage').text, true);
+  return emitError('INVALID_ARG', usage(), json);
 }
 
 function asRecord(v: unknown): Record<string, unknown> | undefined {
@@ -69,11 +65,11 @@ async function listCmd(json: boolean): Promise<number> {
     return 0;
   }
   if (entries.length === 0) {
-    console.log(t('no projects', '暂无项目'));
+    console.log(msg('cli.projects.empty'));
     return 0;
   }
   const table = new CliTable3({
-    head: ['slug', t('name', '名称'), 'root', 'kind', t('sessions', '会话')],
+    head: ['slug', msg('cli.common.name'), 'root', 'kind', msg('cli.projects.sessionsHead')],
     style: { head: [], border: [] },
   });
   for (const row of entries) {
@@ -127,7 +123,7 @@ async function addCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
     }
   }
   if (json) emitJson({ ok: true, root, slug, name });
-  else console.log(t(`ok: project ${name} (${root})`, `ok：项目 ${name}（${root}）`));
+  else console.log(msg('cli.projects.addOk', { name, root }));
   return 0;
 }
 
@@ -145,7 +141,7 @@ async function renameCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   const name = p.flags.name.trim();
   expectOk(await daemonRequest('POST', '/workspaces/rename', { slug, name }));
   if (json) emitJson({ ok: true, slug, name });
-  else console.log(t(`ok: project ${slug} display name set to "${name}"`, `ok：项目 ${slug} 显示名已设为「${name}」`));
+  else console.log(msg('cli.projects.renameOk', { slug, name }));
   return 0;
 }
 
@@ -161,7 +157,7 @@ async function refsCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   const sessions = asRecord(rec['sessions']);
   const count = typeof sessions?.['count'] === 'number' ? sessions['count'] : 0;
   const channels = Array.isArray(rec['channels']) ? rec['channels'] : [];
-  console.log(t(`project ${slug}: ${count} session(s), ${channels.length} channel(s)`, `项目 ${slug}：${count} 个会话，${channels.length} 个通道引用`));
+  console.log(msg('cli.projects.refs', { slug, count, channels: channels.length }));
   return 0;
 }
 
@@ -170,7 +166,7 @@ async function deleteCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (slug === undefined) return invalidArg(json);
   expectOk(await daemonRequest('POST', '/workspace/delete', { slug }));
   if (json) emitJson({ ok: true, slug });
-  else console.log(t(`ok: project ${slug} deleted`, `ok：项目 ${slug} 已删除`));
+  else console.log(msg('cli.projects.deleteOk', { slug }));
   return 0;
 }
 

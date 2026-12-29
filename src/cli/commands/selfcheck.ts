@@ -13,7 +13,7 @@ import { seatbeltUsable } from '../../harness/security/seatbelt';
 // arch-check-allow(R1): selfcheck 冒烟消费 TUI 冒烟常驻件（呈现面自检执行体在 tui/selfcheck-smoke；cli 是执行面入口非引擎上游层）
 import { selfcheckTuiSmoke } from '../../tui/selfcheck-smoke';
 import type { CliArgs } from '../index';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 
 /** 骨架自检：实例化 Harness 门面，聚合五大能力并打印骨架摘要 */
 export async function runSelfcheck(_args: CliArgs): Promise<void> {
@@ -46,10 +46,7 @@ export async function runSelfcheck(_args: CliArgs): Promise<void> {
     console.warn('mcp warn:', w);
   }
   const mcpToolCount = h.tools.list().filter((t) => t.name.startsWith('mcp__')).length;
-  console.log('mcp     :', t(
-    `${mcpServers.length} servers configured, ${mcpToolCount} tools registered (registry gate; empty = all denied)`,
-    `${mcpServers.length} servers configured, ${mcpToolCount} tools registered（登记制闸门，空 = 全禁）`,
-  ));
+  console.log('mcp     :', msg('cli.selfcheck.mcp', { servers: mcpServers.length, tools: mcpToolCount }));
   console.log('harness :', [h.perception, h.tools, h.security, h.sandbox, h.context, h.reactor].length, 'modules ready');
   // exec 决议观测：Windows 上「Git Bash 探测未命中」此前无任何可循线索（静默改变引号与命令集），此行把实际命中的 shell 与来源显式上屏
   const shell = resolveShell();
@@ -89,16 +86,11 @@ export async function runSelfcheck(_args: CliArgs): Promise<void> {
     console.error('knowledge:', `assembly failed: ${kbError}`);
   } else if (kb) {
     const kbStats = kb.stats();
-    console.log('knowledge:', t(
-      `kb_search ready (backend=${kbEnv.backend}, embedding=${kbEnv.embeddingModel}, index=${kbStats.chunks} chunks)`,
-      `kb_search 就绪（backend=${kbEnv.backend}，embedding=${kbEnv.embeddingModel}，索引 ${kbStats.chunks} 块）`,
-    ));
+    // embeddingModel 类型可空但装配成功（kb 非空）保证已定义；String() 保形模板插值（undefined 亦同形）
+    console.log('knowledge:', msg('cli.selfcheck.kbReady', { backend: kbEnv.backend, embedding: String(kbEnv.embeddingModel), chunks: kbStats.chunks }));
   } else {
     // D28 起索引入口在册：未配置行顺带给「配 env + kb-index 建索引」的最短启用路径（省一次翻手册）
-    console.log('knowledge:', t(
-      'not configured → kb_search degrades at call time (enable: embedding env + sunshinex kb-index, MANUAL section 2)',
-      '未配置→kb_search 调用时降级（启用：配置 embedding 环境变量 + sunshinex kb-index 建索引，见 MANUAL 第二节）',
-    ));
+    console.log('knowledge:', msg('cli.selfcheck.kbNotConfigured'));
   }
   const skillHello = h.skills.resolve('hello-sunshine', { name: 'selfcheck' });
   console.log('skills  :', `${h.skills.list().length} loaded, resolve=${skillHello.ok ? 'ok' : 'fail'}`);
