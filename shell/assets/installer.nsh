@@ -29,16 +29,17 @@
 ; 覆写：`@(...)` 恒数组取 Count；根目录 = $INSTDIR + 注册表 HKCU/HKLM InstallLocation，统一加 '\' 边界；
 ; 排除当前进程 PID 与发起安装器 PID（经环境变量传给 uninstaller 子进程）；交互文案沿用 electron-builder 语言串。
 !macro SX_CHECK_APP_FIND
-  nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@($$env:SUNSHINEX_INSTALL_DIR,$$env:SUNSHINEX_PREV_USER_DIR,$$env:SUNSHINEX_PREV_MACHINE_DIR) | Where-Object { $$_ } | ForEach-Object { $$_.TrimEnd('\') + '\' }; $$me=@([int]$$env:SUNSHINEX_CHECK_PID); if ($$env:SUNSHINEX_INSTALLER_PID) { $$me += [int]$$env:SUNSHINEX_INSTALLER_PID }; $$hit=@(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop | Where-Object { $$p=$$_.Path; ($$me -notcontains [int]$$_.ProcessId) -and $$p -and (@($$roots | Where-Object { $$p.StartsWith($$_, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) }); if ($$hit.Count -gt 0) { exit 0 } else { exit 1 }"`
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@($$env:SUNSHINEX_INSTALL_DIR,$$env:SUNSHINEX_PREV_USER_DIR,$$env:SUNSHINEX_PREV_MACHINE_DIR) | Where-Object { $$_ } | ForEach-Object { $$_.TrimEnd('\') + '\' }; $$me=@([int]$$env:SUNSHINEX_CHECK_PID); if ($$env:SUNSHINEX_INSTALLER_PID) { $$me += [int]$$env:SUNSHINEX_INSTALLER_PID }; $$hit=@(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop | Where-Object { $$p=$$_.Path; ($$me -notcontains [int]$$_.ProcessId) -and $$p -and (@($$roots | Where-Object { $$p.StartsWith($$_, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) }); if ($$hit.Count -gt 0) { exit 0 } else { exit 1 }"`
   Pop $R0
 !macroend
 
 !macro SX_CHECK_APP_KILL
-  nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@($$env:SUNSHINEX_INSTALL_DIR,$$env:SUNSHINEX_PREV_USER_DIR,$$env:SUNSHINEX_PREV_MACHINE_DIR) | Where-Object { $$_ } | ForEach-Object { $$_.TrimEnd('\') + '\' }; $$me=@([int]$$env:SUNSHINEX_CHECK_PID); if ($$env:SUNSHINEX_INSTALLER_PID) { $$me += [int]$$env:SUNSHINEX_INSTALLER_PID }; Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | Where-Object { $$p=$$_.Path; ($$me -notcontains [int]$$_.ProcessId) -and $$p -and (@($$roots | Where-Object { $$p.StartsWith($$_, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$roots=@($$env:SUNSHINEX_INSTALL_DIR,$$env:SUNSHINEX_PREV_USER_DIR,$$env:SUNSHINEX_PREV_MACHINE_DIR) | Where-Object { $$_ } | ForEach-Object { $$_.TrimEnd('\') + '\' }; $$me=@([int]$$env:SUNSHINEX_CHECK_PID); if ($$env:SUNSHINEX_INSTALLER_PID) { $$me += [int]$$env:SUNSHINEX_INSTALLER_PID }; Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue | Where-Object { $$p=$$_.Path; ($$me -notcontains [int]$$_.ProcessId) -and $$p -and (@($$roots | Where-Object { $$p.StartsWith($$_, [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
   Pop $R0
 !macroend
 
-!macro customCheckAppRunning
+!macro SX_CHECK_APP_RUNNING_BODY
+  !define SX_CHECK_UID ${__LINE__}
   Push $R0
   Push $R1
   Push $R2
@@ -64,41 +65,55 @@
   System::Call 'KERNEL32::SetEnvironmentVariableW(t "SUNSHINEX_PREV_MACHINE_DIR", t "$R0")i.R0'
 
   !insertmacro SX_CHECK_APP_FIND
-  StrCmp $R0 "0" sxCheck_found
-  Goto sxCheck_done
+  StrCmp $R0 "0" sxCheck_found_${SX_CHECK_UID}
+  Goto sxCheck_done_${SX_CHECK_UID}
 
-  sxCheck_found:
+  sxCheck_found_${SX_CHECK_UID}:
     ${If} ${isUpdated}
       Sleep 300
-      Goto sxCheck_close
+      Goto sxCheck_close_${SX_CHECK_UID}
     ${EndIf}
     ${IfNot} ${Silent}
-      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK sxCheck_close
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK sxCheck_close_${SX_CHECK_UID}
       Quit
     ${EndIf}
 
-  sxCheck_close:
+  sxCheck_close_${SX_CHECK_UID}:
     DetailPrint "$(appClosing)"
     StrCpy $R2 "0"
-  sxCheck_kill_loop:
+  sxCheck_kill_loop_${SX_CHECK_UID}:
     IntOp $R2 $R2 + 1
     !insertmacro SX_CHECK_APP_KILL
     Sleep 1000
     !insertmacro SX_CHECK_APP_FIND
-    StrCmp $R0 "0" 0 sxCheck_done
-    IntCmp $R2 2 sxCheck_still sxCheck_kill_loop sxCheck_still
+    StrCmp $R0 "0" 0 sxCheck_done_${SX_CHECK_UID}
+    IntCmp $R2 2 sxCheck_still_${SX_CHECK_UID} sxCheck_kill_loop_${SX_CHECK_UID} sxCheck_still_${SX_CHECK_UID}
 
-  sxCheck_still:
+  sxCheck_still_${SX_CHECK_UID}:
     ${If} ${Silent}
       SetErrorLevel 2
       Quit
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY sxCheck_kill_loop
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY sxCheck_kill_loop_${SX_CHECK_UID}
     SetErrorLevel 2
     Quit
 
-  sxCheck_done:
+  sxCheck_done_${SX_CHECK_UID}:
     Pop $R2
     Pop $R1
     Pop $R0
+  !undef SX_CHECK_UID
+!macroend
+
+!macro customCheckAppRunning
+  !insertmacro SX_CHECK_APP_RUNNING_BODY
+!macroend
+
+; UAC 提权内实例（all-users 安装、静默升级提权）在 installSection.nsh 中跳过 CHECK_APP_RUNNING；
+; 在 inner 启动后（.onInit → customInit，initMultiUser 之后）补做一次运行中进程检查，避免升级时
+; 旧安装目录的残留进程仍占用文件，导致随后卸载/拷贝失败并再次弹出 appCannotBeClosed。
+!macro customInit
+  ${If} ${UAC_IsInnerInstance}
+    !insertmacro SX_CHECK_APP_RUNNING_BODY
+  ${EndIf}
 !macroend
