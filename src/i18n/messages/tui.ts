@@ -19,6 +19,24 @@ import { defineMessages } from '../define';
  * - tui.status.state.* 六键经 StatusBar 的 Record<SessionStatus, MessageKey> 键表消费，
  * 　　不落 msg('键') 直参形态——generator 的 unused 参照扫描误报 unused（noun.* 同款 migration backlog），
  * 　　消费真源=StatusBar statusLabel 键表，勿按 unused 清键
+ * 批C（session 余量 + 组件长尾）新增键族：
+ * - tui.addDir/addHost.*　/add-dir /add-host 回执与缺参守卫行（session.ts）
+ * - tui.archive/delete.*　/archive /delete 会话档回执（session.ts）
+ * - tui.banner.*　横幅缺省值（banner-info）；tui.board/browse.*　列表卡空态/行态词（BoardList/BrowseList）
+ * - tui.btw.usage　/btw 用法行（session.ts）
+ * - tui.cache.*　轮首缓存未命中提示（event-route）
+ * - tui.childInspector.*　子智能体卡徽标/完成态（ChildInspector）；tui.childPanel.*　归档 detail 委派词（child-panel）
+ * - tui.entry.*　入口参数守卫与 settings 警告（entry.ts）
+ * - tui.goal.*　/goal 横幅/回执/用法/续走提示（session.ts）
+ * - tui.init.*　/init 派发回执（session.ts；派发 goal 本体属提示词面不迁，恒 t() 口径见 session.ts:1016）
+ * - tui.page.indicator　翻页指示行（OptionSelector/BrowseList/BoardList 共键）
+ * - tui.selector.*　选择卡键位提示行（OptionSelector）
+ * - tui.selfcheck.*　TUI 冒烟自检行（selfcheck-smoke）
+ * - tui.spinner.*　Spinner 相位/重连词（Spinner）
+ * - tui.terminal.*　/terminal-setup 回执行（session.ts；settingsNotFound 值含 JSON 字面量花括号，
+ * 　　interpolate 只认 {word} 形态故零替换安全）
+ * - tui.todo.*　待办进度词（TodoList）；tui.toolVerbs.*　task_wait target 兜底词（tool-verbs）
+ * - tui.session.wake*　auto-wake 上限/唤醒前缀；tui.cache.roundFirstMiss　轮首 miss 提示
  */
 export const tuiMessages = defineMessages({
   'tui.status.ledger': {
@@ -1486,5 +1504,321 @@ export const tuiMessages = defineMessages({
     params: { reason: 'string' },
     surface: 'tui',
     context: 'incomplete-stop fallback line for an unrecognized stop reason; reason is the raw enum value',
+  },
+  // ===== 批C：session.ts 余量 + 组件长尾（值与被迁 t() 调用逐字同源） =====
+  'tui.addDir.missingArg': {
+    params: {},
+    surface: 'tui',
+    context: '/add-dir guard notice when no directory path argument is given',
+  },
+  'tui.addDir.added': {
+    params: { message: 'string' },
+    surface: 'tui',
+    context: '/add-dir success receipt; message is the harness Result message',
+  },
+  'tui.addDir.failed': {
+    params: { message: 'string' },
+    surface: 'tui',
+    context: '/add-dir failure receipt; message is the harness Result error message',
+  },
+  'tui.addHost.missingArg': {
+    params: {},
+    surface: 'tui',
+    context: '/add-host guard notice when no host name argument is given',
+  },
+  'tui.addHost.added': {
+    params: { message: 'string' },
+    surface: 'tui',
+    context: '/add-host success receipt; message is the harness Result message',
+  },
+  'tui.addHost.failed': {
+    params: { message: 'string' },
+    surface: 'tui',
+    context: '/add-host failure receipt; message is the harness Result error message',
+  },
+  'tui.archive.empty': {
+    params: {},
+    surface: 'tui',
+    context: '/archive guard notice when no journaled session exists yet',
+  },
+  'tui.archive.done': {
+    params: {},
+    surface: 'tui',
+    context: '/archive success receipt',
+  },
+  'tui.banner.modelNotSet': {
+    params: {},
+    surface: 'tui',
+    context: 'startup banner fallback shown in place of the model name when none is configured',
+  },
+  'tui.board.empty': {
+    params: {},
+    surface: 'tui',
+    context: 'BoardList dim hint rendered when agent teams are empty, pointing at the Ctrl+T toggle',
+  },
+  'tui.browse.running': {
+    params: {},
+    surface: 'tui',
+    context: 'BrowseList inline state word appended to a row label while its task runs',
+  },
+  'tui.btw.usage': {
+    params: {},
+    surface: 'tui',
+    context: '/btw usage guard notice when the question argument is missing',
+  },
+  'tui.cache.roundFirstMiss': {
+    params: {},
+    surface: 'tui',
+    context: 'warn notice pushed when a round starts with zero cached tokens, hinting at an expired endpoint cache',
+  },
+  'tui.childInspector.subagent': {
+    params: {},
+    surface: 'tui',
+    context: 'ChildInspector card head badge word marking the entry as a subagent',
+  },
+  'tui.childInspector.done': {
+    params: {},
+    surface: 'tui',
+    context: 'ChildInspector card tail state word appended when the subagent finished',
+  },
+  'tui.childPanel.delegatedPrompt': {
+    params: {},
+    surface: 'tui',
+    context: 'archived spawn row detail lead word introducing the delegated prompt line',
+  },
+  'tui.delete.empty': {
+    params: {},
+    surface: 'tui',
+    context: '/delete guard notice when no journaled session exists yet',
+  },
+  'tui.delete.archiveFirst': {
+    params: {},
+    surface: 'tui',
+    context: '/delete guard notice when the current session is not archived yet',
+  },
+  'tui.delete.done': {
+    params: {},
+    surface: 'tui',
+    context: '/delete success receipt after purging the session and starting a new one',
+  },
+  'tui.entry.resumeContinueExclusive': {
+    params: {},
+    surface: 'tui',
+    context: 'startup argument error thrown when --resume and --continue are both given',
+  },
+  'tui.entry.settingsWarning': {
+    params: { warning: 'string' },
+    surface: 'tui',
+    context: 'startup stderr line per provider settings warning; warning is the warning text',
+  },
+  'tui.goal.banner': {
+    params: { goal: 'string' },
+    surface: 'tui',
+    context: 'notice echoing the /goal goal text when the verify-fix loop starts',
+  },
+  'tui.goal.done': {
+    params: { iterations: 'number', tokensUsed: 'number' },
+    surface: 'tui',
+    context: '/goal done receipt head line with iteration count and tokens used',
+  },
+  'tui.goal.incomplete': {
+    params: { status: 'string' },
+    surface: 'tui',
+    context: '/goal incomplete receipt head line; status is the raw run status; a trailing " — {error}" literal is appended at the call site when an error exists',
+  },
+  'tui.goal.resumeHint': {
+    params: {},
+    surface: 'tui',
+    context: 'hint appended to a paused /goal receipt telling the user to rerun /goal',
+  },
+  'tui.goal.usage': {
+    params: {},
+    surface: 'tui',
+    context: '/goal usage guard notice shown when no goal text follows the command',
+  },
+  'tui.init.analyzingUpdate': {
+    params: {},
+    surface: 'tui',
+    context: '/init start notice when AGENTS.md already exists and will be updated',
+  },
+  'tui.init.analyzingCreate': {
+    params: {},
+    surface: 'tui',
+    context: '/init start notice when AGENTS.md does not exist and will be generated',
+  },
+  'tui.init.writtenUpdate': {
+    params: {},
+    surface: 'tui',
+    context: '/init success receipt when an existing AGENTS.md was updated and reloaded',
+  },
+  'tui.init.writtenCreate': {
+    params: {},
+    surface: 'tui',
+    context: '/init success receipt when a new AGENTS.md was created and loaded',
+  },
+  'tui.init.notWritten': {
+    params: {},
+    surface: 'tui',
+    context: '/init failure receipt when AGENTS.md was not written and the command can be rerun',
+  },
+  'tui.memory.sessionOn': {
+    params: {},
+    surface: 'tui',
+    context: '/memory-on receipt when the session-scoped persistent-memory override is enabled',
+  },
+  'tui.memory.sessionOff': {
+    params: {},
+    surface: 'tui',
+    context: '/memory-off receipt when the session-scoped persistent-memory override is disabled',
+  },
+  'tui.page.indicator': {
+    params: { page: 'number', pages: 'number', cursor: 'number', total: 'number' },
+    surface: 'tui',
+    context: 'shared dim pagination indicator (page x/y · cursor/total) used by OptionSelector, BrowseList and BoardList',
+  },
+  'tui.plan.feedbackTextOnly': {
+    params: {},
+    surface: 'tui',
+    context: 'notice when images submitted alongside plan feedback are ignored (feedback is text-only)',
+  },
+  'tui.plan.notArmed': {
+    params: {},
+    surface: 'tui',
+    context: '/plan off guard notice when plan mode was never armed',
+  },
+  'tui.plan.off': {
+    params: {},
+    surface: 'tui',
+    context: 'notice confirming plan mode was disarmed',
+  },
+  'tui.plan.on': {
+    params: {},
+    surface: 'tui',
+    context: 'notice confirming plan mode was armed; submissions will be planned first',
+  },
+  'tui.plan.alreadyOn': {
+    params: {},
+    surface: 'tui',
+    context: 'notice when a bare /plan is issued while plan mode is already armed',
+  },
+  'tui.plan.queued': {
+    params: {},
+    surface: 'tui',
+    context: 'notice when a plan goal is queued behind the currently running task',
+  },
+  'tui.selector.hint': {
+    params: {},
+    surface: 'tui',
+    context: 'OptionSelector default dim keybinding hint line (move/select/submit/cancel)',
+  },
+  'tui.selfcheck.tuiRow': {
+    params: { messages: 'number', reply: 'string', thinking: 'number' },
+    surface: 'tui',
+    context: 'selfcheck stdout row reporting the TUI streaming smoke result (message count, reply text, thinking folds)',
+  },
+  'tui.session.waitIdleTimeout': {
+    params: {},
+    surface: 'tui',
+    context: 'error thrown by waitIdle when the session does not settle before the deadline',
+  },
+  'tui.session.mcpWarning': {
+    params: { warning: 'string' },
+    surface: 'tui',
+    context: 'warn notice per MCP server degradation warning at task start',
+  },
+  'tui.session.errorNotice': {
+    params: { message: 'string' },
+    surface: 'tui',
+    context: 'error notice head for a task-flow exception; message is the thrown error message',
+  },
+  'tui.session.softReset': {
+    params: {},
+    surface: 'tui',
+    context: 'soft reset receipt listing what was cleared and what was kept',
+  },
+  'tui.session.tasksEmpty': {
+    params: {},
+    surface: 'tui',
+    context: '/tasks receipt when no background tasks exist',
+  },
+  'tui.session.tasksListing': {
+    params: { rows: 'string' },
+    surface: 'tui',
+    context: '/tasks receipt body; rows is the prejoined tab-separated task table',
+  },
+  'tui.session.wakeLimit': {
+    params: {},
+    surface: 'tui',
+    context: 'auto-wake notice when the consecutive wake chain limit is reached without a user message',
+  },
+  'tui.session.wokenByTask': {
+    params: { name: 'string' },
+    surface: 'tui',
+    context: 'Spinner wake prefix when the waking background task has a known name',
+  },
+  'tui.session.wokenByTaskUnnamed': {
+    params: {},
+    surface: 'tui',
+    context: 'Spinner wake prefix when no waking background task has a name',
+  },
+  'tui.skills.none': {
+    params: {},
+    surface: 'tui',
+    context: '/skill guard notice when no skills are discoverable, pointing at the SKILL.md layout',
+  },
+  'tui.skills.insertQuestion': {
+    params: {},
+    surface: 'tui',
+    context: '/skill selection card question asking which skill reference to insert',
+  },
+  'tui.spinner.awaitingApproval': {
+    params: {},
+    surface: 'tui',
+    context: 'Spinner phase word while a tool call awaits approval',
+  },
+  'tui.spinner.reconnecting': {
+    params: { attempt: 'number', max: 'number' },
+    surface: 'tui',
+    context: 'Spinner line during endpoint reconnect showing attempt x/y',
+  },
+  'tui.terminal.settingsNotFound': {
+    params: {},
+    surface: 'tui',
+    context: '/terminal-setup warn notice when no Windows Terminal settings.json exists, with the VSCode keybinding JSON inline',
+  },
+  'tui.terminal.header': {
+    params: {},
+    surface: 'tui',
+    context: '/terminal-setup receipt header line',
+  },
+  'tui.terminal.failed': {
+    params: { path: 'string', message: 'string' },
+    surface: 'tui',
+    context: '/terminal-setup per-candidate failure line; message is the write error',
+  },
+  'tui.terminal.changed': {
+    params: { path: 'string', backup: 'string' },
+    surface: 'tui',
+    context: '/terminal-setup per-candidate changed line with the backup path and a restart note',
+  },
+  'tui.terminal.unchanged': {
+    params: { path: 'string' },
+    surface: 'tui',
+    context: '/terminal-setup per-candidate already-configured line',
+  },
+  'tui.todo.progressArrow': {
+    params: { done: 'number', total: 'number' },
+    surface: 'tui',
+    context: 'TodoList dim header prefix with done/total counts and the pending arrow',
+  },
+  'tui.todo.progress': {
+    params: { done: 'number', total: 'number' },
+    surface: 'tui',
+    context: 'TodoList dim trailing counter with done/total counts',
+  },
+  'tui.toolVerbs.allRunning': {
+    params: {},
+    surface: 'tui',
+    context: 'task_wait target fallback word when no explicit task ids are given',
   },
 });

@@ -303,7 +303,7 @@ export class SessionController {
       return true;
     },
     maxChain: wakeMaxChainEnv(),
-    onLimit: () => this.pushNotice(t('auto-wake limit reached (no user message in between)', '连续唤醒已达上限（期间无用户消息）')),
+    onLimit: () => this.pushNotice(msg('tui.session.wakeLimit')),
   });
   /** 唤醒轮标（Spinner 前缀，spec §6.5）：runWakeFlow 置位、closeTask 清空 */
   private wakeLabel?: string;
@@ -443,7 +443,7 @@ export class SessionController {
       this.planFeedbackMode = undefined;
       // 计划反馈为纯文本通道（拒绝理由进修订环提示词）：随行图片可见化忽略（D30 吞错收口同口径——
       // 静默丢数据即债）；纯图无文本不成提交（旧不变式「空文本组件层不成提交」被图片通道打破，此处守卫）
-      if (imgs !== undefined) this.pushNotice(t('Plan feedback is text-only — attached images were ignored', '计划反馈仅文本，随行图片已忽略'));
+      if (imgs !== undefined) this.pushNotice(msg('tui.plan.feedbackTextOnly'));
       if (text !== '') await this.confirmPlan(false, text);
       return;
     }
@@ -558,7 +558,7 @@ export class SessionController {
   async waitIdle(timeoutMs = 10000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     while (this.state.status !== 'idle' || this.pendingApproval) {
-      if (Date.now() > deadline) throw new Error(t('waitIdle timeout', 'waitIdle 超时'));
+      if (Date.now() > deadline) throw new Error(msg('tui.session.waitIdleTimeout'));
       await new Promise((r) => setTimeout(r, 20));
     }
   }
@@ -765,7 +765,7 @@ export class SessionController {
     this.notify();
     // MCP 降级警告上屏（warn 级系统消息）：服务器失败只损失该服务器工具，任务不阻断
     for (const w of this.runtime.harness.mcpWarnings()) {
-      this.pushNotice(t(`MCP warning: ${w}`, `MCP 警告：${w}`), 'warn');
+      this.pushNotice(msg('tui.session.mcpWarning', { warning: w }), 'warn');
     }
     try {
       const ctx = this.runtime.harness.context;
@@ -810,7 +810,7 @@ export class SessionController {
       this.reportIncomplete(r, 'warn');
       this.closeTask();
     } catch (e) {
-      this.pushNotice(t(`Error: ${e instanceof Error ? e.message : String(e)}`, `发生错误：${e instanceof Error ? e.message : String(e)}`), 'error');
+      this.pushNotice(msg('tui.session.errorNotice', { message: e instanceof Error ? e.message : String(e) }), 'error');
       this.flowSettle?.resolve();
       this.fullAccessConfirm = false; // 武装确认卡随状态出口清除（同 pauseConfirm 卫生口径）
       this.state = { ...this.state, status: 'error', pauseConfirm: undefined, fullAccessConfirm: false }; // 同 closeTask 状态出口清卡
@@ -836,8 +836,8 @@ export class SessionController {
   private wakePrefixOf(refs: readonly WakeRef[]): string {
     const name = refs.find((r) => r.name !== undefined)?.name;
     return name !== undefined
-      ? t(`Woken by background task ${name}`, `后台任务 ${name} 唤醒`)
-      : t('Woken by background task', '后台任务唤醒');
+      ? msg('tui.session.wokenByTask', { name })
+      : msg('tui.session.wokenByTaskUnnamed');
   }
 
   /** 板任务名解析（TUI 板投影）：wake-host 单点委托，板投影来源（this.state.board.tasks）为宿主差异面 */
@@ -860,7 +860,7 @@ export class SessionController {
     this.notify();
     try {
       this.runtime.harness.context.appendInstructionLine(`Current instruction: ${goal} (/goal)`);
-      this.pushNotice(t(`✻ /goal: ${goal}`, `✻ /goal：${goal}`));
+      this.pushNotice(msg('tui.goal.banner', { goal }));
       const r = await this.runtime.runLoop(goal, {
         ...(this.state.tier ? { tier: this.state.tier } : {}),
         ...(this.state.effort ? { effort: this.state.effort } : {}),
@@ -870,20 +870,14 @@ export class SessionController {
       const lines = (r.criteria ?? []).map((c) => `  ${c.passed ? '✓' : '✗'} ${c.id} ${c.desc}`);
       if (r.status === 'done') {
         this.pushNotice([
-          t(
-            `✻ /goal done: ${r.iterations} iteration(s) · ${r.tokensUsed} tokens`,
-            `✻ /goal 完成：${r.iterations} 轮 · ${r.tokensUsed} tokens`,
-          ),
+          msg('tui.goal.done', { iterations: r.iterations, tokensUsed: r.tokensUsed }),
           ...lines,
         ].join('\n'));
       } else {
         this.pushNotice([
-          t(
-            `✻ /goal incomplete: ${r.status}${r.error ? ` — ${r.error}` : ''}`,
-            `✻ /goal 未完成：${r.status}${r.error ? ` — ${r.error}` : ''}`,
-          ),
+          msg('tui.goal.incomplete', { status: r.status }) + (r.error ? ` — ${r.error}` : ''),
           ...(r.status === 'paused'
-            ? [t('Run /goal again to continue (the session chain keeps the context)', '重跑 /goal 可续走（会话链保留上下文）')]
+            ? [msg('tui.goal.resumeHint')]
             : []),
           ...lines,
           describeIncomplete(r.stopReason),
@@ -891,7 +885,7 @@ export class SessionController {
       }
       this.closeTask();
     } catch (e) {
-      this.pushNotice(t(`Error: ${e instanceof Error ? e.message : String(e)}`, `发生错误：${e instanceof Error ? e.message : String(e)}`), 'error');
+      this.pushNotice(msg('tui.session.errorNotice', { message: e instanceof Error ? e.message : String(e) }), 'error');
       this.flowSettle?.resolve();
       this.fullAccessConfirm = false; // 武装确认卡随状态出口清除（同 pauseConfirm 卫生口径）
       this.state = { ...this.state, status: 'error', pauseConfirm: undefined, fullAccessConfirm: false }; // 同 closeTask 状态出口清卡
@@ -989,7 +983,7 @@ export class SessionController {
     this.spawnCalls = [];
     this.pendingCalls = [];
     this.runtime.harness.context.resetSession();
-    this.pushNotice(t('Soft reset: messages, todos, session chain and compacted summary cleared; session approvals cleared (memory & ledger kept)', '软重置：消息、待办、会话链与压缩摘要已清空，会话级审批登记已清除（记忆与账本保留）'));
+    this.pushNotice(msg('tui.session.softReset'));
   }
 
   /** 斜杠命令分发面：命中内置清单走命令分支；未命中一律当普通文本派发（skills/$/# 软引用同语义，
@@ -1006,22 +1000,22 @@ export class SessionController {
       // 写盘经安全链（manual 模式经 asker 审批）；AGENTS.md 属会话开始冻结快照，assemble 不逐轮读盘——
       // 写盘后由下方 reloadContext() 刷新快照对新内容生效（中途其余改盘保持冻结，见任务收束块注释）
       if (this.state.status !== 'idle') {
-        this.pushNotice(t('A task is running; /init unavailable now', '当前有任务进行中，暂不能执行 /init'), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: 'init' }), 'warn');
         return;
       }
       const p = path.join(this.root, 'AGENTS.md');
       const existed = fs.existsSync(p);
       // 提示词属内部实现不上屏，仅一行启动提示；分析过程经工具实时流可见；fork 隔离——verbose 提示词不进会话链
-      this.pushNotice(existed ? t('/init: analyzing project, updating AGENTS.md…', '/init：分析项目，完善 AGENTS.md…') : t('/init: analyzing project, generating AGENTS.md…', '/init：分析项目，生成 AGENTS.md…'));
+      this.pushNotice(existed ? msg('tui.init.analyzingUpdate') : msg('tui.init.analyzingCreate'));
       await this.runTaskFlow(t('/init: analyze project and write AGENTS.md', '/init：分析项目并写入 AGENTS.md'), { forkInstruction: agentsInitGoal(this.root, existed, resolvePromptSlot('init-guide', this.root).body) });
       // 回执只按落盘事实（模型经安全链 write；任务中断时不虚报成功）
       const written = fs.existsSync(p);
       if (written) {
         // G 项刷新点：/init 是显式写盘者——重载快照使新内容立即可见（其余中途改盘仍冻结）
         this.runtime.harness.context.reloadContext();
-        this.pushNotice(existed ? t('AGENTS.md written (updated); reloaded into session context', '已写入 AGENTS.md（完善）：已重载入会话上下文') : t('AGENTS.md written (created); loaded into session context', '已写入 AGENTS.md（新建）：已载入会话上下文'));
+        this.pushNotice(existed ? msg('tui.init.writtenUpdate') : msg('tui.init.writtenCreate'));
       } else {
-        this.pushNotice(t('AGENTS.md not written: task incomplete, rerun /init', 'AGENTS.md 未生成：任务未完成，可重新执行 /init'), 'warn');
+        this.pushNotice(msg('tui.init.notWritten'), 'warn');
       }
       return;
     }
@@ -1035,18 +1029,15 @@ export class SessionController {
       // 与 Enter 同发 \r 不可区分，运行时只认 \x1b\r——此处把 WT 键位写好（绑定 + Alt+Enter 解绑）
       const existing = wtSettingsCandidates().filter((p) => fs.existsSync(p));
       if (existing.length === 0) {
-        this.pushNotice(t(
-          'Windows Terminal settings.json not found. VSCode: keybindings.json add {"key":"shift+enter","command":"workbench.action.terminal.sendSequence","when":"terminalFocus","args":{"text":"\\u001b\\r"}}',
-          '未找到 Windows Terminal settings.json。VSCode：keybindings.json 加 {"key":"shift+enter","command":"workbench.action.terminal.sendSequence","when":"terminalFocus","args":{"text":"\\u001b\\r"}}',
-        ), 'warn');
+        this.pushNotice(msg('tui.terminal.settingsNotFound'), 'warn');
         return;
       }
-      const lines: string[] = [t('Terminal setup (Shift+Enter newline):', '终端设置（Shift+Enter 换行）：')];
+      const lines: string[] = [msg('tui.terminal.header')];
       for (const p of existing) {
         const r = configureWindowsTerminal(p);
-        if (!r.ok) lines.push(t(`✗ ${p}: ${r.message}`, `✗ ${p}：${r.message}`));
-        else if (r.changed) lines.push(t(`✓ ${p}\n  backup: ${r.backup}\n  restart Windows Terminal to take effect`, `✓ ${p}\n  备份：${r.backup}\n  重启 Windows Terminal 后生效`));
-        else lines.push(t(`✓ ${p}: already configured`, `✓ ${p}：已配置，无需改动`));
+        if (!r.ok) lines.push(msg('tui.terminal.failed', { path: p, message: r.message }));
+        else if (r.changed) lines.push(msg('tui.terminal.changed', { path: p, backup: String(r.backup) })); // changed 分支恒有 backup（类型未收窄）——String() 保持模板插值语义
+        else lines.push(msg('tui.terminal.unchanged', { path: p }));
       }
       this.pushNotice(lines.join('\n'));
       return;
@@ -1054,39 +1045,36 @@ export class SessionController {
     if (cmd === '/add-dir') {
       const arg = text.slice(cmd.length).trim();
       if (arg === '') {
-        this.pushNotice(t('/add-dir requires a directory path', '/add-dir 需要目录路径'), 'error');
+        this.pushNotice(msg('tui.addDir.missingArg'), 'error');
         return;
       }
       const r = this.runtime.harness.addAdditionalDir(arg);
       this.pushNotice(r.ok
-        ? t(`trusted directory added: ${r.message}`, `信任目录已添加：${r.message}`)
-        : t(`failed to add directory: ${r.message}`, `信任目录添加失败：${r.message}`), r.ok ? undefined : 'error');
+        ? msg('tui.addDir.added', { message: r.message })
+        : msg('tui.addDir.failed', { message: r.message }), r.ok ? undefined : 'error');
       return;
     }
     if (cmd === '/add-host') {
       const arg = text.slice(cmd.length).trim();
       if (arg === '') {
-        this.pushNotice(t('/add-host requires a host name', '/add-host 需要主机名'), 'error');
+        this.pushNotice(msg('tui.addHost.missingArg'), 'error');
         return;
       }
       const r = this.runtime.harness.addAdditionalHost(arg);
       this.pushNotice(r.ok
-        ? t(`allowed network host added: ${r.message}`, `网络放行域名已添加：${r.message}`)
-        : t(`failed to add host: ${r.message}`, `网络放行域名添加失败：${r.message}`), r.ok ? undefined : 'error');
+        ? msg('tui.addHost.added', { message: r.message })
+        : msg('tui.addHost.failed', { message: r.message }), r.ok ? undefined : 'error');
       return;
     }
     if (cmd === '/tasks') {
       // 后台任务表（规格 D7，对标 CC /tasks）：id/kind/status/label + 输出路径；模型可 read 查看输出、task_wait 等待到终态、task_stop 停止
       const list = this.runtime.harness.tasks.list();
       if (list.length === 0) {
-        this.pushNotice(t('No background tasks.', '暂无后台任务。'));
+        this.pushNotice(msg('tui.session.tasksEmpty'));
         return;
       }
       const rows = list.map((x) => `${x.id}\t${x.kind}\t${x.status}\t${x.label}\t(output: ${x.outputFilePath})`);
-      this.pushNotice(t(
-        `Background tasks:\n${rows.join('\n')}\nInspect output with read; wait for completion with the task_wait tool; stop with the task_stop tool.`,
-        `后台任务：\n${rows.join('\n')}\n输出可用 read 查看；可用 task_wait 工具等待到终态；可用 task_stop 工具停止。`,
-      ));
+      this.pushNotice(msg('tui.session.tasksListing', { rows: rows.join('\n') }));
       return;
     }
     if (cmd === '/skill') {
@@ -1095,16 +1083,16 @@ export class SessionController {
     }
     if (cmd === '/archive') {
       if (this.state.status !== 'idle') {
-        this.pushNotice(t('A task is running; /archive unavailable now', '当前有任务进行中，暂不能执行 /archive'), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: 'archive' }), 'warn');
         return;
       }
       const jid = this.journal?.currentId;
       if (jid === undefined) {
-        this.pushNotice(t('Nothing to archive yet', '暂无可归档的会话档'), 'warn');
+        this.pushNotice(msg('tui.archive.empty'), 'warn');
         return;
       }
       markSessionArchived(resolveDataDir(this.root), jid, true);
-      this.pushNotice(t('Session archived', '已归档'));
+      this.pushNotice(msg('tui.archive.done'));
       return;
     }
     if (cmd === '/unarchive') {
@@ -1115,23 +1103,23 @@ export class SessionController {
     }
     if (cmd === '/delete') {
       if (this.state.status !== 'idle') {
-        this.pushNotice(t('A task is running; /delete unavailable now', '当前有任务进行中，暂不能执行 /delete'), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: 'delete' }), 'warn');
         return;
       }
       const jid = this.journal?.currentId;
       if (jid === undefined) {
-        this.pushNotice(t('Nothing to delete yet', '暂无可删除的会话档'), 'warn');
+        this.pushNotice(msg('tui.delete.empty'), 'warn');
         return;
       }
       const dataDir = resolveDataDir(this.root);
       if (readSessionMeta(dataDir, jid).archived !== true) {
-        this.pushNotice(t('Archive first (/archive), then /delete', '先归档（/archive）再删除'), 'warn');
+        this.pushNotice(msg('tui.delete.archiveFirst'), 'warn');
         return;
       }
       purgeSession(dataDir, jid);
       purgeSideJournals(dataDir, jid); // 清全家（2026-10-31 终审裁定）:side 辅助档随父档（daemon 命令通道同款,原 TUI 漏=孤儿 side 档残留列表滤除面之外不可达）
       this.softResetToNewSession();
-      this.pushNotice(t('Session deleted; started a new session', '已删除，已开新会话'));
+      this.pushNotice(msg('tui.delete.done'));
       return;
     }
     if (cmd === '/new') {
@@ -1184,7 +1172,7 @@ export class SessionController {
       // 恢复入口（规格 §6/D6）：无参选择卡（mtime 降序 + 首条输入摘要）；>8 条 filterable 全量卡（筛选在渲染层）；翻页统一渲染层滑窗（2026-09-30 口径）
       // 带参形态命令词命中同分支（尾参忽略）；流程体迁拆分件 commands-session
       if (this.state.status !== 'idle') {
-        this.pushNotice(t('A task is running; /resume unavailable now', '当前有任务进行中，暂不能执行 /resume'), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: 'resume' }), 'warn');
         return;
       }
       await resumeFlow(this);
@@ -1194,12 +1182,12 @@ export class SessionController {
       // G14.29 辅助问答（对标 Codex /side /btw）：fork 整档旁路 + 隔离一轮，答案旁白落屏不进主链；
       // idle 守卫沿 /resume 先例；问题为自由文本尾参（命令词命中分支，尾参即问题文本）
       if (this.state.status !== 'idle') {
-        this.pushNotice(t('A task is running; /btw unavailable now', '当前有任务进行中，暂不能执行 /btw'), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: 'btw' }), 'warn');
         return;
       }
       const question = text.slice(cmd.length).trim();
       if (question === '') {
-        this.pushNotice(t('Usage: /btw <question>', '用法：/btw <问题>'), 'warn');
+        this.pushNotice(msg('tui.btw.usage'), 'warn');
         return;
       }
       await btwFlow(this, question);
@@ -1208,7 +1196,7 @@ export class SessionController {
     if (cmd === '/rewind' || cmd === '/fork') {
       // 会话回退/分叉（rewind/fork 规格 §7）：idle 守卫沿 /resume 先例，运行中拒绝——流程体迁拆分件 commands-session
       if (this.state.status !== 'idle') {
-        this.pushNotice(t('A task is running; ' + cmd + ' unavailable now', '当前有任务进行中，暂不能执行 ' + cmd), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: cmd.slice(1) }), 'warn');
         return;
       }
       await branchFlow(this, cmd === '/rewind' ? 'rewind' : 'fork');
@@ -1241,20 +1229,20 @@ export class SessionController {
       const arg = text.slice(cmd.length).trim();
       if (arg === 'off') {
         if (!this.planArmed) {
-          this.pushNotice(t('Not in plan mode', '当前不在计划模式'), 'warn');
+          this.pushNotice(msg('tui.plan.notArmed'), 'warn');
           return;
         }
         if (this.state.status === 'running') void this.interrupt(); // 放弃在途(调研/挂卡阻塞)——回输入态
         this.planArmed = false;
-        this.pushNotice(t('Left plan mode', '已退出计划模式'));
+        this.pushNotice(msg('tui.plan.off'));
         return;
       }
       const wasArmed = this.planArmed;
       this.planArmed = true;
       if (!wasArmed) {
-        this.pushNotice(t('Plan mode on — submissions will be planned first (/plan off to leave)', '已进入计划模式：提交将先规划再确认实施（/plan off 退出）'));
+        this.pushNotice(msg('tui.plan.on'));
       } else if (!arg) {
-        this.pushNotice(t('Already in plan mode', '已处于计划模式'));
+        this.pushNotice(msg('tui.plan.alreadyOn'));
       }
       if (!arg) return; // 裸 /plan=只武装不提交
       // 挂卡期:新目标=放弃当前卡,中断后按新目标重新规划
@@ -1265,7 +1253,7 @@ export class SessionController {
       if (this.state.status !== 'idle') {
         // 运行中(普通任务/调研轮):不中断在途工作,目标入队——收口经 armed 拦截转规划
         this.kernel.steerEnqueue(arg);
-        this.pushNotice(t('Queued — planning will start when the current task finishes', '已入队：当前任务收口后将先规划'));
+        this.pushNotice(msg('tui.plan.queued'));
         return;
       }
       this.runtime.harness.security.enterModeOverride('read-only');
@@ -1275,16 +1263,13 @@ export class SessionController {
     }
     if (cmd === '/goal') {
       if (this.state.status !== 'idle') {
-        this.pushNotice(t('A task is running; /goal unavailable now', '当前有任务进行中，暂不能执行 /goal'), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: 'goal' }), 'warn');
         return;
       }
       // 模板为内部装配机制（规格 2026-09-16-goal-template D1/D5）：/goal 后一切即目标文本，恒走缺省标准环
       const goal = text.slice(cmd.length).trim();
       if (!goal) {
-        this.pushNotice(t(
-          'Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (验收标准：t1=…)',
-          '用法：/goal <目标>——运行验收修正环，直至目标条件满足；目标用一句可度量的终态描述（如 /goal src/auth 测试全绿），复杂目标可内嵌多判据（验收标准：t1=…）',
-        ), 'warn');
+        this.pushNotice(msg('tui.goal.usage'), 'warn');
         return;
       }
       await this.runGoalFlow(goal);
@@ -1298,12 +1283,12 @@ export class SessionController {
     if (cmd === '/memory-on' || cmd === '/memory-off') {
       const on = cmd === '/memory-on';
       if (this.state.status !== 'idle') {
-        this.pushNotice(t(`A task is running; ${cmd} unavailable now`, `当前有任务进行中，暂不能执行 ${cmd}`), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: cmd.slice(1) }), 'warn');
         return;
       }
       this.memoryOverride = on;
       setMemorySessionOverride(on); // 会话内覆盖单点：提取/注入/写闸门逐次判门读取（§7 控制面）
-      this.pushNotice(t(`Persistent memory ${on ? 'on' : 'off'} for this session (persist with the SUNSHINEX_AUTO_MEMORY env var)`, `本会话持久记忆已${on ? '开启' : '关闭'}（持久化请设环境变量 SUNSHINEX_AUTO_MEMORY）`));
+      this.pushNotice(on ? msg('tui.memory.sessionOn') : msg('tui.memory.sessionOff'));
       return;
     }
     // G14.95 / 前缀未匹配任何命令 → 当普通文本(与 GUI 同语义):模型自主判断
@@ -1321,14 +1306,14 @@ export class SessionController {
    *  （用户补意图后提交——模型经清单+skill 工具软加载）；>8 项 filterable 保留 */
   private async skillFlow(): Promise<void> {
     if (this.state.status !== 'idle') {
-      this.pushNotice(t('A task is running; /skill unavailable now', '当前有任务进行中，暂不能执行 /skill'), 'warn');
+      this.pushNotice(msg('tui.common.busyCommand', { cmd: 'skill' }), 'warn');
       return;
     }
     const manifests = [...this.runtime.harness.skills.list()].sort((a, b) =>
       a.name === b.name ? (a.id < b.id ? -1 : 1) : a.name < b.name ? -1 : 1,
     );
     if (manifests.length === 0) {
-      this.pushNotice(t('No skills available — add .sunshinex/skills/<id>/SKILL.md', '暂无可用技能——放置 SKILL.md 到 .sunshinex/skills/<id>/ 目录'), 'warn');
+      this.pushNotice(msg('tui.skills.none'), 'warn');
       return;
     }
     const labelToId = new Map<string, string>();
@@ -1338,7 +1323,7 @@ export class SessionController {
       return { label, description: m.description.length > 128 ? `${m.description.slice(0, 128)}…` : m.description };
     });
     const answer = await this.askUser({
-      question: t('Insert which skill reference? (type to filter)', '插入哪个技能引用？（输入即筛选）'),
+      question: msg('tui.skills.insertQuestion'),
       options,
       ...(options.length > 8 ? { filterable: true } as const : {}),
     });

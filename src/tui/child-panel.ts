@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { SessionEvent } from '../types';
 import { toolCallLine } from './tool-verbs';
 import { commandActivityLabel, commandRunningText, localizeCommandResultText, looksLikeCompactResult } from './command-entry';
@@ -243,7 +243,7 @@ function archiveInto(ctrl: SessionController, pending: { seq: number; base: stri
   //（与 done 事件去重同口径——流式正文 includes 终稿即跳过）
   const transcriptText = child.transcript.filter((l) => l.kind === 'text').map((l) => l.text).join('\n');
   const detail = [
-    ...(prompt ? [`⏺ ${t('delegated prompt', '委派提示词')}：${serializeMultiline(prompt)}`] : []),
+    ...(prompt ? [`⏺ ${msg('tui.childPanel.delegatedPrompt')}：${serializeMultiline(prompt)}`] : []),
     // 完整时间线随 detail 折入（归档子智能体与运行中/主 agent 同构，Tab 展开时间线）——
     // 结构行序列化与 ChildInspector archived 分流互为镜像：result 行 ⎿ ✓/✗（多行输出续行缩进折入）、
     // call 行原样（首词动词分流还原）、text 行原样、thinking 行 ✻ 摘要 + 4 空格缩进 detail 续行

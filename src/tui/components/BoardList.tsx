@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { theme } from '../theme';
 
 /** 任务板行（Ctrl+T 任务视图，spec §10.3）：由 TuiState.board 经 boardRows（use-board-keys.ts 单点）派生——
@@ -23,7 +23,7 @@ export function BoardList({ rows, cursor }: { rows: BoardRow[]; cursor: number }
   if (rows.length === 0) {
     return (
       <Box flexDirection="column" borderStyle="round" borderColor={theme.accent} paddingX={1}>
-        <Text dimColor>{t('(agent teams empty — Ctrl+T to toggle)', '（智能体团队为空——Ctrl+T 切换）')}</Text>
+        <Text dimColor>{msg('tui.board.empty')}</Text>
       </Box>
     );
   }
@@ -43,7 +43,7 @@ export function BoardList({ rows, cursor }: { rows: BoardRow[]; cursor: number }
         );
       })}
       {pages > 1 ? (
-        <Text dimColor>{t(`page ${page + 1}/${pages} · ${cursor + 1}/${rows.length}`, `第 ${page + 1}/${pages} 页 · ${cursor + 1}/${rows.length}`)}</Text>
+        <Text dimColor>{msg('tui.page.indicator', { page: page + 1, pages, cursor: cursor + 1, total: rows.length })}</Text>
       ) : null}
     </Box>
   );

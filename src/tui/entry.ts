@@ -18,7 +18,7 @@ import { ModelSwitcher } from '../model/catalog';
 import { flagList, resolveWorktreeLaunchRoot } from '../entry-shared';
 import { parseEffort } from '../model/adapter';
 import type { CliArgs } from '../entry-shared';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 读根 package.json 版本（失败回退 undefined，由 buildBannerInfo 兜底） */
 function readPackageVersion(): string | undefined {
@@ -34,7 +34,7 @@ function readPackageVersion(): string | undefined {
 /** --resume 启动旗标判据：与 --continue 同传 fail-fast（前者弹选择卡、后者直取最近，择一语义） */
 export function resolveResumeFlag(args: CliArgs): boolean {
   if (args.flags.resume !== undefined && args.flags['continue'] === true) {
-    throw new Error(t('--resume and --continue are mutually exclusive: --resume opens the session picker, --continue resumes the latest directly', '--resume 与 --continue 互斥：--resume 弹会话选择卡，--continue 直接续接最近会话'));
+    throw new Error(msg('tui.entry.resumeContinueExclusive'));
   }
   return args.flags.resume === true;
 }
@@ -76,7 +76,7 @@ export async function runTui(args: CliArgs): Promise<void> {
   // 多源多模型装配（settings providers 键 → /model 选择卡数据面）：切换器在场即为主模型适配器，
   // /model 换内芯即时贯通 reactor/子智能体/压缩；warnings 经 stderr 双语透出（外观通道，库内零打印）
   const providers = loadProviders(launchRoot);
-  for (const w of providers.warnings) console.error(t(`settings warning: ${w}`, `settings 警告：${w}`));
+  for (const w of providers.warnings) console.error(msg('tui.entry.settingsWarning', { warning: w }));
   // 模型档位（用户级会话参数，对标 Claude Code 的模型选择）：--tier 优先，SUNSHINEX_TIER 兜底；/model-tier 可会话内切换
   const tier = parseTier(args.flags.tier) ?? parseTier(process.env.SUNSHINEX_TIER);
   // 缺省思考强度（请求级参数，--effort > SUNSHINEX_REASONING_EFFORT）：/model-effort 可会话内切换

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Box, Text } from 'ink';
 import { formatDuration, formatTokens } from '../format';
 import { ActiveCall, LiveTaskPhase, RetryNotice } from '../task-state';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { displayWidth, elideByWidth } from '../text-band';
 import { theme } from '../theme';
 
@@ -69,7 +69,7 @@ export function Spinner({ startedAt, tokens, label, steps, phase = 'thinking', c
               {params ? ' ' + elideByWidth(params, Math.max(16, columns - 10 - displayWidth(`[${verb}]`))) : ''}{' '}
               <Text dimColor>
                 {params !== '' || phase === 'tool-awaiting' ? '· ' : ''}
-                {phase === 'tool-awaiting' ? t('awaiting approval', '等待审批') + (params !== '' ? ' · ' : '') : ''}
+                {phase === 'tool-awaiting' ? msg('tui.spinner.awaitingApproval') + (params !== '' ? ' · ' : '') : ''}
                 {formatDuration(Math.max(0, Math.round((Date.now() - c.startedAt) / 1000)))}
               </Text>
             </Text>
@@ -79,7 +79,7 @@ export function Spinner({ startedAt, tokens, label, steps, phase = 'thinking', c
     );
   }
   const head = retry !== undefined
-    ? t(`Reconnecting ${retry.attempt}/${retry.max}`, `重连中 ${retry.attempt}/${retry.max}`)
+    ? msg('tui.spinner.reconnecting', { attempt: retry.attempt, max: retry.max })
     : `${verb}…`;
   return (
     <Text color={theme.accent} dimColor>

@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { theme } from '../theme';
 import { formatDuration } from '../format';
 
@@ -37,7 +37,7 @@ export function BrowseList({ rows, cursor }: { rows: BrowseRow[]; cursor: number
             <Text dimColor={selected}>{selected ? '❯ ' : '  '}</Text>
             {r.running ? (
               <Text color={selected ? undefined : theme.accent}>
-                {`[${r.label}]`} {t('running', '运行中')}
+                {`[${r.label}]`} {msg('tui.browse.running')}
               </Text>
             ) : (
               <Text color={selected ? undefined : 'gray'}>
@@ -51,7 +51,7 @@ export function BrowseList({ rows, cursor }: { rows: BrowseRow[]; cursor: number
         );
       })}
       {pages > 1 ? (
-        <Text dimColor>{t(`page ${page + 1}/${pages} · ${cursor + 1}/${rows.length}`, `第 ${page + 1}/${pages} 页 · ${cursor + 1}/${rows.length}`)}</Text>
+        <Text dimColor>{msg('tui.page.indicator', { page: page + 1, pages, cursor: cursor + 1, total: rows.length })}</Text>
       ) : null}
     </Box>
   );

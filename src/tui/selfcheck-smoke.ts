@@ -8,7 +8,7 @@ import { ChatRequest, ChatResult } from '../types';
 import { ModelAdapter, UsageHooks } from '../model/adapter';
 import { SessionController } from './session';
 import { stripAnsi } from './md-ansi';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 自检用流式适配器：合成 reasoning → token 逐字流 → usage 上报（离线、零网络，驱动流式管线冒烟） */
 class SelfcheckStreamAdapter implements ModelAdapter {
@@ -38,8 +38,5 @@ export async function selfcheckTuiSmoke(): Promise<void> {
   if (tuiThink < 1) throw new Error('tui 思考折叠未生效');
   if (tuiState.metrics.turnTokens !== 3) throw new Error(`tui 本轮 tokens 异常：${tuiState.metrics.turnTokens}`);
   // 流式正文即最终正文（function calling：token 增量承载纯正文，无协议骨架过滤层）
-  console.log('tui     :', t(
-    `streaming pipeline OK (${tuiState.messages.length} messages; reply "${tuiReply}"; thinking folds ${tuiThink})`,
-    `流式管线 OK（${tuiState.messages.length} 条消息；答复「${tuiReply}」；思考折叠 ${tuiThink} 段）`,
-  ));
+  console.log('tui     :', msg('tui.selfcheck.tuiRow', { messages: tuiState.messages.length, reply: tuiReply, thinking: tuiThink }));
 }

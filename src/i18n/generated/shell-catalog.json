@@ -16656,6 +16656,54 @@
         "text": "正在等待后台命令"
       }
     },
+    "tui.addDir.added": {
+      "en": {
+        "text": "trusted directory added: {message}"
+      },
+      "zh": {
+        "text": "信任目录已添加：{message}"
+      }
+    },
+    "tui.addDir.failed": {
+      "en": {
+        "text": "failed to add directory: {message}"
+      },
+      "zh": {
+        "text": "信任目录添加失败：{message}"
+      }
+    },
+    "tui.addDir.missingArg": {
+      "en": {
+        "text": "/add-dir requires a directory path"
+      },
+      "zh": {
+        "text": "/add-dir 需要目录路径"
+      }
+    },
+    "tui.addHost.added": {
+      "en": {
+        "text": "allowed network host added: {message}"
+      },
+      "zh": {
+        "text": "网络放行域名已添加：{message}"
+      }
+    },
+    "tui.addHost.failed": {
+      "en": {
+        "text": "failed to add host: {message}"
+      },
+      "zh": {
+        "text": "网络放行域名添加失败：{message}"
+      }
+    },
+    "tui.addHost.missingArg": {
+      "en": {
+        "text": "/add-host requires a host name"
+      },
+      "zh": {
+        "text": "/add-host 需要主机名"
+      }
+    },
     "tui.agents.disabled": {
       "en": {
         "text": "ok: subagent {id} disabled ({scope}); takes effect on next assembly"
@@ -16792,6 +16840,22 @@
         "text": "Esc 同效"
       }
     },
+    "tui.archive.done": {
+      "en": {
+        "text": "Session archived"
+      },
+      "zh": {
+        "text": "已归档"
+      }
+    },
+    "tui.archive.empty": {
+      "en": {
+        "text": "Nothing to archive yet"
+      },
+      "zh": {
+        "text": "暂无可归档的会话档"
+      }
+    },
     "tui.ask.hintCustom": {
       "en": {
         "text": "type your answer · enter submit · esc back to options"
@@ -16814,6 +16878,46 @@
       },
       "zh": {
         "text": "问询"
+      }
+    },
+    "tui.banner.modelNotSet": {
+      "en": {
+        "text": "not set"
+      },
+      "zh": {
+        "text": "未配置"
+      }
+    },
+    "tui.board.empty": {
+      "en": {
+        "text": "(agent teams empty — Ctrl+T to toggle)"
+      },
+      "zh": {
+        "text": "（智能体团队为空——Ctrl+T 切换）"
+      }
+    },
+    "tui.browse.running": {
+      "en": {
+        "text": "running"
+      },
+      "zh": {
+        "text": "运行中"
+      }
+    },
+    "tui.btw.usage": {
+      "en": {
+        "text": "Usage: /btw <question>"
+      },
+      "zh": {
+        "text": "用法：/btw <问题>"
+      }
+    },
+    "tui.cache.roundFirstMiss": {
+      "en": {
+        "text": "Round-first prompt cache miss (0 cached): the endpoint cache may have expired (TTL); correctness is not affected"
+      },
+      "zh": {
+        "text": "轮首缓存未命中（cached=0）：端点缓存可能已过期（TTL），不影响正确性"
       }
     },
     "tui.catalog.listingFailed": {
@@ -16878,6 +16982,30 @@
       },
       "zh": {
         "text": "{noun}写入失败：{error}"
+      }
+    },
+    "tui.childInspector.done": {
+      "en": {
+        "text": "done"
+      },
+      "zh": {
+        "text": "完成"
+      }
+    },
+    "tui.childInspector.subagent": {
+      "en": {
+        "text": "subagent"
+      },
+      "zh": {
+        "text": "子智能体"
+      }
+    },
+    "tui.childPanel.delegatedPrompt": {
+      "en": {
+        "text": "delegated prompt"
+      },
+      "zh": {
+        "text": "委派提示词"
       }
     },
     "tui.clipboard.noImage": {
@@ -17038,6 +17166,86 @@
       },
       "zh": {
         "text": "智能体团队清单"
+      }
+    },
+    "tui.delete.archiveFirst": {
+      "en": {
+        "text": "Archive first (/archive), then /delete"
+      },
+      "zh": {
+        "text": "先归档（/archive）再删除"
+      }
+    },
+    "tui.delete.done": {
+      "en": {
+        "text": "Session deleted; started a new session"
+      },
+      "zh": {
+        "text": "已删除，已开新会话"
+      }
+    },
+    "tui.delete.empty": {
+      "en": {
+        "text": "Nothing to delete yet"
+      },
+      "zh": {
+        "text": "暂无可删除的会话档"
+      }
+    },
+    "tui.entry.resumeContinueExclusive": {
+      "en": {
+        "text": "--resume and --continue are mutually exclusive: --resume opens the session picker, --continue resumes the latest directly"
+      },
+      "zh": {
+        "text": "--resume 与 --continue 互斥：--resume 弹会话选择卡，--continue 直接续接最近会话"
+      }
+    },
+    "tui.entry.settingsWarning": {
+      "en": {
+        "text": "settings warning: {warning}"
+      },
+      "zh": {
+        "text": "settings 警告：{warning}"
+      }
+    },
+    "tui.goal.banner": {
+      "en": {
+        "text": "✻ /goal: {goal}"
+      },
+      "zh": {
+        "text": "✻ /goal：{goal}"
+      }
+    },
+    "tui.goal.done": {
+      "en": {
+        "text": "✻ /goal done: {iterations} iteration(s) · {tokensUsed} tokens"
+      },
+      "zh": {
+        "text": "✻ /goal 完成：{iterations} 轮 · {tokensUsed} tokens"
+      }
+    },
+    "tui.goal.incomplete": {
+      "en": {
+        "text": "✻ /goal incomplete: {status}"
+      },
+      "zh": {
+        "text": "✻ /goal 未完成：{status}"
+      }
+    },
+    "tui.goal.resumeHint": {
+      "en": {
+        "text": "Run /goal again to continue (the session chain keeps the context)"
+      },
+      "zh": {
+        "text": "重跑 /goal 可续走（会话链保留上下文）"
+      }
+    },
+    "tui.goal.usage": {
+      "en": {
+        "text": "Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (验收标准：t1=…)"
+      },
+      "zh": {
+        "text": "用法：/goal <目标>——运行验收修正环，直至目标条件满足；目标用一句可度量的终态描述（如 /goal src/auth 测试全绿），复杂目标可内嵌多判据（验收标准：t1=…）"
       }
     },
     "tui.help.desc.add-dir": {
@@ -17808,6 +18016,46 @@
         "text": "待办"
       }
     },
+    "tui.init.analyzingCreate": {
+      "en": {
+        "text": "/init: analyzing project, generating AGENTS.md…"
+      },
+      "zh": {
+        "text": "/init：分析项目，生成 AGENTS.md…"
+      }
+    },
+    "tui.init.analyzingUpdate": {
+      "en": {
+        "text": "/init: analyzing project, updating AGENTS.md…"
+      },
+      "zh": {
+        "text": "/init：分析项目，完善 AGENTS.md…"
+      }
+    },
+    "tui.init.notWritten": {
+      "en": {
+        "text": "AGENTS.md not written: task incomplete, rerun /init"
+      },
+      "zh": {
+        "text": "AGENTS.md 未生成：任务未完成，可重新执行 /init"
+      }
+    },
+    "tui.init.writtenCreate": {
+      "en": {
+        "text": "AGENTS.md written (created); loaded into session context"
+      },
+      "zh": {
+        "text": "已写入 AGENTS.md（新建）：已载入会话上下文"
+      }
+    },
+    "tui.init.writtenUpdate": {
+      "en": {
+        "text": "AGENTS.md written (updated); reloaded into session context"
+      },
+      "zh": {
+        "text": "已写入 AGENTS.md（完善）：已重载入会话上下文"
+      }
+    },
     "tui.input.placeholder.approval": {
       "en": {
         "text": "Awaiting approval: y approve once / a allow for session / n deny"
@@ -18121,6 +18369,22 @@
         "text": "选择要删除的记忆（Space 勾选，Enter 批量删除；输入即筛选）"
       }
     },
+    "tui.memory.sessionOff": {
+      "en": {
+        "text": "Persistent memory off for this session (persist with the SUNSHINEX_AUTO_MEMORY env var)"
+      },
+      "zh": {
+        "text": "本会话持久记忆已关闭（持久化请设环境变量 SUNSHINEX_AUTO_MEMORY）"
+      }
+    },
+    "tui.memory.sessionOn": {
+      "en": {
+        "text": "Persistent memory on for this session (persist with the SUNSHINEX_AUTO_MEMORY env var)"
+      },
+      "zh": {
+        "text": "本会话持久记忆已开启（持久化请设环境变量 SUNSHINEX_AUTO_MEMORY）"
+      }
+    },
     "tui.memory.stateOff": {
       "en": {
         "text": "Persistent memory: OFF"
@@ -18297,6 +18561,22 @@
         "text": "模型未变更"
       }
     },
+    "tui.page.indicator": {
+      "en": {
+        "text": "page {page}/{pages} · {cursor}/{total}"
+      },
+      "zh": {
+        "text": "第 {page}/{pages} 页 · {cursor}/{total}"
+      }
+    },
+    "tui.plan.alreadyOn": {
+      "en": {
+        "text": "Already in plan mode"
+      },
+      "zh": {
+        "text": "已处于计划模式"
+      }
+    },
     "tui.plan.approved": {
       "en": {
         "text": "Plan approved — implement; update todos with todo_write as you go"
@@ -18335,6 +18615,14 @@
       },
       "zh": {
         "text": "已放弃执行计划，回到输入态"
+      }
+    },
+    "tui.plan.feedbackTextOnly": {
+      "en": {
+        "text": "Plan feedback is text-only — attached images were ignored"
+      },
+      "zh": {
+        "text": "计划反馈仅文本，随行图片已忽略"
       }
     },
     "tui.plan.implEdits": {
@@ -18393,6 +18681,30 @@
         "text": "计划：{name}"
       }
     },
+    "tui.plan.notArmed": {
+      "en": {
+        "text": "Not in plan mode"
+      },
+      "zh": {
+        "text": "当前不在计划模式"
+      }
+    },
+    "tui.plan.off": {
+      "en": {
+        "text": "Left plan mode"
+      },
+      "zh": {
+        "text": "已退出计划模式"
+      }
+    },
+    "tui.plan.on": {
+      "en": {
+        "text": "Plan mode on — submissions will be planned first (/plan off to leave)"
+      },
+      "zh": {
+        "text": "已进入计划模式：提交将先规划再确认实施（/plan off 退出）"
+      }
+    },
     "tui.plan.option.implEdits": {
       "en": {
         "text": "Implement (workspace edits)"
@@ -18439,6 +18751,14 @@
       },
       "zh": {
         "text": "输入反馈修订；Esc 放弃本轮"
+      }
+    },
+    "tui.plan.queued": {
+      "en": {
+        "text": "Queued — planning will start when the current task finishes"
+      },
+      "zh": {
+        "text": "已入队：当前任务收口后将先规划"
       }
     },
     "tui.plugins.disabled": {
@@ -18545,6 +18865,22 @@
         "text": "个模型"
       }
     },
+    "tui.selector.hint": {
+      "en": {
+        "text": "↑/↓ move · space select · enter submit · esc cancel"
+      },
+      "zh": {
+        "text": "↑/↓ 移动 · 空格选定 · 回车提交 · Esc 取消"
+      }
+    },
+    "tui.selfcheck.tuiRow": {
+      "en": {
+        "text": "streaming pipeline OK ({messages} messages; reply \"{reply}\"; thinking folds {thinking})"
+      },
+      "zh": {
+        "text": "流式管线 OK（{messages} 条消息；答复「{reply}」；思考折叠 {thinking} 段）"
+      }
+    },
     "tui.session.badJournalVersion": {
       "en": {
         "text": "Cannot restore this session: unsupported journal version"
@@ -18585,6 +18921,14 @@
         "text": "错误：{body}"
       }
     },
+    "tui.session.errorNotice": {
+      "en": {
+        "text": "Error: {message}"
+      },
+      "zh": {
+        "text": "发生错误：{message}"
+      }
+    },
     "tui.session.forkCancelled": {
       "en": {
         "text": "Fork cancelled"
@@ -18623,6 +18967,14 @@
       },
       "zh": {
         "text": "已从第 {turn} 轮分叉出新会话——源会话保留"
+      }
+    },
+    "tui.session.mcpWarning": {
+      "en": {
+        "text": "MCP warning: {warning}"
+      },
+      "zh": {
+        "text": "MCP 警告：{warning}"
       }
     },
     "tui.session.modelDrift": {
@@ -18809,6 +19161,30 @@
         "text": "⪽ 辅助会话：fork 旁路思考中…"
       }
     },
+    "tui.session.softReset": {
+      "en": {
+        "text": "Soft reset: messages, todos, session chain and compacted summary cleared; session approvals cleared (memory & ledger kept)"
+      },
+      "zh": {
+        "text": "软重置：消息、待办、会话链与压缩摘要已清空，会话级审批登记已清除（记忆与账本保留）"
+      }
+    },
+    "tui.session.tasksEmpty": {
+      "en": {
+        "text": "No background tasks."
+      },
+      "zh": {
+        "text": "暂无后台任务。"
+      }
+    },
+    "tui.session.tasksListing": {
+      "en": {
+        "text": "Background tasks:\n{rows}\nInspect output with read; wait for completion with the task_wait tool; stop with the task_stop tool."
+      },
+      "zh": {
+        "text": "后台任务：\n{rows}\n输出可用 read 查看；可用 task_wait 工具等待到终态；可用 task_stop 工具停止。"
+      }
+    },
     "tui.session.unarchiveCancelled": {
       "en": {
         "text": "Unarchive cancelled"
@@ -18833,6 +19209,54 @@
         "text": "已撤销 {id} 的归档；/resume 可切换过去"
       }
     },
+    "tui.session.waitIdleTimeout": {
+      "en": {
+        "text": "waitIdle timeout"
+      },
+      "zh": {
+        "text": "waitIdle 超时"
+      }
+    },
+    "tui.session.wakeLimit": {
+      "en": {
+        "text": "auto-wake limit reached (no user message in between)"
+      },
+      "zh": {
+        "text": "连续唤醒已达上限（期间无用户消息）"
+      }
+    },
+    "tui.session.wokenByTask": {
+      "en": {
+        "text": "Woken by background task {name}"
+      },
+      "zh": {
+        "text": "后台任务 {name} 唤醒"
+      }
+    },
+    "tui.session.wokenByTaskUnnamed": {
+      "en": {
+        "text": "Woken by background task"
+      },
+      "zh": {
+        "text": "后台任务唤醒"
+      }
+    },
+    "tui.skills.insertQuestion": {
+      "en": {
+        "text": "Insert which skill reference? (type to filter)"
+      },
+      "zh": {
+        "text": "插入哪个技能引用？（输入即筛选）"
+      }
+    },
+    "tui.skills.none": {
+      "en": {
+        "text": "No skills available — add .sunshinex/skills/<id>/SKILL.md"
+      },
+      "zh": {
+        "text": "暂无可用技能——放置 SKILL.md 到 .sunshinex/skills/<id>/ 目录"
+      }
+    },
     "tui.skills.shadowedBy": {
       "en": {
         "text": "shadowed by {by}"
@@ -18847,6 +19271,22 @@
       },
       "zh": {
         "text": "来源：{source}"
+      }
+    },
+    "tui.spinner.awaitingApproval": {
+      "en": {
+        "text": "awaiting approval"
+      },
+      "zh": {
+        "text": "等待审批"
+      }
+    },
+    "tui.spinner.reconnecting": {
+      "en": {
+        "text": "Reconnecting {attempt}/{max}"
+      },
+      "zh": {
+        "text": "重连中 {attempt}/{max}"
       }
     },
     "tui.stats.baseLine": {
@@ -18999,6 +19439,70 @@
       },
       "zh": {
         "text": "用法：在消息中以 #<team-id> 引用团队——管理经 GUI 设置（Agent Teams）"
+      }
+    },
+    "tui.terminal.changed": {
+      "en": {
+        "text": "✓ {path}\n  backup: {backup}\n  restart Windows Terminal to take effect"
+      },
+      "zh": {
+        "text": "✓ {path}\n  备份：{backup}\n  重启 Windows Terminal 后生效"
+      }
+    },
+    "tui.terminal.failed": {
+      "en": {
+        "text": "✗ {path}: {message}"
+      },
+      "zh": {
+        "text": "✗ {path}：{message}"
+      }
+    },
+    "tui.terminal.header": {
+      "en": {
+        "text": "Terminal setup (Shift+Enter newline):"
+      },
+      "zh": {
+        "text": "终端设置（Shift+Enter 换行）："
+      }
+    },
+    "tui.terminal.settingsNotFound": {
+      "en": {
+        "text": "Windows Terminal settings.json not found. VSCode: keybindings.json add {\"key\":\"shift+enter\",\"command\":\"workbench.action.terminal.sendSequence\",\"when\":\"terminalFocus\",\"args\":{\"text\":\"\\u001b\\r\"}}"
+      },
+      "zh": {
+        "text": "未找到 Windows Terminal settings.json。VSCode：keybindings.json 加 {\"key\":\"shift+enter\",\"command\":\"workbench.action.terminal.sendSequence\",\"when\":\"terminalFocus\",\"args\":{\"text\":\"\\u001b\\r\"}}"
+      }
+    },
+    "tui.terminal.unchanged": {
+      "en": {
+        "text": "✓ {path}: already configured"
+      },
+      "zh": {
+        "text": "✓ {path}：已配置，无需改动"
+      }
+    },
+    "tui.todo.progress": {
+      "en": {
+        "text": "todo {done}/{total}"
+      },
+      "zh": {
+        "text": "待办 {done}/{total}"
+      }
+    },
+    "tui.todo.progressArrow": {
+      "en": {
+        "text": "todo {done}/{total} · ▸ "
+      },
+      "zh": {
+        "text": "待办 {done}/{total} · ▸ "
+      }
+    },
+    "tui.toolVerbs.allRunning": {
+      "en": {
+        "text": "all running"
+      },
+      "zh": {
+        "text": "全部 running"
       }
     },
     "voice.action.addModel": {

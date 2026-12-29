@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { renderMd } from './md-ansi';
 import { appendLiveText, closeLiveBlock } from './md-stream';
 import { onChildEvent } from './child-panel';
@@ -69,7 +69,7 @@ export function routeSessionEvent(ctrl: SessionController, e: SessionEvent): voi
         const firstCache = typeof e.payload?.cacheHitTotal === 'number' ? e.payload.cacheHitTotal : 0;
         const firstPrompt = typeof e.payload?.promptTotal === 'number' ? e.payload.promptTotal : 0;
         if (firstCache === 0 && firstPrompt >= 50_000) {
-          ctrl.pushNotice(t('Round-first prompt cache miss (0 cached): the endpoint cache may have expired (TTL); correctness is not affected', '轮首缓存未命中（cached=0）：端点缓存可能已过期（TTL），不影响正确性'), 'warn');
+          ctrl.pushNotice(msg('tui.cache.roundFirstMiss'), 'warn');
         }
       }
       return;

@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { Box, Text } from 'ink';
 import { TodoItem } from '../session';
 import { wrapByWidth, elideByWidth } from '../text-band';
@@ -24,7 +24,7 @@ export function TodoList({
   const done = todos.filter((td) => td.status === 'completed').length;
   const current = todos.find((td) => td.status === 'in_progress') ?? todos.find((td) => td.status === 'pending');
   if (!expanded && current) {
-    const prefix = t(`todo ${done}/${todos.length} · ▸ `, `待办 ${done}/${todos.length} · ▸ `);
+    const prefix = msg('tui.todo.progressArrow', { done, total: todos.length });
     const text = wrapByWidth(current.text, Math.max(8, columns - 16))[0] ?? current.text;
     return (
       <Box paddingLeft={1}>
@@ -36,7 +36,7 @@ export function TodoList({
   const itemText = (text: string): string => elideByWidth(text, Math.max(8, columns - 4));
   return (
     <Box flexDirection="column" paddingLeft={1}>
-      <Text dimColor>{t(`todo ${done}/${todos.length}`, `待办 ${done}/${todos.length}`)}</Text>
+      <Text dimColor>{msg('tui.todo.progress', { done, total: todos.length })}</Text>
       {todos.map((item, i) =>
         item.status === 'completed' ? (
           <Text key={i} color={theme.success}>  ✓ {itemText(item.text)}</Text>

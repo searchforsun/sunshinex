@@ -5,7 +5,7 @@ import { bandLines, wrapByWidth, elideByWidth, displayWidth } from '../text-band
 import { renderMd } from '../md-ansi';
 import { useSpinFrame } from './Spinner';
 import { ResultCollapsed, segmentizeLines } from './ChildTranscript';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { theme } from '../theme';
 
 /** 思考流滚动固定行数（与 LiveArea 同源）：块高恒定不跳动，流式预览窗口 */
@@ -170,11 +170,11 @@ export function ChildInspector(props: {
   // 完成态停转（真机「归档后仍显运行态」）：帧动画是「活着」信号，done 即定格 ✓——运行中才转圈
   const glyph = done ? '✓' : spin;
   const head =
-    `${glyph} [${label}] ${t('subagent', '子智能体')}` +
+    `${glyph} [${label}] ${msg('tui.childInspector.subagent')}` +
     `${typeof steps === 'number' ? ` · step ${steps}` : ''}` +
     `${tokens !== undefined ? ` · ↑${formatTokens(tokens)} tokens` : ''}` +
     `${secs !== undefined ? ` · ${formatDuration(secs)}` : ''}` +
-    `${done ? ` · ${t('done', '完成')}` : ''}`;
+    `${done ? ` · ${msg('tui.childInspector.done')}` : ''}`;
   // Tab/Esc 键提示由 App 层恒驻键提示条统一承载（head 只留状态元数据）
 
   return (

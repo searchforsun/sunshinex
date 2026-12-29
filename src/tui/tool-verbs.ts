@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { ToolDisplayMeta } from '../harness/tools';
 
 /** 工具呈现层（D26/J1 收敛为消费者）：动词/代表字段不再本文件硬编码，随工具注册表 display 元数据
@@ -61,7 +61,7 @@ function extractTarget(tool: string, input: unknown, meta: ToolDisplayMeta | und
       ? (obj.taskIds as unknown[]).filter((v): v is string => typeof v === 'string' && v.length > 0).join(',')
       : '';
     const timeout = typeof obj.timeoutSeconds === 'number' ? ` · ${obj.timeoutSeconds}s` : '';
-    const base = ids.length > 0 ? ids : t('all running', '全部 running');
+    const base = ids.length > 0 ? ids : msg('tui.toolVerbs.allRunning');
     return `${base}${timeout}`;
   }
   if (tool === 'task_stop' || tool === 'agent_team_task_stop') {

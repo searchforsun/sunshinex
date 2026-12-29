@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { Box, Text } from 'ink';
 import { slashMenuWindow } from './SlashMenu';
 
@@ -89,9 +89,9 @@ export function OptionSelector({ question, options, cursor, picked, multiple, ti
         );
       })}
       {windowed ? (
-        <Text dimColor>{t(`page ${Math.floor(cursor / SELECTOR_WINDOW) + 1}/${Math.ceil(view.length / SELECTOR_WINDOW)} · ${cursor + 1}/${view.length}`, `第 ${Math.floor(cursor / SELECTOR_WINDOW) + 1}/${Math.ceil(view.length / SELECTOR_WINDOW)} 页 · ${cursor + 1}/${view.length}`)}</Text>
+        <Text dimColor>{msg('tui.page.indicator', { page: Math.floor(cursor / SELECTOR_WINDOW) + 1, pages: Math.ceil(view.length / SELECTOR_WINDOW), cursor: cursor + 1, total: view.length })}</Text>
       ) : null}
-      <Text dimColor>{hint ?? t('↑/↓ move · space select · enter submit · esc cancel', '↑/↓ 移动 · 空格选定 · 回车提交 · Esc 取消')}</Text>
+      <Text dimColor>{hint ?? msg('tui.selector.hint')}</Text>
     </Box>
   );
 }
