@@ -181,7 +181,7 @@ export function DirBrowsePanel({ load, onConfirm, hiddenToggle = false, confirmL
           </li>
         )}
         {current === null && loading && (
-          <li className="dir-empty">{t('Loading…', '加载中…')}</li>
+          <li className="dir-empty">{t('Loading...', '加载中...')}</li>
         )}
       </ul>
       {!hideConfirm && (

@@ -92,10 +92,12 @@ export function useAppTabs(opts: {
    *  「发送第一条才 fork」:点开只开草稿页签(不 fork;sidechat 判重键
    *  sideId 缺='' 互判重聚焦既有——类似欢迎页临时会话,每次打开复用同一草稿页),首条发送时
    *  才 fork 主对话整档(见 upgradeSideChat) */
-  const startSideChat = useStableCallback((insert?: string, insertContent?: string): void => {
+  const startSideChat = useStableCallback((insert?: string, insertContent?: string, opts?: { autoSend?: boolean }): void => {
     if (openSessionId === '') return;
-    // 串扰根修:token 内容随 insert 同路入参(辅助面私有账本收),全局注册表仅兜底
-    openTabInSession('sidechat', insert !== undefined && insert !== '' ? { insert, insertContent } : {});
+    // 串扰根修:token 内容随 insert 同路入参(辅助面私有账本收),全局注册表仅兜底;
+    // autoSend=首问直发(2026-12-26 用户裁定「/btw /side 直接自动打开辅助会话,发送到辅助会话中」),
+    // nonce 落 params(同值判等参与)——挂载首拍辅助面直发
+    openTabInSession('sidechat', insert !== undefined && insert !== '' ? { insert, insertContent, autoSend: opts?.autoSend === true ? String(Date.now()) : undefined } : {});
   });
   const { sideGoals, setSideGoals, upgradeSideChat, sideListing, sideReleased } = useSideChats({
     connInstance, connRef, page, openSessionId, openRoot, tabStates, setTabStates, sideSinksRef, sideParentRef, onOpError, probe,

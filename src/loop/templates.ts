@@ -1,4 +1,4 @@
-import { LoopContext, LoopTermination } from '../types';
+import { LoopContext, LoopTermination, NodeOutput } from '../types';
 import { LoopDeps, LoopEngine, LoopEngineNode } from './engine';
 import { loopIterationsEnv, mainTokenCapEnv } from '../config/termination-config';
 import { agentNode, checkNode, gateNode, routerNode } from './nodes';
@@ -18,6 +18,9 @@ interface LoopTemplate {
 interface TemplateOpts {
   termination?: Partial<LoopTermination>;
   ruleCheckers?: Record<string, (io: { ctx: LoopContext; goal: string }) => Promise<boolean> | boolean>;
+  /** 节点生命周期观测钩子（目标进度采集用;缺省零副作用） */
+  onNodeStart?: (node: LoopEngineNode, ctx: LoopContext) => void;
+  onNodeEnd?: (node: LoopEngineNode, out: NodeOutput, ctx: LoopContext) => void;
 }
 
 function assemble(
@@ -34,7 +37,15 @@ function assemble(
     ...(envCap !== undefined ? { maxTokens: envCap } : {}),
     ...(opts?.termination ?? {}),
   };
-  return { name, nodes, termination, engine: new LoopEngine(nodes, deps, termination) };
+  return {
+    name,
+    nodes,
+    termination,
+    engine: new LoopEngine(nodes, deps, termination, {
+      ...(opts?.onNodeStart !== undefined ? { onNodeStart: opts.onNodeStart } : {}),
+      ...(opts?.onNodeEnd !== undefined ? { onNodeEnd: opts.onNodeEnd } : {}),
+    }),
+  };
 }
 
 /** agent 包装：验收权在 check——reactor 的 done/fail 一律降为 pass 续流（中间步属正常推进） */

@@ -349,10 +349,10 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
           <BusyContent busy={busy}>
             {editing
               ? busy
-                ? t('Saving…', '保存中…')
+                ? t('Saving...', '保存中...')
                 : t('Save', '保存')
               : busy
-                ? t('Adding…', '添加中…')
+                ? t('Adding...', '添加中...')
                 : t('Add and test', '添加并测试')}
           </BusyContent>
         </button>

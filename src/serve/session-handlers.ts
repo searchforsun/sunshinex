@@ -22,7 +22,7 @@ const FORK_ABORT_TIMEOUT_MS = 180_000;
 const ROOT_REQUIRED_HINT = 'root required';
 import { branchFrom, copySessionStores, forkIncludeCut, journalDisplayTitle, listAnchors, parseJournalFile, pruneSideForkArchive, readSessionMeta, rewindCutOfTurn, rewindCutOfUser, rewindSessionStores, sessionsDir, writeSessionMeta, type RewindCut } from '../session/journal';
 import { repointPin } from './app-state-handlers';
-import { applyRestorePlan, collectRestorePlan } from '../tui/session-snapshots'; // arch-check-allow(R1): restoreSession 三位点共用函数现居 tui/session-snapshots（AGENTS.md §10：daemon attach 与 TUI resume+rewind 共用）——落位上迁独立议题
+import { applyRestorePlan, collectRestorePlan } from '../tui/session-snapshots'; // arch-check-allow(R1): restoreSession 三位点共用函数现居 tui/session-snapshots（docs/agents/PREFIX-CACHE.md：daemon attach 与 TUI resume+rewind 共用）——落位上迁独立议题
 import { commandLineFromProtocol, runCommand } from './session-commands';
 import { contextBreakdown } from '../harness/context';
 import { resolveRunWindow } from '../config/termination-config';
@@ -30,6 +30,7 @@ import { resolveDataDir } from '../config/data-dir';
 import { validSessionId } from './session-id';
 import { DEFAULT_GROUP_ID, groupById } from './sunx-groups';
 import { abortLedger, stopBoardTask } from '../harness/tools/task-stop';
+import { buildSuggestionMessages, cleanSuggestionText } from './session-suggest';
 
 /** 会话控制面 HTTP 处理器（D31 批2 拆分自 daemon.ts 类）：submit/interrupt/steer 族/reset/snapshot/
  *  anchors/tier/effort/model/mode/command/tasks/context/board-stop/rename/title/attach——类状态
@@ -60,7 +61,7 @@ export interface SessionHandlerIo {
 }
 
 /** 图片附件常量/校验单源在 src/images.ts（serve HTTP 面与 TUI 剪贴板面共用；本件只作消费方） */
-import { parseImagesParam } from '../images';
+import { MAX_IMAGES, parseImagesParam } from '../images';
 import { createWorktree, randomWorktreeName } from '../harness/worktree';
 
 /** submit/steer 携图请求的 body 上限：8 张 × 单张上限 × JSON 转义余量 */
@@ -201,6 +202,63 @@ export async function handleSessionTitle(io: SessionHandlerIo, req: http.Incomin
   }
 }
 
+/** POST /session/:id/suggest：上下文下一句输入建议（Codex Composer predictions 同向）——
+ *  隔离一次性模型调用，不写转录/链/队列；NDJSON 流（{delta}* → {done,text} | {error}），
+ *  客户端断开即 abort。真实模型门禁同标题面（Stub/Scripted 503，前端静默降级）。 */
+export async function handleSessionSuggest(io: SessionHandlerIo, _req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  if (io.model.capabilities?.chat !== true) {
+    return io.send(res, 503, { error: 'model not wired — prompt suggestions unavailable' });
+  }
+  const messages = buildSuggestionMessages(session.snapshotResponse({ tail: 40 }).messages);
+  res.writeHead(200, {
+    'content-type': 'application/x-ndjson; charset=utf-8',
+    'cache-control': 'no-cache',
+    'x-accel-buffering': 'no',
+  });
+  res.flushHeaders?.();
+  const write = (payload: object): void => {
+    if (!res.writableEnded) res.write(`${JSON.stringify(payload)}\n`);
+  };
+  if (messages === null) {
+    write({ done: true, text: '' });
+    res.end();
+    return;
+  }
+  const ac = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) ac.abort();
+  });
+  let full = '';
+  let emitted = false;
+  const onDelta = (delta: string): void => {
+    if (ac.signal.aborted || delta === '') return;
+    emitted = true;
+    full += delta;
+    write({ delta });
+  };
+  try {
+    let content: string;
+    if (typeof io.model.chatStream === 'function') {
+      const r = await io.model.chatStream({ messages, signal: ac.signal }, onDelta);
+      content = r.content;
+    } else {
+      const r = await io.model.chat({ messages, signal: ac.signal });
+      content = r.content;
+    }
+    if (!emitted && content !== '') onDelta(content);
+    if (ac.signal.aborted || res.writableEnded) return;
+    const text = cleanSuggestionText(emitted ? full : content);
+    write({ done: true, text });
+    res.end();
+  } catch (err) {
+    if (ac.signal.aborted || res.writableEnded) return;
+    write({ error: err instanceof Error ? err.message : String(err) });
+    res.end();
+  }
+}
+
 /** POST /session/:id/rename {title}(G14.16 标题统一流)：旁车 <journalId>.meta.json 落盘——
  *  键用 attachedJournalId(列表 listSessions 以 journal 档为行,rename 必须同键才可见)；
  *  无档会话 409(空会话零落盘不变式不破——GUI 乐观上屏静默降级,首轮建档后再改即持久)。
@@ -300,21 +358,11 @@ export async function handleSessionCharter(io: SessionHandlerIo, req: http.Incom
   const session = io.sessions.get(id);
   if (session === undefined) return io.send(res, 404, { error: 'unknown session' });
   if (session.sessionKind !== 'sunx') return io.send(res, 409, { error: 'not a sunx session' });
-  const journalId = session.attachedJournalId;
-  if (journalId === undefined) {
-    session.ensureJournalMinted(); // 未铸档（出生后零实质事件）：mint 即落 birth meta（charterRev:1）
-  }
-  const jid = session.attachedJournalId;
-  if (jid === undefined) return io.send(res, 409, { error: 'no journaled session' });
-  const dataDir = session.dataDir; // 域绑定寻址（P3 Task 2）：sunx 随域,standard=resolveDataDir 既有推导字节不变
-  const rev = (readSessionMeta(dataDir, jid).charterRev ?? 0) + 1;
-  // 尾追替代行（裁定字面：英文单语,前缀行+空行+全文）——append-only 链行,运行中安全
-  session.runtime.harness.context.appendChain([{ action: 'note', observation: `[charter v${rev}] supersedes the earlier charter; from now on follow the charter below.\n\n${text}` }]);
-  // meta 同拍双键：charterRev 序次 + charterText 当前全文（读面持久事实源——重启
-  // 重开 reCast 读 meta.charterText,编辑文跨重启存活;快照 sig.charter 是出生冻结层恒不随编辑动）
-  writeSessionMeta(dataDir, jid, { charterRev: rev, charterText: text });
-  session.noteCharterEdit(text); // 读面内存跟进（在座窗 GET 预填=当前全文,非出生冻结层旧文）
-  io.send(res, 200, { ok: true, charterRev: rev });
+  // 单点更新（applyCharterUpdate）：未铸档先 birth → rev+1 → 尾追替代行（英文单语）→ meta 双键
+  // → 读面/ContextManager 待装层（压缩刷新点重建快照，压缩不丢品性）
+  const r = session.applyCharterUpdate(text);
+  if (!r.ok) return io.send(res, 409, { error: r.error });
+  io.send(res, 200, { ok: true, charterRev: r.charterRev });
 }
 
 /** GET /session/:id/charter（sunx P2 Task 7）：品性读面——当前全文+rev（GUI
@@ -346,6 +394,23 @@ export async function handleSessionCommand(io: SessionHandlerIo, req: http.Incom
   io.send(res, 200, { ok: true });
 }
 
+
+/** POST /session/:id/goal {action, text?}: 目标模式控制（pause/stop/resume/adjust）——目标页签/顶栏按钮统一入口 */
+export async function handleSessionGoal(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+  if (!validSessionId(id)) return io.send(res, 400, { error: 'invalid session id' });
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
+  const body = parsed.body as { action?: unknown; text?: unknown };
+  const action = body.action;
+  if (action !== 'pause' && action !== 'stop' && action !== 'resume' && action !== 'adjust') {
+    return io.send(res, 400, { error: 'invalid goal action' });
+  }
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  const r = await session.controlGoal(action, typeof body.text === 'string' ? body.text : undefined);
+  if (!r.ok) return io.send(res, 409, { error: r.error });
+  io.send(res, 200, r);
+}
 
 /** GET /session/:id/tasks(G10-C6 后台任务面板):账本行(脱敏——stop 句柄/文件路径不出端点) */
 /** 任务输出尾读（后台任务面结果区）：末 4KB 有界读，头截断标 outputTruncated——
@@ -452,7 +517,7 @@ export function handleAnchors(io: SessionHandlerIo, res: http.ServerResponse, id
   const srcId = session.attachedJournalId;
   if (srcId === undefined) return io.send(res, 409, { error: 'no journaled session' });
   const parsed = parseJournalFile(path.join(sessionsDir(session.dataDir), srcId + '.jsonl')); // 域绑定寻址（P3 Task 3）
-  const anchors = listAnchors(parsed).map((x, i) => ({ turn: i + 1, text: x.text.length > 96 ? x.text.slice(0, 96) + '…' : x.text }));
+  const anchors = listAnchors(parsed).map((x, i) => ({ turn: i + 1, text: x.text.length > 96 ? x.text.slice(0, 96) + '...' : x.text }));
   io.send(res, 200, { anchors });
 }
 
@@ -539,17 +604,34 @@ export async function handleSteerCancel(io: SessionHandlerIo, req: http.Incoming
 }
 
 
-/** POST /session/:id/steer/edit {seq,text}(P5 spec §12.2):队列条目内联改写;text 空白串 400
- *  (与 handleSteer 的 trim-忽略口径一致前置拒),越界 400(与 cancel/move 同形) */
+/** POST /session/:id/steer/edit {seq,text,images?}(P5 spec §12.2):队列条目原地改写;
+ *  images 缺省保留原图，传数组则整列替换（空数组清除；新图须 dataURL，已有缓存路径引用可保留；
+ *  纯图条目允许空文本）。文本空白且无图 400,越界 400(与 cancel/move 同形) */
 export async function handleSteerEdit(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
-  const parsed = await io.readJson(req);
+  const parsed = await io.readJson(req, MAX_IMAGE_BODY_BYTES);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
-  const body = (parsed.body ?? {}) as { seq?: unknown; text?: unknown };
+  const body = (parsed.body ?? {}) as { seq?: unknown; text?: unknown; images?: unknown };
   if (typeof body.seq !== 'number' || !Number.isInteger(body.seq) || body.seq < 0) return io.send(res, 400, { error: 'invalid seq' });
-  if (typeof body.text !== 'string' || body.text.trim() === '') return io.send(res, 400, { error: 'text must be a non-empty string' });
+  if (typeof body.text !== 'string') return io.send(res, 400, { error: 'text must be a non-empty string' });
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  if (!session.steerEdit(body.seq, body.text)) return io.send(res, 400, { error: 'no such queued entry' });
+  let images: string[] | undefined;
+  if (body.images !== undefined) {
+    if (!Array.isArray(body.images)) return io.send(res, 400, { error: 'images must be an array' });
+    if (body.images.length > MAX_IMAGES) return io.send(res, 400, { error: `too many images (max ${MAX_IMAGES})` });
+    const existing = new Set(session.snapshotResponse().queued.find((q) => q.seq === body.seq)?.images ?? []);
+    const dataUrls: string[] = [];
+    for (const img of body.images) {
+      if (typeof img !== 'string' || img === '') return io.send(res, 400, { error: 'images must be non-empty strings' });
+      if (img.startsWith('data:')) dataUrls.push(img);
+      else if (!existing.has(img)) return io.send(res, 400, { error: 'images must be data URLs or existing queued image refs' });
+    }
+    const dataParsed = parseImagesParam(dataUrls);
+    if (!dataParsed.ok) return io.send(res, 400, { error: dataParsed.error });
+    images = body.images as string[];
+  }
+  if (body.text.trim() === '' && (images === undefined || images.length === 0)) return io.send(res, 400, { error: 'text must be a non-empty string' });
+  if (!session.steerEdit(body.seq, body.text, images)) return io.send(res, 400, { error: 'no such queued entry' });
   io.send(res, 200, { ok: true });
 }
 

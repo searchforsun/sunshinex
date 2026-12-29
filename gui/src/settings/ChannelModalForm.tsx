@@ -69,7 +69,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
    *  不带设备段,与欢迎页/新建 Sunx/定时任务同源单点) */
   const [wsQuery, setWsQuery] = useState('');
   const [wsOpen, setWsOpen] = useState(false);
-  /** 「添加工作区项目…」入口(复用完整组件):创建弹窗(ProjectCreateDialog
+  /** 「添加工作区项目...」入口(复用完整组件):创建弹窗(ProjectCreateDialog
    *  portal 叠顶;成功=收编选中+清单回源) */
   const [createOpen, setCreateOpen] = useState(false);
   /** full-access 升档确认弹窗（隔离路线 5）：与其余选档入口同一张确认卡；只悬停不写表，确认才落 full-access */
@@ -97,7 +97,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
             <Select
               ariaLabel={t('Platform', '平台')}
               value={form.platform}
-              placeholder={t('Choose a platform…', '选择平台…')}
+              placeholder={t('Choose a platform...', '选择平台...')}
               // 行级平台图标(「卡片和下拉选项选中都显示对应平台的图标」)
               options={CHANNEL_PLATFORMS.filter((p) => p.supports).map((p) => ({ v: p.v, l: t(p.en, p.zh), icon: p.Icon }))}
               onChange={(v: string) => setForm({ ...form, platform: v })}
@@ -176,7 +176,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
               {/* 无 ChevronDown(「多了一个V图标」:NewSunxDialog 同款选择条无箭头,这颗是多的) */}
             </button>
             {/* 完整复用(「通道 sunx 项目 欢迎页,各个地方这个组件都是一个,
-                数据源也都一样」):行 ⋯ 编辑+删除+常驻「添加工作区项目…」入口——conn 全形
+                数据源也都一样」):行 ⋯ 编辑+删除+常驻「添加工作区项目...」入口——conn 全形
                 (rename/创建/浏览/引用/注销)自 project 穿线,能力缺一即对应功能降级 */}
             {wsOpen && (
               <ProjectSelect
@@ -347,7 +347,7 @@ export function ChannelModalForm({ modal, form, setForm, formError, modelChoices
         </ModalField>
       </AdvancedCollapse>
       {formError !== '' && <ErrorBanner text={formError} />}
-      {/* 「添加工作区项目…」创建弹窗(复用组件一):portal 叠顶;成功=收编
+      {/* 「添加工作区项目...」创建弹窗(复用组件一):portal 叠顶;成功=收编
           选中(rootText)+清单回源(改名/新建行即时上列) */}
       {createOpen && project !== undefined && (
         <ProjectCreateDialog

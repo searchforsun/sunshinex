@@ -8,6 +8,8 @@ import type { DaemonFrame } from './daemon-wire';
 import type { SessionRuntimeOpts } from './session';
 import { liveSessionByJournal } from './sessions-list-handlers';
 import { ScriptedAdapter } from '../model/adapter';
+import { SessionJournal, readSessionMeta, writeSessionMeta } from '../session/journal';
+import { resolveDataDir } from '../config/data-dir';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult } from '../types';
 import { MemoryAgentTeamStore } from '../taskboard/team-registry';
@@ -440,4 +442,107 @@ test('板影子重启对齐:journal 回放打开态后 reconcile→cancelled;sto
     ctx.session.syncBoardStopToShadow('task-stuck');
     assert.equal(ctx.session.shadowBoard.tasks['task-stuck']?.status, 'cancelled');
   });
+});
+
+
+test('goal 重启恢复口径：meta 残留 running 的目标装载即落 paused，继续可用（死态根修 2026-12-27 用户裁定「重启时应该是暂停的吧」）', { timeout: 15000 }, async () => {
+  const tmp = tmpdir('sunshinex-session-goal-restore-');
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  const dataDir = resolveDataDir(tmp);
+  // 磁盘先造重启前残留：goal running + 迭代行 running（进程重启未落终态的典型残迹）
+  const j = new SessionJournal(dataDir);
+  j.start(3);
+  const jid = j.currentId!;
+  writeSessionMeta(dataDir, jid, {
+    goals: [{ id: 'goal-1', text: 'do it（验收标准：t1=ok）', status: 'running', startedAt: Date.now(), iterations: [{ round: 1, status: 'running', startedAt: Date.now(), text: '执行目标' }] }],
+  } as never);
+  let seq = 0;
+  let pidSeq = 0;
+  const frames: DaemonFrame[] = [];
+  const session = new SessionRuntime({
+    id: 's-goal',
+    root: tmp,
+    model: new ScriptedAdapter(['{"done":true,"reply":"ok"}']),
+    nextSeq: () => {
+      seq += 1;
+      return seq;
+    },
+    broadcast: (f) => frames.push(f),
+    mintPid: () => `pt${(pidSeq += 1)}`,
+  });
+  session.attachJournal(j);
+  try {
+    // 恢复装载黑盒：若 running 未落 paused，resume 报「no paused goal」409；恢复成功=起跑受理
+    const r = await session.controlGoal('resume');
+    assert.equal(r.ok, true, '残留 running 装载即 paused → resume 受理（死态根修锚）');
+    // 对照：paused 态（current 缺失）pause 仍 409 面——恢复态的控制钮语义=继续，不冲突
+    await session.teardown();
+  } finally {
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevData;
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // win32 目录锁兜底
+    }
+  }
+});
+
+
+test('goal 名称程序性生成：新建（/goal 命令路径）与 adjust 双路径回填 name', { timeout: 20000 }, async () => {
+  // 双路径共用 submit 分支接线（新建=无 goalId 开卡；adjust=同分支新建新卡）——
+  // 用户桌面端观察「新建没名称」的卡=部署前旧束创建（无名称机制时期），当前束两路径恒触发
+  const model = new ScriptedAdapter([
+    { content: '统计 src 行数报告' },   // 新建的名称蒸馏出牌
+    '{"done":true,"reply":"ok"}',        // 新建 runLoop 轮收口
+    { content: '统计 src 行数报告 v2' }, // adjust 的名称蒸馏出牌
+    '{"done":true,"reply":"ok"}',        // adjust runLoop 轮收口
+  ]);
+  await withSession(model, async (ctx) => {
+    // ① 新建路径（/goal 命令同款 submit 形态）
+    const r1 = ctx.session.submit('把 src 下所有 .ts 文件的行数统计写入 line-report.txt', undefined, undefined, undefined, { loop: true, userEntry: false });
+    assert.equal(r1.ok, true, '新建受理');
+    await new Promise((res) => setTimeout(res, 250));
+    const goalsAfterCreate = ctx.session.snapshotResponse();
+    const snapGoal = (goalsAfterCreate as unknown as { goals?: Array<{ name?: string }> }).goals;
+    void snapGoal;
+    // ② adjust 路径（GoalTab 调整确认同款 controlGoal）
+    const r2 = await ctx.session.controlGoal('adjust', '统计 src 下 .ts 文件行数并生成报告');
+    assert.equal(r2.ok, true, 'adjust 受理');
+    await new Promise((res) => setTimeout(res, 250));
+    // goal 帧面双卡名称断言
+    const gf = [...ctx.frames].reverse().find((f) => {
+      const e = (f as { e?: { type?: string; payload?: { goals?: Array<{ name?: string }> } } }).e;
+      return e?.type === 'goal' && Array.isArray(e.payload?.goals);
+    }) as { e?: { payload?: { goals?: Array<{ name?: string }> } } } | undefined;
+    const goals = gf?.e?.payload?.goals ?? [];
+    const withName = goals.filter((g) => g.name !== undefined && g.name !== '');
+    assert.ok(withName.length >= 2, `双路径名称回填在场（got ${goals.map((g) => g.name ?? '(原文)').join(' / ')}）`);
+  });
+});
+
+
+test('goal meta 往返：name/kind 过 sanitize 白名单（重启恢复不丢名称与前缀标记,2026-12-28 用户报障「重启后目标名称变成原文了」）', () => {
+  const tmp = tmpdir('sunshinex-goal-meta-');
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  try {
+    const dataDir = resolveDataDir(tmp);
+    writeSessionMeta(dataDir, 'j-goalmeta', {
+      goals: [{ id: 'g1', text: '把 src 下所有 .ts 文件的行数统计写入 line-report.txt', name: '统计 src 行数报告', status: 'paused', startedAt: 1, iterations: [{ round: 1, kind: 'adjust', startedAt: 1, status: 'passed' }] }],
+    } as never);
+    const meta = readSessionMeta(dataDir, 'j-goalmeta');
+    const g = meta.goals?.[0];
+    assert.equal(g?.name, '统计 src 行数报告', 'name 过白名单（缺失=重启后显示原文的根因）');
+    assert.equal(g?.iterations?.[0]?.kind, 'adjust', '迭代 kind 过白名单（缺失=重启后前缀分层失效）');
+  } finally {
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+    else process.env.SUNSHINEX_DATA_DIR = prevData;
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      // win32 目录锁兜底
+    }
+  }
 });

@@ -69,7 +69,7 @@ function emptyText(filter: Filter): string {
 export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCreateInChat, focusJobId,
 }: SchedulePageProps): JSX.Element {
   /** 连接级 SWR 缓存（「进入定时任务页面每次都会加载，没有缓存」）：重进
-   *  本页首帧直出上次列表，后台照常 10s 轮询/挂载即拉对齐——不再每次白屏「加载中…」等往返 */
+   *  本页首帧直出上次列表，后台照常 10s 轮询/挂载即拉对齐——不再每次白屏「加载中...」等往返 */
   const warm = swrGet<{ jobs: ScheduleJobView[]; defaultModel: string }>(conn, 'schedules:list');
   const [jobs, setJobs] = useState<ScheduleJobView[] | null>(warm?.jobs ?? null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -132,7 +132,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
       },
       (e: unknown) => {
         if (alive) {
-          // 首拉失败不得永挂「加载中…」：失败旗 + 错误条，列表体不渲染；后续轮询成功自愈
+          // 首拉失败不得永挂「加载中...」：失败旗 + 错误条，列表体不渲染；后续轮询成功自愈
           setError(errText(e));
           setLoadFailed(true);
           settleRefresh();
@@ -441,7 +441,7 @@ export function SchedulePage({ conn, onOpenSession, onExit, onToggleMenu, onCrea
           )}
           {view.kind === 'list' &&
             (loadFailed && jobs === null ? null : jobs === null ? (
-              <p className="sx-schedule-empty">{t('Loading…', '加载中…')}</p>
+              <p className="sx-schedule-empty">{t('Loading...', '加载中...')}</p>
             ) : visibleJobs.length === 0 ? (
               <p className="sx-schedule-empty">{emptyText(filter)}</p>
             ) : (

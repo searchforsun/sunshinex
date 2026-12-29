@@ -1,4 +1,4 @@
-import type { SessionEvent } from '../../src/types';
+import type { GoalRun, SessionEvent } from '../../src/types';
 import type { TaskBoardState } from '../../src/taskboard/model';
 import type { Delegation } from '../../src/delegation/projection';
 
@@ -61,7 +61,7 @@ export interface GuiApprovalReq {
 }
 
 /** G4 问询挂起请求(对齐 AskUserRequest 实发字段——现场核 daemon 帧形态):customIndex 即
- *  「Other…」自由输入项下标(allowCustom 形态的实载字段,gui 以 customIndex !== undefined
+ *  「Other...」自由输入项下标(allowCustom 形态的实载字段,gui 以 customIndex !== undefined
  *  判输入面在场);filterable 仅 TUI 渲染面消费,gui 忽略 */
 export interface GuiAskReq {
   question: string;
@@ -144,6 +144,9 @@ export interface SnapshotResponse {
   /** fork 血缘(「分叉于会话」横幅面):daemon 快照 header 读数——kind='fork'
    *  主链分档才有;可选防旧 daemon。title=父档显示题,sessionId=点击横幅回父会话的寻址键 */
   forkedFrom?: { sessionId: string; title: string };
+  /** 目标运行记录（/goal 目标模式；一目标一卡）+ 当前目标 id */
+  goals?: GoalRun[];
+  activeGoalId?: string;
 }
 
 /** GET /workspaces 行（T2 工作区注册表，对齐主仓 daemon.ts WorkspaceRow）：root 经 workspace.json
@@ -272,6 +275,7 @@ export interface SessionRow {
   awaiting?: boolean;
   /** Sunx 所属群（群组规格）：/sunx/sessions 行透出有效归属（缺失由 daemon 补默认群） */
   groupId?: string;
+
 }
 
 // ─── 群组面（群组规格 §3.4）────────────────────────────────────────────────────────────
@@ -461,7 +465,7 @@ export interface TreeEntry {
 
 /** GET /session/:id/tree?path= 载荷（G8b T4）：path=相对会话 root 的目录路径（缺省 ''=root，
  *  判界一致性由服务端保证——403 越界/404 不存在/400 非目录以 HTTP 失败抛错）；truncated=true
- *  表示超服务端上限截断（T4 定 500 行）——目录树行尾「…已截断」标记的判据 */
+ *  表示超服务端上限截断（T4 定 500 行）——目录树行尾「...已截断」标记的判据 */
 export interface TreeResp {
   /** /app/tree 宿主机浏览面回带解析基目录（本地=缺省 homedir 的绝对路径）——命中面 abs→rel
    *  剥离与树定位换算用；会话树不带 */
@@ -481,7 +485,7 @@ export interface TreeSearchHit {
 }
 
 /** GET /session/:id/tree?query= 载荷（全层级搜索）：服务端递归有界应答（100 命中/4000 目录
- *  截断）；truncated=true = 上限触顶——结果面「…已截断」标记的判据 */
+ *  截断）；truncated=true = 上限触顶——结果面「...已截断」标记的判据 */
 export interface TreeSearchResp {
   results: TreeSearchHit[];
   truncated?: boolean;

@@ -43,7 +43,7 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
   return (
     <div className="sx-artifacts-page">
       {error !== '' && <div className="sx-artifacts-empty">{error}</div>}
-      {error === '' && items === null && <div className="sx-artifacts-empty">{t('Loading…', '加载中…')}</div>}
+      {error === '' && items === null && <div className="sx-artifacts-empty">{t('Loading...', '加载中...')}</div>}
       {empty && (
         <BoardEmptyState
           title={t('No artifacts yet', '暂无产物')}

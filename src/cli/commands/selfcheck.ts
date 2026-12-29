@@ -68,7 +68,7 @@ export async function runSelfcheck(_args: CliArgs): Promise<void> {
   // Windows 容器引导（spec 2026-12-21 路线 4 诚实降级）：探测命中才上屏——执行面恒 host 口径，引导非切换；
   // 独立条件行不动既有 isolation 行格式（selfcheck.test.ts 锚零变化）
   const containerHint = detectWindowsContainerHint();
-  if (containerHint !== null) console.log(`isolation hint: ${containerHint} available — exec stays on host; see docs/PLATFORM.md for the container guide`);
+  if (containerHint !== null) console.log(`isolation hint: ${containerHint} available — exec stays on host; see docs/agents/PLATFORM.md for the container guide`);
   // env 剥离口径上屏（spec 2026-12-21 路线 1 观测面）：只出名计数不出值——凭据值零落盘零上屏
   const strippedCount = strippedEnvKeys(process.env).length;
   console.log(`env-strip : ${h.security.mode === 'full-access' ? `off (full-access exempt)` : `on (${strippedCount} var${strippedCount === 1 ? '' : 's'} stripped)`}`);

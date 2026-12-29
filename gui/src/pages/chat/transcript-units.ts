@@ -41,6 +41,13 @@ export function isSegmentEntry(e: ChatEntry, hiddenKeys: ReadonlySet<string>): b
   return e.kind === 'tool' || e.kind === 'thinking' || ((e.kind === 'assistant' || e.kind === 'user' || e.kind === 'notice') && hiddenKeys.has(e.key));
 }
 
+/** 斜杠命令三态行(daemon runCommand 落的 tool-call/tool-result,name=/cmd):
+ *  系统提示行形态——不进 ToolSegBlock 聚合、不入轮次折叠区;亦是命令回合的
+ *  结构自证(daemon runCommand 同拍泵 [user 行, 本三态行],命令回合不落 run 条) */
+export function isCommandEntry(e: ChatEntry): boolean {
+  return e.kind === 'tool' && typeof e.name === 'string' && e.name.startsWith('/');
+}
+
 /** 内容估算(px):按**视觉行数**算(长正文白屏根修)——正文列宽 750px、字号 14px、
  *  行高 14×1.6=22px(thread-width.ts / 根令牌),一行约容 88 个半角宽字符,CJK/全角记 2 宽。
  *  字符数×固定 px 的口径会把 ASCII 长文(代码块/表格)高估 2-3 倍:spacer 空洞大到超过 overscan

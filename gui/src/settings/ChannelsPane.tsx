@@ -82,7 +82,7 @@ export interface ChannelsPaneConn {
 
 /** 健康徽标轮询窗(毫秒;brief §12 裁定 5s 一次) */
 const HEALTH_POLL_MS = 5_000;
-/** 首次加载超时兜底（防弹窗重挂时请求挂起永久停在「加载通道…」） */
+/** 首次加载超时兜底（防弹窗重挂时请求挂起永久停在「加载通道...」） */
 const LOAD_TIMEOUT_MS = 8_000;
 
 /** 按 conn 实例隔离的通道快照缓存（远程访问弹窗关闭即卸载，重开首帧直接出上次数据零闪烁，
@@ -541,7 +541,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       {cfgWarnings.map((w) => (
         <ErrorBanner key={w} text={w} />
       ))}
-      {loading && <EmptyState text={t('Loading channels…', '加载通道…')} />}
+      {loading && <EmptyState text={t('Loading channels...', '加载通道...')} />}
       {!loading && drafts !== null && drafts.length === 0 && <EmptyState text={t('No channels yet.', '暂无通道。')} />}
       {/* 卡片列表(ProvidersPane sx-rc 克隆;卡簇 ChannelCard 单点) */}
       <ul className="sx-rc-list">
@@ -646,7 +646,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
               {t('Cancel', '取消')}
             </button>
             <button type="submit" form="sx-channel-del-form" className="sx-danger-solid" disabled={savingId === delAsk.id} aria-busy={savingId === delAsk.id}>
-              <BusyContent busy={savingId === delAsk.id}>{savingId === delAsk.id ? t('Deleting…', '删除中…') : t('Delete', '删除')}</BusyContent>
+              <BusyContent busy={savingId === delAsk.id}>{savingId === delAsk.id ? t('Deleting...', '删除中...') : t('Delete', '删除')}</BusyContent>
             </button>
           </div>
         </ModalShell>
@@ -655,7 +655,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       {permAsk !== null && (
         <ModalShell title={`${t('Permissions', '权限检查')} · ${permAsk.name}`} onClose={() => setPermAsk(null)} modifier="sx-turn-confirm">
           <div className="sx-turn-confirm-body">
-            {permAsk.loading && <p>{t('Checking permissions…', '正在检测权限…')}</p>}
+            {permAsk.loading && <p>{t('Checking permissions...', '正在检测权限...')}</p>}
             {permAsk.error !== undefined && permAsk.error !== '' && <ErrorBanner text={permAsk.error} />}
             {!permAsk.loading && permAsk.error === undefined && permAsk.rows.length === 0 && (
               <p>{t('This platform has no permission probe.', '该平台暂无可检测的权限项。')}</p>

@@ -280,13 +280,13 @@ export interface TodoItem {
  *  plan=exit_plan 交稿（交稿协议：批次面串行独占 + 子面剔除） */
 export type ToolCategory = 'read' | 'write' | 'bash' | 'network' | 'external' | 'subagent' | 'ask' | 'worktree' | 'todo' | 'task' | 'plan';
 
-/** AskQuestion 问询请求（ask_question 工具入参钳制后的装配面；customIndex=「Other…」末项下标，allowCustom 时存在） */
+/** AskQuestion 问询请求（ask_question 工具入参钳制后的装配面；customIndex=「Other...」末项下标，allowCustom 时存在） */
 export interface AskUserRequest {
   question: string;
   options: Array<{ label: string; description?: string }>;
   /** 多选形态：Space 勾选、Enter 提交全部勾选 */
   multiple?: boolean;
-  /** 「Other…」自由输入项下标（allowCustom 时由工具执行面合成于末项） */
+  /** 「Other...」自由输入项下标（allowCustom 时由工具执行面合成于末项） */
   customIndex?: number;
   /** 筛选卡标记（规格 D6，仅 TUI 渲染面消费）：调用方按 items.length > 8 设置；CLI stdin 编号回落与 headless 桩忽略降级 */
   filterable?: boolean;
@@ -377,7 +377,10 @@ type SessionEventType =
   | 'catalog-changed'
   // journal 铸造推送(主动推送是基本能力):首条实质事件建档即广播
   // journalId(payload.journalId)——欢迎页升级链 GUI 即刻回填稳定身份,免对账轮询窗口
-  | 'journal-minted';
+  | 'journal-minted'
+  // 目标态旁路帧(2026-12-26 目标模式):payload.goals=GoalRun[] 全量、payload.activeGoalId——GUI 顶栏/目标页签实时更新;
+  // 不进转录/链/journal(展示态旁路;持久化走旁车 meta.goals,重开快照回填)
+  | 'goal';
 
 export interface SessionEvent {
   type: SessionEventType;
@@ -392,6 +395,42 @@ export interface SessionEvent {
 
 /** model-retry 事件载荷：无 recovered 时表示第 attempt/max 次重连等待（delayMs/reason 供呈现），
  *  recovered=true 表示已恢复正常（清除重连指示） */
+/** 目标运行态（2026-12-26 目标模式，GUI 目标页签/顶栏/侧栏共用）：一次 /goal 目标从开始到结束的记录；
+ *  每次 /goal 新建一条（一目标一卡），调整目标=结束旧目标并开新目标；暂停后可继续同一记录。 */
+export type GoalStatus = 'running' | 'done' | 'failed' | 'paused' | 'ended';
+/** 单轮迭代态：running=执行中 / verifying=验收中 / passed=验收通过 / failed=验收未通过待修正 / impossible=判定不可满足 / paused=暂停中断 */
+export type GoalIterationStatus = 'running' | 'verifying' | 'passed' | 'failed' | 'impossible' | 'paused';
+export interface GoalCriterionResult {
+  desc: string;
+  passed: boolean;
+  evidence?: string;
+}
+export interface GoalIteration {
+  /** 1-based 轮次（每轮=执行者完成一次工作 + 一次验收） */
+  round: number;
+  /** 轮次来源标记（落档面）：adjust=首次调整轮（前缀「目标调整」）；iteration=后续调整轮（前缀「目标迭代」，
+   *  2026-12-28 用户裁定「第一次调整是目标调整，下面就是目标迭代了」）；resume=续走轮——payload 面只传
+   *  adjust/resume（无 kind=「目标迭代」分支，GUI 零改） */
+  kind?: 'adjust' | 'iteration' | 'resume';
+  startedAt: number;
+  endedAt?: number;
+  status: GoalIterationStatus;
+  criteria?: GoalCriterionResult[];
+}
+export interface GoalRun {
+  id: string;
+  /** 目标名称（程序性小调用蒸馏的一行短名,2026-12-28 用户裁定「调整和新的目标发出时程序性调用直接生成目标名称」）：
+   *  显示链（目标卡标题/顶栏 tab/goal 气泡）优先显示,缺失回退 text 原文 */
+  name?: string;
+  text: string;
+  status: GoalStatus;
+  startedAt: number;
+  endedAt?: number;
+  iterations: GoalIteration[];
+  /** 终态失败/暂停原因（原文；GUI 按状态给用户向摘要） */
+  error?: string;
+}
+
 export interface ModelRetryPayload {
   recovered?: true;
   attempt?: number;

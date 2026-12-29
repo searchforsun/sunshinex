@@ -9,9 +9,10 @@ import { resolve } from 'node:path';
  *    100-200ms 空白=「滚动到顶部白屏一瞬」(实机帧级复现:白带帧与 anims=1 op=0 逐帧对齐);
  * ② 折叠段收合侧 opacity 过渡延迟一个高度时长——收合中盒子还占高,透明先走=该区域
  *    提前变背景色(运行收尾段折叠时正文上方一瞬空白)。
- * jsdom 无布局无动画,行为面不可断言;此处锁选择器形态(规则↔锚点对照见 AGENTS.md §15)。
+ * jsdom 无布局无动画,行为面不可断言;此处锁选择器形态(规则↔锚点对照见 docs/agents/RULE-ANCHORS.md)。
  * 决策背景:RO 热路径禁动画探测(getAnimations 子树遍历+样式冲刷,真实长会话每次布局变更
- * 全树扫一遍=整应用冻结,实机报障回退);run 收束白屏走 data-instant 瞬时收合根治,不靠探测。
+ * 全树扫一遍=整应用冻结,实机报障回退);run 收束自动收合与手动开合同走 .seg-collapse 平滑过渡
+ *（2026-12-28 用户裁定「正文完成时会折叠工具思考行,这个过程也要复用平滑过程」）。
  */
 const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8'); // vitest root=gui 工作区根
 
@@ -39,9 +40,5 @@ describe('段头/聚合头淡入动画闸与折叠段收合透明度', () => {
   it('seg-collapse 收合侧 opacity 过渡带高度时长的 delay;展开侧无 delay(展开随高度立即淡入)', () => {
     expect(rule('.seg-collapse {')).toContain('opacity var(--dur-relaxed) var(--ease-enter) var(--dur-relaxed)');
     expect(rule('.seg-collapse.open {')).toContain('opacity var(--dur-relaxed) var(--ease-enter), visibility');
-  });
-
-  it('run 收束自动收合瞬时完成:data-instant 关掉过渡(收合动画窗口=视口顶露空盒白屏数帧)', () => {
-    expect(rule('.seg-collapse[data-instant] {')).toBe(' transition: none; ');
   });
 });

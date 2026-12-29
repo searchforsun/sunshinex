@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /** 2026-11-17 模式派生默认(普通态=办公/简洁/用量关):本文件断言开发者档渲染细节,整文件以开发者模式装配 */
 import { applyDeveloperMode } from '../../developer-mode';
+import { applyComposerSuggestion } from '../../composer-suggestion';
 beforeEach(() => applyDeveloperMode(true));
 afterEach(() => applyDeveloperMode(false));
 
@@ -44,6 +45,7 @@ export function connOf(opts?: { supportsImages?: boolean; assistantMd?: string; 
           ? { path: 'shot.png', type: 'file', content: '' }
           : { path: 'shot.png', type: 'image', content: '', mime: 'image/png', data: PNG },
       ),
+    appFile: () => Promise.resolve({ type: 'image', mime: 'image/png', data: 'aGVsbG8=' }),
     sessionSnapshot: () =>
       Promise.resolve({
         messages: [
@@ -98,7 +100,7 @@ beforeEach(() => {
 });
 
 describe('PlusPanel 附件区(置首)', () => {
-  it('附件区第一:「Images…」行触发隐藏 input;onChange 承接文件列表', () => {
+  it('附件区第一:「Images...」行触发隐藏 input;onChange 承接文件列表', () => {
     const onAttach = vi.fn();
     const conn = {
       commands: () => Promise.resolve({ commands: [], descriptions: {}, supported: [] }),
@@ -211,6 +213,65 @@ describe('Chat 图片流', () => {
     await waitFor(() => expect(conn3.sessionSubmit).toHaveBeenCalled());
     expect((conn3.sessionSubmit as ReturnType<typeof vi.fn>).mock.calls.at(-1)![1]).toBe('');
     expect((conn3.sessionSubmit as ReturnType<typeof vi.fn>).mock.calls.at(-1)![2]).toEqual([PNG]);
+  });
+
+  it('队列编辑:images-cache 路径图片回显为 dataURL 缩略图;提交 editSteer 保留原队列路径引用', async () => {
+    const conn = connOf();
+    const imgPath = 'D:/data/images-cache/20261228T140000Z-11aa22bb33cc.png';
+    const editSteer = vi.fn(() => Promise.resolve());
+    (conn as unknown as Record<string, unknown>).editSteer = editSteer;
+    (conn as unknown as Record<string, unknown>).sessionSnapshot = () =>
+      Promise.resolve({
+        messages: [],
+        status: 'running',
+        openRun: 0,
+        openSeg: -1,
+        board: { tasks: [] },
+        delegations: [],
+        team: [],
+        pending: [],
+        lastSeq: 0,
+        queued: [{ seq: 0, text: '带图队列', images: [imgPath] }],
+      });
+    render(<Chat conn={conn} root="/sx-qimg-test" sessionId="s-qimg-path" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await waitFor(() => expect(screen.getByText('带图队列')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Edit in input box' }));
+    await waitFor(() => expect(document.querySelector('.sx-img-strip img')?.getAttribute('src')).toBe(PNG));
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await waitFor(() => expect(editSteer).toHaveBeenCalledWith('s-qimg-path', 0, '带图队列', [imgPath]));
+  });
+
+  it('用户气泡编辑:images-cache 路径回显 dataURL;重发提交面材料化 dataURL（HTTP 只收 dataURL）', async () => {
+    const conn = connOf();
+    const imgPath = 'D:/data/images-cache/20261228T140001Z-44dd55ee66ff.png';
+    (conn as unknown as Record<string, unknown>).sessionSnapshot = () =>
+      Promise.resolve({
+        messages: [
+          { seq: 1, ts: Date.now(), kind: 'user', md: '原图消息', images: [imgPath] },
+          { seq: 2, ts: Date.now(), kind: 'run', md: '' },
+          { seq: 3, ts: Date.now(), kind: 'assistant', md: '好的' },
+        ],
+        status: 'idle',
+        openRun: -1,
+        openSeg: -1,
+        board: { tasks: [] },
+        delegations: [],
+        team: [],
+        pending: [],
+        lastSeq: 0,
+      });
+    render(<Chat conn={conn} root="/sx-uimg-test" sessionId="s-uimg-path" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await flushed();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+    await waitFor(() => expect(document.querySelector('.user-edit-composer .sx-img-thumb img')?.getAttribute('src')).toBe(PNG));
+    const ta = screen.getByLabelText('edit message') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '改后带图重发' } });
+    fireEvent.click(screen.getByRole('button', { name: 'send edit' }));
+    await waitFor(() => expect(conn.sessionSubmit).toHaveBeenCalled());
+    const call = (conn.sessionSubmit as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
+    expect(call[1]).toBe('改后带图重发');
+    expect(call[2]).toEqual([PNG]);
   });
 
   it('图片条独立于气泡外(2026-10-26 用户裁定:图与气泡分离)+点击开 lightbox(倍数显形/复制/下载动作面)', async () => {
@@ -337,5 +398,136 @@ describe('正文图片流式(2026-11-07 用户报障「中间出现 md 链接原
     r.rerender(<ChatEntryView entry={{ ...entry, md: '截图如下:\n\n![桌面截图](https://example.com/x.png)', streaming: false }} />);
     await waitFor(() => expect(document.querySelector('.entry-assistant .md-image')?.getAttribute('src')).toBe('https://example.com/x.png'));
     expect(document.querySelector('.entry-assistant .md-image-loading')).toBeNull();
+  });
+});
+
+describe('输入框上下文建议(Codex Composer predictions 同向)', () => {
+  function suggestionConn(messages: Array<{ seq: number; kind: string; md: string }>): {
+    conn: Connection;
+    push: (delta: string) => void;
+    finish: (text: string) => void;
+    signals: AbortSignal[];
+    suggest: ReturnType<typeof vi.fn>;
+  } {
+    const conn = connOf();
+    let onDelta: ((delta: string) => void) | null = null;
+    let done: ((r: { text: string }) => void) | null = null;
+    let reject: ((e: unknown) => void) | null = null;
+    const signals: AbortSignal[] = [];
+    const suggest = vi.fn((_id: string, cb: (delta: string) => void, signal?: AbortSignal) => {
+      onDelta = cb;
+      if (signal !== undefined) {
+        signals.push(signal);
+        signal.addEventListener('abort', () => reject?.(new Error('aborted')));
+      }
+      return new Promise<{ text: string }>((resolve, rej) => {
+        done = resolve;
+        reject = rej;
+      });
+    });
+    (conn as unknown as Record<string, unknown>).sessionSuggest = suggest;
+    (conn as unknown as Record<string, unknown>).sessionSnapshot = () =>
+      Promise.resolve({
+        messages: [
+          ...messages.map((m, i) => ({ ts: Date.now() + i, ...m })),
+        ],
+        status: 'idle',
+        openRun: -1,
+        openSeg: -1,
+        board: { tasks: [] },
+        delegations: [],
+        team: [],
+        pending: [],
+        lastSeq: 0,
+      });
+    return {
+      conn,
+      signals,
+      suggest,
+      push: (delta) => { onDelta?.(delta); },
+      finish: (text) => { done?.({ text }); },
+    };
+  }
+
+  it('assistant 回复后空输入流式生成浅色建议(末尾按 Tab 接受提示);Tab 只填入草稿不发送', async () => {
+    const env = suggestionConn([
+      { seq: 1, kind: 'user', md: '帮我检查登录模块' },
+      { seq: 2, kind: 'run', md: '' },
+      { seq: 3, kind: 'assistant', md: '登录模块已检查，发现过期时间过长。' },
+    ]);
+    const view = render(<Chat conn={env.conn} sessionId="s-suggest-tab" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await flushed();
+    await waitFor(() => expect(env.suggest).toHaveBeenCalledTimes(1), { timeout: 2_000 });
+    expect(env.suggest.mock.calls[0]![0]).toBe('s-suggest-tab');
+    act(() => env.push('把过期时间'));
+    expect(document.querySelector('.sx-composer-ghost-text')?.textContent).toBe('把过期时间');
+    // ghost 流式文本复用正文同款 .sx-stream-chunk 时间片渐显（100ms 片首延迟）
+    const firstSpan = document.querySelector('.sx-composer-ghost-text .sx-stream-chunk') as HTMLElement | null;
+    expect(firstSpan?.textContent).toBe('把过期时间');
+    expect(firstSpan?.style.animationDelay).toBe('100ms');
+    act(() => env.push('改为 2 小时'));
+    expect(document.querySelector('.sx-composer-ghost-text')?.textContent).toBe('把过期时间改为 2 小时');
+    expect(document.querySelector('.sx-composer-ghost-text .sx-stream-chunk')).toBe(firstSpan);
+    expect(document.querySelector('.sx-composer-ghost-hint')?.textContent).toBe('Press Tab to accept');
+    act(() => env.finish('把过期时间改为 2 小时'));
+    await waitFor(() => expect(document.querySelector('.sx-composer-ghost-text')?.textContent).toBe('把过期时间改为 2 小时'));
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    expect(ta.placeholder).toBe('');
+    fireEvent.keyDown(ta, { key: 'Tab' });
+    expect(ta.value).toBe('把过期时间改为 2 小时');
+    expect(document.querySelector('.sx-composer-ghost')).toBeNull();
+    expect(env.conn.sessionSubmit).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('Esc 取消建议；开始输入即隐藏并 abort，清空输入同轮不重发请求', async () => {
+    const env1 = suggestionConn([
+      { seq: 1, kind: 'user', md: '问题一' },
+      { seq: 2, kind: 'assistant', md: '回答一' },
+    ]);
+    const v1 = render(<Chat conn={env1.conn} sessionId="s-suggest-esc" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await flushed();
+    await waitFor(() => expect(env1.suggest).toHaveBeenCalledTimes(1), { timeout: 2_000 });
+    act(() => env1.push('建议一'));
+    expect(document.querySelector('.sx-composer-ghost')).not.toBeNull();
+    const ta1 = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    fireEvent.keyDown(ta1, { key: 'Escape' });
+    expect(document.querySelector('.sx-composer-ghost')).toBeNull();
+    expect(env1.signals[0]?.aborted).toBe(true);
+    v1.unmount();
+
+    const env2 = suggestionConn([
+      { seq: 1, kind: 'user', md: '问题二' },
+      { seq: 2, kind: 'assistant', md: '回答二' },
+    ]);
+    render(<Chat conn={env2.conn} sessionId="s-suggest-type" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await flushed();
+    await waitFor(() => expect(env2.suggest).toHaveBeenCalledTimes(1), { timeout: 2_000 });
+    act(() => env2.push('建议二'));
+    const ta2 = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    expect(document.querySelector('.sx-composer-ghost')).not.toBeNull();
+    fireEvent.change(ta2, { target: { value: '我' } });
+    expect(document.querySelector('.sx-composer-ghost')).toBeNull();
+    expect(env2.signals[0]?.aborted).toBe(true);
+    fireEvent.change(ta2, { target: { value: '' } });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(env2.suggest).toHaveBeenCalledTimes(1);
+  });
+
+  it('设置关闭输入建议：不请求模型；重新打开后才流式生成', async () => {
+    applyComposerSuggestion(false);
+    const env = suggestionConn([
+      { seq: 1, kind: 'user', md: '问题三' },
+      { seq: 2, kind: 'assistant', md: '回答三' },
+    ]);
+    const view = render(<Chat conn={env.conn} sessionId="s-suggest-off" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await flushed();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(env.suggest).not.toHaveBeenCalled();
+    act(() => { applyComposerSuggestion(true); });
+    await waitFor(() => expect(env.suggest).toHaveBeenCalledTimes(1), { timeout: 2_000 });
+    act(() => env.push('重新打开的建议'));
+    expect(document.querySelector('.sx-composer-ghost')?.textContent).toContain('重新打开的建议');
+    view.unmount();
   });
 });

@@ -23,8 +23,8 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
  *
  * 添加/编辑都走弹窗(ModalShell+RemoteHostForm 单点表单件,T12 落):添加=create+test 调用序
  * (表单内建);编辑=initial 预填+onUpdate PATCH(口令按形态回显真值;留空=
- * 省参不改)。删除单击即删(未引用直接移除;409 带引用=错误行透服务端中文「仍有工作区引用…」
- * ——opError 纪律,errText 原文呈现)。连接测试钮行级 loading 态(测试中…),成功重拉刷状态点、
+ * 省参不改)。删除单击即删(未引用直接移除;409 带引用=错误行透服务端中文「仍有工作区引用...」
+ * ——opError 纪律,errText 原文呈现)。连接测试钮行级 loading 态(测试中...),成功重拉刷状态点、
  * 失败错误行透归一化中文。
  *
  * 全局面(channels pane 即全局先例——主机档案是机器级 HostStore 档,不随项目作用域):壳层不下发
@@ -173,7 +173,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
           )}
         </>
       )}
-      {loading && <EmptyState text={t('Loading…', '加载中…')} />}
+      {loading && <EmptyState text={t('Loading...', '加载中...')} />}
       {!loading && hosts !== null && hosts.length === 0 && <EmptyState text={t('No hosts yet.', '暂无主机。')} />}
       {/* 主机行卡:头行(状态点+别名+图标操作簇:测试 PlugZap/编辑 Pencil/删除 ConfirmDeleteButton
           icon——「按钮应该是三个图标,参考模型配置」)+信息竖排块(「主机信息美化,系统版本/用户
@@ -348,7 +348,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                   {t('Cancel', '取消')}
                 </button>
                 <button type="button" className="sx-danger-solid" disabled={confirmDlg.busy} aria-busy={confirmDlg.busy} onClick={confirmDelete}>
-                  <BusyContent busy={confirmDlg.busy}>{confirmDlg.busy ? t('Deleting…', '删除中…') : t('Delete', '删除')}</BusyContent>
+                  <BusyContent busy={confirmDlg.busy}>{confirmDlg.busy ? t('Deleting...', '删除中...') : t('Delete', '删除')}</BusyContent>
                 </button>
               </>
             )}

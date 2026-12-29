@@ -146,7 +146,7 @@ function expandSealedRuns(): void {
 const E2E_TEAM_NAME = 'Alpha';
 const E2E_WORKER = 'worker';
 
-/** 自模型上下文捞 create_agent_team 回执中的 teamId=…(工具观察尾追) */
+/** 自模型上下文捞 create_agent_team 回执中的 teamId=...(工具观察尾追) */
 function teamIdFromReq(req: ChatRequest): string | undefined {
   for (let i = req.messages.length - 1; i >= 0; i--) {
     const m = req.messages[i]!;

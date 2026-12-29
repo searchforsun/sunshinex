@@ -23,6 +23,7 @@ import { applyConciseMode, readConciseMode } from '../concise-mode';
 import { applyDeveloperMode, readDeveloperMode } from '../developer-mode';
 import { applyChangeCards, readChangeCards } from '../change-cards';
 import { applySessionInfoCards, readSessionInfoCards } from '../session-info-cards';
+import { applyComposerSuggestion, readComposerSuggestion } from '../composer-suggestion';
 import type { Palette } from '../palette';
 import { APP_BG_EVENT, APP_BG_PRESETS, appBgImageFor, fileToBackgroundDataUrl, readAppBgCustom, readAppBgOpacity, readAppBgPreset, setAppBgCustom, setAppBgOpacity, setAppBgPreset } from '../app-background';
 
@@ -338,7 +339,7 @@ function AppBackgroundRow(): JSX.Element {
           />
           <button type="button" className="sx-bg-upload" disabled={busy} onClick={() => fileRef.current?.click()}>
             <ImagePlus size={14} strokeWidth={1.75} aria-hidden="true" />
-            {busy ? t('Reading…', '读取中…') : t('Upload image', '上传图片')}
+            {busy ? t('Reading...', '读取中...') : t('Upload image', '上传图片')}
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="sx-bg-file-input" onChange={onUpload} aria-label="upload background image" />
         </div>
@@ -556,6 +557,16 @@ const SessionInfoCardsRow = (): JSX.Element => (
     apply={applySessionInfoCards}
   />
 );
+/** 输入框上下文建议行(设置页功能组):关=不请求、不显示空输入建议 ghost 与 Tab 提示 */
+const ComposerSuggestionRow = (): JSX.Element => (
+  <DarkSurfaceRow
+    label={t('Input suggestions', '输入建议')}
+    desc={t('Suggest a follow-up in the empty composer after a reply ends. Press Tab to accept.', '回复结束后输入框为空时，根据上下文流式提示下一句；按 Tab 接受。')}
+    aria="input suggestions"
+    read={readComposerSuggestion}
+    apply={applyComposerSuggestion}
+  />
+);
 /** 开发者模式行(「一个开关控制」):关=C 端简洁界面
  *  (隐藏终端/高级设置/工程详情类入口);开=完整工程能力。持久经 developer-mode.ts */
 const DeveloperModeRow = (): JSX.Element => (
@@ -569,7 +580,7 @@ const DeveloperModeRow = (): JSX.Element => (
 );
 
 /** 简洁模式行(「设置页提供简洁模式」):两阶段正文之间的工具/思考段外面
- *  再加一层段级折叠——折叠头=交织双方形图标+类别动词总结(查阅了文件 · 运行了命令…,不带数量);
+ *  再加一层段级折叠——折叠头=交织双方形图标+类别动词总结(查阅了文件 · 运行了命令...,不带数量);
  *  运行中只显既有聚合行+当前运行行,跑完平滑并入;逃逸面=spawn/团队全家/ask/exit_plan/task_stop */
 const ConciseModeRow = (): JSX.Element => (
   <DarkSurfaceRow
@@ -634,6 +645,7 @@ export {
   ArtifactCardsRow,
   ChangeCardsRow,
   SessionInfoCardsRow,
+  ComposerSuggestionRow,
   CodeFontRow,
   CodeFontSizeRow,
   BubbleThemeRow,

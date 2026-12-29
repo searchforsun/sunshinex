@@ -99,7 +99,7 @@ function fieldQuestion(message: string, raw: Record<string, unknown>, key: strin
 async function askText(ask: AskUserSeam, question: string, askedBy: { label: string }): Promise<string | undefined> {
   const answer = await ask({
     question,
-    options: [{ label: t('Enter a value', '输入内容') }, { label: 'Other…' }],
+    options: [{ label: t('Enter a value', '输入内容') }, { label: 'Other...' }],
     customIndex: 1,
     askedBy,
   });

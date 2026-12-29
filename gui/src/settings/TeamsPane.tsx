@@ -341,7 +341,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
         scopeConn={conn} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
-      {data === null && loadError === '' && <EmptyState text={t('Loading teams…', '加载团队清单…')} />}
+      {data === null && loadError === '' && <EmptyState text={t('Loading teams...', '加载团队清单...')} />}
       {data !== null && (
         <>
           {(data.entries.length === 0 || visible.length === 0) && (

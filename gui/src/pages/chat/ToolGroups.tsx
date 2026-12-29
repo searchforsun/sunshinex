@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { ChevronRight, FolderSearch, Globe, Hourglass, type LucideIcon } from 'lucide-react';
 import { t } from '../../i18n';
 import { waitClassOf } from './tool-entry-data';
@@ -50,7 +50,7 @@ function ConciseIcon(): JSX.Element {
  *  工具行,非嵌套壳——展开容器仅作高度动画用,零视觉盒子）;禁止重排——分组只在相邻段内做、
  *  成员保持出牌顺序,非同类行/思考行天然切断分组;编辑/写入行携 diff 统计与文件身份,恒独立
  *  不聚合。
- *  分组 taxonomy(「查阅 还是 执行…影响大的不能折叠,有交互的不能折叠」):
+ *  分组 taxonomy(「查阅 还是 执行...影响大的不能折叠,有交互的不能折叠」):
  *  - 查阅组 inspect=read/grep/glob/exec(kind='inspect' 显式声明)——「查阅了 N 次文件」
  *  - 网页搜索组 websearch=webfetch/websearch——「搜索了 N 次网页」
  *  - 等待组 wait=task_wait——按等待类型分头(「区分等待后台命令/等待子
@@ -190,9 +190,6 @@ interface ToolSegBlockProps {
    *  这个工具/思考行是什么形式」):该段不加简洁折叠层——末条工具/思考行按展开态本来的样子
    *  直接显示(工具行/思考行/逃逸行各是自己),不套「运行了命令 · 查阅了文件」汇总头 */
   runFolded?: boolean;
-  /** 折叠开合点击时间戳(MessageList 捕获层记录;收合动画分流:无近期点击的 closed
-   *  false→true=run 收束自动收合,瞬时完成;有近期点击=用户手动收合,走平滑过渡) */
-  userFoldAtRef?: MutableRefObject<number>;
   /** 展开态持久作用域(会话 id):提供时简洁折叠体/聚合组展开态跨虚拟窗重挂保持 */
   foldScope?: string;
   renderTool: (e: ChatEntry) => ReactNode;
@@ -211,7 +208,6 @@ export const ToolSegBlock = memo(function ToolSegBlock({
   closed,
   taskAgentOf,
   runFolded,
-  userFoldAtRef,
   foldScope,
   renderTool,
   renderThinking,
@@ -336,26 +332,15 @@ export const ToolSegBlock = memo(function ToolSegBlock({
     );
   });
   const inner = <div className="seg-inner">{segNodes}</div>;
-  // run 收束的自动收合瞬时完成(closed false→true 那一拍 transition:none):0.3s 收合动画期
-  // 段盒在视口顶露空盒数帧=正文上方白屏一瞬(实机帧级复现;强制重绘截图无此帧=合成器呈现的
-  // 真实上屏)。分流依据=近期折叠点击(userFoldAtRef,MessageList 捕获层记):无点击=自动收合
-  // (瞬时;段块在收束拍才出生、一生无 runFolded,实例史不可作依据),有点击=用户手动收合走
-  // G14.73 平滑过渡。误抑制面=收束瞬间 600ms 内恰有无关点击,退回旧行为无害
-  const prevClosedRef = useRef(closed);
-  const instantClose = prevClosedRef.current === false
-    && closed === true
-    && performance.now() - (userFoldAtRef?.current ?? 0) > 600;
-  useEffect(() => {
-    prevClosedRef.current = closed;
-  });
-  const instant = instantClose || undefined;
+  // run 收束自动收合与手动展开/收合同走 .seg-collapse 的 grid 高度/透明度平滑过渡（2026-12-28
+  // 用户裁定「正文完成时会折叠工具思考行,这个过程也要复用平滑过程」）——单一过渡配方，零瞬时短路
   if (foldable) {
     //  结构重修:concise 折叠=ConciseFold 头+concise-body(单子链 grid 0fr/1fr——
     // 折叠类挂 seg-inner 多子容器上时 grid 行高只作用首行=空占位/相互覆盖)。
     //  「运行中不应自动显示具体命令」:运行中只显折叠头(流光即进度),
     // 点折叠头才展开段内工具/思考行;摘要随类别增长不闪隐(口径见上方 JSDoc)
     return (
-      <div className={`seg-collapse${closed ? '' : ' open'}`} data-instant={instant}>
+      <div className={`seg-collapse${closed ? '' : ' open'}`}>
         <div className="concise-wrap">
           <ConciseFold
             open={segOpen}
@@ -369,5 +354,5 @@ export const ToolSegBlock = memo(function ToolSegBlock({
       </div>
     );
   }
-  return <div className={`seg-collapse${closed ? '' : ' open'}`} data-instant={instant}>{inner}</div>;
+  return <div className={`seg-collapse${closed ? '' : ' open'}`}>{inner}</div>;
 }, segPropsEqual);

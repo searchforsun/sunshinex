@@ -304,7 +304,7 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
     // path: default,选一次下拉才正常」根因):锚未解析前 targetRoot 仍是字面 'default',直接
     // 下发给 pane 会被端点 400 拒——等 workspaces 落定换真 root(或失败回落 '')再渲 pane
     if (targetRoot === 'default') {
-      return <p className="home-loading">{t('Loading…', '加载中…')}</p>;
+      return <p className="home-loading">{t('Loading...', '加载中...')}</p>;
     }
     const formDef = SETTINGS_PANES.find((p) => p.id === activePane);
     if (formDef !== undefined)

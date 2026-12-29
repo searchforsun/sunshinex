@@ -30,7 +30,7 @@ import { ResourceToolbar, resourceCacheKey, useResourcePane } from './use-resour
  * 非空保存整对象以 JSON 为准(parse+对象形状校验);**切 Tab 不清内容**(清空源码方回表单组装)。
  * 默认 Tab:无 configSchema=「源码」(JSON 唯一编辑面,预填既有
  * config);有 schema 且存在 schema 外既有键(表单外隐藏键,沿现 rest 判断)=「源码」预填
- * 既有 config;其余=「配置」。提交统一 putPlugin(…, {config}) 整对象覆写——保存即
+ * 既有 config;其余=「配置」。提交统一 putPlugin(..., {config}) 整对象覆写——保存即
  * plugins.<id>.config 全量改写,弹窗提示行言明。
  *
  * 作用域语义(壳下发:scope + onScopeChange——工具栏 ScopeSelect 只上抛,状态留壳,McpPane/AgentsPane 同款):scope='project'(缺省,有 root
@@ -222,7 +222,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
   };
 
   /** 抽屉保存:「JSON 源码」非空 → 整对象以 JSON 为准(parse+对象形状门);否则表单组装
-   *  (rest 透传+schema 键类型化值)→ putPlugin(…, {config}) 整对象覆写 → 成功关抽屉+重拉 */
+   *  (rest 透传+schema 键类型化值)→ putPlugin(..., {config}) 整对象覆写 → 成功关抽屉+重拉 */
   const submitDrawer = (): void => {
     if (drawer === null || form === null || saving) return;
     const schema = drawer.configSchema ?? {};
@@ -326,7 +326,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
         scopeConn={conn} searchPlaceholder={t('Search plugins', '搜索插件')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
       {actionError !== '' && <ErrorBanner text={actionError} />}
-      {rows === null && loadError === '' && <EmptyState text={t('Loading plugins…', '加载插件清单…')} />}
+      {rows === null && loadError === '' && <EmptyState text={t('Loading plugins...', '加载插件清单...')} />}
       {rows !== null && rows.length === 0 && loadError === '' && <EmptyState text={t('No plugins.', '无已装载插件。')} />}
       {rows !== null && rows.length > 0 && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
       {visible.length > 0 && (

@@ -3,7 +3,7 @@ import { SETTINGS_GROUPS } from './settings-groups';
 import { SHORTCUT_DEFS, STATIC_SHORTCUT_GROUPS, comboParts } from '../shortcuts/registry';
 
 /**
- * 设置面搜索索引(「还有一些设置页的项等等……不用单独点击设置页」):
+ * 设置面搜索索引(「还有一些设置页的项等等......不用单独点击设置页」):
  * 管理面所有可定位项 = 设置页签条目 + 设置行(键/双语标签/双语说明) + 快捷键说明行。
  * 纯数据、双语对在渲染期 t() 求值;点击由宿主开设置并滚到对应行(data-setting-key 锚)。
  */

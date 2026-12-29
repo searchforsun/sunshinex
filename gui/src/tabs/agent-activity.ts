@@ -36,7 +36,7 @@ export interface AgentActivity {
    *  （id → command → 预置 logo；缺省=内置 fork,呈现面 lucide Bot 兜底） */
   externalAgent?: string;
   /** G14.2xx 全量同源转录（chat-reducer 内核投影,与主对话逐字段同构:tool 行 name/input/
-   *  result 全量)——子智能体转录页直渲此流,替代旧有损文本滑窗反解析(空名帧退化「…」行病根) */
+   *  result 全量)——子智能体转录页直渲此流,替代旧有损文本滑窗反解析(空名帧退化「...」行病根) */
   chat: ChatState;
   /** 已落入转录的 messageId。agent-message 与随后的 inbox drain step 同 id 只留一条气泡 */
   seenMessageIds?: readonly string[];

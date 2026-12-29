@@ -115,7 +115,7 @@ test('App：多选 Space 勾选 ×2 + Enter 提交全部勾选', async () => {
   }
 });
 
-test('App：Other… 行 Enter 切自由输入 → 文本回车提交 custom', async () => {
+test('App：Other... 行 Enter 切自由输入 → 文本回车提交 custom', async () => {
   const tmp = tmpDir('sunshinex-appask5-');
   const { ctrl, p } = askController(tmp, { question: 'q?', options: [{ label: 'a' }, { label: 'b' }], allowCustom: true });
   let term: ReturnType<typeof render> | undefined;

@@ -66,7 +66,7 @@ export const ChatTranscript = memo(function ChatTranscript(props: Omit<MessageLi
 
           ) : (
 
-            t('Loading earlier history…', '正在加载更早的会话…')
+            t('Loading earlier history...', '正在加载更早的会话...')
 
           )}
 
@@ -136,5 +136,5 @@ export const ChatTranscript = memo(function ChatTranscript(props: Omit<MessageLi
     && a.restoreAnchor === b.restoreAnchor
     && a.heightScope === b.heightScope
     && a.revealRequest === b.revealRequest
-    && a.onRevealDone === b.onRevealDone,
+    && a.onRevealDone === b.onRevealDone
 );

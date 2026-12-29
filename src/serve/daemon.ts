@@ -160,6 +160,9 @@ interface GuiDaemonStartOpts {
   port?: number;
   token?: string;
   discovery?: { source: 'desktop' | 'serve' };
+  /** true=监听就绪即返回，重启动工作（定时补标/引擎布防/sunx 舰队/保留期清扫）后台分片跑。
+   *  桌面壳要尽早建窗加载首屏；CLI/测试维持缺省同步口径零变化 */
+  deferWarmup?: boolean;
 }
 
 /** start 回执：port 为实际监听端口；close 与 GuiDaemon.close 同一幂等收口 */
@@ -366,6 +369,8 @@ export class GuiDaemon {
   private readonly remoteHosts: HostStore | undefined;
   /** 发现档清理标记：start 带 discovery 写档后置真，close 内按本进程 pid 清理（幂等） */
   private discoveryRequested = false;
+  /** 内置浏览器同步收割一次性旗（teardown 与 exit 钩子双调防重复 spawnSync） */
+  private builtinBrowsersReaped = false;
 
   constructor(opts: GuiDaemonOpts) {
     // registry 取数缝持有（P5 Task 12）：opts 透传存字段（configIo getter 消费，见字段注）
@@ -999,6 +1004,7 @@ export class GuiDaemon {
   async start(opts?: GuiDaemonStartOpts): Promise<GuiDaemonHandle> {
     // token 语义(G10 后裁定):undefined = 免鉴权档(服务恒绑 127.0.0.1,本地工具不设密);显式传入才启用鉴权
     const token = opts?.token;
+    const bootAt = Date.now();
     // 出生档启动清扫(「点击运行中会话每次多一个新对话」存量收口):boot 序零在座
     // 会话,birth-only 档(零实质行)删除无引用可破——历次点击遗留的孤儿「新会话」行就此清零
     try {
@@ -1014,6 +1020,7 @@ export class GuiDaemon {
     } catch {
       /* best effort */
     }
+    const sweepMs = Date.now() - bootAt;
 /** keep-alive 加长窗（「置顶 Failed to fetch/卡」根修）：Node 缺省 5s 关空闲连接，
  *  浏览器连接池旧 socket 上 PUT 不重试直接炸（GET 会自动重试故鲜感）；65s>浏览器池复用窗 */
 const KEEP_ALIVE_TIMEOUT_MS = 65_000;
@@ -1024,10 +1031,12 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     const server = http.createServer((req, res) => this.dispatch(req, res, token));
     server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
     server.headersTimeout = HEADERS_TIMEOUT_MS;
+    const listenAt = Date.now();
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
       server.listen(opts?.port ?? 0, LOOPBACK_HOST, () => resolve());
     });
+    const listenMs = Date.now() - listenAt;
     this.server = server;
     this.wsHub.attach(server, token);
     this.ptyPersistTimer = setInterval(() => this.persistPtyReplays(), PTY_PERSIST_INTERVAL_MS);
@@ -1083,22 +1092,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       this.reapBuiltinBrowsers();
       this.expose.shutdown(); // cloudflared 同刀收割（Task 4 批 B）：kill 同步，exit 钩子只跑同步码合法；teardown 已收过则幂等 no-op
     });
-    // 定时任务布防：监听已就绪后再补跑/布防，catch-up 建的会话走完整 HTTP/会话栈
-    this.backfillScheduledSessionMarks();
-    this.scheduleEngine.start();
-    // 通道引擎布防（channels Task 8）：帧订阅先挂 → 配置调和起座（engine.start 内序）——mock/平台
-    // 适配器入站自此可达完整会话栈（createSession/submit/steer 同 lifecycleIo 单点）
-    this.channelsEngine.start();
-    // sunx 舰队启动即活跃（「应用重启时，所有的sunx都是处于活跃状态」）：
-    // 容器全域后台开座（activate:false 不抢 GUI 当前页）——中断恢复轮/会话内自声明定时唤醒/
-    // 群 @ 与对等投递自此免点击自动执行
-    this.activateSunxFleet();
-    // 归档保留期清扫器布防（spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
-    // 补扫，否则 5 分钟首扫，此后每 24h；在座会话跳过（runtime 表按 attachedJournalId 反查）
-    this.retentionSweeper = new RetentionSweeper({
-      isKnownSession: (jid) => [...this.sessions.values()].some((s) => s.attachedJournalId === jid),
-    });
-    this.retentionSweeper.start();
     if (opts?.discovery !== undefined) {
       writeDaemonDiscovery({
         port: addr.port,
@@ -1109,9 +1102,43 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       });
       this.discoveryRequested = true;
     }
+    const runWarmup = async (): Promise<void> => {
+      if (this.closePromise !== undefined) return;
+      // 定时任务布防：监听已就绪后再补跑/布防，catch-up 建的会话走完整 HTTP/会话栈
+      this.backfillScheduledSessionMarks();
+      this.scheduleEngine.start();
+      // 通道引擎布防（channels Task 8）：帧订阅先挂 → 配置调和起座（engine.start 内序）——mock/平台
+      // 适配器入站自此可达完整会话栈（createSession/submit/steer 同 lifecycleIo 单点）
+      this.channelsEngine.start();
+      // sunx 舰队启动即活跃（「应用重启时，所有的sunx都是处于活跃状态」）：
+      // 容器全域后台开座（activate:false 不抢 GUI 当前页）——中断恢复轮/会话内自声明定时唤醒/
+      // 群 @ 与对等投递自此免点击自动执行
+      await this.activateSunxFleet();
+      if (this.closePromise !== undefined) return;
+      // 归档保留期清扫器布防（spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
+      // 补扫，否则 5 分钟首扫，此后每 24h；在座会话跳过（runtime 表按 attachedJournalId 反查）
+      this.retentionSweeper = new RetentionSweeper({
+        isKnownSession: (jid) => [...this.sessions.values()].some((s) => s.attachedJournalId === jid),
+      });
+      this.retentionSweeper.start();
+    };
     const clearDiscovery = (): void => {
       if (opts?.discovery !== undefined) clearDaemonDiscovery(process.pid);
     };
+    console.log(`[daemon] listening port=${addr.port} sweep=${sweepMs}ms listen=${listenMs}ms`);
+    const warmupAt = Date.now();
+    if (opts?.deferWarmup === true) {
+      // 桌面壳：先返回句柄让主进程建窗/加载首屏，重启动工作后台分片跑（activateSunxFleet 内部
+      // 逐条 yield 让出事件循环，HTTP 静态面在暖机期间仍可响应）
+      setImmediate(() => {
+        void runWarmup()
+          .catch((err) => console.error('[daemon] deferred warmup failed:', err))
+          .finally(() => console.log(`[daemon] warmup ${Date.now() - warmupAt}ms`));
+      });
+    } else {
+      await runWarmup();
+      console.log(`[daemon] warmup ${Date.now() - warmupAt}ms`);
+    }
     return { port: addr.port, token, close: () => { clearDiscovery(); return this.close(); } };
   }
 
@@ -1235,6 +1262,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   /** 内置浏览器收割（宿主侧单点 serve/builtin-browser，D61 外提）：本座工作区 roots 注入 */
   private reapBuiltinBrowsers(): void {
+    if (this.builtinBrowsersReaped) return;
+    this.builtinBrowsersReaped = true;
     reapBuiltinBrowsersHost([...this.sessions.values()].map((rt) => rt.root));
   }
 
@@ -1334,6 +1363,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/app/editors/icon/:id', auth: true, run: async (_req, res, p) => editorsHandlers.handleEditorsIcon(this.sessionIo, res, decodeURIComponent(p.id)) },
     // G10-C7 标题总结面：模型一次性概括首条用户消息(≤20 字,无状态不落盘)——落盘走 rename(G14.16)
     { method: 'POST', path: '/session/:id/title', auth: true, run: (req, res, p) => this.handleSessionTitle(req, res, p.id) },
+    // 输入框上下文建议(Codex Composer predictions 同向):一次性模型调用流式 NDJSON,不写转录
+    { method: 'POST', path: '/session/:id/suggest', auth: true, run: (req, res, p) => sessionHandlers.handleSessionSuggest(this.sessionIo, req, res, p.id) },
     // G14.16 标题统一流：rename 落旁车 <id>.meta.json(侧栏/TUI 列表同源)；GET 回读(重开回显)
     { method: 'POST', path: '/session/:id/rename', auth: true, run: (req, res, p) => this.handleSessionRename(req, res, p.id) },
     // 群组换群（群组规格）：写 meta.groupId，房间历史不迁移
@@ -1457,6 +1488,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 〔含 stage/unstage/discard 三连 map〕,io 四面 send/readJson/rootArg/sessionFor,
     // ioOf 每请求取当帧触点,exposeRoutes 同范式）
     ...gitChangeRoutes(() => this.gitChangeIo),
+    { method: 'POST', path: '/session/:id/goal', auth: true, run: (req, res, p) => this.handleSessionGoal(req, res, p.id) },
     { method: 'POST', path: '/session/:id/command', auth: true, run: (req, res, p) => this.handleSessionCommand(req, res, p.id) },
     { method: 'GET', path: '/dirpicker', auth: true, run: async (req, res) => this.handleDirpicker(req, res) },
     // G8c T2 settings 面：effective 视图（来源分层 env>project>global>default）+ 项目级结构化改写
@@ -2443,6 +2475,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     await sessionHandlers.handleSessionCommand(this.sessionIo, req, res, id);
   }
 
+  private async handleSessionGoal(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+    await sessionHandlers.handleSessionGoal(this.sessionIo, req, res, id);
+  }
+
   private handleSessionTasks(res: http.ServerResponse, id: string): void {
     sessionHandlers.handleSessionTasks(this.sessionIo, res, id);
   }
@@ -2569,7 +2605,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
    * archived 判据清档，活跃扫不得隔挡其保留期清除。尽力而为纪律：单实例失败（根已删/版本
    * 拒载/档损坏）计数继续不击穿启动；全空容器静默（零 sunx 常态）。
    */
-  private activateSunxFleet(): void {
+  private async activateSunxFleet(): Promise<void> {
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
@@ -2601,6 +2637,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         } catch {
           failed += 1;
         }
+        // 大容器舰队全量 attach 期间逐条让出事件循环：桌面主进程即 daemon 宿主，整段同步会
+        // 阻塞窗口创建/静态资源响应（实测慢机启动可达数十秒）
+        await new Promise<void>((resolve) => setImmediate(resolve));
       }
     }
     if (attached > 0 || archived > 0 || failed > 0) {

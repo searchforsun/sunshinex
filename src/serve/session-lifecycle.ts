@@ -440,6 +440,9 @@ export function attachSessionIn(io: SessionLifecycleIo, id: string, journalId: s
   // await 点直落换铸（同步生效）,此处 `session.runtime` 已是最终在座运行时。旧档无行/坏包
   // （restoreSnapshot 拒收）→ snapOk=false,attach 收尾回退出生写（坏档永不阻断恢复）
   const snapOk = replay.snapshot !== undefined && session.runtime.harness.context.restoreSnapshot(replay.snapshot);
+  // 编辑文跨重启 + 压缩不丢：回种快照后把当前品性（meta.charterText 优先，壳构造/reCast 已带入
+  // charterCurrent）登记为待装层——下一次压缩/刷新点重建快照即用当前文；当前帧前缀保持落档快照字节不变
+  if (session.sessionKind === 'sunx') session.syncCharterLayer();
   const journal = new SessionJournal(dataDir, { buffered: true });
   journal.attach(journalId);
   session.attachJournal(journal);

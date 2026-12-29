@@ -57,7 +57,7 @@ export async function handleSessionsRecent(io: SessionHandlerIo, res: http.Serve
               ...(r.ctxWindow !== undefined ? { ctxWindow: r.ctxWindow } : {}),
               ...(r.model !== undefined ? { model: r.model } : {}),
               ...(r.effort !== undefined ? { effort: r.effort } : {}),
-              ...(r.createdAt !== undefined ? { createdAt: r.createdAt } : {}),
+              ...(r.createdAt !== undefined ? { createdAt: r.createdAt } : {}),
               root,
               slug,
               ...(liveByJournal.get(r.id) !== undefined ? { liveSessionId: liveByJournal.get(r.id) } : {}),
@@ -98,7 +98,13 @@ export async function handleSessions(io: SessionHandlerIo, req: http.IncomingMes
     const runtime = runtimeByJournal.get(r.id);
     const liveRoot = runtime?.root;
     const runStartedAt = startedByJournal.get(r.id);
-    const row = { ...r, ...(liveRoot !== undefined && liveRoot !== '' ? { root: liveRoot } : {}), ...(live !== undefined ? { liveSessionId: live } : {}), ...(runStartedAt !== undefined ? { runStartedAt } : {}) };
+        const { goals: _metaGoals, ...rowBase } = r;
+    const row = {
+      ...rowBase,
+      ...(liveRoot !== undefined && liveRoot !== '' ? { root: liveRoot } : {}),
+      ...(live !== undefined ? { liveSessionId: live } : {}),
+      ...(runStartedAt !== undefined ? { runStartedAt } : {}),
+    };
     return awaitingSet.has(r.id) ? { ...row, awaiting: true as const } : row;
   });
   io.send(res, 200, rows);
@@ -205,7 +211,7 @@ export function enumerateContainerSessions(opts: {
         kind: opts.kind, // 域容器恒该 kind（裁定：容器=纯域，不读 meta，杂散目录不误标）
         groupId: r.groupId !== undefined && r.groupId !== '' ? r.groupId : DEFAULT_GROUP_ID, // 有效归属（缺失=默认群）
         updatedAt: r.updatedAt,
-        ...(r.archived === true ? { archived: true as const } : {}), // 归档行随列（sunx 面终审 Fix 4 可达性）
+        ...(r.archived === true ? { archived: true as const } : {}), // 归档行随列（sunx 面终审 Fix 4 可达性）
         ...(r.runs !== undefined ? { runs: r.runs } : {}),
         ...(r.steps !== undefined ? { steps: r.steps } : {}),
         ...(r.createdAt !== undefined ? { createdAt: r.createdAt } : {}),

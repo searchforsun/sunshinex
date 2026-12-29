@@ -10,8 +10,8 @@ Built for complex, long-running coding tasks · TUI / GUI / CLI with phone acces
 
 [简体中文](README.md) · English
 
-[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.12-339933?logo=nodedotjs&logoColor=white)](docs/PLATFORM.md)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/PLATFORM.md)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.12-339933?logo=nodedotjs&logoColor=white)](docs/agents/PLATFORM.md)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/agents/PLATFORM.md)
 [![Release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.1.0)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](AGENTS.md)
 [![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](AGENTS.md)
@@ -139,14 +139,16 @@ More options, commands and shortcuts: [MANUAL](MANUAL.md) (CLI + TUI) and [MANUA
 |------|------|
 | `docs/GOAL.md` | Product goal and boundaries (positioning / north star / non-goals) |
 | `docs/Arch-Plan.md` | Architecture design and phased plan |
-| `docs/PLATFORM.md` | Platform compatibility and deployment requirements |
+| `docs/agents/PLATFORM.md` | Platform compatibility and deployment requirements |
 | `docs/ROADMAP.md` | Development roadmap |
 | `docs/PLUGIN-DEV.md` | Plugin development guide |
 | `docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md` | Phone access with a custom domain (Cloudflare named tunnel) |
-| `docs/RELEASE-DEPLOY.md` | Test layers · integration · desktop deploy/reinstall · release chain |
-| `docs/DEPS-LEDGER.md` | Dependency ledger (convergence boundaries and fallback plans) |
-| `docs/GUI-STYLE.md` | GUI build spec · component selection register · nine style rules |
-| `docs/REPO-MAP.md` | Repository map (full tree directory responsibilities) |
+| `docs/agents/RELEASE-DEPLOY.md` | Test layers · integration · desktop deploy/reinstall · release chain |
+| `docs/agents/DEPS-LEDGER.md` | Dependency ledger (convergence boundaries and fallback plans) |
+| `docs/agents/GUI-STYLE.md` | GUI build spec · component selection register · nine style rules |
+| `docs/agents/REPO-MAP.md` | Repository map (full tree directory responsibilities) |
+| `docs/agents/PREFIX-CACHE.md` | Prefix-cache context model, invariants and verification details |
+| `docs/agents/RULE-ANCHORS.md` | Rule ↔ guard anchor table and current exemption registry |
 | `docs/VERIFY-GUI.md` | GUI verification manual (gui-verify CLI + feature map) |
 | `docs/REVIEW-PROTOCOL.md` | Adversarial review and blind ablation protocols |
 | `MANUAL.md` | User manual (CLI + TUI: commands, shortcuts, permission modes, full config) |

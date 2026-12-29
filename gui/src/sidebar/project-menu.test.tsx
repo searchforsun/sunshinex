@@ -513,10 +513,33 @@ describe('ProjectMenu T6 侧栏行归档钮(确认 morph)+ 组头归档入口', 
     // slug-only 历史行同样可移除(⋯ 不设 root 门槛)
     fireEvent.click(screen.getByRole('button', { name: 'workspace actions p2' }));
     fireEvent.click(screen.getByText('Remove project')); // 菜单项更名(4ca78017:删除项对齐「编辑工作区项目」语序)
-    // 二选弹窗(fee191f7 ⑤):默认仅移除(数据保留)——确认钮「Remove」落库
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    // 二选弹窗(fee191f7 ⑤):默认仅移除(数据保留)——确认钮「Remove only」落库
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove only' }));
     await waitFor(() => expect(conn.hideWorkspace).toHaveBeenCalledWith('p2', false));
     await waitFor(() => expect(conn.workspaces).toHaveBeenCalledTimes(2)); // 挂载 1 + 移除后重拉
+  });
+
+  it('移除弹窗二选整卡：默认仅移除说明保留文件夹/会话/下拉可用；选永久删除后按钮转红并调 hideWorkspace(slug,true)', async () => {
+    const conn = makeConn();
+    renderMenu(conn);
+    await screen.findByText('demo goal');
+    fireEvent.click(screen.getByRole('button', { name: 'workspace actions p2' }));
+    fireEvent.click(screen.getByText('Remove project'));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove project' });
+    const keepOnly = within(dialog).getByRole('radio', { name: /Hides the project from the left project list/ });
+    const deleteAll = within(dialog).getByRole('radio', { name: /permanently deletes every session/ });
+    expect((keepOnly as HTMLInputElement).checked).toBe(true);
+    expect((deleteAll as HTMLInputElement).checked).toBe(false);
+    expect(within(dialog).getByText(/project folder and all sessions are kept/)).toBeDefined();
+    expect(within(dialog).getByText(/The project folder itself is untouched/)).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Remove only' })).toBeDefined();
+
+    fireEvent.click(deleteAll);
+    expect((deleteAll as HTMLInputElement).checked).toBe(true);
+    const dangerBtn = within(dialog).getByRole('button', { name: 'Remove and delete sessions' });
+    expect(dangerBtn.className).toContain('sx-danger-solid');
+    fireEvent.click(dangerBtn);
+    await waitFor(() => expect(conn.hideWorkspace).toHaveBeenCalledWith('p2', true));
   });
 
   it('组头 ⋯→重命名(公共项目组件 C2):菜单项开 use-rename-workspace 单点弹窗(预填 basename),保存 renameWorkspace(slug,name) 且清单重拉', async () => {
@@ -616,7 +639,7 @@ describe('ProjectMenu 新建 Sunx 入口(sunx P1 Task 6;2026-11-15 提为顶部�
   const bi = (en: string, zh: string): RegExp =>
     new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 
-  it('「new sunx」钮开弹窗;提交三元组 newSession(root,…,{kind:"sunx",name}) → onOpenSession 直开新会话(不走欢迎页)且弹窗收', async () => {
+  it('「new sunx」钮开弹窗;提交三元组 newSession(root,...,{kind:"sunx",name}) → onOpenSession 直开新会话(不走欢迎页)且弹窗收', async () => {
     const conn = makeConn();
     conn.newSession = vi.fn(async () => ({ sessionId: 'sx-1' }));
     renderMenu(conn, { onOpenSession: open });
@@ -774,7 +797,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     expect(screen.getByText('编排三')).toBeDefined(); // 未归档行原样
   });
 
-  it('归档 SUNX 层行点击走 attachSunx 直寻址（2026-11-26 用户实测「归档的sunx无法打开」/session/sun-…/attach 400）', async () => {
+  it('归档 SUNX 层行点击走 attachSunx 直寻址（2026-11-26 用户实测「归档的sunx无法打开」/session/sun-.../attach 400）', async () => {
     // 归档层行此前统一走 attachJournal（standard newSession+attach）——sunx 档在域容器不在 projects 区，
     // 必然 400；归档 SUNX 专域行必须走 attachSunx（域定位/壳铸造/attach 全链 daemon 单点）
     const conn = makeConn();

@@ -33,4 +33,4 @@ NODE_OPTIONS=--use-system-ca pnpm shell:dist   # 壳全链：版本同步→主�
 
 ## 发版
 
-总入口 `node scripts/release.mjs --bump patch`（`--dry-run`/`--no-gui`/`--clobber`）：先过全量门禁（主仓全量→selfcheck→GUI 全量→壳单测→shell:smoke），再出 TUI tgz 与 GUI 安装包两线；参数细节见 `node scripts/release.mjs --help`（脚本内置用法说明），CI 见 §13 与 docs/PLATFORM.md；npm publish 经 `prepublishOnly` 强制 test+selfcheck。
+总入口 `node scripts/release.mjs --bump patch`（`--dry-run`/`--no-gui`/`--clobber`）：先过全量门禁（主仓全量→selfcheck→GUI 全量→壳单测→shell:smoke），再出 TUI tgz 与 GUI 安装包两线；参数细节见 `node scripts/release.mjs --help`（脚本内置用法说明），CI 见 §13 与 docs/agents/PLATFORM.md；npm publish 经 `prepublishOnly` 强制 test+selfcheck。

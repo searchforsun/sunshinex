@@ -659,7 +659,7 @@ export class ConnectionPool {
         const last = entry.stages[entry.stages.length - 1];
         if (last !== undefined && last.level === 'run') {
           last.level = 'ok';
-          last.msg = last.msg.replace(/…$/, '');
+          last.msg = last.msg.replace(/[.]{3}$/, '');
         }
       }
       const s: RemoteTestStage = { msg, level, ts: Date.now() };
@@ -667,7 +667,7 @@ export class ConnectionPool {
       hooks?.onStage?.(s);
       this.opts.onHostEvent?.();
     };
-    stage('run', 'Connecting and authenticating over SSH…');
+    stage('run', 'Connecting and authenticating over SSH...');
 
     // 在途跟踪登记(I-1):teardown/close 经 connectingAbort 同步收口,不经 socket 事件回环
     entry.connectingClient = client;

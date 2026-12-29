@@ -434,7 +434,7 @@ describe('ScheduleConfig 上下三段', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'SUNX' }));
     await waitFor(() => expect(sunxSessions).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: bi('Sunx session', 'Sunx 会话') }));
-    fireEvent.change(screen.getByLabelText(bi('Filter Sunx sessions…', '筛选 Sunx 会话…')), { target: { value: '运维' } });
+    fireEvent.change(screen.getByLabelText(bi('Filter Sunx sessions...', '筛选 Sunx 会话...')), { target: { value: '运维' } });
     // 一主一副(2026-12-07 用户裁定):行=会话名主段+群组副段,主段 span 可单独寻
     fireEvent.click(await screen.findByText('运维助手'));
     expect(screen.getByRole('button', { name: bi('Sunx session', 'Sunx 会话') }).textContent).toContain('运维助手');

@@ -56,7 +56,7 @@ export function TurnConfirmDialog({ resend, loadPlan, onCancel, onConfirm }: {
             ? t('This message and everything after it will be removed, including sidebar content, then your edited text is sent.', '这条消息及其之后的全部内容(含侧栏)都会被移除,然后发送修改后的内容。')
             : t('This turn and everything after it will be removed, including sidebar content.', '这一轮及其之后的全部内容(含侧栏)都会被移除。')}
         </p>
-        {files === null && <p className="sx-turn-confirm-note">{t('Checking file changes…', '正在检查文件改动…')}</p>}
+        {files === null && <p className="sx-turn-confirm-note">{t('Checking file changes...', '正在检查文件改动...')}</p>}
         {files !== null && files.length === 0 && <p className="sx-turn-confirm-note">{t('No recorded file changes to rewind.', '没有可回退的文件改动记录。')}</p>}
         {files !== null && files.length > 0 && (
           <>

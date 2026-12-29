@@ -14,6 +14,7 @@ import { DEFAULT_SUMMARY_STRATEGY } from './summarizer';
 import { DEFAULT_CONSOLIDATION_STRATEGY, DEFAULT_EXTRACTION_STRATEGY } from './memory';
 import { DEFAULT_LEARNED_STRATEGY } from './learned';
 import { DEFAULT_INIT_GUIDE_STRATEGY } from '../agents-init';
+import { DEFAULT_SCHEDULER_GUIDE, DEFAULT_AGENT_TEAM_GUIDE, DEFAULT_SWARM_GUIDE } from '../task-recipes';
 import { DEFAULT_PLAN_DOC_STRATEGY } from '../plan-flow';
 import { DEFAULT_SUNX_STRATEGY } from './shared';
 
@@ -24,7 +25,10 @@ export type PromptSlotId =
   | 'compaction'
   | 'sunx-strategy'
   | 'plan-doc'
-  | 'init-guide';
+  | 'init-guide'
+  | 'scheduler-guide'
+  | 'agent-team-guide'
+  | 'swarm-guide';
 /** 接线时点三态（spec §3）：call-time=独立小调用现读；chain-tail=随 note 一次性入链；session-frozen=冻结快照段 */
 export type PromptSlotTiming = 'call-time' | 'chain-tail' | 'session-frozen';
 export type PromptSlotMode = 'append' | 'replace';
@@ -51,6 +55,10 @@ export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
   { id: 'compaction', title: { en: 'Compaction summary', zh: '压缩摘要策略' }, timing: 'call-time', defaultBody: DEFAULT_SUMMARY_STRATEGY },
   // 批二三槽（spec §1.1/§3）：defaultBody 单点引自各自模块（壳肉同源禁二拷贝）
   { id: 'init-guide', title: { en: '/init writing norms', zh: '/init 写法策略' }, timing: 'call-time', defaultBody: DEFAULT_INIT_GUIDE_STRATEGY },
+  // 任务配方三槽（提示词注入命令 2026-12-26）：defaultBody 单点引自 task-recipes（壳肉同源禁二拷贝）
+  { id: 'scheduler-guide', title: { en: '/scheduler task guide', zh: '/scheduler 定时任务策略' }, timing: 'call-time', defaultBody: DEFAULT_SCHEDULER_GUIDE },
+  { id: 'agent-team-guide', title: { en: '/agent-team team guide', zh: '/agent-team 建队策略' }, timing: 'call-time', defaultBody: DEFAULT_AGENT_TEAM_GUIDE },
+  { id: 'swarm-guide', title: { en: '/swarm collaboration guide', zh: '/swarm 协作策略' }, timing: 'call-time', defaultBody: DEFAULT_SWARM_GUIDE },
   { id: 'plan-doc', title: { en: 'Plan document structure', zh: '计划书结构策略' }, timing: 'chain-tail', defaultBody: DEFAULT_PLAN_DOC_STRATEGY },
   { id: 'sunx-strategy', title: { en: 'Sunx orchestration strategy', zh: 'Sunx 编排策略' }, timing: 'session-frozen', defaultBody: DEFAULT_SUNX_STRATEGY },
 ];

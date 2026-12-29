@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ClipboardEvent, CompositionEvent, FormEvent, KeyboardEvent, MutableRefObject, ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ImageOff, X } from 'lucide-react';
 import { t } from '../i18n';
+import { StreamFadeText } from '../stream-fade';
+import { useResolvedImages } from '../images-cache';
+import type { Connection } from '../connection';
 import { canonicalizeRefTokens, tokenSpanAt } from '../mention-lexer';
 import {
   ENTITY_DRAG_MIME,
@@ -67,6 +70,8 @@ interface ComposerCardProps {
   refLedger?: MutableRefObject<Map<string, string> | null>;
   /** G14.95 token 高亮层(与 textarea 同排版;缺省无层,textarea 正常显字) */
   highlight?: ReactNode;
+  /** 输入框上下文建议（浅色 ghost；仅空输入且未禁用时显示，末尾带 Tab 接受提示） */
+  suggestion?: string;
   /** G14.135 输入区点击(坐标落点已换算 caret):@文件 token 点击开侧栏标签 */
   onInputClick?: () => void;
   /** G14.144 目录树文件拖入:rel 路径落输入框(自动 @文件) */
@@ -78,8 +83,12 @@ interface ComposerCardProps {
   onDropEntity?: (ref: EntityRef) => void;
   /** 会话私有实体引用账本（粘贴实体 Markdown 链接时自动折回 ⟦   显示名⟧ 芯片并落账） */
   entityLedger?: MutableRefObject<Map<string, EntityRef> | null>;
-  /** 图片附件:待发 dataURL 列(缺省/空=无条);缩略图条在输入框上方 */
+  /** 图片附件:待发列(用户新附件=dataURL;队列/历史编辑回填=images-cache 本地路径,
+   *  显示面经 conn/root 解析成 dataURL,提交面保留原引用) */
   images?: string[];
+  /** 本地图片引用解析上下文（队列/历史编辑回填路径显示用；缺省=dataURL/原样） */
+  conn?: Connection | null;
+  root?: string;
   onRemoveImage?: (index: number) => void;
   /** 缩略图点击开查看浮层(缩放/复制/下载) */
   onImageOpen?: (src: string) => void;
@@ -107,6 +116,8 @@ export function ComposerCard({
   onDropEntity,
   entityLedger,
   images,
+  conn,
+  root,
   onRemoveImage,
   onImageOpen,
   onPasteFiles,
@@ -118,6 +129,7 @@ export function ComposerCard({
   inputRef,
   refLedger,
   highlight,
+  suggestion,
 }: ComposerCardProps): JSX.Element {
   const hlRef = useRef<HTMLDivElement | null>(null);
   /** IME 组字期按下 Enter(palette 在场):按键本身先交输入法提交组字,compositionend 后补发一次
@@ -262,14 +274,31 @@ export function ComposerCard({
     onPasteGuard?.(e);
   };
   const strip = images !== undefined && images.length > 0;
+  const resolvedImages = useResolvedImages(conn ?? null, root, images);
+  const ghost = value === '' && disabled !== true && suggestion !== undefined ? suggestion.trim() : '';
   return (
     <div className={className !== undefined ? `sx-composer ${className}` : 'sx-composer'}>
       {overlays}
       {strip && (
         <div className="sx-img-strip" aria-label={t('Attached images', '附件图片')}>
-          {images!.map((src, i) => (
+          {images!.map((src, i) => {
+            const resolved = resolvedImages[i];
+            return (
             <div key={`${i}:${src.slice(-24)}`} className="sx-img-thumb">
-              <img src={src} alt={`${t('Attached image', '附件图片')} ${i + 1}`} decoding="async" onClick={() => onImageOpen?.(src)} />
+              {resolved === '' ? (
+                <span className="sx-img-loading" aria-label={t('Loading image', '图片加载中')} />
+              ) : resolved === null ? (
+                <span className="sx-img-missing" role="img" aria-label={t('Image unavailable', '图片不可用')}>
+                  <ImageOff size={20} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+              ) : (
+                <img
+                  src={resolved ?? src}
+                  alt={`${t('Attached image', '附件图片')} ${i + 1}`}
+                  decoding="async"
+                  onClick={onImageOpen !== undefined ? () => onImageOpen(resolved ?? src) : undefined}
+                />
+              )}
               {onRemoveImage !== undefined && (
                 <button
                   type="button"
@@ -282,7 +311,8 @@ export function ComposerCard({
                 </button>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
       {/* 输入粘滞轮:单一 textarea,高亮叠层按需——highlight 在场=透明文字+同步
@@ -295,13 +325,19 @@ export function ComposerCard({
             {highlight}
           </div>
         )}
+        {ghost !== '' && (
+          <div className="sx-composer-ghost" aria-hidden="true">
+            <span className="sx-composer-ghost-text"><StreamFadeText text={ghost} /></span>
+            <span className="sx-composer-ghost-hint">{t('Press Tab to accept', '按 Tab 接受')}</span>
+          </div>
+        )}
         <textarea
           ref={(el) => { taRef.current = el; if (inputRef !== undefined) inputRef.current = el; }}
           aria-label={label}
           className={highlight !== undefined ? 'sx-composer-input transparent-text' : 'sx-composer-input'}
           spellCheck={false}
           value={value}
-          placeholder={placeholder}
+          placeholder={ghost !== '' ? '' : placeholder}
           disabled={disabled}
           rows={rows}
           onChange={(e) => onChange(e.target.value)}

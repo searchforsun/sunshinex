@@ -130,14 +130,14 @@ describe('gui 板投影（boardEventFrom + applyBoardEvent 同源直跑）', () 
     expect(rows[0]).toMatchObject({ id: 'bg1', status: 'done', endedAt: 20, exitCode: 0 });
     // GET 播种的尾部在事件更新后仍保留
     rows = applyBgTaskEvent(
-      [{ id: 'bg1', kind: 'exec', label: 'sleep 30', status: 'running', startedAt: 10, outputTail: 'out…', outputTruncated: true }],
+      [{ id: 'bg1', kind: 'exec', label: 'sleep 30', status: 'running', startedAt: 10, outputTail: 'out...', outputTruncated: true }],
       {
         type: 'bg-task',
         ts: 30,
         payload: { id: 'bg1', kind: 'exec', label: 'sleep 30', status: 'stopped', startedAt: 10, endedAt: 30 },
       },
     );
-    expect(rows[0]).toMatchObject({ status: 'stopped', outputTail: 'out…', outputTruncated: true });
+    expect(rows[0]).toMatchObject({ status: 'stopped', outputTail: 'out...', outputTruncated: true });
     // teammate 等非账本 kind 不入后台任务面
     expect(
       applyBgTaskEvent(rows, {

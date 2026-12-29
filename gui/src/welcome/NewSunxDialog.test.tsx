@@ -10,7 +10,7 @@ import { openCreateInChat, setCreateInChatHandler } from '../settings/create-in-
 /**
  * 新建 Sunx 创建弹窗(sunx P1 Task 6;2026-11-15 工作目录改版=欢迎页 useWelcomeWorkspaces 单点
  * 复用;公共项目组件 C2 起弹层=project-picker/ProjectSelect,底部入口=ProjectCreateDialog 组件一):
- * 姓名(必填,空禁提交)/工作区项目(下拉选已有工作区,添加工作区项目… 走创建项目弹窗登记,默认锚置顶)/
+ * 姓名(必填,空禁提交)/工作区项目(下拉选已有工作区,添加工作区项目... 走创建项目弹窗登记,默认锚置顶)/
  * 品性(Charter,文本域可空=仅总章程)。提交 conn.newSession(target,undefined,undefined,undefined,
  * {kind:'sunx',name,charter?})→ 成功走既有 openSession 链路打开并关弹窗。附 RECENTS 头钮退役
  * 负断言与侧栏 kind 徽标两件(入口唯一化/徽标为已交付面,测试同档归置)。
@@ -178,7 +178,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
     fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '甲' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() =>
-      expect((screen.getByRole('button', { name: bi('Creating…', '创建中…') }) as HTMLButtonElement).disabled).toBe(true),
+      expect((screen.getByRole('button', { name: bi('Creating...', '创建中...') }) as HTMLButtonElement).disabled).toBe(true),
     );
     // busy 中 ESC / ✕(disabled):一律拒关——弹窗停留(点外已随 2026-11-25 裁定整体退役,无关闭面)
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -231,7 +231,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
     setCreateInChatHandler(spy);
     render(<Harness conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose workspace project', '选择工作区项目') }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add workspace project…', '添加工作区项目…') }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add workspace project...', '添加工作区项目...') }));
     const projectDialog = await screen.findByRole('dialog', { name: bi('Create project', '创建项目') });
     fireEvent.click(within(projectDialog).getByRole('button', { name: bi('Create in chat', '在会话中创建') }));
     expect(spy).toHaveBeenCalledWith('project');
@@ -261,7 +261,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     );
   });
 
-  it('添加工作区项目…=创建项目弹窗(公共项目组件 C2,组件一):桥选文件夹→创建登记→root 收编进载荷', async () => {
+  it('添加工作区项目...=创建项目弹窗(公共项目组件 C2,组件一):桥选文件夹→创建登记→root 收编进载荷', async () => {
     const conn = makeConn();
     // 桌面壳假桥:pickFolder 回全路径(创建弹窗源文件夹第一臂;旧两段式 pickWorkspaceFolder 面退役)
     (window as unknown as { sunshinex: unknown }).sunshinex = {
@@ -279,7 +279,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     render(<Harness conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: bi('Choose workspace project', '选择工作区项目') }));
     // 底部入口行 → ProjectCreateDialog(portal 弹窗;旧 DirPicker 两段式登记面退役)
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add workspace project…', '添加工作区项目…') }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add workspace project...', '添加工作区项目...') }));
     expect(await screen.findByRole('dialog', { name: bi('Create project', '创建项目') })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: bi('Choose a folder', '选择文件夹') }));
     await waitFor(() => expect(screen.getByText('D:/new-dir')).toBeDefined()); // 路径行回填(桥回全路径)

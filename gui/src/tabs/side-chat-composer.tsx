@@ -31,6 +31,9 @@ export function SideChatComposer(props: {
   readonly sessionId?: string;
   readonly root?: string;
   readonly insert?: string;
+  /** 首问直发标记(2026-12-26 用户裁定「/btw /side 直接自动打开辅助会话,发送到辅助会话中」):
+   *  nonce 在场=挂载首拍把 insert(并入既有草稿)直接 send;nonce 变更=同签重发窗 */
+  readonly autoSend?: string;
   readonly busy: boolean;
   readonly onSend: (text: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }) => void;
   /** 「辅助对话的 @ 只有文件,应该对标主对话」：后台命令/团队任务实体组
@@ -49,8 +52,15 @@ export function SideChatComposer(props: {
   /** 草稿文本变更上报(组件内 400ms 防抖→App patchTabMeta params.draftText→gui-state 写透) */
   readonly onTextChange?: (text: string) => void;
 }): JSX.Element {
-  const { conn, sessionId, root, insert, insertContent, busy, onSend, bgTasks, board, initialText, draftRefContents, onTextChange, onRefContentsChange } = props;
-  const [text, setText] = useState(initialText !== undefined && initialText !== '' ? initialText : (insert ?? ''));
+  const { conn, sessionId, root, insert, insertContent, autoSend, busy, onSend, bgTasks, board, initialText, draftRefContents, onTextChange, onRefContentsChange } = props;
+  const [text, setText] = useState(() => {
+    // 首问直发初值合并：既有草稿在前,首问随行(autoSend 缺席保持原序——insert 仅初值兜底)
+    if (autoSend !== undefined && autoSend !== '' && insert !== undefined && insert !== '') {
+      const base = initialText !== undefined && initialText.trim() !== '' ? `${initialText.replace(/\s+$/, '')} ` : '';
+      return `${base}${insert}`;
+    }
+    return initialText !== undefined && initialText !== '' ? initialText : (insert ?? '');
+  });
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const composingRef = useRef(false);
   const pickRelRef = useRef(new Map<string, string>());
@@ -210,6 +220,17 @@ export function SideChatComposer(props: {
     };
     onSend(trimmed, Object.keys(selection).length > 0 ? selection : undefined);
   };
+  /** 首问直发（2026-12-26 用户裁定「/btw /side 直接自动打开辅助会话,发送到辅助会话中」）：
+   *  nonce 判的一次性直发（挂载首拍 text 初值已并入首问;同 nonce 幂等防双发） */
+  const lastAutoSendRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (autoSend === undefined || autoSend === '') return;
+    if (autoSend === lastAutoSendRef.current) return;
+    lastAutoSendRef.current = autoSend;
+    send();
+    // 首问直发仅随 nonce 走一次（send 取首帧 text 合并态,依赖面刻意为零）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSend]);
   /** $/# 行选中：统一实体 chip 插入（协议统一；与主对话/编辑卡同单点） */
   const onPickRefEntity = useCallback((item: RefItem, anchor: { atFrom: number; queryLen: number }): void => {
     insertEntityPick(entityRefOfRefItem(item), {

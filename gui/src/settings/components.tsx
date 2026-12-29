@@ -63,7 +63,7 @@ export function Switch({ on, onToggle, ariaLabel, disabled, title }: {
  * - ModalField:弹窗表单行(弹窗内容对齐主设置面行形态)——label(+hint)
  *   行与控件行两段纵向,字级/间距对齐 .sx-setting-label/.sx-setting-desc;纯容器零逻辑
  *   (children 原样透传,受控件/aria-label 全由消费方持有)。
- * 样式零新依赖:全部走 app.css 既有令牌(--surface-elevated/--border/--radius 系列/--warn…),
+ * 样式零新依赖:全部走 app.css 既有令牌(--surface-elevated/--border/--radius 系列/--warn...),
  * 新类前缀 sx-scope-/sx-search-/sx-rc-/sx-drawer-field/sx-empty-/sx-error-(Task 21 追加段)+
  * sx-editor-modal-/sx-res-toolbar(追加段)+ sx-modal-field-(追加段,同纯加法纪律)。
  * 字符串一律渲染期 t(en,zh)(G14.213 设置面 i18n 纪律)。
@@ -94,7 +94,7 @@ interface ScopeSelectProps {
 
 /** 作用域目标选择器 v2(「设置页所有项目选择复用工作区项目下拉框,同样支持
  *  添加和编辑项目,远程项目等」):ProjectSelect 完整组件嵌入——行前缀图标(默认锚 Monitor/本地
- *  Folder/远程 Cloud)、筛选行、行 ⋯ 改名/删除/远程主机配置、「添加工作区项目…」入口
+ *  Folder/远程 Cloud)、筛选行、行 ⋯ 改名/删除/远程主机配置、「添加工作区项目...」入口
  *  (ProjectCreateDialog 弹窗,远程源/设备下拉全量),顶部合成行「全局」(Globe)/「全部项目」
  *  (FolderOpen,allowAllProjects 在座)。触发条挂 sx-dd-trigger 既有族(aria-label=Settings
  *  scope,测试/读屏面不变),弹层 drop-down 定位(toolbar 锚定,CSS .sx-scope-bar 段)。 */

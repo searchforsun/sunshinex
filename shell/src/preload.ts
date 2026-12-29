@@ -9,9 +9,7 @@ contextBridge.exposeInMainWorld('sunshinexWindow', {
   minimize: (): void => void ipcRenderer.send('win:minimize'),
   toggleMaximize: (): void => void ipcRenderer.send('win:toggle-maximize'),
   close: (): void => void ipcRenderer.send('win:close'),
-  /** 开机画面收口完成(index.html __sxBootDone 收尾后调):主进程撤 Win11 acrylic 玻璃材质回常态底色 */
-  bootGlassDone: (): void => void ipcRenderer.send('win:boot-glass-done'),
-  /** 应用主题底层色同步（gui palette.ts syncPalette）：主进程更新窗口 backgroundColor，避免最小化/还原露系统亮色白底 */
+  /** 应用主题底层色同步（gui palette.ts syncPalette）：非 Win32 主进程更新窗口实底色；Win32 acrylic 玻璃窗只记主题值不压系统材质 */
   setWindowBackground: (color: string): void => {
     if (typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color)) ipcRenderer.send('win:theme-bg', color);
   },
@@ -70,8 +68,6 @@ contextBridge.exposeInMainWorld('sunshinexWindow', {
   /** 缓存清理(2026-11-21):主窗+已登记 webview 持久分区 HTTP cache;登录态 cookie 不动。
    *  旧壳缺席(消费面 ?. 容忍)——浏览器态本就无 Chromium 缓存面。failed=失败分区数(I·轻 正名) */
   clearHttpCache: (): Promise<{ ok: boolean; partitions?: number; failed?: number }> => ipcRenderer.invoke('shell:clear-cache'),
-  /** 主进程已启用 disable-gpu-rasterization(CPU Skia 256 级解析抗锯齿):前端据此跳过低 DPR 9-slice 补偿并撤发送钮 blur 羽化 */
-  cpuRaster: true,
   onMaximizedChange: (cb: (maximized: boolean) => void): (() => void) => {
     const handler = (_: unknown, v: boolean): void => cb(v);
     ipcRenderer.on('win:maximized', handler);

@@ -85,9 +85,9 @@ describe('欢迎页「切换并发送」弹窗(2026-11-16 实测四反馈)', () 
     await mountPickedFeature(conn, vi.fn());
     fireEvent.click(screen.getByRole('button', { name: 'send' }));
     await screen.findByRole('dialog', { name: 'Switch and send' });
-    expect(screen.getByText('Counting branch differences…')).toBeTruthy();
+    expect(screen.getByText('Counting branch differences...')).toBeTruthy();
     expect(screen.queryByText(/may block the switch/)).toBeNull(); // 统计中不再误示未提交文案
-    const primary = screen.getByRole('button', { name: 'Counting…' });
+    const primary = screen.getByRole('button', { name: 'Counting...' });
     expect((primary as HTMLButtonElement).disabled).toBe(true); // 待数盲确认禁令
     expect(primary.querySelector('.sx-busy-icon')).not.toBeNull(); // 原地 loading 图标
 

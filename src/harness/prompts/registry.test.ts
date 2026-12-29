@@ -64,8 +64,8 @@ describe('resolvePromptSlot', () => {
     assert.equal(resolvePromptSlot('compaction', proj, home).source, 'builtin');
     fs.rmSync(f);
   });
-  it('槽位清单七员且 timing 三态映射固定', () => {
-    assert.deepEqual(PROMPT_SLOTS.map((s) => s.id).sort(), ['compaction', 'init-guide', 'learned-distill', 'memory-consolidation', 'memory-extraction', 'plan-doc', 'sunx-strategy']);
+  it('槽位清单十员且 timing 三态映射固定（任务配方三槽 call-time 现读,2026-12-26 提示词注入命令）', () => {
+    assert.deepEqual(PROMPT_SLOTS.map((s) => s.id).sort(), ['agent-team-guide', 'compaction', 'init-guide', 'learned-distill', 'memory-consolidation', 'memory-extraction', 'plan-doc', 'scheduler-guide', 'sunx-strategy', 'swarm-guide']);
     assert.deepEqual(
       Object.fromEntries(PROMPT_SLOTS.map((s) => [s.id, s.timing])),
       {
@@ -74,6 +74,9 @@ describe('resolvePromptSlot', () => {
         'memory-extraction': 'call-time',
         'memory-consolidation': 'call-time',
         'init-guide': 'call-time',
+        'scheduler-guide': 'call-time',
+        'agent-team-guide': 'call-time',
+        'swarm-guide': 'call-time',
         'plan-doc': 'chain-tail',
         'sunx-strategy': 'session-frozen',
       },

@@ -15,6 +15,55 @@ interface CmdData {
   freeText?: string[];
 }
 
+/** GUI 本地命令（客户端拦截面，daemon /commands 清单不含——G14.160 supported 过滤会吞掉）：
+ *  /btw /side 在 use-chat-submit 拦截开辅助会话（带参随开随发），面板按「功能段（/compact 前）」
+ *  位并入清单并置 supported/freeText（2026-12-26 用户报障「/btw /side 怎么没有」） */
+const GUI_LOCAL_COMMANDS: ReadonlyArray<{ cmd: string; fallbackDesc: string }> = [
+  { cmd: '/btw', fallbackDesc: 'quick questions in a side session' },
+  { cmd: '/side', fallbackDesc: 'side questions, alias of btw' },
+];
+const GUI_LOCAL_CMDS = new Set(GUI_LOCAL_COMMANDS.map((c) => c.cmd));
+
+/** 芯片注册名（knownSlashCommands）：GUI 本地命令（/btw /side）与 /goal 不入册——
+ *  前者是客户端拦截面动作而非模型命令，后者气泡须呈普通用户文本（2026-12-26 用户裁定
+ *  「第一轮有用户气泡」+报障「/btw 的 chip 渲染不对」）；入册会把用户气泡/输入框里的
+ *  命令文本渲染成命令芯片；面板清单仍含（可发现可插入），芯片面按普通文本走。
+ *  派发路由不受此影响（use-chat-submit 看 daemon supported 清单，非本表） */
+export function knownSlashCommandNames(commands: readonly string[]): string[] {
+  return commands.filter((c) => !GUI_LOCAL_CMDS.has(c) && c !== '/goal');
+}
+
+/** GUI 本地命令判别（输入框/气泡图标判型用）：/btw /side 为客户端拦截面动作,
+ *  输入框高亮层与用户气泡按普通文本走——不渲染 ⌘ 小图标(2026-12-26 用户裁定) */
+export function isGuiLocalCommand(word: string): boolean {
+  const w = word.trim().toLowerCase();
+  return GUI_LOCAL_CMDS.has(w.startsWith('/') ? w : `/${w}`);
+}
+
+/** GUI 本地命令并入 /commands 载荷（渲染面纯增广;daemon 载荷本身不变——D125 契约不受影响） */
+export function augmentGuiLocalCommands(d: { commands: string[]; descriptions: Record<string, string>; supported: string[]; argless?: string[]; freeText?: string[] }): typeof d {
+  const commands = [...d.commands];
+  let at = commands.indexOf('/compact');
+  if (at < 0) at = commands.indexOf('/kb-index');
+  if (at < 0) at = commands.length;
+  for (const { cmd } of GUI_LOCAL_COMMANDS) {
+    if (!commands.includes(cmd)) {
+      commands.splice(Math.max(0, at), 0, cmd);
+      at += 1;
+    }
+  }
+  const freeText = [...(d.freeText ?? [])];
+  for (const { cmd } of GUI_LOCAL_COMMANDS) if (!freeText.includes(cmd)) freeText.push(cmd);
+  const supported = [...d.supported];
+  for (const { cmd } of GUI_LOCAL_COMMANDS) if (!supported.includes(cmd)) supported.push(cmd);
+  const descriptions = { ...d.descriptions };
+  for (const { cmd, fallbackDesc } of GUI_LOCAL_COMMANDS) {
+    const bare = cmd.slice(1);
+    if (descriptions[bare] === undefined) descriptions[bare] = fallbackDesc;
+  }
+  return { ...d, commands, descriptions, supported, ...(d.freeText !== undefined || freeText.length > 0 ? { freeText } : {}) };
+}
+
 /** 技能行数据（技能回归 / 触发面板——插入引用行，非命令派发；
  *  三源合并去重同 + 面板技能区口径） */
 export interface SkillRow {
@@ -74,11 +123,17 @@ export function useCommandPalette(
       return;
     }
     const p: Promise<CmdData | null> = conn.commands().then(
-      (d) => {
-        cmdCache = { key: conn, data: d };
-        cmdReady = Promise.resolve(d);
-        setCmdData(d);
-        return d;
+      (raw) => {
+        const d = raw !== null ? augmentGuiLocalCommands(raw) : null;
+        if (d !== null) {
+          cmdCache = { key: conn, data: d };
+          cmdReady = Promise.resolve(d);
+          setCmdData(d);
+          return d;
+        }
+        cmdReady = Promise.resolve(null);
+        setCmdData(null);
+        return null;
       },
       () => {
         cmdReady = Promise.resolve(null);
@@ -117,7 +172,7 @@ export function useCommandPalette(
   useEffect(reloadSkills, [reloadSkills]);
   /** 在册命令/技能名注册（粘贴 `/cmd` 文本反解析成实体 chip 的判据；面板装载即刷新） */
   useEffect(() => {
-    setKnownSlashCommands(cmdData?.commands ?? [], skills.flatMap((s) => (s.pluginId !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
+    setKnownSlashCommands(knownSlashCommandNames(cmdData?.commands ?? []), skills.flatMap((s) => (s.pluginId !== undefined ? [s.id, skillLeaf(s.id)] : [s.id])));
   }, [cmdData, skills]);
   const getCmdDataReady = useCallback((): Promise<CmdData | null> => cmdReady ?? Promise.resolve(null), []);
   return { cmdData, setCmdData, cmdActive, setCmdActive, skills, reloadSkills, getCmdDataReady };

@@ -32,7 +32,7 @@ export function imagesCacheProbe(): { entries: number; bytes: number; has(key: s
 
 /** 插入单点(then/catch 共用):写入后循环淘汰最旧直至双帽同时成立。**保底最新条**:字节帽
  *  循环永不淘汰表内唯一条(=刚插入者)——单条即超 24MB 的病态图允许瞬时越帽驻留,否则自逐 →
- *  in-flight 已释 → 下一次渲染 miss 再拉 → 自逐… 无限重拉/重渲环(Fix Round 1 回归测试实证)。 */
+ *  in-flight 已释 → 下一次渲染 miss 再拉 → 自逐... 无限重拉/重渲环(Fix Round 1 回归测试实证)。 */
 function memoPut(key: string, value: string): void {
   bytes += value.length - (memo.peek(key)?.length ?? 0);
   memo.set(key, value); // 条数帽:超帽淘汰走 onEvict(自动扣字节)
@@ -48,8 +48,45 @@ const FAILED = '\u0000failed';
 
 /** 本地图片引用判定:dataURL/http(s) 之外的形态一律按本地文件地址走解析(含 images-cache
  * 绝对地址与任意工作区/数据目录路径) */
-function isLocalImageRef(src: string): boolean {
+export function isLocalImageRef(src: string): boolean {
   return !src.startsWith('data:') && !/^https?:\/\//i.test(src);
+}
+
+/** 提交前图片材料化（本地路径引用 → dataURL）：队列/历史编辑回填的缓存路径在提交面统一转 dataURL
+ *  （HTTP 提交/steer/重发校验只收 dataURL；已有同图走 memo 命中零重复拉取）。失败明确抛错（不静默丢图）。 */
+export async function materializeImageRefs(
+  conn: Connection | null,
+  root: string | undefined,
+  images: readonly string[] | undefined,
+): Promise<string[] | undefined> {
+  if (images === undefined) return undefined;
+  if (images.length === 0) return [];
+  const out: string[] = [];
+  for (const src of images) {
+    if (!isLocalImageRef(src)) {
+      out.push(src);
+      continue;
+    }
+    if (conn === null || root === undefined) throw new Error(`image unavailable: ${src}`);
+    const key = `${root}\n${src}`;
+    const hit = memo.get(key);
+    if (hit !== undefined) {
+      if (hit === FAILED) throw new Error(`image unavailable: ${src}`);
+      out.push(hit);
+      continue;
+    }
+    try {
+      const r = await conn.appFile(root, src);
+      const val = r.type === 'image' && r.mime !== undefined && r.data !== undefined ? `data:${r.mime};base64,${r.data}` : FAILED;
+      memoPut(key, val);
+      if (val === FAILED) throw new Error(`image unavailable: ${src}`);
+      out.push(val);
+    } catch {
+      memoPut(key, FAILED);
+      throw new Error(`image unavailable: ${src}`);
+    }
+  }
+  return out;
 }
 
 /** 图片数组解析 hook:入参原序返回 (string|null)[]——string=可直接进 <img src>(dataURL 或

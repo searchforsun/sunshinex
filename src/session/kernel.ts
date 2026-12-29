@@ -220,12 +220,23 @@ export class SessionKernel {
     this.emitSteer();
   }
 
-  /** 编辑第 seq 条文本(越界 false;front 标记保留) */
-  steerEditAt(seq: number, text: string): boolean {
+  /** 编辑第 seq 条(越界/空内容 false;front/fromSunx 保留)；images 缺省保留原图，
+   *  传入数组则整列替换(空数组清除图片；纯图条目允许空文本) */
+  steerEditAt(seq: number, text: string, images?: string[]): boolean {
     const t = text.trim();
+    const imgs = images === undefined ? undefined : images.filter((x) => typeof x === 'string' && x !== '');
+    const hasImgs = imgs !== undefined && imgs.length > 0;
     const idx = this.steerItems.findIndex((x) => x.seq === seq);
-    if (idx < 0 || !t) return false;
-    this.steerItems = this.steerItems.map((x) => (x.seq === seq ? { ...x, text: t } : x));
+    if (idx < 0 || (!t && !hasImgs)) return false;
+    this.steerItems = this.steerItems.map((x) => {
+      if (x.seq !== seq) return x;
+      const next: SteerItem = { ...x, text: t };
+      if (imgs !== undefined) {
+        if (imgs.length > 0) next.images = imgs;
+        else delete next.images;
+      }
+      return next;
+    });
     this.emitSteer();
     return true;
   }

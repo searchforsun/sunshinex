@@ -139,7 +139,7 @@ describe('AgentsPane(卡片化+启停)', () => {
     expect(lis[1]!.querySelector('.sx-agent-row-icon svg')).not.toBeNull();
   });
 
-  it('启停开关 op 形状:enabled:true 卡切停 → {op:disable, scope:project, root, id};重拉后再切 → {op:enable,…}', async () => {
+  it('启停开关 op 形状:enabled:true 卡切停 → {op:disable, scope:project, root, id};重拉后再切 → {op:enable,...}', async () => {
     const { conn, opCalls } = connOf([row({ enabled: true })], { next: [row({ enabled: false })] });
     render(<AgentsPane conn={conn} root="/w/proj" />);
     const sw = (await screen.findByRole('switch', { name: 'Enable dev' })) as HTMLButtonElement;

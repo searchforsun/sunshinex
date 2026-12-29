@@ -149,7 +149,7 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
         <input
           ref={inputRef}
           value={q}
-          placeholder={t('Search tabs…', '搜索标签页…')}
+          placeholder={t('Search tabs...', '搜索标签页...')}
           aria-label={t('Search tabs', '搜索标签页')}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {

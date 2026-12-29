@@ -249,13 +249,15 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     }
   });
 
-  it('源码契约锚：shell 开启 CPU 光栅化 + preload 暴露 cpuRaster + app.css 保留全局 superellipse(1.5)', () => {
+  it('源码契约锚：shell 走默认 GPU 光栅化（无 disable-gpu-rasterization / cpuRaster 能力位）+ app.css 保留全局 superellipse(1.5)', () => {
     const shellMain = readFileSync(join(__dirname, '..', '..', 'shell', 'src', 'main.ts'), 'utf8');
     const shellPreload = readFileSync(join(__dirname, '..', '..', 'shell', 'src', 'preload.ts'), 'utf8');
     const css = readFileSync(join(__dirname, 'app.css'), 'utf8');
-    expect(shellMain).toContain("appendSwitch('disable-gpu-rasterization')");
-    expect(shellPreload).toContain('cpuRaster: true');
+    expect(shellMain).not.toContain("appendSwitch('disable-gpu-rasterization')");
+    expect(shellPreload).not.toContain('cpuRaster: true');
     expect(css).toContain('*, ::before, ::after { corner-shape: superellipse(1.5); }');
+    // GUI-STYLE 铁律 5：超椭圆圆角禁止 1px 实线边框串珠毛刺（移除项目二选整卡走无边框面底分层）
+    expect(css).toMatch(/\.sx-remove-option \{[^}]*border: none;/);
     expect(css).toContain("html[data-cpu-raster='1']");
     expect(css).toContain("html[data-se-aa='1']");
     // 亮色白撞白高价值面补 1px 极淡边线（含非 .sx-settings-main 内的 .sx-rc/.sx-sunxboard-card，不波及暗色、diff 卡与产物卡）
@@ -286,18 +288,27 @@ describe('superellipse-aa 超椭圆抗锯齿方案 1+2', () => {
     expect(css).toContain('--surface-soft: #f2f2f2');
     expect(css).toMatch(/\[data-theme='light'\] :is\(\s*\.sx-tab\.active/);
     expect(css).toContain('color-mix(in srgb, var(--fg) 6%, transparent)');
-    // 蓝色只留在特殊图标：ask 选中卡/自由输入聚焦态为中性线框+浅底，重试图标 hover 不变蓝
-    expect(css).toContain('.ask-dock .card-option.checked { border-color: var(--border-strong)');
-    expect(css).toContain('.ask-dock .card-custom-card.active { border-color: var(--border-strong)');
-    expect(css).toMatch(/\.ask-dock \.card-option\.checked \{([^}]*)\}/);
+    // 蓝色只留在特殊图标：ask 选中卡/自由输入聚焦态为无边框中性浅底深浅分层
+    // （2026-12-26 用户裁定「ask_question 内部还有一圈边框」——选项/自由输入卡 1px 边框退役），
+    // 重试图标 hover 不变蓝
+    // 基线面已上收通用 .card-option/.card-custom-card(群弹窗无 .ask-dock 作用域同享)——锚改通用面
+    expect(css).toMatch(/\.card-option \{[^}]*border: none; border-image: none;/);
+    expect(css).toMatch(/\.ask-dock \.card-option\.checked \{ background: color-mix\(in srgb, var\(--fg\) 6%, transparent\)/);
+    expect(css).toMatch(/\.card-custom-card \{[^}]*border: none; border-image: none;/);
+    expect(css).toMatch(/\.card-custom-card\.active \{ background: color-mix\(in srgb, var\(--fg\) 6%, transparent\)/);
+    expect(css).not.toMatch(/\.ask-dock \.(?:card-option\.checked|card-custom-card\.active) \{[^}]*border-color/);
+    // border-image 22px 宽度在 border:none 下仍画 1px 九宫格描边环——ask 卡三件套须退出全部 AA 描边/填充组
+    expect(css).not.toContain(':is(.ask-dock .card-option, .ask-dock .card-custom-card)');
+    expect(css).not.toMatch(/\.sx-qc-platform,\s+\.ask-dock \.pending-card/);
+    expect(css).toContain('.sx-group-ask-dock .pending-card { border: none; border-image: none;');
     expect(/\.ask-dock \.card-option\.checked \{([^}]*)\}/.exec(css)![1]).not.toContain('var(--accent)');
     expect(css).toContain('.sx-expose-retry-icon:hover { border-color: var(--border-strong); color: var(--fg)');
     expect(css).not.toMatch(/\.sx-raw-editor:focus \{[^}]*var\(--accent\)/);
-    // 多态连接门步条独立低特异性基类，确保 .warn/.error 不被大 :is(...) 压掉；启动页与欢迎页轨道标走 2× 超采样
+    // 多态连接门步条独立低特异性基类，确保 .warn/.error 不被大 :is(...) 压掉；启动页弧线走 4× 超采样 canvas
     expect(css).toContain("html[data-se-aa='1'] .sx-expose-gate-step {");
     expect(css).toContain('.welcome-logo > svg {');
     const indexHtml = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
-    expect(indexHtml).toContain('width="168" height="168"');
-    expect(indexHtml).toContain('transform: scale(0.5)');
+    expect(indexHtml).toContain('class="boot-arcs"');
+    expect(indexHtml).toContain('imageSmoothingQuality');
   });
 });

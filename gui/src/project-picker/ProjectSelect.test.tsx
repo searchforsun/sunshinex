@@ -220,13 +220,13 @@ describe('ProjectSelect 行菜单「重命名」(行改动点④)', () => {
     rerender(<ProjectSelect rows={baseRows()} picked="" query="" onQuery={() => undefined} onPick={vi.fn()} conn={undefined} hint="网络异常" projRef={{ current: null }} />);
     menu = await screen.findByRole('menu', { name: bi('Projects', '项目') });
     expect(within(menu).queryByRole('menuitem', { name: /^Project actions/ })).toBeNull();
-    expect(within(menu).queryByRole('menuitem', { name: bi('Add workspace project…', '添加工作区项目…') })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: bi('Add workspace project...', '添加工作区项目...') })).toBeNull();
     expect(screen.getByText('网络异常')).toBeDefined(); // hint 槽位照常
   });
 
-  it('底部入口:conn+onCreateProject 在场=「添加工作区项目…」出列,点击回抛宿主(开 ProjectCreateDialog)', async () => {
+  it('底部入口:conn+onCreateProject 在场=「添加工作区项目...」出列,点击回抛宿主(开 ProjectCreateDialog)', async () => {
     const { onCreateProject } = renderPop();
-    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add workspace project…', '添加工作区项目…') }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: bi('Add workspace project...', '添加工作区项目...') }));
     expect(onCreateProject).toHaveBeenCalledTimes(1);
   });
 });

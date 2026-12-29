@@ -5,7 +5,7 @@
  * 样式全用 app.css 既有 sx- 类;
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, FileText, ChevronsDown, Globe, PanelLeft } from 'lucide-react';
 import { t } from '../i18n';
@@ -13,6 +13,7 @@ import { zoomScale } from '../ui-zoom';
 import { FIXED_MENU_POP_Z } from '../ui-util';
 import { FileIcon, hasFileTypeIcon } from '../file-icon';
 import { TAB_REGISTRY, TAB_ICONS, tabEntry } from './registry';
+import { TAB_CUT_FADE_MAX, markTitleCut } from './cut-fade';
 import { disambiguateTabTitles, type ClosedTab } from './tab-state';
 import { TabSearchPop } from './TabSearchPop';
 import { useDeveloperMode } from '../developer-mode';
@@ -63,6 +64,17 @@ const GROUP_ORDER: readonly ('content' | 'session' | 'tools')[] = ['content', 's
 /** 常驻四项(「待办,产物,浏览器,辅助对话 这四个常驻」) */
 const RESIDENT_MENU: ReadonlySet<string> = new Set(['tasks', 'artifacts', 'web', 'sidechat']);
 
+/** 「+」菜单分组(2026-12-28 用户裁定「给侧栏页签类型下拉加上横线，用来分组，根据实际的作用，方式等」):
+ *  0 常驻常用(产物/待办/辅助对话/浏览器) · 1 审查与规划(审查/目标/计划) ·
+ *  2 智能体与后台执行(智能体团队/后台命令/子智能体) · 3 记忆与学习(记忆/学习技能) · 4 终端 */
+const MENU_SECTION: Readonly<Record<string, number>> = {
+  artifacts: 0, tasks: 0, sidechat: 0, web: 0,
+  diff: 1, goal: 1, plans: 1,
+  agents: 2, bgtasks: 2, subagents: 2,
+  memory: 3, learned: 3,
+  terminal: 4,
+};
+
 /** 「+」菜单可见性单点(纯函数——渲染与测试共用):
  *  普通态=四常驻,「更多」展开其余;欢迎页(无会话)只开能落地的 web(终端仅开发者模式)。 */
 export function menuEntryVisible(id: string, opts: { dev: boolean; showMore: boolean; welcomeOnly: boolean }): boolean {
@@ -95,9 +107,36 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
   const dev = useDeveloperMode();
   const [showMore, setShowMore] = useState(false); // 会话内记忆(组件挂载期)
+  /** 「+」菜单可见项(常驻四项恒前+其余按原序;分组横线按 MENU_SECTION 相邻组变化插入) */
+  const menuOrdered = useMemo(() => {
+    const visible = GROUP_ORDER.flatMap((g) => TAB_REGISTRY.filter((e) => e.group === g && !MENU_HIDDEN.has(e.id) && !(hiddenMenuIds?.has(e.id) ?? false) && menuEntryVisible(e.id, { dev, showMore, welcomeOnly })));
+    return [...visible.filter((e) => RESIDENT_MENU.has(e.id)), ...visible.filter((e) => !RESIDENT_MENU.has(e.id))];
+  }, [dev, showMore, hiddenMenuIds, welcomeOnly]);
   /** 「+」弹层 portal→body 的钉屏坐标(入滚动区后 absolute 会被 overflow 裁切/sticky 层叠压住页签体;
-      开层瞬间以触发钮屏幕矩形定位,弹层右缘对齐钮右缘) */
-  const [popPos, setPopPos] = useState<{ top: number; right: number } | null>(null);
+      开层瞬间以触发钮屏幕矩形定位,弹层右缘对齐钮右缘;maxHeight 按锚钮到底部视口余量算——
+      菜单内容完整可显示时绝不出现滚动条,仅应用高度不足装下全部项时才纵滚) */
+  const [popPos, setPopPos] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
+  const popPosOf = (btn: HTMLElement): { top: number; right: number; maxHeight: number } => {
+    const r = btn.getBoundingClientRect();
+    // fixed 钉屏偏移按 ui-zoom 跨空间契约归一:gBCR/innerWidth 是视觉 px,fixed 样式吃
+    // 本地 px——zoom≠1 桌面不归一即漂移 zoom 倍(先例:821ea9d 两栏拖拽/db5bf3e④ tooltip)
+    const z = zoomScale();
+    const margin = 12;
+    return {
+      top: (r.bottom + 4) / z,
+      right: (window.innerWidth - r.right) / z,
+      maxHeight: Math.max(120, Math.floor((window.innerHeight - r.bottom - margin) / z)),
+    };
+  };
+  useEffect(() => {
+    if (!menuOpen) return;
+    const recalc = (): void => {
+      const btn = menuAnchorRef.current?.querySelector('button');
+      if (btn !== null && btn !== undefined) setPopPos(popPosOf(btn));
+    };
+    window.addEventListener('resize', recalc);
+    return () => window.removeEventListener('resize', recalc);
+  }, [menuOpen]);
   // G14.2xx 标签搜索弹窗(最左触发,纵向列打开的/最近关闭的标签页)
   const [searchOpen, setSearchOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -118,10 +157,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
   const [plusPinned, setPlusPinned] = useState(false);
   useLayoutEffect(() => {
     const mark = (): void => {
-      for (const [, el] of titleRefs.current) {
-        if (el.scrollWidth > el.clientWidth + 1) el.setAttribute('data-cut', '');
-        else el.removeAttribute('data-cut');
-      }
+      for (const [, el] of titleRefs.current) markTitleCut(el, TAB_CUT_FADE_MAX);
       const el = scrollRef.current;
       if (el !== null) setPlusPinned(el.scrollWidth > el.clientWidth + 1);
     };
@@ -342,11 +378,7 @@ export function TabStrip(props: TabStripProps): JSX.Element {
           className="sx-iconbtn"
           disabled={disabled}
           onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            // fixed 钉屏偏移按 ui-zoom 跨空间契约归一:gBCR/innerWidth 是视觉 px,fixed 样式吃
-            // 本地 px——zoom≠1 桌面不归一即漂移 zoom 倍(先例:821ea9d 两栏拖拽/db5bf3e④ tooltip)
-            const z = zoomScale();
-            setPopPos({ top: (r.bottom + 4) / z, right: (window.innerWidth - r.right) / z });
+            setPopPos(popPosOf(e.currentTarget));
             setMenuOpen((o) => !o);
           }}
         >
@@ -358,20 +390,21 @@ export function TabStrip(props: TabStripProps): JSX.Element {
         <div
           ref={menuPopRef}
           className="sx-menu-pop sx-strip-newtab-pop"
-          style={{ position: 'fixed', top: popPos.top, right: popPos.right, zIndex: FIXED_MENU_POP_Z }}
+          style={{ position: 'fixed', top: popPos.top, right: popPos.right, maxHeight: popPos.maxHeight, zIndex: FIXED_MENU_POP_Z }}
           role="menu"
           aria-label="new tab types"
         >
           {/* 「前四个是固定的,显示更多也上面四个固定,不要回到之前的」:
-              常驻四项恒居顶部(保持既有相对序),展开后其余项补在其后(仍按原菜单序),末行「显示更多/收起」 */}
-          {(() => {
-            const visible = GROUP_ORDER.flatMap((g) => TAB_REGISTRY.filter((e) => e.group === g && !MENU_HIDDEN.has(e.id) && !(hiddenMenuIds?.has(e.id) ?? false) && menuEntryVisible(e.id, { dev, showMore, welcomeOnly })));
-            const ordered = [...visible.filter((e) => RESIDENT_MENU.has(e.id)), ...visible.filter((e) => !RESIDENT_MENU.has(e.id))];
-            return ordered.map((e) => {
-              const MenuIcon = TAB_ICONS[e.id] ?? FileText;
-              return (
+              常驻四项恒居顶部(保持既有相对序),展开后其余项补在其后(仍按原菜单序),末行「显示更多/收起」;
+              组间用横线分隔(按作用分组:MENU_SECTION 相邻组变化插线,末行控制项独立成组) */}
+          {menuOrdered.map((e, idx) => {
+            const MenuIcon = TAB_ICONS[e.id] ?? FileText;
+            const section = MENU_SECTION[e.id] ?? -1;
+            const prevSection = idx > 0 ? (MENU_SECTION[menuOrdered[idx - 1]!.id] ?? -1) : section;
+            return (
+              <Fragment key={e.id}>
+                {idx > 0 && section !== prevSection && <div className="sx-menu-divider" role="separator" />}
                 <button
-                  key={e.id}
                   type="button"
                   role="menuitem"
                   className="sx-menuitem"
@@ -384,13 +417,16 @@ export function TabStrip(props: TabStripProps): JSX.Element {
                   <MenuIcon size={16} strokeWidth={1.75} />
                   {e.title({})}
                 </button>
-              );
-            });
-          })()}
+              </Fragment>
+            );
+          })}
           {!dev && !welcomeOnly && (
-            <button type="button" role="menuitem" className="sx-menuitem sx-menuitem-more" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
-              {showMore ? t('Show less', '收起') : t('Show more', '显示更多')}
-            </button>
+            <>
+              {menuOrdered.length > 0 && <div className="sx-menu-divider" role="separator" />}
+              <button type="button" role="menuitem" className="sx-menuitem sx-menuitem-more" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
+                {showMore ? t('Show less', '收起') : t('Show more', '显示更多')}
+              </button>
+            </>
           )}
         </div>,
         document.body,

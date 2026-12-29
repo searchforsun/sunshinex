@@ -120,7 +120,7 @@ export function ModelMenu({
           <input
             type="search"
             aria-label={t('Search models', '搜索模型')}
-            placeholder={t('Search models…', '搜索模型…')}
+            placeholder={t('Search models...', '搜索模型...')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {

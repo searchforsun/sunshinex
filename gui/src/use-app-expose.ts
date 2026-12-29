@@ -173,7 +173,7 @@ export function useAppExpose(opts: {
    *  ②配对推进（WS open 驱动步 2→3）；③手机档掉线重连（曾连接后 connState≠open，重连模式门
    *  面步 0/1 记已过、从配对步起走）。failed 带 C 端文案与 canRetry（链接已失效类不给钮） */
   const [exposeGate, setExposeGate] = useState<ExposeGateState | null>(() =>
-    consumeExposeReconnecting() ? { step: 2, status: 'active', hint: t('Restoring live connection…', '正在恢复实时连接…') } : null,
+    consumeExposeReconnecting() ? { step: 2, status: 'active', hint: t('Restoring live connection...', '正在恢复实时连接...') } : null,
   );
   /** 门面模式（ref 免 dep 抖动）：'tk'=?tk= 首次进入序列；'reconnect'=手机档掉线重连——重试钮
    *  语义分叉（前者重走序列/探活后整页重入，后者探活后整页重入） */
@@ -337,7 +337,7 @@ export function useAppExpose(opts: {
     setExposeGate({
       step: 0,
       status: 'active',
-      hint: reloadAfter ? t('Reconnecting and taking over…', '正在重新连接并接管控制…') : undefined,
+      hint: reloadAfter ? t('Reconnecting and taking over...', '正在重新连接并接管控制...') : undefined,
     });
     void (async (): Promise<void> => {
       let res: Response;
@@ -368,11 +368,11 @@ export function useAppExpose(opts: {
         setExposeKicked(false);
         setExposeUrlChanged(false);
         setExposeHidden(true);
-        setExposeGate({ step: 1, status: 'active', hint: t('Verified, restoring live connection…', '验证通过，正在恢复连接…') });
+        setExposeGate({ step: 1, status: 'active', hint: t('Verified, restoring live connection...', '验证通过，正在恢复连接...') });
         const c = connRef.current;
         if (c !== null) {
           c.reopenEvents();
-          setExposeGate({ step: 2, status: 'active', hint: t('Restoring live connection…', '正在恢复实时连接…') });
+          setExposeGate({ step: 2, status: 'active', hint: t('Restoring live connection...', '正在恢复实时连接...') });
           // 未回 open 超时转网络失败态可重试（随后 open 也由关闭/fail 面自愈）
           window.setTimeout(() => {
             if (connRef.current?.state() !== 'open') gateFail(0, gateNetworkFail());
@@ -501,11 +501,11 @@ export function useAppExpose(opts: {
         return;
       }
     }
-    setExposeGate({ step: 0, status: 'active', hint: t('Checking server connection…', '正在检测服务器连接…') });
+    setExposeGate({ step: 0, status: 'active', hint: t('Checking server connection...', '正在检测服务器连接...') });
     void (async (): Promise<void> => {
       try {
         await fetchWithTimeout(`${exposeBase()}/expose/status`);
-        setExposeGate({ step: 1, status: 'active', hint: t('Server reachable, reloading…', '已连上服务器，正在重新进入…') });
+        setExposeGate({ step: 1, status: 'active', hint: t('Server reachable, reloading...', '已连上服务器，正在重新进入...') });
         setTimeout(() => location.reload(), 60); // 先画出过渡态再整页重入
       } catch {
         gateFail(0, gateNetworkFail());
@@ -523,7 +523,7 @@ export function useAppExpose(opts: {
   const onExposeEnable = useCallback((): Promise<void> => {
     if (exposeEnablingRef.current) return Promise.resolve();
     exposeEnablingRef.current = true;
-    setExposeState({ status: 'starting' }); // 乐观态:建立期帧(starting/…)随迁覆盖
+    setExposeState({ status: 'starting' }); // 乐观态:建立期帧(starting/...)随迁覆盖
     return (async (): Promise<void> => {
       try {
         const res = await fetch(`${exposeBase()}/expose/enable`, { method: 'POST' });

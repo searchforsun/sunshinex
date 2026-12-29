@@ -201,7 +201,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
               </div>
               <p className="sx-setting-desc">
                 {retention === undefined
-                  ? t('Loading…', '加载中…')
+                  ? t('Loading...', '加载中...')
                   : retention.days <= 0
                     ? t('Auto-clean is off, 0 keeps everything', '自动清理已关闭，0 为永不')
                     : retention.lastRunAt === null
@@ -301,7 +301,7 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
               </div>
             </div>
           )}
-          {cache === null && <p className="home-loading">{t('Loading cache info…', '加载缓存信息…')}</p>}
+          {cache === null && <p className="home-loading">{t('Loading cache info...', '加载缓存信息...')}</p>}
         </div>
       </div>
       {saveError !== '' && (

@@ -8,7 +8,7 @@ import type { SettingsView, WorkspaceRow } from './connection';
 /**
  * 连接级 SWR 缓存回归钉（2026-12-01「每次开关菜单和设置页都闪加载中」根修）：
  * ① WeakMap 按 conn 实例隔离，换连接不串态；
- * ② ProjectMenu 抽屉关闭重开首帧直显缓存项目/最近会话，零「加载工作区…」闪烁，且后台刷新落定后实时更新；
+ * ② ProjectMenu 抽屉关闭重开首帧直显缓存项目/最近会话，零「加载工作区...」闪烁，且后台刷新落定后实时更新；
  * ③ SettingsForm 重挂及跨面板切换共享 SettingsView 缓存，首帧直显字段零加载闪屏，后台刷新实时对齐。
  */
 
@@ -22,7 +22,7 @@ describe('swr-cache', () => {
     expect(swrGet<number[]>(null, 'k')).toBeUndefined();
   });
 
-  it('ProjectMenu 关闭重开首帧直显上次工作区与最近会话，不闪「加载工作区…」，后台刷新实时更新', async () => {
+  it('ProjectMenu 关闭重开首帧直显上次工作区与最近会话，不闪「加载工作区...」，后台刷新实时更新', async () => {
     let resolveNextWs: ((v: WorkspaceRow[]) => void) | null = null;
     const conn = {
       workspaces: vi.fn(async () => [{ root: '/w/alpha', slug: 'alpha', mtime: 1, sessionCount: 1 }]),
@@ -58,7 +58,7 @@ describe('swr-cache', () => {
     expect(await screen.findByText('旧会话')).toBeDefined();
     unmount();
 
-    // 模拟重开抽屉时网络在途（workspaces 未立即返回）：首帧凭借 SWR 缓存仍直接渲染 alpha 与 旧会话，不出现「加载工作区…」
+    // 模拟重开抽屉时网络在途（workspaces 未立即返回）：首帧凭借 SWR 缓存仍直接渲染 alpha 与 旧会话，不出现「加载工作区...」
     conn.workspaces = vi.fn(() => new Promise<WorkspaceRow[]>((r) => { resolveNextWs = r; }));
     conn.recentSessions = vi.fn(async () => [{ id: 'r2', file: '/d/r2.jsonl', updatedAt: 2000, firstUser: '新会话', root: '/w/beta', slug: 'beta' }]);
     render(<ProjectMenu {...menuProps} />);
@@ -71,7 +71,7 @@ describe('swr-cache', () => {
     await waitFor(() => expect(screen.getByText('新会话')).toBeDefined());
   });
 
-  it('SettingsForm 切面板与重开共享 SettingsView 缓存，首帧零「加载中…」闪烁且后台刷新对齐', async () => {
+  it('SettingsForm 切面板与重开共享 SettingsView 缓存，首帧零「加载中...」闪烁且后台刷新对齐', async () => {
     const view1: SettingsView = {
       keys: [
         { key: 'language', value: 'zh-CN', source: 'global', envOverride: false },

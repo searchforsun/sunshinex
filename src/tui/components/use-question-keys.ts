@@ -60,7 +60,7 @@ export function useQuestionKeys({
     if (!question && qRef.current) qRef.current = undefined;
   }, [question]);
   // AskQuestion 问询卡（AskQuestion 线 T2）：模态接管键盘——↑↓ 移动、Space 选定（单选即选即提交、多选为勾选翻转）、
-  // Enter 提交（多选提交全部勾选，空勾选=放弃）、数字 1-9 快选（多选为勾选翻转）、Other… 项切自由输入；
+  // Enter 提交（多选提交全部勾选，空勾选=放弃）、数字 1-9 快选（多选为勾选翻转）、Other... 项切自由输入；
   // Esc = 放弃作答（dismissed 属正常观察非错误）；Ctrl+C = 放弃作答并中断任务
   const handleKey = (q: AskUserRequest, input: string, key: RawKey): boolean => {
     // filterable 卡（规格 D6–D8；翻页口径命令面板式）：可打印字符（含数字）进筛选词、

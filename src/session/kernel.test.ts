@@ -464,6 +464,19 @@ test('⓯ 等待队列(P5 内核化,spec §12):入队/编辑/重排/置首/撤�
   assert.deepEqual(events[events.length - 1]!.items, [{ seq: 0, text: '二改', front: false }], '事件=变更后整列快照');
 });
 
+test('⓯-1 队列编辑文本+图片:images 传入整列替换/空数组清除/缺省保留,纯图允许空文本,空内容 false', () => {
+  const k = new SessionKernel();
+  k.steerEnqueue('一', ['a.png']);
+  k.steerEnqueue('二');
+  assert.equal(k.steerEditAt(0, '', []), false, '空文本空图拒');
+  assert.ok(k.steerEditAt(0, '', ['b.png']), '纯图编辑允许空文本');
+  assert.deepEqual(k.steerPendingItems()[0]!, { seq: 0, text: '', front: false, images: ['b.png'] });
+  assert.ok(k.steerEditAt(0, '一改'), '缺省 images 保留原图');
+  assert.deepEqual(k.steerPendingItems()[0]!, { seq: 0, text: '一改', front: false, images: ['b.png'] });
+  assert.ok(k.steerEditAt(0, '一改', []), '空数组清除图片');
+  assert.equal('images' in k.steerPendingItems()[0]!, false, '清除后不残留 images 键');
+});
+
 test('⓯b 队列消费语义:steerDrain 仅取走 front 条(步边界注入);steerTakePending 全取(轮收束补跑);steerRestore 装载零事件', () => {
   const events: unknown[] = [];
   const k = new SessionKernel({ onKernelEvent: (e) => { if (e.t === 'steer') events.push(e); } });

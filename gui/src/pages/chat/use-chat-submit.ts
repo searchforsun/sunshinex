@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Connection } from '../../connection';
 import { applyChatEvent, appendUserMessage } from '../../chat-reducer';
+import { isLocalImageRef, materializeImageRefs } from '../../images-cache';
 import { isSubmitBusy } from '../../ui-util';
 import { expandFileRefs, expandRefContents } from './mention';
 import { expandEntityRefs, type EntityRef } from '../../components/entity-ref';
@@ -38,16 +39,37 @@ export function useChatSubmit(deps: {
   readonly onCommandEcho?: () => void;
   /** 命令乐观回显登记(「同步命令先显气泡再出结果,用户以为卡了」):命令
    *  派发即本地回显气泡(idle),daemon 在命令完成后才产 journal user 行——期间 reseed 快照
-   *  可能尚无该行,登记面供重播种后补显(行已在则清登记),双气泡由快照整替天然收敛 */
-  readonly onCommandPendingEcho?: (text: string) => void;
+   *  可能尚无该行,登记面供重播种后补显(行已在则清登记),双气泡由快照整替天然收敛;
+   *  opts.protocol=协议命令形态(cmd mdlink):零本地回显,登记只供帧核销/尾窗对账(2026-12-27) */
+  readonly onCommandPendingEcho?: (text: string, opts?: { protocol?: boolean }) => void;
   readonly setChat: Dispatch<SetStateAction<import('../../chat-reducer').ChatState>>;
-  readonly onSideChat?: () => void;
+  readonly onSideChat?: (insert?: string, insertContent?: string, opts?: { autoSend?: boolean }) => void;
   readonly refreshQueued: () => void;
   readonly input: string;
-  readonly setInput: Dispatch<SetStateAction<string>>;
-  /** composer 待发图片附件(dataURL 列,≤8 张;send 发送即清) */
+  /** composer 待发图片附件(dataURL 列,≤8 张;用户气泡落屏才清) */
   readonly images: string[];
-  readonly setImages: Dispatch<SetStateAction<string[]>>;
+  /** 空闲发送点击即调(提交发出前):宿主立即置发送钮 loading 并登记输入快照/气泡基线 */
+  readonly onSendStart?: (info: { rawText: string; rawImages: string[] }) => void;
+  /** 发送失败(提交 Promise 拒绝):解除立即 loading;输入内容由气泡/错误判据保留或清空 */
+  readonly onSendFailed?: () => void;
+  /** 当前编辑中的队列行 seq:非空时 composer 发送=原地提交该队列条(editSteer)，不新发消息 */
+  readonly editSteerSeq?: number | null;
+  /** 队列发送(运行中入队/editSteer 提交)点击即调:宿主置发送钮 loading 并登记输入快照 */
+  readonly onQueueSendStart?: (info: { rawText: string; rawImages: string[] }) => void;
+  /** 正常队列发送成功(daemon 已入队):宿主清输入/附件并收 loading */
+  readonly onQueueSendDone?: () => void;
+  /** 队列发送失败:宿主收 loading,保留输入供重试 */
+  readonly onQueueSendFailed?: () => void;
+  /** 队列编辑提交成功:宿主回填暂存草稿并退出编辑态+收 loading */
+  readonly onQueueEditDone?: () => void;
+  /** 队列编辑提交失败:宿主收 loading 并保编辑态/输入 */
+  readonly onQueueEditFailed?: () => void;
+  /** 不产生主链用户气泡的发送路径(/btw /side 转辅助会话):输入即刻消费,loading 同收 */
+  readonly onSendConsumed?: () => void;
+  /** idle 提交撞 busy 409 转队列成功:队列条即反馈,输入消费、loading 同收 */
+  readonly onSendQueued?: () => void;
+  /** 命令通道派发收口(命令无 run 时间线):解除点击 loading */
+  readonly onCommandDone?: () => void;
   /** 提交被接受回调(等待模型待态):idle 提交成功 resolve 即调——宿主据此时点
    *  起待态计时,run-open 落地(run 条出现)即收——命令通道不调(命令无 run-open,调了=永转) */
   readonly onAccepted?: () => void;
@@ -63,26 +85,55 @@ export function useChatSubmit(deps: {
   send: () => void;
   interrupt: () => Promise<void>;
 } {
-  const { conn, sessionId, running, sessMode, root, resolveFileRef, refContents, entityRefs, refEntries, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, setChat, onSideChat, refreshQueued, input, setInput, images, setImages, onAccepted, sendBlocked, onPlanModeChanged, onInterrupted } = deps;
+  const { conn, sessionId, running, sessMode, root, resolveFileRef, refContents, entityRefs, refEntries, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, setChat, onSideChat, refreshQueued, input, images, onSendStart, onSendFailed, editSteerSeq, onQueueSendStart, onQueueSendDone, onQueueSendFailed, onQueueEditDone, onQueueEditFailed, onSendConsumed, onSendQueued, onCommandDone, onAccepted, sendBlocked, onPlanModeChanged, onInterrupted } = deps;
+/** 发送期展开单点(composer 发送/队列编辑提交同源) */
+const expandComposer = useCallback(
+  (text: string): string => {
+    const withEntities = entityRefs !== undefined ? expandEntityRefs(text, entityRefs) : expandEntityRefs(text);
+    const named = refEntries !== undefined ? expandRefNames(withEntities, refEntries) : withEntities;
+    return expandRefContents(expandFileRefs(named, root, resolveFileRef), refContents).trim();
+  },
+  [entityRefs, refEntries, root, resolveFileRef, refContents],
+);
 /** §7 提交路径单点(idle→submit/running→steer):composer 与编辑卡共用。
  *  本地回显新条,失败倒 error 条(既有逻辑)再 rethrow——编辑卡借 Promise 结果保卡保草稿
  *  (spec §9:提交失败草稿不丢);成功 resolve;空文本且无图 resolve 忽略 */
 const submitText = useCallback(
   (text: string, imgs?: string[]): Promise<void> => {
+    // 队列/历史编辑回填的 images-cache 本地路径在提交面统一转 dataURL（HTTP 面只收 dataURL）
+    if (imgs !== undefined && imgs.some(isLocalImageRef)) {
+      return materializeImageRefs(conn, root, imgs).then(
+        (resolved) => submitText(text, resolved),
+        (err: unknown) => {
+          setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
+          throw err;
+        },
+      );
+    }
     const hasImages = imgs !== undefined && imgs.length > 0;
     // G14.124 @短写 → md 绝对链接(模型/正文/气泡统一 md 链接口径);命令面(/开头)不展开
     // 名称→id(「发送给 agent 时再拼上 id」):$名称/#名称 按目录还原成 id,
     // 模型契约不变(名称只是输入框的显示层);目录未装载=原样(len 零变化)
     // 实体 chip:⟦   显示名⟧ → [显示名](绝对路径或语义协议)（会话 .jsonl 直达模型 read 面）
-    const withEntities = entityRefs !== undefined ? expandEntityRefs(text, entityRefs) : expandEntityRefs(text);
-    const named = refEntries !== undefined ? expandRefNames(withEntities, refEntries) : withEntities;
-    const expanded = expandRefContents(expandFileRefs(named, root, resolveFileRef), refContents).trim();
+    const expanded = expandComposer(text);
     const trimmed = expanded.trim();
     if (trimmed === '' && !hasImages) return Promise.resolve();
     // G14.29:/btw /side 输入拦截——开辅助对话旁路标签(Codex 同款;不占主链提交面);携图不拦(图片走主链)
-    if (!hasImages && /^\/(btw|side)(\s|$)/.test(trimmed)) {
-      onSideChat?.();
-      return Promise.resolve();
+    // 2026-12-26 用户裁定「直接自动打开辅助会话,发送到辅助会话中」：带参=开签即自动直发
+    // (问题文本已经上方主链展开管线,直传辅助面首问 autoSend);裸命令=仅开签。
+    // 两形态并存:手打斜杠文本 `/btw ...` 与面板确认后的 cmd 芯片展开 `[btw](cmd:btw)`(两段回车
+    // 确认后提交面即此形态)——都拦;daemon 对 cmd mdlink 不识别(不在 COMMAND_SUPPORT)回落纯文本,
+    // 故拦截必须 GUI 前置
+    if (!hasImages) {
+      const mSide = /^\/(btw|side)(?:[ 	]+([\s\S]*))?$/.exec(trimmed)
+        ?? /^\[(btw|side)\]\(cmd:\1\)(?:[ \t]+([\s\S]*))?$/.exec(trimmed);
+      if (mSide !== null) {
+        const question = (mSide[2] ?? '').trim();
+        if (question !== '') onSideChat?.(question, undefined, { autoSend: true });
+        else onSideChat?.();
+        onSendConsumed?.();
+        return Promise.resolve();
+      }
     }
     // 命令通道判定:**内置命令 /plan 恒识别为命令,不依赖 cmdData**——cmdData 异步
     // 在途/未加载时 isCommand 误 false → /plan 被当普通文本发给模型(用户实测根因)。/plan 是计划
@@ -124,10 +175,14 @@ const submitText = useCallback(
       const isProtocolCommand = looksLikeProtocolCommand && !protoShapeIllegal && (cd?.supported.some((c) => c.toLowerCase() === `/${protoName}`) ?? false);
       const commandish = isCommand || isProtocolCommand;
       const optimisticEcho = (): void => {
-        if (!running && !isProtocolCommand) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
+        // 协议命令同权乐观回显(2026-12-27 用户报障「新会话发系统命令先显示运行中,气泡迟到」根修):
+        // 回显 t0 占位=气泡恒先于运行行;权威 user 帧到达时按登记精确摘回显(帧丢失由帧洞审计 reseed 纠序),
+        // 与斜杠命令同一机制——零回显的旧协议形态只靠迟到帧/reseed 出泡=顺序倒挂
+        if (!running) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs));
       };
       // 普通提交：回执 compacting=true 时 daemon 会先广播压缩中提示、压缩完成后再 pump user 帧落气泡
       // （避免用户气泡先于压缩提示出现）；非压缩路径保持本地乐观回显；失败照旧保留回显并抛错。
+      let fellBackToQueue = false;
       const submitUser = (): Promise<void> => {
         const req = hasImages ? conn.sessionSubmit(sessionId, trimmed, imgs) : conn.sessionSubmit(sessionId, trimmed);
         return req.then(
@@ -142,7 +197,11 @@ const submitText = useCallback(
             // steer 也失败(连接断/daemon 不可达)才回显+原样上抛,错误条照旧可见
             if (isSubmitBusy(err)) {
               return conn.sessionSteer(sessionId, trimmed, imgs).then(
-                () => refreshQueued(),
+                () => {
+                  fellBackToQueue = true;
+                  refreshQueued();
+                  onSendQueued?.();
+                },
                 () => {
                   optimisticEcho();
                   throw err;
@@ -155,7 +214,7 @@ const submitText = useCallback(
         );
       };
       const dispatch = (): Promise<void> => {
-        if (running) return conn.sessionSteer(sessionId, trimmed, imgs).then(() => refreshQueued(), () => {});
+        if (running) return conn.sessionSteer(sessionId, trimmed, imgs).then(() => refreshQueued());
         // 携图/命令/idle 三路:成功侧刷 chips(409 回退穿插时排队文本即时现身输入框上侧,
         // 显示时机裁定);**失败侧原样上抛**(错误条语义不变——吞掉即「提交失败不可见」回归)
         if (hasImages) return submitUser();
@@ -191,10 +250,14 @@ const submitText = useCallback(
       // 并入 idle 本地回显(daemon 的 journal user 行要等命令完成才落,期间无帧无气泡=用户以为
       // 卡了);快照缺行由 onCommandPendingEcho 登记面在重播种后补显,双气泡由快照整替收敛。
       // 协议命令例外：daemon 在 runCommand 起点就 pump user 行（即时气泡），本地
-      // 乐观回显会多一条——跳过本地回显，气泡只由服务端命令气泡提供。
+      // 乐观回显会多一条——跳过本地回显，气泡只由服务端命令气泡提供。登记照挂
+      // （2026-12-27「新会话看不到目标用户气泡」加固:命令帧偶发未达是既有已知瞬态,
+      // 协议形态此前零登记=帧丢了无对账无合入,气泡缺到重进;登记后实时核销臂/900ms
+      // 尾窗对账/重播种补显三面照常兜住,行在档即幂等收敛）。
       let req: Promise<void>;
       if (sessMode === 'plan' && !commandish) req = ensureArm.then(dispatch);
       else req = dispatch();
+      if (isProtocolCommand) onCommandPendingEcho?.(trimmed, { protocol: true });
       // /plan 系命令成功后同步 sessMode pill 显示(渲染层跟随,不改底层命令语义)
       if (/^\/plan\b/.test(trimmed) && !hasImages) {
         const isOff = trimmed.trim() === '/plan off';
@@ -204,7 +267,11 @@ const submitText = useCallback(
       }
       return req.then(
         () => {
-          if (!running && !commandish) onAccepted?.();
+          if (commandish) {
+            onCommandEcho?.(); // 命令回显对账(协议形态同兜:帧丢 900ms 尾窗合入/重播种补显)
+            onCommandDone?.(); // 命令无 run 时间线:派发收口即解除点击 loading
+          }
+          if (!running && !commandish && !fellBackToQueue) onAccepted?.();
         },
         (err: unknown) => {
           setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
@@ -215,15 +282,54 @@ const submitText = useCallback(
     if (!needsGate) return runWith(cmdData);
     return (getCmdDataReady?.() ?? Promise.resolve(null)).then(runWith, () => runWith(null));
   },
-  [conn, sessionId, running, sessMode, root, resolveFileRef, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, onAccepted, onPlanModeChanged],
+  [conn, sessionId, running, sessMode, root, resolveFileRef, expandComposer, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, onSendConsumed, onSendQueued, onCommandDone, onAccepted, onPlanModeChanged],
 );
+const sendInFlightRef = useRef(false);
 const send = (): void => {
-    if (sendBlocked === true) return;
+    if (sendBlocked === true || sendInFlightRef.current) return;
     const text = input.trim();
     if (text === '' && images.length === 0) return;
-    setInput('');
-    setImages([]);
-    submitText(text, images).catch(() => undefined);
+    if (editSteerSeq !== undefined && editSteerSeq !== null) {
+      // 编辑队列条:发送=原地提交该队列条(editSteer 文本+图片替换),不发新消息
+      const expanded = expandComposer(text);
+      if (expanded === '' && images.length === 0) return;
+      const rawImages = images;
+      sendInFlightRef.current = true;
+      onQueueSendStart?.({ rawText: input, rawImages });
+      conn.editSteer(sessionId, editSteerSeq, expanded, rawImages).then(
+        () => {
+          sendInFlightRef.current = false;
+          refreshQueued();
+          onQueueEditDone?.();
+        },
+        (err: unknown) => {
+          sendInFlightRef.current = false;
+          setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
+          onQueueEditFailed?.();
+        },
+      );
+      return;
+    }
+    if (running) {
+      // 运行中入队:点击即 loading,输入/附件保留到 daemon 接受入队后再清;失败保留输入
+      const rawImages = images;
+      sendInFlightRef.current = true;
+      onQueueSendStart?.({ rawText: input, rawImages });
+      submitText(text, images).then(
+        () => { sendInFlightRef.current = false; onQueueSendDone?.(); },
+        () => { sendInFlightRef.current = false; onQueueSendFailed?.(); },
+      );
+      return;
+    }
+    // 空闲发送:点击即 loading;输入/图片保留到用户气泡真正落屏,宿主按快照比对清空;
+    // loading 持续到运行中时间线(run 条)出现或失败/命令收口
+    const rawImages = images;
+    sendInFlightRef.current = true;
+    onSendStart?.({ rawText: input, rawImages });
+    submitText(text, images).then(
+      () => { sendInFlightRef.current = false; },
+      () => { sendInFlightRef.current = false; onSendFailed?.(); },
+    );
 };
 const interrupt = (): Promise<void> => {
     onInterrupted?.(); // 队列暂停联动（「中断同时暂停队列,不要自动发出」）

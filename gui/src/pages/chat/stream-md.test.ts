@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hasUnclosedFence, PENDING_IMAGE_SRC, sealPartialImage, sealPartialLinks, streamMdCut, unclosedFenceLang } from './stream-md';
+import { hasUnclosedFence, PENDING_IMAGE_SRC, sealPartialImage, sealPartialLinks, streamMdBlocks, streamMdCut, unclosedFenceLang } from './stream-md';
 
 describe('hasUnclosedFence', () => {
   it('无围栏 / 已闭合 → false', () => {
@@ -21,6 +21,15 @@ describe('hasUnclosedFence', () => {
 describe('streamMdCut', () => {
   it('普通空行切分', () => {
     expect(streamMdCut('一段。\n\n二段')).toEqual({ head: '一段。', tail: '二段' });
+  });
+
+  it('空行后接列表/引用/缩进续行不切——整块留在尾块，避免拆散列表/编号重置/引用段距跳动', () => {
+    expect(streamMdCut('- 一\n\n- 二')).toEqual({ head: '', tail: '- 一\n\n- 二' });
+    expect(streamMdCut('1. 一\n\n2. 二')).toEqual({ head: '', tail: '1. 一\n\n2. 二' });
+    expect(streamMdCut('> 一\n\n> 二')).toEqual({ head: '', tail: '> 一\n\n> 二' });
+    expect(streamMdCut('段\n\n  续行')).toEqual({ head: '', tail: '段\n\n  续行' });
+    // 列表结束后的普通段落=安全边界：整个列表成头块
+    expect(streamMdCut('- 一\n\n- 二\n\n普通段')).toEqual({ head: '- 一\n\n- 二', tail: '普通段' });
   });
 
   it('mermaid 围栏内空行不切断——整段留尾,防半截源码外泄', () => {
@@ -50,6 +59,15 @@ describe('streamMdCut', () => {
   it('全文在未闭合围栏内 → 头空尾满', () => {
     const md = '```mermaid\nstateDiagram-v2\n\n[*] --> a\n';
     expect(streamMdCut(md)).toEqual({ head: '', tail: md });
+  });
+});
+
+describe('streamMdBlocks(稳定分块)', () => {
+  it('多个安全空行切成完成块序列+尾块；列表/未闭合围栏不切断', () => {
+    expect(streamMdBlocks('一段\n\n二段\n\n三段')).toEqual({ blocks: ['一段', '二段'], tail: '三段' });
+    expect(streamMdBlocks('- 一\n\n- 二\n\n普通段')).toEqual({ blocks: ['- 一\n\n- 二'], tail: '普通段' });
+    expect(streamMdBlocks('A\n\n```ts\nconst x = 1')).toEqual({ blocks: ['A'], tail: '```ts\nconst x = 1' });
+    expect(streamMdBlocks('A\n\n')).toEqual({ blocks: ['A'], tail: '' });
   });
 });
 

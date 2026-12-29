@@ -10,7 +10,7 @@ import { mintSnippetToken, refContentRegister } from './mention';
 /**
  * 正文圈选悬浮动作条(「主对话正文与子智能体正文圈选后显示 添加到主对话/
  * 辅助对话」):容器内文本选区非空即浮出(fixed 锚选区矩形上方),双动作:
- * - 添加到当前任务:选中文本(截 2000 字)铸 ⟦正文片段⟧ token——原文入会话注册表(hover 预览
+ * - 添加到当前会话:选中文本(截 2000 字)铸 ⟦正文片段⟧ token——原文入会话注册表(hover 预览
  *   与发送期 expandRefContents 的 body-snippet 围栏展开都从注册表取数),token 经全局 insert-ref
  *   落主对话 composer 折芯片(「正文也要 chip」;跨页签可达,子智能体转录页
  *   圈选也能送主对话);

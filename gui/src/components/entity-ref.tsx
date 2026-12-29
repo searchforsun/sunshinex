@@ -249,7 +249,7 @@ function cleanEntityDisplayLabel(raw: string, fallback: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   const base = s !== '' ? s : fallback;
-  return base.length > 48 ? `${base.slice(0, 47)}…` : base;
+  return base.length > 48 ? `${base.slice(0, 47)}...` : base;
 }
 
 /** 铸造输入框内短原子 token `⟦   显示名⟧` 并落账（同名异实体自动补 ·2 消歧；同实体复插复用同键） */

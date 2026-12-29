@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Check, Circle, MessageCircleQuestion, PenLine, ShieldCheck } from 'lucide-react';
+import { Check, Circle, MessageCircleQuestion, PenLine, ShieldCheck, Square } from 'lucide-react';
 import { t } from '../../i18n';
 import { BusyContent } from '../../components/busy';
 import type { GuiApprovalReq, GuiAskReq } from '../../connection';
@@ -121,7 +121,8 @@ export function AskCard({ req, pick, onPick, onOpenAgent, headRight, hideSource 
             <label key={o.label} className={`card-option${checked ? ' checked' : ''}`}>
               <input type={multiple ? 'checkbox' : 'radio'} name={`ask-option-${req.question}`} checked={checked} onChange={() => toggle(o.label)} />
               <span className="card-option-icon">
-                {checked ? <Check size={14} strokeWidth={2.25} aria-hidden="true" /> : <Circle size={14} strokeWidth={1.75} aria-hidden="true" />}
+                {/* 选中=勾;未选形状随选型:多选=方(标识多选,2026-12-26 用户裁定),单选=圆 */}
+                {checked ? <Check size={14} strokeWidth={2.25} aria-hidden="true" /> : multiple ? <Square size={14} strokeWidth={1.75} aria-hidden="true" /> : <Circle size={14} strokeWidth={1.75} aria-hidden="true" />}
               </span>
               <span className="card-option-text">
                 {o.label}
@@ -138,7 +139,7 @@ export function AskCard({ req, pick, onPick, onOpenAgent, headRight, hideSource 
             aria-label="custom answer"
             className="card-custom"
             value={pick.custom}
-            placeholder={t('Other… free input', '其他… 自由输入')}
+            placeholder={t('Type your answer...', '输入你的回答...')}
             onFocus={() => {
               setCustomFocused(true);
               // 单选互斥:点自由输入=选中输入卡,上方单选去选中

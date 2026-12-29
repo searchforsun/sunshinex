@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * arch-check：AGENTS.md 机械纪律门禁（R1–R5 静态扫描；锚点表=AGENTS.md §15）
+ * arch-check：AGENTS.md 机械纪律门禁（R1–R6 静态扫描；锚点表=docs/agents/RULE-ANCHORS.md）
  * 零依赖 node 内置。用法：node scripts/arch-check.mjs [--root <dir>]（缺省仓库根）
  * 退出码 0=全部通过，1=存在违规。
  * 例外标注：违规行或其前 2 行内含 `arch-check-allow(<规则id>): <非空理由>` 即豁免该行；
@@ -96,7 +96,7 @@ for (const file of srcFiles()) {
   lines.forEach((line, i) => {
     if (!isCodeLine(line)) return;
     if (R3_PATTERNS.some((re) => re.test(line)) && !allowed(lines, i, 'R3')) {
-      violations.push(`${rel(file)}:${i + 1}  [R3] 提示词模板面禁时变字段——动态值由消费点调用时注入（AGENTS.md §10）`);
+      violations.push(`${rel(file)}:${i + 1}  [R3] 提示词模板面禁时变字段——动态值由消费点调用时注入（AGENTS.md §10 / docs/agents/PREFIX-CACHE.md）`);
     }
   });
 }
@@ -122,7 +122,7 @@ for (const file of guiFiles()) {
     // 仅钉字面量原生 title（title="..."）：title={expr} 与组件自定义 prop 名同形，行级静态无法区分
     //（存量零命中口径 2026-12-16 调查；动态形态的 native title 留给评审面）
     if (isCodeLine(line) && /(^|[^\w-])title\s*=\s*"/.test(line) && !allowed(lines, i, 'R5')) {
-      violations.push(`${rel(file)}:${i + 1}  [R5] 禁原生 title 提示（悬浮提示走 data-tip；无障碍名走 aria-label）——docs/GUI-STYLE.md 铁律 2`);
+      violations.push(`${rel(file)}:${i + 1}  [R5] 禁原生 title 提示（悬浮提示走 data-tip；无障碍名走 aria-label）——docs/agents/GUI-STYLE.md 铁律 2`);
     }
   });
   // R5b style 块整块内容级提取（style={{ }} 跨行同样可见）；hex 违规行号由文本偏移映射回行级，
@@ -136,10 +136,22 @@ for (const file of guiFiles()) {
       if (!isCodeLine(lines[lineIdx])) continue;
       if (/var\(\s*--[\w-]+\s*,\s*[^()]*$/.test(seg.slice(0, hex.index))) continue;
       if (!allowed(lines, lineIdx, 'R5')) {
-        violations.push(`${rel(file)}:${lineIdx + 1}  [R5] 内联样式禁硬编码色值——走语义 CSS 变量（--err/--warn/--fg/--ok 等，docs/GUI-STYLE.md 铁律 9）`);
+        violations.push(`${rel(file)}:${lineIdx + 1}  [R5] 内联样式禁硬编码色值——走语义 CSS 变量（--err/--warn/--fg/--ok 等，docs/agents/GUI-STYLE.md 铁律 9）`);
         break;
       }
     }
+  }
+}
+
+// —— R6 AGENTS.md 行数上限（≤150 行；细节外迁 docs/）——
+const AGENTS_MAX_LINES = 150;
+const agentsPath = path.join(ROOT, 'AGENTS.md');
+if (fs.existsSync(agentsPath)) {
+  const raw = fs.readFileSync(agentsPath, 'utf8');
+  const lines = raw.split(/\r?\n/);
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  if (lines.length > AGENTS_MAX_LINES) {
+    violations.push(`AGENTS.md  ${lines.length} 行  [R6] 超出 ${AGENTS_MAX_LINES} 行上限——细节外迁对应 docs/ 文档（锚点表 docs/agents/RULE-ANCHORS.md / 前缀缓存 docs/agents/PREFIX-CACHE.md）`);
   }
 }
 
@@ -158,4 +170,4 @@ if (violations.length > 0) {
   for (const v of violations) console.error(`  ${v}`);
   process.exit(1);
 }
-console.log(`arch-check: 0 违规（R1–R5 全过）`);
+console.log(`arch-check: 0 违规（R1–R6 全过）`);

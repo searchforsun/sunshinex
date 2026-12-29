@@ -102,7 +102,7 @@ test('handleElicitation form: enum 单项直取值 / 多项弹卡、string 自�
   assert.match(seen[0]!.question, /Configure deploy/);
   assert.match(seen[0]!.question, /Region/);
   assert.deepEqual(seen[0]!.options, [{ label: 'US' }, { label: 'EU' }]);
-  assert.deepEqual(seen[1]!.options, [{ label: 'Enter a value' }, { label: 'Other…' }], '自由文本按 allowCustom 合成');
+  assert.deepEqual(seen[1]!.options, [{ label: 'Enter a value' }, { label: 'Other...' }], '自由文本按 allowCustom 合成');
   assert.equal(seen[1]!.customIndex, 1);
   assert.deepEqual(seen[2]!.options, [{ label: 'Yes' }, { label: 'No' }]);
   assert.equal(seen[3]!.multiple, true);

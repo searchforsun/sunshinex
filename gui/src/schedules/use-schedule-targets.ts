@@ -128,7 +128,7 @@ export function useScheduleTargets(conn: Connection, target: ScheduleTargetKind,
                 (row as { chatTitle?: string } | undefined)?.chatTitle ??
                 row?.title ??
                 t('Unnamed chat', '未命名聊天');
-              // 通道无自定义展示名时用平台名（飞书/Telegram…），不回退通道 id；行前挂平台图标
+              // 通道无自定义展示名时用平台名（飞书/Telegram...），不回退通道 id；行前挂平台图标
               const pm = platformMeta(cfgRow.platform);
               return {
                 id: b.key,

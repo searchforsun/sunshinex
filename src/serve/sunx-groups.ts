@@ -498,7 +498,7 @@ export function searchRoom(groupId: string, query: string, limit = 50): RoomSear
     if (i < 0) continue;
     const start = Math.max(0, i - 40);
     const end = Math.min(m.text.length, i + q.length + 120);
-    const snippet = `${start > 0 ? '…' : ''}${m.text.slice(start, end).replace(/\n/g, ' ')}${end < m.text.length ? '…' : ''}`;
+    const snippet = `${start > 0 ? '...' : ''}${m.text.slice(start, end).replace(/\n/g, ' ')}${end < m.text.length ? '...' : ''}`;
     hits.push({ id: m.id, seq: m.seq, ts: m.ts, kind: m.kind, from: m.from, text: snippet });
   }
   return hits.sort((a, b) => b.seq - a.seq).slice(0, Math.max(1, Math.min(limit, 200)));

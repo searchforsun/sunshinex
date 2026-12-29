@@ -51,7 +51,7 @@ describe('CLAUDE.md §13.1 规则7:图标钮尺寸与亮度下限(源码扫描)'
     while ((m = re.exec(mask)) !== null) {
       const sel = m[1].split('\n').pop()!.trim();
       const ln = mask.slice(0, m.index).split('\n').length;
-      if (!ICONBTN.test(sel) || sel.includes(':hover') || sel.includes('disabled') || sel.includes('knob')) continue;
+      if (!ICONBTN.test(sel) || sel.includes(':hover') || sel.includes('disabled') || sel.includes('knob') || sel.includes('-desc')) continue; // -desc=纯文字说明行,不属图标钮(与 hover/disabled 文本豁免同族)
       const c = m[2].match(/(?<![-\w])color:\s*var\(--fg-(secondary|tertiary)\)/);
       if (c) bad.push(`${ln} ${sel} → --fg-${c[1]}`);
     }

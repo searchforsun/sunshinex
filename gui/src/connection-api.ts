@@ -250,6 +250,9 @@ export interface Connection {
   sessionModel(id: string): Promise<{ current?: string; effort?: string; choices: Array<{ id: string; model: string; displayName?: string; baseUrl: string; effort?: string; contextWindow?: number; supportsImages?: boolean }> }>;
   /** 模型总结会话标题(G10-C7):text=首条用户消息;daemon 一次 chat 调用回 ≤20 字标题(503=模型未接线) */
   sessionTitle(id: string, text: string): Promise<{ title: string }>;
+  /** 输入框上下文建议(Codex Composer predictions 同向):POST /session/:id/suggest 流式 NDJSON——
+   *  onDelta 逐片回调，resolve 终稿；AbortSignal 取消在途请求（503=模型未接线，静默降级） */
+  sessionSuggest(id: string, onDelta: (delta: string) => void, signal?: AbortSignal): Promise<{ text: string }>;
   /** 会话名持久化(G14.16 标题统一流):POST /session/:id/rename 落旁车 meta——顶栏/侧栏同源 */
   /** G14.29 辅助问答(/btw /side):fork 旁路档上隔离跑一轮,主会话零污染 */
   btw(id: string, question: string): Promise<{ reply: string; sessionId: string }>;
@@ -295,8 +298,8 @@ export interface Connection {
   /** G14.83 排队条目重排(拖拽排序)/置首(插入发送=下一轮立即注入) */
   moveSteer(id: string, from: number, to: number): Promise<void>;
   frontSteer(id: string, seq: number): Promise<void>;
-  /** POST /session/:id/steer/edit:队列条目内联改写(P5 spec §12.2) */
-  editSteer(id: string, seq: number, text: string): Promise<void>;
+  /** POST /session/:id/steer/edit:队列条目原地改写(P5 spec §12.2;images 传数组=整列替换/空数组清除,缺省保留) */
+  editSteer(id: string, seq: number, text: string, images?: string[]): Promise<void>;
   /** POST /session/:id/rewind(编辑重发/回到此轮):restoreFiles=同时回退文件;
    *  成功后会话换到返回的 sessionId/journalId(换座同 fork) */
   rewindSession(id: string, target: RewindTarget, restoreFiles?: boolean): Promise<RewindResult>;
@@ -416,6 +419,7 @@ export interface Connection {
   sessionSteer(id: string, text: string, images?: string[]): Promise<void>;
   /** POST /session/:id/interrupt：中止在跑 run（无在跑 409） */
   sessionInterrupt(id: string): Promise<void>;
+  sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }>;
   /** 队列暂停（「中断同时暂停队列」）：置 daemon 暂停态,轮收束不自动发出 */
   queuePause(id: string): Promise<void>;
   /** 队列恢复：解除暂停；idle 即按序自动发送待发条目（横幅「继续」按钮） */

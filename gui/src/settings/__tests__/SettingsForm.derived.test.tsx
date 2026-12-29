@@ -20,7 +20,7 @@ const connOf = (view: SettingsView): SettingsFormConn => ({
 const PANE = SETTINGS_PANES[0]!;
 const view = viewOf([keyRow('language'), keyRow('terminalDock', { value: 'on' })]);
 
-/** 2026-11-17 用户裁定「通用里面,非开发者模式下办公模式/简洁模式/用量统计/终端是关的……整体看一下」:
+/** 2026-11-17 用户裁定「通用里面,非开发者模式下办公模式/简洁模式/用量统计/终端是关的......整体看一下」:
  *  普通态四行隐藏(取值由模式派生);开发者模式恢复,且终端行紧随简洁模式 */
 describe('通用页外观行的模式分层', () => {
   afterEach(() => applyDeveloperMode(false));

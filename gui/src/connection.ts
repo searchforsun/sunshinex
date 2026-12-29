@@ -131,7 +131,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
   }
 
   /** GET 带 opError 应答（remoteDirpicker 专面,Task 12;T11 审查携带收敛）:GET 失败原走 getJson
-   *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接…请先连接」类引导直达
+   *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接...请先连接」类引导直达
    *  DirPicker 弹窗错误行,须读体透出 {error}。体缺/非 JSON/无 error 字段回落旧格式（opError 容错面） */
   async function getJsonOp<T>(path: string): Promise<T> {
     const res = await fetchGet(path);
@@ -317,6 +317,70 @@ export function createConnection(opts: ConnectionOpts): Connection {
     sessionTitle(id: string, text: string) {
       return postJson<{ ok: true; title: string }>('/session/' + encodeURIComponent(id) + '/title', { text });
     },
+    async sessionSuggest(id: string, onDelta: (delta: string) => void, signal?: AbortSignal): Promise<{ text: string }> {
+      const res = await fetch(`${base}/session/${encodeURIComponent(id)}/suggest`, {
+        method: 'POST',
+        headers: authHeaders,
+        ...(signal !== undefined ? { signal } : {}),
+      });
+      if (!res.ok) throw new Error(`/session/${id}/suggest -> ${res.status}`);
+      const body = res.body;
+      if (body === null) throw new Error('suggest response has no body');
+      const reader = body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let text = '';
+      let finished = false;
+      const handleLine = (line: string): void => {
+        const trimmed = line.trim();
+        if (trimmed === '') return;
+        let msg: { delta?: unknown; done?: unknown; text?: unknown; error?: unknown };
+        try {
+          msg = JSON.parse(trimmed) as typeof msg;
+        } catch {
+          return;
+        }
+        if (typeof msg.delta === 'string' && msg.delta !== '') {
+          text += msg.delta;
+          onDelta(msg.delta);
+        }
+        if (typeof msg.error === 'string') throw new Error(msg.error);
+        if (msg.done === true) {
+          if (typeof msg.text === 'string') text = msg.text;
+          finished = true;
+        }
+      };
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let nl = buf.indexOf('\n');
+          while (nl >= 0) {
+            const line = buf.slice(0, nl);
+            buf = buf.slice(nl + 1);
+            handleLine(line);
+            nl = buf.indexOf('\n');
+          }
+          if (finished) {
+            await reader.cancel().catch(() => undefined);
+            break;
+          }
+        }
+        buf += decoder.decode();
+        if (!finished && buf.trim() !== '') handleLine(buf);
+      } catch (err) {
+        await reader.cancel().catch(() => undefined);
+        throw err;
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch {
+          /* stream already released */
+        }
+      }
+      return { text };
+    },
     btw(id: string, question: string) {
       return postJson<{ reply: string; sessionId: string }>('/session/' + encodeURIComponent(id) + '/btw', { question });
     },
@@ -387,8 +451,8 @@ export function createConnection(opts: ConnectionOpts): Connection {
     async frontSteer(id: string, seq: number): Promise<void> {
       await post('/session/' + encodeURIComponent(id) + '/steer/front', { seq });
     },
-    async editSteer(id: string, seq: number, text: string): Promise<void> {
-      await post('/session/' + encodeURIComponent(id) + '/steer/edit', { seq, text });
+    async editSteer(id: string, seq: number, text: string, images?: string[]): Promise<void> {
+      await post('/session/' + encodeURIComponent(id) + '/steer/edit', { seq, text, ...(images !== undefined ? { images } : {}) });
     },
     async rewindSession(id: string, target: RewindTarget, restoreFiles?: boolean): Promise<RewindResult> {
       const res = await fetch(`${base}/session/${encodeURIComponent(id)}/rewind`, {
@@ -786,7 +850,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
     remoteDirpicker(host: string, path?: string): Promise<DirPickerResp> {
       // 远程目录浏览（T12 弹窗数据源）：应答 {path,parent,dirs} 与本地 dirpicker 同形；
       // host 必带（服务端 400 守卫），path 缺省省参（服务端 '/'，远端根）。
-      // 失败走 getJsonOp→opError 透服务端中文（T11 审查携带:裸 status 丢「远程主机未连接…」
+      // 失败走 getJsonOp→opError 透服务端中文（T11 审查携带:裸 status 丢「远程主机未连接...」
       // 引导文案,T12 弹窗错误行要原样示出）
       const q = new URLSearchParams({ host });
       if (path !== undefined) q.set('path', path);
@@ -800,6 +864,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     },
     sessionInterrupt(id: string): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/interrupt`);
+    },
+    sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }> {
+      return postJson<{ ok: boolean }>(`/session/${encodeURIComponent(id)}/goal`, { action, ...(text !== undefined ? { text } : {}) });
     },
     queuePause(id: string): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/queue/pause`, {});
