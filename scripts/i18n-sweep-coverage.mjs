@@ -1,18 +1,23 @@
 #!/usr/bin/env node
 /**
- * P4b GUI sweep accounting: site-count allowlist + per-file value-fidelity coverage.
+ * P4c sweep accounting: site-count allowlist + per-file value-fidelity coverage.
  *
- * Sweep domain: gui/src non-test .ts/.tsx files. The gui i18n runtime facade files
- * (i18n.ts, i18n-notice.ts) are out of domain: i18n.ts carries `\bt\(` mentions in its
- * doc comment only (zero call sites; it defines msg/describe/entryTexts over the main-repo
- * facade) and i18n-notice.ts has zero matches — neither is a migration surface.
+ * Sweep domain: an EXPLICIT LIST — the gui/src, src/tui and src/cli trees plus the
+ * enumerated src-root files in SRC_ROOT_FILES. NO blanket src/ walk: src/harness/prompts,
+ * src/serve, src/session etc. are prompt/chain/daemon faces (AGENTS.md §14 — chain output
+ * is English monolingual) and must never enter the scan domain; extend SRC_ROOT_FILES
+ * explicitly, never widen the walk. The i18n runtime faces (src/i18n/** — the t bridge
+ * itself, locales/messages/generated catalogs, validate/format/render helpers) and the
+ * legacy generated KV directory src/i18n-catalog.generated.ts are out of domain too:
+ * they define or generate the runtime, none is a migration surface.
  *
  * Usage:
  *   node scripts/i18n-sweep-coverage.mjs --sites
  *       JSON { "<repo-relative path>": <\bt\( count> } over the sweep domain (count-0 files omitted).
  *   node scripts/i18n-sweep-coverage.mjs --pairs --file <path>
- *       JSON (en, zh) pair array for one file (accepts repo-relative `gui/src/x.tsx` or
- *       gui/src-relative `src/x.tsx`), extracted by the shared TS AST scanner from i18n-catalog.mjs.
+ *       JSON (en, zh) pair array for one file (accepts repo-relative `gui/src/x.tsx`,
+ *       `src/tui/x.ts`, `src/cli/x.ts` or a listed src-root file, or a domain-relative
+ *       shorthand), extracted by the shared TS AST scanner from i18n-catalog.mjs.
  *   node scripts/i18n-sweep-coverage.mjs --coverage [--file <path>]... [--manifest <path>]
  *       Per-file value-fidelity report over the sweep domain, or only over the --file files
  *       when given (repeatable): every extracted pair is EXEMPT when its file is listed in
@@ -33,12 +38,50 @@ import { scanFile } from './i18n-catalog.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GUI_SRC = path.join(REPO, 'gui', 'src');
+const TUI_DIR = path.join(REPO, 'src', 'tui');
+const CLI_DIR = path.join(REPO, 'src', 'cli');
 const MANIFEST = path.join(REPO, 'src', 'i18n', 'sweep-manifest.json');
 const QUERY_INDEX_TS = path.join(REPO, 'src', 'i18n', 'generated', 'catalog.generated.ts');
 const SITE_RE = /\bt\(/g;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-gui', 'build', '.git', '__tests__']);
 const SKIP_FILE = /\.test\.(ts|tsx)$|\.d\.ts$/;
-const OUT_OF_DOMAIN = new Set(['gui/src/i18n.ts', 'gui/src/i18n-notice.ts']);
+/**
+ * Enumerated src-root engine/display faces swept alongside the three walked trees.
+ * Extension point for batches: add files here explicitly — a blanket src/ walk is
+ * forbidden (prompt/chain/daemon faces must never enter the scan domain, AGENTS.md §14).
+ */
+const SRC_ROOT_FILES = [
+  'src/catalog/providers.ts',
+  'src/catalog/io.ts',
+  'src/catalog/permissions.ts',
+  'src/loop/engine.ts',
+  'src/graph/engine.ts',
+  'src/graph/nodes.ts',
+  'src/graph/templates.ts',
+  'src/harness/guardrail.ts',
+  'src/harness/reactor.ts',
+  'src/config/settings.ts',
+  'src/model/adapter.ts',
+];
+/** Out-of-domain faces: exact repo-relative paths, or 'dir/' prefixes. The i18n runtime
+ *  facade set can never be walked in (explicit-list domain) but doubles as the
+ *  resolveSweepFile rejection guard, so a --file pointing at it fails with a domain
+ *  message instead of a miss. */
+const OUT_OF_DOMAIN = new Set([
+  'gui/src/i18n.ts',
+  'gui/src/i18n-notice.ts',
+  'src/i18n/index.ts',
+  'src/i18n/validate.ts',
+  'src/i18n/format.ts',
+  'src/i18n/catalog.ts',
+  'src/i18n/render.ts',
+  'src/i18n/define.ts',
+  'src/i18n/sweep-manifest.json',
+  'src/i18n/locales/',
+  'src/i18n/messages/',
+  'src/i18n/generated/',
+  'src/i18n-catalog.generated.ts',
+]);
 const USAGE = 'usage: i18n-sweep-coverage.mjs --sites | --pairs --file <path> | --coverage [--file <path>]... [--manifest <path>] | --check [--manifest <path>]';
 
 function toPosix(p) {
@@ -56,11 +99,36 @@ function walk(dir, out = []) {
   return out;
 }
 
-/** Sweep domain files keyed repo-relatively (POSIX), sorted. */
+/** Out-of-domain check: exact entry hit or directory-prefix entry ('dir/'). */
+function isOutOfDomain(rel) {
+  if (OUT_OF_DOMAIN.has(rel)) return true;
+  for (const entry of OUT_OF_DOMAIN) {
+    if (entry.endsWith('/') && rel.startsWith(entry)) return true;
+  }
+  return false;
+}
+
+/** Sweep-domain membership for a repo-relative POSIX path (mirrors domainFiles()). */
+function inSweepDomain(rel) {
+  if (isOutOfDomain(rel) || SKIP_FILE.test(rel)) return false;
+  return (
+    SRC_ROOT_FILES.includes(rel) ||
+    rel.startsWith('gui/src/') ||
+    rel.startsWith('src/tui/') ||
+    rel.startsWith('src/cli/')
+  );
+}
+
+/** Sweep domain files keyed repo-relatively (POSIX), sorted. Explicit-list domain:
+ *  three walked trees + the enumerated src-root files; no blanket src/ walk. */
 function domainFiles() {
-  return walk(GUI_SRC)
+  const walked = [...walk(GUI_SRC), ...walk(TUI_DIR), ...walk(CLI_DIR)];
+  const enumerated = SRC_ROOT_FILES
+    .map((rel) => path.join(REPO, rel))
+    .filter((p) => fs.existsSync(p) && fs.statSync(p).isFile());
+  return [...walked, ...enumerated]
     .map((p) => toPosix(path.relative(REPO, p)))
-    .filter((rel) => !OUT_OF_DOMAIN.has(rel))
+    .filter((rel) => !isOutOfDomain(rel))
     .sort();
 }
 
@@ -73,15 +141,18 @@ function siteCounts() {
   return counts;
 }
 
-/** Resolve a --file argument (repo-relative `gui/src/x` or gui/src-relative `x`) into the sweep domain. */
-function resolveGuiFile(arg) {
-  const candidates = arg.startsWith('gui/') ? [arg] : [`gui/src/${arg}`];
+/** Resolve a --file argument into the sweep domain: repo-relative (`gui/src/x.tsx`,
+ *  `src/tui/x.ts`, `src/cli/x.ts`, a listed src-root file) or domain-relative shorthand. */
+function resolveSweepFile(arg) {
+  const candidates = arg.startsWith('gui/') || arg.startsWith('src/')
+    ? [arg]
+    : [`gui/src/${arg}`, `src/tui/${arg}`, `src/cli/${arg}`];
   for (const rel of candidates) {
-    const relPosix = toPosix(rel);
-    const abs = path.join(REPO, relPosix);
-    if (fs.existsSync(abs) && fs.statSync(abs).isFile() && abs.startsWith(GUI_SRC)) return relPosix;
+    const abs = path.resolve(REPO, rel);
+    const relPosix = toPosix(path.relative(REPO, abs));
+    if (!relPosix.startsWith('..') && fs.existsSync(abs) && fs.statSync(abs).isFile() && inSweepDomain(relPosix)) return relPosix;
   }
-  console.error(`--file must resolve to a gui/src source file (repo-relative "gui/src/<path>" or gui/src-relative "<path>"); got: ${arg}`);
+  console.error(`--file must resolve to a sweep-domain source file (gui/src, src/tui, src/cli or a listed src-root file; repo-relative "src/tui/<path>" or domain-relative "<path>"); got: ${arg}`);
   process.exit(1);
 }
 
@@ -160,7 +231,7 @@ function coverageReport(manifestPath, fileFilter) {
     typeof manifest.exempt === 'object' && manifest.exempt !== null ? Object.keys(manifest.exempt) : [],
   );
   const coveredPairs = indexPairSet();
-  const scope = fileFilter.length > 0 ? [...new Set(fileFilter.map(resolveGuiFile))].sort() : domainFiles();
+  const scope = fileFilter.length > 0 ? [...new Set(fileFilter.map(resolveSweepFile))].sort() : domainFiles();
   const files = {};
   const summary = { files: 0, pairs: 0, covered: 0, exempt: 0, uncovered: 0 };
   for (const rel of scope) {
@@ -212,7 +283,7 @@ function manifestViolations(manifest, measured) {
   }
   const files = manifest.files;
   if (typeof files !== 'object' || files === null || Array.isArray(files)) {
-    return [...violations, 'manifest.files must be an object of "<gui/src path>": <count>'];
+    return [...violations, 'manifest.files must be an object of "<sweep-domain path>": <count>'];
   }
   for (const [file, count] of Object.entries(files)) {
     if (!Number.isInteger(count) || count <= 0) violations.push(`manifest.files["${file}"] must be a positive integer, got ${JSON.stringify(count)}`);
@@ -244,7 +315,7 @@ function main() {
     return;
   }
   if (mode === '--pairs') {
-    console.log(JSON.stringify(scanFile(path.join(REPO, resolveGuiFile(files[0]))), null, 1));
+    console.log(JSON.stringify(scanFile(path.join(REPO, resolveSweepFile(files[0]))), null, 1));
     return;
   }
   if (mode === '--coverage') {
@@ -255,7 +326,7 @@ function main() {
   const measured = siteCounts();
   const violations = manifestViolations(readManifest(manifest), measured);
   if (violations.length > 0) {
-    console.error(`sweep manifest does not match measured gui/src \\bt\\( sites (${violations.length} violation(s)):`);
+    console.error(`sweep manifest does not match measured sweep-domain \\bt\\( sites (${violations.length} violation(s)):`);
     for (const v of violations) console.error(`  ${v}`);
     console.error('sweep manifest is shrink-only: update counts after each migrated batch, never add sites.');
     process.exit(1);

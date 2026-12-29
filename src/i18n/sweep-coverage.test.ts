@@ -1,9 +1,17 @@
 /**
- * P4b 清扫核算守卫测试（spawn scripts/i18n-sweep-coverage.mjs）。
+ * P4c 清扫核算守卫测试（spawn scripts/i18n-sweep-coverage.mjs）。
+ *
+ * sweep 核算域 = 显式清单域：gui/src + src/tui + src/cli 三棵走查树 + 11 个 src-root
+ * 枚举文件（脚本侧 SRC_ROOT_FILES 与本文件 SRC_ROOT_SWEEP_FILES 人工同源，清单变更即断点）。
+ * **禁止 src/ 泛走**：src/harness/prompts、src/serve、src/session 等是提示词/写链/daemon
+ * 面（AGENTS.md §14，写链恒英文单语），绝不可进扫描域——域只经显式清单扩展，机检锚为
+ * 「--sites 无泛走」测试。src/i18n/** 运行时面（t 桥本体 index.ts、locales/messages/
+ * generated 词库、validate/format/render/catalog/define 助手）与旧 KV 目录
+ * src/i18n-catalog.generated.ts 同在域外——定义/生成运行时，非迁移面。
  *
  * sweep-manifest.json schema（JSON 不带注释，schema 唯一登记于此）：
  * {
- *   "files":  { "<gui/src 相对仓根 POSIX 路径>": <\bt\( 出现次数, 正整数> },
+ *   "files":  { "<核算域文件 相对仓根 POSIX 路径>": <\bt\( 出现次数, 正整数> },
  *             ——位点 allowlist：与 --sites 实测双向相等（文件缺失/多出/计数漂移一律红），
  *             批次迁移后只减不增；计数为 0 的文件不登记。
  *   "exempt": { "<文件路径>": "<豁免理由>" }
@@ -58,7 +66,46 @@ function tempManifest(mutate: (m: { files: Record<string, number>; exempt: Recor
   return copy;
 }
 
-test('--check: committed sweep manifest equals measured gui/src t() sites', () => {
+// 显式清单域锚（P4c Task 0）：sweep 域 = gui/src + src/tui + src/cli 三棵走查树
+// + 11 个 src-root 枚举文件（与 scripts/i18n-sweep-coverage.mjs 的 SRC_ROOT_FILES 人工同源）。
+const SRC_ROOT_SWEEP_FILES = [
+  'src/catalog/providers.ts',
+  'src/catalog/io.ts',
+  'src/catalog/permissions.ts',
+  'src/loop/engine.ts',
+  'src/graph/engine.ts',
+  'src/graph/nodes.ts',
+  'src/graph/templates.ts',
+  'src/harness/guardrail.ts',
+  'src/harness/reactor.ts',
+  'src/config/settings.ts',
+  'src/model/adapter.ts',
+];
+
+test('--sites: explicit-list domain covers src/tui, src/cli and enumerated src-root files', () => {
+  const r = spawn(['--sites']);
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  const sites = JSON.parse(r.stdout ?? '{}') as Record<string, number>;
+  assert.ok((sites['src/tui/session.ts'] ?? 0) > 0, 'src/tui/session.ts must be in the sweep domain');
+  assert.ok((sites['src/cli/commands/providers.ts'] ?? 0) > 0, 'src/cli/commands/providers.ts must be in the sweep domain');
+  for (const file of SRC_ROOT_SWEEP_FILES) {
+    assert.ok((sites[file] ?? 0) > 0, `enumerated src-root file must be in the sweep domain: ${file}`);
+  }
+});
+
+test('--sites: no blanket src/ walk — keys stay inside the three trees or the enumerated src-root list', () => {
+  const r = spawn(['--sites']);
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  const sites = JSON.parse(r.stdout ?? '{}') as Record<string, number>;
+  for (const file of Object.keys(sites)) {
+    const inTree = /^(gui\/src\/|src\/tui\/|src\/cli\/)/.test(file);
+    assert.ok(inTree || SRC_ROOT_SWEEP_FILES.includes(file), `file outside the explicit sweep domain: ${file}`);
+  }
+  // t 桥本体 src/i18n/index.ts 与其余 src/i18n 运行时面不在扫描域（非迁移面）。
+  assert.ok(!('src/i18n/index.ts' in sites), 't-bridge src/i18n/index.ts must stay out of the sweep domain');
+});
+
+test('--check: committed sweep manifest equals measured sweep-domain t() sites', () => {
   const r = spawn(['--check']);
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   assert.equal(r.stderr, '');
@@ -79,14 +126,21 @@ test('--coverage: per-file value-fidelity report parses with summary structure',
 });
 
 test('--check: tampered manifest count goes red with a diff-style line', () => {
-  // 批14 后 gui/src 位点清零、manifest.files 收空——夹具改为塞入幽灵条目（实测 0 对 allowlist N），
-  // 双向相等断言同样以 diff 行报红。
+  // 域扩展后主扫域在 src 面：篡改红证用 src/tui 文件——session.ts 实测 N → 合成 +1 漂移，
+  // 双向相等以 ~ diff 行报红；同单保留幽灵条目夹具（实测 0 对 allowlist N）钉守
+  // 「manifest 多出、实测归零」的 - diff 行分支。
+  const sites = spawn(['--sites']);
+  assert.equal(sites.status, 0, `${sites.stdout}${sites.stderr}`);
+  const measured = (JSON.parse(sites.stdout ?? '{}') as Record<string, number>)['src/tui/session.ts'];
+  assert.ok(typeof measured === 'number' && measured > 0, 'src/tui/session.ts must carry measured sites');
   const copy = tempManifest((m) => {
+    m.files['src/tui/session.ts'] = measured + 1;
     m.files['gui/src/App.tsx'] = 5;
   });
   try {
     const r = spawn(['--check', '--manifest', copy]);
     assert.notEqual(r.status, 0);
+    assert.match(r.stderr, new RegExp(`~ src/tui/session\\.ts: manifest ${measured + 1} vs measured ${measured}`));
     assert.match(r.stderr, /- gui\/src\/App\.tsx: manifest lists 5 sites, file now measures 0/);
   } finally {
     fs.rmSync(path.dirname(copy), { recursive: true, force: true });
