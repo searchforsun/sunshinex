@@ -3,7 +3,7 @@ import { GraphNode } from './engine';
 import { SPAWN_TOOL_NAME } from '../harness/subagent';
 import { FORK_CATALOG_LOAD_EXCLUDED, FORK_EXCLUDED_TOOLS, SUNX_ORCHESTRATION_TOOLS } from '../harness/tools/taskboard-tools';
 import { codeRefactorTemplate, codeReviewTemplate, testLoopTemplate } from '../loop/templates';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 规则校验器：对内嵌 Loop 的验收项做进程内判定（io.ctx 为 Loop 子流程上下文） */
 export type RuleChecker = (io: { ctx: LoopContext; goal: string }) => Promise<boolean> | boolean;
@@ -91,12 +91,12 @@ export function makeGateNode(id: string, config: GateNodeConfig = {}): GraphNode
     run: async (ctx) => {
       const approvals = ctx.state.approvals as Record<string, boolean> | undefined;
       if (approvals?.[id] === true) {
-        return { nodeId: id, status: 'pass', reply: t('Approval granted: ' + label, '审批通过：' + label), tokens: 0 };
+        return { nodeId: id, status: 'pass', reply: msg('graph.gate.approved', { label }), tokens: 0 };
       }
       if (approvals?.[id] === false) {
-        return { nodeId: id, status: 'failed', reply: t('Approval rejected: ' + label, '审批拒绝：' + label), tokens: 0 };
+        return { nodeId: id, status: 'failed', reply: msg('graph.gate.rejected', { label }), tokens: 0 };
       }
-      return { nodeId: id, status: 'paused', reply: t('Waiting for approval: ' + label, '等待人工审批：' + label), tokens: 0 };
+      return { nodeId: id, status: 'paused', reply: msg('graph.gate.waitingApproval', { label }), tokens: 0 };
     },
   };
 }

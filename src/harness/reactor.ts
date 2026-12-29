@@ -1,5 +1,5 @@
 import { ChainAction, ContextItem, ModelTier, OutputStyle, PromoteGate, ReasoningEffort, RouteDecision, SessionEvent, SessionKind, SettleNotice, SteerLine, StopReason, ChatRequest, ChatResult, I18nSidecar } from '../types';
-import { t, userNotice } from '../i18n';
+import { msg, userNotice } from '../i18n';
 import { guardrailStop } from './guardrail';
 import { ModelAdapter, ModelRouter, RouteHint, UsageHooks } from '../model/adapter';
 import type { SubagentRunner } from './subagent';
@@ -794,7 +794,7 @@ export class Reactor {
       const obs = result.content
         ? 'No tool calls were returned. If this was meant as a final answer, finish with a stop round instead; otherwise call a tool. Output seen: ' + result.content.slice(0, 200)
         : 'No tool calls were returned; call a tool or finish with a final answer.';
-      this.emit('step', t('(no action)', '（无动作）'), { step: n });
+      this.emit('step', msg('harness.run.noAction'), { step: n });
       steps.push({ step: n, observation: obs });
       return { done: false };
     }

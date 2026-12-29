@@ -27,7 +27,7 @@
  *   · 全部返回 void、零打印。
  */
 import { readLevel } from '../config/permissions';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { PermissionsConfig } from '../config/permissions';
 import { loadGlobalSettings, loadProjectSettings } from '../config/settings';
 import type { Scope } from './types';
@@ -88,7 +88,7 @@ function mutatePermission(root: string | null, scope: Scope, list: PermissionLis
   const read = readWritableDoc(file);
   const rule = typeof value === 'string' ? value.trim() : '';
   if (rule === '') {
-    throw new CatalogWriteError('INVALID', t(`permissions.${list} value must be a non-empty string`, `permissions.${list} value 须为非空字符串`));
+    throw new CatalogWriteError('INVALID', msg('catalog.permissions.emptyValue', { list }));
   }
   const doc = read.doc;
   const perms = permissionsRecordOf(doc);
@@ -97,7 +97,7 @@ function mutatePermission(root: string | null, scope: Scope, list: PermissionLis
     // remove：只在「字符串数组且含目标」时手术——槽缺失/形状坏/值不在一律 INVALID（严格语义非幂等；
     // 对形状坏键的 add 才做整键重置，remove 拒写优于静默重置——用户坏数据不被写面顺手清掉）
     if (!Array.isArray(cur) || !cur.some((v) => typeof v === 'string' && v.trim() === rule)) {
-      throw new CatalogWriteError('INVALID', t(`permissions.${list} rule not found: ${rule}`, `permissions.${list} 规则不存在: ${rule}`));
+      throw new CatalogWriteError('INVALID', msg('catalog.permissions.ruleNotFound', { list, rule }));
     }
     perms[list] = (cur as string[]).filter((v) => !(typeof v === 'string' && v.trim() === rule));
   } else {

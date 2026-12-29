@@ -10,7 +10,7 @@
  * 后续一律经此），写纪律沿 catalog/plugins、catalog/approvals 同款——见写面节注释。
  */
 import { loadProvidersFull } from '../config/providers';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { ModelChoice, ParsedProviderEntry } from '../config/providers';
 import { parseEffort, EFFORT_ORDER } from '../model/effort';
 import { sanitizeRequestParams } from '../model/request-params';
@@ -167,7 +167,7 @@ function normalizeModelEntry(label: string, input: ProviderModelInput): ParsedPr
   }
   const model = typeof input.model === 'string' ? input.model.trim() : '';
   if (model === '') {
-    throw new CatalogWriteError('INVALID', t(`providers.${label} models entry \"model\" must be a non-empty string`, `providers.${label} models 条目 model 须为非空字符串`));
+    throw new CatalogWriteError('INVALID', msg('catalog.providers.modelEntryEmpty', { label }));
   }
   const sub = `${label} models.${model}`;
   if (input.contextWindow !== undefined) assertWindow(sub, input.contextWindow);
@@ -218,7 +218,7 @@ function buildModelList(label: string, models: ProviderModelInput[]): ParsedProv
 /** provider 身份参数归一：非字符串或空白 → INVALID */
 function providerLabel(provider: string): string {
   const label = typeof provider === 'string' ? provider.trim() : '';
-  if (label === '') throw new CatalogWriteError('INVALID', t('provider name must be a non-empty string', 'provider name 须为非空字符串'));
+  if (label === '') throw new CatalogWriteError('INVALID', msg('catalog.providers.nameEmpty'));
   return label;
 }
 
@@ -236,14 +236,14 @@ export function upsertProvider(root: string | null, scope: Scope, name: string, 
   const label = providerLabel(name);
   // patch 全量校验（先于任何 mutation）：baseUrl trim 后非空、显式值逐位合法
   const baseUrl = patch.baseUrl !== undefined ? (typeof patch.baseUrl === 'string' ? patch.baseUrl.trim() : '') : undefined;
-  if (baseUrl === '') throw new CatalogWriteError('INVALID', t(`providers.${label} baseUrl must be a non-empty string`, `providers.${label} baseUrl 须为非空字符串`));
+  if (baseUrl === '') throw new CatalogWriteError('INVALID', msg('catalog.providers.baseUrlEmpty', { label }));
   if (patch.contextWindow !== undefined) assertWindow(label, patch.contextWindow);
   if (patch.reasoningEffort !== undefined) assertEffort(label, patch.reasoningEffort);
   if (patch.supportsImages !== undefined && typeof patch.supportsImages !== 'boolean') {
     throw new CatalogWriteError('INVALID', `providers.${label} supportsImages 须为布尔，收到 ${JSON.stringify(patch.supportsImages)}`);
   }
   const patchName = patch.name !== undefined ? (typeof patch.name === 'string' ? patch.name.trim() : '') : undefined;
-  if (patchName === '') throw new CatalogWriteError('INVALID', t('patch.name must be a non-empty string when present', 'patch.name 在场时须为非空字符串'));
+  if (patchName === '') throw new CatalogWriteError('INVALID', msg('catalog.providers.patchNameEmpty'));
   const doc = read.doc;
   const arr = providersArrayOf(doc);
   const idx = entryIndexByName(arr, label);
@@ -363,7 +363,7 @@ export function modelRemove(root: string | null, scope: Scope, provider: string,
   const { file, read } = readWriteDoc(root, scope);
   const label = providerLabel(provider);
   const target = typeof model === 'string' ? model.trim() : '';
-  if (target === '') throw new CatalogWriteError('INVALID', t('model name must be a non-empty string', 'model 名须为非空字符串'));
+  if (target === '') throw new CatalogWriteError('INVALID', msg('catalog.providers.modelNameEmpty'));
   const doc = read.doc;
   const arr = providersArrayOf(doc);
   const idx = entryIndexByName(arr, label);
@@ -384,7 +384,7 @@ export function modelMove(root: string | null, scope: Scope, provider: string, m
   const { file, read } = readWriteDoc(root, scope);
   const label = providerLabel(provider);
   const target = typeof model === 'string' ? model.trim() : '';
-  if (target === '') throw new CatalogWriteError('INVALID', t('model name must be a non-empty string', 'model 名须为非空字符串'));
+  if (target === '') throw new CatalogWriteError('INVALID', msg('catalog.providers.modelNameEmpty'));
   if (direction !== 'up' && direction !== 'down') {
     throw new CatalogWriteError('INVALID', `direction 须为 up|down，收到 ${JSON.stringify(direction)}`);
   }

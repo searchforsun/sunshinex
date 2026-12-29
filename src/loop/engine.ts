@@ -17,7 +17,7 @@ import { ToolRegistry } from '../harness/tools';
 import { SafetyChain } from '../harness/security/chain';
 import { ContextManager } from '../harness/context';
 import { RunLedger } from '../harness/ledger';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 节点执行函数：async 或同步返回皆可；input 为上一节点输出（首轮 null） */
 export type LoopNodeFn = (ctx: LoopContext, input: NodeOutput | null) => Promise<NodeOutput> | NodeOutput;
@@ -175,7 +175,7 @@ export class LoopEngine {
       // 用户中断（Esc/Ctrl+C）：节点边界最先检查——agent 节点内部经 Reactor 即刻停，引擎在此不再进入下一节点；
       // 中断走 paused（可续走，同预算语义），修正环保留已完成的上下文，重跑 /goal 继续
       if (this.deps.signal?.aborted) {
-        return this.finish(ctx, 'paused', { stopReason: 'interrupted', error: t('Task interrupted (Esc/Ctrl+C)', '任务已中断（Esc/Ctrl+C）') });
+        return this.finish(ctx, 'paused', { stopReason: 'interrupted', error: msg('loop.terminal.interrupted') });
       }
       if (hit) {
         // 状态映射与文案单点（describeGuardrailHit）：与 graph 引擎共用，不再各自手写（文案已分叉过）
@@ -199,7 +199,7 @@ export class LoopEngine {
 
       // 节点返回后若已被中断（agent 内部 reactor 因 signal 提前收束）：立即 paused，不走 fail/判据分支
       if (this.deps.signal?.aborted) {
-        return this.finish(ctx, 'paused', { stopReason: 'interrupted', error: t('Task interrupted (Esc/Ctrl+C)', '任务已中断（Esc/Ctrl+C）') });
+        return this.finish(ctx, 'paused', { stopReason: 'interrupted', error: msg('loop.terminal.interrupted') });
       }
 
       // ① 验收通过：节点自报 done，或 check 节点全过（pass）→ 成功终态（每步后最先判定，优先于失败与上限）
@@ -214,9 +214,9 @@ export class LoopEngine {
 
       // check 节点 fail = 验收未过（续流至 router 修正环，fail-bounded 由迭代/超时兜底）；其余节点 fail = 硬失败
       if (out.status === 'fail' && node.kind !== 'check') {
-        const detail = out.reply ?? t('(no detail)', '（无说明）');
+        const detail = out.reply ?? msg('loop.fail.noDetail');
         return this.finish(ctx, 'failed', {
-          error: t('Node ' + node.id + ' failed: ' + detail, '节点 ' + node.id + ' fail：' + detail),
+          error: msg('loop.fail.nodeFailed', { node: node.id, detail }),
           ...(out.stopReason !== undefined ? { stopReason: out.stopReason } : {}),
         });
       }

@@ -8,7 +8,7 @@ import type {
   StopReason,
 } from '../types';
 import { guardrailStop, describeGuardrailHit } from '../harness/guardrail';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 export type { GraphDeps, GraphTermination };
 
@@ -202,11 +202,11 @@ export class GraphEngine {
     const all = Object.values(ctx.results);
     const pausedGates = all.filter((r) => r.status === 'paused').map((r) => r.nodeId);
     if (pausedGates.length > 0)
-      return this.finish('paused', t('Waiting for human approval: ' + pausedGates.join(', '), '等待人工审批：' + pausedGates.join(', ')), { pendingGates: pausedGates });
+      return this.finish('paused', msg('graph.collect.awaitingApproval', { gates: pausedGates.join(', ') }), { pendingGates: pausedGates });
     const failedNodes = all.filter((r) => r.status === 'failed').map((r) => r.nodeId);
     if (failedNodes.length > 0)
-      return this.finish('failed', t('Failed nodes: ' + failedNodes.join(', '), '存在失败节点：' + failedNodes.join(', ')), { failedNodes });
-    return this.finish('done', t('All nodes completed', '全部节点完成'), { stopReason: 'done' });
+      return this.finish('failed', msg('graph.collect.failedNodes', { nodes: failedNodes.join(', ') }), { failedNodes });
+    return this.finish('done', msg('graph.collect.allCompleted'), { stopReason: 'done' });
   }
 
   private finish(

@@ -4,7 +4,7 @@ import { graphNodesEnv } from '../config/termination-config';
 import { makeGateNode, makeLoopNode, RuleChecker } from './nodes';
 import { makeRoleAgent } from './agents';
 import { rolePreset } from '../harness/subagent';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 全链路流水线缺省终止参数（opts.termination 可按项覆盖；env 语义键可放宽节点步，墙钟不进 settings）。
  *  P2/T6 起导出：板路径（run-pipeline CLI）复用 timeoutMs 作 settle 总帽（min 上限在消费侧裁定） */
@@ -45,7 +45,7 @@ export function softwarePipelineTemplate(deps: GraphDeps, opts: PipelineOpts = {
       deps: ['developer'],
     }),
     makeRoleAgent('reviewer', deps, { maxSteps: opts.maxSteps, deps: ['test-verify'] }),
-    makeGateNode('delivery-gate', { prompt: t('Delivery confirmation', '交付确认'), deps: ['reviewer'] }),
+    makeGateNode('delivery-gate', { prompt: msg('graph.gate.deliveryPrompt'), deps: ['reviewer'] }),
   ];
   return { name: 'software-pipeline', nodes, termination, engine: new GraphEngine(nodes, deps, termination) };
 }

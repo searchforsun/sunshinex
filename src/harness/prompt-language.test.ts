@@ -123,24 +123,30 @@ for (const [batch, files] of Object.entries(SCOPES)) {
 
 /**
  * 回执双语钉子（B-1 核心防线，与 graph/receipts.i18n.test.ts 的运行时钉子互补）：
- * 这些串是「写死的字面量、零写链、只上屏」的**死用户显示**，必须留在文件里且被 t() 包裹。
- * 只跑 leaks() 抓不到「被整体英文化」——zh 分支删干净则零命中，反被误判为合格；故同时断言中文仍在。
+ * 这些串原为「写死的字面量、零写链、只上屏」的**死用户显示**，P4c 批G 已按值逐字迁入词库
+ * （graph.gate.* / graph.collect.*）——轮换理由：钉面（引擎源内 t() 包裹的中文回执字面量）
+ * 合法掉表，zh 形态的权威居所随之移至 locales/zh.ts（词库双语覆盖由 messages.coverage.test
+ * 机械强制），zh 运行时渲染由 graph/receipts.i18n.test 钉面。本钉子改为：zh 形态必须在词库
+ * 在场（不得整体英文化），且引擎源不再残留未包裹的中文回执字面量（防回填绕过词库）。
  */
-test('回执双语钉子：gate/引擎汇总的中文回执必须为 t() 包裹的死用户显示', () => {
-  // 图域 CI 节点与 dry-run 预览已随 DryRun 退役删除（graph 域会话），对应钉子条目同步移除
+test('回执双语钉子：gate/引擎汇总的中文回执 zh 形态在词库在场（批G 迁词库后的居所轮换）', () => {
   const receipts: Array<[string, string]> = [
-    ['src/graph/nodes.ts', '审批通过：'],
-    ['src/graph/nodes.ts', '审批拒绝：'],
-    ['src/graph/nodes.ts', '等待人工审批：'],
-    ['src/graph/engine.ts', '全部节点完成'],
-    ['src/graph/engine.ts', '等待人工审批：'],
-    ['src/graph/engine.ts', '存在失败节点：'],
+    ['graph.gate.approved', '审批通过：'],
+    ['graph.gate.rejected', '审批拒绝：'],
+    ['graph.gate.waitingApproval', '等待人工审批：'],
+    ['graph.collect.allCompleted', '全部节点完成'],
+    ['graph.collect.awaitingApproval', '等待人工审批：'],
+    ['graph.collect.failedNodes', '存在失败节点：'],
   ];
-  for (const [file, zh] of receipts) {
-    const raw = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    assert.ok(raw.includes(zh), `${file} 应保留中文回执「${zh}」（zh 外观形态），不得整体英文化`);
+  const zhLexicon = fs.readFileSync(path.join(ROOT, 'src/i18n/locales/zh.ts'), 'utf8');
+  for (const [key, zh] of receipts) {
+    assert.ok(zhLexicon.includes(`'${key}': '${zh}`), `词库 zh 须保留回执「${key}」的中文形态「${zh}」，不得整体英文化`);
+  }
+  for (const file of ['src/graph/nodes.ts', 'src/graph/engine.ts']) {
     const leaked = leaks(file).map((h) => h.text).join('\n');
-    assert.ok(!leaked.includes(zh), `${file} 的「${zh}」未包 t()：既会被判泄漏，zh 下也不可见`);
+    for (const [, zh] of receipts) {
+      assert.ok(!leaked.includes(zh), `${file} 不应残留未包裹的中文回执「${zh}」（已迁词库，防回填绕过）`);
+    }
   }
 });
 

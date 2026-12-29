@@ -10,7 +10,7 @@
 import * as fs from 'node:fs';
 import { hasJsonComments, stripJsonComments, loadGlobalSettings, loadProjectSettings } from '../config/settings';
 import { writeJsonAtomic } from '../storage/atomic';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { ResourceKind, Scope } from './types';
 
 export { writeJsonAtomic };
@@ -21,7 +21,7 @@ export function requireProjectRoot(scope: Scope, root: string | null, resource: 
   if (scope === 'project' && root === null) {
     throw new CatalogWriteError(
       'INVALID',
-      t(`project-scope ${resource} write requires a project root (--root)`, `project 作用域的 ${resource} 写需要项目根（--root）`),
+      msg('catalog.write.requiresProjectRoot', { resource }),
     );
   }
   return root as string;
@@ -35,10 +35,7 @@ export function readWritableDoc(file: string): ReturnType<typeof readJsoncDoc> {
   if (read.hasComments) {
     throw new CatalogWriteError(
       'COMMENTS',
-      t(
-        `${file} contains JSONC comments — a structured write would destroy them; remove the comments via the raw editor and retry`,
-        `${file} 含 JSONC 注释，结构化写会毁注释；请经 raw 编辑面移除注释后重试`,
-      ),
+      msg('catalog.write.commentsRejected', { file }),
     );
   }
   if (read.exists && read.warnings.length > 0) {
@@ -86,7 +83,7 @@ export function readJsoncDoc(file: string): { exists: boolean; raw: string; doc:
         raw,
         doc: {},
         hasComments,
-        warnings: [t(`${file} root must be a JSON object — treated as empty`, `${file} 根须为对象，已按空处理`)],
+        warnings: [msg('catalog.read.rootNotObject', { file })],
       };
     }
     return { exists: true, raw, doc: parsed as Record<string, unknown>, hasComments, warnings: [] };
@@ -96,7 +93,7 @@ export function readJsoncDoc(file: string): { exists: boolean; raw: string; doc:
       raw,
       doc: {},
       hasComments,
-      warnings: [t(`${file} failed to parse: ${(e as Error).message}`, `${file} 解析失败：${(e as Error).message}`)],
+      warnings: [msg('catalog.read.parseFailed', { file, detail: (e as Error).message })],
     };
   }
 }

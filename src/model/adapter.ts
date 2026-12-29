@@ -4,7 +4,7 @@
  *  此处按原路径再导出（对齐 session/runtime.ts RunOutcome 注释先例），既有 './adapter' 导入点零改动 */
 import { ReasoningEffort, ChatRequest, ChatResult, ToolCallSpec} from '../types';
 import { createHash } from 'node:crypto';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { contextWindowEnv } from '../config/termination-config';
 import { parseEffort, buildFallbackSequence, isUnsupportedEffortError } from './effort';
 import { extractUsage, extractPromptTokens, extractCacheTokens, extractCompletionTokens } from './usage';
@@ -82,8 +82,8 @@ export interface ModelAdapter {
 /** 占位适配器：不实际调用云端。轮面以 stop 收束回未接线提示，绝不回显 prompt——回显会把系统提示词经渲染层泄露到界面 */
 export class StubAdapter implements ModelAdapter {
   readonly provider = 'stub';
-  /** 展示标签属界面外观（banner/状态栏）→ t() 双语；错误与答复经 model-error 通道进链 → 英文单语 */
-  readonly label = t('stub (no real model wired)', 'stub（未接入真实模型）');
+  /** 展示标签属界面外观（banner/状态栏）→ msg() 词库双语；错误与答复经 model-error 通道进链 → 英文单语 */
+  readonly label = msg('model.stub.label');
   async chat(_req: ChatRequest, hooks?: UsageHooks): Promise<ChatResult> {
     hooks?.onUsage?.(0); // 占位适配器无真实用量
     return {

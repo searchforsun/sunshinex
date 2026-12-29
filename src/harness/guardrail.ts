@@ -1,5 +1,5 @@
 import { LimitReason } from '../types';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 interface GuardrailInput {
   /** 当前绝对时刻（ms epoch） */
@@ -43,17 +43,14 @@ export function describeGuardrailHit(
 ): GuardrailHitMessage {
   switch (hit) {
     case 'deadline':
-      return { status: 'failed', error: t(`Execution timed out (${ctx.timeoutMs}ms)`, `执行超时（超过 ${ctx.timeoutMs}ms）`) };
+      return { status: 'failed', error: msg('harness.run.timeout', { ms: ctx.timeoutMs }) };
     case 'budget':
       // budget 只在 tokenCap 显式在场时可达（缺省不设硬顶），maxTokens 恒有值；?? 0 仅为类型收窄
       return {
         status: 'paused',
-        error: t(
-          `Token budget exceeded (used ${ctx.tokensUsed} ≥ max ${ctx.maxTokens ?? 0}), paused`,
-          `token 预算超支（used ${ctx.tokensUsed} ≥ max ${ctx.maxTokens ?? 0}），已暂停`,
-        ),
+        error: msg('harness.run.budgetPaused', { used: ctx.tokensUsed, max: ctx.maxTokens ?? 0 }),
       };
     case 'max-steps':
-      return { status: 'failed', error: t(`Iteration limit (${ctx.maxIterations}) exhausted`, `iteration 上限（${ctx.maxIterations}）已耗尽`) };
+      return { status: 'failed', error: msg('harness.run.maxStepsExhausted', { max: ctx.maxIterations }) };
   }
 }

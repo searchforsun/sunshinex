@@ -133,6 +133,17 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"artifacts.strip.all","params":{},"surface":"button","text":{"en":"All artifacts","zh":"全部产物"},"description":{}},
   {"key":"artifacts.strip.openInTerminal","params":{},"surface":"label","text":{"en":"Open in terminal","zh":"终端打开"},"description":{}},
   {"key":"artifacts.strip.systemBrowser","params":{},"surface":"label","text":{"en":"System browser","zh":"系统浏览器"},"description":{}},
+  {"key":"catalog.permissions.emptyValue","params":{"list":"string"},"surface":"error","text":{"en":"permissions.{list} value must be a non-empty string","zh":"permissions.{list} value 须为非空字符串"},"description":{}},
+  {"key":"catalog.permissions.ruleNotFound","params":{"list":"string","rule":"string"},"surface":"error","text":{"en":"permissions.{list} rule not found: {rule}","zh":"permissions.{list} 规则不存在: {rule}"},"description":{}},
+  {"key":"catalog.providers.baseUrlEmpty","params":{"label":"string"},"surface":"error","text":{"en":"providers.{label} baseUrl must be a non-empty string","zh":"providers.{label} baseUrl 须为非空字符串"},"description":{}},
+  {"key":"catalog.providers.modelEntryEmpty","params":{"label":"string"},"surface":"error","text":{"en":"providers.{label} models entry \"model\" must be a non-empty string","zh":"providers.{label} models 条目 model 须为非空字符串"},"description":{}},
+  {"key":"catalog.providers.modelNameEmpty","params":{},"surface":"error","text":{"en":"model name must be a non-empty string","zh":"model 名须为非空字符串"},"description":{}},
+  {"key":"catalog.providers.nameEmpty","params":{},"surface":"error","text":{"en":"provider name must be a non-empty string","zh":"provider name 须为非空字符串"},"description":{}},
+  {"key":"catalog.providers.patchNameEmpty","params":{},"surface":"error","text":{"en":"patch.name must be a non-empty string when present","zh":"patch.name 在场时须为非空字符串"},"description":{}},
+  {"key":"catalog.read.parseFailed","params":{"detail":"string","file":"string"},"surface":"notice","text":{"en":"{file} failed to parse: {detail}","zh":"{file} 解析失败：{detail}"},"description":{}},
+  {"key":"catalog.read.rootNotObject","params":{"file":"string"},"surface":"notice","text":{"en":"{file} root must be a JSON object — treated as empty","zh":"{file} 根须为对象，已按空处理"},"description":{}},
+  {"key":"catalog.write.commentsRejected","params":{"file":"string"},"surface":"error","text":{"en":"{file} contains JSONC comments — a structured write would destroy them; remove the comments via the raw editor and retry","zh":"{file} 含 JSONC 注释，结构化写会毁注释；请经 raw 编辑面移除注释后重试"},"description":{}},
+  {"key":"catalog.write.requiresProjectRoot","params":{"resource":"string"},"surface":"error","text":{"en":"project-scope {resource} write requires a project root (--root)","zh":"project 作用域的 {resource} 写需要项目根（--root）"},"description":{}},
   {"key":"channel.action.advanced","params":{},"surface":"button","text":{"en":"Advanced","zh":"高级设置"},"description":{}},
   {"key":"channel.action.deleting","params":{},"surface":"button","text":{"en":"Deleting…","zh":"删除中…"},"description":{}},
   {"key":"channel.action.insertCharter","params":{},"surface":"button","text":{"en":"Insert default charter","zh":"写入默认品性"},"description":{}},
@@ -795,6 +806,8 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"expose.hint.customDomainFirst","params":{},"surface":"label","text":{"en":"Configure a custom domain first","zh":"请先配置自定义域名"},"description":{}},
   {"key":"expose.hint.intro","params":{},"surface":"label","text":{"en":"Turn on to create a one-off link, then scan to chat from your phone.","zh":"开启后生成一次性专属链接，手机扫码即可远程对话。"},"description":{}},
   {"key":"expose.label.cloudflareToken","params":{},"surface":"label","text":{"en":"Cloudflare tunnel token","zh":"Cloudflare 安装 token"},"description":{}},
+];
+const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"expose.label.customDomain","params":{},"surface":"label","text":{"en":"Custom domain","zh":"自定义域名"},"description":{}},
   {"key":"expose.label.localServiceUrl","params":{},"surface":"label","text":{"en":"Local service URL","zh":"本机服务地址"},"description":{}},
   {"key":"expose.label.openOnPhone","params":{},"surface":"label","text":{"en":"Open on phone","zh":"手机打开"},"description":{}},
@@ -806,8 +819,6 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"expose.state.linkUpdatedBody","params":{},"surface":"description","text":{"en":"The desktop generated a new link. Scan the latest QR code on the desktop to continue.","zh":"桌面端已生成新的访问链接，旧链接无法继续使用，请扫描桌面端最新二维码重新进入。"},"description":{}},
   {"key":"expose.state.syncTimeout","params":{},"surface":"label","text":{"en":"Workspace sync timed out","zh":"工作区同步超时"},"description":{}},
   {"key":"expose.state.syncTimeoutBody","params":{},"surface":"description","text":{"en":"Connected to desktop, but loading workspace data took too long. You can retry sync or enter directly.","zh":"已连上桌面端，但加载工作区数据耗时过长，可重新同步或直接进入。"},"description":{}},
-];
-const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"expose.state.takenOver","params":{},"surface":"label","text":{"en":"Taken over by another device","zh":"其他设备已接管"},"description":{}},
   {"key":"expose.state.takenOverRetryBody","params":{},"surface":"description","text":{"en":"This link was opened on another device, so this one went offline. Click below to reconnect and take over.","zh":"当前链接已在其他设备打开，本机已自动下线。点击下方按钮可重新连接并接管控制。"},"description":{}},
   {"key":"expose.state.takenOverScanBody","params":{},"surface":"description","text":{"en":"This link was opened on another device, so this one went offline. Scan the QR code on your desktop to reconnect.","zh":"当前链接已在其他设备打开，本机已自动下线。请扫描桌面端二维码重新连接。"},"description":{}},
@@ -855,6 +866,13 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"files.save.downloadStarted","params":{},"surface":"notice","text":{"en":"Download started","zh":"已开始下载"},"description":{}},
   {"key":"files.save.savedTruncated","params":{},"surface":"notice","text":{"en":"Saved preview (truncated at 512 KB)","zh":"已保存预览内容（截断至 512KB）"},"description":{}},
   {"key":"files.selbar.askInSide","params":{},"surface":"button","text":{"en":"Ask in side chat","zh":"在辅助对话中提问"},"description":{}},
+  {"key":"graph.collect.allCompleted","params":{},"surface":"notice","text":{"en":"All nodes completed","zh":"全部节点完成"},"description":{}},
+  {"key":"graph.collect.awaitingApproval","params":{"gates":"string"},"surface":"notice","text":{"en":"Waiting for human approval: {gates}","zh":"等待人工审批：{gates}"},"description":{}},
+  {"key":"graph.collect.failedNodes","params":{"nodes":"string"},"surface":"error","text":{"en":"Failed nodes: {nodes}","zh":"存在失败节点：{nodes}"},"description":{}},
+  {"key":"graph.gate.approved","params":{"label":"string"},"surface":"notice","text":{"en":"Approval granted: {label}","zh":"审批通过：{label}"},"description":{}},
+  {"key":"graph.gate.deliveryPrompt","params":{},"surface":"label","text":{"en":"Delivery confirmation","zh":"交付确认"},"description":{}},
+  {"key":"graph.gate.rejected","params":{"label":"string"},"surface":"error","text":{"en":"Approval rejected: {label}","zh":"审批拒绝：{label}"},"description":{}},
+  {"key":"graph.gate.waitingApproval","params":{"label":"string"},"surface":"notice","text":{"en":"Waiting for approval: {label}","zh":"等待人工审批：{label}"},"description":{}},
   {"key":"group.ask.from","params":{},"surface":"label","text":{"en":"From","zh":"来自"},"description":{}},
   {"key":"group.ask.skip","params":{},"surface":"button","text":{"en":"Skip","zh":"跳过"},"description":{}},
   {"key":"group.ask.submit","params":{},"surface":"button","text":{"en":"Submit","zh":"提交"},"description":{}},
@@ -903,6 +921,13 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"group.toggle.hide","params":{},"surface":"label","text":{"en":"Hide member interactions","zh":"隐藏成员交互消息"},"description":{}},
   {"key":"group.toggle.interactions","params":{},"surface":"label","text":{"en":"Member interactions","zh":"成员交互消息"},"description":{}},
   {"key":"group.toggle.show","params":{},"surface":"label","text":{"en":"Show member interactions","zh":"显示成员交互消息"},"description":{}},
+  {"key":"harness.run.budgetPaused","params":{"max":"number","used":"number"},"surface":"notice","text":{"en":"Token budget exceeded (used {used} ≥ max {max}), paused","zh":"token 预算超支（used {used} ≥ max {max}），已暂停"},"description":{}},
+  {"key":"harness.run.maxStepsExhausted","params":{"max":"number"},"surface":"error","text":{"en":"Iteration limit ({max}) exhausted","zh":"iteration 上限（{max}）已耗尽"},"description":{}},
+  {"key":"harness.run.noAction","params":{},"surface":"tui","text":{"en":"(no action)","zh":"（无动作）"},"description":{}},
+  {"key":"harness.run.timeout","params":{"ms":"number"},"surface":"error","text":{"en":"Execution timed out ({ms}ms)","zh":"执行超时（超过 {ms}ms）"},"description":{}},
+  {"key":"loop.fail.noDetail","params":{},"surface":"notice","text":{"en":"(no detail)","zh":"（无说明）"},"description":{}},
+  {"key":"loop.fail.nodeFailed","params":{"detail":"string","node":"string"},"surface":"error","text":{"en":"Node {node} failed: {detail}","zh":"节点 {node} fail：{detail}"},"description":{}},
+  {"key":"loop.terminal.interrupted","params":{},"surface":"notice","text":{"en":"Task interrupted (Esc/Ctrl+C)","zh":"任务已中断（Esc/Ctrl+C）"},"description":{}},
   {"key":"mcp.action.add","params":{},"surface":"label","text":{"en":"+ Add","zh":"+ 添加"},"description":{}},
   {"key":"mcp.action.addEnv","params":{},"surface":"label","text":{"en":"+ Add env","zh":"+ 添加环境变量"},"description":{}},
   {"key":"mcp.aria.approve","params":{"name":"string"},"surface":"label","text":{"en":"Approve {name}","zh":"批准 {name}"},"description":{}},
@@ -946,6 +971,7 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"model.menu.providerFallback","params":{},"surface":"label","text":{"en":"Models","zh":"模型"},"description":{}},
   {"key":"model.menu.searchAria","params":{},"surface":"label","text":{"en":"Search models","zh":"搜索模型"},"description":{}},
   {"key":"model.menu.searchPh","params":{},"surface":"label","text":{"en":"Search models…","zh":"搜索模型…"},"description":{}},
+  {"key":"model.stub.label","params":{},"surface":"label","text":{"en":"stub (no real model wired)","zh":"stub（未接入真实模型）"},"description":{}},
   {"key":"notice.approval.resolvedAllow","params":{"pid":"string"},"surface":"notice","text":{"en":"approval {pid} resolved: allow","zh":"审批 {pid} 已裁决：允许"},"description":{}},
   {"key":"notice.approval.resolvedAlways","params":{"pid":"string"},"surface":"notice","text":{"en":"approval {pid} resolved: always","zh":"审批 {pid} 已裁决：总是允许"},"description":{}},
   {"key":"notice.approval.resolvedDeny","params":{"pid":"string"},"surface":"notice","text":{"en":"approval {pid} resolved: deny","zh":"审批 {pid} 已裁决：拒绝"},"description":{}},
@@ -1509,6 +1535,7 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.level.large","params":{},"surface":"label","text":{"en":"Large","zh":"大"},"description":{}},
   {"key":"settings.level.medium","params":{},"surface":"label","text":{"en":"Medium","zh":"中"},"description":{}},
   {"key":"settings.level.small","params":{},"surface":"label","text":{"en":"Small","zh":"小"},"description":{}},
+  {"key":"settings.load.warning","params":{"warning":"string"},"surface":"notice","text":{"en":"settings warning: {warning}","zh":"settings 警告：{warning}"},"description":{}},
   {"key":"settings.memory.entryCount","params":{"count":"number"},"surface":"label","text":{"en":"{count} memories","zh":"{count} 条记忆"},"description":{}},
   {"key":"settings.memory.lastWrite","params":{"time":"string"},"surface":"label","text":{"en":" · last write {time}","zh":" · 最近 {time}"},"description":{}},
   {"key":"settings.nav.agents","params":{},"surface":"label","text":{"en":"Agents","zh":"智能体"},"description":{}},
@@ -1581,6 +1608,8 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.permissions.state.empty","params":{},"surface":"label","text":{"en":"(empty)","zh":"(空)"},"description":{}},
   {"key":"settings.permissions.status.loading","params":{},"surface":"notice","text":{"en":"Loading permissions…","zh":"加载权限…"},"description":{}},
   {"key":"settings.permissions.tip.additionalDirs","params":{},"surface":"description","text":{"en":"Additional trusted directories: reads inside are allowed, writes follow the permission mode","zh":"追加信任目录：目录内读直放、写按当前权限档"},"description":{}},
+];
+const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.permissions.tip.additionalHosts","params":{},"surface":"description","text":{"en":"Outbound connections to matched hosts go through the proxy (networkPolicy on); forms: example.com / *.example.com / **.example.com. Changes apply to new sessions.","zh":"命中域名的网络出站经代理放行（networkPolicy on 时）：example.com / *.example.com / **.example.com 三形。变更对新会话生效。"},"description":{}},
   {"key":"settings.permissions.tip.allow","params":{},"surface":"description","text":{"en":"Matched actions run without approval (hard safety floors still apply)","zh":"命中的操作免审批直放（硬底线除外）"},"description":{}},
   {"key":"settings.permissions.tip.deny","params":{},"surface":"description","text":{"en":"Matched actions are rejected; allow rules cannot override this list","zh":"命中的操作直接拒绝，allow 抵消不了"},"description":{}},
@@ -1608,8 +1637,6 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.row.codeTheme","params":{},"surface":"label","needsDescription":true,"text":{"en":"Code theme","zh":"代码主题"},"description":{"en":"Code block, file preview and diff colors; follows the light/dark interface theme automatically.","zh":"代码块、文件预览与 diff 配色；随界面主题自动切换亮/暗变体。"}},
   {"key":"settings.row.conciseMode","params":{},"surface":"label","needsDescription":true,"text":{"en":"Concise mode","zh":"简洁模式"},"description":{"en":"Fold tool and thinking rows into one summary line.","zh":"工具与思考行折叠为一条总结，跑完即并入。"}},
   {"key":"settings.row.developerMode","params":{},"surface":"label","needsDescription":true,"text":{"en":"Developer mode","zh":"开发者模式"},"description":{"en":"Show terminal, advanced settings, and other tools for developers.","zh":"显示终端、高级设置等面向开发者的能力。"}},
-];
-const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.row.font","params":{},"surface":"label","needsDescription":true,"text":{"en":"UI font","zh":"界面字体"},"description":{"en":"Font family and typography rhythm for interface text.","zh":"界面文字的字族与排版节奏。"}},
   {"key":"settings.row.palette","params":{},"surface":"label","text":{"en":"Color theme","zh":"配色主题"},"description":{}},
   {"key":"settings.row.palette.descDark","params":{},"surface":"label","text":{"en":"Colors for dark mode, following the interface theme automatically","zh":"暗色模式下的界面配色，跟随界面主题自动切换"},"description":{}},
@@ -2383,6 +2410,8 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tui.help.line.kb-index","params":{},"surface":"tui","text":{"en":"  /kb-index [dir] build the knowledge-base index (md/txt, billed embedding)","zh":"  /kb-index [目录] 构建知识库索引（md/txt，走计费 embedding）"},"description":{}},
   {"key":"tui.help.line.mcp","params":{},"surface":"tui","text":{"en":"  /mcp           MCP servers panel: list / enable|disable|approve|deny <name>","zh":"  /mcp           MCP 服务器面板：清单/启停/批准/拒绝"},"description":{}},
   {"key":"tui.help.line.memory","params":{},"surface":"tui","text":{"en":"  /memory        list persistent memories","zh":"  /memory        列出持久记忆"},"description":{}},
+];
+const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tui.help.line.memory-add","params":{},"surface":"tui","text":{"en":"  /memory-add    add a memory: /memory-add <text>","zh":"  /memory-add    添加记忆：/memory-add <内容>"},"description":{}},
   {"key":"tui.help.line.memory-gc","params":{},"surface":"tui","text":{"en":"  /memory-gc     consolidate memories now","zh":"  /memory-gc     立即整理记忆"},"description":{}},
   {"key":"tui.help.line.memory-off","params":{},"surface":"tui","text":{"en":"  /memory-off    disable memory for this session","zh":"  /memory-off    本会话关闭持久记忆"},"description":{}},
@@ -2410,8 +2439,6 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tui.hints.exit","params":{},"surface":"tui","text":{"en":"exit","zh":"退出"},"description":{}},
   {"key":"tui.hints.history","params":{},"surface":"tui","text":{"en":"history","zh":"历史"},"description":{}},
   {"key":"tui.hints.insert","params":{},"surface":"tui","text":{"en":"insert","zh":"插入"},"description":{}},
-];
-const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tui.hints.inspect","params":{},"surface":"tui","text":{"en":"inspect","zh":"查看"},"description":{}},
   {"key":"tui.hints.keepRunning","params":{},"surface":"tui","text":{"en":"keep running","zh":"继续运行"},"description":{}},
   {"key":"tui.hints.move","params":{},"surface":"tui","text":{"en":"move","zh":"移动"},"description":{}},

@@ -3,12 +3,9 @@
 export interface I18nCatalogEntry { readonly en: string; readonly zh: string; }
 export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
   { en: " · PAUSED (R to resume)", zh: " · 已暂停（R 恢复自动发送）" },
-  { en: "(no action)", zh: "（无动作）" },
-  { en: "(no detail)", zh: "（无说明）" },
   { en: "/init writing norms", zh: "/init 写法策略" },
   { en: "/init: analyze project and write AGENTS.md", zh: "/init：分析项目并写入 AGENTS.md" },
   { en: "Add remote host", zh: "添加远程主机" },
-  { en: "All nodes completed", zh: "全部节点完成" },
   { en: "App theme color scheme: follow system / light / dark", zh: "应用界面的主题配色" },
   { en: "Background image", zh: "背景图片" },
   { en: "Bubble theme", zh: "气泡主题" },
@@ -19,7 +16,6 @@ export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
   { en: "Color theme", zh: "配色主题" },
   { en: "Colors of the interface", zh: "界面配色" },
   { en: "Compaction summary", zh: "压缩摘要策略" },
-  { en: "Delivery confirmation", zh: "交付确认" },
   { en: "Font family and typography rhythm for interface text", zh: "界面文字的字族与排版节奏" },
   { en: "Global bottom background image with adjustable opacity; presets or custom upload", zh: "全局底层背景图片，可调节透明度；支持预置图与自定义上传" },
   { en: "Global zoom for fonts / icons / layout", zh: "全局放缩字体/图标/布局" },
@@ -38,7 +34,6 @@ export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
   { en: "Skill distillation", zh: "技能沉淀策略" },
   { en: "Storage", zh: "存储" },
   { en: "Sunx orchestration strategy", zh: "Sunx 编排策略" },
-  { en: "Task interrupted (Esc/Ctrl+C)", zh: "任务已中断（Esc/Ctrl+C）" },
   { en: "UI font", zh: "界面字体" },
   { en: "UI zoom", zh: "界面放缩" },
   { en: "User message bubble style (follows light/dark interface theme)", zh: "用户消息气泡主题（跟随界面主题自动切换）" },
@@ -46,8 +41,4 @@ export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
   { en: "edit", zh: "编辑" },
   { en: "empty — press I to insert", zh: "空 — 按 I 插入新条" },
   { en: "insert", zh: "插入" },
-  { en: "model name must be a non-empty string", zh: "model 名须为非空字符串" },
-  { en: "patch.name must be a non-empty string when present", zh: "patch.name 在场时须为非空字符串" },
-  { en: "provider name must be a non-empty string", zh: "provider name 须为非空字符串" },
-  { en: "stub (no real model wired)", zh: "stub（未接入真实模型）" },
 ];

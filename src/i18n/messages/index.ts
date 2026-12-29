@@ -7,6 +7,7 @@ import { artifactsMessages } from './artifacts';
 import { channelMessages } from './channel';
 import { commandMessages } from './commands';
 import { chatMessages } from './chat';
+import { catalogMessages } from './catalog';
 import { cliMessages } from './cli';
 import { composerMessages } from './composer';
 import { commonMessages } from './common';
@@ -14,7 +15,10 @@ import { dirPickerMessages } from './dir-picker';
 import { errorMessages } from './errors';
 import { exposeMessages } from './expose';
 import { filesMessages } from './files';
+import { graphMessages } from './graph';
 import { groupMessages } from './group';
+import { harnessMessages } from './harness';
+import { loopMessages } from './loop';
 import { mcpMessages } from './mcp';
 import { modelMessages } from './model';
 import { noticeMessages } from './notices';
@@ -46,6 +50,7 @@ export const MESSAGES = {
   ...appMessages,
   ...approvalMessages,
   ...artifactsMessages,
+  ...catalogMessages,
   ...channelMessages,
   ...chatMessages,
   ...commandMessages,
@@ -58,7 +63,10 @@ export const MESSAGES = {
   ...errorMessages,
   ...exposeMessages,
   ...filesMessages,
+  ...graphMessages,
   ...groupMessages,
+  ...harnessMessages,
+  ...loopMessages,
   ...noticeMessages,
   ...planMessages,
   ...pluginMessages,

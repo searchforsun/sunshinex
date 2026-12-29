@@ -93,9 +93,11 @@ test('--sites: explicit-list domain covers src/tui, src/cli and enumerated src-r
     Object.keys(sites).some((file) => file.startsWith('src/cli/')),
     'at least one src/cli file must be in the sweep domain',
   );
-  for (const file of SRC_ROOT_SWEEP_FILES) {
-    assert.ok((sites[file] ?? 0) > 0, `enumerated src-root file must be in the sweep domain: ${file}`);
-  }
+  // 域成员断言沿 --coverage --file 逐枚举文件可解析承载（不钉计数——各批迁移推进后枚举文件计数
+  // 会归零掉表，批G 起 src-root 九文件已清零掉表；批D src/cli 同款先例，域覆盖意图不变）：
+  // resolveSweepFile 对任一域外文件 exit 1，全量 status 0 即 11 个枚举文件仍在显式清单域内
+  const cov = spawn(['--coverage', ...SRC_ROOT_SWEEP_FILES.flatMap((f) => ['--file', f])]);
+  assert.equal(cov.status, 0, `all enumerated src-root files must resolve in the sweep domain${cov.stderr}`);
 });
 
 test('--sites: no blanket src/ walk — keys stay inside the three trees or the enumerated src-root list', () => {

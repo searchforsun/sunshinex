@@ -1021,6 +1021,94 @@
         "text": "系统浏览器"
       }
     },
+    "catalog.permissions.emptyValue": {
+      "en": {
+        "text": "permissions.{list} value must be a non-empty string"
+      },
+      "zh": {
+        "text": "permissions.{list} value 须为非空字符串"
+      }
+    },
+    "catalog.permissions.ruleNotFound": {
+      "en": {
+        "text": "permissions.{list} rule not found: {rule}"
+      },
+      "zh": {
+        "text": "permissions.{list} 规则不存在: {rule}"
+      }
+    },
+    "catalog.providers.baseUrlEmpty": {
+      "en": {
+        "text": "providers.{label} baseUrl must be a non-empty string"
+      },
+      "zh": {
+        "text": "providers.{label} baseUrl 须为非空字符串"
+      }
+    },
+    "catalog.providers.modelEntryEmpty": {
+      "en": {
+        "text": "providers.{label} models entry \"model\" must be a non-empty string"
+      },
+      "zh": {
+        "text": "providers.{label} models 条目 model 须为非空字符串"
+      }
+    },
+    "catalog.providers.modelNameEmpty": {
+      "en": {
+        "text": "model name must be a non-empty string"
+      },
+      "zh": {
+        "text": "model 名须为非空字符串"
+      }
+    },
+    "catalog.providers.nameEmpty": {
+      "en": {
+        "text": "provider name must be a non-empty string"
+      },
+      "zh": {
+        "text": "provider name 须为非空字符串"
+      }
+    },
+    "catalog.providers.patchNameEmpty": {
+      "en": {
+        "text": "patch.name must be a non-empty string when present"
+      },
+      "zh": {
+        "text": "patch.name 在场时须为非空字符串"
+      }
+    },
+    "catalog.read.parseFailed": {
+      "en": {
+        "text": "{file} failed to parse: {detail}"
+      },
+      "zh": {
+        "text": "{file} 解析失败：{detail}"
+      }
+    },
+    "catalog.read.rootNotObject": {
+      "en": {
+        "text": "{file} root must be a JSON object — treated as empty"
+      },
+      "zh": {
+        "text": "{file} 根须为对象，已按空处理"
+      }
+    },
+    "catalog.write.commentsRejected": {
+      "en": {
+        "text": "{file} contains JSONC comments — a structured write would destroy them; remove the comments via the raw editor and retry"
+      },
+      "zh": {
+        "text": "{file} 含 JSONC 注释，结构化写会毁注释；请经 raw 编辑面移除注释后重试"
+      }
+    },
+    "catalog.write.requiresProjectRoot": {
+      "en": {
+        "text": "project-scope {resource} write requires a project root (--root)"
+      },
+      "zh": {
+        "text": "project 作用域的 {resource} 写需要项目根（--root）"
+      }
+    },
     "channel.action.advanced": {
       "en": {
         "text": "Advanced"
@@ -6783,6 +6871,62 @@
         "text": "在辅助对话中提问"
       }
     },
+    "graph.collect.allCompleted": {
+      "en": {
+        "text": "All nodes completed"
+      },
+      "zh": {
+        "text": "全部节点完成"
+      }
+    },
+    "graph.collect.awaitingApproval": {
+      "en": {
+        "text": "Waiting for human approval: {gates}"
+      },
+      "zh": {
+        "text": "等待人工审批：{gates}"
+      }
+    },
+    "graph.collect.failedNodes": {
+      "en": {
+        "text": "Failed nodes: {nodes}"
+      },
+      "zh": {
+        "text": "存在失败节点：{nodes}"
+      }
+    },
+    "graph.gate.approved": {
+      "en": {
+        "text": "Approval granted: {label}"
+      },
+      "zh": {
+        "text": "审批通过：{label}"
+      }
+    },
+    "graph.gate.deliveryPrompt": {
+      "en": {
+        "text": "Delivery confirmation"
+      },
+      "zh": {
+        "text": "交付确认"
+      }
+    },
+    "graph.gate.rejected": {
+      "en": {
+        "text": "Approval rejected: {label}"
+      },
+      "zh": {
+        "text": "审批拒绝：{label}"
+      }
+    },
+    "graph.gate.waitingApproval": {
+      "en": {
+        "text": "Waiting for approval: {label}"
+      },
+      "zh": {
+        "text": "等待人工审批：{label}"
+      }
+    },
     "group.ask.from": {
       "en": {
         "text": "From"
@@ -7167,6 +7311,62 @@
         "text": "显示成员交互消息"
       }
     },
+    "harness.run.budgetPaused": {
+      "en": {
+        "text": "Token budget exceeded (used {used} ≥ max {max}), paused"
+      },
+      "zh": {
+        "text": "token 预算超支（used {used} ≥ max {max}），已暂停"
+      }
+    },
+    "harness.run.maxStepsExhausted": {
+      "en": {
+        "text": "Iteration limit ({max}) exhausted"
+      },
+      "zh": {
+        "text": "iteration 上限（{max}）已耗尽"
+      }
+    },
+    "harness.run.noAction": {
+      "en": {
+        "text": "(no action)"
+      },
+      "zh": {
+        "text": "（无动作）"
+      }
+    },
+    "harness.run.timeout": {
+      "en": {
+        "text": "Execution timed out ({ms}ms)"
+      },
+      "zh": {
+        "text": "执行超时（超过 {ms}ms）"
+      }
+    },
+    "loop.fail.noDetail": {
+      "en": {
+        "text": "(no detail)"
+      },
+      "zh": {
+        "text": "（无说明）"
+      }
+    },
+    "loop.fail.nodeFailed": {
+      "en": {
+        "text": "Node {node} failed: {detail}"
+      },
+      "zh": {
+        "text": "节点 {node} fail：{detail}"
+      }
+    },
+    "loop.terminal.interrupted": {
+      "en": {
+        "text": "Task interrupted (Esc/Ctrl+C)"
+      },
+      "zh": {
+        "text": "任务已中断（Esc/Ctrl+C）"
+      }
+    },
     "mcp.action.add": {
       "en": {
         "text": "+ Add"
@@ -7509,6 +7709,14 @@
       },
       "zh": {
         "text": "搜索模型…"
+      }
+    },
+    "model.stub.label": {
+      "en": {
+        "text": "stub (no real model wired)"
+      },
+      "zh": {
+        "text": "stub（未接入真实模型）"
       }
     },
     "notice.approval.resolvedAllow": {
@@ -12112,6 +12320,14 @@
       },
       "zh": {
         "text": "小"
+      }
+    },
+    "settings.load.warning": {
+      "en": {
+        "text": "settings warning: {warning}"
+      },
+      "zh": {
+        "text": "settings 警告：{warning}"
       }
     },
     "settings.memory.entryCount": {

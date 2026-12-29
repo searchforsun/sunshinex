@@ -975,6 +975,11 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Model tier selector option for the small tier',
   },
+  'settings.load.warning': {
+    params: { warning: 'string' },
+    surface: 'notice',
+    context: 'Settings load-chain warning line printed to stderr while applying settings files; warning is the degraded-apply warning text',
+  },
   'settings.memory.entryCount': {
     params: { count: 'number' },
     surface: 'label',

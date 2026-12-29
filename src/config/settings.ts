@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { userConfigDir } from './env';
-import { t, setLanguage, parseLanguage } from '../i18n';
+import { msg, t, setLanguage, parseLanguage } from '../i18n';
 
 /**
  * 语义键 → SUNSHINEX_* 环境槽映射表（全仓唯一权威）。
@@ -603,7 +603,7 @@ export function loadGlobalSettings(): string {
 export function loadSettingsChain(projectRoot: string): void {
   try {
     for (const result of [applySettings(loadProjectSettings(projectRoot)), applySettings(loadGlobalSettings())]) {
-      for (const w of result.warnings) console.error(t(`settings warning: ${w}`, `settings 警告：${w}`));
+      for (const w of result.warnings) console.error(msg('settings.load.warning', { warning: w }));
     }
     // 装载链尾:i18n 语言跟随 settings(SUNSHINEX_LANGUAGE 槽已由 applySettings 写入 env)——
     // CLI/桌面 daemon 共用同一路径,daemon t() 语言不再恒 en(用户实测:命令通道通知英文无 i18n)
@@ -613,6 +613,8 @@ export function loadSettingsChain(projectRoot: string): void {
       if (parsed) setLanguage(parsed);
     }
   } catch (err) {
+    // fail-fast 报错文本全动态（err.message 来自 applySettings 抛出，中文裸串为预存怪癖）——词库单键
+    // 无法承载动态串，原样透传的双语兼容桥保留（en/zh 同文；P4c 批G 残量登记，sweep 计数保留）
     console.error(t(
       err instanceof Error ? err.message : String(err),
       err instanceof Error ? err.message : String(err),
