@@ -17,18 +17,32 @@ import * as path from 'node:path';
 import { userConfigDir } from '../../config/env';
 import { userSkillsDir } from '../../config/data-dir';
 import { PROJECT_SKILL_ROOTS_ASC, isValidSkillId, skillFileAt } from '../../harness/skills';
-import { t } from '../../i18n';
+import { msg, renderNoticeText, t, userNotice } from '../../i18n';
+import type { MessageKey } from '../../i18n';
 import type { CliArgs } from '../index';
 import { emitError, emitJson } from './json-out';
 
-/** skills install/remove 结构化错误：人类面用 t() 双语 message，JSON 面恒英文 messageEn + 闭集 code */
+/** 词库键双面形态：text=词库 en 通道规范串（JSON 面/--json 契约恒英文，语言无关），
+ *  localized=按当前语言的词库渲染（人类面；进程语言装配后恒定，调用时求值） */
+function keyTexts(key: MessageKey, params?: Readonly<Record<string, string | number>>): { text: string; localized: string } {
+  const notice = userNotice(key, params);
+  return { text: notice.text, localized: renderNoticeText(notice.text, notice.i18n, (text) => text) };
+}
+
+/** skills install/remove 结构化错误：messageEn=词库 en 通道规范串（JSON 面恒英文 + 闭集 code），
+ *  Error.message=构造期按当前语言的词库渲染（人类面） */
 export class PluginOperationError extends Error {
+  readonly code: 'INVALID' | 'NOT_FOUND' | 'CONFLICT';
+  readonly messageEn: string;
   constructor(
-    readonly code: 'INVALID' | 'NOT_FOUND' | 'CONFLICT',
-    readonly messageEn: string,
-    messageZh: string,
+    code: 'INVALID' | 'NOT_FOUND' | 'CONFLICT',
+    key: MessageKey,
+    params?: Readonly<Record<string, string | number>>,
   ) {
-    super(t(messageEn, messageZh));
+    const texts = keyTexts(key, params);
+    super(texts.localized);
+    this.code = code;
+    this.messageEn = texts.text;
     this.name = 'PluginOperationError';
   }
 }
@@ -136,18 +150,10 @@ export function resolvePluginName(source: string, sourceRoot: string, manifestId
   }
   const name = raw.trim();
   if (!isValidSkillId(name)) {
-    throw new PluginOperationError(
-      'INVALID',
-      `Invalid plugin id "${name}" — use --as <plugin-id> (lowercase letters, digits, single hyphens).`,
-      `插件 id 非法「${name}」——请用 --as <插件 id>（小写字母/数字/单连字符）`,
-    );
+    throw new PluginOperationError('INVALID', 'cli.skills.invalidPluginId', { name });
   }
   if (name === BUILTIN_PLUGIN_ID) {
-    throw new PluginOperationError(
-      'INVALID',
-      `Plugin id "${name}" is reserved by the built-in sunshinex plugin — choose another name with --as.`,
-      `插件 id「${name}」被内置 sunshinex 插件保留——请用 --as 另起名称`,
-    );
+    throw new PluginOperationError('INVALID', 'cli.skills.reservedPluginId', { name });
   }
   return name;
 }
@@ -180,11 +186,7 @@ export function installPlugin(sourceRoot: string, pluginsDir: string, name: stri
   const target = path.join(pluginsDir, name);
   if (fs.existsSync(target)) {
     if (!force) {
-      throw new PluginOperationError(
-        'CONFLICT',
-        `Plugin already installed: ${target} (use --force to replace)`,
-        `插件已安装：${target}（--force 覆盖重装）`,
-      );
+      throw new PluginOperationError('CONFLICT', 'cli.skills.pluginConflict', { target });
     }
     fs.rmSync(target, { recursive: true, force: true });
   }
@@ -218,37 +220,21 @@ export function installPlugin(sourceRoot: string, pluginsDir: string, name: stri
  *  内置 `sunshinex` 拒删；非本 CLI 语义的目录（缺 manifest / id 不匹配）拒删。 */
 export function removePlugin(pluginsDir: string, name: string): void {
   if (name === BUILTIN_PLUGIN_ID) {
-    throw new PluginOperationError(
-      'INVALID',
-      `"${name}" is the built-in sunshinex plugin and cannot be removed.`,
-      `「${name}」是内置 sunshinex 插件，不可删除`,
-    );
+    throw new PluginOperationError('INVALID', 'cli.skills.builtinPlugin', { name });
   }
   if (!isValidSkillId(name)) {
-    throw new PluginOperationError(
-      'INVALID',
-      `Invalid plugin id "${name}".`,
-      `插件 id 非法「${name}」`,
-    );
+    throw new PluginOperationError('INVALID', 'cli.skills.invalidPluginIdShort', { name });
   }
   const target = path.join(pluginsDir, name);
   if (!fs.existsSync(target)) {
-    throw new PluginOperationError('NOT_FOUND', `Plugin not installed: ${target}`, `插件未安装：${target}`);
+    throw new PluginOperationError('NOT_FOUND', 'cli.skills.pluginNotFound', { target });
   }
   const manifestId = readManifestId(target);
   if (manifestId === undefined) {
-    throw new PluginOperationError(
-      'INVALID',
-      `Refusing to remove: ${target} has no plugin.json (not a sunshinex plugin).`,
-      `拒删：${target} 缺 plugin.json（非 sunshinex 插件目录）`,
-    );
+    throw new PluginOperationError('INVALID', 'cli.skills.removeNoManifest', { target });
   }
   if (manifestId !== name) {
-    throw new PluginOperationError(
-      'INVALID',
-      `Refusing to remove: plugin.json id "${manifestId}" does not match requested name "${name}".`,
-      `拒删：plugin.json id「${manifestId}」与请求名「${name}」不一致`,
-    );
+    throw new PluginOperationError('INVALID', 'cli.skills.removeIdMismatch', { manifestId, name });
   }
   fs.rmSync(target, { recursive: true, force: true });
 }
@@ -259,28 +245,22 @@ function shallowClone(url: string): string {
   const r = spawnSync('git', ['clone', '--depth', '1', url, dest], { encoding: 'utf8', windowsHide: true });
   if (r.error) {
     fs.rmSync(dest, { recursive: true, force: true });
-    throw new PluginOperationError(
-      'INVALID',
-      `git clone failed: ${r.error.message}`,
-      `git clone 失败：${r.error.message}`,
-    );
+    throw new PluginOperationError('INVALID', 'cli.skills.cloneFailed', { message: r.error.message });
   }
   if (r.status !== 0) {
     fs.rmSync(dest, { recursive: true, force: true });
     const detail = String(r.stderr ?? '').trim().split('\n').slice(-2).join(' ');
-    throw new PluginOperationError(
-      'INVALID',
-      `git clone failed (exit=${r.status}): ${detail}`,
-      `git clone 失败（exit=${r.status}）：${detail}`,
-    );
+    // status 经 String() 保形（信号中止时为 null，模板插值语义逐字节不变）
+    throw new PluginOperationError('INVALID', 'cli.skills.cloneFailedExit', { status: String(r.status), detail });
   }
   return dest;
 }
 
-/** JSON 失败出口：错误信封（英文）走 stdout；人类面打印 t() 双语错误行到 stderr */
-function failSkillsInstall(json: boolean, code: string, en: string, zh: string): void {
-  if (json) emitError(code, en, true);
-  else console.error(t(en, zh));
+/** JSON 失败出口：错误信封（词库 en 通道规范串，恒英文）走 stdout；人类面打印词库双语错误行到 stderr */
+function failSkillsInstall(json: boolean, code: string, key: MessageKey, params?: Readonly<Record<string, string | number>>): void {
+  const texts = keyTexts(key, params);
+  if (json) emitError(code, texts.text, true);
+  else console.error(texts.localized);
   process.exitCode = 1;
 }
 
@@ -298,27 +278,17 @@ function reportSkillsError(e: unknown, json: boolean): void {
 
 /** 命令入口：skills install <来源> [--as <插件 id>] [--force] [--json]；插件/单体自动分流（B-P2,spec §9.3）——
  *  带 plugin.json 或多技能目录=插件模式整体落 plugins/<名>；源仅一技能=单体模式沿既有摊平拷全局
- *  技能根（逐字节不变）。人类输出走外观通道（t() 双语）；--json 输出单对象信封（成功 {ok:true,...}，
+ *  技能根（逐字节不变）。人类输出走外观通道（词库双语）；--json 输出单对象信封（成功 {ok:true,...}，
  *  失败 {ok:false,code,error} 英文且不混人类 stdout），失败 exitCode=1 */
 export async function runSkillsInstall(args: CliArgs): Promise<void> {
   const json = args.flags.json === true;
   if (args.positional[0] !== 'install') {
-    failSkillsInstall(
-      json,
-      'INVALID_ARG',
-      'usage: sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force] [--json]',
-      '用法：sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force] [--json]',
-    );
+    failSkillsInstall(json, 'INVALID_ARG', 'cli.skills.installUsage');
     return;
   }
   const source = args.positional[1];
   if (!source) {
-    failSkillsInstall(
-      json,
-      'INVALID_ARG',
-      'Missing install source: a git URL, owner/repo shorthand, or local directory.',
-      '缺少安装来源：git URL、owner/repo 简写或本地目录',
-    );
+    failSkillsInstall(json, 'INVALID_ARG', 'cli.skills.missingSource');
     return;
   }
   const force = args.flags.force === true;
@@ -327,7 +297,7 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
   let cleanup: (() => void) | undefined;
   if (isGitUrl(source) || isOwnerRepoShorthand(source)) {
     const url = isGitUrl(source) ? source : `https://github.com/${source}.git`;
-    if (!json) console.log(t(`[skills] cloning ${url} ...`, `[skills] 克隆 ${url} ...`));
+    if (!json) console.log(msg('cli.skills.cloning', { url }));
     try {
       sourceRoot = shallowClone(url);
     } catch (e) {
@@ -338,7 +308,7 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
   } else {
     sourceRoot = path.resolve(source);
     if (!fs.statSync(sourceRoot, { throwIfNoEntry: false })?.isDirectory()) {
-      failSkillsInstall(json, 'NOT_FOUND', `Install source not found: ${sourceRoot}`, `安装来源不存在：${sourceRoot}`);
+      failSkillsInstall(json, 'NOT_FOUND', 'cli.skills.sourceNotFound', { sourceRoot });
       return;
     }
   }
@@ -347,12 +317,8 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
     const { dirs, layout } = locateSkillDirs(sourceRoot);
     const skillCount = dirs.length > 0 ? countLocatedSkills(sourceRoot, dirs, layout) : 0;
     if (dirs.length === 0 && manifestId === undefined) {
-      failSkillsInstall(
-        json,
-        'NOT_FOUND',
-        'No skills found: expected skills/, a project skills root (.sunshinex/.agents/.claude/.codex/.cursor), or {id}/SKILL.md at repo root.',
-        '未发现技能：期望 skills/、项目技能根（.sunshinex/.agents/.claude/.codex/.cursor）或仓库根下直接含 {id}/SKILL.md',
-      );
+      // 零参数渲染：{id} 为字面模式记号（提示任意技能 id 形态），interpolate 未命中即原样显示
+      failSkillsInstall(json, 'NOT_FOUND', 'cli.skills.noSkillsFound');
       return;
     }
     // B-P2 插件/单体分流：带 manifest 或多技能=插件；单体（无 manifest 且恰一技能）沿既有摊平行为
@@ -374,13 +340,15 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
       }
       if (json) {
         if (result.skills.length === 0) {
-          failSkillsInstall(true, 'INVALID', 'no skills found in installed plugin', '已安装的插件中未发现技能');
+          failSkillsInstall(true, 'INVALID', 'cli.skills.pluginNoSkills');
           return;
         }
         emitJson({ ok: true, mode: 'plugin', id: name, targetDir: result.dir, skills: result.skills });
         return;
       }
-      console.log(t(`[skills] plugin ${name} installed at ${result.dir}`, `[skills] 插件 ${name} 已安装到 ${result.dir}`));
+      console.log(msg('cli.skills.pluginInstalled', { name, dir: result.dir }));
+      // 技能清单连接符语言相关（en ', ' / zh '、'），词库单键单参数集无法逐字承载双形态——本位点暂留迁移期
+      // 双语兼容桥，待词库支持语言相关参数渲染后迁入词库（sweep 计数保留 1）
       console.log(t(
         `skills (${result.skills.length}): ${result.skills.join(', ')} — usable as /${name}:<id> (plugin-id prefix; disable via GUI plugins panel or plugins CLI)`,
         `技能 ${result.skills.length} 个：${result.skills.join('、')}——以 /${name}:<id> 使用（插件 id 前缀；可在 GUI 插件面板或 plugins CLI 停用）`,
@@ -389,7 +357,7 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
       return;
     }
     const target = userSkillsDir();
-    if (!json) console.log(t(`[skills] layout=${layout} target=${target}`, `[skills] 布局=${layout} 目标=${target}`));
+    if (!json) console.log(msg('cli.skills.layoutTarget', { layout, target }));
     const total: InstallOutcome = { installed: [], skipped: [] };
     for (const dir of dirs) {
       const r = installSkillsFromDir(dir, target, force);
@@ -398,7 +366,7 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
     }
     if (total.installed.length === 0 && total.skipped.length === 0) {
       if (json) {
-        failSkillsInstall(json, 'INVALID', 'no installable skills found', '未发现可安装的技能');
+        failSkillsInstall(json, 'INVALID', 'cli.skills.noInstallable');
         return;
       }
     }
@@ -406,12 +374,9 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
       emitJson({ ok: true, mode: 'skills', layout, targetDir: target, installed: total.installed, skipped: total.skipped });
       return;
     }
-    for (const id of total.installed) console.log(t(`installed: ${id}`, `已安装：${id}`));
-    for (const id of total.skipped) console.log(t(`skipped (exists, use --force): ${id}`, `已跳过（已存在，需 --force）：${id}`));
-    console.log(t(
-      `[skills] done: ${total.installed.length} installed, ${total.skipped.length} skipped`,
-      `[skills] 完成：安装 ${total.installed.length} 个，跳过 ${total.skipped.length} 个`,
-    ));
+    for (const id of total.installed) console.log(msg('cli.skills.installed', { id }));
+    for (const id of total.skipped) console.log(msg('cli.skills.skipped', { id }));
+    console.log(msg('cli.skills.done', { installed: total.installed.length, skipped: total.skipped.length }));
     if (total.installed.length === 0 && total.skipped.length === 0) process.exitCode = 1;
   } finally {
     cleanup?.();

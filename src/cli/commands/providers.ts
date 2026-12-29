@@ -46,7 +46,7 @@ import { settingsPathOf } from '../../catalog/io';
 import { EFFORT_ORDER, parseEffort } from '../../config/effort';
 import { probeProviderModels } from '../../config/providers';
 import { testProviderModel } from '../../config/provider-model-test';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { rejectRemoteRoot, runCatalogWrite } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
@@ -76,24 +76,7 @@ type Flags = ParsedSubArgs['flags'];
 type FlagBool = boolean | undefined | 'conflict';
 
 function printUsage(): void {
-  console.error(t(
-    'Usage: sunshinex providers list [--scope=global|project] [--root <dir>] [--json] [--redact]'
-    + ' | add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]'
-    + ' | set <name> (same fields as add, incremental; --spec-file supported)'
-    + ' | remove|key|test <name>'
-    + ' | model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large] [--params-file=<json>]'
-    + ' | model remove <provider> <model>'
-    + ' | model move <provider> <model> --direction=up|down'
-    + ' | model test <provider> <model> [--json]',
-    '用法：sunshinex providers list [--scope=global|project] [--root <目录>] [--json] [--redact]'
-    + ' | add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec]'
-    + ' | set <名称>（同 add 字段，增量更新；支持 --spec-file）'
-    + ' | remove|key|test <名称>'
-    + ' | model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>]'
-    + ' | model remove <源> <模型>'
-    + ' | model move <源> <模型> --direction=up|down'
-    + ' | model test <源> <模型> [--json]',
-  ));
+  console.error(msg('cli.providers.usage'));
 }
 
 /** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
@@ -196,7 +179,7 @@ function listCmd(args: string[]): number {
   } else {
     // 表格（cli-table3，style 清空色码沿 plugins 先例，输出保持纯文本可管道）；key 列只标在场布尔
     const table = new CliTable3({
-      head: ['name', t('key', '密钥'), 'baseUrl', 'models'],
+      head: ['name', msg('cli.providers.keyHead'), 'baseUrl', 'models'],
       style: { head: [], border: [] },
     });
     for (const pv of view.providers) {
@@ -403,15 +386,9 @@ function writeCmd(args: string[], verb: 'add' | 'set'): number {
   if (json) {
     emitJson({ ok: true, name, scope: target.scope });
   } else if (verb === 'add') {
-    console.log(t(
-      `ok: provider ${name} (${target.scope} ${settingsFileOf(target.scope, target.root)})`,
-      `ok：provider ${name}（${target.scope} ${settingsFileOf(target.scope, target.root)}）`,
-    ));
+    console.log(msg('cli.providers.addOk', { name, scope: target.scope, file: settingsFileOf(target.scope, target.root) }));
   } else {
-    console.log(t(
-      `ok: provider ${name} updated (${target.scope} ${settingsFileOf(target.scope, target.root)})`,
-      `ok：provider ${name} 已更新（${target.scope} ${settingsFileOf(target.scope, target.root)}）`,
-    ));
+    console.log(msg('cli.providers.setOk', { name, scope: target.scope, file: settingsFileOf(target.scope, target.root) }));
   }
   return 0;
 }
@@ -429,7 +406,7 @@ function removeCmd(args: string[]): number {
   const code = runCatalogWrite(() => removeProvider(target.root, target.scope, name), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, name, scope: target.scope });
-  else console.log(t(`ok: removed provider ${name} (${target.scope})`, `ok：已移除 provider ${name}（${target.scope}）`));
+  else console.log(msg('cli.providers.removeOk', { name, scope: target.scope }));
   return 0;
 }
 
@@ -528,39 +505,35 @@ async function keyCmd(args: string[]): Promise<number> {
   if (name === '') return usageError(json);
   // TTY 门先于条目定位：无终端时的失败原因恒是通道错（引流 GUI 设置页/raw 编辑面），不是条目错
   if (!process.stdin.isTTY) {
-    const detail = t(
-      'providers key requires an interactive terminal (TTY);'
-      + ' set the key via the GUI settings page or edit the providers entry apiKey field (raw) directly',
-      'providers key 需要交互终端（TTY）；请经 GUI 设置页配置密钥，或直接编辑 providers 条目 apiKey 字段（raw）',
-    );
+    const detail = msg('cli.providers.keyNeedsTty');
     if (json) return emitError('INVALID_ARG', detail, true);
-    console.error(t(`error: ${detail}`, `error：${detail}`));
+    console.error(msg('cli.providers.errorLine', { detail }));
     return 1;
   }
   // 在场预检（setProviderApiKey 同判据：该 scope 装载视图可见）——别让用户白打一遍密钥才报 not found
   const viewRoot = target.scope === 'project' ? target.root : null;
   if (!listProviders(viewRoot).providers.some((pv) => pv.name.trim() === name)) {
     if (json) return emitError('NOT_FOUND', `provider not found: ${name}`, true);
-    console.error(t(`error: provider not found: ${name}`, `error：找不到 provider：${name}`));
+    console.error(msg('cli.providers.notFound', { name }));
     return 1;
   }
-  const key = await readHiddenLine(t(`API key for ${name}: `, `${name} 的 API key：`));
+  const key = await readHiddenLine(msg('cli.providers.apiKeyPrompt', { name }));
   if (key === undefined) {
     if (json) return emitError('INVALID_ARG', 'aborted; nothing written', true);
-    console.error(t('aborted; nothing written', '已中止；未写入任何内容'));
+    console.error(msg('cli.providers.aborted'));
     return 1;
   }
   if (key === '') {
     // 空输入不落盘：交互面误触回车不等于删行（清空语义归 GUI/raw 编辑面，catalog 空串删行纪律不变）
     if (json) return emitError('INVALID_ARG', 'empty input; nothing written', true);
-    console.error(t('error: empty input; nothing written', 'error：空输入；未写入任何内容'));
+    console.error(msg('cli.providers.emptyInput'));
     return 1;
   }
   const code = runCatalogWrite(() => setProviderApiKey(target.root, target.scope, name, key), json);
   if (code !== 0) return code;
   // ok 行不带密钥值（密钥无任何输出通道）
   if (json) emitJson({ ok: true, name, scope: target.scope });
-  else console.log(t(`ok: api key stored for ${name} (providers entry apiKey)`, `ok：已存 ${name} 的 API key（providers 条目）`));
+  else console.log(msg('cli.providers.keyStored', { name }));
   return 0;
 }
 
@@ -584,7 +557,7 @@ async function testCmd(args: string[]): Promise<number> {
   const entry = listProviders(target.root).providers.find((pv) => pv.name === name);
   if (entry === undefined) {
     if (json) return emitError('NOT_FOUND', `provider not found: ${name}`, true);
-    console.error(t(`error: provider not found: ${name}`, `error：找不到 provider：${name}`));
+    console.error(msg('cli.providers.notFound', { name }));
     return 1;
   }
   // 连通探测单点 probeProviderModels（config/providers,daemon model-test 端点同源）;手动面
@@ -599,15 +572,13 @@ async function testCmd(args: string[]): Promise<number> {
     return 1;
   }
   if (!r.ok) {
-    console.error(t(
-      `error: HTTP ${r.status} (${entry.baseUrl.replace(/\/+$/, '')}/models)`,
-      `error：HTTP ${r.status}（${entry.baseUrl.replace(/\/+$/, '')}/models）`,
-    ));
+    // status 经 String() 保形（探测失败路径 status 可能缺席，模板插值语义逐字节不变）
+    console.error(msg('cli.providers.httpError', { status: String(r.status), baseUrl: entry.baseUrl.replace(/\/+$/, '') }));
     return 1;
   }
   const count = r.count === undefined ? 'unknown' : String(r.count);
-  console.log(t(`ok: ${name}`, `ok：${name}`));
-  console.log(t(`models: ${count}`, `模型数：${count}`));
+  console.log(msg('cli.providers.testOk', { name }));
+  console.log(msg('cli.providers.modelsCount', { count }));
   return 0;
 }
 
@@ -686,10 +657,7 @@ function modelAddCmd(args: string[]): number {
   const code = runCatalogWrite(() => modelAdd(target.root, target.scope, pos.provider, entry), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, provider: pos.provider, model: pos.model, scope: target.scope });
-  else console.log(t(
-    `ok: model ${pos.model} added to ${pos.provider} (${target.scope})`,
-    `ok：已向 ${pos.provider} 追加模型 ${pos.model}（${target.scope}）`,
-  ));
+  else console.log(msg('cli.providers.modelAddOk', { provider: pos.provider, model: pos.model, scope: target.scope }));
   return 0;
 }
 
@@ -703,10 +671,7 @@ function modelRemoveCmd(args: string[]): number {
   const code = runCatalogWrite(() => modelRemove(target.root, target.scope, pos.provider, pos.model), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, provider: pos.provider, model: pos.model, scope: target.scope });
-  else console.log(t(
-    `ok: model ${pos.model} removed from ${pos.provider} (${target.scope})`,
-    `ok：已从 ${pos.provider} 摘除模型 ${pos.model}（${target.scope}）`,
-  ));
+  else console.log(msg('cli.providers.modelRemoveOk', { provider: pos.provider, model: pos.model, scope: target.scope }));
   return 0;
 }
 
@@ -721,10 +686,8 @@ function modelMoveCmd(args: string[]): number {
   const code = runCatalogWrite(() => modelMove(target.root, target.scope, pos.provider, pos.model, direction as 'up' | 'down'), json);
   if (code !== 0) return code;
   if (json) emitJson({ ok: true, provider: pos.provider, model: pos.model, scope: target.scope });
-  else console.log(t(
-    `ok: model ${pos.model} moved ${direction} on ${pos.provider} (${target.scope})`,
-    `ok：${pos.provider} 的模型 ${pos.model} 已${direction === 'up' ? '上' : '下'}移（${target.scope}）`,
-  ));
+  else if (direction === 'up') console.log(msg('cli.providers.modelMoveOkUp', { provider: pos.provider, model: pos.model, scope: target.scope }));
+  else console.log(msg('cli.providers.modelMoveOkDown', { provider: pos.provider, model: pos.model, scope: target.scope }));
   return 0;
 }
 
@@ -748,7 +711,7 @@ async function modelTestCmd(args: string[]): Promise<number> {
     return 0;
   }
   if (result.ok) {
-    console.log(t(`ok: model ${pos.provider}/${pos.model}`, `ok：模型 ${pos.provider}/${pos.model}`));
+    console.log(msg('cli.providers.modelTestOk', { provider: pos.provider, model: pos.model }));
     if (result.contextWindow !== undefined) console.log(`contextWindow: ${result.contextWindow}`);
     console.log(`image: ${result.image}`);
     return 0;

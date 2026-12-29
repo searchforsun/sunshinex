@@ -3039,12 +3039,604 @@
         "text": "后台任务唤醒"
       }
     },
+    "cli.channels.addOk": {
+      "en": {
+        "text": "ok: channel {id} added"
+      },
+      "zh": {
+        "text": "ok：通道 {id} 已添加"
+      }
+    },
+    "cli.channels.connectionTest": {
+      "en": {
+        "text": "connection test"
+      },
+      "zh": {
+        "text": "连接测试"
+      }
+    },
+    "cli.channels.deviceCode": {
+      "en": {
+        "text": "device code"
+      },
+      "zh": {
+        "text": "设备码"
+      }
+    },
+    "cli.channels.enabledHead": {
+      "en": {
+        "text": "enabled"
+      },
+      "zh": {
+        "text": "启用"
+      }
+    },
+    "cli.channels.failed": {
+      "en": {
+        "text": "failed"
+      },
+      "zh": {
+        "text": "失败"
+      }
+    },
+    "cli.channels.labelHead": {
+      "en": {
+        "text": "label"
+      },
+      "zh": {
+        "text": "名称"
+      }
+    },
+    "cli.channels.noPermRows": {
+      "en": {
+        "text": "no permission rows"
+      },
+      "zh": {
+        "text": "无权限项"
+      }
+    },
+    "cli.channels.passed": {
+      "en": {
+        "text": "passed"
+      },
+      "zh": {
+        "text": "通过"
+      }
+    },
+    "cli.channels.permCheckFailed": {
+      "en": {
+        "text": "permission check failed"
+      },
+      "zh": {
+        "text": "权限检测失败"
+      }
+    },
+    "cli.channels.quickCreateOk": {
+      "en": {
+        "text": "ok: channel {id} created for Feishu app {appId}"
+      },
+      "zh": {
+        "text": "ok：通道 {id} 已为飞书应用 {appId} 创建"
+      }
+    },
+    "cli.channels.removeOk": {
+      "en": {
+        "text": "ok: removed channel {id}"
+      },
+      "zh": {
+        "text": "ok：已删除通道 {id}"
+      }
+    },
+    "cli.channels.testFailed": {
+      "en": {
+        "text": "test failed"
+      },
+      "zh": {
+        "text": "测试失败"
+      }
+    },
+    "cli.channels.testPassed": {
+      "en": {
+        "text": "test passed"
+      },
+      "zh": {
+        "text": "测试通过"
+      }
+    },
+    "cli.channels.updateOk": {
+      "en": {
+        "text": "ok: channel {id} updated"
+      },
+      "zh": {
+        "text": "ok：通道 {id} 已更新"
+      }
+    },
+    "cli.channels.usage": {
+      "en": {
+        "text": "Usage: sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<n>] [--secret=<s>] [--app-id=<id>] [--root=auto|<root>] [--mode=read-only|acceptEdits|full-access] [--model=<m>] [--effort=<e>] [--allow=first-user|list|all] [--allow-user-id=<u>]... [--allow-chat-id=<c>]... [--session-kind=sunx] [--charter-file=<path>] [--commands=<csv>] | --spec-file=<abs> [--consume-spec] [--json] | update <id> (channel flags | --spec-file=<abs>) [--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json] | quick-create begin [--spec-file=<abs>] [--json] | quick-create finish <deviceCode> [--spec-file=<abs> | channel flags] [--timeout=<sec>] [--interval=<sec>] [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<名称>] [--secret=<密钥>] [--app-id=<应用 ID>] [--root=auto|<目录>] [--mode=read-only|acceptEdits|full-access] [--model=<模型>] [--effort=<强度>] [--allow=first-user|list|all] [--allow-user-id=<用户>]... [--allow-chat-id=<会话>]... [--session-kind=sunx] [--charter-file=<路径>] [--commands=<逗号清单>] | --spec-file=<绝对路径> [--consume-spec] [--json] | update <id>（通道旗标 | --spec-file=<绝对路径>）[--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json] | quick-create begin [--spec-file=<绝对路径>] [--json] | quick-create finish <deviceCode> [--spec-file=<绝对路径> | 通道旗标] [--timeout=<秒>] [--interval=<秒>] [--json]"
+      }
+    },
+    "cli.channels.userCode": {
+      "en": {
+        "text": "user code"
+      },
+      "zh": {
+        "text": "用户码"
+      }
+    },
+    "cli.channels.verificationUrl": {
+      "en": {
+        "text": "verification url"
+      },
+      "zh": {
+        "text": "验证链接"
+      }
+    },
+    "cli.common.name": {
+      "en": {
+        "text": "name"
+      },
+      "zh": {
+        "text": "名称"
+      }
+    },
     "cli.error.invalidFlag": {
       "en": {
         "text": "Invalid flag value: {keys}. Run sunshinex help for usage."
       },
       "zh": {
         "text": "非法的 flag 取值：{keys}。使用 sunshinex help 查看使用方法"
+      }
+    },
+    "cli.providers.aborted": {
+      "en": {
+        "text": "aborted; nothing written"
+      },
+      "zh": {
+        "text": "已中止；未写入任何内容"
+      }
+    },
+    "cli.providers.addOk": {
+      "en": {
+        "text": "ok: provider {name} ({scope} {file})"
+      },
+      "zh": {
+        "text": "ok：provider {name}（{scope} {file}）"
+      }
+    },
+    "cli.providers.apiKeyPrompt": {
+      "en": {
+        "text": "API key for {name}: "
+      },
+      "zh": {
+        "text": "{name} 的 API key："
+      }
+    },
+    "cli.providers.emptyInput": {
+      "en": {
+        "text": "error: empty input; nothing written"
+      },
+      "zh": {
+        "text": "error：空输入；未写入任何内容"
+      }
+    },
+    "cli.providers.errorLine": {
+      "en": {
+        "text": "error: {detail}"
+      },
+      "zh": {
+        "text": "error：{detail}"
+      }
+    },
+    "cli.providers.httpError": {
+      "en": {
+        "text": "error: HTTP {status} ({baseUrl}/models)"
+      },
+      "zh": {
+        "text": "error：HTTP {status}（{baseUrl}/models）"
+      }
+    },
+    "cli.providers.keyHead": {
+      "en": {
+        "text": "key"
+      },
+      "zh": {
+        "text": "密钥"
+      }
+    },
+    "cli.providers.keyNeedsTty": {
+      "en": {
+        "text": "providers key requires an interactive terminal (TTY); set the key via the GUI settings page or edit the providers entry apiKey field (raw) directly"
+      },
+      "zh": {
+        "text": "providers key 需要交互终端（TTY）；请经 GUI 设置页配置密钥，或直接编辑 providers 条目 apiKey 字段（raw）"
+      }
+    },
+    "cli.providers.keyStored": {
+      "en": {
+        "text": "ok: api key stored for {name} (providers entry apiKey)"
+      },
+      "zh": {
+        "text": "ok：已存 {name} 的 API key（providers 条目）"
+      }
+    },
+    "cli.providers.modelAddOk": {
+      "en": {
+        "text": "ok: model {model} added to {provider} ({scope})"
+      },
+      "zh": {
+        "text": "ok：已向 {provider} 追加模型 {model}（{scope}）"
+      }
+    },
+    "cli.providers.modelMoveOkDown": {
+      "en": {
+        "text": "ok: model {model} moved down on {provider} ({scope})"
+      },
+      "zh": {
+        "text": "ok：{provider} 的模型 {model} 已下移（{scope}）"
+      }
+    },
+    "cli.providers.modelMoveOkUp": {
+      "en": {
+        "text": "ok: model {model} moved up on {provider} ({scope})"
+      },
+      "zh": {
+        "text": "ok：{provider} 的模型 {model} 已上移（{scope}）"
+      }
+    },
+    "cli.providers.modelRemoveOk": {
+      "en": {
+        "text": "ok: model {model} removed from {provider} ({scope})"
+      },
+      "zh": {
+        "text": "ok：已从 {provider} 摘除模型 {model}（{scope}）"
+      }
+    },
+    "cli.providers.modelTestOk": {
+      "en": {
+        "text": "ok: model {provider}/{model}"
+      },
+      "zh": {
+        "text": "ok：模型 {provider}/{model}"
+      }
+    },
+    "cli.providers.modelsCount": {
+      "en": {
+        "text": "models: {count}"
+      },
+      "zh": {
+        "text": "模型数：{count}"
+      }
+    },
+    "cli.providers.notFound": {
+      "en": {
+        "text": "error: provider not found: {name}"
+      },
+      "zh": {
+        "text": "error：找不到 provider：{name}"
+      }
+    },
+    "cli.providers.removeOk": {
+      "en": {
+        "text": "ok: removed provider {name} ({scope})"
+      },
+      "zh": {
+        "text": "ok：已移除 provider {name}（{scope}）"
+      }
+    },
+    "cli.providers.setOk": {
+      "en": {
+        "text": "ok: provider {name} updated ({scope} {file})"
+      },
+      "zh": {
+        "text": "ok：provider {name} 已更新（{scope} {file}）"
+      }
+    },
+    "cli.providers.testOk": {
+      "en": {
+        "text": "ok: {name}"
+      },
+      "zh": {
+        "text": "ok：{name}"
+      }
+    },
+    "cli.providers.usage": {
+      "en": {
+        "text": "Usage: sunshinex providers list [--scope=global|project] [--root <dir>] [--json] [--redact] | add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec] | set <name> (same fields as add, incremental; --spec-file supported) | remove|key|test <name> | model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large] [--params-file=<json>] | model remove <provider> <model> | model move <provider> <model> --direction=up|down | model test <provider> <model> [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex providers list [--scope=global|project] [--root <目录>] [--json] [--redact] | add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec] | set <名称>（同 add 字段，增量更新；支持 --spec-file） | remove|key|test <名称> | model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>] | model remove <源> <模型> | model move <源> <模型> --direction=up|down | model test <源> <模型> [--json]"
+      }
+    },
+    "cli.skills.builtinPlugin": {
+      "en": {
+        "text": "\"{name}\" is the built-in sunshinex plugin and cannot be removed."
+      },
+      "zh": {
+        "text": "「{name}」是内置 sunshinex 插件，不可删除"
+      }
+    },
+    "cli.skills.cloneFailed": {
+      "en": {
+        "text": "git clone failed: {message}"
+      },
+      "zh": {
+        "text": "git clone 失败：{message}"
+      }
+    },
+    "cli.skills.cloneFailedExit": {
+      "en": {
+        "text": "git clone failed (exit={status}): {detail}"
+      },
+      "zh": {
+        "text": "git clone 失败（exit={status}）：{detail}"
+      }
+    },
+    "cli.skills.cloning": {
+      "en": {
+        "text": "[skills] cloning {url} ..."
+      },
+      "zh": {
+        "text": "[skills] 克隆 {url} ..."
+      }
+    },
+    "cli.skills.done": {
+      "en": {
+        "text": "[skills] done: {installed} installed, {skipped} skipped"
+      },
+      "zh": {
+        "text": "[skills] 完成：安装 {installed} 个，跳过 {skipped} 个"
+      }
+    },
+    "cli.skills.installUsage": {
+      "en": {
+        "text": "usage: sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force] [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force] [--json]"
+      }
+    },
+    "cli.skills.installed": {
+      "en": {
+        "text": "installed: {id}"
+      },
+      "zh": {
+        "text": "已安装：{id}"
+      }
+    },
+    "cli.skills.invalidPluginId": {
+      "en": {
+        "text": "Invalid plugin id \"{name}\" — use --as <plugin-id> (lowercase letters, digits, single hyphens)."
+      },
+      "zh": {
+        "text": "插件 id 非法「{name}」——请用 --as <插件 id>（小写字母/数字/单连字符）"
+      }
+    },
+    "cli.skills.invalidPluginIdShort": {
+      "en": {
+        "text": "Invalid plugin id \"{name}\"."
+      },
+      "zh": {
+        "text": "插件 id 非法「{name}」"
+      }
+    },
+    "cli.skills.layoutTarget": {
+      "en": {
+        "text": "[skills] layout={layout} target={target}"
+      },
+      "zh": {
+        "text": "[skills] 布局={layout} 目标={target}"
+      }
+    },
+    "cli.skills.missingSource": {
+      "en": {
+        "text": "Missing install source: a git URL, owner/repo shorthand, or local directory."
+      },
+      "zh": {
+        "text": "缺少安装来源：git URL、owner/repo 简写或本地目录"
+      }
+    },
+    "cli.skills.noInstallable": {
+      "en": {
+        "text": "no installable skills found"
+      },
+      "zh": {
+        "text": "未发现可安装的技能"
+      }
+    },
+    "cli.skills.noSkillsFound": {
+      "en": {
+        "text": "No skills found: expected skills/, a project skills root (.sunshinex/.agents/.claude/.codex/.cursor), or {id}/SKILL.md at repo root."
+      },
+      "zh": {
+        "text": "未发现技能：期望 skills/、项目技能根（.sunshinex/.agents/.claude/.codex/.cursor）或仓库根下直接含 {id}/SKILL.md"
+      }
+    },
+    "cli.skills.pluginConflict": {
+      "en": {
+        "text": "Plugin already installed: {target} (use --force to replace)"
+      },
+      "zh": {
+        "text": "插件已安装：{target}（--force 覆盖重装）"
+      }
+    },
+    "cli.skills.pluginInstalled": {
+      "en": {
+        "text": "[skills] plugin {name} installed at {dir}"
+      },
+      "zh": {
+        "text": "[skills] 插件 {name} 已安装到 {dir}"
+      }
+    },
+    "cli.skills.pluginNoSkills": {
+      "en": {
+        "text": "no skills found in installed plugin"
+      },
+      "zh": {
+        "text": "已安装的插件中未发现技能"
+      }
+    },
+    "cli.skills.pluginNotFound": {
+      "en": {
+        "text": "Plugin not installed: {target}"
+      },
+      "zh": {
+        "text": "插件未安装：{target}"
+      }
+    },
+    "cli.skills.removeIdMismatch": {
+      "en": {
+        "text": "Refusing to remove: plugin.json id \"{manifestId}\" does not match requested name \"{name}\"."
+      },
+      "zh": {
+        "text": "拒删：plugin.json id「{manifestId}」与请求名「{name}」不一致"
+      }
+    },
+    "cli.skills.removeNoManifest": {
+      "en": {
+        "text": "Refusing to remove: {target} has no plugin.json (not a sunshinex plugin)."
+      },
+      "zh": {
+        "text": "拒删：{target} 缺 plugin.json（非 sunshinex 插件目录）"
+      }
+    },
+    "cli.skills.reservedPluginId": {
+      "en": {
+        "text": "Plugin id \"{name}\" is reserved by the built-in sunshinex plugin — choose another name with --as."
+      },
+      "zh": {
+        "text": "插件 id「{name}」被内置 sunshinex 插件保留——请用 --as 另起名称"
+      }
+    },
+    "cli.skills.skipped": {
+      "en": {
+        "text": "skipped (exists, use --force): {id}"
+      },
+      "zh": {
+        "text": "已跳过（已存在，需 --force）：{id}"
+      }
+    },
+    "cli.skills.sourceNotFound": {
+      "en": {
+        "text": "Install source not found: {sourceRoot}"
+      },
+      "zh": {
+        "text": "安装来源不存在：{sourceRoot}"
+      }
+    },
+    "cli.sunx.charterLabel": {
+      "en": {
+        "text": "charter"
+      },
+      "zh": {
+        "text": "品性"
+      }
+    },
+    "cli.sunx.createdOk": {
+      "en": {
+        "text": "ok: sunx session {id} created"
+      },
+      "zh": {
+        "text": "ok：已创建 Sunx 会话 {id}"
+      }
+    },
+    "cli.sunx.defaultHead": {
+      "en": {
+        "text": "default"
+      },
+      "zh": {
+        "text": "默认"
+      }
+    },
+    "cli.sunx.effortLabel": {
+      "en": {
+        "text": "effort"
+      },
+      "zh": {
+        "text": "思考强度"
+      }
+    },
+    "cli.sunx.groupCreated": {
+      "en": {
+        "text": "ok: group {id} created"
+      },
+      "zh": {
+        "text": "ok：已创建群组 {id}"
+      }
+    },
+    "cli.sunx.groupRenamed": {
+      "en": {
+        "text": "ok: group {id} renamed"
+      },
+      "zh": {
+        "text": "ok：已重命名群组 {id}"
+      }
+    },
+    "cli.sunx.membersHead": {
+      "en": {
+        "text": "members"
+      },
+      "zh": {
+        "text": "成员"
+      }
+    },
+    "cli.sunx.modeLabel": {
+      "en": {
+        "text": "mode"
+      },
+      "zh": {
+        "text": "权限模式"
+      }
+    },
+    "cli.sunx.modelLabel": {
+      "en": {
+        "text": "model"
+      },
+      "zh": {
+        "text": "模型"
+      }
+    },
+    "cli.sunx.shadowedHead": {
+      "en": {
+        "text": "shadowed"
+      },
+      "zh": {
+        "text": "遮蔽"
+      }
+    },
+    "cli.sunx.showTitle": {
+      "en": {
+        "text": "sunx: {title}"
+      },
+      "zh": {
+        "text": "Sunx：{title}"
+      }
+    },
+    "cli.sunx.titleHead": {
+      "en": {
+        "text": "title"
+      },
+      "zh": {
+        "text": "标题"
+      }
+    },
+    "cli.sunx.updatedHead": {
+      "en": {
+        "text": "updated"
+      },
+      "zh": {
+        "text": "更新时间"
+      }
+    },
+    "cli.sunx.usage": {
+      "en": {
+        "text": "usage: sunshinex sunx list [--json] | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json] | create --spec-file=<abs> [--consume-spec] [--json] | show <id|title> [--json] | update <id|title> [--name=<n>] [--group=<id|name>] [--charter-file=<path>] [--model=<id|default>] [--effort=<e|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list [--json] | groups create <name> [--json] | groups rename <id> <name> [--json] | templates list [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | create --spec-file=<绝对路径> [--consume-spec] [--json] | show <id|标题> [--json] | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list [--json] | groups create <名称> [--json] | groups rename <id> <名称> [--json] | templates list [--json]"
       }
     },
     "cli.usage.text": {

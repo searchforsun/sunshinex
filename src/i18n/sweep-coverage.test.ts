@@ -87,7 +87,12 @@ test('--sites: explicit-list domain covers src/tui, src/cli and enumerated src-r
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   const sites = JSON.parse(r.stdout ?? '{}') as Record<string, number>;
   assert.ok((sites['src/tui/session.ts'] ?? 0) > 0, 'src/tui/session.ts must be in the sweep domain');
-  assert.ok((sites['src/cli/commands/providers.ts'] ?? 0) > 0, 'src/cli/commands/providers.ts must be in the sweep domain');
+  // 域成员断言用「至少一个 src/cli 文件在测」承载（不钉单文件——各批迁移推进后单文件计数会归零掉表，
+  // 批D 起providers.ts 等已清零；域覆盖意图不变）
+  assert.ok(
+    Object.keys(sites).some((file) => file.startsWith('src/cli/')),
+    'at least one src/cli file must be in the sweep domain',
+  );
   for (const file of SRC_ROOT_SWEEP_FILES) {
     assert.ok((sites[file] ?? 0) > 0, `enumerated src-root file must be in the sweep domain: ${file}`);
   }

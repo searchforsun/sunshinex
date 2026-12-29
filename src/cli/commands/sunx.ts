@@ -11,7 +11,7 @@
 import * as fs from 'node:fs';
 import CliTable3 from 'cli-table3';
 import { parseEffort } from '../../config/effort';
-import { t } from '../../i18n';
+import { msg, t, userNotice } from '../../i18n';
 import { DaemonClientError, daemonRequest, expectOk } from '../daemon-client';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -27,35 +27,16 @@ const CREATE_RESOURCE_FLAGS = ['name', 'root', 'group', 'charter-file', 'model',
 /** sunx 族旗标词汇表（headless dispatch 回填单点） */
 export const SUNX_FLAG_KEYS: readonly string[] = [...SCHEMA.value, ...SCHEMA.bool];
 
-const USAGE_EN = 'usage: sunshinex sunx list [--json]'
-  + ' | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json]'
-  + ' | create --spec-file=<abs> [--consume-spec] [--json]'
-  + ' | show <id|title> [--json]'
-  + ' | update <id|title> [--name=<n>] [--group=<id|name>] [--charter-file=<path>] [--model=<id|default>] [--effort=<e|default>] [--mode=read-only|acceptEdits|full-access] [--json]'
-  + ' | groups list [--json] | groups create <name> [--json] | groups rename <id> <name> [--json]'
-  + ' | templates list [--json]';
-const USAGE_ZH = '用法：sunshinex sunx list [--json]'
-  + ' | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json]'
-  + ' | create --spec-file=<绝对路径> [--consume-spec] [--json]'
-  + ' | show <id|标题> [--json]'
-  + ' | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json]'
-  + ' | groups list [--json] | groups create <名称> [--json] | groups rename <id> <名称> [--json]'
-  + ' | templates list [--json]';
-
 /** 默认群 id（与 serve/sunx-groups 的 DEFAULT_GROUP_ID 同值；CLI 不引 serve 模块避免装配面拉重） */
 const DEFAULT_GROUP_ID = 'grp_default';
 
 type Flags = ParsedSubArgs['flags'];
 type JsonRecord = Record<string, unknown>;
 
-function usage(): string {
-  return t(USAGE_EN, USAGE_ZH);
-}
-
-/** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
+/** 用法错：--json 给英文 usage 信封（词库 en 通道=唯一英文来源，语言无关），否则本地化 usage 走 stderr */
 function usageError(json: boolean): number {
-  if (json) return emitError('INVALID_ARG', USAGE_EN, true);
-  console.error(usage());
+  if (json) return emitError('INVALID_ARG', userNotice('cli.sunx.usage').text, true);
+  console.error(msg('cli.sunx.usage'));
   return 1;
 }
 
@@ -104,7 +85,7 @@ async function listCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
     return 0;
   }
   const table = new CliTable3({
-    head: ['id', t('title', '标题'), 'groupId', t('updated', '更新时间')],
+    head: ['id', msg('cli.sunx.titleHead'), 'groupId', msg('cli.sunx.updatedHead')],
     style: { head: [], border: [] },
   });
   for (const item of entries) {
@@ -157,7 +138,7 @@ async function groupsList(json: boolean): Promise<number> {
     return 0;
   }
   const table = new CliTable3({
-    head: ['id', t('name', '名称'), t('members', '成员'), t('default', '默认')],
+    head: ['id', msg('cli.common.name'), msg('cli.sunx.membersHead'), msg('cli.sunx.defaultHead')],
     style: { head: [], border: [] },
   });
   for (const item of groups) {
@@ -195,7 +176,7 @@ async function groupsCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
       return 0;
     }
     const g = asRecord(group) ?? {};
-    console.log(t(`ok: group ${String(g['id'] ?? '')} created`, `ok：已创建群组 ${String(g['id'] ?? '')}`));
+    console.log(msg('cli.sunx.groupCreated', { id: String(g['id'] ?? '') }));
     return 0;
   }
   if (action === 'rename') {
@@ -214,7 +195,7 @@ async function groupsCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
       return 0;
     }
     const g = asRecord(group) ?? {};
-    console.log(t(`ok: group ${String(g['id'] ?? id)} renamed`, `ok：已重命名群组 ${String(g['id'] ?? id)}`));
+    console.log(msg('cli.sunx.groupRenamed', { id: String(g['id'] ?? id) }));
     return 0;
   }
   return usageError(json);
@@ -235,7 +216,7 @@ async function templatesCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
     return 0;
   }
   const table = new CliTable3({
-    head: ['id', t('name', '名称'), 'source', t('shadowed', '遮蔽')],
+    head: ['id', msg('cli.common.name'), 'source', msg('cli.sunx.shadowedHead')],
     style: { head: [], border: [] },
   });
   for (const item of entries) {
@@ -308,11 +289,11 @@ async function showCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
     emitJson(out);
     return 0;
   }
-  console.log(t(`sunx: ${String(out['title'])}`, `Sunx：${String(out['title'])}`));
-  console.log(`${t('mode', '权限模式')}: ${String(out['mode'] ?? '')}`);
-  console.log(`${t('model', '模型')}: ${String(out['model'] ?? '')}`);
-  console.log(`${t('effort', '思考强度')}: ${String(out['effort'] ?? '')}`);
-  console.log(`${t('charter', '品性')}:\n${String(out['charter'])}`);
+  console.log(msg('cli.sunx.showTitle', { title: String(out['title']) }));
+  console.log(`${msg('cli.sunx.modeLabel')}: ${String(out['mode'] ?? '')}`);
+  console.log(`${msg('cli.sunx.modelLabel')}: ${String(out['model'] ?? '')}`);
+  console.log(`${msg('cli.sunx.effortLabel')}: ${String(out['effort'] ?? '')}`);
+  console.log(`${msg('cli.sunx.charterLabel')}:\n${String(out['charter'])}`);
   return 0;
 }
 
@@ -406,6 +387,8 @@ async function updateCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (json) {
     emitJson({ ok: true, sessionId: sid, applied });
   } else {
+    // 步骤清单连接符语言相关（en ', ' / zh '、'），词库单键单参数集无法逐字承载双形态——本位点暂留迁移期
+    // 双语兼容桥，待词库支持语言相关参数渲染后迁入词库（sweep 计数保留 1）
     console.log(t(`ok: sunx session ${sid} updated (${applied.join(', ')})`, `ok：Sunx 会话 ${sid} 已更新（${applied.join('、')}）`));
   }
   return 0;
@@ -520,7 +503,7 @@ async function createCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (json) {
     emitJson(out);
   } else {
-    const parts = [t(`ok: sunx session ${sessionId} created`, `ok：已创建 Sunx 会话 ${sessionId}`)];
+    const parts = [msg('cli.sunx.createdOk', { id: sessionId })];
     if (model !== undefined) parts.push(`model=${model}`);
     if (effort !== undefined) parts.push(`effort=${effort}`);
     if (mode !== undefined) parts.push(`mode=${mode}`);

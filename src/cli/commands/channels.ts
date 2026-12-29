@@ -20,7 +20,7 @@ import CliTable3 from 'cli-table3';
 import { channelIdentityKey, parseChannelsKey } from '../../config/channels-schema';
 import type { AllowKind, ChannelConfig } from '../../config/channels-schema';
 import { newId } from '../../ids';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { DaemonClientError, daemonRequest, expectOk } from '../daemon-client';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -41,20 +41,7 @@ const FINISH_ALLOWED_FLAGS: readonly string[] = [...BASE_ALLOWED_FLAGS, 'timeout
 type Flags = ParsedSubArgs['flags'];
 
 function printUsage(): void {
-  console.error(t(
-    'Usage: sunshinex channels list [--json]'
-    + ' | add --platform=feishu|telegram [--name=<n>] [--secret=<s>] [--app-id=<id>] [--root=auto|<root>] [--mode=read-only|acceptEdits|full-access] [--model=<m>] [--effort=<e>] [--allow=first-user|list|all] [--allow-user-id=<u>]... [--allow-chat-id=<c>]... [--session-kind=sunx] [--charter-file=<path>] [--commands=<csv>] | --spec-file=<abs> [--consume-spec] [--json]'
-    + ' | update <id> (channel flags | --spec-file=<abs>) [--json]'
-    + ' | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]'
-    + ' | quick-create begin [--spec-file=<abs>] [--json]'
-    + ' | quick-create finish <deviceCode> [--spec-file=<abs> | channel flags] [--timeout=<sec>] [--interval=<sec>] [--json]',
-    '用法：sunshinex channels list [--json]'
-    + ' | add --platform=feishu|telegram [--name=<名称>] [--secret=<密钥>] [--app-id=<应用 ID>] [--root=auto|<目录>] [--mode=read-only|acceptEdits|full-access] [--model=<模型>] [--effort=<强度>] [--allow=first-user|list|all] [--allow-user-id=<用户>]... [--allow-chat-id=<会话>]... [--session-kind=sunx] [--charter-file=<路径>] [--commands=<逗号清单>] | --spec-file=<绝对路径> [--consume-spec] [--json]'
-    + ' | update <id>（通道旗标 | --spec-file=<绝对路径>）[--json]'
-    + ' | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]'
-    + ' | quick-create begin [--spec-file=<绝对路径>] [--json]'
-    + ' | quick-create finish <deviceCode> [--spec-file=<绝对路径> | 通道旗标] [--timeout=<秒>] [--interval=<秒>] [--json]',
-  ));
+  console.error(msg('cli.channels.usage'));
 }
 
 /** 用法错：--json 给英文短 usage 信封，否则本地化 usage 走 stderr */
@@ -426,7 +413,7 @@ async function listCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
     return 0;
   }
   const table = new CliTable3({
-    head: ['id', 'platform', t('name', '名称'), t('enabled', '启用'), 'mode', 'root'],
+    head: ['id', 'platform', msg('cli.common.name'), msg('cli.channels.enabledHead'), 'mode', 'root'],
     style: { head: [], border: [] },
   });
   for (const c of channels) table.push([c.id, c.platform, c.name ?? '', c.enabled ? 'on' : 'off', c.mode, c.root]);
@@ -459,7 +446,7 @@ async function addCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (json) {
     emitJson({ ok: true, id: entry.id, platform: entry.platform, ...(entry.name !== undefined ? { name: entry.name } : {}) });
   } else {
-    console.log(t(`ok: channel ${entry.id} added`, `ok：通道 ${entry.id} 已添加`));
+    console.log(msg('cli.channels.addOk', { id: entry.id }));
   }
   return 0;
 }
@@ -494,7 +481,7 @@ async function updateCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   }
   await writeChannels(checked.value);
   if (json) emitJson({ ok: true, id: next.id });
-  else console.log(t(`ok: channel ${next.id} updated`, `ok：通道 ${next.id} 已更新`));
+  else console.log(msg('cli.channels.updateOk', { id: next.id }));
   return 0;
 }
 
@@ -504,7 +491,7 @@ async function removeCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (id === '') return emitError('INVALID_ARG', 'channel id required', json);
   expectOk(await daemonRequest('DELETE', `/channels/${encodeURIComponent(id)}`));
   if (json) emitJson({ ok: true, id });
-  else console.log(t(`ok: removed channel ${id}`, `ok：已删除通道 ${id}`));
+  else console.log(msg('cli.channels.removeOk', { id }));
   return 0;
 }
 
@@ -520,10 +507,10 @@ async function testCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   const rec = asRecord(result) ?? {};
   if (rec['ok'] === true) {
     const botId = typeof rec['botId'] === 'string' && rec['botId'] !== '' ? ` · ${rec['botId']}` : '';
-    console.log(`${t('test passed', '测试通过')}${botId}`);
+    console.log(`${msg('cli.channels.testPassed')}${botId}`);
   } else {
     const err = typeof rec['error'] === 'string' ? `: ${rec['error']}` : '';
-    console.log(`${t('test failed', '测试失败')}${err}`);
+    console.log(`${msg('cli.channels.testFailed')}${err}`);
   }
   return 0;
 }
@@ -540,16 +527,16 @@ async function permissionsCmd(p: ParsedSubArgs, json: boolean): Promise<number> 
   const rec = asRecord(result) ?? {};
   if (rec['ok'] !== true) {
     const err = typeof rec['error'] === 'string' ? `: ${rec['error']}` : '';
-    console.log(`${t('permission check failed', '权限检测失败')}${err}`);
+    console.log(`${msg('cli.channels.permCheckFailed')}${err}`);
     return 0;
   }
   const rows = Array.isArray(rec['rows']) ? rec['rows'] as Array<Record<string, unknown>> : [];
   if (rows.length === 0) {
-    console.log(t('no permission rows', '无权限项'));
+    console.log(msg('cli.channels.noPermRows'));
     return 0;
   }
   const table = new CliTable3({
-    head: ['scope', t('label', '名称'), 'required', 'granted', 'fallback'],
+    head: ['scope', msg('cli.channels.labelHead'), 'required', 'granted', 'fallback'],
     style: { head: [], border: [] },
   });
   for (const row of rows) {
@@ -583,9 +570,9 @@ async function quickCreateBegin(p: ParsedSubArgs, json: boolean): Promise<number
   if (json) {
     emitJson({ ok: true, ...resp });
   } else {
-    console.log(`${t('verification url', '验证链接')}: ${String(resp['verifyUrl'] ?? '')}`);
-    console.log(`${t('user code', '用户码')}: ${String(resp['userCode'] ?? '')}`);
-    console.log(`${t('device code', '设备码')}: ${String(resp['deviceCode'] ?? '')}`);
+    console.log(`${msg('cli.channels.verificationUrl')}: ${String(resp['verifyUrl'] ?? '')}`);
+    console.log(`${msg('cli.channels.userCode')}: ${String(resp['userCode'] ?? '')}`);
+    console.log(`${msg('cli.channels.deviceCode')}: ${String(resp['deviceCode'] ?? '')}`);
   }
   return 0;
 }
@@ -705,13 +692,13 @@ async function quickCreateFinish(p: ParsedSubArgs, json: boolean): Promise<numbe
     if (json) {
       emitJson(out);
     } else {
-      console.log(t(`ok: channel ${out.id} created for Feishu app ${appId}`, `ok：通道 ${out.id} 已为飞书应用 ${appId} 创建`));
-      if (savedName !== '') console.log(`${t('name', '名称')}: ${savedName}`);
+      console.log(msg('cli.channels.quickCreateOk', { id: out.id, appId }));
+      if (savedName !== '') console.log(`${msg('cli.common.name')}: ${savedName}`);
       if (test['ok'] === true) {
-        console.log(`${t('connection test', '连接测试')}: ${t('passed', '通过')}`);
+        console.log(`${msg('cli.channels.connectionTest')}: ${msg('cli.channels.passed')}`);
       } else {
         const err = typeof test['error'] === 'string' ? `: ${test['error']}` : '';
-        console.log(`${t('connection test', '连接测试')}: ${t('failed', '失败')}${err}`);
+        console.log(`${msg('cli.channels.connectionTest')}: ${msg('cli.channels.failed')}${err}`);
       }
     }
     return 0;
