@@ -4,7 +4,7 @@ import { SourceBadge } from './SourceBadge';
 import { Combo, Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
 import { EmptyState, ScopeSelect, SearchBar, Switch } from './components';
-import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
+import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ComposerSuggestionRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
@@ -70,7 +70,7 @@ export interface SettingsGroupDef {
   readonly fields: readonly SettingsFieldDef[];
   readonly themeRow?: boolean;
   readonly zoomRow?: boolean;
-  /** 功能组特例行序(界面模式/用量统计/产物卡/改动卡/会话信息卡/简洁模式/终端) */
+  /** 功能组特例行序(界面模式/用量统计/产物卡/改动卡/会话信息卡/输入建议/简洁模式/终端) */
   readonly functionalRow?: boolean;
   readonly fontRow?: boolean;
   readonly paletteRow?: boolean;
@@ -772,13 +772,14 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                 {g.developerRow && q === '' && <DeveloperModeRow />}
                 {/*  语言/放缩/字号置顶(外观区);「非开发者模式下办公模式/简洁模式/用量统计/终端都是关的,没有用且冲突」:
                     普通态隐藏 uimode/usagestats/concisemode/terminaldock 四行(取值由模式派生,见各模块) */}
-                {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['zoom', 'uifont', 'codefontsize'] as const) : []), ...(g.functionalRow && q === '' ? (['uimode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'concisemode', 'terminaldock'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : [])].map((fd) => {
+                {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['zoom', 'uifont', 'codefontsize'] as const) : []), ...(g.functionalRow && q === '' ? (['uimode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'inputsuggestions', 'concisemode', 'terminaldock'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : [])].map((fd) => {
                   if (fd === 'zoom') return <ZoomRow key="zoom" />;
                   if (fd === 'uimode') return <UiModeRow key="uimode" />;
                   if (fd === 'usagestats') return <UsageStatsRow key="usagestats" />;
                   if (fd === 'artifactcards') return <ArtifactCardsRow key="artifactcards" />;
                   if (fd === 'changecards') return <ChangeCardsRow key="changecards" />;
                   if (fd === 'sessioninfocards') return <SessionInfoCardsRow key="sessioninfocards" />;
+                  if (fd === 'inputsuggestions') return <ComposerSuggestionRow key="inputsuggestions" />;
                   if (fd === 'concisemode') return <ConciseModeRow key="concisemode" />;
                   if (fd === 'terminaldock') return dockDef !== undefined ? renderField(dockDef) : null;
                   if (fd === 'uifont') return <UiFontRow key="uifont" />;

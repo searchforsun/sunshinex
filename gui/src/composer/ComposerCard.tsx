@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ClipboardEvent, CompositionEvent, FormEvent, KeyboardEvent, MutableRefObject, ReactNode } from 'react';
 import { ImageOff, X } from 'lucide-react';
 import { t } from '../i18n';
+import { StreamFadeText } from '../stream-fade';
 import { useResolvedImages } from '../images-cache';
 import type { Connection } from '../connection';
 import { canonicalizeRefTokens, tokenSpanAt } from '../mention-lexer';
@@ -326,7 +327,7 @@ export function ComposerCard({
         )}
         {ghost !== '' && (
           <div className="sx-composer-ghost" aria-hidden="true">
-            <span className="sx-composer-ghost-text">{ghost}</span>
+            <span className="sx-composer-ghost-text"><StreamFadeText text={ghost} /></span>
             <span className="sx-composer-ghost-hint">{t('Press Tab to accept', '按 Tab 接受')}</span>
           </div>
         )}

@@ -16,6 +16,8 @@ export function useComposerSuggestion(deps: {
   readonly connState: string;
   readonly seeding: boolean;
   readonly opening?: boolean;
+  /** 设置页功能开关（缺省开）：关=不请求、不显示已有建议 */
+  readonly enabled?: boolean;
   readonly running: boolean;
   /** 挂起卡/队列编辑等占用 composer 的场景：不触发建议 */
   readonly blocked: boolean;
@@ -30,7 +32,7 @@ export function useComposerSuggestion(deps: {
   acceptSuggestion: () => boolean;
   dismissSuggestion: () => boolean;
 } {
-  const { conn, sessionId, active, connState, seeding, opening = false, running, blocked, input, imagesCount, entries, setInput, inputRef, idleMs = MODE_IDLE_MS } = deps;
+  const { conn, sessionId, active, connState, seeding, opening = false, enabled = true, running, blocked, input, imagesCount, entries, setInput, inputRef, idleMs = MODE_IDLE_MS } = deps;
   const [suggestion, setSuggestion] = useState('');
   const suggestionRef = useRef('');
   const setSuggestionValue = useCallback((value: string): void => {
@@ -54,7 +56,8 @@ export function useComposerSuggestion(deps: {
     && hasUser
     ? `${sessionId}\u0000${lastMessage.key}\u0000${lastMessage.ts ?? ''}\u0000${lastMessage.md.length}`
     : '';
-  const ready = active
+  const ready = enabled
+    && active
     && connState === 'open'
     && !seeding
     && !opening

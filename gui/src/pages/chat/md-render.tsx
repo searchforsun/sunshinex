@@ -1,6 +1,8 @@
-import { memo, cloneElement, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactElement, ReactNode } from 'react';
+import { EMPTY_STREAM_FADE, fadeSegmentsForRange, nextStreamFadeState, renderFadedText, streamClock, useStreamFadeState, wrapRangeText } from '../../stream-fade';
+import type { StreamFadeChunk, StreamFadeSegment, StreamFadeState } from '../../stream-fade';
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
 import { LruMap } from '../../lru-map';
 import { Check, Copy, Maximize2, Square, WrapText, X } from 'lucide-react';
@@ -141,33 +143,17 @@ function toJsxOpts(components: Components): Parameters<typeof toJsxRuntime>[1] {
   return opts;
 }
 
-/** 流式尾部平滑显示（适度时间片渐显）：按输出时间片聚合新内容，同片共享一条纯 opacity 渐显
- *  时间线（linear；片首短暂延迟后淡入，片内后续到达段按绝对片起点折算 animation-delay）——新字符
- *  平滑淡入、无模糊无毛玻璃，尾巴短于旧 900ms 版而不失渐显观感。片过期后回落普通文本；仅
- *  Mermaid/图片跳过；代码块经 React 高亮节点分段渲染同款渐显（同 <code> DOM 不重建 innerHTML，消块闪）；
- *  span 重挂按绝对起点续播相位（markdown 闭合/列表松散化/高亮重分词不归零重闪）。 */
-export const STREAM_FADE_DURATION_MS = 700;
-export const STREAM_FADE_DELAY_MS = 100;
-export const STREAM_FADE_SLICE_MS = 100;
+/** 正文流式渐显的 markdown 遍历层（时间片/span 内核在 src/stream-fade.tsx，与输入框建议共用）：
+ *  仅 Mermaid/图片跳过；代码块经 React 高亮节点分段渲染同款渐显（同 <code> DOM 不重建 innerHTML，
+ *  消块闪）；span 重挂按绝对起点续播相位（markdown 闭合/列表松散化/高亮重分词不归零重闪）。 */
 const STREAM_FADE_SKIP_TAGS = new Set([
   'script', 'style', 'svg', 'math', 'semantics', 'annotation', 'mrow', 'mi', 'mo', 'mn', 'ms',
   'mtext', 'mspace', 'msqrt', 'mroot', 'mstyle', 'mpadded', 'mphantom', 'mfenced', 'menclose',
   'mtable', 'mtr', 'mtd', 'msub', 'msup', 'msubsup', 'munder', 'mover', 'munderover', 'mmultiscripts', 'mprescripts', 'none',
 ]);
-interface StreamFadeChunk { start: number; text: string; id: number; delay: number; expiresAt: number }
-export interface StreamFadeState { text: string; chunks: StreamFadeChunk[]; nextId: number; sliceStart: number }
-export interface StreamFadeSegment { start: number; end: number; key: string; delayMs: number }
-const EMPTY_STREAM_FADE: StreamFadeState = { text: '', chunks: [], nextId: 1, sliceStart: Number.NEGATIVE_INFINITY };
 /** 流式渐显穿透面：表格/链接/代码围栏组件映射函数（children 或 code prop 继续向下包 span） */
 const STREAM_FADE_PASS_TYPES = new WeakSet<object>();
 const STREAM_FADE_PRE_TYPES = new WeakSet<object>();
-function streamClock(): number {
-  return typeof performance !== 'undefined' ? performance.now() : Date.now();
-}
-function chunkAnimationDelay(expiresAt: number, now: number): number {
-  const animStart = expiresAt - STREAM_FADE_DURATION_MS; // sliceStart + STREAM_FADE_DELAY_MS
-  return Math.round(animStart - now); // 正=未到片首等待；负=已进入渐显相位
-}
 function isSkippedStreamElement(el: ReactElement): boolean {
   if (el.type === Fragment) return false;
   if (typeof el.type !== 'string' && STREAM_FADE_PASS_TYPES.has(el.type as object)) return false; // 表格/链接纳入正文整体渐显
@@ -209,131 +195,6 @@ function collectStreamText(node: ReactNode, out: string[]): void {
   }
   if (isSkippedStreamElement(node)) return;
   collectStreamText((node.props as { children?: ReactNode }).children, out);
-}
-/** 由上一拍状态推进时间片：共同前缀/后缀内且未过期的旧块保留（markdown 标记闭合导致渲染文本
- *  去标记时不重触发整段渐显——后缀按偏移重映射并折算当前动画相位）；新内容加入当前时间片
- *  （超过片宽新开片），片内后续段用负 delay 对齐片起点；过期旧块释放回落普通文本。 */
-function nextStreamFadeState(prev: StreamFadeState, text: string, now: number): StreamFadeState {
-  if (prev.text === text) {
-    if (prev.chunks.length === 0) return prev;
-    const alive = prev.chunks.filter((c) => c.expiresAt > now);
-    return alive.length === prev.chunks.length ? prev : { ...prev, chunks: alive };
-  }
-  const prevText = prev.text;
-  let cp = 0;
-  const minLen = Math.min(prevText.length, text.length);
-  while (cp < minLen && prevText.charCodeAt(cp) === text.charCodeAt(cp)) cp += 1;
-  let cs = 0;
-  const maxCs = minLen - cp;
-  while (cs < maxCs && prevText.charCodeAt(prevText.length - 1 - cs) === text.charCodeAt(text.length - 1 - cs)) cs += 1;
-  const prevSuffixStart = prevText.length - cs;
-  const nextSuffixStart = text.length - cs;
-  // 旧文本在 new text 中仍存在的区段（前缀 + 后缀）——这些字符已显示过，不重新渐显
-  const existingRanges: Array<[number, number]> = [];
-  if (cp > 0) existingRanges.push([0, cp]);
-  if (cs > 0 && nextSuffixStart >= cp) existingRanges.push([nextSuffixStart, text.length]);
-  let tailPos = 0;
-  let hasNew = false;
-  for (const [s, e] of existingRanges) {
-    if (s > tailPos) hasNew = true;
-    tailPos = Math.max(tailPos, e);
-  }
-  if (tailPos < text.length) hasNew = true;
-  let sliceStart = prev.sliceStart;
-  let delay = 0;
-  if (hasNew) {
-    if (!Number.isFinite(sliceStart) || now < sliceStart || now - sliceStart >= STREAM_FADE_SLICE_MS) {
-      sliceStart = now;
-      delay = STREAM_FADE_DELAY_MS;
-    } else {
-      delay = STREAM_FADE_DELAY_MS - Math.max(0, Math.round(now - sliceStart));
-    }
-  }
-  const expiresAt = sliceStart + STREAM_FADE_DELAY_MS + STREAM_FADE_DURATION_MS;
-  let nextId = prev.nextId;
-  const chunks: StreamFadeChunk[] = [];
-  const push = (start: number, textPart: string, id: number, delayVal: number, exp: number): void => {
-    if (textPart.length === 0) return;
-    chunks.push({ start, text: textPart, id, delay: delayVal, expiresAt: exp });
-  };
-  for (const c of prev.chunks) {
-    if (c.expiresAt <= now) continue;
-    const cStart = c.start;
-    const cEnd = cStart + c.text.length;
-    // 共同前缀区段：保留原 id/delay（DOM 命中不重启动画）
-    if (cp > 0 && cStart < cp) {
-      const to = Math.min(cEnd, cp, text.length);
-      if (to > cStart) push(cStart, prevText.slice(cStart, to), c.id, c.delay, c.expiresAt);
-    }
-    // 共同后缀区段：markdown 标记被隐藏/替换时按新偏移重映射，延迟折算当前相位避免重闪
-    if (cs > 0 && cEnd > prevSuffixStart) {
-      const from = Math.max(cStart, prevSuffixStart);
-      const to = Math.min(cEnd, prevText.length);
-      if (to > from) {
-        const newStart = nextSuffixStart + (from - prevSuffixStart);
-        const len = Math.min(to - from, text.length - newStart);
-        if (len > 0) push(newStart, text.slice(newStart, newStart + len), nextId++, chunkAnimationDelay(c.expiresAt, now), c.expiresAt);
-      }
-    }
-  }
-  // 全新字符（不在旧文本映射区段内）：加入当前时间片渐显
-  let pos = 0;
-  const gaps: Array<[number, number]> = [];
-  for (const [s, e] of existingRanges.sort((a, b) => a[0] - b[0])) {
-    if (s > pos) gaps.push([pos, Math.min(s, text.length)]);
-    pos = Math.max(pos, e);
-  }
-  if (pos < text.length) gaps.push([pos, text.length]);
-  for (const [gStart, gEnd] of gaps) {
-    if (gEnd > gStart) push(gStart, text.slice(gStart, gEnd), nextId++, delay, expiresAt);
-  }
-  chunks.sort((a, b) => a.start - b.start || a.id - b.id);
-  return { text, chunks, nextId, sliceStart };
-}
-function fadeSegmentsForRange(at: number, length: number, chunks: readonly StreamFadeChunk[], now: number): StreamFadeSegment[] {
-  const end = at + length;
-  const out: StreamFadeSegment[] = [];
-  for (const c of chunks) {
-    if (c.expiresAt <= now) continue;
-    const cStart = c.start;
-    const cEnd = cStart + c.text.length;
-    if (cEnd <= at) continue;
-    if (cStart >= end) break;
-    const s = Math.max(at, cStart);
-    const e = Math.min(end, cEnd);
-    if (e <= s) continue;
-    out.push({ start: s - at, end: e - at, key: `sx-${c.id}-${s - cStart}`, delayMs: chunkAnimationDelay(c.expiresAt, now) });
-  }
-  return out;
-}
-/** 渐显 span：挂载时冻结本次渲染算出的当前相位 delay（片首绝对起点 - now），既有 DOM 复用不改
- *  style（动画自然前进）；markdown 结构闭合/列表变松散/高亮重分词导致 span 重挂时按当前相位
- *  续播，不把旧内容的旧 delay 当新延迟从 opacity 0 重闪。 */
-const FadeChunkSpan = memo(function FadeChunkSpan({ children, delay }: { children: ReactNode; delay: number }): JSX.Element {
-  const initialDelayRef = useRef(delay);
-  return <span className="sx-stream-chunk" style={{ animationDelay: `${initialDelayRef.current}ms` }}>{children}</span>;
-}, (prev, next) => prev.children === next.children);
-/** 按绝对偏移把文本切出渐显 span（代码块/高亮节点共用；过期段不包裹） */
-function renderFadedText(text: string, at: number, segments: readonly StreamFadeSegment[]): ReactNode[] {
-  const end = at + text.length;
-  const out: ReactNode[] = [];
-  let pos = at;
-  for (const seg of segments) {
-    if (seg.end <= at) continue;
-    if (seg.start >= end) break;
-    const s = Math.max(at, seg.start);
-    const e = Math.min(end, seg.end);
-    if (e <= s) continue;
-    if (s > pos) out.push(text.slice(pos - at, s - at));
-    out.push(
-      <FadeChunkSpan key={`${seg.key}-${s}`} delay={seg.delayMs}>
-        {text.slice(s - at, e - at)}
-      </FadeChunkSpan>,
-    );
-    pos = e;
-  }
-  if (pos < end) out.push(text.slice(pos - at));
-  return out.length === 0 ? [text] : out;
 }
 interface HighlightNode { cls: string | null; children: Array<HighlightNode | string> }
 /** hljs 输出仅由转义文本与 span 嵌套构成：解析为只读树供 React 稳定渲染（同 code DOM 不重建 innerHTML） */
@@ -433,29 +294,6 @@ function renderHighlightNodes(nodes: readonly (HighlightNode | string)[], state:
   }
   return out;
 }
-function wrapRangeText(text: string, at: number, chunks: readonly StreamFadeChunk[], now: number): ReactNode {
-  const end = at + text.length;
-  const out: ReactNode[] = [];
-  let pos = at;
-  for (const c of chunks) {
-    const cEnd = c.start + c.text.length;
-    if (cEnd <= at) continue;
-    if (c.start >= end) break;
-    const segStart = Math.max(at, c.start);
-    const segEnd = Math.min(end, cEnd);
-    if (segEnd <= segStart) continue;
-    if (segStart > pos) out.push(text.slice(pos - at, segStart - at));
-    out.push(
-      <FadeChunkSpan key={`sx-${c.id}-${segStart - c.start}`} delay={chunkAnimationDelay(c.expiresAt, now)}>
-        {text.slice(segStart - at, segEnd - at)}
-      </FadeChunkSpan>,
-    );
-    pos = segEnd;
-  }
-  if (pos < end) out.push(text.slice(pos - at));
-  if (out.length === 0) return text;
-  return out.length === 1 ? out[0] : out;
-}
 function wrapStreamText(node: ReactNode, ctx: { cursor: number; chunks: readonly StreamFadeChunk[]; now: number }): ReactNode {
   if (typeof node === 'string' || typeof node === 'number') {
     const text = String(node);
@@ -496,36 +334,15 @@ export function wrapStreamFade(node: ReactNode, prev: StreamFadeState = EMPTY_ST
  *  draft=true(流式块)绕缓存——逐批新串不进窗口,但 processor 单例仍省装配;尾段追加平滑淡入;
  *  淡入结束后自动清掉 span 回落普通文本（块完成后不积留合成层） */
 export const MarkdownCached = memo(function MarkdownCached({ md, components, draft = false }: { md: string; components: Components; draft?: boolean }): JSX.Element {
-  const fadeRef = useRef<StreamFadeState>(EMPTY_STREAM_FADE);
-  const nextFadeRef = useRef<StreamFadeState>(EMPTY_STREAM_FADE);
-  const [, bumpFade] = useState(0);
-  let body: ReactNode = null;
-  let expiry = 0;
-  if (md === '') {
-    nextFadeRef.current = EMPTY_STREAM_FADE;
-  } else {
-    const tree = draft ? mdProcessor.runSync(mdProcessor.parse(normalizeMarkdownLinkPaths(md))) : hastOf(md);
-    const rendered = toJsxRuntime(tree as Parameters<typeof toJsxRuntime>[0], toJsxOpts(components));
-    if (draft) {
-      const wrapped = wrapStreamFade(rendered, fadeRef.current, streamClock());
-      nextFadeRef.current = wrapped.next;
-      body = wrapped.node;
-      for (const c of wrapped.next.chunks) expiry = Math.max(expiry, c.expiresAt);
-    } else {
-      nextFadeRef.current = EMPTY_STREAM_FADE;
-      body = rendered;
-    }
-  }
-  useLayoutEffect(() => {
-    fadeRef.current = draft ? nextFadeRef.current : EMPTY_STREAM_FADE;
-  });
-  useEffect(() => {
-    if (!draft || expiry <= 0) return;
-    const timer = window.setTimeout(() => bumpFade((v) => v + 1), Math.max(0, expiry - streamClock()) + 20);
-    return () => window.clearTimeout(timer);
-  });
+  const rendered = md === ''
+    ? null
+    : toJsxRuntime(
+      (draft ? mdProcessor.runSync(mdProcessor.parse(normalizeMarkdownLinkPaths(md))) : hastOf(md)) as Parameters<typeof toJsxRuntime>[0],
+      toJsxOpts(components),
+    );
+  const body = useStreamFadeState(draft && md !== '', (prev, now) => wrapStreamFade(rendered, prev, now));
   if (md === '') return <></>;
-  return <>{body}</>;
+  return <>{draft ? body : rendered}</>;
 });
 
 /** md 渲染域（D32 批C-5 拆分自 Chat.tsx）：链接放行/无链接组件面单例/文件 token 显形名/

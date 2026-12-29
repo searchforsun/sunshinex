@@ -2,15 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render } from '@testing-library/react';
-import {
-  MarkdownCached,
-  STREAM_FADE_DELAY_MS,
-  STREAM_FADE_DURATION_MS,
-  STREAM_FADE_SLICE_MS,
-  mdComponentsPlain,
-  wrapStreamFade,
-} from './md-render';
+import { MarkdownCached, mdComponentsPlain, wrapStreamFade } from './md-render';
 import { ChatEntryView } from './EntryViews';
+import { STREAM_FADE_DELAY_MS, STREAM_FADE_DURATION_MS, STREAM_FADE_SLICE_MS, StreamFadeText } from '../../stream-fade';
 import type { ChatEntry } from '../../chat-reducer';
 
 const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -50,6 +44,29 @@ describe('流式尾部平滑显示（时间片整体渐显）', () => {
     expect(fourth.next.chunks[0]).toMatchObject({ text: '\n末行', delay: STREAM_FADE_DELAY_MS });
     expect(fourth.next.chunks.every((c) => c.expiresAt > late)).toBe(true);
     expect(STREAM_FADE_SLICE_MS).toBeLessThan(STREAM_FADE_DURATION_MS);
+  });
+
+  it('输入框单段文本复用正文同一条时间片渐显（StreamFadeText）：旧 span 复用、相位折算、过期回落', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const view = render(<StreamFadeText text="继续" />);
+    const first = [...view.container.querySelectorAll('.sx-stream-chunk')];
+    expect(first).toHaveLength(1);
+    expect(first[0]!.textContent).toBe('继续');
+    expect((first[0] as HTMLElement).style.animationDelay).toBe('100ms');
+
+    now.mockReturnValue(1040);
+    view.rerender(<StreamFadeText text="继续运行测试" />);
+    const merged = [...view.container.querySelectorAll('.sx-stream-chunk')];
+    expect(merged[0]).toBe(first[0]);
+    expect(merged.map((n) => n.textContent).join('')).toBe('继续运行测试');
+    expect((merged[merged.length - 1] as HTMLElement).style.animationDelay).toBe('60ms');
+
+    now.mockReturnValue(3000);
+    view.rerender(<StreamFadeText text="继续运行测试并提交" />);
+    expect(view.container.textContent).toBe('继续运行测试并提交');
+    const after = [...view.container.querySelectorAll('.sx-stream-chunk')];
+    expect(after.every((n) => (n.textContent ?? '').includes('并提交'))).toBe(true);
+    expect((after[0] as HTMLElement).style.animationDelay).toBe('100ms');
   });
 
   it('同一批次多元素共享同一条渐显时间线；旧节点/延迟冻结，过期后回落普通文本', () => {

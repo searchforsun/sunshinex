@@ -66,7 +66,7 @@ describe('SettingsForm 外观与功能分组', () => {
     const funcs = labelsIn('Functionality');
     expect(funcs).toEqual([
       'Interface mode', 'Usage stats', 'Artifact cards', 'Change cards',
-      'Session info card', 'Concise mode', 'Terminal',
+      'Session info card', 'Input suggestions', 'Concise mode', 'Terminal',
     ]);
     expect(funcs).not.toContain('Language');
     expect(funcs).not.toContain('UI zoom');

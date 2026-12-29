@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 /** 2026-11-17 模式派生默认(普通态=办公/简洁/用量关):本文件断言开发者档渲染细节,整文件以开发者模式装配 */
 import { applyDeveloperMode } from '../../developer-mode';
+import { applyComposerSuggestion } from '../../composer-suggestion';
 beforeEach(() => applyDeveloperMode(true));
 afterEach(() => applyDeveloperMode(false));
 
@@ -460,8 +461,13 @@ describe('输入框上下文建议(Codex Composer predictions 同向)', () => {
     expect(env.suggest.mock.calls[0]![0]).toBe('s-suggest-tab');
     act(() => env.push('把过期时间'));
     expect(document.querySelector('.sx-composer-ghost-text')?.textContent).toBe('把过期时间');
+    // ghost 流式文本复用正文同款 .sx-stream-chunk 时间片渐显（100ms 片首延迟）
+    const firstSpan = document.querySelector('.sx-composer-ghost-text .sx-stream-chunk') as HTMLElement | null;
+    expect(firstSpan?.textContent).toBe('把过期时间');
+    expect(firstSpan?.style.animationDelay).toBe('100ms');
     act(() => env.push('改为 2 小时'));
     expect(document.querySelector('.sx-composer-ghost-text')?.textContent).toBe('把过期时间改为 2 小时');
+    expect(document.querySelector('.sx-composer-ghost-text .sx-stream-chunk')).toBe(firstSpan);
     expect(document.querySelector('.sx-composer-ghost-hint')?.textContent).toBe('Press Tab to accept');
     act(() => env.finish('把过期时间改为 2 小时'));
     await waitFor(() => expect(document.querySelector('.sx-composer-ghost-text')?.textContent).toBe('把过期时间改为 2 小时'));
@@ -506,5 +512,22 @@ describe('输入框上下文建议(Codex Composer predictions 同向)', () => {
     fireEvent.change(ta2, { target: { value: '' } });
     await new Promise((r) => setTimeout(r, 30));
     expect(env2.suggest).toHaveBeenCalledTimes(1);
+  });
+
+  it('设置关闭输入建议：不请求模型；重新打开后才流式生成', async () => {
+    applyComposerSuggestion(false);
+    const env = suggestionConn([
+      { seq: 1, kind: 'user', md: '问题三' },
+      { seq: 2, kind: 'assistant', md: '回答三' },
+    ]);
+    const view = render(<Chat conn={env.conn} sessionId="s-suggest-off" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await flushed();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(env.suggest).not.toHaveBeenCalled();
+    act(() => { applyComposerSuggestion(true); });
+    await waitFor(() => expect(env.suggest).toHaveBeenCalledTimes(1), { timeout: 2_000 });
+    act(() => env.push('重新打开的建议'));
+    expect(document.querySelector('.sx-composer-ghost')?.textContent).toContain('重新打开的建议');
+    view.unmount();
   });
 });

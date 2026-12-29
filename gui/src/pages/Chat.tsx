@@ -58,6 +58,7 @@ import { expandRefNames, refPanelItems as buildRefPanelItems, unknownRefTokens }
 import { useQueue } from './chat/use-queue';
 import { useComposerKeys } from './chat/use-composer-keys';
 import { useComposerSuggestion } from './chat/use-composer-suggestion';
+import { useComposerSuggestionEnabled } from '../composer-suggestion';
 import { ChatComposerDock } from './chat/chat-composer-dock';
 import { ChatTranscript } from './chat/chat-transcript';
 import { RENDER_WINDOW_MAX } from './chat/MessageList';
@@ -574,7 +575,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** 图片附件簇(待发列/草稿图持久化/灯箱源/提示条/承接单点)收口 use-chat-images(D62 批I) */
   const { pendingImages, setPendingImages, lightboxSrc, setLightboxSrc, imgHint, showImgHint, modelSupportsImages, addImageFiles } = useChatImages({ archiveKey, modelInfo });
   /** 输入框上下文建议(Codex Composer predictions 同向):assistant 回复收束后空输入空闲触发,
-   *  流式 ghost 浅色显示, Tab 接受/输入或 Esc 取消;挂起卡/队列编辑期不触发 */
+   *  流式 ghost 浅色显示, Tab 接受/输入或 Esc 取消;挂起卡/队列编辑期不触发;设置页功能开关控显 */
+  const composerSuggestionEnabled = useComposerSuggestionEnabled();
   const composerSuggestionBlocked = queuedEditSeq !== null || askCards.length > 0 || approvalCards.length > 0 || planCards.length > 0;
   const {
     suggestion: composerSuggestion,
@@ -587,6 +589,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     connState,
     seeding,
     opening,
+    enabled: composerSuggestionEnabled,
     running,
     blocked: composerSuggestionBlocked,
     input,

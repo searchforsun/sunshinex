@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(opts: { idleMs?: number; input?: string; running?: boolean; entries?: ChatEntry[]; sessionSuggest?: Connection['sessionSuggest'] } = {}) {
+function mount(opts: { idleMs?: number; input?: string; running?: boolean; enabled?: boolean; entries?: ChatEntry[]; sessionSuggest?: Connection['sessionSuggest'] } = {}) {
   const onDeltaRef: { current: ((delta: string) => void) | null } = { current: null };
   const signalRef: { current: AbortSignal | undefined } = { current: undefined };
   const finishRef: { current: ((r: { text: string }) => void) | null } = { current: null };
@@ -31,6 +31,7 @@ function mount(opts: { idleMs?: number; input?: string; running?: boolean; entri
     active: true,
     connState: 'open',
     seeding: false,
+    enabled: opts.enabled ?? true,
     running: opts.running ?? false,
     blocked: false,
     input: opts.input ?? '',
@@ -73,6 +74,23 @@ describe('useComposerSuggestion 触发与收口', () => {
     rerender({ ...base, running: false, input: '' });
     await new Promise((r) => setTimeout(r, 40));
     expect(sessionSuggest).toHaveBeenCalledTimes(1);
+  });
+
+  it('设置开关关闭不触发；显示中关掉即清空并 abort，再打开不重发', async () => {
+    const h = mount({ idleMs: 10, enabled: false });
+    await new Promise((r) => setTimeout(r, 35));
+    expect(h.sessionSuggest).not.toHaveBeenCalled();
+    h.rerender({ ...h.base, enabled: true });
+    await waitFor(() => expect(h.sessionSuggest).toHaveBeenCalledTimes(1));
+    act(() => h.onDeltaRef.current?.('建议'));
+    expect(h.result.current.suggestion).toBe('建议');
+    h.rerender({ ...h.base, enabled: false });
+    expect(h.result.current.suggestion).toBe('');
+    expect(h.signalRef.current?.aborted).toBe(true);
+    h.rerender({ ...h.base, enabled: true });
+    await new Promise((r) => setTimeout(r, 35));
+    expect(h.sessionSuggest).toHaveBeenCalledTimes(1);
+    expect(h.result.current.suggestion).toBe('');
   });
 
   it('Tab 接受把建议写入输入为草稿（不发送）；Esc 取消置空', async () => {
