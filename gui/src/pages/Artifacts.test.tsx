@@ -40,4 +40,16 @@ describe('ArtifactsTab 产物库分组/搜索', () => {
     fireEvent.change(input, { target: { value: 'no-such' } });
     expect(container.textContent).toMatch(/No matching artifacts|无匹配产物/);
   });
+
+  it('顶部一行:刷新钮 + 搜索框同排;点击刷新重拉产物', async () => {
+    const conn = { artifacts: vi.fn(async () => ({ items: [] as ArtifactRow[] })) } as unknown as Connection;
+    const { container } = render(<ArtifactsTab conn={conn} sessionId="s1" root="/w" />);
+    await waitFor(() => expect(conn.artifacts).toHaveBeenCalledTimes(1));
+    const bar = container.querySelector('.insight-bar')!;
+    expect(bar).not.toBeNull();
+    expect(bar.querySelector('button[aria-label="refresh"]')).not.toBeNull();
+    expect(bar.querySelector('input[aria-label="Search artifacts"]')).not.toBeNull();
+    fireEvent.click(bar.querySelector('button[aria-label="refresh"]')!);
+    await waitFor(() => expect(conn.artifacts).toHaveBeenCalledTimes(2), { timeout: 1500 });
+  });
 });

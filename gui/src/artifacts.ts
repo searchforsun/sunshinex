@@ -49,9 +49,13 @@ export function isDeliverablePath(relPath: string): boolean {
 export function artifactKindLabel(a: Artifact): string {
   if (a.kind === 'url') return t('Website', '网站');
   if (a.kind === 'command') return t('Command', '命令');
-  const ext = extOf(a.path)!;
-  const label = KIND_LABELS[ext]!;
-  return `${t(label.en, label.zh)} · ${ext.toUpperCase()}`;
+  const ext = extOf(a.path);
+  if (ext === undefined) return t('File', '文件');
+  // 声明面不限交付物白名单（历史/自定义路径可含任意扩展名）：未知扩展名回落通用文件类目，不崩
+  const label = hasOwn(KIND_LABELS, ext) ? KIND_LABELS[ext] : undefined;
+  return label === undefined
+    ? `${t('File', '文件')} · ${ext.toUpperCase()}`
+    : `${t(label.en, label.zh)} · ${ext.toUpperCase()}`;
 }
 
 /** 卡面第一行:原始名称(「展示原本的名称」——网址=完整地址,命令=完整命令,

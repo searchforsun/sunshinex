@@ -99,8 +99,8 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
         >
           <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
         </button>
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search todos...', '搜索待办...')} ariaLabel={t('Search todos', '搜索待办')} />
       </div>
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search todos...', '搜索待办...')} ariaLabel={t('Search todos', '搜索待办')} />
       <div className="todo-cards" aria-label="todo cards">
         {view.length === 0 && (
           <BoardEmptyState

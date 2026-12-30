@@ -57,7 +57,13 @@ describe('time-list 日期分组/搜索/时间格式', () => {
     expect(css).toContain('.insight-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 8px max(8px, calc((100% - var(--tab-content-max)) / 2)); overflow: auto; }');
     expect(css).toContain('.sx-date-heading {');
     expect(css).toContain('.sx-date-items { display: flex; flex-direction: column;');
-    expect(css).toContain('.sx-list-search .sx-tree-filter {');
+    expect(css).toContain('.sx-list-search .sx-search-input-wrap { flex: 1 1 auto; min-width: 0; height: var(--sidebar-search-h);');
+    expect(css).toContain('.sx-list-search { flex: 1 1 auto; min-width: 0; margin: 0; }');
+    expect(css).toContain('.insight-bar { display: flex; align-items: center; gap: 6px; flex: none; }');
+    expect(css).toContain('--sidebar-search-h: 36px;');
+    expect(css).toContain('.sx-group-search-bar .sx-search-input-wrap { flex: 1; min-width: 0; height: var(--sidebar-search-h);');
+    expect(css).toContain('.sx-group-search-bar { flex: none; display: flex; align-items: center; padding: 8px max(8px, calc((100% - var(--tab-content-max)) / 2)); }');
+    expect(css).toContain('.sx-group-search .sx-search-modal-list { flex: 1; padding: 0 max(6px, calc((100% - var(--tab-content-max)) / 2)) 8px; }');
     expect(css).toContain('.sx-artifacts-page { height: 100%; overflow-y: auto; padding: 12px max(14px, calc((100% - var(--tab-content-max)) / 2));');
     expect(css).toContain('grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, calc(50% - 5px))), 1fr));');
   });

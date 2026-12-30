@@ -222,6 +222,22 @@ describe('SunxBoardTab(SUNX 总览页 sunx P2 Task 8;P3 Task 3 数据源改向)'
 });
 
 
+describe('SunxBoardTab 顶部行结构', () => {
+  it('第一行=刷新钮+搜索行,第二行=运行中/完成/等待确认等状态统计', async () => {
+    const { conn } = stubConn({ sunxRows: [sunxRow('a', { title: 'Alpha Bot' })] });
+    const { container } = render(<SunxBoardTab conn={conn} />);
+    await waitFor(() => expect(container.querySelectorAll('.sx-sunxboard-card')).toHaveLength(1));
+    const bar = container.querySelector('.sx-sunxboard .insight-bar')!;
+    expect(bar.querySelector('button[aria-label="refresh"]')).not.toBeNull();
+    expect(bar.querySelector('input[aria-label="搜索 Sunx 实例"]')).not.toBeNull();
+    expect(bar.querySelector('.sx-sunxboard-stats')).toBeNull();
+    const stats = container.querySelector('.sx-sunxboard .sx-sunxboard-stats')!;
+    expect(stats).not.toBeNull();
+    expect(stats.closest('.insight-bar')).toBeNull();
+    expect(stats.textContent).toContain('运行中');
+  });
+});
+
 describe('SunxBoardTab 搜索过滤', () => {
   it('顶部搜索过滤卡片(名称/工作区),无匹配显示空态', async () => {
     const { conn } = stubConn({

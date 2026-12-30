@@ -26,6 +26,12 @@ html[data-app-bg] .sx-sidebar {
   border-right-color: var(--border);
   border-right-width: 1px;
 }
+/* 群聊右栏（SUNX 面板/查询群消息）左侧与主列的分割线：透明态保留左缘 1px 全局线 */
+html[data-app-bg] .sx-group-page .sx-sidebar {
+  border-color: transparent;
+  border-left: 1px solid var(--border);
+  border-right-width: 0;
+}
 html[data-app-bg] .sx-menu,
 html[data-app-bg] .sx-main,
 html[data-app-bg] .sx-sidebar,
@@ -312,9 +318,14 @@ html[data-app-bg] .sx-tree-filter {
   background: transparent !important;
   border: 1px solid var(--border);
 }
-/* 群聊查询侧栏首层：关键词输入行去灰底透明透出背景图（边框保留） */
-html[data-app-bg] .sx-group-search .sx-search-input-wrap {
-  background: transparent;
+/* 群聊查询侧栏/列表页搜索行：关键词输入行去底色透明透出背景图（边框保留；!important 压亮色表单底覆写） */
+html[data-app-bg] .sx-group-search .sx-search-input-wrap,
+html[data-app-bg] .sx-list-search .sx-search-input-wrap {
+  background: transparent !important;
+}
+html[data-app-bg] .sx-group-search .sx-search-input-wrap:is(:hover, :focus-within),
+html[data-app-bg] .sx-list-search .sx-search-input-wrap:is(:hover, :focus-within) {
+  background: transparent !important;
 }
 html[data-app-bg] .sx-artifacts-tile {
   background: color-mix(in srgb, var(--fg) 4%, transparent);

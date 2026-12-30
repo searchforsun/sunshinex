@@ -114,8 +114,11 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
   return (
     <div className="insight-tab sx-sunxboard">
       <div className="insight-bar">
-        {/* 顶部全局聚合条(spec §17.3):卡片数据前端推导,零新增后端 */}
-        <span className="sx-sunxboard-stats" role="status" aria-label="sunx board aggregate">
+        <TabRefreshButton onClick={reload} fetching={fetching} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search Sunx instances...', '搜索 Sunx 实例...')} ariaLabel={t('Search Sunx instances', '搜索 Sunx 实例')} />
+      </div>
+      {/* 第二行：顶部全局聚合条(spec §17.3):卡片数据前端推导,零新增后端 */}
+      <span className="sx-sunxboard-stats" role="status" aria-label="sunx board aggregate">
           {/* 状态词汇/图标对齐既有体系:.tb-status-dot 家族=智能体团队板
               同件同尺寸(6px 态点/12px running 转动环);等待确认=CircleHelp(侧栏会话行同件);
               零计数 chip 不显(聚合条降噪) */}
@@ -159,10 +162,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
               {t('Awaiting input', '等待确认')} {agg.awaiting}
             </span>
           )}
-        </span>
-        <TabRefreshButton onClick={reload} fetching={fetching} />
-      </div>
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search Sunx instances...', '搜索 Sunx 实例...')} ariaLabel={t('Search Sunx instances', '搜索 Sunx 实例')} />
+      </span>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {cards !== null && cards.length === 0 && (
         <BoardEmptyState

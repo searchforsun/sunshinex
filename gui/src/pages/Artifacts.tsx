@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArtifactCardView } from './chat/ArtifactsStrip';
 import { artifactKey, artifactKindLabel, artifactTitleOf, type ArtifactRow } from '../artifacts';
 import { t } from '../i18n';
+import { withMinSpin } from '../ui-util';
 import type { Connection } from '../connection';
-import { BoardEmptyState } from '../tabs/tab-bits';
+import { BoardEmptyState, TabRefreshButton } from '../tabs/tab-bits';
 import { groupByDate, ListSearchInput, matchesQuery } from '../tabs/time-list';
 
 /** 产物库页签(spec §6;kind 化):会话级聚合(GET /session/:id/artifacts,
@@ -22,12 +23,14 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
 }): JSX.Element {
   const [items, setItems] = useState<ArtifactRow[] | null>(null);
   const [error, setError] = useState('');
-  const load = useCallback((): void => {
+  const [refreshing, setRefreshing] = useState(false);
+  const load = useCallback((): Promise<void> => {
     if (sessionId === '') {
       setItems([]);
-      return;
+      setError('');
+      return Promise.resolve();
     }
-    conn
+    return conn
       .artifacts(sessionId)
       .then((r) => {
         setItems(r.items);
@@ -36,8 +39,13 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
       // 错误已在 then 第二参落态;尾随 catch 仅防 setError/then 链本身抛错外溢
       .catch(() => {});
   }, [conn, sessionId]);
+  const refresh = (): void => {
+    if (refreshing) return;
+    setRefreshing(true);
+    void withMinSpin(load()).finally(() => setRefreshing(false));
+  };
   useEffect(() => {
-    load();
+    void load();
   }, [load, refreshNonce]);
 
   const [query, setQuery] = useState('');
@@ -49,7 +57,10 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
   const empty = items !== null && items.length === 0;
   return (
     <div className="sx-artifacts-page">
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search artifacts...', '搜索产物...')} ariaLabel={t('Search artifacts', '搜索产物')} />
+      <div className="insight-bar">
+        <TabRefreshButton onClick={refresh} fetching={refreshing} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search artifacts...', '搜索产物...')} ariaLabel={t('Search artifacts', '搜索产物')} />
+      </div>
       {error !== '' && <div className="sx-artifacts-empty">{error}</div>}
       {error === '' && items === null && <div className="sx-artifacts-empty">{t('Loading...', '加载中...')}</div>}
       {empty && (

@@ -178,8 +178,8 @@ export function BgTasksTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search background tasks...', '搜索后台命令...')} ariaLabel={t('Search background tasks', '搜索后台命令')} />
       </div>
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search background tasks...', '搜索后台命令...')} ariaLabel={t('Search background tasks', '搜索后台命令')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {rows.length === 0 && (
@@ -389,8 +389,8 @@ export function MemoryTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search memories...', '搜索记忆...')} ariaLabel={t('Search memories', '搜索记忆')} />
       </div>
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search memories...', '搜索记忆...')} ariaLabel={t('Search memories', '搜索记忆')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {root === '' && (
@@ -563,8 +563,8 @@ export function LearnedSkillsTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search learned skills...', '搜索学习技能...')} ariaLabel={t('Search learned skills', '搜索学习技能')} />
       </div>
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search learned skills...', '搜索学习技能...')} ariaLabel={t('Search learned skills', '搜索学习技能')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {root === '' && (
@@ -804,8 +804,8 @@ export function SubagentsTab({
             onClick={() => setNewExtOpen(true)}
           />
         )}
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search subagents...', '搜索子智能体...')} ariaLabel={t('Search subagents', '搜索子智能体')} />
       </div>
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search subagents...', '搜索子智能体...')} ariaLabel={t('Search subagents', '搜索子智能体')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {newExtOpen && (

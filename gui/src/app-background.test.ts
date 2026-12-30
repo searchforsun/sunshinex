@@ -107,6 +107,11 @@ describe('app-background 层级策略', () => {
       /html\[data-app-bg\] \.sx-main,\s*html\[data-app-bg\] \.sx-sidebar \{[^}]*border-color: transparent;[^}]*border-right-color: var\(--border\);[^}]*border-right-width: 1px;/,
     );
   });
+  it('群聊 SUNX/查询侧栏透明态保留左侧 1px 分割线；查询/列表搜索框透明适配', () => {
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-group-page \.sx-sidebar \{[^}]*border-color: transparent;[^}]*border-left: 1px solid var\(--border\);[^}]*border-right-width: 0;/);
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-group-search \.sx-search-input-wrap,\r?\nhtml\[data-app-bg\] \.sx-list-search \.sx-search-input-wrap \{[^}]*background: transparent !important;/);
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-group-search \.sx-search-input-wrap:is\(:hover, :focus-within\),\r?\nhtml\[data-app-bg\] \.sx-list-search \.sx-search-input-wrap:is\(:hover, :focus-within\) \{[^}]*background: transparent !important;/);
+  });
   it('画布/页面/代码井/编辑器显示背景；模态/浮层/终端/Web/挂起卡保持不透明', () => {
     for (const sel of ['.sx-menu', '.sx-main', '.sx-sidebar', '.sx-tabbody', '.sx-group-page', '.sx-schedules-layer', '.sx-settings-overlay']) {
       expect(css).toContain(`html[data-app-bg] ${sel}`);

@@ -21,6 +21,9 @@ describe('产物分类器与标签', () => {
     expect(artifactKindLabel({ kind: 'file', path: 'deck.pptx', source: 'write' })).toBe('Slides · PPTX');
     expect(artifactKindLabel({ kind: 'url', url: 'http://localhost:7788', source: 'tool' })).toBe('Website');
     expect(artifactKindLabel({ kind: 'command', command: 'python main.py', source: 'tool' })).toBe('Command');
+    // 非交付物扩展名/无扩展名路径不得抛错(全局搜索会扫描全部历史产物)
+    expect(artifactKindLabel({ kind: 'file', path: 'src/index.ts', source: 'tool' })).toBe('File · TS');
+    expect(artifactKindLabel({ kind: 'file', path: 'README', source: 'tool' })).toBe('File');
   });
   it('artifactTitleOf:title 优先,缺省 file=基名/url=主机+路径/command=首段', () => {
     expect(artifactTitleOf({ kind: 'file', path: 'docs/a.md', source: 'write' })).toBe('a.md');

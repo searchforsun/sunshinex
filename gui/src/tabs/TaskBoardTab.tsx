@@ -404,12 +404,15 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce]);
-  const bar = onRefresh !== undefined && (
+  const bar = (
     <div className="insight-bar tb-board-bar">
-      <button type="button" className="sx-changes-act" aria-label="refresh" data-tip={refreshing ? t('Refreshing...', '刷新中...') : t('Refresh', '刷新')} disabled={refreshing} onClick={refresh}>
-        <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
-      </button>
+      {onRefresh !== undefined && (
+        <button type="button" className="sx-changes-act" aria-label="refresh" data-tip={refreshing ? t('Refreshing...', '刷新中...') : t('Refresh', '刷新')} disabled={refreshing} onClick={refresh}>
+          <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
+        </button>
+      )}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search agent teams...', '搜索智能体团队...')} ariaLabel={t('Search agent teams', '搜索智能体团队')} />
     </div>
   );
   useEffect(() => {
@@ -488,7 +491,6 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
   return (
     <div className="insight-tab">
       {bar}
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search agent teams...', '搜索智能体团队...')} ariaLabel={t('Search agent teams', '搜索智能体团队')} />
       <div className="taskboard-cards" aria-label="agent teams" ref={rootRef}>
         {isEmpty && (
           <BoardEmptyState

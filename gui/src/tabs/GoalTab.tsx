@@ -164,8 +164,8 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
         >
           <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
         </button>
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search goals...', '搜索目标...')} ariaLabel={t('Search goals', '搜索目标')} />
       </div>
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search goals...', '搜索目标...')} ariaLabel={t('Search goals', '搜索目标')} />
       <div className="goal-cards" aria-label="goal cards">
         {list.length === 0 && (
           <BoardEmptyState title={t('No goals yet', '暂无目标')} hint={t('Use /goal to set an objective; its verification rounds will appear here.', '使用 /goal 设定目标后，每轮执行与验收会显示在这里。')} />

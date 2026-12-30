@@ -37,8 +37,8 @@ export function PlansTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search plans...', '搜索计划...')} ariaLabel={t('Search plans', '搜索计划')} />
       </div>
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search plans...', '搜索计划...')} ariaLabel={t('Search plans', '搜索计划')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {data !== null && data.length === 0 && (
         <BoardEmptyState title={t('No plans yet', '还没有计划')} hint={t('Plans from the agent will appear here.', '智能体生成的计划会显示在这里。')} />

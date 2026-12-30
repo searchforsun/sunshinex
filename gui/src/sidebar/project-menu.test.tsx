@@ -332,6 +332,23 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     expect(onOpenSchedule).toHaveBeenCalledWith('job1');
   });
 
+  it('全局最近产物含未知扩展名/无扩展名路径时正常渲染(不因标签查询抛错白屏)', async () => {
+    const conn = makeConn();
+    conn.recentArtifacts = vi.fn(async () => ({
+      items: [
+        { kind: 'file', path: 'src/app.ts', source: 'tool', runSeq: 2, root: 'D:/w/p1', journalId: 'j1', updatedAt: FIXED_TS },
+        { kind: 'file', path: 'Makefile', source: 'tool', runSeq: 1, root: 'D:/w/p1', journalId: 'j1', updatedAt: FIXED_TS },
+      ],
+    })) as never;
+    renderMenu(conn, { onOpenArtifact: vi.fn() });
+    await screen.findByText('p1');
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('app.ts'));
+    const modal = document.querySelector('.sx-search-modal')!;
+    expect(modal.textContent).toContain('Makefile');
+    expect(modal.textContent).toContain('File · TS');
+  });
+
   it('聚合搜索全局最近产物:分类直达、点击回调 onOpenArtifact 并收口', async () => {
     const conn = makeConn();
     const row = {

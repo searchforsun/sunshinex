@@ -73,7 +73,7 @@ export function groupByDate<T>(items: readonly T[], tsOf: (item: T) => number, n
   return [...buckets.values()].sort((a, b) => b.sort - a.sort).map(({ key, label, items: groupItems }) => ({ key, label, items: groupItems }));
 }
 
-/** 列表页顶部搜索过滤框（复用 .sx-tree-filter 雾面样式；Esc/清除钮清空） */
+/** 列表页顶部搜索过滤框（复用查询群消息同款 .sx-search-input-wrap 皮肤与高度；Esc/清除钮清空） */
 export function ListSearchInput({ value, onChange, placeholder, ariaLabel }: {
   readonly value: string;
   readonly onChange: (v: string) => void;
@@ -82,8 +82,8 @@ export function ListSearchInput({ value, onChange, placeholder, ariaLabel }: {
 }): JSX.Element {
   return (
     <div className="sx-list-search">
-      <div className="sx-tree-filter">
-        <Search size={14} strokeWidth={1.75} aria-hidden="true" />
+      <div className="sx-search-input-wrap">
+        <Search size={14} strokeWidth={1.75} aria-hidden="true" className="sx-search-glyph" />
         <input
           aria-label={ariaLabel}
           value={value}
