@@ -8,7 +8,7 @@ import { seatOfWebContents, seatsOfBrowserKey } from './tabs/WebTabPool';
 import type { WebPoolItem } from './tabs/WebTabPool';
 import { registryProbe, tabEntry } from './tabs/registry';
 import { REFRESHABLE_TAB_TYPES } from './tabs/sidebar-refresh';
-import { ensureSession, openTab, closeTab, setActive, cycleTab, reorderTab, setCollapsed, patchTurndiffAddressing, reopenClosed, addSideDismissed, WELCOME_TAB_SEAT } from './tabs/tab-state';
+import { ensureSession, openTab, closeTab, setActive, cycleTab, reorderTab, setCollapsed, patchTurndiffAddressing, reopenClosed, addSideDismissed, replaceTab, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import type { TabStates, TabTypeId, TabParams } from './tabs/tab-state';
 import { usePtyRegistry } from './use-pty-registry';
 import { useSideChats } from './use-side-chats';
@@ -57,6 +57,8 @@ export function useAppTabs(opts: {
   tabCloseActiveStable: () => void;
   panelRefreshNonce: number | undefined;
   openTabInSession: (type: TabTypeId, params?: TabParams) => void;
+  /** 新标签页选型原地转换(New Tab → 目标页签,保持页签条位置;空态直显走 openTabInSession 常规开签) */
+  openFromNewTab: (newTabUid: string, type: TabTypeId, params?: TabParams) => void;
   openDiffTab: (callId: string, path: string) => void;
   openTurndiffTab: (run: number, path: string) => void;
   openAgentTab: (label: string, agentTitle?: string, task?: string, focusTaskId?: string, activityKey?: string) => void;
@@ -72,7 +74,7 @@ export function useAppTabs(opts: {
   openTabType: (type: TabTypeId) => void;
   openTabLit: (type: TabTypeId) => void;
   openArtifactsTab: () => void;
-  hiddenMenuIds: ReadonlySet<string> | undefined;
+  hiddenTabIds: ReadonlySet<string> | undefined;
   closeTabInSession: (uid: string) => void;
   closeDockTab: (uid: string) => void;
   handlePtyAllocated: ReturnType<typeof usePtyRegistry>['handlePtyAllocated'];
@@ -129,7 +131,7 @@ export function useAppTabs(opts: {
     if (uid !== null && uid !== undefined) closeTabInSession(uid);
   });
 
-  /** G8a 开标签(会话内):Chat write 工具 path 按钮 / 标签条「+」菜单共用——判重聚焦经
+  /** G8a 开标签(会话内):Chat write 工具 path 按钮与新标签页类型卡共用——判重聚焦经
    *  tab-state(同目标重开=聚焦既有,单例类型单份)。G14.211 useCallback+sessionRef 零依赖
    *  稳定:内联闭包随 App 渲染换新,击穿 ChatEntryView memo——点一次文件=全列表重渲染闪帧
    *  (正文抖动源之一);sessionRef 恒同步 openSessionId,无过期闭包面 */
@@ -154,6 +156,18 @@ export function useAppTabs(opts: {
     // isWelcome 必入依赖:进欢迎页不清 openSessionId——chat→welcome 若 openSessionId 不变,
     // 本回调不重建,闭包滞留聊天页 isWelcome=false,落座写成会话座(渲染层读 '@welcome' 恒空)
   }, [openSessionId, isWelcome]);
+  /** 新标签页原地转换(「点击打开这个新标签页原地变成对应页签」):
+   *  replaceTab 保持位置替换;sidechat 走空白草稿页同 openTabInSession 判重;agents 门禁同菜单;
+   *  terminal 等带 mintParams 的类型照旧铸唯一实例(同新标签页类型卡每次新开终端语义) */
+  const openFromNewTab = useCallback((newTabUid: string, type: TabTypeId, params?: TabParams): void => {
+    if (type === 'newtab') return;
+    if (type === 'agents' && !agentTeamsOn) return;
+    const seat = isWelcome ? WELCOME_TAB_SEAT : openSessionId;
+    const p2 = params !== undefined && Object.keys(params).length > 0 ? params : (tabEntry(type).mintParams?.() ?? {});
+    setTabStates((st) => replaceTab(st, seat, newTabUid, type, p2, probe));
+    if (REFRESHABLE_TAB_TYPES.has(type)) setPanelRefreshNonce(Date.now());
+    setTabStates((st) => setCollapsed(st, seat, false));
+  }, [isWelcome, openSessionId, agentTeamsOn, probe]);
   // 「写入/编辑跳转复用本轮 diff 页签,不再跳审查页」:write/edit 工具行跳转
   // (callId 寻址)与轮尾改动条(run+path 寻址)统一开 turndiff 单文件页签;'diff' 型保留=审查页
   // 空入参守卫(「去掉本轮空页签入口」):无 callId 且无 path 的裸开=「没有可展示的内容」死页签,不开
@@ -243,7 +257,7 @@ export function useAppTabs(opts: {
     openTabInSession(type, {});
   }, [openTabInSession, agentTeamsOn]);
   /** 顶栏计数钮开签(「点击顶部的后台任务/待办/计划书/团队任务等触发点也要
-   *  高亮」):开签后点亮面板**第一行**——顶栏钮=跳转触发点(区别于 + 菜单/命令面板手动开签);
+   *  高亮」):开签后点亮面板**第一行**——顶栏钮=跳转触发点(区别于新标签页类型卡/命令面板手动开签);
    *  无行面页签(diff)轮询自然过期零副作用 */
   const openTabLit = useCallback((type: TabTypeId): void => {
     openTabType(type);
@@ -252,7 +266,8 @@ export function useAppTabs(opts: {
   const openArtifactsTab = useCallback((): void => {
     openTabInSession('artifacts', {});
   }, [openTabInSession]);
-  const hiddenMenuIds = useMemo(
+  /** 新标签页隐藏类型门禁(agentTeams 关闭时藏 agents) */
+  const hiddenTabIds = useMemo(
     () => (agentTeamsOn ? undefined : new Set<string>(['agents'])),
     [agentTeamsOn],
   );
@@ -314,9 +329,9 @@ export function useAppTabs(opts: {
   return {
     startSideChat, sideGoals, setSideGoals, upgradeSideChat, sideListing, sideReleased,
     tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, tabCloseActiveStable,
-    panelRefreshNonce, openTabInSession, openDiffTab, openTurndiffTab, openAgentTab, leaderFocus, openLeaderBubble, openWebTab,
+    panelRefreshNonce, openTabInSession, openFromNewTab, openDiffTab, openTurndiffTab, openAgentTab, leaderFocus, openLeaderBubble, openWebTab,
     sunxPeerFocus, focusSunxPeer, clearSunxPeerFocus,
-    openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenMenuIds, closeTabInSession, closeDockTab,
+    openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenTabIds, closeTabInSession, closeDockTab,
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
   };
 }

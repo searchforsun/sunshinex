@@ -320,12 +320,14 @@ html[data-app-bg] .sx-artifacts-tile {
   background: color-mix(in srgb, var(--fg) 4%, transparent);
   box-shadow: inset 0 0 0 1px var(--border);
 }
-/* 右栏零标签空态快捷卡：去掉整块灰底，改透明 + 1px 细边透出背景图，hover 轻微提亮 */
-html[data-app-bg] .sx-tab-empty-card {
+/* 新标签页类型卡/最近剪影卡：去掉整块灰底，改透明 + 1px 细边透出背景图，hover 轻微提亮 */
+html[data-app-bg] .sx-newtab-card,
+html[data-app-bg] .sx-newtab-recent-card {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--border);
 }
-html[data-app-bg] .sx-tab-empty-card:hover {
+html[data-app-bg] .sx-newtab-card:hover,
+html[data-app-bg] .sx-newtab-recent-card:hover {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 /* 终端：dock 条/画布容器透明，xterm 透明主题（allowTransparency + theme 透明底）；页签改名编辑框编辑态同样透明 */

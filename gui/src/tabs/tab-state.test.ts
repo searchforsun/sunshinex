@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  emptyTabSession, ensureSession, openTab, closeTab, cycleTab,
+  emptyTabSession, ensureSession, openTab, closeTab, cycleTab, replaceTab, parseTabSession,
   setCollapsed, setWidth, DEFAULT_TAB_WIDTH, disambiguateTabTitles, reopenClosed, rewindSeat, adoptStaleSeats, stripTabType, type SingletonProbe,
 } from './tab-state';
 
@@ -207,5 +207,49 @@ describe('adoptStaleSeats(同档换座收口)', () => {
     const s = { r1: seatWith('a'), r2: seatWith('b') };
     expect(adoptStaleSeats(s, ['r1'], 'r2')).toEqual({ r2: s.r2 });
     expect(adoptStaleSeats(s, ['zz', 'r2'], 'r2')).toBe(s);
+  });
+});
+
+
+describe('replaceTab(新标签页原地转换)', () => {
+  it('原地同索引替换:保持页签条位置,类型/参数换成目标,新 uid 置活动', () => {
+    let s = ensureSession({}, 's1', probe);
+    s = openTab(s, 's1', 'file', { path: 'a.ts' }, probe);
+    s = openTab(s, 's1', 'newtab', {}, probe);
+    s = openTab(s, 's1', 'tasks', {}, probe);
+    expect(s.s1.tabs.map((t) => t.uid)).toEqual(['file:a.ts', 'newtab:', 'tasks:']);
+    s = replaceTab(s, 's1', 'newtab:', 'web', { url: 'example.com' }, probe);
+    expect(s.s1.tabs.map((t) => t.type)).toEqual(['file', 'web', 'tasks']);
+    expect(s.s1.tabs[1]!.uid).toBe('web:example.com');
+    expect(s.s1.tabs[1]!.params).toEqual({ url: 'example.com' });
+    expect(s.s1.activeUid).toBe('web:example.com');
+  });
+
+  it('目标同判重键已存在:newtab 退场并聚焦既有,既有 params 刷新(openTab 同口径)', () => {
+    let s = ensureSession({}, 's1', probe);
+    s = openTab(s, 's1', 'file', { path: 'a.ts', line: 1 }, probe);
+    s = openTab(s, 's1', 'newtab', {}, probe);
+    s = replaceTab(s, 's1', 'newtab:', 'file', { path: 'a.ts', line: 9 }, probe);
+    expect(s.s1.tabs).toHaveLength(1);
+    expect(s.s1.tabs[0]!.uid).toBe('file:a.ts');
+    expect(s.s1.tabs[0]!.params.line).toBe(9);
+    expect(s.s1.activeUid).toBe('file:a.ts');
+  });
+
+  it('目标单例已在席(tasks):newtab 退场聚焦既有;旧 uid 不在席退回 openTab 追加', () => {
+    let s = ensureSession({}, 's1', probe);
+    s = openTab(s, 's1', 'tasks', {}, probe);
+    s = openTab(s, 's1', 'newtab', {}, probe);
+    s = replaceTab(s, 's1', 'newtab:', 'tasks', {}, probe);
+    expect(s.s1.tabs.map((t) => t.uid)).toEqual(['tasks:']);
+    expect(s.s1.activeUid).toBe('tasks:');
+    const missing = replaceTab(s, 's1', 'newtab:missing', 'web', { url: 'https://x.dev' }, probe);
+    expect(missing.s1.tabs.map((t) => t.uid)).toEqual(['tasks:', 'web:https://x.dev']);
+    expect(missing.s1.activeUid).toBe('web:https://x.dev');
+  });
+
+  it('盘档消毒保留 newtab 类型(重启后新标签页不丢)', () => {
+    const parsed = parseTabSession({ v: 1, tabs: [{ uid: 'newtab:', type: 'newtab', params: {}, createdAt: 5 }], activeUid: 'newtab:', collapsed: false, width: 520, recentClosed: [] });
+    expect(parsed?.tabs.map((t) => t.type)).toEqual(['newtab']);
   });
 });

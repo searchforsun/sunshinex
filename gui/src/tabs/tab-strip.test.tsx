@@ -13,7 +13,7 @@ const base = {
 describe('TAB_REGISTRY(G8a 两类 + G8b terminal + G8d diff/agents/web)', () => {
   it('注册 file/diff/turndiff/tasks/agents/terminal/web + G10 context/bgtasks/memory;file 按 path、diff 按 callId、turndiff 按 run:path|callId、terminal 按 nonce 判重多实例,tasks/agents 单例,web 按 url 判重多实例', () => {
     expect(TAB_REGISTRY.map((e) => e.id)).toEqual([
-      'file', 'diff', 'turndiff', 'tasks', 'goal', 'plans', 'agents', 'agent', 'bgtasks', 'subagents', 'memory', 'learned', 'terminal', 'web', 'sidechat', 'artifacts', 'sunxboard',
+      'file', 'diff', 'turndiff', 'tasks', 'goal', 'plans', 'agents', 'agent', 'bgtasks', 'subagents', 'memory', 'learned', 'terminal', 'web', 'sidechat', 'artifacts', 'sunxboard', 'newtab',
     ]); // G14.29:+ sidechat(尾插保位置型断言);G14.164:+ agent(子智能体只读页,菜单不列);2026-12-26:+ goal(/goal 目标页签,tasks 后邻位——同待办/目标会话域)
     // 2026-11-04:+ plans(计划页签,tasks 后邻位——同待办/计划域)
     // 2026-10-31:+ learned(学习技能,memory 后邻位);directory 页签退役(2026-10-27 目录树挪入左菜单 dirview,注册表除名)
@@ -60,6 +60,10 @@ describe('TAB_REGISTRY(G8a 两类 + G8b terminal + G8d diff/agents/web)', () => 
     expect(terminal.resolveKey({ nonce: 't1' })).toBe('t1');
     expect(terminal.resolveKey({})).toBe('');
     expect(terminal.title({})).toBe('Terminal');
+    const newtab = TAB_REGISTRY.find((e) => e.id === 'newtab')!;
+    expect(newtab.singleton).toBe(true);
+    expect(newtab.resolveKey({})).toBe('');
+    expect(newtab.title({})).toBe('New tab');
     const web = TAB_REGISTRY.find((e) => e.id === 'web')!;
     expect(web.group).toBe('tools');
     expect(web.singleton).toBe(false);
@@ -116,77 +120,12 @@ describe('TabStrip(spec §1 标签条)', () => {
     expect(document.querySelector('.sx-tab .sx-tab-fav')).toBeNull();
   });
 
-  it('「+」弹类型菜单,选中回调 onOpenType(折叠钮已迁右上窗控簇);弹层 portal→body 置顶', () => {
+  it('「+」不再弹下拉菜单:点击直接回调 onOpenType("newtab")(2026-12-30 裁定)', () => {
     const handlers = { ...base };
     render(<TabStrip {...handlers} tabs={[]} activeUid={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    const menu = screen.getByRole('menu', { name: 'new tab types' });
-    expect(menu.parentElement).toBe(document.body);
-    expect((menu as HTMLElement).style.zIndex).toBe('200');
-    fireEvent.click(screen.getAllByRole('menuitem', { name: /Todos|待办/ })[0]);
-    expect(handlers.onOpenType).toHaveBeenCalledWith('tasks');
-  });
-
-  it('「+」菜单高度按视口余量自适应（不再被固定 480px 卡出滚动条；应用高度不足才限高）', () => {
-    const orig = window.innerHeight;
-    try {
-      render(<TabStrip {...base} tabs={[]} activeUid={null} />);
-      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-      const menu = screen.getByRole('menu', { name: 'new tab types' }) as HTMLElement;
-      const initialMax = parseFloat(menu.style.maxHeight);
-      expect(initialMax).toBeGreaterThan(480);
-      // 应用高度变小（无法完整显示菜单）→ maxHeight 跟随 shrink，由 overflow-y:auto 兜底滚动
-      Object.defineProperty(window, 'innerHeight', { value: 260, configurable: true, writable: true });
-      fireEvent(window, new Event('resize'));
-      const shrunk = parseFloat(menu.style.maxHeight);
-      expect(shrunk).toBeLessThanOrEqual(260);
-      expect(shrunk).toBeGreaterThanOrEqual(120);
-    } finally {
-      Object.defineProperty(window, 'innerHeight', { value: orig, configurable: true, writable: true });
-    }
-  });
-
-  it('2026-11-17 欢迎页普通态不渲染「更多」行(欢迎页分支不消费 showMore,死控件收口)', () => {
-    render(<TabStrip {...base} tabs={[]} activeUid={null} welcomeOnly />);
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    expect(screen.queryByRole('menuitem', { name: /More|更多/ })).toBeNull();
-  });
-
-  it('2026-11-17 普通态菜单:常驻四项保持原菜单序,「显示更多」居末且带变暗类', () => {
-    render(<TabStrip {...base} tabs={[]} activeUid={null} />);
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    const labels = screen.getAllByRole('menuitem').map((el) => el.textContent);
-    expect(labels).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', 'Show more']);
-    expect(screen.getByRole('menuitem', { name: 'Show more' }).classList.contains('sx-menuitem-more')).toBe(true);
-    // 点显示更多:常驻四项仍固定在前,其余八项按原序补在其后,末行文案转「收起」
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Show more' }));
-    const expanded = screen.getAllByRole('menuitem').map((el) => el.textContent);
-    expect(expanded).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', 'Review', 'Goal', 'Plans', 'Agent teams', 'Background commands', 'Subagents', 'Memory', 'Learned skills', 'Terminal', 'Show less']); // 2026-12-07 页签拆分:后台任务→后台命令+子智能体两页;2026-12-26:+ Goal(/goal 目标页签)
-  });
-
-  it('2026-12-28 「+」类型菜单按作用分组横线:常驻常用|审查与规划|智能体与后台|记忆与学习|终端,控制项独立一组', () => {
-    render(<TabStrip {...base} tabs={[]} activeUid={null} />);
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    const menu = screen.getByRole('menu', { name: 'new tab types' });
-    const seq = (): string[] => [...menu.children].map((el) => (el.classList.contains('sx-menu-divider') ? '---' : el.textContent ?? ''));
-    // 折叠态:常驻四项后横线隔开「显示更多」
-    expect(seq()).toEqual(['Artifacts', 'Todos', 'Side chat', 'Browser', '---', 'Show more']);
-    expect(menu.querySelectorAll('[role="separator"]').length).toBe(1);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Show more' }));
-    expect(seq()).toEqual([
-      'Artifacts', 'Todos', 'Side chat', 'Browser',
-      '---',
-      'Review', 'Goal', 'Plans',
-      '---',
-      'Agent teams', 'Background commands', 'Subagents',
-      '---',
-      'Memory', 'Learned skills',
-      '---',
-      'Terminal',
-      '---',
-      'Show less',
-    ]);
-    expect(menu.querySelectorAll('.sx-menu-divider[role="separator"]').length).toBe(5);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(handlers.onOpenType).toHaveBeenCalledWith('newtab');
   });
 
   it('+ 在滚区内跟末签;宽裕不钉 is-pinned', () => {

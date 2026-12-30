@@ -1,6 +1,6 @@
 import { memo, useCallback, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { GitCompare, Globe, MessageCircle, PanelLeft, SquareTerminal, type LucideIcon } from 'lucide-react';
+import { PanelLeft } from 'lucide-react';
 import { t, t as tLabel } from './i18n';
 import { CHAT_MAX_EVENT, chatMaxFor } from './thread-width';
 import type { Connection, ConnectionState, SnapshotResponse } from './connection';
@@ -24,6 +24,7 @@ import {
   type EntityRef,
 } from './components/entity-ref';
 import { TabStrip } from './tabs/TabStrip';
+import { NewTabPage } from './tabs/NewTabPage';
 import { WebTabPool, poolKey, type WebPoolItem } from './tabs/WebTabPool';
 import { IS_SHELL, WindowControls } from './window-shell';
 import { tabEntry } from './tabs/registry';
@@ -64,12 +65,6 @@ type PtyRegistryReturn = ReturnType<typeof usePtyRegistry>;
 type NavReturn = ReturnType<typeof useNavHistory>;
 type CollapseReturn = ReturnType<typeof useCollapseTransition>;
 type ChatMemT = ReturnType<typeof useChatMemory>;
-
-/** 空态快捷入口 id 序列(按模式定死;终端/审查普通态不上快捷入口) */
-export function emptyTabCardIds(welcome: boolean, dev: boolean): readonly string[] {
-  if (welcome) return dev ? ['terminal', 'web'] : ['web'];
-  return dev ? ['diff', 'web', 'terminal', 'side'] : ['web', 'side'];
-}
 
 export interface AppShellPanesProps {
   openDirectoryPath: AppLinksReturn['openDirectoryPath'];
@@ -195,7 +190,7 @@ export interface AppShellPanesProps {
   tabOpenTypeStable: (t: TabTypeId) => void;
   tabCycleStable: (d: 1 | -1) => void;
   tabReopenClosedStable: (i: number) => void;
-  hiddenMenuIds: ReadonlySet<string> | undefined;
+  hiddenTabIds: ReadonlySet<string> | undefined;
   tabCloseActiveStable: () => void;
   tabBodyRef: MutableRefObject<HTMLDivElement | null>;
   welcomePicked: string;
@@ -203,6 +198,8 @@ export interface AppShellPanesProps {
   isWelcome: boolean;
   services: AppServicesReturn['services'];
   openTabInSession: (type: TabTypeId, params?: TabParams) => void;
+  /** 新标签页页签内选型原地转换(New Tab → 目标页签) */
+  openFromNewTab: (newTabUid: string, type: TabTypeId, params?: TabParams) => void;
   closeTabInSession: (uid: string) => void;
   openMemoryTab: AppLinksReturn['openMemoryTab'];
   openLearnedTab: AppLinksReturn['openLearnedTab'];
@@ -293,7 +290,7 @@ export const TabPaneSlot = memo(function TabPaneSlot(props: TabPaneSlotProps): J
  *  宿主保留:全部状态/回调装配与非 JSX effects。 */
 export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   const {
-    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, mainHidden, setMainHidden, tabState, menuFloating, menuClosed, menuSyncing, drawerCoversControls, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, subagentCounts, projection, setTodoBatches, setGoals, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, showOpMessage, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenMenuIds, tabCloseActiveStable, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, openSessionByIdStable, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, subagentFocus, subagentRows, setSubagentRows, panelRefreshNonce, catalogTick, dev, opError, opErrorTone, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
+    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, mainHidden, setMainHidden, tabState, menuFloating, menuClosed, menuSyncing, drawerCoversControls, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, subagentCounts, projection, setTodoBatches, setGoals, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, showOpMessage, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenTabIds, tabCloseActiveStable, openFromNewTab, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, openSessionByIdStable, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, subagentFocus, subagentRows, setSubagentRows, panelRefreshNonce, catalogTick, dev, opError, opErrorTone, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
   } = props;
 
   /** $/# 点击跳转注册（「普通会话 $/# 仍点不开侧栏」根修）：注册上移 App 壳层,
@@ -771,7 +768,6 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               tabs={tabState.tabs}
               activeUid={tabState.activeUid}
               disabled={page !== 'chat' && page !== 'welcome'}
-              welcomeOnly={isWelcome}
               projectName={projectNameOfOpenRoot}
               onSelect={tabSelectStable}
               onReorder={tabReorderStable}
@@ -780,7 +776,6 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               onCycle={tabCycleStable}
               recentClosed={tabState.recentClosed}
               onReopenClosed={tabReopenClosedStable}
-              hiddenMenuIds={hiddenMenuIds}
               onCloseActive={tabCloseActiveStable}
               // 主区覆盖开关:停靠右栏在场才渲染(浮窗抽屉态不传=按钮消失)
               mainToggle={sidebarFloating ? undefined : mainToggleSlot}
@@ -800,17 +795,29 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                   >
                     {/* 二期分包:标签体 lazy——Suspense 骨架承接首开 chunk 加载 */}
                     <Suspense fallback={<TabSkeleton />}>
-                    {isWelcome && !['file', 'web', 'terminal', 'sunxboard'].includes(t.type) ? (
+                    {isWelcome && !['file', 'web', 'terminal', 'sunxboard', 'newtab'].includes(t.type) ? (
                       /* 欢迎页全局草稿:会话绑定型页签(待办/审查/智能体/上下文等)在无会话
                           草稿座不渲染内容——首个输入建席迁移后自动可用。修正:
                           判定按页面(isWelcome)不按 openSessionId 空——进欢迎页不清
-                          openSessionId,开过会话再回欢迎页此条件恒假,浏览器/终端卡与 + 菜单全灭。
+                          openSessionId,开过会话再回欢迎页此条件恒假,浏览器/终端卡与「+」新标签页全灭。
                           'sunxboard' 应用级(数据自拉全量 sunx 实例)不绑会话,
                           欢迎页座同渲染(看板钮从侧栏/欢迎页都可进总览) */
                       <div className="sx-tab-empty">
                         <div className="sx-tab-empty-title">{tLabel('Available after a session starts', '会话开始后可用')}</div>
                         <div className="sx-tab-empty-sub">{tLabel('This panel is session-bound. Send a message to bind the draft sidebar to a session.', '此面板绑定会话。发送一条消息即可把当前草稿侧栏绑定到会话。')}</div>
                       </div>
+                    ) : t.type === 'newtab' ? (
+                      // 新标签页:专属渲染(需 tabState.tabs/recentClosed/isWelcome 等上下文);点击原地替换本签
+                      <NewTabPage
+                        isWelcome={isWelcome}
+                        dev={dev}
+                        hiddenTabIds={hiddenTabIds}
+                        tabs={tabState.tabs}
+                        recentClosed={tabState.recentClosed}
+                        onOpenType={(type) => openFromNewTab(t.uid, type)}
+                        onOpenWeb={(url) => openFromNewTab(t.uid, 'web', { url })}
+                        onOpenFile={(path) => openFromNewTab(t.uid, 'file', { path })}
+                      />
                     ) : t.type === 'web' ? (
                       // 浏览器页签体=占位框:webview 常驻在应用根的页签池(WebTabPool),按此框对位显示
                       <div className="sx-webslot" style={{ height: '100%' }} />
@@ -870,28 +877,17 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               <ChatScrollbar key={activeTab.uid} containerRef={tabBodyRef} />
             )}
             {(page === 'chat' || page === 'welcome') && !tabState.collapsed && activeTab === null && (
-              // G14.27 零标签空态=Codex 推荐项:标题+副题+常用页卡(点击即开,不再默认开任务页);
-              <div className="sx-tab-empty">
-                <div className="sx-tab-empty-title">{t('Open tabs', '打开标签页')}</div>
-                <div className="sx-tab-empty-sub">{t('Choose tabs to open in the side panel.', '选择要在侧边面板中打开的标签。')}</div>
-                <div className="sx-tab-empty-cards">
-                  {emptyTabCardIds(isWelcome, dev).map((key) => {
-                    const cards: Record<string, [LucideIcon, string, () => void]> = {
-                      web: [Globe, t('Browser', '浏览器'), (): void => openTabInSession('web')],
-                      terminal: [SquareTerminal, t('Terminal', '终端'), (): void => openTabInSession('terminal')],
-                      side: [MessageCircle, t('Side chat', '辅助对话'), (): void => startSideChat()],
-                      diff: [GitCompare, t('Review', '审查'), (): void => openTabInSession('diff')],
-                    };
-                    const [Icon, label, onClick] = cards[key]!;
-                    return (
-                      <button key={key} type="button" className="sx-tab-empty-card" onClick={onClick}>
-                        <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              // 空侧栏直接显示「新标签页」(2026-12-30 裁定:去掉旧快捷入口页;点选走常规开签,不经页签替换)
+              <NewTabPage
+                isWelcome={isWelcome}
+                dev={dev}
+                hiddenTabIds={hiddenTabIds}
+                tabs={tabState.tabs}
+                recentClosed={tabState.recentClosed}
+                onOpenType={tabOpenTypeStable}
+                onOpenWeb={openWebTab}
+                onOpenFile={openFileTab}
+              />
             )}
             {(page === 'chat' || page === 'welcome') && !tabState.collapsed && <div className="sx-resizer" onMouseDown={startResize} />}
           </aside>

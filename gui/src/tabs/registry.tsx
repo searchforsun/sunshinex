@@ -1,6 +1,6 @@
 /**
  * G8a 标签类型注册表(task-3 简报):每类标签的五件套声明——id/group/title/resolveKey/
- * singleton/render——标签条「+」菜单、uid 判重探针(registryProbe)与 T5 标签体渲染共此一表;
+ * singleton/render——新标签页类型卡/「+」开签、uid 判重探针(registryProbe)与 T5 标签体渲染共此一表;
  * G8b-d 增类(diff/agents/directory/terminal/web)只需在此追加条目,菜单/判重自动跟进。
  * render 直接复用既有 pages 组件(Files/Board,不改它们);T6 才接线 App——本模块零 App
  * 依赖,投影面经 TabServices 注入(T5 组装)。
@@ -12,7 +12,7 @@ import { SideChatComposer } from './side-chat-composer';
 import { useAgentActivities } from '../agent-activities-context';
 import { t } from '../i18n';
 import { newId } from '../../../src/ids';
-import { FileText, GitCompare, FileDiff, Goal, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
+import { FileText, GitCompare, FileDiff, Goal, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, SquarePlus, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import { BoardEmptyState } from './tab-bits';
 import type { SingletonProbe, TabTypeId, TabParams } from './tab-state';
@@ -35,6 +35,7 @@ const LearnedSkillsTab = lazy(() => import('./InsightTabs').then((m) => ({ defau
 const WebTab = lazy(() => import('./WebTab').then((m) => ({ default: m.WebTab })));
 const ArtifactsTab = lazy(() => import('../pages/Artifacts').then((m) => ({ default: m.ArtifactsTab })));
 const SunxBoardTab = lazy(() => import('./SunxBoardTab').then((m) => ({ default: m.SunxBoardTab })));
+const NewTabPage = lazy(() => import('./NewTabPage').then((m) => ({ default: m.NewTabPage })));
 
 import type { MutableRefObject } from 'react';
 import type { Connection } from '../connection';
@@ -178,6 +179,7 @@ export const TAB_ICONS: Partial<Record<TabTypeId, typeof FileText>> = {
   terminal: SquareTerminal, // G8b 缓议清偿(G8d U-D21 同步)
   web: Globe, // G8d 内嵌网页标签
   goal: Goal, // /goal 目标页签(旗靶=flag+球,非纯靶心——2026-12-26 用户裁定)
+  newtab: SquarePlus, // 新标签页(「+」打开;页内展示各类页签+最近记录)
 };
 
 interface TabTypeEntry {
@@ -187,7 +189,7 @@ interface TabTypeEntry {
   readonly resolveKey: (params: import('./tab-state').TabParams) => string;
   readonly singleton: boolean;
   readonly render: (props: TabRenderProps) => JSX.Element;
-  /** G8b:「+」菜单开新实例的参数铸造(缺省 undefined = 裸开,按 resolveKey 判重)——terminal
+  /** G8b:新标签页类型卡/「+」开新实例的参数铸造(缺省 undefined = 裸开,按 resolveKey 判重)——terminal
    *  用 nonce 铸唯一 uid,令同型多实例并存(每标签独立 pty);单例/判重类型无需此面 */
   readonly mintParams?: () => import('./tab-state').TabParams;
 }
@@ -468,7 +470,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     id: 'web',
     group: 'tools',
     // G14.2xx 浏览器原生标签形:title=页名(回写 pageTitle 优先,缺省 host;裸开档 '浏览器'——
-    // +菜单项同源 title({}));判重键归一化 url——页内导航经 onTabMeta 回写 params,标题/键随页
+    // 新标签页类型卡同源 title({}));判重键归一化 url——页内导航经 onTabMeta 回写 params,标题/键随页
     // 演进(多浏览器标签并存:同 url 重开=聚焦,异 url/裸开=新档)
     title: (params) =>
       params.pageTitle ?? (params.url !== undefined ? webPageName(normalizeWebUrl(params.url)) : t('Browser', '浏览器')),
@@ -580,7 +582,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // SUNX 总览页(spec §17.3):应用级单例(不绑会话——数据自拉
     // 全量 sunx 实例,欢迎页座同渲染),group 归 tools(与终端/浏览器同族=非会话绑定面);
     // 常量键判重+singleton 双保险(重开=聚焦既有)。入口只保留群聊顶栏 Sunx 面板(
-    // 「群隔离,去掉其他任何地方入口」):「+」菜单隐藏,侧栏/菜单/搜索入口全退役;
+    // 「群隔离,去掉其他任何地方入口」):新标签页类型卡与侧栏/菜单/搜索入口全退役;
     // 注册表条目保留=存量页签照常渲染。
     group: 'tools',
     title: () => t('Sunx board', 'Sunx 看板'),
@@ -591,6 +593,27 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         conn={p.conn}
         refreshNonce={p.panelRefreshNonce}
         onOpenInstance={(target) => p.onOpenSunxInstance?.(target)}
+      />
+    ),
+  },
+  {
+    id: 'newtab',
+    group: 'content',
+    // 新标签页(「+」打开 / 空侧栏直显):页内按分组展示各类页签与最近打开剪影卡;
+    // 点击由 App 原地把本页签替换成目标页签(空侧栏直显态走常规开签)
+    title: () => t('New tab', '新标签页'),
+    resolveKey: () => '',
+    singleton: true,
+    // 兜底渲染(App 外壳对 newtab 走专属渲染分支传入完整上下文;此面只保注册表 render 契约)
+    render: (p) => (
+      <NewTabPage
+        isWelcome={p.sessionId === ''}
+        dev={false}
+        tabs={[]}
+        recentClosed={[]}
+        onOpenType={(type) => p.openTab(type)}
+        onOpenWeb={(url) => p.openTab('web', { url })}
+        onOpenFile={(filePath) => (p.openFilePath ?? ((x: string) => p.openTab('file', { path: x })))(filePath)}
       />
     ),
   },

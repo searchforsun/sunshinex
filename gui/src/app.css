@@ -2519,19 +2519,54 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* G14.25:工具行 flex 挤压修复——超长命令(nowrap)把图标/动词收缩到 0 宽(「裸命令无前缀」根因:
    flex 默认 shrink,tool-verb 又被 min-width:0 放大收缩面);图标与动词禁收缩,命令段吸收溢出并省略 */.entry-tool .tool-summary > svg { flex: none; }.entry-tool .tool-verb { flex: none; }.entry-tool .tool-summary .tool-file-base { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* ===== G14.27 右栏零标签空态(Codex 推荐项形态):标题+副题+三张常用页卡 ===== */.sx-tab-empty {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 8px; min-height: 0; padding: 16px;
-}
-/* 欢迎页会话绑定页签的空态挂在 .sx-tabbody 块级滚动体内：补满高让 flex 纵中生效（直接子级，零页签空态仍由父 flex 生长） */
-.sx-tabbody > .sx-tab-empty { height: 100%; box-sizing: border-box; }.sx-tab-empty-title { color: var(--fg); font-size: calc(18px * var(--fz)); font-weight: 600; }.sx-tab-empty-sub { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); margin-bottom: 10px; }.sx-tab-empty-cards { display: flex; flex-direction: column; gap: 8px; }.sx-tab-empty-card {
-  display: flex; flex-direction: row; align-items: center; gap: 10px;
-  width: 100%; height: 36px; padding: 0 12px;
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
-  border: none; border-radius: var(--radius-sm); /* 2026-11-12 用户裁定「去掉侧栏快捷入口的高亮边框」 */
-  color: var(--fg-secondary); font-size: calc(14px * var(--fz)); cursor: pointer;
+/* 会话绑定页签在欢迎页的占位空态(G14.25;题目/副题仍用) */
+.sx-tab-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; padding: 16px; }
+.sx-tabbody > .sx-tab-empty { height: 100%; box-sizing: border-box; }
+.sx-tab-empty-title { color: var(--fg); font-size: calc(18px * var(--fz)); font-weight: 600; }
+.sx-tab-empty-sub { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); margin-bottom: 10px; }
+
+/* ===== 新标签页(2026-12-30 裁定:+ 直开新标签页 / 空侧栏直显;旧零标签快捷入口页退役) =====
+   内容列居中(最大宽 690,内容区 650=2*320+10);grid auto-fit minmax(220px,1fr) 自然回流——
+   450px 内容宽以上两列、以下单列全宽(单列不设独立上限,侧栏渐窄无容器宽跳变)、永不三列(3*220+20=680>650);
+   分组名恒与卡片左缘对齐;单行描述 nowrap+ellipsis */
+.sx-newtab { width: 100%; box-sizing: border-box; }
+aside > .sx-newtab { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+aside > .sx-newtab::-webkit-scrollbar { width: 0; height: 0; }
+.sx-newtab-inner { width: 100%; max-width: 690px; margin: 0 auto; padding: 24px 20px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; }
+.sx-newtab-section { display: flex; flex-direction: column; gap: 12px; }
+.sx-newtab-heading { margin: 0; font-size: calc(18px * var(--fz)); font-weight: 600; color: var(--fg); }
+.sx-newtab-group { display: flex; flex-direction: column; gap: 8px; }
+.sx-newtab-group-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg-secondary); }
+.sx-newtab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: stretch; }
+.sx-newtab-card {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 10px 12px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent); border: none; border-radius: var(--radius-md);
+  color: var(--fg-secondary); text-align: left; cursor: pointer;
   transition: background var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter);
-}.sx-tab-empty-card:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+}
+.sx-newtab-card:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+.sx-newtab-card-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); }
+.sx-newtab-card-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-newtab-card-name { font-size: calc(14px * var(--fz)); font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-newtab-card-desc { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-newtab-open { flex: none; padding: 2px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: calc(14px * var(--fz)); color: var(--fg-secondary); background: transparent; }
+.sx-newtab-card:hover .sx-newtab-open { border-color: var(--border-strong); color: var(--fg); }
+.sx-newtab-recent-card {
+  display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; padding: 10px;
+  background: color-mix(in srgb, var(--fg) 3%, transparent); border: none; border-radius: var(--radius-md);
+  color: var(--fg-secondary); text-align: left; cursor: pointer;
+  transition: background var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter);
+}
+.sx-newtab-recent-card:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+.sx-newtab-silhouette { display: flex; flex-direction: column; gap: 5px; height: 52px; padding: 8px; box-sizing: border-box; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--fg) 4%, transparent); overflow: hidden; }
+.sx-newtab-sil-bar { display: flex; gap: 4px; align-items: center; margin-bottom: 2px; }
+.sx-newtab-sil-bar i { width: 6px; height: 6px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--fg) 18%, transparent); flex: none; }
+.sx-newtab-sil-line { display: block; height: 5px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--fg) 12%, transparent); width: 100%; }
+.sx-newtab-sil-mid { width: 72%; }
+.sx-newtab-sil-short { width: 46%; }
+.sx-newtab-recent-title { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--fg); font-size: calc(14px * var(--fz)); }
+.sx-newtab-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sx-newtab-recent-fav { width: 14px; height: 14px; border-radius: var(--radius-xs); flex: none; object-fit: contain; }
 
 /* G14.28 展开钮已退役(2026-10-23:[|] 迁右上窗控簇) */
 

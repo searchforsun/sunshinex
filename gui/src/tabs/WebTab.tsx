@@ -23,7 +23,7 @@ import { BoardEmptyState } from './tab-bits';
 interface WebTabProps {
   /** daemon 连接(页名/站标服务端代取——iframe 跨域拒访,fetchWebMeta 尽力而为) */
   readonly conn: import('../connection').Connection;
-  /** 开档参数:url 可选(带 url 开档即直开;「+」菜单裸开 = 空态引导面) */
+  /** 开档参数:url 可选(带 url 开档即直开;新标签页类型卡裸开 = 空态引导面) */
   readonly params: TabParams;
   /** 标签实例 uid(回写寻址) */
   readonly uid: string;

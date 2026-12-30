@@ -39,7 +39,6 @@ import { useAppMenu } from './use-app-menu';
 import { useStableCallback } from './use-stable-callback';
 import { useAppPins } from './use-app-pins';
 import { AppShellPanes, type AppShellPanesProps } from './app-shell-panes';
-export { emptyTabCardIds } from './app-shell-panes';
 import { useAppRewind } from './use-app-rewind';
 import { useHeavyTabLru } from './use-heavy-tab-lru';
 import { OPEN_SETTINGS_PANE_EVENT, prefetchEditorIcons } from './ui-util';
@@ -80,7 +79,7 @@ import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate'
  * G8a 标签态:tabStates 每会话独立留存(backHome 不清——重开同会话标签还原,spec §1「每会话
  * 独立」);G8d 起 Chat write 工具 path 钮主通道 onOpenDiff → openTabInSession('diff',
  * {callId,path})(by callId 判重多实例);onOpenFile 保留为无 callId 面(种子条)的回退(file
- * 标签仍可从目录/+菜单开);右栏 collapsed 只余折叠钮,拖宽边条只钳最小 440(G14.2xx 用户裁定:
+ * 标签仍可从目录/新标签页开);右栏 collapsed 只余折叠钮,拖宽边条只钳最小 440(G14.2xx 用户裁定:
  * 三栏均不设最大宽,右栏在右,向左拖=变宽)。
  * token 门面(G3 平移):URL ?token= 优先(回写 localStorage 持久)→ localStorage。
  */
@@ -599,9 +598,9 @@ function AppShell(): JSX.Element {
   const {
     startSideChat, sideGoals, setSideGoals, upgradeSideChat, sideListing, sideReleased,
     tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, tabCloseActiveStable,
-    panelRefreshNonce, openTabInSession, openDiffTab, openTurndiffTab, openAgentTab, leaderFocus, openLeaderBubble, openWebTab,
+    panelRefreshNonce, openTabInSession, openFromNewTab, openDiffTab, openTurndiffTab, openAgentTab, leaderFocus, openLeaderBubble, openWebTab,
     sunxPeerFocus, focusSunxPeer, clearSunxPeerFocus,
-    openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenMenuIds, closeTabInSession, closeDockTab,
+    openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenTabIds, closeTabInSession, closeDockTab,
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
   } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, agentExtRef, onOpError: showOpError, probe: PROBE });
 
@@ -1072,7 +1071,7 @@ function AppShell(): JSX.Element {
     tabOpenTypeStable,
     tabCycleStable,
     tabReopenClosedStable,
-    hiddenMenuIds,
+    hiddenTabIds,
     tabCloseActiveStable,
     tabBodyRef,
     welcomePicked,
@@ -1080,6 +1079,7 @@ function AppShell(): JSX.Element {
     isWelcome,
     services,
     openTabInSession,
+    openFromNewTab,
     closeTabInSession,
     openMemoryTab,
     openLearnedTab,

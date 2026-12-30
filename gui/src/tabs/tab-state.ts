@@ -18,7 +18,7 @@ import { pathBasename, pathSegments } from '../ui-util';
 export const WELCOME_TAB_SEAT = '@welcome';
 
 /** 标签类型 id(注册表键;G8a 注册 file/tasks,其余类型后续批次入表) */
-export type TabTypeId = 'file' | 'diff' | 'turndiff' | 'tasks' | 'goal' | 'agents' | 'agent' | 'terminal' | 'web' | 'context' | 'bgtasks' | 'subagents' | 'memory' | 'learned' | 'sidechat' | 'plans' | 'artifacts' | 'sunxboard'; /* subagents=子智能体清单页(「后台任务页签拆分,子智能体含同步和异步」);bgtasks 更名后台命令页(仅 exec 账本行) */ /* learned=学习技能([skills] 回显点击打开);directory 退役(「不要兼容」):盘档消毒 TAB_TYPES 同步滤除,旧盘 directory 页签开席即弃;turndiff=本轮改动单文件 diff(冻结前/后像);artifacts=产物库(spec §6,会话级单例);sunxboard=SUNX 总览页(spec §17.3,应用级单例——id 不用 kind 值 'sunx' 防语义混淆) */
+export type TabTypeId = 'newtab' | 'file' | 'diff' | 'turndiff' | 'tasks' | 'goal' | 'agents' | 'agent' | 'terminal' | 'web' | 'context' | 'bgtasks' | 'subagents' | 'memory' | 'learned' | 'sidechat' | 'plans' | 'artifacts' | 'sunxboard'; /* subagents=子智能体清单页(「后台任务页签拆分,子智能体含同步和异步」);bgtasks 更名后台命令页(仅 exec 账本行) */ /* learned=学习技能([skills] 回显点击打开);directory 退役(「不要兼容」):盘档消毒 TAB_TYPES 同步滤除,旧盘 directory 页签开席即弃;turndiff=本轮改动单文件 diff(冻结前/后像);artifacts=产物库(spec §6,会话级单例);sunxboard=SUNX 总览页(spec §17.3,应用级单例——id 不用 kind 值 'sunx' 防语义混淆) */
 
 /** 开标签目标参数(按类型取用:file=diff=目录用 path、diff 备选 callId、web=url、终端 cols/rows) */
 export interface TabParams {
@@ -30,7 +30,7 @@ export interface TabParams {
   readonly url?: string;
   readonly cols?: number;
   readonly rows?: number;
-  /** G8b 终端多实例铸键:「+」菜单每次开铸唯一 nonce(mintParams)→ resolveKey 各异 →
+  /** G8b 终端多实例铸键:新标签页类型卡/「+」每次开铸唯一 nonce(mintParams)→ resolveKey 各异 →
    *  同型并存(每标签独立 pty);无 nonce 开档互判重(聚焦既有) */
   readonly nonce?: string;
   /** 产物 command 卡「打开」:开档即写入 pty 行缓冲的声明命令(不带回车,用户过目后回车) */
@@ -210,6 +210,41 @@ export function openTab(
   }
   const tab: TabInstance = { uid, type, params, createdAt: Date.now() };
   return { ...states, [sessionId]: { ...cur, tabs: [...cur.tabs, tab], activeUid: uid } };
+}
+
+/**
+ * 新标签页原地转换(New Tab → 目标页签):把 oldUid 所在页签在原位替换为 type/params 的新页签,
+ * 保持页签条位置不变;目标已存在(同判重键/单例在席,且非 oldUid 自身)时移除 newtab 并聚焦既有
+ * (与 openTab 判同口径);oldUid 不在席(空态直开兜底)退回 openTab 追加。会话缺席按空态落座。
+ */
+export function replaceTab(
+  states: TabStates,
+  sessionId: string,
+  oldUid: string,
+  type: TabTypeId,
+  params: TabParams,
+  probe: SingletonProbe,
+): TabStates {
+  const cur = states[sessionId];
+  const idx = cur?.tabs.findIndex((t) => t.uid === oldUid) ?? -1;
+  if (cur === undefined || idx < 0) return openTab(states, sessionId, type, params, probe);
+  const key = probe.resolveKey(type, params);
+  const others = cur.tabs.filter((t) => t.uid !== oldUid);
+  const byKey = others.find((t) => t.type === type && probe.resolveKey(type, t.params) === key);
+  const existing = byKey ?? (probe.isSingleton(type) ? others.find((t) => t.type === type) : undefined);
+  if (existing !== undefined) {
+    // 命中既有:旧 newtab 退场,byKey 命中同步刷新 params(openTab 同口径),既有签置活动
+    const tabs = byKey !== undefined ? others.map((t) => (t.uid === existing.uid ? { ...t, params } : t)) : others;
+    return { ...states, [sessionId]: { ...cur, tabs, activeUid: existing.uid } };
+  }
+  let uid = tabUid(type, params, probe);
+  if (others.some((t) => t.uid === uid)) {
+    let i = 2;
+    while (others.some((t) => t.uid === `${uid}~${i}`)) i++;
+    uid = `${uid}~${i}`;
+  }
+  const tab: TabInstance = { uid, type, params, createdAt: Date.now() };
+  return { ...states, [sessionId]: { ...cur, tabs: cur.tabs.map((t, i) => (i === idx ? tab : t)), activeUid: uid } };
 }
 
 /** 最近关闭历史深度(新者在前;超出截尾——2026-12-22 用户裁定提高上限) */
@@ -403,7 +438,7 @@ export function reopenClosed(states: TabStates, sessionId: string, index: number
 }
 
 const TAB_TYPES: ReadonlySet<string> = new Set<string>([
-  'file', 'diff', 'turndiff', 'tasks', 'goal', 'agents', 'agent', 'terminal', 'web', 'context', 'bgtasks', 'memory', 'learned', 'sidechat', 'plans', 'artifacts', 'sunxboard',
+  'newtab', 'file', 'diff', 'turndiff', 'tasks', 'goal', 'agents', 'agent', 'terminal', 'web', 'context', 'bgtasks', 'memory', 'learned', 'sidechat', 'plans', 'artifacts', 'sunxboard',
 ]);
 
 /** G14.2xx 盘档消毒(gui/sessions/<会话id>.json → TabSessionState):盘为真相源,但坏键/越型
