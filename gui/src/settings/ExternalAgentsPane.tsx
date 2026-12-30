@@ -449,30 +449,28 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
           onSubmit={submitForm}
           busy={saving}
         >
-          {/* 布局：基本信息三列同排（类型锁定 / 名称 / 描述），命令与参数各自整行，会话默认三列
-              同排（模型 / 模式 / 审批），env 与 config 的「+ 新增」钮上提至标签行右侧 */}
-          <div className="sx-ext-edit-grid sx-ext-edit-grid-3">
-            <ModalField label={t('Type', '类型')}>
-              {/* 类型锁定（2026-12-19 用户裁定:编辑不可更改;一预置一卡片,类型即卡片产品） */}
-              <Select
-                ariaLabel={t('Type', '类型')}
-                value={form.preset}
-                disabled
-                options={[{
-                  v: form.preset,
-                  l: presetNameOf(form.preset) ?? form.preset,
-                }]}
-                onChange={() => {}}
-              />
-            </ModalField>
-            <ModalField label={t('Name', '名称')}>
-              <input className="sx-setting-input" aria-label={t('Name', '名称')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Codex" spellCheck={false} />
-            </ModalField>
-            <ModalField label={t('Description', '描述')}>
-              {/* 一行用途——模型侧条目选择说明（spec §8 装配注入逐条目行消费） */}
-              <input className="sx-setting-input" aria-label={t('Description', '描述')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('One-line usage for the model to pick this agent', '一句话用途，供模型选择')} spellCheck={false} />
-            </ModalField>
-          </div>
+          {/* 单列纵排（与其他编辑弹窗对齐）：基础信息 → 启动（命令/参数）→ 会话默认（模型/模式/审批）
+              → 环境变量 → 配置；env/config 的「+ 新增」全宽行在各自行列表下方 */}
+          <ModalField label={t('Type', '类型')}>
+            {/* 类型锁定（2026-12-19 用户裁定:编辑不可更改;一预置一卡片,类型即卡片产品） */}
+            <Select
+              ariaLabel={t('Type', '类型')}
+              value={form.preset}
+              disabled
+              options={[{
+                v: form.preset,
+                l: presetNameOf(form.preset) ?? form.preset,
+              }]}
+              onChange={() => {}}
+            />
+          </ModalField>
+          <ModalField label={t('Name', '名称')}>
+            <input className="sx-setting-input" aria-label={t('Name', '名称')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Codex" spellCheck={false} />
+          </ModalField>
+          <ModalField label={t('Description', '描述')}>
+            {/* 一行用途——模型侧条目选择说明（spec §8 装配注入逐条目行消费） */}
+            <input className="sx-setting-input" aria-label={t('Description', '描述')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('One-line usage for the model to pick this agent', '一句话用途，供模型选择')} spellCheck={false} />
+          </ModalField>
           <ModalField label={t('Command', '命令')}>
             <input className="sx-setting-input" aria-label={t('Command', '命令')} value={form.command} onChange={(e) => setForm({ ...form, command: e.target.value })} placeholder="codex" spellCheck={false} />
           </ModalField>
@@ -480,36 +478,27 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
             {/* 每行一个 argv 段（{prompt}/{promptFile} 占位符语义见 config/external-agents.ts 头注） */}
             <textarea aria-label={t('Args', '参数')} value={form.argsText} onChange={(e) => setForm({ ...form, argsText: e.target.value })} rows={3} placeholder={'exec\n--json\n-'} spellCheck={false} />
           </ModalField>
-          <div className="sx-ext-edit-grid sx-ext-edit-grid-3 sx-ext-edit-grid-session">
-            <ModalField label={t('Model', '模型')} hint={t('ACP session default', 'ACP 会话默认')}>
-              <input className="sx-setting-input" aria-label={t('Model', '模型')} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="claude-sonnet-4-5" spellCheck={false} />
-            </ModalField>
-            <ModalField label={t('Mode', '模式')} hint={t('ACP session default', 'ACP 会话默认')}>
-              <input className="sx-setting-input" aria-label={t('Mode', '模式')} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} placeholder="code" spellCheck={false} />
-            </ModalField>
-            <ModalField label={t('Approval', '审批')}>
-              {/* ACP 审批策略闭集（spec §5.4;缺省 ask 路由主对话审批卡）;CLI 面权限归各家自身。
-               *  选项 i18n 双语（2026-12-19 用户裁定）——值闭集 ask|deny|allow 不变 */}
-              <Select
-                ariaLabel={t('Approval', '审批')}
-                value={form.approval}
-                options={[
-                  { v: 'ask', l: t('Ask', '询问') },
-                  { v: 'deny', l: t('Deny', '拒绝') },
-                  { v: 'allow', l: t('Allow', '允许') },
-                ]}
-                onChange={(v) => setForm({ ...form, approval: v === 'deny' ? 'deny' : v === 'allow' ? 'allow' : 'ask' })}
-              />
-            </ModalField>
-          </div>
-          <ModalField
-            label={t('Env', '环境变量')}
-            action={(
-              <button type="button" className="sx-add-button" onClick={() => setForm({ ...form, envRows: [...form.envRows, { key: '', value: '' }] })}>
-                {t('+ Add env', '+ 新增环境变量')}
-              </button>
-            )}
-          >
+          <ModalField label={t('Model', '模型')} hint={t('ACP session default', 'ACP 会话默认')}>
+            <input className="sx-setting-input" aria-label={t('Model', '模型')} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="claude-sonnet-4-5" spellCheck={false} />
+          </ModalField>
+          <ModalField label={t('Mode', '模式')} hint={t('ACP session default', 'ACP 会话默认')}>
+            <input className="sx-setting-input" aria-label={t('Mode', '模式')} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} placeholder="code" spellCheck={false} />
+          </ModalField>
+          <ModalField label={t('Approval', '审批')}>
+            {/* ACP 审批策略闭集（spec §5.4;缺省 ask 路由主对话审批卡）;CLI 面权限归各家自身。
+             *  选项 i18n 双语（2026-12-19 用户裁定）——值闭集 ask|deny|allow 不变 */}
+            <Select
+              ariaLabel={t('Approval', '审批')}
+              value={form.approval}
+              options={[
+                { v: 'ask', l: t('Ask', '询问') },
+                { v: 'deny', l: t('Deny', '拒绝') },
+                { v: 'allow', l: t('Allow', '允许') },
+              ]}
+              onChange={(v) => setForm({ ...form, approval: v === 'deny' ? 'deny' : v === 'allow' ? 'allow' : 'ask' })}
+            />
+          </ModalField>
+          <ModalField label={t('Env', '环境变量')}>
             {form.envRows.map((row, i) => (
               <div key={i} className="sx-ext-env-row">
                 <input className="sx-setting-input" aria-label={t('Env key', '变量名')} value={row.key} onChange={(e) => setForm({ ...form, envRows: form.envRows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)) })} placeholder="API_KEY" spellCheck={false} />
@@ -525,16 +514,11 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                 </button>
               </div>
             ))}
+            <button type="button" className="sx-add-button sx-ext-edit-addbtn" onClick={() => setForm({ ...form, envRows: [...form.envRows, { key: '', value: '' }] })}>
+              {t('+ Add env', '+ 新增环境变量')}
+            </button>
           </ModalField>
-          <ModalField
-            label={t('Config', '配置')}
-            hint={t('ACP session options', 'ACP 会话选项')}
-            action={(
-              <button type="button" className="sx-add-button" onClick={() => setForm({ ...form, configRows: [...form.configRows, { key: '', value: '', isBool: false }] })}>
-                {t('+ Add config', '+ 新增配置')}
-              </button>
-            )}
-          >
+          <ModalField label={t('Config', '配置')} hint={t('ACP session options', 'ACP 会话选项')}>
             {/* config 键值行（external-acp spec §4.1 默认值三键）:string|boolean 逐行切型——
              *  布尔行值编辑器=勾选框（ProvidersPane 表单布尔同款） */}
             {form.configRows.map((row, i) => (
@@ -565,6 +549,9 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                 </button>
               </div>
             ))}
+            <button type="button" className="sx-add-button sx-ext-edit-addbtn" onClick={() => setForm({ ...form, configRows: [...form.configRows, { key: '', value: '', isBool: false }] })}>
+              {t('+ Add config', '+ 新增配置')}
+            </button>
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>

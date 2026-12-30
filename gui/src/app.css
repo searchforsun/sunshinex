@@ -4311,12 +4311,6 @@ section[aria-label='settings pane prompts'] .sx-rc-subtitle { font-family: var(-
 .sx-editor-modal-fields { gap: 14px; }
 .sx-modal-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sx-modal-field-label { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.sx-modal-field-action { margin-left: auto; display: inline-flex; align-items: center; }
-.sx-modal-field-action .sx-add-button { align-self: center; padding: 1px 8px; font-size: calc(13px * var(--fz)); }
-/* 外置智能体编辑弹窗：三列紧密排布（类型/名称/描述 与 模型/模式/审批 同排，env/config 新增钮上提标签行） */
-.sx-ext-edit-grid { display: grid; gap: 10px 14px; min-width: 0; }
-.sx-ext-edit-grid-3 { grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1.3fr); }
-.sx-ext-edit-grid-3.sx-ext-edit-grid-session { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr); }
 .sx-modal-field-name { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
 .sx-modal-field-hint { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
 /* 弹窗正文域(args/正文等 textarea;.sx-setting-input 令牌由标记直挂 input,textarea 无令牌此处补齐同面) */
@@ -4372,10 +4366,6 @@ section[aria-label='settings pane prompts'] .sx-rc-subtitle { font-family: var(-
   /* 自定义参数行窄窗纵排(键/值各占一行,移除钮同行右端) */
   .sx-provider-paramrow { flex-wrap: wrap; }
   .sx-provider-paramrow > .sx-setting-input { flex: 1 1 100%; }
-  /* 外置智能体编辑弹窗三列网格窄窗退单列纵排(与全局设置页窄窗纵排裁定同口径;类型/名称/描述
-     与模型/模式/审批不再挤三列) */
-  .sx-ext-edit-grid-3,
-  .sx-ext-edit-grid-3.sx-ext-edit-grid-session { grid-template-columns: 1fr; }
 }
 
 /* ===== 2026-10-30 用户裁定二次追加段(纯加法,源序同特异性覆写前置段) ===== */
@@ -7019,11 +7009,13 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-agent-ext-brand-toggle:hover .sx-agent-ext-brand-chev,
 .sx-agent-ext-brand-toggle:focus-visible .sx-agent-ext-brand-chev { opacity: 1; }
 /* env 键值行(值掩码 SecretInput;移除钮同族 sx-iconbtn):键/值两输入框等宽(1fr 1fr,2026-12-19 用户裁定) */
-.sx-ext-env-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 6px; width: 100%; }
+.sx-ext-env-row { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) auto; align-items: center; gap: 6px; width: 100%; }
 .sx-ext-env-row > * { min-width: 0; }
 .sx-ext-env-row .sx-setting-input { width: 100%; }
-/* config 键值行(external-acp P4 默认值三键):键/值两输入框等宽+切型 Select 定列+移除钮,env 行同族 */
-.sx-ext-config-row { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 6px; width: 100%; }
+/* 新增环境变量/配置按钮：全宽行内居中（与上方输入行同宽，不再缩成小胶囊） */
+.sx-ext-edit-addbtn { align-self: stretch; display: flex; align-items: center; justify-content: center; width: 100%; padding: 4px 10px; font: calc(14px * var(--fz)) var(--font-ui); }
+/* config 键值行(external-acp P4 默认值三键):键/值两输入框等宽+切型 Select 定宽 92px(多行对齐)+移除钮,env 行同族 */
+.sx-ext-config-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr) auto; align-items: center; gap: 6px; width: 100%; }
 .sx-ext-config-row > * { min-width: 0; }
 .sx-ext-config-row .sx-setting-input { width: 100%; }
 /* 快速添加命中既有条目弹窗顶注记(spec §2.1:变体走「添加变体」)——次级灰字短行 */
