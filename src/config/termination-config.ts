@@ -189,3 +189,44 @@ export function externalSessionTtlMsEnv(env: NodeJS.ProcessEnv = currentSettings
 export function externalCancelGraceMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_CANCEL_GRACE_MS', EXTERNAL_CANCEL_GRACE_MS_DEFAULT);
 }
+
+/** 外置智能体安装态探测超时（external-agent-probe；cli 版本行与 acp initialize 握手竞速共用）：
+ *  SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS 正整数生效，未设/空/非法归缺省 15s（软旋钮口径同
+ *  externalConcurrentEnv——CLI/npx 冷启动实测 >5s，5s 会误报超时） */
+export const EXTERNAL_PROBE_TIMEOUT_MS_DEFAULT = 15_000;
+
+export function externalProbeTimeoutMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
+  return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS', EXTERNAL_PROBE_TIMEOUT_MS_DEFAULT);
+}
+
+/** 外置 agent 单轮 deadline 解析（缺省 EXTERNAL_AGENT_DEFAULT_DEADLINE_MS=30min；SUNSHINEX_EXTERNAL_DEADLINE_MS
+ *  正整数覆盖（软旋钮））；显式 timeoutMs 与父预算 deadlineAt 取较早者（父预算恒为硬边界） */
+export function externalDeadlineMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
+  return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_DEADLINE_MS', EXTERNAL_AGENT_DEFAULT_DEADLINE_MS);
+}
+
+export function externalRunDeadlineAt(
+  explicitTimeoutMs: number | undefined,
+  parentDeadlineAt: number | undefined,
+  now: number = Date.now(),
+): number {
+  const byTimeout = explicitTimeoutMs !== undefined ? now + explicitTimeoutMs : undefined;
+  if (byTimeout !== undefined && parentDeadlineAt !== undefined) return Math.min(byTimeout, parentDeadlineAt);
+  if (byTimeout !== undefined) return byTimeout;
+  if (parentDeadlineAt !== undefined) return parentDeadlineAt;
+  return now + externalDeadlineMsEnv();
+}
+
+/** teammate 单任务墙钟缺省（30min；SUNSHINEX_TEAMMATE_TASK_TIMEOUT_MS 正整数覆盖（软旋钮）） */
+export const TEAMMATE_TASK_TIMEOUT_MS_DEFAULT = 30 * 60_000;
+
+export function teammateTaskTimeoutMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
+  return positiveIntFromEnv(env, 'SUNSHINEX_TEAMMATE_TASK_TIMEOUT_MS', TEAMMATE_TASK_TIMEOUT_MS_DEFAULT);
+}
+
+/** ACP Registry 清单取数超时缺省（5s；SUNSHINEX_EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS 正整数覆盖（软旋钮）） */
+export const EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS_DEFAULT = 5_000;
+
+export function externalRegistryFetchTimeoutMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
+  return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS', EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS_DEFAULT);
+}

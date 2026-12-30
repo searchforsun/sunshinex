@@ -9,6 +9,8 @@ interface RoleAgentOpts {
   deps?: string[];
   /** 外置 ACP 会话本轮前的动态参数（仅 external 节点消费；内置 fork 忽略） */
   sessionOptions?: ExternalSessionOptions;
+  /** 本节点执行墙钟上限（ms，正整数；dynamic 入参，与 graph termination deadline 取较早者）；缺席=继承 */
+  timeoutMs?: number;
 }
 
 /** Runner 回退装配（deps.runner 未注入的装配面/测试用）：生产三处装配（Harness/CLI/TUI）一律注入；
@@ -46,7 +48,7 @@ export function makeRoleAgent(role: AgentRole, deps: GraphDeps, opts: RoleAgentO
     run: async (ctx): Promise<GraphNodeOutput> => {
       const goalLabel = String(ctx.state.goal ?? '');
       const r = await runner.runSubagent(
-        { agent_id: role, label: preset.label },
+        { agent_id: role, label: preset.label, ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}) },
         {
           taskLine: `Current instruction: ${goalLabel}`,
           budget: {
@@ -82,6 +84,7 @@ export function makeExternalAgent(externalId: string, label: string, deps: Graph
           external: externalId,
           label,
           ...(opts.sessionOptions !== undefined ? { sessionOptions: opts.sessionOptions } : {}),
+          ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
         },
         {
           taskLine: `Current instruction: ${goalLabel}`,

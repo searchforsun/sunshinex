@@ -24,7 +24,14 @@ import { ProcessSandbox } from '../harness/security/sandbox';
 export { probeExternalAgent };
 export type { ExternalAgentProbeResult } from '../config/external-agent-probe';
 
-/** PUT /settings/external-agents/op {op:'add'|'update'|'remove'|'setEnabled'|'initialize', id?, entry?, enabled?, preset?}：
+/** 可选 timeoutMs 解析（probe/initialize 动态入参）：正数毫秒 → floor；缺席=undefined；非法形状失败 */
+function optionalTimeoutMs(raw: unknown): { ok: true; value?: number } | { ok: false } {
+  if (raw === undefined || raw === null) return { ok: true };
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return { ok: false };
+  return { ok: true, value: Math.floor(raw) };
+}
+
+/** PUT /settings/external-agents/op {op:'add'|'update'|'remove'|'setEnabled'|'initialize', id?, entry?, enabled?, preset?, timeoutMs?}：
  *  外置智能体（externalAgents 结构化键）单条目操作——恒写全局档（voice-models op 同构，差异：无
  *  scope/root 参数）。add|update 的 entry 补丁对象 {preset?, name?, description?, transport?,
  *  command?, args?, env?, dialect?, approval?, loginHint?, probeArgs?}（update 增量未提字段不动；
@@ -41,7 +48,7 @@ export async function handleExternalAgentsOp(io: ConfigHandlerIo, req: http.Inco
     io.send(res, parsed.status, { error: parsed.error });
     return;
   }
-  const body = parsed.body as { op?: unknown; id?: unknown; entry?: unknown; enabled?: unknown; preset?: unknown } | null;
+  const body = parsed.body as { op?: unknown; id?: unknown; entry?: unknown; enabled?: unknown; preset?: unknown; timeoutMs?: unknown } | null;
   const op = body?.op;
   if (op !== 'add' && op !== 'update' && op !== 'remove' && op !== 'setEnabled' && op !== 'initialize') {
     io.send(res, 400, { error: 'op must be "add" | "update" | "remove" | "setEnabled" | "initialize"' });
@@ -98,7 +105,13 @@ export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.I
     io.send(res, parsed.status, { error: parsed.error });
     return;
   }
-  const body = parsed.body as { id?: unknown; preset?: unknown } | null;
+  const body = parsed.body as { id?: unknown; preset?: unknown; timeoutMs?: unknown } | null;
+  const timeout = optionalTimeoutMs(body?.timeoutMs);
+  if (!timeout.ok) {
+    io.send(res, 400, { error: 'timeoutMs must be a positive number (milliseconds)' });
+    return;
+  }
+  const probeOpts = timeout.value !== undefined ? { timeoutMs: timeout.value } : undefined;
   const id = typeof body?.id === 'string' ? body.id.trim() : '';
   if (id === '') {
     const presetKey = typeof body?.preset === 'string' ? body.preset.trim() : '';
@@ -114,6 +127,7 @@ export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.I
     const result = await probeExternalAgent(
       { transport: preset.transport, command: preset.command, args: preset.args, ...(preset.env !== undefined ? { env: preset.env } : {}) },
       new ProcessSandbox(),
+      probeOpts,
     );
     sendProbeResult(io, res, result);
     return;
@@ -123,7 +137,7 @@ export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.I
     io.send(res, 404, { error: `external agent not found: ${id}` });
     return;
   }
-  const result = await probeExternalAgent(entry, new ProcessSandbox());
+  const result = await probeExternalAgent(entry, new ProcessSandbox(), probeOpts);
   sendProbeResult(io, res, result);
 }
 
@@ -169,7 +183,7 @@ function findPresetEntry(entries: ExternalAgentSpec[], presetId: string, registr
  * 错误语义：400=请求形状/预置定位面（preset 缺失/未知）；502=registry 取数/安装/解包 EXTERNAL
  * （含 registry 缺条目/无可用 install info）；409=写面（id 冲突/注释/畸形档等 catalog 面错误）。
  * initialize 幂等：同预置重复调用走同一条目更新（无 409 重复闸——重初始化即升级）。 */
-async function handleInitializePresetOp(io: ConfigHandlerIo, res: http.ServerResponse, body: { preset?: unknown } | null): Promise<void> {
+async function handleInitializePresetOp(io: ConfigHandlerIo, res: http.ServerResponse, body: { preset?: unknown; timeoutMs?: unknown } | null): Promise<void> {
   const presetId = typeof body?.preset === 'string' ? body.preset.trim() : '';
   if (presetId === '') {
     io.send(res, 400, { error: 'preset required — target external agent preset id' });
@@ -180,6 +194,12 @@ async function handleInitializePresetOp(io: ConfigHandlerIo, res: http.ServerRes
     io.send(res, 400, { error: `unknown preset: ${presetId}` });
     return;
   }
+  const timeout = optionalTimeoutMs(body?.timeoutMs);
+  if (!timeout.ok) {
+    io.send(res, 400, { error: 'timeoutMs must be a positive number (milliseconds)' });
+    return;
+  }
+  const probeOpts = timeout.value !== undefined ? { timeoutMs: timeout.value } : undefined;
   const registryId = preset.registryId;
   const loaded = loadExternalAgents();
   const existing = findPresetEntry(loaded.entries, presetId, registryId);
@@ -236,6 +256,7 @@ async function handleInitializePresetOp(io: ConfigHandlerIo, res: http.ServerRes
         ...(preset.env !== undefined ? { env: preset.env } : {}),
       },
       new ProcessSandbox(),
+      probeOpts,
     );
     io.send(res, 200, {
       ok: true,

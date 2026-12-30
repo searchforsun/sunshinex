@@ -25,6 +25,8 @@ import type { ParsedSubArgs } from './parse-sub-args';
 import { loadSpecFile } from './spec-file';
 
 const BASE_SCHEMA = { bool: ['json'] } as const;
+/** test 子命令：--timeout-ms 动态探测超时（ms，正整数；缺省 15s / SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS） */
+const TEST_SCHEMA = { value: ['timeout-ms'], bool: ['json'] } as const;
 const WRITE_SCHEMA = {
   value: ['preset', 'name', 'description', 'command', 'dialect', 'approval', 'model', 'mode', 'login-hint', 'spec-file'],
   multi: ['arg', 'env', 'probe-arg'],
@@ -39,18 +41,20 @@ type Approval = (typeof APPROVALS)[number];
 const isDialect = (v: string): v is ExternalDialect => (DIALECTS as readonly string[]).includes(v);
 const isApproval = (v: string): v is Approval => (APPROVALS as readonly string[]).includes(v);
 
-export const EXTERNAL_AGENTS_FLAG_KEYS: readonly string[] = [...WRITE_SCHEMA.value, ...WRITE_SCHEMA.multi, ...WRITE_SCHEMA.bool];
+export const EXTERNAL_AGENTS_FLAG_KEYS: readonly string[] = [...WRITE_SCHEMA.value, ...WRITE_SCHEMA.multi, ...WRITE_SCHEMA.bool, ...TEST_SCHEMA.value];
 
 function usage(): string {
   return t(
     'usage: sunshinex external-agents list [--json]'
     + ' | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<m>] [--mode=<mode>] [--login-hint=<h>] [--probe-arg=<a>]...) [--json]'
     + ' | add|update [<id>] --spec-file=<abs> [--consume-spec] [--json]'
-    + ' | remove|enable|disable|test <id> [--json]',
+    + ' | remove|enable|disable <id> [--json]'
+    + ' | test <id> [--timeout-ms=<ms>] [--json]',
     '用法：sunshinex external-agents list [--json]'
     + ' | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<模型>] [--mode=<模式>] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json]'
     + ' | add|update [<id>] --spec-file=<绝对路径> [--consume-spec] [--json]'
-    + ' | remove|enable|disable|test <id> [--json]',
+    + ' | remove|enable|disable <id> [--json]'
+    + ' | test <id> [--timeout-ms=<ms>] [--json]',
   );
 }
 
@@ -286,16 +290,23 @@ function toggleCmd(args: string[], enabled: boolean): number {
 /* ---------- test ---------- */
 
 async function testCmd(args: string[]): Promise<number> {
-  const p = parseSubArgs(args, BASE_SCHEMA);
+  const p = parseSubArgs(args, TEST_SCHEMA);
   const json = p.flags.json === true;
   if (p.bad || p.positional.length !== 1) return usageError(json);
   const id = p.positional[0]!.trim();
   if (id === '') return emitError('INVALID_ARG', 'external agent id required', json);
+  const rawTimeout = p.flags['timeout-ms'];
+  let timeoutMs: number | undefined;
+  if (rawTimeout !== undefined) {
+    const n = Number(rawTimeout);
+    if (!Number.isInteger(n) || n <= 0) return emitError('INVALID_ARG', '--timeout-ms must be a positive integer (milliseconds)', json);
+    timeoutMs = n;
+  }
   const entry = loadExternalAgents().entries.find((e) => e.id === id);
   if (entry === undefined) return emitError('NOT_FOUND', `external agent not found: ${id}`, json);
   let result: ExternalAgentProbeResult;
   try {
-    result = await probeExternalAgent(entry, new ProcessSandbox());
+    result = await probeExternalAgent(entry, new ProcessSandbox(), timeoutMs !== undefined ? { timeoutMs } : undefined);
   } catch (e) {
     // 探测实现异常统一归一为诊断结果（status:'error'）而非崩 CLI
     result = { status: 'error', detail: e instanceof Error ? e.message : String(e) };

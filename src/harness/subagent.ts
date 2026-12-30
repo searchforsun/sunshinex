@@ -8,7 +8,7 @@ import { AgentRole, ModelTier, OutputStyle, ReasoningEffort, SessionEvent, Sessi
 import { parseEffort } from '../config/effort';
 import { userConfigDir } from '../config/env';
 import { currentSettingsEnv } from '../config/settings';
-import { EXTERNAL_AGENT_DEFAULT_DEADLINE_MS } from '../config/termination-config';
+import { externalRunDeadlineAt } from '../config/termination-config';
 import { Result, ok, fail } from '../result';
 import { Reactor, StepRecord } from './reactor';
 import { CodedToolError, RegisteredTool, ToolRegistry, jsonAbsent } from './tools';
@@ -234,6 +234,7 @@ export function normalizeSpawnInput(input: SubagentSpawnInput): SubagentSpawnInp
     resume: input.resume !== undefined && jsonAbsent(input.resume) ? undefined : input.resume,
     external: input.external !== undefined && jsonAbsent(input.external) ? undefined : input.external,
     sessionOptions: input.sessionOptions !== undefined && jsonAbsent(input.sessionOptions) ? undefined : input.sessionOptions,
+    timeoutMs: input.timeoutMs !== undefined && jsonAbsent(input.timeoutMs) ? undefined : input.timeoutMs,
   };
 }
 
@@ -549,6 +550,10 @@ export class SubagentRunner {
     if (input.resume !== undefined && typeof input.resume !== 'string') {
       throw new CodedToolError('INVALID_ARG', `resume must be a string (finished subagent label or background task id), got: ${typeof input.resume}`);
     }
+    // timeoutMs 动态墙钟上限（正整数毫秒；与父运行预算 deadlineAt 取较早者）
+    if (input.timeoutMs !== undefined && (typeof input.timeoutMs !== 'number' || !Number.isFinite(input.timeoutMs) || input.timeoutMs <= 0)) {
+      throw new CodedToolError('INVALID_ARG', `timeoutMs must be a positive number (milliseconds), got: ${String(input.timeoutMs)}`);
+    }
     // sessionOptions 形状校验（external-acp spec §7.2）：非法形状整体拒（值域由会话目录校验，此处只判形状）
     if (input.sessionOptions !== undefined) {
       const parsed = parseSessionOptions(input.sessionOptions);
@@ -734,6 +739,10 @@ export class SubagentRunner {
     }
     // 入参归一单点（顶部一次，spec 解析与 external 分流共用——单一权威防双重归一漂移，机理见 normalizeSpawnInput 注）
     const normalized = normalizeSpawnInput(input);
+    // 本次 spawn 墙钟上限：显式 timeoutMs 与父预算 deadlineAt 取较早者；external 无显式/父预算时走
+    // SUNSHINEX_EXTERNAL_DEADLINE_MS 缺省（外部单轮 deadline）；fork 无 timeoutMs 保持父预算原语义
+    const externalDeadlineAt = externalRunDeadlineAt(normalized.timeoutMs, budget.deadlineAt);
+    const forkDeadlineAt = normalized.timeoutMs !== undefined ? externalRunDeadlineAt(normalized.timeoutMs, budget.deadlineAt) : budget.deadlineAt;
     // 目标角色定义（agent_id 在场时）：executor: external:<id> 路由 + 角色模型覆写的单一来源。
     // 未知 agent_id 在此吞错（resolveSpawnSpec 随后给出权威 INVALID_ARG，文案口径不双份）
     const targetDef = (() => {
@@ -810,7 +819,7 @@ export class SubagentRunner {
             ...(normalized.sessionOptions !== undefined ? { sessionOptions: normalized.sessionOptions } : {}),
             cwd,
             ...(iso !== undefined ? { settle: () => this.settleSubagentTree(iso) } : {}),
-            deadlineAt: budget.deadlineAt ?? Date.now() + EXTERNAL_AGENT_DEFAULT_DEADLINE_MS,
+            deadlineAt: externalDeadlineAt,
             ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
             ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
           });
@@ -969,7 +978,7 @@ export class SubagentRunner {
             {
               maxSteps: budget.maxSteps,
               tokenCap: budget.tokenCap,
-              ...(budget.deadlineAt !== undefined ? { deadlineAt: budget.deadlineAt } : {}),
+              ...(forkDeadlineAt !== undefined ? { deadlineAt: forkDeadlineAt } : {}),
               ...(budget.tier !== undefined ? { tier: budget.tier } : {}),
               ...(childRuntime.effort !== undefined ? { effort: childRuntime.effort } : {}),
               scope: 'fork',
@@ -1052,7 +1061,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume', 'external', 'sessionOptions'],
+      required: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume', 'external', 'timeoutMs', 'sessionOptions'],
       properties: {
         prompt: { type: ['string', 'null'], description: 'Self-contained subtask brief: goal, key facts, paths, constraints, acceptance (the subagent receives your brief plus a frozen session snapshot taken at dispatch — write the brief so it stands alone)' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role; null spawns an inline subagent' },
@@ -1062,6 +1071,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: "Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)" },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a subagent that already finished in this session, by its card label or background task id: instead of forking a fresh instance, the executor reruns with its retained context (its prior brief, tool work and conclusions) as the prefix and your prompt appended as the next task — use it for iterative refinement, fixes and follow-ups on the same working context; a still-running target is rejected (wait for it to finish first) and an unknown key is rejected with the resumable list; for external agents, resume re-invokes the same CLI session via its native resume flag (requires the entry to support it); null (default) = fresh fork' },
         external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents (e.g. "codex"): runs your prompt in that product outside this harness — it receives ONLY the prompt (no session snapshot, no tools from this session) and returns its final report as the observation; null (default) = built-in fork subagent' },
+        timeoutMs: { type: ['number', 'null'], description: 'Optional wall-clock cap in milliseconds for this spawn (external agents and built-in subagents): the run stops when it elapses; null (default) = inherit the run deadline' },
         sessionOptions: SESSION_OPTIONS_PARAM_SCHEMA,
       },
     },
@@ -1125,7 +1135,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
  *  结论只经台账终态唤醒轮回流） */
 export function forkDispatch(
   runner: SubagentRunner,
-  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string; external?: string; sessionOptions?: ExternalSessionOptions },
+  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string; external?: string; sessionOptions?: ExternalSessionOptions; timeoutMs?: number },
 ): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } {
   const specInput: SubagentSpawnInput = {
     prompt: typeof input.spec === 'string' && input.spec.length > 0 ? input.spec : undefined,
@@ -1138,6 +1148,7 @@ export function forkDispatch(
     // 外置分流（spec §5）：external 在场=零 fork 外置执行（validateSpawnInput 决议条目）——dispatch 与到点派发同源携带
     ...(typeof input.external === 'string' && input.external.length > 0 ? { external: input.external } : {}),
     ...(input.sessionOptions !== undefined ? { sessionOptions: input.sessionOptions } : {}),
+    ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
   };
   const spec = normalizeSpawnInput(specInput);
   runner.validateSpawnInput(spec);
@@ -1159,7 +1170,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume', 'external', 'sessionOptions'],
+      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume', 'external', 'timeoutMs', 'sessionOptions'],
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched subagent: goal, key facts, file paths, constraints, and ACCEPTANCE criteria. The worker sees ONLY this brief in a clean context — no session snapshot, no charter; anything not stated here is unknown to it' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the subagent; null = inline subagent' },
@@ -1168,6 +1179,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: 'Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)' },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a previously dispatched subagent of this session, by its task id (from the dispatch receipt) or card label: the worker reruns with its retained context (prior brief, tool work, conclusion) as the prefix and this spec appended as the next task — use for iterative refinement on the same working context; a still-running target is rejected (wait for its terminal wake first) and an unknown key is rejected with the resumable list; null (default) = fresh one-shot worker' },
         external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents: dispatches to that product outside this harness — it receives ONLY the spec (clean context already; no session snapshot either way) and reports via the task log; null (default) = built-in fork dispatch' },
+        timeoutMs: { type: ['number', 'null'], description: 'Optional wall-clock cap in milliseconds for this dispatched task; null (default) = inherit the run deadline' },
         sessionOptions: SESSION_OPTIONS_PARAM_SCHEMA,
       },
     },
@@ -1177,7 +1189,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     category: 'subagent',
     fullObservation: true,
     executor: async (input) => {
-      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown; external?: unknown; sessionOptions?: unknown };
+      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown; external?: unknown; sessionOptions?: unknown; timeoutMs?: unknown };
       // resume 归一：非字符串字面（数字/对象等）INVALID_ARG；空串/null 字面 → 缺席语义（新建一次性 worker）
       if (raw.resume !== undefined && !jsonAbsent(raw.resume) && typeof raw.resume !== 'string') {
         throw new CodedToolError('INVALID_ARG', `resume must be a string (task id or label), got: ${typeof raw.resume}`);
@@ -1192,6 +1204,15 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
             return parsed.value;
           })()
         : undefined;
+      // timeoutMs 归一（null 字面缺席；正整数毫秒；形状非法 INVALID_ARG）
+      const timeoutMs = raw.timeoutMs !== undefined && !jsonAbsent(raw.timeoutMs)
+        ? (() => {
+            if (typeof raw.timeoutMs !== 'number' || !Number.isFinite(raw.timeoutMs) || raw.timeoutMs <= 0) {
+              throw new CodedToolError('INVALID_ARG', `timeoutMs must be a positive number (milliseconds), got: ${String(raw.timeoutMs)}`);
+            }
+            return Math.floor(raw.timeoutMs);
+          })()
+        : undefined;
       // 名称必传(同 spawn 面,单点见 LABEL_REQUIRED_MSG):缺名义分派直接 INVALID_ARG,模型当轮补名重试
       const label = requireSpawnLabel(raw.label);
       const specInput: SubagentSpawnInput = {
@@ -1200,6 +1221,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         label,
         ...(raw.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
         ...(resume !== undefined ? { resume } : {}),
+        ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       };
       const spec = normalizeSpawnInput(specInput);
       runner.validateSpawnInput(spec);
@@ -1215,6 +1237,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         ...(resume !== undefined ? { resume } : {}),
         ...(typeof raw.external === 'string' && raw.external.length > 0 ? { external: raw.external } : {}),
         ...(sessionOptions !== undefined ? { sessionOptions } : {}),
+        ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       });
       return { exitCode: 0, stdout: `${started.taskId} started in background — ${started.name} (output: ${started.outputFilePath})${started.wakeHint ?? ''}`, stderr: '', timedOut: false };
     },

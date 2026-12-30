@@ -807,6 +807,8 @@ export interface ExternalSessionOpBody {
   set?: { model?: string | null; mode?: string | null; config?: Record<string, string | boolean> | null } | null;
   approval?: 'ask' | 'deny' | 'allow' | null;
   cwd?: string;
+  /** 本轮墙钟上限（ms，正整数；open 带 prompt / prompt 轮使用；缺席=SUNSHINEX_EXTERNAL_DEADLINE_MS / 30min） */
+  timeoutMs?: number;
 }
 
 /** /voice-stream 流式语音通道（GUI↔daemon 归一契约客户端面）：send=文本帧（start/stop JSON），

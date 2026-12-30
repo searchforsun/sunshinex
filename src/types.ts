@@ -333,6 +333,9 @@ export interface SubagentSpawnInput {
   external?: string;
   /** 外置 ACP 会话本轮前的动态参数（仅 external 有效；内置 fork 忽略） */
   sessionOptions?: ExternalSessionOptions;
+  /** 本次 spawn 的墙钟上限（毫秒，正整数；外部智能体与内置子智能体通用）——与父运行预算
+   *  deadlineAt 取较早者；缺席/继承父预算（外部缺省走 SUNSHINEX_EXTERNAL_DEADLINE_MS / 30min） */
+  timeoutMs?: number;
 }
 
 /** 模型路由决策留痕（tier + reason + 实际承载适配器，随 run 结果可观测） */

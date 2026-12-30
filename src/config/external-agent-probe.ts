@@ -5,6 +5,7 @@
  * 原模块导入并保留原导出名。
  */
 import { shellCommandLine, shellCommandPrefix, shellQuote } from '../shellquote';
+import { externalProbeTimeoutMsEnv } from './termination-config';
 import type { ToolBackend } from '../types';
 import { expandExternalAgentEnv, type ExternalAgentSpec } from './external-agents';
 
@@ -31,14 +32,22 @@ const detailOf = (stderr: string, stdout: string, fallback: string): string => {
   return detail !== '' ? detail : fallback;
 };
 
-/** 探测超时单点（cli 版本前台跑与 acp 握手竞速共用，§11 失控保底口径——探测短命不占长任务量级） */
-const PROBE_TIMEOUT_MS = 5000;
+/** 探测选项（CLI test --timeout-ms / serve probe/initialize body timeoutMs 动态入参）：
+ *  timeoutMs 缺省读 SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS（缺省 15s——CLI/npx 冷启动实测 >5s） */
+export interface ExternalAgentProbeOptions {
+  timeoutMs?: number;
+}
+function resolveProbeTimeoutMs(opts?: ExternalAgentProbeOptions): number {
+  const raw = opts?.timeoutMs;
+  if (raw !== undefined && Number.isFinite(raw) && raw > 0) return Math.floor(raw);
+  return externalProbeTimeoutMsEnv();
+}
 
 /** cli 探测：`<command> <probeArgs...>`（逐段 shellQuote）前台跑，版本取 stdout 首个非空行；
  *  exit 非 0 且输出含缺席判据 → not_installed，其余非 0 → error */
-async function probeCliVersion(command: string, probeArgs: string[], sandbox: ToolBackend): Promise<ExternalAgentProbeResult> {
+async function probeCliVersion(command: string, probeArgs: string[], sandbox: ToolBackend, timeoutMs: number): Promise<ExternalAgentProbeResult> {
   const cmd = shellCommandLine([command, ...probeArgs], sandbox.shellDialect ?? 'posix');
-  const res = await sandbox.exec(cmd, { timeoutMs: PROBE_TIMEOUT_MS });
+  const res = await sandbox.exec(cmd, { timeoutMs });
   if (!res.ok) {
     // spawn/shell 层失败（EXEC_FAILED 携 shell 报错行、EXEC_TIMEOUT 等）按缺席判据分流——命令不在场
     // 的「command not found」行走此通道而非 exitCode
@@ -58,8 +67,8 @@ async function probeCliVersion(command: string, probeArgs: string[], sandbox: To
 /** acp 探测：execInteractive 拉起（env 有键才注入 expandExternalAgentEnv 展开值——验真实启动环境，
  *  零键不空注，与 acp session spawn 同口径）→ 只发 initialize({protocolVersion:1}) 一帧 → 等首个 id 响应，
  *  即杀（killBackground + stdin.end——被动健康检查纪律：不开 session、不跑 prompt）。响应前退/
- *  错误帧/5s 超时 → handshake_failed；spawn 失败按缺席判据分流 not_installed */
-async function probeAcpHandshake(command: string, args: string[], env: Record<string, string> | undefined, sandbox: ToolBackend): Promise<ExternalAgentProbeResult> {
+ *  错误帧/超时 → handshake_failed；spawn 失败按缺席判据分流 not_installed */
+async function probeAcpHandshake(command: string, args: string[], env: Record<string, string> | undefined, sandbox: ToolBackend, timeoutMs: number): Promise<ExternalAgentProbeResult> {
   if (sandbox.execInteractive === undefined) {
     return { status: 'error', detail: 'probe requires a local interactive process backend' };
   }
@@ -129,7 +138,7 @@ async function probeAcpHandshake(command: string, args: string[], env: Record<st
       response,
       exit.then((code): Verdict => ({ ok: false, detail: `agent exited (code ${code}) before initialize response` })),
       new Promise<Verdict>((res) => {
-        const t = setTimeout(() => res({ ok: false, detail: `initialize timed out (${PROBE_TIMEOUT_MS}ms)` }), PROBE_TIMEOUT_MS);
+        const t = setTimeout(() => res({ ok: false, detail: `initialize timed out (${timeoutMs}ms)` }), timeoutMs);
         t.unref?.();
       }),
     ]);
@@ -153,7 +162,9 @@ async function probeAcpHandshake(command: string, args: string[], env: Record<st
 export async function probeExternalAgent(
   entry: Pick<ExternalAgentSpec, 'transport' | 'command' | 'args' | 'probeArgs' | 'env'>,
   sandbox: ToolBackend,
+  opts?: ExternalAgentProbeOptions,
 ): Promise<ExternalAgentProbeResult> {
-  if (entry.transport === 'acp') return probeAcpHandshake(entry.command, entry.args, entry.env, sandbox);
-  return probeCliVersion(entry.command, entry.probeArgs ?? ['--version'], sandbox);
+  const timeoutMs = resolveProbeTimeoutMs(opts);
+  if (entry.transport === 'acp') return probeAcpHandshake(entry.command, entry.args, entry.env, sandbox, timeoutMs);
+  return probeCliVersion(entry.command, entry.probeArgs ?? ['--version'], sandbox, timeoutMs);
 }

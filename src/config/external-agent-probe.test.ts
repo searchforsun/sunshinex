@@ -75,3 +75,39 @@ test('probe acp 条目 env 注入:带 env→opts.env=展开后记录;缺席→op
   assert.ok(opts !== undefined, 'execInteractive 被调用且 opts 在场');
   assert.equal('env' in opts, false, 'env 缺席时 opts 不落 env 键');
 });
+
+test('probe timeoutMs 动态入参：显式 opts 优先于 SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS；acp 握手超时文案带实际毫秒', async () => {
+  const execOpts: Array<Record<string, unknown>> = [];
+  const cliBackend = {
+    name: 'fake-probe-timeout',
+    exec: async (_cmd: string, opts?: Record<string, unknown>) => {
+      execOpts.push(opts ?? {});
+      return ok({ exitCode: 0, stdout: 'v 1.0\n', stderr: '', timedOut: false });
+    },
+  } as unknown as ToolBackend;
+  const entry = { transport: 'cli' as const, command: 'x', args: [], probeArgs: ['--version'] };
+  await probeExternalAgent(entry, cliBackend, { timeoutMs: 1234 });
+  assert.equal(execOpts[0]?.['timeoutMs'], 1234, '显式 timeoutMs 透传 exec');
+  const prev = process.env.SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS;
+  process.env.SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS = '2345';
+  try {
+    await probeExternalAgent(entry, cliBackend);
+    assert.equal(execOpts[1]?.['timeoutMs'], 2345, 'env 槽缺省兜底');
+    await probeExternalAgent(entry, cliBackend, { timeoutMs: 99 });
+    assert.equal(execOpts[2]?.['timeoutMs'], 99, '显式优先于 env');
+  } finally {
+    if (prev === undefined) delete process.env.SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS;
+    else process.env.SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS = prev;
+  }
+  const hangBackend = {
+    name: 'hang-probe',
+    execInteractive: async () => ok({
+      pid: 9,
+      stdin: { on: () => {}, write: () => true, end: () => {} } as unknown as NodeJS.WritableStream,
+    }),
+    killBackground: () => {},
+  } as unknown as ToolBackend;
+  const hung = await probeExternalAgent({ transport: 'acp', command: 'x', args: [] }, hangBackend, { timeoutMs: 30 });
+  assert.equal(hung.status, 'handshake_failed');
+  assert.equal(hung.detail, 'initialize timed out (30ms)', '超时 detail 带实际毫秒');
+});

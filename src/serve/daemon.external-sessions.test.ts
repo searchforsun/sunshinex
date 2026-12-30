@@ -245,6 +245,35 @@ test('op prompt:未知键 404;已知键 run(id=view.specId,label=key) 200 {start
   });
 });
 
+test('op open/prompt timeoutMs 动态入参：非法 400；显式 timeoutMs 决定 deadlineAt=now+timeoutMs', async () => {
+  await withDaemon(async (ctx) => {
+    const sid = await ctx.newSession();
+    const calls = stubExternalRunner(ctx.daemon, sid, { views: [makeView('ext-dsh-1', 'dsh')] });
+    for (const body of [
+      { action: 'open', specId: 'dsh', timeoutMs: 0 },
+      { action: 'open', specId: 'dsh', timeoutMs: -5 },
+      { action: 'open', specId: 'dsh', timeoutMs: 'fast' },
+      { action: 'prompt', key: 'ext-dsh-1', prompt: 'hi', timeoutMs: 0 },
+      { action: 'prompt', key: 'ext-dsh-1', prompt: 'hi', timeoutMs: -1 },
+    ]) {
+      const r = await opExt(ctx, sid, body);
+      assert.equal(r.status, 400, `400 for ${JSON.stringify(body)}`);
+      assert.equal(r.body['error'], 'timeoutMs must be a positive number (milliseconds)');
+    }
+    assert.equal(calls.run.length, 0, '校验面全拒,零 run');
+    const before = Date.now();
+    const open = await opExt(ctx, sid, { action: 'open', specId: 'dsh', prompt: 'do it', timeoutMs: 7000 });
+    assert.equal(open.status, 200);
+    const d1 = calls.run[0]!['deadlineAt'] as number;
+    assert.ok(d1 >= before + 7000 - 500 && d1 <= Date.now() + 7000 + 500, 'open 显式 timeoutMs → deadlineAt=now+timeoutMs');
+    const beforePrompt = Date.now();
+    const prompt = await opExt(ctx, sid, { action: 'prompt', key: 'ext-dsh-1', prompt: 'next', timeoutMs: 9000 });
+    assert.equal(prompt.status, 200);
+    const d2 = calls.run[1]!['deadlineAt'] as number;
+    assert.ok(d2 >= beforePrompt + 9000 - 500 && d2 <= Date.now() + 9000 + 500, 'prompt 显式 timeoutMs → deadlineAt=now+timeoutMs');
+  });
+});
+
 test('op control 族:status/close 直通 view;INVALID_ARG 400;EXTERNAL 409;坏 approval 400;缺 key 400', async () => {
   await withDaemon(async (ctx) => {
     const sid = await ctx.newSession();

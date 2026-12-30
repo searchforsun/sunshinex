@@ -2,7 +2,7 @@
 name: external-agent-creator
 description: >-
   Guide the user through configuring and probing an external coding agent (a preset or a custom command) with plain-language choices and verification.
-version: 1.2.0
+version: 1.3.0
 ---
 
 # External Agent Creator
@@ -11,7 +11,7 @@ Configure an external coding agent that is already available as a command-line t
 
 ## How to present this to the user
 
-- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=External agents,Preset agents,Name,Description,Command,Args,Env,Env key,Env value,Approval,Ask,Deny,Allow,Dialect,Enable,Disabled,Test,Not probed` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=External agents,Preset agents,Name,Description,Command,Args,Env,Env key,Env value,Approval,Ask,Deny,Allow,Enable,Disabled,Test connection,Initialize,Not probed,Model,Mode,Config` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
 - Use display names for external agents and presets. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Generate an id from the display name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it.
 - Never echo environment values or secrets. List only variable names and show that a value is set (hidden).
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
@@ -27,7 +27,7 @@ Configure an external coding agent that is already available as a command-line t
   - Remote workspace: run every discovery command with `exec host:'local'`.
 - If the user already described what they want (preset or custom command, name, description, arguments, environment variables, sign-in hint, permission handling, enabled), map it to the entry and validate:
   - Pick either an available preset or a Custom entry. A custom entry needs a non-empty Command. Do not invent command names, flags or model options.
-  - The schema has no dedicated Model, Reasoning effort or conversation-permission fields. If the user wants those, explain that they belong to the external tool itself: only use flags or environment variables the tool documents (verify with its own help output or ask the user), and pass them as args/env. Never invent flags.
+  - Session defaults (ACP transport only): an entry can carry a default Model and Mode plus Config key/value pairs for the session's advertised config options. Use the dedicated Model and Mode fields for those; reasoning effort and other tool-specific settings belong to the external tool itself — pass flags or environment variables the tool documents as args/env (verify with its own help output or ask the user). Never invent flags. CLI flags exist for Model and Mode; Config key/value pairs are only editable through the spec file's `config` object.
   - Approval controls how permission requests from the external tool are handled: Ask (show the request to the user), Deny (always refuse), or Allow (approve automatically). It is not the Sunshinex conversation permission mode and does nothing for tools that do not ask for permissions.
   - Environment values may reference an existing environment variable; prefer that for secrets. If the variable is not defined, tell the user which variable to define and retry. Never echo secret values.
   - Arguments are passed to the command; a custom command needs no placeholders unless the user wants them. Probe arguments default to asking the tool for its version.
@@ -40,7 +40,7 @@ Configure an external coding agent that is already available as a command-line t
 - By default create a new item. Only enter this modification flow when the user explicitly asks to modify an existing item (or confirms updating an existing entry after a name collision); never silently overwrite an existing entry.
 
 - To edit, find the entry by display name in `sunshinex external-agents list --json` and map it to its internal id yourself.
-- Editable: Name, Description, Preset or custom Command, Args, Env, Dialect, Approval, Login hint, Probe args, Enable.
+- Editable: Name, Description, Preset or custom Command, Args, Env, Dialect, Approval, Login hint, Probe args, Session default Model and Mode, Config (ACP only), Enable.
 - Fixed: the internal id; entries are global only (no project scope).
 - Underlying support: `sunshinex external-agents update <id>` patches only the provided fields; enable/disable/remove/test are supported.
 - Flow: show current configuration with env values hidden; give recommended change; evaluate custom command/flags impact; confirm before/after; apply; re-test; report the result.
@@ -54,9 +54,9 @@ Show one short confirmation list using the localized labels: Name, Description, 
 - Preset form:
   `sunshinex external-agents add <id> --preset=<preset-key> --json`
 - Custom form:
-  `sunshinex external-agents add <id> --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<h>] [--probe-arg=<a>]... --json`
+  `sunshinex external-agents add <id> --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<m>] [--mode=<mode>] [--login-hint=<h>] [--probe-arg=<a>]... --json`
   (`--arg` supplies args values; `--env` supplies environment variables.)
-- Preferred spec form for structured args/env: write `{id, preset?, name?, description?, command?, args?, env?, dialect?, approval?, loginHint?, probeArgs?}` to a direct `.json` file under `specDir` (get it from `sunshinex paths --json`) and run:
+- Preferred spec form for structured args/env/config: write `{id, preset?, name?, description?, command?, args?, env?, dialect?, approval?, loginHint?, probeArgs?, model?, mode?, config?}` (Model/Mode/Config apply to ACP entries) to a direct `.json` file under `specDir` (get it from `sunshinex paths --json`) and run:
   `sunshinex external-agents add <id> --spec-file=<abs> --consume-spec --json`
   Unknown fields are rejected; `--spec-file` cannot be combined with the resource flags.
 - Adding or updating an existing entry patches only the fields you provide; switching presets without an explicit dialect uses the new preset's dialect.
@@ -64,15 +64,16 @@ Show one short confirmation list using the localized labels: Name, Description, 
 - A remote workspace session stages the spec with `write host:'local'` under `specDir` on the daemon host and runs every `sunshinex` command with `exec host:'local'`.
 - On `{ok:false}`, read `code`/`error` internally, correct the input, and retry. Write-time validation covers the whole list, so an unrelated entry with an undefined environment variable reference may need that variable defined first; explain this in plain language if it blocks the save.
 
-### Initialization for registry-installed entries
+### Initialization and probe timeouts
 
 - Entries carrying a `registry` field (installed from the ACP Registry) initialize on their first test: initialization means downloading/warming the package plus the first handshake, and the test command in the next step IS the initializer - always run it after applying, nothing extra is needed. Binary-form registry entries were installed with the executable already extracted to an absolute command path; the test still verifies that it starts.
 - npx-form registry entries download their package on the first test, so the first run may take a while; later runs reuse the cache.
+- Probe timeout defaults to 15 seconds (override the default with the `SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS` environment variable). If a first test times out while the external tool is downloading or cold-starting, rerun the test with `--timeout-ms=<ms>` (for example `--timeout-ms=120000`) before treating it as a failure; later runs are warm.
 - If the test fails, report the result together with the entry's login hint: a missing login is the most common first-run state, not an installation error.
 
 ## 4. Verify and hand over
 
-- Run `sunshinex external-agents test <id> --json` and `sunshinex external-agents list --json` internally.
+- Run `sunshinex external-agents test <id> --json` and `sunshinex external-agents list --json` internally. If a first run times out while downloading or cold-starting, retry once with `--timeout-ms=<ms>` (see above) before reporting failure.
 - Translate the probe result into plain language: ready with its version when it can start; not installed when the command is missing (share the sign-in/installation hint if the entry provides one); could not start or respond when installed but failing; or failed for another reason. Never paste raw status values, error codes or technical details; describe what to check next instead.
 - Confirm the entry appears in the list with Enabled on. Tell the user its display name, configuration summary, test result, that External agents settings updates immediately, and that it can be dispatched from the next message in this conversation and in new conversations.
 - Explain how to change it later: ask in chat or use the localized External agents settings page (edit, enable/disable, or remove). Ask the user to accept the result or request changes.

@@ -4,7 +4,7 @@
  *  与 SubagentRunner 的分工:Runner 是主链按需 fork 的无状态单元;Teammate 是跨任务存续的有状态执行体,
  *  自有链(role 行 + 历次 task 行 + 每任务闭合行)即其记忆——每任务 Reactor 的 seed 经缺省 chainView() 取自 own chain。 */
 import type { SessionEvent, SessionKind } from '../types';
-import { maxTeammatesEnv, reactorMaxStepsEnv, subagentTokenCapEnv } from '../config/termination-config';
+import { maxTeammatesEnv, reactorMaxStepsEnv, subagentTokenCapEnv, teammateTaskTimeoutMsEnv } from '../config/termination-config';
 import { fail, ok, Result } from '../result';
 
 /** 主会话专属收件名哨兵（ce2b96d8 lead→leader 改名单点）：定义在零依赖叶模块 ./leader(GUI 经
@@ -178,7 +178,7 @@ export class Teammate {
     this.externalId = opts.externalId;
     // dataDir 随持久化域(注入缝):缺席=既有推导
     this.ctx = new ContextManager(opts.deps.root, opts.deps.store, undefined, opts.deps.dataDir !== undefined ? { dataDir: opts.deps.dataDir } : undefined);
-    this.taskTimeoutMs = opts.deps.taskTimeoutMs ?? 30 * 60 * 1000;
+    this.taskTimeoutMs = opts.deps.taskTimeoutMs ?? teammateTaskTimeoutMsEnv();
     this.inboxCursor = opts.deps.inboxCursors?.load(opts.name) ?? 0;
   }
 

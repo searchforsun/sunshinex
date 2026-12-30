@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fail, ok, type Result } from '../result';
+import { externalRegistryFetchTimeoutMsEnv } from './termination-config';
 
 export const ACP_REGISTRY_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
 
@@ -64,7 +65,6 @@ export interface RegistryInstallDeps {
 /** daemon AGENT_ID_RE 同款（external-agents.ts）：id 兼作 binary 安装目录名，词法闸同时封路径穿越 */
 const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
-const DEFAULT_FETCH_TIMEOUT_MS = 5_000;
 /** binary 压缩包体积达数十 MB——超时按长任务量级（§11 缺省放宽），与 registry 清单 5s 分开取值 */
 const DEFAULT_DOWNLOAD_TIMEOUT_MS = 300_000;
 /** binary 解包超时（spawnSync 到点 kill——失控保底非期望路径；压缩包数十 MB 本地解包秒级即完） */
@@ -176,7 +176,7 @@ export function parseRegistry(raw: unknown): Result<AcpRegistryAgent[]> {
 /** 取回 + 宽容解析：非 200 / 传输失败 / 畸形 JSON / 顶层面坏 → EXTERNAL；条目级坏形静默跳过 */
 export async function fetchRegistry(deps: RegistryFetchDeps = {}): Promise<Result<AcpRegistryAgent[]>> {
   const doFetch = deps.fetch ?? fetch;
-  const timeoutMs = deps.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
+  const timeoutMs = deps.timeoutMs ?? externalRegistryFetchTimeoutMsEnv();
   let res: Response;
   try {
     res = await fetchWithTimeout(doFetch, ACP_REGISTRY_URL, timeoutMs);

@@ -203,6 +203,12 @@ test('probe:cli 条目 command 指 fake 脚本 → ok+version;缺席命令 → n
     const neither = await probe({});
     assert.equal(neither.status, 400);
     assert.equal(neither.body['error'], 'id or preset required');
+    const badTimeout = await probe({ id: 'fake-cli', timeoutMs: -1 });
+    assert.equal(badTimeout.status, 400);
+    assert.equal(badTimeout.body['error'], 'timeoutMs must be a positive number (milliseconds)');
+    const okTimeout = await probe({ id: 'fake-cli', timeoutMs: 2000 });
+    assert.equal(okTimeout.status, 200);
+    assert.equal(okTimeout.body['status'], 'ok');
   });
 });
 
@@ -382,6 +388,9 @@ test('op initialize:本地预置（无 registryId）补建 {preset};未知预设
     r = await opFetch(http, H, { op: 'initialize', preset: 'nope' });
     assert.equal(r.status, 400);
     assert.equal(r.body['error'], 'unknown preset: nope');
+    r = await opFetch(http, H, { op: 'initialize', preset: 'codex', timeoutMs: 0 });
+    assert.equal(r.status, 400);
+    assert.equal(r.body['error'], 'timeoutMs must be a positive number (milliseconds)');
 
     // 预置键 id 被无关条目占用 → 409（不覆盖无关条目）
     r = await opFetch(http, H, { op: 'add', id: 'gemini', entry: { command: 'mycli' } });

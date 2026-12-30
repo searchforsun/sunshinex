@@ -152,6 +152,8 @@ export interface SegRowLike {
   external?: unknown;
   /** 行随 ACP 会话动态参数（行面字段不予信任——parseSessionOptions 净化，坏形状整体丢弃） */
   sessionOptions?: unknown;
+  /** 行随调度任务墙钟上限 ms（行面字段不予信任——reduceWakeScheduleRows 严判正整数） */
+  timeoutMs?: unknown;
   firedAt?: unknown;
   /** pending 机制行载荷（同下 pid/req/outcome——行面字段不予信任,
    *  kind 键与 seg 行共用 unknown 透传位,由 t 判别） */
@@ -378,6 +380,8 @@ export interface WakeScheduleRecord {
   external?: string;
   /** schedule_task 到点派发的 ACP 会话动态参数（external-acp spec §7.2）；缺席=保持档案默认 */
   sessionOptions?: ExternalSessionOptions;
+  /** schedule_task 到点派发的墙钟上限（ms，正整数；动态入参）；缺席=继承运行 deadline */
+  timeoutMs?: number;
   /** 终态时刻（触发/被替换；缺席=未触发态——attach 重布防 re-arm 对象） */
   firedAt?: number;
 }
@@ -400,6 +404,8 @@ export function reduceWakeScheduleRows(rows: ReadonlyArray<SegRowLike>): WakeSch
     // sessionOptions 净化（行面字段不予信任）：合法形状净化保留，坏形状整体丢弃不炸读面
     const parsedOptions = parseSessionOptions(row.sessionOptions);
     const sessionOptions = parsedOptions.ok ? parsedOptions.value : undefined;
+    const timeoutRaw = num(row.timeoutMs);
+    const timeoutMs = timeoutRaw !== undefined && Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? Math.floor(timeoutRaw) : undefined;
     byId.set(id, {
       id,
       fireAt,
@@ -407,6 +413,7 @@ export function reduceWakeScheduleRows(rows: ReadonlyArray<SegRowLike>): WakeSch
       ...(taskSpec !== undefined && taskSpec !== '' ? { taskSpec } : {}),
       ...(external !== undefined && external !== '' ? { external } : {}),
       ...(sessionOptions !== undefined ? { sessionOptions } : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       ...(firedAt !== undefined ? { firedAt } : {}),
     });
   }

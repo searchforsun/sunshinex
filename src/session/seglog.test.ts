@@ -388,6 +388,20 @@ test('wake-schedule sessionOptions 往返：净化保留合法键、坏形状丢
   assert.equal('sessionOptions' in got[1]!, false, '坏形状整体丢弃');
 });
 
+test('wake-schedule timeoutMs 往返：正整数毫秒保留（floor）、非法/非正丢弃', () => {
+  const rows: SegRowLike[] = [
+    { t: 'wake-schedule', id: 'sched-1', fireAt: 100, note: 'n', taskSpec: 'brief', timeoutMs: 60000 },
+    { t: 'wake-schedule', id: 'sched-2', fireAt: 101, note: 'n2', taskSpec: 'brief', timeoutMs: 0 },
+    { t: 'wake-schedule', id: 'sched-3', fireAt: 102, note: 'n3', taskSpec: 'brief', timeoutMs: 'fast' },
+    { t: 'wake-schedule', id: 'sched-4', fireAt: 103, note: 'n4', taskSpec: 'brief' },
+  ];
+  const got = reduceWakeScheduleRows(rows);
+  assert.equal(got[0]!.timeoutMs, 60000);
+  assert.equal('timeoutMs' in got[1]!, false, '0 丢弃');
+  assert.equal('timeoutMs' in got[2]!, false, '非数丢弃');
+  assert.equal('timeoutMs' in got[3]!, false, '缺席零字段');
+});
+
 test('旧档无 wake-schedule 行=行为不变：reduceWakeScheduleRows 空列 + reduceSegRows 忽略机制行', () => {
   assert.deepEqual(reduceWakeScheduleRows([]), []);
   // 机制行不入转录投影（reduceSegRows 忽略未知行型——防重复入转录）

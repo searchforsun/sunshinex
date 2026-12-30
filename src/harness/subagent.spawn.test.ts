@@ -511,6 +511,51 @@ test('normalize:external null/"null" 字面量归一缺席', () => {
   assert.equal(normalizeSpawnInput({ label: 'x', external: 'codex' } as SubagentSpawnInput).external, 'codex', '真实 id 原样保留');
 });
 
+test('external 分流:timeoutMs 动态墙钟上限——无父预算=now+timeoutMs,与父预算取较早;非法 INVALID_ARG;null 归一缺席', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-timeout-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner({
+      resolve: () => EXT_CODEX,
+      run: async (req: ExternalRunRequest) => {
+        calls.push(req);
+        return ok({ reply: 'x', tokens: 0 });
+      },
+    });
+    const before = Date.now();
+    await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L', timeoutMs: 5000 } as SubagentSpawnInput,
+      { budget: { maxSteps: 10 } },
+    );
+    assert.ok(
+      calls[0]!.deadlineAt >= before + 5000 - 200 && calls[0]!.deadlineAt <= Date.now() + 5000 + 200,
+      '无父预算:deadline=now+timeoutMs',
+    );
+    const parentLater = Date.now() + 60_000;
+    await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L2', timeoutMs: 5000 } as SubagentSpawnInput,
+      { budget: { maxSteps: 10, deadlineAt: parentLater } },
+    );
+    assert.ok(calls[1]!.deadlineAt < parentLater, 'timeoutMs 早于父预算 → 取 timeoutMs');
+    await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L3', timeoutMs: 5000 } as SubagentSpawnInput,
+      { budget: { maxSteps: 10, deadlineAt: 12345 } },
+    );
+    assert.equal(calls[2]!.deadlineAt, 12345, 'timeoutMs 晚于父预算 → 父预算为硬边界');
+    assert.equal(normalizeSpawnInput({ label: 'x', timeoutMs: null } as unknown as SubagentSpawnInput).timeoutMs, undefined, 'null 归一缺席');
+    for (const bad of [0, -1, 'fast']) {
+      assert.throws(
+        () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', timeoutMs: bad } as unknown as SubagentSpawnInput),
+        (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /timeoutMs/.test(e.message),
+        `timeoutMs=${String(bad)} 拒`,
+      );
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('external+sessionOptions:规范化/透传进 runner 请求；坏形状 INVALID_ARG；null 归一缺席', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-sopt-'));
   try {
@@ -553,6 +598,8 @@ test('spawn schema:external 属性 + required 数组尾;描述尾装配期实例
   const tool = makeSpawnTool({} as unknown as SubagentRunner);
   const p = tool.parameters!;
   assert.ok(p.required!.includes('external'), 'external 进 required（strict 口径可选项 null 联合）');
+  assert.ok(p.required!.includes('timeoutMs'), 'timeoutMs 进 required（null 联合）');
+  assert.deepEqual((p.properties!.timeoutMs as { type: unknown }).type, ['number', 'null'], 'timeoutMs 为 number|null 联合');
   assert.ok(p.required!.includes('sessionOptions'), 'sessionOptions 进 required（null 联合）');
   assert.equal(p.required![p.required!.length - 1], 'sessionOptions', 'sessionOptions 追加在 required 数组尾');
   assert.deepEqual((p.properties!.external as { type: unknown }).type, ['string', 'null'], 'external 为 string|null 联合');

@@ -2,7 +2,7 @@ import * as http from 'node:http';
 import type { SessionEvent, ExternalSessionOptions } from '../types';
 import { unknownExternalAgentMessage, type ExternalAgentRunner } from '../harness/external-agents/runner';
 import { parseSessionOptions } from '../config/external-agents';
-import { EXTERNAL_AGENT_DEFAULT_DEADLINE_MS } from '../config/termination-config';
+import { externalRunDeadlineAt } from '../config/termination-config';
 
 /** GET/POST /session/:id/external-sessions* 处理器（external-acp P3–P5 Task 5；external_control 工具
  *  同族——runner 触点收敛 io，daemon 薄委托组装当帧触点）：列表直通 runner.listSessions()；op 端点
@@ -32,6 +32,14 @@ interface ExternalOpBody {
   sessionOptions?: unknown;
   set?: unknown;
   approval?: unknown;
+  timeoutMs?: unknown;
+}
+
+/** 可选 timeoutMs 解析（open/prompt 动态轮次墙钟上限）：正数毫秒；缺席=undefined；非法形状失败 */
+function optionalTimeoutMs(raw: unknown): { ok: true; value?: number } | { ok: false } {
+  if (raw === undefined || raw === null) return { ok: true };
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return { ok: false };
+  return { ok: true, value: Math.floor(raw) };
 }
 
 /** runner Result 失败变体的结构面（sendRunnerError 只消费 code/message） */
@@ -47,7 +55,7 @@ export async function handleExternalSessionsList(io: ExternalSessionsHandlerIo, 
   io.send(res, 200, { sessions: await runner.listSessions() });
 }
 
-/** POST /session/:id/external-sessions/op：body { action, key?, specId?, prompt?, cwd?, sessionOptions?, set?, approval? } */
+/** POST /session/:id/external-sessions/op：body { action, key?, specId?, prompt?, cwd?, sessionOptions?, set?, approval?, timeoutMs? } */
 export async function handleExternalSessionsOp(io: ExternalSessionsHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, sessionId: string): Promise<void> {
   const runner = io.sessionExternalRunner(sessionId);
   if (runner === undefined) return io.send(res, 404, { error: 'unknown session' });
@@ -73,6 +81,8 @@ async function openExternalSession(io: ExternalSessionsHandlerIo, res: http.Serv
   }
   const parsedOpts = parseSessionOptions(body.sessionOptions);
   if (!parsedOpts.ok) return io.send(res, 400, { error: parsedOpts.message });
+  const timeout = optionalTimeoutMs(body.timeoutMs);
+  if (!timeout.ok) return io.send(res, 400, { error: 'timeoutMs must be a positive number (milliseconds)' });
   if (runner.resolve(specId) === undefined) {
     return io.send(res, 400, { error: unknownExternalAgentMessage(specId, runner.enabledIds()) });
   }
@@ -89,7 +99,7 @@ async function openExternalSession(io: ExternalSessionsHandlerIo, res: http.Serv
     pinned: false,
   });
   if (!r.ok) return sendRunnerError(io, res, r);
-  if (prompt !== undefined) startExternalRun(io, sessionId, runner, { id: specId, label, prompt });
+  if (prompt !== undefined) startExternalRun(io, sessionId, runner, { id: specId, label, prompt, ...(timeout.value !== undefined ? { timeoutMs: timeout.value } : {}) });
   io.send(res, 200, r.value);
 }
 
@@ -100,9 +110,11 @@ async function promptExternalSession(io: ExternalSessionsHandlerIo, res: http.Se
   if (key.length === 0) return io.send(res, 400, { error: 'key must be a non-empty string' });
   const prompt = typeof body.prompt === 'string' ? body.prompt : '';
   if (prompt.length === 0) return io.send(res, 400, { error: 'prompt must be a non-empty string' });
+  const timeout = optionalTimeoutMs(body.timeoutMs);
+  if (!timeout.ok) return io.send(res, 400, { error: 'timeoutMs must be a positive number (milliseconds)' });
   const found = (await runner.listSessions()).find((v) => v.key === key);
   if (found === undefined) return io.send(res, 404, { error: `unknown external session "${key}"` });
-  startExternalRun(io, sessionId, runner, { id: found.specId, label: key, prompt });
+  startExternalRun(io, sessionId, runner, { id: found.specId, label: key, prompt, ...(timeout.value !== undefined ? { timeoutMs: timeout.value } : {}) });
   io.send(res, 200, { started: true, key });
 }
 
@@ -134,15 +146,16 @@ async function controlExternalSession(io: ExternalSessionsHandlerIo, res: http.S
   io.send(res, 200, r.value);
 }
 
-/** fire-and-forget 续跑轮（open/prompt 共用）：deadline=EXTERNAL_AGENT_DEFAULT_DEADLINE_MS 缺省帽，
- *  轮事件经 io.pump 进会话泵；不 await、Result 丢弃——本阶段错误不落可见面（spec P4 边界），
- *  .catch 防 unhandled rejection（runner.run 契约走 Result 域，此闸只兜内部意外）。 */
-function startExternalRun(io: ExternalSessionsHandlerIo, sessionId: string, runner: ExternalAgentRunner, req: { id: string; label: string; prompt: string }): void {
+/** fire-and-forget 续跑轮（open/prompt 共用）：deadline 由显式 timeoutMs（动态入参）或
+ *  SUNSHINEX_EXTERNAL_DEADLINE_MS / 30min 缺省给出，轮事件经 io.pump 进会话泵；不 await、Result
+ *  丢弃——本阶段错误不落可见面（spec P4 边界），.catch 防 unhandled rejection（runner.run 契约走
+ *  Result 域，此闸只兜内部意外）。 */
+function startExternalRun(io: ExternalSessionsHandlerIo, sessionId: string, runner: ExternalAgentRunner, req: { id: string; label: string; prompt: string; timeoutMs?: number }): void {
   void runner.run({
     id: req.id,
     label: req.label,
     prompt: req.prompt,
-    deadlineAt: Date.now() + EXTERNAL_AGENT_DEFAULT_DEADLINE_MS,
+    deadlineAt: externalRunDeadlineAt(req.timeoutMs, undefined),
     onEvent: (e) => io.pump(sessionId, e),
   }).catch(() => undefined);
 }

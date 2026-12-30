@@ -274,3 +274,29 @@ test('external-agents test 诊断结果 exit 0（not_installed），未找到 NO
     assert.match(human.stdout ?? '', /status: not_installed/);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('external-agents test --timeout-ms 动态入参：非法值 INVALID_ARG 退出 1；合法小超时截断慢探测', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-probe-timeout-'));
+  try {
+    for (const bad of ['abc', '0', '-5', '1.5']) {
+      const r = run(home, ['test', 'ghost', `--timeout-ms=${bad}`, '--json']);
+      assert.equal(r.status, 1, `--timeout-ms=${bad} 应退出 1`);
+      assert.equal(jsonOf(r.stdout)['code'], 'INVALID_ARG');
+    }
+    const nodeCmd = nodeCommand();
+    // 慢探测脚本 1.5s 后才打版本行：默认探测会 ok；--timeout-ms=300 须截断为 error
+    const script = path.join(home, 'slow-probe.js');
+    fs.writeFileSync(script, "setTimeout(() => console.log('1.0.0'), 1500);\n", 'utf8');
+    const add = run(home, ['add', 'slow', `--command=${nodeCmd}`, `--probe-arg=${script.replace(/\\/g, '/')}`, '--dialect=text', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+    const slow = run(home, ['test', 'slow', '--timeout-ms=300', '--json']);
+    assert.equal(slow.status, 0, slow.stderr);
+    const result = jsonOf(slow.stdout);
+    assert.equal(result['ok'], true);
+    assert.equal(result['status'], 'error', '超时截断 → error（非 ok；若未截断会返回 ok+version）');
+    assert.ok(String(result['detail'] ?? '').length > 0, 'error 带 detail');
+  } finally {
+    // 慢探测孙进程可能短暂持有 cwd：Windows 删目录需重试
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 30, retryDelay: 100 });
+  }
+});

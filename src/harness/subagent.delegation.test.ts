@@ -70,6 +70,8 @@ test('forkDispatch external 穿参：dispatch/到点派发同源单点——inpu
   forkDispatch(stub, { spec: 'brief', label: 'L3', external: null } as never);
   assert.equal(calls[2]!.input.external, undefined, 'null 字面=缺席（normalizeSpawnInput 同缝归一）');
   assert.equal(calls[0]!.opts?.clean, true, 'external 分派与普通 forkDispatch 同走 clean 通道');
+  forkDispatch(stub, { spec: 'brief', label: 'L4', timeoutMs: 60000 });
+  assert.equal(calls[3]!.input.timeoutMs, 60000, 'timeoutMs 穿参进 spawnBackground');
 });
 
 test('dispatch_task schema：external 属性（string|null 联合）进 required 数组尾——strict function calling 口径', () => {
@@ -80,6 +82,8 @@ test('dispatch_task schema：external 属性（string|null 联合）进 required
   const tool = makeDispatchTool(stub);
   const params = (tool.parameters ?? {}) as { required?: string[]; properties: Record<string, { type?: unknown; description?: string }> };
   assert.ok(params.required!.includes('external'), 'external 进 required（可选项 null 联合进 required）');
+  assert.ok(params.required!.includes('timeoutMs'), 'timeoutMs 进 required');
+  assert.deepEqual(params.properties.timeoutMs?.type, ['number', 'null'], 'timeoutMs 为 number|null 联合');
   assert.ok(params.required!.includes('sessionOptions'));
   assert.equal(params.required![params.required!.length - 1], 'sessionOptions', 'sessionOptions 追加在 required 数组尾');
   assert.deepEqual(params.properties.external?.type, ['string', 'null'], 'external 为 string|null 联合');
