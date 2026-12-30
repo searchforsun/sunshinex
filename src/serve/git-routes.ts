@@ -4,6 +4,7 @@ import { MAX_PREVIEW_BYTES } from './daemon-static';
 import { listChanges, changeContent, commitChanges, pushChanges, restoreChange, gitStatusMap, gitBranches, branchDiffStat, createBranch, checkoutBranch, commitAndCheckout, stageChanges, unstageChanges, discardUnstaged, workspaceFiles, fetchRemoteBranches } from './session-changes';
 import { restoreTurnFile, turnDiffContent } from './turn-changes';
 import { fetchWebMeta } from './web-meta';
+import { normalizeRecentArtifactLimit, recentArtifactsAcrossProjects } from './artifacts-handlers';
 import type { SessionRuntime } from './session';
 
 // D126 批D 拆分件（docs/TECH-DEBT-LOG.md D126；git/changes 路由面）：git 分支族/工作区文件索引/
@@ -140,6 +141,12 @@ export function gitChangeRoutes(ioOf: () => GitChangeRouteIo): GitChangeRoute[] 
         const session = io.sessionFor(res, p.id);
         if (session === undefined) return;
         io.send(res, 200, session.artifactsAggregated());
+      } },
+    // 全局最近产物(全局搜索「产物」分类):跨项目/SUNX/通道域扫 journal 落档
+    { method: 'GET', path: '/artifacts/recent', auth: true, run: async (req, res) => {
+        const io = ioOf();
+        const limit = normalizeRecentArtifactLimit(urlOf(req).searchParams.get('limit'));
+        io.send(res, 200, { items: recentArtifactsAcrossProjects(limit) });
       } },
     { method: 'GET', path: '/session/:id/changes/content', auth: true, run: async (req, res, p) => {
         const io = ioOf();

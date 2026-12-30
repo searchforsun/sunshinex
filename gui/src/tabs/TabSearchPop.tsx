@@ -112,15 +112,17 @@ export function TabSearchPop({ tabs, activeUid, recentClosed, onSelect, onCloseT
     const iv = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(iv);
   }, []);
-  const titles = useMemo(() => disambiguateTabTitles(tabs), [tabs]);
+  // 新标签页是选型入口而非实际内容页,不进标签搜索(打开/最近关闭两栏同滤)
+  const openTabs = useMemo(() => tabs.filter((tab) => tab.type !== 'newtab'), [tabs]);
+  const titles = useMemo(() => disambiguateTabTitles(openTabs), [openTabs]);
   const needle = q.trim().toLowerCase();
   const hit = (title: string): boolean => needle === '' || title.toLowerCase().includes(needle);
-  const openRows: OpenHit[] = tabs
+  const openRows: OpenHit[] = openTabs
     .map((tab) => ({ kind: 'open' as const, tab, title: titles.get(tab.uid) ?? tabEntry(tab.type).title(tab.params) }))
     .filter((r) => hit(r.title));
   const closedRows: ClosedHit[] = recentClosed
     .map((closed, index) => ({ kind: 'closed' as const, closed, index, title: tabEntry(closed.type).title(closed.params) }))
-    .filter((r) => hit(r.title));
+    .filter((r) => r.closed.type !== 'newtab' && hit(r.title));
   const showOpen = cat !== 'closed';
   const showClosed = cat !== 'open';
   const entries: TabHit[] = [...(showOpen ? openRows : []), ...(showClosed ? closedRows : [])];

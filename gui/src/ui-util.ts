@@ -291,6 +291,14 @@ export function shortStampMs(ms: number): string {
   return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 }
 
+/** 毫秒时刻 → 本地时分秒（列表按日期分组后右侧时间列：`HH:mm:ss`；缺/非法回退 `--:--:--`） */
+export function timeStampMs(ms: number): string {
+  if (!(ms > 0)) return '--:--:--';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '--:--:--';
+  return `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+}
+
 /** 日期戳(团队页时间与记忆行同格式同字体):`2026-11-09` */
 export function dateStampMs(ms: number): string {
   if (!(ms > 0)) return '----';

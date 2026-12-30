@@ -41,7 +41,9 @@ import { useAppPins } from './use-app-pins';
 import { AppShellPanes, type AppShellPanesProps } from './app-shell-panes';
 import { useAppRewind } from './use-app-rewind';
 import { useHeavyTabLru } from './use-heavy-tab-lru';
-import { OPEN_SETTINGS_PANE_EVENT, prefetchEditorIcons } from './ui-util';
+import { OPEN_SETTINGS_PANE_EVENT, joinWsPath, prefetchEditorIcons } from './ui-util';
+import { isRemoteRoot } from './root-scheme';
+import type { RecentArtifactRow } from './artifacts';
 import { cacheClearResultText, clearCacheAll } from './cache-clear';
 import { noteSubagentExternal, resetSubagentExternals } from './ext-agent-logos';
 import { useCollapseTransition } from './use-collapse-transition';
@@ -604,6 +606,15 @@ function AppShell(): JSX.Element {
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
   } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, agentExtRef, onOpError: showOpError, probe: PROBE });
 
+  /** 空侧栏(无页签)展开即补开一枚「新标签页」页签:顶部页签条可见新标签页胶囊(而非无页签空态),
+   *  用户再从页内选型原地替换;关光全部页签仍在同条件补回(空侧栏=新标签页入口)。 */
+  useEffect(() => {
+    if (page !== 'chat' && page !== 'welcome') return;
+    if (tabState.collapsed || tabState.tabs.length > 0 || openingSession !== null) return;
+    if (settingsOpen || schedulesMain || groupChatId !== null) return;
+    tabOpenTypeStable('newtab');
+  }, [page, tabState.collapsed, tabState.tabs.length, openingSession, settingsOpen, schedulesMain, groupChatId, tabOpenTypeStable]);
+
   useEffect(() => {
     const onOpenGoal = (): void => {
       openTabInSession('goal');
@@ -817,6 +828,41 @@ function AppShell(): JSX.Element {
     closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage, closeGroupChat: closeSunxGroupChat });
+  /** 全局搜索「产物」直达打开:url/command 在当前席直接开网页/终端;file 本地跨项目走绝对路径直开,
+   *  远程跨根或欢迎页无会话时先切到产物所属会话再补开文件页签,不跳产物页签。 */
+  const pendingArtifactFileRef = useRef<{ root: string; path: string } | null>(null);
+  useEffect(() => {
+    const pending = pendingArtifactFileRef.current;
+    if (pending === null || openSessionId === '' || openRoot !== pending.root) return;
+    pendingArtifactFileRef.current = null;
+    openFileTab(pending.path);
+  }, [openSessionId, openRoot, openFileTab]);
+  const openArtifactStable = useStableCallback((item: RecentArtifactRow): void => {
+    if (item.kind === 'url') {
+      openWebTab(item.url);
+      return;
+    }
+    if (item.kind === 'command') {
+      runInTerminalStable(item.command);
+      return;
+    }
+    const needsSession = openSessionId === '' || isWelcome || (isRemoteRoot(item.root) && openRoot !== item.root);
+    if (item.root !== '' && needsSession) {
+      const conn = connRef.current;
+      if (conn === null) return;
+      pendingArtifactFileRef.current = { root: item.root, path: item.path };
+      void conn
+        .newSession(item.root)
+        .then(({ sessionId }) => conn.attach(sessionId, item.journalId))
+        .then((r) => openSession(r.sessionId, r.root || item.root, item.journalId, false, r.kind))
+        .catch((err: unknown) => {
+          pendingArtifactFileRef.current = null;
+          showOpError(err);
+        });
+      return;
+    }
+    openFileTab(item.root !== '' && !isRemoteRoot(item.root) ? joinWsPath(item.root, item.path) : item.path);
+  });
   // 「在会话中创建」全局 bus(弹窗/设置页统一上抛):use-app-menu 恒稳回调注册为处理器,
   // 卸载清空(跨层组件经 openCreateInChat(target) 触发,免逐层 prop drilling)
   useEffect(() => {
@@ -1003,6 +1049,7 @@ function AppShell(): JSX.Element {
     exposeHidden,
     exposeConnected: exposeState.connected === true,
     searchActions,
+    openArtifactStable,
     openSchedulesFromMenu,
     openScheduleFromSearchStable,
     newChatFromMenu,

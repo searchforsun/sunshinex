@@ -25,6 +25,8 @@ import {
 } from './components/entity-ref';
 import { TabStrip } from './tabs/TabStrip';
 import { NewTabPage } from './tabs/NewTabPage';
+import type { Artifact, RecentArtifactRow } from './artifacts';
+import { newId } from '../../src/ids';
 import { WebTabPool, poolKey, type WebPoolItem } from './tabs/WebTabPool';
 import { IS_SHELL, WindowControls } from './window-shell';
 import { tabEntry } from './tabs/registry';
@@ -45,6 +47,13 @@ import { useCollapseTransition } from './use-collapse-transition';
 import { useChatMemory } from './use-agent-projections';
 import { EMPTY_PROJECTION } from './use-connection-wiring';
 import type { SearchAction } from './search-actions';
+
+/** 最近产物 → 页签目标(新标签页内原地转换 / 空侧栏常规开签共用;file/url/command 各自直达) */
+function artifactTargetOf(a: Artifact): { type: TabTypeId; params: TabParams } {
+  if (a.kind === 'url') return { type: 'web', params: { url: a.url } };
+  if (a.kind === 'command') return { type: 'terminal', params: { nonce: newId('term'), seedCmd: a.command } };
+  return { type: 'file', params: { path: a.path } };
+}
 
 /** memo 包装(模块级——组件类型身份恒定,宿主每渲染不换型):三大子树对宿主高频态
  *  (tabStates 草稿直写/projection 板帧/runningIds/bgTasks/recentVersion...)blast radius 收口 */
@@ -119,6 +128,8 @@ export interface AppShellPanesProps {
   /** 手机远程控制当前是否已连接（真则侧栏底栏手机图标呈现绿色线条） */
   exposeConnected: boolean;
   searchActions: readonly SearchAction[];
+  /** 全局最近产物直达打开 */
+  openArtifactStable: (item: RecentArtifactRow) => void;
   openSchedulesFromMenu: () => void;
   openScheduleFromSearchStable: (id: string) => void;
   newChatFromMenu: () => void;
@@ -290,7 +301,7 @@ export const TabPaneSlot = memo(function TabPaneSlot(props: TabPaneSlotProps): J
  *  宿主保留:全部状态/回调装配与非 JSX effects。 */
 export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
   const {
-    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, mainHidden, setMainHidden, tabState, menuFloating, menuClosed, menuSyncing, drawerCoversControls, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, subagentCounts, projection, setTodoBatches, setGoals, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, showOpMessage, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenTabIds, tabCloseActiveStable, openFromNewTab, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, openSessionByIdStable, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, subagentFocus, subagentRows, setSubagentRows, panelRefreshNonce, catalogTick, dev, opError, opErrorTone, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
+    openDirectoryPath, openingSession, onOpenPending, onOpenFailed, sidebarFloating, mainHidden, setMainHidden, tabState, menuFloating, menuClosed, menuSyncing, drawerCoversControls, shellRef, menuRenderW, sidebarOccupied, settingsOpen, page, connInstance, settingsRoot, closeSettings, settingsPane, menuAnim, connState, openSessionId, openRoot, recentVersion, pins, persistPins, runningIds, menuNav, openSessionFromMenu, openLiveSeatStable, openProjectDirectoryStable, menuDir, closeDirViewStable, openFileFromTreeStable, openSettingsFromMenu, openSettingsPaneStable, onOpenExpose, exposeHidden, exposeConnected, searchActions, openArtifactStable, openSchedulesFromMenu, openScheduleFromSearchStable, newChatFromMenu, composeInFromMenu, collapseMenuStable, startMenuResize, mainRef, schedulesMain, cachedSeats, navControls, toggleMenuStable, openKind, openJournalId, ptyIdFor, handlePtyAllocated, closeDockTab, chatMem, backHome, chatSinkRef, chatSeededStable, openFileTab, openDiffTab, openTurndiffTab, openAgentTab, openWebTab, runInTerminalStable, openTaskFocus, openTabLit, openArtifactsTab, agentTeamsOn, bgCmdRunningCount, bgAgentRunningCount, subagentCounts, projection, setTodoBatches, setGoals, leaderFocus, startSideChat, todoLocateStable, welcomeGoal, setWelcomeGoal, setSessionTodos, bumpRecent, onForkStable, openParentSessionStable, showOpError, showOpMessage, onRewindStable, setMenuClosed, composePreset, setWelcomePicked, openSession, scheduleFocus, createScheduleInChatStable, createSettingsInChatStable, openJournalSessionStable, closeSchedulesStable, sidebarAnim, sidebarRef, sidebarRenderW, projectNameOfOpenRoot, tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, hiddenTabIds, tabCloseActiveStable, openFromNewTab, tabBodyRef, welcomePicked, startResize, isWelcome, services, openTabInSession, closeTabInSession, openMemoryTab, openLearnedTab, upgradeSideChat, sideGoals, setSideGoals, sideSinkFor, sideReleased, openSunxInstance, openSessionByIdStable, groupChatId, onOpenSunxGroupChat, onCloseSunxGroupChat, sunxPeerFocus, clearSunxPeerFocus, openSunxPeerStable, openSunxPeerBubbleStable, memoryFocus, learnedFocus, bgFocus, subagentFocus, subagentRows, setSubagentRows, panelRefreshNonce, catalogTick, dev, opError, opErrorTone, webPoolItems, curSeatRef, onTabMeta, onActivateTab, setTabStates, toggleRightSidebarStable,
   } = props;
 
   /** $/# 点击跳转注册（「普通会话 $/# 仍点不开侧栏」根修）：注册上移 App 壳层,
@@ -544,6 +555,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               exposeHidden={exposeHidden}
               exposeConnected={exposeConnected}
               searchActions={searchActions}
+              onOpenArtifact={openArtifactStable}
               onOpenSchedules={openSchedulesFromMenu}
               onOpenSchedule={openScheduleFromSearchStable}
               onNewChat={newChatFromMenu}
@@ -814,9 +826,16 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                         hiddenTabIds={hiddenTabIds}
                         tabs={tabState.tabs}
                         recentClosed={tabState.recentClosed}
+                        conn={connInstance ?? undefined}
+                        sessionId={isWelcome ? '' : openSessionId}
+                        refreshNonce={panelRefreshNonce}
                         onOpenType={(type) => openFromNewTab(t.uid, type)}
                         onOpenWeb={(url) => openFromNewTab(t.uid, 'web', { url })}
                         onOpenFile={(path) => openFromNewTab(t.uid, 'file', { path })}
+                        onOpenArtifact={(a) => {
+                          const target = artifactTargetOf(a);
+                          openFromNewTab(t.uid, target.type, target.params);
+                        }}
                       />
                     ) : t.type === 'web' ? (
                       // 浏览器页签体=占位框:webview 常驻在应用根的页签池(WebTabPool),按此框对位显示
@@ -884,9 +903,18 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                 hiddenTabIds={hiddenTabIds}
                 tabs={tabState.tabs}
                 recentClosed={tabState.recentClosed}
+                conn={connInstance ?? undefined}
+                sessionId={isWelcome ? '' : openSessionId}
+                refreshNonce={panelRefreshNonce}
                 onOpenType={tabOpenTypeStable}
                 onOpenWeb={openWebTab}
                 onOpenFile={openFileTab}
+                onOpenArtifact={(a) => {
+                  const target = artifactTargetOf(a);
+                  if (target.type === 'web') openWebTab(String(target.params.url ?? ''));
+                  else if (target.type === 'terminal') runInTerminalStable(String(target.params.seedCmd ?? ''));
+                  else openFileTab(String(target.params.path ?? ''));
+                }}
               />
             )}
             {(page === 'chat' || page === 'welcome') && !tabState.collapsed && <div className="sx-resizer" onMouseDown={startResize} />}

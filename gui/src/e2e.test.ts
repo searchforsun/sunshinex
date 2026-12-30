@@ -66,9 +66,14 @@ async function findOpenSessionRow(): Promise<HTMLElement> {
 }
 /** 新标签页选型(2026-12-30 起「+」直开新标签页页签,页内类型卡点击原地转换) */
 async function clickNewTabCard(type: string): Promise<void> {
-  fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+  // 当前活动页签已是新标签页则直接点类型卡原地转换;否则点 + 新开一枚再点
+  if (document.querySelector('.sx-tab[data-type="newtab"].active') === null) {
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+  }
   const card = await waitFor(() => {
-    const el = document.querySelector(`.sx-newtab-card[data-tab-type="${type}"]`);
+    // 多枚新标签页并存时优先活动页签体(非活动体 inert/隐藏)
+    const el = document.querySelector(`.sx-tabbody:not([inert]) .sx-newtab-card[data-tab-type="${type}"]`)
+      ?? document.querySelector(`.sx-newtab-card[data-tab-type="${type}"]`);
     expect(el).not.toBeNull();
     return el as HTMLElement;
   }, { timeout: 5_000 });
@@ -1249,7 +1254,7 @@ describe('G8a-T6 场景A(G8d-T6 重写;G14.27 零标签空态→菜单开任务�
     fireEvent.keyDown(goalInput, { key: 'Enter' });
       await waitFor(() => expect(screen.getByText(/./, { selector: '.chat-title-text' })).toBeDefined(), { timeout: 5_000 });
 
-      // —— G14.27/38:零标签缺省折叠——展开右栏后空侧栏直显新标签页,再经页内类型卡开「智能体团队」——
+      // —— G14.27/38:零标签缺省折叠——展开右栏自动补开「新标签页」页签并直显,再经页内类型卡原地开「智能体团队」——
       await expandPanel();
       await waitFor(() => expect(container.querySelector('.sx-newtab')).not.toBeNull(), { timeout: 5_000 });
       expect(tabsByTitle(container, bi('Agent teams', '智能体团队')).length).toBe(0); // 不再默认开

@@ -16,7 +16,8 @@ import {
   type GoalFocusDetail,
 } from '../goal-focus';
 import { ClampBlock } from '../clamp-block';
-import { fmtDurMs, markJumpHighlight, shortStampMs, withMinSpin } from '../ui-util';
+import { groupByDate, ListSearchInput, matchesQuery } from './time-list';
+import { fmtDurMs, markJumpHighlight, timeStampMs, withMinSpin } from '../ui-util';
 
 /** 目标页签（/goal 目标模式）：一个目标一张卡（面=待办卡同族透明语言，2026-12-27 用户裁定），
  *  卡头=Goal 图标+名称（恒目标图标不转圈，转圈收进迭代行——2026-12-27 裁定）+状态+右侧
@@ -39,6 +40,15 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
       .finally(() => setRefreshing(false));
   };
   const list = refreshed.length > 0 ? refreshed : goals;
+  const [query, setQuery] = useState('');
+  const filtered = list.filter((g) => matchesQuery(query, [
+    g.name,
+    g.text,
+    g.status,
+    ...g.iterations.map((it) => `${it.round} ${it.status}`),
+    ...g.iterations.flatMap((it) => (it.criteria ?? []).flatMap((c) => [c.desc, c.evidence])),
+  ]));
+  const dateGroups = groupByDate(filtered, (g) => g.startedAt);
   // 进入页签/切换会话自动加载(2026-12-27「切换会话后目标页签内容要加载出来」):mount+sessionId
   // 变化即拉快照权威面,不依赖上抛链
   useEffect(() => {
@@ -155,11 +165,21 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
           <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
         </button>
       </div>
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search goals...', '搜索目标...')} ariaLabel={t('Search goals', '搜索目标')} />
       <div className="goal-cards" aria-label="goal cards">
         {list.length === 0 && (
           <BoardEmptyState title={t('No goals yet', '暂无目标')} hint={t('Use /goal to set an objective; its verification rounds will appear here.', '使用 /goal 设定目标后，每轮执行与验收会显示在这里。')} />
         )}
-        {[...list].reverse().map((goal) => {
+        {list.length > 0 && filtered.length === 0 && (
+          <BoardEmptyState title={t('No matching goals', '无匹配目标')} />
+        )}
+        {dateGroups.length > 0 && (
+          <div className="sx-date-groups">
+            {dateGroups.map((g) => (
+              <section key={g.key} className="sx-date-group" data-date-group={g.key}>
+                <h3 className="sx-date-heading">{g.label}</h3>
+                <div className="sx-date-items">
+                  {g.items.map((goal) => {
           const isLatest = goal.id === latestId;
           const running = goal.status === 'running';
           const totalMs = (goal.endedAt ?? (running ? now : goal.startedAt)) - goal.startedAt;
@@ -183,7 +203,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                 </span>
                 <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
                   <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {shortStampMs(goal.startedAt)}
+                  {timeStampMs(goal.startedAt)}
                 </span>
               </header>
               {canControl && (
@@ -270,8 +290,13 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                 </ol>
               )}
             </section>
-          );
-        })}
+                  );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
       {adjusting !== null
         ? createPortal(

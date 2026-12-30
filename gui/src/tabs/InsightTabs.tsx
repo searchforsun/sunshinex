@@ -11,7 +11,7 @@ import type { Connection } from '../connection';
 import type { BgTaskRow } from '../projection';
 import { t } from '../i18n';
 import type { TabParams, TabTypeId } from './tab-state';
-import { markJumpHighlight, shortStampMs, withMinSpin } from '../ui-util';
+import { markJumpHighlight, timeStampMs, withMinSpin } from '../ui-util';
 import { ClampBlock } from '../clamp-block';
 import { highlightCommand, stripAnsi } from '../highlight';
 import { useFetch } from '../use-fetch';
@@ -20,6 +20,7 @@ import { BusyContent } from '../components/busy';
 import { ExternalAgentStrip } from './external-agent-strip';
 import { NewExternalSessionDialog } from './new-external-session-dialog';
 import type { ExternalSessionOpBody, ExternalSessionView } from '../connection-types';
+import { groupByDate, ListSearchInput, matchesQuery, parseStampMs } from './time-list';
 
 /**
  * G10-C6 右栏两面板(spec §7 映射:/tasks /memory 的 GUI 承载;/context 面板未挂载已清,承载归会话流):
@@ -29,6 +30,11 @@ import type { ExternalSessionOpBody, ExternalSessionView } from '../connection-t
  */
 
 type MemoryRow = { slug: string; type: string; created: string; modified: string; description: string; body: string };
+
+const memoryStampOf = (m: MemoryRow): number => {
+  const modified = parseStampMs(m.modified);
+  return modified > 0 ? modified : parseStampMs(m.created);
+};
 
 /** 运行时长(m→mm:ss,h 进位 h:mm:ss;秒位定宽——tabular-nums 在 CSS 面) */
 const fmtDur = (ms: number): string => {
@@ -165,19 +171,31 @@ export function BgTasksTab({
     ).finally(() => setStopping(''));
   };
   const rows = [...liveRows].sort((a, b) => b.startedAt - a.startedAt);
+  const [query, setQuery] = useState('');
+  const filteredRows = rows.filter((r) => matchesQuery(query, [r.title, r.label, r.status, r.id]));
+  const dateGroups = groupByDate(filteredRows, (r) => r.startedAt);
   return (
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
       </div>
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search background tasks...', '搜索后台命令...')} ariaLabel={t('Search background tasks', '搜索后台命令')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {rows.length === 0 && (
         <BoardEmptyState title={t('No background tasks', '暂无后台任务')} hint={t('Background exec/spawn tasks will appear here.', '后台 exec/spawn 任务会显示在这里。')} />
       )}
-      {rows.length > 0 && (
+      {rows.length > 0 && filteredRows.length === 0 && (
+        <BoardEmptyState title={t('No matching background tasks', '无匹配后台命令')} />
+      )}
+      {dateGroups.length > 0 && (
         <div className="todo-cards" aria-label="background tasks">
-          {rows.map((r) => {
+          <div className="sx-date-groups">
+            {dateGroups.map((g) => (
+              <section key={g.key} className="sx-date-group" data-date-group={g.key}>
+                <h3 className="sx-date-heading">{g.label}</h3>
+                <div className="sx-date-items">
+                  {g.items.map((r) => {
             const isSub = r.kind === 'subagent';
             const open = !isSub && expanded.has(r.id);
             const onHead = (): void => {
@@ -248,7 +266,7 @@ export function BgTasksTab({
                   </span>
                   <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
                     <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {shortStampMs(r.startedAt)}
+                    {timeStampMs(r.startedAt)}
                   </span>
                 </div>
                 {open && (
@@ -290,7 +308,11 @@ export function BgTasksTab({
                 )}
               </section>
             );
-          })}
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -333,8 +355,15 @@ export function MemoryTab({
   // 定位 nonce 消费制(后台命令页同款根修):deps 带 data 仅为「清单未拉到等到位重试」,
   // 未消费 nonce 才动作;消费成功即回收信号(同 slug 重复点击由 nonce 递增保证重新触发)
   const focusConsumedRef = useRef(-1);
+  const [query, setQuery] = useState('');
+  const filtered = (data ?? []).filter((m) => matchesQuery(query, [m.description, m.slug, m.body, m.type]));
+  const groups = groupByDate(filtered, memoryStampOf);
   useEffect(() => {
     if (focus === undefined || focus.nonce === focusConsumedRef.current || data === null) return;
+    if (query !== '') {
+      if (data.some((m) => m.slug === focus.slug)) setQuery('');
+      return;
+    }
     const li = rowRefs.current.get(focus.slug);
     if (li === null || li === undefined) return;
     focusConsumedRef.current = focus.nonce;
@@ -342,7 +371,7 @@ export function MemoryTab({
     setExpandedSlug(focus.slug);
     li.scrollIntoView({ block: 'center' });
     markJumpHighlight(li);
-  }, [focus, data, onFocusConsumed]);
+  }, [focus, data, onFocusConsumed, query]);
   const remove = (slug: string): void => {
     if (root === '' || deleting !== null) return;
     setDeleting(slug);
@@ -361,6 +390,7 @@ export function MemoryTab({
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
       </div>
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search memories...', '搜索记忆...')} ariaLabel={t('Search memories', '搜索记忆')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {root === '' && (
@@ -369,66 +399,76 @@ export function MemoryTab({
       {root !== '' && data !== null && data.length === 0 && (
         <BoardEmptyState title={t('No persistent memory yet', '暂无持久记忆')} hint={t('Memories saved by the agent will appear here.', '智能体保存的记忆会显示在这里。')} />
       )}
-      {root !== '' && data !== null && data.length > 0 && (
-        <ul className="mem-list">
-          {data.map((m) => (
-            <li
-              key={m.slug}
-              className={`mem-row${expandedSlug === m.slug ? ' open' : ''}`}
-              ref={(el) => {
-                if (el !== null) rowRefs.current.set(m.slug, el);
-                else rowRefs.current.delete(m.slug);
-              }}
-            >
-              <div className="mem-rowline">
-                {/* 行图标与正文 [memory] 回显同件(Database,「记忆的图标和
-                    正文中的数据库图标一致」) */}
-                <Database size={14} strokeWidth={1.75} aria-hidden="true" className="mem-icon" />
-                <span
-                  className="mem-body"
-                  role="button"
-                  tabIndex={0}
-                  data-tip={m.description}
-                  onClick={() => setExpandedSlug((s) => (s === m.slug ? null : m.slug))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') setExpandedSlug((s) => (s === m.slug ? null : m.slug));
-                  }}
-                >
-                  {m.description}
-                </span>
-                <span className="mem-date"><Clock size={14} strokeWidth={1.75} aria-hidden="true" />{m.modified.slice(0, 10)}</span>
-                <button
-                  type="button"
-                  className={`sx-changes-act mem-del${armSlug === m.slug || deleting === m.slug ? ' arm' : ''}`}
-                  aria-label={armSlug === m.slug ? `confirm delete ${m.slug}` : `delete ${m.slug}`}
-                  aria-busy={deleting === m.slug}
-                  data-tip={armSlug === m.slug ? t('Click again to confirm', '再次点击确认') : t('Delete', '删除')}
-                  disabled={deleting !== null}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (deleting !== null) return;
-                    if (armSlug === m.slug) {
-                      remove(m.slug);
-                      clearArmSlug();
-                    } else {
-                      setArmSlug(m.slug);
-                    }
-                  }}
-                >
-                  <BusyContent busy={deleting === m.slug}>
-                    <Trash2 size={14} strokeWidth={1.75} />
-                  </BusyContent>
-                </button>
-              </div>
-              {expandedSlug === m.slug && (
-                <div className="mem-detail">
-                  {/* 「project · 创建」元信息行退役;内容深色底(限高 V 展开全文,无内滚) */}
-                  <ClampBlock as="pre" className="mem-body-text">{m.body}</ClampBlock>
-                </div>
-              )}
-            </li>
+      {root !== '' && data !== null && data.length > 0 && filtered.length === 0 && (
+        <BoardEmptyState title={t('No matching memories', '无匹配记忆')} />
+      )}
+      {groups.length > 0 && (
+        <div className="sx-date-groups">
+          {groups.map((g) => (
+            <section key={g.key} className="sx-date-group" data-date-group={g.key}>
+              <h3 className="sx-date-heading">{g.label}</h3>
+              <ul className="mem-list">
+                {g.items.map((m) => (
+                  <li
+                    key={m.slug}
+                    className={`mem-row${expandedSlug === m.slug ? ' open' : ''}`}
+                    ref={(el) => {
+                      if (el !== null) rowRefs.current.set(m.slug, el);
+                      else rowRefs.current.delete(m.slug);
+                    }}
+                  >
+                    <div className="mem-rowline">
+                      {/* 行图标与正文 [memory] 回显同件(Database,「记忆的图标和
+                          正文中的数据库图标一致」) */}
+                      <Database size={14} strokeWidth={1.75} aria-hidden="true" className="mem-icon" />
+                      <span
+                        className="mem-body"
+                        role="button"
+                        tabIndex={0}
+                        data-tip={m.description}
+                        onClick={() => setExpandedSlug((s) => (s === m.slug ? null : m.slug))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') setExpandedSlug((s) => (s === m.slug ? null : m.slug));
+                        }}
+                      >
+                        {m.description}
+                      </span>
+                      <span className="mem-date"><Clock size={14} strokeWidth={1.75} aria-hidden="true" />{timeStampMs(memoryStampOf(m))}</span>
+                      <button
+                        type="button"
+                        className={`sx-changes-act mem-del${armSlug === m.slug || deleting === m.slug ? ' arm' : ''}`}
+                        aria-label={armSlug === m.slug ? `confirm delete ${m.slug}` : `delete ${m.slug}`}
+                        aria-busy={deleting === m.slug}
+                        data-tip={armSlug === m.slug ? t('Click again to confirm', '再次点击确认') : t('Delete', '删除')}
+                        disabled={deleting !== null}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (deleting !== null) return;
+                          if (armSlug === m.slug) {
+                            remove(m.slug);
+                            clearArmSlug();
+                          } else {
+                            setArmSlug(m.slug);
+                          }
+                        }}
+                      >
+                        <BusyContent busy={deleting === m.slug}>
+                          <Trash2 size={14} strokeWidth={1.75} />
+                        </BusyContent>
+                      </button>
+                    </div>
+                    {expandedSlug === m.slug && (
+                      <div className="mem-detail">
+                        {/* 「project · 创建」元信息行退役;内容深色底(限高 V 展开全文,无内滚) */}
+                        <ClampBlock as="pre" className="mem-body-text">{m.body}</ClampBlock>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );
@@ -464,7 +504,7 @@ export function LearnedSkillsTab({
   /** 定位(「点击正文 学习|更新技能 → 侧栏展开指定技能」):focus slug 展开对应
    *  行并滚至可见——数据在场的展开即时落,数据未到的等加载完成后落(useEffect 随 data/focus 重跑);
    *  nonce 防同 slug 重入不触发 */
-  const listRef = useRef<HTMLUListElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   // 定位滚动单点（nonce 即时面/data 到场面两 effect 共用，D63 小对收敛）；nonce 消费制
   // （后台命令页同款根修）：命中行点亮并回收信号后，清单重拉/页签重挂不再复燃旧 focus
   const focusConsumedRef = useRef(-1);
@@ -475,8 +515,16 @@ export function LearnedSkillsTab({
     markJumpHighlight(el);
     return true;
   };
+  const [query, setQuery] = useState('');
+  const learnedAll = (data?.groups ?? []).filter((g) => g.source === 'learned').flatMap((g) => g.skills);
+  const learned = learnedAll.filter((s) => matchesQuery(query, [s.id, s.description, s.body, s.name]));
+  const dateGroups = groupByDate(learned, (s) => s.createdMs ?? 0);
   useEffect(() => {
     if (focus === undefined || focus.slug === '' || focus.nonce === focusConsumedRef.current) return;
+    if (query !== '') {
+      if (learnedAll.some((s) => s.id === focus.slug)) setQuery('');
+      return;
+    }
     setExpandedId(focus.slug);
     // 数据已到场即滚并消费;未到场等列表挂载(useEffect 依赖 data)后消费
     if (scrollToSkill(focus.slug)) {
@@ -484,21 +532,24 @@ export function LearnedSkillsTab({
       onFocusConsumed?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.nonce]);
+  }, [focus?.nonce, query]);
   useEffect(() => {
     if (focus === undefined || focus.slug === '' || focus.nonce === focusConsumedRef.current || data === null) return;
+    if (query !== '') {
+      if (learnedAll.some((s) => s.id === focus.slug)) setQuery('');
+      return;
+    }
     if (scrollToSkill(focus.slug)) {
       focusConsumedRef.current = focus.nonce;
       onFocusConsumed?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.nonce, data]);
+  }, [focus?.nonce, data, query]);
   /** 删除二段确认(与记忆行同语义,useArmDelete 单点,D93):首击武装(红),3s 内再击执行,超时解除 */
   const { armed: armId, arm: setArmId, disarm: clearArmId } = useArmDelete();
   const [deleting, setDeleting] = useState<string | null>(null);
   // 删除失败可见化(D30 口径:无 catch=unhandled rejection+零反馈;InsightTabs 停止失败横幅同款)
   const [actError, setActError] = useState('');
-  const learned = (data?.groups ?? []).filter((g) => g.source === 'learned').flatMap((g) => g.skills);
   const remove = (id: string): void => {
     if (root === '' || deleting !== null) return;
     setDeleting(id);
@@ -513,76 +564,87 @@ export function LearnedSkillsTab({
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
       </div>
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search learned skills...', '搜索学习技能...')} ariaLabel={t('Search learned skills', '搜索学习技能')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {root === '' && (
         <BoardEmptyState title={t('No project selected', '未选择项目')} hint={t('Select a project to view learned skills', '选择项目后可查看学习技能')} />
       )}
-      {root !== '' && data !== null && learned.length === 0 && (
+      {root !== '' && data !== null && learnedAll.length === 0 && (
         <BoardEmptyState title={t('No learned skills yet', '暂无学习技能')} hint={t('Skills the agent learns will appear here.', '智能体学到的技能会显示在这里。')} />
       )}
-      {learned.length > 0 && (
-        <ul className="mem-list" ref={listRef}>
-          {learned.map((s) => (
-            <li key={s.id} data-skill-id={s.id} className={`mem-row${expandedId === s.id ? ' open' : ''}`}>
-              <div className="mem-rowline">
-                <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" className="mem-icon" />
-                <span
-                  className="mem-body"
-                  role="button"
-                  tabIndex={0}
-                  data-tip={s.description}
-                  onClick={() => setExpandedId((v) => (v === s.id ? null : s.id))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') setExpandedId((v) => (v === s.id ? null : s.id));
-                  }}
-                >
-                  {s.id}
-                </span>
-                {/* 创建时间(「显示创建时间等」):birthtime 回退 mtime,缺省不列 */}
-                {s.createdMs !== undefined && <span className="mem-date"><Clock size={14} strokeWidth={1.75} aria-hidden="true" />{new Date(s.createdMs).toISOString().slice(0, 10)}</span>}
-                <button
-                  type="button"
-                  className={`sx-changes-act mem-del${armId === s.id || deleting === s.id ? ' arm' : ''}`}
-                  aria-label={armId === s.id ? `confirm delete ${s.id}` : `delete ${s.id}`}
-                  aria-busy={deleting === s.id}
-                  data-tip={armId === s.id ? t('Click again to confirm', '再次点击确认') : t('Delete', '删除')}
-                  disabled={deleting !== null}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (deleting !== null) return;
-                    if (armId === s.id) {
-                      remove(s.id);
-                      clearArmId();
-                    } else {
-                      setArmId(s.id);
-                    }
-                  }}
-                >
-                  <BusyContent busy={deleting === s.id}>
-                    <Trash2 size={14} strokeWidth={1.75} />
-                  </BusyContent>
-                </button>
-              </div>
-              {expandedId === s.id && (
-                <div className="mem-detail">
-                  {/* 「学习技能内容要原样展示」:body 在场=原文件全文(frontmatter+正文)
-                      以 pre 裸文本直出(落盘即所见);旧 daemon/读失败无 body 退回 description
-                      md 渲染面(不白屏) */}
-                  {typeof s.body === 'string' && s.body !== '' ? (
-                    <ClampBlock as="pre" className="mem-body-text" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>{s.body}</ClampBlock>
-                  ) : (
-                    <ClampBlock className="mem-body-text mem-body-md">
-                      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl}>
-                        {normalizeMarkdownLinkPaths(s.description ?? t('(no description)', '(无描述)'))}
-                      </ReactMarkdown>
-                    </ClampBlock>
-                  )}
-                </div>
-              )}
-            </li>
+      {root !== '' && data !== null && learnedAll.length > 0 && learned.length === 0 && (
+        <BoardEmptyState title={t('No matching learned skills', '无匹配学习技能')} />
+      )}
+      {dateGroups.length > 0 && (
+        <div className="sx-date-groups" ref={listRef}>
+          {dateGroups.map((g) => (
+            <section key={g.key} className="sx-date-group" data-date-group={g.key}>
+              <h3 className="sx-date-heading">{g.label}</h3>
+              <ul className="mem-list">
+                {g.items.map((s) => (
+                  <li key={s.id} data-skill-id={s.id} className={`mem-row${expandedId === s.id ? ' open' : ''}`}>
+                    <div className="mem-rowline">
+                      <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" className="mem-icon" />
+                      <span
+                        className="mem-body"
+                        role="button"
+                        tabIndex={0}
+                        data-tip={s.description}
+                        onClick={() => setExpandedId((v) => (v === s.id ? null : s.id))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') setExpandedId((v) => (v === s.id ? null : s.id));
+                        }}
+                      >
+                        {s.id}
+                      </span>
+                      {/* 创建时间(「显示创建时间等」):birthtime 回退 mtime,缺省不列 */}
+                      {s.createdMs !== undefined && <span className="mem-date"><Clock size={14} strokeWidth={1.75} aria-hidden="true" />{timeStampMs(s.createdMs)}</span>}
+                      <button
+                        type="button"
+                        className={`sx-changes-act mem-del${armId === s.id || deleting === s.id ? ' arm' : ''}`}
+                        aria-label={armId === s.id ? `confirm delete ${s.id}` : `delete ${s.id}`}
+                        aria-busy={deleting === s.id}
+                        data-tip={armId === s.id ? t('Click again to confirm', '再次点击确认') : t('Delete', '删除')}
+                        disabled={deleting !== null}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (deleting !== null) return;
+                          if (armId === s.id) {
+                            remove(s.id);
+                            clearArmId();
+                          } else {
+                            setArmId(s.id);
+                          }
+                        }}
+                      >
+                        <BusyContent busy={deleting === s.id}>
+                          <Trash2 size={14} strokeWidth={1.75} />
+                        </BusyContent>
+                      </button>
+                    </div>
+                    {expandedId === s.id && (
+                      <div className="mem-detail">
+                        {/* 「学习技能内容要原样展示」:body 在场=原文件全文(frontmatter+正文)
+                            以 pre 裸文本直出(落盘即所见);旧 daemon/读失败无 body 退回 description
+                            md 渲染面(不白屏) */}
+                        {typeof s.body === 'string' && s.body !== '' ? (
+                          <ClampBlock as="pre" className="mem-body-text" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>{s.body}</ClampBlock>
+                        ) : (
+                          <ClampBlock className="mem-body-text mem-body-md">
+                            <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl}>
+                              {normalizeMarkdownLinkPaths(s.description ?? t('(no description)', '(无描述)'))}
+                            </ReactMarkdown>
+                          </ClampBlock>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );
@@ -724,6 +786,9 @@ export function SubagentsTab({
     markJumpHighlight(el);
   }, [focus, rows, onFocusConsumed]);
   const chrono = [...rows].sort((a, b) => b.ts - a.ts); // 最新在上(与后台命令页同排序)
+  const [query, setQuery] = useState('');
+  const filteredRows = chrono.filter((r) => matchesQuery(query, [r.name, r.prompt, r.status, r.origin, r.externalAgent, r.key]));
+  const dateGroups = groupByDate(filteredRows, (r) => r.ts);
   const durOf = (r: import('../pages/chat/use-chat-derived').SubagentListRow): string =>
     fmtDur(Math.max(0, (r.endedAt ?? now) - r.ts));
   return (
@@ -740,6 +805,7 @@ export function SubagentsTab({
           />
         )}
       </div>
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search subagents...', '搜索子智能体...')} ariaLabel={t('Search subagents', '搜索子智能体')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
       {newExtOpen && (
@@ -753,9 +819,16 @@ export function SubagentsTab({
       )}
       {chrono.length === 0 ? (
         <BoardEmptyState title={t('No subagents yet', '暂无子智能体')} hint={t('Sync and background subagents will appear here.', '同步与后台子智能体会显示在这里。')} />
+      ) : filteredRows.length === 0 ? (
+        <BoardEmptyState title={t('No matching subagents', '无匹配子智能体')} />
       ) : (
         <div className="todo-cards" aria-label="subagents">
-          {chrono.map((r) => {
+          <div className="sx-date-groups">
+            {dateGroups.map((g) => (
+              <section key={g.key} className="sx-date-group" data-date-group={g.key}>
+                <h3 className="sx-date-heading">{g.label}</h3>
+                <div className="sx-date-items">
+                  {g.items.map((r) => {
             const running = r.status === 'running';
             const failed = r.status === 'failed';
             const ext = r.externalAgent ?? acts[r.name]?.externalAgent;
@@ -816,7 +889,7 @@ export function SubagentsTab({
                   </span>
                   <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
                     <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {shortStampMs(r.ts)}
+                    {timeStampMs(r.ts)}
                   </span>
                 </div>
                 {/* 外置行控制条（external-acp P4 T7）：状态点/mode/model 下拉+Stop；
@@ -824,7 +897,11 @@ export function SubagentsTab({
                 {extView !== undefined && <ExternalAgentStrip view={extView} runOp={runExtOp} />}
               </section>
             );
-          })}
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
         </div>
       )}
     </div>

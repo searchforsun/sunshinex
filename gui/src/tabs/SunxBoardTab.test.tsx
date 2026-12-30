@@ -220,3 +220,21 @@ describe('SunxBoardTab(SUNX 总览页 sunx P2 Task 8;P3 Task 3 数据源改向)'
     expect(screen.getByRole('button', { name: 'new sunx' })).toBeDefined();
   });
 });
+
+
+describe('SunxBoardTab 搜索过滤', () => {
+  it('顶部搜索过滤卡片(名称/工作区),无匹配显示空态', async () => {
+    const { conn } = stubConn({
+      sunxRows: [sunxRow('a', { title: 'Alpha Bot', root: 'D:/w/alpha' }), sunxRow('b', { title: 'Beta Bot', root: 'D:/w/beta' })],
+    });
+    const { container } = render(<SunxBoardTab conn={conn} />);
+    await waitFor(() => expect(container.querySelectorAll('.sx-sunxboard-card')).toHaveLength(2));
+    const input = container.querySelector('input[aria-label="搜索 Sunx 实例"]') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    fireEvent.change(input, { target: { value: 'Beta' } });
+    expect(container.querySelectorAll('.sx-sunxboard-card')).toHaveLength(1);
+    expect(container.textContent).toContain('Beta Bot');
+    fireEvent.change(input, { target: { value: 'no-such' } });
+    expect(container.textContent).toContain('无匹配 Sunx 实例');
+  });
+});

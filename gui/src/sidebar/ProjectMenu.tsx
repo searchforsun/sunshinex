@@ -39,6 +39,7 @@ import { ArchiveSection } from './archive-group';
 import { PinnedSection } from './pinned-section';
 import type { PinEntry } from './pin-store';
 import type { SearchAction } from '../search-actions';
+import type { RecentArtifactRow } from '../artifacts';
 import { onShortcut } from '../shortcuts/dispatch';
 import { useShortcutKeys } from '../shortcuts/store';
 import { comboParts } from '../shortcuts/registry';
@@ -84,6 +85,8 @@ export interface ProjectMenuConn {
   /** GET /schedules(搜索分类扩展):定时任务清单供聚合搜索按类型检索;
    *  旧桩缺名=不出「定时任务」分类(App 传整只 Connection 运行时满足) */
   schedules?(): Promise<{ jobs: ScheduleJobView[] }>;
+  /** GET /artifacts/recent(搜索「产物」分类):全局最近产物;旧桩缺名=空清单 */
+  recentArtifacts?(limit?: number): Promise<{ items: RecentArtifactRow[] }>;
   /** POST /sunx/attach(sunx P3 Task 3):journalId 直寻址重开 sunx 实例——SUNX 组条目点击链 */
   attachSunx(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
   dirpicker(path?: string): Promise<{ path: string; parent: string; dirs: string[] }>;
@@ -186,6 +189,8 @@ interface ProjectMenuProps {
   readonly onOpenSettingsItem?: (pane: string, row?: string) => void;
   /** 操作类快捷项(宿主注入:菜单/页面动作从搜索框直达) */
   readonly searchActions?: readonly SearchAction[];
+  /** 全局最近产物直达打开(宿主注入:按 kind 开文件/网页/终端,不跳产物页签) */
+  readonly onOpenArtifact?: (item: RecentArtifactRow) => void;
   /** 「New chat」:回欢迎页开新对话(G10-C16) */
   readonly onNewChat: () => void;
   /** 项目行「+」:回欢迎页并预选该项目(G10-C16;审批模式由欢迎页选择器承载,旧 auto/manual 直进面退役) */
@@ -297,7 +302,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   // 收起该组即复位;旧单布尔是全侧栏一份,多组同开下会互相串档
   const [showAllBySlug, setShowAllBySlug] = useState<Record<string, boolean>>({});
   /** 查找面板簇(开合/查询词/聚合会话集/定时任务)收口 use-menu-search(D62 批J) */
-  const { searchOpen, setSearchOpen, allSessions, schedules, query, setQuery } = useMenuSearch(conn, rows, recentVersion);
+  const { searchOpen, setSearchOpen, allSessions, schedules, recentArtifacts, query, setQuery } = useMenuSearch(conn, rows, recentVersion);
   /** 搜索「操作」分类:本面动作(新建 Sunx)+ App 注入的菜单/页面动作 */
   const searchActions = useMemo<readonly SearchAction[]>(
     () => [
@@ -938,6 +943,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           allSessions={allSessions}
           allSunx={sunxRows}
           schedules={schedules}
+          recentArtifacts={recentArtifacts}
           searchActions={searchActions}
           query={query}
           onQuery={setQuery}
@@ -951,6 +957,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           onComposeIn={onComposeIn}
           onAttachSunx={attachSunxJournal}
           onOpenSchedule={onOpenSchedule}
+          onOpenArtifact={props.onOpenArtifact}
           onOpenSettingsItem={onOpenSettingsItem}
         />
       )}

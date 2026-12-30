@@ -56,6 +56,7 @@ function makeConn(): ProjectMenuConn & { roots: string[] } {
       // 归档区(2026-10-21 侧栏 ArchiveSection)数据面:跨工作区聚合行
       { id: 'a1', slug: 'p1', root: 'D:/w/p1', title: '已归档会话', updatedAt: FIXED_TS, archivedAt: FIXED_TS },
     ]) as never,
+    recentArtifacts: vi.fn(async () => ({ items: [] })) as never,
     deleteSession: vi.fn(async () => undefined), // 受控删除(归档区红删除确认面)
     gitBranches: async () => ({ current: '', branches: [] }),
     // sunx P2 Task 7:品性读写面桩(CharterDialog 弹窗链;ProjectMenuConn 新增面)
@@ -329,6 +330,46 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Scheduled' }));
     fireEvent.click(document.querySelector('.sx-search-modal .sx-search-row')!);
     expect(onOpenSchedule).toHaveBeenCalledWith('job1');
+  });
+
+  it('聚合搜索全局最近产物:分类直达、点击回调 onOpenArtifact 并收口', async () => {
+    const conn = makeConn();
+    const row = {
+      kind: 'file' as const,
+      path: 'docs/report.md',
+      source: 'tool' as const,
+      runSeq: 7,
+      endedTs: FIXED_TS,
+      root: 'D:/w/p1',
+      journalId: 'j9',
+      sessionTitle: '报告会话',
+      updatedAt: FIXED_TS,
+    };
+    conn.recentArtifacts = vi.fn(async () => ({ items: [row] })) as never;
+    const onOpenArtifact = vi.fn();
+    renderMenu(conn, { onOpenArtifact });
+    await screen.findByText('p1');
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('report.md'));
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'All', 'Projects', 'Sessions', 'SUNX', 'Artifacts', 'Actions',
+    ]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
+    const rows = document.querySelectorAll('.sx-search-modal .sx-search-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.textContent).toContain('report.md');
+    expect(rows[0]!.getAttribute('data-tip')).toContain('docs/report.md');
+    expect(rows[0]!.getAttribute('data-tip')).toContain('报告会话');
+    fireEvent.click(rows[0]!);
+    expect(onOpenArtifact).toHaveBeenCalledWith(row);
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')).toBeNull());
+    // 搜索过滤:按产物路径可命中,无命中显示空态
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    const input = document.querySelector('.sx-search-modal input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'report.md' } });
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('report.md'));
+    fireEvent.change(input, { target: { value: 'zzz-no-hit' } });
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('No matching artifacts'));
   });
 
   it('聚合搜索设置项与操作:搜「外观」直达设置行,搜「切换侧栏」执行操作', async () => {

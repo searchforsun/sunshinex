@@ -223,3 +223,40 @@ describe('智能体团队点色 class', () => {
     expect(css).toMatch(/\.tb-struck\s*\{[^}]*line-through/);
   });
 });
+
+
+describe('TaskBoardTab 日期分组/搜索/时间列', () => {
+  it('每张队卡按卡头时间当作一条时间分组,不受卡内任务时间影响;右侧仅时分秒;搜索过滤', () => {
+    const at = (dayOffset: number, h: number, m: number, sec: number): number => {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      d.setHours(h, m, sec, 0);
+      return d.getTime();
+    };
+    const today = at(0, 11, 22, 33);
+    const yday = at(-1, 6, 7, 8);
+    const { container } = render(
+      <TaskBoardTab
+        board={boardOf([
+          task('t1', { teamId: 'alpha', title: '今日任务', createdAt: yday, updatedAt: yday }),
+          task('t2', { teamId: 'beta', title: '昨日卡片任务', createdAt: today, updatedAt: today }),
+        ])}
+        delegations={[]}
+        teams={[
+          { teamId: 'alpha', name: 'Alpha Squad', createdAt: today },
+          { teamId: 'beta', name: 'Beta Squad', createdAt: yday },
+        ]}
+      />,
+    );
+    expect(container.querySelectorAll('.sx-date-group')).toHaveLength(2);
+    const cards = [...container.querySelectorAll('.tb-card')];
+    expect(cards.map((c) => c.querySelector('.tb-team-name')?.textContent)).toEqual(['Alpha Squad', 'Beta Squad']);
+    expect([...container.querySelectorAll('.tb-card-head .todo-card-time')].map((el) => el.textContent)).toEqual(['11:22:33', '06:07:08']);
+    const input = container.querySelector('input[aria-label="Search agent teams"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Beta' } });
+    expect(container.querySelectorAll('.tb-card')).toHaveLength(1);
+    expect(container.textContent).toContain('Beta Squad');
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(container.textContent).toMatch(/No matching agent teams|无匹配智能体团队/);
+  });
+});

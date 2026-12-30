@@ -19,6 +19,9 @@ export function artifactKey(a: Artifact): string {
 /** 产物库聚合行（GET /session/:id/artifacts items 直映） */
 export type ArtifactRow = Artifact & { runSeq: number; endedTs?: number };
 
+/** 全局最近产物行（GET /artifacts/recent items）:会话归属+根供全局搜索直接打开 */
+export type RecentArtifactRow = ArtifactRow & { root: string; journalId: string; sessionTitle?: string; updatedAt: number };
+
 const KIND_LABELS: Readonly<Record<string, { en: string; zh: string }>> = {
   md: { en: 'Document', zh: '文档' }, txt: { en: 'Document', zh: '文档' }, pdf: { en: 'Document', zh: '文档' }, rst: { en: 'Document', zh: '文档' }, docx: { en: 'Document', zh: '文档' }, doc: { en: 'Document', zh: '文档' },
   png: { en: 'Image', zh: '图片' }, jpg: { en: 'Image', zh: '图片' }, jpeg: { en: 'Image', zh: '图片' }, webp: { en: 'Image', zh: '图片' }, gif: { en: 'Image', zh: '图片' }, svg: { en: 'Image', zh: '图片' },

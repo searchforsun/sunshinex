@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { NEWTAB_RECENT_LIMIT, buildNewTabGroups, collectRecentFiles, collectRecentWeb, newTabTypeVisible } from './newtab-catalog';
+import { NEWTAB_RECENT_LIMIT, buildNewTabGroups, collectRecentArtifacts, collectRecentFiles, collectRecentWeb, newTabTypeVisible } from './newtab-catalog';
+import type { ArtifactRow } from '../artifacts';
 import type { ClosedTab, TabInstance } from './tab-state';
 
 const tab = (uid: string, type: TabInstance['type'], params: TabInstance['params'], createdAt: number): TabInstance => ({ uid, type, params, createdAt });
@@ -74,5 +75,24 @@ describe('newtab-catalog 最近网页/文件(数量上限/去重/倒序)', () =>
     const capped = collectRecentFiles(many, []);
     expect(capped).toHaveLength(NEWTAB_RECENT_LIMIT);
     expect(capped[0]!.title).toBe('f5.ts');
+  });
+});
+
+describe('newtab-catalog 最近产物(去重/上限/顺序保持)', () => {
+  it('会话产物库输入保持最新在前的顺序,按 artifactKey 去重,上限 NEWTAB_RECENT_LIMIT', () => {
+    const rows: ArtifactRow[] = [
+      { kind: 'file', path: 'out/a.md', source: 'tool', runSeq: 5 },
+      { kind: 'url', url: 'https://x.test', source: 'tool', runSeq: 4 },
+      { kind: 'file', path: 'out/a.md', source: 'tool', title: 'dup', runSeq: 3 },
+      { kind: 'command', command: 'npm test', source: 'tool', runSeq: 2 },
+      { kind: 'file', path: 'out/b.txt', source: 'tool', runSeq: 1 },
+      { kind: 'file', path: 'out/c.txt', source: 'tool', runSeq: 1 },
+    ];
+    const out = collectRecentArtifacts(rows);
+    expect(out).toHaveLength(NEWTAB_RECENT_LIMIT);
+    expect(out.map((a) => (a.kind === 'file' ? a.path : a.kind === 'url' ? a.url : a.command))).toEqual([
+      'out/a.md', 'https://x.test', 'npm test', 'out/b.txt',
+    ]);
+    expect(out[0]).toMatchObject({ kind: 'file', path: 'out/a.md' });
   });
 });

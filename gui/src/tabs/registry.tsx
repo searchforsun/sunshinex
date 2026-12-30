@@ -599,11 +599,13 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'newtab',
     group: 'content',
-    // 新标签页(「+」打开 / 空侧栏直显):页内按分组展示各类页签与最近打开剪影卡;
-    // 点击由 App 原地把本页签替换成目标页签(空侧栏直显态走常规开签)
+    // 新标签页(「+」每次铸造独立实例——可连点 + 开多个新标签页并各自变成任意页签,非单例;
+    // 空侧栏无页签时自动补开一枚):页内按分组展示各类页签与最近打开剪影卡;
+    // 点击由 App 原地把本页签替换成目标页签
     title: () => t('New tab', '新标签页'),
-    resolveKey: () => '',
-    singleton: true,
+    resolveKey: (params) => params.nonce ?? '',
+    singleton: false,
+    mintParams: () => ({ nonce: newId('newtab') }),
     // 兜底渲染(App 外壳对 newtab 走专属渲染分支传入完整上下文;此面只保注册表 render 契约)
     render: (p) => (
       <NewTabPage

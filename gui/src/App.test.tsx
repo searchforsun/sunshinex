@@ -317,6 +317,15 @@ const h = vi.hoisted(() => {
       this.readFileCalls.push([sessionId, path]);
       return Promise.resolve(this.fileResp);
     }
+    /** 产物面桩:会话产物库与全局最近产物(全局搜索/新标签页最近产物) */
+    artifactRows: Array<import('./artifacts').ArtifactRow> = [];
+    artifacts(_sessionId: string): Promise<{ items: Array<import('./artifacts').ArtifactRow> }> {
+      return Promise.resolve({ items: this.artifactRows });
+    }
+    recentArtifactRows: Array<import('./artifacts').RecentArtifactRow> = [];
+    recentArtifacts(limit?: number): Promise<{ items: Array<import('./artifacts').RecentArtifactRow> }> {
+      return Promise.resolve({ items: limit === undefined ? this.recentArtifactRows : this.recentArtifactRows.slice(0, limit) });
+    }
     fetchDiff(sessionId: string, callId: string): Promise<DiffResp> {
       if (this.diffReject !== null) return Promise.reject(this.diffReject);
       this.diffCalls.push([sessionId, callId]);
@@ -576,10 +585,20 @@ function expandSidebarIfCollapsed(): void {
   }
 }
 
+/** 新标签页类型卡定位:优先活动页签体(多枚新标签页并存时非活动体为 inert/隐藏) */
+function newTabCard(type: string): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>(`.sx-tabbody:not([inert]) .sx-newtab-card[data-tab-type="${type}"]`)
+    ?? document.querySelector<HTMLElement>(`.sx-newtab-card[data-tab-type="${type}"]`)
+  );
+}
 /** 新标签页选型(2026-12-30 起「+」不再弹菜单:点击 + 开新标签页页签,再点页内类型卡原地转换) */
 function clickNewTabCard(type: string): void {
-  fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-  const card = document.querySelector(`.sx-newtab-card[data-tab-type="${type}"]`);
+  // 已在活动新标签页上直接点类型卡(原地转换);否则经 + 新开一枚再点
+  if (document.querySelector('.sx-tab[data-type="newtab"].active') === null) {
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+  }
+  const card = newTabCard(type);
   expect(card).not.toBeNull();
   fireEvent.click(card!);
 }
@@ -2552,36 +2571,39 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
 });
 
 describe('新标签页(2026-12-30 裁定:+ 直开新标签页 / 空侧栏直显 / 原地转换)', () => {
-  it('空侧栏直接显示新标签页(旧快捷入口页退役);点类型卡常规开签、不生成 newtab 页签', async () => {
+  it('空侧栏展开自动有「新标签页」页签在顶部(旧快捷入口页退役);点类型卡原地转换', async () => {
     const { conn, unmount } = await enterChat();
     openConn(conn);
     expandSidebarIfCollapsed();
     await waitFor(() => expect(document.querySelector('.sx-newtab')).not.toBeNull());
     expect(document.querySelector('.sx-tab-empty-cards')).toBeNull();
     expect(document.querySelector('.sx-tab-empty-card')).toBeNull();
+    expect(document.querySelector('.sx-tab[data-type="newtab"]')?.classList.contains('active')).toBe(true);
     expect(document.querySelector('.sx-newtab-card[data-tab-type="tasks"]')).not.toBeNull();
     fireEvent.click(document.querySelector('.sx-newtab-card[data-tab-type="web"]')!);
     await waitFor(() => expect(document.querySelector('.sx-tab[data-type="web"].active')).not.toBeNull());
-    expect(document.querySelector('.sx-tab[data-type="newtab"]')).toBeNull();
+    expect(document.querySelector('.sx-tab[data-type="newtab"]')).toBeNull(); // 原地替换,不残留
+    expect(document.querySelectorAll('.sx-tab')).toHaveLength(1);
     unmount();
   });
 
-  it('「+」打开新标签页页签;点类型卡原地替换(同位置、newtab 退场、目标激活)', async () => {
+  it('「+」可连点开多个新标签页(非单例);每个新标签页各自原地变成目标页签', async () => {
     const { conn, unmount } = await enterChat();
     openConn(conn);
     expandSidebarIfCollapsed();
     clickNewTabCard('tasks');
     await waitFor(() => expect(document.querySelector('.todo-cards')).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="newtab"]')).not.toBeNull());
-    expect(document.querySelector('.sx-tab[data-type="newtab"]')?.classList.contains('active')).toBe(true);
-    expect([...document.querySelectorAll<HTMLElement>('.sx-tab')].map((el) => el.dataset.type)).toEqual(['tasks', 'newtab']);
-    await waitFor(() => expect(document.querySelector('.sx-newtab-card[data-tab-type="agents"]')).not.toBeNull());
-    fireEvent.click(document.querySelector('.sx-newtab-card[data-tab-type="agents"]')!);
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    await waitFor(() => expect(document.querySelectorAll('.sx-tab[data-type="newtab"]')).toHaveLength(2));
+    expect([...document.querySelectorAll<HTMLElement>('.sx-tab')].map((el) => el.dataset.type)).toEqual(['tasks', 'newtab', 'newtab']);
+    const activeNewTab = document.querySelector<HTMLElement>('.sx-tab[data-type="newtab"].active');
+    expect(activeNewTab).not.toBeNull();
+    await waitFor(() => expect(newTabCard('agents')).not.toBeNull());
+    fireEvent.click(newTabCard('agents')!);
     await waitFor(() => expect(document.querySelector('.sx-tab[data-type="agents"]')).not.toBeNull());
-    expect([...document.querySelectorAll<HTMLElement>('.sx-tab')].map((el) => el.dataset.type)).toEqual(['tasks', 'agents']); // 原位替换,位置不变
+    expect([...document.querySelectorAll<HTMLElement>('.sx-tab')].map((el) => el.dataset.type)).toEqual(['tasks', 'newtab', 'agents']); // 仅活动新标签页原地转换,另一枚保留
     expect(document.querySelector('.sx-tab[data-type="agents"]')?.classList.contains('active')).toBe(true);
-    expect(document.querySelector('.sx-tab[data-type="newtab"]')).toBeNull();
     unmount();
   });
 
@@ -2593,9 +2615,71 @@ describe('新标签页(2026-12-30 裁定:+ 直开新标签页 / 空侧栏直显 
     const ids = [...document.querySelectorAll<HTMLElement>('.sx-newtab-card')].map((el) => el.dataset.tabType);
     expect(ids).toEqual(['web', 'terminal']); // App.test 全局开发者模式 dev=true
     expect(document.querySelector('.sx-newtab-card[data-tab-type="tasks"]')).toBeNull();
+    expect(document.querySelector('.sx-tab[data-type="newtab"]')?.classList.contains('active')).toBe(true); // 展开即自动开新标签页页签
     fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="newtab"]')).not.toBeNull());
-    expect(document.querySelector('.sx-tab[data-type="newtab"]')?.classList.contains('active')).toBe(true);
+    await waitFor(() => expect(document.querySelectorAll('.sx-tab[data-type="newtab"]')).toHaveLength(2)); // + 可再开多枚
+    unmount();
+  });
+
+  it('最近产物分组:会话产物卡片点击原地变成对应页签(file 直达预览 / url / command)', async () => {
+    const { conn, unmount } = await enterChat();
+    conn.artifactRows = [
+      { kind: 'file', path: '/w/root-a/out/report.md', source: 'tool', runSeq: 3 },
+      { kind: 'url', url: 'https://demo.test/a', source: 'tool', runSeq: 2 },
+      { kind: 'command', command: 'echo hi', source: 'tool', runSeq: 1 },
+    ];
+    expandSidebarIfCollapsed();
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    const activeArtifactCards = (): NodeListOf<HTMLElement> =>
+      document.querySelectorAll<HTMLElement>('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"]');
+    await waitFor(() => expect(activeArtifactCards()).toHaveLength(3));
+    expect(document.querySelector('.sx-tab[data-type="artifacts"]')).toBeNull();
+    // 文件产物 → 文件页签直达(不跳产物页签)
+    fireEvent.click(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="file"]')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="file"].active')).not.toBeNull());
+    await waitFor(() => expect(conn.readFileCalls).toContainEqual(['s1', '/w/root-a/out/report.md']));
+    expect(document.querySelector('.sx-tab[data-type="artifacts"]')).toBeNull();
+    // url 产物 → web 页签
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    await waitFor(() =>
+      expect(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="url"]')).not.toBeNull(),
+    );
+    fireEvent.click(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="url"]')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="web"].active')).not.toBeNull());
+    // command 产物 → terminal 页签并种入命令
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    await waitFor(() =>
+      expect(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="command"]')).not.toBeNull(),
+    );
+    fireEvent.click(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="command"]')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="terminal"].active')).not.toBeNull());
+    expect(document.querySelector('.sx-tab[data-type="newtab"].active')).toBeNull(); // 当前新标签页原地转换,不残留活动新签
+    unmount();
+  });
+
+  it('全局搜索「产物」:点击最近产物直接打开对应文件页签(不跳产物页签,不切会话)', async () => {
+    const { conn, unmount } = await enterChat();
+    conn.recentArtifactRows = [
+      {
+        kind: 'file',
+        path: 'docs/report.md',
+        source: 'tool',
+        runSeq: 2,
+        endedTs: 500,
+        root: '/w/root-a',
+        journalId: 'j1',
+        sessionTitle: '历史会话',
+        updatedAt: 500,
+      },
+    ];
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')?.textContent).toContain('report.md'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
+    const row = document.querySelector('.sx-search-modal .sx-search-row')!;
+    fireEvent.click(row);
+    await waitFor(() => expect(conn.readFileCalls).toContainEqual(['s1', '/w/root-a/docs/report.md']));
+    expect(document.querySelector('.sx-search-modal')).toBeNull();
+    expect(document.querySelector('.sx-tab[data-type="artifacts"]')).toBeNull();
     unmount();
   });
 
@@ -2610,15 +2694,14 @@ describe('新标签页(2026-12-30 裁定:+ 直开新标签页 / 空侧栏直显 
     await waitFor(() => expect(document.querySelector('.sx-tab[data-title="example.com"]')).not.toBeNull());
     fireEvent.click(document.querySelector('.sx-tab[data-title="example.com"] .sx-tab-close')!);
     await waitFor(() => expect(document.querySelector('.sx-tab[data-title="example.com"]')).toBeNull());
-    // 关闭最后一个页签 → 空侧栏直显新标签页,最近网页剪影卡在场
+    // 关闭最后一个页签 → 空侧栏自动补开「新标签页」页签,最近网页剪影卡在场
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="newtab"].active')).not.toBeNull());
     await waitFor(() => expect(document.querySelector('.sx-newtab-recent-card[data-recent-kind="web"]')).not.toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="newtab"]')).not.toBeNull());
     const recent = document.querySelector<HTMLElement>('.sx-newtab-recent-card[data-recent-kind="web"]')!;
     expect(recent.getAttribute('data-tip')).toBe('https://example.com');
     fireEvent.click(recent);
     await waitFor(() => expect(document.querySelector('.sx-tab[data-type="web"]')).not.toBeNull());
-    expect(document.querySelector('.sx-tab[data-type="newtab"]')).toBeNull();
+    expect(document.querySelector('.sx-tab[data-type="newtab"]')).toBeNull(); // 原地转换,不残留
     expect(document.querySelector('.sx-tab[data-title="example.com"]')).not.toBeNull();
     unmount();
   });

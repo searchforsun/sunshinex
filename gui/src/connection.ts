@@ -898,6 +898,10 @@ export function createConnection(opts: ConnectionOpts): Connection {
     artifacts(sessionId: string) {
       return getJson(`/session/${encodeURIComponent(sessionId)}/artifacts`);
     },
+    recentArtifacts(limit?: number): Promise<{ items: import('./artifacts').RecentArtifactRow[] }> {
+      const q = limit === undefined ? '' : `?limit=${encodeURIComponent(String(limit))}`;
+      return getJson(`/artifacts/recent${q}`);
+    },
     sessionPlans(sessionId: string): Promise<{ plans: Array<{ name: string; path: string; mtime: number }> }> {
       return getJson(`/session/${encodeURIComponent(sessionId)}/plans`);
     },

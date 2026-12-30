@@ -61,8 +61,10 @@ describe('TAB_REGISTRY(G8a 两类 + G8b terminal + G8d diff/agents/web)', () => 
     expect(terminal.resolveKey({})).toBe('');
     expect(terminal.title({})).toBe('Terminal');
     const newtab = TAB_REGISTRY.find((e) => e.id === 'newtab')!;
-    expect(newtab.singleton).toBe(true);
+    expect(newtab.singleton).toBe(false); // 可连点 + 开多个新标签页(各自原地转换)
     expect(newtab.resolveKey({})).toBe('');
+    expect(newtab.resolveKey({ nonce: 'n1' })).toBe('n1');
+    expect(newtab.mintParams?.().nonce).toMatch(/^newtab_/);
     expect(newtab.title({})).toBe('New tab');
     const web = TAB_REGISTRY.find((e) => e.id === 'web')!;
     expect(web.group).toBe('tools');

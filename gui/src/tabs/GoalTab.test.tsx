@@ -145,3 +145,34 @@ describe('GoalTab(目标页签 2026-12-26,12-27 精修)', () => {
     r2.unmount();
   });
 });
+
+
+describe('GoalTab 日期分组/搜索/时间列', () => {
+  it('按 startedAt 日期分组、右侧仅 HH:mm:ss、搜索目标与判据', () => {
+    const at = (dayOffset: number, h: number, m: number, sec: number): number => {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      d.setHours(h, m, sec, 0);
+      return d.getTime();
+    };
+    const conn = connWith();
+    const r = render(
+      <GoalTab
+        goals={[
+          goal({ id: 'g-today', text: '今日目标', startedAt: at(0, 10, 20, 30), iterations: [] }),
+          goal({ id: 'g-yday', text: '旧目标（验收标准：旧判据）', startedAt: at(-1, 8, 9, 10), iterations: [{ round: 1, startedAt: at(-1, 8, 9, 10), status: 'failed', criteria: [{ desc: '独特判据', passed: false }] }] }),
+        ]}
+        conn={conn}
+        sessionId="s1"
+      />,
+    );
+    expect(r.container.querySelectorAll('.sx-date-group')).toHaveLength(2);
+    expect([...r.container.querySelectorAll('.goal-card-head .todo-card-time')].map((el) => el.textContent)).toEqual(['10:20:30', '08:09:10']);
+    const input = r.container.querySelector('input[aria-label="Search goals"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '独特判据' } });
+    expect(r.container.querySelectorAll('.goal-card')).toHaveLength(1);
+    expect(r.container.textContent).toContain('旧目标');
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(r.container.textContent).toMatch(/No matching goals|无匹配目标/);
+  });
+});

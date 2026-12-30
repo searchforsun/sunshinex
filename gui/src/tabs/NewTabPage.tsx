@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
-import { FileText, Globe } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { FileText, Globe, Terminal } from 'lucide-react';
 import { t } from '../i18n';
+import { artifactKey, artifactKindLabel, artifactTitleOf, type Artifact, type ArtifactRow } from '../artifacts';
+import type { Connection } from '../connection';
 import { TAB_ICONS, tabEntry } from './registry';
-import { buildNewTabGroups, collectRecentFiles, collectRecentWeb } from './newtab-catalog';
+import { buildNewTabGroups, collectRecentArtifacts, collectRecentFiles, collectRecentWeb } from './newtab-catalog';
 import type { ClosedTab, TabInstance, TabTypeId } from './tab-state';
 
 /**
@@ -17,19 +19,46 @@ export interface NewTabPageProps {
   readonly hiddenTabIds?: ReadonlySet<string>;
   readonly tabs: readonly TabInstance[];
   readonly recentClosed: readonly ClosedTab[];
+  /** 当前会话产物库数据源(缺省/欢迎页不拉;最近产物分组) */
+  readonly conn?: Connection;
+  readonly sessionId?: string;
+  /** 刷新信号(打开页签/面板刷新 nonce) */
+  readonly refreshNonce?: number;
   readonly onOpenType: (type: TabTypeId) => void;
   readonly onOpenWeb: (url: string) => void;
   readonly onOpenFile: (path: string) => void;
+  /** 最近产物直达打开(按 kind 打开文件/网页/终端,不跳产物页签) */
+  readonly onOpenArtifact?: (a: Artifact) => void;
 }
 
 export function NewTabPage(props: NewTabPageProps): JSX.Element {
-  const { isWelcome, dev, hiddenTabIds, tabs, recentClosed, onOpenType, onOpenWeb, onOpenFile } = props;
+  const { isWelcome, dev, hiddenTabIds, tabs, recentClosed, conn, sessionId, refreshNonce, onOpenType, onOpenWeb, onOpenFile, onOpenArtifact } = props;
   const groups = useMemo(
     () => buildNewTabGroups({ isWelcome, dev, hiddenTabIds }, (id) => tabEntry(id).title({})),
     [isWelcome, dev, hiddenTabIds],
   );
   const recentWeb = useMemo(() => collectRecentWeb(tabs, recentClosed), [tabs, recentClosed]);
   const recentFiles = useMemo(() => collectRecentFiles(tabs, recentClosed), [tabs, recentClosed]);
+  const [artifactRows, setArtifactRows] = useState<ArtifactRow[]>([]);
+  useEffect(() => {
+    if (conn === undefined || sessionId === undefined || sessionId === '') {
+      setArtifactRows([]);
+      return;
+    }
+    let alive = true;
+    conn.artifacts(sessionId).then(
+      (r) => {
+        if (alive) setArtifactRows(r.items);
+      },
+      () => {
+        if (alive) setArtifactRows([]);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [conn, sessionId, refreshNonce]);
+  const recentArtifacts = useMemo(() => collectRecentArtifacts(artifactRows), [artifactRows]);
 
   return (
     <div className="sx-newtab">
@@ -70,7 +99,7 @@ export function NewTabPage(props: NewTabPageProps): JSX.Element {
             </div>
           ))}
         </section>
-        {(recentWeb.length > 0 || recentFiles.length > 0) && (
+        {(recentWeb.length > 0 || recentFiles.length > 0 || recentArtifacts.length > 0) && (
           <section className="sx-newtab-section sx-newtab-recents" aria-label={t('Recent', '最近打开')}>
             <h2 className="sx-newtab-heading">{t('Recent', '最近打开')}</h2>
             {recentWeb.length > 0 && (
@@ -136,6 +165,43 @@ export function NewTabPage(props: NewTabPageProps): JSX.Element {
                       </span>
                     </button>
                   ))}
+                </div>
+              </div>
+            )}
+            {recentArtifacts.length > 0 && (
+              <div className="sx-newtab-group">
+                <h3 className="sx-newtab-group-title">{t('Artifacts', '最近产物')}</h3>
+                <div className="sx-newtab-grid">
+                  {recentArtifacts.map((a) => {
+                    const name = artifactTitleOf(a);
+                    const full = a.kind === 'file' ? a.path : a.kind === 'url' ? a.url : a.command;
+                    const Icon = a.kind === 'file' ? FileText : a.kind === 'url' ? Globe : Terminal;
+                    return (
+                      <button
+                        key={artifactKey(a)}
+                        type="button"
+                        className="sx-newtab-recent-card"
+                        data-recent-kind="artifact"
+                        data-artifact-kind={a.kind}
+                        aria-label={name}
+                        data-tip={`${artifactKindLabel(a)}\n${full}`}
+                        onClick={() => onOpenArtifact?.(a)}
+                      >
+                        <span className="sx-newtab-silhouette sx-newtab-sil-artifact" aria-hidden="true">
+                          <span className="sx-newtab-sil-head">
+                            <Icon size={15} strokeWidth={1.75} />
+                            <span className="sx-newtab-sil-line" />
+                          </span>
+                          <span className="sx-newtab-sil-line" />
+                          <span className="sx-newtab-sil-line sx-newtab-sil-mid" />
+                        </span>
+                        <span className="sx-newtab-recent-title">
+                          <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
+                          <span className="sx-newtab-recent-name">{name}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}

@@ -4,9 +4,10 @@ import { AgentLogo } from '../components/agent-logo';
 import { extAgentIdOf } from '../ext-agent-logos';
 import type { TaskBoardState, Delegation, BoardTask } from '../projection';
 import { t } from '../i18n';
-import { dateStampMs, fmtDurMs, markJumpHighlight, withMinSpin } from '../ui-util';
+import { fmtDurMs, markJumpHighlight, timeStampMs, withMinSpin } from '../ui-util';
 import { BusyContent } from '../components/busy';
 import { BoardEmptyState } from './tab-bits';
+import { groupByDate, ListSearchInput, matchesQuery } from './time-list';
 /** DAG 视图懒载面(React Flow + dagre)。节点与列表行共用五态点色与停钮。 */
 const TaskDag = lazy(() => import('./TaskDag'));
 
@@ -136,6 +137,13 @@ type CardView = 'members' | 'tasks' | 'orchestration';
 
 const STOPPABLE = new Set<BoardTask['status']>(['pending', 'running']);
 
+/** 队卡时间（分组与卡头同源）：团队创建时刻优先，缺省取任务最大 updatedAt */
+function teamHeadStampOf(group: TeamGroup, teamCreatedAt?: number): number {
+  return teamCreatedAt !== undefined && teamCreatedAt > 0
+    ? teamCreatedAt
+    : group.tasks.reduce((m, x) => Math.max(m, x.updatedAt ?? 0), 0);
+}
+
 /** 完成耗时=artifact.durationMs；运行中=自进入 running 的 updatedAt 起算（板态无独立 startedAt） */
 function taskDurationMs(task: BoardTask, now: number): number | undefined {
   const finished = task.artifact?.durationMs;
@@ -180,9 +188,7 @@ function TaskCard({
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [hasRunning]);
-  const headStamp = teamCreatedAt !== undefined && teamCreatedAt > 0
-    ? teamCreatedAt
-    : group.tasks.reduce((m, x) => Math.max(m, x.updatedAt ?? 0), 0);
+  const headStamp = teamHeadStampOf(group, teamCreatedAt);
   const byId = useMemo(() => new Map(group.tasks.map((x) => [x.id, x])), [group.tasks]);
   const focusTaskId = useMemo(() => {
     if (focus === undefined || focus === null || focus.ref === '' || focus.kind === 'team') return undefined;
@@ -234,7 +240,7 @@ function TaskCard({
         {headStamp > 0 && (
           <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
             <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
-            {dateStampMs(headStamp)}
+            {timeStampMs(headStamp)}
           </span>
         )}
       </div>
@@ -262,7 +268,7 @@ function TaskCard({
                   {typeof m.createdAt === 'number' && m.createdAt > 0 && (
                     <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
                       <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
-                      {dateStampMs(m.createdAt)}
+                      {timeStampMs(m.createdAt)}
                     </span>
                   )}
                 </button>
@@ -303,7 +309,7 @@ function TaskCard({
                   {task.createdAt > 0 && (
                     <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
                       <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
-                      {dateStampMs(task.createdAt)}
+                      {timeStampMs(task.createdAt)}
                     </span>
                   )}
                 </button>
@@ -378,6 +384,7 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
   const [refreshing, setRefreshing] = useState(false);
   // 刷新失败可见化(D30 口径:静默吞=点了没反应;InsightTabs 停止失败横幅同款形态)
   const [actError, setActError] = useState('');
+  const [query, setQuery] = useState('');
   const refresh = (): void => {
     if (refreshing || onRefresh === undefined) return;
     setRefreshing(true);
@@ -460,37 +467,63 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
     }
     return m;
   }, [teams]);
-  if (tasks.length === 0 && teams.length === 0) {
-    return (
-      <div className="insight-tab">
-        {bar}
-        <div className="taskboard-cards" aria-label="agent teams" ref={rootRef}>
+  const filteredGroups = useMemo(() => groups.filter((group) => {
+    if (query.trim() === '') return true;
+    const teamMembers = membersOfTeam(group.teamId, members, group.tasks, groups.length);
+    return matchesQuery(query, [
+      group.teamId,
+      group.name,
+      ...teamMembers.map((m) => m.name),
+      ...group.tasks.map((task) => `${task.id} ${task.title} ${task.spec} ${task.status}`),
+    ]);
+  }), [groups, query, members]);
+  const datedGroups = useMemo(
+    () => groupByDate(
+      filteredGroups.map((group) => ({ group, headStamp: teamHeadStampOf(group, createdAtOf.get(group.teamId)) })),
+      (row) => row.headStamp,
+    ),
+    [filteredGroups, createdAtOf],
+  );
+  const isEmpty = tasks.length === 0 && teams.length === 0;
+  return (
+    <div className="insight-tab">
+      {bar}
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search agent teams...', '搜索智能体团队...')} ariaLabel={t('Search agent teams', '搜索智能体团队')} />
+      <div className="taskboard-cards" aria-label="agent teams" ref={rootRef}>
+        {isEmpty && (
           <BoardEmptyState
             title={t('Agent teams is empty', '智能体团队为空')}
             hint={t('Teams appear here once agents create them.', '智能体创建团队后会显示在这里。')}
           />
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="insight-tab">
-      {bar}
-      <div className="taskboard-cards" aria-label="agent teams" ref={rootRef}>
-        {groups.map((group) => (
-          <TaskCard
-            key={group.teamId}
-            group={group}
-            board={board}
-            delegations={delegations}
-            members={members}
-            teamCount={groups.length}
-            teamCreatedAt={createdAtOf.get(group.teamId)}
-            onOpenAgent={onOpenAgent}
-            onStopTask={onStopTask}
-            focus={focus}
-          />
-        ))}
+        )}
+        {!isEmpty && filteredGroups.length === 0 && (
+          <BoardEmptyState title={t('No matching agent teams', '无匹配智能体团队')} />
+        )}
+        {datedGroups.length > 0 && (
+          <div className="sx-date-groups">
+            {datedGroups.map((g) => (
+              <section key={g.key} className="sx-date-group" data-date-group={g.key}>
+                <h3 className="sx-date-heading">{g.label}</h3>
+                <div className="sx-date-items">
+                  {g.items.map(({ group, headStamp }) => (
+                    <TaskCard
+                      key={group.teamId}
+                      group={group}
+                      board={board}
+                      delegations={delegations}
+                      members={members}
+                      teamCount={groups.length}
+                      teamCreatedAt={headStamp}
+                      onOpenAgent={onOpenAgent}
+                      onStopTask={onStopTask}
+                      focus={focus}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

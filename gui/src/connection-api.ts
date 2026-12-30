@@ -362,6 +362,8 @@ export interface Connection {
   openInEditor(path: string, id: string, root?: string): Promise<void>;
   /** GET /session/:id/artifacts(产物库聚合;跨 run 按 path 去重保最新,含子 run) */
   artifacts(sessionId: string): Promise<{ items: import('./artifacts').ArtifactRow[] }>;
+  /** GET /artifacts/recent(跨项目/SUNX/通道域最近产物;全局搜索「产物」分类) */
+  recentArtifacts(limit?: number): Promise<{ items: import('./artifacts').RecentArtifactRow[] }>;
   sessionChangeContent(id: string, path: string, area?: 'staged' | 'unstaged'): Promise<{ path: string; oldContent?: string; newContent: string; truncated: boolean; deleted: boolean }>;
   commitChanges(id: string, message: string, stagedOnly?: boolean): Promise<void>;
   /** 审查页两区操作(paths 缺省=该区全部):暂存/取消暂存(改动退回工作区)/丢弃未暂存(不可恢复) */

@@ -292,6 +292,8 @@
      App ResizeObserver 按各区实时宽度落值(G14.2xx 限宽阶梯,主对话/欢迎页/辅助对话/子智能体
      同一策略),此处 750px 只作 JS 落值前的首帧回退(2026-10-27 第一档 880→820→720→750 同步) */
   --chat-max: 750px;
+  /* 侧栏列表/看板类页签统一内容宽度上限（居中）：宝底各页签同一值 */
+  --tab-content-max: 960px;
   --thread-gutter: 16px;
   --row-h: 29px;
   --toolbar-h: 40px; /* 2026-10-24 用户裁定:顶栏/菜单头/窗控簇三行同高对齐(簇 fixed 高 40,中心 y=20) */
@@ -1650,7 +1652,14 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 
 /* ===== G10-C5 设置页 Codex 同构(居中窄列/行式=标题+描述+右控件/分组 nav) ===== */.sx-settings-body { max-width: var(--chat-max, 720px); margin: 0 auto; width: 100%; } /* 2026-11-17 用户裁定「设置内容宽度像正文输入框一样动态调最大宽」:复用 .sx-main 的 --chat-max 阶梯限宽(同源同变量,随窗口/拖宽即时跟) */.sx-settings-group { padding: 10px 12px 2px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-settings-group-items { list-style: none; margin: 0; padding: 0; }.sx-setting-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 10px 0; }.sx-setting-row + .sx-setting-row { border-top: 1px solid var(--border-subtle); }.sx-setting-main { min-width: 0; }.sx-setting-title { display: flex; align-items: center; gap: 6px; }.sx-setting-desc { margin: 2px 0 0; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-setting-input { width: 240px; flex: none; }select.sx-setting-select { width: 240px; }
 
-/* ===== G10-C6 右栏两面板(后台任务/记忆) ===== */.insight-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 8px 4px; overflow: auto; } /* 2026-11-10 用户裁定:左右 12→4 增大使用面积,左对齐页签条图标、右对称(终端/浏览器/文件/辅助对话不入此容器) */ /* 2026-10-31 用户裁定「边距拓展」:水平 10→12px 与 todo-cards 原边距同宽 */.insight-tab > .todo-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; gap: 8px; } /* 2026-11-11 用户裁定:有边框卡片两侧各收 4px,刷新条不收 */ /* 消双层边距(insight-tab 内卡片流让 insight-tab 统一供 12px,滚动也归 tab) */.insight-tab > .taskboard-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; } /* 任务板刷新钮轮(2026-10-31):同 todo-cards 消双层边距 */.tb-board-bar { margin-bottom: -2px; }.insight-bar { display: flex; gap: 6px; flex: none; } /* 刷新点击反馈(2026-10-31 用户裁定「点击后转一下圈」):拉取在途图标自转,落定即停 */.sx-changes-act .sx-fetching { animation: sx-spin 0.9s linear infinite; }.bgtask-list, .mem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.bgtask-row, .mem-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }.bgtask-row:hover, .mem-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.bgtask-label, .mem-body { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.bgtask-status { flex: none; }.bgtask-running .bgtask-status { color: var(--fg); }.bgtask-done .bgtask-status { color: var(--ok); }.bgtask-failed .bgtask-status, .bgtask-stopped .bgtask-status { color: var(--err); }.mem-date { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); font-variant-numeric: tabular-nums; } /* 2026-11-04 时标图标按 todo-card-time 配方(gap4 垂直居中) */
+/* ===== G10-C6 右栏两面板(后台任务/记忆) ===== */.insight-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 8px max(8px, calc((100% - var(--tab-content-max)) / 2)); overflow: auto; } /* 2026-11-10 用户裁定:左右 12→4 增大使用面积,左对齐页签条图标、右对称(终端/浏览器/文件/辅助对话不入此容器) */ /* 2026-10-31 用户裁定「边距拓展」:水平 10→12px 与 todo-cards 原边距同宽 */.insight-tab > .todo-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; gap: 8px; }
+.sx-list-search { flex: none; margin: 0 4px; }
+.sx-list-search .sx-tree-filter { margin: 0; width: 100%; height: 30px; box-sizing: border-box; }
+.sx-list-search .sx-tree-filter input { font: calc(14px * var(--fz)) var(--font-ui); }
+.sx-date-groups { display: flex; flex-direction: column; gap: 14px; width: 100%; min-width: 0; }
+.sx-date-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sx-date-heading { margin: 0; padding: 0 4px; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg-secondary); }
+.sx-date-items { display: flex; flex-direction: column; gap: 8px; min-width: 0; } /* 2026-11-11 用户裁定:有边框卡片两侧各收 4px,刷新条不收 */ /* 消双层边距(insight-tab 内卡片流让 insight-tab 统一供 12px,滚动也归 tab) */.insight-tab > .taskboard-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; } /* 任务板刷新钮轮(2026-10-31):同 todo-cards 消双层边距 */.tb-board-bar { margin-bottom: -2px; }.insight-bar { display: flex; gap: 6px; flex: none; } /* 刷新点击反馈(2026-10-31 用户裁定「点击后转一下圈」):拉取在途图标自转,落定即停 */.sx-changes-act .sx-fetching { animation: sx-spin 0.9s linear infinite; }.bgtask-list, .mem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.bgtask-row, .mem-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }.bgtask-row:hover, .mem-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.bgtask-label, .mem-body { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.bgtask-status { flex: none; }.bgtask-running .bgtask-status { color: var(--fg); }.bgtask-done .bgtask-status { color: var(--ok); }.bgtask-failed .bgtask-status, .bgtask-stopped .bgtask-status { color: var(--err); }.mem-date { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); font-variant-numeric: tabular-nums; } /* 2026-11-04 时标图标按 todo-card-time 配方(gap4 垂直居中) */
 
 /* ===== G10 欢迎页项目 pill(select 叠透明层,Codex 下拉形) ===== */.welcome-project { position: relative; cursor: pointer; }.welcome-project-select {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -2526,18 +2535,18 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-tab-empty-sub { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); margin-bottom: 10px; }
 
 /* ===== 新标签页(2026-12-30 裁定:+ 直开新标签页 / 空侧栏直显;旧零标签快捷入口页退役) =====
-   内容列居中(最大宽 690,内容区 650=2*320+10);grid auto-fit minmax(220px,1fr) 自然回流——
-   450px 内容宽以上两列、以下单列全宽(单列不设独立上限,侧栏渐窄无容器宽跳变)、永不三列(3*220+20=680>650);
+   内容列居中(最大宽 690,内容区 650=2*320+10);grid auto-fill minmax(220px,1fr) 自然回流——
+   450px 内容宽以上固定两列轨(单卡分组/奇数尾卡也只占一格,不拉通整行)、以下单列全宽(侧栏渐窄无容器宽跳变)、永不三列(3*220+20=680>650);
    分组名恒与卡片左缘对齐;单行描述 nowrap+ellipsis */
 .sx-newtab { width: 100%; box-sizing: border-box; }
 aside > .sx-newtab { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 aside > .sx-newtab::-webkit-scrollbar { width: 0; height: 0; }
-.sx-newtab-inner { width: 100%; max-width: 690px; margin: 0 auto; padding: 24px 20px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; }
+.sx-newtab-inner { width: 100%; max-width: var(--tab-content-max); margin: 0 auto; padding: 24px 20px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; }
 .sx-newtab-section { display: flex; flex-direction: column; gap: 12px; }
 .sx-newtab-heading { margin: 0; font-size: calc(18px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-newtab-group { display: flex; flex-direction: column; gap: 8px; }
 .sx-newtab-group-title { margin: 0; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg-secondary); }
-.sx-newtab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: stretch; }
+.sx-newtab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, calc(50% - 5px))), 1fr)); gap: 10px; align-items: stretch; }
 .sx-newtab-card {
   display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 10px 12px;
   background: color-mix(in srgb, var(--fg) 4%, transparent); border: none; border-radius: var(--radius-md);
@@ -2564,6 +2573,10 @@ aside > .sx-newtab::-webkit-scrollbar { width: 0; height: 0; }
 .sx-newtab-sil-line { display: block; height: 5px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--fg) 12%, transparent); width: 100%; }
 .sx-newtab-sil-mid { width: 72%; }
 .sx-newtab-sil-short { width: 46%; }
+.sx-newtab-sil-artifact { gap: 5px; }
+.sx-newtab-sil-head { display: flex; align-items: center; gap: 6px; color: var(--fg-tertiary); }
+.sx-newtab-sil-head > svg { flex: none; }
+.sx-newtab-sil-head > .sx-newtab-sil-line { flex: 1 1 auto; width: auto; }
 .sx-newtab-recent-title { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--fg); font-size: calc(14px * var(--fz)); }
 .sx-newtab-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sx-newtab-recent-fav { width: 14px; height: 14px; border-radius: var(--radius-xs); flex: none; object-fit: contain; }
@@ -5382,7 +5395,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-artifacts-kind { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 2026-11-14 用户裁定:desc 限长省略不换行 */
 
 /* ===== 产物库页签(2026-11-12 spec §6):行式列表,Files 页同密度 ===== */
-.sx-artifacts-page { height: 100%; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; }
+.sx-artifacts-page { height: 100%; overflow-y: auto; padding: 12px max(14px, calc((100% - var(--tab-content-max)) / 2)); display: flex; flex-direction: column; gap: 8px; }
 .sx-artifacts-empty { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); padding: 24px 4px; }
 .sx-artifacts-link { border: none; background: transparent; color: var(--fg-tertiary); cursor: pointer; font-size: calc(14px * var(--fz)); padding: 2px 6px; border-radius: var(--radius-sm); margin-left: auto; } /* 灰字降存在感,hover 升主文字色(2026-11-14 用户裁定,去箭头/去 hover 底) */
 .sx-artifacts-link:hover { color: var(--fg); }
@@ -5456,12 +5469,12 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-sunxboard-ws { padding: 6px 8px 2px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 卡片网格(2026-11-17 用户实测「默认宽度太窄,加宽一些」):列宽 220→300、上限 420(面板很宽时
    卡片封顶不再被 1fr 拉成超宽条),列距 8→10 */
-.sx-sunxboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; padding: 2px 8px 4px; justify-items: start; }
+.sx-sunxboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, calc(50% - 5px))), 1fr)); gap: 10px; padding: 2px 8px 4px; justify-items: stretch; }
 /* 实例卡(2026-11-17 用户实测「不要加边框,背景色参考其他卡片,当前的太深了」):口径对齐待办卡/
    任务板卡(.todo-card/.tb-card 同族)——无边框 + surface-elevated 面(亮色比页面更白一档、暗色比
    页面更亮一档,此前 surface-soft 在亮色下是 #ececec 灰块);hover 以面底微提代替描边变亮(悬停
    语言与卡片族同源) */
-.sx-sunxboard-card { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 420px; min-width: 0; text-align: left; background: var(--surface-elevated); color: var(--fg); border: none; border-radius: var(--radius-md); padding: 10px 12px; cursor: pointer; font-size: calc(14px * var(--fz)); }
+.sx-sunxboard-card { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: none; min-width: 0; text-align: left; background: var(--surface-elevated); color: var(--fg); border: none; border-radius: var(--radius-md); padding: 10px 12px; cursor: pointer; font-size: calc(14px * var(--fz)); }
 .sx-sunxboard-card:hover { background: color-mix(in srgb, var(--surface-elevated) 93%, var(--fg) 7%); }
 .sx-sunxboard-cardline { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sx-sunxboard-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5996,7 +6009,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 群聊右侧双面板停靠态最小宽放宽到容得下顶栏三图标簇；左菜单让位后群页 100% 已不含菜单宽，
    max-width 不再二次减 --menu-occ（旧双扣致主对话永远到不了最小宽、拖宽被 CSS 上限卡死） */
 .sx-group-page .sx-sidebar { min-width: var(--group-side-min, 360px); max-width: calc(100% - var(--main-min-w, 340px)); }
-.sx-group-sunx-panel .insight-tab { flex: 1; min-height: 0; padding: 8px 6px; }
+.sx-group-sunx-panel .insight-tab { flex: 1; min-height: 0; padding: 8px max(6px, calc((100% - var(--tab-content-max)) / 2)); }
 .sx-group-sunx-panel .sx-sunxboard-grid { grid-template-columns: 1fr; padding: 2px 6px 4px; }
 .sx-group-sunx-panel .sx-sunxboard-card { max-width: none; }
 /* 编辑群名（2026-11-28 四轮裁定「和编辑会话名一致,不要前缀图标」）：裸输入框全宽 */

@@ -38,3 +38,34 @@ describe('PlansTab(计划页签 2026-11-04)', () => {
     await waitFor(() => expect(screen.getByText('plan list boom')).toBeTruthy());
   });
 });
+
+
+describe('PlansTab 日期分组/搜索/时间列', () => {
+  it('按 mtime 日期分组、右侧仅 HH:mm:ss、顶部搜索过滤', async () => {
+    const at = (dayOffset: number, h: number, m: number, sec: number): number => {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      d.setHours(h, m, sec, 0);
+      return d.getTime();
+    };
+    const conn = {
+      sessionPlans: vi.fn(() => Promise.resolve({
+        plans: [
+          { name: '重构认证模块', path: 'D:/d/sessions/j1.plan.md', mtime: at(0, 10, 11, 12) },
+          { name: '旧计划', path: 'D:/d/sessions/j2.plan.md', mtime: at(-1, 8, 9, 10) },
+          { name: '未知时刻计划', path: 'D:/d/sessions/j3.plan.md', mtime: 0 },
+        ],
+      })),
+    } as unknown as Connection;
+    const { container } = render(<PlansTab conn={conn} sessionId="s1" onOpenFile={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText('重构认证模块')).toBeTruthy());
+    expect(container.querySelectorAll('.sx-date-group')).toHaveLength(3);
+    expect([...container.querySelectorAll('.mem-date')].map((el) => el.textContent)).toEqual(['10:11:12', '08:09:10', '--:--:--']);
+    const input = container.querySelector('input[aria-label="Search plans"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '旧计划' } });
+    expect(container.querySelectorAll('.mem-row')).toHaveLength(1);
+    expect(container.textContent).toContain('旧计划');
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(container.textContent).toMatch(/No matching plans|无匹配计划/);
+  });
+});

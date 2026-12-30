@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { pathBasename } from '../ui-util';
+import { artifactKey, type Artifact, type ArtifactRow } from '../artifacts';
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import type { ClosedTab, TabInstance, TabParams, TabTypeId } from './tab-state';
 
@@ -139,6 +140,20 @@ export function collectRecentFiles(tabs: readonly TabInstance[], recentClosed: r
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({ path, title: pathBasename(path) });
+  }
+  return out;
+}
+
+/** 最近产物(会话产物库 GET /session/:id/artifacts 逆序输入;按 artifactKey 去重,上限 NEWTAB_RECENT_LIMIT) */
+export function collectRecentArtifacts(rows: readonly ArtifactRow[], limit = NEWTAB_RECENT_LIMIT): Artifact[] {
+  const seen = new Set<string>();
+  const out: Artifact[] = [];
+  for (const row of rows) {
+    if (out.length >= limit) break;
+    const key = artifactKey(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
   }
   return out;
 }

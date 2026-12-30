@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { t } from '../i18n';
@@ -11,6 +11,7 @@ import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { openCreateInChat } from '../settings/create-in-chat-bus';
 import { BoardEmptyState, TabRefreshButton } from './tab-bits';
 import { aggregateSunxCards, assembleSunxCards, sunxSectionsOf, sunxSnapOf, type SunxCard, type SunxSnapSlice } from './sunx-board';
+import { ListSearchInput, matchesQuery } from './time-list';
 
 /**
  * SUNX 总览页(sunx P2 Task 8,spec §17.3 裁定形态):单例 `sunxboard` 页签——应用级(不绑会话,
@@ -98,8 +99,18 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
       alive = false;
     };
   }, [conn, tick, refreshNonce, groupId]);
+  const [query, setQuery] = useState('');
   const agg = aggregateSunxCards(cards ?? []);
-  const sections = sunxSectionsOf(cards ?? []);
+  const filteredCards = useMemo(() => (cards ?? []).filter((c) => matchesQuery(query, [
+    c.name,
+    c.root,
+    c.slug,
+    c.journalId,
+    c.lastActivity.label,
+    c.live ? 'running 运行中' : '',
+    c.awaitingRow ? 'awaiting 等待确认' : '',
+  ])), [cards, query]);
+  const sections = sunxSectionsOf(filteredCards);
   return (
     <div className="insight-tab sx-sunxboard">
       <div className="insight-bar">
@@ -151,12 +162,16 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
         </span>
         <TabRefreshButton onClick={reload} fetching={fetching} />
       </div>
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search Sunx instances...', '搜索 Sunx 实例...')} ariaLabel={t('Search Sunx instances', '搜索 Sunx 实例')} />
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {cards !== null && cards.length === 0 && (
         <BoardEmptyState
           title={t('No Sunx instances yet', '还没有 Sunx 实例')}
           hint={t('Sunx instances you create will appear here.', '创建的 Sunx 实例会显示在这里。')}
         />
+      )}
+      {cards !== null && cards.length > 0 && filteredCards.length === 0 && (
+        <BoardEmptyState title={t('No matching Sunx instances', '无匹配 Sunx 实例')} />
       )}
       {sections.map((sec) => (
         <section key={sec.slug} className="sx-sunxboard-sec" aria-label={`sunx workspace ${wsName({ root: sec.root, slug: sec.slug })}`}>

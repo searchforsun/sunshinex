@@ -30,8 +30,8 @@ export interface TabParams {
   readonly url?: string;
   readonly cols?: number;
   readonly rows?: number;
-  /** G8b 终端多实例铸键:新标签页类型卡/「+」每次开铸唯一 nonce(mintParams)→ resolveKey 各异 →
-   *  同型并存(每标签独立 pty);无 nonce 开档互判重(聚焦既有) */
+  /** 多实例铸键(terminal / newtab):开档铸唯一 nonce(mintParams)→ resolveKey 各异 →
+   *  同型并存(终端每标签独立 pty;新标签页每次 + 各开一枚);无 nonce 开档互判重(聚焦既有) */
   readonly nonce?: string;
   /** 产物 command 卡「打开」:开档即写入 pty 行缓冲的声明命令(不带回车,用户过目后回车) */
   readonly seedCmd?: string;
