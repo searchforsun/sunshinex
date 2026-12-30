@@ -4311,6 +4311,11 @@ section[aria-label='settings pane prompts'] .sx-rc-subtitle { font-family: var(-
 .sx-editor-modal-fields { gap: 14px; }
 .sx-modal-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sx-modal-field-label { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.sx-modal-field-action { margin-left: auto; display: inline-flex; align-items: center; }
+.sx-modal-field-action .sx-add-button { align-self: center; padding: 1px 8px; font-size: calc(13px * var(--fz)); }
+/* 外置智能体编辑弹窗：三列紧密排布（类型/名称/描述 与 模型/模式/审批 同排，env/config 新增钮上提标签行） */
+.sx-ext-edit-grid { display: grid; gap: 10px 14px; min-width: 0; }
+.sx-ext-edit-grid-3 { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1.15fr); }
 .sx-modal-field-name { font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg); }
 .sx-modal-field-hint { font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }
 /* 弹窗正文域(args/正文等 textarea;.sx-setting-input 令牌由标记直挂 input,textarea 无令牌此处补齐同面) */

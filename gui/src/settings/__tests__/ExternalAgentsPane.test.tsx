@@ -291,6 +291,10 @@ describe('ExternalAgentsPane 编辑弹窗（预置卡片）', () => {
     expect(screen.queryByLabelText('标识')).toBeNull();
     expect(screen.queryByLabelText('方言')).toBeNull();
     expect(screen.queryByText('添加变体')).toBeNull();
+    // 布局：基本信息（类型/名称/描述）与会话默认（模型/模式/审批）各一 3 列网格行；新增钮上提标签行
+    expect(document.querySelectorAll('.sx-ext-edit-grid-3')).toHaveLength(2);
+    const actions = Array.from(document.querySelectorAll<HTMLElement>('.sx-modal-field-action')).map((el) => el.textContent);
+    expect(actions).toEqual(['+ 新增环境变量', '+ 新增配置']);
     // 播种预置缺省
     expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('Gemini CLI');
     expect((screen.getByLabelText('命令') as HTMLInputElement).value).toBe('npx');

@@ -16,6 +16,8 @@ const modalStack: symbol[] = [];
 interface ModalFieldProps {
   readonly label: ReactNode;
   readonly hint?: ReactNode;
+  /** 标签行右侧动作槽（如键值列表的「+ 新增」钮——上提节省一行纵向空间；可选） */
+  readonly action?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -23,12 +25,13 @@ interface ModalFieldProps {
  *  标签行(label+hint,字级对齐 .sx-setting-label/.sx-setting-desc)+控件行;行距/分隔线由
  *  app.css 追加段(.sx-modal-field-*)承接,四编辑弹窗(MCP/Agents/Plugins/Providers)
  *  统一消费 */
-export function ModalField({ label, hint, children }: ModalFieldProps): JSX.Element {
+export function ModalField({ label, hint, action, children }: ModalFieldProps): JSX.Element {
   return (
     <div className="sx-modal-field">
       <div className="sx-modal-field-label">
         <span className="sx-modal-field-name">{label}</span>
         {hint !== undefined && <span className="sx-modal-field-hint">{hint}</span>}
+        {action !== undefined && <span className="sx-modal-field-action">{action}</span>}
       </div>
       {children}
     </div>
