@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
 import { t } from '../i18n';
-import { errText } from '../ui-util';
+import { useActionError } from '../action-error';
 import { SecretInput, Select } from './controls';
 import { BusyContent } from './busy';
 import type { RemoteHost, RemoteHostInput } from '../connection-types';
@@ -115,6 +115,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const { showActionErrorFrom, actionErrorDialog } = useActionError('remote-hosts');
 
   /** 提交:行内校验(主机必填/用户名必填/port 形态/password 形态口令非空[编辑已设=留空合法])
    *  → 组合 host(`用户名@主机`;daemon 档仍 user@hostname 形态,契约零变)→ 组装载荷(空字段
@@ -173,7 +174,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
         },
         (e: unknown) => {
           setBusy(false);
-          setError(errText(e));
+          showActionErrorFrom(e);
         },
       );
       return;
@@ -201,15 +202,15 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
             onCreated?.(created.host);
           },
           (e: unknown) => {
-            // 档案已建成、测试连接失败:错误行透服务端归一化中文(主机不回滚——宿主清单里可见可改)
+            // 档案已建成、测试连接失败:报错弹窗(主机不回滚——宿主清单里可见可改)
             setBusy(false);
-            setError(errText(e));
+            showActionErrorFrom(e);
           },
         );
       },
       (e: unknown) => {
         setBusy(false);
-        setError(errText(e));
+        showActionErrorFrom(e);
       },
     );
   };
@@ -324,6 +325,7 @@ export function RemoteHostForm(props: RemoteHostFormProps): JSX.Element {
           <span>{editing ? t('Saved', '已保存') : t('Added — connection OK', '已添加——连接正常')}</span>
         </p>
       )}
+      {actionErrorDialog}
       <div className="sx-remote-host-actions">
         {onCreateInChat !== undefined && (
           <button

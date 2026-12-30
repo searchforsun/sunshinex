@@ -210,7 +210,7 @@ describe('app-background 层级策略', () => {
     expect(css).toContain('html[data-app-bg] .sx-settings-overlay .sx-theme-pv-code { background: transparent !important; }');
     expect(css).not.toContain('html[data-app-bg] .sx-settings-overlay .sx-menu { background: var(--surface-under); }');
     // 设置页文字钮/图标钮/徽标 chip/JSON 原始编辑器：透明融背景图
-    for (const sel of ['.sx-add-button', '.sx-card-actions button:not(.primary)', '.sx-raw-controls button', '.sx-provider-model-actions button', '.sx-provider-paramrow button', '.sx-ext-linkbtn', '.sx-chip', '.sx-skills-src', '.sx-perm-level']) {
+    for (const sel of ['.sx-add-button', '.sx-card-actions button:not(.primary)', '.sx-raw-controls button', '.sx-provider-model-actions button', '.sx-provider-paramrow button', '.sx-chip', '.sx-skills-src', '.sx-perm-level']) {
       expect(css).toContain(sel);
     }
     expect(css).toContain('html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,');

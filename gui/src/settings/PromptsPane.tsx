@@ -146,7 +146,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
   );
 
   // 无清场:原文保留在途换新（切槽/切作用域换读,GlobalRules 同语义）
-  const ed = useRawEditor({ read, write, readDeps: [sel, myScope, scopeRoot, refreshTick] });
+  const ed = useRawEditor({ read, write, readDeps: [sel, myScope, scopeRoot, refreshTick], errorTarget: 'prompts' });
 
   /** 「恢复默认」：DELETE 删覆盖档（daemon 404 严格面;钮仅覆盖在座渲染,理论不 404）+ toast */
   const restoreDefault = (row: PromptSlotRow): void => {
@@ -159,7 +159,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
         reloadRows();
         if (sel === row.id) setSel(null); // 选中槽被恢复:弹窗随读面换新（builtin 回显）,收起防陈旧写
       })
-      .catch(() => showToast(t('Restore failed — the override file may already be gone', '恢复失败——覆盖档可能已被移除')))
+      .catch((err: unknown) => ed.reportErrorFrom(err))
       .finally(() => setRestoring(''));
   };
 
@@ -260,9 +260,9 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
             rows={14}
             spellCheck={false}
           />
-          {ed.saveError !== '' && <ErrorBanner text={ed.saveError} />}
         </EditorModal>
       )}
+      {ed.actionErrorDialog}
       {toast !== null && (
         <div className="sx-toast" role="status">
           {toast}

@@ -122,7 +122,11 @@ describe('ExternalAgentsPane 预置卡片渲染', () => {
     expect(codex.querySelector('.sx-ext-line1 .sx-ext-desc')?.textContent).toBe('work account');
     expect(codex.querySelector('.sx-ext-cmd')?.textContent).toBe('codex exec --json -');
     expect(within(codex).getByLabelText('初始化 Codex')).toBeDefined();
-    expect(within(codex).getByLabelText('测试连接 Codex')).toBeDefined();
+    // 测试连接=图标钮（PlugZap，与编辑/开关同簇——非文字链）
+    const testBtn = within(codex).getByLabelText('测试连接 Codex');
+    expect(testBtn.className).toContain('sx-iconbtn');
+    expect(testBtn.querySelector('svg')).not.toBeNull();
+    expect(testBtn.textContent).toBe('');
     expect(within(codex).getByLabelText('编辑 Codex')).toBeDefined();
     const children = Array.from(codex.children).map((el) => el.className);
     expect(children[children.length - 1]).toContain('sx-switch');
@@ -214,10 +218,15 @@ describe('ExternalAgentsPane 测试连接与状态持久化', () => {
     expect(await screen.findByText(/可用 · codex 1\.2\.3/)).toBeDefined();
     expect(container.querySelector('.sx-api-dot.present')).not.toBeNull();
     expect(localStorage.getItem('sunshinex-external-agents-probe')).toContain('codex');
-    // 未建档卡片：按预置缺省探测（{preset}）——不写盘
+    // 未建档卡片：按预置缺省探测（{preset}）——不写盘；非 ok 走报错弹窗（原文+双按钮）
     fireEvent.click(screen.getByLabelText('测试连接 Gemini CLI'));
     await waitFor(() => expect(conn.probeCalls).toEqual([{ id: 'codex-abc' }, { preset: 'gemini' }]));
-    expect(await screen.findByText(/Gemini CLI 不可用（handshake_failed）/)).toBeDefined();
+    const dlg = await screen.findByRole('dialog', { name: '操作失败' });
+    expect(dlg.textContent).toContain('handshake_failed: exited before response — sign in on first run (follow the CLI prompt)');
+    expect(within(dlg).getByRole('button', { name: '在会话中解决' })).toBeDefined();
+    expect(within(dlg).getByRole('button', { name: '复制报错' })).toBeDefined();
+    fireEvent.click(within(dlg).getByRole('button', { name: '关闭' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(conn.opCalls).toHaveLength(0);
     // refreshTick 重拉零重探测
     rerender(<ExternalAgentsPane conn={conn} refreshTick={1} />);
@@ -244,27 +253,28 @@ describe('ExternalAgentsPane 初始化', () => {
     expect(conn.stats.settings).toBeGreaterThanOrEqual(2); // 初始化后重拉
   });
 
-  it('初始化回执 warn 态：handshake_failed → 行内警示行携 status+detail+loginHint，ok 文案不在座；失败横幅不改回执', async () => {
+  it('初始化回执 warn 态：handshake_failed → 报错弹窗携 status+detail+loginHint，ok 文案不在座；op 失败同样报错弹窗', async () => {
     const conn = connOf(viewOf([]), {
       initResult: { ok: true, id: 'gemini', preset: 'gemini', probe: { status: 'handshake_failed', detail: 'exited before response', loginHint: 'sign in on first run (follow the CLI prompt)' } },
     });
-    const { container, unmount } = render(<ExternalAgentsPane conn={conn} />);
+    const { unmount } = render(<ExternalAgentsPane conn={conn} />);
     await screen.findByText('Codex');
     fireEvent.click(screen.getByLabelText('初始化 Gemini CLI'));
-    expect(await screen.findByText(/初始化检查未通过/)).toBeDefined();
-    expect(screen.getByText(/handshake_failed/)).toBeDefined();
-    expect(screen.getByText(/exited before response/)).toBeDefined();
-    expect(screen.getByText(/sign in on first run/)).toBeDefined();
+    const dlg = await screen.findByRole('dialog', { name: '操作失败' });
+    expect(dlg.textContent).toContain('handshake_failed: exited before response — sign in on first run (follow the CLI prompt)');
+    expect(within(dlg).getByRole('button', { name: '在会话中解决' })).toBeDefined();
+    expect(within(dlg).getByRole('button', { name: '复制报错' })).toBeDefined();
     expect(screen.queryByText('已初始化，可派发')).toBeNull();
-    expect(container.querySelector('.sx-ext-init-line.warn')).not.toBeNull();
+    fireEvent.click(within(dlg).getByRole('button', { name: '关闭' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     unmount();
-    // 失败面：op 抛错走 actionError 横幅（无行内回执）
+    // 失败面：op 抛错 → 报错弹窗透报错原文
     const bad = connOf(viewOf([]), { initReject: new Error('acp registry fetch failed: HTTP 503') });
-    const r2 = render(<ExternalAgentsPane conn={bad} />);
+    render(<ExternalAgentsPane conn={bad} />);
     await screen.findByText('Codex');
     fireEvent.click(screen.getByLabelText('初始化 Gemini CLI'));
-    expect(await screen.findByText('acp registry fetch failed: HTTP 503')).toBeDefined();
-    expect(r2.container.querySelector('.sx-ext-init-line')).toBeNull();
+    const dlg2 = await screen.findByRole('dialog', { name: '操作失败' });
+    expect(dlg2.textContent).toContain('acp registry fetch failed: HTTP 503');
   });
 });
 

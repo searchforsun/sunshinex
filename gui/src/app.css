@@ -4594,6 +4594,15 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
    弹窗不一致」:旧值在 460px 弹窗侧衬 24px(嵌 body 12px 时)/rewind 面 12px 三面三个值——
    统一侧衬 22px=圆角半径、底衬 16px、分隔线全出血;本类必须是弹窗直接子级
    (rewind 本就如此;channels 删除弹窗已把 actions 移出 body form 同构) */
+/* ===== 操作失败弹窗(action-error):报错原文 + 在会话中解决/复制报错(设置页主动报错统一出口) ===== */
+.sx-action-error-dialog { width: min(560px, calc(90vw / var(--ui-zoom, 1)), calc((100vw - 32px) / var(--ui-zoom, 1))); }
+.sx-action-error-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 20px; font-size: calc(14px * var(--fz)); color: var(--fg); min-height: 0; }
+.sx-action-error-text { margin: 0; max-height: 240px; overflow: auto; scrollbar-gutter: stable; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px 10px; background: color-mix(in srgb, var(--err) 6%, transparent); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--err); font: calc(13px * var(--fz))/1.5 var(--font-mono); user-select: text; }
+.sx-action-error-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 0 0; border-top: 1px solid var(--border); }
+.sx-action-error-actions button { min-height: 32px; padding: 5px 16px; border: none; border-radius: var(--radius-md); background: var(--surface-soft); color: var(--fg); font-size: calc(14px * var(--fz)); cursor: pointer; }
+.sx-action-error-actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
+.sx-action-error-actions button.primary { background: var(--fg); color: var(--fg-on-solid); }
+.sx-action-error-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
 .sx-turn-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 22px 16px; border-top: 1px solid var(--border); }
 .sx-turn-confirm-actions button { padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); cursor: pointer; }
 .sx-turn-confirm-actions button:hover:not(:disabled) { border-color: var(--border-strong); }
@@ -6953,16 +6962,9 @@ html[data-se-aa='1'] .sx-expose-gate-step.error {
 .sx-ext .sx-ext-cmdline .sx-api-dot { margin-top: 0.45em; }
 .sx-ext .sx-ext-cmd { font-family: var(--font-ui); color: var(--fg-secondary); white-space: normal; overflow-wrap: anywhere; flex: 1; min-width: 0; }
 .sx-ext .sx-ext-line2 .sx-error-banner { margin: 0; }
-/* 右侧动作簇(初始化文字钮 / 测试连接文字链钮 / 编辑图标钮)+enabled 开关置卡头最右(VoicePane 同款 sx-rc-head-acts 令牌) */
+/* 右侧动作簇(初始化文字钮 / 测试连接图标钮 / 编辑图标钮)+enabled 开关置卡头最右(VoicePane 同款 sx-rc-head-acts 令牌) */
 .sx-ext .sx-rc-head-acts { margin-left: auto; flex: none; align-items: center; }
 .sx-ext-init-btn { align-self: center; padding: 1px 8px; font-size: calc(13px * var(--fz)); display: inline-flex; align-items: center; gap: 4px; }
-.sx-ext-linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: none; background: transparent; color: var(--accent); font: calc(13px * var(--fz)) var(--font-ui); cursor: pointer; border-radius: var(--radius-sm); }
-.sx-ext-linkbtn:hover:not(:disabled) { text-decoration: underline; }
-.sx-ext-linkbtn:disabled { opacity: 0.5; cursor: default; }
-/* 初始化回执行(安装即初始化呈现):行内小字状态——ok 绿/warn 橙,色值走既有 token 零新色 */
-.sx-ext-init-line { font-size: calc(12px * var(--fz)); line-height: 1.5; overflow-wrap: anywhere; }
-.sx-ext-init-line.ok { color: var(--ok); }
-.sx-ext-init-line.warn { color: var(--warn); }
 /* 原厂 logo:40px 盒,官方 glyph fill=currentColor 随主题换色(缺省暗色下黑 glyph 不可见——img 隔离文档不吃宿主 color,故 ?raw 内联) */
 .sx-ext-logo { display: inline-flex; flex: none; color: inherit; }
 .sx-ext-logo svg { width: 40px; height: 40px; display: block; }

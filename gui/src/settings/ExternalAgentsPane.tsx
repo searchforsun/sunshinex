@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Bot, Download, Loader2, Pencil, SquarePen, Trash2 } from 'lucide-react';
+import { Bot, Download, Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
 import { t } from '../i18n';
-import { errText } from '../ui-util';
 import { swrGet } from '../swr-cache';
 import { EditorModal, EmptyState, ErrorBanner, SearchBar, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
@@ -11,6 +10,7 @@ import { resourceCacheKey, useResourcePane } from './use-resource-pane';
 import { randomUuid } from '../../../src/ids';
 import { EXTERNAL_AGENT_PRESETS } from '../../../src/config/external-agent-presets';
 import { useAutoToast } from '../use-auto-toast';
+import { useActionError } from '../action-error';
 import { createPersistedRegistry } from '../components/persisted-registry';
 import { presetLogoOf, presetNameOf, setExtAgentEntries } from '../ext-agent-logos';
 import type { ExternalAgentEntryView, ExternalAgentInitializeResultView, ExternalAgentPresetView, ExternalAgentProbeView, ExternalAgentsOpInput, ExternalAgentsView, SettingsView } from '../connection-types';
@@ -25,9 +25,9 @@ import type { ExternalAgentEntryView, ExternalAgentInitializeResultView, Externa
  * 或 setEnabled true，关→setEnabled false）；描述=条目 description（缺席不显示）；第二行=
  * 探测状态点+核心命令。**初始化**（对标 Orca 主动初始化）：发 initialize op——registry 映射预置
  * 按 Registry 取安装决议回写条目（npx/uvx/binary）+ 本地预置补建 `{preset}`，随后真实 probe
- * 验活预热，行内回执 ok=绿「已初始化，可派发」/其余=警示行携 status+detail+loginHint（信息性，
- * 不判失败不回滚）。**测试连接**：probe——有条目按 id、未建档按预置缺省（不写盘），结果走项目
- * 规范 toast（ok=绿/其余=红），状态点持久化（localStorage 跨刷新，按预置键存）。**编辑**：类型
+ * 验活预热：ok=绿 toast「已初始化，可派发」/其余=报错弹窗（原文 status:detail — loginHint；
+ * 信息性，不判失败不回滚）。**测试连接**（图标钮）：probe——有条目按 id、未建档按预置缺省（不写盘），
+ * ok=info toast，非 ok/HTTP 失败=报错弹窗；状态点持久化（localStorage 跨刷新，按预置键存）。**编辑**：类型
  * 锁定预置名、无 id 字段、无「添加变体」；未建档卡片播种预置缺省且保存只落与预置缺省不同的
  * 覆盖字段（盘上最小形态），已建档条目播种条目值、保存 update 增量。env 播种滤除与预置缺省
  * 键值全等的行（spec §4.2 不把预置缺省沉淀为 entry 覆盖键）。
@@ -59,6 +59,13 @@ function nextId(base: string, entries: ExternalAgentEntryView[]): string {
   let candidate = `${base}-${randomUuid().slice(0, 8)}`;
   while (ids.has(candidate)) candidate = `${base}-${randomUuid().slice(0, 8)}`;
   return candidate;
+}
+
+/** 探测/初始化失败的报错弹窗原文：`status: detail — loginHint`（报错原文 + 登录指引） */
+function probeResultText(probe: { status: string; detail?: string }, loginHint: string | undefined): string {
+  const facts = [probe.status, probe.detail].filter((s) => typeof s === 'string' && s !== '').join(': ');
+  const hint = loginHint !== undefined && loginHint !== '' ? ` — ${loginHint}` : '';
+  return `${facts}${hint}`;
 }
 
 /** 预置卡片 ↔ 条目的绑定单点：同 preset 来源键条目优先（精确 id=预置键优先 → 首个）；无同 preset
@@ -136,16 +143,17 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
   const [probing, setProbing] = useState<Record<string, boolean>>({});
   /** 初始化在途 map（初始化钮 per-预置 spinner 禁连点） */
   const [initBusy, setInitBusy] = useState<Record<string, boolean>>({});
-  /** 初始化回执行内态（probe 信息性——ok=绿「已初始化，可派发」/其余=警示行携 status+detail+loginHint） */
-  const [initProbe, setInitProbe] = useState<Record<string, ExternalAgentInitializeResultView['probe'] | undefined>>({});
-  /** 测试结果 toast（项目规范三档;结果信息走 toast,卡内只留持久化状态点） */
+  /** 测试结果 toast（info 成功提示走 toast；主动报错走统一报错弹窗） */
   const { toast, showToast } = useAutoToast<ToastMsg>();
+  /** 主动报错弹窗（初始化/测试/保存失败 → 原文弹窗 + 在会话中解决/复制报错） */
+  const { showActionError, showActionErrorFrom, actionErrorDialog } = useActionError('external-agents');
 
   /** 骨架单点（useResourcePane,AgentsPane 同款）:读面三态/refreshTick 重拉/runOp 写回收口。
    *  页面即全局:root=''（fetchRoot 恒 undefined）,写面无回执行（2026-12-19 用户裁定） */
-  const { load, loadError, actionError, setActionError, saving, setSaving, runOp } = useResourcePane<ExternalAgentsView, ExternalAgentsOpInput>({
+  const { load, loadError, saving, setSaving, runOp, actionErrorDialog: opErrorDialog } = useResourcePane<ExternalAgentsView, ExternalAgentsOpInput>({
     root: '',
     refreshTick,
+    errorTarget: 'external-agents',
     cache: { conn, resource: 'external-agents' },
     fetch: () =>
       conn.settings(undefined).then((v) => {
@@ -216,7 +224,8 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
   };
 
   /** 弹窗保存（op add/update 单点）：新增态（未建档卡片配置）只携与预置缺省不同的覆盖字段（最小形态
-   *  ——含 approval 仅非 ask）;编辑态携非空字段（显式可改回预置值）。成功关弹窗+重拉;失败行内错误条 */
+   *  ——含 approval 仅非 ask）;编辑态携非空字段（显式可改回预置值）。成功关弹窗+重拉;服务端失败走
+   *  报错弹窗（表单校验提示仍行内） */
   const submitForm = (): void => {
     if (form === null || saving) return;
     const presetDef = EXTERNAL_AGENT_PRESETS[form.preset];
@@ -274,34 +283,38 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setFormError(errText(err)); // 400 校验面/409 写面原文行内
+        showActionErrorFrom(err); // 400 校验面/409 写面原文弹窗
       });
   };
 
-  /** 初始化（initialize op 单点，安装即初始化）：成功 → probe 回执行内呈现+状态点持久化+pane 重拉;
-   *  失败（400/409/502）走 actionError 行内横幅 */
+  /** 初始化（initialize op 单点，安装即初始化）：成功 → 状态点持久化+pane 重拉；probe ok=info toast
+   *  「已初始化，可派发」、非 ok=报错弹窗（原文 status:detail — loginHint）；op 失败（400/409/502）=
+   *  报错弹窗 */
   const initialize = (preset: ExternalAgentPresetView): void => {
     if (initBusy[preset.id] === true || saving) return;
     setInitBusy((m) => ({ ...m, [preset.id]: true }));
-    setActionError('');
     conn
       .initializeExternalAgent(preset.id)
       .then((r) => {
         setInitBusy((m) => ({ ...m, [preset.id]: false }));
-        setInitProbe((m) => ({ ...m, [preset.id]: r.probe }));
         PROBE_STORE.registry.set(preset.id, r.probe);
         PROBE_STORE.persist();
         setProbeState((m) => ({ ...m, [preset.id]: r.probe }));
+        if (r.probe.status === 'ok') {
+          showToast({ tone: 'ok', text: t('Initialized — ready to dispatch', '已初始化，可派发') });
+        } else {
+          showActionError(probeResultText(r.probe, r.probe.loginHint ?? preset.loginHint));
+        }
         load(); // 初始化可能建档/回写 registry 元信息 → 重拉
       })
       .catch((err: unknown) => {
         setInitBusy((m) => ({ ...m, [preset.id]: false }));
-        setActionError(errText(err));
+        showActionErrorFrom(err);
       });
   };
 
-  /** 测试连接：有条目按 id 探测、未建档按预置缺省（{preset}）——结果进项目规范 toast（绿/红）+
-   *  状态持久化注册表（按预置键,点色跨刷新）;HTTP 面失败（400 未知预置等）走 actionError 行内 */
+  /** 测试连接：有条目按 id 探测、未建档按预置缺省（{preset}）——ok=info toast；非 ok/HTTP 失败=报错
+   *  弹窗；状态持久化注册表（按预置键,点色跨刷新） */
   const probe = (preset: ExternalAgentPresetView, entry: ExternalAgentEntryView | undefined): void => {
     if (probing[preset.id] === true) return;
     const name = entry?.name ?? preset.name;
@@ -313,30 +326,17 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
         PROBE_STORE.registry.set(preset.id, r);
         PROBE_STORE.persist();
         setProbeState((m) => ({ ...m, [preset.id]: r }));
-        const ver = r.version !== undefined ? ` · ${r.version}` : '';
         if (r.status === 'ok') {
+          const ver = r.version !== undefined ? ` · ${r.version}` : '';
           showToast({ tone: 'ok', text: t(`${name} connected${ver}`, `${name} 可用${ver}`) });
         } else {
-          showToast({ tone: 'err', text: t(`${name} unavailable (${r.status})${r.detail !== undefined ? `: ${r.detail}` : ''}`, `${name} 不可用（${r.status}）${r.detail !== undefined ? `: ${r.detail}` : ''}`) });
+          showActionError(probeResultText(r, entry?.loginHint ?? preset.loginHint));
         }
       })
       .catch((err: unknown) => {
         setProbing((m) => ({ ...m, [preset.id]: false }));
-        setActionError(errText(err));
+        showActionErrorFrom(err);
       });
-  };
-
-  /** 初始化回执行（probe 信息性）：ok=绿「已初始化，可派发」;其余状态=警示行携 status+detail+
-   *  loginHint（登录指引——CLI 首跑常态,不判失败）。未初始化返回 null */
-  const initLineOf = (probe: ExternalAgentInitializeResultView['probe'] | undefined, loginHint: string | undefined): JSX.Element | null => {
-    if (probe === undefined) return null;
-    if (probe.status === 'ok') {
-      return <div className="sx-ext-init-line ok" role="status">{t('Initialized — ready to dispatch', '已初始化，可派发')}</div>;
-    }
-    const facts = [probe.status, probe.detail].filter((s) => typeof s === 'string' && s !== '').join(': ');
-    const hintText = probe.loginHint ?? loginHint;
-    const hint = hintText !== undefined && hintText !== '' ? ` — ${hintText}` : '';
-    return <div className="sx-ext-init-line warn" role="status">{`${t('Init check did not pass', '初始化检查未通过')}: ${facts}${hint}`}</div>;
   };
 
   /** 过滤面：预置键/名/条目名/描述/命令 大小写不敏感包含 */
@@ -363,7 +363,6 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
         )}
       </div>
       {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
       {data === null && loadError === '' && <EmptyState text={t('Loading external agents...', '加载外置智能体清单...')} />}
       {data !== null && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
       <ul className="sx-rc-list">
@@ -399,7 +398,6 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                     </code>
                   </span>
                 </div>
-                {initLineOf(initProbe[p.id], entry?.loginHint ?? p.loginHint)}
               </div>
               <span className="sx-rc-head-acts">
                 <button
@@ -417,13 +415,15 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                 </button>
                 <button
                   type="button"
-                  className="sx-ext-linkbtn"
+                  className="sx-iconbtn"
                   aria-label={`${t('Test connection', '测试连接')} ${name}`}
+                  data-tip={t('Test connection', '测试连接')}
                   disabled={probing[p.id] === true || saving}
                   onClick={() => probe(p, entry)}
                 >
-                  {probing[p.id] === true && <Loader2 size={12} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />}
-                  {t('Test connection', '测试连接')}
+                  <BusyContent busy={probing[p.id] === true}>
+                    <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
+                  </BusyContent>
                 </button>
                 <button type="button" className="sx-iconbtn" aria-label={`${t('Edit', '编辑')} ${name}`} data-tip={t('Edit', '编辑')} disabled={saving} onClick={() => openForm(p, entry)}>
                   <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -553,6 +553,8 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
           {formError !== '' && <ErrorBanner text={formError} />}
         </EditorModal>
       )}
+      {opErrorDialog}
+      {actionErrorDialog}
       {toast !== null && (
         <div className={`sx-toast ${toast.tone === 'ok' ? 'sx-toast-ok' : toast.tone === 'warn' ? 'sx-toast-warn' : 'sx-toast-err'}`} role="status">
           {toast.text}

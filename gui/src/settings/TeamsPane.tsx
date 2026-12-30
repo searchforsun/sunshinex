@@ -135,10 +135,11 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
     conn.externalAgentsList().then(setExtList, () => {});
   }, [conn]);
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/runOp 写回收口 */
-  const { myScope, load, loadError, actionError, saving, setSaving, runOp } = useResourcePane<TeamsView, TeamsOpInput>({
+  const { myScope, load, loadError, saving, setSaving, runOp, reportOpError, actionErrorDialog: opErrorDialog } = useResourcePane<TeamsView, TeamsOpInput>({
     root,
     scope,
     refreshTick,
+    errorTarget: 'teams',
     cache: { conn, resource: 'teams' },
     fetch: (fr) => {
       // 成员复选数据源（known agents）：选择器辅助面并行拉取——读失败静默降级空集（teams 主面
@@ -306,7 +307,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setFormError(errText(err)); // 400 校验面/409 写面原文行内
+        reportOpError(err); // 400 校验面/409 写面原文弹窗
       });
   };
 
@@ -340,7 +341,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
         scopeConn={conn} searchPlaceholder={t('Search teams', '搜索团队')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
+      {opErrorDialog}
       {data === null && loadError === '' && <EmptyState text={t('Loading teams...', '加载团队清单...')} />}
       {data !== null && (
         <>

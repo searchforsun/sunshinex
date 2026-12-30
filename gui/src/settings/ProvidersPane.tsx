@@ -10,6 +10,7 @@ import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
 import { useAutoToast } from '../use-auto-toast';
+import { useActionError } from '../action-error';
 import { useDragSort } from '../use-drag-sort';
 import { EFFORTS, EFFORT_LABELS, effortLabel } from '../effort-slider';
 import { sanitizeRequestParams } from '../../../src/model/request-params';
@@ -155,7 +156,6 @@ interface ProvidersPaneProps {
 export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPaneProps): JSX.Element {
   const [view, setView] = useState<SettingsView | null>(() => swrGet<SettingsView>(conn, 'settings:view:') ?? null);
   const [loadError, setLoadError] = useState('');
-  const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
   /** 提供方弹窗(拆分):add=新增源;edit=编辑源(original=改名换键旧名) */
   const [providerModal, setProviderModal] = useState<{ mode: 'add' | 'edit'; original?: string } | null>(null);
@@ -166,6 +166,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
   /** 测试结果提示(「提示显示在下面弹出提示层」; 补语义色——
    *  toast 走项目规范 sx-toast-ok/warn/err 四档,不造色值) */
   const { toast, showToast } = useAutoToast<ToastMsg>();
+  const { showActionError, showActionErrorFrom, actionErrorDialog } = useActionError('providers');
   const [testing, setTesting] = useState('');
 
   const load = useCallback((): void => {
@@ -194,7 +195,6 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
   const runOp = (input: Omit<ProviderOpInput, 'scope' | 'root'>): Promise<void> => {
     if (saving) return Promise.resolve();
     setSaving(true);
-    setActionError('');
     return conn
       .putProviderOp(opInput(input))
       .then(() => {
@@ -203,7 +203,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setActionError(errText(err));
+        showActionErrorFrom(err);
       });
   };
 
@@ -263,14 +263,14 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
         }
         const status = r.status !== undefined ? ` (${r.status})` : '';
         if (r.status === 401 || r.status === 403) {
-          showToast({ tone: 'err', text: t(`${name} API key rejected${status}`, `${name} 密钥无效${status}`) });
+          showActionError(`${t(`${name} API key rejected${status}`, `${name} 密钥无效${status}`)}${r.error !== undefined && r.error !== '' ? `: ${r.error}` : ''}`);
           return;
         }
-        showToast({ tone: 'err', text: t(`${name} failed${status}${r.error !== undefined ? `: ${r.error}` : ''}`, `${name} 失败${status}${r.error !== undefined ? `: ${r.error}` : ''}`) });
+        showActionError(t(`${name} failed${status}${r.error !== undefined ? `: ${r.error}` : ''}`, `${name} 失败${status}${r.error !== undefined ? `: ${r.error}` : ''}`));
       })
       .catch((err: unknown) => {
         setTesting('');
-        showToast({ tone: 'err', text: `${name}: ${errText(err)}` });
+        showActionError(`${name}: ${errText(err)}`);
       });
   };
 
@@ -290,12 +290,11 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
           return;
         }
         const stage = r.stage === 'image' ? t('image input failed', '图片输入失败') : r.stage === 'config' ? t('config error', '配置错误') : t('request failed', '请求失败');
-        // 本地配置不一致=可修的黄色警示;模型/图片实测失败=红色异常
-        showToast({ tone: r.stage === 'config' ? 'warn' : 'err', text: `${label} ${stage}: ${r.error ?? ''}` });
+        showActionError(`${label} ${stage}: ${r.error ?? ''}`);
       })
       .catch((err: unknown) => {
         setTesting('');
-        showToast({ tone: 'err', text: `${label}: ${errText(err)}` });
+        showActionError(`${label}: ${errText(err)}`);
       });
   };
 
@@ -351,7 +350,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setFormError(errText(err));
+        showActionErrorFrom(err);
       });
   };
 
@@ -444,14 +443,14 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
     if (modelModal.mode === 'add') {
       conn.putProviderOp(opInput({ op: 'modelAdd', name: host.name, entry })).then(done, (err: unknown) => {
         setSaving(false);
-        setFormError(errText(err));
+        showActionErrorFrom(err);
       });
       return;
     }
     const models = host.models.map((m) => (m.model === modelModal.original ? entry : ({ ...m } as Record<string, unknown>)));
     conn.putProviderOp(opInput({ op: 'update', name: host.name, provider: { models } })).then(done, (err: unknown) => {
       setSaving(false);
-      setFormError(errText(err));
+      showActionErrorFrom(err);
     });
   };
 
@@ -473,7 +472,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
           )}
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
-        {actionError !== '' && <ErrorBanner text={actionError} />}
+        {actionErrorDialog}
         {loading && <EmptyState text={t('Loading providers...', '加载提供方...')} />}
         {!loading && entries.length === 0 && <EmptyState text={t('No providers configured.', '尚未配置提供方。')} />}
         {entries.length > 0 && (

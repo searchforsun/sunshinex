@@ -127,10 +127,11 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
     (data?.view.entries ?? []).find((e) => e.id === role && e.source === 'global' && e.shadowed !== true);
 
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/runOp 写回收口 */
-  const { myScope, load, loadError, actionError, saving, setSaving, runOp } = useResourcePane<{ builtins: BuiltinRole[]; view: AgentsView }, AgentsOpInput>({
+  const { myScope, load, loadError, saving, setSaving, runOp, reportOpError, actionErrorDialog: opErrorDialog } = useResourcePane<{ builtins: BuiltinRole[]; view: AgentsView }, AgentsOpInput>({
     root,
     scope,
     refreshTick,
+    errorTarget: 'agents',
     cache: { conn, resource: 'agents' },
     fetch: (fr) => conn.agentsView(fr),
     onData: setData,
@@ -244,7 +245,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setFormError(errText(err)); // 400 校验面/409 写面原文行内
+        reportOpError(err); // 400 校验面/409 写面原文弹窗
       });
   };
 
@@ -285,7 +286,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
         scopeConn={conn} searchPlaceholder={t('Search agents', '搜索智能体')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
+      {opErrorDialog}
       {data === null && loadError === '' && <EmptyState text={t('Loading agents...', '加载智能体清单...')} />}
       {data !== null && (
         <>

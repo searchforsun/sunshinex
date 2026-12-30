@@ -3,7 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { t } from './i18n';
 import { setCollapsed, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import type { TabStates, TabTypeId, TabParams } from './tabs/tab-state';
-import { creatorEntity, creatorToken } from './settings/create-in-chat';
+import { creatorEntity, creatorToken, resolveInChatPrompt } from './settings/create-in-chat';
 import { entityRefRegister } from './components/entity-ref';
 import type { CreatorTarget } from './settings/create-in-chat';
 import { useAppLinks } from './use-app-links';
@@ -67,6 +67,8 @@ export function useAppMenu(opts: {
   createInChatStable: (target: CreatorTarget) => void;
   /** 旧名别名(设置资源页既有消费面):同 createInChatStable */
   createSettingsInChatStable: (pane: CreatorTarget) => void;
+  /** 「在会话中解决」:退设置回欢迎页,预填 对应技能 token + 报错原文 + 排查说明 */
+  resolveInChatStable: (target: CreatorTarget, errorText: string) => void;
   openLiveSeatStable: (journalId: string) => boolean;
   newChatFromMenu: () => void;
   composeInFromMenu: (root: string) => void;
@@ -143,6 +145,20 @@ export function useAppMenu(opts: {
     setPage('welcome');
     recordNav({ k: 'welcome' });
   });
+  /** 「在会话中解决」(报错弹窗动作):导航路径同「在会话中创建」,预填文案改为 技能 token + 报错原文
+   *  + 排查/解决说明(见 create-in-chat.resolveInChatPrompt);技能 token 实体注册保证 chip 渲染 */
+  const resolveInChatStable = useStableCallback((target: CreatorTarget, errorText: string): void => {
+    revealMain();
+    closeGroupChat();
+    closeMenuDrawer();
+    setSchedulesMain(false);
+    if (settingsOpen) closeSettings();
+    const token = creatorToken(target);
+    entityRefRegister(token, creatorEntity(target));
+    presetCompose(null, resolveInChatPrompt(target, errorText));
+    setPage('welcome');
+    recordNav({ k: 'welcome' });
+  });
   /** 侧栏点会话直达:在座表命中=直接 openSession 复用运行时(零网络),未命中=false
    *  走既有 newSession+attach 两步链(首次冷开仍需日志装载,不可免)。
    *  「抽屉状态点击任意会话都关闭菜单栏」:直达路径同样先收浮窗抽屉——
@@ -185,7 +201,7 @@ export function useAppMenu(opts: {
   return {
     toggleMenuStable, menuNav, openSessionFromMenu, closeDirViewStable,
     openSettingsFromMenu, openSettingsPaneStable, openSchedulesFromMenu, openScheduleFromSearchStable,
-    closeSchedulesStable, createScheduleInChatStable, createInChatStable, createSettingsInChatStable: createInChatStable, openLiveSeatStable, newChatFromMenu,
+    closeSchedulesStable, createScheduleInChatStable, createInChatStable, createSettingsInChatStable: createInChatStable, resolveInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   };
 }

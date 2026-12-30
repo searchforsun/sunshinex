@@ -38,7 +38,7 @@ interface GlobalRulesPaneProps {
 export function GlobalRulesPane({ conn, refreshTick, onCreateInChat }: GlobalRulesPaneProps): JSX.Element {
   const read = useCallback((): Promise<{ content: string | null }> => conn.agentsDocGet(), [conn]);
   const write = useCallback((content: string): Promise<void> => conn.agentsDocPut(content), [conn]);
-  const ed = useRawEditor({ read, write, readDeps: [conn, refreshTick] }); // 无清场:原文保留在途换新
+  const ed = useRawEditor({ read, write, readDeps: [conn, refreshTick], errorTarget: 'global-rules' }); // 无清场:原文保留在途换新
 
   return (
     <section className="sx-settings-form sx-settings-body" aria-label="settings pane global rules">
@@ -73,7 +73,7 @@ export function GlobalRulesPane({ conn, refreshTick, onCreateInChat }: GlobalRul
             <BusyContent busy={ed.saving}>{t('Save', '保存')}</BusyContent>
           </button>
         </div>
-        {ed.saveError !== '' && <p className="home-error" role="alert">{ed.saveError}</p>}
+        {ed.actionErrorDialog}
       </div>
       {ed.toast !== null && (
         <div className="sx-toast" role="status">

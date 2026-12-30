@@ -295,13 +295,14 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     expect(toast.className).toContain('sx-toast-ok');
   });
 
-  it('提供方测试失败(401):红色语义 toast(密钥无效)', async () => {
+  it('提供方测试失败(401):报错弹窗(密钥无效原文 + 在会话中解决/复制报错)', async () => {
     const { conn } = connOf(viewOf(), undefined, { probeResult: { ok: false, status: 401 } });
     render(<ProvidersPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection p1' }));
-    const toast = await screen.findByRole('status');
-    expect(toast.textContent).toContain('API key rejected');
-    expect(toast.className).toContain('sx-toast-err');
+    const dlg = await screen.findByRole('dialog', { name: 'Operation failed' });
+    expect(dlg.textContent).toContain('API key rejected');
+    expect(dlg.textContent).toContain('Resolve in chat');
+    expect(dlg.textContent).toContain('Copy error');
   });
 
   it('模型行测试:testProviderModel(源,模型),成功 toast 带上下文/图片结论(绿色)', async () => {
@@ -317,14 +318,13 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     expect(toast.className).toContain('sx-toast-ok');
   });
 
-  it('模型测试失败:toast 只显示第一条异常(阶段+原文;配置错=黄色警示)', async () => {
+  it('模型测试失败:报错弹窗显示阶段+原文', async () => {
     const { conn } = connOf(viewOf(), undefined, { modelTestResult: { ok: false, stage: 'config', error: 'max output tokens (200000) must be smaller than the context window (128000)' } });
     render(<ProvidersPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test model m1' }));
-    const toast = await screen.findByRole('status');
-    expect(toast.textContent).toContain('config error');
-    expect(toast.textContent).toContain('max output tokens (200000)');
-    expect(toast.className).toContain('sx-toast-warn');
+    const dlg = await screen.findByRole('dialog', { name: 'Operation failed' });
+    expect(dlg.textContent).toContain('config error');
+    expect(dlg.textContent).toContain('max output tokens (200000)');
   });
 
   it('更多参数非法 JSON:行内报错且零 op', async () => {

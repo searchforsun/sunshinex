@@ -3,6 +3,7 @@ import { Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
 import { RemoteStatusBadge, CardCopy } from '../components/project-row-ui';
 import { t } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
+import { useActionError } from '../action-error';
 import { localizeNotice } from '../i18n-notice';
 import { EmptyState, ErrorBanner } from './components';
 import { ModalShell } from '../components/modal-shell';
@@ -66,6 +67,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
    *  不然就变成三次确认」):单击删除图标即弹(确认态);确认时 409 refs 在座=转阻断态
    *  (逐行项目名,仅「知道了」——先删关联项目再删主机) */
   const [confirmDlg, setConfirmDlg] = useState<{ host: RemoteHost; phase: 'confirm' | 'blocked'; refs: string[]; busy: boolean; error: string } | null>(null);
+  const { showActionErrorFrom, actionErrorDialog } = useActionError('remote-hosts');
 
   /** 读面单拉(重试钮/tick 重拉/写面成功后回源共用单点;失败落 loadError 错误条) */
   const load = useCallback((): void => {
@@ -117,7 +119,8 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
           setConfirmDlg({ ...confirmDlg, phase: 'blocked', refs, busy: false, error: '' });
           return;
         }
-        setConfirmDlg({ ...confirmDlg, busy: false, error: errText(err) });
+        setConfirmDlg(null);
+        showActionErrorFrom(err); // 删除失败(非引用阻断) → 报错弹窗
       },
     );
   };
@@ -272,6 +275,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
       {/* 添加/编辑弹窗:ModalShell+RemoteHostForm 单点表单件(表单自带按钮簇/错误行/勾态)。
           编辑以主机 id 为 key——换行编辑强制重挂,预填态零残留;弹窗持快照行(open 期外部 tick
           重拉不扰动表单,落定 404=档案已删,错误行如实透出) */}
+      {actionErrorDialog}
       {modal !== null && (
         <ModalShell
           title={editing !== null ? t(`Edit host · ${editing.name}`, `编辑主机 · ${editing.name}`) : t('Add remote host', '添加远程主机')}

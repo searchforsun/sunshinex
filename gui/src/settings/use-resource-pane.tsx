@@ -7,6 +7,8 @@ import { ScopeSelect, SearchBar } from './components';
 import type { ScopeSelectConn } from './components';
 import type { SettingsScope } from './components';
 import { t } from '../i18n';
+import { useActionError } from '../action-error';
+import type { CreatorTarget } from './create-in-chat';
 
 /**
  * settings 资源面骨架单点（D91 收敛，Agents/Teams/Mcp/Plugins 四 Pane 同构族）：作用域裁定
@@ -95,6 +97,9 @@ export function useResourcePane<TData, TOp>(opts: {
   readonly onData: (data: TData) => void;
   /** op 写面单发（putXxxOp）；runOp 的回收口本体 */
   readonly put: (input: TOp) => Promise<void>;
+  /** 主动报错弹窗目标（设置页创作者技能）：在场时 runOp 失败走统一报错弹窗（在会话中解决/复制报错），
+   *  缺席保持 actionError 行内横幅（无对应技能的页面/旧行为） */
+  readonly errorTarget?: CreatorTarget;
 }): {
   /** 作用域裁定结果（工具栏 ScopeSelect 值/卡可写判据共用） */
   readonly myScope: SettingsScope;
@@ -109,13 +114,29 @@ export function useResourcePane<TData, TOp>(opts: {
   /** 写面在途门（runOp 内单点起落；抽屉提交等 Pane 自管写共用此门） */
   readonly saving: boolean;
   readonly setSaving: Dispatch<SetStateAction<boolean>>;
-  /** op 写回收口：saving 门 → put → 成功重拉（失败 saving 复位+actionError errText 行内） */
+  /** op 写回收口：saving 门 → put → 成功重拉（失败 saving 复位；errorTarget 在场走报错弹窗，否则
+   *  actionError errText 行内） */
   readonly runOp: (input: TOp) => Promise<void>;
+  /** 主动报错弹窗节点（errorTarget 在场且已触发时非 null；消费面渲染进 JSX） */
+  readonly actionErrorDialog: JSX.Element | null;
+  /** 主动报错上报单点：errorTarget 在场走报错弹窗，否则回落 actionError 行内横幅 */
+  readonly reportOpError: (err: unknown) => void;
+  /** 同上（已格式化报错原文直传） */
+  readonly reportOpErrorText: (message: string) => void;
 } {
   const { root, scope, refreshTick } = opts;
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
+  const actionErrorCtrl = useActionError(opts.errorTarget);
+  const reportOpError = (err: unknown): void => {
+    if (opts.errorTarget !== undefined) actionErrorCtrl.showActionErrorFrom(err);
+    else setActionError(errText(err));
+  };
+  const reportOpErrorText = (message: string): void => {
+    if (opts.errorTarget !== undefined) actionErrorCtrl.showActionError(message);
+    else setActionError(message);
+  };
   /** 作用域裁定：壳下发优先，缺省按 root 推断（壳缺省同款——无 root 强制 global） */
   const myScope: SettingsScope = scope ?? (root === '' ? 'global' : 'project');
   /** 读面取参：project 作用域带 root（两级清单），global 作用域省参（仅全局清单） */
@@ -162,9 +183,9 @@ export function useResourcePane<TData, TOp>(opts: {
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setActionError(errText(err));
+        reportOpError(err);
       });
   };
 
-  return { myScope, fetchRoot, load, loadError, actionError, setActionError, saving, setSaving, runOp };
+  return { myScope, fetchRoot, load, loadError, actionError, setActionError, saving, setSaving, runOp, actionErrorDialog: actionErrorCtrl.actionErrorDialog, reportOpError, reportOpErrorText };
 }

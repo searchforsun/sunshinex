@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, Cloud, FolderOpen, FolderPlus, Monitor, MoreHorizontal, SquarePen } from 'lucide-react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { t } from '../i18n';
-import { errText, pathBasename } from '../ui-util';
+import { pathBasename } from '../ui-util';
+import { useActionError } from '../action-error';
 import { ModalField, ModalShell } from '../components/modal-shell';
 import { BusyContent } from '../components/busy';
 import { NAME_MAX } from './use-rename-workspace';
@@ -106,7 +107,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
   /** 内嵌浏览面板开合:null=收;'local'=本地 web 浏览(无桥回落);主机 id=远程浏览 */
   const [browse, setBrowse] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { showActionErrorFrom, actionErrorDialog } = useActionError('project');
 
   /** 设备下拉点外收(弹层面+锚钮之外 mousedown;use-pop-outside-close 单点,NewSunxDialog 同款) */
   usePopOutsideClose(devPop, '.proj-pop', '.sx-sunx-ws-bar', () => setDevPop(false));
@@ -152,7 +153,6 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
     setDevPop(false);
     setFolder('');
     setBrowse(null);
-    setError('');
   };
 
   /** 「选择文件夹」三臂(头注):桌面壳桥 → 系统资源管理器;本机无桥 → 浏览弹窗;远程 → 浏览弹窗。
@@ -182,7 +182,6 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
   const submit = (): void => {
     if (busy || folder === '') return;
     setBusy(true);
-    setError('');
     const body = device === 'local' ? { path: folder } : { remote: { hostId: device, path: folder } };
     conn.createWorkspace(body).then(
       (res) => {
@@ -201,13 +200,13 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           },
           (e: unknown) => {
             setBusy(false);
-            setError(errText(e));
+            showActionErrorFrom(e);
           },
         );
       },
       (e: unknown) => {
         setBusy(false);
-        setError(errText(e));
+        showActionErrorFrom(e);
       },
     );
   };
@@ -356,11 +355,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
             </div>
           )}
         </ModalField>
-        {error !== '' && (
-          <p className="dirpicker-error" role="alert">
-            {error}
-          </p>
-        )}
+        {actionErrorDialog}
       </div>
       <footer className="dirpicker-foot sx-pcd-foot">
         {onCreateInChat !== undefined && (

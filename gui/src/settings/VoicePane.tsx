@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { useAutoToast } from '../use-auto-toast';
+import { useActionError } from '../action-error';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
@@ -71,7 +72,6 @@ interface VoicePaneProps {
 export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps): JSX.Element {
   const [view, setView] = useState<SettingsView | null>(() => swrGet<SettingsView>(conn, 'settings:view:') ?? null);
   const [loadError, setLoadError] = useState('');
-  const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
   const [voiceSwitchBusy, setVoiceSwitchBusy] = useState(false);
   const [modelToggle, setModelToggle] = useState('');
@@ -82,6 +82,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
   const [testing, setTesting] = useState('');
   /** 兼容性测试结果 toast(ok=兼容 / err=不兼容;3s 自隐) */
   const { toast, showToast } = useAutoToast<{ tone: 'ok' | 'err'; text: string }>();
+  const { showActionError, showActionErrorFrom, actionErrorDialog } = useActionError('voice-models');
 
   const load = useCallback((): void => {
     conn.settings(undefined).then(
@@ -103,7 +104,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
   const runOp = (input: Omit<VoiceModelOpInput, 'scope' | 'root'>): Promise<boolean> => {
     if (saving) return Promise.resolve(false);
     setSaving(true);
-    setActionError('');
     return conn
       .putVoiceModelsOp({ ...input, scope: 'global' })
       .then(() => {
@@ -113,7 +113,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setActionError(errText(err));
+        showActionErrorFrom(err);
         return false;
       });
   };
@@ -128,11 +128,11 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
           showToast({ tone: 'ok', text: t('Voice model compatible', '语音模型兼容，已启用') });
           return;
         }
-        showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+        showActionError(`${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}`);
         void runOp({ op: 'setEnabled', name, enabled: false });
       })
       .catch((err: unknown) => {
-        showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}` });
+        showActionError(`${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}`);
         void runOp({ op: 'setEnabled', name, enabled: false });
       });
   };
@@ -220,11 +220,11 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
           showToast({ tone: 'ok', text: t(`${name} connected`, `${name} 连接正常`) });
           return;
         }
-        showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+        showActionError(`${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}`);
       })
       .catch((err: unknown) => {
         setTesting('');
-        showToast({ tone: 'err', text: `${name}: ${errText(err)}` });
+        showActionError(`${name}: ${errText(err)}`);
       });
   };
 
@@ -268,7 +268,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                     void conn
                       .putSettings('global', undefined, { voiceInput: voiceInputOn ? null : 'on' })
                       .then(load)
-                      .catch((err: unknown) => setActionError(errText(err)))
+                      .catch((err: unknown) => showActionErrorFrom(err))
                       .finally(() => setVoiceSwitchBusy(false));
                   }}
                   ariaLabel={t('Voice input', '语音输入')}
@@ -293,7 +293,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
           )}
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
-        {actionError !== '' && <ErrorBanner text={actionError} />}
+        {actionErrorDialog}
         {entries.length === 0 ? (
           <EmptyState
             text={t(
@@ -366,11 +366,11 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                               if (r.ok) {
                                 return runOp({ op: 'setEnabled', name: e.name, enabled: true });
                               }
-                              showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+                              showActionError(`${t('Voice model incompatible', '语音模型不兼容')}${r.error !== undefined ? `: ${r.error}` : ''}`);
                               return undefined;
                             })
                             .catch((err: unknown) => {
-                              showToast({ tone: 'err', text: `${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}` });
+                              showActionError(`${t('Voice model incompatible', '语音模型不兼容')}: ${errText(err)}`);
                             })
                             .finally(() => setModelToggle(''));
                         }}

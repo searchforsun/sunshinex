@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { t } from './i18n';
 import { errText } from './ui-util';
 import { useAutoToast } from './use-auto-toast';
+import { useActionError } from './action-error';
+import type { CreatorTarget } from './settings/create-in-chat';
 
 /**
  * raw 文本编辑面共享 hook（D92 收敛， 续轮七）：GlobalRulesPane 与 RawPane 原
@@ -20,6 +22,8 @@ export interface RawEditorOpts {
   readDeps: readonly unknown[];
   /** 自动回显前清场（见头注）；缺省 false（原文保留在途换新） */
   resetBeforeAutoRead?: boolean;
+  /** 主动报错弹窗目标（设置页创作者技能）：在场时保存失败走统一报错弹窗，缺席保持 saveError 行内 */
+  errorTarget?: CreatorTarget;
 }
 
 export function useRawEditor(opts: RawEditorOpts): {
@@ -36,6 +40,10 @@ export function useRawEditor(opts: RawEditorOpts): {
   /** 手动「重新读取」（不清场） */
   readNow: () => void;
   save: () => void;
+  /** 主动报错弹窗节点（errorTarget 在场且已触发时非 null；消费面渲染进 JSX） */
+  actionErrorDialog: JSX.Element | null;
+  /** 主动报错上报单点（errorTarget 在场走报错弹窗，否则回落 saveError 行内） */
+  reportErrorFrom: (err: unknown) => void;
 } {
   const { read, write, readDeps, resetBeforeAutoRead = false } = opts;
   const [content, setContent] = useState('');
@@ -48,6 +56,11 @@ export function useRawEditor(opts: RawEditorOpts): {
   const [reading, setReading] = useState(false);
   /** toast 3s 自隐（useAutoToast 单点） */
   const { toast, showToast, clearToast } = useAutoToast<string>();
+  const actionErr = useActionError(opts.errorTarget);
+  const reportErrorFrom = (err: unknown): void => {
+    if (opts.errorTarget !== undefined) actionErr.showActionErrorFrom(err);
+    else setSaveError(errText(err));
+  };
   /** read 代计数（在途竞态守卫，镜像 SettingsForm loadGenRef）：重读发起即递增，迟到应答弃 */
   const readGenRef = useRef(0);
   /** 卸载守卫：转圈最短时长 timer/迟到应答不向已卸载面 setState */
@@ -123,10 +136,10 @@ export function useRawEditor(opts: RawEditorOpts): {
       },
       (err: unknown) => {
         setSaving(false);
-        setSaveError(errText(err)); // 400 解析错误原文行内示出（raw 严格口径在服务端）
+        reportErrorFrom(err); // errorTarget 在场走报错弹窗；否则 400 解析错误原文行内（raw 严格口径在服务端）
       },
     );
   };
 
-  return { content, setContent, loaded, loadError, saveError, saving, reading, toast, editorRef, readNow, save };
+  return { content, setContent, loaded, loadError, saveError, saving, reading, toast, editorRef, readNow, save, actionErrorDialog: actionErr.actionErrorDialog, reportErrorFrom };
 }

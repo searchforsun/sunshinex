@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
-import { errText } from '../ui-util';
 import type { PluginRow } from '../connection';
 import { Select } from '../components/controls';
 import { zhToolName } from '../tool-names';
@@ -137,10 +136,11 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/开关 runOp——
    *  写面 putPlugin(root,id,patch) 单发,patch 由开关/配置提交两流各自组装;写面取参随 op
    *  载荷传入（put 闭包在 hook 实参位,不可回指本解构——fr 由调用面填当前 fetchRoot） */
-  const { myScope, fetchRoot, load, loadError, actionError, saving, setSaving, runOp } = useResourcePane<{ plugins: PluginRow[]; warnings?: string[] }, { fr: string | undefined; id: string; patch: { enabled?: boolean; config?: Record<string, unknown> } }>({
+  const { myScope, fetchRoot, load, loadError, saving, setSaving, runOp, reportOpError, actionErrorDialog: opErrorDialog } = useResourcePane<{ plugins: PluginRow[]; warnings?: string[] }, { fr: string | undefined; id: string; patch: { enabled?: boolean; config?: Record<string, unknown> } }>({
     root,
     scope,
     refreshTick,
+    errorTarget: 'plugins',
     cache: { conn, resource: 'plugins' },
     fetch: (fr) => conn.plugins(fr),
     onData: (v) => {
@@ -262,7 +262,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
       },
       (err: unknown) => {
         setSaving(false);
-        setFormError(errText(err)); // 400 形状面/409 写面原文行内
+        reportOpError(err); // 400 形状面/409 写面原文弹窗
       },
     );
   };
@@ -325,7 +325,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
         scopeConn={conn} searchPlaceholder={t('Search plugins', '搜索插件')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
+      {opErrorDialog}
       {rows === null && loadError === '' && <EmptyState text={t('Loading plugins...', '加载插件清单...')} />}
       {rows !== null && rows.length === 0 && loadError === '' && <EmptyState text={t('No plugins.', '无已装载插件。')} />}
       {rows !== null && rows.length > 0 && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}

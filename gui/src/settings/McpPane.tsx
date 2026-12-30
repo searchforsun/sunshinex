@@ -129,10 +129,11 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
   /** 挂载自动探测去重面(状态圆点数据源):每名一次,重拉清单不重探;作用域切换经 fetchKey 复位放行重探 */
   const autoProbed = useRef<Set<string>>(new Set());
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/runOp 写回收口 */
-  const { myScope, fetchRoot, load, loadError, actionError, setActionError, saving, setSaving, runOp } = useResourcePane<McpRow[], McpOpInput>({
+  const { myScope, fetchRoot, load, loadError, saving, setSaving, runOp, reportOpError, reportOpErrorText, actionErrorDialog: opErrorDialog } = useResourcePane<McpRow[], McpOpInput>({
     root,
     scope,
     refreshTick,
+    errorTarget: 'mcp',
     cache: { conn, resource: 'mcp' },
     fetch: (fr) => conn.mcpServers(fr).then((v) => v.servers),
     onData: setServers,
@@ -155,17 +156,22 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     void runOp(op).finally(() => setActing(''));
   };
 
+  /** 主动报错上报引用（避免进 probe 依赖——probe 身份变化会重跑自动探测 effect） */
+  const reportRef = useRef({ err: reportOpError, text: reportOpErrorText });
+  reportRef.current = { err: reportOpError, text: reportOpErrorText };
   const probe = useCallback(
-    (name: string): void => {
+    (name: string, manual = false): void => {
       setProbing((p) => (p.includes(name) ? p : [...p, name]));
       conn.mcpProbe(fetchRoot, name).then(
         (res) => {
           setProbing((p) => p.filter((n) => n !== name));
           setProbes((prev) => ({ ...prev, [name]: res }));
+          if (manual && !res.ok) reportRef.current.text(res.error !== '' ? res.error : 'probe failed');
         },
         (err: unknown) => {
           setProbing((p) => p.filter((n) => n !== name));
           setProbes((prev) => ({ ...prev, [name]: { ok: false, error: errText(err) } }));
+          if (manual) reportRef.current.err(err);
         },
       );
     },
@@ -368,7 +374,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setFormError(errText(err));
+        reportOpError(err);
       });
   };
 
@@ -376,7 +382,6 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
   const toggleTool = (s: McpRow, tool: string): void => {
     if (!canWrite(s) || saving) return;
     setSaving(true);
-    setActionError('');
     readSeedEntry(s)
       .then((seed) => {
         if (seed === null) throw new Error(t('Entry not found in file — edit via the Source tab', '文件内未找到该条目——请经「源码」Tab 编辑'));
@@ -393,7 +398,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setActionError(errText(err));
+        reportOpError(err);
       });
   };
 
@@ -523,7 +528,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
         scopeConn={conn} searchPlaceholder={t('Search MCP servers', '搜索 MCP 服务器')} onNew={() => void openDrawer(null)} newLabel={t('+ Add', '+ 添加')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
+      {opErrorDialog}
       {servers === null && loadError === '' && <EmptyState text={t('Loading MCP servers...', '加载 MCP 清单...')} />}
       {servers !== null && servers.length === 0 && <EmptyState text={t('No MCP servers.', '无 MCP 服务器。')} />}
       {servers !== null && servers.length > 0 && visible.length === 0 && <EmptyState text={t('No matches.', '无匹配结果。')} />}
@@ -552,7 +557,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                       aria-label={`${t('Test connection', '测试连接')} ${s.name}`}
                       aria-busy={probing.includes(s.name)}
                       disabled={probing.includes(s.name)}
-                      onClick={() => probe(s.name)}
+                      onClick={() => probe(s.name, true)}
                     >
                       <BusyContent busy={probing.includes(s.name)}>{t('Test', '测试')}</BusyContent>
                     </button>

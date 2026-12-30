@@ -50,7 +50,7 @@ import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
 import { ChannelsPane } from './settings/ChannelsPane';
-import { openCreateInChat, setCreateInChatHandler } from './settings/create-in-chat-bus';
+import { openCreateInChat, setCreateInChatHandler, setResolveInChatHandler } from './settings/create-in-chat-bus';
 import { useAppExpose } from './use-app-expose';
 import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 
@@ -825,7 +825,7 @@ function AppShell(): JSX.Element {
   const {
     toggleMenuStable, menuNav, openSessionFromMenu, closeDirViewStable,
     openSettingsFromMenu, openSettingsPaneStable, openSchedulesFromMenu, openScheduleFromSearchStable,
-    closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
+    closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, resolveInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage, closeGroupChat: closeSunxGroupChat });
   /** 全局搜索「产物」直达打开:url/command 在当前席直接开网页/终端;file 本地跨项目走绝对路径直开,
@@ -874,6 +874,16 @@ function AppShell(): JSX.Element {
     setCreateInChatHandler(handler);
     return () => setCreateInChatHandler(null);
   }, [closeExpose, createSettingsInChatStable]);
+  // 「在会话中解决」全局 bus（主动报错弹窗动作）：同路径收 App 级远程访问弹层后退设置回欢迎页，
+  // 预填 技能 token + 报错原文 + 排查说明
+  useEffect(() => {
+    const handler = (target: Parameters<typeof resolveInChatStable>[0], errorText: string): void => {
+      closeExpose();
+      resolveInChatStable(target, errorText);
+    };
+    setResolveInChatHandler(handler);
+    return () => setResolveInChatHandler(null);
+  }, [closeExpose, resolveInChatStable]);
   // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单:「远程项目三个点下
   // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
   // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动
