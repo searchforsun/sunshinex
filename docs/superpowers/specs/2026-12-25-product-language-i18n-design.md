@@ -127,6 +127,7 @@ shell/                # 消费构建期 JSON 语料 artifact（零编译期耦�
 - 规则：
   - key 表达语义，不使用英文原文作 key；
   - 同英文不同语境/译法使用不同 key（如只读权限档与只读权限检查分别归 `settings.permission.readOnly`、`channel.permission.readOnly` 或合适的语义 key）；
+  - 同值键惯例（P4d 批E 终局裁定）：双语值对 (en, zh) 全等的键组，canonical 共享键为正——同一语义角色（表头对表头、行标签对行标签、回执对回执、按钮对按钮）且存在可承载共享语义的 canonical（通用族键或跨组件消费键）时并回 canonical：调用点全迁、被并键五面删除；认可域孪生（指称物异、特殊消费族 Record 键表、描述承载键、跨面角色异）为例外，双键并存且逐组登记理由于语料账（docs/superpowers/plans/2026-12-28-product-language-i18n-p4d-inputs.md §二 终态清单），生成器构建输出以 `same-value key pairs: N` 提示行披露（非门禁）；
   - key 一经发布不改名、不复用旧含义；文案修改只改 locale 值；
   - 平台专用 key 仅用于布局/长度差异；通用标签不复制到各平台命名空间；
   - 删除 key 同步删除全部引用与测试；未使用 key 由检查脚本报告。

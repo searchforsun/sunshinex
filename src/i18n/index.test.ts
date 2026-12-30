@@ -52,21 +52,23 @@ test('msg: interpolates params, pluralizes en, uses other for zh', () => {
       msg('error.channel.duplicate', { name: 'Ops' }),
       'A channel named "Ops" already exists. Edit the existing channel or choose another name.',
     );
-    assert.equal(msg('notice.chat.cleared', { count: 1 }), 'Cleared 1 queued message');
-    assert.equal(msg('notice.chat.cleared', { count: 3 }), 'Cleared 3 queued messages');
+    // plural 夹具钉活复数键（批E 并键轮换：notice.chat.cleared 死臂并入非复数的 notice.group.cleared，
+    // daemon 恒不变形模板裁定不动——复数形态夹具改钉 sidebar.session.runs）
+    assert.equal(msg('sidebar.session.runs', { runs: 1 }), '1 run');
+    assert.equal(msg('sidebar.session.runs', { runs: 3 }), '3 runs');
     setLanguage('zh');
     assert.equal(msg('error.channel.duplicate', { name: '运维' }), '已有名为「运维」的通道。请编辑已有通道，或换一个名称。');
-    assert.equal(msg('notice.chat.cleared', { count: 1 }), '已清理 1 条排队消息');
-    assert.equal(msg('notice.chat.cleared', { count: 3 }), '已清理 3 条排队消息');
+    assert.equal(msg('sidebar.session.runs', { runs: 1 }), '1 轮');
+    assert.equal(msg('sidebar.session.runs', { runs: 3 }), '3 轮');
   } finally {
     setLanguage(prev);
   }
 });
 
 test('msg: params are typed from message metadata at compile time', () => {
-  assert.equal(typeof msg('notice.chat.cleared', { count: 2 }), 'string');
+  assert.equal(typeof msg('notice.group.cleared', { count: 2 }), 'string');
   // @ts-expect-error count is declared as number
-  msg('notice.chat.cleared', { count: '2' });
+  msg('notice.group.cleared', { count: '2' });
 });
 
 test('describe: returns localized descriptions and undefined when absent', () => {

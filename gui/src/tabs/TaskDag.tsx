@@ -188,9 +188,9 @@ function TaskNode({ data, selected }: NodeProps<Node<TaskNodeData, 'task'>>): JS
           <button
             type="button"
             className="tb-stop"
-            aria-label={`${msg('tabs.taskdag.stop')} ${data.id}`}
+            aria-label={`${msg('expose.action.stop')} ${data.id}`}
             aria-busy={stopping}
-            data-tip={msg('tabs.taskdag.stop')}
+            data-tip={msg('expose.action.stop')}
             disabled={stopping}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {

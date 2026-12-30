@@ -61,14 +61,6 @@
         "text": "跟随主对话"
       }
     },
-    "agent.executor.title": {
-      "en": {
-        "text": "Subagent model"
-      },
-      "zh": {
-        "text": "子智能体模型"
-      }
-    },
     "agent.external.action.addEnv": {
       "en": {
         "text": "+ Add env"
@@ -251,22 +243,6 @@
       },
       "zh": {
         "text": "自定义智能体"
-      }
-    },
-    "agent.field.defaultModel": {
-      "en": {
-        "text": "Default model"
-      },
-      "zh": {
-        "text": "默认模型"
-      }
-    },
-    "agent.field.defaultReasoningLevel": {
-      "en": {
-        "text": "Default reasoning level"
-      },
-      "zh": {
-        "text": "默认推理等级"
       }
     },
     "agent.field.executor": {
@@ -2981,32 +2957,6 @@
         "text": "取消置顶会话"
       }
     },
-    "chat.topbar.meta.createdAt": {
-      "en": {
-        "text": "created {time}"
-      },
-      "zh": {
-        "text": "创建于 {time}"
-      }
-    },
-    "chat.topbar.meta.runs": {
-      "en": {
-        "one": "{runs} run",
-        "other": "{runs} runs"
-      },
-      "zh": {
-        "other": "{runs} 轮"
-      }
-    },
-    "chat.topbar.meta.steps": {
-      "en": {
-        "one": "{steps} step",
-        "other": "{steps} steps"
-      },
-      "zh": {
-        "other": "{steps} 步"
-      }
-    },
     "chat.topbar.open.with": {
       "en": {
         "text": "Open with"
@@ -3197,14 +3147,6 @@
       },
       "zh": {
         "text": "设备码"
-      }
-    },
-    "cli.channels.enabledHead": {
-      "en": {
-        "text": "enabled"
-      },
-      "zh": {
-        "text": "启用"
       }
     },
     "cli.channels.failed": {
@@ -4087,14 +4029,6 @@
         "text": "在浏览器打开 {url}（token: {token}）"
       }
     },
-    "cli.serve.settingsWarning": {
-      "en": {
-        "text": "settings warning: {warning}"
-      },
-      "zh": {
-        "text": "settings 警告：{warning}"
-      }
-    },
     "cli.serve.staticRoot": {
       "en": {
         "text": "static root: {root}"
@@ -4453,14 +4387,6 @@
       },
       "zh": {
         "text": "模型"
-      }
-    },
-    "cli.sunx.shadowedHead": {
-      "en": {
-        "text": "shadowed"
-      },
-      "zh": {
-        "text": "遮蔽"
       }
     },
     "cli.sunx.showTitle": {
@@ -7023,14 +6949,6 @@
         "text": "删除群聊"
       }
     },
-    "group.menu.newSunx": {
-      "en": {
-        "text": "New Sunx"
-      },
-      "zh": {
-        "text": "新建 Sunx"
-      }
-    },
     "group.menu.rename": {
       "en": {
         "text": "Rename group"
@@ -7141,14 +7059,6 @@
       },
       "zh": {
         "text": "Sunx 面板"
-      }
-    },
-    "group.panel.sunxTitle": {
-      "en": {
-        "text": "Sunx"
-      },
-      "zh": {
-        "text": "Sunx"
       }
     },
     "group.pills.followMembers": {
@@ -7813,15 +7723,6 @@
       },
       "zh": {
         "text": "问询 {pid} 已作答"
-      }
-    },
-    "notice.chat.cleared": {
-      "en": {
-        "one": "Cleared {count} queued message",
-        "other": "Cleared {count} queued messages"
-      },
-      "zh": {
-        "other": "已清理 {count} 条排队消息"
       }
     },
     "notice.compact.activity": {
@@ -8630,14 +8531,6 @@
       },
       "zh": {
         "text": "创建项目"
-      }
-    },
-    "project.create.title.editHost": {
-      "en": {
-        "text": "Edit host · {name}"
-      },
-      "zh": {
-        "text": "编辑主机 · {name}"
       }
     },
     "project.ops.copy.channelName": {
@@ -11404,14 +11297,6 @@
         "text": "超高"
       }
     },
-    "settings.field.defaultModel": {
-      "en": {
-        "text": "Default model"
-      },
-      "zh": {
-        "text": "默认模型"
-      }
-    },
     "settings.field.dir.placeholder": {
       "en": {
         "text": "Absolute directory path"
@@ -11458,14 +11343,6 @@
       },
       "zh": {
         "text": "0 = 不限制"
-      }
-    },
-    "settings.field.reasoningEffort": {
-      "en": {
-        "text": "Reasoning effort"
-      },
-      "zh": {
-        "text": "思考强度"
       }
     },
     "settings.field.shell.placeholder": {
@@ -12714,54 +12591,6 @@
         "text": "VS Code"
       }
     },
-    "settings.pane.general": {
-      "en": {
-        "text": "General"
-      },
-      "zh": {
-        "text": "通用"
-      }
-    },
-    "settings.pane.kb": {
-      "en": {
-        "text": "Knowledge & search"
-      },
-      "zh": {
-        "text": "知识库与搜索"
-      }
-    },
-    "settings.pane.limits": {
-      "en": {
-        "text": "Context & limits"
-      },
-      "zh": {
-        "text": "上下文与限额"
-      }
-    },
-    "settings.pane.memory": {
-      "en": {
-        "text": "Memory"
-      },
-      "zh": {
-        "text": "记忆"
-      }
-    },
-    "settings.pane.paths": {
-      "en": {
-        "text": "Paths & shell"
-      },
-      "zh": {
-        "text": "路径与执行环境"
-      }
-    },
-    "settings.pane.providers": {
-      "en": {
-        "text": "Models & providers"
-      },
-      "zh": {
-        "text": "模型与提供方"
-      }
-    },
     "settings.permission.acceptEdits": {
       "en": {
         "text": "Accept edits"
@@ -13962,14 +13791,6 @@
         "text": "取消置顶"
       }
     },
-    "sidebar.archive.confirmDelete": {
-      "en": {
-        "text": "Confirm delete"
-      },
-      "zh": {
-        "text": "确认删除"
-      }
-    },
     "sidebar.archive.emptyChannels": {
       "en": {
         "text": "No archived channels"
@@ -14280,14 +14101,6 @@
       },
       "zh": {
         "text": "打开文件夹作为工作区"
-      }
-    },
-    "sidebar.projects.delete": {
-      "en": {
-        "text": "Delete workspace project"
-      },
-      "zh": {
-        "text": "删除工作区项目"
       }
     },
     "sidebar.projects.empty": {
@@ -15052,14 +14865,6 @@
       },
       "zh": {
         "text": "展开工具与思考行"
-      }
-    },
-    "tabs.agenttranscript.liveSteps": {
-      "en": {
-        "text": "{steps} steps"
-      },
-      "zh": {
-        "text": "{steps} 步"
       }
     },
     "tabs.agenttranscript.running": {
@@ -15918,14 +15723,6 @@
         "text": "▶ 开始"
       }
     },
-    "tabs.taskdag.stop": {
-      "en": {
-        "text": "Stop"
-      },
-      "zh": {
-        "text": "停止"
-      }
-    },
     "tabs.terminal.askInSide": {
       "en": {
         "text": "Ask in side chat"
@@ -16270,14 +16067,6 @@
       },
       "zh": {
         "text": "章程"
-      }
-    },
-    "team.field.id": {
-      "en": {
-        "text": "Id"
-      },
-      "zh": {
-        "text": "标识"
       }
     },
     "team.field.lead": {
@@ -17302,14 +17091,6 @@
       },
       "zh": {
         "text": "标签管理"
-      }
-    },
-    "tool.name.browser-take-screenshot": {
-      "en": {
-        "text": "Screenshot"
-      },
-      "zh": {
-        "text": "网页截图"
       }
     },
     "tool.name.browser-type": {
@@ -18544,22 +18325,6 @@
         "text": "Esc 同效"
       }
     },
-    "tui.archive.done": {
-      "en": {
-        "text": "Session archived"
-      },
-      "zh": {
-        "text": "已归档"
-      }
-    },
-    "tui.archive.empty": {
-      "en": {
-        "text": "Nothing to archive yet"
-      },
-      "zh": {
-        "text": "暂无可归档的会话档"
-      }
-    },
     "tui.ask.hintCustom": {
       "en": {
         "text": "type your answer · enter submit · esc back to options"
@@ -18720,14 +18485,6 @@
         "text": "剪贴板中没有图片"
       }
     },
-    "tui.clipboard.tooManyImages": {
-      "en": {
-        "text": "Up to {max} images per message"
-      },
-      "zh": {
-        "text": "每条消息最多 {max} 张图片"
-      }
-    },
     "tui.common.busyCommand": {
       "en": {
         "text": "A task is running; /{cmd} unavailable now"
@@ -18872,14 +18629,6 @@
         "text": "智能体团队清单"
       }
     },
-    "tui.delete.archiveFirst": {
-      "en": {
-        "text": "Archive first (/archive), then /delete"
-      },
-      "zh": {
-        "text": "先归档（/archive）再删除"
-      }
-    },
     "tui.delete.done": {
       "en": {
         "text": "Session deleted; started a new session"
@@ -18888,28 +18637,12 @@
         "text": "已删除，已开新会话"
       }
     },
-    "tui.delete.empty": {
-      "en": {
-        "text": "Nothing to delete yet"
-      },
-      "zh": {
-        "text": "暂无可删除的会话档"
-      }
-    },
     "tui.entry.resumeContinueExclusive": {
       "en": {
         "text": "--resume and --continue are mutually exclusive: --resume opens the session picker, --continue resumes the latest directly"
       },
       "zh": {
         "text": "--resume 与 --continue 互斥：--resume 弹会话选择卡，--continue 直接续接最近会话"
-      }
-    },
-    "tui.entry.settingsWarning": {
-      "en": {
-        "text": "settings warning: {warning}"
-      },
-      "zh": {
-        "text": "settings 警告：{warning}"
       }
     },
     "tui.goal.banner": {
@@ -20016,14 +19749,6 @@
         "text": "知识库未配置——缺 {missing}。请配置 embedding 环境变量（见 MANUAL.md 第二节）后重跑 /kb-index。"
       }
     },
-    "tui.memory.kbNotDir": {
-      "en": {
-        "text": "Not a directory: {dir}"
-      },
-      "zh": {
-        "text": "目录不存在或不是目录：{dir}"
-      }
-    },
     "tui.memory.listHeader": {
       "en": {
         "text": "Persistent memories ({count}):"
@@ -20273,14 +19998,6 @@
         "text": "第 {page}/{pages} 页 · {cursor}/{total}"
       }
     },
-    "tui.plan.alreadyOn": {
-      "en": {
-        "text": "Already in plan mode"
-      },
-      "zh": {
-        "text": "已处于计划模式"
-      }
-    },
     "tui.plan.approved": {
       "en": {
         "text": "Plan approved — implement; update todos with todo_write as you go"
@@ -20385,22 +20102,6 @@
         "text": "计划：{name}"
       }
     },
-    "tui.plan.notArmed": {
-      "en": {
-        "text": "Not in plan mode"
-      },
-      "zh": {
-        "text": "当前不在计划模式"
-      }
-    },
-    "tui.plan.off": {
-      "en": {
-        "text": "Left plan mode"
-      },
-      "zh": {
-        "text": "已退出计划模式"
-      }
-    },
     "tui.plan.on": {
       "en": {
         "text": "Plan mode on — submissions will be planned first (/plan off to leave)"
@@ -20455,14 +20156,6 @@
       },
       "zh": {
         "text": "输入反馈修订；Esc 放弃本轮"
-      }
-    },
-    "tui.plan.queued": {
-      "en": {
-        "text": "Queued — planning will start when the current task finishes"
-      },
-      "zh": {
-        "text": "已入队：当前任务收口后将先规划"
       }
     },
     "tui.plugins.disabled": {
@@ -20919,14 +20612,6 @@
       },
       "zh": {
         "text": "waitIdle 超时"
-      }
-    },
-    "tui.session.wakeLimit": {
-      "en": {
-        "text": "auto-wake limit reached (no user message in between)"
-      },
-      "zh": {
-        "text": "连续唤醒已达上限（期间无用户消息）"
       }
     },
     "tui.session.wokenByTask": {
@@ -21753,22 +21438,6 @@
         "text": "品性读取失败,编辑已禁用。关闭弹窗重开可重试。"
       }
     },
-    "welcome.newSunx.field.charter": {
-      "en": {
-        "text": "Charter"
-      },
-      "zh": {
-        "text": "品性"
-      }
-    },
-    "welcome.newSunx.field.name": {
-      "en": {
-        "text": "Name"
-      },
-      "zh": {
-        "text": "名称"
-      }
-    },
     "welcome.newSunx.filter.groups": {
       "en": {
         "text": "Filter groups"
@@ -21865,22 +21534,6 @@
         "text": "重选分支"
       }
     },
-    "welcome.send.field.commitMessage": {
-      "en": {
-        "text": "Commit message"
-      },
-      "zh": {
-        "text": "提交信息"
-      }
-    },
-    "welcome.send.field.commitMessageOptional": {
-      "en": {
-        "text": "Commit message (optional)"
-      },
-      "zh": {
-        "text": "提交信息（可留空）"
-      }
-    },
     "welcome.send.heldBranch.body": {
       "en": {
         "text": "Pick another branch, or create a new one (empty = auto name)."
@@ -21953,44 +21606,12 @@
         "text": "隔离工作区将创建新分支"
       }
     },
-    "welcome.send.switch.busy": {
-      "en": {
-        "text": "Counting…"
-      },
-      "zh": {
-        "text": "统计中…"
-      }
-    },
-    "welcome.send.switch.counting": {
-      "en": {
-        "text": "Counting branch differences…"
-      },
-      "zh": {
-        "text": "正在统计分支差异…"
-      }
-    },
     "welcome.send.switch.dirtyDetail": {
       "en": {
         "text": "Uncommitted changes (+{dirtyAdded} −{dirtyDeleted}) will be committed first; type a message or leave empty for the default."
       },
       "zh": {
         "text": "有未提交改动（+{dirtyAdded} −{dirtyDeleted}），将先提交；可输入提交信息，留空用缺省"
-      }
-    },
-    "welcome.send.switch.dirtyNote": {
-      "en": {
-        "text": "Uncommitted changes may block the switch; committed history is unaffected."
-      },
-      "zh": {
-        "text": "未提交改动可能阻断切换；已提交历史不受影响"
-      }
-    },
-    "welcome.send.switch.noDiff": {
-      "en": {
-        "text": "No file differences between the branches."
-      },
-      "zh": {
-        "text": "目标分支与当前无文件差异"
       }
     },
     "welcome.send.switch.target": {
@@ -22007,14 +21628,6 @@
       },
       "zh": {
         "text": "切换并发送"
-      }
-    },
-    "welcome.send.switch.updateDetail": {
-      "en": {
-        "text": "The workspace will update {files} files (+{added} −{deleted})."
-      },
-      "zh": {
-        "text": "工作区 {files} 个文件将被更新（+{added} −{deleted}）"
       }
     }
   }

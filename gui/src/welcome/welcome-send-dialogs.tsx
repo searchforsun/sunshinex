@@ -35,20 +35,20 @@ export function WelcomeSwitchDialog({
         </p>
         <p className="sx-dirty-text">
           {counting
-            ? msg('welcome.send.switch.counting')
+            ? msg('sidebar.branch.counting')
             : stat.missing
-              ? msg('welcome.send.switch.dirtyNote')
+              ? msg('sidebar.branch.mayBlock')
               : stat.dirty > 0
                 ? msg('welcome.send.switch.dirtyDetail', { dirtyAdded: stat.dirtyAdded, dirtyDeleted: stat.dirtyDeleted })
                 : stat.files === 0
-                  ? msg('welcome.send.switch.noDiff')
-                  : msg('welcome.send.switch.updateDetail', { files: stat.files, added: stat.added, deleted: stat.deleted })}
+                  ? msg('sidebar.branch.noDiff')
+                  : msg('sidebar.branch.willUpdate', { files: stat.files, added: stat.added, deleted: stat.deleted })}
         </p>
         {!counting && !stat.missing && stat.dirty > 0 && (
           <input
             className="sx-dirty-msg"
-            aria-label={msg('welcome.send.field.commitMessage')}
-            placeholder={msg('welcome.send.field.commitMessageOptional')}
+            aria-label={msg('sidebar.branch.commitLabel')}
+            placeholder={msg('sidebar.branch.commitPlaceholder')}
             value={commitMsg}
             maxLength={200}
             autoFocus
@@ -65,7 +65,7 @@ export function WelcomeSwitchDialog({
           </button>
           <button type="button" className="primary" disabled={busy || counting} aria-busy={counting || busy} onClick={onSend}>
             <BusyContent busy={counting || busy}>
-              {counting ? msg('welcome.send.switch.busy') : msg('welcome.send.switch.title')}
+              {counting ? msg('sidebar.branch.countingShort') : msg('welcome.send.switch.title')}
             </BusyContent>
           </button>
         </div>

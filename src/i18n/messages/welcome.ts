@@ -175,16 +175,6 @@ export const welcomeMessages = defineMessages({
     surface: 'error',
     context: 'New-Sunx dialog error when the current charter cannot be loaded for editing',
   },
-  'welcome.newSunx.field.charter': {
-    params: {},
-    surface: 'label',
-    context: 'Charter field label in the new-Sunx dialog',
-  },
-  'welcome.newSunx.field.name': {
-    params: {},
-    surface: 'label',
-    context: 'Name field label in the new-Sunx dialog',
-  },
   'welcome.newSunx.filter.groups': {
     params: {},
     surface: 'label',
@@ -245,16 +235,6 @@ export const welcomeMessages = defineMessages({
     surface: 'button',
     context: 'Button in the isolation branch dialogs that reopens the branch menu',
   },
-  'welcome.send.field.commitMessage': {
-    params: {},
-    surface: 'label',
-    context: 'Accessible name of the commit message input in the switch-and-send dialog',
-  },
-  'welcome.send.field.commitMessageOptional': {
-    params: {},
-    surface: 'label',
-    context: 'Placeholder of the commit message input; empty uses the default message',
-  },
   'welcome.send.heldBranch.body': {
     params: {},
     surface: 'notice',
@@ -300,30 +280,10 @@ export const welcomeMessages = defineMessages({
     surface: 'label',
     context: 'Isolation branch dialog title',
   },
-  'welcome.send.switch.busy': {
-    params: {},
-    surface: 'button',
-    context: 'Confirm button label while branch differences are being counted',
-  },
-  'welcome.send.switch.counting': {
-    params: {},
-    surface: 'notice',
-    context: 'Switch-and-send dialog body while branch differences are being counted',
-  },
   'welcome.send.switch.dirtyDetail': {
     params: { dirtyAdded: 'number', dirtyDeleted: 'number' },
     surface: 'notice',
     context: 'Switch-and-send dialog body quantifying uncommitted changes (+{dirtyAdded} −{dirtyDeleted}) that will be committed first',
-  },
-  'welcome.send.switch.dirtyNote': {
-    params: {},
-    surface: 'notice',
-    context: 'Switch-and-send dialog body when the diff stat is unavailable',
-  },
-  'welcome.send.switch.noDiff': {
-    params: {},
-    surface: 'notice',
-    context: 'Switch-and-send dialog body when the branches have no file differences',
   },
   'welcome.send.switch.target': {
     params: {},
@@ -334,10 +294,5 @@ export const welcomeMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Switch-and-send dialog title and confirm button label',
-  },
-  'welcome.send.switch.updateDetail': {
-    params: { added: 'number', deleted: 'number', files: 'number' },
-    surface: 'notice',
-    context: 'Switch-and-send dialog body quantifying the update of {files} files (+{added} −{deleted})',
   },
 });

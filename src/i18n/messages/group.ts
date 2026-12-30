@@ -61,11 +61,6 @@ export const groupMessages = defineMessages({
     surface: 'button',
     context: 'Group menu item deleting the group; also the delete dialog title and confirm button',
   },
-  'group.menu.newSunx': {
-    params: {},
-    surface: 'button',
-    context: 'Group menu item opening the new-Sunx dialog',
-  },
   'group.menu.rename': {
     params: {},
     surface: 'label',
@@ -160,11 +155,6 @@ export const groupMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Tooltip and accessible name of the right-hand SUNX panel and its topbar toggle',
-  },
-  'group.panel.sunxTitle': {
-    params: {},
-    surface: 'label',
-    context: 'Head title of the SUNX panel',
   },
   'group.role.owner': {
     params: {},

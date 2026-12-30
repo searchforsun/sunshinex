@@ -78,7 +78,7 @@ test('external-agent-creator key request resolves in the real index; zh ambiguit
   // 有效性模型终局：creator 取词请求全量为稳定语义键（--keys），键唯一命中、无歧义面——
   // 本测试对该 skill 的完整键串跑真索引解析，把运行时形态显式钉死。
   // P4b 批2 起钉的 --labels 歧义有界集 ['Name','Env key','Env value','Ask']（同 en 异 zh：
-  // common.field.name='名称' vs welcome.newSunx.field.name='姓名'、agent.external.field.envKey='变量名'
+  // common.field.name='名称' vs 新建 Sunx 表单键='姓名'（批D 收敛'名称'后批E 并回 common.field.name）、agent.external.field.envKey='变量名'
   // /envValue='变量值' vs mcp.field.envKey='环境键'/envValue='环境值'、approval.action.ask='询问' vs
   // tool.name.ask-question='提问'）随 P4d 批B creator --keys 切换**终局消除**：消费路径零 --labels
   // （上方测试机械钉死），歧义词按 SKILL 正文语境择键后 zh 直接出词，昔日「歧义集随 legacy 目录

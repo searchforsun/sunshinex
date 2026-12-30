@@ -274,11 +274,6 @@ export const tuiMessages = defineMessages({
     surface: 'tui',
     context: '/kb-index receipt when embedding env is missing; missing is the prejoined env key list (join separator is language-specific)',
   },
-  'tui.memory.kbNotDir': {
-    params: { dir: 'string' },
-    surface: 'tui',
-    context: '/kb-index error receipt when the target is not a directory',
-  },
   'tui.memory.listHeader': {
     params: { count: 'number' },
     surface: 'tui',
@@ -809,11 +804,6 @@ export const tuiMessages = defineMessages({
     params: {},
     surface: 'tui',
     context: 'system line when Ctrl+V finds no image in the clipboard',
-  },
-  'tui.clipboard.tooManyImages': {
-    params: { max: 'number' },
-    surface: 'tui',
-    context: 'system line when a paste exceeds the per-message image cap; max is the cap',
   },
   'tui.context.header': {
     params: { total: 'string', window: 'string', usedPct: 'string', free: 'string' },
@@ -1536,16 +1526,6 @@ export const tuiMessages = defineMessages({
     surface: 'tui',
     context: '/add-host failure receipt; message is the harness Result error message',
   },
-  'tui.archive.empty': {
-    params: {},
-    surface: 'tui',
-    context: '/archive guard notice when no journaled session exists yet',
-  },
-  'tui.archive.done': {
-    params: {},
-    surface: 'tui',
-    context: '/archive success receipt',
-  },
   'tui.banner.modelNotSet': {
     params: {},
     surface: 'tui',
@@ -1586,16 +1566,6 @@ export const tuiMessages = defineMessages({
     surface: 'tui',
     context: 'archived spawn row detail lead word introducing the delegated prompt line',
   },
-  'tui.delete.empty': {
-    params: {},
-    surface: 'tui',
-    context: '/delete guard notice when no journaled session exists yet',
-  },
-  'tui.delete.archiveFirst': {
-    params: {},
-    surface: 'tui',
-    context: '/delete guard notice when the current session is not archived yet',
-  },
   'tui.delete.done': {
     params: {},
     surface: 'tui',
@@ -1605,11 +1575,6 @@ export const tuiMessages = defineMessages({
     params: {},
     surface: 'tui',
     context: 'startup argument error thrown when --resume and --continue are both given',
-  },
-  'tui.entry.settingsWarning': {
-    params: { warning: 'string' },
-    surface: 'tui',
-    context: 'startup stderr line per provider settings warning; warning is the warning text',
   },
   'tui.goal.banner': {
     params: { goal: 'string' },
@@ -1681,30 +1646,10 @@ export const tuiMessages = defineMessages({
     surface: 'tui',
     context: 'notice when images submitted alongside plan feedback are ignored (feedback is text-only)',
   },
-  'tui.plan.notArmed': {
-    params: {},
-    surface: 'tui',
-    context: '/plan off guard notice when plan mode was never armed',
-  },
-  'tui.plan.off': {
-    params: {},
-    surface: 'tui',
-    context: 'notice confirming plan mode was disarmed',
-  },
   'tui.plan.on': {
     params: {},
     surface: 'tui',
     context: 'notice confirming plan mode was armed; submissions will be planned first',
-  },
-  'tui.plan.alreadyOn': {
-    params: {},
-    surface: 'tui',
-    context: 'notice when a bare /plan is issued while plan mode is already armed',
-  },
-  'tui.plan.queued': {
-    params: {},
-    surface: 'tui',
-    context: 'notice when a plan goal is queued behind the currently running task',
   },
   'tui.selector.hint': {
     params: {},
@@ -1745,11 +1690,6 @@ export const tuiMessages = defineMessages({
     params: { rows: 'string' },
     surface: 'tui',
     context: '/tasks receipt body; rows is the prejoined tab-separated task table',
-  },
-  'tui.session.wakeLimit': {
-    params: {},
-    surface: 'tui',
-    context: 'auto-wake notice when the consecutive wake chain limit is reached without a user message',
   },
   'tui.session.wokenByTask': {
     params: { name: 'string' },

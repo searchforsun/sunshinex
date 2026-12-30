@@ -303,7 +303,7 @@ export class SessionController {
       return true;
     },
     maxChain: wakeMaxChainEnv(),
-    onLimit: () => this.pushNotice(msg('tui.session.wakeLimit')),
+    onLimit: () => this.pushNotice(msg('notice.wake.autoWakeLimit')),
   });
   /** 唤醒轮标（Spinner 前缀，spec §6.5）：runWakeFlow 置位、closeTask 清空 */
   private wakeLabel?: string;
@@ -1088,11 +1088,11 @@ export class SessionController {
       }
       const jid = this.journal?.currentId;
       if (jid === undefined) {
-        this.pushNotice(msg('tui.archive.empty'), 'warn');
+        this.pushNotice(msg('notice.archive.none'), 'warn');
         return;
       }
       markSessionArchived(resolveDataDir(this.root), jid, true);
-      this.pushNotice(msg('tui.archive.done'));
+      this.pushNotice(msg('notice.archive.done'));
       return;
     }
     if (cmd === '/unarchive') {
@@ -1108,12 +1108,12 @@ export class SessionController {
       }
       const jid = this.journal?.currentId;
       if (jid === undefined) {
-        this.pushNotice(msg('tui.delete.empty'), 'warn');
+        this.pushNotice(msg('notice.archive.deleteNone'), 'warn');
         return;
       }
       const dataDir = resolveDataDir(this.root);
       if (readSessionMeta(dataDir, jid).archived !== true) {
-        this.pushNotice(msg('tui.delete.archiveFirst'), 'warn');
+        this.pushNotice(msg('notice.archive.archiveFirst'), 'warn');
         return;
       }
       purgeSession(dataDir, jid);
@@ -1229,12 +1229,12 @@ export class SessionController {
       const arg = text.slice(cmd.length).trim();
       if (arg === 'off') {
         if (!this.planArmed) {
-          this.pushNotice(msg('tui.plan.notArmed'), 'warn');
+          this.pushNotice(msg('notice.plan.not'), 'warn');
           return;
         }
         if (this.state.status === 'running') void this.interrupt(); // 放弃在途(调研/挂卡阻塞)——回输入态
         this.planArmed = false;
-        this.pushNotice(msg('tui.plan.off'));
+        this.pushNotice(msg('notice.plan.left'));
         return;
       }
       const wasArmed = this.planArmed;
@@ -1242,7 +1242,7 @@ export class SessionController {
       if (!wasArmed) {
         this.pushNotice(msg('tui.plan.on'));
       } else if (!arg) {
-        this.pushNotice(msg('tui.plan.alreadyOn'));
+        this.pushNotice(msg('notice.plan.already'));
       }
       if (!arg) return; // 裸 /plan=只武装不提交
       // 挂卡期:新目标=放弃当前卡,中断后按新目标重新规划
@@ -1253,7 +1253,7 @@ export class SessionController {
       if (this.state.status !== 'idle') {
         // 运行中(普通任务/调研轮):不中断在途工作,目标入队——收口经 armed 拦截转规划
         this.kernel.steerEnqueue(arg);
-        this.pushNotice(msg('tui.plan.queued'));
+        this.pushNotice(msg('notice.plan.queued'));
         return;
       }
       this.runtime.harness.security.enterModeOverride('read-only');

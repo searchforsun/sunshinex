@@ -28,11 +28,6 @@ export const cliMessages = defineMessages({
     surface: 'cli',
     context: 'Full channels CLI usage block printed to stderr on a usage error (human path)',
   },
-  'cli.channels.enabledHead': {
-    params: {},
-    surface: 'cli',
-    context: 'channels list table head: enabled column',
-  },
   'cli.channels.addOk': {
     params: { id: 'string' },
     surface: 'cli',
@@ -362,11 +357,6 @@ export const cliMessages = defineMessages({
     surface: 'cli',
     context: 'sunx groups rename success receipt',
   },
-  'cli.sunx.shadowedHead': {
-    params: {},
-    surface: 'cli',
-    context: 'sunx templates list table head: shadowed marker column',
-  },
   'cli.sunx.showTitle': {
     params: { title: 'string' },
     surface: 'cli',
@@ -418,11 +408,6 @@ export const cliMessages = defineMessages({
     params: { port: 'string' },
     surface: 'cli',
     context: 'serve fail-fast stderr error when --port is not a digits-only string or out of range; port is rendered via String() to keep the raw flag value verbatim',
-  },
-  'cli.serve.settingsWarning': {
-    params: { warning: 'string' },
-    surface: 'cli',
-    context: 'serve stderr line per settings-chain warning emitted during model assembly; warning is the pre-rendered warning text',
   },
   'cli.serve.openToken': {
     params: { url: 'string', token: 'string' },

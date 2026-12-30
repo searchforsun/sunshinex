@@ -27,11 +27,6 @@ export const sidebarMessages = defineMessages({
     surface: 'button',
     context: 'Row-level unpin button on pinned session rows',
   },
-  'sidebar.archive.confirmDelete': {
-    params: {},
-    surface: 'button',
-    context: 'Armed red confirm state of the delete morph button on archived session rows',
-  },
   'sidebar.archive.emptyChannels': {
     params: {},
     surface: 'notice',
@@ -226,11 +221,6 @@ export const sidebarMessages = defineMessages({
     params: {},
     surface: 'button',
     context: 'Section head button that opens the create-project dialog for a folder',
-  },
-  'sidebar.projects.delete': {
-    params: {},
-    surface: 'button',
-    context: 'Group menu item that deletes the workspace project and its persisted data folder',
   },
   'sidebar.projects.empty': {
     params: {},

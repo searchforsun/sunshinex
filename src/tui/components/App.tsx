@@ -536,7 +536,7 @@ export function App({
         }
         const { images, overflow } = appendImages(attachmentsRef.current, [src]);
         setAttachments(images);
-        if (overflow > 0) controller.pushMsg('system', msg('tui.clipboard.tooManyImages', { max: MAX_IMAGES }));
+        if (overflow > 0) controller.pushMsg('system', msg('welcome.images.limitHint', { max: MAX_IMAGES }));
       })();
       return;
     }

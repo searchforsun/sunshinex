@@ -80,7 +80,7 @@ const EFFORT_LZ: Record<string, MessageKey> = { none: 'settings.value.effort.non
  *  卡恒全局豁免(root 恒 '',模型档位/思考强度是全局请求面) */
 const PROVIDERS_PANE: SettingsPaneDef = {
   id: 'providers',
-  title: 'settings.pane.providers',
+  title: 'settings.nav.providers',
   groups: [
     {
       title: 'settings.group.requestParameters',

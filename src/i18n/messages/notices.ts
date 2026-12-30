@@ -61,12 +61,6 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Ask-user pending received an answer; pid is the daemon-minted pending ticket id',
   },
-  'notice.chat.cleared': {
-    params: { count: 'number' },
-    surface: 'notice',
-    context: 'Chat command /clear finished; count is the number of queued messages removed',
-    plural: true,
-  },
   'notice.compact.activity': {
     params: {},
     surface: 'notice',

@@ -37,9 +37,4 @@ export const projectCreateMessages = defineMessages({
     surface: 'label',
     context: 'Create-project dialog title and its confirm button label',
   },
-  'project.create.title.editHost': {
-    params: { name: 'string' },
-    surface: 'label',
-    context: 'Edit-host dialog title for host {name}',
-  },
 });

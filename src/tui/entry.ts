@@ -76,7 +76,7 @@ export async function runTui(args: CliArgs): Promise<void> {
   // 多源多模型装配（settings providers 键 → /model 选择卡数据面）：切换器在场即为主模型适配器，
   // /model 换内芯即时贯通 reactor/子智能体/压缩；warnings 经 stderr 双语透出（外观通道，库内零打印）
   const providers = loadProviders(launchRoot);
-  for (const w of providers.warnings) console.error(msg('tui.entry.settingsWarning', { warning: w }));
+  for (const w of providers.warnings) console.error(msg('settings.load.warning', { warning: w }));
   // 模型档位（用户级会话参数，对标 Claude Code 的模型选择）：--tier 优先，SUNSHINEX_TIER 兜底；/model-tier 可会话内切换
   const tier = parseTier(args.flags.tier) ?? parseTier(process.env.SUNSHINEX_TIER);
   // 缺省思考强度（请求级参数，--effort > SUNSHINEX_REASONING_EFFORT）：/model-effort 可会话内切换

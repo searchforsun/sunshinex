@@ -484,7 +484,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 ? [
                     {
                       id: 'delete',
-                      label: msg('sidebar.projects.delete'),
+                      label: msg('project.ops.delete.title'),
                       icon: <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />,
                       danger: true,
                       onSelect: () => {

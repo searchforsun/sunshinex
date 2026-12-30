@@ -50,18 +50,21 @@ test('core terms render per language with spec §4.2 canonical values', () => {
 });
 
 test('settings panes/nav/effort/level and entity splits registered', () => {
+  // 设置区块标题单键化（P4d 批E 同值裁决）：pane 标题并回 nav 键（同一区块名两处呈现共用一键），
+  // settings.field.defaultModel/reasoningEffort 与 agent.field.defaultModel/defaultReasoningLevel
+  // 死键并回活 canonical（settings.key.model / provider.field.defaultTier / settings.key.reasoningEffort）
   for (const key of [
-    'settings.pane.general', 'settings.pane.paths', 'settings.pane.limits', 'settings.pane.memory', 'settings.pane.kb',
-    'settings.nav.general', 'settings.nav.providers', 'settings.nav.voice', 'settings.nav.remote', 'settings.nav.storage',
-    'settings.nav.shortcuts', 'settings.nav.limits', 'settings.nav.memory', 'settings.nav.kb', 'settings.nav.global-rules',
-    'settings.nav.prompts', 'settings.nav.paths', 'settings.nav.skills', 'settings.nav.mcp', 'settings.nav.plugins',
+    'settings.nav.general', 'settings.nav.paths', 'settings.nav.limits', 'settings.nav.memory', 'settings.nav.kb',
+    'settings.nav.providers', 'settings.nav.voice', 'settings.nav.remote', 'settings.nav.storage',
+    'settings.nav.shortcuts', 'settings.nav.global-rules',
+    'settings.nav.prompts', 'settings.nav.skills', 'settings.nav.mcp', 'settings.nav.plugins',
     'settings.nav.agents', 'settings.nav.external-agents', 'settings.nav.teams', 'settings.nav.permissions', 'settings.nav.raw',
     'settings.effort.none', 'settings.effort.minimal', 'settings.effort.low', 'settings.effort.medium',
     'settings.effort.high', 'settings.effort.xhigh', 'settings.effort.max',
     'settings.level.small', 'settings.level.medium', 'settings.level.large',
-    'settings.field.reasoningEffort', 'settings.field.defaultModel',
+    'settings.key.reasoningEffort', 'settings.key.model',
+    'provider.field.defaultTier',
     'agent.field.instructions', 'agent.field.executor', 'agent.field.presetAgents',
-    'agent.field.defaultModel', 'agent.field.defaultReasoningLevel',
     'agent.scope.global', 'agent.scope.project',
     'agent.hint.switchToGlobalToEdit', 'agent.status.shadowedByProject',
     'agent.aria.enable', 'agent.aria.edit', 'agent.aria.delete',
@@ -76,7 +79,7 @@ test('settings panes/nav/effort/level and entity splits registered', () => {
     assert.equal(msg('settings.effort.none'), '不开启');
     assert.equal(msg('settings.effort.xhigh'), '超高');
     assert.equal(msg('settings.level.small'), '小');
-    assert.equal(msg('settings.field.reasoningEffort'), '思考强度');
+    assert.equal(msg('settings.key.reasoningEffort'), '思考强度');
     assert.equal(msg('sunx.field.charter'), '品性');
     assert.equal(msg('team.field.charter'), '团队章程');
     assert.equal(msg('agent.aria.enable', { name: 'x' }), '启用 x');

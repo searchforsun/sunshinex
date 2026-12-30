@@ -413,7 +413,7 @@ async function listCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
     return 0;
   }
   const table = new CliTable3({
-    head: ['id', 'platform', msg('cli.common.name'), msg('cli.channels.enabledHead'), 'mode', 'root'],
+    head: ['id', 'platform', msg('cli.common.name'), msg('cli.common.enabled'), 'mode', 'root'],
     style: { head: [], border: [] },
   });
   for (const c of channels) table.push([c.id, c.platform, c.name ?? '', c.enabled ? 'on' : 'off', c.mode, c.root]);

@@ -70,7 +70,7 @@ export async function runServe(args: CliArgs): Promise<void> {
   // 唯一事实源,choices 非空恒切首个源模型（default 选项不再露出）。
   const providerRoot = preselect ?? process.cwd();
   const assembled = assembleGuiModel(buildModel(args.flags), providerRoot, args.flags);
-  for (const w of assembled.warnings) console.error(msg('cli.serve.settingsWarning', { warning: w }));
+  for (const w of assembled.warnings) console.error(msg('settings.load.warning', { warning: w }));
   const daemon = new GuiDaemon({ model: assembled.model, staticRoot, providerRoot });
   const s = await daemon.start({ port, ...(tokenFlag !== undefined ? { token: tokenFlag } : {}), discovery: { source: 'serve' } });
 

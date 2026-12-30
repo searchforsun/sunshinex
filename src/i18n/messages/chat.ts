@@ -397,23 +397,6 @@ export const chatMessages = defineMessages({
     surface: 'button',
     context: 'Session actions menu item unpinning the session',
   },
-  'chat.topbar.meta.createdAt': {
-    params: { time: 'string' },
-    surface: 'label',
-    context: 'Created-at line of the title meta card, time preformatted by the caller',
-  },
-  'chat.topbar.meta.runs': {
-    params: { runs: 'number' },
-    surface: 'label',
-    context: 'Run count line of the title meta card usage stats',
-    plural: true,
-  },
-  'chat.topbar.meta.steps': {
-    params: { steps: 'number' },
-    surface: 'label',
-    context: 'Step count line of the title meta card usage stats',
-    plural: true,
-  },
   'chat.topbar.open.with': {
     params: {},
     surface: 'label',

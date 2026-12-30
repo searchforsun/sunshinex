@@ -416,6 +416,18 @@ function main() {
     `i18n catalog ${changed.length > 0 ? 'written' : 'unchanged'} (${entries.length} keys, ${localeCodes.length} locales)` +
       (unused.length > 0 ? `; unused keys (migration backlog): ${unused.join(', ')}` : '; unused keys: none'),
   );
+  // 同值键对提示（P4d 批E 裁定）：双语值对 (en, zh) 跨键全等的键组——canonical 共享键为正，
+  // 认可域孪生为例外须逐组登记 p4d-inputs §二 终态清单；提示行非门禁、不阻断、不进 --check 语义。
+  const byValuePair = new Map();
+  for (const entry of entries) {
+    const pairKey = JSON.stringify([entry.text.en, entry.text.zh]);
+    const list = byValuePair.get(pairKey);
+    if (list === undefined) byValuePair.set(pairKey, [entry]);
+    else list.push(entry);
+  }
+  let sameValueGroups = 0;
+  for (const list of byValuePair.values()) if (list.length >= 2) sameValueGroups++;
+  console.log(`same-value key pairs: ${sameValueGroups} (see p4d-inputs §二)`);
 }
 
 try {

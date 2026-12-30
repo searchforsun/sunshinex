@@ -412,7 +412,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
           onSubmit={submitDrawer}
           busy={saving}
         >
-          <ModalField label={msg('team.field.id')}>
+          <ModalField label={msg('agent.field.id')}>
             <input className="sx-setting-input" aria-label="team id" value={form.id} readOnly={form.editing} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="core-team" spellCheck={false} />
           </ModalField>
           <ModalField label={msg('common.field.name')}>

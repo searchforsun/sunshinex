@@ -433,7 +433,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           (initial 预填+onUpdate PATCH);成功=清单回源+收弹窗(设备选中态不变——id 寻档,改名不断链) */}
       {editHost !== null && conn.remoteHostUpdate !== undefined && (
         <ModalShell
-          title={msg('project.create.title.editHost', { name: editHost.name })}
+          title={msg('remote.host.dialog.editTitle', { name: editHost.name })}
           portal
           backdropClose={false}
           onClose={() => setEditHost(null)}

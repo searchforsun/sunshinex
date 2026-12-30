@@ -305,11 +305,6 @@ export const toolMessages = defineMessages({
     surface: 'label',
     context: 'Folded-row label of the browser-use snapshot tool',
   },
-  'tool.name.browser-take-screenshot': {
-    params: {},
-    surface: 'label',
-    context: 'Folded-row label of the browser-use take-screenshot tool',
-  },
   'tool.name.browser-screenshot': {
     params: {},
     surface: 'label',

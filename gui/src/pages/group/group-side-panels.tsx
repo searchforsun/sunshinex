@@ -77,7 +77,7 @@ export function GroupSunxPanel({ conn, groupId, onClose, onOpenMember, onOpenSes
         onMouseDown={(e) => startPanelResize(e, sunxPanelRef, sunxPanelWidth, setSunxPanelWidth)}
       />
       <div className="sx-panel-head">
-        <span className="sx-panel-head-title">{msg('group.panel.sunxTitle')}</span>
+        <span className="sx-panel-head-title">{msg('sidebar.section.sunx')}</span>
         <button type="button" className="sx-iconbtn" aria-label="close sunx panel" onClick={onClose}><X size={14} /></button>
       </div>
       <SunxBoardTab

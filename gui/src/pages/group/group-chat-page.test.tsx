@@ -406,7 +406,7 @@ describe('GroupChatPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'sunx panel' }));
     await waitFor(() => expect(container.querySelector('aside.sx-group-sunx-panel')).not.toBeNull());
     const head = container.querySelector('.sx-group-sunx-panel .sx-panel-head')!;
-    expect(head.querySelector('.sx-panel-head-title')?.textContent).toBe('Sunx'); // group.panel.sunxTitle zh 臂随批D2 rider 'SUNX'→'Sunx'(§4.2.1)
+    expect(head.querySelector('.sx-panel-head-title')?.textContent).toBe('Sunx'); // Sunx 面板头随批E 同值裁决并回 sidebar.section.sunx（值不变）
     expect(head.querySelector('[aria-label="close sunx panel"]')).not.toBeNull();
     expect(container.querySelector('.sx-group-sunx-panel .sx-resizer')).not.toBeNull(); // 拖宽加回
     expect(container.querySelector('.sx-group-sunx-panel .sx-side-head')).toBeNull(); // 旧头退役

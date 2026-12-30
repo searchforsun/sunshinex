@@ -36,25 +36,10 @@ export const agentMessages = defineMessages({
     surface: 'label',
     context: 'Subagent model control label for following the main conversation model (trigger text and menu leading choice)',
   },
-  'agent.executor.title': {
-    params: {},
-    surface: 'label',
-    context: 'Subagent model menu accessible name',
-  },
   'agent.field.customAgents': {
     params: {},
     surface: 'label',
     context: 'Agents pane section header above the custom agent card list',
-  },
-  'agent.field.defaultModel': {
-    params: {},
-    surface: 'label',
-    context: 'Agents form label for the default model of this role',
-  },
-  'agent.field.defaultReasoningLevel': {
-    params: {},
-    surface: 'label',
-    context: 'Agents form label for the default reasoning level of this role',
   },
   'agent.field.executor': {
     params: {},

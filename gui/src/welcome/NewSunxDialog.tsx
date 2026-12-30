@@ -364,9 +364,9 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
           </button>
         </header>
         <label className="sx-sunx-field">
-          <span>{msg('welcome.newSunx.field.name')}</span>
+          <span>{msg('common.field.name')}</span>
           <input
-            aria-label={msg('welcome.newSunx.field.name')}
+            aria-label={msg('common.field.name')}
             value={name}
             maxLength={80} // daemon name trim 帽 80 同口径(Task 4)
             autoFocus
@@ -523,7 +523,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
         </div>
         <div className="sx-sunx-field">
           <div className="sx-sunx-field-head">
-            <span>{msg('welcome.newSunx.field.charter')}</span>
+            <span>{msg('sunx.field.charter')}</span>
             {/* 写入默认品性(模块头注):回填生效清单首个未遮蔽模板章程全文
                 (只写品性不动姓名;回填可改);无模板数据=不渲染(不阻塞手填) */}
             {!isEdit && templates.length > 0 && (
@@ -541,8 +541,8 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
             )}
           </div>
           <ExpandableTextarea
-            ariaLabel={msg('welcome.newSunx.field.charter')}
-            modalTitle={msg('welcome.newSunx.field.charter')}
+            ariaLabel={msg('sunx.field.charter')}
+            modalTitle={msg('sunx.field.charter')}
             rows={6}
             value={charter}
             disabled={charterError}

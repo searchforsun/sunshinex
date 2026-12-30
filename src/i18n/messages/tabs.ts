@@ -28,11 +28,6 @@ export const tabsMessages = defineMessages({
     surface: 'label',
     context: 'Accessible name of the external-agent round brand row that expands the tool and thinking rows of that round',
   },
-  'tabs.agenttranscript.liveSteps': {
-    params: { steps: 'number' },
-    surface: 'label',
-    context: 'Run-live-line step counter at the bottom of the subagent transcript tab',
-  },
   'tabs.agenttranscript.running': {
     params: { dur: 'string' },
     surface: 'label',
@@ -732,11 +727,6 @@ export const tabsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Task DAG terminal node marking where the task chain starts',
-  },
-  'tabs.taskdag.stop': {
-    params: {},
-    surface: 'button',
-    context: 'Inline stop button on a pending/running task DAG node',
   },
   'tabs.todo.empty': {
     params: {},

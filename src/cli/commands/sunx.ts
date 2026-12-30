@@ -216,7 +216,7 @@ async function templatesCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
     return 0;
   }
   const table = new CliTable3({
-    head: ['id', msg('cli.common.name'), 'source', msg('cli.sunx.shadowedHead')],
+    head: ['id', msg('cli.common.name'), 'source', msg('cli.common.shadowed')],
     style: { head: [], border: [] },
   });
   for (const item of entries) {

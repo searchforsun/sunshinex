@@ -230,7 +230,7 @@ const subagentModelPicker = (key: string, effortKey: string): SettingsFieldDef =
 export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   {
     id: 'general',
-    title: 'settings.pane.general',
+    title: 'settings.nav.general',
     groups: [
       { title: 'settings.group.developer', developerRow: true, fields: [] },
       { title: 'settings.group.appearance', themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', languageOptions())] },
@@ -241,7 +241,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   {
     // Task 3(ui-mode-layering):路径/执行环境从通用页抽出独立 pane(高级组)
     id: 'paths',
-    title: 'settings.pane.paths',
+    title: 'settings.nav.paths',
     groups: [
       {
         title: 'settings.group.paths',
@@ -252,7 +252,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   },
   {
     id: 'limits',
-    title: 'settings.pane.limits',
+    title: 'settings.nav.limits',
     scopeSelect: true,
     groups: [
       { title: 'settings.key.contextWindow', fields: [num('contextWindow', { min: 1 }, ex(128000)), num('maxTokens', { min: 0 }, NO_LIMIT_PH), num('compactionThreshold', { min: 10, max: 95, step: 5 }, ex(75))] },
@@ -288,7 +288,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   },
   {
     id: 'memory',
-    title: 'settings.pane.memory',
+    title: 'settings.nav.memory',
     memoryOverview: true,
     scopeSelect: true,
     groups: [
@@ -299,7 +299,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
   },
   {
     id: 'kb',
-    title: 'settings.pane.kb',
+    title: 'settings.nav.kb',
     groups: [
       {
         title: 'settings.group.knowledgeBase',

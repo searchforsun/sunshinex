@@ -402,7 +402,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
             <span className="run-spinner" aria-hidden="true" />
-            {usageOn && <span>{msg('tabs.agenttranscript.liveSteps', { steps: liveSteps })}</span>}
+            {usageOn && <span>{msg('sidebar.session.steps', { steps: liveSteps })}</span>}
             {usageOn && <span>{fmtTokens(liveTokens)}</span>}
           </div>
         )}

@@ -156,7 +156,7 @@ export async function kbIndex(ctrl: SessionController, dirArg: string): Promise<
       const missing = getLanguage() === 'zh' ? r.missing.join('、') : r.missing.join(', ');
       ctrl.pushNotice(msg('tui.memory.kbNotConfigured', { missing }), 'warn');
     } else {
-      ctrl.pushNotice(msg('tui.memory.kbNotDir', { dir: r.dir }), 'error');
+      ctrl.pushNotice(msg('cli.kbIndex.notDirectory', { dir: r.dir }), 'error');
     }
     return;
   }

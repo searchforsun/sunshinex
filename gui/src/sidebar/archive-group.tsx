@@ -120,9 +120,9 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
                   <button
                     type="button"
                     className="sx-arm"
-                    aria-label={`${msg('sidebar.archive.confirmDelete')} ${r.id}`}
+                    aria-label={`${msg('settings.action.confirmDelete')} ${r.id}`}
                     aria-busy={deletingId === r.id}
-                    data-tip={msg('sidebar.archive.confirmDelete')}
+                    data-tip={msg('settings.action.confirmDelete')}
                     disabled={deletingId === r.id}
                     onClick={(e) => {
                       e.stopPropagation();

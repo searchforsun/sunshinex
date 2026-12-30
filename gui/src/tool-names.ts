@@ -65,7 +65,7 @@ export const MCP_TOOL_NAME_KEYS: Record<string, MessageKey> = {
   browser_navigate: 'tool.name.browser-navigate', browser_navigate_back: 'tool.name.browser-navigate-back', browser_navigate_forward: 'tool.name.browser-navigate-forward',
   browser_click: 'tool.name.browser-click', browser_type: 'tool.name.browser-type', browser_press_key: 'tool.name.browser-press-key', browser_hover: 'tool.name.browser-hover',
   browser_drag: 'tool.name.browser-drag', browser_select: 'tool.name.browser-select', browser_fill: 'tool.name.browser-fill', browser_snapshot: 'tool.name.browser-snapshot',
-  browser_take_screenshot: 'tool.name.browser-take-screenshot', browser_screenshot: 'tool.name.browser-screenshot', browser_evaluate: 'tool.name.browser-evaluate',
+  browser_take_screenshot: 'tool.name.browser-screenshot', browser_screenshot: 'tool.name.browser-screenshot', browser_evaluate: 'tool.name.browser-evaluate',
   browser_wait_for: 'tool.name.browser-wait-for', browser_check: 'tool.name.browser-check', browser_annotate: 'tool.name.browser-annotate',
   browser_emulate_media: 'tool.name.browser-emulate-media', browser_handle_dialog: 'tool.name.browser-handle-dialog', browser_pdf: 'tool.name.browser-pdf',
   browser_tab_select: 'tool.name.browser-tab-select', browser_tab_new: 'tool.name.browser-tab-new', browser_tab_close: 'tabs.tabsearch.closeTab',

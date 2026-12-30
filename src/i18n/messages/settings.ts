@@ -413,11 +413,6 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Reasoning effort selector option for an extra-high thinking budget',
   },
-  'settings.field.defaultModel': {
-    params: {},
-    surface: 'label',
-    context: 'Settings row label for the default model',
-  },
   'settings.field.dir.placeholder': {
     params: {},
     surface: 'label',
@@ -447,11 +442,6 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Shared numeric settings row placeholder where 0 disables the limit',
-  },
-  'settings.field.reasoningEffort': {
-    params: {},
-    surface: 'label',
-    context: 'Settings row label for the reasoning effort',
   },
   'settings.field.shell.placeholder': {
     params: {},
@@ -1219,36 +1209,6 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Color theme preset name',
-  },
-  'settings.pane.general': {
-    params: {},
-    surface: 'label',
-    context: 'Settings pane title for the general pane',
-  },
-  'settings.pane.kb': {
-    params: {},
-    surface: 'label',
-    context: 'Settings pane title for the knowledge base and search pane',
-  },
-  'settings.pane.limits': {
-    params: {},
-    surface: 'label',
-    context: 'Settings pane title for the context and limits pane',
-  },
-  'settings.pane.memory': {
-    params: {},
-    surface: 'label',
-    context: 'Settings pane title for the memory pane',
-  },
-  'settings.pane.paths': {
-    params: {},
-    surface: 'label',
-    context: 'Settings pane title for the paths and shell pane',
-  },
-  'settings.pane.providers': {
-    params: {},
-    surface: 'label',
-    context: 'Settings pane title for the models and providers pane',
   },
   'settings.permissions.aria.add': {
     params: { level: 'string', list: 'string' },

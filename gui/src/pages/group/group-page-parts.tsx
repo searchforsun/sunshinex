@@ -109,7 +109,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
         {menuOpen && (
           <div className="sx-menu-pop sx-group-more-pop" role="menu">
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => { setMenuOpen(false); setNewSunxOpen(true); }}>
-              <SunxIcon size={14} /> {msg('group.menu.newSunx')}
+              <SunxIcon size={14} /> {msg('welcome.newSunx.title.new')}
             </button>
             <button type="button" role="menuitem" className="sx-menuitem" onClick={() => { setMenuOpen(false); setNameDraft(renameSeed); setNameOpen(true); }}>
               <MessagesSquare size={14} strokeWidth={1.75} /> {msg('group.menu.rename')}

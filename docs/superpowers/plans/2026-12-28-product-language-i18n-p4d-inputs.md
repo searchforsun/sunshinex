@@ -22,17 +22,51 @@
 | `schedule.target.sunx` | en/zh=`SUNX` | en/zh=`Sunx` | 同上 |
 | `welcome.newSunx.field.name` | zh=`姓名` | zh=`名称` | agent 名非人名 |
 
-## 二、同值重复键惯例裁决 + 生成器警告
+## 二、同值重复键惯例裁决 + 生成器警告（P4d 批E 已裁决——本节为终态清单）
 
-- **现状**：现存约 20 组同 (en, zh) 重复值键——批 7 去重后批 8–14 回升。
-- **根因**：批次域前缀规则与「值同文共用一键」去重规则对跨域串的冲突未裁决，执行者各批自行取舍导致反复。
-- **P4c 增补实例（Task 9 补登，防遗失；随批次 ledger 归档的近碰撞对并入本节既有族）**：
-  1. `graph.gate.approved/rejected/waitingApproval` vs `approval.action.*` 卡动词族（Task 8）——值异文（`Approval granted: {label}` 带 label 参数 vs 卡动词）、语境异（gate 节点终态回执 vs 审批卡按钮）；P4d 裁决是否承认「回执 vs 按钮」为合法孪生语境。
-  2. `tui.browse.running` / `tui.spinner.awaitingApproval` vs `tui.status.state.running/awaitingApproval`（Task 4）——全等同值异名键；撞的 status.state.* 是 StatusBar Record 特殊消费族，直接复用会混淆状态标签与组件词。
-  3. `cli.common.enabled/shadowed` + `cli.prompts.titleHead` vs 批D `cli.channels.enabledHead` / `cli.sunx.shadowedHead` / `cli.sunx.titleHead`（Task 6）——CLI 表头词跨命令同文（enabled/shadowed/title）；合并需动批D 文件，超出批E 清单故保留登记。
-- **P4d 义务**：
-  1. 裁决惯例：canonical 共享键 vs 认可的域孪生键（何时允许同值两键并存、以哪个为准）。
-  2. `scripts/i18n-build.mjs` 增同值警告（**非门禁**，只提示不阻断）。
+- **原状**：批 7 去重后批 8–14 回升，P4c 终审 72 组 → 批C/D/D2 后现算 82 组/174 键；根因=批次域前缀规则与「值同文共用一键」去重规则对跨域串的冲突未裁决。
+- **裁决（P4d 批E，规则先行入 spec §3.1）**：canonical 共享键为正——同语义角色且存在可承载共享语义的 canonical（通用族键或跨组件消费键）时并回 canonical；认可域孪生（指称物异、特殊消费族 Record 键表、描述承载键、跨面角色异、成对/成族破坏）为例外须登记。P4c 增补实例 1（graph.gate.* vs approval.action.*——回执 vs 卡钮）与 2（status.state.* Record 族）落保留类；实例 3（CLI 表头词）中 enabled/shadowed 并回 `cli.common.*`（canonical=通用族）、titleHead 双组件私有且无通用 canonical 落保留类。
+- **批E 执行回执**：合并 43 组（48 键五面删除，2734→2686；调用点 49 处全迁，含 provider-creator SKILL.md --keys 取词串轮换；canonical 值面零变化——`notice.group.cleared` 维持非复数与原值，daemon 恒不变形模板裁定不动）；保留 39 组（下表终态）；生成器 `same-value key pairs: N (see p4d-inputs §二)` 提示行非门禁上屏（N=39）。
+- **保留类终态清单（39 组，逐组一行理由；理由码：K1 指称物异 · K2 特殊消费族 Record 键表 · K3 描述承载键禁并 · K4 跨面角色异 · K5 成对/成族破坏 · K6 已登记先例）**：
+  1. `schedule.target.sunx ≡ sidebar.section.sunx`（Sunx）——调度目标注册表 Record 键表 vs 侧栏节头，指称物异（K2/K1）。
+  2. `settings.codeFont.geistMono ≡ settings.fontPreset.geistUi`（Geist Mono）——两个独立选项注册表的品牌选项，键随表治理（K2）。
+  3. `settings.nav.mcp ≡ tui.catalog.noun.mcp`（MCP）——设置导航项 vs TUI catalog 名词族（K2/K6 跨面）。
+  4. `agent.external.field.approval ≡ tui.approval.cardTitle`（Approval/审批）——表单字段标签 vs 审批卡标题，角色异（K4）。
+  5. `agent.field.instructions ≡ chat.ctx.instructions`（Instructions/指令正文）——表单字段标签 vs 上下文构成标签族（context-ring/CTX_LABELS 特殊消费族，K2）。
+  6. `app.block.collapse ≡ sidebar.group.collapse`（Collapse/收起）——clamp-block aria 折叠/展开成对消费族，单边并入破坏成对（K5）。
+  7. `app.conn.fetchFailed ≡ welcome.branch.fetchFailed`（Fetch failed/拉取失败）——连接层错误 vs 欢迎页分支清单提示，指称物异（K1）。
+  8. `app.nav.back ≡ tabs.web.back`（Back/后退）——应用级导航历史 vs Web 页签浏览历史，指称物异（K1）。
+  9. `app.nav.forward ≡ tabs.web.forward`（Forward/前进）——同上（K1）。
+  10. `channel.commands.none ≡ settings.effort.none`（None/不开启）——渠道命令空选项 vs effort 档位族，互不相关选项族（K1/K2）。
+  11. `channel.test.code.connectFailed ≡ expose.title.gateFailed`（Connection failed/连接失败）——通道测试结果 vs expose 网关失败标题，角色异（K4）。
+  12. `chat.ctx.memory ≡ settings.nav.memory`（Memory/记忆）——上下文构成标签族 vs 设置导航标题，指称物异（K2/K1）。
+  13. `chat.ctx.teams ≡ settings.key.agentTeams ≡ tabs.registry.agentTeams`（Agent teams/智能体团队）——上下文构成标签族 / 描述承载键（needsDescription 行标签，K3）/ 页签标题，三角色异。
+  14. `chat.notice.reconnecting ≡ tui.spinner.reconnecting`（Reconnecting {attempt}/{max}）——GUI 重连横幅 vs TUI spinner 词，角色异（K4）。
+  15. `chat.render.zoomIn ≡ shortcuts.hint.zoomIn`（Zoom in/放大）——操作钮标签 vs 快捷键提示描述，角色异（K4）。
+  16. `chat.render.zoomOut ≡ shortcuts.hint.zoomOut`（Zoom out/缩小）——同上（K4）。
+  17. `chat.wake.taskName ≡ tui.session.wokenByTaskUnnamed`（Woken by background task/后台任务唤醒）——GUI wake 三型两臂族（task/command/subagent × 有名/无名）与 TUI 两臂族各自成族，单臂并入破坏成族（K5）。
+  18. `cli.channels.failed ≡ sidebar.subagent.failed`（failed/失败）——CLI 测试结果回执 vs GUI 子智能体状态徽标（K6 已登记先例，指称物异）。
+  19. `cli.externalAgents.detail ≡ tui.hints.detail`（detail/详情）——CLI 回执行标签 vs TUI 按键提示词，角色异（K4）。
+  20. `cli.prompts.titleHead ≡ cli.sunx.titleHead`（title/标题）——双组件私有表头、无通用 canonical（cli.common.* 无 titleHead），任一并键皆任意绑定（K1/K5）。
+  21. `cli.sunx.defaultHead ≡ tui.common.defaultBadge`（default/默认）——sunx 表头 vs TUI 徽标词，指称物异（K1）。
+  22. `cli.sunx.membersHead ≡ tui.common.members`（members/成员）——CLI 表头 vs TUI 行内名词，角色异（K4）。
+  23. `common.action.confirm ≡ tabs.diff.confirmArm`（Confirm/确认）——独立确认钮 vs 动作标签前缀语句片段（messages context 已登记的角色区分，K4/K6 先例）。
+  24. `common.status.default ≡ settings.bubbleTheme/codeFont/fontPreset/palette.default`（Default/默认）——通用下拉缺省选项 vs 四个选项注册表各自的 default 选项，指称物异（K1/K2）。
+  25. `composer.plus.filterSessionsPh ≡ schedule.placeholder.filterSessions`（Filter sessions…）——composer + 面板筛选 vs 调度目标筛选，不同功能同文占位符（K1）；schedule 侧为三占位符族成员（K2）。
+  26. `mcp.error.invalidJson ≡ plugin.error.invalidJson`（Invalid JSON: {message}）——两表单域各自的 JSON 非法错误，无通用 error canonical（K1/K5）。
+  27. `notice.compact.running ≡ tool.running.cmd.compact`（Compacting context/上下文压缩中）——daemon 回执 vs GUI tool.running.* Record 键表（K2/K4）。
+  28. `settings.effort.medium ≡ settings.level.medium`（Medium/中）——effort 档位族 vs 模型档位族，互不相关（K1/K2）。
+  29. `settings.key.terminalDock ≡ tabs.terminal.title`（Terminal/终端）——描述承载键（needsDescription 行标签，K3）vs 页签标题，角色异（K4）。
+  30. `settings.nav.agents ≡ settings.nav.section.agents`（Agents/智能体）——导航条目 vs 导航分组节标题，指称物异（K1）。
+  31. `shell.session.untitled ≡ welcome.heading.newSession`（New session/新会话）——未命名会话缺省名 vs 欢迎页标题，指称物异（K1）。
+  32. `sidebar.subagent.running ≡ tui.browse.running ≡ tui.status.state.running`（running/运行中）——GUI 状态徽标 / TUI 清单词 / StatusBar Record 状态族（K6 先例 + K2）。
+  33. `tabs.board.idle ≡ tui.status.state.idle`（idle/空闲）——看板徽标 vs StatusBar Record 状态族（K6/K2）。
+  34. `tool.name.browser-click ≡ tool.name.click`（Click/点击）——browser 插件工具与内建工具两个工具的显示动词，指称物异且键随 tool-names 注册表（K1/K2）。
+  35. `tool.name.browser-drag ≡ tool.name.drag`（Drag/拖拽）——同上（K1/K2）。
+  36. `tool.name.browser-type ≡ tool.name.type`（Type/输入）——同上（K1/K2）。
+  37. `tool.name.browser-wait-for ≡ tool.name.wait-for`（Wait for/等待至）——同上（K1/K2）。
+  38. `tool.name.spawn ≡ tui.catalog.noun.agents`（Subagent/子智能体）——工具显示名 vs TUI catalog NOUN 族（K2）。
+  39. `tui.spinner.awaitingApproval ≡ tui.status.state.awaitingApproval`（awaiting approval/等待审批）——spinner 组件词 vs StatusBar Record 状态族（K6 已登记先例）。
 
 ## 三、locale 排序归一批次
 

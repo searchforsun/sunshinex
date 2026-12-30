@@ -37,11 +37,6 @@ export const teamMessages = defineMessages({
     surface: 'label',
     context: 'Teams form label and editor modal title for the bare charter field (the needsDescription charter key carries the longer "Team charter" text)',
   },
-  'team.field.id': {
-    params: {},
-    surface: 'label',
-    context: 'Teams form label for the team id field',
-  },
   'team.field.lead': {
     params: {},
     surface: 'label',

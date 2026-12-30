@@ -118,7 +118,7 @@ export function SubagentModelControl(props: {
               choices={choices}
               current={value === '' ? undefined : value}
               effort={effort === '' ? 'medium' : effort}
-              ariaLabel={msg('agent.executor.title')}
+              ariaLabel={msg('settings.key.subagentModel')}
               onPick={(id) => onPickModel(id)}
               onEffort={onPickEffort}
               onManage={() => setOpen(false)}

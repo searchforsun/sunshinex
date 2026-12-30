@@ -298,7 +298,7 @@ test('bg-wake 连续唤醒触顶 notice 已迁 sidecar 词库（P2 BatchA 表行
 
 describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar 优先/legacy 兜底）', () => {
   it('sidecar 命中词库：按当前语言渲染词库值，参数随词库模板回填（与模式表同文模式同值）', () => {
-    expect(localizeNotice('Cleared 3 queued messages', { key: 'notice.chat.cleared', params: { count: 3 } })).toBe(
+    expect(localizeNotice('Cleared 3 queued messages', { key: 'notice.group.cleared', params: { count: 3 } })).toBe(
       '已清理 3 条排队消息',
     );
   });
@@ -315,7 +315,7 @@ describe('localizeNotice sidecar 委托（spec 2026-12-26 P2 Task 3：sidecar �
 
   it('sidecar 路径随当前语言：en 词库值与铸造英文逐字节同源（词库 en 通道即唯一英文来源）', () => {
     setLanguage('en');
-    expect(localizeNotice('Cleared 3 queued messages', { key: 'notice.chat.cleared', params: { count: 3 } })).toBe(
+    expect(localizeNotice('Cleared 3 queued messages', { key: 'notice.group.cleared', params: { count: 3 } })).toBe(
       'Cleared 3 queued messages',
     );
   });

@@ -40,8 +40,8 @@ export function TitleMetaCard(props: {
   const hostLabel = m?.hostName !== undefined && m.hostName !== '' ? m.hostName : msg('project.select.deviceFallback');
   const usageOn = readUsageStats();
   const stats: string[] = [];
-  if (usageOn && m?.runs !== undefined) stats.push(msg('chat.topbar.meta.runs', { runs: m.runs }));
-  if (usageOn && m?.steps !== undefined) stats.push(msg('chat.topbar.meta.steps', { steps: m.steps }));
+  if (usageOn && m?.runs !== undefined) stats.push(msg('sidebar.session.runs', { runs: m.runs }));
+  if (usageOn && m?.steps !== undefined) stats.push(msg('sidebar.session.steps', { steps: m.steps }));
   const chatId = props.chatId;
   return createPortal(
     <div className="sx-sess-card sx-title-meta-pop" style={{ left: props.pos.x / z, top: props.pos.y / z, width }} onMouseEnter={props.onEnter} onMouseLeave={props.onLeave}>
@@ -113,7 +113,7 @@ export function TitleMetaCard(props: {
       {m?.createdAt !== undefined && (
         <div className="sx-sess-card-row">
           <Clock size={14} strokeWidth={1.75} />
-          <span>{msg('chat.topbar.meta.createdAt', { time: shortLocalTime(m.createdAt) })}</span>
+          <span>{msg('sidebar.session.createdAt', { time: shortLocalTime(m.createdAt) })}</span>
         </div>
       )}
     </div>,
