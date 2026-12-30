@@ -11,7 +11,7 @@ Create or update a Sunshinex plugin: an installable package with a manifest, an 
 
 ## How to present this to the user
 
-- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Plugins,Name,Version,Description,Config,Tools,Tool toggles,Enable,Disabled,Configure,Test` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --keys=settings.nav.plugins,common.field.name,common.field.version,common.field.description,mcp.tab.config,plugin.tab.tools,plugin.aria.toolToggles,common.action.enable,common.status.disabled,common.action.configure,common.action.test` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<key>"]` for every field, option, and button you name; fall back to English only when a key is missing. Never translate UI labels yourself.
 - Use display names for the plugin, its tools, bundled skills and settings. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, manifest field names and error codes stay private. Generate the internal plugin id from the display name when the CLI needs one; show an id only when the user supplied it or explicitly asks for it. Never show internal tool ids; call tools by their readable names.
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
 - Explain safety in plain language instead of internal class names:

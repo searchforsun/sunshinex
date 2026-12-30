@@ -11,7 +11,7 @@ Add or update a speech-to-text voice model, then optionally turn on the Voice in
 
 ## How to present this to the user
 
-- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --labels=Voice models,+ Add voice model,Name,Base URL,Model ID,Realtime transcription model,Batch transcription model,API key,Mode,Streaming,Batch,Streaming dictates live; batch transcribes the whole utterance,Enable,Disabled,In use,Voice input,Voice input switch,Test connection,Key configured,No key configured,Global,Project` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<English label>"]` for every field, option, and button you name; fall back to English only when a label is missing. Never translate UI labels yourself.
+- Reply in the user's language. Before your first message, fetch the UI labels with `sunshinex i18n --json --keys=voice.title.models,voice.action.addModel,common.field.name,provider.field.baseUrl,provider.field.modelId,voice.field.streamModel,voice.field.batchModel,provider.field.apiKey,common.field.mode,voice.mode.stream,voice.mode.batch,voice.hint.mode,common.action.enable,common.status.disabled,voice.status.inUse,settings.nav.voice,voice.field.switch,common.action.testConnection,provider.tip.keyConfigured,provider.tip.keyMissing,agent.scope.global,agent.scope.project` (run it with `exec host:'local'` in a remote workspace session). Use `terms["<key>"]` for every field, option, and button you name; fall back to English only when a key is missing. Never translate UI labels yourself.
 - Use display names for voice models and providers. Internal ids, slugs, file paths, file names, CLI commands/flags, raw JSON, field names and error codes stay private. Show an id only when the user supplied it or explicitly asks for it.
 - Never echo an API key. Show only whether a key is configured.
 - Never paste command output, raw errors, source labels, or storage paths. If a command fails, correct it internally or explain the problem and the next step in plain language.
@@ -28,7 +28,7 @@ Add or update a speech-to-text voice model, then optionally turn on the Voice in
   - Remote workspace: run every discovery command with `exec host:'local'`.
 - If the user already described what they want (name, base URL, model name, streaming or batch, key, extra parameters, enabled, master switch), map it to those options and validate:
   - A voice model needs a display Name, a Base URL and a model name. An API key is optional when the endpoint needs none.
-  - Mode is either Streaming or Batch. Streaming transcribes while the user speaks; Batch transcribes a finished recording as a whole. Use the localized hint `terms["Streaming dictates live; batch transcribes the whole utterance"]` when explaining the difference; the endpoint must support the chosen mode.
+  - Mode is either Streaming or Batch. Streaming transcribes while the user speaks; Batch transcribes a finished recording as a whole. Use the localized hint `terms["voice.hint.mode"]` when explaining the difference; the endpoint must support the chosen mode.
   - Optional advanced parameters are for users who have a specific JSON object to send; do not invent endpoint or model names.
   - Enable is a simple switch; the default recommendation is to test first and enable only after the probe passes.
   - The Voice input master switch is separate from the model: voice input only works when the switch is on and at least one enabled voice model exists. Ask separately whether the user wants the switch turned on.

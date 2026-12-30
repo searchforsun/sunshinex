@@ -2,9 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { I18N_CATALOG } from '../i18n-catalog.generated';
 import { I18N_QUERY_INDEX } from '../i18n/generated/catalog.generated';
-import { lookupLabel } from '../cli/commands/i18n';
 
 const REPO = path.resolve(__dirname, '..', '..');
 const SKILLS = path.join(REPO, 'plugins', 'sunshinex', 'skills');
@@ -27,25 +25,25 @@ const CREATOR_IDS = [
 
 function read(id: string): string { return fs.readFileSync(path.join(SKILLS, id, 'SKILL.md'), 'utf8'); }
 
-test('creator skills: runtime i18n label lookup, user-facing rules, valid labels and cross-references', () => {
-  // 有效标签域 = --labels 并查的解析全域：旧目录全量 ∪ 新目录全部词条 en 面
-  // （迁移期标签可落任一目录、任一 surface——动作钮词经批次迁移落 button 等面，解析域随行不掉词）
-  const catalog = new Set([
-    ...I18N_CATALOG.map((e) => e.en.toLowerCase()),
-    ...I18N_QUERY_INDEX.map((e) => e.text.en.toLowerCase()),
-  ]);
+test('creator skills: runtime i18n key lookup, user-facing rules, valid keys and cross-references', () => {
+  // 有效键域 = --keys 查询的解析全域：I18N_QUERY_INDEX 键集（键唯一命中、无歧义面）。
+  // P4d 批B 起 creator 取词面全量 --keys；旧「标签 ∈ 旧目录∪新目录 en 面」并查域随消费面切换退役。
+  const keySet = new Set(I18N_QUERY_INDEX.map((e) => e.key));
   for (const id of CREATOR_IDS) {
     const s = read(id);
-    assert.ok(s.includes('sunshinex i18n --json --labels='), `${id} must fetch current-language UI labels via sunshinex i18n`);
+    assert.ok(s.includes('sunshinex i18n --json --keys='), `${id} must fetch current-language UI texts via sunshinex i18n keys`);
+    // 终局消除态：creator 消费路径零 --labels——英文标签并查存在 zh 歧义（同 en 异 zh 有界集），
+    // 键查询无歧义；该断言把「轮换链终止」机械钉死（--labels 面本体保留至 P5，非消费方）
+    assert.ok(!s.includes('--labels='), `${id} must not query by English labels (zh-ambiguous); use stable keys`);
     assert.ok(s.includes('Never paste command output'), `${id} must keep raw CLI output/errors out of user-facing replies`);
     assert.ok(s.includes('Related creator skills'), `${id} must list related creator skills`);
-    const calls = [...s.matchAll(/sunshinex i18n --json --labels=([^`\n]+)/g)];
-    assert.ok(calls.length > 0, `${id} must include a labels lookup`);
+    const calls = [...s.matchAll(/sunshinex i18n --json --keys=([^`\n]+)/g)];
+    assert.ok(calls.length > 0, `${id} must include a keys lookup`);
     for (const m of calls) {
-      const labels = m[1].split(',').map((x) => x.trim()).filter((x) => x !== '');
-      assert.ok(labels.length > 0, `${id} labels lookup must not be empty`);
-      for (const label of labels) {
-        assert.ok(catalog.has(label.toLowerCase()), `${id} requests unknown UI label "${label}"`);
+      const keys = m[1].split(',').map((x) => x.trim()).filter((x) => x !== '');
+      assert.ok(keys.length > 0, `${id} keys lookup must not be empty`);
+      for (const key of keys) {
+        assert.ok(keySet.has(key), `${id} requests unknown i18n key "${key}"`);
       }
     }
   }
@@ -76,33 +74,35 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
   }
 });
 
-test('external-agent-creator label request resolves via runtime adjudication; ambiguity set is the pinned bounded regression (P4b 批2)', () => {
-  // 有效性模型升级：上面的 set 隶属断言只验「词条存在」，看不见 lookupLabel 的裁决语义（歧义/missing）——
-  // 本测试对该 skill 的完整 label 串跑真索引解析，把运行时形态显式钉死。
-  // 钉住型用例（非 RED 先行——歧义在批 2 已发生，TDD 例外经评审裁定接受）：
-  // 'Env key'/'Env value' 同 en 异 zh 双 label 词条（mcp.field.envKey='环境键'/envValue='环境值'
-  // vs agent.external.field.envKey='变量名'/envValue='变量值'），legacy 仲裁行随 McpPane 迁移删除
-  // → 可判定歧义（spec §3.7 容许形态；该 skill zh 答复对此两标签回退英文）。
-  // 歧义集=有界回归钉面，随 legacy 目录清零进程按实测现值轮换（见下批13 'Name' 注记）；
-  // 终局消除=P4d 同 en 异 zh 组随 --keys 迁移（义务登记见批 2/批 12 报告）。
-  // 'Ask' 歧义系批 12 tool.name.ask-question('提问') 与 approval.action.ask('询问') 同 en 异 zh 所致
-  // （HEAD c82ebced 实测已红，非本批引入——本批按实测现值收正钉面并披露）。
-  // 批13 'Name'：精确仲裁行随 NewGroupDialog 迁移删除后，旧目录小写 'name' 行兜底命中（键落
-  // terms['name']='名称'，歧义面不扩）；该行随批F projects.ts 迁移删除（词库键 cli.common.name
-  // 承接）→ 'Name' 由 legacy 兜底转入可判定歧义（common.field.name='名称' vs
-  // welcome.newSunx.field.name='姓名'）。「歧义集只许收敛」钉面随 legacy 目录清零进程按实测现值
-  // 轮换（spec §3.7 形态，非静默选值）；终局消除同上=P4d 同 en 异 zh 组随 --keys 迁移。
-  const calls = [...read('external-agent-creator').matchAll(/sunshinex i18n --json --labels=([^`\n]+)/g)];
-  assert.ok(calls.length > 0, 'external-agent-creator must include a labels lookup');
-  const labels = calls[0]![1].split(',').map((x) => x.trim()).filter((x) => x !== '');
-  assert.ok(labels.length > 0, 'labels lookup must not be empty');
-  const result = lookupLabel(labels, 'zh');
-  assert.deepEqual(result.ambiguous, ['Name', 'Env key', 'Env value', 'Ask']);
-  assert.deepEqual(result.missing, []);
-  for (const label of labels) {
-    if (result.ambiguous.includes(label)) continue;
-    assert.ok(label in result.terms, `label "${label}" must resolve via lookupLabel`);
+test('external-agent-creator key request resolves in the real index; zh ambiguity bounded set terminally eliminated (P4d 批B)', () => {
+  // 有效性模型终局：creator 取词请求全量为稳定语义键（--keys），键唯一命中、无歧义面——
+  // 本测试对该 skill 的完整键串跑真索引解析，把运行时形态显式钉死。
+  // P4b 批2 起钉的 --labels 歧义有界集 ['Name','Env key','Env value','Ask']（同 en 异 zh：
+  // common.field.name='名称' vs welcome.newSunx.field.name='姓名'、agent.external.field.envKey='变量名'
+  // /envValue='变量值' vs mcp.field.envKey='环境键'/envValue='环境值'、approval.action.ask='询问' vs
+  // tool.name.ask-question='提问'）随 P4d 批B creator --keys 切换**终局消除**：消费路径零 --labels
+  // （上方测试机械钉死），歧义词按 SKILL 正文语境择键后 zh 直接出词，昔日「歧义集随 legacy 目录
+  // 清零持续轮换」链（批F 'name'→'Name' 等）随消费面切换终止。
+  // --labels 面本体与 lookupLabel 行为（含歧义裁决）保留至 P5 删别名，单元钉面在 i18n.test.ts
+  // （--labels='Name' 仍歧义——面保留、非消费方，见 i18n.test.ts zh 臂注记）。
+  const calls = [...read('external-agent-creator').matchAll(/sunshinex i18n --json --keys=([^`\n]+)/g)];
+  assert.ok(calls.length > 0, 'external-agent-creator must include a keys lookup');
+  const keys = calls[0]![1].split(',').map((x) => x.trim()).filter((x) => x !== '');
+  assert.ok(keys.length > 0, 'keys lookup must not be empty');
+  const byKey = new Map(I18N_QUERY_INDEX.map((e) => [e.key, e]));
+  for (const key of keys) {
+    const entry = byKey.get(key);
+    assert.ok(entry !== undefined, `key "${key}" must resolve in I18N_QUERY_INDEX`);
+    assert.ok(entry.text.en !== '' && entry.text.zh !== '', `key "${key}" must carry en and zh text`);
   }
+  // 昔日歧义四词按语境择键入请求名单，zh 值直接可出（终局消除的直接证据；键稳定故值钉面稳定）
+  assert.ok(keys.includes('common.field.name') && keys.includes('agent.external.field.envKey')
+    && keys.includes('agent.external.field.envValue') && keys.includes('approval.action.ask'),
+  'former zh-ambiguous words must be requested as context-chosen stable keys');
+  assert.equal(byKey.get('common.field.name')?.text.zh, '名称');
+  assert.equal(byKey.get('agent.external.field.envKey')?.text.zh, '变量名');
+  assert.equal(byKey.get('agent.external.field.envValue')?.text.zh, '变量值');
+  assert.equal(byKey.get('approval.action.ask')?.text.zh, '询问');
 });
 
 test('creator skills: live-refresh semantics match runtime and GUI behavior', () => {
