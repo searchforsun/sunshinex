@@ -827,7 +827,7 @@ export class ExternalAgentRunner {
       if (this.sandbox.execBackground === undefined) {
         return this.unavailable(spec, 'backend has no execBackground');
       }
-      const built = buildCliCommand(spec, req.prompt, promptFile, resumeArgs, resumeSessionId);
+      const built = buildCliCommand(spec, req.prompt, promptFile, resumeArgs, resumeSessionId, this.sandbox.shellDialect ?? 'posix');
       const spawned = await this.sandbox.execBackground(built.cmd, {
         cwd: req.cwd,
         onData,

@@ -4866,30 +4866,18 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
    (行内跳转链接自带可点样式不受影响) */
 .entry-tool .tool-summary.tool-summary-static { cursor: default; }
 .entry-tool .tool-summary.tool-summary-static:hover { color: var(--fg-secondary); }
-/* Shell 设置行：需完整显示可执行文件绝对路径（如 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe），
-   其余设置控件保持原宽；窄屏沿用既有纵向堆叠(100%) */
-@media (min-width: 721px) {
-  .sx-setting-row:has(.sx-setting-path) .sx-setting-ctl { width: min(520px, 72%); max-width: 72%; }
-}
-@media (max-width: 720px) {
-  .sx-setting-row:has(.sx-setting-path) .sx-setting-ctl { width: 100%; max-width: none; }
-}
-/* 设置页目录/文件夹行(2026-12-30 用户裁定)：独立占一行——名称+描述同一行(描述紧随名称),
-   路径输入独占下一整行；其余行保持名称/描述同行、控件右侧 */
+/* 设置页行(2026-12-30 用户裁定)：所有设置页（含自绘外观/存储/语音行）名称+描述同一行，
+   描述紧随名称；路径类设置（目录/文件/Shell）独立占一行——路径输入独占下一整行全宽。
+   .sx-setting-main 自身 flex 行覆盖自绘行 title+desc 兄弟结构，title 内嵌描述同域生效 */
+.sx-setting-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sx-setting-main > .sx-setting-title { flex: 0 1 auto; min-width: 0; }
+.sx-setting-main > .sx-setting-desc { margin: 0; flex: 1 1 auto; min-width: 0; }
 .sx-setting-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .sx-setting-title > .sx-setting-label { flex: none; }
 .sx-setting-title > .sx-setting-desc { margin: 0; flex: 1 1 auto; min-width: 0; }
-.sx-setting-row.sx-setting-row-dir { flex-direction: column; align-items: stretch; gap: 8px; }
-.sx-setting-row.sx-setting-row-dir .sx-setting-main { padding-top: 0; }
-.sx-setting-row.sx-setting-row-dir .sx-setting-ctl { width: 100%; max-width: none; }
-/* 设置页目录/文件夹行(2026-12-30 用户裁定)：独立占一行——名称+描述同一行(描述紧随名称),
-   路径输入独占下一整行；其余行保持名称/描述同行、控件右侧 */
-.sx-setting-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.sx-setting-title > .sx-setting-label { flex: none; }
-.sx-setting-title > .sx-setting-desc { margin: 0; flex: 1 1 auto; min-width: 0; }
-.sx-setting-row.sx-setting-row-dir { flex-direction: column; align-items: stretch; gap: 8px; }
-.sx-setting-row.sx-setting-row-dir .sx-setting-main { padding-top: 0; }
-.sx-setting-row.sx-setting-row-dir .sx-setting-ctl { width: 100%; max-width: none; }
+.sx-setting-row.sx-setting-row-path { flex-direction: column; align-items: stretch; gap: 8px; }
+.sx-setting-row.sx-setting-row-path .sx-setting-main { padding-top: 0; }
+.sx-setting-row.sx-setting-row-path .sx-setting-ctl { width: 100%; max-width: none; }
 /* 设置页路径行(2026-11-07 用户裁定):输入框右侧内嵌选择钮——右内距让出钮位,钮在框内贴右竖直居中 */
 .sx-setting-path { position: relative; width: 100%; }
 .sx-setting-path .sx-setting-input { padding-right: 36px; }

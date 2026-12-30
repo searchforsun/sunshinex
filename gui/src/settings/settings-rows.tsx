@@ -26,7 +26,7 @@ import { applySessionInfoCards, readSessionInfoCards } from '../session-info-car
 import { applyComposerSuggestion, readComposerSuggestion } from '../composer-suggestion';
 import type { Palette } from '../palette';
 import { APP_BG_EVENT, APP_BG_PRESETS, appBgImageFor, fileToBackgroundDataUrl, readAppBgCustom, readAppBgOpacity, readAppBgPreset, setAppBgCustom, setAppBgOpacity, setAppBgPreset } from '../app-background';
-import { SPINNER_PRESETS, SPINNER_PRESET_EVENT, applySpinnerPreset, readSpinnerPreset, spinnerPresetOf } from '../spinner-preset';
+import { SPINNER_PRESETS, SPINNER_PRESET_EVENT, applySpinnerPreset, readSpinnerPreset } from '../spinner-preset';
 import type { SpinnerPreset } from '../spinner-preset';
 import { RunSpinner } from '../components/run-spinner';
 
@@ -380,7 +380,7 @@ function AppBackgroundRow(): JSX.Element {
   );
 }
 
-/** 运行中样式行：全局运行/加载指示器动画预设（下拉 + 动态样张，切换即全站生效） */
+/** 运行中样式行：全局运行/加载指示器动画预设（方格样张各自独立演示，点击即选中） */
 function SpinnerRow(): JSX.Element {
   const [pref, setPref] = useState<SpinnerPreset>(readSpinnerPreset);
   useEffect(() => {
@@ -389,33 +389,29 @@ function SpinnerRow(): JSX.Element {
     return () => window.removeEventListener(SPINNER_PRESET_EVENT, sync);
   }, []);
   return (
-    <div className="sx-setting-row sx-theme-preview-row" data-setting-key="spinner">
-      <div className="sx-theme-head">
-        <div className="sx-setting-main">
-          <div className="sx-setting-title"><span className="sx-setting-label">{t('Running indicator', '运行中样式')}</span></div>
-          <p className="sx-setting-desc">{t('Animation shown for running and loading states across the app.', '全局运行与加载状态显示的动画样式。')}</p>
-        </div>
-        <div className="sx-setting-ctl">
-          <Select
-            ariaLabel="Running indicator"
-            value={pref}
-            options={SPINNER_PRESETS.map((p) => ({ v: p.id, l: t(p.name.en, p.name.zh) }))}
-            onChange={(id) => {
-              setPref(spinnerPresetOf(id));
-              applySpinnerPreset(id);
-            }}
-          />
-        </div>
+    <div className="sx-setting-row sx-spinner-row" data-setting-key="spinner">
+      <div className="sx-setting-main">
+        <div className="sx-setting-title"><span className="sx-setting-label">{t('Running indicator', '运行中样式')}</span></div>
+        <p className="sx-setting-desc">{t('Animation shown for running and loading states across the app.', '全局运行与加载状态显示的动画样式。')}</p>
       </div>
-      <div className="sx-theme-pv sx-theme-pv-spinner" aria-label="running indicator preview">
-        <div className="sx-spinner-pv-line">
-          <RunSpinner className="sx-spinner-pv-lg" />
-          <span>{t('Running', '运行中')}</span>
-        </div>
-        <div className="sx-spinner-pv-line sx-spinner-pv-line-sm">
-          <RunSpinner />
-          <span>{t('12 steps · 1.2k tokens', '12 步 · 1.2k tokens')}</span>
-        </div>
+      <div className="sx-spinner-tiles" role="group" aria-label="Running indicator">
+        {SPINNER_PRESETS.map((p) => {
+          const name = t(p.name.en, p.name.zh);
+          const active = pref === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={`sx-spinner-tile${active ? ' active' : ''}`}
+              aria-label={name}
+              aria-pressed={active}
+              data-spinner-option={p.id}
+              onClick={() => applySpinnerPreset(p.id)}
+            >
+              <RunSpinner preset={p.id} />
+            </button>
+          );
+        })}
       </div>
     </div>
   );

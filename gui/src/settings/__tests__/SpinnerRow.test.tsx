@@ -35,9 +35,12 @@ describe('运行中样式预设', () => {
     expect(el.querySelector('.run-spinner-glyph .sp-comet')).not.toBeNull();
     expect(el.querySelector('.run-spinner-glyph .sp-wave')).not.toBeNull();
     expect(el.querySelector('.run-spinner-glyph .sp-dots')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-scan')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-bounce')).not.toBeNull();
+    expect(el.querySelector('.run-spinner-glyph .sp-aurora')).not.toBeNull();
+    expect(el.querySelector('.run-spinner-glyph .sp-galaxy')).not.toBeNull();
+    expect(el.querySelector('.run-spinner-glyph .sp-morph')).not.toBeNull();
     expect(el.querySelector('.run-spinner-glyph .sp-binary')).not.toBeNull();
+    expect(el.querySelector('.run-spinner-glyph .sp-wave')).not.toBeNull();
+    expect(el.querySelector('.run-spinner-glyph .sp-radar')).not.toBeNull();
     r.unmount();
     const labeled = render(<RunSpinner label="正在送出排队消息" />);
     const el2 = labeled.container.querySelector('.run-spinner') as HTMLElement;
@@ -45,16 +48,23 @@ describe('运行中样式预设', () => {
     expect(el2.getAttribute('aria-hidden')).toBeNull();
   });
 
-  it('设置行下拉六档，选择即切换全局样式并同步样张', () => {
+  it('设置行方格每格独立演示自身预设，点击即选中并同步全局样式', () => {
     render(<SpinnerRow />);
-    expect(screen.getByRole('button', { name: 'Running indicator' }).textContent).toContain('Ring');
-    fireEvent.click(screen.getByRole('button', { name: 'Running indicator' }));
-    const names = screen.getAllByRole('option').map((o) => (o.textContent ?? '').replace('✓', ''));
-    expect(names).toEqual(SPINNER_PRESETS.map((p) => p.name.en));
-    fireEvent.click(screen.getByRole('option', { name: 'Waveform' }));
-    expect(document.documentElement.dataset.spinner).toBe('wave');
-    expect(screen.getByRole('button', { name: 'Running indicator' }).textContent).toContain('Waveform');
-    expect(document.querySelector('.sx-theme-pv-spinner .run-spinner')).not.toBeNull();
+    const tiles = [...document.querySelectorAll('.sx-spinner-tile')];
+    expect(tiles).toHaveLength(SPINNER_PRESETS.length);
+    expect(tiles.map((t) => t.getAttribute('aria-label'))).toEqual(SPINNER_PRESETS.map((p) => p.name.en));
+    for (const tile of tiles) {
+      const id = tile.getAttribute('data-spinner-option');
+      expect(tile.querySelector('.run-spinner')?.getAttribute('data-spinner')).toBe(id);
+      expect(tile.getAttribute('data-tip')).toBeNull(); // 方格只示图标，不悬浮显示样式名
+    }
+    expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Ring' }).className).toContain('active');
+    fireEvent.click(screen.getByRole('button', { name: 'Aurora' }));
+    expect(document.documentElement.dataset.spinner).toBe('aurora');
+    expect(screen.getByRole('button', { name: 'Aurora' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('.sx-spinner-tile[data-spinner-option="radar"] .run-spinner')?.getAttribute('data-spinner')).toBe('radar');
   });
 
   it('设置搜索索引收录运行中样式行', () => {

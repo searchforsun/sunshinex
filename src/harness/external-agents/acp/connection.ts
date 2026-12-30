@@ -15,7 +15,7 @@ import type {
   SessionUpdate,
 } from '@agentclientprotocol/sdk';
 import { fail, type Result } from '../../../result';
-import { shellQuote } from '../../../shellquote';
+import { shellCommandLine } from '../../../shellquote';
 import type { ToolBackend } from '../../../types';
 
 const DIAG_CAP = 2048;
@@ -156,7 +156,7 @@ export async function openAcpConnection(opts: OpenAcpConnectionOptions): Promise
     settleExit(code);
     closeInput?.();
   };
-  const cmd = [shellQuote(opts.command), ...opts.args.map(shellQuote)].join(' ');
+  const cmd = shellCommandLine([opts.command, ...opts.args], opts.sandbox.shellDialect ?? 'posix');
   let spawned: Result<{ pid: number; stdin: NodeJS.WritableStream }>;
   try {
     spawned = await opts.sandbox.execInteractive(cmd, {

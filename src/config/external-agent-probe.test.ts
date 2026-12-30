@@ -41,6 +41,21 @@ function fakeProbeSandbox(): {
   return { backend, optsList, frames, killed };
 }
 
+test('probe cli 按执行面 shell 方言引用：PowerShell 用 & 调用运算符 + 单引号，不再触发 ParserError', async () => {
+  const cmds: string[] = [];
+  const backend = {
+    name: 'fake-probe-ps',
+    shellDialect: 'powershell',
+    exec: async (cmd: string) => {
+      cmds.push(cmd);
+      return ok({ exitCode: 0, stdout: 'codex 1.2.3\r\n', stderr: '', timedOut: false });
+    },
+  } as unknown as ToolBackend;
+  const r = await probeExternalAgent({ transport: 'cli', command: 'codex', args: [], probeArgs: ['--version'] }, backend);
+  assert.deepEqual(r, { status: 'ok', version: 'codex 1.2.3' });
+  assert.deepEqual(cmds, ["& 'codex' '--version'"], 'PowerShell 命令名须经 & 调用，参数单引号');
+});
+
 test('probe acp 条目 env 注入:带 env→opts.env=展开后记录;缺席→opts 零 env 键;initialize 握手回归', async () => {
   // 带 env：注入且展开（K:'v' 无 ~/ $ENV: 前缀，展开恒等）；握手 ok 证明同一 fake 上握手仍走通
   const entryWithEnv = { transport: 'acp' as const, command: 'x', args: [], env: { K: 'v' } };

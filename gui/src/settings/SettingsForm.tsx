@@ -801,9 +801,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
           const renderField = (fd: SettingsFieldDef): JSX.Element => {
             const row = rows[fd.key]!;
             const desc = KEY_DESCRIPTIONS[fd.key];
-            const dirRow = fd.control === 'path' && fd.pick === 'dir';
+            const pathRow = fd.control === 'path';
             return (
-              <div key={fd.key} className={`sx-setting-row${dirRow ? ' sx-setting-row-dir' : ''}`} data-setting-key={fd.key}>
+              <div key={fd.key} className={`sx-setting-row${pathRow ? ' sx-setting-row-path' : ''}`} data-setting-key={fd.key}>
                 <div className="sx-setting-main">
                   <div className="sx-setting-title">
                     <span className="sx-setting-label" data-tip={fd.key}>{desc !== undefined ? t(desc.label.en, desc.label.zh) : fd.key}</span>

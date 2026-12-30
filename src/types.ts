@@ -619,12 +619,17 @@ export interface ExecOpts {
   wrap?: { file: string; args: string[] };
 }
 
+/** 执行面 shell 方言：POSIX sh（含 Git Bash）/ PowerShell / cmd（外置 agent 命令引用与输出解码按此分流） */
+export type ShellDialect = 'posix' | 'powershell' | 'cmd';
+
 /** Tool 执行后端：命令与文件 IO 的统一执行面（process/SshBackend 现行）
  *  文件三面（readFile/writeFile/listFiles）异步化——SFTP 天生异步，
  *  同步签名装不下远程通道往返，远程形态由 SshBackend 以 SFTP 承载（本地 ProcessSandbox 包 async，行为零变化） */
 export interface ToolBackend {
   /** 后端标识，如 process / docker / ssh */
   readonly name: string;
+  /** 命令执行面 shell 方言（缺省 posix；ProcessSandbox 随本机 shell 决议，远程/假件按 posix 处理） */
+  readonly shellDialect?: ShellDialect;
   exec(cmd: string, opts?: ExecOpts): Promise<Result<ExecResult>>;
   /** 后台执行（后台任务线）：提交即返回 pid；stdout/stderr 经 onData 增量回调，进程退出经 onExit 回调（exitCode 语义同 exec）。
    *  input 在场即一次性 stdin 投递（write→end 收口，stdio[0] 换 pipe）；缺省行为零变化。

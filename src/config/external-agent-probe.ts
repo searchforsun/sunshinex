@@ -4,7 +4,7 @@
  * env 预置注入展开后 env，验真实启动环境）。自 serve/config-handlers.external-agents.ts 抽出后
  * 原模块导入并保留原导出名。
  */
-import { shellQuote } from '../shellquote';
+import { shellCommandLine, shellCommandPrefix, shellQuote } from '../shellquote';
 import type { ToolBackend } from '../types';
 import { expandExternalAgentEnv, type ExternalAgentSpec } from './external-agents';
 
@@ -20,7 +20,10 @@ export interface ExternalAgentProbeResult {
  *  node 'ENOENT'、MSYS 'No such file or directory' 四口径并集 */
 function looksNotInstalled(text: string): boolean {
   const lower = text.toLowerCase();
-  return lower.includes('not found') || lower.includes('enoent') || lower.includes('no such file');
+  return lower.includes('not found') || lower.includes('enoent') || lower.includes('no such file')
+    || text.includes('不是内部或外部命令')
+    || (text.includes('无法将') && text.includes('识别为'))
+    || text.includes('不会被识别为');
 }
 
 const detailOf = (stderr: string, stdout: string, fallback: string): string => {
@@ -34,7 +37,7 @@ const PROBE_TIMEOUT_MS = 5000;
 /** cli 探测：`<command> <probeArgs...>`（逐段 shellQuote）前台跑，版本取 stdout 首个非空行；
  *  exit 非 0 且输出含缺席判据 → not_installed，其余非 0 → error */
 async function probeCliVersion(command: string, probeArgs: string[], sandbox: ToolBackend): Promise<ExternalAgentProbeResult> {
-  const cmd = [shellQuote(command), ...probeArgs.map(shellQuote)].join(' ');
+  const cmd = shellCommandLine([command, ...probeArgs], sandbox.shellDialect ?? 'posix');
   const res = await sandbox.exec(cmd, { timeoutMs: PROBE_TIMEOUT_MS });
   if (!res.ok) {
     // spawn/shell 层失败（EXEC_FAILED 携 shell 报错行、EXEC_TIMEOUT 等）按缺席判据分流——命令不在场
@@ -98,9 +101,11 @@ async function probeAcpHandshake(command: string, args: string[], env: Record<st
   let settleExit: ((code: number) => void) | undefined;
   const exit = new Promise<number>((res) => { settleExit = res; });
   let spawned: Awaited<ReturnType<NonNullable<ToolBackend['execInteractive']>>>;
+  const dialect = sandbox.shellDialect ?? 'posix';
+  const cmd = shellCommandPrefix(dialect) + [shellQuote(command, dialect), ...args.map((a) => shellQuote(a, dialect))].join(' ');
   try {
     spawned = await sandbox.execInteractive(
-      [shellQuote(command), ...args.map(shellQuote)].join(' '),
+      cmd,
       {
         onData,
         onExit: (code) => settleExit?.(code),
