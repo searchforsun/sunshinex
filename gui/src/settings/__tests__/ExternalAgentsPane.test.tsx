@@ -203,6 +203,26 @@ describe('ExternalAgentsPane 开关翻面', () => {
     expect(conn.opCalls[0]!.id).toMatch(/^gemini-[0-9a-f]{8}$/);
     expect((conn.opCalls[0] as { entry: { preset: string } }).entry.preset).toBe('gemini');
   });
+
+  it('开关写入在途不级联禁用全列表控件（不抖动）：初始化/测试/编辑/开关均保持可用', async () => {
+    const conn = connOf(viewOf([entryOf({ id: 'codex-abc', preset: 'codex' })]));
+    let release: (() => void) | undefined;
+    (conn.putExternalAgentsOp as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<void>((res) => { release = res; }));
+    render(<ExternalAgentsPane conn={conn} />);
+    await screen.findByText('Codex');
+    fireEvent.click(screen.getByRole('switch', { name: '启用 Gemini CLI' }));
+    // 在途期（saving=true）：同行与全列表的已渲染按钮/开关均不被 disabled（无 opacity 0.5 闪动）
+    expect((screen.getByLabelText('初始化 Codex') as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByLabelText('测试连接 Codex') as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByLabelText('编辑 Codex') as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('switch', { name: '启用 Codex' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('switch', { name: '启用 Gemini CLI' }) as HTMLButtonElement).disabled).toBe(false);
+    // 在途期的二次开关点击被 saving 门吞掉（不重复发 op）
+    fireEvent.click(screen.getByRole('switch', { name: '启用 Codex' }));
+    expect(conn.stats.settings).toBe(1);
+    release?.();
+    await waitFor(() => expect(conn.stats.settings).toBe(2)); // 写后重拉
+  });
 });
 
 describe('ExternalAgentsPane 测试连接与状态持久化', () => {

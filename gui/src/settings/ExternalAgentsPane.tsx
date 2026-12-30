@@ -406,7 +406,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                   aria-label={`${t('Initialize', '初始化')} ${name}`}
                   data-tip={t('Initialize — and pull the latest version from the ACP Registry', '初始化——并从 ACP Registry 拉取最新版本')}
                   aria-busy={busyInit}
-                  disabled={busyInit || saving}
+                  disabled={busyInit}
                   onClick={() => initialize(p)}
                 >
                   <BusyContent busy={busyInit}>
@@ -419,18 +419,18 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                   className="sx-iconbtn"
                   aria-label={`${t('Test connection', '测试连接')} ${name}`}
                   data-tip={t('Test connection', '测试连接')}
-                  disabled={probing[p.id] === true || saving}
+                  disabled={probing[p.id] === true}
                   onClick={() => probe(p, entry)}
                 >
                   <BusyContent busy={probing[p.id] === true}>
                     <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
                   </BusyContent>
                 </button>
-                <button type="button" className="sx-iconbtn" aria-label={`${t('Edit', '编辑')} ${name}`} data-tip={t('Edit', '编辑')} disabled={saving} onClick={() => openForm(p, entry)}>
+                <button type="button" className="sx-iconbtn" aria-label={`${t('Edit', '编辑')} ${name}`} data-tip={t('Edit', '编辑')} onClick={() => openForm(p, entry)}>
                   <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </span>
-              <Switch on={entry !== undefined && entry.enabled !== false} onToggle={() => togglePreset(p, entry)} ariaLabel={`${t('Enable', '启用')} ${name}`} disabled={saving} />
+              <Switch on={entry !== undefined && entry.enabled !== false} onToggle={() => togglePreset(p, entry)} ariaLabel={`${t('Enable', '启用')} ${name}`} />
             </li>
           );
         })}
