@@ -257,7 +257,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
           )}
           {showSunx && (
             <>
-              <SearchSectionHead label="SUNX" />
+              <SearchSectionHead label="Sunx" />
               {allSunx === null && <div className="sx-search-empty">{msg('sidebar.search.loadingSunx')}</div>}
               {sunx.map((r, i) => {
                 const index = sunxOffset + i;

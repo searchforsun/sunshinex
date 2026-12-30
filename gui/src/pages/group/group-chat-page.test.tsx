@@ -399,14 +399,14 @@ describe('GroupChatPage', () => {
     expect(await screen.findByRole('option', { name: /\/stop/ })).toBeDefined();
   });
 
-  it('SUNX 面板头行顶置（SUNX+X+分割线,拖宽把手在位）；查询面板头行「查询群消息 X」同款', async () => {
+  it('Sunx 面板头行顶置（Sunx+X+分割线,拖宽把手在位）；查询面板头行「查询群消息 X」同款', async () => {
     const conn = makeConn();
     const { container, rerender } = render(<GroupChatPage conn={conn} groupId="grp_x" onClose={vi.fn()} onOpenMember={vi.fn()} onOpenSession={vi.fn()} onError={vi.fn()} searchOpen={false} onSearchClose={vi.fn()} />);
     await screen.findByText('研发群');
     fireEvent.click(screen.getByRole('button', { name: 'sunx panel' }));
     await waitFor(() => expect(container.querySelector('aside.sx-group-sunx-panel')).not.toBeNull());
     const head = container.querySelector('.sx-group-sunx-panel .sx-panel-head')!;
-    expect(head.querySelector('.sx-panel-head-title')?.textContent).toBe('SUNX');
+    expect(head.querySelector('.sx-panel-head-title')?.textContent).toBe('Sunx'); // group.panel.sunxTitle zh 臂随批D2 rider 'SUNX'→'Sunx'(§4.2.1)
     expect(head.querySelector('[aria-label="close sunx panel"]')).not.toBeNull();
     expect(container.querySelector('.sx-group-sunx-panel .sx-resizer')).not.toBeNull(); // 拖宽加回
     expect(container.querySelector('.sx-group-sunx-panel .sx-side-head')).toBeNull(); // 旧头退役

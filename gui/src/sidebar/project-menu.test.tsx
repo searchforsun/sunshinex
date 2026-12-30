@@ -281,7 +281,8 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     // 会话聚合回包落定(项目 4 + 会话 3:可见工作区 p1/p2/harness-x/empty-proj——前两者等各一条同题会话)
     await waitFor(() => expect(screen.getAllByText('demo goal').length).toBeGreaterThanOrEqual(2));
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['All', 'Projects', 'Sessions', 'SUNX', 'Actions']);
+    // 'SUNX'→'Sunx':批D2 rider 收口 sidebar.section.sunx en 臂(§4.2.1 品牌 en/zh 同改)
+    expect(tabs.map((t) => t.textContent)).toEqual(['All', 'Projects', 'Sessions', 'Sunx', 'Actions']);
     // 分类过滤:只留项目/只留会话(分组头同步只剩对应一节)
     fireEvent.click(screen.getByRole('tab', { name: /Projects/ }));
     expect(document.querySelectorAll('.sx-search-row')).toHaveLength(4);
@@ -317,9 +318,9 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
     await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('SUNX 测试'));
     await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('每日报告'));
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['All', 'Projects', 'Sessions', 'SUNX', 'Scheduled', 'Actions']);
-    // SUNX 分类:只留 SUNX 行,点击走域直寻址重开
-    fireEvent.click(screen.getByRole('tab', { name: 'SUNX' }));
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['All', 'Projects', 'Sessions', 'Sunx', 'Scheduled', 'Actions']);
+    // Sunx 分类:只留 sunx 行,点击走域直寻址重开
+    fireEvent.click(screen.getByRole('tab', { name: 'Sunx' }));
     expect(document.querySelectorAll('.sx-search-modal .sx-search-row')).toHaveLength(1);
     fireEvent.click(document.querySelector('.sx-search-modal .sx-search-row')!);
     await waitFor(() => expect(attachSunx).toHaveBeenCalledWith('sx1'));
@@ -655,7 +656,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
   it('组聚合:两工作区各一 sunx 小节(数据源=sunxSessions,不再逐根 sessionsOf);全空=常驻组头+空态行', async () => {
     const conn = makeSunxConn();
     const first = renderMenu(conn);
-    expect(await screen.findByText('SUNX')).toBeDefined(); // 组头(en 值 'SUNX' 不在批D 改值面;zh 随批D 改 'Sunx')
+    expect(await screen.findByText('Sunx')).toBeDefined(); // 组头=sidebar.section.sunx(批D2 rider en 臂 'SUNX'→'Sunx',§4.2.1 en/zh 同文)
     const list = first.container.querySelector('ul[aria-label="sunx sessions"]')!;
     expect(list.textContent).toContain('编排一');
     expect(list.textContent).toContain('编排三');
@@ -706,7 +707,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
 
   it('SUNX 组头看板入口退役（2026-11-27）：不再渲染 sunx board 钮（面板收敛到群聊顶栏）', async () => {
     const second = renderMenu(makeSunxConn());
-    await second.findByText('SUNX');
+    await second.findByText('Sunx');
     expect(second.queryByRole('button', { name: 'sunx board' })).toBeNull();
   });
 
@@ -719,7 +720,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
       ] as never,
     );
     renderMenu(conn);
-    await screen.findByText('SUNX');
+    await screen.findByText('Sunx');
     expect(screen.queryByRole('button', { name: 'session actions sx-j1' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'session actions sx-j3' })).toBeNull();
   });
@@ -786,7 +787,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     const open = vi.fn();
     const newSession = vi.spyOn(conn, 'newSession');
     renderMenu(conn, { onOpenSession: open });
-    await screen.findByText('SUNX');
+    await screen.findByText('Sunx');
     fireEvent.click(screen.getByRole('button', { name: 'archive sunx' })); // 进「归档 SUNX」层
     fireEvent.click(await screen.findByText('归档编排'));
     await waitFor(() => expect(conn.attachSunx).toHaveBeenCalledWith('sx-arch'));
@@ -798,7 +799,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     // 主题快捷入口随用户反馈撤除——footer 收敛为[手机控制,设置];设置壳内 ThemeRow 不在本组件(另测)
     localStorage.setItem('sunshinex.theme', 'dark'); // 预置一档:组件退役后不再有任何读写面
     renderMenu(makeConn(), { onOpenSettings: () => {} }); // 设置钮在座(footer 收敛后仍渲染)
-    await screen.findByText('SUNX'); // 菜单主体在座
+    await screen.findByText('Sunx'); // 菜单主体在座
     expect(screen.queryByRole('button', { name: 'quick theme' })).toBeNull(); // Palette 钮已撤
     expect(screen.queryByRole('menu', { name: 'Theme' })).toBeNull(); // 快捷弹层不再存在
     fireEvent.click(screen.getByRole('button', { name: 'open settings' })); // 设置钮照常
@@ -815,7 +816,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     expect(screen.getByRole('button', { name: 'GitHub' })).toBeTruthy(); // 桌面端显示 GitHub 图标
     u1();
     const { unmount } = renderMenu(conn, { onOpenExpose, onOpenSettings: () => {}, exposeHidden: true }); // 手机档(sessionStorage sx-expose 标记由 App 换 prop;onOpenSettings 在座=设置钮不受牵连断言的前置)
-    await screen.findByText('SUNX');
+    await screen.findByText('Sunx');
     expect(screen.queryByRole('button', { name: 'open expose' })).toBeNull(); // 钮不渲染
     expect(screen.getByRole('button', { name: 'GitHub' })).toBeTruthy(); // 手机端同样显示 GitHub 图标
     expect(screen.getByRole('button', { name: 'open settings' })).toBeTruthy(); // 设置钮不受牵连
@@ -866,7 +867,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
   it('浮窗抽屉态打开「新建 Sunx」弹窗即刻隐藏左浮窗，关闭弹窗后触发 onCollapse 收起抽屉(收起全程保持隐藏不闪回)', async () => {
     const onCollapse = vi.fn();
     const { container, unmount } = renderMenu(makeConn(), { floating: true, onCollapse });
-    await screen.findByText('SUNX');
+    await screen.findByText('Sunx');
     const nav = container.querySelector('nav.sx-menu')!;
     expect(nav.className).not.toContain('sx-menu-behind-modal');
     fireEvent.click(screen.getByRole('button', { name: 'new sunx' }));
@@ -883,7 +884,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     sessionStorage.setItem('sx-expose', '1');
     try {
       const { unmount } = renderMenu(makeConn());
-      await screen.findByText('SUNX');
+      await screen.findByText('Sunx');
       expect(screen.queryByRole('button', { name: 'add workspace' })).toBeNull();
       unmount();
     } finally {

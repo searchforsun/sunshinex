@@ -7140,7 +7140,7 @@
         "text": "Sunx panel"
       },
       "zh": {
-        "text": "SUNX 面板"
+        "text": "Sunx 面板"
       }
     },
     "group.panel.sunxTitle": {
@@ -7148,7 +7148,7 @@
         "text": "Sunx"
       },
       "zh": {
-        "text": "SUNX"
+        "text": "Sunx"
       }
     },
     "group.pills.followMembers": {
@@ -14508,10 +14508,10 @@
     },
     "sidebar.search.loadingSunx": {
       "en": {
-        "text": "Loading SUNX sessions…"
+        "text": "Loading Sunx sessions…"
       },
       "zh": {
-        "text": "正在加载 SUNX…"
+        "text": "正在加载 Sunx…"
       }
     },
     "sidebar.search.noActions": {
@@ -14556,10 +14556,10 @@
     },
     "sidebar.search.noSunx": {
       "en": {
-        "text": "No matching SUNX sessions"
+        "text": "No matching Sunx sessions"
       },
       "zh": {
-        "text": "无匹配 SUNX"
+        "text": "无匹配 Sunx"
       }
     },
     "sidebar.search.placeholder": {
@@ -14612,7 +14612,7 @@
     },
     "sidebar.section.sunx": {
       "en": {
-        "text": "SUNX"
+        "text": "Sunx"
       },
       "zh": {
         "text": "Sunx"
@@ -14694,10 +14694,10 @@
     },
     "sidebar.sunx.groupSource": {
       "en": {
-        "text": "SUNX group"
+        "text": "Sunx group"
       },
       "zh": {
-        "text": "SUNX 群聊"
+        "text": "Sunx 群聊"
       }
     },
     "sidebar.sunx.memberCount": {
@@ -18821,7 +18821,7 @@
         "text": "session chain"
       },
       "zh": {
-        "text": "会话链"
+        "text": "历史对话"
       }
     },
     "tui.context.part.compacted": {
@@ -18941,7 +18941,7 @@
         "text": "Run /goal again to continue (the session chain keeps the context)"
       },
       "zh": {
-        "text": "重跑 /goal 可续走（会话链保留上下文）"
+        "text": "重跑 /goal 可续走（历史对话保留上下文）"
       }
     },
     "tui.goal.usage": {
@@ -19821,7 +19821,7 @@
         "text": "Task interrupted (Esc/Ctrl+C) — completed steps kept on the chain"
       },
       "zh": {
-        "text": "已中断当前任务（Esc/Ctrl+C）——已完成步骤保留在会话链"
+        "text": "已中断当前任务（Esc/Ctrl+C）——已完成步骤保留在历史对话"
       }
     },
     "tui.interrupt.queuePaused": {
@@ -20870,7 +20870,7 @@
         "text": "Soft reset: messages, todos, session chain and compacted summary cleared; session approvals cleared (memory & ledger kept)"
       },
       "zh": {
-        "text": "软重置：消息、待办、会话链与压缩摘要已清空，会话级审批登记已清除（记忆与账本保留）"
+        "text": "软重置：消息、待办、历史对话与压缩摘要已清空，会话级审批登记已清除（记忆与账本保留）"
       }
     },
     "tui.session.tasksEmpty": {
