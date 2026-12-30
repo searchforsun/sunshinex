@@ -1,14 +1,15 @@
 /**
  * 外置智能体呈现面单点（设置页与会话呈现面同向消费）：
- * ①七家直装预置注册表（与主仓 EXTERNAL_AGENT_PRESETS 直装家族键序同序）——id→command 对位、
- *   预置 logo svg 原文（assets/agents/*.svg ?raw 内联，fill=currentColor 随主题换色）与预置显示名；
+ * ①二十家预置注册表（键序同主仓 EXTERNAL_AGENT_PRESETS）——id→command/args 对位、预置 logo svg
+ *   原文（assets/agents/*.svg ?raw 内联，官方原标 fill=currentColor 随主题换色）与预置显示名；
+ *   claude-acp/codex-acp 别名复用同族产品标（claude-code/codex），其余 18 家各持官方 svg；
  * ②十三家 npx ACP 预置特征镜像（与主仓 EXTERNAL_AGENT_PRESETS npx 家族同值）：command 全走
  *   npx、command 一对一对位失效——区分特征唯一在 args '-y' 后的 package@version 串（版本钉
  *   主仓表值，漂移由 ext-agent-logos.test.ts 镜像锚拦截）；
- * ③条目 {command,args} → 预置 id/logo/名查表（custom/表外/版本漂移 = undefined → 调用侧
- *   lucide Bot 兜底；logo 别名面 claude-acp←claude-code、codex-acp←codex 复用同族 svg）；
+ * ③条目 {preset,command,args} → 预置 id/logo/名查表（preset 来源键优先；custom/表外/版本漂移 =
+ *   undefined → 调用侧 lucide Bot 兜底）；
  * ④外置条目注册表（GUI 轻量镜像）：外置 runner 转发事件经 runner 单点盖戳 payload.externalAgent=条目 id，
- *   呈现面按 id 查 {command,args} 出产品图标；
+ *   呈现面按 id 查 {preset,command,args} 出产品图标；
  * ⑤label → 外置条目 id 会话级路由表：runner 事件盖戳 / teammate-created / spawn 入参回填——
  *   实体芯片、消息气泡、通道行等只持 label 的呈现面按此出产品标（会话切换即清，防跨会话同名误标）。
  * 填充点：ExternalAgentsPane 装载（settings 回读）与 Chat 挂载一次性 effect（daemon 缓存读，廉价）。
@@ -20,8 +21,19 @@ import dshLogo from './assets/agents/dsh.svg?raw';
 import antigravityLogo from './assets/agents/antigravity.svg?raw';
 import grokLogo from './assets/agents/grok.svg?raw';
 import glmLogo from './assets/agents/glm.svg?raw';
+import geminiLogo from './assets/agents/gemini.svg?raw';
+import copilotLogo from './assets/agents/copilot.svg?raw';
+import qwenCodeLogo from './assets/agents/qwen-code.svg?raw';
+import kimiCodeLogo from './assets/agents/kimi-code.svg?raw';
+import clineLogo from './assets/agents/cline.svg?raw';
+import auggieLogo from './assets/agents/auggie.svg?raw';
+import droidLogo from './assets/agents/droid.svg?raw';
+import kiloLogo from './assets/agents/kilo.svg?raw';
+import qoderLogo from './assets/agents/qoder.svg?raw';
+import piAcpLogo from './assets/agents/pi-acp.svg?raw';
+import minimaxCodeLogo from './assets/agents/minimax-code.svg?raw';
 
-/** 七家直装预置（id + 显示名 + logo 原文） */
+/** 二十家预置（id + 显示名 + logo 原文；claude-acp/codex-acp 复用同族产品标 svg） */
 export const PRESET_LOGOS: ReadonlyArray<{ readonly id: string; readonly name: string; readonly svg: string }> = [
   { id: 'codex', name: 'Codex', svg: codexLogo },
   { id: 'claude-code', name: 'Claude Code', svg: claudeCodeLogo },
@@ -30,6 +42,19 @@ export const PRESET_LOGOS: ReadonlyArray<{ readonly id: string; readonly name: s
   { id: 'antigravity', name: 'Antigravity', svg: antigravityLogo },
   { id: 'grok', name: 'Grok Build', svg: grokLogo },
   { id: 'glm', name: 'GLM Agent', svg: glmLogo },
+  { id: 'claude-acp', name: 'Claude ACP', svg: claudeCodeLogo },
+  { id: 'codex-acp', name: 'Codex ACP', svg: codexLogo },
+  { id: 'gemini', name: 'Gemini CLI', svg: geminiLogo },
+  { id: 'copilot', name: 'GitHub Copilot', svg: copilotLogo },
+  { id: 'qwen-code', name: 'Qwen Code', svg: qwenCodeLogo },
+  { id: 'kimi-code', name: 'Kimi Code', svg: kimiCodeLogo },
+  { id: 'cline', name: 'Cline', svg: clineLogo },
+  { id: 'auggie', name: 'Auggie', svg: auggieLogo },
+  { id: 'droid', name: 'Droid', svg: droidLogo },
+  { id: 'kilo', name: 'Kilo Code', svg: kiloLogo },
+  { id: 'qoder', name: 'Qoder', svg: qoderLogo },
+  { id: 'pi-acp', name: 'Pi ACP', svg: piAcpLogo },
+  { id: 'minimax-code', name: 'MiniMax Code', svg: minimaxCodeLogo },
 ];
 
 /** 预置 id → 特征 command（主仓 EXTERNAL_AGENT_PRESETS 直装家族对位键；仅用于把 presets/条目行映回预置 id；
@@ -44,28 +69,22 @@ const PRESET_COMMANDS: Readonly<Record<string, string>> = {
   glm: 'glm-acp-agent',
 };
 
-/** 十三家 npx ACP 预置特征镜像（id → token/显示名；token=主仓表 args '-y' 后的 package@version 串，
+/** 十三家 npx ACP 预置特征镜像（id → token；token=主仓表 args '-y' 后的 package@version 串，
  *  2026-12-25 Registry 快照同值） */
-const PRESET_NPX: Readonly<Record<string, { readonly token: string; readonly name: string }>> = {
-  'claude-acp': { token: '@agentclientprotocol/claude-agent-acp@0.119.2', name: 'Claude ACP' },
-  'codex-acp': { token: '@agentclientprotocol/codex-acp@2.18.0', name: 'Codex ACP' },
-  gemini: { token: '@google/gemini-cli@0.74.1', name: 'Gemini CLI' },
-  copilot: { token: '@github/copilot@1.0.129', name: 'GitHub Copilot' },
-  'qwen-code': { token: '@qwen-code/qwen-code@0.31.1', name: 'Qwen Code' },
-  'kimi-code': { token: '@moonshotai/kimi-code@2.11.0', name: 'Kimi Code' },
-  cline: { token: 'cline@3.0.77', name: 'Cline' },
-  auggie: { token: '@augmentcode/auggie@1.3.1', name: 'Auggie' },
-  droid: { token: 'droid@1.42.0', name: 'Droid' },
-  kilo: { token: '@kilocode/cli@7.8.32', name: 'Kilo Code' },
-  qoder: { token: '@qoder-ai/qodercli@1.2.5', name: 'Qoder' },
-  'pi-acp': { token: 'pi-acp@0.36.0', name: 'Pi ACP' },
-  'minimax-code': { token: '@minimax-ai/code-acp@0.9.2', name: 'MiniMax Code' },
-};
-
-/** logo 别名（无专属 svg 预置复用同族产品标） */
-const PRESET_LOGO_ALIASES: Readonly<Record<string, string>> = {
-  'claude-acp': 'claude-code',
-  'codex-acp': 'codex',
+const PRESET_NPX: Readonly<Record<string, { readonly token: string }>> = {
+  'claude-acp': { token: '@agentclientprotocol/claude-agent-acp@0.119.2' },
+  'codex-acp': { token: '@agentclientprotocol/codex-acp@2.18.0' },
+  gemini: { token: '@google/gemini-cli@0.74.1' },
+  copilot: { token: '@github/copilot@1.0.129' },
+  'qwen-code': { token: '@qwen-code/qwen-code@0.31.1' },
+  'kimi-code': { token: '@moonshotai/kimi-code@2.11.0' },
+  cline: { token: 'cline@3.0.77' },
+  auggie: { token: '@augmentcode/auggie@1.3.1' },
+  droid: { token: 'droid@1.42.0' },
+  kilo: { token: '@kilocode/cli@7.8.32' },
+  qoder: { token: '@qoder-ai/qodercli@1.2.5' },
+  'pi-acp': { token: 'pi-acp@0.36.0' },
+  'minimax-code': { token: '@minimax-ai/code-acp@0.9.2' },
 };
 
 /** 预置对位条目形状（外置条目镜像与 server presets 行的最小公共面；preset=盘上来源键，
@@ -97,15 +116,14 @@ export function presetIdOfEntry(e: ExtAgentEntryRef): string | undefined {
   return Object.keys(PRESET_NPX).find((id) => PRESET_NPX[id].token === token);
 }
 
-/** 预置 id → logo 原文（别名复用同族产品标;表外 id = undefined） */
+/** 预置 id → logo 原文（二十家全表;表外 id = undefined） */
 export function presetLogoOf(presetId: string): string | undefined {
-  const target = PRESET_LOGO_ALIASES[presetId] ?? presetId;
-  return PRESET_LOGOS.find((p) => p.id === target)?.svg;
+  return PRESET_LOGOS.find((p) => p.id === presetId)?.svg;
 }
 
-/** 预置 id → 显示名（直装家族出 PRESET_LOGOS 名、npx 家族出镜像名;表外 id = undefined） */
+/** 预置 id → 显示名（二十家全表;表外 id = undefined） */
 export function presetNameOf(presetId: string): string | undefined {
-  return PRESET_LOGOS.find((p) => p.id === presetId)?.name ?? PRESET_NPX[presetId]?.name;
+  return PRESET_LOGOS.find((p) => p.id === presetId)?.name;
 }
 
 /** 条目 → 预置 logo 原文（entry 对位——npx 家族同出;custom/表外 = undefined → 调用侧 Bot 兜底） */

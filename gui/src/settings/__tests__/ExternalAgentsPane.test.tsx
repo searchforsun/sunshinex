@@ -129,8 +129,8 @@ describe('ExternalAgentsPane 预置卡片渲染', () => {
     // 开关状态：已建档 enabled=true → on；未建档 → off
     expect((within(codex).getByRole('switch', { name: '启用 Codex' }) as HTMLButtonElement).getAttribute('aria-checked')).toBe('true');
     expect((screen.getByRole('switch', { name: '启用 Gemini CLI' }) as HTMLButtonElement).getAttribute('aria-checked')).toBe('false');
-    // 原厂 logo：7 家直装 svg + 2 家别名（claude-acp/codex-acp）= 9；其余 Bot 兜底
-    expect(container.querySelectorAll('.sx-rc-icon .sx-ext-logo svg')).toHaveLength(9);
+    // 原厂 logo：二十家预置全持官方原标（claude-acp/codex-acp 复用同族标）
+    expect(container.querySelectorAll('.sx-rc-icon .sx-ext-logo svg')).toHaveLength(20);
     // 无删除钮（用户裁定）与旧添加面
     expect(screen.queryByLabelText(/删除/)).toBeNull();
     expect(screen.queryByLabelText('从 ACP Registry 添加')).toBeNull();

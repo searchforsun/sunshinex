@@ -51,14 +51,18 @@ describe('presetIdOfEntry entry 对位', () => {
 });
 
 describe('logo 别名与名兜底', () => {
-  it('claude-acp/codex-acp 复用同族 svg（presetLogoOf / presetLogoOfEntry 同出）', () => {
+  it('claude-acp/codex-acp 复用同族 svg；其余 11 家 npx 预置各持官方 svg；表外 id = undefined', () => {
     expect(presetLogoOf('claude-acp')).toBe(svgOf('claude-code'));
     expect(presetLogoOf('codex-acp')).toBe(svgOf('codex'));
     const claudeAcpEntry = { command: 'npx', args: ['-y', '@agentclientprotocol/claude-agent-acp@0.119.2'] };
     expect(presetLogoOfEntry(claudeAcpEntry)).toBe(svgOf('claude-code'));
-    // 无专属 logo 预置 = undefined（调用侧 Bot + 名兜底）
-    expect(presetLogoOf('gemini')).toBeUndefined();
-    expect(presetLogoOfEntry({ command: 'npx', args: ['-y', '@google/gemini-cli@0.74.1', '--acp'] })).toBeUndefined();
+    // 11 家 npx 预置补全官方原标（不再 Bot 兜底）
+    for (const id of ['gemini', 'copilot', 'qwen-code', 'kimi-code', 'cline', 'auggie', 'droid', 'kilo', 'qoder', 'pi-acp', 'minimax-code']) {
+      expect(presetLogoOf(id), id).toBeDefined();
+      expect(presetLogoOf(id), id).not.toBe(svgOf('codex'));
+    }
+    expect(presetLogoOfEntry({ command: 'npx', args: ['-y', '@google/gemini-cli@0.74.1', '--acp'] })).toBe(svgOf('gemini'));
+    expect(presetLogoOf('no-such')).toBeUndefined();
   });
 
   it('13 家 npx 预置名兜底（presetNameOf / presetNameOfEntry）', () => {
@@ -109,6 +113,7 @@ describe('镜像漂移锚（GUI 镜像 ↔ 主仓 EXTERNAL_AGENT_PRESETS 同源�
     for (const [key, preset] of Object.entries(EXTERNAL_AGENT_PRESETS)) {
       expect(presetIdOfEntry(preset)).toBe(key);
       expect(presetNameOf(key)).toBe(preset.name);
+      expect(presetLogoOf(key), `${key} logo`).toBeDefined();
     }
   });
 });

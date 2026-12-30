@@ -34,8 +34,8 @@ import type { ExternalAgentEntryView, ExternalAgentInitializeResultView, Externa
  *
  * **页面即全局**（externalAgents 恒全局档，spec §7）：读恒 settings() 取块，写恒
  * PUT /settings/external-agents/op；无保存回执（2026-12-19 用户裁定，生效告知由 DriftDetector
- * 尾追行承载）。**原厂 logo**：资产 = 官方原标路径（?raw 内联 fill=currentColor 随主题换色），
- * claude-acp←claude-code、codex-acp←codex 别名复用同族 svg，其余 npx 预置 Bot 兜底。
+ * 尾追行承载）。**原厂 logo**：二十家预置全持官方原标（?raw 内联 fill=currentColor 随主题换色；
+ * claude-acp←claude-code、codex-acp←codex 复用同族产品标）。
  */
 export interface ExternalAgentsPaneConn {
   settings(root?: string): Promise<SettingsView>;
