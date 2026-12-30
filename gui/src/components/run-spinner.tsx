@@ -6,7 +6,7 @@ import type { SpinnerPreset } from '../spinner-preset';
 /** 全局运行中/加载中指示器单点：根 data-spinner 或自身 preset 指定外形，缺省转圈环由 .run-spinner 自身渲染。
  *  其余档位共用同一份 SVG 字形并由 CSS 按自身 data-spinner 显隐；切换预设全站同拍换形、零重挂。 */
 
-const TRAIL_PATH = 'M21.6 12 A9.6 5.6 0 1 1 2.4 12 A9.6 5.6 0 1 1 21.6 12';
+const TRAIL_PATH = 'M21.6 12 A9.6 6.2 0 1 1 2.4 12 A9.6 6.2 0 1 1 21.6 12';
 
 const TRAIL_TIPS: ReadonlyArray<{ cls: string; r: number; begin: string; opacity: number }> = [
   { cls: 'sp-trail-glow', r: 5.0, begin: '0s', opacity: 0.14 },
@@ -46,12 +46,12 @@ const MATRIX_DOTS = Array.from({ length: 16 }, (_, i) => {
 const PARTICLE_DOTS: ReadonlyArray<{ x: number; y: number; r: number; delay: string }> = [
   ...[0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => {
     const p = polarPoint(deg, 9.9);
-    const sizes = [1.5, 1.1, 1.35, 1.0, 1.45, 1.15, 1.5, 1.0];
+    const sizes = [1.7, 1.3, 1.55, 1.2, 1.65, 1.35, 1.7, 1.2];
     return { ...p, r: sizes[i]!, delay: `${-(i * 0.17)}s` };
   }),
   ...[22.5, 112.5, 202.5, 292.5].map((deg, i) => {
     const p = polarPoint(deg, 7.1);
-    return { ...p, r: 1.15, delay: `${-(0.5 + i * 0.33)}s` };
+    return { ...p, r: 1.35, delay: `${-(0.5 + i * 0.33)}s` };
   }),
 ];
 
@@ -191,7 +191,7 @@ export function RunSpinner(props: {
         {/* 晶格点阵：4×4 点阵按行扫描点亮、错相位闪烁 */}
         <g className="sp-matrix">
           {MATRIX_DOTS.map((p, i) => (
-            <circle key={i} className="sp-matrix-dot" cx={p.x} cy={p.y} r="1.7" style={{ animationDelay: p.delay }} />
+            <circle key={i} className="sp-matrix-dot" cx={p.x} cy={p.y} r="1.85" style={{ animationDelay: p.delay }} />
           ))}
         </g>
         {/* 双三角叠加：正反三角反向旋转 + 交点脉冲高光 */}
@@ -207,7 +207,7 @@ export function RunSpinner(props: {
           {HEX_SPARKS.map((p, i) => (
             <circle key={i} className="sp-hex-spark" cx={p.x.toFixed(2)} cy={p.y.toFixed(2)} r="1.25" style={{ animationDelay: p.delay }} />
           ))}
-          <circle className="sp-hex-core" cx="12" cy="12" r="1.7" />
+          <circle className="sp-hex-core" cx="12" cy="12" r="1.85" />
         </g>
         {/* 数据流螺旋：短划螺旋从中心向外流动 */}
         <g className="sp-spiral">
@@ -218,7 +218,7 @@ export function RunSpinner(props: {
         </g>
         {/* 极光拖尾：光点沿倾斜椭圆公转，多段光粒渐隐成弯曲光带 */}
         <g className="sp-trail" transform="rotate(-24 12 12)">
-          <ellipse className="sp-trail-orbit" cx="12" cy="12" rx="9.6" ry="5.6" />
+          <ellipse className="sp-trail-orbit" cx="12" cy="12" rx="9.6" ry="6.2" />
           {TRAIL_TIPS.map((part, i) => (
             <circle key={i} className={part.cls} r={part.r} opacity={part.opacity}>
               <animateMotion dur="2s" begin={part.begin} repeatCount="indefinite" path={TRAIL_PATH} />
@@ -229,13 +229,13 @@ export function RunSpinner(props: {
         <g className="sp-gyro">
           <circle className="sp-gyro-halo" cx="12" cy="12" r="5.2" />
           <g transform="rotate(0 12 12)">
-            <g className="sp-gyro-spin a"><ellipse cx="12" cy="12" rx="10.2" ry="4.2" /></g>
+            <g className="sp-gyro-spin a"><ellipse cx="12" cy="12" rx="10.4" ry="4.8" /></g>
           </g>
           <g transform="rotate(60 12 12)">
-            <g className="sp-gyro-spin b"><ellipse cx="12" cy="12" rx="10.2" ry="4.2" /></g>
+            <g className="sp-gyro-spin b"><ellipse cx="12" cy="12" rx="10.4" ry="4.8" /></g>
           </g>
           <g transform="rotate(120 12 12)">
-            <g className="sp-gyro-spin c"><ellipse cx="12" cy="12" rx="10.2" ry="4.2" /></g>
+            <g className="sp-gyro-spin c"><ellipse cx="12" cy="12" rx="10.4" ry="4.8" /></g>
           </g>
           <circle className="sp-gyro-core" cx="12" cy="12" r="2.4" />
         </g>
