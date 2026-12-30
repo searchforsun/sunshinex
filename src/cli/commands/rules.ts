@@ -8,7 +8,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { globalAgentsPath, readGlobalAgentsText, writeGlobalAgents } from '../../harness/context/loader';
-import { msg } from '../../i18n';
+import { msg, userNotice } from '../../i18n';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 import { loadSpecFile } from './spec-file';
@@ -19,10 +19,16 @@ function usage(): string {
   return msg('cli.rules.usage');
 }
 
+/** 用法错：--json 给英文 usage 信封（词库 en 通道=唯一英文来源，语言无关），否则本地化 usage 走 stderr（expose/projects 同款） */
+function invalidArg(json: boolean): number {
+  if (json) return emitError('INVALID_ARG', userNotice('cli.rules.usage').text, true);
+  return emitError('INVALID_ARG', usage(), json);
+}
+
 function getCmd(args: string[]): number {
   const p = parseSubArgs(args, { bool: ['json'] });
   const json = p.flags.json === true;
-  if (p.bad || p.positional.length > 0) return emitError('INVALID_ARG', usage(), json);
+  if (p.bad || p.positional.length > 0) return invalidArg(json);
   const file = globalAgentsPath();
   const content = readGlobalAgentsText() ?? '';
   const exists = fs.existsSync(file);
@@ -37,7 +43,7 @@ function getCmd(args: string[]): number {
 function setCmd(args: string[]): number {
   const p = parseSubArgs(args, { value: ['file', 'spec-file'], bool: ['json', 'consume-spec'] });
   const json = p.flags.json === true;
-  if (p.bad || p.positional.length > 0) return emitError('INVALID_ARG', usage(), json);
+  if (p.bad || p.positional.length > 0) return invalidArg(json);
   const fileFlag = typeof p.flags.file === 'string' ? p.flags.file : undefined;
   const specFlag = typeof p.flags['spec-file'] === 'string' ? p.flags['spec-file'] : undefined;
   // spec §2.2：--spec-file 与逐项旗标（--file）互斥；恰需其一
@@ -70,5 +76,5 @@ export async function runRules(args: string[]): Promise<number> {
   const rest = args.slice(1);
   if (sub === 'get') return getCmd(rest);
   if (sub === 'set') return setCmd(rest);
-  return emitError('INVALID_ARG', usage(), args.includes('--json'));
+  return invalidArg(args.includes('--json'));
 }

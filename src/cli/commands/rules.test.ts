@@ -59,3 +59,31 @@ test('rules 用法错与非法 spec 返回 JSON 错误信封', () => {
     assert.equal(JSON.parse(badSpec.stdout ?? '').code, 'SPEC_INVALID');
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('rules 用法错：--json 信封 message 与语言无关恒英文，人类通道 zh 仍中文 usage', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rulescli-usage-'));
+  try {
+    const env = { ...process.env, HOME: home, SUNSHINEX_USER_CONFIG_DIR: path.join(home, '.sunshinex'), SUNSHINEX_DATA_DIR: path.join(home, 'data'), SUNSHINEX_USER_SKILLS_DIR: path.join(home, 'skills'), SUNSHINEX_GLOBAL_AGENTS: path.join(home, 'cfg'), SUNSHINEX_LANGUAGE: 'en', SUNSHINEX_CLI_SHIM: 'off' };
+    const zhEnv = { ...env, SUNSHINEX_LANGUAGE: 'zh' };
+    // --json 恒英文契约（AGENTS.md §14）：信封 error 取词库 en 通道，en/zh 双语言全等
+    const enGet = spawnSync(process.execPath, [CLI, 'rules', 'get', 'x', '--json'], { encoding: 'utf8', env });
+    assert.equal(enGet.status, 1);
+    const enEnv = JSON.parse(enGet.stdout ?? '') as { ok: boolean; code: string; error: string };
+    assert.equal(enEnv.ok, false);
+    assert.equal(enEnv.code, 'INVALID_ARG');
+    assert.match(enEnv.error, /^usage: sunshinex rules/);
+    const zhGet = JSON.parse(spawnSync(process.execPath, [CLI, 'rules', 'get', 'x', '--json'], { encoding: 'utf8', env: zhEnv }).stdout ?? '') as { code: string; error: string };
+    assert.equal(zhGet.code, 'INVALID_ARG');
+    assert.equal(zhGet.error, enEnv.error);
+    // 入口（未知子命令）走同一 invalidArg 单点，同样恒英文
+    const zhEntry = JSON.parse(spawnSync(process.execPath, [CLI, 'rules', 'no-such-sub', '--json'], { encoding: 'utf8', env: zhEnv }).stdout ?? '') as { error: string };
+    assert.equal(zhEntry.error, enEnv.error);
+    // 人类通道保持本地化：zh stderr 中文 usage（error: 前缀），en stderr 英文 usage
+    const zhHuman = spawnSync(process.execPath, [CLI, 'rules', 'get', 'x'], { encoding: 'utf8', env: zhEnv });
+    assert.equal(zhHuman.status, 1);
+    assert.match(zhHuman.stderr ?? '', /^error: 用法：sunshinex rules/);
+    const enHuman = spawnSync(process.execPath, [CLI, 'rules', 'get', 'x'], { encoding: 'utf8', env });
+    assert.equal(enHuman.status, 1);
+    assert.match(enHuman.stderr ?? '', /^error: usage: sunshinex rules/);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});

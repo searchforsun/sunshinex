@@ -100,3 +100,29 @@ test('prompts set 用法互斥与非法 scope 返回 INVALID_ARG', () => {
     assert.equal(JSON.parse(badScope.stdout ?? '').code, 'INVALID_ARG');
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('prompts 用法错：--json 信封 message 与语言无关恒英文，人类通道 zh 仍中文 usage', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'promptscli-usage-'));
+  try {
+    // --json 恒英文契约（AGENTS.md §14）：信封 error 取词库 en 通道，en/zh 双语言全等
+    const enList = JSON.parse(run(home, ['prompts', 'list', 'x', '--json', '--language=en']).stdout ?? '') as { ok: boolean; code: string; error: string };
+    assert.equal(enList.ok, false);
+    assert.equal(enList.code, 'INVALID_ARG');
+    assert.match(enList.error, /^usage: sunshinex prompts/);
+    const zhList = JSON.parse(run(home, ['prompts', 'list', 'x', '--json', '--language=zh']).stdout ?? '') as { code: string; error: string };
+    assert.equal(zhList.code, 'INVALID_ARG');
+    assert.equal(zhList.error, enList.error);
+    // get（缺槽位）与入口（未知子命令）走同一 invalidArg 单点，同样恒英文
+    const zhGet = JSON.parse(run(home, ['prompts', 'get', '--json', '--language=zh']).stdout ?? '') as { error: string };
+    assert.equal(zhGet.error, enList.error);
+    const zhEntry = JSON.parse(run(home, ['prompts', 'no-such-sub', '--json', '--language=zh']).stdout ?? '') as { error: string };
+    assert.equal(zhEntry.error, enList.error);
+    // 人类通道保持本地化：zh stderr 中文 usage（error: 前缀），en stderr 英文 usage
+    const zhHuman = run(home, ['prompts', 'list', 'x', '--language=zh']);
+    assert.equal(zhHuman.status, 1);
+    assert.match(zhHuman.stderr ?? '', /^error: 用法：sunshinex prompts/);
+    const enHuman = run(home, ['prompts', 'list', 'x', '--language=en']);
+    assert.equal(enHuman.status, 1);
+    assert.match(enHuman.stderr ?? '', /^error: usage: sunshinex prompts/);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});

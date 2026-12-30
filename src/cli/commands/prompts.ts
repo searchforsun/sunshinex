@@ -16,7 +16,7 @@ import type { Scope } from '../../catalog/types';
 import { parseFrontmatterKV } from '../../frontmatter';
 import { PROMPT_SLOTS, promptOverridePath } from '../../harness/prompts/registry';
 import type { PromptSlotId, PromptSlotMode } from '../../harness/prompts/registry';
-import { msg } from '../../i18n';
+import { msg, userNotice } from '../../i18n';
 import { rejectRemoteRoot } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
@@ -26,6 +26,12 @@ export const PROMPTS_FLAG_KEYS: readonly string[] = ['scope', 'root', 'mode', 'c
 
 function usage(): string {
   return msg('cli.prompts.usage');
+}
+
+/** 用法错：--json 给英文 usage 信封（词库 en 通道=唯一英文来源，语言无关），否则本地化 usage 走 stderr（expose/projects 同款） */
+function invalidArg(json: boolean): number {
+  if (json) return emitError('INVALID_ARG', userNotice('cli.prompts.usage').text, true);
+  return emitError('INVALID_ARG', usage(), json);
 }
 
 type ItemTarget = { scope: Scope; root: string | null } | { code: 'INVALID_ARG' | 'UNSUPPORTED_REMOTE_ROOT'; error: string };
@@ -59,7 +65,7 @@ function overrideFileOf(slot: PromptSlotId, scope: Scope, root: string | null): 
 function listCmd(args: string[]): number {
   const p = parseSubArgs(args, { value: ['scope', 'root'], bool: ['json'] });
   const json = p.flags.json === true;
-  if (p.bad || p.positional.length > 0) return emitError('INVALID_ARG', usage(), json);
+  if (p.bad || p.positional.length > 0) return invalidArg(json);
   const rawScope = p.flags.scope;
   const scope = rawScope === undefined ? 'all' : rawScope === 'all' || rawScope === 'global' || rawScope === 'project' ? rawScope : null;
   if (scope === null) return emitError('INVALID_ARG', '--scope must be all|global|project', json);
@@ -94,7 +100,7 @@ function listCmd(args: string[]): number {
 function getCmd(args: string[]): number {
   const p = parseSubArgs(args, { value: ['scope', 'root'], bool: ['json'] });
   const json = p.flags.json === true;
-  if (p.bad || p.positional.length !== 1) return emitError('INVALID_ARG', usage(), json);
+  if (p.bad || p.positional.length !== 1) return invalidArg(json);
   const slot = p.positional[0]!;
   const def = slotDef(slot);
   if (def === undefined) return emitError('NOT_FOUND', `unknown prompt slot: ${slot}`, json);
@@ -121,7 +127,7 @@ function setCmd(args: string[]): number {
     bool: ['json', 'consume-spec'],
   });
   const json = p.flags.json === true;
-  if (p.bad || p.positional.length !== 1) return emitError('INVALID_ARG', usage(), json);
+  if (p.bad || p.positional.length !== 1) return invalidArg(json);
   const slot = p.positional[0]!;
   const target = itemTarget(p.flags);
   if ('error' in target) return emitError(target.code, target.error, json);
@@ -176,7 +182,7 @@ function setCmd(args: string[]): number {
 function deleteCmd(args: string[]): number {
   const p = parseSubArgs(args, { value: ['scope', 'root'], bool: ['json'] });
   const json = p.flags.json === true;
-  if (p.bad || p.positional.length !== 1) return emitError('INVALID_ARG', usage(), json);
+  if (p.bad || p.positional.length !== 1) return invalidArg(json);
   const slot = p.positional[0]!;
   if (slotDef(slot) === undefined) return emitError('NOT_FOUND', `unknown prompt slot: ${slot}`, json);
   const target = itemTarget(p.flags);
@@ -203,5 +209,5 @@ export async function runPrompts(args: string[]): Promise<number> {
   if (sub === 'get') return getCmd(rest);
   if (sub === 'set') return setCmd(rest);
   if (sub === 'delete') return deleteCmd(rest);
-  return emitError('INVALID_ARG', usage(), args.includes('--json'));
+  return invalidArg(args.includes('--json'));
 }
