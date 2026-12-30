@@ -1521,6 +1521,21 @@ export const settingsMessages = defineMessages({
     context: 'Appearance row label and one-sentence description for the UI zoom preference',
     needsDescription: true,
   },
+  'settings.search.cacheDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Settings search index description for the storage pane cache categories row',
+  },
+  'settings.search.paletteDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Settings search index description for the color theme appearance row (pane row splits its description by light/dark mode)',
+  },
+  'settings.search.remoteAddDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Settings search index description for the remote hosts add-host toolbar row',
+  },
   'settings.scope.allProjects': {
     params: {},
     surface: 'label',

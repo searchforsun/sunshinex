@@ -155,19 +155,19 @@ test('--check: tampered manifest count goes red with a diff-style line', () => {
 });
 
 test('--coverage: --file filters the report and manifest.exempt files land in the exempt bucket', () => {
-  // 批14 起 window-shell.tsx 已迁词库（0 对，不进报告）——fixture 换 settings-search.ts：
-  // 词库 BiText 表仍在扫域（SPECIAL_ROWS 等，P4d 辖区），文件级豁免后全部对必须进 exempt 桶
-  // 而非 covered/uncovered（对数动态断言，不钉具体计数）。
+  // fixture 轮换链：批14 window-shell.tsx → P4c 批G settings-search.ts → P4d 批C 起两者均键化
+  // 归零（0 对不进报告）——fixture 换 QueuePanel.tsx（真 t() 位点残余，P4d Task 8 辖区，迁净后
+  // 再轮换）：文件级豁免后全部对必须进 exempt 桶而非 covered/uncovered（对数动态断言，不钉计数）。
   const copy = tempManifest((m) => {
-    m.exempt['gui/src/settings/settings-search.ts'] = 'fix-round test exemption';
+    m.exempt['src/tui/components/QueuePanel.tsx'] = 'fix-round test exemption';
   });
   try {
-    const r = spawn(['--coverage', '--file', 'gui/src/settings/settings-search.ts', '--manifest', copy]);
+    const r = spawn(['--coverage', '--file', 'src/tui/components/QueuePanel.tsx', '--manifest', copy]);
     const out = `${r.stdout}${r.stderr}`;
     assert.equal(r.status, 0, out);
     const report = JSON.parse(r.stdout ?? '{}') as CoverageReport;
-    assert.deepEqual(Object.keys(report.files), ['gui/src/settings/settings-search.ts']);
-    const entry = report.files['gui/src/settings/settings-search.ts'];
+    assert.deepEqual(Object.keys(report.files), ['src/tui/components/QueuePanel.tsx']);
+    const entry = report.files['src/tui/components/QueuePanel.tsx'];
     assert.ok(entry.pairs > 0, 'fixture file must carry at least one extracted pair');
     assert.deepEqual(
       { covered: entry.covered, exempt: entry.exempt, uncovered: entry.uncovered },

@@ -1648,6 +1648,9 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.row.usageStats","params":{},"surface":"label","needsDescription":true,"text":{"en":"Usage stats","zh":"用量统计"},"description":{"en":"Show steps, turns, and token counts in the context popover, run footers, and session cards.","zh":"显示上下文弹层、轮尾与会话卡中的步数、轮次和 tokens 数量。"}},
   {"key":"settings.row.zoom","params":{},"surface":"label","needsDescription":true,"text":{"en":"UI zoom","zh":"界面放缩"},"description":{"en":"Global zoom for fonts / icons / layout","zh":"全局放缩字体/图标/布局"}},
   {"key":"settings.scope.allProjects","params":{},"surface":"label","text":{"en":"All projects","zh":"全部项目"},"description":{}},
+  {"key":"settings.search.cacheDesc","params":{},"surface":"description","text":{"en":"Identified cache categories with sizes","zh":"已识别的缓存分类与占用"},"description":{}},
+  {"key":"settings.search.paletteDesc","params":{},"surface":"description","text":{"en":"Colors of the interface","zh":"界面配色"},"description":{}},
+  {"key":"settings.search.remoteAddDesc","params":{},"surface":"description","text":{"en":"Manage SSH hosts for remote workspaces","zh":"管理远程工作区可连接的 SSH 主机"},"description":{}},
   {"key":"settings.skills.aria.load","params":{"id":"string"},"surface":"label","text":{"en":"Load skill {id}","zh":"加载技能 {id}"},"description":{}},
   {"key":"settings.skills.filter.all","params":{},"surface":"label","text":{"en":"All sources","zh":"全部来源"},"description":{}},
   {"key":"settings.skills.hint.envLocked","params":{},"surface":"description","text":{"en":"Set via exported SUNSHINEX_DISABLED_SKILLS env (read-only here)","zh":"该键被导出环境变量覆盖,此处只读"},"description":{}},
@@ -2407,11 +2410,11 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tui.help.line.goal","params":{},"surface":"tui","text":{"en":"  /goal          run the verify-fix loop: /goal <goal>","zh":"  /goal          运行完整验收修正环：/goal <目标>"},"description":{}},
   {"key":"tui.help.line.help","params":{},"surface":"tui","text":{"en":"  /help          show this list","zh":"  /help          本清单"},"description":{}},
   {"key":"tui.help.line.init","params":{},"surface":"tui","text":{"en":"  /init          analyze & write AGENTS.md","zh":"  /init          分析生成/完善 AGENTS.md"},"description":{}},
+];
+const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tui.help.line.kb-index","params":{},"surface":"tui","text":{"en":"  /kb-index [dir] build the knowledge-base index (md/txt, billed embedding)","zh":"  /kb-index [目录] 构建知识库索引（md/txt，走计费 embedding）"},"description":{}},
   {"key":"tui.help.line.mcp","params":{},"surface":"tui","text":{"en":"  /mcp           MCP servers panel: list / enable|disable|approve|deny <name>","zh":"  /mcp           MCP 服务器面板：清单/启停/批准/拒绝"},"description":{}},
   {"key":"tui.help.line.memory","params":{},"surface":"tui","text":{"en":"  /memory        list persistent memories","zh":"  /memory        列出持久记忆"},"description":{}},
-];
-const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tui.help.line.memory-add","params":{},"surface":"tui","text":{"en":"  /memory-add    add a memory: /memory-add <text>","zh":"  /memory-add    添加记忆：/memory-add <内容>"},"description":{}},
   {"key":"tui.help.line.memory-gc","params":{},"surface":"tui","text":{"en":"  /memory-gc     consolidate memories now","zh":"  /memory-gc     立即整理记忆"},"description":{}},
   {"key":"tui.help.line.memory-off","params":{},"surface":"tui","text":{"en":"  /memory-off    disable memory for this session","zh":"  /memory-off    本会话关闭持久记忆"},"description":{}},

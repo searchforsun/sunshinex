@@ -13242,6 +13242,30 @@
         "text": "全部项目"
       }
     },
+    "settings.search.cacheDesc": {
+      "en": {
+        "text": "Identified cache categories with sizes"
+      },
+      "zh": {
+        "text": "已识别的缓存分类与占用"
+      }
+    },
+    "settings.search.paletteDesc": {
+      "en": {
+        "text": "Colors of the interface"
+      },
+      "zh": {
+        "text": "界面配色"
+      }
+    },
+    "settings.search.remoteAddDesc": {
+      "en": {
+        "text": "Manage SSH hosts for remote workspaces"
+      },
+      "zh": {
+        "text": "管理远程工作区可连接的 SSH 主机"
+      }
+    },
     "settings.skills.aria.load": {
       "en": {
         "text": "Load skill {id}"

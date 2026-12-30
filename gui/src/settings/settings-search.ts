@@ -29,40 +29,17 @@ export interface SettingsSearchItem {
   readonly keys?: readonly string[];
 }
 
-/** 外观类特殊行(非 settings 键,标签/说明与 settings-rows.tsx 同文) */
-const SPECIAL_ROWS: Record<string, { label: BiText; desc: BiText }> = {
-  theme: {
-    label: { en: 'Interface theme', zh: '界面主题' },
-    desc: { en: 'App theme color scheme: follow system / light / dark', zh: '应用界面的主题配色' },
-  },
-  zoom: {
-    label: { en: 'UI zoom', zh: '界面放缩' },
-    desc: { en: 'Global zoom for fonts / icons / layout', zh: '全局放缩字体/图标/布局' },
-  },
-  palette: {
-    label: { en: 'Color theme', zh: '配色主题' },
-    desc: { en: 'Colors of the interface', zh: '界面配色' },
-  },
-  font: {
-    label: { en: 'UI font', zh: '界面字体' },
-    desc: { en: 'Font family and typography rhythm for interface text', zh: '界面文字的字族与排版节奏' },
-  },
-  codefont: {
-    label: { en: 'Code font', zh: '代码字体' },
-    desc: { en: 'Monospace font family for code blocks, previews and terminal', zh: '代码块、预览与终端的等宽字族' },
-  },
-  bubbletheme: {
-    label: { en: 'Bubble theme', zh: '气泡主题' },
-    desc: { en: 'User message bubble style (follows light/dark interface theme)', zh: '用户消息气泡主题（跟随界面主题自动切换）' },
-  },
-  codetheme: {
-    label: { en: 'Code theme', zh: '代码主题' },
-    desc: { en: 'Code block and diff colors (follows light/dark interface theme)', zh: '代码块与 diff 配色（跟随界面主题自动切换）' },
-  },
-  appbackground: {
-    label: { en: 'Background image', zh: '背景图片' },
-    desc: { en: 'Global bottom background image with adjustable opacity; presets or custom upload', zh: '全局底层背景图片，可调节透明度；支持预置图与自定义上传' },
-  },
+/** 外观类特殊行(非 settings 键,settings-rows.tsx 行组件同源词库键;palette 正文按亮/暗分
+ *  描述,检索面另立中性键 settings.search.paletteDesc) */
+const SPECIAL_ROW_KEYS: Record<string, { label: MessageKey; desc?: MessageKey }> = {
+  theme: { label: 'settings.row.theme' },
+  zoom: { label: 'settings.row.zoom' },
+  palette: { label: 'settings.row.palette', desc: 'settings.search.paletteDesc' },
+  font: { label: 'settings.row.font' },
+  codefont: { label: 'settings.row.codeFont' },
+  bubbletheme: { label: 'settings.row.bubbleTheme' },
+  codetheme: { label: 'settings.row.codeTheme' },
+  appbackground: { label: 'settings.row.appBackground' },
 };
 
 /** 词库 key → 双语对(entryTexts 直读注册表,不随当前语言;缺条目回落 key 自身) */
@@ -125,13 +102,14 @@ function buildIndex(): SettingsSearchItem[] {
         [group.appBackgroundRow, 'appbackground'],
       ] as const) {
         if (flag !== true) continue;
-        const s = SPECIAL_ROWS[key]!;
-        out.push({ id: `row:${pane.id}:${key}`, pane: pane.id, paneTitle, row: key, label: s.label, desc: s.desc });
+        const s = SPECIAL_ROW_KEYS[key]!;
+        const rt = rowTextsOf(s.label);
+        out.push({ id: `row:${pane.id}:${key}`, pane: pane.id, paneTitle, row: key, label: rt.label, desc: s.desc !== undefined ? biTextOf(s.desc) : rt.desc });
       }
     }
   }
   // ②b 存储页行(StoragePane 自绘行,非 SETTINGS_PANES 字段;锚=data-setting-key)
-  const storageTitle = PANE_TITLES.get('storage') ?? { en: 'Storage', zh: '存储' };
+  const storageTitle = PANE_TITLES.get('storage') ?? biTextOf('settings.nav.storage');
   const rd = rowTextsOf('settings.key.archiveRetentionDays');
   out.push({ id: 'row:storage:archiveRetentionDays', pane: 'storage', paneTitle: storageTitle, row: 'archiveRetentionDays', label: rd.label, desc: rd.desc });
   out.push({
@@ -139,25 +117,25 @@ function buildIndex(): SettingsSearchItem[] {
     pane: 'storage',
     paneTitle: storageTitle,
     row: 'cache',
-    label: { en: 'Clear cache', zh: '清理缓存' },
-    desc: { en: 'Identified cache categories with sizes', zh: '已识别的缓存分类与占用' },
+    label: biTextOf('shell.tray.clearCache'),
+    desc: biTextOf('settings.search.cacheDesc'),
   });
   // ②c 通道行撤除:通道管理面迁远程访问弹窗右列,设置搜索不再索引该 pane
   // ②d 远程主机行(remote-workspace-ssh Task 13):管理面无 settings 语义键——面板级条目已随
   //   SETTINGS_GROUPS 同源入索引(①);「添加远程主机」行锚工具栏钮(data-setting-key=remote.add)
-  const remoteTitle = PANE_TITLES.get('remote') ?? { en: 'Remote hosts', zh: '远程主机' };
+  const remoteTitle = PANE_TITLES.get('remote') ?? biTextOf('settings.nav.remote');
   out.push({
     id: 'row:remote:add',
     pane: 'remote',
     paneTitle: remoteTitle,
     row: 'remote.add',
-    label: { en: 'Add remote host', zh: '添加远程主机' },
-    desc: { en: 'Manage SSH hosts for remote workspaces', zh: '管理远程工作区可连接的 SSH 主机' },
+    label: biTextOf('remote.host.title.add'),
+    desc: biTextOf('settings.search.remoteAddDesc'),
   });
   // ③ 快捷键行(注册表轮:动作行自 shortcuts 注册表,键位显**默认档**——索引
   // 模块级只读构造一次,改键后的生效档以设置页为准;静态说明行自 STATIC_SHORTCUT_GROUPS;
   // 行锚与 ShortcutsPane data-setting-key 同串,点击开快捷键页并滚到该行)
-  const shortcutsTitle = PANE_TITLES.get('shortcuts') ?? { en: 'Shortcuts', zh: '快捷键' };
+  const shortcutsTitle = PANE_TITLES.get('shortcuts') ?? biTextOf('settings.nav.shortcuts');
   for (const def of SHORTCUT_DEFS) {
     out.push({
       id: `shortcut:${def.id}`,
