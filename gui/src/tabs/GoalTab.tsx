@@ -164,7 +164,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
         >
           <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
         </button>
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search goals...', '搜索目标...')} ariaLabel={t('Search goals', '搜索目标')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search goals', '搜索目标')} ariaLabel={t('Search goals', '搜索目标')} />
       </div>
       <div className="goal-cards" aria-label="goal cards">
         {list.length === 0 && (

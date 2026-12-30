@@ -196,7 +196,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
             ref={inputRef}
             autoFocus
             value={query}
-            placeholder={t('Search projects, sessions, settings, actions...', '搜索项目、会话、设置项、操作...')}
+            placeholder={t('Search projects, sessions, settings, actions', '搜索项目、会话、设置项、操作')}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {

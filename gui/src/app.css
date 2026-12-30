@@ -1654,7 +1654,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 
 /* ===== G10-C5 设置页 Codex 同构(居中窄列/行式=标题+描述+右控件/分组 nav) ===== */.sx-settings-body { max-width: var(--chat-max, 720px); margin: 0 auto; width: 100%; } /* 2026-11-17 用户裁定「设置内容宽度像正文输入框一样动态调最大宽」:复用 .sx-main 的 --chat-max 阶梯限宽(同源同变量,随窗口/拖宽即时跟) */.sx-settings-group { padding: 10px 12px 2px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-settings-group-items { list-style: none; margin: 0; padding: 0; }.sx-setting-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 10px 0; }.sx-setting-row + .sx-setting-row { border-top: 1px solid var(--border-subtle); }.sx-setting-main { min-width: 0; }.sx-setting-title { display: flex; align-items: center; gap: 6px; }.sx-setting-desc { margin: 2px 0 0; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-setting-input { width: 240px; flex: none; }select.sx-setting-select { width: 240px; }
 
-/* ===== G10-C6 右栏两面板(后台任务/记忆) ===== */.insight-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 8px max(8px, calc((100% - var(--tab-content-max)) / 2)); overflow: auto; } /* 2026-11-10 用户裁定:左右 12→4 增大使用面积,左对齐页签条图标、右对称(终端/浏览器/文件/辅助对话不入此容器) */ /* 2026-10-31 用户裁定「边距拓展」:水平 10→12px 与 todo-cards 原边距同宽 */.insight-tab > .todo-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; gap: 8px; }
+/* ===== G10-C6 右栏两面板(后台任务/记忆) ===== */.insight-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 12px max(8px, calc((100% - var(--tab-content-max)) / 2)); overflow: auto; } /* 2026-11-10 用户裁定:左右 12→4 增大使用面积,左对齐页签条图标、右对称(终端/浏览器/文件/辅助对话不入此容器) */ /* 2026-10-31 用户裁定「边距拓展」:水平 10→12px 与 todo-cards 原边距同宽 */.insight-tab > .todo-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; gap: 8px; }
 .sx-list-search { flex: 1 1 auto; min-width: 0; margin: 0; }
 .sx-list-search .sx-search-input-wrap { flex: 1 1 auto; min-width: 0; height: var(--sidebar-search-h); padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
 .sx-list-search .sx-search-input-wrap button { display: inline-flex; align-items: center; color: var(--fg-icon); }
@@ -1888,7 +1888,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 .sx-search-glyph { flex: none; color: var(--fg-tertiary); }
 .sx-search-input-wrap input {
   flex: 1; min-width: 0; background: transparent; color: var(--fg);
-  border: none; padding: 0; font-size: calc(14px * var(--fz)); outline: none;
+  border: none; padding: 0; font: calc(14px * var(--fz)) var(--font-ui); outline: none;
 }
 .sx-search-input-wrap input::placeholder { color: var(--fg-tertiary); } /* 旧 sx-setting-input 同档(2657 行先例) */
 /* 左右内距加宽（2026-11-28 十八轮「窄边框下加宽一下左右两侧,不要离边框这么远」） */
@@ -5398,7 +5398,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-artifacts-kind { color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 2026-11-14 用户裁定:desc 限长省略不换行 */
 
 /* ===== 产物库页签(2026-11-12 spec §6):行式列表,Files 页同密度 ===== */
-.sx-artifacts-page { height: 100%; overflow-y: auto; padding: 12px max(14px, calc((100% - var(--tab-content-max)) / 2)); display: flex; flex-direction: column; gap: 8px; }
+.sx-artifacts-page { height: 100%; overflow-y: auto; padding: 12px max(8px, calc((100% - var(--tab-content-max)) / 2)); display: flex; flex-direction: column; gap: 8px; }
 .sx-artifacts-empty { color: var(--fg-tertiary); font-size: calc(14px * var(--fz)); padding: 24px 4px; }
 .sx-artifacts-link { border: none; background: transparent; color: var(--fg-tertiary); cursor: pointer; font-size: calc(14px * var(--fz)); padding: 2px 6px; border-radius: var(--radius-sm); margin-left: auto; } /* 灰字降存在感,hover 升主文字色(2026-11-14 用户裁定,去箭头/去 hover 底) */
 .sx-artifacts-link:hover { color: var(--fg); }
@@ -6012,7 +6012,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* 群聊右侧双面板停靠态最小宽放宽到容得下顶栏三图标簇；左菜单让位后群页 100% 已不含菜单宽，
    max-width 不再二次减 --menu-occ（旧双扣致主对话永远到不了最小宽、拖宽被 CSS 上限卡死） */
 .sx-group-page .sx-sidebar { min-width: var(--group-side-min, 360px); max-width: calc(100% - var(--main-min-w, 340px)); }
-.sx-group-sunx-panel .insight-tab { flex: 1; min-height: 0; padding: 8px max(6px, calc((100% - var(--tab-content-max)) / 2)); }
+.sx-group-sunx-panel .insight-tab { flex: 1; min-height: 0; padding: 12px max(6px, calc((100% - var(--tab-content-max)) / 2)); }
 .sx-group-sunx-panel .sx-sunxboard-grid { grid-template-columns: 1fr; padding: 2px 6px 4px; }
 .sx-group-sunx-panel .sx-sunxboard-card { max-width: none; }
 /* 编辑群名（2026-11-28 四轮裁定「和编辑会话名一致,不要前缀图标」）：裸输入框全宽 */
@@ -6128,7 +6128,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
    左缘边界对齐普通会话右栏（2026-11-27 二轮裁定）；2026-11-28 三轮：头行顶置(.sx-panel-head)
    + 空态居中（无匹配消息/输入关键词查询提示都垂直水平居中） */
 .sx-group-search { width: var(--sb-w, 420px); border-left: 1px solid var(--border); background: var(--surface); }
-.sx-group-search-bar { flex: none; display: flex; align-items: center; padding: 8px max(8px, calc((100% - var(--tab-content-max)) / 2)); }
+.sx-group-search-bar { flex: none; display: flex; align-items: center; padding: 12px max(8px, calc((100% - var(--tab-content-max)) / 2)) 8px; }
 /* 2026-12-02 用户复核轮「颜色应该是接近白色」「查找图标在内部最左侧,和全局搜索一致」：
    查询行改用全局搜索同款输入行皮肤(.sx-search-input-wrap=放大镜框内左缘+裸输入,
    底 surface-under 亮色近白,hover/focus 描边加深同口径)——旧外置图标行+

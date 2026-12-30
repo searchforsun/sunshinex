@@ -412,7 +412,7 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
         </button>
       )}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search agent teams...', '搜索智能体团队...')} ariaLabel={t('Search agent teams', '搜索智能体团队')} />
+      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search agent teams', '搜索智能体团队')} ariaLabel={t('Search agent teams', '搜索智能体团队')} />
     </div>
   );
   useEffect(() => {

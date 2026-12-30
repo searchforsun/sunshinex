@@ -723,7 +723,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
             ref={hitInputRef}
             aria-label="filter files"
             value={filter}
-            placeholder={t('Search files...', '搜索文件...')}
+            placeholder={t('Search files', '搜索文件')}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {

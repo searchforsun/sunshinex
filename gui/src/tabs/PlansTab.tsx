@@ -37,7 +37,7 @@ export function PlansTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search plans...', '搜索计划...')} ariaLabel={t('Search plans', '搜索计划')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search plans', '搜索计划')} ariaLabel={t('Search plans', '搜索计划')} />
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {data !== null && data.length === 0 && (

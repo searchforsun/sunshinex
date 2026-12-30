@@ -59,7 +59,7 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
     <div className="sx-artifacts-page">
       <div className="insight-bar">
         <TabRefreshButton onClick={refresh} fetching={refreshing} />
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search artifacts...', '搜索产物...')} ariaLabel={t('Search artifacts', '搜索产物')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search artifacts', '搜索产物')} ariaLabel={t('Search artifacts', '搜索产物')} />
       </div>
       {error !== '' && <div className="sx-artifacts-empty">{error}</div>}
       {error === '' && items === null && <div className="sx-artifacts-empty">{t('Loading...', '加载中...')}</div>}
