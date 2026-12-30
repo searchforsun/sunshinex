@@ -130,11 +130,13 @@ describe('localizeNotice /compact 族（P4a：表行撤除，sidecar 词库通�
 describe('localizeNotice /context 构成回执', () => {
   it('/context 整块:头/明细标签/尾总量全本地化(2026-11-28 八轮「不要一边英文一边中文」)', () => {
     const md = 'Context breakdown:\nstable segment: 1200 (30%)\ninstructions: 10 (1%)\nsubagents: 5 (0%)\nchain: 2800 (69%)\ntotal 4000 / 200000';
-    expect(localizeNotice(md)).toBe('上下文构成：\n稳定段: 1200 (30%)\n指令: 10 (1%)\n子智能体: 5 (0%)\n主链: 2800 (69%)\n合计 4000 / 200000');
+    // 标签 zh 期望随 P4d 批D 术语统一轮换(稳定段→系统提示/指令→指令正文/主链→历史对话——
+    // CTX_LABELS zh 值与 chat.ctx.* 词库值一字不差,i18n-notice.ts 同批同步)
+    expect(localizeNotice(md)).toBe('上下文构成：\n系统提示: 1200 (30%)\n指令正文: 10 (1%)\n子智能体: 5 (0%)\n历史对话: 2800 (69%)\n合计 4000 / 200000');
   });
 
   it('/context 无 total 尾行的形态:前缀兜底保正文不吞(标签仍映射)', () => {
-    expect(localizeNotice('Context breakdown:\nstable segment: 10 (100%)')).toBe('上下文构成：\n稳定段: 10 (100%)');
+    expect(localizeNotice('Context breakdown:\nstable segment: 10 (100%)')).toBe('上下文构成：\n系统提示: 10 (100%)');
   });
 });
 

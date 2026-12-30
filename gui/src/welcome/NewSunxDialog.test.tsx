@@ -90,7 +90,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
     render(<Harness conn={conn} />);
     const create = screen.getByRole('button', { name: bi('Create', '创建') }) as HTMLButtonElement;
     expect(create.disabled).toBe(true); // 空名禁提交
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '编排者甲' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '编排者甲' } });
     expect(create.disabled).toBe(false); // charter 可空
   });
 
@@ -99,7 +99,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
     const conn = makeConn();
     const first = render(<Harness conn={conn} />);
     await screen.findByText(bi('Default workspace', '默认工作区')); // 锚异步落地后再出牌( picked 回源时序 )
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '  编排者甲  ' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '  编排者甲  ' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(conn.newSession).toHaveBeenCalledTimes(1));
     expect(conn.newSession).toHaveBeenCalledWith('D:/tmp/sunshinex-default', undefined, undefined, undefined, {
@@ -114,7 +114,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
     const conn2 = makeConn();
     render(<Harness conn={conn2} />);
     await screen.findByText(bi('Default workspace', '默认工作区'));
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '乙' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '乙' } });
     fireEvent.change(screen.getByLabelText(bi('Charter', '品性')), { target: { value: 'Be terse. Ship small.' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(conn2.newSession).toHaveBeenCalledTimes(1));
@@ -130,7 +130,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
     const onOpenSession = vi.fn();
     render(<Harness conn={conn} onOpenSession={onOpenSession} />);
     await screen.findByText(bi('Default workspace', '默认工作区'));
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '甲' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '甲' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(onOpenSession).toHaveBeenCalledWith('sx-new-1', 'D:/tmp/sunshinex-default'));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New Sunx' })).toBeNull()); // 关弹窗
@@ -156,7 +156,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
         }),
     );
     render(<Harness conn={conn} />);
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '甲' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '甲' } });
     const create = screen.getByRole('button', { name: bi('Create', '创建') }) as HTMLButtonElement;
     fireEvent.click(create);
     await waitFor(() => expect(create.disabled).toBe(true)); // 提交中禁用
@@ -175,7 +175,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
         }),
     );
     render(<Harness conn={conn} />);
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '甲' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '甲' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() =>
       expect((screen.getByRole('button', { name: bi('Creating…', '创建中…') }) as HTMLButtonElement).disabled).toBe(true),
@@ -193,7 +193,7 @@ describe('NewSunxDialog(新建 Sunx 弹窗:姓名/工作目录/品性三元组)'
   it('失败:错误示出(role=alert),弹窗停留可改再提交', async () => {
     const conn = makeConn(() => Promise.reject(new Error('/session/new -> 400')));
     render(<Harness conn={conn} />);
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '甲' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '甲' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     expect(await screen.findByRole('alert')).toBeDefined();
     expect(screen.getByRole('dialog', { name: 'New Sunx' })).toBeDefined(); // 停留
@@ -254,7 +254,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     expect(menu).toBeDefined();
     fireEvent.click(screen.getByRole('menuitem', { name: 'shared-p' })); // 选非默认行
     expect(screen.queryByRole('menu')).toBeNull(); // 选中即收
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '丙' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '丙' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() =>
       expect(conn.newSession).toHaveBeenCalledWith('D:/w/shared-p', undefined, undefined, undefined, { kind: 'sunx', name: '丙' }),
@@ -287,7 +287,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     // 创建=登记链:{path} 注册(注册面不收 name;basename 名零补链)→ onConfirm(root) 回抛收编
     await waitFor(() => expect(conn.createWorkspace).toHaveBeenCalledWith({ path: 'D:/new-dir' }));
     await waitFor(() => expect(screen.getByText((c) => c.includes('new-dir'))).toBeDefined()); // 选择条统一样式(2026-12-07):设备段 · basename
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '丁' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '丁' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() =>
       expect(conn.newSession).toHaveBeenCalledWith('D:/new-dir', undefined, undefined, undefined, { kind: 'sunx', name: '丁' }),
@@ -310,7 +310,7 @@ describe('NewSunxDialog 工作目录(sunx P2 2026-11-15 改版:欢迎页下拉�
     expect(within(menu).getByRole('menuitem', { name: bi('Default workspace', '默认工作区') }).querySelector('svg')).not.toBeNull();
     fireEvent.click(remRow); // 选中远程工作区(确认链零改口)
     expect(screen.queryByRole('menu')).toBeNull();
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '戊' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '戊' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() =>
       // 载荷 root=ssh:// URI 原样透传(T6/T7 链;daemon createSession/注册已支持)
@@ -354,7 +354,7 @@ describe('NewSunxDialog 写入默认品性(2026-12-16 用户裁定:模板独立�
     await new Promise((r) => setTimeout(r, 0)); // 空清单应答沉降
     expect(screen.queryByRole('button', { name: 'Insert default charter' })).toBeNull(); // 无模板=钮隐藏
     // 表单不被阻塞:填名照常可提交
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '甲' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '甲' } });
     expect((screen.getByRole('button', { name: bi('Create', '创建') }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -366,7 +366,7 @@ describe('NewSunxDialog 写入默认品性(2026-12-16 用户裁定:模板独立�
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Insert default charter' })).toBeNull(); // 失败=无模板态(钮隐藏)
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '乙' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '乙' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(conn.newSession).toHaveBeenCalledTimes(1)); // 主流程照常
   });
@@ -380,10 +380,10 @@ describe('NewSunxDialog 写入默认品性(2026-12-16 用户裁定:模板独立�
     }));
     render(<Harness conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Insert default charter' }));
-    expect((screen.getByLabelText(bi('Name', '姓名')) as HTMLInputElement).value).toBe(''); // 姓名不受模板影响
+    expect((screen.getByLabelText(bi('Name', '名称')) as HTMLInputElement).value).toBe(''); // 名称不受模板影响
     expect((screen.getByLabelText(bi('Charter', '品性')) as HTMLTextAreaElement).value).toBe('Be terse.\nShip small.');
     // 用户改后以改后为准:回填只是播种,非锁定
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '改编者' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '改编者' } });
     fireEvent.change(screen.getByLabelText(bi('Charter', '品性')), { target: { value: '改后章程' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(conn.newSession).toHaveBeenCalledTimes(1));
@@ -475,7 +475,7 @@ describe('NewSunxDialog 编辑模式(2026-11-15 用户裁定「编辑 Sunx 复�
     (conn.sessionCharter as ReturnType<typeof vi.fn>).mockResolvedValue({ text: '出生章程', charterRev: 3 });
     render(<EditHarness conn={conn} />);
     expect(screen.getByRole('dialog', { name: 'Edit Sunx' })).toBeDefined();
-    expect((screen.getByLabelText(bi('Name', '姓名')) as HTMLInputElement).value).toBe('旧名');
+    expect((screen.getByLabelText(bi('Name', '名称')) as HTMLInputElement).value).toBe('旧名');
     // 工作目录=禁用条,显示出生根 basename,点击不弹层(禁用零副作用)
     const bar = screen.getByRole('button', { name: bi('Workspace project', '工作区项目') }) as HTMLButtonElement;
     expect(bar.disabled).toBe(true);
@@ -495,7 +495,7 @@ describe('NewSunxDialog 编辑模式(2026-11-15 用户裁定「编辑 Sunx 复�
     const onClose = vi.fn();
     render(<EditHarness conn={conn} onEdited={onEdited} onClose={onClose} />);
     await waitFor(() => expect((screen.getByLabelText(bi('Charter', '品性')) as HTMLTextAreaElement).value).toBe('出生章程'));
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '新名' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '新名' } });
     fireEvent.change(screen.getByLabelText(bi('Charter', '品性')), { target: { value: '改后章程' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Save', '保存') }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -522,12 +522,12 @@ describe('NewSunxDialog 编辑模式(2026-11-15 用户裁定「编辑 Sunx 复�
     const conn = makeConn();
     (conn.sessionCharter as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('404'));
     const r = render(<EditHarness conn={conn} />);
-    await waitFor(() => expect((screen.getByLabelText(bi('Name', '姓名')) as HTMLInputElement).value).toBe('旧名'));
+    await waitFor(() => expect((screen.getByLabelText(bi('Name', '名称')) as HTMLInputElement).value).toBe('旧名'));
     // 失败态:错误行 + textarea 锁 + 保存禁(改名也被拦——品性未回源不能半提交)
     expect(screen.getByRole('alert')).not.toBeNull();
     expect((screen.getByLabelText(bi('Charter', '品性')) as HTMLTextAreaElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: bi('Save', '保存') }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '只改名' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '只改名' } });
     expect((screen.getByRole('button', { name: bi('Save', '保存') }) as HTMLButtonElement).disabled).toBe(true);
     expect(conn.renameSession).not.toHaveBeenCalled();
     expect(conn.editCharter).not.toHaveBeenCalled();

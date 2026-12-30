@@ -344,7 +344,7 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
     }
     if (meta.kind === 'sunx') {
       const g = groupById(meta.groupId ?? '');
-      return { title, kind: 'sunx', parent: g?.name ?? (meta.groupId ?? 'SUNX'), platform: '' };
+      return { title, kind: 'sunx', parent: g?.name ?? (meta.groupId ?? 'Sunx'), platform: '' };
     }
     return { title, kind: 'project', parent: wsName, platform: '' };
   });

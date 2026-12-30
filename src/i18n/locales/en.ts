@@ -1410,7 +1410,7 @@ const en = {
   'schedule.summary.monthN': 'Every {every} mo on {days} at {time}',
   'schedule.summary.week1': 'Every 1 w on {days} at {time}',
   'schedule.summary.weekN': 'Every {every} w on {days} at {time}',
-  'schedule.target.sunx': 'SUNX',
+  'schedule.target.sunx': 'Sunx',
   'schedule.title.edit': 'Edit scheduled task',
   'schedule.title.new': 'New scheduled task',
   'schedule.title.page': 'Scheduled tasks',

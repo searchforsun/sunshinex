@@ -133,7 +133,7 @@ export function useSessionPicks(conn: SessionPicksConn | null, currentJournalId?
             ...(r.file !== undefined && r.file !== '' ? { file: r.file } : {}),
             ...(r.root !== undefined ? { root: r.root } : {}),
           },
-          source: gName !== undefined && gName !== '' ? `SUNX · ${gName}` : 'SUNX',
+          source: gName !== undefined && gName !== '' ? `Sunx · ${gName}` : 'Sunx',
           updatedAt: r.updatedAt,
         });
       }

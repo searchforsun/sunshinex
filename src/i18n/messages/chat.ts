@@ -452,12 +452,12 @@ export const chatMessages = defineMessages({
   'chat.ctx.chain': {
     params: {},
     surface: 'label',
-    context: 'Context ring segment name for the persisted session chain',
+    context: 'Context ring segment name for the conversation history',
   },
   'chat.ctx.compacted': {
     params: {},
     surface: 'label',
-    context: 'Context ring segment name for compacted-away history',
+    context: 'Context ring segment name for the compaction summary of earlier history',
   },
   'chat.ctx.details': {
     params: {},
@@ -467,7 +467,7 @@ export const chatMessages = defineMessages({
   'chat.ctx.instructions': {
     params: {},
     surface: 'label',
-    context: 'Context ring segment name for the frozen instruction snapshot',
+    context: 'Context ring segment name for the frozen instructions body',
   },
   'chat.ctx.label': {
     params: {},
@@ -487,12 +487,12 @@ export const chatMessages = defineMessages({
   'chat.ctx.skills': {
     params: {},
     surface: 'label',
-    context: 'Context ring segment name for the injected skills snapshot',
+    context: 'Context ring segment name for the injected skills',
   },
   'chat.ctx.system': {
     params: {},
     surface: 'label',
-    context: 'Context ring segment name for the system segment',
+    context: 'Context ring segment name for the system prompt (stable segment)',
   },
   'chat.ctx.teams': {
     params: {},

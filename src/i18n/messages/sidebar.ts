@@ -435,7 +435,7 @@ export const sidebarMessages = defineMessages({
   'sidebar.section.sunx': {
     params: {},
     surface: 'label',
-    context: 'Search results section head and category chip for SUNX sessions',
+    context: 'Search results section head and category chip for Sunx sessions',
   },
   'sidebar.session.createdAt': {
     params: { time: 'string' },

@@ -2066,7 +2066,7 @@
         "text": "Chain"
       },
       "zh": {
-        "text": "会话链"
+        "text": "历史对话"
       }
     },
     "chat.ctx.compacted": {
@@ -2074,7 +2074,7 @@
         "text": "Compacted"
       },
       "zh": {
-        "text": "压缩块"
+        "text": "压缩摘要"
       }
     },
     "chat.ctx.details": {
@@ -2090,7 +2090,7 @@
         "text": "Instructions"
       },
       "zh": {
-        "text": "指令快照"
+        "text": "指令正文"
       }
     },
     "chat.ctx.label": {
@@ -2122,7 +2122,7 @@
         "text": "Skills"
       },
       "zh": {
-        "text": "技能快照"
+        "text": "技能注入"
       }
     },
     "chat.ctx.system": {
@@ -2130,7 +2130,7 @@
         "text": "System"
       },
       "zh": {
-        "text": "系统段"
+        "text": "系统提示"
       }
     },
     "chat.ctx.teams": {
@@ -7028,7 +7028,7 @@
         "text": "New Sunx"
       },
       "zh": {
-        "text": "新建 SUNX"
+        "text": "新建 Sunx"
       }
     },
     "group.menu.rename": {
@@ -10562,10 +10562,10 @@
     },
     "schedule.target.sunx": {
       "en": {
-        "text": "SUNX"
+        "text": "Sunx"
       },
       "zh": {
-        "text": "SUNX"
+        "text": "Sunx"
       }
     },
     "schedule.title.edit": {
@@ -14615,7 +14615,7 @@
         "text": "SUNX"
       },
       "zh": {
-        "text": "SUNX"
+        "text": "Sunx"
       }
     },
     "sidebar.session.createdAt": {
@@ -21766,7 +21766,7 @@
         "text": "Name"
       },
       "zh": {
-        "text": "姓名"
+        "text": "名称"
       }
     },
     "welcome.newSunx.filter.groups": {

@@ -630,7 +630,7 @@ describe('ProjectMenu 新建 Sunx 入口(sunx P1 Task 6;2026-11-15 提为顶部�
     expect(await screen.findByRole('dialog', { name: 'New Sunx' })).toBeDefined();
     // 缺省锚:工作区清单(p1/p2/harness-x)无 sunshinex-default 行 → 字面 'default'
     expect(screen.getByText(/^(?:Default workspace|默认工作区)$/)).toBeDefined(); // hook 锚字面 'default' 显示名
-    fireEvent.change(screen.getByLabelText(bi('Name', '姓名')), { target: { value: '编排者' } });
+    fireEvent.change(screen.getByLabelText(bi('Name', '名称')), { target: { value: '编排者' } });
     fireEvent.click(screen.getByRole('button', { name: bi('Create', '创建') }));
     await waitFor(() => expect(conn.newSession).toHaveBeenCalledWith('default', undefined, undefined, undefined, { kind: 'sunx', name: '编排者' }));
     await waitFor(() => expect(open).toHaveBeenCalledWith('sx-1', 'default', undefined, 'sunx')); // 既有 openSession 链路 + 形态 kind
@@ -655,7 +655,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
   it('组聚合:两工作区各一 sunx 小节(数据源=sunxSessions,不再逐根 sessionsOf);全空=常驻组头+空态行', async () => {
     const conn = makeSunxConn();
     const first = renderMenu(conn);
-    expect(await screen.findByText('SUNX')).toBeDefined(); // 组头(双语同文)
+    expect(await screen.findByText('SUNX')).toBeDefined(); // 组头(en 值 'SUNX' 不在批D 改值面;zh 随批D 改 'Sunx')
     const list = first.container.querySelector('ul[aria-label="sunx sessions"]')!;
     expect(list.textContent).toContain('编排一');
     expect(list.textContent).toContain('编排三');

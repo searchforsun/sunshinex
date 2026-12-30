@@ -39,11 +39,14 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
 ];
 
 /** /context 明细标签中英对照：daemon 恒英文、整块本地化时逐行替换行首标签，
- *  数字/占比原样（行格式 `label: tokens (pct)`）。 */
+ *  数字/占比原样（行格式 `label: tokens (pct)`）。zh 值与词库「上下文构成族」显示名一字不差
+ *  （chat.ctx.system/instructions/skills/compacted/chain/memory/teams=chat.ctx.*，subagents=
+ *  composer.plus.subagents——GUI 圆环弹层与 /context 回执同物同名，P4d 批D 术语统一；
+ *  en 键=daemon 规范英文产出，随 src/serve/session-commands.ts contextBreakdownNotice 逐字）。 */
 const CTX_LABELS: ReadonlyArray<[string, string]> = [
-  ['stable segment', '稳定段'], ['instructions', '指令'], ['skills', '技能'],
-  ['subagents', '子智能体'], ['teams', '团队'], ['memory', '记忆'],
-  ['compacted', '压缩块'], ['chain', '主链'],
+  ['stable segment', '系统提示'], ['instructions', '指令正文'], ['skills', '技能注入'],
+  ['subagents', '子智能体'], ['teams', '智能体团队'], ['memory', '记忆'],
+  ['compacted', '压缩摘要'], ['chain', '历史对话'],
 ];
 
 /** /context 整块中文渲染（头+逐行标签+尾总量）：未命中 total 行=原样接尾不丢内容。

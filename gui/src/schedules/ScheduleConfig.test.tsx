@@ -431,7 +431,7 @@ describe('ScheduleConfig 上下三段', () => {
     render(<ScheduleConfig conn={conn} defaultModel="DeepSeek" onSaved={vi.fn()} onBack={vi.fn()} />);
     await screen.findByText(bi('Title', '标题'));
     fireEvent.change(screen.getByLabelText(bi('Instruction', '指令')), { target: { value: '巡检' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'SUNX' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Sunx' }));
     await waitFor(() => expect(sunxSessions).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: bi('Sunx session', 'Sunx 会话') }));
     fireEvent.change(screen.getByLabelText(bi('Filter Sunx sessions…', '筛选 Sunx 会话…')), { target: { value: '运维' } });
