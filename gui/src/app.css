@@ -4600,6 +4600,11 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-action-error-text { margin: 0; max-height: 240px; overflow: auto; scrollbar-gutter: stable; white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px 10px; background: color-mix(in srgb, var(--err) 6%, transparent); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--err); font: calc(13px * var(--fz))/1.5 var(--font-mono); user-select: text; }
 .sx-action-error-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 0 0; border-top: 1px solid var(--border); }
 .sx-action-error-actions button { min-height: 32px; padding: 5px 16px; border: none; border-radius: var(--radius-md); background: var(--surface-soft); color: var(--fg); font-size: calc(14px * var(--fz)); cursor: pointer; }
+.sx-action-error-actions button { white-space: nowrap; }
+/* 复制钮双文案叠格：复制报错/已复制同格占位，切换时按钮宽度不变 */
+.sx-action-error-copy-labels { display: inline-grid; }
+.sx-action-error-copy-labels > * { grid-area: 1 / 1; white-space: nowrap; }
+.sx-action-error-copy-labels > .is-off { visibility: hidden; }
 .sx-action-error-actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
 .sx-action-error-actions button.primary { background: var(--fg); color: var(--fg-on-solid); }
 .sx-action-error-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }

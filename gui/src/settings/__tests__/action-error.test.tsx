@@ -34,16 +34,23 @@ beforeEach(() => {
 });
 
 describe('设置页主动报错弹窗（action-error）', () => {
-  it('弹窗显示报错原文 + 在会话中解决/复制报错；复制写剪贴板并短暂显示已复制', async () => {
+  it('弹窗显示报错原文 + 复制报错在前/在会话中解决在后；复制写剪贴板并短暂显示已复制（双文案叠格定宽）', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<Harness target="external-agents" />);
     fireEvent.click(screen.getByRole('button', { name: 'trigger' }));
     const dlg = await screen.findByRole('dialog', { name: '操作失败' });
     expect(dlg.textContent).toContain('raw error text');
-    fireEvent.click(within(dlg).getByRole('button', { name: '复制报错' }));
+    const copyBtn = within(dlg).getByRole('button', { name: '复制报错' });
+    const resolveBtn = within(dlg).getByRole('button', { name: '在会话中解决' });
+    // 顺序：复制报错在左、在会话中解决在右
+    expect(copyBtn.compareDocumentPosition(resolveBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 双文案叠格（宽度稳定）：两 label 同时在场，未生效文案隐身
+    expect(copyBtn.querySelectorAll('.sx-action-error-copy-labels > *')).toHaveLength(2);
+    fireEvent.click(copyBtn);
     expect(writeText).toHaveBeenCalledWith('raw error text');
     expect(await within(dlg).findByRole('button', { name: '已复制' })).toBeDefined();
+    expect(copyBtn.querySelectorAll('.sx-action-error-copy-labels > *')).toHaveLength(2);
   });
 
   it('在会话中解决 → 关闭弹窗并把对应 skill 目标+报错原文交给注册处理器', async () => {

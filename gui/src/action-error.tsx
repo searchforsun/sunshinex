@@ -42,6 +42,18 @@ function ActionErrorDialog({ message, target, onClose }: { readonly message: str
           {message}
         </pre>
         <div className="sx-action-error-actions">
+          {/* 复制在左、在会话中解决（主按钮）在右；「复制报错/已复制」两文案叠格占位，
+              切换时按钮宽度不变（长文案定宽，非当前文案隐身但保留占位） */}
+          <button type="button" className="sx-action-error-copy" onClick={() => copy(message)}>
+            <span className="sx-action-error-copy-labels">
+              <span className={status === 'ok' ? 'is-off' : undefined} aria-hidden={status === 'ok'}>
+                {t('Copy error', '复制报错')}
+              </span>
+              <span className={status === 'ok' ? undefined : 'is-off'} aria-hidden={status !== 'ok'}>
+                {t('Copied', '已复制')}
+              </span>
+            </span>
+          </button>
           {target !== undefined && (
             <button
               type="button"
@@ -54,9 +66,6 @@ function ActionErrorDialog({ message, target, onClose }: { readonly message: str
               {t('Resolve in chat', '在会话中解决')}
             </button>
           )}
-          <button type="button" onClick={() => copy(message)}>
-            {status === 'ok' ? t('Copied', '已复制') : t('Copy error', '复制报错')}
-          </button>
         </div>
       </div>
     </ModalShell>
