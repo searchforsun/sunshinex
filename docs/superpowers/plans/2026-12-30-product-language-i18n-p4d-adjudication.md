@@ -52,7 +52,7 @@
 - Produces: json 信封 usage 恒英文；人类通道本地化不变
 
 - [ ] **Step 1**: 逐位点核对现状（六处 `emitError('INVALID_ARG', usage(), json)`），确认 usage() 返回本地化串
-- [ ] **Step 2**: 改造——json 臂传词库 en（`emitError('INVALID_ARG', json ? msg('cli.prompts.usage').text /* 或等价 keyTexts 形态 */ : usage(), json)`，与 remote-hosts 先例同构；en 值=改造前 en 通道逐字）
+- [ ] **Step 2**: 改造——json 臂传词库 en（`emitError('INVALID_ARG', json ? userNotice('cli.prompts.usage').text /* 或等价 en 通道形态；msg() 返本地化 string 不可用 */ : usage(), json)`，与 remote-hosts 先例同构；en 值=改造前 en 通道逐字）
 - [ ] **Step 3**: 测试——prompts/rules 各加/改一断言：`--json` 错误信封 message 与 `--language` 无关恒英文；人类通道 zh 仍出中文 usage
 - [ ] **Step 4**: `pnpm build` + prompts/rules 测试绿；全量重定向取码
 - [ ] **Step 5**: 提交 `feat(i18n): P4d 批A CLI --json 信封 usage 恒英文收口(prompts/rules 六位点)`
