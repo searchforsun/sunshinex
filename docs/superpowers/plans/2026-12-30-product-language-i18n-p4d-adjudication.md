@@ -106,6 +106,13 @@
 - [ ] **Step 3**: 全仓 grep 旧词（'指令快照'/'技能快照'/'压缩块'/'会话链'/'系统段'/'SUNX'/'姓名'）确认用户显示面零残留（i18n-notice 撤行批注等纯注释/存档面除外，逐处列豁免）；schedule.target.sunx en 改值后核对其消费面（调度表显示）双语一致
 - [ ] **Step 4**: 测试绿 + `pnpm build` + gui:build + 全量取码；提交 `feat(i18n): P4d 批D 术语收敛九键,上下文构成族口径统一(§4.2)`
 
+### Task 4b（rider，Task 4 评审裁定增设）: 清单外残留术语收口
+
+**Files:** 5 键 SUNX 值臂（group.panel.sunx/sunxTitle、sidebar.search.loadingSunx/noSunx、sidebar.sunx.groupSource）+ sidebar.section.sunx en 臂（SUNX→Sunx，en 钉面 project-menu.test.tsx 11 处随裁轮换）+ `tui.context.part.chain`（会话链→历史对话，族内一致化——compacted 已是压缩摘要）+ 3 条 TUI 散文措辞（报告 §4-B 清单）+ 波及钉面轮换。**Task 4 报告 §4-B 为位点权威清单。**
+**口径:** SUNX→Sunx 与 会话链→历史对话 系 §4.2.1 普适裁定与 Task 4 已裁词的执行非新裁；3 条散文按同族词表执行；零新键零删键。
+**提交:** `feat(i18n): P4d 批D2 清单外残留术语收口(rider),守卫禁词表出生即净`
+**依据:** Task 4 评审第 5 项——Task 10 守卫禁词表对这些位点必红，豁免清单承载已知违规=「守卫绿而违规在」假信号；rider 在前守卫清单出生即净。
+
 ### Task 5: §二 同值键裁决（72 组分类执行 + 生成器警告）
 
 **Files:**
