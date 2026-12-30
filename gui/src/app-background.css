@@ -437,6 +437,10 @@ html[data-app-bg] .sx-settings-overlay .sx-theme-pv:not(.sx-theme-pv-appbg) { ba
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv-appbg { background-clip: padding-box; } /* 预览自身画布止于 padding 边，1px 半透明边框直接叠设置页背景图(与全局分割线同色) */
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv-code { background: transparent !important; }
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv-font-tool { background: transparent; }
+/* 设置页运行中样式方格：透明背景模式显示边框、非透明背景模式显示面底（见 spinner-presets.css） */
+html[data-app-bg] .sx-settings-overlay .sx-spinner-tile { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+html[data-app-bg] .sx-settings-overlay .sx-spinner-tile:hover:not(.active) { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
+html[data-app-bg] .sx-settings-overlay .sx-spinner-tile.active { background: transparent; box-shadow: inset 0 0 0 1px var(--fg); }
 /* 不显示背景的层（保持不透明/原状）：模态/浮动弹层/下拉菜单/提示条/toast/挂起审批与问答卡/
    Web 页签真实网页/连接门/暴露横幅/图片灯箱/预览弹窗 */
 

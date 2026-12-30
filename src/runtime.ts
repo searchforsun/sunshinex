@@ -159,6 +159,8 @@ export function buildDeps(root: string, flags: Record<string, string | boolean |
     askStats: () => ({ approvals: h.security.askCount(), asks: seamAsks }),
     // 后台沉淀管线透传（规格 §3.5）：CLI 命令收尾 await drain，退出前清空队列
     pipeline: h.pipeline,
+    // 命令 shell 完整路径事实行（稳定段会话级冻结）：CLI/TUI loop 内 Reactor 与主链同面
+    ...(h.segmentShell !== undefined ? { shell: h.segmentShell } : {}),
     // 后台任务收口透传（D24 接线）：命令终态停全部 running（stop 句柄 kill + 终态行），任务日志不留半截
     stopAllTasks: () => h.tasks.stopAll(),
     // 任务板透传（P2/T6）：pipeline 板路径经 deps.taskboard 消费（与 Harness 内建板同实例）

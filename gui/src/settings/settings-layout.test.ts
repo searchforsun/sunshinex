@@ -42,15 +42,17 @@ describe('设置页布局：窄栏导航与顶部工具栏', () => {
     expect(bodyOf('.sx-raw-controls')).toContain('flex-wrap: wrap');
   });
 
-  it('设置页各行名称与描述同行（自绘行与通用行统一）', () => {
-    const main = bodyOf('.sx-setting-main');
-    expect(main).toContain('display: flex');
-    expect(main).toContain('align-items: baseline');
-    expect(bodyOf('.sx-setting-main > .sx-setting-title')).toContain('flex: 0 1 auto');
-    expect(bodyOf('.sx-setting-main > .sx-setting-desc')).toContain('flex: 1 1 auto');
-    const title = bodyOf('.sx-setting-title');
-    expect(title).toContain('align-items: baseline');
-    expect(bodyOf('.sx-setting-title > .sx-setting-desc')).toContain('margin: 0');
+  it('仅路径类设置行名称+描述同行且独立整行；普通设置行不套同行 flex', () => {
+    const base = bodyOf('.sx-setting-main');
+    expect(base).not.toContain('display: flex');
+    expect(base).not.toContain('align-items: baseline');
+    const pathMain = bodyOf('.sx-setting-row.sx-setting-row-path .sx-setting-main');
+    expect(pathMain).toContain('display: flex');
+    expect(pathMain).toContain('align-items: baseline');
+    expect(pathMain).toContain('padding-top: 0');
+    expect(bodyOf('.sx-setting-row.sx-setting-row-path .sx-setting-title')).toContain('flex: 0 1 auto');
+    expect(bodyOf('.sx-setting-row.sx-setting-row-path .sx-setting-main > .sx-setting-desc')).toContain('margin: 0');
+    expect(bodyOf('.sx-setting-title > .sx-setting-desc')).toBe('');
   });
 
   it('路径类设置行独立占一整行（目录/文件/Shell 统一）', () => {

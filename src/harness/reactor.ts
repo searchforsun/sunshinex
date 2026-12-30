@@ -116,6 +116,8 @@ export interface ReactorDeps {
    *  （resolveDataDir 产物，会话级常量→字节冻结合规）；全域同给含 channels——
    *  隔离只防目录误踩，不防知情；缺席=行不落，逐字节旧行为 */
   dataDir?: string;
+  /** 命令执行 shell 完整路径（会话级环境事实，进稳定段；会话装配期一次解析，缺席不落行） */
+  shell?: string;
 }
 
 /** 收口沉淀载荷（规格 §3.2）：outcome = 终态归一值（done/failed/stopped）；无最终答复时 reply 归一为空串 */
@@ -703,6 +705,7 @@ export class Reactor {
       ...(this.deps.root !== undefined ? { root: this.deps.root } : {}),
       contextRoot: this.deps.context.root,
       ...(this.deps.dataDir !== undefined ? { dataDir: this.deps.dataDir } : {}),
+      ...(this.deps.shell !== undefined ? { shell: this.deps.shell } : {}),
       containers: entityContainersLineAssembled(),
     });
   }

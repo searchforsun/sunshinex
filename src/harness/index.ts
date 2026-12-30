@@ -20,7 +20,7 @@ import type { SunxPeersSeam } from './tools/sunx-peer-tools';
 import { makeTaskBoardTools } from './tools/taskboard-tools';
 import { SecurityGuard } from './security/guard';
 import { PolicyEngine } from './security/policy';
-import { ProcessSandbox } from './security/sandbox';
+import { ProcessSandbox, resolveShell } from './security/sandbox';
 import { PermissionMode } from './security/modes';
 import { SessionEvent } from '../types';
 import { SafetyChain, networkPolicyEnabled } from './security/chain';
@@ -269,6 +269,9 @@ export class Harness {
    *  workspace+data 双地址+内容清单行进稳定段（主链 Reactor/loop/fork 子代/teammate 同源同面）。
    *  公开只读：createKernelRuntime LoopDeps 装配点同源消费（loop 内 Reactor 与单发同面） */
   readonly segmentDataDir: string | undefined;
+  /** 稳定段命令 shell 事实行源（会话装配期一次解析；本地 ProcessSandbox 才消费本机 shell，
+   *  远程 SshBackend 走远端 POSIX sh 不声明本机路径）；主链 Reactor/loop/fork 子代/teammate 同面透传 */
+  readonly segmentShell: string | undefined;
   /** 已绑定的会话团队键；同键重复收养幂等 */
   private teamsBoundJournalId: string | undefined;
   /** 定时分派清单接缝（见 HarnessOpts.schedulesFor 注） */
@@ -340,6 +343,9 @@ export class Harness {
     // 装配点一行分支(spec §7 BackendFactory 锚,Task 6):注入后端优先,缺席=本地 ProcessSandbox——
     // SafetyChain/skill/团队 facade 的 base 不动,安全判界仍本地 root 字符串
     this.sandbox = opts.backend ?? new ProcessSandbox();
+    // 命令 shell 事实源：装配期一次解析入稳定段（settingsEnv 作用域内由 createKernelRuntime 绑定，
+    // CLI/TUI 由 settings 装载链已写槽）——新会话生效，运行期不逐轮改写前缀
+    this.segmentShell = this.sandbox instanceof ProcessSandbox ? resolveShell().file : undefined;
     // MCP 登记制闸门构造期同步注入（两级 mcp.json ∪ 插件贡献，一次合成避免双算——userServerNames 传用户名单名集合，
     // 插件同名 server 被用户遮蔽）：guard 在工具注册前即持名单。
     // enabled=false 整机停用：guard 名单与装配面同跳过——停用服务器的工具既不注册也不放行
@@ -672,6 +678,8 @@ export class Harness {
         ...(resolveSubagentModel !== undefined ? { resolveSubagentModel } : {}),
         // 数据域事实行源:fork 子代稳定段与主链同面(channels 域装配缝已裁缺席)
         ...(this.segmentDataDir !== undefined ? { segmentDataDir: this.segmentDataDir } : {}),
+        // 命令 shell 事实源：fork 子代稳定段与主链同面（首帧前缀连续）
+        ...(this.segmentShell !== undefined ? { segmentShell: this.segmentShell } : {}),
       },
       agents,
     );
@@ -766,6 +774,8 @@ export class Harness {
           ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}),
           // 数据域事实行源:成员稳定段与主链同面(channels 域装配缝已裁缺席)
           ...(this.segmentDataDir !== undefined ? { segmentDataDir: this.segmentDataDir } : {}),
+          // 命令 shell 事实源:成员稳定段与主链同面（首帧前缀连续）
+          ...(this.segmentShell !== undefined ? { segmentShell: this.segmentShell } : {}),
         },
       });
       const registered = this.team.register(tm);
@@ -971,6 +981,8 @@ export class Harness {
       activeRoot: () => this.safety.activeRoot,
       // 数据域事实行：workspace+data 双地址+内容清单进稳定段（channels 域缺席）
       ...(this.segmentDataDir !== undefined ? { dataDir: this.segmentDataDir } : {}),
+      // 命令 shell 完整路径事实行（稳定段会话级冻结）
+      ...(this.segmentShell !== undefined ? { shell: this.segmentShell } : {}),
       ledger,
       runner: this.runner,
       imageHistoryLimit: imageHistory.value,
@@ -1064,6 +1076,7 @@ export class Harness {
       ...(this.stableOutputStyle ? { outputStyle: this.stableOutputStyle } : {}),
       ...(this.stableKind ? { kind: this.stableKind } : {}),
       ...(this.segmentDataDir !== undefined ? { dataDir: this.segmentDataDir } : {}),
+      ...(this.segmentShell !== undefined ? { shell: this.segmentShell } : {}),
       containers: entityContainersLineAssembled(),
       contextRoot: this.context.root,
     });

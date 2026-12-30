@@ -9,7 +9,7 @@ import type { SettingsKeyRow, SettingsView } from '../../connection';
 
 const keyRow = (key: string, value: string | null = null): SettingsKeyRow => ({ key, value, source: 'global', envOverride: false });
 const view: SettingsView = {
-  keys: [keyRow('projectsDir', 'D:/old'), keyRow('globalAgents'), keyRow('shell')],
+  keys: [keyRow('projectsDir', 'D:/old'), keyRow('globalAgents'), keyRow('shell'), keyRow('language', 'en')],
   permissions: { merged: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, project: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] }, global: { deny: [], allow: [], additionalDirs: [], additionalHosts: [] } },
   providers: { choices: [], apiKeyPresent: {}, warnings: [] },
 };
@@ -84,9 +84,9 @@ describe('SettingsForm Shell 候选与目录行布局', () => {
     expect(pickFile).not.toHaveBeenCalled();
   });
 
-  it('设置页全部左右布局；名称与描述在标题行同一行(描述紧随名称)，路径控件在右', async () => {
+  it('仅路径行特殊布局：独立整行且名称+描述同行；普通设置行描述仍在名称下方', async () => {
     const { conn } = connOf();
-    const { container } = render(<SettingsForm conn={conn} root="" pane={pathsPane} />);
+    const { container, rerender } = render(<SettingsForm conn={conn} root="" pane={pathsPane} />);
     const dirRow = await waitFor(() => {
       const el = container.querySelector<HTMLElement>('.sx-setting-row[data-setting-key="projectsDir"]');
       expect(el).not.toBeNull();
@@ -95,11 +95,23 @@ describe('SettingsForm Shell 候选与目录行布局', () => {
     expect(dirRow.classList.contains('sx-setting-row-path')).toBe(true);
     const title = dirRow.querySelector('.sx-setting-title')!;
     expect(title.querySelector('.sx-setting-label')?.textContent).toMatch(/Projects directory|项目目录/);
-    expect(title.querySelector('.sx-setting-desc')?.textContent).toMatch(/Root directory of workspace registry|工作区注册表根目录/);
-    expect(dirRow.querySelector('p.sx-setting-desc')).toBeNull(); // 不再堆叠在名称下方
+    expect(title.querySelector('.sx-setting-desc')).toBeNull(); // 描述作为同级兄弟，由路径行样式拉到同一行
+    expect(dirRow.querySelector('.sx-setting-main > p.sx-setting-desc')?.textContent).toMatch(/Root directory of workspace registry|工作区注册表根目录/);
     expect(dirRow.querySelector('.sx-setting-ctl .sx-setting-path')).not.toBeNull(); // 路径输入独立行全宽
     const shellRow = container.querySelector<HTMLElement>('.sx-setting-row[data-setting-key="shell"]')!;
     expect(shellRow.classList.contains('sx-setting-row-path')).toBe(true); // Shell 文件选择同样独立一行
-    expect(shellRow.querySelector('.sx-setting-title .sx-setting-desc')?.textContent).toMatch(/Shell used for command execution|命令执行所用 shell/);
+    expect(shellRow.querySelector('.sx-setting-main > p.sx-setting-desc')?.textContent).toMatch(/Shell used for command execution|命令执行所用 shell/);
+
+    // 普通设置行（非路径）：名称在上、描述在下的既有行式
+    const generalPane = SETTINGS_PANES.find((p) => p.id === 'general')!;
+    rerender(<SettingsForm conn={conn} root="" pane={generalPane} />);
+    const langRow = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>('.sx-setting-row[data-setting-key="language"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(langRow.classList.contains('sx-setting-row-path')).toBe(false);
+    expect(langRow.querySelector('.sx-setting-title .sx-setting-desc')).toBeNull();
+    expect(langRow.querySelector('.sx-setting-main > p.sx-setting-desc')).not.toBeNull();
   });
 });

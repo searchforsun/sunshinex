@@ -807,10 +807,10 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                 <div className="sx-setting-main">
                   <div className="sx-setting-title">
                     <span className="sx-setting-label" data-tip={fd.key}>{desc !== undefined ? t(desc.label.en, desc.label.zh) : fd.key}</span>
-                    {/* 参数描述紧随名称同一行(2026-12-30 用户裁定) */}
-                    {desc !== undefined && <span className="sx-setting-desc">{t(desc.en, desc.zh)}</span>}
                     {dev && row.source !== 'global' && row.source !== 'default' && <SourceBadge source={row.source} />}
                   </div>
+                  {/* 其余行保持描述在名称下方；路径行(sx-setting-row-path)由样式改为名称+描述同行独立整行 */}
+                  {desc !== undefined && <p className="sx-setting-desc">{t(desc.en, desc.zh)}</p>}
                 </div>
                 <div className="sx-setting-ctl">{renderControl(fd, row)}</div>
               </div>

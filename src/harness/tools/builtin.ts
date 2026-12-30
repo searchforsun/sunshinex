@@ -306,7 +306,7 @@ export function builtinTools(
             description:
               "Short phrase stating what this command is for, written in the language the user is currently using (e.g. 'Find commits touching session switching', 'start the dev server', 'stop the Gradle migration process'). Shown to the user as the title of this step and as the background task name. REQUIRED when background is true; otherwise pass null only for genuinely self-explanatory commands (ls, git status) — when the command stops/kills/rechecks something, still name the concrete target (never a bare verb like 'stop'); write one for long, piped or non-obvious commands.",
           },
-          command: { type: 'string', description: 'Shell command to run (POSIX sh; runs from the project root)' },
+          command: { type: 'string', description: 'Shell command to run (runs from the project root; follow the command shell declared in the context)' },
           kind: {
             type: 'string',
             enum: ['inspect', 'execute'],

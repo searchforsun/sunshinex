@@ -82,13 +82,16 @@ describe('SettingsForm 外观与功能分组', () => {
     await screen.findByText('Running indicator');
     const tiles = [...document.querySelectorAll('.sx-spinner-tile')];
     expect(tiles).toHaveLength(12);
-    expect(tiles.map((b) => b.getAttribute('aria-label'))).toEqual(['Ring', 'Orbit', 'Sunburst', 'Ripple', 'Comet', 'Aurora', 'Galaxy', 'Morph', 'Binary', 'Dots', 'Waveform', 'Radar']);
+    expect(tiles.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Ring', 'Sunx', 'Dual ring', 'Ring streak', 'Wireframe globe', 'Energy pulse', 'Particle pull',
+      'Dot matrix', 'Hexagram', 'Data spiral', 'Aurora trail', 'Gyroscope',
+    ]);
     expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('true');
-    expect(document.querySelector('.sx-spinner-tile[data-spinner-option="orbit"] .run-spinner')?.getAttribute('data-spinner')).toBe('orbit');
-    fireEvent.click(screen.getByRole('button', { name: 'Orbit' }));
-    expect(document.documentElement.dataset.spinner).toBe('orbit');
-    expect(localStorage.getItem('sunshinex.spinner-preset')).toBe('orbit');
-    expect(screen.getByRole('button', { name: 'Orbit' }).getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('.sx-spinner-tile[data-spinner-option="globe"] .run-spinner')?.getAttribute('data-spinner')).toBe('globe');
+    fireEvent.click(screen.getByRole('button', { name: 'Wireframe globe' }));
+    expect(document.documentElement.dataset.spinner).toBe('globe');
+    expect(localStorage.getItem('sunshinex.spinner-preset')).toBe('globe');
+    expect(screen.getByRole('button', { name: 'Wireframe globe' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('false');
   });
 

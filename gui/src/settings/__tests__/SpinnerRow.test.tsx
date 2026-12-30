@@ -16,10 +16,10 @@ describe('运行中样式预设', () => {
     expect(spinnerPresetOf('bogus')).toBe('ring');
     const onEvent = vi.fn();
     window.addEventListener(SPINNER_PRESET_EVENT, onEvent);
-    applySpinnerPreset('sunburst');
-    expect(document.documentElement.dataset.spinner).toBe('sunburst');
-    expect(localStorage.getItem('sunshinex.spinner-preset')).toBe('sunburst');
-    expect(readSpinnerPreset()).toBe('sunburst');
+    applySpinnerPreset('globe');
+    expect(document.documentElement.dataset.spinner).toBe('globe');
+    expect(localStorage.getItem('sunshinex.spinner-preset')).toBe('globe');
+    expect(readSpinnerPreset()).toBe('globe');
     expect(onEvent).toHaveBeenCalledTimes(1);
     window.removeEventListener(SPINNER_PRESET_EVENT, onEvent);
   });
@@ -29,18 +29,12 @@ describe('运行中样式预设', () => {
     const el = r.container.querySelector('.run-spinner') as HTMLElement;
     expect(el).not.toBeNull();
     expect(el.getAttribute('aria-hidden')).toBe('true');
-    expect(el.querySelector('.run-spinner-glyph .sp-orbit')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-sunburst')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-pulse')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-comet')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-wave')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-dots')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-aurora')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-galaxy')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-morph')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-binary')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-wave')).not.toBeNull();
-    expect(el.querySelector('.run-spinner-glyph .sp-radar')).not.toBeNull();
+    for (const cls of ['sp-sunx', 'sp-dualring', 'sp-streak', 'sp-globe', 'sp-pulse', 'sp-particles', 'sp-matrix', 'sp-hexagram', 'sp-spiral', 'sp-trail', 'sp-gyro']) {
+      expect(el.querySelector(`.run-spinner-glyph .${cls}`), cls).not.toBeNull();
+    }
+    expect(el.querySelectorAll('.sp-sunx-arc')).toHaveLength(4); // 产品图标四段弧 + 四形态 path 形变
+    expect(el.querySelectorAll('.sp-sunx-arc > animate')).toHaveLength(4);
+    expect(SPINNER_PRESETS[1]!.id).toBe('sunx'); // 产品图标排第二格
     r.unmount();
     const labeled = render(<RunSpinner label="正在送出排队消息" />);
     const el2 = labeled.container.querySelector('.run-spinner') as HTMLElement;
@@ -60,11 +54,11 @@ describe('运行中样式预设', () => {
     }
     expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Ring' }).className).toContain('active');
-    fireEvent.click(screen.getByRole('button', { name: 'Aurora' }));
-    expect(document.documentElement.dataset.spinner).toBe('aurora');
-    expect(screen.getByRole('button', { name: 'Aurora' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Wireframe globe' }));
+    expect(document.documentElement.dataset.spinner).toBe('globe');
+    expect(screen.getByRole('button', { name: 'Wireframe globe' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('false');
-    expect(document.querySelector('.sx-spinner-tile[data-spinner-option="radar"] .run-spinner')?.getAttribute('data-spinner')).toBe('radar');
+    expect(document.querySelector('.sx-spinner-tile[data-spinner-option="sunx"] .run-spinner')?.getAttribute('data-spinner')).toBe('sunx');
   });
 
   it('设置搜索索引收录运行中样式行', () => {

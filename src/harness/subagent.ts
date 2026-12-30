@@ -337,6 +337,8 @@ interface SubagentRunnerDeps {
    *  同面（workspace+data 双地址行）；channels 域同给（二轮裁定）。与 deps.dataDir（memory 域注入）
    *  分立——同源不同语义 */
   segmentDataDir?: string;
+  /** 命令 shell 完整路径事实源：fork 子代稳定段与主链同面（首帧前缀连续） */
+  segmentShell?: string;
   /** 子智能体模型覆写解析（settings.subagentModel → 已构建适配器；daemon/TUI 由 ModelSwitcher.adapterFor 注入）。
    *  缺席/未知 id = 回退主对话模型（默认跟随主对话） */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
@@ -926,6 +928,8 @@ export class SubagentRunner {
         context: cleanFace ? this.cleanChildContext() : this.deps.context,
         // 数据域事实行源:fork 子代稳定段与主链同面(全域同给,含 channels)
         ...(this.deps.segmentDataDir !== undefined ? { dataDir: this.deps.segmentDataDir } : {}),
+        // 命令 shell 完整路径事实源：fork 子代稳定段与主链同面（首帧前缀连续）
+        ...(this.deps.segmentShell !== undefined ? { shell: this.deps.segmentShell } : {}),
         model: childRuntime.model,
         // 主任务暂停级联：显式 opts.signal 优先（后台两段式已带任务 abort），
         // 缺省取父中断信号——前台 spawn 的子 Reactor 步边界与在途模型调用随父 Esc/Ctrl+C 即刻中止

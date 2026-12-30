@@ -1,14 +1,14 @@
 /**
  * 运行中指示器样式（外观预设；GUI 本地偏好，双写 localStorage + /app/gui-state）：
- * 缺省保留既有转圈环，其余档位走单色产品意象与常见动态形态。
- * 生效方式=根节点 data-spinner（Mermaid 双件切换）+ RunSpinner 单件自带 data-spinner，
+ * 缺省保留既有转圈环，其余档位为单色线框动效（双环/流光/线框球/脉冲/粒子/点阵/双三角/螺旋/拖尾/陀螺仪）
+ * 与 Sunx 产品图标动态。生效方式=根节点 data-spinner（Mermaid 双件切换）+ RunSpinner 单件自带 data-spinner，
  * 一处切换全站同步换形；设置页方格样张以 preset 显式指定，各自独立演示。
  */
 import { notifyUiPref } from './ui-pref-sync';
 
 export type SpinnerPreset =
-  | 'ring' | 'orbit' | 'sunburst' | 'pulse' | 'comet' | 'aurora'
-  | 'galaxy' | 'morph' | 'binary' | 'dots' | 'wave' | 'radar';
+  | 'ring' | 'dualring' | 'streak' | 'globe' | 'pulse' | 'particles'
+  | 'matrix' | 'hexagram' | 'spiral' | 'trail' | 'gyro' | 'sunx';
 
 export interface SpinnerPresetChoice {
   readonly id: SpinnerPreset;
@@ -17,17 +17,17 @@ export interface SpinnerPresetChoice {
 
 export const SPINNER_PRESETS: ReadonlyArray<SpinnerPresetChoice> = [
   { id: 'ring', name: { en: 'Ring', zh: '转圈' } },
-  { id: 'orbit', name: { en: 'Orbit', zh: '星环' } },
-  { id: 'sunburst', name: { en: 'Sunburst', zh: '日芒' } },
-  { id: 'pulse', name: { en: 'Ripple', zh: '涟漪' } },
-  { id: 'comet', name: { en: 'Comet', zh: '流光' } },
-  { id: 'aurora', name: { en: 'Aurora', zh: '极光' } },
-  { id: 'galaxy', name: { en: 'Galaxy', zh: '星系' } },
-  { id: 'morph', name: { en: 'Morph', zh: '星变' } },
-  { id: 'binary', name: { en: 'Binary', zh: '双星' } },
-  { id: 'dots', name: { en: 'Dots', zh: '三点' } },
-  { id: 'wave', name: { en: 'Waveform', zh: '声波' } },
-  { id: 'radar', name: { en: 'Radar', zh: '雷达' } },
+  { id: 'sunx', name: { en: 'Sunx', zh: '产品图标' } },
+  { id: 'dualring', name: { en: 'Dual ring', zh: '双环对旋' } },
+  { id: 'streak', name: { en: 'Ring streak', zh: '环形流光' } },
+  { id: 'globe', name: { en: 'Wireframe globe', zh: '线框球' } },
+  { id: 'pulse', name: { en: 'Energy pulse', zh: '能量脉冲环' } },
+  { id: 'particles', name: { en: 'Particle pull', zh: '粒子吸附' } },
+  { id: 'matrix', name: { en: 'Dot matrix', zh: '晶格点阵' } },
+  { id: 'hexagram', name: { en: 'Hexagram', zh: '双三角叠加' } },
+  { id: 'spiral', name: { en: 'Data spiral', zh: '数据流螺旋' } },
+  { id: 'trail', name: { en: 'Aurora trail', zh: '极光拖尾' } },
+  { id: 'gyro', name: { en: 'Gyroscope', zh: '陀螺仪三轴环' } },
 ];
 
 const KEY = 'sunshinex.spinner-preset';

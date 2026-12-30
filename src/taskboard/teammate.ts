@@ -63,6 +63,8 @@ export interface TeammateDeps {
    /** 稳定段数据域事实行源(系统上下文说明两个地址):成员稳定段与主链同面
    *  (workspace+data 双地址行);channels 域同给。与 dataDir(memory 域注入)分立 */
   segmentDataDir?: string;
+  /** 命令 shell 完整路径事实源：成员稳定段与主链同面（首帧前缀连续） */
+  segmentShell?: string;
   /** 外部 teammate 执行缝(spec §4.5 收窄形态):claim 循环/台账/delegation/回板机制全保留,
    *  单任务执行从 Reactor fork 换外部 runner 进程。与 opts.externalId 成对在场才生效(仅其一场=内置旧制);
    *  外部成员零 inbox 注入(收窄形态不收消息,drainInbox 按缺席零操作) */
@@ -405,6 +407,8 @@ ${task.spec}` },
       context: this.ctx,
       // 数据域事实行源:成员稳定段与主链同面(全域同给,含 channels)
       ...(this.deps.segmentDataDir !== undefined ? { dataDir: this.deps.segmentDataDir } : {}),
+      // 命令 shell 完整路径事实源：成员稳定段与主链同面（首帧前缀连续）
+      ...(this.deps.segmentShell !== undefined ? { shell: this.deps.segmentShell } : {}),
       model: this.deps.model,
       root: this.deps.root,
       onEvent: tagger,

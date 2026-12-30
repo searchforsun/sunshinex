@@ -184,6 +184,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 在 daemon 主链（loop 模板）同样被巡检尾追；fork 作用域由 reactor 内 scope 守卫拦截零写入
     activeRoot: () => harness.safety.activeRoot,
     ...(harness.segmentDataDir !== undefined ? { dataDir: harness.segmentDataDir } : {}),
+    ...(harness.segmentShell !== undefined ? { shell: harness.segmentShell } : {}),
     // 沉淀双钩子与收尾管线（规格 §3.1/§3.5）：TUI 主链经 loop 构造 Reactor，钩子必须随 LoopDeps 透传才会触发
     ...harness.settleHooks,
     // 渲染期图片历史半径透传（spec §3.2 settings 键）：loop 内构造的 Reactor 与单发 Reactor 同源消费

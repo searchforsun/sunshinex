@@ -116,6 +116,14 @@ test('逐工具 required/properties 与执行器真实入参一一对应', () =>
   });
 });
 
+test('exec command 描述 shell 中立：不写死 POSIX sh，shell 方言由上下文 Command shell 行声明', () => {
+  withRegistries(({ bare }) => {
+    const cmd = (bare.get('exec')!.parameters!.properties!.command as JsonSchema).description ?? '';
+    assert.ok(!cmd.includes('POSIX sh'), 'exec 参数描述不得写死 POSIX sh（与 Shell 设置冲突）');
+    assert.ok(cmd.includes('follow the command shell declared in the context'), '指向上下文声明的命令 shell');
+  });
+});
+
 test('memory_write 参数面：type 四值枚举、不暴露 scope（scope 由执行期安全链注入）', () => {
   withRegistries(({ full }) => {
     const p = paramsOf(full.get('memory_write')!);
