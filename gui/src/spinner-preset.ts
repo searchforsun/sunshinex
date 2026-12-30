@@ -1,7 +1,7 @@
 /**
  * 运行中指示器样式（外观预设；GUI 本地偏好，双写 localStorage + /app/gui-state）：
- * 缺省保留既有转圈环，其余档位为单色线框动效（双环/流光/线框球/脉冲/粒子/点阵/双三角/螺旋/拖尾/陀螺仪）
- * 与 Sunx 产品图标动态。生效方式=根节点 data-spinner（Mermaid 双件切换）+ RunSpinner 单件自带 data-spinner，
+ * 仅作用于任务运行中指示器（运行中会话/任务状态/目标/任务板/后台任务等）；缺省保留既有转圈环，
+ * 其余档位为单色线框动效与 Sunx 产品图标动态。普通按钮 loading 与内容占位加载不消费本预设。生效方式=根节点 data-spinner（Mermaid 双件切换）+ RunSpinner 单件自带 data-spinner，
  * 一处切换全站同步换形；设置页方格样张以 preset 显式指定，各自独立演示。
  */
 import { notifyUiPref } from './ui-pref-sync';

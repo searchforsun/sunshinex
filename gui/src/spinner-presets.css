@@ -23,11 +23,6 @@
   --spinner-main: var(--fg-on-solid);
   --spinner-soft: color-mix(in srgb, var(--fg-on-solid) 32%, transparent);
 }
-/* 按钮原地 loading（BusyContent）：沿用宿主按钮文字色，深浅底自动可读 */
-.sx-busy-icon .run-spinner {
-  --spinner-main: currentColor;
-  --spinner-soft: color-mix(in srgb, currentColor 30%, transparent);
-}
 /* 白底二维码卡（固定白底黑码）：深色单色 */
 .sx-qc-card .sx-qc-spinner {
   --spinner-main: #111;
@@ -46,17 +41,17 @@
 }
 
 /* 各档视觉占幅对齐 16px 转圈环 */
-.run-spinner[data-spinner='dualring'] { --spinner-glyph-scale: 1.12; }
+.run-spinner[data-spinner='dualring'] { --spinner-glyph-scale: 1.08; }
 .run-spinner[data-spinner='streak'] { --spinner-glyph-scale: 1.18; }
-.run-spinner[data-spinner='globe'] { --spinner-glyph-scale: 1.14; }
-.run-spinner[data-spinner='pulse'] { --spinner-glyph-scale: 1.14; }
-.run-spinner[data-spinner='particles'] { --spinner-glyph-scale: 1.16; }
-.run-spinner[data-spinner='matrix'] { --spinner-glyph-scale: 1.42; }
-.run-spinner[data-spinner='hexagram'] { --spinner-glyph-scale: 1.14; }
-.run-spinner[data-spinner='spiral'] { --spinner-glyph-scale: 1.12; }
-.run-spinner[data-spinner='trail'] { --spinner-glyph-scale: 1.18; }
-.run-spinner[data-spinner='gyro'] { --spinner-glyph-scale: 1.2; }
-.run-spinner[data-spinner='sunx'] { --spinner-glyph-scale: 1.12; }
+.run-spinner[data-spinner='globe'] { --spinner-glyph-scale: 1.08; }
+.run-spinner[data-spinner='pulse'] { --spinner-glyph-scale: 1.03; }
+.run-spinner[data-spinner='particles'] { --spinner-glyph-scale: 1.12; }
+.run-spinner[data-spinner='matrix'] { --spinner-glyph-scale: 1.26; }
+.run-spinner[data-spinner='hexagram'] { --spinner-glyph-scale: 1.2; }
+.run-spinner[data-spinner='spiral'] { --spinner-glyph-scale: 1.24; }
+.run-spinner[data-spinner='trail'] { --spinner-glyph-scale: 1.36; }
+.run-spinner[data-spinner='gyro'] { --spinner-glyph-scale: 1.08; }
+.run-spinner[data-spinner='sunx'] { --spinner-glyph-scale: 1.1; }
 
 .run-spinner[data-spinner='dualring'] .sp-dualring,
 .run-spinner[data-spinner='streak'] .sp-streak,
@@ -89,12 +84,12 @@
 .sp-dual-ring.inner { stroke-width: 1.9; stroke-dasharray: 30 12 18 40; opacity: 0.72; animation: sx-orbit 1.6s linear infinite reverse; }
 
 /* 环形流光 */
-.sp-streak-ring { fill: none; stroke: var(--spinner-main); stroke-width: 1.4; opacity: 0.4; }
+.sp-streak-ring { fill: none; stroke: var(--spinner-main); stroke-width: 1.8; opacity: 0.56; }
 .sp-streak-arm { transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 1.5s linear infinite; }
 .sp-streak-tail { fill: none; stroke: var(--spinner-main); stroke-width: 2.1; stroke-linecap: round; opacity: 0.14; }
 .sp-streak-mid { fill: none; stroke: var(--spinner-main); stroke-width: 2.2; stroke-linecap: round; opacity: 0.38; }
 .sp-streak-glow { fill: none; stroke: var(--spinner-main); stroke-width: 5.4; stroke-linecap: round; opacity: 0.16; }
-.sp-streak-head { fill: none; stroke: var(--spinner-main); stroke-width: 2.7; stroke-linecap: round; }
+.sp-streak-head { fill: none; stroke: var(--spinner-main); stroke-width: 2.8; stroke-linecap: round; }
 
 /* 线框球 */
 .sp-globe-halo { fill: none; stroke: var(--spinner-main); stroke-width: 3.6; opacity: 0.1; }
@@ -106,9 +101,9 @@
 .sp-globe-pole { fill: var(--spinner-main); }
 
 /* 能量脉冲环 */
-.sp-pulse-halo { fill: none; stroke: var(--spinner-main); stroke-width: 4; opacity: 0.13; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-breathe 1.6s ease-in-out infinite; }
+.sp-pulse-halo { fill: none; stroke: var(--spinner-main); stroke-width: 3.2; opacity: 0.16; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-breathe 1.6s ease-in-out infinite; }
 .sp-pulse-ring { fill: none; stroke: var(--spinner-main); stroke-width: 2; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-breathe 1.6s ease-in-out infinite; }
-.sp-pulse-inner { fill: none; stroke: var(--spinner-main); stroke-width: 1.5; opacity: 0.72; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-breathe 1.6s ease-in-out infinite reverse; }
+.sp-pulse-inner { fill: none; stroke: var(--spinner-main); stroke-width: 1.45; opacity: 0.68; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-breathe 1.6s ease-in-out infinite reverse; }
 .sp-pulse-ripple { fill: none; stroke: var(--spinner-main); stroke-width: 1.35; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-ripple 1.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite; }
 .sp-pulse-ripple.d2 { animation-delay: -0.8s; }
 .sp-pulse-core { fill: var(--spinner-main); transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-core-pulse 1.6s ease-in-out infinite; }
@@ -136,7 +131,7 @@
 /* 晶格点阵 */
 .sp-matrix-dot { fill: var(--spinner-main); transform-box: fill-box; transform-origin: center; animation: sx-spinner-matrix 1.8s ease-in-out infinite; }
 @keyframes sx-spinner-matrix {
-  0%, 100% { transform: scale(0.74); opacity: 0.22; }
+  0%, 100% { transform: scale(0.74); opacity: 0.3; }
   14% { transform: scale(1.18); opacity: 1; }
   34% { transform: scale(1); opacity: 0.82; }
   56% { transform: scale(0.78); opacity: 0.26; }
@@ -169,7 +164,7 @@
 @keyframes sx-spinner-spiral-flow-s2 { to { stroke-dashoffset: -23; } }
 
 /* 极光拖尾 */
-.sp-trail-orbit { fill: none; stroke: var(--spinner-main); stroke-width: 1.3; opacity: 0.42; stroke-dasharray: 1.5 2.2; }
+.sp-trail-orbit { fill: none; stroke: var(--spinner-main); stroke-width: 1.4; opacity: 0.6; stroke-dasharray: 1.5 2.2; }
 .sp-trail-head { fill: var(--spinner-main); }
 .sp-trail-glow { fill: var(--spinner-main); }
 .sp-trail-tail { fill: var(--spinner-main); }
@@ -194,15 +189,6 @@
 @keyframes sx-spinner-sunx-breathe {
   0%, 100% { transform: scale(0.97); }
   50% { transform: scale(1.04); }
-}
-
-/* Mermaid 流式占位：缺省保留原 SVG 圆环（24px 栅格化稳妥），非转圈档切到 RunSpinner */
-.mermaid-pending-spin-alt { display: none; flex: none; width: 24px; height: 24px; }
-html[data-spinner]:not([data-spinner='ring']) .mermaid-pending-spin {
-  display: none;
-}
-html[data-spinner]:not([data-spinner='ring']) .mermaid-pending-spin-alt {
-  display: inline-flex;
 }
 
 /* 设置 → 通用 → 外观：运行中样式方格选择（每格独立演示自身预设，点击即选中） */

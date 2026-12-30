@@ -102,7 +102,7 @@ export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
                 <span className="sx-expose-gate-step-label">{label}</span>
                 <span className="sx-expose-gate-step-state" aria-hidden="true">
                   {st === 'done' && <Check size={14} strokeWidth={2.25} />}
-                  {st === 'active' && <RunSpinner />}
+                  {st === 'active' && <RunSpinner preset="ring" />}
                   {st === 'warn' && <AlertTriangle size={14} strokeWidth={2} />}
                   {st === 'info' && <Info size={14} strokeWidth={2} />}
                   {st === 'error' && <CircleAlert size={14} strokeWidth={2} />}
@@ -113,7 +113,7 @@ export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
         </div>
         {status === 'active' && hint !== undefined && hint !== '' && (
           <p className="sx-expose-gate-busy">
-            <RunSpinner />
+            <RunSpinner preset="ring" />
             <span>{hint}</span>
           </p>
         )}

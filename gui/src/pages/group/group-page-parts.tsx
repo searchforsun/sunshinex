@@ -401,7 +401,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
               onClick={voice.toggle}
             >
               {voice.transcribing ? (
-                    <RunSpinner />
+                    <RunSpinner preset="ring" />
                   ) : voice.listening ? (
                     <>
                       <VoiceWaveIndicator levels={voice.levels} />
@@ -419,7 +419,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
         {(hasDraftContent || sending || !voiceActive) && (
           <button type="button" className={`send tip-right${sending ? ' loading' : ''}`} aria-label="send" data-tip={`${t('Send', '发送')} · Enter`} disabled={sending || (input.trim() === '' && images.length === 0)} onClick={() => { void send(); }}>
             {/* 投递在途转圈（移植主对话 send-loading 同语言） */}
-            {sending ? <RunSpinner /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
+            {sending ? <RunSpinner preset="ring" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
           </button>
         )}
       </div>

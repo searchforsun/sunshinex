@@ -290,7 +290,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                   onClick={voice.toggle}
                 >
                   {voice.transcribing ? (
-                    <RunSpinner />
+                    <RunSpinner preset="ring" />
                   ) : voice.listening ? (
                     <>
                       <VoiceWaveIndicator levels={voice.levels} />
@@ -325,7 +325,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
               >
                 {sendLoading === true ? (
                   /* loading 用真转圈(run-spinner 环,与运行态同语言)——箭头自转观感滑稽 */
-                  <RunSpinner />
+                  <RunSpinner preset="ring" />
                 ) : (
                   <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
                 )}

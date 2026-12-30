@@ -1,6 +1,5 @@
-import { RunSpinner } from '../components/run-spinner';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, Download, GitBranch, Plus } from 'lucide-react';
+import { Check, Download, GitBranch, Loader2, Plus } from 'lucide-react';
 import { t } from '../i18n';
 import { BusyContent } from '../components/busy';
 
@@ -144,7 +143,7 @@ export function WelcomeBranchMenu({
           >
             {/* 在途换真转圈(「这个转圈的不是转圈图标?」):下载箭头自转观感不对,
                 与审查页提交/推送同一语言(Loader2 + sx-spin) */}
-            {fetchBusy ? <RunSpinner size={16} /> : <Download size={16} strokeWidth={1.75} aria-hidden="true" />}
+            {fetchBusy ? <Loader2 size={16} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" /> : <Download size={16} strokeWidth={1.75} aria-hidden="true" />}
           </button>
         )}
         <button

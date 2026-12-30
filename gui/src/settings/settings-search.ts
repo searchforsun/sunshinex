@@ -62,7 +62,7 @@ const SPECIAL_ROWS: Record<string, { label: BiText; desc: BiText }> = {
   },
   spinner: {
     label: { en: 'Running indicator', zh: '运行中样式' },
-    desc: { en: 'Animation shown for running and loading states across the app', zh: '全局运行与加载状态显示的动画样式' },
+    desc: { en: 'Animation shown for running tasks and sessions', zh: '任务与会话运行中状态显示的动画样式' },
   },
 };
 

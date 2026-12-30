@@ -392,7 +392,7 @@ function SpinnerRow(): JSX.Element {
     <div className="sx-setting-row sx-spinner-row" data-setting-key="spinner">
       <div className="sx-setting-main">
         <div className="sx-setting-title"><span className="sx-setting-label">{t('Running indicator', '运行中样式')}</span></div>
-        <p className="sx-setting-desc">{t('Animation shown for running and loading states across the app.', '全局运行与加载状态显示的动画样式。')}</p>
+        <p className="sx-setting-desc">{t('Animation shown for running tasks and sessions.', '任务与会话运行中状态显示的动画样式。')}</p>
       </div>
       <div className="sx-spinner-tiles" role="group" aria-label="Running indicator">
         {SPINNER_PRESETS.map((p) => {

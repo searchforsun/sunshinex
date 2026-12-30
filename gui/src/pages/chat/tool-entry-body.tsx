@@ -213,7 +213,7 @@ export function ToolEntryBody({
         {/* 展开体计划名不可交互不蓝——plan-name-link 摘除 */}
         <div className="ask-q">{planName !== '' ? planName : t('Plan', '计划')}</div>
         <div className={`ask-answer ${planExecuting ? 'kind-waiting' : 'kind-answer'}`}>
-          {planExecuting && <RunSpinner />}
+          {planExecuting && <RunSpinner preset="ring" />}
           <span className="ask-answer-text">
             {planFilePath !== undefined && onOpenFile !== undefined ? (
               <span

@@ -821,7 +821,7 @@ export function WelcomeComposer({
                     onClick={voice.toggle}
                   >
                     {voice.transcribing ? (
-                    <RunSpinner />
+                    <RunSpinner preset="ring" />
                   ) : voice.listening ? (
                     <>
                       <VoiceWaveIndicator levels={voice.levels} />
@@ -848,7 +848,7 @@ export function WelcomeComposer({
                 onClick={() => send()}
               >
                 {/* 建会话/切分支在途原地转圈（同会话发送钮语言） */}
-                {busy ? <RunSpinner /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
+                {busy ? <RunSpinner preset="ring" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
               </button>
               )}
             </>

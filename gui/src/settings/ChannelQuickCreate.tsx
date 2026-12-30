@@ -107,7 +107,7 @@ export function ChannelQuickCreate({ conn, onCredentials }: {
               转圈环(白底配色,见 css),就绪=同卡内环→码原地替换——卡永不重挂,零抖动零闪动 */}
           <div className="sx-qc-card" aria-label={status === 'loading' ? t('Generating QR code...', '正在生成二维码...') : t('Feishu QR code', '飞书二维码')}>
             {status === 'loading' ? (
-              <RunSpinner className="sx-qc-spinner" role="status" />
+              <RunSpinner className="sx-qc-spinner" role="status" preset="ring" />
             ) : (
               hasQr && (
                 <svg className="sx-qc-svg" role="img" aria-label={t('Feishu QR code', '飞书二维码')} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">

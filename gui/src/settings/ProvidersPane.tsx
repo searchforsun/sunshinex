@@ -1,5 +1,4 @@
-import { RunSpinner } from '../components/run-spinner';
-import { Pencil, PlugZap, SquarePen } from 'lucide-react';
+import { Loader2, Pencil, PlugZap, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
@@ -496,7 +495,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                       onClick={() => probe(e.name)}
                     >
                       {testing === `provider:${e.name}` ? (
-                        <RunSpinner size={14} />
+                        <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />
                       ) : (
                         <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
                       )}
@@ -577,7 +576,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                           onClick={() => testModel(e.name, m.model)}
                         >
                           {testing === `model:${e.name}/${m.model}` ? (
-                            <RunSpinner size={14} />
+                            <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />
                           ) : (
                             <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
                           )}

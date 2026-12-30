@@ -3,19 +3,19 @@ import type { CSSProperties } from 'react';
 import { readSpinnerPreset, subscribeSpinnerPreset } from '../spinner-preset';
 import type { SpinnerPreset } from '../spinner-preset';
 
-/** 全局运行中/加载中指示器单点：根 data-spinner 或自身 preset 指定外形，缺省转圈环由 .run-spinner 自身渲染。
- *  其余档位共用同一份 SVG 字形并由 CSS 按自身 data-spinner 显隐；切换预设全站同拍换形、零重挂。 */
+/** 任务运行中指示器单点：根 data-spinner 或自身 preset 指定外形，缺省转圈环由 .run-spinner 自身渲染。
+ *  其余档位共用同一份 SVG 字形并由 CSS 按自身 data-spinner 显隐；普通按钮/占位加载传 preset="ring" 或走 Loader2。 */
 
 const TRAIL_PATH = 'M21.6 12 A9.6 6.2 0 1 1 2.4 12 A9.6 6.2 0 1 1 21.6 12';
 
 const TRAIL_TIPS: ReadonlyArray<{ cls: string; r: number; begin: string; opacity: number }> = [
-  { cls: 'sp-trail-glow', r: 5.0, begin: '0s', opacity: 0.14 },
-  { cls: 'sp-trail-head', r: 2.35, begin: '0s', opacity: 1 },
-  { cls: 'sp-trail-tail', r: 1.95, begin: '-1.91s', opacity: 0.55 },
-  { cls: 'sp-trail-tail', r: 1.62, begin: '-1.82s', opacity: 0.4 },
-  { cls: 'sp-trail-tail', r: 1.32, begin: '-1.73s', opacity: 0.27 },
-  { cls: 'sp-trail-tail', r: 1.05, begin: '-1.64s', opacity: 0.17 },
-  { cls: 'sp-trail-tail', r: 0.8, begin: '-1.55s', opacity: 0.1 },
+  { cls: 'sp-trail-glow', r: 5.0, begin: '0s', opacity: 0.16 },
+  { cls: 'sp-trail-head', r: 2.6, begin: '0s', opacity: 1 },
+  { cls: 'sp-trail-tail', r: 2.0, begin: '-1.91s', opacity: 0.65 },
+  { cls: 'sp-trail-tail', r: 1.65, begin: '-1.82s', opacity: 0.5 },
+  { cls: 'sp-trail-tail', r: 1.35, begin: '-1.73s', opacity: 0.36 },
+  { cls: 'sp-trail-tail', r: 1.1, begin: '-1.64s', opacity: 0.25 },
+  { cls: 'sp-trail-tail', r: 0.85, begin: '-1.55s', opacity: 0.15 },
   { cls: 'sp-trail-tail', r: 0.55, begin: '-1.46s', opacity: 0.05 },
 ];
 
@@ -45,13 +45,13 @@ const MATRIX_DOTS = Array.from({ length: 16 }, (_, i) => {
 
 const PARTICLE_DOTS: ReadonlyArray<{ x: number; y: number; r: number; delay: string }> = [
   ...[0, 45, 90, 135, 180, 225, 270, 315].map((deg, i) => {
-    const p = polarPoint(deg, 9.9);
-    const sizes = [1.7, 1.3, 1.55, 1.2, 1.65, 1.35, 1.7, 1.2];
+    const p = polarPoint(deg, 9.6);
+    const sizes = [2.4, 1.9, 2.2, 1.7, 2.3, 1.95, 2.4, 1.7];
     return { ...p, r: sizes[i]!, delay: `${-(i * 0.17)}s` };
   }),
   ...[22.5, 112.5, 202.5, 292.5].map((deg, i) => {
     const p = polarPoint(deg, 7.1);
-    return { ...p, r: 1.35, delay: `${-(0.5 + i * 0.33)}s` };
+    return { ...p, r: 1.9, delay: `${-(0.5 + i * 0.33)}s` };
   }),
 ];
 

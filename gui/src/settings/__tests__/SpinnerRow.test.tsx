@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SpinnerRow } from '../settings-rows';
 import { RunSpinner } from '../../components/run-spinner';
+import { BusyContent } from '../../components/busy';
 import { SPINNER_PRESETS, SPINNER_PRESET_EVENT, applySpinnerPreset, readSpinnerPreset, spinnerPresetOf } from '../../spinner-preset';
 import { SETTINGS_SEARCH_ITEMS } from '../settings-search';
 
@@ -59,6 +60,16 @@ describe('运行中样式预设', () => {
     expect(screen.getByRole('button', { name: 'Wireframe globe' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('false');
     expect(document.querySelector('.sx-spinner-tile[data-spinner-option="sunx"] .run-spinner')?.getAttribute('data-spinner')).toBe('sunx');
+  });
+
+  it('普通按钮 loading 保持默认 Loader2 转圈，不消费任务型预设', () => {
+    applySpinnerPreset('globe');
+    const r = render(<BusyContent busy>保存</BusyContent>);
+    expect(r.container.querySelector('.sx-busy-icon svg')).not.toBeNull();
+    expect(r.container.querySelector('.run-spinner')).toBeNull();
+    r.unmount();
+    const fixed = render(<RunSpinner preset="ring" />);
+    expect(fixed.container.querySelector('.run-spinner')?.getAttribute('data-spinner')).toBe('ring');
   });
 
   it('设置搜索索引收录运行中样式行', () => {

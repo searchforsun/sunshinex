@@ -169,7 +169,7 @@ export function MobileExposeDialog(props: {
                   starting=大 loading 居中+状态一行 */}
               {state.status === 'starting' && (
                 <div className="sx-expose-center" role="status">
-                  <RunSpinner className="sx-expose-big-spinner" />
+                  <RunSpinner className="sx-expose-big-spinner" preset="ring" />
                   <p className="sx-expose-center-title">
                     {t('Establishing link...', '正在建立链接...')}
                   </p>

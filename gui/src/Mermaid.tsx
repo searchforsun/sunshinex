@@ -1,4 +1,3 @@
-import { RunSpinner } from './components/run-spinner';
 import { useEffect, useRef, useState } from 'react';
 import { newId } from '../../src/ids';
 import { watchThemeChange } from './theme';
@@ -330,7 +329,6 @@ export function Mermaid({
           <circle className="mermaid-pending-spin-track" cx="12" cy="12" r="10" />
           <circle className="mermaid-pending-spin-arc" cx="12" cy="12" r="10" />
         </svg>
-        <RunSpinner className="mermaid-pending-spin-alt" />
       </div>
     );
   }

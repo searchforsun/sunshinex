@@ -522,7 +522,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           {loading && visibleMessages.length === 0 && (
             <div className="chat-empty">
               <div className="sx-chat-opening-inline" role="status" aria-live="polite">
-                <RunSpinner />
+                <RunSpinner preset="ring" />
                 <span>{t('Loading session', '加载会话中')}</span>
               </div>
             </div>
