@@ -480,7 +480,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
             {/* 每行一个 argv 段（{prompt}/{promptFile} 占位符语义见 config/external-agents.ts 头注） */}
             <textarea aria-label={t('Args', '参数')} value={form.argsText} onChange={(e) => setForm({ ...form, argsText: e.target.value })} rows={3} placeholder={'exec\n--json\n-'} spellCheck={false} />
           </ModalField>
-          <div className="sx-ext-edit-grid sx-ext-edit-grid-3">
+          <div className="sx-ext-edit-grid sx-ext-edit-grid-3 sx-ext-edit-grid-session">
             <ModalField label={t('Model', '模型')} hint={t('ACP session default', 'ACP 会话默认')}>
               <input className="sx-setting-input" aria-label={t('Model', '模型')} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="claude-sonnet-4-5" spellCheck={false} />
             </ModalField>
