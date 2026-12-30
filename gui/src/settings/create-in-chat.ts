@@ -1,5 +1,6 @@
 import { ENTITY_TOKEN_PAD } from '../components/entity-ref';
 import type { EntityRef } from '../components/entity-ref';
+import { t } from '../i18n';
 
 export type CreatorTarget =
   | 'skills' | 'agents' | 'teams' | 'mcp' | 'plugins' | 'external-agents'
@@ -35,8 +36,9 @@ export function creatorToken(target: CreatorTarget): string {
 export function settingsCreateExample(target: CreatorTarget): string {
   return creatorToken(target);
 }
-/** 「在会话中解决」预填提示词：对应技能 token 开头 + 报错原文 + 排查/解决说明（提示词恒英文，
- *  用户可在发送前审阅修改） */
+/** 「在会话中解决」预填提示词：对应技能 token 开头 + 报错原文 + 简短排查说明。文案给用户看（输入框
+ *  预填、发送前可编辑）——按当前界面语言 t() 求值，不用提示词单语口径 */
 export function resolveInChatPrompt(target: CreatorTarget, errorText: string): string {
-  return `${creatorToken(target)}\n\nError:\n${errorText}\n\nThis error occurred while I was changing settings. Please diagnose the cause and fix it (or tell me concretely how to fix it): explain the likely reason and the exact steps or configuration changes needed.`;
+  const ask = t('Please look into this error and help me fix it.', '请排查并解决这个报错。');
+  return `${creatorToken(target)}\n${errorText}\n${ask}`;
 }

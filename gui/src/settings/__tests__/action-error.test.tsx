@@ -67,11 +67,13 @@ describe('设置页主动报错弹窗（action-error）', () => {
     expect(within(dlg).getByRole('button', { name: '复制报错' })).toBeDefined();
   });
 
-  it('resolveInChatPrompt：技能 token 开头 + 报错原文 + 排查解决说明', () => {
-    const prompt = resolveInChatPrompt('external-agents', 'not_installed: codex: command not found');
-    expect(prompt.startsWith(creatorToken('external-agents'))).toBe(true);
-    expect(prompt).toContain('not_installed: codex: command not found');
-    expect(prompt).toContain('diagnose');
+  it('resolveInChatPrompt：技能 token 开头 + 报错原文 + 简短排查说明（按界面语言 i18n）', () => {
+    const zh = resolveInChatPrompt('external-agents', 'not_installed: codex: command not found');
+    expect(zh.startsWith(creatorToken('external-agents'))).toBe(true);
+    expect(zh).toContain('not_installed: codex: command not found');
+    expect(zh).toContain('请排查并解决这个报错。');
     expect(creatorToken('external-agents')).toContain('external-agent-creator');
+    setLanguage('en');
+    expect(resolveInChatPrompt('external-agents', 'boom')).toContain('Please look into this error and help me fix it.');
   });
 });

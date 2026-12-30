@@ -1318,6 +1318,7 @@ export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
   { en: "Plans from the agent will appear here.", zh: "智能体生成的计划会显示在这里。" },
   { en: "Platform", zh: "平台" },
   { en: "Platform not supported", zh: "平台不支持" },
+  { en: "Please look into this error and help me fix it.", zh: "请排查并解决这个报错。" },
   { en: "Plugin", zh: "插件" },
   { en: "Plugin host logs", zh: "插件宿主日志" },
   { en: "Plugins", zh: "插件" },
