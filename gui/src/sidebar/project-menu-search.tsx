@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useRef, useState } from 'react';
 import type { ScheduleJobView, SessionRow, WorkspaceRow } from '../connection';
 import type { RecentArtifactRow } from '../artifacts';
@@ -262,7 +263,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     onClick={() => pick(index)}
                   >
                     {/* 搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
-                    {running ? <span className="sx-session-dot running" /> : null}
+                    {running ? <span className="sx-session-dot running"><RunSpinner /></span> : null}
                     <span className="sx-search-label">{label}</span>
                     <span className="sx-search-meta"><LiveTime ts={sessionTimeAnchor(r, running)} /></span>
                   </button>
@@ -292,7 +293,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                   >
                     <SunxIcon size={14} strokeWidth={1.75} />
                     {/* 搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
-                    {running ? <span className="sx-session-dot running" /> : null}
+                    {running ? <span className="sx-session-dot running"><RunSpinner /></span> : null}
                     <span className="sx-search-label">{label}</span>
                     <span className="sx-search-meta"><LiveTime ts={sessionTimeAnchor(r, running)} /></span>
                   </button>

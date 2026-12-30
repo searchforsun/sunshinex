@@ -4,13 +4,14 @@ import { SourceBadge } from './SourceBadge';
 import { Combo, Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
 import { EmptyState, ScopeSelect, SearchBar, Switch } from './components';
-import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ComposerSuggestionRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
+import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ComposerSuggestionRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, SpinnerRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { parseLanguage, setGuiLanguage, t } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
+import { SessionRowMenu } from '../components/session-row-menu';
 import { DirPicker, type DirPickerConn } from './DirPicker';
 import { useDeveloperMode } from '../developer-mode';
 import { SubagentModelControl } from './SubagentModelControl';
@@ -78,6 +79,7 @@ export interface SettingsGroupDef {
   readonly bubbleThemeRow?: boolean;
   readonly codeThemeRow?: boolean;
   readonly appBackgroundRow?: boolean;
+  readonly spinnerRow?: boolean;
   readonly developerRow?: boolean;
 }
 
@@ -95,6 +97,8 @@ export interface SettingsPaneDef {
 /** 表单引擎连接面(结构满足即收,App 传整只 Connection) */
 export interface SettingsFormConn {
   settings(root?: string): Promise<SettingsView>;
+  /** Shell 候选可执行文件（GET /settings/shell-candidates；旧桩缺名=仅手动/原生文件选择） */
+  shellCandidates?(): Promise<{ paths: string[] }>;
   putSettings(scope: 'project' | 'global', root: string | undefined, updates: Record<string, string | number | null>): Promise<void>;
   memoryStats(root?: string): Promise<{ entries: number; lastWriteAt: number | null }>;
   /** 浏览器态目录选择回落(应用内目录浏览);缺省=浏览器态不出目录钮 */
@@ -252,7 +256,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: { en: 'General', zh: '通用' },
     groups: [
       { title: { en: 'Developer', zh: '开发者' }, developerRow: true, fields: [] },
-      { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', [
+      { title: { en: 'Appearance', zh: '外观' }, themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, spinnerRow: true, zoomRow: true, fields: [sel('language', [
         { v: 'en', l: 'English' },
         { v: 'zh-CN', l: '简体中文' },
       ])] },
@@ -407,6 +411,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
   const [dirPickFor, setDirPickFor] = useState<SettingsFieldDef | null>(null);
   /** 输入当前值(键→字符串面;number 输入亦暂存字符串,保存时化型) */
   const [values, setValues] = useState<Record<string, string>>(() => initial.values);
+  /** Shell 候选项(本机探测到的可执行文件路径;WindowsApps 别名无法经系统文件框选中,点选择钮走此菜单) */
+  const [shellChoices, setShellChoices] = useState<string[]>([]);
+  const [shellMenu, setShellMenu] = useState<{ x: number; y: number; anchorTop: number } | null>(null);
   /** providers 现配模型去重集(combo 动态建议源;视图应答即定格) */
   const [models, setModels] = useState<string[]>(() => initial.models);
   /** providers choices（模型选择器选项源；视图应答即定格） */
@@ -484,6 +491,25 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (typeof conn.shellCandidates !== 'function') {
+      setShellChoices([]);
+      return;
+    }
+    let alive = true;
+    conn.shellCandidates().then(
+      (r) => {
+        if (alive) setShellChoices(r.paths);
+      },
+      () => {
+        if (alive) setShellChoices([]);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [conn]);
 
   /** 多键自动保存(入队串行):逐键比对来源文件行，未变更跳过;空值→null=delete,数字键 number 化;
    *  按行 source 归桶合并写回('project' → 项目档需 root;余 → 全局档)。成功 toast+重拉(保脏合并),
@@ -623,7 +649,8 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       const remoteLocked = isRemoteExpose();
       const shellBridge = window.sunshinex;
       const nativePick = fd.pick === 'file' ? shellBridge?.pickFile : shellBridge?.pickFolder;
-      const canPick = !remoteLocked && (nativePick !== undefined || (fd.pick === 'dir' && conn.dirpicker !== undefined));
+      const shellChoicesForField = fd.key === 'shell' ? shellChoices : [];
+      const canPick = !remoteLocked && (nativePick !== undefined || shellChoicesForField.length > 0 || (fd.pick === 'dir' && conn.dirpicker !== undefined));
       const pathDisabled = disabled || remoteLocked;
       const pathTip = remoteLocked ? t('Edit local paths on desktop', '请在桌面端修改本地路径') : title;
       const commit = (v: string): void => {
@@ -642,7 +669,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
         }
         setDirPickFor(fd);
       };
+      const fullPathTip = value !== '' ? (pathTip !== undefined ? `${pathTip}\n${value}` : value) : pathTip;
       return (
+        <>
         <div className="sx-setting-path">
           <input
             type="text"
@@ -651,7 +680,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
             value={value}
             placeholder={placeholder}
             disabled={pathDisabled}
-            data-tip={pathTip}
+            data-tip={fullPathTip}
             onChange={(e) => setValues((vals) => ({ ...vals, [fd.key]: e.target.value }))}
             onBlur={(e) => persistField(fd, e.target.value)}
             onKeyDown={(e) => {
@@ -665,12 +694,39 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
               aria-label={`${t('Browse', '浏览')} ${fd.key}`}
               data-tip={fd.pick === 'file' ? t('Choose file', '选择文件') : t('Choose folder', '选择文件夹')}
               disabled={pathDisabled}
-              onClick={pick}
+              onClick={(e) => {
+                if (shellChoicesForField.length > 0) {
+                  const b = e.currentTarget.getBoundingClientRect();
+                  setShellMenu({ x: b.right, y: b.bottom, anchorTop: b.top });
+                  return;
+                }
+                pick();
+              }}
             >
               <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
         </div>
+        {fd.key === 'shell' && shellMenu !== null && (
+          <SessionRowMenu
+            x={shellMenu.x}
+            y={shellMenu.y}
+            anchorTop={shellMenu.anchorTop}
+            onClose={() => setShellMenu(null)}
+            items={[
+              ...shellChoicesForField.map((p) => ({
+                id: `shell:${p}`,
+                label: p,
+                active: value === p,
+                onSelect: () => commit(p),
+              })),
+              ...(nativePick !== undefined
+                ? [{ id: 'shell-browse-file', divider: true, label: '', onSelect: () => {} }, { id: 'shell-browse', label: t('Browse for executable...', '选择其他可执行文件...'), onSelect: () => pick() }]
+                : []),
+            ]}
+          />
+        )}
+        </>
       );
     }
     const commitNumber = (raw: string): void => {
@@ -740,21 +796,21 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       {rows !== null &&
         pane.groups.map((g) => {
           const visible = g.fields.filter((fd) => rows[fd.key] !== undefined && rowMatches(fd, q));
-          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.functionalRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.appBackgroundRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
+          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.functionalRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.appBackgroundRow || g.spinnerRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
           /** 通用键值行渲染单点(字段行与 terminalDock 特例共用):标题+来源徽标+说明+右控件 */
           const renderField = (fd: SettingsFieldDef): JSX.Element => {
             const row = rows[fd.key]!;
             const desc = KEY_DESCRIPTIONS[fd.key];
+            const dirRow = fd.control === 'path' && fd.pick === 'dir';
             return (
-              <div key={fd.key} className="sx-setting-row" data-setting-key={fd.key}>
+              <div key={fd.key} className={`sx-setting-row${dirRow ? ' sx-setting-row-dir' : ''}`} data-setting-key={fd.key}>
                 <div className="sx-setting-main">
                   <div className="sx-setting-title">
                     <span className="sx-setting-label" data-tip={fd.key}>{desc !== undefined ? t(desc.label.en, desc.label.zh) : fd.key}</span>
+                    {/* 参数描述紧随名称同一行(2026-12-30 用户裁定) */}
+                    {desc !== undefined && <span className="sx-setting-desc">{t(desc.en, desc.zh)}</span>}
                     {dev && row.source !== 'global' && row.source !== 'default' && <SourceBadge source={row.source} />}
                   </div>
-                  {/*  「所有配置细项要加上一简要的说明」:KEY_DESCRIPTIONS
-                      说明句(此前仅作搜索匹配面)升格为行内描述渲染,与外观行同形态 */}
-                  {desc !== undefined && <p className="sx-setting-desc">{t(desc.en, desc.zh)}</p>}
                 </div>
                 <div className="sx-setting-ctl">{renderControl(fd, row)}</div>
               </div>
@@ -793,6 +849,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                 {g.bubbleThemeRow && q === '' && <BubbleThemeRow />}
                 {g.codeThemeRow && q === '' && <CodeThemeRow />}
                 {g.appBackgroundRow && q === '' && <AppBackgroundRow />}
+                {g.spinnerRow && q === '' && <SpinnerRow />}
                 {visible.filter((fd) => fd.key !== 'language' && fd.key !== 'terminalDock').map(renderField)}
               </div>
             </div>

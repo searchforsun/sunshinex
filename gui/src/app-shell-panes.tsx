@@ -1,3 +1,4 @@
+import { RunSpinner } from './components/run-spinner';
 import { memo, useCallback, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { PanelLeft } from 'lucide-react';
@@ -721,7 +722,7 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                 盖在主区之上，attach 后台落定即收——先切会话面再等数据，不再盯旧会话干等 */}
             {openingSession !== null && (
               <div className="sx-chat-opening" role="status" aria-live="polite">
-                <span className="run-spinner" aria-hidden="true" />
+                <RunSpinner />
                 <span>{t('Loading session', '加载会话中')}</span>
               </div>
             )}

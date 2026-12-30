@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { useUiMode } from '../ui-mode';
@@ -820,7 +821,7 @@ export function WelcomeComposer({
                     onClick={voice.toggle}
                   >
                     {voice.transcribing ? (
-                    <span className="run-spinner" aria-hidden="true" />
+                    <RunSpinner />
                   ) : voice.listening ? (
                     <>
                       <VoiceWaveIndicator levels={voice.levels} />
@@ -847,7 +848,7 @@ export function WelcomeComposer({
                 onClick={() => send()}
               >
                 {/* 建会话/切分支在途原地转圈（同会话发送钮语言） */}
-                {busy ? <span className="run-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
+                {busy ? <RunSpinner /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
               </button>
               )}
             </>

@@ -61,7 +61,7 @@ describe('SettingsForm 外观与功能分组', () => {
     const appearance = labelsIn('Appearance');
     expect(appearance).toEqual([
       'Language', 'UI zoom', 'UI font size', 'Code font size',
-      'Interface theme', 'Color theme', 'UI font', 'Code font', 'Bubble theme', 'Code theme', 'Background image',
+      'Interface theme', 'Color theme', 'UI font', 'Code font', 'Bubble theme', 'Code theme', 'Background image', 'Running indicator',
     ]);
     const funcs = labelsIn('Functionality');
     expect(funcs).toEqual([
@@ -72,9 +72,23 @@ describe('SettingsForm 外观与功能分组', () => {
     expect(funcs).not.toContain('UI zoom');
     // 接口主题无预览；五个下拉项各带预览框
     expect(document.querySelector('[data-setting-key="theme"] .sx-theme-pv')).toBeNull();
-    for (const key of ['palette', 'font', 'codefont', 'bubbletheme', 'codetheme']) {
+    for (const key of ['palette', 'font', 'codefont', 'bubbletheme', 'codetheme', 'appbackground', 'spinner']) {
       expect(document.querySelector(`[data-setting-key="${key}"] .sx-theme-pv`), key).not.toBeNull();
     }
+  });
+
+  it('运行中样式预设默认转圈，切换即落根 data-spinner 并双写本地偏好', async () => {
+    render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
+    await screen.findByText('Running indicator');
+    expect(screen.getByRole('button', { name: 'Running indicator' }).textContent).toContain('Ring');
+    const names = optionNames('Running indicator');
+    expect(names).toEqual(['Ring', 'Orbit', 'Sunburst', 'Pulse', 'Comet', 'Waveform', 'Dots', 'Scan', 'Bounce', 'Binary']);
+    fireEvent.click(screen.getByRole('button', { name: 'Running indicator' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Orbit' }));
+    expect(document.documentElement.dataset.spinner).toBe('orbit');
+    expect(localStorage.getItem('sunshinex.spinner-preset')).toBe('orbit');
+    expect(screen.getByRole('button', { name: 'Running indicator' }).textContent).toContain('Orbit');
+    expect(document.querySelector('[data-setting-key="spinner"] .sx-theme-pv-spinner .run-spinner')).not.toBeNull();
   });
 
   it('颜色主题亮暗成对，点击即生效；切界面主题自动换组且偏好保留', async () => {

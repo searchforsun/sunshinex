@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Archive, CircleHelp, PinOff } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
@@ -148,7 +149,7 @@ export const PinnedSection = memo(function PinnedSection(props: PinnedSectionPro
                   <CircleHelp size={16} strokeWidth={1.75} />
                 </span>
               ) : running ? (
-                <span className="sx-session-dot running" />
+                <span className="sx-session-dot running"><RunSpinner /></span>
               ) : isUnseen(p.id, p.updatedAt) && !active ? (
                 // 当前打开会话恒已读(与 SessionRow 蓝点守卫同口径)
                 <span className="sx-session-dot unseen" />

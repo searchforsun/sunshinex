@@ -430,7 +430,22 @@ export function windowsBashCandidates(env: NodeJS.ProcessEnv, exists: (p: string
  * cmd.exe——命令引号语义与 sh 命令集随之改变（`node -e "…"` 被当字符串字面量求值、`ls`/`cat` 不可用），
  * 属本文件要消除的隐式平台差异；探测不到即诚实回落下一级（PowerShell，再下 ComSpec，见 §14 决议序）。
  */
-export function findWindowsBash(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = fs.existsSync): string | undefined {
+/** 可执行候选存在性：普通文件 existsSync；WindowsApps 应用执行别名是 0 字节 APPEXECLINK 重解析点，
+ *  stat 抛 EACCES/exists 假阴，lstat 仍可识别为链接——候选探测须认链接（CreateProcess 可直接拉起别名） */
+export function shellCandidateExists(p: string): boolean {
+  try {
+    if (fs.existsSync(p)) return true;
+  } catch {
+    // 访问被拒时继续 lstat 探测
+  }
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+export function findWindowsBash(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = shellCandidateExists): string | undefined {
   return windowsBashCandidates(env, exists).find((c) => exists(c));
 }
 
@@ -454,8 +469,42 @@ export function windowsPowerShellCandidates(env: NodeJS.ProcessEnv): string[] {
 }
 
 /** Windows PowerShell 发现：与 Git Bash 同形（候选序 + 存在性复核），命中即返回可执行文件路径 */
-export function findWindowsPowerShell(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = fs.existsSync): string | undefined {
+export function findWindowsPowerShell(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = shellCandidateExists): string | undefined {
   return windowsPowerShellCandidates(env).find((c) => exists(c));
+}
+
+/** 设置页 Shell 候选项：探测本机可用 shell 可执行文件（Windows: pwsh/powershell/git-bash/cmd；
+ *  POSIX: $SHELL 与常见 sh/bash/zsh）。应用执行别名经 shellCandidateExists 识别，供 GUI 候选菜单直接选取
+ *  （Windows 系统文件对话框无法打开/选中 WindowsApps 下的 0 字节别名）。 */
+export function shellCandidates(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (p: string) => boolean = shellCandidateExists,
+): string[] {
+  const raw: string[] = [];
+  if (platform === 'win32') {
+    raw.push(...windowsPowerShellCandidates(env), ...windowsBashCandidates(env, exists), env.ComSpec ?? 'cmd.exe');
+  } else {
+    raw.push(
+      ...(env.SHELL !== undefined ? [env.SHELL] : []),
+      '/bin/sh',
+      '/bin/bash',
+      '/bin/zsh',
+      '/usr/bin/bash',
+      '/usr/bin/zsh',
+    );
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const p of raw) {
+    if (typeof p !== 'string' || p.trim() === '') continue;
+    const key = platform === 'win32' ? p.toLowerCase() : p;
+    if (seen.has(key)) continue;
+    if (!exists(p)) continue;
+    seen.add(key);
+    out.push(p);
+  }
+  return out;
 }
 
 /**

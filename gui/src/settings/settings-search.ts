@@ -60,6 +60,10 @@ const SPECIAL_ROWS: Record<string, { label: BiText; desc: BiText }> = {
     label: { en: 'Background image', zh: '背景图片' },
     desc: { en: 'Global bottom background image with adjustable opacity; presets or custom upload', zh: '全局底层背景图片，可调节透明度；支持预置图与自定义上传' },
   },
+  spinner: {
+    label: { en: 'Running indicator', zh: '运行中样式' },
+    desc: { en: 'Animation shown for running and loading states across the app', zh: '全局运行与加载状态显示的动画样式' },
+  },
 };
 
 /** 面板标题 = 设置导航同源(SETTINGS_GROUPS 单点);缺失回落面板自身标题 */
@@ -100,6 +104,7 @@ function buildIndex(): SettingsSearchItem[] {
         [group.bubbleThemeRow, 'bubbletheme'],
         [group.codeThemeRow, 'codetheme'],
         [group.appBackgroundRow, 'appbackground'],
+        [group.spinnerRow, 'spinner'],
       ] as const) {
         if (flag !== true) continue;
         const s = SPECIAL_ROWS[key]!;

@@ -1,7 +1,8 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Circle, CircleDot } from 'lucide-react';
 import { pathBasename, withMinSpin } from '../ui-util';
-import { Check, ChevronDown, ChevronUp, GitBranch, GitCommitVertical, Loader2, Plus, RefreshCw, Undo2, Upload } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, GitBranch, GitCommitVertical, Plus, RefreshCw, Undo2, Upload } from 'lucide-react';
 import { DiffLines } from '../diff-lines';
 import { FileIcon } from '../file-icon';
 import { t } from '../i18n';
@@ -235,7 +236,7 @@ export function DiffTab({ conn, sessionId, params, root, onOpenFile }: DiffTabPr
     );
   };
   const spinOr = (tag: string, icon: JSX.Element): JSX.Element =>
-    busy === tag ? <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" /> : icon;
+    busy === tag ? <RunSpinner size={14} /> : icon;
 
   const renderRows = (area: Area, list: ChangeFile[]): JSX.Element => (
     <div className="sx-changes-list">

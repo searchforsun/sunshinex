@@ -1,3 +1,4 @@
+import { RunSpinner } from '../../components/run-spinner';
 import { ArrowUp, ChevronDown, Mic, Square, SquareTerminal } from 'lucide-react';
 import { useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
@@ -289,7 +290,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
                   onClick={voice.toggle}
                 >
                   {voice.transcribing ? (
-                    <span className="run-spinner" aria-hidden="true" />
+                    <RunSpinner />
                   ) : voice.listening ? (
                     <>
                       <VoiceWaveIndicator levels={voice.levels} />
@@ -324,7 +325,7 @@ export function ComposerPillsRight(props: PillsRightProps): JSX.Element {
               >
                 {sendLoading === true ? (
                   /* loading 用真转圈(run-spinner 环,与运行态同语言)——箭头自转观感滑稽 */
-                  <span className="run-spinner" aria-hidden="true" />
+                  <RunSpinner />
                 ) : (
                   <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />
                 )}

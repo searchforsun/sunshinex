@@ -161,7 +161,7 @@ describe('TaskBoardTab 队卡', () => {
         onStopTask={onStopTask}
       />,
     );
-    expect(document.querySelector('.tb-status-dot.task-status-running')).not.toBeNull();
+    expect(document.querySelector('.tb-status-dot.task-status-running .run-spinner')).not.toBeNull();
     expect(document.querySelector('.tb-status-dot.task-status-success')).not.toBeNull();
     // 二段确认：首击武装，再击执行
     fireEvent.click(screen.getByRole('button', { name: 'Stop t1' }));
@@ -217,7 +217,8 @@ describe('智能体团队点色 class', () => {
     });
     expect(cssPath, `app.css from ${process.cwd()}`).toBeDefined();
     const css = readFileSync(cssPath!, 'utf8');
-    expect(css).toMatch(/\.tb-status-dot\.task-status-running\s*\{[^}]*animation:\s*sx-spin/);
+    expect(css).toMatch(/\.tb-status-dot\.task-status-running\s*\{[^}]*display:\s*inline-flex/);
+    expect(css).not.toMatch(/\.tb-status-dot\.task-status-running\s*\{[^}]*animation:\s*sx-spin/);
     expect(css).toMatch(/\.tb-status-dot\.task-status-success\s*\{[^}]*var\(--accent\)/);
     expect(css).toMatch(/\.tb-status-dot\.task-status-cancelled\s*\{[^}]*var\(--warn\)/);
     expect(css).toMatch(/\.tb-struck\s*\{[^}]*line-through/);

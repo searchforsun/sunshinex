@@ -997,24 +997,13 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
   border-radius: var(--radius-row);
   cursor: pointer;
 }.sx-session-row.active { background: color-mix(in srgb, var(--fg) 8%, transparent); box-shadow: none; }
-/* 运行中会话:24px 定位槽不变;12px 环走 ::after(与正文 .run-spinner 同径同厚)。
-   禁在宿主上 spin——会冲掉 translateY(-50%) 致上下漂移,且 border 画满 24 盒把环撑爆 */
+/* 运行中会话:24px 定位槽不变,内部 RunSpinner 默认 12px(随全局运行中样式预设换形;
+   禁在宿主上 spin——会冲掉 translateY(-50%) 致上下漂移,且边框画满 24 盒把环撑爆) */
 .sx-session-dot.running {
   background: none;
   border: none;
   clip-path: none;
   animation: none;
-}
-.sx-session-dot.running::after {
-  content: '';
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 2px solid var(--fg-tertiary);
-  border-top-color: var(--fg);
-  clip-path: circle(50% at 50% 50%);
-  animation: sx-spin 1s linear infinite;
 }
 /* 转圈环宽取整 2px:Chromium 把非整数 border 宽向下取整到物理像素,1.9px 在 100% 缩放下只剩 1px 断续环 */
 @keyframes sx-spin { to { transform: rotate(360deg); } }
@@ -2040,7 +2029,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 
 /* 智能定向(mouseover 委托打点,main.tsx):顶部空间不足翻下方;贴左右缘/容器缘对齐防出窗 */[data-tip].tip-below:not([data-tip=""]):hover::after { bottom: auto; top: calc(100% + 5px); }[data-tip].tip-left:not([data-tip=""]):hover::after { left: 0; transform: none; }[data-tip].tip-right:not([data-tip=""]):hover::after { left: auto; right: 0; transform: none; }.sx-tip-right::after { left: auto; right: 0; transform: none; }
 
-/* run 状态行(§1):live=spinner+运行中+耗时+tokens;sealed=✓ Worked for(子树替换即淡入) */.entry-run { display: flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); } /* 2026-11-14 用户裁定「已运行行调高亮度」tertiary→secondary */ /* G14.185b 左对齐(用户复核:应在左);分秒间隙见 runElapsed */.entry-run.live { color: var(--fg-secondary); }.entry-run .run-meta { color: inherit; font-variant-numeric: tabular-nums; }/* 2026-10-28 用户裁定:整体外扩 8→12px(直径加大,环带厚度不变)。2026-11-04 修:clip-path circle 退役——桌面 webview 光栅化随机丢 clip-path=12px 方框原样露出(实测交稿行等待环成空方块),去 clip-path 仅存 border 圆环构造(border-radius 50% 自身成圆,轨道 tertiary+亮弧 fg 同原设计)(顶栏 9px 覆写随退)。2026-10-31 菱形二案根修:conic+mask 光栅化随机丢层(见 sx-session-dot.running 注),改 border 圆环构造 */.run-spinner { width: 12px; height: 12px; flex: none; border-radius: 50%; background: none; border: 2px solid var(--fg-tertiary); border-top-color: var(--fg); animation: sx-spin 1s linear infinite; }@keyframes sx-fade-in { from { opacity: 0; } }.entry-run.sealed svg, .entry-run.sealed span { animation: sx-fade-in var(--dur-relaxed) var(--ease-enter); }
+/* run 状态行(§1):live=spinner+运行中+耗时+tokens;sealed=✓ Worked for(子树替换即淡入) */.entry-run { display: flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); } /* 2026-11-14 用户裁定「已运行行调高亮度」tertiary→secondary */ /* G14.185b 左对齐(用户复核:应在左);分秒间隙见 runElapsed */.entry-run.live { color: var(--fg-secondary); }.entry-run .run-meta { color: inherit; font-variant-numeric: tabular-nums; }/* 2026-10-28 用户裁定:整体外扩 8→12px(直径加大,环带厚度不变)。2026-11-04 修:clip-path circle 退役——桌面 webview 光栅化随机丢 clip-path=12px 方框原样露出(实测交稿行等待环成空方块),去 clip-path 仅存 border 圆环构造(border-radius 50% 自身成圆,轨道 tertiary+亮弧 fg 同原设计)(顶栏 9px 覆写随退)。2026-10-31 菱形二案根修:conic+mask 光栅化随机丢层(见 sx-session-dot.running 注),改 border 圆环构造 */.run-spinner { width: 12px; height: 12px; flex: none; border-radius: 50%; background: none; border: 2px solid var(--spinner-soft, var(--fg-tertiary)); border-top-color: var(--spinner-main, var(--fg)); animation: sx-spin 1s linear infinite; }@keyframes sx-fade-in { from { opacity: 0; } }.entry-run.sealed svg, .entry-run.sealed span { animation: sx-fade-in var(--dur-relaxed) var(--ease-enter); }
 
 /* 条目左对齐统一(§2):正文/工具/思考同一 x 起点 */.entry { padding: 4px 8px; }.entry-tool { padding: 2px 8px; }
 /* 工具行折叠壳:grid-rows 0fr→1fr 丝滑生长(§8);visibility 折叠尾切(T4 评审可达性补丁:
@@ -2810,14 +2799,16 @@ aside > .sx-newtab::-webkit-scrollbar { width: 0; height: 0; }
   background: var(--fg-tertiary);
 }
 .tb-status-dot.task-status-running {
-  background: none;
-  border: 2px solid var(--fg-tertiary);
-  border-top-color: var(--fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 12px;
   height: 12px;
+  background: none;
+  border: none;
   border-radius: 50%;
-  clip-path: circle(50% at 50% 50%);
-  animation: sx-spin 1s linear infinite;
+  clip-path: none;
+  animation: none;
 }
 .tb-status-dot.task-status-success { background: var(--accent); }
 .tb-status-dot.task-status-failed { background: var(--err); }
@@ -3084,12 +3075,16 @@ html[data-theme='light'] .files-selbar button:hover { background: color-mix(in s
 /* ===== G14.178 后台任务卡片流:状态点色 + 展开详情行 ===== */
 /* 后台任务四态对齐智能体团队:运行=灰转圈,完成=蓝(success),失败=红,停止/暂停=黄(cancelled) */
 .tb-status-dot.bg-running {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
   background: none;
-  border: 2px solid var(--fg-tertiary);
-  border-top-color: var(--fg);
+  border: none;
   border-radius: 50%;
-  clip-path: circle(50% at 50% 50%);
-  animation: sx-spin 1s linear infinite;
+  clip-path: none;
+  animation: none;
 }
 .tb-status-dot.bg-done { background: var(--accent); }
 .tb-status-dot.bg-failed { background: var(--err); }
@@ -4871,6 +4866,30 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
    (行内跳转链接自带可点样式不受影响) */
 .entry-tool .tool-summary.tool-summary-static { cursor: default; }
 .entry-tool .tool-summary.tool-summary-static:hover { color: var(--fg-secondary); }
+/* Shell 设置行：需完整显示可执行文件绝对路径（如 C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe），
+   其余设置控件保持原宽；窄屏沿用既有纵向堆叠(100%) */
+@media (min-width: 721px) {
+  .sx-setting-row:has(.sx-setting-path) .sx-setting-ctl { width: min(520px, 72%); max-width: 72%; }
+}
+@media (max-width: 720px) {
+  .sx-setting-row:has(.sx-setting-path) .sx-setting-ctl { width: 100%; max-width: none; }
+}
+/* 设置页目录/文件夹行(2026-12-30 用户裁定)：独立占一行——名称+描述同一行(描述紧随名称),
+   路径输入独占下一整行；其余行保持名称/描述同行、控件右侧 */
+.sx-setting-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sx-setting-title > .sx-setting-label { flex: none; }
+.sx-setting-title > .sx-setting-desc { margin: 0; flex: 1 1 auto; min-width: 0; }
+.sx-setting-row.sx-setting-row-dir { flex-direction: column; align-items: stretch; gap: 8px; }
+.sx-setting-row.sx-setting-row-dir .sx-setting-main { padding-top: 0; }
+.sx-setting-row.sx-setting-row-dir .sx-setting-ctl { width: 100%; max-width: none; }
+/* 设置页目录/文件夹行(2026-12-30 用户裁定)：独立占一行——名称+描述同一行(描述紧随名称),
+   路径输入独占下一整行；其余行保持名称/描述同行、控件右侧 */
+.sx-setting-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sx-setting-title > .sx-setting-label { flex: none; }
+.sx-setting-title > .sx-setting-desc { margin: 0; flex: 1 1 auto; min-width: 0; }
+.sx-setting-row.sx-setting-row-dir { flex-direction: column; align-items: stretch; gap: 8px; }
+.sx-setting-row.sx-setting-row-dir .sx-setting-main { padding-top: 0; }
+.sx-setting-row.sx-setting-row-dir .sx-setting-ctl { width: 100%; max-width: none; }
 /* 设置页路径行(2026-11-07 用户裁定):输入框右侧内嵌选择钮——右内距让出钮位,钮在框内贴右竖直居中 */
 .sx-setting-path { position: relative; width: 100%; }
 .sx-setting-path .sx-setting-input { padding-right: 36px; }
@@ -7042,7 +7061,7 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-busy-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: inherit; }
 .sx-busy-content { display: inline-flex; align-items: center; justify-content: center; gap: inherit; opacity: 0; }
 .sx-busy-icon { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
-.sx-busy-icon svg { animation: sx-spin 0.9s linear infinite; }
+
 
 /* 三栏壳分隔线收口：去掉主面/侧栏四周 surface-under 包裹线与四角弧度，只保留 1px 灰色竖向分隔线
    （左菜单右缘 + 主面右缘；浮窗抽屉自有圆角描边由更高特异性规则保留） */
@@ -7084,14 +7103,20 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 /* state 点变体:ready=ok 绿;turn=accent 转圈环(bg-running 同几何换 accent);其余=基类灰 */
 .tb-status-dot.ext-state-ready { background: var(--ok); }
 .tb-status-dot.ext-state-turn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: none;
-  border: 2px solid var(--accent);
-  border-top-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  border: none;
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  clip-path: circle(50% at 50% 50%);
-  animation: sx-spin 1s linear infinite;
+  clip-path: none;
+  animation: none;
+}
+.tb-status-dot.ext-state-turn > .run-spinner {
+  --spinner-main: var(--accent);
+  --spinner-soft: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 /* 紧凑下拉:定宽可缩(长名触发钮省略,弹层选项显全名);trigger 收到条高同款 22px */
 .ext-strip .sx-dd { flex: 0 1 150px; min-width: 90px; }

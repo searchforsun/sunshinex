@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AlarmClock, Clock, RefreshCw, Square } from 'lucide-react';
 import { AgentLogo } from '../components/agent-logo';
@@ -259,7 +260,7 @@ function TaskCard({
                   data-tip={t('Open subagent', '打开子智能体')}
                   onClick={() => onOpenAgent?.(m.name, m.name)}
                 >
-                  <span className={`tb-status-dot${m.busy ? ' task-status-running' : ' task-status-pending'}`} aria-hidden="true" />
+                  <span className={`tb-status-dot${m.busy ? ' task-status-running' : ' task-status-pending'}`} aria-hidden="true">{m.busy && <RunSpinner />}</span>
                   <span className="tb-task-title">{m.name}</span>
                   <span className="tb-task-agent">
                     <AgentLogo external={extAgentIdOf(m.externalAgent, m.name)} size={14} />
@@ -292,7 +293,7 @@ function TaskCard({
                   data-tip={agentName !== '' ? t('View subagent', '查看子智能体') : undefined}
                   onClick={() => openTaskAgent(task)}
                 >
-                  <span className={`tb-status-dot task-status-${task.status}`} aria-hidden="true" />
+                  <span className={`tb-status-dot task-status-${task.status}`} aria-hidden="true">{task.status === 'running' && <RunSpinner />}</span>
                   <span className={`tb-task-title${task.status === 'cancelled' ? ' tb-struck' : ''}`}>{title}</span>
                   {agentName !== '' && (
                     <span className="tb-task-agent">

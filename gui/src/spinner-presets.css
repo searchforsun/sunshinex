@@ -1,0 +1,138 @@
+/* 运行中指示器样式预设（设置 → 通用 → 外观）：根 data-spinner 控档，全站 .run-spinner 同步换形。
+   缺省 = 既有转圈环（app.css 基形不动）；其余档位隐藏边框环，显示 RunSpinner 内的单色 SVG 字形。
+   色值只走 --spinner-main / --spinner-soft（默认取主题前景与弱前景），不引入彩色。 */
+.run-spinner {
+  --spinner-main: var(--fg);
+  --spinner-soft: var(--fg-tertiary);
+  position: relative;
+}
+.run-spinner-glyph { display: none; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.run-spinner-glyph > g { display: none; }
+
+/* 深底实心钮（发送/语音独钮）：反白同色系（与既有转圈环反白口径同源） */
+.sx-composer .send .run-spinner,
+.sx-composer .sx-voice-btn.solo .run-spinner {
+  --spinner-main: var(--fg-on-solid);
+  --spinner-soft: color-mix(in srgb, var(--fg-on-solid) 32%, transparent);
+}
+/* 按钮原地 loading（BusyContent）：沿用宿主按钮文字色，深浅底自动可读 */
+.sx-busy-icon .run-spinner {
+  --spinner-main: currentColor;
+  --spinner-soft: color-mix(in srgb, currentColor 30%, transparent);
+}
+/* 白底二维码卡（固定白底黑码）：深色单色 */
+.sx-qc-card .sx-qc-spinner {
+  --spinner-main: #111;
+  --spinner-soft: rgba(0, 0, 0, 0.18);
+}
+
+/* 非转圈档：撤边框环/旋转，改显 SVG 字形（根属性缺席或 ring=缺省转圈） */
+html[data-spinner]:not([data-spinner='ring']) .run-spinner {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  animation: none;
+}
+html[data-spinner]:not([data-spinner='ring']) .run-spinner-glyph {
+  display: block;
+}
+html[data-spinner='orbit'] .run-spinner-glyph > .sp-orbit,
+html[data-spinner='sunburst'] .run-spinner-glyph > .sp-sunburst,
+html[data-spinner='pulse'] .run-spinner-glyph > .sp-pulse,
+html[data-spinner='comet'] .run-spinner-glyph > .sp-comet,
+html[data-spinner='wave'] .run-spinner-glyph > .sp-wave,
+html[data-spinner='dots'] .run-spinner-glyph > .sp-dots,
+html[data-spinner='scan'] .run-spinner-glyph > .sp-scan,
+html[data-spinner='bounce'] .run-spinner-glyph > .sp-bounce,
+html[data-spinner='binary'] .run-spinner-glyph > .sp-binary {
+  display: inline;
+}
+
+/* 星环（Orbit） */
+.sp-orbit-track { fill: none; stroke: var(--spinner-soft); stroke-width: 1.8; opacity: 0.75; }
+.sp-orbit-core { fill: var(--spinner-main); opacity: 0.55; }
+.sp-orbit-sat { fill: var(--spinner-main); }
+.sp-orbit-arm { transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 1.5s linear infinite; }
+
+/* 日芒（Sunburst） */
+.sp-sun-rays { stroke: var(--spinner-main); stroke-width: 2.2; stroke-linecap: round; transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 2.4s linear infinite; }
+.sp-sun-rays line:nth-child(even) { opacity: 0.55; }
+.sp-sun-core { fill: var(--spinner-main); }
+
+/* 脉动（Pulse） */
+.sp-pulse-core { fill: var(--spinner-main); transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-core 1.4s ease-in-out infinite; }
+.sp-pulse-halo { fill: none; stroke: var(--spinner-main); stroke-width: 2; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-halo 1.4s ease-out infinite; }
+
+/* 流光（Comet） */
+.sp-comet-track { fill: none; stroke: var(--spinner-soft); stroke-width: 1.6; opacity: 0.55; }
+.sp-comet-arm { transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 1.1s linear infinite; }
+.sp-comet-tail { fill: none; stroke: var(--spinner-main); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 20 32.15; stroke-dashoffset: -8; opacity: 0.32; }
+.sp-comet-head { fill: none; stroke: var(--spinner-main); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 8 44.15; }
+
+/* 声波（Waveform） */
+.sp-wave rect { fill: var(--spinner-main); transform-box: fill-box; transform-origin: center; animation: sx-spinner-wave 0.9s ease-in-out infinite; }
+.sp-wave rect:nth-child(1) { animation-delay: -0.72s; }
+.sp-wave rect:nth-child(2) { animation-delay: -0.54s; }
+.sp-wave rect:nth-child(3) { animation-delay: -0.36s; }
+.sp-wave rect:nth-child(4) { animation-delay: -0.18s; }
+.sp-wave rect:nth-child(5) { animation-delay: 0s; }
+
+/* 三点（Dots） */
+.sp-dots circle { fill: var(--spinner-main); transform-box: fill-box; transform-origin: center; animation: sx-spinner-dots 1.1s ease-in-out infinite; }
+.sp-dots circle:nth-child(1) { animation-delay: -0.2s; }
+.sp-dots circle:nth-child(2) { animation-delay: -0.1s; }
+.sp-dots circle:nth-child(3) { animation-delay: 0s; }
+
+/* 扫描（Scan） */
+.sp-scan-track { fill: var(--spinner-soft); opacity: 0.55; }
+.sp-scan-bar { fill: var(--spinner-main); animation: sx-spinner-scan 1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+
+/* 弹跳（Bounce） */
+.sp-bounce-dot { fill: var(--spinner-main); transform-box: fill-box; transform-origin: center; animation: sx-spinner-bounce 0.8s cubic-bezier(0.35, 0, 0.65, 1) infinite; }
+
+/* 双星（Binary） */
+.sp-binary-a { fill: var(--spinner-main); }
+.sp-binary-b { fill: var(--spinner-main); opacity: 0.42; }
+.sp-binary-arm { transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 1.4s linear infinite; }
+
+@keyframes sx-orbit { to { transform: rotate(360deg); } }
+@keyframes sx-spinner-dots {
+  0%, 100% { transform: translateY(0); opacity: 0.3; }
+  40% { transform: translateY(-2px); opacity: 1; }
+}
+@keyframes sx-spinner-scan {
+  from { transform: translateX(0); }
+  to { transform: translateX(14px); }
+}
+@keyframes sx-spinner-bounce {
+  0%, 100% { transform: translateY(4px) scale(1.05, 0.82); opacity: 0.6; }
+  50% { transform: translateY(-5px) scale(0.92, 1.06); opacity: 1; }
+}
+@keyframes sx-spinner-pulse-core {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.72); opacity: 0.65; }
+}
+@keyframes sx-spinner-pulse-halo {
+  0% { transform: scale(0.35); opacity: 0.85; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@keyframes sx-spinner-wave {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.6; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+/* Mermaid 流式占位：缺省保留原 SVG 圆环，非转圈档切到 RunSpinner */
+.mermaid-pending-spin-alt { display: none; flex: none; width: 24px; height: 24px; }
+html[data-spinner]:not([data-spinner='ring']) .mermaid-pending-spin {
+  display: none;
+}
+html[data-spinner]:not([data-spinner='ring']) .mermaid-pending-spin-alt {
+  display: inline-flex;
+}
+
+/* 设置 → 通用 → 外观：运行中样式行的预览框 */
+.sx-theme-pv-spinner { align-items: center; justify-content: center; gap: 10px; }
+.sx-spinner-pv-line { display: flex; align-items: center; gap: 8px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); line-height: 1.5; }
+.sx-spinner-pv-line .sx-spinner-pv-lg { width: 30px; height: 30px; border-width: 3px; }
+.sx-spinner-pv-line-sm { color: var(--fg-tertiary); font-variant-numeric: tabular-nums; }
+.sx-spinner-pv-line-sm .run-spinner { width: 12px; height: 12px; }

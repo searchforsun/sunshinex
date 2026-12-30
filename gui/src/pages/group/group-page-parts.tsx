@@ -1,3 +1,4 @@
+import { RunSpinner } from '../../components/run-spinner';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
@@ -148,7 +149,7 @@ export function GroupTopbar({ groupId, groupName, renameSeed, members, menuOpen,
           数据=成员 1.5s 轮询的 running 位;点击跳该 sunx 会话 */}
       {members.filter((m) => m.running === true).map((m) => (
         <button key={m.id} type="button" className="sx-group-runpill" data-tip={t('Open session', '打开会话')} onClick={() => onOpenMember(m.id)}>
-          <span className="run-spinner" aria-hidden="true" />
+          <RunSpinner />
           <span className="sx-group-runpill-name">{m.name}</span>
         </button>
       ))}
@@ -400,7 +401,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
               onClick={voice.toggle}
             >
               {voice.transcribing ? (
-                    <span className="run-spinner" aria-hidden="true" />
+                    <RunSpinner />
                   ) : voice.listening ? (
                     <>
                       <VoiceWaveIndicator levels={voice.levels} />
@@ -418,7 +419,7 @@ export function GroupComposerPills({ side, mode, setMode, effort, setEffort, mod
         {(hasDraftContent || sending || !voiceActive) && (
           <button type="button" className={`send tip-right${sending ? ' loading' : ''}`} aria-label="send" data-tip={`${t('Send', '发送')} · Enter`} disabled={sending || (input.trim() === '' && images.length === 0)} onClick={() => { void send(); }}>
             {/* 投递在途转圈（移植主对话 send-loading 同语言） */}
-            {sending ? <span className="run-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
+            {sending ? <RunSpinner /> : <ArrowUp size={16} strokeWidth={2.25} aria-hidden="true" />}
           </button>
         )}
       </div>

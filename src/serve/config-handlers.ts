@@ -78,6 +78,7 @@ import { loadChannels } from '../config/channels';
 import { parseChannelsKey } from '../config/channels-schema';
 import type { ChannelConfig } from '../config/channels-schema';
 import { builtinAgentRoles } from '../harness/subagent';
+import { shellCandidates } from '../harness/security/sandbox';
 import { parseAgentFrontmatter } from '../harness/agent-defs';
 import { loadAgentsView } from '../catalog/agents';
 
@@ -174,6 +175,11 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
     },
     warnings,
   });
+}
+
+/** GET /settings/shell-candidates：本机可用的 shell 可执行文件候选（设置页 Shell 候选菜单） */
+export function handleSettingsShellCandidates(io: ConfigHandlerIo, res: http.ServerResponse): void {
+  io.send(res, 200, { paths: shellCandidates() });
 }
 
 /** PUT /settings {scope?, root?, updates}（G8c T2）：scope 缺省 'project'（root 必填，缺 400）；

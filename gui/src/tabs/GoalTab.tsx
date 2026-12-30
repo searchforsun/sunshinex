@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlarmClock, ChevronDown, ChevronRight, Clock, Goal, Pause, Play, RefreshCw, Square, SquarePen } from 'lucide-react';
@@ -250,7 +251,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                           {/* 徽标=状态语言(圆形环线=todo-dot 同族,已入 G14.207 豁免组修超椭圆扭椭圆):
                               passed=绿环,failed=红环,paused=灰环,running/verifying=环内转圈 */}
                           {it.status === 'running' || it.status === 'verifying' ? (
-                            <span className="goal-iter-num goal-iter-live" aria-hidden="true"><span className="run-spinner" /></span>
+                            <span className="goal-iter-num goal-iter-live" aria-hidden="true"><RunSpinner /></span>
                           ) : (
                             <span className={`goal-iter-num goal-iter-${it.status}`} aria-hidden="true">{it.round}</span>
                           )}

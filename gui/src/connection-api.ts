@@ -496,6 +496,8 @@ export interface Connection {
    *  （400 缺 root），全局编辑走 raw */
   /** GET /settings?root=（T2）：effective 视图（keys 来源分层/permissions 三面/providers 打码） */
   settings(root?: string): Promise<SettingsView>;
+  /** GET /settings/shell-candidates：本机可用 shell 可执行文件候选（设置页 Shell 候选菜单） */
+  shellCandidates(): Promise<{ paths: string[] }>;
   /** PUT /settings {scope, root?, updates}（T2）：语义键结构化改写（null=delete）；scope 缺省
    *  'project'（必带 root），'global' 写用户级文件（root 省略）——GUI 逐项写回来源文件两面；
    *  400 未知键/类型坏、409 文件含注释/畸形（引流 raw 编辑面）以 HTTP 失败抛错 */

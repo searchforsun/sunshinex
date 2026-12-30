@@ -36,9 +36,14 @@ describe('SettingsForm 路径行选择钮', () => {
     expect(pickFolder).toHaveBeenCalledWith('D:/old');
     await waitFor(() => expect(put).toHaveBeenCalledWith('global', undefined, { projectsDir: 'E:/new-projects' }));
     expect((screen.getByLabelText('projectsDir') as HTMLInputElement).value).toBe('E:/new-projects');
-    fireEvent.click(screen.getByRole('button', { name: 'Browse shell' }));
+    const shellBtn = screen.getByRole('button', { name: 'Browse shell' });
+    expect(shellBtn.querySelector('svg.lucide-folder-open')).not.toBeNull(); // 图标保持既有文件夹钮
+    fireEvent.click(shellBtn);
     expect(pickFile).toHaveBeenCalledWith(undefined);
     await waitFor(() => expect(put).toHaveBeenCalledWith('global', undefined, { shell: 'C:/pwsh/pwsh.exe' }));
+    const shellInput = screen.getByLabelText('shell') as HTMLInputElement;
+    expect(shellInput.value).toBe('C:/pwsh/pwsh.exe');
+    expect(shellInput.getAttribute('data-tip')).toContain('C:/pwsh/pwsh.exe'); // 悬停可读完整命令路径
   });
 
   it('浏览器态:目录行有 dirpicker 即出钮(开应用内目录浏览),文件行无原生桥不出钮', async () => {
@@ -49,5 +54,51 @@ describe('SettingsForm 路径行选择钮', () => {
     await waitFor(() => expect(dirpicker).toHaveBeenCalled());
     expect(await screen.findByText('proj')).toBeDefined(); // 目录浏览弹层已开
     expect(screen.queryByRole('button', { name: 'Browse shell' })).toBeNull();
+  });
+});
+
+
+describe('SettingsForm Shell 候选与目录行布局', () => {
+  it('Shell 候选菜单：点选择钮列出本机 shell 可执行文件，选中即落库且不走系统文件框', async () => {
+    const pickFile = vi.fn(() => Promise.resolve(null));
+    const pickFolder = vi.fn(() => Promise.resolve(null));
+    (window as { sunshinex?: unknown }).sunshinex = { pickFolder, pickFile };
+    const shellCandidates = vi.fn(async () => ({
+      paths: [
+        'C:/Users/sunshine/AppData/Local/Microsoft/WindowsApps/pwsh.exe',
+        'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
+      ],
+    }));
+    const { conn, put } = connOf({ shellCandidates });
+    render(<SettingsForm conn={conn} root="" pane={pathsPane} />);
+    await waitFor(() => expect(shellCandidates).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole('button', { name: 'Browse shell' }));
+    const pwshItem = await screen.findByRole('menuitem', { name: /pwsh\.exe$/ });
+    expect(pwshItem).not.toBeNull();
+    fireEvent.click(pwshItem);
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('global', undefined, {
+        shell: 'C:/Users/sunshine/AppData/Local/Microsoft/WindowsApps/pwsh.exe',
+      }),
+    );
+    expect(pickFile).not.toHaveBeenCalled();
+  });
+
+  it('目录/文件夹行独立占一行；名称与描述在标题行同一行(描述紧随名称)', async () => {
+    const { conn } = connOf();
+    const { container } = render(<SettingsForm conn={conn} root="" pane={pathsPane} />);
+    const dirRow = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>('.sx-setting-row[data-setting-key="projectsDir"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(dirRow.classList.contains('sx-setting-row-dir')).toBe(true);
+    const title = dirRow.querySelector('.sx-setting-title')!;
+    expect(title.querySelector('.sx-setting-label')?.textContent).toMatch(/Projects directory|项目目录/);
+    expect(title.querySelector('.sx-setting-desc')?.textContent).toMatch(/Root directory of workspace registry|工作区注册表根目录/);
+    expect(dirRow.querySelector('p.sx-setting-desc')).toBeNull(); // 不再堆叠在名称下方
+    const shellRow = container.querySelector<HTMLElement>('.sx-setting-row[data-setting-key="shell"]')!;
+    expect(shellRow.classList.contains('sx-setting-row-dir')).toBe(false); // 文件路径行保留两栏
+    expect(shellRow.querySelector('.sx-setting-title .sx-setting-desc')?.textContent).toMatch(/Shell used for command execution|命令执行所用 shell/);
   });
 });

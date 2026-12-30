@@ -11,6 +11,8 @@ import {
   isWslBashLauncherDir,
   resolveShell,
   resolveShellFor,
+  shellCandidates,
+  shellCandidateExists,
   sshProxyHelper,
   windowsBashCandidates,
   windowsPowerShellCandidates,
@@ -542,4 +544,19 @@ test('sshProxyHelper：win32 mingw64/bin 反推两级界——git.exe 同目录�
     sshProxyHelper('win32', { PATH: deep }, (p) => p === path.join(deep, 'git.exe') || p === path.join(grand, 'mingw64', 'bin', 'connect.exe'), 1),
     { command: 'connect -H 127.0.0.1:1 %h %p' },
   );
+});
+
+
+test('shellCandidates：WindowsApps pwsh 别名（重解析点）可入选且 pwsh 先于 powershell', () => {
+  const localAppData = path.join(path.sep, 'users', 'u', 'AppData', 'Local');
+  const pwshAlias = path.join(localAppData, 'Microsoft', 'WindowsApps', 'pwsh.exe');
+  const inBoxPs = path.join(path.sep, 'Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const env = { PATH: '', LOCALAPPDATA: localAppData, SystemRoot: path.join(path.sep, 'Windows') };
+  // 应用执行别名 stat 失败但 lstat 为链接：shellCandidateExists 认链接；此处用注入 exists 直接验候选序/去重
+  const exists = (p: string): boolean => p === pwshAlias || p === inBoxPs;
+  const out = shellCandidates('win32', env, exists);
+  assert.equal(out[0], pwshAlias, 'pwsh 别名排在最前');
+  assert.ok(out.includes(inBoxPs), 'powershell 5.1 同在候选');
+  assert.equal(new Set(out.map((p) => p.toLowerCase())).size, out.length, '大小写不敏感去重');
+  assert.equal(shellCandidateExists(path.join(path.sep, 'no-such-shell-xyz')), false);
 });

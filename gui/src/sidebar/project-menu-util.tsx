@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
@@ -447,7 +448,7 @@ export function SessionRow(props: {
         <CircleHelp size={16} strokeWidth={1.75} />
       </span>
     ) : props.running ? (
-      <span className="sx-session-dot running" />
+      <span className="sx-session-dot running"><RunSpinner /></span>
     ) : props.unseen && !props.active ? (
       // 当前打开的会话恒已读(「处于当前会话,到自动已读」):active 行不亮
       // 蓝点——后台 markSeen effect 异步补戳,渲染层此守卫兜即时态(新活动帧落到补戳间隙不闪点)

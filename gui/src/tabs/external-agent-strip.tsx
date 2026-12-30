@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useState } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 import { Select } from '../components/controls';
@@ -54,7 +55,7 @@ export function ExternalAgentStrip({
   return (
     <div className="ext-strip" data-ext-strip={view.key}>
       {/* 会话状态点：ready=绿 / turn=accent 转圈 / starting/cancelling/closing/dead=基类灰 */}
-      <span className={dot === '' ? 'tb-status-dot' : `tb-status-dot ${dot}`} aria-hidden="true" />
+      <span className={dot === '' ? 'tb-status-dot' : `tb-status-dot ${dot}`} aria-hidden="true">{view.state === 'turn' && <RunSpinner />}</span>
       {modes !== undefined && modes.availableModes.length > 0 && (
         <Select
           className="ext-strip-dd"

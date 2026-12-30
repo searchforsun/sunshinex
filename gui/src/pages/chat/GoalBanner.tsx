@@ -1,3 +1,4 @@
+import { RunSpinner } from '../../components/run-spinner';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Goal } from 'lucide-react';
 import { t } from '../../i18n';
@@ -66,7 +67,7 @@ export function GoalBanner({ goals }: { readonly goals: readonly GoalRun[] }): J
         onClick={() => openGoalTab({ goalId: goal.id })}
       >
         {running ? (
-          <span className="run-spinner" aria-hidden="true" />
+          <RunSpinner />
         ) : (
           <Goal size={14} strokeWidth={1.75} aria-hidden="true" className="goal-chip-icon" />
         )}

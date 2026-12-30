@@ -1005,6 +1005,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     settings(root?: string): Promise<SettingsView> {
       return getJson<SettingsView>(root === undefined ? '/settings' : `/settings?root=${encodeURIComponent(root)}`);
     },
+    shellCandidates(): Promise<{ paths: string[] }> {
+      return getJson<{ paths: string[] }>('/settings/shell-candidates');
+    },
     putSettings(scope: 'project' | 'global', root: string | undefined, updates: Record<string, string | number | null>): Promise<void> {
       // scope=global 时 root 定位面被服务端忽略——undefined 即省参（不留 root 空串伪参，raw 写同款）
       return put('/settings', { scope, ...(root === undefined ? {} : { root }), updates });

@@ -4,6 +4,7 @@
  * （来源行/发送给/时间/复制/回复/送达动作全走会话样式）；输入面=chat-dock + ComposerCard；
  * 查询侧栏=sx-sidebar + sx-resizer + sx-search-*（可拖宽）。房间数据靠 seq 游标轮询。
  */
+import { RunSpinner } from '../../components/run-spinner';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ArrowDown, CornerUpLeft, Users, X } from 'lucide-react';
@@ -521,7 +522,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           {loading && visibleMessages.length === 0 && (
             <div className="chat-empty">
               <div className="sx-chat-opening-inline" role="status" aria-live="polite">
-                <span className="run-spinner" aria-hidden="true" />
+                <RunSpinner />
                 <span>{t('Loading session', '加载会话中')}</span>
               </div>
             </div>

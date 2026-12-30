@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
@@ -123,12 +124,12 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
               同件同尺寸(6px 态点/12px running 转动环);等待确认=CircleHelp(侧栏会话行同件);
               零计数 chip 不显(聚合条降噪) */}
           <span className="sx-sunxboard-stat">
-            <span className={`tb-status-dot${agg.running > 0 ? ' task-status-running' : ''}`} aria-hidden="true" />
+            <span className={`tb-status-dot${agg.running > 0 ? ' task-status-running' : ''}`} aria-hidden="true">{agg.running > 0 && <RunSpinner />}</span>
             {t('Running', '运行中')} {agg.running}
           </span>
           {agg.tasks.running > 0 && (
             <span className="sx-sunxboard-stat">
-              <span className="tb-status-dot task-status-running" aria-hidden="true" />
+              <span className="tb-status-dot task-status-running" aria-hidden="true"><RunSpinner /></span>
               {t('Active tasks', '进行中任务')} {agg.tasks.running}
             </span>
           )}
@@ -197,7 +198,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
                   onClick={() => onOpenInstance?.({ journalId: c.journalId, root: c.root })}
                 >
                   <span className="sx-sunxboard-cardline">
-                    <span className={`tb-status-dot${c.live ? ' task-status-running' : ''}`} aria-hidden="true" />
+                    <span className={`tb-status-dot${c.live ? ' task-status-running' : ''}`} aria-hidden="true">{c.live && <RunSpinner />}</span>
                     <span className="sx-sunxboard-name">{c.name === '' ? t('Untitled Sunx', '未命名 Sunx') : c.name}</span>
                     {badge && (
                       <span className="sx-sunx-badge">

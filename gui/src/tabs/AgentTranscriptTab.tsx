@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react';
 import { ArrowDown, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { t } from '../i18n';
@@ -402,7 +403,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
         {/* G14.2xx b 运行状态行(主对话 MessageList 同件):spinner+本轮 steps+tokens,收轮即隐 */}
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
-            <span className="run-spinner" aria-hidden="true" />
+            <RunSpinner />
             {usageOn && <span>{t(`${liveSteps} steps`, `${liveSteps} 步`)}</span>}
             {usageOn && <span>{fmtTokens(liveTokens)}</span>}
           </div>

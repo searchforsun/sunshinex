@@ -1495,6 +1495,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // （含注释 409 引流 raw 编辑面；成功后清自填槽重载链，新会话即刻生效）
     { method: 'GET', path: '/settings', auth: true, run: async (req, res) => configHandlers.handleSettingsGet(this.configIo, req, res) },
     { method: 'PUT', path: '/settings', auth: true, run: (req, res) => configHandlers.handleSettingsPut(this.configIo, req, res) },
+    // 设置页 Shell 候选（本机可用可执行文件；WindowsApps 别名无法经系统文件对话框选中）
+    { method: 'GET', path: '/settings/shell-candidates', auth: true, run: async (_req, res) => configHandlers.handleSettingsShellCandidates(this.configIo, res) },
     // G8c T3 raw 双文件面：settings.json/mcp.json 原文编辑（JSONC 注释保真）——GET 原文复读 + PUT
     // 服务端验证拒存（验证口径=装载口径）+ 原子写；T2 结构化改写 409（含注释/畸形）的引流目标端点
     { method: 'GET', path: '/settings/raw', auth: true, run: async (req, res) => configHandlers.handleSettingsRawGet(this.configIo, req, res) },

@@ -1,3 +1,4 @@
+import { RunSpinner } from '../../components/run-spinner';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Bot, Check, ChevronDown, Cloud, Code2, Copy, GitCompare, ListTodo, MailOpen, MessagesSquare, Monitor, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Pin, PinOff, SquareTerminal, UsersRound } from 'lucide-react';
 import { icons as vscodeIcons } from '@iconify-json/vscode-icons';
@@ -85,7 +86,7 @@ function ChatDynButtons({ blocks, onOpenTab }: {
           >
             {/* 运行中=转圈替换前置图标(「不然太啰嗦」);非运行=前置图标原样 */}
             {b.state === 'running' ? (
-              <span className="run-spinner" aria-hidden="true" />
+              <RunSpinner />
             ) : (
               <Prefix size={14} strokeWidth={1.75} aria-hidden="true" />
             )}

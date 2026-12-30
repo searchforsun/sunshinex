@@ -1,3 +1,4 @@
+import { RunSpinner } from '../../components/run-spinner';
 import type { RewindOps } from './chat-types';
 import type { ComposerEnv } from './edit-composer';
 import type { MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
@@ -1685,7 +1686,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
             原「尾参挂最后一个工具行」只在工具执行期可见且左缘随工具行缩进不齐——独立成行对齐 */}
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
-            <span className="run-spinner" aria-hidden="true" />
+            <RunSpinner />
             {retry !== undefined ? (
               <span className="run-retrying">{retryNoticeText(retry)}</span>
             ) : (

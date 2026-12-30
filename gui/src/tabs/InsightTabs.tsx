@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { normalizeMarkdownLinkPaths } from '../md-link-paths';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -228,7 +229,7 @@ export function BgTasksTab({
                   }}
                 >
                   {/* 状态点对齐智能体团队:灰转圈=running,蓝=done,红=failed,黄=stopped */}
-                  <span className={`tb-status-dot bg-${r.status}`} aria-hidden="true" />
+                  <span className={`tb-status-dot bg-${r.status}`} aria-hidden="true">{r.status === 'running' && <RunSpinner />}</span>
                   {/* kind 图标前缀(「子智能体=外置产品标/内置 Bot,exec=终端」) */}
                   {isSub ? <AgentLogo external={r.externalAgent ?? acts[r.label]?.externalAgent} size={14} className="bg-kind-icon" /> : <SquareTerminal size={14} strokeWidth={1.75} aria-hidden="true" className="bg-kind-icon" />}
                   {/* 任务名优先(exec 的 purpose,「显示任务名称而不是命令原文」);命令原文留展开明细 */}
@@ -855,7 +856,7 @@ export function SubagentsTab({
                     }
                   }}
                 >
-                  <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true" />
+                  <span className={`tb-status-dot bg-${running ? 'running' : failed ? 'failed' : 'done'}`} aria-hidden="true">{running && <RunSpinner />}</span>
                   <AgentLogo external={ext} size={14} className="bg-kind-icon" />
                   <span className="todo-card-goal" data-tip={r.name}>{r.name}</span>
                   {/* 运行中终止:空心方块与后台命令页同形,二段确认;

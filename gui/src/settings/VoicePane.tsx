@@ -1,4 +1,5 @@
-import { Loader2, Pencil, PlugZap, SquarePen } from 'lucide-react';
+import { RunSpinner } from '../components/run-spinner';
+import { Pencil, PlugZap, SquarePen } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
@@ -332,7 +333,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                         onClick={() => testConnection(e.name)}
                       >
                         {testing === e.name ? (
-                          <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />
+                          <RunSpinner size={14} />
                         ) : (
                           <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />
                         )}

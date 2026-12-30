@@ -1,3 +1,4 @@
+import { RunSpinner } from '../../components/run-spinner';
 import { Check, ArrowRight, Copy } from 'lucide-react';
 import { TipButton } from './RunFooter';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -212,7 +213,7 @@ export function ToolEntryBody({
         {/* 展开体计划名不可交互不蓝——plan-name-link 摘除 */}
         <div className="ask-q">{planName !== '' ? planName : t('Plan', '计划')}</div>
         <div className={`ask-answer ${planExecuting ? 'kind-waiting' : 'kind-answer'}`}>
-          {planExecuting && <span className="run-spinner" aria-hidden="true" />}
+          {planExecuting && <RunSpinner />}
           <span className="ask-answer-text">
             {planFilePath !== undefined && onOpenFile !== undefined ? (
               <span

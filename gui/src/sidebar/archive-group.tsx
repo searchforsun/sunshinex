@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { memo, useEffect, useRef, useState } from 'react';
 import { ArchiveRestore, CircleHelp, Folder, MessagesSquare, Trash2 } from 'lucide-react';
 import { t, useLanguage } from '../i18n';
@@ -94,7 +95,7 @@ export const ArchiveSection = memo(function ArchiveSection(props: ArchiveSection
               <CircleHelp size={16} strokeWidth={1.75} />
             </span>
           ) : running ? (
-            <span className="sx-session-dot running" />
+            <span className="sx-session-dot running"><RunSpinner /></span>
           ) : null}
           <span className="sx-archive-item-main">
             <span className="sx-archive-title-row">

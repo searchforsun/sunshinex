@@ -1,3 +1,4 @@
+import { RunSpinner } from '../../components/run-spinner';
 import { ArrowUpToLine, ChevronDown, CornerDownRight, GripVertical, Image as ImageIcon, PenLine, Trash2, X } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
@@ -137,7 +138,7 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
               </span>
               <span className="steer-row-text">{queueText(p.text)}</span>
               <span className="steer-row-actions">
-                <span className="run-spinner" aria-label={t('Sending queued message', '正在送出排队消息')} />
+                <RunSpinner label={t('Sending queued message', '正在送出排队消息')} />
               </span>
             </div>
           ))}
@@ -196,7 +197,7 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
                   </>
                 ) : busy ? (
                   // 在途=会话标题运行中同款转圈,直至对应文本落出正文(四动作整体让位)
-                  <span className="run-spinner" aria-label={t('Sending queued message', '正在送出排队消息')} />
+                  <RunSpinner label={t('Sending queued message', '正在送出排队消息')} />
                 ) : (
                   <>
                 <button

@@ -1,3 +1,4 @@
+import { RunSpinner } from '../run-spinner';
 import { useState, type ReactNode } from 'react';
 import { Check, CircleAlert, Copy, Eye, EyeOff, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, SquarePen, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
@@ -168,7 +169,7 @@ export function MobileExposeDialog(props: {
                   starting=大 loading 居中+状态一行 */}
               {state.status === 'starting' && (
                 <div className="sx-expose-center" role="status">
-                  <span className="run-spinner sx-expose-big-spinner" aria-hidden="true" />
+                  <RunSpinner className="sx-expose-big-spinner" />
                   <p className="sx-expose-center-title">
                     {t('Establishing link...', '正在建立链接...')}
                   </p>

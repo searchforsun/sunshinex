@@ -26,6 +26,9 @@ import { applySessionInfoCards, readSessionInfoCards } from '../session-info-car
 import { applyComposerSuggestion, readComposerSuggestion } from '../composer-suggestion';
 import type { Palette } from '../palette';
 import { APP_BG_EVENT, APP_BG_PRESETS, appBgImageFor, fileToBackgroundDataUrl, readAppBgCustom, readAppBgOpacity, readAppBgPreset, setAppBgCustom, setAppBgOpacity, setAppBgPreset } from '../app-background';
+import { SPINNER_PRESETS, SPINNER_PRESET_EVENT, applySpinnerPreset, readSpinnerPreset, spinnerPresetOf } from '../spinner-preset';
+import type { SpinnerPreset } from '../spinner-preset';
+import { RunSpinner } from '../components/run-spinner';
 
 /** 外观特例行族(SettingsForm 外提,D62 批J):外观/配色/放缩/字体预设/字号/暗色面/用量统计/
  *  简洁模式/界面模式/开发者模式十二枚行组件+配色剪影+选中勾——GUI 本地偏好行,非 settings 键;
@@ -377,6 +380,47 @@ function AppBackgroundRow(): JSX.Element {
   );
 }
 
+/** 运行中样式行：全局运行/加载指示器动画预设（下拉 + 动态样张，切换即全站生效） */
+function SpinnerRow(): JSX.Element {
+  const [pref, setPref] = useState<SpinnerPreset>(readSpinnerPreset);
+  useEffect(() => {
+    const sync = (): void => setPref(readSpinnerPreset());
+    window.addEventListener(SPINNER_PRESET_EVENT, sync);
+    return () => window.removeEventListener(SPINNER_PRESET_EVENT, sync);
+  }, []);
+  return (
+    <div className="sx-setting-row sx-theme-preview-row" data-setting-key="spinner">
+      <div className="sx-theme-head">
+        <div className="sx-setting-main">
+          <div className="sx-setting-title"><span className="sx-setting-label">{t('Running indicator', '运行中样式')}</span></div>
+          <p className="sx-setting-desc">{t('Animation shown for running and loading states across the app.', '全局运行与加载状态显示的动画样式。')}</p>
+        </div>
+        <div className="sx-setting-ctl">
+          <Select
+            ariaLabel="Running indicator"
+            value={pref}
+            options={SPINNER_PRESETS.map((p) => ({ v: p.id, l: t(p.name.en, p.name.zh) }))}
+            onChange={(id) => {
+              setPref(spinnerPresetOf(id));
+              applySpinnerPreset(id);
+            }}
+          />
+        </div>
+      </div>
+      <div className="sx-theme-pv sx-theme-pv-spinner" aria-label="running indicator preview">
+        <div className="sx-spinner-pv-line">
+          <RunSpinner className="sx-spinner-pv-lg" />
+          <span>{t('Running', '运行中')}</span>
+        </div>
+        <div className="sx-spinner-pv-line sx-spinner-pv-line-sm">
+          <RunSpinner />
+          <span>{t('12 steps · 1.2k tokens', '12 步 · 1.2k tokens')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** 外观主题行(GUI 本地偏好,非 settings 键;G9 三态持久,system 跟随系统) */
 function ThemeRow(): JSX.Element {
   const [pref, setPref] = useState<ThemePref>(readThemePref);
@@ -657,6 +701,7 @@ export {
   FontSizeRow,
   PaletteRow,
   PaletteSilhouette,
+  SpinnerRow,
   ThemeRow,
   UiFontRow,
   UiModeRow,
