@@ -153,8 +153,9 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
   const voiceView = listVoiceModels(root ?? null);
   // externalAgents 回显（外置智能体设置页数据源，spec §7）：恒全局档（channels 同裁定——项目档声明
   // 本机命令=供应链攻击面，root 参数不存在）。entries=解析归一条目（env 值保持盘上原样回显——
-  // ~/$ENV: 展开在 spawn 消费面，GUI 编辑回写不实化密钥/间接引用）、presets=七家预置缺省值数组
-  // （GUI 新建预填）、warnings=装载告警单（形状裁决逐条跳过与 $ENV: 缺引用的告知面）
+  // ~/$ENV: 展开在 spawn 消费面，GUI 编辑回写不实化密钥/间接引用）、presets=二十家预置缺省值数组
+  // （带 id 预置键——设置页预置卡片按 id 一预置一卡片；registryId 供初始化面）、warnings=装载告警单
+  // （形状裁决逐条跳过与 $ENV: 缺引用的告知面）
   const externalAgents = loadExternalAgents();
   io.send(res, 200, {
     keys,
@@ -168,7 +169,7 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
     },
     externalAgents: {
       entries: externalAgents.entries,
-      presets: Object.values(EXTERNAL_AGENT_PRESETS),
+      presets: Object.entries(EXTERNAL_AGENT_PRESETS).map(([id, preset]) => ({ id, ...preset })),
       warnings: externalAgents.warnings,
     },
     warnings,

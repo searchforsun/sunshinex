@@ -15,40 +15,40 @@ import {
   upsertExternalAgent,
   type ExternalAgentPatch,
 } from '../catalog/external-agents';
-import { CatalogWriteError } from '../catalog/io';
-import { loadExternalAgents, type ExternalAgentSpec } from '../config/external-agents';
+import { EXTERNAL_AGENT_PRESETS, loadExternalAgents, type ExternalAgentSpec } from '../config/external-agents';
 import { daemonStateRoot } from '../config/data-dir';
-import { fetchRegistry, installRegistryAgent, type AcpRegistryAgent } from '../config/acp-registry';
+import { fetchRegistry, installRegistryAgent } from '../config/acp-registry';
 import { probeExternalAgent } from '../config/external-agent-probe';
 import { ProcessSandbox } from '../harness/security/sandbox';
 
 export { probeExternalAgent };
 export type { ExternalAgentProbeResult } from '../config/external-agent-probe';
 
-/** PUT /settings/external-agents/op {op:'add'|'update'|'remove'|'setEnabled'|'install-registry', id?, entry?, enabled?, registryId?}：
+/** PUT /settings/external-agents/op {op:'add'|'update'|'remove'|'setEnabled'|'initialize', id?, entry?, enabled?, preset?}：
  *  外置智能体（externalAgents 结构化键）单条目操作——恒写全局档（voice-models op 同构，差异：无
  *  scope/root 参数）。add|update 的 entry 补丁对象 {preset?, name?, description?, transport?,
  *  command?, args?, env?, dialect?, approval?, loginHint?, probeArgs?}（update 增量未提字段不动；
- *  add 须 preset 或 command 其一）；remove|setEnabled 按 id 定位；install-registry 按 registryId
- *  定位 registry 条目（P5 Task 12，见 handleInstallRegistryOp 注——不携 id，条目 id=registry id）。
- *  错误语义沿 providers op 同裁定：400=纯请求形状错误（坏 op、缺 id/registryId、entry 非对象、
- *  setEnabled 非布尔），409=内容/写面错误（COMMENTS/INVALID——缺 command、重复 id、注释/畸形文件等），
- *  502=registry 上游取数失败（EXTERNAL）。成功 200 {ok:true} 后 reloadSettingsChain(undefined)
- *  ——global 无项目锚只重装全局面（写内 notify 已直发 config-changed 帧，链重载承担 env/模型层）。 */
+ *  add 须 preset 或 command 其一）；remove|setEnabled 按 id 定位；initialize 按 preset 预置键定位
+ *  （见 handleInitializePresetOp 注——安装/预热/验活一键，应答携 probe 回执）。
+ *  错误语义沿 providers op 同裁定：400=纯请求形状错误（坏 op、缺 id/preset、entry 非对象、
+ *  setEnabled 非布尔、未知 preset），409=内容/写面错误（COMMENTS/INVALID——缺 command、重复 id、
+ *  注释/畸形文件等），502=registry 上游取数/下载/解包失败（EXTERNAL）。成功 200 后
+ *  reloadSettingsChain(undefined)——global 无项目锚只重装全局面（写内 notify 已直发 config-changed
+ *  帧，链重载承担 env/模型层）。 */
 export async function handleExternalAgentsOp(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) {
     io.send(res, parsed.status, { error: parsed.error });
     return;
   }
-  const body = parsed.body as { op?: unknown; id?: unknown; entry?: unknown; enabled?: unknown; registryId?: unknown } | null;
+  const body = parsed.body as { op?: unknown; id?: unknown; entry?: unknown; enabled?: unknown; preset?: unknown } | null;
   const op = body?.op;
-  if (op !== 'add' && op !== 'update' && op !== 'remove' && op !== 'setEnabled' && op !== 'install-registry') {
-    io.send(res, 400, { error: 'op must be "add" | "update" | "remove" | "setEnabled" | "install-registry"' });
+  if (op !== 'add' && op !== 'update' && op !== 'remove' && op !== 'setEnabled' && op !== 'initialize') {
+    io.send(res, 400, { error: 'op must be "add" | "update" | "remove" | "setEnabled" | "initialize"' });
     return;
   }
-  if (op === 'install-registry') {
-    await handleInstallRegistryOp(io, res, body);
+  if (op === 'initialize') {
+    await handleInitializePresetOp(io, res, body);
     return;
   }
   const id = body?.id;
@@ -87,19 +87,35 @@ export async function handleExternalAgentsOp(io: ConfigHandlerIo, req: http.Inco
   io.send(res, 200, { ok: true });
 }
 
-/** POST /settings/external-agents/probe {id}：条目安装态探测（「配置后测试」钮数据面）。条目定位
- *  走装载单点 loadExternalAgents（恒全局档）；未知 id 404。200 恒回探测结果
- *  {status, detail?, version?}（失败即结果非错误码）；探测不改写配置、零密钥回显 */
+/** POST /settings/external-agents/probe {id | preset}：条目安装态探测（「测试连接」钮数据面）。
+ *  {id} 条目定位走装载单点 loadExternalAgents（恒全局档），未知 id 404；{preset} 预置直接探测
+ *  （预置缺省 command/args/env，设置页未建档卡片的测试路径——不写盘），未知 preset 400；
+ *  两者皆缺 400。200 恒回探测结果 {status, detail?, version?}（失败即结果非错误码）；探测不改写
+ *  配置、零密钥回显 */
 export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const parsed = await io.readJson(req);
   if (!parsed.ok) {
     io.send(res, parsed.status, { error: parsed.error });
     return;
   }
-  const body = parsed.body as { id?: unknown } | null;
+  const body = parsed.body as { id?: unknown; preset?: unknown } | null;
   const id = typeof body?.id === 'string' ? body.id.trim() : '';
   if (id === '') {
-    io.send(res, 400, { error: 'id required' });
+    const presetKey = typeof body?.preset === 'string' ? body.preset.trim() : '';
+    if (presetKey === '') {
+      io.send(res, 400, { error: 'id or preset required' });
+      return;
+    }
+    const preset = EXTERNAL_AGENT_PRESETS[presetKey];
+    if (preset === undefined) {
+      io.send(res, 400, { error: `unknown preset: ${presetKey}` });
+      return;
+    }
+    const result = await probeExternalAgent(
+      { transport: preset.transport, command: preset.command, args: preset.args, ...(preset.env !== undefined ? { env: preset.env } : {}) },
+      new ProcessSandbox(),
+    );
+    sendProbeResult(io, res, result);
     return;
   }
   const entry = loadExternalAgents().entries.find((e) => e.id === id);
@@ -108,6 +124,14 @@ export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.I
     return;
   }
   const result = await probeExternalAgent(entry, new ProcessSandbox());
+  sendProbeResult(io, res, result);
+}
+
+function sendProbeResult(
+  io: ConfigHandlerIo,
+  res: http.ServerResponse,
+  result: { status: string; detail?: string; version?: string },
+): void {
   io.send(res, 200, {
     status: result.status,
     ...(result.detail !== undefined ? { detail: result.detail } : {}),
@@ -115,117 +139,108 @@ export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.I
   });
 }
 
-/* ---------- ACP Registry 目录面（P5 Task 12）：列表读端点 + install-registry op ---------- */
-
-/** registry 行 wire 形（AcpRegistryAgent 净化产物 + installKind 派生面）：install 原始对象不出
- *  wire（binary 平台图/压缩包 URL/sha256 属安装决议内部面）——GUI 只需 kind 展示（installKind 缺席
- *  = 该条目无可用 install info，初始化 400）。清单全量回传（三形都在场，弹窗全量可初始化——三形
- *  全装口径见 handleInstallRegistryOp 注；binary 行安装即解压出可执行绝对路径命令） */
-function registryRowOf(agent: AcpRegistryAgent): Record<string, unknown> {
-  return {
-    id: agent.id,
-    name: agent.name,
-    ...(agent.version !== undefined ? { version: agent.version } : {}),
-    ...(agent.description !== undefined ? { description: agent.description } : {}),
-    ...(agent.install !== undefined ? { installKind: agent.install.kind } : {}),
-  };
-}
-
-/** GET /settings/external-agents/registry：ACP 官方 Registry 清单读端点——daemon 侧 fetchRegistry
- *  （取回+宽容解析，acp-registry 单点）→ { agents: registryRowOf 行数组 }。上游取数失败/非 200/
- *  顶层面坏（EXTERNAL）→ 502 {error}（失败源在 CDN 侧，非请求形状/写面）；条目级坏形静默跳过
- *  （宽容解析口径，空数组=合法空态）。取数缝=io.registryFetch（缺席=全局 fetch；测试注入），
- *  超时 5s 归 fetchRegistry 内建。恒只读零写盘零 reload */
-export async function handleExternalAgentsRegistryGet(io: ConfigHandlerIo, _req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  const fetched = await fetchRegistry({ fetch: io.registryFetch });
-  if (!fetched.ok) {
-    io.send(res, 502, { error: fetched.error.message });
-    return;
-  }
-  io.send(res, 200, { agents: fetched.value.map(registryRowOf) });
+/** 预置卡片条目定位：同预置已有条目优先（精确 id===preset key 优先 → 首个同 preset 条目）；
+ *  无同 preset 条目时回退旧 Registry 直装条目（preset 缺席且 registry.id 命中预置映射——P5 弹窗
+ *  装过的条目归位到对应预置卡片）。 */
+function findPresetEntry(entries: ExternalAgentSpec[], presetId: string, registryId: string | undefined): ExternalAgentSpec | undefined {
+  const samePreset = entries.filter((e) => e.preset === presetId);
+  const exact = samePreset.find((e) => e.id === presetId) ?? samePreset[0];
+  if (exact !== undefined) return exact;
+  if (registryId !== undefined) return entries.find((e) => e.preset === undefined && e.registry?.id === registryId);
+  return undefined;
 }
 
 /**
- * install-registry op 实体（P5 Task 12；Task 14 binary 补全 + 安装即初始化）：{op:'install-registry',
- * registryId} → fetchRegistry 按 id 定位 → installRegistryAgent（dataDir=io.externalAgentsDataDir 兜底
- * daemonStateRoot；取数缝 io.registryFetch 同列表面）→ upsertExternalAgent 落条目 {id=agent.id, name,
- * description?, transport:'acp', dialect:'acp', command/args=安装决议产物, registry:{id: agent.id,
- * version: agent.version ?? 'unknown'}} → **安装即初始化**（对标 Orca 主动初始化闭环）：真实拉起
- * probeExternalAgent 验活 + npx/uvx 包预热 → 200 {ok:true, id, probe:{status, detail?, loginHint?}}。
+ * initialize op 实体（主动初始化闭环，对外口径「初始化」钮）：{op:'initialize', preset}——
+ * 设置页 20 张预置卡片逐卡一键。流程：
+ * 1. 预置查表（未知 preset → 400）；定位同预置既有条目（findPresetEntry：预设条目优先，旧 Registry
+ *    直装条目回退对位）；无条目 → 新建 id=preset key（id 被无关条目占用 → 409）。
+ * 2. 预置带 registryId（13 家 npx ACP 预置）：fetchRegistry 按 registryId 取条目 →
+ *    installRegistryAgent（npx/uvx 直返命令行；binary 下载 sha256 校验+解包+cmd 绝对路径，dataDir=
+ *    io.externalAgentsDataDir 兜底 daemonStateRoot）→ upsert 回写 preset 键 + command/args（Registry
+ *    当前版本，升级由初始化接管）+ registry:{id, version} 元信息；预置表 env/model/mode/config
+ *    缺省与用户既有覆盖键原样保留（upsert 增量语义）。
+ * 3. 预置无 registryId（7 家本地 CLI/ACP）：无条目时 upsert `{preset}`（预置缺省展开归装载面）；
+ *    已有条目原样不动。
+ * 4. reloadSettingsChain(undefined) 后真实拉起 probeExternalAgent 验活（npx 首跑预热即下载）——
+ *    probe 信息性：登录缺失/握手失败是 CLI 首跑常态，不回滚安装、不判 op 失败（probe 抛错也收口为
+ *    probe.status='error' 照常 200）；200 {ok:true, id, preset, probe:{status, detail?, loginHint?}}。
  *
- * **三形全装**：npx/uvx 直返命令行零落盘；binary 形下载压缩包 → sha256 校验 → tar 解包 → entry.cmd
- * 相对可执行定位（posix 补执行位，acp-registry 单点）→ 条目 command=可执行绝对路径（可 spawn）。
- * T12 的「binary 形下载前 400 拒装」闸随之废除（产物已是可 spawn 命令，落条目不再是坏条目）。
- *
- * probe 是信息性回执——登录缺失/握手失败是常态（CLI 首跑才登录），不回滚安装、不判 op 失败
- * （probe 抛错也收口为 probe.status='error' 照常 200）；loginHint 从创建条目带出供 GUI 登录指引。
- * env 以装载单点 loadExternalAgents 的创建条目为准（preset 合并产物原样传 probe——展开归 probe 单点
- * expandExternalAgentEnv，不在此预展开防双扩）。
- *
- * 错误语义：400=请求形状/定位面（registryId 缺失、registry agent 不存在、无可用 install info）；
- * 502=registry 取数/下载/解包 EXTERNAL；409=写面（同 id 或同 registry.id 条目已在档 → CatalogWriteError
- * INVALID 'duplicate external agent id' 经 sendCatalogWriteError 单点映射；注释/畸形档等 catalog
- * 面错误同 409）。成功后 reloadSettingsChain(undefined)（恒全局档，与 add/update 同收口）。
- */
-async function handleInstallRegistryOp(io: ConfigHandlerIo, res: http.ServerResponse, body: { registryId?: unknown } | null): Promise<void> {
-  const registryId = typeof body?.registryId === 'string' ? body.registryId.trim() : '';
-  if (registryId === '') {
-    io.send(res, 400, { error: 'registryId required — target acp registry agent id' });
+ * 错误语义：400=请求形状/预置定位面（preset 缺失/未知）；502=registry 取数/安装/解包 EXTERNAL
+ * （含 registry 缺条目/无可用 install info）；409=写面（id 冲突/注释/畸形档等 catalog 面错误）。
+ * initialize 幂等：同预置重复调用走同一条目更新（无 409 重复闸——重初始化即升级）。 */
+async function handleInitializePresetOp(io: ConfigHandlerIo, res: http.ServerResponse, body: { preset?: unknown } | null): Promise<void> {
+  const presetId = typeof body?.preset === 'string' ? body.preset.trim() : '';
+  if (presetId === '') {
+    io.send(res, 400, { error: 'preset required — target external agent preset id' });
     return;
   }
-  const fetched = await fetchRegistry({ fetch: io.registryFetch });
-  if (!fetched.ok) {
-    io.send(res, 502, { error: fetched.error.message });
+  const preset = EXTERNAL_AGENT_PRESETS[presetId];
+  if (preset === undefined) {
+    io.send(res, 400, { error: `unknown preset: ${presetId}` });
     return;
   }
-  const agent = fetched.value.find((a) => a.id === registryId);
-  if (agent === undefined) {
-    io.send(res, 400, { error: `registry agent not found: ${registryId}` });
-    return;
+  const registryId = preset.registryId;
+  const loaded = loadExternalAgents();
+  const existing = findPresetEntry(loaded.entries, presetId, registryId);
+  const patch: ExternalAgentPatch = { preset: presetId };
+  if (registryId !== undefined) {
+    const fetched = await fetchRegistry({ fetch: io.registryFetch });
+    if (!fetched.ok) {
+      io.send(res, 502, { error: fetched.error.message });
+      return;
+    }
+    const agent = fetched.value.find((a) => a.id === registryId);
+    if (agent === undefined) {
+      io.send(res, 502, { error: `registry agent not found: ${registryId}` });
+      return;
+    }
+    if (agent.install === undefined) {
+      io.send(res, 502, { error: `registry agent "${registryId}" has no usable install info` });
+      return;
+    }
+    const installed = await installRegistryAgent(agent, {
+      dataDir: io.externalAgentsDataDir?.() ?? daemonStateRoot(),
+      fetch: io.registryFetch,
+    });
+    if (!installed.ok) {
+      io.send(res, 502, { error: installed.error.message });
+      return;
+    }
+    patch.command = installed.value.command;
+    patch.args = installed.value.args;
+    patch.registry = { id: agent.id, version: agent.version ?? 'unknown' };
   }
-  if (agent.install === undefined) {
-    io.send(res, 400, { error: `registry agent "${agent.id}" has no usable install info` });
-    return;
-  }
-  const installed = await installRegistryAgent(agent, {
-    dataDir: io.externalAgentsDataDir?.() ?? daemonStateRoot(),
-    fetch: io.registryFetch,
-  });
-  if (!installed.ok) {
-    io.send(res, 502, { error: installed.error.message });
+  const id = existing?.id ?? presetId;
+  if (existing === undefined && loaded.entries.some((e) => e.id === id)) {
+    io.send(res, 409, { error: `external agent id "${id}" is already in use` });
     return;
   }
   try {
-    // 同 registry 条目去重（409 先于 upsert——upsert 对既有 id 走增量更新，会把「重复安装」静默
-    // 变体改；同 registry.id 但异条目 id 的人工登记同拦——registry 元信息是唯一性判据）
-    const dup = loadExternalAgents().entries.some((e) => e.id === agent.id || e.registry?.id === agent.id);
-    if (dup) throw new CatalogWriteError('INVALID', 'duplicate external agent id');
-    upsertExternalAgent(agent.id, {
-      name: agent.name,
-      ...(agent.description !== undefined ? { description: agent.description } : {}),
-      transport: 'acp',
-      command: installed.value.command,
-      args: installed.value.args,
-      dialect: 'acp',
-      registry: { id: agent.id, version: agent.version ?? 'unknown' },
-    });
+    upsertExternalAgent(id, patch);
   } catch (err) {
     if (!sendCatalogWriteError(io, res, err)) throw err; // 非 catalog 面（IO 竞态等）沿 dispatch 500 收口
     return;
   }
   io.reloadSettingsChain(undefined); // 恒全局：无项目锚，只重装全局面（add/update 分支同形）
-  // 安装即初始化（真实拉起验活 + npx/uvx 包预热）：probe 信息性——失败收口为 probe.status 照常 200，
-  // 不回滚安装（ProcessSandbox 与「配置后测试」probe 端点同源）
+  // 初始化验活（真实拉起 + npx/uvx 包预热）：probe 信息性——失败收口为 probe.status 照常 200，
+  // 不回滚初始化（ProcessSandbox 与「测试连接」probe 端点同源）
   let created: ExternalAgentSpec | undefined;
   try {
-    created = loadExternalAgents().entries.find((e) => e.id === agent.id);
+    created = loadExternalAgents().entries.find((e) => e.id === id);
     const result = await probeExternalAgent(
-      created ?? { transport: 'acp', command: installed.value.command, args: installed.value.args },
+      created ?? {
+        transport: preset.transport,
+        command: patch.command ?? preset.command,
+        args: patch.args ?? preset.args,
+        ...(preset.env !== undefined ? { env: preset.env } : {}),
+      },
       new ProcessSandbox(),
     );
     io.send(res, 200, {
       ok: true,
-      id: agent.id,
+      id,
+      preset: presetId,
       probe: {
         status: result.status,
         ...(result.detail !== undefined ? { detail: result.detail } : {}),
@@ -233,6 +248,11 @@ async function handleInstallRegistryOp(io: ConfigHandlerIo, res: http.ServerResp
       },
     });
   } catch (e) {
-    io.send(res, 200, { ok: true, id: agent.id, probe: { status: 'error', detail: e instanceof Error ? e.message : String(e) } });
+    io.send(res, 200, {
+      ok: true,
+      id,
+      preset: presetId,
+      probe: { status: 'error', detail: e instanceof Error ? e.message : String(e) },
+    });
   }
 }

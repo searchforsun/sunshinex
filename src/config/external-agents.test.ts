@@ -244,3 +244,17 @@ test('13 家 ACP 预置解析抽查:claude-acp/kimi-code/droid/kilo/minimax-code
     assert.equal(e.dialect, 'acp', `${p} dialect`);
   }
 });
+
+test('解析产物 preset 来源键（预置卡片对位）:预设条目携 preset、自填条目缺席;13 家 ACP 预置带 registryId 映射', () => {
+  const loaded = parseExternalAgentsAll([
+    { id: 'c1', preset: 'codex' },
+    { id: 'my', command: 'mycli', args: [] },
+  ], 't');
+  assert.equal(loaded.entries[0]!.preset, 'codex');
+  assert.equal(loaded.entries[1]!.preset, undefined);
+  assert.equal(EXTERNAL_AGENT_PRESETS['gemini']!.registryId, 'gemini');
+  assert.equal(EXTERNAL_AGENT_PRESETS['droid']!.registryId, 'factory-droid');
+  assert.equal(EXTERNAL_AGENT_PRESETS['copilot']!.registryId, 'github-copilot-cli');
+  assert.equal(EXTERNAL_AGENT_PRESETS['codex']!.registryId, undefined);
+  assert.equal(EXTERNAL_AGENT_PRESETS['claude-code']!.registryId, undefined);
+});

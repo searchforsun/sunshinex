@@ -149,7 +149,7 @@ interface GuiDaemonOpts {
    *  cwd 相对先例）；测试指向临时目录 */
   remoteBundleDir?: string;
   /** ACP registry 取数注入（P5 Task 12 测试缝）：透传 configIo.registryFetch——external-agents
-   *  registry 列表/安装端点的上游取数面（fetchRegistry/installRegistryAgent deps.fetch）；
+   *  initialize op 的 registry 取数面（fetchRegistry/installRegistryAgent deps.fetch）；
    *  缺省 undefined=全局 fetch 真实取 ACP CDN */
   registryFetch?: typeof fetch;
 }
@@ -1563,13 +1563,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 语音模型兼容性探测（配置后自动测试）:OpenAI 标准协议断言（stream=Realtime 会话握手；batch=转写路由）
     { method: 'POST', path: '/settings/voice-models/probe', auth: true, run: (req, res) => voiceModelsHandlers.handleVoiceModelsProbe(this.configIo, req, res) },
     // 外置智能体配置面（external-agents spec §7）:op 写端点——恒全局档 externalAgents 键（无 scope/root
-    // 参数;写后链重载+config-changed 帧由写内 notify 直发）
+    // 参数;写后链重载+config-changed 帧由写内 notify 直发）;initialize op 按预置键初始化（初始化钮）
     { method: 'PUT', path: '/settings/external-agents/op', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsOp(this.configIo, req, res) },
-    // 外置智能体安装态探测（被动健康检查:cli 版本行/acp initialize 握手即杀,不开 session 不跑 prompt）
+    // 外置智能体安装态探测（被动健康检查:cli 版本行/acp initialize 握手即杀,不开 session 不跑 prompt;
+    // {id} 条目 / {preset} 预置缺省两形态）
     { method: 'POST', path: '/settings/external-agents/probe', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsProbe(this.configIo, req, res) },
-    // ACP Registry 清单读面（P5 Task 12）：daemon 侧 fetchRegistry 取官方 registry（取数缝
-    // configIo.registryFetch,测试注入假 fetch）→ {agents} 全量行（installKind 派生面);上游失败 502
-    { method: 'GET', path: '/settings/external-agents/registry', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsRegistryGet(this.configIo, req, res) },
     { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => configHandlers.handlePermissionsOp(this.configIo, req, res) },
     // 通道面（channels Task 9，spec §2/§8.3）：/settings/channels 结构化键写面（全局豁免单档——
     // 带 root 400/warnings 非空 400；写后 applyConfigs 热生效 + config-changed 直发，configIo 薄委托）

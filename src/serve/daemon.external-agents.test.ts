@@ -7,8 +7,6 @@
  *  钉 tmpHome/.sunshinex）、SUNSHINEX_DATA_DIR 钉 tmp，结束全量复位 + tmp 清理。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -76,9 +74,9 @@ test('GET /settings externalAgents 块:entries+presets+warnings 回显,codex pre
     assert.deepEqual(block.warnings, []);
     assert.ok(Array.isArray(block.presets) && block.presets.length >= 20, '二十家预置全量在场');
     assert.deepEqual(
-      block.presets.find((p) => p['name'] === 'Codex'),
-      EXTERNAL_AGENT_PRESETS['codex'],
-      'codex preset 与预置表逐键同形',
+      block.presets.find((p) => p['id'] === 'codex'),
+      { id: 'codex', ...EXTERNAL_AGENT_PRESETS['codex'] },
+      'codex preset 与预置表逐键同形+预置键 id',
     );
   });
 });
@@ -169,7 +167,7 @@ test('op update:preset 转档清 stale dialect(patch 未提 dialect 删键归 pr
   });
 });
 
-test('probe:cli 条目 command 指 fake 脚本 → ok+version;缺席命令 → not_installed;未知 id 404', async () => {
+test('probe:cli 条目 command 指 fake 脚本 → ok+version;缺席命令 → not_installed;未知 id 404;预置缺省探测面 200/400', async () => {
   await withDaemon(async ({ http, H, settingsPath }) => {
     // fake 可执行 = node 跑 tmp 脚本（跨平台确定：PATH 上 node 必在,sh 转义经 shellQuote 单点）
     const fakeJs = path.join(path.dirname(settingsPath), 'fake-agent.js').replace(/\\/g, '/');
@@ -179,21 +177,32 @@ test('probe:cli 条目 command 指 fake 脚本 → ok+version;缺席命令 → n
     r = await opFetch(http, H, { op: 'add', id: 'ghost', entry: { command: 'sunshinex-no-such-probe-cmd' } });
     assert.equal(r.status, 200);
 
-    const probe = async (id: string): Promise<{ status: number; body: Record<string, unknown> }> => {
-      const pr = await fetch(`${http}/settings/external-agents/probe`, { method: 'POST', headers: H, body: JSON.stringify({ id }) });
+    const probe = async (body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> => {
+      const pr = await fetch(`${http}/settings/external-agents/probe`, { method: 'POST', headers: H, body: JSON.stringify(body) });
       return { status: pr.status, body: (await pr.json()) as Record<string, unknown> };
     };
-    const good = await probe('fake-cli');
+    const good = await probe({ id: 'fake-cli' });
     assert.equal(good.status, 200);
     assert.equal(good.body['status'], 'ok');
     assert.equal(good.body['version'], '1.2.3', '版本取 stdout 首行');
 
-    const ghost = await probe('ghost');
+    const ghost = await probe({ id: 'ghost' });
     assert.equal(ghost.status, 200);
     assert.equal(ghost.body['status'], 'not_installed');
 
-    const missing = await probe('nobody');
+    const missing = await probe({ id: 'nobody' });
     assert.equal(missing.status, 404);
+
+    // 预置缺省探测（未建档卡片测试连接）：{preset} 不走条目查找、不写盘；状态闭集
+    const byPreset = await probe({ preset: 'dsh' });
+    assert.equal(byPreset.status, 200);
+    assert.ok(['ok', 'not_installed', 'handshake_failed', 'error'].includes(String(byPreset.body['status'])));
+    const badPreset = await probe({ preset: 'no-such-preset' });
+    assert.equal(badPreset.status, 400);
+    assert.equal(badPreset.body['error'], 'unknown preset: no-such-preset');
+    const neither = await probe({});
+    assert.equal(neither.status, 400);
+    assert.equal(neither.body['error'], 'id or preset required');
   });
 });
 
@@ -264,66 +273,38 @@ test('probe acp 握手:initialize 响应→ok+收割(pid+stdin end);先退/错�
   assert.ok(String(exitedResult.detail).includes('3'));
 });
 
-/* ---------- P5 Task 12/14：ACP Registry 列表/安装端点（GuiDaemonOpts.registryFetch 注入缝；
- *  Task 14 binary 形解包安装 + 安装即初始化 probe 信息性回执） ---------- */
+/* ---------- 预置卡片「初始化」op（GuiDaemonOpts.registryFetch 注入缝）：
+ *  registry 映射预置按 Registry 取安装决议回写条目 + probe 信息性回执；本地预置补建条目；
+ *  错误语义 400/409/502 ---------- */
 
-/** registry fixture（acp-registry 解析面 distribution 三形代表：npx 带 args / uvx 仅 package /
- *  binary 平台图——单测内联真 JSON，fetchRegistry 的 sanitize 全链真跑） */
+/** registry fixture：preset.registryId 命中条目（gemini npx 带 args / auggie npx 仅 package） */
 const REGISTRY_FIXTURE = {
   version: '2026-01-01',
   agents: [
-    { id: 'reg-npx', name: 'Reg Npx', version: '1.2.3', description: 'npx form agent', distribution: { npx: { package: 'reg-npx-pkg@1.2.3', args: ['--acp'] } } },
-    { id: 'reg-uvx', name: 'Reg Uvx', distribution: { uvx: { package: 'reg-uvx-pkg', args: ['serve'] } } },
-    { id: 'reg-bin', name: 'Reg Bin', version: '9.9.9', description: 'binary form agent', distribution: { binary: { 'windows-x86_64': { archive: 'https://cdn.example.invalid/reg-bin.tgz', cmd: 'bin/reg-bin', sha256: 'a'.repeat(64) } } } },
+    { id: 'gemini', name: 'Gemini CLI', version: '0.74.1', description: 'Gemini CLI', distribution: { npx: { package: '@google/gemini-cli@0.74.1', args: ['--acp'] } } },
+    { id: 'auggie', name: 'Auggie CLI', version: '1.3.1', distribution: { npx: { package: '@augmentcode/auggie@1.3.1', args: ['--acp'] } } },
   ],
 };
 
-/** fake fetch：恒回 fixture 200（Response 构造——fetchRegistry 走 res.ok/res.text 真消费面）；
- *  opts.archive（binary 安装下载缝）：archiveUrl 命中 → 回真 tar.gz 字节（installRegistryAgent 的
- *  arrayBuffer 消费面），其余 URL 一律 fixture（registry 清单取数） */
-function registryFetchOk(opts: { fixture?: unknown; archiveUrl?: string; archiveBytes?: Buffer } = {}): typeof fetch {
+/** fake fetch：恒回 fixture 200（Response 构造——fetchRegistry 走 res.ok/res.text 真消费面） */
+function registryFetchOk(opts: { fixture?: unknown } = {}): typeof fetch {
   const fixtureBody = JSON.stringify(opts.fixture ?? REGISTRY_FIXTURE);
-  return async (input: RequestInfo | URL) => {
-    if (opts.archiveUrl !== undefined && String(input) === opts.archiveUrl) {
-      return new Response(opts.archiveBytes as BodyInit, { status: 200 });
-    }
-    return new Response(fixtureBody, { status: 200, headers: { 'content-type': 'application/json' } });
-  };
+  return async () => new Response(fixtureBody, { status: 200, headers: { 'content-type': 'application/json' } });
 }
 
-test('GET /settings/external-agents/registry:注入 fetch → 200 agents(installKind 派生面);fetch 失败 → 502', async () => {
-  await withDaemon(async ({ http, H }) => {
-    const r = await fetch(`${http}/settings/external-agents/registry`, { headers: H });
-    assert.equal(r.status, 200);
-    const body = (await r.json()) as { agents: Array<Record<string, unknown>> };
-    assert.deepEqual(body.agents, [
-      { id: 'reg-npx', name: 'Reg Npx', version: '1.2.3', description: 'npx form agent', installKind: 'npx' },
-      { id: 'reg-uvx', name: 'Reg Uvx', installKind: 'uvx' },
-      { id: 'reg-bin', name: 'Reg Bin', version: '9.9.9', description: 'binary form agent', installKind: 'binary' },
-    ]);
-  }, { registryFetch: registryFetchOk() });
-
-  await withDaemon(async ({ http, H }) => {
-    const r = await fetch(`${http}/settings/external-agents/registry`, { headers: H });
-    assert.equal(r.status, 502, '上游 registry 取数失败=EXTERNAL → 502');
-    const body = (await r.json()) as { error: string };
-    assert.ok(String(body.error).includes('acp registry fetch failed'));
-  }, { registryFetch: async () => { throw new Error('boom'); } });
-});
-
-/** probe stub PATH 垫片：install-registry 安装即初始化会真拉起 npx/uvx（真出网 npm/PyPI 源、依赖宿主
- *  装没装）——垫片即刻退（exit 1）保测试零出网零宿主依赖。bash/sh 走无扩展名 shebang 脚本（MSYS
- *  noacl 全文件可执行），cmd 兜底 .cmd */
+/** probe stub PATH 垫片：initialize 安装即初始化会真拉起 npx（真出网 npm 源、依赖宿主装没装）——
+ *  垫片即刻退（exit 1）保测试零出网零宿主依赖。bash/sh 走无扩展名 shebang 脚本（MSYS noacl
+ *  全文件可执行），cmd 兜底 .cmd */
 function makeProbeStubDir(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-probe-stub-'));
   for (const name of ['npx', 'uvx']) {
     fs.writeFileSync(path.join(dir, name), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-    fs.writeFileSync(path.join(dir, `${name}.cmd`), '@echo off\r\nexit /b 1\r\n');
+    fs.writeFileSync(path.join(dir, `${name}.cmd`), '@echo off\r\nexit 1\r\n');
   }
   return dir;
 }
 
-test('op install-registry:npx/uvx → 200+settings 落盘(transport/dialect acp+registry 钉定)+probe 信息性回执;重复 → 409;unknown → 400', async () => {
+test('op initialize:registry 映射预置 → 200+settings 回写(preset+command/args 当前版本+registry 钉定)+probe 信息性回执；既有同预置条目原地更新(幂等);旧 Registry 直装条目归位', async () => {
   const stubDir = makeProbeStubDir();
   const prevPath = process.env.PATH;
   process.env.PATH = `${stubDir}${path.delimiter}${prevPath ?? ''}`;
@@ -331,53 +312,50 @@ test('op install-registry:npx/uvx → 200+settings 落盘(transport/dialect acp+
     await withDaemon(async ({ http, H, readDoc }) => {
       const extArr = (): Array<Record<string, unknown>> => readDoc()['externalAgents'] as Array<Record<string, unknown>>;
 
-      // npx happy path：条目 id=registry id、command/args=安装决议产物、transport/dialect=acp、registry 元信息
-      // 钉定；安装即初始化——probe 信息性回执（stub 即刻退 → 握手不成，安装不回滚 ok 恒真）
-      let r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-npx' });
+      // 全新卡片初始化：建档 id=预置键、preset 键、command/args=Registry 决议产物、registry 元信息；
+      // probe 信息性（npx stub 退 1 → 握手不成，初始化不回滚 ok 恒真）
+      let r = await opFetch(http, H, { op: 'initialize', preset: 'gemini' });
       assert.equal(r.status, 200);
       assert.equal(r.body['ok'], true);
-      assert.equal(r.body['id'], 'reg-npx');
-      assert.ok(typeof (r.body['probe'] as Record<string, unknown>)['status'] === 'string', 'install response carries informational probe status');
+      assert.equal(r.body['id'], 'gemini');
+      assert.equal(r.body['preset'], 'gemini');
+      assert.ok(['ok', 'not_installed', 'handshake_failed', 'error'].includes(String((r.body['probe'] as Record<string, unknown>)['status'])));
       assert.deepEqual(extArr(), [{
-        id: 'reg-npx',
-        name: 'Reg Npx',
-        description: 'npx form agent',
-        transport: 'acp',
+        id: 'gemini',
+        preset: 'gemini',
         command: 'npx',
-        args: ['-y', 'reg-npx-pkg@1.2.3', '--acp'],
-        dialect: 'acp',
-        registry: { id: 'reg-npx', version: '1.2.3' },
+        args: ['-y', '@google/gemini-cli@0.74.1', '--acp'],
+        registry: { id: 'gemini', version: '0.74.1' },
       }]);
 
-      // 重复安装（同 registry id 条目已在档）→ 409 duplicate external agent id
-      r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-npx' });
-      assert.equal(r.status, 409);
-      assert.equal(r.body['error'], 'duplicate external agent id');
-      assert.equal(extArr().length, 1, '409 零写盘');
-
-      // 未知 registryId → 400
-      r = await opFetch(http, H, { op: 'install-registry', registryId: 'nope' });
-      assert.equal(r.status, 400);
-      assert.equal(r.body['error'], 'registry agent not found: nope');
-
-      // uvx happy path（version 缺席 → registry.version 兜 'unknown'；probe 信息性同 npx 形）
-      r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-uvx' });
+      // 重复初始化幂等：同一条目更新（不 409 不重复建档）
+      r = await opFetch(http, H, { op: 'initialize', preset: 'gemini' });
       assert.equal(r.status, 200);
-      assert.ok(typeof (r.body['probe'] as Record<string, unknown>)['status'] === 'string');
-      assert.deepEqual(extArr().find((e) => e['id'] === 'reg-uvx'), {
-        id: 'reg-uvx',
-        name: 'Reg Uvx',
-        transport: 'acp',
-        command: 'uvx',
-        args: ['reg-uvx-pkg', 'serve'],
-        dialect: 'acp',
-        registry: { id: 'reg-uvx', version: 'unknown' },
+      assert.equal(extArr().length, 1);
+
+      // 既有同预置条目（旧随机 id 预置条目）→ 原地更新：id 保留、回写当前版本 args+registry 元信息
+      r = await opFetch(http, H, { op: 'add', id: 'my-auggie', entry: { preset: 'auggie' } });
+      assert.equal(r.status, 200);
+      r = await opFetch(http, H, { op: 'initialize', preset: 'auggie' });
+      assert.equal(r.status, 200);
+      assert.equal(r.body['id'], 'my-auggie');
+      assert.deepEqual(extArr().find((e) => e['id'] === 'my-auggie'), {
+        id: 'my-auggie',
+        preset: 'auggie',
+        command: 'npx',
+        args: ['-y', '@augmentcode/auggie@1.3.1', '--acp'],
+        registry: { id: 'auggie', version: '1.3.1' },
       });
 
-      // registryId 缺失/非串 → 400（请求形状）
-      r = await opFetch(http, H, { op: 'install-registry' });
-      assert.equal(r.status, 400);
-      assert.ok(String(r.body['error']).includes('registryId required'));
+      // 旧 Registry 直装条目（registry.id 命中、preset 缺席、无 preset 键）→ 归位更新：加 preset 键+
+      // 当前版本 command/args+registry；stale dialect 键随 preset 转档清除
+      r = await opFetch(http, H, { op: 'add', id: 'legacy-auggie', entry: { command: 'npx', args: ['-y', '@augmentcode/auggie@1.3.0', '--acp'], dialect: 'acp', registry: { id: 'auggie', version: '1.3.0' } } });
+      assert.equal(r.status, 200);
+      r = await opFetch(http, H, { op: 'initialize', preset: 'auggie' });
+      assert.equal(r.status, 200);
+      // 同预置既有条目 my-auggie 优先于 registry 回退条目（一路一卡绑定单点）——legacy 条目保持原样
+      assert.equal(r.body['id'], 'my-auggie');
+      assert.equal(extArr().find((e) => e['id'] === 'legacy-auggie')!['preset'], undefined);
     }, { registryFetch: registryFetchOk() });
   } finally {
     if (prevPath === undefined) delete process.env.PATH; else process.env.PATH = prevPath;
@@ -385,43 +363,47 @@ test('op install-registry:npx/uvx → 200+settings 落盘(transport/dialect acp+
   }
 });
 
-test('op install-registry:binary 形 → 200 真解包落盘+command=可执行(在盘)+probe 信息性;T12 400 拒装闸已废', async () => {
-  // 真 tar.gz 物料（acp-registry.test makeArchiveBytes 同构）：包内 pkg/<exe>
-  const platformKey = process.platform === 'win32' ? 'windows-x86_64' : 'linux-x86_64';
-  const exeName = process.platform === 'win32' ? 'agent.cmd' : 'agent';
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reg-bin-src-'));
-  try {
-    const src = path.join(work, 'src');
-    fs.mkdirSync(path.join(src, 'pkg'), { recursive: true });
-    fs.writeFileSync(path.join(src, 'pkg', exeName), process.platform === 'win32' ? '@echo ok\r\n' : '#!/bin/sh\necho ok\n', { mode: 0o755 });
-    const archivePath = path.join(work, 'reg-bin.tar.gz');
-    // cwd=work 内相对名打包——盘符不进 argv（GNU tar 把 'C:\...' 当远程主机，见 acp-registry.test 同注）
-    const tared = spawnSync(process.platform === 'win32' ? 'tar.exe' : 'tar', ['czf', 'reg-bin.tar.gz', '-C', 'src', 'pkg'], { cwd: work, encoding: 'utf8', windowsHide: true });
-    assert.equal(tared.status, 0, `test fixture tar czf failed: ${tared.stderr}`);
-    const archiveBytes = fs.readFileSync(archivePath);
-    const sha = crypto.createHash('sha256').update(archiveBytes).digest('hex');
-    const archiveUrl = 'https://cdn.example.invalid/reg-bin-9.9.9.tar.gz';
-    const fixture = {
-      version: '2026-01-01',
-      agents: [{
-        id: 'reg-bin',
-        name: 'Reg Bin',
-        version: '9.9.9',
-        description: 'binary form agent',
-        distribution: { binary: { [platformKey]: { archive: archiveUrl, cmd: `pkg/${exeName}`, sha256: sha } } },
-      }],
-    };
-    await withDaemon(async ({ http, H, readDoc }) => {
-      const r = await opFetch(http, H, { op: 'install-registry', registryId: 'reg-bin' });
-      assert.equal(r.status, 200, `binary install must succeed, got ${r.status}: ${JSON.stringify(r.body)}`);
-      assert.equal(r.body['ok'], true);
-      assert.equal(r.body['id'], 'reg-bin');
-      assert.ok(typeof (r.body['probe'] as Record<string, unknown>)['status'] === 'string', 'binary install carries informational probe status');
-      const entry = (readDoc()['externalAgents'] as Array<Record<string, unknown>>).find((e) => e['id'] === 'reg-bin') as Record<string, unknown>;
-      assert.equal(entry['transport'], 'acp');
-      assert.ok(fs.existsSync(String(entry['command'])), 'entry command = resolved executable on disk');
-    }, { registryFetch: registryFetchOk({ fixture, archiveUrl, archiveBytes }) });
-  } finally {
-    fs.rmSync(work, { recursive: true, force: true });
-  }
+test('op initialize:本地预置（无 registryId）补建 {preset};未知预设/缺参 400;id 冲突 409;registry 取数失败/缺条目 → 502', async () => {
+  await withDaemon(async ({ http, H, readDoc }) => {
+    const extArr = (): Array<Record<string, unknown>> => readDoc()['externalAgents'] as Array<Record<string, unknown>>;
+    // 本地预置（无 registryId）：不取 registry，补建 {id: 预置键, preset}
+    let r = await opFetch(http, H, { op: 'initialize', preset: 'codex' });
+    assert.equal(r.status, 200);
+    assert.equal(r.body['ok'], true);
+    assert.equal(r.body['id'], 'codex');
+    assert.equal(r.body['preset'], 'codex');
+    assert.ok(['ok', 'not_installed', 'handshake_failed', 'error'].includes(String((r.body['probe'] as Record<string, unknown>)['status'])));
+    assert.deepEqual(extArr(), [{ id: 'codex', preset: 'codex' }]);
+
+    // 缺 preset / 未知 preset → 400
+    r = await opFetch(http, H, { op: 'initialize' });
+    assert.equal(r.status, 400);
+    assert.ok(String(r.body['error']).includes('preset required'));
+    r = await opFetch(http, H, { op: 'initialize', preset: 'nope' });
+    assert.equal(r.status, 400);
+    assert.equal(r.body['error'], 'unknown preset: nope');
+
+    // 预置键 id 被无关条目占用 → 409（不覆盖无关条目）
+    r = await opFetch(http, H, { op: 'add', id: 'gemini', entry: { command: 'mycli' } });
+    assert.equal(r.status, 200);
+    r = await opFetch(http, H, { op: 'initialize', preset: 'gemini' });
+    assert.equal(r.status, 409);
+    assert.equal(r.body['error'], 'external agent id "gemini" is already in use');
+    assert.deepEqual(extArr().find((e) => e['id'] === 'gemini'), { id: 'gemini', command: 'mycli' });
+  }, { registryFetch: registryFetchOk() });
+
+  // registry 取数失败 → 502，零写盘
+  await withDaemon(async ({ http, H, settingsPath }) => {
+    const r = await opFetch(http, H, { op: 'initialize', preset: 'gemini' });
+    assert.equal(r.status, 502);
+    assert.ok(String(r.body['error']).includes('acp registry fetch failed'));
+    assert.ok(!fs.existsSync(settingsPath) || JSON.parse(fs.readFileSync(settingsPath, 'utf8'))['externalAgents'] === undefined, '502 零写盘');
+  }, { registryFetch: async () => { throw new Error('boom'); } });
+
+  // registry 缺映射条目 → 502
+  await withDaemon(async ({ http, H }) => {
+    const r = await opFetch(http, H, { op: 'initialize', preset: 'gemini' });
+    assert.equal(r.status, 502);
+    assert.equal(r.body['error'], 'registry agent not found: gemini');
+  }, { registryFetch: registryFetchOk({ fixture: { version: '2026-01-01', agents: [] } }) });
 });

@@ -270,9 +270,9 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 
 ### 外置智能体（externalAgents）
 
-外置智能体 = 会话内把一项任务整体派给外部 coding CLI / ACP agent 执行：模型经 `spawn` 工具 `external` 参数选中条目（`schedule_task` / `dispatch_task` 的 `external` 参数同理），简报原文即外部进程的全部上下文（零会话快照、零本仓工具面），产物按方言实时翻译成卡片 token 流、终报作为观察回写主链。清单恒全局档（settings.json `externalAgents` 键，无项目作用域——项目档声明本机命令属供应链攻击面，整键忽略）。GUI 设置·外置智能体页：**快速添加**行 20 家预置点一下即建最小条目（官方 logo 缺失的预置以 Bot 图标+名称兜底；点已有同预置条目不再自动建 `-2` 变体、改为打开该条目编辑弹窗，变体走弹窗内「添加变体」显式入口）、横卡列表逐条 **Test** 探测、弹窗编辑命令/参数/env/审批/会话默认值（custom 条目才开放 dialect 四值闭集下拉）、工具栏「从 ACP Registry 添加」装官方 registry 清单里的 agent。
+外置智能体 = 会话内把一项任务整体派给外部 coding CLI / ACP agent 执行：模型经 `spawn` 工具 `external` 参数选中条目（`schedule_task` / `dispatch_task` 的 `external` 参数同理），简报原文即外部进程的全部上下文（零会话快照、零本仓工具面），产物按方言实时翻译成卡片 token 流、终报作为观察回写主链。清单恒全局档（settings.json `externalAgents` 键，无项目作用域——项目档声明本机命令属供应链攻击面，整键忽略）。GUI 设置·外置智能体页 = **20 家预置卡片常驻**（一预置一卡，无快速添加/自定义/删除/Registry 弹窗）：卡 = 产品图标 + 名称 + 描述（条目 `description`）+ 探测状态点与核心命令 + **初始化** + **测试连接** + **编辑** + 启用开关；预置条目按 `preset` 键（或旧 Registry 直装条目的 `registry.id`）绑定回预置卡片，非预置存量条目仅 CLI/JSON 面可管、不进设置页。**初始化** = 安装/预热/验活一键（13 家 npx ACP 预置按 Registry 取当前版本安装决议回写 `command`/`args` 与 `registry` 元信息；其余预置补建 `{preset}` 条目），随后真实 probe 验活并在卡内回执（ok=绿「已初始化，可派发」/其余=警示行携 `status`+`detail`+`loginHint`；信息性，不判失败不回滚）；**测试连接** = probe（有条目按 id、未建档按预置缺省不写盘），结果走 toast + 持久化状态点；**开关** = 条目 enabled（无条目则补建 `{id: 预置键, preset}`，关=setEnabled false）；**编辑**弹窗锁定预置类型（无 id/添加变体），未建档保存只落与预置缺省不同的覆盖字段，已建档 update 增量。
 
-20 家预置（条目写 `{ "id": "<自定id>", "preset": "<表键>" }` 即展开缺省再逐键覆盖；同 preset 可多条目多实例）。前七家直装 CLI（本机已装命令即起），后十三家经 `npx -y <包@钉定版本>` 直起（零本机安装、版本随预置钉定，全 ACP 传输）：
+20 家预置（条目写 `{ "id": "<自定id>", "preset": "<表键>" }` 即展开缺省再逐键覆盖；配置面同 preset 可多条目、id 自由命名，设置页按一预置一卡归并绑定同预置首个条目）。前七家直装 CLI（本机已装命令即起），后十三家经 `npx -y <包@钉定版本>` 直起（零本机安装、版本随预置钉定，全 ACP 传输）：
 
 | preset | 名称 | 命令 | 登录提示（探测失败时卡片展示） |
 |---|---|---|---|
@@ -313,9 +313,9 @@ npx 直起的十三家 ACP 预置（命令统一 `npx -y` 前缀，此处列包�
 ```
 
 - prompt 投递：args 占位 `{prompt}` = argv 直传、`{promptFile}` = 临时简报文件路径（用后即删）、皆无 = stdin 投递；acp 传输无占位概念（JSON-RPC 会话投递）。env 值支持 `~` 与 `$ENV:NAME` 间接引用（多账号/多端点隔离）——盘上恒保存引用原文，运行期派发时才展开注入（设置页编辑回写不实化密钥；`$ENV:` 引用缺席环境变量时装载告警、运行期按空串展开）。
-- 预置 env：部分预置自带 env 缺省（`claude-acp` 钉 V2 实验开关、`auggie` / `droid` 关自动更新），条目 `env` **逐键覆盖**——生效 env = preset 缺省 + 条目覆盖（`~`/`$ENV:` 展开仍延迟到派发面）；设置页 **Test** 探测按展开后 env 注入 acp 握手，验到真实启动环境。
-- 探测：设置页条目 Test 钮，状态闭集 `ok`（cli 版本行 / acp initialize 握手成功，版本号随状态点提示）/ `not_installed`（命令缺席）/ `handshake_failed`（acp 握手不成）/ `error`；失败态卡片整行换 `loginHint` 登录指引——登录态不预判。
-- ACP Registry 安装：设置页工具栏「从 ACP Registry 添加」弹窗列官方 registry 清单（名称/版本/描述，打开时实时拉取、5s 超时）→ 逐行「初始化」，三形均可装——npx/uvx 形按 registry 声明直建条目并落 `registry` 来源钉定，首次初始化即按钉定版本拉包并验活（首跑可能较慢，之后走缓存）；binary 形自动下载→sha256 校验→解压到 `<dataDir>/external-agents/<id>/<version>/`→解析声明 cmd 为绝对路径命令；初始化是安装后自动跑的一次真实探活，回执带探活状态与登录提示（登录缺失是 CLI 首跑常态，不判安装失败）；同 id/同 registry 重复报 409（重复安装先删旧条目或走「添加变体」）。条目也可手工登记 `registry` 字段（`{ "id", "version" }` 双非空串）标注来源。
+- 预置 env：部分预置自带 env 缺省（`claude-acp` 钉 V2 实验开关、`auggie` / `droid` 关自动更新），条目 `env` **逐键覆盖**——生效 env = preset 缺省 + 条目覆盖（`~`/`$ENV:` 展开仍延迟到派发面）；设置页 **测试连接** 探测按展开后 env 注入 acp 握手，验到真实启动环境。
+- 探测：设置页卡片 **测试连接** 钮（`POST /settings/external-agents/probe` `{id}` 或 `{preset}`），状态闭集 `ok`（cli 版本行 / acp initialize 握手成功，版本号随状态点提示）/ `not_installed`（命令缺席）/ `handshake_failed`（acp 握手不成）/ `error`；失败态状态点提示 `loginHint` 登录指引——登录态不预判。
+- 初始化（设置页卡片 **初始化** 钮，`PUT /settings/external-agents/op {op:'initialize', preset}`）：13 家 npx ACP 预置带 `registryId` 映射，按官方 registry 清单（5s 超时）取条目 → `installRegistryAgent` 安装决议（npx/uvx 直返命令行；binary 形下载→sha256 校验→解压到 `<dataDir>/external-agents/<id>/<version>/`→声明 cmd 解析为绝对路径）→ 回写条目 `command`/`args`（Registry 当前版本，升级由初始化接管）与 `registry` 元信息（`{id, version}`）；无 `registryId` 的本地预置仅补建 `{id: 预置键, preset}` 条目；随后自动跑一次真实探活（npx 首跑预热即按钉定版本拉包），200 回执 `{ok:true, id, preset, probe:{status, detail?, loginHint?}}`——probe 信息性（登录缺失是首跑常态，不判失败不回滚）。幂等（重复初始化=原地更新/升级）；错误语义 400（缺/未知 preset）/409（预置键 id 被无关条目占用）/502（registry 取数/安装/解包失败）。条目录也能手工登记 `registry` 字段（`{ "id", "version" }` 双非空串）标注来源。
 - `approval` 键：`ask`（缺省）/ `deny` / `allow`，acp 传输审批路由（`ask` 经问询卡放行，headless 无问询接缝时按 deny 兜底）；cli 传输不受影响。
 - 并发帽：`SUNSHINEX_EXTERNAL_CONCURRENT`（正整数，缺省 10）——全部外置条目共享同一执行槽，排队等待计入各自 deadline。
 - 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；cli 条目无 `resumeArgs` = 不可续跑；acp 条目走常驻会话（见下），跨档案归属错配报 `INVALID_ARG`（`session "X" belongs to <specId>, not <id>`）。

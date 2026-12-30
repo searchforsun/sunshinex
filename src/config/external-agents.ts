@@ -20,6 +20,9 @@ export type { ExternalTransport, ExternalDialect, ExternalAgentPreset } from './
  *  （text/acp 条目预置不给——方言不产出 session id）。 */
 export interface ExternalAgentSpec {
   id: string;
+  /** 盘上 preset 来源键（预置条目专属；自填/registry 直装条目缺席）——设置页预置卡片按此对位
+   *  条目（一预置一卡片，id 仍自由命名不动） */
+  preset?: string;
   name: string;
   description?: string;
   transport: ExternalTransport;
@@ -148,6 +151,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     }
     // preset：表内取缺省再逐键覆盖；表外（含非串）→ 告警跳条目
     let preset: ExternalAgentPreset | undefined;
+    let presetKey: string | undefined;
     if (e['preset'] !== undefined) {
       const presetName = typeof e['preset'] === 'string' ? e['preset'].trim() : JSON.stringify(e['preset']);
       preset = typeof e['preset'] === 'string' ? EXTERNAL_AGENT_PRESETS[presetName] : undefined;
@@ -155,6 +159,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
         warnings.push(`settings.json externalAgents.${id} preset '${presetName}' 不在预置表（${origin}），该条目已跳过`);
         continue;
       }
+      presetKey = presetName;
     }
     const explicitCommand = trimmedStringField(e['command']);
     if (e['command'] !== undefined && explicitCommand === undefined) {
@@ -262,6 +267,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     }
     entries.push({
       id,
+      ...(presetKey !== undefined ? { preset: presetKey } : {}),
       name,
       ...(description !== undefined ? { description } : {}),
       transport,

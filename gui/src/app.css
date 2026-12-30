@@ -1653,13 +1653,13 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 /* ===== G10-C5 设置页 Codex 同构(居中窄列/行式=标题+描述+右控件/分组 nav) ===== */.sx-settings-body { max-width: var(--chat-max, 720px); margin: 0 auto; width: 100%; } /* 2026-11-17 用户裁定「设置内容宽度像正文输入框一样动态调最大宽」:复用 .sx-main 的 --chat-max 阶梯限宽(同源同变量,随窗口/拖宽即时跟) */.sx-settings-group { padding: 10px 12px 2px; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-settings-group-items { list-style: none; margin: 0; padding: 0; }.sx-setting-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 10px 0; }.sx-setting-row + .sx-setting-row { border-top: 1px solid var(--border-subtle); }.sx-setting-main { min-width: 0; }.sx-setting-title { display: flex; align-items: center; gap: 6px; }.sx-setting-desc { margin: 2px 0 0; font-size: calc(14px * var(--fz)); color: var(--fg-tertiary); }.sx-setting-input { width: 240px; flex: none; }select.sx-setting-select { width: 240px; }
 
 /* ===== G10-C6 右栏两面板(后台任务/记忆) ===== */.insight-tab { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 8px max(8px, calc((100% - var(--tab-content-max)) / 2)); overflow: auto; } /* 2026-11-10 用户裁定:左右 12→4 增大使用面积,左对齐页签条图标、右对称(终端/浏览器/文件/辅助对话不入此容器) */ /* 2026-10-31 用户裁定「边距拓展」:水平 10→12px 与 todo-cards 原边距同宽 */.insight-tab > .todo-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; gap: 8px; }
-.sx-list-search { flex: none; margin: 0 4px; }
-.sx-list-search .sx-tree-filter { margin: 0; width: 100%; height: 30px; box-sizing: border-box; }
+.sx-list-search { flex: 1 1 auto; min-width: 0; margin: 0; }
+.sx-list-search .sx-tree-filter { margin: 0; width: 100%; height: 28px; box-sizing: border-box; }
 .sx-list-search .sx-tree-filter input { font: calc(14px * var(--fz)) var(--font-ui); }
 .sx-date-groups { display: flex; flex-direction: column; gap: 14px; width: 100%; min-width: 0; }
 .sx-date-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sx-date-heading { margin: 0; padding: 0 4px; font-size: calc(14px * var(--fz)); font-weight: 500; color: var(--fg-secondary); }
-.sx-date-items { display: flex; flex-direction: column; gap: 8px; min-width: 0; } /* 2026-11-11 用户裁定:有边框卡片两侧各收 4px,刷新条不收 */ /* 消双层边距(insight-tab 内卡片流让 insight-tab 统一供 12px,滚动也归 tab) */.insight-tab > .taskboard-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; } /* 任务板刷新钮轮(2026-10-31):同 todo-cards 消双层边距 */.tb-board-bar { margin-bottom: -2px; }.insight-bar { display: flex; gap: 6px; flex: none; } /* 刷新点击反馈(2026-10-31 用户裁定「点击后转一下圈」):拉取在途图标自转,落定即停 */.sx-changes-act .sx-fetching { animation: sx-spin 0.9s linear infinite; }.bgtask-list, .mem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.bgtask-row, .mem-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }.bgtask-row:hover, .mem-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.bgtask-label, .mem-body { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.bgtask-status { flex: none; }.bgtask-running .bgtask-status { color: var(--fg); }.bgtask-done .bgtask-status { color: var(--ok); }.bgtask-failed .bgtask-status, .bgtask-stopped .bgtask-status { color: var(--err); }.mem-date { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); font-variant-numeric: tabular-nums; } /* 2026-11-04 时标图标按 todo-card-time 配方(gap4 垂直居中) */
+.sx-date-items { display: flex; flex-direction: column; gap: 8px; min-width: 0; } /* 2026-11-11 用户裁定:有边框卡片两侧各收 4px,刷新条不收 */ /* 消双层边距(insight-tab 内卡片流让 insight-tab 统一供 12px,滚动也归 tab) */.insight-tab > .taskboard-cards { padding: 0 4px; height: auto; flex: 1 1 auto; min-height: 0; } /* 任务板刷新钮轮(2026-10-31):同 todo-cards 消双层边距 */.tb-board-bar { margin-bottom: -2px; }.insight-bar { display: flex; align-items: center; gap: 6px; flex: none; } /* 刷新点击反馈(2026-10-31 用户裁定「点击后转一下圈」):拉取在途图标自转,落定即停 */.sx-changes-act .sx-fetching { animation: sx-spin 0.9s linear infinite; }.bgtask-list, .mem-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }.bgtask-row, .mem-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-sm); font-size: calc(14px * var(--fz)); color: var(--fg-secondary); }.bgtask-row:hover, .mem-row:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }.bgtask-label, .mem-body { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.bgtask-status { flex: none; }.bgtask-running .bgtask-status { color: var(--fg); }.bgtask-done .bgtask-status { color: var(--ok); }.bgtask-failed .bgtask-status, .bgtask-stopped .bgtask-status { color: var(--err); }.mem-date { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--fg-tertiary); font: calc(14px * var(--fz)) var(--font-ui); font-variant-numeric: tabular-nums; } /* 2026-11-04 时标图标按 todo-card-time 配方(gap4 垂直居中) */
 
 /* ===== G10 欢迎页项目 pill(select 叠透明层,Codex 下拉形) ===== */.welcome-project { position: relative; cursor: pointer; }.welcome-project-select {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -5461,7 +5461,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 /* ===== sunx P2 Task 8:SUNX 总览页(spec §17.3 单例 sunxboard 页签) ===== */
 /* 聚合条数据簇:insight-bar 内左聚(flex:1 吃掉余量,刷新钮右贴);状态点几何圆(8px,绿=运行中,
    灰=闲置——SessionRow 运行圆点同语义,颜色走 --ok 语义变量) */
-.sx-sunxboard-stats { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 14px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); overflow: hidden; }
+.sx-sunxboard-stats { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 14px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); overflow: hidden; }
 .sx-sunxboard-stat { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .sx-sunxboard-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg-tertiary); }
 .sx-sunxboard-dot.live { background: var(--ok); }
@@ -6950,20 +6950,16 @@ html[data-se-aa='1'] .sx-expose-gate-step.error {
 .sx-ext .sx-ext-cmdline .sx-api-dot { margin-top: 0.45em; }
 .sx-ext .sx-ext-cmd { font-family: var(--font-ui); color: var(--fg-secondary); white-space: normal; overflow-wrap: anywhere; flex: 1; min-width: 0; }
 .sx-ext .sx-ext-line2 .sx-error-banner { margin: 0; }
-/* 右侧动作簇(Test/Edit/Delete 图标)+enabled 开关置卡头最右(VoicePane 同款 sx-rc-head-acts 令牌) */
-.sx-ext .sx-rc-head-acts { margin-left: auto; flex: none; }
-/* 「从 ACP Registry 添加」弹窗(P5 Task 12):行卡复用 .sx-rc 骨架——ModalShell portal 落 body,
-   在 .sx-ext 作用域之外,行向布局/图标盒/动作簇随 .sx-ext 卡同形在此补位(令牌全沿用,零新色值) */
-.sx-ext-registry .sx-rc { flex-direction: row; align-items: center; gap: 12px; }
-.sx-ext-registry .sx-rc-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
-.sx-ext-registry .sx-rc-head-acts { margin-left: auto; flex: none; }
-.sx-ext-registry .sx-ext-line1 { flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.sx-ext-registry .sx-ext-line1 .sx-rc-title { flex: none; }
-.sx-ext-registry .sx-ext-line1 .sx-ext-desc { flex: none; color: var(--fg-secondary); }
-/* 初始化回执行(Task 15 安装即初始化呈现):行内小字状态——ok 绿/warn 橙,色值走既有 token 零新色 */
-.sx-ext-registry-probe { font-size: calc(12px * var(--fz)); line-height: 1.5; overflow-wrap: anywhere; }
-.sx-ext-registry-probe.ok { color: var(--ok); }
-.sx-ext-registry-probe.warn { color: var(--warn); }
+/* 右侧动作簇(初始化文字钮 / 测试连接文字链钮 / 编辑图标钮)+enabled 开关置卡头最右(VoicePane 同款 sx-rc-head-acts 令牌) */
+.sx-ext .sx-rc-head-acts { margin-left: auto; flex: none; align-items: center; }
+.sx-ext-init-btn { align-self: center; padding: 1px 8px; font-size: calc(13px * var(--fz)); display: inline-flex; align-items: center; gap: 4px; }
+.sx-ext-linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: none; background: transparent; color: var(--accent); font: calc(13px * var(--fz)) var(--font-ui); cursor: pointer; border-radius: var(--radius-sm); }
+.sx-ext-linkbtn:hover:not(:disabled) { text-decoration: underline; }
+.sx-ext-linkbtn:disabled { opacity: 0.5; cursor: default; }
+/* 初始化回执行(安装即初始化呈现):行内小字状态——ok 绿/warn 橙,色值走既有 token 零新色 */
+.sx-ext-init-line { font-size: calc(12px * var(--fz)); line-height: 1.5; overflow-wrap: anywhere; }
+.sx-ext-init-line.ok { color: var(--ok); }
+.sx-ext-init-line.warn { color: var(--warn); }
 /* 原厂 logo:40px 盒,官方 glyph fill=currentColor 随主题换色(缺省暗色下黑 glyph 不可见——img 隔离文档不吃宿主 color,故 ?raw 内联) */
 .sx-ext-logo { display: inline-flex; flex: none; color: inherit; }
 .sx-ext-logo svg { width: 40px; height: 40px; display: block; }
@@ -6974,14 +6970,6 @@ html[data-se-aa='1'] .sx-expose-gate-step.error {
 /* 探测状态点:项目 api-dot 规范(6px,语音卡同款几何)——ok=绿/auth_required=黄/其余=红(仅 sx-ext 域扩展色) */
 .sx-ext .sx-api-dot.warn { background: var(--warn); }
 .sx-ext .sx-api-dot.err { background: var(--err); }
-/* 快速添加行:server presets 全 20 家一字排开点一下即建 + Custom 入口(空态与列表顶部同位;
-   7 家直装=svg、claude-acp/codex-acp=同族 svg 别名、其余 npx 预置=Bot+名文本随流加宽) */
-.sx-ext-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sx-ext-add-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 40px; height: 40px; padding: 0; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); cursor: pointer; }
-.sx-ext-add-nologo { width: auto; padding: 0 10px; white-space: nowrap; }
-.sx-ext-add-btn:hover:not(:disabled) { border-color: var(--border-strong); }
-.sx-ext-add-btn:disabled { opacity: 0.5; cursor: default; }
-.sx-ext-add-btn .sx-ext-logo svg { width: 24px; height: 24px; }
 /* 智能体页自定义卡(2026-12-19 五改,外置智能体横卡同构):横排——logo 28px 槽 + 中列两行
    (行1 id·名·来源徽标;行2 属性 chips+描述内联,零「详情」折叠) + 右侧动作图标簇(Edit/Delete)+开关置最右;
    被项目遮蔽卡灰显(原 .sx-agent-card.shadowed 随 ResourceCard 卡退役,灰显语义迁 .sx-rc 通用行) */
@@ -7010,7 +6998,6 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .sx-agent-ext-brand-chev { display: inline-flex; align-items: center; opacity: 0; color: var(--fg-icon); transition: opacity var(--dur-basic) var(--ease-enter); }
 .sx-agent-ext-brand-toggle:hover .sx-agent-ext-brand-chev,
 .sx-agent-ext-brand-toggle:focus-visible .sx-agent-ext-brand-chev { opacity: 1; }
-.sx-ext-add-custom { width: auto; padding: 0 10px; }
 /* env 键值行(值掩码 SecretInput;移除钮同族 sx-iconbtn):键/值两输入框等宽(1fr 1fr,2026-12-19 用户裁定) */
 .sx-ext-env-row { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 6px; width: 100%; }
 .sx-ext-env-row > * { min-width: 0; }

@@ -668,6 +668,8 @@ export interface VoiceModelOpInput {
  *  （approval 缺省归 'ask'、enabled 缺省 true、env 值已在解析面做过 ~/$ENV: 展开） */
 export interface ExternalAgentEntryView {
   id: string;
+  /** 盘上 preset 来源键（预置条目专属；自填/registry 直装条目缺席）——设置页预置卡片按此对位 */
+  preset?: string;
   name: string;
   description?: string;
   transport: 'cli' | 'acp';
@@ -682,18 +684,25 @@ export interface ExternalAgentEntryView {
   model?: string;
   mode?: string;
   config?: Record<string, string | boolean>;
+  /** 登记来源元信息（registry 目录 id + 版本钉定——预置卡片绑定回退面） */
+  registry?: { id: string; version: string };
   enabled: boolean;
 }
 
-/** GET /settings externalAgents.presets 行形（主仓 ExternalAgentPreset 同构）：七家预置缺省值
- *  数组（GUI 新建预填；preset 键名不在行内——GUI 侧以命令名对位预置 id） */
+/** GET /settings externalAgents.presets 行形（主仓 ExternalAgentPreset 同构 + id 预置键）：设置页
+ *  一预置一卡片的数据源（20 家全量常驻，非「实例」清单） */
 export interface ExternalAgentPresetView {
+  id: string;
   name: string;
   transport: 'cli' | 'acp';
   command: string;
   args: string[];
   dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
   loginHint: string;
+  resumeArgs?: string[];
+  env?: Record<string, string>;
+  /** ACP Registry 对应条目 id（缺席=无 Registry 初始化面） */
+  registryId?: string;
 }
 
 /** GET /settings externalAgents 块（外置智能体设置页数据源） */
@@ -704,22 +713,19 @@ export interface ExternalAgentsView {
 }
 
 /** PUT /settings/external-agents/op 请求体（主仓 handleExternalAgentsOp 契约镜像）：op 五值
- *  （P5 Task 12 增 install-registry——不携 id，按 registryId 定位 registry 条目，条目 id=registry id），
- *  恒写全局档（voice-models op 同构差异：无 scope/root 参数）；add|update 携 entry 补丁
- *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；响应恒 {ok:true}
- *  （install-registry 为 {ok:true, id, probe}——externalRegistryInstall 读体承载，其余 op 不读体） */
+ *  （initialize=按预置键初始化/安装/验活，应答 {ok:true, id, preset, probe} 走 initializeExternalAgent
+ *  读体承载），恒写全局档（voice-models op 同构差异：无 scope/root 参数）；add|update 携 entry 补丁
+ *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；其余 op 响应恒 {ok:true} */
 export interface ExternalAgentsOpInput {
-  op: 'add' | 'update' | 'remove' | 'setEnabled' | 'install-registry';
-  /** add|update|remove|setEnabled 目标条目 id；install-registry 不携（registryId 即定位面） */
+  op: 'add' | 'update' | 'remove' | 'setEnabled' | 'initialize';
+  /** add|update|remove|setEnabled 目标条目 id；initialize 不携（preset 即定位面） */
   id?: string;
-  /** install-registry 目标 registry 条目 id（=条目 id 主键） */
-  registryId?: string;
+  /** initialize 目标预置键（设置页预置卡片「初始化」钮） */
+  preset?: string;
   entry?: {
     preset?: string;
     name?: string;
     description?: string;
-    /** 传输档显式覆盖（P5 Task 12 增——registry install 钉 'acp'；无 preset 条目解析面缺省 'cli'） */
-    transport?: 'cli' | 'acp';
     command?: string;
     args?: string[];
     env?: Record<string, string>;
@@ -743,28 +749,16 @@ export interface ExternalAgentProbeView {
   version?: string;
 }
 
-/* ---- ACP Registry 目录面（external-acp P5 Task 12）：GET /settings/external-agents/registry
- *      + install-registry op（Task 14 三形全装+安装即初始化） ---- */
+/* ---- 外置智能体预置卡片「初始化」面：PUT /settings/external-agents/op {op:'initialize', preset} ---- */
 
-/** GET /settings/external-agents/registry 行形（主仓 AcpRegistryAgent 净化产物镜像 + installKind
- *  派生面）：install 原始对象不出 wire（binary 平台图/压缩包 URL/sha256 属安装决议内部面）——GUI
- *  只按 installKind 缺席滤行（无可用 install info，服务端安装面 400 同口径）；三形（npx/uvx/binary）
- *  均进座（Task 14 起 binary 可装，npx/uvx/binary 分流归安装决议面，GUI 不再按 kind 滤） */
-export interface AcpRegistryAgentView {
-  id: string;
-  name: string;
-  version?: string;
-  description?: string;
-  installKind?: 'npx' | 'uvx' | 'binary';
-}
-
-/** install-registry op 应答（主仓 handleInstallRegistryOp 契约镜像，Task 14 安装即初始化）：
- *  {ok:true, id, probe}——probe 信息性回执（登录缺失/握手失败是 CLI 首跑常态，不判 op 失败、
- *  不回滚安装），loginHint 从创建条目带出供 GUI 登录指引 */
-export interface AcpRegistryInstallResultView {
+/** initialize op 应答（主仓 handleInitializePresetOp 契约镜像，安装即初始化）：{ok:true, id, preset,
+ *  probe}——probe 信息性回执（登录缺失/握手失败是 CLI 首跑常态，不判 op 失败、不回滚初始化），
+ *  loginHint 从创建条目带出供 GUI 登录指引 */
+export interface ExternalAgentInitializeResultView {
   ok: boolean;
-  /** 安装落档条目 id（=registry id 主键） */
+  /** 落档条目 id（新建=预置键；既有条目=原 id） */
   id: string;
+  preset?: string;
   probe: {
     status: ExternalAgentProbeView['status'];
     detail?: string;

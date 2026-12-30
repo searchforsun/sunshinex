@@ -91,6 +91,15 @@ describe('外置条目注册表携 args', () => {
     expect(extAgentLogoOf(undefined)).toBeUndefined();
     setExtAgentEntries([]);
   });
+
+  it('preset 来源键优先：registry 初始化回写新版本 args 后仍归位预置 logo', () => {
+    // 初始化把 args 升到 Registry 当前版本（镜像表外版本）→ 仅靠 args 特征会 Bot 兜底；
+    // preset 来源键在场则照常命中产品标
+    expect(presetIdOfEntry({ preset: 'claude-acp', command: 'npx', args: ['-y', '@agentclientprotocol/claude-agent-acp@0.120.1'] })).toBe('claude-acp');
+    setExtAgentEntries([{ id: 'claude-acp', preset: 'claude-acp', command: 'npx', args: ['-y', '@agentclientprotocol/claude-agent-acp@0.120.1'] }]);
+    expect(extAgentLogoOf('claude-acp')).toBe(svgOf('claude-code'));
+    setExtAgentEntries([]);
+  });
 });
 
 describe('镜像漂移锚（GUI 镜像 ↔ 主仓 EXTERNAL_AGENT_PRESETS 同源）', () => {

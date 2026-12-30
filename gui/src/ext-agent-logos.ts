@@ -68,8 +68,10 @@ const PRESET_LOGO_ALIASES: Readonly<Record<string, string>> = {
   'codex-acp': 'codex',
 };
 
-/** 预置对位条目形状（外置条目镜像与 server presets 行的最小公共面） */
+/** 预置对位条目形状（外置条目镜像与 server presets 行的最小公共面；preset=盘上来源键，
+ *  registry 初始化回写更新版本 args 后仍能对位回预置） */
 export interface ExtAgentEntryRef {
+  readonly preset?: string;
   readonly command: string;
   readonly args?: readonly string[];
 }
@@ -84,10 +86,11 @@ function npxTokenOf(args: readonly string[] | undefined): string | undefined {
   return args?.find((a) => a !== '-y');
 }
 
-/** 条目 → 预置 id（对位单点）：先按 command 精确对位（7 家直装家族），command='npx' 时按 args
- *  特征对位（13 家 ACP 家族全走 npx）——token 精确等于才算命中，未知包/版本漂移 = 表外 →
- *  undefined → 调用侧 lucide Bot 兜底 */
+/** 条目 → 预置 id（对位单点）：盘上 preset 来源键命中即优先（registry 初始化回写版本 args 仍归位）；
+ *  否则按 command 精确对位（7 家直装家族），command='npx' 时按 args 特征对位（13 家 ACP 家族全走
+ *  npx）——token 精确等于才算命中，未知包/版本漂移 = 表外 → undefined → 调用侧 lucide Bot 兜底 */
 export function presetIdOfEntry(e: ExtAgentEntryRef): string | undefined {
+  if (e.preset !== undefined && (PRESET_COMMANDS[e.preset] !== undefined || PRESET_NPX[e.preset] !== undefined)) return e.preset;
   if (e.command !== 'npx') return presetIdOfCommand(e.command);
   const token = npxTokenOf(e.args);
   if (token === undefined) return undefined;
@@ -129,18 +132,19 @@ export function externalPresetNameOf(command: string): string | undefined {
   return presetId === undefined ? undefined : presetNameOf(presetId);
 }
 
-let entries: Array<{ id: string; command: string; args: string[] }> = [];
+let entries: Array<{ id: string; preset?: string; command: string; args: string[] }> = [];
 
-/** 外置条目注册表回灌（args 随行——npx 家族 logo 对位特征在 args;缺省归空数组兼容旧调用面） */
-export function setExtAgentEntries(list: Array<{ id: string; command: string; args?: string[] }>): void {
-  entries = list.map((e) => ({ id: e.id, command: e.command, args: e.args ?? [] }));
+/** 外置条目注册表回灌（preset 来源键随行优先对位；args 特征兜底——npx 家族 logo 对位特征在 args;
+ *  缺省归空数组兼容旧调用面） */
+export function setExtAgentEntries(list: Array<{ id: string; preset?: string; command: string; args?: string[] }>): void {
+  entries = list.map((e) => ({ id: e.id, ...(e.preset !== undefined ? { preset: e.preset } : {}), command: e.command, args: e.args ?? [] }));
 }
 
-/** 条目 id → {command, args}（呈现面 entry 对位单点;未登记/undefined = undefined） */
-export function extAgentEntryOf(id: string | undefined): { command: string; args: string[] } | undefined {
+/** 条目 id → {preset, command, args}（呈现面 entry 对位单点;未登记/undefined = undefined） */
+export function extAgentEntryOf(id: string | undefined): { preset?: string; command: string; args: string[] } | undefined {
   if (id === undefined) return undefined;
   const e = entries.find((x) => x.id === id);
-  return e !== undefined ? { command: e.command, args: e.args } : undefined;
+  return e !== undefined ? { ...(e.preset !== undefined ? { preset: e.preset } : {}), command: e.command, args: e.args } : undefined;
 }
 
 /** 外置条目 id -> 预置 logo 原文（会话呈现面产品图标路由单点——entry 对位，npx 家族按 args 特征命中;

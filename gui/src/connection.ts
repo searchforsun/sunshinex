@@ -15,8 +15,7 @@ import type {
   ConnectionState,
   DirPickerResp,
   DiffResp,
-  AcpRegistryAgentView,
-  AcpRegistryInstallResultView,
+  ExternalAgentInitializeResultView,
   ExternalAgentsOpInput,
   ExternalAgentProbeView,
   ExternalSessionOpBody,
@@ -196,9 +195,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     if (!res.ok) throw await opError(path, res);
   }
 
-  /** PUT 带 JSON 应答+失败 opError（postJsonOp 的 PUT 对位；external-agents install-registry 专面,
-   *  Task 14 安装即初始化）：失败面与 putOp 同律；成功面读体——install-registry 应答
-   *  {ok:true, id, probe} 携初始化回执，其余 op 应答 {ok:true} 无读体价值仍走 putOp */
+  /** PUT 带 JSON 应答+失败 opError（postJsonOp 的 PUT 对位；external-agents initialize 专面,
+   *  安装即初始化）：失败面与 putOp 同律；成功面读体——initialize 应答
+   *  {ok:true, id, preset, probe} 携初始化回执，其余 op 应答 {ok:true} 无读体价值仍走 putOp */
   async function putJsonOp<T>(path: string, body: unknown): Promise<T> {
     const res = await fetch(`${base}${path}`, {
       method: 'PUT',
@@ -1052,22 +1051,16 @@ export function createConnection(opts: ConnectionOpts): Connection {
       // input 原文即请求体（putVoiceModelsOp 同款——externalAgents 恒全局档，op 无 scope/root 参数）
       return putOp('/settings/external-agents/op', input);
     },
-    /** ACP registry 清单（P5 Task 12「从 ACP Registry 添加」数据源）：GET 直取行数组；上游取数
-     *  失败 502 以 HTTP 失败抛错——getJsonOp 读体透出服务端 {error} 原文（弹窗错误条直呈
-     *  「acp registry fetch failed: …」上游文案，不丢成裸 status 行） */
-    externalRegistryList(): Promise<AcpRegistryAgentView[]> {
-      return getJsonOp<{ agents: AcpRegistryAgentView[] }>('/settings/external-agents/registry').then((v) => v.agents);
+    /** initialize op（设置页预置卡片「初始化」钮，安装即初始化）：putJsonOp 读体承载
+     *  {ok:true, id, preset, probe} 初始化回执（probe 信息性——GUI 行内呈现,登录缺失是常态不判
+     *  失败）；失败 400/409/502 以 HTTP 失败抛错（opError 透出 {error} 原文,面横幅） */
+    initializeExternalAgent(preset: string): Promise<ExternalAgentInitializeResultView> {
+      return putJsonOp('/settings/external-agents/op', { op: 'initialize', preset });
     },
-    /** install-registry op（P5 Task 12 Registry 弹窗初始化钮；Task 14 三形全装+安装即初始化）：
-     *  putJsonOp 读体承载 {ok:true, id, probe} 初始化回执（probe 信息性——GUI 行内呈现,登录缺失
-     *  是常态不判失败）；失败 400/409/502 以 HTTP 失败抛错（opError 透出 {error} 原文,弹窗横幅） */
-    externalRegistryInstall(registryId: string): Promise<AcpRegistryInstallResultView> {
-      return putJsonOp('/settings/external-agents/op', { op: 'install-registry', registryId });
-    },
-    /** 外置智能体安装态探测（设置页测试钮）：cli=版本行 / acp=initialize 握手，被动零副作用；
-     *  状态闭集见主仓 ExternalAgentProbeResult（失败即结果非错误码） */
-    probeExternalAgent(id: string): Promise<ExternalAgentProbeView> {
-      return postJson('/settings/external-agents/probe', { id });
+    /** 外置智能体安装态探测（设置页「测试连接」）：cli=版本行 / acp=initialize 握手，被动零副作用；
+     *  {id} 条目 / {preset} 预置缺省（未建档卡片）；状态闭集见主仓 ExternalAgentProbeResult（失败即结果非错误码） */
+    probeExternalAgent(target: { id?: string; preset?: string }): Promise<ExternalAgentProbeView> {
+      return postJson('/settings/external-agents/probe', target);
     },
     /** 语音输入真流式通道：/voice-stream WS（bearer subprotocol 鉴权同事件面浏览器路径；
      *  root 省参=全局档）。协议归一契约见主仓 voice-stream.ts 头注 */
