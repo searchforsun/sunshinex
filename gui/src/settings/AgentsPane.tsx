@@ -316,13 +316,12 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                       value={curModel}
                       effort={curEffort}
                       choices={modelChoices}
-                      disabled={saving}
                       ariaLabel={`${t('Model', '模型')} ${b.name}`}
                       onPickModel={(m) => writeBuiltinOverride(b, { model: m, effort: curEffort, enabled: curEnabled })}
                       onPickEffort={(ef) => writeBuiltinOverride(b, { model: curModel, effort: ef, enabled: curEnabled })}
                       onFollow={() => writeBuiltinOverride(b, { model: '', effort: '', enabled: curEnabled })}
                     />
-                    <Switch on={curEnabled} onToggle={() => writeBuiltinOverride(b, { model: curModel, effort: curEffort, enabled: !curEnabled })} ariaLabel={`${t('Enable', '启用')} ${b.name}`} disabled={saving} />
+                    <Switch on={curEnabled} onToggle={() => writeBuiltinOverride(b, { model: curModel, effort: curEffort, enabled: !curEnabled })} ariaLabel={`${t('Enable', '启用')} ${b.name}`} />
                   </div>
                 </li>
               );
@@ -363,7 +362,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                       type="button"
                       className="sx-iconbtn"
                       aria-label={`${t('Edit', '编辑')} ${e.id}(${scopeTag(e.source)})`}
-                      disabled={!writable || saving}
+                      disabled={!writable}
                       data-tip={writable ? undefined : globalTip}
                       onClick={() => openDrawer(e)}
                     >
@@ -373,11 +372,11 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                       icon
                       ariaLabel={`${t('Delete', '删除')} ${e.id}(${scopeTag(e.source)})`}
                       dataTip={writable ? undefined : globalTip}
-                      disabled={!writable || saving}
+                      disabled={!writable}
                       onConfirm={() => runOp(opFor(e, 'delete'))}
                     />
                   </span>
-                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} disabled={saving} />}
+                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} />}
                 </li>
               );
             })}

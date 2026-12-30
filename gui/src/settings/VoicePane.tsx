@@ -320,7 +320,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                         icon
                         ariaLabel={`${t('Delete', '删除')} ${e.name}`}
                         dataTip={t('Delete', '删除')}
-                        disabled={saving}
                         onConfirm={() => runOp({ op: 'remove', name: e.name })}
                       />
                       <button
@@ -328,7 +327,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                         className="sx-iconbtn"
                         aria-label={`${t('Test connection', '测试连接')} ${e.name}`}
                         data-tip={t('Test connection', '测试连接')}
-                        disabled={testing !== '' || saving}
                         onClick={() => testConnection(e.name)}
                       >
                         {testing === e.name ? (
@@ -342,7 +340,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                         className="sx-iconbtn"
                         aria-label={`${t('Edit', '编辑')} ${e.name}`}
                         data-tip={t('Edit', '编辑')}
-                        disabled={saving}
                         onClick={() => openEditModal(e)}
                       >
                         <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -350,7 +347,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                       <Switch
                         on={e.enabled}
                         ariaLabel={`${t('Enable', '启用')} ${e.name}`}
-                        disabled={saving || modelToggle !== ''}
                         onToggle={() => {
                           if (modelToggle !== '') return;
                           setModelToggle(e.name);

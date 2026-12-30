@@ -239,7 +239,6 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                           className="sx-perm-chip-x"
                                           aria-label={`${t('remove', '移除')} ${list} (${level}) ${x}`}
                                           aria-busy={acting === `remove:${level}:${list}:${x}`}
-                                          disabled={saving}
                                           onClick={() => runOp('remove', level, list, x)}
                                         >
                                           <BusyContent busy={acting === `remove:${level}:${list}:${x}`} size={12}>×</BusyContent>
@@ -263,7 +262,6 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                         aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
                                         placeholder={t('Absolute directory path', '目录绝对路径')}
                                         value={draft[dk] ?? ''}
-                                        disabled={saving}
                                         spellCheck={false}
                                         onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
                                         onKeyDown={(e) => {
@@ -275,7 +273,6 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                         className="sx-setting-path-btn"
                                         aria-label={t(`browse ${list} (${level})`, `浏览 ${list} (${level})`)}
                                         data-tip={t('Choose folder', '选择文件夹')}
-                                        disabled={saving}
                                         onClick={() => {
                                           const shell = window.sunshinex;
                                           if (typeof shell?.pickFolder === 'function') {
@@ -298,7 +295,6 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                       aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
                                       placeholder={list === 'additionalHosts' ? t('example.com or *.example.com', 'example.com 或 *.example.com') : t('Rule: Tool(specifier), e.g. Bash(pnpm test*)', '规则形态 Tool(specifier)，如 Bash(pnpm test*)')}
                                       value={draft[dk] ?? ''}
-                                      disabled={saving}
                                       spellCheck={false}
                                       onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
                                       onKeyDown={(e) => {
@@ -310,7 +306,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                     type="button"
                                     aria-label={t(`+ Add ${list} (${level})`, `+ 添加 ${list} (${level})`)}
                                     aria-busy={acting === `add:${level}:${list}`}
-                                    disabled={saving || trimmed === '' || dup}
+                                    disabled={trimmed === '' || dup}
                                     onClick={() => addValue(level, list)}
                                   >
                                     <BusyContent busy={acting === `add:${level}:${list}`}>+</BusyContent>

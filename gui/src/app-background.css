@@ -420,7 +420,7 @@ html[data-app-bg] .sx-settings-overlay :is(.sx-setting-input, .sx-dd-trigger, .s
 /* 设置页文字钮/图标钮/徽标 chip：不再铺 surface 实底，仅保留描边或字色，融进背景图 */
 html[data-app-bg] .sx-settings-overlay :is(
   .sx-add-button,
-  .sx-card-actions button:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid),
+  .sx-card-actions:not(.sx-editor-modal-actions) button:not(.primary):not(.sx-del-confirm):not(.sx-danger-solid),
   .sx-raw-controls button,
   .sx-provider-model-actions button,
   .sx-provider-paramrow button,
@@ -434,6 +434,28 @@ html[data-app-bg] .sx-settings-overlay :is(
   background: transparent !important;
 }
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv:not(.sx-theme-pv-appbg) { background: transparent; }
+/* 设置页弹窗层保持不透明原状（2026-12-31 用户裁定：非透明层取消/工具钮须有灰底区分且 hover 生效）：
+   模态内次级/工具钮维持 surface-soft 灰底；EditorModal 尾栏取消钮已由上方 :not(.sx-editor-modal-actions) 让位保持原灰面 */
+html[data-app-bg] .sx-settings-overlay :is(.sx-editor-modal-backdrop, .modal-overlay) :is(
+  .sx-add-button,
+  .sx-raw-controls button,
+  .sx-provider-model-actions button,
+  .sx-provider-paramrow button,
+  .sx-mcp-envrow button
+) {
+  background: var(--surface-soft) !important;
+}
+html[data-app-bg] .sx-settings-overlay :is(.sx-editor-modal-backdrop, .modal-overlay) :is(
+  .sx-add-button,
+  .sx-raw-controls button,
+  .sx-provider-model-actions button,
+  .sx-provider-paramrow button,
+  .sx-mcp-envrow button
+):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)) !important;
+  border-color: var(--border-strong);
+}
+
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv-appbg { background-clip: padding-box; } /* 预览自身画布止于 padding 边，1px 半透明边框直接叠设置页背景图(与全局分割线同色) */
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv-code { background: transparent !important; }
 html[data-app-bg] .sx-settings-overlay .sx-theme-pv-font-tool { background: transparent; }

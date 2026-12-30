@@ -377,7 +377,7 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                       className="sx-iconbtn"
                       aria-label={`${t('Edit', '编辑')} ${e.id} ${scopeTag(e.source)}`}
                       data-tip={writable ? t('Edit', '编辑') : globalTip}
-                      disabled={!writable || saving}
+                      disabled={!writable}
                       onClick={() => openDrawer(e)}
                     >
                       <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -386,11 +386,11 @@ export function TeamsPane({ conn, root = '', scope, onScopeChange, refreshTick, 
                       icon
                       ariaLabel={`${t('Delete', '删除')} ${e.id} ${scopeTag(e.source)}`}
                       dataTip={writable ? t('Delete', '删除') : globalTip}
-                      disabled={!writable || saving}
+                      disabled={!writable}
                       onConfirm={() => runOp(opFor(e, 'delete'))}
                     />
                   </span>
-                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} disabled={saving} />}
+                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={`${t('Enable', '启用')} ${e.id}`} />}
                 </li>
               );
             })}

@@ -14,13 +14,11 @@ import type { ChannelHealthRowMsg } from '../connection-api';
  * 删除=单击开**确认弹窗**（「删除增加弹窗确认,不是原地二次确认」——
  * 真删除该应用+相关会话记录+数据目录,弹窗文案明示不可恢复）。
  */
-export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTest, onEdit, onToggle, onCheckPermissions }: {
+export function ChannelCard({ d, healthRow, pendingAction, onDelete, onTest, onEdit, onToggle, onCheckPermissions }: {
   readonly d: ChannelDraft;
   /** 健康轮询行(状态点数据源;缺行=未连接态) */
   readonly healthRow: ChannelHealthRowMsg | undefined;
-  /** 写面在途门(单通道在途:保存/删除/试连/Switch 共用——禁再发) */
-  readonly busy: boolean;
-  /** 当前卡片在途动作（仅该图标钮原地 loading，其余仅禁用） */
+  /** 当前卡片在途动作（仅该图标钮原地 loading，其余操作由宿主串行门守卫） */
   readonly pendingAction?: 'test' | 'permissions' | null;
   /** 删除钮(单击=宿主开确认弹窗,非原地确认) */
   readonly onDelete: () => void;
@@ -48,7 +46,6 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
             className="sx-iconbtn sx-del-iconbtn"
             aria-label={`${t('Delete', '删除')} ${d.id}`}
             data-tip={t('Delete', '删除')}
-            disabled={busy}
             onClick={onDelete}
           >
             <Trash2 size={14} strokeWidth={1.75} />
@@ -59,7 +56,6 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
             aria-label={`${t('Test connection', '测试连接')} ${d.id}`}
             aria-busy={pendingAction === 'test'}
             data-tip={t('Test connection', '测试连接')}
-            disabled={busy || pendingAction === 'test'}
             onClick={onTest}
           >
             <BusyContent busy={pendingAction === 'test'}>
@@ -73,7 +69,7 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
             aria-label={`${t('Check permissions', '检查权限')} ${d.id}`}
             aria-busy={pendingAction === 'permissions'}
             data-tip={t('Check permissions', '检查权限')}
-            disabled={busy || pendingAction === 'permissions' || !supportsPermissionCheck(d.platform)}
+            disabled={!supportsPermissionCheck(d.platform)}
             onClick={onCheckPermissions}
           >
             <BusyContent busy={pendingAction === 'permissions'}>
@@ -85,12 +81,11 @@ export function ChannelCard({ d, healthRow, busy, pendingAction, onDelete, onTes
             className="sx-iconbtn"
             aria-label={`${t('Edit', '编辑')} ${d.id}`}
             data-tip={t('Edit', '编辑')}
-            disabled={busy}
             onClick={onEdit}
           >
             <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <Switch on={d.enabled} onToggle={onToggle} ariaLabel={`${t('Enable', '启用')} ${d.id}`} disabled={busy} />
+          <Switch on={d.enabled} onToggle={onToggle} ariaLabel={`${t('Enable', '启用')} ${d.id}`} />
         </span>
       </div>
       {/* 卡片信息体(创建后显示较大的信息卡,非单独一行) */}

@@ -301,7 +301,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
                 on={p.config?.useSystemBrowser === true}
                 onToggle={() => toggleSystemBrowser(p)}
                 ariaLabel={t('Use system browser', '使用系统浏览器')}
-                disabled={!p.platformSupported || saving}
+                disabled={!p.platformSupported}
               />
             </label>
           )}
@@ -341,14 +341,13 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
                 chips={chipsOf(p)}
                 enabled={p.enabled}
                 onToggle={writable ? () => toggle(p) : undefined}
-                disabled={saving}
                 body={cardBodyOf(p, labels.description)}
                 // 内置插件只有开关:不出「配置」入口
                 actions={p.source === 'builtin' ? undefined : (
                   <button
                     type="button"
                     aria-label={`${t('Configure', '配置')} ${labels.name}`}
-                    disabled={!writable || saving}
+                    disabled={!writable}
                     data-tip={!writable ? t('Platform not supported', '平台不支持') : undefined}
                     onClick={() => openDrawer(p)}
                   >

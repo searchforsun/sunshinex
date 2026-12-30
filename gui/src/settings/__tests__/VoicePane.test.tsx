@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { setLanguage } from '../../i18n';
 import { VoicePane } from '../VoicePane';
 import type { VoicePaneConn } from '../VoicePane';
@@ -300,5 +300,28 @@ describe('VoicePane 测试连接图标', () => {
     fireEvent.click(screen.getByLabelText('测试连接 rt'));
     await screen.findByText(/语音模型不兼容.*HTTP 404/);
     expect(conn.opCalls.some((o) => o.op === 'setEnabled')).toBe(false);
+  });
+
+  it('开关写在途不级联禁用其余开关/操作钮（不闪动）：二次点击被门吞', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((res) => { release = res; });
+    const conn = connOf(viewOf({ entries: [entryOf(), entryOf({ name: 'rt2' })] }));
+    let opCount = 0;
+    conn.putVoiceModelsOp = () => {
+      opCount += 1;
+      return gate;
+    };
+    render(<VoicePane conn={conn} />);
+    await screen.findByText('rt');
+    fireEvent.click(screen.getByRole('switch', { name: '启用 rt' }));
+    expect(opCount).toBe(1);
+    for (const sw of screen.getAllByRole('switch') as HTMLButtonElement[]) expect(sw.disabled).toBe(false);
+    expect((screen.getByLabelText('编辑 rt2') as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByLabelText('测试连接 rt2') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('switch', { name: '启用 rt2' }));
+    expect(opCount).toBe(1);
+    await act(async () => {
+      release?.();
+    });
   });
 });

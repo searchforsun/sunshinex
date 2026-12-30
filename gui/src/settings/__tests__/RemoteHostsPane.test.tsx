@@ -198,10 +198,13 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     await screen.findByText('web-01');
     const testBtn = screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }) as HTMLButtonElement;
     fireEvent.click(testBtn);
-    expect(testBtn.disabled).toBe(true); // 在途禁再发
+    // 在途期不 disabled（不再整列/自身 opacity 0.5 闪动）；防重入由 busyId 门承担
+    expect(testBtn.disabled).toBe(false);
+    expect(testBtn.getAttribute('aria-busy')).toBe('true');
+    expect((screen.getByRole('button', { name: bi('Edit web-01', '编辑 web-01') }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(testBtn); // 双击只发一次
     releaseTest!();
-    await waitFor(() => expect((screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(testBtn.getAttribute('aria-busy')).not.toBe('true'));
     expect(testSpy).toHaveBeenCalledTimes(1);
     expect(hostsCalls.length).toBeGreaterThanOrEqual(2); // 成功 → 清单重拉(池观测 ready 刷点)
   });
@@ -210,7 +213,7 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     setup({ testReject: new Error('连接失败:认证方式全部尝试失败') });
     await screen.findByText('web-01');
     fireEvent.click(screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }));
-    await waitFor(() => expect((screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: bi('Rebuild connection web-01', '重建连接 web-01') }) as HTMLButtonElement).getAttribute('aria-busy')).not.toBe('true'));
     // 卡内不出现测试失败文案(连接态错误只落状态点;db-01 fixture 的池观测 error 行不涉此文案)
     expect(screen.queryAllByRole('alert').some((a) => a.textContent?.includes('连接失败:认证方式全部尝试失败'))).toBe(false);
   });

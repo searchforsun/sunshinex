@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ChannelsPane } from './ChannelsPane';
 import type { ChannelsPaneConn } from './ChannelsPane';
 import type { ChannelConfigMsg, ChannelHealthRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
@@ -505,5 +505,24 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(btn.closest('.sx-res-toolbar')).not.toBeNull();
     fireEvent.click(btn);
     expect(spy).toHaveBeenCalledWith('channel');
+  });
+
+  it('卡头开关写在途不级联禁用全列表卡钮（不闪动）：二次点击被 savingId 门吞', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((res) => { release = res; });
+    const { conn, putChannels } = makeConn([healthRow({ id: 'telegram-1' }), healthRow({ id: 'telegram-2' })]);
+    putChannels.mockImplementation(() => gate.then(() => ({ ok: true as const, warnings: [] })));
+    render(<ChannelsPane conn={conn} />);
+    const switches = await screen.findAllByRole('switch');
+    expect(switches.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(switches[0]!);
+    await waitFor(() => expect(putChannels).toHaveBeenCalledTimes(1));
+    for (const sw of screen.getAllByRole('switch') as HTMLButtonElement[]) expect(sw.disabled).toBe(false);
+    expect((screen.getByRole('button', { name: bi('Edit telegram-2', '编辑 telegram-2') }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(switches[1]!); // savingId 门吞二次
+    expect(putChannels).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      release!();
+    });
   });
 });

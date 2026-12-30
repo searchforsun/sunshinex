@@ -488,7 +488,7 @@ select { font: inherit; color: inherit; }button:disabled { opacity: 0.5; pointer
 /* 2026-10-24 用户实测:width:220 钉死致菜单缩窄时导航不跟——随菜单列宽收窄,下限=最长项宽 */ /* 2026-10-24 用户裁定:随页宽收窄,最窄=最长项「知识库与搜索」宽度 */.sx-settings-nav-item { display: block; width: 100%; text-align: left; padding: 5px 12px; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.sx-settings-nav-item:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* G8d-T1 补(裁定①):竖 accent 条标恢复(G8c 先例回归)——活动/悬停可辨 */.sx-settings-nav-item.active { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 
-/* 设置面板表单(主区;G8d 面板 padding 统一 12px) */.sx-settings-form { flex: 1; overflow-y: auto; padding: 12px; max-width: 640px; display: flex; flex-direction: column; gap: 10px; }.sx-settings-form h2 { margin: 0 0 4px; font-size: calc(15px * var(--fz)); }.sx-memory-stats { margin: 0; color: var(--fg-secondary); }.sx-settings-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }.sx-setting-row { display: grid; grid-template-columns: 64px minmax(120px, 200px) 1fr; align-items: center; gap: 8px; }.sx-setting-label { color: var(--fg); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.sx-setting-input { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-ui); width: 100%; }.sx-settings-save { align-self: flex-start; margin-top: 6px; padding: 5px 16px; background: var(--fg); border: none; border-radius: var(--radius-md); color: var(--fg-on-solid); font-weight: 500; }.sx-settings-save:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); color: var(--fg-on-solid); } /* hover=原色提亮(2026-12-01 同上裁定) */
+/* 设置面板表单(主区;G8d 面板 padding 统一 12px) */.sx-settings-form { flex: 1; overflow-y: auto; padding: 12px; max-width: 640px; display: flex; flex-direction: column; gap: 10px; }.sx-settings-form h2 { margin: 0 0 4px; font-size: calc(15px * var(--fz)); }.sx-memory-stats { margin: 0; color: var(--fg-secondary); }.sx-settings-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }.sx-setting-row { display: grid; grid-template-columns: 64px minmax(120px, 200px) 1fr; align-items: center; gap: 8px; }.sx-setting-label { color: var(--fg); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.sx-setting-input { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-ui); width: 100%; }.sx-settings-save { align-self: flex-start; margin-top: 6px; padding: 5px 16px; background: var(--fg); border: none; border-radius: var(--radius-md); color: var(--fg-on-solid); font-weight: 500; }.sx-settings-save:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); color: var(--fg-on-solid); } /* hover=原色提亮(2026-12-01 同上裁定) */
 
 /* 来源徽标(四态:env 橙/project 蓝/global 灰/default 无点;几何圆构造同上) */.sx-src-badge { display: inline-flex; align-items: center; gap: 4px; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); white-space: nowrap; }.sx-src-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none; }.sx-src-env::before { background: var(--warn); }.sx-src-project::before { background: var(--accent); }.sx-src-global::before { background: var(--fg-secondary); }.sx-src-default::before { background: transparent; }
 
@@ -652,7 +652,7 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 .card-option.checked .card-option-icon { color: var(--accent); }
 .card-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .card-option-desc { color: var(--fg-tertiary); }
-.card-custom-card { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-md); border: none; border-image: none; background: transparent; transition: background 0.16s ease; }.card-custom-card.filled, .card-custom-card:focus-within { background: color-mix(in srgb, var(--fg) 3%, transparent); }.card-custom-card.active { background: color-mix(in srgb, var(--fg) 6%, transparent); }/* 聚焦/选中/有字=✎ 图标蓝(选中标识;多选自由输入同权——2026-12-26 用户裁定「多选的自定义输入没有蓝色」) */.card-custom-card:focus-within .card-option-icon, .card-custom-card.active .card-option-icon, .card-custom-card.filled .card-option-icon { color: var(--accent); }.card-custom { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: none; border-image: none; outline: none; padding: 0; font: inherit; font-size: calc(14px * var(--fz)); font-family: inherit; line-height: var(--f-base-lh, 1.6); }.card-custom::placeholder { color: var(--fg-tertiary); }.pending-card .card-actions { display: flex; gap: 8px; }.pending-card .primary, .dirpicker-foot .primary { padding: 2px 12px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--fg); color: var(--fg-on-solid); }.pending-card .primary:hover:not(:disabled), .dirpicker-foot .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); } /* hover=原色提亮(2026-12-01 同上裁定) */
+.card-custom-card { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-md); border: none; border-image: none; background: transparent; transition: background 0.16s ease; }.card-custom-card.filled, .card-custom-card:focus-within { background: color-mix(in srgb, var(--fg) 3%, transparent); }.card-custom-card.active { background: color-mix(in srgb, var(--fg) 6%, transparent); }/* 聚焦/选中/有字=✎ 图标蓝(选中标识;多选自由输入同权——2026-12-26 用户裁定「多选的自定义输入没有蓝色」) */.card-custom-card:focus-within .card-option-icon, .card-custom-card.active .card-option-icon, .card-custom-card.filled .card-option-icon { color: var(--accent); }.card-custom { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: none; border-image: none; outline: none; padding: 0; font: inherit; font-size: calc(14px * var(--fz)); font-family: inherit; line-height: var(--f-base-lh, 1.6); }.card-custom::placeholder { color: var(--fg-tertiary); }.pending-card .card-actions { display: flex; gap: 8px; }.pending-card .primary, .dirpicker-foot .primary { padding: 2px 12px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--fg); color: var(--fg-on-solid); }.pending-card .primary:hover:not(:disabled), .dirpicker-foot .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); } /* hover=原色提亮(2026-12-01 同上裁定) */
 
 /* 消息流:chat 满高滚动列+行距;entry 条目卡 bg-1+10px 圆+hover 微浮(阴影+边提亮,零布局移);
    user=accent 左边(裁定:与 session-row.active 竖条同语言);notice=虚线轻条;error=err 着色 */.chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
@@ -710,9 +710,9 @@ html, body { overflow: hidden; } /* G14.74:应用=固定视口,页面级滚动�
 .tok-num { color: var(--syntax-literal); }
 .tok-cmt { color: var(--syntax-comment); font-style: italic; }
 
-/* === DirPicker 模态(modal-overlay 遮罩半透黑;modal-body=bg-1+10px 圆+投影;z65=盖定时任务层 60、低于抽屉 80/设置 85/窗控 90) === */.modal-overlay { position: fixed; inset: 0; z-index: 65; background: rgba(1, 4, 9, 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); /* 同步:压暗+轻模糊 */ display: flex; align-items: center; justify-content: center; }.modal-body { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 15px 18px 20px; max-width: min(560px, calc((100vw - 32px) / var(--ui-zoom, 1))); max-height: calc(100vh - 64px); overflow: auto; scrollbar-gutter: stable; }.dirpicker { width: 440px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; }.dirpicker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fg); font-weight: 600; font-size: calc(14px * var(--fz)); line-height: 1.4; user-select: none; }.dirpicker-head button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-width: 32px; min-height: 32px; border-radius: var(--radius-sm); color: var(--fg-icon); } /* 远程暴露 Task 7(批C)触控站点D:24→min 32(弹窗头关闭钮=移动端高频;modal 头行空间充裕) */.dirpicker-head button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.dirpicker-path { font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-sm); padding: 4px 8px; overflow-wrap: anywhere; }.dirpicker-error { margin: 0; color: var(--err); font-size: calc(14px * var(--fz)); }.dirpicker-list { list-style: none; margin: 0; padding: 4px; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 2px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-composer); max-height: 240px; overflow-y: auto; }.dir-parent, .dir-entry { display: block; width: 100%; text-align: left; padding: 3px 8px; border-radius: var(--radius-sm); color: var(--fg); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.dir-parent { color: var(--fg-secondary); }.dir-parent:hover:not(:disabled), .dir-entry:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.dir-empty { padding: 3px 8px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.dirpicker-custom { display: flex; gap: 6px; }.dirpicker-custom input { flex: 1; min-width: 0; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-ui); }.dirpicker-custom button { flex: none; padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.dirpicker-custom button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.dirpicker-mode { display: flex; flex-direction: column; gap: 2px; }.mode-option { display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fz)); color: var(--fg); }.mode-hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.dirpicker-foot { display: flex; justify-content: flex-end; gap: 8px; }.rename-dialog { min-width: min(380px, calc((100vw - 32px) / var(--ui-zoom, 1))); }.rename-dialog .dirpicker-head { margin-bottom: 12px; }.rename-dialog .dirpicker-foot { margin-top: 16px; }.rename-dialog .dirpicker-foot .primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }.rename-dialog .dirpicker-foot .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); } /* hover=原色提亮(2026-12-01 同上裁定) */ /* 2026-10-24 用户裁定:确认钮实心 accent 主行动作 */ /* 2026-10-24 用户裁定:改名弹窗按钮位优化(右下+留白) */.dirpicker-foot button { padding: 4px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.dirpicker-foot button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }
+/* === DirPicker 模态(modal-overlay 遮罩半透黑;modal-body=bg-1+10px 圆+投影;z65=盖定时任务层 60、低于抽屉 80/设置 85/窗控 90) === */.modal-overlay { position: fixed; inset: 0; z-index: 65; background: rgba(1, 4, 9, 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); /* 同步:压暗+轻模糊 */ display: flex; align-items: center; justify-content: center; }.modal-body { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 15px 18px 20px; max-width: min(560px, calc((100vw - 32px) / var(--ui-zoom, 1))); max-height: calc(100vh - 64px); overflow: auto; scrollbar-gutter: stable; }.dirpicker { width: 440px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; }.dirpicker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fg); font-weight: 600; font-size: calc(14px * var(--fz)); line-height: 1.4; user-select: none; }.dirpicker-head button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-width: 32px; min-height: 32px; border-radius: var(--radius-sm); color: var(--fg-icon); } /* 远程暴露 Task 7(批C)触控站点D:24→min 32(弹窗头关闭钮=移动端高频;modal 头行空间充裕) */.dirpicker-head button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.dirpicker-path { font: calc(14px * var(--fz)) var(--font-ui); color: var(--fg-secondary); background: var(--surface-soft); border-radius: var(--radius-sm); padding: 4px 8px; overflow-wrap: anywhere; }.dirpicker-error { margin: 0; color: var(--err); font-size: calc(14px * var(--fz)); }.dirpicker-list { list-style: none; margin: 0; padding: 4px; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: 2px; background: var(--surface-code); border: 1px solid var(--border); border-radius: var(--radius-composer); max-height: 240px; overflow-y: auto; }.dir-parent, .dir-entry { display: block; width: 100%; text-align: left; padding: 3px 8px; border-radius: var(--radius-sm); color: var(--fg); font-size: calc(14px * var(--fz)); overflow-wrap: anywhere; }.dir-parent { color: var(--fg-secondary); }.dir-parent:hover:not(:disabled), .dir-entry:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }.dir-empty { padding: 3px 8px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.dirpicker-custom { display: flex; gap: 6px; }.dirpicker-custom input { flex: 1; min-width: 0; background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 4px 8px; font: calc(14px * var(--fz)) var(--font-ui); }.dirpicker-custom button { flex: none; padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.dirpicker-custom button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }.dirpicker-mode { display: flex; flex-direction: column; gap: 2px; }.mode-option { display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fz)); color: var(--fg); }.mode-hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.dirpicker-foot { display: flex; justify-content: flex-end; gap: 8px; }.rename-dialog { min-width: min(380px, calc((100vw - 32px) / var(--ui-zoom, 1))); }.rename-dialog .dirpicker-head { margin-bottom: 12px; }.rename-dialog .dirpicker-foot { margin-top: 16px; }.rename-dialog .dirpicker-foot .primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }.rename-dialog .dirpicker-foot .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); } /* hover=原色提亮(2026-12-01 同上裁定) */ /* 2026-10-24 用户裁定:确认钮实心 accent 主行动作 */ /* 2026-10-24 用户裁定:改名弹窗按钮位优化(右下+留白) */.dirpicker-foot button { padding: 4px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }.dirpicker-foot button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--fg); }
 
-/* === token-gate(无连接门面:居中卡+暗色输入+hint;#root 无定位祖——absolute 对视口居中) === */.token-gate { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); }.token-gate label { display: flex; flex-direction: column; gap: 4px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.token-gate input { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px; font: calc(14px * var(--fz)) var(--font-ui); }.token-gate button[type='submit'] { align-self: flex-start; padding: 5px 18px; background: var(--fg); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--fg-on-solid); }.token-gate button[type='submit']:hover { background: color-mix(in srgb, var(--fg) 85%, #fff); }.token-gate .hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+/* === token-gate(无连接门面:居中卡+暗色输入+hint;#root 无定位祖——absolute 对视口居中) === */.token-gate { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); }.token-gate label { display: flex; flex-direction: column; gap: 4px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }.token-gate input { background: var(--surface-soft); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px; font: calc(14px * var(--fz)) var(--font-ui); }.token-gate button[type='submit'] { align-self: flex-start; padding: 5px 18px; background: var(--fg); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--fg-on-solid); }.token-gate button[type='submit']:hover { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }.token-gate .hint { margin: 0; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
 
 /* === 残余挂名顺手 === */
 /* 终端标签(terminal):fallback 行/错误·退出条/term 满高链(sx-tabbody 定高→flex 列,term flex:1 补席) */
@@ -1167,7 +1167,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 }.approval-card, .ask-card { border: none; }.pending-card .card-actions { display: flex; gap: 8px; }.pending-card .approve {
   padding: 3px 12px; border: none; border-radius: var(--radius-sm);
   background: var(--ok-solid); color: #fff; font-weight: 500;
-}.pending-card .approve:hover:not(:disabled) { background: color-mix(in srgb, var(--ok-solid) 88%, #fff); }.pending-card .deny { padding: 3px 12px; border: none; border-radius: var(--radius-sm); color: var(--err); }.pending-card .deny:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 12%, transparent); }.pending-card .always, .pending-card .primary, .pending-card .card-actions button:not(.approve):not(.deny) { padding: 3px 12px; border: none; border-radius: var(--radius-sm); color: var(--fg); }.pending-card .always:hover:not(:disabled), .pending-card .primary:hover:not(:disabled), .pending-card .card-actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+}.pending-card .approve:hover:not(:disabled) { background: color-mix(in srgb, var(--ok-solid) 90%, var(--surface)); }.pending-card .deny { padding: 3px 12px; border: none; border-radius: var(--radius-sm); color: var(--err); }.pending-card .deny:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 12%, transparent); }.pending-card .always, .pending-card .primary, .pending-card .card-actions button:not(.approve):not(.deny) { padding: 3px 12px; border: none; border-radius: var(--radius-sm); color: var(--fg); }.pending-card .always:hover:not(:disabled), .pending-card .primary:hover:not(:disabled), .pending-card .card-actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 /* 挂起卡区随流区限宽,去底线 */.pending-cards { border-bottom: none; max-width: calc(var(--chat-max) + 2 * var(--thread-gutter)); margin: 0 auto; width: 100%; }
 /* diff 面:Codex diff-surface 公式底,mono 12px/1.8 */.sx-diff-tab .diff-col {
   background: color-mix(in srgb, var(--surface) 94%, var(--fg));
@@ -1347,7 +1347,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
    去掉白底」):与 .send 同款实心前景圆(--send-bg/::before 构造逐字同源,含下方光栅化兼容)。
    录音态除外(:not(.listening))——白底+声波纹混色违和,录音即回幽灵底形态 */
 .sx-composer .sx-voice-btn.solo:not(.listening) { --send-bg: var(--fg); z-index: 0; background: none; color: var(--fg-on-solid); }
-.sx-composer .sx-voice-btn.solo:not(.listening):hover { --send-bg: color-mix(in srgb, var(--fg) 85%, #fff); background: none; color: var(--fg-on-solid); }
+.sx-composer .sx-voice-btn.solo:not(.listening):hover { --send-bg: color-mix(in srgb, var(--fg) 90%, var(--surface)); background: none; color: var(--fg-on-solid); }
 .sx-composer .sx-voice-btn.solo:not(.listening)::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--send-bg); filter: blur(0.45px); transition: background var(--dur-basic) var(--ease-enter); }
 /* 桌面转写在途(transcribing):图标换 run-spinner;白底(solo)下转圈用 fg-on-solid(send loading 同款反白),从属位用默认灰 */
 .sx-voice-btn.transcribing { pointer-events: none; }
@@ -2161,7 +2161,7 @@ button.user-from-sunx-btn:hover { background-image: linear-gradient(currentColor
 }.run-changes-row:hover .run-changes-undo-row { opacity: 1; }.run-changes-undo-row:hover { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
 /* 轮次 checkpoint 撤销(2026-11-10):二次确认武装态(审查页 sx-changes-act.arm 同款语义)+过期置灰 */
 .run-changes-undo.arm, .run-changes-undo-row.arm { background: var(--err); color: #fff; }
-.run-changes-undo.arm:hover, .run-changes-undo-row.arm:hover { background: color-mix(in srgb, var(--err) 85%, #000); color: #fff; }
+.run-changes-undo.arm:hover, .run-changes-undo-row.arm:hover { background: color-mix(in srgb, var(--err) 90%, var(--surface)); color: #fff; }
 .run-changes-undo-row:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
 /* 本轮改动单文件页签(2026-11-10):头=文件图标+名+目录+撤销钮+「本轮」徽标;体=冻结 diff(行号叠加单列) */
 .sx-turn-diff-head { gap: 8px; align-items: center; }
@@ -2781,7 +2781,7 @@ aside > .sx-newtab::-webkit-scrollbar { width: 0; height: 0; }
 .tb-stop:hover { background: var(--err); color: #fff; }
 /* 停止二段确认武装态(2026-11-06 用户裁定):实心红底+白色方块(2026-11-14 用户裁定「二次确认时显示白色的正方形」) */
 .tb-stop.arm { background: var(--err); border-color: var(--err); color: #fff; opacity: 1; pointer-events: auto; }
-.tb-stop.arm:hover { background: color-mix(in srgb, var(--err) 85%, #000); border-color: var(--err); color: #fff; }
+.tb-stop.arm:hover { background: color-mix(in srgb, var(--err) 90%, var(--surface)); border-color: var(--err); color: #fff; }
 .tb-task-main { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; border: none; background: transparent; padding: 3px 6px; border-radius: var(--radius-sm); cursor: pointer; text-align: left; color: var(--fg); font-size: calc(14px * var(--fz)); }
 .tb-task-main:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
 /* 任务五态点:pending 灰(基类)、running 转圈、success 蓝、failed 红、cancelled 黄。
@@ -2932,7 +2932,7 @@ aside > .sx-newtab::-webkit-scrollbar { width: 0; height: 0; }
 /* 删除二段确认武装态(2026-10-31 记忆页签):2026-11-06 用户裁定改实心红(对齐侧栏 .sx-archive-confirm),
    不再只是红字;tip「再次点击确认」 */
 .sx-changes-act.arm { background: var(--err); border-color: var(--err); color: #fff; }
-.sx-changes-act.arm:hover { background: color-mix(in srgb, var(--err) 85%, #000); border-color: var(--err); color: #fff; }
+.sx-changes-act.arm:hover { background: color-mix(in srgb, var(--err) 90%, var(--surface)); border-color: var(--err); color: #fff; }
 /* 学习技能详情 md 渲染面(段落节奏;容器深底固定高沿 .mem-detail .mem-body-text) */
 .mem-body-md p { margin: 0 0 6px; }
 .mem-body-md h1, .mem-body-md h2, .mem-body-md h3 { font-size: calc(14px * var(--fz)); margin: 8px 0 4px; }
@@ -3499,7 +3499,7 @@ input.sx-setting-input { width: 100%; }
    与全局 superellipse(1.5) 同一几何,仅边缘过渡加宽:实测角部硬台阶 1x 24→15、1.5x 46→0;0.3px
    在 1x 无效,0.6px 肉眼发虚。主输入框/欢迎页/编辑卡/辅助对话共用 ComposerCard,一处覆盖 */
 .sx-composer .send { --send-bg: var(--fg); position: relative; z-index: 0; background: none; }
-.sx-composer .send:hover:not(:disabled) { --send-bg: color-mix(in srgb, var(--fg) 85%, #fff); background: none; }
+.sx-composer .send:hover:not(:disabled) { --send-bg: color-mix(in srgb, var(--fg) 90%, var(--surface)); background: none; }
 .sx-composer .send::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--send-bg); filter: blur(0.45px); transition: background var(--dur-basic) var(--ease-enter); }
 @media (min-resolution: 2dppx) {
   /* 高分屏(手机 2x/3x)超椭圆本身无 1x 阶梯毛刺,撤 0.45px 羽化避免白底黑钮边缘发虚 */
@@ -4401,7 +4401,7 @@ form.sx-editor-modal-body > .sx-editor-modal-fields {
 }
 .sx-card-actions .sx-del-confirm:hover:not(:disabled),
 .sx-provider-model-actions .sx-del-confirm:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--err) 85%, #000);
+  background: color-mix(in srgb, var(--err) 90%, var(--surface));
   color: #fff;
   border-color: var(--err);
 }
@@ -4550,7 +4550,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 /* 删除确认弹窗(2026-11-23 用户裁定「删除按钮颜色不对,位置也不对,取消在左侧」):
    红实心确认钮(err-solid 随主题)+取消左/删除右(标记顺序在标记语言) */
 .sx-turn-confirm-actions button.sx-danger-solid { background: var(--err-solid); color: #fff; border-color: transparent; }
-.sx-turn-confirm-actions button.sx-danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--err-solid) 88%, #fff); }
+.sx-turn-confirm-actions button.sx-danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--err-solid) 90%, var(--surface)); }
 .sx-turn-confirm-files { list-style: none; margin: 0; padding: 6px 8px; max-height: 160px; overflow: auto; scrollbar-gutter: stable; border: 1px solid var(--border); border-radius: var(--radius-md); font: calc(14px * var(--fz)) var(--font-ui); }
 .sx-turn-confirm-files li { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; overflow-wrap: anywhere; }
 .sx-turn-confirm-files li { align-items: center; }
@@ -4583,7 +4583,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 /* 中性确认钮(2026-12-08 用户裁定「移除按钮应该是黑色的」):黑实心,与破坏性红钮
    (sx-danger-solid)成对——非破坏性主确认用黑 */
 .sx-turn-confirm-actions button.sx-confirm-solid { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
-.sx-turn-confirm-actions button.sx-confirm-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.sx-turn-confirm-actions button.sx-confirm-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }
 .sx-turn-confirm-tag { flex: none; color: var(--fg-secondary); font-family: inherit; }
 /* 确认弹窗按钮栏=EditorModal 尾栏同构（2026-11-24 用户报障「删除弹窗按钮离边框太远,和其他
    弹窗不一致」:旧值在 460px 弹窗侧衬 24px(嵌 body 12px 时)/rewind 面 12px 三面三个值——
@@ -4602,7 +4602,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-action-error-copy-labels > .is-off { visibility: hidden; }
 .sx-action-error-actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
 .sx-action-error-actions button.primary { background: var(--fg); color: var(--fg-on-solid); }
-.sx-action-error-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.sx-action-error-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }
 .sx-turn-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 22px 16px; border-top: 1px solid var(--border); }
 .sx-turn-confirm-actions button { padding: 4px 12px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); cursor: pointer; }
 .sx-turn-confirm-actions button:hover:not(:disabled) { border-color: var(--border-strong); }
@@ -4615,7 +4615,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-turn-confirm-actions button.primary,
 .sx-editor-modal-actions button.primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; } /* 实心主行动=var(--fg)(暗色白/亮色黑,2026-11-06 裁定同规;2026-12-01 补 turn-confirm 缺背景——重新生成此前渲染 surface-soft 灰底与取消同貌,用户对照「编辑会话名称」弹窗钉 */
 .sx-turn-confirm-actions button.primary:hover:not(:disabled),
-.sx-editor-modal-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); border-color: transparent; } /* hover=原色提亮非变色(2026-12-01 用户裁定;旧 mix surface=压暗) */
+.sx-editor-modal-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); border-color: transparent; } /* 确认类实心钮 hover：向 --surface 轻混（2026-12-31 用户裁定：暗色变暗一点、亮色变亮一点，全局同口径） */
 .user-edit-hint { font-size: calc(14px * var(--fz)); color: var(--warn); padding: 2px 4px; }
 
 /* 2026-11-06 用户裁定「弹窗不要有高亮边框,容易产生毛边;还有按钮」(CLAUDE.md §ui 5-②:浮层撤环撤边框,
@@ -4625,19 +4625,19 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .sx-turn-confirm-actions button,
 .sx-editor-modal-actions button,
 .dirpicker-foot button { border: none; }
-.sx-turn-confirm-actions button:not(.primary):not(.sx-danger-solid):hover:not(:disabled),
+.sx-turn-confirm-actions button:not(.primary):not(.sx-danger-solid):not(.sx-confirm-solid):hover:not(:disabled),
 .sx-editor-modal-actions button:not(.primary):hover:not(:disabled),
 .dirpicker-foot button:not(.primary):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
 
 /* 2026-11-06 用户裁定:反色实心钮(暗=白底/亮=黑底)hover 字色漏改——通用 ghost 钮 hover 写 color: var(--fg),
-   压到实心钮上成白字白底。此处收口所有实心反色钮:hover/focus 字色恒 --fg-on-solid,底色只轻压(fg 88%) */
+   压到实心钮上成白字白底。此处收口所有实心反色钮:hover/focus 字色恒 --fg-on-solid,底色向 --surface 轻混(fg 90%) */
 :is(.pending-card, .dirpicker-foot, .sx-editor-modal-actions, .sx-turn-confirm-actions, .sx-changes-commit-foot, .ask-dock .ask-actions, .chat-dock .plan-card .card-actions) button.primary:is(:hover, :focus-visible):not(:disabled),
 .sx-settings-save:is(:hover, :focus-visible):not(:disabled),
 .token-gate button[type='submit']:is(:hover, :focus-visible):not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 85%, #fff); color: var(--fg-on-solid); border-color: transparent;
+  background: color-mix(in srgb, var(--fg) 90%, var(--surface)); color: var(--fg-on-solid); border-color: transparent;
 }
 /* 非透明态第一层动作钮（ask/审批/计划/审查提交尾栏）与弹窗按钮同规：无边框、ghost=surface-soft 面底、
-   hover 只变底色提示选中；primary 反色实心（--fg+--fg-on-solid，hover 原色提亮）。
+   hover 只变底色提示选中；primary 反色实心（--fg+--fg-on-solid，hover 向 --surface 轻混：暗色变暗/亮色变亮）。
    透明态由 app-background.css html[data-app-bg] 规则 !important 接管（透明+1px 边框+hover 提边框） */
 .ask-dock .ask-actions button:not(.primary):hover:not(:disabled),
 .approval-card .card-actions button:not(.primary):hover:not(:disabled),
@@ -5048,7 +5048,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 /* 二次确认统一形态(2026-11-09 用户裁定):不换文字药丸、不撑行高——同一图标原地变 arm 态:
    红底 18px 盒 + 白色 14px 图形,hover tip=「确认删除/确认归档」;再点执行,点外/Esc 取消 */
 .sx-arm { width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--err); color: #fff; flex: none; display: inline-flex; align-items: center; justify-content: center; border: none; cursor: pointer; } /* 红底=整盒 24px,与 hover 底同尺寸;盒与被替换的原钮同占位(右侧不塌陷) */
-.sx-arm:hover { background: color-mix(in srgb, var(--err) 85%, #000); color: #fff; }
+.sx-arm:hover { background: color-mix(in srgb, var(--err) 90%, var(--surface)); color: #fff; }
 .sx-arm svg { width: 14px; height: 14px; }
 .sx-changes-act.arm, .tb-stop.arm, .sx-changes-act.arm:hover, .tb-stop.arm:hover { background: var(--err); } /* 红底=整盒 24px,与 hover 底同尺寸;盒尺寸不变(右侧不塌陷),图形仍 14px 白线 */
 
@@ -5116,7 +5116,7 @@ button:disabled[data-tip]:not([data-tip='']) { pointer-events: auto; }
 .modal-body :is(.dirpicker-foot, .sx-dirty-actions) button.primary:hover:not(:disabled) {
   background: var(--fg); color: var(--fg-on-solid);
 }
-.modal-body :is(.dirpicker-foot, .sx-dirty-actions) button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.modal-body :is(.dirpicker-foot, .sx-dirty-actions) button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }
 .modal-body :is(.dirpicker-foot, .sx-dirty-actions) button:disabled { opacity: 0.5; cursor: default; }
 
 /* 主会话顶栏总改动 pill(2026-11-10 用户裁定「实时展示 +A −D,点击开审查页」):ghost 钮贴
@@ -5285,7 +5285,7 @@ html[data-theme='light'][data-code-dark='1'] :is(.files-body, .entry-tool .tool-
    surface-under #f9f9f9 单一灰阶:次级钮(新增/编辑/删除/详情 pill/raw 控制行钮)、标签徽章
    (chip/来源标/权限档位标)、卡内代码块(agent-body/team-body pre/raw 编辑器/mcp-json),
    输入/搜索/筛选井此前已同灰——设置页灰=菜单灰,一个灰阶说完 */
-[data-theme='light'] .sx-settings-main :is(.sx-add-button, .sx-card-actions button:not(.primary), .sx-raw-controls button, .sx-chip, .sx-skills-src, .sx-perm-level, .sx-team-body > summary, .sx-rc-details > summary, .sx-agent-body pre, .sx-team-body pre, .sx-raw-editor, .sx-editor-modal-fields textarea.sx-mcp-json) { background: var(--surface-under); }
+[data-theme='light'] .sx-settings-main :is(.sx-add-button, .sx-card-actions:not(.sx-editor-modal-actions) button:not(.primary), .sx-raw-controls button, .sx-chip, .sx-skills-src, .sx-perm-level, .sx-team-body > summary, .sx-rc-details > summary, .sx-agent-body pre, .sx-team-body pre, .sx-raw-editor, .sx-editor-modal-fields textarea.sx-mcp-json) { background: var(--surface-under); }
 /* 弹窗保存钮=反色实心(七轮灰面统一误伤:.sx-card-actions button 白化/灰化波及 .primary,
    保存钮几乎隐形;2026-11-12 用户裁定「保存副作用钮=反相色,取消无副作用钮=主菜单灰以区分」):
    保存=前景实心白字,取消=菜单灰(上规则 :not(.primary) 让位) */
@@ -5916,7 +5916,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-storage-btn:disabled { opacity: 0.5; cursor: default; }
 /* 实色红底两种主题恒白字白图标——fg-on-solid 在暗色主题是深色值(浅色实底用),此处不适用 */
 .sx-storage-btn.danger { background: var(--err-solid); border-color: var(--err-solid); color: #fff; }
-.sx-storage-btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--err-solid) 85%, #000); border-color: var(--err-solid); }
+.sx-storage-btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--err-solid) 90%, var(--surface)); border-color: var(--err-solid); }
 .sx-card-head .sx-storage-headctl { margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 12px; }
 .sx-storage-size { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); flex: none; min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
 /* 存储行:控件组(体积+清理钮)贴右缘对齐——setting-row 定宽控件列在此不适用 */
@@ -6247,7 +6247,7 @@ html[data-theme='light'][data-bubble-dark='1'] .entry-user .user-bubble {
 .sx-expose-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 12px; text-align: center; min-height: 0; padding: 8px 0; }
 .sx-expose-enable-btn { min-height: 32px; padding: 5px 16px; font-size: calc(14px * var(--fz)); border-radius: var(--radius-md); background: var(--fg); color: var(--fg-on-solid); border: none; cursor: pointer; }
-.sx-expose-enable-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.sx-expose-enable-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }
 .sx-expose-center > svg { color: var(--fg-icon); flex: none; }
 .sx-expose-center-title { margin: 0; font-size: calc(15px * var(--fz)); font-weight: 600; color: var(--fg); }
 .sx-expose-center-detail { margin: -6px 0 0; font-size: calc(12px * var(--fz)); color: var(--fg-tertiary); overflow-wrap: anywhere; }
@@ -6353,7 +6353,7 @@ body:has(.sx-drawer-wide) .sx-winbtns { visibility: hidden; }
 .sx-expose-gate-actions button { display: inline-flex; align-items: center; gap: 8px; min-height: 32px;
   padding: 6px 20px; border: none; border-radius: var(--radius-md);
   background: var(--fg); color: var(--fg-on-solid); font-size: calc(13px * var(--fz)); cursor: pointer; }
-.sx-expose-gate-actions button:hover { background: color-mix(in srgb, var(--fg) 85%, #fff); } /* hover=原色提亮非变色(2026-12-01 用户裁定) */
+.sx-expose-gate-actions button:hover { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); } /* hover=原色提亮非变色(2026-12-01 用户裁定) */
 .sx-expose-gate-actions button.ghost { background: var(--surface-soft); color: var(--fg); }
 .sx-expose-gate-actions button.ghost:hover { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
 /* ===== 远程暴露反馈轮(2026-11-29)①②:主题快捷弹层退役;手机图标钮 footer 左缘对齐上方图标钮列 ===== */
@@ -6814,8 +6814,9 @@ html[data-se-aa='1'] .sx-expose-gate-step.error {
 .sx-remote-host-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .sx-remote-host-actions button { padding: 4px 14px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); }
 .sx-remote-host-actions button:hover:not(:disabled) { border-color: var(--border-strong); }
+.sx-remote-host-actions button:not(.primary):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }
 .sx-remote-host-actions button.primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
-.sx-remote-host-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 85%, #fff); }
+.sx-remote-host-actions button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 90%, var(--surface)); }
 .sx-remote-host-actions button:disabled { opacity: 0.5; cursor: default; }
 .sx-remote-host-done { margin: 0; color: var(--ok); font-size: calc(14px * var(--fz)); }
 
@@ -6841,7 +6842,7 @@ html[data-se-aa='1'] .sx-expose-gate-step.error {
 .proj-pop .proj-row-wrap:focus-within .proj-own { opacity: 0; }
 /* 远程主机删除确认翻转态(T14 携带):「确认删除?」红底白字,3s 内再点生效/失焦复位 */
 .sx-rc-head-acts button.sx-del-arm { background: var(--err); color: #fff; border-color: transparent; }
-.sx-rc-head-acts button.sx-del-arm:hover { background: color-mix(in srgb, var(--err) 85%, #000); color: #fff; }
+.sx-rc-head-acts button.sx-del-arm:hover { background: color-mix(in srgb, var(--err) 90%, var(--surface)); color: #fff; }
 
 /* ─── 公共项目组件·创建项目弹窗(Task B1,2026-12-06):ModalShell 修饰类+源文件夹大按钮区。
    纯加法段:壳/表单控件/弹层/浏览区全复用既有令牌(sx-editor-modal/sx-modal-field/
@@ -7209,3 +7210,11 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 .goal-criterion-evidence { flex-basis: 100%; color: var(--fg-tertiary); font-size: calc(12px * var(--fz)); overflow-wrap: anywhere; }
 .goal-iter-empty { color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
 
+
+/* ===== 弹窗内工具钮/次级钮 hover 反馈（2026-12-31 用户裁定：暗色取消类 hover 偏亮一点、确认类偏暗一点，亮色相反） ===== */
+.sx-editor-modal :is(.sx-add-button, .sx-raw-controls button, .sx-provider-model-actions button, .sx-provider-paramrow button, .sx-mcp-envrow button):hover:not(:disabled),
+.modal-body :is(.sx-add-button, .dirpicker-custom button):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)) !important; /* 压过亮色线框钮 hover 保底灰（高特异 :is 组） */
+  border-color: var(--border-strong);
+  color: var(--fg);
+}

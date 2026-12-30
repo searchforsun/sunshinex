@@ -212,7 +212,7 @@ describe('app-background 层级策略', () => {
     expect(css).toMatch(/html\[data-app-bg\] \.sx-settings-overlay \.sx-spinner-tile\.active \{ background: color-mix\(in srgb, var\(--fg\) 10%, transparent\); box-shadow: inset 0 0 0 1px var\(--border\); \}/);
     expect(css).not.toContain('html[data-app-bg] .sx-settings-overlay .sx-menu { background: var(--surface-under); }');
     // 设置页文字钮/图标钮/徽标 chip/JSON 原始编辑器：透明融背景图
-    for (const sel of ['.sx-add-button', '.sx-card-actions button:not(.primary)', '.sx-raw-controls button', '.sx-provider-model-actions button', '.sx-provider-paramrow button', '.sx-chip', '.sx-skills-src', '.sx-perm-level']) {
+    for (const sel of ['.sx-add-button', '.sx-card-actions:not(.sx-editor-modal-actions) button:not(.primary)', '.sx-raw-controls button', '.sx-provider-model-actions button', '.sx-provider-paramrow button', '.sx-chip', '.sx-skills-src', '.sx-perm-level']) {
       expect(css).toContain(sel);
     }
     expect(css).toContain('html[data-app-bg] :is(.files-editor, .diff-panel, .sx-json-editor-host) .monaco-editor,');
@@ -235,6 +235,31 @@ describe('app-background 层级策略', () => {
     for (const opaque of ['.sx-menu-pop', '.sx-plus-panel', '.cmd-palette', '.ref-palette', '.file-palette', '.sx-dd-pop', '.modal-body', '.sx-web-frame', '.sx-preview-modal', '.sx-lightbox', '.mermaid-lightbox', '.sx-toast']) {
       expect(bgRules.some((l) => l.includes(opaque)), opaque).toBe(false);
     }
+  });
+  it('设置页弹窗（非透明层）取消钮保留灰底：透明首层规则不穿透 EditorModal 尾栏/弹窗内工具钮', () => {
+    expect(css).toContain('html[data-app-bg] .sx-settings-overlay :is(.sx-editor-modal-backdrop, .modal-overlay) :is(');
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-settings-overlay :is\(\.sx-editor-modal-backdrop, \.modal-overlay\) :is\(\s*\.sx-add-button,[\s\S]*?\) \{\s*background: var\(--surface-soft\) !important;\s*\}/);
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-settings-overlay :is\(\.sx-editor-modal-backdrop, \.modal-overlay\) :is\(\s*\.sx-add-button,[\s\S]*?:hover:not\(:disabled\) \{[^}]*background: color-mix\(in srgb, var\(--fg\) 12%, var\(--surface-soft\)\) !important;/);
+    const appCss = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
+    // 亮色设置主面灰面统一排除 EditorModal 尾栏（取消钮维持 surface-soft 而非近白 surface-under）
+    expect(appCss).toContain('[data-theme=\'light\'] .sx-settings-main :is(.sx-add-button, .sx-card-actions:not(.sx-editor-modal-actions) button:not(.primary)');
+  });
+  it('弹窗/第一层按钮 hover：暗色取消类提亮、确认类压暗；亮色相反（前景朝 --surface 混色自动反转）', () => {
+    const appCss = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');
+    // 主行动（确认类）hover = 90% fg + 10% surface：暗色 surface 暗→变暗，亮色 surface 白→变亮
+    expect(appCss).toMatch(/\.sx-editor-modal-actions button\.primary:hover:not\(:disabled\) \{ background: color-mix\(in srgb, var\(--fg\) 90%, var\(--surface\)\);/);
+    expect(appCss).toMatch(/\.sx-action-error-actions button\.primary:hover:not\(:disabled\) \{ background: color-mix\(in srgb, var\(--fg\) 90%, var\(--surface\)\);/);
+    expect(appCss).toMatch(/\.sx-remote-host-actions button\.primary:hover:not\(:disabled\) \{ background: color-mix\(in srgb, var\(--fg\) 90%, var\(--surface\)\);/);
+    expect(appCss).toMatch(/\.modal-body :is\(\.dirpicker-foot, \.sx-dirty-actions\) button\.primary:hover:not\(:disabled\) \{ background: color-mix\(in srgb, var\(--fg\) 90%, var\(--surface\)\);/);
+    // 取消类 ghost hover = 12% fg + surface-soft：暗色提亮、亮色压暗
+    expect(appCss).toMatch(/\.sx-editor-modal-actions button:not\(\.primary\):hover:not\(:disabled\),\s*\.dirpicker-foot button:not\(\.primary\):hover:not\(:disabled\) \{ background: color-mix\(in srgb, var\(--fg\) 12%, var\(--surface-soft\)\);/);
+    // sx-confirm-solid 不被 turn-confirm ghost hover 组吞掉
+    expect(appCss).toContain('.sx-turn-confirm-actions button:not(.primary):not(.sx-danger-solid):not(.sx-confirm-solid):hover:not(:disabled)');
+    // 弹窗内工具/次级钮 hover 统一段 + 远程主机表单次级钮
+    expect(appCss).toMatch(/\.sx-editor-modal :is\(\.sx-add-button, \.sx-raw-controls button, \.sx-provider-model-actions button, \.sx-provider-paramrow button, \.sx-mcp-envrow button\):hover:not\(:disabled\),/);
+    expect(appCss).toContain('.sx-remote-host-actions button:not(.primary):hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 12%, var(--surface-soft)); }');
+    // 旧 #fff 提亮残留清零（暗色下确认钮 hover 必须压暗）
+    expect(appCss).not.toContain('var(--fg) 85%, #fff');
   });
   it('第一层图标按钮 hover 透底：亮暗均用半透明前景混色，不铺不透明 surface-under 实灰', () => {
     const appCss = fs.readFileSync(path.join(__dirname, 'app.css'), 'utf8');

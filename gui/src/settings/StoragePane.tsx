@@ -223,7 +223,6 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
             <button
               type="button"
               className="sx-storage-btn sx-storage-head-btn"
-              disabled={busy}
               aria-busy={busyKey === 'all'}
               data-tip={t('Clear all safe caches + browser HTTP cache', '清理全部安全缓存与浏览器 HTTP 缓存')}
               onClick={() => clear(undefined)}
@@ -254,7 +253,6 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
                     className={`sx-storage-btn${confirmId === c.id ? ' danger' : ''}`}
                     aria-label={`clear ${c.id}`}
                     data-tip={c.safe || confirmId === c.id ? undefined : t('Click again within 3.5s to confirm', '3.5 秒内再次点击确认')}
-                    disabled={busy}
                     aria-busy={busyKey === c.id}
                     onClick={() => (c.safe ? clear([c.id]) : clearWithConfirm(c.id))}
                   >
@@ -281,9 +279,9 @@ export function StoragePane({ conn, root }: { conn: StoragePaneConn; root: strin
                   type="button"
                   className="sx-storage-btn"
                   aria-label="clear http-cache"
-                  disabled={busy}
                   aria-busy={busyKey === 'http-cache'}
                   onClick={() => {
+                    if (busy) return;
                     setBusyKey('http-cache');
                     void (window.sunshinexWindow?.clearHttpCache?.() ?? Promise.resolve({ ok: true }))
                       .catch(() => undefined)

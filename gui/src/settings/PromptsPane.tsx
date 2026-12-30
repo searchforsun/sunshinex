@@ -209,7 +209,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
                         恢复默认在编辑左;前缀图标同裁定(Pencil/RotateCcw,
                         sx-create-in-chat 行内 flex 族复用) */}
                     {row.overrides.some((o) => o.scope === myScope) && (
-                      <button type="button" className="sx-add-button sx-create-in-chat" disabled={restoring !== ''} aria-busy={restoring === row.id} onClick={() => restoreDefault(row)}>
+                      <button type="button" className="sx-add-button sx-create-in-chat" aria-busy={restoring === row.id} onClick={() => restoreDefault(row)}>
                         <BusyContent busy={restoring === row.id}>
                           <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
                           {t('Restore default', '恢复默认')}

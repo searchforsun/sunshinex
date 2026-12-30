@@ -279,7 +279,10 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   };
   /** 删除钮:开确认弹窗(真删除不可恢复,文案明示) */
   // 确认文案用**真名或内部 id**(未命名不套平台占位):删除不可逆,须精确指认是哪一条
-  const askDelete = (d: ChannelDraft): void => setDelAsk({ id: d.id, name: d.name !== '' ? d.name : d.id });
+  const askDelete = (d: ChannelDraft): void => {
+    if (savingId !== '') return;
+    setDelAsk({ id: d.id, name: d.name !== '' ? d.name : d.id });
+  };
   /** 弹窗确认 → DELETE /channels/:id 真删除(条目+绑定+聊天域目录)→ 本地摘卡+墓碑+重拉 */
   const confirmDelete = (): void => {
     if (delAsk === null || savingId !== '') return;
@@ -365,6 +368,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   /** 打开弹窗:add=写面缺省草稿(平台待选);edit=卡片草稿逐字段回填(settingsChannels 真值已
    *  经 mergeDrafts 回填进草稿;secret 回显已存值—— 内联可回显裁定) */
   const openModal = (d: ChannelDraft | null): void => {
+    if (savingId !== '') return;
     setFormError('');
     if (d === null) {
       setForm(EMPTY_FORM);
@@ -484,7 +488,6 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   };
 
   const loading = drafts === null && loadError === '';
-  const busy = savingId !== '';
   const editingDraft = modal?.mode === 'edit' ? drafts?.find((d) => d.id === modal.id) : undefined;
   const createInChatButton = onCreateInChat !== undefined ? (
     <button
@@ -549,7 +552,6 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             key={d.id}
             d={d}
             healthRow={health.find((r) => r.id === d.id)}
-            busy={busy}
             pendingAction={testingId === d.id ? 'test' : permAsk?.id === d.id && permAsk.loading ? 'permissions' : undefined}
             onDelete={() => askDelete(d)}
             onTest={() => testOnly(d.id)}

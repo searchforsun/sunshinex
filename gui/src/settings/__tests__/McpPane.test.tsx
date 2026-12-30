@@ -328,4 +328,29 @@ describe('McpPane(op 端点卡片化)', () => {
     rerender(<McpPane conn={conn} root="/w/other" scope="project" onScopeChange={(v) => raised.push(v)} />);
     await waitFor(() => expect(mcpServersCalls).toEqual(['/w/proj', undefined, '/w/other']));
   });
+
+  it('开关/审批写在途不级联禁用全列表控件（不闪动）：二次点击被 saving 门吞', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((res) => { release = res; });
+    const { conn } = connOf([row({ approval: 'pending' }), row({ name: 'web', source: 'project', approval: 'none' })]);
+    let putCount = 0;
+    conn.putMcpOp = () => {
+      putCount += 1;
+      return gate;
+    };
+    render(<McpPane conn={conn} root="/w/proj" />);
+    await screen.findByText('fs');
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable fs' }));
+    expect(putCount).toBe(1);
+    expect((screen.getByRole('switch', { name: 'Enable fs' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('switch', { name: 'Enable web' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Approve fs' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Deny fs' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Edit web(Project)' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Approve fs' }));
+    expect(putCount).toBe(1);
+    await act(async () => {
+      release?.();
+    });
+  });
 });

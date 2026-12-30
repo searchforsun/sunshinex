@@ -503,7 +503,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                         on={!off}
                         onToggle={() => toggleTool(s, tl.name)}
                         ariaLabel={tl.name}
-                        disabled={!writable || saving}
+                        disabled={!writable}
                         title={tl.description !== undefined && tl.description !== '' ? tl.description : undefined}
                       />
                       <span className={`sx-mcp-tool-name${off ? ' off' : ''}`}>{tl.name}</span>
@@ -549,7 +549,6 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                 badge={{ source: s.source }}
                 enabled={enabled}
                 onToggle={writable ? () => runOp(opFor(s, enabled ? 'disable' : 'enable')) : undefined}
-                disabled={saving}
                 actions={
                   <>
                     <button
@@ -566,7 +565,6 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                         type="button"
                         aria-label={`${t('Approve', '批准')} ${s.name}`}
                         aria-busy={acting === `approve:${s.name}`}
-                        disabled={saving}
                         onClick={() => runAction(`approve:${s.name}`, opFor(s, 'approve'))}
                       >
                         <BusyContent busy={acting === `approve:${s.name}`}>{t('Approve', '批准')}</BusyContent>
@@ -577,7 +575,6 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                         type="button"
                         aria-label={`${t('Deny', '拒绝')} ${s.name}`}
                         aria-busy={acting === `deny:${s.name}`}
-                        disabled={saving}
                         onClick={() => runAction(`deny:${s.name}`, opFor(s, 'deny'))}
                       >
                         <BusyContent busy={acting === `deny:${s.name}`}>{t('Deny', '拒绝')}</BusyContent>
@@ -586,7 +583,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                     <button
                       type="button"
                       aria-label={`${t('Edit', '编辑')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}
-                      disabled={!writable || saving || openingId !== ''}
+                      disabled={!writable}
                       aria-busy={openingId === s.name}
                       data-tip={writable ? undefined : globalTip}
                       onClick={() => void openDrawer(s)}
@@ -595,7 +592,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                     </button>
                     <ConfirmDeleteButton
                       ariaLabel={`${t('Delete', '删除')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}
-                      disabled={!writable || saving}
+                      disabled={!writable}
                       dataTip={writable ? undefined : globalTip}
                       onConfirm={() => runOp(opFor(s, 'remove'))}
                     />

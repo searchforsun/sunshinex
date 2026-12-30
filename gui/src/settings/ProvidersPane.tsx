@@ -485,13 +485,12 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                   <span className="sx-rc-subtitle">{e.baseUrl}</span>
                   {/* 操作簇(「删除放第一个位置,贴右侧编辑/开关」):删除→测试→编辑→启用开关 */}
                   <span className="sx-rc-head-acts">
-                    <ConfirmDeleteButton icon ariaLabel={`${t('Delete', '删除')} ${e.name}`} dataTip={t('Delete', '删除')} disabled={saving} onConfirm={() => runOp({ op: 'remove', name: e.name })} />
+                    <ConfirmDeleteButton icon ariaLabel={`${t('Delete', '删除')} ${e.name}`} dataTip={t('Delete', '删除')} onConfirm={() => runOp({ op: 'remove', name: e.name })} />
                     <button
                       type="button"
                       className="sx-iconbtn"
                       aria-label={`${t('Test connection', '测试连接')} ${e.name}`}
                       data-tip={t('Test connection', '测试连接')}
-                      disabled={testing !== ''}
                       onClick={() => probe(e.name)}
                     >
                       {testing === `provider:${e.name}` ? (
@@ -505,12 +504,11 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                       className="sx-iconbtn"
                       aria-label={`${t('Edit', '编辑')} ${e.name}`}
                       data-tip={t('Edit', '编辑')}
-                      disabled={saving}
                       onClick={() => openProviderModal(e)}
                     >
                       <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                     </button>
-                    <Switch on={e.enabled !== false} onToggle={() => toggleProvider(e)} ariaLabel={`${t('Enable', '启用')} ${e.name}`} disabled={saving} />
+                    <Switch on={e.enabled !== false} onToggle={() => toggleProvider(e)} ariaLabel={`${t('Enable', '启用')} ${e.name}`} />
                   </span>
                 </div>
                 {/* 模型列表(「卡片里面添加模型」):名称+特点 chips+测试/编辑/开关 */}
@@ -543,8 +541,9 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                         data-sort-item=""
                         className={`sx-provider-modelitem${m.enabled === false ? ' off' : ''}`}
                         style={sort.style(mi, e.name)}
-                        draggable={!saving}
+                        draggable
                         onDragStart={(ev) => {
+                          if (saving) { ev.preventDefault(); return; }
                           sort.start(mi, ev.currentTarget.parentElement, e.name);
                           ev.dataTransfer.effectAllowed = 'move';
                           ev.dataTransfer.setData('text/plain', m.model);
@@ -564,7 +563,6 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                           icon
                           ariaLabel={`${t('Delete model', '删除模型')} ${m.model}`}
                           dataTip={t('Delete model', '删除模型')}
-                          disabled={saving}
                           onConfirm={() => runOp({ op: 'modelRemove', name: e.name, model: m.model })}
                         />
                         <button
@@ -572,7 +570,6 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                           className="sx-iconbtn"
                           aria-label={`${t('Test model', '测试模型')} ${m.model}`}
                           data-tip={t('Test model', '测试模型')}
-                          disabled={testing !== ''}
                           onClick={() => testModel(e.name, m.model)}
                         >
                           {testing === `model:${e.name}/${m.model}` ? (
@@ -590,7 +587,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                         >
                           <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                         </button>
-                        <Switch on={m.enabled !== false} onToggle={() => toggleModel(e, m)} ariaLabel={`${t('Enable model', '启用模型')} ${m.model}`} disabled={saving} />
+                        <Switch on={m.enabled !== false} onToggle={() => toggleModel(e, m)} ariaLabel={`${t('Enable model', '启用模型')} ${m.model}`} />
                       </li>
                     ))}
                   </ul>

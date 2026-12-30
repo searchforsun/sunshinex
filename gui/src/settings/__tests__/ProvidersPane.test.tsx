@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ProvidersPane } from '../ProvidersPane';
 import type { ProvidersPaneConn } from '../ProvidersPane';
 import type { Connection, ProviderEntry, SettingsKeyRow, SettingsView } from '../../connection';
@@ -346,6 +346,31 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     expect(opCalls).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Delete p1' }));
     await waitFor(() => expect(opCalls).toEqual([{ op: 'remove', scope: 'global', name: 'p1' }]));
+  });
+
+  it('开关在途不级联禁用全列表控件/拖拽（不闪动）：其余开关与操作钮保持可用，二次点击被门吞', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((res) => { release = res; });
+    const base = connOf(viewOf());
+    const opCalls: ProviderOpInputShape[] = [];
+    base.conn.putProviderOp = (input) => {
+      opCalls.push(input);
+      return gate;
+    };
+    render(<ProvidersPane conn={base.conn} />);
+    await screen.findByText('p1');
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable p1' }));
+    expect(opCalls).toHaveLength(1);
+    expect((screen.getByRole('switch', { name: 'Enable p1' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('switch', { name: 'Enable model m1' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Edit p1' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Test connection p1' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText('m1').closest('li')?.getAttribute('draggable')).toBe('true');
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable model m2' }));
+    expect(opCalls).toHaveLength(1); // saving 门吞掉二次 op
+    await act(async () => {
+      release?.();
+    });
   });
 
   it('思考强度下拉七档英文标签唯一且 minimal 为 Minimal（与 effort-slider 单源，防撞名回归）', async () => {

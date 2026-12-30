@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SkillsPane } from '../SkillsPane';
 import type { SkillsPaneConn } from '../SkillsPane';
 import type { SkillsGroup } from '../../connection';
@@ -206,5 +206,28 @@ describe('SkillsPane(遮蔽标注)', () => {
     expect(sw.getAttribute('aria-checked')).toBe('true'); // 缺省=开启
     expect((sw as HTMLButtonElement).disabled).toBe(true); // env 覆盖=只读
     expect(container.querySelectorAll('.sx-skill-src')).toHaveLength(0);
+  });
+
+  it('开关写在途不级联禁用其余技能开关（不闪动）：二次点击被 busyId 门吞', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((res) => { release = res; });
+    const { conn } = connOf([
+      { source: 'user', skills: [row('alpha', { sourceDir: '/u/skills/alpha' }), row('beta', { sourceDir: '/u/skills/beta' })] },
+    ]);
+    let putCount = 0;
+    conn.putSettings = () => {
+      putCount += 1;
+      return gate;
+    };
+    render(<SkillsPane conn={conn} title="Skills" />);
+    await screen.findByText('alpha');
+    fireEvent.click(screen.getByRole('switch', { name: 'Load skill alpha' }));
+    expect(putCount).toBe(1);
+    for (const sw of screen.getAllByRole('switch') as HTMLButtonElement[]) expect(sw.disabled).toBe(false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Load skill beta' }));
+    expect(putCount).toBe(1); // busyId 门吞二次
+    await act(async () => {
+      release?.();
+    });
   });
 });

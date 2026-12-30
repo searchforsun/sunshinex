@@ -61,7 +61,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
    *  行内 delError 位退役) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列禁再发,防并发写竞态)
+  const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列串行,门守卫不 disabled 防整列闪动)
   const [modal, setModal] = useState<PaneModal | null>(null);
   /** 删除确认弹窗(「删除按钮直接弹出二次确认弹窗,不用再显示红色按钮,
    *  不然就变成三次确认」):单击删除图标即弹(确认态);确认时 409 refs 在座=转阻断态
@@ -199,7 +199,6 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                     aria-label={`${t('Rebuild connection', '重建连接')} ${h.name}`}
                     aria-busy={busyId === h.id}
                     data-tip={t('Rebuild connection', '重建连接')}
-                    disabled={busyId !== null}
                     onClick={() => testHost(h)}
                   >
                     <BusyContent busy={busyId === h.id}>
@@ -211,8 +210,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                     className="sx-iconbtn"
                     aria-label={`${t('Edit', '编辑')} ${h.name}`}
                     data-tip={t('Edit', '编辑')}
-                    disabled={busyId !== null}
-                    onClick={() => setModal({ mode: 'edit', host: h })}
+                    onClick={() => { if (busyId === null) setModal({ mode: 'edit', host: h }); }}
                   >
                     <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
@@ -224,8 +222,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                     className="sx-iconbtn"
                     aria-label={`${t('Delete', '删除')} ${h.name}`}
                     data-tip={t('Delete', '删除')}
-                    disabled={busyId !== null}
-                    onClick={() => setConfirmDlg({ host: h, phase: 'confirm', refs: [], busy: false, error: '' })}
+                    onClick={() => { if (busyId === null) setConfirmDlg({ host: h, phase: 'confirm', refs: [], busy: false, error: '' }); }}
                   >
                     <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>

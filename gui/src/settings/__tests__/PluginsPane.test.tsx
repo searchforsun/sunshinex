@@ -270,4 +270,30 @@ describe('PluginsPane(搜索+配置抽屉+作用域开关)', () => {
     await screen.findByText('Other');
     expect(screen.queryByRole('switch', { name: 'Use system browser' })).toBeNull();
   });
+
+  it('开关写入在途不级联禁用全列表控件（不闪动）：其余行开关/配置钮保持可用，二次点击被门吞', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((res) => { release = res; });
+    const putCalls: Array<[string | undefined, string, { enabled?: boolean; config?: Record<string, unknown> }]> = [];
+    const conn: PluginsPaneConn = {
+      plugins: () => Promise.resolve({
+        plugins: [row({ id: 'user-a', name: 'User A' }), row({ id: 'user-b', name: 'User B' })],
+        warnings: [],
+      }),
+      putPlugin: (root, id, patch) => {
+        putCalls.push([root, id, patch]);
+        return gate;
+      },
+    };
+    render(<PluginsPane conn={conn} root="" />);
+    await screen.findByText('User A');
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable User A' }));
+    for (const sw of screen.getAllByRole('switch') as HTMLButtonElement[]) expect(sw.disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Configure User B' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable User B' }));
+    expect(putCalls).toHaveLength(1);
+    await act(async () => {
+      release?.();
+    });
+  });
 });
