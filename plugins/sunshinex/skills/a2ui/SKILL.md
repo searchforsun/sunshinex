@@ -35,6 +35,49 @@ You can render an interactive UI inline in your reply by emitting a fenced code 
 - Keep surfaces compact: at most 200 components, at most 500 JSONL messages, at most 128 KB per block; prefer composition over repetition.
 - Never emit HTML, CSS classes/styles or JavaScript. The renderer is declarative; unknown components or properties are rejected.
 - Customize by adding a new standard catalog through the host catalog registry, not by inventing component names.
+- This reference is complete for the supported Basic Catalog. Do not spend steps inspecting installed app resources, bundled JS or the A2UI website to discover component/function schemas; only inspect project files when the user's task itself concerns project source.
+
+## Basic Catalog quick reference
+
+All components accept optional `weight` (number), optional `@accessibility`, and `@checks` where noted. Unknown properties are rejected, so use only the fields below.
+
+Layout:
+- `Row` / `Column`: `children` (array of component ids or `{path, componentId}`), optional `justify` (`start|center|end|spaceBetween`), `align` (`start|center|end|stretch`).
+- `List`: `children`, optional `direction` (`vertical|horizontal`), `align`.
+- `Card`: `child` (one component id; wrap multiple children in a Column/Row first).
+- `Tabs`: `tabs` array of `{title, child}`.
+- `Modal`: `trigger` (child id), `content` (child id).
+- `Divider`: optional `axis` (`horizontal|vertical`).
+
+Content:
+- `Text`: `text` (string or `@path`/`@call`), optional `variant` (`body|caption`).
+- `Image`: `url` (http(s) or workspace path), optional `description`, `fit`, `variant`.
+- `Icon`: `name` (`check|close|info|star|warning|error`; other names render a neutral placeholder).
+- `Video`: `url` (http(s)), optional `posterUrl` (http(s)).
+- `AudioPlayer`: `url` (http(s)), optional `description`.
+
+Input:
+- `Button`: `child` (id of label component), `variant` (`default|primary|borderless`), `action` (`{event:{name, userMessage, context?}}` or `{functionCall:{@call, args}}`), supports `@checks`.
+- `TextField`: `label`, `value` (bind `{"@path":"/x"}`), optional `placeholder`, `variant` (`shortText|longText|number|obscured`), supports `@checks`.
+- `CheckBox`: `label`, `value` (boolean binding), supports `@checks`.
+- `ChoicePicker`: `options` (`[{label, value}]`), `value` (string array binding), optional `variant` (`mutuallyExclusive|multipleSelection`), `displayStyle` (`checkbox|chips`), `filterable`, `label`, supports `@checks`.
+- `Slider`: `label`, `max` (required number), `value` (number binding), optional `min` (default 0), `steps` (integer divisions; omit for continuous), supports `@checks`.
+- `DateTimeInput`: `label`, `value` (ISO string binding), optional `enableDate`, `enableTime`, `min`, `max`, supports `@checks`.
+
+Functions (call with `{"@call": "<name>", "args": {...}}`, args can be literals or `{"@path":"/x"}`):
+- `formatString {value}`: interpolate `${/path}` or `${fn(...)}`; this is the only way to concatenate strings (no `+` operator).
+- `formatNumber {value, decimals?, grouping?}`
+- `formatCurrency {value, currency?, decimals?, grouping?}`
+- `formatDate {value, format?}`
+- `pluralize {value, zero?, one?, two?, few?, many?, other?}`
+- Validation: `required {value}`, `regex {value, pattern}`, `length {value, min?, max?}`, `numeric {value, min?, max?}`, `email {value}`
+- Logic: `and {values}`, `or {values}`, `not {value}`
+- `openUrl {url}` (http/https only; local side effect from `action.functionCall`)
+
+Common patterns:
+- Local computation: bind input values to `/data` paths; render derived text with `formatString`/`formatNumber`; edits stay local and never call the model.
+- Button actions: resolve bound values into `context`; set `userMessage` so the click becomes a normal user turn. `action.functionCall` is only for local functions such as `openUrl`.
+- Validation: `{"@checks":[{"condition":{"@call":"required","args":{"value":{"@path":"/name"}}},"message":"Required"}]}`.
 
 ## Example: quote calculator with local computation
 

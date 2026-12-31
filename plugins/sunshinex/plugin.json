@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "sunshinex",
   "name": "Sunshinex built-in skills",
-  "version": "1.2.10",
+  "version": "1.2.11",
   "description": "Built-in skills shipped with sunshinex: demand shaping, adversarial review, catch-up briefs, ledger audit, skill installation, skill and plugin authoring, A2UI interactive surfaces, plus creator skills for plugins, teams, agents, MCP servers, external agents, providers, voices, prompt strategies, channels, Sunx, projects, remote hosts, custom domains, global rules and security settings.",
   "skills": [
     "skills"
