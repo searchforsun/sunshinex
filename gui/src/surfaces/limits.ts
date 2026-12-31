@@ -4,4 +4,6 @@ export const SURFACE_LIMITS = {
   maxMessagesPerBlock: 500,
   maxComponentsPerSurface: 200,
   maxRenderDepth: 32,
+  /** 单会话同时存活的 surface 上限（SurfaceManager 会话级约束） */
+  maxSurfacesPerSession: 32,
 } as const;

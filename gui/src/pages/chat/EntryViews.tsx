@@ -379,7 +379,7 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
  *  迭代前缀由 chat-reducer 挂载到后继 run 条（bg-wake 唤醒前缀同族），RunEntryView 行内渲染
  *  「目标迭代 {名}，运行中 N 秒」单行——迭代名可点跳目标页签对应迭代行，轮距 wake-start 60px 同口径。 */
 
-export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void; }): JSX.Element {
+export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, journalId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; journalId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void; }): JSX.Element {
   /* conn/sessionId/root/onOpError=轮末产物卡区(ArtifactsStrip,spec §4)数据与动作面;
    *  onOpenArtifacts=产物库页签入口(节头「全部产物 →」链接,App openArtifactsTab 下发;缺席不渲染链接) */
   const office = useUiMode() === 'office';
@@ -509,7 +509,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
         <div className="entry-md-body">
           {streamLike ? (
             streamItems.map((item, i) => (
-              <MdBlockScopeContext.Provider key={i} value={{ entryKey: entry.key, viewScope, sessionId, offsetBase: item.start }}>
+              <MdBlockScopeContext.Provider key={i} value={{ entryKey: entry.key, viewScope, sessionId, sessionKey: journalId !== undefined && journalId !== '' ? journalId : sessionId, offsetBase: item.start }}>
                 <MdBlockDraftContext.Provider value={item.isTail && streaming}>
                   <MermaidDraftContext.Provider value={item.isTail ? mermaidDraft : false}>
                     <div className={`entry-stream-block${item.isTail ? ' entry-stream-tail-md' : ''}`}>
@@ -520,7 +520,7 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
               </MdBlockScopeContext.Provider>
             ))
           ) : (
-            <MdBlockScopeContext.Provider value={{ entryKey: entry.key, viewScope, sessionId }}>
+            <MdBlockScopeContext.Provider value={{ entryKey: entry.key, viewScope, sessionId, sessionKey: journalId !== undefined && journalId !== '' ? journalId : sessionId }}>
               <MdBlockDraftContext.Provider value={false}>
                 <MarkdownCached md={accent !== null ? accent.md : entry.md} components={mdc} />
               </MdBlockDraftContext.Provider>

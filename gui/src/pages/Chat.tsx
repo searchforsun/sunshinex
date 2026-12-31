@@ -50,6 +50,8 @@ export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
 import { DirResolverContext, MdImageContext, MdImageKeyContext } from './chat/md-render';
 import { SurfaceHostProvider, createChatSurfaceHost } from '../surfaces/host-bridge';
+import { disposeSurfaceManagersForSession } from '../surfaces/manager';
+import { SESSION_ARCHIVED_EVENT, SESSION_DELETED_EVENT } from '../session-events';
 export { useDirResolver } from './chat/md-render';
 export { ChatEntryView, CollapsibleBubble, ThinkingEntryView } from './chat/EntryViews';
 import { useWorkspaceFiles } from './chat/use-workspace-files';
@@ -126,6 +128,24 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   }, [conn]);
   /** G14.213 滚动位存档键:journal 档案 id(稳定)优先,缺省回落 sessionId(测试桩/旁路面) */
   const archiveKey = journalId !== undefined && journalId !== '' ? journalId : sessionId;
+  /** 会话删除/归档即释放该会话 A2UI SurfaceManager 内存（重开按转录重放重建）。 */
+  useEffect(() => {
+    const release = (ev: Event): void => {
+      const id = (ev as CustomEvent<unknown>).detail;
+      if (typeof id !== 'string') return;
+      if (id === archiveKey || id === sessionId || id === journalId) {
+        disposeSurfaceManagersForSession(id);
+        if (archiveKey !== id) disposeSurfaceManagersForSession(archiveKey);
+        if (sessionId !== id) disposeSurfaceManagersForSession(sessionId);
+      }
+    };
+    window.addEventListener(SESSION_DELETED_EVENT, release);
+    window.addEventListener(SESSION_ARCHIVED_EVENT, release);
+    return () => {
+      window.removeEventListener(SESSION_DELETED_EVENT, release);
+      window.removeEventListener(SESSION_ARCHIVED_EVENT, release);
+    };
+  }, [archiveKey, sessionId, journalId]);
   /** 通道会话信息(系列):journalId 命中绑定档 → 空态平台图标 hero、
    *  顶栏 ⋯ 菜单去置顶/复制聊天 id;拉取失败/旧桩=非通道口径 */
   const channelInfo = useChannelJournalInfo(conn, journalId ?? '');
@@ -362,6 +382,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     conn,
     active,
     sessionId,
+    journalId,
     sinkRef,
     chat,
     pendingGoal,
@@ -1125,6 +1146,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         hiddenKeys={hiddenKeys}
         conn={conn}
         sessionId={sessionId}
+        journalId={journalId}
         root={root}
         onOpError={onOpError}
         onOpenArtifacts={onOpenArtifacts}

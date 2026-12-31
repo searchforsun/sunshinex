@@ -117,6 +117,7 @@ export const ChatTranscript = memo(function ChatTranscript(props: Omit<MessageLi
   );
 }, (a, b) =>
     a.entries === b.entries
+    && a.journalId === b.journalId
     && a.history === b.history
     && a.hiddenKeys === b.hiddenKeys
     && a.collapsedRuns === b.collapsedRuns

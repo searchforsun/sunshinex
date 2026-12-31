@@ -8,6 +8,8 @@
 .sx-surface-spin circle { fill: none; stroke-width: 2.5; }
 .sx-surface-spin-track { stroke: var(--fg-tertiary); opacity: 0.45; }
 .sx-surface-spin-arc { stroke: var(--fg); stroke-linecap: round; stroke-dasharray: 45 63; }
+.sx-a2ui-updated { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-code); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+.sx-a2ui-updated-btn { border: none; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
 .sx-a2ui-error,
 .sx-a2ui-media-error { color: var(--err); font-size: calc(14px * var(--fz)); margin: 6px 0; }
 .sx-a2ui-errors { color: var(--err); font-size: calc(14px * var(--fz)); margin-top: 4px; }

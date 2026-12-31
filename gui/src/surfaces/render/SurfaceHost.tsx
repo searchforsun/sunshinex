@@ -60,8 +60,19 @@ function SurfaceEntry({ surface, pending, source, draft }: { surface: SurfaceMod
   );
 }
 
-export function SurfaceHost({ runtime, pending, source, draft = false }: { runtime: SurfaceRuntime; pending: boolean; source: string; draft?: boolean }): JSX.Element {
-  const surfaces = useSyncExternalStore(runtime.subscribe, runtime.getSurfaces);
+export function SurfaceHost({ runtime, pending, source, draft = false, surfaceIds }: { runtime: SurfaceRuntime; pending: boolean; source: string; draft?: boolean; surfaceIds?: readonly string[] }): JSX.Element {
+  const all = useSyncExternalStore(runtime.subscribe, runtime.getSurfaces);
+  const surfaces = surfaceIds === undefined
+    ? all
+    : (() => {
+        const byId = new Map(all.map((surface) => [surface.id, surface] as const));
+        const out: SurfaceModel<ReactCatalogComponent>[] = [];
+        for (const id of surfaceIds) {
+          const surface = byId.get(id);
+          if (surface !== undefined) out.push(surface);
+        }
+        return out;
+      })();
   if (surfaces.length === 0) return <></>;
   return (
     <div className="sx-surface">

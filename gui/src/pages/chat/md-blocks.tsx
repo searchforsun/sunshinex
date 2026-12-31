@@ -12,6 +12,8 @@ export interface MdBlockScope {
   entryKey: string;
   viewScope?: string;
   sessionId?: string;
+  /** 会话持久身份键（journalId ?? sessionId；A2UI 会话级 SurfaceManager 身份域） */
+  sessionKey?: string;
   offsetBase?: number;
 }
 

@@ -8,6 +8,7 @@ import type { SnapshotTranscriptEntry } from '../../chat-reducer';
 import { coalesceStreamBatch } from './stream-coalesce';
 import type { GoalRun, SessionEvent, TodoItem } from '../../../../src/types';
 import type { ChatSink } from '../Chat';
+import { disposeSurfaceManagersForSession } from '../../surfaces/manager';
 
 /** 播种尾窗=kernel 档面上限(2000,src/session/entry.ts CAP):一次取全——刻度行按 entries 全量
  *  投影,小尾窗播种会先出尾窗那截、再随前置分页逐页长大（两段加载）;档面本来就封顶 2000,
@@ -80,6 +81,8 @@ export function useSessionEvents(deps: {
    *  时(切回)才注册并轻量重播种(seedSig 同判免整替,零重渲) */
   active?: boolean;
   sessionId: string;
+  /** 会话 journal 稳定身份（reset 清会话级 A2UI SurfaceManager 同源键） */
+  journalId?: string;
   /** App 持有的转投注册面(见 ChatSink) */
   sinkRef: MutableRefObject<ChatSink | null>;
   /** 投影态读面(G5 idle 清卡的 status 转换侦测);声明与写面归 Chat */
@@ -141,6 +144,7 @@ export function useSessionEvents(deps: {
     conn,
     active = true,
     sessionId,
+    journalId,
     sinkRef,
     chat,
     pendingGoal,
@@ -646,6 +650,8 @@ export function useSessionEvents(deps: {
       onPlanApproval: (pid, req) => addPlanCard({ kind: 'plan-approval', pid, req }),
       resetSession: () => {
         setCards([]); // daemon reset 已 deny/dismissed 回填该会话全部挂起——本地卡随之清
+        disposeSurfaceManagersForSession(sessionId);
+        if (journalId !== undefined && journalId !== '' && journalId !== sessionId) disposeSurfaceManagersForSession(journalId);
         seqReset(); // reset=连接重开(可能换 daemon 纪元):去重表清,重播种门接管补发窗
         reseed();
       },
