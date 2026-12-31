@@ -341,6 +341,35 @@ html[data-app-bg] .sx-newtab-card:hover,
 html[data-app-bg] .sx-newtab-recent-card:hover {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
+/* A2UI 内联交互面：卡面透明直透背景图 + 1px 细边；输入/按钮去实底（primary 保留轻 accent 底表主操作） */
+html[data-app-bg] .sx-a2ui-card {
+  background: transparent;
+  border: 1px solid var(--border);
+}
+html[data-app-bg] .sx-a2ui-button,
+html[data-app-bg] .sx-a2ui-input {
+  background: transparent;
+  border: 1px solid var(--border);
+}
+html[data-app-bg] .sx-a2ui-button-borderless {
+  background: transparent;
+  border-color: transparent;
+}
+html[data-app-bg] .sx-a2ui-button-primary {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--fg);
+}
+html[data-app-bg] .sx-a2ui-button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+}
+html[data-app-bg] .sx-a2ui-input:focus {
+  border-color: var(--accent);
+}
+html[data-app-bg] .sx-a2ui-skeleton {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
 /* 终端：dock 条/画布容器透明，xterm 透明主题（allowTransparency + theme 透明底）；页签改名编辑框编辑态同样透明 */
 html[data-app-bg] .terminal-dock-strip,
 html[data-app-bg] .terminal-dock-body { background: transparent; }

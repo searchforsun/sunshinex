@@ -176,6 +176,11 @@ describe('app-background 层级策略', () => {
       expect(css).toContain(sel);
     }
     expect(css).toContain('html[data-app-bg] .todo-card,');
+    // A2UI 内联交互面卡面/输入/按钮透明适配（透出背景图 + 1px 细边；primary 轻 accent 底）
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-a2ui-card \{[^}]*background: transparent;[^}]*border: 1px solid var\(--border\);/);
+    expect(css).toMatch(/html\[data-app-bg\] \.sx-a2ui-button,\r?\nhtml\[data-app-bg\] \.sx-a2ui-input \{[^}]*background: transparent;/);
+    expect(css).toContain('html[data-app-bg] .sx-a2ui-button-primary');
+    expect(css).toContain('html[data-app-bg] .sx-a2ui-input:focus');
     // 侧栏各页签卡面(待办/任务板/目标/产物):透明直透全局背景图+1px 细边(不再单独渲染自有背景图层)
     expect(css).toMatch(/html\[data-app-bg\] \.todo-card,\r?\nhtml\[data-app-bg\] \.tb-card,\r?\nhtml\[data-app-bg\] \.goal-card,\r?\nhtml\[data-app-bg\] \.sx-sunxboard-card \{ background: transparent; border: 1px solid var\(--border\); \}/);
     expect(css).not.toContain('html[data-app-bg] :is(.todo-card, .tb-card, .goal-card, .sx-sunxboard-card)::before');
