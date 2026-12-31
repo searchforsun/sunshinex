@@ -1,4 +1,4 @@
-import type { AskUserSeam } from '../types';
+import type { AskUserSeam, SurfaceCallSeam } from '../types';
 import { Harness, SESSION_FACE_PROFILES } from '../harness';
 import { buildHarness } from '../runtime';
 import type { PermissionMode } from '../harness/security/modes';
@@ -83,6 +83,8 @@ export interface KernelRuntimeOpts {
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
   /** 插入发送让路面（front 置首转后台）：会话层装配注入，Harness/loop 双路同源透传 */
   promote?: PromoteGate;
+  /** surface_call 接缝（A2UI agent→renderer 函数 RPC）：daemon 注入；缺席工具不注册 */
+  surfaceCall?: SurfaceCallSeam;
 }
 
 /** `RunOutcome` 按全局约束登记在 `src/types.ts`（跨模块共享）；此处按原路径再导出，既有 `./runtime` 导入点无需改动 */
@@ -139,6 +141,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 通道推送/跨 Sunx 对等消息接缝透传（根修详情见上方 channelSend 注）
     ...(opts.channelSend !== undefined ? { channelSend: opts.channelSend } : {}),
     ...(opts.sunxPeers !== undefined ? { sunxPeers: opts.sunxPeers } : {}),
+    ...(opts.surfaceCall !== undefined ? { surfaceCall: opts.surfaceCall } : {}),
     // 执行后端透传（Task 6,buildHarness 的 Omit<Partial<HarnessOptions>,'kb'> 形态自动收）：
     // 缺席=undefined,Harness 缺省 ProcessSandbox,本地装配逐字节不变
     ...(opts.backend !== undefined ? { backend: opts.backend } : {}),

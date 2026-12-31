@@ -2,13 +2,22 @@ import { createContext, useContext } from 'react';
 import { t } from '../i18n';
 import { openExternalUrl } from '../ui-util';
 import { actionToUserMessage } from './action-text';
+import type { SurfaceCallResult } from '../../../src/types';
 import { A2UI_SUPPORTED_CATALOG_IDS, type A2uiActionEnvelope, type SurfaceActionPayload, type SurfaceDataModelPayload, type SurfaceOrigin } from './protocol';
+
+export interface SurfaceAgentFunctionCallInput {
+  requestId: string;
+  surfaceId: string;
+  callFunction: { '@call': string; catalogId: string; args: Record<string, unknown> };
+}
 
 export interface SurfaceHostBridge {
   readonly readOnly: boolean;
   readonly supportedCatalogIds: readonly string[];
   submitAction(input: { origin: SurfaceOrigin; action: A2uiActionEnvelope; dataModel?: SurfaceDataModelPayload }): Promise<void>;
   openUrl(url: string): void;
+  /** renderer→agent 宿主函数调用（daemon surface-agent-call 代理；缺省=不可用） */
+  callAgentFunction?(input: SurfaceAgentFunctionCallInput): Promise<SurfaceCallResult>;
   onError?(err: unknown): void;
 }
 
@@ -45,7 +54,11 @@ export function surfaceActionPayloadOf(action: A2uiActionEnvelope, dataModel?: S
   };
 }
 
-export function createChatSurfaceHost(submitText: (text: string, images?: string[], surfaceAction?: SurfaceActionPayload) => Promise<void>, onError?: (err: unknown) => void): SurfaceHostBridge {
+export function createChatSurfaceHost(
+  submitText: (text: string, images?: string[], surfaceAction?: SurfaceActionPayload) => Promise<void>,
+  onError?: (err: unknown) => void,
+  rpc?: { callAgentFunction?: (input: SurfaceAgentFunctionCallInput) => Promise<SurfaceCallResult> },
+): SurfaceHostBridge {
   return {
     readOnly: false,
     supportedCatalogIds: A2UI_SUPPORTED_CATALOG_IDS,
@@ -55,6 +68,7 @@ export function createChatSurfaceHost(submitText: (text: string, images?: string
     openUrl(url) {
       if (isHttpUrl(url)) openExternalUrl(url);
     },
+    ...(rpc?.callAgentFunction !== undefined ? { callAgentFunction: rpc.callAgentFunction } : {}),
     ...(onError !== undefined ? { onError } : {}),
   };
 }

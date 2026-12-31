@@ -30,6 +30,8 @@ import { gitChangeRoutes, type GitChangeRouteIo } from './git-routes';
 import * as sessionAddressing from './session-addressing';
 import type { SessionAddressingIo } from './session-addressing';
 import { ModelSwitcher } from '../model/catalog';
+import { SurfaceRpcBroker } from './surface-rpc';
+import { SurfaceAgentFunctionRegistry } from './surface-agent-functions';
 import { loadProviders } from '../config/providers';
 import { daemonStateRoot, projectsRoot, resolveDataDir, sunxContainerDir } from '../config/data-dir';
 import {
@@ -152,6 +154,8 @@ interface GuiDaemonOpts {
    *  initialize op 的 registry 取数面（fetchRegistry/installRegistryAgent deps.fetch）；
    *  缺省 undefined=全局 fetch 真实取 ACP CDN */
   registryFetch?: typeof fetch;
+  /** A2UI renderer→agent 宿主函数注册表（测试注入；缺省空表——未注册函数返回 INVALID_FUNCTION_CALL） */
+  surfaceAgentFunctions?: SurfaceAgentFunctionRegistry;
 }
 
 /** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3）；
@@ -311,6 +315,7 @@ export class GuiDaemon {
     // ——连接两态迁移时点各出一帧照实广播，桌面/手机弹窗在握手窗口内回绿/翻灰
     onConsumerConnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
     onConsumerDisconnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
+    onSurfaceRpcClientLost: (sessionIds) => this.surfaceRpc.rejectSessions(sessionIds, 'SURFACE_RPC_DISCONNECTED', 'GUI connection closed while surface_call was pending'),
     // /voice-stream 真流式语音面（voice-stream.ts 单点——OpenAI Realtime 标准协议 + 归一契约；
     // root 选带=项目级 voiceModels 生效面；总闸读 env 与 /transcribe 双闸同源）
     voiceStream: voiceStreamConnectionFactory({
@@ -375,6 +380,10 @@ export class GuiDaemon {
   constructor(opts: GuiDaemonOpts) {
     // registry 取数缝持有（P5 Task 12）：opts 透传存字段（configIo getter 消费，见字段注）
     this.registryFetch = opts.registryFetch;
+    this.surfaceAgentFunctions = opts.surfaceAgentFunctions ?? new SurfaceAgentFunctionRegistry();
+    this.surfaceRpc = new SurfaceRpcBroker({
+      sendToFocus: (sessionId, frame) => this.wsHub.sendSurfaceRpc(sessionId, frame),
+    });
     // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
     // 此处仅 enable——未开环境变量无对象可启，零开销）
     this.perfDelay?.enable();
@@ -753,6 +762,12 @@ export class GuiDaemon {
       // 按 sessionId 产出通道推送出口——引擎绑定反查投递(未绑定=false,工具报 not_bound)
       channelSendFor: (sessionId) => ({
         send: async (text: string) => this.channelsEngine.sendToSessionChat(sessionId, text),
+      }),
+      // surface_call 接缝（A2UI agent→renderer 函数 RPC）：daemon 会话按 sessionId 绑定 broker 出口；
+      // 无聚焦 GUI 连接时执行期返回 SURFACE_UNAVAILABLE（TUI/CLI 不注入=工具不注册）
+      surfaceCallFor: (sessionId) => ({
+        callRendererFunction: (surfaceId, callFunction, catalogId, args) =>
+          this.surfaceRpc.callRendererFunction(sessionId, surfaceId, callFunction, catalogId, args),
       }),
       // 跨 Sunx 对等消息接缝（「两个工具实现 sunx 之间的聊天」；「只投活实例」）:
       // 按 sessionId 产出枚举/投递出口——daemon 会话表（活实例判据）+ sunx 域容器（名称/品行/活动）
@@ -1211,6 +1226,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 0) 挂起全表回填（G4 裁定 3）：悬挂的 asker promise 先落 deny/dismissed——被中止 run 才能在
     //    有界窗口内真正 settle
     this.denyAllPending();
+    this.surfaceRpc.dispose();
     // 0b) 全会话在跑 run 即刻中止（并发）：与单会话序同理——悬挂 run 的 promise 会拖住事件循环/测试
     //    收口；每会话有界等待 2s（Promise.all 并发不叠加）
     await Promise.all([...this.sessions.values()].map((s) => s.abortAndSettle()));
@@ -1295,6 +1311,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     ? monitorEventLoopDelay({ resolution: 20 })
     : undefined;
 
+  /** A2UI renderer→agent 宿主函数注册表（test/扩展注册面） */
+  readonly surfaceAgentFunctions: SurfaceAgentFunctionRegistry;
+  /** A2UI agent→renderer 同步 RPC 挂起表（surface_call 工具消费） */
+  private readonly surfaceRpc: SurfaceRpcBroker;
+
   /** 内部路由表（T1 会话中心：全部会话维端点 /session/:id/*）；
    *  静态资源走 dispatch 的 GET 兜底分支，不占路由表 */
   private readonly routes: ReadonlyArray<Route> = [
@@ -1302,6 +1323,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/session/new', auth: true, run: (req, res) => this.handleSessionNew(req, res) },
     { method: 'POST', path: '/session/:id/submit', auth: true, run: (req, res, p) => this.handleSubmit(req, res, p.id) },
     { method: 'POST', path: '/session/:id/steer', auth: true, run: (req, res, p) => this.handleSteer(req, res, p.id) },
+    { method: 'POST', path: '/session/:id/surface-rpc/:requestId', auth: true, run: async (req, res, p) => sessionHandlers.handleSurfaceRpcReceipt(this.sessionIo, req, res, p.id, p.requestId) },
+    { method: 'POST', path: '/session/:id/surface-agent-call', auth: true, run: async (req, res, p) => sessionHandlers.handleSurfaceAgentCall(this.sessionIo, req, res, p.id) },
     { method: 'POST', path: '/session/:id/interrupt', auth: true, run: async (_req, res, p) => this.handleInterrupt(res, p.id) },
     // 队列暂停/恢复（「中断同时暂停队列」）：暂停态轮收束不自动发出,横幅继续钮解除
     { method: 'POST', path: '/session/:id/queue/pause', auth: true, run: async (_req, res, p) => sessionHandlers.handleQueuePause(this.sessionIo, res, p.id) },
@@ -1989,6 +2012,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       resolveApproval: (pid, decision) => this.resolveApproval(pid, decision),
       resolveAsk: (pid, answer) => this.resolveAsk(pid, answer),
       resolvePlanApproval: (pid, decision) => this.resolvePlanApproval(pid, decision),
+      surfaceRpcBroker: this.surfaceRpc,
+      surfaceAgentFunctions: this.surfaceAgentFunctions,
     };
   }
 
@@ -2468,6 +2493,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   private async handleReset(res: http.ServerResponse, id: string): Promise<void> {
+    this.surfaceRpc.rejectSession(id, 'SURFACE_RPC_DISCONNECTED', 'Session was reset while surface_call was pending');
     await sessionHandlers.handleReset(this.sessionIo, res, id);
   }
 

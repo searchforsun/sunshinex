@@ -260,6 +260,8 @@ export interface SessionRuntimeOpts {
   backend?: import('../types').ToolBackend;
   /** 子智能体模型覆写解析：settings.subagentModel → 已构建适配器（daemon 固定模型会话同用共享切换器） */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
+  /** surface_call 工具接缝（A2UI agent→renderer 函数 RPC）：daemon 按 sessionId 注入；缺席工具不注册 */
+  surfaceCall?: import('../types').SurfaceCallSeam;
 }
 
 /** 会话模式（G10-C1b，spec §3.2）：read-only/acceptEdits/full-access 为权限档（=PermissionMode）；
@@ -737,6 +739,7 @@ export class SessionRuntime {
       ...(this.opts.channelSend !== undefined ? { channelSend: this.opts.channelSend } : {}),
       // 跨 Sunx 对等消息接缝：daemon 注入活实例枚举/投递口——在场即注册两件工具
       ...(this.opts.sunxPeers !== undefined ? { sunxPeers: this.opts.sunxPeers } : {}),
+      ...(this.opts.surfaceCall !== undefined ? { surfaceCall: this.opts.surfaceCall } : {}),
       // 执行后端透传（Task 6,spec §7）：构造链解析好的 SshBackend 进 Harness 装配点一行分支——
       // 缺席（本地会话）=undefined,Harness 缺省 ProcessSandbox,本地零变化
       ...(this.opts.backend !== undefined ? { backend: this.opts.backend } : {}),

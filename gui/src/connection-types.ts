@@ -1,4 +1,4 @@
-import type { GoalRun, SessionEvent, SurfaceActionPayload } from '../../src/types';
+import type { GoalRun, SessionEvent, SurfaceActionPayload, SurfaceCallResult } from '../../src/types';
 import type { TaskBoardState } from '../../src/taskboard/model';
 import type { Delegation } from '../../src/delegation/projection';
 
@@ -1324,6 +1324,21 @@ export interface WsFrame {
   /** 手机端连接态（「显示手机是否连接」）：与 src/serve/daemon-wire.ts
    *  ExposeFrame.phoneConnected 同形——有消费端身份且 WS 存活=true */
   phoneConnected?: unknown;
+  /** surface-rpc 帧（daemon→GUI 定向投递；无 seq/不去重） */
+  requestId?: string;
+  surfaceId?: string;
+  callFunction?: unknown;
+  timeoutMs?: number;
+}
+
+/** daemon surface-rpc 下行帧（A2UI agent→renderer 函数调用） */
+export interface SurfaceRpcFrameMsg {
+  kind: 'surface-rpc';
+  requestId: string;
+  sessionId: string;
+  surfaceId: string;
+  callFunction: { '@call': string; catalogId?: string; args: Record<string, unknown> };
+  timeoutMs: number;
 }
 
 /** config-changed 通知帧载荷（Task 21 双向实时同步面，useConfigChanged 消费）：resource=资源
@@ -1380,7 +1395,11 @@ export interface ConnectionOpts {
   onStateChange?: (s: ConnectionState) => void;
   /** 退避基数 ms（缺省 1000；delay = base×2^连续失败数，帽 30s）——测试注入 1 */
   backoffBaseMs?: number;
+  /** surface-rpc 帧回调（A2UI agent→renderer 调用）：缺省由连接层路由到当前会话 SurfaceManager 并回执 */
+  onSurfaceRpc?: (frame: SurfaceRpcFrameMsg) => void | Promise<void>;
 }
+
+export type { SurfaceCallResult };
 
 // ---------- 存储面（缓存清理；字段形与 daemon /cache 应答同形；不引服务端类型） ----------
 

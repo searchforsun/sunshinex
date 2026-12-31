@@ -1,4 +1,4 @@
-import type { AskUserSeam, ExternalSessionOptions, OutputStyle, PromoteGate, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
+import type { AskUserSeam, ExternalSessionOptions, OutputStyle, PromoteGate, SessionKind, SteerLine, SubagentSpawnInput, SurfaceCallSeam, TodoItem, ToolBackend } from '../types';
 import { RateGuard } from '../rate-guard';
 import { newId } from '../ids';
 import * as path from 'path';
@@ -130,6 +130,8 @@ export interface HarnessOptions {
   channelSend?: {
     send(text: string): Promise<boolean>;
   };
+  /** surface_call 接缝（A2UI agent→renderer 函数 RPC）：daemon 会话按 sessionId 注入——接缝在场才注册 */
+  surfaceCall?: SurfaceCallSeam;
   /** 跨 Sunx 对等消息接缝（「两个工具实现 sunx 之间的聊天」）：
    *  daemon lifecycleIo sunxPeersFor 按 sessionId 注入（活实例枚举+投递，归因由宿主按 caller 补全）
    *  ——两件恒注册（face 白名单精确集合不变量），接缝缺席执行期 NOT_SUPPORTED 确定降级 */
@@ -477,6 +479,7 @@ export class Harness {
       plan: opts.plan, // exit_plan 挂起接缝(无感化):宿主 awaitDecision 弹卡等裁决
       teams: this.teams, // team 工具接缝(spec §3.3):live 只读门面,接缝在场即注册
       channelSend: opts.channelSend, // send_channel_message 接缝(spec §6):在场才注册工具
+      surfaceCall: opts.surfaceCall, // surface_call 接缝:在场才注册(A2UI agent→renderer RPC)
       // agent 工具接缝(spec §3.3):Registry.resolve 是 throw 语义,包 try/catch 适配成三态 undefined——
       // 内建/目录条目统一出卡面,装配面其余字段(memory/isolation/executor)不透模型
       agents: { get: (id: string) => { try { return agents.resolve(id); } catch { return undefined; } } },

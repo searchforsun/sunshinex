@@ -1,5 +1,6 @@
 import type { ActionPayload, Catalog, ComponentApi, FunctionImplementation, SurfaceModel } from '@a2ui/web_core';
 import type { ReactCatalogComponent } from '@a2ui/react';
+import type { SurfaceCallResult } from '../../../src/types';
 import { JsonlLineBuffer } from './jsonl';
 import { salvageUpdateComponents } from './draft-salvage';
 import type { A2uiActionEnvelope, SurfaceErrorInfo, SurfaceOrigin } from './protocol';
@@ -18,6 +19,12 @@ export interface SurfaceBlockSnapshot {
 export interface SurfaceBlockBridge {
   readonly readOnly: boolean;
   submitAction(input: { origin: SurfaceOrigin; action: A2uiActionEnvelope; dataModel?: { surfaceId: string; dataModel: unknown } }): Promise<void>;
+  /** renderer→agent 宿主函数调用（surface_call 反向通道；缺省=不可用） */
+  callAgentFunction?(input: {
+    requestId: string;
+    surfaceId: string;
+    callFunction: { '@call': string; catalogId: string; args: Record<string, unknown> };
+  }): Promise<SurfaceCallResult>;
   onError?(err: unknown): void;
 }
 

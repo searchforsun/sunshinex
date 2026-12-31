@@ -63,7 +63,7 @@ import type {
   WorkspaceRow,
 } from './connection-types';
 import type { RestorePlan, RewindResult, RewindTarget } from './connection-types';
-import type { SessionEvent, SurfaceActionPayload } from '../../src/types';
+import type { SessionEvent, SurfaceActionPayload, SurfaceCallResult } from '../../src/types';
 import { VOICE_STREAM_PATH } from '../../src/serve/voice-stream-wire';
 
 
@@ -96,6 +96,20 @@ export function createConnection(opts: ConnectionOpts): Connection {
     onResetSession,
     onExpose,
     onSuperseded,
+    onSurfaceRpc: opts.onSurfaceRpc ?? (async (frame) => {
+      let result: SurfaceCallResult;
+      try {
+        const mod = await import('./surfaces/rpc-bridge');
+        result = await mod.handleGuiSurfaceRpc(frame);
+      } catch (err) {
+        result = { ok: false, error: { code: 'SURFACE_RPC_ERROR', message: err instanceof Error ? err.message : String(err) } };
+      }
+      try {
+        await postJson<{ ok: boolean }>(`/session/${encodeURIComponent(frame.sessionId)}/surface-rpc/${encodeURIComponent(frame.requestId)}`, result);
+      } catch {
+        /* 回执失败由 daemon 超时收口 */
+      }
+    }),
     onStateChange: (s) => {
       onStateChange?.(s);
       for (const sub of stateSubs) sub(s);
@@ -860,6 +874,15 @@ export function createConnection(opts: ConnectionOpts): Connection {
     },
     sessionSteer(id: string, text: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/steer`, { text, ...(images !== undefined && images.length > 0 ? { images } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}) });
+    },
+    surfaceRpcReceipt(id: string, requestId: string, result: SurfaceCallResult): Promise<void> {
+      return postJson<{ ok: boolean }>(`/session/${encodeURIComponent(id)}/surface-rpc/${encodeURIComponent(requestId)}`, result).then(() => undefined);
+    },
+    callSurfaceAgentFunction(
+      id: string,
+      input: { requestId: string; surfaceId: string; callFunction: { '@call': string; catalogId: string; args: Record<string, unknown> }; userActivated?: boolean },
+    ): Promise<SurfaceCallResult> {
+      return postJson<SurfaceCallResult>(`/session/${encodeURIComponent(id)}/surface-agent-call`, input);
     },
     sessionInterrupt(id: string): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/interrupt`);

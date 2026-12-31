@@ -1,4 +1,5 @@
-import type { AskUserRequest, AskUserSeam, Artifact } from '../../types';
+import type { AskUserRequest, AskUserSeam, Artifact, SurfaceCallSeam } from '../../types';
+import { makeSurfaceCallTool } from './surface-call-tool';
 import { buildDeclaredArtifact } from './artifact-collector';
 import type { SnapshotEntry } from '../../session/journal';
 import * as fs from 'fs';
@@ -241,10 +242,12 @@ export function builtinTools(
      *  通道绑定会话的主动推送出口（daemon lifecycleIo channelSendFor 注入）——接缝在场才注册
      *  工具（ask/memoryWrite 先例：TUI/CLI/子智能体零工具面变化）；send=false=会话未绑定 */
     channelSend?: { send(text: string): Promise<boolean> };
+    /** surface_call 接缝（A2UI agent→renderer 同步 RPC）：daemon 会话按 sessionId 注入；缺席=工具不注册 */
+    surfaceCall?: SurfaceCallSeam;
   } = {},
 ): RegisteredTool[] {
   // 接缝解构为同名 const：函数体沿用原参数名零改动（H6 机械迁移）；缺省 {} 使两参调用形态不变
-  const { kb, webSearch, archive, skills, memory, memoryWrite, ask, writeSnapshot, artifacts, activeRoot, todos, tasks, readGuard, plan, teams, agents, channelSend } = opts;
+  const { kb, webSearch, archive, skills, memory, memoryWrite, ask, writeSnapshot, artifacts, activeRoot, todos, tasks, readGuard, plan, teams, agents, channelSend, surfaceCall } = opts;
   // 出口预算统一管线：注册了 archive 的工具出口过 fit；未注册保持现行行为（逐字节不变）
   const fitOut = (tool: string, out: string): string => (archive ? archive.fit(tool, out) : out);
   /** 出口预算说明后缀：阈值可配置（设置·上下文与限额展示默认值），工具描述只保留语义不重复数字；
@@ -907,6 +910,7 @@ export function builtinTools(
   }
 
   if (ask !== undefined) tools.push(makeAskQuestionTool(ask));
+  if (surfaceCall !== undefined) tools.push(makeSurfaceCallTool(surfaceCall));
 
 /** ask_question 工具工厂(AskQuestion 线 T2;子智能体路由抽出单点):问询即用户交互通道本身
  *  (规格 D1:零 IO 副作用,manual/plan 免审批沿安全链 ask_question 分支);入参钳制与观察文案单点在此,

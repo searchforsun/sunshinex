@@ -73,6 +73,8 @@ export interface SessionLifecycleIo {
    *  按 sessionId 产出活实例枚举/投递出口（daemon 会话表+域容器）——create/attach 构造
    *  SessionRuntime 时按当次 id 取值透传；缺席=两件工具不注册 */
   readonly sunxPeersFor?: (sessionId: string) => SunxPeersSeam;
+  /** surface_call 接缝工厂：按 sessionId 产出 A2UI agent→renderer RPC 出口（daemon 注入；TUI/CLI 缺席=工具不注册） */
+  readonly surfaceCallFor?: (sessionId: string) => import('../types').SurfaceCallSeam;
   /** 远程连接池：`ssh://` root 的会话在构造期经
    *  backendForRoot(root, pool) 解析执行后端（SshBackend——host 未连接即确定失败,不静默回退
    *  本地执行）；缺席=远程 root 建会话直接拒（daemon 级装配面,测试注假池） */
@@ -252,6 +254,7 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
     ...(opts?.groupId !== undefined ? { groupId: opts.groupId } : {}),
     ...(opts?.channelMeta !== undefined ? { channelMeta: opts.channelMeta } : {}),
     ...(io.channelSendFor !== undefined ? { channelSend: io.channelSendFor(id) } : {}),
+    ...(io.surfaceCallFor !== undefined ? { surfaceCall: io.surfaceCallFor(id) } : {}),
     // 域绑定：dataDir=域——持久化数据面全落域,handler 寻址走 dataDir 外窥
     ...(domainDir !== undefined ? { dataDir: domainDir } : {}),
     ...(io.scheduleCreate !== undefined
@@ -595,6 +598,7 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
     ...(io.schedulesFor !== undefined ? { schedulesFor: io.schedulesFor } : {}),
     ...(io.channelSendFor !== undefined ? { channelSend: io.channelSendFor(id) } : {}),
     ...(io.sunxPeersFor !== undefined ? { sunxPeers: io.sunxPeersFor(id) } : {}),
+    ...(io.surfaceCallFor !== undefined ? { surfaceCall: io.surfaceCallFor(id) } : {}),
     // 执行后端（Task 6）：远程壳=解析好的 SshBackend;本地=缺席零变化
     ...(backend !== undefined ? { backend } : {}),
     mintPid: io.mintPid,

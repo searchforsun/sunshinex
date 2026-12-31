@@ -1155,4 +1155,28 @@ describe('D124 GET 网络层瞬断重试(connection fetchGet 单点)', () => {
     ws.onmessage?.({ data: '{"kind":"ready"}' });
     expect(got).toEqual(['{"kind":"ready"}']);
   });
+
+  it('surface-rpc 帧：校验形态后路由到 onSurfaceRpc 回调（坏载荷忽略）', async () => {
+    const got: unknown[] = [];
+    conn = createConnection({
+      baseUrl: 'http://127.0.0.1:7788/',
+      token: 'tok-1',
+      onEvent: () => {},
+      onReset: () => {},
+      onSurfaceRpc: (f) => { got.push(f); },
+    });
+    last().openNow();
+    const ws = last();
+    ws.onmessage?.({ data: JSON.stringify({ kind: 'surface-rpc', requestId: 'r1', sessionId: 's1', surfaceId: 'surf', callFunction: { '@call': 'fmt', catalogId: 'cat', args: { value: 'x' } }, timeoutMs: 1000 }) });
+    ws.onmessage?.({ data: JSON.stringify({ kind: 'surface-rpc', requestId: '', sessionId: 's1', surfaceId: 'surf', callFunction: { '@call': 'fmt', args: {} }, timeoutMs: 1000 }) });
+    await flush();
+    expect(got).toEqual([{
+      kind: 'surface-rpc',
+      requestId: 'r1',
+      sessionId: 's1',
+      surfaceId: 'surf',
+      callFunction: { '@call': 'fmt', catalogId: 'cat', args: { value: 'x' } },
+      timeoutMs: 1000,
+    }]);
+  });
 });

@@ -14,6 +14,8 @@ import { writeJsonAtomic } from '../catalog/io';
 import { workspaceHiddenFile } from './workspace-handlers';
 import { pullRemoteConfig } from './remote-config';
 import { isRemoteRoot } from '../config/root-scheme';
+import type { SurfaceRpcBroker } from './surface-rpc';
+import type { SurfaceAgentFunctionRegistry } from './surface-agent-functions';
 
 /** sidecar 问询墙钟上限（fork/ask 旁车一次性调用，与主链长任务预算解耦） */
 const FORK_ABORT_TIMEOUT_MS = 180_000;
@@ -59,6 +61,10 @@ export interface SessionHandlerIo {
   resolveAsk(pid: string, answer: AskUserAnswer): boolean;
   /** plan 审批回执路由（阶段三 spec §5.1,沿既有审批路由同形）：decision={approved,feedback?} */
   resolvePlanApproval(pid: string, decision: { approved: boolean; feedback?: string }): boolean;
+  /** A2UI surface_call RPC 挂起表（daemon 注入；缺席=端点 503） */
+  surfaceRpcBroker?: SurfaceRpcBroker;
+  /** A2UI renderer→agent 宿主函数注册表（daemon 注入；缺席=INVALID_FUNCTION_CALL） */
+  surfaceAgentFunctions?: SurfaceAgentFunctionRegistry;
 }
 
 /** 图片附件常量/校验单源在 src/images.ts（serve HTTP 面与 TUI 剪贴板面共用；本件只作消费方） */
@@ -170,6 +176,79 @@ export async function handleSteer(io: SessionHandlerIo, req: http.IncomingMessag
   if (session === undefined) return;
   session.steer(text, imgs.images, undefined, sa.value);
   io.send(res, 200, { ok: true });
+}
+
+/** POST /session/:id/surface-rpc/:requestId：GUI renderer 函数回执（未知/过期 404、重复 409、坏形 400）。 */
+export async function handleSurfaceRpcReceipt(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string, requestId: string): Promise<void> {
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  if (io.surfaceRpcBroker === undefined) {
+    io.send(res, 503, { error: 'surface-rpc broker unavailable' });
+    return;
+  }
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) {
+    io.send(res, parsed.status, { error: parsed.error });
+    return;
+  }
+  const r = io.surfaceRpcBroker.settle(session.id, requestId, parsed.body);
+  io.send(res, r.status, r.body);
+}
+
+/** POST /session/:id/surface-agent-call：renderer→agent 宿主函数调用代理（注册表执行/参数与权限校验）。 */
+export async function handleSurfaceAgentCall(io: SessionHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+  const session = io.sessionFor(res, id);
+  if (session === undefined) return;
+  const parsed = await io.readJson(req);
+  if (!parsed.ok) {
+    io.send(res, parsed.status, { error: parsed.error });
+    return;
+  }
+  const body = parsed.body;
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    io.send(res, 400, { error: 'INVALID_ARG: body must be a JSON object' });
+    return;
+  }
+  const b = body as Record<string, unknown>;
+  if (Object.keys(b).some((k) => k !== 'requestId' && k !== 'surfaceId' && k !== 'callFunction' && k !== 'userActivated')) {
+    io.send(res, 400, { error: 'INVALID_ARG: unknown field in surface-agent-call body' });
+    return;
+  }
+  const requestId = typeof b.requestId === 'string' && b.requestId !== '' ? b.requestId : null;
+  const surfaceId = typeof b.surfaceId === 'string' && b.surfaceId !== '' ? b.surfaceId : null;
+  const cf = b.callFunction;
+  if (requestId === null || surfaceId === null || typeof cf !== 'object' || cf === null || Array.isArray(cf)) {
+    io.send(res, 400, { error: 'INVALID_ARG: requestId, surfaceId and callFunction are required' });
+    return;
+  }
+  const c = cf as Record<string, unknown>;
+  if (Object.keys(c).some((k) => k !== '@call' && k !== 'catalogId' && k !== 'args')) {
+    io.send(res, 400, { error: 'INVALID_ARG: unknown field in callFunction' });
+    return;
+  }
+  const fnName = typeof c['@call'] === 'string' && c['@call'] !== '' ? c['@call'] : null;
+  const catalogId = typeof c.catalogId === 'string' && c.catalogId !== '' ? c.catalogId : null;
+  const args = typeof c.args === 'object' && c.args !== null && !Array.isArray(c.args) ? (c.args as Record<string, unknown>) : null;
+  if (fnName === null || catalogId === null || args === null) {
+    io.send(res, 400, { error: 'INVALID_ARG: callFunction requires @call, catalogId and an args object' });
+    return;
+  }
+  if (b.userActivated !== undefined && typeof b.userActivated !== 'boolean') {
+    io.send(res, 400, { error: 'INVALID_ARG: userActivated must be boolean' });
+    return;
+  }
+  const registry = io.surfaceAgentFunctions;
+  if (registry === undefined) {
+    io.send(res, 200, { ok: false, error: { code: 'INVALID_FUNCTION_CALL', message: `Agent function not available: ${catalogId} / ${fnName}` } });
+    return;
+  }
+  const result = await registry.call(catalogId, fnName, args, {
+    sessionId: session.id,
+    surfaceId,
+    requestId,
+    ...(typeof b.userActivated === 'boolean' ? { userActivated: b.userActivated } : {}),
+  });
+  io.send(res, 200, result);
 }
 
 /** reset 处理：中止在跑 run + 换新运行时 + 清投影/转录/缓冲，

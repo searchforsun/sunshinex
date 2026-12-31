@@ -8,6 +8,7 @@ import { safeDecode } from './daemon-static';
 import type { PtyManager } from './pty';
 import { consumerCookieOf, cookieTokenOf, isTunnelRequest } from './expose';
 import { VOICE_STREAM_PATH } from './voice-stream';
+import type { SurfaceRpcFrame } from './surface-rpc';
 
 /** WS 保活节拍：30s 一 ping；pong 静默超 60s 即 terminate（close 事件统一清理） */
 const PING_INTERVAL_MS = 30_000;
@@ -98,6 +99,8 @@ interface WsHubDeps {
   /** 消费端 WS 退场回调（D119 批3）：带 consumer 身份的连接关闭即触发——daemon 出真值帧
    *  （存活 WS 归零→false），「手机未连接」不再滞留旧值 */
   readonly onConsumerDisconnected?: () => void;
+  /** 聚焦会话的最后一条连接断开（surface-rpc 挂起调用随之 SURFACE_RPC_DISCONNECTED） */
+  readonly onSurfaceRpcClientLost?: (sessionIds: string[]) => void;
   /** /voice-stream 真流式语音连接面（voice-stream.ts 工厂）：upgrade 按路径委托——
    *  (ws, root 查询参数选带)。协议与事件面/pty 完全不同（二进制音频上行/partial-final 下行），
    *  不分支会串协议（pty 分支同律）；连接不入广播面与心跳簿记（录音会话短生命周期） */
@@ -206,6 +209,30 @@ export class WsHub {
     if (st !== undefined && frame.kind === 'event' && !passesFocusFilter(st.focusSet, frame)) return;
     if (st !== undefined && st.batch && frame.kind === 'event') this.enqueueBatch(ws, st, frame);
     else ws.send(JSON.stringify(frame));
+  }
+
+  /** surface-rpc 帧定向投递：只发 focusSet 显式含目标会话的存活连接（多连接广播，先答者胜）。 */
+  sendSurfaceRpc(sessionId: string, frame: SurfaceRpcFrame): number {
+    const json = JSON.stringify(frame);
+    let sent = 0;
+    for (const [ws, st] of this.wsClients) {
+      if (ws.readyState !== 1) continue;
+      if (st.focusSet === null || !st.focusSet.has(sessionId)) continue;
+      try {
+        ws.send(json);
+        sent += 1;
+      } catch {
+        /* 死连接由 close 清理 */
+      }
+    }
+    return sent;
+  }
+
+  private hasFocused(sessionId: string): boolean {
+    for (const [ws, st] of this.wsClients) {
+      if (ws.readyState === 1 && st.focusSet !== null && st.focusSet.has(sessionId)) return true;
+    }
+    return false;
   }
 
   /** WS 面装配：http server 'upgrade' → 鉴权双形态（§4.3 Bearer 头，G2 增补浏览器路径
@@ -328,6 +355,10 @@ export class WsHub {
     if (st !== undefined && st.timer !== null) clearTimeout(st.timer);
     this.wsClients.delete(ws);
     if (st !== undefined && st.consumer !== undefined) this.deps.onConsumerDisconnected?.();
+    if (st !== undefined && st.focusSet !== null) {
+      const lost = [...st.focusSet].filter((sid) => !this.hasFocused(sid));
+      if (lost.length > 0) this.deps.onSurfaceRpcClientLost?.(lost);
+    }
   }
 
   /** pty 专用 WS 连接生命周期（G8b T3，帧协议逐字 spec §终端目录）：

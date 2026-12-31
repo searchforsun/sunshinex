@@ -69,6 +69,21 @@ export interface SurfaceActionPayload {
   dataModel?: { surfaceId: string; dataModel: unknown };
 }
 
+/** A2UI renderer 函数/agent 函数同步 RPC 结果（daemon↔GUI 共享形） */
+export type SurfaceCallResult =
+  | { ok: true; value: unknown }
+  | { ok: false; error: { code: string; message: string } };
+
+/** surface_call 工具注入 seam（daemon 会话按 sessionId 绑定）：agent→renderer 函数执行 */
+export interface SurfaceCallSeam {
+  callRendererFunction(
+    surfaceId: string,
+    callFunction: string,
+    catalogId: string | undefined,
+    args: Record<string, unknown>,
+  ): Promise<SurfaceCallResult>;
+}
+
 /** 用户穿插行（GUI/TUI 提交与等待队列共载形）：text 正文；images 随行图片附件。
  *  图片一律 dataURL 形态（`data:image/<fmt>;base64,<b64>`，上限 8 张）——自 HTTP 提交面起原样贯穿
  *  转录条目/链 task 行/wire image_url 块，任何一层不再二次转码。

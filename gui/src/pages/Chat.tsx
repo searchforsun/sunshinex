@@ -797,8 +797,19 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** G14.213 欢迎页接力取用(ref 跳板,声明前置于事件 hook):恒取最新 submitText */
   submitTextRef.current = submitText;
   const surfaceHost = useMemo(
-    () => createChatSurfaceHost(submitPlainText, onOpError),
-    [submitPlainText, onOpError],
+    () => createChatSurfaceHost(submitPlainText, onOpError, {
+      callAgentFunction: async (input) => {
+        if (typeof conn.callSurfaceAgentFunction !== 'function') {
+          return { ok: false, error: { code: 'SURFACE_UNAVAILABLE', message: 'Surface agent functions are unavailable in this host' } };
+        }
+        try {
+          return await conn.callSurfaceAgentFunction(sessionId, input);
+        } catch (err) {
+          return { ok: false, error: { code: 'SURFACE_RPC_ERROR', message: err instanceof Error ? err.message : String(err) } };
+        }
+      },
+    }),
+    [submitPlainText, onOpError, conn, sessionId],
   );
   // 编辑卡 resend 展开跳板:名称→id(名称插入口径,编辑卡键面/点击面同插名称——
   // 不还原则模型收裸名称,主链契约破坏;D85 与 submitText 同序) → @短写 → 片段

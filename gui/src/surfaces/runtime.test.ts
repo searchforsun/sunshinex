@@ -23,7 +23,7 @@ describe('SurfaceRuntime (A2UI v1.0 adapter)', () => {
   it('rejects invalid JSON, unsupported envelopes and returns errors', () => {
     const runtime = makeRuntime();
     expect(runtime.applyLine('not-json')?.code).toBe('INVALID_JSON');
-    expect(runtime.applyLine(JSON.stringify({ version: '1.0', callRendererFunction: { functionCallId: 'f', callFunction: { '@call': 'x' } } }))?.code).toBe('UNSUPPORTED_MESSAGE');
+    expect(runtime.applyLine(JSON.stringify({ version: '1.0', unknownEnvelope: { x: 1 } }))?.code).toBe('UNSUPPORTED_MESSAGE');
     const dup = runtime.applyLine(JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: basicCatalog.id } }));
     expect(dup).toBeNull();
     expect(runtime.applyLine(JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: basicCatalog.id } }))).not.toBeNull();
@@ -34,7 +34,7 @@ describe('SurfaceRuntime (A2UI v1.0 adapter)', () => {
     const onError = vi.fn();
     const runtime = makeRuntime(onError);
     runtime.applyLine(JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: basicCatalog.id } }));
-    const warning = runtime.applyLine(JSON.stringify({ version: '1.0', agentFunctionResponse: { functionCallId: 'f', result: {} } }));
+    const warning = runtime.applyLine(JSON.stringify({ version: '1.0', unknownEnvelope: { x: 1 } }));
     expect(warning?.code).toBe('UNSUPPORTED_MESSAGE');
     expect(runtime.applyLine(JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'Still here' }] } }))).toBeNull();
     expect(runtime.getSurfaces()).toHaveLength(1);

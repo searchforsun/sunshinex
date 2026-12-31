@@ -84,7 +84,7 @@ describe('SurfaceBlockController', () => {
     const ctrl = new SurfaceBlockController(opts);
     const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's1', catalogId: basicCatalog.id } });
     const components = JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's1', components: [{ id: 'root', component: 'Text', text: 'Hi' }] } });
-    const unsupported = JSON.stringify({ version: '1.0', callRendererFunction: { functionCallId: 'f', callFunction: { '@call': 'x' } } });
+    const unsupported = JSON.stringify({ version: '1.0', unknownEnvelope: { x: 1 } });
     ctrl.feed([create, unsupported, components].join('\n'), false);
     const snap = ctrl.getSnapshot();
     expect(snap.fatal).toBe(false);
@@ -96,7 +96,7 @@ describe('SurfaceBlockController', () => {
 
   it('keeps consuming after a nonfatal unsupported envelope during streaming', () => {
     const ctrl = new SurfaceBlockController(opts);
-    const unsupported = JSON.stringify({ version: '1.0', agentFunctionResponse: { functionCallId: 'f', result: {} } });
+    const unsupported = JSON.stringify({ version: '1.0', unknownEnvelope: { x: 1 } });
     const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's1', catalogId: basicCatalog.id } });
     ctrl.feed(`${unsupported}\n${create}`, true);
     const snap = ctrl.getSnapshot();

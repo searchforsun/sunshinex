@@ -62,7 +62,7 @@ import type {
   WorkspaceRow,
 } from './connection-types';
 import type { RestorePlan, RewindResult, RewindTarget } from './connection-types';
-import type { SessionEvent, SurfaceActionPayload } from '../../src/types';
+import type { SessionEvent, SurfaceActionPayload, SurfaceCallResult } from '../../src/types';
 import type { ConnectionState } from './connection-types';
 
 /** 通道面视图类型（channels Task 11）：形状镜像 serve 侧 channels/model.ts 实裁
@@ -418,6 +418,18 @@ export interface Connection {
   sessionSubmit(id: string, goal: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<{ compacting?: boolean }>;
   /** POST /session/:id/steer {text}：运行中插话（排队语义）；HTTP 失败抛错（消息含 status）；images/surfaceAction 同 submit */
   sessionSteer(id: string, text: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<void>;
+  /** POST /session/:id/surface-rpc/:requestId：A2UI agent→renderer 函数回执 */
+  surfaceRpcReceipt(id: string, requestId: string, result: SurfaceCallResult): Promise<void>;
+  /** POST /session/:id/surface-agent-call：A2UI renderer→agent 宿主函数调用 */
+  callSurfaceAgentFunction(
+    id: string,
+    input: {
+      requestId: string;
+      surfaceId: string;
+      callFunction: { '@call': string; catalogId: string; args: Record<string, unknown> };
+      userActivated?: boolean;
+    },
+  ): Promise<SurfaceCallResult>;
   /** POST /session/:id/interrupt：中止在跑 run（无在跑 409） */
   sessionInterrupt(id: string): Promise<void>;
   sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }>;

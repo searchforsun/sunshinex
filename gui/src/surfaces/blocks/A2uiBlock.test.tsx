@@ -178,7 +178,7 @@ describe('A2uiBlock', () => {
     const md = [
       '```a2ui',
       JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: A2UI_BASIC_CATALOG_ID } }),
-      JSON.stringify({ version: '1.0', callRendererFunction: { functionCallId: 'f', callFunction: { '@call': 'x' } } }),
+      JSON.stringify({ version: '1.0', unknownEnvelope: { x: 1 } }),
       JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'Still usable' }] } }),
       '```',
     ].join('\n');

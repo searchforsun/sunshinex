@@ -1,11 +1,13 @@
 import type { ActionPayload, Catalog, ComponentApi, FunctionImplementation, SurfaceModel } from '@a2ui/web_core';
 import type { ReactCatalogComponent } from '@a2ui/react';
 import { LruMap } from '../lru-map';
+import { randomUuid } from '../../../src/ids';
+import type { SurfaceCallResult } from '../../../src/types';
 import { JsonlLineBuffer } from './jsonl';
 import { salvageUpdateComponents } from './draft-salvage';
 import { SURFACE_LIMITS } from './limits';
 import type { SurfaceErrorInfo, SurfaceOrigin } from './protocol';
-import { createSurfaceRuntime, toActionEnvelope, type SurfaceRuntime } from './runtime';
+import { createSurfaceRuntime, toActionEnvelope, type SurfaceAgentFunctionCall, type SurfaceRuntime } from './runtime';
 import type { SurfaceBlockBridge } from './block-controller';
 
 export interface SurfaceBlockView {
@@ -54,6 +56,7 @@ export class SurfaceManager {
   private pendingAction = false;
   private suppressErrors = false;
   private errorBlock: BlockFeed | undefined;
+  private disposed = false;
 
   constructor(opts: SurfaceManagerOptions) {
     this.catalogs = opts.catalogs;
@@ -71,7 +74,63 @@ export class SurfaceManager {
         this.errorBlock.errors.push(err);
       },
       onSurfaceListChange: () => this.emit(),
+      onAgentFunctionCall: (call) => this.handleAgentFunctionCall(call),
     });
+  }
+
+  /** renderer→agent 函数调用：经宿主桥 POST /session/:id/surface-agent-call，结果回灌 agentFunctionResponse。 */
+  private handleAgentFunctionCall(call: SurfaceAgentFunctionCall): void {
+    void (async () => {
+      let result: SurfaceCallResult;
+      const callAgentFunction = this.bridge.callAgentFunction;
+      if (callAgentFunction === undefined) {
+        result = { ok: false, error: { code: 'SURFACE_UNAVAILABLE', message: 'No GUI surface agent function host is connected' } };
+      } else {
+        try {
+          result = await callAgentFunction({
+            requestId: randomUuid(),
+            surfaceId: call.surfaceId,
+            callFunction: call.callFunction,
+          });
+        } catch (err) {
+          result = { ok: false, error: { code: 'SURFACE_RPC_ERROR', message: err instanceof Error ? err.message : String(err) } };
+        }
+      }
+      if (this.disposed) return;
+      const message = {
+        version: '1.0',
+        agentFunctionResponse: {
+          functionCallId: call.functionCallId,
+          ...(result.ok ? { value: result.value } : { error: result.error }),
+        },
+      };
+      const prevSuppress = this.suppressErrors;
+      const prevBlock = this.errorBlock;
+      this.suppressErrors = true;
+      this.errorBlock = undefined;
+      try {
+        this.runtime.applyLine(JSON.stringify(message));
+      } finally {
+        this.suppressErrors = prevSuppress;
+        this.errorBlock = prevBlock;
+      }
+    })();
+  }
+
+  /** agent→renderer 同步函数执行（WS surface-rpc 帧目标）。 */
+  executeRendererFunction(
+    surfaceId: string,
+    call: { callFunction: string; catalogId?: string; args?: Record<string, unknown> },
+  ): Promise<SurfaceCallResult> {
+    return this.runtime.executeRendererFunction(surfaceId, call);
+  }
+
+  hasSurface(surfaceId: string): boolean {
+    return this.runtime.getSurfaces().some((surface) => surface.id === surfaceId);
+  }
+
+  originSessionId(): string | undefined {
+    return this.baseOrigin.sessionId;
   }
 
   private emit(): void {
@@ -419,6 +478,7 @@ export class SurfaceManager {
   };
 
   dispose(): void {
+    this.disposed = true;
     this.runtime.dispose();
     this.listeners.clear();
     this.blocks.clear();
@@ -461,4 +521,15 @@ export function surfaceManagerStoreSize(): number {
 export function resetSurfaceManagerStoreForTest(): void {
   for (const [, manager] of managers.entries()) manager.dispose();
   managers.clear();
+}
+
+/** WS surface-rpc 帧路由：按 sessionId + surfaceId 找活跃会话管理器（优先含目标 surface 者）。 */
+export function findSurfaceManagerForRpc(sessionId: string, surfaceId: string): SurfaceManager | undefined {
+  let fallback: SurfaceManager | undefined;
+  for (const [, manager] of managers.entries()) {
+    if (manager.originSessionId() !== sessionId) continue;
+    if (manager.hasSurface(surfaceId)) return manager;
+    fallback ??= manager;
+  }
+  return fallback;
 }
