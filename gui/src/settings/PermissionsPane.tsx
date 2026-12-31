@@ -223,7 +223,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
     <section className="sx-settings-form sx-settings-body" aria-label={`settings pane ${title}`}>
       <h2>{title}</h2>
       {(scopeConn !== undefined || onCreateInChat !== undefined) && (
-        <div className="sx-perms-scope">
+        <div className="sx-res-toolbar">
           {scopeConn !== undefined && <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />}
           {onCreateInChat !== undefined && (
             <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Customize in chat', '在会话中定制')} onClick={onCreateInChat}>
@@ -241,8 +241,15 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
             <div className="sx-card-head">
               <span className="sx-card-title">{t('Permission modes', '权限模式')}</span>
             </div>
-            <p className="sx-perms-note">{t('Switch modes in the chat composer. These rules apply to every mode.', '在对话输入框切换权限模式；以下为各模式的生效规则。')}</p>
             <div className="sx-card-rows">
+              <div className="sx-setting-row">
+                <div className="sx-setting-main">
+                  <div className="sx-setting-title">
+                    <span className="sx-setting-label">{t('How to switch', '切换方式')}</span>
+                  </div>
+                  <p className="sx-setting-desc">{t('Chosen in the chat composer; the rules for each mode are below', '在对话输入框切换；以下为各模式的生效规则')}</p>
+                </div>
+              </div>
               {MODE_ROWS.map((m) => (
                 <div key={m.id} className="sx-setting-row">
                   <div className="sx-setting-main">
@@ -256,11 +263,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
             </div>
           </div>
           <SecurityFences conn={conn} root={root} view={view} onReload={() => { load(); }} />
-          <div className="sx-card sx-settings-card" aria-label={t('Rules & folders', '规则与目录')}>
-            <div className="sx-card-head">
-              <span className="sx-card-title">{t('Rules & folders', '规则与目录')}</span>
-            </div>
-            <div className="sx-perms-cols">
+          <div className="sx-perms-cols">
             {PERM_LEVELS.map((level) => {
               const editable = canWrite(level);
               return (
@@ -385,11 +388,10 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                 </div>
               );
             })}
-            </div>
-            <p className="sx-perms-note">
-              {t('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.', '命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。')}
-            </p>
           </div>
+          <p className="sx-perms-note">
+            {t('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.', '命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。')}
+          </p>
         </>
       )}
       {actionError !== '' && <p className="home-error" role="alert">{actionError}</p>}

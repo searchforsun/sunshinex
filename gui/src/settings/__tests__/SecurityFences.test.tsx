@@ -62,8 +62,7 @@ describe('安全与权限页：安全围栏按 OS 生效项展示与文案', () 
     expect(screen.getByText('工作区编辑')).toBeDefined();
     expect(screen.getByText('完全访问')).toBeDefined();
     expect(screen.getByText('未拒绝的操作自动放行；仍受「拒绝」规则、命令沙箱、文件隔离和读取审批约束；网络策略不生效')).toBeDefined();
-    // 规则说明在规则与目录卡内
-    expect(screen.getByText('规则与目录')).toBeDefined();
+    // 规则说明在规则列下方
     expect(screen.getByText('命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。')).toBeDefined();
     // 在会话中定制钮
     const btn = screen.getByRole('button', { name: '在会话中定制' });
