@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MdBlockDraftContext, MdBlockScopeContext, type MdBlockScope } from '../../pages/chat/md-blocks';
 import { mdComponentsPlain, renderMdCached } from '../../pages/chat/md-render';
 import { streamMdBlocks } from '../../pages/chat/stream-md';
@@ -11,6 +11,8 @@ import { ChatEntryView } from '../../pages/chat/EntryViews';
 import type { ChatEntry } from '../../chat-reducer';
 
 setLanguage('en');
+// 全量并行跑时 lazy A2UI chunk 首次导入可能超过默认 1s asyncUtilTimeout；放宽等待而不改断言。
+configure({ asyncUtilTimeout: 5000 });
 
 const surface = (text: string): string => [
   '```a2ui',
