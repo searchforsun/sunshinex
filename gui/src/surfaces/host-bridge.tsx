@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { t } from '../i18n';
 import { openExternalUrl } from '../ui-util';
 import { actionToUserMessage } from './action-text';
-import { A2UI_BASIC_CATALOG_ID, type A2uiActionEnvelope, type SurfaceDataModelPayload, type SurfaceOrigin } from './protocol';
+import { A2UI_SUPPORTED_CATALOG_IDS, type A2uiActionEnvelope, type SurfaceDataModelPayload, type SurfaceOrigin } from './protocol';
 
 export interface SurfaceHostBridge {
   readonly readOnly: boolean;
@@ -18,7 +18,7 @@ function isHttpUrl(url: string): boolean {
 
 export const SURFACE_HOST_DEFAULT: SurfaceHostBridge = {
   readOnly: true,
-  supportedCatalogIds: [A2UI_BASIC_CATALOG_ID],
+  supportedCatalogIds: A2UI_SUPPORTED_CATALOG_IDS,
   submitAction: async () => {
     throw new Error(t('Interactive actions are unavailable here', '此处不可执行交互动作'));
   },
@@ -30,7 +30,7 @@ export const SURFACE_HOST_DEFAULT: SurfaceHostBridge = {
 export function createChatSurfaceHost(submitText: (text: string) => Promise<void>, onError?: (err: unknown) => void): SurfaceHostBridge {
   return {
     readOnly: false,
-    supportedCatalogIds: [A2UI_BASIC_CATALOG_ID],
+    supportedCatalogIds: A2UI_SUPPORTED_CATALOG_IDS,
     async submitAction({ action, dataModel }) {
       await submitText(actionToUserMessage(action, dataModel));
     },

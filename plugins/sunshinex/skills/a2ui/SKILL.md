@@ -72,12 +72,24 @@ Functions (call with `{"@call": "<name>", "args": {...}}`, args can be literals 
 - `pluralize {value, zero?, one?, two?, few?, many?, other?}`
 - Validation: `required {value}`, `regex {value, pattern}`, `length {value, min?, max?}`, `numeric {value, min?, max?}`, `email {value}`
 - Logic: `and {values}`, `or {values}`, `not {value}`
+- `@index {offset?}`: current list template index (0-based; optional integer offset)
 - `openUrl {url}` (http/https only; local side effect from `action.functionCall`)
 
 Common patterns:
 - Local computation: bind input values to `/data` paths; render derived text with `formatString`/`formatNumber`; edits stay local and never call the model.
 - Button actions: resolve bound values into `context`; set `userMessage` so the click becomes a normal user turn. `action.functionCall` is only for local functions such as `openUrl`.
 - Validation: `{"@checks":[{"condition":{"@call":"required","args":{"value":{"@path":"/name"}}},"message":"Required"}]}`.
+
+## Sunshinex Catalog (Chart / Table)
+
+For charts or tables use catalogId `urn:sunshinex:catalog:sunshinex:v1` on `createSurface`. This catalog is a superset: it contains all 18 Basic Catalog components and 14 functions plus:
+- `Chart`: `categories` (`DynamicStringList`: literal strings or `{"@path":"/labels"}`), `series` (array of `{name, values}`; `values` is a literal number array or a binding like `{"@path":"/values"}`), optional `chartType` (`line|bar`, default `line`), `title`.
+- `Table`: `columns` (array of `{key, label?}`), `rows` (literal array of row objects or `{"@path":"/rows"}`), optional `caption`.
+
+```a2ui
+{"version":"1.0","createSurface":{"surfaceId":"sales","catalogId":"urn:sunshinex:catalog:sunshinex:v1","dataModel":{"labels":["Q1","Q2","Q3"],"values":[12,18,25],"rows":[{"name":"A","total":12},{"name":"B","total":18}]}}}
+{"version":"1.0","updateComponents":{"surfaceId":"sales","components":[{"id":"root","component":"Column","children":["chart","table"]},{"id":"chart","component":"Chart","title":"Quarterly sales","chartType":"bar","categories":{"@path":"/labels"},"series":[{"name":"Sales","values":{"@path":"/values"}}]},{"id":"table","component":"Table","caption":"Details","columns":[{"key":"name","label":"Name"},{"key":"total","label":"Total"}],"rows":{"@path":"/rows"}}]}}
+```
 
 ## Example: quote calculator with local computation
 

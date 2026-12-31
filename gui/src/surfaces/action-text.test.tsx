@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { actionToUserMessage } from './action-text';
 import { SURFACE_HOST_DEFAULT, createChatSurfaceHost, hostOfSurface, registerSurfaceHost } from './host-bridge';
-import { A2UI_BASIC_CATALOG_ID, type A2uiActionEnvelope, type SurfaceOrigin } from './protocol';
+import { A2UI_SUPPORTED_CATALOG_IDS, type A2uiActionEnvelope, type SurfaceOrigin } from './protocol';
 
 const origin: SurfaceOrigin = { entryKey: 'e1', blockKey: 'e1:0', sessionId: 's1', viewScope: 'v1' };
 const envelope: A2uiActionEnvelope = {
@@ -37,7 +37,7 @@ describe('A2UI action -> user turn text', () => {
     const submit = vi.fn(async (_text: string) => {});
     const bridge = createChatSurfaceHost(submit);
     expect(bridge.readOnly).toBe(false);
-    expect(bridge.supportedCatalogIds).toEqual([A2UI_BASIC_CATALOG_ID]);
+    expect(bridge.supportedCatalogIds).toEqual(A2UI_SUPPORTED_CATALOG_IDS);
     await bridge.submitAction({ origin, action: envelope });
     expect(submit).toHaveBeenCalledTimes(1);
     const sent = submit.mock.calls[0]![0];
