@@ -78,9 +78,21 @@ export const SUNSHINE_LAYOUT_COMPONENTS = [
   }),
   basicImpl(ModalApi, ({ props, buildChild, accessibilityRef }) => {
     const [open, setOpen] = useState(false);
+    const activate = (): void => setOpen(true);
     return (
       <div className="sx-a2ui-modal" style={weightStyle(props.weight)}>
-        <div className="sx-a2ui-modal-trigger" onClick={() => setOpen(true)}>
+        <div
+          className="sx-a2ui-modal-trigger"
+          role="button"
+          tabIndex={0}
+          aria-haspopup="dialog"
+          onClick={activate}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            activate();
+          }}
+        >
           {renderChild(buildChild, props.trigger)}
         </div>
         {open ? (

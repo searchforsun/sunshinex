@@ -63,6 +63,32 @@ describe('SurfaceBlockController', () => {
     ctrl.dispose();
   });
 
+  it('treats unsupported envelopes as nonfatal warnings and keeps existing surfaces usable', () => {
+    const ctrl = new SurfaceBlockController(opts);
+    const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's1', catalogId: basicCatalog.id } });
+    const components = JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's1', components: [{ id: 'root', component: 'Text', text: 'Hi' }] } });
+    const unsupported = JSON.stringify({ version: '1.0', callRendererFunction: { functionCallId: 'f', callFunction: { '@call': 'x' } } });
+    ctrl.feed([create, unsupported, components].join('\n'), false);
+    const snap = ctrl.getSnapshot();
+    expect(snap.fatal).toBe(false);
+    expect(snap.errors.map((e) => e.code)).toContain('UNSUPPORTED_MESSAGE');
+    expect(snap.surfaces).toHaveLength(1);
+    expect(snap.surfaces[0]!.componentsModel.size).toBe(1);
+    ctrl.dispose();
+  });
+
+  it('keeps consuming after a nonfatal unsupported envelope during streaming', () => {
+    const ctrl = new SurfaceBlockController(opts);
+    const unsupported = JSON.stringify({ version: '1.0', agentFunctionResponse: { functionCallId: 'f', result: {} } });
+    const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's1', catalogId: basicCatalog.id } });
+    ctrl.feed(`${unsupported}\n${create}`, true);
+    const snap = ctrl.getSnapshot();
+    expect(snap.fatal).toBe(false);
+    expect(snap.errors.map((e) => e.code)).toContain('UNSUPPORTED_MESSAGE');
+    expect(snap.surfaces).toHaveLength(1);
+    ctrl.dispose();
+  });
+
   it('invokes bridge.submitAction for actions and toggles pendingAction', async () => {
     let resolve!: () => void;
     const submit = vi.fn(() => new Promise<void>((r) => { resolve = r; }));

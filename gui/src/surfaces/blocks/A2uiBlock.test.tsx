@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MdBlockDraftContext, MdBlockScopeContext } from '../../pages/chat/md-blocks';
+import { MdBlockDraftContext, MdBlockScopeContext, type MdBlockScope } from '../../pages/chat/md-blocks';
 import { mdComponentsPlain, renderMdCached } from '../../pages/chat/md-render';
+import { streamMdBlocks } from '../../pages/chat/stream-md';
 import { registerA2uiBlock } from './register';
 import { resetSurfaceBlockStoreForTest } from '../runtime-store';
 import { A2UI_BASIC_CATALOG_ID } from '../protocol';
 import { setLanguage } from '../../i18n';
+import { ChatEntryView } from '../../pages/chat/EntryViews';
+import type { ChatEntry } from '../../chat-reducer';
 
 setLanguage('en');
 
@@ -16,14 +19,26 @@ const surface = (text: string): string => [
   '```',
 ].join('\n');
 
-function renderMd(md: string, draft = false) {
+const textFieldFence = (surfaceId: string, initial: string): string => [
+  '```a2ui',
+  JSON.stringify({ version: '1.0', createSurface: { surfaceId, catalogId: A2UI_BASIC_CATALOG_ID } }),
+  JSON.stringify({ version: '1.0', updateComponents: { surfaceId, components: [{ id: 'root', component: 'TextField', label: 'Name', value: { '@path': '/name' } }] } }),
+  JSON.stringify({ version: '1.0', updateDataModel: { surfaceId, path: '/name', value: initial } }),
+  '```',
+].join('\n');
+
+function renderScopedMd(md: string, scope: MdBlockScope, draft = false) {
   return render(
-    <MdBlockScopeContext.Provider value={{ entryKey: 'e1', viewScope: 'v1' }}>
+    <MdBlockScopeContext.Provider value={scope}>
       <MdBlockDraftContext.Provider value={draft}>
         {renderMdCached(md, mdComponentsPlain)}
       </MdBlockDraftContext.Provider>
     </MdBlockScopeContext.Provider>,
   );
+}
+
+function renderMd(md: string, draft = false) {
+  return renderScopedMd(md, { entryKey: 'e1', viewScope: 'v1' }, draft);
 }
 
 afterEach(() => resetSurfaceBlockStoreForTest());
@@ -64,6 +79,20 @@ describe('A2uiBlock', () => {
     expect(container.querySelector('pre code')?.textContent).toContain('not-json');
   });
 
+  it('warns inline on unsupported envelopes and keeps the surface usable', async () => {
+    registerA2uiBlock();
+    const md = [
+      '```a2ui',
+      JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: A2UI_BASIC_CATALOG_ID } }),
+      JSON.stringify({ version: '1.0', callRendererFunction: { functionCallId: 'f', callFunction: { '@call': 'x' } } }),
+      JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'Still usable' }] } }),
+      '```',
+    ].join('\n');
+    renderMd(md, false);
+    expect(await screen.findByText('Still usable')).toBeDefined();
+    expect(document.querySelector('.sx-a2ui-error')?.textContent).toContain('Unsupported A2UI message envelope');
+  });
+
   it('keeps separate state per blockKey and survives remount', async () => {
     registerA2uiBlock();
     const md = [
@@ -81,5 +110,74 @@ describe('A2uiBlock', () => {
     renderMd(md);
     // 同 entryKey 重挂（store 续态）
     expect((await screen.findByLabelText('Name') as HTMLInputElement).value).toBe('Grace');
+  });
+
+  it('retains input state from streaming tail through finished static render and remount with same viewScope', async () => {
+    registerA2uiBlock();
+    const fence = textFieldFence('s', 'Ada');
+    const md = `Intro\n\n${fence}`;
+    const split = streamMdBlocks(md);
+    expect(split.tail).toBe(fence);
+    expect(split.tailStart).toBe(7);
+
+    const streamed = renderScopedMd(split.tail, { entryKey: 'e2', viewScope: 'v2', offsetBase: split.tailStart }, false);
+    const input = await screen.findByLabelText('Name');
+    fireEvent.change(input, { target: { value: 'Grace' } });
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace');
+    streamed.unmount();
+
+    const finished = renderScopedMd(md, { entryKey: 'e2', viewScope: 'v2' });
+    await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace'));
+    finished.unmount();
+
+    renderScopedMd(md, { entryKey: 'e2', viewScope: 'v2' });
+    await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace'));
+  });
+
+  it('gives distinct keys to two a2ui fences inside one streaming item', async () => {
+    registerA2uiBlock();
+    const md = `${textFieldFence('s1', 'A')}\n${textFieldFence('s2', 'B')}`;
+    const split = streamMdBlocks(md);
+    expect(split.blocks).toEqual([]);
+    renderScopedMd(split.tail, { entryKey: 'e3', viewScope: 'v3', offsetBase: split.tailStart }, false);
+    const inputs = await screen.findAllByLabelText('Name');
+    expect(inputs).toHaveLength(2);
+    expect((inputs[0] as HTMLInputElement).value).toBe('A');
+    expect((inputs[1] as HTMLInputElement).value).toBe('B');
+    fireEvent.change(inputs[0]!, { target: { value: 'X' } });
+    const after = screen.getAllByLabelText('Name');
+    expect((after[0] as HTMLInputElement).value).toBe('X');
+    expect((after[1] as HTMLInputElement).value).toBe('B');
+  });
+
+  it('keeps state through EntryViews streaming -> finished -> remount with same viewScope', async () => {
+    registerA2uiBlock();
+    const md = `Intro\n\n${textFieldFence('s', 'Ada')}`;
+    const entry: ChatEntry = { key: 'entry-stream-retain', kind: 'assistant', md, streaming: true };
+    const view = render(<ChatEntryView entry={entry} viewScope="scope-retain" />);
+    const input = await screen.findByLabelText('Name');
+    fireEvent.change(input, { target: { value: 'Grace' } });
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace');
+    view.rerender(<ChatEntryView entry={{ ...entry, streaming: false }} viewScope="scope-retain" />);
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace');
+    view.unmount();
+
+    render(<ChatEntryView entry={{ ...entry, streaming: false }} viewScope="scope-retain" />);
+    await waitFor(() => expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace'));
+  });
+
+  it('keeps two A2UI fences in one streaming item separate through EntryViews', async () => {
+    registerA2uiBlock();
+    const md = `${textFieldFence('s1', 'A')}\n${textFieldFence('s2', 'B')}`;
+    const entry: ChatEntry = { key: 'entry-two-fences', kind: 'assistant', md, streaming: true };
+    render(<ChatEntryView entry={entry} viewScope="scope-two" />);
+    const inputs = await screen.findAllByLabelText('Name');
+    expect(inputs).toHaveLength(2);
+    expect((inputs[0] as HTMLInputElement).value).toBe('A');
+    expect((inputs[1] as HTMLInputElement).value).toBe('B');
+    fireEvent.change(inputs[0]!, { target: { value: 'X' } });
+    const after = screen.getAllByLabelText('Name');
+    expect((after[0] as HTMLInputElement).value).toBe('X');
+    expect((after[1] as HTMLInputElement).value).toBe('B');
   });
 });

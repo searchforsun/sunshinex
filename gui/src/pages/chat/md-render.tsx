@@ -1,4 +1,4 @@
-import { memo, cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState, Suspense } from 'react';
+import { Component, memo, cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactElement, ReactNode } from 'react';
 import { EMPTY_STREAM_FADE, fadeSegmentsForRange, nextStreamFadeState, renderFadedText, streamClock, useStreamFadeState, wrapRangeText } from '../../stream-fade';
@@ -758,6 +758,17 @@ type MdComponentsOpts = {
   onOpenDirectory?: (p: string) => void;
 };
 
+/** 懒加载嵌入块错误边界:chunk 加载/渲染失败时回落源码（不把异常冒泡到应用级边界） */
+class BlockRenderBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 /** G14.125 md 组件面工厂(导出——Files 页 md 预览复用,传各自 onOpenFile):pre 分流
  *  (mermaid 围栏→Mermaid 懒加载/失败回落,其余围栏→CodeBlock hljs+头部)+ table 横滚 +
  *  md 原生超链接文件化(G14.124:非 web href=文件路径 → icon+文件名 file-link,点击开侧栏;
@@ -782,12 +793,20 @@ export function buildMdComponents(
     if (renderer === undefined) {
       return <CodeBlock code={info.code} lang={info.lang} streamFade={props.streamFade} />;
     }
-    const blockKey = scope.blockKey ?? `${scope.entryKey}:p${props.node?.position?.start?.offset ?? 0}`;
+    const blockKey = `${scope.entryKey}:p${(scope.offsetBase ?? 0) + (props.node?.position?.start?.offset ?? 0)}`;
     const Block = renderer.Component;
+    const fallback = (
+      <div className="sx-md-block-fallback">
+        <div className="sx-md-block-error" role="alert">{t('Unable to load this block.', '无法加载此区块。')}</div>
+        <CodeBlock code={info.code} lang={info.lang} />
+      </div>
+    );
     return (
-      <Suspense fallback={null}>
-        <Block info={info} draft={draft} blockKey={blockKey} />
-      </Suspense>
+      <BlockRenderBoundary key={blockKey} fallback={fallback}>
+        <Suspense fallback={null}>
+          <Block info={info} draft={draft} blockKey={blockKey} />
+        </Suspense>
+      </BlockRenderBoundary>
     );
   };
   STREAM_FADE_PRE_TYPES.add(preComponent);

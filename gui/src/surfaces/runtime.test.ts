@@ -30,6 +30,19 @@ describe('SurfaceRuntime (A2UI v1.0 adapter)', () => {
     runtime.dispose();
   });
 
+  it('records unsupported envelopes as nonfatal warnings and keeps applying later lines', () => {
+    const onError = vi.fn();
+    const runtime = makeRuntime(onError);
+    runtime.applyLine(JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: basicCatalog.id } }));
+    const warning = runtime.applyLine(JSON.stringify({ version: '1.0', agentFunctionResponse: { functionCallId: 'f', result: {} } }));
+    expect(warning?.code).toBe('UNSUPPORTED_MESSAGE');
+    expect(runtime.applyLine(JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'Still here' }] } }))).toBeNull();
+    expect(runtime.getSurfaces()).toHaveLength(1);
+    expect(runtime.getSurfaces()[0]!.componentsModel.size).toBe(1);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'UNSUPPORTED_MESSAGE' }));
+    runtime.dispose();
+  });
+
   it('returns data model only for sendDataModel surfaces', () => {
     const runtime = makeRuntime();
     runtime.applyLine(JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's1', catalogId: basicCatalog.id, sendDataModel: true, dataModel: { n: 2 } } }));

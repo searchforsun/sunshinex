@@ -82,6 +82,8 @@ export function useChatSubmit(deps: {
   readonly onInterrupted?: () => void;
 }): {
   submitText: (text: string, images?: string[]) => Promise<void>;
+  /** 模型 UI 动作等程序提交面:纯用户轮次(跳过 composer 展开与斜杠//btw//side 拦截) */
+  submitPlainText: (text: string) => Promise<void>;
   send: () => void;
   interrupt: () => Promise<void>;
 } {
@@ -284,6 +286,55 @@ const submitText = useCallback(
   },
   [conn, sessionId, running, sessMode, root, resolveFileRef, expandComposer, cmdData, getCmdDataReady, onCommandEcho, onCommandPendingEcho, onSendConsumed, onSendQueued, onCommandDone, onAccepted, onPlanModeChanged],
 );
+/** 程序来源的纯用户轮次(模型 UI action 回传):文本原样提交——不走 composer 展开、
+ *  不拦截 /btw /side、不把 /plan 等斜杠文本送进命令通道;idle submit / running steer /
+ *  busy 409 转队列 / 乐观回显 / 错误条语义与 composer 提交一致。 */
+const submitPlainText = useCallback(
+  (text: string): Promise<void> => {
+    const trimmed = text.trim();
+    if (trimmed === '') return Promise.resolve();
+    const optimisticEcho = (): void => {
+      if (!running) setChat((c) => appendUserMessage(c, trimmed, undefined));
+    };
+    let fellBackToQueue = false;
+    const submitUser = (): Promise<void> =>
+      conn.sessionSubmit(sessionId, trimmed).then(
+        (res) => {
+          if (res?.compacting !== true) optimisticEcho();
+          refreshQueued();
+        },
+        (err: unknown) => {
+          if (isSubmitBusy(err)) {
+            return conn.sessionSteer(sessionId, trimmed).then(
+              () => {
+                fellBackToQueue = true;
+                refreshQueued();
+              },
+              () => {
+                optimisticEcho();
+                throw err;
+              },
+            );
+          }
+          optimisticEcho();
+          throw err;
+        },
+      );
+    const dispatch = (): Promise<void> => (running ? conn.sessionSteer(sessionId, trimmed).then(() => refreshQueued()) : submitUser());
+    const ensureArm: Promise<void> = sessMode === 'plan' ? conn.setSessionMode(sessionId, 'plan').catch(() => undefined) : Promise.resolve();
+    const req = sessMode === 'plan' ? ensureArm.then(dispatch) : dispatch();
+    return req.then(
+      () => {
+        if (!running && !fellBackToQueue) onAccepted?.();
+      },
+      (err: unknown) => {
+        setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
+        throw err;
+      },
+    );
+  },
+  [conn, sessionId, running, sessMode, setChat, refreshQueued, onAccepted],
+);
 const sendInFlightRef = useRef(false);
 const send = (): void => {
     if (sendBlocked === true || sendInFlightRef.current) return;
@@ -337,5 +388,5 @@ const interrupt = (): Promise<void> => {
       setChat((c) => applyChatEvent(c, { type: 'error', text: err instanceof Error ? err.message : String(err), ts: Date.now() }));
     });
 };
-  return { submitText, send, interrupt };
+  return { submitText, submitPlainText, send, interrupt };
 }

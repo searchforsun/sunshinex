@@ -48,4 +48,30 @@ describe('Basic Catalog layout views', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Two' }));
     expect(screen.getByText('Tab B')).toBeDefined();
   });
+
+  it('opens Modal from an accessible keyboard trigger (Enter and Space)', () => {
+    renderSurface([
+      { id: 'root', component: 'Column', children: ['modal'] },
+      { id: 'modal', component: 'Modal', trigger: 'open', content: 'body' },
+      { id: 'open', component: 'Text', text: 'Open details' },
+      { id: 'body', component: 'Text', text: 'Modal body' },
+    ]);
+    const trigger = screen.getByRole('button', { name: 'Open details' });
+    expect(trigger.getAttribute('tabindex')).toBe('0');
+    expect(screen.queryByText('Modal body')).toBeNull();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(screen.getByText('Modal body')).toBeDefined();
+  });
+
+  it('opens Modal with Space key on the trigger', () => {
+    renderSurface([
+      { id: 'root', component: 'Column', children: ['modal'] },
+      { id: 'modal', component: 'Modal', trigger: 'open', content: 'body' },
+      { id: 'open', component: 'Text', text: 'Open details' },
+      { id: 'body', component: 'Text', text: 'Modal body' },
+    ]);
+    const trigger = screen.getByRole('button', { name: 'Open details' });
+    fireEvent.keyDown(trigger, { key: ' ' });
+    expect(screen.getByText('Modal body')).toBeDefined();
+  });
 });

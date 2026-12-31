@@ -7,12 +7,12 @@ export interface FenceInfo {
   code: string;
 }
 
-/** 嵌入块作用域：EntryViews 注入（静态块无 blockKey，由围栏源位置兜底）。 */
+/** 嵌入块作用域：EntryViews 注入（offsetBase=流式分块在原文中的绝对起点；静态整篇为 0）。 */
 export interface MdBlockScope {
   entryKey: string;
   viewScope?: string;
   sessionId?: string;
-  blockKey?: string;
+  offsetBase?: number;
 }
 
 export const MdBlockScopeContext = createContext<MdBlockScope>({ entryKey: '' });

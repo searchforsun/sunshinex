@@ -1,6 +1,8 @@
 .sx-surface { display: flex; flex-direction: column; gap: 12px; margin: 8px 0; }
 .sx-a2ui-surface { min-width: 0; }
 .sx-a2ui-block { min-width: 0; }
+.sx-md-block-fallback { min-width: 0; }
+.sx-md-block-error { color: var(--err); font-size: calc(14px * var(--fz)); margin: 6px 0; }
 .sx-a2ui-skeleton { height: 72px; border-radius: var(--radius-lg); background: var(--surface-soft); opacity: 0.55; margin: 8px 0; }
 .sx-a2ui-error,
 .sx-a2ui-media-error { color: var(--err); font-size: calc(14px * var(--fz)); margin: 6px 0; }

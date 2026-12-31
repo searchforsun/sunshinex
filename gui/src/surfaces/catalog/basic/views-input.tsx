@@ -33,10 +33,12 @@ export const SUNSHINE_INPUT_COMPONENTS = [
     const host = useSurfaceHost();
     const interaction = useSurfaceInteraction();
     const variant = props.variant === 'primary' || props.variant === 'borderless' ? props.variant : 'default';
-    const disabled = props.isValid === false || host.readOnly || interaction.readOnly || interaction.pending;
+    const readOnly = host.readOnly || interaction.readOnly;
+    const disabled = props.isValid === false || readOnly || interaction.pending;
+    const readOnlyTip = readOnly ? t('Actions are unavailable in read-only view', '只读视图下不可执行交互操作') : undefined;
     const action = props.action;
     return (
-      <div className="sx-a2ui-button-wrap" style={weightStyle(props.weight)}>
+      <div className="sx-a2ui-button-wrap" style={weightStyle(props.weight)} {...(readOnlyTip !== undefined ? { 'data-tip': readOnlyTip } : {})}>
         <button
           type="button"
           className={`sx-a2ui-button sx-a2ui-button-${variant}`}

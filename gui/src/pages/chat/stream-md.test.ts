@@ -64,10 +64,10 @@ describe('streamMdCut', () => {
 
 describe('streamMdBlocks(稳定分块)', () => {
   it('多个安全空行切成完成块序列+尾块；列表/未闭合围栏不切断', () => {
-    expect(streamMdBlocks('一段\n\n二段\n\n三段')).toEqual({ blocks: ['一段', '二段'], tail: '三段' });
-    expect(streamMdBlocks('- 一\n\n- 二\n\n普通段')).toEqual({ blocks: ['- 一\n\n- 二'], tail: '普通段' });
-    expect(streamMdBlocks('A\n\n```ts\nconst x = 1')).toEqual({ blocks: ['A'], tail: '```ts\nconst x = 1' });
-    expect(streamMdBlocks('A\n\n')).toEqual({ blocks: ['A'], tail: '' });
+    expect(streamMdBlocks('一段\n\n二段\n\n三段')).toEqual({ blocks: ['一段', '二段'], tail: '三段', starts: [0, 4], tailStart: 8 });
+    expect(streamMdBlocks('- 一\n\n- 二\n\n普通段')).toEqual({ blocks: ['- 一\n\n- 二'], tail: '普通段', starts: [0], tailStart: 10 });
+    expect(streamMdBlocks('A\n\n```ts\nconst x = 1')).toEqual({ blocks: ['A'], tail: '```ts\nconst x = 1', starts: [0], tailStart: 3 });
+    expect(streamMdBlocks('A\n\n')).toEqual({ blocks: ['A'], tail: '', starts: [0], tailStart: 3 });
   });
 });
 

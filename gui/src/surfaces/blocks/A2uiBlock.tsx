@@ -49,7 +49,7 @@ export function A2uiBlock({ info, blockKey }: MdBlockRenderProps): JSX.Element {
   return (
     <div className="sx-a2ui-block">
       {snapshot.errors.length > 0 && !draft && <div className="sx-a2ui-error" role="alert">{lastError?.message ?? ''}</div>}
-      <SurfaceHost runtime={controller.getRuntime()} pending={snapshot.pendingAction} />
+      <SurfaceHost runtime={controller.getRuntime()} pending={snapshot.pendingAction} source={info.code} />
     </div>
   );
 }

@@ -411,8 +411,8 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   const { mermaidDraft } = resolveTailThrottleMs(streaming, tailMd);
   const streamItems = streamLike
     ? [
-        ...streamBlocks.map((md) => ({ md, isTail: false })),
-        ...(tailMd !== '' ? [{ md: tailMd, isTail: true }] : []),
+        ...streamBlocks.map((md, i) => ({ md, isTail: false, start: split?.starts[i] ?? 0 })),
+        ...(tailMd !== '' ? [{ md: tailMd, isTail: true, start: split?.tailStart ?? 0 }] : []),
       ]
     : [];
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
@@ -508,20 +508,17 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
         {icon !== null && <span className={`entry-icon${accent !== null ? ' accent' : ''}`}>{icon}</span>}
         <div className="entry-md-body">
           {streamLike ? (
-            streamItems.map((item, i) => {
-              const blockKey = `${entry.key}:${i}`;
-              return (
-                <MdBlockScopeContext.Provider key={i} value={{ entryKey: entry.key, viewScope, sessionId, blockKey }}>
-                  <MdBlockDraftContext.Provider value={item.isTail && streaming}>
-                    <MermaidDraftContext.Provider value={item.isTail ? mermaidDraft : false}>
-                      <div className={`entry-stream-block${item.isTail ? ' entry-stream-tail-md' : ''}`}>
-                        <MarkdownCached md={item.md} components={mdc} draft />
-                      </div>
-                    </MermaidDraftContext.Provider>
-                  </MdBlockDraftContext.Provider>
-                </MdBlockScopeContext.Provider>
-              );
-            })
+            streamItems.map((item, i) => (
+              <MdBlockScopeContext.Provider key={i} value={{ entryKey: entry.key, viewScope, sessionId, offsetBase: item.start }}>
+                <MdBlockDraftContext.Provider value={item.isTail && streaming}>
+                  <MermaidDraftContext.Provider value={item.isTail ? mermaidDraft : false}>
+                    <div className={`entry-stream-block${item.isTail ? ' entry-stream-tail-md' : ''}`}>
+                      <MarkdownCached md={item.md} components={mdc} draft />
+                    </div>
+                  </MermaidDraftContext.Provider>
+                </MdBlockDraftContext.Provider>
+              </MdBlockScopeContext.Provider>
+            ))
           ) : (
             <MdBlockScopeContext.Provider value={{ entryKey: entry.key, viewScope, sessionId }}>
               <MdBlockDraftContext.Provider value={false}>

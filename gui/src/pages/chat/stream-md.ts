@@ -110,19 +110,24 @@ export function streamMdCut(md: string): { head: string; tail: string } {
   return { head: md.slice(0, last), tail: md.slice(last).replace(/^\n+/, '') };
 }
 
-/** 全部安全切点分块：稳定块序号作为流式 DOM 身份锚（块渲染后不因尾块增长改父/改 key 而重挂闪烁） */
-export function streamMdBlocks(md: string): { blocks: string[]; tail: string } {
+/** 全部安全切点分块：稳定块序号作为流式 DOM 身份锚（块渲染后不因尾块增长改父/改 key 而重挂闪烁）。
+ *  starts/tailStart 为各块在原文中的绝对起点偏移（嵌入块 blockKey 按绝对源位置稳定）。 */
+export function streamMdBlocks(md: string): { blocks: string[]; tail: string; starts: number[]; tailStart: number } {
   const cuts = safeCutPoints(md);
   const blocks: string[] = [];
+  const starts: number[] = [];
   let start = 0;
   for (const cut of cuts) {
     if (cut <= start) continue;
     const block = md.slice(start, cut);
-    if (block.trim() !== '') blocks.push(block);
+    if (block.trim() !== '') {
+      blocks.push(block);
+      starts.push(start);
+    }
     start = cut + 1;
     while (start < md.length && md.charCodeAt(start) === 10) start += 1;
   }
-  return { blocks, tail: md.slice(start) };
+  return { blocks, tail: md.slice(start), starts, tailStart: start };
 }
 
 /** 在途图片占位 src(MdImage 识别为「语法未写完」→ 占位框,不触发读文件) */

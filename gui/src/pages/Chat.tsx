@@ -696,7 +696,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
     setAwaitModelSince(null);
   };
   // 提交路径 §7(批F-7a):hook 返还三件;ref 赋值留此(声明在事件 hook 前,恒取最新)
-  const { submitText, send: sendRaw, interrupt } = useChatSubmit({
+  const { submitText, submitPlainText, send: sendRaw, interrupt } = useChatSubmit({
     conn,
     sessionId,
     running,
@@ -776,8 +776,8 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** G14.213 欢迎页接力取用(ref 跳板,声明前置于事件 hook):恒取最新 submitText */
   submitTextRef.current = submitText;
   const surfaceHost = useMemo(
-    () => createChatSurfaceHost((text) => submitText(text), onOpError),
-    [submitText, onOpError],
+    () => createChatSurfaceHost((text) => submitPlainText(text), onOpError),
+    [submitPlainText, onOpError],
   );
   // 编辑卡 resend 展开跳板:名称→id(名称插入口径,编辑卡键面/点击面同插名称——
   // 不还原则模型收裸名称,主链契约破坏;D85 与 submitText 同序) → @短写 → 片段

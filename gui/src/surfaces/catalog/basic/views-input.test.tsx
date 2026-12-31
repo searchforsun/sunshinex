@@ -67,4 +67,16 @@ describe('Basic Catalog input views', () => {
     ], { name: '' }, { bridge: interactiveBridge() });
     expect((screen.getByRole('button', { name: 'Run' }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('disables action Button in read-only host with data-tip explanation', () => {
+    const readOnlyBridge: SurfaceHostBridge = { readOnly: true, supportedCatalogIds: [], submitAction: vi.fn(async () => {}), openUrl: vi.fn() };
+    renderInput([
+      { id: 'root', component: 'Button', child: 'label', action: { event: { name: 'go', userMessage: 'Go' } } },
+      { id: 'label', component: 'Text', text: 'Run' },
+    ], {}, { bridge: readOnlyBridge });
+    const button = screen.getByRole('button', { name: 'Run' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    const wrap = button.closest('.sx-a2ui-button-wrap');
+    expect(wrap?.getAttribute('data-tip')).toBe('Actions are unavailable in read-only view');
+  });
 });

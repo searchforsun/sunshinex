@@ -73,7 +73,7 @@ export class SurfaceBlockController {
   }
 
   private static isFatalCode(code: string): boolean {
-    return code === 'INVALID_JSON' || code === 'UNSUPPORTED_MESSAGE' || code === 'LIMIT_EXCEEDED';
+    return code === 'INVALID_JSON' || code === 'LIMIT_EXCEEDED';
   }
 
   feed(nextCode: string, draft: boolean): void {
