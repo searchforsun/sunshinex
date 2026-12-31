@@ -1,4 +1,4 @@
-import { memo, cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReactElement, ReactNode } from 'react';
 import { EMPTY_STREAM_FADE, fadeSegmentsForRange, nextStreamFadeState, renderFadedText, streamClock, useStreamFadeState, wrapRangeText } from '../../stream-fade';
@@ -28,6 +28,15 @@ import { TipButton } from './RunFooter';
 import { ImageLightbox } from '../../ImageLightbox';
 import { PENDING_IMAGE_SRC } from './stream-md';
 import { EntityLinkChip, isRawEntityTargetLabel, parseEntityHref, rawLinkFallbackLabel } from '../../components/entity-ref';
+import {
+  MdBlockDraftContext,
+  MdBlockScopeContext,
+  registerBlockRenderer,
+  resolveBlockRenderer,
+  type FenceInfo,
+  type MdBlockRenderProps,
+  type MdBlockStreaming,
+} from './md-blocks';
 
 /** md 渲染插件单点(「数学公式没有渲染」+「特殊显示未渲染」):
  *  remark:gfm+math;rehype:raw(行内 HTML 如 <u>)+mark(==高亮==,自写文本切分;~下标~^上标^与 GFM 单波浪删除线语法冲突,不收录)+
@@ -162,17 +171,24 @@ function isSkippedStreamElement(el: ReactElement): boolean {
   const cn = (el.props as { className?: unknown }).className;
   return typeof cn === 'string' && cn.includes('katex');
 }
-interface FenceStreamInfo { mermaid: boolean; code: string; lang?: string }
-/** pre 围栏提取（pre 组件与流式渐显遍历共用单点）：与 buildMdComponents.pre 同一口径 */
-function fenceStreamInfo(props: { children?: ReactNode }): FenceStreamInfo {
+interface FenceStreamInfo extends FenceInfo {
+  streaming: MdBlockStreaming;
+}
+
+/** 从 pre>code 提取语言与净代码（剥离围栏尾换行）。 */
+function baseFenceInfo(props: { children?: ReactNode }): FenceInfo {
   const child = Array.isArray(props.children) ? props.children[0] : props.children;
   const el = child as { props?: { className?: string; children?: unknown } } | null;
   const cls = el?.props?.className ?? '';
   const raw = el?.props?.children;
-  // react-markdown 保留围栏末行换行(value 尾随 \n)——剥掉一个尾换行,复制面/高亮面拿净代码
   const code = (typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.map(String).join('') : String(raw ?? '')).replace(/\r\n?/g, '\n').replace(/\n$/, '');
   const m = /language-([\w-]+)/.exec(cls);
-  return { mermaid: cls.includes('language-mermaid'), code, ...(m?.[1] !== undefined ? { lang: m[1] } : {}) };
+  return { code, ...(m?.[1] !== undefined ? { lang: m[1] } : {}) };
+}
+
+function fenceStreamInfo(props: { children?: ReactNode }): FenceStreamInfo {
+  const info = baseFenceInfo(props);
+  return { ...info, streaming: resolveBlockRenderer(info)?.streaming ?? 'fade' };
 }
 function streamPreInfo(el: ReactElement): FenceStreamInfo | undefined {
   if (typeof el.type === 'string' || !STREAM_FADE_PRE_TYPES.has(el.type as object)) return undefined;
@@ -190,7 +206,7 @@ function collectStreamText(node: ReactNode, out: string[]): void {
   if (node.type === Fragment) { collectStreamText((node.props as { children?: ReactNode }).children, out); return; }
   const pre = streamPreInfo(node);
   if (pre !== undefined) {
-    if (!pre.mermaid && pre.code.length > 0) out.push(pre.code);
+    if (pre.streaming === 'fade' && pre.code.length > 0) out.push(pre.code);
     return;
   }
   if (isSkippedStreamElement(node)) return;
@@ -310,7 +326,7 @@ function wrapStreamText(node: ReactNode, ctx: { cursor: number; chunks: readonly
   }
   const pre = streamPreInfo(node);
   if (pre !== undefined) {
-    if (pre.mermaid || pre.code.length === 0) return node;
+    if (pre.streaming !== 'fade' || pre.code.length === 0) return node;
     const at = ctx.cursor;
     ctx.cursor += pre.code.length;
     const segments = fadeSegmentsForRange(at, pre.code.length, ctx.chunks, ctx.now);
@@ -758,11 +774,21 @@ export function buildMdComponents(
     <MdLinkA href={props.href} onOpenFile={onOpenFile} isDir={isDir} onOpenDirectory={opts?.onOpenDirectory}>{props.children}</MdLinkA>
   );
   STREAM_FADE_PASS_TYPES.add(aComponent);
-  const preComponent = (props: { children?: ReactNode; streamFade?: readonly StreamFadeSegment[] }): JSX.Element => {
-    const mermaidDraft = useContext(MermaidDraftContext);
-    const info = fenceStreamInfo(props);
-    if (info.mermaid) return <MermaidBlock chart={info.code} draft={mermaidDraft} />;
-    return <CodeBlock code={info.code} lang={info.lang} streamFade={props.streamFade} />;
+  const preComponent = (props: { children?: ReactNode; streamFade?: readonly StreamFadeSegment[]; node?: { position?: { start?: { offset?: number } } } }): JSX.Element => {
+    const draft = useContext(MdBlockDraftContext);
+    const scope = useContext(MdBlockScopeContext);
+    const info = baseFenceInfo(props);
+    const renderer = resolveBlockRenderer(info);
+    if (renderer === undefined) {
+      return <CodeBlock code={info.code} lang={info.lang} streamFade={props.streamFade} />;
+    }
+    const blockKey = scope.blockKey ?? `${scope.entryKey}:p${props.node?.position?.start?.offset ?? 0}`;
+    const Block = renderer.Component;
+    return (
+      <Suspense fallback={null}>
+        <Block info={info} draft={draft} blockKey={blockKey} />
+      </Suspense>
+    );
   };
   STREAM_FADE_PRE_TYPES.add(preComponent);
   return {
@@ -1109,3 +1135,16 @@ export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: str
     </div>
   );
 }
+
+/** Mermaid 注册项：draft 语义由 MermaidDraftContext 提供（未闭合围栏 live 试渲）。 */
+function MermaidFenceBlock({ info }: MdBlockRenderProps): JSX.Element {
+  const mermaidDraft = useContext(MermaidDraftContext);
+  return <MermaidBlock chart={info.code} draft={mermaidDraft} />;
+}
+
+registerBlockRenderer({
+  id: 'mermaid',
+  match: (i) => (i.lang ?? '').toLowerCase() === 'mermaid',
+  streaming: 'live',
+  Component: MermaidFenceBlock,
+});
