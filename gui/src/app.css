@@ -7222,13 +7222,24 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
 /* 设置卡标题下说明行（分区描述）：沿用 .sx-card-desc 色调，标题与说明上下堆叠 */
 .sx-card-head:has(> .sx-card-desc) { flex-direction: column; align-items: flex-start; gap: 3px; }
 .sx-card-head > .sx-card-desc { margin: 0; line-height: 1.5; color: var(--fg-tertiary); }
-/* 规则与目录：仅展示当前目标档，规则行间细线分隔；目录选择图标钮无边框 */
+/* 规则与目录：仅展示当前目标档，规则行间细线分隔；目录选择图标钮无边框。
+   首尾留白对齐其他设置卡行（.sx-card-rows 1px + .sx-setting-row 11px + .sx-setting-main 6px = 首标签 18px；
+   末行 11px 行内底距 + 7px 卡行底距 = 末内容距卡底 18px） */
+.sx-perms-rules .sx-perm-rows { padding: 17px 0 11px; }
 .sx-perms-rules .sx-perm-rows dt { color: var(--fg); font-weight: 500; }
 .sx-perms-rules .sx-perm-rows dt:not(:first-child) { border-top: 1px solid var(--border-subtle); margin-top: 12px; padding-top: 12px; }
-.sx-perms-rules .sx-perm-addrow .sx-setting-path-btn { border: none; background: transparent; box-shadow: none; padding: 0; outline: none; }
+.sx-perms-rules .sx-perm-addrow .sx-setting-path-btn,
+html[data-se-aa='1'] .sx-perms-rules .sx-card-actions.sx-perm-addrow .sx-setting-path-btn {
+  border: none;
+  border-image: none;
+  -webkit-mask-box-image: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  outline: none;
+}
 
-/* 浏览器页签空态透明（自由尺寸与流式两态）：未打开具体页面透出应用背景；打开页面后内容区不透明 */
+/* 浏览器页签空态透明（自由尺寸与流式两态）：仅背景透明（透出应用背景），视口框/描边/阴影等布局形态保持不变；打开页面后内容区不透明 */
 .sx-web-tab.sx-web-blank .sx-web-dev-row,
 .sx-web-tab.sx-web-blank .sx-web-frame-wrap.device,
 .sx-web-tab.sx-web-blank .sx-web-scaler.device { background: transparent; }
-.sx-web-tab.sx-web-blank .sx-web-scaler.device { outline: none; box-shadow: none; }

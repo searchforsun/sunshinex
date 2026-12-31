@@ -270,7 +270,7 @@ export function WebTabPool({
             /* 动态定位值(left/top/width/height)不入 style prop——React 重渲染会按 prop 复位
              * 内联样式,冲掉直写值造成回跳;prop 只持离屏位(不可见恒离屏),可见项四值全归
              * applyRect 直写管 */
-            style={{ position: 'fixed', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--surface)', ...(vis ? {} : { left: OFFSCREEN_X, top: 0 }) }}
+            style={{ position: 'fixed', display: 'flex', flexDirection: 'column', overflow: 'hidden', ...(vis ? {} : { left: OFFSCREEN_X, top: 0 }) }}
             {...(vis ? {} : { inert: '' as unknown as boolean, 'aria-hidden': true })}
           >
             {/* 4C-1:驱逐=只卸 guest 实例(占位 div 保留——身份/对位面不变);再激活由上方
