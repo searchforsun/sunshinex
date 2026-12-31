@@ -52,14 +52,33 @@ export interface SunxPeerRef {
   kind?: SunxPeerKind;
 }
 
+/** A2UI v1.0 action 载荷（GUI 结构化提交与回放元数据；正文仍由规范文本承载） */
+export interface SurfaceActionPayload {
+  version: '1.0';
+  action: {
+    name: string;
+    surfaceId: string;
+    sourceComponentId: string;
+    timestamp: string;
+    context?: Record<string, unknown>;
+    userMessage?: string;
+    catalogId?: string;
+    metadata?: Record<string, unknown>;
+  };
+  /** createSurface sendDataModel=true 时随动作附带 */
+  dataModel?: { surfaceId: string; dataModel: unknown };
+}
+
 /** 用户穿插行（GUI/TUI 提交与等待队列共载形）：text 正文；images 随行图片附件。
  *  图片一律 dataURL 形态（`data:image/<fmt>;base64,<b64>`，上限 8 张）——自 HTTP 提交面起原样贯穿
  *  转录条目/链 task 行/wire image_url 块，任何一层不再二次转码。
- *  fromSunx=跨 Sunx 投递来源（排队期随行——drain 出队时归因不丢，出队气泡同显来源行） */
+ *  fromSunx=跨 Sunx 投递来源（排队期随行——drain 出队时归因不丢，出队气泡同显来源行）
+ *  surfaceAction=A2UI 结构化动作元数据（随行入档/回放；不进模型上下文） */
 export interface SteerLine {
   text: string;
   images?: string[];
   fromSunx?: SunxPeerRef;
+  surfaceAction?: SurfaceActionPayload;
 }
 
 /** function calling 的 tools 字段下发形态（注册表 parameters 逐工具映射） */
@@ -391,6 +410,8 @@ export interface SessionEvent {
   text?: string;
   /** user 事件随行图片附件（dataURL 形态，≤8 张）：转录 user 条原样承载（快照/回放/链行全链贯通） */
   images?: string[];
+  /** user 事件随行的 A2UI 结构化动作元数据（旁路元数据；不进模型上下文） */
+  surfaceAction?: SurfaceActionPayload;
   /** 结构化载荷：tool 名与输入摘要、RouteDecision、done 统计等 */
   payload?: Record<string, unknown>;
   ts: number;

@@ -8,7 +8,7 @@ import type { KernelRuntime } from '../session/runtime';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, AskUserAnswer, ContextItem, GoalIteration, GoalRun, HistoryStep, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import type { ApprovalDecision, AskUserAnswer, ContextItem, GoalIteration, GoalRun, HistoryStep, SessionEvent, SurfaceActionPayload, SunxPeerRef, TodoItem } from '../types';
 import { chainToHistoryItems, compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
 import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
@@ -130,7 +130,7 @@ interface SessionSnapshot {
   tier?: SessionTier;
   effort?: ReasoningEffort;
   /** G10-C1d 排队插话段(steering FIFO 快照;seq=队列下标,cancel 寻址键);images=随行图片附件 */
-  queued: Array<{ seq: number; text: string; images?: string[] }>;
+  queued: Array<{ seq: number; text: string; images?: string[]; surfaceAction?: SurfaceActionPayload }>;
   /** 队列暂停态（「中断同时暂停队列」）：真=轮收束不自动发出,待发条目留存,
    *  GUI 队列面板显示暂停横幅;解除仅经队列恢复端点 */
   queuePaused: boolean;
@@ -757,8 +757,8 @@ export class SessionRuntime {
     rt.harness.steerSource = () => {
       const lines = this.kernel.steerDrain();
       for (const line of lines) {
-        this.kernel.submit(line.text, line.images, line.fromSunx); // journal user 条（kernel 事件只走落档面,不广播——帧在下）
-        this.broadcastUserEcho(line.text, line.images, line.fromSunx); // 出队注入即回显气泡(出队=入对话;入队期只在队列 chips)
+        this.kernel.submit(line.text, line.images, line.fromSunx, line.surfaceAction); // journal user 条（kernel 事件只走落档面,不广播——帧在下）
+        this.broadcastUserEcho(line.text, line.images, line.fromSunx, line.surfaceAction); // 出队注入即回显气泡(出队=入对话;入队期只在队列 chips)
       }
       return lines;
     };
@@ -767,11 +767,12 @@ export class SessionRuntime {
 
   /** user 回显纯帧广播（不经 kernel.pump——泵路回显曾致转录双气泡+journal
    *  双行,G14.2xx 实测;条目本体由 kernel.submit 写面承载,本帧只管 live 视图） */
-  private broadcastUserEcho(text: string, images?: string[], fromSunx?: SunxPeerRef): void {
+  private broadcastUserEcho(text: string, images?: string[], fromSunx?: SunxPeerRef, surfaceAction?: SurfaceActionPayload): void {
     this.emitBypassFrame({
       type: 'user',
       text,
       ...(images !== undefined && images.length > 0 ? { images } : {}),
+      ...(surfaceAction !== undefined ? { surfaceAction } : {}),
       ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
       ts: Date.now(),
     });
@@ -1127,7 +1128,7 @@ ${current ?? ''}`;
    *  经 pump 落 /compact 三态行：pending 阶段 GUI 以流光「上下文压缩中」显示在用户气泡之前，
    *  压缩完成后再落用户气泡（user 帧），随后指令行入链起跑。
    *  goal/images/fromSunx 在压缩完成后统一经 pump 落内核 user 条 + 广播（journal 与 live 同序）。 */
-  private async autoCompactBeforeSubmit(abort: AbortController, goal: string, images?: string[], fromSunx?: SunxPeerRef, userEntry = true): Promise<void> {
+  private async autoCompactBeforeSubmit(abort: AbortController, goal: string, images?: string[], fromSunx?: SunxPeerRef, userEntry = true, surfaceAction?: SurfaceActionPayload): Promise<void> {
     const callId = newId('cmd');
     this.pump({ type: 'tool-call', text: '/compact', payload: { input: {}, callId, status: 'pending' }, ts: Date.now() });
     try {
@@ -1153,6 +1154,7 @@ ${current ?? ''}`;
         type: 'user',
         text: goal,
         ...(images !== undefined && images.length > 0 ? { images } : {}),
+        ...(surfaceAction !== undefined ? { surfaceAction } : {}),
         ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
         ts: Date.now(),
       });
@@ -1195,6 +1197,8 @@ ${current ?? ''}`;
       goalWake?: 'adjust' | 'resume';
       /** 续跑同一目标记录（暂停后继续）：复用 GoalRun（轮次续号），不另开卡片 */
       goalId?: string;
+      /** A2UI 结构化动作元数据（用户提交随行入档/回放；不进模型上下文） */
+      surfaceAction?: SurfaceActionPayload;
     },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
@@ -1433,14 +1437,14 @@ ${current ?? ''}`;
         // 自动压缩前置于消息处理：压缩中指示（与主动 /compact 同形流光行）→ 压缩完成 → 用户气泡 → 指令入链起跑
         compacting = true;
         started = Promise.resolve()
-          .then(() => this.autoCompactBeforeSubmit(abort, goal, images, fromSunx, opts?.userEntry !== false))
+          .then(() => this.autoCompactBeforeSubmit(abort, goal, images, fromSunx, opts?.userEntry !== false, opts?.surfaceAction))
           .then(() => {
             applyMessage();
             return runOnce();
           });
       } else {
-        if (opts?.userEntry !== false) this.kernel.submit(goal, images, fromSunx);
-        if (opts?.echoUser === true) this.broadcastUserEcho(goal, images, fromSunx);
+        if (opts?.userEntry !== false) this.kernel.submit(goal, images, fromSunx, opts?.surfaceAction);
+        if (opts?.echoUser === true) this.broadcastUserEcho(goal, images, fromSunx, opts?.surfaceAction);
         applyMessage();
         started = runOnce();
       }
@@ -1659,9 +1663,9 @@ ${current ?? ''}`;
           // wake 续发/定时补跑不受队列暂停牵连（背景任务接力与用户队列分立）
           const pending = this.queuePausedFlag ? [] : this.kernel.steerTakePending();
           if (pending.length > 0) {
-            for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
+            for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx, it.surfaceAction);
             // G14.89 user 回显帧:GUI 运行中入队不本地回显,气泡靠此帧——echoUser 由 submit 内部按是否压缩前置决定时序
-            this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true });
+            this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true, ...(pending[0]!.surfaceAction !== undefined ? { surfaceAction: pending[0]!.surfaceAction } : {}) });
           } else {
             // bg-wake 续发（spec §6）：steer 空时问唤醒——有终态登记且空闲即起唤醒轮（合批窗内到点的
             // 在途批也在此收口）；interrupted 不问（上方守卫，保留 pending §10-1）。返回值弃置：
@@ -1806,8 +1810,8 @@ ${current ?? ''}`;
    *  queue 帧广播经 onKernelEvent 单槽随发。排队期展示=输入框上侧队列 chips（
    *  裁定「在队列中就仍在队列中,队列显示在输入框上侧」）;出队注入(drain)才回显气泡——agent
    *  思考/工具回复已出队即入对话,G14.89 入队不回显口径维持 */
-  steer(text: string, images?: string[], fromSunx?: SunxPeerRef): void {
-    this.kernel.steerEnqueue(text, spillImages(this.root, images), fromSunx); // 图片落盘点(同 submit 裁定)
+  steer(text: string, images?: string[], fromSunx?: SunxPeerRef, surfaceAction?: SurfaceActionPayload): void {
+    this.kernel.steerEnqueue(text, spillImages(this.root, images), fromSunx, surfaceAction); // 图片落盘点(同 submit 裁定)
   }
 
   /**
@@ -1988,13 +1992,13 @@ ${current ?? ''}`;
     if (this.status() !== 'idle') return;
     const pending = this.kernel.steerTakePending();
     if (pending.length > 0) {
-      for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
-      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true });
+      for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx, it.surfaceAction);
+      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true, ...(pending[0]!.surfaceAction !== undefined ? { surfaceAction: pending[0]!.surfaceAction } : {}) });
     }
   }
 
-  private queuedSteer(): Array<{ seq: number; text: string; images?: string[]; fromSunx?: SunxPeerRef }> {
-    return this.kernel.steerPendingItems().map(({ seq, text, images, fromSunx }) => ({ seq, text, ...(images !== undefined ? { images } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}) }));
+  private queuedSteer(): Array<{ seq: number; text: string; images?: string[]; fromSunx?: SunxPeerRef; surfaceAction?: SurfaceActionPayload }> {
+    return this.kernel.steerPendingItems().map(({ seq, text, images, fromSunx, surfaceAction }) => ({ seq, text, ...(images !== undefined ? { images } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}) }));
   }
 
   /** 撤回排队插话(G10-C1d):按下标撤;越界 false */

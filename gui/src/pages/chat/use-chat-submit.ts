@@ -7,6 +7,7 @@ import { isSubmitBusy } from '../../ui-util';
 import { expandFileRefs, expandRefContents } from './mention';
 import { expandEntityRefs, type EntityRef } from '../../components/entity-ref';
 import { expandRefNames, type RefEntries } from '../../ref-palette';
+import type { SurfaceActionPayload } from '../../../../src/types';
 
 /** §7 提交路径单点(D32 第六批批F-7a 自 Chat.tsx 平移):idle→submit/running→steer;
  *  /btw /side 拦截/命令通道 supported 白名单/失败倒 error 条再 rethrow(编辑卡保卡
@@ -83,7 +84,7 @@ export function useChatSubmit(deps: {
 }): {
   submitText: (text: string, images?: string[]) => Promise<void>;
   /** 模型 UI 动作等程序提交面:纯用户轮次(跳过 composer 展开与斜杠//btw//side 拦截) */
-  submitPlainText: (text: string) => Promise<void>;
+  submitPlainText: (text: string, images?: string[], surfaceAction?: SurfaceActionPayload) => Promise<void>;
   send: () => void;
   interrupt: () => Promise<void>;
 } {
@@ -290,22 +291,23 @@ const submitText = useCallback(
  *  不拦截 /btw /side、不把 /plan 等斜杠文本送进命令通道;idle submit / running steer /
  *  busy 409 转队列 / 乐观回显 / 错误条语义与 composer 提交一致。 */
 const submitPlainText = useCallback(
-  (text: string): Promise<void> => {
+  (text: string, plainImages?: string[], surfaceAction?: SurfaceActionPayload): Promise<void> => {
     const trimmed = text.trim();
     if (trimmed === '') return Promise.resolve();
+    const imgs = plainImages !== undefined && plainImages.length > 0 ? plainImages : undefined;
     const optimisticEcho = (): void => {
-      if (!running) setChat((c) => appendUserMessage(c, trimmed, undefined));
+      if (!running) setChat((c) => appendUserMessage(c, trimmed, undefined, imgs, surfaceAction));
     };
     let fellBackToQueue = false;
     const submitUser = (): Promise<void> =>
-      conn.sessionSubmit(sessionId, trimmed).then(
+      conn.sessionSubmit(sessionId, trimmed, imgs, surfaceAction).then(
         (res) => {
           if (res?.compacting !== true) optimisticEcho();
           refreshQueued();
         },
         (err: unknown) => {
           if (isSubmitBusy(err)) {
-            return conn.sessionSteer(sessionId, trimmed).then(
+            return conn.sessionSteer(sessionId, trimmed, imgs, surfaceAction).then(
               () => {
                 fellBackToQueue = true;
                 refreshQueued();
@@ -320,7 +322,7 @@ const submitPlainText = useCallback(
           throw err;
         },
       );
-    const dispatch = (): Promise<void> => (running ? conn.sessionSteer(sessionId, trimmed).then(() => refreshQueued()) : submitUser());
+    const dispatch = (): Promise<void> => (running ? conn.sessionSteer(sessionId, trimmed, imgs, surfaceAction).then(() => refreshQueued()) : submitUser());
     const ensureArm: Promise<void> = sessMode === 'plan' ? conn.setSessionMode(sessionId, 'plan').catch(() => undefined) : Promise.resolve();
     const req = sessMode === 'plan' ? ensureArm.then(dispatch) : dispatch();
     return req.then(

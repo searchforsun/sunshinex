@@ -62,7 +62,7 @@ import type {
   WorkspaceRow,
 } from './connection-types';
 import type { RestorePlan, RewindResult, RewindTarget } from './connection-types';
-import type { SessionEvent } from '../../src/types';
+import type { SessionEvent, SurfaceActionPayload } from '../../src/types';
 import type { ConnectionState } from './connection-types';
 
 /** 通道面视图类型（channels Task 11）：形状镜像 serve 侧 channels/model.ts 实裁
@@ -415,9 +415,9 @@ export interface Connection {
   /** POST /session/:id/submit {goal}：会话提交（202 受理；409 拒二次提交）。
    *  images=随行图片附件(dataURL,≤8 张);空列不落字段——旧 daemon 按纯文本受理(兼容)。
    *  应答 compacting=true：daemon 已进入提交前置自动压缩，用户气泡将在压缩完成后以 user 帧到达。 */
-  sessionSubmit(id: string, goal: string, images?: string[]): Promise<{ compacting?: boolean }>;
-  /** POST /session/:id/steer {text}：运行中插话（排队语义）；HTTP 失败抛错（消息含 status）；images 同 submit */
-  sessionSteer(id: string, text: string, images?: string[]): Promise<void>;
+  sessionSubmit(id: string, goal: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<{ compacting?: boolean }>;
+  /** POST /session/:id/steer {text}：运行中插话（排队语义）；HTTP 失败抛错（消息含 status）；images/surfaceAction 同 submit */
+  sessionSteer(id: string, text: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<void>;
   /** POST /session/:id/interrupt：中止在跑 run（无在跑 409） */
   sessionInterrupt(id: string): Promise<void>;
   sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }>;

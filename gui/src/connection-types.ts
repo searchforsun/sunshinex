@@ -1,4 +1,4 @@
-import type { GoalRun, SessionEvent } from '../../src/types';
+import type { GoalRun, SessionEvent, SurfaceActionPayload } from '../../src/types';
 import type { TaskBoardState } from '../../src/taskboard/model';
 import type { Delegation } from '../../src/delegation/projection';
 
@@ -39,6 +39,8 @@ interface SnapshotMessage {
   kind: 'user' | 'assistant' | 'tool' | 'notice' | 'error';
   md: string;
   images?: string[];
+  /** user:A2UI 结构化动作元数据（内核条目直序列化） */
+  surfaceAction?: SurfaceActionPayload;
   /** tool 消息面（session/entry 模型同形）：配对条名/入参/结果/三态与 callId（折叠行渲染与 e2e 断言消费） */
   callId?: string;
   name?: string;
@@ -122,7 +124,7 @@ export interface SnapshotResponse {
   mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
   tier?: 'small' | 'medium' | 'large';
   effort?: string;
-  queued?: Array<{ seq: number; text: string; images?: string[] }>;
+  queued?: Array<{ seq: number; text: string; images?: string[]; surfaceAction?: SurfaceActionPayload }>;
   /** 队列暂停态（「中断同时暂停队列」）：真=轮收束不自动发出,面板显示暂停横幅;
    *  可选防旧 daemon（无此字段=未暂停面） */
   queuePaused?: boolean;

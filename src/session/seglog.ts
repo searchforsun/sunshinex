@@ -1,4 +1,5 @@
 import { sanitizeArtifacts, sanitizeChanges, sanitizeTurn, parseSunxPeerRef, parseWakeRefs, type KernelEntry, type RunMeta } from './entry';
+import { parseSurfaceActionPayload } from './surface-action';
 import type { KernelEvent, SteerItem } from './kernel';
 import type { JournalEvent } from './journal';
 import type { ChainAction, ExternalSessionOptions } from '../types';
@@ -55,7 +56,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
     if (m === undefined) return [];
     return [{ t: 'runmeta', ...(m.steps !== undefined ? { steps: m.steps } : {}), ...(m.runSteps !== undefined ? { runSteps: m.runSteps } : {}), ...(m.tokens !== undefined ? { tokens: m.tokens } : {}), ...(m.cacheTokens !== undefined ? { cacheTokens: m.cacheTokens } : {}), ...(m.completionTokens !== undefined ? { completionTokens: m.completionTokens } : {}), ...(m.genMs !== undefined ? { genMs: m.genMs } : {}), ...(m.ttftMs !== undefined ? { ttftMs: m.ttftMs } : {}), ...(m.ttftRounds !== undefined ? { ttftRounds: m.ttftRounds } : {}), ...(m.turn !== undefined && m.turn.length > 0 ? { turn: m.turn } : {}), ...(m.artifacts !== undefined && m.artifacts.length > 0 ? { artifacts: m.artifacts } : {}) }];
   }
-  if (ev.t === 'steer') return [{ t: 'steer', items: ev.items.map((x) => ({ seq: x.seq, text: x.text, front: x.front, ...(x.images !== undefined ? { images: x.images } : {}), ...(x.fromSunx !== undefined ? { fromSunx: x.fromSunx } : {}) })) }];
+  if (ev.t === 'steer') return [{ t: 'steer', items: ev.items.map((x) => ({ seq: x.seq, text: x.text, front: x.front, ...(x.images !== undefined ? { images: x.images } : {}), ...(x.fromSunx !== undefined ? { fromSunx: x.fromSunx } : {}), ...(x.surfaceAction !== undefined ? { surfaceAction: x.surfaceAction } : {}) })) }];
   if (ev.t === 'stats') return []; // 统计面不落档(P9):非转录,装载自 run meta 重建
   const e = ev.entry;
   if (ev.t === 'seg-open') {
@@ -78,6 +79,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
           ...(e.restored !== undefined ? { restored: e.restored } : {}),
           ...(e.goalIteration !== undefined ? { goalIteration: e.goalIteration } : {}),
           ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
+          ...(e.surfaceAction !== undefined ? { surfaceAction: e.surfaceAction } : {}),
           ...(e.insert === true ? { insert: true } : {}),
           ...(e.level !== undefined ? { level: e.level } : {}),
         },
@@ -141,6 +143,8 @@ export interface SegRowLike {
   level?: unknown;
   /** 行随跨 Sunx 来源（行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
   fromSunx?: unknown;
+  /** 行随 A2UI 结构化动作元数据（行面字段不予信任——parseSurfaceActionPayload 净化,旧档无此字段=普通用户条） */
+  surfaceAction?: unknown;
   /** user 行随轮内插入标记（行面字段不予信任——严判 true,旧档无此字段走 GUI 轮序启发式） */
   insert?: unknown;
   /** thinking 行计秒基准（行面字段不予信任——num 净化,旧行无此字段=回放缺省） */
@@ -267,6 +271,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
       const wake = parseWakeRefs(row.wake);
       // 跨 Sunx 来源净化(行面字段不予信任,旧档无字段=普通用户条)
       const fromSunx = parseSunxPeerRef(row.fromSunx);
+      const surfaceAction = parseSurfaceActionPayload(row.surfaceAction);
       entries.push({
         seq,
         ts: num(row.ts) ?? 0,
@@ -292,6 +297,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
         ...(kind === 'user' && row.insert === true ? { insert: true as const } : {}),
         ...(row.level === 'warn' || row.level === 'error' ? { level: row.level } : {}),
         ...(fromSunx !== undefined ? { fromSunx } : {}),
+        ...(surfaceAction !== undefined ? { surfaceAction } : {}),
         ...(kind === 'thinking' && seconds !== undefined ? { seconds } : {}),
         ...(kind === 'thinking' && num(row.streamTs) !== undefined ? { streamTs: num(row.streamTs) } : {}),
       });
@@ -349,13 +355,14 @@ export function reduceSteerRows(rows: ReadonlyArray<SegRowLike>): SteerItem[] {
     let seq = 0;
     for (const raw of row.items) {
       if (raw === null || typeof raw !== 'object') continue;
-      const o = raw as { seq?: unknown; text?: unknown; front?: unknown; images?: unknown; fromSunx?: unknown };
+      const o = raw as { seq?: unknown; text?: unknown; front?: unknown; images?: unknown; fromSunx?: unknown; surfaceAction?: unknown };
       const text = str(o.text);
       const images = imagesOf(o.images);
       const fromSunx = parseSunxPeerRef(o.fromSunx);
+      const surfaceAction = parseSurfaceActionPayload(o.surfaceAction);
       if (text === undefined || text.trim() === '') continue;
       const s = num(o.seq);
-      next.push({ seq: s !== undefined && s >= 0 ? s : seq, text, front: o.front === true, ...(images !== undefined ? { images } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}) });
+      next.push({ seq: s !== undefined && s >= 0 ? s : seq, text, front: o.front === true, ...(images !== undefined ? { images } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}) });
       seq += 1;
     }
     items = next;

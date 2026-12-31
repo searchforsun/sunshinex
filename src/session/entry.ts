@@ -1,6 +1,7 @@
-import { artifactKey, type Artifact, type ChangeFile, type SessionEvent, type SunxPeerRef, type TurnFileChange } from '../types';
+import { artifactKey, type Artifact, type ChangeFile, type SessionEvent, type SurfaceActionPayload, type SunxPeerRef, type TurnFileChange } from '../types';
 import { LEADER_RECIPIENT } from '../taskboard/leader';
 import { WAKE_NOTICE_TAG, SCHEDULE_WAKE_TAG, SESSION_RESTORED_TAG } from './wake';
+import { parseSurfaceActionPayload } from './surface-action';
 
 /**
  * SessionKernel 条目模型与纯 reducer(session-kernel 规格 §3.3)。三份投影的并集语义
@@ -101,6 +102,8 @@ export interface KernelEntry {
   /** user:跨 Sunx 消息来源（send_sunx_messages 投递的 user 轮携带）——seg 行随档、
    *  快照/replay 原样回放，GUI 归因行（SunxIcon+名称+点击跳转）数据源；旧档无此字段=普通用户条 */
   fromSunx?: SunxPeerRef;
+  /** user:A2UI 结构化动作元数据（旁路元数据；随 seg 行/快照/replay 原样贯通，不进模型上下文） */
+  surfaceAction?: SurfaceActionPayload;
   /** user:轮内插入（事件到达时该 run 仍开启——运行中 steer/追加）——seg 行/快照随档，
    *  渲染面据此走紧凑边距且不给编辑入口；旧档缺省由 GUI 轮序启发式兜底 */
   insert?: true;
@@ -550,7 +553,8 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       const sealed = sealSeg(state, e.ts);
       const imgs = e.images;
       const peer = parseSunxPeerRef(e.payload?.fromSunx);
-      return appendEntry(sealed, { ts: e.ts, kind: 'user', md: e.text ?? '', ...(imgs !== undefined && imgs.length > 0 ? { images: imgs } : {}), ...(peer !== undefined ? { fromSunx: peer } : {}), ...(insert ? { insert: true as const } : {}) });
+      const surfaceAction = parseSurfaceActionPayload(e.surfaceAction);
+      return appendEntry(sealed, { ts: e.ts, kind: 'user', md: e.text ?? '', ...(imgs !== undefined && imgs.length > 0 ? { images: imgs } : {}), ...(peer !== undefined ? { fromSunx: peer } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}), ...(insert ? { insert: true as const } : {}) });
     }
     case 'notice': {
       const sealed = sealSeg(state, e.ts);

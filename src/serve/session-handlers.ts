@@ -31,6 +31,7 @@ import { validSessionId } from './session-id';
 import { DEFAULT_GROUP_ID, groupById } from './sunx-groups';
 import { abortLedger, stopBoardTask } from '../harness/tools/task-stop';
 import { buildSuggestionMessages, cleanSuggestionText } from './session-suggest';
+import { checkSurfaceActionParam } from '../session/surface-action';
 
 /** 会话控制面 HTTP 处理器（D31 批2 拆分自 daemon.ts 类）：submit/interrupt/steer 族/reset/snapshot/
  *  anchors/tier/effort/model/mode/command/tasks/context/board-stop/rename/title/attach——类状态
@@ -75,11 +76,16 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
     io.send(res, parsed.status, { error: parsed.error });
     return;
   }
-  const body = (parsed.body ?? {}) as { goal?: unknown; images?: unknown };
+  const body = (parsed.body ?? {}) as { goal?: unknown; images?: unknown; surfaceAction?: unknown };
   const goal = body.goal;
   const imgs = parseImagesParam(body.images);
   if (!imgs.ok) {
     io.send(res, 400, { error: imgs.error });
+    return;
+  }
+  const sa = checkSurfaceActionParam(body.surfaceAction);
+  if (!sa.ok) {
+    io.send(res, 400, { error: sa.error });
     return;
   }
   if (typeof goal !== 'string' || (goal.length === 0 && imgs.images === undefined)) {
@@ -112,7 +118,7 @@ export async function handleSubmit(io: SessionHandlerIo, req: http.IncomingMessa
     io.send(res, 202, { ok: true, ...(fr.compacting === true ? { compacting: true } : {}) });
     return;
   }
-  const r = session.submit(goal, imgs.images);
+  const r = session.submit(goal, imgs.images, undefined, undefined, sa.value !== undefined ? { surfaceAction: sa.value } : undefined);
   if (!r.ok) {
     io.send(res, r.status, { error: r.error });
     return;
@@ -144,11 +150,16 @@ export async function handleSteer(io: SessionHandlerIo, req: http.IncomingMessag
     io.send(res, parsed.status, { error: parsed.error });
     return;
   }
-  const body = (parsed.body ?? {}) as { text?: unknown; images?: unknown };
+  const body = (parsed.body ?? {}) as { text?: unknown; images?: unknown; surfaceAction?: unknown };
   const text = body.text;
   const imgs = parseImagesParam(body.images);
   if (!imgs.ok) {
     io.send(res, 400, { error: imgs.error });
+    return;
+  }
+  const sa = checkSurfaceActionParam(body.surfaceAction);
+  if (!sa.ok) {
+    io.send(res, 400, { error: sa.error });
     return;
   }
   if (typeof text !== 'string' || (text.trim().length === 0 && imgs.images === undefined)) {
@@ -157,7 +168,7 @@ export async function handleSteer(io: SessionHandlerIo, req: http.IncomingMessag
   }
   const session = io.sessionFor(res, id);
   if (session === undefined) return;
-  session.steer(text, imgs.images);
+  session.steer(text, imgs.images, undefined, sa.value);
   io.send(res, 200, { ok: true });
 }
 

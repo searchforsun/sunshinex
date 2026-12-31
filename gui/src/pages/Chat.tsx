@@ -776,7 +776,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   /** G14.213 欢迎页接力取用(ref 跳板,声明前置于事件 hook):恒取最新 submitText */
   submitTextRef.current = submitText;
   const surfaceHost = useMemo(
-    () => createChatSurfaceHost((text) => submitPlainText(text), onOpError),
+    () => createChatSurfaceHost(submitPlainText, onOpError),
     [submitPlainText, onOpError],
   );
   // 编辑卡 resend 展开跳板:名称→id(名称插入口径,编辑卡键面/点击面同插名称——

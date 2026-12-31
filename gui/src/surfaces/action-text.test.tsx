@@ -33,16 +33,29 @@ describe('A2UI action -> user turn text', () => {
     expect(text).not.toContain('a2ui-data-model');
   });
 
-  it('chat host bridge routes submitAction through submitText', async () => {
-    const submit = vi.fn(async (_text: string) => {});
+  it('chat host bridge routes submitAction through submitText with structured surfaceAction', async () => {
+    const submit = vi.fn(async (_text: string, _images?: string[], _surfaceAction?: unknown) => {});
     const bridge = createChatSurfaceHost(submit);
     expect(bridge.readOnly).toBe(false);
     expect(bridge.supportedCatalogIds).toEqual(A2UI_SUPPORTED_CATALOG_IDS);
-    await bridge.submitAction({ origin, action: envelope });
+    await bridge.submitAction({ origin, action: envelope, dataModel: { surfaceId: 'booking', dataModel: { outboundPax: 2 } } });
     expect(submit).toHaveBeenCalledTimes(1);
     const sent = submit.mock.calls[0]![0];
     expect(sent).toContain('Confirmed for 2 passengers');
     expect(sent).toContain('```a2ui-action');
+    expect(submit.mock.calls[0]![1]).toBeUndefined();
+    expect(submit.mock.calls[0]![2]).toEqual({
+      version: '1.0',
+      action: {
+        name: 'confirm_booking',
+        surfaceId: 'booking',
+        sourceComponentId: 'submit_btn',
+        timestamp: '2026-12-30T00:00:00.000Z',
+        context: { outboundPax: 2 },
+        userMessage: 'Confirmed for 2 passengers',
+      },
+      dataModel: { surfaceId: 'booking', dataModel: { outboundPax: 2 } },
+    });
   });
 
   it('default provider is readOnly and rejects submitAction', async () => {

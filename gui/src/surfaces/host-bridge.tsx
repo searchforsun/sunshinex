@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { t } from '../i18n';
 import { openExternalUrl } from '../ui-util';
 import { actionToUserMessage } from './action-text';
-import { A2UI_SUPPORTED_CATALOG_IDS, type A2uiActionEnvelope, type SurfaceDataModelPayload, type SurfaceOrigin } from './protocol';
+import { A2UI_SUPPORTED_CATALOG_IDS, type A2uiActionEnvelope, type SurfaceActionPayload, type SurfaceDataModelPayload, type SurfaceOrigin } from './protocol';
 
 export interface SurfaceHostBridge {
   readonly readOnly: boolean;
@@ -27,12 +27,30 @@ export const SURFACE_HOST_DEFAULT: SurfaceHostBridge = {
   },
 };
 
-export function createChatSurfaceHost(submitText: (text: string) => Promise<void>, onError?: (err: unknown) => void): SurfaceHostBridge {
+/** 构造随用户提交的结构化 A2UI 动作载荷（闭集字段；正文仍走 actionToUserMessage）。 */
+export function surfaceActionPayloadOf(action: A2uiActionEnvelope, dataModel?: SurfaceDataModelPayload): SurfaceActionPayload {
+  return {
+    version: '1.0',
+    action: {
+      name: action.action.name,
+      surfaceId: action.action.surfaceId,
+      sourceComponentId: action.action.sourceComponentId,
+      timestamp: action.action.timestamp,
+      ...(action.action.context !== undefined ? { context: action.action.context } : {}),
+      ...(action.action.userMessage !== undefined ? { userMessage: action.action.userMessage } : {}),
+      ...(action.action.catalogId !== undefined ? { catalogId: action.action.catalogId } : {}),
+      ...(action.action.metadata !== undefined ? { metadata: action.action.metadata } : {}),
+    },
+    ...(dataModel !== undefined ? { dataModel: { surfaceId: dataModel.surfaceId, dataModel: dataModel.dataModel } } : {}),
+  };
+}
+
+export function createChatSurfaceHost(submitText: (text: string, images?: string[], surfaceAction?: SurfaceActionPayload) => Promise<void>, onError?: (err: unknown) => void): SurfaceHostBridge {
   return {
     readOnly: false,
     supportedCatalogIds: A2UI_SUPPORTED_CATALOG_IDS,
     async submitAction({ action, dataModel }) {
-      await submitText(actionToUserMessage(action, dataModel));
+      await submitText(actionToUserMessage(action, dataModel), undefined, surfaceActionPayloadOf(action, dataModel));
     },
     openUrl(url) {
       if (isHttpUrl(url)) openExternalUrl(url);

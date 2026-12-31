@@ -1,4 +1,4 @@
-import type { SessionEvent, SteerLine, SunxPeerRef } from '../types';
+import type { SessionEvent, SteerLine, SurfaceActionPayload, SunxPeerRef } from '../types';
 import { applyEvent, applySeed, initialKernelState, type KernelEntry, type KernelState, type SessionStats } from './entry';
 
 /** 影子事件判定(单点):板面(task-)/委派(delegation-)与带 subagent 标签的子智能体流。
@@ -23,6 +23,8 @@ export interface SteerItem {
   images?: string[];
   /** 跨 Sunx 投递来源：排队期随行——drain 出队时归因不丢（出队气泡同显来源行） */
   fromSunx?: SunxPeerRef;
+  /** A2UI 结构化动作元数据：排队期随行——drain 出队时随条目入档/回放 */
+  surfaceAction?: SurfaceActionPayload;
 }
 
 /** 内核事件(spec §3.1b 词汇收缩——视图/持久化层只消费这些,token 级遥测不出内核):
@@ -60,11 +62,12 @@ export class SessionKernel {
 
   /** 提交回显(collector.submit 平移):user 条 `> <goal>`——与 user 事件同路径,事件语义单点。
    *  fromSunx=跨 Sunx 投递来源:随 payload 进条目,seg 行/replay 全链贯通 */
-  submit(goal: string, images?: string[], fromSunx?: SunxPeerRef): void {
+  submit(goal: string, images?: string[], fromSunx?: SunxPeerRef, surfaceAction?: SurfaceActionPayload): void {
     this.pump({
       type: 'user',
       text: goal,
       ...(images !== undefined && images.length > 0 ? { images } : {}),
+      ...(surfaceAction !== undefined ? { surfaceAction } : {}),
       ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
       ts: Date.now(),
     });
@@ -212,11 +215,11 @@ export class SessionKernel {
 
   /** 入队一条用户穿插行(空白忽略,保持入队序;缺省仅排队——轮收束自动发下一轮;images 随行;
    *  fromSunx=跨 Sunx 来源随行——出队气泡/条目归因同源) */
-  steerEnqueue(text: string, images?: string[], fromSunx?: SunxPeerRef): void {
+  steerEnqueue(text: string, images?: string[], fromSunx?: SunxPeerRef, surfaceAction?: SurfaceActionPayload): void {
     const t = text.trim();
     if (!t && (images === undefined || images.length === 0)) return;
     const imgs = images !== undefined && images.length > 0 ? images : undefined;
-    this.steerItems = [...this.steerItems, { seq: this.steerItems.length, text: t, front: false, ...(imgs !== undefined ? { images: imgs } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}) }];
+    this.steerItems = [...this.steerItems, { seq: this.steerItems.length, text: t, front: false, ...(imgs !== undefined ? { images: imgs } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}) }];
     this.emitSteer();
   }
 
@@ -277,7 +280,7 @@ export class SessionKernel {
     if (!this.steerItems.some((x) => x.front)) return [];
     const out = this.steerItems
       .filter((x) => x.front)
-      .map((x) => ({ text: x.text, ...(x.images !== undefined ? { images: x.images } : {}), ...(x.fromSunx !== undefined ? { fromSunx: x.fromSunx } : {}) }));
+      .map((x) => ({ text: x.text, ...(x.images !== undefined ? { images: x.images } : {}), ...(x.fromSunx !== undefined ? { fromSunx: x.fromSunx } : {}), ...(x.surfaceAction !== undefined ? { surfaceAction: x.surfaceAction } : {}) }));
     this.steerItems = this.steerItems.filter((x) => !x.front);
     this.emitSteer();
     return out;
