@@ -92,7 +92,7 @@ export function ExternalAgentStrip({
           <input
             className="ext-strip-prompt"
             aria-label={`prompt ${view.key}`}
-            placeholder={t('Message…', '发消息…')}
+            placeholder={t('Message...', '发消息...')}
             value={text}
             disabled={busy}
             onChange={(e) => setText(e.target.value)}
