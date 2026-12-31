@@ -21,10 +21,36 @@ afterEach(() => {
 describe('SurfaceBlockController', () => {
   it('processes incremental JSONL lines and keeps trailing line buffered', () => {
     const ctrl = new SurfaceBlockController(opts);
-    ctrl.feed('{"version":"1.0","createSurface":{"surfaceId":"s1","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}\n', true);
+    const create = '{"version":"1.0","createSurface":{"surfaceId":"s1","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}\n';
+    ctrl.feed(create, true);
     expect(ctrl.getSnapshot().surfaces).toHaveLength(1);
-    ctrl.feed(JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's1', components: [{ id: 'root', component: 'Text', text: 'Hi' }] } }), true);
+    ctrl.feed(create + JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's1', components: [{ id: 'root', component: 'Text', text: 'Hi' }] } }), true);
     expect(ctrl.getSnapshot().surfaces[0]!.componentsModel.size).toBe(1);
+    ctrl.dispose();
+  });
+
+  it('resets runtime and line buffer when full source is replaced without shared prefix', () => {
+    const ctrl = new SurfaceBlockController(opts);
+    const s1 = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's1', catalogId: basicCatalog.id } }) + '\n';
+    const s2 = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's2', catalogId: basicCatalog.id } });
+    ctrl.feed(s1, true);
+    expect(ctrl.getSnapshot().surfaces.map((s) => s.id)).toEqual(['s1']);
+    ctrl.feed(s2, false);
+    const snap = ctrl.getSnapshot();
+    expect(snap.surfaces.map((s) => s.id)).toEqual(['s2']);
+    expect(snap.errors).toEqual([]);
+    expect(snap.source).toBe(s2);
+    ctrl.dispose();
+  });
+
+  it('replaces same-length divergent source from scratch instead of appending', () => {
+    const ctrl = new SurfaceBlockController(opts);
+    ctrl.feed('AB', true);
+    ctrl.feed('AC', true);
+    expect(ctrl.getSnapshot().source).toBe('AC');
+    ctrl.feed('AC', false);
+    expect(ctrl.getSnapshot().fatal).toBe(true);
+    expect(ctrl.getSnapshot().errors).toHaveLength(1);
     ctrl.dispose();
   });
 

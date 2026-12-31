@@ -78,19 +78,8 @@ export class SurfaceBlockController {
 
   feed(nextCode: string, draft: boolean): void {
     if (this.snapshot.fatal) return;
-    let added: string;
-    if (nextCode.startsWith(this.snapshot.source)) {
-      // 全量源码增长（流式追加或同源重放）：只消费新增尾部
-      added = nextCode.slice(this.snapshot.source.length);
-    } else if (this.snapshot.source.startsWith(nextCode)) {
-      // 源码收缩（回退/截断）：旧状态作废，按新源码重建
-      this.resetRuntime();
-      added = nextCode;
-    } else {
-      // 非前缀增量片段：接到既有源码尾部继续解析
-      added = nextCode;
-    }
-    const nextSource = this.snapshot.source + added;
+    if (!nextCode.startsWith(this.snapshot.source)) this.resetRuntime();
+    const added = nextCode.slice(this.snapshot.source.length);
     let fatal = false;
     if (added !== '') {
       const pushed = this.lines.push(added);
@@ -127,7 +116,7 @@ export class SurfaceBlockController {
     this.snapshot = {
       ...this.snapshot,
       version: this.snapshot.version + 1,
-      source: nextSource,
+      source: nextCode,
       fatal: this.snapshot.fatal || fatal,
       draft,
       surfaces: this.runtime.getSurfaces(),
