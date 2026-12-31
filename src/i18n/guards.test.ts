@@ -88,7 +88,12 @@ test('guards: committed repo is green — all ban-word hits explicitly exempted,
   assert.equal(
     report.ok,
     true,
-    JSON.stringify({ banned: report.banned.violations, exemptions: report.banned.exemptionViolations, literals: report.literals.violations }),
+    JSON.stringify({
+      banned: report.banned.violations,
+      exemptions: report.banned.exemptionViolations,
+      unused: report.banned.unusedExemptions,
+      literals: report.literals.violations,
+    }),
   );
   assert.deepEqual(report.banned.locales, ['en', 'zh']);
   assert.ok(report.banned.scannedEntries > 1000);
@@ -104,6 +109,30 @@ test('guards: committed repo is green — all ban-word hits explicitly exempted,
   assert.equal(report.literals.baseline, 0);
   assert.ok(report.literals.filesScanned > 0);
   assert.deepEqual(report.literals.hits, []);
+});
+
+test('guard 1: unused exemption with no matching hit turns the guard red (two-way equal)', async () => {
+  const mod = await loadGuards();
+  const root = writeFixture({
+    'src/i18n/locales/en.ts': `const en = {
+  'tool.name.browser-snapshot': 'Snapshot',
+};
+export default en;
+`,
+  });
+  try {
+    const report = mod.runGuards(root);
+    assert.deepEqual(report.banned.violations, [], 'the only hit is exempted');
+    assert.deepEqual(report.banned.exemptionViolations, []);
+    assert.deepEqual(report.literals.violations, []);
+    const unused = new Set(report.banned.unusedExemptions.map((e) => `${e.locale}/${e.key}/${e.term}`));
+    assert.ok(!unused.has('en/tool.name.browser-snapshot/snapshot'), 'matched exemption is used');
+    assert.ok(unused.size > 0, 'exemptions without matching hits are reported as unused');
+    assert.equal(unused.size, mod.BANNED_EXEMPTIONS.length - 1, 'every other exemption is unused in this fixture');
+    assert.equal(report.ok, false, 'unused exemptions must turn runGuards red');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('guard 1: fixture banned terms are violations unless exempted; keys and {param} placeholders are not scanned', async () => {

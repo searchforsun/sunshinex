@@ -37,13 +37,14 @@ test('会话控制器：/context 输出各段大小与占窗口比例，链段�
     await ctrl.submit('/context');
     const text = ctrl.getState().messages.filter((m) => m.role === 'system').map((m) => m.text).join('\n');
     assert.ok(/Context: [\d,]+ \/ 200,000 tokens \([\d.]+% used, [\d,]+ free\)/.test(text), '头行汇总（缺省窗口 200k）');
-    for (const label of ['system prompt (stable)', 'instructions (AGENTS.md)', 'skills index', 'memory index', 'compacted summary', 'session chain']) {
+    // P4d 批J 修复：tui.context.part.chain en 值 session chain→conversation history（历史对话用语），钉面随值轮换
+    for (const label of ['system prompt (stable)', 'instructions (AGENTS.md)', 'skills index', 'memory index', 'compacted summary', 'conversation history']) {
       assert.ok(text.includes(label), `分段 ${label} 呈现`);
     }
     assert.ok(rowTokens(text, 'instructions \\(AGENTS\\.md\\)') > 0, 'AGENTS.md 两行指令计入指令段');
     assert.ok(rowTokens(text, 'skills index') > 0, '技能清单段计入');
     const expected = chainToHistoryItems(ctx.chainView()).reduce((s, i) => s + estimateTokens(i.content), 0);
-    assert.equal(rowTokens(text, 'session chain'), expected, '链段=Σ estimateTokens(链行)（与 ctx 水位同口径）');
+    assert.equal(rowTokens(text, 'conversation history'), expected, '链段=Σ estimateTokens(链行)（与 ctx 水位同口径）');
     assert.ok(text.includes('2 steps'), '链行数尾注');
     assert.ok(text.includes('task ×1') && text.includes('reply ×1'), '链内动作细分行');
   } finally {

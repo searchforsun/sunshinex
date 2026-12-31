@@ -31,9 +31,10 @@
  *       the measured --sites counts exactly (two-way) and the manifest schema is valid;
  *       exit 1 with a diff-style report. --check is also the single command surface for
  *       the two P4d 批J recurrence guards (scripts/i18n-guards.mjs): ① locale-value
- *       ban-word scan (explicit key+term+locale+reason exemption ledger) and ② gui/src
- *       bare bilingual literal `{ en, zh }` scan (threshold = shrink-only baseline 0);
- *       guard violations also exit 1 after the manifest line.
+ *       ban-word scan (explicit key+term+locale+reason exemption ledger, two-way equal:
+ *       unlisted hit or unused exemption both fail) and ② gui/src bare bilingual literal
+ *       `{ en, zh }` scan (threshold = shrink-only baseline 0); guard violations also
+ *       exit 1 after the manifest line.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -346,6 +347,9 @@ function main() {
     for (const h of guards.banned.violations) {
       lines.push(`  banned term "${h.term}" in [${h.locale}] ${h.key} [${h.field}] x${h.occurrences}: ${h.snippet}`);
     }
+    for (const h of guards.banned.unusedExemptions) {
+      lines.push(`  unused exemption: [${h.locale}] ${h.key} "${h.term}" — ${h.reason}`);
+    }
     for (const h of guards.literals.violations) {
       lines.push(`  gui literal ${h.file}:${h.line} { en: ${JSON.stringify(h.en)}, zh: ${JSON.stringify(h.zh)} }`);
     }
@@ -353,7 +357,7 @@ function main() {
     for (const line of lines) console.error(line);
     console.error(
       'banned-term hits must be fixed in copy or listed explicitly in scripts/i18n-guards.mjs BANNED_EXEMPTIONS (key + term + locale + reason); ' +
-        'gui/src bare bilingual literals must reference the message catalog.',
+        'unused exemptions must be removed from BANNED_EXEMPTIONS; gui/src bare bilingual literals must reference the message catalog.',
     );
     process.exit(1);
   }

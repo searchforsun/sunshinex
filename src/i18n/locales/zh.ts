@@ -1919,7 +1919,7 @@ const zh = {
   'storage.cache.plugin-logs.label': '插件宿主日志',
   'storage.cache.pty-replay.desc': '终端回滚缓冲的落盘副本',
   'storage.cache.pty-replay.label': '终端回放缓存',
-  'storage.cache.tool-outputs.desc': '链上保留预览，旧恢复路径将失效',
+  'storage.cache.tool-outputs.desc': '预览保留在历史对话中，旧恢复路径将失效',
   'storage.cache.tool-outputs.label': '超长工具输出存档',
   'storage.card.archivedSessions': '归档会话',
   'storage.card.cache': '缓存',
@@ -2406,7 +2406,7 @@ const zh = {
   'tui.common.warningLine': '警告：{warning}',
   'tui.context.header':
     '上下文：{total} / {window} tokens（已用 {usedPct}%，空闲 {free}）——估算口径，工具 schema 未计入',
-  'tui.context.note.compacted': '{count} 块，已折叠链前缀 {chainFrom} 行',
+  'tui.context.note.compacted': '{count} 条压缩摘要，已折叠 {chainFrom} 步历史对话',
   'tui.context.note.lines': '{count} 行',
   'tui.context.note.steps': '{count} 行',
   'tui.context.part.agents': '子智能体清单',

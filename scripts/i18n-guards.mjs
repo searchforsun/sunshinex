@@ -8,7 +8,7 @@
  *   术语（快照/压缩块/会话链/系统段/SUNX/姓名/槽位；「快照」覆盖旧术语 指令快照/技能快照）。
  *   匹配前剥除 {param} 插值占位符（运行期替换、不上屏）；CLI 用法里的 <slot>/<槽位>/<slug>
  *   元变量是可见文本，计入命中。命中须逐条登记于 BANNED_EXEMPTIONS（key + 词 + locale + 理由，
- *   显式闭合、禁通配），否则 sweep --check 红。
+ *   显式闭合、禁通配），豁免清单双向相等——未登记命中或未使用豁免均使 sweep --check 红。
  *
  * 守卫② gui/src 裸双语字面量扫描：扫 gui/src 非 test 源里双侧为字符串字面量的
  *   `{ en: '…', zh: '…' }` 对象（词库取值构造形态如 `{ en: texts?.text.en ?? key, … }` 及带
@@ -59,7 +59,7 @@ export const BANNED_TERMS = [
 
 /**
  * 禁词豁免清单：显式闭合数组，逐条 key + term + locale + reason（禁通配）。
- * 每条对应一个实测命中；命中不在表内即 sweep --check 红。
+ * 双向相等：实测命中不在表内即红；表内条目无对应命中（未使用）亦红。
  */
 export const BANNED_EXEMPTIONS = [
   // A. 同名异义（C 类：产品功能名词，Task 4 裁定）
@@ -88,17 +88,10 @@ export const BANNED_EXEMPTIONS = [
   { key: 'shell.dialog.daemonStartFailed', term: 'daemon', locale: 'zh', reason: '桌面壳告警：守护进程技术组件名 daemon（启动失败诊断，后续文案裁定批处理）' },
   { key: 'settings.permissions.warn.relativeDir', term: 'daemon', locale: 'en', reason: '相对路径解析基准说明中的 daemon 技术组件名（英文臂，后续文案裁定批处理）' },
 
-  // C. 英文显示词留存（Task 4 裁定英文臂不入违规登记 + 值逐字红线；后续文案裁定批处理）
-  { key: 'chat.ctx.chain', term: 'chain', locale: 'en', reason: 'Task 4 裁定英文显示词不进违规登记（上下文构成段名 en 臂留存），值逐字红线，后续文案裁定批处理' },
-  { key: 'cmd.desc.btw', term: 'chain', locale: 'en', reason: 'fork 架构概念 main chain（Task 4 §4-C 归为架构概念非会话链显示词），英文臂留存' },
-  { key: 'tui.help.line.btw', term: 'chain', locale: 'en', reason: 'fork 架构概念 main chain（Task 4 §4-C 归为架构概念非会话链显示词），英文臂留存' },
-  { key: 'storage.cache.tool-outputs.desc', term: 'chain', locale: 'en', reason: 'Task 4 裁定英文显示词留存（设置说明英文臂，值逐字红线），后续文案裁定批处理' },
-  { key: 'tui.context.note.compacted', term: 'chain', locale: 'en', reason: 'Task 4 裁定英文显示词留存（TUI 上下文注记 chain steps 英文臂），后续文案裁定批处理' },
-  { key: 'tui.context.part.chain', term: 'chain', locale: 'en', reason: 'Task 4 §4-C 裁定 TUI 构成段名英文臂留存（session chain），值逐字红线，后续文案裁定批处理' },
-  { key: 'tui.goal.resumeHint', term: 'chain', locale: 'en', reason: 'Task 4 裁定英文显示词留存（TUI 提示行英文臂），后续文案裁定批处理' },
-  { key: 'tui.interrupt.interrupted', term: 'chain', locale: 'en', reason: 'Task 4 裁定英文显示词留存（TUI 提示行英文臂），后续文案裁定批处理' },
-  { key: 'tui.session.sideThinking', term: 'chain', locale: 'en', reason: 'Task 4 裁定英文显示词留存（TUI 状态行英文臂），后续文案裁定批处理' },
-  { key: 'tui.session.softReset', term: 'chain', locale: 'en', reason: 'Task 4 裁定英文显示词留存（TUI 横幅英文臂），后续文案裁定批处理' },
+  // C. fork 架构概念（main chain / forked side chain：旁路分支架构概念，非会话链显示词）
+  { key: 'cmd.desc.btw', term: 'chain', locale: 'en', reason: 'fork 架构概念 main chain（旁路问答不走主分支，架构概念非会话链显示词），英文臂留存' },
+  { key: 'tui.help.line.btw', term: 'chain', locale: 'en', reason: 'fork 架构概念 main chain（旁路问答不走主分支，架构概念非会话链显示词），英文臂留存' },
+  { key: 'tui.session.sideThinking', term: 'chain', locale: 'en', reason: 'fork 架构概念 forked side chain（侧路思考分支，与 main chain 同口径，架构概念非会话链显示词），英文臂留存' },
 ];
 
 /** 守卫②阈值：gui/src 裸双语字面量对数基线（Task 3 settings-search 消表后实测 0，只许降不许升）。 */
@@ -318,8 +311,8 @@ function validateExemptions() {
 }
 
 /**
- * 两守卫汇总（sweep --check 消费）：命中对照显式豁免清单，裸字面量对照基线阈值。
- * 返回 { banned, literals, ok }；ok=false 时调用方报红退出。
+ * 两守卫汇总（sweep --check 消费）：命中对照显式豁免清单（双向相等：未登记命中或未使用豁免均红），
+ * 裸字面量对照基线阈值。返回 { banned, literals, ok }；ok=false 时调用方报红退出。
  */
 export function runGuards(repoRoot = REPO) {
   const localeScan = scanLocaleBannedTerms(repoRoot);
@@ -354,6 +347,10 @@ export function runGuards(repoRoot = REPO) {
       hits: literalScan.hits,
       violations: literalViolations,
     },
-    ok: violations.length === 0 && exemptionViolations.length === 0 && literalViolations.length === 0,
+    ok:
+      violations.length === 0 &&
+      exemptionViolations.length === 0 &&
+      unusedExemptions.length === 0 &&
+      literalViolations.length === 0,
   };
 }

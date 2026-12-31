@@ -1033,7 +1033,8 @@ describe('G14.18 上下文圆环', () => {
     expect(pop.querySelectorAll('.ctx-pop-sep').length).toBe(2); // 上下文/轮次/缓存三分区
     expect(pop.textContent).toContain('Turns / Steps');
     expect(pop.textContent).toContain('System');
-    expect(pop.textContent).toContain('Chain');
+    // P4d 批J 修复：chat.ctx.chain en 值 Chain→History（历史对话用语），钉面随值轮换
+    expect(pop.textContent).toContain('History');
     expect(pop.textContent).not.toContain('· 3'); // 条数缀退役
     expect(pop.textContent).toMatch(/缓存命中率|Cache hit rate/);
     expect(pop.textContent).not.toContain('Model'); // 模型行去除(pill 在侧,冗余)

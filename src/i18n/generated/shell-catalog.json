@@ -2039,7 +2039,7 @@
     },
     "chat.ctx.chain": {
       "en": {
-        "text": "Chain"
+        "text": "History"
       },
       "zh": {
         "text": "历史对话"
@@ -14803,10 +14803,10 @@
     },
     "storage.cache.tool-outputs.desc": {
       "en": {
-        "text": "Previews stay in the chain, old recovery paths stop working"
+        "text": "Previews stay in conversation history, old recovery paths stop working"
       },
       "zh": {
-        "text": "链上保留预览，旧恢复路径将失效"
+        "text": "预览保留在历史对话中，旧恢复路径将失效"
       }
     },
     "storage.cache.tool-outputs.label": {
@@ -18631,10 +18631,10 @@
     },
     "tui.context.note.compacted": {
       "en": {
-        "text": "{count} block(s), folding {chainFrom} chain steps"
+        "text": "{count} summary item(s), folding {chainFrom} earlier history steps"
       },
       "zh": {
-        "text": "{count} 块，已折叠链前缀 {chainFrom} 行"
+        "text": "{count} 条压缩摘要，已折叠 {chainFrom} 步历史对话"
       }
     },
     "tui.context.note.lines": {
@@ -18663,7 +18663,7 @@
     },
     "tui.context.part.chain": {
       "en": {
-        "text": "session chain"
+        "text": "conversation history"
       },
       "zh": {
         "text": "历史对话"
@@ -18759,7 +18759,7 @@
     },
     "tui.goal.resumeHint": {
       "en": {
-        "text": "Run /goal again to continue (the session chain keeps the context)"
+        "text": "Run /goal again to continue (the conversation history keeps the context)"
       },
       "zh": {
         "text": "重跑 /goal 可续走（历史对话保留上下文）"
@@ -19639,7 +19639,7 @@
     },
     "tui.interrupt.interrupted": {
       "en": {
-        "text": "Task interrupted (Esc/Ctrl+C) — completed steps kept on the chain"
+        "text": "Task interrupted (Esc/Ctrl+C) — completed steps kept in the conversation history"
       },
       "zh": {
         "text": "已中断当前任务（Esc/Ctrl+C）——已完成步骤保留在历史对话"
@@ -20680,7 +20680,7 @@
     },
     "tui.session.softReset": {
       "en": {
-        "text": "Soft reset: messages, todos, session chain and compacted summary cleared; session approvals cleared (memory & ledger kept)"
+        "text": "Soft reset: messages, todos, conversation history and compacted summary cleared; session approvals cleared (memory & ledger kept)"
       },
       "zh": {
         "text": "软重置：消息、待办、历史对话与压缩摘要已清空，会话级审批登记已清除（记忆与账本保留）"
