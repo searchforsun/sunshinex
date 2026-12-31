@@ -110,6 +110,20 @@ describe('A2uiBlock', () => {
     expect(container.querySelector('.sx-a2ui-error')).toBeNull();
   });
 
+  it('streams progressively through ChatEntryView while the fence is still open', async () => {
+    registerA2uiBlock();
+    const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: A2UI_BASIC_CATALOG_ID } });
+    const base = `\`\`\`a2ui\n${create}\n`;
+    const partial = `${base}{"version":"1.0","updateComponents":{"surfaceId":"s","components":[{"id":"root","component":"Column","children":["early","late"]},{"id":"early","component":"Text","text":"Streamed early"},{"id":"late","component":"Text","text":"still writ`;
+    const entry: ChatEntry = { key: 'entry-stream-progressive', kind: 'assistant', md: base, streaming: true };
+    const view = render(<ChatEntryView entry={entry} viewScope="scope-progressive" />);
+    expect(await screen.findByRole('status')).toBeDefined();
+    view.rerender(<ChatEntryView entry={{ ...entry, md: partial }} viewScope="scope-progressive" />);
+    expect(await screen.findByText('Streamed early')).toBeDefined();
+    view.rerender(<ChatEntryView entry={{ ...entry, md: `${partial}ing later"}]}}` }} viewScope="scope-progressive" />);
+    expect(await screen.findByText('still writing later')).toBeDefined();
+  });
+
   it('falls back to code block + localized error on malformed final JSON', async () => {
     registerA2uiBlock();
     const { container } = renderMd('```a2ui\nnot-json\n```', false);
