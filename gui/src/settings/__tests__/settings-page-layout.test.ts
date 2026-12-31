@@ -31,8 +31,8 @@ describe('设置页样式回归', () => {
     expect(body).not.toContain('top: 0');
   });
 
-  it('权限页说明行与其他设置页提示同档:tertiary 灰 + 1.5 行高', () => {
-    const body = blockOf(appCss, '.sx-perms-note {');
+  it('设置卡标题下说明行与其他设置页提示同档:tertiary 灰 + 1.5 行高', () => {
+    const body = blockOf(appCss, '.sx-card-head > .sx-card-desc {');
     expect(body).toContain('color: var(--fg-tertiary)');
     expect(body).toContain('line-height: 1.5');
   });

@@ -19,7 +19,7 @@ import type { PermissionOpInput, SettingsView } from '../connection';
  * - 顶部 ScopeSelect 目标选择器(2026-12-21 资源页同款):壳下发 targetRoot + scopeConn +
  *   onScopeChange——项目区随下拉目标读写(选全局 root='',项目列按 canWrite 退只读、settings
  *   省参读仅全局);scopeConn 缺席(直渲/桩测)不出选择器。目标切换靠 load 的 r 依赖自动重拉。
- * - 求值说明条(sx-perms-note):deny→allow→其余弹卡 + 变更对新会话生效——两事实均不可从 UI
+ * - 规则与目录卡标题下说明行:deny→allow→其余弹卡 + 变更对新会话生效——两事实均不可从 UI
  *   推导(L52 保留面),后者与 McpPane 开关提示同款(daemon op 成功不热载,config-handlers)。
  * - 列表标签双语 + data-tip 语义(命中效果),placeholder 分列表给真实合法示例
  *   (路径规则永不带前导斜杠——pathGlobMatch 的 specifiers 三形态均无 /)。
@@ -47,7 +47,7 @@ export interface PermissionsPaneConn {
 /** 权限两列级别徽标文案(标签渲染期 t() 求值——G14.213,模块常量不冻结文案) */
 const PERM_LEVELS = ['project', 'global'] as const;
 type PermLevel = (typeof PERM_LEVELS)[number];
-const permLabel = (lv: PermLevel): string => (lv === 'project' ? t('Project', '项目') : t('Global', '全局'));
+const permLabel = (lv: PermLevel): string => (lv === 'project' ? t('Project rules', '项目规则') : t('Global rules', '全局规则'));
 
 /** 列表双语标签+语义悬浮提示(渲染期 t() 求值——G14.213):tip 承载不可推导的命中效果(L52 保留面) */
 const permListLabel = (list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts'): string =>
@@ -240,16 +240,9 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
           <div className="sx-card sx-settings-card" aria-label={t('Permission modes', '权限模式')}>
             <div className="sx-card-head">
               <span className="sx-card-title">{t('Permission modes', '权限模式')}</span>
+              <p className="sx-card-desc">{t('Chosen in the chat composer; the rules for each mode are below', '在对话输入框切换；以下为各模式的生效规则')}</p>
             </div>
             <div className="sx-card-rows">
-              <div className="sx-setting-row">
-                <div className="sx-setting-main">
-                  <div className="sx-setting-title">
-                    <span className="sx-setting-label">{t('How to switch', '切换方式')}</span>
-                  </div>
-                  <p className="sx-setting-desc">{t('Chosen in the chat composer; the rules for each mode are below', '在对话输入框切换；以下为各模式的生效规则')}</p>
-                </div>
-              </div>
               {MODE_ROWS.map((m) => (
                 <div key={m.id} className="sx-setting-row">
                   <div className="sx-setting-main">
@@ -263,7 +256,15 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
             </div>
           </div>
           <SecurityFences conn={conn} root={root} view={view} onReload={() => { load(); }} />
-          <div className="sx-perms-cols">
+          <div className="sx-card sx-settings-card sx-perms-rules" aria-label={t('Rules & folders', '规则与目录')}>
+            <div className="sx-card-head">
+              <span className="sx-card-title">{t('Rules & folders', '规则与目录')}</span>
+              <p className="sx-card-desc">
+                {t('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.', '命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。')}
+              </p>
+            </div>
+            <div className="sx-card-rows">
+              <div className="sx-perms-cols">
             {PERM_LEVELS.map((level) => {
               const editable = canWrite(level);
               return (
@@ -388,10 +389,9 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                 </div>
               );
             })}
+              </div>
+            </div>
           </div>
-          <p className="sx-perms-note">
-            {t('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.', '命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。')}
-          </p>
         </>
       )}
       {actionError !== '' && <p className="home-error" role="alert">{actionError}</p>}

@@ -2087,7 +2087,10 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     expect(document.querySelector('.sx-src-env')).not.toBeNull();
     // envOverride 行禁编 + title 说明
     expect((screen.getByLabelText('shell') as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByLabelText('shell').getAttribute('data-tip')).toBe('Overridden by env — read-only');
+    // 悬停提示=来源说明+当前完整路径(路径行完整可读先前裁定)
+    const shellTip = screen.getByLabelText('shell').getAttribute('data-tip') ?? '';
+    expect(shellTip).toContain('Overridden by env — read-only');
+    expect(shellTip).toContain('/bin/zsh');
     // 自动生效轮:无保存钮(键值行失焦/换项即存;「添加类」表单才保留显式保存)
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     // text 失焦自动保存(global 桶:projectsDir source=global)

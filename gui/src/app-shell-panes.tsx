@@ -793,17 +793,19 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
               // 主区覆盖开关:停靠右栏在场才渲染(浮窗抽屉态不传=按钮消失)
               mainToggle={sidebarFloating ? undefined : mainToggleSlot}
             />
-            {(page === 'chat' || page === 'welcome') && !tabState.collapsed && connInstance !== null && (
-              // 二期 keep-alive:全部 open 标签常挂,非活动 display:none+inert——
-              // DOM/状态/滚动位/终端屏完整保留,互切零重建;重标签 LRU-4 超限自动关(下方 effect)
-              tabState.tabs.map((t) => {
+            {(page === 'chat' || page === 'welcome') && !tabState.collapsed && connInstance !== null && tabState.tabs.length > 0 && (
+              // 二期 keep-alive:全部 open 标签常挂,非活动叠层 visibility/opacity 隐藏+inert——
+              // DOM/状态/滚动位/终端屏完整保留,互切零重建;重标签 LRU-4 超限自动关(下方 effect)。
+              // 不用 display:none 切换:Chromium 对刚显出的滚动层会先画出一帧空白(顶部搜索块/
+              // 审查头闪一下),同几何叠层切 visibility/opacity 无该帧
+              <div className="sx-tabpanes">
+              {tabState.tabs.map((t) => {
                 const hidden = activeTab === null || t.uid !== activeTab.uid;
                 return (
                   <div
                     key={t.uid}
-                    className="sx-tabbody"
+                    className={`sx-tabbody${hidden ? ' sx-tabbody-hidden' : ''}`}
                     ref={hidden ? undefined : tabBodyRef}
-                    style={hidden ? { display: 'none' } : undefined}
                     {...(hidden ? { inert: '' as unknown as boolean } : {})}
                   >
                     {/* 二期分包:标签体 lazy——Suspense 骨架承接首开 chunk 加载 */}
@@ -886,7 +888,8 @@ export function AppShellPanes(props: AppShellPanesProps): JSX.Element {
                     </Suspense>
                   </div>
                 );
-              })
+              })}
+              </div>
             )}
             {activeTab !== null && (
               // 侧栏自绘 vbar(宽度变化果冻/多余条根修):tabbody 原生条 CSS 退役——

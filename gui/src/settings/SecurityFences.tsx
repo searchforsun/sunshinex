@@ -187,21 +187,14 @@ export function SecurityFences({ conn, root, view, onReload }: SecurityFencesPro
       <div className="sx-card sx-settings-card" aria-label={t('Safety fences', '安全围栏')}>
         <div className="sx-card-head">
           <span className="sx-card-title">{t('Safety fences', '安全围栏')}</span>
+          <p className="sx-card-desc">
+            {t(
+              'Applies in 「Read-only」, 「Workspace edits」 and 「Full access」; 「Network policy」 does not apply in 「Full access」.',
+              '对「只读模式」「工作区编辑」「完全访问」均生效；「网络策略」在「完全访问」下不生效。',
+            )}
+          </p>
         </div>
         <div className="sx-card-rows">
-          <div className="sx-setting-row">
-            <div className="sx-setting-main">
-              <div className="sx-setting-title">
-                <span className="sx-setting-label">{t('Applies to', '生效范围')}</span>
-              </div>
-              <p className="sx-setting-desc">
-                {t(
-                  'Applies in 「Read-only」, 「Workspace edits」 and 「Full access」; 「Network policy」 does not apply in 「Full access」.',
-                  '对「只读模式」「工作区编辑」「完全访问」均生效；「网络策略」在「完全访问」下不生效。',
-                )}
-              </p>
-            </div>
-          </div>
           {visibleKeys.map((key) => {
           const desc = KEY_DESCRIPTIONS[key]!;
           return (
