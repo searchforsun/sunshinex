@@ -7241,3 +7241,8 @@ html[data-se-aa='1'] .sx-perms-rules .sx-card-actions.sx-perm-addrow .sx-setting
 
 /* 浏览器页签：工具栏/自由尺寸行/舞台始终透明（透出应用背景）；仅具体页面内容区不透明（空态视口框亦透明，描边/阴影形态不变） */
 .sx-web-tab.sx-web-blank .sx-web-scaler.device { background: transparent; }
+
+/* 浏览器工具行：URL 框与自由尺寸三控件透明（只留文字/图标，不参与主题输入框底色/描边） */
+.sx-web-tab .sx-web-url-box,
+.sx-web-tab .sx-web-dev-input,
+.sx-web-tab .sx-web-dev-btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
