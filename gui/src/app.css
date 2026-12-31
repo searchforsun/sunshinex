@@ -3038,7 +3038,7 @@ html[data-theme='light'] .files-selbar button:hover { background: color-mix(in s
 .sx-web-dev-menu button.active { color: var(--accent); }
 .sx-web-scaler { flex: none; margin: auto; /* 缩小于舞台时居中;溢出时 auto 归零回落左上,滚动可达 */ }
 /* device 态:舞台底色(padding 收窄内容区,fit 比例按内容区算)+ 视口描边——模拟视口与面板边界可辨 */
-.sx-web-frame-wrap.device { padding: 8px; background: color-mix(in srgb, var(--fg) 4%, transparent); }
+.sx-web-frame-wrap.device { padding: 8px; background: transparent; }
 .sx-web-scaler.device { outline: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--elev-card); }
 .sx-web-nav.active { color: var(--accent); }
 
@@ -4474,7 +4474,7 @@ form.sx-editor-modal-body > .sx-editor-modal-fields {
 /* 浏览器工具图标着色钩子(与拼图件同字级,类留语义/查询锚) */
 .tool-icon-browser { color: var(--fg-secondary); }
 /* 自由尺寸控件独立一行(2026-10-31 用户裁定:不挤网址右侧;冗余标签/说明去除,控件居中) */
-.sx-web-dev-row { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.sx-web-dev-row { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--border); background: transparent; }
 
 /* ============ 设置·快捷键说明页(ShortcutsPane) ============ */
 /* 分组卡列示:组标题+键位/描述两列行;键位以 kbd 徽标渲染(键帽观感,与全局 data-tip 卡同族观感) */
@@ -7239,7 +7239,5 @@ html[data-se-aa='1'] .sx-perms-rules .sx-card-actions.sx-perm-addrow .sx-setting
   outline: none;
 }
 
-/* 浏览器页签空态透明（自由尺寸与流式两态）：仅背景透明（透出应用背景），视口框/描边/阴影等布局形态保持不变；打开页面后内容区不透明 */
-.sx-web-tab.sx-web-blank .sx-web-dev-row,
-.sx-web-tab.sx-web-blank .sx-web-frame-wrap.device,
+/* 浏览器页签：工具栏/自由尺寸行/舞台始终透明（透出应用背景）；仅具体页面内容区不透明（空态视口框亦透明，描边/阴影形态不变） */
 .sx-web-tab.sx-web-blank .sx-web-scaler.device { background: transparent; }
