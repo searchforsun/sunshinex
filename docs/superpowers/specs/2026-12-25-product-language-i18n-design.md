@@ -540,7 +540,8 @@ export default {
 - 新增用户可见文案必须引用词库 key；禁止新增硬编码用户文案与内联 `t(en, zh)`；旧调用点允许清单只减不增。
 - 需要解释的 key 必须有 `needsDescription` + 全 locale `description`；禁止在组件/技能内另写该键的本地化说明（检查同义说明字面量/硬编码 hint）。
 - daemon 固定用户提示必须带 `i18n` sidecar；禁止向 legacy 映射表新增条目。
-- 禁用内部术语上屏扫描（daemon、config-changed、快照、槽位、slug、原始错误码等；技术专名与配置字段例外）。
+- 禁用内部术语上屏扫描（daemon、config-changed、快照、槽位、slug、原始错误码等；技术专名与配置字段例外）：守卫①已落地 `scripts/i18n-guards.mjs`——扫 `src/i18n/locales/*.ts` 值字符串（键名/注释不扫，`{param}` 占位符剥除后匹配），词表 = §4.2.6 内部名 + Task 4 裁定术语（快照/槽位/压缩块/会话链/系统段/SUNX/姓名），命中须逐条登记 `BANNED_EXEMPTIONS`（key + 词 + locale + 理由，禁通配），未登记即红；随 `scripts/i18n-sweep-coverage.mjs --check` 单入口执行。
+- gui/src 裸双语字面量扫描：守卫②已落地 `scripts/i18n-guards.mjs`——扫非 test 源的双侧字符串字面量 `{ en: …, zh: … }` 对象（`texts?.text.en ?? key` 类词库取值构造不算），阈值 = 基线数（当前 0，只许降不许升）；同随 `scripts/i18n-sweep-coverage.mjs --check` 执行。
 - 符号节制机械检查：用户文案与 description 中禁止装饰性 `--`、`[]`、括号堆叠、斜杠链等（命令/代码/JSON/Markdown 链接例外）。
 - 既有守卫不退化：`prompt-language` 英文单语与插件技能守卫、前缀缓存稳定用例、`i18n-notice` 同源锚保留并随迁移更新。
 

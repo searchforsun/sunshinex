@@ -29,12 +29,17 @@
  *   node scripts/i18n-sweep-coverage.mjs --check [--manifest <path>]
  *       Asserts the manifest (default: src/i18n/sweep-manifest.json) `files` counts equal
  *       the measured --sites counts exactly (two-way) and the manifest schema is valid;
- *       exit 1 with a diff-style report.
+ *       exit 1 with a diff-style report. --check is also the single command surface for
+ *       the two P4d 批J recurrence guards (scripts/i18n-guards.mjs): ① locale-value
+ *       ban-word scan (explicit key+term+locale+reason exemption ledger) and ② gui/src
+ *       bare bilingual literal `{ en, zh }` scan (threshold = shrink-only baseline 0);
+ *       guard violations also exit 1 after the manifest line.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanFile } from './i18n-catalog.mjs';
+import { runGuards } from './i18n-guards.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GUI_SRC = path.join(REPO, 'gui', 'src');
@@ -333,6 +338,31 @@ function main() {
   }
   const count = Object.values(measured);
   console.log(`sweep sites ok (${count.length} files, ${count.reduce((a, b) => a + b, 0)} sites; manifest two-way equal)`);
+
+  const guards = runGuards(REPO);
+  if (!guards.ok) {
+    const lines = [];
+    for (const v of guards.banned.exemptionViolations) lines.push(`  ! invalid exemption: ${v}`);
+    for (const h of guards.banned.violations) {
+      lines.push(`  banned term "${h.term}" in [${h.locale}] ${h.key} [${h.field}] x${h.occurrences}: ${h.snippet}`);
+    }
+    for (const h of guards.literals.violations) {
+      lines.push(`  gui literal ${h.file}:${h.line} { en: ${JSON.stringify(h.en)}, zh: ${JSON.stringify(h.zh)} }`);
+    }
+    console.error(`i18n guards failed (${lines.length} violation(s)):`);
+    for (const line of lines) console.error(line);
+    console.error(
+      'banned-term hits must be fixed in copy or listed explicitly in scripts/i18n-guards.mjs BANNED_EXEMPTIONS (key + term + locale + reason); ' +
+        'gui/src bare bilingual literals must reference the message catalog.',
+    );
+    process.exit(1);
+  }
+  console.log(
+    `banned-term guard ok (${guards.banned.scannedEntries} locale entries; ${guards.banned.hits.length} hits: ${guards.banned.exempted.length} exempted, 0 unexempted)`,
+  );
+  console.log(
+    `gui-literal guard ok (${guards.literals.filesScanned} gui/src files; ${guards.literals.hits.length} literal pairs <= baseline ${guards.literals.baseline})`,
+  );
 }
 
 main();
