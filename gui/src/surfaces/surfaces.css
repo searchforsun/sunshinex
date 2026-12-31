@@ -27,3 +27,22 @@
 .sx-a2ui-video video { max-width: 100%; border-radius: var(--radius-md); display: block; }
 .sx-a2ui-audio { width: 100%; }
 .sx-a2ui-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--fg-icon); min-width: 24px; min-height: 24px; }
+
+.sx-a2ui-button-wrap { display: inline-flex; flex-direction: column; min-width: 0; }
+.sx-a2ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 6px 14px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-soft); color: var(--fg); font-size: calc(14px * var(--fz)); }
+.sx-a2ui-button:hover:not(:disabled) { border-color: var(--border-strong); }
+.sx-a2ui-button-primary { background: var(--accent); color: var(--fg-on-solid); border-color: transparent; }
+.sx-a2ui-button-borderless { border-color: transparent; background: transparent; color: var(--accent); padding: 4px 6px; }
+.sx-a2ui-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.sx-a2ui-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: calc(14px * var(--fz)); color: var(--fg); }
+.sx-a2ui-field-label { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+.sx-a2ui-input { width: 100%; min-height: 32px; padding: 5px 10px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-soft); color: var(--fg); font: calc(14px * var(--fz)) var(--font-ui); }
+.sx-a2ui-input:focus { border-color: var(--accent); }
+.sx-a2ui-checkbox { display: inline-flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fz)); color: var(--fg); }
+.sx-a2ui-choice { display: flex; flex-direction: column; gap: 6px; }
+.sx-a2ui-choice-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.sx-a2ui-choice-item { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 10px; color: var(--fg-secondary); font-size: calc(14px * var(--fz)); background: transparent; }
+.sx-a2ui-choice-item:hover { color: var(--fg); border-color: var(--border-strong); }
+.sx-a2ui-choice-item.active { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); border-color: var(--border-strong); }
+.sx-a2ui-slider input[type='range'] { width: 100%; accent-color: var(--accent); }
+.sx-a2ui-slider-value { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); font-variant-numeric: tabular-nums; }
