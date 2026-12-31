@@ -28,6 +28,8 @@ import './theme-presets.css'; // 配色/字体/代码/气泡预设（下拉 + �
 import './content-preview.css'; // md 表格操作钮 + 全局表格/代码预览弹窗
 import './app-background.css'; // 全局底层背景图片 + 半透明面
 import './spinner-presets.css'; // 运行中指示器样式预设（单色 SVG 字形）
+import './surfaces/surfaces.css'; // A2UI 表面渲染样式
+import { registerA2uiBlock } from './surfaces/blocks/register';
 import 'katex/dist/katex.min.css'; // 数学公式管线(remark-math+rehype-katex):字体与排版样式全局一份
 
 /**
@@ -52,6 +54,7 @@ applySpinnerPreset(readSpinnerPreset());
 applyUsageStats(readUsageStats());
 applyArtifactCards(readArtifactCards());
 applyConciseMode(readConciseMode()); // 用量统计显隐(默认开;关=圆环弹层留百分比/轮尾与运行行隐步数 tokens/会话卡隐轮次步数)
+registerA2uiBlock(); // a2ui 围栏块懒加载接线（先于挂载注册，流式首帧即可命中）
 const root = document.getElementById('root');
 if (root === null) throw new Error('gui: #root not found');
 createRoot(root).render(
