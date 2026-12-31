@@ -965,6 +965,21 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Model tier selector option for the small tier',
   },
+  'settings.load.error.parseFailed': {
+    params: { filePath: 'string', reason: 'string' },
+    surface: 'error',
+    context: 'Settings load-chain fail-fast stderr line when a settings.json file is not valid JSON; filePath is the settings file path and reason the underlying parser error detail (en value is also the canonical English SettingsError message)',
+  },
+  'settings.load.error.rootNotObject': {
+    params: { filePath: 'string' },
+    surface: 'error',
+    context: 'Settings load-chain fail-fast stderr line when a settings.json root is not a JSON object; filePath is the settings file path (en value is also the canonical English SettingsError message)',
+  },
+  'settings.load.error.unsupportedVersion': {
+    params: { filePath: 'string', version: 'string' },
+    surface: 'error',
+    context: 'Settings load-chain fail-fast stderr line when a settings.json version is not 1; version is the JSON-stringified version value and filePath the settings file path (en value is also the canonical English SettingsError message)',
+  },
   'settings.load.warning': {
     params: { warning: 'string' },
     surface: 'notice',

@@ -1366,7 +1366,8 @@ describe('G8c T3 /settings/raw 双文件端点', () => {
       const r = await put({ scope: 'project', root: proj, file: 'settings', content: malformed });
       assert.equal(r.status, 400, '畸形 JSONC 拒存 → 400');
       const body = (await r.json()) as { error: string };
-      assert.ok(body.error.includes('settings.json 解析失败'), '400 带 parseSettingsFile 原文 message');
+      // P4d 批I 钉面轮换：§十 结构化改造后 parseSettingsFile message=词库 en 规范串（原中文串迁入 settings.load.error.* zh 值）
+      assert.ok(body.error.includes('Failed to parse settings.json (malformed JSON; comments and BOM are tolerated)'), '400 带 parseSettingsFile 原文 message（en 规范串）');
       assert.match(body.error, /line \d+/, '解析错误定位行号在场(指向用户文件真实位置)');
       assert.equal(fs.existsSync(path.join(proj, '.sunshinex', 'settings.json')), false, '拒存:目标文件不被创建');
 

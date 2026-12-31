@@ -1528,6 +1528,9 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.level.large","params":{},"surface":"label","text":{"en":"Large","zh":"大"},"description":{}},
   {"key":"settings.level.medium","params":{},"surface":"label","text":{"en":"Medium","zh":"中"},"description":{}},
   {"key":"settings.level.small","params":{},"surface":"label","text":{"en":"Small","zh":"小"},"description":{}},
+  {"key":"settings.load.error.parseFailed","params":{"filePath":"string","reason":"string"},"surface":"error","text":{"en":"Failed to parse settings.json (malformed JSON; comments and BOM are tolerated): {filePath}: {reason}","zh":"settings.json 解析失败（畸形 JSON；注释与 BOM 已容忍）: {filePath}: {reason}"},"description":{}},
+  {"key":"settings.load.error.rootNotObject","params":{"filePath":"string"},"surface":"error","text":{"en":"settings.json root must be a JSON object: {filePath}","zh":"settings.json 根必须是 JSON 对象: {filePath}"},"description":{}},
+  {"key":"settings.load.error.unsupportedVersion","params":{"filePath":"string","version":"string"},"surface":"error","text":{"en":"settings.json version must be 1; got {version} (refused ahead of future schema evolution): {filePath}","zh":"settings.json version 仅支持 1，收到 {version}，为未来 schema 演进拒载: {filePath}"},"description":{}},
   {"key":"settings.load.warning","params":{"warning":"string"},"surface":"notice","text":{"en":"settings warning: {warning}","zh":"settings 警告：{warning}"},"description":{}},
   {"key":"settings.memory.entryCount","params":{"count":"number"},"surface":"label","text":{"en":"{count} memories","zh":"{count} 条记忆"},"description":{}},
   {"key":"settings.memory.lastWrite","params":{"time":"string"},"surface":"label","text":{"en":" · last write {time}","zh":" · 最近 {time}"},"description":{}},
@@ -1605,11 +1608,11 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.preview.bubbleBot","params":{},"surface":"label","text":{"en":"Assistant response stays on the page surface.","zh":"助手回复保持页面背景色。"},"description":{}},
   {"key":"settings.preview.bubbleUser","params":{},"surface":"label","text":{"en":"Bubble theme preview: how does this reply look?","zh":"气泡主题预览：这条消息看起来怎么样？"},"description":{}},
   {"key":"settings.preview.fontBody","params":{},"surface":"label","text":{"en":"The quick brown fox jumps over the lazy dog. 0123456789","zh":"The quick brown fox jumps over the lazy dog. 0123456789"},"description":{}},
+];
+const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.preview.fontGlyphs","params":{},"surface":"label","text":{"en":"Clear, restrained, readable. !@#$%&*()[]{}<>+-=/","zh":"界面字体预览：清晰、克制、易读。 !@#$%&*()[]{}<>+-=/"},"description":{}},
   {"key":"settings.raw.action.verifySave","params":{},"surface":"button","text":{"en":"Verify & save","zh":"验证并保存"},"description":{}},
   {"key":"settings.raw.field.file","params":{},"surface":"label","text":{"en":"File","zh":"文件"},"description":{}},
-];
-const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.raw.placeholder.mcp","params":{},"surface":"label","text":{"en":"Example:\n{\n  \"mcpServers\": {\n    \"browser-use\": { \"command\": \"npx\", \"args\": [\"-y\", \"@playwright/mcp@latest\"] },\n    \"remote\": { \"url\": \"http://127.0.0.1:8808/mcp\", \"transport\": \"http\" }\n  }\n}","zh":"示例:\n{\n  \"mcpServers\": {\n    \"browser-use\": { \"command\": \"npx\", \"args\": [\"-y\", \"@playwright/mcp@latest\"] },\n    \"remote\": { \"url\": \"http://127.0.0.1:8808/mcp\", \"transport\": \"http\" }\n  }\n}"},"description":{}},
   {"key":"settings.raw.placeholder.settings","params":{},"surface":"label","text":{"en":"Example:\n{\n  \"version\": 1,\n  \"tier\": \"medium\",\n  \"reasoningEffort\": \"medium\",\n  \"providers\": [\n    {\n      \"name\": \"bigmodel\",\n      \"baseUrl\": \"https://open.bigmodel.cn/api/coding/paas/v4\",\n      \"models\": [{ \"model\": \"glm-5.3\", \"tier\": \"medium\" }]\n    }\n  ]\n}","zh":"示例:\n{\n  \"version\": 1,\n  \"tier\": \"medium\",\n  \"reasoningEffort\": \"medium\",\n  \"providers\": [\n    {\n      \"name\": \"bigmodel\",\n      \"baseUrl\": \"https://open.bigmodel.cn/api/coding/paas/v4\",\n      \"models\": [{ \"model\": \"glm-5.3\", \"tier\": \"medium\" }]\n    }\n  ]\n}"},"description":{}},
   {"key":"settings.raw.title","params":{},"surface":"label","text":{"en":"Advanced (raw editing)","zh":"高级(原始编辑)"},"description":{}},
@@ -2407,11 +2410,11 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tui.help.line.status","params":{},"surface":"tui","text":{"en":"  /status        session & ledger summary","zh":"  /status        会话与账本摘要"},"description":{}},
   {"key":"tui.help.line.tasks","params":{},"surface":"tui","text":{"en":"  /tasks         list background tasks (id/kind/status/label, output path)","zh":"  /tasks         列出后台任务（id/类型/状态/标签，输出路径）"},"description":{}},
   {"key":"tui.help.line.teams","params":{},"surface":"tui","text":{"en":"  /teams         agent teams panel (read-only listing)","zh":"  /teams         智能体团队面板（只读清单）"},"description":{}},
+];
+const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tui.help.line.terminal-setup","params":{},"surface":"tui","text":{"en":"  /terminal-setup configure terminal keys (Shift+Enter newline, Windows Terminal)","zh":"  /terminal-setup 配置终端键位（Shift+Enter 换行，Windows Terminal）"},"description":{}},
   {"key":"tui.hints.complete","params":{},"surface":"tui","text":{"en":"complete","zh":"补全"},"description":{}},
   {"key":"tui.hints.delete","params":{},"surface":"tui","text":{"en":"delete","zh":"删除"},"description":{}},
-];
-const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tui.hints.detail","params":{},"surface":"tui","text":{"en":"detail","zh":"详情"},"description":{}},
   {"key":"tui.hints.edit","params":{},"surface":"tui","text":{"en":"edit","zh":"编辑"},"description":{}},
   {"key":"tui.hints.exit","params":{},"surface":"tui","text":{"en":"exit","zh":"退出"},"description":{}},

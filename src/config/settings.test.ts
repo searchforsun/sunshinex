@@ -1,16 +1,43 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { getLanguage, setLanguage } from '../i18n';
 import {
   applySettings,
   flattenSettings,
   loadGlobalSettings,
   loadProjectSettings,
   parseSettingsFile,
+  SettingsError,
+  settingsErrorText,
   SEMANTIC_KEYS,
 } from './settings';
+
+/** 捕获 parseSettingsFile 抛出的结构化 SettingsError（非 SettingsError 即断言失败）。 */
+function captureSettingsError(fn: () => unknown): SettingsError {
+  try {
+    fn();
+  } catch (err) {
+    assert.ok(err instanceof SettingsError, '期望抛出 SettingsError');
+    return err;
+  }
+  assert.fail('期望抛出 SettingsError');
+}
+
+/** 子进程跑 loadSettingsChain（其 catch 内 process.exit(1) 不可杀测试进程）：捕获退出码与 stderr。 */
+function runLoadSettingsChain(projectRoot: string, configDir: string, language: 'en' | 'zh'): { status: number | null; stderr: string } {
+  const script =
+    `require(${JSON.stringify(path.resolve(__dirname, '..', 'i18n', 'index.js'))}).setLanguage(${JSON.stringify(language)});` +
+    `require(${JSON.stringify(path.resolve(__dirname, 'settings.js'))}).loadSettingsChain(process.argv[1]);`;
+  const r = spawnSync(process.execPath, ['-e', script, projectRoot], {
+    encoding: 'utf8',
+    env: { ...process.env, SUNSHINEX_USER_CONFIG_DIR: configDir, HOME: configDir, USERPROFILE: configDir },
+  });
+  return { status: r.status, stderr: r.stderr };
+}
 
 test('parseSettingsFile：合法文档解析语义键；env 分组退役落未知键告警面；version 缺省视为 1 可载', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-ok-'));
@@ -97,6 +124,113 @@ test('parseSettingsFile：根非对象 / version 非 1 拒载抛错且 message �
     });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('parseSettingsFile：三 throw 点结构化 SettingsError（code+params；message=en 规范串含路径）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-structured-'));
+  try {
+    const badFile = path.join(dir, 'bad.json');
+    fs.writeFileSync(badFile, '{"model": "x",}');
+    assert.throws(() => parseSettingsFile(badFile), (err: unknown) => {
+      assert.ok(err instanceof SettingsError, '抛 SettingsError');
+      assert.ok(err instanceof Error, 'instanceof Error 兼容保持');
+      assert.equal(err.code, 'parseFailed');
+      assert.equal(err.params['filePath'], badFile);
+      assert.ok(typeof err.params['reason'] === 'string' && err.params['reason'].length > 0, 'reason 为解析器原文');
+      assert.ok(err.message.includes(badFile), 'message 含文件路径');
+      assert.ok(err.message.includes('malformed JSON'), 'message=词库 en 规范串');
+      return true;
+    });
+
+    const arrFile = path.join(dir, 'arr.json');
+    fs.writeFileSync(arrFile, '[1, 2, 3]');
+    assert.throws(() => parseSettingsFile(arrFile), (err: unknown) => {
+      assert.ok(err instanceof SettingsError);
+      assert.equal(err.code, 'rootNotObject');
+      assert.deepEqual(err.params, { filePath: arrFile });
+      return true;
+    });
+
+    const verFile = path.join(dir, 'ver.json');
+    fs.writeFileSync(verFile, JSON.stringify({ version: 2 }));
+    assert.throws(() => parseSettingsFile(verFile), (err: unknown) => {
+      assert.ok(err instanceof SettingsError);
+      assert.equal(err.code, 'unsupportedVersion');
+      assert.deepEqual(err.params, { filePath: verFile, version: '2' });
+      return true;
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('settingsErrorText：三错误码 en/zh 词库渲染（zh=原中文串逐字迁移；en=规范英文）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-error-render-'));
+  const prev = getLanguage();
+  try {
+    const badFile = path.join(dir, 'bad.json');
+    fs.writeFileSync(badFile, '{"model": "x",}');
+    const parseErr = captureSettingsError(() => parseSettingsFile(badFile));
+    const rootFile = path.join(dir, 'arr.json');
+    fs.writeFileSync(rootFile, '[1]');
+    const rootErr = captureSettingsError(() => parseSettingsFile(rootFile));
+    const verFile = path.join(dir, 'ver.json');
+    fs.writeFileSync(verFile, JSON.stringify({ version: 2 }));
+    const verErr = captureSettingsError(() => parseSettingsFile(verFile));
+    const reason = parseErr.params['reason'];
+
+    setLanguage('en');
+    assert.equal(
+      settingsErrorText(parseErr),
+      `Failed to parse settings.json (malformed JSON; comments and BOM are tolerated): ${badFile}: ${reason}`,
+    );
+    assert.equal(settingsErrorText(rootErr), `settings.json root must be a JSON object: ${rootFile}`);
+    assert.equal(
+      settingsErrorText(verErr),
+      `settings.json version must be 1; got 2 (refused ahead of future schema evolution): ${verFile}`,
+    );
+
+    setLanguage('zh');
+    assert.equal(
+      settingsErrorText(parseErr),
+      `settings.json 解析失败（畸形 JSON；注释与 BOM 已容忍）: ${badFile}: ${reason}`,
+    );
+    assert.equal(settingsErrorText(rootErr), `settings.json 根必须是 JSON 对象: ${rootFile}`);
+    assert.equal(
+      settingsErrorText(verErr),
+      `settings.json version 仅支持 1，收到 2，为未来 schema 演进拒载: ${verFile}`,
+    );
+  } finally {
+    setLanguage(prev);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadSettingsChain：fail-fast 语义不变（畸形 settings→stderr 输出+退出码 1；en/zh 随当前语言渲染）', () => {
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-chain-failfast-'));
+  const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-chain-config-'));
+  try {
+    const badFile = path.join(proj, '.sunshinex', 'settings.json');
+    fs.mkdirSync(path.dirname(badFile), { recursive: true });
+    fs.writeFileSync(badFile, '{"model": "x",}');
+
+    const en = runLoadSettingsChain(proj, configDir, 'en');
+    assert.equal(en.status, 1, 'fail-fast 退出码 1');
+    assert.ok(
+      en.stderr.includes(`Failed to parse settings.json (malformed JSON; comments and BOM are tolerated): ${badFile}`),
+      'en 按词库 en 值渲染',
+    );
+
+    const zh = runLoadSettingsChain(proj, configDir, 'zh');
+    assert.equal(zh.status, 1, 'fail-fast 退出码 1');
+    assert.ok(
+      zh.stderr.includes(`settings.json 解析失败（畸形 JSON；注释与 BOM 已容忍）: ${badFile}`),
+      'zh 按词库 zh 值渲染（原中文串逐字）',
+    );
+  } finally {
+    fs.rmSync(proj, { recursive: true, force: true });
+    fs.rmSync(configDir, { recursive: true, force: true });
   }
 });
 
@@ -404,8 +538,9 @@ test('parseSettingsFile：JSONC 注释容忍——// 与 /* */ 注释、UTF-8 BO
     const missingComma = path.join(dir, 'settings-missing-comma.json');
     fs.writeFileSync(missingComma, '{ "model": "x" "tier": "medium" }');
     assert.throws(() => parseSettingsFile(missingComma), (err: unknown) => {
+      // P4d 批I 钉面轮换：§十 结构化改造后 err.message=词库 en 规范串（原中文串迁入 settings.load.error.parseFailed zh 值）
       const msg = err instanceof Error ? err.message : String(err);
-      return msg.includes(missingComma) && msg.includes('畸形 JSON');
+      return msg.includes(missingComma) && msg.includes('malformed JSON');
     }, '容忍注释与尾随逗号，但真缺分隔符仍须 fail-fast 并带路径');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

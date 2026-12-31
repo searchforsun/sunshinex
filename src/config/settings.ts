@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { userConfigDir } from './env';
-import { msg, t, setLanguage, parseLanguage } from '../i18n';
+import { msg, setLanguage, parseLanguage, userNotice, type MessageKey } from '../i18n';
 
 /**
  * 语义键 → SUNSHINEX_* 环境槽映射表（全仓唯一权威）。
@@ -168,12 +168,44 @@ export function stripJsonComments(input: string): string {
   return out;
 }
 
+/** settings 装载 fail-fast 错误码：畸形 JSON / 根非对象 / version 非 1。 */
+export type SettingsErrorCode = 'parseFailed' | 'rootNotObject' | 'unsupportedVersion';
+
+/** 错误码 → 词库键单点（显示面按当前语言渲染；en 值即 message 英文规范串）。 */
+const SETTINGS_ERROR_KEYS = {
+  parseFailed: 'settings.load.error.parseFailed',
+  rootNotObject: 'settings.load.error.rootNotObject',
+  unsupportedVersion: 'settings.load.error.unsupportedVersion',
+} as const satisfies Record<SettingsErrorCode, MessageKey>;
+
+/**
+ * settings 装载 fail-fast 结构化错误（settings 错误域契约）：
+ * - code + params 为机器契约：显示面按 code 取词库键随当前语言渲染，调用方按 code 分类；
+ * - message = 词库 en 通道规范串（语言无关）：daemon PUT /settings/raw 400 回执与
+ *   reloadSettingsChain 日志面原样消费（含文件路径与解析原因/版本号，信息量同旧中文串）；
+ * - instanceof Error 兼容保持（既有 catch 面零改动）。
+ */
+export class SettingsError extends Error {
+  readonly code: SettingsErrorCode;
+  readonly params: Readonly<Record<string, string>>;
+
+  constructor(code: 'parseFailed', params: { filePath: string; reason: string });
+  constructor(code: 'rootNotObject', params: { filePath: string });
+  constructor(code: 'unsupportedVersion', params: { filePath: string; version: string });
+  constructor(code: SettingsErrorCode, params: Readonly<Record<string, string>>) {
+    super(userNotice(SETTINGS_ERROR_KEYS[code], params).text);
+    this.name = 'SettingsError';
+    this.code = code;
+    this.params = params;
+  }
+}
+
 /**
  * 解析单个 settings.json（D7 容错三态 + D8 版本守卫）：
  * - 文件缺失返回 null 静默跳过（没配就是没配，不是错误）
  * - 注释/BOM/尾随逗号口径见 stripJsonComments
- * - 畸形 JSON / 根非对象 / version 非 1 一律 fail-fast 抛错：静默降级会演变成「key 没生效」的排查泥潭，必须让用户看到
- * - 一切抛错 message 携带文件路径，入口层原样透出即可定位
+ * - 畸形 JSON / 根非对象 / version 非 1 一律 fail-fast 抛 SettingsError（code+params 结构化契约；
+ *   message 为词库 en 规范串且携带文件路径，入口层原样透出即可定位）
  */
 export function parseSettingsFile(filePath: string): SettingsDoc | null {
   if (!fs.existsSync(filePath)) return null;
@@ -182,15 +214,15 @@ export function parseSettingsFile(filePath: string): SettingsDoc | null {
     parsed = JSON.parse(stripJsonComments(fs.readFileSync(filePath, 'utf8')));
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    throw new Error(`settings.json 解析失败（畸形 JSON；注释与 BOM 已容忍）: ${filePath}: ${reason}`);
+    throw new SettingsError('parseFailed', { filePath, reason });
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`settings.json 根必须是 JSON 对象: ${filePath}`);
+    throw new SettingsError('rootNotObject', { filePath });
   }
   const root = parsed as Record<string, unknown>;
   const version = root['version'] ?? 1;
   if (version !== 1) {
-    throw new Error(`settings.json version 仅支持 1，收到 ${JSON.stringify(version)}，为未来 schema 演进拒载: ${filePath}`);
+    throw new SettingsError('unsupportedVersion', { filePath, version: JSON.stringify(version) });
   }
   const semantic: Record<string, unknown> = {};
   let permissions: unknown = undefined;
@@ -595,10 +627,30 @@ export function loadGlobalSettings(): string {
 }
 
 /**
+ * fail-fast 错误行渲染单点（loadSettingsChain catch 消费）：SettingsError 按 code 取词库键随当前
+ * 语言渲染（en/zh 双语；zh 值即原中文报错串逐字迁移）；非 SettingsError 的库层其它异常保持原
+ * message 透出（防御保留）。
+ */
+export function settingsErrorText(err: unknown): string {
+  if (!(err instanceof SettingsError)) return err instanceof Error ? err.message : String(err);
+  switch (err.code) {
+    case 'parseFailed':
+      return msg('settings.load.error.parseFailed', { filePath: err.params.filePath, reason: err.params.reason });
+    case 'rootNotObject':
+      return msg('settings.load.error.rootNotObject', { filePath: err.params.filePath });
+    case 'unsupportedVersion':
+      return msg('settings.load.error.unsupportedVersion', { filePath: err.params.filePath, version: err.params.version });
+    default:
+      return err.message;
+  }
+}
+
+/**
  * 两级 settings 装载（项目级 → 全局级）收口单点（R1 收敛：src/index.ts 与 src/cli/index.ts 双胞胎合一）：
- * applySettings 只填缺省槽，先装者不被覆盖，装载顺序即优先级。抛错（畸形 JSON / version 非 1）属 fail-fast：
- * 本函数透出含文件路径的错误信息并退出非零——静默降级会演变成「配置没生效」的排查泥潭；
- * warnings 经 stderr 逐行双语输出（外观通道；applySettings 等库层数据函数零打印零退出，出口职责独归本函数）。
+ * applySettings 只填缺省槽，先装者不被覆盖，装载顺序即优先级。抛错（畸形 JSON / 根非对象 / version 非 1）
+ * 属 fail-fast：错误经 settingsErrorText 按当前语言词库渲染到 stderr 并退出非零——静默降级会演变成
+ * 「配置没生效」的排查泥潭；warnings 经 stderr 逐行双语输出（外观通道；applySettings 等库层数据函数
+ * 零打印零退出，出口职责独归本函数）。
  */
 export function loadSettingsChain(projectRoot: string): void {
   try {
@@ -613,12 +665,8 @@ export function loadSettingsChain(projectRoot: string): void {
       if (parsed) setLanguage(parsed);
     }
   } catch (err) {
-    // fail-fast 报错文本全动态（err.message 来自 applySettings 抛出，中文裸串为预存怪癖）——词库单键
-    // 无法承载动态串，原样透传的双语兼容桥保留（en/zh 同文；P4c 批G 残量登记，sweep 计数保留）
-    console.error(t(
-      err instanceof Error ? err.message : String(err),
-      err instanceof Error ? err.message : String(err),
-    ));
+    // fail-fast 错误行：SettingsError 按 code 取词库键随当前语言渲染（en/zh 双语）；库层其它异常原样透出 message
+    console.error(settingsErrorText(err));
     process.exit(1);
   }
 }

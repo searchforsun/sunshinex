@@ -12263,6 +12263,30 @@
         "text": "小"
       }
     },
+    "settings.load.error.parseFailed": {
+      "en": {
+        "text": "Failed to parse settings.json (malformed JSON; comments and BOM are tolerated): {filePath}: {reason}"
+      },
+      "zh": {
+        "text": "settings.json 解析失败（畸形 JSON；注释与 BOM 已容忍）: {filePath}: {reason}"
+      }
+    },
+    "settings.load.error.rootNotObject": {
+      "en": {
+        "text": "settings.json root must be a JSON object: {filePath}"
+      },
+      "zh": {
+        "text": "settings.json 根必须是 JSON 对象: {filePath}"
+      }
+    },
+    "settings.load.error.unsupportedVersion": {
+      "en": {
+        "text": "settings.json version must be 1; got {version} (refused ahead of future schema evolution): {filePath}"
+      },
+      "zh": {
+        "text": "settings.json version 仅支持 1，收到 {version}，为未来 schema 演进拒载: {filePath}"
+      }
+    },
     "settings.load.warning": {
       "en": {
         "text": "settings warning: {warning}"
