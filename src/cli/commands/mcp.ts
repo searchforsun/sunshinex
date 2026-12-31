@@ -25,7 +25,7 @@ import type { McpServerEntry } from '../../catalog/mcp';
 import { approveMcpServer, denyMcpServer } from '../../catalog/approvals';
 import type { Scope } from '../../catalog/types';
 import { probeMcpServer } from '../../serve/config-helpers';
-import { msg, t } from '../../i18n';
+import { formatList, msg } from '../../i18n';
 import { rejectRemoteRoot, runCatalogWrite } from './catalog-common';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
@@ -378,12 +378,12 @@ async function testCmd(args: string[]): Promise<number> {
     console.error(`error: ${r.error}`);
     return 1;
   }
-  // 工具清单连接符语言相关（en ', ' / zh '、'，连同清单前导符 ': '/'：'），词库单键单参数集无法
-  // 逐字承载双形态——本位点暂留迁移期双语兼容桥，待词库支持语言相关参数渲染后迁入词库（sweep 计数保留 1）
-  console.log(t(
-    `ok: ${entry.name} (${r.tools.length} tools${r.tools.length > 0 ? ': ' + r.tools.map((x) => x.name).join(', ') : ''})`,
-    `ok：${entry.name}（${r.tools.length} 个工具${r.tools.length > 0 ? '：' + r.tools.map((x) => x.name).join('、') : ''}）`,
-  ));
+  const toolNames = r.tools.map((x) => x.name);
+  console.log(
+    r.tools.length > 0
+      ? msg('cli.mcp.testOkTools', { name: entry.name, count: r.tools.length, list: formatList(toolNames) })
+      : msg('cli.mcp.testOk', { name: entry.name, count: r.tools.length }),
+  );
   if (r.note !== undefined) console.log(`note: ${r.note}`);
   return 0;
 }

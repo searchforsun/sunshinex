@@ -5,6 +5,7 @@
  * - msg(key, params)：唯一产品文案渲染入口，调用时求值，禁止模块加载期冻结；
  * - describe(key, params)：取当前语言下该 key 的说明文本，无说明返回 undefined；
  * - userNotice/renderNoticeText：daemon 产出侧英文规范串铸造与显示层解析序（详见 ./render）；
+ * - formatList(items)：列表连接符渲染（语言相关格式规则，随当前语言求值）；
  * - t(en, zh)：迁移期兼容桥，新代码禁止新增，P5 二期清除。
  * - 仅用于界面外观；提示词与写链文案恒英文单语，不走本模块（AGENTS.md §14）。
  */
@@ -14,7 +15,7 @@ import type { LocaleEntry, MessageDefinition, MessageTable, PluralEntry } from '
 export type { Language, MessageKey };
 export { FALLBACK_LANGUAGE, LOCALES, MESSAGES, SUPPORTED_LANGUAGES, isLanguage };
 export { defineMessages } from './define';
-export { formatDate, formatList, formatNumber, pluralCategory } from './format';
+export { formatDate, formatNumber, pluralCategory } from './format';
 export { userNotice, renderNoticeText } from './render';
 export type { I18nSidecar } from '../types';
 export { interpolate };
@@ -44,6 +45,17 @@ export function subscribeLanguage(fn: () => void): () => void {
 /** 迁移期兼容桥：旧调用点保持行为不变；新代码一律 msg(key)（P5 删除） */
 export function t(en: string, zh: string): string {
   return current === 'zh' ? zh : en;
+}
+
+/**
+ * 列表连接符渲染（en ', ' / zh '、'），调用时按当前语言求值（setLanguage 切换即随动）。
+ * 连接符是各语言的列集格式规则（渲染期随语言定，非词库文案）——与日期/数字同属格式化域，
+ * 不进词库单键（词库单键单参数集无法逐字承载双形态）；此语言分支的依据=P4b T5 先例
+ * （gui/src/schedules/cycle.ts weekdayListLabel 的 getLanguage 分支同口径：格式规则豁免）。
+ * 调用方只传列表本身，把返回串作为 {list} 参数交给 msg(key, { list })，前导符等模板文字留在键值。
+ */
+export function formatList(items: string[]): string {
+  return items.join(getLanguage() === 'zh' ? '、' : ', ');
 }
 
 /**

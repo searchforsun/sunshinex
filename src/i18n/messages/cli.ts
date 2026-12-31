@@ -8,9 +8,7 @@ import { defineMessages } from '../define';
  *  rules/projects/voice-models/expose/agents/paths 命令面）同库：usage 块沿 cli.usage.text 先例
  *  单键全文，表头/ok 行/错误行走 cli.<命令>.<角色>；cli.common.* 收纳跨命令同值表头标签（同文去重）。
  *  cli.skills.noSkillsFound 的 {id} 为字面模式记号（提示用户任意技能 id 形态）——声明参数以满足
- *  占位符全集校验，调用点零参数渲染即原样显示。
- *  清单连接符类语言相关参数渲染位点（en ', ' / zh '、'，mcp test ok 行 / kb-index 未配置行 /
- *  i18n 查询错误行）词库单键单参数集无法逐字承载，留迁移期双语兼容桥不强迁（sweep 计数保留）。 */
+ *  占位符全集校验，调用点零参数渲染即原样显示。 */
 export const cliMessages = defineMessages({
   'cli.error.invalidFlag': {
     params: { keys: 'string' },
@@ -251,6 +249,11 @@ export const cliMessages = defineMessages({
     surface: 'cli',
     context: 'skills install plugin-mode success line; dir is the plugin directory under ~/.sunshinex/plugins',
   },
+  'cli.skills.pluginSkillsList': {
+    params: { count: 'number', list: 'string', name: 'string' },
+    surface: 'cli',
+    context: 'skills install plugin-mode line listing the installed plugin skills and how to use them; count is the skill count, list the prejoined skill ids (join separator is language-specific), name the plugin id used as the /<plugin-id>:<skill-id> prefix',
+  },
   'cli.skills.layoutTarget': {
     params: { layout: 'string', target: 'string' },
     surface: 'cli',
@@ -387,6 +390,11 @@ export const cliMessages = defineMessages({
     surface: 'cli',
     context: 'sunx create success receipt first part; model/effort/mode overrides are appended by the caller as key=value parts',
   },
+  'cli.sunx.updatedOk': {
+    params: { id: 'string', list: 'string' },
+    surface: 'cli',
+    context: 'sunx update success receipt; id is the live session id and list the prejoined applied step names (join separator is language-specific)',
+  },
 
   'cli.common.enabled': {
     params: {},
@@ -481,10 +489,31 @@ export const cliMessages = defineMessages({
     context: 'settings set success receipt; file is the settings file path the write landed in, scope the effective scope',
   },
 
+  'cli.i18n.ambiguousLabels': {
+    params: { list: 'string' },
+    surface: 'cli',
+    context: 'i18n --labels query error line for labels that matched divergent catalog texts; list is the prejoined ambiguous label list (join separator is language-specific)',
+  },
+  'cli.i18n.unknownKeys': {
+    params: { list: 'string' },
+    surface: 'cli',
+    context: 'i18n --keys query error line for requested keys missing from the catalog; list is the prejoined missing key list (join separator is language-specific)',
+  },
+  'cli.i18n.unknownLabels': {
+    params: { list: 'string' },
+    surface: 'cli',
+    context: 'i18n --labels query error line for requested labels that resolved nowhere; list is the prejoined missing label list (join separator is language-specific)',
+  },
+
   'cli.kbIndex.extraArgs': {
     params: { args: 'string' },
     surface: 'cli',
     context: 'kb-index warning when extra positional arguments beyond the target directory were given; args is the space-joined surplus list (language-neutral join)',
+  },
+  'cli.kbIndex.notConfigured': {
+    params: { list: 'string' },
+    surface: 'cli',
+    context: 'kb-index failure when the embedding env is not configured; list is the prejoined missing env key list (join separator is language-specific), and the text points at MANUAL.md section 2',
   },
   'cli.kbIndex.notDirectory': {
     params: { dir: 'string' },
@@ -577,6 +606,16 @@ export const cliMessages = defineMessages({
     params: { name: 'string', root: 'string' },
     surface: 'cli',
     context: 'mcp deny success receipt (zh wording differs per direction, hence two keys); root is the project root',
+  },
+  'cli.mcp.testOk': {
+    params: { name: 'string', count: 'number' },
+    surface: 'cli',
+    context: 'mcp test success line when the probed server lists no tools; count is the reported tool count',
+  },
+  'cli.mcp.testOkTools': {
+    params: { name: 'string', count: 'number', list: 'string' },
+    surface: 'cli',
+    context: 'mcp test success line when the probed server lists tools; count is the reported tool count and list the prejoined tool names (join separator is language-specific)',
   },
 
   'cli.externalAgents.usage': {

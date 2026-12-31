@@ -436,8 +436,12 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"cli.externalAgents.updateOk","params":{"id":"string"},"surface":"cli","text":{"en":"ok: external agent {id} updated","zh":"ok：外置智能体 {id} 已更新"},"description":{}},
   {"key":"cli.externalAgents.usage","params":{},"surface":"cli","text":{"en":"usage: sunshinex external-agents list [--json] | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<h>] [--probe-arg=<a>]...) [--json] | add|update [<id>] --spec-file=<abs> [--consume-spec] [--json] | remove|enable|disable|test <id> [--json]","zh":"用法：sunshinex external-agents list [--json] | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json] | add|update [<id>] --spec-file=<绝对路径> [--consume-spec] [--json] | remove|enable|disable|test <id> [--json]"},"description":{}},
   {"key":"cli.externalAgents.version","params":{},"surface":"cli","text":{"en":"version","zh":"版本"},"description":{}},
+  {"key":"cli.i18n.ambiguousLabels","params":{"list":"string"},"surface":"cli","text":{"en":"ambiguous labels: {list}","zh":"歧义标签：{list}"},"description":{}},
+  {"key":"cli.i18n.unknownKeys","params":{"list":"string"},"surface":"cli","text":{"en":"unknown keys: {list}","zh":"未知键：{list}"},"description":{}},
+  {"key":"cli.i18n.unknownLabels","params":{"list":"string"},"surface":"cli","text":{"en":"unknown labels: {list}","zh":"未知标签：{list}"},"description":{}},
   {"key":"cli.kbIndex.built","params":{"backend":"string","chunks":"number","dataDir":"string"},"surface":"cli","text":{"en":"Knowledge base index built: {chunks} chunks (backend={backend}, dataDir={dataDir})","zh":"知识库索引已构建：{chunks} 块（backend={backend}，数据目录 {dataDir}）"},"description":{}},
   {"key":"cli.kbIndex.extraArgs","params":{"args":"string"},"surface":"cli","text":{"en":"ignoring extra positional args: {args}","zh":"多余位置参数已忽略：{args}"},"description":{}},
+  {"key":"cli.kbIndex.notConfigured","params":{"list":"string"},"surface":"cli","text":{"en":"Knowledge base not configured — missing {list}. Set the embedding config (see MANUAL.md section 2), then rerun sunshinex kb-index.","zh":"知识库未配置——缺 {list}。请先配置 embedding（见 MANUAL.md 第二节）再重跑 sunshinex kb-index。"},"description":{}},
   {"key":"cli.kbIndex.notDirectory","params":{"dir":"string"},"surface":"cli","text":{"en":"Not a directory: {dir}","zh":"目录不存在或不是目录：{dir}"},"description":{}},
   {"key":"cli.mcp.addOk","params":{"file":"string","name":"string","scope":"string"},"surface":"cli","text":{"en":"ok: mcp server {name} ({scope} {file})","zh":"ok：mcp server {name}（{scope} {file}）"},"description":{}},
   {"key":"cli.mcp.approveHint","params":{"name":"string"},"surface":"cli","text":{"en":"hint: first load requires approval — sunshinex mcp approve {name}","zh":"hint：首次加载需 approve（sunshinex mcp approve {name}）"},"description":{}},
@@ -447,6 +451,8 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"cli.mcp.enableOk","params":{"name":"string","scope":"string"},"surface":"cli","text":{"en":"ok: mcp server {name} enabled ({scope})","zh":"ok：mcp server {name} 已启用（{scope}）"},"description":{}},
   {"key":"cli.mcp.endpointHead","params":{},"surface":"cli","text":{"en":"endpoint","zh":"端点"},"description":{}},
   {"key":"cli.mcp.removeOk","params":{"name":"string","scope":"string"},"surface":"cli","text":{"en":"ok: removed mcp server {name} ({scope})","zh":"ok：已移除 mcp server {name}（{scope}）"},"description":{}},
+  {"key":"cli.mcp.testOk","params":{"count":"number","name":"string"},"surface":"cli","text":{"en":"ok: {name} ({count} tools)","zh":"ok：{name}（{count} 个工具）"},"description":{}},
+  {"key":"cli.mcp.testOkTools","params":{"count":"number","list":"string","name":"string"},"surface":"cli","text":{"en":"ok: {name} ({count} tools: {list})","zh":"ok：{name}（{count} 个工具：{list}）"},"description":{}},
   {"key":"cli.mcp.usage","params":{},"surface":"cli","text":{"en":"Usage: sunshinex mcp list [--scope=global|project] [--root <dir>] [--json] [--redact] | add <name> (--command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<tool>] | --url=<u> [--transport=stdio|http|sse] [--header=K:V] [--disabled-tool=<tool>]) | add [<name>] --spec-file=<abs> [--consume-spec] | remove|enable|disable|test|approve|deny <name> [--scope=global|project] [--root <dir>] [--json]","zh":"用法：sunshinex mcp list [--scope=global|project] [--root <目录>] [--json] [--redact] | add <名称>（--command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--transport=stdio|http|sse] [--header=K:V] [--disabled-tool=<工具>]） | add [<名称>] --spec-file=<绝对路径> [--consume-spec] | remove|enable|disable|test|approve|deny <名称> [--scope=global|project] [--root <目录>] [--json]"},"description":{}},
   {"key":"cli.paths.configDir","params":{},"surface":"cli","text":{"en":"config dir","zh":"配置目录"},"description":{}},
   {"key":"cli.paths.daemon","params":{},"surface":"cli","text":{"en":"daemon","zh":"daemon"},"description":{}},
@@ -538,6 +544,7 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"cli.skills.pluginInstalled","params":{"dir":"string","name":"string"},"surface":"cli","text":{"en":"[skills] plugin {name} installed at {dir}","zh":"[skills] 插件 {name} 已安装到 {dir}"},"description":{}},
   {"key":"cli.skills.pluginNoSkills","params":{},"surface":"cli","text":{"en":"no skills found in installed plugin","zh":"已安装的插件中未发现技能"},"description":{}},
   {"key":"cli.skills.pluginNotFound","params":{"target":"string"},"surface":"cli","text":{"en":"Plugin not installed: {target}","zh":"插件未安装：{target}"},"description":{}},
+  {"key":"cli.skills.pluginSkillsList","params":{"count":"number","list":"string","name":"string"},"surface":"cli","text":{"en":"skills ({count}): {list} — usable as /{name}:<id> (plugin-id prefix; disable via GUI plugins panel or plugins CLI)","zh":"技能 {count} 个：{list}——以 /{name}:<id> 使用（插件 id 前缀；可在 GUI 插件面板或 plugins CLI 停用）"},"description":{}},
   {"key":"cli.skills.removeIdMismatch","params":{"manifestId":"string","name":"string"},"surface":"cli","text":{"en":"Refusing to remove: plugin.json id \"{manifestId}\" does not match requested name \"{name}\".","zh":"拒删：plugin.json id「{manifestId}」与请求名「{name}」不一致"},"description":{}},
   {"key":"cli.skills.removeNoManifest","params":{"target":"string"},"surface":"cli","text":{"en":"Refusing to remove: {target} has no plugin.json (not a sunshinex plugin).","zh":"拒删：{target} 缺 plugin.json（非 sunshinex 插件目录）"},"description":{}},
   {"key":"cli.skills.removeOk","params":{"name":"string"},"surface":"cli","text":{"en":"[skills] plugin removed: {name}","zh":"[skills] 插件已删除：{name}"},"description":{}},
@@ -557,6 +564,7 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"cli.sunx.showTitle","params":{"title":"string"},"surface":"cli","text":{"en":"sunx: {title}","zh":"Sunx：{title}"},"description":{}},
   {"key":"cli.sunx.titleHead","params":{},"surface":"cli","text":{"en":"title","zh":"标题"},"description":{}},
   {"key":"cli.sunx.updatedHead","params":{},"surface":"cli","text":{"en":"updated","zh":"更新时间"},"description":{}},
+  {"key":"cli.sunx.updatedOk","params":{"id":"string","list":"string"},"surface":"cli","text":{"en":"ok: sunx session {id} updated ({list})","zh":"ok：Sunx 会话 {id} 已更新（{list}）"},"description":{}},
   {"key":"cli.sunx.usage","params":{},"surface":"cli","text":{"en":"usage: sunshinex sunx list [--json] | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json] | create --spec-file=<abs> [--consume-spec] [--json] | show <id|title> [--json] | update <id|title> [--name=<n>] [--group=<id|name>] [--charter-file=<path>] [--model=<id|default>] [--effort=<e|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list [--json] | groups create <name> [--json] | groups rename <id> <name> [--json] | templates list [--json]","zh":"用法：sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | create --spec-file=<绝对路径> [--consume-spec] [--json] | show <id|标题> [--json] | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list [--json] | groups create <名称> [--json] | groups rename <id> <名称> [--json] | templates list [--json]"},"description":{}},
   {"key":"cli.teams.addOk","params":{"id":"string","scope":"string"},"surface":"cli","text":{"en":"ok: team {id} saved ({scope})","zh":"ok：团队 {id} 已保存（{scope}）"},"description":{}},
   {"key":"cli.teams.disableOk","params":{"id":"string","scope":"string"},"surface":"cli","text":{"en":"ok: team {id} disabled ({scope})","zh":"ok：团队 {id} 已停用（{scope}）"},"description":{}},
@@ -798,6 +806,8 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"expose.hint.intro","params":{},"surface":"label","text":{"en":"Turn on to create a one-off link, then scan to chat from your phone.","zh":"开启后生成一次性专属链接，手机扫码即可远程对话。"},"description":{}},
   {"key":"expose.label.cloudflareToken","params":{},"surface":"label","text":{"en":"Cloudflare tunnel token","zh":"Cloudflare 安装 token"},"description":{}},
   {"key":"expose.label.customDomain","params":{},"surface":"label","text":{"en":"Custom domain","zh":"自定义域名"},"description":{}},
+];
+const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"expose.label.localServiceUrl","params":{},"surface":"label","text":{"en":"Local service URL","zh":"本机服务地址"},"description":{}},
   {"key":"expose.label.openOnPhone","params":{},"surface":"label","text":{"en":"Open on phone","zh":"手机打开"},"description":{}},
   {"key":"expose.placeholder.cloudflareToken","params":{},"surface":"label","text":{"en":"eyJ… (or paste the full install command)","zh":"eyJ…（整条安装命令也行）"},"description":{}},
@@ -806,8 +816,6 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"expose.state.linkExpired","params":{},"surface":"label","text":{"en":"Link expired","zh":"链接已失效"},"description":{}},
   {"key":"expose.state.linkUpdated","params":{},"surface":"label","text":{"en":"Access link updated","zh":"访问链接已更新"},"description":{}},
   {"key":"expose.state.linkUpdatedBody","params":{},"surface":"description","text":{"en":"The desktop generated a new link. Scan the latest QR code on the desktop to continue.","zh":"桌面端已生成新的访问链接，旧链接无法继续使用，请扫描桌面端最新二维码重新进入。"},"description":{}},
-];
-const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"expose.state.syncTimeout","params":{},"surface":"label","text":{"en":"Workspace sync timed out","zh":"工作区同步超时"},"description":{}},
   {"key":"expose.state.syncTimeoutBody","params":{},"surface":"description","text":{"en":"Connected to desktop, but loading workspace data took too long. You can retry sync or enter directly.","zh":"已连上桌面端，但加载工作区数据耗时过长，可重新同步或直接进入。"},"description":{}},
   {"key":"expose.state.takenOver","params":{},"surface":"label","text":{"en":"Taken over by another device","zh":"其他设备已接管"},"description":{}},
@@ -1600,6 +1608,8 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.preview.fontGlyphs","params":{},"surface":"label","text":{"en":"Clear, restrained, readable. !@#$%&*()[]{}<>+-=/","zh":"界面字体预览：清晰、克制、易读。 !@#$%&*()[]{}<>+-=/"},"description":{}},
   {"key":"settings.raw.action.verifySave","params":{},"surface":"button","text":{"en":"Verify & save","zh":"验证并保存"},"description":{}},
   {"key":"settings.raw.field.file","params":{},"surface":"label","text":{"en":"File","zh":"文件"},"description":{}},
+];
+const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.raw.placeholder.mcp","params":{},"surface":"label","text":{"en":"Example:\n{\n  \"mcpServers\": {\n    \"browser-use\": { \"command\": \"npx\", \"args\": [\"-y\", \"@playwright/mcp@latest\"] },\n    \"remote\": { \"url\": \"http://127.0.0.1:8808/mcp\", \"transport\": \"http\" }\n  }\n}","zh":"示例:\n{\n  \"mcpServers\": {\n    \"browser-use\": { \"command\": \"npx\", \"args\": [\"-y\", \"@playwright/mcp@latest\"] },\n    \"remote\": { \"url\": \"http://127.0.0.1:8808/mcp\", \"transport\": \"http\" }\n  }\n}"},"description":{}},
   {"key":"settings.raw.placeholder.settings","params":{},"surface":"label","text":{"en":"Example:\n{\n  \"version\": 1,\n  \"tier\": \"medium\",\n  \"reasoningEffort\": \"medium\",\n  \"providers\": [\n    {\n      \"name\": \"bigmodel\",\n      \"baseUrl\": \"https://open.bigmodel.cn/api/coding/paas/v4\",\n      \"models\": [{ \"model\": \"glm-5.3\", \"tier\": \"medium\" }]\n    }\n  ]\n}","zh":"示例:\n{\n  \"version\": 1,\n  \"tier\": \"medium\",\n  \"reasoningEffort\": \"medium\",\n  \"providers\": [\n    {\n      \"name\": \"bigmodel\",\n      \"baseUrl\": \"https://open.bigmodel.cn/api/coding/paas/v4\",\n      \"models\": [{ \"model\": \"glm-5.3\", \"tier\": \"medium\" }]\n    }\n  ]\n}"},"description":{}},
   {"key":"settings.raw.title","params":{},"surface":"label","text":{"en":"Advanced (raw editing)","zh":"高级(原始编辑)"},"description":{}},
@@ -1608,8 +1618,6 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.row.appBackground","params":{},"surface":"label","needsDescription":true,"text":{"en":"Background image","zh":"背景图片"},"description":{"en":"Global bottom background image with adjustable opacity; choose a preset or upload your own image.","zh":"全局底层背景图片，可调节透明度；支持预置图片与上传自定义图片。"}},
   {"key":"settings.row.artifactCards","params":{},"surface":"label","needsDescription":true,"text":{"en":"Artifact cards","zh":"产物卡"},"description":{"en":"Show the artifact cards at the end of each turn in the chat. Artifacts stay registered and visible in the Artifacts tab.","zh":"在对话每轮末尾展示产物卡片。产物仍会登记，可在产物页签查看。"}},
   {"key":"settings.row.bubbleTheme","params":{},"surface":"label","needsDescription":true,"text":{"en":"Bubble theme","zh":"气泡主题"},"description":{"en":"User message bubble style; follows the light/dark interface theme automatically.","zh":"用户消息气泡主题；随界面主题自动切换亮/暗变体。"}},
-];
-const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.row.changeCards","params":{},"surface":"label","needsDescription":true,"text":{"en":"Change cards","zh":"改动卡"},"description":{"en":"Show the change cards at the end of each turn in the chat. Changes stay registered and visible in review.","zh":"在对话每轮末尾展示改动卡条。改动仍会登记，可在审查页查看。"}},
   {"key":"settings.row.codeFont","params":{},"surface":"label","needsDescription":true,"text":{"en":"Code font","zh":"代码字体"},"description":{"en":"Monospace font family for code blocks, file preview, diff, terminal and editors.","zh":"代码块、文件预览、diff、终端与编辑器使用的等宽字族。"}},
   {"key":"settings.row.codeFontSize","params":{},"surface":"label","needsDescription":true,"text":{"en":"Code font size","zh":"代码字号"},"description":{"en":"Adjust the size of code blocks, file previews, and diff views.","zh":"调整代码块、文件预览和差异视图的字号。"}},
@@ -2402,6 +2410,8 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tui.help.line.terminal-setup","params":{},"surface":"tui","text":{"en":"  /terminal-setup configure terminal keys (Shift+Enter newline, Windows Terminal)","zh":"  /terminal-setup 配置终端键位（Shift+Enter 换行，Windows Terminal）"},"description":{}},
   {"key":"tui.hints.complete","params":{},"surface":"tui","text":{"en":"complete","zh":"补全"},"description":{}},
   {"key":"tui.hints.delete","params":{},"surface":"tui","text":{"en":"delete","zh":"删除"},"description":{}},
+];
+const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tui.hints.detail","params":{},"surface":"tui","text":{"en":"detail","zh":"详情"},"description":{}},
   {"key":"tui.hints.edit","params":{},"surface":"tui","text":{"en":"edit","zh":"编辑"},"description":{}},
   {"key":"tui.hints.exit","params":{},"surface":"tui","text":{"en":"exit","zh":"退出"},"description":{}},
@@ -2410,8 +2420,6 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tui.hints.inspect","params":{},"surface":"tui","text":{"en":"inspect","zh":"查看"},"description":{}},
   {"key":"tui.hints.keepRunning","params":{},"surface":"tui","text":{"en":"keep running","zh":"继续运行"},"description":{}},
   {"key":"tui.hints.move","params":{},"surface":"tui","text":{"en":"move","zh":"移动"},"description":{}},
-];
-const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tui.hints.newline","params":{},"surface":"tui","text":{"en":"newline","zh":"换行"},"description":{}},
   {"key":"tui.hints.pasteImage","params":{},"surface":"tui","text":{"en":"paste image","zh":"贴图"},"description":{}},
   {"key":"tui.hints.pause","params":{},"surface":"tui","text":{"en":"pause","zh":"暂停"},"description":{}},

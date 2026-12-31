@@ -3445,6 +3445,30 @@
         "text": "版本"
       }
     },
+    "cli.i18n.ambiguousLabels": {
+      "en": {
+        "text": "ambiguous labels: {list}"
+      },
+      "zh": {
+        "text": "歧义标签：{list}"
+      }
+    },
+    "cli.i18n.unknownKeys": {
+      "en": {
+        "text": "unknown keys: {list}"
+      },
+      "zh": {
+        "text": "未知键：{list}"
+      }
+    },
+    "cli.i18n.unknownLabels": {
+      "en": {
+        "text": "unknown labels: {list}"
+      },
+      "zh": {
+        "text": "未知标签：{list}"
+      }
+    },
     "cli.kbIndex.built": {
       "en": {
         "text": "Knowledge base index built: {chunks} chunks (backend={backend}, dataDir={dataDir})"
@@ -3459,6 +3483,14 @@
       },
       "zh": {
         "text": "多余位置参数已忽略：{args}"
+      }
+    },
+    "cli.kbIndex.notConfigured": {
+      "en": {
+        "text": "Knowledge base not configured — missing {list}. Set the embedding config (see MANUAL.md section 2), then rerun sunshinex kb-index."
+      },
+      "zh": {
+        "text": "知识库未配置——缺 {list}。请先配置 embedding（见 MANUAL.md 第二节）再重跑 sunshinex kb-index。"
       }
     },
     "cli.kbIndex.notDirectory": {
@@ -3531,6 +3563,22 @@
       },
       "zh": {
         "text": "ok：已移除 mcp server {name}（{scope}）"
+      }
+    },
+    "cli.mcp.testOk": {
+      "en": {
+        "text": "ok: {name} ({count} tools)"
+      },
+      "zh": {
+        "text": "ok：{name}（{count} 个工具）"
+      }
+    },
+    "cli.mcp.testOkTools": {
+      "en": {
+        "text": "ok: {name} ({count} tools: {list})"
+      },
+      "zh": {
+        "text": "ok：{name}（{count} 个工具：{list}）"
       }
     },
     "cli.mcp.usage": {
@@ -4261,6 +4309,14 @@
         "text": "插件未安装：{target}"
       }
     },
+    "cli.skills.pluginSkillsList": {
+      "en": {
+        "text": "skills ({count}): {list} — usable as /{name}:<id> (plugin-id prefix; disable via GUI plugins panel or plugins CLI)"
+      },
+      "zh": {
+        "text": "技能 {count} 个：{list}——以 /{name}:<id> 使用（插件 id 前缀；可在 GUI 插件面板或 plugins CLI 停用）"
+      }
+    },
     "cli.skills.removeIdMismatch": {
       "en": {
         "text": "Refusing to remove: plugin.json id \"{manifestId}\" does not match requested name \"{name}\"."
@@ -4411,6 +4467,14 @@
       },
       "zh": {
         "text": "更新时间"
+      }
+    },
+    "cli.sunx.updatedOk": {
+      "en": {
+        "text": "ok: sunx session {id} updated ({list})"
+      },
+      "zh": {
+        "text": "ok：Sunx 会话 {id} 已更新（{list}）"
       }
     },
     "cli.sunx.usage": {

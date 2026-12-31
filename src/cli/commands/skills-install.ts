@@ -17,7 +17,7 @@ import * as path from 'node:path';
 import { userConfigDir } from '../../config/env';
 import { userSkillsDir } from '../../config/data-dir';
 import { PROJECT_SKILL_ROOTS_ASC, isValidSkillId, skillFileAt } from '../../harness/skills';
-import { msg, renderNoticeText, t, userNotice } from '../../i18n';
+import { formatList, msg, renderNoticeText, userNotice } from '../../i18n';
 import type { MessageKey } from '../../i18n';
 import type { CliArgs } from '../index';
 import { emitError, emitJson } from './json-out';
@@ -347,12 +347,11 @@ export async function runSkillsInstall(args: CliArgs): Promise<void> {
         return;
       }
       console.log(msg('cli.skills.pluginInstalled', { name, dir: result.dir }));
-      // 技能清单连接符语言相关（en ', ' / zh '、'），词库单键单参数集无法逐字承载双形态——本位点暂留迁移期
-      // 双语兼容桥，待词库支持语言相关参数渲染后迁入词库（sweep 计数保留 1）
-      console.log(t(
-        `skills (${result.skills.length}): ${result.skills.join(', ')} — usable as /${name}:<id> (plugin-id prefix; disable via GUI plugins panel or plugins CLI)`,
-        `技能 ${result.skills.length} 个：${result.skills.join('、')}——以 /${name}:<id> 使用（插件 id 前缀；可在 GUI 插件面板或 plugins CLI 停用）`,
-      ));
+      console.log(msg('cli.skills.pluginSkillsList', {
+        count: result.skills.length,
+        list: formatList(result.skills),
+        name,
+      }));
       if (result.skills.length === 0) process.exitCode = 1;
       return;
     }

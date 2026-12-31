@@ -1,10 +1,6 @@
 {
   "files": {
-    "src/cli/commands/i18n.ts": 4,
-    "src/cli/commands/kb-index.ts": 1,
-    "src/cli/commands/mcp.ts": 1,
-    "src/cli/commands/skills-install.ts": 1,
-    "src/cli/commands/sunx.ts": 1,
+    "src/cli/commands/i18n.ts": 1,
     "src/config/settings.ts": 2,
     "src/tui/chat-projection.ts": 2,
     "src/tui/command-entry.ts": 1,

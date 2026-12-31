@@ -11,7 +11,7 @@
 import * as fs from 'node:fs';
 import CliTable3 from 'cli-table3';
 import { parseEffort } from '../../config/effort';
-import { msg, t, userNotice } from '../../i18n';
+import { formatList, msg, userNotice } from '../../i18n';
 import { DaemonClientError, daemonRequest, expectOk } from '../daemon-client';
 import { parseSubArgs } from './parse-sub-args';
 import type { ParsedSubArgs } from './parse-sub-args';
@@ -387,9 +387,7 @@ async function updateCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (json) {
     emitJson({ ok: true, sessionId: sid, applied });
   } else {
-    // 步骤清单连接符语言相关（en ', ' / zh '、'），词库单键单参数集无法逐字承载双形态——本位点暂留迁移期
-    // 双语兼容桥，待词库支持语言相关参数渲染后迁入词库（sweep 计数保留 1）
-    console.log(t(`ok: sunx session ${sid} updated (${applied.join(', ')})`, `ok：Sunx 会话 ${sid} 已更新（${applied.join('、')}）`));
+    console.log(msg('cli.sunx.updatedOk', { id: sid, list: formatList(applied) }));
   }
   return 0;
 }

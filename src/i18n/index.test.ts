@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   describe as describeMessage,
   entryTexts,
+  formatList,
   getLanguage,
   isLanguage,
   msg,
@@ -121,4 +122,25 @@ test('entryTexts returns both-locale text and description for search indexing', 
   assert.deepEqual(plain.description, {});
   // @ts-expect-error unknown key
   assert.equal(entryTexts('no.such.key'), undefined);
+});
+
+test('formatList joins items with the language list separator at call time', () => {
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(formatList(['a', 'b']), 'a, b');
+    assert.equal(formatList(['a', 'b', 'c']), 'a, b, c');
+    assert.equal(formatList(['only']), 'only');
+    assert.equal(formatList([]), '');
+    setLanguage('zh');
+    assert.equal(formatList(['a', 'b']), 'a、b');
+    assert.equal(formatList(['a', 'b', 'c']), 'a、b、c');
+    assert.equal(formatList(['only']), 'only');
+    assert.equal(formatList([]), '');
+    // call-time evaluation: switching back flips the separator without re-importing
+    setLanguage('en');
+    assert.equal(formatList(['a', 'b']), 'a, b');
+  } finally {
+    setLanguage(prev);
+  }
 });

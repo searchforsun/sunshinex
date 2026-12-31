@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { resolveKbEnv } from '../../config/env';
 import { indexKnowledgeDir } from '../../harness/knowledge';
-import { msg, t } from '../../i18n';
+import { formatList, msg } from '../../i18n';
 import type { CliArgs } from '../index';
 
 /**
@@ -20,12 +20,7 @@ export async function runKbIndex(args: CliArgs): Promise<void> {
   const r = await indexKnowledgeDir(cfg, root, target);
   if (!r.ok) {
     if (r.reason === 'not-configured') {
-      // 缺失 env 名清单连接符语言相关（en ', ' / zh '、'），词库单键单参数集无法逐字承载双形态——本位点暂留
-      // 迁移期双语兼容桥，待词库支持语言相关参数渲染后迁入词库（sweep 计数保留 1）
-      console.error(t(
-        `Knowledge base not configured — missing ${r.missing.join(', ')}. Set the embedding config (see MANUAL.md section 2), then rerun sunshinex kb-index.`,
-        `知识库未配置——缺 ${r.missing.join('、')}。请先配置 embedding（见 MANUAL.md 第二节）再重跑 sunshinex kb-index。`,
-      ));
+      console.error(msg('cli.kbIndex.notConfigured', { list: formatList(r.missing) }));
     } else {
       console.error(msg('cli.kbIndex.notDirectory', { dir: r.dir }));
     }
