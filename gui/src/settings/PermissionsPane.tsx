@@ -44,10 +44,8 @@ export interface PermissionsPaneConn {
   dirpicker?: DirPickerConn['dirpicker'];
 }
 
-/** 权限两列级别徽标文案(标签渲染期 t() 求值——G14.213,模块常量不冻结文案) */
-const PERM_LEVELS = ['project', 'global'] as const;
-type PermLevel = (typeof PERM_LEVELS)[number];
-const permLabel = (lv: PermLevel): string => (lv === 'project' ? t('Project rules', '项目规则') : t('Global rules', '全局规则'));
+/** 规则作用域：与顶部项目下拉同锚（root='' → 全局；项目 root → 项目级），仅展示当前目标档 */
+type PermLevel = 'project' | 'global';
 
 /** 列表双语标签+语义悬浮提示(渲染期 t() 求值——G14.213):tip 承载不可推导的命中效果(L52 保留面) */
 const permListLabel = (list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts'): string =>
@@ -166,6 +164,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   /** 信任目录浏览弹窗目标级(null=关闭;onConfirm 填回该级 additionalDirs 草稿) */
   const [dirPickFor, setDirPickFor] = useState<PermLevel | null>(null);
   const r = root === '' ? undefined : root;
+  const level: PermLevel = root === '' ? 'global' : 'project';
 
   const load = useCallback((): (() => void) => {
     let alive = true;
@@ -187,12 +186,9 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
 
   useEffect(() => load(), [load, refreshTick]); // refreshTick 变化=外部改动信号 → 重拉(config-changed 订阅消费面)
 
-  /** 写面守卫:global 恒可写(handler 两 scope 皆可写);project 需项目上下文(op 必带 root) */
-  const canWrite = (level: PermLevel): boolean => level === 'global' || root !== '';
-
   /** op 写回收口单点(saving 门 → putPermissionOp → 成功重拉/失败行内错误条;saving 复位):
    *  input 原文即请求体——project 带 root、global 省参不留空串伪参(putMcpOp 同款) */
-  const runOp = (op: PermissionOpInput['op'], level: PermLevel, list: PermList, value: string): void => {
+  const runOp = (op: PermissionOpInput['op'], list: PermList, value: string): void => {
     if (saving) return;
     setSaving(true);
     setActing(`${op}:${level}:${list}${op === 'remove' ? `:${value}` : ''}`);
@@ -213,10 +209,10 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   };
 
   /** 输入行提交:trim 后空白不发;重值门前置已拦(Add disabled)——此处幂等兜底 */
-  const addValue = (level: PermLevel, list: PermList): void => {
+  const addValue = (list: PermList): void => {
     const value = (draft[`${level}:${list}`] ?? '').trim();
     if (value === '' || perms === null || perms[level][list].includes(value)) return;
-    runOp('add', level, list, value);
+    runOp('add', list, value);
   };
 
   return (
@@ -264,132 +260,112 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
               </p>
             </div>
             <div className="sx-card-rows">
-              <div className="sx-perms-cols">
-            {PERM_LEVELS.map((level) => {
-              const editable = canWrite(level);
-              return (
-                <div key={level} className="sx-perm-col">
-                  <span className={`sx-perm-level sx-perm-level-${level}`}>
-                    {permLabel(level)}
-                  </span>
-                  <dl className="sx-perm-rows">
-                    {PERM_LISTS.map((list) => {
-                      const values = perms[level][list];
-                      const dk = `${level}:${list}`;
-                      const trimmed = (draft[dk] ?? '').trim();
-                      const dup = values.includes(trimmed);
-                      const draftWarn = isRuleList(list) ? ruleWarnKind(trimmed) : null;
-                      const dirWarn = list === 'additionalDirs' && trimmed !== '' && !looksAbsoluteDir(trimmed);
-                      return (
-                        <Fragment key={list}>
-                          <dt data-tip={permListTip(list)}>{permListLabel(list)}</dt>
-                          <dd>
-                            {values.length === 0 ? (
-                              <span className="sx-perm-empty">{t('(empty)', '(空)')}</span>
-                            ) : (
-                              <span className="sx-agent-chips sx-perm-chips">
-                                {values.map((x) => {
-                                  // 存量死规则 chip ⚠ 标记(规则列表专属;data-tip 带原因——图标钮强制面同款 L44)
-                                  const cwk = isRuleList(list) ? ruleWarnKind(x) : null;
-                                  return (
-                                    <span key={x} className={`sx-chip ${list === 'deny' ? 'sx-perm-deny' : list === 'allow' ? 'sx-perm-allow' : ''}`}>
-                                      <span className="sx-perm-chip-text">{x}</span>
-                                      {cwk !== null && <span className="sx-perm-chip-warn" data-tip={ruleWarnText(cwk)}>⚠</span>}
-                                      {editable && (
-                                        <button
-                                          type="button"
-                                          className="sx-perm-chip-x"
-                                          aria-label={`${t('remove', '移除')} ${list} (${level}) ${x}`}
-                                          aria-busy={acting === `remove:${level}:${list}:${x}`}
-                                          onClick={() => runOp('remove', level, list, x)}
-                                        >
-                                          <BusyContent busy={acting === `remove:${level}:${list}:${x}`} size={12}>×</BusyContent>
-                                        </button>
-                                      )}
-                                    </span>
-                                  );
-                                })}
-                              </span>
-                            )}
-                            {editable && (
-                              <>
-                                <span className="sx-card-actions sx-perm-addrow">
-                                  {list === 'additionalDirs' ? (
-                                    /* 目录行=内嵌文件夹图标形态(镜像 SettingsForm path 行):桌面壳桥在座走系统
-                                     * 目录对话框,浏览器态回落 DirPicker 本机浏览(桥探逻辑与 SettingsForm 同款) */
-                                    <span className="sx-setting-path">
-                                      <input
-                                        type="text"
-                                        className="sx-setting-input"
-                                        aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
-                                        placeholder={t('Absolute directory path', '目录绝对路径')}
-                                        value={draft[dk] ?? ''}
-                                        spellCheck={false}
-                                        onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter') addValue(level, list); // Enter=提交(同 + Add)
-                                        }}
-                                      />
-                                      <button
-                                        type="button"
-                                        className="sx-setting-path-btn"
-                                        aria-label={t(`browse ${list} (${level})`, `浏览 ${list} (${level})`)}
-                                        data-tip={t('Choose folder', '选择文件夹')}
-                                        onClick={() => {
-                                          const shell = window.sunshinex;
-                                          if (typeof shell?.pickFolder === 'function') {
-                                            const cur = draft[dk] ?? '';
-                                            void shell.pickFolder(cur !== '' ? cur : undefined).then((p) => {
-                                              if (p !== null && p !== '') setDraft((d) => ({ ...d, [dk]: p }));
-                                            });
-                                            return;
-                                          }
-                                          setDirPickFor(level);
-                                        }}
-                                      >
-                                        <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
-                                      </button>
-                                    </span>
-                                  ) : (
-                                    <input
-                                      type="text"
-                                      className="sx-setting-input"
-                                      aria-label={t(`add ${list} (${level})`, `添加 ${list} (${level})`)}
-                                      placeholder={list === 'additionalHosts' ? t('example.com or *.example.com', 'example.com 或 *.example.com') : t('Rule: Tool(specifier), e.g. Bash(pnpm test*)', '规则形态 Tool(specifier)，如 Bash(pnpm test*)')}
-                                      value={draft[dk] ?? ''}
-                                      spellCheck={false}
-                                      onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') addValue(level, list); // Enter=提交(同 + Add)
-                                      }}
-                                    />
-                                  )}
+              <dl className="sx-perm-rows">
+                {PERM_LISTS.map((list) => {
+                  const values = perms[level][list];
+                  const dk = `${level}:${list}`;
+                  const trimmed = (draft[dk] ?? '').trim();
+                  const dup = values.includes(trimmed);
+                  const draftWarn = isRuleList(list) ? ruleWarnKind(trimmed) : null;
+                  const dirWarn = list === 'additionalDirs' && trimmed !== '' && !looksAbsoluteDir(trimmed);
+                  return (
+                    <Fragment key={list}>
+                      <dt data-tip={permListTip(list)}>{permListLabel(list)}</dt>
+                      <dd>
+                        {values.length > 0 && (
+                          <span className="sx-agent-chips sx-perm-chips">
+                            {values.map((x) => {
+                              // 存量死规则 chip ⚠ 标记(规则列表专属;data-tip 带原因——图标钮强制面同款 L44)
+                              const cwk = isRuleList(list) ? ruleWarnKind(x) : null;
+                              return (
+                                <span key={x} className={`sx-chip ${list === 'deny' ? 'sx-perm-deny' : list === 'allow' ? 'sx-perm-allow' : ''}`}>
+                                  <span className="sx-perm-chip-text">{x}</span>
+                                  {cwk !== null && <span className="sx-perm-chip-warn" data-tip={ruleWarnText(cwk)}>⚠</span>}
                                   <button
                                     type="button"
-                                    aria-label={t(`+ Add ${list} (${level})`, `+ 添加 ${list} (${level})`)}
-                                    aria-busy={acting === `add:${level}:${list}`}
-                                    disabled={trimmed === '' || dup}
-                                    onClick={() => addValue(level, list)}
+                                    className="sx-perm-chip-x"
+                                    aria-label={`${t('remove', '移除')} ${list} ${x}`}
+                                    aria-busy={acting === `remove:${level}:${list}:${x}`}
+                                    onClick={() => runOp('remove', list, x)}
                                   >
-                                    <BusyContent busy={acting === `add:${level}:${list}`}>+</BusyContent>
+                                    <BusyContent busy={acting === `remove:${level}:${list}:${x}`} size={12}>×</BusyContent>
                                   </button>
                                 </span>
-                                {/* 校验告警行:实时随草稿(不阻断 Add——告警可能是有意保留) */}
-                                {draftWarn !== null && <span className="sx-perm-warn">{ruleWarnText(draftWarn)}</span>}
-                                {draftWarn === null && dirWarn && (
-                                  <span className="sx-perm-warn">{t('Prefer an absolute path (relative paths resolve against the daemon working directory)', '建议绝对路径（相对路径按运行目录解析）')}</span>
-                                )}
-                              </>
-                            )}
-                          </dd>
-                        </Fragment>
-                      );
-                    })}
-                  </dl>
-                </div>
-              );
-            })}
-              </div>
+                              );
+                            })}
+                          </span>
+                        )}
+                        <span className="sx-card-actions sx-perm-addrow">
+                          {list === 'additionalDirs' ? (
+                            /* 目录行=内嵌文件夹图标形态(镜像 SettingsForm path 行):桌面壳桥在座走系统
+                             * 目录对话框,浏览器态回落 DirPicker 本机浏览(桥探逻辑与 SettingsForm 同款) */
+                            <span className="sx-setting-path">
+                              <input
+                                type="text"
+                                className="sx-setting-input"
+                                aria-label={t(`add ${list}`, `添加 ${list}`)}
+                                placeholder={t('Absolute directory path', '目录绝对路径')}
+                                value={draft[dk] ?? ''}
+                                spellCheck={false}
+                                onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') addValue(list); // Enter=提交(同 + Add)
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="sx-setting-path-btn"
+                                aria-label={t(`browse ${list}`, `浏览 ${list}`)}
+                                data-tip={t('Choose folder', '选择文件夹')}
+                                onClick={() => {
+                                  const shell = window.sunshinex;
+                                  if (typeof shell?.pickFolder === 'function') {
+                                    const cur = draft[dk] ?? '';
+                                    void shell.pickFolder(cur !== '' ? cur : undefined).then((p) => {
+                                      if (p !== null && p !== '') setDraft((d) => ({ ...d, [dk]: p }));
+                                    });
+                                    return;
+                                  }
+                                  setDirPickFor(level);
+                                }}
+                              >
+                                <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+                              </button>
+                            </span>
+                          ) : (
+                            <input
+                              type="text"
+                              className="sx-setting-input"
+                              aria-label={t(`add ${list}`, `添加 ${list}`)}
+                              placeholder={list === 'additionalHosts' ? t('example.com or *.example.com', 'example.com 或 *.example.com') : t('Rule: Tool(specifier), e.g. Bash(pnpm test*)', '规则形态 Tool(specifier)，如 Bash(pnpm test*)')}
+                              value={draft[dk] ?? ''}
+                              spellCheck={false}
+                              onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') addValue(list); // Enter=提交(同 + Add)
+                              }}
+                            />
+                          )}
+                          <button
+                            type="button"
+                            aria-label={t(`+ Add ${list}`, `+ 添加 ${list}`)}
+                            aria-busy={acting === `add:${level}:${list}`}
+                            disabled={trimmed === '' || dup}
+                            onClick={() => addValue(list)}
+                          >
+                            <BusyContent busy={acting === `add:${level}:${list}`}>+</BusyContent>
+                          </button>
+                        </span>
+                        {/* 校验告警行:实时随草稿(不阻断 Add——告警可能是有意保留) */}
+                        {draftWarn !== null && <span className="sx-perm-warn">{ruleWarnText(draftWarn)}</span>}
+                        {draftWarn === null && dirWarn && (
+                          <span className="sx-perm-warn">{t('Prefer an absolute path (relative paths resolve against the daemon working directory)', '建议绝对路径（相对路径按运行目录解析）')}</span>
+                        )}
+                      </dd>
+                    </Fragment>
+                  );
+                })}
+              </dl>
             </div>
           </div>
         </>

@@ -163,6 +163,8 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
   const innerRef = useRef<HTMLDivElement | null>(null);
 
   const active = nav.index >= 0 ? (nav.urls[nav.index] ?? null) : null;
+  /** 是否已打开具体页面：空态透明（透出应用背景），打开页面后内容区才不透明（自由尺寸与流式同口径） */
+  const hasPage = builtin ? wvTarget !== null : active !== null;
   /** meta 回写竞态守卫(async 应答 vs 已导航):恒指最新 active(渲染期直写,MessageList propsRef 手法) */
   const activeRef = useRef<string | null>(active);
   activeRef.current = active;
@@ -451,7 +453,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
   };
 
   return (
-    <div className="sx-web-tab" aria-label="web tab">
+    <div className={`sx-web-tab${hasPage ? '' : ' sx-web-blank'}`} aria-label="web tab">
       <div className="sx-web-bar">
         <button
           type="button"
@@ -679,7 +681,7 @@ function WebTabImpl({ conn, params, uid, onMeta, root, onClose, onActivate, part
               transformOrigin: 'top left',
               display: 'flex',
               flexDirection: 'column',
-              background: 'var(--surface)',
+              background: hasPage ? 'var(--surface)' : 'transparent',
             }}
           >
             {builtin ? (
