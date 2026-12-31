@@ -64,7 +64,7 @@ import { loadExternalAgents, type ExternalAgentSpec } from '../config/external-a
 import { ExternalAgentRunner, unknownExternalAgentMessage } from './external-agents/runner';
 import * as fs from 'fs';
 import { isRemoteRoot } from '../config/root-scheme';
-import { McpHost } from './mcp/client';
+import { McpHost, type ReadMcpResourceResult } from './mcp/client';
 import { hostedPluginServer, isHostedServer } from './plugin-host';
 import type { KnowledgeBase } from './knowledge';
 
@@ -318,6 +318,14 @@ export class Harness {
    *  链面每轮 append 即 O(runs) 刷屏（engine 置 notice 行）；恢复（内容收缩）即摘其上报记录——
    *  「恢复后再失败」是状态变更须重新尾追。展示面走 mcpWarnings 全量 */
   readonly mcpWarningsOnce: () => string[];
+  /** MCP Apps UI 资源读取（resources/read；仅 ui://，≤2MB，缓存） */
+  readonly readMcpResource: (server: string, uri: string) => Promise<ReadMcpResourceResult>;
+  /** 沙箱视图 tools/call 代理：经既有 MCP 工具安全链（策略/审批/超时）执行 */
+  readonly callMcpTool: (server: string, tool: string, args: Record<string, unknown>) => Promise<{
+    ok: boolean;
+    value?: { stdout: string; images?: string[]; ui?: import('../types').ToolUiRef };
+    error?: { code: string; message: string };
+  }>;
 
   /** 配置族读取根（get configRoot 消费） */
   private readonly harnessConfigRoot: string;
@@ -608,6 +616,41 @@ export class Harness {
       const fresh = mcpWarnings.filter((w) => !reportedMcpWarnings.has(w));
       for (const w of fresh) reportedMcpWarnings.add(w);
       return fresh;
+    };
+    this.readMcpResource = async (server, uri) => {
+      if (mcpHost === undefined) {
+        try {
+          await this.mcpReady();
+        } catch (e) {
+          return { ok: false, error: { code: 'MCP_CONNECT_FAILED', message: e instanceof Error ? e.message : String(e) } };
+        }
+      }
+      if (mcpHost === undefined) return { ok: false, error: { code: 'MCP_SERVER_NOT_CONNECTED', message: `MCP server not connected: ${server}` } };
+      return mcpHost.readUiResource(server, uri);
+    };
+    this.callMcpTool = async (server, tool, args) => {
+      if (mcpHost === undefined) {
+        try {
+          await this.mcpReady();
+        } catch (e) {
+          return { ok: false, error: { code: 'MCP_CONNECT_FAILED', message: e instanceof Error ? e.message : String(e) } };
+        }
+      }
+      if (mcpHost === undefined) return { ok: false, error: { code: 'MCP_SERVER_NOT_CONNECTED', message: `MCP server not connected: ${server}` } };
+      const fqName = `mcp__${server}__${tool}`;
+      if (!this.tools.has(fqName)) {
+        return { ok: false, error: { code: 'INVALID_FUNCTION_CALL', message: `MCP tool not available: ${fqName}` } };
+      }
+      const r = await this.tools.execute(fqName, args, this.safety);
+      if (!r.ok) return { ok: false, error: { code: r.error.code, message: r.error.message } };
+      return {
+        ok: true,
+        value: {
+          stdout: r.value.stdout,
+          ...(r.value.images !== undefined ? { images: r.value.images } : {}),
+          ...(r.value.ui !== undefined ? { ui: r.value.ui } : {}),
+        },
+      };
     };
     // AGENTS.md 通道预热合成（Task 8;审查 I-1 控制器裁定「每 run 重 warm」,loader.ts 头注同记）:
     // 远程 root 的装配链全同步,SFTP 读只能落异步点——mcpReady 是每 run 入口恒经的 await 点

@@ -1159,6 +1159,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
         sessionId={sessionId}
         journalId={journalId}
         root={root}
+        onSubmitPlain={submitPlainText}
         onOpError={onOpError}
         onOpenArtifacts={onOpenArtifacts}
         onOpenWeb={onOpenWeb}

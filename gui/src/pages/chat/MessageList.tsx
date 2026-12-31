@@ -106,6 +106,8 @@ export interface MessageListProps {
   readonly toggleRun: (key: string) => void;
   /** 编辑卡重发回调(可选,Sunx 置空收编辑入口:undefined=气泡 Edit 钮不渲染) */
   readonly submitText?: (text: string, images?: string[]) => Promise<void>;
+  /** MCP App ui/message 普通用户轮次提交（Chat submitPlainText 同源） */
+  readonly onSubmitPlain?: (text: string) => Promise<void>;
   /** 跨 Sunx 来源行跳转:user 气泡来源行点击 → attachSunx 打开该实例并定位发送轮
    *  (runSeq;未配=只读) */
   readonly onOpenSunx?: (journalId: string, runSeq?: number) => void;
@@ -373,8 +375,9 @@ export function MessageList(props: MessageListProps): JSX.Element {
       teamNameOf={teamNameOfArg}
       teams={props.teams}
       onOpenSunxBubble={onOpenSunxBubbleArg}
+      onSubmitPlain={props.onSubmitPlain}
     />
-  ), [conn, sessionId, viewScope, callIdOfStable, root, onOpenFileArg, onOpenDiffArg, onOpenAgentArg, onOpenTaskArg, props.onOpenTodos, props.onOpenArtifacts, taskNameOfStable, taskAgentOfStable, teamNameOfArg, props.teams, onOpenSunxBubbleArg]);
+  ), [conn, sessionId, viewScope, callIdOfStable, root, onOpenFileArg, onOpenDiffArg, onOpenAgentArg, onOpenTaskArg, props.onOpenTodos, props.onOpenArtifacts, taskNameOfStable, taskAgentOfStable, teamNameOfArg, props.teams, onOpenSunxBubbleArg, props.onSubmitPlain]);
   const renderThinking = useCallback((e2: ChatEntry) => <ThinkingEntryView key={e2.key} entry={e2} foldScope={viewScope} />, [viewScope]);
   const renderAssistant = useCallback((e2: ChatEntry) => <ChatEntryView key={e2.key} entry={e2} onOpenDiff={onEntryOpenDiffStable} onOpenTurn={onOpenTurnArg} onTurnRestore={onTurnRestoreArg} onOpenAgent={onOpenAgentArg} sideChat={sideChat} viewScope={viewScope} sessionId={sessionId} journalId={journalId} />, [onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat, viewScope, sessionId, journalId]);
   const renderFoldEntry = useCallback((e2: ChatEntry) => {

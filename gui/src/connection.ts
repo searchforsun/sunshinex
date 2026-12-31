@@ -884,6 +884,16 @@ export function createConnection(opts: ConnectionOpts): Connection {
     ): Promise<SurfaceCallResult> {
       return postJson<SurfaceCallResult>(`/session/${encodeURIComponent(id)}/surface-agent-call`, input);
     },
+    mcpSandboxConfig(): Promise<{ origin: string }> {
+      return getJson<{ origin: string }>('/mcp-ui/sandbox');
+    },
+    mcpUi(id: string, server: string, uri: string): Promise<import('./connection-types').McpUiPayload> {
+      const q = new URLSearchParams({ server, uri });
+      return getJson<import('./connection-types').McpUiPayload>(`/session/${encodeURIComponent(id)}/mcp-ui?${q.toString()}`);
+    },
+    mcpUiToolCall(id: string, server: string, tool: string, args: Record<string, unknown>): Promise<import('./connection-types').McpUiToolCallResponse> {
+      return postJson<import('./connection-types').McpUiToolCallResponse>(`/session/${encodeURIComponent(id)}/mcp-ui/tool-call`, { server, tool, args });
+    },
     sessionInterrupt(id: string): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/interrupt`);
     },

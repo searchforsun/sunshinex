@@ -1,4 +1,4 @@
-import type { GoalRun, SessionEvent, SurfaceActionPayload, SurfaceCallResult } from '../../src/types';
+import type { GoalRun, McpUiResourceMeta, SessionEvent, SurfaceActionPayload, SurfaceCallResult, ToolUiRef } from '../../src/types';
 import type { TaskBoardState } from '../../src/taskboard/model';
 import type { Delegation } from '../../src/delegation/projection';
 
@@ -47,6 +47,8 @@ interface SnapshotMessage {
   input?: Record<string, unknown>;
   /** tool 条配对结果(wire 真值=对象形,src/serve/session.ts 快照序列化只剥 full——8c7be9e 曾误补 string 形) */
   result?: { text: string; ok: boolean; full?: string };
+  /** tool:MCP Apps UI 引用 */
+  ui?: ToolUiRef;
   status?: 'pending' | 'running' | 'done'; // 对齐 session/entry 内核三态（无 failed：失败语义在 result 内容面）
 }
 
@@ -1340,6 +1342,19 @@ export interface SurfaceRpcFrameMsg {
   callFunction: { '@call': string; catalogId?: string; args: Record<string, unknown> };
   timeoutMs: number;
 }
+
+/** GET /session/:id/mcp-ui 资源载荷 */
+export interface McpUiPayload extends McpUiResourceMeta {
+  uri: string;
+  mimeType: string;
+  html: string;
+  sandboxOrigin?: string;
+}
+
+/** POST /session/:id/mcp-ui/tool-call 应答 */
+export type McpUiToolCallResponse =
+  | { ok: true; result: { content?: Array<Record<string, unknown>>; ui?: ToolUiRef } }
+  | { ok: false; error: { code: string; message: string } };
 
 /** config-changed 通知帧载荷（Task 21 双向实时同步面，useConfigChanged 消费）：resource=资源
  *  种类（ResourceKind 字符串，未知值订阅侧忽略）、scope=作用域、root=项目根（null=全局） */

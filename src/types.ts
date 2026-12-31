@@ -69,6 +69,24 @@ export interface SurfaceActionPayload {
   dataModel?: { surfaceId: string; dataModel: unknown };
 }
 
+/** MCP Apps UI 资源引用（tool-result 随行元数据；不进模型提示词） */
+export interface ToolUiRef {
+  server: string;
+  resourceUri: string;
+}
+
+/** MCP Apps 资源元数据（csp 域名白名单/权限声明/首选尺寸；来自 resources/read content._meta） */
+export interface McpUiResourceMeta {
+  csp?: {
+    connectDomains?: string[];
+    resourceDomains?: string[];
+    frameDomains?: string[];
+    baseUriDomains?: string[];
+  };
+  permissions?: Record<string, unknown>;
+  preferredSize?: { width?: number; height?: number };
+}
+
 /** A2UI renderer 函数/agent 函数同步 RPC 结果（daemon↔GUI 共享形） */
 export type SurfaceCallResult =
   | { ok: true; value: unknown }
@@ -634,6 +652,8 @@ export interface ExecResult {
   /** 工具结果随行图片（dataURL，MCP image content/截屏回流）：链行 images 通道的数据源；
    *  生产者负责视觉规范编码（≤1568 边/JPEG q0.85），harness 层零转码 */
   images?: string[];
+  /** MCP Apps UI 引用（工具声明 _meta.ui.resourceUri）：tool-result payload.ui 数据源；不进模型提示词 */
+  ui?: ToolUiRef;
 }
 
 /** 插入发送（front steer）让路面:会话层在置首插入时通知,工具执行期消费——pending=有待注入的置首条目,

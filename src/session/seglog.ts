@@ -1,4 +1,4 @@
-import { sanitizeArtifacts, sanitizeChanges, sanitizeTurn, parseSunxPeerRef, parseWakeRefs, type KernelEntry, type RunMeta } from './entry';
+import { sanitizeArtifacts, sanitizeChanges, sanitizeTurn, parseSunxPeerRef, parseToolUiRef, parseWakeRefs, type KernelEntry, type RunMeta } from './entry';
 import { parseSurfaceActionPayload } from './surface-action';
 import type { KernelEvent, SteerItem } from './kernel';
 import type { JournalEvent } from './journal';
@@ -80,11 +80,12 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
           ...(e.goalIteration !== undefined ? { goalIteration: e.goalIteration } : {}),
           ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
           ...(e.surfaceAction !== undefined ? { surfaceAction: e.surfaceAction } : {}),
+          ...(e.ui !== undefined ? { ui: e.ui } : {}),
           ...(e.insert === true ? { insert: true } : {}),
           ...(e.level !== undefined ? { level: e.level } : {}),
         },
       ];
-    if (e.kind === 'tool' && e.result !== undefined) rows.push({ t: 'seg-update', seq: e.seq, ts: e.ts, result: e.result });
+    if (e.kind === 'tool' && e.result !== undefined) rows.push({ t: 'seg-update', seq: e.seq, ts: e.ts, result: e.result, ...(e.ui !== undefined ? { ui: e.ui } : {}) });
     return rows;
   }
   if (ev.t === 'seg-close') {
@@ -112,6 +113,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
       ...(e.input !== undefined ? { input: e.input } : {}),
       ...(e.result !== undefined ? { result: e.result } : {}),
       ...(e.images !== undefined ? { images: e.images } : {}),
+      ...(e.ui !== undefined ? { ui: e.ui } : {}),
     },
   ];
 }
@@ -145,6 +147,8 @@ export interface SegRowLike {
   fromSunx?: unknown;
   /** 行随 A2UI 结构化动作元数据（行面字段不予信任——parseSurfaceActionPayload 净化,旧档无此字段=普通用户条） */
   surfaceAction?: unknown;
+  /** 行随 MCP Apps UI 引用（行面字段不予信任——parseToolUiRef 净化,旧档无此字段=无 HTML 面） */
+  ui?: unknown;
   /** user 行随轮内插入标记（行面字段不予信任——严判 true,旧档无此字段走 GUI 轮序启发式） */
   insert?: unknown;
   /** thinking 行计秒基准（行面字段不予信任——num 净化,旧行无此字段=回放缺省） */
@@ -272,6 +276,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
       // 跨 Sunx 来源净化(行面字段不予信任,旧档无字段=普通用户条)
       const fromSunx = parseSunxPeerRef(row.fromSunx);
       const surfaceAction = parseSurfaceActionPayload(row.surfaceAction);
+      const ui = parseToolUiRef(row.ui);
       entries.push({
         seq,
         ts: num(row.ts) ?? 0,
@@ -298,6 +303,7 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
         ...(row.level === 'warn' || row.level === 'error' ? { level: row.level } : {}),
         ...(fromSunx !== undefined ? { fromSunx } : {}),
         ...(surfaceAction !== undefined ? { surfaceAction } : {}),
+        ...(ui !== undefined ? { ui } : {}),
         ...(kind === 'thinking' && seconds !== undefined ? { seconds } : {}),
         ...(kind === 'thinking' && num(row.streamTs) !== undefined ? { streamTs: num(row.streamTs) } : {}),
       });
@@ -313,7 +319,8 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
       const input = row.input !== undefined && typeof row.input === 'object' && row.input !== null ? (row.input as Record<string, unknown>) : undefined;
       const result = resultOf(row.result);
       const backfillImages = imagesOf(row.images);
-      entries[idx] = { ...cur, ...(name !== undefined ? { name } : {}), ...(input !== undefined ? { input } : {}), ...(result !== undefined ? { result } : {}), ...(backfillImages !== undefined ? { images: backfillImages } : {}) };
+      const backfillUi = parseToolUiRef(row.ui);
+      entries[idx] = { ...cur, ...(name !== undefined ? { name } : {}), ...(input !== undefined ? { input } : {}), ...(result !== undefined ? { result } : {}), ...(backfillImages !== undefined ? { images: backfillImages } : {}), ...(backfillUi !== undefined ? { ui: backfillUi } : {}) };
       continue;
     }
     if (row.t === 'runmeta') {

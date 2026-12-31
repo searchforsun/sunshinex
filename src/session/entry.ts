@@ -1,4 +1,4 @@
-import { artifactKey, type Artifact, type ChangeFile, type SessionEvent, type SurfaceActionPayload, type SunxPeerRef, type TurnFileChange } from '../types';
+import { artifactKey, type Artifact, type ChangeFile, type SessionEvent, type SurfaceActionPayload, type SunxPeerRef, type ToolUiRef, type TurnFileChange } from '../types';
 import { LEADER_RECIPIENT } from '../taskboard/leader';
 import { WAKE_NOTICE_TAG, SCHEDULE_WAKE_TAG, SESSION_RESTORED_TAG } from './wake';
 import { parseSurfaceActionPayload } from './surface-action';
@@ -72,6 +72,15 @@ export function parseSunxPeerRef(raw: unknown): SunxPeerRef | undefined {
 }
 
 /** 唤醒载荷净化（notice 事件 payload.wake → 条目字段）：非法形态整条剔除，全非法返回 undefined */
+/** tool UI 引用净化（tool-result payload.ui / seg 行读侧）：server 非空 + ui:// resourceUri */
+export function parseToolUiRef(raw: unknown): ToolUiRef | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const o = raw as { server?: unknown; resourceUri?: unknown };
+  if (typeof o.server !== 'string' || o.server === '') return undefined;
+  if (typeof o.resourceUri !== 'string' || !o.resourceUri.startsWith('ui://')) return undefined;
+  return { server: o.server, resourceUri: o.resourceUri };
+}
+
 export function parseWakeRefs(raw: unknown): WakeRef[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0) return undefined;
   const out: WakeRef[] = [];
@@ -113,6 +122,8 @@ export interface KernelEntry {
   input?: Record<string, unknown>;
   /** tool:结果回执(call/result 配对回填;text=观察行截断文本 + ok + full=全量观测——detail 展开与恢复面同源) */
   result?: { text: string; ok: boolean; full?: string };
+  /** tool:MCP Apps UI 引用（_meta.ui.resourceUri；旁路元数据，不进模型提示词） */
+  ui?: ToolUiRef;
   /** notice:回执级别（D82 批D 命令回执入档——warn/error 随档,恢复面/live 臂同源映射显示级） */
   level?: 'warn' | 'error';
   /** notice:后台任务唤醒引用（bg-wake spec §5.1；仅唤醒通知条携带——显示归 run 行前缀，本条不显示） */
@@ -513,6 +524,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       const rawImgs = e.payload?.images;
       const imgs = Array.isArray(rawImgs) ? rawImgs.filter((x): x is string => typeof x === 'string') : undefined;
       const hasImgs = imgs !== undefined && imgs.length > 0;
+      const ui = parseToolUiRef(e.payload?.ui);
       const result = {
         text: e.text ?? '',
         ok: typeof e.payload?.ok === 'boolean' ? e.payload.ok : true,
@@ -520,7 +532,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
         ...(typeof e.payload?.full === 'string' ? { full: e.payload.full } : {}),
       };
       // 收 done:status 删字段(终态行字段省略——undefined 即 done,✗ 面由 result.ok 承载)
-      const fill = (cur: KernelEntry, name: string): KernelEntry => ({ ...cur, name, result, status: undefined, ...(hasImgs ? { images: imgs } : {}) });
+      const fill = (cur: KernelEntry, name: string): KernelEntry => ({ ...cur, name, result, status: undefined, ...(hasImgs ? { images: imgs } : {}), ...(ui !== undefined ? { ui } : {}) });
       if (callId !== undefined) {
         const consumed = consumePending(sealed, (p) => p.callId === callId, fill);
         if (consumed !== sealed) return consumed;
@@ -535,7 +547,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
         // result 先到:占位条即刻入列(callId 留账,等 call 回填 name/input)——有 result 即终态,无 status;
         // 动词取载荷 tool(拒绝/坏参调用零 call 帧,载荷名即行的唯一动词源;迟到 call 回填同名校验一致)
         const verb = typeof e.payload?.tool === 'string' && e.payload.tool !== '' ? e.payload.tool : PLACEHOLDER;
-        const next = appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', callId, name: verb, result, ...(hasImgs ? { images: imgs } : {}) });
+        const next = appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', callId, name: verb, result, ...(hasImgs ? { images: imgs } : {}), ...(ui !== undefined ? { ui } : {}) });
         return { ...next, pending: [...next.pending, { seq: next.nextSeq - 1, callId, name: verb }] };
       }
       // 无 callId:FIFO 兜底配最老的无 callId 未配对条(pendingCalls 同口径)
@@ -544,7 +556,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       // 孤儿 result:以 payload.tool 为动词独立成条(完备条,不进 pending)——即刻终态,无 status
       const tool = e.payload?.tool;
       const verb = typeof tool === 'string' && tool.length > 0 ? tool : PLACEHOLDER;
-      return appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', name: verb, result, ...(hasImgs ? { images: imgs } : {}) });
+      return appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', name: verb, result, ...(hasImgs ? { images: imgs } : {}), ...(ui !== undefined ? { ui } : {}) });
     }
     case 'user': {
       // localEcho=GUI 本地乐观回显(提交/队列续发,恒为新回合):即便 GUI 尚未消费 done、openRun 仍开,

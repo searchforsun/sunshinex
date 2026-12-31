@@ -1,4 +1,4 @@
-import type { SessionEvent, SurfaceActionPayload, TurnFileChange, Artifact, ModelRetryPayload } from '../../src/types';
+import type { SessionEvent, SurfaceActionPayload, ToolUiRef, TurnFileChange, Artifact, ModelRetryPayload } from '../../src/types';
 import { artifactKey } from '../../src/types';
 import { applySeed, applySubagentEvent, initialKernelState, isQuietNotice, type KernelEntry, type KernelState, type WakeRef } from '../../src/session/entry';
 import { localizeNotice } from './i18n-notice';
@@ -47,6 +47,8 @@ export interface ChatEntry {
   callId?: string;
   /** P11 三态直映（内核条目同语义）:pending/running 在场;undefined=done 终态（内核收段删字段） */
   status?: 'pending' | 'running' | 'done';
+  /** tool:MCP Apps UI 引用（_meta.ui.resourceUri；旁路元数据） */
+  ui?: ToolUiRef;
   /** tool 条内核字段直映(P4.1 渲染对齐):name/input/result 随快照全量在场——折叠行目标/展开体
    *  全文直读条目字段,不退 md 首行 */
   name?: string;
@@ -165,6 +167,8 @@ export interface SnapshotTranscriptEntry {
   input?: Record<string, unknown>;
   /** tool 条配对结果(内核条目直序列化;文本全量——展开体与折叠 stat 数据源) */
   result?: { text: string; ok: boolean; full?: string };
+  /** tool:MCP Apps UI 引用(内核条目直序列化) */
+  ui?: ToolUiRef;
   seconds?: number;
   /** notice:后台任务唤醒引用(bg-wake 批F spec §5.1;内核条目原生随档——快照=内核条目直序列化,
    *  显示归 run 行前缀,本条不显示) */
@@ -258,6 +262,7 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
       ...(e.name !== undefined ? { name: e.name } : {}),
       ...(e.input !== undefined ? { input: e.input } : {}),
       ...(e.result !== undefined ? { result: e.result } : {}),
+      ...(e.ui !== undefined ? { ui: e.ui } : {}),
       ...(e.status !== undefined ? { status: e.status } : {}),
     };
     if (e.kind === 'run') {

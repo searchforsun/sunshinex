@@ -146,7 +146,8 @@ export class BatchRunner {
       const raw = r === null ? undefined : r.ok ? r.value.images : (r.error as { images?: string[] | undefined }).images;
       const imgs = raw !== undefined && raw.length > 0 ? raw : undefined;
       imgsOf[i] = imgs;
-      this.deps.emit('tool-result', obs.slice(0, 200), { ok: r !== null && r.ok, full: obs, tool: c.name, callId: callIds[i], status: r !== null && r.ok ? 'completed' : 'failed', ...(imgs !== undefined ? { images: imgs } : {}) });
+      const ui = r !== null && r.ok ? r.value.ui : undefined;
+      this.deps.emit('tool-result', obs.slice(0, 200), { ok: r !== null && r.ok, full: obs, tool: c.name, callId: callIds[i], status: r !== null && r.ok ? 'completed' : 'failed', ...(imgs !== undefined ? { images: imgs } : {}), ...(ui !== undefined ? { ui } : {}) });
       obsOf[i] = obs;
     };
     if (sequential) {

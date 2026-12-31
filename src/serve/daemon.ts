@@ -32,6 +32,8 @@ import type { SessionAddressingIo } from './session-addressing';
 import { ModelSwitcher } from '../model/catalog';
 import { SurfaceRpcBroker } from './surface-rpc';
 import { SurfaceAgentFunctionRegistry } from './surface-agent-functions';
+import { startMcpSandboxProxy, type McpSandboxProxy } from './mcp-sandbox';
+import { handleMcpUiResource, handleMcpUiToolCall } from './mcp-ui-handlers';
 import { loadProviders } from '../config/providers';
 import { daemonStateRoot, projectsRoot, resolveDataDir, sunxContainerDir } from '../config/data-dir';
 import {
@@ -1054,6 +1056,12 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     const listenMs = Date.now() - listenAt;
     this.server = server;
     this.wsHub.attach(server, token);
+    try {
+      this.mcpSandbox = await startMcpSandboxProxy();
+    } catch (err) {
+      console.error('[mcp-sandbox] proxy start failed:', err instanceof Error ? err.message : String(err));
+      this.mcpSandbox = undefined;
+    }
     this.ptyPersistTimer = setInterval(() => this.persistPtyReplays(), PTY_PERSIST_INTERVAL_MS);
     this.ptyPersistTimer.unref();
     // M2 融合面过滤闸需要 daemon 自身 origin(GUI 渲染层 target 按 http://127.0.0.1:<port> 过滤)
@@ -1227,6 +1235,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     //    有界窗口内真正 settle
     this.denyAllPending();
     this.surfaceRpc.dispose();
+    if (this.mcpSandbox !== undefined) {
+      await this.mcpSandbox.close().catch(() => {});
+      this.mcpSandbox = undefined;
+    }
     // 0b) 全会话在跑 run 即刻中止（并发）：与单会话序同理——悬挂 run 的 promise 会拖住事件循环/测试
     //    收口；每会话有界等待 2s（Promise.all 并发不叠加）
     await Promise.all([...this.sessions.values()].map((s) => s.abortAndSettle()));
@@ -1315,6 +1327,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   readonly surfaceAgentFunctions: SurfaceAgentFunctionRegistry;
   /** A2UI agent→renderer 同步 RPC 挂起表（surface_call 工具消费） */
   private readonly surfaceRpc: SurfaceRpcBroker;
+  /** MCP Apps 沙箱代理静态监听（独立 loopback 端口=不同源） */
+  private mcpSandbox?: McpSandboxProxy;
 
   /** 内部路由表（T1 会话中心：全部会话维端点 /session/:id/*）；
    *  静态资源走 dispatch 的 GET 兜底分支，不占路由表 */
@@ -1325,6 +1339,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/session/:id/steer', auth: true, run: (req, res, p) => this.handleSteer(req, res, p.id) },
     { method: 'POST', path: '/session/:id/surface-rpc/:requestId', auth: true, run: async (req, res, p) => sessionHandlers.handleSurfaceRpcReceipt(this.sessionIo, req, res, p.id, p.requestId) },
     { method: 'POST', path: '/session/:id/surface-agent-call', auth: true, run: async (req, res, p) => sessionHandlers.handleSurfaceAgentCall(this.sessionIo, req, res, p.id) },
+    { method: 'GET', path: '/mcp-ui/sandbox', auth: true, run: async (_req, res) => this.send(res, 200, { origin: this.mcpSandbox?.origin ?? '' }) },
+    { method: 'GET', path: '/session/:id/mcp-ui', auth: true, run: async (req, res, p) => handleMcpUiResource(this.sessionIo, req, res, p.id, this.mcpSandbox?.origin) },
+    { method: 'POST', path: '/session/:id/mcp-ui/tool-call', auth: true, run: async (req, res, p) => handleMcpUiToolCall(this.sessionIo, req, res, p.id) },
     { method: 'POST', path: '/session/:id/interrupt', auth: true, run: async (_req, res, p) => this.handleInterrupt(res, p.id) },
     // 队列暂停/恢复（「中断同时暂停队列」）：暂停态轮收束不自动发出,横幅继续钮解除
     { method: 'POST', path: '/session/:id/queue/pause', auth: true, run: async (_req, res, p) => sessionHandlers.handleQueuePause(this.sessionIo, res, p.id) },

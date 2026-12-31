@@ -430,6 +430,12 @@ export interface Connection {
       userActivated?: boolean;
     },
   ): Promise<SurfaceCallResult>;
+  /** GET /mcp-ui/sandbox：MCP Apps 沙箱代理 origin（不同源 loopback 端口） */
+  mcpSandboxConfig(): Promise<{ origin: string }>;
+  /** GET /session/:id/mcp-ui?server=&uri=：读取 MCP Apps HTML 资源 */
+  mcpUi(id: string, server: string, uri: string): Promise<import('./connection-types').McpUiPayload>;
+  /** POST /session/:id/mcp-ui/tool-call：沙箱视图 tools/call 代理（走现有 MCP 安全链） */
+  mcpUiToolCall(id: string, server: string, tool: string, args: Record<string, unknown>): Promise<import('./connection-types').McpUiToolCallResponse>;
   /** POST /session/:id/interrupt：中止在跑 run（无在跑 409） */
   sessionInterrupt(id: string): Promise<void>;
   sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }>;
