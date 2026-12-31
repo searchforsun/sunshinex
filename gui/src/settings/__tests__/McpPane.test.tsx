@@ -101,7 +101,7 @@ vi.mock('@monaco-editor/react', () => ({
 }));
 
 describe('McpPane(op 端点卡片化)', () => {
-  it('列表渲染:卡名/来源徽标/transport chip/命令副题;挂载自动探测(启用卡逐台一探)', async () => {
+  it('列表渲染:单行卡名/来源徽标/命令副题/图标操作簇;无详情折叠;挂载自动探测(启用卡逐台一探)', async () => {
     const { conn, mcpServersCalls, probeCalls } = connOf([
       row(),
       row({ name: 'web', transport: 'sse', command: undefined, args: undefined, url: 'https://g/web', source: 'global' }),
@@ -109,16 +109,44 @@ describe('McpPane(op 端点卡片化)', () => {
     render(<McpPane conn={conn} root="/w/proj" />);
     expect(await screen.findByText('fs')).toBeDefined();
     expect(screen.getByText('web')).toBeDefined();
-    expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉
-    expect(screen.getByText('Global')).toBeDefined();
-    expect(screen.getAllByText('stdio').length).toBeGreaterThan(0); // transport chip(+详情 dl)
+    expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉(项目来源仍标)
+    expect(screen.queryByText('Global')).toBeNull(); // 全局标签退役
     expect(screen.getByText('npx -y mcp-fs')).toBeDefined(); // 命令+args 副题
-    expect(screen.getAllByText('https://g/web').length).toBeGreaterThan(0);
+    expect(screen.getByText('https://g/web')).toBeDefined();
+    expect(screen.queryByText('Details')).toBeNull(); // 详情折叠退役
+    expect(screen.getByRole('button', { name: 'Tools fs' })).toBeDefined(); // 图标工具弹窗入口
+    expect(screen.getByRole('button', { name: 'Edit fs(Project)' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Delete fs(Project)' })).toBeDefined();
     // 读面带参(项目作用域两级清单);挂载自动探测:非停用卡逐台一探
     await waitFor(() => expect(mcpServersCalls).toEqual(['/w/proj']));
     await waitFor(() => expect(probeCalls).toEqual([['/w/proj', 'fs'], ['/w/proj', 'web']]));
-    // 探测结果落 details(连通摘要文本在 DOM;两卡各一份)
-    expect(screen.getAllByText('Connected · 1 tools')).toHaveLength(2);
+    // 探测结果回写状态点(两卡绿点)
+    await waitFor(() => expect(document.querySelectorAll('.sx-mcp-dot.ok')).toHaveLength(2));
+  });
+
+  it('工具弹窗:工具图标打开清单,逐工具开关写 disabledTools', async () => {
+    const raw = JSON.stringify({ mcpServers: { fs: { transport: 'stdio', command: 'npx', args: ['-y', 'mcp-fs'] } } });
+    const { conn, opCalls } = connOf([row()], [row({ disabledTools: ['a'] })], raw);
+    conn.mcpProbe = async () => ({ ok: true, tools: [{ name: 'a', description: 'Tool A' }, { name: 'b' }] });
+    render(<McpPane conn={conn} root="/w/proj" />);
+    await screen.findByText('fs');
+    fireEvent.click(screen.getByRole('button', { name: 'Tools fs' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tools · fs' });
+    expect(dialog).toBeDefined();
+    expect(await screen.findByText('Tool A')).toBeDefined();
+    const aSwitch = screen.getByRole('switch', { name: 'a' });
+    expect(aSwitch.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(aSwitch);
+    await waitFor(() => expect(opCalls).toEqual([{
+      op: 'add',
+      scope: 'project',
+      root: '/w/proj',
+      name: 'fs',
+      server: { transport: 'stdio', command: 'npx', args: ['-y', 'mcp-fs'], disabledTools: ['a'] },
+    }]));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'a' }).getAttribute('aria-checked')).toBe('false'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Tools · fs' })).toBeNull();
   });
 
   it('搜索过滤:SearchBar 200ms 防抖后按名过滤,清空恢复全列表', async () => {

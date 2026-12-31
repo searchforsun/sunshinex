@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useNumberSetMemory, useOpenMemory } from './row-view-memory';
-import { Fragment, Suspense, lazy, memo, useEffect, useState } from 'react';
+import { Fragment, memo, useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import type { ChatEntry } from '../../chat-reducer';
 import type { Connection } from '../../connection';
@@ -18,8 +18,6 @@ import { ToolEntryBody } from './tool-entry-body';
 import { isOfficeStandaloneTool, useUiMode } from '../../ui-mode';
 import { officeSingleLabel } from './office-summary';
 import { useScrollFadeRef } from '../../use-scroll-fade';
-
-const McpAppHostLazy = lazy(() => import('../../surfaces/mcp-app/McpAppHost').then((m) => ({ default: m.McpAppHost })));
 
 /** G6 工具条目(折叠态一行/点击展开):write/edit 两件(call 名判定——事件 text 即
  *  注册名)展开接 G7 fetchDiff(oldStr=oldContent/newStr=newContent 双列;加载期先示右列现内容
@@ -70,13 +68,10 @@ export const ToolEntryView = memo(function ToolEntryView({
   teams,
   taskAgentOf,
   onOpenSunxBubble,
-  onSubmitPlain,
 }: {
   entry: ChatEntry;
   conn: Connection;
   sessionId: string;
-  /** MCP App ui/message 提交普通用户轮次（Chat submitPlainText 同源） */
-  onSubmitPlain?: (text: string) => Promise<void>;
   /** 展开态记忆作用域(视图实例;缺省回落 sessionId) */
   viewScope?: string;
   callId?: string;
@@ -953,20 +948,6 @@ export const ToolEntryView = memo(function ToolEntryView({
           )}
         </div>
       </div>
-      )}
-      {/* MCP Apps 交互资源独立于工具展开体（办公模式/折叠态同样可见；失败降级文本仍在工具体） */}
-      {entry.ui !== undefined && (
-        <Suspense fallback={<div className="sx-mcp-app-loading" role="status">{t('Loading interactive app...', '正在加载交互应用...')}</div>}>
-          <McpAppHostLazy
-            server={entry.ui.server}
-            resourceUri={entry.ui.resourceUri}
-            conn={conn}
-            sessionId={sessionId}
-            toolInput={input}
-            toolResult={entry.result !== undefined ? { text: entry.result.full ?? entry.result.text, ok: entry.result.ok } : undefined}
-            onSubmitMessage={onSubmitPlain}
-          />
-        </Suspense>
       )}
       {lightbox !== undefined && <ImageLightbox src={lightbox} onClose={() => setLightbox(undefined)} />}
     </div>

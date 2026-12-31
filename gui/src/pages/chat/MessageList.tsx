@@ -73,6 +73,7 @@ import { useViewScope } from './row-view-memory';
 import { ChatRail } from './ChatRail';
 import { isMidRunInsert } from './use-chat-fold';
 import { useSurfaceTranscriptReplay } from '../../surfaces/use-surface-transcript';
+import { McpAppBlock } from '../../surfaces/mcp-app/McpAppBlock';
 
 /** 会话流列表:空态/按日分组/段折叠聚合
  *  (ToolSegBlock)/run·user·assistant 行派发/运行状态行。滚动容器 ref 与贴底旁路 ref 留宿主
@@ -375,9 +376,8 @@ export function MessageList(props: MessageListProps): JSX.Element {
       teamNameOf={teamNameOfArg}
       teams={props.teams}
       onOpenSunxBubble={onOpenSunxBubbleArg}
-      onSubmitPlain={props.onSubmitPlain}
     />
-  ), [conn, sessionId, viewScope, callIdOfStable, root, onOpenFileArg, onOpenDiffArg, onOpenAgentArg, onOpenTaskArg, props.onOpenTodos, props.onOpenArtifacts, taskNameOfStable, taskAgentOfStable, teamNameOfArg, props.teams, onOpenSunxBubbleArg, props.onSubmitPlain]);
+  ), [conn, sessionId, viewScope, callIdOfStable, root, onOpenFileArg, onOpenDiffArg, onOpenAgentArg, onOpenTaskArg, props.onOpenTodos, props.onOpenArtifacts, taskNameOfStable, taskAgentOfStable, teamNameOfArg, props.teams, onOpenSunxBubbleArg]);
   const renderThinking = useCallback((e2: ChatEntry) => <ThinkingEntryView key={e2.key} entry={e2} foldScope={viewScope} />, [viewScope]);
   const renderAssistant = useCallback((e2: ChatEntry) => <ChatEntryView key={e2.key} entry={e2} onOpenDiff={onEntryOpenDiffStable} onOpenTurn={onOpenTurnArg} onTurnRestore={onTurnRestoreArg} onOpenAgent={onOpenAgentArg} sideChat={sideChat} viewScope={viewScope} sessionId={sessionId} journalId={journalId} />, [onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat, viewScope, sessionId, journalId]);
   const renderFoldEntry = useCallback((e2: ChatEntry) => {
@@ -1316,6 +1316,21 @@ export function MessageList(props: MessageListProps): JSX.Element {
       );
     }
     const entry = groupEntries[u.start]!;
+    if (u.kind === 'app') {
+      if (entry.ui === undefined) return null;
+      return (
+        <McpAppBlock
+          key={u.key}
+          server={entry.ui.server}
+          resourceUri={entry.ui.resourceUri}
+          conn={conn}
+          sessionId={sessionId}
+          toolInput={entry.input}
+          toolResult={entry.result !== undefined ? { text: entry.result.full ?? entry.result.text, ok: entry.result.ok } : undefined}
+          onSubmitMessage={props.onSubmitPlain}
+        />
+      );
+    }
     if (u.kind === 'cmd') return <CommandEntryView key={entry.key} entry={entry} />;
     if (u.kind === 'run') {
       return (
@@ -1380,7 +1395,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         sideChat={sideChat}
       />
     );
-  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, retry, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, journalId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable, viewScope]);
+  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, retry, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, journalId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable, viewScope, props.onSubmitPlain]);
   /** 刻度跳到未挂载条目(刻度全量模型):按全量索引扩挂载窗到覆盖该条(含切点
    *  隐藏行回退同口径);返回是否已覆盖(=可立即落点)。虚拟态:覆盖 ≠ 挂载——先落模型坐标
    *  (滚动事件驱动切片),渲染落定后由 landOnUnit 独占实测收敛(返回 true=刻度侧不再另开循环) */

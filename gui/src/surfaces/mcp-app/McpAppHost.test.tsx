@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { McpAppHost } from './McpAppHost';
+import { McpAppBlock } from './McpAppBlock';
 import type { Connection } from '../../connection-api';
 import { setLanguage } from '../../i18n';
-import { ToolEntryView } from '../../pages/chat/ToolEntry';
-import type { ChatEntry } from '../../chat-reducer';
 
 configure({ asyncUtilTimeout: 5000 });
 setLanguage('en');
@@ -71,7 +70,8 @@ describe('McpAppHost', () => {
     const { container } = render(<McpAppHost {...baseProps} conn={conn} onSubmitMessage={onSubmitMessage} />);
     await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
     const iframe = container.querySelector('iframe') as HTMLIFrameElement;
-    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    // 外层代理页保留真实沙箱端口 origin（targetOrigin 锁定需要）；内层 srcdoc 仍是 opaque origin
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
     expect(iframe.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(iframe.src).toMatch(/^http:\/\/127\.0\.0\.1:45123\/sandbox-proxy\.html\?nonce=/);
 
@@ -139,21 +139,20 @@ describe('McpAppHost', () => {
     expect(alert.textContent).toContain('text result');
   });
 
-  it('ToolEntryView mounts McpAppHost when tool entry carries ui metadata', async () => {
+  it('McpAppBlock renders the sandbox host as a standalone transcript block and falls back to error strip', async () => {
     localStorage.setItem('sunshinex.developer-mode', '1');
     const conn = makeConn({ mcpUi: vi.fn(async () => { throw new Error('no ui resource'); }) });
-    const entry: ChatEntry = {
-      key: 'k1',
-      kind: 'tool',
-      md: '',
-      name: 'mcp__srv__open',
-      input: {},
-      result: { text: 'plain tool result', ok: true },
-      ui: { server: 'srv', resourceUri: 'ui://demo/app.html' },
-    };
-    render(<ToolEntryView entry={entry} conn={conn} sessionId="s1" />);
+    render(
+      <McpAppBlock
+        server="srv"
+        resourceUri="ui://demo/app.html"
+        conn={conn}
+        sessionId="s1"
+        toolInput={{}}
+        toolResult={{ text: 'plain tool result', ok: true }}
+      />,
+    );
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Interactive app failed to load');
-    expect(screen.getByText(/plain tool result/)).toBeDefined();
   });
 });

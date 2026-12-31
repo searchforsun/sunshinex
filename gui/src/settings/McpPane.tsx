@@ -1,14 +1,14 @@
+import { Check, Loader2, Pencil, PlugZap, Wrench, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import type { McpRow, McpProbeResult, McpOpInput } from '../connection';
-import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
-import { ModalField } from '../components/modal-shell';
+import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, Switch } from './components';
+import { SourceBadge } from './SourceBadge';
+import { ModalField, ModalShell } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
-import { BusyContent } from '../components/busy';
 import { swrGet } from '../swr-cache';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
@@ -16,10 +16,11 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * Task 22 McpPane 重构(Phase F 首面板):一屏式卡片列表——写面全部走
  * PUT /settings/mcp/op 单条目操作端点(T15)。
  *
- * 结构(T21 共享组件 verbatim 消费):工具栏三件套(入页:ScopeSelect
+ * 结构(对齐模型提供方卡):工具栏三件套(入页:ScopeSelect
  * 作用域下拉+SearchBar(200ms 防抖过滤 name/command/url,弹性)+「+ Add」钮一行);主体
- * ul.sx-rc-list × ResourceCard(icon=探测状态点/title=名/subtitle=
- * 命令行|url/chips=transport+env·header 键+批准阀/badge=SourceBadge/开关=启停);
+ * ul.sx-rc-list × 单行卡(状态点/名/来源 badge/副题命令行|url + 右侧图标操作簇:审批/
+ * 删除/工具弹窗/测试/编辑/启停开关)。工具管理独立 ModalShell 弹窗(逐工具 Switch=
+ * disabledTools 短名增删,seed 读改写+op add 落盘)。
  * 添加/编辑 → EditorModal 居中模态(弹窗替换右滑抽屉)。弹窗体
  *  再裁定改**顶部两 Tab**(ModalTabs 共享件):「配置」(名称/transport select/
  * command|url/args 逐行 textarea/env 键值行)与「源码」(原 JSON 源码 textarea)——替代
@@ -49,7 +50,7 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * 'use raw editor')与 400(HTTP 失败)统一 errText 行内 ErrorBanner 呈现。
  *
  * 探测面沿  四轮改版保留:挂载即逐台真探测(绿/红/灰点,停用卡不探),
- * 手动「测试连接」可重探;探测结果内联工具清单(逐工具开关=disabledTools 短名增删,
+ * 手动「测试连接」可重探;探测结果在工具弹窗内呈现(逐工具开关=disabledTools 短名增删,
  * seed 读改写+op add 落盘);开关变更「新会话生效」。config-changed 订阅:壳下发
  * refreshTick(mcp 资源计数)变化即重拉(外部改动信号,零轮询)。
  */
@@ -121,6 +122,8 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
   const [probes, setProbes] = useState<Record<string, McpProbeResult>>({});
   const [probing, setProbing] = useState<string[]>([]);
   const [query, setQuery] = useState('');
+  /** 工具弹窗目标（source:name 键——清单重拉后从 servers 取最新行，disabledTools 变更即时回显） */
+  const [toolsKey, setToolsKey] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   /** 编辑抽屉读取 raw seed 在途（行内编辑钮原地 loading） */
   const [openingId, setOpeningId] = useState('');
@@ -410,6 +413,20 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     return res.ok ? 'ok' : 'err';
   };
 
+  const dotTipOf = (s: McpRow): string => {
+    const state = dotOf(s);
+    if (state === 'ok') return t('Connected', '连接正常');
+    if (state === 'err') return t('Connection failed', '连接失败');
+    if (state === 'off') return t('Disabled', '已停用');
+    return t('Probing', '探测中');
+  };
+
+  /** 打开工具弹窗：未探测过（停用卡自动探测跳过等）时补探一次 */
+  const openTools = (s: McpRow): void => {
+    setToolsKey(`${s.source}:${s.name}`);
+    if (probes[s.name] === undefined && !probing.includes(s.name)) probe(s.name);
+  };
+
   /** 过滤面:name/command/url 大小写不敏感包含 */
   const needle = query.trim().toLowerCase();
   const visible = (servers ?? []).filter((s) =>
@@ -426,101 +443,56 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
           : s.command
       : s.url;
 
-  /** 卡 chips:transport + env/header 键(值打码) + 停用工具计数 + 批准阀态 */
-  const chipsOf = (s: McpRow): ReactNode => (
-    <>
-      <span className="sx-chip">{s.transport}</span>
-      {s.envKeys.map((k) => (
-        <span key={k} className="sx-chip">
-          {k}
-        </span>
-      ))}
-      {s.headerKeys.map((k) => (
-        <span key={k} className="sx-chip">
-          {k}
-        </span>
-      ))}
-      {s.disabledTools !== undefined && s.disabledTools.length > 0 && (
-        <span className="sx-chip">{t(`${s.disabledTools.length} tools disabled`, `停用工具 ×${s.disabledTools.length}`)}</span>
-      )}
-      {s.approval === 'pending' && <span className="sx-chip sx-mcp-gate">{t('Pending approval', '待审批')}</span>}
-      {s.approval === 'denied' && <span className="sx-chip sx-mcp-denied">{t('Denied', '已拒绝')}</span>}
-      {s.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
-    </>
-  );
-
-  /** 折叠详情:元数据 dl + 探测结果(连通=工具清单逐工具开关;失败=行内报错) */
-  const detailsOf = (s: McpRow): ReactNode => {
+  /** 工具管理弹窗：服务探测结果逐工具开关（写面 seed 读改写 disabledTools） */
+  const toolsDialogOf = (s: McpRow): JSX.Element => {
     const res = probes[s.name];
     const writable = canWrite(s);
     return (
-      <>
-        <dl className="sx-mcp-meta">
-          <dt>{t('Transport', '传输')}</dt>
-          <dd>{s.transport}</dd>
-          {s.command !== undefined && (
-            <>
-              <dt>{t('Command', '命令')}</dt>
-              <dd>{s.command}</dd>
-            </>
-          )}
-          {s.args !== undefined && s.args.length > 0 && (
-            <>
-              <dt>{t('Arguments', '参数')}</dt>
-              <dd>{s.args.join(' ')}</dd>
-            </>
-          )}
-          {s.url !== undefined && (
-            <>
-              <dt>URL</dt>
-              <dd>{s.url}</dd>
-            </>
-          )}
-          {s.envKeys.length > 0 && (
-            <>
-              <dt>{t('Env keys', '环境键')}</dt>
-              <dd>{s.envKeys.join(', ')}</dd>
-            </>
-          )}
-          {s.headerKeys.length > 0 && (
-            <>
-              <dt>{t('Header keys', '请求头')}</dt>
-              <dd>{s.headerKeys.join(', ')}</dd>
-            </>
-          )}
-        </dl>
-        {res !== undefined &&
-          (res.ok ? (
-            <div className="sx-mcp-probe-body">
-              <p className="sx-mcp-probe-summary">{t(`Connected · ${res.tools.length} tools`, `连接正常 · 工具 ×${res.tools.length}`)}</p>
-              {res.note !== undefined && <p className="sx-mcp-note">{res.note}</p>}
+      <ModalShell
+        title={t(`Tools · ${s.name}`, `工具 · ${s.name}`)}
+        onClose={() => setToolsKey(null)}
+        modifier="sx-mcp-tools-modal"
+      >
+        <div className="sx-mcp-tools-dialog">
+          {res === undefined ? (
+            <p className="sx-mcp-hint" role="status">{t('Probing...', '正在探测...')}</p>
+          ) : res.ok ? (
+            res.tools.length === 0 ? (
+              <p className="sx-mcp-hint">{t('No tools reported.', '未报告任何工具。')}</p>
+            ) : (
               <ul className="sx-mcp-tools">
                 {res.tools.map((tl) => {
                   const off = (s.disabledTools ?? []).includes(tl.name);
                   return (
-                    <li key={tl.name} className="sx-mcp-tool">
+                    <li key={tl.name} className={`sx-mcp-tool${off ? ' off' : ''}`}>
+                      <span className="sx-mcp-tool-text">
+                        <span className={`sx-mcp-tool-name${off ? ' off' : ''}`}>{tl.name}</span>
+                        {tl.description !== undefined && tl.description !== '' && (
+                          <span className="sx-mcp-tool-desc">{tl.description}</span>
+                        )}
+                      </span>
                       <Switch
                         on={!off}
                         onToggle={() => toggleTool(s, tl.name)}
                         ariaLabel={tl.name}
                         disabled={!writable}
-                        title={tl.description !== undefined && tl.description !== '' ? tl.description : undefined}
                       />
-                      <span className={`sx-mcp-tool-name${off ? ' off' : ''}`}>{tl.name}</span>
                     </li>
                   );
                 })}
               </ul>
-              {writable && <p className="sx-mcp-hint">{t('Toggles take effect on next session', '开关变更对新会话生效')}</p>}
-            </div>
+            )
           ) : (
             <p className="home-error" role="alert">
               {res.error}
             </p>
-          ))}
-      </>
+          )}
+        </div>
+      </ModalShell>
     );
   };
+
+  const toolsServer = toolsKey === null ? null : (servers ?? []).find((s) => `${s.source}:${s.name}` === toolsKey) ?? null;
 
   return (
     <section className="sx-settings-form" aria-label="settings pane MCP">
@@ -539,72 +511,110 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
             const enabled = s.enabled !== false;
             const gate = s.source === 'project' && myScope === 'project' && (s.approval === 'pending' || s.approval === 'denied');
             const globalTip = t('Switch to Global scope to edit', '切到全局作用域可编辑');
+            const subtitle = subtitleOf(s);
+            const disabledCount = s.disabledTools?.length ?? 0;
+            const toolsTip = disabledCount > 0
+              ? t(`Tools (${disabledCount} disabled)`, `工具（已停用 ${disabledCount}）`)
+              : t('Tools', '工具');
+            const spin = { animation: 'sx-spin 1s linear infinite' };
+            const hasMeta = subtitle !== undefined
+              || s.approval === 'pending'
+              || s.approval === 'denied'
+              || s.shadowed;
             return (
-              <ResourceCard
-                key={`${s.source}:${s.name}`}
-                icon={<span className={`sx-mcp-dot ${dotOf(s)}`} aria-hidden="true" data-tip={t('Connected', '连接正常')} />}
-                title={s.name}
-                subtitle={subtitleOf(s)}
-                chips={chipsOf(s)}
-                badge={{ source: s.source }}
-                enabled={enabled}
-                onToggle={writable ? () => runOp(opFor(s, enabled ? 'disable' : 'enable')) : undefined}
-                actions={
-                  <>
-                    <button
-                      type="button"
-                      aria-label={`${t('Test connection', '测试连接')} ${s.name}`}
-                      aria-busy={probing.includes(s.name)}
-                      disabled={probing.includes(s.name)}
-                      onClick={() => probe(s.name, true)}
-                    >
-                      <BusyContent busy={probing.includes(s.name)}>{t('Test', '测试')}</BusyContent>
-                    </button>
+              <li key={`${s.source}:${s.name}`} className="sx-rc sx-mcp-server">
+                <div className="sx-mcp-server-head">
+                  <span className="sx-rc-icon" aria-hidden="true">
+                    <span className={`sx-mcp-dot ${dotOf(s)}`} data-tip={dotTipOf(s)} />
+                  </span>
+                  <span className="sx-rc-title">{s.name}</span>
+                  <span className="sx-rc-head-acts">
                     {gate && (
                       <button
                         type="button"
+                        className="sx-iconbtn"
                         aria-label={`${t('Approve', '批准')} ${s.name}`}
                         aria-busy={acting === `approve:${s.name}`}
+                        data-tip={t('Approve', '批准')}
                         onClick={() => runAction(`approve:${s.name}`, opFor(s, 'approve'))}
                       >
-                        <BusyContent busy={acting === `approve:${s.name}`}>{t('Approve', '批准')}</BusyContent>
+                        {acting === `approve:${s.name}` ? <Loader2 size={14} strokeWidth={1.75} style={spin} aria-hidden="true" /> : <Check size={14} strokeWidth={1.75} aria-hidden="true" />}
                       </button>
                     )}
                     {gate && s.approval === 'pending' && (
                       <button
                         type="button"
+                        className="sx-iconbtn"
                         aria-label={`${t('Deny', '拒绝')} ${s.name}`}
                         aria-busy={acting === `deny:${s.name}`}
+                        data-tip={t('Deny', '拒绝')}
                         onClick={() => runAction(`deny:${s.name}`, opFor(s, 'deny'))}
                       >
-                        <BusyContent busy={acting === `deny:${s.name}`}>{t('Deny', '拒绝')}</BusyContent>
+                        {acting === `deny:${s.name}` ? <Loader2 size={14} strokeWidth={1.75} style={spin} aria-hidden="true" /> : <X size={14} strokeWidth={1.75} aria-hidden="true" />}
                       </button>
                     )}
+                    <ConfirmDeleteButton
+                      icon
+                      ariaLabel={`${t('Delete', '删除')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}
+                      disabled={!writable}
+                      dataTip={writable ? t('Delete', '删除') : globalTip}
+                      onConfirm={() => runOp(opFor(s, 'remove'))}
+                    />
                     <button
                       type="button"
+                      className="sx-iconbtn"
+                      aria-label={`${t('Tools', '工具')} ${s.name}`}
+                      data-tip={toolsTip}
+                      onClick={() => openTools(s)}
+                    >
+                      <Wrench size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
+                      aria-label={`${t('Test connection', '测试连接')} ${s.name}`}
+                      aria-busy={probing.includes(s.name)}
+                      disabled={probing.includes(s.name)}
+                      data-tip={t('Test connection', '测试连接')}
+                      onClick={() => probe(s.name, true)}
+                    >
+                      {probing.includes(s.name) ? <Loader2 size={14} strokeWidth={1.75} style={spin} aria-hidden="true" /> : <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />}
+                    </button>
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
                       aria-label={`${t('Edit', '编辑')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}
                       disabled={!writable}
                       aria-busy={openingId === s.name}
-                      data-tip={writable ? undefined : globalTip}
+                      data-tip={writable ? t('Edit', '编辑') : globalTip}
                       onClick={() => void openDrawer(s)}
                     >
-                      <BusyContent busy={openingId === s.name}>{t('Edit', '编辑')}</BusyContent>
+                      {openingId === s.name ? <Loader2 size={14} strokeWidth={1.75} style={spin} aria-hidden="true" /> : <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />}
                     </button>
-                    <ConfirmDeleteButton
-                      ariaLabel={`${t('Delete', '删除')} ${s.name}(${s.source === 'project' ? t('Project', '项目') : t('Global', '全局')})`}
-                      disabled={!writable}
-                      dataTip={writable ? undefined : globalTip}
-                      onConfirm={() => runOp(opFor(s, 'remove'))}
-                    />
-                  </>
-                }
-              >
-                {detailsOf(s)}
-              </ResourceCard>
+                    {writable && (
+                      <Switch
+                        on={enabled}
+                        onToggle={() => runOp(opFor(s, enabled ? 'disable' : 'enable'))}
+                        ariaLabel={`${t('Enable', '启用')} ${s.name}`}
+                      />
+                    )}
+                  </span>
+                </div>
+                {hasMeta && (
+                  <div className="sx-mcp-server-meta">
+                    <SourceBadge source={s.source} />
+                    {s.approval === 'pending' && <span className="sx-chip sx-mcp-gate">{t('Pending approval', '待审批')}</span>}
+                    {s.approval === 'denied' && <span className="sx-chip sx-mcp-denied">{t('Denied', '已拒绝')}</span>}
+                    {s.shadowed && <span className="sx-shadow-tag">{t('Shadowed by project', '被项目遮蔽')}</span>}
+                    {subtitle !== undefined && <span className="sx-rc-subtitle" data-tip={subtitle}>{subtitle}</span>}
+                  </div>
+                )}
+              </li>
             );
           })}
         </ul>
       )}
+      {toolsServer !== null && toolsDialogOf(toolsServer)}
       {drawer !== null && (
         <EditorModal
           open

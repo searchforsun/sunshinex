@@ -325,7 +325,9 @@ export function McpAppHost({ server, resourceUri, conn, sessionId, toolInput, to
         ref={iframeRef}
         className="sx-mcp-app-frame"
         title={t('MCP App', 'MCP 应用')}
-        sandbox="allow-scripts"
+        /* 外层仅静态代理页，需真实沙箱端口 origin 才能接收 origin 锁定的 postMessage；
+         * 第三方 HTML 在内层 srcdoc iframe（allow-scripts，无 allow-same-origin）保持 opaque origin */
+        sandbox="allow-scripts allow-same-origin"
         referrerPolicy="no-referrer"
         src={`${origin}/sandbox-proxy.html?nonce=${encodeURIComponent(nonce)}`}
         style={{ height }}

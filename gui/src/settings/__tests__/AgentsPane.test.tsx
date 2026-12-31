@@ -94,8 +94,8 @@ describe('AgentsPane(卡片化+启停)', () => {
     const { container } = render(<AgentsPane conn={conn} root="/w/proj" />);
     expect(await screen.findByText('Developer')).toBeDefined(); // 卡标题=name(去 id)
     expect(screen.queryByText('dev')).toBeNull(); // id 不再上屏
-    expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉
-    expect(screen.getByText('Global')).toBeDefined();
+    expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉(项目来源仍标)
+    expect(screen.queryByText('Global')).toBeNull(); // 全局标签退役
     expect(screen.getByText('writes code')).toBeDefined(); // 描述内联(行2 chips 后)
     expect(screen.getByText('Cross-session memory')).toBeDefined(); // 属性 chips(用户可读文案)
     expect(screen.getByText('Isolated workspace')).toBeDefined();

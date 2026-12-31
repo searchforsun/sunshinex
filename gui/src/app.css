@@ -3844,12 +3844,25 @@ input.sx-setting-input { width: 100%; }
    标题/描述之间的视觉中线(输入/下拉等 32px 控件不受影响) */
 .sx-setting-row:has(.sx-switch) { align-items: center; }
 .sx-setting-ctl:has(.sx-switch) { display: flex; justify-content: flex-end; align-items: center; }
-.sx-mcp-tools{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
-.sx-mcp-tool{display:flex;align-items:center;gap:8px;padding:1px 4px;border-radius:var(--radius-sm)}
-.sx-mcp-tool:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
-.sx-mcp-tool .sx-switch{margin-left:0}
+/* MCP 服务器卡：两行（首行名称+右贴图标操作簇，次行副题/状态信息）；工具管理走独立弹窗 */
+.sx-mcp-server{gap:6px}
+.sx-mcp-server-head{display:flex;align-items:center;gap:8px;min-width:0}
+.sx-mcp-server-head .sx-rc-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-mcp-server-head .sx-rc-head-acts{margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex:none}
+.sx-mcp-server-head .sx-rc-head-acts .sx-iconbtn{width:24px;height:24px}
+.sx-mcp-server-head .sx-rc-head-acts .sx-switch{margin-left:4px}
+.sx-mcp-server-meta{display:flex;align-items:center;gap:6px;min-width:0;padding-left:14px}
+.sx-mcp-server-meta .sx-rc-subtitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--font-ui)}
+.sx-mcp-tools-modal{width:min(560px,calc((100vw - 32px) / var(--ui-zoom,1)))}
+.sx-mcp-tools-dialog{display:flex;flex-direction:column;gap:12px;padding:14px 20px 18px;min-height:0;overflow-y:auto}
+.sx-mcp-tools{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.sx-mcp-tool{display:flex;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid var(--border)}
+.sx-mcp-tool:first-child{border-top:none}
+.sx-mcp-tool .sx-switch{margin-left:0;flex:none}
+.sx-mcp-tool-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .sx-mcp-tool-name{font: calc(14px * var(--fz)) var(--font-ui);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sx-mcp-tool-name.off{color:var(--fg-tertiary);text-decoration:line-through}
+.sx-mcp-tool-name.off,.sx-mcp-tool.off .sx-mcp-tool-name{color:var(--fg-tertiary);text-decoration:line-through}
+.sx-mcp-tool-desc{color:var(--fg-tertiary);font-size:calc(12px * var(--fz));line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .sx-mcp-note{margin:4px 0 0;color:var(--warn);font-size: calc(14px * var(--fz))}
 .sx-mcp-hint{margin:4px 0 0;color:var(--fg-tertiary);font-size: calc(14px * var(--fz))}
 .sx-mcp-offcount{color:var(--fg-tertiary)}
