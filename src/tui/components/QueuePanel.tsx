@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { theme } from '../theme';
 import type { SteerItem } from '../../session/kernel';
 
@@ -30,11 +30,11 @@ export function QueuePanel({
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={theme.accent} paddingX={1}>
       <Text dimColor>
-        {t('Queued messages', '等待队列')} · {items.length}
-        {paused ? <Text color={theme.warn}>{t(' · PAUSED (R to resume)', ' · 已暂停（R 恢复自动发送）')}</Text> : null}
+        {msg('tui.queue.title')} · {items.length}
+        {paused ? <Text color={theme.warn}>{msg('tui.queue.paused')}</Text> : null}
       </Text>
       {items.length === 0 ? (
-        <Text dimColor>{t('empty — press I to insert', '空 — 按 I 插入新条')}</Text>
+        <Text dimColor>{msg('tui.queue.empty')}</Text>
       ) : (
         items.slice(start, start + QUEUE_PAGE_ROWS).map((it, i) => {
           const selected = start + i === cursor;
@@ -42,7 +42,7 @@ export function QueuePanel({
             <Text key={it.seq} backgroundColor={selected ? 'gray' : undefined}>
               <Text dimColor={selected}>{selected ? '❯ ' : '  '}</Text>
               <Text color={selected ? undefined : it.front ? theme.accent : 'gray'}>
-                {it.seq + 1}. {it.front ? t('[inject] ', '[插入发送] ') : ''}
+                {it.seq + 1}. {it.front ? msg('tui.queue.injectTag') : ''}
                 {it.text}
               </Text>
             </Text>
@@ -51,11 +51,11 @@ export function QueuePanel({
       )}
       {draft !== undefined ? (
         <Text>
-          {draftSeq !== undefined ? t('edit', '编辑') : t('insert', '插入')} ❯ {draft}▊
+          {draftSeq !== undefined ? msg('tui.hints.edit') : msg('tui.hints.insert')} ❯ {draft}▊
         </Text>
       ) : null}
       {pages > 1 ? (
-        <Text dimColor>{t(`page ${page + 1}/${pages} · ${cursor + 1}/${items.length}`, `第 ${page + 1}/${pages} 页 · ${cursor + 1}/${items.length}`)}</Text>
+        <Text dimColor>{msg('tui.page.indicator', { page: page + 1, pages, cursor: cursor + 1, total: items.length })}</Text>
       ) : null}
     </Box>
   );

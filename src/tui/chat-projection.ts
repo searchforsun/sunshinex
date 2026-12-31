@@ -1,4 +1,4 @@
-import { t, renderNoticeText } from '../i18n';
+import { msg, renderNoticeText } from '../i18n';
 import { closeLiveBlock, sealLiveReply } from './md-stream';
 import { archiveChild } from './child-panel';
 import { toolCallLine } from './tool-verbs';
@@ -101,7 +101,7 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
     if (e.kind === 'error') {
       // error 固定头 t() 前缀保留（R2 rider）：正文经 renderNoticeText（sidecar 在场→词库值,如反应式压缩 error.context.overflow）
       const body = renderNoticeText(e.md, e.i18n, (md) => md);
-      return void ctrl.pushMsg('system', t(`Error: ${body}`, `错误：${body}`), { level: 'error' });
+      return void ctrl.pushMsg('system', msg('tui.session.errorLine', { body }), { level: 'error' });
     }
     return; // run(状态栏)/assistant·thinking(流式面)/user(submit 本地回显)不入投影
   }

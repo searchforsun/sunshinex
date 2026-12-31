@@ -28,8 +28,10 @@ import { defineMessages } from '../define';
  * - tui.childInspector.*　子智能体卡徽标/完成态（ChildInspector）；tui.childPanel.*　归档 detail 委派词（child-panel）
  * - tui.entry.*　入口参数守卫与 settings 警告（entry.ts）
  * - tui.goal.*　/goal 横幅/回执/用法/续走提示（session.ts）
- * - tui.init.*　/init 派发回执（session.ts；派发 goal 本体属提示词面不迁，恒 t() 口径见 session.ts:1016）
- * - tui.page.indicator　翻页指示行（OptionSelector/BrowseList/BoardList 共键）
+ * - tui.init.*　/init 派发回执（session.ts；派发 goal 本体恒英文字面量进链，§14，显示行走本族键）
+ * - tui.page.indicator　翻页指示行（OptionSelector/BrowseList/BoardList/QueuePanel 共键）
+ * - tui.queue.*　等待队列面板（QueuePanel.tsx；title/paused/empty/injectTag；draft 行编辑/插入复用
+ * 　　tui.hints.edit|insert，分页行复用 tui.page.indicator）
  * - tui.selector.*　选择卡键位提示行（OptionSelector）
  * - tui.selfcheck.*　TUI 冒烟自检行（selfcheck-smoke）
  * - tui.spinner.*　Spinner 相位/重连词（Spinner）
@@ -548,7 +550,7 @@ export const tuiMessages = defineMessages({
   'tui.session.errorLine': {
     params: { body: 'string' },
     surface: 'tui',
-    context: 'rebuild system line for an error entry; body is the error text without the prefix',
+    context: 'system line for an error entry shared by restore rebuild and live projection; body is the error text without the prefix',
   },
   'tui.session.forkCancelled': {
     params: {},
@@ -1243,7 +1245,7 @@ export const tuiMessages = defineMessages({
   'tui.hints.edit': {
     params: {},
     surface: 'tui',
-    context: 'queue panel key hint action for E edit',
+    context: 'queue panel key hint action for E edit; also the inline draft line label when editing',
   },
   'tui.hints.exit': {
     params: {},
@@ -1258,7 +1260,7 @@ export const tuiMessages = defineMessages({
   'tui.hints.insert': {
     params: {},
     surface: 'tui',
-    context: 'queue panel key hint action for I insert',
+    context: 'queue panel key hint action for I insert; also the inline draft line label when inserting',
   },
   'tui.hints.inspect': {
     params: {},
@@ -1639,7 +1641,28 @@ export const tuiMessages = defineMessages({
   'tui.page.indicator': {
     params: { page: 'number', pages: 'number', cursor: 'number', total: 'number' },
     surface: 'tui',
-    context: 'shared dim pagination indicator (page x/y · cursor/total) used by OptionSelector, BrowseList and BoardList',
+    context: 'shared dim pagination indicator (page x/y · cursor/total) used by OptionSelector, BrowseList, BoardList and QueuePanel',
+  },
+  // ===== 批H：QueuePanel 残量显示面收口 =====
+  'tui.queue.empty': {
+    params: {},
+    surface: 'tui',
+    context: 'QueuePanel empty state dim hint when the steer queue has no entries',
+  },
+  'tui.queue.injectTag': {
+    params: {},
+    surface: 'tui',
+    context: 'QueuePanel row marker prefix for entries flagged to be injected at the front (trailing space is verbatim)',
+  },
+  'tui.queue.paused': {
+    params: {},
+    surface: 'tui',
+    context: 'QueuePanel header suffix shown while queue auto-send is paused (leading space is verbatim)',
+  },
+  'tui.queue.title': {
+    params: {},
+    surface: 'tui',
+    context: 'QueuePanel header title before the item count',
   },
   'tui.plan.feedbackTextOnly': {
     params: {},

@@ -1,5 +1,5 @@
 import type { ScheduleRecurrence } from '../connection-types';
-import { getLanguage, msg } from '../i18n';
+import { formatList, getLanguage, msg } from '../i18n';
 import type { MessageKey } from '../i18n';
 
 /** 周期口径（「周期：分钟/小时/天/周/月，每隔 N；分钟不带秒，小时带分钟，
@@ -61,21 +61,21 @@ export function weekdayLabel(day: number): MessageKey {
 }
 
 /** 当前语言下的星期列表串（en 「Mon, Wed」/zh 「周一、周三」）：名取词库键，
- *  连接符是各语言的列集格式规则（随语言在渲染期定），非词库文案 */
+ *  连接符由 formatList 按当前语言渲染（格式化域单点） */
 export function weekdayListLabel(days: readonly number[]): string {
   const sorted = [...new Set(days)].sort((a, b) => a - b);
   const names = sorted.map((d) => {
     const key = WEEKDAY_KEYS[d - 1];
     return key !== undefined ? msg(key) : '';
   });
-  return getLanguage() === 'zh' ? names.join('、') : names.join(', ');
+  return formatList(names);
 }
 
 /** 当前语言下的「几号」列表串（en 「Day 1, 3」/zh 「1、3日」）：框句走词库键，
- *  数字连接符同 weekdayList 属格式规则 */
+ *  连接符同由 formatList 按当前语言渲染 */
 export function monthDayListLabel(days: readonly number[]): string {
   const sorted = [...new Set(days)].sort((a, b) => a - b);
-  const list = getLanguage() === 'zh' ? sorted.join('、') : sorted.join(', ');
+  const list = formatList(sorted.map(String));
   return msg('schedule.monthDay.list', { days: list });
 }
 

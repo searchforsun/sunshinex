@@ -20326,6 +20326,38 @@
         "text": "个模型"
       }
     },
+    "tui.queue.empty": {
+      "en": {
+        "text": "empty — press I to insert"
+      },
+      "zh": {
+        "text": "空 — 按 I 插入新条"
+      }
+    },
+    "tui.queue.injectTag": {
+      "en": {
+        "text": "[inject] "
+      },
+      "zh": {
+        "text": "[插入发送] "
+      }
+    },
+    "tui.queue.paused": {
+      "en": {
+        "text": " · PAUSED (R to resume)"
+      },
+      "zh": {
+        "text": " · 已暂停（R 恢复自动发送）"
+      }
+    },
+    "tui.queue.title": {
+      "en": {
+        "text": "Queued messages"
+      },
+      "zh": {
+        "text": "等待队列"
+      }
+    },
     "tui.selector.hint": {
       "en": {
         "text": "↑/↓ move · space select · enter submit · esc cancel"

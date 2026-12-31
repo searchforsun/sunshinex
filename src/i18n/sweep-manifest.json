@@ -2,10 +2,9 @@
   "files": {
     "src/cli/commands/i18n.ts": 1,
     "src/config/settings.ts": 2,
-    "src/tui/chat-projection.ts": 2,
+    "src/tui/chat-projection.ts": 1,
     "src/tui/command-entry.ts": 1,
-    "src/tui/components/QueuePanel.tsx": 7,
-    "src/tui/session.ts": 3
+    "src/tui/session.ts": 2
   },
   "exempt": {}
 }

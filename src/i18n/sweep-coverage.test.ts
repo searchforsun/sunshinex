@@ -125,8 +125,9 @@ test('--coverage: per-file value-fidelity report parses with summary structure',
   const report = JSON.parse(r.stdout ?? '{}') as CoverageReport;
   assert.equal(Object.keys(report.files).length, report.summary.files);
   assert.equal(report.summary.pairs, report.summary.covered + report.summary.exempt + report.summary.uncovered);
-  assert.ok(report.summary.pairs > 0);
-  // 清扫中期允许未覆盖对（各批迁移后逐文件收敛）；此处只断言结构，不断言未覆盖计数。
+  // P4d 批H 终态：sweep 域真实 t() 调用清零（余 7 位点为注释/假阳性/待 Task 9 动态串），
+  // 可提取静态字面量对归零——旧 KV 目录与扫描器 P5 退役前提达成形态。
+  assert.equal(report.summary.pairs, 0);
   for (const [file, entry] of Object.entries(report.files)) {
     assert.equal(entry.pairs, entry.covered + entry.exempt + entry.uncovered.length, file);
   }
@@ -154,10 +155,10 @@ test('--check: tampered manifest count goes red with a diff-style line', () => {
   }
 });
 
-test('--coverage: --file filters the report and manifest.exempt files land in the exempt bucket', () => {
-  // fixture 轮换链：批14 window-shell.tsx → P4c 批G settings-search.ts → P4d 批C 起两者均键化
-  // 归零（0 对不进报告）——fixture 换 QueuePanel.tsx（真 t() 位点残余，P4d Task 8 辖区，迁净后
-  // 再轮换）：文件级豁免后全部对必须进 exempt 桶而非 covered/uncovered（对数动态断言，不钉计数）。
+test('--coverage: --file reports terminal zero-pair state after residual t() cleanup', () => {
+  // fixture 轮换链终点：批14 window-shell.tsx → P4c 批G settings-search.ts → P4d 批C QueuePanel.tsx
+  // → P4d 批H QueuePanel 迁净（真实 t() 清零，sweep 域可提取字面量对归零）：文件级 exempt 桶已无
+  // 可承载命中对，fixture 退场转钉终态；manifest.exempt 的 schema 守卫由下一条 --check 用例承接。
   const copy = tempManifest((m) => {
     m.exempt['src/tui/components/QueuePanel.tsx'] = 'fix-round test exemption';
   });
@@ -166,14 +167,20 @@ test('--coverage: --file filters the report and manifest.exempt files land in th
     const out = `${r.stdout}${r.stderr}`;
     assert.equal(r.status, 0, out);
     const report = JSON.parse(r.stdout ?? '{}') as CoverageReport;
-    assert.deepEqual(Object.keys(report.files), ['src/tui/components/QueuePanel.tsx']);
-    const entry = report.files['src/tui/components/QueuePanel.tsx'];
-    assert.ok(entry.pairs > 0, 'fixture file must carry at least one extracted pair');
-    assert.deepEqual(
-      { covered: entry.covered, exempt: entry.exempt, uncovered: entry.uncovered },
-      { covered: 0, exempt: entry.pairs, uncovered: [] },
-    );
-    assert.deepEqual(report.summary, { files: 1, pairs: entry.pairs, covered: 0, exempt: entry.pairs, uncovered: 0 });
+    assert.deepEqual(report, { files: {}, summary: { files: 0, pairs: 0, covered: 0, exempt: 0, uncovered: 0 } });
+  } finally {
+    fs.rmSync(path.dirname(copy), { recursive: true, force: true });
+  }
+});
+
+test('--check: manifest.exempt rejects an empty reason string', () => {
+  const copy = tempManifest((m) => {
+    m.exempt['src/tui/components/QueuePanel.tsx'] = '   ';
+  });
+  try {
+    const r = spawn(['--check', '--manifest', copy]);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /manifest\.exempt\["src\/tui\/components\/QueuePanel\.tsx"\] must be a non-empty reason string/);
   } finally {
     fs.rmSync(path.dirname(copy), { recursive: true, force: true });
   }

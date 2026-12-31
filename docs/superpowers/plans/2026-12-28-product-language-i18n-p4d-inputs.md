@@ -115,3 +115,15 @@
 
 - **现状**：`src/config/settings.ts:618` fail-fast 错误行 `t(err.message, err.message)`——err 来自 applySettings 抛出的中文裸串，词库单键不可承载动态串，P4c 批G 按「宁可残量不可误迁」保留原样（根因注释在案）。sweep-manifest 计数 2（1 残量调用 + 1 既有注释行 L609）。
 - **P4d/P5 义务**：applySettings 错误抛出改结构化（错误码+参数），显示面词库化；中文裸串 throw 为预存怪癖，改造涉 settings 错误域契约，随 P4d 排期。
+
+## 附录：KV 目录残量对处置（P4d 批H 终态）
+
+- **实测构成**（`src/i18n-catalog.generated.ts` 16 对）：QueuePanel.tsx 6 + session.ts:1010 1 + harness/prompts/registry.ts 7（`PROMPT_SLOTS` title 元数据）+ catalog/sunx.ts 2（`BUILTIN_SUNX_TEMPLATES` name/description）。（预估分账 registry 8 + sunx 1，实读为 registry 7 + sunx 2，合计仍 16 对。）
+- **迁词库/随源消失（14 对）**：
+  - QueuePanel.tsx 6 对（Queued messages / · PAUSED (R to resume) / empty — press I to insert / [inject] / edit / insert）——7 位点迁词库（4 个 `tui.queue.*` 新键 + 复用既有 `tui.hints.edit`/`tui.hints.insert`/`tui.page.indicator`；同值键 canonical 共享，同值组 39 不变）；t() 源消失即 KV 对消失。
+  - session.ts:1010 1 对（`/init` goal）——Ruling 1：goal 本体恒英文进链（`'/init: analyze project and write AGENTS.md'` 字面量，§14），显示行已由 `tui.init.*` 键承载；t() 源消失即 KV 对消失。
+  - harness/prompts/registry.ts 7 对（`PROMPT_SLOTS` title:{en,zh}）——注册表改经 `entryTexts` 读词库镜像键 `prompt.slot.*.title`（显示元数据，不进 buildMessages/提示词链，§14/§10 无涉）；字面量源消失即 KV 对消失。
+- **豁免登记（2 对，纯元数据，P5 随旧 KV 目录/扫描器退役处置）**：
+  - `src/catalog/sunx.ts:63` `Reverse-interview standup` / `反向采访建席`（`BUILTIN_SUNX_TEMPLATES.name` 双语元数据）：grep 词库无镜像键；内置品性模板的 name/description/charter 同属一个双语模板记录，非 t() 位点、非 sweep 域；当前仅 CLI `sunx templates list` 经 daemon 缺省 en 透出，双语元数据随模板一起治理。
+  - `src/catalog/sunx.ts:65-66` `Question-driven charter building: ...` / `以提问驱动的品性构建：...`（`BUILTIN_SUNX_TEMPLATES.description` 双语元数据）：grep 词库无镜像键；GUI 创建弹窗只消费 charter（不渲染 description），描述属模板元数据；与 name 同族豁免。
+- **终态**：KV 目录 16 → **2 对**（2 对均豁免登记在案）；`scripts/i18n-catalog.mjs` 实测输出 `2 pairs`。扫描器与旧 KV 目录本体退役仍按 spec P5 执行。

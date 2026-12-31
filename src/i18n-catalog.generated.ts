@@ -2,20 +2,6 @@
 // Source: static `t(en, zh)` calls in src/ and gui/src/ (tests excluded).
 export interface I18nCatalogEntry { readonly en: string; readonly zh: string; }
 export const I18N_CATALOG: readonly I18nCatalogEntry[] = [
-  { en: " · PAUSED (R to resume)", zh: " · 已暂停（R 恢复自动发送）" },
-  { en: "/init writing norms", zh: "/init 写法策略" },
-  { en: "/init: analyze project and write AGENTS.md", zh: "/init：分析项目并写入 AGENTS.md" },
-  { en: "Compaction summary", zh: "压缩摘要策略" },
-  { en: "Memory consolidation", zh: "记忆整理策略" },
-  { en: "Memory extraction", zh: "记忆提取策略" },
-  { en: "Plan document structure", zh: "计划书结构策略" },
   { en: "Question-driven charter building: one question at a time, plain-language restatement, then data sources / acceptance / prohibitions.", zh: "以提问驱动的品性构建：一次只问一个问题，用大白话复述，再问清数据源/验收标准/禁止事项。" },
-  { en: "Queued messages", zh: "等待队列" },
   { en: "Reverse-interview standup", zh: "反向采访建席" },
-  { en: "Skill distillation", zh: "技能沉淀策略" },
-  { en: "Sunx orchestration strategy", zh: "Sunx 编排策略" },
-  { en: "[inject] ", zh: "[插入发送] " },
-  { en: "edit", zh: "编辑" },
-  { en: "empty — press I to insert", zh: "空 — 按 I 插入新条" },
-  { en: "insert", zh: "插入" },
 ];

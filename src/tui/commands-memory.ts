@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { getLanguage, msg } from '../i18n';
+import { formatList, msg } from '../i18n';
 import { MemoryStore } from '../harness/memory/store';
 import { resolveMemoryConfig } from '../config/memory-config';
 import { scanMemoryText } from '../harness/memory/guards';
@@ -152,8 +152,8 @@ export async function kbIndex(ctrl: SessionController, dirArg: string): Promise<
   }
   if (!r.ok) {
     if (r.reason === 'not-configured') {
-      // 缺失清单的并写分隔符随语言（en ', ' / zh '、'），与源模板各嵌自己的 join 同口径
-      const missing = getLanguage() === 'zh' ? r.missing.join('、') : r.missing.join(', ');
+      // 缺失清单由 formatList 按当前语言连接（格式化域单点，连接符不入词库）
+      const missing = formatList(r.missing);
       ctrl.pushNotice(msg('tui.memory.kbNotConfigured', { missing }), 'warn');
     } else {
       ctrl.pushNotice(msg('cli.kbIndex.notDirectory', { dir: r.dir }), 'error');

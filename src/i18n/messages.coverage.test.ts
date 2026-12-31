@@ -345,3 +345,32 @@ test('settings.key.* skeletons cleared: all 47 rows carry real bilingual text/de
     }
   }
 });
+
+test('tui.queue.* 残量收口四键值与共享键复用渲染逐字（P4d 批H）', () => {
+  for (const key of ['tui.queue.empty', 'tui.queue.injectTag', 'tui.queue.paused', 'tui.queue.title']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MESSAGES, key), `missing key ${key}`);
+  }
+  const prev = getLanguage();
+  try {
+    setLanguage('en');
+    assert.equal(msg('tui.queue.title'), 'Queued messages');
+    assert.equal(msg('tui.queue.paused'), ' · PAUSED (R to resume)');
+    assert.equal(msg('tui.queue.empty'), 'empty — press I to insert');
+    assert.equal(msg('tui.queue.injectTag'), '[inject] ');
+    assert.equal(msg('tui.hints.edit'), 'edit');
+    assert.equal(msg('tui.hints.insert'), 'insert');
+    assert.equal(msg('tui.page.indicator', { page: 1, pages: 2, cursor: 1, total: 2 }), 'page 1/2 · 1/2');
+    assert.equal(msg('tui.session.errorLine', { body: 'boom' }), 'Error: boom');
+    setLanguage('zh');
+    assert.equal(msg('tui.queue.title'), '等待队列');
+    assert.equal(msg('tui.queue.paused'), ' · 已暂停（R 恢复自动发送）');
+    assert.equal(msg('tui.queue.empty'), '空 — 按 I 插入新条');
+    assert.equal(msg('tui.queue.injectTag'), '[插入发送] ');
+    assert.equal(msg('tui.hints.edit'), '编辑');
+    assert.equal(msg('tui.hints.insert'), '插入');
+    assert.equal(msg('tui.page.indicator', { page: 1, pages: 2, cursor: 1, total: 2 }), '第 1/2 页 · 1/2');
+    assert.equal(msg('tui.session.errorLine', { body: 'boom' }), '错误：boom');
+  } finally {
+    setLanguage(prev);
+  }
+});

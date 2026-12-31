@@ -2,8 +2,9 @@ import { defineMessages } from '../define';
 
 /**
  * 提示词策略面（PromptsPane）词库：槽位标题/策略说明两族按 PROMPT_SLOTS 注册表 id 立键——
- * 槽位是闭集七员（harness/prompts/registry 单点，daemon wire 的 titleEn/titleZh 同源），
- * GUI 按 id 取键渲染，未知 id 回退 wire 英文标题（wire 层可判定回退）。
+ * 槽位是闭集七员（harness/prompts/registry 单点）；title 键为槽位标题双语元数据的唯一来源，
+ * 注册表经 entryTexts 成对读取（daemon wire 的 titleEn/titleZh 同源投影）；GUI 按 id 取键渲染，
+ * 未知 id 回退 wire 英文标题（wire 层可判定回退）。
  */
 export const promptMessages = defineMessages({
   'prompt.action.customizeInChat': {
@@ -39,37 +40,37 @@ export const promptMessages = defineMessages({
   'prompt.slot.compaction.title': {
     params: {},
     surface: 'label',
-    context: 'Prompt slot title for the compaction summary strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+    context: 'Prompt slot title for the compaction summary strategy (word-library source read by harness PROMPT_SLOTS registry via entryTexts)',
   },
   'prompt.slot.init-guide.title': {
     params: {},
     surface: 'label',
-    context: 'Prompt slot title for the /init writing norms strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+    context: 'Prompt slot title for the /init writing norms strategy (word-library source read by harness PROMPT_SLOTS registry via entryTexts)',
   },
   'prompt.slot.learned-distill.title': {
     params: {},
     surface: 'label',
-    context: 'Prompt slot title for the skill distillation strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+    context: 'Prompt slot title for the skill distillation strategy (word-library source read by harness PROMPT_SLOTS registry via entryTexts)',
   },
   'prompt.slot.memory-consolidation.title': {
     params: {},
     surface: 'label',
-    context: 'Prompt slot title for the memory consolidation strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+    context: 'Prompt slot title for the memory consolidation strategy (word-library source read by harness PROMPT_SLOTS registry via entryTexts)',
   },
   'prompt.slot.memory-extraction.title': {
     params: {},
     surface: 'label',
-    context: 'Prompt slot title for the memory extraction strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+    context: 'Prompt slot title for the memory extraction strategy (word-library source read by harness PROMPT_SLOTS registry via entryTexts)',
   },
   'prompt.slot.plan-doc.title': {
     params: {},
     surface: 'label',
-    context: 'Prompt slot title for the plan document structure strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+    context: 'Prompt slot title for the plan document structure strategy (word-library source read by harness PROMPT_SLOTS registry via entryTexts)',
   },
   'prompt.slot.sunx-strategy.title': {
     params: {},
     surface: 'label',
-    context: 'Prompt slot title for the Sunx orchestration strategy (mirrors harness PROMPT_SLOTS registry verbatim)',
+    context: 'Prompt slot title for the Sunx orchestration strategy (word-library source read by harness PROMPT_SLOTS registry via entryTexts)',
   },
   'prompt.strategy.compaction.description': {
     params: {},

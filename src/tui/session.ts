@@ -1,6 +1,6 @@
 import type { AskUserAnswer, AskUserRequest } from '../types';
 import { ApprovalDecision, ApprovalRequest, SessionEvent } from '../types';
-import { t, msg } from '../i18n';
+import { msg } from '../i18n';
 import { formatContextBreakdown } from './format';
 import { RunOutcome, KernelRuntime, createKernelRuntime } from '../session/runtime';
 import type { ModelSwitcher } from '../model/catalog';
@@ -1005,9 +1005,9 @@ export class SessionController {
       }
       const p = path.join(this.root, 'AGENTS.md');
       const existed = fs.existsSync(p);
-      // 提示词属内部实现不上屏，仅一行启动提示；分析过程经工具实时流可见；fork 隔离——verbose 提示词不进会话链
+      // 提示词属内部实现不上屏，仅一行启动提示；分析过程经工具实时流可见；fork 隔离——verbose 提示词不进会话链；goal 本体恒英文字面量进链（§14，Ruling 1）
       this.pushNotice(existed ? msg('tui.init.analyzingUpdate') : msg('tui.init.analyzingCreate'));
-      await this.runTaskFlow(t('/init: analyze project and write AGENTS.md', '/init：分析项目并写入 AGENTS.md'), { forkInstruction: agentsInitGoal(this.root, existed, resolvePromptSlot('init-guide', this.root).body) });
+      await this.runTaskFlow('/init: analyze project and write AGENTS.md', { forkInstruction: agentsInitGoal(this.root, existed, resolvePromptSlot('init-guide', this.root).body) });
       // 回执只按落盘事实（模型经安全链 write；任务中断时不虚报成功）
       const written = fs.existsSync(p);
       if (written) {
