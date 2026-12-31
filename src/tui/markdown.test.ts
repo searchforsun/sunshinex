@@ -194,3 +194,8 @@ test('alignTable：超宽单元格按列预算折行，总宽不超终端且行�
   assert.ok(colContent.includes('幂等键'), '第三列折行不丢内容');
   assert.ok(lines.filter((l) => !l.includes('│')).length >= 2, '顶边/底边框线完整');
 });
+
+test('a2ui 围栏在 TUI 按普通围栏块解析（只读降级，不崩溃）', () => {
+  const blocks = parseMarkdown('```a2ui\n{"version":"1.0","createSurface":{"surfaceId":"s"}}\n```');
+  assert.deepEqual(blocks, [{ type: 'fence', lang: 'a2ui', code: '{"version":"1.0","createSurface":{"surfaceId":"s"}}' }]);
+});
