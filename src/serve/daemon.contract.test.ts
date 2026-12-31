@@ -612,6 +612,8 @@ test('⑨b charter 读面（sunx P2 Task 7）：GET /session/:id/charter 返回�
       // 接管，读面零副作用不变式保留）
       const jidBefore = ctx.daemon.get(sid)!.attachedJournalId;
       assert.ok(jidBefore !== undefined, '出生即铸档');
+      // 出生档走缓冲 journal（40ms 批量 flush）：先排空出生写入再取基线，防并行负载下把同一出生写误判成 GET 副作用
+      await ctx.daemon.get(sid)!.flushJournal();
       const fileBefore = fs.readFileSync(path.join(sessionsDir(sunxDomainDir(jidBefore!)), `${jidBefore}.jsonl`), 'utf8');
       const g1 = await fetch(`${ctx.http}/session/${sid}/charter`, { headers: H });
       assert.equal(g1.status, 200);
