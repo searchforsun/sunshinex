@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { handlePluginsGet, handlePluginsPut, handleMcpPut, type ConfigHandlerIo } from './config-handlers';
+import { handlePluginsGet, handlePluginsPut, handleMcpPut, handleSettingsGet, type ConfigHandlerIo } from './config-handlers';
 
 /** 配置面处理器直测（Task 11 /settings/plugins 两端点）：handler 纯函数形（req/res + io），
  *  io 三面全 fake（send 收集回执/readJson 回放预设 body/reloadSettingsChain 记录调用），
@@ -315,5 +315,23 @@ test('PUT 记录内合并保留(2026-11-01「保存配置后插件自动关闭�
     const after2 = JSON.parse(fs.readFileSync(settingsPath, 'utf8')) as typeof after;
     assert.equal(after2.plugins['browser-use']!.enabled, false, 'enabled 覆盖更新');
     assert.deepEqual(after2.plugins['browser-use']!.config, { mode: 'default' }, 'config 保留(反向亦不抹)');
+  });
+});
+
+test('GET /settings 回执 isolation 能力面（按实际 OS：Windows 仅 自动/宿主机；容器不作可选后端）', async () => {
+  await withFakeHome(async (home) => {
+    const settingsPath = path.join(home, '.sunshinex', 'settings.json');
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    fs.writeFileSync(settingsPath, JSON.stringify({ version: 1, isolation: 'host' }));
+    const { io, sends } = fakeIo(null);
+    await handleSettingsGet(io, { url: '/settings' } as http.IncomingMessage, dummyRes);
+    assert.equal(sends.length, 1);
+    const iso = sends[0]!.body['isolation'] as { platform: string; configured: string; effective: string; available: string[] };
+    assert.equal(iso.platform, process.platform);
+    assert.equal(iso.configured, 'host');
+    assert.equal(iso.effective, 'host');
+    assert.ok(iso.available.includes('auto') && iso.available.includes('host'));
+    assert.equal(iso.available.includes('container'), false, '容器是环境探测态，不作可选执行后端');
+    if (process.platform === 'win32') assert.deepEqual(iso.available, ['auto', 'host'], 'Windows 仅列 自动/宿主机');
   });
 });

@@ -78,7 +78,7 @@ function chainEntries(root: string): Array<{ action?: string; observation: strin
 const BUILTIN_SKILL_NAMES = [
   'agent-creator', 'bro', 'channel-creator', 'custom-domain-creator', 'external-agent-creator', 'global-rules-creator',
   'interrogate', 'ketchup', 'mcp-creator', 'plugin-creator', 'project-creator', 'prompt-strategy-creator',
-  'provider-creator', 'reflect', 'reframe', 'remote-host-creator', 'sharpen', 'skill-creator', 'skill-installer',
+  'provider-creator', 'reflect', 'reframe', 'remote-host-creator', 'security-creator', 'sharpen', 'skill-creator', 'skill-installer',
   'sunx-creator', 'team-creator', 'voice-creator',
 ] as const; // 码点序(prompt-strategy-creator < provider-creator)
 
@@ -93,7 +93,7 @@ test('/skill：选择卡列技能、选定即回填 /id 引用（零链上注入
     await waitFor(() => ctrl.getState().status === 'awaiting-question');
     const q = ctrl.getState().question;
     assert.ok(q, '选择卡挂起');
-    assert.equal(q!.filterable, true, '内置技能扩充后 2 夹具 + 22 内置 >8，启用筛选');
+    assert.equal(q!.filterable, true, '内置技能扩充后 2 夹具 + 23 内置 >8，启用筛选');
     // 插件技能面：项目技能夹具（大写名，码点序在前）+ 内置 sunshinex:* 技能尾集
     assert.deepEqual(
       q!.options.map((o) => o.label),

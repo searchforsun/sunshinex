@@ -64,7 +64,7 @@ export const SETTINGS_GROUPS: ReadonlyArray<SettingsGroupDef> = [
     group: { en: 'System', zh: '系统' },
     advanced: true,
     items: [
-      { id: 'permissions', title: { en: 'Permissions', zh: '权限' } },
+      { id: 'permissions', title: { en: 'Security & permissions', zh: '安全与权限' } },
       { id: 'raw', title: { en: 'Advanced', zh: '高级' } },
     ],
   },

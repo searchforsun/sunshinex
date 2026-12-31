@@ -650,22 +650,89 @@ export function sshProxyHelper(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
   return null;
 }
 
+/** 隔离后端闭集（执行面实际生效的围栏种类；container=当前进程身处容器环境的探测态，非可切换后端） */
+export type IsolationBackend = 'landlock' | 'seatbelt' | 'container' | 'host';
+/** 设置面隔离选项（auto=按平台探测最优可用后端；显式后端仅在对应环境真实可用时生效，否则诚实回落 host） */
+export type IsolationSetting = 'auto' | IsolationBackend;
+
+/** GET /settings isolation 能力面：按实际操作系统 + 真实探针给出可用后端、当前配置值与生效后端 */
+export interface IsolationCapabilities {
+  platform: NodeJS.Platform;
+  configured: IsolationSetting;
+  effective: IsolationBackend;
+  available: IsolationSetting[];
+}
+
+/** 隔离设置值归一：闭集外值（含脏值/旧配置）一律按 auto（平台探测）处理 */
+export function parseIsolationSetting(raw: string | undefined): IsolationSetting {
+  return raw === 'landlock' || raw === 'seatbelt' || raw === 'container' || raw === 'host' ? raw : 'auto';
+}
+
+/** 当前操作系统实际可提供的隔离选项：Windows/容器无原生后端仅 自动/宿主机；Linux 探测到 Landlock 才列出，
+ *  macOS 探测到 Seatbelt 才列出——容器（/.dockerenv）只是环境探测态，不作为可选执行后端暴露 */
+export function isolationOptionsFor(platform: NodeJS.Platform, landlockUsable: boolean, seatbeltUsableHere: boolean): IsolationSetting[] {
+  if (platform === 'linux' && landlockUsable) return ['auto', 'landlock', 'host'];
+  if (platform === 'darwin' && seatbeltUsableHere) return ['auto', 'seatbelt', 'host'];
+  return ['auto', 'host'];
+}
+
+/** 隔离口径纯函数（探测结果可注入，便于跨平台断言）：显式后端仅在对应围栏探测可用时生效，否则诚实回落 host
+ *  （观测面与本机实况一致，不把未生效的声明谎报成围栏）；auto 探测序 landlock → seatbelt → container → host。 */
+export function resolveIsolationFrom(
+  configured: string | undefined,
+  probe: { landlock: boolean; seatbelt: boolean; container: boolean },
+): IsolationBackend {
+  const setting = parseIsolationSetting(configured);
+  if (setting === 'host') return 'host';
+  if (setting === 'landlock') return probe.landlock ? 'landlock' : 'host';
+  if (setting === 'seatbelt') return probe.seatbelt ? 'seatbelt' : 'host';
+  if (setting === 'container') return probe.container ? 'container' : 'host';
+  if (probe.landlock) return 'landlock';
+  if (probe.seatbelt) return 'seatbelt';
+  if (probe.container) return 'container';
+  return 'host';
+}
+
+/** 容器环境标记（当前进程所处环境事实，非可选执行后端）；win32 下不参与探测 */
+function containerMarkerPresent(platform: NodeJS.Platform = process.platform): boolean {
+  if (platform === 'win32') return false;
+  try {
+    return fs.existsSync('/.dockerenv');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 隔离口径解析（spec 5.5 分级的探测承载；§13 平台判别收敛本文件，resolveShellFor/detectWindowsContainerHint
- * 先例）：SUNSHINEX_ISOLATION 显式声明闭集优先（'landlock' | 'seatbelt' | 'container' | 'host'），
- * auto = landlock 探测 → seatbelt 探测 → /.dockerenv 容器标记 → host。四态即围栏分级——前两级按平台
- * 各自探测（landlock=linux、seatbelt=darwin，探测细节归各自围栏模块单点），平台间判别序落本单点；
- * 依赖单向 sandbox→landlock+seatbelt，零环。
+ * 先例）：SUNSHINEX_ISOLATION 显式声明优先但须探测可用；auto = landlock 探测 → seatbelt 探测 →
+ * /.dockerenv 容器标记 → host。四态即围栏分级——前两级按平台各自探测（探测细节归各自围栏模块单点），
+ * 平台间判别序落本单点；依赖单向 sandbox→landlock+seatbelt，零环。
  */
-export async function resolveIsolation(): Promise<'landlock' | 'seatbelt' | 'container' | 'host'> {
-  const override = currentSettingsEnv().SUNSHINEX_ISOLATION;
-  if (override === 'landlock' || override === 'seatbelt' || override === 'container' || override === 'host') return override;
-  if (await usable()) return 'landlock';
-  if (await seatbeltUsable()) return 'seatbelt';
-  try {
-    if (fs.existsSync('/.dockerenv')) return 'container';
-  } catch {
-    /* 探测失败按 host 口径 */
-  }
-  return 'host';
+export async function resolveIsolation(): Promise<IsolationBackend> {
+  const configured = currentSettingsEnv().SUNSHINEX_ISOLATION;
+  return resolveIsolationFrom(configured, {
+    landlock: await usable(),
+    seatbelt: await seatbeltUsable(),
+    container: containerMarkerPresent(),
+  });
+}
+
+/** 设置面能力查询（GET /settings）：按实际操作系统判定可用选项并给出当前声明/生效后端
+ *  （沙箱总闸关闭时生效按 host——与 execWrap 实际行为一致，不把被总闸拦下的后端报成生效） */
+export async function isolationCapabilities(
+  env: NodeJS.ProcessEnv = currentSettingsEnv(),
+  platform: NodeJS.Platform = process.platform,
+): Promise<IsolationCapabilities> {
+  const landlockUsable = platform === 'linux' ? await usable() : false;
+  const seatbeltUsableHere = platform === 'darwin' ? await seatbeltUsable() : false;
+  const configured = parseIsolationSetting(env.SUNSHINEX_ISOLATION);
+  const resolved = resolveIsolationFrom(configured, { landlock: landlockUsable, seatbelt: seatbeltUsableHere, container: containerMarkerPresent(platform) });
+  const sandboxOff = env.SUNSHINEX_SANDBOX === 'off' || env.SUNSHINEX_SANDBOX === 'false';
+  return {
+    platform,
+    configured,
+    effective: sandboxOff ? 'host' : resolved,
+    available: isolationOptionsFor(platform, landlockUsable, seatbeltUsableHere),
+  };
 }

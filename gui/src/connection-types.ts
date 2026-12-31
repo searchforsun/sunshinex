@@ -619,7 +619,18 @@ export interface SettingsView {
   /** externalAgents 回显（外置智能体设置页数据源，可选防旧 daemon）——恒全局档（channels 同
    *  裁定）：entries=解析归一条目、presets=七家预置缺省值数组（GUI 新建预填）、warnings=装载告警单 */
   externalAgents?: ExternalAgentsView;
+  /** 隔离后端能力面（GET /settings；可选防旧 daemon）：available=当前操作系统真实可用的选项，
+   *  configured=当前配置值、effective=实际生效后端；GUI 下拉按 available 过滤 */
+  isolation?: IsolationView;
   warnings?: string[];
+}
+
+/** GET /settings isolation 块（按实际操作系统 + 真实探针裁定） */
+export interface IsolationView {
+  platform: string;
+  configured: string;
+  effective: string;
+  available: string[];
 }
 
 /** voiceModels 条目（GET /settings 回显形态，主仓 catalog VoiceModelEntry 同构） */

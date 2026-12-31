@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { FolderOpen } from 'lucide-react';
+import { FolderOpen, SquarePen } from 'lucide-react';
 import { t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
@@ -7,6 +7,7 @@ import { ScopeSelect } from './components';
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { DirPicker, type DirPickerConn } from './DirPicker';
 import { BusyContent } from '../components/busy';
+import { SecurityFences } from './SecurityFences';
 import type { PermissionOpInput, SettingsView } from '../connection';
 
 /**
@@ -36,6 +37,8 @@ export interface PermissionsPaneConn {
   settings(root?: string): Promise<SettingsView>;
   /** PUT /settings/permissions/op(T16 单条目操作端点,T25 GUI 消费) */
   putPermissionOp(input: PermissionOpInput): Promise<void>;
+  /** PUT /settings（安全围栏语义键读写；与 SettingsFormConn.putSettings 同形） */
+  putSettings(scope: 'project' | 'global', root: string | undefined, updates: Record<string, string | number | null>): Promise<void>;
   /** 目录选择器(信任目录浏览钮;与 SettingsFormConn.dirpicker 同一类型——SettingsShellConn
    *  extends 两接口同名成员须同一性;缺席=不出浏览钮) */
   dirpicker?: DirPickerConn['dirpicker'];
@@ -116,12 +119,42 @@ interface PermissionsPaneProps {
   readonly onScopeChange?: (targetRoot: string) => void;
   /** T21 config-changed 订阅 tick(permissions 资源计数——外部改动信号,变化即重拉) */
   readonly refreshTick?: number;
+  /** 「在会话中定制」回调（壳下发）：搜索/工具栏右侧钮 → 预填 security-creator 技能引用；未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange, scopeConn }: PermissionsPaneProps): JSX.Element {
-  const [perms, setPerms] = useState<SettingsView['permissions'] | null>(
-    () => swrGet<SettingsView>(conn, `settings:view:${root}`)?.permissions ?? null,
+/** 权限模式说明卡（与对话输入框的 ModeMenu 同词汇；只读参考，不写入配置） */
+const MODE_ROWS: ReadonlyArray<{ id: string; label: { en: string; zh: string }; desc: { en: string; zh: string } }> = [
+  {
+    id: 'plan',
+    label: { en: 'Plan mode', zh: '计划模式' },
+    desc: { en: 'Plan read-only first; run under 「Workspace edits」 or 「Full access」 after approval', zh: '先只读规划；批准后按「工作区编辑」或「完全访问」执行' },
+  },
+  {
+    id: 'read-only',
+    label: { en: 'Read-only', zh: '只读模式' },
+    desc: { en: 'Read and search only; no changes or command execution', zh: '只能读取和搜索；禁止修改与命令执行' },
+  },
+  {
+    id: 'acceptEdits',
+    label: { en: 'Workspace edits', zh: '工作区编辑' },
+    desc: { en: 'Edit inside the workspace directly; actions outside ask for approval', zh: '工作区内直接修改；域外操作弹审批卡' },
+  },
+  {
+    id: 'full-access',
+    label: { en: 'Full access', zh: '完全访问' },
+    desc: {
+      en: 'Auto-approve non-denied actions; 「Deny」 rules, the command sandbox, file isolation and read approval still apply; network policy does not apply',
+      zh: '未拒绝的操作自动放行；仍受「拒绝」规则、命令沙箱、文件隔离和读取审批约束；网络策略不生效',
+    },
+  },
+];
+
+export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange, scopeConn, onCreateInChat }: PermissionsPaneProps): JSX.Element {
+  const [view, setView] = useState<SettingsView | null>(
+    () => swrGet<SettingsView>(conn, `settings:view:${root}`) ?? null,
   );
+  const perms = view?.permissions ?? null;
   const [permsError, setPermsError] = useState('');
   const [actionError, setActionError] = useState('');
   /** op 串行门(T22 同款):在途写禁后续 op,成功/失败复位 */
@@ -140,7 +173,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
       (v) => {
         if (!alive) return;
         swrSet(conn, `settings:view:${root}`, v);
-        setPerms(v.permissions);
+        setView(v);
         setPermsError('');
       },
       (err: unknown) => {
@@ -189,20 +222,45 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   return (
     <section className="sx-settings-form sx-settings-body" aria-label={`settings pane ${title}`}>
       <h2>{title}</h2>
-      {scopeConn !== undefined && (
+      {(scopeConn !== undefined || onCreateInChat !== undefined) && (
         <div className="sx-perms-scope">
-          <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />
+          {scopeConn !== undefined && <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />}
+          {onCreateInChat !== undefined && (
+            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Customize in chat', '在会话中定制')} onClick={onCreateInChat}>
+              <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('Customize in chat', '在会话中定制')}
+            </button>
+          )}
         </div>
       )}
       {permsError !== '' && <p className="home-error" role="alert">{permsError}</p>}
       {perms === null && permsError === '' && <p className="home-loading">{t('Loading permissions...', '加载权限...')}</p>}
-      {perms !== null && (
+      {perms !== null && view !== null && (
         <>
-          {/* 求值说明条:命中效果与生效时机均不可从 UI 推导(L52 保留面) */}
-          <p className="sx-perms-note">
-            {t('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.', '命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。')}
-          </p>
-          <div className="sx-perms-cols">
+          <div className="sx-card sx-settings-card" aria-label={t('Permission modes', '权限模式')}>
+            <div className="sx-card-head">
+              <span className="sx-card-title">{t('Permission modes', '权限模式')}</span>
+            </div>
+            <p className="sx-perms-note">{t('Switch modes in the chat composer. These rules apply to every mode.', '在对话输入框切换权限模式；以下为各模式的生效规则。')}</p>
+            <div className="sx-card-rows">
+              {MODE_ROWS.map((m) => (
+                <div key={m.id} className="sx-setting-row">
+                  <div className="sx-setting-main">
+                    <div className="sx-setting-title">
+                      <span className="sx-setting-label">{t(m.label.en, m.label.zh)}</span>
+                    </div>
+                    <p className="sx-setting-desc">{t(m.desc.en, m.desc.zh)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <SecurityFences conn={conn} root={root} view={view} onReload={() => { load(); }} />
+          <div className="sx-card sx-settings-card" aria-label={t('Rules & folders', '规则与目录')}>
+            <div className="sx-card-head">
+              <span className="sx-card-title">{t('Rules & folders', '规则与目录')}</span>
+            </div>
+            <div className="sx-perms-cols">
             {PERM_LEVELS.map((level) => {
               const editable = canWrite(level);
               return (
@@ -327,6 +385,10 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                 </div>
               );
             })}
+            </div>
+            <p className="sx-perms-note">
+              {t('Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions.', '命中「拒绝」直接拒绝；命中「允许」免审批执行；其余操作弹卡审批。变更对新会话生效。')}
+            </p>
           </div>
         </>
       )}

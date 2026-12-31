@@ -56,13 +56,16 @@ interface PromptsPaneProps {
 /** 槽位一行说明（「原编辑位置加一行简短说明」;id 键映射,缺席=无说明行;
  *  渲染期 t() 求值——G14.213 设置面 i18n 纪律） */
 const SLOT_DESC: Record<string, { readonly en: string; readonly zh: string }> = {
-  'memory-extraction': { en: 'How conversations are distilled into memory entries (one-shot background pipeline call).', zh: '会话内容提炼为记忆条目的提取策略（后台管线一次性调用）。' },
-  'memory-consolidation': { en: 'How memory entries are merged and superseded during consolidation.', zh: '记忆条目合并与汰换的整理策略（后台管线一次性调用）。' },
-  'learned-distill': { en: 'How session experience is distilled into reusable learned skills.', zh: '会话经验提炼为学习级技能的沉淀策略。' },
-  'compaction': { en: 'How compaction summarizes the conversation when the context budget fills.', zh: '长会话触顶压缩时的摘要写作策略。' },
-  'init-guide': { en: 'How /init analyzes the repository and writes AGENTS.md.', zh: '/init 分析仓库并撰写 AGENTS.md 的写作策略。' },
-  'plan-doc': { en: 'Structure of the plan document submitted via exit_plan (plan mode).', zh: '计划模式经 exit_plan 交稿的计划书结构策略。' },
-  'sunx-strategy': { en: 'Dispatch-count guidance and ask-first boundary for Sunx orchestration sessions.', zh: 'Sunx 编排会话的分派路数与问询边界指引。' },
+  'memory-extraction': { en: 'Picks out user preferences, project facts and lessons worth remembering from a conversation.', zh: '从一次对话里挑出值得长期记住的偏好、事实和经验。' },
+  'memory-consolidation': { en: 'Merges and tidies existing memories, removing duplicates and outdated entries.', zh: '整理已有记忆，合并重复内容并清掉过时条目。' },
+  'learned-distill': { en: 'Turns repeatable ways of working into reusable skills.', zh: '把值得复用的做事方法整理成技能，方便以后直接使用。' },
+  'compaction': { en: 'Summarizes earlier parts of a long conversation into a clear brief.', zh: '对话太长时，把前面的内容浓缩成一份清楚的摘要。' },
+  'init-guide': { en: 'Analyzes the project and writes a project guide for future collaboration.', zh: '分析项目并写出一份方便后续协作的项目说明文件。' },
+  'scheduler-guide': { en: 'Turns a scheduling request into a clear task that can run on its own when the time comes.', zh: '把定时需求整理成到点就能独立执行的任务说明。' },
+  'agent-team-guide': { en: 'Chooses whether to reuse or create a team and lays out roles and tasks clearly.', zh: '决定是沿用现有团队还是新建团队，并把分工和任务安排清楚。' },
+  'swarm-guide': { en: 'Splits work into pieces that can run in parallel, coordinates members and combines the results.', zh: '把任务拆成可以同时推进的小块，协调成员协作并汇总结果。' },
+  'plan-doc': { en: 'Describes what the plan document should cover when proposing a plan in plan mode.', zh: '在计划模式提交方案时，说明计划书要写清哪些内容。' },
+  'sunx-strategy': { en: 'Decides how Sunx splits the work, when to ask you, and otherwise proceeds on its own.', zh: '安排 Sunx 如何拆分任务、何时向你确认，其余自行推进。' },
 };
 
 export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick, onCreateInChat }: PromptsPaneProps): JSX.Element {

@@ -21,6 +21,7 @@ const CREATOR_IDS = [
   'remote-host-creator',
   'channel-creator',
   'custom-domain-creator',
+  'security-creator',
 ];
 
 function read(id: string): string { return fs.readFileSync(path.join(SKILLS, id, 'SKILL.md'), 'utf8'); }
@@ -61,7 +62,7 @@ test('creator skills: runtime i18n label lookup, user-facing rules, valid labels
   assert.ok(read('sunx-creator').includes('sunx update') && read('sunx-creator').includes('sunx show'), 'sunx-creator must expose supported show/update modification');
   for (const id of CREATOR_IDS) {
     const s = read(id);
-    if (id === 'prompt-strategy-creator' || id === 'global-rules-creator') {
+    if (id === 'prompt-strategy-creator' || id === 'global-rules-creator' || id === 'security-creator') {
       assert.ok(s.includes('There is no new-item creation for this resource'), `${id} must declare edit-only behavior`);
     } else {
       assert.ok(s.includes('By default create a new item'), `${id} must default to creating a new item and only modify on request`);
@@ -115,6 +116,7 @@ test('settings creators (batch 2): required CLI commands and English-only', () =
     'voice-creator': ['sunshinex voice-models list', 'voice-models add', 'voice-models test', 'voiceInput'],
     'prompt-strategy-creator': ['sunshinex prompts list', 'prompts get', 'prompts set', 'append', 'replace'],
     'global-rules-creator': ['sunshinex rules get', 'rules set', 'AGENTS.md'],
+    'security-creator': ['sunshinex settings get', 'sunshinex settings set', 'sunshinex permissions list', 'permissions add', 'permissions remove'],
   };
   for (const [id, needles] of Object.entries(expectations)) {
     const s = read(id);

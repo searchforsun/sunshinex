@@ -126,6 +126,14 @@ function buildIndex(): SettingsSearchItem[] {
     label: { en: 'Clear cache', zh: '清理缓存' },
     desc: { en: 'Identified cache categories with sizes', zh: '已识别的缓存分类与占用' },
   });
+  // ②b' 安全与权限页安全围栏行(PermissionsPane 内 SecurityFences 自绘行,非 SETTINGS_PANES 字段;
+  //   锚=data-setting-key;隔离方式等按 OS 隐藏仅影响渲染,搜索索引全量可寻)
+  const permsTitle = PANE_TITLES.get('permissions') ?? { en: 'Security & permissions', zh: '安全与权限' };
+  for (const key of ['readFence', 'sandbox', 'isolation', 'networkPolicy'] as const) {
+    const d = KEY_DESCRIPTIONS[key];
+    if (d === undefined) continue;
+    out.push({ id: `row:permissions:${key}`, pane: 'permissions', paneTitle: permsTitle, row: key, label: d.label, desc: { en: d.en, zh: d.zh } });
+  }
   // ②c 通道行撤除:通道管理面迁远程访问弹窗右列,设置搜索不再索引该 pane
   // ②d 远程主机行(remote-workspace-ssh Task 13):管理面无 settings 语义键——面板级条目已随
   //   SETTINGS_GROUPS 同源入索引(①);「添加远程主机」行锚工具栏钮(data-setting-key=remote.add)

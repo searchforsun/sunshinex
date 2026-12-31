@@ -37,10 +37,16 @@ const viewOf = (over: { merged?: PermissionsBlocks; project?: PermissionsBlocks;
  *  putPermissionOp 记录后可编程拒——拒绝路径同样断言 op 形状;dirpicker 可选注入(浏览钮用例) */
 const connOf = (
   initial: SettingsView,
-  opts: { next?: SettingsView; opReject?: Error; dirpicker?: PermissionsPaneConn['dirpicker'] } = {},
-): { conn: PermissionsPaneConn; settingsCalls: Array<string | undefined>; opCalls: PermissionOpInput[] } => {
+  opts: { next?: SettingsView; opReject?: Error; putReject?: Error; dirpicker?: PermissionsPaneConn['dirpicker'] } = {},
+): {
+  conn: PermissionsPaneConn;
+  settingsCalls: Array<string | undefined>;
+  opCalls: PermissionOpInput[];
+  putSettingsCalls: Array<{ scope: 'project' | 'global'; root: string | undefined; updates: Record<string, string | number | null> }>;
+} => {
   const settingsCalls: Array<string | undefined> = [];
   const opCalls: PermissionOpInput[] = [];
+  const putSettingsCalls: Array<{ scope: 'project' | 'global'; root: string | undefined; updates: Record<string, string | number | null> }> = [];
   let n = 0;
   return {
     conn: {
@@ -53,10 +59,16 @@ const connOf = (
         if (opts.opReject !== undefined) return Promise.reject(opts.opReject);
         return Promise.resolve();
       },
+      putSettings(scope, root, updates) {
+        putSettingsCalls.push({ scope, root, updates });
+        if (opts.putReject !== undefined) return Promise.reject(opts.putReject);
+        return Promise.resolve();
+      },
       ...(opts.dirpicker !== undefined ? { dirpicker: opts.dirpicker } : {}),
     },
     settingsCalls,
     opCalls,
+    putSettingsCalls,
   };
 };
 

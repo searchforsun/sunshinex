@@ -7218,3 +7218,8 @@ button.sx-agent-ext-brand { width: 100%; background: none; border-top: 0; border
   border-color: var(--border-strong);
   color: var(--fg);
 }
+
+/* 安全与权限页顶栏：项目下拉 + 「在会话中定制」钮同行（钮紧随下拉右侧，与资源页工具栏钮同高） */
+.sx-perms-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.sx-perms-scope > .sx-create-in-chat { align-self: auto; flex: none; height: 32px; }
+.sx-perms-scope > .sx-dd-fixed { width: min(440px, 100%); }

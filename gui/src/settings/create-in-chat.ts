@@ -5,7 +5,7 @@ import { t } from '../i18n';
 export type CreatorTarget =
   | 'skills' | 'agents' | 'teams' | 'mcp' | 'plugins' | 'external-agents'
   | 'providers' | 'voice-models' | 'prompts' | 'global-rules' | 'remote-hosts'
-  | 'sunx' | 'sunx-group' | 'project' | 'channel' | 'custom-domain';
+  | 'sunx' | 'sunx-group' | 'project' | 'channel' | 'custom-domain' | 'permissions';
 
 const CREATOR_SKILLS: Record<CreatorTarget, { id: string; label: string }> = {
   skills: { id: 'sunshinex:skill-creator', label: 'skill-creator' },
@@ -24,6 +24,7 @@ const CREATOR_SKILLS: Record<CreatorTarget, { id: string; label: string }> = {
   project: { id: 'sunshinex:project-creator', label: 'project-creator' },
   channel: { id: 'sunshinex:channel-creator', label: 'channel-creator' },
   'custom-domain': { id: 'sunshinex:custom-domain-creator', label: 'custom-domain-creator' },
+  permissions: { id: 'sunshinex:security-creator', label: 'security-creator' },
 };
 export { CREATOR_SKILLS };
 export function creatorEntity(target: CreatorTarget): EntityRef {

@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'channels', 'sunx', 'projects', 'remote-hosts', 'paths', 'expose', 'i18n', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'permissions', 'teams', 'voice-models', 'external-agents', 'channels', 'sunx', 'projects', 'remote-hosts', 'paths', 'expose', 'i18n', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；
@@ -82,6 +82,8 @@ export function usageText(): string {
                                           manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<m>] [--effort=<e>] [--enabled|--disabled] [--body-file=<path>] | --spec-file=<abs>)
   sunshinex settings get <key> | set <key> <value> [--scope=global|project]
                                           read or write a semantic settings key (unknown keys fail with exit 1)
+  sunshinex permissions list|add|remove [--scope=global|project] [--root <dir>] [--json]
+                                          manage permission rules (add|remove <deny|allow|additionalDirs|additionalHosts> <value>)
   sunshinex prompts list [--scope=all|global|project] [--root <dir>] [--json]
   sunshinex prompts get <slot> | set <slot> (--content-file=<path> | --spec-file=<abs>) [--mode=append|replace] | delete <slot> [--scope=global|project] [--root <dir>] [--json]
                                           manage prompt policy slot overrides (seven fixed slots; delete restores the builtin default)
@@ -151,6 +153,8 @@ export function usageText(): string {
                                           管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<模型>] [--effort=<强度>] [--enabled|--disabled] [--body-file=<路径>] | --spec-file=<绝对路径>）
   sunshinex settings get <键> | set <键> <值> [--scope=global|project]
                                           读写语义设置键（未知键报错并退出码 1）
+  sunshinex permissions list|add|remove [--scope=global|project] [--root <目录>] [--json]
+                                          管理权限规则（add|remove <deny|allow|additionalDirs|additionalHosts> <值>）
   sunshinex prompts list [--scope=all|global|project] [--root <目录>] [--json]
   sunshinex prompts get <槽位> | set <槽位> (--content-file=<路径> | --spec-file=<绝对路径>) [--mode=append|replace] | delete <槽位> [--scope=global|project] [--root <目录>] [--json]
                                           管理提示词策略槽位覆盖档（七槽固定；delete 恢复内置默认）

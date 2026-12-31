@@ -86,10 +86,10 @@ async function permissionsOp(body: unknown): Promise<{ status: number; body: Rec
   return { status: sends[0]!.status, body: sends[0]!.body };
 }
 
-function settingsGet(root?: string): { status: number; body: Record<string, unknown> } {
+async function settingsGet(root?: string): Promise<{ status: number; body: Record<string, unknown> }> {
   const { io, sends } = fakeIo(null);
   const url = root === undefined ? '/settings' : `/settings?root=${encodeURIComponent(root)}`;
-  handleSettingsGet(io, { url } as http.IncomingMessage, dummyRes);
+  await handleSettingsGet(io, { url } as http.IncomingMessage, dummyRes);
   assert.equal(sends.length, 1, 'GET /settings 恰一次回执');
   return { status: sends[0]!.status, body: sends[0]!.body };
 }
@@ -168,7 +168,7 @@ test('setKey 后 GET /settings：apiKeyPresent 翻转且 entries 回显条目 ap
       provider: { baseUrl: 'https://p1/v1', contextWindow: 64000, models: [{ model: 'm1' }, { model: 'm2', tier: 'small', contextWindow: 8000 }] } });
 
     // setKey 前：apiKeyPresent.p1 = false（条目无 apiKey、env 槽无值）
-    let g = settingsGet(proj);
+    let g = await settingsGet(proj);
     assert.equal(g.status, 200);
     let face = g.body.providers as unknown as ProvidersFace;
     assert.equal(face.apiKeyPresent['p1'], false, 'setKey 前未配置');
@@ -184,7 +184,7 @@ test('setKey 后 GET /settings：apiKeyPresent 翻转且 entries 回显条目 ap
     assert.equal(r.status, 200);
 
     // setKey 后：apiKeyPresent 翻转 true；GET 响应回显条目 apiKey 值（回显面）
-    g = settingsGet(proj);
+    g = await settingsGet(proj);
     face = g.body.providers as unknown as ProvidersFace;
     assert.equal(face.apiKeyPresent['p1'], true, 'setKey 后 apiKeyPresent 翻转');
     assert.equal((face.entries[0] as { apiKeyPresent: boolean }).apiKeyPresent, true, 'entries 面同步翻转');
@@ -204,7 +204,7 @@ test('providers op global scope：无 root 落全局 settings；无 root GET 仅
     const gDoc = JSON.parse(fs.readFileSync(path.join(home, '.sunshinex', 'settings.json'), 'utf8')) as Record<string, unknown>;
     assert.deepEqual(gDoc['providers'], [{ name: 'g1', baseUrl: 'https://g/v1', models: [{ model: 'gm' }] }], 'global 落 <home>/.sunshinex/settings.json');
 
-    const g = settingsGet();
+    const g = await settingsGet();
     const face = g.body.providers as unknown as ProvidersFace;
     assert.deepEqual(face.choices.map((c) => c.id), ['g1/gm'], '无 root GET 仅全局面');
   });
@@ -310,7 +310,7 @@ test('permissions op：add 落对应数组且同值重加去重零落盘；remov
 
     // 第二清单 + GET /settings permissions 面对账（merged/project 分立）
     await permissionsOp({ op: 'add', scope: 'project', root: proj, list: 'additionalDirs', value: '/tmp/playground' });
-    const g = settingsGet(proj);
+    const g = await settingsGet(proj);
     const perms = g.body.permissions as { merged: Record<string, string[]>; project: Record<string, string[]> };
     assert.deepEqual(perms.project.deny, ['Bash(rm -rf /*)'], 'GET project 面随之');
     assert.deepEqual(perms.merged.additionalDirs, ['/tmp/playground'], 'GET merged 面随之');

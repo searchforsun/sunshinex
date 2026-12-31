@@ -54,7 +54,8 @@ export async function seatbeltUsable(): Promise<boolean> {
  * - 'deny'（缺省）：+ (deny network*)；proxyPort 非 null 时追加 127.0.0.1/::1 两行 loopback
  *   network-outbound 放行（null = 端口缺席 fail-closed 窗，零放行行）。
  * - 'open'：零网络段——无 deny network* 行、无 outbound 行，网络全开放（full-access 一期零削弱
- *   红线：低档反而更受限即倒挂）；文件围栏与 landlock 对等保留（landlock 在 full-access 亦包裹文件面）。
+ *   红线：低档反而更受限即倒挂；chain 侧 networkPolicy off 亦选此形态——网络行为与未包裹逐字节一致）；
+ *   文件围栏与 landlock 对等保留（landlock 在 full-access 亦包裹文件面）。
  * 其后 (deny file-write*) + 每可写根一行 (allow file-write* (subpath "<root>"))，/dev/null 为
  * 标准运行面（stdout/stderr 丢弃通道）恒放行——两网络形态共用同一段。
  */
