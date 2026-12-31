@@ -29,6 +29,7 @@
 | GUI 文件监听 | HTTP 轮询（自适应退避） | 定版·chokidar 不引入 | 变动面=GET /changes 轮询 10s→30s 封顶（`use-live-changes` 4B-2 退避）+会话切换/run 收尾/回焦/事件刷新；渲染进程无工作区 FS 面（远端 SSH 工作区无本地路径），改动源恒在 daemon 侧（D127 裁定） |
 | GUI 内嵌浏览器 | Electron `<webview>` | 已引入 | Web 标签真实页面；页签常驻池按座位+会话复合键常挂（poolKey 单点）、登录态按会话持久分区 `persist:sx-<浏览器键>`；收敛于 `gui/src/tabs/WebTab.tsx`+`WebTabPool.tsx` |
 | GUI 可选增强 | dockerode + tree-kill | 可选增强 | 容器化执行按需引入 |
+| GUI 内联交互界面 | @a2ui/web_core + @a2ui/react | 已引入 | A2UI v1.0 声明式 surface；收敛 `gui/src/surfaces/runtime.ts` / `catalog/`，懒加载 chunk（不进主包首屏） |
 
 - **架构边界**：交互面只做参数解析与呈现，共用 `src/runtime.ts` 装配根，只消费 SessionEvents 与 asker 契约；IR 与契约稳定时允许整体替换开源件
 - **持久化分层（TUI/GUI 双面口径）**：两会面共有的数据一律同一底层实现、同一落盘位置、共享模块单点读写；禁止各面自建私有副本或平行写面。三档落位：

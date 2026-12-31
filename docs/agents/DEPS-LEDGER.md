@@ -28,5 +28,6 @@
 | @larksuiteoapi/node-sdk | 飞书 IM 通道官方 SDK（WS 长连接事件 + HTTP 回复），收敛于 `serve/channels/adapters/feishu.ts` 动态 import | 飞书通道未启用零加载；回退自定义 HTTP 轮询/回调适配器 |
 | ssh2 | SSH 远程执行通道（远程工作区唯一新增运行时依赖，2026-12-05 候选池转正：维护活跃 / 类型完善 @types/ssh2 / 许可证 BSD-2），收敛于 `serve/remote/`（连接池/sunx-remote 帧协议/部署器/HTTP 运维面）+ `security/ssh-sandbox.ts`（SshBackend 兑现 ToolBackend ssh 预留位）；仅远程工作区面消费——回环绑定与 token 体系零变化、远程零网络监听 | 原生 ssh 命令包装 |
 | @agentclientprotocol/sdk + zod（peer） | 外置智能体 ACP 会话连接层（JSON-RPC 校验/流/客户端 handler），收敛于 `harness/external-agents/acp/connection.ts` 动态 import 单点；zod 仅作 SDK peer 依赖，不直接 import | 手写最小 JSON-RPC 泵（v1 `transports/acp.ts` 形态，回退至单轮 prompt） |
+| @a2ui/web_core + @a2ui/react（GUI） | A2UI v1.0 声明式 UI 协议处理/React binder/校验，收敛于 `gui/src/surfaces/runtime.ts` + `catalog-registry.ts` 适配边界；catalog 视觉实现由 Sunshinex 自写 | 依 spec §8 回退阶梯：仅保留 `@a2ui/web_core` + 自写 React 绑定；或按 A2UI v1.0 公开 schema 在 `SurfaceRuntime` 接口内自实现最小合规 runtime |
 
 远程 server bundle 打包件 esbuild 与 ssh2 类型件 @types/ssh2 仅 devDependencies（esbuild 收敛于 `scripts/bundle-remote-server.mjs` 单文件打包；壳束同款已登记 §12）。
