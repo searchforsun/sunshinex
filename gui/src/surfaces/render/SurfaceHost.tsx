@@ -4,6 +4,7 @@ import type { SurfaceModel } from '@a2ui/web_core';
 import { t } from '../../i18n';
 import { CodeBlock } from '../../pages/chat/md-render';
 import { SurfaceInteractionProvider, registerSurfaceHost, useSurfaceHost } from '../host-bridge';
+import { SurfaceLoading } from './SurfaceLoading';
 import type { SurfaceRuntime } from '../runtime';
 
 interface SurfaceErrorBoundaryProps {
@@ -42,9 +43,12 @@ class SurfaceErrorBoundary extends Component<SurfaceErrorBoundaryProps, SurfaceE
   }
 }
 
-function SurfaceEntry({ surface, pending, source }: { surface: SurfaceModel<ReactCatalogComponent>; pending: boolean; source: string }): JSX.Element {
+function SurfaceEntry({ surface, pending, source, draft }: { surface: SurfaceModel<ReactCatalogComponent>; pending: boolean; source: string; draft: boolean }): JSX.Element {
   const bridge = useSurfaceHost();
   useEffect(() => registerSurfaceHost(surface, bridge), [surface, bridge]);
+  if (!surface.componentsModel.has(surface.rootId)) {
+    return draft ? <SurfaceLoading /> : <></>;
+  }
   return (
     <SurfaceErrorBoundary source={source} identity={`${surface.id}\u0000${source}`}>
       <SurfaceInteractionProvider value={{ pending, readOnly: bridge.readOnly }}>
@@ -56,13 +60,13 @@ function SurfaceEntry({ surface, pending, source }: { surface: SurfaceModel<Reac
   );
 }
 
-export function SurfaceHost({ runtime, pending, source }: { runtime: SurfaceRuntime; pending: boolean; source: string }): JSX.Element {
+export function SurfaceHost({ runtime, pending, source, draft = false }: { runtime: SurfaceRuntime; pending: boolean; source: string; draft?: boolean }): JSX.Element {
   const surfaces = useSyncExternalStore(runtime.subscribe, runtime.getSurfaces);
   if (surfaces.length === 0) return <></>;
   return (
     <div className="sx-surface">
       {surfaces.map((surface) => (
-        <SurfaceEntry key={surface.id} surface={surface} pending={pending} source={source} />
+        <SurfaceEntry key={surface.id} surface={surface} pending={pending} source={source} draft={draft} />
       ))}
     </div>
   );

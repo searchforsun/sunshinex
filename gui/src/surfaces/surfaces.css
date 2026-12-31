@@ -3,7 +3,11 @@
 .sx-a2ui-block { min-width: 0; }
 .sx-md-block-fallback { min-width: 0; }
 .sx-md-block-error { color: var(--err); font-size: calc(14px * var(--fz)); margin: 6px 0; }
-.sx-a2ui-skeleton { height: 72px; border-radius: var(--radius-lg); background: var(--surface-soft); opacity: 0.55; margin: 8px 0; }
+.sx-surface-loading { margin: 8px 0; padding: 32px 10px; background: var(--surface-code); border: 1px dashed var(--border); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; }
+.sx-surface-spin { width: 24px; height: 24px; flex: none; animation: sx-spin 1s linear infinite; }
+.sx-surface-spin circle { fill: none; stroke-width: 2.5; }
+.sx-surface-spin-track { stroke: var(--fg-tertiary); opacity: 0.45; }
+.sx-surface-spin-arc { stroke: var(--fg); stroke-linecap: round; stroke-dasharray: 45 63; }
 .sx-a2ui-error,
 .sx-a2ui-media-error { color: var(--err); font-size: calc(14px * var(--fz)); margin: 6px 0; }
 .sx-a2ui-errors { color: var(--err); font-size: calc(14px * var(--fz)); margin-top: 4px; }

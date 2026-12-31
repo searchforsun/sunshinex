@@ -367,8 +367,8 @@ html[data-app-bg] .sx-a2ui-button-primary:hover:not(:disabled) {
 html[data-app-bg] .sx-a2ui-input:focus {
   border-color: var(--accent);
 }
-html[data-app-bg] .sx-a2ui-skeleton {
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
+html[data-app-bg] .sx-surface-loading {
+  background-color: transparent;
 }
 /* 终端：dock 条/画布容器透明，xterm 透明主题（allowTransparency + theme 透明底）；页签改名编辑框编辑态同样透明 */
 html[data-app-bg] .terminal-dock-strip,

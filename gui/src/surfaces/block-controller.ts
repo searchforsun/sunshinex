@@ -1,6 +1,7 @@
 import type { ActionPayload, Catalog, ComponentApi, FunctionImplementation, SurfaceModel } from '@a2ui/web_core';
 import type { ReactCatalogComponent } from '@a2ui/react';
 import { JsonlLineBuffer } from './jsonl';
+import { salvageUpdateComponents } from './draft-salvage';
 import type { A2uiActionEnvelope, SurfaceErrorInfo, SurfaceOrigin } from './protocol';
 import { createSurfaceRuntime, toActionEnvelope, type SurfaceRuntime } from './runtime';
 
@@ -34,6 +35,10 @@ export class SurfaceBlockController {
   private readonly lines = new JsonlLineBuffer();
   private readonly listeners = new Set<() => void>();
   private snapshot: SurfaceBlockSnapshot = { version: 0, surfaces: [], errors: [], fatal: false, pendingAction: false, source: '', draft: false };
+  private salvagePending = '';
+  private salvageApplied = 0;
+  private salvageSurfaceId = '';
+  private suppressErrors = false;
 
   constructor(opts: SurfaceBlockControllerOptions) {
     this.catalogs = opts.catalogs;
@@ -56,6 +61,7 @@ export class SurfaceBlockController {
   }
 
   private pushError(err: SurfaceErrorInfo): void {
+    if (this.suppressErrors) return;
     this.snapshot = { ...this.snapshot, version: this.snapshot.version + 1, errors: [...this.snapshot.errors, err] };
     this.emit();
   }
@@ -65,11 +71,46 @@ export class SurfaceBlockController {
     this.emit();
   }
 
+  private resetSalvage(): void {
+    this.salvagePending = '';
+    this.salvageApplied = 0;
+    this.salvageSurfaceId = '';
+  }
+
   private resetRuntime(): void {
     this.runtime.dispose();
     this.runtime = this.createRuntime();
     this.lines.reset();
+    this.resetSalvage();
     this.snapshot = { version: this.snapshot.version + 1, surfaces: [], errors: [], fatal: false, pendingAction: false, source: '', draft: false };
+  }
+
+  /** 草稿态：模型把组件树写进单条长行时，按已完整闭合的组件对象增量喂 runtime，避免整行结束才出现界面。 */
+  private salvageDraftLine(line: string): void {
+    if (line === '') {
+      this.resetSalvage();
+      return;
+    }
+    if (!line.startsWith(this.salvagePending)) {
+      this.salvageApplied = 0;
+      this.salvageSurfaceId = '';
+    }
+    this.salvagePending = line;
+    const salvaged = salvageUpdateComponents(line);
+    if (salvaged === null) return;
+    if (salvaged.surfaceId !== this.salvageSurfaceId || salvaged.components.length < this.salvageApplied) {
+      this.salvageApplied = 0;
+      this.salvageSurfaceId = salvaged.surfaceId;
+    }
+    const fresh = salvaged.components.slice(this.salvageApplied);
+    if (fresh.length === 0) return;
+    this.suppressErrors = true;
+    try {
+      this.runtime.applyLine(JSON.stringify({ version: '1.0', updateComponents: { surfaceId: salvaged.surfaceId, components: fresh } }));
+    } finally {
+      this.suppressErrors = false;
+    }
+    this.salvageApplied = salvaged.components.length;
   }
 
   private static isFatalCode(code: string): boolean {
@@ -91,6 +132,7 @@ export class SurfaceBlockController {
         const err = this.runtime.applyLine(line);
         if (err !== null && SurfaceBlockController.isFatalCode(err.code)) fatal = true;
       }
+      if (draft && pushed.lines.length > 0) this.resetSalvage();
     }
     if (!fatal && !draft) {
       const tail = this.lines.finish();
@@ -102,6 +144,7 @@ export class SurfaceBlockController {
         const err = this.runtime.applyLine(line);
         if (err !== null && SurfaceBlockController.isFatalCode(err.code)) fatal = true;
       }
+      this.resetSalvage();
     } else if (!fatal && draft) {
       const tail = this.lines.takeParsableTail();
       if (tail.error !== undefined) {
@@ -112,6 +155,7 @@ export class SurfaceBlockController {
         const err = this.runtime.applyLine(line);
         if (err !== null) fatal = fatal || SurfaceBlockController.isFatalCode(err.code);
       }
+      if (!fatal) this.salvageDraftLine(this.lines.pending());
     }
     this.snapshot = {
       ...this.snapshot,

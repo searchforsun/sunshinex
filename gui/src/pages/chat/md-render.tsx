@@ -28,6 +28,7 @@ import { TipButton } from './RunFooter';
 import { ImageLightbox } from '../../ImageLightbox';
 import { PENDING_IMAGE_SRC } from './stream-md';
 import { EntityLinkChip, isRawEntityTargetLabel, parseEntityHref, rawLinkFallbackLabel } from '../../components/entity-ref';
+import { SurfaceLoading } from '../../surfaces/render/SurfaceLoading';
 import {
   MdBlockDraftContext,
   MdBlockScopeContext,
@@ -803,7 +804,7 @@ export function buildMdComponents(
     );
     return (
       <BlockRenderBoundary key={blockKey} fallback={fallback}>
-        <Suspense fallback={null}>
+        <Suspense fallback={<SurfaceLoading />}>
           <Block info={info} draft={draft} blockKey={blockKey} />
         </Suspense>
       </BlockRenderBoundary>

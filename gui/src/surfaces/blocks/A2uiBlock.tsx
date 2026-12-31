@@ -6,6 +6,7 @@ import { useSurfaceHost } from '../host-bridge';
 import { acquireSurfaceBlock } from '../runtime-store';
 import { SURFACE_CATALOGS } from '../catalog-registry';
 import { SurfaceHost } from '../render/SurfaceHost';
+import { SurfaceLoading } from '../render/SurfaceLoading';
 
 export function A2uiBlock({ info, blockKey }: MdBlockRenderProps): JSX.Element {
   const scope = useContext(MdBlockScopeContext);
@@ -35,10 +36,15 @@ export function A2uiBlock({ info, blockKey }: MdBlockRenderProps): JSX.Element {
       </div>
     );
   }
-  if (snapshot.surfaces.length === 0) {
-    if (draft || (snapshot.errors.length === 0 && snapshot.source === '')) {
-      return <div className="sx-a2ui-skeleton" aria-label={t('Loading interface...', '正在加载界面...')} />;
-    }
+  const hasRoot = snapshot.surfaces.some((surface) => surface.componentsModel.has(surface.rootId));
+  if (draft && !hasRoot) {
+    return (
+      <div className="sx-a2ui-block">
+        <SurfaceLoading />
+      </div>
+    );
+  }
+  if (snapshot.surfaces.length === 0 || !hasRoot) {
     return (
       <div className="sx-a2ui-block">
         <div className="sx-a2ui-error" role="alert">{lastError?.message ?? t('Unable to render this interface.', '无法渲染此界面。')}</div>
@@ -49,7 +55,7 @@ export function A2uiBlock({ info, blockKey }: MdBlockRenderProps): JSX.Element {
   return (
     <div className="sx-a2ui-block">
       {snapshot.errors.length > 0 && !draft && <div className="sx-a2ui-error" role="alert">{lastError?.message ?? ''}</div>}
-      <SurfaceHost runtime={controller.getRuntime()} pending={snapshot.pendingAction} source={info.code} />
+      <SurfaceHost runtime={controller.getRuntime()} pending={snapshot.pendingAction} source={info.code} draft={draft} />
     </div>
   );
 }

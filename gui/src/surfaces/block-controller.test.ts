@@ -29,6 +29,23 @@ describe('SurfaceBlockController', () => {
     ctrl.dispose();
   });
 
+  it('salvages complete components from an incomplete draft updateComponents line and reconciles when the line completes', () => {
+    const ctrl = new SurfaceBlockController(opts);
+    const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's1', catalogId: basicCatalog.id } });
+    const head = '{"version":"1.0","updateComponents":{"surfaceId":"s1","components":[{"id":"root","component":"Column","children":["a","b"]},{"id":"a","component":"Text","text":"A"},{"id":"b","component":"Text","text":"B';
+    ctrl.feed(`${create}\n${head}`, true);
+    let snap = ctrl.getSnapshot();
+    expect(snap.errors).toEqual([]);
+    expect(snap.surfaces[0]!.componentsModel.size).toBe(2);
+    const full = `${head}eta"}]}}`;
+    ctrl.feed(`${create}\n${full}\n`, true);
+    snap = ctrl.getSnapshot();
+    expect(snap.errors).toEqual([]);
+    expect(snap.surfaces[0]!.componentsModel.size).toBe(3);
+    expect(snap.surfaces[0]!.componentsModel.has('b')).toBe(true);
+    ctrl.dispose();
+  });
+
   it('resets runtime and line buffer when full source is replaced without shared prefix', () => {
     const ctrl = new SurfaceBlockController(opts);
     const s1 = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's1', catalogId: basicCatalog.id } }) + '\n';

@@ -67,6 +67,11 @@ export class JsonlLineBuffer {
     return this.lines;
   }
 
+  /** 当前未以换行结束的尾行（草稿态局部抢救用）。 */
+  pending(): string {
+    return this.buffer.trim();
+  }
+
   reset(): void {
     this.buffer = '';
     this.bytes = 0;

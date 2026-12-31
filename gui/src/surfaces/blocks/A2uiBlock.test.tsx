@@ -52,9 +52,10 @@ describe('A2uiBlock', () => {
     expect(await screen.findByText('Hello from A2UI')).toBeDefined();
   });
 
-  it('shows a skeleton while draft has no surface yet and renders after complete lines', async () => {
+  it('shows a Mermaid-like loading placeholder while draft has no root and renders after complete lines', async () => {
     registerA2uiBlock();
     const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: A2UI_BASIC_CATALOG_ID } });
+    const update = JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'Text', text: 'Ready' }] } });
     const { container, rerender } = render(
       <MdBlockScopeContext.Provider value={{ entryKey: 'e2', viewScope: 'v1' }}>
         <MdBlockDraftContext.Provider value={true}>
@@ -62,7 +63,7 @@ describe('A2uiBlock', () => {
         </MdBlockDraftContext.Provider>
       </MdBlockScopeContext.Provider>,
     );
-    await waitFor(() => expect(container.querySelector('.sx-a2ui-skeleton')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('.sx-surface-loading')).not.toBeNull());
     rerender(
       <MdBlockScopeContext.Provider value={{ entryKey: 'e2', viewScope: 'v1' }}>
         <MdBlockDraftContext.Provider value={true}>
@@ -70,8 +71,43 @@ describe('A2uiBlock', () => {
         </MdBlockDraftContext.Provider>
       </MdBlockScopeContext.Provider>,
     );
-    // 有 surface 后不再显示骨架（即使内容为空）
-    await waitFor(() => expect(container.querySelector('.sx-a2ui-block')).not.toBeNull());
+    // createSurface 已到但 root 未到：仍需 loading 占位（此前会空白）
+    await waitFor(() => expect(container.querySelector('.sx-surface-loading')).not.toBeNull());
+    expect(screen.queryByText('Ready')).toBeNull();
+    rerender(
+      <MdBlockScopeContext.Provider value={{ entryKey: 'e2', viewScope: 'v1' }}>
+        <MdBlockDraftContext.Provider value={true}>
+          {renderMdCached(`\`\`\`a2ui\n${create}\n${update}`, mdComponentsPlain)}
+        </MdBlockDraftContext.Provider>
+      </MdBlockScopeContext.Provider>,
+    );
+    expect(await screen.findByText('Ready')).toBeDefined();
+    expect(container.querySelector('.sx-surface-loading')).toBeNull();
+  });
+
+  it('renders complete components incrementally while a long updateComponents line is still streaming', async () => {
+    registerA2uiBlock();
+    const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: A2UI_BASIC_CATALOG_ID } });
+    const partialLine = '{"version":"1.0","updateComponents":{"surfaceId":"s","components":[{"id":"root","component":"Column","children":["early","late"]},{"id":"early","component":"Text","text":"Streamed early"},{"id":"late","component":"Text","text":"still writ';
+    const { container, rerender } = render(
+      <MdBlockScopeContext.Provider value={{ entryKey: 'e2b', viewScope: 'v1' }}>
+        <MdBlockDraftContext.Provider value={true}>
+          {renderMdCached(`\`\`\`a2ui\n${create}\n${partialLine}`, mdComponentsPlain)}
+        </MdBlockDraftContext.Provider>
+      </MdBlockScopeContext.Provider>,
+    );
+    expect(await screen.findByText('Streamed early')).toBeDefined();
+    expect(container.querySelector('.sx-surface-loading')).toBeNull();
+    rerender(
+      <MdBlockScopeContext.Provider value={{ entryKey: 'e2b', viewScope: 'v1' }}>
+        <MdBlockDraftContext.Provider value={true}>
+          {renderMdCached(`\`\`\`a2ui\n${create}\n${partialLine}ing later"}]}}`, mdComponentsPlain)}
+        </MdBlockDraftContext.Provider>
+      </MdBlockScopeContext.Provider>,
+    );
+    expect(await screen.findByText('still writing later')).toBeDefined();
+    expect(screen.getByText('Streamed early')).toBeDefined();
+    expect(container.querySelector('.sx-a2ui-error')).toBeNull();
   });
 
   it('falls back to code block + localized error on malformed final JSON', async () => {
