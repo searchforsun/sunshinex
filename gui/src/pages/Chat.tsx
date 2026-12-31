@@ -49,6 +49,7 @@ export { atomicRange, expandFileRefs, fileHit, FilePalette, hasMentionTokens, ra
 export type { MentionToken, TokenGuardVerdict } from './chat/mention';
 export { buildMdComponents, buildUserMdComponents, keepUrl, mdComponentsPlain, MermaidBlock, MD_REMARK_PLUGINS, MD_REHYPE_PLUGINS, MarkdownCached, renderMdCached } from './chat/md-render';
 import { DirResolverContext, MdImageContext, MdImageKeyContext } from './chat/md-render';
+import { SurfaceHostProvider, createChatSurfaceHost } from '../surfaces/host-bridge';
 export { useDirResolver } from './chat/md-render';
 export { ChatEntryView, CollapsibleBubble, ThinkingEntryView } from './chat/EntryViews';
 import { useWorkspaceFiles } from './chat/use-workspace-files';
@@ -774,6 +775,10 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
   const interruptStable = useCallback((): Promise<void> => interruptRef.current(), []);
   /** G14.213 欢迎页接力取用(ref 跳板,声明前置于事件 hook):恒取最新 submitText */
   submitTextRef.current = submitText;
+  const surfaceHost = useMemo(
+    () => createChatSurfaceHost((text) => submitText(text), onOpError),
+    [submitText, onOpError],
+  );
   // 编辑卡 resend 展开跳板:名称→id(名称插入口径,编辑卡键面/点击面同插名称——
   // 不还原则模型收裸名称,主链契约破坏;D85 与 submitText 同序) → @短写 → 片段
   expandRefsRef.current = (text) => expandRefContents(expandEntityRefs(expandFileRefs(expandRefNames(text, liveRefEntries), root, resolveFileRef), entityRefsRef.current), refContentsRef.current);
@@ -1051,6 +1056,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
 
   return (
     <DirResolverContext.Provider value={isDirRef}>
+      <SurfaceHostProvider value={surfaceHost}>
       <MdImageKeyContext.Provider value={archiveKey}>
       <MdImageContext.Provider value={mdImageLoader}>
       <LiveChangesContext.Provider value={liveChanges}>
@@ -1295,6 +1301,7 @@ export function Chat({ conn, active = true, sessionId, connState, opening = fals
       </LiveChangesContext.Provider>
     </MdImageContext.Provider>
     </MdImageKeyContext.Provider>
+      </SurfaceHostProvider>
     </DirResolverContext.Provider>
   );
 }

@@ -16,6 +16,7 @@ import { RunChangesBar, RunFooter, TipButton } from './RunFooter';
 import { ArtifactsStrip } from './ArtifactsStrip';
 import { useChangeCards } from '../../change-cards';
 import { buildMdComponents, MarkdownCached, MermaidDraftContext, useDirOpener, useDirResolver } from './md-render';
+import { MdBlockDraftContext, MdBlockScopeContext } from './md-blocks';
 import { sealPartialImage, sealPartialLinks, streamMdBlocks, unclosedFenceLang } from './stream-md';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { CollapsibleBubble, PlainUserText } from './entry-user-bubble';
@@ -507,15 +508,26 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
         {icon !== null && <span className={`entry-icon${accent !== null ? ' accent' : ''}`}>{icon}</span>}
         <div className="entry-md-body">
           {streamLike ? (
-            streamItems.map((item, i) => (
-              <MermaidDraftContext.Provider key={i} value={item.isTail ? mermaidDraft : false}>
-                <div className={`entry-stream-block${item.isTail ? ' entry-stream-tail-md' : ''}`}>
-                  <MarkdownCached md={item.md} components={mdc} draft />
-                </div>
-              </MermaidDraftContext.Provider>
-            ))
+            streamItems.map((item, i) => {
+              const blockKey = `${entry.key}:${i}`;
+              return (
+                <MdBlockScopeContext.Provider key={i} value={{ entryKey: entry.key, viewScope, sessionId, blockKey }}>
+                  <MdBlockDraftContext.Provider value={item.isTail && streaming}>
+                    <MermaidDraftContext.Provider value={item.isTail ? mermaidDraft : false}>
+                      <div className={`entry-stream-block${item.isTail ? ' entry-stream-tail-md' : ''}`}>
+                        <MarkdownCached md={item.md} components={mdc} draft />
+                      </div>
+                    </MermaidDraftContext.Provider>
+                  </MdBlockDraftContext.Provider>
+                </MdBlockScopeContext.Provider>
+              );
+            })
           ) : (
-            <MarkdownCached md={accent !== null ? accent.md : entry.md} components={mdc} />
+            <MdBlockScopeContext.Provider value={{ entryKey: entry.key, viewScope, sessionId }}>
+              <MdBlockDraftContext.Provider value={false}>
+                <MarkdownCached md={accent !== null ? accent.md : entry.md} components={mdc} />
+              </MdBlockDraftContext.Provider>
+            </MdBlockScopeContext.Provider>
           )}
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MdBlockDraftContext, MdBlockScopeContext } from '../../pages/chat/md-blocks';
 import { mdComponentsPlain, renderMdCached } from '../../pages/chat/md-render';
 import { registerA2uiBlock } from './register';
@@ -62,5 +62,24 @@ describe('A2uiBlock', () => {
     const { container } = renderMd('```a2ui\nnot-json\n```', false);
     await waitFor(() => expect(container.querySelector('.sx-a2ui-error')).not.toBeNull());
     expect(container.querySelector('pre code')?.textContent).toContain('not-json');
+  });
+
+  it('keeps separate state per blockKey and survives remount', async () => {
+    registerA2uiBlock();
+    const md = [
+      '```a2ui',
+      JSON.stringify({ version: '1.0', createSurface: { surfaceId: 's', catalogId: A2UI_BASIC_CATALOG_ID } }),
+      JSON.stringify({ version: '1.0', updateComponents: { surfaceId: 's', components: [{ id: 'root', component: 'TextField', label: 'Name', value: { '@path': '/name' } }] } }),
+      JSON.stringify({ version: '1.0', updateDataModel: { surfaceId: 's', path: '/name', value: 'Ada' } }),
+      '```',
+    ].join('\n');
+    const { unmount } = renderMd(md);
+    const input = await screen.findByLabelText('Name');
+    fireEvent.change(input, { target: { value: 'Grace' } });
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace');
+    unmount();
+    renderMd(md);
+    // 同 entryKey 重挂（store 续态）
+    expect((await screen.findByLabelText('Name') as HTMLInputElement).value).toBe('Grace');
   });
 });
