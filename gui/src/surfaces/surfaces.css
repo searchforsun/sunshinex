@@ -1,0 +1,29 @@
+.sx-surface { display: flex; flex-direction: column; gap: 12px; margin: 8px 0; }
+.sx-a2ui-surface { min-width: 0; }
+.sx-a2ui-block { min-width: 0; }
+.sx-a2ui-skeleton { height: 72px; border-radius: var(--radius-lg); background: var(--surface-soft); opacity: 0.55; margin: 8px 0; }
+.sx-a2ui-error,
+.sx-a2ui-media-error { color: var(--err); font-size: calc(14px * var(--fz)); margin: 6px 0; }
+.sx-a2ui-errors { color: var(--err); font-size: calc(14px * var(--fz)); margin-top: 4px; }
+.sx-a2ui-text { color: var(--fg); font-size: calc(14px * var(--fz)); line-height: 1.6; min-width: 0; }
+.sx-a2ui-text-caption { color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+.sx-a2ui-text p { margin: 0; }
+.sx-a2ui-row { display: flex; flex-direction: row; gap: 12px; align-items: stretch; min-width: 0; flex-wrap: wrap; }
+.sx-a2ui-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sx-a2ui-list { display: flex; gap: 10px; min-width: 0; }
+.sx-a2ui-list-vertical { flex-direction: column; }
+.sx-a2ui-list-horizontal { flex-direction: row; flex-wrap: wrap; }
+.sx-a2ui-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; min-width: 0; overflow: hidden; }
+.sx-a2ui-divider-horizontal { width: 100%; height: 1px; background: var(--border); }
+.sx-a2ui-divider-vertical { width: 1px; align-self: stretch; background: var(--border); }
+.sx-a2ui-tabs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sx-a2ui-tab-bar { display: flex; gap: 6px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.sx-a2ui-tab { padding: 6px 12px; border-radius: var(--radius-sm); color: var(--fg-secondary); font-size: calc(14px * var(--fz)); }
+.sx-a2ui-tab:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.sx-a2ui-tab.active { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.sx-a2ui-tab-panel { min-width: 0; }
+.sx-a2ui-modal-trigger { display: inline-flex; }
+.sx-a2ui-image img { max-width: 100%; border-radius: var(--radius-md); display: block; }
+.sx-a2ui-video video { max-width: 100%; border-radius: var(--radius-md); display: block; }
+.sx-a2ui-audio { width: 100%; }
+.sx-a2ui-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--fg-icon); min-width: 24px; min-height: 24px; }
