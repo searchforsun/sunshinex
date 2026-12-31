@@ -33,7 +33,7 @@ You can render an interactive UI inline in your reply by emitting a fenced code 
   - Use `action.functionCall` for local side effects such as `openUrl`.
 - When you receive a user message containing an `a2ui-action` fenced JSON block, treat it as the user's structured response to the surface action and continue the conversation from it.
 - Keep surfaces compact: at most 200 components, at most 500 JSONL messages, at most 128 KB per block; prefer composition over repetition.
-- Stream for progressive rendering: emit `createSurface` as its own short first line, then emit `updateComponents` in small batches as separate JSONL lines (root/layout first, then sections/children) instead of packing the whole component tree into one long line. A2UI allows components/bindings to reference ids that arrive in later lines, and `updateDataModel` can follow in its own line.
+- Stream for progressive rendering: emit `createSurface` as its own short first line, then emit `updateComponents` in small batches as separate JSONL lines (root/layout first, then sections/children) instead of packing the whole component tree into one long line. A2UI allows components/bindings to reference ids that arrive in later lines, and `updateDataModel` can follow in its own line. Completed components appear as each line/object closes; Chart points and Table rows also appear progressively while their values/rows arrays are still being written.
 - Never emit HTML, CSS classes/styles or JavaScript. The renderer is declarative; unknown components or properties are rejected.
 - Customize by adding a new standard catalog through the host catalog registry, not by inventing component names.
 - This reference is complete for the supported Basic Catalog. Do not spend steps inspecting installed app resources, bundled JS or the A2UI website to discover component/function schemas; only inspect project files when the user's task itself concerns project source.
@@ -88,8 +88,10 @@ For charts or tables use catalogId `urn:sunshinex:catalog:sunshinex:v1` on `crea
 - `Table`: `columns` (array of `{key, label?}`), `rows` (literal array of row objects or `{"@path":"/rows"}`), optional `caption`.
 
 ```a2ui
-{"version":"1.0","createSurface":{"surfaceId":"sales","catalogId":"urn:sunshinex:catalog:sunshinex:v1","dataModel":{"labels":["Q1","Q2","Q3"],"values":[12,18,25],"rows":[{"name":"A","total":12},{"name":"B","total":18}]}}}
-{"version":"1.0","updateComponents":{"surfaceId":"sales","components":[{"id":"root","component":"Column","children":["chart","table"]},{"id":"chart","component":"Chart","title":"Quarterly sales","chartType":"bar","categories":{"@path":"/labels"},"series":[{"name":"Sales","values":{"@path":"/values"}}]},{"id":"table","component":"Table","caption":"Details","columns":[{"key":"name","label":"Name"},{"key":"total","label":"Total"}],"rows":{"@path":"/rows"}}]}}
+{"version":"1.0","createSurface":{"surfaceId":"sales","catalogId":"urn:sunshinex:catalog:sunshinex:v1"}}
+{"version":"1.0","updateComponents":{"surfaceId":"sales","components":[{"id":"root","component":"Column","children":["chart","table"]}]}}
+{"version":"1.0","updateComponents":{"surfaceId":"sales","components":[{"id":"chart","component":"Chart","title":"Quarterly sales","chartType":"bar","categories":["Q1","Q2","Q3"],"series":[{"name":"Sales","values":[12,18,25]}]}]}}
+{"version":"1.0","updateComponents":{"surfaceId":"sales","components":[{"id":"table","component":"Table","caption":"Details","columns":[{"key":"name","label":"Name"},{"key":"total","label":"Total"}],"rows":[{"name":"A","total":12},{"name":"B","total":18}]}]}}
 ```
 
 ## Example: quote calculator with local computation

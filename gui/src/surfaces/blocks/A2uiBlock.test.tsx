@@ -5,7 +5,7 @@ import { mdComponentsPlain, renderMdCached } from '../../pages/chat/md-render';
 import { streamMdBlocks } from '../../pages/chat/stream-md';
 import { registerA2uiBlock } from './register';
 import { resetSurfaceBlockStoreForTest } from '../runtime-store';
-import { A2UI_BASIC_CATALOG_ID } from '../protocol';
+import { A2UI_BASIC_CATALOG_ID, A2UI_SUNSHINE_CATALOG_ID } from '../protocol';
 import { setLanguage } from '../../i18n';
 import { ChatEntryView } from '../../pages/chat/EntryViews';
 import type { ChatEntry } from '../../chat-reducer';
@@ -107,6 +107,48 @@ describe('A2uiBlock', () => {
     );
     expect(await screen.findByText('still writing later')).toBeDefined();
     expect(screen.getByText('Streamed early')).toBeDefined();
+    expect(container.querySelector('.sx-a2ui-error')).toBeNull();
+  });
+
+  it('streams Table rows progressively while its updateComponents line is still open', async () => {
+    registerA2uiBlock();
+    const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 'sales', catalogId: A2UI_SUNSHINE_CATALOG_ID } });
+    const partialLine = '{"version":"1.0","updateComponents":{"surfaceId":"sales","components":[{"id":"root","component":"Column","children":["table"]},{"id":"table","component":"Table","caption":"Costs","columns":[{"key":"name","label":"Name"}],"rows":[{"name":"Row A"},{"name":"Row B"},{"name":"Row C';
+    const { container, rerender } = renderMd(
+      `\`\`\`a2ui\n${create}\n${partialLine}`,
+      true,
+    );
+    expect(await screen.findByText('Row A')).toBeDefined();
+    expect(screen.getByText('Row B')).toBeDefined();
+    expect(screen.queryByText('Row C')).toBeNull();
+    rerender(
+      <MdBlockScopeContext.Provider value={{ entryKey: 'e1', viewScope: 'v1' }}>
+        <MdBlockDraftContext.Provider value={true}>
+          {renderMdCached(`\`\`\`a2ui\n${create}\n${partialLine}"}]}]}}`, mdComponentsPlain)}
+        </MdBlockDraftContext.Provider>
+      </MdBlockScopeContext.Provider>,
+    );
+    expect(await screen.findByText('Row C')).toBeDefined();
+    expect(container.querySelector('.sx-a2ui-error')).toBeNull();
+  });
+
+  it('streams Chart points progressively while its updateComponents line is still open', async () => {
+    registerA2uiBlock();
+    const create = JSON.stringify({ version: '1.0', createSurface: { surfaceId: 'sales', catalogId: A2UI_SUNSHINE_CATALOG_ID } });
+    const partialLine = '{"version":"1.0","updateComponents":{"surfaceId":"sales","components":[{"id":"root","component":"Column","children":["chart"]},{"id":"chart","component":"Chart","categories":["Q1","Q2","Q3"],"series":[{"name":"Sales","values":[10,20,30';
+    const { container, rerender } = renderMd(
+      `\`\`\`a2ui\n${create}\n${partialLine}`,
+      true,
+    );
+    await waitFor(() => expect(container.querySelectorAll('.sx-a2ui-chart-dot')).toHaveLength(2));
+    rerender(
+      <MdBlockScopeContext.Provider value={{ entryKey: 'e1', viewScope: 'v1' }}>
+        <MdBlockDraftContext.Provider value={true}>
+          {renderMdCached(`\`\`\`a2ui\n${create}\n${partialLine}]}]}]}}`, mdComponentsPlain)}
+        </MdBlockDraftContext.Provider>
+      </MdBlockScopeContext.Provider>,
+    );
+    await waitFor(() => expect(container.querySelectorAll('.sx-a2ui-chart-dot')).toHaveLength(3));
     expect(container.querySelector('.sx-a2ui-error')).toBeNull();
   });
 

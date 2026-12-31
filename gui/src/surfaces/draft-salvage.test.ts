@@ -21,6 +21,46 @@ describe('draft JSONL updateComponents salvage', () => {
     });
   });
 
+  it('builds a partial Table component with complete columns and rows while rows are still streaming', () => {
+    const line = '{"version":"1.0","updateComponents":{"surfaceId":"s","components":[{"id":"root","component":"Column","children":["t"]},{"id":"t","component":"Table","caption":"Cost","columns":[{"key":"name","label":"Name"}],"rows":[{"name":"A"},{"name":"B"},{"name":"C';
+    expect(salvageUpdateComponents(line)).toEqual({
+      surfaceId: 's',
+      components: [{ id: 'root', component: 'Column', children: ['t'] }],
+      partial: {
+        id: 't',
+        component: 'Table',
+        caption: 'Cost',
+        columns: [{ key: 'name', label: 'Name' }],
+        rows: [{ name: 'A' }, { name: 'B' }],
+      },
+    });
+  });
+
+  it('builds a partial Chart component with completed categories and numeric points while values stream', () => {
+    const line = '{"version":"1.0","updateComponents":{"surfaceId":"s","components":[{"id":"c","component":"Chart","title":"Sales","chartType":"bar","categories":["Q1","Q2","Q3"],"series":[{"name":"A","values":[1,2,3';
+    expect(salvageUpdateComponents(line)).toEqual({
+      surfaceId: 's',
+      components: [],
+      partial: {
+        id: 'c',
+        component: 'Chart',
+        title: 'Sales',
+        chartType: 'bar',
+        categories: ['Q1', 'Q2', 'Q3'],
+        series: [{ name: 'A', values: [1, 2] }],
+      },
+    });
+  });
+
+  it('skips incomplete strings/numbers and leaves non-Table/Chart partial components untouched', () => {
+    const chart = '{"version":"1.0","updateComponents":{"surfaceId":"s","components":[{"id":"c","component":"Chart","categories":["Q1"],"series":[{"name":"A","values":[1';
+    expect(salvageUpdateComponents(chart)).toBeNull();
+    const table = '{"version":"1.0","updateComponents":{"surfaceId":"s","components":[{"id":"t","component":"Table","columns":[{"key":"name"}],"rows":[{"name":"A"}]},{"id":"x","component":"Text","text":"still writ';
+    const salvaged = salvageUpdateComponents(table);
+    expect(salvaged?.partial).toBeUndefined();
+    expect(salvaged?.components.map((c) => c.id)).toEqual(['t']);
+  });
+
   it('returns null before surfaceId/components are readable or for other envelopes', () => {
     expect(salvageUpdateComponents('{"version":"1.0","updateComponents":')).toBeNull();
     expect(salvageUpdateComponents('{"version":"1.0","createSurface":{"surfaceId":"s"}}')).toBeNull();

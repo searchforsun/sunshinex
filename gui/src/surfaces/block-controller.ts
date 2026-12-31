@@ -38,6 +38,7 @@ export class SurfaceBlockController {
   private salvagePending = '';
   private salvageApplied = 0;
   private salvageSurfaceId = '';
+  private salvagePartialSig = '';
   private suppressErrors = false;
 
   constructor(opts: SurfaceBlockControllerOptions) {
@@ -75,6 +76,7 @@ export class SurfaceBlockController {
     this.salvagePending = '';
     this.salvageApplied = 0;
     this.salvageSurfaceId = '';
+    this.salvagePartialSig = '';
   }
 
   private resetRuntime(): void {
@@ -85,7 +87,8 @@ export class SurfaceBlockController {
     this.snapshot = { version: this.snapshot.version + 1, surfaces: [], errors: [], fatal: false, pendingAction: false, source: '', draft: false };
   }
 
-  /** 草稿态：模型把组件树写进单条长行时，按已完整闭合的组件对象增量喂 runtime，避免整行结束才出现界面。 */
+  /** 草稿态：模型把组件树写进单条长行时，按已完整闭合的组件对象增量喂 runtime，避免整行结束才出现界面；
+   *  尾随 Table/Chart 组件另喂已闭合片段（行/数值点），让表格与图表也逐段出现。 */
   private salvageDraftLine(line: string): void {
     if (line === '') {
       this.resetSalvage();
@@ -94,6 +97,7 @@ export class SurfaceBlockController {
     if (!line.startsWith(this.salvagePending)) {
       this.salvageApplied = 0;
       this.salvageSurfaceId = '';
+      this.salvagePartialSig = '';
     }
     this.salvagePending = line;
     const salvaged = salvageUpdateComponents(line);
@@ -101,16 +105,25 @@ export class SurfaceBlockController {
     if (salvaged.surfaceId !== this.salvageSurfaceId || salvaged.components.length < this.salvageApplied) {
       this.salvageApplied = 0;
       this.salvageSurfaceId = salvaged.surfaceId;
+      this.salvagePartialSig = '';
     }
     const fresh = salvaged.components.slice(this.salvageApplied);
-    if (fresh.length === 0) return;
+    const partial = salvaged.partial;
+    const partialSig = partial === undefined ? '' : JSON.stringify(partial);
+    if (fresh.length === 0 && partialSig === this.salvagePartialSig) return;
     this.suppressErrors = true;
     try {
-      this.runtime.applyLine(JSON.stringify({ version: '1.0', updateComponents: { surfaceId: salvaged.surfaceId, components: fresh } }));
+      if (fresh.length > 0) {
+        this.runtime.applyLine(JSON.stringify({ version: '1.0', updateComponents: { surfaceId: salvaged.surfaceId, components: fresh } }));
+      }
+      if (partial !== undefined && partialSig !== this.salvagePartialSig) {
+        this.runtime.applyLine(JSON.stringify({ version: '1.0', updateComponents: { surfaceId: salvaged.surfaceId, components: [partial] } }));
+      }
     } finally {
       this.suppressErrors = false;
     }
     this.salvageApplied = salvaged.components.length;
+    this.salvagePartialSig = partialSig;
   }
 
   private static isFatalCode(code: string): boolean {
