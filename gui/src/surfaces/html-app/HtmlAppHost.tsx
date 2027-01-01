@@ -18,6 +18,7 @@ export interface HtmlAppHostProps {
   readonly draft: boolean;
   readonly conn?: Connection;
   readonly onSubmitMessage?: (text: string) => Promise<void>;
+  /** 测试注入：覆盖沙箱代理 origin（生产路径走 conn.mcpSandboxConfig） */
   readonly sandboxOriginOverride?: string;
 }
 
@@ -208,7 +209,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
         title={msg('chat.htmlApp.iframeTitle')}
         sandbox="allow-scripts allow-same-origin"
         referrerPolicy="no-referrer"
-        src={`${origin}/sandbox-proxy.html?nonce=${encodeURIComponent(nonce)}`}
+        src={`${origin}/sandbox-proxy.html`}
         style={{ height }}
         onLoad={onOuterLoad}
       />

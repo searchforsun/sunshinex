@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Eye, Code2 } from 'lucide-react';
 import { msg } from '../../i18n';
 import { useCopyFeedback } from '../../use-copy-feedback';
@@ -12,18 +12,37 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
   const scope = useContext(MdBlockScopeContext);
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const { status, copy } = useCopyFeedback();
+  // 草稿预览 trailing throttle：窗口 200ms 内至多刷新一次，触发时取 ref 里最新累计代码；
+  // 窗口未决期间的代码变更只写 ref、不重排定时器——重排即退化为 debounce，32ms 流式下定时器永不触发、预览冻结
+  const previewRef = useRef(info.code);
   const [previewHtml, setPreviewHtml] = useState(info.code);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // 终态：同步刷新，撤销未决草稿窗口
   useEffect(() => {
-    if (!draft) {
-      setPreviewHtml(info.code);
-      return;
-    }
-    const timer = setTimeout(() => {
-      setPreviewHtml(info.code);
-    }, HTML_APP_DRAFT_THROTTLE_MS);
-    return () => clearTimeout(timer);
+    if (draft) return;
+    previewRef.current = info.code;
+    if (timerRef.current !== null) { clearTimeout(timerRef.current); timerRef.current = null; }
+    setPreviewHtml(info.code);
   }, [info.code, draft]);
+
+  // 草稿：无未决窗口才排新窗；代码变更落在未决窗口内时只更新 ref
+  useEffect(() => {
+    if (!draft) return;
+    previewRef.current = info.code;
+    if (timerRef.current !== null) return;
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setPreviewHtml(previewRef.current);
+    }, HTML_APP_DRAFT_THROTTLE_MS);
+  }, [info.code, draft]);
+
+  // 窗口生命周期：撤销未决定时器只随 draft 翻转或卸载发生（代码变更不进本 effect，窗口得以存活）
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) { clearTimeout(timerRef.current); timerRef.current = null; }
+    };
+  }, [draft]);
 
   return (
     <div className="sx-html-app" data-html-app-block-key={blockKey}>

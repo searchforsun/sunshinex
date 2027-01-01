@@ -36,6 +36,14 @@ describe('html-app runtime: assisted HTML closure', () => {
     expect(autoCloseHtml('<div>ok<div class="par')).toBe('<div>ok</div>');
     expect(autoCloseHtml('<div>a < b')).toBe('<div>a < b</div>');
   });
+
+  it('finds raw-text close tags on the original slice when Unicode shifts toLowerCase length', () => {
+    // 'İ'.toLowerCase() 展开成两个码元，旧实现基于降级串的 indexOf 会让闭合边界错位
+    const out = autoCloseHtml('<script>var x = "İ";</script><p>after</p>');
+    expect(out).toContain('</script><p>after</p>');
+    expect(out).not.toContain('</script></script>');
+    expect(out).toBe('<script>var x = "İ";</script><p>after</p>');
+  });
 });
 
 describe('html-app runtime: CSP + prelude injection', () => {

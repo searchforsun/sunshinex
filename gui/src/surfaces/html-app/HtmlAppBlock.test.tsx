@@ -49,29 +49,38 @@ describe('HtmlAppBlock', () => {
     expect(container.querySelector('[data-testid="host"]')).not.toBeNull();
   });
 
-  it('throttles draft preview updates and flushes immediately on final state', () => {
+  it('trailing-throttles draft preview updates and flushes immediately on final state', () => {
     vi.useFakeTimers();
     const { container, rerender } = renderBlock('<div>a', true);
     const host = () => container.querySelector('[data-testid="host"]');
+    const rerenderBlock = (code: string, isDraft: boolean) => rerender(
+      <MdBlockScopeContext.Provider value={{ entryKey: 'k1' }}>
+        <MdBlockDraftContext.Provider value={isDraft}>
+          <HtmlAppBlock info={{ lang: 'html-app', code }} draft={isDraft} blockKey="b1" />
+        </MdBlockDraftContext.Provider>
+      </MdBlockScopeContext.Provider>,
+    );
+
+    // mount：首个草稿分片立即上屏
     expect(host()?.getAttribute('data-draft')).toBe('true');
     expect(host()?.getAttribute('data-html')).toBe('<div>a');
-    rerender(
-      <MdBlockScopeContext.Provider value={{ entryKey: 'k1' }}>
-        <MdBlockDraftContext.Provider value={true}>
-          <HtmlAppBlock info={{ lang: 'html-app', code: '<div>ab' }} draft blockKey="b1" />
-        </MdBlockDraftContext.Provider>
-      </MdBlockScopeContext.Provider>,
-    );
+
+    // 窗口未决期间的新代码：仍显示旧值，且窗口不被重排——把变更放在 t=50ms 才可观察这一点，
+    // 若实现是 debounce，刷新点会被推到 t=250ms，下方 t=200ms 的断言将失败
+    act(() => { vi.advanceTimersByTime(50); });
+    rerenderBlock('<div>ab', true);
     expect(host()?.getAttribute('data-html')).toBe('<div>a');
-    act(() => { vi.advanceTimersByTime(200); });
+    act(() => { vi.advanceTimersByTime(150); });
     expect(host()?.getAttribute('data-html')).toBe('<div>ab');
-    rerender(
-      <MdBlockScopeContext.Provider value={{ entryKey: 'k1' }}>
-        <MdBlockDraftContext.Provider value={false}>
-          <HtmlAppBlock info={{ lang: 'html-app', code: '<div>final</div>' }} draft={false} blockKey="b1" />
-        </MdBlockDraftContext.Provider>
-      </MdBlockScopeContext.Provider>,
-    );
+
+    // 刷新后的下一个变更开启新窗口
+    rerenderBlock('<div>abc', true);
+    expect(host()?.getAttribute('data-html')).toBe('<div>ab');
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(host()?.getAttribute('data-html')).toBe('<div>abc');
+
+    // 终态：同步刷新，不等窗口
+    rerenderBlock('<div>final</div>', false);
     expect(host()?.getAttribute('data-draft')).toBe('false');
     expect(host()?.getAttribute('data-html')).toBe('<div>final</div>');
   });

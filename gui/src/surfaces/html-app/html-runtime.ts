@@ -107,15 +107,17 @@ export function autoCloseHtml(input: string): string {
     if (VOID_ELEMENTS.has(name) || selfClosing) continue;
     stack.push(name);
     if (RAW_TEXT_ELEMENTS.has(name)) {
-      const lower = input.slice(i).toLowerCase();
       const closeSeq = `</${name}`;
-      const idx = lower.indexOf(closeSeq);
-      if (idx < 0) {
+      // 在原串切片上做大小写不敏感查找：toLowerCase 对少数 Unicode（如 'İ'）会改变长度，索引会错位
+      const closeRe = new RegExp(closeSeq.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const closeMatch = closeRe.exec(input.slice(i));
+      if (closeMatch === null) {
         out += input.slice(i) + `</${name}>`;
         i = input.length;
         stack.pop();
         continue;
       }
+      const idx = closeMatch.index;
       out += input.slice(i, i + idx);
       i += idx;
     }

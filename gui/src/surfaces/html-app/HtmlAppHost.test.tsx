@@ -61,7 +61,7 @@ describe('HtmlAppHost sandbox', () => {
     const { iframe, fake, init } = await mountHost();
     expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
     expect(iframe.getAttribute('referrerpolicy')).toBe('no-referrer');
-    expect(iframe.src).toMatch(/^http:\/\/127\.0\.0\.1:45123\/sandbox-proxy\.html\?nonce=/);
+    expect(iframe.src).toBe('http://127.0.0.1:45123/sandbox-proxy.html');
     expect(init.__sx).toBe('mcp-proxy-host');
     expect(init.type).toBe('init');
     expect(init.csp).toBe('');
