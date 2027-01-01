@@ -7,6 +7,8 @@ import { defineMessages } from '../define';
  * 与 diff 折叠条/run 尾条（md-render/diff-lines/RunFooter，chat.render）的用户可见文案。
  * 权限档「Full access」标签与设置页同文复用 settings.permission.fullAccess；Allow/Deny 复用
  * approval.action、Queued 复用 common.status、Cancel/Delete 复用 common.action，本域不重复登记。
+ * 动态 HTML app 块（HtmlAppBlock 与宿主确认弹窗，chat.htmlApp）：预览/源码切换、沙箱 iframe、
+ * 发送链路错误与确认弹窗文案；Copy/Cancel/Close/Copied 复用 common.action 与 common.status。
  * 批13（P4b）：顶栏（ChatTopbar 动态计数钮/⋯ 菜单/打开分体钮/改名弹窗/归档确认，chat.topbar）、
  * 刻度导航（ChatRail，chat.rail）、转录面（chat-transcript 分页条与 error 固定告警头，
  * chat.transcript）、完成通知（use-chat-notify，chat.notify）、标题信息卡用量行（chat.topbar.meta）。
@@ -16,6 +18,91 @@ export const chatMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Accessible name of the top-bar goal chip button in the chat view',
+  },
+  'chat.htmlApp.dialog.body': {
+    params: {},
+    surface: 'notice',
+    context: 'Explains that the previewed message will be sent as the user turn to the current conversation',
+  },
+  'chat.htmlApp.dialog.send': {
+    params: {},
+    surface: 'button',
+    context: 'Confirm button in the dynamic HTML app message dialog',
+  },
+  'chat.htmlApp.dialog.sending': {
+    params: {},
+    surface: 'button',
+    context: 'Busy state of the confirm button in the dynamic HTML app message dialog',
+  },
+  'chat.htmlApp.dialog.title': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the host confirmation dialog for sending a message from an interactive HTML page',
+  },
+  'chat.htmlApp.generating': {
+    params: {},
+    surface: 'notice',
+    context: 'Streaming indicator of a dynamic HTML app block while the fence is still open',
+  },
+  'chat.htmlApp.iframeTitle': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible title of the sandbox iframe for a dynamic HTML app',
+  },
+  'chat.htmlApp.label': {
+    params: {},
+    surface: 'label',
+    context: 'Language tag shown in the header of a dynamic HTML app block',
+  },
+  'chat.htmlApp.messageEmpty': {
+    params: {},
+    surface: 'error',
+    context: 'Shown by the host when an interactive HTML page attempts to send an empty message',
+  },
+  'chat.htmlApp.messageTooLong': {
+    params: { max: 'number' },
+    surface: 'error',
+    context: 'Shown by the host when an interactive HTML page message exceeds the character limit',
+  },
+  'chat.htmlApp.preview': {
+    params: {},
+    surface: 'button',
+    context: 'Button that switches a dynamic HTML app block from source code to rendered preview',
+  },
+  'chat.htmlApp.renderError': {
+    params: { detail: 'string' },
+    surface: 'error',
+    context: 'Shown with a source fallback when a dynamic HTML app fails to load',
+  },
+  'chat.htmlApp.runtimeError': {
+    params: { detail: 'string' },
+    surface: 'error',
+    context: 'Non-blocking error reported by a finished dynamic HTML app page',
+  },
+  'chat.htmlApp.sandboxUnavailable': {
+    params: {},
+    surface: 'error',
+    context: 'Shown with a source fallback when the HTML sandbox proxy origin is unavailable',
+  },
+  'chat.htmlApp.sendFailed': {
+    params: { detail: 'string' },
+    surface: 'error',
+    context: 'Shown in the confirmation dialog when sending the message fails',
+  },
+  'chat.htmlApp.sendUnavailable': {
+    params: {},
+    surface: 'error',
+    context: 'Shown in the confirmation dialog when the current view cannot submit user messages',
+  },
+  'chat.htmlApp.source': {
+    params: {},
+    surface: 'button',
+    context: 'Button that switches a dynamic HTML app block from preview to source code',
+  },
+  'chat.htmlApp.tooLarge': {
+    params: { max: 'number' },
+    surface: 'error',
+    context: 'Shown with a source fallback when a dynamic HTML app exceeds its byte limit',
   },
   'chat.mode.comingSoon': {
     params: {},

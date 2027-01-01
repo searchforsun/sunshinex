@@ -2501,6 +2501,142 @@
         "text": "目标"
       }
     },
+    "chat.htmlApp.dialog.body": {
+      "en": {
+        "text": "This message will be sent to the current conversation as your turn."
+      },
+      "zh": {
+        "text": "这条内容将作为你的消息发送到当前对话。"
+      }
+    },
+    "chat.htmlApp.dialog.send": {
+      "en": {
+        "text": "Send"
+      },
+      "zh": {
+        "text": "发送"
+      }
+    },
+    "chat.htmlApp.dialog.sending": {
+      "en": {
+        "text": "Sending…"
+      },
+      "zh": {
+        "text": "正在发送…"
+      }
+    },
+    "chat.htmlApp.dialog.title": {
+      "en": {
+        "text": "Send message from interactive page?"
+      },
+      "zh": {
+        "text": "从交互页面发送消息？"
+      }
+    },
+    "chat.htmlApp.generating": {
+      "en": {
+        "text": "Generating interactive page…"
+      },
+      "zh": {
+        "text": "正在生成交互页面…"
+      }
+    },
+    "chat.htmlApp.iframeTitle": {
+      "en": {
+        "text": "Interactive HTML page"
+      },
+      "zh": {
+        "text": "交互式 HTML 页面"
+      }
+    },
+    "chat.htmlApp.label": {
+      "en": {
+        "text": "HTML"
+      },
+      "zh": {
+        "text": "HTML"
+      }
+    },
+    "chat.htmlApp.messageEmpty": {
+      "en": {
+        "text": "Message must not be empty."
+      },
+      "zh": {
+        "text": "消息不能为空。"
+      }
+    },
+    "chat.htmlApp.messageTooLong": {
+      "en": {
+        "text": "Message is too long (max {max} characters)."
+      },
+      "zh": {
+        "text": "消息过长（最多 {max} 个字符）。"
+      }
+    },
+    "chat.htmlApp.preview": {
+      "en": {
+        "text": "Preview"
+      },
+      "zh": {
+        "text": "预览"
+      }
+    },
+    "chat.htmlApp.renderError": {
+      "en": {
+        "text": "Interactive page failed to load: {detail}"
+      },
+      "zh": {
+        "text": "交互页面加载失败：{detail}"
+      }
+    },
+    "chat.htmlApp.runtimeError": {
+      "en": {
+        "text": "Page reported an error: {detail}"
+      },
+      "zh": {
+        "text": "页面报告错误：{detail}"
+      }
+    },
+    "chat.htmlApp.sandboxUnavailable": {
+      "en": {
+        "text": "Interactive page sandbox is unavailable."
+      },
+      "zh": {
+        "text": "交互页面沙箱不可用。"
+      }
+    },
+    "chat.htmlApp.sendFailed": {
+      "en": {
+        "text": "Failed to send message: {detail}"
+      },
+      "zh": {
+        "text": "发送消息失败：{detail}"
+      }
+    },
+    "chat.htmlApp.sendUnavailable": {
+      "en": {
+        "text": "Sending messages is not available in this view."
+      },
+      "zh": {
+        "text": "当前视图不支持发送消息。"
+      }
+    },
+    "chat.htmlApp.source": {
+      "en": {
+        "text": "Source"
+      },
+      "zh": {
+        "text": "源码"
+      }
+    },
+    "chat.htmlApp.tooLarge": {
+      "en": {
+        "text": "Interactive page is too large (max {max} KB)."
+      },
+      "zh": {
+        "text": "交互页面过大（最多 {max} KB）。"
+      }
+    },
     "chat.img.unavailable": {
       "en": {
         "text": "Image unavailable"

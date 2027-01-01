@@ -318,6 +318,23 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"chat.entry.workedFor","params":{"elapsed":"string"},"surface":"label","text":{"en":"Worked for {elapsed}","zh":"已运行 {elapsed}"},"description":{}},
   {"key":"chat.entry.working","params":{},"surface":"label","text":{"en":"Working","zh":"运行中"},"description":{}},
   {"key":"chat.goal.bannerAria","params":{},"surface":"label","text":{"en":"Goal","zh":"目标"},"description":{}},
+  {"key":"chat.htmlApp.dialog.body","params":{},"surface":"notice","text":{"en":"This message will be sent to the current conversation as your turn.","zh":"这条内容将作为你的消息发送到当前对话。"},"description":{}},
+  {"key":"chat.htmlApp.dialog.send","params":{},"surface":"button","text":{"en":"Send","zh":"发送"},"description":{}},
+  {"key":"chat.htmlApp.dialog.sending","params":{},"surface":"button","text":{"en":"Sending…","zh":"正在发送…"},"description":{}},
+  {"key":"chat.htmlApp.dialog.title","params":{},"surface":"label","text":{"en":"Send message from interactive page?","zh":"从交互页面发送消息？"},"description":{}},
+  {"key":"chat.htmlApp.generating","params":{},"surface":"notice","text":{"en":"Generating interactive page…","zh":"正在生成交互页面…"},"description":{}},
+  {"key":"chat.htmlApp.iframeTitle","params":{},"surface":"label","text":{"en":"Interactive HTML page","zh":"交互式 HTML 页面"},"description":{}},
+  {"key":"chat.htmlApp.label","params":{},"surface":"label","text":{"en":"HTML","zh":"HTML"},"description":{}},
+  {"key":"chat.htmlApp.messageEmpty","params":{},"surface":"error","text":{"en":"Message must not be empty.","zh":"消息不能为空。"},"description":{}},
+  {"key":"chat.htmlApp.messageTooLong","params":{"max":"number"},"surface":"error","text":{"en":"Message is too long (max {max} characters).","zh":"消息过长（最多 {max} 个字符）。"},"description":{}},
+  {"key":"chat.htmlApp.preview","params":{},"surface":"button","text":{"en":"Preview","zh":"预览"},"description":{}},
+  {"key":"chat.htmlApp.renderError","params":{"detail":"string"},"surface":"error","text":{"en":"Interactive page failed to load: {detail}","zh":"交互页面加载失败：{detail}"},"description":{}},
+  {"key":"chat.htmlApp.runtimeError","params":{"detail":"string"},"surface":"error","text":{"en":"Page reported an error: {detail}","zh":"页面报告错误：{detail}"},"description":{}},
+  {"key":"chat.htmlApp.sandboxUnavailable","params":{},"surface":"error","text":{"en":"Interactive page sandbox is unavailable.","zh":"交互页面沙箱不可用。"},"description":{}},
+  {"key":"chat.htmlApp.sendFailed","params":{"detail":"string"},"surface":"error","text":{"en":"Failed to send message: {detail}","zh":"发送消息失败：{detail}"},"description":{}},
+  {"key":"chat.htmlApp.sendUnavailable","params":{},"surface":"error","text":{"en":"Sending messages is not available in this view.","zh":"当前视图不支持发送消息。"},"description":{}},
+  {"key":"chat.htmlApp.source","params":{},"surface":"button","text":{"en":"Source","zh":"源码"},"description":{}},
+  {"key":"chat.htmlApp.tooLarge","params":{"max":"number"},"surface":"error","text":{"en":"Interactive page is too large (max {max} KB).","zh":"交互页面过大（最多 {max} KB）。"},"description":{}},
   {"key":"chat.img.unavailable","params":{},"surface":"label","text":{"en":"Image unavailable","zh":"图片不可用"},"description":{}},
   {"key":"chat.mode.comingSoon","params":{},"surface":"label","text":{"en":"Coming soon","zh":"即将可用"},"description":{}},
   {"key":"chat.mode.desc.acceptEdits","params":{},"surface":"description","text":{"en":"Direct edits in-workspace, asks outside","zh":"工作区内直接改，域外需确认"},"description":{}},
@@ -789,6 +806,8 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"composer.plus.pickCmdOrSkill","params":{},"surface":"label","text":{"en":"Pick command or skill","zh":"选择命令或技能"},"description":{}},
   {"key":"composer.plus.pickImages","params":{},"surface":"button","text":{"en":"Select images","zh":"选择图片"},"description":{}},
   {"key":"composer.plus.pickImagesTip","params":{},"surface":"description","text":{"en":"Open file picker, up to 8","zh":"打开文件选择器,最多 8 张"},"description":{}},
+];
+const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"composer.plus.subagents","params":{},"surface":"label","text":{"en":"Sub-agents","zh":"子智能体"},"description":{}},
   {"key":"composer.plus.truncated","params":{},"surface":"notice","text":{"en":"...truncated","zh":"...已截断"},"description":{}},
   {"key":"dir.picker.action.addHost","params":{},"surface":"button","text":{"en":"Add remote host...","zh":"添加远程主机..."},"description":{}},
@@ -806,8 +825,6 @@ const INDEX_CHUNK_0: readonly QueryIndexEntry[] = [
   {"key":"dir.picker.field.path","params":{},"surface":"label","text":{"en":"Directory path","zh":"目录路径"},"description":{}},
   {"key":"dir.picker.field.workspaceEdits","params":{},"surface":"label","text":{"en":"Workspace edits","zh":"工作区编辑"},"description":{}},
   {"key":"dir.picker.hint.workspaceEdits","params":{},"surface":"description","text":{"en":"Workspace-edit session: approvals/questions wait for a human decision","zh":"工作区编辑会话：审批/问询挂起等待人工裁决"},"description":{}},
-];
-const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"dir.picker.placeholder.customPath","params":{},"surface":"label","text":{"en":"or type an absolute path","zh":"或输入绝对路径"},"description":{}},
   {"key":"dir.picker.title.browse","params":{},"surface":"label","text":{"en":"Choose a workspace directory","zh":"选择工作区目录"},"description":{}},
   {"key":"dir.picker.title.source","params":{},"surface":"label","text":{"en":"Choose a computer","zh":"选择计算机"},"description":{}},
@@ -1591,6 +1608,8 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.key.subagentModel","params":{},"surface":"label","needsDescription":true,"text":{"en":"Subagent model","zh":"子智能体模型"},"description":{"en":"Model and reasoning effort for subagents. Empty follows the main conversation","zh":"子智能体使用的模型与思考强度。留空跟随主对话"}},
   {"key":"settings.key.subagentReasoningEffort","params":{},"surface":"label","needsDescription":true,"text":{"en":"Subagent reasoning effort","zh":"子智能体思考强度"},"description":{"en":"Reasoning effort for subagents","zh":"子智能体思考强度"}},
   {"key":"settings.key.subagentTokenCap","params":{},"surface":"label","needsDescription":true,"text":{"en":"Subagent cap","zh":"子智能体上限"},"description":{"en":"Token cap for subagents. 0 means no limit","zh":"子智能体 token 上限。0 表示不限制"}},
+];
+const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.key.sunxDir","params":{},"surface":"label","needsDescription":true,"text":{"en":"Sunx data directory","zh":"Sunx 数据目录"},"description":{"en":"Sunx persistence container directory","zh":"Sunx 持久化容器目录"}},
   {"key":"settings.key.teamTokenCap","params":{},"surface":"label","needsDescription":true,"text":{"en":"Team cap","zh":"团队上限"},"description":{"en":"Token cap for the team registry. 0 means no limit","zh":"团队注册表 token 上限。0 表示不限制"}},
   {"key":"settings.key.terminalDock","params":{},"surface":"label","needsDescription":true,"text":{"en":"Terminal","zh":"终端"},"description":{"en":"Terminal dock under the chat composer","zh":"主对话输入框下方的内嵌终端下栏"}},
@@ -1608,8 +1627,6 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.load.error.unsupportedVersion","params":{"filePath":"string","version":"string"},"surface":"error","text":{"en":"settings.json version must be 1; got {version} (refused ahead of future schema evolution): {filePath}","zh":"settings.json version 仅支持 1，收到 {version}，为未来 schema 演进拒载: {filePath}"},"description":{}},
   {"key":"settings.load.warning","params":{"warning":"string"},"surface":"notice","text":{"en":"settings warning: {warning}","zh":"settings 警告：{warning}"},"description":{}},
   {"key":"settings.memory.entryCount","params":{"count":"number"},"surface":"label","text":{"en":"{count} memories","zh":"{count} 条记忆"},"description":{}},
-];
-const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"settings.memory.lastWrite","params":{"time":"string"},"surface":"label","text":{"en":" · last write {time}","zh":" · 最近 {time}"},"description":{}},
   {"key":"settings.nav.agents","params":{},"surface":"label","text":{"en":"Agents","zh":"智能体"},"description":{}},
   {"key":"settings.nav.external-agents","params":{},"surface":"label","text":{"en":"External agents","zh":"外置智能体"},"description":{}},
@@ -2393,6 +2410,8 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tool.name.report-artifacts","params":{},"surface":"label","text":{"en":"Register artifacts","zh":"登记产物"},"description":{}},
   {"key":"tool.name.schedule-task","params":{},"surface":"label","text":{"en":"Schedule task","zh":"定时分派"},"description":{}},
   {"key":"tool.name.schedule-wakeup","params":{},"surface":"label","text":{"en":"Schedule wake-up","zh":"定时唤醒"},"description":{}},
+];
+const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tool.name.screenshot","params":{},"surface":"label","text":{"en":"Screenshot","zh":"截屏"},"description":{}},
   {"key":"tool.name.scroll","params":{},"surface":"label","text":{"en":"Scroll","zh":"滚动"},"description":{}},
   {"key":"tool.name.send-agent-team-message","params":{},"surface":"label","text":{"en":"Send team message","zh":"发送团队消息"},"description":{}},
@@ -2410,8 +2429,6 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tool.name.wait","params":{},"surface":"label","text":{"en":"Wait","zh":"等待"},"description":{}},
   {"key":"tool.name.wait-for","params":{},"surface":"label","text":{"en":"Wait for","zh":"等待至"},"description":{}},
   {"key":"tool.name.webfetch","params":{},"surface":"label","text":{"en":"Fetch","zh":"抓取"},"description":{}},
-];
-const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tool.name.window-list","params":{},"surface":"label","text":{"en":"Window list","zh":"窗口列表"},"description":{}},
   {"key":"tool.name.worktree","params":{},"surface":"label","text":{"en":"Worktree","zh":"工作树"},"description":{}},
   {"key":"tool.name.write","params":{},"surface":"label","text":{"en":"Write","zh":"写入"},"description":{}},
