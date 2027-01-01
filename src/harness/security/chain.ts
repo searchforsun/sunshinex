@@ -7,7 +7,8 @@ import { PATH_TOOL_NAMES, WRITE_TOOL_NAMES, READONLY_DENY } from './modes';
 import { matchAnyRule } from '../../config/permissions';
 import type { PermissionsConfig } from '../../config/permissions';
 import { ExecOpts, ExecResult, ToolBackend } from '../../types';
-import { dataDirReal, dirReal, resolveDataDir } from '../../config/data-dir';
+import { dataDirReal, dirReal, resolveDataDir, sunxContainerDir, userSkillsDir, userTeamsDir } from '../../config/data-dir';
+import { specDir } from '../../config/spec-dir';
 import { userConfigDir } from '../../config/env';
 import { loadGlobalSettings, loadProjectSettings, currentSettingsEnv } from '../../config/settings';
 import { resolveMemoryConfig } from '../../config/memory-config';
@@ -443,9 +444,11 @@ export class SafetyChain {
       return { allowed: false, reason: `COMMAND_DENIED: path boundary check failed: ${error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120)}` };
     }
     const cfgReal = this.userConfigReal();
-    // 硬边界 1: settings.json（全局 + 任意 daemon 主机 <proj>/.sunshinex/settings.json）
+    // 硬边界 1: settings.json（全局档路径消费 loadGlobalSettings 单点 + dirReal 同法归一——本面
+    // root 可为 ssh:// 串，不得经 isProtectedSettingsPath 对其做本地 fs 探测；basename 形态覆盖
+    // 任意 daemon 主机 <proj>/.sunshinex/settings.json）
     if (
-      real === path.join(cfgReal, 'settings.json') ||
+      real === dirReal(loadGlobalSettings()) ||
       (path.basename(real) === 'settings.json' && path.basename(path.dirname(real)) === '.sunshinex')
     ) {
       return { allowed: false, reason: `${DENY_SETTINGS}: ${real}` };
@@ -731,34 +734,38 @@ export class SafetyChain {
 
   /**
    * userConfigDir 白名单判据（channels §5.3；dynamic-prompt-slots Task 17 扩容；creator-skills-cli §4.4 增 tmp/**）：
-   * 写族路径 ∈ ~/.sunshinex/ 时仅七面放行——skills/**（用户级技能根，userSkillsDir 缺省根）、
-   * agents/**（用户级子智能体定义）、teams/**（预定义团队用户级根 userTeamsDir；会话级
+   * 写族路径 ∈ ~/.sunshinex/ 时仅七面放行——skills/**（用户级技能根）、
+   * agents/**（用户级子智能体定义）、teams/**（预定义团队用户级根；会话级
    * <dataDir>/teams/<journalId>/ 板面运行态**不在此列**，随数据目录只读条款定论）、prompts/**
    * （用户级提示词槽位覆写档）、sunx/<模板id>/sunx.md（Sunx 章程模板窄口，形态由
    * sunxTemplateWriteAllowed 单点定）、tmp/**（创造暂存区：规格文件与插件草稿，不被自动加载/执行）、
    * AGENTS.md（单档）；其余一律恒拒。
-   * 七面锚定 userConfigDir 本根首段：缺省形态与 userSkillsDir/userTeamsDir 同根；显式覆盖
-   * （SUNSHINEX_USER_SKILLS_DIR 等）把根挪出 userConfigDir 时，该根已越出本判定管辖，按普通域外路径
-   * 走写分支档位。三容器 data（projects/sunx/channels 的 data）均在白名单外——只读是本判定的
+   * 面锚定各根的 config 单点（userSkillsDir/userTeamsDir/sunxContainerDir/specDir，dirReal 同法归一——
+   * 判界两侧同归一纪律），不在此重复拼接推导：skills/sunx 根带显式覆盖派生（SUNSHINEX_USER_SKILLS_DIR/
+   * SUNSHINEX_SUNX_DIR），白名单面随单点同步移动，根挪出 userConfigDir 辖域时该路径不进本判定
+   * （inUserConfig 门），按写分支档位定论。agents/**、prompts/**、AGENTS.md 三面 = userConfigDir
+   * 本根首段字面拼接（无覆盖派生；权威落位 harness 侧 agentsDir/promptOverridePath 缺省形态）。
+   * 三容器 data（projects/sunx/channels 的 data）均在白名单外——只读是本判定的
    * 自然子集，不再单列条款（sunx 容器例外仅模板窄口单文件形态：会话域 sess_ 目录与 data 子树排除）。
    */
   private userConfigWhitelistAllowed(real: string): boolean {
     const cfgReal = this.userConfigReal();
     if (real === cfgReal) return false; // 配置根本身非白名单（只读定性）
-    if (isWithin(path.join(cfgReal, 'skills'), real)) return true;
+    if (isWithin(dirReal(userSkillsDir()), real)) return true;
     if (isWithin(path.join(cfgReal, 'agents'), real)) return true;
-    if (isWithin(path.join(cfgReal, 'teams'), real)) return true;
+    if (isWithin(dirReal(userTeamsDir()), real)) return true;
     if (isWithin(path.join(cfgReal, 'prompts'), real)) return true;
     if (this.sunxTemplateWriteAllowed(real)) return true;
-    if (isWithin(path.join(cfgReal, 'tmp'), real)) return true;
+    if (isWithin(dirReal(specDir()), real)) return true;
     return real === path.join(cfgReal, 'AGENTS.md');
   }
 
-  /** sunx 模板写窄口（spec §7）：仅 <userConfigDir>/sunx/<模板id>/sunx.md 形态放行——
-   *  模板 id 走 kebab 规范（isValidTeamId 同款正则），会话域目录（sess_ 前缀 journalId）与 data 子树排除。
+  /** sunx 模板写窄口（spec §7）：仅 <userConfigDir>/sunx/<模板id>/sunx.md 形态放行——容器根消费
+   *  sunxContainerDir 单点（SUNSHINEX_SUNX_DIR 覆盖随根），模板 id 走 kebab 规范（isValidTeamId 同款
+   *  正则），会话域目录（sess_ 前缀 journalId）与 data 子树排除。
    *  容器内其余路径（实例持久化域）保持只读自然子集。 */
   private sunxTemplateWriteAllowed(real: string): boolean {
-    const base = path.join(this.userConfigReal(), 'sunx');
+    const base = dirReal(sunxContainerDir());
     if (!isWithin(base, real)) return false;
     const rel = path.relative(base, real);
     const segs = rel.split(path.sep);

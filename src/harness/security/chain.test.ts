@@ -369,6 +369,40 @@ test('围栏⑰：写 ~/.sunshinex/sunx/Other/sunx.md 恒拒（大写非 kebab �
   });
 });
 
+// 白名单面锚定 config 单点（userSkillsDir/sunxContainerDir）非字面拼接（2027-01-02 技术债续轮）：
+// 带 env 覆盖派生的面随根移动——覆盖根在 userConfigDir 辖域内时按移动后的面判（换回字面
+// join(cfgReal,'skills') 实现，面不随覆盖移动、该路径恒拒，本两钉即红）。
+
+test('围栏⑱：SUNSHINEX_USER_SKILLS_DIR 覆盖根（userConfigDir 辖域内）技能写放行（skills 面随单点根移动）', () => {
+  const prev = process.env.SUNSHINEX_USER_SKILLS_DIR;
+  try {
+    withFenceChain(({ chain, userCfg }) => {
+      const moved = path.join(userCfg, 'skills-moved');
+      process.env.SUNSHINEX_USER_SKILLS_DIR = moved;
+      const target = path.join(moved, 'demo', 'SKILL.md');
+      assertGateAllow(chain.evaluate('Write', { path: target }), target, '覆盖根内技能写');
+    });
+  } finally {
+    if (prev === undefined) delete process.env.SUNSHINEX_USER_SKILLS_DIR; else process.env.SUNSHINEX_USER_SKILLS_DIR = prev;
+  }
+});
+
+test('围栏⑲：SUNSHINEX_SUNX_DIR 覆盖根内模板窄口放行 + 会话域 data 恒拒（sunx 容器根随单点移动）', () => {
+  const prev = process.env.SUNSHINEX_SUNX_DIR;
+  try {
+    withFenceChain(({ chain, userCfg }) => {
+      const moved = path.join(userCfg, 'sunx-moved');
+      process.env.SUNSHINEX_SUNX_DIR = moved;
+      const tpl = path.join(moved, 'my-team', 'sunx.md');
+      assertGateAllow(chain.evaluate('Write', { path: tpl }), tpl, '覆盖容器内模板写');
+      const sessData = path.join(moved, 'sess_abc', 'data', 'foo.md');
+      assertHardDeny(chain.evaluate('Write', { path: sessData }), sessData, '覆盖容器内会话域 data');
+    });
+  } finally {
+    if (prev === undefined) delete process.env.SUNSHINEX_SUNX_DIR; else process.env.SUNSHINEX_SUNX_DIR = prev;
+  }
+});
+
 test('chain.run env 剥离：acceptEdits 剥凭据形态进子进程，full-access 豁免继承宿主', async () => {
   process.env.__SX_TEST_TOKEN = 'sekret';
   process.env.__SX_TEST_KEEP = '1';
