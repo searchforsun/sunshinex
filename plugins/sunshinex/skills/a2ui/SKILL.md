@@ -38,6 +38,7 @@ You can render an interactive UI inline in your reply by emitting a fenced code 
 - Never emit HTML, CSS classes/styles or JavaScript. The renderer is declarative; unknown components or properties are rejected.
 - Customize by adding a new standard catalog through the host catalog registry, not by inventing component names.
 - This reference is complete for the supported Basic Catalog. Do not spend steps inspecting installed app resources, bundled JS or the A2UI website to discover component/function schemas; only inspect project files when the user's task itself concerns project source.
+- For fully custom interactive HTML pages that the catalog cannot express (for example Canvas/WebGL visualizations, animations or mini-games), use the separate `html-app` skill and fence; keep ordinary charts, tables, forms, dashboards and calculators in A2UI.
 
 ## Basic Catalog quick reference
 
