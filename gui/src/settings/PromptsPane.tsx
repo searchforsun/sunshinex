@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Pencil, RefreshCw, RotateCcw } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { getLanguage, msg } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
@@ -69,13 +69,11 @@ const SLOT_TITLES: Record<string, MessageKey> = {
 /** 槽位标题渲染单点:注册表成员=词库键(双语),未知 id(未来 daemon 新槽)=wire 双语标题回落 */
 const titleOf = (row: PromptSlotRow): string => {
   const key = SLOT_TITLES[row.id];
-  return key !== undefined ? msg(key) : t(row.titleEn, row.titleZh);
+  return key !== undefined ? msg(key) : getLanguage() === 'zh' ? row.titleZh : row.titleEn;
 };
 
-/** 槽位一行说明（「原编辑位置加一行简短说明」;id 键映射,缺席=无说明行;
- *  渲染期求值——G14.213 设置面 i18n 纪律;既有七槽走词库键,dev1 新增三槽暂留双语对象待补迁） */
-type SlotDesc = MessageKey | { readonly en: string; readonly zh: string };
-const SLOT_DESC: Record<string, SlotDesc> = {
+/** 槽位一行说明（「原编辑位置加一行简短说明」;id 键映射,缺席=无说明行;渲染期 msg() 求值） */
+const SLOT_DESC: Record<string, MessageKey> = {
   'memory-extraction': 'prompt.strategy.memory-extraction.description',
   'memory-consolidation': 'prompt.strategy.memory-consolidation.description',
   'learned-distill': 'prompt.strategy.learned-distill.description',
@@ -83,9 +81,9 @@ const SLOT_DESC: Record<string, SlotDesc> = {
   'init-guide': 'prompt.strategy.init-guide.description',
   'plan-doc': 'prompt.strategy.plan-doc.description',
   'sunx-strategy': 'prompt.strategy.sunx-strategy.description',
-  'scheduler-guide': { en: 'Turns a scheduling request into a clear task that can run on its own when the time comes.', zh: '把定时需求整理成到点就能独立执行的任务说明。' },
-  'agent-team-guide': { en: 'Chooses whether to reuse or create a team and lays out roles and tasks clearly.', zh: '决定是沿用现有团队还是新建团队，并把分工和任务安排清楚。' },
-  'swarm-guide': { en: 'Splits work into pieces that can run in parallel, coordinates members and combines the results.', zh: '把任务拆成可以同时推进的小块，协调成员协作并汇总结果。' },
+  'scheduler-guide': 'prompt.strategy.scheduler-guide.description',
+  'agent-team-guide': 'prompt.strategy.agent-team-guide.description',
+  'swarm-guide': 'prompt.strategy.swarm-guide.description',
 };
 
 export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick, onCreateInChat }: PromptsPaneProps): JSX.Element {
@@ -247,7 +245,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
                 </div>
                 {desc !== undefined && (
                   <div className="sx-rc-body">
-                    <p className="sx-agent-desc">{typeof desc === 'string' ? msg(desc) : t(desc.en, desc.zh)}</p>
+                    <p className="sx-agent-desc">{msg(desc)}</p>
                   </div>
                 )}
               </li>

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ClipboardEvent, CompositionEvent, FormEvent, KeyboardEvent, MutableRefObject, ReactNode } from 'react';
 import { ImageOff, X } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { StreamFadeText } from '../stream-fade';
 import { useResolvedImages } from '../images-cache';
 import type { Connection } from '../connection';
@@ -286,9 +286,9 @@ export function ComposerCard({
             return (
             <div key={`${i}:${src.slice(-24)}`} className="sx-img-thumb">
               {resolved === '' ? (
-                <span className="sx-img-loading" aria-label={t('Loading image', '图片加载中')} />
+                <span className="sx-img-loading" aria-label={msg('composer.card.imgLoading')} />
               ) : resolved === null ? (
-                <span className="sx-img-missing" role="img" aria-label={t('Image unavailable', '图片不可用')}>
+                <span className="sx-img-missing" role="img" aria-label={msg('chat.img.unavailable')}>
                   <ImageOff size={20} strokeWidth={1.75} aria-hidden="true" />
                 </span>
               ) : (
@@ -328,7 +328,7 @@ export function ComposerCard({
         {ghost !== '' && (
           <div className="sx-composer-ghost" aria-hidden="true">
             <span className="sx-composer-ghost-text"><StreamFadeText text={ghost} /></span>
-            <span className="sx-composer-ghost-hint">{t('Press Tab to accept', '按 Tab 接受')}</span>
+            <span className="sx-composer-ghost-hint">{msg('composer.card.tabAccept')}</span>
           </div>
         )}
         <textarea

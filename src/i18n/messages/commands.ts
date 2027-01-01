@@ -11,6 +11,16 @@ export const commandMessages = defineMessages({
     surface: 'label',
     context: 'Slash-command /add-dir: extend trusted directories',
   },
+  'cmd.desc.add-host': {
+    params: {},
+    surface: 'label',
+    context: 'Slash-command /add-host description in the command palette',
+  },
+  'cmd.desc.agent-team': {
+    params: {},
+    surface: 'label',
+    context: 'Slash-command /agent-team description in the command palette',
+  },
   'cmd.desc.agents': {
     params: {},
     surface: 'label',
@@ -156,6 +166,11 @@ export const commandMessages = defineMessages({
     surface: 'label',
     context: 'Slash-command /rewind: rewind to an earlier turn',
   },
+  'cmd.desc.scheduler': {
+    params: {},
+    surface: 'label',
+    context: 'Slash-command /scheduler description in the command palette',
+  },
   'cmd.desc.side': {
     params: {},
     surface: 'label',
@@ -176,10 +191,20 @@ export const commandMessages = defineMessages({
     surface: 'label',
     context: 'Slash-command /stop: pause the mentioned Sunx (interrupt + pause queue)',
   },
+  'cmd.desc.swarm': {
+    params: {},
+    surface: 'label',
+    context: 'Slash-command /swarm description in the command palette',
+  },
   'cmd.desc.tasks': {
     params: {},
     surface: 'label',
     context: 'Slash-command /tasks: list background tasks',
+  },
+  'cmd.desc.teams': {
+    params: {},
+    surface: 'label',
+    context: 'Slash-command /teams description in the command palette',
   },
   'cmd.desc.terminal-setup': {
     params: {},

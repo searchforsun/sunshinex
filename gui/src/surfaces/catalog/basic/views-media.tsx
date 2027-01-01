@@ -2,7 +2,7 @@ import { AudioPlayerApi, IconApi, ImageApi, TextApi, VideoApi } from '@a2ui/web_
 import { Circle, Check, Info, Star, TriangleAlert, X } from 'lucide-react';
 import type { Components } from 'react-markdown';
 import { MarkdownCached, MdImage, mdComponentsPlain } from '../../../pages/chat/md-render';
-import { t } from '../../../i18n';
+import { msg } from '../../../i18n';
 import { basicImpl, isHttpUrl, weightStyle, type BasicProps } from './helpers';
 
 const ICONS: Record<string, typeof Circle> = {
@@ -43,7 +43,7 @@ export const SUNSHINE_MEDIA_COMPONENTS = [
     const name = stringOf(props, 'name').toLowerCase();
     const Icon = ICONS[name] ?? Circle;
     return (
-      <span className="sx-a2ui-icon" style={weightStyle(props.weight)} ref={(el) => accessibilityRef?.(el)} aria-label={name || t('Icon', '图标')}>
+      <span className="sx-a2ui-icon" style={weightStyle(props.weight)} ref={(el) => accessibilityRef?.(el)} aria-label={name || msg('surfaces.media.icon')}>
         <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
       </span>
     );
@@ -52,7 +52,7 @@ export const SUNSHINE_MEDIA_COMPONENTS = [
     const url = stringOf(props, 'url');
     const poster = stringOf(props, 'posterUrl');
     if (!isHttpUrl(url)) {
-      return <div className="sx-a2ui-media-error" role="alert">{t('Unsupported media URL', '不支持的媒体地址')}</div>;
+      return <div className="sx-a2ui-media-error" role="alert">{msg('surfaces.media.unsupportedUrl')}</div>;
     }
     return (
       <div className="sx-a2ui-video" style={weightStyle(props.weight)}>
@@ -63,7 +63,7 @@ export const SUNSHINE_MEDIA_COMPONENTS = [
   basicImpl(AudioPlayerApi, ({ props, accessibilityRef }) => {
     const url = stringOf(props, 'url');
     if (!isHttpUrl(url)) {
-      return <div className="sx-a2ui-media-error" role="alert">{t('Unsupported media URL', '不支持的媒体地址')}</div>;
+      return <div className="sx-a2ui-media-error" role="alert">{msg('surfaces.media.unsupportedUrl')}</div>;
     }
     return (
       <div className="sx-a2ui-audio" style={weightStyle(props.weight)}>

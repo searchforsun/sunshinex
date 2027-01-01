@@ -89,7 +89,6 @@ export const BANNED_EXEMPTIONS = [
   { key: 'settings.permissions.warn.relativeDir', term: 'daemon', locale: 'en', reason: '相对路径解析基准说明中的 daemon 技术组件名（英文臂，后续文案裁定批处理）' },
 
   // C. fork 架构概念（main chain / forked side chain：旁路分支架构概念，非会话链显示词）
-  { key: 'cmd.desc.btw', term: 'chain', locale: 'en', reason: 'fork 架构概念 main chain（旁路问答不走主分支，架构概念非会话链显示词），英文臂留存' },
   { key: 'tui.help.line.btw', term: 'chain', locale: 'en', reason: 'fork 架构概念 main chain（旁路问答不走主分支，架构概念非会话链显示词），英文臂留存' },
   { key: 'tui.session.sideThinking', term: 'chain', locale: 'en', reason: 'fork 架构概念 forked side chain（侧路思考分支，与 main chain 同口径，架构概念非会话链显示词），英文臂留存' },
 ];

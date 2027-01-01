@@ -1,6 +1,6 @@
 import { Check, Loader2, Pencil, PlugZap, Wrench, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import type { McpRow, McpProbeResult, McpOpInput } from '../connection';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, Switch } from './components';
@@ -416,9 +416,9 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
   const dotTipOf = (s: McpRow): string => {
     const state = dotOf(s);
     if (state === 'ok') return msg('mcp.probe.connected');
-    if (state === 'err') return t('Connection failed', '连接失败');
-    if (state === 'off') return t('Disabled', '已停用');
-    return t('Probing', '探测中');
+    if (state === 'err') return msg('mcp.probe.failed');
+    if (state === 'off') return msg('common.status.disabled');
+    return msg('mcp.probe.probing');
   };
 
   /** 打开工具弹窗：未探测过（停用卡自动探测跳过等）时补探一次 */
@@ -449,16 +449,16 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     const writable = canWrite(s);
     return (
       <ModalShell
-        title={t(`Tools · ${s.name}`, `工具 · ${s.name}`)}
+        title={msg('mcp.tools.title', { name: s.name })}
         onClose={() => setToolsKey(null)}
         modifier="sx-mcp-tools-modal"
       >
         <div className="sx-mcp-tools-dialog">
           {res === undefined ? (
-            <p className="sx-mcp-hint" role="status">{t('Probing...', '正在探测...')}</p>
+            <p className="sx-mcp-hint" role="status">{msg('mcp.tools.probing')}</p>
           ) : res.ok ? (
             res.tools.length === 0 ? (
-              <p className="sx-mcp-hint">{t('No tools reported.', '未报告任何工具。')}</p>
+              <p className="sx-mcp-hint">{msg('mcp.tools.empty')}</p>
             ) : (
               <ul className="sx-mcp-tools">
                 {res.tools.map((tl) => {
@@ -515,8 +515,8 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
             const subtitle = subtitleOf(s);
             const disabledCount = s.disabledTools?.length ?? 0;
             const toolsTip = disabledCount > 0
-              ? t(`Tools (${disabledCount} disabled)`, `工具（已停用 ${disabledCount}）`)
-              : t('Tools', '工具');
+              ? msg('mcp.tools.tipDisabled', { count: disabledCount })
+              : msg('mcp.tools.label');
             const spin = { animation: 'sx-spin 1s linear infinite' };
             const hasMeta = subtitle !== undefined
               || s.approval === 'pending'
@@ -564,7 +564,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
                     <button
                       type="button"
                       className="sx-iconbtn"
-                      aria-label={`${t('Tools', '工具')} ${s.name}`}
+                      aria-label={msg('mcp.aria.tools', { name: s.name })}
                       data-tip={toolsTip}
                       onClick={() => openTools(s)}
                     >

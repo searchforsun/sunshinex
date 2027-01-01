@@ -4,6 +4,8 @@
  * 其余档位为单色线框动效与 Sunx 产品图标动态。普通按钮 loading 与内容占位加载不消费本预设。生效方式=根节点 data-spinner（Mermaid 双件切换）+ RunSpinner 单件自带 data-spinner，
  * 一处切换全站同步换形；设置页方格样张以 preset 显式指定，各自独立演示。
  */
+import { entryTexts } from './i18n';
+import type { MessageKey } from './i18n';
 import { notifyUiPref } from './ui-pref-sync';
 
 export type SpinnerPreset =
@@ -15,19 +17,40 @@ export interface SpinnerPresetChoice {
   readonly name: { readonly en: string; readonly zh: string };
 }
 
+/** 预设名词库键表（预设名唯一来源；双语对经 entryTexts 直读注册表，不随当前语言） */
+const SPINNER_NAME_KEYS: Record<SpinnerPreset, MessageKey> = {
+  ring: 'settings.spinnerPreset.ring',
+  sunx: 'settings.spinnerPreset.sunx',
+  dualring: 'settings.spinnerPreset.dualring',
+  streak: 'settings.spinnerPreset.streak',
+  globe: 'settings.spinnerPreset.globe',
+  pulse: 'settings.spinnerPreset.pulse',
+  particles: 'settings.spinnerPreset.particles',
+  matrix: 'settings.spinnerPreset.matrix',
+  hexagram: 'settings.spinnerPreset.hexagram',
+  spiral: 'settings.spinnerPreset.spiral',
+  trail: 'settings.spinnerPreset.trail',
+  gyro: 'settings.spinnerPreset.gyro',
+};
+
+const spinnerNameOf = (id: SpinnerPreset): { en: string; zh: string } => {
+  const texts = entryTexts(SPINNER_NAME_KEYS[id]);
+  return { en: texts?.text.en ?? id, zh: texts?.text.zh ?? id };
+};
+
 export const SPINNER_PRESETS: ReadonlyArray<SpinnerPresetChoice> = [
-  { id: 'ring', name: { en: 'Ring', zh: '转圈' } },
-  { id: 'sunx', name: { en: 'Sunx', zh: '产品图标' } },
-  { id: 'dualring', name: { en: 'Dual ring', zh: '双环对旋' } },
-  { id: 'streak', name: { en: 'Ring streak', zh: '环形流光' } },
-  { id: 'globe', name: { en: 'Wireframe globe', zh: '线框球' } },
-  { id: 'pulse', name: { en: 'Energy pulse', zh: '能量脉冲环' } },
-  { id: 'particles', name: { en: 'Particle pull', zh: '粒子吸附' } },
-  { id: 'matrix', name: { en: 'Dot matrix', zh: '晶格点阵' } },
-  { id: 'hexagram', name: { en: 'Hexagram', zh: '双三角叠加' } },
-  { id: 'spiral', name: { en: 'Data spiral', zh: '数据流螺旋' } },
-  { id: 'trail', name: { en: 'Aurora trail', zh: '极光拖尾' } },
-  { id: 'gyro', name: { en: 'Gyroscope', zh: '陀螺仪三轴环' } },
+  { id: 'ring', name: spinnerNameOf('ring') },
+  { id: 'sunx', name: spinnerNameOf('sunx') },
+  { id: 'dualring', name: spinnerNameOf('dualring') },
+  { id: 'streak', name: spinnerNameOf('streak') },
+  { id: 'globe', name: spinnerNameOf('globe') },
+  { id: 'pulse', name: spinnerNameOf('pulse') },
+  { id: 'particles', name: spinnerNameOf('particles') },
+  { id: 'matrix', name: spinnerNameOf('matrix') },
+  { id: 'hexagram', name: spinnerNameOf('hexagram') },
+  { id: 'spiral', name: spinnerNameOf('spiral') },
+  { id: 'trail', name: spinnerNameOf('trail') },
+  { id: 'gyro', name: spinnerNameOf('gyro') },
 ];
 
 const KEY = 'sunshinex.spinner-preset';

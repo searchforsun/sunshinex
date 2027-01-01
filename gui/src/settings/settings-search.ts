@@ -30,8 +30,9 @@ export interface SettingsSearchItem {
 }
 
 /** 外观类特殊行(非 settings 键,settings-rows.tsx 行组件同源词库键;palette 正文按亮/暗分
- *  描述,检索面另立中性键 settings.search.paletteDesc) */
-const SPECIAL_ROW_KEYS: Record<string, { label: MessageKey | BiText; desc?: MessageKey | BiText }> = {
+ *  描述,检索面另立中性键 settings.search.paletteDesc;spinner 说明句无尾点,检索面另立
+ *  settings.search.spinnerDesc) */
+const SPECIAL_ROW_KEYS: Record<string, { label: MessageKey; desc?: MessageKey }> = {
   theme: { label: 'settings.row.theme' },
   zoom: { label: 'settings.row.zoom' },
   palette: { label: 'settings.row.palette', desc: 'settings.search.paletteDesc' },
@@ -40,11 +41,7 @@ const SPECIAL_ROW_KEYS: Record<string, { label: MessageKey | BiText; desc?: Mess
   bubbletheme: { label: 'settings.row.bubbleTheme' },
   codetheme: { label: 'settings.row.codeTheme' },
   appbackground: { label: 'settings.row.appBackground' },
-  // 运行中样式行(dev1 新增):词库暂无键,保留原样双语待补迁批迁入
-  spinner: {
-    label: { en: 'Running indicator', zh: '运行中样式' },
-    desc: { en: 'Animation shown for running tasks and sessions', zh: '任务与会话运行中状态显示的动画样式' },
-  },
+  spinner: { label: 'settings.row.spinner', desc: 'settings.search.spinnerDesc' },
 };
 
 /** 词库 key → 双语对(entryTexts 直读注册表,不随当前语言;缺条目回落 key 自身) */
@@ -63,16 +60,6 @@ const rowTextsOf = (key: MessageKey): { label: BiText; desc?: BiText } => {
     label: { en: texts.text.en ?? key, zh: texts.text.zh ?? key },
     desc: enDesc !== undefined || zhDesc !== undefined ? { en: enDesc ?? '', zh: zhDesc ?? '' } : undefined,
   };
-};
-
-/** 特殊行标签/说明双语对:词库键直读,未键化行(待补迁)直用内联双语 */
-const toBiText = (v: MessageKey | BiText): BiText => (typeof v === 'string' ? biTextOf(v) : v);
-const specialRowTextsOf = (label: MessageKey | BiText, desc: MessageKey | BiText | undefined): { label: BiText; desc?: BiText } => {
-  if (typeof label === 'string') {
-    const rt = rowTextsOf(label);
-    return { label: rt.label, desc: desc === undefined ? rt.desc : toBiText(desc) };
-  }
-  return { label, ...(desc !== undefined ? { desc: toBiText(desc) } : {}) };
 };
 
 /** 面板标题 = 设置导航同源(SETTINGS_GROUPS 单点);缺失回落面板自身标题 */
@@ -119,8 +106,8 @@ function buildIndex(): SettingsSearchItem[] {
       ] as const) {
         if (flag !== true) continue;
         const s = SPECIAL_ROW_KEYS[key]!;
-        const rt = specialRowTextsOf(s.label, s.desc);
-        out.push({ id: `row:${pane.id}:${key}`, pane: pane.id, paneTitle, row: key, label: rt.label, desc: rt.desc });
+        const rt = rowTextsOf(s.label);
+        out.push({ id: `row:${pane.id}:${key}`, pane: pane.id, paneTitle, row: key, label: rt.label, desc: s.desc !== undefined ? biTextOf(s.desc) : rt.desc });
       }
     }
   }
@@ -138,11 +125,12 @@ function buildIndex(): SettingsSearchItem[] {
   });
   // ②b' 安全与权限页安全围栏行(PermissionsPane 内 SecurityFences 自绘行,非 SETTINGS_PANES 字段;
   //   锚=data-setting-key;隔离方式等按 OS 隐藏仅影响渲染,搜索索引全量可寻)
-  const permsTitle = PANE_TITLES.get('permissions') ?? { en: 'Security & permissions', zh: '安全与权限' };
+  const permsTitle = PANE_TITLES.get('permissions') ?? biTextOf('settings.nav.permissions');
   for (const key of ['readFence', 'sandbox', 'isolation', 'networkPolicy'] as const) {
     const d = KEY_DESCRIPTIONS[key];
     if (d === undefined) continue;
-    out.push({ id: `row:permissions:${key}`, pane: 'permissions', paneTitle: permsTitle, row: key, label: d.label, desc: { en: d.en, zh: d.zh } });
+    const rt = rowTextsOf(d);
+    out.push({ id: `row:permissions:${key}`, pane: 'permissions', paneTitle: permsTitle, row: key, label: rt.label, desc: rt.desc });
   }
   // ②c 通道行撤除:通道管理面迁远程访问弹窗右列,设置搜索不再索引该 pane
   // ②d 远程主机行(remote-workspace-ssh Task 13):管理面无 settings 语义键——面板级条目已随

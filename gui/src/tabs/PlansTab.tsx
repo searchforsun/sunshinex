@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Clock, NotebookPen } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import type { Connection } from '../connection';
 import { timeStampMs } from '../ui-util';
 import { useFetch } from '../use-fetch';
@@ -37,14 +37,14 @@ export function PlansTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search plans', '搜索计划')} ariaLabel={t('Search plans', '搜索计划')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('plan.tab.searchPlaceholder')} ariaLabel={msg('plan.tab.searchPlaceholder')} />
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {data !== null && data.length === 0 && (
         <BoardEmptyState title={msg('plan.tab.empty')} hint={msg('plan.tab.emptyHint')} />
       )}
       {data !== null && data.length > 0 && filtered.length === 0 && (
-        <BoardEmptyState title={t('No matching plans', '无匹配计划')} />
+        <BoardEmptyState title={msg('plan.tab.noMatches')} />
       )}
       {groups.length > 0 && (
         <div className="sx-date-groups">

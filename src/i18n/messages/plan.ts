@@ -50,6 +50,16 @@ export const planMessages = defineMessages({
     surface: 'description',
     context: 'Empty hint of the plans tab',
   },
+  'plan.tab.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the plans tab when the search filter matches nothing',
+  },
+  'plan.tab.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and aria label of the plans tab search input',
+  },
   'plan.tab.untitled': {
     params: {},
     surface: 'label',

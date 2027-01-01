@@ -1,7 +1,7 @@
 /** 产物共享面（spec §3.2;kind 化改宗——内核登记点 src/types.ts Artifact,
  *  gui 侧同形局部声明不引,惯例同 ChangeFile）：file/url/command 三类判别 + 类目标签。
  *  类目词走词库键查表(P4b 批12):扩展名 → artifacts.kind.*(Image 复用 provider.capability.image) */
-import { msg, t, type MessageKey } from './i18n';
+import { msg, type MessageKey } from './i18n';
 
 export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
 
@@ -51,11 +51,11 @@ export function artifactKindLabel(a: Artifact): string {
   if (a.kind === 'url') return msg('artifacts.kind.website');
   if (a.kind === 'command') return msg('common.field.command');
   const ext = extOf(a.path);
-  if (ext === undefined) return t('File', '文件');
+  if (ext === undefined) return msg('artifacts.kind.file');
   // 声明面不限交付物白名单（历史/自定义路径可含任意扩展名）：未知扩展名回落通用文件类目，不崩
   const label = hasOwn(KIND_LABELS, ext) ? KIND_LABELS[ext] : undefined;
   return label === undefined
-    ? `${t('File', '文件')} · ${ext.toUpperCase()}`
+    ? `${msg('artifacts.kind.file')} · ${ext.toUpperCase()}`
     : `${msg(label)} · ${ext.toUpperCase()}`;
 }
 

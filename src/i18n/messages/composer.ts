@@ -22,10 +22,20 @@ export const composerMessages = defineMessages({
     surface: 'label',
     context: 'Accessible name of the attached-image strip above the composer input',
   },
+  'composer.card.imgLoading': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of an attached image thumbnail in the composer strip while it is loading',
+  },
   'composer.card.removeImage': {
     params: {},
     surface: 'label',
     context: 'Accessible name of the remove button on an attached image thumbnail',
+  },
+  'composer.card.tabAccept': {
+    params: {},
+    surface: 'label',
+    context: 'Hint next to the inline ghost suggestion in the composer input telling the user to press Tab to accept',
   },
   'composer.dock.imgUnsupported': {
     params: {},

@@ -597,7 +597,7 @@ function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: 
   const unknownScheme = /^[a-z][a-z0-9+.-]{1,}:/.test(decoded) && !/^[a-z]:[\\/]/i.test(decoded) && !/^file:/i.test(decoded);
   const rawFileLabel = labelText !== '' && isRawEntityTargetLabel(labelText, href);
   const displayName = unknownScheme
-    ? (labelText !== '' && !rawFileLabel ? labelText : (rawLinkFallbackLabel(decoded) || t('link', '链接')))
+    ? (labelText !== '' && !rawFileLabel ? labelText : (rawLinkFallbackLabel(decoded) || msg('chat.render.linkFallback')))
     : tokenDisplayName(decoded);
   return (
     <span
@@ -798,7 +798,7 @@ export function buildMdComponents(
     const Block = renderer.Component;
     const fallback = (
       <div className="sx-md-block-fallback">
-        <div className="sx-md-block-error" role="alert">{t('Unable to load this block.', '无法加载此区块。')}</div>
+        <div className="sx-md-block-error" role="alert">{msg('chat.render.blockLoadError')}</div>
         <CodeBlock code={info.code} lang={info.lang} />
       </div>
     );

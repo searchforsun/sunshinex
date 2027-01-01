@@ -4,7 +4,7 @@ import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, s
 import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
 import { iterationName, openGoalTab } from '../../goal-focus';
 import { AgentLogo } from '../../components/agent-logo';
-import { getLanguage, msg, t } from '../../i18n';
+import { getLanguage, msg } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
 import { commandRunningLabel } from './ToolEntry';
 import { messageTimeMs } from '../../ui-util';
@@ -138,7 +138,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
   // 版式,迭代名唯一可点段(stopPropagation 不触发折叠)跳目标页签对应迭代行(goal-focus 既有链)
   const goalPrefix = goalIteration !== undefined ? (
     <span className="wake-prefix">
-      <span className="wake-lead">{goalIteration.kind === 'adjust' ? t('Goal adjusted ', '目标调整 ') : goalIteration.kind === 'resume' ? t('Goal continued ', '目标继续 ') : t('Goal iteration ', '目标迭代 ')}</span>
+      <span className="wake-lead">{goalIteration.kind === 'adjust' ? msg('chat.wake.goalAdjusted') : goalIteration.kind === 'resume' ? msg('chat.wake.goalContinued') : msg('chat.wake.goalIteration')}</span>
       <span
         className="wake-name"
         role="button"

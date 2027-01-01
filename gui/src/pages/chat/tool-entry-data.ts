@@ -5,7 +5,7 @@
  * ToolEntry.tsx 保留渲染件（ToolIcon/ToolEntryView/图片件），本模块零 JSX 零 React 依赖。
  * 公开符号经 ToolEntry 原路径再导出（消费面零迁移，D32 纪律）。
  */
-import { msg, t, type MessageKey } from '../../i18n';
+import { msg, type MessageKey } from '../../i18n';
 import { MCP_TOOL_NAME_KEYS, mcpToolParts } from '../../tool-names';
 import { pathBasename } from '../../ui-util';
 
@@ -161,20 +161,15 @@ export function toolTargetOf(name: string, input: Record<string, unknown>): stri
   return `${flat.slice(0, 48)}...${flat.slice(-20)}`;
 }
 
-/** 各工具执行中标签(G14.13):「正在…」双语;未知工具回落 正在执行。词库键查表
+/** 各工具执行中标签(G14.13):「正在...」双语;未知工具回落 正在执行。词库键查表
  *  (P4b 批12):斜杠命令落 tool.running.cmd.*,工具落 tool.running.<id 连字化>,
  *  spawn 同文复用 tool.name.spawn */
 /** 斜杠命令运行态标签外窥(系统提示行三态渲染,EntryViews CommandEntryView 消费) */
 export function commandRunningLabel(name: string): string {
-  return runningLabelText(RUNNING_LABELS[name] ?? 'tool.running.generic');
+  return msg(RUNNING_LABELS[name] ?? 'tool.running.generic');
 }
 
-/** 表值两型:词库键(常态) / dev1 新增斜杠命令的临时双语对(合并后补迁批迁入词库) */
-function runningLabelText(v: MessageKey | readonly [string, string]): string {
-  return typeof v === 'string' ? msg(v) : t(v[0], v[1]);
-}
-
-const RUNNING_LABELS: Record<string, MessageKey | readonly [string, string]> = {
+const RUNNING_LABELS: Record<string, MessageKey> = {
   // 斜杠命令三态行(「命令执行与工具行三态一致」):/cmd 名即工具名
   '/compact': 'tool.running.cmd.compact',
   '/status': 'tool.running.cmd.status',
@@ -189,12 +184,11 @@ const RUNNING_LABELS: Record<string, MessageKey | readonly [string, string]> = {
   '/unarchive': 'tool.running.cmd.unarchive',
   '/delete': 'tool.running.cmd.delete',
   '/plan': 'tool.running.cmd.plan',
-  // dev1 新增斜杠命令(合并后补迁批迁入词库)
-  '/init': ['Writing AGENTS.md', '写入 AGENTS.md'],
-  '/goal': ['Auto-verifying goal', '自动验收修正中'],
-  '/scheduler': ['Creating scheduled task', '创建定时任务'],
-  '/agent-team': ['Creating agent team', '创建智能体团队'],
-  '/swarm': ['Assembling swarm team', '组建协作团队'],
+  '/init': 'tool.running.cmd.init',
+  '/goal': 'tool.running.cmd.goal',
+  '/scheduler': 'tool.running.cmd.scheduler',
+  '/agent-team': 'tool.running.cmd.agent-team',
+  '/swarm': 'tool.running.cmd.swarm',
   read: 'tool.running.read',
   write: 'tool.running.write',
   edit: 'tool.running.edit',
@@ -408,7 +402,7 @@ export function runningLabelOf(deps: {
   if (toolName === 'create_agent_teammate' && deps.teammateName !== '') return msg('tool.running.create-agent-teammate-named', { name: deps.teammateName });
   if (toolName === 'create_agent_team' && deps.teamName !== '') return msg('tool.running.create-agent-team-named', { name: deps.teamName });
   if (toolName === 'send_agent_team_message' && deps.messageTo !== '') return msg('tool.running.send-agent-team-message-named', { name: deps.messageToLabel });
-  // create_agent_team_task 运行态带任务标题——「正在创建团队任务 …」,id 不进折叠行
+  // create_agent_team_task 运行态带任务标题——「正在创建团队任务 ...」,id 不进折叠行
   if (toolName === 'create_agent_team_task' && typeof input.title === 'string' && input.title !== '') {
     return msg('tool.running.create-agent-team-task-named', { name: input.title });
   }
@@ -425,5 +419,5 @@ export function runningLabelOf(deps: {
     const nameKey = MCP_TOOL_NAME_KEYS[mcp.tool];
     return msg('tool.running.mcp', { name: nameKey !== undefined ? msg(nameKey) : mcp.tool });
   }
-  return runningLabelText(RUNNING_LABELS[toolName] ?? 'tool.running.generic');
+  return msg(RUNNING_LABELS[toolName] ?? 'tool.running.generic');
 }

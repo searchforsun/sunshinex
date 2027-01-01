@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ButtonApi, CheckBoxApi, ChoicePickerApi, DateTimeInputApi, SliderApi, TextFieldApi } from '@a2ui/web_core/v1_0';
-import { t } from '../../../i18n';
+import { msg } from '../../../i18n';
 import { useSurfaceHost, useSurfaceInteraction } from '../../host-bridge';
 import { basicImpl, Errors, renderChild, weightStyle, type BasicProps } from './helpers';
 
@@ -35,7 +35,7 @@ export const SUNSHINE_INPUT_COMPONENTS = [
     const variant = props.variant === 'primary' || props.variant === 'borderless' ? props.variant : 'default';
     const readOnly = host.readOnly || interaction.readOnly;
     const disabled = props.isValid === false || readOnly || interaction.pending;
-    const readOnlyTip = readOnly ? t('Actions are unavailable in read-only view', '只读视图下不可执行交互操作') : undefined;
+    const readOnlyTip = readOnly ? msg('surfaces.input.readOnlyActions') : undefined;
     const action = props.action;
     return (
       <div className="sx-a2ui-button-wrap" style={weightStyle(props.weight)} {...(readOnlyTip !== undefined ? { 'data-tip': readOnlyTip } : {})}>
@@ -112,7 +112,7 @@ export const SUNSHINE_INPUT_COMPONENTS = [
     return (
       <div className="sx-a2ui-choice" style={weightStyle(props.weight)}>
         {label !== '' && <span className="sx-a2ui-field-label">{label}</span>}
-        {boolOf(props, 'filterable') && <input className="sx-a2ui-input" aria-label={t('Filter options', '筛选选项')} value={query} onChange={(e) => setQuery(e.target.value)} />}
+        {boolOf(props, 'filterable') && <input className="sx-a2ui-input" aria-label={msg('surfaces.input.filterOptions')} value={query} onChange={(e) => setQuery(e.target.value)} />}
         <div className={`sx-a2ui-choice-options sx-a2ui-choice-${display}`} role="group" ref={(el) => accessibilityRef?.(el)}>
           {visible.map((opt, i) => {
             const rawValue = opt.value;

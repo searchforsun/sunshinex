@@ -1,4 +1,4 @@
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 
 /** 内置斜杠命令清单唯一源：TUI 分发/补全/help 与 GUI /commands 同源消费；
  *  技能已退出命令面（agents-teams-catalog spec §4），命令面仅内置命令。
@@ -27,9 +27,9 @@ export function slashCommandDescriptions(): Record<string, string> {
     init: msg('tui.help.desc.init'),
     goal: msg('tui.help.desc.goal'),
     plan: msg('tui.help.desc.plan'),
-    scheduler: t('create a scheduled task', '创建定时任务'),
-    'agent-team': t('create an agent team', '创建智能体团队'),
-    swarm: t('assemble a team and complete the task together', '组建团队协作完成任务'),
+    scheduler: msg('tui.help.desc.scheduler'),
+    'agent-team': msg('tui.help.desc.agent-team'),
+    swarm: msg('tui.help.desc.swarm'),
     new: msg('tui.help.desc.new'),
     resume: msg('tui.help.desc.resume'),
     rewind: msg('tui.help.desc.rewind'),

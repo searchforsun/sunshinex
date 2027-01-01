@@ -1,7 +1,7 @@
 import { Component, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { A2uiSurface, type ReactCatalogComponent } from '@a2ui/react';
 import type { SurfaceModel } from '@a2ui/web_core';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { CodeBlock } from '../../pages/chat/md-render';
 import { SurfaceInteractionProvider, registerSurfaceHost, useSurfaceHost } from '../host-bridge';
 import { SurfaceLoading } from './SurfaceLoading';
@@ -34,7 +34,7 @@ class SurfaceErrorBoundary extends Component<SurfaceErrorBoundaryProps, SurfaceE
     if (this.state.failed) {
       return (
         <div className="sx-a2ui-block">
-          <div className="sx-a2ui-error" role="alert">{t('Unable to render this interface.', '无法渲染此界面。')}</div>
+          <div className="sx-a2ui-error" role="alert">{msg('surfaces.render.failed')}</div>
           <CodeBlock code={this.props.source} lang="a2ui" />
         </div>
       );

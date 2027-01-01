@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { Select } from '../components/controls';
 import { Switch } from './components';
-import { describe, getLanguage, msg, t } from '../i18n';
+import { describe, getLanguage, msg } from '../i18n';
 import { applyTheme, currentTheme, readThemePref, watchSystemTheme, watchThemeChange } from '../theme';
 import type { ThemePref } from '../theme';
 import { applyZoom, readZoomPref } from '../ui-zoom';
@@ -391,12 +391,12 @@ function SpinnerRow(): JSX.Element {
   return (
     <div className="sx-setting-row sx-spinner-row" data-setting-key="spinner">
       <div className="sx-setting-main">
-        <div className="sx-setting-title"><span className="sx-setting-label">{t('Running indicator', '运行中样式')}</span></div>
-        <p className="sx-setting-desc">{t('Animation shown for running tasks and sessions.', '任务与会话运行中状态显示的动画样式。')}</p>
+        <div className="sx-setting-title"><span className="sx-setting-label">{msg('settings.row.spinner')}</span></div>
+        <p className="sx-setting-desc">{msg('settings.row.spinnerDesc')}</p>
       </div>
       <div className="sx-spinner-tiles" role="group" aria-label="Running indicator">
         {SPINNER_PRESETS.map((p) => {
-          const name = t(p.name.en, p.name.zh);
+          const name = getLanguage() === 'zh' ? p.name.zh : p.name.en;
           const active = pref === p.id;
           return (
             <button
@@ -600,8 +600,8 @@ const SessionInfoCardsRow = (): JSX.Element => (
 /** 输入框上下文建议行(设置页功能组):关=不请求、不显示空输入建议 ghost 与 Tab 提示 */
 const ComposerSuggestionRow = (): JSX.Element => (
   <DarkSurfaceRow
-    label={t('Input suggestions', '输入建议')}
-    desc={t('Suggest a follow-up in the empty composer after a reply ends. Press Tab to accept.', '回复结束后输入框为空时，根据上下文流式提示下一句；按 Tab 接受。')}
+    label={msg('settings.row.inputSuggestions')}
+    desc={msg('settings.row.inputSuggestionsDesc')}
     aria="input suggestions"
     read={readComposerSuggestion}
     apply={applyComposerSuggestion}

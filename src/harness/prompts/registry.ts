@@ -53,6 +53,9 @@ const SLOT_TITLE_KEYS: Partial<Record<PromptSlotId, MessageKey>> = {
   'init-guide': 'prompt.slot.init-guide.title',
   'plan-doc': 'prompt.slot.plan-doc.title',
   'sunx-strategy': 'prompt.slot.sunx-strategy.title',
+  'scheduler-guide': 'prompt.slot.scheduler-guide.title',
+  'agent-team-guide': 'prompt.slot.agent-team-guide.title',
+  'swarm-guide': 'prompt.slot.swarm-guide.title',
 };
 
 /** 槽位标题双语元数据：词库为唯一来源（entryTexts 与当前语言无关地成对读取）；
@@ -81,10 +84,10 @@ export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
   // 批二三槽（spec §1.1/§3）：defaultBody 单点引自各自模块（壳肉同源禁二拷贝）
   { id: 'init-guide', title: slotTitle('init-guide'), timing: 'call-time', defaultBody: DEFAULT_INIT_GUIDE_STRATEGY },
   // 任务配方三槽（提示词注入命令 2026-12-26）：defaultBody 单点引自 task-recipes（壳肉同源禁二拷贝）
-  // title 暂留 dev1 字面量（词库键 prompt.slot.<id>.title 待合并后补迁批登记）
-  { id: 'scheduler-guide', title: { en: '/scheduler task guide', zh: '/scheduler 定时任务策略' }, timing: 'call-time', defaultBody: DEFAULT_SCHEDULER_GUIDE },
-  { id: 'agent-team-guide', title: { en: '/agent-team team guide', zh: '/agent-team 建队策略' }, timing: 'call-time', defaultBody: DEFAULT_AGENT_TEAM_GUIDE },
-  { id: 'swarm-guide', title: { en: '/swarm collaboration guide', zh: '/swarm 协作策略' }, timing: 'call-time', defaultBody: DEFAULT_SWARM_GUIDE },
+  // title 经词库键 prompt.slot.<id>.title（slotTitle 直读，dev1 合并补迁已登记）
+  { id: 'scheduler-guide', title: slotTitle('scheduler-guide'), timing: 'call-time', defaultBody: DEFAULT_SCHEDULER_GUIDE },
+  { id: 'agent-team-guide', title: slotTitle('agent-team-guide'), timing: 'call-time', defaultBody: DEFAULT_AGENT_TEAM_GUIDE },
+  { id: 'swarm-guide', title: slotTitle('swarm-guide'), timing: 'call-time', defaultBody: DEFAULT_SWARM_GUIDE },
   { id: 'plan-doc', title: slotTitle('plan-doc'), timing: 'chain-tail', defaultBody: DEFAULT_PLAN_DOC_STRATEGY },
   { id: 'sunx-strategy', title: slotTitle('sunx-strategy'), timing: 'session-frozen', defaultBody: DEFAULT_SUNX_STRATEGY },
 ];

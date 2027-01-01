@@ -10,7 +10,7 @@ import { useCopyFeedback } from '../use-copy-feedback';
 import { MD_REHYPE_PLUGINS, MD_REMARK_PLUGINS, keepUrl } from '../pages/Chat';
 import type { Connection } from '../connection';
 import type { BgTaskRow } from '../projection';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import type { TabParams, TabTypeId } from './tab-state';
 import { markJumpHighlight, timeStampMs, withMinSpin } from '../ui-util';
 import { ClampBlock } from '../clamp-block';
@@ -179,7 +179,7 @@ export function BgTasksTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search background tasks', '搜索后台命令')} ariaLabel={t('Search background tasks', '搜索后台命令')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('tabs.bgtasks.searchPlaceholder')} ariaLabel={msg('tabs.bgtasks.searchPlaceholder')} />
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
@@ -187,7 +187,7 @@ export function BgTasksTab({
         <BoardEmptyState title={msg('tabs.bgtasks.emptyTitle')} hint={msg('tabs.bgtasks.emptyHint')} />
       )}
       {rows.length > 0 && filteredRows.length === 0 && (
-        <BoardEmptyState title={t('No matching background tasks', '无匹配后台命令')} />
+        <BoardEmptyState title={msg('tabs.bgtasks.noMatches')} />
       )}
       {dateGroups.length > 0 && (
         <div className="todo-cards" aria-label="background tasks">
@@ -390,7 +390,7 @@ export function MemoryTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search memories', '搜索记忆')} ariaLabel={t('Search memories', '搜索记忆')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('tabs.memory.searchPlaceholder')} ariaLabel={msg('tabs.memory.searchPlaceholder')} />
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
@@ -401,7 +401,7 @@ export function MemoryTab({
         <BoardEmptyState title={msg('tabs.memory.emptyTitle')} hint={msg('tabs.memory.emptyHint')} />
       )}
       {root !== '' && data !== null && data.length > 0 && filtered.length === 0 && (
-        <BoardEmptyState title={t('No matching memories', '无匹配记忆')} />
+        <BoardEmptyState title={msg('tabs.memory.noMatches')} />
       )}
       {groups.length > 0 && (
         <div className="sx-date-groups">
@@ -564,7 +564,7 @@ export function LearnedSkillsTab({
     <div className="insight-tab">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search learned skills', '搜索学习技能')} ariaLabel={t('Search learned skills', '搜索学习技能')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('tabs.learned.searchPlaceholder')} ariaLabel={msg('tabs.learned.searchPlaceholder')} />
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
@@ -575,7 +575,7 @@ export function LearnedSkillsTab({
         <BoardEmptyState title={msg('tabs.learned.emptyTitle')} hint={msg('tabs.learned.emptyHint')} />
       )}
       {root !== '' && data !== null && learnedAll.length > 0 && learned.length === 0 && (
-        <BoardEmptyState title={t('No matching learned skills', '无匹配学习技能')} />
+        <BoardEmptyState title={msg('tabs.learned.noMatches')} />
       )}
       {dateGroups.length > 0 && (
         <div className="sx-date-groups" ref={listRef}>
@@ -750,7 +750,7 @@ export function SubagentsTab({
     return conn.externalSessionOp(sessionId, body)
       .then((r) => { setActError(''); return loadExtViews().then(() => r); })
       .catch((err: unknown) => {
-        setActError(`${t('Operation failed', '操作失败')}: ${err instanceof Error ? err.message : String(err)}`);
+        setActError(`${msg('tabs.subagents.operationFailed')}: ${err instanceof Error ? err.message : String(err)}`);
         return undefined;
       });
   }, [conn, sessionId, loadExtViews]);
@@ -800,12 +800,12 @@ export function SubagentsTab({
         {extAgents.length > 0 && (
           <TipButton
             label="new external session"
-            tip={t('New external session', '新建外部会话')}
+            tip={msg('tabs.subagents.newExternal')}
             icon={<Plus size={14} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => setNewExtOpen(true)}
           />
         )}
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search subagents', '搜索子智能体')} ariaLabel={t('Search subagents', '搜索子智能体')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('tabs.subagents.searchPlaceholder')} ariaLabel={msg('tabs.subagents.searchPlaceholder')} />
       </div>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
@@ -821,7 +821,7 @@ export function SubagentsTab({
       {chrono.length === 0 ? (
         <BoardEmptyState title={msg('tabs.subagents.emptyTitle')} hint={msg('tabs.subagents.emptyHint')} />
       ) : filteredRows.length === 0 ? (
-        <BoardEmptyState title={t('No matching subagents', '无匹配子智能体')} />
+        <BoardEmptyState title={msg('tabs.subagents.noMatches')} />
       ) : (
         <div className="todo-cards" aria-label="subagents">
           <div className="sx-date-groups">

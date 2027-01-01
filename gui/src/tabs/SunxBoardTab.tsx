@@ -2,7 +2,7 @@ import { RunSpinner } from '../components/run-spinner';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import type { Connection, SessionRow } from '../connection';
 import { SESSION_KIND_SUNX } from '../connection';
 import { relTime, withMinSpin } from '../ui-util';
@@ -116,7 +116,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
     <div className="insight-tab sx-sunxboard">
       <div className="insight-bar">
         <TabRefreshButton onClick={reload} fetching={fetching} />
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search Sunx instances', '搜索 Sunx 实例')} ariaLabel={t('Search Sunx instances', '搜索 Sunx 实例')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('tabs.sunxboard.searchPlaceholder')} ariaLabel={msg('tabs.sunxboard.searchPlaceholder')} />
       </div>
       {/* 第二行：顶部全局聚合条(spec §17.3):卡片数据前端推导,零新增后端 */}
       <span className="sx-sunxboard-stats" role="status" aria-label="sunx board aggregate">
@@ -172,7 +172,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
         />
       )}
       {cards !== null && cards.length > 0 && filteredCards.length === 0 && (
-        <BoardEmptyState title={t('No matching Sunx instances', '无匹配 Sunx 实例')} />
+        <BoardEmptyState title={msg('tabs.sunxboard.noMatches')} />
       )}
       {sections.map((sec) => (
         <section key={sec.slug} className="sx-sunxboard-sec" aria-label={`sunx workspace ${wsName({ root: sec.root, slug: sec.slug })}`}>

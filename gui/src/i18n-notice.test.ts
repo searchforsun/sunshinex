@@ -122,7 +122,7 @@ describe('localizeNotice /compact 族（P4a：表行撤除，sidecar 词库通�
     );
     expect(localizeNotice('Context compacted (ctx 90000 → 40000 tokens)')).toBe('Context compacted (ctx 90000 → 40000 tokens)');
     expect(localizeNotice('Compacting context')).toBe('Compacting context');
-    expect(localizeNotice('Compacting context…')).toBe('Compacting context…');
+    expect(localizeNotice('Compacting context...')).toBe('Compacting context...');
     expect(localizeNotice('Context compaction interrupted')).toBe('Context compaction interrupted');
   });
 });
@@ -144,22 +144,22 @@ describe('localizeNotice skills/memory/archive/delete 族', () => {
   it('/skills-rm 三态已迁 sidecar 词库（P4a：表行撤除,usage 参数携斜杠命令本体）', () => {
     expect(localizeNotice('Learned skill removed: web-docs', { key: 'notice.skills.learnedRemoved', params: { id: 'web-docs' } })).toBe('已删除学习技能：web-docs');
     expect(localizeNotice("No learned skill 'x' in this workspace", { key: 'notice.skills.learnedNone', params: { id: 'x' } })).toBe('本工作区没有学习技能 "x"');
-    expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace', { key: 'notice.skills.learnedUsage', params: { usage: '/skills-rm <id>' } })).toBe(
-      '用法：/skills-rm <id>——删除本工作区的一个学习技能',
+    expect(localizeNotice('Usage: /skills-rm <id>. Removes a learned skill from this workspace', { key: 'notice.skills.learnedUsage', params: { usage: '/skills-rm <id>' } })).toBe(
+      '用法：/skills-rm <id>。删除本工作区的一个学习技能',
     );
   });
 
   it('/skills-rm legacy 表行已撤：无旁车旧档回执英文原样透出（旧档 zh 渲染=既定 §5.4 取舍）', () => {
     expect(localizeNotice('Learned skill removed: web-docs')).toBe('Learned skill removed: web-docs');
     expect(localizeNotice("No learned skill 'x' in this workspace")).toBe("No learned skill 'x' in this workspace");
-    expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace')).toBe('Usage: /skills-rm <id> — remove a learned skill from this workspace');
+    expect(localizeNotice('Usage: /skills-rm <id>. Removes a learned skill from this workspace')).toBe('Usage: /skills-rm <id>. Removes a learned skill from this workspace');
   });
 
   it('/skills-rm en 门:词库 en 通道与铸造英文逐字节同源（en 用户零观感）', () => {
     setLanguage('en');
     expect(localizeNotice('Learned skill removed: web-docs', { key: 'notice.skills.learnedRemoved', params: { id: 'web-docs' } })).toBe('Learned skill removed: web-docs');
-    expect(localizeNotice('Usage: /skills-rm <id> — remove a learned skill from this workspace', { key: 'notice.skills.learnedUsage', params: { usage: '/skills-rm <id>' } })).toBe(
-      'Usage: /skills-rm <id> — remove a learned skill from this workspace',
+    expect(localizeNotice('Usage: /skills-rm <id>. Removes a learned skill from this workspace', { key: 'notice.skills.learnedUsage', params: { usage: '/skills-rm <id>' } })).toBe(
+      'Usage: /skills-rm <id>. Removes a learned skill from this workspace',
     );
   });
 
@@ -221,28 +221,28 @@ describe('localizeNotice 远程主机连接/部署阶段（P4a Task 5：表行�
   });
 
   it('进行中省略号不入键模板：localizeNoticeProgress 按原始行尾态补回,推进收口（剥尾）同键两态——zh 与 legacy 正则时代逐字节同形', () => {
-    expect(localizeNoticeProgress('Connecting and authenticating over SSH…', { key: 'notice.remote.connecting' })).toBe('建立 SSH 连接与认证…');
+    expect(localizeNoticeProgress('Connecting and authenticating over SSH...', { key: 'notice.remote.connecting' })).toBe('建立 SSH 连接与认证...');
     expect(localizeNoticeProgress('Connecting and authenticating over SSH', { key: 'notice.remote.connecting' })).toBe('建立 SSH 连接与认证');
-    expect(localizeNoticeProgress('Checking remote environment…', { key: 'notice.remote.checking' })).toBe('检测远程环境…');
-    expect(localizeNoticeProgress('Downloading Node.js v22.14.0 x64…', { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } })).toBe('下载 Node.js v22.14.0 x64 发行包…');
-    expect(localizeNoticeProgress('Uploading to remote host…', { key: 'notice.remote.uploading' })).toBe('上传到远程机…');
-    expect(localizeNoticeProgress('Auto-installing Node.js v22.14.0…', { key: 'notice.remote.autoInstalling', params: { version: 'v22.14.0' } })).toBe('自动安装 Node.js v22.14.0…');
-    expect(localizeNoticeProgress('Deploying remote server…', { key: 'notice.remote.deploying' })).toBe('部署远程 server…');
+    expect(localizeNoticeProgress('Checking remote environment...', { key: 'notice.remote.checking' })).toBe('检测远程环境...');
+    expect(localizeNoticeProgress('Downloading Node.js v22.14.0 x64...', { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } })).toBe('下载 Node.js v22.14.0 x64 发行包...');
+    expect(localizeNoticeProgress('Uploading to remote host...', { key: 'notice.remote.uploading' })).toBe('上传到远程机...');
+    expect(localizeNoticeProgress('Auto-installing Node.js v22.14.0...', { key: 'notice.remote.autoInstalling', params: { version: 'v22.14.0' } })).toBe('自动安装 Node.js v22.14.0...');
+    expect(localizeNoticeProgress('Deploying remote server...', { key: 'notice.remote.deploying' })).toBe('部署远程 server...');
     // ok 终态行无省略号:补回逻辑零触碰
     expect(localizeNoticeProgress('Remote environment ready', { key: 'notice.remote.ready' })).toBe('远程环境就绪');
     // en 门:en 透传形态已带省略号不重复补回;词库 en 通道与铸造英文(含追加后缀)逐字节同源
     setLanguage('en');
-    expect(localizeNoticeProgress('Downloading Node.js v22.14.0 x64…', { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } })).toBe('Downloading Node.js v22.14.0 x64…');
+    expect(localizeNoticeProgress('Downloading Node.js v22.14.0 x64...', { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } })).toBe('Downloading Node.js v22.14.0 x64...');
     expect(localizeNoticeProgress('Remote environment ready', { key: 'notice.remote.ready' })).toBe('Remote environment ready');
     setLanguage('zh');
   });
 
   it('远程阶段 legacy 表行已撤：无旁车旧档行（含进行中省略号两态）英文原样透出（旧档 zh 渲染=既定 §5.4 取舍）', () => {
-    expect(localizeNotice('Connecting and authenticating over SSH…')).toBe('Connecting and authenticating over SSH…');
+    expect(localizeNotice('Connecting and authenticating over SSH...')).toBe('Connecting and authenticating over SSH...');
     expect(localizeNotice('Connecting and authenticating over SSH')).toBe('Connecting and authenticating over SSH');
-    expect(localizeNotice('Downloading Node.js v22.22.3 x64…')).toBe('Downloading Node.js v22.22.3 x64…');
+    expect(localizeNotice('Downloading Node.js v22.22.3 x64...')).toBe('Downloading Node.js v22.22.3 x64...');
     expect(localizeNotice('Remote environment ready')).toBe('Remote environment ready');
-    expect(localizeNotice('Deploying remote server…')).toBe('Deploying remote server…');
+    expect(localizeNotice('Deploying remote server...')).toBe('Deploying remote server...');
   });
 });
 

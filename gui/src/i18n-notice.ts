@@ -29,7 +29,7 @@ const PATTERNS: ReadonlyArray<{ re: RegExp; zh: string }> = [
   //    archiveFirst/deleteDone、notice.status.sessionRunning/sessionIdle/sessionGeneric（未知状态词
   //    status 参数原样透传）、notice.session.interrupted；无旁车旧档英文原样=既定 §5.4 取舍）——
   // —— /context：整块匹配保正文；「命令返回 i18n,不要一边英文一边中文」：
-  //    明细标签也随语言（daemon 恒英文 'stable segment: …'，此前只换头尾=中文界面露出英文标签）
+  //    明细标签也随语言（daemon 恒英文 'stable segment: ...'，此前只换头尾=中文界面露出英文标签）
   //    整块映射在 localizeNotice 的 contextBlockZh 单点（逐行标签替换+头尾回填），先于模式表分流
   // —— 群控制回执三行与远程主机连接/部署阶段台账十行已撤（P4a Task 5：回执/阶段行改
   //    daemon userNotice 铸 sidecar——群控制沿房间命令行 i18n 增量字段、远程阶段沿
@@ -99,9 +99,9 @@ export function localizeNotice(md: string, i18n?: I18nSidecar): string {
 
 /** 远程阶段行渲染（RemoteHostsPane 台账单点消费）：sidecar 本地化 + 进行中省略号按原始行尾态补回。
  *  词库模板不含省略号（键=进行/收口两态共用一键，daemon 推进收口时对原始行原地剥尾），省略号属
- *  进行态呈现不入键——原始行尾带 '…' 且本地化结果未带时补回（en 透传形态已带省略号则不重复），
- *  zh 词库值与 legacy 正则时代逐字节同形（如「建立 SSH 连接与认证…」/「建立 SSH 连接与认证」）。 */
+ *  进行态呈现不入键——原始行尾带 '...' 且本地化结果未带时补回（en 透传形态已带省略号则不重复），
+ *  zh 词库值与 legacy 正则时代逐字节同形（如「建立 SSH 连接与认证...」/「建立 SSH 连接与认证」）。 */
 export function localizeNoticeProgress(md: string, i18n?: I18nSidecar): string {
   const out = localizeNotice(md, i18n);
-  return md.endsWith('…') && !out.endsWith('…') ? `${out}…` : out;
+  return md.endsWith('...') && !out.endsWith('...') ? `${out}...` : out;
 }

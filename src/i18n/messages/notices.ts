@@ -1,6 +1,26 @@
 import { defineMessages } from '../define';
 
 export const noticeMessages = defineMessages({
+  'acp.elicitation.completed': {
+    params: { id: 'string' },
+    surface: 'notice',
+    context: 'ACP external agent protocol notice: an elicitation request was completed; id is the protocol elicitation identifier',
+  },
+  'acp.session.exited': {
+    params: { id: 'string', code: 'number' },
+    surface: 'notice',
+    context: 'ACP external agent protocol notice: the external agent session process exited; id is the external agent id, code is the process exit code',
+  },
+  'notice.agentTeam.creating': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /agent-team with a request: creating the agent team from the recipe',
+  },
+  'notice.agentTeam.usage': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /agent-team invoked without an argument: usage hint',
+  },
   'notice.approval.resolvedAllow': {
     params: { pid: 'string' },
     surface: 'notice',
@@ -91,6 +111,36 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Running-state line shown in the static transcript while a /compact context compaction is in progress',
   },
+  'notice.goal.completed': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt when a /goal verify-fix loop ends with all acceptance checks passed',
+  },
+  'notice.goal.ended': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt when a /goal run was ended by the user stop or adjust action',
+  },
+  'notice.goal.notCompleted': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt when a /goal verify-fix loop ends without passing all acceptance checks',
+  },
+  'notice.goal.paused': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt when a /goal verify-fix loop is paused and can be resumed later',
+  },
+  'notice.goal.started': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /goal with an argument: the automatic verify-fix loop has started',
+  },
+  'notice.goal.usage': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /goal invoked without an argument: usage hint describing how to state a measurable goal or inline acceptance criteria',
+  },
   'notice.group.cleared': {
     params: { count: 'number' },
     surface: 'notice',
@@ -105,6 +155,16 @@ export const noticeMessages = defineMessages({
     params: {},
     surface: 'notice',
     context: 'Group room /continue control receipt after queue resume (a queued run restarts when the member is idle)',
+  },
+  'notice.init.analyzingCreate': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /init when AGENTS.md does not exist yet: analyzing the project and generating the conventions file',
+  },
+  'notice.init.analyzingUpdate': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /init when AGENTS.md already exists: analyzing the project and updating the conventions file',
   },
   'notice.memory.capacity': {
     params: { slugs: 'string', lines: 'number', maxLines: 'number', bytes: 'number', maxBytes: 'number' },
@@ -311,6 +371,16 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Files rewound by /rewind restore plan; counts of restored/removed/skipped file operations',
   },
+  'notice.scheduler.creating': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /scheduler with a request: creating the scheduled task from the recipe',
+  },
+  'notice.scheduler.usage': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /scheduler invoked without an argument: usage hint',
+  },
   'notice.session.interrupted': {
     params: { command: 'string' },
     surface: 'notice',
@@ -355,6 +425,16 @@ export const noticeMessages = defineMessages({
     params: { id: 'string', model: 'string', mode: 'string' },
     surface: 'notice',
     context: '/status receipt for a running session; id is the session id, model the model display id (default when unset) and mode the permission mode',
+  },
+  'notice.swarm.creating': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /swarm with a task: assembling the team to complete the task',
+  },
+  'notice.swarm.usage': {
+    params: {},
+    surface: 'notice',
+    context: 'daemon receipt for /swarm invoked without an argument: usage hint',
   },
   'notice.task.questionCancelled': {
     params: { label: 'string', taskId: 'string' },

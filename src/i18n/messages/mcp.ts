@@ -27,6 +27,11 @@ export const mcpMessages = defineMessages({
     surface: 'label',
     context: 'MCP dialog accessible name for removing environment variable row number {index} (1-based)',
   },
+  'mcp.aria.tools': {
+    params: { name: 'string' },
+    surface: 'label',
+    context: 'MCP card tools button accessible name; name is the server name',
+  },
   'mcp.chip.disabledTools': {
     params: { count: 'number' },
     surface: 'label',
@@ -157,6 +162,16 @@ export const mcpMessages = defineMessages({
     surface: 'notice',
     context: 'MCP probe detail summary line reporting the reachable tool count',
   },
+  'mcp.probe.failed': {
+    params: {},
+    surface: 'label',
+    context: 'MCP card status dot tooltip when the last probe failed',
+  },
+  'mcp.probe.probing': {
+    params: {},
+    surface: 'label',
+    context: 'MCP card status dot tooltip while a probe is in flight',
+  },
   'mcp.search.placeholder': {
     params: {},
     surface: 'label',
@@ -192,5 +207,30 @@ export const mcpMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'MCP dialog tab label for the raw JSON source view',
+  },
+  'mcp.tools.empty': {
+    params: {},
+    surface: 'notice',
+    context: 'MCP tools dialog state when the connected server reports no tools',
+  },
+  'mcp.tools.label': {
+    params: {},
+    surface: 'label',
+    context: 'MCP card tools button tooltip when no tools are disabled',
+  },
+  'mcp.tools.probing': {
+    params: {},
+    surface: 'notice',
+    context: 'MCP tools dialog status line while the server probe is in flight',
+  },
+  'mcp.tools.tipDisabled': {
+    params: { count: 'number' },
+    surface: 'label',
+    context: 'MCP card tools button tooltip reporting how many tools are disabled; count is the disabled tool count',
+  },
+  'mcp.tools.title': {
+    params: { name: 'string' },
+    surface: 'label',
+    context: 'MCP tools dialog title naming the server; name is the server name',
   },
 });

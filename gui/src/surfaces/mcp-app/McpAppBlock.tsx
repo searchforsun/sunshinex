@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import type { Connection } from '../../connection-api';
 
 const McpAppHostLazy = lazy(() => import('./McpAppHost').then((m) => ({ default: m.McpAppHost })));
@@ -17,7 +17,7 @@ export interface McpAppBlockProps {
 /** 正文内 MCP Apps 交互块（独立于工具行折叠，按需懒加载沙箱宿主） */
 export function McpAppBlock({ server, resourceUri, conn, sessionId, toolInput, toolResult, onSubmitMessage }: McpAppBlockProps): JSX.Element {
   return (
-    <Suspense fallback={<div className="sx-mcp-app-loading" role="status">{t('Loading interactive app...', '正在加载交互应用...')}</div>}>
+    <Suspense fallback={<div className="sx-mcp-app-loading" role="status">{msg('surfaces.mcpApp.loading')}</div>}>
       <McpAppHostLazy
         server={server}
         resourceUri={resourceUri}

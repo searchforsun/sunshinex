@@ -5,6 +5,21 @@ import { defineMessages } from '../define';
  * 图片灯箱、展开编辑器、剪贴板回执、共享 util 时间与统计标签、缓存清理 toast、打开方式选择。
  */
 export const appMessages = defineMessages({
+  'app.actionError.copy': {
+    params: {},
+    surface: 'button',
+    context: 'Button label in the action-error modal that copies the raw error text to the clipboard',
+  },
+  'app.actionError.resolveInChat': {
+    params: {},
+    surface: 'button',
+    context: 'Primary button label in the action-error modal that closes settings and opens the chat prefilled with the error for troubleshooting',
+  },
+  'app.actionError.title': {
+    params: {},
+    surface: 'error',
+    context: 'Title of the shared action-error modal shown when a user-initiated settings action fails',
+  },
   'app.block.collapse': {
     params: {},
     surface: 'button',
@@ -294,5 +309,100 @@ export const appMessages = defineMessages({
     params: { month: 'number', day: 'number', time: 'string' },
     surface: 'label',
     context: 'Message timestamp older than yesterday, e.g. 12/28 09:30',
+  },
+  'surfaces.block.show': {
+    params: {},
+    surface: 'button',
+    context: 'Button in the interface-updated notice that scrolls to the owner block of the updated A2UI surface',
+  },
+  'surfaces.block.updated': {
+    params: {},
+    surface: 'notice',
+    context: 'Notice shown in place of an A2UI block after its surface was updated elsewhere in the conversation',
+  },
+  'surfaces.chart.label': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible fallback name of the A2UI chart SVG when the chart title is empty',
+  },
+  'surfaces.chart.noData': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state text of the Sunshinex A2UI chart component when categories or series are missing',
+  },
+  'surfaces.chart.series': {
+    params: {},
+    surface: 'label',
+    context: 'Legend fallback name of an A2UI chart series whose name is empty',
+  },
+  'surfaces.host.actionsUnavailable': {
+    params: {},
+    surface: 'error',
+    context: 'Error thrown when an A2UI surface submits an action through the default read-only surface host bridge',
+  },
+  'surfaces.input.filterOptions': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible label of the filter input in an A2UI choice picker',
+  },
+  'surfaces.input.readOnlyActions': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip on an A2UI button disabled because the surface host is in read-only mode',
+  },
+  'surfaces.layout.details': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the modal dialog opened by the A2UI modal layout component',
+  },
+  'surfaces.mcpApp.confirmDownload': {
+    params: {},
+    surface: 'description',
+    context: 'MCP App host browser confirm prompt shown before letting the embedded interactive app download a file',
+  },
+  'surfaces.mcpApp.loadFailed': {
+    params: {},
+    surface: 'error',
+    context: 'MCP App host inline error fallback when the interactive app resource fails to load and the plain text tool result is shown instead',
+  },
+  'surfaces.mcpApp.loading': {
+    params: {},
+    surface: 'notice',
+    context: 'Loading placeholder text while an MCP App host is fetching its resource or its lazy chunk (McpAppHost and McpAppBlock Suspense fallback)',
+  },
+  'surfaces.mcpApp.timeout': {
+    params: {},
+    surface: 'error',
+    context: 'MCP App host error text when the embedded interactive app does not finish initialization within the timeout',
+  },
+  'surfaces.mcpApp.title': {
+    params: {},
+    surface: 'label',
+    context: 'Title / accessible name of the iframe that hosts an embedded MCP App',
+  },
+  'surfaces.media.icon': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible fallback label of an A2UI icon component when no icon name is provided',
+  },
+  'surfaces.media.unsupportedUrl': {
+    params: {},
+    surface: 'error',
+    context: 'Error shown by the A2UI video and audio components when the provided media URL is not http(s)',
+  },
+  'surfaces.render.failed': {
+    params: {},
+    surface: 'error',
+    context: 'Error fallback shown when an A2UI interface cannot be parsed or rendered (A2uiBlock fallback and SurfaceHost error boundary)',
+  },
+  'surfaces.render.loading': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the A2UI surface loading spinner while streamed interface content is pending',
+  },
+  'surfaces.table.noRows': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state text in the A2UI read-only table body when no rows are bound',
   },
 });

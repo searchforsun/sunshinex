@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { SessionRow, WorkspaceRow } from '../connection';
-import { msg, t, useLanguage } from '../i18n';
+import { msg, useLanguage } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { isRemoteExpose } from '../ui-util';
 import { Archive, ChevronRight, Cloud, Folder, FolderOpen, FolderTree, MoreHorizontal, Settings, SquarePen, Trash2, X } from 'lucide-react';
@@ -510,8 +510,8 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
             closeButton={false}
           >
             <div className="sx-turn-confirm-body sx-remove-body">
-              <p className="sx-remove-lead">{t(`Remove "${removeDlg.name}" from the left project list?`, `将「${removeDlg.name}」从左侧项目列表中移除？`)}</p>
-              <div className="sx-remove-options" role="radiogroup" aria-label={t('Removal mode', '移除方式')}>
+              <p className="sx-remove-lead">{msg('sidebar.projects.removeLeftAsk', { name: removeDlg.name })}</p>
+              <div className="sx-remove-options" role="radiogroup" aria-label={msg('sidebar.projects.removalMode')}>
                 <label className={`sx-remove-option${removeDlg.deleteSessions ? '' : ' selected'}`}>
                   <input
                     type="radio"
@@ -521,12 +521,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                     onChange={() => setRemoveDlg({ ...removeDlg, deleteSessions: false })}
                   />
                   <span className="sx-remove-option-body">
-                    <span className="sx-remove-option-title">{t('Remove from sidebar only', '仅从侧栏移除')}</span>
+                    <span className="sx-remove-option-title">{msg('sidebar.projects.removeSidebarOnly')}</span>
                     <span className="sx-remove-option-desc">
-                      {t(
-                        'Hides the project from the left project list. The project folder and all sessions are kept, and the project stays available in the project selector; re-adding it restores the sidebar entry and every session.',
-                        '只从左侧项目列表隐藏，不删除项目文件夹或任何会话。项目仍可在项目下拉中选用，重新添加即可恢复侧栏显示和全部会话。',
-                      )}
+                      {msg('sidebar.projects.removeSidebarOnlyDesc')}
                     </span>
                   </span>
                 </label>
@@ -539,12 +536,9 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                     onChange={() => setRemoveDlg({ ...removeDlg, deleteSessions: true })}
                   />
                   <span className="sx-remove-option-body">
-                    <span className="sx-remove-option-title">{t('Remove and permanently delete all sessions', '移除并永久删除全部会话')}</span>
+                    <span className="sx-remove-option-title">{msg('sidebar.projects.removeDeleteAllSessions')}</span>
                     <span className="sx-remove-option-desc">
-                      {t(
-                        'Removes the project from the left list and permanently deletes every session in it — this cannot be undone. The project folder itself is untouched, and re-adding it later starts with no sessions.',
-                        '从左侧列表移除项目，并永久删除该项目的全部会话记录，删除后无法恢复。项目文件夹本身不受影响，之后重新添加只会得到一个空项目。',
-                      )}
+                      {msg('sidebar.projects.removeDeleteAllSessionsDesc')}
                     </span>
                   </span>
                 </label>
@@ -574,7 +568,7 @@ export const ProjectsSection = memo(function ProjectsSection(props: ProjectsSect
                 }}
               >
                 <BusyContent busy={removeBusy}>
-                  {removeDlg.deleteSessions ? msg('sidebar.projects.removeAndDelete') : t('Remove only', '仅移除')}
+                  {removeDlg.deleteSessions ? msg('sidebar.projects.removeAndDelete') : msg('sidebar.projects.removeOnly')}
                 </BusyContent>
               </button>
             </div>

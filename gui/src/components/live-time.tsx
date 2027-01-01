@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /**
  * 会话行右侧计时文案：生命周期事件（开始/结束/暂停/失败）时刻显示「刚刚」，
@@ -9,17 +9,17 @@ import { t } from '../i18n';
 export function liveElapsed(ts: number, now: number): string {
   if (!Number.isFinite(ts) || ts <= 0) return '';
   const diff = Math.max(0, now - ts);
-  if (diff < 60_000) return t('now', '刚刚'); // <1分钟不显秒(2026-12-27 用户裁定「一分钟内显示成刚刚」)
+  if (diff < 60_000) return msg('app.util.now'); // <1分钟不显秒(2026-12-27 用户裁定「一分钟内显示成刚刚」)
   if (diff < 3_600_000) {
     const m = Math.floor(diff / 60_000);
-    return t(`${m}m`, `${m}分钟`);
+    return msg('app.util.minutes', { n: m });
   }
   if (diff < 86_400_000) {
     const h = Math.floor(diff / 3_600_000);
-    return t(`${h}h`, `${h}小时`);
+    return msg('app.util.hours', { n: h });
   }
   const d = Math.floor(diff / 86_400_000);
-  return t(`${d}d`, `${d}天`);
+  return msg('app.util.days', { n: d });
 }
 
 /** 表格/列表行时间格：只在文案跨秒/跨分/跨时/跨天时更新自身，不牵动整张列表 */

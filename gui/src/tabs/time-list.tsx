@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /**
  * 侧栏列表页共用件：日期分组 / 搜索过滤 / 搜索输入框。
@@ -53,13 +53,13 @@ export function groupByDate<T>(items: readonly T[], tsOf: (item: T) => number, n
   const buckets = new Map<string, { key: string; label: string; sort: number; items: T[] }>();
   for (const row of rows) {
     let key = 'undated';
-    let label = t('Undated', '未标注日期');
+    let label = msg('tabs.time.undated');
     let sort = -Infinity;
     if (Number.isFinite(row.ts) && row.ts > 0) {
       const d = new Date(row.ts);
       if (!Number.isNaN(d.getTime())) {
         key = keyOfDate(d);
-        label = key === todayKey ? t('Today', '今天') : key === yesterdayKey ? t('Yesterday', '昨天') : key;
+        label = key === todayKey ? msg('tabs.time.today') : key === yesterdayKey ? msg('tabs.time.yesterday') : key;
         sort = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
       }
     }
@@ -94,7 +94,7 @@ export function ListSearchInput({ value, onChange, placeholder, ariaLabel }: {
           }}
         />
         {value !== '' && (
-          <button type="button" aria-label={t('Clear search', '清除搜索')} onClick={() => onChange('')}>
+          <button type="button" aria-label={msg('tabs.common.clearSearch')} onClick={() => onChange('')}>
             <X size={14} strokeWidth={1.75} />
           </button>
         )}

@@ -159,10 +159,14 @@ function assertOnlyShrinks(measured: Record<string, number>, allowlist: Record<s
   );
 }
 
-/** 实测摸底 allowlist（2026-12-26 Task 6）：迁移位点即删键/下调，只减不增 */
+/** 实测摸底 allowlist（2026-12-26 Task 6）：迁移位点即删键/下调，只减不增
+ *  （merge dev1 补迁后刷新：/init /goal /scheduler /agent-team /swarm 与 goal 终态回执已铸 noticeUser sidecar；
+ *   新增条目仅动态正文/结构化标记帧：goalIteration 标记 notice、ACP 协议动态正文） */
 const ALLOW_EVENT_SITES: Readonly<Record<string, number>> = {
   'src/serve/session-wake.ts': 1, // pumpWakeNoticeOn 唤醒落链 notice（P4 批面迁移）
-  'src/serve/session.ts': 1, // run 收束 error 事件（动态正文透传）
+  'src/serve/session.ts': 2, // run 收束 error 事件（动态正文透传）+ goalIteration 标记帧（text 空，结构化载荷非文案）
+  'src/harness/external-agents/acp/session.ts': 1, // ACP worktree-kept 动态路径正文透传（kept 串来自 settle 回调）
+  'src/harness/external-agents/acp/updates.ts': 3, // ACP plan 更新动态正文（planText/content 来自外部智能体）。注：acp.elicitation.completed 与 acp.session.exited 两模板已铸 sidecar（dev1 合并补迁）
 };
 const ALLOW_CAPTURE_SITES: Readonly<Record<string, number>> = {
   'src/serve/session-commands.ts': 1, // /context 整块回执直文捕获（整块映射=contextBlockZh 单点,无词库键;其余全部已迁 noticeUser 铸造——/compact 两位点 Task 1、/plan 五位点 Task 2、/status 三分支+archive 八位点+skills-rm 三位点+群/删除族 Task 4）

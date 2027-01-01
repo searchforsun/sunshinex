@@ -1,6 +1,6 @@
 import { ENTITY_TOKEN_PAD } from '../components/entity-ref';
 import type { EntityRef } from '../components/entity-ref';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 export type CreatorTarget =
   | 'skills' | 'agents' | 'teams' | 'mcp' | 'plugins' | 'external-agents'
@@ -38,8 +38,8 @@ export function settingsCreateExample(target: CreatorTarget): string {
   return creatorToken(target);
 }
 /** 「在会话中解决」预填提示词：对应技能 token 开头 + 报错原文 + 简短排查说明。文案给用户看（输入框
- *  预填、发送前可编辑）——按当前界面语言 t() 求值，不用提示词单语口径 */
+ *  预填、发送前可编辑）——按当前界面语言 msg() 求值，不用提示词单语口径 */
 export function resolveInChatPrompt(target: CreatorTarget, errorText: string): string {
-  const ask = t('Please look into this error and help me fix it.', '请排查并解决这个报错。');
+  const ask = msg('settings.createInChat.resolvePrompt');
   return `${creatorToken(target)}\n${errorText}\n${ask}`;
 }

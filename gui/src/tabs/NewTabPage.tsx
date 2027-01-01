@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FileText, Globe, Terminal } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { artifactKey, artifactKindLabel, artifactTitleOf, type Artifact, type ArtifactRow } from '../artifacts';
 import type { Connection } from '../connection';
 import { TAB_ICONS, tabEntry } from './registry';
@@ -63,8 +63,8 @@ export function NewTabPage(props: NewTabPageProps): JSX.Element {
   return (
     <div className="sx-newtab">
       <div className="sx-newtab-inner">
-        <section className="sx-newtab-section" aria-label={t('Open', '打开')}>
-          <h2 className="sx-newtab-heading">{t('Open', '打开')}</h2>
+        <section className="sx-newtab-section" aria-label={msg('common.action.open')}>
+          <h2 className="sx-newtab-heading">{msg('common.action.open')}</h2>
           {groups.map((group) => (
             <div className="sx-newtab-group" key={group.id}>
               <h3 className="sx-newtab-group-title">{group.title}</h3>
@@ -90,7 +90,7 @@ export function NewTabPage(props: NewTabPageProps): JSX.Element {
                         </span>
                       </span>
                       <span className="sx-newtab-open" aria-hidden="true">
-                        {t('Open', '打开')}
+                        {msg('common.action.open')}
                       </span>
                     </button>
                   );
@@ -100,11 +100,11 @@ export function NewTabPage(props: NewTabPageProps): JSX.Element {
           ))}
         </section>
         {(recentWeb.length > 0 || recentFiles.length > 0 || recentArtifacts.length > 0) && (
-          <section className="sx-newtab-section sx-newtab-recents" aria-label={t('Recent', '最近打开')}>
-            <h2 className="sx-newtab-heading">{t('Recent', '最近打开')}</h2>
+          <section className="sx-newtab-section sx-newtab-recents" aria-label={msg('tabs.newtab.recent')}>
+            <h2 className="sx-newtab-heading">{msg('tabs.newtab.recent')}</h2>
             {recentWeb.length > 0 && (
               <div className="sx-newtab-group">
-                <h3 className="sx-newtab-group-title">{t('Web pages', '最近网页')}</h3>
+                <h3 className="sx-newtab-group-title">{msg('tabs.newtab.recentWeb')}</h3>
                 <div className="sx-newtab-grid">
                   {recentWeb.map((item) => (
                     <button
@@ -141,7 +141,7 @@ export function NewTabPage(props: NewTabPageProps): JSX.Element {
             )}
             {recentFiles.length > 0 && (
               <div className="sx-newtab-group">
-                <h3 className="sx-newtab-group-title">{t('Files', '最近文件')}</h3>
+                <h3 className="sx-newtab-group-title">{msg('tabs.newtab.recentFiles')}</h3>
                 <div className="sx-newtab-grid">
                   {recentFiles.map((item) => (
                     <button
@@ -170,7 +170,7 @@ export function NewTabPage(props: NewTabPageProps): JSX.Element {
             )}
             {recentArtifacts.length > 0 && (
               <div className="sx-newtab-group">
-                <h3 className="sx-newtab-group-title">{t('Artifacts', '最近产物')}</h3>
+                <h3 className="sx-newtab-group-title">{msg('tabs.newtab.recentArtifacts')}</h3>
                 <div className="sx-newtab-grid">
                   {recentArtifacts.map((a) => {
                     const name = artifactTitleOf(a);

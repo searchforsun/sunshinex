@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 import { Select } from '../components/controls';
 import { TipButton } from '../pages/chat/RunFooter';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { withMinSpin } from '../ui-util';
 import type { ExternalSessionOpBody, ExternalSessionView } from '../connection-types';
 
@@ -80,7 +80,7 @@ export function ExternalAgentStrip({
       )}
       <TipButton
         label={`stop external ${view.key}`}
-        tip={t('Stop', '停止')}
+        tip={msg('expose.action.stop')}
         busy={busy}
         icon={<Square size={14} strokeWidth={2} aria-hidden="true" />}
         onClick={() => run({ action: 'cancel', key: view.key })}
@@ -92,7 +92,7 @@ export function ExternalAgentStrip({
           <input
             className="ext-strip-prompt"
             aria-label={`prompt ${view.key}`}
-            placeholder={t('Message...', '发消息...')}
+            placeholder={msg('tabs.externalStrip.promptPlaceholder')}
             value={text}
             disabled={busy}
             onChange={(e) => setText(e.target.value)}
@@ -105,7 +105,7 @@ export function ExternalAgentStrip({
           />
           <TipButton
             label={`send prompt ${view.key}`}
-            tip={t('Send', '发送')}
+            tip={msg('common.action.send')}
             busy={busy}
             icon={<ArrowUp size={14} strokeWidth={2} aria-hidden="true" />}
             onClick={sendPrompt}

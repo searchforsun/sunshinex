@@ -32,6 +32,21 @@ export const promptMessages = defineMessages({
     surface: 'label',
     context: 'Prompt policies pane toolbar search input placeholder',
   },
+  'prompt.slot.agent-team-guide.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the /agent-team recipe guide strategy (mirrors harness PROMPT_SLOTS registry verbatim; dev1 merge)',
+  },
+  'prompt.slot.scheduler-guide.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the /scheduler task recipe guide strategy (mirrors harness PROMPT_SLOTS registry verbatim; dev1 merge)',
+  },
+  'prompt.slot.swarm-guide.title': {
+    params: {},
+    surface: 'label',
+    context: 'Prompt slot title for the /swarm recipe guide strategy (mirrors harness PROMPT_SLOTS registry verbatim; dev1 merge)',
+  },
   'prompt.status.loading': {
     params: {},
     surface: 'notice',
@@ -72,6 +87,11 @@ export const promptMessages = defineMessages({
     surface: 'label',
     context: 'Prompt slot title for the Sunx orchestration strategy (word-library source read by harness PROMPT_SLOTS registry via entryTexts)',
   },
+  'prompt.strategy.agent-team-guide.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt policies pane one-line description for the agent-team-guide slot',
+  },
   'prompt.strategy.compaction.description': {
     params: {},
     surface: 'description',
@@ -102,9 +122,19 @@ export const promptMessages = defineMessages({
     surface: 'description',
     context: 'Prompt slot one-line description for the plan document structure strategy',
   },
+  'prompt.strategy.scheduler-guide.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt policies pane one-line description for the scheduler-guide slot',
+  },
   'prompt.strategy.sunx-strategy.description': {
     params: {},
     surface: 'description',
     context: 'Prompt slot one-line description for the Sunx orchestration strategy',
+  },
+  'prompt.strategy.swarm-guide.description': {
+    params: {},
+    surface: 'description',
+    context: 'Prompt policies pane one-line description for the swarm-guide slot',
   },
 });

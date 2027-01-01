@@ -392,12 +392,12 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
   // 任务配方（协议外壳+策略槽正文）经 submit recipe 选项以链尾 note 入链，模型在主链用既有工具面
   // 完成工作；用户气泡/转录=命令行本身（runCommand 已落命令行 user 条,submit 恒 userEntry:false
   // 防裸参数再落一条=双气泡,2026-12-27 用户报障;模型链不受影响——指令行走 appendInstructionLine）。
-  // idle 门=任务启动面（IDLE_ONLY）。daemon 回执恒规范英文（渲染面中文归 GUI i18n-notice 模式表，两处同添）
+  // idle 门=任务启动面（IDLE_ONLY）。daemon 回执恒规范英文（词库 en 通道经 userNotice 铸 sidecar 随行，显示面本地化归 renderNoticeText）
   if (cmd === '/init') {
     const arg = line.trim().split(/\s+/).slice(1).join(' ').trim();
     const file = path.join(s.root, 'AGENTS.md');
     const existed = fs.existsSync(file);
-    notice(existed ? 'Analyzing project, updating AGENTS.md' : 'Analyzing project, generating AGENTS.md');
+    noticeUser(existed ? 'notice.init.analyzingUpdate' : 'notice.init.analyzingCreate');
     const recipe = agentsInitGoal(s.root, existed, resolvePromptSlot('init-guide', s.root).body) + (arg !== '' ? `
 
 User directives: ${arg}` : '');
@@ -410,10 +410,10 @@ User directives: ${arg}` : '');
     // 未过项写 deficit 链行回注下轮修正，直至全过或护栏终止（2026-12-26 用户复裁定「不是真的只有提示词」）
     const goal = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (goal === '') {
-      notice('Usage: /goal <goal>. Runs the verify-fix loop until your condition is met. State the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (acceptance criteria: t1=...)');
+      noticeUser('notice.goal.usage');
       return 'ok';
     }
-    notice('Goal started. I will verify the result automatically.');
+    noticeUser('notice.goal.started');
     const r = s.submit(goal, undefined, undefined, undefined, { loop: true, userEntry: false });
     return r.ok ? 'ok' : 'busy';
   }
@@ -421,14 +421,14 @@ User directives: ${arg}` : '');
     if (cmd === '/scheduler' && s.sessionKind === 'sunx') return 'unsupported'; // create_scheduled_task 不在 sunx 工具面
     const arg = line.trim().split(/\s+/).slice(1).join(' ').trim();
     if (arg === '') {
-      notice(cmd === '/scheduler'
-        ? 'Usage: /scheduler <request>. Creates a scheduled task from your natural-language request'
+      noticeUser(cmd === '/scheduler'
+        ? 'notice.scheduler.usage'
         : cmd === '/agent-team'
-          ? 'Usage: /agent-team <request>. Creates an agent team for your request'
-          : 'Usage: /swarm <task>. Assembles a team and completes the task in collaboration');
+          ? 'notice.agentTeam.usage'
+          : 'notice.swarm.usage');
       return 'ok';
     }
-    notice(cmd === '/scheduler' ? 'Creating scheduled task' : cmd === '/agent-team' ? 'Creating agent team' : 'Assembling team to work the task');
+    noticeUser(cmd === '/scheduler' ? 'notice.scheduler.creating' : cmd === '/agent-team' ? 'notice.agentTeam.creating' : 'notice.swarm.creating');
     const recipe = cmd === '/scheduler'
       ? schedulerGoal(arg, resolvePromptSlot('scheduler-guide', s.root).body)
       : cmd === '/agent-team'

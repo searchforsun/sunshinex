@@ -1,7 +1,7 @@
 import { RunSpinner } from '../../components/run-spinner';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Goal } from 'lucide-react';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import type { GoalRun } from '../../../../src/types';
 import { goalDisplayName, openGoalTab } from '../../goal-focus';
 import { startTitleMarquee } from '../../sidebar/title-marquee';
@@ -63,7 +63,7 @@ export function GoalBanner({ goals }: { readonly goals: readonly GoalRun[] }): J
         type="button"
         className="goal-top-chip"
         data-tip={goal.text}
-        aria-label={t('Goal', '目标')}
+        aria-label={msg('chat.goal.bannerAria')}
         onClick={() => openGoalTab({ goalId: goal.id })}
       >
         {running ? (

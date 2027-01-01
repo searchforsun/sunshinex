@@ -1339,14 +1339,14 @@ ${current ?? ''}`;
           }
           goalRecord.endedAt = now;
           this.emitGoalFrame();
-          const text = goalRecord.status === 'done'
-            ? 'Goal completed. All checks passed.'
+          const goalNotice = userNotice(goalRecord.status === 'done'
+            ? 'notice.goal.completed'
             : goalRecord.status === 'paused'
-              ? 'Goal paused. You can continue it anytime.'
+              ? 'notice.goal.paused'
               : goalRecord.status === 'ended'
-                ? 'Goal ended'
-                : 'Goal not completed';
-          this.pump({ type: 'notice', text, ts: now });
+                ? 'notice.goal.ended'
+                : 'notice.goal.notCompleted');
+          this.pump({ type: 'notice', text: goalNotice.text, i18n: goalNotice.i18n, ts: now });
         };
         return this.runtimeImpl
           .runLoop(goal, {

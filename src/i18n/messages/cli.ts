@@ -15,6 +15,21 @@ export const cliMessages = defineMessages({
     surface: 'cli',
     context: 'Fail-fast error thrown by assertValidFlagValues when a session flag has an invalid value; keys is the comma-joined list of offending flags with their raw values',
   },
+  'cli.permissions.addOk': {
+    params: { list: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'permissions add success receipt; list is the permission list name (deny/allow/additionalDirs/additionalHosts) and scope the effective settings scope (global/project) (zh wording differs per direction, hence two keys)',
+  },
+  'cli.permissions.removeOk': {
+    params: { list: 'string', scope: 'string' },
+    surface: 'cli',
+    context: 'permissions remove success receipt; list is the permission list name (deny/allow/additionalDirs/additionalHosts) and scope the effective settings scope (global/project) (zh wording differs per direction, hence two keys)',
+  },
+  'cli.permissions.usage': {
+    params: {},
+    surface: 'cli',
+    context: 'Full permissions CLI usage line printed to stderr on a usage error (human path)',
+  },
   'cli.usage.text': {
     params: { languages: 'string' },
     surface: 'cli',

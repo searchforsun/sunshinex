@@ -6,6 +6,11 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Settings path row pick button title prefix followed by the row key',
   },
+  'settings.action.browseExecutable': {
+    params: {},
+    surface: 'label',
+    context: 'Shell path row pick menu item that opens a file dialog to choose another executable',
+  },
   'settings.action.chooseFile': {
     params: {},
     surface: 'label',
@@ -377,6 +382,11 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Code theme name suffix for cross-polarity light variants shown on dark mode',
+  },
+  'settings.createInChat.resolvePrompt': {
+    params: {},
+    surface: 'label',
+    context: 'Closing request line prefilled into the composer by the resolve-in-chat action',
   },
   'settings.effort.high': {
     params: {},
@@ -1226,24 +1236,24 @@ export const settingsMessages = defineMessages({
     context: 'Color theme preset name',
   },
   'settings.permissions.aria.add': {
-    params: { level: 'string', list: 'string' },
+    params: { list: 'string' },
     surface: 'label',
-    context: 'Permissions pane add-row input accessible name; list is the permission list key and level the scope column',
+    context: 'Permissions pane add-row input accessible name; list is the permission list key',
   },
   'settings.permissions.aria.addChip': {
-    params: { level: 'string', list: 'string' },
+    params: { list: 'string' },
     surface: 'label',
-    context: 'Permissions pane add-row submit button accessible name; list is the permission list key and level the scope column',
+    context: 'Permissions pane add-row submit button accessible name; list is the permission list key',
   },
   'settings.permissions.aria.browse': {
-    params: { level: 'string', list: 'string' },
+    params: { list: 'string' },
     surface: 'label',
-    context: 'Permissions pane trusted-directories browse button accessible name; list is the permission list key and level the scope column',
+    context: 'Permissions pane trusted-directories browse button accessible name; list is the permission list key',
   },
   'settings.permissions.aria.remove': {
-    params: { level: 'string', list: 'string', value: 'string' },
+    params: { list: 'string', value: 'string' },
     surface: 'label',
-    context: 'Permissions pane chip remove button accessible name naming the list, scope column and rule value',
+    context: 'Permissions pane chip remove button accessible name naming the list and rule value',
   },
   'settings.permissions.list.additionalDirs': {
     params: {},
@@ -1265,6 +1275,36 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Permissions pane deny list label carrying the rule kind name',
   },
+  'settings.permissions.mode.acceptEdits.desc': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane reference row describing the workspace-edits permission mode',
+  },
+  'settings.permissions.mode.fullAccess.desc': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane reference row describing the full-access permission mode',
+  },
+  'settings.permissions.mode.plan.desc': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane reference row describing the plan permission mode',
+  },
+  'settings.permissions.mode.readOnly.desc': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane reference row describing the read-only permission mode',
+  },
+  'settings.permissions.modes.desc': {
+    params: {},
+    surface: 'description',
+    context: 'Permissions pane permission-modes card description noting modes are chosen in the chat composer',
+  },
+  'settings.permissions.modes.title': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane permission-modes card heading and aria-label',
+  },
   'settings.permissions.note.evaluation': {
     params: {},
     surface: 'description',
@@ -1279,6 +1319,11 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Permissions pane rule input placeholder with the Tool(specifier) form example',
+  },
+  'settings.permissions.rules.title': {
+    params: {},
+    surface: 'label',
+    context: 'Permissions pane rules-and-folders card heading and aria-label',
   },
   'settings.permissions.state.empty': {
     params: {},
@@ -1445,6 +1490,16 @@ export const settingsMessages = defineMessages({
     context: 'Appearance row label and one-sentence description for the UI font preset',
     needsDescription: true,
   },
+  'settings.row.inputSuggestions': {
+    params: {},
+    surface: 'label',
+    context: 'Settings functionality row label for composer input suggestions',
+  },
+  'settings.row.inputSuggestionsDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Settings functionality row description for composer input suggestions',
+  },
   'settings.row.palette': {
     params: {},
     surface: 'label',
@@ -1465,6 +1520,16 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Appearance row label and one-sentence description for the session info hover card switch',
     needsDescription: true,
+  },
+  'settings.row.spinner': {
+    params: {},
+    surface: 'label',
+    context: 'Appearance settings row label for the running indicator animation preset',
+  },
+  'settings.row.spinnerDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Appearance settings row description under the running indicator label',
   },
   'settings.row.theme': {
     params: {},
@@ -1515,6 +1580,76 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Settings scope select synthetic row for the cross-project view',
+  },
+  'settings.search.spinnerDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Settings search index description for the appearance running indicator row',
+  },
+  'settings.securityFences.applies': {
+    params: {},
+    surface: 'description',
+    context: 'Safety fences card description in the permissions pane explaining which permission modes the switches apply to',
+  },
+  'settings.securityFences.current': {
+    params: { name: 'string' },
+    surface: 'label',
+    context: 'Isolation select auto option description showing the currently effective isolation backend; name is its display label',
+  },
+  'settings.securityFences.envOverride': {
+    params: {},
+    surface: 'label',
+    context: 'Tooltip on a safety fence control whose value is overridden by an environment variable',
+  },
+  'settings.securityFences.isolation.auto': {
+    params: {},
+    surface: 'label',
+    context: 'Isolation select option for automatic backend detection in the safety fences card',
+  },
+  'settings.securityFences.isolation.container': {
+    params: {},
+    surface: 'label',
+    context: 'Effective isolation backend display name for the container backend',
+  },
+  'settings.securityFences.isolation.host': {
+    params: {},
+    surface: 'label',
+    context: 'Isolation select option and effective backend display name for running on the host without isolation',
+  },
+  'settings.securityFences.isolation.hostDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Isolation select option description for running on the host without isolation',
+  },
+  'settings.securityFences.isolation.landlock': {
+    params: {},
+    surface: 'label',
+    context: 'Isolation select option and effective backend display name for the Landlock backend',
+  },
+  'settings.securityFences.isolation.landlockDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Isolation select option description for the Landlock backend',
+  },
+  'settings.securityFences.isolation.seatbelt': {
+    params: {},
+    surface: 'label',
+    context: 'Isolation select option and effective backend display name for the Seatbelt backend',
+  },
+  'settings.securityFences.isolation.seatbeltDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Isolation select option description for the Seatbelt backend',
+  },
+  'settings.securityFences.isolationLocked': {
+    params: {},
+    surface: 'label',
+    context: 'Isolation select tooltip while the command sandbox switch is off and keeps isolation disabled',
+  },
+  'settings.securityFences.unavailable': {
+    params: { value: 'string' },
+    surface: 'label',
+    context: 'Isolation select option for the currently configured backend that this system does not support; value is the backend id',
   },
   'settings.skills.aria.load': {
     params: { id: 'string' },
@@ -1625,6 +1760,66 @@ export const settingsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Source badge label for a user-level plugin',
+  },
+  'settings.spinnerPreset.dualring': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: dual counter-rotating rings',
+  },
+  'settings.spinnerPreset.globe': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: wireframe globe',
+  },
+  'settings.spinnerPreset.gyro': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: three-axis gyroscope ring',
+  },
+  'settings.spinnerPreset.hexagram': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: overlapping triangles',
+  },
+  'settings.spinnerPreset.matrix': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: dot matrix lattice',
+  },
+  'settings.spinnerPreset.particles': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: particles pulled to center',
+  },
+  'settings.spinnerPreset.pulse': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: energy pulse ring',
+  },
+  'settings.spinnerPreset.ring': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: ring',
+  },
+  'settings.spinnerPreset.spiral': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: data spiral',
+  },
+  'settings.spinnerPreset.streak': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: ring light streak',
+  },
+  'settings.spinnerPreset.sunx': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: Sunx product glyph',
+  },
+  'settings.spinnerPreset.trail': {
+    params: {},
+    surface: 'label',
+    context: 'Running indicator preset tile name: aurora trail',
   },
   'settings.status.loading': {
     params: {},

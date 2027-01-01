@@ -1,5 +1,5 @@
 import type { ApprovalDecision, ApprovalRequest, AskUserRequest, AskUserSeam, ModelTier, ReasoningEffort, TodoItem } from '../types';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { formatDuration, formatTokens } from './format';
 import type { ModelSwitcher } from '../model/catalog';
 import type { KernelRuntime, KernelRuntimeOpts } from '../session/runtime';
@@ -274,9 +274,9 @@ export function slashHelp(): string[] {
     msg('tui.help.line.init'),
     msg('tui.help.line.goal'),
     msg('tui.help.line.plan'),
-    t('  /scheduler     create a scheduled task: /scheduler <request>', '  /scheduler     创建定时任务：/scheduler <需求>'),
-    t('  /agent-team    create an agent team: /agent-team <request>', '  /agent-team    创建智能体团队：/agent-team <需求>'),
-    t('  /swarm         assemble a team and complete the task together: /swarm <task>', '  /swarm         组建团队协作完成任务：/swarm <任务>'),
+    msg('tui.help.line.scheduler'),
+    msg('tui.help.line.agent-team'),
+    msg('tui.help.line.swarm'),
     msg('tui.help.line.new'),
     msg('tui.help.line.resume'),
     msg('tui.help.line.rewind'),

@@ -12,7 +12,7 @@ import type {
   RequestPermissionResponse,
   ToolCallUpdate,
 } from '@agentclientprotocol/sdk';
-import { t } from '../../../i18n';
+import { msg } from '../../../i18n';
 import type { AskUserAnswer, AskUserRequest, AskUserSeam } from '../../../types';
 
 export type ApprovalPolicy = 'ask' | 'deny' | 'allow';
@@ -99,7 +99,7 @@ function fieldQuestion(message: string, raw: Record<string, unknown>, key: strin
 async function askText(ask: AskUserSeam, question: string, askedBy: { label: string }): Promise<string | undefined> {
   const answer = await ask({
     question,
-    options: [{ label: t('Enter a value', '输入内容') }, { label: 'Other...' }],
+    options: [{ label: msg('acp.ask.enterValue') }, { label: 'Other...' }],
     customIndex: 1,
     askedBy,
   });
@@ -158,8 +158,8 @@ async function elicitationForm(req: Extract<CreateElicitationRequest, { mode: 'f
       continue;
     }
     if (type === 'boolean') {
-      const yes = t('Yes', '是');
-      const no = t('No', '否');
+      const yes = msg('acp.ask.yes');
+      const no = msg('acp.ask.no');
       const answer = await ask({ question, options: [{ label: yes }, { label: no }], askedBy });
       if (answer.type !== 'selected' || answer.labels.length === 0) return { action: 'cancel' };
       values[key] = answer.labels[0] === yes;
@@ -204,8 +204,8 @@ export async function handleElicitation(req: CreateElicitationRequest, deps: Eli
   }
   if (req.mode === 'url' && 'url' in req && typeof (req as { url?: unknown }).url === 'string') {
     const url = (req as { url: string }).url;
-    const done = t('Done', '已完成');
-    const decline = t('Decline', '拒绝');
+    const done = msg('acp.ask.done');
+    const decline = msg('acp.ask.decline');
     const answer = await deps.ask({
       question: `${req.message}\n${url}`,
       options: [{ label: done }, { label: decline }],

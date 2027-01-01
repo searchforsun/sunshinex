@@ -247,6 +247,11 @@ export const sidebarMessages = defineMessages({
     surface: 'button',
     context: 'Group row directory button that opens the project directory tab',
   },
+  'sidebar.projects.removalMode': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the radio group choosing how a project is removed in the remove-project dialog',
+  },
   'sidebar.projects.remove': {
     params: {},
     surface: 'button',
@@ -272,15 +277,45 @@ export const sidebarMessages = defineMessages({
     surface: 'label',
     context: 'Checkbox label that escalates the remove dialog into a permanent session purge',
   },
+  'sidebar.projects.removeDeleteAllSessions': {
+    params: {},
+    surface: 'label',
+    context: 'Option title of the destructive removal mode in the remove-project dialog',
+  },
+  'sidebar.projects.removeDeleteAllSessionsDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Consequence description under the remove-and-delete-all-sessions option in the remove-project dialog',
+  },
   'sidebar.projects.removeKeep': {
     params: {},
     surface: 'notice',
     context: 'Remove dialog note shown while the delete checkbox is unchecked',
   },
+  'sidebar.projects.removeLeftAsk': {
+    params: { name: 'string' },
+    surface: 'notice',
+    context: 'Lead question of the two-option remove-project dialog in the sidebar project menu',
+  },
   'sidebar.projects.removeNote': {
     params: {},
     surface: 'notice',
     context: 'Remove dialog explainer that removing only hides the project and re-adding restores sessions',
+  },
+  'sidebar.projects.removeOnly': {
+    params: {},
+    surface: 'button',
+    context: 'Confirm button of the remove-project dialog when sessions are kept',
+  },
+  'sidebar.projects.removeSidebarOnly': {
+    params: {},
+    surface: 'label',
+    context: 'Option title of the non-destructive removal mode in the remove-project dialog',
+  },
+  'sidebar.projects.removeSidebarOnlyDesc': {
+    params: {},
+    surface: 'description',
+    context: 'Consequence description under the remove-from-sidebar-only option in the remove-project dialog',
   },
   'sidebar.projects.runningSession': {
     params: {},
@@ -347,6 +382,11 @@ export const sidebarMessages = defineMessages({
     surface: 'label',
     context: 'Schedule row meta countdown in minutes until the next run',
   },
+  'sidebar.search.loadingArtifacts': {
+    params: {},
+    surface: 'notice',
+    context: 'Loading placeholder of the recent artifacts section in the sidebar global search',
+  },
   'sidebar.search.loadingSchedules': {
     params: {},
     surface: 'notice',
@@ -396,6 +436,11 @@ export const sidebarMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Placeholder of the global sidebar search input',
+  },
+  'sidebar.search.recentArtifacts': {
+    params: {},
+    surface: 'label',
+    context: 'Section head for recent artifact hits in the sidebar global search',
   },
   'sidebar.search.scheduledIdle': {
     params: {},

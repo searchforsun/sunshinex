@@ -5,6 +5,62 @@
     "zh"
   ],
   "messages": {
+    "acp.ask.decline": {
+      "en": {
+        "text": "Decline"
+      },
+      "zh": {
+        "text": "拒绝"
+      }
+    },
+    "acp.ask.done": {
+      "en": {
+        "text": "Done"
+      },
+      "zh": {
+        "text": "已完成"
+      }
+    },
+    "acp.ask.enterValue": {
+      "en": {
+        "text": "Enter a value"
+      },
+      "zh": {
+        "text": "输入内容"
+      }
+    },
+    "acp.ask.no": {
+      "en": {
+        "text": "No"
+      },
+      "zh": {
+        "text": "否"
+      }
+    },
+    "acp.ask.yes": {
+      "en": {
+        "text": "Yes"
+      },
+      "zh": {
+        "text": "是"
+      }
+    },
+    "acp.elicitation.completed": {
+      "en": {
+        "text": "Elicitation {id} completed"
+      },
+      "zh": {
+        "text": "补充信息请求 {id} 已完成"
+      }
+    },
+    "acp.session.exited": {
+      "en": {
+        "text": "external agent \"{id}\" session process exited (code {code})"
+      },
+      "zh": {
+        "text": "外置智能体 \"{id}\" 会话进程已退出（code {code}）"
+      }
+    },
     "agent.action.filterExecutors": {
       "en": {
         "text": "Filter executors"
@@ -61,12 +117,28 @@
         "text": "跟随主对话"
       }
     },
+    "agent.external.action.addConfig": {
+      "en": {
+        "text": "+ Add config"
+      },
+      "zh": {
+        "text": "+ 新增配置"
+      }
+    },
     "agent.external.action.addEnv": {
       "en": {
         "text": "+ Add env"
       },
       "zh": {
         "text": "+ 新增环境变量"
+      }
+    },
+    "agent.external.action.initialize": {
+      "en": {
+        "text": "Initialize"
+      },
+      "zh": {
+        "text": "初始化"
       }
     },
     "agent.external.aria.add": {
@@ -85,6 +157,14 @@
         "text": "自定义外置智能体"
       }
     },
+    "agent.external.aria.initialize": {
+      "en": {
+        "text": "Initialize {name}"
+      },
+      "zh": {
+        "text": "初始化 {name}"
+      }
+    },
     "agent.external.aria.test": {
       "en": {
         "text": "Test {name}"
@@ -101,6 +181,14 @@
         "text": "须选择预置或填写 command"
       }
     },
+    "agent.external.error.unknownPreset": {
+      "en": {
+        "text": "Unknown preset"
+      },
+      "zh": {
+        "text": "未知预置"
+      }
+    },
     "agent.external.field.approval": {
       "en": {
         "text": "Approval"
@@ -115,6 +203,22 @@
       },
       "zh": {
         "text": "参数"
+      }
+    },
+    "agent.external.field.config": {
+      "en": {
+        "text": "Config"
+      },
+      "zh": {
+        "text": "配置"
+      }
+    },
+    "agent.external.field.configKey": {
+      "en": {
+        "text": "Config key"
+      },
+      "zh": {
+        "text": "配置键"
       }
     },
     "agent.external.field.dialect": {
@@ -149,12 +253,36 @@
         "text": "变量值"
       }
     },
-    "agent.external.hint.descriptionPlaceholder": {
+    "agent.external.field.valueType": {
       "en": {
-        "text": "One-line usage for the model to pick instances"
+        "text": "Value type"
       },
       "zh": {
-        "text": "一句话用途,供模型选实例"
+        "text": "值类型"
+      }
+    },
+    "agent.external.hint.acpSessionDefault": {
+      "en": {
+        "text": "ACP session default"
+      },
+      "zh": {
+        "text": "ACP 会话默认"
+      }
+    },
+    "agent.external.hint.acpSessionOptions": {
+      "en": {
+        "text": "ACP session options"
+      },
+      "zh": {
+        "text": "ACP 会话选项"
+      }
+    },
+    "agent.external.hint.descriptionPlaceholder": {
+      "en": {
+        "text": "One-line usage for the model to pick this agent"
+      },
+      "zh": {
+        "text": "一句话用途，供模型选择"
       }
     },
     "agent.external.hint.idFormat": {
@@ -165,6 +293,22 @@
         "text": "id 须匹配 /^[A-Za-z0-9][A-Za-z0-9_-]*$/"
       }
     },
+    "agent.external.hint.initialize": {
+      "en": {
+        "text": "Initialize — and pull the latest version from the ACP Registry"
+      },
+      "zh": {
+        "text": "初始化——并从 ACP Registry 拉取最新版本"
+      }
+    },
+    "agent.external.initialize.ok": {
+      "en": {
+        "text": "Initialized — ready to dispatch"
+      },
+      "zh": {
+        "text": "已初始化，可派发"
+      }
+    },
     "agent.external.label.custom": {
       "en": {
         "text": "Custom"
@@ -173,12 +317,36 @@
         "text": "自定义"
       }
     },
+    "agent.external.modal.configure": {
+      "en": {
+        "text": "Configure {name}"
+      },
+      "zh": {
+        "text": "配置 {name}"
+      }
+    },
     "agent.external.modal.new": {
       "en": {
         "text": "New external agent"
       },
       "zh": {
         "text": "新增外置智能体"
+      }
+    },
+    "agent.external.option.boolean": {
+      "en": {
+        "text": "Boolean"
+      },
+      "zh": {
+        "text": "布尔"
+      }
+    },
+    "agent.external.option.text": {
+      "en": {
+        "text": "Text"
+      },
+      "zh": {
+        "text": "文本"
       }
     },
     "agent.external.probe.ok": {
@@ -223,10 +391,10 @@
     },
     "agent.external.status.loading": {
       "en": {
-        "text": "Loading external agents…"
+        "text": "Loading external agents..."
       },
       "zh": {
-        "text": "加载外置智能体清单…"
+        "text": "加载外置智能体清单..."
       }
     },
     "agent.external.status.notProbed": {
@@ -367,10 +535,10 @@
     },
     "agent.status.loading": {
       "en": {
-        "text": "Loading agents…"
+        "text": "Loading agents..."
       },
       "zh": {
-        "text": "加载智能体清单…"
+        "text": "加载智能体清单..."
       }
     },
     "agent.status.noCustom": {
@@ -395,6 +563,30 @@
       },
       "zh": {
         "text": "被项目遮蔽"
+      }
+    },
+    "app.actionError.copy": {
+      "en": {
+        "text": "Copy error"
+      },
+      "zh": {
+        "text": "复制报错"
+      }
+    },
+    "app.actionError.resolveInChat": {
+      "en": {
+        "text": "Resolve in chat"
+      },
+      "zh": {
+        "text": "在会话中解决"
+      }
+    },
+    "app.actionError.title": {
+      "en": {
+        "text": "Operation failed"
+      },
+      "zh": {
+        "text": "操作失败"
       }
     },
     "app.block.collapse": {
@@ -471,10 +663,10 @@
     },
     "app.conn.connecting": {
       "en": {
-        "text": "Connecting to server…"
+        "text": "Connecting to server..."
       },
       "zh": {
-        "text": "正在连接服务器…"
+        "text": "正在连接服务器..."
       }
     },
     "app.conn.fetchFailed": {
@@ -487,10 +679,10 @@
     },
     "app.conn.reconnecting": {
       "en": {
-        "text": "Connection lost — reconnecting…"
+        "text": "Connection lost — reconnecting..."
       },
       "zh": {
-        "text": "连接断开，正在重连…"
+        "text": "连接断开，正在重连..."
       }
     },
     "app.editor.expandAria": {
@@ -735,10 +927,10 @@
     },
     "app.shell.connecting": {
       "en": {
-        "text": "Connecting…"
+        "text": "Connecting..."
       },
       "zh": {
-        "text": "连接装配中…"
+        "text": "连接装配中..."
       }
     },
     "app.shell.openSidePanel": {
@@ -933,6 +1125,14 @@
         "text": "文档"
       }
     },
+    "artifacts.kind.file": {
+      "en": {
+        "text": "File"
+      },
+      "zh": {
+        "text": "文件"
+      }
+    },
     "artifacts.kind.slides": {
       "en": {
         "text": "Slides"
@@ -971,6 +1171,22 @@
       },
       "zh": {
         "text": "助手产出的文件和链接会显示在这里。"
+      }
+    },
+    "artifacts.page.noMatch": {
+      "en": {
+        "text": "No matching artifacts"
+      },
+      "zh": {
+        "text": "无匹配产物"
+      }
+    },
+    "artifacts.page.search": {
+      "en": {
+        "text": "Search artifacts"
+      },
+      "zh": {
+        "text": "搜索产物"
       }
     },
     "artifacts.strip.all": {
@@ -1095,10 +1311,10 @@
     },
     "channel.action.deleting": {
       "en": {
-        "text": "Deleting…"
+        "text": "Deleting..."
       },
       "zh": {
-        "text": "删除中…"
+        "text": "删除中..."
       }
     },
     "channel.action.insertCharter": {
@@ -1479,10 +1695,10 @@
     },
     "channel.field.platformPlaceholder": {
       "en": {
-        "text": "Choose a platform…"
+        "text": "Choose a platform..."
       },
       "zh": {
-        "text": "选择平台…"
+        "text": "选择平台..."
       }
     },
     "channel.field.secretPlaceholder": {
@@ -1687,10 +1903,10 @@
     },
     "channel.perms.checking": {
       "en": {
-        "text": "Checking permissions…"
+        "text": "Checking permissions..."
       },
       "zh": {
-        "text": "正在检测权限…"
+        "text": "正在检测权限..."
       }
     },
     "channel.perms.granted": {
@@ -1839,10 +2055,10 @@
     },
     "channel.qc.generating": {
       "en": {
-        "text": "Generating QR code…"
+        "text": "Generating QR code..."
       },
       "zh": {
-        "text": "正在生成二维码…"
+        "text": "正在生成二维码..."
       }
     },
     "channel.qc.qrLabel": {
@@ -1871,10 +2087,10 @@
     },
     "channel.qc.success": {
       "en": {
-        "text": "App created — connecting…"
+        "text": "App created — connecting..."
       },
       "zh": {
-        "text": "应用已创建，正在连接…"
+        "text": "应用已创建，正在连接..."
       }
     },
     "channel.qc.tryAgain": {
@@ -1919,10 +2135,10 @@
     },
     "channel.status.loading": {
       "en": {
-        "text": "Loading channels…"
+        "text": "Loading channels..."
       },
       "zh": {
-        "text": "加载通道…"
+        "text": "加载通道..."
       }
     },
     "channel.test.code.connectFailed": {
@@ -2277,6 +2493,14 @@
         "text": "运行中"
       }
     },
+    "chat.goal.bannerAria": {
+      "en": {
+        "text": "Goal"
+      },
+      "zh": {
+        "text": "目标"
+      }
+    },
     "chat.img.unavailable": {
       "en": {
         "text": "Image unavailable"
@@ -2479,10 +2703,10 @@
     },
     "chat.pending.otherFreeInput": {
       "en": {
-        "text": "Other… free input"
+        "text": "Type your answer..."
       },
       "zh": {
-        "text": "其他… 自由输入"
+        "text": "输入你的回答..."
       }
     },
     "chat.pending.untitled": {
@@ -2515,6 +2739,14 @@
       },
       "zh": {
         "text": "第 {n} 条消息"
+      }
+    },
+    "chat.render.blockLoadError": {
+      "en": {
+        "text": "Unable to load this block."
+      },
+      "zh": {
+        "text": "无法加载此区块。"
       }
     },
     "chat.render.codePreview": {
@@ -2563,6 +2795,14 @@
       },
       "zh": {
         "text": "已折叠，共 {count} 行 · 展开全部"
+      }
+    },
+    "chat.render.linkFallback": {
+      "en": {
+        "text": "link"
+      },
+      "zh": {
+        "text": "链接"
       }
     },
     "chat.render.mermaidPreview": {
@@ -2695,10 +2935,10 @@
     },
     "chat.rewind.checking": {
       "en": {
-        "text": "Checking file changes…"
+        "text": "Checking file changes..."
       },
       "zh": {
-        "text": "正在检查文件改动…"
+        "text": "正在检查文件改动..."
       }
     },
     "chat.rewind.confirmFiles": {
@@ -2781,6 +3021,14 @@
         "text": "辅助会话提问"
       }
     },
+    "chat.steer.cancelEdit": {
+      "en": {
+        "text": "Cancel edit"
+      },
+      "zh": {
+        "text": "取消编辑"
+      }
+    },
     "chat.steer.dragReorder": {
       "en": {
         "text": "Drag to reorder"
@@ -2803,6 +3051,14 @@
       },
       "zh": {
         "text": "放回输入框编辑"
+      }
+    },
+    "chat.steer.editingBelow": {
+      "en": {
+        "text": "Editing below"
+      },
+      "zh": {
+        "text": "正在下方编辑"
       }
     },
     "chat.steer.imageOnly": {
@@ -2991,10 +3247,10 @@
     },
     "chat.transcript.loadingOlder": {
       "en": {
-        "text": "Loading earlier history…"
+        "text": "Loading earlier history..."
       },
       "zh": {
-        "text": "正在加载更早的会话…"
+        "text": "正在加载更早的会话..."
       }
     },
     "chat.transcript.olderFailed": {
@@ -3027,6 +3283,30 @@
       },
       "zh": {
         "text": "后台命令唤醒"
+      }
+    },
+    "chat.wake.goalAdjusted": {
+      "en": {
+        "text": "Goal adjusted "
+      },
+      "zh": {
+        "text": "目标调整 "
+      }
+    },
+    "chat.wake.goalContinued": {
+      "en": {
+        "text": "Goal continued "
+      },
+      "zh": {
+        "text": "目标继续 "
+      }
+    },
+    "chat.wake.goalIteration": {
+      "en": {
+        "text": "Goal iteration "
+      },
+      "zh": {
+        "text": "目标迭代 "
       }
     },
     "chat.wake.interrupted": {
@@ -3431,10 +3711,10 @@
     },
     "cli.externalAgents.usage": {
       "en": {
-        "text": "usage: sunshinex external-agents list [--json] | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<h>] [--probe-arg=<a>]...) [--json] | add|update [<id>] --spec-file=<abs> [--consume-spec] [--json] | remove|enable|disable|test <id> [--json]"
+        "text": "usage: sunshinex external-agents list [--json] | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<m>] [--mode=<mode>] [--login-hint=<h>] [--probe-arg=<a>]...) [--json] | add|update [<id>] --spec-file=<abs> [--consume-spec] [--json] | remove|enable|disable <id> [--json] | test <id> [--timeout-ms=<ms>] [--json]"
       },
       "zh": {
-        "text": "用法：sunshinex external-agents list [--json] | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json] | add|update [<id>] --spec-file=<绝对路径> [--consume-spec] [--json] | remove|enable|disable|test <id> [--json]"
+        "text": "用法：sunshinex external-agents list [--json] | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<模型>] [--mode=<模式>] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json] | add|update [<id>] --spec-file=<绝对路径> [--consume-spec] [--json] | remove|enable|disable <id> [--json] | test <id> [--timeout-ms=<ms>] [--json]"
       }
     },
     "cli.externalAgents.version": {
@@ -3611,6 +3891,30 @@
       },
       "zh": {
         "text": "规格暂存"
+      }
+    },
+    "cli.permissions.addOk": {
+      "en": {
+        "text": "ok: permissions.{list} add ({scope})"
+      },
+      "zh": {
+        "text": "ok：permissions.{list} 已添加（{scope}）"
+      }
+    },
+    "cli.permissions.removeOk": {
+      "en": {
+        "text": "ok: permissions.{list} remove ({scope})"
+      },
+      "zh": {
+        "text": "ok：permissions.{list} 已移除（{scope}）"
+      }
+    },
+    "cli.permissions.usage": {
+      "en": {
+        "text": "usage: sunshinex permissions list [--scope=global|project] [--root=<dir>] [--json] | add|remove <deny|allow|additionalDirs|additionalHosts> <value> [--scope=global|project] [--root=<dir>] [--json]"
+      },
+      "zh": {
+        "text": "用法：sunshinex permissions list [--scope=global|project] [--root=<目录>] [--json] | add|remove <deny|allow|additionalDirs|additionalHosts> <值> [--scope=global|project] [--root=<目录>] [--json]"
       }
     },
     "cli.plugins.disableOk": {
@@ -4535,10 +4839,10 @@
     },
     "cli.usage.text": {
       "en": {
-        "text": "SunshineX CLI\n  sunshinex                               enter the interactive session terminal in the current workspace (default)\n  sunshinex [dir]                         start in the given directory (path-form arg: /abs, ./x, ../x, a/b; or --workdir=<dir>)\n  sunshinex help                          show this usage (--help / -h)\n  sunshinex selfcheck                     skeleton self-check (perception/tools/security/context/Loop/Graph)\n  sunshinex run <dir> --goal=\"...\"        run the standard verify-fix loop (exit code 1 unless done)\n  sunshinex pipeline <dir> --goal=\"...\" [--yes]\n                                          five-node pipeline with gate approvals (--yes auto-approves)\n  sunshinex serve [dir] [--port=N] [--token=T]\n                                          GUI daemon (HTTP control + WS events)\n  sunshinex skills list [--scope=all|project|global] [--json]\n                                          list skills along the source chain (project/user/learned/plugin, shadow marks)\n  sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force] [--json]\n                                          install skills into the global skills root (~/.sunshinex/skills); --as <plugin-id> installs the whole directory as a plugin\n  sunshinex skills remove <plugin-id> [--json]\n                                          remove an installed skill plugin (readback-guarded)\n  sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)\n  sunshinex plugins list [--root <abs>] [--json] | validate <dir> [--json] | install <dir> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]\n                                          list installed plugins / validate or install a plugin directory / toggle plugin enabled state\n  sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]\n                                          manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<m>] [--effort=<e>] [--enabled|--disabled] [--body-file=<path>] | --spec-file=<abs>)\n  sunshinex settings get <key> | set <key> <value> [--scope=global|project]\n                                          read or write a semantic settings key (unknown keys fail with exit 1)\n  sunshinex prompts list [--scope=all|global|project] [--root <dir>] [--json]\n  sunshinex prompts get <slot> | set <slot> (--content-file=<path> | --spec-file=<abs>) [--mode=append|replace] | delete <slot> [--scope=global|project] [--root <dir>] [--json]\n                                          manage prompt policy slot overrides (seven fixed slots; delete restores the builtin default)\n  sunshinex rules get [--json] | set (--file=<path> | --spec-file=<abs>) [--json]\n                                          read or write the global AGENTS.md rules file\n  sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]\n                                          manage the agent team catalog (default scope global; add <id> --name=<n> [--description=<d>] [--version=<v>] [--members=a,b] [--lead=<id>] [--body-file=<path>] | --spec-file=<abs>)\n  sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <dir>] [--json]\n                                          manage voice models (default scope global; add|update <name> --base-url=<u> --model=<m> [--mode=stream|batch] [--api-key=<k>] [--params-file=<json>] [--enabled] | --spec-file=<abs>; test probes compatibility)\n  sunshinex external-agents list|add|update|remove|enable|disable|test [--json]\n                                          manage external coding agents (global only; add|update <id> --preset=<p> | --command=<cmd> [--arg=<a>] [--env=K=V] [--dialect=<d>] [--approval=ask|deny|allow] [--probe-arg=<a>] | --spec-file=<abs>; test probes installation)\n  sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status\n  sunshinex i18n [--keys=<key,key,...>] [--labels=<en,en,...>] [--json]\n                                          look up current-language UI text and descriptions (--keys: semantic catalog; --labels: legacy UI labels)\n  sunshinex expose status [--json] | config (--host=<domain> --token=<token|install command> | --clear) [--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]\n                                          manage the remote-access tunnel via the running daemon (tokens are never printed)\n  sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]\n                                          manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<t>] | --url=<u> [--header=K:V] [--disabled-tool=<t>] | --spec-file=<abs>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)\n  sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <dir>] [--json]\n                                          manage model providers (add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]; set <name> incremental; model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large] [--params-file=<json>]; model remove|move <provider> <model> [--direction=up|down]; model test <provider> <model> [--json]; key <name> prompts hidden input; test <name> probes <baseUrl>/models; list --json prints {providers, choices})\n  sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<n>] [--secret=<s>] [--app-id=<id>] [--root=auto|<root>] [--mode=read-only|acceptEdits|full-access] [--model=<m>] [--effort=<e>] [--allow=first-user|list|all] [--allow-user-id=<u>]... [--allow-chat-id=<c>]... [--session-kind=sunx] [--charter-file=<path>] [--commands=<csv>] | --spec-file=<abs> [--consume-spec] [--json]\n  sunshinex channels update <id> (channel flags | --spec-file=<abs>) [--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]\n  sunshinex channels quick-create begin [--spec-file=<abs>] [--json] | finish <deviceCode> [--spec-file=<abs> | channel flags] [--timeout=<sec>] [--interval=<sec>] [--json]\n                                          manage channels via the running daemon (identity dedupe; quick-create runs the Feishu device flow)\n  sunshinex sunx list [--json] | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json] | show <id|title> [--json] | update <id|title> [--name=<n>] [--group=<id|name>] [--charter-file=<path>] [--model=<id|default>] [--effort=<e|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <name>|rename <id> <name> [--json] | templates list [--json]\n                                          manage Sunx sessions, groups and charter templates via the running daemon (show/update read and edit an existing Sunx; root is fixed after creation)\n  sunshinex projects list [--json] | add (--path=<abs> | --remote-host=<host-id> --path=<abs>) [--name=<display>] [--json] | rename <slug> --name=<display> [--json] | refs <slug> [--json] | delete <slug> [--json]\n                                          manage project workspaces via the running daemon (add registers a local or remote directory; rename changes the display name; refs lists blocking sessions/channels; delete removes app data for the project without touching its source folder)\n  sunshinex remote-hosts list [--json] | add --host=<host> [--username=<u>] [--name=<n>] [--port=<n>] --auth=agent|key|password [--key-path=<path>] [--key-passphrase=<p>] [--password=<p>] [--test] [--json] | update <id> [host flags] [--test] [--json] | remove <id> [--json] | test <id> [--json]\n                                          manage remote SSH hosts via the running daemon (credentials are never printed)\n  flags:\n  --mode=read-only|acceptEdits|full-access\n                                          permission mode (default acceptEdits)\n  --manual / --mode=acceptEdits           serve, preselected session uses acceptEdits permission mode (approvals/asks via GUI)\n  --language={languages}                        UI language (default en)\n  --version                               print CLI version and exit\n  --model=openai|scripted|stub            model backend (default openai)\n  --tier=small|medium|large               model tier (user-level, session-constant)\n  --effort=none|minimal|low|medium|high|xhigh|max\n                                          reasoning effort (request-level)\n  --continue                              TUI, resume latest session\n  --resume                                TUI, open the session picker to resume\n  --worktree[=<name>]                     TUI or run, launch in an isolated git worktree\n  --workdir=<dir>                         workspace directory\n  --add-dir=<dir>                         extend trusted dirs (repeatable)\n  unrecognized bare words exit with an error; run sunshinex help for usage"
+        "text": "SunshineX CLI\n  sunshinex                               enter the interactive session terminal in the current workspace (default)\n  sunshinex [dir]                         start in the given directory (path-form arg: /abs, ./x, ../x, a/b; or --workdir=<dir>)\n  sunshinex help                          show this usage (--help / -h)\n  sunshinex selfcheck                     skeleton self-check (perception/tools/security/context/Loop/Graph)\n  sunshinex run <dir> --goal=\"...\"        run the standard verify-fix loop (exit code 1 unless done)\n  sunshinex pipeline <dir> --goal=\"...\" [--yes]\n                                          five-node pipeline with gate approvals (--yes auto-approves)\n  sunshinex serve [dir] [--port=N] [--token=T]\n                                          GUI daemon (HTTP control + WS events)\n  sunshinex skills list [--scope=all|project|global] [--json]\n                                          list skills along the source chain (project/user/learned/plugin, shadow marks)\n  sunshinex skills install <git-url | owner/repo | local-dir> [--as <plugin-id>] [--force] [--json]\n                                          install skills into the global skills root (~/.sunshinex/skills); --as <plugin-id> installs the whole directory as a plugin\n  sunshinex skills remove <plugin-id> [--json]\n                                          remove an installed skill plugin (readback-guarded)\n  sunshinex kb-index [dir]                build the knowledge-base index for md/txt files (billed embedding; kb_search source)\n  sunshinex plugins list [--root <abs>] [--json] | validate <dir> [--json] | install <dir> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]\n                                          list installed plugins / validate or install a plugin directory / toggle plugin enabled state\n  sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]\n                                          manage the agent catalog (add <id> --name=<n> [--description=<d>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<m>] [--effort=<e>] [--enabled|--disabled] [--body-file=<path>] | --spec-file=<abs>)\n  sunshinex settings get <key> | set <key> <value> [--scope=global|project]\n                                          read or write a semantic settings key (unknown keys fail with exit 1)\n  sunshinex permissions list|add|remove [--scope=global|project] [--root <dir>] [--json]\n                                          manage permission rules (add|remove <deny|allow|additionalDirs|additionalHosts> <value>)\n  sunshinex prompts list [--scope=all|global|project] [--root <dir>] [--json]\n  sunshinex prompts get <slot> | set <slot> (--content-file=<path> | --spec-file=<abs>) [--mode=append|replace] | delete <slot> [--scope=global|project] [--root <dir>] [--json]\n                                          manage prompt policy slot overrides (seven fixed slots; delete restores the builtin default)\n  sunshinex rules get [--json] | set (--file=<path> | --spec-file=<abs>) [--json]\n                                          read or write the global AGENTS.md rules file\n  sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <dir>] [--json]\n                                          manage the agent team catalog (default scope global; add <id> --name=<n> [--description=<d>] [--version=<v>] [--members=a,b] [--lead=<id>] [--body-file=<path>] | --spec-file=<abs>)\n  sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <dir>] [--json]\n                                          manage voice models (default scope global; add|update <name> --base-url=<u> --model=<m> [--mode=stream|batch] [--api-key=<k>] [--params-file=<json>] [--enabled] | --spec-file=<abs>; test probes compatibility)\n  sunshinex external-agents list|add|update|remove|enable|disable|test [--json]\n                                          manage external coding agents (global only; add|update <id> --preset=<p> | --command=<cmd> [--arg=<a>] [--env=K=V] [--dialect=<d>] [--approval=ask|deny|allow] [--probe-arg=<a>] | --spec-file=<abs>; test probes installation)\n  sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status\n  sunshinex i18n [--keys=<key,key,...>] [--labels=<en,en,...>] [--json]\n                                          look up current-language UI text and descriptions (--keys: semantic catalog; --labels: legacy UI labels)\n  sunshinex expose status [--json] | config (--host=<domain> --token=<token|install command> | --clear) [--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]\n                                          manage the remote-access tunnel via the running daemon (tokens are never printed)\n  sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]\n                                          manage the MCP server catalog (add <name> --command=<cmd> [--arg=a] [--env=K=V] [--disabled-tool=<t>] | --url=<u> [--header=K:V] [--disabled-tool=<t>] | --spec-file=<abs>; project .sunshinex/mcp.json or global ~/.sunshinex/mcp.json)\n  sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <dir>] [--json]\n                                          manage model providers (add <name> --base-url=<u> --models=m1,m2,... [--api-key=<k>] [--context-window=<n>] [--reasoning-effort=<e>] [--supports-images] | --spec-file=<abs> [--consume-spec]; set <name> incremental; model add <provider> <model> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<e>] [--tier=small|medium|large] [--params-file=<json>]; model remove|move <provider> <model> [--direction=up|down]; model test <provider> <model> [--json]; key <name> prompts hidden input; test <name> probes <baseUrl>/models; list --json prints {providers, choices})\n  sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<n>] [--secret=<s>] [--app-id=<id>] [--root=auto|<root>] [--mode=read-only|acceptEdits|full-access] [--model=<m>] [--effort=<e>] [--allow=first-user|list|all] [--allow-user-id=<u>]... [--allow-chat-id=<c>]... [--session-kind=sunx] [--charter-file=<path>] [--commands=<csv>] | --spec-file=<abs> [--consume-spec] [--json]\n  sunshinex channels update <id> (channel flags | --spec-file=<abs>) [--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]\n  sunshinex channels quick-create begin [--spec-file=<abs>] [--json] | finish <deviceCode> [--spec-file=<abs> | channel flags] [--timeout=<sec>] [--interval=<sec>] [--json]\n                                          manage channels via the running daemon (identity dedupe; quick-create runs the Feishu device flow)\n  sunshinex sunx list [--json] | create --name=<n> [--root=default|<abs>|ssh://...] [--group=<id|name>] [--charter-file=<path>] [--model=<id>] [--effort=<e>] [--mode=read-only|acceptEdits|full-access] [--json] | show <id|title> [--json] | update <id|title> [--name=<n>] [--group=<id|name>] [--charter-file=<path>] [--model=<id|default>] [--effort=<e|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <name>|rename <id> <name> [--json] | templates list [--json]\n                                          manage Sunx sessions, groups and charter templates via the running daemon (show/update read and edit an existing Sunx; root is fixed after creation)\n  sunshinex projects list [--json] | add (--path=<abs> | --remote-host=<host-id> --path=<abs>) [--name=<display>] [--json] | rename <slug> --name=<display> [--json] | refs <slug> [--json] | delete <slug> [--json]\n                                          manage project workspaces via the running daemon (add registers a local or remote directory; rename changes the display name; refs lists blocking sessions/channels; delete removes app data for the project without touching its source folder)\n  sunshinex remote-hosts list [--json] | add --host=<host> [--username=<u>] [--name=<n>] [--port=<n>] --auth=agent|key|password [--key-path=<path>] [--key-passphrase=<p>] [--password=<p>] [--test] [--json] | update <id> [host flags] [--test] [--json] | remove <id> [--json] | test <id> [--json]\n                                          manage remote SSH hosts via the running daemon (credentials are never printed)\n  flags:\n  --mode=read-only|acceptEdits|full-access\n                                          permission mode (default acceptEdits)\n  --manual / --mode=acceptEdits           serve, preselected session uses acceptEdits permission mode (approvals/asks via GUI)\n  --language={languages}                        UI language (default en)\n  --version                               print CLI version and exit\n  --model=openai|scripted|stub            model backend (default openai)\n  --tier=small|medium|large               model tier (user-level, session-constant)\n  --effort=none|minimal|low|medium|high|xhigh|max\n                                          reasoning effort (request-level)\n  --continue                              TUI, resume latest session\n  --resume                                TUI, open the session picker to resume\n  --worktree[=<name>]                     TUI or run, launch in an isolated git worktree\n  --workdir=<dir>                         workspace directory\n  --add-dir=<dir>                         extend trusted dirs (repeatable)\n  unrecognized bare words exit with an error; run sunshinex help for usage"
       },
       "zh": {
-        "text": "SunshineX CLI\n  sunshinex                               当前工作区启动交互式会话终端（缺省形态）\n  sunshinex [dir]                         指定目录启动（路径形态参数：/abs、./x、../x、a/b；或 --workdir=<目录>）\n  sunshinex help                          显示用法（--help / -h 同义）\n  sunshinex selfcheck                     骨架自检（感知/工具/安全/上下文/Loop/Graph 就绪）\n  sunshinex run <dir> --goal=\"...\"        在目录上运行标准验收修正环（非 done 退出码 1）\n  sunshinex pipeline <dir> --goal=\"...\" [--yes]\n                                          五节点流水线 gate 审批（--yes 跳过交互直接批准）\n  sunshinex serve [目录] [--port=N] [--token=T]\n                                          GUI daemon（HTTP 控制面 + WS 事件流）\n  sunshinex skills list [--scope=all|project|global] [--json]\n                                          沿来源链列出技能（project/user/learned/plugin 分组，含遮蔽标注）\n  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force] [--json]\n                                          把技能安装到全局技能根（~/.sunshinex/skills）；--as 整目录作为插件安装（落 ~/.sunshinex/plugins/<插件 id>/）\n  sunshinex skills remove <插件 id> [--json]\n                                          卸载已安装的技能插件\n  sunshinex kb-index [目录]               构建知识库索引（对目录内 md/txt 走计费 embedding；kb_search 检索源）\n  sunshinex plugins list [--root <绝对路径>] [--json] | validate <目录> [--json] | install <目录> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]\n                                          列出已装载插件 / 校验或安装插件目录 / 切换插件启用态（schema 错误退出码 1）\n  sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]\n                                          管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<模型>] [--effort=<强度>] [--enabled|--disabled] [--body-file=<路径>] | --spec-file=<绝对路径>）\n  sunshinex settings get <键> | set <键> <值> [--scope=global|project]\n                                          读写语义设置键（未知键报错并退出码 1）\n  sunshinex prompts list [--scope=all|global|project] [--root <目录>] [--json]\n  sunshinex prompts get <槽位> | set <槽位> (--content-file=<路径> | --spec-file=<绝对路径>) [--mode=append|replace] | delete <槽位> [--scope=global|project] [--root <目录>] [--json]\n                                          管理提示词策略槽位覆盖档（七槽固定；delete 恢复内置默认）\n  sunshinex rules get [--json] | set (--file=<路径> | --spec-file=<绝对路径>) [--json]\n                                          读写全局 AGENTS.md 规范文件\n  sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]\n                                          管理智能体团队目录（缺省 scope 为 global；add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>] | --spec-file=<绝对路径>）\n  sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <目录>] [--json]\n                                          管理语音模型（缺省 scope 为 global；add|update <名称> --base-url=<地址> --model=<模型> [--mode=stream|batch] [--api-key=<密钥>] [--params-file=<JSON 路径>] [--enabled] | --spec-file=<绝对路径>；test 探测兼容性）\n  sunshinex external-agents list|add|update|remove|enable|disable|test [--json]\n                                          管理外置编程智能体（仅全局；add|update <id> --preset=<预置> | --command=<命令> [--arg=<参数>] [--env=K=V] [--dialect=<方言>] [--approval=ask|deny|allow] [--probe-arg=<参数>] | --spec-file=<绝对路径>；test 探测安装态）\n  sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态\n  sunshinex i18n [--keys=<键,键,...>] [--labels=<en,en,...>] [--json]\n                                          按当前界面语言查询文本与说明（--keys 查语义词库；--labels 为旧界面标签兼容查询）\n  sunshinex expose status [--json] | config（--host=<域名> --token=<token|整条安装命令> | --clear）[--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]\n                                          经运行中 daemon 管理远程访问隧道（输出永不回显 token）\n  sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]\n                                          管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--header=K:V] [--disabled-tool=<工具>] | --spec-file=<绝对路径>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）\n  sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <目录>] [--json]\n                                          管理模型提供方（add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec]；set <名称> 增量更新；model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>]；model remove|move <源> <模型> [--direction=up|down]；model test <源> <模型> [--json]；key <名称> 隐藏输入；test <名称> 探测 <baseUrl>/models 连通；list --json 输出 {providers, choices}）\n  sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<名称>] [--secret=<密钥>] [--app-id=<应用 ID>] [--root=auto|<目录>] [--mode=read-only|acceptEdits|full-access] [--model=<模型>] [--effort=<强度>] [--allow=first-user|list|all] [--allow-user-id=<用户>]... [--allow-chat-id=<会话>]... [--session-kind=sunx] [--charter-file=<路径>] [--commands=<逗号清单>] | --spec-file=<绝对路径> [--consume-spec] [--json]\n  sunshinex channels update <id>（通道旗标 | --spec-file=<绝对路径>）[--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]\n  sunshinex channels quick-create begin [--spec-file=<绝对路径>] [--json] | finish <deviceCode> [--spec-file=<绝对路径> | 通道旗标] [--timeout=<秒>] [--interval=<秒>] [--json]\n                                          经运行中 daemon 管理通道（身份查重；quick-create 走飞书 Device Flow 扫码创建）\n  sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | show <id|标题> [--json] | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <名称>|rename <id> <名称> [--json] | templates list [--json]\n                                          经运行中 daemon 管理 Sunx 会话、群组与品性模板（show/update 读取与修改既有 Sunx；工作目录创建后不可改）\n  sunshinex projects list [--json] | add（--path=<绝对路径> | --remote-host=<主机 id> --path=<绝对路径>）[--name=<显示名>] [--json] | rename <slug> --name=<显示名> [--json] | refs <slug> [--json] | delete <slug> [--json]\n                                          经运行中 daemon 管理项目工作区（add 注册本地或远程目录；rename 改显示名；refs 查阻断引用；delete 注销并清应用数据，源文件夹不触碰）\n  sunshinex remote-hosts list [--json] | add --host=<主机> [--username=<用户>] [--name=<名称>] [--port=<端口>] --auth=agent|key|password [--key-path=<路径>] [--key-passphrase=<口令>] [--password=<密码>] [--test] [--json] | update <id>（主机旗标）[--test] [--json] | remove <id> [--json] | test <id> [--json]\n                                          经运行中 daemon 管理远程 SSH 主机（凭据永不上屏）\n  flags：\n  --mode=read-only|acceptEdits|full-access\n                                          权限模式（缺省 acceptEdits）\n  --manual / --mode=acceptEdits           serve，预选会话走 acceptEdits 权限模式（审批/问询经 GUI 挂起回执）\n  --language={languages}                        界面语言（缺省 en）\n  --version                               打印 CLI 版本并退出\n  --model=openai|scripted|stub            模型后端（缺省 openai）\n  --tier=small|medium|large               模型档位（用户级，会话内恒定）\n  --effort=none|minimal|low|medium|high|xhigh|max\n                                          思考强度（请求级参数）\n  --continue                              TUI 直接续接最近会话\n  --resume                                TUI 弹会话选择卡恢复\n  --worktree[=<name>]                     TUI 或 run，在隔离 git worktree 中启动\n  --workdir=<dir>                         工作区目录\n  --add-dir=<dir>                         扩展信任目录（可重复）\n  无法识别的裸词报错不启动；使用 sunshinex help 查看使用方法"
+        "text": "SunshineX CLI\n  sunshinex                               当前工作区启动交互式会话终端（缺省形态）\n  sunshinex [dir]                         指定目录启动（路径形态参数：/abs、./x、../x、a/b；或 --workdir=<目录>）\n  sunshinex help                          显示用法（--help / -h 同义）\n  sunshinex selfcheck                     骨架自检（感知/工具/安全/上下文/Loop/Graph 就绪）\n  sunshinex run <dir> --goal=\"...\"        在目录上运行标准验收修正环（非 done 退出码 1）\n  sunshinex pipeline <dir> --goal=\"...\" [--yes]\n                                          五节点流水线 gate 审批（--yes 跳过交互直接批准）\n  sunshinex serve [目录] [--port=N] [--token=T]\n                                          GUI daemon（HTTP 控制面 + WS 事件流）\n  sunshinex skills list [--scope=all|project|global] [--json]\n                                          沿来源链列出技能（project/user/learned/plugin 分组，含遮蔽标注）\n  sunshinex skills install <git-url | owner/repo | 本地目录> [--as <插件 id>] [--force] [--json]\n                                          把技能安装到全局技能根（~/.sunshinex/skills）；--as 整目录作为插件安装（落 ~/.sunshinex/plugins/<插件 id>/）\n  sunshinex skills remove <插件 id> [--json]\n                                          卸载已安装的技能插件\n  sunshinex kb-index [目录]               构建知识库索引（对目录内 md/txt 走计费 embedding；kb_search 检索源）\n  sunshinex plugins list [--root <绝对路径>] [--json] | validate <目录> [--json] | install <目录> [--as <id>] [--force] [--json] | enable|disable <id> [--scope=global|project] [--json]\n                                          列出已装载插件 / 校验或安装插件目录 / 切换插件启用态（schema 错误退出码 1）\n  sunshinex agents list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]\n                                          管理子智能体目录（add <id> --name=<名称> [--description=<描述>] [--memory] [--isolation=worktree] [--executor=external:<agent-id>] [--model=<模型>] [--effort=<强度>] [--enabled|--disabled] [--body-file=<路径>] | --spec-file=<绝对路径>）\n  sunshinex settings get <键> | set <键> <值> [--scope=global|project]\n                                          读写语义设置键（未知键报错并退出码 1）\n  sunshinex permissions list|add|remove [--scope=global|project] [--root <目录>] [--json]\n                                          管理权限规则（add|remove <deny|allow|additionalDirs|additionalHosts> <值>）\n  sunshinex prompts list [--scope=all|global|project] [--root <目录>] [--json]\n  sunshinex prompts get <槽位> | set <槽位> (--content-file=<路径> | --spec-file=<绝对路径>) [--mode=append|replace] | delete <槽位> [--scope=global|project] [--root <目录>] [--json]\n                                          管理提示词策略槽位覆盖档（七槽固定；delete 恢复内置默认）\n  sunshinex rules get [--json] | set (--file=<路径> | --spec-file=<绝对路径>) [--json]\n                                          读写全局 AGENTS.md 规范文件\n  sunshinex teams list|add|remove|enable|disable [--scope=global|project] [--root <目录>] [--json]\n                                          管理智能体团队目录（缺省 scope 为 global；add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>] | --spec-file=<绝对路径>）\n  sunshinex voice-models list|add|update|remove|enable|disable|test [--scope=global|project] [--root <目录>] [--json]\n                                          管理语音模型（缺省 scope 为 global；add|update <名称> --base-url=<地址> --model=<模型> [--mode=stream|batch] [--api-key=<密钥>] [--params-file=<JSON 路径>] [--enabled] | --spec-file=<绝对路径>；test 探测兼容性）\n  sunshinex external-agents list|add|update|remove|enable|disable|test [--json]\n                                          管理外置编程智能体（仅全局；add|update <id> --preset=<预置> | --command=<命令> [--arg=<参数>] [--env=K=V] [--dialect=<方言>] [--approval=ask|deny|allow] [--probe-arg=<参数>] | --spec-file=<绝对路径>；test 探测安装态）\n  sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态\n  sunshinex i18n [--keys=<键,键,...>] [--labels=<en,en,...>] [--json]\n                                          按当前界面语言查询文本与说明（--keys 查语义词库；--labels 为旧界面标签兼容查询）\n  sunshinex expose status [--json] | config（--host=<域名> --token=<token|整条安装命令> | --clear）[--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]\n                                          经运行中 daemon 管理远程访问隧道（输出永不回显 token）\n  sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]\n                                          管理 MCP server 目录（add <名称> --command=<命令> [--arg=a] [--env=K=V] [--disabled-tool=<工具>] | --url=<地址> [--header=K:V] [--disabled-tool=<工具>] | --spec-file=<绝对路径>；项目 .sunshinex/mcp.json 或全局 ~/.sunshinex/mcp.json）\n  sunshinex providers list|add|set|remove|key|test|model ... [--scope=global|project] [--root <目录>] [--json]\n                                          管理模型提供方（add <名称> --base-url=<地址> --models=m1,m2,... [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images] | --spec-file=<绝对路径> [--consume-spec]；set <名称> 增量更新；model add <源> <模型> [--display-name=<名称>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small|medium|large] [--params-file=<JSON 路径>]；model remove|move <源> <模型> [--direction=up|down]；model test <源> <模型> [--json]；key <名称> 隐藏输入；test <名称> 探测 <baseUrl>/models 连通；list --json 输出 {providers, choices}）\n  sunshinex channels list [--json] | add --platform=feishu|telegram [--name=<名称>] [--secret=<密钥>] [--app-id=<应用 ID>] [--root=auto|<目录>] [--mode=read-only|acceptEdits|full-access] [--model=<模型>] [--effort=<强度>] [--allow=first-user|list|all] [--allow-user-id=<用户>]... [--allow-chat-id=<会话>]... [--session-kind=sunx] [--charter-file=<路径>] [--commands=<逗号清单>] | --spec-file=<绝对路径> [--consume-spec] [--json]\n  sunshinex channels update <id>（通道旗标 | --spec-file=<绝对路径>）[--json] | remove <id> [--json] | test <id> [--json] | permissions <id> [--json]\n  sunshinex channels quick-create begin [--spec-file=<绝对路径>] [--json] | finish <deviceCode> [--spec-file=<绝对路径> | 通道旗标] [--timeout=<秒>] [--interval=<秒>] [--json]\n                                          经运行中 daemon 管理通道（身份查重；quick-create 走飞书 Device Flow 扫码创建）\n  sunshinex sunx list [--json] | create --name=<名称> [--root=default|<绝对路径>|ssh://...] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型>] [--effort=<强度>] [--mode=read-only|acceptEdits|full-access] [--json] | show <id|标题> [--json] | update <id|标题> [--name=<名称>] [--group=<id|名称>] [--charter-file=<路径>] [--model=<模型|default>] [--effort=<强度|default>] [--mode=read-only|acceptEdits|full-access] [--json] | groups list|create <名称>|rename <id> <名称> [--json] | templates list [--json]\n                                          经运行中 daemon 管理 Sunx 会话、群组与品性模板（show/update 读取与修改既有 Sunx；工作目录创建后不可改）\n  sunshinex projects list [--json] | add（--path=<绝对路径> | --remote-host=<主机 id> --path=<绝对路径>）[--name=<显示名>] [--json] | rename <slug> --name=<显示名> [--json] | refs <slug> [--json] | delete <slug> [--json]\n                                          经运行中 daemon 管理项目工作区（add 注册本地或远程目录；rename 改显示名；refs 查阻断引用；delete 注销并清应用数据，源文件夹不触碰）\n  sunshinex remote-hosts list [--json] | add --host=<主机> [--username=<用户>] [--name=<名称>] [--port=<端口>] --auth=agent|key|password [--key-path=<路径>] [--key-passphrase=<口令>] [--password=<密码>] [--test] [--json] | update <id>（主机旗标）[--test] [--json] | remove <id> [--json] | test <id> [--json]\n                                          经运行中 daemon 管理远程 SSH 主机（凭据永不上屏）\n  flags：\n  --mode=read-only|acceptEdits|full-access\n                                          权限模式（缺省 acceptEdits）\n  --manual / --mode=acceptEdits           serve，预选会话走 acceptEdits 权限模式（审批/问询经 GUI 挂起回执）\n  --language={languages}                        界面语言（缺省 en）\n  --version                               打印 CLI 版本并退出\n  --model=openai|scripted|stub            模型后端（缺省 openai）\n  --tier=small|medium|large               模型档位（用户级，会话内恒定）\n  --effort=none|minimal|low|medium|high|xhigh|max\n                                          思考强度（请求级参数）\n  --continue                              TUI 直接续接最近会话\n  --resume                                TUI 弹会话选择卡恢复\n  --worktree[=<name>]                     TUI 或 run，在隔离 git worktree 中启动\n  --workdir=<dir>                         工作区目录\n  --add-dir=<dir>                         扩展信任目录（可重复）\n  无法识别的裸词报错不启动；使用 sunshinex help 查看使用方法"
       }
     },
     "cli.voiceModels.addOk": {
@@ -4605,28 +4909,44 @@
         "text": "扩展信任目录"
       }
     },
-    "cmd.desc.agents": {
+    "cmd.desc.add-host": {
       "en": {
-        "text": "Sub-agent panel (list/enable-disable)"
+        "text": "Allow a network host"
       },
       "zh": {
-        "text": "子智能体面板（清单/启停）"
+        "text": "放行网络域名"
+      }
+    },
+    "cmd.desc.agent-team": {
+      "en": {
+        "text": "Create an agent team"
+      },
+      "zh": {
+        "text": "创建智能体团队"
+      }
+    },
+    "cmd.desc.agents": {
+      "en": {
+        "text": "Subagents panel"
+      },
+      "zh": {
+        "text": "子智能体面板"
       }
     },
     "cmd.desc.archive": {
       "en": {
-        "text": "Archive the current session (move out of the main list)"
+        "text": "Archive this session"
       },
       "zh": {
-        "text": "归档当前会话（移出主列表）"
+        "text": "归档当前会话"
       }
     },
     "cmd.desc.btw": {
       "en": {
-        "text": "Side Q&A (fork bypass, not in main chain): /btw <question>"
+        "text": "Quick questions in a side session"
       },
       "zh": {
-        "text": "辅助问答（fork 旁路，不进主链）：/btw <问题>"
+        "text": "辅助会话快速提问"
       }
     },
     "cmd.desc.clear": {
@@ -4639,7 +4959,7 @@
     },
     "cmd.desc.compact": {
       "en": {
-        "text": "Compact the context"
+        "text": "Compress the context"
       },
       "zh": {
         "text": "压缩上下文"
@@ -4647,10 +4967,10 @@
     },
     "cmd.desc.context": {
       "en": {
-        "text": "Context segment usage and sizes"
+        "text": "Context usage breakdown"
       },
       "zh": {
-        "text": "上下文各段占比与大小"
+        "text": "查看上下文占比"
       }
     },
     "cmd.desc.continue": {
@@ -4663,26 +4983,26 @@
     },
     "cmd.desc.delete": {
       "en": {
-        "text": "Delete the current session (archive first)"
+        "text": "Delete this session"
       },
       "zh": {
-        "text": "删除当前会话（须先归档）"
+        "text": "删除当前会话"
       }
     },
     "cmd.desc.fork": {
       "en": {
-        "text": "Fork into a parallel session"
+        "text": "Fork a parallel session"
       },
       "zh": {
-        "text": "分叉出平行会话"
+        "text": "分叉平行会话"
       }
     },
     "cmd.desc.goal": {
       "en": {
-        "text": "Run the full acceptance-fix loop"
+        "text": "Set a goal and auto-verify until it is met"
       },
       "zh": {
-        "text": "运行完整验收修正环"
+        "text": "设定目标，自动验收直到达成"
       }
     },
     "cmd.desc.help": {
@@ -4695,10 +5015,10 @@
     },
     "cmd.desc.init": {
       "en": {
-        "text": "Analyze and generate/refine AGENTS.md"
+        "text": "Analyze the project and write AGENTS.md"
       },
       "zh": {
-        "text": "分析生成/完善 AGENTS.md"
+        "text": "分析项目，生成或完善 AGENTS.md"
       }
     },
     "cmd.desc.kb-index": {
@@ -4711,10 +5031,10 @@
     },
     "cmd.desc.mcp": {
       "en": {
-        "text": "MCP server panel (list/start-stop/approve/deny)"
+        "text": "MCP servers panel"
       },
       "zh": {
-        "text": "MCP 服务器面板（清单/启停/批准/拒绝）"
+        "text": "MCP 服务器面板"
       }
     },
     "cmd.desc.memory": {
@@ -4722,7 +5042,7 @@
         "text": "List persistent memories"
       },
       "zh": {
-        "text": "列出持久记忆"
+        "text": "查看持久记忆"
       }
     },
     "cmd.desc.memory-add": {
@@ -4730,20 +5050,20 @@
         "text": "Add a memory"
       },
       "zh": {
-        "text": "添加记忆"
+        "text": "添加持久记忆"
       }
     },
     "cmd.desc.memory-gc": {
       "en": {
-        "text": "Consolidate memories now"
+        "text": "Consolidate memories"
       },
       "zh": {
-        "text": "立即整理记忆"
+        "text": "整理持久记忆"
       }
     },
     "cmd.desc.memory-off": {
       "en": {
-        "text": "Disable persistent memory for this session"
+        "text": "Disable memory for this session"
       },
       "zh": {
         "text": "本会话关闭持久记忆"
@@ -4751,7 +5071,7 @@
     },
     "cmd.desc.memory-on": {
       "en": {
-        "text": "Enable persistent memory for this session"
+        "text": "Enable memory for this session"
       },
       "zh": {
         "text": "本会话开启持久记忆"
@@ -4759,18 +5079,18 @@
     },
     "cmd.desc.memory-rm": {
       "en": {
-        "text": "Remove memories (multi-select cards)"
+        "text": "Delete memories"
       },
       "zh": {
-        "text": "删除记忆（多选卡）"
+        "text": "删除持久记忆"
       }
     },
     "cmd.desc.model": {
       "en": {
-        "text": "Switch model (multi-source list)"
+        "text": "Switch model"
       },
       "zh": {
-        "text": "切换模型（多源清单）"
+        "text": "切换模型"
       }
     },
     "cmd.desc.model-effort": {
@@ -4791,34 +5111,34 @@
     },
     "cmd.desc.new": {
       "en": {
-        "text": "New session (soft reset)"
+        "text": "Start a new session"
       },
       "zh": {
-        "text": "新会话（软重置）"
+        "text": "开始新会话"
       }
     },
     "cmd.desc.plan": {
       "en": {
-        "text": "Plan first, then execute"
+        "text": "Plan first, execute after approval"
       },
       "zh": {
-        "text": "计划模式：裸 /plan 武装 · /plan <目标> 规划 · /plan off 退出"
+        "text": "先规划，确认后再执行"
       }
     },
     "cmd.desc.plugins": {
       "en": {
-        "text": "Plugin panel (list/start-stop)"
+        "text": "Plugins panel"
       },
       "zh": {
-        "text": "插件面板（清单/启停）"
+        "text": "插件面板"
       }
     },
     "cmd.desc.providers": {
       "en": {
-        "text": "Model provider panel (read-only list)"
+        "text": "Model providers list"
       },
       "zh": {
-        "text": "模型提供方面板（只读清单）"
+        "text": "模型提供方清单"
       }
     },
     "cmd.desc.resume": {
@@ -4834,23 +5154,31 @@
         "text": "Rewind to an earlier turn"
       },
       "zh": {
-        "text": "回退到更早的任务轮"
+        "text": "回退到更早轮次"
+      }
+    },
+    "cmd.desc.scheduler": {
+      "en": {
+        "text": "Create a scheduled task"
+      },
+      "zh": {
+        "text": "创建定时任务"
       }
     },
     "cmd.desc.side": {
       "en": {
-        "text": "Side Q&A (alias of /btw)"
+        "text": "Side questions, alias of btw"
       },
       "zh": {
-        "text": "辅助问答（/btw 别名）"
+        "text": "辅助会话提问，btw 的别名"
       }
     },
     "cmd.desc.skill": {
       "en": {
-        "text": "Load a skill into context"
+        "text": "Insert a skill reference"
       },
       "zh": {
-        "text": "加载技能进上下文"
+        "text": "插入技能引用"
       }
     },
     "cmd.desc.status": {
@@ -4858,15 +5186,23 @@
         "text": "Session and ledger summary"
       },
       "zh": {
-        "text": "会话与账本摘要"
+        "text": "查看会话摘要"
       }
     },
     "cmd.desc.stop": {
       "en": {
-        "text": "Pause the mentioned Sunx (interrupt + pause queue)"
+        "text": "Pause the mentioned Sunx"
       },
       "zh": {
-        "text": "暂停对应 Sunx 执行（中断并暂停队列）"
+        "text": "暂停对应的 Sunx"
+      }
+    },
+    "cmd.desc.swarm": {
+      "en": {
+        "text": "Assemble a team and complete the task together"
+      },
+      "zh": {
+        "text": "组建团队协作完成任务"
       }
     },
     "cmd.desc.tasks": {
@@ -4874,23 +5210,31 @@
         "text": "List background tasks"
       },
       "zh": {
-        "text": "列出后台任务"
+        "text": "查看后台任务"
+      }
+    },
+    "cmd.desc.teams": {
+      "en": {
+        "text": "Agent teams panel"
+      },
+      "zh": {
+        "text": "智能体团队面板"
       }
     },
     "cmd.desc.terminal-setup": {
       "en": {
-        "text": "Configure terminal keybindings (Shift+Enter newline, Windows Terminal)"
+        "text": "Configure terminal keys"
       },
       "zh": {
-        "text": "配置终端键位（Shift+Enter 换行，Windows Terminal）"
+        "text": "配置终端键位"
       }
     },
     "cmd.desc.unarchive": {
       "en": {
-        "text": "Unarchive (pick a card)"
+        "text": "Unarchive a session"
       },
       "zh": {
-        "text": "撤销归档（选择卡）"
+        "text": "撤销归档"
       }
     },
     "common.action.add": {
@@ -4903,10 +5247,10 @@
     },
     "common.action.addToTask": {
       "en": {
-        "text": "Add to current task"
+        "text": "Add to current chat"
       },
       "zh": {
-        "text": "添加到当前任务"
+        "text": "添加到当前会话"
       }
     },
     "common.action.back": {
@@ -5351,10 +5695,10 @@
     },
     "common.status.creating": {
       "en": {
-        "text": "Creating…"
+        "text": "Creating..."
       },
       "zh": {
-        "text": "创建中…"
+        "text": "创建中..."
       }
     },
     "common.status.default": {
@@ -5391,10 +5735,10 @@
     },
     "common.status.loading": {
       "en": {
-        "text": "Loading…"
+        "text": "Loading..."
       },
       "zh": {
-        "text": "加载中…"
+        "text": "加载中..."
       }
     },
     "common.status.noDataYet": {
@@ -5447,10 +5791,10 @@
     },
     "common.status.saving": {
       "en": {
-        "text": "Saving…"
+        "text": "Saving..."
       },
       "zh": {
-        "text": "保存中…"
+        "text": "保存中..."
       }
     },
     "composer.card.imageAlt": {
@@ -5469,12 +5813,28 @@
         "text": "附件图片"
       }
     },
+    "composer.card.imgLoading": {
+      "en": {
+        "text": "Loading image"
+      },
+      "zh": {
+        "text": "图片加载中"
+      }
+    },
     "composer.card.removeImage": {
       "en": {
         "text": "Remove image"
       },
       "zh": {
         "text": "移除图片"
+      }
+    },
+    "composer.card.tabAccept": {
+      "en": {
+        "text": "Press Tab to accept"
+      },
+      "zh": {
+        "text": "按 Tab 接受"
       }
     },
     "composer.dock.imgUnsupported": {
@@ -5727,10 +6087,10 @@
     },
     "composer.plus.filterBgCommandsPh": {
       "en": {
-        "text": "Filter background commands…"
+        "text": "Filter background commands..."
       },
       "zh": {
-        "text": "筛选后台命令…"
+        "text": "筛选后台命令..."
       }
     },
     "composer.plus.filterCommands": {
@@ -5743,10 +6103,10 @@
     },
     "composer.plus.filterCommandsPh": {
       "en": {
-        "text": "Filter commands…"
+        "text": "Filter commands..."
       },
       "zh": {
-        "text": "筛选命令…"
+        "text": "筛选命令..."
       }
     },
     "composer.plus.filterFiles": {
@@ -5759,10 +6119,10 @@
     },
     "composer.plus.filterFilesPh": {
       "en": {
-        "text": "Filter files…"
+        "text": "Filter files..."
       },
       "zh": {
-        "text": "筛选文件…"
+        "text": "筛选文件..."
       }
     },
     "composer.plus.filterSessions": {
@@ -5775,10 +6135,10 @@
     },
     "composer.plus.filterSessionsPh": {
       "en": {
-        "text": "Filter sessions…"
+        "text": "Filter sessions..."
       },
       "zh": {
-        "text": "筛选会话…"
+        "text": "筛选会话..."
       }
     },
     "composer.plus.filterSkills": {
@@ -5791,10 +6151,10 @@
     },
     "composer.plus.filterSkillsPh": {
       "en": {
-        "text": "Filter skills…"
+        "text": "Filter skills..."
       },
       "zh": {
-        "text": "筛选技能…"
+        "text": "筛选技能..."
       }
     },
     "composer.plus.filterSubagentDefs": {
@@ -5807,10 +6167,10 @@
     },
     "composer.plus.filterSubagentDefsPh": {
       "en": {
-        "text": "Filter sub-agent definitions…"
+        "text": "Filter sub-agent definitions..."
       },
       "zh": {
-        "text": "筛选子智能体定义…"
+        "text": "筛选子智能体定义..."
       }
     },
     "composer.plus.filterSubagents": {
@@ -5823,10 +6183,10 @@
     },
     "composer.plus.filterSubagentsPh": {
       "en": {
-        "text": "Filter sub-agents…"
+        "text": "Filter sub-agents..."
       },
       "zh": {
-        "text": "筛选子智能体…"
+        "text": "筛选子智能体..."
       }
     },
     "composer.plus.filterTeams": {
@@ -5839,10 +6199,10 @@
     },
     "composer.plus.filterTeamsPh": {
       "en": {
-        "text": "Filter teams…"
+        "text": "Filter teams..."
       },
       "zh": {
-        "text": "筛选团队…"
+        "text": "筛选团队..."
       }
     },
     "composer.plus.hideTools": {
@@ -5935,18 +6295,18 @@
     },
     "composer.plus.truncated": {
       "en": {
-        "text": "…truncated"
+        "text": "...truncated"
       },
       "zh": {
-        "text": "…已截断"
+        "text": "...已截断"
       }
     },
     "dir.picker.action.addHost": {
       "en": {
-        "text": "Add remote host…"
+        "text": "Add remote host..."
       },
       "zh": {
-        "text": "添加远程主机…"
+        "text": "添加远程主机..."
       }
     },
     "dir.picker.action.backToComputers": {
@@ -6423,10 +6783,10 @@
     },
     "expose.placeholder.cloudflareToken": {
       "en": {
-        "text": "eyJ… (or paste the full install command)"
+        "text": "eyJ... (or paste the full install command)"
       },
       "zh": {
-        "text": "eyJ…（整条安装命令也行）"
+        "text": "eyJ...（整条安装命令也行）"
       }
     },
     "expose.state.desktopUnresponsive": {
@@ -6511,18 +6871,18 @@
     },
     "expose.status.checkingServer": {
       "en": {
-        "text": "Checking server connection…"
+        "text": "Checking server connection..."
       },
       "zh": {
-        "text": "正在检测服务器连接…"
+        "text": "正在检测服务器连接..."
       }
     },
     "expose.status.establishing": {
       "en": {
-        "text": "Establishing link…"
+        "text": "Establishing link..."
       },
       "zh": {
-        "text": "正在建立链接…"
+        "text": "正在建立链接..."
       }
     },
     "expose.status.phoneConnected": {
@@ -6543,50 +6903,50 @@
     },
     "expose.status.qrGenerating": {
       "en": {
-        "text": "Generating QR code…"
+        "text": "Generating QR code..."
       },
       "zh": {
-        "text": "二维码生成中…"
+        "text": "二维码生成中..."
       }
     },
     "expose.status.reconnectTakeover": {
       "en": {
-        "text": "Reconnecting and taking over…"
+        "text": "Reconnecting and taking over..."
       },
       "zh": {
-        "text": "正在重新连接并接管控制…"
+        "text": "正在重新连接并接管控制..."
       }
     },
     "expose.status.restoringConnection": {
       "en": {
-        "text": "Restoring live connection…"
+        "text": "Restoring live connection..."
       },
       "zh": {
-        "text": "正在恢复实时连接…"
+        "text": "正在恢复实时连接..."
       }
     },
     "expose.status.serverReachableReloading": {
       "en": {
-        "text": "Server reachable, reloading…"
+        "text": "Server reachable, reloading..."
       },
       "zh": {
-        "text": "已连上服务器，正在重新进入…"
+        "text": "已连上服务器，正在重新进入..."
       }
     },
     "expose.status.verifiedRestoring": {
       "en": {
-        "text": "Verified, restoring live connection…"
+        "text": "Verified, restoring live connection..."
       },
       "zh": {
-        "text": "验证通过，正在恢复连接…"
+        "text": "验证通过，正在恢复连接..."
       }
     },
     "expose.status.waitingTunnel": {
       "en": {
-        "text": "Waiting for the tunnel address…"
+        "text": "Waiting for the tunnel address..."
       },
       "zh": {
-        "text": "等待隧道地址…"
+        "text": "等待隧道地址..."
       }
     },
     "expose.step.relay": {
@@ -6647,10 +7007,10 @@
     },
     "expose.title.gateConnecting": {
       "en": {
-        "text": "Connecting…"
+        "text": "Connecting..."
       },
       "zh": {
-        "text": "正在连接…"
+        "text": "正在连接..."
       }
     },
     "expose.title.gateFailed": {
@@ -6663,10 +7023,10 @@
     },
     "expose.title.gatePaired": {
       "en": {
-        "text": "Paired. Loading workspace…"
+        "text": "Paired. Loading workspace..."
       },
       "zh": {
-        "text": "已配对，正在加载工作区…"
+        "text": "已配对，正在加载工作区..."
       }
     },
     "expose.title.gateReady": {
@@ -6674,23 +7034,23 @@
         "text": "Connected."
       },
       "zh": {
-        "text": "已连接，正在进入…"
+        "text": "已连接，正在进入..."
       }
     },
     "expose.title.gateSyncing": {
       "en": {
-        "text": "Syncing workspace…"
+        "text": "Syncing workspace..."
       },
       "zh": {
-        "text": "正在同步工作区…"
+        "text": "正在同步工作区..."
       }
     },
     "expose.title.gateVerifying": {
       "en": {
-        "text": "Verifying device…"
+        "text": "Verifying device..."
       },
       "zh": {
-        "text": "正在验证设备…"
+        "text": "正在验证设备..."
       }
     },
     "expose.title.phoneScan": {
@@ -6751,10 +7111,10 @@
     },
     "files.action.saveAs": {
       "en": {
-        "text": "Save as…"
+        "text": "Save as..."
       },
       "zh": {
-        "text": "另存为…"
+        "text": "另存为..."
       }
     },
     "files.action.wrapLines": {
@@ -7381,6 +7741,14 @@
         "text": "移除环境行 {index}"
       }
     },
+    "mcp.aria.tools": {
+      "en": {
+        "text": "Tools {name}"
+      },
+      "zh": {
+        "text": "工具 {name}"
+      }
+    },
     "mcp.chip.disabledTools": {
       "en": {
         "text": "{count} tools disabled"
@@ -7407,10 +7775,10 @@
     },
     "mcp.error.expectedObject": {
       "en": {
-        "text": "Expected an object: { \"<name>\": { … } }"
+        "text": "Expected an object: { \"<name>\": { ... } }"
       },
       "zh": {
-        "text": "应为对象形态: { \"<名称>\": { … } }"
+        "text": "应为对象形态: { \"<名称>\": { ... } }"
       }
     },
     "mcp.error.invalidJson": {
@@ -7589,6 +7957,22 @@
         "text": "连接正常 · 工具 ×{count}"
       }
     },
+    "mcp.probe.failed": {
+      "en": {
+        "text": "Connection failed"
+      },
+      "zh": {
+        "text": "连接失败"
+      }
+    },
+    "mcp.probe.probing": {
+      "en": {
+        "text": "Probing"
+      },
+      "zh": {
+        "text": "探测中"
+      }
+    },
     "mcp.search.placeholder": {
       "en": {
         "text": "Search MCP servers"
@@ -7615,10 +7999,10 @@
     },
     "mcp.status.loading": {
       "en": {
-        "text": "Loading MCP servers…"
+        "text": "Loading MCP servers..."
       },
       "zh": {
-        "text": "加载 MCP 清单…"
+        "text": "加载 MCP 清单..."
       }
     },
     "mcp.status.noMatches": {
@@ -7643,6 +8027,46 @@
       },
       "zh": {
         "text": "源码"
+      }
+    },
+    "mcp.tools.empty": {
+      "en": {
+        "text": "No tools reported."
+      },
+      "zh": {
+        "text": "未报告任何工具。"
+      }
+    },
+    "mcp.tools.label": {
+      "en": {
+        "text": "Tools"
+      },
+      "zh": {
+        "text": "工具"
+      }
+    },
+    "mcp.tools.probing": {
+      "en": {
+        "text": "Probing..."
+      },
+      "zh": {
+        "text": "正在探测..."
+      }
+    },
+    "mcp.tools.tipDisabled": {
+      "en": {
+        "text": "Tools ({count} disabled)"
+      },
+      "zh": {
+        "text": "工具（已停用 {count}）"
+      }
+    },
+    "mcp.tools.title": {
+      "en": {
+        "text": "Tools · {name}"
+      },
+      "zh": {
+        "text": "工具 · {name}"
       }
     },
     "model.menu.manage": {
@@ -7679,10 +8103,10 @@
     },
     "model.menu.searchPh": {
       "en": {
-        "text": "Search models…"
+        "text": "Search models..."
       },
       "zh": {
-        "text": "搜索模型…"
+        "text": "搜索模型..."
       }
     },
     "model.stub.label": {
@@ -7691,6 +8115,22 @@
       },
       "zh": {
         "text": "stub（未接入真实模型）"
+      }
+    },
+    "notice.agentTeam.creating": {
+      "en": {
+        "text": "Creating agent team"
+      },
+      "zh": {
+        "text": "正在创建智能体团队"
+      }
+    },
+    "notice.agentTeam.usage": {
+      "en": {
+        "text": "Usage: /agent-team <request>. Creates an agent team for your request"
+      },
+      "zh": {
+        "text": "用法：/agent-team <需求>——为需求创建智能体团队"
       }
     },
     "notice.approval.resolvedAllow": {
@@ -7837,6 +8277,54 @@
         "text": "上下文压缩中"
       }
     },
+    "notice.goal.completed": {
+      "en": {
+        "text": "Goal completed. All checks passed."
+      },
+      "zh": {
+        "text": "目标已完成，全部验收通过"
+      }
+    },
+    "notice.goal.ended": {
+      "en": {
+        "text": "Goal ended"
+      },
+      "zh": {
+        "text": "目标已结束"
+      }
+    },
+    "notice.goal.notCompleted": {
+      "en": {
+        "text": "Goal not completed"
+      },
+      "zh": {
+        "text": "目标未完成"
+      }
+    },
+    "notice.goal.paused": {
+      "en": {
+        "text": "Goal paused. You can continue it anytime."
+      },
+      "zh": {
+        "text": "目标已暂停，可随时继续"
+      }
+    },
+    "notice.goal.started": {
+      "en": {
+        "text": "Goal started. I will verify the result automatically."
+      },
+      "zh": {
+        "text": "目标已开始，完成后会自动验收"
+      }
+    },
+    "notice.goal.usage": {
+      "en": {
+        "text": "Usage: /goal <goal>. Runs the verify-fix loop until your condition is met. State the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (acceptance criteria: t1=...)"
+      },
+      "zh": {
+        "text": "用法：/goal <目标>：运行自动验收修正环，直至目标条件满足；目标用一句可度量的终态描述，复杂目标可内嵌多判据（验收标准：t1=...）"
+      }
+    },
     "notice.group.cleared": {
       "en": {
         "text": "Cleared {count} queued messages"
@@ -7859,6 +8347,22 @@
       },
       "zh": {
         "text": "已恢复排队"
+      }
+    },
+    "notice.init.analyzingCreate": {
+      "en": {
+        "text": "Analyzing project, generating AGENTS.md"
+      },
+      "zh": {
+        "text": "正在分析项目，生成 AGENTS.md"
+      }
+    },
+    "notice.init.analyzingUpdate": {
+      "en": {
+        "text": "Analyzing project, updating AGENTS.md"
+      },
+      "zh": {
+        "text": "正在分析项目，完善 AGENTS.md"
       }
     },
     "notice.memory.capacity": {
@@ -8189,6 +8693,22 @@
         "text": "文件已回退(恢复 {restored}、删除 {removed}、跳过 {skipped})"
       }
     },
+    "notice.scheduler.creating": {
+      "en": {
+        "text": "Creating scheduled task"
+      },
+      "zh": {
+        "text": "正在创建定时任务"
+      }
+    },
+    "notice.scheduler.usage": {
+      "en": {
+        "text": "Usage: /scheduler <request>. Creates a scheduled task from your natural-language request"
+      },
+      "zh": {
+        "text": "用法：/scheduler <需求>——按自然语言需求创建定时任务"
+      }
+    },
     "notice.session.interrupted": {
       "en": {
         "text": "{command} interrupted"
@@ -8223,10 +8743,10 @@
     },
     "notice.skills.learnedUsage": {
       "en": {
-        "text": "Usage: {usage} — remove a learned skill from this workspace"
+        "text": "Usage: {usage}. Removes a learned skill from this workspace"
       },
       "zh": {
-        "text": "用法：{usage}——删除本工作区的一个学习技能"
+        "text": "用法：{usage}。删除本工作区的一个学习技能"
       }
     },
     "notice.skills.updated": {
@@ -8259,6 +8779,22 @@
       },
       "zh": {
         "text": "会话 {id} · 运行中 · 模型 {model} · 权限 {mode}"
+      }
+    },
+    "notice.swarm.creating": {
+      "en": {
+        "text": "Assembling team to work the task"
+      },
+      "zh": {
+        "text": "正在组建团队执行任务"
+      }
+    },
+    "notice.swarm.usage": {
+      "en": {
+        "text": "Usage: /swarm <task>. Assembles a team and completes the task in collaboration"
+      },
+      "zh": {
+        "text": "用法：/swarm <任务>——组建团队协作完成任务"
       }
     },
     "notice.task.questionCancelled": {
@@ -8355,6 +8891,22 @@
       },
       "zh": {
         "text": "智能体生成的计划会显示在这里。"
+      }
+    },
+    "plan.tab.noMatches": {
+      "en": {
+        "text": "No matching plans"
+      },
+      "zh": {
+        "text": "无匹配计划"
+      }
+    },
+    "plan.tab.searchPlaceholder": {
+      "en": {
+        "text": "Search plans"
+      },
+      "zh": {
+        "text": "搜索计划"
       }
     },
     "plan.tab.untitled": {
@@ -8535,10 +9087,10 @@
     },
     "plugin.status.loading": {
       "en": {
-        "text": "Loading plugins…"
+        "text": "Loading plugins..."
       },
       "zh": {
-        "text": "加载插件清单…"
+        "text": "加载插件清单..."
       }
     },
     "plugin.tab.tools": {
@@ -8551,10 +9103,10 @@
     },
     "project.create.action.addRemoteDevice": {
       "en": {
-        "text": "Add remote device…"
+        "text": "Add remote device..."
       },
       "zh": {
-        "text": "添加远程设备…"
+        "text": "添加远程设备..."
       }
     },
     "project.create.action.changeFolder": {
@@ -8623,10 +9175,10 @@
     },
     "project.ops.delete.checkingRefs": {
       "en": {
-        "text": "Checking references…"
+        "text": "Checking references..."
       },
       "zh": {
-        "text": "正在检查引用…"
+        "text": "正在检查引用..."
       }
     },
     "project.ops.delete.confirm": {
@@ -8687,10 +9239,10 @@
     },
     "project.select.action.addProject": {
       "en": {
-        "text": "Add workspace project…"
+        "text": "Add workspace project..."
       },
       "zh": {
-        "text": "添加工作区项目…"
+        "text": "添加工作区项目..."
       }
     },
     "project.select.action.editProject": {
@@ -8735,10 +9287,10 @@
     },
     "project.select.filterPlaceholder": {
       "en": {
-        "text": "Filter projects…"
+        "text": "Filter projects..."
       },
       "zh": {
-        "text": "筛选项目…"
+        "text": "筛选项目..."
       }
     },
     "project.select.menuLabel": {
@@ -8797,6 +9349,14 @@
         "text": "搜索提示词策略"
       }
     },
+    "prompt.slot.agent-team-guide.title": {
+      "en": {
+        "text": "/agent-team team guide"
+      },
+      "zh": {
+        "text": "/agent-team 建队策略"
+      }
+    },
     "prompt.slot.compaction.title": {
       "en": {
         "text": "Compaction summary"
@@ -8845,6 +9405,14 @@
         "text": "计划书结构策略"
       }
     },
+    "prompt.slot.scheduler-guide.title": {
+      "en": {
+        "text": "/scheduler task guide"
+      },
+      "zh": {
+        "text": "/scheduler 定时任务策略"
+      }
+    },
     "prompt.slot.sunx-strategy.title": {
       "en": {
         "text": "Sunx orchestration strategy"
@@ -8853,68 +9421,100 @@
         "text": "Sunx 编排策略"
       }
     },
-    "prompt.status.loading": {
+    "prompt.slot.swarm-guide.title": {
       "en": {
-        "text": "Loading prompt policies…"
+        "text": "/swarm collaboration guide"
       },
       "zh": {
-        "text": "加载提示词策略…"
+        "text": "/swarm 协作策略"
+      }
+    },
+    "prompt.status.loading": {
+      "en": {
+        "text": "Loading prompt policies..."
+      },
+      "zh": {
+        "text": "加载提示词策略..."
+      }
+    },
+    "prompt.strategy.agent-team-guide.description": {
+      "en": {
+        "text": "Chooses whether to reuse or create a team and lays out roles and tasks clearly."
+      },
+      "zh": {
+        "text": "决定是沿用现有团队还是新建团队，并把分工和任务安排清楚。"
       }
     },
     "prompt.strategy.compaction.description": {
       "en": {
-        "text": "How compaction summarizes the conversation when the context budget fills."
+        "text": "Summarizes earlier parts of a long conversation into a clear brief."
       },
       "zh": {
-        "text": "长会话触顶压缩时的摘要写作策略。"
+        "text": "对话太长时，把前面的内容浓缩成一份清楚的摘要。"
       }
     },
     "prompt.strategy.init-guide.description": {
       "en": {
-        "text": "How /init analyzes the repository and writes AGENTS.md."
+        "text": "Analyzes the project and writes a project guide for future collaboration."
       },
       "zh": {
-        "text": "/init 分析仓库并撰写 AGENTS.md 的写作策略。"
+        "text": "分析项目并写出一份方便后续协作的项目说明文件。"
       }
     },
     "prompt.strategy.learned-distill.description": {
       "en": {
-        "text": "How session experience is distilled into reusable learned skills."
+        "text": "Turns repeatable ways of working into reusable skills."
       },
       "zh": {
-        "text": "会话经验提炼为学习级技能的沉淀策略。"
+        "text": "把值得复用的做事方法整理成技能，方便以后直接使用。"
       }
     },
     "prompt.strategy.memory-consolidation.description": {
       "en": {
-        "text": "How memory entries are merged and superseded during consolidation."
+        "text": "Merges and tidies existing memories, removing duplicates and outdated entries."
       },
       "zh": {
-        "text": "记忆条目合并与汰换的整理策略（后台管线一次性调用）。"
+        "text": "整理已有记忆，合并重复内容并清掉过时条目。"
       }
     },
     "prompt.strategy.memory-extraction.description": {
       "en": {
-        "text": "How conversations are distilled into memory entries (one-shot background pipeline call)."
+        "text": "Picks out user preferences, project facts and lessons worth remembering from a conversation."
       },
       "zh": {
-        "text": "会话内容提炼为记忆条目的提取策略（后台管线一次性调用）。"
+        "text": "从一次对话里挑出值得长期记住的偏好、事实和经验。"
       }
     },
     "prompt.strategy.plan-doc.description": {
       "en": {
-        "text": "Structure of the plan document submitted via exit_plan (plan mode)."
+        "text": "Describes what the plan document should cover when proposing a plan in plan mode."
       },
       "zh": {
-        "text": "计划模式经 exit_plan 交稿的计划书结构策略。"
+        "text": "在计划模式提交方案时，说明计划书要写清哪些内容。"
+      }
+    },
+    "prompt.strategy.scheduler-guide.description": {
+      "en": {
+        "text": "Turns a scheduling request into a clear task that can run on its own when the time comes."
+      },
+      "zh": {
+        "text": "把定时需求整理成到点就能独立执行的任务说明。"
       }
     },
     "prompt.strategy.sunx-strategy.description": {
       "en": {
-        "text": "Dispatch-count guidance and ask-first boundary for Sunx orchestration sessions."
+        "text": "Decides how Sunx splits the work, when to ask you, and otherwise proceeds on its own."
       },
       "zh": {
-        "text": "Sunx 编排会话的分派路数与问询边界指引。"
+        "text": "安排 Sunx 如何拆分任务、何时向你确认，其余自行推进。"
+      }
+    },
+    "prompt.strategy.swarm-guide.description": {
+      "en": {
+        "text": "Splits work into pieces that can run in parallel, coordinates members and combines the results."
+      },
+      "zh": {
+        "text": "把任务拆成可以同时推进的小块，协调成员协作并汇总结果。"
       }
     },
     "provider.action.addModel": {
@@ -9311,10 +9911,10 @@
     },
     "provider.status.loading": {
       "en": {
-        "text": "Loading providers…"
+        "text": "Loading providers..."
       },
       "zh": {
-        "text": "加载提供方…"
+        "text": "加载提供方..."
       }
     },
     "provider.status.noModels": {
@@ -9663,10 +10263,10 @@
     },
     "remote.host.status.adding": {
       "en": {
-        "text": "Adding…"
+        "text": "Adding..."
       },
       "zh": {
-        "text": "添加中…"
+        "text": "添加中..."
       }
     },
     "remote.host.status.empty": {
@@ -10223,26 +10823,26 @@
     },
     "schedule.placeholder.filterChannel": {
       "en": {
-        "text": "Filter channel chats…"
+        "text": "Filter channel chats..."
       },
       "zh": {
-        "text": "筛选通道聊天…"
+        "text": "筛选通道聊天..."
       }
     },
     "schedule.placeholder.filterSessions": {
       "en": {
-        "text": "Filter sessions…"
+        "text": "Filter sessions..."
       },
       "zh": {
-        "text": "筛选会话…"
+        "text": "筛选会话..."
       }
     },
     "schedule.placeholder.filterSunx": {
       "en": {
-        "text": "Filter Sunx sessions…"
+        "text": "Filter Sunx sessions..."
       },
       "zh": {
-        "text": "筛选 Sunx 会话…"
+        "text": "筛选 Sunx 会话..."
       }
     },
     "schedule.placeholder.instruction": {
@@ -10709,6 +11309,14 @@
         "text": "浏览"
       }
     },
+    "settings.action.browseExecutable": {
+      "en": {
+        "text": "Browse for executable..."
+      },
+      "zh": {
+        "text": "选择其他可执行文件..."
+      }
+    },
     "settings.action.chooseFile": {
       "en": {
         "text": "Choose file"
@@ -10851,10 +11459,10 @@
     },
     "settings.appBg.reading": {
       "en": {
-        "text": "Reading…"
+        "text": "Reading..."
       },
       "zh": {
-        "text": "读取中…"
+        "text": "读取中..."
       }
     },
     "settings.appBg.sakura": {
@@ -11305,6 +11913,14 @@
         "text": " 亮色"
       }
     },
+    "settings.createInChat.resolvePrompt": {
+      "en": {
+        "text": "Please look into this error and help me fix it."
+      },
+      "zh": {
+        "text": "请排查并解决这个报错。"
+      }
+    },
     "settings.effort.high": {
       "en": {
         "text": "High"
@@ -11611,10 +12227,10 @@
     },
     "settings.form.filterPlaceholder": {
       "en": {
-        "text": "Filter settings…"
+        "text": "Filter settings..."
       },
       "zh": {
-        "text": "筛选设置项…"
+        "text": "筛选设置项..."
       }
     },
     "settings.form.projectScopeRequired": {
@@ -11871,12 +12487,12 @@
     },
     "settings.key.isolation": {
       "en": {
-        "text": "Isolation",
-        "description": "Isolation backend"
+        "text": "Isolation mode",
+        "description": "Choose how file writes are limited; 「Auto」 uses the method supported by this system"
       },
       "zh": {
-        "text": "隔离后端",
-        "description": "隔离后端"
+        "text": "隔离方式",
+        "description": "选择限制文件写入的系统能力；「自动」会使用当前系统支持的方式"
       }
     },
     "settings.key.kbBackend": {
@@ -11931,32 +12547,32 @@
     },
     "settings.key.maxGraphNodes": {
       "en": {
-        "text": "Graph nodes",
-        "description": "Max graph nodes per pipeline"
+        "text": "Workflow stages",
+        "description": "For multi-role pipelines such as planning, development, testing, review and delivery."
       },
       "zh": {
-        "text": "链路节点数",
-        "description": "全链路最大节点步数"
+        "text": "完整流程阶段数",
+        "description": "用于规划、开发、测试、审查、交付等多角色接力的完整流程。"
       }
     },
     "settings.key.maxLoopIterations": {
       "en": {
-        "text": "Loop iterations",
-        "description": "Max verify-fix loop iterations"
+        "text": "Auto-fix rounds",
+        "description": "For /goal, code review and test loops that check and fix repeatedly; counted by execution steps."
       },
       "zh": {
-        "text": "修正环轮数",
-        "description": "验收修正环最大轮数"
+        "text": "自动修正轮数",
+        "description": "用于 /goal、代码审查和测试闭环等反复检查修正的流程，按执行步数累计。"
       }
     },
     "settings.key.maxSteps": {
       "en": {
-        "text": "Max steps",
-        "description": "Max reactor steps per run"
+        "text": "Steps per task",
+        "description": "Max read, edit and command actions in one task; raise it for complex tasks."
       },
       "zh": {
-        "text": "最大步数",
-        "description": "单 run 最大 reactor 步数"
+        "text": "单次任务步数",
+        "description": "每轮对话中助手查文件、改代码、跑命令的操作上限，复杂任务可调高。"
       }
     },
     "settings.key.maxTokens": {
@@ -11971,12 +12587,12 @@
     },
     "settings.key.maxWakeChain": {
       "en": {
-        "text": "Auto-wake limit",
-        "description": "Max consecutive auto-wakes with no user message in between"
+        "text": "Auto-continue limit",
+        "description": "For scheduled wakes and background tasks that keep running without a new message."
       },
       "zh": {
-        "text": "自动唤醒上限",
-        "description": "两次用户消息之间连续自动唤醒的上限"
+        "text": "连续自动推进上限",
+        "description": "用于定时唤醒和后台任务自动续跑，防止没有新消息时一直跑下去。"
       }
     },
     "settings.key.memoryIdleKickMs": {
@@ -12032,11 +12648,11 @@
     "settings.key.networkPolicy": {
       "en": {
         "text": "Network policy",
-        "description": "When on, subprocess traffic goes through the local filter proxy and only loopback and allowlisted hosts are reachable. Off connects directly"
+        "description": "Only local and approved hosts can be reached"
       },
       "zh": {
         "text": "网络策略",
-        "description": "开启后子进程出站经本地过滤代理，仅放行回环与放行域名清单中的主机。关闭即直连"
+        "description": "仅允许访问本地和已放行的域名"
       }
     },
     "settings.key.projectsDir": {
@@ -12051,12 +12667,12 @@
     },
     "settings.key.readFence": {
       "en": {
-        "text": "Read fence",
-        "description": "Read-approval fence mode"
+        "text": "Read approval",
+        "description": "Ask before reading files outside the workspace; block when approval is unavailable"
       },
       "zh": {
-        "text": "读审批围栏",
-        "description": "读审批围栏模式"
+        "text": "读取审批",
+        "description": "读取工作区外的文件时先确认，无法确认则拒绝"
       }
     },
     "settings.key.reasoningEffort": {
@@ -12071,12 +12687,12 @@
     },
     "settings.key.sandbox": {
       "en": {
-        "text": "Sandbox",
-        "description": "Command sandbox policy"
+        "text": "Command sandbox",
+        "description": "Restrict commands to changing files only inside the workspace and allowed folders"
       },
       "zh": {
         "text": "命令沙箱",
-        "description": "命令沙箱策略"
+        "description": "限制命令只能修改工作区和授权目录中的文件"
       }
     },
     "settings.key.shell": {
@@ -12385,10 +13001,10 @@
     },
     "settings.nav.permissions": {
       "en": {
-        "text": "Permissions"
+        "text": "Security & permissions"
       },
       "zh": {
-        "text": "权限"
+        "text": "安全与权限"
       }
     },
     "settings.nav.plugins": {
@@ -12713,34 +13329,34 @@
     },
     "settings.permissions.aria.add": {
       "en": {
-        "text": "add {list} ({level})"
+        "text": "add {list}"
       },
       "zh": {
-        "text": "添加 {list} ({level})"
+        "text": "添加 {list}"
       }
     },
     "settings.permissions.aria.addChip": {
       "en": {
-        "text": "+ Add {list} ({level})"
+        "text": "+ Add {list}"
       },
       "zh": {
-        "text": "+ 添加 {list} ({level})"
+        "text": "+ 添加 {list}"
       }
     },
     "settings.permissions.aria.browse": {
       "en": {
-        "text": "browse {list} ({level})"
+        "text": "browse {list}"
       },
       "zh": {
-        "text": "浏览 {list} ({level})"
+        "text": "浏览 {list}"
       }
     },
     "settings.permissions.aria.remove": {
       "en": {
-        "text": "remove {list} ({level}) {value}"
+        "text": "remove {list} {value}"
       },
       "zh": {
-        "text": "移除 {list} ({level}) {value}"
+        "text": "移除 {list} {value}"
       }
     },
     "settings.permissions.list.additionalDirs": {
@@ -12775,6 +13391,54 @@
         "text": "拒绝 (deny)"
       }
     },
+    "settings.permissions.mode.acceptEdits.desc": {
+      "en": {
+        "text": "Edit inside the workspace directly; actions outside ask for approval"
+      },
+      "zh": {
+        "text": "工作区内直接修改；域外操作弹审批卡"
+      }
+    },
+    "settings.permissions.mode.fullAccess.desc": {
+      "en": {
+        "text": "Auto-approve non-denied actions; 「Deny」 rules, the command sandbox, file isolation and read approval still apply; network policy does not apply"
+      },
+      "zh": {
+        "text": "未拒绝的操作自动放行；仍受「拒绝」规则、命令沙箱、文件隔离和读取审批约束；网络策略不生效"
+      }
+    },
+    "settings.permissions.mode.plan.desc": {
+      "en": {
+        "text": "Plan read-only first; run under 「Workspace edits」 or 「Full access」 after approval"
+      },
+      "zh": {
+        "text": "先只读规划；批准后按「工作区编辑」或「完全访问」执行"
+      }
+    },
+    "settings.permissions.mode.readOnly.desc": {
+      "en": {
+        "text": "Read and search only; no changes or command execution"
+      },
+      "zh": {
+        "text": "只能读取和搜索；禁止修改与命令执行"
+      }
+    },
+    "settings.permissions.modes.desc": {
+      "en": {
+        "text": "Chosen in the chat composer; the rules for each mode are below"
+      },
+      "zh": {
+        "text": "在对话输入框切换；以下为各模式的生效规则"
+      }
+    },
+    "settings.permissions.modes.title": {
+      "en": {
+        "text": "Permission modes"
+      },
+      "zh": {
+        "text": "权限模式"
+      }
+    },
     "settings.permissions.note.evaluation": {
       "en": {
         "text": "Deny blocks outright, allow runs without approval, anything else asks for approval. Changes apply to new sessions."
@@ -12799,6 +13463,14 @@
         "text": "规则形态 Tool(specifier)，如 Bash(pnpm test*)"
       }
     },
+    "settings.permissions.rules.title": {
+      "en": {
+        "text": "Rules & folders"
+      },
+      "zh": {
+        "text": "规则与目录"
+      }
+    },
     "settings.permissions.state.empty": {
       "en": {
         "text": "(empty)"
@@ -12809,10 +13481,10 @@
     },
     "settings.permissions.status.loading": {
       "en": {
-        "text": "Loading permissions…"
+        "text": "Loading permissions..."
       },
       "zh": {
-        "text": "加载权限…"
+        "text": "加载权限..."
       }
     },
     "settings.permissions.tip.additionalDirs": {
@@ -13067,6 +13739,22 @@
         "description": "界面文字的字族与排版节奏。"
       }
     },
+    "settings.row.inputSuggestions": {
+      "en": {
+        "text": "Input suggestions"
+      },
+      "zh": {
+        "text": "输入建议"
+      }
+    },
+    "settings.row.inputSuggestionsDesc": {
+      "en": {
+        "text": "Suggest a follow-up in the empty composer after a reply ends. Press Tab to accept."
+      },
+      "zh": {
+        "text": "回复结束后输入框为空时，根据上下文流式提示下一句；按 Tab 接受。"
+      }
+    },
     "settings.row.palette": {
       "en": {
         "text": "Color theme"
@@ -13099,6 +13787,22 @@
       "zh": {
         "text": "会话信息卡",
         "description": "在侧栏会话行悬停时展示路径、分支、轮次与建档时刻卡片。"
+      }
+    },
+    "settings.row.spinner": {
+      "en": {
+        "text": "Running indicator"
+      },
+      "zh": {
+        "text": "运行中样式"
+      }
+    },
+    "settings.row.spinnerDesc": {
+      "en": {
+        "text": "Animation shown for running tasks and sessions."
+      },
+      "zh": {
+        "text": "任务与会话运行中状态显示的动画样式。"
       }
     },
     "settings.row.theme": {
@@ -13183,6 +13887,118 @@
         "text": "管理远程工作区可连接的 SSH 主机"
       }
     },
+    "settings.search.spinnerDesc": {
+      "en": {
+        "text": "Animation shown for running tasks and sessions"
+      },
+      "zh": {
+        "text": "任务与会话运行中状态显示的动画样式"
+      }
+    },
+    "settings.securityFences.applies": {
+      "en": {
+        "text": "Applies in 「Read-only」, 「Workspace edits」 and 「Full access」; 「Network policy」 does not apply in 「Full access」."
+      },
+      "zh": {
+        "text": "对「只读模式」「工作区编辑」「完全访问」均生效；「网络策略」在「完全访问」下不生效。"
+      }
+    },
+    "settings.securityFences.current": {
+      "en": {
+        "text": "Current: 「{name}」"
+      },
+      "zh": {
+        "text": "当前：「{name}」"
+      }
+    },
+    "settings.securityFences.envOverride": {
+      "en": {
+        "text": "Overridden by env — read-only"
+      },
+      "zh": {
+        "text": "env 覆盖中，改文件不生效"
+      }
+    },
+    "settings.securityFences.isolation.auto": {
+      "en": {
+        "text": "Auto"
+      },
+      "zh": {
+        "text": "自动"
+      }
+    },
+    "settings.securityFences.isolation.container": {
+      "en": {
+        "text": "Container"
+      },
+      "zh": {
+        "text": "容器环境"
+      }
+    },
+    "settings.securityFences.isolation.host": {
+      "en": {
+        "text": "No isolation"
+      },
+      "zh": {
+        "text": "不使用隔离"
+      }
+    },
+    "settings.securityFences.isolation.hostDesc": {
+      "en": {
+        "text": "Do not limit where commands write"
+      },
+      "zh": {
+        "text": "不限制命令写入位置"
+      }
+    },
+    "settings.securityFences.isolation.landlock": {
+      "en": {
+        "text": "Landlock"
+      },
+      "zh": {
+        "text": "Landlock"
+      }
+    },
+    "settings.securityFences.isolation.landlockDesc": {
+      "en": {
+        "text": "Limit file writes with the Linux kernel"
+      },
+      "zh": {
+        "text": "用 Linux 内核限制文件写入"
+      }
+    },
+    "settings.securityFences.isolation.seatbelt": {
+      "en": {
+        "text": "Seatbelt"
+      },
+      "zh": {
+        "text": "Seatbelt"
+      }
+    },
+    "settings.securityFences.isolation.seatbeltDesc": {
+      "en": {
+        "text": "Limit file writes with the macOS system"
+      },
+      "zh": {
+        "text": "用 macOS 系统限制文件写入"
+      }
+    },
+    "settings.securityFences.isolationLocked": {
+      "en": {
+        "text": "Turn on 「Command sandbox」 first"
+      },
+      "zh": {
+        "text": "先开启「命令沙箱」"
+      }
+    },
+    "settings.securityFences.unavailable": {
+      "en": {
+        "text": "{value} (unavailable)"
+      },
+      "zh": {
+        "text": "{value}（不可用）"
+      }
+    },
     "settings.skills.aria.load": {
       "en": {
         "text": "Load skill {id}"
@@ -13209,10 +14025,10 @@
     },
     "settings.skills.search.placeholder": {
       "en": {
-        "text": "Search skills…"
+        "text": "Search skills..."
       },
       "zh": {
-        "text": "搜索技能…"
+        "text": "搜索技能..."
       }
     },
     "settings.skills.source.learned": {
@@ -13289,10 +14105,10 @@
     },
     "settings.skills.status.loading": {
       "en": {
-        "text": "Loading skills…"
+        "text": "Loading skills..."
       },
       "zh": {
-        "text": "加载技能清单…"
+        "text": "加载技能清单..."
       }
     },
     "settings.skills.status.noMatches": {
@@ -13359,12 +14175,108 @@
         "text": "用户"
       }
     },
-    "settings.status.loading": {
+    "settings.spinnerPreset.dualring": {
       "en": {
-        "text": "Loading settings…"
+        "text": "Dual ring"
       },
       "zh": {
-        "text": "加载设置…"
+        "text": "双环对旋"
+      }
+    },
+    "settings.spinnerPreset.globe": {
+      "en": {
+        "text": "Wireframe globe"
+      },
+      "zh": {
+        "text": "线框球"
+      }
+    },
+    "settings.spinnerPreset.gyro": {
+      "en": {
+        "text": "Gyroscope"
+      },
+      "zh": {
+        "text": "陀螺仪三轴环"
+      }
+    },
+    "settings.spinnerPreset.hexagram": {
+      "en": {
+        "text": "Hexagram"
+      },
+      "zh": {
+        "text": "双三角叠加"
+      }
+    },
+    "settings.spinnerPreset.matrix": {
+      "en": {
+        "text": "Dot matrix"
+      },
+      "zh": {
+        "text": "晶格点阵"
+      }
+    },
+    "settings.spinnerPreset.particles": {
+      "en": {
+        "text": "Particle pull"
+      },
+      "zh": {
+        "text": "粒子吸附"
+      }
+    },
+    "settings.spinnerPreset.pulse": {
+      "en": {
+        "text": "Energy pulse"
+      },
+      "zh": {
+        "text": "能量脉冲环"
+      }
+    },
+    "settings.spinnerPreset.ring": {
+      "en": {
+        "text": "Ring"
+      },
+      "zh": {
+        "text": "转圈"
+      }
+    },
+    "settings.spinnerPreset.spiral": {
+      "en": {
+        "text": "Data spiral"
+      },
+      "zh": {
+        "text": "数据流螺旋"
+      }
+    },
+    "settings.spinnerPreset.streak": {
+      "en": {
+        "text": "Ring streak"
+      },
+      "zh": {
+        "text": "环形流光"
+      }
+    },
+    "settings.spinnerPreset.sunx": {
+      "en": {
+        "text": "Sunx"
+      },
+      "zh": {
+        "text": "产品图标"
+      }
+    },
+    "settings.spinnerPreset.trail": {
+      "en": {
+        "text": "Aurora trail"
+      },
+      "zh": {
+        "text": "极光拖尾"
+      }
+    },
+    "settings.status.loading": {
+      "en": {
+        "text": "Loading settings..."
+      },
+      "zh": {
+        "text": "加载设置..."
       }
     },
     "settings.status.noMatches": {
@@ -13961,26 +14873,26 @@
     },
     "sidebar.branch.committing": {
       "en": {
-        "text": "Committing…"
+        "text": "Committing..."
       },
       "zh": {
-        "text": "提交中…"
+        "text": "提交中..."
       }
     },
     "sidebar.branch.counting": {
       "en": {
-        "text": "Counting branch differences…"
+        "text": "Counting branch differences..."
       },
       "zh": {
-        "text": "正在统计分支差异…"
+        "text": "正在统计分支差异..."
       }
     },
     "sidebar.branch.countingShort": {
       "en": {
-        "text": "Counting…"
+        "text": "Counting..."
       },
       "zh": {
-        "text": "统计中…"
+        "text": "统计中..."
       }
     },
     "sidebar.branch.createSwitchTo": {
@@ -14041,10 +14953,10 @@
     },
     "sidebar.branch.switching": {
       "en": {
-        "text": "Switching…"
+        "text": "Switching..."
       },
       "zh": {
-        "text": "切换中…"
+        "text": "切换中..."
       }
     },
     "sidebar.branch.willUpdate": {
@@ -14209,10 +15121,10 @@
     },
     "sidebar.projects.loading": {
       "en": {
-        "text": "Loading workspaces…"
+        "text": "Loading workspaces..."
       },
       "zh": {
-        "text": "加载工作区…"
+        "text": "加载工作区..."
       }
     },
     "sidebar.projects.newChatIn": {
@@ -14229,6 +15141,14 @@
       },
       "zh": {
         "text": "打开目录页签"
+      }
+    },
+    "sidebar.projects.removalMode": {
+      "en": {
+        "text": "Removal mode"
+      },
+      "zh": {
+        "text": "移除方式"
       }
     },
     "sidebar.projects.remove": {
@@ -14271,6 +15191,22 @@
         "text": "同时删除全部会话数据(永久)"
       }
     },
+    "sidebar.projects.removeDeleteAllSessions": {
+      "en": {
+        "text": "Remove and permanently delete all sessions"
+      },
+      "zh": {
+        "text": "移除并永久删除全部会话"
+      }
+    },
+    "sidebar.projects.removeDeleteAllSessionsDesc": {
+      "en": {
+        "text": "Removes the project from the left list and permanently deletes every session in it — this cannot be undone. The project folder itself is untouched, and re-adding it later starts with no sessions."
+      },
+      "zh": {
+        "text": "从左侧列表移除项目，并永久删除该项目的全部会话记录，删除后无法恢复。项目文件夹本身不受影响，之后重新添加只会得到一个空项目。"
+      }
+    },
     "sidebar.projects.removeKeep": {
       "en": {
         "text": "Session data is kept."
@@ -14279,12 +15215,44 @@
         "text": "会话数据保留。"
       }
     },
+    "sidebar.projects.removeLeftAsk": {
+      "en": {
+        "text": "Remove \"{name}\" from the left project list?"
+      },
+      "zh": {
+        "text": "将「{name}」从左侧项目列表中移除？"
+      }
+    },
     "sidebar.projects.removeNote": {
       "en": {
         "text": "Removing only hides it. The project stays selectable, and re-adding restores its sessions."
       },
       "zh": {
         "text": "仅移除:项目仍可在下拉中选用,重新添加即可找回全部会话。"
+      }
+    },
+    "sidebar.projects.removeOnly": {
+      "en": {
+        "text": "Remove only"
+      },
+      "zh": {
+        "text": "仅移除"
+      }
+    },
+    "sidebar.projects.removeSidebarOnly": {
+      "en": {
+        "text": "Remove from sidebar only"
+      },
+      "zh": {
+        "text": "仅从侧栏移除"
+      }
+    },
+    "sidebar.projects.removeSidebarOnlyDesc": {
+      "en": {
+        "text": "Hides the project from the left project list. The project folder and all sessions are kept, and the project stays available in the project selector; re-adding it restores the sidebar entry and every session."
+      },
+      "zh": {
+        "text": "只从左侧项目列表隐藏，不删除项目文件夹或任何会话。项目仍可在项目下拉中选用，重新添加即可恢复侧栏显示和全部会话。"
       }
     },
     "sidebar.projects.runningSession": {
@@ -14391,20 +15359,28 @@
         "text": "{m} 分钟后"
       }
     },
-    "sidebar.search.loadingSchedules": {
+    "sidebar.search.loadingArtifacts": {
       "en": {
-        "text": "Loading scheduled tasks…"
+        "text": "Loading artifacts..."
       },
       "zh": {
-        "text": "正在加载定时任务…"
+        "text": "正在加载产物..."
+      }
+    },
+    "sidebar.search.loadingSchedules": {
+      "en": {
+        "text": "Loading scheduled tasks..."
+      },
+      "zh": {
+        "text": "正在加载定时任务..."
       }
     },
     "sidebar.search.loadingSessions": {
       "en": {
-        "text": "Loading sessions…"
+        "text": "Loading sessions..."
       },
       "zh": {
-        "text": "正在加载会话…"
+        "text": "正在加载会话..."
       }
     },
     "sidebar.search.loadingSunx": {
@@ -14465,10 +15441,18 @@
     },
     "sidebar.search.placeholder": {
       "en": {
-        "text": "Search projects, sessions, settings, actions…"
+        "text": "Search projects, sessions, settings, actions"
       },
       "zh": {
-        "text": "搜索项目、会话、设置项、操作…"
+        "text": "搜索项目、会话、设置项、操作"
+      }
+    },
+    "sidebar.search.recentArtifacts": {
+      "en": {
+        "text": "Recent artifacts"
+      },
+      "zh": {
+        "text": "最近产物"
       }
     },
     "sidebar.search.scheduledIdle": {
@@ -14899,10 +15883,10 @@
     },
     "storage.status.loadingCache": {
       "en": {
-        "text": "Loading cache info…"
+        "text": "Loading cache info..."
       },
       "zh": {
-        "text": "加载缓存信息…"
+        "text": "加载缓存信息..."
       }
     },
     "storage.status.notRunYet": {
@@ -14921,6 +15905,158 @@
       "zh": {
         "text": "品性",
         "description": "这个 Sunx 的品性与规则。"
+      }
+    },
+    "surfaces.block.show": {
+      "en": {
+        "text": "Show"
+      },
+      "zh": {
+        "text": "查看"
+      }
+    },
+    "surfaces.block.updated": {
+      "en": {
+        "text": "Interface updated"
+      },
+      "zh": {
+        "text": "界面已更新"
+      }
+    },
+    "surfaces.chart.label": {
+      "en": {
+        "text": "Chart"
+      },
+      "zh": {
+        "text": "图表"
+      }
+    },
+    "surfaces.chart.noData": {
+      "en": {
+        "text": "No chart data"
+      },
+      "zh": {
+        "text": "暂无图表数据"
+      }
+    },
+    "surfaces.chart.series": {
+      "en": {
+        "text": "Series"
+      },
+      "zh": {
+        "text": "系列"
+      }
+    },
+    "surfaces.host.actionsUnavailable": {
+      "en": {
+        "text": "Interactive actions are unavailable here"
+      },
+      "zh": {
+        "text": "此处不可执行交互动作"
+      }
+    },
+    "surfaces.input.filterOptions": {
+      "en": {
+        "text": "Filter options"
+      },
+      "zh": {
+        "text": "筛选选项"
+      }
+    },
+    "surfaces.input.readOnlyActions": {
+      "en": {
+        "text": "Actions are unavailable in read-only view"
+      },
+      "zh": {
+        "text": "只读视图下不可执行交互操作"
+      }
+    },
+    "surfaces.layout.details": {
+      "en": {
+        "text": "Details"
+      },
+      "zh": {
+        "text": "详情"
+      }
+    },
+    "surfaces.mcpApp.confirmDownload": {
+      "en": {
+        "text": "Allow this app to download a file?"
+      },
+      "zh": {
+        "text": "允许此应用下载文件吗？"
+      }
+    },
+    "surfaces.mcpApp.loadFailed": {
+      "en": {
+        "text": "Interactive app failed to load; showing the text result."
+      },
+      "zh": {
+        "text": "交互应用加载失败，已回退文本结果。"
+      }
+    },
+    "surfaces.mcpApp.loading": {
+      "en": {
+        "text": "Loading interactive app..."
+      },
+      "zh": {
+        "text": "正在加载交互应用..."
+      }
+    },
+    "surfaces.mcpApp.timeout": {
+      "en": {
+        "text": "The interactive app did not respond in time."
+      },
+      "zh": {
+        "text": "交互应用响应超时。"
+      }
+    },
+    "surfaces.mcpApp.title": {
+      "en": {
+        "text": "MCP App"
+      },
+      "zh": {
+        "text": "MCP 应用"
+      }
+    },
+    "surfaces.media.icon": {
+      "en": {
+        "text": "Icon"
+      },
+      "zh": {
+        "text": "图标"
+      }
+    },
+    "surfaces.media.unsupportedUrl": {
+      "en": {
+        "text": "Unsupported media URL"
+      },
+      "zh": {
+        "text": "不支持的媒体地址"
+      }
+    },
+    "surfaces.render.failed": {
+      "en": {
+        "text": "Unable to render this interface."
+      },
+      "zh": {
+        "text": "无法渲染此界面。"
+      }
+    },
+    "surfaces.render.loading": {
+      "en": {
+        "text": "Loading interface..."
+      },
+      "zh": {
+        "text": "正在加载界面..."
+      }
+    },
+    "surfaces.table.noRows": {
+      "en": {
+        "text": "No rows"
+      },
+      "zh": {
+        "text": "暂无数据"
       }
     },
     "tabs.agenttranscript.collapseRows": {
@@ -15003,12 +16139,28 @@
         "text": "暂无后台任务"
       }
     },
+    "tabs.bgtasks.noMatches": {
+      "en": {
+        "text": "No matching background tasks"
+      },
+      "zh": {
+        "text": "无匹配后台命令"
+      }
+    },
     "tabs.bgtasks.outputTruncated": {
       "en": {
         "text": "output truncated (showing last 4KB)"
       },
       "zh": {
         "text": "输出已截断(仅示末 4KB)"
+      }
+    },
+    "tabs.bgtasks.searchPlaceholder": {
+      "en": {
+        "text": "Search background tasks"
+      },
+      "zh": {
+        "text": "搜索后台命令"
       }
     },
     "tabs.bgtasks.stopFailed": {
@@ -15053,10 +16205,18 @@
     },
     "tabs.board.loadingGraph": {
       "en": {
-        "text": "Loading graph…"
+        "text": "Loading graph..."
       },
       "zh": {
-        "text": "流程图加载中…"
+        "text": "流程图加载中..."
+      }
+    },
+    "tabs.board.noMatches": {
+      "en": {
+        "text": "No matching agent teams"
+      },
+      "zh": {
+        "text": "无匹配智能体团队"
       }
     },
     "tabs.board.noMembers": {
@@ -15085,10 +16245,18 @@
     },
     "tabs.board.refreshing": {
       "en": {
-        "text": "Refreshing…"
+        "text": "Refreshing..."
       },
       "zh": {
-        "text": "刷新中…"
+        "text": "刷新中..."
+      }
+    },
+    "tabs.board.searchPlaceholder": {
+      "en": {
+        "text": "Search agent teams"
+      },
+      "zh": {
+        "text": "搜索智能体团队"
       }
     },
     "tabs.board.tasks": {
@@ -15113,6 +16281,14 @@
       },
       "zh": {
         "text": "查看子智能体"
+      }
+    },
+    "tabs.common.clearSearch": {
+      "en": {
+        "text": "Clear search"
+      },
+      "zh": {
+        "text": "清除搜索"
       }
     },
     "tabs.common.confirmAgain": {
@@ -15181,10 +16357,10 @@
     },
     "tabs.diff.commitPlaceholder": {
       "en": {
-        "text": "Commit message…"
+        "text": "Commit message..."
       },
       "zh": {
-        "text": "提交信息…"
+        "text": "提交信息..."
       }
     },
     "tabs.diff.commitStaged": {
@@ -15357,18 +16533,18 @@
     },
     "tabs.directory.searchPlaceholder": {
       "en": {
-        "text": "Search files…"
+        "text": "Search files"
       },
       "zh": {
-        "text": "搜索文件…"
+        "text": "搜索文件"
       }
     },
     "tabs.directory.searching": {
       "en": {
-        "text": "Searching…"
+        "text": "Searching..."
       },
       "zh": {
-        "text": "搜索中…"
+        "text": "搜索中..."
       }
     },
     "tabs.directory.truncated": {
@@ -15377,6 +16553,270 @@
       },
       "zh": {
         "text": "已截断"
+      }
+    },
+    "tabs.externalSession.firstMessage": {
+      "en": {
+        "text": "First message"
+      },
+      "zh": {
+        "text": "首条消息"
+      }
+    },
+    "tabs.externalSession.firstMessageHint": {
+      "en": {
+        "text": "Optional — sent as the first turn after the session opens."
+      },
+      "zh": {
+        "text": "可选——会话打开后作为首轮发出。"
+      }
+    },
+    "tabs.externalSession.newTitle": {
+      "en": {
+        "text": "New external session"
+      },
+      "zh": {
+        "text": "新建外部会话"
+      }
+    },
+    "tabs.externalSession.openFailed": {
+      "en": {
+        "text": "Open failed"
+      },
+      "zh": {
+        "text": "打开失败"
+      }
+    },
+    "tabs.externalSession.options": {
+      "en": {
+        "text": "Session options"
+      },
+      "zh": {
+        "text": "会话选项"
+      }
+    },
+    "tabs.externalSession.profile": {
+      "en": {
+        "text": "Profile"
+      },
+      "zh": {
+        "text": "档案"
+      }
+    },
+    "tabs.externalStrip.promptPlaceholder": {
+      "en": {
+        "text": "Message..."
+      },
+      "zh": {
+        "text": "发消息..."
+      }
+    },
+    "tabs.goal.adjust": {
+      "en": {
+        "text": "Adjust"
+      },
+      "zh": {
+        "text": "调整目标"
+      }
+    },
+    "tabs.goal.adjustPlaceholder": {
+      "en": {
+        "text": "Describe the adjusted goal..."
+      },
+      "zh": {
+        "text": "输入调整后的目标..."
+      }
+    },
+    "tabs.goal.adjustTitle": {
+      "en": {
+        "text": "Adjust goal"
+      },
+      "zh": {
+        "text": "调整目标"
+      }
+    },
+    "tabs.goal.apply": {
+      "en": {
+        "text": "Apply"
+      },
+      "zh": {
+        "text": "应用"
+      }
+    },
+    "tabs.goal.continue": {
+      "en": {
+        "text": "Continue"
+      },
+      "zh": {
+        "text": "继续"
+      }
+    },
+    "tabs.goal.durationMinSec": {
+      "en": {
+        "text": "{m}m {s}s"
+      },
+      "zh": {
+        "text": "{m} 分 {s} 秒"
+      }
+    },
+    "tabs.goal.durationSeconds": {
+      "en": {
+        "text": "{total}s"
+      },
+      "zh": {
+        "text": "{total} 秒"
+      }
+    },
+    "tabs.goal.emptyHint": {
+      "en": {
+        "text": "Use /goal to set an objective; its verification rounds will appear here."
+      },
+      "zh": {
+        "text": "使用 /goal 设定目标后，每轮执行与验收会显示在这里。"
+      }
+    },
+    "tabs.goal.emptyTitle": {
+      "en": {
+        "text": "No goals yet"
+      },
+      "zh": {
+        "text": "暂无目标"
+      }
+    },
+    "tabs.goal.end": {
+      "en": {
+        "text": "End"
+      },
+      "zh": {
+        "text": "结束"
+      }
+    },
+    "tabs.goal.iterCannotSatisfy": {
+      "en": {
+        "text": "Cannot satisfy"
+      },
+      "zh": {
+        "text": "无法满足"
+      }
+    },
+    "tabs.goal.iterFixVerify": {
+      "en": {
+        "text": "Fix and re-verify"
+      },
+      "zh": {
+        "text": "修正并复验"
+      }
+    },
+    "tabs.goal.iterNotPassed": {
+      "en": {
+        "text": "Not passed"
+      },
+      "zh": {
+        "text": "未通过"
+      }
+    },
+    "tabs.goal.iterPassed": {
+      "en": {
+        "text": "Passed"
+      },
+      "zh": {
+        "text": "已通过"
+      }
+    },
+    "tabs.goal.iterVerifying": {
+      "en": {
+        "text": "Verifying"
+      },
+      "zh": {
+        "text": "验收中"
+      }
+    },
+    "tabs.goal.iterWork": {
+      "en": {
+        "text": "Work the goal"
+      },
+      "zh": {
+        "text": "执行目标"
+      }
+    },
+    "tabs.goal.iterWorking": {
+      "en": {
+        "text": "Working"
+      },
+      "zh": {
+        "text": "执行中"
+      }
+    },
+    "tabs.goal.noMatches": {
+      "en": {
+        "text": "No matching goals"
+      },
+      "zh": {
+        "text": "无匹配目标"
+      }
+    },
+    "tabs.goal.noVerdictDetails": {
+      "en": {
+        "text": "No verdict details"
+      },
+      "zh": {
+        "text": "暂无裁决信息"
+      }
+    },
+    "tabs.goal.pause": {
+      "en": {
+        "text": "Pause"
+      },
+      "zh": {
+        "text": "暂停"
+      }
+    },
+    "tabs.goal.searchPlaceholder": {
+      "en": {
+        "text": "Search goals"
+      },
+      "zh": {
+        "text": "搜索目标"
+      }
+    },
+    "tabs.goal.statusCompleted": {
+      "en": {
+        "text": "Completed"
+      },
+      "zh": {
+        "text": "已完成"
+      }
+    },
+    "tabs.goal.statusEnded": {
+      "en": {
+        "text": "Ended"
+      },
+      "zh": {
+        "text": "已结束"
+      }
+    },
+    "tabs.goal.statusNotCompleted": {
+      "en": {
+        "text": "Not completed"
+      },
+      "zh": {
+        "text": "未完成"
+      }
+    },
+    "tabs.goal.statusPaused": {
+      "en": {
+        "text": "Paused"
+      },
+      "zh": {
+        "text": "已暂停"
+      }
+    },
+    "tabs.goal.statusRunning": {
+      "en": {
+        "text": "Running"
+      },
+      "zh": {
+        "text": "执行中"
       }
     },
     "tabs.insight.noProject": {
@@ -15419,6 +16859,22 @@
         "text": "(无描述)"
       }
     },
+    "tabs.learned.noMatches": {
+      "en": {
+        "text": "No matching learned skills"
+      },
+      "zh": {
+        "text": "无匹配学习技能"
+      }
+    },
+    "tabs.learned.searchPlaceholder": {
+      "en": {
+        "text": "Search learned skills"
+      },
+      "zh": {
+        "text": "搜索学习技能"
+      }
+    },
     "tabs.memory.emptyHint": {
       "en": {
         "text": "Memories saved by the agent will appear here."
@@ -15441,6 +16897,198 @@
       },
       "zh": {
         "text": "暂无持久记忆"
+      }
+    },
+    "tabs.memory.noMatches": {
+      "en": {
+        "text": "No matching memories"
+      },
+      "zh": {
+        "text": "无匹配记忆"
+      }
+    },
+    "tabs.memory.searchPlaceholder": {
+      "en": {
+        "text": "Search memories"
+      },
+      "zh": {
+        "text": "搜索记忆"
+      }
+    },
+    "tabs.newtab.desc.agents": {
+      "en": {
+        "text": "Coordinate agent teams"
+      },
+      "zh": {
+        "text": "协作与分派智能体。"
+      }
+    },
+    "tabs.newtab.desc.artifacts": {
+      "en": {
+        "text": "View generated artifacts"
+      },
+      "zh": {
+        "text": "查看生成的产物。"
+      }
+    },
+    "tabs.newtab.desc.bgtasks": {
+      "en": {
+        "text": "Monitor background tasks"
+      },
+      "zh": {
+        "text": "查看后台命令与输出。"
+      }
+    },
+    "tabs.newtab.desc.diff": {
+      "en": {
+        "text": "Review code changes"
+      },
+      "zh": {
+        "text": "查看代码变更与差异。"
+      }
+    },
+    "tabs.newtab.desc.goal": {
+      "en": {
+        "text": "Track goal progress"
+      },
+      "zh": {
+        "text": "查看目标进度与验收。"
+      }
+    },
+    "tabs.newtab.desc.learned": {
+      "en": {
+        "text": "Review learned skills"
+      },
+      "zh": {
+        "text": "查看已学习的技能与内容。"
+      }
+    },
+    "tabs.newtab.desc.memory": {
+      "en": {
+        "text": "Search persistent memory"
+      },
+      "zh": {
+        "text": "查看与搜索持久记忆。"
+      }
+    },
+    "tabs.newtab.desc.plans": {
+      "en": {
+        "text": "Read session plans"
+      },
+      "zh": {
+        "text": "查看本会话生成的计划。"
+      }
+    },
+    "tabs.newtab.desc.sidechat": {
+      "en": {
+        "text": "Chat in the side panel"
+      },
+      "zh": {
+        "text": "在侧边面板中继续对话。"
+      }
+    },
+    "tabs.newtab.desc.subagents": {
+      "en": {
+        "text": "View subagent transcripts"
+      },
+      "zh": {
+        "text": "查看子智能体的转录与状态。"
+      }
+    },
+    "tabs.newtab.desc.tasks": {
+      "en": {
+        "text": "Track session todos"
+      },
+      "zh": {
+        "text": "查看当前会话的待办。"
+      }
+    },
+    "tabs.newtab.desc.terminal": {
+      "en": {
+        "text": "Run commands and output"
+      },
+      "zh": {
+        "text": "运行命令并查看输出。"
+      }
+    },
+    "tabs.newtab.desc.web": {
+      "en": {
+        "text": "Browse pages and apps"
+      },
+      "zh": {
+        "text": "浏览网页和预览应用。"
+      }
+    },
+    "tabs.newtab.group.agents": {
+      "en": {
+        "text": "Agents & background"
+      },
+      "zh": {
+        "text": "智能体与后台"
+      }
+    },
+    "tabs.newtab.group.common": {
+      "en": {
+        "text": "Common"
+      },
+      "zh": {
+        "text": "常用"
+      }
+    },
+    "tabs.newtab.group.memory": {
+      "en": {
+        "text": "Memory & learning"
+      },
+      "zh": {
+        "text": "记忆与学习"
+      }
+    },
+    "tabs.newtab.group.review": {
+      "en": {
+        "text": "Review & planning"
+      },
+      "zh": {
+        "text": "审查与规划"
+      }
+    },
+    "tabs.newtab.group.tools": {
+      "en": {
+        "text": "Tools"
+      },
+      "zh": {
+        "text": "工具"
+      }
+    },
+    "tabs.newtab.recent": {
+      "en": {
+        "text": "Recent"
+      },
+      "zh": {
+        "text": "最近打开"
+      }
+    },
+    "tabs.newtab.recentArtifacts": {
+      "en": {
+        "text": "Artifacts"
+      },
+      "zh": {
+        "text": "最近产物"
+      }
+    },
+    "tabs.newtab.recentFiles": {
+      "en": {
+        "text": "Files"
+      },
+      "zh": {
+        "text": "最近文件"
+      }
+    },
+    "tabs.newtab.recentWeb": {
+      "en": {
+        "text": "Web pages"
+      },
+      "zh": {
+        "text": "最近网页"
       }
     },
     "tabs.registry.agentTeams": {
@@ -15475,12 +17123,28 @@
         "text": "浏览器"
       }
     },
+    "tabs.registry.goal": {
+      "en": {
+        "text": "Goal"
+      },
+      "zh": {
+        "text": "目标"
+      }
+    },
     "tabs.registry.learned": {
       "en": {
         "text": "Learned skills"
       },
       "zh": {
         "text": "学习技能"
+      }
+    },
+    "tabs.registry.newTab": {
+      "en": {
+        "text": "New tab"
+      },
+      "zh": {
+        "text": "新标签页"
       }
     },
     "tabs.registry.plans": {
@@ -15493,10 +17157,10 @@
     },
     "tabs.registry.restoringSideChat": {
       "en": {
-        "text": "Restoring side chat…"
+        "text": "Restoring side chat..."
       },
       "zh": {
-        "text": "正在恢复辅助对话…"
+        "text": "正在恢复辅助对话..."
       }
     },
     "tabs.registry.review": {
@@ -15627,6 +17291,38 @@
         "text": "暂无子智能体"
       }
     },
+    "tabs.subagents.newExternal": {
+      "en": {
+        "text": "New external session"
+      },
+      "zh": {
+        "text": "新建外部会话"
+      }
+    },
+    "tabs.subagents.noMatches": {
+      "en": {
+        "text": "No matching subagents"
+      },
+      "zh": {
+        "text": "无匹配子智能体"
+      }
+    },
+    "tabs.subagents.operationFailed": {
+      "en": {
+        "text": "Operation failed"
+      },
+      "zh": {
+        "text": "操作失败"
+      }
+    },
+    "tabs.subagents.searchPlaceholder": {
+      "en": {
+        "text": "Search subagents"
+      },
+      "zh": {
+        "text": "搜索子智能体"
+      }
+    },
     "tabs.subagents.stopInterrupts": {
       "en": {
         "text": "Stop (interrupts the running turn)"
@@ -15691,12 +17387,28 @@
         "text": "还没有 Sunx 实例"
       }
     },
+    "tabs.sunxboard.noMatches": {
+      "en": {
+        "text": "No matching Sunx instances"
+      },
+      "zh": {
+        "text": "无匹配 Sunx 实例"
+      }
+    },
     "tabs.sunxboard.noTasks": {
       "en": {
         "text": "No tasks"
       },
       "zh": {
         "text": "暂无任务"
+      }
+    },
+    "tabs.sunxboard.searchPlaceholder": {
+      "en": {
+        "text": "Search Sunx instances"
+      },
+      "zh": {
+        "text": "搜索 Sunx 实例"
       }
     },
     "tabs.sunxboard.untitled": {
@@ -15789,10 +17501,10 @@
     },
     "tabs.tabsearch.searchPlaceholder": {
       "en": {
-        "text": "Search tabs…"
+        "text": "Search tabs"
       },
       "zh": {
-        "text": "搜索标签页…"
+        "text": "搜索标签页"
       }
     },
     "tabs.taskdag.end": {
@@ -15891,6 +17603,30 @@
         "text": "拖动调整终端下栏高度"
       }
     },
+    "tabs.time.today": {
+      "en": {
+        "text": "Today"
+      },
+      "zh": {
+        "text": "今天"
+      }
+    },
+    "tabs.time.undated": {
+      "en": {
+        "text": "Undated"
+      },
+      "zh": {
+        "text": "未标注日期"
+      }
+    },
+    "tabs.time.yesterday": {
+      "en": {
+        "text": "Yesterday"
+      },
+      "zh": {
+        "text": "昨天"
+      }
+    },
     "tabs.todo.empty": {
       "en": {
         "text": "No todos yet"
@@ -15905,6 +17641,22 @@
       },
       "zh": {
         "text": "智能体记录的当前待办会显示在这里。"
+      }
+    },
+    "tabs.todo.noMatches": {
+      "en": {
+        "text": "No matching todos"
+      },
+      "zh": {
+        "text": "无匹配待办"
+      }
+    },
+    "tabs.todo.searchPlaceholder": {
+      "en": {
+        "text": "Search todos"
+      },
+      "zh": {
+        "text": "搜索待办"
       }
     },
     "tabs.todo.untitled": {
@@ -16255,10 +18007,10 @@
     },
     "team.status.loading": {
       "en": {
-        "text": "Loading teams…"
+        "text": "Loading teams..."
       },
       "zh": {
-        "text": "加载团队清单…"
+        "text": "加载团队清单..."
       }
     },
     "team.status.noKnownAgents": {
@@ -16503,10 +18255,10 @@
     },
     "tool.media.loading": {
       "en": {
-        "text": "loading image…"
+        "text": "loading image..."
       },
       "zh": {
-        "text": "图片加载中…"
+        "text": "图片加载中..."
       }
     },
     "tool.media.unavailable": {
@@ -17701,6 +19453,14 @@
         "text": "正在分派任务"
       }
     },
+    "tool.running.cmd.agent-team": {
+      "en": {
+        "text": "Creating agent team"
+      },
+      "zh": {
+        "text": "创建智能体团队"
+      }
+    },
     "tool.running.cmd.archive": {
       "en": {
         "text": "Archiving session"
@@ -17731,6 +19491,22 @@
       },
       "zh": {
         "text": "删除会话"
+      }
+    },
+    "tool.running.cmd.goal": {
+      "en": {
+        "text": "Auto-verifying goal"
+      },
+      "zh": {
+        "text": "自动验收修正中"
+      }
+    },
+    "tool.running.cmd.init": {
+      "en": {
+        "text": "Writing AGENTS.md"
+      },
+      "zh": {
+        "text": "写入 AGENTS.md"
       }
     },
     "tool.running.cmd.memory": {
@@ -17781,6 +19557,14 @@
         "text": "准备计划"
       }
     },
+    "tool.running.cmd.scheduler": {
+      "en": {
+        "text": "Creating scheduled task"
+      },
+      "zh": {
+        "text": "创建定时任务"
+      }
+    },
     "tool.running.cmd.skills-rm": {
       "en": {
         "text": "Removing learned skill"
@@ -17795,6 +19579,14 @@
       },
       "zh": {
         "text": "查询状态"
+      }
+    },
+    "tool.running.cmd.swarm": {
+      "en": {
+        "text": "Assembling swarm team"
+      },
+      "zh": {
+        "text": "组建协作团队"
       }
     },
     "tool.running.cmd.unarchive": {
@@ -18275,6 +20067,14 @@
       },
       "zh": {
         "text": "/add-host 需要主机名"
+      }
+    },
+    "tui.agentTeam.usage": {
+      "en": {
+        "text": "Usage: /agent-team <request>. Creates an agent team for your request"
+      },
+      "zh": {
+        "text": "用法：/agent-team <需求>——为需求创建智能体团队"
       }
     },
     "tui.agents.disabled": {
@@ -18767,10 +20567,10 @@
     },
     "tui.goal.usage": {
       "en": {
-        "text": "Usage: /goal <goal> — runs the verify-fix loop until your condition is met; state the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (验收标准：t1=…)"
+        "text": "Usage: /goal <goal>. Runs the verify-fix loop until your condition is met. State the goal as one measurable end state (e.g. /goal all tests in src/auth pass), or embed multiple criteria inline (验收标准：t1=…)"
       },
       "zh": {
-        "text": "用法：/goal <目标>——运行验收修正环，直至目标条件满足；目标用一句可度量的终态描述（如 /goal src/auth 测试全绿），复杂目标可内嵌多判据（验收标准：t1=…）"
+        "text": "用法：/goal <目标>——运行自动验收修正环，直至目标条件满足；目标用一句可度量的终态描述（如 /goal src/auth 测试全绿），复杂目标可内嵌多判据（验收标准：t1=…）"
       }
     },
     "tui.help.desc.add-dir": {
@@ -18783,39 +20583,47 @@
     },
     "tui.help.desc.add-host": {
       "en": {
-        "text": "add an allowed network host (live)"
+        "text": "allow a network host"
       },
       "zh": {
-        "text": "添加网络放行域名（运行期生效）"
+        "text": "放行网络域名"
+      }
+    },
+    "tui.help.desc.agent-team": {
+      "en": {
+        "text": "create an agent team"
+      },
+      "zh": {
+        "text": "创建智能体团队"
       }
     },
     "tui.help.desc.agents": {
       "en": {
-        "text": "subagents panel (list / enable|disable)"
+        "text": "subagents panel"
       },
       "zh": {
-        "text": "子智能体面板（清单/启停）"
+        "text": "子智能体面板"
       }
     },
     "tui.help.desc.archive": {
       "en": {
-        "text": "archive this session (move out of main lists)"
+        "text": "archive this session"
       },
       "zh": {
-        "text": "归档当前会话（移出主列表）"
+        "text": "归档当前会话"
       }
     },
     "tui.help.desc.btw": {
       "en": {
-        "text": "side Q&A on a forked side session: /btw <question>"
+        "text": "quick questions in a side session"
       },
       "zh": {
-        "text": "辅助问答（fork 旁路，不进主链）：/btw <问题>"
+        "text": "辅助会话快速提问"
       }
     },
     "tui.help.desc.compact": {
       "en": {
-        "text": "compress context"
+        "text": "compress the context"
       },
       "zh": {
         "text": "压缩上下文"
@@ -18826,15 +20634,15 @@
         "text": "context usage breakdown"
       },
       "zh": {
-        "text": "上下文各段占比与大小"
+        "text": "查看上下文占比"
       }
     },
     "tui.help.desc.delete": {
       "en": {
-        "text": "delete this session (must be archived first)"
+        "text": "delete this session"
       },
       "zh": {
-        "text": "删除当前会话（须先归档）"
+        "text": "删除当前会话"
       }
     },
     "tui.help.desc.fork": {
@@ -18842,15 +20650,15 @@
         "text": "fork a parallel session"
       },
       "zh": {
-        "text": "分叉出平行会话"
+        "text": "分叉平行会话"
       }
     },
     "tui.help.desc.goal": {
       "en": {
-        "text": "run the verify-fix loop"
+        "text": "set a goal and auto-verify until it is met"
       },
       "zh": {
-        "text": "运行完整验收修正环"
+        "text": "设定目标，自动验收直到达成"
       }
     },
     "tui.help.desc.help": {
@@ -18863,10 +20671,10 @@
     },
     "tui.help.desc.init": {
       "en": {
-        "text": "analyze & write AGENTS.md"
+        "text": "analyze the project and write AGENTS.md"
       },
       "zh": {
-        "text": "分析生成/完善 AGENTS.md"
+        "text": "分析项目，生成或完善 AGENTS.md"
       }
     },
     "tui.help.desc.kb-index": {
@@ -18879,10 +20687,10 @@
     },
     "tui.help.desc.mcp": {
       "en": {
-        "text": "MCP servers panel (list / enable|disable|approve|deny)"
+        "text": "MCP servers panel"
       },
       "zh": {
-        "text": "MCP 服务器面板（清单/启停/批准/拒绝）"
+        "text": "MCP 服务器面板"
       }
     },
     "tui.help.desc.memory": {
@@ -18890,7 +20698,7 @@
         "text": "list persistent memories"
       },
       "zh": {
-        "text": "列出持久记忆"
+        "text": "查看持久记忆"
       }
     },
     "tui.help.desc.memory-add": {
@@ -18898,7 +20706,7 @@
         "text": "add a memory"
       },
       "zh": {
-        "text": "添加记忆"
+        "text": "添加持久记忆"
       }
     },
     "tui.help.desc.memory-gc": {
@@ -18906,7 +20714,7 @@
         "text": "consolidate memories now"
       },
       "zh": {
-        "text": "立即整理记忆"
+        "text": "整理持久记忆"
       }
     },
     "tui.help.desc.memory-off": {
@@ -18927,18 +20735,18 @@
     },
     "tui.help.desc.memory-rm": {
       "en": {
-        "text": "delete memories (multi-select)"
+        "text": "delete memories"
       },
       "zh": {
-        "text": "删除记忆（多选卡）"
+        "text": "删除持久记忆"
       }
     },
     "tui.help.desc.model": {
       "en": {
-        "text": "switch model (settings providers)"
+        "text": "switch model"
       },
       "zh": {
-        "text": "切换模型（多源清单）"
+        "text": "切换模型"
       }
     },
     "tui.help.desc.model-effort": {
@@ -18959,34 +20767,34 @@
     },
     "tui.help.desc.new": {
       "en": {
-        "text": "new session (soft reset)"
+        "text": "start a new session"
       },
       "zh": {
-        "text": "新会话（软重置）"
+        "text": "开始新会话"
       }
     },
     "tui.help.desc.plan": {
       "en": {
-        "text": "plan mode: bare=arm · /plan <goal> plan it · /plan off leave"
+        "text": "plan first, execute after approval"
       },
       "zh": {
-        "text": "计划模式：裸 /plan 武装 · /plan <目标> 规划 · /plan off 退出"
+        "text": "先规划，确认后再执行"
       }
     },
     "tui.help.desc.plugins": {
       "en": {
-        "text": "plugins panel (list / enable|disable)"
+        "text": "plugins panel"
       },
       "zh": {
-        "text": "插件面板（清单/启停）"
+        "text": "插件面板"
       }
     },
     "tui.help.desc.providers": {
       "en": {
-        "text": "model providers panel (read-only list)"
+        "text": "model providers list"
       },
       "zh": {
-        "text": "模型提供方面板（只读清单）"
+        "text": "模型提供方清单"
       }
     },
     "tui.help.desc.resume": {
@@ -19002,31 +20810,47 @@
         "text": "rewind to an earlier turn"
       },
       "zh": {
-        "text": "回退到更早的任务轮"
+        "text": "回退到更早轮次"
+      }
+    },
+    "tui.help.desc.scheduler": {
+      "en": {
+        "text": "create a scheduled task"
+      },
+      "zh": {
+        "text": "创建定时任务"
       }
     },
     "tui.help.desc.side": {
       "en": {
-        "text": "side Q&A (alias of /btw)"
+        "text": "side questions, alias of btw"
       },
       "zh": {
-        "text": "辅助问答（/btw 别名）"
+        "text": "辅助会话提问，btw 的别名"
       }
     },
     "tui.help.desc.skill": {
       "en": {
-        "text": "insert a skill reference into the input"
+        "text": "insert a skill reference"
       },
       "zh": {
-        "text": "插入技能引用到输入框"
+        "text": "插入技能引用"
       }
     },
     "tui.help.desc.status": {
       "en": {
-        "text": "session & ledger summary"
+        "text": "session and ledger summary"
       },
       "zh": {
-        "text": "会话与账本摘要"
+        "text": "查看会话摘要"
+      }
+    },
+    "tui.help.desc.swarm": {
+      "en": {
+        "text": "assemble a team and complete the task together"
+      },
+      "zh": {
+        "text": "组建团队协作完成任务"
       }
     },
     "tui.help.desc.tasks": {
@@ -19034,31 +20858,31 @@
         "text": "list background tasks"
       },
       "zh": {
-        "text": "列出后台任务"
+        "text": "查看后台任务"
       }
     },
     "tui.help.desc.teams": {
       "en": {
-        "text": "agent teams panel (read-only listing)"
+        "text": "agent teams panel"
       },
       "zh": {
-        "text": "智能体团队面板（只读清单）"
+        "text": "智能体团队面板"
       }
     },
     "tui.help.desc.terminal-setup": {
       "en": {
-        "text": "configure terminal keys (Shift+Enter newline, Windows Terminal)"
+        "text": "configure terminal keys"
       },
       "zh": {
-        "text": "配置终端键位（Shift+Enter 换行，Windows Terminal）"
+        "text": "配置终端键位"
       }
     },
     "tui.help.desc.unarchive": {
       "en": {
-        "text": "unarchive an archived session (picker)"
+        "text": "unarchive a session"
       },
       "zh": {
-        "text": "撤销归档（选择卡）"
+        "text": "撤销归档"
       }
     },
     "tui.help.header": {
@@ -19083,6 +20907,14 @@
       },
       "zh": {
         "text": "  /add-host <主机>  添加网络放行域名（运行期生效，本会话内）"
+      }
+    },
+    "tui.help.line.agent-team": {
+      "en": {
+        "text": "  /agent-team    create an agent team: /agent-team <request>"
+      },
+      "zh": {
+        "text": "  /agent-team    创建智能体团队：/agent-team <需求>"
       }
     },
     "tui.help.line.agents": {
@@ -19143,10 +20975,10 @@
     },
     "tui.help.line.goal": {
       "en": {
-        "text": "  /goal          run the verify-fix loop: /goal <goal>"
+        "text": "  /goal          set a goal and auto-verify until it is met: /goal <goal>"
       },
       "zh": {
-        "text": "  /goal          运行完整验收修正环：/goal <目标>"
+        "text": "  /goal          设定目标，自动验收直到达成：/goal <目标>"
       }
     },
     "tui.help.line.help": {
@@ -19159,10 +20991,10 @@
     },
     "tui.help.line.init": {
       "en": {
-        "text": "  /init          analyze & write AGENTS.md"
+        "text": "  /init          analyze the project and write AGENTS.md"
       },
       "zh": {
-        "text": "  /init          分析生成/完善 AGENTS.md"
+        "text": "  /init          分析项目，生成或完善 AGENTS.md"
       }
     },
     "tui.help.line.kb-index": {
@@ -19183,10 +21015,10 @@
     },
     "tui.help.line.memory": {
       "en": {
-        "text": "  /memory        list persistent memories"
+        "text": "  /memory         list persistent memories"
       },
       "zh": {
-        "text": "  /memory        列出持久记忆"
+        "text": "  /memory         列出持久记忆"
       }
     },
     "tui.help.line.memory-add": {
@@ -19255,18 +21087,18 @@
     },
     "tui.help.line.new": {
       "en": {
-        "text": "  /new           new session (soft reset)"
+        "text": "  /new           start a new session (soft reset)"
       },
       "zh": {
-        "text": "  /new           新会话（软重置）"
+        "text": "  /new           开始新会话（软重置）"
       }
     },
     "tui.help.line.plan": {
       "en": {
-        "text": "  /plan          plan first, execute on approval: /plan <goal>"
+        "text": "  /plan          plan first, execute after approval: /plan <goal>"
       },
       "zh": {
-        "text": "  /plan          先规划后执行：/plan <目标>"
+        "text": "  /plan          先规划，确认后再执行：/plan <目标>"
       }
     },
     "tui.help.line.plugins": {
@@ -19301,6 +21133,14 @@
         "text": "  /rewind        回退当前会话到更早的任务轮"
       }
     },
+    "tui.help.line.scheduler": {
+      "en": {
+        "text": "  /scheduler     create a scheduled task: /scheduler <request>"
+      },
+      "zh": {
+        "text": "  /scheduler     创建定时任务：/scheduler <需求>"
+      }
+    },
     "tui.help.line.side": {
       "en": {
         "text": "  /side <question>  alias of /btw"
@@ -19323,6 +21163,14 @@
       },
       "zh": {
         "text": "  /status        会话与账本摘要"
+      }
+    },
+    "tui.help.line.swarm": {
+      "en": {
+        "text": "  /swarm         assemble a team and complete the task together: /swarm <task>"
+      },
+      "zh": {
+        "text": "  /swarm         组建团队协作完成任务：/swarm <任务>"
       }
     },
     "tui.help.line.tasks": {
@@ -20382,6 +22230,30 @@
         "text": "等待队列"
       }
     },
+    "tui.recipe.banner": {
+      "en": {
+        "text": "✻ {cmd}: {arg}"
+      },
+      "zh": {
+        "text": "✻ {cmd}：{arg}"
+      }
+    },
+    "tui.scheduler.desktopOnly": {
+      "en": {
+        "text": "Scheduled task creation is available in desktop sessions only (create_scheduled_task tool unavailable here)"
+      },
+      "zh": {
+        "text": "定时任务创建仅在桌面会话可用（当前环境无 create_scheduled_task 工具）"
+      }
+    },
+    "tui.scheduler.usage": {
+      "en": {
+        "text": "Usage: /scheduler <request>. Creates a scheduled task from your natural-language request"
+      },
+      "zh": {
+        "text": "用法：/scheduler <需求>——按自然语言需求创建定时任务"
+      }
+    },
     "tui.selector.hint": {
       "en": {
         "text": "↑/↓ move · space select · enter submit · esc cancel"
@@ -20902,6 +22774,14 @@
         "text": "未完成终止：{reason}"
       }
     },
+    "tui.swarm.usage": {
+      "en": {
+        "text": "Usage: /swarm <task>. Assembles a team and completes the task in collaboration"
+      },
+      "zh": {
+        "text": "用法：/swarm <任务>——组建团队协作完成任务"
+      }
+    },
     "tui.teams.empty": {
       "en": {
         "text": "No teams defined — project .sunshinex/teams/<id>/team.md or global ~/.sunshinex/teams/<id>/team.md; manage via GUI settings (Agent Teams)"
@@ -21376,10 +23256,10 @@
     },
     "welcome.branch.filterPlaceholder": {
       "en": {
-        "text": "Filter branches…"
+        "text": "Filter branches..."
       },
       "zh": {
-        "text": "筛选分支…"
+        "text": "筛选分支..."
       }
     },
     "welcome.branch.held": {
@@ -21536,10 +23416,10 @@
     },
     "welcome.newSunx.action.newGroup": {
       "en": {
-        "text": "New group…"
+        "text": "New group..."
       },
       "zh": {
-        "text": "新建群组…"
+        "text": "新建群组..."
       }
     },
     "welcome.newSunx.empty.groups": {
@@ -21576,10 +23456,10 @@
     },
     "welcome.newSunx.placeholder.filterGroups": {
       "en": {
-        "text": "Filter groups…"
+        "text": "Filter groups..."
       },
       "zh": {
-        "text": "筛选群组…"
+        "text": "筛选群组..."
       }
     },
     "welcome.newSunx.placeholder.name": {

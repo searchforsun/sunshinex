@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { t } from '../i18n';
+import { describe, msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
@@ -31,48 +32,38 @@ interface SecurityFencesProps {
 
 interface IsolationChoice {
   readonly v: string;
-  readonly en: string;
-  readonly zh: string;
-  readonly descEn: string;
-  readonly descZh: string;
+  readonly label: MessageKey;
+  readonly desc: MessageKey | undefined;
 }
 
 const ISOLATION_CHOICES: Readonly<Record<string, IsolationChoice>> = {
   auto: {
     v: 'auto',
-    en: 'Auto',
-    zh: '自动',
-    descEn: '',
-    descZh: '',
+    label: 'settings.securityFences.isolation.auto',
+    desc: undefined,
   },
   landlock: {
     v: 'landlock',
-    en: 'Landlock',
-    zh: 'Landlock',
-    descEn: 'Limit file writes with the Linux kernel',
-    descZh: '用 Linux 内核限制文件写入',
+    label: 'settings.securityFences.isolation.landlock',
+    desc: 'settings.securityFences.isolation.landlockDesc',
   },
   seatbelt: {
     v: 'seatbelt',
-    en: 'Seatbelt',
-    zh: 'Seatbelt',
-    descEn: 'Limit file writes with the macOS system',
-    descZh: '用 macOS 系统限制文件写入',
+    label: 'settings.securityFences.isolation.seatbelt',
+    desc: 'settings.securityFences.isolation.seatbeltDesc',
   },
   host: {
     v: 'host',
-    en: 'No isolation',
-    zh: '不使用隔离',
-    descEn: 'Do not limit where commands write',
-    descZh: '不限制命令写入位置',
+    label: 'settings.securityFences.isolation.host',
+    desc: 'settings.securityFences.isolation.hostDesc',
   },
 };
 
-const EFFECTIVE_LABEL: Readonly<Record<string, { en: string; zh: string }>> = {
-  landlock: { en: 'Landlock', zh: 'Landlock' },
-  seatbelt: { en: 'Seatbelt', zh: 'Seatbelt' },
-  container: { en: 'Container', zh: '容器环境' },
-  host: { en: 'No isolation', zh: '不使用隔离' },
+const EFFECTIVE_LABEL: Readonly<Record<string, MessageKey>> = {
+  landlock: 'settings.securityFences.isolation.landlock',
+  seatbelt: 'settings.securityFences.isolation.seatbelt',
+  container: 'settings.securityFences.isolation.container',
+  host: 'settings.securityFences.isolation.host',
 };
 
 function fenceRowsOf(view: SettingsView): Record<string, SettingsKeyRow> {
@@ -95,16 +86,20 @@ export function isolationOptionsForView(view: SettingsView, value: string): Sele
     if (id === 'auto') {
       if (isolation !== undefined) {
         const eff = EFFECTIVE_LABEL[isolation.effective] ?? EFFECTIVE_LABEL['host']!;
-        options.push({ v: id, l: t(choice.en, choice.zh), desc: t(`Current: 「${eff.en}」`, `当前：「${eff.zh}」`) });
+        options.push({ v: id, l: msg(choice.label), desc: msg('settings.securityFences.current', { name: msg(eff) }) });
       } else {
-        options.push({ v: id, l: t(choice.en, choice.zh) });
+        options.push({ v: id, l: msg(choice.label) });
       }
       continue;
     }
-    options.push({ v: id, l: t(choice.en, choice.zh), desc: t(choice.descEn, choice.descZh) });
+    options.push({
+      v: id,
+      l: msg(choice.label),
+      ...(choice.desc !== undefined ? { desc: msg(choice.desc) } : {}),
+    });
   }
   if (value !== '' && !options.some((o) => o.v === value)) {
-    options.unshift({ v: value, l: t(`${value} (unavailable)`, `${value}（不可用）`) });
+    options.unshift({ v: value, l: msg('settings.securityFences.unavailable', { value }) });
   }
   return options;
 }
@@ -154,7 +149,7 @@ export function SecurityFences({ conn, root, view, onReload }: SecurityFencesPro
   const renderControl = (key: FenceKey): JSX.Element => {
     const row = rows[key]!;
     const disabled = row.envOverride || saving === key;
-    const envTitle = row.envOverride ? t('Overridden by env — read-only', 'env 覆盖中，改文件不生效') : undefined;
+    const envTitle = row.envOverride ? msg('settings.securityFences.envOverride') : undefined;
     if (key === 'isolation') {
       const lockedBySandbox = !sandboxOn;
       const value = row.value ?? '';
@@ -164,7 +159,7 @@ export function SecurityFences({ conn, root, view, onReload }: SecurityFencesPro
           value={value}
           options={isolationOptionsForView(view, value)}
           disabled={disabled || lockedBySandbox}
-          title={row.envOverride ? envTitle : lockedBySandbox ? t('Turn on 「Command sandbox」 first', '先开启「命令沙箱」') : undefined}
+          title={row.envOverride ? envTitle : lockedBySandbox ? msg('settings.securityFences.isolationLocked') : undefined}
           onChange={(v) => persist(key, v)}
         />
       );
@@ -184,14 +179,11 @@ export function SecurityFences({ conn, root, view, onReload }: SecurityFencesPro
   return (
     <>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
-      <div className="sx-card sx-settings-card" aria-label={t('Safety fences', '安全围栏')}>
+      <div className="sx-card sx-settings-card" aria-label={msg('settings.group.safetyFences')}>
         <div className="sx-card-head">
-          <span className="sx-card-title">{t('Safety fences', '安全围栏')}</span>
+          <span className="sx-card-title">{msg('settings.group.safetyFences')}</span>
           <p className="sx-card-desc">
-            {t(
-              'Applies in 「Read-only」, 「Workspace edits」 and 「Full access」; 「Network policy」 does not apply in 「Full access」.',
-              '对「只读模式」「工作区编辑」「完全访问」均生效；「网络策略」在「完全访问」下不生效。',
-            )}
+            {msg('settings.securityFences.applies')}
           </p>
         </div>
         <div className="sx-card-rows">
@@ -201,9 +193,9 @@ export function SecurityFences({ conn, root, view, onReload }: SecurityFencesPro
             <div key={key} className="sx-setting-row" data-setting-key={key}>
               <div className="sx-setting-main">
                 <div className="sx-setting-title">
-                  <span className="sx-setting-label" data-tip={key}>{t(desc.label.en, desc.label.zh)}</span>
+                  <span className="sx-setting-label" data-tip={key}>{msg(desc)}</span>
                 </div>
-                <p className="sx-setting-desc">{t(desc.en, desc.zh)}</p>
+                <p className="sx-setting-desc">{describe(desc) ?? ''}</p>
               </div>
               <div className="sx-setting-ctl">{renderControl(key)}</div>
             </div>

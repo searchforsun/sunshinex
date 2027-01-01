@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { openExternalUrl } from '../ui-util';
 import { actionToUserMessage } from './action-text';
 import type { SurfaceCallResult } from '../../../src/types';
@@ -29,7 +29,7 @@ export const SURFACE_HOST_DEFAULT: SurfaceHostBridge = {
   readOnly: true,
   supportedCatalogIds: A2UI_SUPPORTED_CATALOG_IDS,
   submitAction: async () => {
-    throw new Error(t('Interactive actions are unavailable here', '此处不可执行交互动作'));
+    throw new Error(msg('surfaces.host.actionsUnavailable'));
   },
   openUrl(url) {
     if (isHttpUrl(url)) openExternalUrl(url);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Bot, Download, Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { swrGet } from '../swr-cache';
 import { EditorModal, EmptyState, ErrorBanner, SearchBar, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
@@ -230,7 +230,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
     if (form === null || saving) return;
     const presetDef = EXTERNAL_AGENT_PRESETS[form.preset];
     if (presetDef === undefined) {
-      setFormError(t('Unknown preset', '未知预置'));
+      setFormError(msg('agent.external.error.unknownPreset'));
       return;
     }
     const name = form.name.trim();
@@ -301,7 +301,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
         PROBE_STORE.persist();
         setProbeState((m) => ({ ...m, [preset.id]: r.probe }));
         if (r.probe.status === 'ok') {
-          showToast({ tone: 'ok', text: t('Initialized — ready to dispatch', '已初始化，可派发') });
+          showToast({ tone: 'ok', text: msg('agent.external.initialize.ok') });
         } else {
           showActionError(probeResultText(r.probe, r.probe.loginHint ?? preset.loginHint));
         }
@@ -403,15 +403,15 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
                 <button
                   type="button"
                   className="sx-add-button sx-ext-init-btn"
-                  aria-label={`${t('Initialize', '初始化')} ${name}`}
-                  data-tip={t('Initialize — and pull the latest version from the ACP Registry', '初始化——并从 ACP Registry 拉取最新版本')}
+                  aria-label={msg('agent.external.aria.initialize', { name })}
+                  data-tip={msg('agent.external.hint.initialize')}
                   aria-busy={busyInit}
                   disabled={busyInit}
                   onClick={() => initialize(p)}
                 >
                   <BusyContent busy={busyInit}>
                     <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {t('Initialize', '初始化')}
+                    {msg('agent.external.action.initialize')}
                   </BusyContent>
                 </button>
                 <button
@@ -443,7 +443,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
           open
           title={((): string => {
             const label = form.name.trim() !== '' ? form.name.trim() : (presetNameOf(form.preset) ?? form.preset);
-            return form.editing ? msg('agent.aria.edit', { name: label }) : t(`Configure ${label}`, `配置 ${label}`);
+            return form.editing ? msg('agent.aria.edit', { name: label }) : msg('agent.external.modal.configure', { name: label });
           })()}
           onClose={() => setForm(null)}
           onSubmit={submitForm}
@@ -478,10 +478,10 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
             {/* 每行一个 argv 段（{prompt}/{promptFile} 占位符语义见 config/external-agents.ts 头注） */}
             <textarea aria-label={msg('agent.external.field.args')} value={form.argsText} onChange={(e) => setForm({ ...form, argsText: e.target.value })} rows={3} placeholder={'exec\n--json\n-'} spellCheck={false} />
           </ModalField>
-          <ModalField label={msg('common.field.model')} hint={t('ACP session default', 'ACP 会话默认')}>
+          <ModalField label={msg('common.field.model')} hint={msg('agent.external.hint.acpSessionDefault')}>
             <input className="sx-setting-input" aria-label={msg('common.field.model')} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="claude-sonnet-4-5" spellCheck={false} />
           </ModalField>
-          <ModalField label={msg('common.field.mode')} hint={t('ACP session default', 'ACP 会话默认')}>
+          <ModalField label={msg('common.field.mode')} hint={msg('agent.external.hint.acpSessionDefault')}>
             <input className="sx-setting-input" aria-label={msg('common.field.mode')} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} placeholder="code" spellCheck={false} />
           </ModalField>
           <ModalField label={msg('agent.external.field.approval')}>
@@ -518,31 +518,31 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
               {msg('agent.external.action.addEnv')}
             </button>
           </ModalField>
-          <ModalField label={t('Config', '配置')} hint={t('ACP session options', 'ACP 会话选项')}>
+          <ModalField label={msg('agent.external.field.config')} hint={msg('agent.external.hint.acpSessionOptions')}>
             {/* config 键值行（external-acp spec §4.1 默认值三键）:string|boolean 逐行切型——
              *  布尔行值编辑器=勾选框（ProvidersPane 表单布尔同款） */}
             {form.configRows.map((row, i) => (
               <div key={i} className="sx-ext-config-row">
-                <input className="sx-setting-input" aria-label={t('Config key', '配置键')} value={row.key} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)) })} placeholder="sandbox" spellCheck={false} />
+                <input className="sx-setting-input" aria-label={msg('agent.external.field.configKey')} value={row.key} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)) })} placeholder="sandbox" spellCheck={false} />
                 <Select
-                  ariaLabel={t('Value type', '值类型')}
+                  ariaLabel={msg('agent.external.field.valueType')}
                   value={row.isBool ? 'bool' : 'string'}
                   options={[
-                    { v: 'string', l: t('Text', '文本') },
-                    { v: 'bool', l: t('Boolean', '布尔') },
+                    { v: 'string', l: msg('agent.external.option.text') },
+                    { v: 'bool', l: msg('agent.external.option.boolean') },
                   ]}
                   onChange={(v) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, isBool: v === 'bool' } : r)) })}
                 />
                 {row.isBool ? (
-                  <input type="checkbox" aria-label={t('Value', '值')} checked={row.value === 'true'} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, value: e.target.checked ? 'true' : 'false' } : r)) })} />
+                  <input type="checkbox" aria-label={msg('common.field.value')} checked={row.value === 'true'} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, value: e.target.checked ? 'true' : 'false' } : r)) })} />
                 ) : (
-                  <input className="sx-setting-input" aria-label={t('Value', '值')} value={row.value} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })} placeholder={t('Value', '值')} spellCheck={false} />
+                  <input className="sx-setting-input" aria-label={msg('common.field.value')} value={row.value} onChange={(e) => setForm({ ...form, configRows: form.configRows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })} placeholder={msg('common.field.value')} spellCheck={false} />
                 )}
                 <button
                   type="button"
                   className="sx-iconbtn"
-                  aria-label={`${t('Remove', '移除')} ${row.key.trim() === '' ? t('Config', '配置') : row.key}`}
-                  data-tip={t('Remove', '移除')}
+                  aria-label={`${msg('common.action.remove')} ${row.key.trim() === '' ? msg('agent.external.field.config') : row.key}`}
+                  data-tip={msg('common.action.remove')}
                   onClick={() => setForm({ ...form, configRows: form.configRows.filter((_, j) => j !== i) })}
                 >
                   <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -550,7 +550,7 @@ export function ExternalAgentsPane({ conn, refreshTick, onCreateInChat }: Extern
               </div>
             ))}
             <button type="button" className="sx-add-button sx-ext-edit-addbtn" onClick={() => setForm({ ...form, configRows: [...form.configRows, { key: '', value: '', isBool: false }] })}>
-              {t('+ Add config', '+ 新增配置')}
+              {msg('agent.external.action.addConfig')}
             </button>
           </ModalField>
           {formError !== '' && <ErrorBanner text={formError} />}

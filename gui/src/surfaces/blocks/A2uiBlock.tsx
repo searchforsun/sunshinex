@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore, useContext } from 'react';
 import { MdBlockDraftContext, MdBlockScopeContext, type MdBlockRenderProps } from '../../pages/chat/md-blocks';
 import { CodeBlock } from '../../pages/chat/md-render';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { useSurfaceHost } from '../host-bridge';
 import { acquireSurfaceBlock } from '../runtime-store';
 import { acquireSurfaceManager, surfaceManagerStoreKey } from '../manager';
@@ -28,7 +28,7 @@ function locateSurfaceOwner(manager: ReturnType<typeof acquireSurfaceManager>, s
 function ErrorFallback({ info, lastError, blockKey }: { info: MdBlockRenderProps['info']; lastError?: SurfaceErrorInfo; blockKey: string }): JSX.Element {
   return (
     <div className="sx-a2ui-block" data-a2ui-block-key={blockKey}>
-      <div className="sx-a2ui-error" role="alert">{lastError?.message ?? t('Unable to render this interface.', '无法渲染此界面。')}</div>
+      <div className="sx-a2ui-error" role="alert">{lastError?.message ?? msg('surfaces.render.failed')}</div>
       <CodeBlock code={info.code} lang="a2ui" />
     </div>
   );
@@ -140,9 +140,9 @@ function ManagedA2uiBlock({ info, blockKey }: MdBlockRenderProps): JSX.Element {
       <div className="sx-a2ui-block" data-a2ui-block-key={blockKey}>
         {block.errors.length > 0 && <div className="sx-a2ui-error" role="alert">{lastError?.message ?? ''}</div>}
         <div className="sx-a2ui-updated">
-          <span>{t('Interface updated', '界面已更新')}</span>
+          <span>{msg('surfaces.block.updated')}</span>
           <button type="button" className="sx-a2ui-updated-btn" onClick={() => locateSurfaceOwner(manager, first)}>
-            {t('Show', '查看')}
+            {msg('surfaces.block.show')}
           </button>
         </div>
       </div>

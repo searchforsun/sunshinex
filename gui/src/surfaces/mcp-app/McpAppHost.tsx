@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { randomUuid } from '../../../../src/ids';
 import { buildMcpAppCsp, MCP_APP_PROTOCOL_VERSION } from '../../../../src/serve/mcp-ui';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { openExternalUrl } from '../../ui-util';
 import type { Connection } from '../../connection-api';
 import type { McpUiPayload, McpUiToolCallResponse } from '../../connection-types';
@@ -122,10 +122,10 @@ export function McpAppHost({ server, resourceUri, conn, sessionId, toolInput, to
     postViewMessage({ jsonrpc: '2.0', id, error: { code, message } });
   }, [postViewMessage]);
 
-  const handleRequest = useCallback(async (msg: JsonRpcRequest): Promise<void> => {
-    const id = msg.id;
-    const method = typeof msg.method === 'string' ? msg.method : '';
-    const params = typeof msg.params === 'object' && msg.params !== null ? (msg.params as Record<string, unknown>) : {};
+  const handleRequest = useCallback(async (req: JsonRpcRequest): Promise<void> => {
+    const id = req.id;
+    const method = typeof req.method === 'string' ? req.method : '';
+    const params = typeof req.params === 'object' && req.params !== null ? (req.params as Record<string, unknown>) : {};
     switch (method) {
       case 'ui/initialize':
         reply(id, {
@@ -226,7 +226,7 @@ export function McpAppHost({ server, resourceUri, conn, sessionId, toolInput, to
           return;
         }
         const allowed = typeof window.confirm === 'function'
-          ? window.confirm(t('Allow this app to download a file?', '允许此应用下载文件吗？'))
+          ? window.confirm(msg('surfaces.mcpApp.confirmDownload'))
           : false;
         if (!allowed) {
           replyError(id, -32000, 'Download denied by user');
@@ -289,7 +289,7 @@ export function McpAppHost({ server, resourceUri, conn, sessionId, toolInput, to
     if (payload === undefined || origin === undefined) return;
     const timer = setTimeout(() => {
       if (!initializedRef.current) {
-        setErrorText(t('The interactive app did not respond in time.', '交互应用响应超时。'));
+        setErrorText(msg('surfaces.mcpApp.timeout'));
         setPhase('error');
       }
     }, 10_000);
@@ -311,20 +311,20 @@ export function McpAppHost({ server, resourceUri, conn, sessionId, toolInput, to
   if (phase === 'error') {
     return (
       <div className="sx-mcp-app-error" role="alert">
-        {t('Interactive app failed to load; showing the text result.', '交互应用加载失败，已回退文本结果。')}
+        {msg('surfaces.mcpApp.loadFailed')}
         {errorText !== '' ? ` (${errorText})` : ''}
       </div>
     );
   }
   if (payload === undefined || origin === undefined) {
-    return <div className="sx-mcp-app-loading" role="status">{t('Loading interactive app...', '正在加载交互应用...')}</div>;
+    return <div className="sx-mcp-app-loading" role="status">{msg('surfaces.mcpApp.loading')}</div>;
   }
   return (
     <div className="sx-mcp-app" data-mcp-server={server} data-mcp-uri={resourceUri}>
       <iframe
         ref={iframeRef}
         className="sx-mcp-app-frame"
-        title={t('MCP App', 'MCP 应用')}
+        title={msg('surfaces.mcpApp.title')}
         /* 外层仅静态代理页，需真实沙箱端口 origin 才能接收 origin 锁定的 postMessage；
          * 第三方 HTML 在内层 srcdoc iframe（allow-scripts，无 allow-same-origin）保持 opaque origin */
         sandbox="allow-scripts allow-same-origin"

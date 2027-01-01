@@ -705,6 +705,11 @@ export const toolMessages = defineMessages({
     surface: 'label',
     context: 'Folded-row label of the browser-use sessionStorage-clear tool',
   },
+  'tool.running.cmd.agent-team': {
+    params: {},
+    surface: 'label',
+    context: 'Running-state label of the /agent-team slash command',
+  },
   'tool.running.cmd.archive': {
     params: {},
     surface: 'label',
@@ -724,6 +729,16 @@ export const toolMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Running-state label of the /delete slash command',
+  },
+  'tool.running.cmd.goal': {
+    params: {},
+    surface: 'label',
+    context: 'Running-state label of the /goal slash command',
+  },
+  'tool.running.cmd.init': {
+    params: {},
+    surface: 'label',
+    context: 'Running-state label of the /init slash command',
   },
   'tool.running.cmd.memory': {
     params: {},
@@ -755,6 +770,11 @@ export const toolMessages = defineMessages({
     surface: 'label',
     context: 'Running-state label of the /plan slash command',
   },
+  'tool.running.cmd.scheduler': {
+    params: {},
+    surface: 'label',
+    context: 'Running-state label of the /scheduler slash command',
+  },
   'tool.running.cmd.skills-rm': {
     params: {},
     surface: 'label',
@@ -764,6 +784,11 @@ export const toolMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Running-state label of the /status slash command',
+  },
+  'tool.running.cmd.swarm': {
+    params: {},
+    surface: 'label',
+    context: 'Running-state label of the /swarm slash command',
   },
   'tool.running.cmd.unarchive': {
     params: {},

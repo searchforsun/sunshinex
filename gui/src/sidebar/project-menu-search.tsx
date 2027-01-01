@@ -4,7 +4,7 @@ import type { ScheduleJobView, SessionRow, WorkspaceRow } from '../connection';
 import type { RecentArtifactRow } from '../artifacts';
 import { artifactKey, artifactKindLabel, artifactTitleOf } from '../artifacts';
 import { wsName } from '../ui-util';
-import { entryTexts, getLanguage, msg, t } from '../i18n';
+import { entryTexts, getLanguage, msg } from '../i18n';
 import { LiveTime } from '../components/live-time';
 import { Clock, FileText, Folder, Globe, Keyboard, Search, Settings, Terminal, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
@@ -312,8 +312,8 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
           )}
           {showArtifacts && (
             <>
-              <SearchSectionHead label={t('Recent artifacts', '最近产物')} />
-              {recentArtifacts === null && <div className="sx-search-empty">{t('Loading artifacts...', '正在加载产物...')}</div>}
+              <SearchSectionHead label={msg('sidebar.search.recentArtifacts')} />
+              {recentArtifacts === null && <div className="sx-search-empty">{msg('sidebar.search.loadingArtifacts')}</div>}
               {artifactHits.map((a, i) => {
                 const index = artifactOffset + i;
                 const label = artifactTitleOf(a);
@@ -338,7 +338,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                 );
               })}
               {recentArtifacts !== null && artifactHits.length === 0 && (
-                <div className="sx-search-empty">{t('No matching artifacts', '无匹配产物')}</div>
+                <div className="sx-search-empty">{msg('artifacts.page.noMatch')}</div>
               )}
             </>
           )}

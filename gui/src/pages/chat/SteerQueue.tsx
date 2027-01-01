@@ -2,7 +2,7 @@ import { RunSpinner } from '../../components/run-spinner';
 import { ArrowUpToLine, ChevronDown, CornerDownRight, GripVertical, Image as ImageIcon, PenLine, Trash2, X } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { msg, t } from '../../i18n';
+import { msg } from '../../i18n';
 import { BusyContent } from '../../components/busy';
 import { withMinSpin } from '../../ui-util';
 import type { Connection } from '../../connection';
@@ -180,12 +180,12 @@ export function SteerQueue(props: SteerQueueProps): JSX.Element {
               <span className="steer-row-actions">
                 {isEditing ? (
                   <>
-                    <span className="steer-edit-hint">{t('Editing below', '正在下方编辑')}</span>
+                    <span className="steer-edit-hint">{msg('chat.steer.editingBelow')}</span>
                     <button
                       type="button"
                       className="steer-act steer-act-icon"
-                      aria-label={t('Cancel edit', '取消编辑')}
-                      data-tip={t('Cancel edit', '取消编辑')}
+                      aria-label={msg('chat.steer.cancelEdit')}
+                      data-tip={msg('chat.steer.cancelEdit')}
                       disabled={locked}
                       onClick={() => {
                         if (locked) return;

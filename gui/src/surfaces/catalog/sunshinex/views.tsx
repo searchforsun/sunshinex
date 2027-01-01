@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { t } from '../../../i18n';
+import { msg } from '../../../i18n';
 import { weightStyle, type BasicRenderArgs } from '../basic/helpers';
 
 function stringOf(value: unknown): string {
@@ -58,7 +58,7 @@ export function ChartView({ props }: BasicRenderArgs): JSX.Element {
   if (categories.length === 0 || series.length === 0) {
     return (
       <figure className="sx-a2ui-chart" style={weightStyle(props.weight)}>
-        <div className="sx-a2ui-chart-empty">{t('No chart data', '暂无图表数据')}</div>
+        <div className="sx-a2ui-chart-empty">{msg('surfaces.chart.noData')}</div>
       </figure>
     );
   }
@@ -87,7 +87,7 @@ export function ChartView({ props }: BasicRenderArgs): JSX.Element {
     <figure className="sx-a2ui-chart" style={weightStyle(props.weight)}>
       {title !== '' && <figcaption className="sx-a2ui-chart-title">{title}</figcaption>}
       <div className="sx-a2ui-chart-canvas">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title !== '' ? title : t('Chart', '图表')}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title !== '' ? title : msg('surfaces.chart.label')}>
           {yTicks.map((tick, i) => (
             <g key={`${baseId}-tick-${i}`}>
               <line className="sx-a2ui-chart-grid" x1={padL} x2={W - padR} y1={yOf(tick)} y2={yOf(tick)} />
@@ -134,7 +134,7 @@ export function ChartView({ props }: BasicRenderArgs): JSX.Element {
         {series.map((s, si) => (
           <span key={`${baseId}-legend-${si}`} className="sx-a2ui-chart-legend-item">
             <span className={toneClass('swatch', si)} aria-hidden="true" />
-            {s.name !== '' ? s.name : t('Series', '系列')}
+            {s.name !== '' ? s.name : msg('surfaces.chart.series')}
           </span>
         ))}
       </div>
@@ -187,7 +187,7 @@ export function TableView({ props }: BasicRenderArgs): JSX.Element {
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={Math.max(1, columns.length)} className="sx-a2ui-table-empty">{t('No rows', '暂无数据')}</td>
+                <td colSpan={Math.max(1, columns.length)} className="sx-a2ui-table-empty">{msg('surfaces.table.noRows')}</td>
               </tr>
             )}
           </tbody>

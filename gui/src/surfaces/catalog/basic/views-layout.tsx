@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { CardApi, ColumnApi, DividerApi, ListApi, ModalApi, RowApi, TabsApi } from '@a2ui/web_core/v1_0';
 import { ModalShell } from '../../../components/modal-shell';
-import { t } from '../../../i18n';
+import { msg } from '../../../i18n';
 import { basicImpl, flexValue, renderChild, renderChildren, weightStyle } from './helpers';
 
 interface TabEntry {
@@ -96,7 +96,7 @@ export const SUNSHINE_LAYOUT_COMPONENTS = [
           {renderChild(buildChild, props.trigger)}
         </div>
         {open ? (
-          <ModalShell title={t('Details', '详情')} onClose={() => setOpen(false)} portal>
+          <ModalShell title={msg('surfaces.layout.details')} onClose={() => setOpen(false)} portal>
             <div ref={(el) => accessibilityRef?.(el)}>{renderChild(buildChild, props.content)}</div>
           </ModalShell>
         ) : null}

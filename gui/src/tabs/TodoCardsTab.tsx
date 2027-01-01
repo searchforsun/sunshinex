@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, Check, Clock, RefreshCw } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { markJumpHighlight, timeStampMs, withMinSpin } from '../ui-util';
 import type { Connection } from '../connection';
 import type { TodoBatch } from '../pages/Chat';
@@ -99,7 +99,7 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
         >
           <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
         </button>
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search todos', '搜索待办')} ariaLabel={t('Search todos', '搜索待办')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('tabs.todo.searchPlaceholder')} ariaLabel={msg('tabs.todo.searchPlaceholder')} />
       </div>
       <div className="todo-cards" aria-label="todo cards">
         {view.length === 0 && (
@@ -109,7 +109,7 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
           />
         )}
         {view.length > 0 && filtered.length === 0 && (
-          <BoardEmptyState title={t('No matching todos', '无匹配待办')} />
+          <BoardEmptyState title={msg('tabs.todo.noMatches')} />
         )}
         {groups.length > 0 && (
           <div className="sx-date-groups">

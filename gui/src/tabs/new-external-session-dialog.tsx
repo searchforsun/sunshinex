@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { ModalField, ModalShell } from '../components/modal-shell';
 import { Select } from '../components/controls';
 import { BusyContent } from '../components/busy';
@@ -56,13 +56,13 @@ export function NewExternalSessionDialog({
       .then((view) => onOpened(view as ExternalSessionView))
       .catch((err: unknown) => {
         setBusy(false);
-        setError(`${t('Open failed', '打开失败')}: ${err instanceof Error ? err.message : String(err)}`);
+        setError(`${msg('tabs.externalSession.openFailed')}: ${err instanceof Error ? err.message : String(err)}`);
       });
   };
   return (
-    <ModalShell title={t('New external session', '新建外部会话')} onClose={onCancel} backdropClose={false}>
+    <ModalShell title={msg('tabs.externalSession.newTitle')} onClose={onCancel} backdropClose={false}>
       <div className="ext-new-body">
-        <ModalField label={t('Profile', '档案')}>
+        <ModalField label={msg('tabs.externalSession.profile')}>
           <Select
             ariaLabel="external profile"
             value={specId}
@@ -72,7 +72,7 @@ export function NewExternalSessionDialog({
             onChange={setSpecId}
           />
         </ModalField>
-        <ModalField label={t('First message', '首条消息')} hint={t('Optional — sent as the first turn after the session opens.', '可选——会话打开后作为首轮发出。')}>
+        <ModalField label={msg('tabs.externalSession.firstMessage')} hint={msg('tabs.externalSession.firstMessageHint')}>
           <textarea
             className="sx-setting-input"
             aria-label="first message"
@@ -87,14 +87,14 @@ export function NewExternalSessionDialog({
           className="sx-changes-act ext-adv-toggle"
           aria-label="session options"
           aria-expanded={advanced}
-          data-tip={t('Session options', '会话选项')}
+          data-tip={msg('tabs.externalSession.options')}
           onClick={() => setAdvanced((v) => !v)}
         >
-          {t('Session options', '会话选项')}
+          {msg('tabs.externalSession.options')}
         </button>
         {advanced && (
           <>
-            <ModalField label={t('Model', '模型')}>
+            <ModalField label={msg('common.field.model')}>
               <input
                 className="sx-setting-input"
                 aria-label="session model"
@@ -104,7 +104,7 @@ export function NewExternalSessionDialog({
                 onChange={(e) => setModel(e.target.value)}
               />
             </ModalField>
-            <ModalField label={t('Mode', '模式')}>
+            <ModalField label={msg('common.field.mode')}>
               <input
                 className="sx-setting-input"
                 aria-label="session mode"
@@ -119,9 +119,9 @@ export function NewExternalSessionDialog({
         {error !== '' && <p className="dirpicker-error" role="alert">{error}</p>}
       </div>
       <footer className="dirpicker-foot ext-new-foot">
-        <button type="button" disabled={busy} onClick={onCancel}>{t('Cancel', '取消')}</button>
+        <button type="button" disabled={busy} onClick={onCancel}>{msg('common.action.cancel')}</button>
         <button type="button" className="primary" disabled={busy || specId === ''} aria-busy={busy} aria-label="Open session" onClick={submit}>
-          <BusyContent busy={busy}>{t('Open session', '打开会话')}</BusyContent>
+          <BusyContent busy={busy}>{msg('schedule.action.openSession')}</BusyContent>
         </button>
       </footer>
     </ModalShell>

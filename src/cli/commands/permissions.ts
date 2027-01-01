@@ -6,7 +6,7 @@
  * --scope=global|project（缺省 project）+ --root=<dir> 定位目标档；--json 输 {ok:true,...} / {ok:false,code,error}。
  */
 import { addPermission, listPermissions, removePermission } from '../../catalog/permissions';
-import { t } from '../../i18n';
+import { msg } from '../../i18n';
 import { emitError, emitJson } from './json-out';
 import { parseSubArgs } from './parse-sub-args';
 import { emitRemoteRootError, rejectRemoteRoot, runCatalogWrite } from './catalog-common';
@@ -16,10 +16,7 @@ const LISTS = ['deny', 'allow', 'additionalDirs', 'additionalHosts'] as const;
 type PermList = (typeof LISTS)[number];
 
 function usage(): string {
-  return t(
-    'usage: sunshinex permissions list [--scope=global|project] [--root=<dir>] [--json] | add|remove <deny|allow|additionalDirs|additionalHosts> <value> [--scope=global|project] [--root=<dir>] [--json]',
-    '用法：sunshinex permissions list [--scope=global|project] [--root=<目录>] [--json] | add|remove <deny|allow|additionalDirs|additionalHosts> <值> [--scope=global|project] [--root=<目录>] [--json]',
-  );
+  return msg('cli.permissions.usage');
 }
 
 interface TargetFlags {
@@ -74,7 +71,11 @@ function mutateCmd(mode: 'add' | 'remove', args: string[]): number {
     else removePermission(target.root, target.scope, list as PermList, value);
   }, target.json);
   if (code === 0 && target.json) emitJson({ ok: true });
-  if (code === 0 && !target.json) console.log(t(`ok: permissions.${list} ${mode} (${target.scope})`, `ok：permissions.${list} 已${mode === 'add' ? '添加' : '移除'}（${target.scope}）`));
+  if (code === 0 && !target.json) {
+    console.log(mode === 'add'
+      ? msg('cli.permissions.addOk', { list, scope: target.scope })
+      : msg('cli.permissions.removeOk', { list, scope: target.scope }));
+  }
   return code;
 }
 

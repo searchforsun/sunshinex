@@ -53,8 +53,9 @@ describe('useChatSubmit plain-turn submission', () => {
     await result.current.submitPlainText('/plan reset the form');
     await result.current.submitPlainText('/btw side channel');
     expect(sessionSubmit).toHaveBeenCalledTimes(2);
-    expect(sessionSubmit.mock.calls[0]).toEqual(['s1', '/plan reset the form']);
-    expect(sessionSubmit.mock.calls[1]).toEqual(['s1', '/btw side channel']);
+    // merge dev1：submitPlainText 携 images/surfaceAction 两可选参（新签名 4 参）
+    expect(sessionSubmit.mock.calls[0]).toEqual(['s1', '/plan reset the form', undefined, undefined]);
+    expect(sessionSubmit.mock.calls[1]).toEqual(['s1', '/btw side channel', undefined, undefined]);
     expect(runCommand).not.toHaveBeenCalled();
     expect(onSideChat).not.toHaveBeenCalled();
   });
@@ -64,7 +65,7 @@ describe('useChatSubmit plain-turn submission', () => {
     const { result } = renderHook(() => useChatSubmit(deps));
     const literal = `@file.ts and ${ENTITY_TOKEN}`;
     await result.current.submitPlainText(literal);
-    expect(sessionSubmit).toHaveBeenCalledWith('s1', literal);
+    expect(sessionSubmit).toHaveBeenCalledWith('s1', literal, undefined, undefined);
     const sent = sessionSubmit.mock.calls[0]![1] as string;
     expect(sent).not.toContain('/ws/file.ts');
     expect(sent).not.toContain(TOKEN_CONTENT);
@@ -74,7 +75,7 @@ describe('useChatSubmit plain-turn submission', () => {
     const running = makeDeps({ running: true });
     const { result: runningResult } = renderHook(() => useChatSubmit(running.deps));
     await runningResult.current.submitPlainText('/plan next');
-    expect(running.sessionSteer).toHaveBeenCalledWith('s1', '/plan next');
+    expect(running.sessionSteer).toHaveBeenCalledWith('s1', '/plan next', undefined, undefined);
     expect(running.sessionSubmit).not.toHaveBeenCalled();
 
     const failing = makeDeps({ submit: () => Promise.reject(new Error('boom')) });

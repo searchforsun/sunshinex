@@ -1737,14 +1737,23 @@ describe('G8c 场景②:MCP 探测失败态 + 智能体增删改——bad 卡测
 
       // —— 「测试连接」→ probe 真探测(spawn 缺席命令)→ ok:false → 卡内错误行(daemon.test
       //    ghost 同口径:connection failed 前缀/ENOENT/spawn 任一即可——平台 spawn 报文差异容差)——
-      fireEvent.click(screen.getByRole('button', { name: /^(?:Test connection|测试连接) bad$/ }));
+      // dev1 重写：探测按钮在自动探测在途期 disabled（aria-busy），等可用后再点
+      const probeBtn = screen.getByRole('button', { name: /^(?:Test connection|测试连接) bad$/ });
+      await waitFor(() => expect((probeBtn as HTMLButtonElement).disabled).toBe(false), { timeout: 15_000 });
+      fireEvent.click(probeBtn);
+      // merge dev1：McpPane 重写后手动探测失败走 useActionError 弹窗（portal，.sx-action-error-text role=alert）；
+      // 旧行内 .sx-rc .home-error 形态保留为回退分支（旧实现容差）
       await waitFor(
-        () =>
-          expect(container.querySelector('.sx-rc .home-error')?.textContent ?? '').toMatch(
-            /connection failed \(bad\)|ENOENT|spawn|not found in merged manifest/i,
-          ),
+        () => {
+          const errLine =
+            document.querySelector('.sx-action-error-text')?.textContent ??
+            container.querySelector('.sx-rc .home-error')?.textContent ??
+            '';
+          expect(errLine).toMatch(/connection failed \(bad\)|ENOENT|spawn|not found in merged manifest/i);
+        },
         { timeout: 15_000 },
       );
+      fireEvent.click(screen.getByRole('button', { name: bi('Close', '关闭') }));
 
       // —— 智能体面(导航项):「+ 新增」→ 弹窗 id/name(写作用域=壳 scope,project 缺省)→ 保存 →
       //    卡片清单含 E2E（.sx-rc title=name；id 落操作按钮 aria 面）——

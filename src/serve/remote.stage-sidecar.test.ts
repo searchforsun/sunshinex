@@ -195,7 +195,7 @@ test('远程阶段 mint（探测成功秒级跳过链）：probeComplete/serverR
     const ready = rowOf(cap.rows, /^Remote server ready — version matches$/);
     assert.deepEqual(ready.i18n, { key: 'notice.remote.serverReady' }, 'serverReady 无参铸造零 params 字段');
     assertZhRendering(ready.msg, ready.i18n, '远程 server 已就绪,版本一致');
-    assert.equal(cap.rows.some((x) => x.msg.endsWith('…')), false, '跳过链零进行中行');
+    assert.equal(cap.rows.some((x) => x.msg.endsWith('...')), false, '跳过链零进行中行');
   } finally {
     fx.cleanup();
   }
@@ -210,7 +210,7 @@ test('远程阶段 mint（首装链）：deploying run 行=词库 en 串+进度�
     assert.deepEqual(r, { version: '0.8.0', launched: true }, '首装走通');
     const probe = rowOf(cap.rows, /^Environment probe complete — node v24\.3\.0$/);
     assert.deepEqual(probe.i18n, { key: 'notice.remote.probeComplete', params: { version: 'v24.3.0' } }, 'probeComplete 旁车值正确');
-    const deploying = rowOf(cap.rows, /^Deploying remote server…$/);
+    const deploying = rowOf(cap.rows, /^Deploying remote server...$/);
     assert.equal(deploying.level, 'run');
     assert.deepEqual(deploying.i18n, { key: 'notice.remote.deploying' }, 'deploying 无参铸造零 params 字段');
     // 进行中行=词库基形+显示层省略号:两态同键同值（GUI localizeNoticeProgress 按原始行尾态补回）
@@ -240,17 +240,17 @@ test('远程阶段 mint（自动安装链,含参数代表 downloading）：逐�
       onStage: cap.onStage,
     });
     assert.deepEqual(r, { version: '0.8.0', launched: true }, '安装后部署走通');
-    const auto = rowOf(cap.rows, /^Auto-installing Node\.js v22\.14\.0…$/);
+    const auto = rowOf(cap.rows, /^Auto-installing Node\.js v22\.14\.0\.\.\.$/);
     assert.deepEqual(auto.i18n, { key: 'notice.remote.autoInstalling', params: { version: 'v22.14.0' } }, 'autoInstalling 旁车值正确');
-    const checking = rowOf(cap.rows, /^Checking remote environment…$/);
+    const checking = rowOf(cap.rows, /^Checking remote environment...$/);
     assert.deepEqual(checking.i18n, { key: 'notice.remote.checking' }, 'checking 无参铸造零 params 字段');
-    const downloading = rowOf(cap.rows, /^Downloading Node\.js v22\.14\.0 x64…$/);
+    const downloading = rowOf(cap.rows, /^Downloading Node\.js v22\.14\.0 x64\.\.\.$/);
     assert.equal(downloading.level, 'run');
     assert.deepEqual(downloading.i18n, { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } }, 'downloading 双参数旁车值正确');
     // 进度省略号属显示层补回（GUI localizeNoticeProgress）——renderNoticeText 解析序只出词库基形,
     // 进行(run 行原始带 …)/收口(剥尾)两态同键同值,en 门=词库 en 通道与铸造英文逐字节同源
     assertZhRendering('Downloading Node.js v22.14.0 x64', downloading.i18n, '下载 Node.js v22.14.0 x64 发行包');
-    const uploading = rowOf(cap.rows, /^Uploading to remote host…$/);
+    const uploading = rowOf(cap.rows, /^Uploading to remote host...$/);
     assert.deepEqual(uploading.i18n, { key: 'notice.remote.uploading' }, 'uploading 无参铸造零 params 字段');
     const installedRow = rowOf(cap.rows, /^Node\.js v22\.14\.0 installed$/);
     assert.deepEqual(installedRow.i18n, { key: 'notice.remote.nodeInstalled', params: { version: 'v22.14.0' } }, 'nodeInstalled 旁车值正确');

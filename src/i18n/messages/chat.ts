@@ -12,6 +12,11 @@ import { defineMessages } from '../define';
  * chat.transcript）、完成通知（use-chat-notify，chat.notify）、标题信息卡用量行（chat.topbar.meta）。
  */
 export const chatMessages = defineMessages({
+  'chat.goal.bannerAria': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the top-bar goal chip button in the chat view',
+  },
   'chat.mode.comingSoon': {
     params: {},
     surface: 'label',
@@ -132,6 +137,11 @@ export const chatMessages = defineMessages({
     surface: 'label',
     context: 'Accessible name of a rail tick with its one-based message index',
   },
+  'chat.render.blockLoadError': {
+    params: {},
+    surface: 'error',
+    context: 'Alert shown in place of a markdown block renderer when the block fails to load',
+  },
   'chat.render.codePreview': {
     params: {},
     surface: 'label',
@@ -161,6 +171,11 @@ export const chatMessages = defineMessages({
     params: { count: 'number' },
     surface: 'button',
     context: 'Fold bar of an over-threshold code block with its total line count',
+  },
+  'chat.render.linkFallback': {
+    params: {},
+    surface: 'label',
+    context: 'Fallback display label for a markdown link with an unknown scheme and no usable text or target label',
   },
   'chat.render.mermaidPreview': {
     params: {},
@@ -287,6 +302,11 @@ export const chatMessages = defineMessages({
     surface: 'label',
     context: 'Tag on a rewind file row whose change was a deletion',
   },
+  'chat.steer.cancelEdit': {
+    params: {},
+    surface: 'button',
+    context: 'Icon button that cancels editing a queued message in the steer queue',
+  },
   'chat.steer.dragReorder': {
     params: {},
     surface: 'label',
@@ -301,6 +321,11 @@ export const chatMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Accessible name and tooltip of the put-back-into-input action on a queued-message row',
+  },
+  'chat.steer.editingBelow': {
+    params: {},
+    surface: 'label',
+    context: 'Inline hint on a queued message row being edited in the composer input below it',
   },
   'chat.steer.imageOnly': {
     params: {},
@@ -636,6 +661,21 @@ export const chatMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Wake prefix when a background command woke the round and no task name is available',
+  },
+  'chat.wake.goalAdjusted': {
+    params: {},
+    surface: 'label',
+    context: 'Leading prefix of a goal wake line when the /goal loop adjusted the goal (trailing space is significant)',
+  },
+  'chat.wake.goalContinued': {
+    params: {},
+    surface: 'label',
+    context: 'Leading prefix of a goal wake line when the /goal loop resumed a goal (trailing space is significant)',
+  },
+  'chat.wake.goalIteration': {
+    params: {},
+    surface: 'label',
+    context: 'Leading prefix of a goal wake line for a regular /goal loop iteration (trailing space is significant)',
   },
   'chat.wake.interrupted': {
     params: {},

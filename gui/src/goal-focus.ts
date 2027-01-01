@@ -1,4 +1,4 @@
-import { t } from './i18n';
+import { msg } from './i18n';
 
 /** 目标模式轻量跨组件事件（不扩 props 链）：
  *  openGoalTab 由对话流轮次头/顶部目标条调用——App 监听打开目标页签；
@@ -50,21 +50,21 @@ export function goalDisplayName(text: string, name?: string): string {
 
 /** 迭代名称（正文轮次头与目标页签行共用；正文不显示轮次数字，只显示名称）。 */
 export function iterationName(round: number): string {
-  return round <= 1 ? t('Work the goal', '执行目标') : t('Fix and re-verify', '修正并复验');
+  return round <= 1 ? msg('tabs.goal.iterWork') : msg('tabs.goal.iterFixVerify');
 }
 
 export function goalStatusLabel(status: string): string {
   switch (status) {
     case 'running':
-      return t('Running', '执行中');
+      return msg('tabs.goal.statusRunning');
     case 'done':
-      return t('Completed', '已完成');
+      return msg('tabs.goal.statusCompleted');
     case 'failed':
-      return t('Not completed', '未完成');
+      return msg('tabs.goal.statusNotCompleted');
     case 'paused':
-      return t('Paused', '已暂停');
+      return msg('tabs.goal.statusPaused');
     case 'ended':
-      return t('Ended', '已结束');
+      return msg('tabs.goal.statusEnded');
     default:
       return status;
   }
@@ -73,17 +73,17 @@ export function goalStatusLabel(status: string): string {
 export function iterationStatusLabel(status: string): string {
   switch (status) {
     case 'running':
-      return t('Working', '执行中');
+      return msg('tabs.goal.iterWorking');
     case 'verifying':
-      return t('Verifying', '验收中');
+      return msg('tabs.goal.iterVerifying');
     case 'passed':
-      return t('Passed', '已通过');
+      return msg('tabs.goal.iterPassed');
     case 'failed':
-      return t('Not passed', '未通过');
+      return msg('tabs.goal.iterNotPassed');
     case 'impossible':
-      return t('Cannot satisfy', '无法满足');
+      return msg('tabs.goal.iterCannotSatisfy');
     case 'paused':
-      return t('Paused', '已暂停');
+      return msg('tabs.goal.statusPaused');
     default:
       return status;
   }
@@ -91,8 +91,8 @@ export function iterationStatusLabel(status: string): string {
 
 export function formatGoalDuration(ms: number): string {
   const total = Math.max(0, Math.round(ms / 1000));
-  if (total < 60) return t(`${total}s`, `${total} 秒`);
+  if (total < 60) return msg('tabs.goal.durationSeconds', { total });
   const m = Math.floor(total / 60);
   const s = total % 60;
-  return t(`${m}m ${s}s`, `${m} 分 ${s} 秒`);
+  return msg('tabs.goal.durationMinSec', { m, s });
 }

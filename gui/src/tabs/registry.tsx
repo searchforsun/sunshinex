@@ -10,7 +10,7 @@ import { lazy } from 'react';
 import { useState } from 'react';
 import { SideChatComposer } from './side-chat-composer';
 import { useAgentActivities } from '../agent-activities-context';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { newId } from '../../../src/ids';
 import { FileText, GitCompare, FileDiff, Goal, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, SquarePlus, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
@@ -307,7 +307,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
   {
     id: 'goal',
     group: 'session',
-    title: () => t('Goal', '目标'),
+    title: () => msg('tabs.registry.goal'),
     resolveKey: () => '',
     singleton: true,
     render: (p) => <GoalTab goals={p.services.goals} conn={p.conn} sessionId={p.sessionId} />,
@@ -602,7 +602,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // 新标签页(「+」每次铸造独立实例——可连点 + 开多个新标签页并各自变成任意页签,非单例;
     // 空侧栏无页签时自动补开一枚):页内按分组展示各类页签与最近打开剪影卡;
     // 点击由 App 原地把本页签替换成目标页签
-    title: () => t('New tab', '新标签页'),
+    title: () => msg('tabs.registry.newTab'),
     resolveKey: (params) => params.nonce ?? '',
     singleton: false,
     mintParams: () => ({ nonce: newId('newtab') }),

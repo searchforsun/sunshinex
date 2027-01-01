@@ -2,7 +2,7 @@ import { RunSpinner } from '../components/run-spinner';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlarmClock, ChevronDown, ChevronRight, Clock, Goal, Pause, Play, RefreshCw, Square, SquarePen } from 'lucide-react';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import type { Connection } from '../connection';
 import type { GoalRun } from '../../../src/types';
 import { BoardEmptyState } from './tab-bits';
@@ -159,20 +159,20 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
           type="button"
           className="sx-changes-act"
           aria-label="refresh"
-          data-tip={refreshing ? t('Refreshing...', '刷新中...') : t('Refresh', '刷新')}
+          data-tip={refreshing ? msg('tabs.board.refreshing') : msg('common.action.refresh')}
           disabled={refreshing}
           onClick={refresh}
         >
           <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
         </button>
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search goals', '搜索目标')} ariaLabel={t('Search goals', '搜索目标')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('tabs.goal.searchPlaceholder')} ariaLabel={msg('tabs.goal.searchPlaceholder')} />
       </div>
       <div className="goal-cards" aria-label="goal cards">
         {list.length === 0 && (
-          <BoardEmptyState title={t('No goals yet', '暂无目标')} hint={t('Use /goal to set an objective; its verification rounds will appear here.', '使用 /goal 设定目标后，每轮执行与验收会显示在这里。')} />
+          <BoardEmptyState title={msg('tabs.goal.emptyTitle')} hint={msg('tabs.goal.emptyHint')} />
         )}
         {list.length > 0 && filtered.length === 0 && (
-          <BoardEmptyState title={t('No matching goals', '无匹配目标')} />
+          <BoardEmptyState title={msg('tabs.goal.noMatches')} />
         )}
         {dateGroups.length > 0 && (
           <div className="sx-date-groups">
@@ -198,11 +198,11 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                 <span className={`goal-card-status ${goal.status}`}>{goalStatusLabel(goal.status)}</span>
                 <span className="goal-card-spacer" aria-hidden="true" />
                 {/* 右侧耗时+创建时间(后台任务行同款 bg-dur/todo-card-time 既有类) */}
-                <span className="bg-dur" data-tip={t('Elapsed', '运行时长')}>
+                <span className="bg-dur" data-tip={msg('tabs.common.elapsed')}>
                   <AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />
                   {fmtDurMs(totalMs)}
                 </span>
-                <span className="todo-card-time" data-tip={t('Created', '创建时间')}>
+                <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
                   <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
                   {timeStampMs(goal.startedAt)}
                 </span>
@@ -211,16 +211,16 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                 <div className="goal-card-actions">
                   {running ? (
                     <button type="button" className="goal-action" disabled={busy} onClick={() => act('pause')}>
-                      <Pause size={14} strokeWidth={1.75} aria-hidden="true" />{t('Pause', '暂停')}
+                      <Pause size={14} strokeWidth={1.75} aria-hidden="true" />{msg('tabs.goal.pause')}
                     </button>
                   ) : (
                     <button type="button" className="goal-action" disabled={busy} onClick={() => act('resume')}>
-                      <Play size={14} strokeWidth={1.75} aria-hidden="true" />{t('Continue', '继续')}
+                      <Play size={14} strokeWidth={1.75} aria-hidden="true" />{msg('tabs.goal.continue')}
                     </button>
                   )}
                   {running && (
                     <button type="button" className="goal-action" disabled={busy} onClick={() => act('stop')}>
-                      <Square size={14} strokeWidth={1.75} aria-hidden="true" />{t('End', '结束')}
+                      <Square size={14} strokeWidth={1.75} aria-hidden="true" />{msg('tabs.goal.end')}
                     </button>
                   )}
                   <button
@@ -232,7 +232,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                       setAdjustText(goal.text);
                     }}
                   >
-                    <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />{t('Adjust', '调整目标')}
+                    <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />{msg('tabs.goal.adjust')}
                   </button>
                 </div>
               )}
@@ -265,7 +265,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                           <span className="goal-iter-spacer" aria-hidden="true" />
                           {/* 耗时件=卡头创建时间 todo-card-time 同标准(图标/字号/灰度一致;hover 显运行时长
                               ——2026-12-27 用户裁定「以目标行创建时间的图标和时间为标准,hover 显示运行时长」) */}
-                          <span className="todo-card-time" data-tip={t('Elapsed', '运行时长')}><AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />{fmtDurMs(dur)}</span>
+                          <span className="todo-card-time" data-tip={msg('tabs.common.elapsed')}><AlarmClock size={14} strokeWidth={1.75} aria-hidden="true" />{fmtDurMs(dur)}</span>
                         </button>
                         {open && (
                           <div className="goal-iter-body">
@@ -281,7 +281,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                                 ))}
                               </ClampBlock>
                             ) : (
-                              <div className="goal-iter-empty">{t('No verdict details', '暂无裁决信息')}</div>
+                              <div className="goal-iter-empty">{msg('tabs.goal.noVerdictDetails')}</div>
                             )}
                           </div>
                         )}
@@ -305,10 +305,10 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
               <div
                 className="modal-body goal-adjust-dialog"
                 role="dialog"
-                aria-label={t('Adjust goal', '调整目标')}
+                aria-label={msg('tabs.goal.adjustTitle')}
                 onClick={(e) => e.stopPropagation()}
               >
-                <p className="dirpicker-head">{t('Adjust goal', '调整目标')}</p>
+                <p className="dirpicker-head">{msg('tabs.goal.adjustTitle')}</p>
                 <textarea
                   className="goal-adjust-input"
                   aria-label="adjust goal"
@@ -320,11 +320,11 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                     if (e.key === 'Escape') setAdjusting(null);
                     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && adjustText.trim() !== '') act('adjust', adjustText.trim());
                   }}
-                  placeholder={t('Describe the adjusted goal...', '输入调整后的目标...')}
+                  placeholder={msg('tabs.goal.adjustPlaceholder')}
                 />
                 <div className="dirpicker-foot">
                   <button type="button" disabled={busy} onClick={() => setAdjusting(null)}>
-                    {t('Cancel', '取消')}
+                    {msg('common.action.cancel')}
                   </button>
                   <button
                     type="button"
@@ -334,7 +334,7 @@ export function GoalTab({ goals, conn, sessionId }: { readonly goals: readonly G
                     onClick={() => act('adjust', adjustText.trim())}
                   >
                     {/* 提交在途=转圈(2026-12-27 用户裁定「确认按钮应该 load 一下」=rename-dialog 同款) */}
-                    <BusyContent busy={busy}>{t('Apply', '应用')}</BusyContent>
+                    <BusyContent busy={busy}>{msg('tabs.goal.apply')}</BusyContent>
                   </button>
                 </div>
               </div>

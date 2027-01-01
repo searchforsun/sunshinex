@@ -1,4 +1,5 @@
-import { t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { pathBasename } from '../ui-util';
 import { artifactKey, type Artifact, type ArtifactRow } from '../artifacts';
 import { normalizeWebUrl, webPageName } from './tab-meta';
@@ -9,34 +10,34 @@ export const NEWTAB_RECENT_LIMIT = 4;
 
 interface NewTabGroupDef {
   readonly id: string;
-  readonly label: readonly [en: string, zh: string];
+  readonly label: MessageKey;
   readonly ids: readonly TabTypeId[];
 }
 
 /** 新标签页页签类型分组(按作用分组;与旧「+」菜单分组同源意图,页内全量平铺不设「显示更多」) */
 export const NEWTAB_GROUPS: readonly NewTabGroupDef[] = [
-  { id: 'common', label: ['Common', '常用'], ids: ['artifacts', 'tasks', 'sidechat', 'web'] },
-  { id: 'review', label: ['Review & planning', '审查与规划'], ids: ['diff', 'goal', 'plans'] },
-  { id: 'agents', label: ['Agents & background', '智能体与后台'], ids: ['agents', 'bgtasks', 'subagents'] },
-  { id: 'memory', label: ['Memory & learning', '记忆与学习'], ids: ['memory', 'learned'] },
-  { id: 'tools', label: ['Tools', '工具'], ids: ['terminal'] },
+  { id: 'common', label: 'tabs.newtab.group.common', ids: ['artifacts', 'tasks', 'sidechat', 'web'] },
+  { id: 'review', label: 'tabs.newtab.group.review', ids: ['diff', 'goal', 'plans'] },
+  { id: 'agents', label: 'tabs.newtab.group.agents', ids: ['agents', 'bgtasks', 'subagents'] },
+  { id: 'memory', label: 'tabs.newtab.group.memory', ids: ['memory', 'learned'] },
+  { id: 'tools', label: 'tabs.newtab.group.tools', ids: ['terminal'] },
 ];
 
-/** 每类页签的简短描述(「图标 名称 简短描述 打开」;双语随语言求值) */
-export const NEWTAB_DESCRIPTIONS: Readonly<Partial<Record<TabTypeId, readonly [en: string, zh: string]>>> = {
-  artifacts: ['View generated artifacts', '查看生成的产物。'],
-  tasks: ['Track session todos', '查看当前会话的待办。'],
-  sidechat: ['Chat in the side panel', '在侧边面板中继续对话。'],
-  web: ['Browse pages and apps', '浏览网页和预览应用。'],
-  diff: ['Review code changes', '查看代码变更与差异。'],
-  goal: ['Track goal progress', '查看目标进度与验收。'],
-  plans: ['Read session plans', '查看本会话生成的计划。'],
-  agents: ['Coordinate agent teams', '协作与分派智能体。'],
-  bgtasks: ['Monitor background tasks', '查看后台命令与输出。'],
-  subagents: ['View subagent transcripts', '查看子智能体的转录与状态。'],
-  memory: ['Search persistent memory', '查看与搜索持久记忆。'],
-  learned: ['Review learned skills', '查看已学习的技能与内容。'],
-  terminal: ['Run commands and output', '运行命令并查看输出。'],
+/** 每类页签的简短描述(「图标 名称 简短描述 打开」;语言随当前语言求值) */
+export const NEWTAB_DESCRIPTIONS: Readonly<Partial<Record<TabTypeId, MessageKey>>> = {
+  artifacts: 'tabs.newtab.desc.artifacts',
+  tasks: 'tabs.newtab.desc.tasks',
+  sidechat: 'tabs.newtab.desc.sidechat',
+  web: 'tabs.newtab.desc.web',
+  diff: 'tabs.newtab.desc.diff',
+  goal: 'tabs.newtab.desc.goal',
+  plans: 'tabs.newtab.desc.plans',
+  agents: 'tabs.newtab.desc.agents',
+  bgtasks: 'tabs.newtab.desc.bgtasks',
+  subagents: 'tabs.newtab.desc.subagents',
+  memory: 'tabs.newtab.desc.memory',
+  learned: 'tabs.newtab.desc.learned',
+  terminal: 'tabs.newtab.desc.terminal',
 };
 
 export interface NewTabTypeItem {
@@ -77,9 +78,9 @@ export function buildNewTabGroups(opts: NewTabVisibilityOpts, titleOf: (id: TabT
     for (const id of group.ids) {
       if (!newTabTypeVisible(id, opts)) continue;
       const desc = NEWTAB_DESCRIPTIONS[id];
-      items.push({ id, title: titleOf(id), description: desc === undefined ? '' : t(desc[0], desc[1]) });
+      items.push({ id, title: titleOf(id), description: desc === undefined ? '' : msg(desc) });
     }
-    if (items.length > 0) out.push({ id: group.id, title: t(group.label[0], group.label[1]), items });
+    if (items.length > 0) out.push({ id: group.id, title: msg(group.label), items });
   }
   return out;
 }

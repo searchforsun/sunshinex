@@ -1,6 +1,6 @@
 import type { AskUserAnswer, AskUserRequest } from '../types';
 import { ApprovalDecision, ApprovalRequest, SessionEvent } from '../types';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { formatContextBreakdown } from './format';
 import { RunOutcome, KernelRuntime, createKernelRuntime } from '../session/runtime';
 import type { ModelSwitcher } from '../model/catalog';
@@ -1289,21 +1289,21 @@ export class SessionController {
       // 作业指引经任务配方构造（策略正文=对应槽位解析产物）以链尾 note 注入主链，
       // 模型用既有工具面完成工作（create_scheduled_task / 智能体团队八件套 / dispatch_task）
       if (this.state.status !== 'idle') {
-        this.pushNotice(t(`A task is running; ${cmd} unavailable now`, `当前有任务进行中，暂不能执行 ${cmd}`), 'warn');
+        this.pushNotice(msg('tui.common.busyCommand', { cmd: cmd.slice(1) }), 'warn');
         return;
       }
       if (cmd === '/scheduler' && !this.runtime.harness.tools.has('create_scheduled_task')) {
         // 定时创建接缝仅桌面 daemon 装配（TUI/CLI 缺席=工具不注册）——如实告知而非让模型空手撞墙
-        this.pushNotice(t('Scheduled task creation is available in desktop sessions only (create_scheduled_task tool unavailable here)', '定时任务创建仅在桌面会话可用（当前环境无 create_scheduled_task 工具）'), 'warn');
+        this.pushNotice(msg('tui.scheduler.desktopOnly'), 'warn');
         return;
       }
       const arg = text.slice(cmd.length).trim();
       if (arg === '') {
         this.pushNotice(cmd === '/scheduler'
-          ? t('Usage: /scheduler <request>. Creates a scheduled task from your natural-language request', '用法：/scheduler <需求>——按自然语言需求创建定时任务')
+          ? msg('tui.scheduler.usage')
           : cmd === '/agent-team'
-            ? t('Usage: /agent-team <request>. Creates an agent team for your request', '用法：/agent-team <需求>——为需求创建智能体团队')
-            : t('Usage: /swarm <task>. Assembles a team and completes the task in collaboration', '用法：/swarm <任务>——组建团队协作完成任务'), 'warn');
+            ? msg('tui.agentTeam.usage')
+            : msg('tui.swarm.usage'), 'warn');
         return;
       }
       const recipe = cmd === '/scheduler'
@@ -1311,7 +1311,7 @@ export class SessionController {
         : cmd === '/agent-team'
           ? agentTeamGoal(arg, resolvePromptSlot('agent-team-guide', this.root).body)
           : swarmGoal(arg, resolvePromptSlot('swarm-guide', this.root).body);
-      this.pushNotice(t(`✻ ${cmd}: ${arg}`, `✻ ${cmd}：${arg}`));
+      this.pushNotice(msg('tui.recipe.banner', { cmd, arg }));
       this.runtime.harness.context.appendChain([{ action: 'note', observation: recipe }]);
       await this.runTaskFlow(arg);
       return;

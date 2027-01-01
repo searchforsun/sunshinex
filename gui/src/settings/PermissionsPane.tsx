@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { FolderOpen, SquarePen } from 'lucide-react';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { ScopeSelect } from './components';
@@ -122,29 +123,26 @@ interface PermissionsPaneProps {
 }
 
 /** 权限模式说明卡（与对话输入框的 ModeMenu 同词汇；只读参考，不写入配置） */
-const MODE_ROWS: ReadonlyArray<{ id: string; label: { en: string; zh: string }; desc: { en: string; zh: string } }> = [
+const MODE_ROWS: ReadonlyArray<{ id: string; label: MessageKey; desc: MessageKey }> = [
   {
     id: 'plan',
-    label: { en: 'Plan mode', zh: '计划模式' },
-    desc: { en: 'Plan read-only first; run under 「Workspace edits」 or 「Full access」 after approval', zh: '先只读规划；批准后按「工作区编辑」或「完全访问」执行' },
+    label: 'chat.mode.label.plan',
+    desc: 'settings.permissions.mode.plan.desc',
   },
   {
     id: 'read-only',
-    label: { en: 'Read-only', zh: '只读模式' },
-    desc: { en: 'Read and search only; no changes or command execution', zh: '只能读取和搜索；禁止修改与命令执行' },
+    label: 'chat.mode.label.readOnly',
+    desc: 'settings.permissions.mode.readOnly.desc',
   },
   {
     id: 'acceptEdits',
-    label: { en: 'Workspace edits', zh: '工作区编辑' },
-    desc: { en: 'Edit inside the workspace directly; actions outside ask for approval', zh: '工作区内直接修改；域外操作弹审批卡' },
+    label: 'dir.picker.field.workspaceEdits',
+    desc: 'settings.permissions.mode.acceptEdits.desc',
   },
   {
     id: 'full-access',
-    label: { en: 'Full access', zh: '完全访问' },
-    desc: {
-      en: 'Auto-approve non-denied actions; 「Deny」 rules, the command sandbox, file isolation and read approval still apply; network policy does not apply',
-      zh: '未拒绝的操作自动放行；仍受「拒绝」规则、命令沙箱、文件隔离和读取审批约束；网络策略不生效',
-    },
+    label: 'settings.permission.fullAccess',
+    desc: 'settings.permissions.mode.fullAccess.desc',
   },
 ];
 
@@ -222,9 +220,9 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
         <div className="sx-res-toolbar">
           {scopeConn !== undefined && <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />}
           {onCreateInChat !== undefined && (
-            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Customize in chat', '在会话中定制')} onClick={onCreateInChat}>
+            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={msg('prompt.action.customizeInChat')} onClick={onCreateInChat}>
               <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
-              {t('Customize in chat', '在会话中定制')}
+              {msg('prompt.action.customizeInChat')}
             </button>
           )}
         </div>
@@ -233,28 +231,28 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
       {perms === null && permsError === '' && <p className="home-loading">{msg('settings.permissions.status.loading')}</p>}
       {perms !== null && view !== null && (
         <>
-          <div className="sx-card sx-settings-card" aria-label={t('Permission modes', '权限模式')}>
+          <div className="sx-card sx-settings-card" aria-label={msg('settings.permissions.modes.title')}>
             <div className="sx-card-head">
-              <span className="sx-card-title">{t('Permission modes', '权限模式')}</span>
-              <p className="sx-card-desc">{t('Chosen in the chat composer; the rules for each mode are below', '在对话输入框切换；以下为各模式的生效规则')}</p>
+              <span className="sx-card-title">{msg('settings.permissions.modes.title')}</span>
+              <p className="sx-card-desc">{msg('settings.permissions.modes.desc')}</p>
             </div>
             <div className="sx-card-rows">
               {MODE_ROWS.map((m) => (
                 <div key={m.id} className="sx-setting-row">
                   <div className="sx-setting-main">
                     <div className="sx-setting-title">
-                      <span className="sx-setting-label">{t(m.label.en, m.label.zh)}</span>
+                      <span className="sx-setting-label">{msg(m.label)}</span>
                     </div>
-                    <p className="sx-setting-desc">{t(m.desc.en, m.desc.zh)}</p>
+                    <p className="sx-setting-desc">{msg(m.desc)}</p>
                   </div>
                 </div>
               ))}
             </div>
           </div>
           <SecurityFences conn={conn} root={root} view={view} onReload={() => { load(); }} />
-          <div className="sx-card sx-settings-card sx-perms-rules" aria-label={t('Rules & folders', '规则与目录')}>
+          <div className="sx-card sx-settings-card sx-perms-rules" aria-label={msg('settings.permissions.rules.title')}>
             <div className="sx-card-head">
-              <span className="sx-card-title">{t('Rules & folders', '规则与目录')}</span>
+              <span className="sx-card-title">{msg('settings.permissions.rules.title')}</span>
               <p className="sx-card-desc">
                 {msg('settings.permissions.note.evaluation')}
               </p>
@@ -284,7 +282,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                                   <button
                                     type="button"
                                     className="sx-perm-chip-x"
-                                    aria-label={msg('settings.permissions.aria.remove', { list, level, value: x })}
+                                    aria-label={msg('settings.permissions.aria.remove', { list, value: x })}
                                     aria-busy={acting === `remove:${level}:${list}:${x}`}
                                     onClick={() => runOp('remove', list, x)}
                                   >
@@ -303,7 +301,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                               <input
                                 type="text"
                                 className="sx-setting-input"
-                                aria-label={msg('settings.permissions.aria.add', { list, level })}
+                                aria-label={msg('settings.permissions.aria.add', { list })}
                                 placeholder={msg('settings.field.dir.placeholder')}
                                 value={draft[dk] ?? ''}
                                 spellCheck={false}
@@ -315,7 +313,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                               <button
                                 type="button"
                                 className="sx-setting-path-btn"
-                                aria-label={msg('settings.permissions.aria.browse', { list, level })}
+                                aria-label={msg('settings.permissions.aria.browse', { list })}
                                 data-tip={msg('settings.action.chooseFolder')}
                                 onClick={() => {
                                   const shell = window.sunshinex;
@@ -336,7 +334,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                             <input
                               type="text"
                               className="sx-setting-input"
-                              aria-label={msg('settings.permissions.aria.add', { list, level })}
+                              aria-label={msg('settings.permissions.aria.add', { list })}
                               placeholder={list === 'additionalHosts' ? msg('settings.permissions.placeholder.hosts') : msg('settings.permissions.placeholder.rule')}
                               value={draft[dk] ?? ''}
                               spellCheck={false}
@@ -348,7 +346,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
                           )}
                           <button
                             type="button"
-                            aria-label={msg('settings.permissions.aria.addChip', { list, level })}
+                            aria-label={msg('settings.permissions.aria.addChip', { list })}
                             aria-busy={acting === `add:${level}:${list}`}
                             disabled={trimmed === '' || dup}
                             onClick={() => addValue(list)}

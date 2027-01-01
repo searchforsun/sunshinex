@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArtifactCardView } from './chat/ArtifactsStrip';
 import { artifactKey, artifactKindLabel, artifactTitleOf, type ArtifactRow } from '../artifacts';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { withMinSpin } from '../ui-util';
 import type { Connection } from '../connection';
 import { BoardEmptyState, TabRefreshButton } from '../tabs/tab-bits';
@@ -59,7 +59,7 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
     <div className="sx-artifacts-page">
       <div className="insight-bar">
         <TabRefreshButton onClick={refresh} fetching={refreshing} />
-        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search artifacts', '搜索产物')} ariaLabel={t('Search artifacts', '搜索产物')} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={msg('artifacts.page.search')} ariaLabel={msg('artifacts.page.search')} />
       </div>
       {error !== '' && <div className="sx-artifacts-empty">{error}</div>}
       {error === '' && items === null && <div className="sx-artifacts-empty">{msg('common.status.loading')}</div>}
@@ -70,7 +70,7 @@ export function ArtifactsTab({ conn, sessionId, root, refreshNonce, onOpenFile, 
         />
       )}
       {items !== null && items.length > 0 && filtered.length === 0 && (
-        <BoardEmptyState title={t('No matching artifacts', '无匹配产物')} />
+        <BoardEmptyState title={msg('artifacts.page.noMatch')} />
       )}
       {dateGroups.length > 0 && (
         <div className="sx-date-groups">

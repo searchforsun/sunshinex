@@ -234,7 +234,7 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
       id: 'h10', name: 'sidecar-box', host: 'root@10.10.10.10', state: 'ready',
       stages: [
         // 原始行与词库 en 值形态分歧用例:渲染出走词库即证 sidecar 通道在用(非 raw 透传)
-        { msg: 'raw-unmatched-progress…', level: 'run', ts: 1, i18n: { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } } },
+        { msg: 'raw-unmatched-progress...', level: 'run', ts: 1, i18n: { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } } },
         { msg: '建立 SSH 连接与认证', level: 'ok', ts: 2 },
       ],
     });
@@ -243,7 +243,7 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     const list = screen.getByLabelText('Test stages sidecar-box');
     const msgs = [...list.querySelectorAll('.sx-remote-stage-msg')].map((n) => n.textContent);
     // en 测试环境出词库 en 通道值;进度省略号按原始行尾态补回(词库值不带省略号,补回恰一次)
-    assert.equal(msgs[0], 'Downloading Node.js v22.14.0 x64…');
+    assert.equal(msgs[0], 'Downloading Node.js v22.14.0 x64...');
     // 无旁车行:legacy 表已清零,原样透出(旧档 §5.4 取舍)
     assert.equal(msgs[1], '建立 SSH 连接与认证');
   });

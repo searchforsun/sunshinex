@@ -58,10 +58,20 @@ export const tabsMessages = defineMessages({
     surface: 'notice',
     context: 'Empty state title of the background commands tab with zero rows',
   },
+  'tabs.bgtasks.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the background commands tab when the search filter matches nothing',
+  },
   'tabs.bgtasks.outputTruncated': {
     params: {},
     surface: 'notice',
     context: 'Inline suffix marking that only the last 4KB of an exec output tail is shown',
+  },
+  'tabs.bgtasks.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and accessible name of the search input in the background commands tab',
   },
   'tabs.bgtasks.stopFailed': {
     params: {},
@@ -93,6 +103,11 @@ export const tabsMessages = defineMessages({
     surface: 'notice',
     context: 'Suspense fallback of the orchestration view while the DAG view chunk loads',
   },
+  'tabs.board.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the agent teams tab when the search filter matches nothing',
+  },
   'tabs.board.noMembers': {
     params: {},
     surface: 'notice',
@@ -113,6 +128,11 @@ export const tabsMessages = defineMessages({
     surface: 'button',
     context: 'Busy tip of the agent teams tab refresh button while the snapshot fetch is in flight',
   },
+  'tabs.board.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and aria label of the agent teams tab search input',
+  },
   'tabs.board.tasks': {
     params: {},
     surface: 'button',
@@ -127,6 +147,11 @@ export const tabsMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Tip of a task row that opens the executing subagent transcript',
+  },
+  'tabs.common.clearSearch': {
+    params: {},
+    surface: 'label',
+    context: 'Accessible name of the clear button in the shared list search input',
   },
   'tabs.common.confirmAgain': {
     params: {},
@@ -293,6 +318,171 @@ export const tabsMessages = defineMessages({
     surface: 'label',
     context: 'Area dropdown option and current-area label for unstaged changes',
   },
+  'tabs.externalSession.firstMessage': {
+    params: {},
+    surface: 'label',
+    context: 'First message textarea field label in the new external session dialog',
+  },
+  'tabs.externalSession.firstMessageHint': {
+    params: {},
+    surface: 'description',
+    context: 'Hint under the first message field in the new external session dialog',
+  },
+  'tabs.externalSession.newTitle': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the modal dialog for opening a new external agent session',
+  },
+  'tabs.externalSession.openFailed': {
+    params: {},
+    surface: 'error',
+    context: 'Error banner prefix in the new external session dialog when opening the session failed',
+  },
+  'tabs.externalSession.options': {
+    params: {},
+    surface: 'button',
+    context: 'Toggle button label and tip of the collapsible session options group in the new external session dialog',
+  },
+  'tabs.externalSession.profile': {
+    params: {},
+    surface: 'label',
+    context: 'Profile select field label in the new external session dialog',
+  },
+  'tabs.externalStrip.promptPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder of the inline follow-up prompt input in the external agent control strip',
+  },
+  'tabs.goal.adjust': {
+    params: {},
+    surface: 'button',
+    context: 'Action button on a goal card that opens the goal adjustment dialog',
+  },
+  'tabs.goal.adjustPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder of the goal adjustment dialog textarea',
+  },
+  'tabs.goal.adjustTitle': {
+    params: {},
+    surface: 'label',
+    context: 'Title and accessible name of the goal adjustment dialog in the goal tab',
+  },
+  'tabs.goal.apply': {
+    params: {},
+    surface: 'button',
+    context: 'Confirm button of the goal adjustment dialog applying the adjusted goal',
+  },
+  'tabs.goal.continue': {
+    params: {},
+    surface: 'button',
+    context: 'Action button on a paused goal card that resumes the goal run',
+  },
+  'tabs.goal.durationMinSec': {
+    params: { m: 'number', s: 'number' },
+    surface: 'label',
+    context: 'Goal run duration formatted as minutes and seconds',
+  },
+  'tabs.goal.durationSeconds': {
+    params: { total: 'number' },
+    surface: 'label',
+    context: 'Goal run duration under one minute formatted in seconds, with the whole-second count',
+  },
+  'tabs.goal.emptyHint': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state hint of the goal tab pointing at the /goal command',
+  },
+  'tabs.goal.emptyTitle': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the goal tab when the session has zero goals',
+  },
+  'tabs.goal.end': {
+    params: {},
+    surface: 'button',
+    context: 'Action button on a running goal card that ends the goal run',
+  },
+  'tabs.goal.iterCannotSatisfy': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal iteration row judged impossible to satisfy',
+  },
+  'tabs.goal.iterFixVerify': {
+    params: {},
+    surface: 'label',
+    context: 'Goal iteration name shown on goal round rows after the first in the goal tab and in the chat turn head',
+  },
+  'tabs.goal.iterNotPassed': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal iteration row whose verification did not pass',
+  },
+  'tabs.goal.iterPassed': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal iteration row whose acceptance criteria all passed',
+  },
+  'tabs.goal.iterVerifying': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal iteration row while its acceptance criteria are being verified',
+  },
+  'tabs.goal.iterWork': {
+    params: {},
+    surface: 'label',
+    context: 'Goal iteration name shown on the first goal round row in the goal tab and in the chat turn head',
+  },
+  'tabs.goal.iterWorking': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal iteration row while that round is executing',
+  },
+  'tabs.goal.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the goal tab when the search filter matches nothing',
+  },
+  'tabs.goal.noVerdictDetails': {
+    params: {},
+    surface: 'notice',
+    context: 'Expanded goal iteration body placeholder when no verdict criteria were recorded',
+  },
+  'tabs.goal.pause': {
+    params: {},
+    surface: 'button',
+    context: 'Action button on a running goal card that pauses the goal run',
+  },
+  'tabs.goal.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and accessible name of the search input in the goal tab',
+  },
+  'tabs.goal.statusCompleted': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal card after the goal was completed',
+  },
+  'tabs.goal.statusEnded': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal card after the user ended the goal',
+  },
+  'tabs.goal.statusNotCompleted': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal card when the goal ended without being satisfied',
+  },
+  'tabs.goal.statusPaused': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal card or goal iteration row while paused',
+  },
+  'tabs.goal.statusRunning': {
+    params: {},
+    surface: 'label',
+    context: 'Status label on a goal card while the goal run is running',
+  },
   'tabs.insight.noProject': {
     params: {},
     surface: 'notice',
@@ -318,6 +508,16 @@ export const tabsMessages = defineMessages({
     surface: 'label',
     context: 'Fallback body of a learned skill row whose description is missing',
   },
+  'tabs.learned.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the learned skills tab when the search filter matches nothing',
+  },
+  'tabs.learned.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and accessible name of the search input in the learned skills tab',
+  },
   'tabs.memory.emptyHint': {
     params: {},
     surface: 'notice',
@@ -333,10 +533,195 @@ export const tabsMessages = defineMessages({
     surface: 'notice',
     context: 'Empty state title of the persistent memory tab with zero rows',
   },
+  'tabs.memory.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the persistent memory tab when the search filter matches nothing',
+  },
+  'tabs.memory.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and accessible name of the search input in the persistent memory tab',
+  },
+  'tabs.newtab.desc.agents': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the agent teams tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.artifacts': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the artifacts tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.bgtasks': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the background commands tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.diff': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the review tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.goal': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the goal tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.learned': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the learned skills tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.memory': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the memory tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.plans': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the plans tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.sidechat': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the side chat tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.subagents': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the subagents tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.tasks': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the todos tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.terminal': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the terminal tab type card on the new tab page',
+  },
+  'tabs.newtab.desc.web': {
+    params: {},
+    surface: 'description',
+    context: 'Short description of the web tab type card on the new tab page',
+  },
+  'tabs.newtab.group.agents': {
+    params: {},
+    surface: 'label',
+    context: 'Group heading of tab types on the new tab page (agents and background tasks)',
+  },
+  'tabs.newtab.group.common': {
+    params: {},
+    surface: 'label',
+    context: 'Group heading of tab types on the new tab page (commonly used tabs)',
+  },
+  'tabs.newtab.group.memory': {
+    params: {},
+    surface: 'label',
+    context: 'Group heading of tab types on the new tab page (memory and learning)',
+  },
+  'tabs.newtab.group.review': {
+    params: {},
+    surface: 'label',
+    context: 'Group heading of tab types on the new tab page (review and planning)',
+  },
+  'tabs.newtab.group.tools': {
+    params: {},
+    surface: 'label',
+    context: 'Group heading of tab types on the new tab page (tools)',
+  },
+  'tabs.newtab.recent': {
+    params: {},
+    surface: 'label',
+    context: 'Section heading and aria label of the recent items section on the new tab page',
+  },
+  'tabs.newtab.recentArtifacts': {
+    params: {},
+    surface: 'label',
+    context: 'Group heading of recent artifacts on the new tab page',
+  },
+  'tabs.newtab.recentFiles': {
+    params: {},
+    surface: 'label',
+    context: 'Group heading of recently opened files on the new tab page',
+  },
+  'tabs.newtab.recentWeb': {
+    params: {},
+    surface: 'label',
+    context: 'Group heading of recently opened web pages on the new tab page',
+  },
+  'tabs.registry.goal': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the goal tab and its plus-menu entry',
+  },
+  'tabs.registry.newTab': {
+    params: {},
+    surface: 'label',
+    context: 'Title of the new tab page tab',
+  },
   'tabs.skeleton.loading': {
     params: {},
     surface: 'label',
     context: 'Accessible name of the lazy tab-body loading skeleton',
+  },
+  'tabs.subagents.newExternal': {
+    params: {},
+    surface: 'button',
+    context: 'Tip of the plus button on the subagents tab that opens the new external session dialog',
+  },
+  'tabs.subagents.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the subagents tab when the search filter matches nothing',
+  },
+  'tabs.subagents.operationFailed': {
+    params: {},
+    surface: 'error',
+    context: 'Error banner prefix when an external session operation on the subagents tab failed',
+  },
+  'tabs.subagents.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and accessible name of the search input in the subagents tab',
+  },
+  'tabs.sunxboard.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the Sunx board tab when the search filter matches nothing',
+  },
+  'tabs.sunxboard.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and aria label of the Sunx board tab search input',
+  },
+  'tabs.time.today': {
+    params: {},
+    surface: 'label',
+    context: 'Date group heading for list rows created today',
+  },
+  'tabs.time.undated': {
+    params: {},
+    surface: 'label',
+    context: 'Date group heading for list rows without a timestamp',
+  },
+  'tabs.time.yesterday': {
+    params: {},
+    surface: 'label',
+    context: 'Date group heading for list rows created yesterday',
+  },
+  'tabs.todo.noMatches': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state title of the todos tab when the search filter matches nothing',
+  },
+  'tabs.todo.searchPlaceholder': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and aria label of the todos tab search input',
   },
   'tabs.turndiff.backToSource': {
     params: {},

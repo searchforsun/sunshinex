@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { t } from './i18n';
+import { msg } from './i18n';
 import { errText } from './ui-util';
 import { ModalShell } from './components/modal-shell';
 import { useCopyFeedback } from './use-copy-feedback';
@@ -25,7 +25,7 @@ export interface ActionErrorController {
 
 export function useActionError(target?: CreatorTarget): ActionErrorController {
   const [message, setMessage] = useState<string | null>(null);
-  const showActionError = useCallback((msg: string): void => setMessage(msg), []);
+  const showActionError = useCallback((text: string): void => setMessage(text), []);
   const showActionErrorFrom = useCallback((err: unknown): void => setMessage(errText(err)), []);
   const close = useCallback((): void => setMessage(null), []);
   const actionErrorDialog =
@@ -36,7 +36,7 @@ export function useActionError(target?: CreatorTarget): ActionErrorController {
 function ActionErrorDialog({ message, target, onClose }: { readonly message: string; readonly target?: CreatorTarget; readonly onClose: () => void }): JSX.Element {
   const { status, copy } = useCopyFeedback();
   return (
-    <ModalShell title={t('Operation failed', '操作失败')} onClose={onClose} modifier="sx-action-error-dialog" portal>
+    <ModalShell title={msg('app.actionError.title')} onClose={onClose} modifier="sx-action-error-dialog" portal>
       <div className="sx-action-error-body">
         <pre className="sx-action-error-text" role="alert">
           {message}
@@ -47,10 +47,10 @@ function ActionErrorDialog({ message, target, onClose }: { readonly message: str
           <button type="button" className="sx-action-error-copy" onClick={() => copy(message)}>
             <span className="sx-action-error-copy-labels">
               <span className={status === 'ok' ? 'is-off' : undefined} aria-hidden={status === 'ok'}>
-                {t('Copy error', '复制报错')}
+                {msg('app.actionError.copy')}
               </span>
               <span className={status === 'ok' ? undefined : 'is-off'} aria-hidden={status !== 'ok'}>
-                {t('Copied', '已复制')}
+                {msg('common.status.copied')}
               </span>
             </span>
           </button>
@@ -63,7 +63,7 @@ function ActionErrorDialog({ message, target, onClose }: { readonly message: str
                 openResolveInChat(target, message);
               }}
             >
-              {t('Resolve in chat', '在会话中解决')}
+              {msg('app.actionError.resolveInChat')}
             </button>
           )}
         </div>

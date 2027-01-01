@@ -370,7 +370,7 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
     await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('report.md'));
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
-      'All', 'Projects', 'Sessions', 'SUNX', 'Artifacts', 'Actions',
+      'All', 'Projects', 'Sessions', 'Sunx', 'Artifacts', 'Actions',
     ]);
     fireEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
     const rows = document.querySelectorAll('.sx-search-modal .sx-search-row');

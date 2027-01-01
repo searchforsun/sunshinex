@@ -4,7 +4,7 @@ import { AlarmClock, Clock, RefreshCw, Square } from 'lucide-react';
 import { AgentLogo } from '../components/agent-logo';
 import { extAgentIdOf } from '../ext-agent-logos';
 import type { TaskBoardState, Delegation, BoardTask } from '../projection';
-import { msg, t } from '../i18n';
+import { msg } from '../i18n';
 import { fmtDurMs, markJumpHighlight, timeStampMs, withMinSpin } from '../ui-util';
 import { BusyContent } from '../components/busy';
 import { BoardEmptyState } from './tab-bits';
@@ -413,7 +413,7 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
         </button>
       )}
       {actError !== '' && <p className="home-error" role="alert">{actError}</p>}
-      <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search agent teams', '搜索智能体团队')} ariaLabel={t('Search agent teams', '搜索智能体团队')} />
+      <ListSearchInput value={query} onChange={setQuery} placeholder={msg('tabs.board.searchPlaceholder')} ariaLabel={msg('tabs.board.searchPlaceholder')} />
     </div>
   );
   useEffect(() => {
@@ -500,7 +500,7 @@ export function TaskBoardTab({ board, delegations, teams = [], members = [], onO
           />
         )}
         {!isEmpty && filteredGroups.length === 0 && (
-          <BoardEmptyState title={t('No matching agent teams', '无匹配智能体团队')} />
+          <BoardEmptyState title={msg('tabs.board.noMatches')} />
         )}
         {datedGroups.length > 0 && (
           <div className="sx-date-groups">

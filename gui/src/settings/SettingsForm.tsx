@@ -8,7 +8,7 @@ import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, Cod
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
-import { describe, entryTexts, LOCALES, msg, parseLanguage, setGuiLanguage, SUPPORTED_LANGUAGES, t } from '../i18n';
+import { describe, entryTexts, LOCALES, msg, parseLanguage, setGuiLanguage, SUPPORTED_LANGUAGES } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
@@ -680,7 +680,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                 onSelect: () => commit(p),
               })),
               ...(nativePick !== undefined
-                ? [{ id: 'shell-browse-file', divider: true, label: '', onSelect: () => {} }, { id: 'shell-browse', label: t('Browse for executable...', '选择其他可执行文件...'), onSelect: () => pick() }]
+                ? [{ id: 'shell-browse-file', divider: true, label: '', onSelect: () => {} }, { id: 'shell-browse', label: msg('settings.action.browseExecutable'), onSelect: () => pick() }]
                 : []),
             ]}
           />

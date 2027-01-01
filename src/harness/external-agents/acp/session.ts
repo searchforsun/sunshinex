@@ -20,6 +20,7 @@ import type {
 import { expandExternalAgentEnv, type ExternalAgentSpec } from '../../../config/external-agents';
 import { externalCancelGraceMsEnv } from '../../../config/termination-config';
 import { fail, ok, type Result } from '../../../result';
+import { userNotice } from '../../../i18n';
 import type { AskUserSeam, ExternalSessionOptions, SessionEvent, ToolBackend } from '../../../types';
 import { handleElicitation, decidePermission, type ApprovalPolicy } from './ask';
 import { buildClientCapabilities, openAcpConnection, type AcpConnectionHandle } from './connection';
@@ -145,7 +146,10 @@ export class ExternalSession {
         onUpdate: (sessionId, update) => this.handleUpdate(sessionId, update),
         onPermission: (req) => this.handlePermission(req),
         onElicitation: (req) => this.handleElicitation(req),
-        onElicitationComplete: (id) => this.emit({ type: 'notice', text: `Elicitation ${id} completed`, payload: { subagent: this.key, elicitationId: id }, ts: Date.now() }),
+        onElicitationComplete: (id) => {
+          const n = userNotice('acp.elicitation.completed', { id });
+          this.emit({ type: 'notice', text: n.text, i18n: n.i18n, payload: { subagent: this.key, elicitationId: id }, ts: Date.now() });
+        },
       },
     });
     if (!opened.ok) {
@@ -253,9 +257,11 @@ export class ExternalSession {
     this.cancelPendingAsks();
     this.state = 'dead';
     this.lastActivityAt = Date.now();
+    const n = userNotice('acp.session.exited', { id: this.spec.id, code });
     this.emit({
       type: 'notice',
-      text: `external agent "${this.spec.id}" session process exited (code ${code})`,
+      text: n.text,
+      i18n: n.i18n,
       payload: { subagent: this.key, kind: 'session-exit' },
       ts: Date.now(),
     });

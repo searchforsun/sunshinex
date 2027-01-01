@@ -12,6 +12,11 @@ export const artifactsMessages = defineMessages({
     surface: 'label',
     context: 'Artifact category label for text document extensions',
   },
+  'artifacts.kind.file': {
+    params: {},
+    surface: 'label',
+    context: 'Artifact category label for files without a known extension (artifactKindLabel fallback)',
+  },
   'artifacts.kind.spreadsheet': {
     params: {},
     surface: 'label',
@@ -41,6 +46,16 @@ export const artifactsMessages = defineMessages({
     params: {},
     surface: 'description',
     context: 'Empty hint of the artifacts library tab',
+  },
+  'artifacts.page.noMatch': {
+    params: {},
+    surface: 'notice',
+    context: 'Empty state when the artifacts search matches nothing (artifacts library tab and sidebar search artifacts section share the wording)',
+  },
+  'artifacts.page.search': {
+    params: {},
+    surface: 'label',
+    context: 'Placeholder and accessible name of the search field on the artifacts library tab',
   },
   'artifacts.strip.all': {
     params: {},

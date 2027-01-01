@@ -69,7 +69,8 @@ test('/skills-rm 回执族迁移锚（P4a）：三态改词库键铸造（tool-r
     const { rt, events } = makeRtCapture(root);
     // 裸命令=用法（usage 参数携斜杠命令本体,与 legacy 捕获组语义同形）
     assert.equal(await runCommand(rt, '/skills-rm'), 'ok');
-    const usage = resultOf(events, 'Usage: /skills-rm <id> — remove a learned skill from this workspace');
+    // merge dev1：/skills-rm 用法文案随 dev1 改写更新（旧串 'Usage: /skills-rm <id> — remove a learned skill from this workspace'）
+    const usage = resultOf(events, 'Usage: /skills-rm <id>. Removes a learned skill from this workspace');
     assert.ok(usage !== undefined, '用法回执帧在');
     assert.deepEqual(usage.i18n, { key: 'notice.skills.learnedUsage', params: { usage: '/skills-rm <id>' } });
     // 未知 id

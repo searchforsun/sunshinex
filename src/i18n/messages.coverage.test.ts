@@ -249,7 +249,8 @@ test('skills-rm/archive/status/interrupted 十五键 canonical=notice.skills.*/n
     setLanguage('en');
     assert.equal(msg('notice.skills.learnedRemoved', { id: 'web-docs' }), 'Learned skill removed: web-docs');
     assert.equal(msg('notice.skills.learnedNone', { id: 'x' }), "No learned skill 'x' in this workspace");
-    assert.equal(msg('notice.skills.learnedUsage', { usage: '/skills-rm <id>' }), 'Usage: /skills-rm <id> — remove a learned skill from this workspace');
+    // merge dev1：/skills-rm 用法文案随 dev1 改写更新（旧串 'Usage: /skills-rm <id> — remove a learned skill from this workspace'）
+    assert.equal(msg('notice.skills.learnedUsage', { usage: '/skills-rm <id>' }), 'Usage: /skills-rm <id>. Removes a learned skill from this workspace');
     assert.equal(msg('notice.archive.none'), 'Nothing to archive yet');
     assert.equal(msg('notice.archive.done'), 'Session archived');
     assert.equal(msg('notice.archive.unarchiveNone'), 'Nothing to unarchive yet');
@@ -265,7 +266,8 @@ test('skills-rm/archive/status/interrupted 十五键 canonical=notice.skills.*/n
     setLanguage('zh');
     assert.equal(msg('notice.skills.learnedRemoved', { id: 'web-docs' }), '已删除学习技能：web-docs');
     assert.equal(msg('notice.skills.learnedNone', { id: 'x' }), '本工作区没有学习技能 "x"');
-    assert.equal(msg('notice.skills.learnedUsage', { usage: '/skills-rm <id>' }), '用法：/skills-rm <id>——删除本工作区的一个学习技能');
+    // merge dev1：/skills-rm 用法文案随 dev1 改写更新（旧串 '用法：/skills-rm <id>——删除本工作区的一个学习技能'）
+    assert.equal(msg('notice.skills.learnedUsage', { usage: '/skills-rm <id>' }), '用法：/skills-rm <id>。删除本工作区的一个学习技能');
     assert.equal(msg('notice.archive.none'), '暂无可归档的会话档');
     assert.equal(msg('notice.archive.done'), '已归档');
     assert.equal(msg('notice.archive.unarchiveNone'), '暂无可撤销归档的会话档');

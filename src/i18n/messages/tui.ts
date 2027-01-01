@@ -41,6 +41,56 @@ import { defineMessages } from '../define';
  * - tui.session.wake*　auto-wake 上限/唤醒前缀；tui.cache.roundFirstMiss　轮首 miss 提示
  */
 export const tuiMessages = defineMessages({
+  'tui.agentTeam.usage': {
+    params: {},
+    surface: 'tui',
+    context: '/agent-team warn notice when the command is invoked without a request argument',
+  },
+  'tui.help.desc.agent-team': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /agent-team',
+  },
+  'tui.help.desc.scheduler': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /scheduler',
+  },
+  'tui.help.desc.swarm': {
+    params: {},
+    surface: 'tui',
+    context: 'slash menu description for /swarm',
+  },
+  'tui.help.line.agent-team': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /agent-team; leading and column-alignment spaces carry the layout verbatim',
+  },
+  'tui.help.line.scheduler': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /scheduler; leading and column-alignment spaces carry the layout verbatim',
+  },
+  'tui.help.line.swarm': {
+    params: {},
+    surface: 'tui',
+    context: '/help line for /swarm; leading and column-alignment spaces carry the layout verbatim',
+  },
+  'tui.recipe.banner': {
+    params: { cmd: 'string', arg: 'string' },
+    surface: 'tui',
+    context: '/scheduler, /agent-team and /swarm start notice echoed after the recipe note is injected; cmd is the slash command word and arg the request text',
+  },
+  'tui.scheduler.desktopOnly': {
+    params: {},
+    surface: 'tui',
+    context: '/scheduler warn notice when the create_scheduled_task tool is unavailable in non-desktop sessions',
+  },
+  'tui.scheduler.usage': {
+    params: {},
+    surface: 'tui',
+    context: '/scheduler warn notice when the command is invoked without a request argument',
+  },
   'tui.status.ledger': {
     params: { runs: 'number', tokens: 'number', messages: 'number', todos: 'number' },
     surface: 'tui',
@@ -706,6 +756,11 @@ export const tuiMessages = defineMessages({
     params: {},
     surface: 'tui',
     context: '/unarchive card question for picking an archived session',
+  },
+  'tui.swarm.usage': {
+    params: {},
+    surface: 'tui',
+    context: '/swarm warn notice when the command is invoked without a task argument',
   },
   'tui.teams.empty': {
     params: {},
