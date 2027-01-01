@@ -20,6 +20,8 @@ export interface HtmlAppHostProps {
   readonly onSubmitMessage?: (text: string) => Promise<void>;
   /** 测试注入：覆盖沙箱代理 origin（生产路径走 conn.mcpSandboxConfig） */
   readonly sandboxOriginOverride?: string;
+  /** 回退态上报（超限/沙箱不可用/加载失败→错误条+源码）：宿主据此隐藏外置操作行（切源码/复制/放大在回退态无意义且与回退源码 chrome 重复） */
+  readonly onFallbackChange?: (fallback: boolean) => void;
 }
 
 function clampMessageError(reason: 'empty' | 'too-long'): string {
@@ -42,7 +44,7 @@ function FallbackCode({ detail, html, tooLarge = false }: { detail?: string; htm
 }
 
 /** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error。 */
-export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride }: HtmlAppHostProps): JSX.Element {
+export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange }: HtmlAppHostProps): JSX.Element {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorText, setErrorText] = useState('');
@@ -67,6 +69,13 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
   sendingRef.current = sending;
   const onSubmitRef = useRef(onSubmitMessage);
   onSubmitRef.current = onSubmitMessage;
+  // 回退态单点（超限/沙箱不可用/加载失败）：上报宿主块隐藏外置操作行
+  const fallback = isHtmlAppTooLarge(html) || phase === 'error';
+  const onFallbackRef = useRef(onFallbackChange);
+  onFallbackRef.current = onFallbackChange;
+  useEffect(() => {
+    onFallbackRef.current?.(fallback);
+  }, [fallback]);
 
   useEffect(() => {
     let cancelled = false;

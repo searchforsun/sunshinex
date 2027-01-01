@@ -86,10 +86,12 @@ describe('HtmlAppHost sandbox', () => {
 
   it('shows a source fallback when sandbox origin is unavailable or html is too large', async () => {
     const conn = { mcpSandboxConfig: vi.fn(async () => ({ origin: '' })) } as unknown as Connection;
-    const first = render(<HtmlAppHost html="<p>x</p>" draft={false} conn={conn} />);
+    const onFallbackChange = vi.fn();
+    const first = render(<HtmlAppHost html="<p>x</p>" draft={false} conn={conn} onFallbackChange={onFallbackChange} />);
     expect(await screen.findByRole('alert')).toBeDefined();
     expect(first.container.querySelector('iframe')).toBeNull();
     expect(screen.getByTestId('code-fallback').textContent).toBe('<p>x</p>');
+    expect(onFallbackChange).toHaveBeenLastCalledWith(true); // 回退态上报宿主块隐藏操作行
 
     const huge = 'a'.repeat(HTML_APP_MAX_BYTES + 1);
     const second = render(<HtmlAppHost html={huge} draft={false} conn={makeConn()} />);

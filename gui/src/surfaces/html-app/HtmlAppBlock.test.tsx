@@ -8,9 +8,10 @@ import { setLanguage } from '../../i18n';
 import type { MdBlockScope } from '../../pages/chat/md-blocks';
 
 vi.mock('./HtmlAppHost', () => ({
-  HtmlAppHost: (props: { html: string; draft: boolean; conn?: unknown; onSubmitMessage?: (text: string) => Promise<void> }) => (
+  HtmlAppHost: (props: { html: string; draft: boolean; conn?: unknown; onSubmitMessage?: (text: string) => Promise<void>; onFallbackChange?: (fallback: boolean) => void }) => (
     <div data-testid="host" data-html={props.html} data-draft={String(props.draft)}>
       <button type="button" data-testid="fake-send" onClick={() => void props.onSubmitMessage?.('from page')}>send</button>
+      <button type="button" data-testid="fake-fallback" onClick={() => props.onFallbackChange?.(true)}>fallback</button>
     </div>
   ),
 }));
@@ -105,6 +106,16 @@ describe('HtmlAppBlock', () => {
     renderBlock('<p>x</p>', false, { conn, onSubmitPlain: submit });
     fireEvent.click(screen.getByTestId('fake-send'));
     expect(submit).toHaveBeenCalledWith('from page');
+  });
+
+  it('hides the actions row when the host falls back to error+source (no duplicate chrome)', () => {
+    renderBlock('<p>x</p>', false, { conn: { mcpSandboxConfig: vi.fn() } as never });
+    expect(screen.getByRole('button', { name: 'Source' })).toBeDefined();
+    fireEvent.click(screen.getByTestId('fake-fallback'));
+    expect(screen.queryByRole('button', { name: 'Source' })).toBeNull(); // 操作行整行隐藏
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zoom preview' })).toBeNull();
+    expect(screen.getByTestId('host')).toBeDefined(); // 回退态(错误条+源码)由宿主承载
   });
 
   it('zoom button (preview only) opens an enlarged host in a fullscreen modal', () => {
