@@ -467,8 +467,6 @@ export interface SessionEvent {
   ts: number;
 }
 
-/** model-retry 事件载荷：无 recovered 时表示第 attempt/max 次重连等待（delayMs/reason 供呈现），
- *  recovered=true 表示已恢复正常（清除重连指示） */
 /** 目标运行态（2026-12-26 目标模式，GUI 目标页签/顶栏/侧栏共用）：一次 /goal 目标从开始到结束的记录；
  *  每次 /goal 新建一条（一目标一卡），调整目标=结束旧目标并开新目标；暂停后可继续同一记录。 */
 export type GoalStatus = 'running' | 'done' | 'failed' | 'paused' | 'ended';
@@ -505,6 +503,8 @@ export interface GoalRun {
   error?: string;
 }
 
+/** model-retry 事件载荷：无 recovered 时表示第 attempt/max 次重连等待（delayMs/reason 供呈现），
+ *  recovered=true 表示已恢复正常（清除重连指示） */
 export interface ModelRetryPayload {
   recovered?: true;
   attempt?: number;

@@ -3,7 +3,7 @@ import * as path from 'path';
 import { TeamManifest } from '../types';
 import { Result, ok, fail } from '../result';
 import { userTeamsDir } from '../config/data-dir';
-import { parseFrontmatterKV } from './skills';
+import { parseFrontmatterKV } from '../frontmatter';
 
 const TEAM_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -12,7 +12,7 @@ export function isValidTeamId(id: string): boolean {
   return TEAM_ID_PATTERN.test(id);
 }
 
-/** 解析 team.md 单行 KV frontmatter（词法复用 skills.parseFrontmatterKV；members 空格分隔、enabled 缺省 true、lead 须 ∈ members） */
+/** 解析 team.md 单行 KV frontmatter（词法单点 frontmatter.parseFrontmatterKV；members 空格分隔、enabled 缺省 true、lead 须 ∈ members） */
 export function parseTeamFrontmatter(md: string): { name: string; description: string; version: string; members: string[]; lead?: string; enabled: boolean } {
   const kv = parseFrontmatterKV(md);
   const members = (kv.members ?? '').split(/\s+/).filter((m) => m.length > 0);

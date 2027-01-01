@@ -26,7 +26,8 @@ export function commandActivityLabel(name: string, i18n?: I18nSidecar): string {
 }
 
 /** 命令结果回执本地化（daemon 恒英文单语落档，TUI 展示层映射双语；仅 /compact 有固定模式）。
- *  无旁车旧事件：regex 捕获参数后查词库（与 sidecar 通道同库同值）；其余原样透传。 */
+ *  无旁车旧事件：regex 捕获参数后查词库（与 sidecar 通道同库同值）；其余原样透传。
+ *  /compact 臂=sidecar 缺席的既有固定模板回执参数重捕获（闭集模板，非 legacy 翻译表）——P5「无历史翻译重建」边界的登记例外，随旧档存续。 */
 export function localizeCommandResultText(name: string, text: string, ok: boolean, i18n?: I18nSidecar): string {
   if (noticeKeyResolvable(i18n)) return renderNoticeText(text, i18n);
   if (name === '/compact') {

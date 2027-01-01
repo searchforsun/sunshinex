@@ -12,11 +12,6 @@ export const promptMessages = defineMessages({
     surface: 'button',
     context: 'Prompt policies pane toolbar button that exits to the chat composer pre-filled for in-chat customization',
   },
-  'prompt.notice.restoreFailed': {
-    params: {},
-    surface: 'error',
-    context: 'Prompt policies pane toast when restoring a slot to its built-in default failed',
-  },
   'prompt.notice.restored': {
     params: {},
     surface: 'notice',

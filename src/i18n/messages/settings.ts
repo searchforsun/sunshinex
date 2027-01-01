@@ -1741,11 +1741,6 @@ export const settingsMessages = defineMessages({
     surface: 'description',
     context: 'Source badge hover tip explaining an env override has the highest priority',
   },
-  'settings.source.title.global': {
-    params: {},
-    surface: 'description',
-    context: 'Source badge hover tip explaining a global value comes from the user settings file',
-  },
   'settings.source.title.project': {
     params: {},
     surface: 'description',
@@ -1861,39 +1856,9 @@ export const settingsMessages = defineMessages({
     surface: 'label',
     context: 'Providers request parameters card reasoning effort option that disables extended thinking',
   },
-  'settings.value.isolation.auto': {
-    params: {},
-    surface: 'label',
-    context: 'Isolation settings row option for automatic backend detection',
-  },
-  'settings.value.isolation.container': {
-    params: {},
-    surface: 'label',
-    context: 'Isolation settings row option for the container backend',
-  },
-  'settings.value.isolation.host': {
-    params: {},
-    surface: 'label',
-    context: 'Isolation settings row option for running on the host without isolation',
-  },
   'settings.value.kbBackend.localJson': {
     params: {},
     surface: 'label',
     context: 'Knowledge base vector backend option for the local JSON store',
-  },
-  'settings.value.readFence.all': {
-    params: {},
-    surface: 'label',
-    context: 'Read fence settings row option that fences every file',
-  },
-  'settings.value.readFence.off': {
-    params: {},
-    surface: 'label',
-    context: 'Read fence settings row option that disables the fence',
-  },
-  'settings.value.readFence.sensitive': {
-    params: {},
-    surface: 'label',
-    context: 'Read fence settings row option that fences sensitive files',
   },
 });

@@ -848,11 +848,6 @@ export const tabsMessages = defineMessages({
     surface: 'label',
     context: 'Accessible name of the tab search trigger button, the search dialog, and its input',
   },
-  'tabs.strip.showLess': {
-    params: {},
-    surface: 'button',
-    context: 'Plus-menu tail item collapsing the menu back to the resident entries',
-  },
   'tabs.strip.showMainChat': {
     params: {},
     surface: 'label',

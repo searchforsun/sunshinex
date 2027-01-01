@@ -23,6 +23,11 @@ import { isRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
 /** 需要路径边界校验的工具（安全链规范名；单一权威在 modes.ts，与 guard 共用防漂移） */
 const PATH_TOOLS = PATH_TOOL_NAMES;
 
+/** 三条硬边界拒绝文案（host-local 与本地写分支共引防漂移；英文单语入链） */
+const DENY_SETTINGS = 'COMMAND_DENIED: settings.json is protected (edit it manually)';
+const DENY_GIT = 'COMMAND_DENIED: .git is protected (git state changes go through exec git)';
+const DENY_USER_CONFIG = 'COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, tmp/**, AGENTS.md)';
+
 /** .git 内部路径判据（spec D6）：路径任一段为 .git 即命中（仓库 .git 目录与 worktree 指针文件同护）。
  *  豁免：.git/sunshinex/worktrees/** = 会话隔离工作树落位(迁入项目内)——
  *  树内文件是会话的工作产物,写保护只护 git 自管状态,不拦自家工作树 */
@@ -279,12 +284,12 @@ export class SafetyChain {
       // ── 产品硬底线（spec 5.1：先于用户规则；规则只可收窄不可放宽；写族按 WRITE_TOOL_NAMES 判定——edit 与 write 同保护）──
       // ① settings.json 两级写保护（用户裁决：配置正名不可被模型改写；拒绝文案英文单语（入链），两级路径各归一一次）
       if (WRITE_TOOL_NAMES.has(tool) && this.isProtectedSettingsPath(real)) {
-        return { allowed: false, reason: `COMMAND_DENIED: settings.json is protected (edit it manually): ${real}` };
+        return { allowed: false, reason: `${DENY_SETTINGS}: ${real}` };
       }
       // ② .git/** 写保护（D6）。sunshinex worktrees 子树豁免——树落位在主根
       // .git/sunshinex/worktrees 内,那是隔离会话的工作产物区,不是 git 自管状态
       if (WRITE_TOOL_NAMES.has(tool) && isGitInternalPath(real)) {
-        return { allowed: false, reason: `COMMAND_DENIED: .git is protected (git state changes go through exec git): ${real}` };
+        return { allowed: false, reason: `${DENY_GIT}: ${real}` };
       }
       // ③ 记忆写窄口（既有；先于信任域放行，不绕记忆总开关与 scope）。判界随域：注入域在场判界=域（boundary 单点），缺席=resolveDataDir 既有推导。
       // 字面∪real 双查（对齐 realpath 判界不可逃逸语义）：仅查 real 时，dataDir 内 memory 下由模型植入的
@@ -353,7 +358,7 @@ export class SafetyChain {
       ) {
         return this.userConfigWhitelistAllowed(real)
           ? { allowed: true, safePath: real }
-          : { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, tmp/**, AGENTS.md): ${real}` };
+          : { allowed: false, reason: `${DENY_USER_CONFIG}: ${real}` };
       }
       // ⑤ worktree 主根拒写（既有硬底线；主根读类恒开放）。树落位在主根
       // .git/sunshinex/worktrees 内——字面落在主根域,但那是隔离会话的工作树(活动根域),不按主根拒
@@ -443,17 +448,17 @@ export class SafetyChain {
       real === path.join(cfgReal, 'settings.json') ||
       (path.basename(real) === 'settings.json' && path.basename(path.dirname(real)) === '.sunshinex')
     ) {
-      return { allowed: false, reason: `COMMAND_DENIED: settings.json is protected (edit it manually): ${real}` };
+      return { allowed: false, reason: `${DENY_SETTINGS}: ${real}` };
     }
     // 硬边界 2: .git/**
     if (isGitInternalPath(real)) {
-      return { allowed: false, reason: `COMMAND_DENIED: .git is protected (git state changes go through exec git): ${real}` };
+      return { allowed: false, reason: `${DENY_GIT}: ${real}` };
     }
     // 硬边界 3: ~/.sunshinex 白名单（与本地同一判定，含 tmp/** 创造暂存区）
     const inCfg = real === cfgReal || isWithin(cfgReal, real);
     if (inCfg) {
       if (this.userConfigWhitelistAllowed(real)) return { allowed: true, safePath: real };
-      return { allowed: false, reason: `COMMAND_DENIED: ~/.sunshinex is write-fenced (application profile and data directories are read-only; writable whitelist: skills/**, agents/**, teams/**, prompts/**, sunx/<id>/sunx.md, tmp/**, AGENTS.md): ${real}` };
+      return { allowed: false, reason: `${DENY_USER_CONFIG}: ${real}` };
     }
     // 硬边界 4: 会话本地数据域只读（字面∪real 双查；host-local 写入不开放 memory/skills 窄口）
     const dataDirs = [resolveDataDir(this.root), ...(this.dataDirOverride !== undefined ? [this.dataDirOverride] : [])];

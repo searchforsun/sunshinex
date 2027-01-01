@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { randomUuid } from '../ids';
 import { userConfigDir } from './env';
 import { BUNDLED_PLUGIN_MARKER, builtinPluginsRoot } from './plugins';
 export { BUNDLED_PLUGIN_MARKER };
@@ -45,7 +46,7 @@ export function ensureGlobalBuiltinPlugins(opts?: { sourceRoot?: string; userRoo
       let action: 'installed' | 'unchanged' = 'unchanged';
       if (dstVer !== srcVer || !hasMarker) {
         fs.mkdirSync(userRoot, { recursive: true });
-        tmp = `${target}.installing-${process.pid}-${Date.now()}`;
+        tmp = `${target}.installing-${randomUuid()}`;
         fs.rmSync(tmp, { recursive: true, force: true });
         fs.cpSync(source, tmp, { recursive: true });
         fs.writeFileSync(path.join(tmp, BUNDLED_PLUGIN_MARKER), `${id} ${srcVer}\n`, 'utf8');

@@ -8,9 +8,6 @@ import { loadEffectivePlugins } from '../config/plugins';
 import { isRemoteRoot } from '../config/root-scheme';
 import { FRONTMATTER_RE, parseFrontmatterFields } from '../frontmatter';
 import type { FrontmatterValue } from '../frontmatter';
-import { parseFrontmatterKV } from '../frontmatter';
-
-export { parseFrontmatterKV, parseFrontmatterFields };
 
 /** 解析 skill.md 的 frontmatter（支持 YAML 折叠块 `description: >-` 与缩进嵌套元数据；
  *  params 兼容空格分隔串/列表/缩进映射键；全量字段保留在 metadata 供 GUI 展示） */

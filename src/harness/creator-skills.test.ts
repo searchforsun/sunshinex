@@ -27,8 +27,7 @@ const CREATOR_IDS = [
 function read(id: string): string { return fs.readFileSync(path.join(SKILLS, id, 'SKILL.md'), 'utf8'); }
 
 test('creator skills: runtime i18n key lookup, user-facing rules, valid keys and cross-references', () => {
-  // 有效键域 = --keys 查询的解析全域：I18N_QUERY_INDEX 键集（键唯一命中、无歧义面）。
-  // P4d 批B 起 creator 取词面全量 --keys；旧「标签 ∈ 旧目录∪新目录 en 面」并查域随消费面切换退役。
+  // 有效键域 = --keys 查询的解析全域：I18N_QUERY_INDEX 键集（creator 取词面恒 --keys，键唯一命中无歧义面）。
   const keySet = new Set(I18N_QUERY_INDEX.map((e) => e.key));
   for (const id of CREATOR_IDS) {
     const s = read(id);
@@ -75,16 +74,8 @@ test('creator skills: runtime i18n key lookup, user-facing rules, valid keys and
   }
 });
 
-test('external-agent-creator key request resolves in the real index; zh ambiguity bounded set terminally eliminated (P4d 批B)', () => {
-  // 有效性模型终局：creator 取词请求全量为稳定语义键（--keys），键唯一命中、无歧义面——
-  // 本测试对该 skill 的完整键串跑真索引解析，把运行时形态显式钉死。
-  // P4b 批2 起钉的 --labels 歧义有界集 ['Name','Env key','Env value','Ask']（同 en 异 zh：
-  // common.field.name='名称' vs 新建 Sunx 表单键='姓名'（批D 收敛'名称'后批E 并回 common.field.name）、agent.external.field.envKey='变量名'
-  // /envValue='变量值' vs mcp.field.envKey='环境键'/envValue='环境值'、approval.action.ask='询问' vs
-  // tool.name.ask-question='提问'）随 P4d 批B creator --keys 切换**终局消除**：消费路径零 --labels
-  // （上方测试机械钉死），歧义词按 SKILL 正文语境择键后 zh 直接出词，昔日「歧义集随 legacy 目录
-  // 清零持续轮换」链（批F 'name'→'Name' 等）随消费面切换终止。
-  // --labels 别名与 lookupLabel 随 P5 批B 退役：取词面只剩稳定语义键，歧义面无入口。
+test('external-agent-creator key request resolves in the real index (--keys stable keys only)', () => {
+  // creator 取词面恒 --keys 稳定语义键：键唯一命中、无歧义面；本测试对该 skill 的完整键串跑真索引解析钉运行时形态。
   const calls = [...read('external-agent-creator').matchAll(/sunshinex i18n --json --keys=([^`\n]+)/g)];
   assert.ok(calls.length > 0, 'external-agent-creator must include a keys lookup');
   const keys = calls[0]![1].split(',').map((x) => x.trim()).filter((x) => x !== '');

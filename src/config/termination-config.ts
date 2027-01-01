@@ -217,6 +217,16 @@ export function externalRunDeadlineAt(
   return now + externalDeadlineMsEnv();
 }
 
+/** HTTP 面动态 timeoutMs 入参拒绝文案（serve external 两域共引） */
+export const TIMEOUT_MS_INVALID_MSG = 'timeoutMs must be a positive number (milliseconds)';
+
+/** 可选 timeoutMs 入参解析（probe/initialize/open/prompt 动态墙钟上限）：正数毫秒 → floor；缺席=undefined；非法形状失败 */
+export function optionalTimeoutMs(raw: unknown): { ok: true; value?: number } | { ok: false } {
+  if (raw === undefined || raw === null) return { ok: true };
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return { ok: false };
+  return { ok: true, value: Math.floor(raw) };
+}
+
 /** teammate 单任务墙钟缺省（30min；SUNSHINEX_TEAMMATE_TASK_TIMEOUT_MS 正整数覆盖（软旋钮）） */
 export const TEAMMATE_TASK_TIMEOUT_MS_DEFAULT = 30 * 60_000;
 

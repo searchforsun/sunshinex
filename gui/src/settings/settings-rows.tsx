@@ -255,6 +255,7 @@ function CodeThemeRow(): JSX.Element {
           <Select
             ariaLabel="Code theme"
             value={id}
+            // P5 批F 豁免（数据契约，spec §5.3 第 7 项）：预设名为词库派生 BiText 对（entryTexts 成对读取），按当前语言取面非文案分支
             options={codeThemesFor(mode).map((p) => ({ v: p.id, l: getLanguage() === 'zh' ? p.name.zh : p.name.en }))}
             onChange={(next) => {
               setCodeTheme(mode, next);

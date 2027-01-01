@@ -94,7 +94,7 @@
 .sx-a2ui-table-el th, .sx-a2ui-table-el td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .sx-a2ui-table-el th { color: var(--fg-secondary); font-weight: 500; }
 .sx-a2ui-table-empty { color: var(--fg-secondary); text-align: center; }
-/* 卡面只承载页面内容；操作行=卡面上方外置（复用 .table-actions 几何），语言标签+草稿 spinner 同行 */
+/* 卡面只承载页面内容；操作行=卡面上方外置（复用 .table-actions 几何），草稿 spinner+图标钮同行 */
 .sx-html-app { margin: 8px 0; }
 .sx-html-app > .code-block, .sx-html-app > .sx-html-app-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-code); }
 .sx-html-app-generating { display: inline-flex; align-items: center; margin-right: 4px; color: var(--fg-tertiary); }

@@ -50,15 +50,15 @@ test('msg: interpolates params, pluralizes en, uses other for zh', () => {
   try {
     setLanguage('en');
     assert.equal(
-      msg('error.channel.duplicate', { name: 'Ops' }),
-      'A channel named "Ops" already exists. Edit the existing channel or choose another name.',
+      msg('tui.mcp.approved', { name: 'Ops' }),
+      'ok: mcp server Ops approved for project; takes effect on next assembly',
     );
     // plural 夹具钉活复数键（批E 并键轮换：notice.chat.cleared 死臂并入非复数的 notice.group.cleared，
     // daemon 恒不变形模板裁定不动——复数形态夹具改钉 sidebar.session.runs）
     assert.equal(msg('sidebar.session.runs', { runs: 1 }), '1 run');
     assert.equal(msg('sidebar.session.runs', { runs: 3 }), '3 runs');
     setLanguage('zh');
-    assert.equal(msg('error.channel.duplicate', { name: '运维' }), '已有名为「运维」的通道。请编辑已有通道，或换一个名称。');
+    assert.equal(msg('tui.mcp.approved', { name: '运维' }), 'ok：mcp server 运维 已批准（项目）；下次装配生效');
     assert.equal(msg('sidebar.session.runs', { runs: 1 }), '1 轮');
     assert.equal(msg('sidebar.session.runs', { runs: 3 }), '3 轮');
   } finally {

@@ -262,16 +262,6 @@ export const sidebarMessages = defineMessages({
     surface: 'button',
     context: 'Confirm button of the remove dialog in its delete-sessions variant',
   },
-  'sidebar.projects.removeAsk': {
-    params: { name: 'string' },
-    surface: 'notice',
-    context: 'Remove dialog question naming the project being removed from the sidebar list',
-  },
-  'sidebar.projects.removeDanger': {
-    params: {},
-    surface: 'notice',
-    context: 'Remove dialog warning shown while the delete-all-sessions checkbox is checked',
-  },
   'sidebar.projects.removeDeleteAll': {
     params: {},
     surface: 'label',
@@ -287,20 +277,10 @@ export const sidebarMessages = defineMessages({
     surface: 'description',
     context: 'Consequence description under the remove-and-delete-all-sessions option in the remove-project dialog',
   },
-  'sidebar.projects.removeKeep': {
-    params: {},
-    surface: 'notice',
-    context: 'Remove dialog note shown while the delete checkbox is unchecked',
-  },
   'sidebar.projects.removeLeftAsk': {
     params: { name: 'string' },
     surface: 'notice',
     context: 'Lead question of the two-option remove-project dialog in the sidebar project menu',
-  },
-  'sidebar.projects.removeNote': {
-    params: {},
-    surface: 'notice',
-    context: 'Remove dialog explainer that removing only hides the project and re-adding restores sessions',
   },
   'sidebar.projects.removeOnly': {
     params: {},

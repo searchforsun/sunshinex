@@ -2,7 +2,7 @@ import * as http from 'node:http';
 import type { SessionEvent, ExternalSessionOptions } from '../types';
 import { unknownExternalAgentMessage, type ExternalAgentRunner } from '../harness/external-agents/runner';
 import { parseSessionOptions } from '../config/external-agents';
-import { externalRunDeadlineAt } from '../config/termination-config';
+import { TIMEOUT_MS_INVALID_MSG, externalRunDeadlineAt, optionalTimeoutMs } from '../config/termination-config';
 
 /** GET/POST /session/:id/external-sessions* 处理器（external-acp P3–P5 Task 5；external_control 工具
  *  同族——runner 触点收敛 io，daemon 薄委托组装当帧触点）：列表直通 runner.listSessions()；op 端点
@@ -33,13 +33,6 @@ interface ExternalOpBody {
   set?: unknown;
   approval?: unknown;
   timeoutMs?: unknown;
-}
-
-/** 可选 timeoutMs 解析（open/prompt 动态轮次墙钟上限）：正数毫秒；缺席=undefined；非法形状失败 */
-function optionalTimeoutMs(raw: unknown): { ok: true; value?: number } | { ok: false } {
-  if (raw === undefined || raw === null) return { ok: true };
-  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return { ok: false };
-  return { ok: true, value: Math.floor(raw) };
 }
 
 /** runner Result 失败变体的结构面（sendRunnerError 只消费 code/message） */
@@ -82,7 +75,7 @@ async function openExternalSession(io: ExternalSessionsHandlerIo, res: http.Serv
   const parsedOpts = parseSessionOptions(body.sessionOptions);
   if (!parsedOpts.ok) return io.send(res, 400, { error: parsedOpts.message });
   const timeout = optionalTimeoutMs(body.timeoutMs);
-  if (!timeout.ok) return io.send(res, 400, { error: 'timeoutMs must be a positive number (milliseconds)' });
+  if (!timeout.ok) return io.send(res, 400, { error: TIMEOUT_MS_INVALID_MSG });
   if (runner.resolve(specId) === undefined) {
     return io.send(res, 400, { error: unknownExternalAgentMessage(specId, runner.enabledIds()) });
   }
@@ -111,7 +104,7 @@ async function promptExternalSession(io: ExternalSessionsHandlerIo, res: http.Se
   const prompt = typeof body.prompt === 'string' ? body.prompt : '';
   if (prompt.length === 0) return io.send(res, 400, { error: 'prompt must be a non-empty string' });
   const timeout = optionalTimeoutMs(body.timeoutMs);
-  if (!timeout.ok) return io.send(res, 400, { error: 'timeoutMs must be a positive number (milliseconds)' });
+  if (!timeout.ok) return io.send(res, 400, { error: TIMEOUT_MS_INVALID_MSG });
   const found = (await runner.listSessions()).find((v) => v.key === key);
   if (found === undefined) return io.send(res, 404, { error: `unknown external session "${key}"` });
   startExternalRun(io, sessionId, runner, { id: found.specId, label: key, prompt, ...(timeout.value !== undefined ? { timeoutMs: timeout.value } : {}) });

@@ -141,44 +141,12 @@
         "text": "初始化"
       }
     },
-    "agent.external.aria.add": {
-      "en": {
-        "text": "Add {name}"
-      },
-      "zh": {
-        "text": "添加 {name}"
-      }
-    },
-    "agent.external.aria.addCustom": {
-      "en": {
-        "text": "Custom external agent"
-      },
-      "zh": {
-        "text": "自定义外置智能体"
-      }
-    },
     "agent.external.aria.initialize": {
       "en": {
         "text": "Initialize {name}"
       },
       "zh": {
         "text": "初始化 {name}"
-      }
-    },
-    "agent.external.aria.test": {
-      "en": {
-        "text": "Test {name}"
-      },
-      "zh": {
-        "text": "测试 {name}"
-      }
-    },
-    "agent.external.error.presetOrCommandRequired": {
-      "en": {
-        "text": "Pick a preset or fill in command"
-      },
-      "zh": {
-        "text": "须选择预置或填写 command"
       }
     },
     "agent.external.error.unknownPreset": {
@@ -219,14 +187,6 @@
       },
       "zh": {
         "text": "配置键"
-      }
-    },
-    "agent.external.field.dialect": {
-      "en": {
-        "text": "Dialect"
-      },
-      "zh": {
-        "text": "方言"
       }
     },
     "agent.external.field.env": {
@@ -285,14 +245,6 @@
         "text": "一句话用途，供模型选择"
       }
     },
-    "agent.external.hint.idFormat": {
-      "en": {
-        "text": "id must match /^[A-Za-z0-9][A-Za-z0-9_-]*$/"
-      },
-      "zh": {
-        "text": "id 须匹配 /^[A-Za-z0-9][A-Za-z0-9_-]*$/"
-      }
-    },
     "agent.external.hint.initialize": {
       "en": {
         "text": "Initialize — and pull the latest version from the ACP Registry"
@@ -309,28 +261,12 @@
         "text": "已初始化，可派发"
       }
     },
-    "agent.external.label.custom": {
-      "en": {
-        "text": "Custom"
-      },
-      "zh": {
-        "text": "自定义"
-      }
-    },
     "agent.external.modal.configure": {
       "en": {
         "text": "Configure {name}"
       },
       "zh": {
         "text": "配置 {name}"
-      }
-    },
-    "agent.external.modal.new": {
-      "en": {
-        "text": "New external agent"
-      },
-      "zh": {
-        "text": "新增外置智能体"
       }
     },
     "agent.external.option.boolean": {
@@ -357,36 +293,12 @@
         "text": "{name} 可用{version}"
       }
     },
-    "agent.external.probe.unavailable": {
-      "en": {
-        "text": "{name} unavailable ({status}){detail}"
-      },
-      "zh": {
-        "text": "{name} 不可用（{status}）{detail}"
-      }
-    },
-    "agent.external.quickAdd": {
-      "en": {
-        "text": "Quick add"
-      },
-      "zh": {
-        "text": "快速添加"
-      }
-    },
     "agent.external.search.placeholder": {
       "en": {
         "text": "Search external agents"
       },
       "zh": {
         "text": "搜索外置智能体"
-      }
-    },
-    "agent.external.status.empty": {
-      "en": {
-        "text": "No external agents yet"
-      },
-      "zh": {
-        "text": "尚未配置外置智能体"
       }
     },
     "agent.external.status.loading": {
@@ -917,14 +829,6 @@
         "text": "切换亮色 / 暗色主题"
       }
     },
-    "app.shell.chooseTabs": {
-      "en": {
-        "text": "Choose tabs to open in the side panel."
-      },
-      "zh": {
-        "text": "选择要在侧边面板中打开的标签。"
-      }
-    },
     "app.shell.connecting": {
       "en": {
         "text": "Connecting..."
@@ -939,14 +843,6 @@
       },
       "zh": {
         "text": "打开侧边栏"
-      }
-    },
-    "app.shell.openTabs": {
-      "en": {
-        "text": "Open tabs"
-      },
-      "zh": {
-        "text": "打开标签页"
       }
     },
     "app.shell.pickerBoundHint": {
@@ -2549,14 +2445,6 @@
         "text": "交互式 HTML 页面"
       }
     },
-    "chat.htmlApp.label": {
-      "en": {
-        "text": "HTML"
-      },
-      "zh": {
-        "text": "HTML"
-      }
-    },
     "chat.htmlApp.messageEmpty": {
       "en": {
         "text": "Message must not be empty."
@@ -3179,14 +3067,6 @@
       },
       "zh": {
         "text": "拖拽调整排序"
-      }
-    },
-    "chat.steer.editBlocked": {
-      "en": {
-        "text": "Input box has content. Edit blocked."
-      },
-      "zh": {
-        "text": "输入框存在内容，不可编辑"
       }
     },
     "chat.steer.editInBox": {
@@ -6573,14 +6453,6 @@
         "text": "选择计算机"
       }
     },
-    "error.channel.duplicate": {
-      "en": {
-        "text": "A channel named \"{name}\" already exists. Edit the existing channel or choose another name."
-      },
-      "zh": {
-        "text": "已有名为「{name}」的通道。请编辑已有通道，或换一个名称。"
-      }
-    },
     "error.context.overflow": {
       "en": {
         "text": "Context overflow at the endpoint — compacting and retrying once"
@@ -7877,14 +7749,6 @@
         "text": "工具 {name}"
       }
     },
-    "mcp.chip.disabledTools": {
-      "en": {
-        "text": "{count} tools disabled"
-      },
-      "zh": {
-        "text": "停用工具 ×{count}"
-      }
-    },
     "mcp.error.commandRequired": {
       "en": {
         "text": "stdio transport requires a command"
@@ -7973,14 +7837,6 @@
         "text": "参数(每行一个)"
       }
     },
-    "mcp.field.arguments": {
-      "en": {
-        "text": "Arguments"
-      },
-      "zh": {
-        "text": "参数"
-      }
-    },
     "mcp.field.envKey": {
       "en": {
         "text": "Env key"
@@ -7995,14 +7851,6 @@
       },
       "zh": {
         "text": "环境变量(键/值)"
-      }
-    },
-    "mcp.field.envKeys": {
-      "en": {
-        "text": "Env keys"
-      },
-      "zh": {
-        "text": "环境键"
       }
     },
     "mcp.field.envValue": {
@@ -8045,14 +7893,6 @@
         "text": "文件内未找到该条目——以清单视图字段起步"
       }
     },
-    "mcp.hint.togglesNextSession": {
-      "en": {
-        "text": "Toggles take effect on next session"
-      },
-      "zh": {
-        "text": "开关变更对新会话生效"
-      }
-    },
     "mcp.modal.add": {
       "en": {
         "text": "Add MCP server"
@@ -8075,14 +7915,6 @@
       },
       "zh": {
         "text": "连接正常"
-      }
-    },
-    "mcp.probe.connectedTools": {
-      "en": {
-        "text": "Connected · {count} tools"
-      },
-      "zh": {
-        "text": "连接正常 · 工具 ×{count}"
       }
     },
     "mcp.probe.failed": {
@@ -9443,14 +9275,6 @@
       },
       "zh": {
         "text": "在会话中定制"
-      }
-    },
-    "prompt.notice.restoreFailed": {
-      "en": {
-        "text": "Restore failed — the override file may already be gone"
-      },
-      "zh": {
-        "text": "恢复失败——覆盖档可能已被移除"
       }
     },
     "prompt.notice.restored": {
@@ -14271,14 +14095,6 @@
         "text": "环境变量覆盖(优先级最高)"
       }
     },
-    "settings.source.title.global": {
-      "en": {
-        "text": "Global settings (user settings file)"
-      },
-      "zh": {
-        "text": "全局配置(用户级 settings 文件)"
-      }
-    },
     "settings.source.title.project": {
       "en": {
         "text": "Project settings (project settings file)"
@@ -14463,60 +14279,12 @@
         "text": "关闭"
       }
     },
-    "settings.value.isolation.auto": {
-      "en": {
-        "text": "auto"
-      },
-      "zh": {
-        "text": "自动"
-      }
-    },
-    "settings.value.isolation.container": {
-      "en": {
-        "text": "container"
-      },
-      "zh": {
-        "text": "容器"
-      }
-    },
-    "settings.value.isolation.host": {
-      "en": {
-        "text": "host"
-      },
-      "zh": {
-        "text": "宿主机"
-      }
-    },
     "settings.value.kbBackend.localJson": {
       "en": {
         "text": "local-json"
       },
       "zh": {
         "text": "本地 JSON"
-      }
-    },
-    "settings.value.readFence.all": {
-      "en": {
-        "text": "all"
-      },
-      "zh": {
-        "text": "全部文件"
-      }
-    },
-    "settings.value.readFence.off": {
-      "en": {
-        "text": "off"
-      },
-      "zh": {
-        "text": "关闭"
-      }
-    },
-    "settings.value.readFence.sensitive": {
-      "en": {
-        "text": "sensitive"
-      },
-      "zh": {
-        "text": "敏感文件"
       }
     },
     "shell.dialog.daemonStartFailed": {
@@ -15295,22 +15063,6 @@
         "text": "移除并删除会话"
       }
     },
-    "sidebar.projects.removeAsk": {
-      "en": {
-        "text": "Remove \"{name}\" from the sidebar project list?"
-      },
-      "zh": {
-        "text": "将「{name}」从侧栏项目列表中移除?"
-      }
-    },
-    "sidebar.projects.removeDanger": {
-      "en": {
-        "text": "All sessions of this project will be permanently deleted. This cannot be undone."
-      },
-      "zh": {
-        "text": "该项目的全部会话将被永久删除,此操作不可恢复。"
-      }
-    },
     "sidebar.projects.removeDeleteAll": {
       "en": {
         "text": "Also delete all session data (permanent)"
@@ -15335,28 +15087,12 @@
         "text": "从左侧列表移除项目，并永久删除该项目的全部会话记录，删除后无法恢复。项目文件夹本身不受影响，之后重新添加只会得到一个空项目。"
       }
     },
-    "sidebar.projects.removeKeep": {
-      "en": {
-        "text": "Session data is kept."
-      },
-      "zh": {
-        "text": "会话数据保留。"
-      }
-    },
     "sidebar.projects.removeLeftAsk": {
       "en": {
         "text": "Remove \"{name}\" from the left project list?"
       },
       "zh": {
         "text": "将「{name}」从左侧项目列表中移除？"
-      }
-    },
-    "sidebar.projects.removeNote": {
-      "en": {
-        "text": "Removing only hides it. The project stays selectable, and re-adding restores its sessions."
-      },
-      "zh": {
-        "text": "仅移除:项目仍可在下拉中选用,重新添加即可找回全部会话。"
       }
     },
     "sidebar.projects.removeOnly": {
@@ -17377,14 +17113,6 @@
       },
       "zh": {
         "text": "搜索标签页"
-      }
-    },
-    "tabs.strip.showLess": {
-      "en": {
-        "text": "Show less"
-      },
-      "zh": {
-        "text": "收起"
       }
     },
     "tabs.strip.showMainChat": {

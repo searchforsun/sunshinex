@@ -88,7 +88,6 @@ export function parseI18nSidecar(raw: unknown): I18nSidecar | undefined {
   return { key: r.key, ...(params !== undefined ? { params } : {}) };
 }
 
-/** 唤醒载荷净化（notice 事件 payload.wake → 条目字段）：非法形态整条剔除，全非法返回 undefined */
 /** tool UI 引用净化（tool-result payload.ui / seg 行读侧）：server 非空 + ui:// resourceUri */
 export function parseToolUiRef(raw: unknown): ToolUiRef | undefined {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
@@ -98,6 +97,7 @@ export function parseToolUiRef(raw: unknown): ToolUiRef | undefined {
   return { server: o.server, resourceUri: o.resourceUri };
 }
 
+/** 唤醒载荷净化（notice 事件 payload.wake → 条目字段）：非法形态整条剔除，全非法返回 undefined */
 export function parseWakeRefs(raw: unknown): WakeRef[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0) return undefined;
   const out: WakeRef[] = [];

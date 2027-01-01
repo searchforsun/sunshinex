@@ -32,11 +32,6 @@ export const mcpMessages = defineMessages({
     surface: 'label',
     context: 'MCP card tools button accessible name; name is the server name',
   },
-  'mcp.chip.disabledTools': {
-    params: { count: 'number' },
-    surface: 'label',
-    context: 'MCP card chip showing how many tools are disabled for this server',
-  },
   'mcp.error.commandRequired': {
     params: {},
     surface: 'error',
@@ -92,11 +87,6 @@ export const mcpMessages = defineMessages({
     surface: 'label',
     context: 'MCP dialog label and accessible name for the one-argument-per-line textarea',
   },
-  'mcp.field.arguments': {
-    params: {},
-    surface: 'label',
-    context: 'MCP card detail term for the server arguments',
-  },
   'mcp.field.envKey': {
     params: {},
     surface: 'label',
@@ -106,11 +96,6 @@ export const mcpMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'MCP dialog field label above the environment key/value rows',
-  },
-  'mcp.field.envKeys': {
-    params: {},
-    surface: 'label',
-    context: 'MCP card detail term for the masked environment variable key names',
   },
   'mcp.field.envValue': {
     params: {},
@@ -137,11 +122,6 @@ export const mcpMessages = defineMessages({
     surface: 'description',
     context: 'MCP dialog hint when the raw file entry is missing and the form starts from list-view fields',
   },
-  'mcp.hint.togglesNextSession': {
-    params: {},
-    surface: 'description',
-    context: 'MCP probe detail hint that per-tool toggles apply to the next session',
-  },
   'mcp.modal.add': {
     params: {},
     surface: 'label',
@@ -156,11 +136,6 @@ export const mcpMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'MCP card status dot tooltip and probe summary prefix when connected',
-  },
-  'mcp.probe.connectedTools': {
-    params: { count: 'number' },
-    surface: 'notice',
-    context: 'MCP probe detail summary line reporting the reachable tool count',
   },
   'mcp.probe.failed': {
     params: {},

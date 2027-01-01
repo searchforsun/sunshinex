@@ -9,6 +9,7 @@
 import * as http from 'node:http';
 import type { ConfigHandlerIo } from './config-handlers';
 import { sendCatalogWriteError } from './config-handlers';
+import { TIMEOUT_MS_INVALID_MSG, optionalTimeoutMs } from '../config/termination-config';
 import {
   removeExternalAgent,
   setExternalAgentEnabled,
@@ -23,13 +24,6 @@ import { ProcessSandbox } from '../harness/security/sandbox';
 
 export { probeExternalAgent };
 export type { ExternalAgentProbeResult } from '../config/external-agent-probe';
-
-/** 可选 timeoutMs 解析（probe/initialize 动态入参）：正数毫秒 → floor；缺席=undefined；非法形状失败 */
-function optionalTimeoutMs(raw: unknown): { ok: true; value?: number } | { ok: false } {
-  if (raw === undefined || raw === null) return { ok: true };
-  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return { ok: false };
-  return { ok: true, value: Math.floor(raw) };
-}
 
 /** PUT /settings/external-agents/op {op:'add'|'update'|'remove'|'setEnabled'|'initialize', id?, entry?, enabled?, preset?, timeoutMs?}：
  *  外置智能体（externalAgents 结构化键）单条目操作——恒写全局档（voice-models op 同构，差异：无
@@ -108,7 +102,7 @@ export async function handleExternalAgentsProbe(io: ConfigHandlerIo, req: http.I
   const body = parsed.body as { id?: unknown; preset?: unknown; timeoutMs?: unknown } | null;
   const timeout = optionalTimeoutMs(body?.timeoutMs);
   if (!timeout.ok) {
-    io.send(res, 400, { error: 'timeoutMs must be a positive number (milliseconds)' });
+    io.send(res, 400, { error: TIMEOUT_MS_INVALID_MSG });
     return;
   }
   const probeOpts = timeout.value !== undefined ? { timeoutMs: timeout.value } : undefined;
@@ -196,7 +190,7 @@ async function handleInitializePresetOp(io: ConfigHandlerIo, res: http.ServerRes
   }
   const timeout = optionalTimeoutMs(body?.timeoutMs);
   if (!timeout.ok) {
-    io.send(res, 400, { error: 'timeoutMs must be a positive number (milliseconds)' });
+    io.send(res, 400, { error: TIMEOUT_MS_INVALID_MSG });
     return;
   }
   const probeOpts = timeout.value !== undefined ? { timeoutMs: timeout.value } : undefined;

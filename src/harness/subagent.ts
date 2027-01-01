@@ -701,11 +701,7 @@ export class SubagentRunner {
     const label = requireSpawnLabel(input.label);
     const task = ledger.submit({ kind: 'subagent', label, ...(input.external !== undefined ? { externalAgent: input.external } : {}), ownerRun: ledger.currentOwner() });
     // 外置输入提交台账后后置绑定 taskId→会话 label（external_control 按 taskId 定位会话）；绑定面归 runner
-    if (input.external !== undefined) {
-      type AliasBinder = { bindTaskAlias?: (taskId: string, key: string) => void };
-      const binder = (this.deps.externalRunner as AliasBinder | undefined)?.bindTaskAlias;
-      if (binder !== undefined) binder.call(this.deps.externalRunner, task.id, label);
-    }
+    if (input.external !== undefined) this.deps.externalRunner?.bindTaskAlias?.(task.id, label);
     task.stop = () => abort.abort();
     const resumeKey = input.resume !== undefined ? input.resume.trim() : undefined;
     ledger.append(task.id, `[moved to background: user inserted a message]${resumeKey !== undefined && resumeKey !== '' ? ` [resume:${resumeKey}]` : ''} ${input.agent_id ?? 'inline'}: ${input.prompt ?? ''}\n`);
@@ -792,9 +788,7 @@ export class SubagentRunner {
       let runResult: Result<{ reply: string; tokens: number }> | undefined;
       let keptNote: string | undefined;
       try {
-        type SessionCwdLookup = { sessionCwd?: (key: string) => { key: string; specId: string; cwd: string; state: string } | undefined };
-        const lookupCwd = (ext as SessionCwdLookup).sessionCwd;
-        const existing = lookupCwd !== undefined ? lookupCwd.call(ext, finalLabel) : undefined;
+        const existing = ext.sessionCwd?.(finalLabel);
         if (existing !== undefined && existing.specId !== externalId) {
           return fail('INVALID_ARG', `label "${finalLabel}" is bound to external agent "${existing.specId}"; use another label or close that session first`);
         }
@@ -826,7 +820,7 @@ export class SubagentRunner {
         } finally {
           if (iso !== undefined) {
             // 会话已建（真 runner 已登记）则随会话 close/TTL 结算；ext.run 早退失败未建会话时就地结算
-            const live = lookupCwd !== undefined ? lookupCwd.call(ext, finalLabel) : undefined;
+            const live = ext.sessionCwd?.(finalLabel);
             if (live === undefined) keptNote = this.settleSubagentTree(iso);
           }
         }

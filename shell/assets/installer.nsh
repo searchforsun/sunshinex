@@ -1,13 +1,7 @@
-﻿; 安装器完成页「运行 Sunshinex」启动方式覆写(2026-11-19 用户复测「点击完成时未响应」回归)。
-;
-; 根因:electron-builder 模板的 StartApp 走 StdUtils::ExecShellAsUser —— 该调用在安装器 UI
-; 线程上等目标进程进入输入空闲(WaitForInputIdle),Electron 首启被 Defender 首次扫描 +
-; daemon 装配拖慢的几秒里,安装器整窗无响应(用户看到「未响应」)。壳侧已经把 daemon 启动
-; 分步让点(c8ded1cc),但冷机扫描时间不受应用控制,等待式启动仍是硬伤。
-;
-; 改法:交给已运行的 Explorer 代为启动——explorer.exe 属于登录会话的 shell 进程,Exec 立即
-; 返回(不等待),应用仍以当前登录用户态拉起;安装器提权时也不会把管理员权限传给应用。
-; 该宏会被 electron-builder 的 assistedInstaller.nsh 识别并替换默认完成页(含「运行」勾选)。
+﻿; 安装器完成页「运行 Sunshinex」启动方式覆写:模板 StartApp 走 StdUtils::ExecShellAsUser,在安装器
+; UI 线程等目标进程进入输入空闲——Electron 首启冷机扫描/装配的几秒里安装器整窗「未响应」。改经
+; Explorer 代启动:Exec 立即返回不等待,应用仍以登录用户态拉起,提权不传递。演进史(2026-11-19 回归
+; 根因复盘)归提交历史;该宏被 electron-builder 的 assistedInstaller.nsh 识别并替换默认完成页(含「运行」勾选)。
 !macro customFinishPage
   Function StartApp
     Exec '"$WINDIR\explorer.exe" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
@@ -18,16 +12,14 @@
   !insertmacro MUI_PAGE_FINISH
 !macroend
 
-; 运行中进程检查覆写（2026-12-29 二轮：原生 tasklist/taskkill，去掉 PowerShell/WMI 依赖）：
-; 首轮覆写依赖 PowerShell `Get-CimInstance Win32_Process` 路径匹配；在开启终端安全/限制 PowerShell 的机器上
-; 检查会静默失败（结果非 0/1 被当作未命中），或运行实例不在注册表/新 $INSTDIR 路径下时漏检，安装器仍会卡在
-; appCannotBeClosed 重试循环。现改为按镜像名 `${APP_EXECUTABLE_FILENAME}`（Sunshinex.exe）用系统自带
-; tasklist/findstr 探测、taskkill /F /T 关闭：
+; 运行中进程检查覆写：按镜像名 `${APP_EXECUTABLE_FILENAME}`（Sunshinex.exe）用系统自带
+; tasklist/findstr 探测、taskkill /F /T 关闭（路径匹配型检查在受限 PowerShell 机器上会静默漏检，
+; 安装器卡 appCannotBeClosed 重试循环——选镜像名方案的边界）：
 ;   - 不依赖 PowerShell/WMI/脚本执行策略；
 ;   - CSV 首列锚定精确匹配镜像名：不会命中安装器自身（setup/old-uninstaller/Uninstall 名字不同），天然无自匹配；
 ;   - 不受安装目录影响（旧 per-user/per-machine/自定义路径/残留目录同名进程都能命中）；
 ;   - Electron 主进程与各子进程同名，一网打尽；单进程无计数陷阱（绕开 PowerShell 5.1 单对象 .Count 为 null）。
-; 交互文案沿用 electron-builder 语言串；诊断日志落 %TEMP%\sunshinex-install-check.log。
+; 交互文案沿用 electron-builder 语言串；诊断日志落 %TEMP%\sunshinex-install-check.log。覆写演进史归提交历史。
 !macro SX_CHECK_APP_FIND
   nsExec::Exec `"$SYSDIR\cmd.exe" /C tasklist /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\""`
   Pop $R0

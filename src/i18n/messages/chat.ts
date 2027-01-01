@@ -49,11 +49,6 @@ export const chatMessages = defineMessages({
     surface: 'label',
     context: 'Accessible title of the sandbox iframe for a dynamic HTML app',
   },
-  'chat.htmlApp.label': {
-    params: {},
-    surface: 'label',
-    context: 'Language tag shown in the header of a dynamic HTML app block',
-  },
   'chat.htmlApp.messageEmpty': {
     params: {},
     surface: 'error',
@@ -403,11 +398,6 @@ export const chatMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Tooltip of the drag grip on a queued-message row',
-  },
-  'chat.steer.editBlocked': {
-    params: {},
-    surface: 'notice',
-    context: 'Toast when putting a queued message back into a non-empty input box is blocked',
   },
   'chat.steer.editInBox': {
     params: {},

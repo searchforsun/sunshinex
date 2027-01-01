@@ -7,12 +7,12 @@ test('userNotice: canonical English text interpolates the en locale entry, langu
   const prev = getLanguage();
   try {
     setLanguage('zh'); // daemon 语言无关：语言态不影响铸出的英文规范串
-    const n = userNotice('error.channel.duplicate', { name: 'Ops' });
+    const n = userNotice('tui.mcp.approved', { name: 'Ops' });
     assert.equal(
       n.text,
-      'A channel named "Ops" already exists. Edit the existing channel or choose another name.',
+      'ok: mcp server Ops approved for project; takes effect on next assembly',
     );
-    assert.deepEqual(n.i18n, { key: 'error.channel.duplicate', params: { name: 'Ops' } });
+    assert.deepEqual(n.i18n, { key: 'tui.mcp.approved', params: { name: 'Ops' } });
   } finally {
     setLanguage(prev);
   }
@@ -21,16 +21,16 @@ test('userNotice: canonical English text interpolates the en locale entry, langu
 test('renderNoticeText: sidecar hit renders in current language, evaluated at call time', () => {
   const prev = getLanguage();
   try {
-    const n = userNotice('error.channel.duplicate', { name: 'Ops' });
+    const n = userNotice('tui.mcp.approved', { name: 'Ops' });
     setLanguage('en');
     assert.equal(
       renderNoticeText(n.text, n.i18n),
-      'A channel named "Ops" already exists. Edit the existing channel or choose another name.',
+      'ok: mcp server Ops approved for project; takes effect on next assembly',
     );
     setLanguage('zh'); // 同一 sidecar 切语言即时生效 = 调用时求值
     assert.equal(
       renderNoticeText(n.text, n.i18n),
-      '已有名为「Ops」的通道。请编辑已有通道，或换一个名称。',
+      'ok：mcp server Ops 已批准（项目）；下次装配生效',
     );
   } finally {
     setLanguage(prev);
@@ -56,16 +56,16 @@ test('userNotice/renderNoticeText: number and string params both interpolate', (
   try {
     const count = userNotice('notice.group.cleared', { count: 3 });
     assert.equal(count.text, 'Cleared 3 queued messages');
-    const name = userNotice('error.channel.duplicate', { name: '运维' });
+    const name = userNotice('tui.mcp.approved', { name: '运维' });
     assert.equal(
       name.text,
-      'A channel named "运维" already exists. Edit the existing channel or choose another name.',
+      'ok: mcp server 运维 approved for project; takes effect on next assembly',
     );
     setLanguage('zh');
     assert.equal(renderNoticeText(count.text, count.i18n), '已清理 3 条排队消息');
     assert.equal(
       renderNoticeText(name.text, name.i18n),
-      '已有名为「运维」的通道。请编辑已有通道，或换一个名称。',
+      'ok：mcp server 运维 已批准（项目）；下次装配生效',
     );
   } finally {
     setLanguage(prev);

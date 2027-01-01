@@ -384,9 +384,9 @@ export class Reactor {
             rounds++;
           } while (rounds < 2 && est.used > budget.total);
         } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
+          const cmsg = e instanceof Error ? e.message : String(e);
           // 状态校验：失败文本=原始动态 err（无固定模板）——不铸键（sidecar 缺席=英文原样），绝不铸 done
-          this.emit('tool-result', msg, { callId, status: 'failed', ok: false });
+          this.emit('tool-result', cmsg, { callId, status: 'failed', ok: false });
           throw e;
         }
         // 终态铸造（P4a 四件套）：阈值压缩成功铸 done 键（en 通道=词库唯一英文来源,text 字节不变）

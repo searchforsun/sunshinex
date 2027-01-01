@@ -7,7 +7,8 @@ export interface ShellDaemon {
   /** undefined=免鉴权档（桌面缺省；G10）——仅显式 token 配置时对应字符串 */
   token: string | undefined;
   close(): Promise<void>;
-  /** 订阅 daemon 进程内全量下行帧（computer-use 桌面悬浮指示器消费；旧束缺 onFrame 时返回空退订） */
+  /** 订阅 daemon 进程内全量下行帧（computer-use 桌面悬浮指示器消费；旧束缺 onFrame 时返回空退订——
+   *  shortcut: 服务 dev 残留旧 build/app-dist 产物，生产壳束与 daemon.cjs 同 esbuild 批次恒同代） */
   onFrame(cb: (frame: unknown) => void): () => void;
 }
 

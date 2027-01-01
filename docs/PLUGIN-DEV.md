@@ -227,7 +227,7 @@ safety 三类 = 插件作者对所贡献工具的**自声明**风险类别；gua
 
 ## 9. 实例解构（仓内 `plugins/<id>/` 为完整实例）
 
-内置三插件是框架的完整实例：`plugins/browser-use/`、`plugins/computer-use/`（manifest + README）与 `plugins/sunshinex/`（二十四种子技能技能包，`defaultEnabled: true`）；安装包/npm 首启把三插件播种到 `~/.sunshinex/plugins/<插件id>/`（有效落点为用户全局根，resources 种子源落位后移除）。首启播种按 `plugin.json` 的 `version` 判定整目录替换——改动内置插件内容（技能/manifest）必须同步递增该版本，否则用户全局根保留旧副本。本节只做面向开发者的要点解构。
+内置三插件是框架的完整实例：`plugins/browser-use/`、`plugins/computer-use/`（manifest + README）与 `plugins/sunshinex/`（二十五种子技能技能包，`defaultEnabled: true`）；安装包/npm 首启把三插件播种到 `~/.sunshinex/plugins/<插件id>/`（有效落点为用户全局根，resources 种子源落位后移除）。首启播种按 `plugin.json` 的 `version` 判定整目录替换——改动内置插件内容（技能/manifest）必须同步递增该版本，否则用户全局根保留旧副本。本节只做面向开发者的要点解构。
 
 ### browser-use（包装现成 server）
 

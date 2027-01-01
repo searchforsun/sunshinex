@@ -225,11 +225,6 @@ export const appMessages = defineMessages({
     surface: 'label',
     context: 'Global search action switching between the light and dark interface theme',
   },
-  'app.shell.chooseTabs': {
-    params: {},
-    surface: 'notice',
-    context: 'Subtitle of the side-panel tab picker empty state',
-  },
   'app.shell.connecting': {
     params: {},
     surface: 'notice',
@@ -249,11 +244,6 @@ export const appMessages = defineMessages({
     params: {},
     surface: 'notice',
     context: 'Title of the tab-picker empty state while no session is bound yet',
-  },
-  'app.shell.openTabs': {
-    params: {},
-    surface: 'notice',
-    context: 'Title of the side-panel tab picker empty state',
   },
   'app.shell.resizeSidebar': {
     params: {},

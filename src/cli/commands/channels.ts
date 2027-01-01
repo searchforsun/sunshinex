@@ -499,7 +499,7 @@ async function testCmd(p: ParsedSubArgs, json: boolean): Promise<number> {
   if (p.positional.length !== 2) return usageError(json);
   const id = p.positional[1]!.trim();
   if (id === '') return emitError('INVALID_ARG', 'channel id required', json);
-  const result = expectOk(await daemonRequest('POST', `/channels/${encodeURIComponent(id)}/test`));
+  const result = await testChannel(id);
   if (json) {
     emitJson(result);
     return 0;

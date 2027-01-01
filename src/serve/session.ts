@@ -823,13 +823,13 @@ export class SessionRuntime {
     return pendingFramesOn(this);
   }
 
-  /** 运行时本体外窥（T2 attach 播种/T5 扩展消费；harness 公开面只在 teardown 消费） */
   /** 本会话根的有效 settings env（显式 env > 项目 settings > 全局 settings）——模块拆分件与
    *  观察面消费（runTask/runLoop 内部已由 createKernelRuntime 绑定同一作用域） */
   get settingsEnv(): NodeJS.ProcessEnv {
     return this.runtimeImpl.settingsEnv ?? settingsEnvForRoot(this.root);
   }
 
+  /** 运行时本体外窥（T2 attach 播种/T5 扩展消费；harness 公开面只在 teardown 消费） */
   get runtime(): KernelRuntime {
     return this.runtimeImpl;
   }
@@ -1367,11 +1367,9 @@ ${current ?? ''}`;
                 goalRecord.status = 'running';
                 delete goalRecord.endedAt;
                 delete goalRecord.error;
-                // 轮次头 marker(GUI 渲染「目标迭代 {名}，正在运行 N 秒」run 行前缀,bg-wake 同族;
-                // 2026-12-27 用户复裁定「第一轮就是正常的运行中,没有前缀」:首轮免标仅限 /goal 命令轮
-                // ——首轮自带 /goal 命令行用户气泡;调整/续走轮无命令气泡,首轮即出唤醒标
-                // (2026-12-27 用户报障「调整目标正文没有目标调整前缀,没识别成新一轮唤醒样式」),
-                // payload kind 随轮落档=GUI 前缀分流「目标调整/目标续走」)
+                // 轮次头 marker（GUI 渲染「目标迭代 {名}，正在运行 N 秒」run 行前缀，bg-wake 同族）：
+                // 首轮自带 /goal 命令气泡免标（用户裁定首轮即正常运行形态）；调整/续走轮无命令气泡，
+                // 唤醒标即轮次分流的可见面；payload kind 随轮落档=GUI 前缀分流「目标调整/目标续走」
                 if (goalRound > 1 || opts?.goalWake !== undefined) {
                   const wakeKind = opts?.goalWake === 'adjust' ? (iterKind === 'adjust' ? 'adjust' : undefined) : opts?.goalWake;
                   this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt, ...(wakeKind !== undefined ? { kind: wakeKind } : {}) } }, ts: Date.now() });

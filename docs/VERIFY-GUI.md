@@ -110,6 +110,7 @@ ls .audit/gui-verify/                     # 五态截图在档 = 验证完成
 | `font-preset` | 界面/代码字体下拉：内置字族全量可选 + 系统缺失隐藏 + 预览数字符号 + 选中真实加载 woff2 | **可执行** | — |
 | `welcome-composer` | 欢迎页 composer 草稿持久化 + 发送错误可见态 | **可执行** | — |
 | `chat-entity-chips` | 会话流实体芯片（`/` `$` `#` `@` 引用面板） | **可执行**（skill-chip 路径） | 隔离实例技能行来自内置插件（`plugins/*/skills/`，live 目录数据源，无需模型）；`@file` 芯片需非空工作区文件索引（隔离域默认空 scratch）——弱门控保留，不在驱动器覆盖面，判定与人工准备路径见功能页 |
+| `goal-mode` | /goal 目标模式（命令气泡/顶栏芯片/目标页签/调整弹窗/重进持久化） | **可执行**（无 provider 路径） | /goal 命令通道派发后走适配器错误路径收口 goal 帧，不等也不依赖模型回复 |
 | `task-dag` | 智能体团队编排图（DAG 渲染） | 门控 | 需 agentTeams 板数据（真模型跑团队任务产出，花 token）；交互逻辑已有 jsdom e2e 覆盖 |
 | `sunx-fleet-groups` | Sunx 舰队与群组 | 门控 | 需 sunx 会话/消息流量（模型相关）；跨实例对等还需 ≥2 实例 |
 | `remote-ssh` | 远程工作区（SSH 主机/部署/远程会话） | 门控（手动门中门） | 需可达真实 SSH 主机 + 真实凭据；无主机单测面已有 testkit 覆盖 |

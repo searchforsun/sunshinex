@@ -77,7 +77,7 @@ node examples/mcp-apps/expense-ledger/seed-sample.mjs --db D:/data/expense-ledge
 {
   "mcpServers": {
     "expense-ledger": {
-      "command": "D:\\MyWorkStation\\nodejs\\node.exe",
+      "command": "node",
       "args": [
         "D:\\MyWorkStation\\Java\\program\\sunshinex\\examples\\mcp-apps\\expense-ledger\\server.mjs"
       ]
