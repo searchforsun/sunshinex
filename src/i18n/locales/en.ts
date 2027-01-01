@@ -335,6 +335,7 @@ const en = {
   'chat.htmlApp.sendUnavailable': 'Sending messages is not available in this view.',
   'chat.htmlApp.source': 'Source',
   'chat.htmlApp.tooLarge': 'Interactive page is too large (max {max} KB).',
+  'chat.htmlApp.zoom': 'Zoom preview',
   'chat.img.unavailable': 'Image unavailable',
   'chat.mode.comingSoon': 'Coming soon',
   'chat.mode.desc.acceptEdits': 'Direct edits in-workspace, asks outside',

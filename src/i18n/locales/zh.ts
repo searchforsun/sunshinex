@@ -331,6 +331,7 @@ const zh = {
   'chat.htmlApp.sendUnavailable': '当前视图不支持发送消息。',
   'chat.htmlApp.source': '源码',
   'chat.htmlApp.tooLarge': '交互页面过大（最多 {max} KB）。',
+  'chat.htmlApp.zoom': '放大预览',
   'chat.img.unavailable': '图片不可用',
   'chat.mode.comingSoon': '即将可用',
   'chat.mode.desc.acceptEdits': '工作区内直接改，域外需确认',

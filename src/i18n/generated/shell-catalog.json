@@ -2637,6 +2637,14 @@
         "text": "交互页面过大（最多 {max} KB）。"
       }
     },
+    "chat.htmlApp.zoom": {
+      "en": {
+        "text": "Zoom preview"
+      },
+      "zh": {
+        "text": "放大预览"
+      }
+    },
     "chat.img.unavailable": {
       "en": {
         "text": "Image unavailable"

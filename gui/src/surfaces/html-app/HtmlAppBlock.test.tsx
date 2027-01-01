@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { HtmlAppBlock } from './HtmlAppBlock';
 import { registerHtmlAppBlock } from './register';
@@ -17,6 +18,12 @@ vi.mock('./HtmlAppHost', () => ({
 vi.mock('../../pages/chat/md-render', () => ({
   CodeBlock: ({ code, lang, bare }: { code: string; lang?: string; bare?: boolean }) => (
     <pre data-testid="source-code" data-lang={lang} data-bare={String(bare === true)}>{code}</pre>
+  ),
+  PreviewModal: ({ title, onClose, children }: { title: string; onClose: () => void; children?: ReactNode }) => (
+    <div data-testid="zoom-modal" data-title={title}>
+      {children}
+      <button type="button" data-testid="zoom-close" onClick={onClose}>close</button>
+    </div>
   ),
 }));
 
@@ -98,6 +105,23 @@ describe('HtmlAppBlock', () => {
     renderBlock('<p>x</p>', false, { conn, onSubmitPlain: submit });
     fireEvent.click(screen.getByTestId('fake-send'));
     expect(submit).toHaveBeenCalledWith('from page');
+  });
+
+  it('zoom button (preview only) opens an enlarged host in a fullscreen modal', () => {
+    const { container } = renderBlock('<p>zoom me</p>', false, { conn: { mcpSandboxConfig: vi.fn() } as never });
+    expect(screen.getByRole('button', { name: 'Zoom preview' })).toBeDefined();
+    // 源码视图无放大钮（放大的是渲染页）
+    fireEvent.click(screen.getByRole('button', { name: 'Source' }));
+    expect(screen.queryByRole('button', { name: 'Zoom preview' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom preview' }));
+    const modal = screen.getByTestId('zoom-modal');
+    expect(modal.getAttribute('data-title')).toBe('Zoom preview');
+    const zoomHost = modal.querySelector('[data-testid="host"]');
+    expect(zoomHost?.getAttribute('data-html')).toBe('<p>zoom me</p>');
+    fireEvent.click(screen.getByTestId('zoom-close'));
+    expect(screen.queryByTestId('zoom-modal')).toBeNull();
+    expect(container.querySelector('[data-testid="host"]')).not.toBeNull(); // 内联预览不受影响
   });
 
   it('registers only html-app fences and leaves ordinary html code blocks alone', () => {

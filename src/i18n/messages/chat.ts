@@ -79,6 +79,11 @@ export const chatMessages = defineMessages({
     surface: 'error',
     context: 'Non-blocking error reported by a finished dynamic HTML app page',
   },
+  'chat.htmlApp.zoom': {
+    params: {},
+    surface: 'button',
+    context: 'Button that opens the dynamic HTML app page in an enlarged fullscreen preview',
+  },
   'chat.htmlApp.sandboxUnavailable': {
     params: {},
     surface: 'error',

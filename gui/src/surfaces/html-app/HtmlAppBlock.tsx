@@ -1,9 +1,9 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Check, Code2, Copy, Eye, Loader2 } from 'lucide-react';
+import { Check, Code2, Copy, Eye, Loader2, Maximize2 } from 'lucide-react';
 import { msg } from '../../i18n';
 import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from '../../pages/chat/RunFooter';
-import { CodeBlock } from '../../pages/chat/md-render';
+import { CodeBlock, PreviewModal } from '../../pages/chat/md-render';
 import { MdBlockScopeContext, type MdBlockRenderProps } from '../../pages/chat/md-blocks';
 import { HtmlAppHost } from './HtmlAppHost';
 import { HTML_APP_DRAFT_THROTTLE_MS, HTML_APP_LANG } from './html-runtime';
@@ -14,6 +14,7 @@ import { HTML_APP_DRAFT_THROTTLE_MS, HTML_APP_LANG } from './html-runtime';
 export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX.Element {
   const scope = useContext(MdBlockScopeContext);
   const [view, setView] = useState<'preview' | 'source'>('preview');
+  const [zoomOpen, setZoomOpen] = useState(false);
   const { status, copy } = useCopyFeedback();
   // 草稿预览 trailing throttle：窗口 200ms 内至多刷新一次，触发时取 ref 里最新累计代码；
   // 窗口未决期间的代码变更只写 ref、不重排定时器——重排即退化为 debounce，32ms 流式下定时器永不触发、预览冻结
@@ -72,6 +73,14 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
           icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => copy(info.code)}
         />
+        {view === 'preview' && (
+          <TipButton
+            tip={msg('chat.htmlApp.zoom')}
+            label={msg('chat.htmlApp.zoom')}
+            icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
+            onClick={() => setZoomOpen(true)}
+          />
+        )}
       </div>
       {view === 'source' ? (
         <CodeBlock code={info.code} lang={HTML_APP_LANG} bare />
@@ -82,6 +91,18 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
           conn={scope.conn}
           onSubmitMessage={scope.onSubmitPlain}
         />
+      )}
+      {zoomOpen && view === 'preview' && (
+        <PreviewModal title={msg('chat.htmlApp.zoom')} onClose={() => setZoomOpen(false)}>
+          <div className="sx-html-app-zoom" style={{ width: 'min(1080px, calc(100vw - 96px))' }}>
+            <HtmlAppHost
+              html={previewHtml}
+              draft={draft}
+              conn={scope.conn}
+              onSubmitMessage={scope.onSubmitPlain}
+            />
+          </div>
+        </PreviewModal>
       )}
     </div>
   );
