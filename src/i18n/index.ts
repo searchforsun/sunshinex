@@ -6,7 +6,6 @@
  * - describe(key, params)：取当前语言下该 key 的说明文本，无说明返回 undefined；
  * - userNotice/renderNoticeText：daemon 产出侧英文规范串铸造与显示层解析序（详见 ./render）；
  * - formatList(items)：列表连接符渲染（语言相关格式规则，随当前语言求值）；
- * - t(en, zh)：迁移期兼容桥，新代码禁止新增，P5 二期清除。
  * - 仅用于界面外观；提示词与写链文案恒英文单语，不走本模块（AGENTS.md §14）。
  */
 import { FALLBACK_LANGUAGE, LOCALES, MESSAGES, SUPPORTED_LANGUAGES, isLanguage, type Language, type MessageKey } from './catalog';
@@ -40,11 +39,6 @@ export function subscribeLanguage(fn: () => void): () => void {
   return () => {
     languageListeners.delete(fn);
   };
-}
-
-/** 迁移期兼容桥：旧调用点保持行为不变；新代码一律 msg(key)（P5 删除） */
-export function t(en: string, zh: string): string {
-  return current === 'zh' ? zh : en;
 }
 
 /**

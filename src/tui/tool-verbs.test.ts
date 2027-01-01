@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toolCallLine, setToolDisplayMeta, TOOL_VERBS } from './tool-verbs';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 import { ToolRegistry } from '../harness/tools';
 import { builtinTools } from '../harness/tools/builtin';
 import { makeSpawnTool } from '../harness/subagent';
@@ -85,8 +85,8 @@ test('toolCallLine：task_wait/task_stop 可读 target（2026-09-30 用户裁决
     'TASK_WAIT b1,b2,b3,b4 · 1500s',
     'taskIds 逗号连接 + timeout 尾追',
   );
-  // i18n 双语面（测试进程语言随环境），t() 包裹的 null-taskIds 文案两面皆可
-  assert.equal(toolCallLine('task_wait', { taskIds: null, timeoutSeconds: 60 }), `TASK_WAIT ${t('all running', '全部 running')} · 60s`, 'taskIds=null 等当前全部任务');
+  // i18n 双语面（测试进程语言随环境），msg 渲染的 null-taskIds 文案两面皆可
+  assert.equal(toolCallLine('task_wait', { taskIds: null, timeoutSeconds: 60 }), `TASK_WAIT ${msg('tui.toolVerbs.allRunning')} · 60s`, 'taskIds=null 等当前全部任务');
   assert.equal(toolCallLine('task_stop', { taskId: 'b7' }), 'TASK_STOP b7', 'task_stop 取 taskId');
 });
 

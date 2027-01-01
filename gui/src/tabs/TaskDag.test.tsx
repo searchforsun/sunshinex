@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { layoutTaskDag, default as TaskDag } from './TaskDag';
 import type { BoardTask } from '../projection';
-import { t } from '../i18n';
+import { msg } from '../i18n';
 
 /**
  * 任务卡 DAG 组件测(React Flow/dagre 开源渲染,G14.2xx):
@@ -95,7 +95,7 @@ describe('layoutTaskDag(纯函数)', () => {
     expect(dep?.animated).toBe(true);
     expect((dep?.style as { strokeDasharray?: string } | undefined)?.strokeDasharray).toBeUndefined();
     const retry = edges.find((e) => e.className === 'tb-dag-retry');
-    expect(retry).toMatchObject({ source: 't1', target: 't3', label: t('Retry', '重试') });
+    expect(retry).toMatchObject({ source: 't1', target: 't3', label: msg('common.action.retry') });
     expect((retry?.style as { strokeDasharray?: string }).strokeDasharray).toBe('6 4');
     const pos = new Map(nodes.map((n) => [n.id, n.position.x]));
     expect(pos.get('t1')!).toBeLessThan(pos.get('t3')!);
