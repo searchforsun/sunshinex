@@ -110,15 +110,14 @@
 .sx-html-app-confirm-actions button { min-height: 32px; padding: 5px 16px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-soft); color: var(--fg); }
 .sx-html-app-confirm-actions button.primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
 
-/* ===== html-app 放大预览灯箱（mermaid lightbox 同族：全应用显示区+滚轮绕指针缩放+拖拽平移；
+/* ===== html-app 放大预览灯箱（mermaid lightbox 同族几何：暗幕全屏、面板居中悬浮圆角、
+   操作钮绝对定位面板右上、无标题文字；滚轮绕指针缩放+拖拽平移；
    z110=低于弹窗壳 z120——沙箱页内的发送确认弹窗必须盖在灯箱上） ===== */
-.sx-html-app-lightbox { position: fixed; inset: 0; z-index: 110; display: flex; flex-direction: column; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: sx-fade-in var(--dur-basic) var(--ease-enter); }
-.sx-html-app-lightbox-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; user-select: none; }
-.sx-html-app-lightbox-title { color: var(--fg); font-size: calc(14px * var(--fz)); font-weight: 600; }
-.sx-html-app-lightbox-actions { display: inline-flex; align-items: center; gap: 4px; }
-.sx-html-app-lightbox-zoom { min-width: 44px; text-align: center; color: var(--fg-secondary); font-size: calc(13px * var(--fz)); }
-.sx-html-app-lightbox-body { flex: 1; min-height: 0; position: relative; overflow: hidden; margin: 0 16px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-elevated); cursor: grab; }
+.sx-html-app-lightbox { position: fixed; inset: 0; z-index: 110; padding: 44px 14px 14px; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; animation: sx-fade-in var(--dur-basic) var(--ease-enter); }
+.sx-html-app-lightbox-body { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--surface-code); border-radius: var(--radius-lg); box-shadow: var(--elev-prominent); animation: sx-zoom-in var(--dur-relaxed) var(--ease-enter); cursor: grab; }
 .sx-html-app-lightbox-body:active { cursor: grabbing; }
-.sx-html-app-lightbox-content { position: absolute; inset: 0; transform-origin: center top; }
+.sx-html-app-lightbox-actions { position: absolute; top: 10px; right: 10px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; }
+.sx-html-app-lightbox-zoom { min-width: 44px; height: 30px; line-height: calc(30px * var(--fz)); text-align: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); user-select: none; font-variant-numeric: tabular-nums; }
+.sx-html-app-lightbox-content { position: absolute; inset: 16px; transform-origin: center center; }
 .sx-html-app-lightbox-content .sx-html-app-host { height: 100%; }
 .sx-html-app-lightbox-content .sx-html-app-host iframe { border-radius: 0; }

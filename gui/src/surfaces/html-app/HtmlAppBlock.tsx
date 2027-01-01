@@ -87,9 +87,15 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
   };
 
   return createPortal(
-    <div className="sx-html-app-lightbox" role="dialog" aria-modal="true" aria-label={msg('chat.htmlApp.zoom')}>
-      <header className="sx-html-app-lightbox-head">
-        <span className="sx-html-app-lightbox-title">{msg('chat.htmlApp.zoom')}</span>
+    <div className="sx-html-app-lightbox" onClick={onClose}>
+      <div
+        className="sx-html-app-lightbox-body"
+        role="dialog"
+        aria-modal="true"
+        aria-label={msg('chat.htmlApp.zoom')}
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={startDrag}
+      >
         <span className="sx-html-app-lightbox-actions">
           <TipButton
             tip={msg('common.action.reload')}
@@ -120,12 +126,6 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
             ✕
           </button>
         </span>
-      </header>
-      <div
-        ref={bodyRef}
-        className="sx-html-app-lightbox-body"
-        onMouseDown={startDrag}
-      >
         <div
           className="sx-html-app-lightbox-content"
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
