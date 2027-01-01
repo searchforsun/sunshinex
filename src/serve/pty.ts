@@ -1,6 +1,7 @@
 import * as pty from 'node-pty';
 import type { IPty } from 'node-pty';
 import { isRemoteRoot } from '../config/root-scheme';
+import { msg } from '../i18n';
 import type { PtyStreamHandle } from '../types';
 
 /**
@@ -248,7 +249,7 @@ export class PtyManager {
     if (this.sessions.has(id)) throw new Error(`pty id exists: ${id}`);
     if (isRemoteRoot(opts.cwd)) {
       if (this.remotePtyFactory === undefined) {
-        throw new Error('远程终端面未装配:当前守护进程不支持远程目录终端');
+        throw new Error(msg('remote.pty.notAssembled'));
       }
       const handle = await this.remotePtyFactory(opts.cwd, { cols: opts.cols, rows: opts.rows });
       // 工厂在途窗的撞名兜底：同 id 二次 spawn 已在途——弃 handle（关通道防孤儿）再报撞名

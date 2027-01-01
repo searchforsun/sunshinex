@@ -25,6 +25,7 @@
  *  出站分派:每通道包一层 deliver/streamDeliver(adapter.reply? 优先退 send;stream 同理),router.ack
  *  与 projector 共用同款包装。 */
 import { loadChannels } from '../../config/channels';
+import { msg as cmsg } from '../../i18n';
 import type { ChannelConfig, ChannelPlatform, InboundMessage, OutboundMessage } from './model';
 import type { I18nSidecar } from '../../types';
 import type { ChannelsBindingsStore } from './store';
@@ -307,7 +308,7 @@ export class ChannelsEngine {
       this.snapshot.find((c) => c.id === id) ??
       this.knownConfigs.get(id) ??
       this.opts?.configs?.().find((c) => c.id === id);
-    if (cfg === undefined) return { ok: false, error: `通道 ${id} 未配置`, code: 'not-found' };
+    if (cfg === undefined) return { ok: false, error: cmsg('channel.engine.notConfigured', { channelId: id }), code: 'not-found' };
     try {
       const gate = this.secretGateError(cfg); // fail-closed 密钥门(单点,与 launch 同源)
       if (gate !== undefined) return { ok: false, error: gate, code: 'secret-missing' };
@@ -322,7 +323,7 @@ export class ChannelsEngine {
       }
       if (!h.connected) {
         await adapter.stop().catch(() => {});
-        return { ok: false, error: h.detail ?? '适配器报告未连接', code: 'connect-failed' };
+        return { ok: false, error: h.detail ?? cmsg('channel.engine.adapterDisconnected'), code: 'connect-failed' };
       }
       // bot 身份:适配器 botName SPI 面则取真名(飞书 bot/v3/info),否则退化为通用健康文案
       // (无 botName 适配器——mock 等——ok 载荷不空尾,engine.test ③ 口径)
@@ -350,7 +351,7 @@ export class ChannelsEngine {
       this.snapshot.find((c) => c.id === id) ??
       this.knownConfigs.get(id) ??
       this.opts?.configs?.().find((c) => c.id === id);
-    if (cfg === undefined) return { ok: false, rows: [], error: `通道 ${id} 未配置` };
+    if (cfg === undefined) return { ok: false, rows: [], error: cmsg('channel.engine.notConfigured', { channelId: id }) };
     const gate = this.secretGateError(cfg); // fail-closed 密钥门（与 launch/test 同源）
     if (gate !== undefined) return { ok: false, rows: [], error: gate };
     let adapter: ChannelAdapter | undefined;
@@ -377,7 +378,7 @@ export class ChannelsEngine {
    *  undefined=放行,否则返回 detail 文案 */
   private secretGateError(cfg: ChannelConfig): string | undefined {
     if (SECRET_FREE_PLATFORMS.has(cfg.platform)) return undefined; // 免密平台(测试夹具无外连)
-    return (cfg.secret ?? '') === '' ? '密钥未配置,通道拒绝启用' : undefined;
+    return (cfg.secret ?? '') === '' ? cmsg('channel.engine.secretRequired') : undefined;
   }
 
   /** 起(调和正路):fail-closed 密钥门(secretGateError 单点,spec §4 存储总览 2)→ create+start;
@@ -465,7 +466,7 @@ export class ChannelsEngine {
 
   private async deliverInbound(t: ReplyTarget, inbound: InboundMessage | undefined, msg: OutboundMessage): Promise<void> {
     const adapter = this.adapters.get(t.channelId);
-    if (adapter === undefined) throw new Error(`通道 ${t.channelId} 未启动,投递丢弃`);
+    if (adapter === undefined) throw new Error(cmsg('channel.engine.notRunningDelivery', { channelId: t.channelId }));
     const sid = this.sessionIdFor(t);
     const sender = sid !== undefined ? this.lastSender.get(sid) : undefined;
     const out =
@@ -530,7 +531,7 @@ export class ChannelsEngine {
    *  无 stream 能力退分段 send(全量文本一发) */
   private async streamDeliver(t: ReplyTarget, delta: StreamDelta): Promise<void> {
     const adapter = this.adapters.get(t.channelId);
-    if (adapter === undefined) throw new Error(`通道 ${t.channelId} 未启动,流式丢弃`);
+    if (adapter === undefined) throw new Error(cmsg('channel.engine.notRunningStream', { channelId: t.channelId }));
     if (adapter.stream !== undefined) await adapter.stream(t, delta);
     else await adapter.send(t, { text: delta.fullText });
   }

@@ -263,6 +263,11 @@ export const exposeMessages = defineMessages({
     surface: 'description',
     context: 'Taken-over body variant when no stored ticket exists and a fresh QR scan is required',
   },
+  'expose.test.waitForTimeout': {
+    params: {},
+    surface: 'error',
+    context: 'Expose test utility error when the polling waitFor helper exhausts its deadline (test-infrastructure throw, lexicalized for the daemon reply CJK tripwire)',
+  },
   'expose.status.checkingServer': {
     params: {},
     surface: 'label',

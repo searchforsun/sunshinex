@@ -282,6 +282,31 @@ export const channelMessages = defineMessages({
     surface: 'label',
     context: 'Channel modal advanced field label for picking the workspace project',
   },
+  'channel.engine.adapterDisconnected': {
+    params: {},
+    surface: 'error',
+    context: 'Channels engine operation error fallback when the platform adapter reports a disconnected transport and provides no detail',
+  },
+  'channel.engine.notConfigured': {
+    params: { channelId: 'string' },
+    surface: 'error',
+    context: 'Channels engine operation error when the channel id has no configuration record; channelId is the channel id',
+  },
+  'channel.engine.notRunningDelivery': {
+    params: { channelId: 'string' },
+    surface: 'error',
+    context: 'Channels engine error when an inbound delivery targets a channel that is not running; channelId is the channel id. The delivery is dropped',
+  },
+  'channel.engine.notRunningStream': {
+    params: { channelId: 'string' },
+    surface: 'error',
+    context: 'Channels engine error when a streaming push targets a channel that is not running; channelId is the channel id. The stream is dropped',
+  },
+  'channel.engine.secretRequired': {
+    params: {},
+    surface: 'error',
+    context: 'Channels engine fail-closed gate reply when a channel requiring a platform secret has none configured; enabling is refused',
+  },
   'channel.hint.botToken': {
     params: {},
     surface: 'description',

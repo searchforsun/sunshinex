@@ -29,6 +29,7 @@ import { urlOf } from '../daemon-wire';
 import { projectsRoot } from '../../config/data-dir';
 import { isRemoteRoot, parseRemoteRoot, remotePathStrict } from '../../config/root-scheme';
 import { posixDirname, remoteJoin } from '../remote-route';
+import { msg } from '../../i18n';
 import type { HostStore, RemoteHost } from './host-store';
 import type { PoolEntryPhase, RemoteTestStage } from './connection-pool';
 import type { RemoteChannel } from '../../types';
@@ -69,8 +70,6 @@ export interface RemoteHostView {
   stages?: RemoteTestStage[];
 }
 
-/** 面未装配文案(daemon 假池且未注档案;T6「假池不读档案」语义的 HTTP 面)。 */
-const UNASSEMBLED = '远程主机面未装配:当前守护进程未启用远程主机档案';
 
 /** 档案 → GUI 投影行:stateOf 缺席(假池)按 idle;lastError=池最近错误(spec §4「列表带 state+最近错误」)。 */
 function hostView(h: RemoteHost, pool: RemoteBackendPool): RemoteHostView {
@@ -102,35 +101,35 @@ function hostView(h: RemoteHost, pool: RemoteBackendPool): RemoteHostView {
  */
 function hostFieldError(body: Record<string, unknown>, partial: boolean): string | null {
   if ((!partial || body.name !== undefined) && (typeof body.name !== 'string' || body.name.trim() === '')) {
-    return '主机名称(name)必填且为非空字符串';
+    return msg('remote.host.error.nameRequired');
   }
   if ((!partial || body.host !== undefined) && (typeof body.host !== 'string' || body.host.trim() === '')) {
-    return '连接目标(host)必填且为非空字符串(形态 user@hostname 或 ~/.ssh/config 别名)';
+    return msg('remote.host.error.targetRequired');
   }
   if ((!partial || body.auth !== undefined) && body.auth !== 'agent' && body.auth !== 'key' && body.auth !== 'password') {
-    return '凭据形态(auth)必须为 agent/key/password 之一';
+    return msg('remote.host.error.authInvalid');
   }
   if (body.port !== undefined && (typeof body.port !== 'number' || !Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
-    return '端口(port)必须为 1-65535 的整数';
+    return msg('remote.host.error.portRangeInvalid');
   }
   for (const k of ['keyPath', 'keyPassphrase', 'password'] as const) {
-    if (body[k] !== undefined && typeof body[k] !== 'string') return `${k} 必须为字符串(空串=清除该凭据)`;
+    if (body[k] !== undefined && typeof body[k] !== 'string') return msg('remote.host.error.credentialString', { k });
   }
   if (body.enabled !== undefined && typeof body.enabled !== 'boolean') {
-    return 'enabled 必须为布尔';
+    return msg('remote.host.error.enabledInvalid');
   }
   return null;
 }
 
 /** GET /remote/hosts:档案全列 + 池状态投影(凭据不出户)。 */
 export function handleHostsList(io: RemoteHostsHandlerIo, res: http.ServerResponse): void {
-  if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
+  if (io.hosts === undefined) return io.send(res, 400, { error: msg('remote.host.error.notAssembled') });
   io.send(res, 200, { hosts: io.hosts.list().map((h) => hostView(h, io.pool)) });
 }
 
 /** POST /remote/hosts:形状校验 → 重名 409 → add(id 由 store 生成)→ broadcast → 200 带投影行。 */
 export async function handleHostsCreate(io: RemoteHostsHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
+  if (io.hosts === undefined) return io.send(res, 400, { error: msg('remote.host.error.notAssembled') });
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
   const body = (parsed.body ?? {}) as Record<string, unknown>;
@@ -138,7 +137,7 @@ export async function handleHostsCreate(io: RemoteHostsHandlerIo, req: http.Inco
   if (err !== null) return io.send(res, 400, { error: err });
   const name = (body.name as string).trim();
   if (io.hosts.list().some((h) => h.name === name)) {
-    return io.send(res, 409, { error: `同名主机档案已存在:${name}` });
+    return io.send(res, 409, { error: msg('remote.host.error.duplicate', { name }) });
   }
   const made = io.hosts.add({
     name,
@@ -157,20 +156,20 @@ export async function handleHostsCreate(io: RemoteHostsHandlerIo, req: http.Inco
 /** PATCH /remote/hosts/:id:部分更新(partial patch,缺省不动;空串凭据=清除)→ 重名 409
  *  (对其他档案)→ broadcast → 200 带投影行;未知 id 404。 */
 export async function handleHostsUpdate(io: RemoteHostsHandlerIo, req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
-  if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
+  if (io.hosts === undefined) return io.send(res, 400, { error: msg('remote.host.error.notAssembled') });
   const parsed = await io.readJson(req);
   if (!parsed.ok) return io.send(res, parsed.status, { error: parsed.error });
   const body = (parsed.body ?? {}) as Record<string, unknown>;
   const hasField = ['name', 'host', 'port', 'auth', 'keyPath', 'keyPassphrase', 'password', 'enabled'].some((k) => body[k] !== undefined);
   if (!hasField) {
-    return io.send(res, 400, { error: 'PATCH 需要至少一个可更新字段(name/host/port/auth/keyPath/keyPassphrase/password/enabled)' });
+    return io.send(res, 400, { error: msg('remote.host.error.patchNoFields') });
   }
   const err = hostFieldError(body, true);
   if (err !== null) return io.send(res, 400, { error: err });
-  if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` });
+  if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: msg('remote.host.error.notFound', { id }) });
   const name = typeof body.name === 'string' ? body.name.trim() : undefined;
   if (name !== undefined && io.hosts.list().some((h) => h.name === name && h.id !== id)) {
-    return io.send(res, 409, { error: `同名主机档案已存在:${name}` });
+    return io.send(res, 409, { error: msg('remote.host.error.duplicate', { name }) });
   }
   const updated = io.hosts.update(id, {
     ...(name !== undefined ? { name } : {}),
@@ -182,7 +181,7 @@ export async function handleHostsUpdate(io: RemoteHostsHandlerIo, req: http.Inco
     ...(typeof body.password === 'string' ? { password: body.password } : {}),
     ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
   });
-  if (updated === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` }); // get/update 窄竞态防御
+  if (updated === undefined) return io.send(res, 404, { error: msg('remote.host.error.notFound', { id }) }); // get/update 窄竞态防御
   io.broadcast?.();
   io.send(res, 200, { ok: true, host: hostView(updated, io.pool) });
 }
@@ -191,8 +190,8 @@ export async function handleHostsUpdate(io: RemoteHostsHandlerIo, req: http.Inco
  *  名名单[别名优先回 slug],删除主机弹窗显示项目名称,否则阻断)→ remove +
  *  pool.discard 立即收线(不等闲置窗)→ broadcast → 200;未知 id 404。 */
 export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResponse, id: string): void {
-  if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
-  if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` });
+  if (io.hosts === undefined) return io.send(res, 400, { error: msg('remote.host.error.notAssembled') });
+  if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: msg('remote.host.error.notFound', { id }) });
   const refs = io.hosts.referencingWorkspaces(id);
   if (refs.length > 0) {
     // 引用名解析(显示成名称,slug 用户对不上号):别名优先;无别名回 root
@@ -224,7 +223,8 @@ export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResp
       }
       return slug;
     });
-    return io.send(res, 409, { error: `仍有工作区引用该主机:${refNames.join('、')}。请先移除或切换这些项目的工作区,再删除主机`, refs: refNames });
+    const refLabels = refNames.join('、'); // 分隔符属功能性标点（§14 豁免），提出调用体避免绊线误报
+    return io.send(res, 409, { error: msg('remote.host.error.blockedRefs', { refs: refLabels }), refs: refNames });
   }
   io.hosts.remove(id);
   io.pool.discard?.(id); // 档案已删,连接面随档案终结(假池无 discard 静默跳过)
@@ -240,10 +240,10 @@ export function handleHostsDelete(io: RemoteHostsHandlerIo, res: http.ServerResp
  * 回填档案 os 字段(失败静默不挡结论)。归一化错误 400 透出。
  */
 export async function handleHostsTest(io: RemoteHostsHandlerIo, res: http.ServerResponse, id: string): Promise<void> {
-  if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
-  if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: `远程主机档案不存在:${id}` });
+  if (io.hosts === undefined) return io.send(res, 400, { error: msg('remote.host.error.notAssembled') });
+  if (io.hosts.get(id) === undefined) return io.send(res, 404, { error: msg('remote.host.error.notFound', { id }) });
   if (io.pool.ensure === undefined) {
-    return io.send(res, 400, { ok: false, error: `远程主机未连接(${id}):当前连接池不支持按需连接` });
+    return io.send(res, 400, { ok: false, error: msg('remote.host.error.notConnected', { id }) });
   }
   try {
     // 重建:先拆现有连接(在座 server 进程随通道终结),再走全链初始化——阶段广播逐行上卡
@@ -292,7 +292,7 @@ async function probeRemoteOs(ch: RemoteChannel): Promise<string | undefined> {
  * 码点序);readdir 失败(缺路径等)400 归一化文案透出。
  */
 export async function handleRemoteDirpicker(io: RemoteHostsHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  if (io.hosts === undefined) return io.send(res, 400, { error: UNASSEMBLED });
+  if (io.hosts === undefined) return io.send(res, 400, { error: msg('remote.host.error.notAssembled') });
   const q = urlOf(req).searchParams;
   const hostId = q.get('host') ?? '';
   if (hostId === '') return io.send(res, 400, { error: 'host query param required' });
@@ -304,13 +304,13 @@ export async function handleRemoteDirpicker(io: RemoteHostsHandlerIo, req: http.
   } catch (e) {
     return io.send(res, 400, { error: e instanceof Error ? e.message : String(e) });
   }
-  if (io.hosts.get(hostId) === undefined) return io.send(res, 404, { error: `远程主机不存在:${hostId}` });
+  if (io.hosts.get(hostId) === undefined) return io.send(res, 404, { error: msg('remote.host.error.notFoundBrowse', { hostId }) });
   let ch: RemoteChannel;
   let releaseAfter = false;
   if (io.pool.ensure === undefined) {
     const ready = io.pool.channelIfReady(hostId);
     if (ready === undefined) {
-      return io.send(res, 400, { error: `远程主机未连接(${hostId}):请先连接该远程主机后再浏览远程目录` });
+      return io.send(res, 400, { error: msg('remote.host.error.notConnectedBrowse', { hostId }) });
     }
     ch = ready;
   } else {

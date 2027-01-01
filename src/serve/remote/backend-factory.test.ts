@@ -79,7 +79,7 @@ test('①c 断连不拦装配(2026-12-07 用户裁定),首条远程操作中文�
   const b = backendForRoot('ssh://offline-1/home/x', pool); // 断连:装配恒成功(惰性源)
   const r = await b.exec('echo x', { cwd: 'ssh://offline-1/home/x' });
   assert.equal(r.ok, false, '操作面才失败');
-  assert.ok(!r.ok && /远程主机未连接\(offline-1\)/.test(r.error.message), '错误含 hostId 且中文');
+  assert.ok(!r.ok && /Remote host not connected \(offline-1\)/.test(r.error.message), '错误含 hostId');
   // 窄竞态窗口(isReady 真但通道已不在)且无 ensure:同文案确定失败
   const flaky: RemoteBackendPool = {
     isReady: () => true,
@@ -87,7 +87,7 @@ test('①c 断连不拦装配(2026-12-07 用户裁定),首条远程操作中文�
   };
   const b2 = backendForRoot('ssh://racy/home/x', flaky);
   const r2 = await b2.exec('echo x', { cwd: '/x' });
-  assert.ok(!r2.ok && /远程主机未连接\(racy\)/.test(r2.error.message));
+  assert.ok(!r2.ok && /Remote host not connected \(racy\)/.test(r2.error.message));
 });
 
 test('①e 严格形态门(审查 C-1⑤):tilde 简写/装配期归一化中文错误(与断连无关,恒拒)', () => {

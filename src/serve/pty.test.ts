@@ -214,12 +214,12 @@ test('PtyManager.spawn 远程分支:ssh:// cwd 走注入工厂(工厂收 cwd+dim
   assert.equal(m.size, 0);
 });
 
-test('PtyManager.spawn 远程分支:工厂缺席/未连接(工厂 throw)/撞名 在途兜底,全中文错', async () => {
+test('PtyManager.spawn 远程分支:工厂缺席/未连接(工厂 throw)/撞名 在途兜底三路报错', async () => {
   const m = new PtyManager();
   // 工厂缺席
   await assert.rejects(
     () => m.spawn('rx1', { file: 'bash', args: [], cwd: 'ssh://h1/x', cols: 80, rows: 24, owner: 'j' }),
-    /远程终端面未装配/,
+    /Remote terminal is unavailable: remote-directory terminals are not supported in this deployment/,
   );
   // 工厂 throw(未连接语义)原样上抛(allocPty 400 透出)
   m.setRemotePtyFactory(async () => { throw new Error('远程主机未连接(h1):请先连接后再打开远程终端'); });

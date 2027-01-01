@@ -92,10 +92,70 @@ export const remoteHostMessages = defineMessages({
     surface: 'description',
     context: 'One-line hint under the pane heading',
   },
+  'remote.host.error.blockedRefs': {
+    params: { refs: 'string' },
+    surface: 'error',
+    context: 'Daemon 409 reply when host deletion is blocked by referencing workspaces; refs is the workspace name list',
+  },
+  'remote.host.error.duplicate': {
+    params: { name: 'string' },
+    surface: 'error',
+    context: 'Daemon 409 reply when creating or renaming a host profile collides with an existing name; name is the colliding profile name',
+  },
   'remote.host.error.hostRequired': {
     params: {},
     surface: 'error',
     context: 'Inline submit error when the host field is blank',
+  },
+  'remote.host.error.notConnected': {
+    params: { id: 'string' },
+    surface: 'error',
+    context: 'Daemon 400 reply when a remote host operation targets a disconnected host and the pool does not support on-demand connect; id is the host profile id',
+  },
+  'remote.host.error.notConnectedBrowse': {
+    params: { hostId: 'string' },
+    surface: 'error',
+    context: 'Daemon 400 reply when remote directory browsing targets a disconnected host; hostId is the host profile id',
+  },
+  'remote.host.error.notFound': {
+    params: { id: 'string' },
+    surface: 'error',
+    context: 'Daemon 404 reply when a host profile operation references an unknown id; id is the host profile id',
+  },
+  'remote.host.error.notFoundBrowse': {
+    params: { hostId: 'string' },
+    surface: 'error',
+    context: 'Daemon 404 reply when remote directory browsing references an unknown host id; hostId is the host profile id',
+  },
+  'remote.host.error.authInvalid': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 validation reply when the auth field is not one of agent/key/password',
+  },
+  'remote.host.error.credentialString': {
+    params: { k: 'string' },
+    surface: 'error',
+    context: 'Daemon 400 validation reply when a credential field is present but not a string; k is the field name. Empty string clears the credential',
+  },
+  'remote.host.error.enabledInvalid': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 validation reply when the enabled field is not a boolean',
+  },
+  'remote.host.error.nameRequired': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 validation reply when the name field is missing or not a non-empty string',
+  },
+  'remote.host.error.notAssembled': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 reply when a host profile operation is requested but this daemon has no host store assembled (fake pool, profile registration not enabled)',
+  },
+  'remote.host.error.patchNoFields': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 reply when a host profile PATCH body carries no updatable field',
   },
   'remote.host.error.passwordRequired': {
     params: {},
@@ -106,6 +166,16 @@ export const remoteHostMessages = defineMessages({
     params: {},
     surface: 'error',
     context: 'Inline submit error when the port is not an integer between 1 and 65535',
+  },
+  'remote.host.error.portRangeInvalid': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 validation reply when the port field is not an integer between 1 and 65535',
+  },
+  'remote.host.error.targetRequired': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 validation reply when the host (connection target) field is missing or not a non-empty string; the target shape is user@hostname or an ~/.ssh/config alias',
   },
   'remote.host.error.usernameRequired': {
     params: {},

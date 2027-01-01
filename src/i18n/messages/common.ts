@@ -351,4 +351,19 @@ export const commonMessages = defineMessages({
     surface: 'button',
     context: 'Save button label while the save request is in flight',
   },
+  'common.value.empty': {
+    params: {},
+    surface: 'error',
+    context: 'Placeholder for an empty value inside daemon receipt text (e.g. blank stderr excerpt)',
+  },
+  'common.value.noOutput': {
+    params: {},
+    surface: 'error',
+    context: 'Placeholder for a command that produced no output inside daemon receipt text',
+  },
+  'common.value.unknown': {
+    params: {},
+    surface: 'error',
+    context: 'Placeholder for an undetectable value (e.g. unprobed kernel or machine) inside daemon receipt text',
+  },
 });

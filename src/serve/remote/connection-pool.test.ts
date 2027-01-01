@@ -191,7 +191,7 @@ test('TOFU:首连记录指纹进档案;指纹一致重连通过;指纹变化拒�
   }
 });
 
-test('归一化中文错误:握手超时分支(黑洞 TCP)与连接拒绝分支(端口关闭)', async () => {
+test('归一化连接错误:握手超时分支(黑洞 TCP)与连接拒绝分支(端口关闭)', async () => {
   const store = new HostStore(tmpStoreFile());
   const pool = new ConnectionPool(store, { ...POOL_OPTS, readyTimeoutMs: 500 });
   try {
@@ -202,16 +202,16 @@ test('归一化中文错误:握手超时分支(黑洞 TCP)与连接拒绝分支(
     }));
     const id1 = await addHost(store, bhPort);
     try {
-      await assert.rejects(pool.ensure(id1), /握手超时/, '黑洞必须落握手超时分支');
+      await assert.rejects(pool.ensure(id1), /handshake timed out/, '黑洞必须落握手超时分支');
     } finally {
       await new Promise<void>((ok) => blackhole.close(() => ok()));
     }
-    // 端口关闭:ECONNREFUSED → 归一化中文(通用分支,中文文案带原始原因)
+    // 端口关闭:ECONNREFUSED → 归一化通用分支(en 规范串带原始原因)
     const dead = await startMemorySshServer([]);
     const deadPort = dead.port;
     await dead.close();
     const id2 = await addHost(store, deadPort);
-    await assert.rejects(pool.ensure(id2), /SSH 连接失败/, '端口关闭走归一化通用分支');
+    await assert.rejects(pool.ensure(id2), /SSH connection failed/, '端口关闭走归一化通用分支');
     assert.equal(pool.isReady(id2), false);
     assert.equal(pool.stateOf(id2)!.state, 'error', '失败态外窥');
   } finally {
@@ -223,9 +223,9 @@ test('档案缺席/禁用:ensure 归一化拒绝', async () => {
   const store = new HostStore(tmpStoreFile());
   const pool = new ConnectionPool(store, POOL_OPTS);
   try {
-    await assert.rejects(pool.ensure('no-such-id'), /不存在/);
+    await assert.rejects(pool.ensure('no-such-id'), /profile not found/);
     const id = store.add({ name: 'off', host: 't@127.0.0.1', port: 1, auth: 'password', password: 't', enabled: false }).id;
-    await assert.rejects(pool.ensure(id), /禁用/);
+    await assert.rejects(pool.ensure(id), /is disabled/);
   } finally {
     pool.close();
   }
@@ -403,7 +403,7 @@ test('close 收口在途建连:pending ensure 同步拒绝,底层 socket 不悬�
     await sleep(120); // 建连滞留在途(握手无响应)
     assert.equal(open, 1, '黑洞已接住在途连接');
     pool.close();
-    await assert.rejects(pending, /连接池已关闭/, '在途 ensure 必须被 close 同步拒绝(不等握手超时)');
+    await assert.rejects(pending, /Connection pool is closed/, '在途 ensure 必须被 close 同步拒绝(不等握手超时)');
     await sleep(50);
     assert.equal(open, 0, '在途 Client 已拆,socket 不悬挂');
   } finally {
@@ -444,13 +444,13 @@ test('exec 记录/流块有界驻留:记录封顶不单调增长,迟到回放首
   }
 });
 
-test('认证失败分支:password 与 keyboard-interactive 均被拒 → 归一化中文「认证失败」(I-4)', async () => {
+test('认证失败分支:password 与 keyboard-interactive 均被拒 → 归一化「认证失败」文案(I-4)', async () => {
   const srv = await startMemorySshServer([], { rejectPassword: true, rejectKeyboardInteractive: true });
   const store = new HostStore(tmpStoreFile());
   const id = await addHost(store, srv.port);
   const pool = new ConnectionPool(store, POOL_OPTS);
   try {
-    await assert.rejects(pool.ensure(id), /认证失败/, '双拒路径必须落「认证失败」文案(password+KI 全枯)');
+    await assert.rejects(pool.ensure(id), /authentication failed/, '双拒路径必须落「认证失败」文案(password+KI 全枯)');
     assert.equal(pool.isReady(id), false);
   } finally {
     pool.close();

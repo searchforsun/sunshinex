@@ -36,7 +36,7 @@ import * as ssh2 from 'ssh2';
 import { HostStore, type RemoteHost } from './host-store';
 import { shq } from '../remote-route';
 import { SIGNAL_NUMBERS } from './protocol';
-import { userNotice } from '../../i18n';
+import { msg, userNotice } from '../../i18n';
 import type { I18nSidecar, PtyStreamHandle, RemoteChannel } from '../../types';
 
 /* ---------- 共享面类型 ---------- */
@@ -107,19 +107,20 @@ export interface PoolOptions {
 /* ---------- 错误归一化(三分支中文文案,ZCode normalizeSSHConnectError 同构) ---------- */
 
 /** 归一化 ssh2 连接错误:私钥口令缺失或错误 / 口令(凭据)错误 / 握手超时 / 其余按通用分支
- *  带原始原因。所有分支恒中文,供连接测试面与 serve 路由直接透传给用户。 */
+ *  带原始原因。所有分支经词库 msg() 出站(daemon 缺省 en 链面即英文规范串,显示层按语言呈现),
+ *  供连接测试面与 serve 路由直接透传给用户。 */
 export function normalizeSSHConnectError(raw: unknown, readyTimeoutMs: number): Error {
-  const msg = raw instanceof Error ? raw.message : String(raw);
-  if (msg.includes('Timed out while waiting for handshake')) {
-    return new Error(`SSH 握手超时(${Math.round(readyTimeoutMs / 1000)} 秒):主机不可达、sshd 未监听或网络不通`);
+  const rawMsg = raw instanceof Error ? raw.message : String(raw);
+  if (rawMsg.includes('Timed out while waiting for handshake')) {
+    return new Error(msg('remote.pool.sshHandshakeTimeout', { seconds: Math.round(readyTimeoutMs / 1000) }));
   }
-  if (/encrypted private key|passphrase|private key.*decrypt/i.test(msg)) {
-    return new Error(`私钥口令(passphrase)缺失或错误,无法解密私钥:请核对主机档案的 keyPath 与 keyPassphrase(${msg})`);
+  if (/encrypted private key|passphrase|private key.*decrypt/i.test(rawMsg)) {
+    return new Error(msg('remote.pool.passphraseRejected', { reason: rawMsg }));
   }
-  if (/authentication methods? failed|authentication failed|no supported authentication|not allowed/i.test(msg)) {
-    return new Error(`SSH 认证失败:口令(密码)不正确或凭据不被服务器接受——请核对用户名/密码/密钥(${msg})`);
+  if (/authentication methods? failed|authentication failed|no supported authentication|not allowed/i.test(rawMsg)) {
+    return new Error(msg('remote.pool.authRejected', { reason: rawMsg }));
   }
-  return new Error(`SSH 连接失败:${msg}`);
+  return new Error(msg('remote.pool.sshConnectFailed', { reason: rawMsg }));
 }
 
 /** host key 指纹(`sha256:<hex>`):对 ssh2 hostVerifier 给的 key 原始 blob 直接取 SHA-256。 */
@@ -147,7 +148,7 @@ function signalExitCode(signal: string): number {
 function defaultSftpFactory(conn: ssh2.Client): Promise<SftpLike> {
   return new Promise((ok, no) => {
     conn.sftp((err, s) => {
-      if (err !== undefined) return no(new Error(`SFTP 子系统启动失败:${err.message}`));
+      if (err !== undefined) return no(new Error(msg('remote.pool.sftpSubsystemFailed', { reason: err.message })));
       ok(s as unknown as SftpLike);
     });
   });
@@ -214,7 +215,7 @@ export class RawChannel implements RemoteChannel {
   constructor(private readonly client: ssh2.Client, private readonly opts: PoolOptions) {}
 
   async execStart(params: { cmd: string; cwd: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ execId: string }> {
-    if (this.closed) throw new Error('SSH 连接已断开,exec 通道不可用');
+    if (this.closed) throw new Error(msg('remote.pool.execChannelClosed'));
     const rec: ExecRecord = {
       id: `x-${++this.seq}`,
       chunks: [],
@@ -229,7 +230,7 @@ export class RawChannel implements RemoteChannel {
       this.client.exec(full, (err, stream) => {
         if (err !== undefined) {
           this.execs.delete(rec.id);
-          return no(new Error(`远程 exec 启动失败(${params.cmd}):${err.message}`));
+          return no(new Error(msg('remote.pool.execStartFailed', { cmd: params.cmd, reason: err.message })));
         }
         rec.stream = stream;
         stream.on('data', (c: Buffer) => this.feed(rec, 'stdout', c.toString('utf8')));
@@ -254,7 +255,7 @@ export class RawChannel implements RemoteChannel {
 
   async execWait(execId: string, onStream?: (stream: 'stdout' | 'stderr', chunk: string) => void): Promise<{ exitCode: number; aborted?: boolean }> {
     const rec = this.execs.get(execId);
-    if (rec === undefined) throw new Error(`未知 execId:${execId}`);
+    if (rec === undefined) throw new Error(msg('remote.pool.unknownExecId', { execId }));
     if (rec.settled !== undefined) {
       // 迟到的 execWait:回放尾部留痕块(I-2:settle 时已截尾)且首播即弃,再回缓存结果
       if (onStream !== undefined) {
@@ -346,7 +347,7 @@ export class RawChannel implements RemoteChannel {
     const s = await this.getSftp();
     return new Promise((ok, no) => {
       s.readFile(p, (err, buf) => {
-        if (err !== undefined) return no(new Error(`远程读文件失败(${p}):${err.message}`));
+        if (err !== undefined) return no(new Error(msg('remote.file.readFailed', { path: p, reason: err.message })));
         ok(buf);
       });
     });
@@ -357,7 +358,7 @@ export class RawChannel implements RemoteChannel {
     await ensureSftpParentDirs(s, p);
     return new Promise((ok, no) => {
       s.writeFile(p, content, (err) => {
-        if (err !== undefined) return no(new Error(`远程写文件失败(${p}):${err.message}`));
+        if (err !== undefined) return no(new Error(msg('remote.file.writeFailed', { path: p, reason: err.message })));
         ok();
       });
     });
@@ -377,7 +378,7 @@ export class RawChannel implements RemoteChannel {
     const s = await this.getSftp();
     return new Promise((ok, no) => {
       s.readdir(p, (err, list) => {
-        if (err !== undefined) return no(new Error(`远程读目录失败(${p}):${err.message}`));
+        if (err !== undefined) return no(new Error(msg('remote.file.readdirFailed', { path: p, reason: err.message })));
         ok(list.map((e) => e.filename));
       });
     });
@@ -387,18 +388,18 @@ export class RawChannel implements RemoteChannel {
     const s = await this.getSftp();
     return new Promise((ok, no) => {
       s.unlink(p, (err) => {
-        if (err !== undefined) return no(new Error(`远程删文件失败(${p}):${err.message}`));
+        if (err !== undefined) return no(new Error(msg('remote.file.deleteFailed', { path: p, reason: err.message })));
         ok();
       });
     });
   }
 
   async openPty(opts: { cwd: string; cols: number; rows: number }): Promise<PtyStreamHandle> {
-    if (this.closed) throw new Error('SSH 连接已断开,pty 通道不可用');
+    if (this.closed) throw new Error(msg('remote.pool.ptyChannelClosed'));
     return new Promise((ok, no) => {
       // ssh2 shell(window 为 PseudoTtyOptions 即带 pty 请求;cwd 经首条 cd 注入,见头注)
       this.client.shell({ cols: opts.cols, rows: opts.rows, term: 'xterm-256color' }, (err, ch) => {
-        if (err !== undefined) return no(new Error(`远程 pty 打开失败:${err.message}`));
+        if (err !== undefined) return no(new Error(msg('remote.pool.ptyOpenFailed', { reason: err.message })));
         if (opts.cwd.length > 0) ch.write(`cd ${shq(opts.cwd)}\n`);
         let exit: { exitCode: number | null; signal?: string } | undefined;
         ch.on('exit', (code: number | null, signal?: string) => {
@@ -442,7 +443,7 @@ export class RawChannel implements RemoteChannel {
     for (const rec of this.execs.values()) {
       if (rec.timeoutTimer !== undefined) clearTimeout(rec.timeoutTimer);
       if (rec.settled === undefined) {
-        const err = new Error('SSH 连接已断开,exec 通道中断');
+        const err = new Error(msg('remote.pool.execChannelInterrupted'));
         for (const cb of rec.settleCbs) cb.no(err);
         rec.settleCbs = [];
         rec.liveWaiters.clear();
@@ -514,7 +515,7 @@ export class ConnectionPool {
    *  中文错误(引用计数只在成功后 +1——失败调用方不占坑)。hooks.onStage=本次尝试的阶段
    *  事件镜像(测试面注入,逐阶段回调;后台重连不注入,台账仍记录但不回调)。 */
   async ensure(hostId: string, hooks?: { onStage?: (stage: RemoteTestStage) => void }): Promise<RemoteChannel> {
-    if (this.closed) throw new Error('连接池已关闭');
+    if (this.closed) throw new Error(msg('remote.pool.closed'));
     const entry = this.entryFor(hostId);
     if (entry.idleTimer !== undefined) {
       clearTimeout(entry.idleTimer);
@@ -609,12 +610,12 @@ export class ConnectionPool {
     const host = this.store.get(hostId);
     if (host === undefined) {
       entry.state = 'error';
-      entry.error = `远程主机档案不存在:${hostId}`;
+      entry.error = msg('remote.pool.hostNotFound', { hostId });
       return Promise.reject(new Error(entry.error));
     }
     if (!host.enabled) {
       entry.state = 'error';
-      entry.error = `远程主机已禁用:${host.name}(${hostId})`;
+      entry.error = msg('remote.pool.hostDisabled', { name: host.name, hostId });
       return Promise.reject(new Error(entry.error));
     }
     if (entry.retryTimer !== undefined) {
@@ -712,8 +713,8 @@ export class ConnectionPool {
 
     client.on('error', (err) => fail(err));
     client.on('close', () => {
-      if (!settled) fail(new Error('SSH 连接被意外关闭'));
-      else lost(new Error('SSH 连接已断开'));
+      if (!settled) fail(new Error(msg('remote.pool.closedUnexpectedly')));
+      else lost(new Error(msg('remote.pool.connectionLost')));
     });
 
     // password 形态:keyboard-interactive 自动回退(tryKeyboard + 事件回填口令,spec §4)
@@ -740,7 +741,7 @@ export class ConnectionPool {
         const bail = (e: unknown): void => no(e instanceof Error ? e : new Error(String(e)));
         client.once('ready', () => ok());
         client.once('error', bail);
-        client.once('close', () => bail(new Error('SSH 连接被意外关闭')));
+        client.once('close', () => bail(new Error(msg('remote.pool.closedUnexpectedly'))));
         client.connect(config);
       });
     } catch (e) {
@@ -749,19 +750,20 @@ export class ConnectionPool {
     }
     if (settled) return; // 竞态:ready 后即刻拆链
     if (this.closed) {
-      abortNow('连接池已关闭,中止在途建连'); // I-1:close 后握手成功也不许落座
+      abortNow(msg('remote.pool.closedAbort')); // I-1:close 后握手成功也不许落座
       return;
     }
 
     // TOFU:首连记录指纹进档案;已记录且不同 → 拒连(简化裁定:成功后比对,见头注)
     if (seenFingerprint === undefined) {
       settled = true;
-      stage('err', 'SSH host key 指纹未能获取');
+      const t = userNotice('remote.pool.hostKeyUnavailable');
+      stage('err', t.text, t.i18n);
       clearInflight();
       entry.state = 'error';
-      entry.error = 'SSH host key 指纹未能获取';
+      entry.error = t.text;
       client.end();
-      reject(new Error('SSH host key 指纹未能获取(握手未完成即关闭)'));
+      reject(new Error(userNotice('remote.pool.hostKeyUnavailableHandshake').text));
       return;
     }
     const stored = this.store.get(hostId);
@@ -769,7 +771,7 @@ export class ConnectionPool {
       settled = true;
       clearInflight();
       entry.state = 'error';
-      entry.error = `远程主机档案不存在:${hostId}`;
+      entry.error = msg('remote.pool.hostNotFound', { hostId });
       client.end();
       reject(new Error(entry.error));
       return;
@@ -777,14 +779,15 @@ export class ConnectionPool {
     if (stored.hostKeyFingerprint === undefined) {
       this.store.update(hostId, { hostKeyFingerprint: seenFingerprint });
     } else if (stored.hostKeyFingerprint !== seenFingerprint) {
-      const tofuMsg = `SSH host key 指纹变化,拒绝连接:主机 ${current.name} 的指纹由 ${stored.hostKeyFingerprint} 变为 ${seenFingerprint}`;
       settled = true;
-      stage('err', tofuMsg);
+      const tofuParams = { name: current.name, stored: stored.hostKeyFingerprint, seen: seenFingerprint };
+      const tofu = userNotice('remote.pool.tofuChanged', tofuParams);
+      stage('err', tofu.text, tofu.i18n);
       clearInflight();
       entry.state = 'error';
-      entry.error = tofuMsg;
+      entry.error = tofu.text;
       client.end();
-      reject(new Error(`${tofuMsg}(若确为主机重装/换 key,请删除档案 hostKeyFingerprint 后重试)`));
+      reject(new Error(userNotice('remote.pool.tofuRejected', tofuParams).text));
       return;
     }
 
@@ -800,16 +803,17 @@ export class ConnectionPool {
         : this.rawChannelFrom(client);
     } catch (e) {
       settled = true;
-      stage('err', e instanceof Error ? e.message : String(e));
+      const reason = e instanceof Error ? e.message : String(e);
+      stage('err', reason);
       clearInflight();
       entry.state = 'error';
-      entry.error = `远程通道初始化失败:${e instanceof Error ? e.message : String(e)}`;
+      entry.error = msg('remote.pool.channelInitFailed', { reason });
       client.end();
       reject(new Error(entry.error));
       return;
     }
     if (this.closed) {
-      abortNow('连接池已关闭,中止在途建连'); // launcher 异步缝返回时池已关:同样不许落座
+      abortNow(msg('remote.pool.closedAbort')); // launcher 异步缝返回时池已关:同样不许落座
       return;
     }
 
@@ -858,12 +862,12 @@ export class ConnectionPool {
       }
       case 'key': {
         if (host.keyPath === undefined || host.keyPath === '') {
-          throw new Error(`主机档案 auth=key 但 keyPath 缺失:${host.name}(${host.id})`);
+          throw new Error(msg('remote.pool.keyPathMissing', { name: host.name, id: host.id }));
         }
         try {
           config.privateKey = fs.readFileSync(host.keyPath, 'utf8');
         } catch (e) {
-          throw new Error(`读取私钥失败(${host.keyPath}):${e instanceof Error ? e.message : String(e)}`);
+          throw new Error(msg('remote.pool.keyReadFailed', { keyPath: host.keyPath, reason: e instanceof Error ? e.message : String(e) }));
         }
         if (host.keyPassphrase !== undefined) config.passphrase = host.keyPassphrase;
         break;
@@ -920,7 +924,7 @@ export class ConnectionPool {
           fails += 1;
           if (fails >= 2) {
             try { client.end(); } catch { /* 已断 */ }
-            this.onConnectionLost(hostId, new Error(`远程通道心跳连续 ${fails} 次无响应,判定连接死亡:${e instanceof Error ? e.message : String(e)}`), client);
+            this.onConnectionLost(hostId, new Error(msg('remote.pool.heartbeatLost', { fails, reason: e instanceof Error ? e.message : String(e) })), client);
           }
         },
       );
@@ -971,7 +975,7 @@ export class ConnectionPool {
     if (entry.connectingAbort !== undefined) {
       const abort = entry.connectingAbort;
       entry.connectingAbort = undefined;
-      abort('连接池已关闭,中止在途建连');
+      abort(msg('remote.pool.closedAbort'));
     }
     if (entry.connectingClient !== undefined) {
       const pending = entry.connectingClient;

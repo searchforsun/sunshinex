@@ -27,6 +27,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type * as ssh2 from 'ssh2';
 import { ensureDeployed, nodePathPrepend, type DeployConn, type RemoteServerArchive } from './deployer';
+import { msg } from '../../i18n';
 import { ProtocolSession } from './protocol-session';
 import { ensureSftpParentDirs, RawChannel, type PoolOptions } from './connection-pool';
 import { shq } from '../remote-route';
@@ -43,7 +44,7 @@ interface LauncherOptions {
 function bareExec(client: ssh2.Client, cmd: string): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((ok, no) => {
     client.exec(cmd, (err, stream) => {
-      if (err !== undefined) return no(new Error(`远程 exec 失败(${cmd}):${err.message}`));
+      if (err !== undefined) return no(new Error(msg('remote.launch.execFailed', { cmd, reason: err.message })));
       let stdout = '';
       let stderr = '';
       let code = -1;
@@ -65,7 +66,7 @@ function bareExec(client: ssh2.Client, cmd: string): Promise<{ code: number; std
 function getSftp(client: ssh2.Client): Promise<ssh2.SFTPWrapper> {
   return new Promise((ok, no) => {
     client.sftp((err, s) => {
-      if (err !== undefined) return no(new Error(`SFTP 子系统启动失败:${err.message}`));
+      if (err !== undefined) return no(new Error(msg('remote.pool.sftpSubsystemFailed', { reason: err.message })));
       ok(s);
     });
   });
@@ -79,7 +80,7 @@ function deployConnOf(client: ssh2.Client): DeployConn {
       const s = await getSftp(client);
       return new Promise((ok, no) => {
         s.readFile(p, (err, buf) => {
-          if (err !== undefined) return no(new Error(`远程读文件失败(${p}):${err.message}`));
+          if (err !== undefined) return no(new Error(msg('remote.file.readFailed', { path: p, reason: err.message })));
           ok(buf);
         });
       });
@@ -89,7 +90,7 @@ function deployConnOf(client: ssh2.Client): DeployConn {
       await ensureSftpParentDirs(s, p);
       return new Promise((ok, no) => {
         s.writeFile(p, content, (err) => {
-          if (err != null) return no(new Error(`远程写文件失败(${p}):${err.message}`)); // @types/ssh2 回调 err 含 null 形态
+          if (err != null) return no(new Error(msg('remote.file.writeFailed', { path: p, reason: err.message }))); // @types/ssh2 回调 err 含 null 形态
           ok();
         });
       });
@@ -114,19 +115,19 @@ function resolveArchive(bundleDir: string): RemoteServerArchive & { version: str
   try {
     raw = fs.readFileSync(versionFile, 'utf8');
   } catch {
-    throw new Error(`远程 server bundle 缺失(${versionFile} 不可读):请先在本机执行 pnpm bundle:remote 构建部署产物后再连接远程主机`);
+    throw new Error(msg('remote.bundle.versionFileUnreadable', { path: versionFile }));
   }
   let manifest: { version?: unknown; sha256?: unknown };
   try {
     manifest = JSON.parse(raw) as { version?: unknown; sha256?: unknown };
   } catch {
-    throw new Error(`远程 server bundle 版本档损坏(${versionFile} 非 JSON):请重新执行 pnpm bundle:remote 后重试`);
+    throw new Error(msg('remote.bundle.versionCorrupt', { path: versionFile }));
   }
   if (typeof manifest.version !== 'string' || typeof manifest.sha256 !== 'string') {
-    throw new Error(`远程 server bundle 版本档不合法(${versionFile} 缺 version/sha256):请重新执行 pnpm bundle:remote 后重试`);
+    throw new Error(msg('remote.bundle.versionInvalid', { path: versionFile }));
   }
   if (!fs.existsSync(bundlePath)) {
-    throw new Error(`远程 server bundle 缺失(${bundlePath} 不存在):请先在本机执行 pnpm bundle:remote 构建部署产物后再连接远程主机`);
+    throw new Error(msg('remote.bundle.fileMissing', { path: bundlePath }));
   }
   return { bundlePath, version: manifest.version, sha256: manifest.sha256 };
 }
@@ -205,7 +206,7 @@ export function createLauncher(opts: LauncherOptions = {}): (conn: ssh2.Client, 
     // (b) 裸 exec 通道拉起(禁 PTY;版本 env 前缀注入)
     const stream = await new Promise<ssh2.ClientChannel>((ok, no) => {
       conn.exec(launchCommand(archive.version), (err, s) => {
-        if (err !== undefined) return no(new Error(`远程 server 拉起失败:${err.message}`));
+        if (err !== undefined) return no(new Error(msg('remote.launch.serverStartFailed', { reason: err.message })));
         ok(s);
       });
     });

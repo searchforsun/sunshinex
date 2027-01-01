@@ -49,7 +49,7 @@ function fakeChannel(dirs: string[], files: string[] = []): RemoteChannel & { st
     },
     async sftpReaddir(p: string) {
       readCalls.push(p);
-      if (!dirSet.has(p)) throw new Error(`远程读目录失败(${p}):no such dir`);
+      if (!dirSet.has(p)) throw new Error(`Failed to read remote directory (${p}): no such dir`);
       const names = new Set<string>();
       for (const d of dirSet) {
         if (d !== p && parentOf(d) === p) names.add(d.slice(p === '/' ? 1 : p.length + 1));
@@ -177,17 +177,17 @@ describe('remote handlers — GET/POST /remote/hosts', () => {
     next({ name: ' work ', host: 'u@h2', auth: 'agent' });
     await handleHostsCreate(io, NULL_REQ, NULL_RES);
     assert.equal(sent[1]!.status, 409, '重名(trim 后全等)409');
-    assert.match((sent[1]!.body as { error: string }).error, /同名主机档案已存在/);
+    assert.match((sent[1]!.body as { error: string }).error, /same name already exists/);
 
     const bads: Array<[Record<string, unknown>, RegExp]> = [
-      [{ host: 'u@h', auth: 'agent' }, /主机名称/],
-      [{ name: 'x', auth: 'agent' }, /连接目标/],
-      [{ name: 'x', host: 'u@h', auth: 'token' }, /凭据形态/],
-      [{ name: 'x', host: 'u@h', auth: 'agent', port: 0 }, /端口/],
-      [{ name: 'x', host: 'u@h', auth: 'agent', port: 1.5 }, /端口/],
+      [{ host: 'u@h', auth: 'agent' }, /Host name/],
+      [{ name: 'x', auth: 'agent' }, /Connection target/],
+      [{ name: 'x', host: 'u@h', auth: 'token' }, /Auth mode/],
+      [{ name: 'x', host: 'u@h', auth: 'agent', port: 0 }, /Port/],
+      [{ name: 'x', host: 'u@h', auth: 'agent', port: 1.5 }, /Port/],
       [{ name: 'x', host: 'u@h', auth: 'agent', enabled: 'yes' }, /enabled/],
       [{ name: 'x', host: 'u@h', auth: 'agent', password: 42 }, /password/],
-      [{}, /主机名称/],
+      [{}, /Host name/],
     ];
     let i = 2;
     for (const [body, re] of bads) {
@@ -268,7 +268,7 @@ describe('remote handlers — PATCH/DELETE :id', () => {
     try {
       handleHostsDelete(io, NULL_RES, h.id);
       assert.equal(sent[0]!.status, 409);
-      assert.match((sent[0]!.body as { error: string }).error, /仍有工作区引用/);
+      assert.match((sent[0]!.body as { error: string }).error, /Workspaces still reference/);
       assert.ok(hosts.get(h.id) !== undefined, '409 不删档');
       assert.deepEqual(pool.discards, [], '409 不拆线');
       assert.equal(broadcasts(), 0);
@@ -317,12 +317,12 @@ describe('remote handlers — POST :id/test(重建连接语义,2026-12-08 用户
     assert.deepEqual(pool.releases, [h.id], 'ensure 后立即 release(无会话持有场景)');
     assert.equal(pool.refsOf(h.id), 0, '引用归零,闲置窗自然收线');
 
-    pool.setEnsureError('SSH 认证失败:口令(密码)不正确或凭据不被服务器接受——请核对用户名/密码/密钥(模拟)');
-    await handleHostsTest(io, NULL_RES, h.id); // 失败态:归一化中文(pool 内 normalizeSSHConnectError 产物)400 透出
+    pool.setEnsureError('SSH authentication failed: wrong password or credentials not accepted by the server - check username/password/key (simulated)');
+    await handleHostsTest(io, NULL_RES, h.id); // 失败态:归一化连接错误(pool 内 normalizeSSHConnectError 产物,en 规范串)400 透出
     assert.equal(sent[1]!.status, 400);
     const errBody = sent[1]!.body as { ok: boolean; error: string };
     assert.equal(errBody.ok, false);
-    assert.match(errBody.error, /SSH 认证失败/);
+    assert.match(errBody.error, /SSH authentication failed/);
     assert.equal(pool.refsOf(h.id), 0, '失败不占坑(ensure 失败引用计数只在成功后 +1)');
   });
 
@@ -335,7 +335,7 @@ describe('remote handlers — POST :id/test(重建连接语义,2026-12-08 用户
     const bare = fakeIo(hosts, { isReady: () => false, channelIfReady: () => undefined });
     await handleHostsTest(bare.io, NULL_RES, hosts.list()[0]!.id);
     assert.equal(bare.sent[0]!.status, 400);
-    assert.match((bare.sent[0]!.body as { error: string }).error, /不支持按需连接/);
+    assert.match((bare.sent[0]!.body as { error: string }).error, /does not support on-demand connect/);
   });
 });
 
@@ -390,16 +390,16 @@ describe('remote handlers — GET /remote/dirpicker', () => {
 
     await handleRemoteDirpicker(io, reqOf(`/remote/dirpicker?host=${h.id}&path=${encodeURIComponent('/no/such')}`), NULL_RES);
     assert.equal(sent[4]!.status, 400);
-    assert.match((sent[4]!.body as { error: string }).error, /远程读目录失败/);
+    assert.match((sent[4]!.body as { error: string }).error, /Failed to read remote directory/);
     assert.equal(pool.refsOf(h.id), 0, 'readdir 失败引用照样配对归零');
 
     const bare = fakeIo(hosts, { isReady: () => false, channelIfReady: () => undefined }); // ensure 缺席(裸假池)且未连
     await handleRemoteDirpicker(bare.io, reqOf(`/remote/dirpicker?host=${h.id}`), NULL_RES);
     assert.equal(bare.sent[0]!.status, 400);
-    assert.match((bare.sent[0]!.body as { error: string }).error, /远程主机未连接/);
+    assert.match((bare.sent[0]!.body as { error: string }).error, /Remote host not connected/);
 
     const pool2 = fakePool([], ch); // ensure 抛(未连真池形态)→ 400 归一化文案 + 不误 release
-    pool2.setEnsureError('SSH 握手超时(60 秒):主机不可达、sshd 未监听或网络不通');
+    pool2.setEnsureError('SSH handshake timed out after 60s: host unreachable, sshd not listening, or network unreachable');
     const io2 = fakeIo(hosts, pool2).io;
     await handleRemoteDirpicker(io2, reqOf(`/remote/dirpicker?host=${h.id}`), NULL_RES);
     assert.equal(pool2.ensures.length, 1);
@@ -422,7 +422,7 @@ describe('remote handlers — 面未装配(hosts=undefined)', () => {
     assert.equal(sent.length, 6);
     for (const s of sent) {
       assert.equal(s.status, 400);
-      assert.match((s.body as { error: string }).error, /远程主机面未装配/);
+      assert.match((s.body as { error: string }).error, /remote host face is not assembled/);
     }
     assert.deepEqual(pool.ensures, [], '未装配面零池触达');
     assert.deepEqual(pool.discards, []);

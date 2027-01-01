@@ -37,7 +37,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { PROTOCOL_VERSION } from './protocol';
 import { shq } from '../remote-route';
-import { userNotice } from '../../i18n';
+import { msg as cmsg, userNotice } from '../../i18n';
 import type { I18nSidecar } from '../../types';
 
 /** 裸 ssh2 连接级访问器(部署面最小缝;Task 6 池侧从 ssh2 Client 造出,测试注假件)。 */
@@ -115,7 +115,7 @@ async function fetchNodeTarball(url: string, cacheFile: string): Promise<Buffer>
   fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
   if (fs.existsSync(cacheFile)) return fs.readFileSync(cacheFile);
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Node.js 发行包下载失败(HTTP ${res.status}):${url}`);
+  if (!res.ok) throw new Error(cmsg('remote.deploy.downloadFailed', { status: res.status, url }));
   const buf = Buffer.from(await res.arrayBuffer());
   fs.writeFileSync(cacheFile, buf);
   return buf;
@@ -143,11 +143,11 @@ async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promi
   stage('run', `${checking.text}...`, checking.i18n);
   const [kernel, machine] = [await conn.exec('uname -s'), await conn.exec('uname -m')];
   if (kernel.stdout.trim() !== 'Linux') {
-    throw new Error(`远程自动安装仅支持 Linux 远程机,实探 ${kernel.stdout.trim() || '未知'}。请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
+    throw new Error(cmsg('remote.deploy.kernelUnsupported', { kernel: kernel.stdout.trim() || cmsg('common.value.unknown'), minMajor: MIN_NODE_MAJOR }));
   }
   const arch = nodeArchOf(machine.stdout);
   if (arch === null) {
-    throw new Error(`远程架构不支持自动安装,实探 ${machine.stdout.trim() || '未知'}。请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
+    throw new Error(cmsg('remote.deploy.archUnsupported', { machine: machine.stdout.trim() || cmsg('common.value.unknown'), minMajor: MIN_NODE_MAJOR }));
   }
   const downloading = userNotice('notice.remote.downloading', { version: NODE_REMOTE_VERSION, asset: arch });
   stage('run', `${downloading.text}...`, downloading.i18n);
@@ -163,14 +163,14 @@ async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promi
 
   const untar = await conn.exec(`mkdir -p ${shq(nodeDir)} && tar -xzf ${shq(tgz)} -C ${shq(nodeDir)} --strip-components=1 && rm -f ${shq(tgz)}`);
   if (untar.code !== 0) {
-    throw new Error(`远程解包 Node.js 失败(退出码 ${untar.code},stderr:${untar.stderr.trim().slice(0, 200) || '(空)'}):请确认远程机有 tar/gzip 后重试`);
+    throw new Error(cmsg('remote.deploy.untarFailed', { code: untar.code, stderr: untar.stderr.trim().slice(0, 200) || cmsg('common.value.empty') }));
   }
 
   const verify = await conn.exec(`bash -lc '${nodePathPrepend()} node --version'`);
   const vLine = verify.stdout.split(/\r?\n/).map((l) => l.trim()).find((l) => /^v\d+/.test(l));
   const major = vLine !== undefined ? parseNodeMajor(vLine) : NaN;
   if (verify.code !== 0 || Number.isNaN(major) || major < MIN_NODE_MAJOR) {
-    throw new Error(`自动安装后 node 仍不可用(${verify.stderr.trim().slice(0, 120) || vLine || '(无输出)'}):请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
+    throw new Error(cmsg('remote.deploy.verifyFailed', { detail: verify.stderr.trim().slice(0, 120) || vLine || cmsg('common.value.noOutput'), minMajor: MIN_NODE_MAJOR }));
   }
   const installed = userNotice('notice.remote.nodeInstalled', { version: vLine! });
   stage('ok', installed.text, installed.i18n);
@@ -190,7 +190,7 @@ const HOME_MARKER = 'SUNX_HOME=';
 
 /** 归一化错误文案尾缀(手动安装指引;自动安装臂仅在安装也失败时才把底层错误透给用户)。 */
 function probeGuidance(): string {
-  return `sunshinex 远程 server 需要 bash 登录 shell 且 PATH 内 node ≥ ${MIN_NODE_MAJOR}——请在远程机安装 Node.js ${MIN_NODE_MAJOR}+(https://nodejs.org 或系统包管理器)并确认登录 shell 可直接运行 node,然后重试`;
+  return cmsg('remote.deploy.probeGuidance', { minMajor: MIN_NODE_MAJOR });
 }
 
 /** 探测一趟取回 HOME 与 node 版本(登录 shell:继承用户完整 PATH,spec §5「解决非交互 PATH
@@ -205,15 +205,15 @@ async function probeRemote(conn: DeployConn): Promise<{ home: string; nodeVersio
   const home = homeLine !== undefined ? homeLine.slice(HOME_MARKER.length).trim() : '';
   if (probe.code !== 0) {
     const nodeMissing = probe.code === 127 || /command not found/i.test(probe.stderr);
-    throw new NodeEnvError(`远程 node 环境不可用(bash -lc 'node --version' 退出码 ${probe.code},stderr:${probe.stderr.trim().slice(0, 200) || '(空)'}):${probeGuidance()}`, nodeMissing, home);
+    throw new NodeEnvError(cmsg('remote.deploy.probeFailed', { code: probe.code, stderr: probe.stderr.trim().slice(0, 200) || cmsg('common.value.empty'), guidance: probeGuidance() }), nodeMissing, home);
   }
   const nodeLine = lines.find((l) => /^v\d+/.test(l));
   const major = nodeLine !== undefined ? parseNodeMajor(nodeLine) : NaN;
-  if (home.length === 0 || Number.isNaN(major)) {
-    throw new NodeEnvError(`远程 node 环境不可用(探测输出异常:${JSON.stringify(probe.stdout.slice(0, 200))}):${probeGuidance()}`, false, home);
+  if (nodeLine === undefined || home.length === 0 || Number.isNaN(major)) {
+    throw new NodeEnvError(cmsg('remote.deploy.probeOutputInvalid', { detail: JSON.stringify(probe.stdout.slice(0, 200)), guidance: probeGuidance() }), false, home);
   }
   if (major < MIN_NODE_MAJOR) {
-    throw new NodeEnvError(`远程 node 环境不可用(远程 node 版本过低,实探 ${nodeLine},需要 node ≥ ${MIN_NODE_MAJOR}):${probeGuidance()}`, true, home);
+    throw new NodeEnvError(cmsg('remote.deploy.nodeTooOld', { nodeLine, minMajor: MIN_NODE_MAJOR, guidance: probeGuidance() }), true, home);
   }
   return { home, nodeVersion: nodeLine! };
 }
@@ -244,13 +244,13 @@ async function uploadSwapAndVerify(conn: DeployConn, bundle: Buffer, newPath: st
     await conn.sftpWrite(newPath, bundle);
     const mv = await conn.exec(`mv -f ${shq(newPath)} ${shq(serverPath)}`);
     if (mv.code !== 0) {
-      throw new Error(`远程 server 换装失败(mv -f 退出码 ${mv.code},stderr:${mv.stderr.trim().slice(0, 200) || '(空)'}):请检查远程机 ${REMOTE_DIR} 目录权限`);
+      throw new Error(cmsg('remote.deploy.swapFailed', { code: mv.code, stderr: mv.stderr.trim().slice(0, 200) || cmsg('common.value.empty'), dir: REMOTE_DIR }));
     }
     const remote = await conn.sftpRead(serverPath);
     lastSha = crypto.createHash('sha256').update(remote).digest('hex');
     if (lastSha === expectedSha) return;
   }
-  throw new Error(`server bundle sha256 复核不符(重传一次后仍不一致):期望 ${expectedSha.slice(0, 16)}...,远程实得 ${lastSha.slice(0, 16)}...——请检查远程磁盘/传输面后重试`);
+  throw new Error(cmsg('remote.deploy.shaMismatch', { expected: expectedSha.slice(0, 16), actual: lastSha.slice(0, 16) }));
 }
 
 interface DeployOpts {

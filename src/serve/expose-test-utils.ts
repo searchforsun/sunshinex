@@ -7,6 +7,7 @@
  */
 import { EventEmitter } from 'node:events';
 import type { SpawnFn } from './expose';
+import { msg } from '../i18n';
 
 export type FakeProc = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: () => boolean };
 
@@ -43,7 +44,7 @@ export function fakeSpawn(script?: (p: FakeProc, i: number) => void): {
 export async function waitFor(cond: () => boolean, ms = 2000): Promise<void> {
   const deadline = Date.now() + ms;
   while (!cond()) {
-    if (Date.now() > deadline) throw new Error('waitFor 超时');
+    if (Date.now() > deadline) throw new Error(msg('expose.test.waitForTimeout'));
     await new Promise((r) => setTimeout(r, 5));
   }
 }

@@ -142,20 +142,25 @@ function scanEmitSites(root: string): EmissionSite[] {
 
 const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;
 
-/** 第四族：daemon 回执/异常出站文案中文绊线（D144/D145 守卫面）——`io.send(` / `throw new Error(` 调用体
- *  （平衡圆括号取实参体）含 CJK 字符即位点。词库键化（msg()）后调用点零字面 CJK；动态透传与
- *  英文/结构化载荷天然不入射程。注释不在实参体内（调用实参窗），零注释误报。 */
-function scanReplyCjkSites(root: string): { file: string; line: number; kind: 'send' | 'throw' }[] {
-  const sites: { file: string; line: number; kind: 'send' | 'throw' }[] = [];
+/** 第四族：daemon 回执/异常出站文案中文绊线（D144/D145 守卫面）——`io.send(` / `Promise.reject(` /
+ *  Error 构造器（`new \w*Error(`，含 throw/回调 no()/return 各形态与 NodeEnvError 等子类）调用体
+ *  （平衡圆括号取实参体）含 CJK 字符即位点。词库键化（msg()/userNotice）后调用点零字面 CJK；
+ *  动态透传与英文/结构化载荷天然不入射程。注释不在实参体内（调用实参窗），零注释误报。
+ *  Promise.reject 形态随 D145 续轮二入锚（async 契约面的 reject 出站与 throw 同为用户可见回执）；
+ *  构造器通配随 D145 余批入锚（包装形态 no(new Error(...))/throw new NodeEnvError(...)/
+ *  return new Error(...) 同为出站回执，仅钉 throw 直文形态漏全族）。已知边界：stage('err',直文) 与
+ *  entry.error 直文赋值不入本锚射程（收编面经 userNotice 铸造，机制面随 deployer 先例）。 */
+function scanReplyCjkSites(root: string): { file: string; line: number; kind: 'send' | 'throw' | 'reject' }[] {
+  const sites: { file: string; line: number; kind: 'send' | 'throw' | 'reject' }[] = [];
   for (const file of listSourceFiles(path.join(root, 'src', 'serve'))) {
     const text = fs.readFileSync(file, 'utf8');
     const rel = path.relative(root, file).split(path.sep).join('/');
-    const re = /io\.send\(|throw new Error\(/g;
+    const re = /io\.send\(|Promise\.reject\(|new \w*Error\(/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
       const body = parenSlice(text, m.index + m[0].length - 1);
       if (CJK_RE.test(body)) {
-        sites.push({ file: rel, line: text.slice(0, m.index).split('\n').length, kind: m[0].includes('throw') ? 'throw' : 'send' });
+        sites.push({ file: rel, line: text.slice(0, m.index).split('\n').length, kind: m[0].startsWith('io.send') ? 'send' : m[0].startsWith('Promise.reject') ? 'reject' : 'throw' });
       }
     }
   }

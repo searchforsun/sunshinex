@@ -336,15 +336,16 @@ function collectReferencedKeys(keys) {
   const keySet = new Set(keys);
   const refs = new Set();
   // 调用点 key 语法与 KEY_RE 同源（define.ts 纪律：扫描/校验面须与本语法同源，段内允许驼峰与连字子段）；
-  // callee 面=具名导入 msg 的本地名全集（`msg as x` 别名如 serve 域 cmsg 须收编——别名漏收即活键误判 unused）
+  // callee 面=具名导入 key 消费口的本地名全集：msg/describe/userNotice（userNotice=§14 sidecar 铸造
+  // 单源，首参同形 MessageKey——漏收即 sidecar 活键误判 unused）、`msg as x` 等别名（如 serve 域 cmsg）
   const KEY_SRC = '([a-z][a-z0-9]*(?:\\.[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*){2,})';
   const IMPORT_RE = /import\s*\{([^}]+)\}\s*from\s*['"][^'"]*['"]/g;
   const refRegexOf = (src) => {
-    const callees = new Set(['msg', 'describe']);
+    const callees = new Set(['msg', 'describe', 'userNotice']);
     for (const m of src.matchAll(IMPORT_RE)) {
       for (const part of m[1].split(',')) {
-        const a = part.trim().match(/^msg(?:\s+as\s+(\w+))?$/);
-        if (a) callees.add(a[1] ?? 'msg');
+        const a = part.trim().match(/^(msg|userNotice|describe)(?:\s+as\s+(\w+))?$/);
+        if (a) callees.add(a[2] ?? a[1]);
       }
     }
     return new RegExp(`\\b(?:${[...callees].join('|')})\\s*\\(\\s*['"]${KEY_SRC}['"]`, 'g');

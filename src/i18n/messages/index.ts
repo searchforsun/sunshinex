@@ -30,6 +30,7 @@ import { projectCreateMessages } from './project-create';
 import { promptMessages } from './prompt';
 import { providerMessages } from './provider';
 import { remoteHostMessages } from './remote-host';
+import { remoteMessages } from './remote';
 import { scheduleMessages } from './schedule';
 import { settingsMessages } from './settings';
 import { shortcutMessages } from './shortcuts';
@@ -43,6 +44,7 @@ import { toolMessages } from './tool';
 import { tuiMessages } from './tui';
 import { voiceMessages } from './voice';
 import { welcomeMessages } from './welcome';
+import { workspaceMessages } from './workspace';
 
 export const MESSAGES = {
   ...agentMessages,
@@ -76,6 +78,7 @@ export const MESSAGES = {
   ...promptMessages,
   ...providerMessages,
   ...remoteHostMessages,
+  ...remoteMessages,
   ...scheduleMessages,
   ...settingsMessages,
   ...shortcutMessages,
@@ -89,6 +92,7 @@ export const MESSAGES = {
   ...tuiMessages,
   ...voiceMessages,
   ...welcomeMessages,
+  ...workspaceMessages,
 } as const satisfies MessageDefinitions;
 
 export type MessageKey = keyof typeof MESSAGES;

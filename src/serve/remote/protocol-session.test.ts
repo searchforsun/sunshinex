@@ -86,7 +86,7 @@ test('① 握手:hello 落地 resolve;protocol/version 不符明确报错;hello 
     const session = new ProtocolSession(duplex);
     const hs = session.handshake();
     duplex.feed(JSON.stringify({ kind: 'hello', version: '1.2.3', protocol: 999, node: 'v24' }) + '\n');
-    await assert.rejects(hs, /协议版本不兼容.*期望 1.*报告 999/);
+    await assert.rejects(hs, /protocol version incompatible.*expected 1.*reports 999/);
   }
   // version 不符(expectedVersion 在场)→ 部署漂移报错
   {
@@ -94,7 +94,7 @@ test('① 握手:hello 落地 resolve;protocol/version 不符明确报错;hello 
     const session = new ProtocolSession(duplex, { expectedVersion: '9.9.9' });
     const hs = session.handshake();
     duplex.feed(JSON.stringify({ kind: 'hello', version: '0.0.0-dev', protocol: PROTOCOL_VERSION, node: 'v24' }) + '\n');
-    await assert.rejects(hs, /版本与部署不符.*期望 9\.9\.9.*实得 0\.0\.0-dev/);
+    await assert.rejects(hs, /does not match the deployment.*expected 9\.9\.9.*got 0\.0\.0-dev/);
   }
   // hello 前噪音行(bash -lc profile 输出)→ 忽略不炸,hello 照常落地(I-1 同型防线)
   {
@@ -111,15 +111,15 @@ test('① 握手:hello 落地 resolve;protocol/version 不符明确报错;hello 
   {
     const duplex = fakeDuplex();
     const session = new ProtocolSession(duplex, { helloTimeoutMs: 30 });
-    await assert.rejects(session.handshake(), /握手超时/);
-    await assert.rejects(session.execStart({ cmd: 'x', cwd: '/' }), /远程连接已断开/, '超时后协议面已收口,后续请求同拒');
+    await assert.rejects(session.handshake(), /handshake timed out/);
+    await assert.rejects(session.execStart({ cmd: 'x', cwd: '/' }), /Remote connection lost/, '超时后协议面已收口,后续请求同拒');
   }
   // 握手在途二次调用:即拒防孤儿 waiter(审查 I-1)
   {
     const duplex = fakeDuplex();
     const session = new ProtocolSession(duplex);
     const hs1 = session.handshake();
-    await assert.rejects(session.handshake(), /握手已在途/, '二次握手调用即拒');
+    await assert.rejects(session.handshake(), /handshake already in flight/, '二次握手调用即拒');
     duplex.feed(JSON.stringify({ kind: 'hello', version: 'v', protocol: PROTOCOL_VERSION, node: 'n' }) + '\n');
     await hs1; // 首个 waiter 照常交付
   }
@@ -157,7 +157,7 @@ test('② req/res 配对:execStart 回 execId;res ok=false 抛 error;res 超时�
   const hs2 = session2.handshake();
   duplex2.feed(JSON.stringify({ kind: 'hello', version: 'v', protocol: PROTOCOL_VERSION, node: 'n' }) + '\n');
   await hs2;
-  await assert.rejects(session2.execKill('e-9'), /远程请求超时:exec\.kill/);
+  await assert.rejects(session2.execKill('e-9'), /Remote request timed out: exec\.kill/);
   const okP = session2.execKill('e-9');
   feedRes(duplex2, reqAt(duplex2, 1).id, true, {});
   await assert.doesNotReject(okP, '超时后下一请求照常成功(会话未拆)');
@@ -200,7 +200,7 @@ test('④ abort=true 的 exec.exit 带 aborted 标记;未知 execId 的 wait 抛
   await startP;
   feedEvt(duplex, 'exec.exit', { execId: 'e-1', exitCode: 137, aborted: true });
   assert.deepEqual(await session.execWait('e-1'), { exitCode: 137, aborted: true });
-  await assert.rejects(session.execWait('e-404'), /未知 execId/, '未知 execId 统一 reject 形态(审查 I-2:与通道 async 契约一致)');
+  await assert.rejects(session.execWait('e-404'), /Unknown execId/, '未知 execId 统一 reject 形态(审查 I-2:与通道 async 契约一致)');
 });
 
 test('⑤ execKill:发 exec.kill 请求,res{} 收口', async () => {
@@ -213,7 +213,7 @@ test('⑤ execKill:发 exec.kill 请求,res{} 收口', async () => {
   await assert.doesNotReject(p);
 });
 
-test('⑥ stdin end / 通道 close:在途请求 reject「远程连接已断开」,未决 wait reject,后续请求同拒', async () => {
+test('⑥ stdin end / 通道 close:在途请求 reject 断链错,未决 wait reject,后续请求同拒', async () => {
   const { session, duplex } = await started();
   const reqP = session.execStart({ cmd: 'x', cwd: '/' });
   feedRes(duplex, reqAt(duplex, 0).id, true, { execId: 'e-1' });
@@ -221,8 +221,8 @@ test('⑥ stdin end / 通道 close:在途请求 reject「远程连接已断开�
   const waitP = session.execWait('e-1');
 
   duplex.emitEnd(); // stdin end / 通道 close 语义
-  await assert.rejects(waitP, /远程连接已断开/);
-  await assert.rejects(session.execStart({ cmd: 'z', cwd: '/' }), /远程连接已断开/, '断开后新请求同样拒');
+  await assert.rejects(waitP, /Remote connection lost/);
+  await assert.rejects(session.execStart({ cmd: 'z', cwd: '/' }), /Remote connection lost/, '断开后新请求同样拒');
   assert.equal(duplex.ends, 0, '被动断链不主动 end(主动收口归 close)');
 });
 
@@ -230,7 +230,7 @@ test('⑦ hello 后坏 JSON:整体 fail——在途请求 reject', async () => {
   const { session, duplex } = await started();
   const reqP = session.execStart({ cmd: 'x', cwd: '/' });
   duplex.feed('{"kind":"res", broken\n');
-  await assert.rejects(reqP, /远程连接已断开|协议帧解析失败/);
+  await assert.rejects(reqP, /Remote connection lost|protocol frame parse failed/);
 });
 
 test('⑧ close():end 收口 + 在途全拒', async () => {
@@ -238,8 +238,8 @@ test('⑧ close():end 收口 + 在途全拒', async () => {
   const p = session.execStart({ cmd: 'x', cwd: '/' });
   session.close();
   assert.ok(duplex.ends >= 1, 'close 走 duplex.end');
-  await assert.rejects(p, /远程连接已断开/);
-  await assert.rejects(session.execKill('e-1'), /远程连接已断开/);
+  await assert.rejects(p, /Remote connection lost/);
+  await assert.rejects(session.execKill('e-1'), /Remote connection lost/);
 });
 
 test('⑨ 本端造超限帧照发(1MB 上限是对端拆链防线,T2 裁定口径)', async () => {
@@ -263,7 +263,7 @@ test('onBroken:断链即回传一次(远程连接已断开);主动 close 同样�
 
   duplex.emitEnd(); // 断链(stdin end)→ teardown → 回传
   assert.equal(broken.length, 1, '断链回传恰一次');
-  assert.match(broken[0]!.message, /远程连接已断开/);
+  assert.match(broken[0]!.message, /Remote connection lost/);
 
   session.close(); // 主动 close:teardown 单飞(closed 已置),不再重复回传
   assert.equal(broken.length, 1, 'teardown 单飞,close 不重复回传');
@@ -278,5 +278,5 @@ test('onBroken:协议解析失败整体 fail 拆链也回传(hello 后坏 JSON)'
   await hs;
   duplex.feed('not-json\n'); // 严格窗坏 JSON → teardown(解析失败)
   assert.equal(broken.length, 1);
-  assert.match(broken[0]!.message, /解析失败|已断开/);
+  assert.match(broken[0]!.message, /parse failed|connection lost/);
 });

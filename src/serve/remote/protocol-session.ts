@@ -9,7 +9,7 @@
  *   version ≠ 期望部署版本)即明确报错拒建(简报「hello 校验不符→明确报错」)。
  * - **res 超时**:请求(id→settle map)挂 resTimeoutMs 计时(缺省 30s),超时仅拒该请求并记诊断,
  *   不整体拆链——迟到 res 按 map miss 丢弃(防复用旧 id 误配对;id 单调自增不复用)。
- * - **stdin end / 通道 close → 全部在途请求 reject(中文错误「远程连接已断开」)+ 事件总线清**
+ * - **stdin end / 通道 close → 全部在途请求 reject(断链错,词库键 remote.protocol.disconnected)+ 事件总线清**
  *   (含未决 execWait 一并 reject;连接断即协议面全灭,与 server「生命周期挂连接」对偶)。
  * - **exec.data 容忍 exit 后尾帧裁定**:execWait 在收到 exec.exit 后 settle 并摘事件订阅,此后同
  *   execId 的 data 帧静默丢弃(server 侧 exit 帧后仍可能有个别尾随 data 帧在管道里)。
@@ -26,6 +26,7 @@
  */
 import { encodeFrame, FrameParser, PROTOCOL_VERSION, type RemoteEvtFrame, type RemoteFrame, type RemoteHelloFrame, type RemoteResFrame } from './protocol';
 import { EXEC_RETENTION_MAX, EXEC_TAIL_BYTES, pruneSettledExecs, tailChunkScan } from './connection-pool';
+import { msg } from '../../i18n';
 
 /** 协议会话挂载的 stdio 双工面:stdin 写帧、stdout 读帧、end 收口。ssh2 ClientChannel 与
  *  child_process 子进程 pipe 均天然满足(前者 end=拆通道,后者 end=stdin EOF → server 自杀)。 */
@@ -98,17 +99,17 @@ export class ProtocolSession {
   /** 握手:等 server 首行 hello 并校验(protocol 恒校验;expectedVersion 在场则版本同校)。
    *  校验不符/超时即抛(Error,中文明确文案),调用方(launcher)须拆链重试。 */
   handshake(): Promise<RemoteHelloFrame> {
-    if (this.closed) return Promise.reject(new Error('远程连接已断开'));
+    if (this.closed) return Promise.reject(new Error(msg('remote.protocol.disconnected')));
     // 二次调用防孤儿 waiter(审查 I-1):握手在途再调即拒——hello 单帧语义,第二个 waiter 永无
     // 交付源,悬挂即泄漏
     if (this.helloWaiter !== undefined) {
-      return Promise.reject(new Error('远程 server 握手已在途:请等待当前握手收束(成功或超时)后再试'));
+      return Promise.reject(new Error(msg('remote.protocol.handshakeInFlight')));
     }
     return new Promise((ok, no) => {
       const w = { ok, no, timer: undefined as NodeJS.Timeout | undefined };
       w.timer = setTimeout(() => {
         if (this.helloWaiter === w) this.helloWaiter = undefined;
-        const e = new Error(`远程 server 握手超时(${Math.round(this.helloTimeoutMs / 1000)} 秒):server 未在限时内报告 hello 帧,请检查远程 node 环境与部署状态后重试`);
+        const e = new Error(msg('remote.protocol.handshakeTimeout', { seconds: Math.round(this.helloTimeoutMs / 1000) }));
         no(e);
         // 超时即收口(审查 I-1):hello 未立=协议面未立,半开会话(dispatch 窗仍开)是孤儿资源
         this.teardown(e);
@@ -120,7 +121,7 @@ export class ProtocolSession {
 
   /** 发一帧请求并等对应 res(按 id 配对)。超时只拒本请求(头注);连接断按「远程连接已断开」拒。 */
   request(method: string, params: unknown): Promise<unknown> {
-    if (this.closed) return Promise.reject(new Error('远程连接已断开'));
+    if (this.closed) return Promise.reject(new Error(msg('remote.protocol.disconnected')));
     const id = `r-${++this.reqSeq}`;
     return new Promise((ok, no) => {
       const entry = { method, ok, no, timer: undefined as NodeJS.Timeout | undefined };
@@ -128,7 +129,7 @@ export class ProtocolSession {
         if (this.reqs.get(id) !== entry) return;
         this.reqs.delete(id);
         this.onDiag(`[sunx-remote] 请求 ${method}(${id}) 响应超时(${Math.round(this.resTimeoutMs / 1000)} 秒)`);
-        no(new Error(`远程请求超时:${method}(${Math.round(this.resTimeoutMs / 1000)} 秒无响应)`));
+        no(new Error(msg('remote.protocol.requestTimeout', { method, seconds: Math.round(this.resTimeoutMs / 1000) })));
       }, this.resTimeoutMs);
       entry.timer.unref?.();
       this.reqs.set(id, entry);
@@ -139,7 +140,7 @@ export class ProtocolSession {
           this.reqs.delete(id);
           if (entry.timer !== undefined) clearTimeout(entry.timer);
         }
-        no(new Error(`远程连接已断开:${e instanceof Error ? e.message : String(e)}`));
+        no(new Error(msg('remote.protocol.disconnectedReason', { reason: e instanceof Error ? e.message : String(e) })));
       }
     });
   }
@@ -148,7 +149,7 @@ export class ProtocolSession {
   async execStart(params: { cmd: string; cwd: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ execId: string }> {
     const r = await this.request('exec.start', params) as { execId?: unknown };
     if (r === null || typeof r !== 'object' || typeof r.execId !== 'string' || r.execId.length === 0) {
-      throw new Error(`远程 exec.start 响应不合法:缺少 execId`);
+      throw new Error(msg('remote.protocol.execStartInvalid'));
     }
     return { execId: r.execId };
   }
@@ -158,7 +159,7 @@ export class ProtocolSession {
     const rec = this.execs.get(execId);
     // 未知 execId 统一 reject 形态(审查 I-2):本类方法面恒 async 契约(Promise),同步 throw 会把
     // 失败从 await 链搬到调用栈,调用方 rejects 断言/错误路径收不到
-    if (rec === undefined) return Promise.reject(new Error(`未知 execId:${execId}`));
+    if (rec === undefined) return Promise.reject(new Error(msg('remote.protocol.unknownExecId', { execId })));
     if (rec.settled !== undefined) {
       // 迟到的 execWait:回放尾部留痕(首播即弃)后回终值(RawChannel 同语义)
       if (onStream !== undefined) {
@@ -206,7 +207,7 @@ export class ProtocolSession {
         frames = this.strictParser!.push(chunk);
       } catch (e) {
         this.onDiag(`[sunx-remote] 协议解析失败,整体 fail 拆链:${e instanceof Error ? e.message : String(e)}`);
-        this.teardown(new Error(`远程协议帧解析失败,连接不可续:${e instanceof Error ? e.message : String(e)}`));
+        this.teardown(new Error(msg('remote.protocol.frameParseFailed', { reason: e instanceof Error ? e.message : String(e) })));
         return;
       }
       for (const f of frames) this.dispatch(f);
@@ -239,7 +240,7 @@ export class ProtocolSession {
     }
     // 未分界残余超限即拆(与 FrameParser 同防线:防无界行内存膨胀)
     if (Buffer.byteLength(this.buf, 'utf8') > 1024 * 1024) {
-      this.teardown(new Error('远程协议流超限(hello 前缓冲超过 1MB)'));
+      this.teardown(new Error(msg('remote.protocol.streamOverflow')));
     }
   }
 
@@ -254,7 +255,7 @@ export class ProtocolSession {
       try {
         frames = p.push(rest);
       } catch (e) {
-        this.teardown(new Error(`远程协议帧解析失败,连接不可续:${e instanceof Error ? e.message : String(e)}`));
+        this.teardown(new Error(msg('remote.protocol.frameParseFailed', { reason: e instanceof Error ? e.message : String(e) })));
         return;
       }
       for (const f of frames) this.dispatch(f);
@@ -264,15 +265,15 @@ export class ProtocolSession {
   private deliverHello(frame: RemoteFrame): void {
     const h = frame as RemoteHelloFrame;
     if (typeof h.protocol !== 'number' || typeof h.version !== 'string') {
-      this.failHello(new Error(`远程 server hello 帧不合法(缺 version/protocol):${JSON.stringify(frame).slice(0, 200)}`));
+      this.failHello(new Error(msg('remote.protocol.helloInvalid', { detail: JSON.stringify(frame).slice(0, 200) })));
       return;
     }
     if (h.protocol !== PROTOCOL_VERSION) {
-      this.failHello(new Error(`远程 server 协议版本不兼容:daemon 期望 ${PROTOCOL_VERSION},server 报告 ${h.protocol}——请升级 sunshinex 使两端一致后重试`));
+      this.failHello(new Error(msg('remote.protocol.versionIncompatible', { expected: PROTOCOL_VERSION, actual: h.protocol })));
       return;
     }
     if (this.expectedVersion !== undefined && h.version !== this.expectedVersion) {
-      this.failHello(new Error(`远程 server 版本与部署不符:期望 ${this.expectedVersion},实得 ${h.version}——部署与拉起版本漂移,请重连重试(重连将重新部署)`));
+      this.failHello(new Error(msg('remote.protocol.versionMismatch', { expected: this.expectedVersion, actual: h.version })));
       return;
     }
     if (this.helloWaiter !== undefined) {
@@ -318,7 +319,7 @@ export class ProtocolSession {
         }
         entry.ok(r.result);
       } else {
-        entry.no(new Error(r.error ?? '远程请求失败'));
+        entry.no(new Error(r.error ?? msg('remote.protocol.requestFailed')));
       }
       return;
     }
@@ -383,14 +384,14 @@ export class ProtocolSession {
   private teardown(reason?: Error): void {
     if (this.closed) return;
     this.closed = true;
-    const err = reason ?? new Error('远程连接已断开');
+    const err = reason ?? new Error(msg('remote.protocol.disconnected'));
     for (const entry of this.reqs.values()) {
       if (entry.timer !== undefined) clearTimeout(entry.timer);
       entry.no(err);
     }
     this.reqs.clear();
     for (const rec of this.execs.values()) {
-      for (const cb of rec.waitCbs) cb.no(new Error('远程连接已断开,exec 通道中断'));
+      for (const cb of rec.waitCbs) cb.no(new Error(msg('remote.protocol.disconnectedExec')));
       rec.waitCbs = [];
       rec.liveWaiters.clear();
     }

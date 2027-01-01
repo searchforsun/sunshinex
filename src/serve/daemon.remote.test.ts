@@ -279,7 +279,7 @@ describe('daemon.remote(Task 7 远程工作区注册/WorkspaceRow kind)', () => 
     }
   });
 
-  test('⑦b stat 未命中/非目录:400「远程路径不存在或不是目录」,不落注册', async () => {
+  test('⑦b stat 未命中/非目录:400 拒(路径不存在/非目录),不落注册', async () => {
     const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-t7-'));
     try {
       const { hosts, hostId } = hostStoreWith(baseDir);
@@ -287,10 +287,10 @@ describe('daemon.remote(Task 7 远程工作区注册/WorkspaceRow kind)', () => 
       await withDaemon(fp.pool, async ({ base }) => {
         const miss = await fetch(`${base}/workspace/create`, { method: 'POST', headers: AUTH, body: JSON.stringify({ remote: { hostId, path: '/no/such/dir' } }) });
         assert.equal(miss.status, 400, '不存在路径 400');
-        assert.deepEqual(await miss.json(), { error: '远程路径不存在或不是目录' });
+        assert.deepEqual(await miss.json(), { error: 'Remote path does not exist or is not a directory' });
         const notDir = await fetch(`${base}/workspace/create`, { method: 'POST', headers: AUTH, body: JSON.stringify({ remote: { hostId, path: '/home/u/file.txt' } }) });
         assert.equal(notDir.status, 400, '文件(非目录)同 400');
-        assert.deepEqual(await notDir.json(), { error: '远程路径不存在或不是目录' });
+        assert.deepEqual(await notDir.json(), { error: 'Remote path does not exist or is not a directory' });
         assert.deepEqual(fp.channel().statCalls, ['/no/such/dir', '/home/u/file.txt'], '两态都实打实 stat');
         assert.equal(fp.refsOf(hostId), 0, '失败路径引用照样配对归零');
         const rows = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
@@ -310,11 +310,11 @@ describe('daemon.remote(Task 7 远程工作区注册/WorkspaceRow kind)', () => 
       await withDaemon(fp.pool, async ({ base }) => {
         const ghost = await fetch(`${base}/workspace/create`, { method: 'POST', headers: AUTH, body: JSON.stringify({ remote: { hostId: 'ghost', path: '/home/u/proj' } }) });
         assert.equal(ghost.status, 400, '不在档案 400');
-        assert.match(((await ghost.json()) as { error: string }).error, /远程主机不存在/, '中文错误');
+        assert.match(((await ghost.json()) as { error: string }).error, /Remote host not found/, '404 归一化文案');
         const off = await fetch(`${base}/workspace/create`, { method: 'POST', headers: AUTH, body: JSON.stringify({ remote: { hostId: made.disabledId!, path: '/home/u/proj' } }) });
         assert.equal(off.status, 400, '禁用主机 400');
         const offBody = (await off.json()) as { error: string };
-        assert.match(offBody.error, /远程主机已禁用/, '中文错误');
+        assert.match(offBody.error, /Remote host is disabled/, '400 归一化文案');
         assert.ok(offBody.error.includes('停用机'), '错误带主机名(可定位)');
         const rows = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
         assert.equal(rows.length, 0, '两种拒绝都不落注册');

@@ -8,6 +8,7 @@ import { userConfigDir } from '../config/env';
 import { clearAppGuiStatePointer, removePinsByRoot } from './app-state-handlers';
 import { writeJsonAtomic } from '../catalog/io';
 import { isDefaultWorkspaceSlug } from './session-lifecycle';
+import { msg } from '../i18n';
 import { readHiddenSlugs } from './workspace-registry';
 import { groupById } from './sunx-groups';
 import { listSessions, readSessionMeta } from '../session/journal';
@@ -133,13 +134,13 @@ export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.In
     const rb = remoteRaw as { hostId?: unknown; path?: unknown };
     const hostId = typeof rb.hostId === 'string' ? rb.hostId.trim() : '';
     const remotePath = typeof rb.path === 'string' ? rb.path : '';
-    if (hostId === '' || remotePath === '') return io.send(res, 400, { error: '远程工作区注册需要 remote.hostId 与 remote.path' });
+    if (hostId === '' || remotePath === '') return io.send(res, 400, { error: msg('workspace.register.missingArgs') });
     if (io.remoteHost === undefined || io.remoteStat === undefined) {
-      return io.send(res, 400, { error: '远程注册面未装配:当前守护进程不支持远程工作区' });
+      return io.send(res, 400, { error: msg('workspace.register.notAssembled') });
     }
     const host = io.remoteHost(hostId);
-    if (host === undefined) return io.send(res, 400, { error: `远程主机不存在(${hostId}):请先在设置 → 远程主机中添加档案` });
-    if (!host.enabled) return io.send(res, 400, { error: `远程主机已禁用:${host.name}——请先启用后再注册工作区` });
+    if (host === undefined) return io.send(res, 400, { error: msg('workspace.register.hostNotFound', { hostId }) });
+    if (!host.enabled) return io.send(res, 400, { error: msg('workspace.register.hostDisabled', { name: host.name }) });
     // 严格形态门(绝对路径/禁 tilde,root-scheme 归一化中文文案)——必须在 remoteRootOf 拼装**前**
     // 对原始 path 校验:非 '/' 开头的 path 拼进 URI 后 '~' 会被编码进 hostId 段,拼装后再验是马后炮
     try {
@@ -150,7 +151,7 @@ export async function handleWorkspaceCreate(io: WorkspaceHandlerIo, req: http.In
     root = remoteRootOf(hostId, remotePath);
     const st = await io.remoteStat(hostId, remotePath);
     if (!st.ok) return io.send(res, 400, { error: st.error }); // 连接失败等:归一化中文错误透传
-    if (!st.isDirectory) return io.send(res, 400, { error: '远程路径不存在或不是目录' });
+    if (!st.isDirectory) return io.send(res, 400, { error: msg('workspace.register.pathNotFound') });
   } else if (extPath !== '') {
     let st: fs.Stats;
     try {
@@ -265,15 +266,16 @@ export async function handleWorkspaceDelete(io: WorkspaceHandlerIo, req: http.In
     const raw = JSON.parse(fs.readFileSync(path.join(dataDir, 'workspace.json'), 'utf8')) as { root?: unknown };
     if (typeof raw?.root === 'string' && raw.root.length > 0) root = raw.root;
   } catch {
-    return io.send(res, 404, { error: `工作区不存在（无注册档）:${slug}` });
+    return io.send(res, 404, { error: msg('workspace.error.notFound', { slug }) });
   }
   const sessionRows = listSessions(dataDir);
   if (sessionRows.length > 0) {
-    return io.send(res, 409, { error: `该项目仍有 ${sessionRows.length} 个会话,请先删除这些会话后再删除项目`, sessions: sessionRows.length });
+    return io.send(res, 409, { error: msg('workspace.delete.blockedSessions', { count: sessionRows.length }), sessions: sessionRows.length });
   }
   const bound = (io.channelRoots?.() ?? []).filter((c) => c.root !== undefined && c.root === root);
   if (bound.length > 0) {
-    return io.send(res, 409, { error: `该项目仍被通道引用:${bound.map((c) => c.name).join('、')}。请先删除或更换绑定后再删除项目`, channels: bound.map((c) => c.name) });
+    const boundNames = bound.map((c) => c.name).join('、'); // 分隔符属功能性标点（§14 豁免），提出调用体避免绊线误报
+    return io.send(res, 409, { error: msg('workspace.delete.blockedChannels', { names: boundNames }), channels: bound.map((c) => c.name) });
   }
   if (root !== undefined) {
     clearAppGuiStatePointer(root);
@@ -282,7 +284,7 @@ export async function handleWorkspaceDelete(io: WorkspaceHandlerIo, req: http.In
   try {
     fs.rmSync(slugDir, { recursive: true, force: true });
   } catch (e) {
-    return io.send(res, 500, { error: `删除项目数据失败:${e instanceof Error ? e.message : String(e)}` });
+    return io.send(res, 500, { error: msg('workspace.delete.dataFailed', { reason: e instanceof Error ? e.message : String(e) }) });
   }
   const hidden = readHiddenSlugs();
   if (hidden.delete(slug)) writeHiddenSlugs(hidden);
@@ -301,7 +303,7 @@ export function handleWorkspaceRefs(io: WorkspaceHandlerIo, req: http.IncomingMe
     const raw = JSON.parse(fs.readFileSync(path.join(projectsRoot(), slug, 'data', 'workspace.json'), 'utf8')) as { root?: unknown };
     if (typeof raw?.root === 'string' && raw.root.length > 0) root = raw.root;
   } catch {
-    return io.send(res, 404, { error: `工作区不存在（无注册档）:${slug}` });
+    return io.send(res, 404, { error: msg('workspace.error.notFound', { slug }) });
   }
   const dataDir = path.join(projectsRoot(), slug, 'data');
   const metas = listSessions(dataDir);
@@ -374,11 +376,11 @@ export async function handleWorkspaceRename(io: WorkspaceHandlerIo, req: http.In
   const slug = body?.slug;
   if (typeof slug !== 'string' || slug === '' || slug === '..' || /[\\/]/.test(slug)) return io.send(res, 400, { error: 'invalid slug' });
   const rawName = body?.name;
-  if (typeof rawName !== 'string') return io.send(res, 400, { error: '显示名非法:必须为字符串' });
+  if (typeof rawName !== 'string') return io.send(res, 400, { error: msg('workspace.displayName.notString') });
   const name = rawName.trim();
   if (name !== '') {
-    if (name.length > WORKSPACE_NAME_MAX) return io.send(res, 400, { error: `显示名过长（上限 ${WORKSPACE_NAME_MAX} 字符）` });
-    if (WORKSPACE_NAME_CTRL.test(name)) return io.send(res, 400, { error: '显示名含非法控制字符' });
+    if (name.length > WORKSPACE_NAME_MAX) return io.send(res, 400, { error: msg('workspace.displayName.tooLong', { max: WORKSPACE_NAME_MAX }) });
+    if (WORKSPACE_NAME_CTRL.test(name)) return io.send(res, 400, { error: msg('workspace.displayName.controlChars') });
   }
   const wsFile = path.join(projectsRoot(), slug, 'data', 'workspace.json');
   let raw: Record<string, unknown>;
@@ -388,7 +390,7 @@ export async function handleWorkspaceRename(io: WorkspaceHandlerIo, req: http.In
     raw = parsedJson as Record<string, unknown>;
     if (typeof raw.root !== 'string' || raw.root.length === 0) throw new Error('no root');
   } catch {
-    return io.send(res, 404, { error: `工作区不存在（无注册档）:${slug}` });
+    return io.send(res, 404, { error: msg('workspace.error.notFound', { slug }) });
   }
   // 读-改-写：spread 保既有键（未来扩展字段不丢），root 原样；name 置/摘（空串=摘键，档面不留空壳）
   const next: Record<string, unknown> = { ...raw };
@@ -397,7 +399,7 @@ export async function handleWorkspaceRename(io: WorkspaceHandlerIo, req: http.In
   try {
     fs.writeFileSync(wsFile, JSON.stringify(next, null, 2));
   } catch (e) {
-    return io.send(res, 500, { error: `写注册档失败:${e instanceof Error ? e.message : String(e)}` });
+    return io.send(res, 500, { error: msg('workspace.registry.writeFailed', { reason: e instanceof Error ? e.message : String(e) }) });
   }
   io.afterRename?.();
   io.send(res, 200, { ok: true, slug, name });

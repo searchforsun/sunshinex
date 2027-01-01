@@ -16,6 +16,7 @@ import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
 import { bufferedSessionCount, listSessions, purgeSession, purgeSideJournals, readSessionMeta, sessionsDir, sideJournalsOf, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
+import { msg } from '../i18n';
 import { ARGLESS_COMMANDS, COMMAND_SUPPORT, FREE_TEXT_COMMANDS } from './session-commands';
 import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
 import { RateGuard } from '../rate-guard';
@@ -469,7 +470,7 @@ export class GuiDaemon {
         ? await this.remotePool.ensure(hostId)
         : undefined);
       if (ch === undefined) {
-        throw new Error(`远程终端通道不可用(${hostId}):远程已断开且当前连接池不支持按需重连`);
+        throw new Error(msg('remote.pty.channelUnavailable', { hostId }));
       }
       return ch.openPty({ cwd: remotePath, cols: dims.cols, rows: dims.rows });
     });
@@ -2136,12 +2137,12 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   /** 注册面一次性 stat(Task 7):真池 ensure/release 配对(引用计数短暂 +1,stat 后即还——挂会话
    *  生死的全生命周期引用归 serve 路由任务,不经此面);假池无 ensure(RemoteBackendPool 结构面,
    *  T6 测试假件)回 channelIfReady 同步取值兜底(refs 恒 0,无 idle-close 副作用——T6 偏差 2 同
-   *  语义)。失败一律 {ok:false, error:中文}:档案不存在/已禁用(ensure 前置门)与连接失败
+   *  语义)。失败一律 {ok:false, error}(词库回执):档案不存在/已禁用(ensure 前置门)与连接失败
    *  (normalizeSSHConnectError 归一化)都由 HTTP 400 透传;sftpStat 本身不抛(缺档回 null)。 */
   private async remoteStatFor(hostId: string, p: string): Promise<{ ok: true; isDirectory: boolean } | { ok: false; error: string }> {
     if (this.remotePool.ensure === undefined) {
       const ch = this.remotePool.channelIfReady(hostId);
-      if (ch === undefined) return { ok: false, error: `远程主机未连接(${hostId}):请先连接该远程主机后再注册远程工作区` };
+      if (ch === undefined) return { ok: false, error: msg('workspace.register.hostNotConnected', { hostId }) };
       return { ok: true, isDirectory: (await ch.sftpStat(p))?.isDirectory === true };
     }
     try {

@@ -267,7 +267,7 @@ test('③ hello 版本漂移明确报错(拉起 env 与部署 manifest 不符 �
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sunx-launcher-home-'));
   const fc = fakeClient({ home, launchVersionOverride: '0.0.0-other' });
   const launcher = createLauncher({ bundleDir });
-  await assert.rejects(launcher(fc.client), /版本与部署不符.*期望 6\.0\.0-launcher-test.*实得 0\.0\.0-other/);
+  await assert.rejects(launcher(fc.client), /does not match the deployment.*expected 6\.0\.0-launcher-test.*got 0\.0\.0-other/);
 });
 
 test('④ 登录 shell 噪音行(hello 前注入)被容忍,握手照常落地', async () => {
@@ -334,12 +334,12 @@ test('⑥ close() 收口:server 子进程随 stdin EOF 退出(生命周期挂连
   assert.ok(exited, 'close 后 server 子进程退出');
 });
 
-test('⑦ bundle 缺失中文报错(bundleDir 无产物 → pnpm bundle:remote 指引)', async () => {
+test('⑦ bundle 缺失报错(bundleDir 无产物 → pnpm bundle:remote 指引)', async () => {
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'sunx-launcher-empty-'));
   const launcher = createLauncher({ bundleDir: empty });
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sunx-launcher-home-'));
   const fc = fakeClient({ home });
-  await assert.rejects(launcher(fc.client), /远程 server bundle 缺失.*pnpm bundle:remote/);
+  await assert.rejects(launcher(fc.client), /server bundle missing.*pnpm bundle:remote/);
 });
 
 test('⑧ launchCommand 形态锚:env 版本前缀 + PATH 前置守卫 + bash -lc exec node(禁 PTY 由裸 exec 保证)', () => {

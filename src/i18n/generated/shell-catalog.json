@@ -1693,6 +1693,46 @@
         "text": "即将删除「{name}」以及它的全部会话记录和数据目录，此操作不可恢复。"
       }
     },
+    "channel.engine.adapterDisconnected": {
+      "en": {
+        "text": "The platform adapter reports a disconnected transport"
+      },
+      "zh": {
+        "text": "适配器报告未连接"
+      }
+    },
+    "channel.engine.notConfigured": {
+      "en": {
+        "text": "Channel {channelId} is not configured"
+      },
+      "zh": {
+        "text": "通道 {channelId} 未配置"
+      }
+    },
+    "channel.engine.notRunningDelivery": {
+      "en": {
+        "text": "Channel {channelId} is not running; delivery dropped"
+      },
+      "zh": {
+        "text": "通道 {channelId} 未启动,投递丢弃"
+      }
+    },
+    "channel.engine.notRunningStream": {
+      "en": {
+        "text": "Channel {channelId} is not running; streaming dropped"
+      },
+      "zh": {
+        "text": "通道 {channelId} 未启动,流式丢弃"
+      }
+    },
+    "channel.engine.secretRequired": {
+      "en": {
+        "text": "No secret configured; the channel refuses to enable"
+      },
+      "zh": {
+        "text": "密钥未配置,通道拒绝启用"
+      }
+    },
     "channel.error.allowListEmpty": {
       "en": {
         "text": "Allow-list needs at least one user id"
@@ -6045,6 +6085,30 @@
         "text": "保存中..."
       }
     },
+    "common.value.empty": {
+      "en": {
+        "text": "(empty)"
+      },
+      "zh": {
+        "text": "（空）"
+      }
+    },
+    "common.value.noOutput": {
+      "en": {
+        "text": "(no output)"
+      },
+      "zh": {
+        "text": "（无输出）"
+      }
+    },
+    "common.value.unknown": {
+      "en": {
+        "text": "unknown"
+      },
+      "zh": {
+        "text": "未知"
+      }
+    },
     "composer.card.imageAlt": {
       "en": {
         "text": "Attached image"
@@ -7219,6 +7283,14 @@
       },
       "zh": {
         "text": "等待桌面端配对"
+      }
+    },
+    "expose.test.waitForTimeout": {
+      "en": {
+        "text": "waitFor timed out"
+      },
+      "zh": {
+        "text": "waitFor 超时"
       }
     },
     "expose.title.chatChannels": {
@@ -10157,6 +10229,158 @@
         "text": "未配置密钥"
       }
     },
+    "remote.bundle.fileMissing": {
+      "en": {
+        "text": "Remote server bundle missing ({path} does not exist): run pnpm bundle:remote locally to build the deployable before connecting"
+      },
+      "zh": {
+        "text": "远程 server bundle 缺失({path} 不存在):请先在本机执行 pnpm bundle:remote 构建部署产物后再连接远程主机"
+      }
+    },
+    "remote.bundle.versionCorrupt": {
+      "en": {
+        "text": "Remote server bundle version file corrupt ({path} is not JSON): re-run pnpm bundle:remote and retry"
+      },
+      "zh": {
+        "text": "远程 server bundle 版本档损坏({path} 非 JSON):请重新执行 pnpm bundle:remote 后重试"
+      }
+    },
+    "remote.bundle.versionFileUnreadable": {
+      "en": {
+        "text": "Remote server bundle missing ({path} unreadable): run pnpm bundle:remote locally to build the deployable before connecting"
+      },
+      "zh": {
+        "text": "远程 server bundle 缺失({path} 不可读):请先在本机执行 pnpm bundle:remote 构建部署产物后再连接远程主机"
+      }
+    },
+    "remote.bundle.versionInvalid": {
+      "en": {
+        "text": "Remote server bundle version file invalid ({path} lacks version/sha256): re-run pnpm bundle:remote and retry"
+      },
+      "zh": {
+        "text": "远程 server bundle 版本档不合法({path} 缺 version/sha256):请重新执行 pnpm bundle:remote 后重试"
+      }
+    },
+    "remote.deploy.archUnsupported": {
+      "en": {
+        "text": "Auto-install does not support this remote architecture (detected {machine}). Install Node.js {minMajor}+ manually and retry"
+      },
+      "zh": {
+        "text": "远程架构不支持自动安装,实探 {machine}。请手动安装 Node.js {minMajor}+ 后重试"
+      }
+    },
+    "remote.deploy.downloadFailed": {
+      "en": {
+        "text": "Node.js distribution download failed (HTTP {status}): {url}"
+      },
+      "zh": {
+        "text": "Node.js 发行包下载失败(HTTP {status}):{url}"
+      }
+    },
+    "remote.deploy.kernelUnsupported": {
+      "en": {
+        "text": "Remote auto-install supports Linux remotes only (detected {kernel}). Install Node.js {minMajor}+ manually and retry"
+      },
+      "zh": {
+        "text": "远程自动安装仅支持 Linux 远程机,实探 {kernel}。请手动安装 Node.js {minMajor}+ 后重试"
+      }
+    },
+    "remote.deploy.nodeTooOld": {
+      "en": {
+        "text": "Remote node environment unusable (remote node too old: probed {nodeLine}, requires node >= {minMajor}): {guidance}"
+      },
+      "zh": {
+        "text": "远程 node 环境不可用(远程 node 版本过低,实探 {nodeLine},需要 node ≥ {minMajor}):{guidance}"
+      }
+    },
+    "remote.deploy.probeFailed": {
+      "en": {
+        "text": "Remote node environment unusable (bash -lc 'node --version' exited {code}, stderr: {stderr}): {guidance}"
+      },
+      "zh": {
+        "text": "远程 node 环境不可用(bash -lc 'node --version' 退出码 {code},stderr:{stderr}):{guidance}"
+      }
+    },
+    "remote.deploy.probeGuidance": {
+      "en": {
+        "text": "sunshinex remote server requires a bash login shell with node >= {minMajor} on PATH - install Node.js {minMajor}+ on the remote machine (https://nodejs.org or a system package manager), confirm the login shell can run node directly, then retry"
+      },
+      "zh": {
+        "text": "sunshinex 远程 server 需要 bash 登录 shell 且 PATH 内 node ≥ {minMajor}——请在远程机安装 Node.js {minMajor}+(https://nodejs.org 或系统包管理器)并确认登录 shell 可直接运行 node,然后重试"
+      }
+    },
+    "remote.deploy.probeOutputInvalid": {
+      "en": {
+        "text": "Remote node environment unusable (unexpected probe output: {detail}): {guidance}"
+      },
+      "zh": {
+        "text": "远程 node 环境不可用(探测输出异常:{detail}):{guidance}"
+      }
+    },
+    "remote.deploy.shaMismatch": {
+      "en": {
+        "text": "Server bundle sha256 mismatch (still different after one re-upload): expected {expected}..., remote got {actual}... - check the remote disk/transfer and retry"
+      },
+      "zh": {
+        "text": "server bundle sha256 复核不符(重传一次后仍不一致):期望 {expected}...,远程实得 {actual}...——请检查远程磁盘/传输面后重试"
+      }
+    },
+    "remote.deploy.swapFailed": {
+      "en": {
+        "text": "Remote server swap failed (mv -f exit code {code}, stderr: {stderr}): check permissions of {dir} on the remote"
+      },
+      "zh": {
+        "text": "远程 server 换装失败(mv -f 退出码 {code},stderr:{stderr}):请检查远程机 {dir} 目录权限"
+      }
+    },
+    "remote.deploy.untarFailed": {
+      "en": {
+        "text": "Failed to unpack Node.js on the remote (exit code {code}, stderr: {stderr}): confirm the remote has tar/gzip and retry"
+      },
+      "zh": {
+        "text": "远程解包 Node.js 失败(退出码 {code},stderr:{stderr}):请确认远程机有 tar/gzip 后重试"
+      }
+    },
+    "remote.deploy.verifyFailed": {
+      "en": {
+        "text": "node still unavailable after auto-install ({detail}): install Node.js {minMajor}+ manually and retry"
+      },
+      "zh": {
+        "text": "自动安装后 node 仍不可用({detail}):请手动安装 Node.js {minMajor}+ 后重试"
+      }
+    },
+    "remote.file.deleteFailed": {
+      "en": {
+        "text": "Failed to delete remote file ({path}): {reason}"
+      },
+      "zh": {
+        "text": "远程删文件失败({path}):{reason}"
+      }
+    },
+    "remote.file.readFailed": {
+      "en": {
+        "text": "Failed to read remote file ({path}): {reason}"
+      },
+      "zh": {
+        "text": "远程读文件失败({path}):{reason}"
+      }
+    },
+    "remote.file.readdirFailed": {
+      "en": {
+        "text": "Failed to read remote directory ({path}): {reason}"
+      },
+      "zh": {
+        "text": "远程读目录失败({path}):{reason}"
+      }
+    },
+    "remote.file.writeFailed": {
+      "en": {
+        "text": "Failed to write remote file ({path}): {reason}"
+      },
+      "zh": {
+        "text": "远程写文件失败({path}):{reason}"
+      }
+    },
     "remote.host.action.addAndTest": {
       "en": {
         "text": "Add and test"
@@ -10293,12 +10517,100 @@
         "text": "编辑主机 · {name}"
       }
     },
+    "remote.host.error.authInvalid": {
+      "en": {
+        "text": "Auth mode (auth) must be one of agent/key/password"
+      },
+      "zh": {
+        "text": "凭据形态(auth)必须为 agent/key/password 之一"
+      }
+    },
+    "remote.host.error.blockedRefs": {
+      "en": {
+        "text": "Workspaces still reference this host: {refs}. Remove or re-point these projects before deleting the host"
+      },
+      "zh": {
+        "text": "仍有工作区引用该主机:{refs}。请先移除或切换这些项目的工作区,再删除主机"
+      }
+    },
+    "remote.host.error.credentialString": {
+      "en": {
+        "text": "{k} must be a string (empty string clears the credential)"
+      },
+      "zh": {
+        "text": "{k} 必须为字符串(空串=清除该凭据)"
+      }
+    },
+    "remote.host.error.duplicate": {
+      "en": {
+        "text": "A remote host profile with the same name already exists: {name}"
+      },
+      "zh": {
+        "text": "同名主机档案已存在:{name}"
+      }
+    },
+    "remote.host.error.enabledInvalid": {
+      "en": {
+        "text": "enabled must be a boolean"
+      },
+      "zh": {
+        "text": "enabled 必须为布尔"
+      }
+    },
     "remote.host.error.hostRequired": {
       "en": {
         "text": "Host is required"
       },
       "zh": {
         "text": "主机必填"
+      }
+    },
+    "remote.host.error.nameRequired": {
+      "en": {
+        "text": "Host name (name) is required and must be a non-empty string"
+      },
+      "zh": {
+        "text": "主机名称(name)必填且为非空字符串"
+      }
+    },
+    "remote.host.error.notAssembled": {
+      "en": {
+        "text": "The remote host face is not assembled: remote host profiles are not enabled in this deployment"
+      },
+      "zh": {
+        "text": "远程主机面未装配:当前守护进程未启用远程主机档案"
+      }
+    },
+    "remote.host.error.notConnected": {
+      "en": {
+        "text": "Remote host not connected ({id}): the connection pool does not support on-demand connect"
+      },
+      "zh": {
+        "text": "远程主机未连接({id}):当前连接池不支持按需连接"
+      }
+    },
+    "remote.host.error.notConnectedBrowse": {
+      "en": {
+        "text": "Remote host not connected ({hostId}): connect the remote host before browsing its directories"
+      },
+      "zh": {
+        "text": "远程主机未连接({hostId}):请先连接该远程主机后再浏览远程目录"
+      }
+    },
+    "remote.host.error.notFound": {
+      "en": {
+        "text": "Remote host profile not found: {id}"
+      },
+      "zh": {
+        "text": "远程主机档案不存在:{id}"
+      }
+    },
+    "remote.host.error.notFoundBrowse": {
+      "en": {
+        "text": "Remote host not found: {hostId}"
+      },
+      "zh": {
+        "text": "远程主机不存在:{hostId}"
       }
     },
     "remote.host.error.passwordRequired": {
@@ -10309,12 +10621,36 @@
         "text": "密码认证必须填写 SSH 密码"
       }
     },
+    "remote.host.error.patchNoFields": {
+      "en": {
+        "text": "PATCH requires at least one updatable field (name/host/port/auth/keyPath/keyPassphrase/password/enabled)"
+      },
+      "zh": {
+        "text": "PATCH 需要至少一个可更新字段(name/host/port/auth/keyPath/keyPassphrase/password/enabled)"
+      }
+    },
     "remote.host.error.portInvalid": {
       "en": {
         "text": "Port must be an integer between 1 and 65535"
       },
       "zh": {
         "text": "端口必须是 1-65535 的整数"
+      }
+    },
+    "remote.host.error.portRangeInvalid": {
+      "en": {
+        "text": "Port (port) must be an integer between 1 and 65535"
+      },
+      "zh": {
+        "text": "端口(port)必须为 1-65535 的整数"
+      }
+    },
+    "remote.host.error.targetRequired": {
+      "en": {
+        "text": "Connection target (host) is required and must be a non-empty string (user@hostname or an ~/.ssh/config alias)"
+      },
+      "zh": {
+        "text": "连接目标(host)必填且为非空字符串(形态 user@hostname 或 ~/.ssh/config 别名)"
       }
     },
     "remote.host.error.usernameRequired": {
@@ -10499,6 +10835,358 @@
       },
       "zh": {
         "text": "添加远程主机"
+      }
+    },
+    "remote.launch.execFailed": {
+      "en": {
+        "text": "Remote exec failed ({cmd}): {reason}"
+      },
+      "zh": {
+        "text": "远程 exec 失败({cmd}):{reason}"
+      }
+    },
+    "remote.launch.serverStartFailed": {
+      "en": {
+        "text": "Failed to start the remote server: {reason}"
+      },
+      "zh": {
+        "text": "远程 server 拉起失败:{reason}"
+      }
+    },
+    "remote.pool.authRejected": {
+      "en": {
+        "text": "SSH authentication failed: wrong password or credentials not accepted by the server - check username/password/key ({reason})"
+      },
+      "zh": {
+        "text": "SSH 认证失败:口令(密码)不正确或凭据不被服务器接受——请核对用户名/密码/密钥({reason})"
+      }
+    },
+    "remote.pool.channelInitFailed": {
+      "en": {
+        "text": "Failed to initialize the remote channel: {reason}"
+      },
+      "zh": {
+        "text": "远程通道初始化失败:{reason}"
+      }
+    },
+    "remote.pool.closed": {
+      "en": {
+        "text": "Connection pool is closed"
+      },
+      "zh": {
+        "text": "连接池已关闭"
+      }
+    },
+    "remote.pool.closedAbort": {
+      "en": {
+        "text": "Connection pool is closed; aborting in-flight connect"
+      },
+      "zh": {
+        "text": "连接池已关闭,中止在途建连"
+      }
+    },
+    "remote.pool.closedUnexpectedly": {
+      "en": {
+        "text": "SSH connection closed unexpectedly"
+      },
+      "zh": {
+        "text": "SSH 连接被意外关闭"
+      }
+    },
+    "remote.pool.connectionLost": {
+      "en": {
+        "text": "SSH connection lost"
+      },
+      "zh": {
+        "text": "SSH 连接已断开"
+      }
+    },
+    "remote.pool.execChannelClosed": {
+      "en": {
+        "text": "SSH connection lost; exec channel unavailable"
+      },
+      "zh": {
+        "text": "SSH 连接已断开,exec 通道不可用"
+      }
+    },
+    "remote.pool.execChannelInterrupted": {
+      "en": {
+        "text": "SSH connection lost; exec channel interrupted"
+      },
+      "zh": {
+        "text": "SSH 连接已断开,exec 通道中断"
+      }
+    },
+    "remote.pool.execStartFailed": {
+      "en": {
+        "text": "Failed to start remote exec ({cmd}): {reason}"
+      },
+      "zh": {
+        "text": "远程 exec 启动失败({cmd}):{reason}"
+      }
+    },
+    "remote.pool.heartbeatLost": {
+      "en": {
+        "text": "Remote channel missed {fails} consecutive heartbeats; marking the connection dead: {reason}"
+      },
+      "zh": {
+        "text": "远程通道心跳连续 {fails} 次无响应,判定连接死亡:{reason}"
+      }
+    },
+    "remote.pool.hostDisabled": {
+      "en": {
+        "text": "Remote host is disabled: {name} ({hostId})"
+      },
+      "zh": {
+        "text": "远程主机已禁用:{name}({hostId})"
+      }
+    },
+    "remote.pool.hostKeyUnavailable": {
+      "en": {
+        "text": "Failed to capture the SSH host key fingerprint"
+      },
+      "zh": {
+        "text": "SSH host key 指纹未能获取"
+      }
+    },
+    "remote.pool.hostKeyUnavailableHandshake": {
+      "en": {
+        "text": "Failed to capture the SSH host key fingerprint (connection closed before the handshake completed)"
+      },
+      "zh": {
+        "text": "SSH host key 指纹未能获取(握手未完成即关闭)"
+      }
+    },
+    "remote.pool.hostNotConnected": {
+      "en": {
+        "text": "Remote host not connected ({hostId}): the remote disconnected and the current pool does not support on-demand reconnect"
+      },
+      "zh": {
+        "text": "远程主机未连接({hostId}):远程已断开且当前连接池不支持按需重连"
+      }
+    },
+    "remote.pool.hostNotFound": {
+      "en": {
+        "text": "Remote host profile not found: {hostId}"
+      },
+      "zh": {
+        "text": "远程主机档案不存在:{hostId}"
+      }
+    },
+    "remote.pool.keyPathMissing": {
+      "en": {
+        "text": "Host profile auth=key but keyPath is missing: {name} ({id})"
+      },
+      "zh": {
+        "text": "主机档案 auth=key 但 keyPath 缺失:{name}({id})"
+      }
+    },
+    "remote.pool.keyReadFailed": {
+      "en": {
+        "text": "Failed to read private key ({keyPath}): {reason}"
+      },
+      "zh": {
+        "text": "读取私钥失败({keyPath}):{reason}"
+      }
+    },
+    "remote.pool.passphraseRejected": {
+      "en": {
+        "text": "Private key passphrase missing or wrong; the key cannot be decrypted - check keyPath and keyPassphrase in the host profile ({reason})"
+      },
+      "zh": {
+        "text": "私钥口令(passphrase)缺失或错误,无法解密私钥:请核对主机档案的 keyPath 与 keyPassphrase({reason})"
+      }
+    },
+    "remote.pool.ptyChannelClosed": {
+      "en": {
+        "text": "SSH connection lost; pty channel unavailable"
+      },
+      "zh": {
+        "text": "SSH 连接已断开,pty 通道不可用"
+      }
+    },
+    "remote.pool.ptyOpenFailed": {
+      "en": {
+        "text": "Failed to open the remote pty: {reason}"
+      },
+      "zh": {
+        "text": "远程 pty 打开失败:{reason}"
+      }
+    },
+    "remote.pool.sftpSubsystemFailed": {
+      "en": {
+        "text": "Failed to start the SFTP subsystem: {reason}"
+      },
+      "zh": {
+        "text": "SFTP 子系统启动失败:{reason}"
+      }
+    },
+    "remote.pool.sshConnectFailed": {
+      "en": {
+        "text": "SSH connection failed: {reason}"
+      },
+      "zh": {
+        "text": "SSH 连接失败:{reason}"
+      }
+    },
+    "remote.pool.sshHandshakeTimeout": {
+      "en": {
+        "text": "SSH handshake timed out after {seconds}s: host unreachable, sshd not listening, or network unreachable"
+      },
+      "zh": {
+        "text": "SSH 握手超时({seconds} 秒):主机不可达、sshd 未监听或网络不通"
+      }
+    },
+    "remote.pool.tofuChanged": {
+      "en": {
+        "text": "SSH host key fingerprint changed, refusing to connect: host {name} fingerprint changed from {stored} to {seen}"
+      },
+      "zh": {
+        "text": "SSH host key 指纹变化,拒绝连接:主机 {name} 的指纹由 {stored} 变为 {seen}"
+      }
+    },
+    "remote.pool.tofuRejected": {
+      "en": {
+        "text": "SSH host key fingerprint changed, refusing to connect: host {name} fingerprint changed from {stored} to {seen} (if the host was genuinely rebuilt or its key rotated, delete hostKeyFingerprint from the profile and retry)"
+      },
+      "zh": {
+        "text": "SSH host key 指纹变化,拒绝连接:主机 {name} 的指纹由 {stored} 变为 {seen}(若确为主机重装/换 key,请删除档案 hostKeyFingerprint 后重试)"
+      }
+    },
+    "remote.pool.unknownExecId": {
+      "en": {
+        "text": "Unknown execId: {execId}"
+      },
+      "zh": {
+        "text": "未知 execId:{execId}"
+      }
+    },
+    "remote.protocol.disconnected": {
+      "en": {
+        "text": "Remote connection lost"
+      },
+      "zh": {
+        "text": "远程连接已断开"
+      }
+    },
+    "remote.protocol.disconnectedExec": {
+      "en": {
+        "text": "Remote connection lost; exec channel interrupted"
+      },
+      "zh": {
+        "text": "远程连接已断开,exec 通道中断"
+      }
+    },
+    "remote.protocol.disconnectedReason": {
+      "en": {
+        "text": "Remote connection lost: {reason}"
+      },
+      "zh": {
+        "text": "远程连接已断开:{reason}"
+      }
+    },
+    "remote.protocol.execStartInvalid": {
+      "en": {
+        "text": "Invalid remote exec.start response: missing execId"
+      },
+      "zh": {
+        "text": "远程 exec.start 响应不合法:缺少 execId"
+      }
+    },
+    "remote.protocol.frameParseFailed": {
+      "en": {
+        "text": "Remote protocol frame parse failed; connection cannot continue: {reason}"
+      },
+      "zh": {
+        "text": "远程协议帧解析失败,连接不可续:{reason}"
+      }
+    },
+    "remote.protocol.handshakeInFlight": {
+      "en": {
+        "text": "Remote server handshake already in flight: wait for the current handshake to settle (success or timeout) before retrying"
+      },
+      "zh": {
+        "text": "远程 server 握手已在途:请等待当前握手收束(成功或超时)后再试"
+      }
+    },
+    "remote.protocol.handshakeTimeout": {
+      "en": {
+        "text": "Remote server handshake timed out after {seconds}s: the server did not report a hello frame in time; check the remote node environment and deployment state, then retry"
+      },
+      "zh": {
+        "text": "远程 server 握手超时({seconds} 秒):server 未在限时内报告 hello 帧,请检查远程 node 环境与部署状态后重试"
+      }
+    },
+    "remote.protocol.helloInvalid": {
+      "en": {
+        "text": "Invalid remote server hello frame (missing version/protocol): {detail}"
+      },
+      "zh": {
+        "text": "远程 server hello 帧不合法(缺 version/protocol):{detail}"
+      }
+    },
+    "remote.protocol.requestFailed": {
+      "en": {
+        "text": "Remote request failed"
+      },
+      "zh": {
+        "text": "远程请求失败"
+      }
+    },
+    "remote.protocol.requestTimeout": {
+      "en": {
+        "text": "Remote request timed out: {method} (no response within {seconds}s)"
+      },
+      "zh": {
+        "text": "远程请求超时:{method}({seconds} 秒无响应)"
+      }
+    },
+    "remote.protocol.streamOverflow": {
+      "en": {
+        "text": "Remote protocol stream overflow (pre-hello buffer exceeds 1MB)"
+      },
+      "zh": {
+        "text": "远程协议流超限(hello 前缓冲超过 1MB)"
+      }
+    },
+    "remote.protocol.unknownExecId": {
+      "en": {
+        "text": "Unknown execId: {execId}"
+      },
+      "zh": {
+        "text": "未知 execId:{execId}"
+      }
+    },
+    "remote.protocol.versionIncompatible": {
+      "en": {
+        "text": "Remote server protocol version incompatible: expected {expected}, server reports {actual} - upgrade sunshinex on both ends to match, then retry"
+      },
+      "zh": {
+        "text": "远程 server 协议版本不兼容:daemon 期望 {expected},server 报告 {actual}——请升级 sunshinex 使两端一致后重试"
+      }
+    },
+    "remote.protocol.versionMismatch": {
+      "en": {
+        "text": "Remote server version does not match the deployment: expected {expected}, got {actual} - deployment and launch versions drifted; reconnect to retry (reconnecting redeploys)"
+      },
+      "zh": {
+        "text": "远程 server 版本与部署不符:期望 {expected},实得 {actual}——部署与拉起版本漂移,请重连重试(重连将重新部署)"
+      }
+    },
+    "remote.pty.channelUnavailable": {
+      "en": {
+        "text": "Remote terminal channel unavailable ({hostId}): the remote disconnected and the current pool does not support on-demand reconnect"
+      },
+      "zh": {
+        "text": "远程终端通道不可用({hostId}):远程已断开且当前连接池不支持按需重连"
+      }
+    },
+    "remote.pty.notAssembled": {
+      "en": {
+        "text": "Remote terminal is unavailable: remote-directory terminals are not supported in this deployment"
+      },
+      "zh": {
+        "text": "远程终端面未装配:当前守护进程不支持远程目录终端"
       }
     },
     "schedule.action.create": {
@@ -23756,6 +24444,118 @@
       },
       "zh": {
         "text": "切换并发送"
+      }
+    },
+    "workspace.delete.blockedChannels": {
+      "en": {
+        "text": "This project is still referenced by channels: {names}. Delete or rebind them before deleting the project"
+      },
+      "zh": {
+        "text": "该项目仍被通道引用:{names}。请先删除或更换绑定后再删除项目"
+      }
+    },
+    "workspace.delete.blockedSessions": {
+      "en": {
+        "text": "This project still has {count} session(s); delete them before deleting the project"
+      },
+      "zh": {
+        "text": "该项目仍有 {count} 个会话,请先删除这些会话后再删除项目"
+      }
+    },
+    "workspace.delete.dataFailed": {
+      "en": {
+        "text": "Failed to delete project data: {reason}"
+      },
+      "zh": {
+        "text": "删除项目数据失败:{reason}"
+      }
+    },
+    "workspace.displayName.controlChars": {
+      "en": {
+        "text": "Display name contains illegal control characters"
+      },
+      "zh": {
+        "text": "显示名含非法控制字符"
+      }
+    },
+    "workspace.displayName.notString": {
+      "en": {
+        "text": "Invalid display name: must be a string"
+      },
+      "zh": {
+        "text": "显示名非法:必须为字符串"
+      }
+    },
+    "workspace.displayName.tooLong": {
+      "en": {
+        "text": "Display name too long (max {max} characters)"
+      },
+      "zh": {
+        "text": "显示名过长（上限 {max} 字符）"
+      }
+    },
+    "workspace.error.notFound": {
+      "en": {
+        "text": "Workspace not found (no registration record): {slug}"
+      },
+      "zh": {
+        "text": "工作区不存在（无注册档）:{slug}"
+      }
+    },
+    "workspace.register.hostDisabled": {
+      "en": {
+        "text": "Remote host is disabled: {name} - enable it before registering workspaces"
+      },
+      "zh": {
+        "text": "远程主机已禁用:{name}——请先启用后再注册工作区"
+      }
+    },
+    "workspace.register.hostNotConnected": {
+      "en": {
+        "text": "Remote host not connected ({hostId}): connect the remote host before registering remote workspaces"
+      },
+      "zh": {
+        "text": "远程主机未连接({hostId}):请先连接该远程主机后再注册远程工作区"
+      }
+    },
+    "workspace.register.hostNotFound": {
+      "en": {
+        "text": "Remote host not found ({hostId}): add a profile first in Settings > Remote hosts"
+      },
+      "zh": {
+        "text": "远程主机不存在({hostId}):请先在设置 → 远程主机中添加档案"
+      }
+    },
+    "workspace.register.missingArgs": {
+      "en": {
+        "text": "Remote workspace registration requires remote.hostId and remote.path"
+      },
+      "zh": {
+        "text": "远程工作区注册需要 remote.hostId 与 remote.path"
+      }
+    },
+    "workspace.register.notAssembled": {
+      "en": {
+        "text": "Remote workspace registration is unavailable: remote workspaces are not supported in this deployment"
+      },
+      "zh": {
+        "text": "远程注册面未装配:当前守护进程不支持远程工作区"
+      }
+    },
+    "workspace.register.pathNotFound": {
+      "en": {
+        "text": "Remote path does not exist or is not a directory"
+      },
+      "zh": {
+        "text": "远程路径不存在或不是目录"
+      }
+    },
+    "workspace.registry.writeFailed": {
+      "en": {
+        "text": "Failed to write registration record: {reason}"
+      },
+      "zh": {
+        "text": "写注册档失败:{reason}"
       }
     }
   }

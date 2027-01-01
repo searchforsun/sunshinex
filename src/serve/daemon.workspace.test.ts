@@ -627,7 +627,7 @@ test('⑨ POST /workspace/hide：slug 入隐藏档→/workspaces 不出列（盘
   }
 });
 
-test('⑩ POST /workspaces/rename（2026-12-06 项目显示名别名面，纯显示层）：成功写档保既有字段/幂等/空串清除/超长·控制符·非字符串 400 中文/坏 slug 400/缺档 404；GET /workspaces 出 name；config-changed workspaces 全局帧广播；两条注册链（create 早退 + session/new）重入不冲掉 name', async () => {
+test('⑩ POST /workspaces/rename（2026-12-06 项目显示名别名面，纯显示层）：成功写档保既有字段/幂等/空串清除/超长·控制符·非字符串 400 拒/坏 slug 400/缺档 404；GET /workspaces 出 name；config-changed workspaces 全局帧广播；两条注册链（create 早退 + session/new）重入不冲掉 name', async () => {
   await withDaemon(new ScriptedAdapter(['{"done":true,"reply":"ok"}']), async (ctx) => {
     const { base, tmp, daemon, newSession } = ctx;
     const root = path.join(tmp, 'root-rename');
@@ -682,13 +682,13 @@ test('⑩ POST /workspaces/rename（2026-12-06 项目显示名别名面，纯显
     const rows2 = (await (await fetch(`${base}/workspaces`, { headers: AUTH })).json()) as WorkspaceRow[];
     assert.equal(rows2.find((x) => x.slug === slug)?.name, undefined, '清除后清单行无 name');
 
-    // 非法别名 400 中文：超长 / 控制符 / 非字符串
+    // 非法别名 400：超长 / 控制符 / 非字符串
     const tooLong = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: '甲'.repeat(61) }) });
     assert.equal(tooLong.status, 400, '超长 400');
-    assert.match(((await tooLong.json()) as { error: string }).error, /显示名过长/, '超长中文文案');
+    assert.match(((await tooLong.json()) as { error: string }).error, /Display name too long/, '超长文案');
     const ctrl = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: 'bad\nname' }) });
     assert.equal(ctrl.status, 400, '控制符 400');
-    assert.match(((await ctrl.json()) as { error: string }).error, /控制字符/, '控制符中文文案');
+    assert.match(((await ctrl.json()) as { error: string }).error, /illegal control characters/, '控制符文案');
     const nonStr = await fetch(`${base}/workspaces/rename`, { method: 'POST', headers: AUTH, body: JSON.stringify({ slug, name: 42 }) });
     assert.equal(nonStr.status, 400, '非字符串 400');
 

@@ -2,7 +2,7 @@
  * 部署器测试(spec 2026-11-24 远程工作区 SSH §5):假 conn 访问器 + 内存 SFTP 表,零真 sshd。
  * 覆盖:首装上传(.new 先落 → mv 原子换装 → sha256 读回复核 → version 档补写)/ 版本档一致
  * 秒级跳过(零上传零 mv)/ sha256 不符自动重传一次(仍不符整体报错)/ node 缺失与版本过低
- * 归一化中文错误含安装指引 / protocol 档不符重部署 / 幂等(二次调用同结果)。部署发生在协议
+ * 归一化连接错误含安装指引(en 规范串)/ protocol 档不符重部署 / 幂等(二次调用同结果)。部署发生在协议
  * 会话建立前,conn 只依赖裸访问器 {exec, sftpRead, sftpWrite, sftpStat}(鸡生蛋解耦,简报
  * Interfaces 钉死),不经 RemoteChannel;并发单飞归池侧(Task 6),本测只锚 deployer 自身幂等。
  */
@@ -171,7 +171,7 @@ test('sha256 不符自动重传一次:首写损坏被复核拦下,重传后过;�
   const fx2 = archiveFixture();
   const { conn: conn2, remote: remote2 } = fakeConn({ corruptWrites: 99 });
   try {
-    await assert.rejects(ensureDeployed(conn2, fx2.archive), /sha256 复核不符/);
+    await assert.rejects(ensureDeployed(conn2, fx2.archive), /sha256 mismatch/);
     await assert.rejects(ensureDeployed(conn2, fx2.archive), new RegExp(fx2.archive.sha256.slice(0, 8)), '报错含期望 sha 前缀');
     assert.deepEqual(
       remote2.files.get(SERVER_PATH)!.subarray(-9),
@@ -184,23 +184,23 @@ test('sha256 不符自动重传一次:首写损坏被复核拦下,重传后过;�
   }
 });
 
-test('node 缺失 / 版本过低 / bash 缺失(autoNode=false 钉死报错臂):归一化中文错误含安装指引', async () => {
+test('node 缺失 / 版本过低 / bash 缺失(autoNode=false 钉死报错臂):归一化连接错误含安装指引', async () => {
   const fx = archiveFixture();
   try {
     // node 缺失(exec 非 0;stdout 带 marker=home 可提取,autoNode=false 下不触发自动安装)
     const { conn } = fakeConn({ probe: { code: 127, stdout: 'SUNX_HOME=/home/t\n', stderr: 'bash: node: command not found' } });
-    await assert.rejects(ensureDeployed(conn, fx.archive, { autoNode: false }), /node ≥ 22/, '错误须含版本要求');
-    await assert.rejects(ensureDeployed(conn, fx.archive, { autoNode: false }), /安装|升级/, '错误须含安装指引');
+    await assert.rejects(ensureDeployed(conn, fx.archive, { autoNode: false }), /node >= 22/, '错误须含版本要求');
+    await assert.rejects(ensureDeployed(conn, fx.archive, { autoNode: false }), /install Node\.js/, '错误须含安装指引');
     // node 过低(探测成功但 major < 22;marker 在,版本行旧)
     const { conn: c2 } = fakeConn({ probe: { code: 0, stdout: 'SUNX_HOME=/home/t\nv18.19.0\n', stderr: '' } });
-    await assert.rejects(ensureDeployed(c2, fx.archive, { autoNode: false }), /版本过低/);
+    await assert.rejects(ensureDeployed(c2, fx.archive, { autoNode: false }), /too old/);
     await assert.rejects(ensureDeployed(c2, fx.archive, { autoNode: false }), /v18\.19\.0/, '错误带实探版本');
     // bash 缺失(127 + bash 线索;marker 无 → home 缺,即便 autoNode=true 也不装(home 落点未知))
     const { conn: c3 } = fakeConn({ probe: { code: 127, stdout: '', stderr: 'bash: command not found' } });
     await assert.rejects(ensureDeployed(c3, fx.archive), /bash/);
     // 探测输出异常(无 HOME 无版本)
     const { conn: c4 } = fakeConn({ probe: { code: 0, stdout: '', stderr: '' } });
-    await assert.rejects(ensureDeployed(c4, fx.archive), /node ≥ 22/);
+    await assert.rejects(ensureDeployed(c4, fx.archive), /node >= 22/);
   } finally {
     fx.cleanup();
   }
@@ -264,7 +264,7 @@ test('自动安装不可治愈臂不装:bash 缺失/架构不支持落手动指�
       if (cmd === 'uname -m') return { code: 0, stdout: 'mips\n', stderr: '' };
       return { code: 0, stdout: '', stderr: '' };
     };
-    await assert.rejects(ensureDeployed(c2, fx.archive), /架构不支持自动安装/);
+    await assert.rejects(ensureDeployed(c2, fx.archive), /does not support this remote architecture/);
     // 解包失败(tar 非 0;探测臂同样回 127 缺 node 让流程走到 tar)
     const { conn: c3 } = fakeConn({ probe: { code: 127, stdout: 'SUNX_HOME=/home/t\n', stderr: 'bash: node: command not found' } });
     (c3 as { exec: typeof c3.exec }).exec = async (cmd) => {
@@ -274,7 +274,7 @@ test('自动安装不可治愈臂不装:bash 缺失/架构不支持落手动指�
       if (cmd.includes('tar -xzf')) return { code: 2, stdout: '', stderr: 'tar: something bad' };
       return { code: 0, stdout: '', stderr: '' };
     };
-    await assert.rejects(ensureDeployed(c3, fx.archive, { fetchTarball: async () => Buffer.from('X') }), /远程解包 Node\.js 失败/);
+    await assert.rejects(ensureDeployed(c3, fx.archive, { fetchTarball: async () => Buffer.from('X') }), /Failed to unpack Node\.js/);
   } finally {
     fx.cleanup();
   }
@@ -301,7 +301,7 @@ test('profile 噪音防线(审查 I-1):banner/new mail/nvm 警告先吐不污染
   }
   // 噪音存在但 marker 缺失:归一化报错,绝不拿噪音行凑 HOME(防静默落垃圾目录)
   const { conn: c2 } = fakeConn({ probe: { code: 0, stdout: 'Welcome to Ubuntu 22.04.3 LTS\nv24.3.0\n', stderr: '' } });
-  await assert.rejects(ensureDeployed(c2, fx.archive), /探测输出异常/);
+  await assert.rejects(ensureDeployed(c2, fx.archive), /unexpected probe output/);
   fx.cleanup();
 });
 
@@ -315,7 +315,7 @@ test('mv 换装失败(远端 mv 报错)→ 归一化报错,不写 version 档', 
       if (p === NEW_PATH) return; // 静默丢写,逼 mv cannot stat
       return origWrite(p, content);
     };
-    await assert.rejects(ensureDeployed(conn, fx.archive), /换装失败/);
+    await assert.rejects(ensureDeployed(conn, fx.archive), /swap failed/);
     assert.equal(remote.sftpWrites.includes(VERSION_PATH), false);
   } finally {
     fx.cleanup();

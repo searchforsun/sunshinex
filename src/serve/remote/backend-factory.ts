@@ -23,6 +23,7 @@ import type { ToolBackend } from '../../types';
 import type { PoolEntryState, RemoteTestStage } from './connection-pool';
 import type { RemoteChannel } from '../../types';
 import { isRemoteRoot, parseRemoteRoot, remoteRootPathStrict } from '../../config/root-scheme';
+import { msg } from '../../i18n';
 
 /** 连接池结构最小面(ConnectionPool 满足;测试注假件)。Task 7 扩可选引用计数面:注册面
  *  (workspace-handlers 远程分支)的一次性 stat 走 ensure/release 配对(短暂 +1,stat 后即还);
@@ -58,7 +59,7 @@ export function backendForRoot(root: string, pool: RemoteBackendPool): ToolBacke
     const ready = pool.channelIfReady(hostId);
     if (ready !== undefined) return ready;
     if (pool.ensure === undefined) {
-      throw new Error(`远程主机未连接(${hostId}):远程已断开且当前连接池不支持按需重连`);
+      throw new Error(msg('remote.pool.hostNotConnected', { hostId }));
     }
     return pool.ensure(hostId);
   });
