@@ -8,7 +8,7 @@ import { useCommandPalette, slashItemsFor, skillLeaf, skillEntityRef } from '../
 import { useRefCatalog } from '../../components/use-chat-ref-entries';
 import { refTokenAt, refPanelItems as buildRefPanelItems } from '../../ref-palette';
 import type { RefItem, RefPal } from '../../ref-palette';
-import { slashTokenAt } from '../chat/mention';
+import { resetSlashActive, slashTokenAt } from '../chat/mention';
 import { SUNX_EXCLUDED_COMMANDS, SUNX_GROUP_COMMANDS } from './group-commands';
 import { allMentionToken } from './group-message-view';
 
@@ -254,11 +254,8 @@ export function useGroupInputPalette(opts: {
       setMentionFrom(null);
       if (refPal !== null) setRefPal(null);
     }
-    // 「/」面板：继续输入即复位外点收口闸（再显示）
-    if (slashTokenAt(v, inputRef.current?.selectionStart ?? v.length) !== null) {
-      setSlashHidden(false);
-      setCmdActive(0);
-    }
+    // 「/」面板：继续输入即复位外点收口闸（再显示）；游标复位走 D142④ 单点
+    if (resetSlashActive(v, caret, setCmdActive)) setSlashHidden(false);
   }, [inputRef, loadRefEntries, refPal]);
 
   /** 三面板 keydown 键链（原 ComposerCard onKeyDown 内联链平迁）：↑↓/Enter/Esc 各链自洽——

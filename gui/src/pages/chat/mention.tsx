@@ -1,6 +1,6 @@
 import { splitMentionTokens } from '../../mention-lexer';
 export { atomicRange, atomicRangeOver, canonicalizeRefTokens, hasMentionTokens, splitMentionTokenSpans, splitMentionTokens, tokenDeleteRange, tokenDeleteRangeOver, tokenGuardVerdict, tokenGuardVerdictOver, tokenSpanAt, tokenSpanAtOver, type MentionToken, type TokenGuardVerdict } from '../../mention-lexer';
-export { fileHit, rankFileHits, atEntityHeadOf, filterAtEntities, FilePalette, RefPalette, refKindOf, setRefLabels, setRefOpenHandler, setSlashIconResolver, renderMentionSpans, RefTokenChip, refContentRegistry, refContentRegister, refContentConsume, mintSnippetToken, splitBrowserFences, rebuildPickTokens, slashTokenAt, expandFileRefs, expandRefContents, type AtEntityRow } from '../../mention-palette';
+export { fileHit, rankFileHits, atEntityHeadOf, filterAtEntities, FilePalette, RefPalette, refKindOf, resetSlashActive, setRefLabels, setRefOpenHandler, setSlashIconResolver, renderMentionSpans, RefTokenChip, refContentRegistry, refContentRegister, refContentConsume, mintSnippetToken, splitBrowserFences, rebuildPickTokens, slashTokenAt, expandFileRefs, expandRefContents, type AtEntityRow } from '../../mention-palette';
 
 /** @ 引用域（D32 批C-5 拆分自 Chat.tsx）：@ 文件模糊匹配与面板渲染件、mention token 解析/
  *  原子编辑判定（整删/原子区间/beforeinput 判定/caret 定位）/输入框高亮/发送期展开/用户气泡

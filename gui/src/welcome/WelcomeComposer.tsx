@@ -10,7 +10,7 @@ import { applyFilePick, clampWrapActive, dropRefsOf, isDefaultWorkspacePath, pat
 import { atomicRange, hasMentionTokens, tokenDeleteRange, tokenSpanAt } from '../mention-lexer';
 import { baseModelName } from '../ui-util';
 import { ModeIcon } from '../composer/mode-menu';
-import { filterAtEntities, rankFileHits, refContentConsume, refContentRegister, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../mention-palette';
+import { filterAtEntities, rankFileHits, refContentConsume, refContentRegister, renderMentionSpans, resetSlashActive, slashTokenAt, type AtEntityRow } from '../mention-palette';
 import { entityRefOfRefItem, insertEntityChip, insertEntityPick } from '../components/entity-ref';
 import { refPickLabel, refPanelItems as buildRefPanelItems, refTokenAt } from '../ref-palette';
 import type { RefPal } from '../ref-palette';
@@ -492,7 +492,7 @@ export function WelcomeComposer({
             const caret = goalRef.current?.selectionStart ?? v.length;
             const m = /@([\w./:\\-]*)$/.exec(v.slice(0, caret));
             const rt = refTokenAt(v, caret);
-            if (slashTokenAt(v, caret) !== null) setWelcomeCmdActive(0);
+            resetSlashActive(v, caret, setWelcomeCmdActive);
             if (m !== null) {
               setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
               setFilePalActive(0); // G14.2xx 查询变更即重置 active(残留箭头位回车选中邻项)

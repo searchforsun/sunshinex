@@ -163,7 +163,7 @@ test('② secret 缺失:telegram 平台 + 条目无 secret 字段 → health det
   assert.equal(rows.length, 1);
   assert.equal(rows[0]!.enabled, true);
   assert.equal(rows[0]!.connected, false); // fail-closed:密钥未配置拒绝启用,不抛
-  assert.ok(rows[0]!.detail !== undefined && rows[0]!.detail.includes('密钥'));
+  assert.ok(rows[0]!.detail !== undefined && rows[0]!.detail.includes('secret'));
 
   // 条目 secret 在场:密钥门放行(非 mock 平台无落地适配器 → 记 detail——detail 不再含「密钥」,
   // 证明门已过、失败点在适配器装配)。放行证明平台选 feishu 且不带 appId——适配器 start 同步抛
@@ -173,7 +173,7 @@ test('② secret 缺失:telegram 平台 + 条目无 secret 字段 → health det
   const rows2 = h2.engine.health();
   assert.equal(rows2[0]!.connected, false);
   assert.ok(
-    rows2[0]!.detail === undefined || !rows2[0]!.detail.includes('密钥'),
+    rows2[0]!.detail === undefined || !rows2[0]!.detail.includes('secret'),
     `条目 secret 在场不应再报密钥门,detail=${rows2[0]!.detail}`,
   );
 });
@@ -200,7 +200,7 @@ test('③b test(id) 失败档结构化 code:not-found/secret-missing', async () 
   const gated = await h.engine.test('tg1');
   assert.equal(gated.ok, false);
   assert.equal(gated.code, 'secret-missing');
-  assert.ok(gated.error !== undefined && gated.error.includes('密钥'));
+  assert.ok(gated.error !== undefined && gated.error.includes('secret'));
 });
 
 test('④ mockAdapter(id).emit → router 全链路:binding 创建 + ack 进 mock.sent;单聊零 @', async () => {

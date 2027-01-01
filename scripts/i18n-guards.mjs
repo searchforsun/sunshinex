@@ -86,6 +86,7 @@ export const BANNED_EXEMPTIONS = [
   { key: 'cli.projects.usage', term: 'slug', locale: 'zh', reason: 'CLI projects 用法：<slug> 元变量（CLI 帮助技术用语，后续文案裁定批处理）' },
   { key: 'shell.dialog.daemonStartFailed', term: 'daemon', locale: 'en', reason: '桌面壳告警：守护进程技术组件名 daemon（启动失败诊断，后续文案裁定批处理）' },
   { key: 'shell.dialog.daemonStartFailed', term: 'daemon', locale: 'zh', reason: '桌面壳告警：守护进程技术组件名 daemon（启动失败诊断，后续文案裁定批处理）' },
+  { key: 'remote.protocol.versionIncompatible', term: 'daemon', locale: 'zh', reason: '远程协议版本回执：daemon 为守护进程技术组件名（zh 值原串逐字保真；en 已改写绕词），后续文案裁定批处理' },
   { key: 'settings.permissions.warn.relativeDir', term: 'daemon', locale: 'en', reason: '相对路径解析基准说明中的 daemon 技术组件名（英文臂，后续文案裁定批处理）' },
 
   // C. fork 架构概念（main chain / forked side chain：旁路分支架构概念，非会话链显示词）

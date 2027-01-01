@@ -6,7 +6,7 @@ import type { Connection } from '../connection';
 import type { BgTaskRow, TaskBoardState } from '../projection';
 import { ComposerCard } from '../composer/ComposerCard';
 import { ComposerPillsLeft, ComposerPillsRight } from '../pages/chat/ComposerPills';
-import { expandFileRefs, expandRefContents, fileHit, FilePalette, filterAtEntities, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, slashTokenAt, type AtEntityRow } from '../pages/chat/mention';
+import { expandFileRefs, expandRefContents, fileHit, FilePalette, filterAtEntities, hasMentionTokens, rankFileHits, RefPalette, refContentConsume, renderMentionSpans, resetSlashActive, slashTokenAt, type AtEntityRow } from '../pages/chat/mention';
 import { entityRefOfRefItem, expandEntityRefs, insertEntityChip, insertEntityPick, type EntityRef } from '../components/entity-ref';
 import { atEntitiesOf, catalogAgentRowsOf, subagentRunsOf, useSessionPicks } from '../components/use-session-picks';
 import { CommandPalette, type CmdItem } from '../CommandPalette';
@@ -303,7 +303,7 @@ export function SideChatComposer(props: {
     const caret = inputRef.current?.selectionStart ?? v.length;
     const m = /@([\w./:\\-]*)$/.exec(v.slice(0, caret));
     const rt = refTokenAt(v, caret);
-    if (slashTokenAt(v, caret) !== null) setCmdActive(0);
+    resetSlashActive(v, caret, setCmdActive);
     if (m !== null) {
       setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
       setFilePalActive(0);

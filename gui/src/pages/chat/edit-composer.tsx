@@ -10,7 +10,7 @@ import { applyFilePick, dropRefsOf } from '../../ui-util';
 import { zoomScale } from '../../ui-zoom';
 import { msg } from '../../i18n';
 import { PlusAddIcon } from '../../components/project-row-ui';
-import { AtEntityRow, FilePalette, RefPalette, fileHit, filterAtEntities, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, slashTokenAt, splitMentionTokens } from './mention';
+import { AtEntityRow, FilePalette, RefPalette, fileHit, filterAtEntities, hasMentionTokens, rankFileHits, refContentRegistry, renderMentionSpans, resetSlashActive, slashTokenAt, splitMentionTokens } from './mention';
 import { entityRefOfRefItem, insertEntityChip, insertEntityPick, lookupEntityRef, type EntityRef } from '../../components/entity-ref';
 import { refPanelItems as buildRefPanelItems, refTokenAt } from '../../ref-palette';
 import type { RefItem, RefPal } from '../../ref-palette';
@@ -138,7 +138,7 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
     const caret = taRef.current?.selectionStart ?? v.length;
     const m = /@([\w./:\\-]*)$/.exec(v.slice(0, caret));
     const rt = refTokenAt(v, caret);
-    if (slashTokenAt(v, caret) !== null) setCmdActive(0);
+    resetSlashActive(v, caret, setCmdActive);
     if (m !== null) {
       setFilePal({ query: m[1] ?? '', from: caret - (m[1]?.length ?? 0) - 1 });
       setFilePalActive(0);

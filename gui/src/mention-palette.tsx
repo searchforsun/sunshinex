@@ -880,6 +880,14 @@ export const slashTokenAt = (text: string, caret: number): { query: string; from
   return { query: m[1] ?? '', from, atStart };
 };
 
+/** 「/」查询令牌在场即重置面板游标（残留箭头位防错选）——五面 onChange 共用单点（D142④ 收敛）。
+ *  返回是否在场：group 输入面以同条件复位外点收口闸，复用同一次令牌解析免二次扫描。 */
+export function resetSlashActive(text: string, caret: number, setActive: (n: number) => void): boolean {
+  const present = slashTokenAt(text, caret) !== null;
+  if (present) setActive(0);
+  return present;
+}
+
 export function expandFileRefs(
   text: string,
   root: string | undefined,
