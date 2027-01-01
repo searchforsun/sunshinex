@@ -1850,7 +1850,7 @@ describe('G8d-T6 场景B(Agents live 卡·标签聚合):CARDS fork 子智能体�
       // —— 点任务行开只读转录页(行内 onOpenAgent 跳转,辅助对话式单独打开无输入框):转录行含终稿全文 ——
       fireEvent.click(demoRow);
       await waitFor(() => expect(container.querySelector('.sx-tabbody .sx-agent-page')).not.toBeNull(), { timeout: 20_000 }); // 同上:负载下懒挂载放宽
-      expect(container.querySelector('.sx-agent-thread')?.textContent).toContain('all done');
+      await waitFor(() => expect(container.querySelector('.sx-agent-thread')?.textContent ?? '').toContain('all done'), { timeout: 10_000 });
       expect(container.querySelector('.sx-agent-page textarea')).toBeNull(); // 只读:无输入面
     } finally {
       await env.stop();

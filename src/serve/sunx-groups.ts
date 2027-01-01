@@ -12,7 +12,7 @@ import { parseImagesParam } from '../images';
 
 /** 默认群 id（存量实例无 meta.groupId 的读取兜底；不可删除，可改名） */
 export const DEFAULT_GROUP_ID = 'grp_default';
-/** 默认群名（GUI 对未改名默认群走 t('Default group','默认群组')，改名后以存储名为准） */
+/** 默认群名（GUI 对未改名默认群走 msg('schedule.field.defaultGroup')，改名后以存储名为准） */
 const DEFAULT_GROUP_NAME = '默认群组';
 
 export interface SunxGroupRecord {
