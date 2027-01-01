@@ -35,6 +35,7 @@ import type {
   PromptView,
   ProviderOpInput,
   ProviderModelTestResult,
+  ConfigMirrorState,
   RemoteHost,
   RemoteHostInput,
   CacheClearResp,
@@ -830,6 +831,11 @@ export function createConnection(opts: ConnectionOpts): Connection {
       // T10 审查裁定契约：应答信封 {hosts:[...]}——解包 body.hosts（行形=布尔位投影，凭据明文不出户）
       const r = await getJson<{ hosts: RemoteHost[] }>('/remote/hosts');
       return r.hosts;
+    },
+    // 远程配置镜像新鲜度状态（D135⑥ staleness 上屏）：会话信息卡徽标数据源——daemon 末次
+    // 拉取记账投影直读（unpulled/ok/incomplete/unavailable 四态,徽标只出后两态）
+    configMirrorState(root: string): Promise<ConfigMirrorState> {
+      return getJson<ConfigMirrorState>(`/config-mirror-state?root=${encodeURIComponent(root)}`);
     },
     remoteHostCreate(input: RemoteHostInput) {
       // 全量写面：重名 409/形状 400 经 postJsonOp→opError 透出服务端中文文案；成功回投影行（凭据不回显）

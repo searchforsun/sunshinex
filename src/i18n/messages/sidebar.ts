@@ -162,6 +162,16 @@ export const sidebarMessages = defineMessages({
     surface: 'button',
     context: 'Copy button on the session hover card path row for channel sessions (chat workspace)',
   },
+  'sidebar.card.mirror.incomplete': {
+    params: {},
+    surface: 'label',
+    context: 'Session info card badge label when the remote config mirror last pull skipped files over the size cap (mirror incomplete); native title tooltip carries the skipped path list',
+  },
+  'sidebar.card.mirror.unavailable': {
+    params: {},
+    surface: 'label',
+    context: 'Session info card badge label when the remote config mirror last pull failed (mirror absent, assembly surface may miss files); native title tooltip carries the failure reason',
+  },
   'sidebar.channels.archivedEntry': {
     params: {},
     surface: 'button',

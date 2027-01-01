@@ -2852,6 +2852,46 @@ describe('提示词槽位 GET/PUT/DELETE /prompts(Task 18)', () => {
     });
   });
 
+  test('远程配置镜像 staleness 上屏(D135⑥ 余⑥):建席拉取失败→一次性 notice 入转录+GET /config-mirror-state 三态;本地 root 400', async () => {
+    await withSettingsDaemon(async ({ base, tmp }) => {
+      const root = 'ssh://host_test/usr/local/game-stale';
+      const ch = {
+        sftpStat: async () => { throw new Error('Permission denied'); },
+        sftpRead: async () => { throw new Error('Permission denied'); },
+        sftpReaddir: async () => { throw new Error('Permission denied'); },
+        sftpWrite: async () => { throw new Error('Permission denied'); },
+        sftpUnlink: async () => { throw new Error('Permission denied'); },
+      } as unknown as RemoteChannel;
+      setRemoteChannelResolver(() => ch);
+      setRemoteChannelEnsureResolver(() => Promise.resolve(ch));
+      try {
+        // 建席预拉失败不拦建席(既有语义)——staleness 经记账单点浮出
+        const create = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root }) });
+        assert.equal(create.status, 200, '拉取失败不拦建席');
+        const { sessionId } = (await create.json()) as { sessionId: string };
+        // 端点:unavailable + 失败原因透传
+        const st = await fetch(`${base}/config-mirror-state?root=${encodeURIComponent(root)}`, { headers: AUTH });
+        assert.equal(st.status, 200);
+        assert.deepEqual(await st.json(), { state: 'unavailable', error: 'Permission denied' }, 'unavailable 携失败原因');
+        // 一次性 notice:新会话转录恰一行(en 规范串入链)+i18n 旁车在档
+        const snap = await fetch(`${base}/session/${sessionId}/snapshot`, { headers: AUTH });
+        const body = (await snap.json()) as { messages: Array<{ kind: string; md: string; i18n?: { key: string } }> };
+        const rows = body.messages.filter((m) => m.kind === 'notice' && m.md.includes('Remote config mirror unavailable'));
+        assert.equal(rows.length, 1, '检出 notice 恰一次');
+        assert.equal(rows[0]!.i18n?.key, 'notice.remote.mirror.unavailable', 'i18n 旁车在档');
+        // unpulled(本 daemon 从未拉过的远程 root);本地 root 400(无镜像概念)
+        const unpulled = await fetch(`${base}/config-mirror-state?root=${encodeURIComponent('ssh://host_test/never-pulled-zz')}`, { headers: AUTH });
+        assert.equal(unpulled.status, 200);
+        assert.deepEqual(await unpulled.json(), { state: 'unpulled' }, '未拉过=unpulled');
+        const local = await fetch(`${base}/config-mirror-state?root=${encodeURIComponent(tmp)}`, { headers: AUTH });
+        assert.equal(local.status, 400, '本地 root 400');
+      } finally {
+        setRemoteChannelResolver(undefined);
+        setRemoteChannelEnsureResolver(undefined);
+      }
+    });
+  });
+
   test('㊼ 非法 id 404(GET/PUT/DELETE 三端点同判)', async () => {
     await withSettingsDaemon(async ({ base }) => {
       const g = await fetch(`${base}/prompts/nope?scope=global`, { headers: AUTH });

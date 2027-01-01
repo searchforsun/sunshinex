@@ -381,6 +381,10 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
     deviceAddr?: string;
     deviceState?: RemoteHostState;
     chatTitle?: string;
+    /** 远程配置镜像新鲜度（D135⑥ staleness 徽标）：仅劣态在场（incomplete/unavailable）——
+     *  ok/unpulled（拉取失败前）/端点 404 不落字段=不出徽标;mirrorDetail=原生 title 明细透传 */
+    mirrorState?: 'incomplete' | 'unavailable';
+    mirrorDetail?: string;
   } | null>(null);
   const metaTimers = useRef<{ open?: number; close?: number }>({});
   const metaArm = (): void => {
@@ -446,6 +450,19 @@ export const ChatTopbar = memo(function ChatTopbar(props: ChatTopbarProps): JSX.
         (hs) => {
           const h = hs.find((x) => x.id === hostId);
           if (h !== undefined) setTitleMeta((m) => (m !== null ? { ...m, hostName: h.name, deviceAddr: h.host, deviceState: h.state } : m));
+        },
+        () => undefined,
+      );
+    }
+    // 远程配置镜像新鲜度（D135⑥ staleness 徽标数据拉取）：仅劣态落字段（ok/unpulled 不出徽标,
+    // 端点失败静默=徽标缺省,与卡片其余异步拉取同降级纪律）；typeof 守卫=旧 daemon/测试桩
+    // 缺方法跳过（channelSessions/sunxGroups 同款兼容先例）
+    if (rootRemote && typeof conn.configMirrorState === 'function') {
+      conn.configMirrorState(r0).then(
+        (s) => {
+          if (s.state === 'incomplete' || s.state === 'unavailable') {
+            setTitleMeta((m) => (m !== null ? { ...m, mirrorState: s.state, mirrorDetail: s.state === 'incomplete' ? s.warnings.join('; ') : s.error } : m));
+          }
         },
         () => undefined,
       );

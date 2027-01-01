@@ -7,6 +7,7 @@
  *   后拉，真错误半途即残缺，fail-closed 清残镜回缺席态再上抛（残缺镜像比无镜像危险：mirrorExists
  *   判「已拉」→ 端点惰性重拉永不再触发，缺口永不见）；单文件 512KB 帽、总量 400 文件
  *   帽（配置族面预算，防失控远端树拖垮装配链）；镜像先清后拉（远端删除同步到镜像）。
+ *   每次拉取收尾记账镜像新鲜度状态（RemoteMirrorState——staleness 上屏检出端，R2 新鲜度线）。
  * - write-through：先写远端（sftpWrite 含父目录语义）成功后落镜像——远端写失败整体失败（镜像绝不
  *   先行，spec §3「远端权威」）；unlink-through 同序（远端缺失容忍=幂等删）。
  * - 通道获取走 remoteChannelReadyOf（按需建连，根修口径）；未连=英文错误上屏（§14 daemon
@@ -88,11 +89,34 @@ function ensureMirrorDir(root: string): string {
   return dir;
 }
 
+/** 镜像新鲜度状态（D135⑥ staleness 上屏检出单点）：pullRemoteConfig 收尾记账——建席预拉/端点
+ *  惰性拉全调用面自动覆盖。'ok'=末次拉取完整；'incomplete'=拉取成功但超帽跳档（镜像缺件，
+ *  装配面残缺）；'unavailable'=拉取失败（fail-closed 已清残镜——镜像缺席，装配读面将缺档/惰性
+ *  重拉再失败 502）。进程内存 per-root 单档：GET /config-mirror-state（会话信息卡徽标）与建席
+ *  一次性 notice 的数据源。 */
+export type RemoteMirrorState =
+  | { state: 'ok' }
+  | { state: 'incomplete'; warnings: string[] }
+  | { state: 'unavailable'; error: string };
+
+const mirrorStates = new Map<string, RemoteMirrorState>();
+
+/** 镜像状态读取（端点/建席 notice 消费面）：本地 root 无镜像概念 → undefined */
+export function remoteMirrorStateOf(root: string): RemoteMirrorState | undefined {
+  return isRemoteRoot(root) ? mirrorStates.get(root) : undefined;
+}
+
 /** pull 全量拉（先清后拉）：返回拉取文件相对清单与跳过警告（相对远端根,`/` 分隔）；通道未连/远端
  *  真错误抛出——真错误半途即残缺镜像,fail-closed 清残镜回缺席态再抛（mirrorExists 判据只剩
- *  完整拉取产物,缺口下次读面重拉;见头注错类三分） */
+ *  完整拉取产物,缺口下次读面重拉;见头注错类三分）。收尾记账镜像新鲜度状态（成功=完整/缺件,
+ *  失败=不可用）——staleness 上屏检出端,消费面见 RemoteMirrorState 注 */
 export async function pullRemoteConfig(root: string, opts?: ChannelOpts): Promise<{ files: string[]; warnings: string[] }> {
-  const ch = await channelOf(root, opts?.channel);
+  const ch = await channelOf(root, opts?.channel).catch((e: unknown) => {
+    // 未连失败：镜像未动（既有镜像原样保留——「镜像平面=已存在内容」语义,spec 阶段一新鲜度）,
+    // 状态按不可用记账后上抛（不静默）
+    mirrorStates.set(root, { state: 'unavailable', error: e instanceof Error ? e.message : String(e) });
+    throw e;
+  });
   const base = strictRoot(root);
   const mirror = ensureMirrorDir(root);
   // 先清后拉：远端删除的档同步从镜像消失（全量拉语义）
@@ -106,8 +130,10 @@ export async function pullRemoteConfig(root: string, opts?: ChannelOpts): Promis
     }
   } catch (e) {
     fs.rmSync(mirror, { recursive: true, force: true }); // fail-closed:残镜清壳,惰性重拉闸门复位
+    mirrorStates.set(root, { state: 'unavailable', error: e instanceof Error ? e.message : String(e) });
     throw e;
   }
+  mirrorStates.set(root, warnings.length > 0 ? { state: 'incomplete', warnings } : { state: 'ok' });
   return { files, warnings };
 }
 

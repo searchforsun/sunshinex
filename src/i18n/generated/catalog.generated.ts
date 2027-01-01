@@ -1125,6 +1125,8 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"notice.remote.connecting","params":{},"surface":"notice","text":{"en":"Connecting and authenticating over SSH","zh":"建立 SSH 连接与认证"},"description":{}},
   {"key":"notice.remote.deploying","params":{},"surface":"notice","text":{"en":"Deploying remote server","zh":"部署远程 server"},"description":{}},
   {"key":"notice.remote.downloading","params":{"asset":"string","version":"string"},"surface":"notice","text":{"en":"Downloading Node.js {version} {asset}","zh":"下载 Node.js {version} {asset} 发行包"},"description":{}},
+  {"key":"notice.remote.mirror.incomplete","params":{"detail":"string"},"surface":"notice","text":{"en":"Remote config mirror pulled with skipped files — prompts/skills assembly may be incomplete: {detail}","zh":"远程配置镜像拉取有跳档——提示词/技能装配面可能不完整：{detail}"},"description":{}},
+  {"key":"notice.remote.mirror.unavailable","params":{"reason":"string"},"surface":"notice","text":{"en":"Remote config mirror unavailable — AGENTS.md/skills/prompts assembly may be missing: {reason}","zh":"远程配置镜像不可用——AGENTS.md/技能/提示词装配面可能缺档：{reason}"},"description":{}},
   {"key":"notice.remote.nodeInstalled","params":{"version":"string"},"surface":"notice","text":{"en":"Node.js {version} installed","zh":"Node.js {version} 安装完成"},"description":{}},
   {"key":"notice.remote.probeComplete","params":{"version":"string"},"surface":"notice","text":{"en":"Environment probe complete — node {version}","zh":"环境探测完成,node {version}"},"description":{}},
   {"key":"notice.remote.ready","params":{},"surface":"notice","text":{"en":"Remote environment ready","zh":"远程环境就绪"},"description":{}},
@@ -1606,10 +1608,10 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.codeFont.sfMono","params":{},"surface":"label","text":{"en":"SF Mono","zh":"SF Mono"},"description":{}},
   {"key":"settings.codeFont.sourceCodePro","params":{},"surface":"label","text":{"en":"Source Code Pro","zh":"Source Code Pro"},"description":{}},
   {"key":"settings.codeFont.systemMono","params":{},"surface":"label","text":{"en":"System Mono","zh":"系统等宽"},"description":{}},
-  {"key":"settings.codeFont.ubuntuMono","params":{},"surface":"label","text":{"en":"Ubuntu Mono","zh":"Ubuntu Mono"},"description":{}},
-  {"key":"settings.codeFont.victorMono","params":{},"surface":"label","text":{"en":"Victor Mono","zh":"Victor Mono"},"description":{}},
 ];
 const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
+  {"key":"settings.codeFont.ubuntuMono","params":{},"surface":"label","text":{"en":"Ubuntu Mono","zh":"Ubuntu Mono"},"description":{}},
+  {"key":"settings.codeFont.victorMono","params":{},"surface":"label","text":{"en":"Victor Mono","zh":"Victor Mono"},"description":{}},
   {"key":"settings.codeTheme.crossSuffix.dark","params":{},"surface":"label","text":{"en":"Dark","zh":" 暗色"},"description":{}},
   {"key":"settings.codeTheme.crossSuffix.light","params":{},"surface":"label","text":{"en":"Light","zh":" 亮色"},"description":{}},
   {"key":"settings.createInChat.resolvePrompt","params":{},"surface":"label","text":{"en":"Please look into this error and help me fix it.","zh":"请排查并解决这个报错。"},"description":{}},
@@ -1977,6 +1979,8 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"sidebar.card.copyName","params":{},"surface":"button","text":{"en":"Copy session name","zh":"复制会话名"},"description":{}},
   {"key":"sidebar.card.copyProjectPath","params":{},"surface":"button","text":{"en":"Copy project path","zh":"复制项目地址"},"description":{}},
   {"key":"sidebar.card.copyWorkspacePath","params":{},"surface":"button","text":{"en":"Copy workspace path","zh":"复制工作区路径"},"description":{}},
+  {"key":"sidebar.card.mirror.incomplete","params":{},"surface":"label","text":{"en":"Config mirror incomplete","zh":"配置镜像不完整"},"description":{}},
+  {"key":"sidebar.card.mirror.unavailable","params":{},"surface":"label","text":{"en":"Config mirror unavailable","zh":"配置镜像不可用"},"description":{}},
   {"key":"sidebar.channels.archivedEntry","params":{},"surface":"button","text":{"en":"Archived channels","zh":"归档通道"},"description":{}},
   {"key":"sidebar.channels.settings","params":{},"surface":"button","text":{"en":"Channel settings","zh":"通道设置"},"description":{}},
   {"key":"sidebar.group.collapse","params":{},"surface":"button","text":{"en":"Collapse","zh":"收起"},"description":{}},
@@ -2406,12 +2410,12 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tool.name.browser-generate-locator","params":{},"surface":"label","text":{"en":"Locator","zh":"生成定位器"},"description":{}},
   {"key":"tool.name.browser-get-config","params":{},"surface":"label","text":{"en":"Browser config","zh":"读浏览器配置"},"description":{}},
   {"key":"tool.name.browser-handle-dialog","params":{},"surface":"label","text":{"en":"Handle dialog","zh":"处理对话框"},"description":{}},
+];
+const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tool.name.browser-hide-highlight","params":{},"surface":"label","text":{"en":"Clear highlight","zh":"清高亮"},"description":{}},
   {"key":"tool.name.browser-highlight","params":{},"surface":"label","text":{"en":"Highlight","zh":"高亮元素"},"description":{}},
   {"key":"tool.name.browser-hover","params":{},"surface":"label","text":{"en":"Hover","zh":"悬停"},"description":{}},
   {"key":"tool.name.browser-install","params":{},"surface":"label","text":{"en":"Install browser","zh":"安装浏览器"},"description":{}},
-];
-const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
   {"key":"tool.name.browser-keydown","params":{},"surface":"label","text":{"en":"Key down","zh":"按下"},"description":{}},
   {"key":"tool.name.browser-keyup","params":{},"surface":"label","text":{"en":"Key up","zh":"松开"},"description":{}},
   {"key":"tool.name.browser-localstorage-clear","params":{},"surface":"label","text":{"en":"Clear local storage","zh":"清本地存储"},"description":{}},

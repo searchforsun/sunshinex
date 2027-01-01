@@ -165,11 +165,11 @@ flowchart TB
 - [x] 提示词槽位批三：第六内置种子 `sunshinex:reflect` + Sunx 反向采访建席模板 + Judge 客观证据接缝（2026-12-16 落库）
 - [x] B-P2：`skills install` 集合模式（install/remove/list，2026-12-16 落库）
 - [x] 批后文档登记：提示词策略节与 AGENTS.md §10 七槽三态 timing 已对齐（2026-12-17 技术债轮）
-- [ ] 远程工作区配置面：configRoot 接缝 + 远端镜像 write-through（spec docs/superpowers/specs/2026-12-15-remote-config-plane-design.md；R1 端点+镜像管理器已落，会话装配 configRoot 接线与 R2 全端点读写面待续——登记 D135）
+- [x] 远程工作区配置面：configRoot 接缝 + 远端镜像 write-through（spec docs/superpowers/specs/2026-12-15-remote-config-plane-design.md；R1 装配接线+镜像管理器与 R2 全端点读写面已落，镜像 staleness 上屏（状态记账+会话信息卡徽标+建席一次性 notice）已落——D135 2027-01-02 关账，详见 docs/TECH-DEBT-LOG.md；spec R2 的 mtime 驱动增量重拉轮询不在 D135 面（通道 stat 无 mtime），留座另议）
 
 基线快照（2026-11-29，v0.8.0 发版日）：tsc strict 零报错、主仓全量 1619 例 0 败（另 2 例 win32 符号链接语义平台跳过）+ selfcheck OK、gui 全量 1214 例全绿（含真 daemon e2e）、壳单测 + shell:smoke 双冒烟绿。实施记录见各 plan 执行回写与 reports/。
 
-下一步：扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）。技术债台账 D110–D134 已全数关账（D110 channels 扫描域裁定 2026-12-13 落地,D126 serve 大文件七批/D127 轮询定版/D128 tag 链收口同批闭;D129–D134 架构违规专项 2026-12-14 全清）;在册 D73 大文件回弹伞项留观口径=触线再动刀，D135 远程配置面装配/端点接续（详见 docs/TECH-DEBT-LOG.md）。长任务基准集已于 2026-10-24 落地（6 固定任务），移出待办。
+下一步：扩展生态深化（MCP 三传输生产化收尾 → 技能/子智能体生态沉淀分享）。技术债台账 D110–D134 已全数关账（D110 channels 扫描域裁定 2026-12-13 落地,D126 serve 大文件七批/D127 轮询定版/D128 tag 链收口同批闭;D129–D134 架构违规专项 2026-12-14 全清）;在册 D73 大文件回弹伞项留观口径=触线再动刀，D135 远程配置面装配/端点接续已于 2027-01-02 全账关账（详见 docs/TECH-DEBT-LOG.md）。长任务基准集已于 2026-10-24 落地（6 固定任务），移出待办。
 
 ## 6. 验证策略
 

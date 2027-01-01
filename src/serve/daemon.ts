@@ -52,6 +52,7 @@ import { userConfigDir } from '../config/env';
 import { clearDaemonDiscovery, writeDaemonDiscovery } from '../config/daemon-discovery';
 import { sweepSpecDir } from '../config/spec-dir';
 import * as configHandlers from './config-handlers';
+import * as promptsHandlers from './config-handlers.prompts';
 import * as skillsHandlers from './config-handlers.skills';
 import * as providersHandlers from './config-handlers.providers';
 import * as voiceModelsHandlers from './config-handlers.voice-models';
@@ -113,6 +114,7 @@ import * as remoteHandlers from './remote/handlers';
 import type { RemoteHostsHandlerIo } from './remote/handlers';
 import { isRemoteRoot, parseRemoteRoot } from '../config/root-scheme';
 import { setRemoteChannelEnsureResolver, setRemoteChannelResolver } from './remote-route';
+import { remoteMirrorStateOf } from './remote-config';
 
 export { LOOPBACK_HOST } from './daemon-wire';
 // 壳装配序依赖:桌面壳在 buildModel 前须跑 settings 链(全局 env 块=API key、
@@ -1572,10 +1574,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 提示词槽位面(动态提示词槽位 spec §7,Task 18):清单/单槽回显(builtin 预填源)/
     // 覆盖原子写/恢复默认(删档)——写面 notify 注入镜像 agents-doc 形(watcher 'prompts' 键,
     // suppress+直发;project 通知另担补监听,见 notifyPromptsWrite)
-    { method: 'GET', path: '/prompts', auth: true, run: async (req, res) => configHandlers.handlePromptsList(this.configIo, req, res) },
-    { method: 'GET', path: '/prompts/:id', auth: true, run: async (req, res, p) => configHandlers.handlePromptsGet(this.configIo, req, res, p.id) },
-    { method: 'PUT', path: '/prompts/:id', auth: true, run: (req, res, p) => configHandlers.handlePromptsPut(this.configIo, req, res, p.id, (scope, root) => this.notifyPromptsWrite(scope, root)) },
-    { method: 'DELETE', path: '/prompts/:id', auth: true, run: (req, res, p) => configHandlers.handlePromptsDelete(this.configIo, req, res, p.id, (scope, root) => this.notifyPromptsWrite(scope, root)) },
+    { method: 'GET', path: '/prompts', auth: true, run: async (req, res) => promptsHandlers.handlePromptsList(this.configIo, req, res) },
+    { method: 'GET', path: '/prompts/:id', auth: true, run: async (req, res, p) => promptsHandlers.handlePromptsGet(this.configIo, req, res, p.id) },
+    { method: 'PUT', path: '/prompts/:id', auth: true, run: (req, res, p) => promptsHandlers.handlePromptsPut(this.configIo, req, res, p.id, (scope, root) => this.notifyPromptsWrite(scope, root)) },
+    { method: 'DELETE', path: '/prompts/:id', auth: true, run: (req, res, p) => promptsHandlers.handlePromptsDelete(this.configIo, req, res, p.id, (scope, root) => this.notifyPromptsWrite(scope, root)) },
     // G8c T6 skills/memory-stats 面：三源分组清单（project 五根合并一组/user 全局/learned 工作区锚定；
     // 组内沿装载序去重、跨组不去重——展示面重复 id 保留）+ 主域记忆概览（条数+最近写入，只读零副作用）
     { method: 'GET', path: '/settings/skills', auth: true, run: async (req, res) => skillsHandlers.handleSkillsGet(this.configIo, req, res) },
@@ -1585,6 +1587,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/settings/skills/resolve', auth: true, run: async (req, res) => skillsHandlers.handleSkillResolveGet(this.configIo, req, res) },
     { method: 'POST', path: '/settings/skills/rm', auth: true, run: async (req, res) => skillsHandlers.handleSkillsRemove(this.configIo, req, res) },
     { method: 'GET', path: '/settings/memory-stats', auth: true, run: async (req, res) => this.handleMemoryStatsGet(req, res) },
+    // 远程配置镜像新鲜度状态（R2 staleness 上屏数据端,D135⑥）：GUI 会话信息卡徽标数据源——
+    // pullRemoteConfig 收尾记账单点读取（remote-config 镜像管理器）
+    { method: 'GET', path: '/config-mirror-state', auth: true, run: async (req, res) => this.handleConfigMirrorState(req, res) },
     // 插件面：两级装载清单视图（loadEffectivePlugins 可视化，manifest/启用态/平台/装配
     // 摘要/语义键 config 逐行列示）+ settings 语义键 plugins.<id> 结构化写（含注释/畸形 409 引流
     // raw、原子写；root 在场成功后链重载——plugins 键随 settings 链生效语义）
@@ -1992,6 +1997,19 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     const rootParam = url.searchParams.get('root');
     const sunxDataDir = rootParam !== null && rootParam.length > 0 ? this.sunxDataDirOfRoot(rootParam) : undefined;
     configHandlers.handleMemoryStatsGet(this.configIo, req, res, sunxDataDir);
+  }
+
+  /** 远程配置镜像新鲜度状态（GET /config-mirror-state?root=）：末次拉取结果单点读取
+   *  （remoteMirrorStateOf——pullRemoteConfig 收尾记账）；本 daemon 进程从未拉过=unpulled
+   *  （GUI 不出徽标——状态未知如实不示）；本地 root 无镜像概念 400 */
+  private handleConfigMirrorState(req: http.IncomingMessage, res: http.ServerResponse): void {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const rootParam = url.searchParams.get('root');
+    if (rootParam === null || rootParam === '' || !isRemoteRoot(rootParam)) {
+      this.send(res, 400, { error: 'config mirror state requires a remote root' });
+      return;
+    }
+    this.send(res, 200, remoteMirrorStateOf(rootParam) ?? { state: 'unpulled' });
   }
 
   /** 全局规范写后通知:watcher 抑制(写发生在本进程,防自触回声)+config-changed 直发——

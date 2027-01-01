@@ -8941,6 +8941,22 @@
         "text": "下载 Node.js {version} {asset} 发行包"
       }
     },
+    "notice.remote.mirror.incomplete": {
+      "en": {
+        "text": "Remote config mirror pulled with skipped files — prompts/skills assembly may be incomplete: {detail}"
+      },
+      "zh": {
+        "text": "远程配置镜像拉取有跳档——提示词/技能装配面可能不完整：{detail}"
+      }
+    },
+    "notice.remote.mirror.unavailable": {
+      "en": {
+        "text": "Remote config mirror unavailable — AGENTS.md/skills/prompts assembly may be missing: {reason}"
+      },
+      "zh": {
+        "text": "远程配置镜像不可用——AGENTS.md/技能/提示词装配面可能缺档：{reason}"
+      }
+    },
     "notice.remote.nodeInstalled": {
       "en": {
         "text": "Node.js {version} installed"
@@ -15869,6 +15885,22 @@
       },
       "zh": {
         "text": "复制工作区路径"
+      }
+    },
+    "sidebar.card.mirror.incomplete": {
+      "en": {
+        "text": "Config mirror incomplete"
+      },
+      "zh": {
+        "text": "配置镜像不完整"
+      }
+    },
+    "sidebar.card.mirror.unavailable": {
+      "en": {
+        "text": "Config mirror unavailable"
+      },
+      "zh": {
+        "text": "配置镜像不可用"
       }
     },
     "sidebar.channels.archivedEntry": {

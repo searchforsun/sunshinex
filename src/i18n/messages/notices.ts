@@ -341,6 +341,16 @@ export const noticeMessages = defineMessages({
     surface: 'notice',
     context: 'Remote host connection stage while the Node.js distribution tarball is being downloaded locally before upload; version is the pinned Node.js version and asset the architecture segment (x64/arm64); run row, daemon appends the progress ellipsis to the composed text',
   },
+  'notice.remote.mirror.incomplete': {
+    params: { detail: 'string' },
+    surface: 'notice',
+    context: 'One-time notice pumped into a newly created remote-workspace session when the last config mirror pull succeeded with files skipped over the size cap (mirror incomplete); detail is the skipped relative path list passed through verbatim',
+  },
+  'notice.remote.mirror.unavailable': {
+    params: { reason: 'string' },
+    surface: 'notice',
+    context: 'One-time notice pumped into a newly created remote-workspace session when the last config mirror pull failed (mirror absent — AGENTS.md/skills/prompts assembly surface may miss files); reason is the pull failure passed through verbatim',
+  },
   'notice.remote.nodeInstalled': {
     params: { version: 'string' },
     surface: 'notice',

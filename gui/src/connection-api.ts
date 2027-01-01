@@ -29,6 +29,7 @@ import type {
   PromptView,
   ProviderOpInput,
   ProviderModelTestResult,
+  ConfigMirrorState,
   RemoteHost,
   RemoteHostInput,
   VoiceModelOpInput,
@@ -225,6 +226,9 @@ export interface Connection {
   /** GET /remote/hosts：主机档案全列+池状态投影——T10 契约应答信封 {hosts:[...]}，解包
    *  body.hosts（行形 RemoteHost，state/lastError 随行） */
   remoteHosts(): Promise<RemoteHost[]>;
+  /** GET /config-mirror-state?root=（D135⑥ staleness 上屏数据端）：会话信息卡徽标数据源——
+   *  daemon 末次镜像拉取记账投影;本地 root/缺参 400 抛错(调用面只在远程 root 拉取) */
+  configMirrorState(root: string): Promise<ConfigMirrorState>;
   /** POST /remote/hosts body=RemoteHostInput（全量，id 由 store 生成）：重名 409 {error}/形状
    *  400 {error} 以 HTTP 失败抛错；成功 200 {ok:true,host}（行形同读面，凭据不回显） */
   remoteHostCreate(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;

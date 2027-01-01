@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { Clock, Cloud, Folder, GitBranch, Layers, MessagesSquare, Server } from 'lucide-react';
+import { AlertTriangle, Clock, Cloud, Folder, GitBranch, Layers, MessagesSquare, Server } from 'lucide-react';
 import { msg } from '../../i18n';
 import { shortLocalTime } from '../../ui-util';
 import { isRemoteRoot } from '../../root-scheme';
@@ -23,6 +23,9 @@ export function TitleMetaCard(props: {
     deviceAddr?: string;
     deviceState?: RemoteHostState;
     chatTitle?: string;
+    /** 远程配置镜像新鲜度劣态（D135⑥ staleness 徽标,仅 incomplete/unavailable 在场） */
+    mirrorState?: 'incomplete' | 'unavailable';
+    mirrorDetail?: string;
   } | null;
   readonly isChannelChat: boolean;
   readonly chatId?: string;
@@ -42,6 +45,11 @@ export function TitleMetaCard(props: {
   const stats: string[] = [];
   if (usageOn && m?.runs !== undefined) stats.push(msg('sidebar.session.runs', { runs: m.runs }));
   if (usageOn && m?.steps !== undefined) stats.push(msg('sidebar.session.steps', { steps: m.steps }));
+  // 远程配置镜像新鲜度徽标（D135⑥ staleness 上屏,推荐案=会话信息卡徽标+检出一次性 notice）：
+  // 仅劣态在场;标签先取（msg 直邻字面量,i18n 构建器活键扫描形态）,明细=原生 title 动态原文透传
+  const mirrorBadge = m?.mirrorState === 'incomplete' || m?.mirrorState === 'unavailable'
+    ? { label: m.mirrorState === 'incomplete' ? msg('sidebar.card.mirror.incomplete') : msg('sidebar.card.mirror.unavailable'), detail: m.mirrorDetail }
+    : null;
   const chatId = props.chatId;
   return createPortal(
     <div className="sx-sess-card sx-title-meta-pop" style={{ left: props.pos.x / z, top: props.pos.y / z, width }} onMouseEnter={props.onEnter} onMouseLeave={props.onLeave}>
@@ -83,6 +91,15 @@ export function TitleMetaCard(props: {
             <div className="sx-sess-card-row">
               <Server size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>{m.deviceAddr}</span>
+            </div>
+          )}
+          {mirrorBadge !== null && (
+            <div
+              className="sx-sess-card-row"
+              title={mirrorBadge.detail !== undefined && mirrorBadge.detail !== '' ? mirrorBadge.detail : undefined}
+            >
+              <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>{mirrorBadge.label}</span>
             </div>
           )}
         </>

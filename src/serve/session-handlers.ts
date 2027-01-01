@@ -12,7 +12,7 @@ import { projectSlug } from '../config/data-dir';
 import { readHiddenSlugs } from './workspace-registry';
 import { writeJsonAtomic } from '../catalog/io';
 import { workspaceHiddenFile } from './workspace-handlers';
-import { pullRemoteConfig } from './remote-config';
+import { pullRemoteConfig, remoteMirrorStateOf } from './remote-config';
 import { isRemoteRoot } from '../config/root-scheme';
 import { userNotice } from '../i18n';
 import type { SurfaceRpcBroker } from './surface-rpc';
@@ -998,8 +998,9 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
     ...(isSunx && typeof charterRaw === 'string' ? { charter: charterRaw } : {}),
     ...(isSunx ? { groupId } : {}),
   };
-  // 远程配置面（remote-config-plane 规格 R1）：ssh root 会话创建前惰性拉配置镜像
-  // （configRoot 装配读面）；拉取失败不拦建席（工具面不经镜像,镜像平面=已存在内容,R2 补 staleness 上屏）
+  // 远程配置面（remote-config-plane 规格 R1）：ssh root 会话创建前预拉配置镜像
+  // （configRoot 装配读面）；拉取失败不拦建席（工具面不经镜像,既有镜像原样=已存在内容语义）,
+  // staleness 经 pullRemoteConfig 收尾记账 + 建席后一次性 notice 上屏（下方）
   if (isRemoteRoot(root)) {
     await pullRemoteConfig(root).catch(() => undefined);
   }
@@ -1008,6 +1009,21 @@ export async function handleSessionNew(io: SessionHandlerIo, req: http.IncomingM
   if (!r.ok) {
     io.send(res, 400, { error: r.error.message });
     return;
+  }
+  // 远程配置面 staleness 上屏（R2 新鲜度线检出端,推荐案=会话信息卡徽标+检出一次性 notice,D135⑥）：
+  // 末次拉取不完整/失败 → 新会话一次性 notice（检出即报一次,不随会话期重复;持久态徽标走
+  // GET /config-mirror-state——数据源 pullRemoteConfig 收尾记账）
+  if (isRemoteRoot(root)) {
+    const st = remoteMirrorStateOf(root);
+    if (st !== undefined && st.state !== 'ok') {
+      const session = io.sessions.get(r.value.sessionId);
+      if (session !== undefined) {
+        const n = st.state === 'unavailable'
+          ? userNotice('notice.remote.mirror.unavailable', { reason: st.error })
+          : userNotice('notice.remote.mirror.incomplete', { detail: st.warnings.join('; ') });
+        session.pump({ type: 'notice', text: n.text, i18n: n.i18n, ts: Date.now() });
+      }
+    }
   }
   // 首会话落座=项目分组「创建」时机(「创建项目不要自动在项目分组下创建,
   // 只有真正发送第一个会话时才创建」:创建注册面已自动隐藏,此处从隐藏档摘除让侧栏组出现;

@@ -218,6 +218,16 @@ export interface RemoteHost {
   stages?: Array<{ msg: string; level: 'ok' | 'run' | 'err'; ts: number; i18n?: I18nSidecar }>;
 }
 
+/** 远程配置镜像新鲜度状态(GET /config-mirror-state 应答,D135⑥ staleness 上屏):daemon 末次
+ *  pullRemoteConfig 收尾记账投影——'ok'=末次拉取完整;'incomplete'=超帽跳档(warnings=跳档
+ *  相对路径清单);'unavailable'=拉取失败(error=失败原因透传);'unpulled'=本 daemon 进程
+ *  从未拉过(徽标不出——状态未知如实不示)。会话信息卡徽标数据源 */
+export type ConfigMirrorState =
+  | { state: 'ok' }
+  | { state: 'unpulled' }
+  | { state: 'incomplete'; warnings: string[] }
+  | { state: 'unavailable'; error: string };
+
 /** POST（全量）/PATCH（部分）写面载荷（对齐 serve hostFieldError 形状门）：create 必备
  *  name/host/auth；update 走 Partial——缺省字段不动，keyPath/keyPassphrase/password 显式空串=
  *  清除语义（服务端裁定）；port 1-65535 整数、auth 三值由服务端 400 守卫（文案恒中文） */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { ensureRemoteMirror, mirrorDirFor, pullRemoteConfig, unlinkThrough, writeThrough } from './remote-config';
+import { ensureRemoteMirror, mirrorDirFor, pullRemoteConfig, remoteMirrorStateOf, unlinkThrough, writeThrough } from './remote-config';
 import type { RemoteChannel } from '../types';
 
 /**
@@ -144,6 +144,56 @@ describe('remote-config 镜像管理器', () => {
       files.delete('/usr/local/game/AGENTS.md');
       const r3 = await pullRemoteConfig(root, { channel: fakeChannel(files, writes, unlinks) });
       assert.ok(!r3.files.includes('AGENTS.md'), '顶层缺席=合法跳过');
+    } finally {
+      if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+      else process.env.SUNSHINEX_DATA_DIR = prev;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  test('镜像新鲜度记账(D135⑥ staleness 上屏检出端):ok/incomplete/unavailable 三态+重拉翻正+本地 root undefined', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-data4-'));
+    const prev = process.env.SUNSHINEX_DATA_DIR;
+    process.env.SUNSHINEX_DATA_DIR = dataDir;
+    const writes = new Map<string, string>();
+    const unlinks: string[] = [];
+    try {
+      // 完整拉取 → 'ok'
+      const rootOk = 'ssh://host_test/usr/local/game-st-ok';
+      const filesOk = new Map<string, string>([['/usr/local/game-st-ok/AGENTS.md', '# agents']]);
+      await pullRemoteConfig(rootOk, { channel: fakeChannel(filesOk, writes, unlinks) });
+      assert.deepEqual(remoteMirrorStateOf(rootOk), { state: 'ok' }, '完整拉取=ok');
+      // 超帽跳档 → 'incomplete' 携 warnings
+      const rootInc = 'ssh://host_test/usr/local/game-st-inc';
+      const big = 'x'.repeat(600 * 1024);
+      const filesInc = new Map<string, string>([
+        ['/usr/local/game-st-inc/AGENTS.md', '# agents'],
+        ['/usr/local/game-st-inc/.sunshinex/skills/big/SKILL.md', big],
+      ]);
+      await pullRemoteConfig(rootInc, { channel: fakeChannel(filesInc, writes, unlinks) });
+      const inc = remoteMirrorStateOf(rootInc);
+      assert.ok(inc !== undefined && inc.state === 'incomplete', '超帽跳档=incomplete');
+      assert.ok(inc.state === 'incomplete' && inc.warnings.some((w) => w.includes('.sunshinex/skills/big/SKILL.md')), 'warnings 携跳档相对路径');
+      // 真错误 → 'unavailable' 携原因;修复后重拉翻正 'ok'
+      const rootErr = 'ssh://host_test/usr/local/game-st-err';
+      const filesErr = new Map<string, string>([
+        ['/usr/local/game-st-err/AGENTS.md', '# agents'],
+        ['/usr/local/game-st-err/.sunshinex/prompts/compaction.md', 'pref'],
+      ]);
+      const deny = fakeChannel(filesErr, writes, unlinks, { readdir: (p) => (p === '/usr/local/game-st-err/.sunshinex' ? 'Permission denied' : undefined) });
+      await assert.rejects(() => pullRemoteConfig(rootErr, { channel: deny }), /Permission denied/, '真错误上抛');
+      const err = remoteMirrorStateOf(rootErr);
+      assert.ok(err !== undefined && err.state === 'unavailable', '真错误=unavailable');
+      assert.ok(err.state === 'unavailable' && err.error.includes('Permission denied'), 'error 携失败原因');
+      await pullRemoteConfig(rootErr, { channel: fakeChannel(filesErr, writes, unlinks) });
+      assert.deepEqual(remoteMirrorStateOf(rootErr), { state: 'ok' }, '重拉翻正=ok');
+      // 未连(通道解析失败) → 'unavailable'(镜像未动语义,状态如实记账)
+      const rootDown = 'ssh://host_test/usr/local/game-st-down';
+      await assert.rejects(() => pullRemoteConfig(rootDown), /remote host not connected/, '未连上抛');
+      const down = remoteMirrorStateOf(rootDown);
+      assert.ok(down !== undefined && down.state === 'unavailable' && down.error.includes('remote host not connected'), '未连=unavailable');
+      // 本地 root 无镜像概念 → undefined
+      assert.equal(remoteMirrorStateOf(os.tmpdir()), undefined, '本地 root=undefined');
     } finally {
       if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR;
       else process.env.SUNSHINEX_DATA_DIR = prev;
