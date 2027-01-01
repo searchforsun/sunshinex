@@ -9,38 +9,35 @@ export function isCommandToolEntry(e: KernelEntry): boolean {
 }
 
 // 三面共用 sidecar 通道（P3 Task1）：条目 i18n 旁车在场且 key 已登记词库 → renderNoticeText 出词库值
-// （渲染器解析序单点）；无旁车/key 未登记 → 既有迷你表/原样（零行为变化，旧档兼容面）。
+// （渲染器解析序单点）；无旁车/key 未登记 → /compact 迷你映射兜底，其余原样（零行为变化，旧档兼容面）。
 
 /** 命令执行中文案（静态转录/子智能体面板用完整短语） */
 export function commandRunningText(name: string, i18n?: I18nSidecar): string {
   const bare = name.replace(/^\//, '');
-  return renderNoticeText(bare, i18n, () => {
-    if (name === '/compact') return msg('notice.compact.running');
-    return bare;
-  });
+  const out = renderNoticeText(bare, i18n);
+  if (out !== bare) return out;
+  return name === '/compact' ? msg('notice.compact.running') : bare;
 }
 
 /** 活动行短语（Spinner 按首空格切动词，命令词保持无空格短标签） */
 export function commandActivityLabel(name: string, i18n?: I18nSidecar): string {
   const bare = name.replace(/^\//, '');
-  return renderNoticeText(bare, i18n, () => {
-    if (name === '/compact') return msg('notice.compact.activity');
-    return bare;
-  });
+  const out = renderNoticeText(bare, i18n);
+  if (out !== bare) return out;
+  return name === '/compact' ? msg('notice.compact.activity') : bare;
 }
 
 /** 命令结果回执本地化（daemon 恒英文单语落档，TUI 展示层映射双语；仅 /compact 有固定模式）。
- *  fallback 闭包只服务无旁车旧事件：regex 捕获参数后查词库（与 sidecar 通道同库同值，重复内联 t() 已收口）；
- *  ok 分支未命中原样透传。 */
+ *  无旁车旧事件：regex 捕获参数后查词库（与 sidecar 通道同库同值）；其余原样透传。 */
 export function localizeCommandResultText(name: string, text: string, ok: boolean, i18n?: I18nSidecar): string {
-  return renderNoticeText(text, i18n, (md) => {
-    if (name === '/compact') {
-      if (!ok) return msg('notice.compact.failed', { text: md });
-      const m = /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/.exec(md);
-      if (m !== null) return msg('notice.compact.done', { before: Number(m[1]), after: Number(m[2]) });
-    }
-    return md;
-  });
+  const out = renderNoticeText(text, i18n);
+  if (out !== text) return out;
+  if (name === '/compact') {
+    if (!ok) return msg('notice.compact.failed', { text });
+    const m = /^Context compacted \(ctx (\d+) → (\d+) tokens\)$/.exec(text);
+    if (m !== null) return msg('notice.compact.done', { before: Number(m[1]), after: Number(m[2]) });
+  }
+  return text;
 }
 
 /** 结果文案是否携带压缩回执特征（子面板结果事件不带工具名时的归属判据） */

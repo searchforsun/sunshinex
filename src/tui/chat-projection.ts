@@ -96,12 +96,12 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
       // goalIteration 标记(GUI 渲染 run 行前缀)同理不入 TUI 投影(attach 档空 md 行=噪音)
       if (isQuietNotice(e.md) || e.goalIteration !== undefined) return;
       // 回执级别映射(D82 批D 命令回执入档):warn/error 随档,与恢复面 entriesToChatItems 同源。
-      // 显示面经 renderNoticeText 按语言渲染（P2 BatchA：sidecar 在场→词库值,TUI 无 legacy 表=英文原样兜底）
-      return void ctrl.pushMsg('system', renderNoticeText(e.md, e.i18n, (md) => md), e.level !== undefined ? { level: e.level } : undefined);
+      // 显示面经 renderNoticeText 按语言渲染（P2 BatchA：sidecar 在场→词库值,无旁车=英文原样兜底（spec §5.4））
+      return void ctrl.pushMsg('system', renderNoticeText(e.md, e.i18n), e.level !== undefined ? { level: e.level } : undefined);
     }
     if (e.kind === 'error') {
       // error 固定头经词库键 tui.session.errorLine 渲染：正文经 renderNoticeText（sidecar 在场→词库值,如反应式压缩 error.context.overflow）
-      const body = renderNoticeText(e.md, e.i18n, (md) => md);
+      const body = renderNoticeText(e.md, e.i18n);
       return void ctrl.pushMsg('system', msg('tui.session.errorLine', { body }), { level: 'error' });
     }
     return; // run(状态栏)/assistant·thinking(流式面)/user(submit 本地回显)不入投影

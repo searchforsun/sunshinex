@@ -697,16 +697,16 @@ describe('prependSeed(2026-10-26 三期历史链)', () => {
 });
 
 describe('固定头随语言渲染(2026-11-04 裁定细化:error 告警头/notice 回执头随 GUI 语言)', () => {
-  it('zh 语言:error 前缀翻「错误」;notice 无旁车行原样透出（P4a Task 5 legacy 表清零——固定回执词库化走 sidecar,见下行 sidecar 用例）', () => {
+  it('zh 语言:error 前缀翻「错误」;notice 无旁车行原样透出（固定回执词库化走 sidecar,见下行 sidecar 用例）', () => {
     setLanguage('zh');
     const s = fold([ev('model-start'), ev('error', 'boom'), ev('notice', 'Execution paused')]);
     expect(s.entries[1]).toMatchObject({ kind: 'error', md: '错误: boom' });
     expect(s.entries[2]).toMatchObject({ kind: 'notice', md: 'Execution paused' });
   });
 
-  it('i18n sidecar 随行:live 事件与快照播种条经 mapOne 同一委托,词库键优先于模式表(P2 Task 3)', () => {
+  it('i18n sidecar 随行:live 事件与快照播种条经 mapOne 同一委托,词库键优先(P2 Task 3)', () => {
     setLanguage('zh');
-    // 结构性分歧用例(词库值≠模式表输出):'保存' 胜出即证 sidecar 已线程到 mapOne 且先于模式表
+    // 结构性分歧用例(词库值≠英文原文):'保存' 胜出即证 sidecar 已线程到 mapOne 且先于原文兜底
     const s = fold([{ ...ev('notice', 'Execution paused'), i18n: { key: 'common.action.save' } }]);
     expect(s.entries[0]).toMatchObject({ kind: 'notice', md: '保存' });
     const seeded = seedChatFromSnapshot(

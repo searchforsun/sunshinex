@@ -21,9 +21,9 @@ import type { I18nSidecar, SunxPeerRef } from '../types';
  *  支持集按批扩:重流程分支(/init /goal /plan /skill /kb-index /memory-add /memory-gc /tasks)随
  *  共享化批次逐批入列,GET /commands 消费面置灰判定同步。
  *  回执文案=规范英文单语产出(底层产出语言中立原始语言——agent 动态内容与报错
- *  除外;语言渲染归前端:GUI 固定头模式表 gui/src/i18n-notice.ts、TUI 自身 t()。daemon 语言不再
- *  影响回执;固定回执文案改词库键单点 src/i18n——userNotice 铸造 sidecar 随行(BatchB /memory 族
- *  起),GUI 按条目旁车词库渲染,模式表只作无旁车旧档兜底) */
+ *  除外;语言渲染归前端:GUI/TUI 经 renderNoticeText 按条目 sidecar 词库渲染)。daemon 语言不再
+ *  影响回执;固定回执文案改词库键单点 src/i18n——userNotice 铸造 sidecar 随行,GUI/TUI 按条目
+ *  旁车词库渲染,无旁车旧档显示英文原文(spec §5.4)) */
 
 /** 当前通道支持集(gui 命令面板置灰判定源;随分支移植批扩) */
 export const COMMAND_SUPPORT = ['/status', '/compact', '/context', '/memory', '/memory-rm', '/memory-gc', '/memory-on', '/memory-off', '/archive', '/unarchive', '/delete', '/plan', '/skills-rm', '/init', '/goal', '/scheduler', '/agent-team', '/swarm'] as const;
@@ -139,11 +139,11 @@ export async function runCommand(s: SessionRuntime, line: string, capture?: (tex
   }
 }
 
-/** /context 摘要单点（daemon 恒规范英文产出——GUI i18n-notice 整块镜像逐字消费；标签双语由
- *  渲染层承载）:runCommandBody /context 分支(GUI/TUI 转录面)与通道 commandText（IM 回执面)
+/** /context 摘要单点（daemon 恒规范英文产出——显示面落英文原文，不做整块翻译，spec §5.4）:
+ *  runCommandBody /context 分支(GUI/TUI 转录面)与通道 commandText（IM 回执面)
  *  共用本单点,零第二实现 */
 export function contextBreakdownNotice(s: SessionRuntime): string {
-  const b = sessionContextBreakdown(s.runtime.harness); // 装配单点(D82 批B);紧凑行呈现留本面(GUI i18n 镜像逐字消费)
+  const b = sessionContextBreakdown(s.runtime.harness); // 装配单点(D82 批B);紧凑行呈现留本面(英文原文显示)
   const LABELS: Record<string, string> = {
     stable: 'stable segment',
     instructions: 'instructions',
@@ -182,7 +182,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
   if (cmd === '/status') {
     const snap = s.snapshotResponse();
     // daemon 恒规范英文产出（词库 en 通道=唯一英文来源,text 字节不变）;显示侧本地化=条目 i18n 词库
-    // 旁车（P4a 四件套:running/idle 闭集拆键+未知状态词泛式透传,GUI legacy 表三行撤除）
+    // 旁车（P4a 四件套:running/idle 闭集拆键+未知状态词泛式透传）
     const model = snap.model ?? 'default';
     if (snap.status === 'running') noticeUser('notice.status.sessionRunning', { id: s.id, model, mode: snap.mode });
     else if (snap.status === 'idle') noticeUser('notice.status.sessionIdle', { id: s.id, model, mode: snap.mode });
@@ -210,7 +210,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
 
   if (cmd === '/context') {
     // 上下文构成观测(只读零副作用):不经 assemble、不写链(TUI /context 同形移植)。
-    // 文案单点 contextBreakdownNotice（daemon 恒英文；GUI i18n-notice 模式表/整块映射渲染期本地化）
+    // 文案单点 contextBreakdownNotice（daemon 恒英文；显示面英文原文，spec §5.4）
     notice(contextBreakdownNotice(s));
     return 'ok';
   }
@@ -218,7 +218,7 @@ async function runCommandBody(s: SessionRuntime, line: string, cmd: string, noti
   if (cmd === '/memory') {
     // 持久记忆清单（与 GUI/TUI memory 面同源;TUI memoryList
     // 同源 MemoryStore(root)——root=会话工作区,通道聊天域会话天然按聊天共享）。只读不设 idle 门
-    // §14 daemon 回执恒英文单语（notice 经 pump 入档=写链；中文面按条目 i18n 词库渲染,旧档模式表兜底）
+    // §14 daemon 回执恒英文单语（notice 经 pump 入档=写链；中文面按条目 i18n 词库渲染,无旁车旧档=英文原文）
     const records = new MemoryStore(s.root).list();
     if (records.length === 0) {
       noticeUser('notice.memory.none');

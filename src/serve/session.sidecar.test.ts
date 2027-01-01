@@ -160,9 +160,9 @@ function noticeFrame(frames: DaemonFrame[], prefix: string): { type?: string; te
 
 function assertZhRendering(text: string, i18n: I18nSidecar | undefined, zh: string): void {
   setLanguage('zh');
-  assert.equal(renderNoticeText(text, i18n, (md) => md), zh, 'zh 渲染经 renderNoticeText 命中词库');
+  assert.equal(renderNoticeText(text, i18n), zh, 'zh 渲染经 renderNoticeText 命中词库');
   setLanguage('en');
-  assert.equal(renderNoticeText(text, i18n, (md) => md), text, 'en 渲染=词库 en 通道与铸造英文逐字节同源');
+  assert.equal(renderNoticeText(text, i18n), text, 'en 渲染=词库 en 通道与铸造英文逐字节同源');
 }
 
 test('BatchA approval 回执位点：帧 text 逐字不变 + i18n 旁车正确 + zh 渲染经 renderNoticeText', async () => {
@@ -270,7 +270,7 @@ test('BatchA rewind 文件回退位点（handleBranch 真链）：帧 text 逐�
 // P2 Task 5 BatchB：/memory 回执族端到端（tool-row 双路径试点）——runCommand 真链三面同携：
 // ① 完成 tool-result 事件帧（live 面源）text 逐字不变+i18n 旁车；② 内核 tool 条目（配对归约，
 // Task 1 协议线程）同值旁车；③ 快照 messages（EntryViews CommandEntryView 完成回执面数据源）
-// 同值旁车。zh 渲染经 renderNoticeText 命中词库（GUI 渲染面值另钉 i18n-notice.test BatchB 组）。
+// 同值旁车。zh 渲染经 renderNoticeText 命中词库（GUI 渲染面值另钉 src/i18n/render.test 与 messages.coverage）。
 // ——————————————————————————————————————————————————————————————————————————————
 
 function toolResultFrame(frames: DaemonFrame[], text: string): { type?: string; text?: string; i18n?: I18nSidecar; payload?: Record<string, unknown> } | undefined {
@@ -562,7 +562,7 @@ test('P4a 提交前置中断回执：铸 notice.compact.interrupted 键（sessio
 // P4a Task 2：/plan 回执族（daemon 铸造，七键 canonical=notice.plan.*）。两代表钉端到端三面同携
 //（modeOn 空闲武装 + queued 运行入队——压缩门持锁造 running 态，同 Task 1 提交前置臂通道）；
 // interrupted 铸造点=interruptedNotice /plan 专列（emitInterrupted 中断通道，键值另钉
-// messages.coverage 与 GUI i18n-notice 组）。帧 text 与现行英文串逐字节一致是本组硬约束。
+// messages.coverage 与 src/i18n/render.test）。帧 text 与现行英文串逐字节一致是本组硬约束。
 // ——————————————————————————————————————————————————————————————————————————————
 
 test('P4a /plan 武装回执：Plan mode on 帧 text 逐字不变 + notice.plan.modeOn 旁车三面同携', async () => {
@@ -636,7 +636,7 @@ test('P4a /plan 运行入队回执：Queued 帧 text 逐字不变 + notice.plan.
 // tool-result 事件帧→内核条目/快照）。真链驱动：ScriptedAdapter 出牌 exit_plan→挂起表
 // plan-approval→resolvePendingPlanApproval(full-access)→executor 恢复回喂。硬约束：帧 text 与
 // 现行英文串逐字节一致（steering 内容模型可见零变化）+链行观察文本零 i18n 键（旁车不进模型视图，
-// 前缀缓存不击穿）。键值渲染面另钉 messages.coverage 与 GUI i18n-notice 组。
+// 前缀缓存不击穿）。键值渲染面另钉 messages.coverage 与 src/i18n/render.test。
 // ——————————————————————————————————————————————————————————————————————————————
 
 test('P4a exit_plan 批准回执：帧 text 逐字不变 + notice.plan.approvedFullAccess 旁车三面同携 + 链行零旁车', async () => {
@@ -680,7 +680,7 @@ test('P4a exit_plan 批准回执：帧 text 逐字不变 + notice.plan.approvedF
 // 三面同携：archive done（档在座直跑）/ status running（压缩门持锁造 running 态——同 Task 2 通道）/
 // delete done（真删域内档）。interrupted 泛式改 userNotice 铸造（interruptedNotice 非 /plan 分支，
 // emitInterrupted 条件展开携行）；家族其余键锚钉 session-commands.test（stub rt 事件收集），键值双语
-// 钉 messages.coverage 与 GUI i18n-notice 组。帧 text 与现行英文串逐字节一致是本组硬约束。
+// 钉 messages.coverage 与 src/i18n/render.test。帧 text 与现行英文串逐字节一致是本组硬约束。
 // ——————————————————————————————————————————————————————————————————————————————
 
 /** withRuntime 会话挂档样板：SessionJournal 直构落 SUNSHINEX_DATA_DIR 重定向域（createSessionIn 同形） */

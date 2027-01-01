@@ -549,8 +549,8 @@ export async function compactSessionChain(
 }
 
 /** 会话 /context 装配单点（D82 批B:双面 11 字段内联装配收编——分段/压缩块/链/窗口分母与
- *  buildMessages 消息面同构）。呈现双形态留各自面（TUI 宽度对齐表双语/daemon 紧凑行——后者被
- *  GUI i18n-notice 逐行镜像逐字消费,格式动即碎镜像,D41「布局语义真不同」判例） */
+ *  buildMessages 消息面同构）。呈现双形态留各自面（TUI 宽度对齐表双语/daemon 紧凑行——后者
+ *  显示面落英文原文,不做整块翻译,D41「布局语义真不同」判例） */
 export function sessionContextBreakdown(harness: { context: ContextManager; stableSegment(): string; model: ModelAdapter }): ContextBreakdown {
   const ctx = harness.context;
   const parts = ctx.snapshotPartsView();

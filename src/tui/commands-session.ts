@@ -115,7 +115,7 @@ export function resumeLatest(ctrl: SessionController): void {
  *  assistant 终态 md 现渲 ANSI;thinking 折叠摘要行(closeLiveBlock 同形,detail 保全文);
  *  tool call+result 两件(toolCallLine(name,input)/结果全文,CC 配对同形);notice/error→system 行
  *  (error 带 `Error: ` 前缀与 live 同形;安静 notice 同 live 臂不渲染;正文经 sidecar 渲染器——
- *  sidecar 在场→词库值,TUI 无 legacy 表未迁移事件英文原样);run 跳过(状态栏承载)。seq 重建自 1。
+ *  sidecar 在场→词库值,无旁车旧事件英文原样);run 跳过(状态栏承载)。seq 重建自 1。
  *  meta 显式注入(P2 Task 1 去单例):调用方传 ctrl.runtime.toolDisplay(缺省回落进程级兜底表) */
 export function entriesToChatItems(entries: readonly KernelEntry[], mdWidth: () => number, meta?: Readonly<Record<string, ToolDisplayMeta>>): ChatItem[] {
   const items: ChatItem[] = [];
@@ -160,7 +160,7 @@ export function entriesToChatItems(entries: readonly KernelEntry[], mdWidth: () 
     if (e.kind === 'error') {
       // P10 前缀归渲染词汇且双语对齐 live 面(内核 md=裸文本);正文经 sidecar 渲染器
       // (P3 恢复面收口,与 live 臂 chat-projection 同构——sidecar 在场→词库值,无旁车英文原样)
-      const body = renderNoticeText(e.md, e.i18n, (md) => md);
+      const body = renderNoticeText(e.md, e.i18n);
       items.push({ role: 'system', level: 'error', text: msg('tui.session.errorLine', { body }), ts: e.ts, seq });
       continue;
     }
@@ -168,8 +168,8 @@ export function entriesToChatItems(entries: readonly KernelEntry[], mdWidth: () 
       // P10 显示裁定单点(isQuietNotice):机制回执行恢复面同样不渲染——live 臂与 GUI 同源过滤,双端行数一致
       if (isQuietNotice(e.md)) continue;
       // 回执级别映射(D82 批D):warn/error 随档,与 live 臂同源;正文经 sidecar 渲染器
-      // (P3 恢复面收口:TUI 无 legacy 表,未迁移事件英文原样=现状)
-      items.push({ role: 'system', text: renderNoticeText(e.md, e.i18n, (md) => md), ts: e.ts, seq, ...(e.level !== undefined ? { level: e.level } : {}) });
+      // (P3 恢复面收口:无旁车旧事件英文原样=spec §5.4 既定)
+      items.push({ role: 'system', text: renderNoticeText(e.md, e.i18n), ts: e.ts, seq, ...(e.level !== undefined ? { level: e.level } : {}) });
     }
     // run:跳过(轮统计由状态栏/旁车 meta 承载,静态区无 run 行形态)
   }

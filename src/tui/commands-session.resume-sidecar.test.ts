@@ -7,7 +7,7 @@ import type { KernelEntry } from '../session/entry';
 import type { I18nSidecar } from '../types';
 
 // P3 Task1 恢复面收口（P2 遗留）：entriesToChatItems 三臂（notice/error/斜杠命令）接 renderNoticeText
-// ——sidecar 命中词库按当前语言渲染；无旁车/未迁移事件英文原样=现状（TUI 无 legacy 表）。
+// ——sidecar 命中词库按当前语言渲染；无旁车/未迁移事件英文原样（spec §5.4）。
 // /compact 族键入词库（notice.compact.*），命令回执通道 sidecar 命中词库优先、否则落既有迷你表（零行为变化）。
 
 const TS = 1760000000000;

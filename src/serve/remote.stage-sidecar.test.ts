@@ -1,10 +1,10 @@
 // P4a Task 5：群控制回执 + 远程 stages 的 sidecar 旁车（HTTP 增量字段）端到端钉。
 // 两通道均非 pump 事件面，走「结构化行 + i18n 增量字段」：
 // ① 群控制（runGroupControl）→ 房间命令行 RoomMsgLine.i18n → GET /sunx/groups/:id/messages →
-//    GUI 群视图 localizeNotice(md, msg.i18n)——本测钉 mint 形（text=词库 en 通道串逐字+i18n 深）
+//    GUI 群视图 renderNoticeText(md, msg.i18n)——本测钉 mint 形（text=词库 en 通道串逐字+i18n 深）
 //    与房间行往返（appendRoomCommand → readRoom 深等存活；旧形态零 i18n 键）；
 // ② 远程阶段（deployer/connection-pool）→ RemoteTestStage.i18n → stateOf → hostView →
-//    GET /remote/hosts JSON → GUI RemoteHostsPane localizeNoticeProgress——本测钉 deployer
+//    GET /remote/hosts JSON → GUI RemoteHostsPane renderNoticeProgress——本测钉 deployer
 //    全链逐阶段行（进行中 run 行=词库 en 串+进度省略号后缀；ok/终态行=词库 en 串逐字）+
 //    HTTP host list 投影面 i18n 增量字段透传。zh 渲染经 renderNoticeText 命中词库。
 import { test } from 'node:test';
@@ -33,14 +33,14 @@ test.after(() => {
   fs.rmSync(sunxRoot, { recursive: true, force: true });
 });
 
-/** zh 渲染断言（sidecar 优先,legacy 注入原样透传——legacy 表已清零,词库通道即唯一映射面） */
+/** zh 渲染断言（sidecar 命中词库；词库通道即唯一映射面） */
 function assertZhRendering(text: string, i18n: I18nSidecar | undefined, zh: string): void {
   const prev = getLanguage();
   try {
     setLanguage('zh');
-    assert.equal(renderNoticeText(text, i18n, (md) => md), zh, 'zh 渲染经 renderNoticeText 命中词库');
+    assert.equal(renderNoticeText(text, i18n), zh, 'zh 渲染经 renderNoticeText 命中词库');
     setLanguage('en');
-    assert.equal(renderNoticeText(text, i18n, (md) => md), text, 'en 渲染=词库 en 通道与铸造英文逐字节同源');
+    assert.equal(renderNoticeText(text, i18n), text, 'en 渲染=词库 en 通道与铸造英文逐字节同源');
   } finally {
     setLanguage(prev);
   }
@@ -213,7 +213,7 @@ test('远程阶段 mint（首装链）：deploying run 行=词库 en 串+进度�
     const deploying = rowOf(cap.rows, /^Deploying remote server...$/);
     assert.equal(deploying.level, 'run');
     assert.deepEqual(deploying.i18n, { key: 'notice.remote.deploying' }, 'deploying 无参铸造零 params 字段');
-    // 进行中行=词库基形+显示层省略号:两态同键同值（GUI localizeNoticeProgress 按原始行尾态补回）
+    // 进行中行=词库基形+显示层省略号:两态同键同值（GUI renderNoticeProgress 按原始行尾态补回）
     assertZhRendering('Deploying remote server', deploying.i18n, '部署远程 server');
   } finally {
     fx.cleanup();
@@ -247,7 +247,7 @@ test('远程阶段 mint（自动安装链,含参数代表 downloading）：逐�
     const downloading = rowOf(cap.rows, /^Downloading Node\.js v22\.14\.0 x64\.\.\.$/);
     assert.equal(downloading.level, 'run');
     assert.deepEqual(downloading.i18n, { key: 'notice.remote.downloading', params: { version: 'v22.14.0', asset: 'x64' } }, 'downloading 双参数旁车值正确');
-    // 进度省略号属显示层补回（GUI localizeNoticeProgress）——renderNoticeText 解析序只出词库基形,
+    // 进度省略号属显示层补回（GUI renderNoticeProgress）——renderNoticeText 解析序只出词库基形,
     // 进行(run 行原始带 …)/收口(剥尾)两态同键同值,en 门=词库 en 通道与铸造英文逐字节同源
     assertZhRendering('Downloading Node.js v22.14.0 x64', downloading.i18n, '下载 Node.js v22.14.0 x64 发行包');
     const uploading = rowOf(cap.rows, /^Uploading to remote host...$/);

@@ -13,7 +13,7 @@
  * 守卫② gui/src 裸双语字面量扫描：扫 gui/src 非 test 源里双侧为字符串字面量的
  *   `{ en: '…', zh: '…' }` 对象（词库取值构造形态如 `{ en: texts?.text.en ?? key, … }` 及带
  *   插值模板串不算）。阈值 = GUI_LITERAL_BASELINE（只许降不许升；基线 0 = 任何新增即红）。
- *   CTX_LABELS 类 [en, zh] 元组不在 { en, zh } 字面量形态内（i18n-notice.ts 整文件 P5 退役）。
+ *   [en, zh] 数组元组等非对象字面量形态不在扫描面内。
  *
  * 导出供测试与 sweep --check 消费：BANNED_TERMS / BANNED_EXEMPTIONS / GUI_LITERAL_BASELINE /
  *   scanLocaleBannedTerms(repoRoot) / scanGuiBilingualLiterals(repoRoot) / runGuards(repoRoot)。

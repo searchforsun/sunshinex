@@ -26,7 +26,7 @@ import { emitError, emitJson } from './json-out';
  *  localized=按当前语言的词库渲染（人类面；进程语言装配后恒定，调用时求值） */
 function keyTexts(key: MessageKey, params?: Readonly<Record<string, string | number>>): { text: string; localized: string } {
   const notice = userNotice(key, params);
-  return { text: notice.text, localized: renderNoticeText(notice.text, notice.i18n, (text) => text) };
+  return { text: notice.text, localized: renderNoticeText(notice.text, notice.i18n) };
 }
 
 /** skills install/remove 结构化错误：messageEn=词库 en 通道规范串（JSON 面恒英文 + 闭集 code），

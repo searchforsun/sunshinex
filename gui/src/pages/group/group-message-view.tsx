@@ -1,8 +1,7 @@
 import { Fragment, memo, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
 import { CornerUpLeft, Users } from 'lucide-react';
-import { msg } from '../../i18n';
-import { localizeNotice } from '../../i18n-notice';
+import { msg, renderNoticeText } from '../../i18n';
 import { isGroupChatId } from '../../group-contract';
 import { SunxIcon } from '../../sunx-icon';
 import { RefTokenChip, hasMentionTokens, renderMentionSpans, splitBrowserFences } from '../chat/mention';
@@ -331,8 +330,8 @@ export const GroupMessageRow = memo(function GroupMessageRow({ msg, quoted, acti
     ? (md: string) => (
       <div className="entry-md">
         <div className="entry-md-body">
-          {/* 成员回执/系统行随 GUI 语言渲染：localizeNotice 旁车优先（群控制回执行携 i18n）/legacy 兜底 */}
-          <MarkdownCached md={localizeNotice(md, msg.i18n)} components={mdComponentsPlain} />
+          {/* 成员回执/系统行随 GUI 语言渲染：renderNoticeText 旁车优先（群控制回执行携 i18n），无旁车=英文原文显示 */}
+          <MarkdownCached md={renderNoticeText(md, msg.i18n)} components={mdComponentsPlain} />
         </div>
       </div>
     )

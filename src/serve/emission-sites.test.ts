@@ -169,7 +169,7 @@ const ALLOW_EVENT_SITES: Readonly<Record<string, number>> = {
   'src/harness/external-agents/acp/updates.ts': 3, // ACP plan 更新动态正文（planText/content 来自外部智能体）。注：acp.elicitation.completed 与 acp.session.exited 两模板已铸 sidecar（dev1 合并补迁）
 };
 const ALLOW_CAPTURE_SITES: Readonly<Record<string, number>> = {
-  'src/serve/session-commands.ts': 1, // /context 整块回执直文捕获（整块映射=contextBlockZh 单点,无词库键;其余全部已迁 noticeUser 铸造——/compact 两位点 Task 1、/plan 五位点 Task 2、/status 三分支+archive 八位点+skills-rm 三位点+群/删除族 Task 4）
+  'src/serve/session-commands.ts': 1, // /context 整块回执直文捕获（无词库键，显示面落英文原文；其余全部已迁 noticeUser 铸造——/compact 两位点 Task 1、/plan 五位点 Task 2、/status 三分支+archive 八位点+skills-rm 三位点+群/删除族 Task 4）
 };
 const ALLOW_EMIT_SITES: Readonly<Record<string, number>> = {
   'src/harness/reactor.ts': 1, // 模型失败动态 errMsg error（动态正文透传；同文件 :554 上下文超限已迁 sidecar rider 不入表）

@@ -1,12 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getLanguage, setLanguage } from './index';
-import { renderNoticeText, userNotice } from './render';
-
-/** legacy 未命中（返回原样）：解析序末端英文原文兜底的观察面 */
-const identityLegacy = (md: string): string => md;
-/** legacy 命中标记：断言走了 legacy 通道而非词库 */
-const taggedLegacy = (md: string): string => `legacy:${md}`;
+import { renderNoticeProgress, renderNoticeText, userNotice } from './render';
 
 test('userNotice: canonical English text interpolates the en locale entry, language-independent', () => {
   const prev = getLanguage();
@@ -29,12 +24,12 @@ test('renderNoticeText: sidecar hit renders in current language, evaluated at ca
     const n = userNotice('error.channel.duplicate', { name: 'Ops' });
     setLanguage('en');
     assert.equal(
-      renderNoticeText(n.text, n.i18n, taggedLegacy),
+      renderNoticeText(n.text, n.i18n),
       'A channel named "Ops" already exists. Edit the existing channel or choose another name.',
     );
     setLanguage('zh'); // 同一 sidecar 切语言即时生效 = 调用时求值
     assert.equal(
-      renderNoticeText(n.text, n.i18n, taggedLegacy),
+      renderNoticeText(n.text, n.i18n),
       '已有名为「Ops」的通道。请编辑已有通道，或换一个名称。',
     );
   } finally {
@@ -42,18 +37,18 @@ test('renderNoticeText: sidecar hit renders in current language, evaluated at ca
   }
 });
 
-test('renderNoticeText: key not in catalog falls back to legacy rendering', () => {
+test('renderNoticeText: key not in catalog returns the original text', () => {
   const text = 'raw english text';
-  assert.equal(renderNoticeText(text, { key: 'no.such.key' }, taggedLegacy), 'legacy:raw english text');
+  assert.equal(renderNoticeText(text, { key: 'no.such.key' }), 'raw english text');
 });
 
-test('renderNoticeText: missing sidecar falls back to legacy rendering', () => {
-  assert.equal(renderNoticeText('raw english text', undefined, taggedLegacy), 'legacy:raw english text');
+test('renderNoticeText: missing sidecar returns the original text', () => {
+  assert.equal(renderNoticeText('raw english text', undefined), 'raw english text');
 });
 
-test('renderNoticeText: legacy miss returns the English original untouched', () => {
+test('renderNoticeText: sidecar hit at en returns the English canonical original', () => {
   const n = userNotice('common.action.save');
-  assert.equal(renderNoticeText(n.text, n.i18n, identityLegacy), 'Save');
+  assert.equal(renderNoticeText(n.text, n.i18n), 'Save');
 });
 
 test('userNotice/renderNoticeText: number and string params both interpolate', () => {
@@ -67,11 +62,28 @@ test('userNotice/renderNoticeText: number and string params both interpolate', (
       'A channel named "运维" already exists. Edit the existing channel or choose another name.',
     );
     setLanguage('zh');
-    assert.equal(renderNoticeText(count.text, count.i18n, identityLegacy), '已清理 3 条排队消息');
+    assert.equal(renderNoticeText(count.text, count.i18n), '已清理 3 条排队消息');
     assert.equal(
-      renderNoticeText(name.text, name.i18n, identityLegacy),
+      renderNoticeText(name.text, name.i18n),
       '已有名为「运维」的通道。请编辑已有通道，或换一个名称。',
     );
+  } finally {
+    setLanguage(prev);
+  }
+});
+
+test('renderNoticeProgress: restores the trailing ellipsis when the rendered value drops it', () => {
+  const prev = getLanguage();
+  try {
+    const n = userNotice('notice.remote.connecting');
+    assert.equal(n.text, 'Connecting and authenticating over SSH');
+    setLanguage('zh');
+    assert.equal(renderNoticeProgress(`${n.text}...`, n.i18n), '建立 SSH 连接与认证...');
+    assert.equal(renderNoticeProgress(n.text, n.i18n), '建立 SSH 连接与认证');
+    setLanguage('en');
+    assert.equal(renderNoticeProgress(`${n.text}...`, n.i18n), 'Connecting and authenticating over SSH...');
+    assert.equal(renderNoticeProgress('raw english text...', undefined), 'raw english text...');
+    assert.equal(renderNoticeProgress('raw english text...', { key: 'no.such.key' }), 'raw english text...');
   } finally {
     setLanguage(prev);
   }

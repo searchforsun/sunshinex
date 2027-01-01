@@ -1,10 +1,10 @@
 /**
- * daemon 产出侧通知渲染器（spec 2026-12-26 P2 Task 2 / AGENTS.md §14 外观线）：
+ * daemon 产出侧通知渲染器（spec 2026-12-25 §5.3 / AGENTS.md §14 外观线）：
  * - userNotice：daemon 语言无关地铸出「英文规范串 + 结构化 sidecar」——正文恒取词库 en 通道
  *   （en locale 值即唯一英文来源，与写链文本零漂移），显示层经 renderNoticeText 按当前语言本地化；
  * - renderNoticeText：解析序单点——sidecar 命中词库→msg(key, params)（当前语言，调用时求值）；
- *   key 不在词库或无 sidecar→legacy(text)；legacy 未命中返回原样即英文原文兜底。
- *   渲染器只做解析序，legacy 表由调用方注入（本模块对 legacy 语义零知识，不 import gui/）。
+ *   key 不在词库或无 sidecar→英文原文 text 兜底（运行时安全网，spec §5.3）；
+ * - renderNoticeProgress：进行中行渲染——sidecar 渲染后按原始行尾态补回省略号。
  * 仅用于界面外观；提示词与写链文案恒英文单语，不走本模块（AGENTS.md §14）。
  */
 import type { I18nSidecar } from '../types';
@@ -27,14 +27,18 @@ export function userNotice(
  *  sidecar.params 为 wire 形态（string|number 记录），编译期参数校验在 userNotice 铸造侧由 MessageKey 键入承担 */
 type WireMsgFn = (key: MessageKey, params?: Readonly<Record<string, string | number>>) => string;
 
-export function renderNoticeText(
-  text: string,
-  i18n: I18nSidecar | undefined,
-  legacy: (md: string) => string,
-): string {
-  if (i18n === undefined) return legacy(text);
-  if (!Object.prototype.hasOwnProperty.call(MESSAGES, i18n.key)) return legacy(text);
+export function renderNoticeText(text: string, i18n: I18nSidecar | undefined): string {
+  if (i18n === undefined) return text;
+  if (!Object.prototype.hasOwnProperty.call(MESSAGES, i18n.key)) return text;
   return (msg as WireMsgFn)(i18n.key as MessageKey, i18n.params);
+}
+
+/** 远程阶段行渲染（RemoteHostsPane 台账单点消费）：sidecar 本地化 + 进行中省略号按原始行尾态补回。
+ *  词库模板不含省略号（键=进行/收口两态共用一键，daemon 推进收口时对原始行原地剥尾），省略号属
+ *  进行态呈现不入键——原始行尾带 '...' 且本地化结果未带时补回（en 透传形态已带省略号则不重复）。 */
+export function renderNoticeProgress(text: string, i18n?: I18nSidecar): string {
+  const out = renderNoticeText(text, i18n);
+  return text.endsWith('...') && !out.endsWith('...') ? `${out}...` : out;
 }
 
 // msg 于调用点就地取引用（勿提为模块级 const）：本模块与 ./index 循环依赖（index 转出

@@ -7,7 +7,7 @@ import { join } from 'node:path';
  * U+2026 字形随界面字体回退——预设字体缺该字形时落 CJK 字体，渲染成全宽居中点（···）。
  * 用户可见省略号一律写 ASCII 三点「...」（基线对齐、跨字体确定），注释与显示串同口径，
  * 本守卫按源文件全量扫描零容忍。daemon→GUI 展示串（deployer 阶段/ask Other 项等）经
- * i18n-notice.test 防脱节锚覆盖。
+ * 词库渲染（renderNoticeText/renderNoticeProgress）覆盖。
  */
 function walk(dir: string, out: string[]): void {
   for (const e of readdirSync(dir)) {

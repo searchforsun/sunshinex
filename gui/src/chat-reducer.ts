@@ -1,8 +1,7 @@
 import type { SessionEvent, SurfaceActionPayload, ToolUiRef, TurnFileChange, Artifact, ModelRetryPayload, I18nSidecar } from '../../src/types';
 import { artifactKey } from '../../src/types';
 import { applySeed, applySubagentEvent, initialKernelState, isQuietNotice, type KernelEntry, type KernelState, type WakeRef } from '../../src/session/entry';
-import { localizeNotice } from './i18n-notice';
-import { getLanguage, msg } from './i18n';
+import { getLanguage, msg, renderNoticeText } from './i18n';
 
 /**
  * G3 chat 投影 → P4 内核视图层(session-kernel spec §6 P4):本模块=「同一内核 reducer(applyEvent
@@ -55,7 +54,7 @@ export interface ChatEntry {
   input?: Record<string, unknown>;
   result?: { text: string; ok: boolean; full?: string };
   /** tool 条回执旁车(P2 BatchB:/memory 族试点——tool-result 事件与内核条目同携,Task 1 协议
-   *  线程;CommandEntryView 完成回执面 localizeNotice 词库渲染数据源;旧档无此字段=模式表兜底) */
+   *  线程;CommandEntryView 完成回执面 renderNoticeText 词库渲染数据源;旧档无此字段=英文原文显示) */
   i18n?: I18nSidecar;
   /** G14.63 run 专用:轮起点基线(会话累计 steps/tokens)——运行状态行「本轮」口径的减数 */
   stepsBase?: number;
@@ -187,7 +186,7 @@ export interface SnapshotTranscriptEntry {
   /** notice:目标迭代起始行标记（内核条目直序列化——快照/回放同字段;显示归 run 行前缀,本条不显示） */
   goalIteration?: { goalId: string; round: number; startedAt?: number; kind?: 'adjust' | 'resume' };
   /** notice/error/tool-result:i18n 旁车(内核条目直序列化,P2 Task 1 起随档)——mapOne 委托
-   *  localizeNotice 词库渲染的数据源;旧档无此字段=纯模式表兜底 */
+   *  renderNoticeText 词库渲染的数据源;旧档无此字段=英文原文显示（spec §5.4） */
   i18n?: I18nSidecar;
   meta?: {
     seconds?: number;
@@ -249,11 +248,11 @@ function mapOne(e: KernelEntry, open: boolean, base: { steps: number; tokens: nu
     }
     // P11 渲染中立条目:user md 内核写面恒裸文(v3),直透零归一(与 TUI restore 同向);error 补
     // `Error: ` 前缀(前缀归渲染面——与 TUI live/restore 同形)
-    // 固定头渲染面本地化:notice/error 正文走 localizeNotice 单点(i18n-notice——sidecar
-    // 优先/模式表兜底,动态内容捕获组透传;e.i18n 旁车随内核条目,live 归约与快照播种两源同达;
+    // 固定头渲染面本地化:notice/error 正文走 renderNoticeText 单点(sidecar 命中→词库值,
+    // 无旁车/未知 key→英文原文;e.i18n 旁车随内核条目,live 归约与快照播种两源同达;
     // error 面自 P2 BatchA 起消费 sidecar——如 error.context.overflow 反应式压缩提示);
     // error 固定告警头 `Error: ` 随 GUI 语言
-    const md = e.kind === 'notice' ? localizeNotice(e.md, e.i18n) : e.kind === 'error' ? `${msg('chat.transcript.errorHeader')}: ${localizeNotice(e.md, e.i18n)}` : e.md;
+    const md = e.kind === 'notice' ? renderNoticeText(e.md, e.i18n) : e.kind === 'error' ? `${msg('chat.transcript.errorHeader')}: ${renderNoticeText(e.md, e.i18n)}` : e.md;
     const view: ChatEntry = {
       key: `k${e.seq}`,
       kind: e.kind,

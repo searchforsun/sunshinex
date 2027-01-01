@@ -77,7 +77,6 @@ const SRC_ROOT_FILES = [
  *  message instead of a miss. */
 const OUT_OF_DOMAIN = new Set([
   'gui/src/i18n.ts',
-  'gui/src/i18n-notice.ts',
   'src/i18n/index.ts',
   'src/i18n/validate.ts',
   'src/i18n/format.ts',

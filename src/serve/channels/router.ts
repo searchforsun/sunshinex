@@ -489,7 +489,7 @@ export class ChannelRouter {
     try {
       const r = await this.deps.commandText(rt, line);
       // 旁车就地渲染（IM 平台无渲染层）：sidecar 命中词库→当前语言值；缺席/未登记键→英文原样（旧形态零变化）
-      const text = r !== undefined ? renderNoticeText(r.text, r.i18n, (md) => md) : undefined;
+      const text = r !== undefined ? renderNoticeText(r.text, r.i18n) : undefined;
       await this.deps.ack(msg, text !== undefined && text !== '' ? text : '该命令未执行成功，请稍后重试。');
     } catch {
       await this.deps.ack(msg, '执行失败，请稍后重试。');

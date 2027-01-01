@@ -4,8 +4,7 @@ import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, s
 import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
 import { iterationName, openGoalTab } from '../../goal-focus';
 import { AgentLogo } from '../../components/agent-logo';
-import { getLanguage, msg } from '../../i18n';
-import { localizeNotice } from '../../i18n-notice';
+import { getLanguage, msg, renderNoticeText } from '../../i18n';
 import { commandRunningLabel } from './ToolEntry';
 import { messageTimeMs } from '../../ui-util';
 import type { Connection } from '../../connection';
@@ -360,7 +359,7 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
   if (name === '/goal') return <></>; // 目标模式状态由顶部目标条+目标页签承载，命令行提示行不刷屏
   const done = entry.result !== undefined;
   const failed = done && entry.result?.ok === false;
-  const text = done ? localizeNotice(entry.result?.text ?? '', entry.i18n) : commandRunningLabel(name); // 运行态由波纹承载,不加 ...;旁车随条目(P2 BatchB:/memory 族),旧档无旁车=模式表兜底
+  const text = done ? renderNoticeText(entry.result?.text ?? '', entry.i18n) : commandRunningLabel(name); // 运行态由波纹承载,不加 ...;旁车随条目(P2 BatchB:/memory 族),旧档无旁车=英文原文显示
   // 统一样式语言(「不要 ✓;成功=灰色叹号系统提示,失败=红色叹号+背景框」):
   // 成功/运行中=entry-notice(Info 灰);失败=entry-error(AlertCircle err 色+err 底框,与 error 条同款)
   return (

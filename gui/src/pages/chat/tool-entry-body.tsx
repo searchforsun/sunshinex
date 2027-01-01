@@ -2,8 +2,7 @@ import { RunSpinner } from '../../components/run-spinner';
 import { Check, ArrowRight, Copy } from 'lucide-react';
 import { TipButton } from './RunFooter';
 import { useCopyFeedback } from '../../use-copy-feedback';
-import { msg } from '../../i18n';
-import { localizeNotice } from '../../i18n-notice';
+import { msg, renderNoticeText } from '../../i18n';
 import { isGroupChatId } from '../../group-contract';
 import { highlightCommand, stripAnsi } from '../../highlight';
 import { openExternalUrl } from '../../ui-util';
@@ -228,7 +227,7 @@ export function ToolEntryBody({
                 {msg('plan.action.openFile')}
               </span>
             ) : null}
-            {planExecuting ? msg('tool.body.awaitingDecision') : fullResult !== '' ? localizeNotice(stripAnsi(fullResult), entry.i18n) : ''}
+            {planExecuting ? msg('tool.body.awaitingDecision') : fullResult !== '' ? renderNoticeText(stripAnsi(fullResult), entry.i18n) : ''}
           </span>
         </div>
       </div>

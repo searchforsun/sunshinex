@@ -244,7 +244,7 @@ describe('RemoteHostsPane(设置页远程主机管理面;Task 13)', () => {
     const msgs = [...list.querySelectorAll('.sx-remote-stage-msg')].map((n) => n.textContent);
     // en 测试环境出词库 en 通道值;进度省略号按原始行尾态补回(词库值不带省略号,补回恰一次)
     assert.equal(msgs[0], 'Downloading Node.js v22.14.0 x64...');
-    // 无旁车行:legacy 表已清零,原样透出(旧档 §5.4 取舍)
+    // 无旁车行:原文原样透出(旧档 §5.4 取舍)
     assert.equal(msgs[1], '建立 SSH 连接与认证');
   });
 

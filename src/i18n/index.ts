@@ -4,7 +4,7 @@
  *   use-appearance-sync 覆写；勿改初值，e2e.rewind 依赖 daemon 侧 en 缺省）；
  * - msg(key, params)：唯一产品文案渲染入口，调用时求值，禁止模块加载期冻结；
  * - describe(key, params)：取当前语言下该 key 的说明文本，无说明返回 undefined；
- * - userNotice/renderNoticeText：daemon 产出侧英文规范串铸造与显示层解析序（详见 ./render）；
+ * - userNotice/renderNoticeText/renderNoticeProgress：daemon 产出侧英文规范串铸造与显示层解析序（详见 ./render）；
  * - formatList(items)：列表连接符渲染（语言相关格式规则，随当前语言求值）；
  * - 仅用于界面外观；提示词与写链文案恒英文单语，不走本模块（AGENTS.md §14）。
  */
@@ -15,7 +15,7 @@ export type { Language, MessageKey };
 export { FALLBACK_LANGUAGE, LOCALES, MESSAGES, SUPPORTED_LANGUAGES, isLanguage };
 export { defineMessages } from './define';
 export { formatDate, formatNumber, pluralCategory } from './format';
-export { userNotice, renderNoticeText } from './render';
+export { userNotice, renderNoticeText, renderNoticeProgress } from './render';
 export type { I18nSidecar } from '../types';
 export { interpolate };
 export type { LocaleEntry, MessageDefinition, MessageTable, ParamType, PluralEntry, QueryIndexEntry, Surface } from './types';
