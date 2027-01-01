@@ -832,7 +832,7 @@ export class SessionController {
   }
 
   /** 唤醒轮 Spinner 前缀文案（spec §6.5）：有名任务名入前缀（WakeRef.name=purpose/title/板名）；
-   *  全无名=通用形态单串（t(en,zh) 既有口径） */
+   *  全无名=通用形态单串（词库键 tui.session.wokenByTaskUnnamed） */
   private wakePrefixOf(refs: readonly WakeRef[]): string {
     const name = refs.find((r) => r.name !== undefined)?.name;
     return name !== undefined

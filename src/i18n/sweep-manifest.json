@@ -2,9 +2,8 @@
   "files": {
     "src/cli/commands/i18n.ts": 1,
     "src/config/settings.ts": 1,
-    "src/tui/chat-projection.ts": 1,
     "src/tui/command-entry.ts": 1,
-    "src/tui/session.ts": 2
+    "src/tui/session.ts": 1
   },
   "exempt": {}
 }

@@ -23,11 +23,11 @@
  * pairs === covered + exempt + uncovered.length；summary 同构并带同名总量字段。
  * --check / --coverage 支持临时 manifest 副本经 --manifest 注入（测试与批内预演用）。
  *
- * 终态核算（值保真承接声明，P4b Task 13 评审 Vacuous true 语义收口——登记句，非代码变化）：
- * 位点清零后 gui 面值保真由「旧目录删除对账 + settings-search 10 对 P4d 辖区登记」承接——
- * covered 桶对已迁文件自然归空（对账断言空转成立），旧 KV 目录（src/i18n-catalog.generated.ts）
- * 删除前的全量值命中对账归 P4d/P5；settings-search.ts 词库 BiText 外表 10 对留 uncovered 桶
- * 保可见（豁免即隐没），P4d 表头拆分时随迁。本守卫终态职责=位点清零钉守 + exempt 面清单。
+ * 终态核算（P4d 终态，Task 11 收口）：sweep 域真实 t() 调用归零，残余位点全为注释/模板串
+ * 伪影；--coverage 可提取静态字面量对归零（summary.pairs === 0，covered 桶随旧目录删减自然空转）。
+ * settings-search 10 对已随批C 键化迁入词库（消表）；旧 KV 目录（src/i18n-catalog.generated.ts）
+ * 终态 2 对= sunx 模板双语元数据豁免（p4d-inputs 附录在案），P5 随旧 KV 目录与扫描器退役。
+ * 本守卫终态职责=位点清零钉守 + exempt 面清单 + --check 守卫①禁词上屏/②gui 裸字面量单入口。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -125,7 +125,7 @@ test('--coverage: per-file value-fidelity report parses with summary structure',
   const report = JSON.parse(r.stdout ?? '{}') as CoverageReport;
   assert.equal(Object.keys(report.files).length, report.summary.files);
   assert.equal(report.summary.pairs, report.summary.covered + report.summary.exempt + report.summary.uncovered);
-  // P4d 批H 终态：sweep 域真实 t() 调用清零（余 7 位点为注释/假阳性/待 Task 9 动态串），
+  // P4d 终态：sweep 域真实 t() 调用归零，残余位点全为注释/模板串伪影，
   // 可提取静态字面量对归零——旧 KV 目录与扫描器 P5 退役前提达成形态。
   assert.equal(report.summary.pairs, 0);
   for (const [file, entry] of Object.entries(report.files)) {

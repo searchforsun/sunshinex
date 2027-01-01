@@ -54,8 +54,8 @@ interface PromptsPaneProps {
   readonly onCreateInChat?: () => void;
 }
 
-/** 槽位标题键映射（PROMPT_SLOTS 闭集七员,id 同源 harness/prompts/registry;标题词库值逐字镜像
- *  注册表——wire 的 titleEn/titleZh 退役为未知 id 的英文回落面） */
+/** 槽位标题键映射（PROMPT_SLOTS 闭集七员,id 同源 harness/prompts/registry;标题唯一来源为
+ *  词库 prompt.slot.<id>.title——注册表经 entryTexts 成对读取，wire 的 titleEn/titleZh 为未知 id 的英文回落面） */
 const SLOT_TITLES: Record<string, MessageKey> = {
   'memory-extraction': 'prompt.slot.memory-extraction.title',
   'memory-consolidation': 'prompt.slot.memory-consolidation.title',

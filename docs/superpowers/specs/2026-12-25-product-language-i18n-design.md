@@ -1,7 +1,7 @@
 # Sunshinex 统一产品语言与多语言文案库设计
 
 - 日期：2026-12-25
-- 状态：**实施中：P0–P4c 已落地，P4d 与 P5 计划待产出**
+- 状态：**实施中：P0–P4d 已落地，P5 计划待产出**
 - 范围：`src/i18n/` 公共产品语言库与构建产物、`src/i18n/index.ts` 迁移期兼容桥、`gui/src/`、`src/tui/`、`src/cli/`、`src/serve/` 用户可见提示、`shell/` Electron 壳文案、`scripts/` 语料生成与检查、creator skills 的 `sunshinex i18n` 查询面、文案规范手册与测试守卫
 - 关联：
   - `AGENTS.md §14`：外观双语、提示词恒英文单语
@@ -150,12 +150,6 @@ defineMessages({
     context: "Agents form: switch enabling the role's own cross-session memory",
     needsDescription: true,    // 需要用户解释时：每个 locale 必须提供对应语言 description
   },
-  'notice.chat.cleared': {
-    params: { count: 'number' },
-    surface: 'notice',
-    context: 'Session command /clear completed; count is the number of queued messages removed',
-    plural: true,
-  },
 });
 ```
 
@@ -189,7 +183,7 @@ export default {
   - `msg(key, params?)`：唯一产品文案渲染入口，调用时求值；禁止模块加载期冻结文案（沿用现行约束）。
   - `describe(key, params?)`：返回当前语言下该 key 的 `description`（用户说明文本）；没有描述时返回 `undefined`。需要解释的标签/字段由它统一取说明，禁止组件/技能另写一份本地化说明。
   - 迁移期保留 `t(en, zh)` 兼容导出；P5 删除该导出及全部残留调用点。
-  - 格式化辅助：数字、日期、列表（`Intl.NumberFormat` / `DateTimeFormat` / `ListFormat`）与复数选择，禁止手拼单位/分隔符。
+  - 格式化辅助：数字/日期走 `Intl.NumberFormat` / `Intl.DateTimeFormat`，复数选择走 `Intl.PluralRules`，列表连接走 `formatList(items)`（现实现 en `', '` / zh `'、'`，调用时按当前语言求值；旧 `Intl.ListFormat` 辅助已删除）；**格式化域单点豁免**——连接符/日期/数字格式规则不进词库，新增语言需在 `formatList` 单点扩展；禁止手拼单位/分隔符。
 - 语言类型从 locale 注册表推导（初始 `'en' | 'zh'`）；语言选择器、`--language` 校验与设置读取从注册表取值。
 - 缺失处理：
   - 测试/构建期：缺 key、缺参数、占位符不一致、复数变体缺失、`needsDescription` 缺对应语言 description 直接失败；
@@ -394,7 +388,7 @@ export default {
 - **大小写**：标签、按钮、菜单、表头用 sentence case（只首词及专名/缩写大写）；专名与缩写按 4.2.6。
 - **语气**：直接祈使句或第二人称 `you`；主动语态；不用 `Please` 填充；不写 `the user`；少用空泛 `Successful`。
 - **标点**：标签/按钮/表头不加句号；完整句子结尾加 `.`；省略号单个 `…`；不主动使用破折号，确需转折/解释时拆句；不用感叹号。
-- **数字与格式**：数字/日期/列表走 `Intl`；不手拼复数（`1 session` / `2 sessions` 由复数变体处理）。
+- **数字与格式**：数字/日期走 `Intl`，列表走 `formatList`；不手拼复数（`1 session` / `2 sessions` 由复数变体处理）。
 - **错误**：说明什么没能完成、为什么/影响、下一步怎么做；例如 `Couldn't save because the API key is missing. Enter a key and try again.`
 
 ### 4.5 符号使用规则（硬性）
@@ -443,7 +437,7 @@ export default {
 
 - 不把内部实现词/标识上屏：`daemon`、`config-changed`、快照/冻结/槽位/链/缓存键、字段名、内部 slash id、错误码、退出码、临时文件路径、`spec`、`slug`、`env` 行、`NOT_IN_CATALOG` 等。
 - 不翻译模型生成正文、思考、工具输出、提示词与写链文本。
-- 不把句子片段跨 key 字符串拼接（语序随语言变化）：整句进 key，动态值走参数；列表用 `Intl.ListFormat`。
+- 不把句子片段跨 key 字符串拼接（语序随语言变化）：整句进 key，动态值走参数；列表用 `formatList`（连接符属格式化域单点豁免，不入词库）。
 - 不手写数字/日期/复数单位；走 `Intl`。
 - 不靠截断适配布局：先写短，必要时提供专用短 key 或换行，不静默截断半句。
 - 不混用同义词：默认/缺省、启用/开启、停用/禁用、删除/清除/移除、Sunx/SUNX、品性/章程等按术语表。
@@ -549,7 +543,7 @@ export default {
 
 - 新增语言步骤：新增 `locales/<lang>.ts`（覆盖全量 key 与复数规则）→ 注册 locale → 补充该语言风格备注与术语对应表；不改组件/CLI/TUI/壳。
 - locale 注册表驱动语言选择器、`--language` 校验、设置选项与回退链；`en` 为最终回退。
-- 数字、日期、列表、复数走 `Intl`；不写死 `en|zh` 分支（语言选择/回退/legacy 清理后仅存注册表逻辑）。
+- 数字、日期、复数走 `Intl`，列表连接走 `formatList`（现实现 en `', '` / zh `'、'`，旧 `Intl.ListFormat` 辅助已删除）；**格式化域单点豁免**——连接符/日期/数字格式规则不进词库，新增语言需在 `formatList` 单点扩展；不写死 `en|zh` 分支（语言选择/回退/legacy 清理后仅存注册表逻辑）。
 - 本期不实现 RTL，但布局不写死文本方向与字符拼接；为未来 RTL locale 预留。
 - `sunshinex i18n --keys` 对任意已注册 locale 可用。
 - 翻译输入包含 key、context、surface、参数与长度约束、术语表、已有 `description`；需要解释的 key 新增语言时必须补齐该语言 description；不是裸英文原文。

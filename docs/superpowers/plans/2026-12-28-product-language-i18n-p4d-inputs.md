@@ -1,10 +1,27 @@
-# P4d 计划输入持久登记（P4b 终审裁定）
+# P4d 计划输入持久登记（P4b 终审裁定，归档）
 
 - **日期**：2026-12-28
+- **归档状态（2027-01-01，Task 11）**：**§一–§十 已消化 @ P4d 终态，文档转归档**（逐节回执见下表；附录保留为档案）
+- **消化计划**：`docs/superpowers/plans/2026-12-30-product-language-i18n-p4d-adjudication.md`（计划提交 `ebdf79a4`）
 - **来源**：P4b（GUI 全量清扫）全分支终审裁定——两项 Important 均为披露/登记缺口，按「值逐字红线」不可在本波代码修复，转化为 P4d 计划输入的持久登记
 - **消化方式**：P4d 出计划时须逐项消化；消化完成后本文档归档
 - **裁定背景**：终审判定为「small docs commit alongside the already-due RULE-ANCHORS consolidation at merge」；RULE-ANCHORS 归并在合并环节执行，本波先建本文档使义务在合并前持久可见
 - **关联规格**：`docs/superpowers/specs/2026-12-25-product-language-i18n-design.md`（术语 §4.2、守卫 §6.3）
+
+## 消化回执（§一–§十 → P4d 提交）
+
+| 节 | 消化批次 | 提交 | 终态结果 |
+| --- | --- | --- | --- |
+| §一 术语规范违规键清单 | 批D + 批D2（rider）+ 勘误 | `389795d4`（批D）· `137fa432`（批D 评审勘误）· `61eefbb8`（批D2） | 九键术语收敛（上下文构成族=系统提示/指令正文/技能注入/压缩摘要/历史对话；品牌统一 Sunx；姓名→名称），上下文构成族口径统一；清单外残留术语 rider 收口，守卫禁词表出生即净 |
+| §二 同值重复键惯例裁决 + 生成器警告 | 批E | `b688980e` | 规则先行入 spec §3.1；合并 43 组（48 键五面删除，2734→2686），保留 39 组逐组登记（本文档 §二终态清单）；生成器 `same-value key pairs: N` 提示行非门禁（终态 N=39） |
+| §三 locale 排序归一批次 | 批F | `9b408e53` | `src/i18n/messages/` en/zh 280 处倒置一次性归位；生成物排序免疫 |
+| §四 settings-search 10 对 uncovered + SPECIAL_ROWS 措辞裁定 | 批C | `f7411c7d` | settings-search 键化迁入词库并消表；KV -23 对（39→16） |
+| §五 creator zh-ambiguity 有界集消除 | 批B | `18337817` | creator 十四技能 `--keys` 切换，zh 歧义有界集终局消除；钉面轮换链终止 |
+| §六 新守卫建议 | 批J + 复核修复 | `4711f3f4`（批J）· `005ef8db`（复核修复） | 守卫①禁词上屏扫描与守卫②gui 裸双语字面量扫描落地，并入 `--check` 单入口；豁免 25 条双向相等、字面量基线 0 |
+| §七 合并强制簿记 | 保持登记（合并环节执行） | — | 合并 dev1 时执行 §15 归并/AGENTS.md 150 行 R6 姿态/空 exempt 决策重申/陈旧表述收口 |
+| §八 CLI `--json` 信封 usage 恒英文 | 批A + 计划勘误 | `5964ba73`（批A）· `6d32d440`（计划 Task1 勘误） | prompts/rules 八位点 `--json` usage 改取词库 en 通道，人类通道保持本地化 |
+| §九 join 连接符延期位点清单 | 批G | `87972875` | `formatList(items)` 列表渲染能力落地（en `', '` / zh `'、'`），7 位点迁键收口，位点 -7 |
+| §十 settings.ts:618 动态串残量 | 批I | `66c9e3f1` | applySettings 错误结构化（code+参数），显示面词库化，`t(err.message, ...)` 位点消出 |
 
 ## 一、术语规范违规键清单（§4.2 目标词收敛）
 

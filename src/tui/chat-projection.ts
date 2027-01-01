@@ -99,7 +99,7 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
       return void ctrl.pushMsg('system', renderNoticeText(e.md, e.i18n, (md) => md), e.level !== undefined ? { level: e.level } : undefined);
     }
     if (e.kind === 'error') {
-      // error 固定头 t() 前缀保留（R2 rider）：正文经 renderNoticeText（sidecar 在场→词库值,如反应式压缩 error.context.overflow）
+      // error 固定头经词库键 tui.session.errorLine 渲染：正文经 renderNoticeText（sidecar 在场→词库值,如反应式压缩 error.context.overflow）
       const body = renderNoticeText(e.md, e.i18n, (md) => md);
       return void ctrl.pushMsg('system', msg('tui.session.errorLine', { body }), { level: 'error' });
     }
