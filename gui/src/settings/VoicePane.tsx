@@ -4,6 +4,7 @@ import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { useAutoToast } from '../use-auto-toast';
+import { useActionError } from '../action-error';
 import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, Switch } from './components';
 import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
@@ -71,7 +72,6 @@ interface VoicePaneProps {
 export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps): JSX.Element {
   const [view, setView] = useState<SettingsView | null>(() => swrGet<SettingsView>(conn, 'settings:view:') ?? null);
   const [loadError, setLoadError] = useState('');
-  const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
   const [voiceSwitchBusy, setVoiceSwitchBusy] = useState(false);
   const [modelToggle, setModelToggle] = useState('');
@@ -82,6 +82,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
   const [testing, setTesting] = useState('');
   /** 兼容性测试结果 toast(ok=兼容 / err=不兼容;3s 自隐) */
   const { toast, showToast } = useAutoToast<{ tone: 'ok' | 'err'; text: string }>();
+  const { showActionError, showActionErrorFrom, actionErrorDialog } = useActionError('voice-models');
 
   const load = useCallback((): void => {
     conn.settings(undefined).then(
@@ -103,7 +104,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
   const runOp = (input: Omit<VoiceModelOpInput, 'scope' | 'root'>): Promise<boolean> => {
     if (saving) return Promise.resolve(false);
     setSaving(true);
-    setActionError('');
     return conn
       .putVoiceModelsOp({ ...input, scope: 'global' })
       .then(() => {
@@ -113,7 +113,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setActionError(errText(err));
+        showActionErrorFrom(err);
         return false;
       });
   };
@@ -128,11 +128,11 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
           showToast({ tone: 'ok', text: msg('voice.probe.compatible') });
           return;
         }
-        showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+        showActionError(`${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}`);
         void runOp({ op: 'setEnabled', name, enabled: false });
       })
       .catch((err: unknown) => {
-        showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}: ${errText(err)}` });
+        showActionError(`${msg('voice.probe.incompatible')}: ${errText(err)}`);
         void runOp({ op: 'setEnabled', name, enabled: false });
       });
   };
@@ -220,11 +220,11 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
           showToast({ tone: 'ok', text: msg('voice.probe.ok', { name }) });
           return;
         }
-        showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+        showActionError(`${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}`);
       })
       .catch((err: unknown) => {
         setTesting('');
-        showToast({ tone: 'err', text: `${name}: ${errText(err)}` });
+        showActionError(`${name}: ${errText(err)}`);
       });
   };
 
@@ -260,7 +260,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                     void conn
                       .putSettings('global', undefined, { voiceInput: voiceInputOn ? null : 'on' })
                       .then(load)
-                      .catch((err: unknown) => setActionError(errText(err)))
+                      .catch((err: unknown) => showActionErrorFrom(err))
                       .finally(() => setVoiceSwitchBusy(false));
                   }}
                   ariaLabel={msg('settings.nav.voice')}
@@ -285,7 +285,7 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
           )}
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
-        {actionError !== '' && <ErrorBanner text={actionError} />}
+        {actionErrorDialog}
         {entries.length === 0 ? (
           <EmptyState text={msg('voice.status.empty')} />
         ) : (
@@ -307,7 +307,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                         icon
                         ariaLabel={msg('agent.aria.delete', { name: e.name })}
                         dataTip={msg('common.action.delete')}
-                        disabled={saving}
                         onConfirm={() => runOp({ op: 'remove', name: e.name })}
                       />
                       <button
@@ -315,7 +314,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                         className="sx-iconbtn"
                         aria-label={msg('common.aria.testConnection', { name: e.name })}
                         data-tip={msg('common.action.testConnection')}
-                        disabled={testing !== '' || saving}
                         onClick={() => testConnection(e.name)}
                       >
                         {testing === e.name ? (
@@ -329,7 +327,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                         className="sx-iconbtn"
                         aria-label={msg('agent.aria.edit', { name: e.name })}
                         data-tip={msg('common.action.edit')}
-                        disabled={saving}
                         onClick={() => openEditModal(e)}
                       >
                         <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -337,7 +334,6 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                       <Switch
                         on={e.enabled}
                         ariaLabel={msg('agent.aria.enable', { name: e.name })}
-                        disabled={saving || modelToggle !== ''}
                         onToggle={() => {
                           if (modelToggle !== '') return;
                           setModelToggle(e.name);
@@ -353,11 +349,11 @@ export function VoicePane({ conn, refreshTick, onCreateInChat }: VoicePaneProps)
                               if (r.ok) {
                                 return runOp({ op: 'setEnabled', name: e.name, enabled: true });
                               }
-                              showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}` });
+                              showActionError(`${msg('voice.probe.incompatible')}${r.error !== undefined ? `: ${r.error}` : ''}`);
                               return undefined;
                             })
                             .catch((err: unknown) => {
-                              showToast({ tone: 'err', text: `${msg('voice.probe.incompatible')}: ${errText(err)}` });
+                              showActionError(`${msg('voice.probe.incompatible')}: ${errText(err)}`);
                             })
                             .finally(() => setModelToggle(''));
                         }}

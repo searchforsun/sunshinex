@@ -557,7 +557,7 @@ describe('composer pills 与排队 chips(G10-C4)', () => {
     expect(cancelSteer).toHaveBeenCalledWith('s1', 0);
   });
 
-  it('P5 queue 帧:变更帧实时回显 chips(替代轮询);不入转录投影(零条目);队列编辑统一走输入框(2026-10-26 裁定:内联编辑退役,放回输入框带图回填)', async () => {
+  it('P5 queue 帧:变更帧实时回显 chips(替代轮询);不入转录投影(零条目);队列编辑=行原地保留编辑态(仅取消编辑钮)', async () => {
     const cancelSteer = vi.fn(() => Promise.resolve());
     const conn = connOf([]);
     (conn as unknown as Record<string, unknown>).cancelSteer = cancelSteer;
@@ -576,12 +576,192 @@ describe('composer pills 与排队 chips(G10-C4)', () => {
     // 内联编辑退役:无 Pencil 内联钮/无行内输入框(editSteer 通道随裁定下线)
     expect(screen.queryByRole('button', { name: 'Edit inline' })).toBeNull();
     expect(screen.queryByLabelText('Edit queued message')).toBeNull();
-    // 队列编辑=放回输入框:文本+随行图片一并回填 composer,队列条目本地移除+daemon cancel
+    // 队列编辑=放回输入框:文本+随行图片回填 composer;队列行原地保留并只剩取消编辑钮
     const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit in input box' })[0]);
     expect(ta.value).toBe('排队一改');
     expect(document.querySelector('.sx-img-strip img')).not.toBeNull();
-    expect(cancelSteer).toHaveBeenCalled();
+    expect(cancelSteer).not.toHaveBeenCalled();
+    const rows = [...document.querySelectorAll<HTMLElement>('.steer-row')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.querySelectorAll('.steer-act')).toHaveLength(1);
+    expect(rows[0]!.querySelector('.steer-act')?.getAttribute('aria-label')).toBe('Cancel edit');
+    expect(rows[1]!.querySelectorAll('.steer-act')).toHaveLength(4);
+  });
+
+  it('队列编辑:暂存输入框原内容(含图片);编辑行只留取消编辑,其他行全按钮可点;点另一行编辑切换、取消回填', async () => {
+    setLanguage('en');
+    const cancelSteer = vi.fn(() => Promise.resolve());
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).cancelSteer = cancelSteer;
+    (conn as unknown as Record<string, unknown>).tree = () => Promise.resolve({ entries: [] });
+    const QUEUE_IMG = 'data:image/png;base64,UVVV';
+    (conn as unknown as Record<string, unknown>).sessionSnapshot = () =>
+      Promise.resolve({
+        messages: [],
+        status: 'running',
+        openRun: 0,
+        openSeg: -1,
+        board: { tasks: [] },
+        delegations: [],
+        team: [],
+        pending: [],
+        lastSeq: 0,
+        queued: [
+          { seq: 0, text: '编辑本条', images: [QUEUE_IMG] },
+          { seq: 1, text: '保留一条' },
+        ],
+      });
+    render(<Chat conn={conn} sessionId="s-qedit" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await waitFor(() => expect(screen.getByText('保留一条')).toBeTruthy());
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '原有草稿' } });
+    // 输入框原有图片附件
+    fireEvent.click(screen.getByRole('button', { name: 'add attachment' }));
+    const fileInput = document.querySelector('.sx-plus-file-input') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [new File(['orig-bytes'], 'orig.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(document.querySelector('.sx-img-strip img')).not.toBeNull());
+    const origSrc = document.querySelector('.sx-img-strip img')!.getAttribute('src');
+    expect(origSrc).toMatch(/^data:image\/png;base64,/);
+    fireEvent.click(screen.getByRole('button', { name: 'add attachment' })); // 收 + 面板
+    const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.steer-row')];
+    // 点第一条编辑:回填队列文本+图片;本行只剩取消编辑,其他行四按钮可点
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit in input box' })[0]!);
+    expect(ta.value).toBe('编辑本条');
+    expect(document.querySelector('.sx-img-strip img')?.getAttribute('src')).toBe(QUEUE_IMG);
+    expect(cancelSteer).not.toHaveBeenCalled();
+    let rs = rows();
+    expect(rs[0]!.querySelectorAll('.steer-act')).toHaveLength(1);
+    expect(rs[0]!.querySelector('.steer-act')?.getAttribute('aria-label')).toBe('Cancel edit');
+    expect(rs[1]!.querySelectorAll('.steer-act')).toHaveLength(4);
+    expect([...rs[1]!.querySelectorAll<HTMLButtonElement>('.steer-act')].every((b) => !b.disabled)).toBe(true);
+    // 点另一行编辑:切到第二行,第一行回常态四按钮,暂存原草稿不丢
+    fireEvent.click(rs[1]!.querySelector<HTMLButtonElement>('button[aria-label="Edit in input box"]')!);
+    expect(ta.value).toBe('保留一条');
+    expect(document.querySelector('.sx-img-strip')).toBeNull();
+    rs = rows();
+    expect(rs[1]!.querySelectorAll('.steer-act')).toHaveLength(1);
+    expect(rs[1]!.querySelector('.steer-act')?.getAttribute('aria-label')).toBe('Cancel edit');
+    expect(rs[0]!.querySelectorAll('.steer-act')).toHaveLength(4);
+    // 取消编辑:恢复进入编辑前输入框原文+图片
+    fireEvent.click(rs[1]!.querySelector<HTMLButtonElement>('button[aria-label="Cancel edit"]')!);
+    expect(ta.value).toBe('原有草稿');
+    expect(document.querySelector('.sx-img-strip img')?.getAttribute('src')).toBe(origSrc);
+    expect(rows().every((r) => r.querySelectorAll('.steer-act').length === 4)).toBe(true);
+  });
+
+  it('队列编辑发送:editSteer 原地提交文本+图片;发送即 loading,成功后回填暂存草稿并退出编辑态', async () => {
+    setLanguage('en');
+    let resolveEdit: () => void = () => undefined;
+    const editSteer = vi.fn(
+      () =>
+        new Promise<void>((res) => {
+          resolveEdit = res;
+        }),
+    );
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).editSteer = editSteer;
+    const QUEUE_IMG = 'data:image/png;base64,UVVV';
+    (conn as unknown as Record<string, unknown>).sessionSnapshot = () =>
+      Promise.resolve({
+        messages: [],
+        status: 'running',
+        openRun: 0,
+        openSeg: -1,
+        board: { tasks: [] },
+        delegations: [],
+        team: [],
+        pending: [],
+        lastSeq: 0,
+        queued: [
+          { seq: 0, text: '编辑本条', images: [QUEUE_IMG] },
+          { seq: 1, text: '保留一条' },
+        ],
+      });
+    render(<Chat conn={conn} sessionId="s-qedit-send" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await waitFor(() => expect(screen.getByText('保留一条')).toBeTruthy());
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '原有草稿' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit in input box' })[0]!);
+    expect(ta.value).toBe('编辑本条');
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await waitFor(() => expect(editSteer).toHaveBeenCalledWith('s-qedit-send', 0, '编辑本条', [QUEUE_IMG]));
+    expect(document.querySelector('.send.loading')).not.toBeNull();
+    expect(ta.value).toBe('编辑本条');
+    resolveEdit();
+    await waitFor(() => expect(ta.value).toBe('原有草稿'));
+    await waitFor(() => expect(document.querySelector('.send.loading')).toBeNull());
+    expect(document.querySelector('.steer-row button[aria-label="Cancel edit"]')).toBeNull();
+    expect(document.querySelectorAll('.steer-row button[aria-label="Edit in input box"]').length).toBe(2);
+  });
+
+  it('编辑中队列重排:编辑目标按内容迁移新 seq,发送提交仍命中原行', async () => {
+    setLanguage('en');
+    const editSteer = vi.fn(() => Promise.resolve());
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).editSteer = editSteer;
+    (conn as unknown as Record<string, unknown>).sessionSnapshot = () =>
+      Promise.resolve({
+        messages: [],
+        status: 'running',
+        openRun: 0,
+        openSeg: -1,
+        board: { tasks: [] },
+        delegations: [],
+        team: [],
+        pending: [],
+        lastSeq: 0,
+        queued: [
+          { seq: 0, text: '甲条' },
+          { seq: 1, text: '乙条' },
+        ],
+      });
+    render(<Chat conn={conn} sessionId="s-qreorder" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await waitFor(() => expect(screen.getByText('甲条')).toBeTruthy());
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit in input box' })[0]!);
+    expect(ta.value).toBe('甲条');
+    fire({ type: 'queue', ts: Date.now(), payload: { items: [{ seq: 0, text: '乙条', front: false }, { seq: 1, text: '甲条', front: false }] } });
+    await waitFor(() => expect(document.querySelectorAll('.steer-row')[1]?.querySelector('button[aria-label="Cancel edit"]')).not.toBeNull());
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await waitFor(() => expect(editSteer).toHaveBeenCalledWith('s-qreorder', 1, '甲条', []));
+  });
+
+  it('运行中发送进入队列:点击即 loading,入队成功后清空输入并收 loading', async () => {
+    setLanguage('en');
+    let resolveSteer: () => void = () => undefined;
+    const sessionSteer = vi.fn(
+      () =>
+        new Promise<void>((res) => {
+          resolveSteer = res;
+        }),
+    );
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).sessionSteer = sessionSteer;
+    (conn as unknown as Record<string, unknown>).sessionSnapshot = () =>
+      Promise.resolve({
+        messages: [],
+        status: 'running',
+        openRun: 0,
+        openSeg: -1,
+        board: { tasks: [] },
+        delegations: [],
+        team: [],
+        pending: [],
+        lastSeq: 0,
+        queued: [],
+      });
+    render(<Chat conn={conn} sessionId="s-qsend" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
+    await flushed();
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '排队新消息' } });
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await waitFor(() => expect(sessionSteer).toHaveBeenCalledWith('s-qsend', '排队新消息', []));
+    expect(document.querySelector('.send.loading')).not.toBeNull();
+    expect(ta.value).toBe('排队新消息');
+    resolveSteer();
+    await waitFor(() => expect(ta.value).toBe(''));
+    await waitFor(() => expect(document.querySelector('.send.loading')).toBeNull());
   });
 
   it('P4.1 种子 tool 条:entry 字段直映——折叠行带目标(读取+路径),不再退裸 md', async () => {
@@ -962,7 +1142,8 @@ describe('用户气泡编辑卡(G11 §7)', () => {
     await screen.findAllByText('你好,再来一次');
     // 发送后流内已有两条 user 气泡(原条+新回显条),各带 Edit 钮——getByRole 多元素会抛,取首条
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'edit message' }), { key: 'Escape' });
+    const cards = screen.getAllByRole('textbox', { name: 'edit message' });
+    fireEvent.keyDown(cards[0], { key: 'Escape' });
     expect(screen.queryByRole('textbox', { name: 'edit message' })).toBeNull();
   });
 });
@@ -1289,7 +1470,7 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
   });
 
   it('G14.167 task_wait 折叠行带等待任务名(G14.172 转录自建映射:回执 id= 本名直查 create_agent_team_task 标题;null=全部后台任务;2026-12-08 统一 id 后旧台账剥尾/剥前缀兜底退役)', async () => {
-    // 历史/重启场景板投影为空——任务名从转录里的 create_agent_team_task 回执重建(id=… → 标题)
+    // 历史/重启场景板投影为空——任务名从转录里的 create_agent_team_task 回执重建(id=... → 标题)
     // P11 T7/T8:标题直读 entry.input 字段;任务 id 提取读 result 回执文本(tool md 恒空——夹具 md:'' 钉字段单源)
     const bid2 = 'task_1e2d3c4b-5a69-4788-9abb-cddeeff00112';
     const bid3 = 'task_9a8b7c6d-5e4f-4332-9110-aabbccddeeff';
@@ -1774,7 +1955,8 @@ describe('G14.31 轮折叠与辅助对话全新视图', () => {
 
   it('流式尾块末元素 margin 收口(2026-12-19 用户实测「正文后运行态工具/思考行行距被加高」根修锚):尾包裹层内末元素与封口态直子收口同口径,段距幽灵不得悬在正文与后续行之间', () => {
     const css = fs.readFileSync(path.resolve(__dirname, '../app.css'), 'utf8');
-    expect(css).toMatch(/\.entry-stream-tail-md > :last-child \{ margin-bottom: 0; \}/);
+    expect(css).toMatch(/\.entry-md-body > \.entry-stream-block:last-child > :last-child \{ margin-bottom: 0; \}/);
+    expect(css).toMatch(/\.entry-md-body > \.entry-stream-block:first-child > :first-child \{ margin-top: 0; \}/);
     // 封口态既有收口(参照底):末块直挂 .entry-md-body 时 margin 归零
     expect(css).toMatch(/\.entry-md-body > :last-child \{ margin-bottom: 0; \}/);
   });
@@ -2282,10 +2464,44 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     await screen.findByRole('listbox', { name: '命令面板' }); // 面板开
     await screen.findByText('/pdf'); // 技能引用行异步落位
     const names = (): Array<string | null> => [...document.querySelectorAll('.cmd-palette .cmd-name')].map((el) => el.textContent);
-    expect(names()).toEqual(['/status', '/compact', '/pdf']); // 命令在前(/plan 不在 supported 不列),技能行在后
+    // GUI 本地命令 /btw /side 并入功能段(/compact 前);/plan 不在 supported 不列,技能行在后
+    expect(names()).toEqual(['/status', '/btw', '/side', '/compact', '/pdf']);
     const skillRow = [...document.querySelectorAll('.cmd-palette .cmd-name')].find((el) => el.textContent === '/pdf');
     fireEvent.click(skillRow!.closest('button')!);
     expect(ta.value).toBe('⟦   pdf⟧ '); // 2026-12-10 协议统一：技能行插 skill 实体 chip（发送期展开 skill: mdlink）
+  });
+
+  it('/btw 带参=开辅助会话并自动直发首问(onSideChat 收展开问题+autoSend);裸命令仅开签', async () => {
+    setLanguage('zh');
+    localStorage.clear(); // 草稿/图片持久化跨测试残留会让 hasImages 误真→拦截面跳过(先行测试污染防护)
+    const onSideChat = vi.fn();
+    const sessionSubmit = vi.fn((_id: string, _text: string) => Promise.resolve());
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
+    render(<Chat conn={conn} sessionId="s-btw" connState="open" onBack={() => {}} sinkRef={sinkRef} onSideChat={onSideChat} />);
+    const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
+    // 带参:问题文本随 onSideChat 直发首问（主链零提交——sessionSubmit 不触）
+    fireEvent.change(ta, { target: { value: '/btw 这个函数是干嘛的' } });
+    console.log('[btw-probe] after change:', JSON.stringify(ta.value), 'caret =', ta.selectionStart, 'palette =', document.querySelector('.cmd-palette') !== null);
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await flushed();
+    console.log('[btw-probe] after enter: palette =', document.querySelector('.cmd-palette') !== null, 'value =', JSON.stringify(ta.value), 'calls =', onSideChat.mock.calls.length);
+    expect(onSideChat).toHaveBeenCalledTimes(1);
+    expect(onSideChat.mock.calls[0]?.[0]).toBe('这个函数是干嘛的');
+    expect(onSideChat.mock.calls[0]?.[2]).toEqual({ autoSend: true });
+    expect(sessionSubmit).not.toHaveBeenCalled(); // 主链零污染
+    // 裸命令:三段走(第一段面板确认插入 `/btw `,第二段提交→面板已关,拦截仅开签)
+    fireEvent.change(ta, { target: { value: '/btw' } });
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await flushed();
+    expect(onSideChat).toHaveBeenCalledTimes(1); // 第一段=确认选择,零开签
+    expect(ta.value).not.toBe('/btw');
+    console.log('[btw-dbg] value after confirm =', JSON.stringify(ta.value));
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await flushed();
+    console.log('[btw-dbg] after 2nd enter value =', JSON.stringify(ta.value), 'calls =', onSideChat.mock.calls.length);
+    expect(onSideChat).toHaveBeenCalledTimes(2);
+    expect(onSideChat.mock.calls[1]?.[0]).toBeUndefined();
   });
 
   it('技能行 Enter 有参=普通发送落软引用(kind=skill 不回命令通道,零 runCommand)', async () => {
@@ -2366,18 +2582,26 @@ describe('命令面板(/ 面板,2026-11-05 技能引用行回归——用户裁�
     expect(runCommand).not.toHaveBeenCalled();
   });
 
-  it('无参命令裸用=命令通道(/status 零参数,口径不变)', async () => {
+  it('无参命令两段回车:第一段确认选择(插入不执行),第二段才走命令通道(2026-12-26 用户裁定「第一个回车应该确认选择,不是直接发出命令」)', async () => {
     setLanguage('zh');
     const runCommand = vi.fn(() => Promise.resolve());
     const conn = connOf([]);
     (conn as unknown as Record<string, unknown>).runCommand = runCommand;
     (conn as unknown as Record<string, unknown>).commands = vi.fn(() => Promise.resolve({ commands: ['/status'], descriptions: {}, supported: ['/status'] }));
+    const sessionSubmit = vi.fn((_id: string, _text: string) => Promise.resolve());
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
     render(<Chat conn={conn} sessionId="s1" connState="open" onBack={() => {}} sinkRef={sinkRef} />);
     const ta = (await screen.findByLabelText('message input')) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '/status' } });
     fireEvent.keyDown(ta, { key: 'Enter' });
     await flushed();
-    expect(runCommand).toHaveBeenCalled(); // 纯命令照常执行
+    expect(runCommand).not.toHaveBeenCalled(); // 第一段回车=确认选择(插入,零派发)
+    expect(ta.value).not.toBe('/status'); // 已插入 cmd 芯片形态
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    await flushed();
+    // 第二段回车=普通提交,daemon 系统层拦整条 cmd 协议链接执行(commandLineFromProtocol)
+    expect(sessionSubmit.mock.calls[0]?.[1]).toBe('[status](cmd:status)');
+    expect(runCommand).not.toHaveBeenCalled();
   });
 
   it('技能清单现拉(2026-12-18 用户实测「+ 实时识别新装技能,/ 不识别」):挂载后新装技能在 / 面板首次打开即现', async () => {
@@ -2517,8 +2741,8 @@ describe('@ 面板实体组(会话上下文)', () => {
   });
 });
 
-describe('等待模型待态(2026-10-27)', () => {
-  it('idle 提交被接受→发送钮 loading;run-open 落地→收', async () => {
+describe('发送 loading 与输入保留契约(2026-12-28)', () => {
+  it('点击发送即 loading;用户气泡落屏才清输入;run-open 落地才收 loading', async () => {
     setLanguage('zh');
     let resolveSubmit: () => void = () => undefined;
     const sessionSubmit = vi.fn(
@@ -2534,14 +2758,55 @@ describe('等待模型待态(2026-10-27)', () => {
     const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: '再来一条' } });
     fireEvent.keyDown(ta, { key: 'Enter' });
-    // 提交在途(未 resolve):loading 未起(接受时点=resolve)
-    expect(document.querySelector('.send.loading')).toBeNull();
+    // 点击发送即 loading(提交尚未 resolve),输入框内容保留等待用户气泡落屏
+    expect(document.querySelector('.send.loading')).not.toBeNull();
+    expect(ta.value).toBe('再来一条');
+    expect(document.querySelectorAll('.entry-user').length).toBe(1);
     resolveSubmit();
-    // 接受→run-open 空窗:loading 挂发送钮(2026-10-27 二次裁定:正文等待文字退役)
-    expect(await screen.findByLabelText('send', { selector: '.send.loading' })).toBeTruthy();
+    // 乐观回显用户气泡落屏→输入清空;loading 持续到运行中时间线出现
+    await waitFor(() => expect(document.querySelectorAll('.entry-user').length).toBe(2));
+    expect(ta.value).toBe('');
+    expect(document.querySelector('.send.loading')).not.toBeNull();
     // run-open 落地(model-start 建 run 条)→loading 收
     fire({ type: 'model-start', ts: Date.now() });
-    expect(document.querySelector('.send.loading')).toBeNull();
+    await waitFor(() => expect(document.querySelector('.send.loading')).toBeNull());
+  });
+
+  it('接力目标(辅助会话/欢迎页):挂载即 loading,原文先留输入框,用户气泡落屏才清空,run 出现才收', async () => {
+    setLanguage('zh');
+    let resolveSubmit: () => void = () => undefined;
+    const sessionSubmit = vi.fn(
+      () =>
+        new Promise<void>((res) => {
+          resolveSubmit = res;
+        }),
+    );
+    const conn = connOf([]);
+    (conn as unknown as Record<string, unknown>).sessionSubmit = sessionSubmit;
+    (conn as unknown as Record<string, unknown>).state = () => 'open';
+    const onPendingGoalDone = vi.fn();
+    render(
+      <Chat
+        conn={conn}
+        sessionId="s1"
+        connState="open"
+        onBack={() => {}}
+        sinkRef={sinkRef}
+        pendingGoal={{ root: '/w', goal: 'go', rawText: '辅助问题' }}
+        onPendingGoalDone={onPendingGoalDone}
+      />,
+    );
+    await waitFor(() => expect(sessionSubmit).toHaveBeenCalledWith('s1', 'go'));
+    expect(document.querySelector('.send.loading')).not.toBeNull();
+    const ta = screen.getByLabelText('message input') as HTMLTextAreaElement;
+    expect(ta.value).toBe('辅助问题');
+    resolveSubmit();
+    await waitFor(() => expect(document.querySelectorAll('.entry-user').length).toBe(1));
+    expect(ta.value).toBe('');
+    expect(document.querySelector('.send.loading')).not.toBeNull();
+    fire({ type: 'model-start', ts: Date.now() });
+    await waitFor(() => expect(document.querySelector('.send.loading')).toBeNull());
+    expect(onPendingGoalDone).toHaveBeenCalledTimes(1);
   });
 });
 

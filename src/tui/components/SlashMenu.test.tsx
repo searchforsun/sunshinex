@@ -33,7 +33,7 @@ test('buildSlashMenu：内置固定序在前 + 技能按最近使用降序（平
     { id: 'gamma', description: 'G', lastUsedAt: 300 },
   ];
   const all = buildSlashMenu('/', skills);
-  assert.equal(all[0]!.cmd, '/help', '内置首项固定 /help');
+  assert.equal(all[0]!.cmd, '/init', '内置首项固定 /init(2026-12-26 裁定:功能性命令在前,/help 归系统面组)');
   const skillCmds = all.filter((e) => e.kind === 'skill').map((e) => e.cmd);
   assert.deepEqual(skillCmds, ['/beta', '/gamma', '/zeta', '/alpha'], '最近使用在前（300 平局字典序），未使用殿后');
   // 前缀过滤：/he 命中内置 /help 与技能 /zeta（无）——只 /help
@@ -100,8 +100,8 @@ test('App：输入 / 出纵向命令面板（一行一命令+描述），逐键�
     term.write('/');
     await settle();
     const f1 = term.lastFrame() ?? '';
-    assert.ok(f1.includes('❯ /help'), '菜单首行选中 /help');
-    assert.ok(f1.includes('/init'), '内置命令纵向逐行呈现');
+    assert.ok(f1.includes('❯ /init'), '菜单首行选中 /init(内置首项,2026-12-26 功能命令在前)');
+    assert.ok(f1.includes('/help'), '内置命令纵向逐行呈现');
     // 深位断言从 SLASH_COMMANDS 单源推导（D39 根因：手数清单口径已两度随清单扩容破裂——
     // G14.29 补登 /btw /side、归档特性补登 /archive /delete 各一次）；窗内末位=第 18 项
     // （menuMaxRows=18 由 App 视口推得），首条窗外=第 19 项，溢出计数=清单长-窗行
@@ -204,6 +204,11 @@ test('App：技能命令入面板（描述上屏），最近使用排前', async
 test('skill-usage：record/read 往返；使用记录驱动 skillMenuEntries 最近在前（硬载退役后排序源=/skill 卡插入落盘）', async () => {
   const tmp = tmpDir('sunshinex-slashmenu4-');
   process.env.SUNSHINEX_DATA_DIR = path.join(tmp, 'data');
+  // 用户级兼容根(.claude/.codex/.cursor/.agents)同样随 homeDir() 扫入——本机 ~/.claude/skills
+  // 有真实技能时 menu 断言被污染(真机:claude-visual 混入)。HOME 一并钉 tmp=全用户根隔离
+  const prevHome = process.env.HOME;
+  process.env.HOME = path.join(tmp, 'home');
+  fs.mkdirSync(path.join(tmp, 'home'), { recursive: true });
   try {
     assert.deepEqual(readSkillUsage(tmp), {}, '初读空表');
     recordSkillUsage(tmp, 'a-skill', 111);
@@ -224,6 +229,8 @@ test('skill-usage：record/read 往返；使用记录驱动 skillMenuEntries 最
     assert.equal(menu[1]!.lastUsedAt, undefined, '未使用无时间戳');
   } finally {
     delete process.env.SUNSHINEX_DATA_DIR;
+    if (prevHome !== undefined) process.env.HOME = prevHome;
+    else delete process.env.HOME;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

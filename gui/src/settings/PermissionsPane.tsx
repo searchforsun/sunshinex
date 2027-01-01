@@ -1,12 +1,13 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { FolderOpen } from 'lucide-react';
-import { msg } from '../i18n';
+import { FolderOpen, SquarePen } from 'lucide-react';
+import { msg, t } from '../i18n';
 import { errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
 import { ScopeSelect } from './components';
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { DirPicker, type DirPickerConn } from './DirPicker';
 import { BusyContent } from '../components/busy';
+import { SecurityFences } from './SecurityFences';
 import type { PermissionOpInput, SettingsView } from '../connection';
 
 /**
@@ -18,7 +19,7 @@ import type { PermissionOpInput, SettingsView } from '../connection';
  * - 顶部 ScopeSelect 目标选择器(2026-12-21 资源页同款):壳下发 targetRoot + scopeConn +
  *   onScopeChange——项目区随下拉目标读写(选全局 root='',项目列按 canWrite 退只读、settings
  *   省参读仅全局);scopeConn 缺席(直渲/桩测)不出选择器。目标切换靠 load 的 r 依赖自动重拉。
- * - 求值说明条(sx-perms-note):deny→allow→其余弹卡 + 变更对新会话生效——两事实均不可从 UI
+ * - 规则与目录卡标题下说明行:deny→allow→其余弹卡 + 变更对新会话生效——两事实均不可从 UI
  *   推导(L52 保留面),后者与 McpPane 开关提示同款(daemon op 成功不热载,config-handlers)。
  * - 列表标签双语 + data-tip 语义(命中效果),placeholder 分列表给真实合法示例
  *   (路径规则永不带前导斜杠——pathGlobMatch 的 specifiers 三形态均无 /)。
@@ -36,15 +37,15 @@ export interface PermissionsPaneConn {
   settings(root?: string): Promise<SettingsView>;
   /** PUT /settings/permissions/op(T16 单条目操作端点,T25 GUI 消费) */
   putPermissionOp(input: PermissionOpInput): Promise<void>;
+  /** PUT /settings（安全围栏语义键读写；与 SettingsFormConn.putSettings 同形） */
+  putSettings(scope: 'project' | 'global', root: string | undefined, updates: Record<string, string | number | null>): Promise<void>;
   /** 目录选择器(信任目录浏览钮;与 SettingsFormConn.dirpicker 同一类型——SettingsShellConn
    *  extends 两接口同名成员须同一性;缺席=不出浏览钮) */
   dirpicker?: DirPickerConn['dirpicker'];
 }
 
-/** 权限两列级别徽标文案(标签渲染期 msg() 求值——G14.213,模块常量不冻结文案) */
-const PERM_LEVELS = ['project', 'global'] as const;
-type PermLevel = (typeof PERM_LEVELS)[number];
-const permLabel = (lv: PermLevel): string => (lv === 'project' ? msg('agent.scope.project') : msg('agent.scope.global'));
+/** 规则作用域：与顶部项目下拉同锚（root='' → 全局；项目 root → 项目级），仅展示当前目标档 */
+type PermLevel = 'project' | 'global';
 
 /** 列表标签+语义悬浮提示(渲染期 msg() 求值——G14.213):tip 承载不可推导的命中效果(L52 保留面) */
 const permListLabel = (list: 'deny' | 'allow' | 'additionalDirs' | 'additionalHosts'): string =>
@@ -116,12 +117,42 @@ interface PermissionsPaneProps {
   readonly onScopeChange?: (targetRoot: string) => void;
   /** T21 config-changed 订阅 tick(permissions 资源计数——外部改动信号,变化即重拉) */
   readonly refreshTick?: number;
+  /** 「在会话中定制」回调（壳下发）：搜索/工具栏右侧钮 → 预填 security-creator 技能引用；未接不渲染钮 */
+  readonly onCreateInChat?: () => void;
 }
 
-export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange, scopeConn }: PermissionsPaneProps): JSX.Element {
-  const [perms, setPerms] = useState<SettingsView['permissions'] | null>(
-    () => swrGet<SettingsView>(conn, `settings:view:${root}`)?.permissions ?? null,
+/** 权限模式说明卡（与对话输入框的 ModeMenu 同词汇；只读参考，不写入配置） */
+const MODE_ROWS: ReadonlyArray<{ id: string; label: { en: string; zh: string }; desc: { en: string; zh: string } }> = [
+  {
+    id: 'plan',
+    label: { en: 'Plan mode', zh: '计划模式' },
+    desc: { en: 'Plan read-only first; run under 「Workspace edits」 or 「Full access」 after approval', zh: '先只读规划；批准后按「工作区编辑」或「完全访问」执行' },
+  },
+  {
+    id: 'read-only',
+    label: { en: 'Read-only', zh: '只读模式' },
+    desc: { en: 'Read and search only; no changes or command execution', zh: '只能读取和搜索；禁止修改与命令执行' },
+  },
+  {
+    id: 'acceptEdits',
+    label: { en: 'Workspace edits', zh: '工作区编辑' },
+    desc: { en: 'Edit inside the workspace directly; actions outside ask for approval', zh: '工作区内直接修改；域外操作弹审批卡' },
+  },
+  {
+    id: 'full-access',
+    label: { en: 'Full access', zh: '完全访问' },
+    desc: {
+      en: 'Auto-approve non-denied actions; 「Deny」 rules, the command sandbox, file isolation and read approval still apply; network policy does not apply',
+      zh: '未拒绝的操作自动放行；仍受「拒绝」规则、命令沙箱、文件隔离和读取审批约束；网络策略不生效',
+    },
+  },
+];
+
+export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange, scopeConn, onCreateInChat }: PermissionsPaneProps): JSX.Element {
+  const [view, setView] = useState<SettingsView | null>(
+    () => swrGet<SettingsView>(conn, `settings:view:${root}`) ?? null,
   );
+  const perms = view?.permissions ?? null;
   const [permsError, setPermsError] = useState('');
   const [actionError, setActionError] = useState('');
   /** op 串行门(T22 同款):在途写禁后续 op,成功/失败复位 */
@@ -133,6 +164,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   /** 信任目录浏览弹窗目标级(null=关闭;onConfirm 填回该级 additionalDirs 草稿) */
   const [dirPickFor, setDirPickFor] = useState<PermLevel | null>(null);
   const r = root === '' ? undefined : root;
+  const level: PermLevel = root === '' ? 'global' : 'project';
 
   const load = useCallback((): (() => void) => {
     let alive = true;
@@ -140,7 +172,7 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
       (v) => {
         if (!alive) return;
         swrSet(conn, `settings:view:${root}`, v);
-        setPerms(v.permissions);
+        setView(v);
         setPermsError('');
       },
       (err: unknown) => {
@@ -154,12 +186,9 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
 
   useEffect(() => load(), [load, refreshTick]); // refreshTick 变化=外部改动信号 → 重拉(config-changed 订阅消费面)
 
-  /** 写面守卫:global 恒可写(handler 两 scope 皆可写);project 需项目上下文(op 必带 root) */
-  const canWrite = (level: PermLevel): boolean => level === 'global' || root !== '';
-
   /** op 写回收口单点(saving 门 → putPermissionOp → 成功重拉/失败行内错误条;saving 复位):
    *  input 原文即请求体——project 带 root、global 省参不留空串伪参(putMcpOp 同款) */
-  const runOp = (op: PermissionOpInput['op'], level: PermLevel, list: PermList, value: string): void => {
+  const runOp = (op: PermissionOpInput['op'], list: PermList, value: string): void => {
     if (saving) return;
     setSaving(true);
     setActing(`${op}:${level}:${list}${op === 'remove' ? `:${value}` : ''}`);
@@ -180,157 +209,164 @@ export function PermissionsPane({ conn, root, title, refreshTick, onScopeChange,
   };
 
   /** 输入行提交:trim 后空白不发;重值门前置已拦(Add disabled)——此处幂等兜底 */
-  const addValue = (level: PermLevel, list: PermList): void => {
+  const addValue = (list: PermList): void => {
     const value = (draft[`${level}:${list}`] ?? '').trim();
     if (value === '' || perms === null || perms[level][list].includes(value)) return;
-    runOp('add', level, list, value);
+    runOp('add', list, value);
   };
 
   return (
     <section className="sx-settings-form sx-settings-body" aria-label={`settings pane ${title}`}>
       <h2>{title}</h2>
-      {scopeConn !== undefined && (
-        <div className="sx-perms-scope">
-          <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />
+      {(scopeConn !== undefined || onCreateInChat !== undefined) && (
+        <div className="sx-res-toolbar">
+          {scopeConn !== undefined && <ScopeSelect root={root} onChange={(v) => onScopeChange?.(v)} conn={scopeConn} />}
+          {onCreateInChat !== undefined && (
+            <button type="button" className="sx-add-button sx-create-in-chat" aria-label={t('Customize in chat', '在会话中定制')} onClick={onCreateInChat}>
+              <SquarePen size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('Customize in chat', '在会话中定制')}
+            </button>
+          )}
         </div>
       )}
       {permsError !== '' && <p className="home-error" role="alert">{permsError}</p>}
       {perms === null && permsError === '' && <p className="home-loading">{msg('settings.permissions.status.loading')}</p>}
-      {perms !== null && (
+      {perms !== null && view !== null && (
         <>
-          {/* 求值说明条:命中效果与生效时机均不可从 UI 推导(L52 保留面) */}
-          <p className="sx-perms-note">
-            {msg('settings.permissions.note.evaluation')}
-          </p>
-          <div className="sx-perms-cols">
-            {PERM_LEVELS.map((level) => {
-              const editable = canWrite(level);
-              return (
-                <div key={level} className="sx-perm-col">
-                  <span className={`sx-perm-level sx-perm-level-${level}`}>
-                    {permLabel(level)}
-                  </span>
-                  <dl className="sx-perm-rows">
-                    {PERM_LISTS.map((list) => {
-                      const values = perms[level][list];
-                      const dk = `${level}:${list}`;
-                      const trimmed = (draft[dk] ?? '').trim();
-                      const dup = values.includes(trimmed);
-                      const draftWarn = isRuleList(list) ? ruleWarnKind(trimmed) : null;
-                      const dirWarn = list === 'additionalDirs' && trimmed !== '' && !looksAbsoluteDir(trimmed);
-                      return (
-                        <Fragment key={list}>
-                          <dt data-tip={permListTip(list)}>{permListLabel(list)}</dt>
-                          <dd>
-                            {values.length === 0 ? (
-                              <span className="sx-perm-empty">{msg('settings.permissions.state.empty')}</span>
-                            ) : (
-                              <span className="sx-agent-chips sx-perm-chips">
-                                {values.map((x) => {
-                                  // 存量死规则 chip ⚠ 标记(规则列表专属;data-tip 带原因——图标钮强制面同款 L44)
-                                  const cwk = isRuleList(list) ? ruleWarnKind(x) : null;
-                                  return (
-                                    <span key={x} className={`sx-chip ${list === 'deny' ? 'sx-perm-deny' : list === 'allow' ? 'sx-perm-allow' : ''}`}>
-                                      <span className="sx-perm-chip-text">{x}</span>
-                                      {cwk !== null && <span className="sx-perm-chip-warn" data-tip={ruleWarnText(cwk)}>⚠</span>}
-                                      {editable && (
-                                        <button
-                                          type="button"
-                                          className="sx-perm-chip-x"
-                                          aria-label={msg('settings.permissions.aria.remove', { list, level, value: x })}
-                                          aria-busy={acting === `remove:${level}:${list}:${x}`}
-                                          disabled={saving}
-                                          onClick={() => runOp('remove', level, list, x)}
-                                        >
-                                          <BusyContent busy={acting === `remove:${level}:${list}:${x}`} size={12}>×</BusyContent>
-                                        </button>
-                                      )}
-                                    </span>
-                                  );
-                                })}
-                              </span>
-                            )}
-                            {editable && (
-                              <>
-                                <span className="sx-card-actions sx-perm-addrow">
-                                  {list === 'additionalDirs' ? (
-                                    /* 目录行=内嵌文件夹图标形态(镜像 SettingsForm path 行):桌面壳桥在座走系统
-                                     * 目录对话框,浏览器态回落 DirPicker 本机浏览(桥探逻辑与 SettingsForm 同款) */
-                                    <span className="sx-setting-path">
-                                      <input
-                                        type="text"
-                                        className="sx-setting-input"
-                                        aria-label={msg('settings.permissions.aria.add', { list, level })}
-                                        placeholder={msg('settings.field.dir.placeholder')}
-                                        value={draft[dk] ?? ''}
-                                        disabled={saving}
-                                        spellCheck={false}
-                                        onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter') addValue(level, list); // Enter=提交(同 + Add)
-                                        }}
-                                      />
-                                      <button
-                                        type="button"
-                                        className="sx-setting-path-btn"
-                                        aria-label={msg('settings.permissions.aria.browse', { list, level })}
-                                        data-tip={msg('settings.action.chooseFolder')}
-                                        disabled={saving}
-                                        onClick={() => {
-                                          const shell = window.sunshinex;
-                                          if (typeof shell?.pickFolder === 'function') {
-                                            const cur = draft[dk] ?? '';
-                                            void shell.pickFolder(cur !== '' ? cur : undefined).then((p) => {
-                                              if (p !== null && p !== '') setDraft((d) => ({ ...d, [dk]: p }));
-                                            });
-                                            return;
-                                          }
-                                          setDirPickFor(level);
-                                        }}
-                                      >
-                                        <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
-                                      </button>
-                                    </span>
-                                  ) : (
-                                    <input
-                                      type="text"
-                                      className="sx-setting-input"
-                                      aria-label={msg('settings.permissions.aria.add', { list, level })}
-                                      placeholder={list === 'additionalHosts' ? msg('settings.permissions.placeholder.hosts') : msg('settings.permissions.placeholder.rule')}
-                                      value={draft[dk] ?? ''}
-                                      disabled={saving}
-                                      spellCheck={false}
-                                      onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') addValue(level, list); // Enter=提交(同 + Add)
-                                      }}
-                                    />
-                                  )}
+          <div className="sx-card sx-settings-card" aria-label={t('Permission modes', '权限模式')}>
+            <div className="sx-card-head">
+              <span className="sx-card-title">{t('Permission modes', '权限模式')}</span>
+              <p className="sx-card-desc">{t('Chosen in the chat composer; the rules for each mode are below', '在对话输入框切换；以下为各模式的生效规则')}</p>
+            </div>
+            <div className="sx-card-rows">
+              {MODE_ROWS.map((m) => (
+                <div key={m.id} className="sx-setting-row">
+                  <div className="sx-setting-main">
+                    <div className="sx-setting-title">
+                      <span className="sx-setting-label">{t(m.label.en, m.label.zh)}</span>
+                    </div>
+                    <p className="sx-setting-desc">{t(m.desc.en, m.desc.zh)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <SecurityFences conn={conn} root={root} view={view} onReload={() => { load(); }} />
+          <div className="sx-card sx-settings-card sx-perms-rules" aria-label={t('Rules & folders', '规则与目录')}>
+            <div className="sx-card-head">
+              <span className="sx-card-title">{t('Rules & folders', '规则与目录')}</span>
+              <p className="sx-card-desc">
+                {msg('settings.permissions.note.evaluation')}
+              </p>
+            </div>
+            <div className="sx-card-rows">
+              <dl className="sx-perm-rows">
+                {PERM_LISTS.map((list) => {
+                  const values = perms[level][list];
+                  const dk = `${level}:${list}`;
+                  const trimmed = (draft[dk] ?? '').trim();
+                  const dup = values.includes(trimmed);
+                  const draftWarn = isRuleList(list) ? ruleWarnKind(trimmed) : null;
+                  const dirWarn = list === 'additionalDirs' && trimmed !== '' && !looksAbsoluteDir(trimmed);
+                  return (
+                    <Fragment key={list}>
+                      <dt data-tip={permListTip(list)}>{permListLabel(list)}</dt>
+                      <dd>
+                        {values.length > 0 && (
+                          <span className="sx-agent-chips sx-perm-chips">
+                            {values.map((x) => {
+                              // 存量死规则 chip ⚠ 标记(规则列表专属;data-tip 带原因——图标钮强制面同款 L44)
+                              const cwk = isRuleList(list) ? ruleWarnKind(x) : null;
+                              return (
+                                <span key={x} className={`sx-chip ${list === 'deny' ? 'sx-perm-deny' : list === 'allow' ? 'sx-perm-allow' : ''}`}>
+                                  <span className="sx-perm-chip-text">{x}</span>
+                                  {cwk !== null && <span className="sx-perm-chip-warn" data-tip={ruleWarnText(cwk)}>⚠</span>}
                                   <button
                                     type="button"
-                                    aria-label={msg('settings.permissions.aria.addChip', { list, level })}
-                                    aria-busy={acting === `add:${level}:${list}`}
-                                    disabled={saving || trimmed === '' || dup}
-                                    onClick={() => addValue(level, list)}
+                                    className="sx-perm-chip-x"
+                                    aria-label={msg('settings.permissions.aria.remove', { list, level, value: x })}
+                                    aria-busy={acting === `remove:${level}:${list}:${x}`}
+                                    onClick={() => runOp('remove', list, x)}
                                   >
-                                    <BusyContent busy={acting === `add:${level}:${list}`}>+</BusyContent>
+                                    <BusyContent busy={acting === `remove:${level}:${list}:${x}`} size={12}>×</BusyContent>
                                   </button>
                                 </span>
-                                {/* 校验告警行:实时随草稿(不阻断 Add——告警可能是有意保留) */}
-                                {draftWarn !== null && <span className="sx-perm-warn">{ruleWarnText(draftWarn)}</span>}
-                                {draftWarn === null && dirWarn && (
-                                  <span className="sx-perm-warn">{msg('settings.permissions.warn.relativeDir')}</span>
-                                )}
-                              </>
-                            )}
-                          </dd>
-                        </Fragment>
-                      );
-                    })}
-                  </dl>
-                </div>
-              );
-            })}
+                              );
+                            })}
+                          </span>
+                        )}
+                        <span className="sx-card-actions sx-perm-addrow">
+                          {list === 'additionalDirs' ? (
+                            /* 目录行=内嵌文件夹图标形态(镜像 SettingsForm path 行):桌面壳桥在座走系统
+                             * 目录对话框,浏览器态回落 DirPicker 本机浏览(桥探逻辑与 SettingsForm 同款) */
+                            <span className="sx-setting-path">
+                              <input
+                                type="text"
+                                className="sx-setting-input"
+                                aria-label={msg('settings.permissions.aria.add', { list, level })}
+                                placeholder={msg('settings.field.dir.placeholder')}
+                                value={draft[dk] ?? ''}
+                                spellCheck={false}
+                                onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') addValue(list); // Enter=提交(同 + Add)
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="sx-setting-path-btn"
+                                aria-label={msg('settings.permissions.aria.browse', { list, level })}
+                                data-tip={msg('settings.action.chooseFolder')}
+                                onClick={() => {
+                                  const shell = window.sunshinex;
+                                  if (typeof shell?.pickFolder === 'function') {
+                                    const cur = draft[dk] ?? '';
+                                    void shell.pickFolder(cur !== '' ? cur : undefined).then((p) => {
+                                      if (p !== null && p !== '') setDraft((d) => ({ ...d, [dk]: p }));
+                                    });
+                                    return;
+                                  }
+                                  setDirPickFor(level);
+                                }}
+                              >
+                                <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+                              </button>
+                            </span>
+                          ) : (
+                            <input
+                              type="text"
+                              className="sx-setting-input"
+                              aria-label={msg('settings.permissions.aria.add', { list, level })}
+                              placeholder={list === 'additionalHosts' ? msg('settings.permissions.placeholder.hosts') : msg('settings.permissions.placeholder.rule')}
+                              value={draft[dk] ?? ''}
+                              spellCheck={false}
+                              onChange={(e) => setDraft((d) => ({ ...d, [dk]: e.target.value }))}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') addValue(list); // Enter=提交(同 + Add)
+                              }}
+                            />
+                          )}
+                          <button
+                            type="button"
+                            aria-label={msg('settings.permissions.aria.addChip', { list, level })}
+                            aria-busy={acting === `add:${level}:${list}`}
+                            disabled={trimmed === '' || dup}
+                            onClick={() => addValue(list)}
+                          >
+                            <BusyContent busy={acting === `add:${level}:${list}`}>+</BusyContent>
+                          </button>
+                        </span>
+                        {/* 校验告警行:实时随草稿(不阻断 Add——告警可能是有意保留) */}
+                        {draftWarn !== null && <span className="sx-perm-warn">{ruleWarnText(draftWarn)}</span>}
+                        {draftWarn === null && dirWarn && (
+                          <span className="sx-perm-warn">{msg('settings.permissions.warn.relativeDir')}</span>
+                        )}
+                      </dd>
+                    </Fragment>
+                  );
+                })}
+              </dl>
+            </div>
           </div>
         </>
       )}

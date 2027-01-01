@@ -24,22 +24,28 @@ const DRAFT_MAXAGE_MS = 2000;
  * 往返);首问 token 内容入私有账本亦渲染期直写(实测时序根修:子组件 ComposerCard 的
  * 规范化 effect 先于本组件 effect 执行,种子晚于改名=键对不上=回落全局注册表取到别会话内容)。
  */
-export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef }: {
+export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initialInsertContent, entityRefsRef, pendingText }: {
   archiveKey: string;
   refContentsRef: { current: Map<string, string> };
   initialInsert: string | undefined;
   initialInsertContent: string | undefined;
   /** 实体引用账本（会话/子智能体/后台命令 chip，随草稿同键持久化） */
   entityRefsRef?: { current: Map<string, EntityRef> };
+  /** 升级接力原文(辅助对话草稿→真 Chat):盘档无草稿时先占位显示,
+   *  直到用户气泡落屏由提交面清空——输入框内容不早于气泡消失 */
+  pendingText?: string;
 }): { input: string; setInput: Dispatch<SetStateAction<string>> } {
   const [input, setInput] = useState<string>(() => {
     const mirrored = draftMem.get(archiveKey);
     if (mirrored !== undefined) return mirrored;
+    let stored = '';
     try {
-      return localStorage.getItem(`sx-draft:${archiveKey}`) ?? '';
+      stored = localStorage.getItem(`sx-draft:${archiveKey}`) ?? '';
     } catch {
-      return '';
+      stored = '';
     }
+    if (stored !== '') return stored;
+    return pendingText ?? '';
   });
 
   /** 落盘去同步化(「输入卡顿粘滞,CPU 0.5%→1.2%」根修):旧实现每键同步
@@ -65,7 +71,7 @@ export function useChatDraft({ archiveKey, refContentsRef, initialInsert, initia
       localStorage.setItem(`sx-draft:${key}`, inputMirrorRef.current);
       // 芯片内容账本随草稿同键持久化(「重启后草稿片段也要加载出来」):
       // 文本恢复了、账本(内存态)不恢复=芯片空壳 hover/发送皆失。
-      // 输入根治两道闸:①草稿无 ⟦…⟧ token 就不写账本(纯文本草稿下账本与草稿
+      // 输入根治两道闸:①草稿无 ⟦...⟧ token 就不写账本(纯文本草稿下账本与草稿
       // 无关,而账本存 @文件全文可达成百 KB——每次全量 stringify 纯浪费,打字首键的冷却直写
       // 正撞在这条上);②带芯片时限流 5s(芯片内容不随普通按键变化,无需随草稿同步刷盘)
       const text = inputMirrorRef.current;

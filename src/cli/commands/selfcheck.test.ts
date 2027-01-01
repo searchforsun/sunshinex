@@ -108,10 +108,11 @@ test('selfcheck：isolation 行 auto 探测不可用 → 非 landlock 口径（�
   }
 });
 
-test('selfcheck：isolation 行四态格式兼容——显式 seatbelt 声明原样上屏（既有 indexOf 位次锚不破坏）', () => {
+test('selfcheck：isolation 行四态格式兼容——显式 seatbelt 探测可用时原样上屏（既有 indexOf 位次锚不破坏）', () => {
   const f = makeFixture('seatbelt');
   try {
-    const r = runSelfcheck(f, writePreload(f.home, 'ok'), { SUNSHINEX_ISOLATION: 'seatbelt', SUNSHINEX_SANDBOX: 'on' });
+    // 显式声明须探测可用才生效（诚实回落逻辑）：注入 seatbelt exists 真模拟 darwin 围栏在座
+    const r = runSelfcheck(f, writePreloadWithSeatbelt(f.home, true), { SUNSHINEX_ISOLATION: 'seatbelt', SUNSHINEX_SANDBOX: 'on' });
     assert.equal(r.status, 0, `selfcheck 退出码非 0，stderr：${r.stderr}`);
     const out = r.stdout ?? '';
     const shellAt = out.indexOf('shell   :');
@@ -120,6 +121,30 @@ test('selfcheck：isolation 行四态格式兼容——显式 seatbelt 声明原
     assert.ok(isoAt > shellAt, 'isolation 行在 shell 行之后上屏（位次锚与三态时代一致）');
     const expected = 'isolation : seatbelt';
     assert.ok(out.includes(expected), `期望「${expected}」未上屏，实际片段：${JSON.stringify(out.slice(Math.max(0, isoAt - 40), isoAt + 80))}`);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('selfcheck：显式 host 覆盖可用探测 → isolation : host（设置项真正参与生效判定）', () => {
+  const f = makeFixture('host');
+  try {
+    const r = runSelfcheck(f, writePreload(f.home, 'ok'), { SUNSHINEX_ISOLATION: 'host', SUNSHINEX_SANDBOX: 'on' });
+    assert.equal(r.status, 0, `selfcheck 退出码非 0，stderr：${r.stderr}`);
+    const out = r.stdout ?? '';
+    assert.match(out, /^isolation : host$/m, `显式 host 应覆盖可用 landlock 探测：${JSON.stringify(out.slice(-400))}`);
+  } finally {
+    cleanup(f);
+  }
+});
+
+test('selfcheck：显式后端探测不可用 → 诚实回落 host（不谎报未生效围栏）', () => {
+  const f = makeFixture('fallback');
+  try {
+    const r = runSelfcheck(f, writePreload(f.home, 'unusable'), { SUNSHINEX_ISOLATION: 'landlock', SUNSHINEX_SANDBOX: 'on' });
+    assert.equal(r.status, 0, `selfcheck 退出码非 0，stderr：${r.stderr}`);
+    const out = r.stdout ?? '';
+    assert.match(out, /^isolation : host$/m, `显式 landlock 不可用应回落 host：${JSON.stringify(out.slice(-400))}`);
   } finally {
     cleanup(f);
   }

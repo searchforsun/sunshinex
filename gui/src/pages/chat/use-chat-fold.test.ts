@@ -180,3 +180,101 @@ describe('collapsedHiddenKeys 运行中折叠(2026-11-26 用户裁定)', () => {
     expect(hidden.has('cmd')).toBe(false);
   });
 });
+
+
+describe('轮内插入显式内核标记与后续唤醒 run 回归', () => {
+  const e = (key: string, kind: ChatEntry['kind'], extra: Partial<ChatEntry> = {}): ChatEntry => ({ key, kind, md: '', ts: 0, seq: 0, ...extra } as unknown as ChatEntry);
+
+  it('插入用户条之后先有 thinking/assistant 再出现后续唤醒 run：仍判插入(旧启发式误判普通气泡回归)', () => {
+    const entries = [
+      e('r1', 'run'),
+      e('t1', 'tool'),
+      e('u-ins', 'user'),
+      e('th', 'thinking'),
+      e('a1', 'assistant'),
+      e('t2', 'tool'),
+      e('a2', 'assistant'),
+      e('notice', 'notice'),
+      e('r2', 'run'), // 后台任务完成唤醒的新 run(无新用户条)
+      e('th2', 'thinking'),
+      e('a3', 'assistant'),
+    ];
+    expect(isMidRunInsert(entries, 2)).toBe(true);
+  });
+
+  it('显式 insert 标记优先(即使其后紧跟 run)', () => {
+    const entries = [e('r1', 'run'), e('u-ins', 'user', { insert: true }), e('r2', 'run')];
+    expect(isMidRunInsert(entries, 1)).toBe(true);
+  });
+
+  it('[user,tool,run] 惰性 run 新回合仍判非插入', () => {
+    const entries = [e('r1', 'run'), e('a1', 'assistant'), e('u2', 'user'), e('t2', 'tool'), e('r2', 'run')];
+    expect(isMidRunInsert(entries, 2)).toBe(false);
+  });
+});
+
+describe('命令回合自证:纯系统命令连发非轮内插入(2026-12-27 命令气泡全缩插入档、行距忽长忽短根修)', () => {
+  const e = (key: string, kind: ChatEntry['kind'], extra: Partial<ChatEntry> = {}): ChatEntry => ({ key, kind, md: '', ts: 0, seq: 0, ...extra } as unknown as ChatEntry);
+  const cmdRow = (key: string, name = '/status'): ChatEntry => ({ ...e(key, 'tool'), name } as ChatEntry);
+
+  it('命令 user 条直接跟随自己的斜杠三态行:每条自成回合,均判非插入(末条与中间条同款正常气泡)', () => {
+    // daemon runCommand 同拍泵 [user, 斜杠 tool] 且命令回合不落 run 条——连发命令互不构成「续接旧轮」
+    const entries = [
+      e('u1', 'user'), // /swarm
+      cmdRow('c1', '/swarm'),
+      e('u2', 'user'), // /status
+      cmdRow('c2'),
+      e('u3', 'user'),
+      cmdRow('c3'),
+    ];
+    expect(isMidRunInsert(entries, 0)).toBe(false);
+    expect(isMidRunInsert(entries, 2)).toBe(false);
+    expect(isMidRunInsert(entries, 4)).toBe(false);
+  });
+
+  it('显式内核标记优先:运行中命令插入(通道/群 fan-out)仍判插入', () => {
+    const entries = [e('r1', 'run'), e('t1', 'tool'), e('u1', 'user', { insert: true }), cmdRow('c1')];
+    expect(isMidRunInsert(entries, 2)).toBe(true);
+  });
+
+  it('命令回合隔开两轮:命令 user 条起新回合,前轮工具/中间正文仍折,命令行与后轮不折', () => {
+    const entries = [
+      e('r1', 'run'),
+      e('t1', 'tool'),
+      e('a1', 'assistant'),
+      e('a2', 'assistant'),
+      e('u2', 'user'), // /status
+      cmdRow('c1'),
+      e('r2', 'run'),
+      e('t2', 'tool'),
+    ];
+    const hidden = collapsedHiddenKeys(entries, new Set(['r1']));
+    expect(hidden.has('t1')).toBe(true);
+    expect(hidden.has('a1')).toBe(true); // 前轮中间正文随折(末条终答 a2 保留)
+    expect(hidden.has('u2')).toBe(false);
+    expect(hidden.has('c1')).toBe(false); // 命令三态行不受折叠影响
+    expect(hidden.has('t2')).toBe(false); // 命令回合复位 hide,后轮工具不折进前轮
+  });
+});
+
+describe('useAutoCollapseRuns 首帧同步隐藏（切会话不闪现展开态）', () => {
+  it('sealed run 在首次渲染即并入返回折叠集；keepOpen 手动展开不回折', async () => {
+    const { renderHook } = await import('@testing-library/react');
+    const { useAutoCollapseRuns } = await import('./use-chat-fold');
+    const entries = [
+      { ...e('r1', 'run'), streaming: false },
+      e('t1', 'tool'),
+      { ...e('r2', 'run'), streaming: false },
+      e('t2', 'tool'),
+      { ...e('r3', 'run'), streaming: true },
+    ] as ChatEntry[];
+    let state: ReadonlySet<string> = new Set();
+    const setState = (updater: unknown): void => {
+      state = typeof updater === 'function' ? (updater as (p: ReadonlySet<string>) => ReadonlySet<string>)(state) : updater as ReadonlySet<string>;
+    };
+    const { result } = renderHook(() => useAutoCollapseRuns(entries, state, setState, new Set(['r2'])));
+    // 首次渲染返回值即已隐藏 sealed 轮（非等 layoutEffect 之后的第二帧）
+    expect([...result.current].sort()).toEqual(['r1']);
+    expect(state.has('r1')).toBe(true);
+  });
+});

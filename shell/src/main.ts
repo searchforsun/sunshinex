@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, Tray, webContents } from 'electron';
 import { resolveDaemonPaths, catalogPath } from './lib/paths';
 import { loadCatalog } from './lib/catalog';
@@ -18,6 +19,8 @@ import { ComputerUseTracker, overlayThemeOfColor } from './lib/computer-use-over
 import { createComputerUseOverlay, type ComputerUseOverlay } from './overlay-window';
 import { startDaemon } from './daemon';
 import type { ShellDaemon } from './daemon';
+import { installShellLog } from './lib/shell-log';
+import { clearHeartbeat, HEARTBEAT_INTERVAL_MS, isHeartbeatStale, readHeartbeat, writeHeartbeat } from './lib/instance-heartbeat';
 
 // M2 内置浏览器融合:真实 CDP 调试口(Chromium 写 userData/DevToolsActivePort,daemon 内 facade
 // 过滤代理只向插件暴露侧栏 <webview> target——应用自身 UI 永不可见)。ready 前装配。
@@ -32,10 +35,8 @@ app.commandLine.appendSwitch('remote-debugging-port', String(debugPort));
 // 系统可见性:停出帧、GUI 的 document.hidden 轮询暂停才生效——否则最小化后 rAF 仍全速空转拖垮
 // 窗控过渡);webview guest 单独 backgroundThrottling:false 保被遮挡/后台时照常绘制
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
-// 全局 corner-shape:superellipse(1.5) 抗锯齿(2026-12-01):Skia GPU(Ganesh/Graphite) 对非正圆 SkPath
-// 降级为 4x/8x MSAA,低 DPR 桌面端 1px 边框串珠、深色钮毛刺;仅关闭 GPU 瓦片光栅化转多线程 CPU Skia
-// 256 级解析抗锯齿(GPU 合成/WebGL/Canvas/视频硬解全部保留硬件加速),零 CSS 改动全站平滑
-app.commandLine.appendSwitch('disable-gpu-rasterization');
+// 光栅化走 Electron/Chromium 默认 GPU 瓦片路径（与 ZCode 同基线）：曾用 disable-gpu-rasterization 换
+// 超椭圆低 DPR 抗锯齿，但 Windows 最小化还原黑屏排查中它属非标光栅路径；超椭圆 AA 由渲染层 9-slice 贴图承接
 
 /** smoke 收口总超时（ms）：ready-to-show 未至 / 收口悬挂的整体守卫，超时按失败退 1（T4 门禁判据） */
 const SMOKE_TOTAL_TIMEOUT_MS = 45_000; // 满载机器(发版验证链后)冷启余量:15s 曾在发布环境瞬态超时,45s 仍远小于外层门
@@ -97,13 +98,17 @@ const runQuit = (): void => {
   if (quitInitiated) return;
   quitInitiated = true;
   quitting = true; // 退出流程中：后续关窗事件放行真关闭（before-quit 再置为双置幂等）
+  console.log('[shell] quit sequence start');
   try {
     computerUseOverlay?.dispose();
     computerUseOverlay = undefined;
   } catch {
     /* 退出竞态忽略 */
   }
-  void closeDaemonBounded().finally(() => app.quit());
+  void closeDaemonBounded().finally(() => {
+    clearHeartbeat(userDataDir, process.pid);
+    app.quit();
+  });
 };
 
 /** 托盘最近会话:/workspaces 枚举工作区 → 各 /sessions?root= 并发拉取,跨工作区按活跃度取前 5
@@ -112,7 +117,7 @@ const runQuit = (): void => {
 async function fetchTrayRecents(lang: UiLang, catalog: ShellCatalog | undefined): Promise<TrayRecent[]> {
   if (daemon === undefined) return [];
   const base = `http://${LOOPBACK}:${daemon.port}`;
-  const headers = { authorization: `Bearer ${daemon.token}` };
+  const headers: Record<string, string> = daemon.token === undefined ? {} : { authorization: `Bearer ${daemon.token}` };
   const signal = AbortSignal.timeout(1500);
   const get = async <T>(p: string): Promise<T> => {
     const r = await fetch(base + p, { headers, signal });
@@ -153,11 +158,86 @@ function focusMainWindow(): void {
   mainWindow.focus();
 }
 
-// 单实例锁（spec H §3）：二实例拿锁失败即退；首实例经 'second-instance' 收编呈现
+const bootAt = Date.now();
+const userDataDir = app.getPath('userData');
+try {
+  installShellLog(userDataDir);
+} catch {
+  /* 日志不可用不阻启动 */
+}
+console.log(`[shell] boot start pid=${process.pid} version=${app.getVersion()} electron=${process.versions.electron ?? ''} platform=${process.platform} arch=${process.arch}`);
+// 单实例锁（spec H §3）：二实例拿锁失败即退；首实例经 'second-instance' 收编呈现。
+// 旧主进程主线程卡死时无法处理 second-instance（表现为重启无窗口/结束不掉），据心跳陈旧判死后
+// 强制接管并重新拉起；健康主进程（含驻留托盘隐藏）心跳新鲜走正常收编呈现。
 if (!app.requestSingleInstanceLock()) {
+  const hb = readHeartbeat(userDataDir);
+  if (isHeartbeatStale(hb, Date.now()) && process.env.SUNSHINEX_TAKEOVER_ATTEMPT !== '1') {
+    const stalePid = hb!.pid;
+    console.log(`[shell] stale primary pid=${stalePid} heartbeat age=${Date.now() - hb!.at}ms — taking over`);
+    let isSunshinex = true;
+    if (process.platform === 'win32') {
+      try {
+        const r = spawnSync('tasklist', ['/FI', `PID eq ${stalePid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8' });
+        isSunshinex = (r.stdout ?? '').toLowerCase().includes('sunshinex.exe');
+      } catch {
+        isSunshinex = false;
+      }
+    }
+    if (isSunshinex) {
+      let killed = false;
+      try {
+        process.kill(stalePid, 'SIGKILL');
+        killed = true;
+      } catch (err) {
+        console.error(`[shell] terminate stale primary pid=${stalePid} failed:`, err);
+      }
+      if (killed) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+        try {
+          const child = spawn(process.execPath, process.argv.slice(1), {
+            detached: true,
+            stdio: 'ignore',
+            cwd: process.cwd(),
+            env: { ...process.env, SUNSHINEX_TAKEOVER_ATTEMPT: '1' },
+          });
+          child.unref();
+        } catch (err) {
+          console.error('[shell] relaunch after takeover failed:', err);
+        }
+      }
+    }
+  } else {
+    console.log(`[shell] single-instance lock held — exiting${hb !== undefined ? ` (primary pid=${hb.pid})` : ''}`);
+  }
   app.quit();
 } else {
+  writeHeartbeat(userDataDir, process.pid);
+  const heartbeatTimer = setInterval(() => writeHeartbeat(userDataDir, process.pid), HEARTBEAT_INTERVAL_MS);
+  heartbeatTimer.unref?.();
+  process.on('uncaughtException', (err) => {
+    console.error('[shell] uncaughtException:', err);
+    app.exit(1);
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('[shell] unhandledRejection:', reason);
+  });
+  app.on('child-process-gone', (_event, details) => {
+    console.error(`[shell] child-process-gone type=${details.type} reason=${details.reason} exitCode=${details.exitCode} name=${details.name ?? ''} serviceName=${details.serviceName ?? ''}`);
+  });
+  app.on('render-process-gone', (_event, wc, details) => {
+    console.error(`[shell] render-process-gone type=${wc.getType()} reason=${details.reason} exitCode=${details.exitCode}`);
+  });
+  // 主线程事件循环卡顿探针：interval 延迟超 3s 即记录实际卡死时长（回调推迟恢复后补记）
+  let lastTick = Date.now();
+  const stallTimer = setInterval(() => {
+    const now = Date.now();
+    const gap = now - lastTick;
+    if (gap > 3_000) console.error(`[shell] main thread stall ${gap}ms`);
+    lastTick = now;
+  }, 1_000);
+  stallTimer.unref?.();
   void app.whenReady().then(async () => {
+    console.log(`[shell] app ready in ${Date.now() - bootAt}ms`);
     void verifyDebugPort(app.getPath('userData'), debugPort).then((r) => {
       if (!r.ok) console.error(`[shell] remote-debugging-port ${debugPort} 未绑定,下次启动改用 ${r.next}`);
     });
@@ -187,8 +267,9 @@ if (!app.requestSingleInstanceLock()) {
       }
       // 2026-11-19 安装器「完成」未响应回归:daemon 重活前后各让消息循环一口(细节见 daemon.ts yieldLoop)
       await new Promise((resolve) => setTimeout(resolve, 0));
+      const daemonStartAt = Date.now();
       daemon = await startDaemon(paths, preferredPort);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      console.log(`[shell] daemon started in ${Date.now() - daemonStartAt}ms (total ${Date.now() - bootAt}ms)`);
       try {
         fs.writeFileSync(portFile, JSON.stringify({ port: daemon.port }));
       } catch {
@@ -204,11 +285,13 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     // 入口提示一行（沿 serve 惯例：port + token；回环字面量就地维护，见 lib/app-url.ts 头注）
-    console.log(`[shell] daemon listening at http://${LOOPBACK}:${daemon.port} (token: ${daemon.token})`);
-    // 窗口背景跟随应用主题（renderer palette.ts 经 win:theme-bg 同步）：缺省按系统亮暗，
-    // 开机期玻璃蒙版在座时只记值不改色（win32 acrylic 需透明底），收口后落主题底层色
+    console.log(`[shell] daemon listening at http://${LOOPBACK}:${daemon.port}${daemon.token === undefined ? ' (no token)' : ' (token set)'}`);
+    // 窗口背景跟随应用主题（renderer palette.ts 经 win:theme-bg 同步）：缺省按系统亮暗。
+    // Win11 常驻 DWM acrylic 系统材质（同 ZCode 基线）：窗口底透明、桌面在背后磨砂——开机玻璃蒙版
+    // 透出磨砂桌面，应用面就位后 body 回实底盖住材质；最小化还原/丢帧间隙露出的是磨砂玻璃而非
+    // 纯黑/纯白底色。其余平台保持实底色（无系统模糊的透明窗口会露出未处理桌面）
     let appBackgroundColor = nativeTheme.shouldUseDarkColors ? '#131313' : '#f9f9f9';
-    let bootGlassActive = process.platform === 'win32';
+    const acrylicWindow = process.platform === 'win32';
     // computer-use 桌面悬浮指示器：订阅 daemon 进程内全量帧（跨会话/主窗最小化仍实时），
     // 控制类动作在跑时于桌面最上层顶部显示产品动态图标 + 动作气泡；无动作隐藏；明暗主题随应用
     computerUseOverlay = createComputerUseOverlay(overlayThemeOfColor(appBackgroundColor));
@@ -220,13 +303,13 @@ if (!app.requestSingleInstanceLock()) {
     const win = new BrowserWindow({
       width: 1200,
       height: 800,
-      // 首绘前底色=开机画面同值(index.html #boot 暗 #131313/亮 #f9f9f9)——窗口现形到 HTML 首绘之间
-      // 不闪。按系统亮暗取色:外观缺省恒「跟随系统」
-      // 启动画面玻璃蒙版权威口径：Win11 走 DWM acrylic 系统材质——窗口背景透明,开机画面
-      // (index.html #boot 半透明暗罩+backdrop blur)磨砂后可见桌面;其余平台保持实底色(无系统
-      // 模糊的透明窗口会露出未处理的桌面)。gui 侧机制=index.html data-booting 挂/撤 body 透明;
-      // 材质仅开机期在场,开机画面收口后经 win:boot-glass-done 撤(见下方 IPC),常态走不透明合成
-      ...(process.platform === 'win32'
+      // 首帧就绪（ready-to-show）再 show：避免慢启动/GPU 初始化间隙露出空白灰白窗口；
+      // 4s 兜底 show 保证异常时窗口仍可被用户看见/关闭
+      show: false,
+      // 首绘前底色：Win11 透明底由 acrylic 系统材质承接（开机画面即磨砂玻璃）；其余平台用开机画面
+      // 同值实底（index.html #boot 暗 #131313/亮 #f9f9f9）——窗口现形到 HTML 首绘之间不闪。
+      // 按系统亮暗取色:外观缺省恒「跟随系统」
+      ...(acrylicWindow
         ? { backgroundColor: '#00000000', backgroundMaterial: 'acrylic' as const }
         : { backgroundColor: appBackgroundColor }),
       minWidth: minWinWidth, // 物理px 下限=PHYSICAL_MIN_W(手调入口见上);极窄时主面 min-width 有视口守卫钳制不越界
@@ -240,8 +323,69 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     mainWindow = win;
+    console.log(`[shell] main window created in ${Date.now() - bootAt}ms`);
     win.setMenu(null);
     Menu.setApplicationMenu(null); // 托盘右键菜单独立建template,不受应用菜单清空影响
+    let shown = false;
+    const showMainWindow = (reason: string): void => {
+      if (shown || win.isDestroyed()) return;
+      shown = true;
+      console.log(`[shell] show main window (${reason}, ${Date.now() - bootAt}ms)`);
+      win.show();
+    };
+    win.once('ready-to-show', () => showMainWindow('ready-to-show'));
+    const showFallback = setTimeout(() => showMainWindow('fallback-timeout'), 4_000);
+    showFallback.unref?.();
+    let rendererGone = false;
+    let reloadWindowAt = 0;
+    let reloadWindowCount = 0;
+    const reloadMainWindow = (reason: string): void => {
+      if (quitting || win.isDestroyed() || win.webContents.isDestroyed()) return;
+      const now = Date.now();
+      if (now - reloadWindowAt > 60_000) {
+        reloadWindowAt = now;
+        reloadWindowCount = 0;
+      }
+      reloadWindowCount += 1;
+      if (reloadWindowCount > 3) {
+        console.error(`[shell] skip window reload (${reason}): attempt cap reached`);
+        return;
+      }
+      console.error(`[shell] reload window (${reason}, attempt ${reloadWindowCount}/3)`);
+      try {
+        win.webContents.reload();
+      } catch (err) {
+        console.error('[shell] reload window failed:', err);
+      }
+    };
+    win.webContents.on('render-process-gone', (_event, details) => {
+      rendererGone = true;
+      console.error(`[shell] renderer gone reason=${details.reason} exitCode=${details.exitCode}`);
+      if (!quitting) setTimeout(() => reloadMainWindow(`renderer-gone:${details.reason}`), 200);
+    });
+    win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      console.error(`[shell] did-fail-load code=${errorCode} desc=${errorDescription} url=${validatedURL} main=${isMainFrame}`);
+      if (isMainFrame && !quitting) setTimeout(() => reloadMainWindow(`did-fail-load:${errorCode}`), 500);
+    });
+    win.webContents.on('did-finish-load', () => {
+      rendererGone = false;
+      console.log(`[shell] window loaded in ${Date.now() - bootAt}ms`);
+    });
+    let unresponsiveTimer: ReturnType<typeof setTimeout> | undefined;
+    win.on('unresponsive', () => {
+      console.error('[shell] window unresponsive');
+      if (unresponsiveTimer !== undefined) clearTimeout(unresponsiveTimer);
+      unresponsiveTimer = setTimeout(() => {
+        unresponsiveTimer = undefined;
+        reloadMainWindow('unresponsive');
+      }, 5_000);
+      unresponsiveTimer.unref?.();
+    });
+    win.on('responsive', () => {
+      if (unresponsiveTimer !== undefined) clearTimeout(unresponsiveTimer);
+      unresponsiveTimer = undefined;
+      console.log('[shell] window responsive');
+    });
     // 麦克风放行(2026-12-05 桌面语音输入):GUI 录音经 getUserMedia 采集 PCM→daemon 转写。
     // 显式 handler 钉住「全允许」默认面(Electron 缺 handler 时本就自动批准,显式化防上游默认
     // 收紧;不在壳层做权限收窄——单用户本机工具,安全第一道=回环绑定,GUI/daemon 侧自有权限面)
@@ -284,30 +428,13 @@ if (!app.requestSingleInstanceLock()) {
       else mainWindow.maximize();
     });
     ipcMain.on('win:close', () => mainWindow?.close());
-    // 开机玻璃蒙版收口(index.html 开机画面结束、body 回实底后回报):撤 Win11 acrylic 系统材质并回常态
-    // 底色——材质整场挂载会让 DWM 模糊持续参与合成,拖慢最小化/还原/隐藏过渡
-    ipcMain.on('win:boot-glass-done', () => {
-      if (process.platform !== 'win32') return;
-      bootGlassActive = false;
-      const w = mainWindow;
-      if (w === undefined || w.isDestroyed()) return;
-      try {
-        w.setBackgroundColor(appBackgroundColor);
-      } catch (err) {
-        console.error('[shell] reset background color failed:', err);
-      }
-      try {
-        w.setBackgroundMaterial('none');
-      } catch (err) {
-        console.error('[shell] release boot glass material failed:', err);
-      }
-    });
-    // 渲染层主题/配色切换：更新窗口背景色（暗色主题不沿用系统亮色白底；最小化/还原不露白帧）
+    // 渲染层主题/配色切换：更新主题记录（电脑操作悬浮指示器随主题）；Win11 acrylic 窗保持透明底，
+    // 不重设 backgroundColor（重设实色会压掉系统磨砂材质，还原瞬间露纯黑/白）；其余平台同步实底色
     ipcMain.on('win:theme-bg', (_event, raw: unknown) => {
       if (typeof raw !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(raw)) return;
       appBackgroundColor = raw;
       computerUseOverlay?.setTheme(overlayThemeOfColor(raw));
-      if (bootGlassActive) return;
+      if (acrylicWindow) return;
       const w = mainWindow;
       if (w === undefined || w.isDestroyed()) return;
       try {
@@ -411,17 +538,33 @@ if (!app.requestSingleInstanceLock()) {
     };
     win.on('maximize', notifyMaximized);
     win.on('unmaximize', notifyMaximized);
-    // 还原/显示前重申当前主题底色（Windows DWM 切回窗面瞬间读 background color）
-    const reapplyBg = (): void => {
-      if (bootGlassActive) return;
-      try {
-        win.setBackgroundColor(appBackgroundColor);
-      } catch {
-        /* 窗销毁竞态忽略 */
-      }
+    // 显示/还原/最大化切换/获焦后调度整窗重绘（只 invalidate，不重设底色/不动节流：还原瞬间系统先
+    // 露窗口底——Win11=acrylic 磨砂、其余=主题实底——随后渲染层帧尽快就位；同 ZCode Windows 窗面重绘）
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshWindowSurface = (): void => {
+      const w = mainWindow;
+      if (w === undefined || w.isDestroyed()) return;
+      const repaint = (): void => {
+        if (w.isDestroyed()) return;
+        try {
+          w.webContents.invalidate();
+        } catch {
+          /* 窗销毁竞态忽略 */
+        }
+      };
+      repaint();
+      if (refreshTimer !== undefined) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = undefined;
+        if (!w.isDestroyed() && w.isVisible() && !w.isMinimized()) repaint();
+      }, 32);
     };
-    win.on('show', reapplyBg);
-    win.on('restore', reapplyBg);
+    win.on('show', refreshWindowSurface);
+    win.on('restore', refreshWindowSurface);
+    win.on('maximize', refreshWindowSurface);
+    win.on('unmaximize', refreshWindowSurface);
+    win.on('focus', refreshWindowSurface);
+    win.on('resized', refreshWindowSurface); // 同 ZCode Windows 重绘：acrylic 窗缩放后补一拍整窗重绘
     // Web 标签持久分区登记（will-attach-webview 收集 persist:sx-*）——shell:clear-cache 逐分区清。
     // 启动不清 HTTP cache：daemon 静态面已给 index.html `cache-control: no-cache`、/assets/*（内容哈希）
     // immutable，旧 index 不会命中；每次启动 clearCache 只会强制重下 ~3.5MB 资源并触发 daemon 重新 gzip，
@@ -431,6 +574,7 @@ if (!app.requestSingleInstanceLock()) {
       const p = typeof webPreferences.partition === 'string' && webPreferences.partition !== '' ? webPreferences.partition : params.partition;
       if (typeof p === 'string' && p.startsWith('persist:')) webviewPartitions.add(p);
     });
+    console.log(`[shell] loadURL ${appUrl(daemon.port, daemon.token)}`);
     win.loadURL(appUrl(daemon.port, daemon.token)).catch((err) => console.error('[shell] loadURL failed:', err));
 
     // Web 标签「外开」（H2-T3）：window.open / target=_blank 一律放行为原生新窗（同 session——
@@ -614,12 +758,16 @@ if (!app.requestSingleInstanceLock()) {
     win.on('close', (event) => {
       if (shouldHideOnClose(quitting)) {
         event.preventDefault();
+        console.log('[shell] close intercepted — hidden to tray');
         win.hide();
       }
     });
 
     // 二实例收编呈现：改走破窗守卫版（原裸 win.show/focus 在窗毁后即抛——H1 已知跟进清偿）
     app.on('second-instance', () => {
+      console.log('[shell] second-instance event');
+      // 旧主窗若曾 renderer 崩溃/空白，借二实例唤起先重载，避免 show 出一张死白窗
+      if (rendererGone) reloadMainWindow('second-instance');
       focusMainWindow();
     });
 
@@ -681,6 +829,8 @@ if (!app.requestSingleInstanceLock()) {
   // 不阻关机；runQuit 路径已先行置位，此处重置幂等。
   app.on('before-quit', () => {
     quitting = true;
+    clearHeartbeat(userDataDir, process.pid);
+    console.log('[shell] before-quit');
   });
 
   // 退出兜底（runQuit 语义）：非 runQuit 路径直落至此（如系统关机/他处 app.quit）时挂起 quit，

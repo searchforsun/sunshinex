@@ -61,6 +61,10 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   /** 立即/插入在途条（useQueue 持有）：队列清空后仍以 ghost 行显示 loading */
   inflight: ReadonlyMap<number, QueueInflightEntry>;
   markInflight: (seq: number, kind: QueueInflightKind, text: string) => void;
+  /** 当前编辑中的队列行 seq(Chat 持有):该行仅显示取消编辑钮,其余行全动作可用 */
+  editingQueuedSeq: number | null;
+  onEditQueued: (q: QueuedRow) => void;
+  onCancelQueuedEdit: () => void;
   atBottom: boolean;
   chatScrollRef: RefObject<HTMLElement | null>;
   askCards: Array<Extract<import('./use-session-events').PendingCard, { kind: 'ask' }>>;
@@ -92,6 +96,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   addImageFiles: (files: File[]) => void;
   imgHint: string | undefined;
   modelSupportsImages: boolean;
+  /** 输入框上下文建议（浅色 ghost + 末尾 Tab 接受提示；空输入空闲时出现） */
+  suggestion?: string;
   input: string;
   setInput: Dispatch<SetStateAction<string>>;
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -121,6 +127,8 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
   setPillOpen: Dispatch<SetStateAction<'mode' | 'model' | 'plus' | null>>;
   pickRelRef: { current: Map<string, string> };
   slashPanelItems: CmdItem[] | null;
+  /** / 面板点外收起(2026-12-26 用户裁定「/ 和 @ 一样,点外关闭」):true=面板隐藏,输入变更即解除 */
+  cmdDismissed?: boolean;
   cmdActive: number;
   setCmdActive: Dispatch<SetStateAction<number>>;
   renderHighlightSpans: (text: string) => ReactNode;
@@ -149,16 +157,15 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
 }): JSX.Element {
   const {
     conn, sessionId, root, sideChat, connState, queued, setQueued, queueFolded, setQueueFolded,
-    queuePaused, onResumeQueue, refreshQueued, pauseAndSend, inflight, markInflight, atBottom, chatScrollRef, askCards, approvalCards, planCards,
+    queuePaused, onResumeQueue, refreshQueued, pauseAndSend, inflight, markInflight, editingQueuedSeq, onEditQueued, onCancelQueuedEdit, atBottom, chatScrollRef, askCards, approvalCards, planCards,
     askPicks, setAskPicks, sendAsk, sendApproval, sendPlanApproval, onOpenAgent, onOpenFile, sessMode, sunxName, emptyChat,
     setSessMode, sessEffort, setSessEffort, refContentsRef, pendingImages, setPendingImages, setLightboxSrc,
-    addImageFiles, imgHint, modelSupportsImages, input, setInput, inputRef, running, seeding, opening = false, composerKeys,
+    addImageFiles, imgHint, modelSupportsImages, suggestion, input, setInput, inputRef, running, seeding, opening = false, composerKeys,
     setCompRange, refPal, setRefPal, refPanelItems, refEntries, refActive, setRefActive, filePal, setFilePal,
     filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, loadRefEntries,
     pillOpen, setPillOpen, pickRelRef, slashPanelItems, cmdActive, setCmdActive, renderHighlightSpans, subagentRuns,
     onInputClick, terminalDockEnabled, dockOpen, setDockOpen, ctxInfo, refreshCtx, runCount, steps, tokens,
-    cacheTokens, modelInfo, setModelInfo, send, interrupt, awaitModelSince,
-  } = props;
+    cacheTokens, modelInfo, setModelInfo, send, interrupt, awaitModelSince, cmdDismissed,} = props;
   /** 输入卡占位(文案轮单点):按「运行中/辅助对话/Sunx/计划模式/只读/空会话 vs 接续」
    *  分档——占位=动作邀请而非说明书:运行中讲清可插话,辅助对话讲清不打断主任务,计划模式讲清
    *  先计划后执行,只读讲清不改文件 */
@@ -194,11 +201,11 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
           sessionId={sessionId}
           refreshQueued={refreshQueued}
           pauseAndSend={pauseAndSend}
-          setInput={setInput}
-          setImages={setPendingImages}
+          editingSeq={editingQueuedSeq}
+          onEditQueued={onEditQueued}
+          onCancelEdit={onCancelQueuedEdit}
           inflight={inflight}
           markInflight={markInflight}
-          editBlocked={input.trim() !== '' || pendingImages.length > 0}
         />
       )}
       {!atBottom && (
@@ -239,6 +246,9 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
           label="message input"
           refLedger={refContentsRef}
           images={pendingImages}
+          conn={conn}
+          root={root}
+          suggestion={suggestion}
           onRemoveImage={(i) => setPendingImages((cur) => cur.filter((_, idx) => idx !== i))}
           onImageOpen={setLightboxSrc}
           onPasteFiles={addImageFiles}
@@ -348,7 +358,7 @@ export const ChatComposerDock = memo(function ChatComposerDock(props: {
                   inputRef.current?.focus();
                 }}
               />
-            ) : slashPanelItems !== null ? (
+            ) : slashPanelItems !== null && cmdDismissed !== true ? (
               (() => {
                 const items = slashPanelItems;
                 const active = Math.min(cmdActive, Math.max(0, items.length - 1));

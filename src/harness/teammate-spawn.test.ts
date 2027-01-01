@@ -249,9 +249,10 @@ test('mountTeammate 链注 ask/kind(P2 Task 1):sunx 装配成员面路由 ask(as
 function externalRunnerFake(
   configuredIds: string[],
   run: (req: ExternalRunRequest, calls: number) => Promise<Result<ExternalRunResult>>,
-): ExternalAgentRunner & { reqs: ExternalRunRequest[] } {
+): ExternalAgentRunner & { reqs: ExternalRunRequest[]; closed: string[] } {
   const fake = {
     reqs: [] as ExternalRunRequest[],
+    closed: [] as string[],
     resolve: (id: string) =>
       configuredIds.includes(id)
         ? ({ id, name: id, transport: 'cli', command: 'ext', args: ['{prompt}'], dialect: 'text', enabled: true } as never)
@@ -261,8 +262,11 @@ function externalRunnerFake(
       fake.reqs.push(req);
       return run(req, fake.reqs.length);
     },
+    closeSession: async (key: string) => {
+      fake.closed.push(key);
+    },
   };
-  return fake as unknown as ExternalAgentRunner & { reqs: ExternalRunRequest[] };
+  return fake as unknown as ExternalAgentRunner & { reqs: ExternalRunRequest[]; closed: string[] };
 }
 
 /** 外部成员单测 rig:真 TaskBoard + 真 Teammate(externalId + fake runner)。外部成员 deps 与
@@ -402,6 +406,7 @@ test('外部成员 execute:认领→externalRunner.run(简报=title+spec)→终�
     assert.equal(req.cwd, tmp, '工作根透传');
     assert.ok(req.signal !== undefined, 'abort 信号在场(task_stop→runner 杀树缝)');
     assert.ok(req.onEvent !== undefined, '事件出口在场(tagger 转录归属)');
+    assert.equal(reqs[0]!.pinned, true, '外部成员会话 pin 住（不参与 TTL/CAP）');
     // 缺省单任务预算=30 分钟(deps.taskTimeoutMs 缺席同 board 口径)
     assert.ok(req.deadlineAt > Date.now() + 29 * 60_000 && req.deadlineAt <= Date.now() + 30 * 60_000 + 5_000, `deadline 应为 startedAt+30min,实际偏差 ${(req.deadlineAt - Date.now()) / 1000}s`);
     // 终态回板:ok→done(结论+tokens 落 artifact,executedBy=成员名)
@@ -433,6 +438,19 @@ test('外部成员 execute:认领→externalRunner.run(简报=title+spec)→终�
     assert.ok(reqs2[0]!.deadlineAt <= Date.now() + 5_000 + 5_000, 'deps.taskTimeoutMs 注入生效(deadline=startedAt+5s)');
   } finally {
     rig?.team.stopAll();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('外部 teammate stop():关闭其长驻会话（按成员名 closeSession）', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-tm-close-'));
+  try {
+    const rig = makeExternalRig(tmp);
+    const { tm } = rig.makeExternal('w1', 'codex', async () => ok({ reply: 'r', tokens: 1 }));
+    const runner = (tm as unknown as { deps: { externalRunner: { closed: string[] } } }).deps.externalRunner;
+    tm.stop();
+    assert.deepEqual(runner.closed, ['w1'], 'stop 关闭外部会话');
+  } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

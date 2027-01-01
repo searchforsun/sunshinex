@@ -8,7 +8,7 @@ import { AgentRole, ModelTier, OutputStyle, ReasoningEffort, SessionEvent, Sessi
 import { parseEffort } from '../config/effort';
 import { userConfigDir } from '../config/env';
 import { currentSettingsEnv } from '../config/settings';
-import { EXTERNAL_AGENT_DEFAULT_DEADLINE_MS } from '../config/termination-config';
+import { externalRunDeadlineAt } from '../config/termination-config';
 import { Result, ok, fail } from '../result';
 import { Reactor, StepRecord } from './reactor';
 import { CodedToolError, RegisteredTool, ToolRegistry, jsonAbsent } from './tools';
@@ -30,11 +30,12 @@ import { RunLedger } from './ledger';
 import { watchPromote } from './promote';
 import { TaskRegistry, WAKE_HINT, wakeHintGate } from './tasks';
 import { FORK_CATALOG_LOAD_EXCLUDED, FORK_EXCLUDED_TOOLS, SUNX_ORCHESTRATION_TOOLS } from './tools/taskboard-tools';
+import { EXTERNAL_CONTROL_TOOL_NAME } from './tools/external-control-tool';
 import { makeTaskWaitTool } from './tools/task-wait';
 import { makeAskQuestionTool } from './tools/builtin';
 import type { ModelAdapter, ModelRouter } from '../model/adapter';
-import type { AskUserSeam } from '../types';
-import type { ExternalAgentSpec } from '../config/external-agents';
+import type { AskUserSeam, ExternalSessionOptions } from '../types';
+import { parseSessionOptions, type ExternalAgentSpec } from '../config/external-agents';
 import type { ExternalAgentRunner } from './external-agents/runner';
 import { unknownExternalAgentMessage } from './external-agents/runner';
 
@@ -232,6 +233,8 @@ export function normalizeSpawnInput(input: SubagentSpawnInput): SubagentSpawnInp
     isolation: input.isolation !== undefined && jsonAbsent(input.isolation) ? undefined : input.isolation,
     resume: input.resume !== undefined && jsonAbsent(input.resume) ? undefined : input.resume,
     external: input.external !== undefined && jsonAbsent(input.external) ? undefined : input.external,
+    sessionOptions: input.sessionOptions !== undefined && jsonAbsent(input.sessionOptions) ? undefined : input.sessionOptions,
+    timeoutMs: input.timeoutMs !== undefined && jsonAbsent(input.timeoutMs) ? undefined : input.timeoutMs,
   };
 }
 
@@ -335,6 +338,8 @@ interface SubagentRunnerDeps {
    *  同面（workspace+data 双地址行）；channels 域同给（二轮裁定）。与 deps.dataDir（memory 域注入）
    *  分立——同源不同语义 */
   segmentDataDir?: string;
+  /** 命令 shell 完整路径事实源：fork 子代稳定段与主链同面（首帧前缀连续） */
+  segmentShell?: string;
   /** 子智能体模型覆写解析（settings.subagentModel → 已构建适配器；daemon/TUI 由 ModelSwitcher.adapterFor 注入）。
    *  缺席/未知 id = 回退主对话模型（默认跟随主对话） */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
@@ -495,6 +500,7 @@ export class SubagentRunner {
    * taskboard 四件套 leader-only——板面操作权归主链 leader，子智能体不碰板；
    * send_agent_team_message 亦剔(L2 agent-message T3,评审附带 1)——消息身份属 leader+具名 teammate,fork 子面不发；
    * send_agent_team_message+create_agent_teammate+板四件套经 FORK_EXCLUDED_TOOLS 单点同源(loop/graph 两处 fork 派生点同引);
+   * external_control 主链 only——外部 ACP 会话控制权不进派生面(四点按名剔除,不入 FORK_EXCLUDED_TOOLS 板面族契约);
    * task_wait 保留并换装 kinds=['exec']——子面可等自动转后台的 exec,不可等板任务(防自等死锁);
    * dispatch_task/task_status 剔(收口为 SUNX_ORCHESTRATION_TOOLS 单点)——分派权/台账窥视权归 sunx 编排主链,子智能体不再分派(防子生孙)亦不自查台账消费唤醒
    * (自派发/自窥视闭环失控);loop/graph 两处 fork 派生点同源消费同一常量(单一收口,不留平行剔除面) */
@@ -519,7 +525,7 @@ export class SubagentRunner {
     // 子面=父全量 − 剔除族,恒定收窄(「主 agent 分派子智能体怎么能指定工具?
     // 不是事先规定吗?这个口不应该漏」:spawn 模型面 tools 参数封闭,工具面事先规定不可指定,
     // 子面口径单一不成分叉)
-    const child = this.deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, TODO_TOOL_NAME, 'ask_question', 'worktree', 'exit_plan', ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS] });
+    const child = this.deps.registry.derive({ exclude: [SPAWN_TOOL_NAME, TODO_TOOL_NAME, 'ask_question', 'worktree', 'exit_plan', ...SUNX_ORCHESTRATION_TOOLS, ...FORK_CATALOG_LOAD_EXCLUDED, ...FORK_EXCLUDED_TOOLS, EXTERNAL_CONTROL_TOOL_NAME] });
     routeAsk(child, askedBy);
     return bindExecWait(child);
   }
@@ -543,6 +549,15 @@ export class SubagentRunner {
     // resume 类型守卫（数字/对象等非字符串字面会绕过 jsonAbsent 归一，直落 runSubagent .trim() 即 TypeError）
     if (input.resume !== undefined && typeof input.resume !== 'string') {
       throw new CodedToolError('INVALID_ARG', `resume must be a string (finished subagent label or background task id), got: ${typeof input.resume}`);
+    }
+    // timeoutMs 动态墙钟上限（正整数毫秒；与父运行预算 deadlineAt 取较早者）
+    if (input.timeoutMs !== undefined && (typeof input.timeoutMs !== 'number' || !Number.isFinite(input.timeoutMs) || input.timeoutMs <= 0)) {
+      throw new CodedToolError('INVALID_ARG', `timeoutMs must be a positive number (milliseconds), got: ${String(input.timeoutMs)}`);
+    }
+    // sessionOptions 形状校验（external-acp spec §7.2）：非法形状整体拒（值域由会话目录校验，此处只判形状）
+    if (input.sessionOptions !== undefined) {
+      const parsed = parseSessionOptions(input.sessionOptions);
+      if (!parsed.ok) throw new CodedToolError('INVALID_ARG', parsed.message);
     }
     if (input.external !== undefined) {
       const ext = this.deps.externalRunner;
@@ -685,6 +700,12 @@ export class SubagentRunner {
     if (ledger === undefined) return undefined;
     const label = requireSpawnLabel(input.label);
     const task = ledger.submit({ kind: 'subagent', label, ...(input.external !== undefined ? { externalAgent: input.external } : {}), ownerRun: ledger.currentOwner() });
+    // 外置输入提交台账后后置绑定 taskId→会话 label（external_control 按 taskId 定位会话）；绑定面归 runner
+    if (input.external !== undefined) {
+      type AliasBinder = { bindTaskAlias?: (taskId: string, key: string) => void };
+      const binder = (this.deps.externalRunner as AliasBinder | undefined)?.bindTaskAlias;
+      if (binder !== undefined) binder.call(this.deps.externalRunner, task.id, label);
+    }
     task.stop = () => abort.abort();
     const resumeKey = input.resume !== undefined ? input.resume.trim() : undefined;
     ledger.append(task.id, `[moved to background: user inserted a message]${resumeKey !== undefined && resumeKey !== '' ? ` [resume:${resumeKey}]` : ''} ${input.agent_id ?? 'inline'}: ${input.prompt ?? ''}\n`);
@@ -718,6 +739,10 @@ export class SubagentRunner {
     }
     // 入参归一单点（顶部一次，spec 解析与 external 分流共用——单一权威防双重归一漂移，机理见 normalizeSpawnInput 注）
     const normalized = normalizeSpawnInput(input);
+    // 本次 spawn 墙钟上限：显式 timeoutMs 与父预算 deadlineAt 取较早者；external 无显式/父预算时走
+    // SUNSHINEX_EXTERNAL_DEADLINE_MS 缺省（外部单轮 deadline）；fork 无 timeoutMs 保持父预算原语义
+    const externalDeadlineAt = externalRunDeadlineAt(normalized.timeoutMs, budget.deadlineAt);
+    const forkDeadlineAt = normalized.timeoutMs !== undefined ? externalRunDeadlineAt(normalized.timeoutMs, budget.deadlineAt) : budget.deadlineAt;
     // 目标角色定义（agent_id 在场时）：executor: external:<id> 路由 + 角色模型覆写的单一来源。
     // 未知 agent_id 在此吞错（resolveSpawnSpec 随后给出权威 INVALID_ARG，文案口径不双份）
     const targetDef = (() => {
@@ -745,10 +770,11 @@ export class SubagentRunner {
     // （外置 runner 自带并发信号量）——并发护栏与 delegation 事件序归 fork 专用，同名消歧计数面
     // （inFlightLabels）两通道共用。位置钉死在 fork 并发护栏之后、在飞计数/delegation 事件面之前——
     // 护栏对两通道同样生效。agent_id 在场 = 角色框定拼简报首行（2026-12-18 放宽裁定）；deadline 缺省
-    // EXTERNAL_AGENT_DEFAULT_DEADLINE_MS（§11 失控保底量级）。worktree 隔离继承（§5.1 禁静默丢参）：
-    // 意图判定与 fork 块同一谓词单点（wantsIsolation，D2 双通道），建树调用形态与 D3 降级逐字对齐 fork 块
-    // （非 git 仓/root 缺席 → 静默无树，cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded）；树收口走
-    // settleSubagentTree 既有单点（finally 收口，运行终态即收口）。本路径禁 appendChain（零主链写入不变量）
+    // EXTERNAL_AGENT_DEFAULT_DEADLINE_MS（§11 失控保底量级）。worktree 随会话（§5.1 隔离继承 + 会话多轮）：
+    // 意图判定与 fork 块同一谓词单点（wantsIsolation，D2 双通道）。先查 runner.sessionCwd(finalLabel)——
+    // 命中且档案一致=续轮复用会话 cwd 零建树；跨档案=INVALID_ARG 拒（不混上下文）；未命中才建树（非 git 仓/
+    // root 缺席 → 静默无树，cwd 取活动根；建树硬失败 → fail INCOMPLETE fail-bounded），新树挂 settle 回调随
+    // 会话 close/TTL 结算（ext.run 早退未建会话时 finally 就地结算）。本路径禁 appendChain（零主链写入不变量）
     // ——脏树保留说明拼 reply 正文尾随工具观察回流；失败路径 note 丢失可接受（失败全文即观察）
     const externalId = normalized.external ?? targetDef?.externalAgent;
     if (externalId !== undefined) {
@@ -766,7 +792,13 @@ export class SubagentRunner {
       let runResult: Result<{ reply: string; tokens: number }> | undefined;
       let keptNote: string | undefined;
       try {
-        if (this.wantsIsolation(normalized) && this.deps.root !== undefined && isRepo(this.deps.root)) {
+        type SessionCwdLookup = { sessionCwd?: (key: string) => { key: string; specId: string; cwd: string; state: string } | undefined };
+        const lookupCwd = (ext as SessionCwdLookup).sessionCwd;
+        const existing = lookupCwd !== undefined ? lookupCwd.call(ext, finalLabel) : undefined;
+        if (existing !== undefined && existing.specId !== externalId) {
+          return fail('INVALID_ARG', `label "${finalLabel}" is bound to external agent "${existing.specId}"; use another label or close that session first`);
+        }
+        if (existing === undefined && this.wantsIsolation(normalized) && this.deps.root !== undefined && isRepo(this.deps.root)) {
           const created = createWorktree(this.deps.root, dataDirReal(this.deps.root), subagentTreeName(finalLabel));
           if (created.ok) iso = { name: created.value.name, tree: created.value.path };
           else if (created.error.code !== 'WORKTREE_NOT_A_REPO') {
@@ -776,6 +808,7 @@ export class SubagentRunner {
         // external+resume（§4.6/§5.7）：resume 键随 normalized 入参线程进 runner（三态校验在 validate 面
         // 薄委托过一次，runner 持槽后幂等重校验）；taskId 随行=ok 终态双键登记的第二键（§5.7）
         const resumeKey = normalized.resume !== undefined && normalized.resume.trim() !== '' ? normalized.resume.trim() : undefined;
+        const cwd = existing?.cwd ?? iso?.tree ?? rootCwd;
         try {
           runResult = await ext.run({
             id: externalId,
@@ -783,13 +816,19 @@ export class SubagentRunner {
             prompt: brief,
             ...(resumeKey !== undefined ? { resume: resumeKey } : {}),
             ...(opts?.taskId !== undefined ? { taskId: opts.taskId } : {}),
-            ...(iso !== undefined ? { cwd: iso.tree } : { cwd: rootCwd }),
-            deadlineAt: budget.deadlineAt ?? Date.now() + EXTERNAL_AGENT_DEFAULT_DEADLINE_MS,
+            ...(normalized.sessionOptions !== undefined ? { sessionOptions: normalized.sessionOptions } : {}),
+            cwd,
+            ...(iso !== undefined ? { settle: () => this.settleSubagentTree(iso) } : {}),
+            deadlineAt: externalDeadlineAt,
             ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
             ...(this.deps.onEvent !== undefined ? { onEvent: this.deps.onEvent } : {}),
           });
         } finally {
-          keptNote = this.settleSubagentTree(iso);
+          if (iso !== undefined) {
+            // 会话已建（真 runner 已登记）则随会话 close/TTL 结算；ext.run 早退失败未建会话时就地结算
+            const live = lookupCwd !== undefined ? lookupCwd.call(ext, finalLabel) : undefined;
+            if (live === undefined) keptNote = this.settleSubagentTree(iso);
+          }
         }
       } finally {
         const left = (this.inFlightLabels.get(label) ?? 1) - 1;
@@ -898,6 +937,8 @@ export class SubagentRunner {
         context: cleanFace ? this.cleanChildContext() : this.deps.context,
         // 数据域事实行源:fork 子代稳定段与主链同面(全域同给,含 channels)
         ...(this.deps.segmentDataDir !== undefined ? { dataDir: this.deps.segmentDataDir } : {}),
+        // 命令 shell 完整路径事实源：fork 子代稳定段与主链同面（首帧前缀连续）
+        ...(this.deps.segmentShell !== undefined ? { shell: this.deps.segmentShell } : {}),
         model: childRuntime.model,
         // 主任务暂停级联：显式 opts.signal 优先（后台两段式已带任务 abort），
         // 缺省取父中断信号——前台 spawn 的子 Reactor 步边界与在途模型调用随父 Esc/Ctrl+C 即刻中止
@@ -937,7 +978,7 @@ export class SubagentRunner {
             {
               maxSteps: budget.maxSteps,
               tokenCap: budget.tokenCap,
-              ...(budget.deadlineAt !== undefined ? { deadlineAt: budget.deadlineAt } : {}),
+              ...(forkDeadlineAt !== undefined ? { deadlineAt: forkDeadlineAt } : {}),
               ...(budget.tier !== undefined ? { tier: budget.tier } : {}),
               ...(childRuntime.effort !== undefined ? { effort: childRuntime.effort } : {}),
               scope: 'fork',
@@ -989,6 +1030,19 @@ export class SubagentRunner {
 
 /* ---------- spawn 内置工具（主链动态派生入口） ---------- */
 
+/** sessionOptions 参数 schema（spawn / dispatch_task / schedule_task 三面同形；strict 可空联合，值域由会话目录校验） */
+export const SESSION_OPTIONS_PARAM_SCHEMA: Record<string, unknown> = {
+  type: ['object', 'null'],
+  additionalProperties: false,
+  required: ['model', 'mode', 'config'],
+  properties: {
+    model: { type: ['string', 'null'], description: 'Model id to apply to the external ACP session before this turn (must be offered by the session catalog); null keeps the current value' },
+    mode: { type: ['string', 'null'], description: 'Session mode id to apply before this turn (agent-advertised modes); null keeps the current mode' },
+    config: { type: ['object', 'null'], additionalProperties: { type: ['string', 'boolean'] }, description: 'ACP config option id → string/boolean value applied before this turn; null applies none' },
+  },
+  description: 'External ACP session options applied via configure() before this turn: model/mode/config; null (default) = keep the session defaults (ignored for built-in fork subagents)',
+};
+
 /** spawn 工具工厂：同步阻塞形态，子智能体最终报告作为该轮工具观察回传；
  * 同轮 tools 数组批量并行由 reactor 并行闸门放行（subagent 类非 bash）；本身无直接 IO 副作用
  * （guard manual 分支免审批），子智能体内部每个工具调用独立过安全链。
@@ -1007,7 +1061,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume', 'external'],
+      required: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume', 'external', 'timeoutMs', 'sessionOptions'],
       properties: {
         prompt: { type: ['string', 'null'], description: 'Self-contained subtask brief: goal, key facts, paths, constraints, acceptance (the subagent receives your brief plus a frozen session snapshot taken at dispatch — write the brief so it stands alone)' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role; null spawns an inline subagent' },
@@ -1017,6 +1071,8 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: "Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)" },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a subagent that already finished in this session, by its card label or background task id: instead of forking a fresh instance, the executor reruns with its retained context (its prior brief, tool work and conclusions) as the prefix and your prompt appended as the next task — use it for iterative refinement, fixes and follow-ups on the same working context; a still-running target is rejected (wait for it to finish first) and an unknown key is rejected with the resumable list; for external agents, resume re-invokes the same CLI session via its native resume flag (requires the entry to support it); null (default) = fresh fork' },
         external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents (e.g. "codex"): runs your prompt in that product outside this harness — it receives ONLY the prompt (no session snapshot, no tools from this session) and returns its final report as the observation; null (default) = built-in fork subagent' },
+        timeoutMs: { type: ['number', 'null'], description: 'Optional wall-clock cap in milliseconds for this spawn (external agents and built-in subagents): the run stops when it elapses; null (default) = inherit the run deadline' },
+        sessionOptions: SESSION_OPTIONS_PARAM_SCHEMA,
       },
     },
     name: SPAWN_TOOL_NAME,
@@ -1079,7 +1135,7 @@ export function makeSpawnTool(runner: SubagentRunner, externals?: ExternalAgentS
  *  结论只经台账终态唤醒轮回流） */
 export function forkDispatch(
   runner: SubagentRunner,
-  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string; external?: string },
+  input: { spec?: string; agent_id?: string; label: string; isolation?: 'worktree'; tier?: ModelTier; resume?: string; external?: string; sessionOptions?: ExternalSessionOptions; timeoutMs?: number },
 ): { taskId: string; outputFilePath: string; wakeHint?: string; name: string } {
   const specInput: SubagentSpawnInput = {
     prompt: typeof input.spec === 'string' && input.spec.length > 0 ? input.spec : undefined,
@@ -1091,6 +1147,8 @@ export function forkDispatch(
     ...(typeof input.resume === 'string' && input.resume.trim().length > 0 ? { resume: input.resume.trim() } : {}),
     // 外置分流（spec §5）：external 在场=零 fork 外置执行（validateSpawnInput 决议条目）——dispatch 与到点派发同源携带
     ...(typeof input.external === 'string' && input.external.length > 0 ? { external: input.external } : {}),
+    ...(input.sessionOptions !== undefined ? { sessionOptions: input.sessionOptions } : {}),
+    ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
   };
   const spec = normalizeSpawnInput(specInput);
   runner.validateSpawnInput(spec);
@@ -1112,7 +1170,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     parameters: {
       type: 'object',
       additionalProperties: false,
-      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume', 'external'],
+      required: ['spec', 'agent_id', 'label', 'tier', 'isolation', 'resume', 'external', 'timeoutMs', 'sessionOptions'],
       properties: {
         spec: { type: 'string', description: 'Self-contained task brief for the dispatched subagent: goal, key facts, file paths, constraints, and ACCEPTANCE criteria. The worker sees ONLY this brief in a clean context — no session snapshot, no charter; anything not stated here is unknown to it' },
         agent_id: { type: ['string', 'null'], description: 'Registered agent id or preset role for the subagent; null = inline subagent' },
@@ -1121,6 +1179,8 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         isolation: { type: ['string', 'null'], enum: ['worktree', null], description: 'Request an isolated git worktree for this subtask; null runs in the main workspace (silently degraded when the workspace is not a git repository)' },
         resume: { type: ['string', 'null'], description: 'Follow-up dispatch to a previously dispatched subagent of this session, by its task id (from the dispatch receipt) or card label: the worker reruns with its retained context (prior brief, tool work, conclusion) as the prefix and this spec appended as the next task — use for iterative refinement on the same working context; a still-running target is rejected (wait for its terminal wake first) and an unknown key is rejected with the resumable list; null (default) = fresh one-shot worker' },
         external: { type: ['string', 'null'], description: 'External CLI agent id from Settings → External agents: dispatches to that product outside this harness — it receives ONLY the spec (clean context already; no session snapshot either way) and reports via the task log; null (default) = built-in fork dispatch' },
+        timeoutMs: { type: ['number', 'null'], description: 'Optional wall-clock cap in milliseconds for this dispatched task; null (default) = inherit the run deadline' },
+        sessionOptions: SESSION_OPTIONS_PARAM_SCHEMA,
       },
     },
     name: 'dispatch_task',
@@ -1129,12 +1189,30 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
     category: 'subagent',
     fullObservation: true,
     executor: async (input) => {
-      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown; external?: unknown };
+      const raw = input as { spec?: unknown; agent_id?: unknown; label?: unknown; tier?: unknown; isolation?: unknown; resume?: unknown; external?: unknown; sessionOptions?: unknown; timeoutMs?: unknown };
       // resume 归一：非字符串字面（数字/对象等）INVALID_ARG；空串/null 字面 → 缺席语义（新建一次性 worker）
       if (raw.resume !== undefined && !jsonAbsent(raw.resume) && typeof raw.resume !== 'string') {
         throw new CodedToolError('INVALID_ARG', `resume must be a string (task id or label), got: ${typeof raw.resume}`);
       }
       const resume = typeof raw.resume === 'string' && raw.resume.trim().length > 0 ? raw.resume.trim() : undefined;
+      // sessionOptions 归一（null 字面缺席约定同 resume）：null/缺席 → 保持会话档案默认；形状非法 INVALID_ARG
+      // （值域 model/mode/config 由到点 runner 会话目录校验——工具面只判形状）
+      const sessionOptions = raw.sessionOptions !== undefined && !jsonAbsent(raw.sessionOptions)
+        ? (() => {
+            const parsed = parseSessionOptions(raw.sessionOptions);
+            if (!parsed.ok) throw new CodedToolError('INVALID_ARG', parsed.message);
+            return parsed.value;
+          })()
+        : undefined;
+      // timeoutMs 归一（null 字面缺席；正整数毫秒；形状非法 INVALID_ARG）
+      const timeoutMs = raw.timeoutMs !== undefined && !jsonAbsent(raw.timeoutMs)
+        ? (() => {
+            if (typeof raw.timeoutMs !== 'number' || !Number.isFinite(raw.timeoutMs) || raw.timeoutMs <= 0) {
+              throw new CodedToolError('INVALID_ARG', `timeoutMs must be a positive number (milliseconds), got: ${String(raw.timeoutMs)}`);
+            }
+            return Math.floor(raw.timeoutMs);
+          })()
+        : undefined;
       // 名称必传(同 spawn 面,单点见 LABEL_REQUIRED_MSG):缺名义分派直接 INVALID_ARG,模型当轮补名重试
       const label = requireSpawnLabel(raw.label);
       const specInput: SubagentSpawnInput = {
@@ -1143,6 +1221,7 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         label,
         ...(raw.isolation === 'worktree' ? { isolation: 'worktree' as const } : {}),
         ...(resume !== undefined ? { resume } : {}),
+        ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       };
       const spec = normalizeSpawnInput(specInput);
       runner.validateSpawnInput(spec);
@@ -1157,6 +1236,8 @@ export function makeDispatchTool(runner: SubagentRunner): RegisteredTool {
         ...(tier !== undefined ? { tier } : {}),
         ...(resume !== undefined ? { resume } : {}),
         ...(typeof raw.external === 'string' && raw.external.length > 0 ? { external: raw.external } : {}),
+        ...(sessionOptions !== undefined ? { sessionOptions } : {}),
+        ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       });
       return { exitCode: 0, stdout: `${started.taskId} started in background — ${started.name} (output: ${started.outputFilePath})${started.wakeHint ?? ''}`, stderr: '', timedOut: false };
     },

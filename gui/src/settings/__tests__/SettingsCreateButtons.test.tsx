@@ -59,6 +59,7 @@ const externalAgentsConn = (): ExternalAgentsPaneConn => ({
   settings: () => Promise.resolve(settingsView()),
   putExternalAgentsOp: () => Promise.resolve(),
   probeExternalAgent: () => Promise.resolve({ status: 'ok' }),
+  initializeExternalAgent: () => Promise.resolve({ ok: true, id: 'x', probe: { status: 'ok' } }),
 });
 
 const providersConn = (): ProvidersPaneConn => ({
@@ -107,13 +108,13 @@ describe('新设置面板在会话中创建按钮', () => {
   it('ExternalAgentsPane：传入 onCreateInChat 时渲染并点击上抛；缺省不渲染', async () => {
     const on = vi.fn();
     const view = render(<ExternalAgentsPane conn={externalAgentsConn()} refreshTick={0} onCreateInChat={on} />);
-    await screen.findByText('No external agents yet');
+    await screen.findByText('External agents');
     fireEvent.click(screen.getByRole('button', { name: 'Create in chat' }));
     expect(on).toHaveBeenCalledTimes(1);
     view.unmount();
 
     render(<ExternalAgentsPane conn={externalAgentsConn()} refreshTick={0} />);
-    await screen.findByText('No external agents yet');
+    await screen.findByText('External agents');
     expect(screen.queryByRole('button', { name: 'Create in chat' })).toBeNull();
   });
 
@@ -187,7 +188,7 @@ describe('SettingsShell 六面板 onCreateInChat 目标映射', () => {
   it('各面板按钮上抛对应 CreatorTarget', async () => {
     const cases: Array<{ pane: string; target: CreatorTarget; ready: () => Promise<unknown> }> = [
       { pane: 'plugins', target: 'plugins', ready: () => screen.findByText('No plugins.') },
-      { pane: 'external-agents', target: 'external-agents', ready: () => screen.findByText('No external agents yet') },
+      { pane: 'external-agents', target: 'external-agents', ready: () => screen.findByText('External agents') },
       { pane: 'providers', target: 'providers', ready: () => screen.findByText('No providers configured.') },
       { pane: 'voice', target: 'voice-models', ready: () => screen.findByText('No voice models yet') },
       { pane: 'global-rules', target: 'global-rules', ready: () => waitFor(() => expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false)) },

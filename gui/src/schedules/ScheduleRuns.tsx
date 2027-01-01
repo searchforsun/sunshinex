@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Folder, MessageSquare } from 'lucide-react';
 import { msg } from '../i18n';
@@ -158,7 +159,7 @@ export function ScheduleRuns({ conn, job, onOpenSession, tick }: ScheduleRunsPro
                 <td className="num">{timeLabel(run.scheduledAt)}</td>
                 <td className="num">{timeLabel(run.startedAt)}</td>
                 <td>
-                  <span className="sx-schedule-status"><span className={`tb-status-dot ${statusClass(run.status)}`} aria-hidden="true" />{statusLabel(run.status)}</span>
+                  <span className="sx-schedule-status"><span className={`tb-status-dot ${statusClass(run.status)}`} aria-hidden="true">{run.status === 'running' && <RunSpinner />}</span>{statusLabel(run.status)}</span>
                   {run.status === 'succeeded' && run.scheduledAt !== undefined && run.startedAt - run.scheduledAt > 60_000 ? (
                     <div className="sx-schedule-note">{msg('schedule.status.late')} {Math.round((run.startedAt - run.scheduledAt) / 60_000)} {msg('schedule.unit.min')}</div>
                   ) : null}

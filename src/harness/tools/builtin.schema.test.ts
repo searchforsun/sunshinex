@@ -100,7 +100,7 @@ test('逐工具 required/properties 与执行器真实入参一一对应', () =>
       kb_search: ['query', 'topK'],
       memory_write: ['action', 'slug', 'type', 'content', 'description'],
       ask_question: ['question', 'options', 'multiple', 'allowCustom'],
-      [SPAWN_TOOL_NAME]: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume', 'external'],
+      [SPAWN_TOOL_NAME]: ['prompt', 'agent_id', 'label', 'tools', 'background', 'isolation', 'resume', 'external', 'timeoutMs', 'sessionOptions'],
     };
     for (const [name, keys] of Object.entries(expected)) {
       const tool = full.get(name);
@@ -113,6 +113,14 @@ test('逐工具 required/properties 与执行器真实入参一一对应', () =>
       );
       assert.deepEqual((p.required ?? []).sort(), [...keys].sort(), `tool ${name}: required must cover all declared inputs`);
     }
+  });
+});
+
+test('exec command 描述 shell 中立：不写死 POSIX sh，shell 方言由上下文 Command shell 行声明', () => {
+  withRegistries(({ bare }) => {
+    const cmd = (bare.get('exec')!.parameters!.properties!.command as JsonSchema).description ?? '';
+    assert.ok(!cmd.includes('POSIX sh'), 'exec 参数描述不得写死 POSIX sh（与 Shell 设置冲突）');
+    assert.ok(cmd.includes('follow the command shell declared in the context'), '指向上下文声明的命令 shell');
   });
 });
 
@@ -159,12 +167,13 @@ test('spawn 工厂声明 parameters（至少其一约束留执行面）', () => 
   const p = paramsOf(spawn);
   assert.deepEqual(
     Object.keys(p.properties ?? {}).sort(),
-    ['agent_id', 'background', 'external', 'isolation', 'label', 'prompt', 'resume', 'tools'],
+    ['agent_id', 'background', 'external', 'isolation', 'label', 'prompt', 'resume', 'sessionOptions', 'timeoutMs', 'tools'],
     'spawn parameters must mirror SubagentSpawnInput',
   );
   assert.deepEqual((p.properties?.tools as JsonSchema).items?.type, 'string');
   assert.equal((p.properties?.label as JsonSchema).type, 'string', 'label 必传非 null（无缺省回退）');
   assert.ok(p.required?.includes('label'), 'label 在 required 列表');
+  assert.equal(p.required?.[p.required.length - 1], 'sessionOptions', 'sessionOptions 追加在 required 数组尾（strict 口径可选项 null 联合）');
 });
 
 test('整读特性登记：skill/spawn/task_wait 声明 fullObservation；输出型工具不挂（截断面语义不变）', () => {

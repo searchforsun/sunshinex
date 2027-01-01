@@ -18,6 +18,14 @@ import {
   COMPACTION_THRESHOLD_MAX,
   wakeMaxChainEnv,
   WAKE_MAX_CHAIN_DEFAULT,
+  externalSessionCapEnv,
+  externalSessionTtlMsEnv,
+  externalCancelGraceMsEnv,
+  externalProbeTimeoutMsEnv,
+  externalDeadlineMsEnv,
+  externalRunDeadlineAt,
+  teammateTaskTimeoutMsEnv,
+  externalRegistryFetchTimeoutMsEnv,
 } from './termination-config';
 
 test('未设/空串回 undefined，消费点取内置缺省', () => {
@@ -118,4 +126,41 @@ test('compactionThreshold：未设/空串回缺省 80；[10,95] 整数生效；�
   }
   assert.equal(compactionReserveFromThreshold(80), 0.2, '阈值 80 → reserve 占比 0.2（缺省与历史硬编码等价）');
   assert.equal(compactionReserveFromThreshold(50), 0.5);
+});
+
+// ── 外部会话环境槽（external-acp spec §6.5）：表值钉权威源在此 ──
+test('external 会话环境槽:cap 12 / ttl 30min / cancel grace 5s 缺省与非法归缺省', () => {
+  assert.equal(externalSessionCapEnv({}), 12);
+  assert.equal(externalSessionCapEnv({ SUNSHINEX_EXTERNAL_SESSION_CAP: '4' }), 4);
+  assert.equal(externalSessionCapEnv({ SUNSHINEX_EXTERNAL_SESSION_CAP: 'abc' }), 12);
+  assert.equal(externalSessionCapEnv({ SUNSHINEX_EXTERNAL_SESSION_CAP: '0' }), 12);
+  assert.equal(externalSessionTtlMsEnv({}), 30 * 60_000);
+  assert.equal(externalSessionTtlMsEnv({ SUNSHINEX_EXTERNAL_SESSION_TTL_MS: '1000' }), 1000);
+  assert.equal(externalSessionTtlMsEnv({ SUNSHINEX_EXTERNAL_SESSION_TTL_MS: '-1' }), 30 * 60_000);
+  assert.equal(externalCancelGraceMsEnv({}), 5000);
+  assert.equal(externalCancelGraceMsEnv({ SUNSHINEX_EXTERNAL_CANCEL_GRACE_MS: '250' }), 250);
+  assert.equal(externalCancelGraceMsEnv({ SUNSHINEX_EXTERNAL_CANCEL_GRACE_MS: 'x' }), 5000);
+});
+
+// ── 外置智能体动态超时槽（probe 15s / deadline 30min / teammate 30min / registry 5s）+ deadline 决议 ──
+test('外置智能体动态超时槽：缺省与正整数覆盖、非法归缺省；externalRunDeadlineAt 显式/父预算取较早', () => {
+  assert.equal(externalProbeTimeoutMsEnv({}), 15_000);
+  assert.equal(externalProbeTimeoutMsEnv({ SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS: '8000' }), 8000);
+  assert.equal(externalProbeTimeoutMsEnv({ SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS: 'bad' }), 15_000);
+  assert.equal(externalProbeTimeoutMsEnv({ SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS: '0' }), 15_000);
+  assert.equal(externalDeadlineMsEnv({}), 30 * 60_000);
+  assert.equal(externalDeadlineMsEnv({ SUNSHINEX_EXTERNAL_DEADLINE_MS: '60000' }), 60000);
+  assert.equal(externalDeadlineMsEnv({ SUNSHINEX_EXTERNAL_DEADLINE_MS: '-1' }), 30 * 60_000);
+  const now = 1_000_000;
+  assert.equal(externalRunDeadlineAt(undefined, undefined, now), now + 30 * 60_000, '全缺省=now+30min');
+  assert.equal(externalRunDeadlineAt(5000, undefined, now), now + 5000, '显式 timeoutMs 生效');
+  assert.equal(externalRunDeadlineAt(undefined, 500, now), 500, '无显式时父预算优先');
+  assert.equal(externalRunDeadlineAt(5000, now + 1000, now), now + 1000, '显式与父预算取较早（父预算更早）');
+  assert.equal(externalRunDeadlineAt(5000, now + 9000, now), now + 5000, '显式与父预算取较早（显式更早）');
+  assert.equal(teammateTaskTimeoutMsEnv({}), 30 * 60_000);
+  assert.equal(teammateTaskTimeoutMsEnv({ SUNSHINEX_TEAMMATE_TASK_TIMEOUT_MS: '45000' }), 45000);
+  assert.equal(teammateTaskTimeoutMsEnv({ SUNSHINEX_TEAMMATE_TASK_TIMEOUT_MS: 'x' }), 30 * 60_000);
+  assert.equal(externalRegistryFetchTimeoutMsEnv({}), 5000);
+  assert.equal(externalRegistryFetchTimeoutMsEnv({ SUNSHINEX_EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS: '9000' }), 9000);
+  assert.equal(externalRegistryFetchTimeoutMsEnv({ SUNSHINEX_EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS: '-3' }), 5000);
 });

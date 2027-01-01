@@ -1,10 +1,11 @@
 import { ENTITY_TOKEN_PAD } from '../components/entity-ref';
 import type { EntityRef } from '../components/entity-ref';
+import { t } from '../i18n';
 
 export type CreatorTarget =
   | 'skills' | 'agents' | 'teams' | 'mcp' | 'plugins' | 'external-agents'
   | 'providers' | 'voice-models' | 'prompts' | 'global-rules' | 'remote-hosts'
-  | 'sunx' | 'sunx-group' | 'project' | 'channel' | 'custom-domain';
+  | 'sunx' | 'sunx-group' | 'project' | 'channel' | 'custom-domain' | 'permissions';
 
 const CREATOR_SKILLS: Record<CreatorTarget, { id: string; label: string }> = {
   skills: { id: 'sunshinex:skill-creator', label: 'skill-creator' },
@@ -23,6 +24,7 @@ const CREATOR_SKILLS: Record<CreatorTarget, { id: string; label: string }> = {
   project: { id: 'sunshinex:project-creator', label: 'project-creator' },
   channel: { id: 'sunshinex:channel-creator', label: 'channel-creator' },
   'custom-domain': { id: 'sunshinex:custom-domain-creator', label: 'custom-domain-creator' },
+  permissions: { id: 'sunshinex:security-creator', label: 'security-creator' },
 };
 export { CREATOR_SKILLS };
 export function creatorEntity(target: CreatorTarget): EntityRef {
@@ -34,4 +36,10 @@ export function creatorToken(target: CreatorTarget): string {
 }
 export function settingsCreateExample(target: CreatorTarget): string {
   return creatorToken(target);
+}
+/** 「在会话中解决」预填提示词：对应技能 token 开头 + 报错原文 + 简短排查说明。文案给用户看（输入框
+ *  预填、发送前可编辑）——按当前界面语言 t() 求值，不用提示词单语口径 */
+export function resolveInChatPrompt(target: CreatorTarget, errorText: string): string {
+  const ask = t('Please look into this error and help me fix it.', '请排查并解决这个报错。');
+  return `${creatorToken(target)}\n${errorText}\n${ask}`;
 }

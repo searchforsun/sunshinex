@@ -92,8 +92,9 @@ function archiveKernelEventToViewOn(ctrl: SessionController, ev: KernelEvent): v
       return archiveToolOpenOn(ctrl, e);
     }
     if (e.kind === 'notice') {
-      // P10 显示裁定单点(isQuietNotice):机制回执行不渲染——GUI 同源过滤,双端行数一致
-      if (isQuietNotice(e.md)) return;
+      // P10 显示裁定单点(isQuietNotice):机制回执行不渲染——GUI 同源过滤,双端行数一致;
+      // goalIteration 标记(GUI 渲染 run 行前缀)同理不入 TUI 投影(attach 档空 md 行=噪音)
+      if (isQuietNotice(e.md) || e.goalIteration !== undefined) return;
       // 回执级别映射(D82 批D 命令回执入档):warn/error 随档,与恢复面 entriesToChatItems 同源。
       // 显示面经 renderNoticeText 按语言渲染（P2 BatchA：sidecar 在场→词库值,TUI 无 legacy 表=英文原样兜底）
       return void ctrl.pushMsg('system', renderNoticeText(e.md, e.i18n, (md) => md), e.level !== undefined ? { level: e.level } : undefined);

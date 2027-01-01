@@ -15,8 +15,11 @@ import type {
   ConnectionState,
   DirPickerResp,
   DiffResp,
+  ExternalAgentInitializeResultView,
   ExternalAgentsOpInput,
   ExternalAgentProbeView,
+  ExternalSessionOpBody,
+  ExternalSessionView,
   FileResp,
   GuiAskAnswer,
   GuiPlanDecision,
@@ -60,7 +63,7 @@ import type {
   WorkspaceRow,
 } from './connection-types';
 import type { RestorePlan, RewindResult, RewindTarget } from './connection-types';
-import type { SessionEvent } from '../../src/types';
+import type { SessionEvent, SurfaceActionPayload, SurfaceCallResult } from '../../src/types';
 import { VOICE_STREAM_PATH } from '../../src/serve/voice-stream-wire';
 
 
@@ -93,6 +96,20 @@ export function createConnection(opts: ConnectionOpts): Connection {
     onResetSession,
     onExpose,
     onSuperseded,
+    onSurfaceRpc: opts.onSurfaceRpc ?? (async (frame) => {
+      let result: SurfaceCallResult;
+      try {
+        const mod = await import('./surfaces/rpc-bridge');
+        result = await mod.handleGuiSurfaceRpc(frame);
+      } catch (err) {
+        result = { ok: false, error: { code: 'SURFACE_RPC_ERROR', message: err instanceof Error ? err.message : String(err) } };
+      }
+      try {
+        await postJson<{ ok: boolean }>(`/session/${encodeURIComponent(frame.sessionId)}/surface-rpc/${encodeURIComponent(frame.requestId)}`, result);
+      } catch {
+        /* 回执失败由 daemon 超时收口 */
+      }
+    }),
     onStateChange: (s) => {
       onStateChange?.(s);
       for (const sub of stateSubs) sub(s);
@@ -127,7 +144,7 @@ export function createConnection(opts: ConnectionOpts): Connection {
   }
 
   /** GET 带 opError 应答（remoteDirpicker 专面,Task 12;T11 审查携带收敛）:GET 失败原走 getJson
-   *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接…请先连接」类引导直达
+   *  裸 status（`<path> -> 400`）丢服务端中文文案——「远程主机未连接...请先连接」类引导直达
    *  DirPicker 弹窗错误行,须读体透出 {error}。体缺/非 JSON/无 error 字段回落旧格式（opError 容错面） */
   async function getJsonOp<T>(path: string): Promise<T> {
     const res = await fetchGet(path);
@@ -190,6 +207,19 @@ export function createConnection(opts: ConnectionOpts): Connection {
       body: JSON.stringify(body),
     });
     if (!res.ok) throw await opError(path, res);
+  }
+
+  /** PUT 带 JSON 应答+失败 opError（postJsonOp 的 PUT 对位；external-agents initialize 专面,
+   *  安装即初始化）：失败面与 putOp 同律；成功面读体——initialize 应答
+   *  {ok:true, id, preset, probe} 携初始化回执，其余 op 应答 {ok:true} 无读体价值仍走 putOp */
+  async function putJsonOp<T>(path: string, body: unknown): Promise<T> {
+    const res = await fetch(`${base}${path}`, {
+      method: 'PUT',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw await opError(path, res);
+    return (await res.json()) as T;
   }
 
   /** POST 带 JSON 应答（G8c mcpProbe——联合应答 200 两态均正常落定，非 2xx 才是错误） */
@@ -300,6 +330,70 @@ export function createConnection(opts: ConnectionOpts): Connection {
     sessionTitle(id: string, text: string) {
       return postJson<{ ok: true; title: string }>('/session/' + encodeURIComponent(id) + '/title', { text });
     },
+    async sessionSuggest(id: string, onDelta: (delta: string) => void, signal?: AbortSignal): Promise<{ text: string }> {
+      const res = await fetch(`${base}/session/${encodeURIComponent(id)}/suggest`, {
+        method: 'POST',
+        headers: authHeaders,
+        ...(signal !== undefined ? { signal } : {}),
+      });
+      if (!res.ok) throw new Error(`/session/${id}/suggest -> ${res.status}`);
+      const body = res.body;
+      if (body === null) throw new Error('suggest response has no body');
+      const reader = body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let text = '';
+      let finished = false;
+      const handleLine = (line: string): void => {
+        const trimmed = line.trim();
+        if (trimmed === '') return;
+        let msg: { delta?: unknown; done?: unknown; text?: unknown; error?: unknown };
+        try {
+          msg = JSON.parse(trimmed) as typeof msg;
+        } catch {
+          return;
+        }
+        if (typeof msg.delta === 'string' && msg.delta !== '') {
+          text += msg.delta;
+          onDelta(msg.delta);
+        }
+        if (typeof msg.error === 'string') throw new Error(msg.error);
+        if (msg.done === true) {
+          if (typeof msg.text === 'string') text = msg.text;
+          finished = true;
+        }
+      };
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let nl = buf.indexOf('\n');
+          while (nl >= 0) {
+            const line = buf.slice(0, nl);
+            buf = buf.slice(nl + 1);
+            handleLine(line);
+            nl = buf.indexOf('\n');
+          }
+          if (finished) {
+            await reader.cancel().catch(() => undefined);
+            break;
+          }
+        }
+        buf += decoder.decode();
+        if (!finished && buf.trim() !== '') handleLine(buf);
+      } catch (err) {
+        await reader.cancel().catch(() => undefined);
+        throw err;
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch {
+          /* stream already released */
+        }
+      }
+      return { text };
+    },
     btw(id: string, question: string) {
       return postJson<{ reply: string; sessionId: string }>('/session/' + encodeURIComponent(id) + '/btw', { question });
     },
@@ -370,8 +464,8 @@ export function createConnection(opts: ConnectionOpts): Connection {
     async frontSteer(id: string, seq: number): Promise<void> {
       await post('/session/' + encodeURIComponent(id) + '/steer/front', { seq });
     },
-    async editSteer(id: string, seq: number, text: string): Promise<void> {
-      await post('/session/' + encodeURIComponent(id) + '/steer/edit', { seq, text });
+    async editSteer(id: string, seq: number, text: string, images?: string[]): Promise<void> {
+      await post('/session/' + encodeURIComponent(id) + '/steer/edit', { seq, text, ...(images !== undefined ? { images } : {}) });
     },
     async rewindSession(id: string, target: RewindTarget, restoreFiles?: boolean): Promise<RewindResult> {
       const res = await fetch(`${base}/session/${encodeURIComponent(id)}/rewind`, {
@@ -769,20 +863,42 @@ export function createConnection(opts: ConnectionOpts): Connection {
     remoteDirpicker(host: string, path?: string): Promise<DirPickerResp> {
       // 远程目录浏览（T12 弹窗数据源）：应答 {path,parent,dirs} 与本地 dirpicker 同形；
       // host 必带（服务端 400 守卫），path 缺省省参（服务端 '/'，远端根）。
-      // 失败走 getJsonOp→opError 透服务端中文（T11 审查携带:裸 status 丢「远程主机未连接…」
+      // 失败走 getJsonOp→opError 透服务端中文（T11 审查携带:裸 status 丢「远程主机未连接...」
       // 引导文案,T12 弹窗错误行要原样示出）
       const q = new URLSearchParams({ host });
       if (path !== undefined) q.set('path', path);
       return getJsonOp<DirPickerResp>(`/remote/dirpicker?${q.toString()}`);
     },
-    sessionSubmit(id: string, goal: string, images?: string[]): Promise<{ compacting?: boolean }> {
-      return postJson<{ compacting?: boolean }>(`/session/${encodeURIComponent(id)}/submit`, { goal, ...(images !== undefined && images.length > 0 ? { images } : {}) });
+    sessionSubmit(id: string, goal: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<{ compacting?: boolean }> {
+      return postJson<{ compacting?: boolean }>(`/session/${encodeURIComponent(id)}/submit`, { goal, ...(images !== undefined && images.length > 0 ? { images } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}) });
     },
-    sessionSteer(id: string, text: string, images?: string[]): Promise<void> {
-      return post(`/session/${encodeURIComponent(id)}/steer`, { text, ...(images !== undefined && images.length > 0 ? { images } : {}) });
+    sessionSteer(id: string, text: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<void> {
+      return post(`/session/${encodeURIComponent(id)}/steer`, { text, ...(images !== undefined && images.length > 0 ? { images } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}) });
+    },
+    surfaceRpcReceipt(id: string, requestId: string, result: SurfaceCallResult): Promise<void> {
+      return postJson<{ ok: boolean }>(`/session/${encodeURIComponent(id)}/surface-rpc/${encodeURIComponent(requestId)}`, result).then(() => undefined);
+    },
+    callSurfaceAgentFunction(
+      id: string,
+      input: { requestId: string; surfaceId: string; callFunction: { '@call': string; catalogId: string; args: Record<string, unknown> }; userActivated?: boolean },
+    ): Promise<SurfaceCallResult> {
+      return postJson<SurfaceCallResult>(`/session/${encodeURIComponent(id)}/surface-agent-call`, input);
+    },
+    mcpSandboxConfig(): Promise<{ origin: string }> {
+      return getJson<{ origin: string }>('/mcp-ui/sandbox');
+    },
+    mcpUi(id: string, server: string, uri: string): Promise<import('./connection-types').McpUiPayload> {
+      const q = new URLSearchParams({ server, uri });
+      return getJson<import('./connection-types').McpUiPayload>(`/session/${encodeURIComponent(id)}/mcp-ui?${q.toString()}`);
+    },
+    mcpUiToolCall(id: string, server: string, tool: string, args: Record<string, unknown>): Promise<import('./connection-types').McpUiToolCallResponse> {
+      return postJson<import('./connection-types').McpUiToolCallResponse>(`/session/${encodeURIComponent(id)}/mcp-ui/tool-call`, { server, tool, args });
     },
     sessionInterrupt(id: string): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/interrupt`);
+    },
+    sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }> {
+      return postJson<{ ok: boolean }>(`/session/${encodeURIComponent(id)}/goal`, { action, ...(text !== undefined ? { text } : {}) });
     },
     queuePause(id: string): Promise<void> {
       return post(`/session/${encodeURIComponent(id)}/queue/pause`, {});
@@ -813,6 +929,10 @@ export function createConnection(opts: ConnectionOpts): Connection {
     },
     artifacts(sessionId: string) {
       return getJson(`/session/${encodeURIComponent(sessionId)}/artifacts`);
+    },
+    recentArtifacts(limit?: number): Promise<{ items: import('./artifacts').RecentArtifactRow[] }> {
+      const q = limit === undefined ? '' : `?limit=${encodeURIComponent(String(limit))}`;
+      return getJson(`/artifacts/recent${q}`);
     },
     sessionPlans(sessionId: string): Promise<{ plans: Array<{ name: string; path: string; mtime: number }> }> {
       return getJson(`/session/${encodeURIComponent(sessionId)}/plans`);
@@ -918,6 +1038,9 @@ export function createConnection(opts: ConnectionOpts): Connection {
     settings(root?: string): Promise<SettingsView> {
       return getJson<SettingsView>(root === undefined ? '/settings' : `/settings?root=${encodeURIComponent(root)}`);
     },
+    shellCandidates(): Promise<{ paths: string[] }> {
+      return getJson<{ paths: string[] }>('/settings/shell-candidates');
+    },
     putSettings(scope: 'project' | 'global', root: string | undefined, updates: Record<string, string | number | null>): Promise<void> {
       // scope=global 时 root 定位面被服务端忽略——undefined 即省参（不留 root 空串伪参，raw 写同款）
       return put('/settings', { scope, ...(root === undefined ? {} : { root }), updates });
@@ -964,10 +1087,16 @@ export function createConnection(opts: ConnectionOpts): Connection {
       // input 原文即请求体（putVoiceModelsOp 同款——externalAgents 恒全局档，op 无 scope/root 参数）
       return putOp('/settings/external-agents/op', input);
     },
-    /** 外置智能体安装态探测（设置页测试钮）：cli=版本行 / acp=initialize 握手，被动零副作用；
-     *  状态闭集见主仓 ExternalAgentProbeResult（失败即结果非错误码） */
-    probeExternalAgent(id: string): Promise<ExternalAgentProbeView> {
-      return postJson('/settings/external-agents/probe', { id });
+    /** initialize op（设置页预置卡片「初始化」钮，安装即初始化）：putJsonOp 读体承载
+     *  {ok:true, id, preset, probe} 初始化回执（probe 信息性——GUI 行内呈现,登录缺失是常态不判
+     *  失败）；失败 400/409/502 以 HTTP 失败抛错（opError 透出 {error} 原文,面横幅） */
+    initializeExternalAgent(preset: string): Promise<ExternalAgentInitializeResultView> {
+      return putJsonOp('/settings/external-agents/op', { op: 'initialize', preset });
+    },
+    /** 外置智能体安装态探测（设置页「测试连接」）：cli=版本行 / acp=initialize 握手，被动零副作用；
+     *  {id} 条目 / {preset} 预置缺省（未建档卡片）；状态闭集见主仓 ExternalAgentProbeResult（失败即结果非错误码） */
+    probeExternalAgent(target: { id?: string; preset?: string }): Promise<ExternalAgentProbeView> {
+      return postJson('/settings/external-agents/probe', target);
     },
     /** 语音输入真流式通道：/voice-stream WS（bearer subprotocol 鉴权同事件面浏览器路径；
      *  root 省参=全局档）。协议归一契约见主仓 voice-stream.ts 头注 */
@@ -1035,6 +1164,15 @@ export function createConnection(opts: ConnectionOpts): Connection {
      *  ProviderChoice 结构满足 ModelMenuChoice:id/model/displayName/effort 位/视觉位） */
     agentModelMenu(): Promise<ModelMenuChoice[]> {
       return this.settings(undefined).then((v) => v.providers.choices);
+    },
+    /** 外置智能体常驻会话面（external-acp P4）：list=runner 直通解包 body.sessions;op=body 原文
+     *  直发回 raw body,失败走 postJsonOp 读体透出服务端 {error}（404 unknown session/400 校验域/
+     *  409 EXTERNAL agent 侧失败——错误映射归 daemon 端点） */
+    externalSessionsList(sessionId: string): Promise<ExternalSessionView[]> {
+      return getJson<{ sessions: ExternalSessionView[] }>(`/session/${encodeURIComponent(sessionId)}/external-sessions`).then((r) => r.sessions);
+    },
+    externalSessionOp(sessionId: string, body: ExternalSessionOpBody): Promise<unknown> {
+      return postJsonOp(`/session/${encodeURIComponent(sessionId)}/external-sessions/op`, body);
     },
     putAgentOp(input: AgentsOpInput): Promise<void> {
       // input 原文即请求体（putAgent/putMcpOp 同款——scope=global 省参不留 root 空串伪参）。

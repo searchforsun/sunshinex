@@ -18,6 +18,7 @@ import { DEFAULT_SUMMARY_STRATEGY } from './summarizer';
 import { DEFAULT_CONSOLIDATION_STRATEGY, DEFAULT_EXTRACTION_STRATEGY } from './memory';
 import { DEFAULT_LEARNED_STRATEGY } from './learned';
 import { DEFAULT_INIT_GUIDE_STRATEGY } from '../agents-init';
+import { DEFAULT_SCHEDULER_GUIDE, DEFAULT_AGENT_TEAM_GUIDE, DEFAULT_SWARM_GUIDE } from '../task-recipes';
 import { DEFAULT_PLAN_DOC_STRATEGY } from '../plan-flow';
 import { DEFAULT_SUNX_STRATEGY } from './shared';
 
@@ -28,7 +29,10 @@ export type PromptSlotId =
   | 'compaction'
   | 'sunx-strategy'
   | 'plan-doc'
-  | 'init-guide';
+  | 'init-guide'
+  | 'scheduler-guide'
+  | 'agent-team-guide'
+  | 'swarm-guide';
 /** 接线时点三态（spec §3）：call-time=独立小调用现读；chain-tail=随 note 一次性入链；session-frozen=冻结快照段 */
 export type PromptSlotTiming = 'call-time' | 'chain-tail' | 'session-frozen';
 export type PromptSlotMode = 'append' | 'replace';
@@ -41,7 +45,7 @@ export interface PromptSlotDef {
   defaultBody: string;
 }
 
-const SLOT_TITLE_KEYS: Record<PromptSlotId, MessageKey> = {
+const SLOT_TITLE_KEYS: Partial<Record<PromptSlotId, MessageKey>> = {
   'memory-extraction': 'prompt.slot.memory-extraction.title',
   'memory-consolidation': 'prompt.slot.memory-consolidation.title',
   'learned-distill': 'prompt.slot.learned-distill.title',
@@ -54,7 +58,9 @@ const SLOT_TITLE_KEYS: Record<PromptSlotId, MessageKey> = {
 /** 槽位标题双语元数据：词库为唯一来源（entryTexts 与当前语言无关地成对读取）；
  *  双语键在册由 i18n validate/messages.coverage 强制，缺失仅作防御回落 id */
 function slotTitle(id: PromptSlotId): { en: string; zh: string } {
-  const texts = entryTexts(SLOT_TITLE_KEYS[id]);
+  const key = SLOT_TITLE_KEYS[id];
+  if (key === undefined) return { en: id, zh: id };
+  const texts = entryTexts(key);
   if (texts === undefined) return { en: id, zh: id };
   return { en: texts.text.en ?? id, zh: texts.text.zh ?? id };
 }
@@ -74,6 +80,11 @@ export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
   { id: 'compaction', title: slotTitle('compaction'), timing: 'call-time', defaultBody: DEFAULT_SUMMARY_STRATEGY },
   // 批二三槽（spec §1.1/§3）：defaultBody 单点引自各自模块（壳肉同源禁二拷贝）
   { id: 'init-guide', title: slotTitle('init-guide'), timing: 'call-time', defaultBody: DEFAULT_INIT_GUIDE_STRATEGY },
+  // 任务配方三槽（提示词注入命令 2026-12-26）：defaultBody 单点引自 task-recipes（壳肉同源禁二拷贝）
+  // title 暂留 dev1 字面量（词库键 prompt.slot.<id>.title 待合并后补迁批登记）
+  { id: 'scheduler-guide', title: { en: '/scheduler task guide', zh: '/scheduler 定时任务策略' }, timing: 'call-time', defaultBody: DEFAULT_SCHEDULER_GUIDE },
+  { id: 'agent-team-guide', title: { en: '/agent-team team guide', zh: '/agent-team 建队策略' }, timing: 'call-time', defaultBody: DEFAULT_AGENT_TEAM_GUIDE },
+  { id: 'swarm-guide', title: { en: '/swarm collaboration guide', zh: '/swarm 协作策略' }, timing: 'call-time', defaultBody: DEFAULT_SWARM_GUIDE },
   { id: 'plan-doc', title: slotTitle('plan-doc'), timing: 'chain-tail', defaultBody: DEFAULT_PLAN_DOC_STRATEGY },
   { id: 'sunx-strategy', title: slotTitle('sunx-strategy'), timing: 'session-frozen', defaultBody: DEFAULT_SUNX_STRATEGY },
 ];

@@ -565,7 +565,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
             </button>
           );
         })}
-        {search.truncated && <div className="sx-tree-row sx-tree-truncated">…{msg('tabs.directory.truncated')}</div>}
+        {search.truncated && <div className="sx-tree-row sx-tree-truncated">...{msg('tabs.directory.truncated')}</div>}
       </>
     );
   };
@@ -660,7 +660,7 @@ export function DirectoryTab({ conn, sessionId, root, openTab, locate }: Directo
         })}
         {st.truncated && (
           <div className="sx-tree-row sx-tree-truncated" style={indent(depth)}>
-            …{msg('tabs.directory.truncated')}
+            ...{msg('tabs.directory.truncated')}
           </div>
         )}
       </Fragment>

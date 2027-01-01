@@ -83,6 +83,10 @@ export class ContextManager {
    *  （任意语言 verbatim——用户物料既有豁免不翻译，CLAUDE.md §15）；null=缺席（无层零条目，防空层）。
    *  非磁盘源故不进漂移域（无检测基线）；快照刷新点（rebuildSnapshot）恒重挂、随快照导出/回种逐字节随行 */
   private charterLayer: string | null = null;
+  /** 品性更新待装层（2026-12-28 用户裁定「品性更新后记忆压缩不能丢」）：编辑端点不回写冻结快照
+   *  （前缀缓存纪律：动态改动只尾追），只登记待装层；下一次快照刷新点（压缩成功/显式 reloadContext）
+   *  rebuildSnapshot 时一次装入。undefined=无待装变更（快照与 charterLayer 恒一致） */
+  private charterPending: string | null | undefined;
   /** B-P1 批二 sunx-strategy 层（spec §3 session-frozen）：sunx 会话 Harness 构造期 resolvePromptSlot
    *  解析产物（策略教条可覆写槽位），会话冻结、随快照导出/回种逐字节随行；null=非 sunx/缺席。
    *  会中改盘不重写本字段——漂移由 DriftDetector 第七基线现读比对尾追（live 解析回调注入 deps） */
@@ -160,9 +164,21 @@ export class ContextManager {
    *  （展平序 instructions → skills → agents → teams → memory，spec §2.1 段位定型；
    *  instructions 段内层序=全局 → 项目 → 品性（sunx §17.1——品性层恒段尾、固定位置，前缀缓存纪律）） */
   private rebuildSnapshot(): void {
+    // 待装品性层在刷新点一次落位（压缩成功/显式 reloadContext；构造与回种路径无 pending）
+    if (this.charterPending !== undefined) {
+      this.charterLayer = this.charterPending;
+      this.charterPending = undefined;
+    }
     // B-P1 sunx-strategy（spec §3）：策略条目沿 charter 先例挂 instructions 桶（AGENTS.md 之后、charter 之前）——breakdown 八段/restore 白名单零扰动
     this.snapshotParts = { instructions: [...this.loader.load(), ...this.strategyItems(), ...this.charterItems()], skills: this.skillsIndexItems(), agents: this.agentsIndexItems(), teams: this.teamsIndexItems(), memory: this.memoryIndexItems() };
     this.contextSnapshot = [...this.snapshotParts.instructions, ...this.snapshotParts.skills, ...this.snapshotParts.agents, ...this.snapshotParts.teams, ...this.snapshotParts.memory];
+  }
+
+  /** 品性更新待装（编辑端点调用）：只登记下一次快照重建要装入的层，不立即重建快照
+   *  ——当前帧前缀逐字节冻结，替代说明经链尾追加给模型；压缩/刷新点 rebuildSnapshot 一次换新，
+   *  压缩后旧链行折叠也不丢品性。空串归一缺席 */
+  setCharterLayer(text: string | null): void {
+    this.charterPending = text !== null && text.length > 0 ? text : null;
   }
 
   /** 品性层条目单点（sunx §17.1）：原文 verbatim 单条目（不做 AGENTS 逐行拆分——用户物料
@@ -392,6 +408,7 @@ export class ContextManager {
     // 品性层随签名回种（sunx §17.1）：charterLayer 供后续刷新点 rebuild 重挂——
     // 缺字段（旧档/journal 归约未带）→ null；条目面已含品性层原文，本次快照不受影响
     this.charterLayer = s.sig.charter ?? null;
+    this.charterPending = undefined; // 回种快照即冻结点：清掉构造期遗留的待装层（attach 后另以 meta 当前品性 setCharterLayer）
     this.snapshotRestoredFlag = true; // Task 8:回种标记(见 snapshotRestored getter 注)
     return true;
   }

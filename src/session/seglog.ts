@@ -1,7 +1,9 @@
-import { sanitizeArtifacts, sanitizeChanges, sanitizeTurn, parseI18nSidecar, parseSunxPeerRef, parseWakeRefs, type KernelEntry, type RunMeta } from './entry';
+import { sanitizeArtifacts, sanitizeChanges, sanitizeTurn, parseI18nSidecar, parseSunxPeerRef, parseToolUiRef, parseWakeRefs, type KernelEntry, type RunMeta } from './entry';
+import { parseSurfaceActionPayload } from './surface-action';
 import type { KernelEvent, SteerItem } from './kernel';
 import type { JournalEvent } from './journal';
-import type { ChainAction } from '../types';
+import type { ChainAction, ExternalSessionOptions } from '../types';
+import { parseSessionOptions } from '../config/external-agents';
 
 /**
  * v3 段级行重放(session-kernel spec §3.2 装载序;journal v3 零兼容,P11-T2 正名 seglog):
@@ -54,7 +56,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
     if (m === undefined) return [];
     return [{ t: 'runmeta', ...(m.steps !== undefined ? { steps: m.steps } : {}), ...(m.runSteps !== undefined ? { runSteps: m.runSteps } : {}), ...(m.tokens !== undefined ? { tokens: m.tokens } : {}), ...(m.cacheTokens !== undefined ? { cacheTokens: m.cacheTokens } : {}), ...(m.completionTokens !== undefined ? { completionTokens: m.completionTokens } : {}), ...(m.genMs !== undefined ? { genMs: m.genMs } : {}), ...(m.ttftMs !== undefined ? { ttftMs: m.ttftMs } : {}), ...(m.ttftRounds !== undefined ? { ttftRounds: m.ttftRounds } : {}), ...(m.turn !== undefined && m.turn.length > 0 ? { turn: m.turn } : {}), ...(m.artifacts !== undefined && m.artifacts.length > 0 ? { artifacts: m.artifacts } : {}) }];
   }
-  if (ev.t === 'steer') return [{ t: 'steer', items: ev.items.map((x) => ({ seq: x.seq, text: x.text, front: x.front, ...(x.images !== undefined ? { images: x.images } : {}), ...(x.fromSunx !== undefined ? { fromSunx: x.fromSunx } : {}) })) }];
+  if (ev.t === 'steer') return [{ t: 'steer', items: ev.items.map((x) => ({ seq: x.seq, text: x.text, front: x.front, ...(x.images !== undefined ? { images: x.images } : {}), ...(x.fromSunx !== undefined ? { fromSunx: x.fromSunx } : {}), ...(x.surfaceAction !== undefined ? { surfaceAction: x.surfaceAction } : {}) })) }];
   if (ev.t === 'stats') return []; // 统计面不落档(P9):非转录,装载自 run meta 重建
   const e = ev.entry;
   if (ev.t === 'seg-open') {
@@ -75,12 +77,16 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
           ...(e.wake !== undefined ? { wake: e.wake } : {}),
           ...(e.schedule !== undefined ? { schedule: e.schedule } : {}),
           ...(e.restored !== undefined ? { restored: e.restored } : {}),
+          ...(e.goalIteration !== undefined ? { goalIteration: e.goalIteration } : {}),
           ...(e.fromSunx !== undefined ? { fromSunx: e.fromSunx } : {}),
+          ...(e.surfaceAction !== undefined ? { surfaceAction: e.surfaceAction } : {}),
+          ...(e.ui !== undefined ? { ui: e.ui } : {}),
+          ...(e.insert === true ? { insert: true } : {}),
           ...(e.level !== undefined ? { level: e.level } : {}),
           ...(e.i18n !== undefined ? { i18n: e.i18n } : {}),
         },
       ];
-    if (e.kind === 'tool' && e.result !== undefined) rows.push({ t: 'seg-update', seq: e.seq, ts: e.ts, result: e.result, ...(e.i18n !== undefined ? { i18n: e.i18n } : {}) });
+    if (e.kind === 'tool' && e.result !== undefined) rows.push({ t: 'seg-update', seq: e.seq, ts: e.ts, result: e.result, ...(e.i18n !== undefined ? { i18n: e.i18n } : {}), ...(e.ui !== undefined ? { ui: e.ui } : {}) });
     return rows;
   }
   if (ev.t === 'seg-close') {
@@ -109,6 +115,7 @@ export function kernelEventRows(ev: KernelEvent): JournalEvent[] {
       ...(e.result !== undefined ? { result: e.result } : {}),
       ...(e.images !== undefined ? { images: e.images } : {}),
       ...(e.i18n !== undefined ? { i18n: e.i18n } : {}),
+      ...(e.ui !== undefined ? { ui: e.ui } : {}),
     },
   ];
 }
@@ -134,19 +141,31 @@ export interface SegRowLike {
   schedule?: unknown;
   /** 行随恢复唤醒轮标记（行面字段不予信任——严判 true,旧档无此字段=普通 notice） */
   restored?: unknown;
+  /** 行随目标迭代标记（行面字段不予信任——目标迭代起始行；旧档无此字段=普通 notice） */
+  goalIteration?: unknown;
   /** 行随回执级别（D82 批D 命令回执入档;行面字段不予信任——严判 warn/error,旧档无此字段=普通 notice） */
   level?: unknown;
   /** 行随 i18n 旁车（行面字段不予信任——parseI18nSidecar 净化,旧档无此字段=无旁车零键） */
   i18n?: unknown;
   /** 行随跨 Sunx 来源（行面字段不予信任——parseSunxPeerRef 净化,旧档无此字段=普通用户条） */
   fromSunx?: unknown;
+  /** 行随 A2UI 结构化动作元数据（行面字段不予信任——parseSurfaceActionPayload 净化,旧档无此字段=普通用户条） */
+  surfaceAction?: unknown;
+  /** 行随 MCP Apps UI 引用（行面字段不予信任——parseToolUiRef 净化,旧档无此字段=无 HTML 面） */
+  ui?: unknown;
+  /** user 行随轮内插入标记（行面字段不予信任——严判 true,旧档无此字段走 GUI 轮序启发式） */
+  insert?: unknown;
   /** thinking 行计秒基准（行面字段不予信任——num 净化,旧行无此字段=回放缺省） */
   streamTs?: unknown;
-  /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/external/firedAt——行面字段不予信任） */
+  /** wake-schedule 机制行载荷（同下 id/fireAt/note/taskSpec/external/sessionOptions/firedAt——行面字段不予信任） */
   fireAt?: unknown;
   note?: unknown;
   taskSpec?: unknown;
   external?: unknown;
+  /** 行随 ACP 会话动态参数（行面字段不予信任——parseSessionOptions 净化，坏形状整体丢弃） */
+  sessionOptions?: unknown;
+  /** 行随调度任务墙钟上限 ms（行面字段不予信任——reduceWakeScheduleRows 严判正整数） */
+  timeoutMs?: unknown;
   firedAt?: unknown;
   /** pending 机制行载荷（同下 pid/req/outcome——行面字段不予信任,
    *  kind 键与 seg 行共用 unknown 透传位,由 t 判别） */
@@ -262,6 +281,8 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
       const fromSunx = parseSunxPeerRef(row.fromSunx);
       // i18n 旁车净化(行面字段不予信任,旧档无字段=无旁车零键)
       const i18n = parseI18nSidecar(row.i18n);
+      const surfaceAction = parseSurfaceActionPayload(row.surfaceAction);
+      const ui = parseToolUiRef(row.ui);
       entries.push({
         seq,
         ts: num(row.ts) ?? 0,
@@ -274,9 +295,22 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
         ...(wake !== undefined ? { wake } : {}),
         ...(row.schedule === true ? { schedule: true as const } : {}),
         ...(row.restored === true ? { restored: true as const } : {}),
+        ...(row.goalIteration !== null && typeof row.goalIteration === 'object'
+          && typeof (row.goalIteration as { goalId?: unknown }).goalId === 'string'
+          && typeof (row.goalIteration as { round?: unknown }).round === 'number'
+          ? { goalIteration: {
+              goalId: (row.goalIteration as { goalId: string }).goalId,
+              round: (row.goalIteration as { round: number }).round,
+              ...(typeof (row.goalIteration as { startedAt?: unknown }).startedAt === 'number' ? { startedAt: (row.goalIteration as { startedAt: number }).startedAt } : {}),
+              ...(typeof (row.goalIteration as { kind?: unknown }).kind === 'string' && ((row.goalIteration as { kind: string }).kind === 'adjust' || (row.goalIteration as { kind: string }).kind === 'resume') ? { kind: (row.goalIteration as { kind: 'adjust' | 'resume' }).kind } : {}),
+            } }
+          : {}),
+        ...(kind === 'user' && row.insert === true ? { insert: true as const } : {}),
         ...(row.level === 'warn' || row.level === 'error' ? { level: row.level } : {}),
         ...(fromSunx !== undefined ? { fromSunx } : {}),
         ...(i18n !== undefined ? { i18n } : {}),
+        ...(surfaceAction !== undefined ? { surfaceAction } : {}),
+        ...(ui !== undefined ? { ui } : {}),
         ...(kind === 'thinking' && seconds !== undefined ? { seconds } : {}),
         ...(kind === 'thinking' && num(row.streamTs) !== undefined ? { streamTs: num(row.streamTs) } : {}),
       });
@@ -293,7 +327,8 @@ export function reduceSegRows(rows: ReadonlyArray<SegRowLike>): KernelEntry[] {
       const result = resultOf(row.result);
       const backfillImages = imagesOf(row.images);
       const backfillI18n = parseI18nSidecar(row.i18n);
-      entries[idx] = { ...cur, ...(name !== undefined ? { name } : {}), ...(input !== undefined ? { input } : {}), ...(result !== undefined ? { result } : {}), ...(backfillImages !== undefined ? { images: backfillImages } : {}), ...(backfillI18n !== undefined ? { i18n: backfillI18n } : {}) };
+      const backfillUi = parseToolUiRef(row.ui);
+      entries[idx] = { ...cur, ...(name !== undefined ? { name } : {}), ...(input !== undefined ? { input } : {}), ...(result !== undefined ? { result } : {}), ...(backfillImages !== undefined ? { images: backfillImages } : {}), ...(backfillI18n !== undefined ? { i18n: backfillI18n } : {}), ...(backfillUi !== undefined ? { ui: backfillUi } : {}) };
       continue;
     }
     if (row.t === 'runmeta') {
@@ -335,13 +370,14 @@ export function reduceSteerRows(rows: ReadonlyArray<SegRowLike>): SteerItem[] {
     let seq = 0;
     for (const raw of row.items) {
       if (raw === null || typeof raw !== 'object') continue;
-      const o = raw as { seq?: unknown; text?: unknown; front?: unknown; images?: unknown; fromSunx?: unknown };
+      const o = raw as { seq?: unknown; text?: unknown; front?: unknown; images?: unknown; fromSunx?: unknown; surfaceAction?: unknown };
       const text = str(o.text);
       const images = imagesOf(o.images);
       const fromSunx = parseSunxPeerRef(o.fromSunx);
+      const surfaceAction = parseSurfaceActionPayload(o.surfaceAction);
       if (text === undefined || text.trim() === '') continue;
       const s = num(o.seq);
-      next.push({ seq: s !== undefined && s >= 0 ? s : seq, text, front: o.front === true, ...(images !== undefined ? { images } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}) });
+      next.push({ seq: s !== undefined && s >= 0 ? s : seq, text, front: o.front === true, ...(images !== undefined ? { images } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}) });
       seq += 1;
     }
     items = next;
@@ -364,6 +400,10 @@ export interface WakeScheduleRecord {
   taskSpec?: string;
   /** schedule_task 到点派发外置执行体 id（external-agents spec §4.2 存储面）；缺席=内建 fork 派发 */
   external?: string;
+  /** schedule_task 到点派发的 ACP 会话动态参数（external-acp spec §7.2）；缺席=保持档案默认 */
+  sessionOptions?: ExternalSessionOptions;
+  /** schedule_task 到点派发的墙钟上限（ms，正整数；动态入参）；缺席=继承运行 deadline */
+  timeoutMs?: number;
   /** 终态时刻（触发/被替换；缺席=未触发态——attach 重布防 re-arm 对象） */
   firedAt?: number;
 }
@@ -383,12 +423,19 @@ export function reduceWakeScheduleRows(rows: ReadonlyArray<SegRowLike>): WakeSch
     const firedAt = num(row.firedAt);
     const taskSpec = str(row.taskSpec);
     const external = str(row.external);
+    // sessionOptions 净化（行面字段不予信任）：合法形状净化保留，坏形状整体丢弃不炸读面
+    const parsedOptions = parseSessionOptions(row.sessionOptions);
+    const sessionOptions = parsedOptions.ok ? parsedOptions.value : undefined;
+    const timeoutRaw = num(row.timeoutMs);
+    const timeoutMs = timeoutRaw !== undefined && Number.isFinite(timeoutRaw) && timeoutRaw > 0 ? Math.floor(timeoutRaw) : undefined;
     byId.set(id, {
       id,
       fireAt,
       note,
       ...(taskSpec !== undefined && taskSpec !== '' ? { taskSpec } : {}),
       ...(external !== undefined && external !== '' ? { external } : {}),
+      ...(sessionOptions !== undefined ? { sessionOptions } : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       ...(firedAt !== undefined ? { firedAt } : {}),
     });
   }

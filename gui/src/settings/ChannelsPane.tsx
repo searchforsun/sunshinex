@@ -3,6 +3,7 @@ import { SquarePen } from 'lucide-react';
 import { msg } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
+import { useActionError } from '../action-error';
 import { swrGet, swrSet } from '../swr-cache';
 import { CHANNEL_PLATFORMS, supportsPermissionCheck } from '../channel-platforms';
 import { EditorModal, EmptyState, ErrorBanner } from './components';
@@ -82,7 +83,7 @@ export interface ChannelsPaneConn {
 
 /** 健康徽标轮询窗(毫秒;brief §12 裁定 5s 一次) */
 const HEALTH_POLL_MS = 5_000;
-/** 首次加载超时兜底（防弹窗重挂时请求挂起永久停在「加载通道…」） */
+/** 首次加载超时兜底（防弹窗重挂时请求挂起永久停在「加载通道...」） */
 const LOAD_TIMEOUT_MS = 8_000;
 
 /** 按 conn 实例隔离的通道快照缓存（远程访问弹窗关闭即卸载，重开首帧直接出上次数据零闪烁，
@@ -123,7 +124,6 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   const [drafts, setDrafts] = useState<ChannelDraft[] | null>(() => cached?.drafts ?? null);
   const [health, setHealth] = useState<ChannelHealthRowMsg[]>(() => cached?.health ?? []);
   const [loadError, setLoadError] = useState('');
-  const [actionError, setActionError] = useState('');
   /** 写面在途门(单通道在途:保存/删除/试连/Switch 共用——禁再发) */
   const [savingId, setSavingId] = useState('');
   /** 试连在途通道 id（卡头测试图标原地 loading；与通用写门分开，避免开关等操作误亮） */
@@ -131,6 +131,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   /** 测试结果 toast(居中 toast 3s 自隐;四档色——成功绿/异常红,四档
    *  提示色规范见 CLAUDE.md;useAutoToast 单点,D113——原手写 timer 克隆退役) */
   const { toast: testToast, showToast } = useAutoToast<{ tone: 'ok' | 'warn' | 'err'; text: string }>();
+  const { showActionError, showActionErrorFrom, actionErrorDialog } = useActionError('channel');
   const [modal, setModal] = useState<ChannelModal | null>(null);
   const [formState, setForm] = useState<ChannelForm>(EMPTY_FORM); // 状态名 formState:submitChannel(override) 内以局部 form=合并覆写值承接,防同名遮蔽混淆
   const [formError, setFormError] = useState('');
@@ -235,7 +236,6 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   const writeAll = (next: ChannelDraft[], opId: string): void => {
     if (savingId !== '') return;
     setSavingId(opId);
-    setActionError('');
     conn
       .putChannels(next.map(toMsg))
       .then(() => {
@@ -245,7 +245,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       })
       .catch((err: unknown) => {
         setSavingId('');
-        setActionError(errText(err));
+        showActionErrorFrom(err);
       });
   };
 
@@ -279,7 +279,10 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   };
   /** 删除钮:开确认弹窗(真删除不可恢复,文案明示) */
   // 确认文案用**真名或内部 id**(未命名不套平台占位):删除不可逆,须精确指认是哪一条
-  const askDelete = (d: ChannelDraft): void => setDelAsk({ id: d.id, name: d.name !== '' ? d.name : d.id });
+  const askDelete = (d: ChannelDraft): void => {
+    if (savingId !== '') return;
+    setDelAsk({ id: d.id, name: d.name !== '' ? d.name : d.id });
+  };
   /** 弹窗确认 → DELETE /channels/:id 真删除(条目+绑定+聊天域目录)→ 本地摘卡+墓碑+重拉 */
   const confirmDelete = (): void => {
     if (delAsk === null || savingId !== '') return;
@@ -302,7 +305,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
       }, (err: unknown) => {
         setSavingId('');
         setDelAsk(null);
-        setActionError(errText(err));
+        showActionErrorFrom(err);
       });
   };
 
@@ -320,7 +323,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             : r.code === 'connect-failed'
               ? msg('channel.test.code.connectFailed')
               : (r.error ?? '').split('——')[0]!.split('（')[0]!;
-      showToast({ tone: 'err', text: msg('channel.test.failed', { brief }) });
+      showActionError(`${msg('channel.test.failed', { brief })}${r.error !== undefined && r.error !== '' && r.error !== brief ? ` — ${r.error}` : ''}`);
     }
   };
 
@@ -329,7 +332,6 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
     if (savingId !== '') return;
     setSavingId(id);
     setTestingId(id);
-    setActionError('');
     conn
       .testChannel(id)
       .then((r) => {
@@ -366,6 +368,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
   /** 打开弹窗:add=写面缺省草稿(平台待选);edit=卡片草稿逐字段回填(settingsChannels 真值已
    *  经 mergeDrafts 回填进草稿;secret 回显已存值—— 内联可回显裁定) */
   const openModal = (d: ChannelDraft | null): void => {
+    if (savingId !== '') return;
     setFormError('');
     if (d === null) {
       setForm(EMPTY_FORM);
@@ -470,7 +473,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
                 () => {
                   load();
                 },
-                (err: unknown) => showToast({ tone: 'err', text: errText(err) }), // 回填写失败:toast 可见化(原静默吞)
+                (err: unknown) => showActionErrorFrom(err), // 回填写失败:报错弹窗
               );
             }
             return undefined;
@@ -479,13 +482,12 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
         );
       })
       .catch((err: unknown) => {
-        setFormError(errText(err)); // 首腿失败:弹窗未关,表单错误行可见化
+        showActionErrorFrom(err); // 首腿失败:报错弹窗（弹窗未关）
       })
       .finally(() => setSavingId(''));
   };
 
   const loading = drafts === null && loadError === '';
-  const busy = savingId !== '';
   const editingDraft = modal?.mode === 'edit' ? drafts?.find((d) => d.id === modal.id) : undefined;
   const createInChatButton = onCreateInChat !== undefined ? (
     <button
@@ -535,7 +537,7 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
           )}
         </>
       )}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
+      {actionErrorDialog}
       {cfgWarnings.map((w) => (
         <ErrorBanner key={w} text={w} />
       ))}
@@ -548,7 +550,6 @@ export function ChannelsPane({ conn, autoOpen = null, onAutoOpenConsumed, varian
             key={d.id}
             d={d}
             healthRow={health.find((r) => r.id === d.id)}
-            busy={busy}
             pendingAction={testingId === d.id ? 'test' : permAsk?.id === d.id && permAsk.loading ? 'permissions' : undefined}
             onDelete={() => askDelete(d)}
             onTest={() => testOnly(d.id)}

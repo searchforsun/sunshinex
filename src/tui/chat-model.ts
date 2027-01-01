@@ -1,5 +1,5 @@
 import type { ApprovalDecision, ApprovalRequest, AskUserRequest, AskUserSeam, ModelTier, ReasoningEffort, TodoItem } from '../types';
-import { msg } from '../i18n';
+import { msg, t } from '../i18n';
 import { formatDuration, formatTokens } from './format';
 import type { ModelSwitcher } from '../model/catalog';
 import type { KernelRuntime, KernelRuntimeOpts } from '../session/runtime';
@@ -274,16 +274,22 @@ export function slashHelp(): string[] {
     msg('tui.help.line.init'),
     msg('tui.help.line.goal'),
     msg('tui.help.line.plan'),
+    t('  /scheduler     create a scheduled task: /scheduler <request>', '  /scheduler     创建定时任务：/scheduler <需求>'),
+    t('  /agent-team    create an agent team: /agent-team <request>', '  /agent-team    创建智能体团队：/agent-team <需求>'),
+    t('  /swarm         assemble a team and complete the task together: /swarm <task>', '  /swarm         组建团队协作完成任务：/swarm <任务>'),
     msg('tui.help.line.new'),
     msg('tui.help.line.resume'),
     msg('tui.help.line.rewind'),
     msg('tui.help.line.fork'),
     msg('tui.help.line.btw'),
     msg('tui.help.line.side'),
-    msg('tui.help.line.archive'),
-    msg('tui.help.line.delete'),
+    msg('tui.help.line.skill'),
     msg('tui.help.line.compact'),
+    msg('tui.help.line.kb-index'),
+    msg('tui.help.line.help'),
+    msg('tui.help.line.status'),
     msg('tui.help.line.context'),
+    msg('tui.help.line.tasks'),
     msg('tui.help.line.model'),
     msg('tui.help.line.model-tier'),
     msg('tui.help.line.model-effort'),
@@ -294,18 +300,15 @@ export function slashHelp(): string[] {
     msg('tui.help.line.providers'),
     msg('tui.help.line.add-dir'),
     msg('tui.help.line.add-host'),
-    msg('tui.help.line.kb-index'),
+    msg('tui.help.line.terminal-setup'),
+    msg('tui.help.line.archive'),
+    msg('tui.help.line.delete'),
     msg('tui.help.line.memory'),
     msg('tui.help.line.memory-add'),
     msg('tui.help.line.memory-rm'),
     msg('tui.help.line.memory-gc'),
     msg('tui.help.line.memory-on'),
     msg('tui.help.line.memory-off'),
-    msg('tui.help.line.tasks'),
-    msg('tui.help.line.skill'),
-    msg('tui.help.line.status'),
-    msg('tui.help.line.terminal-setup'),
-    msg('tui.help.line.help'),
   ];
   return lines;
 }

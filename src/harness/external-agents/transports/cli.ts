@@ -6,25 +6,27 @@
  *  投递约定与首跑同一条逻辑。纯函数无 IO：占位探测与文件落盘归 runner，本文件只管命令串形态，单测直接
  *  钉 quote 形态。 */
 import type { ExternalAgentSpec } from '../../../config/external-agents';
-import { shellQuote } from '../../../shellquote';
+import { shellCommandPrefix, shellQuote } from '../../../shellquote';
+import type { ShellDialect } from '../../../types';
 
-export function buildCliCommand(spec: ExternalAgentSpec, prompt: string, promptFile?: string, resumeArgs?: string[], sessionId?: string): { cmd: string; stdin?: string } {
-  const parts: string[] = [shellQuote(spec.command)];
+export function buildCliCommand(spec: ExternalAgentSpec, prompt: string, promptFile?: string, resumeArgs?: string[], sessionId?: string, dialect: ShellDialect = 'posix'): { cmd: string; stdin?: string } {
+  const q = (s: string): string => shellQuote(s, dialect);
+  const parts: string[] = [q(spec.command)];
   let stdin: string | undefined = prompt;
   // 续跑轮模板换装（§5.7）：resumeArgs 为完整模板且经 validateResume 保证在册；sessionId 随模板在册同真
   const template = resumeArgs ?? spec.args;
   for (const arg of template) {
     if (promptFile !== undefined && arg.includes('{promptFile}')) {
-      parts.push(arg.split('{promptFile}').join(shellQuote(promptFile)));
+      parts.push(arg.split('{promptFile}').join(q(promptFile)));
       stdin = undefined;
     } else if (arg.includes('{prompt}')) {
-      parts.push(arg.split('{prompt}').join(shellQuote(prompt)));
+      parts.push(arg.split('{prompt}').join(q(prompt)));
       stdin = undefined;
     } else if (sessionId !== undefined && arg.includes('{session}')) {
-      parts.push(arg.split('{session}').join(shellQuote(sessionId)));
+      parts.push(arg.split('{session}').join(q(sessionId)));
     } else {
-      parts.push(shellQuote(arg));
+      parts.push(q(arg));
     }
   }
-  return { cmd: parts.join(' '), stdin };
+  return { cmd: shellCommandPrefix(dialect) + parts.join(' '), stdin };
 }

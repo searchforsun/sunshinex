@@ -9,11 +9,11 @@ import { CodedToolError } from '../tools';
 
 /** arm 缝桩：记录载荷、返回可编程被替换者 */
 function armStub(replacedId?: string) {
-  const calls: Array<{ fireAt: number; note: string; taskSpec?: string; external?: string }> = [];
+  const calls: Array<{ fireAt: number; note: string; taskSpec?: string; external?: string; timeoutMs?: number; sessionOptions?: unknown }> = [];
   return {
     calls,
     seam: {
-      arm: (rec: { fireAt: number; note: string; taskSpec?: string; external?: string }) => {
+      arm: (rec: { fireAt: number; note: string; taskSpec?: string; external?: string; timeoutMs?: number; sessionOptions?: unknown }) => {
         calls.push(rec);
         return { id: 'sched-9', ...(replacedId !== undefined ? { replacedId } : {}) };
       },
@@ -101,7 +101,43 @@ describe('schedule_task', () => {
     assert.equal(calls[3]!.external, undefined, '缺席=内建 fork（零字段）');
     const params = (tool.parameters ?? {}) as { required?: string[]; properties: Record<string, { type?: unknown }> };
     assert.ok(params.required!.includes('external'), 'external 进 required（可选项 null 联合进 required）');
-    assert.equal(params.required![params.required!.length - 1], 'external', '追加在 required 数组尾');
+    assert.ok(params.required!.includes('sessionOptions'), 'sessionOptions 进 required（null 联合）');
+    assert.equal(params.required![params.required!.length - 1], 'sessionOptions', 'sessionOptions 追加在 required 数组尾');
     assert.deepEqual(params.properties.external?.type, ['string', 'null'], 'external 为 string|null 联合');
+  });
+
+  test('sessionOptions 随调度位落缝；坏形状 INVALID_ARG；null=缺席', async () => {
+    const { seam, calls } = armStub();
+    const exec = executorOf(makeScheduleTaskTool(seam));
+    await exec({ spec: 's', label: 'x', delay_seconds: 3600, at_iso: null, external: 'dsh', sessionOptions: { model: 'm2', config: { thinking: true } } });
+    assert.deepEqual(calls[0]!.sessionOptions, { model: 'm2', config: { thinking: true } });
+    await exec({ spec: 's', label: 'y', delay_seconds: 3600, at_iso: null, sessionOptions: null });
+    assert.equal(calls[1]!.sessionOptions, undefined, 'null 缺席');
+    await assert.rejects(
+      exec({ spec: 's', label: 'z', delay_seconds: 3600, at_iso: null, sessionOptions: { model: '' } }),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG',
+    );
+  });
+
+  test('timeoutMs 随调度位落缝；null/缺席=缺席；非法形状 INVALID_ARG；schema 进 required', async () => {
+    const { seam, calls } = armStub();
+    const tool = makeScheduleTaskTool(seam);
+    const exec = executorOf(tool);
+    await exec({ spec: 's', label: 'x', delay_seconds: 3600, at_iso: null, timeoutMs: 120000 });
+    assert.equal(calls[0]!.timeoutMs, 120000, 'timeoutMs 随载荷落缝');
+    await exec({ spec: 's', label: 'y', delay_seconds: 3600, at_iso: null, timeoutMs: null });
+    assert.equal(calls[1]!.timeoutMs, undefined, 'null 字面=缺席');
+    await exec({ spec: 's', label: 'z', delay_seconds: 3600, at_iso: null });
+    assert.equal(calls[2]!.timeoutMs, undefined, '缺席=零字段');
+    for (const bad of [0, -5, 'fast']) {
+      await assert.rejects(
+        exec({ spec: 'b', label: 'b', delay_seconds: 3600, at_iso: null, timeoutMs: bad }),
+        (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG',
+        `timeoutMs=${String(bad)} 拒`,
+      );
+    }
+    const params = (tool.parameters ?? {}) as { required?: string[]; properties: Record<string, { type?: unknown }> };
+    assert.ok(params.required!.includes('timeoutMs'), 'timeoutMs 进 required（null 联合）');
+    assert.deepEqual(params.properties.timeoutMs?.type, ['number', 'null'], 'timeoutMs 为 number|null 联合');
   });
 });

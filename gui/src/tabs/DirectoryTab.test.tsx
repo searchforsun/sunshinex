@@ -180,7 +180,7 @@ describe('DirectoryTab(左菜单 dirview 承载的目录树;原 G8b 目录标签
     expect(screen.queryByRole('button', { name: 'foo.md' })).toBeNull();
   });
 
-  it('truncated 标记:桩返 truncated:true → 行尾「…已截断」;子层拉失败 → 行内错误消息', async () => {
+  it('truncated 标记:桩返 truncated:true → 行尾「...已截断」;子层拉失败 → 行内错误消息', async () => {
     const { conn, openTabCalls } = stubConn();
     conn.treeByPath = { '': { entries: [{ name: 'dirA', kind: 'dir' }], truncated: true } };
     mountTab(conn, 's1', openTabCalls);

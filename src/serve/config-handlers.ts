@@ -78,6 +78,7 @@ import { loadChannels } from '../config/channels';
 import { parseChannelsKey } from '../config/channels-schema';
 import type { ChannelConfig } from '../config/channels-schema';
 import { builtinAgentRoles } from '../harness/subagent';
+import { shellCandidates, isolationCapabilities } from '../harness/security/sandbox';
 import { parseAgentFrontmatter } from '../harness/agent-defs';
 import { loadAgentsView } from '../catalog/agents';
 
@@ -91,6 +92,14 @@ export interface ConfigHandlerIo {
   send(res: http.ServerResponse, status: number, body: object): void;
   readJson(req: http.IncomingMessage, cap?: number): Promise<{ ok: true; body: unknown } | { ok: false; status: number; error: string }>;
   reloadSettingsChain(root: string | undefined): void;
+  /** ACP registry 取数缝（P5 Task 12）：external-agents registry 列表/安装端点的上游 fetch——
+   *  缺席=全局 fetch（真产线口径）；daemon 经 GuiDaemonOpts.registryFetch 注入（测试假 fetch） */
+  registryFetch?: typeof fetch;
+  /** 外置智能体 binary 安装落位根（installRegistryAgent deps.dataDir）override 缝：daemon 显式携带
+   *  daemonStateRoot()（daemon 级状态根单点——SUNSHINEX_DATA_DIR 覆盖 / ~/.sunshinex；
+   *  externalAgents 恒全局档随全局域）；缺席=handler 兜底同点函数（单一真源=daemonStateRoot 本身，
+   *  零漂移）。resolver 形（非静态值）：惰性求值同 env 槽惯例——测试可运行期重定向 */
+  externalAgentsDataDir?: () => string;
 }
 
 /** GET /settings?root=<abs>（G8c T2，Settings 页数据源）：无 root = 仅全局+env 面。keys 按
@@ -100,8 +109,9 @@ export interface ConfigHandlerIo {
  *  源级分组显式值面（含 tier/apiKeyEnv，T9 语义标注见实现处注释）+ apiKeyPresent 布尔
  *  （条目 apiKey 判存，值随 entries 回显））。G8d T5 增 warnings：两级 settings.json 的 flatten 告警（未知
  *  键，项目先行拼全局）。daemon 不调装载链（CLI 入口先跑、daemon 继承其 env），本端点纯读
- *  process.env + 文件面，零副作用 */
-export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): void {
+ *  process.env + 文件面，零副作用。isolation 块=按实际操作系统与真实探针给出隔离后端能力面
+ *  （platform/configured/effective/available，GUI 据此只展示当前系统可用的下拉选项） */
+export async function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
   const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : undefined;
@@ -145,9 +155,13 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
   const voiceView = listVoiceModels(root ?? null);
   // externalAgents 回显（外置智能体设置页数据源，spec §7）：恒全局档（channels 同裁定——项目档声明
   // 本机命令=供应链攻击面，root 参数不存在）。entries=解析归一条目（env 值保持盘上原样回显——
-  // ~/$ENV: 展开在 spawn 消费面，GUI 编辑回写不实化密钥/间接引用）、presets=七家预置缺省值数组
-  // （GUI 新建预填）、warnings=装载告警单（形状裁决逐条跳过与 $ENV: 缺引用的告知面）
+  // ~/$ENV: 展开在 spawn 消费面，GUI 编辑回写不实化密钥/间接引用）、presets=二十家预置缺省值数组
+  // （带 id 预置键——设置页预置卡片按 id 一预置一卡片；registryId 供初始化面）、warnings=装载告警单
+  // （形状裁决逐条跳过与 $ENV: 缺引用的告知面）
   const externalAgents = loadExternalAgents();
+  // isolation 能力面（实际 OS + 真实探针）：GUI 只渲染 available 中的选项；configured=当前声明值，
+  // effective=实际生效后端（显式后端不可用时诚实回落 host）——与 execWrap 消费的 resolveIsolation 同口径
+  const isolation = await isolationCapabilities(readEnv);
   io.send(res, 200, {
     keys,
     permissions: { merged, project: projectPerms, global: globalPerms },
@@ -160,11 +174,17 @@ export function handleSettingsGet(io: ConfigHandlerIo, req: http.IncomingMessage
     },
     externalAgents: {
       entries: externalAgents.entries,
-      presets: Object.values(EXTERNAL_AGENT_PRESETS),
+      presets: Object.entries(EXTERNAL_AGENT_PRESETS).map(([id, preset]) => ({ id, ...preset })),
       warnings: externalAgents.warnings,
     },
+    isolation,
     warnings,
   });
+}
+
+/** GET /settings/shell-candidates：本机可用的 shell 可执行文件候选（设置页 Shell 候选菜单） */
+export function handleSettingsShellCandidates(io: ConfigHandlerIo, res: http.ServerResponse): void {
+  io.send(res, 200, { paths: shellCandidates() });
 }
 
 /** PUT /settings {scope?, root?, updates}（G8c T2）：scope 缺省 'project'（root 必填，缺 400）；

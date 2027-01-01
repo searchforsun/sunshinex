@@ -43,7 +43,7 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 /** 已知子命令清单：首个 positional 命中其一按子命令分发（tui 为内部派发键、非用户子命令） */
-const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'teams', 'voice-models', 'external-agents', 'channels', 'sunx', 'projects', 'remote-hosts', 'paths', 'expose', 'i18n', 'help'];
+const COMMANDS = ['selfcheck', 'run', 'pipeline', 'serve', 'skills', 'kb-index', 'plugins', 'mcp', 'agents', 'providers', 'settings', 'prompts', 'rules', 'permissions', 'teams', 'voice-models', 'external-agents', 'channels', 'sunx', 'projects', 'remote-hosts', 'paths', 'expose', 'i18n', 'help'];
 
 /**
  * 调用形态归一（规格 §6.2）：裸命令（无位置参数）= 当前工作区 TUI；已知子命令原样透传；

@@ -4,7 +4,7 @@
 
 本手册覆盖 CLI 启动与 TUI 交互全量用法；图形界面见 [MANUAL-GUI.md](MANUAL-GUI.md)；架构、开发与部署见 [README.md](README.md)。
 
-要求：Node.js ≥ 22.9。
+要求：Node.js ≥ 22.12。
 
 ## 一、安装与启动
 
@@ -62,9 +62,10 @@ npm install -g https://github.com/searchforsun/sunshinex/releases/download/v1.0.
 | `sunshinex providers` | `list` / `add <名> --base-url=<地址> --models=m1,m2,… [--api-key=<密钥>] [--context-window=<n>] [--reasoning-effort=<强度>] [--supports-images]`（或 `--spec-file=<绝对路径>`） / `set <名>`（增量更新，同 add 字段）/ `remove` / `key <名>`（隐藏输入写条目 apiKey）/ `test <名>`（探测 `<baseUrl>/models`）；`providers list --json [--redact]`（`--redact` 省略内联密钥） / `providers model add <源> <模型> [--display-name=<n>] [--context-window=<n>] [--max-output-tokens=<n>] [--supports-images] [--supports-video] [--reasoning-effort=<强度>] [--tier=small\|medium\|large] [--params-file=<JSON 路径>]` / `model remove` / `model move <源> <模型> --direction=up\|down` / `model test <源> <模型>` | 模型提供方管理；模型清单序即缺省序（首位=默认模型），`--tier` 标注档位路由；`providers test` 只探活模型清单，`model test` 发真实 completion 可能计费并测视觉（调用前应征得用户同意） |
 | `sunshinex skills` | `list [--scope=all\|project\|global] [--json]`（另有 `install` 见上表）；`remove <插件id> [--json]` | 沿来源链列技能（project/user/learned/plugin 分组 + 遮蔽标注） |
 | `sunshinex settings` | `get <键>` / `set <键> <值> [--scope=global\|project]` | 读语义设置键（打印生效值与来源）/ 写键；未知键报未知设置键错误并退出码 1 |
+| `sunshinex permissions` | `list [--scope=global\|project] [--root <目录>] [--json]` / `add\|remove <deny\|allow\|additionalDirs\|additionalHosts> <值> [--scope=global\|project] [--root <目录>] [--json]` | 权限规则离线读写（与 GUI 权限页 op 同源；security-creator 消费） |
 | `sunshinex teams` | `list` / `add <id> --name=<名称> [--description=<描述>] [--version=<版本>] [--members=a,b] [--lead=<id>] [--body-file=<路径>]`（或 `--spec-file=<绝对路径>`） / `remove` / `enable` / `disable <id>` | 预定义团队目录管理（缺省全局档；`lead` 须是成员；`missing` 反馈成员是否解析到启用智能体/内建角色，见 5.6） |
 | `sunshinex voice-models` | `list` / `add`/`update <名称> [--base-url=<地址>] [--model=<模型>] [--mode=stream\|batch] [--api-key=<密钥>] [--params-file=<JSON 路径>] [--enabled]`（或 `--spec-file`） / `remove` / `enable` / `disable` / `test <名称>` | 语音模型目录管理（缺省全局档；`test` 兼容性探测，见第二节 `voiceModels`；`list` 不回显 `apiKey` 明文） |
-| `sunshinex external-agents` | `list` / `add`/`update <id> (--preset=<预置> \| --command=<命令> [--arg=<a>]… [--env=K=V]… [--dialect=text\|claude-stream-json\|codex-jsonl\|acp] [--approval=ask\|deny\|allow] [--probe-arg=<a>]…)`（或 `--spec-file`） / `remove` / `enable` / `disable` / `test <id>` | 外置智能体目录管理（恒全局档；预置/自定义条目与安装态探测，见第二节外置智能体专节） |
+| `sunshinex external-agents` | `list` / `add`/`update <id> (--preset=<预置> \| --command=<命令> [--arg=<a>]… [--env=K=V]… [--dialect=text\|claude-stream-json\|codex-jsonl\|acp] [--approval=ask\|deny\|allow] [--probe-arg=<a>]…)`（或 `--spec-file`） / `remove` / `enable` / `disable` / `test <id> [--timeout-ms=<ms>]` | 外置智能体目录管理（恒全局档；预置/自定义条目与安装态探测，见第二节外置智能体专节） |
 | `sunshinex prompts` | `list [--scope=all\|global\|project]` / `get <槽位>` / `set <槽位> (--content-file=<路径> \| --spec-file=<绝对路径>) [--mode=append\|replace]` / `delete <槽位>` | 七类提示词槽位覆盖档管理（缺省全局；`delete` 恢复内置默认，见第二节「提示词策略」） |
 | `sunshinex rules` | `get [--json]` / `set (--file=<路径> \| --spec-file=<绝对路径>) [--json]` | 读写全局 `~/.sunshinex/AGENTS.md`（`--file` 读 CLI 本机文件；恒全局） |
 | `sunshinex paths` | `[--json]` | 打印 `configDir` / `specDir` / `skillsDir` / `pluginsDir` 与 daemon 发现状态（`daemon: null` 或 `{port, pid, source, alive}`） |
@@ -270,9 +271,9 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 
 ### 外置智能体（externalAgents）
 
-外置智能体 = 会话内把一项任务整体派给外部 coding CLI / ACP agent 执行：模型经 `spawn` 工具 `external` 参数选中条目（`schedule_task` / `dispatch_task` 的 `external` 参数同理），简报原文即外部进程的全部上下文（零会话快照、零本仓工具面），产物按方言实时翻译成卡片 token 流、终报作为观察回写主链。清单恒全局档（settings.json `externalAgents` 键，无项目作用域——项目档声明本机命令属供应链攻击面，整键忽略）。GUI 设置·外置智能体页：**快速添加**行七家预置 logo 点一下即建最小条目、横卡列表逐条 **Test** 探测、弹窗编辑命令/参数/env/审批（custom 条目才开放 dialect 四值闭集下拉）。
+外置智能体 = 会话内把一项任务整体派给外部 coding CLI / ACP agent 执行：模型经 `spawn` 工具 `external` 参数选中条目（`schedule_task` / `dispatch_task` 的 `external` 参数同理），简报原文即外部进程的全部上下文（零会话快照、零本仓工具面），产物按方言实时翻译成卡片 token 流、终报作为观察回写主链。清单恒全局档（settings.json `externalAgents` 键，无项目作用域——项目档声明本机命令属供应链攻击面，整键忽略）。GUI 设置·外置智能体页 = **20 家预置卡片常驻**（一预置一卡，无快速添加/自定义/删除/Registry 弹窗）：卡 = 产品图标 + 名称 + 描述（条目 `description`）+ 探测状态点与核心命令 + **初始化** + **测试连接** + **编辑** + 启用开关；预置条目按 `preset` 键（或旧 Registry 直装条目的 `registry.id`）绑定回预置卡片，非预置存量条目仅 CLI/JSON 面可管、不进设置页。**初始化** = 安装/预热/验活一键（13 家 npx ACP 预置按 Registry 取当前版本安装决议回写 `command`/`args` 与 `registry` 元信息；其余预置补建 `{preset}` 条目），随后真实 probe 验活并在卡内回执（ok=绿「已初始化，可派发」/其余=警示行携 `status`+`detail`+`loginHint`；信息性，不判失败不回滚）；**测试连接** = probe（有条目按 id、未建档按预置缺省不写盘），结果走 toast + 持久化状态点；**开关** = 条目 enabled（无条目则补建 `{id: 预置键, preset}`，关=setEnabled false）；**编辑**弹窗锁定预置类型（无 id/添加变体），未建档保存只落与预置缺省不同的覆盖字段，已建档 update 增量。
 
-七家预置（条目写 `{ "id": "<自定id>", "preset": "<表键>" }` 即展开缺省再逐键覆盖；同 preset 可多条目多实例）：
+20 家预置（条目写 `{ "id": "<自定id>", "preset": "<表键>" }` 即展开缺省再逐键覆盖；配置面同 preset 可多条目、id 自由命名，设置页按一预置一卡归并绑定同预置首个条目）。前七家直装 CLI（本机已装命令即起），后十三家经 `npx -y <包@钉定版本>` 直起（零本机安装、版本随预置钉定，全 ACP 传输）：
 
 | preset | 名称 | 命令 | 登录提示（探测失败时卡片展示） |
 |---|---|---|---|
@@ -283,6 +284,24 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 | `antigravity` | Antigravity | `antigravity acp --process-per-session`（ACP） | 首个会话内 Google 登录 |
 | `grok` | Grok Build | `grok acp`（ACP） | Grok 设置内登录（或 env key） |
 | `glm` | GLM Agent | `glm-acp-agent`（ACP） | 设 GLM API key |
+
+npx 直起的十三家 ACP 预置（命令统一 `npx -y` 前缀，此处列包名与用途；确切版本随预置钉定，装载后以条目展开为准。登录提示除 `claude-acp` / `codex-acp` 沿用各自 CLI 指引外恒 `sign in on first run (follow the CLI prompt)`）：
+
+| preset | 名称 | 用途 | 包（`npx -y` 之后的参数） |
+|---|---|---|---|
+| `claude-acp` | Claude ACP | Claude Code 的 ACP 适配桥（免本机 CLI 接线即起 ACP 会话） | `@agentclientprotocol/claude-agent-acp` |
+| `codex-acp` | Codex ACP | Codex 的 ACP 适配桥 | `@agentclientprotocol/codex-acp` |
+| `gemini` | Gemini CLI | Google Gemini CLI 的 ACP 模式 | `@google/gemini-cli --acp` |
+| `copilot` | GitHub Copilot | GitHub Copilot CLI 的 ACP 模式 | `@github/copilot --acp` |
+| `qwen-code` | Qwen Code | 阿里通义 Qwen Code（ACP） | `@qwen-code/qwen-code --acp` |
+| `kimi-code` | Kimi Code | 月之暗面 Kimi Code（ACP） | `@moonshotai/kimi-code acp` |
+| `cline` | Cline | Cline 编码智能体（ACP） | `cline --acp` |
+| `auggie` | Auggie | Augment 编码智能体（ACP） | `@augmentcode/auggie --acp` |
+| `droid` | Droid | Factory Droid（ACP） | `droid exec --output-format acp-daemon` |
+| `kilo` | Kilo Code | Kilo Code 编码智能体（ACP） | `@kilocode/cli acp` |
+| `qoder` | Qoder | Qoder 编码智能体（ACP） | `@qoder-ai/qodercli --acp` |
+| `pi-acp` | Pi ACP | Pi 的 ACP 适配桥 | `pi-acp` |
+| `minimax-code` | MiniMax Code | MiniMax 编码智能体（ACP） | `@minimax-ai/code-acp acp` |
 
 配置示例（`codex` 预置 + 同 preset 第二实例 + 自定义条目）：
 
@@ -295,10 +314,19 @@ CLI 与 TUI 为一次性进程：修改配置后新开会话生效。serve/GUI �
 ```
 
 - prompt 投递：args 占位 `{prompt}` = argv 直传、`{promptFile}` = 临时简报文件路径（用后即删）、皆无 = stdin 投递；acp 传输无占位概念（JSON-RPC 会话投递）。env 值支持 `~` 与 `$ENV:NAME` 间接引用（多账号/多端点隔离）——盘上恒保存引用原文，运行期派发时才展开注入（设置页编辑回写不实化密钥；`$ENV:` 引用缺席环境变量时装载告警、运行期按空串展开）。
-- 探测：设置页条目 Test 钮，状态闭集 `ok`（cli 版本行 / acp initialize 握手成功，版本号随状态点提示）/ `not_installed`（命令缺席）/ `handshake_failed`（acp 握手不成）/ `error`；失败态卡片整行换 `loginHint` 登录指引——登录态不预判。
+- 预置 env：部分预置自带 env 缺省（`claude-acp` 钉 V2 实验开关、`auggie` / `droid` 关自动更新），条目 `env` **逐键覆盖**——生效 env = preset 缺省 + 条目覆盖（`~`/`$ENV:` 展开仍延迟到派发面）；设置页 **测试连接** 探测按展开后 env 注入 acp 握手，验到真实启动环境。
+- 探测：设置页卡片 **测试连接** 钮（`POST /settings/external-agents/probe` `{id}` 或 `{preset}`），状态闭集 `ok`（cli 版本行 / acp initialize 握手成功，版本号随状态点提示）/ `not_installed`（命令缺席）/ `handshake_failed`（acp 握手不成）/ `error`；失败态状态点提示 `loginHint` 登录指引——登录态不预判。探测超时缺省 15s（`SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS` 可调——CLI 冷启动 / npx 首跑实测常超 5s）；`probe` body `timeoutMs` 或 CLI `test --timeout-ms=<ms>` 逐次动态覆盖；acp 握手超时 detail 携 `initialize timed out (<ms>ms)`。
+- 初始化（设置页卡片 **初始化** 钮，`PUT /settings/external-agents/op {op:'initialize', preset}`）：13 家 npx ACP 预置带 `registryId` 映射，按官方 registry 清单（取数超时缺省 5s，`SUNSHINEX_EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS` 可调）取条目 → `installRegistryAgent` 安装决议（npx/uvx 直返命令行；binary 形下载→sha256 校验→解压到 `<dataDir>/external-agents/<id>/<version>/`→声明 cmd 解析为绝对路径）→ 回写条目 `command`/`args`（Registry 当前版本，升级由初始化接管）与 `registry` 元信息（`{id, version}`）；无 `registryId` 的本地预置仅补建 `{id: 预置键, preset}` 条目；随后自动跑一次真实探活（npx 首跑预热即按钉定版本拉包），200 回执 `{ok:true, id, preset, probe:{status, detail?, loginHint?}}`（op body 可选 `timeoutMs` 覆盖随后探活的探测超时）——probe 信息性（登录缺失是首跑常态，不判失败不回滚）。幂等（重复初始化=原地更新/升级）；错误语义 400（缺/未知 preset）/409（预置键 id 被无关条目占用）/502（registry 取数/安装/解包失败）。条目录也能手工登记 `registry` 字段（`{ "id", "version" }` 双非空串）标注来源。
 - `approval` 键：`ask`（缺省）/ `deny` / `allow`，acp 传输审批路由（`ask` 经问询卡放行，headless 无问询接缝时按 deny 兜底）；cli 传输不受影响。
-- 并发帽：`SUNSHINEX_EXTERNAL_CONCURRENT`（正整数，缺省 10）——全部外置条目共享同一执行槽，排队等待计入各自 deadline。
-- 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部 CLI 会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；其余条目无 `resumeArgs` = 不可续跑；且仅 cli 传输条目可续跑（acp/text 方言不产出 session id，acp 条目手配 resumeArgs 亦不支持）。
+- 并发帽与缺省 deadline：`SUNSHINEX_EXTERNAL_CONCURRENT`（正整数，缺省 10）——全部外置条目共享同一执行槽，排队等待计入各自 deadline；单轮缺省 deadline 30 分钟，`SUNSHINEX_EXTERNAL_DEADLINE_MS` 可调（显式 `timeoutMs` / 父预算优先并取较早者）。
+- 续跑：`codex` / `claude-code` 预置携带 `resumeArgs` 续跑模板，ok 终态自动登记外部 session id（双键 = 卡片 label / 后台任务 id，帽 32 FIFO）；`spawn` 带 `resume` 参数即续跑同一外部会话（下一轮指令作增量投递），在飞目标拒绝（先收束）、未登记键报可续跑清单；cli 条目无 `resumeArgs` = 不可续跑；acp 条目走常驻会话（见下），跨档案归属错配报 `INVALID_ARG`（`session "X" belongs to <specId>, not <id>`）。
+- ACP 常驻会话（acp 传输）：同 label 多次 `spawn` 自动续轮同一 ACP 会话（外部 agent 进程常驻，上下文由其自己保持）；会话键 = spawn label / 后台任务 id（别名同映）/ teammate 名。会话帽 `SUNSHINEX_EXTERNAL_SESSION_CAP`（缺省 12，满帽 LRU 淘汰最旧空闲，teammate 长驻会话 pinned 豁免）、空闲 TTL `SUNSHINEX_EXTERNAL_SESSION_TTL_MS`（缺省 30 分钟，惰性清扫）、取消宽限 `SUNSHINEX_EXTERNAL_CANCEL_GRACE_MS`（缺省 5000ms）。
+- 会话默认值：externalAgents 条目可选 `model` / `mode` / `config` 三键（仅 acp 传输生效，建会话时应用为该条目会话的模型/模式/配置项缺省）。
+- 动态参数：`spawn` / `dispatch_task` / `schedule_task` 的 `external` 参数支持 `sessionOptions`（model/mode/config，逐键覆盖条目默认值）与 `timeoutMs`（本轮墙钟上限毫秒正整数，与父运行 deadline 取较早者；`schedule_task` 的 `timeoutMs` 随调度记录落档、重启重放保留；缺席走 `SUNSHINEX_EXTERNAL_DEADLINE_MS` / 30 分钟缺省）。
+- `external_control` 工具（主链 only；配置了启用外置条目时注册，fork 子智能体工具面不含）：对常驻 ACP 会话做 `status` / `set`（经 ACP `configure()` 改 model/mode/config）/ `cancel`（停当前轮、会话保活）/ `close`（结束进程释放键）/ `reopen`（dead 会话经 `session/load` 重开）；`approval` 字段可逐会话覆写审批档。
+- serve 会话端点（GUI 控制面的数据通道）：`GET /session/:id/external-sessions`（常驻会话视图：state / sessionId / approval / modes·configOptions 目录 / 能力快照）+ `POST /session/:id/external-sessions/op`，七 action——`open`（只建会话不投递；label 自动命名 `ext-<档案id>-<n>`，同 label 存活会话幂等返回、跨档案归属错配报错；body 带 `prompt` 即建会话后首投一轮）、`prompt`（对既有会话续轮投递，fire-and-forget、单轮 deadline 缺省 `SUNSHINEX_EXTERNAL_DEADLINE_MS` / 30 分钟；`open` / `prompt` body 可选 `timeoutMs` 动态指定本轮墙钟上限）、`status` / `set` / `cancel` / `close` / `reopen`（语义同 `external_control`）；会话不存在 404、参数/action 非法 400、帽满等 EXTERNAL 冲突 409。
+- GUI 外置会话控制面（子智能体卡）：外置行控制条 = 状态点 / mode 下拉 / model 下拉 / Stop，行内输入直接续轮（Enter 发送，IME 组合输入中不误发）；「子智能体」页头「新建外部会话」弹窗 = 档案下拉 + 首条消息（可选，随 open 首投）+ 会话选项折叠（model/mode）——走 `open` 动作；会话视图按需懒拉并缓存。
+- `resume` 语义（acp 条目）：ready 态直接续轮投递，dead 态走 `session/load`（load-resume）。
 
 ### MCP 服务器（mcp.json）
 
@@ -436,9 +464,9 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 
 ### 内置技能与「在会话中创建」
 
-- 内置插件 `plugins/sunshinex/` 随包分发 **22 个种子技能**（缺省启用）：九个既有技能（`bro` / `interrogate` / `ketchup` / `reflect` / `reframe` / `sharpen` / `skill-installer` / `skill-creator` / `plugin-creator`），加 13 个创作者技能——`agent-creator`、`team-creator`、`mcp-creator`、`external-agent-creator`、`provider-creator`、`voice-creator`、`prompt-strategy-creator`、`global-rules-creator`、`sunx-creator`、`project-creator`、`remote-host-creator`、`channel-creator`、`custom-domain-creator`（`plugin-creator` 同步升级为 `plugins validate` → `install` → `enable` 四步流程）。
+- 内置插件 `plugins/sunshinex/` 随包分发 **24 个种子技能**（缺省启用）：十个既有技能（`bro` / `interrogate` / `ketchup` / `reflect` / `reframe` / `sharpen` / `skill-installer` / `skill-creator` / `plugin-creator` / `a2ui`），加 14 个创作者技能——`agent-creator`、`team-creator`、`mcp-creator`、`external-agent-creator`、`provider-creator`、`voice-creator`、`prompt-strategy-creator`、`global-rules-creator`、`sunx-creator`、`project-creator`、`remote-host-creator`、`channel-creator`、`custom-domain-creator`、`security-creator`（`plugin-creator` 同步升级为 `plugins validate` → `install` → `enable` 四步流程）。
 - 每个创作者技能统一遵循**四步协议**：① **收集**——先只读发现真实选项（`* list --json` / `providers list` / `paths --json` 等）；用户已给想法则校验取值域与冲突，不可行解释并给替代，未给则列选项与推荐默认；② **确认**——展示含来源标注（用户指定 / 已校验想法 / 推荐默认 / 继承）的完整摘要表，等明确确认后才写盘；③ **执行**——经 `sunshinex ... --json` CLI 创建（密钥优先走 spec 文件，输出不回显密钥；不手编 `settings.json`/团队/智能体等文件）；④ **验证与交接**——用 `list` / `test` 复核并报告结果、生效范围（如「新会话才加载」）与后续修改方式。
-- GUI 全部 16 个「在会话中创建」目标映射到对应创作者技能实体 chip（显示 `⟦   <skill>⟧`，发送时展开为 `sunshinex:<skill>` 引用）：skills / agents / teams / mcp / plugins / external-agents / providers / voice-models / prompts / global-rules / remote-hosts / sunx / sunx-group / project / channel / custom-domain（`sunx` 与 `sunx-group` 共用 `sunx-creator`）。**不新增内建创建工具**——创建动作统一由创作者技能经 CLI 完成。
+- GUI 全部 17 个「在会话中创建/定制」目标映射到对应创作者技能实体 chip（显示 `⟦   <skill>⟧`，发送时展开为 `sunshinex:<skill>` 引用）：skills / agents / teams / mcp / plugins / external-agents / providers / voice-models / prompts / global-rules / remote-hosts / sunx / sunx-group / project / channel / custom-domain / permissions（安全与权限页按钮文案「在会话中定制」→ `security-creator`；`sunx` 与 `sunx-group` 共用 `sunx-creator`）。**不新增内建创建工具**——创建动作统一由创作者技能经 CLI 完成。
 - 飞书通道快速创建（`channels quick-create`）：`begin` 返回 `deviceCode` / `userCode` / `verifyUrl` / 过期与轮询间隔；agent 必须把 `verifyUrl` 原样作为可点击 Markdown 链接交给用户并请在飞书侧授权，随后 `finish <deviceCode>` 轮询至终态自动落表（连接测试 best-effort，失败不回滚）；成功输出只含 `id`/`name`/`platform`/`appId`/`test`，**任何输出与报告不含 appSecret**；授权链接过期/被拒需重新 `begin`。
 
 ## 四、基本用法
@@ -460,41 +488,44 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 
 | 命令 | 作用 |
 | --- | --- |
-| `/help` | 命令清单 |
 | `/init` | 分析项目，生成或补全 `AGENTS.md`（已存在时只补缺失项，不改动既有内容） |
-| `/goal <目标>` | 标准验收修正环，见 5.2 |
+| `/goal <目标>` | 设定目标，自动验收修正直到全部判据通过（内嵌 `（验收标准：…）` 多判据一并生效），见 5.2 |
+| `/scheduler <需求>` | 按自然语言需求创建定时任务（提示词注入命令：作业指引注入会话链，模型经 `create_scheduled_task` 完成创建；仅桌面会话可用） |
+| `/agent-team <需求>` | 为需求创建智能体团队（提示词注入命令：模型经团队工具面建队/写章程/铺看板任务，lead 不亲做成员工作） |
+| `/swarm <任务>` | 组建团队协作完成任务（提示词注入命令：复用或组建团队，分解并发执行，lead 整合成员产出交付最终结果） |
 | `/plan <目标>` | 先规划后执行，见 5.1 |
-| `/status` | 会话与账本摘要 |
-| `/terminal-setup` | 一键配置终端键位：Windows Terminal 写入 Shift+Enter 换行绑定并解绑 Alt+Enter（写前备份、幂等）；未找到 WT 时给 VSCode 指引 |
-| `/tasks` | 列出后台任务（id/类型/状态/标签与输出文件路径，输出用 `read` 查看——GUI 任务面板附末 4KB 尾读；账本随会话持久化，重开/重启可回溯；后台 exec 与后台子智能体产生，模型以 `task_wait` / `task_stop` 等待或停止——仅台账 exec/spawn；板任务走 `agent_team_task_wait` / `agent_team_task_stop`，见 5.6） |
+| `/new` | 新会话（清消息、待办与上下文；记忆与账本保留） |
+| `/resume` | 恢复已保存会话：选择卡（`↑`/`↓` 选择、`Enter` 恢复、`Esc` 取消），>8 条支持输入筛选（`Esc` 先清词再取消）；消息、待办、档位、上下文与未投递排队行全还原 |
+| `/rewind` | 回退当前会话到任意历史任务轮，见 5.4 |
+| `/fork` | 从任意历史轮复制出平行会话，见 5.4 |
+| `/btw <问题>` / `/side` | 辅助问答：fork 整档旁路一次性回答提问（答案以 `⪽` 旁白行落屏，主链上下文零污染）；`/side` 为 `/btw` 别名 |
 | `/skill` | 插入技能引用（浏览兜底）：选择卡列出可用技能（`↑`/`↓` 选择、输入即筛选、`Esc` 取消），选定把 `/技能id ` 插入输入框（可补意图后一并提交），不直接载入上下文 |
 | `/<技能id>` | 技能软引用（消息内文本）：在消息中书写 `/技能id`（可后接任务意图），模型按 skills 清单匹配后经 `skill` 工具软加载；技能软引用无 Tab 补全（命令面仅纯内置命令） |
+| `/compact [关注点]` | 立即压缩上下文，可指定优先保留的内容；接近窗口上限时也会自动压缩 |
+| `/kb-index [目录]` | 构建知识库索引（缺省当前工作区；对目录内 md/txt 走计费 embedding，完成后 `kb_search` 本会话即时可用；同 `sunshinex kb-index`） |
+| `/help` | 命令清单 |
+| `/status` | 会话与账本摘要 |
+| `/context` | 上下文构成报表：各段（系统提示词稳定段 / AGENTS.md 指令 / 技能清单 / 记忆索引 / 压缩摘要 / 会话链 / 待注入技能块）的估算 token 大小与占窗口比例，会话链再按动作细分（task / reply / tool-call / tool-result…）；只读观测，不改变上下文 |
+| `/tasks` | 列出后台任务（id/类型/状态/标签与输出文件路径，输出用 `read` 查看——GUI 任务面板附末 4KB 尾读；账本随会话持久化，重开/重启可回溯；后台 exec 与后台子智能体产生，模型以 `task_wait` / `task_stop` 等待或停止——仅台账 exec/spawn；板任务走 `agent_team_task_wait` / `agent_team_task_stop`，见 5.6） |
 | `/model` | 切换模型：选择卡列出 `providers` 多源清单（`源/模型` 即选即切，首项标注「默认」（缺省模型=首源首模型）、当前项标注，对后续任务生效）；未配置 `providers` 时给配置指引 |
+| `/model-tier` | 切换模型档位：选择卡三档即选即切（当前档标注，对后续任务生效）；各档实际选中的模型 = providers models 条目的 `tier` 标注（同档取第一，无标注回缺省模型） |
+| `/model-effort` | 切换思考强度：选择卡七档 + default，回执实际生效档 |
 | `/mcp` | MCP 服务器面板：两级清单卡（名称/作用域/启用状态点/遮蔽标注/审批态，项目待确认服务器带「待确认」徽标与批准指引）；`/mcp enable|disable|approve|deny <名称>` 就地启停（写所在作用域 mcp.json）与项目批准阀审批（写全局 settings），执行后回显并重绘；新增/编辑经 `sunshinex mcp` 子命令 |
 | `/agents` | 子智能体面板：两级位置清单卡（id/作用域/遮蔽标注/启用状态/描述）；`/agents enable|disable <id>` 就地启停（写所在作用域 agent.md enabled 行）；新增/编辑经 `sunshinex agents` 子命令 |
 | `/teams` | 智能体团队面板：两级清单卡（id/作用域/遮蔽标注/启用状态/成员与缺失成员警示），只读——编辑经 GUI 设置（Agent Teams）或 CLI catalog API（面板不做表单）；消息中以 `$<agent-id>` 点名智能体、`#<team-id>` 引用团队（引用未匹配在册条目时发送侧给一条提示，原文照发） |
 | `/plugins` | 插件面板：内置+用户两级清单卡（id/启用状态/来源段/平台可用性）；`/plugins enable|disable <id>` 写项目 settings 插件启用键；配置与安装经 `sunshinex plugins` 子命令 |
 | `/providers` | 模型提供方面板：只读清单卡（源名/模型数/密钥槽在场状态/默认源标注）+ 编辑引导（`sunshinex providers` 子命令或 `$EDITOR settings.json`；面板不做表单） |
-| `/model-tier` | 切换模型档位：选择卡三档即选即切（当前档标注，对后续任务生效）；各档实际选中的模型 = providers models 条目的 `tier` 标注（同档取第一，无标注回缺省模型） |
-| `/model-effort` | 切换思考强度：选择卡七档 + default，回执实际生效档 |
 | `/add-dir <目录>` | 向会话追加信任目录（读写同项目根，本会话内生效；另见 6.1 的 `--add-dir` 与配置面） |
 | `/add-host <主机>` | 网络出口策略运行期授权口：追加放行主机名进白名单（`networkPolicy=on` 时 exec 出站按名单放行；代理 hosts 回调现场求值，即时生效无需重启代理） |
-| `/kb-index [目录]` | 构建知识库索引（缺省当前工作区；对目录内 md/txt 走计费 embedding，完成后 `kb_search` 本会话即时可用；同 `sunshinex kb-index`） |
-| `/compact [关注点]` | 立即压缩上下文，可指定优先保留的内容；接近窗口上限时也会自动压缩 |
-| `/context` | 上下文构成报表：各段（系统提示词稳定段 / AGENTS.md 指令 / 技能清单 / 记忆索引 / 压缩摘要 / 会话链 / 待注入技能块）的估算 token 大小与占窗口比例，会话链再按动作细分（task / reply / tool-call / tool-result…）；只读观测，不改变上下文 |
+| `/terminal-setup` | 一键配置终端键位：Windows Terminal 写入 Shift+Enter 换行绑定并解绑 Alt+Enter（写前备份、幂等）；未找到 WT 时给 VSCode 指引 |
+| `/archive` | 归档当前会话：移出主列表与最近会话（档保留不删；TUI `/unarchive`、GUI 顶栏已归档徽标或左栏归档会话页可撤销）；运行中不可用 |
+| `/unarchive` | 撤销归档：选择卡列出已归档会话（归档时间降序，输入即筛选），选中即撤销——会话回到主列表与 `/resume`；GUI 命令通道作用于当前会话（跨会话撤销走归档会话页） |
+| `/delete` | 删除当前会话：须先 `/archive`（未归档时提示先归档）；清会话档全家（含面板私有档）并开新会话，不可恢复；运行中不可用 |
 | `/memory` | 列出持久记忆 |
 | `/memory-add <内容>` | 添加记忆（与自动提取同一写时闸门） |
 | `/memory-rm` | 删除记忆：多选卡 Space 勾选、Enter 批删、Esc 取消；>8 条支持输入筛选（`Esc` 先清词再取消） |
 | `/memory-gc` | 立即整理记忆：为条目建 `links` 互联、按主题归组生成 `topics/` 综述页、被取代条目标 `superseded_by` 隐于索引（Wiki 化组织，索引分「主题/散条」两段） |
 | `/memory-on` / `/memory-off` | 本会话开启/关闭持久记忆（`/new` 后恢复缺省） |
-| `/rewind` | 回退当前会话到任意历史任务轮，见 5.4 |
-| `/fork` | 从任意历史轮复制出平行会话，见 5.4 |
-| `/btw <问题>` / `/side` | 辅助问答：fork 整档旁路一次性回答提问（答案以 `⪽` 旁白行落屏，主链上下文零污染）；`/side` 为 `/btw` 别名 |
-| `/archive` | 归档当前会话：移出主列表与最近会话（档保留不删；TUI `/unarchive`、GUI 顶栏已归档徽标或左栏归档会话页可撤销）；运行中不可用 |
-| `/unarchive` | 撤销归档：选择卡列出已归档会话（归档时间降序，输入即筛选），选中即撤销——会话回到主列表与 `/resume`；GUI 命令通道作用于当前会话（跨会话撤销走归档会话页） |
-| `/delete` | 删除当前会话：须先 `/archive`（未归档时提示先归档）；清会话档全家（含面板私有档）并开新会话，不可恢复；运行中不可用 |
-| `/new` | 新会话（清消息、待办与上下文；记忆与账本保留） |
-| `/resume` | 恢复已保存会话：选择卡（`↑`/`↓` 选择、`Enter` 恢复、`Esc` 取消），>8 条支持输入筛选（`Esc` 先清词再取消）；消息、待办、档位、上下文与未投递排队行全还原 |
 
 **任务形态与专项能力**各自成节：plan（5.1）、goal 验收修正环（5.2）、子智能体（5.3）、会话回退与分叉（5.4）、Worktree 隔离（5.5）；权限模式与审批（六）、中断与运行控制（七）、快捷键（八）。
 
@@ -511,10 +542,11 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 - `/plan <目标>` = 武装并立即按该目标规划。按会话状态三分：空闲立即规划；规划/确认卡在途 → 按新目标重新规划（旧流程中止、旧卡撤）；任务运行中 → 目标入队，当前任务收口后自动转规划（不中断在途工作）。
 - 执行中待办卡默认只显示当前进行项，`Tab` 展开完整清单（✓ 已完成 / ▸ 进行中 / ○ 未开始）；待办卡实时跟随；某项失败即暂停剩余步骤并说明原因。
 
-### 5.2 goal 验收修正环
+### 5.2 goal 自动验收修正环（/goal）
 
-`/goal <目标>`：目标即验收条件，模型逐轮自评（满足 / 未满足 / 不可满足），未满足轮的差距作为下轮指引。
-复杂目标可内嵌 `（验收标准：…）` 多判据。判据服务不可用时自动重试 3 次后暂停；重跑 `/goal <同一目标>` 续走。
+`/goal <目标>`：目标即验收条件，系统自动循环「执行 → 逐条验收 → 未过回修」。判据来自目标内嵌的 `（验收标准：…）`（无内嵌时整个目标作为单一条件），每轮以结构化裁决（满足 / 未满足 / 不可满足）并附系统执行证据逐条判定；未通过项作为修正要求回注下一轮，直至全部通过或触发护栏（不可满足立即终止；判据服务不可用自动重试后暂停；轮次与时长上限兜底）。暂停或失败后重发 `/goal <同一目标>` 可续走（会话链保留上下文）。相同引擎也用于 CLI：`sunshinex run <dir> --goal="..."`（见「一、CLI 命令总表」）。
+
+GUI 呈现（2026-12-26 用户裁定）：顶部极简目标条（运行中=转圈+目标名；其他状态=目标图标+目标名+灰色状态字，点击开目标页签）；目标页签每个目标一张卡，卡内每行=一轮迭代（序号、迭代名、状态、耗时），点击迭代展开逐条裁决明细；对话正文每轮以一行迭代名衔接（点击定位到页签对应迭代）；运行中可在页签内暂停 / 结束 / 调整目标，暂停后可继续，也可在对话输入框中途插入说明。
 
 ### 5.3 子智能体（spawn）
 
@@ -523,12 +555,12 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 - 运行中：每个子智能体在输入框上方显示一行实时面板（`名 · 当前工具/任务`，多个子智能体多行并存）。
 - 结束后：整段记录折叠进 `● [SPAWN]` 调用行（单行摘要含步数/耗时尾注）；`Ctrl+B` 浏览模式下 `Enter` 进全屏查看回看完整转录（运行中子智能体为实时流式；`Tab` 切换完整时间线/正文形态，`Esc` 退出）；`Ctrl+O` 展开当前轮次全文。
 - 展开状态跨窗口缩放保留；`/resume` 恢复后回落折叠。
-- 预算护栏：子智能体不设 token 硬顶（护栏交给步数与墙钟），需要限时配 `subagentTokenCap`（独享值，不继承主链剩余，0 = 不限制）；步数上限与主链同源（`maxSteps`）。
+- 预算护栏：子智能体不设 token 硬顶（护栏交给步数与墙钟），需要限时配 `subagentTokenCap`（独享值，不继承主链剩余，0 = 不限制）；步数上限与主链同源（`maxSteps`）；墙钟上限可用 `spawn` / `dispatch_task` / `schedule_task` 的 `timeoutMs`（毫秒正整数，与父预算取较早者；外置缺省走 `SUNSHINEX_EXTERNAL_DEADLINE_MS` / 30 分钟）。
 - 模型与思考强度：设置页「上下文与限额 → 子智能体与团队」的「子智能体模型」选择器（语义键 `subagentModel` / `subagentReasoningEffort`）可单独指定子智能体所用模型与思考强度；两项留空时默认跟随主对话（主对话当前模型与主会话思考强度）。
 - 自定义角色：项目级放 `<项目>/.sunshinex/agents/{id}/agent.md`，全局级放 `~/.sunshinex/agents/{id}/agent.md`（frontmatter `name`、正文写职责）；可声明 `isolation: worktree` 获得独立工作树（见 5.5）。frontmatter 可选 `enabled`（缺省 `true`；`false` = 从注册表剔除，等同不存在，`/agents` 面板仍可见可再启用）、`model` / `effort`（角色专属模型/思考强度覆写，缺省跟随主对话——设置页预设行与编辑器均可改）。两级装载序 后装遮蔽：全局 → 项目新家（同名就近遮蔽）。启停与增删改：`/agents` 面板或 `sunshinex agents` 子命令。
 - 追加消息（续跑）：`spawn` / `dispatch_task` 传 `resume: <卡片名或后台任务 id>`，指向本会话已终态的子智能体——新任务追加到该执行体的累计上下文（上轮简报、工具轨迹、结论）之后续跑，不新开实例；适合对同一份工作上下文做迭代打磨/修复/追加。还在跑的目标会被拒绝（先等终态，如 `task_wait`），未知名会带回可续跑清单。相互独立的任务不要带 `resume`（保持上下文隔离）；每轮结论照常回写主链一行。
 - 外置执行体：`spawn` 传 `external: <条目id>` 把任务整体派给外部 coding CLI/ACP agent 执行（简报即全部上下文，零本仓工具面；终报回写主链）——条目配置与预置表见「二、配置」外置智能体专节。
-- 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；agent.md frontmatter `executor: external:<条目id>` = 外置成员（每个任务起独立外部进程执行，统一走 ExternalAgentRunner，见「二、配置」外置智能体专节）。
+- 团队形态：`create_agent_teammate` 工具创建智能体团队成员（长驻，自主认领团队任务，见 5.6）；agent.md frontmatter `executor: external:<条目id>` = 外置成员（统一走 ExternalAgentRunner：cli 条目每任务起独立外部进程，acp 条目成员持 pinned 常驻会话跨任务复用，见「二、配置」外置智能体专节）。
 
 ### 5.4 会话回退与分叉（/rewind · /fork）
 
@@ -597,7 +629,9 @@ v1.1 对指令面做了一次破坏性更名，从 v1.0 升级按需跟进三处
 
 **预算帽**：环境变量 `SUNSHINEX_TEAM_TOKEN_CAP=<tokens>`；用满后新任务排队，提示 `team budget exhausted`。
 
-**外部执行体**：`executor: external:<条目id>` 的成员（见 5.3 与「二、配置」外置智能体专节）——任务派给外部 coding CLI/ACP agent 独立进程执行，只显示起止与结论；停法同上；命令缺席/握手失败等任务失败并注明（失败态带该条目 `loginHint` 登录指引）。
+**单任务墙钟**：成员单任务超时缺省 30 分钟，环境变量 `SUNSHINEX_TEAMMATE_TASK_TIMEOUT_MS=<ms>` 可调。
+
+**外部执行体**：`executor: external:<条目id>` 的成员（见 5.3 与「二、配置」外置智能体专节）——任务派给外部 coding CLI/ACP agent 执行（acp 条目成员会话 pinned 常驻、跨任务复用），只显示起止与结论；停法同上；命令缺席/握手失败等任务失败并注明（失败态带该条目 `loginHint` 登录指引）。
 
 **流水线**：`sunshinex pipeline <目录> --goal="目标"`（计划→开发→测试→评审→交付，交付前 `y/n`；`--yes` 跳过交互直接批准）。
 

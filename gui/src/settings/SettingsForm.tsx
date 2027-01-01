@@ -4,14 +4,15 @@ import { SourceBadge } from './SourceBadge';
 import { Combo, Select } from '../components/controls';
 import type { SelectOption } from '../components/controls';
 import { EmptyState, ScopeSelect, SearchBar, Switch } from './components';
-import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
+import { AppBackgroundRow, ArtifactCardsRow, BubbleThemeRow, ChangeCardsRow, CodeFontRow, CodeFontSizeRow, CodeThemeRow, SessionInfoCardsRow, ComposerSuggestionRow, ConciseModeRow, DeveloperModeRow, FontRow, PaletteRow, SpinnerRow, ThemeRow, UiFontRow, UiModeRow, UsageStatsRow, ZoomRow } from './settings-rows';
 import type { ScopeSelectConn, SettingsScope } from './components';
 import { isRemoteExpose, relTime, errText } from '../ui-util';
 import { swrGet, swrSet } from '../swr-cache';
-import { describe, entryTexts, LOCALES, msg, parseLanguage, setGuiLanguage, SUPPORTED_LANGUAGES } from '../i18n';
+import { describe, entryTexts, LOCALES, msg, parseLanguage, setGuiLanguage, SUPPORTED_LANGUAGES, t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useAutoToast } from '../use-auto-toast';
 import { FolderOpen } from 'lucide-react';
+import { SessionRowMenu } from '../components/session-row-menu';
 import { DirPicker, type DirPickerConn } from './DirPicker';
 import { useDeveloperMode } from '../developer-mode';
 import { SubagentModelControl } from './SubagentModelControl';
@@ -72,7 +73,7 @@ export interface SettingsGroupDef {
   readonly fields: readonly SettingsFieldDef[];
   readonly themeRow?: boolean;
   readonly zoomRow?: boolean;
-  /** 功能组特例行序(界面模式/用量统计/产物卡/改动卡/会话信息卡/简洁模式/终端) */
+  /** 功能组特例行序(界面模式/用量统计/产物卡/改动卡/会话信息卡/输入建议/简洁模式/终端) */
   readonly functionalRow?: boolean;
   readonly fontRow?: boolean;
   readonly paletteRow?: boolean;
@@ -80,6 +81,7 @@ export interface SettingsGroupDef {
   readonly bubbleThemeRow?: boolean;
   readonly codeThemeRow?: boolean;
   readonly appBackgroundRow?: boolean;
+  readonly spinnerRow?: boolean;
   readonly developerRow?: boolean;
 }
 
@@ -97,6 +99,8 @@ export interface SettingsPaneDef {
 /** 表单引擎连接面(结构满足即收,App 传整只 Connection) */
 export interface SettingsFormConn {
   settings(root?: string): Promise<SettingsView>;
+  /** Shell 候选可执行文件（GET /settings/shell-candidates；旧桩缺名=仅手动/原生文件选择） */
+  shellCandidates?(): Promise<{ paths: string[] }>;
   putSettings(scope: 'project' | 'global', root: string | undefined, updates: Record<string, string | number | null>): Promise<void>;
   memoryStats(root?: string): Promise<{ entries: number; lastWriteAt: number | null }>;
   /** 浏览器态目录选择回落(应用内目录浏览);缺省=浏览器态不出目录钮 */
@@ -233,7 +237,7 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
     title: 'settings.nav.general',
     groups: [
       { title: 'settings.group.developer', developerRow: true, fields: [] },
-      { title: 'settings.group.appearance', themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, zoomRow: true, fields: [sel('language', languageOptions())] },
+      { title: 'settings.group.appearance', themeRow: true, paletteRow: true, fontRow: true, codeFontRow: true, bubbleThemeRow: true, codeThemeRow: true, appBackgroundRow: true, spinnerRow: true, zoomRow: true, fields: [sel('language', languageOptions())] },
       { title: 'settings.group.functionality', functionalRow: true, fields: [sw('terminalDock')] },
       // 语音输入行迁移:总开关与条目配置整体迁独立「语音输入」页(VoicePane)——通用页不再承载
     ],
@@ -265,25 +269,6 @@ export const SETTINGS_PANES: readonly SettingsPaneDef[] = [
       },
       { title: 'settings.group.subagentsAndTeam', fields: [subagentModelPicker('subagentModel', 'subagentReasoningEffort'), num('subagentTokenCap', { min: 0 }, NO_LIMIT_PH), num('teamTokenCap', { min: 0 }, NO_LIMIT_PH), sw('agentTeams')] },
       { title: 'settings.group.stepsAndLoops', fields: [num('maxSteps', { min: 1 }, ex(300)), num('maxLoopIterations', { min: 1 }, ex(100)), num('maxGraphNodes', { min: 1 }, ex(500)), num('maxWakeChain', { min: 1 }, ex(5))] },
-      {
-        title: 'settings.group.safetyFences',
-        fields: [
-          sel('readFence', [
-            { v: 'off', l: 'off', lz: 'settings.value.readFence.off' },
-            { v: 'sensitive', l: 'sensitive', lz: 'settings.value.readFence.sensitive' },
-            { v: 'all', l: 'all', lz: 'settings.value.readFence.all' },
-          ]),
-          sw('sandbox'),
-          sel('isolation', [
-            { v: 'auto', l: 'auto', lz: 'settings.value.isolation.auto' },
-            { v: 'landlock', l: 'Landlock' },
-            { v: 'seatbelt', l: 'Seatbelt' },
-            { v: 'container', l: 'container', lz: 'settings.value.isolation.container' },
-            { v: 'host', l: 'host', lz: 'settings.value.isolation.host' },
-          ]),
-          sw('networkPolicy'),
-        ],
-      },
     ],
   },
   {
@@ -385,6 +370,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
   const [dirPickFor, setDirPickFor] = useState<SettingsFieldDef | null>(null);
   /** 输入当前值(键→字符串面;number 输入亦暂存字符串,保存时化型) */
   const [values, setValues] = useState<Record<string, string>>(() => initial.values);
+  /** Shell 候选项(本机探测到的可执行文件路径;WindowsApps 别名无法经系统文件框选中,点选择钮走此菜单) */
+  const [shellChoices, setShellChoices] = useState<string[]>([]);
+  const [shellMenu, setShellMenu] = useState<{ x: number; y: number; anchorTop: number } | null>(null);
   /** providers 现配模型去重集(combo 动态建议源;视图应答即定格) */
   const [models, setModels] = useState<string[]>(() => initial.models);
   /** providers choices（模型选择器选项源；视图应答即定格） */
@@ -462,6 +450,25 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (typeof conn.shellCandidates !== 'function') {
+      setShellChoices([]);
+      return;
+    }
+    let alive = true;
+    conn.shellCandidates().then(
+      (r) => {
+        if (alive) setShellChoices(r.paths);
+      },
+      () => {
+        if (alive) setShellChoices([]);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [conn]);
 
   /** 多键自动保存(入队串行):逐键比对来源文件行，未变更跳过;空值→null=delete,数字键 number 化;
    *  按行 source 归桶合并写回('project' → 项目档需 root;余 → 全局档)。成功 toast+重拉(保脏合并),
@@ -601,7 +608,8 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       const remoteLocked = isRemoteExpose();
       const shellBridge = window.sunshinex;
       const nativePick = fd.pick === 'file' ? shellBridge?.pickFile : shellBridge?.pickFolder;
-      const canPick = !remoteLocked && (nativePick !== undefined || (fd.pick === 'dir' && conn.dirpicker !== undefined));
+      const shellChoicesForField = fd.key === 'shell' ? shellChoices : [];
+      const canPick = !remoteLocked && (nativePick !== undefined || shellChoicesForField.length > 0 || (fd.pick === 'dir' && conn.dirpicker !== undefined));
       const pathDisabled = disabled || remoteLocked;
       const pathTip = remoteLocked ? msg('settings.form.editPathsOnDesktop') : title;
       const commit = (v: string): void => {
@@ -620,7 +628,9 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
         }
         setDirPickFor(fd);
       };
+      const fullPathTip = value !== '' ? (pathTip !== undefined ? `${pathTip}\n${value}` : value) : pathTip;
       return (
+        <>
         <div className="sx-setting-path">
           <input
             type="text"
@@ -629,7 +639,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
             value={value}
             placeholder={placeholder}
             disabled={pathDisabled}
-            data-tip={pathTip}
+            data-tip={fullPathTip}
             onChange={(e) => setValues((vals) => ({ ...vals, [fd.key]: e.target.value }))}
             onBlur={(e) => persistField(fd, e.target.value)}
             onKeyDown={(e) => {
@@ -643,12 +653,39 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
               aria-label={`${msg('settings.action.browse')} ${fd.key}`}
               data-tip={fd.pick === 'file' ? msg('settings.action.chooseFile') : msg('settings.action.chooseFolder')}
               disabled={pathDisabled}
-              onClick={pick}
+              onClick={(e) => {
+                if (shellChoicesForField.length > 0) {
+                  const b = e.currentTarget.getBoundingClientRect();
+                  setShellMenu({ x: b.right, y: b.bottom, anchorTop: b.top });
+                  return;
+                }
+                pick();
+              }}
             >
               <FolderOpen size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
         </div>
+        {fd.key === 'shell' && shellMenu !== null && (
+          <SessionRowMenu
+            x={shellMenu.x}
+            y={shellMenu.y}
+            anchorTop={shellMenu.anchorTop}
+            onClose={() => setShellMenu(null)}
+            items={[
+              ...shellChoicesForField.map((p) => ({
+                id: `shell:${p}`,
+                label: p,
+                active: value === p,
+                onSelect: () => commit(p),
+              })),
+              ...(nativePick !== undefined
+                ? [{ id: 'shell-browse-file', divider: true, label: '', onSelect: () => {} }, { id: 'shell-browse', label: t('Browse for executable...', '选择其他可执行文件...'), onSelect: () => pick() }]
+                : []),
+            ]}
+          />
+        )}
+        </>
       );
     }
     const commitNumber = (raw: string): void => {
@@ -718,21 +755,22 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
       {rows !== null &&
         pane.groups.map((g) => {
           const visible = g.fields.filter((fd) => rows[fd.key] !== undefined && rowMatches(fd, q));
-          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.functionalRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.appBackgroundRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
+          if (visible.length === 0 && !(q === '' && (g.themeRow || g.zoomRow || g.functionalRow || g.paletteRow || g.fontRow || g.codeFontRow || g.bubbleThemeRow || g.codeThemeRow || g.appBackgroundRow || g.spinnerRow || g.developerRow))) return null; // 无可见行组卡省略(过滤命中零行同;特例行仅空查询保留)
           /** 通用键值行渲染单点(字段行与 terminalDock 特例共用):标题+来源徽标+说明+右控件 */
           const renderField = (fd: SettingsFieldDef): JSX.Element => {
             const row = rows[fd.key]!;
             const catalogKey: MessageKey | undefined = KEY_DESCRIPTIONS[fd.key];
             const descText = catalogKey !== undefined ? describe(catalogKey) : undefined;
+            const pathRow = fd.control === 'path';
             return (
-              <div key={fd.key} className="sx-setting-row" data-setting-key={fd.key}>
+              <div key={fd.key} className={`sx-setting-row${pathRow ? ' sx-setting-row-path' : ''}`} data-setting-key={fd.key}>
                 <div className="sx-setting-main">
                   <div className="sx-setting-title">
                     <span className="sx-setting-label" data-tip={fd.key}>{catalogKey !== undefined ? msg(catalogKey) : fd.key}</span>
                     {dev && row.source !== 'global' && row.source !== 'default' && <SourceBadge source={row.source} />}
                   </div>
-                  {/*  「所有配置细项要加上一简要的说明」:settings.key.* 词库说明句(经 describe 取
-                      当前语言)渲染为行内描述,与外观行同形态 */}
+                  {/* 其余行保持描述在名称下方；路径行(sx-setting-row-path)由样式改为名称+描述同行独立整行;
+                      settings.key.* 词库说明句经 describe 取当前语言 */}
                   {descText !== undefined && <p className="sx-setting-desc">{descText}</p>}
                 </div>
                 <div className="sx-setting-ctl">{renderControl(fd, row)}</div>
@@ -751,13 +789,14 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                 {g.developerRow && q === '' && <DeveloperModeRow />}
                 {/*  语言/放缩/字号置顶(外观区);「非开发者模式下办公模式/简洁模式/用量统计/终端都是关的,没有用且冲突」:
                     普通态隐藏 uimode/usagestats/concisemode/terminaldock 四行(取值由模式派生,见各模块) */}
-                {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['zoom', 'uifont', 'codefontsize'] as const) : []), ...(g.functionalRow && q === '' ? (['uimode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'concisemode', 'terminaldock'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : [])].map((fd) => {
+                {[...visible.filter((fd) => fd.key === 'language'), ...(g.zoomRow && q === '' ? (['zoom', 'uifont', 'codefontsize'] as const) : []), ...(g.functionalRow && q === '' ? (['uimode', 'usagestats', 'artifactcards', 'changecards', 'sessioninfocards', 'inputsuggestions', 'concisemode', 'terminaldock'] as const).filter((k) => dev || (k !== 'uimode' && k !== 'usagestats' && k !== 'changecards' && k !== 'concisemode' && k !== 'sessioninfocards' && k !== 'terminaldock')) : [])].map((fd) => {
                   if (fd === 'zoom') return <ZoomRow key="zoom" />;
                   if (fd === 'uimode') return <UiModeRow key="uimode" />;
                   if (fd === 'usagestats') return <UsageStatsRow key="usagestats" />;
                   if (fd === 'artifactcards') return <ArtifactCardsRow key="artifactcards" />;
                   if (fd === 'changecards') return <ChangeCardsRow key="changecards" />;
                   if (fd === 'sessioninfocards') return <SessionInfoCardsRow key="sessioninfocards" />;
+                  if (fd === 'inputsuggestions') return <ComposerSuggestionRow key="inputsuggestions" />;
                   if (fd === 'concisemode') return <ConciseModeRow key="concisemode" />;
                   if (fd === 'terminaldock') return dockDef !== undefined ? renderField(dockDef) : null;
                   if (fd === 'uifont') return <UiFontRow key="uifont" />;
@@ -771,6 +810,7 @@ export function SettingsForm({ conn, root, pane, onLanguageChanged, scopeConn, o
                 {g.bubbleThemeRow && q === '' && <BubbleThemeRow />}
                 {g.codeThemeRow && q === '' && <CodeThemeRow />}
                 {g.appBackgroundRow && q === '' && <AppBackgroundRow />}
+                {g.spinnerRow && q === '' && <SpinnerRow />}
                 {visible.filter((fd) => fd.key !== 'language' && fd.key !== 'terminalDock').map(renderField)}
               </div>
             </div>

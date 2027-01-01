@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ProvidersPane } from '../ProvidersPane';
 import type { ProvidersPaneConn } from '../ProvidersPane';
 import type { Connection, ProviderEntry, SettingsKeyRow, SettingsView } from '../../connection';
@@ -295,13 +295,14 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     expect(toast.className).toContain('sx-toast-ok');
   });
 
-  it('提供方测试失败(401):红色语义 toast(密钥无效)', async () => {
+  it('提供方测试失败(401):报错弹窗(密钥无效原文 + 在会话中解决/复制报错)', async () => {
     const { conn } = connOf(viewOf(), undefined, { probeResult: { ok: false, status: 401 } });
     render(<ProvidersPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test connection p1' }));
-    const toast = await screen.findByRole('status');
-    expect(toast.textContent).toContain('API key rejected');
-    expect(toast.className).toContain('sx-toast-err');
+    const dlg = await screen.findByRole('dialog', { name: 'Operation failed' });
+    expect(dlg.textContent).toContain('API key rejected');
+    expect(dlg.textContent).toContain('Resolve in chat');
+    expect(dlg.textContent).toContain('Copy error');
   });
 
   it('模型行测试:testProviderModel(源,模型),成功 toast 带上下文/图片结论(绿色)', async () => {
@@ -317,14 +318,13 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     expect(toast.className).toContain('sx-toast-ok');
   });
 
-  it('模型测试失败:toast 只显示第一条异常(阶段+原文;配置错=黄色警示)', async () => {
+  it('模型测试失败:报错弹窗显示阶段+原文', async () => {
     const { conn } = connOf(viewOf(), undefined, { modelTestResult: { ok: false, stage: 'config', error: 'max output tokens (200000) must be smaller than the context window (128000)' } });
     render(<ProvidersPane conn={conn} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test model m1' }));
-    const toast = await screen.findByRole('status');
-    expect(toast.textContent).toContain('config error');
-    expect(toast.textContent).toContain('max output tokens (200000)');
-    expect(toast.className).toContain('sx-toast-warn');
+    const dlg = await screen.findByRole('dialog', { name: 'Operation failed' });
+    expect(dlg.textContent).toContain('config error');
+    expect(dlg.textContent).toContain('max output tokens (200000)');
   });
 
   it('更多参数非法 JSON:行内报错且零 op', async () => {
@@ -346,6 +346,31 @@ describe('ProvidersPane(拆分弹窗改版)', () => {
     expect(opCalls).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Delete p1' }));
     await waitFor(() => expect(opCalls).toEqual([{ op: 'remove', scope: 'global', name: 'p1' }]));
+  });
+
+  it('开关在途不级联禁用全列表控件/拖拽（不闪动）：其余开关与操作钮保持可用，二次点击被门吞', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((res) => { release = res; });
+    const base = connOf(viewOf());
+    const opCalls: ProviderOpInputShape[] = [];
+    base.conn.putProviderOp = (input) => {
+      opCalls.push(input);
+      return gate;
+    };
+    render(<ProvidersPane conn={base.conn} />);
+    await screen.findByText('p1');
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable p1' }));
+    expect(opCalls).toHaveLength(1);
+    expect((screen.getByRole('switch', { name: 'Enable p1' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('switch', { name: 'Enable model m1' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Edit p1' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Test connection p1' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText('m1').closest('li')?.getAttribute('draggable')).toBe('true');
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable model m2' }));
+    expect(opCalls).toHaveLength(1); // saving 门吞掉二次 op
+    await act(async () => {
+      release?.();
+    });
   });
 
   it('思考强度下拉七档英文标签唯一且 minimal 为 Minimal（与 effort-slider 单源，防撞名回归）', async () => {

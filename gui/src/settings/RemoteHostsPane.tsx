@@ -3,6 +3,7 @@ import { Pencil, PlugZap, SquarePen, Trash2 } from 'lucide-react';
 import { RemoteStatusBadge, CardCopy } from '../components/project-row-ui';
 import { msg } from '../i18n';
 import { errText, isRemoteExpose } from '../ui-util';
+import { useActionError } from '../action-error';
 import { localizeNoticeProgress } from '../i18n-notice';
 import { EmptyState, ErrorBanner } from './components';
 import { ModalShell } from '../components/modal-shell';
@@ -23,8 +24,8 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
  *
  * 添加/编辑都走弹窗(ModalShell+RemoteHostForm 单点表单件,T12 落):添加=create+test 调用序
  * (表单内建);编辑=initial 预填+onUpdate PATCH(口令按形态回显真值;留空=
- * 省参不改)。删除单击即删(未引用直接移除;409 带引用=错误行透服务端中文「仍有工作区引用…」
- * ——opError 纪律,errText 原文呈现)。连接测试钮行级 loading 态(测试中…),成功重拉刷状态点、
+ * 省参不改)。删除单击即删(未引用直接移除;409 带引用=错误行透服务端中文「仍有工作区引用...」
+ * ——opError 纪律,errText 原文呈现)。连接测试钮行级 loading 态(测试中...),成功重拉刷状态点、
  * 失败错误行透归一化中文。
  *
  * 全局面(channels pane 即全局先例——主机档案是机器级 HostStore 档,不随项目作用域):壳层不下发
@@ -60,12 +61,13 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
    *  行内 delError 位退役) */
   const [hosts, setHosts] = useState<RemoteHost[] | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列禁再发,防并发写竞态)
+  const [busyId, setBusyId] = useState<string | null>(null); // 行级操作在途(测试/删除共用单门——单行在途即全列串行,门守卫不 disabled 防整列闪动)
   const [modal, setModal] = useState<PaneModal | null>(null);
   /** 删除确认弹窗(「删除按钮直接弹出二次确认弹窗,不用再显示红色按钮,
    *  不然就变成三次确认」):单击删除图标即弹(确认态);确认时 409 refs 在座=转阻断态
    *  (逐行项目名,仅「知道了」——先删关联项目再删主机) */
   const [confirmDlg, setConfirmDlg] = useState<{ host: RemoteHost; phase: 'confirm' | 'blocked'; refs: string[]; busy: boolean; error: string } | null>(null);
+  const { showActionErrorFrom, actionErrorDialog } = useActionError('remote-hosts');
 
   /** 读面单拉(重试钮/tick 重拉/写面成功后回源共用单点;失败落 loadError 错误条) */
   const load = useCallback((): void => {
@@ -117,7 +119,8 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
           setConfirmDlg({ ...confirmDlg, phase: 'blocked', refs, busy: false, error: '' });
           return;
         }
-        setConfirmDlg({ ...confirmDlg, busy: false, error: errText(err) });
+        setConfirmDlg(null);
+        showActionErrorFrom(err); // 删除失败(非引用阻断) → 报错弹窗
       },
     );
   };
@@ -196,7 +199,6 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                     aria-label={msg('remote.host.aria.rebuildConnection', { name: h.name })}
                     aria-busy={busyId === h.id}
                     data-tip={msg('remote.host.action.rebuildConnection')}
-                    disabled={busyId !== null}
                     onClick={() => testHost(h)}
                   >
                     <BusyContent busy={busyId === h.id}>
@@ -208,8 +210,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                     className="sx-iconbtn"
                     aria-label={msg('agent.aria.edit', { name: h.name })}
                     data-tip={msg('common.action.edit')}
-                    disabled={busyId !== null}
-                    onClick={() => setModal({ mode: 'edit', host: h })}
+                    onClick={() => { if (busyId === null) setModal({ mode: 'edit', host: h }); }}
                   >
                     <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
@@ -221,8 +222,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
                     className="sx-iconbtn"
                     aria-label={msg('agent.aria.delete', { name: h.name })}
                     data-tip={msg('common.action.delete')}
-                    disabled={busyId !== null}
-                    onClick={() => setConfirmDlg({ host: h, phase: 'confirm', refs: [], busy: false, error: '' })}
+                    onClick={() => { if (busyId === null) setConfirmDlg({ host: h, phase: 'confirm', refs: [], busy: false, error: '' }); }}
                   >
                     <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
@@ -272,6 +272,7 @@ export function RemoteHostsPane({ conn, refreshTick = 0, onCreateInChat }: Remot
       {/* 添加/编辑弹窗:ModalShell+RemoteHostForm 单点表单件(表单自带按钮簇/错误行/勾态)。
           编辑以主机 id 为 key——换行编辑强制重挂,预填态零残留;弹窗持快照行(open 期外部 tick
           重拉不扰动表单,落定 404=档案已删,错误行如实透出) */}
+      {actionErrorDialog}
       {modal !== null && (
         <ModalShell
           title={editing !== null ? msg('remote.host.dialog.editTitle', { name: editing.name }) : msg('remote.host.title.add')}

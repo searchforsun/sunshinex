@@ -242,6 +242,9 @@ export function stableSegmentOf(opts: {
    *  data 双地址+内容清单行进稳定段（channels 域同给——隔离裁定只防目录误踩，
    *  不防知情）；缺席=行不落，旧行为逐字节不变 */
   dataDir?: string;
+  /** 命令执行面 shell 完整路径（会话级环境事实）：只声明路径不解释特性，模型自行按 shell 选语法；
+   *  会话装配期一次解析入稳定段，缺席=行不落（远程后端/旧测试基线字节不变） */
+  shell?: string;
   /** worker 覆写尾行（sunx 分派通道专用）：true=段尾追
    *  SUNX_WORKER_TAIL——仅 fork chain 通道子代消费（spawn 工具路径：稳定段与父同面+尾行废黜
    *  编排者指令），Sunx 主链恒 false。尾追=纯追加，主链与子代共享前缀到段尾为止，缓存纪律不破。
@@ -268,6 +271,7 @@ export function stableSegmentOf(opts: {
     TEAMS_INSTALL_LINE,
     WRITE_BOUNDARY_LINE,
     workDirLine(opts.root ?? opts.contextRoot),
+    ...(opts.shell !== undefined ? [`Command shell: ${opts.shell}`] : []),
     // 数据域事实行（「说明两个地址：当前项目在 X、数据目录在 Y 及其内容文件夹；
     // workspace 即原来的工作区，两者分开」）：数据域=root 确定性推导（resolveDataDir），会话级常量→
     // 稳定段字节冻结合规（与 workDir 行同性质）；workspace 地址取静态装配根（workDir 行=活动根动态面，

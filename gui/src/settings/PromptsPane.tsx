@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Pencil, RefreshCw, RotateCcw } from 'lucide-react';
-import { msg } from '../i18n';
+import { msg, t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { errText } from '../ui-util';
 import { useAutoToast } from '../use-auto-toast';
@@ -66,15 +66,16 @@ const SLOT_TITLES: Record<string, MessageKey> = {
   'sunx-strategy': 'prompt.slot.sunx-strategy.title',
 };
 
-/** 槽位标题渲染单点:注册表成员=词库键(双语),未知 id(未来 daemon 新槽)=wire 英文标题回落 */
+/** 槽位标题渲染单点:注册表成员=词库键(双语),未知 id(未来 daemon 新槽)=wire 双语标题回落 */
 const titleOf = (row: PromptSlotRow): string => {
   const key = SLOT_TITLES[row.id];
-  return key !== undefined ? msg(key) : row.titleEn;
+  return key !== undefined ? msg(key) : t(row.titleEn, row.titleZh);
 };
 
 /** 槽位一行说明（「原编辑位置加一行简短说明」;id 键映射,缺席=无说明行;
- *  渲染期 msg() 求值——G14.213 设置面 i18n 纪律） */
-const SLOT_DESC: Record<string, MessageKey> = {
+ *  渲染期求值——G14.213 设置面 i18n 纪律;既有七槽走词库键,dev1 新增三槽暂留双语对象待补迁） */
+type SlotDesc = MessageKey | { readonly en: string; readonly zh: string };
+const SLOT_DESC: Record<string, SlotDesc> = {
   'memory-extraction': 'prompt.strategy.memory-extraction.description',
   'memory-consolidation': 'prompt.strategy.memory-consolidation.description',
   'learned-distill': 'prompt.strategy.learned-distill.description',
@@ -82,6 +83,9 @@ const SLOT_DESC: Record<string, MessageKey> = {
   'init-guide': 'prompt.strategy.init-guide.description',
   'plan-doc': 'prompt.strategy.plan-doc.description',
   'sunx-strategy': 'prompt.strategy.sunx-strategy.description',
+  'scheduler-guide': { en: 'Turns a scheduling request into a clear task that can run on its own when the time comes.', zh: '把定时需求整理成到点就能独立执行的任务说明。' },
+  'agent-team-guide': { en: 'Chooses whether to reuse or create a team and lays out roles and tasks clearly.', zh: '决定是沿用现有团队还是新建团队，并把分工和任务安排清楚。' },
+  'swarm-guide': { en: 'Splits work into pieces that can run in parallel, coordinates members and combines the results.', zh: '把任务拆成可以同时推进的小块，协调成员协作并汇总结果。' },
 };
 
 export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick, onCreateInChat }: PromptsPaneProps): JSX.Element {
@@ -165,7 +169,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
   );
 
   // 无清场:原文保留在途换新（切槽/切作用域换读,GlobalRules 同语义）
-  const ed = useRawEditor({ read, write, readDeps: [sel, myScope, scopeRoot, refreshTick] });
+  const ed = useRawEditor({ read, write, readDeps: [sel, myScope, scopeRoot, refreshTick], errorTarget: 'prompts' });
 
   /** 「恢复默认」：DELETE 删覆盖档（daemon 404 严格面;钮仅覆盖在座渲染,理论不 404）+ toast */
   const restoreDefault = (row: PromptSlotRow): void => {
@@ -178,7 +182,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
         reloadRows();
         if (sel === row.id) setSel(null); // 选中槽被恢复:弹窗随读面换新（builtin 回显）,收起防陈旧写
       })
-      .catch(() => showToast(msg('prompt.notice.restoreFailed')))
+      .catch((err: unknown) => ed.reportErrorFrom(err))
       .finally(() => setRestoring(''));
   };
 
@@ -228,7 +232,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
                         恢复默认在编辑左;前缀图标同裁定(Pencil/RotateCcw,
                         sx-create-in-chat 行内 flex 族复用) */}
                     {row.overrides.some((o) => o.scope === myScope) && (
-                      <button type="button" className="sx-add-button sx-create-in-chat" disabled={restoring !== ''} aria-busy={restoring === row.id} onClick={() => restoreDefault(row)}>
+                      <button type="button" className="sx-add-button sx-create-in-chat" aria-busy={restoring === row.id} onClick={() => restoreDefault(row)}>
                         <BusyContent busy={restoring === row.id}>
                           <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
                           {msg('common.action.restoreDefault')}
@@ -243,7 +247,7 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
                 </div>
                 {desc !== undefined && (
                   <div className="sx-rc-body">
-                    <p className="sx-agent-desc">{msg(desc)}</p>
+                    <p className="sx-agent-desc">{typeof desc === 'string' ? msg(desc) : t(desc.en, desc.zh)}</p>
                   </div>
                 )}
               </li>
@@ -279,9 +283,9 @@ export function PromptsPane({ conn, root = '', scope, onScopeChange, refreshTick
             rows={14}
             spellCheck={false}
           />
-          {ed.saveError !== '' && <ErrorBanner text={ed.saveError} />}
         </EditorModal>
       )}
+      {ed.actionErrorDialog}
       {toast !== null && (
         <div className="sx-toast" role="status">
           {toast}

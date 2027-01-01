@@ -94,6 +94,8 @@ export class SecurityGuard {
     // ask_question 即问询通道本身（零 IO 副作用，AskQuestion 线 D4/D7）：三档放行——
     // read-only 下的澄清式提问是对标 CC AskUserQuestion 的核心场景；deny 规则与破坏性硬底线仍先行
     if (tool === 'ask_question') return { allowed: true };
+    // surface_call（A2UI renderer 函数 RPC）：只执行声明式 catalog 函数，无直接 IO 副作用；三档放行
+    if (tool === 'surface_call') return { allowed: true };
     // todo_write（todo_write 规格 D4）：零 IO 副作用的进程内状态写，三档放行（对标 ask_question/spawn 先例）；
     // deny 规则与破坏性硬底线仍先行
     if (tool === 'todo_write') return { allowed: true };

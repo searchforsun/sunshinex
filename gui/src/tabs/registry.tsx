@@ -1,6 +1,6 @@
 /**
  * G8a 标签类型注册表(task-3 简报):每类标签的五件套声明——id/group/title/resolveKey/
- * singleton/render——标签条「+」菜单、uid 判重探针(registryProbe)与 T5 标签体渲染共此一表;
+ * singleton/render——新标签页类型卡/「+」开签、uid 判重探针(registryProbe)与 T5 标签体渲染共此一表;
  * G8b-d 增类(diff/agents/directory/terminal/web)只需在此追加条目,菜单/判重自动跟进。
  * render 直接复用既有 pages 组件(Files/Board,不改它们);T6 才接线 App——本模块零 App
  * 依赖,投影面经 TabServices 注入(T5 组装)。
@@ -10,9 +10,9 @@ import { lazy } from 'react';
 import { useState } from 'react';
 import { SideChatComposer } from './side-chat-composer';
 import { useAgentActivities } from '../agent-activities-context';
-import { msg } from '../i18n';
+import { msg, t } from '../i18n';
 import { newId } from '../../../src/ids';
-import { FileText, GitCompare, FileDiff, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
+import { FileText, GitCompare, FileDiff, Goal, ListTodo, Hourglass, Database, MessageCircle, Sparkles, SquareTerminal, SquarePlus, Bot, Globe, KanbanSquare, NotebookPen, Package, UsersRound } from 'lucide-react';
 import { normalizeWebUrl, webPageName } from './tab-meta';
 import { BoardEmptyState } from './tab-bits';
 import type { SingletonProbe, TabTypeId, TabParams } from './tab-state';
@@ -25,6 +25,7 @@ const DiffTab = lazy(() => import('./DiffTab').then((m) => ({ default: m.DiffTab
 const TurnDiffTab = lazy(() => import('./TurnDiffTab').then((m) => ({ default: m.TurnDiffTab })));
 const AgentTranscriptTab = lazy(() => import('./AgentTranscriptTab').then((m) => ({ default: m.AgentTranscriptTab })));
 const TodoCardsTab = lazy(() => import('./TodoCardsTab').then((m) => ({ default: m.TodoCardsTab })));
+const GoalTab = lazy(() => import('./GoalTab').then((m) => ({ default: m.GoalTab })));
 const PlansTab = lazy(() => import('./PlansTab').then((m) => ({ default: m.PlansTab })));
 const TaskBoardTab = lazy(() => import('./TaskBoardTab').then((m) => ({ default: m.TaskBoardTab })));
 const BgTasksTab = lazy(() => import('./InsightTabs').then((m) => ({ default: m.BgTasksTab })));
@@ -34,6 +35,7 @@ const LearnedSkillsTab = lazy(() => import('./InsightTabs').then((m) => ({ defau
 const WebTab = lazy(() => import('./WebTab').then((m) => ({ default: m.WebTab })));
 const ArtifactsTab = lazy(() => import('../pages/Artifacts').then((m) => ({ default: m.ArtifactsTab })));
 const SunxBoardTab = lazy(() => import('./SunxBoardTab').then((m) => ({ default: m.SunxBoardTab })));
+const NewTabPage = lazy(() => import('./NewTabPage').then((m) => ({ default: m.NewTabPage })));
 
 import type { MutableRefObject } from 'react';
 import type { Connection } from '../connection';
@@ -80,6 +82,8 @@ export interface TabServices {
   readonly bgTasks?: readonly import('../projection').BgTaskRow[];
   /** 手动刷新后台任务(GET /tasks → 整替 App bgTasks) */
   readonly onRefreshBgTasks?: () => Promise<void>;
+  /** /goal 目标运行记录(快照 goals + goal 事件整替;目标页签数据面) */
+  readonly goals: readonly import('../../../src/types').GoalRun[];
   /** 四面板(bg/subagent/memory/learned)定位信号消费回收:定位 effect 消费成功(nonce 消费制)
    *  即调——App 侧清位,信号一次性;旧 focus 不再随行数据更新/页签重挂复燃
    *  (「莫名高亮+滚动被拽回」根修配套)。可选(旧装配/测试桩缺省=不清位,nonce 闸仍生效) */
@@ -118,8 +122,9 @@ export interface TabRenderProps {
    *  params 落 sideId 并登记首条目标(sideGoal);selection=草稿里选定的模型/思考强度(落新 side 会话);
    *  拒绝(无会话/连接断)以 rejection 上抛 */
   readonly upgradeSideChat?: (uid: string, text: string, selection?: { model?: string; effort?: string }) => Promise<void>;
-  /** 首条目标(升级后挂真 Chat 时经 pendingGoal 播种落定自动提交;App 态位,done 即清) */
-  readonly sideGoal?: { root: string; goal: string };
+  /** 首条目标(升级后挂真 Chat 时经 pendingGoal 播种落定自动提交;App 态位,done 即清)
+   *  rawText=草稿原文(真 Chat 输入框先显示它,用户气泡落屏后才清空) */
+  readonly sideGoal?: { root: string; goal: string; rawText?: string; images?: string[] };
   readonly onSideGoalDone?: (uid: string) => void;
   /** 草稿文本持久化(「欢迎页输入框内容持久化,页签打开状态下」):回档初值
    *  与变更上报——App 落 params.draftText 随 gui-state 落盘 */
@@ -162,7 +167,7 @@ export const TAB_ICONS: Partial<Record<TabTypeId, typeof FileText>> = {
   diff: GitCompare, // G14.180 审查(改动对比)——与欢迎页快捷卡同图标
   turndiff: FileDiff, // 本轮改动单文件页签
   tasks: ListTodo, // G14.180 待办——与欢迎页快捷卡同图标
-  agents: UsersRound, // 智能体团队聚合面(「智能体团队的图标换成双人…和子智能体区分」——Bot 归单个子智能体)
+  agents: UsersRound, // 智能体团队聚合面(「智能体团队的图标换成双人...和子智能体区分」——Bot 归单个子智能体)
   agent: Bot, // G14.175 子智能体只读转录页(机器人图标,用户裁决)
   bgtasks: Hourglass, // G14.180 后台命令(等待执行;页签拆分更名)
   subagents: Bot, // 子智能体清单页(同步+异步;与单开转录页 agent 同族机器人)
@@ -173,6 +178,8 @@ export const TAB_ICONS: Partial<Record<TabTypeId, typeof FileText>> = {
   sunxboard: KanbanSquare, // SUNX 总览页(spec §17.3;与侧栏 SUNX 组头看板钮同件)
   terminal: SquareTerminal, // G8b 缓议清偿(G8d U-D21 同步)
   web: Globe, // G8d 内嵌网页标签
+  goal: Goal, // /goal 目标页签(旗靶=flag+球,非纯靶心——2026-12-26 用户裁定)
+  newtab: SquarePlus, // 新标签页(「+」打开;页内展示各类页签+最近记录)
 };
 
 interface TabTypeEntry {
@@ -182,7 +189,7 @@ interface TabTypeEntry {
   readonly resolveKey: (params: import('./tab-state').TabParams) => string;
   readonly singleton: boolean;
   readonly render: (props: TabRenderProps) => JSX.Element;
-  /** G8b:「+」菜单开新实例的参数铸造(缺省 undefined = 裸开,按 resolveKey 判重)——terminal
+  /** G8b:新标签页类型卡/「+」开新实例的参数铸造(缺省 undefined = 裸开,按 resolveKey 判重)——terminal
    *  用 nonce 铸唯一 uid,令同型多实例并存(每标签独立 pty);单例/判重类型无需此面 */
   readonly mintParams?: () => import('./tab-state').TabParams;
 }
@@ -296,6 +303,14 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
         locateSig={p.services.todoLocateSig}
       />
     ),
+  },
+  {
+    id: 'goal',
+    group: 'session',
+    title: () => t('Goal', '目标'),
+    resolveKey: () => '',
+    singleton: true,
+    render: (p) => <GoalTab goals={p.services.goals} conn={p.conn} sessionId={p.sessionId} />,
   },
   {
     id: 'plans',
@@ -455,7 +470,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     id: 'web',
     group: 'tools',
     // G14.2xx 浏览器原生标签形:title=页名(回写 pageTitle 优先,缺省 host;裸开档 '浏览器'——
-    // +菜单项同源 title({}));判重键归一化 url——页内导航经 onTabMeta 回写 params,标题/键随页
+    // 新标签页类型卡同源 title({}));判重键归一化 url——页内导航经 onTabMeta 回写 params,标题/键随页
     // 演进(多浏览器标签并存:同 url 重开=聚焦,异 url/裸开=新档)
     title: (params) =>
       params.pageTitle ?? (params.url !== undefined ? webPageName(normalizeWebUrl(params.url)) : msg('tabs.registry.browser')),
@@ -487,7 +502,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     render: (p) =>
       p.params.sideId !== undefined && p.sideReady?.(p.params.sideId) === false ? (
         <div className="sx-sidechat">
-          <BoardEmptyState title={msg('tabs.registry.restoringSideChat')} />
+          <div className="sx-tab-loading" role="status">{msg('tabs.registry.restoringSideChat')}</div>
         </div>
       ) : p.chatSinkRef !== undefined && p.params.sideId !== undefined ? (
         // G14.30 贴地壳:窄面板内 flex 列(头部/流区滚动/composer 钉底)
@@ -531,7 +546,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
           />
         </div>
       ) : p.upgradeSideChat !== undefined ? (
-        <SideChatDraft uid={p.uid} sessionId={p.sessionId} insert={p.params.insert} insertContent={p.params.insertContent} draftText={p.params.draftText} draftRefContents={p.params.draftRefContents} onDraftRefContents={p.onDraftRefContents} onDraftText={p.onDraftText} onUpgrade={p.upgradeSideChat} conn={p.conn} root={p.root} bgTasks={p.services.bgTasks} board={p.services.board} />
+        <SideChatDraft uid={p.uid} sessionId={p.sessionId} insert={p.params.insert} insertContent={p.params.insertContent} autoSend={p.params.autoSend} draftText={p.params.draftText} draftRefContents={p.params.draftRefContents} onDraftRefContents={p.onDraftRefContents} onDraftText={p.onDraftText} onUpgrade={p.upgradeSideChat} conn={p.conn} root={p.root} bgTasks={p.services.bgTasks} board={p.services.board} />
       ) : (
         // 防御面:无 upgrade 通道的旧装配/测试桩
         <div className="sx-sidechat">
@@ -567,7 +582,7 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
     // SUNX 总览页(spec §17.3):应用级单例(不绑会话——数据自拉
     // 全量 sunx 实例,欢迎页座同渲染),group 归 tools(与终端/浏览器同族=非会话绑定面);
     // 常量键判重+singleton 双保险(重开=聚焦既有)。入口只保留群聊顶栏 Sunx 面板(
-    // 「群隔离,去掉其他任何地方入口」):「+」菜单隐藏,侧栏/菜单/搜索入口全退役;
+    // 「群隔离,去掉其他任何地方入口」):新标签页类型卡与侧栏/菜单/搜索入口全退役;
     // 注册表条目保留=存量页签照常渲染。
     group: 'tools',
     title: () => msg('tabs.registry.sunxBoard'),
@@ -581,12 +596,35 @@ export const TAB_REGISTRY: readonly TabTypeEntry[] = [
       />
     ),
   },
+  {
+    id: 'newtab',
+    group: 'content',
+    // 新标签页(「+」每次铸造独立实例——可连点 + 开多个新标签页并各自变成任意页签,非单例;
+    // 空侧栏无页签时自动补开一枚):页内按分组展示各类页签与最近打开剪影卡;
+    // 点击由 App 原地把本页签替换成目标页签
+    title: () => t('New tab', '新标签页'),
+    resolveKey: (params) => params.nonce ?? '',
+    singleton: false,
+    mintParams: () => ({ nonce: newId('newtab') }),
+    // 兜底渲染(App 外壳对 newtab 走专属渲染分支传入完整上下文;此面只保注册表 render 契约)
+    render: (p) => (
+      <NewTabPage
+        isWelcome={p.sessionId === ''}
+        dev={false}
+        tabs={[]}
+        recentClosed={[]}
+        onOpenType={(type) => p.openTab(type)}
+        onOpenWeb={(url) => p.openTab('web', { url })}
+        onOpenFile={(filePath) => (p.openFilePath ?? ((x: string) => p.openTab('file', { path: x })))(filePath)}
+      />
+    ),
+  },
   ];
 
 /** 辅助对话草稿页(首条发送才 fork):表层=主对话同款 ComposerCard+原提示语,
    底层=发送时才升级(fork 主对话整档→挂真 Chat→首条自动提交)。busy 防重入;失败落
    composer 行内错误条保草稿 */
-function SideChatDraft({ uid, sessionId, insert, insertContent, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; sessionId: string; insert?: string; insertContent?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
+function SideChatDraft({ uid, sessionId, insert, insertContent, autoSend, draftText, draftRefContents, onDraftText, onDraftRefContents, onUpgrade, conn, root, bgTasks, board }: { uid: string; sessionId: string; insert?: string; insertContent?: string; autoSend?: string; draftText?: string; draftRefContents?: string; onDraftText?: (uid: string, text: string) => void; onDraftRefContents?: (uid: string, json: string) => void; onUpgrade: (uid: string, text: string, selection?: { model?: string; effort?: string; mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan' }) => Promise<void>; conn: Connection; root?: string; bgTasks?: readonly import('../projection').BgTaskRow[]; board?: import('../projection').TaskBoardState }): JSX.Element {
   // 「辅助会话完全复制主对话输入框的能力」:交互面移交 SideChatComposer
   // (芯片高亮/五面守卫/@ / 命令、$# 三面板/insert-ref 片段通道;文本展开在组件内完成后回调);
   // 空态居中「辅助会话」标题+说明行。pills 复用主会话 sessionModel 数据面(模型清单/强度),
@@ -612,7 +650,7 @@ function SideChatDraft({ uid, sessionId, insert, insertContent, draftText, draft
         <p role="status">{msg('tabs.registry.sideChatHint')}</p>
       </div>
       <div className="composer sx-sidechat-draft-composer">
-        <SideChatComposer conn={conn} sessionId={sessionId} root={root} bgTasks={bgTasks} board={board} insert={insert} insertContent={insertContent} busy={busy} onSend={send} initialText={draftText} draftRefContents={draftRefContents} onTextChange={onDraftText !== undefined ? (v) => onDraftText(uid, v) : undefined} onRefContentsChange={onDraftRefContents !== undefined ? (json) => onDraftRefContents(uid, json) : undefined} />
+        <SideChatComposer conn={conn} sessionId={sessionId} root={root} bgTasks={bgTasks} board={board} insert={insert} insertContent={insertContent} autoSend={autoSend} busy={busy} onSend={send} initialText={draftText} draftRefContents={draftRefContents} onTextChange={onDraftText !== undefined ? (v) => onDraftText(uid, v) : undefined} onRefContentsChange={onDraftRefContents !== undefined ? (json) => onDraftRefContents(uid, json) : undefined} />
         {err !== '' && <div className="sx-img-hint" role="status">{err}</div>}
       </div>
     </div>

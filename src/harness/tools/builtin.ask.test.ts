@@ -104,16 +104,16 @@ test('ask_question：观察四态——answer / answers / custom / dismissed', a
   }
 });
 
-test('ask_question：allowCustom 合成 Other… 末项并携带 customIndex；multiple 缺省不下发', async () => {
+test('ask_question：allowCustom 合成 Other... 末项并携带 customIndex；multiple 缺省不下发', async () => {
   const root = tmpDir('sunshinex-askq-other-');
   try {
     let captured: AskUserRequest | undefined;
     const seam: AskUserSeam = async (req) => { captured = req; return { type: 'dismissed' }; };
     const { registry, safety } = registryWithAsk(root, seam);
     await registry.execute('ask_question', { question: 'q', options: OPTIONS2, allowCustom: true }, safety);
-    assert.equal(captured?.options.length, 3, 'Other… 追加为末项');
+    assert.equal(captured?.options.length, 3, 'Other... 追加为末项');
     assert.equal(captured?.customIndex, 2);
-    assert.equal(captured?.options[2].label, 'Other…');
+    assert.equal(captured?.options[2].label, 'Other...');
     assert.equal(captured?.multiple, undefined, 'multiple 缺省不下发（请求字段最小化）');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

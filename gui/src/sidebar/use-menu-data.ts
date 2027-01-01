@@ -167,7 +167,7 @@ export function useMenuData(conn: MenuDataConn, refreshGroupsRef: MutableRefObje
     );
   }, [conn, onListError]);
 
-  /** SWR 写回单点：菜单抽屉关闭即卸载，重新划开时首帧直显上次数据零「加载工作区…」闪烁，
+  /** SWR 写回单点：菜单抽屉关闭即卸载，重新划开时首帧直显上次数据零「加载工作区...」闪烁，
    *  挂载后照常后台静默刷新保持实时性 */
   useEffect(() => { if (rows !== null) swrSet(conn, 'menu:workspaces', rows); }, [conn, rows]);
   useEffect(() => { if (recents !== null) swrSet(conn, 'menu:recents', recents); }, [conn, recents]);
@@ -203,7 +203,7 @@ export function useMenuData(conn: MenuDataConn, refreshGroupsRef: MutableRefObje
     return () => window.removeEventListener(CHANNELS_CHANGED_EVENT, onChannelsChanged);
   }, []);
 
-  /** config-changed 回源:他面(欢迎页输入框「添加工作区项目…」/他窗)创建/登记工作区后
+  /** config-changed 回源:他面(欢迎页输入框「添加工作区项目...」/他窗)创建/登记工作区后
    *  daemon afterCreate 广播帧——300ms 合帧防抖(skills 等高频帧幂等 GET)静默重拉组列表,新项目
    *  免切页即显;CLI/daemon 创建的 Sunx 会话与群组（resource=sessions/sunx-groups）同拍合帧
    *  bump sunxReload/sunxGroupsReload 即时可见。conn 缺 onConfigChanged(旧测试桩)不订阅 */

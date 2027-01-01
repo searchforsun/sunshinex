@@ -8,7 +8,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { useRef } from 'react';
 import { ToolSegBlock } from './ToolGroups';
 import type { ChatEntry } from '../../chat-reducer';
 import type { ReactNode } from 'react';
@@ -69,26 +68,23 @@ describe('ToolSegBlock 聚合头展开滚动接管(贴底分流/阅读位头锚�
   });
 });
 
-describe('ToolSegBlock run 收束自动收合瞬时(data-instant)', () => {
-  /** runFolded/closed 直控宿主:考「无近期点击的 closed 翻转瞬时、近期点击走过渡」 */
-  function FoldHost({ closed, foldAt }: { closed: boolean; foldAt: number }): JSX.Element {
-    const ref = useRef(foldAt);
-    ref.current = foldAt;
+describe('ToolSegBlock run 收束自动收合复用平滑过渡', () => {
+  /** closed 直控宿主：自动收合与手动开合同走 .seg-collapse 的 open 类切换，无瞬时短路属性 */
+  function FoldHost({ closed }: { closed: boolean }): JSX.Element {
     return (
       <div className="chat">
-        <ToolSegBlock seg={[toolEntry('e1')]} closed={closed} userFoldAtRef={ref} {...renderers} />
+        <ToolSegBlock seg={[toolEntry('e1')]} closed={closed} {...renderers} />
       </div>
     );
   }
 
-  it('无近期点击的 closed false→true(收束自动收合)挂 data-instant;近期点击(用户手动收合)不挂', () => {
-    const view = render(<FoldHost closed={false} foldAt={0} />);
+  it('closed false→true 只切 open 类（与手动展开/收合同一平滑过渡）', () => {
+    const view = render(<FoldHost closed={false} />);
     const seg = (): HTMLElement => view.container.querySelector('.seg-collapse') as HTMLElement;
-    view.rerender(<FoldHost closed foldAt={0} />); // 无点击:自动收合→瞬时
-    expect(seg().dataset.instant).toBe('true');
-    view.rerender(<FoldHost closed={false} foldAt={0} />);
-    expect(seg().dataset.instant).toBeUndefined(); // 下一拍摘掉
-    view.rerender(<FoldHost closed foldAt={performance.now()} />); // 近期点击:用户手动收合→过渡
-    expect(seg().dataset.instant).toBeUndefined();
+    expect(seg().classList.contains('open')).toBe(true);
+    view.rerender(<FoldHost closed />); // 收束自动收合：平滑收起（open 类移除）
+    expect(seg().classList.contains('open')).toBe(false);
+    view.rerender(<FoldHost closed={false} />); // 再展开同过渡
+    expect(seg().classList.contains('open')).toBe(true);
   });
 });

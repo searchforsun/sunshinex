@@ -5,7 +5,7 @@
  * ToolEntry.tsx 保留渲染件（ToolIcon/ToolEntryView/图片件），本模块零 JSX 零 React 依赖。
  * 公开符号经 ToolEntry 原路径再导出（消费面零迁移，D32 纪律）。
  */
-import { msg, type MessageKey } from '../../i18n';
+import { msg, t, type MessageKey } from '../../i18n';
 import { MCP_TOOL_NAME_KEYS, mcpToolParts } from '../../tool-names';
 import { pathBasename } from '../../ui-util';
 
@@ -96,7 +96,7 @@ export function waitClassOf(taskIds: unknown, taskAgentOf: ((id: string) => { ki
 }
 
 /** task_wait 回执逐目标拆分(「两个任务要分开展开详情」):回执文本=头行+
- *  逐任务块(task-wait.ts receiptBody——块首行恒 `<id> (<kind>) <status>…`),按行首锚 `<id> (`
+ *  逐任务块(task-wait.ts receiptBody——块首行恒 `<id> (<kind>) <status>...`),按行首锚 `<id> (`
  *  切块,块尾=下一锚行前(或文末)。行内输出尾可能任意,锚要求恰为请求 id 起始(误配概率可忽略);
  *  未现身的 id(旧 daemon/异常面)不入 Map——调用方据此退非展开行 */
 export function splitWaitReceipts(resultText: string, ids: readonly string[]): Map<string, string> {
@@ -127,19 +127,19 @@ export function toolTargetOf(name: string, input: Record<string, unknown>): stri
     if (keys.length === 0) return undefined;
     const flat = JSON.stringify(shown);
     if (flat.length <= 72) return flat;
-    return `${flat.slice(0, 48)}…${flat.slice(-20)}`;
+    return `${flat.slice(0, 48)}...${flat.slice(-20)}`;
   }
   if (name === 'create_scheduled_task') {
     const v = input.name;
     if (typeof v !== 'string' || v === '') return undefined;
-    return v.length <= 72 ? v : `${v.slice(0, 48)}…`;
+    return v.length <= 72 ? v : `${v.slice(0, 48)}...`;
   }
   if (name === 'exit_plan') {
     const v = input.name;
     if (typeof v !== 'string' || v === '') return undefined;
     const flat = (v.split('\n')[0] ?? v).trim();
     if (flat.length <= 72) return flat;
-    return `${flat.slice(0, 48)}…${flat.slice(-20)}`;
+    return `${flat.slice(0, 48)}...${flat.slice(-20)}`;
   }
   // send_sunx_messages 折叠行目标=目标实例蓝色名（ToolEntry 专门分型按投递回执解析），正文进展开体
   const key =
@@ -158,7 +158,7 @@ export function toolTargetOf(name: string, input: Record<string, unknown>): stri
   if (typeof v !== 'string' || v === '') return undefined;
   const flat = (v.split('\n')[0] ?? v).trim();
   if (flat.length <= 72) return flat;
-  return `${flat.slice(0, 48)}…${flat.slice(-20)}`;
+  return `${flat.slice(0, 48)}...${flat.slice(-20)}`;
 }
 
 /** 各工具执行中标签(G14.13):「正在…」双语;未知工具回落 正在执行。词库键查表
@@ -166,11 +166,15 @@ export function toolTargetOf(name: string, input: Record<string, unknown>): stri
  *  spawn 同文复用 tool.name.spawn */
 /** 斜杠命令运行态标签外窥(系统提示行三态渲染,EntryViews CommandEntryView 消费) */
 export function commandRunningLabel(name: string): string {
-  const key = RUNNING_LABELS[name] ?? 'tool.running.generic';
-  return msg(key);
+  return runningLabelText(RUNNING_LABELS[name] ?? 'tool.running.generic');
 }
 
-const RUNNING_LABELS: Record<string, MessageKey> = {
+/** 表值两型:词库键(常态) / dev1 新增斜杠命令的临时双语对(合并后补迁批迁入词库) */
+function runningLabelText(v: MessageKey | readonly [string, string]): string {
+  return typeof v === 'string' ? msg(v) : t(v[0], v[1]);
+}
+
+const RUNNING_LABELS: Record<string, MessageKey | readonly [string, string]> = {
   // 斜杠命令三态行(「命令执行与工具行三态一致」):/cmd 名即工具名
   '/compact': 'tool.running.cmd.compact',
   '/status': 'tool.running.cmd.status',
@@ -185,6 +189,12 @@ const RUNNING_LABELS: Record<string, MessageKey> = {
   '/unarchive': 'tool.running.cmd.unarchive',
   '/delete': 'tool.running.cmd.delete',
   '/plan': 'tool.running.cmd.plan',
+  // dev1 新增斜杠命令(合并后补迁批迁入词库)
+  '/init': ['Writing AGENTS.md', '写入 AGENTS.md'],
+  '/goal': ['Auto-verifying goal', '自动验收修正中'],
+  '/scheduler': ['Creating scheduled task', '创建定时任务'],
+  '/agent-team': ['Creating agent team', '创建智能体团队'],
+  '/swarm': ['Assembling swarm team', '组建协作团队'],
   read: 'tool.running.read',
   write: 'tool.running.write',
   edit: 'tool.running.edit',
@@ -284,7 +294,7 @@ export function parseAskInput(toolName: string, input: Record<string, unknown>):
   };
 }
 
-/** ask_question 回执文本 → 回答态（daemon 回执前缀协议：answers:/answer:/custom:；空或 `…`=等待；其余=跳过） */
+/** ask_question 回执文本 → 回答态（daemon 回执前缀协议：answers:/answer:/custom:；空或 `...`=等待；其余=跳过） */
 export function parseAskAnswer(result: string):
   | { kind: 'pending' }
   | { kind: 'answers'; labels: string[] }
@@ -292,14 +302,14 @@ export function parseAskAnswer(result: string):
   | { kind: 'custom'; text: string }
   | { kind: 'dismissed' } {
   const r = result.trim();
-  if (r === '' || r === '…') return { kind: 'pending' };
+  if (r === '' || r === '...') return { kind: 'pending' };
   if (r.startsWith('answers: ')) return { kind: 'answers', labels: r.slice(9).split('; ').map((x) => x.trim()) };
   if (r.startsWith('answer: ')) return { kind: 'answer', labels: [r.slice(8).trim()] };
   if (r.startsWith('custom: ')) return { kind: 'custom', text: r.slice(8).trim() };
   return { kind: 'dismissed' };
 }
 
-/** skill 工具回执头元数据（skillHeader 同源）：首行 `[Skill] name (id=… v=…)` +
+/** skill 工具回执头元数据（skillHeader 同源）：首行 `[Skill] name (id=... v=...)` +
  *  Description / Directory / File / Metadata(JSON 余下全量元数据) 行；正文自元数据块后空行起。
  *  旧档缺 Description/File/Metadata 行时仍可解析首行+Directory，正文原样保留。 */
 export interface SkillResultMeta {
@@ -415,6 +425,5 @@ export function runningLabelOf(deps: {
     const nameKey = MCP_TOOL_NAME_KEYS[mcp.tool];
     return msg('tool.running.mcp', { name: nameKey !== undefined ? msg(nameKey) : mcp.tool });
   }
-  const key = RUNNING_LABELS[toolName] ?? 'tool.running.generic';
-  return msg(key);
+  return runningLabelText(RUNNING_LABELS[toolName] ?? 'tool.running.generic');
 }

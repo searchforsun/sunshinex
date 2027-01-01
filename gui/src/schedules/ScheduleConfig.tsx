@@ -504,7 +504,7 @@ export function ScheduleConfig({ conn, job, defaultModel, onSaved, onBack }: Sch
                     }}
                   >
                     {/* 选中后 pill 图标跟目标走（「选中后显示对应通道图标」）：
-                        SUNX=冠标；通道=所选聊天的平台图标（飞书→羽毛…），未选=中性图标 */}
+                        SUNX=冠标；通道=所选聊天的平台图标（飞书→羽毛...），未选=中性图标 */}
                     {(() => {
                       if (target === 'sunx') {
                         return <SunxIcon size={16} strokeWidth={1.75} className="sx-schedule-target-mark" />;

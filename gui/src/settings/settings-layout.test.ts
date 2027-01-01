@@ -42,6 +42,33 @@ describe('设置页布局：窄栏导航与顶部工具栏', () => {
     expect(bodyOf('.sx-raw-controls')).toContain('flex-wrap: wrap');
   });
 
+  it('仅路径类设置行名称+描述同行且独立整行；普通设置行不套同行 flex', () => {
+    const base = bodyOf('.sx-setting-main');
+    expect(base).not.toContain('display: flex');
+    expect(base).not.toContain('align-items: baseline');
+    const pathMain = bodyOf('.sx-setting-row.sx-setting-row-path .sx-setting-main');
+    expect(pathMain).toContain('display: flex');
+    expect(pathMain).toContain('align-items: baseline');
+    expect(pathMain).toContain('padding-top: 0');
+    expect(bodyOf('.sx-setting-row.sx-setting-row-path .sx-setting-title')).toContain('flex: 0 1 auto');
+    expect(bodyOf('.sx-setting-row.sx-setting-row-path .sx-setting-main > .sx-setting-desc')).toContain('margin: 0');
+    expect(bodyOf('.sx-setting-title > .sx-setting-desc')).toBe('');
+  });
+
+  it('路径类设置行独立占一整行（目录/文件/Shell 统一）', () => {
+    expect(bodyOf('.sx-setting-row.sx-setting-row-path')).toContain('flex-direction: column');
+    expect(bodyOf('.sx-setting-row.sx-setting-row-path .sx-setting-ctl')).toContain('width: 100%');
+  });
+
+  it('规则与目录首尾留白对齐其他设置卡，目录选择钮超椭圆模式下仍无边框', () => {
+    expect(bodyOf('.sx-perms-rules .sx-perm-rows')).toContain('padding: 17px 0 11px');
+    const btn = bodyOf('.sx-perms-rules .sx-perm-addrow .sx-setting-path-btn');
+    expect(btn).toContain('border: none');
+    expect(btn).toContain('border-image: none');
+    expect(btn).toContain('-webkit-mask-box-image: none');
+    expect(bodyOf("html[data-se-aa='1'] .sx-perms-rules .sx-card-actions.sx-perm-addrow .sx-setting-path-btn")).toContain('border-image: none');
+  });
+
   it('暗色设置卡对标亮色保留 1px 边框线（背景图透明面下可分界）', () => {
     const dark = rules.find((r) => r.sel.startsWith("[data-theme='dark'] .sx-settings-main :is("));
     expect(dark).toBeDefined();

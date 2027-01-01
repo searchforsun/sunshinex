@@ -1,6 +1,7 @@
-import { artifactKey, type Artifact, type ChangeFile, type I18nSidecar, type SessionEvent, type SunxPeerRef, type TurnFileChange } from '../types';
+import { artifactKey, type Artifact, type ChangeFile, type I18nSidecar, type SessionEvent, type SurfaceActionPayload, type SunxPeerRef, type ToolUiRef, type TurnFileChange } from '../types';
 import { LEADER_RECIPIENT } from '../taskboard/leader';
 import { WAKE_NOTICE_TAG, SCHEDULE_WAKE_TAG, SESSION_RESTORED_TAG } from './wake';
+import { parseSurfaceActionPayload } from './surface-action';
 
 /**
  * SessionKernel 条目模型与纯 reducer(session-kernel 规格 §3.3)。三份投影的并集语义
@@ -88,6 +89,15 @@ export function parseI18nSidecar(raw: unknown): I18nSidecar | undefined {
 }
 
 /** 唤醒载荷净化（notice 事件 payload.wake → 条目字段）：非法形态整条剔除，全非法返回 undefined */
+/** tool UI 引用净化（tool-result payload.ui / seg 行读侧）：server 非空 + ui:// resourceUri */
+export function parseToolUiRef(raw: unknown): ToolUiRef | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const o = raw as { server?: unknown; resourceUri?: unknown };
+  if (typeof o.server !== 'string' || o.server === '') return undefined;
+  if (typeof o.resourceUri !== 'string' || !o.resourceUri.startsWith('ui://')) return undefined;
+  return { server: o.server, resourceUri: o.resourceUri };
+}
+
 export function parseWakeRefs(raw: unknown): WakeRef[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0) return undefined;
   const out: WakeRef[] = [];
@@ -118,12 +128,19 @@ export interface KernelEntry {
   /** user:跨 Sunx 消息来源（send_sunx_messages 投递的 user 轮携带）——seg 行随档、
    *  快照/replay 原样回放，GUI 归因行（SunxIcon+名称+点击跳转）数据源；旧档无此字段=普通用户条 */
   fromSunx?: SunxPeerRef;
+  /** user:A2UI 结构化动作元数据（旁路元数据；随 seg 行/快照/replay 原样贯通，不进模型上下文） */
+  surfaceAction?: SurfaceActionPayload;
+  /** user:轮内插入（事件到达时该 run 仍开启——运行中 steer/追加）——seg 行/快照随档，
+   *  渲染面据此走紧凑边距且不给编辑入口；旧档缺省由 GUI 轮序启发式兜底 */
+  insert?: true;
   /** tool:调用关联面(input 全量随档——折叠/图标/diff 寻址零推导) */
   callId?: string;
   name?: string;
   input?: Record<string, unknown>;
   /** tool:结果回执(call/result 配对回填;text=观察行截断文本 + ok + full=全量观测——detail 展开与恢复面同源) */
   result?: { text: string; ok: boolean; full?: string };
+  /** tool:MCP Apps UI 引用（_meta.ui.resourceUri；旁路元数据，不进模型提示词） */
+  ui?: ToolUiRef;
   /** notice:回执级别（D82 批D 命令回执入档——warn/error 随档,恢复面/live 臂同源映射显示级） */
   level?: 'warn' | 'error';
   /** i18n 旁车字段（notice/error/tool-result 归约随行）：daemon 结构化本地化键——写链英文不变，
@@ -137,6 +154,9 @@ export interface KernelEntry {
   /** notice:恢复唤醒轮标记（仅 attach 收尾自动重估通知条携带——
    *  显示走普通 run 行,sessionRestoredOfRun 独立配对推导,与 wake/schedule 词汇零交集） */
   restored?: true;
+  /** notice:目标迭代起始行标记（/goal 自动轮次 2+）——图形面渲染为类后台唤醒的迭代前缀,
+   *  点击跳目标页签对应迭代行；本条不落模型上下文 */
+  goalIteration?: { goalId: string; round: number; startedAt?: number; kind?: 'adjust' | 'resume' };
   /** thinking:段耗时秒(封段时首尾 ts 差取整) */
   seconds?: number;
   /** thinking:最近一条思考增量 ts(流式中随增量前移)——封段秒数=首增量→本字段(真实思考时长),
@@ -267,7 +287,7 @@ export function initialKernelState(): KernelState {
 }
 
 const CAP = 2000; // 档面上限(collector T5δ 同纪律:丢最老环形)
-const PLACEHOLDER = '…';
+const PLACEHOLDER = '...';
 
 /** done 终稿合并(GUI 语义):互为前缀(重叠)取长;不重叠补入 */
 function mergeFinal(acc: string, fin: string): string {
@@ -524,6 +544,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       const rawImgs = e.payload?.images;
       const imgs = Array.isArray(rawImgs) ? rawImgs.filter((x): x is string => typeof x === 'string') : undefined;
       const hasImgs = imgs !== undefined && imgs.length > 0;
+      const ui = parseToolUiRef(e.payload?.ui);
       const result = {
         text: e.text ?? '',
         ok: typeof e.payload?.ok === 'boolean' ? e.payload.ok : true,
@@ -533,7 +554,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       // i18n 旁车随档(事件携带时各配对路径统一透传——配对回填/迟到配对/result 先行/孤儿条同值)
       const i18n = e.i18n;
       // 收 done:status 删字段(终态行字段省略——undefined 即 done,✗ 面由 result.ok 承载)
-      const fill = (cur: KernelEntry, name: string): KernelEntry => ({ ...cur, name, result, status: undefined, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}) });
+      const fill = (cur: KernelEntry, name: string): KernelEntry => ({ ...cur, name, result, status: undefined, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}), ...(ui !== undefined ? { ui } : {}) });
       if (callId !== undefined) {
         const consumed = consumePending(sealed, (p) => p.callId === callId, fill);
         if (consumed !== sealed) return consumed;
@@ -548,7 +569,7 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
         // result 先到:占位条即刻入列(callId 留账,等 call 回填 name/input)——有 result 即终态,无 status;
         // 动词取载荷 tool(拒绝/坏参调用零 call 帧,载荷名即行的唯一动词源;迟到 call 回填同名校验一致)
         const verb = typeof e.payload?.tool === 'string' && e.payload.tool !== '' ? e.payload.tool : PLACEHOLDER;
-        const next = appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', callId, name: verb, result, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}) });
+        const next = appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', callId, name: verb, result, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}), ...(ui !== undefined ? { ui } : {}) });
         return { ...next, pending: [...next.pending, { seq: next.nextSeq - 1, callId, name: verb }] };
       }
       // 无 callId:FIFO 兜底配最老的无 callId 未配对条(pendingCalls 同口径)
@@ -557,13 +578,17 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       // 孤儿 result:以 payload.tool 为动词独立成条(完备条,不进 pending)——即刻终态,无 status
       const tool = e.payload?.tool;
       const verb = typeof tool === 'string' && tool.length > 0 ? tool : PLACEHOLDER;
-      return appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', name: verb, result, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}) });
+      return appendEntry(sealed, { ts: e.ts, kind: 'tool', md: '', name: verb, result, ...(hasImgs ? { images: imgs } : {}), ...(i18n !== undefined ? { i18n } : {}), ...(ui !== undefined ? { ui } : {}) });
     }
     case 'user': {
+      // localEcho=GUI 本地乐观回显(提交/队列续发,恒为新回合):即便 GUI 尚未消费 done、openRun 仍开,
+      // 也不得误标轮内插入;真实运行中 user 事件(steer 到达)才由 openRun 判定
+      const insert = e.payload?.localEcho !== true && state.openRun >= 0;
       const sealed = sealSeg(state, e.ts);
       const imgs = e.images;
       const peer = parseSunxPeerRef(e.payload?.fromSunx);
-      return appendEntry(sealed, { ts: e.ts, kind: 'user', md: e.text ?? '', ...(imgs !== undefined && imgs.length > 0 ? { images: imgs } : {}), ...(peer !== undefined ? { fromSunx: peer } : {}) });
+      const surfaceAction = parseSurfaceActionPayload(e.surfaceAction);
+      return appendEntry(sealed, { ts: e.ts, kind: 'user', md: e.text ?? '', ...(imgs !== undefined && imgs.length > 0 ? { images: imgs } : {}), ...(peer !== undefined ? { fromSunx: peer } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}), ...(insert ? { insert: true as const } : {}) });
     }
     case 'notice': {
       const sealed = sealSeg(state, e.ts);
@@ -573,7 +598,15 @@ export function applyEvent(state: KernelState, e: SessionEvent): KernelState {
       // 回执级别严判（D82 批D:行面/载荷面字段不予信任,非 warn/error 缺省=普通 notice）
       const rawLevel = e.payload?.level;
       const level = rawLevel === 'warn' || rawLevel === 'error' ? rawLevel : undefined;
-      const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}), ...(e.i18n !== undefined ? { i18n: e.i18n } : {}) };
+      const giRaw = e.payload?.goalIteration;
+      const giStartedAt = giRaw !== null && typeof giRaw === 'object' && typeof (giRaw as { startedAt?: unknown }).startedAt === 'number' ? (giRaw as { startedAt: number }).startedAt : undefined;
+      const giKindRaw = giRaw !== null && typeof giRaw === 'object' ? (giRaw as { kind?: unknown }).kind : undefined;
+      const giKind = giKindRaw === 'adjust' || giKindRaw === 'resume' ? (giKindRaw as 'adjust' | 'resume') : undefined;
+      const goalIteration =
+        giRaw !== null && typeof giRaw === 'object' && typeof (giRaw as { goalId?: unknown }).goalId === 'string' && typeof (giRaw as { round?: unknown }).round === 'number'
+          ? { goalId: (giRaw as { goalId: string }).goalId, round: (giRaw as { round: number }).round, ...(giStartedAt !== undefined ? { startedAt: giStartedAt } : {}), ...(giKind !== undefined ? { kind: giKind } : {}) }
+          : undefined;
+      const row: Omit<KernelEntry, 'seq'> = { ts: e.ts, kind: 'notice', md: e.text ?? '', ...(level !== undefined ? { level } : {}), ...(wake !== undefined ? { wake } : {}), ...(scheduled ? { schedule: true as const } : {}), ...(restored ? { restored: true as const } : {}), ...(goalIteration !== undefined ? { goalIteration } : {}), ...(e.i18n !== undefined ? { i18n: e.i18n } : {}) };
       // 模型切换说明先于提交回显（提示应该在上面）：GUI 本地回显 user 条
       // 先行入核（HTTP 提交路径 daemon 不产 user 帧），说明帧后到——切换语义上先于发送，插到
       // 尾随 user 条之前（seq 顺延重排保持单调；重播种后即盘面本序）

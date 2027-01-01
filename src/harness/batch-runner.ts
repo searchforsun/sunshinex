@@ -151,7 +151,8 @@ export class BatchRunner {
       // i18n 旁车随行（P4a）：成功态取 ExecResult.i18n（executor userNotice 铸造），失败/坏参/超限分支恒无——
       // 只随事件面第 4 参下行，obs（链行/模型视图数据源）字节零接触
       const i18n = r !== null && r.ok ? r.value.i18n : undefined;
-      this.deps.emit('tool-result', obs.slice(0, 200), { ok: r !== null && r.ok, full: obs, tool: c.name, callId: callIds[i], status: r !== null && r.ok ? 'completed' : 'failed', ...(imgs !== undefined ? { images: imgs } : {}) }, i18n);
+      const ui = r !== null && r.ok ? r.value.ui : undefined;
+      this.deps.emit('tool-result', obs.slice(0, 200), { ok: r !== null && r.ok, full: obs, tool: c.name, callId: callIds[i], status: r !== null && r.ok ? 'completed' : 'failed', ...(imgs !== undefined ? { images: imgs } : {}), ...(ui !== undefined ? { ui } : {}) }, i18n);
       obsOf[i] = obs;
     };
     if (sequential) {

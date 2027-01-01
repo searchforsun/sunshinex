@@ -1,3 +1,4 @@
+import { RunSpinner } from '../../components/run-spinner';
 import type { RewindOps } from './chat-types';
 import type { ComposerEnv } from './edit-composer';
 import type { MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
@@ -71,6 +72,8 @@ import { ToolSegBlock } from './ToolGroups';
 import { useViewScope } from './row-view-memory';
 import { ChatRail } from './ChatRail';
 import { isMidRunInsert } from './use-chat-fold';
+import { useSurfaceTranscriptReplay } from '../../surfaces/use-surface-transcript';
+import { McpAppBlock } from '../../surfaces/mcp-app/McpAppBlock';
 
 /** 会话流列表:空态/按日分组/段折叠聚合
  *  (ToolSegBlock)/run·user·assistant 行派发/运行状态行。滚动容器 ref 与贴底旁路 ref 留宿主
@@ -85,6 +88,8 @@ export interface MessageListProps {
   readonly callIdOf: (entry: ChatEntry) => string | undefined;
   readonly conn: Connection;
   readonly sessionId: string;
+  /** 会话 journal 稳定身份（A2UI 会话级 SurfaceManager 与滚动存档同源；缺省回落 sessionId） */
+  readonly journalId?: string;
   /** 图片落盘引用解析根(images-cache 裁定;缺省=引用原样不解析) */
   readonly root?: string;
   /** 待办行点击定位:打开待办页签+定位对应卡 */
@@ -102,6 +107,8 @@ export interface MessageListProps {
   readonly toggleRun: (key: string) => void;
   /** 编辑卡重发回调(可选,Sunx 置空收编辑入口:undefined=气泡 Edit 钮不渲染) */
   readonly submitText?: (text: string, images?: string[]) => Promise<void>;
+  /** MCP App ui/message 普通用户轮次提交（Chat submitPlainText 同源） */
+  readonly onSubmitPlain?: (text: string) => Promise<void>;
   /** 跨 Sunx 来源行跳转:user 气泡来源行点击 → attachSunx 打开该实例并定位发送轮
    *  (runSeq;未配=只读) */
   readonly onOpenSunx?: (journalId: string, runSeq?: number) => void;
@@ -231,9 +238,10 @@ export function MessageList(props: MessageListProps): JSX.Element {
   // P1 回调稳定化:宿主回调面(callIdOf/onOpen*/taskNameOf/toggleRun/submitText/onEntry*/onFork)
   // 经 propsRef 取用(见下方稳定化块),解构只留渲染直读面
   // onEntryToggleClick 经 propsRef 稳定回调消费(onEntryToggleClickStable),解构面不再直取
-  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, retry, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
+  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, journalId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, retry, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
   /** 视图展开态记忆作用域(虚拟窗重挂续态;实例隔离) */
   const viewScope = useViewScope(sessionId);
+  useSurfaceTranscriptReplay({ entries, sessionId, journalId, viewScope, structureVersion, seedGen });
   const concise = useConciseMode();
   /** D48 尾部窗口:窗口外更早条目折叠为头部「显示更早」行;切点回退见下方。
    *  初值恒为入口窗(视口级)——同步整段挂载缓存窗的成本在 DOM 挂载本身(实测 80 条富文本
@@ -296,10 +304,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const opt = <T,>(wrapper: T, raw: T | undefined): T | undefined => (raw === undefined ? undefined : wrapper);
   const onOpenFileStable = useCallback((p: string) => propsRef.current.onOpenFile?.(p), []);
   const onOpenDiffStable = useCallback((callId: string, p: string) => propsRef.current.onOpenDiff?.(callId, p), []);
-  /** 折叠开合点击时间戳(收合动画分流用,见 ToolSegBlock data-instant):捕获层记一次再透传 */
-  const lastFoldClickRef = useRef(0);
   const onEntryToggleClickStable = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
-    lastFoldClickRef.current = performance.now();
     propsRef.current.onEntryToggleClick(e);
   }, []);
   const onOpenAgentStable = useCallback((label: string, agentTitle: string, task?: string, activityKey?: string) => propsRef.current.onOpenAgent?.(label, agentTitle, task, activityKey), []);
@@ -374,7 +379,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     />
   ), [conn, sessionId, viewScope, callIdOfStable, root, onOpenFileArg, onOpenDiffArg, onOpenAgentArg, onOpenTaskArg, props.onOpenTodos, props.onOpenArtifacts, taskNameOfStable, taskAgentOfStable, teamNameOfArg, props.teams, onOpenSunxBubbleArg]);
   const renderThinking = useCallback((e2: ChatEntry) => <ThinkingEntryView key={e2.key} entry={e2} foldScope={viewScope} />, [viewScope]);
-  const renderAssistant = useCallback((e2: ChatEntry) => <ChatEntryView key={e2.key} entry={e2} onOpenDiff={onEntryOpenDiffStable} onOpenTurn={onOpenTurnArg} onTurnRestore={onTurnRestoreArg} onOpenAgent={onOpenAgentArg} sideChat={sideChat} viewScope={viewScope} />, [onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat, viewScope]);
+  const renderAssistant = useCallback((e2: ChatEntry) => <ChatEntryView key={e2.key} entry={e2} onOpenDiff={onEntryOpenDiffStable} onOpenTurn={onOpenTurnArg} onTurnRestore={onTurnRestoreArg} onOpenAgent={onOpenAgentArg} sideChat={sideChat} viewScope={viewScope} sessionId={sessionId} journalId={journalId} />, [onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat, viewScope, sessionId, journalId]);
   const renderFoldEntry = useCallback((e2: ChatEntry) => {
     if (e2.kind === 'user') {
       return (
@@ -408,6 +413,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         sideChat={sideChat}
         conn={conn}
         sessionId={sessionId}
+        journalId={journalId}
         viewScope={viewScope}
         root={root}
         onOpError={props.onOpError}
@@ -416,7 +422,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         onOpenArtifacts={props.onOpenArtifacts}
       />
     );
-  }, [onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, sessionId, viewScope, root, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat]);
+  }, [onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, sessionId, journalId, viewScope, root, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat]);
   /** 切点回退:cut 落在 run 折叠隐区(Worked 头后的隐藏行)会劈开折叠组——回退到首个非隐藏边界,
    *  折叠组随头完整保留 */
   /** 窗口顶冻结(「运行中滚到上面时不时跳到底部」根因①):cut=entries.length-
@@ -699,7 +705,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
     }
     return undefined;
   }, [entries]);
-  /** 在途轮已被折叠(用户点了「运行中 …」行):该轮 seg 块走 runFolded 面 */
+  /** 在途轮已被折叠(用户点了「运行中 ...」行):该轮 seg 块走 runFolded 面 */
   const liveRunFolded = liveRunKey !== undefined && collapsedRuns.has(liveRunKey);
   /** 在途轮块集(run 条起、到下个 user 前):行亮度调档作用域(与折叠无关,只随运行态变)。
    *  4B-1 引用稳定化:集合只随「在途轮 key」或块序列结构翻面而变——尾槽补丁(span 换新键序
@@ -1154,12 +1160,12 @@ export function MessageList(props: MessageListProps): JSX.Element {
         const key = node.dataset.unitKey ?? '';
         if (key === '') continue;
         // 已脱离文档的块:RO 卸载收尾会交付一条 height=0 条目,不是真实收缩,丢弃(剪枝已删表);
-        // 只有仍挂载在可见容器内的已知块真降到 0(收合瞬时翻零 data-instant)才落账
+        // 只有仍挂载在可见容器内的已知块真降到 0(收合完成)才落账
         if (!node.isConnected) continue;
         const h = en.contentRect.height;
         const old = pending.get(key) ?? heightsRef.current.get(key);
         if (old !== undefined && Math.abs(old - h) <= 0.5) continue;
-        // 0 高缺省不落账(空壳噪声);但挂载可见的已知块真降到 0 必须落账——收合瞬时翻零(data-instant)
+        // 0 高缺省不落账(空壳噪声);但挂载可见的已知块真降到 0 必须落账——收合收口
         // 不落账=模型永停旧高。为何立即落账安全:已挂块的模型高只进 offsets,不改任何 spacer
         // (顶部 spacer=块前缀和、底部=总高−块后缀和,同源同减),滚动中落账零布局抖动;反而
         // 不落账=陈旧高在窗口边界换挂时 ±旧高振荡=「滚动条上下闪」(实机报障),立即落账即根治
@@ -1301,7 +1307,6 @@ export function MessageList(props: MessageListProps): JSX.Element {
           closed={hiddenKeys.has(segEntries[0]!.key)}
           taskAgentOf={taskAgentOfStable}
           runFolded={liveRunSegs.has(u.key)}
-          userFoldAtRef={lastFoldClickRef}
           foldScope={viewScope}
           renderTool={renderTool}
           renderThinking={renderThinking}
@@ -1311,6 +1316,21 @@ export function MessageList(props: MessageListProps): JSX.Element {
       );
     }
     const entry = groupEntries[u.start]!;
+    if (u.kind === 'app') {
+      if (entry.ui === undefined) return null;
+      return (
+        <McpAppBlock
+          key={u.key}
+          server={entry.ui.server}
+          resourceUri={entry.ui.resourceUri}
+          conn={conn}
+          sessionId={sessionId}
+          toolInput={entry.input}
+          toolResult={entry.result !== undefined ? { text: entry.result.full ?? entry.result.text, ok: entry.result.ok } : undefined}
+          onSubmitMessage={props.onSubmitPlain}
+        />
+      );
+    }
     if (u.kind === 'cmd') return <CommandEntryView key={entry.key} entry={entry} />;
     if (u.kind === 'run') {
       return (
@@ -1320,6 +1340,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
           wake={entry.wake}
           scheduled={entry.schedule === true ? true : undefined}
           restored={entry.restored === true ? true : undefined}
+          goalIteration={entry.goalIteration}
           onOpenTask={onOpenTaskArg}
           taskAgentOf={taskAgentOfStable}
           collapsed={collapsedRuns.has(entry.key)}
@@ -1364,6 +1385,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         onTurnRestore={onTurnRestoreArg}
         conn={conn}
         sessionId={sessionId}
+        journalId={journalId}
         viewScope={viewScope}
         root={root}
         onOpError={props.onOpError}
@@ -1373,7 +1395,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
         sideChat={sideChat}
       />
     );
-  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, retry, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable, viewScope]);
+  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, retry, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, journalId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable, viewScope, props.onSubmitPlain]);
   /** 刻度跳到未挂载条目(刻度全量模型):按全量索引扩挂载窗到覆盖该条(含切点
    *  隐藏行回退同口径);返回是否已覆盖(=可立即落点)。虚拟态:覆盖 ≠ 挂载——先落模型坐标
    *  (滚动事件驱动切片),渲染落定后由 landOnUnit 独占实测收敛(返回 true=刻度侧不再另开循环) */
@@ -1419,6 +1441,14 @@ export function MessageList(props: MessageListProps): JSX.Element {
    *  请求下达即置 handled 防重入，完成后 onRevealDone 清宿主信号（切回不重复跳） */
   const revealEntryRef = useRef(revealEntry);
   revealEntryRef.current = revealEntry;
+  useEffect(() => {
+    const onLocate = (ev: Event): void => {
+      const entryKey = (ev as CustomEvent<{ entryKey?: unknown }>).detail?.entryKey;
+      if (typeof entryKey === 'string' && entryKey !== '') revealEntryRef.current(entryKey);
+    };
+    window.addEventListener('sunshinex:surface-locate', onLocate);
+    return () => window.removeEventListener('sunshinex:surface-locate', onLocate);
+  }, []);
   /** 4B-1 onReveal 稳定包装(ChatRail memo 判等面):revealEntry 每渲染重建,经 ref 取最新 */
   const onRevealStable = useCallback((key: string): boolean => revealEntryRef.current(key), []);
   const revealDoneRef = useRef<(() => void) | undefined>(props.onRevealDone);
@@ -1688,7 +1718,7 @@ export function MessageList(props: MessageListProps): JSX.Element {
             原「尾参挂最后一个工具行」只在工具执行期可见且左缘随工具行缩进不齐——独立成行对齐 */}
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
-            <span className="run-spinner" aria-hidden="true" />
+            <RunSpinner />
             {retry !== undefined ? (
               <span className="run-retrying">{retryNoticeText(retry)}</span>
             ) : (

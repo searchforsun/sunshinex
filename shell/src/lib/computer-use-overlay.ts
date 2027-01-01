@@ -232,7 +232,8 @@ export function overlayThemeOfColor(hex: string): OverlayTheme {
 
 /**
  * 桌面悬浮窗 HTML：产品动态图标（内部轨道环星盘呼吸 + 中心圆滑鼠标指针三角；
- * 外部第一版聚焦高亮束光旋转 + 内壁小范围反射同角同步；
+ * 光由内向外散发：外溢光层在底盘之后、内壁受光层在底盘中（轨道/指针之下）由边缘向内渐隐、
+ * 边缘亮芯同角同步；光旋转带缓入缓出 + 明暗呼吸，非机械匀速转层。
  * 下方气泡平面纯色 + 纯阴影（无边框无毛刺，不做拟物）。
  * 主题随应用明暗切换（html[data-theme=light/dark] 切换 CSS 变量：气泡/文字/描边/光晕/阴影）。
  * 文案由 overlay-preload 经 IPC 文本节点写入。
@@ -283,44 +284,50 @@ export function overlayHtml(): string {
     background: radial-gradient(circle, var(--halo-core) 0%, var(--halo-mid) 48%, transparent 74%);
     animation: sx-breathe 4.2s ease-in-out infinite;
   }
+  /* 外发光层在徽标底盘之后（z 低于实心盘）：光从内部经边缘向外散出，不是盖在表面的光圈 */
+  .light-spill {
+    position: absolute; inset: 2px; border-radius: 50%; pointer-events: none; z-index: 0;
+    background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(140,190,255,0) 50deg, rgba(160,205,255,0.48) 74deg, rgba(245,250,255,1) 100deg, rgba(160,205,255,0.42) 126deg, rgba(140,190,255,0) 158deg, rgba(255,255,255,0) 360deg);
+    filter: blur(5px);
+    opacity: 0.6; will-change: transform, opacity;
+    animation: sx-light-spin 4.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite, sx-light-breathe 4.2s ease-in-out infinite;
+  }
   .badge {
-    position: relative; width: 58px; height: 58px; border-radius: 50%;
+    position: relative; z-index: 1; width: 58px; height: 58px; border-radius: 50%;
     box-shadow: var(--badge-shadow);
   }
-  .emblem { display: block; width: 58px; height: 58px; }
-  .orbit { transform-box: view-box; transform-origin: 36px 36px; animation: sx-orbit-breathe 4.2s ease-in-out infinite; }
-  /* 第一版高亮光旋转：聚焦束光（窄高亮区）+ 内壁小范围反射，不铺满大半个圆周 */
-  .rim-glow, .rim-light, .rim-inner {
-    position: absolute; border-radius: 50%; pointer-events: none; will-change: transform;
-    animation: sx-rim-spin 3.6s linear infinite;
+  .badge::before {
+    content: ""; position: absolute; inset: 2.2px; border-radius: 50%; z-index: 0;
+    background: radial-gradient(circle at 34% 26%, #3b4558 0%, #161b25 55%, #080a10 100%);
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   }
-  .rim-glow {
-    inset: -5px;
-    background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(140,190,255,0) 54deg, rgba(170,210,255,0.54) 74deg, rgba(250,252,255,1) 100deg, rgba(170,210,255,0.48) 122deg, rgba(140,190,255,0) 152deg, rgba(255,255,255,0) 360deg);
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), rgba(0,0,0,0.4) calc(100% - 3.8px), #000 calc(100% - 2.2px), rgba(0,0,0,0.35) calc(100% - 0.7px), transparent 100%);
-    mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), rgba(0,0,0,0.4) calc(100% - 3.8px), #000 calc(100% - 2.2px), rgba(0,0,0,0.35) calc(100% - 0.7px), transparent 100%);
-    filter: blur(2.6px);
+  .emblem { position: relative; z-index: 2; display: block; width: 58px; height: 58px; }
+  .orbit { transform-box: view-box; transform-origin: 36px 36px; animation: sx-orbit-breathe 4.2s ease-in-out infinite; }
+  /* 内壁受光层：位于徽标底色之上、轨道/指针之下；径向遮罩由边缘向内渐隐（光从内壁映入内部） */
+  .light-inner {
+    position: absolute; inset: 2.2px; border-radius: 50%; pointer-events: none; z-index: 1;
+    mix-blend-mode: screen; opacity: 0.6; will-change: transform, opacity;
+    background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(140,190,255,0) 54deg, rgba(165,205,255,0.34) 78deg, rgba(255,255,255,0.95) 100deg, rgba(165,205,255,0.3) 122deg, rgba(140,190,255,0) 150deg, rgba(255,255,255,0) 360deg);
+    -webkit-mask: radial-gradient(circle, transparent 0 10%, rgba(0,0,0,0.08) 42%, rgba(0,0,0,0.38) 70%, rgba(0,0,0,0.82) 90%, #000 97%, transparent 100%);
+    mask: radial-gradient(circle, transparent 0 10%, rgba(0,0,0,0.08) 42%, rgba(0,0,0,0.38) 70%, rgba(0,0,0,0.82) 90%, #000 97%, transparent 100%);
+    filter: blur(0.5px);
+    animation: sx-light-spin 4.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite, sx-light-breathe 4.2s ease-in-out infinite;
   }
   .rim-light {
-    inset: -0.5px;
-    background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(160,205,255,0) 66deg, rgba(190,225,255,0.64) 84deg, rgba(255,255,255,1) 100deg, rgba(170,210,255,0.42) 116deg, rgba(150,198,255,0) 140deg, rgba(255,255,255,0) 360deg);
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.3px), rgba(0,0,0,0.55) calc(100% - 1.55px), #000 calc(100% - 0.8px), rgba(0,0,0,0.45) calc(100% - 0.2px), transparent 100%);
-    mask: radial-gradient(farthest-side, transparent calc(100% - 2.3px), rgba(0,0,0,0.55) calc(100% - 1.55px), #000 calc(100% - 0.8px), rgba(0,0,0,0.45) calc(100% - 0.2px), transparent 100%);
-    filter: blur(0.25px);
-  }
-  .rim-inner {
-    inset: 1px; mix-blend-mode: screen; opacity: 0.95;
-    background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(140,190,255,0) 62deg, rgba(170,210,255,0.42) 81deg, rgba(255,255,255,0.95) 100deg, rgba(170,210,255,0.36) 119deg, rgba(140,190,255,0) 142deg, rgba(255,255,255,0) 360deg);
-    -webkit-mask: radial-gradient(farthest-side, transparent 60%, rgba(0,0,0,0.14) 74%, rgba(0,0,0,0.7) 86%, #000 94%, rgba(0,0,0,0.5) 99%, transparent 100%);
-    mask: radial-gradient(farthest-side, transparent 60%, rgba(0,0,0,0.14) 74%, rgba(0,0,0,0.7) 86%, #000 94%, rgba(0,0,0,0.5) 99%, transparent 100%);
+    position: absolute; inset: 1.5px; border-radius: 50%; pointer-events: none; z-index: 3;
+    opacity: 0.6; will-change: transform, opacity;
+    background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(160,205,255,0) 62deg, rgba(190,225,255,0.62) 82deg, rgba(255,255,255,1) 100deg, rgba(170,210,255,0.4) 118deg, rgba(150,198,255,0) 142deg, rgba(255,255,255,0) 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.4px), rgba(0,0,0,0.55) calc(100% - 1.6px), #000 calc(100% - 0.9px), rgba(0,0,0,0.45) calc(100% - 0.2px), transparent 100%);
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2.4px), rgba(0,0,0,0.55) calc(100% - 1.6px), #000 calc(100% - 0.9px), rgba(0,0,0,0.45) calc(100% - 0.2px), transparent 100%);
     filter: blur(0.3px);
+    animation: sx-light-spin 4.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite, sx-light-breathe 4.2s ease-in-out infinite;
   }
   .bubble {
     position: relative; width: max-content; max-width: min(440px, calc(100vw - 32px)); min-width: 88px;
-    padding: 7px 14px 8px; border-radius: 12px;
+    padding: 8px 16px 9px; border-radius: 12px;
     background: var(--bubble-bg);
     box-shadow: var(--bubble-shadow);
-    color: var(--bubble-text); font-size: 13px; line-height: 1.45; text-align: center;
+    color: var(--bubble-text); font-size: 15px; line-height: 1.5; text-align: center;
   }
   .bubble::before {
     content: ""; position: absolute; top: -4px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px;
@@ -336,10 +343,14 @@ export function overlayHtml(): string {
     0%, 100% { opacity: 0.38; transform: scale(0.92); }
     50% { opacity: 0.96; transform: scale(1.075); }
   }
-  @keyframes sx-rim-spin { to { transform: rotate(360deg); } }
   @keyframes sx-orbit-breathe {
     0%, 100% { opacity: 0.52; transform: scale(0.95); }
     50% { opacity: 1; transform: scale(1.055); }
+  }
+  @keyframes sx-light-spin { to { transform: rotate(360deg); } }
+  @keyframes sx-light-breathe {
+    0%, 100% { opacity: 0.46; }
+    50% { opacity: 1; }
   }
   @keyframes sx-bubble { from { opacity: 0.35; transform: translateY(-3px) scale(0.98); } to { opacity: 1; transform: none; } }
 </style>
@@ -348,14 +359,11 @@ export function overlayHtml(): string {
   <div class="hud" role="status" aria-live="polite">
     <div class="mark" aria-hidden="true">
       <span class="halo"></span>
+      <span class="light-spill"></span>
       <span class="badge">
+        <span class="light-inner"></span>
         <svg class="emblem" viewBox="0 0 72 72" fill="none" aria-hidden="true">
           <defs>
-            <radialGradient id="sx-bg" cx="34%" cy="26%" r="82%">
-              <stop offset="0" stop-color="#3b4558" />
-              <stop offset="0.55" stop-color="#161b25" />
-              <stop offset="1" stop-color="#080a10" />
-            </radialGradient>
             <linearGradient id="sx-rim" x1="9" y1="7" x2="63" y2="65" gradientUnits="userSpaceOnUse">
               <stop stop-color="#ffffff" stop-opacity="0.28" />
               <stop offset="0.48" stop-color="#a9c8ff" stop-opacity="0.12" />
@@ -372,7 +380,7 @@ export function overlayHtml(): string {
               <stop offset="1" stop-color="#b8ccff" />
             </linearGradient>
           </defs>
-          <circle cx="36" cy="36" r="33.25" fill="url(#sx-bg)" stroke="url(#sx-rim)" stroke-width="1.5" />
+          <circle cx="36" cy="36" r="33.25" fill="none" stroke="url(#sx-rim)" stroke-width="1.5" />
           <circle cx="36" cy="36" r="29.75" fill="none" stroke="rgba(255,255,255,0.065)" stroke-width="0.85" />
           <g class="orbit">
             <g transform="rotate(-15 36 36)" stroke="url(#sx-orbit)" stroke-width="2.6" stroke-linecap="round">
@@ -386,8 +394,6 @@ export function overlayHtml(): string {
             <path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.438l-1.58 6.124a.5.5 0 0 1-.947.063z" fill="url(#sx-pointer)" />
           </g>
         </svg>
-        <span class="rim-inner"></span>
-        <span class="rim-glow"></span>
         <span class="rim-light"></span>
       </span>
     </div>

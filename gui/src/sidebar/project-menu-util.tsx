@@ -1,7 +1,9 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WorkspaceRow } from '../connection';
-import { isDefaultWorkspaceRow, loadStoredMap, persistCappedMap, relTime, shortLocalTime } from '../ui-util';
+import { isDefaultWorkspaceRow, loadStoredMap, persistCappedMap, shortLocalTime } from '../ui-util';
+import { LiveTime } from '../components/live-time';
 import { msg } from '../i18n';
 import { readUsageStats } from '../usage-stats';
 import { useSessionInfoCards } from '../session-info-cards';
@@ -140,9 +142,12 @@ export function stampSeen(
   return conn.saveAppSeen(seen).then(() => undefined, () => undefined);
 }
 
-/** G14.115 RECENTS 分页显形:默认 10 条(约近 3 天窗),「显示更多」步进 10,上限=全量;收起复位 */
+/** G14.115 RECENTS 分页显形:默认 10 条(约近 3 天窗),「显示更多」每次 +5、可连续点至全量;折叠复位 */
 export const RECENT_VISIBLE_DEFAULT = 10;
-export const RECENT_VISIBLE_STEP = 10;
+export const RECENT_VISIBLE_STEP = 5;
+
+/** 左栏滚动区上下边缘渐隐判定（纯函数，与工具/思考内滚、对话底缘共用 scrollFadeOf 单点） */
+export { scrollFadeOf as sideScrollFadeOf } from '../scroll-fade';
 
 /** 会话统计行(G14.17 回溯面):旁车 meta 有几段拼几段——轮/步/建档时刻;RECENTS 与搜索行
  *  tooltip 消费,空 meta 返回 ''(行 tooltip 退化为标题+id)。结构面签名(轮/步/建档时刻,
@@ -412,12 +417,15 @@ export function SessionRow(props: {
   readonly labelSub?: string;
   readonly info: SessionRowInfo;
   readonly updatedAt: number;
+  /** 运行中本轮开始时刻（daemon 行 runStartedAt）：运行态计时锚点；缺席回落 updatedAt */
+  readonly runStartedAt?: number;
   readonly active: boolean;
   readonly running: boolean;
   /** 会话待确认(主菜单「?」图标):运行中遇 ask/approval 挂起,转圈换 ? 图标 */
   readonly awaiting?: boolean;
   /** 定时任务执行会话:相对时间左侧挂钟面图标,与定时任务入口同件 */
   readonly scheduled?: boolean;
+  /** 目标摘要（/goal 目标模式；列表行只带紧凑摘要） */
   readonly unseen: boolean;
   readonly busy: boolean;
   readonly onOpen: () => void;
@@ -440,7 +448,7 @@ export function SessionRow(props: {
         <CircleHelp size={16} strokeWidth={1.75} />
       </span>
     ) : props.running ? (
-      <span className="sx-session-dot running" />
+      <span className="sx-session-dot running"><RunSpinner /></span>
     ) : props.unseen && !props.active ? (
       // 当前打开的会话恒已读(「处于当前会话,到自动已读」):active 行不亮
       // 蓝点——后台 markSeen effect 异步补戳,渲染层此守卫兜即时态(新活动帧落到补戳间隙不闪点)
@@ -594,7 +602,7 @@ export function SessionRow(props: {
             <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
           </span>
         )}
-        {relTime(props.updatedAt)}
+        <LiveTime ts={props.running && props.runStartedAt !== undefined ? props.runStartedAt : props.updatedAt} />
       </span>
       <span className="session-row-actions">
         <ArchiveConfirmButton

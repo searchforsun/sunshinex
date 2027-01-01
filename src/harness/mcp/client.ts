@@ -7,11 +7,68 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { ToolRegistry, CodedToolError, RegisteredTool } from '../tools';
-import { ExecResult, JsonSchema, McpServerConfig, ToolCategory, ToolInput } from '../../types';
+import { ExecResult, JsonSchema, McpServerConfig, McpUiResourceMeta, ToolCategory, ToolInput, ToolUiRef } from '../../types';
 import { MAX_IMAGES } from '../../images';
 import { isHostedServer } from '../plugin-host';
 
 const DEFAULT_CALL_TIMEOUT_MS = 30_000;
+const MCP_UI_MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
+const MCP_UI_RESOURCE_CACHE_CAP = 64;
+
+export interface McpUiResource extends McpUiResourceMeta {
+  uri: string;
+  mimeType: string;
+  html: string;
+}
+
+export interface ReadMcpResourceResult {
+  ok: boolean;
+  value?: McpUiResource;
+  error?: { code: string; message: string };
+}
+
+function stringArrOf(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out = raw.filter((x): x is string => typeof x === 'string' && x !== '');
+  return out.length > 0 ? out : undefined;
+}
+
+function parseToolUiMeta(server: string, raw: unknown): ToolUiRef | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const ui = (raw as { ui?: unknown }).ui;
+  if (typeof ui !== 'object' || ui === null || Array.isArray(ui)) return undefined;
+  const uri = (ui as { resourceUri?: unknown }).resourceUri;
+  if (typeof uri !== 'string' || !uri.startsWith('ui://')) return undefined;
+  return { server, resourceUri: uri };
+}
+
+function parseMcpUiMeta(raw: unknown): McpUiResourceMeta {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  const meta = raw as Record<string, unknown>;
+  const out: McpUiResourceMeta = {};
+  const csp = meta.csp;
+  if (typeof csp === 'object' && csp !== null && !Array.isArray(csp)) {
+    const c = csp as Record<string, unknown>;
+    const parsed = {
+      ...(stringArrOf(c.connectDomains) !== undefined ? { connectDomains: stringArrOf(c.connectDomains) } : {}),
+      ...(stringArrOf(c.resourceDomains) !== undefined ? { resourceDomains: stringArrOf(c.resourceDomains) } : {}),
+      ...(stringArrOf(c.frameDomains) !== undefined ? { frameDomains: stringArrOf(c.frameDomains) } : {}),
+      ...(stringArrOf(c.baseUriDomains) !== undefined ? { baseUriDomains: stringArrOf(c.baseUriDomains) } : {}),
+    };
+    if (Object.keys(parsed).length > 0) out.csp = parsed;
+  }
+  if (typeof meta.permissions === 'object' && meta.permissions !== null && !Array.isArray(meta.permissions)) {
+    out.permissions = meta.permissions as Record<string, unknown>;
+  }
+  const ps = meta.preferredSize;
+  if (typeof ps === 'object' && ps !== null && !Array.isArray(ps)) {
+    const p = ps as { width?: unknown; height?: unknown };
+    const width = typeof p.width === 'number' && Number.isFinite(p.width) && p.width > 0 ? p.width : undefined;
+    const height = typeof p.height === 'number' && Number.isFinite(p.height) && p.height > 0 ? p.height : undefined;
+    if (width !== undefined || height !== undefined) out.preferredSize = { ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) };
+  }
+  return out;
+}
 /** 装配期单台 MCP 连接预算:插件/服务启动慢或挂住时不拖住发送(实测浏览器插件故障时每轮卡 10s+);
  *  超时即本轮先不带它的工具,连接在后台继续,连上后工具补注册(注册表实时,后续步骤可见) */
 const MCP_CONNECT_BUDGET_MS = 3_000;
@@ -240,6 +297,9 @@ export class McpHost {
   private failedNames = new Set<string>();
   /** close 后到达的后台连接须就地关闭(不得复活已收口的 host) */
   private closed = false;
+  /** 工具 UI 元数据（_meta.ui.resourceUri）——只作 tool-result payload.ui，不进工具描述/模型提示词 */
+  private readonly toolUi = new Map<string, ToolUiRef>();
+  private readonly resourceCache = new Map<string, McpUiResource>();
 
   constructor(
     private servers: McpServerConfig[],
@@ -349,17 +409,76 @@ export class McpHost {
   }
 
   /** 清单拉取后逐工具注册（disabledTools 短名过滤），返回注册数（装配面报数与重连面覆盖注册共用） */
-  private registerListedTools(server: string, listed: { tools: Array<{ name: string; description?: string; inputSchema?: unknown }> }): number {
+  private registerListedTools(server: string, listed: { tools: Array<{ name: string; description?: string; inputSchema?: unknown; _meta?: unknown }> }): number {
     let registered = 0;
     const disabled = new Set(this.servers.find((s) => s.name === server)?.disabledTools ?? []);
     for (const t of listed.tools) {
       if (disabled.has(t.name)) continue; // 逐工具停用（短名过滤）：装配期不注册即模型不可见
+      const uiMeta = parseToolUiMeta(server, t._meta);
+      if (uiMeta !== undefined) this.toolUi.set(`${server}\u0000${t.name}`, uiMeta);
+      else this.toolUi.delete(`${server}\u0000${t.name}`);
       const spec = this.makeTool(server, t.name, { description: t.description, inputSchema: t.inputSchema });
       this.registry.register(spec);
       this.registeredNames.add(spec.name); // 收口账：close 撤牌名单（名字取自 spec.name，单源免漂移）
       registered += 1;
     }
     return registered;
+  }
+
+  /** 读取 MCP UI 资源（resources/read；仅 ui://、text/html；≤2MB；LRU 缓存）。 */
+  async readUiResource(server: string, uri: string): Promise<ReadMcpResourceResult> {
+    if (!uri.startsWith('ui://')) return { ok: false, error: { code: 'INVALID_ARG', message: 'MCP UI resource uri must start with ui://' } };
+    const key = `${server}\u0000${uri}`;
+    const cached = this.resourceCache.get(key);
+    if (cached !== undefined) {
+      this.resourceCache.delete(key);
+      this.resourceCache.set(key, cached);
+      return { ok: true, value: cached };
+    }
+    const conn = this.conns.get(server);
+    if (conn === undefined) {
+      return { ok: false, error: { code: 'MCP_SERVER_NOT_CONNECTED', message: `MCP server not connected: ${server}` } };
+    }
+    try {
+      const timeoutMs = this.opts.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS;
+      const res = (await withTimeout(
+        conn.client.readResource({ uri }),
+        timeoutMs,
+        'MCP_TIMEOUT',
+        `MCP resources/read timed out (${timeoutMs}ms): ${uri}`,
+      )) as { contents?: unknown };
+      const contents = Array.isArray(res.contents) ? res.contents : [];
+      const item = contents.find((c): c is Record<string, unknown> => typeof c === 'object' && c !== null && (c as { uri?: unknown }).uri === uri)
+        ?? (typeof contents[0] === 'object' && contents[0] !== null ? (contents[0] as Record<string, unknown>) : undefined);
+      if (item === undefined) return { ok: false, error: { code: 'MCP_RESOURCE_NOT_FOUND', message: `MCP resource not found: ${uri}` } };
+      const mimeType = typeof item.mimeType === 'string' ? item.mimeType : '';
+      if (!mimeType.toLowerCase().startsWith('text/html')) {
+        return { ok: false, error: { code: 'MCP_UI_UNSUPPORTED_MIME', message: `Unsupported MCP UI resource mimeType: ${mimeType || '(missing)'}` } };
+      }
+      let html: string;
+      if (typeof item.text === 'string') html = item.text;
+      else if (typeof item.blob === 'string') html = Buffer.from(item.blob, 'base64').toString('utf8');
+      else html = '';
+      if (Buffer.byteLength(html, 'utf8') > MCP_UI_MAX_RESOURCE_BYTES) {
+        return { ok: false, error: { code: 'MCP_RESOURCE_TOO_LARGE', message: `MCP UI resource exceeds ${MCP_UI_MAX_RESOURCE_BYTES} bytes` } };
+      }
+      const value: McpUiResource = {
+        uri: typeof item.uri === 'string' && item.uri !== '' ? item.uri : uri,
+        mimeType,
+        html,
+        ...parseMcpUiMeta(item._meta ?? item.meta),
+      };
+      this.resourceCache.set(key, value);
+      while (this.resourceCache.size > MCP_UI_RESOURCE_CACHE_CAP) {
+        const oldest = this.resourceCache.keys().next().value;
+        if (oldest === undefined) break;
+        this.resourceCache.delete(oldest);
+      }
+      return { ok: true, value };
+    } catch (e) {
+      if (e instanceof CodedToolError) return { ok: false, error: { code: e.code, message: e.message } };
+      return { ok: false, error: { code: 'MCP_RESOURCE_READ_FAILED', message: errMsg(e) } };
+    }
   }
 
   /** 逐服务器连接并注册工具：单台失败只损失该服务器工具（降级语义），失败收进警告单返回、不中断其余服务器装配。
@@ -447,6 +566,8 @@ export class McpHost {
     // guard 名单却仍放行，模型调用必败且死相难查
     for (const name of this.registeredNames) this.registry.unregister(name);
     this.registeredNames.clear();
+    this.toolUi.clear();
+    this.resourceCache.clear();
     for (const { client, transport } of this.conns.values()) {
       // pid 须在 client.close() 之前捕获：SDK close() 内部先置空 _process 再 kill，之后 pid getter 恒 null
       const pid = pidOf(transport);
@@ -492,7 +613,9 @@ export class McpHost {
               'MCP_TIMEOUT',
               `MCP call timed out (${timeoutMs}ms): ${fqName}`,
             );
-            return execResultFromMcp(fqName, res);
+            const out = execResultFromMcp(fqName, res);
+            const ui = this.toolUi.get(`${server}\u0000${toolName}`);
+            return ui !== undefined ? { ...out, ui } : out;
           } catch (e) {
             if (!isBrokenConnectionError(e)) throw e; // 非断链如实原抛——超时穷尽后仍报 MCP_TIMEOUT,不误标 server unreachable
             if (attempts >= 2) {

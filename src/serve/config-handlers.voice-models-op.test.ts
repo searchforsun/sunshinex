@@ -64,7 +64,7 @@ test('add → update（apiKey 三态）→ setEnabled → remove 全链落盘 + 
 
     // GET /settings 回显：entries/apiKeyPresent/activeStream/activeBatch
     const get = fakeIo(null);
-    handleSettingsGet(get.io, dummyReq('/settings'), dummyRes);
+    await handleSettingsGet(get.io, dummyReq('/settings'), dummyRes);
     const vm = get.sends[0]!.body['voiceModels'] as {
       entries: Array<Record<string, unknown>>;
       activeBatch: string | null;
@@ -82,7 +82,7 @@ test('add → update（apiKey 三态）→ setEnabled → remove 全链落盘 + 
     await handleVoiceModelsOp(addBatch.io, {} as Parameters<typeof handleVoiceModelsOp>[1], dummyRes);
     assert.equal(addBatch.sends[0]!.status, 200);
     const get2 = fakeIo(null);
-    handleSettingsGet(get2.io, dummyReq('/settings'), dummyRes);
+    await handleSettingsGet(get2.io, dummyReq('/settings'), dummyRes);
     const vm2 = get2.sends[0]!.body['voiceModels'] as { activeBatch: string | null; activeStream: string | null };
     assert.equal(vm2.activeBatch, 'glm');
     assert.equal(vm2.activeStream, 'rt');
@@ -102,7 +102,7 @@ test('add → update（apiKey 三态）→ setEnabled → remove 全链落盘 + 
     const disable = fakeIo({ op: 'setEnabled', scope: 'global', name: 'rt', enabled: false });
     await handleVoiceModelsOp(disable.io, {} as Parameters<typeof handleVoiceModelsOp>[1], dummyRes);
     const get3 = fakeIo(null);
-    handleSettingsGet(get3.io, dummyReq('/settings'), dummyRes);
+    await handleSettingsGet(get3.io, dummyReq('/settings'), dummyRes);
     assert.equal((get3.sends[0]!.body['voiceModels'] as { activeStream: string | null }).activeStream, null);
 
     // remove → 数组空

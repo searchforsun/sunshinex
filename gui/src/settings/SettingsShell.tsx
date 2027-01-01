@@ -352,9 +352,22 @@ export function SettingsShell({ conn, root, onBack, requestedPane, onCreateInCha
         // 两态经 onScopeChange 同步本壳
         return <SkillsPane key="skills" conn={conn} scopeConn={conn} title={msg('settings.nav.skills')} onScopeChange={onTargetChange} refreshTick={refreshTick.skills} onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('skills') : undefined} />;
       case 'permissions':
-        // 权限页入目标选择器形态(2026-12-21):root/scopeConn/onScopeChange 同资源页换发——
-        // 项目区随下拉目标读写(root='' 全局态项目列按 pane 既有 canWrite 退只读)
-        return <PermissionsPane key="permissions" conn={conn} root={targetRoot} title={msg('settings.nav.permissions')} scope={scope} scopeConn={conn} onScopeChange={onTargetChange} refreshTick={refreshTick.permissions} />;
+        // 安全与权限页(2026-12-31 整合安全围栏):root/scopeConn/onScopeChange 同资源页换发——
+        // 项目区随下拉目标读写(root='' 全局态项目列按 pane 既有 canWrite 退只读);
+        // 「在会话中定制」钮与其它资源页同链,目标=security-creator 内置技能
+        return (
+          <PermissionsPane
+            key="permissions"
+            conn={conn}
+            root={targetRoot}
+            title={msg('settings.nav.permissions')}
+            scope={scope}
+            scopeConn={conn}
+            onScopeChange={onTargetChange}
+            refreshTick={refreshTick.permissions}
+            onCreateInChat={onCreateInChat !== undefined ? () => onCreateInChat('permissions') : undefined}
+          />
+        );
       case 'shortcuts':
         // 快捷键说明页(纯静态文档面,无连接面/读写)
         return <ShortcutsPane key="shortcuts" />;

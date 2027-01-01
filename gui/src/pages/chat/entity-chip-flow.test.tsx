@@ -8,6 +8,8 @@ import {
   ENTITY_DRAG_MIME,
   EntityOpenerContext,
   mintEntityToken,
+  rebuildEntityTokens,
+  registerSessionMetaHint,
   serializeEntityDrag,
   setEntityOpenHandler,
   setKnownSlashCommands,
@@ -37,7 +39,7 @@ describe('entity chip rendering & interactions', () => {
       '团队 [攻关队](team:team_1)，',
       '后台命令 [跑测试](bg:task_bg1)，',
       '团队任务 [修测试](board:t7)，',
-      '原始记录 [sess_f58….jsonl](D:/MyWorkStation/sunshinex/projects/p/data/sessions/sess_raw1.jsonl) 与 [app.ts](./src/app.ts)。',
+      '原始记录 [sess_f58....jsonl](D:/MyWorkStation/sunshinex/projects/p/data/sessions/sess_raw1.jsonl) 与 [app.ts](./src/app.ts)。',
     ].join(' ');
 
     const { container } = render(
@@ -309,5 +311,125 @@ describe('entity chip rendering & interactions', () => {
     expect([...entityRows].map((el) => el.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']); // 全局游标落首行
     fireEvent.click(entityRows[0]!);
     expect(onPickEntity).toHaveBeenCalledWith(rows[0]);
+  });
+});
+
+describe('实体链接原始协议字段不外露（自动链接/标签=目标）', () => {
+  it('autolink 与 [target](target) 芯片显示回退名而非 session:/team: 原始字段', async () => {
+    const { container } = render(
+      <ReactMarkdown
+        remarkPlugins={MD_REMARK_PLUGINS}
+        rehypePlugins={MD_REHYPE_PLUGINS}
+        urlTransform={keepUrl}
+        components={buildMdComponents(() => undefined)}
+      >
+        {'<session:sess_auto1> <team:team_auto2> [skill:sunshinex:bro](skill:sunshinex:bro) <cmd:status>'}
+      </ReactMarkdown>,
+    );
+    const chips = [...container.querySelectorAll('.entity-link')];
+    expect(chips.length).toBe(4);
+    const texts = chips.map((c) => c.textContent ?? '');
+    expect(texts).toEqual(['sess_auto1', 'team_auto2', 'bro', 'status']);
+    for (const t of texts) {
+      expect(t).not.toContain('session:');
+      expect(t).not.toContain('team:');
+      expect(t).not.toContain('skill:');
+      expect(t).not.toContain('cmd:');
+      expect(t).not.toContain('sunshinex:');
+    }
+  });
+
+  it('元信息标题存在时 autolink 优先用标题', () => {
+    registerSessionMetaHint('sess_auto9', { title: '架构复盘' });
+    const { container } = render(
+      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
+        {'<session:sess_auto9>'}
+      </ReactMarkdown>,
+    );
+    expect(container.querySelector('.entity-link')?.textContent).toBe('架构复盘');
+  });
+});
+
+describe('实体链接原始协议字段不外露（自动链接/标签=目标）', () => {
+  it('编辑回填 rebuildEntityTokens 对 [session:id](session:id) 落短名 token，不把原始协议字段当显示名', () => {
+    const ledger = new Map<string, EntityRef>();
+    const folded = rebuildEntityTokens('看 [session:sess_raw2](session:sess_raw2)', ledger);
+    expect(folded).toContain('sess_raw2');
+    expect(folded).not.toContain('session:');
+    expect([...ledger.values()][0]).toMatchObject({ kind: 'session', id: 'sess_raw2' });
+    expect([...ledger.values()][0]!.label).not.toContain('session:');
+  });
+});
+
+describe('未知协议/原始目标标签不外露字段', () => {
+  it('未知 scheme 链接显示标签;原始路径标签文件 chip 显示末段文件名', () => {
+    const { container } = render(
+      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
+        {'[查看节点](node:abc) 与 [D:/a/b.txt](D:/a/b.txt)'}
+      </ReactMarkdown>,
+    );
+    const chips = [...container.querySelectorAll('.file-link')];
+    expect(chips.map((c) => c.textContent)).toEqual(['查看节点', 'b.txt']);
+    expect(container.textContent).not.toContain('node:abc');
+  });
+
+  it('标签=未知协议目标时也取末段名；用户气泡原始路径/协议标签不裸显', () => {
+    const { container } = render(
+      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
+        {'[node:xyz](node:xyz) [obsidian://open?vault=notes](obsidian://open?vault=notes)'}
+      </ReactMarkdown>,
+    );
+    expect([...container.querySelectorAll('.file-link')].map((c) => c.textContent)).toEqual(['xyz', 'open']);
+    expect(container.textContent).not.toContain('node:xyz');
+    expect(container.textContent).not.toContain('obsidian:');
+    const bubble = render(
+      <div>{renderMentionSpans('[D:/a/my file.md](D:/a/my%20file.md) [foo:bar](foo:bar) [session:sess_raw](session:sess_raw)')}</div>,
+    );
+    const chips = [...bubble.container.querySelectorAll('.hn-mdlink, .entity-link')];
+    expect(chips.map((c) => c.textContent)).toEqual(['my file.md', 'bar', 'sess_raw']);
+    expect(bubble.container.textContent).not.toContain('foo:bar');
+    expect(bubble.container.textContent).not.toContain('session:');
+  });
+});
+
+describe('命令实体气泡/队列面图标芯片(2026-12-27 用户复裁定「系统命令 chip 渲染成图标」——纯文本态退役)', () => {
+  // 服务端命令行落档 mdlink 形态与 ⟦token⟧ 队列/退回形态在气泡/队列面统一 EntityLinkChip 图标芯片
+  // (⌘ 图标+名称);手打斜杠 token 臂同渲 14px 内联图标+词;输入框高亮层 cmd 实体=/ 字形透明占位+
+  // 14px 绝对图标(去 / 渲染成图标);模型输出 md 芯片照旧
+  it('mdlink 与 ⟦token⟧ 两形态均渲染图标芯片(⌘ 图标在座),气泡/队列两态同构', () => {
+    const bubble = render(<div>{renderMentionSpans('[status](cmd:status)')}</div>);
+    const chip = bubble.container.querySelector('.entity-link');
+    expect(chip).not.toBeNull(); // 图标芯片(mdlink 臂直出芯片,兄弟节点)
+    expect(chip?.querySelector('.entity-chip-ico')).not.toBeNull(); // ⌘ 图标(EntityChipIcon cmd)
+    expect(chip?.textContent).toContain('status');
+    const ledger = new Map<string, EntityRef>();
+    const tok = mintEntityToken({ kind: 'cmd', id: 'status', label: 'status' }, '', ledger);
+    const queued = render(<div>{renderMentionSpans(tok, undefined, undefined, undefined, false, null, ledger)}</div>);
+    expect(queued.container.querySelector('.entity-link .entity-chip-ico')).not.toBeNull();
+  });
+
+  it('手打斜杠 token(带参)气泡=14px 内联图标+词;输入框=/ 字形透明占位+14px 绝对图标(去 / 渲染成图标)', () => {
+    setKnownSlashCommands(['/goal', '/status'], []); // knownSlashKinds 注册(图标判型数据面)
+    const bubble = render(<div>{renderMentionSpans('/goal 把 src 下所有 .ts 文件的行数统计写入报告')}</div>);
+    const hn = bubble.container.querySelector('.hn-cmd');
+    expect(hn).not.toBeNull();
+    expect(hn?.querySelector('.hn-sym-ico svg')).not.toBeNull(); // 14px 内联图标
+    expect(hn?.textContent).toContain('goal');
+    const comp = render(
+      <div className="sx-composer-highlight">{renderMentionSpans('/status 查看状态', undefined, undefined, undefined, true)}</div>,
+    );
+    const abs = comp.container.querySelector('.hn-cmd.hn-ico-abs');
+    expect(abs).not.toBeNull();
+    expect(abs?.querySelector('.hn-sym-t-abs')).not.toBeNull(); // / 字形透明占位保 advance
+    expect(abs?.querySelector('.hn-sym-ico-abs svg')).not.toBeNull(); // 14px 绝对图标
+  });
+
+  it('模型输出 md(md-render 面)命令芯片照旧——图标芯片语言全消息面一致', () => {
+    const modelMd = render(
+      <ReactMarkdown remarkPlugins={MD_REMARK_PLUGINS} rehypePlugins={MD_REHYPE_PLUGINS} urlTransform={keepUrl} components={buildMdComponents(() => undefined)}>
+        {'<cmd:status>'}
+      </ReactMarkdown>,
+    );
+    expect(modelMd.container.querySelector('.entity-link')?.textContent).toBe('status');
   });
 });

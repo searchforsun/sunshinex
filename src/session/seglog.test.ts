@@ -27,7 +27,7 @@ function kernelEventsToRows(events: KernelEvent[]): Record<string, unknown>[] {
         continue;
       }
       if (e.open && (en.kind === 'assistant' || en.kind === 'thinking')) continue;
-      rows.push({ t: 'seg', kind: en.kind, md: en.md, ts: en.ts, seq: en.seq, ...(en.callId !== undefined ? { callId: en.callId } : {}), ...(en.name !== undefined ? { name: en.name } : {}), ...(en.input !== undefined ? { input: en.input } : {}), ...(en.seconds !== undefined ? { seconds: en.seconds } : {}) });
+      rows.push({ t: 'seg', kind: en.kind, md: en.md, ts: en.ts, seq: en.seq, ...(en.insert === true ? { insert: true } : {}), ...(en.callId !== undefined ? { callId: en.callId } : {}), ...(en.name !== undefined ? { name: en.name } : {}), ...(en.input !== undefined ? { input: en.input } : {}), ...(en.seconds !== undefined ? { seconds: en.seconds } : {}) });
       if (en.kind === 'tool' && en.result !== undefined) rows.push({ t: 'seg-update', seq: en.seq, ts: en.ts, result: en.result });
       continue;
     }
@@ -378,6 +378,30 @@ test('wake-schedule 行往返：逐字段恒等 + 同 id 末行为准（firedAt 
   assert.deepEqual(bad, []);
 });
 
+test('wake-schedule sessionOptions 往返：净化保留合法键、坏形状丢弃不炸读面', () => {
+  const rows: SegRowLike[] = [
+    { t: 'wake-schedule', id: 'sched-1', fireAt: 100, note: 'n', taskSpec: 'brief', sessionOptions: { model: 'm2', mode: 'plan', config: { thinking: true } } },
+    { t: 'wake-schedule', id: 'sched-2', fireAt: 101, note: 'n2', taskSpec: 'brief', sessionOptions: { model: 5 } },
+  ];
+  const got = reduceWakeScheduleRows(rows);
+  assert.deepEqual(got[0]!.sessionOptions, { model: 'm2', mode: 'plan', config: { thinking: true } });
+  assert.equal('sessionOptions' in got[1]!, false, '坏形状整体丢弃');
+});
+
+test('wake-schedule timeoutMs 往返：正整数毫秒保留（floor）、非法/非正丢弃', () => {
+  const rows: SegRowLike[] = [
+    { t: 'wake-schedule', id: 'sched-1', fireAt: 100, note: 'n', taskSpec: 'brief', timeoutMs: 60000 },
+    { t: 'wake-schedule', id: 'sched-2', fireAt: 101, note: 'n2', taskSpec: 'brief', timeoutMs: 0 },
+    { t: 'wake-schedule', id: 'sched-3', fireAt: 102, note: 'n3', taskSpec: 'brief', timeoutMs: 'fast' },
+    { t: 'wake-schedule', id: 'sched-4', fireAt: 103, note: 'n4', taskSpec: 'brief' },
+  ];
+  const got = reduceWakeScheduleRows(rows);
+  assert.equal(got[0]!.timeoutMs, 60000);
+  assert.equal('timeoutMs' in got[1]!, false, '0 丢弃');
+  assert.equal('timeoutMs' in got[2]!, false, '非数丢弃');
+  assert.equal('timeoutMs' in got[3]!, false, '缺席零字段');
+});
+
 test('旧档无 wake-schedule 行=行为不变：reduceWakeScheduleRows 空列 + reduceSegRows 忽略机制行', () => {
   assert.deepEqual(reduceWakeScheduleRows([]), []);
   // 机制行不入转录投影（reduceSegRows 忽略未知行型——防重复入转录）
@@ -453,4 +477,15 @@ test('旧档无 pending 行=行为不变：空视图 + reduceSegRows 忽略 pend
   ] as SegRowLike[]);
   assert.equal(entries.length, 1);
   assert.equal(entries[0]!.kind, 'user');
+});
+
+test('轮内插入标记 seg 行往返：kernelEventRows 携 insert，reduceSegRows 恢复；旧档缺字段不补', () => {
+  const entry: KernelEntry = { seq: 4, ts: 4444, kind: 'user', md: '运行中插入', insert: true };
+  const rows = kernelEventRows({ t: 'seg-open', entry, open: false });
+  const seg = rows.find((r) => r.t === 'seg') as { insert?: unknown } | undefined;
+  assert.equal(seg?.insert, true, '用户 seg 行携带 insert 标记');
+  const back = reduceSegRows(rows);
+  assert.equal(back[0]!.kind === 'user' && back[0]!.insert, true, '重放恢复 insert 标记');
+  const legacy = reduceSegRows([{ t: 'seg', kind: 'user', md: '旧档', ts: 1, seq: 2 }]);
+  assert.equal(legacy[0]!.kind === 'user' && legacy[0]!.insert, undefined, '旧档无字段不臆造插入标记');
 });

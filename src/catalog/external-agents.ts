@@ -13,6 +13,7 @@ import {
   EXTERNAL_AGENT_PRESETS,
   parseExternalAgentsAll,
   type ExternalDialect,
+  type ExternalTransport,
 } from '../config/external-agents';
 import { CatalogWriteError, finishCatalogWrite, readWritableDoc, settingsPathOf } from './io';
 
@@ -23,12 +24,14 @@ function externalWriteFile(): string {
 
 /* ---------- 写面：upsert/remove/setEnabled ---------- */
 
-/** upsert 输入面：可选字段按需（未提字段不动）；transport/enabled 不在 patch——transport 由 preset
- *  缺省或解析面归 'cli'，enabled 走 setExternalAgentEnabled 单点 */
+/** upsert 输入面：可选字段按需（未提字段不动）；enabled 不在 patch——enabled 走
+ *  setExternalAgentEnabled 单点。transport（P5 Task 12 增）：registry install 显式钉 'acp'
+ *  （无 preset 条目解析面缺省归 'cli'——不落显式键则 registry 装的条目永远到不了 acp 面） */
 export interface ExternalAgentPatch {
   preset?: string;
   name?: string;
   description?: string;
+  transport?: ExternalTransport;
   command?: string;
   args?: string[];
   env?: Record<string, string>;
@@ -36,6 +39,12 @@ export interface ExternalAgentPatch {
   approval?: 'ask' | 'deny' | 'allow';
   loginHint?: string;
   probeArgs?: string[];
+  /** 会话默认档位（仅 acp 传输消费；cli 条目无效果） */
+  model?: string;
+  mode?: string;
+  config?: Record<string, string | boolean>;
+  /** 登记来源元信息（registry 目录 id + 版本钉定） */
+  registry?: { id: string; version: string };
 }
 
 const asRecord = (v: unknown): Record<string, unknown> | undefined =>
@@ -88,6 +97,17 @@ function requiredEnvRecord(label: string, raw: unknown): Record<string, string> 
   return rec as Record<string, string>;
 }
 
+/** registry 取面：{id, version} 双非空串；坏形 → INVALID */
+function requiredRegistryRecord(label: string, raw: unknown): { id: string; version: string } {
+  const rec = asRecord(raw);
+  const id = rec !== undefined && typeof rec['id'] === 'string' ? rec['id'].trim() : '';
+  const version = rec !== undefined && typeof rec['version'] === 'string' ? rec['version'].trim() : '';
+  if (id === '' || version === '') {
+    throw new CatalogWriteError('INVALID', `externalAgents.${label} registry must be an object with non-empty string id and version`);
+  }
+  return { id, version };
+}
+
 /** patch 逐位校验 + 归一（仅产 patch 已提字段的归一值）；preset 在场须在预置表（表外名解析面跳条目，
  *  写面拒收——写进去的即装载零告警面） */
 function normalizePatchFields(label: string, patch: ExternalAgentPatch): ExternalAgentPatch {
@@ -101,6 +121,13 @@ function normalizePatchFields(label: string, patch: ExternalAgentPatch): Externa
   }
   if (patch.name !== undefined) out.name = requiredString(label, 'name', patch.name);
   if (patch.description !== undefined) out.description = requiredString(label, 'description', patch.description);
+  if (patch.transport !== undefined) {
+    const transports: ReadonlyArray<ExternalTransport> = ['cli', 'acp'];
+    if (!transports.includes(patch.transport)) {
+      throw new CatalogWriteError('INVALID', `externalAgents.${label} transport must be "cli" | "acp"`);
+    }
+    out.transport = patch.transport;
+  }
   if (patch.command !== undefined) out.command = requiredString(label, 'command', patch.command);
   if (patch.args !== undefined) out.args = requiredStringArray(label, 'args', patch.args);
   if (patch.env !== undefined) out.env = requiredEnvRecord(label, patch.env);
@@ -120,6 +147,16 @@ function normalizePatchFields(label: string, patch: ExternalAgentPatch): Externa
   }
   if (patch.loginHint !== undefined) out.loginHint = requiredString(label, 'loginHint', patch.loginHint);
   if (patch.probeArgs !== undefined) out.probeArgs = requiredStringArray(label, 'probeArgs', patch.probeArgs);
+  if (patch.model !== undefined) out.model = requiredString(label, 'model', patch.model);
+  if (patch.mode !== undefined) out.mode = requiredString(label, 'mode', patch.mode);
+  if (patch.config !== undefined) {
+    const rec = asRecord(patch.config);
+    if (rec === undefined || !Object.values(rec).every((v) => typeof v === 'string' || typeof v === 'boolean')) {
+      throw new CatalogWriteError('INVALID', `externalAgents.${label} config must be an object of string|boolean values`);
+    }
+    out.config = rec as Record<string, string | boolean>;
+  }
+  if (patch.registry !== undefined) out.registry = requiredRegistryRecord(label, patch.registry);
   return out;
 }
 
@@ -128,6 +165,7 @@ function applyPatchFields(target: Record<string, unknown>, norm: ExternalAgentPa
   if (norm.preset !== undefined) target['preset'] = norm.preset;
   if (norm.name !== undefined) target['name'] = norm.name;
   if (norm.description !== undefined) target['description'] = norm.description;
+  if (norm.transport !== undefined) target['transport'] = norm.transport;
   if (norm.command !== undefined) target['command'] = norm.command;
   if (norm.args !== undefined) target['args'] = norm.args;
   if (norm.env !== undefined) target['env'] = norm.env;
@@ -135,6 +173,10 @@ function applyPatchFields(target: Record<string, unknown>, norm: ExternalAgentPa
   if (norm.approval !== undefined) target['approval'] = norm.approval;
   if (norm.loginHint !== undefined) target['loginHint'] = norm.loginHint;
   if (norm.probeArgs !== undefined) target['probeArgs'] = norm.probeArgs;
+  if (norm.model !== undefined) target['model'] = norm.model;
+  if (norm.mode !== undefined) target['mode'] = norm.mode;
+  if (norm.config !== undefined) target['config'] = norm.config;
+  if (norm.registry !== undefined) target['registry'] = norm.registry;
 }
 
 /** 全数组同 id 唯一性扫描（spec §3.3 唯一内容校验）：同 id 重复 → INVALID（手编档坏形的拦截面——

@@ -10,8 +10,8 @@
 
 简体中文 · [English](README.en.md)
 
-[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.9-339933?logo=nodedotjs&logoColor=white)](docs/PLATFORM.md)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/PLATFORM.md)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.12-339933?logo=nodedotjs&logoColor=white)](docs/agents/PLATFORM.md)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D6?logo=windows95&logoColor=white)](docs/agents/PLATFORM.md)
 [![Release](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/searchforsun/sunshinex/releases/tag/v1.1.0)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](AGENTS.md)
 [![Tests](https://img.shields.io/badge/tests-4800%2B%20passing-4c1)](AGENTS.md)
@@ -57,7 +57,7 @@
 | **定时任务** | 到点自动派发；「每隔 N」周期；自然语言创建 |
 | **IM 通道** | 飞书 / Telegram 机器人双向收发与远程命令 |
 | **多 Agent 编排** | 任务板 + 审批门 + 长驻 teammate；崩溃可恢复 |
-| **外置智能体** | 任务整派外部 coding CLI/ACP agent（Codex、Claude Code、OpenCode 等七家预置）；续跑与安装探测 |
+| **外置智能体** | 任务整派外部 coding CLI/ACP agent（20 家预置：Codex、Claude Code、OpenCode 等 7 家本机 CLI + 13 家 npx ACP）；续跑与安装探测 |
 | **长任务可靠** | 验收修正环 + 消息排队 + resume / rewind / fork；Worktree 隔离 |
 | **生产级安全** | 权限三档 + 审批三态 + Landlock；隧道鉴权；SSH 指纹钉扎 |
 | **记忆与知识库** | 三级记忆 + 学习技能沉淀 + 向量检索 + 联网工具 |
@@ -139,17 +139,19 @@ sunshinex --mode=acceptEdits   # 权限模式（read-only / acceptEdits / full-a
 |------|------|
 | `docs/GOAL.md` | 目标形态定稿（定位 / 北极星 / 非目标） |
 | `docs/Arch-Plan.md` | 架构设计方案与分阶段规划 |
-| `docs/PLATFORM.md` | 平台兼容性与部署条件（三平台矩阵） |
+| `docs/agents/PLATFORM.md` | 平台兼容性与部署条件（三平台矩阵） |
 | `docs/ROADMAP.md` | 开发路线图 |
 | `docs/PLUGIN-DEV.md` | 插件开发指南 |
 | `docs/REMOTE-ACCESS-CUSTOM-DOMAIN.md` | 手机远程访问·自定义域名（Cloudflare 命名隧道）永久链接配置 |
-| `docs/RELEASE-DEPLOY.md` | 测试分层 · 联调 · 桌面端部署与重装 · 发版链 |
-| `docs/DEPS-LEDGER.md` | 依赖台账（收敛边界与回退预案） |
-| `docs/GUI-STYLE.md` | 交互面构建规范 · 组件选型登记 · GUI 风格铁律十条 |
-| `docs/REPO-MAP.md` | 仓库目录地图（全树逐目录职责） |
+| `docs/agents/RELEASE-DEPLOY.md` | 测试分层 · 联调 · 桌面端部署与重装 · 发版链 |
+| `docs/agents/DEPS-LEDGER.md` | 依赖台账（收敛边界与回退预案） |
+| `docs/agents/GUI-STYLE.md` | 交互面构建规范 · 组件选型登记 · GUI 风格铁律十条 |
+| `docs/agents/REPO-MAP.md` | 仓库目录地图（全树逐目录职责） |
+| `docs/agents/PREFIX-CACHE.md` | 前缀缓存完整上下文模型、不变量与验证细则 |
+| `docs/agents/RULE-ANCHORS.md` | 规则 ↔ 守卫锚点对照表与现行豁免登记 |
 | `docs/VERIFY-GUI.md` | GUI 验证手册（gui-verify CLI + 功能地图） |
 | `docs/REVIEW-PROTOCOL.md` | 对抗评审与盲测消融双协议（对抗评审四要件 · 盲测预注册与 promote/trim/reject） |
 | `MANUAL.md` | 使用手册（CLI + TUI：命令、快捷键、权限模式、配置全表） |
 | `MANUAL-GUI.md` | GUI 使用手册（桌面壳/浏览器） |
-| `AGENTS.md` | AI 协作规范（目录主干树+全树指针 docs/REPO-MAP.md / 编码规范 / 架构约定） |
+| `AGENTS.md` | AI 协作规范（目录主干树+全树指针 docs/agents/REPO-MAP.md / 编码规范 / 架构约定） |
 | `CLAUDE.md` | 一行垫片（@AGENTS.md；兼容仅认 CLAUDE.md 的环境） |

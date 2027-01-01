@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { Select } from '../components/controls';
 import { Switch } from './components';
-import { describe, getLanguage, msg } from '../i18n';
+import { describe, getLanguage, msg, t } from '../i18n';
 import { applyTheme, currentTheme, readThemePref, watchSystemTheme, watchThemeChange } from '../theme';
 import type { ThemePref } from '../theme';
 import { applyZoom, readZoomPref } from '../ui-zoom';
@@ -23,8 +23,12 @@ import { applyConciseMode, readConciseMode } from '../concise-mode';
 import { applyDeveloperMode, readDeveloperMode } from '../developer-mode';
 import { applyChangeCards, readChangeCards } from '../change-cards';
 import { applySessionInfoCards, readSessionInfoCards } from '../session-info-cards';
+import { applyComposerSuggestion, readComposerSuggestion } from '../composer-suggestion';
 import type { Palette } from '../palette';
 import { APP_BG_EVENT, APP_BG_PRESETS, appBgImageFor, fileToBackgroundDataUrl, readAppBgCustom, readAppBgOpacity, readAppBgPreset, setAppBgCustom, setAppBgOpacity, setAppBgPreset } from '../app-background';
+import { SPINNER_PRESETS, SPINNER_PRESET_EVENT, applySpinnerPreset, readSpinnerPreset } from '../spinner-preset';
+import type { SpinnerPreset } from '../spinner-preset';
+import { RunSpinner } from '../components/run-spinner';
 
 /** 外观特例行族(SettingsForm 外提,D62 批J):外观/配色/放缩/字体预设/字号/暗色面/用量统计/
  *  简洁模式/界面模式/开发者模式十二枚行组件+配色剪影+选中勾——GUI 本地偏好行,非 settings 键;
@@ -376,6 +380,43 @@ function AppBackgroundRow(): JSX.Element {
   );
 }
 
+/** 运行中样式行：全局运行/加载指示器动画预设（方格样张各自独立演示，点击即选中） */
+function SpinnerRow(): JSX.Element {
+  const [pref, setPref] = useState<SpinnerPreset>(readSpinnerPreset);
+  useEffect(() => {
+    const sync = (): void => setPref(readSpinnerPreset());
+    window.addEventListener(SPINNER_PRESET_EVENT, sync);
+    return () => window.removeEventListener(SPINNER_PRESET_EVENT, sync);
+  }, []);
+  return (
+    <div className="sx-setting-row sx-spinner-row" data-setting-key="spinner">
+      <div className="sx-setting-main">
+        <div className="sx-setting-title"><span className="sx-setting-label">{t('Running indicator', '运行中样式')}</span></div>
+        <p className="sx-setting-desc">{t('Animation shown for running tasks and sessions.', '任务与会话运行中状态显示的动画样式。')}</p>
+      </div>
+      <div className="sx-spinner-tiles" role="group" aria-label="Running indicator">
+        {SPINNER_PRESETS.map((p) => {
+          const name = t(p.name.en, p.name.zh);
+          const active = pref === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={`sx-spinner-tile${active ? ' active' : ''}`}
+              aria-label={name}
+              aria-pressed={active}
+              data-spinner-option={p.id}
+              onClick={() => applySpinnerPreset(p.id)}
+            >
+              <RunSpinner preset={p.id} />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** 外观主题行(GUI 本地偏好,非 settings 键;G9 三态持久,system 跟随系统) */
 function ThemeRow(): JSX.Element {
   const [pref, setPref] = useState<ThemePref>(readThemePref);
@@ -556,6 +597,16 @@ const SessionInfoCardsRow = (): JSX.Element => (
     apply={applySessionInfoCards}
   />
 );
+/** 输入框上下文建议行(设置页功能组):关=不请求、不显示空输入建议 ghost 与 Tab 提示 */
+const ComposerSuggestionRow = (): JSX.Element => (
+  <DarkSurfaceRow
+    label={t('Input suggestions', '输入建议')}
+    desc={t('Suggest a follow-up in the empty composer after a reply ends. Press Tab to accept.', '回复结束后输入框为空时，根据上下文流式提示下一句；按 Tab 接受。')}
+    aria="input suggestions"
+    read={readComposerSuggestion}
+    apply={applyComposerSuggestion}
+  />
+);
 /** 开发者模式行(「一个开关控制」):关=C 端简洁界面
  *  (隐藏终端/高级设置/工程详情类入口);开=完整工程能力。持久经 developer-mode.ts */
 const DeveloperModeRow = (): JSX.Element => (
@@ -569,7 +620,7 @@ const DeveloperModeRow = (): JSX.Element => (
 );
 
 /** 简洁模式行(「设置页提供简洁模式」):两阶段正文之间的工具/思考段外面
- *  再加一层段级折叠——折叠头=交织双方形图标+类别动词总结(查阅了文件 · 运行了命令…,不带数量);
+ *  再加一层段级折叠——折叠头=交织双方形图标+类别动词总结(查阅了文件 · 运行了命令...,不带数量);
  *  运行中只显既有聚合行+当前运行行,跑完平滑并入;逃逸面=spawn/团队全家/ask/exit_plan/task_stop */
 const ConciseModeRow = (): JSX.Element => (
   <DarkSurfaceRow
@@ -634,6 +685,7 @@ export {
   ArtifactCardsRow,
   ChangeCardsRow,
   SessionInfoCardsRow,
+  ComposerSuggestionRow,
   CodeFontRow,
   CodeFontSizeRow,
   BubbleThemeRow,
@@ -645,6 +697,7 @@ export {
   FontSizeRow,
   PaletteRow,
   PaletteSilhouette,
+  SpinnerRow,
   ThemeRow,
   UiFontRow,
   UiModeRow,

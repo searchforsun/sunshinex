@@ -112,6 +112,8 @@ export interface ChatProps {
   members?: ReadonlyArray<{ name: string; busy: boolean; externalAgent?: string }>;
   /** G14.174 待办批次上抛(每批 todo_write 一卡:时间/关联轮次输入/条目;App 经 services 供待办页签) */
   onTodoBatches?: (batches: TodoBatch[]) => void;
+  /** /goal 目标记录上抛（目标页签数据源） */
+  onGoals?: (goals: import('../../../../src/types').GoalRun[]) => void;
   /** 成员转录 leader 链接定位信号(nonce 变更即滚动高亮):toLeader=该成员发来的消息气泡,
    *  fromLeader=leader 发出该消息的发送团队消息工具行 */
   leaderFocus?: { member: string; text: string; dir: 'toLeader' | 'fromLeader'; nonce: number } | null;
@@ -148,8 +150,9 @@ export interface ChatProps {
    *  「fork 显示点击点之上所有记录」:收轮次序位(turn=1-based,点击的
    *  run 在转录中的序),宿主按该轮锚点分档——新会话时间线=点击点之上全部记录 */
   onFork?: (turn: number) => void | Promise<unknown>;
-  /** G10 欢迎页接力:播种完成后提交的 welcome 目标(setWelcomeGoal 写入;提交即回调清位) */
-  pendingGoal?: { root: string; goal: string; images?: string[] };
+  /** G10 欢迎页/辅助对话首问接力:播种完成后提交的目标(提交即回调清位);
+   *  rawText=输入框原文(有则先留在输入框,直到用户气泡落屏才清空) */
+  pendingGoal?: { root: string; goal: string; images?: string[]; rawText?: string };
   onPendingGoalDone?: () => void;
   /** 会话所属工作区 root(G10 项目条显示;default 会话='default') */
   root?: string;
@@ -164,7 +167,7 @@ export interface ChatProps {
   menuClosed?: boolean;
   onToggleMenu?: () => void;
   /** G14.29 输入 /btw /side 拦截:开辅助对话旁路标签(不动 daemon 提交面) */
-  onSideChat?: () => void;
+  onSideChat?: (insert?: string, insertContent?: string, opts?: { autoSend?: boolean }) => void;
   /** G14.148 /memory(-rm) 拦截:开记忆标签(GUI 的删除面;daemon 命令通道不支持 TUI 交互多选) */
   onOpenMemory?: (focus?: string) => void;
   /** 学习技能页签:[skills] learned/updated 回显行点击打开(App 开 learned 页签) */

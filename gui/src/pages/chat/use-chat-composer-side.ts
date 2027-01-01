@@ -9,7 +9,7 @@ import { refContentConsume, refContentRegister, splitMentionTokens, tokenSpanAt 
  *  发送期口径)。@ 面板键链留宿主(第二十轮裁定不动)。 */
 export function useChatComposerSide(deps: {
   readonly pickRelRef: MutableRefObject<Map<string, string>>;
-  /** 元素/终端片段引用账本(token 全文⟦…⟧→全量内容;发送期 expandRefContents 展开) */
+  /** 元素/终端片段引用账本(token 全文⟦...⟧→全量内容;发送期 expandRefContents 展开) */
   readonly refContents: MutableRefObject<Map<string, string>>;
   readonly inputRef: MutableRefObject<HTMLTextAreaElement | null>;
   readonly setInput: Dispatch<SetStateAction<string>>;
@@ -36,7 +36,7 @@ useEffect(() => {
     if ((detail?.target ?? 'main') !== target) return;
     // side 广播作用域过滤(detail.sideId 缺=旧派发,不过滤)
     if (target === 'side' && detail?.sideId !== undefined && detail.sideId !== ownSessionId) return;
-    // 元素/终端片段引用:token 落输入框(⟦…⟧ 高亮芯片),全量内容入账本发送期展开;
+    // 元素/终端片段引用:token 落输入框(⟦...⟧ 高亮芯片),全量内容入账本发送期展开;
     // 同步写全局注册表(refContentRegistry)——气泡/队列等无账本 prop 的渲染面 hover 取数源
     if (detail !== undefined && detail.kind === 'ref' && typeof detail.token === 'string' && detail.token !== '' && typeof detail.content === 'string') {
       // 「侧栏文件/浏览器/终端添加到主对话时自动打开主对话」:主区被 [|]

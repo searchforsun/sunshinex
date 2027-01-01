@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { GuardDecision, SecurityGuard } from './guard';
-import { ProcessSandbox, sshProxyHelper } from './sandbox';
+import { ProcessSandbox, resolveIsolation, sshProxyHelper } from './sandbox';
 import { PATH_TOOL_NAMES, WRITE_TOOL_NAMES, READONLY_DENY } from './modes';
 import { matchAnyRule } from '../../config/permissions';
 import type { PermissionsConfig } from '../../config/permissions';
@@ -633,20 +633,24 @@ export class SafetyChain {
   }
 
   /** RuntimeSafetyGate 视图：exec 围栏包装（前台在 run 内联；registry 注入的 gate 即链实例，fork 克隆自动携带）。
-   *  平台分派（隔离路线 2 终审接线；红线裁定修订两轮 2026-12-21）：darwin 分支闸序——
-   *  ① networkPolicyEnabled() 前置：policy off 返回 null 不包裹（deny 形态 profile 含 deny network*，
-   *  包裹即全网络阻断，违反「policy off 与一期逐字节一致」红线）；② policy on → seatbeltWrap，
-   *  形态随档：full-access → 'open' file-only（零网络段=网络全开放——一期零削弱红线，低档反而更受限
-   *  即倒挂；文件围栏保留=landlock 对等），其余档 → 'deny' 一体形态（deny network* + 代理端口 loopback
-   *  放行正是 seatbeltProfile 现契约；端口箱缺席窗=fail-closed，装配面注已登记接受面）。
-   *  非 darwin = 既有 landlockWrap 路径逐字节不变（landlock 无网络段，不受本红线约束）。 */
+   *  生效后端由隔离口径单点解析（resolveIsolation 读取 isolation 设置并按真实探针判定，不可用诚实回落 host）：
+   *  - landlock → landlockWrap（Linux 内核文件写围栏，无网络段；sandbox 总闸/探测均在 wrap 内把关）；
+   *  - seatbelt → seatbeltWrap，网络形态随档：policy off 或 full-access → 'open' file-only（零网络段，网络行为
+   *    与未包裹逐字节一致——网络策略是独立 opt-in 总闸；文件围栏默认随 auto 生效与 landlock 对等），其余
+   *    （policy on 且非 full-access）→ 'deny' 一体形态（deny network* + 代理端口 loopback 放行；端口箱缺席
+   *    窗=fail-closed，装配面注已登记接受面）；full-access + policy on 亦 'open'（零削弱红线）；
+   *  - container/host 或隔离设置为 host → null（应用层安全链照常生效）。
+   *  隔离设置为显式后端但本机探测不可用时 resolveIsolation 已回落 host（不谎报围栏）。 */
   async execWrap(_cmd: string): Promise<ExecOpts['wrap'] | null> {
-    if (process.platform === 'darwin') {
-      if (!networkPolicyEnabled()) return null;
-      const networkMode = this.guard.mode === 'full-access' ? 'open' : 'deny';
-      return seatbeltWrap(this.landlockWritableRoots(), this.networkProxyPort.value, networkMode);
+    const isolation = await resolveIsolation();
+    const roots = this.landlockWritableRoots();
+    if (isolation === 'landlock') return landlockWrap(roots);
+    if (isolation === 'seatbelt') {
+      const policyOn = networkPolicyEnabled();
+      const networkMode = policyOn && this.guard.mode !== 'full-access' ? 'deny' : 'open';
+      return seatbeltWrap(roots, policyOn ? this.networkProxyPort.value : null, networkMode);
     }
-    return landlockWrap(this.landlockWritableRoots());
+    return null;
   }
 
   /** landlock 可写根（spec 5.4）：活动根/隔离根 ∪ 信任目录 ∪ 会话放行目录 ∪ ~/.sunshinex ∪ 数据目录 ∪ 系统临时目录 */

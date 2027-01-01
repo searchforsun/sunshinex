@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from 'react';
-import { msg } from './i18n';
+import { msg, t } from './i18n';
 import type { MessageKey } from './i18n';
 
 /**
@@ -24,53 +24,62 @@ export interface CmdItem {
 /** 内置命令描述词库键表(「+ / 也要 i18n」):en/zh 双面都在词库(cmd.desc.* 域),
  *  渲染期 msg() 按 **GUI** 语言求值,daemon 语言与描述面彻底解耦(单 zh 面会在英文 GUI 下
  *  回落 daemon 原文,出现英文命令×中文描述混排);unknown 命令回落 daemon 原文。
- *  键=去斜杠命令词,与 src/tui/slash-commands.ts 同源口径 */
-const CMD_DESC: Record<string, MessageKey> = {
-  help: 'cmd.desc.help',
+ *  键=去斜杠命令词,与 src/tui/slash-commands.ts 同源口径。
+ *  dev1 新增命令（scheduler/agent-team/swarm/teams/add-host）尚无词库键，保留 t(en,zh) 原文待补迁。 */
+const CMD_DESC: Record<string, MessageKey | [en: string, zh: string]> = {
+  // 功能面（做事）在前，系统面（查看/配置/面板）在后（2026-12-26 用户裁定）：
+  // 一句话用户向描述，零特殊符号（参数用法随命令名与输入即得，不在描述里复述）
   init: 'cmd.desc.init',
-  status: 'cmd.desc.status',
-  'terminal-setup': 'cmd.desc.terminal-setup',
-  tasks: 'cmd.desc.tasks',
-  skill: 'cmd.desc.skill',
+  goal: 'cmd.desc.goal',
+  plan: 'cmd.desc.plan',
+  scheduler: ['Create a scheduled task', '创建定时任务'],
+  'agent-team': ['Create an agent team', '创建智能体团队'],
+  swarm: ['Assemble a team and complete the task together', '组建团队协作完成任务'],
   new: 'cmd.desc.new',
   resume: 'cmd.desc.resume',
   rewind: 'cmd.desc.rewind',
   fork: 'cmd.desc.fork',
   btw: 'cmd.desc.btw',
   side: 'cmd.desc.side',
-  archive: 'cmd.desc.archive',
-  unarchive: 'cmd.desc.unarchive',
-  delete: 'cmd.desc.delete',
+  skill: 'cmd.desc.skill',
   compact: 'cmd.desc.compact',
+  'kb-index': 'cmd.desc.kb-index',
+  help: 'cmd.desc.help',
+  status: 'cmd.desc.status',
   context: 'cmd.desc.context',
-  plan: 'cmd.desc.plan',
-  goal: 'cmd.desc.goal',
+  tasks: 'cmd.desc.tasks',
   model: 'cmd.desc.model',
   'model-tier': 'cmd.desc.model-tier',
   'model-effort': 'cmd.desc.model-effort',
   mcp: 'cmd.desc.mcp',
   agents: 'cmd.desc.agents',
+  teams: ['Agent teams panel', '智能体团队面板'],
   plugins: 'cmd.desc.plugins',
   providers: 'cmd.desc.providers',
   'add-dir': 'cmd.desc.add-dir',
-  'kb-index': 'cmd.desc.kb-index',
+  'add-host': ['Allow a network host', '放行网络域名'],
+  'terminal-setup': 'cmd.desc.terminal-setup',
+  archive: 'cmd.desc.archive',
+  unarchive: 'cmd.desc.unarchive',
+  delete: 'cmd.desc.delete',
   memory: 'cmd.desc.memory',
-  stop: 'cmd.desc.stop',
-  clear: 'cmd.desc.clear',
-  continue: 'cmd.desc.continue',
   'memory-add': 'cmd.desc.memory-add',
   'memory-rm': 'cmd.desc.memory-rm',
   'memory-gc': 'cmd.desc.memory-gc',
   'memory-on': 'cmd.desc.memory-on',
   'memory-off': 'cmd.desc.memory-off',
+  stop: 'cmd.desc.stop',
+  clear: 'cmd.desc.clear',
+  continue: 'cmd.desc.continue',
 };
 
 /** 命令描述本地化单点(渲染期求值):/name 与裸名双容错;词库未登记=回落 daemon 原文。
  *  「/」聊天面板与 composer「+」面板共用(同数据源同口径) */
 export function cmdDescOf(name: string, daemonDesc: string): string {
   const bare = name.startsWith('/') ? name.slice(1) : name;
-  const key = CMD_DESC[bare];
-  return key === undefined ? daemonDesc : msg(key);
+  const entry = CMD_DESC[bare];
+  if (entry === undefined) return daemonDesc;
+  return typeof entry === 'string' ? msg(entry) : t(entry[0], entry[1]);
 }
 
 /** 模糊匹配评分：前缀 0 < 子串位置 1..n < 子序列 1000；无命中 -1。空查询全命中 0。

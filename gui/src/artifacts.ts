@@ -1,7 +1,7 @@
 /** 产物共享面（spec §3.2;kind 化改宗——内核登记点 src/types.ts Artifact,
  *  gui 侧同形局部声明不引,惯例同 ChangeFile）：file/url/command 三类判别 + 类目标签。
  *  类目词走词库键查表(P4b 批12):扩展名 → artifacts.kind.*(Image 复用 provider.capability.image) */
-import { msg, type MessageKey } from './i18n';
+import { msg, t, type MessageKey } from './i18n';
 
 export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
 
@@ -19,6 +19,9 @@ export function artifactKey(a: Artifact): string {
 
 /** 产物库聚合行（GET /session/:id/artifacts items 直映） */
 export type ArtifactRow = Artifact & { runSeq: number; endedTs?: number };
+
+/** 全局最近产物行（GET /artifacts/recent items）:会话归属+根供全局搜索直接打开 */
+export type RecentArtifactRow = ArtifactRow & { root: string; journalId: string; sessionTitle?: string; updatedAt: number };
 
 const KIND_LABELS: Readonly<Record<string, MessageKey>> = {
   md: 'artifacts.kind.document', txt: 'artifacts.kind.document', pdf: 'artifacts.kind.document', rst: 'artifacts.kind.document', docx: 'artifacts.kind.document', doc: 'artifacts.kind.document',
@@ -47,8 +50,13 @@ export function isDeliverablePath(relPath: string): boolean {
 export function artifactKindLabel(a: Artifact): string {
   if (a.kind === 'url') return msg('artifacts.kind.website');
   if (a.kind === 'command') return msg('common.field.command');
-  const ext = extOf(a.path)!;
-  return `${msg(KIND_LABELS[ext]!)} · ${ext.toUpperCase()}`;
+  const ext = extOf(a.path);
+  if (ext === undefined) return t('File', '文件');
+  // 声明面不限交付物白名单（历史/自定义路径可含任意扩展名）：未知扩展名回落通用文件类目，不崩
+  const label = hasOwn(KIND_LABELS, ext) ? KIND_LABELS[ext] : undefined;
+  return label === undefined
+    ? `${t('File', '文件')} · ${ext.toUpperCase()}`
+    : `${msg(label)} · ${ext.toUpperCase()}`;
 }
 
 /** 卡面第一行:原始名称(「展示原本的名称」——网址=完整地址,命令=完整命令,

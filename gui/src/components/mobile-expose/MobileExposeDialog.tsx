@@ -1,3 +1,4 @@
+import { RunSpinner } from '../run-spinner';
 import { useState, type ReactNode } from 'react';
 import { Check, CircleAlert, Copy, Eye, EyeOff, Feather, Globe, HelpCircle, MessagesSquare, QrCode, RotateCw, Send, Smartphone, SquarePen, Unlink } from 'lucide-react';
 import { qrSvgDataUrl } from '../../qr';
@@ -97,7 +98,7 @@ export function MobileExposeDialog(props: {
   const saveCustom = (): void => {
     if (onSaveCustomHost === undefined || savingCustom) return;
     // token 兼容整条安装命令（「只给参数」形态：CF 后台给的是
-    // `cloudflared-…exe service install eyJ…` 整条——共享提取器与 CLI 同源，用户不用手抠）
+    // `cloudflared-...exe service install eyJ...` 整条——共享提取器与 CLI 同源，用户不用手抠）
     const token = extractTunnelToken(tokenDraft);
     setSavingCustom(true);
     void onSaveCustomHost(hostDraft.trim(), token).then((err) => {
@@ -168,7 +169,7 @@ export function MobileExposeDialog(props: {
                   starting=大 loading 居中+状态一行 */}
               {state.status === 'starting' && (
                 <div className="sx-expose-center" role="status">
-                  <span className="run-spinner sx-expose-big-spinner" aria-hidden="true" />
+                  <RunSpinner className="sx-expose-big-spinner" preset="ring" />
                   <p className="sx-expose-center-title">
                     {msg('expose.status.establishing')}
                   </p>

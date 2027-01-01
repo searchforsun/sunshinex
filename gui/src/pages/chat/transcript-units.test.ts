@@ -25,6 +25,20 @@ describe('转录块模型:块划分(镜像 DayGroupBlock 聚合规则)', () => {
     ]);
   });
 
+  it('带 MCP Apps ui 的工具行随工具段折叠，HTML 作为独立正文块排在段后', () => {
+    const uiTool = { ...e('t2', 'tool'), ui: { server: 'srv', resourceUri: 'ui://demo/app.html' } } as ChatEntry;
+    const entries = [e('t1', 'thinking'), uiTool, e('a1', 'assistant', 'done')];
+    const hidden = new Set(['t1', 't2']);
+    const spans = dayUnitSpans(0, entries, hidden, false, isCmd, officeHidden);
+    expect(spans.map((s) => [s.kind, s.key, s.start, s.end])).toEqual([
+      ['seg', 'seg:t1', 0, 2],
+      ['app', 'app:t2', 1, 2],
+      ['assistant', 'a1', 2, 3],
+    ]);
+    expect(isSegmentEntry(uiTool, hidden)).toBe(true);
+    expect(spans[1]!.est).toBe(460);
+  });
+
   it('连续工具/思考聚成一段;hidden 态相异处断段(运行中折叠留出的末条独立成段)', () => {
     const hidden = new Set(['t1', 'th1']);
     const entries = [e('t1', 'tool'), e('th1', 'thinking'), e('t2', 'tool'), e('u1', 'user', 'next')];

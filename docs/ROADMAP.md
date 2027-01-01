@@ -43,7 +43,7 @@ flowchart TB
 
 **目标**：搭建生产级 Harness 底座，落地项目感知、工具、安全、记忆四大基础能力。
 
-- [x] 项目初始化与工程化规范（pnpm 钉版、tsc strict、CI 矩阵 ubuntu+windows × Node 22/24——macOS POSIX 同源按性价比省略，口径见 docs/PLATFORM.md）
+- [x] 项目初始化与工程化规范（pnpm 钉版、tsc strict、CI 矩阵 ubuntu+windows × Node 22/24——macOS POSIX 同源按性价比省略，口径见 docs/agents/PLATFORM.md）
 - [x] 统一上下文管理（单一基座 + fork 会话链模型，快照冻结 + 压缩 + 尾追；设计规格 2026-09-14-context-fork-design）
 - [x] 统一工具框架与内置工具集（read/write/grep/glob/exec/webfetch/websearch/kb_search/skill/memory_write/ask_question，参数 JSON Schema 声明化）
 - [x] 项目深度感知引擎：目录扫描、依赖解析、AGENTS.md 配置、Git 读取
@@ -134,11 +134,11 @@ flowchart TB
 - [x] 缓存命中率观测（探针 probe-usage-frames / probe-context-usage + 状态栏 cache/ctx 会话累计面，实测 41.1%→97.9%）
 - [ ] 响应速度与内存占用优化（未立项无量化目标；随真实使用反馈定形态——D73 大文件外迁 gui 面已于 2026-12-14 收敛（五件出线）,本项独立待反馈立项）
 - [x] 发版链：`node scripts/release.mjs` 一条命令——全量门禁 → TUI tgz + GUI NSIS 安装包 + 静默装冒烟（v0.8.0 实跑验证；CI 打包矩阵当前仅 Windows）
-- [ ] GUI 桌面端 macOS/Linux 安装包（docs/PLATFORM.md 登记「待验证」，随用户面扩平台再立项）
+- [ ] GUI 桌面端 macOS/Linux 安装包（docs/agents/PLATFORM.md 登记「待验证」，随用户面扩平台再立项）
 - [x] 使用手册拆分：MANUAL.md（CLI + TUI）+ MANUAL-GUI.md（GUI 桌面端/浏览器），开发文档以 AGENTS.md / docs/ 承载
 
 **交付物**：v1.0 正式版本、完整文档、安装包。
-**验收**：全量测试通过，Windows 安装包可静默安装运行（macOS/Linux 桌面包待验证，见 docs/PLATFORM.md）。
+**验收**：全量测试通过，Windows 安装包可静默安装运行（macOS/Linux 桌面包待验证，见 docs/agents/PLATFORM.md）。
 
 ## 5. 当前进度
 
@@ -184,4 +184,4 @@ flowchart TB
 
 ## 7. 目录结构
 
-实装为 src/ 扁平分层（既定形态）：`src/harness`（perception/reactor/tools/mcp/subagent/worktree/tasks/prompts/knowledge/security/context/memory/skills）、`src/loop`、`src/graph`、`src/model`、`src/taskboard`、`src/delegation`、`src/serve`、`src/catalog`、`src/storage`、`src/config`、`src/session`、`src/eval`、`src/runtime.ts`、`src/tui`、`src/cli`；GUI 双件为根级 pnpm 工作区包 `gui/`（React 前端，构建产物 dist-gui/）与 `shell/`（Electron 桌面壳）。逐目录职责见 `docs/REPO-MAP.md`（AGENTS.md §3 为主干分层指针）。
+实装为 src/ 扁平分层（既定形态）：`src/harness`（perception/reactor/tools/mcp/subagent/worktree/tasks/prompts/knowledge/security/context/memory/skills）、`src/loop`、`src/graph`、`src/model`、`src/taskboard`、`src/delegation`、`src/serve`、`src/catalog`、`src/storage`、`src/config`、`src/session`、`src/eval`、`src/runtime.ts`、`src/tui`、`src/cli`；GUI 双件为根级 pnpm 工作区包 `gui/`（React 前端，构建产物 dist-gui/）与 `shell/`（Electron 桌面壳）。逐目录职责见 `docs/agents/REPO-MAP.md`（AGENTS.md §3 为主干分层指针）。

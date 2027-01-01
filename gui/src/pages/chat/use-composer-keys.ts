@@ -67,6 +67,8 @@ export function useComposerKeys(deps: {
    *  缺席回落旧 `/name ` 文本插入） */
   readonly onPickSlashItem?: (item: CmdItem, range: { from: number; caret: number }) => void;
   readonly cmdData: ComposerCmdData | null;
+  /** / 面板点外收起态(2026-12-26 用户裁定「/ 和 @ 一样,点外关闭」):true=面板分支全跳过(Enter 直落发送) */
+  readonly cmdDismissed?: boolean;
   readonly setCmdData: Dispatch<SetStateAction<ComposerCmdData | null>>;
   readonly cmdActive: number;
   readonly setCmdActive: Dispatch<SetStateAction<number>>;
@@ -77,6 +79,9 @@ export function useComposerKeys(deps: {
   readonly sessionId: string;
   readonly send: () => void;
   readonly onOpenMemory?: () => void;
+  /** 输入框上下文建议：Tab 接受为可编辑草稿、Esc 取消（返回 true=已消费键；缺省不接建议） */
+  readonly onAcceptSuggestion?: () => boolean;
+  readonly onDismissSuggestion?: () => boolean;
 }): {
   onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
   onBeforeInput: (e: FormEvent<HTMLTextAreaElement>) => void;
@@ -86,9 +91,22 @@ export function useComposerKeys(deps: {
   onSelectGuard: () => void;
 } {
   // conn/sessionId 随整行直跑分支退役自解构移除,接口字段保留(调用面零改)
-  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, onPickRefEntity, onPickSlashItem, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory } = deps;
+  const { input, setInput, inputRef, composingRef, filePal, setFilePal, filePalFiles, setFilePalFiles, filePalActive, setFilePalActive, loadWorkspaceFiles, pickRelRef, atEntities, onPickAtEntity, refPal, setRefPal, refEntries, refActive, setRefActive, loadRefEntries, onPickRefEntity, onPickSlashItem, cmdData, setCmdData, cmdActive, setCmdActive, skills, send, onOpenMemory, cmdDismissed, onAcceptSuggestion, onDismissSuggestion } = deps;
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    // 输入框上下文建议（空输入态）:Tab 接受为草稿 / Esc 取消；其他面板键面不受影响（建议仅在空输入时存在）
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.nativeEvent.isComposing) {
+      if (onAcceptSuggestion?.() === true) {
+        e.preventDefault();
+        return;
+      }
+    }
+    if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+      if (onDismissSuggestion?.() === true) {
+        e.preventDefault();
+        return;
+      }
+    }
     // G14.212 token 原子性:不可在 token 中间落字(字符键/空格/IME Process)——阻止并把
     // 光标钉到 token 尾,下一击落边界;边界编辑(:L 行锚续写)放行
     if ((e.key.length === 1 || e.key === 'Process') && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -256,7 +274,7 @@ export function useComposerKeys(deps: {
     // G14.95 / 面板:内置命令清单 + 技能引用行(回归;kind='skill' 插入语义,
     // 命令通道退役口径不变);无匹配(items 空)面板不开=自动关
     const slashToken = atMatch === null ? slashTokenAt(input, caret) : null;
-    const slashItems = slashItemsFor(cmdData, slashToken, skills);
+    const slashItems = cmdDismissed === true ? [] : slashItemsFor(cmdData, slashToken, skills);
     if (slashToken !== null && slashItems.length > 0) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -280,16 +298,12 @@ export function useComposerKeys(deps: {
         return;
       }
       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-        // 「撤整行直跑:不要自动发出去,真伪判定单点在 submitText」续:
-        // 面板在场(光标处于 /query 且有匹配项)时 Enter=插入高亮项(替换 query+尾随空格,光标钉
-        // 插入尾沿)——第二个 / 的选同样正常添加,绝不落发送;无匹配(面板自动关)才落 send()=
-        // 普通文本,命令真伪判定仍单点在 submitText
+        // 2026-12-26 用户裁定「第一个回车应该确认选择,不是直接发出命令」——与 skill 选定同款：
+        // 面板在场(光标处于 /query 且有匹配项)时 Enter 一律=确认插入高亮项(替换 query+尾随空格,
+        // 光标钉插入尾沿),绝不落发送;提交/派发走第二次回车(此时面板已关,真伪判定仍单点在 submitText)
+        e.preventDefault();
         const item: CmdItem | undefined = slashItems[Math.min(cmdActive, slashItems.length - 1)];
-        // 敲完整的命令名(query 与高亮项逐字相等)不补全:Enter 直接落 send()=纯命令一次 Enter 执行
-        // (/status 型;补全只服务未敲完的查询)
-        const queryFull = slashToken !== null ? input.slice(slashToken.from + 1, caret) : '';
-        if (slashToken !== null && item !== undefined && item.cmd !== `/${queryFull}`) {
-          e.preventDefault();
+        if (item !== undefined) {
           if (onPickSlashItem !== undefined) {
             onPickSlashItem(item, { from: slashToken.from, caret });
             return;
@@ -303,8 +317,8 @@ export function useComposerKeys(deps: {
               ta.setSelectionRange(to, to);
             }
           });
-          return;
         }
+        return;
       }
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -361,7 +375,7 @@ export function useComposerKeys(deps: {
     if (composingRef.current) return;
     const ta = inputRef.current;
     if (ta === null) return;
-    // 输入根治:无 ⟦…⟧ token 直接放行——onSelect 每次按键都来,纯文本草稿下
+    // 输入根治:无 ⟦...⟧ token 直接放行——onSelect 每次按键都来,纯文本草稿下
     // 扫描全文找 token(span 判定)是白付;token 恒以 ⟦ 起头,此判精确
     if (!ta.value.includes('⟦')) return;
     const s = ta.selectionStart ?? 0;

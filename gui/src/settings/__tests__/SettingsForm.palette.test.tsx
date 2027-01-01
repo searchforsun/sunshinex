@@ -61,20 +61,38 @@ describe('SettingsForm 外观与功能分组', () => {
     const appearance = labelsIn('Appearance');
     expect(appearance).toEqual([
       'Language', 'UI zoom', 'UI font size', 'Code font size',
-      'Interface theme', 'Color theme', 'UI font', 'Code font', 'Bubble theme', 'Code theme', 'Background image',
+      'Interface theme', 'Color theme', 'UI font', 'Code font', 'Bubble theme', 'Code theme', 'Background image', 'Running indicator',
     ]);
     const funcs = labelsIn('Functionality');
     expect(funcs).toEqual([
       'Interface mode', 'Usage stats', 'Artifact cards', 'Change cards',
-      'Session info card', 'Concise mode', 'Terminal',
+      'Session info card', 'Input suggestions', 'Concise mode', 'Terminal',
     ]);
     expect(funcs).not.toContain('Language');
     expect(funcs).not.toContain('UI zoom');
     // 接口主题无预览；五个下拉项各带预览框
     expect(document.querySelector('[data-setting-key="theme"] .sx-theme-pv')).toBeNull();
-    for (const key of ['palette', 'font', 'codefont', 'bubbletheme', 'codetheme']) {
+    for (const key of ['palette', 'font', 'codefont', 'bubbletheme', 'codetheme', 'appbackground']) {
       expect(document.querySelector(`[data-setting-key="${key}"] .sx-theme-pv`), key).not.toBeNull();
     }
+  });
+
+  it('运行中样式方格默认转圈，点击即选中并落根 data-spinner 与本地偏好', async () => {
+    render(<SettingsForm conn={conn} root="" pane={SETTINGS_PANES[0]} />);
+    await screen.findByText('Running indicator');
+    const tiles = [...document.querySelectorAll('.sx-spinner-tile')];
+    expect(tiles).toHaveLength(12);
+    expect(tiles.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Ring', 'Sunx', 'Dual ring', 'Ring streak', 'Wireframe globe', 'Energy pulse', 'Particle pull',
+      'Dot matrix', 'Hexagram', 'Data spiral', 'Aurora trail', 'Gyroscope',
+    ]);
+    expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('.sx-spinner-tile[data-spinner-option="globe"] .run-spinner')?.getAttribute('data-spinner')).toBe('globe');
+    fireEvent.click(screen.getByRole('button', { name: 'Wireframe globe' }));
+    expect(document.documentElement.dataset.spinner).toBe('globe');
+    expect(localStorage.getItem('sunshinex.spinner-preset')).toBe('globe');
+    expect(screen.getByRole('button', { name: 'Wireframe globe' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Ring' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('颜色主题亮暗成对，点击即生效；切界面主题自动换组且偏好保留', async () => {

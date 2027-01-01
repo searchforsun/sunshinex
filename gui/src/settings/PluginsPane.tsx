@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { msg } from '../i18n';
-import { errText } from '../ui-util';
 import type { PluginRow } from '../connection';
 import { Select } from '../components/controls';
 import { zhToolName } from '../tool-names';
@@ -30,7 +29,7 @@ import { ResourceToolbar, resourceCacheKey, useResourcePane } from './use-resour
  * 非空保存整对象以 JSON 为准(parse+对象形状校验);**切 Tab 不清内容**(清空源码方回表单组装)。
  * 默认 Tab:无 configSchema=「源码」(JSON 唯一编辑面,预填既有
  * config);有 schema 且存在 schema 外既有键(表单外隐藏键,沿现 rest 判断)=「源码」预填
- * 既有 config;其余=「配置」。提交统一 putPlugin(…, {config}) 整对象覆写——保存即
+ * 既有 config;其余=「配置」。提交统一 putPlugin(..., {config}) 整对象覆写——保存即
  * plugins.<id>.config 全量改写,弹窗提示行言明。
  *
  * 作用域语义(壳下发:scope + onScopeChange——工具栏 ScopeSelect 只上抛,状态留壳,McpPane/AgentsPane 同款):scope='project'(缺省,有 root
@@ -137,10 +136,11 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/开关 runOp——
    *  写面 putPlugin(root,id,patch) 单发,patch 由开关/配置提交两流各自组装;写面取参随 op
    *  载荷传入（put 闭包在 hook 实参位,不可回指本解构——fr 由调用面填当前 fetchRoot） */
-  const { myScope, fetchRoot, load, loadError, actionError, saving, setSaving, runOp } = useResourcePane<{ plugins: PluginRow[]; warnings?: string[] }, { fr: string | undefined; id: string; patch: { enabled?: boolean; config?: Record<string, unknown> } }>({
+  const { myScope, fetchRoot, load, loadError, saving, setSaving, runOp, reportOpError, actionErrorDialog: opErrorDialog } = useResourcePane<{ plugins: PluginRow[]; warnings?: string[] }, { fr: string | undefined; id: string; patch: { enabled?: boolean; config?: Record<string, unknown> } }>({
     root,
     scope,
     refreshTick,
+    errorTarget: 'plugins',
     cache: { conn, resource: 'plugins' },
     fetch: (fr) => conn.plugins(fr),
     onData: (v) => {
@@ -222,7 +222,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
   };
 
   /** 抽屉保存:「JSON 源码」非空 → 整对象以 JSON 为准(parse+对象形状门);否则表单组装
-   *  (rest 透传+schema 键类型化值)→ putPlugin(…, {config}) 整对象覆写 → 成功关抽屉+重拉 */
+   *  (rest 透传+schema 键类型化值)→ putPlugin(..., {config}) 整对象覆写 → 成功关抽屉+重拉 */
   const submitDrawer = (): void => {
     if (drawer === null || form === null || saving) return;
     const schema = drawer.configSchema ?? {};
@@ -262,7 +262,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
       },
       (err: unknown) => {
         setSaving(false);
-        setFormError(errText(err)); // 400 形状面/409 写面原文行内
+        reportOpError(err); // 400 形状面/409 写面原文弹窗
       },
     );
   };
@@ -301,7 +301,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
                 on={p.config?.useSystemBrowser === true}
                 onToggle={() => toggleSystemBrowser(p)}
                 ariaLabel={msg('plugin.label.useSystemBrowser')}
-                disabled={!p.platformSupported || saving}
+                disabled={!p.platformSupported}
               />
             </label>
           )}
@@ -325,7 +325,7 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
         scopeConn={conn} searchPlaceholder={msg('plugin.search.placeholder')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
+      {opErrorDialog}
       {rows === null && loadError === '' && <EmptyState text={msg('plugin.status.loading')} />}
       {rows !== null && rows.length === 0 && loadError === '' && <EmptyState text={msg('plugin.status.empty')} />}
       {rows !== null && rows.length > 0 && visible.length === 0 && <EmptyState text={msg('mcp.status.noMatches')} />}
@@ -341,14 +341,13 @@ export function PluginsPane({ conn, root, scope, onScopeChange, refreshTick, onC
                 chips={chipsOf(p)}
                 enabled={p.enabled}
                 onToggle={writable ? () => toggle(p) : undefined}
-                disabled={saving}
                 body={cardBodyOf(p, labels.description)}
                 // 内置插件只有开关:不出「配置」入口
                 actions={p.source === 'builtin' ? undefined : (
                   <button
                     type="button"
                     aria-label={msg('plugin.modal.configure', { name: labels.name })}
-                    disabled={!writable || saving}
+                    disabled={!writable}
                     data-tip={!writable ? msg('plugin.state.platformUnsupported') : undefined}
                     onClick={() => openDrawer(p)}
                   >

@@ -127,10 +127,11 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
     (data?.view.entries ?? []).find((e) => e.id === role && e.source === 'global' && e.shadowed !== true);
 
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/runOp 写回收口 */
-  const { myScope, load, loadError, actionError, saving, setSaving, runOp } = useResourcePane<{ builtins: BuiltinRole[]; view: AgentsView }, AgentsOpInput>({
+  const { myScope, load, loadError, saving, setSaving, runOp, reportOpError, actionErrorDialog: opErrorDialog } = useResourcePane<{ builtins: BuiltinRole[]; view: AgentsView }, AgentsOpInput>({
     root,
     scope,
     refreshTick,
+    errorTarget: 'agents',
     cache: { conn, resource: 'agents' },
     fetch: (fr) => conn.agentsView(fr),
     onData: setData,
@@ -244,7 +245,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setFormError(errText(err)); // 400 校验面/409 写面原文行内
+        reportOpError(err); // 400 校验面/409 写面原文弹窗
       });
   };
 
@@ -285,7 +286,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
         scopeConn={conn} searchPlaceholder={msg('agent.action.searchAgents')} onNew={() => openDrawer(null)} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
+      {opErrorDialog}
       {data === null && loadError === '' && <EmptyState text={msg('agent.status.loading')} />}
       {data !== null && (
         <>
@@ -315,13 +316,12 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                       value={curModel}
                       effort={curEffort}
                       choices={modelChoices}
-                      disabled={saving}
                       ariaLabel={`${msg('common.field.model')} ${b.name}`}
                       onPickModel={(m) => writeBuiltinOverride(b, { model: m, effort: curEffort, enabled: curEnabled })}
                       onPickEffort={(ef) => writeBuiltinOverride(b, { model: curModel, effort: ef, enabled: curEnabled })}
                       onFollow={() => writeBuiltinOverride(b, { model: '', effort: '', enabled: curEnabled })}
                     />
-                    <Switch on={curEnabled} onToggle={() => writeBuiltinOverride(b, { model: curModel, effort: curEffort, enabled: !curEnabled })} ariaLabel={msg('agent.aria.enable', { name: b.name })} disabled={saving} />
+                    <Switch on={curEnabled} onToggle={() => writeBuiltinOverride(b, { model: curModel, effort: curEffort, enabled: !curEnabled })} ariaLabel={msg('agent.aria.enable', { name: b.name })} />
                   </div>
                 </li>
               );
@@ -362,7 +362,7 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                       type="button"
                       className="sx-iconbtn"
                       aria-label={`${msg('agent.aria.edit', { name: e.id })}(${scopeTag(e.source)})`}
-                      disabled={!writable || saving}
+                      disabled={!writable}
                       data-tip={writable ? undefined : globalTip}
                       onClick={() => openDrawer(e)}
                     >
@@ -372,11 +372,11 @@ export function AgentsPane({ conn, root, scope, onScopeChange, refreshTick, onCr
                       icon
                       ariaLabel={`${msg('agent.aria.delete', { name: e.id })}(${scopeTag(e.source)})`}
                       dataTip={writable ? undefined : globalTip}
-                      disabled={!writable || saving}
+                      disabled={!writable}
                       onConfirm={() => runOp(opFor(e, 'delete'))}
                     />
                   </span>
-                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={msg('agent.aria.enable', { name: e.id })} disabled={saving} />}
+                  {toggle !== undefined && <Switch on={e.enabled !== false} onToggle={toggle} ariaLabel={msg('agent.aria.enable', { name: e.id })} />}
                 </li>
               );
             })}

@@ -174,7 +174,7 @@ export function tokenSpanAt(text: string, caret: number): [number, number] | nul
  * 无条件搬移会把其他会话同键内容覆盖/孤立=「辅助会话/欢迎页 chip 相互串扰」根因)。
  */
 export function canonicalizeRefTokens(value: string): { text: string; at: number; delta: number; renames: Array<{ from: string; to: string }> } | null {
-  //  输入根治轮:无 ⟦…⟧ token 的纯文本直接返回——调用面是 ComposerCard 的每渲染
+  //  输入根治轮:无 ⟦...⟧ token 的纯文本直接返回——调用面是 ComposerCard 的每渲染
   // effect(每键都跑),须在此短路免去整段 token 扫描。token 全文恒以 ⟦ 起头,此判精确无漏
   if (!value.includes('⟦')) return null;
   const seq = new Map<string, number>();

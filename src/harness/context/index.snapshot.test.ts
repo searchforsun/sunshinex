@@ -90,6 +90,25 @@ test('charter 层位与刷新点存活：全局 → 项目 → 品性；reloadCo
   }
 });
 
+test('charter 更新待装层：当前快照与 sig 冻结不变（相邻帧前缀稳定），下一次 reloadContext（压缩点）重建为新层且旧层清除；restore 清理待装', () => {
+  const cm = new ContextManager('/nonexistent-root', fakeStore, undefined, { charter: 'CHARTER-OLD' });
+  const before = JSON.stringify(cm.snapshotExport());
+  const viewBefore = JSON.stringify(cm.snapshotView());
+  cm.setCharterLayer('CHARTER-NEW');
+  assert.equal(JSON.stringify(cm.snapshotExport()), before, 'setCharterLayer 不立即改快照/sig（前缀冻结）');
+  assert.equal(JSON.stringify(cm.snapshotView()), viewBefore, '相邻帧冻结快照逐字节不变');
+  cm.reloadContext(); // 压缩成功/显式刷新点
+  assert.equal(cm.snapshotExport().sig.charter, 'CHARTER-NEW', '刷新点装入新层');
+  const contents = cm.snapshotView().map((i) => i.content);
+  assert.ok(contents.includes('CHARTER-NEW') && !contents.includes('CHARTER-OLD'), '新层替换旧层（不双份）');
+  const snapNew = cm.snapshotExport();
+  // 回种旧快照会清掉之前登记的待装层且以回种快照为准；attach 后由会话层再同步当前 meta 品性
+  cm.setCharterLayer('CHARTER-PENDING');
+  assert.equal(cm.restoreSnapshot(snapNew), true);
+  cm.reloadContext();
+  assert.equal(cm.snapshotExport().sig.charter, 'CHARTER-NEW', 'restore 拒绝保留回种前待装层');
+});
+
 test('charter 缺席：无层零条目、sig.charter=null（无空层）；空串归一缺席', () => {
   const cm = new ContextManager('/nonexistent-root', fakeStore);
   const snap = cm.snapshotExport();

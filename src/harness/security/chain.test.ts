@@ -431,17 +431,19 @@ test('additionalHosts 链面：setter/add/视图 + withRoot 克隆携带（克�
   }
 });
 
-// ═══════════ execWrap 平台分派（隔离路线 2 终审接线）：darwin 以 networkPolicy 为闸，非 darwin → landlock ═══════════
+// ═══════════ execWrap 隔离口径接线：isolation 设置驱动后端选择（landlock/seatbelt/host），网络形态随 policy/mode ═══════════
 
-test('execWrap 平台分派（opt-in 红线 + full-access 零削弱）：darwin policy off → null（不包裹，与一期逐字节）；policy on → deny 一体形态（deny network* + 端口放行行；端口箱缺席=fail-closed）；policy on + full-access → file-only（零削弱）；非 darwin → landlock 形态', async () => {
+test('execWrap 隔离接线：darwin 自动→seatbelt（policy off=file-only 零网络段 / policy on=deny 一体 + full-access=file-only）；非 darwin→landlock；显式 host 关闭包裹', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sx-chain-execwrap-'));
   const savedPolicy = process.env.SUNSHINEX_NETWORK_POLICY;
   const savedSandbox = process.env.SUNSHINEX_SANDBOX;
+  const savedIsolation = process.env.SUNSHINEX_ISOLATION;
   const platformDesc = Object.getOwnPropertyDescriptor(process, 'platform');
-  // 进程继承值存档（isolation.test 同款纪律）：围栏总闸本用例内强制缺省 on
+  // 进程继承值存档（isolation.test 同款纪律）：围栏总闸本用例内强制缺省 on/auto
   try {
     delete process.env.SUNSHINEX_SANDBOX;
     delete process.env.SUNSHINEX_NETWORK_POLICY;
+    delete process.env.SUNSHINEX_ISOLATION;
     // 注入缝驱动（sandbox.isolation.test 同款）：seatbelt exists 真 + landlock loader null（darwin 常态——landlock 探测必不可用）
     configureSeatbeltExists(() => true);
     configureLandlockLoader(async () => null);
@@ -450,9 +452,13 @@ test('execWrap 平台分派（opt-in 红线 + full-access 零削弱）：darwin 
     Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
     const c = chain(root);
 
-    // ① 红线锚：policy off（缺省）→ darwin 不包裹（execWrap 返回 null）——seatbeltProfile 恒含
-    //    deny network*，policy off 包裹即全网络阻断；opt-in 红线要求 policy off 与一期逐字节一致
-    assert.equal(await c.execWrap('echo hi'), null, 'policy off：darwin 不包裹（红线——包裹即断网，非一期行为）');
+    // ① policy off（缺省）→ darwin 自动命中 seatbelt，file-only 形态：网络段全无（网络行为与未包裹逐字节一致，
+    //    网络策略是独立 opt-in 总闸），文件写围栏默认生效（与 Linux landlock 默认一致）
+    const off = await c.execWrap('echo hi');
+    assert.ok(off && off.file === '/usr/bin/sandbox-exec', 'policy off：darwin 自动 seatbelt 文件围栏生效（file-only）');
+    const offProfile = off.args[1] ?? '';
+    assert.ok(!offProfile.includes('network'), 'policy off：profile 零 network 字样（零网络改动）');
+    assert.ok(offProfile.includes('(deny file-write*)') && offProfile.includes(`(allow file-write* (subpath "${root}"))`), 'policy off：文件围栏段完整');
 
     // ② policy on → seatbelt 形态（文件围栏+网络强制一体）：deny network* 段 + 端口在座 loopback 两行
     process.env.SUNSHINEX_NETWORK_POLICY = 'on';
@@ -485,15 +491,25 @@ test('execWrap 平台分派（opt-in 红线 + full-access 零削弱）：darwin 
     assert.ok(faProfile.includes('(deny file-write*)') && faProfile.includes('(allow file-write* (subpath "/dev/null"))'), 'full-access：file-write 段完整（deny + /dev/null 恒放行）');
     assert.ok(faProfile.includes(`(allow file-write* (subpath "${root}"))`), 'full-access：信任根 subpath 在册');
 
-    // ③ 非 darwin → 既有 landlock 形态（fake landlock 模块命中 = 走 landlockWrap 路径，launcher file 判别非 seatbelt）。
+    // ②d 显式隔离后端选择生效：host 关闭包裹（即使 seatbelt 探测可用）；显式 seatbelt 与自动同形态
+    process.env.SUNSHINEX_ISOLATION = 'host';
+    assert.equal(await c.execWrap('echo hi'), null, '显式 host：关闭 OS 围栏');
+    process.env.SUNSHINEX_ISOLATION = 'seatbelt';
+    const forced = await c.execWrap('echo hi');
+    assert.ok(forced && forced.file === '/usr/bin/sandbox-exec', '显式 seatbelt：命中即包裹');
+    delete process.env.SUNSHINEX_ISOLATION;
+
+    // ③ 非 darwin → landlock 形态（fake landlock 模块命中 = 走 landlockWrap 路径，launcher file 判别非 seatbelt）。
     // darwin 宿主 skip 护栏（canSymlink 先例形态，查存档真值而非补丁值）：平台还原为真 darwin 后
-    // execWrap 恒走 seatbelt 分支，「非 darwin→landlock」行为在 darwin 开发机上不可原生成立，不护栏即本地必红
+    // 探测仍由注入缝决定——非 darwin 分支在 darwin 开发机上不可原生成立，不护栏即本地必红
     if (platformDesc?.value !== 'darwin') {
       Object.defineProperty(process, 'platform', { value: platformDesc?.value ?? process.platform, configurable: true });
       configureLandlockLoader(async () => ({ launcherPath: () => '/fake/landlock-launcher', probe: () => 'ok', grantArgs: () => ['--fake-grant'] }));
       resetLandlockProbe();
       const native = await c.execWrap('echo hi');
       assert.ok(native && native.file === '/fake/landlock-launcher', '非 darwin → landlock 形态（fake launcher 判别），不走 seatbelt');
+      process.env.SUNSHINEX_ISOLATION = 'host';
+      assert.equal(await c.execWrap('echo hi'), null, '非 darwin 显式 host 亦关闭包裹');
     }
   } finally {
     Object.defineProperty(process, 'platform', { value: platformDesc?.value ?? process.platform, configurable: true });
@@ -505,6 +521,8 @@ test('execWrap 平台分派（opt-in 红线 + full-access 零削弱）：darwin 
     else process.env.SUNSHINEX_NETWORK_POLICY = savedPolicy;
     if (savedSandbox === undefined) delete process.env.SUNSHINEX_SANDBOX;
     else process.env.SUNSHINEX_SANDBOX = savedSandbox;
+    if (savedIsolation === undefined) delete process.env.SUNSHINEX_ISOLATION;
+    else process.env.SUNSHINEX_ISOLATION = savedIsolation;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

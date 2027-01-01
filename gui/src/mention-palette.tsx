@@ -11,8 +11,8 @@ import { createPortal } from 'react-dom';
 import { zoomScale } from './ui-zoom';
 import { msg } from './i18n';
 import { FileIcon } from './file-icon';
-import { Check, Copy, FileText, Globe, ListTodo, SquareTerminal } from 'lucide-react';
-import { Command, Sparkles, Users } from 'lucide-react';
+import { Check, Command, Copy, FileText, Globe, ListTodo, Sparkles, SquareTerminal } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { AgentLogo, agentLogoMaskUrl } from './components/agent-logo';
 import { extAgentIdOf, extAgentLogoOf, noteSubagentExternal } from './ext-agent-logos';
 import { splitMentionTokens } from './mention-lexer';
@@ -24,11 +24,13 @@ import {
   entityComposerIcoClass,
   EntityChipIcon,
   EntityLinkChip,
+  isRawEntityTargetLabel,
   entityLabelOfMention,
   getEntityOpenHandler,
   knownSlashKind,
   lookupEntityRef,
   parseEntityHref,
+  rawLinkFallbackLabel,
   rebuildEntityTokens,
   type EntityRef,
 } from './components/entity-ref';
@@ -354,7 +356,11 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
   // 出现顺序重编号(同基类第 2 枚起 ·n)——发送期展开保持草稿顺序,气泡/队列的围栏折叠即按同序
   // 编号,两面恒一致;账本/注册表键仍用原始 mint 全文(tk.text),内容查找不受显示编号影响
   const refSeq = new Map<string, number>();
-  return splitMentionTokens(text).map((tk, i) => {
+  const tokens = splitMentionTokens(text);
+  // 整条消息=单个 cmd token(裸命令用户气泡,2026-12-26 用户裁定「识别成用户气泡」):
+  // 渲染为普通用户文本行(无 ⌘ 图标/无 chip 框),行距与常规用户消息一致
+  const soleCmd = tokens.length === 1 && tokens[0]!.kind === 'cmd';
+  return tokens.map((tk, i) => {
     const ts = pos;
     const te = pos + tk.text.length;
     pos = te;
@@ -366,7 +372,8 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
       const m2 = /^\[([^\]\n]+)\]\(([^()\s]+)\)$/.exec(tk.text);
       const full = m2?.[1] ?? tk.text;
       const href = m2?.[2] ?? '';
-      const entity = href !== '' ? parseEntityHref(href, { label: full }) : null;
+      const rawEntityLabel = full !== '' && isRawEntityTargetLabel(full, href);
+      const entity = href !== '' ? parseEntityHref(href, rawEntityLabel ? undefined : { label: full }) : null;
       if (entity !== null) {
         if (composer === true) {
           const open = getEntityOpenHandler();
@@ -384,11 +391,18 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
             </span>
           );
         }
-        return <EntityLinkChip key={i} entity={entity} label={full} />;
+        // 命令实体 mdlink（面板芯片展开落档/服务端命令行形态）→ EntityLinkChip 图标芯片
+        // （2026-12-27 用户复裁定「系统命令 chip 渲染成图标」——纯文本态退役；其余实体照旧）
+        return <EntityLinkChip key={i} entity={entity} label={rawEntityLabel ? entity.label : full} />;
       }
       const anchorM = / (L\d+(?:-L\d+)?)$/.exec(full);
       const range = anchorM?.[1] ?? '';
-      const name = range !== '' ? full.slice(0, full.length - range.length - 1) : full;
+      let name = range !== '' ? full.slice(0, full.length - range.length - 1) : full;
+      if (name === '' || isRawEntityTargetLabel(full, href)) {
+        // 标签为空或就是原始目标字段（模型/粘贴直写路径）：显末段名而非外露路径/协议
+        const bare = rawLinkFallbackLabel(href);
+        if (bare !== '') name = bare;
+      }
       const open = href !== '' && onOpenFile !== undefined ? () => onOpenFile(href.replace(/#[^#]*$/, '')) : undefined;
       return (
         <span
@@ -478,6 +492,7 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
             </span>
           );
         }
+        // 命令实体 token（⟦   名称⟧ 队列/退回形态）→ EntityLinkChip 图标芯片（同 mdlink 臂复裁定）
         return <EntityLinkChip key={i} entity={entity} label={inner} />;
       }
       // composer/编辑卡:按草稿顺序重编号(编号一致性,见 refSeq 注);键(tk.text)不变。
@@ -569,24 +584,33 @@ export const renderMentionSpans = (text: string, lookup?: (name: string) => stri
     }    if (tk.kind === 'cmd' || tk.kind === 'skill') {
       // 命令/技能图标按**内容**判型(查技能/命令清单,与行首行中无关);
       // 气泡无镜像约束,渲染 14px 内联图标+词。
+      // 整条=裸命令用户气泡:纯文本行(无 ⌘ 图标,行距同常规用户消息;2026-12-26 用户裁定)
+      if (!composer && soleCmd && tk.kind === 'cmd') {
+        return <span key={i} className={`hn hn-cmd`}>{tk.text}</span>;
+      }
       const word = tk.text.slice(1);
       // 解析器未命中时回落已注册命令/技能表（欢迎页无解析器；插件技能同时注册全名与裸名叶）
       const iconKind = slashIconResolver?.(word, tk.kind) ?? knownSlashKind(word) ?? null;
       if (iconKind === null) return <span key={i} className={`hn hn-${tk.kind}`}>{tk.text}</span>;
-      // 输入框(镜像宽度硬约束):图标 mask 画进透明 / 字形框——同 $/# 手法,padding+负 margin
-      // 扩绘制盒到 10px(advance 不变);/ 字形仅 ~4.6px,右侧仍会压首字符 bearing ~2px。
-      if (composer === true) {
+      // 气泡/队列(composer 缺席):14px 内联图标+词(2026-12-27 用户复裁定「系统命令 chip
+      // 渲染成图标」——纯文本态退役);乐观回显与权威行两态渲染同构
+      if (composer !== true) {
+        const Ico = iconKind === 'cmd' ? Command : Sparkles;
         return (
           <span key={i} className={`hn hn-${tk.kind}`}>
-            <span className={`hn-sym-t hn-${iconKind}`} aria-hidden="true">/</span>
+            <span className="hn-sym-ico" aria-hidden="true"><Ico size={14} strokeWidth={1.75} /></span>
             {word}
           </span>
         );
       }
-      const Icon = iconKind === 'cmd' ? Command : Sparkles;
+      // 输入框(镜像宽度硬约束):/ 字形透明保 advance,14px 图标绝对定位右缘贴词首、向左延伸
+      // 占 / 字形+前导空档(2026-12-27 用户裁定「去掉 / 渲染成图标」——窄 mask 旧形态退役;
+      // 层对齐仍由文本驱动零偏移);用户气泡/队列/正文命令渲染不变
+      const Ico = iconKind === 'cmd' ? Command : Sparkles;
       return (
-        <span key={i} className={`hn hn-${tk.kind}`}>
-          <span className="hn-sym-ico" aria-hidden="true"><Icon size={14} strokeWidth={1.75} /></span>
+        <span key={i} className={`hn hn-${tk.kind} hn-ico-abs`}>
+          <span className="hn-sym-t-abs" aria-hidden="true">/</span>
+          <span className="hn-sym-ico-abs" aria-hidden="true"><Ico size={14} strokeWidth={1.75} /></span>
           {word}
         </span>
       );
@@ -887,7 +911,7 @@ export function expandFileRefs(
 }
 
 /** 元素/终端片段引用发送期展开(「实际内容 agent 知道即可,composer 只显简标识」):
- *  ⟦…⟧ token → 账本(refContents)中的全量内容(围栏包裹);无账本命中原样保留 */
+ *  ⟦...⟧ token → 账本(refContents)中的全量内容(围栏包裹);无账本命中原样保留 */
 export function expandRefContents(text: string, contents: ReadonlyMap<string, string>): string {
   return text.replace(/⟦([^⟧]{1,120})⟧/g, (raw, rawInner: string) => {
     // 注册表兜底:编辑回填重 token 化只写注册表即可全链生效(气泡 hover/重发展开)

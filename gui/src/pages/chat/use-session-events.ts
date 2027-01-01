@@ -6,8 +6,9 @@ import type { ChatEntry, ChatState } from '../../chat-reducer';
 import { applyChatEvent, appendUserMessage, initialChatState, markDanglingRunsStopped, prependSeed, seedChatFromSnapshot } from '../../chat-reducer';
 import type { SnapshotTranscriptEntry } from '../../chat-reducer';
 import { coalesceStreamBatch } from './stream-coalesce';
-import type { SessionEvent, TodoItem } from '../../../../src/types';
+import type { GoalRun, SessionEvent, TodoItem } from '../../../../src/types';
 import type { ChatSink } from '../Chat';
+import { disposeSurfaceManagersForSession } from '../../surfaces/manager';
 
 /** 播种尾窗=kernel 档面上限(2000,src/session/entry.ts CAP):一次取全——刻度行按 entries 全量
  *  投影,小尾窗播种会先出尾窗那截、再随前置分页逐页长大（两段加载）;档面本来就封顶 2000,
@@ -56,7 +57,8 @@ function mergeEchoTail(s: ChatState, messages: readonly SnapshotTranscriptEntry[
     const ts = m.ts ?? Date.now();
     if (m.kind === 'notice' && !present('notice', text)) next = applyChatEvent(next, { type: 'notice', text, ts });
     else if (m.kind === 'error' && !present('error', text)) next = applyChatEvent(next, { type: 'error', text, ts });
-    // user 行:同文气泡（乐观回显）在场即不再补投——权威行由后续全量 reseed 对位收敛（键面 k<seq>）
+    // user 行不入小窗合入(2026-12-27 用户实测「首轮用户气泡渲染错位」根修):applyChatEvent 恒尾追,
+    // 丢帧的权威 user 行补在 run 行之后=错序——帧洞交 nudgeEcho 的全量 reseed 纠序(种子管线原序)
   }
   return next;
 }
@@ -79,14 +81,22 @@ export function useSessionEvents(deps: {
    *  时(切回)才注册并轻量重播种(seedSig 同判免整替,零重渲) */
   active?: boolean;
   sessionId: string;
+  /** 会话 journal 稳定身份（reset 清会话级 A2UI SurfaceManager 同源键） */
+  journalId?: string;
   /** App 持有的转投注册面(见 ChatSink) */
   sinkRef: MutableRefObject<ChatSink | null>;
   /** 投影态读面(G5 idle 清卡的 status 转换侦测);声明与写面归 Chat */
   chat: ChatState;
   setChat: Dispatch<SetStateAction<ChatState>>;
-  /** G10 欢迎页接力:播种完成后提交的 welcome 目标(提交即回调清位) */
-  pendingGoal?: { root: string; goal: string; images?: string[] };
+  /** G10 欢迎页/辅助对话首问接力:播种完成后提交的目标(提交即回调清位);
+   *  rawText=输入框原文(交接后输入框保留到用户气泡落屏) */
+  pendingGoal?: { root: string; goal: string; images?: string[]; rawText?: string };
   onPendingGoalDone?: () => void;
+  /** 接力目标即将提交(播种已落定):下发 loading 基线=播种后末条 key,
+   *  并登记原始输入快照(气泡落屏判据) */
+  onPendingGoalSubmit?: (entries: readonly ChatEntry[], goal: { rawText?: string; images?: string[] }) => void;
+  /** 接力目标未能提交(连接未开等):解除等待 loading,输入内容保留 */
+  onPendingGoalAborted?: () => void;
   /** G5 快照落定回调(App 借此取 snapshot.team) */
   onSeeded?: (snap: SnapshotResponse) => void;
   /** G14.137 todo_write 清单上抛 */
@@ -112,7 +122,7 @@ export function useSessionEvents(deps: {
   /** 命令乐观回显登记面(「同步命令先显气泡再出结果」):提交侧派发即登记,
    *  重播种快照缺该 user 行时补显本地回显条(行已在=journal 已落,清登记)——快照缺行时
    *  不补则 900ms 对账 reseed 会把乐观气泡冲掉(命令在途窗) */
-  pendingCmdEchoRef?: MutableRefObject<{ sessionId: string; text: string; ts: number } | null>;
+  pendingCmdEchoRef?: MutableRefObject<{ sessionId: string; text: string; ts: number; /** 协议命令形态(cmd mdlink):零本地回显,实时核销臂只落权威帧不摘泡 */ protocol?: true } | null>;
   /** G14.212 滚动位存档落盘(unmount 兜底;滚动子系统留 Chat,函数注入) */
   flushScrollMem: () => void;
 }): {
@@ -127,15 +137,20 @@ export function useSessionEvents(deps: {
   /** 命令回显对账(「发送命令看不到,切换后才看到」):提交侧命令派发成功后调用,
    *  ~900ms 后轻量 reseed 补齐可能丢帧的命令行(帧已到=seedSig 判同零成本) */
   nudgeEcho: () => void;
+  /** 目标运行记录（/goal 目标模式；快照播种 + goal 旁路帧实时更新） */
+  goals: GoalRun[];
 } {
   const {
     conn,
     active = true,
     sessionId,
+    journalId,
     sinkRef,
     chat,
     pendingGoal,
     onPendingGoalDone,
+    onPendingGoalSubmit,
+    onPendingGoalAborted,
     onSeeded,
     onTodos,
     initialInsert,
@@ -212,6 +227,7 @@ export function useSessionEvents(deps: {
   chatStateRef.current = deps.chat;
   /** G4 挂起卡列表(pid 维:回执落定即移;resetSession/idle 清空) */
   const [cards, setCards] = useState<PendingCard[]>([]);
+  const [goals, setGoals] = useState<GoalRun[]>([]);
   /** onSeeded 的同步镜像(reseed 闭包经 ref 读,装配期固定免依赖数组抖动) */
   const onSeededRef = useRef<((snap: SnapshotResponse) => void) | undefined>(onSeeded);
   onSeededRef.current = onSeeded;
@@ -219,6 +235,10 @@ export function useSessionEvents(deps: {
   pendingGoalRef.current = pendingGoal ?? null;
   const onPendingGoalDoneRef = useRef(onPendingGoalDone);
   onPendingGoalDoneRef.current = onPendingGoalDone;
+  const onPendingGoalSubmitRef = useRef(onPendingGoalSubmit);
+  onPendingGoalSubmitRef.current = onPendingGoalSubmit;
+  const onPendingGoalAbortedRef = useRef(onPendingGoalAborted);
+  onPendingGoalAbortedRef.current = onPendingGoalAborted;
 
   /** G4 卡增(同 pid 防重挂——连接层已去重,本地二次防线;G7 reseed 重建复用)与移(回执落定即移) */
   const addCard = useCallback((card: PendingCard): void => {
@@ -278,6 +298,7 @@ export function useSessionEvents(deps: {
         if (seedGenRef.current !== gen) return; // 后继 reseed 已接管(在途窗内重连)
         setQueued(snap.queued ?? []);
         setQueuePaused?.(snap.queuePaused === true);
+        setGoals(Array.isArray(snap.goals) ? (snap.goals as GoalRun[]) : []);
         if (typeof snap.mode === 'string') setSessMode(snap.mode as 'read-only' | 'acceptEdits' | 'full-access' | 'plan');
         setSessEffort(snap.effort);
         setArchived(snap.archived === true); // 归档态播种(sessMode 同链;缺字段=未归档面)
@@ -296,23 +317,22 @@ export function useSessionEvents(deps: {
         // 中断轮显示修复:非运行态快照里无 endedTs 的 run=重启被杀的中断轮——标停止
         // (运行条显「已停止」、轮尾复制/分叉行按 stopped 退场);在途轮(status running)不标
         if (snap.status !== 'running') next = markDanglingRunsStopped(next);
-        // 命令乐观回显存续(「同步命令先显气泡再出结果」):快照含该行=
-        // journal 已落(user 行在命令起点即入档),清登记走快照真身;快照缺行=同步命令在途
-        // (journal user 行完成时才落)——补显本地回显条,否则 900ms 对账 reseed 会把乐观气泡
-        // 冲掉(在途窗内用户再以为卡了)。skip 判同分支(缓存保留)不动:缓存本就含乐观条
-        if (pendingCmdEchoRef !== undefined) {
-          const pe = pendingCmdEchoRef.current;
-          if (pe !== null && pe.sessionId === sessionId) {
-            const present = next.entries.some((e) => e.kind === 'user' && e.md.trim() === pe.text);
-            if (present) pendingCmdEchoRef.current = null;
-            else next = appendUserMessage(next, pe.text, pe.ts);
-          }
-        }
         // fork 分界横幅归 daemon attach 装载面合成(见 session-lifecycle:upToLine 边界 splice,内存态
         // 不落档)——快照 messages 已含横幅条目,GUI 零注入;此前 GUI 重播种追加=每次重进漂到转录底部
         let replayed = false;
         for (const f of pendingRef.current) {
           if (f.seq > snap.lastSeq) { seqMark(f.seq); next = applyChatEvent(next, f.e); replayed = true; } // ≤ 切割序:种子已含,丢(双应用防线)
+        }
+        // 命令乐观回显存续(「同步命令先显气泡再出结果」):挪到缓冲帧重放**之后**(2026-12-27 用户实测
+        // 「首轮用户气泡渲染错位」根修之二——补投先于重放时,重放的权威 user 行落在补投气泡之后=错序):
+        // 快照+重放后仍缺行才补投本地回显条,行在(种子或重放)即清登记走权威真身
+        if (pendingCmdEchoRef !== undefined) {
+          const pe = pendingCmdEchoRef.current;
+          if (pe !== null && pe.sessionId === sessionId) {
+            const present = next.entries.some((e) => e.kind === 'user' && e.md.trim() === pe.text);
+            if (present) pendingCmdEchoRef.current = null;
+            else if (pe.protocol !== true) next = appendUserMessage(next, pe.text, pe.ts); // 协议形态不补本地回显:权威行由实时帧/对账面承(补之反致帧到双泡)
+          }
         }
         pendingRef.current = [];
         seedingRef.current = false;
@@ -337,21 +357,32 @@ export function useSessionEvents(deps: {
         // G10 欢迎页接力:播种落定即提交 welcome 目标(一次性——done 回调清 App 态位)。
         // G14.51:先本地回显再提交——daemon 不广播 user 事件,接力目标不回显则运行全程不可见
         const pg = pendingGoalRef.current;
-        if (pg !== null && pg.goal.trim() !== '') {
+        if (pg !== null) {
           pendingGoalRef.current = null;
           onPendingGoalDoneRef.current?.();
-          // G14.213 走 submitText 单点(命令门控随行):欢迎页 /命令 目标建会话后按 supported
-          // 清单走命令通道,skills/普通文本照文本提交——此前裸 sessionSubmit,/命令全成纯文本
-          // 外层吞错属良性:submitText 内部已倒 error 条(失败可见),此处仅吸收 rejection 形态
-          // 编辑重发时源气泡已随回退消失,提交失败把文本落回输入框(错误条已由 submitText 落)
-          // WS 开门再发(抖动根修):接力提交早于 WS 握手完成时,daemon 广播帧只达
-          // 已连接客户端(事件帧不排队)——run/token 帧永久丢失,GUI 停在等待待态空转;composer
-          // 同款 connState 门,接力补齐。开门超时(false)=目标落回输入框可见化——静默丢弃即
-          // 接力目标无声消失(D30 口径);不选「超时照发」:WS 持续未开时 HTTP 提交可成而帧丢失,
-          // 恰复现本门要堵的空转形态
-          const submitHandoff = (): void => { void submitTextRef.current(pg.goal, pg.images).catch(() => setInput((cur) => (cur.trim() === '' ? pg.goal : cur))); };
-          if (conn.state() === 'open') { submitHandoff(); }
-          else { void conn.whenOpen().then((open) => { if (open) submitHandoff(); else setInput((cur) => (cur.trim() === '' ? pg.goal : cur)); }); }
+          if (pg.goal.trim() === '') {
+            onPendingGoalAbortedRef.current?.();
+          } else {
+            // 基线=播种后末条 key:loading 只在随后出现的新 run/error 收口(历史轮不算)
+            onPendingGoalSubmitRef.current?.(next.entries, pg);
+            // G14.213 走 submitText 单点(命令门控随行):欢迎页 /命令 目标建会话后按 supported
+            // 清单走命令通道,skills/普通文本照文本提交——此前裸 sessionSubmit,/命令全成纯文本
+            // 外层吞错属良性:submitText 内部已倒 error 条(失败可见),此处仅吸收 rejection 形态
+            // 编辑重发时源气泡已随回退消失,提交失败把文本落回输入框(错误条已由 submitText 落)
+            // WS 开门再发(抖动根修):接力提交早于 WS 握手完成时,daemon 广播帧只达
+            // 已连接客户端(事件帧不排队)——run/token 帧永久丢失,GUI 停在等待待态空转;composer
+            // 同款 connState 门,接力补齐。开门超时(false)=目标落回输入框可见化——静默丢弃即
+            // 接力目标无声消失(D30 口径);不选「超时照发」:WS 持续未开时 HTTP 提交可成而帧丢失,
+            // 恰复现本门要堵的空转形态
+            const submitHandoff = (): void => { void submitTextRef.current(pg.goal, pg.images).catch(() => setInput((cur) => (cur.trim() === '' ? pg.goal : cur))); };
+            if (conn.state() === 'open') { submitHandoff(); }
+            else {
+              void conn.whenOpen().then((open) => {
+                if (open) submitHandoff();
+                else { onPendingGoalAbortedRef.current?.(); setInput((cur) => (cur.trim() === '' ? pg.goal : cur)); }
+              });
+            }
+          }
         }
         onSeededRef.current?.(snap); // G5:App 借快照取 team(每次 reseed 均回填——重播种即更新)
         // G7 挂起卡重建:快照 pending 段逐项(挂起中=status running,reseed 瞬态豁免保卡不误清);
@@ -438,6 +469,13 @@ export function useSessionEvents(deps: {
             const present = snap.messages.some((m) => m.kind === 'user' && typeof m.md === 'string' && m.md.trim() === cur.text.trim());
             if (!present) return; // 命令仍在途(journal user 行未落):乐观气泡存续,登记不翻
             pendingCmdEchoRef.current = null; // 权威行已落档:清登记
+            // 帧洞检测(2026-12-27 用户实测「首轮用户气泡渲染错位」根修):权威行已落档而投影缺失
+            // =实时帧丢失——user 行小窗合入会尾追错序,改全量 reseed 走种子管线原序纠回
+            const hole = !chatStateRef.current.entries.some((en) => en.kind === 'user' && en.md.trim() === cur.text.trim());
+            if (hole) {
+              reseed();
+              return;
+            }
             setChat((c) => mergeEchoTail(c, snap.messages)); // 小窗合入(缺失 notice/error 补投),不清全量转录
           },
           () => {
@@ -537,6 +575,11 @@ export function useSessionEvents(deps: {
             }
           }
         }
+        if (e.type === 'goal') {
+          const arr = e.payload?.goals;
+          if (Array.isArray(arr)) setGoals(arr as GoalRun[]);
+          return;
+        }
         if (e.type === 'queue') {
           // P5 等待队列变更帧(spec §12):payload.items=全量列表权威态,实时回显替代轮询
           // (done 帧 double-refresh 退役——轮收束消费/回队走内核 ops,帧随发);播种窗内亦直投
@@ -561,6 +604,8 @@ export function useSessionEvents(deps: {
         // 4B-2 命令回显实时核销臂:登记中的命令其权威 user 回显帧到达=journal 行已广播——
         // 清登记(900ms 对账即 0 次 HTTP)并在落帧后收敛乐观双泡(同文并存去先落的本地回显)。
         // 播种窗内不抢:缓冲帧随 reseed 既有对账面收敛(pendingCmdEcho 快照臂)。
+        // 协议形态同权(2026-12-27「协议命令同权乐观回显」):回显 t0 占位后,权威帧同样落帧+摘回显——
+        // 旧「协议零回显直投」臂随协议回显的加入退役(其存在前提=协议无本地回显,已不成立)。
         if (e.type === 'user' && !seedingRef.current && pendingCmdEchoRef !== undefined) {
           const pe = pendingCmdEchoRef.current;
           if (pe !== null && pe.sessionId === sessionId && (e.text ?? '').trim() === pe.text.trim()) {
@@ -605,6 +650,8 @@ export function useSessionEvents(deps: {
       onPlanApproval: (pid, req) => addPlanCard({ kind: 'plan-approval', pid, req }),
       resetSession: () => {
         setCards([]); // daemon reset 已 deny/dismissed 回填该会话全部挂起——本地卡随之清
+        disposeSurfaceManagersForSession(sessionId);
+        if (journalId !== undefined && journalId !== '' && journalId !== sessionId) disposeSurfaceManagersForSession(journalId);
         seqReset(); // reset=连接重开(可能换 daemon 纪元):去重表清,重播种门接管补发窗
         reseed();
       },
@@ -663,5 +710,5 @@ export function useSessionEvents(deps: {
     if (prev !== null && prev !== 'idle' && chat.status === 'idle') setCards((cs) => cs.filter((c) => c.kind === 'plan-approval'));
   }, [chat.status]);
 
-  return { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho };
+  return { cards, seeding, sendApproval, sendAsk, sendPlanApproval, nudgeEcho, goals };
 }

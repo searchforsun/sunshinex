@@ -235,12 +235,15 @@ test('forkDispatch 名称必传：内部调用缺名/空白 label 即 INVALID_AR
 
 const EXT_CODEX: ExternalAgentSpec = { id: 'codex', name: 'Codex', transport: 'cli', command: 'codex', args: ['exec', '--json', '-'], dialect: 'codex-jsonl', enabled: true };
 
-/** 外置 runner fake 形态（brief 同款）：run/resolve/enabledIds/validateResume 四件，Result 域同形直返 */
+/** 外置 runner fake 形态（brief 同款）：run/resolve/enabledIds/validateResume 四件，Result 域同形直返；
+ *  sessionCwd/bindTaskAlias 可选（缺席=subagent 按「无存活会话/无绑定面」处理，旧 fake 零改动兼容） */
 type FakeExternalRunner = {
   resolve?: (id: string) => ExternalAgentSpec | undefined;
   enabledIds?: () => string[];
   run?: (req: ExternalRunRequest) => Promise<Result<{ reply: string; tokens: number }>>;
   validateResume?: (id: string, resume: string) => Result<void>;
+  sessionCwd?: (key: string) => { key: string; specId: string; cwd: string; state: string } | undefined;
+  bindTaskAlias?: (taskId: string, key: string) => void;
 };
 
 interface ExtHarness {
@@ -508,6 +511,78 @@ test('normalize:external null/"null" 字面量归一缺席', () => {
   assert.equal(normalizeSpawnInput({ label: 'x', external: 'codex' } as SubagentSpawnInput).external, 'codex', '真实 id 原样保留');
 });
 
+test('external 分流:timeoutMs 动态墙钟上限——无父预算=now+timeoutMs,与父预算取较早;非法 INVALID_ARG;null 归一缺席', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-ext-timeout-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner({
+      resolve: () => EXT_CODEX,
+      run: async (req: ExternalRunRequest) => {
+        calls.push(req);
+        return ok({ reply: 'x', tokens: 0 });
+      },
+    });
+    const before = Date.now();
+    await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L', timeoutMs: 5000 } as SubagentSpawnInput,
+      { budget: { maxSteps: 10 } },
+    );
+    assert.ok(
+      calls[0]!.deadlineAt >= before + 5000 - 200 && calls[0]!.deadlineAt <= Date.now() + 5000 + 200,
+      '无父预算:deadline=now+timeoutMs',
+    );
+    const parentLater = Date.now() + 60_000;
+    await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L2', timeoutMs: 5000 } as SubagentSpawnInput,
+      { budget: { maxSteps: 10, deadlineAt: parentLater } },
+    );
+    assert.ok(calls[1]!.deadlineAt < parentLater, 'timeoutMs 早于父预算 → 取 timeoutMs');
+    await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L3', timeoutMs: 5000 } as SubagentSpawnInput,
+      { budget: { maxSteps: 10, deadlineAt: 12345 } },
+    );
+    assert.equal(calls[2]!.deadlineAt, 12345, 'timeoutMs 晚于父预算 → 父预算为硬边界');
+    assert.equal(normalizeSpawnInput({ label: 'x', timeoutMs: null } as unknown as SubagentSpawnInput).timeoutMs, undefined, 'null 归一缺席');
+    for (const bad of [0, -1, 'fast']) {
+      assert.throws(
+        () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', timeoutMs: bad } as unknown as SubagentSpawnInput),
+        (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /timeoutMs/.test(e.message),
+        `timeoutMs=${String(bad)} 拒`,
+      );
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('external+sessionOptions:规范化/透传进 runner 请求；坏形状 INVALID_ARG；null 归一缺席', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-sopt-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const runner = h.makeRunner({
+      resolve: (id: string) => (id === 'codex' ? EXT_CODEX : undefined),
+      enabledIds: () => ['codex'],
+      run: async (req) => {
+        assert.deepEqual(req.sessionOptions, { model: 'm2', mode: 'plan', config: { thinking: true } });
+        return ok({ reply: 'done', tokens: 1 });
+      },
+    });
+    const r = await runner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'L', sessionOptions: { model: 'm2', mode: 'plan', config: { thinking: true } } } as SubagentSpawnInput,
+      { budget: { maxSteps: 10 } },
+    );
+    assert.ok(r.ok, `sessionOptions 应透传:${r.ok ? '' : r.error.message}`);
+    assert.equal(normalizeSpawnInput({ label: 'x', sessionOptions: null } as unknown as SubagentSpawnInput).sessionOptions, undefined, 'null 归一缺席');
+    assert.throws(
+      () => runner.validateSpawnInput({ prompt: 'x', label: 'x', external: 'codex', sessionOptions: { model: 3 } } as unknown as SubagentSpawnInput),
+      (e: unknown) => e instanceof CodedToolError && e.code === 'INVALID_ARG' && /sessionOptions\.model/.test(e.message),
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('spawn schema:resume 属性描述补外部续跑一句(装配期常量,§5.7 模型侧可见性)', () => {
   const tool = makeSpawnTool({} as unknown as SubagentRunner);
   const resume = tool.parameters!.properties!.resume as { description: string };
@@ -523,7 +598,10 @@ test('spawn schema:external 属性 + required 数组尾;描述尾装配期实例
   const tool = makeSpawnTool({} as unknown as SubagentRunner);
   const p = tool.parameters!;
   assert.ok(p.required!.includes('external'), 'external 进 required（strict 口径可选项 null 联合）');
-  assert.equal(p.required![p.required!.length - 1], 'external', '追加在 required 数组尾');
+  assert.ok(p.required!.includes('timeoutMs'), 'timeoutMs 进 required（null 联合）');
+  assert.deepEqual((p.properties!.timeoutMs as { type: unknown }).type, ['number', 'null'], 'timeoutMs 为 number|null 联合');
+  assert.ok(p.required!.includes('sessionOptions'), 'sessionOptions 进 required（null 联合）');
+  assert.equal(p.required![p.required!.length - 1], 'sessionOptions', 'sessionOptions 追加在 required 数组尾');
   assert.deepEqual((p.properties!.external as { type: unknown }).type, ['string', 'null'], 'external 为 string|null 联合');
   assert.ok(!tool.description.includes('Configured external agents'), '缺省装配零实例清单尾巴');
   const externals: ExternalAgentSpec[] = [
@@ -704,6 +782,76 @@ test('external 分流:建树硬失败（unborn HEAD）→ fail INCOMPLETE 零链
     }
   }));
 
+/* ---------- external 分流 会话多轮（worktree 随会话）：已存活会话续轮复用 cwd 零建树；新会话挂 settle 随会话结算 ---------- */
+
+test('external 分流:已存活会话续轮复用会话 cwd（不建 worktree/不挂 settle）；跨档案 label 冲突 INVALID_ARG', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-spawn-reuse-'));
+  try {
+    const h = makeExtHarness(tmp);
+    const calls: ExternalRunRequest[] = [];
+    const runner = h.makeRunner({
+      resolve: () => EXT_CODEX,
+      sessionCwd: () => ({ key: 'extw', specId: 'codex', cwd: '/reused-tree', state: 'ready' }),
+      run: async (req: ExternalRunRequest) => {
+        calls.push(req);
+        return ok({ reply: 'continued', tokens: 1 });
+      },
+    });
+    const r = await runner.runSubagent(
+      { external: 'codex', prompt: 'next', label: 'extw', isolation: 'worktree' } as SubagentSpawnInput,
+      { budget: { maxSteps: 10 } },
+    );
+    assert.ok(r.ok, `续轮应成功:${r.ok ? '' : r.error.message}`);
+    assert.equal(calls[0]!.cwd, '/reused-tree', '复用已存活会话 cwd（不再新建树）');
+    assert.equal(calls[0]!.settle, undefined, '续轮不挂新 settle');
+
+    const conflictRunner = h.makeRunner({
+      resolve: () => EXT_CODEX,
+      sessionCwd: () => ({ key: 'extw', specId: 'other-agent', cwd: '/x', state: 'ready' }),
+      run: async () => ok({ reply: 'x', tokens: 0 }),
+    });
+    const conflict = await conflictRunner.runSubagent(
+      { external: 'codex', prompt: 'p', label: 'extw' } as SubagentSpawnInput,
+      { budget: { maxSteps: 10 } },
+    );
+    assert.ok(!conflict.ok, 'label 绑定另一档案拒绝（不走建树/不混上下文）');
+    assert.equal(conflict.error.code, 'INVALID_ARG');
+    assert.match(conflict.error.message, /label "extw" is bound to external agent "other-agent"/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('external 分流:新会话挂 settle 闭包（会话关闭结算）；isolated 新会话保留树由 settle 控制', () =>
+  withIso(async (tmp) => {
+    const repo = makeRepo();
+    try {
+      const h = makeExtHarness(tmp);
+      const calls: ExternalRunRequest[] = [];
+      let created: ExternalRunRequest | undefined;
+      const runner = h.makeRunner(
+        {
+          resolve: () => EXT_CODEX,
+          sessionCwd: () => (created !== undefined ? { key: 'neww', specId: 'codex', cwd: created.cwd!, state: 'ready' } : undefined),
+          run: async (req: ExternalRunRequest) => {
+            created = req;
+            calls.push(req);
+            return ok({ reply: 'done', tokens: 0 });
+          },
+        },
+        { root: repo },
+      );
+      const r = await runner.runSubagent({ external: 'codex', prompt: 'p', label: 'neww', isolation: 'worktree' } as SubagentSpawnInput, { budget: { maxSteps: 10 } });
+      assert.equal(r.ok, true);
+      assert.equal(typeof calls[0]!.settle, 'function', '新会话挂 settle 回调');
+      assert.ok(fs.existsSync(calls[0]!.cwd!), '会话存活期树保留（未 finally 删）');
+      assert.equal(calls[0]!.settle!(calls[0]!.cwd!), undefined, 'session 关闭调用 settle 后干净树删除');
+      assert.equal(fs.existsSync(calls[0]!.cwd!), false);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  }));
+
 /* ---------- D140④ 外置 spawn×promote 组合：让路面在 spawn 工具执行器统一承载内外两通道 ----------
  *  spawnBackground/adoptForegroundRun 对 external 输入同型（台账行 externalAgent 盖戳+settle 结论落账），
  *  假 runner 挂 deps.externalRunner（Result 域直返）——回退「让路面只认内建 fork」旧实现即红。 */
@@ -786,9 +934,13 @@ test('D140④ 外置 spawn×promote:在跑期插入 → adoptForegroundRun 转�
     const h = makeExtHarness(tmp);
     let releaseExt: (() => void) | undefined;
     let ran = false;
+    const bound: Array<[string, string]> = [];
     const ext: FakeExternalRunner = {
       resolve: (id) => (id === 'codex' ? EXT_CODEX : undefined),
       enabledIds: () => ['codex'],
+      bindTaskAlias: (taskId: string, key: string) => {
+        bound.push([taskId, key]);
+      },
       run: async () => {
         ran = true;
         await new Promise<void>((r) => {
@@ -812,6 +964,7 @@ test('D140④ 外置 spawn×promote:在跑期插入 → adoptForegroundRun 转�
     assert.ok(Date.now() - t0 < 5000, '插入后 spawn 工具应立即返回');
     assert.match(r.stdout, /moved to background \(user inserted a message\)/);
     const taskId = /^(\S+) moved to background/.exec(r.stdout)![1]!;
+    assert.deepEqual(bound, [[taskId, 'ext fg']], 'adopt 提交台账后后置绑定 taskId→会话 label');
     const task = tasks.get(taskId);
     assert.equal(task?.status, 'running');
     assert.equal(task?.externalAgent, 'codex');

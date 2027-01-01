@@ -4,6 +4,7 @@
  * （来源行/发送给/时间/复制/回复/送达动作全走会话样式）；输入面=chat-dock + ComposerCard；
  * 查询侧栏=sx-sidebar + sx-resizer + sx-search-*（可拖宽）。房间数据靠 seq 游标轮询。
  */
+import { RunSpinner } from '../../components/run-spinner';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ArrowDown, CornerUpLeft, Users, X } from 'lucide-react';
@@ -20,6 +21,7 @@ import { ALL_MENTION_TOKENS, GroupMessageRow, groupRailEntries, isMemberInteract
 import { DESTRUCTIVE, SUNX_EXCLUDED_COMMANDS, SUNX_GROUP_COMMANDS } from './group-commands';
 import { SunxIcon } from '../../sunx-icon';
 import { ChatRail } from '../chat/ChatRail';
+import { applyScrollFade } from '../../scroll-fade';
 import { ComposerPlusPanel } from '../../composer/ComposerPlusPanel';
 import { ComposerCard } from '../../composer/ComposerCard';
 import { CommandPalette } from '../../CommandPalette';
@@ -510,7 +512,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
         <div
           className="chat sx-group-chat"
           ref={scrollRef}
-          onScroll={() => { onScroll(); scheduleViewport(); }}
+          onScroll={(e) => { onScroll(); applyScrollFade(e.currentTarget); scheduleViewport(); }}
         >
           {/* 刻度导航条（「对齐普通会话的样式和逻辑」）：主对话 ChatRail 同件——
               群主消息与成员回复各一枚刻度,hover 预览首行内容;跳转直落 DOM 锚不走 revealSeq=无高亮 */}
@@ -520,7 +522,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
           {loading && visibleMessages.length === 0 && (
             <div className="chat-empty">
               <div className="sx-chat-opening-inline" role="status" aria-live="polite">
-                <span className="run-spinner" aria-hidden="true" />
+                <RunSpinner preset="ring" />
                 <span>{msg('group.page.loading')}</span>
               </div>
             </div>
@@ -633,7 +635,7 @@ export function GroupChatPage(props: GroupChatPageProps): JSX.Element {
                 )}
                 {error !== '' && <div className="sx-img-hint warn" role="alert">{error}</div>}
                 {hint !== '' && <div className="sx-img-hint" role="status">{hint}</div>}
-                {/* @ 用法说明改由占位常驻（「占位常驻为 使用 @ 选择成员…」）,
+                {/* @ 用法说明改由占位常驻（「占位常驻为 使用 @ 选择成员...」）,
                     卡内提示行退役 */}
               </>
             }

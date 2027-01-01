@@ -410,6 +410,31 @@ test('createRuntime：standard（缺省）主链零 Sunx 章程、品性层缺�
   }
 });
 
+test('createRuntime：命令 shell 完整路径入稳定段并随 loop 主链透传（换 shell 新会话显式声明，不靠 agent 试错）', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-tuirt-shell-'));
+  const prevData = process.env.SUNSHINEX_DATA_DIR;
+  const prevShell = process.env.SUNSHINEX_SHELL;
+  process.env.SUNSHINEX_DATA_DIR = path.join(tmp, '.data');
+  process.env.SUNSHINEX_SHELL = 'C:/tools/pwsh.exe';
+  try {
+    const prompts: string[] = [];
+    const capture = textReplyAdapter('openai', (prompt) => {
+      prompts.push(prompt);
+      return '{"done":true,"reply":"ok"}';
+    });
+    const rt = createKernelRuntime({ root: tmp, model: capture });
+    assert.equal(rt.harness.segmentShell, 'C:/tools/pwsh.exe');
+    assert.ok(rt.harness.stableSegment().includes('Command shell: C:/tools/pwsh.exe'), '观测面稳定段带完整路径事实行');
+    await rt.runTask('shell 验收', { maxSteps: 2 });
+    assert.ok(prompts.length > 0, 'loop 主链产生模型帧');
+    assert.ok(prompts[0]!.includes('Command shell: C:/tools/pwsh.exe'), '模型首帧即见 shell 完整路径（不靠失败发现）');
+  } finally {
+    if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR;else process.env.SUNSHINEX_DATA_DIR = prevData;
+    if (prevShell === undefined) delete process.env.SUNSHINEX_SHELL;else process.env.SUNSHINEX_SHELL = prevShell;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('createRuntime：dataDir 透传——Harness 持久化面落注入域（opts 优先于 env 推导；2026-11-15 sunx P3）', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-tuirt-dd-'));
   const domain = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-tuirt-dd-domain-'));

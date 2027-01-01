@@ -25,7 +25,7 @@ export function planModeNote(strategyBody: string): string {
 /** 计划名兜底派生（模型 exit_plan 漏 name 时）：goal 压缩空白截 24 字符 */
 export function derivePlanName(goal: string): string {
   const flat = goal.replace(/\s+/g, ' ').trim();
-  return flat.length <= 24 ? (flat === '' ? 'Plan' : flat) : flat.slice(0, 24) + '…';
+  return flat.length <= 24 ? (flat === '' ? 'Plan' : flat) : flat.slice(0, 24) + '...';
 }
 
 /** 计划书 Steps 解析（编号行 → 步骤清单）：只取编号行（全文含标题/散文,不应混入步骤清单）;

@@ -77,3 +77,22 @@ test('onChildEvent:命令回执携 sidecar 经词库渲染(interrupted zh 出词
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('onChildEvent: notice 事件（plan/脏树提示）落文本转录行，不触主链', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-child-notice-'));
+  try {
+    const ctrl = new SessionController({ root: tmp, model: new ScriptedAdapter(['{"done":true,"reply":"ok"}']) });
+    const ev = (text: string, payload: Record<string, unknown>): SessionEvent =>
+      ({ type: 'notice', text, payload: { subagent: 'w1', ...payload }, ts: Date.now() }) as never;
+    onChildEvent(ctrl, ev('Plan:\n- [pending] A', { kind: 'plan', entries: [{ content: 'A', status: 'pending' }] }), 'w1');
+    onChildEvent(ctrl, ev('worktree kept for inspection: /tree', { kind: 'worktree-kept' }), 'w1');
+    const child = ctrl.state.children.find((c) => c.label === 'w1');
+    assert.ok(child, '子智能体面板态已建');
+    const texts = child.transcript.filter((l) => l.kind === 'text').map((l) => l.text);
+    assert.ok(texts.some((t) => t.includes('Plan:') && t.includes('[pending] A')), 'plan notice 落转录');
+    assert.ok(texts.some((t) => t.includes('worktree kept for inspection')), '脏树保留 notice 落转录');
+    assert.equal(ctrl.state.board.tasks !== undefined, true, '主链板态正常');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -257,6 +257,7 @@ export const ChannelsSection = memo(function ChannelsSection(props: ChannelsSect
                             ...remoteHost,
                           }}
                           updatedAt={sr.updatedAt}
+                          {...(sr.runStartedAt !== undefined ? { runStartedAt: sr.runStartedAt } : {})}
                           active={active}
                           running={running}
                           awaiting={sr.awaiting === true}

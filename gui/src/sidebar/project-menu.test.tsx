@@ -56,6 +56,7 @@ function makeConn(): ProjectMenuConn & { roots: string[] } {
       // 归档区(2026-10-21 侧栏 ArchiveSection)数据面:跨工作区聚合行
       { id: 'a1', slug: 'p1', root: 'D:/w/p1', title: '已归档会话', updatedAt: FIXED_TS, archivedAt: FIXED_TS },
     ]) as never,
+    recentArtifacts: vi.fn(async () => ({ items: [] })) as never,
     deleteSession: vi.fn(async () => undefined), // 受控删除(归档区红删除确认面)
     gitBranches: async () => ({ current: '', branches: [] }),
     // sunx P2 Task 7:品性读写面桩(CharterDialog 弹窗链;ProjectMenuConn 新增面)
@@ -332,6 +333,63 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
     expect(onOpenSchedule).toHaveBeenCalledWith('job1');
   });
 
+  it('全局最近产物含未知扩展名/无扩展名路径时正常渲染(不因标签查询抛错白屏)', async () => {
+    const conn = makeConn();
+    conn.recentArtifacts = vi.fn(async () => ({
+      items: [
+        { kind: 'file', path: 'src/app.ts', source: 'tool', runSeq: 2, root: 'D:/w/p1', journalId: 'j1', updatedAt: FIXED_TS },
+        { kind: 'file', path: 'Makefile', source: 'tool', runSeq: 1, root: 'D:/w/p1', journalId: 'j1', updatedAt: FIXED_TS },
+      ],
+    })) as never;
+    renderMenu(conn, { onOpenArtifact: vi.fn() });
+    await screen.findByText('p1');
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('app.ts'));
+    const modal = document.querySelector('.sx-search-modal')!;
+    expect(modal.textContent).toContain('Makefile');
+    expect(modal.textContent).toContain('File · TS');
+  });
+
+  it('聚合搜索全局最近产物:分类直达、点击回调 onOpenArtifact 并收口', async () => {
+    const conn = makeConn();
+    const row = {
+      kind: 'file' as const,
+      path: 'docs/report.md',
+      source: 'tool' as const,
+      runSeq: 7,
+      endedTs: FIXED_TS,
+      root: 'D:/w/p1',
+      journalId: 'j9',
+      sessionTitle: '报告会话',
+      updatedAt: FIXED_TS,
+    };
+    conn.recentArtifacts = vi.fn(async () => ({ items: [row] })) as never;
+    const onOpenArtifact = vi.fn();
+    renderMenu(conn, { onOpenArtifact });
+    await screen.findByText('p1');
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('report.md'));
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'All', 'Projects', 'Sessions', 'SUNX', 'Artifacts', 'Actions',
+    ]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
+    const rows = document.querySelectorAll('.sx-search-modal .sx-search-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.textContent).toContain('report.md');
+    expect(rows[0]!.getAttribute('data-tip')).toContain('docs/report.md');
+    expect(rows[0]!.getAttribute('data-tip')).toContain('报告会话');
+    fireEvent.click(rows[0]!);
+    expect(onOpenArtifact).toHaveBeenCalledWith(row);
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')).toBeNull());
+    // 搜索过滤:按产物路径可命中,无命中显示空态
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    const input = document.querySelector('.sx-search-modal input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'report.md' } });
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('report.md'));
+    fireEvent.change(input, { target: { value: 'zzz-no-hit' } });
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')!.textContent).toContain('No matching artifacts'));
+  });
+
   it('聚合搜索设置项与操作:搜「外观」直达设置行,搜「切换侧栏」执行操作', async () => {
     const conn = makeConn();
     const onOpenSettingsItem = vi.fn();
@@ -427,8 +485,8 @@ describe('ProjectMenu G10-C2 侧栏(分区头与 Recents 恒显)', () => {
   });
 });
 
-describe('ProjectMenu G14.115 RECENTS 分页显形(默认 10 条,步进 10,收起复位)', () => {
-  it('默认只示 10 条+尾行「Show more」;每次步进 10;全放后「Collapse」复位;分区头折叠再展开回默认', async () => {
+describe('ProjectMenu G14.115 RECENTS 分页显形(默认 10 条,步进 5,无收起,折叠复位)', () => {
+  it('默认只示 10 条+尾行「Show more」;每次 +5 可连点至全量;去掉「Collapse」;分区头折叠再展开回默认', async () => {
     const conn = makeConn();
     conn.recentSessions = async () =>
       Array.from({ length: 25 }, (_, i) => ({
@@ -438,25 +496,23 @@ describe('ProjectMenu G14.115 RECENTS 分页显形(默认 10 条,步进 10,收�
     await waitFor(() => expect(screen.getByText('session 0')).toBeDefined());
     expect(screen.queryByText('session 10')).toBeNull(); // 默认只示 10
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.getByText('session 19')).toBeDefined();
-    expect(screen.queryByText('session 20')).toBeNull(); // 步进 10,不一次放完
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.getByText('session 24')).toBeDefined(); // 全量 25
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+    expect(screen.getByText('session 14')).toBeDefined();
+    expect(screen.queryByText('session 15')).toBeNull(); // 每次步进 5
+    // 主动折叠最近会话:已展开的 5 条随之收起,再展开回默认 10 条
+    fireEvent.click(screen.getByRole('button', { name: 'Recents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recents' }));
     expect(screen.getByText('session 9')).toBeDefined();
-    expect(screen.queryByText('session 10')).toBeNull(); // 收起复位默认
-    // 分区头折叠→再展开:同样回默认显形
+    expect(screen.queryByText('session 10')).toBeNull();
+    // 多次点击显示更多直到全量
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText('session 24')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Recents' })); // 折叠(复位)
-    fireEvent.click(screen.getByRole('button', { name: 'Recents' })); // 再展开
-    expect(screen.getByText('session 9')).toBeDefined();
-    expect(screen.queryByText('session 10')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull(); // 收起已退役
   });
 
-  it('会话数 ≤ 10:无分页尾行(Show more/Collapse 均不示)', async () => {
+  it('会话数 ≤ 10:无分页尾行(Show more 不示;Collapse 永不示)', async () => {
     const conn = makeConn();
     conn.recentSessions = async () =>
       Array.from({ length: 10 }, (_, i) => ({
@@ -516,10 +572,33 @@ describe('ProjectMenu T6 侧栏行归档钮(确认 morph)+ 组头归档入口', 
     // slug-only 历史行同样可移除(⋯ 不设 root 门槛)
     fireEvent.click(screen.getByRole('button', { name: 'workspace actions p2' }));
     fireEvent.click(screen.getByText('Remove project')); // 菜单项更名(4ca78017:删除项对齐「编辑工作区项目」语序)
-    // 二选弹窗(fee191f7 ⑤):默认仅移除(数据保留)——确认钮「Remove」落库
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    // 二选弹窗(fee191f7 ⑤):默认仅移除(数据保留)——确认钮「Remove only」落库
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove only' }));
     await waitFor(() => expect(conn.hideWorkspace).toHaveBeenCalledWith('p2', false));
     await waitFor(() => expect(conn.workspaces).toHaveBeenCalledTimes(2)); // 挂载 1 + 移除后重拉
+  });
+
+  it('移除弹窗二选整卡：默认仅移除说明保留文件夹/会话/下拉可用；选永久删除后按钮转红并调 hideWorkspace(slug,true)', async () => {
+    const conn = makeConn();
+    renderMenu(conn);
+    await screen.findByText('demo goal');
+    fireEvent.click(screen.getByRole('button', { name: 'workspace actions p2' }));
+    fireEvent.click(screen.getByText('Remove project'));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove project' });
+    const keepOnly = within(dialog).getByRole('radio', { name: /Hides the project from the left project list/ });
+    const deleteAll = within(dialog).getByRole('radio', { name: /permanently deletes every session/ });
+    expect((keepOnly as HTMLInputElement).checked).toBe(true);
+    expect((deleteAll as HTMLInputElement).checked).toBe(false);
+    expect(within(dialog).getByText(/project folder and all sessions are kept/)).toBeDefined();
+    expect(within(dialog).getByText(/The project folder itself is untouched/)).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Remove only' })).toBeDefined();
+
+    fireEvent.click(deleteAll);
+    expect((deleteAll as HTMLInputElement).checked).toBe(true);
+    const dangerBtn = within(dialog).getByRole('button', { name: 'Remove and delete sessions' });
+    expect(dangerBtn.className).toContain('sx-danger-solid');
+    fireEvent.click(dangerBtn);
+    await waitFor(() => expect(conn.hideWorkspace).toHaveBeenCalledWith('p2', true));
   });
 
   it('组头 ⋯→重命名(公共项目组件 C2):菜单项开 use-rename-workspace 单点弹窗(预填 basename),保存 renameWorkspace(slug,name) 且清单重拉', async () => {
@@ -619,7 +698,7 @@ describe('ProjectMenu 新建 Sunx 入口(sunx P1 Task 6;2026-11-15 提为顶部�
   const bi = (en: string, zh: string): RegExp =>
     new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 
-  it('「new sunx」钮开弹窗;提交三元组 newSession(root,…,{kind:"sunx",name}) → onOpenSession 直开新会话(不走欢迎页)且弹窗收', async () => {
+  it('「new sunx」钮开弹窗;提交三元组 newSession(root,...,{kind:"sunx",name}) → onOpenSession 直开新会话(不走欢迎页)且弹窗收', async () => {
     const conn = makeConn();
     conn.newSession = vi.fn(async () => ({ sessionId: 'sx-1' }));
     renderMenu(conn, { onOpenSession: open });
@@ -777,7 +856,7 @@ describe('ProjectMenu SUNX 过滤组(sunx P2 Task 7;P3 Task 3 数据源改向;20
     expect(screen.getByText('编排三')).toBeDefined(); // 未归档行原样
   });
 
-  it('归档 SUNX 层行点击走 attachSunx 直寻址（2026-11-26 用户实测「归档的sunx无法打开」/session/sun-…/attach 400）', async () => {
+  it('归档 SUNX 层行点击走 attachSunx 直寻址（2026-11-26 用户实测「归档的sunx无法打开」/session/sun-.../attach 400）', async () => {
     // 归档层行此前统一走 attachJournal（standard newSession+attach）——sunx 档在域容器不在 projects 区，
     // 必然 400；归档 SUNX 专域行必须走 attachSunx（域定位/壳铸造/attach 全链 daemon 单点）
     const conn = makeConn();

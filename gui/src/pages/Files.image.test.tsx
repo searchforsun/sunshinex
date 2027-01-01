@@ -29,7 +29,7 @@ test('Files 图片文件:dataURL 直显(居中+棋盘格垫底),⋯ 菜单含路
   // 图片面对预览/换行/复制三动作无意义:⋯ 菜单只出路径复制两行(2026-12-22 三动作收进菜单)
   fireEvent.click(screen.getByRole('button', { name: 'path actions' }));
   await waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
-  expect(menuItemLabels()).toEqual(['Save as…', 'Copy absolute path', 'Copy relative path']);
+  expect(menuItemLabels()).toEqual(['Save as...', 'Copy absolute path', 'Copy relative path']);
 });
 
 test('Files 文本文件:⋯ 菜单含复制/换行行,非 md 无预览行', async () => {
@@ -37,10 +37,10 @@ test('Files 文本文件:⋯ 菜单含复制/换行行,非 md 无预览行', asy
   fireEvent.click(await screen.findByRole('button', { name: 'path actions' }));
   await waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
   const labels = menuItemLabels();
-  expect(labels).toEqual(['Wrap long lines', 'Copy', 'Save as…', 'Copy absolute path', 'Copy relative path']);
+  expect(labels).toEqual(['Wrap long lines', 'Copy', 'Save as...', 'Copy absolute path', 'Copy relative path']);
   // 另存为在复制按钮下面、中间分割线上侧（分割线后只留路径复制两项）
   const menuKids = [...(document.querySelector('[role="menu"]')?.children ?? [])];
-  const saveAsIdx = menuKids.findIndex((el) => el.textContent === 'Save as…');
+  const saveAsIdx = menuKids.findIndex((el) => el.textContent === 'Save as...');
   expect(saveAsIdx).toBeGreaterThan(-1);
   expect(menuKids[saveAsIdx + 1]?.getAttribute('role')).toBe('separator');
   expect(labels).not.toContain('Preview'); // 非 md:预览切换项不出

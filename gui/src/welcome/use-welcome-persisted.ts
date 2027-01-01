@@ -169,14 +169,15 @@ const WELCOME_DRAFT_MAXAGE_MS = 2000;
 
 /** 欢迎页草稿与引用账本持久化域（WelcomeComposer 外提，D73 批八）：goal 草稿档
  *  （sx-draft:welcome，重启恢复）+ 外部预填（定时任务「在会话中创建」，seq 递增写）
- *  + @文件记账/实体引用两账本回灌（sx-draft:welcome:refs/entities，芯片/短写展开依赖）
+ *  + @文件/实体引用/片段内容三账本回灌（sx-draft:welcome:refs/entities/contents，芯片/短写展开依赖）
  *  + 停顿批量落档。发送清档走返回的 clearDraft（use-welcome-send 消费）；面板/守卫经返回的
- *  refs 记账。 */
+ *  refs/refContentsRef 记账。 */
 export function useWelcomeDraft(presetGoal: { seq: number; text: string } | undefined): {
   goal: string;
   setGoal: Dispatch<SetStateAction<string>>;
   pickRelRef: MutableRefObject<Map<string, string>>;
   entityRefsRef: MutableRefObject<Map<string, EntityRef>>;
+  refContentsRef: MutableRefObject<Map<string, string>>;
   clearDraft: () => void;
 } {
   const [goal, setGoal] = useState<string>(() => {
@@ -198,6 +199,8 @@ export function useWelcomeDraft(presetGoal: { seq: number; text: string } | unde
   /** G14.126 @文件名 记账:选中面板行时 basename → 相对路径(发送期展开解析) */
   const pickRelRef = useRef(new Map<string, string>());
   const entityRefsRef = useRef(new Map<string, EntityRef>());
+  /** 正文/终端片段引用账本（⟦正文片段⟧/⟦终端片段⟧ → 全文，发送期 expandRefContents 展开） */
+  const refContentsRef = useRef(new Map<string, string>());
   // @引用与实体引用账本回灌(芯片/短写展开依赖;随草稿落盘,重启恢复)——挂载一次(渲染期同步读盘
   // 逐渲染执行=每键付一次 localStorage 往返+JSON 解析,与 use-chat-draft 同款病)
   const hydratedRef = useRef(false);
@@ -214,6 +217,10 @@ export function useWelcomeDraft(presetGoal: { seq: number; text: string } | unde
           entityRefsRef.current.set(k, v);
           entityRefRegister(k, v);
         }
+      }
+      const rawContents = localStorage.getItem('sx-draft:welcome:contents');
+      if (rawContents !== null) {
+        for (const [k, v] of JSON.parse(rawContents) as Array<[string, string]>) refContentsRef.current.set(k, v);
       }
     } catch {
       // 档损坏即弃
@@ -238,6 +245,7 @@ export function useWelcomeDraft(presetGoal: { seq: number; text: string } | unde
       localStorage.setItem('sx-draft:welcome:refs', JSON.stringify([...pickRelRef.current]));
       if (text.includes('⟦')) {
         localStorage.setItem('sx-draft:welcome:entities', JSON.stringify([...entityRefsRef.current]));
+        localStorage.setItem('sx-draft:welcome:contents', JSON.stringify([...refContentsRef.current]));
       }
     } catch {
       // 隐私模式写失败静默
@@ -254,6 +262,7 @@ export function useWelcomeDraft(presetGoal: { seq: number; text: string } | unde
       localStorage.removeItem('sx-draft:welcome');
       localStorage.removeItem('sx-draft:welcome:refs');
       localStorage.removeItem('sx-draft:welcome:entities');
+      localStorage.removeItem('sx-draft:welcome:contents');
     } catch {
       // 隐私模式写失败静默
     }
@@ -285,5 +294,5 @@ export function useWelcomeDraft(presetGoal: { seq: number; text: string } | unde
     },
     [flush],
   );
-  return { goal, setGoal, pickRelRef, entityRefsRef, clearDraft };
+  return { goal, setGoal, pickRelRef, entityRefsRef, refContentsRef, clearDraft };
 }

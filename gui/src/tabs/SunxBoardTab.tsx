@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { RunSpinner } from '../components/run-spinner';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
-import { msg } from '../i18n';
+import { msg, t } from '../i18n';
 import type { Connection, SessionRow } from '../connection';
 import { SESSION_KIND_SUNX } from '../connection';
 import { relTime, withMinSpin } from '../ui-util';
@@ -11,6 +12,7 @@ import { NewSunxDialog } from '../welcome/NewSunxDialog';
 import { openCreateInChat } from '../settings/create-in-chat-bus';
 import { BoardEmptyState, TabRefreshButton } from './tab-bits';
 import { aggregateSunxCards, assembleSunxCards, sunxSectionsOf, sunxSnapOf, type SunxCard, type SunxSnapSlice } from './sunx-board';
+import { ListSearchInput, matchesQuery } from './time-list';
 
 /**
  * SUNX 总览页(sunx P2 Task 8,spec §17.3 裁定形态):单例 `sunxboard` 页签——应用级(不绑会话,
@@ -98,23 +100,36 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
       alive = false;
     };
   }, [conn, tick, refreshNonce, groupId]);
+  const [query, setQuery] = useState('');
   const agg = aggregateSunxCards(cards ?? []);
-  const sections = sunxSectionsOf(cards ?? []);
+  const filteredCards = useMemo(() => (cards ?? []).filter((c) => matchesQuery(query, [
+    c.name,
+    c.root,
+    c.slug,
+    c.journalId,
+    c.lastActivity.label,
+    c.live ? 'running 运行中' : '',
+    c.awaitingRow ? 'awaiting 等待确认' : '',
+  ])), [cards, query]);
+  const sections = sunxSectionsOf(filteredCards);
   return (
     <div className="insight-tab sx-sunxboard">
       <div className="insight-bar">
-        {/* 顶部全局聚合条(spec §17.3):卡片数据前端推导,零新增后端 */}
-        <span className="sx-sunxboard-stats" role="status" aria-label="sunx board aggregate">
+        <TabRefreshButton onClick={reload} fetching={fetching} />
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search Sunx instances', '搜索 Sunx 实例')} ariaLabel={t('Search Sunx instances', '搜索 Sunx 实例')} />
+      </div>
+      {/* 第二行：顶部全局聚合条(spec §17.3):卡片数据前端推导,零新增后端 */}
+      <span className="sx-sunxboard-stats" role="status" aria-label="sunx board aggregate">
           {/* 状态词汇/图标对齐既有体系:.tb-status-dot 家族=智能体团队板
               同件同尺寸(6px 态点/12px running 转动环);等待确认=CircleHelp(侧栏会话行同件);
               零计数 chip 不显(聚合条降噪) */}
           <span className="sx-sunxboard-stat">
-            <span className={`tb-status-dot${agg.running > 0 ? ' task-status-running' : ''}`} aria-hidden="true" />
+            <span className={`tb-status-dot${agg.running > 0 ? ' task-status-running' : ''}`} aria-hidden="true">{agg.running > 0 && <RunSpinner />}</span>
             {msg('common.status.running')} {agg.running}
           </span>
           {agg.tasks.running > 0 && (
             <span className="sx-sunxboard-stat">
-              <span className="tb-status-dot task-status-running" aria-hidden="true" />
+              <span className="tb-status-dot task-status-running" aria-hidden="true"><RunSpinner /></span>
               {msg('tabs.sunxboard.activeTasks')} {agg.tasks.running}
             </span>
           )}
@@ -148,15 +163,16 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
               {msg('tabs.sunxboard.awaiting')} {agg.awaiting}
             </span>
           )}
-        </span>
-        <TabRefreshButton onClick={reload} fetching={fetching} />
-      </div>
+      </span>
       {error !== '' && <p className="home-error" role="alert">{error}</p>}
       {cards !== null && cards.length === 0 && (
         <BoardEmptyState
           title={msg('tabs.sunxboard.emptyTitle')}
           hint={msg('tabs.sunxboard.emptyHint')}
         />
+      )}
+      {cards !== null && cards.length > 0 && filteredCards.length === 0 && (
+        <BoardEmptyState title={t('No matching Sunx instances', '无匹配 Sunx 实例')} />
       )}
       {sections.map((sec) => (
         <section key={sec.slug} className="sx-sunxboard-sec" aria-label={`sunx workspace ${wsName({ root: sec.root, slug: sec.slug })}`}>
@@ -182,7 +198,7 @@ export function SunxBoardTab({ conn, refreshNonce, onOpenInstance, groupId }: Su
                   onClick={() => onOpenInstance?.({ journalId: c.journalId, root: c.root })}
                 >
                   <span className="sx-sunxboard-cardline">
-                    <span className={`tb-status-dot${c.live ? ' task-status-running' : ''}`} aria-hidden="true" />
+                    <span className={`tb-status-dot${c.live ? ' task-status-running' : ''}`} aria-hidden="true">{c.live && <RunSpinner />}</span>
                     <span className="sx-sunxboard-name">{c.name === '' ? msg('tabs.sunxboard.untitled') : c.name}</span>
                     {badge && (
                       <span className="sx-sunx-badge">

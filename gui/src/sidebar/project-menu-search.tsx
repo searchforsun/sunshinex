@@ -1,8 +1,12 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useRef, useState } from 'react';
 import type { ScheduleJobView, SessionRow, WorkspaceRow } from '../connection';
-import {  relTime , wsName } from '../ui-util';
-import { entryTexts, getLanguage, msg } from '../i18n';
-import { Clock, Folder, Keyboard, Search, Settings, Zap } from 'lucide-react';
+import type { RecentArtifactRow } from '../artifacts';
+import { artifactKey, artifactKindLabel, artifactTitleOf } from '../artifacts';
+import { wsName } from '../ui-util';
+import { entryTexts, getLanguage, msg, t } from '../i18n';
+import { LiveTime } from '../components/live-time';
+import { Clock, FileText, Folder, Globe, Keyboard, Search, Settings, Terminal, Zap } from 'lucide-react';
 import { SunxIcon } from '../sunx-icon';
 import { fuzzyHit, rowRunning, sessionMetaLine, visibleWorkspaces } from './project-menu-util';
 import { SearchCatBar, SearchSectionHead, useSearchListNav } from '../search-kit';
@@ -19,12 +23,13 @@ const actionTextsOf = (a: SearchAction): string => {
   const t = entryTexts(a.key);
   return `${t?.text.en ?? ''} ${t?.text.zh ?? ''} ${a.hint ?? ''}`;
 };
-type SearchCat = 'all' | 'project' | 'session' | 'sunx' | 'schedule' | 'settings' | 'action';
+type SearchCat = 'all' | 'project' | 'session' | 'sunx' | 'artifact' | 'schedule' | 'settings' | 'action';
 
 type SessionHit = SessionRow & { root: string; slug: string };
 type SearchEntry =
   | { readonly kind: 'project'; readonly row: WorkspaceRow }
   | { readonly kind: 'session' | 'sunx'; readonly row: SessionHit }
+  | { readonly kind: 'artifact'; readonly row: RecentArtifactRow }
   | { readonly kind: 'schedule'; readonly row: ScheduleJobView }
   | { readonly kind: 'setting'; readonly row: SettingsSearchItem }
   | { readonly kind: 'action'; readonly row: SearchAction };
@@ -56,6 +61,8 @@ interface ProjectSearchProps {
   readonly allSunx: ReadonlyArray<SessionHit> | null;
   /** 定时任务清单(null=装载中;undefined/空=无任务) */
   readonly schedules: ReadonlyArray<ScheduleJobView> | null;
+  /** 全局最近产物(null=装载中;空=无产物) */
+  readonly recentArtifacts: ReadonlyArray<RecentArtifactRow> | null;
   /** 操作类快捷项(宿主注入可执行闭包;未接=不出操作分类) */
   readonly searchActions?: readonly SearchAction[];
   readonly query: string;
@@ -72,12 +79,14 @@ interface ProjectSearchProps {
   readonly onAttachSunx: (journalId: string, journalUpdatedAt?: number) => void;
   /** 定时任务条目:开任务页并定位到该卡(未接线=不出定时任务分类) */
   readonly onOpenSchedule?: (id: string) => void;
+  /** 最近产物条目:按 kind 直达打开文件/网页/终端(未接线=不出产物分类) */
+  readonly onOpenArtifact?: (row: RecentArtifactRow) => void;
   /** 设置项/快捷键:开设置面板并滚到行锚(未接线=不出设置分类) */
   readonly onOpenSettingsItem?: (pane: string, row?: string) => void;
 }
 
 export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
-  const { rows, allSessions, allSunx, schedules, searchActions = [], query, onQuery, onClose, activeSessionId, runningIds, journalOfSession, busy, isUnseen, onAttach, onComposeIn, onAttachSunx, onOpenSchedule, onOpenSettingsItem } = props;
+  const { rows, allSessions, allSunx, schedules, recentArtifacts, searchActions = [], query, onQuery, onClose, activeSessionId, runningIds, journalOfSession, busy, isUnseen, onAttach, onComposeIn, onAttachSunx, onOpenSchedule, onOpenArtifact, onOpenSettingsItem } = props;
   /** 分类态:切换即回焦点到搜索框,键盘流不断(↑↓ 仍可直达结果) */
   const [cat, setCat] = useState<SearchCat>('all');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -94,6 +103,11 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 20);
   const scheduleHits = (schedules ?? []).filter((j) => fuzzyHit(j.name + ' ' + j.prompt + ' ' + j.root, query));
+  const artifactHits = (recentArtifacts ?? []).filter((a) => {
+    const name = artifactTitleOf(a);
+    const full = a.kind === 'file' ? a.path : a.kind === 'url' ? a.url : a.command;
+    return fuzzyHit(`${name} ${a.desc ?? ''} ${artifactKindLabel(a)} ${full} ${a.root} ${a.sessionTitle ?? ''}`, query);
+  });
   // 设置项/操作条目多,默认只在按键后进「全部」结果;分类条点选时全量列出
   const showSettings = onOpenSettingsItem !== undefined && (cat === 'settings' || (cat === 'all' && q !== ''));
   const showActions = searchActions.length > 0 && (cat === 'action' || (cat === 'all' && q !== ''));
@@ -111,11 +125,13 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
   const showProjects = cat === 'all' || cat === 'project';
   const showSessions = cat === 'all' || cat === 'session';
   const showSunx = cat === 'all' || cat === 'sunx';
+  const showArtifacts = onOpenArtifact !== undefined && (cat === 'all' || cat === 'artifact');
   const showSchedules = onOpenSchedule !== undefined && (cat === 'all' || cat === 'schedule');
   const entries: SearchEntry[] = [
     ...(showProjects ? projects.map((row): SearchEntry => ({ kind: 'project', row })) : []),
     ...(showSessions ? sessions.map((row): SearchEntry => ({ kind: 'session', row })) : []),
     ...(showSunx ? sunx.map((row): SearchEntry => ({ kind: 'sunx', row })) : []),
+    ...(showArtifacts ? artifactHits.map((row): SearchEntry => ({ kind: 'artifact', row })) : []),
     ...(showSchedules ? scheduleHits.map((row): SearchEntry => ({ kind: 'schedule', row })) : []),
     ...settingsHits.map((row): SearchEntry => ({ kind: 'setting', row })),
     ...actionHits.map((row): SearchEntry => ({ kind: 'action', row })),
@@ -125,6 +141,11 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
     if (entry === undefined) return;
     if (entry.kind === 'project') {
       if (entry.row.root !== undefined) onComposeIn(entry.row.root);
+      onClose();
+      return;
+    }
+    if (entry.kind === 'artifact') {
+      onOpenArtifact?.(entry.row);
       onClose();
       return;
     }
@@ -151,7 +172,8 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
   const nav = useSearchListNav({ count: entries.length, onPick: pick, resetKey: query + '|' + cat });
   const sessionOffset = showProjects ? projects.length : 0;
   const sunxOffset = sessionOffset + (showSessions ? sessions.length : 0);
-  const scheduleOffset = sunxOffset + (showSunx ? sunx.length : 0);
+  const artifactOffset = sunxOffset + (showSunx ? sunx.length : 0);
+  const scheduleOffset = artifactOffset + (showArtifacts ? artifactHits.length : 0);
   const settingsOffset = scheduleOffset + (showSchedules ? scheduleHits.length : 0);
   const actionOffset = settingsOffset + settingsHits.length;
   const pickCat = (id: string): void => {
@@ -166,6 +188,8 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
       unseen: isUnseen(r.id, r.updatedAt),
     };
   };
+  const sessionTimeAnchor = (r: SessionHit, running: boolean): number =>
+    running && r.runStartedAt !== undefined ? r.runStartedAt : r.updatedAt;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -198,6 +222,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
             { id: 'project', label: msg('project.select.menuLabel') },
             { id: 'session', label: msg('sidebar.section.sessions') },
             { id: 'sunx', label: msg('sidebar.section.sunx') },
+            ...(onOpenArtifact !== undefined ? [{ id: 'artifact', label: pickBi('Artifacts', '产物') }] : []),
             ...(onOpenSchedule !== undefined ? [{ id: 'schedule', label: msg('sidebar.search.catScheduled') }] : []),
             ...(onOpenSettingsItem !== undefined ? [{ id: 'settings', label: msg('shell.tray.settings') }] : []),
             ...(searchActions.length > 0 ? [{ id: 'action', label: msg('sidebar.search.catActions') }] : []),
@@ -246,9 +271,9 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                     onClick={() => pick(index)}
                   >
                     {/* 搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
-                    {running ? <span className="sx-session-dot running" /> : null}
+                    {running ? <span className="sx-session-dot running"><RunSpinner /></span> : null}
                     <span className="sx-search-label">{label}</span>
-                    <span className="sx-search-meta">{relTime(r.updatedAt)}</span>
+                    <span className="sx-search-meta"><LiveTime ts={sessionTimeAnchor(r, running)} /></span>
                   </button>
                 );
               })}
@@ -276,13 +301,45 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
                   >
                     <SunxIcon size={14} strokeWidth={1.75} />
                     {/* 搜索结果行去 unseen 蓝点(弹窗窄行,点状标注与侧栏语义重复) */}
-                    {running ? <span className="sx-session-dot running" /> : null}
+                    {running ? <span className="sx-session-dot running"><RunSpinner /></span> : null}
                     <span className="sx-search-label">{label}</span>
-                    <span className="sx-search-meta">{relTime(r.updatedAt)}</span>
+                    <span className="sx-search-meta"><LiveTime ts={sessionTimeAnchor(r, running)} /></span>
                   </button>
                 );
               })}
               {allSunx !== null && sunx.length === 0 && <div className="sx-search-empty">{msg('sidebar.search.noSunx')}</div>}
+            </>
+          )}
+          {showArtifacts && (
+            <>
+              <SearchSectionHead label={t('Recent artifacts', '最近产物')} />
+              {recentArtifacts === null && <div className="sx-search-empty">{t('Loading artifacts...', '正在加载产物...')}</div>}
+              {artifactHits.map((a, i) => {
+                const index = artifactOffset + i;
+                const label = artifactTitleOf(a);
+                const full = a.kind === 'file' ? a.path : a.kind === 'url' ? a.url : a.command;
+                const Icon = a.kind === 'file' ? FileText : a.kind === 'url' ? Globe : Terminal;
+                const tip = `${artifactKindLabel(a)}\n${full}${a.sessionTitle !== undefined ? `\n${a.sessionTitle}` : a.root !== '' ? `\n${a.root}` : ''}`;
+                return (
+                  <button
+                    key={`artifact:${a.kind}:${a.journalId}:${artifactKey(a)}`}
+                    ref={index === nav.active ? nav.activeRef : undefined}
+                    type="button"
+                    className={`sx-search-row${index === nav.active ? ' sx-kbd-active' : ''}`}
+                    data-artifact-kind={a.kind}
+                    data-tip={tip}
+                    onMouseEnter={() => nav.setActive(index)}
+                    onClick={() => pick(index)}
+                  >
+                    <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="sx-search-label">{label}</span>
+                    <span className="sx-search-meta">{artifactKindLabel(a)}</span>
+                  </button>
+                );
+              })}
+              {recentArtifacts !== null && artifactHits.length === 0 && (
+                <div className="sx-search-empty">{t('No matching artifacts', '无匹配产物')}</div>
+              )}
             </>
           )}
           {showSchedules && (

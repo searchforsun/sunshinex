@@ -1,4 +1,4 @@
-import type { I18nSidecar, SessionEvent } from '../../src/types';
+import type { GoalRun, I18nSidecar, McpUiResourceMeta, SessionEvent, SurfaceActionPayload, SurfaceCallResult, ToolUiRef } from '../../src/types';
 import type { TaskBoardState } from '../../src/taskboard/model';
 import type { Delegation } from '../../src/delegation/projection';
 
@@ -39,12 +39,16 @@ interface SnapshotMessage {
   kind: 'user' | 'assistant' | 'tool' | 'notice' | 'error';
   md: string;
   images?: string[];
+  /** user:A2UI 结构化动作元数据（内核条目直序列化） */
+  surfaceAction?: SurfaceActionPayload;
   /** tool 消息面（session/entry 模型同形）：配对条名/入参/结果/三态与 callId（折叠行渲染与 e2e 断言消费） */
   callId?: string;
   name?: string;
   input?: Record<string, unknown>;
   /** tool 条配对结果(wire 真值=对象形,src/serve/session.ts 快照序列化只剥 full——8c7be9e 曾误补 string 形) */
   result?: { text: string; ok: boolean; full?: string };
+  /** tool:MCP Apps UI 引用 */
+  ui?: ToolUiRef;
   status?: 'pending' | 'running' | 'done'; // 对齐 session/entry 内核三态（无 failed：失败语义在 result 内容面）
 }
 
@@ -61,7 +65,7 @@ export interface GuiApprovalReq {
 }
 
 /** G4 问询挂起请求(对齐 AskUserRequest 实发字段——现场核 daemon 帧形态):customIndex 即
- *  「Other…」自由输入项下标(allowCustom 形态的实载字段,gui 以 customIndex !== undefined
+ *  「Other...」自由输入项下标(allowCustom 形态的实载字段,gui 以 customIndex !== undefined
  *  判输入面在场);filterable 仅 TUI 渲染面消费,gui 忽略 */
 export interface GuiAskReq {
   question: string;
@@ -122,7 +126,7 @@ export interface SnapshotResponse {
   mode?: 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
   tier?: 'small' | 'medium' | 'large';
   effort?: string;
-  queued?: Array<{ seq: number; text: string; images?: string[] }>;
+  queued?: Array<{ seq: number; text: string; images?: string[]; surfaceAction?: SurfaceActionPayload }>;
   /** 队列暂停态（「中断同时暂停队列」）：真=轮收束不自动发出,面板显示暂停横幅;
    *  可选防旧 daemon（无此字段=未暂停面） */
   queuePaused?: boolean;
@@ -144,6 +148,9 @@ export interface SnapshotResponse {
   /** fork 血缘(「分叉于会话」横幅面):daemon 快照 header 读数——kind='fork'
    *  主链分档才有;可选防旧 daemon。title=父档显示题,sessionId=点击横幅回父会话的寻址键 */
   forkedFrom?: { sessionId: string; title: string };
+  /** 目标运行记录（/goal 目标模式；一目标一卡）+ 当前目标 id */
+  goals?: GoalRun[];
+  activeGoalId?: string;
 }
 
 /** GET /workspaces 行（T2 工作区注册表，对齐主仓 daemon.ts WorkspaceRow）：root 经 workspace.json
@@ -267,10 +274,13 @@ export interface SessionRow {
   forkedFrom?: { sourceSessionId: string; upToLine: number; kind: 'rewind' | 'fork' };
   /** G14.52:该 journal 当前挂载的活跃会话 id(daemon 反查标注)——侧栏行运行圆点直比,不依赖 attach 本地映射 */
   liveSessionId?: string;
+  /** 运行中会话本轮开始时刻（daemon 在座标注）：侧栏右时间运行态计时锚点 */
+  runStartedAt?: number;
   /** 会话待确认(主菜单「?」图标):daemon 挂起表非空(approval/ask/plan-approval 任一未决) */
   awaiting?: boolean;
   /** Sunx 所属群（群组规格）：/sunx/sessions 行透出有效归属（缺失由 daemon 补默认群） */
   groupId?: string;
+
 }
 
 // ─── 群组面（群组规格 §3.4）────────────────────────────────────────────────────────────
@@ -463,7 +473,7 @@ export interface TreeEntry {
 
 /** GET /session/:id/tree?path= 载荷（G8b T4）：path=相对会话 root 的目录路径（缺省 ''=root，
  *  判界一致性由服务端保证——403 越界/404 不存在/400 非目录以 HTTP 失败抛错）；truncated=true
- *  表示超服务端上限截断（T4 定 500 行）——目录树行尾「…已截断」标记的判据 */
+ *  表示超服务端上限截断（T4 定 500 行）——目录树行尾「...已截断」标记的判据 */
 export interface TreeResp {
   /** /app/tree 宿主机浏览面回带解析基目录（本地=缺省 homedir 的绝对路径）——命中面 abs→rel
    *  剥离与树定位换算用；会话树不带 */
@@ -483,7 +493,7 @@ export interface TreeSearchHit {
 }
 
 /** GET /session/:id/tree?query= 载荷（全层级搜索）：服务端递归有界应答（100 命中/4000 目录
- *  截断）；truncated=true = 上限触顶——结果面「…已截断」标记的判据 */
+ *  截断）；truncated=true = 上限触顶——结果面「...已截断」标记的判据 */
 export interface TreeSearchResp {
   results: TreeSearchHit[];
   truncated?: boolean;
@@ -617,7 +627,18 @@ export interface SettingsView {
   /** externalAgents 回显（外置智能体设置页数据源，可选防旧 daemon）——恒全局档（channels 同
    *  裁定）：entries=解析归一条目、presets=七家预置缺省值数组（GUI 新建预填）、warnings=装载告警单 */
   externalAgents?: ExternalAgentsView;
+  /** 隔离后端能力面（GET /settings；可选防旧 daemon）：available=当前操作系统真实可用的选项，
+   *  configured=当前配置值、effective=实际生效后端；GUI 下拉按 available 过滤 */
+  isolation?: IsolationView;
   warnings?: string[];
+}
+
+/** GET /settings isolation 块（按实际操作系统 + 真实探针裁定） */
+export interface IsolationView {
+  platform: string;
+  configured: string;
+  effective: string;
+  available: string[];
 }
 
 /** voiceModels 条目（GET /settings 回显形态，主仓 catalog VoiceModelEntry 同构） */
@@ -666,6 +687,8 @@ export interface VoiceModelOpInput {
  *  （approval 缺省归 'ask'、enabled 缺省 true、env 值已在解析面做过 ~/$ENV: 展开） */
 export interface ExternalAgentEntryView {
   id: string;
+  /** 盘上 preset 来源键（预置条目专属；自填/registry 直装条目缺席）——设置页预置卡片按此对位 */
+  preset?: string;
   name: string;
   description?: string;
   transport: 'cli' | 'acp';
@@ -676,18 +699,29 @@ export interface ExternalAgentEntryView {
   env?: Record<string, string>;
   loginHint?: string;
   probeArgs?: string[];
+  /** 会话默认档位（仅 acp 传输消费：session/new 后立即 configure；cli 条目无效果） */
+  model?: string;
+  mode?: string;
+  config?: Record<string, string | boolean>;
+  /** 登记来源元信息（registry 目录 id + 版本钉定——预置卡片绑定回退面） */
+  registry?: { id: string; version: string };
   enabled: boolean;
 }
 
-/** GET /settings externalAgents.presets 行形（主仓 ExternalAgentPreset 同构）：七家预置缺省值
- *  数组（GUI 新建预填；preset 键名不在行内——GUI 侧以命令名对位预置 id） */
+/** GET /settings externalAgents.presets 行形（主仓 ExternalAgentPreset 同构 + id 预置键）：设置页
+ *  一预置一卡片的数据源（20 家全量常驻，非「实例」清单） */
 export interface ExternalAgentPresetView {
+  id: string;
   name: string;
   transport: 'cli' | 'acp';
   command: string;
   args: string[];
   dialect: 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
   loginHint: string;
+  resumeArgs?: string[];
+  env?: Record<string, string>;
+  /** ACP Registry 对应条目 id（缺席=无 Registry 初始化面） */
+  registryId?: string;
 }
 
 /** GET /settings externalAgents 块（外置智能体设置页数据源） */
@@ -697,12 +731,16 @@ export interface ExternalAgentsView {
   warnings: string[];
 }
 
-/** PUT /settings/external-agents/op 请求体（主仓 handleExternalAgentsOp 契约镜像）：op 四值，
- *  恒写全局档（voice-models op 同构差异：无 scope/root 参数）；add|update 携 entry 补丁
- *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；响应恒 {ok:true} */
+/** PUT /settings/external-agents/op 请求体（主仓 handleExternalAgentsOp 契约镜像）：op 五值
+ *  （initialize=按预置键初始化/安装/验活，应答 {ok:true, id, preset, probe} 走 initializeExternalAgent
+ *  读体承载），恒写全局档（voice-models op 同构差异：无 scope/root 参数）；add|update 携 entry 补丁
+ *  （add 必备 preset 或 command 其一，update 增量未提字段不动）；其余 op 响应恒 {ok:true} */
 export interface ExternalAgentsOpInput {
-  op: 'add' | 'update' | 'remove' | 'setEnabled';
-  id: string;
+  op: 'add' | 'update' | 'remove' | 'setEnabled' | 'initialize';
+  /** add|update|remove|setEnabled 目标条目 id；initialize 不携（preset 即定位面） */
+  id?: string;
+  /** initialize 目标预置键（设置页预置卡片「初始化」钮） */
+  preset?: string;
   entry?: {
     preset?: string;
     name?: string;
@@ -714,6 +752,10 @@ export interface ExternalAgentsOpInput {
     approval?: 'ask' | 'deny' | 'allow';
     loginHint?: string;
     probeArgs?: string[];
+    /** 会话默认档位（仅 acp 传输消费；catalog 写面 normalizePatchFields 三键契约镜像） */
+    model?: string;
+    mode?: string;
+    config?: Record<string, string | boolean>;
   };
   enabled?: boolean;
 }
@@ -724,6 +766,68 @@ export interface ExternalAgentProbeView {
   status: 'ok' | 'not_installed' | 'handshake_failed' | 'error';
   detail?: string;
   version?: string;
+}
+
+/* ---- 外置智能体预置卡片「初始化」面：PUT /settings/external-agents/op {op:'initialize', preset} ---- */
+
+/** initialize op 应答（主仓 handleInitializePresetOp 契约镜像，安装即初始化）：{ok:true, id, preset,
+ *  probe}——probe 信息性回执（登录缺失/握手失败是 CLI 首跑常态，不判 op 失败、不回滚初始化），
+ *  loginHint 从创建条目带出供 GUI 登录指引 */
+export interface ExternalAgentInitializeResultView {
+  ok: boolean;
+  /** 落档条目 id（新建=预置键；既有条目=原 id） */
+  id: string;
+  preset?: string;
+  probe: {
+    status: ExternalAgentProbeView['status'];
+    detail?: string;
+    loginHint?: string;
+  };
+}
+
+/* ---- 外置智能体常驻会话面（external-acp P3–P5 Task 6）：/session/:id/external-sessions* 端点契约 ---- */
+
+/** GET /session/:id/external-sessions 行形（主仓 runner ExternalSessionView 结构镜像）：常驻外部
+ *  会话外视图——不暴露进程句柄/连接，capabilities 按声明快照展开（sessionCapabilities/
+ *  promptCapabilities 宽收 unknown，GUI 呈现面不消费其内部结构）。state 六态闭集对齐
+ *  acp/session SessionState；catalog=ACP 会话目录（modes 可选——无模式声明会话缺席；
+ *  configOptions 的 select 分组已在服务端展平为扁平 options）。 */
+export interface ExternalSessionView {
+  key: string;
+  specId: string;
+  state: 'starting' | 'ready' | 'turn' | 'cancelling' | 'closing' | 'dead';
+  sessionId?: string;
+  approval: 'ask' | 'deny' | 'allow';
+  catalog: {
+    modes?: { currentModeId: string; availableModes: Array<{ id: string; name: string; description?: string }> };
+    configOptions: Array<{ id: string; name: string; type: 'select' | 'boolean'; category?: string; currentValue: string | boolean; options?: Array<{ value: string; name: string }> }>;
+    commands: string[];
+  };
+  capabilities: { loadSession: boolean; sessionCapabilities: unknown; promptCapabilities: unknown };
+  startedAt: number;
+  lastActivityAt: number;
+  pinned: boolean;
+  /** 会话 worktree 隔离树根（随会话保留说明非空时透出；缺席=无 worktree 面） */
+  worktreeKept?: string;
+}
+
+/** POST /session/:id/external-sessions/op 请求体（serve handleExternalSessionsOp 契约镜像）：
+ *  七动作散装判别（服务端按 action 分流，不逐 action 形状门）——open 必带 specId（cwd/
+ *  sessionOptions/prompt 可选，prompt 在场即 fire-and-forget 续跑轮）；prompt 必带 key+prompt；
+ *  control 五动作必带 key（set 动作另携 set 补丁，approval 闭集可随任意 control 动作）；
+ *  sessionOptions/set 形=parseSessionOptions wire 面三键。应答 raw body 形随 action
+ *  （view / {started,key} / view），非 200 以 HTTP 失败抛错透出服务端 {error} */
+export interface ExternalSessionOpBody {
+  action: 'status' | 'set' | 'cancel' | 'close' | 'reopen' | 'open' | 'prompt';
+  key?: string;
+  specId?: string;
+  prompt?: string;
+  sessionOptions?: { model?: string | null; mode?: string | null; config?: Record<string, string | boolean> | null } | null;
+  set?: { model?: string | null; mode?: string | null; config?: Record<string, string | boolean> | null } | null;
+  approval?: 'ask' | 'deny' | 'allow' | null;
+  cwd?: string;
+  /** 本轮墙钟上限（ms，正整数；open 带 prompt / prompt 轮使用；缺席=SUNSHINEX_EXTERNAL_DEADLINE_MS / 30min） */
+  timeoutMs?: number;
 }
 
 /** /voice-stream 流式语音通道（GUI↔daemon 归一契约客户端面）：send=文本帧（start/stop JSON），
@@ -1226,7 +1330,35 @@ export interface WsFrame {
   /** 手机端连接态（「显示手机是否连接」）：与 src/serve/daemon-wire.ts
    *  ExposeFrame.phoneConnected 同形——有消费端身份且 WS 存活=true */
   phoneConnected?: unknown;
+  /** surface-rpc 帧（daemon→GUI 定向投递；无 seq/不去重） */
+  requestId?: string;
+  surfaceId?: string;
+  callFunction?: unknown;
+  timeoutMs?: number;
 }
+
+/** daemon surface-rpc 下行帧（A2UI agent→renderer 函数调用） */
+export interface SurfaceRpcFrameMsg {
+  kind: 'surface-rpc';
+  requestId: string;
+  sessionId: string;
+  surfaceId: string;
+  callFunction: { '@call': string; catalogId?: string; args: Record<string, unknown> };
+  timeoutMs: number;
+}
+
+/** GET /session/:id/mcp-ui 资源载荷 */
+export interface McpUiPayload extends McpUiResourceMeta {
+  uri: string;
+  mimeType: string;
+  html: string;
+  sandboxOrigin?: string;
+}
+
+/** POST /session/:id/mcp-ui/tool-call 应答 */
+export type McpUiToolCallResponse =
+  | { ok: true; result: { content?: Array<Record<string, unknown>>; ui?: ToolUiRef } }
+  | { ok: false; error: { code: string; message: string } };
 
 /** config-changed 通知帧载荷（Task 21 双向实时同步面，useConfigChanged 消费）：resource=资源
  *  种类（ResourceKind 字符串，未知值订阅侧忽略）、scope=作用域、root=项目根（null=全局） */
@@ -1282,7 +1414,11 @@ export interface ConnectionOpts {
   onStateChange?: (s: ConnectionState) => void;
   /** 退避基数 ms（缺省 1000；delay = base×2^连续失败数，帽 30s）——测试注入 1 */
   backoffBaseMs?: number;
+  /** surface-rpc 帧回调（A2UI agent→renderer 调用）：缺省由连接层路由到当前会话 SurfaceManager 并回执 */
+  onSurfaceRpc?: (frame: SurfaceRpcFrameMsg) => void | Promise<void>;
 }
+
+export type { SurfaceCallResult };
 
 // ---------- 存储面（缓存清理；字段形与 daemon /cache 应答同形；不引服务端类型） ----------
 

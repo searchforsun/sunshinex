@@ -32,7 +32,7 @@ import { useDeleteWorkspace } from './use-delete-workspace';
  *   成功 onRenamed 回调(宿主重拉清单即时上屏)。conn 缺 renameWorkspace=无行菜单(降级)。
  *   默认工作区/默认锚行不带图标后缀菜单(缺省锚非实体项目,现行语义)。
  *
- * 底部入口「添加工作区项目…」(「入口处是工作区项目,内部弹窗还是使用项目」:
+ * 底部入口「添加工作区项目...」(「入口处是工作区项目,内部弹窗还是使用项目」:
  * 弹层内部文案=「项目」族,入口按钮带全名):onClick=onCreateProject(宿主开组件一 ProjectCreateDialog,成功
  * onConfirm(root) 回抛宿主收编选中);onCreateProject 缺席=入口不渲染。conn 缺席=
  * 降级无后缀无行菜单无创建入口(纯本地桩无感);远程暴露面(isRemoteExpose)不出入口。

@@ -75,3 +75,27 @@ describe('TodoCardsTab 一待办一卡', () => {
     expect(container.textContent).toMatch(/暂无待办|No todos yet/);
   });
 });
+
+
+describe('TodoCardsTab 日期分组/搜索/时间列', () => {
+  it('按创建时间日期分组、右侧仅 HH:mm:ss、搜索待办标题与条目', () => {
+    const at = (dayOffset: number, h: number, m: number, sec: number): number => {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      d.setHours(h, m, sec, 0);
+      return d.getTime();
+    };
+    const today = batch({ key: 'k-today', ts: at(0, 9, 8, 7), updatedTs: at(0, 9, 8, 7), title: '今日待办', items: [{ text: '普通事项', status: 'pending' }] });
+    const yday = batch({ key: 'k-yday', ts: at(-1, 7, 6, 5), updatedTs: at(-1, 7, 6, 5), title: '昨日待办', items: [{ text: '独特条目', status: 'pending' }] });
+    const { container } = render(<TodoCardsTab batches={[today, yday]} conn={connStub()} sessionId="s1" />);
+    expect(container.querySelectorAll('.sx-date-group')).toHaveLength(2);
+    const times = [...container.querySelectorAll('.todo-card-time')].map((el) => el.textContent);
+    expect(times).toEqual(['09:08:07', '07:06:05']);
+    const input = container.querySelector('input[aria-label="Search todos"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '独特条目' } });
+    expect(container.querySelectorAll('.todo-card')).toHaveLength(1);
+    expect(container.textContent).toContain('昨日待办');
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(container.textContent).toMatch(/No matching todos|无匹配待办/);
+  });
+});

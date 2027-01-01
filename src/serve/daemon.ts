@@ -30,6 +30,10 @@ import { gitChangeRoutes, type GitChangeRouteIo } from './git-routes';
 import * as sessionAddressing from './session-addressing';
 import type { SessionAddressingIo } from './session-addressing';
 import { ModelSwitcher } from '../model/catalog';
+import { SurfaceRpcBroker } from './surface-rpc';
+import { SurfaceAgentFunctionRegistry } from './surface-agent-functions';
+import { startMcpSandboxProxy, type McpSandboxProxy } from './mcp-sandbox';
+import { handleMcpUiResource, handleMcpUiToolCall } from './mcp-ui-handlers';
 import { loadProviders } from '../config/providers';
 import { daemonStateRoot, projectsRoot, resolveDataDir, sunxContainerDir } from '../config/data-dir';
 import {
@@ -51,6 +55,8 @@ import * as skillsHandlers from './config-handlers.skills';
 import * as providersHandlers from './config-handlers.providers';
 import * as voiceModelsHandlers from './config-handlers.voice-models';
 import * as externalAgentsHandlers from './config-handlers.external-agents';
+import * as externalSessionsHandlers from './session-handlers.external-sessions';
+import type { ExternalSessionsHandlerIo } from './session-handlers.external-sessions';
 import { voiceStreamConnectionFactory } from './voice-stream';
 import { loadVoiceModels } from '../config/voice-models';
 import type { ConfigHandlerIo } from './config-handlers';
@@ -146,6 +152,12 @@ interface GuiDaemonOpts {
   /** 远程 server bundle 目录（Task 6,launcher 消费）：缺省 <cwd>/dist-remote（staticRoot 同款
    *  cwd 相对先例）；测试指向临时目录 */
   remoteBundleDir?: string;
+  /** ACP registry 取数注入（P5 Task 12 测试缝）：透传 configIo.registryFetch——external-agents
+   *  initialize op 的 registry 取数面（fetchRegistry/installRegistryAgent deps.fetch）；
+   *  缺省 undefined=全局 fetch 真实取 ACP CDN */
+  registryFetch?: typeof fetch;
+  /** A2UI renderer→agent 宿主函数注册表（测试注入；缺省空表——未注册函数返回 INVALID_FUNCTION_CALL） */
+  surfaceAgentFunctions?: SurfaceAgentFunctionRegistry;
 }
 
 /** start 入参：port 缺省 0（临时端口，返回实际监听值）；token 缺省随机 24 字节 hex（规格 §4.3）；
@@ -154,6 +166,9 @@ interface GuiDaemonStartOpts {
   port?: number;
   token?: string;
   discovery?: { source: 'desktop' | 'serve' };
+  /** true=监听就绪即返回，重启动工作（定时补标/引擎布防/sunx 舰队/保留期清扫）后台分片跑。
+   *  桌面壳要尽早建窗加载首屏；CLI/测试维持缺省同步口径零变化 */
+  deferWarmup?: boolean;
 }
 
 /** start 回执：port 为实际监听端口；close 与 GuiDaemon.close 同一幂等收口 */
@@ -302,6 +317,7 @@ export class GuiDaemon {
     // ——连接两态迁移时点各出一帧照实广播，桌面/手机弹窗在握手窗口内回绿/翻灰
     onConsumerConnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
     onConsumerDisconnected: () => this.wsHub.broadcastFrame({ kind: 'expose', snapshot: this.expose.snapshot(), phoneConnected: phoneConnected(this.exposeHandlerIo) }),
+    onSurfaceRpcClientLost: (sessionIds) => this.surfaceRpc.rejectSessions(sessionIds, 'SURFACE_RPC_DISCONNECTED', 'GUI connection closed while surface_call was pending'),
     // /voice-stream 真流式语音面（voice-stream.ts 单点——OpenAI Realtime 标准协议 + 归一契约；
     // root 选带=项目级 voiceModels 生效面；总闸读 env 与 /transcribe 双闸同源）
     voiceStream: voiceStreamConnectionFactory({
@@ -342,6 +358,9 @@ export class GuiDaemon {
    *  新链接重新 exchange（「打开的地方要唯一，一个链接同时只允许一个消费端」）；daemon 重启自然清零
    *  （内存字段） */
   private exposeConsumer: string | undefined;
+  /** ACP registry 取数缝持有（P5 Task 12）：GuiDaemonOpts.registryFetch 透传——configIo getter
+   *  直读本字段（缺席=undefined→fetchRegistry 走全局 fetch 缺省） */
+  private readonly registryFetch: typeof fetch | undefined;
   /** 远程暴露管理器（Task 4 挂接）：ctor 构造（spawn 可注入），start() listen 后 setPort 回填实际
    *  端口 + restore()（持久态 enabled 自动拉起隧道）。鉴权面 token 同步单点=expose 变更型路由
    *  handler（enable/refresh 各在变更后 reloadExposeState）——refreshToken 换 token 不经状态迁移、
@@ -357,8 +376,16 @@ export class GuiDaemon {
   private readonly remoteHosts: HostStore | undefined;
   /** 发现档清理标记：start 带 discovery 写档后置真，close 内按本进程 pid 清理（幂等） */
   private discoveryRequested = false;
+  /** 内置浏览器同步收割一次性旗（teardown 与 exit 钩子双调防重复 spawnSync） */
+  private builtinBrowsersReaped = false;
 
   constructor(opts: GuiDaemonOpts) {
+    // registry 取数缝持有（P5 Task 12）：opts 透传存字段（configIo getter 消费，见字段注）
+    this.registryFetch = opts.registryFetch;
+    this.surfaceAgentFunctions = opts.surfaceAgentFunctions ?? new SurfaceAgentFunctionRegistry();
+    this.surfaceRpc = new SurfaceRpcBroker({
+      sendToFocus: (sessionId, frame) => this.wsHub.sendSurfaceRpc(sessionId, frame),
+    });
     // 4C-3 探针收编：SUNSHINEX_PERF_PROBE=1 时启动事件循环延迟采样（字段初始化面建对象，
     // 此处仅 enable——未开环境变量无对象可启，零开销）
     this.perfDelay?.enable();
@@ -738,6 +765,12 @@ export class GuiDaemon {
       channelSendFor: (sessionId) => ({
         send: async (text: string) => this.channelsEngine.sendToSessionChat(sessionId, text),
       }),
+      // surface_call 接缝（A2UI agent→renderer 函数 RPC）：daemon 会话按 sessionId 绑定 broker 出口；
+      // 无聚焦 GUI 连接时执行期返回 SURFACE_UNAVAILABLE（TUI/CLI 不注入=工具不注册）
+      surfaceCallFor: (sessionId) => ({
+        callRendererFunction: (surfaceId, callFunction, catalogId, args) =>
+          this.surfaceRpc.callRendererFunction(sessionId, surfaceId, callFunction, catalogId, args),
+      }),
       // 跨 Sunx 对等消息接缝（「两个工具实现 sunx 之间的聊天」；「只投活实例」）:
       // 按 sessionId 产出枚举/投递出口——daemon 会话表（活实例判据）+ sunx 域容器（名称/品行/活动）
       sunxPeersFor: (sessionId) => ({
@@ -988,6 +1021,7 @@ export class GuiDaemon {
   async start(opts?: GuiDaemonStartOpts): Promise<GuiDaemonHandle> {
     // token 语义(G10 后裁定):undefined = 免鉴权档(服务恒绑 127.0.0.1,本地工具不设密);显式传入才启用鉴权
     const token = opts?.token;
+    const bootAt = Date.now();
     // 出生档启动清扫(「点击运行中会话每次多一个新对话」存量收口):boot 序零在座
     // 会话,birth-only 档(零实质行)删除无引用可破——历次点击遗留的孤儿「新会话」行就此清零
     try {
@@ -1003,6 +1037,7 @@ export class GuiDaemon {
     } catch {
       /* best effort */
     }
+    const sweepMs = Date.now() - bootAt;
 /** keep-alive 加长窗（「置顶 Failed to fetch/卡」根修）：Node 缺省 5s 关空闲连接，
  *  浏览器连接池旧 socket 上 PUT 不重试直接炸（GET 会自动重试故鲜感）；65s>浏览器池复用窗 */
 const KEEP_ALIVE_TIMEOUT_MS = 65_000;
@@ -1013,12 +1048,20 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     const server = http.createServer((req, res) => this.dispatch(req, res, token));
     server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
     server.headersTimeout = HEADERS_TIMEOUT_MS;
+    const listenAt = Date.now();
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
       server.listen(opts?.port ?? 0, LOOPBACK_HOST, () => resolve());
     });
+    const listenMs = Date.now() - listenAt;
     this.server = server;
     this.wsHub.attach(server, token);
+    try {
+      this.mcpSandbox = await startMcpSandboxProxy();
+    } catch (err) {
+      console.error('[mcp-sandbox] proxy start failed:', err instanceof Error ? err.message : String(err));
+      this.mcpSandbox = undefined;
+    }
     this.ptyPersistTimer = setInterval(() => this.persistPtyReplays(), PTY_PERSIST_INTERVAL_MS);
     this.ptyPersistTimer.unref();
     // M2 融合面过滤闸需要 daemon 自身 origin(GUI 渲染层 target 按 http://127.0.0.1:<port> 过滤)
@@ -1072,22 +1115,6 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       this.reapBuiltinBrowsers();
       this.expose.shutdown(); // cloudflared 同刀收割（Task 4 批 B）：kill 同步，exit 钩子只跑同步码合法；teardown 已收过则幂等 no-op
     });
-    // 定时任务布防：监听已就绪后再补跑/布防，catch-up 建的会话走完整 HTTP/会话栈
-    this.backfillScheduledSessionMarks();
-    this.scheduleEngine.start();
-    // 通道引擎布防（channels Task 8）：帧订阅先挂 → 配置调和起座（engine.start 内序）——mock/平台
-    // 适配器入站自此可达完整会话栈（createSession/submit/steer 同 lifecycleIo 单点）
-    this.channelsEngine.start();
-    // sunx 舰队启动即活跃（「应用重启时，所有的sunx都是处于活跃状态」）：
-    // 容器全域后台开座（activate:false 不抢 GUI 当前页）——中断恢复轮/会话内自声明定时唤醒/
-    // 群 @ 与对等投递自此免点击自动执行
-    this.activateSunxFleet();
-    // 归档保留期清扫器布防（spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
-    // 补扫，否则 5 分钟首扫，此后每 24h；在座会话跳过（runtime 表按 attachedJournalId 反查）
-    this.retentionSweeper = new RetentionSweeper({
-      isKnownSession: (jid) => [...this.sessions.values()].some((s) => s.attachedJournalId === jid),
-    });
-    this.retentionSweeper.start();
     if (opts?.discovery !== undefined) {
       writeDaemonDiscovery({
         port: addr.port,
@@ -1098,9 +1125,43 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       });
       this.discoveryRequested = true;
     }
+    const runWarmup = async (): Promise<void> => {
+      if (this.closePromise !== undefined) return;
+      // 定时任务布防：监听已就绪后再补跑/布防，catch-up 建的会话走完整 HTTP/会话栈
+      this.backfillScheduledSessionMarks();
+      this.scheduleEngine.start();
+      // 通道引擎布防（channels Task 8）：帧订阅先挂 → 配置调和起座（engine.start 内序）——mock/平台
+      // 适配器入站自此可达完整会话栈（createSession/submit/steer 同 lifecycleIo 单点）
+      this.channelsEngine.start();
+      // sunx 舰队启动即活跃（「应用重启时，所有的sunx都是处于活跃状态」）：
+      // 容器全域后台开座（activate:false 不抢 GUI 当前页）——中断恢复轮/会话内自声明定时唤醒/
+      // 群 @ 与对等投递自此免点击自动执行
+      await this.activateSunxFleet();
+      if (this.closePromise !== undefined) return;
+      // 归档保留期清扫器布防（spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
+      // 补扫，否则 5 分钟首扫，此后每 24h；在座会话跳过（runtime 表按 attachedJournalId 反查）
+      this.retentionSweeper = new RetentionSweeper({
+        isKnownSession: (jid) => [...this.sessions.values()].some((s) => s.attachedJournalId === jid),
+      });
+      this.retentionSweeper.start();
+    };
     const clearDiscovery = (): void => {
       if (opts?.discovery !== undefined) clearDaemonDiscovery(process.pid);
     };
+    console.log(`[daemon] listening port=${addr.port} sweep=${sweepMs}ms listen=${listenMs}ms`);
+    const warmupAt = Date.now();
+    if (opts?.deferWarmup === true) {
+      // 桌面壳：先返回句柄让主进程建窗/加载首屏，重启动工作后台分片跑（activateSunxFleet 内部
+      // 逐条 yield 让出事件循环，HTTP 静态面在暖机期间仍可响应）
+      setImmediate(() => {
+        void runWarmup()
+          .catch((err) => console.error('[daemon] deferred warmup failed:', err))
+          .finally(() => console.log(`[daemon] warmup ${Date.now() - warmupAt}ms`));
+      });
+    } else {
+      await runWarmup();
+      console.log(`[daemon] warmup ${Date.now() - warmupAt}ms`);
+    }
     return { port: addr.port, token, close: () => { clearDiscovery(); return this.close(); } };
   }
 
@@ -1173,6 +1234,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 0) 挂起全表回填（G4 裁定 3）：悬挂的 asker promise 先落 deny/dismissed——被中止 run 才能在
     //    有界窗口内真正 settle
     this.denyAllPending();
+    this.surfaceRpc.dispose();
+    if (this.mcpSandbox !== undefined) {
+      await this.mcpSandbox.close().catch(() => {});
+      this.mcpSandbox = undefined;
+    }
     // 0b) 全会话在跑 run 即刻中止（并发）：与单会话序同理——悬挂 run 的 promise 会拖住事件循环/测试
     //    收口；每会话有界等待 2s（Promise.all 并发不叠加）
     await Promise.all([...this.sessions.values()].map((s) => s.abortAndSettle()));
@@ -1224,6 +1290,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
 
   /** 内置浏览器收割（宿主侧单点 serve/builtin-browser，D61 外提）：本座工作区 roots 注入 */
   private reapBuiltinBrowsers(): void {
+    if (this.builtinBrowsersReaped) return;
+    this.builtinBrowsersReaped = true;
     reapBuiltinBrowsersHost([...this.sessions.values()].map((rt) => rt.root));
   }
 
@@ -1255,6 +1323,13 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     ? monitorEventLoopDelay({ resolution: 20 })
     : undefined;
 
+  /** A2UI renderer→agent 宿主函数注册表（test/扩展注册面） */
+  readonly surfaceAgentFunctions: SurfaceAgentFunctionRegistry;
+  /** A2UI agent→renderer 同步 RPC 挂起表（surface_call 工具消费） */
+  private readonly surfaceRpc: SurfaceRpcBroker;
+  /** MCP Apps 沙箱代理静态监听（独立 loopback 端口=不同源） */
+  private mcpSandbox?: McpSandboxProxy;
+
   /** 内部路由表（T1 会话中心：全部会话维端点 /session/:id/*）；
    *  静态资源走 dispatch 的 GET 兜底分支，不占路由表 */
   private readonly routes: ReadonlyArray<Route> = [
@@ -1262,6 +1337,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'POST', path: '/session/new', auth: true, run: (req, res) => this.handleSessionNew(req, res) },
     { method: 'POST', path: '/session/:id/submit', auth: true, run: (req, res, p) => this.handleSubmit(req, res, p.id) },
     { method: 'POST', path: '/session/:id/steer', auth: true, run: (req, res, p) => this.handleSteer(req, res, p.id) },
+    { method: 'POST', path: '/session/:id/surface-rpc/:requestId', auth: true, run: async (req, res, p) => sessionHandlers.handleSurfaceRpcReceipt(this.sessionIo, req, res, p.id, p.requestId) },
+    { method: 'POST', path: '/session/:id/surface-agent-call', auth: true, run: async (req, res, p) => sessionHandlers.handleSurfaceAgentCall(this.sessionIo, req, res, p.id) },
+    { method: 'GET', path: '/mcp-ui/sandbox', auth: true, run: async (_req, res) => this.send(res, 200, { origin: this.mcpSandbox?.origin ?? '' }) },
+    { method: 'GET', path: '/session/:id/mcp-ui', auth: true, run: async (req, res, p) => handleMcpUiResource(this.sessionIo, req, res, p.id, this.mcpSandbox?.origin) },
+    { method: 'POST', path: '/session/:id/mcp-ui/tool-call', auth: true, run: async (req, res, p) => handleMcpUiToolCall(this.sessionIo, req, res, p.id) },
     { method: 'POST', path: '/session/:id/interrupt', auth: true, run: async (_req, res, p) => this.handleInterrupt(res, p.id) },
     // 队列暂停/恢复（「中断同时暂停队列」）：暂停态轮收束不自动发出,横幅继续钮解除
     { method: 'POST', path: '/session/:id/queue/pause', auth: true, run: async (_req, res, p) => sessionHandlers.handleQueuePause(this.sessionIo, res, p.id) },
@@ -1281,6 +1361,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       } },
     { method: 'GET', path: '/session/:id/model', auth: true, run: async (_req, res, p) => this.handleSessionModelGet(res, p.id) },
     { method: 'POST', path: '/session/:id/model', auth: true, run: (req, res, p) => this.handleSessionModel(req, res, p.id) },
+    // 外部 ACP 会话面（external-acp P3–P5 Task 5）：列表 runner.listSessions 直通；
+    // op 开箱(open)/续跑(prompt)/控制(status/set/cancel/close/reopen)——handlers 薄层经
+    // externalSessionsIo 取面（runner=会话 runtime harness 出生即铸，事件泵=session.pump）
+    { method: 'GET', path: '/session/:id/external-sessions', auth: true, run: async (_req, res, p) => externalSessionsHandlers.handleExternalSessionsList(this.externalSessionsIo, res, p.id) },
+    { method: 'POST', path: '/session/:id/external-sessions/op', auth: true, run: (req, res, p) => externalSessionsHandlers.handleExternalSessionsOp(this.externalSessionsIo, req, res, p.id) },
     { method: 'POST', path: '/session/:id/tier', auth: true, run: async (req, res, p) => this.handleSessionTierEffort(req, res, p.id, 'tier') },
     { method: 'POST', path: '/session/:id/effort', auth: true, run: async (req, res, p) => this.handleSessionTierEffort(req, res, p.id, 'effort') },
     { method: 'POST', path: '/session/:id/mode', auth: true, run: (req, res, p) => this.handleSessionMode(req, res, p.id) },
@@ -1318,6 +1403,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     { method: 'GET', path: '/app/editors/icon/:id', auth: true, run: async (_req, res, p) => editorsHandlers.handleEditorsIcon(this.sessionIo, res, decodeURIComponent(p.id)) },
     // G10-C7 标题总结面：模型一次性概括首条用户消息(≤20 字,无状态不落盘)——落盘走 rename(G14.16)
     { method: 'POST', path: '/session/:id/title', auth: true, run: (req, res, p) => this.handleSessionTitle(req, res, p.id) },
+    // 输入框上下文建议(Codex Composer predictions 同向):一次性模型调用流式 NDJSON,不写转录
+    { method: 'POST', path: '/session/:id/suggest', auth: true, run: (req, res, p) => sessionHandlers.handleSessionSuggest(this.sessionIo, req, res, p.id) },
     // G14.16 标题统一流：rename 落旁车 <id>.meta.json(侧栏/TUI 列表同源)；GET 回读(重开回显)
     { method: 'POST', path: '/session/:id/rename', auth: true, run: (req, res, p) => this.handleSessionRename(req, res, p.id) },
     // 群组换群（群组规格）：写 meta.groupId，房间历史不迁移
@@ -1441,12 +1528,15 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 〔含 stage/unstage/discard 三连 map〕,io 四面 send/readJson/rootArg/sessionFor,
     // ioOf 每请求取当帧触点,exposeRoutes 同范式）
     ...gitChangeRoutes(() => this.gitChangeIo),
+    { method: 'POST', path: '/session/:id/goal', auth: true, run: (req, res, p) => this.handleSessionGoal(req, res, p.id) },
     { method: 'POST', path: '/session/:id/command', auth: true, run: (req, res, p) => this.handleSessionCommand(req, res, p.id) },
     { method: 'GET', path: '/dirpicker', auth: true, run: async (req, res) => this.handleDirpicker(req, res) },
     // G8c T2 settings 面：effective 视图（来源分层 env>project>global>default）+ 项目级结构化改写
     // （含注释 409 引流 raw 编辑面；成功后清自填槽重载链，新会话即刻生效）
     { method: 'GET', path: '/settings', auth: true, run: async (req, res) => configHandlers.handleSettingsGet(this.configIo, req, res) },
     { method: 'PUT', path: '/settings', auth: true, run: (req, res) => configHandlers.handleSettingsPut(this.configIo, req, res) },
+    // 设置页 Shell 候选（本机可用可执行文件；WindowsApps 别名无法经系统文件对话框选中）
+    { method: 'GET', path: '/settings/shell-candidates', auth: true, run: async (_req, res) => configHandlers.handleSettingsShellCandidates(this.configIo, res) },
     // G8c T3 raw 双文件面：settings.json/mcp.json 原文编辑（JSONC 注释保真）——GET 原文复读 + PUT
     // 服务端验证拒存（验证口径=装载口径）+ 原子写；T2 结构化改写 409（含注释/畸形）的引流目标端点
     { method: 'GET', path: '/settings/raw', auth: true, run: async (req, res) => configHandlers.handleSettingsRawGet(this.configIo, req, res) },
@@ -1515,9 +1605,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 语音模型兼容性探测（配置后自动测试）:OpenAI 标准协议断言（stream=Realtime 会话握手；batch=转写路由）
     { method: 'POST', path: '/settings/voice-models/probe', auth: true, run: (req, res) => voiceModelsHandlers.handleVoiceModelsProbe(this.configIo, req, res) },
     // 外置智能体配置面（external-agents spec §7）:op 写端点——恒全局档 externalAgents 键（无 scope/root
-    // 参数;写后链重载+config-changed 帧由写内 notify 直发）
+    // 参数;写后链重载+config-changed 帧由写内 notify 直发）;initialize op 按预置键初始化（初始化钮）
     { method: 'PUT', path: '/settings/external-agents/op', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsOp(this.configIo, req, res) },
-    // 外置智能体安装态探测（被动健康检查:cli 版本行/acp initialize 握手即杀,不开 session 不跑 prompt）
+    // 外置智能体安装态探测（被动健康检查:cli 版本行/acp initialize 握手即杀,不开 session 不跑 prompt;
+    // {id} 条目 / {preset} 预置缺省两形态）
     { method: 'POST', path: '/settings/external-agents/probe', auth: true, run: (req, res) => externalAgentsHandlers.handleExternalAgentsProbe(this.configIo, req, res) },
     { method: 'PUT', path: '/settings/permissions/op', auth: true, run: (req, res) => configHandlers.handlePermissionsOp(this.configIo, req, res) },
     // 通道面（channels Task 9，spec §2/§8.3）：/settings/channels 结构化键写面（全局豁免单档——
@@ -1806,6 +1897,11 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       send: (res, status, body) => this.send(res, status, body),
       readJson: (req, cap) => this.readJson(req, cap),
       reloadSettingsChain: (root) => this.reloadSettingsChain(root),
+      // ACP registry 取数缝 + binary 安装落位根（P5 Task 12）：取数透传 GuiDaemonOpts.registryFetch
+      // （测试注入假 fetch）；落位根=daemon 级状态根单点（SUNSHINEX_DATA_DIR 覆盖 ~/.sunshinex）——
+      // externalAgents 恒全局档，binary 安装产物 `<root>/external-agents/<id>/<version>/` 随全局域
+      registryFetch: this.registryFetch,
+      externalAgentsDataDir: () => daemonStateRoot(),
     };
   }
 
@@ -1933,6 +2029,8 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       resolveApproval: (pid, decision) => this.resolveApproval(pid, decision),
       resolveAsk: (pid, answer) => this.resolveAsk(pid, answer),
       resolvePlanApproval: (pid, decision) => this.resolvePlanApproval(pid, decision),
+      surfaceRpcBroker: this.surfaceRpc,
+      surfaceAgentFunctions: this.surfaceAgentFunctions,
     };
   }
 
@@ -1940,6 +2038,19 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return {
       send: (res, status, body) => this.send(res, status, body),
       sessionFor: (res, id) => this.sessionFor(res, id),
+    };
+  }
+
+  /** 外部 ACP 会话面 handlers 触点（external-acp Task 5，scheduleHandlerIo/fileIo 同模式 getter）：
+   *  send/readJson 复用 daemon 单点；runner=会话 runtime harness 的 externalRunner（harness 出生即铸，
+   *  会话恒持有——未知会话 undefined 由 handler 404）；pump=会话事件泵（fire-and-forget 轮的 onEvent
+   *  出口，unknown 会话静默丢弃与 denyPendingFor 同口径） */
+  private get externalSessionsIo(): ExternalSessionsHandlerIo {
+    return {
+      send: (res, status, body) => this.send(res, status, body),
+      readJson: (req, cap) => this.readJson(req, cap),
+      sessionExternalRunner: (id) => this.sessions.get(id)?.runtime.harness.externalRunner,
+      pump: (sessionId, e) => this.sessions.get(sessionId)?.pump(e),
     };
   }
 
@@ -2399,11 +2510,16 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   }
 
   private async handleReset(res: http.ServerResponse, id: string): Promise<void> {
+    this.surfaceRpc.rejectSession(id, 'SURFACE_RPC_DISCONNECTED', 'Session was reset while surface_call was pending');
     await sessionHandlers.handleReset(this.sessionIo, res, id);
   }
 
   private async handleSessionCommand(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
     await sessionHandlers.handleSessionCommand(this.sessionIo, req, res, id);
+  }
+
+  private async handleSessionGoal(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
+    await sessionHandlers.handleSessionGoal(this.sessionIo, req, res, id);
   }
 
   private handleSessionTasks(res: http.ServerResponse, id: string): void {
@@ -2532,7 +2648,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
    * archived 判据清档，活跃扫不得隔挡其保留期清除。尽力而为纪律：单实例失败（根已删/版本
    * 拒载/档损坏）计数继续不击穿启动；全空容器静默（零 sunx 常态）。
    */
-  private activateSunxFleet(): void {
+  private async activateSunxFleet(): Promise<void> {
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
@@ -2564,6 +2680,9 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
         } catch {
           failed += 1;
         }
+        // 大容器舰队全量 attach 期间逐条让出事件循环：桌面主进程即 daemon 宿主，整段同步会
+        // 阻塞窗口创建/静态资源响应（实测慢机启动可达数十秒）
+        await new Promise<void>((resolve) => setImmediate(resolve));
       }
     }
     if (attached > 0 || archived > 0 || failed > 0) {

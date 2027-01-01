@@ -2,13 +2,13 @@ import * as path from 'node:path';
 import { spillImages } from './images-cache';
 import { createKernelRuntime } from '../session/runtime';
 import { resolveDataDir } from '../config/data-dir';
-import type { ModelTier, ReasoningEffort, SessionKind } from '../types';
+import type { ExternalSessionOptions, ModelTier, ReasoningEffort, SessionKind } from '../types';
 import { ModelSwitcher } from '../model/catalog';
 import type { KernelRuntime } from '../session/runtime';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, AskUserAnswer, ContextItem, HistoryStep, SessionEvent, SunxPeerRef, TodoItem } from '../types';
+import type { ApprovalDecision, AskUserAnswer, ContextItem, GoalIteration, GoalRun, HistoryStep, SessionEvent, SurfaceActionPayload, SunxPeerRef, TodoItem } from '../types';
 import { chainToHistoryItems, compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
 import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
@@ -31,6 +31,7 @@ import { buildWakeNotice } from '../session/wake-host';
 import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../session/wake';
 import { TimerController } from '../session/timer';
 import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
+import { distillGoalNameViaModel } from './goal-name';
 import { resolveRunWindow, wakeMaxChainEnv } from '../config/termination-config';
 import { settingsEnvForRoot } from '../config/settings';
 import { derivePlanName, parseNumberedSteps, planModeNote } from '../harness/plan-flow';
@@ -129,7 +130,7 @@ interface SessionSnapshot {
   tier?: SessionTier;
   effort?: ReasoningEffort;
   /** G10-C1d 排队插话段(steering FIFO 快照;seq=队列下标,cancel 寻址键);images=随行图片附件 */
-  queued: Array<{ seq: number; text: string; images?: string[] }>;
+  queued: Array<{ seq: number; text: string; images?: string[]; surfaceAction?: SurfaceActionPayload }>;
   /** 队列暂停态（「中断同时暂停队列」）：真=轮收束不自动发出,待发条目留存,
    *  GUI 队列面板显示暂停横幅;解除仅经队列恢复端点 */
   queuePaused: boolean;
@@ -140,6 +141,9 @@ interface SessionSnapshot {
   /** fork 血缘(「分叉于会话」横幅面):journal header forkedFrom 读数(kind='fork'
    *  主链分档;side=辅助档不显)。title=父档显示题(journalDisplayTitle 单点)。原生会话缺省缺席 */
   forkedFrom?: { sessionId: string; title: string };
+  /** 目标运行记录（/goal 目标模式；一目标一卡）+ 当前目标 id */
+  goals?: GoalRun[];
+  activeGoalId?: string;
 }
 
 /** submit 结果：ok=true 受理（HTTP 202 面；compacting=true 表示已进入提交前置自动压缩，
@@ -256,6 +260,8 @@ export interface SessionRuntimeOpts {
   backend?: import('../types').ToolBackend;
   /** 子智能体模型覆写解析：settings.subagentModel → 已构建适配器（daemon 固定模型会话同用共享切换器） */
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
+  /** surface_call 工具接缝（A2UI agent→renderer 函数 RPC）：daemon 按 sessionId 注入；缺席工具不注册 */
+  surfaceCall?: import('../types').SurfaceCallSeam;
 }
 
 /** 会话模式（G10-C1b，spec §3.2）：read-only/acceptEdits/full-access 为权限档（=PermissionMode）；
@@ -298,9 +304,9 @@ export class SessionRuntime {
   /** 实例品性原文（sunx §17.1）：assemble() 每次换铸透传 ContextManager 品性冻结层；
    *  reCast 唯一写点 */
   private sessionCharter: string | undefined;
-  /** 品性当前态（sunx P2 Task 7 GET 读面事实源）：出生 charter 起步，编辑端点
-   *  noteCharterEdit 单点推进——charterLayer 构造即冻结不随编辑动（前缀缓存纪律+append-only
-   *  替代行语义），读面若直读冻结层，编辑后 GET 会落出生旧文（合同测试 ⑨b 红检实证） */
+  /** 品性当前态（sunx P2 Task 7 GET 读面事实源）：出生 charter 起步，applyCharterUpdate 单点推进
+   *  （POST /charter 编辑端点）——当前快照仍冻结旧层（前缀缓存纪律+链尾替代行），
+   *  同时把新层登记为 ContextManager 待装层，压缩/刷新点重建快照即生效，压缩后不丢 */
   private charterCurrent: string | null;
   /** 装配入参（rehomeRoot 换根唯一写点）。公开 = 拆分件 session-approval（mintPid 票据/broadcast 帧）
    *  与 session-journal（channelMeta/groupId 出生 meta 判定）消费（D116 批2）；常规读面走
@@ -311,6 +317,12 @@ export class SessionRuntime {
   current?: CurrentRun;
   /** 主链在飞标志（done 收束即 false）——收尾落档期 current 仍持并发锁，liveStatus() 已不标运行中 */
   private runLive = false;
+  /** 当前轮起点（epoch ms，submit 开轮落值）：列表行运行态计时锚点 */
+  private runStartedAtMs: number | undefined;
+  /** 目标运行记录（/goal 目标模式；一目标一卡，最近在后）与当前目标/结束意图 */
+  private goals: GoalRun[] = [];
+  private activeGoalId: string | undefined;
+  private goalEndIntent: 'pause' | 'stop' | 'adjust' | undefined;
   /** 轮收尾观察者（一次性；run finally 清空——定时任务执行记录）。finally 内 current 清位后同步回调 */
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
   /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象）。
@@ -328,7 +340,7 @@ export class SessionRuntime {
   scheduleSeq = 0;
 
   /** 定时/唤醒族薄委托（D126 批G 迁 session-wake——控制器与登记态在宿主,函数面迁出,文档随迁） */
-  private armSchedule(input: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string } {
+  private armSchedule(input: { fireAt: number; note: string; taskSpec?: string; external?: string; sessionOptions?: ExternalSessionOptions; timeoutMs?: number }): { id: string; replacedId?: string } {
     return armScheduleOn(this, input);
   }
 
@@ -680,6 +692,7 @@ export class SessionRuntime {
    *  同点换新。P6 §4 挂起接缝无条件注入（守卫在 suspend* 内）：acceptEdits 审批走本会话挂起表
    *  （isAcceptEdits 判定),ask_question 任意档挂起（G14.93 裁定）,ghost 窗（isAborted）直接回落不入表 */
   private assemble(): KernelRuntime {
+    const charterLayer = this.effectiveCharterLayer();
     const rt = createKernelRuntime({
       root: this.opts.root,
       // 远程配置面（spec R1 装配读五件）：ssh:// root → 配置镜像读根（建席前 session-handlers 已
@@ -699,19 +712,8 @@ export class SessionRuntime {
       // 通道会话独立分支（「和 sunx 是隔离的,应该注入的是应用名称,不是第一个
       // 会话'数字1'」）：通道聊天会话的身份来源=通道配置应用名称（channelMeta.appName），与 sunx
       // 会话名通道隔离——身份由数据来源决定（sessionName 对通道会话只是显示兜底,不进身份层）；
-      // 品性（cfg.charter）在场仍随附
-      ...(this.opts.channelMeta !== undefined
-        ? {
-            charter: [
-              channelMetaCharter(this.opts.channelMeta),
-              ...(this.sessionCharter !== undefined && this.sessionCharter !== '' ? [this.sessionCharter] : []),
-            ].join('\n\n'),
-          }
-        : this.sessionKind === 'sunx' && this.sessionName !== undefined && this.sessionName !== ''
-          ? { charter: `Your name: ${this.sessionName}.
-
-${this.sessionCharter ?? ''}` }
-          : this.sessionCharter !== undefined ? { charter: this.sessionCharter } : {}),
+      // 品性（cfg.charter/当前态）在场仍随附
+      ...(charterLayer !== undefined ? { charter: charterLayer } : {}),
       // 持久化域透传（sunx P3 Task 2 域绑定）：缺席=既有推导零变化
       ...(this.opts.dataDir !== undefined ? { dataDir: this.opts.dataDir } : {}),
       // 学习沉淀关闸（P2 遗留义务清偿,P3 Task 2 裁定）：sunx 装配 learnSkills:false——编排轮不沉淀
@@ -728,7 +730,7 @@ ${this.sessionCharter ?? ''}` }
       // 定时调度接缝（sunx P2 Task 3）：schedule_wakeup/schedule_task 的 arm 出口——
       // 宿主 TimerController 承载（id 铸造+机制行落档+被替换终态行都在会话）；仅 sunx 装配注入
       // （standard 字节不变——工具不注册+缝缺席双保险）
-      ...(this.sessionKind === 'sunx' ? { schedule: { arm: (rec: { fireAt: number; note: string; taskSpec?: string; external?: string }) => this.armSchedule(rec) } } : {}),
+      ...(this.sessionKind === 'sunx' ? { schedule: { arm: (rec: { fireAt: number; note: string; taskSpec?: string; external?: string; sessionOptions?: ExternalSessionOptions; timeoutMs?: number }) => this.armSchedule(rec) } } : {}),
       // 定时任务创建工具接缝：宿主 daemon 的 ScheduleEngine 出口——接缝在场即注册
       // create_scheduled_task（标准/sunx 会话同源；CLI/TUI 不注入=工具缺席）
       ...(this.opts.scheduleCreate !== undefined ? { scheduleCreate: this.opts.scheduleCreate } : {}),
@@ -738,6 +740,7 @@ ${this.sessionCharter ?? ''}` }
       ...(this.opts.channelSend !== undefined ? { channelSend: this.opts.channelSend } : {}),
       // 跨 Sunx 对等消息接缝：daemon 注入活实例枚举/投递口——在场即注册两件工具
       ...(this.opts.sunxPeers !== undefined ? { sunxPeers: this.opts.sunxPeers } : {}),
+      ...(this.opts.surfaceCall !== undefined ? { surfaceCall: this.opts.surfaceCall } : {}),
       // 执行后端透传（Task 6,spec §7）：构造链解析好的 SshBackend 进 Harness 装配点一行分支——
       // 缺席（本地会话）=undefined,Harness 缺省 ProcessSandbox,本地零变化
       ...(this.opts.backend !== undefined ? { backend: this.opts.backend } : {}),
@@ -758,8 +761,8 @@ ${this.sessionCharter ?? ''}` }
     rt.harness.steerSource = () => {
       const lines = this.kernel.steerDrain();
       for (const line of lines) {
-        this.kernel.submit(line.text, line.images, line.fromSunx); // journal user 条（kernel 事件只走落档面,不广播——帧在下）
-        this.broadcastUserEcho(line.text, line.images, line.fromSunx); // 出队注入即回显气泡(出队=入对话;入队期只在队列 chips)
+        this.kernel.submit(line.text, line.images, line.fromSunx, line.surfaceAction); // journal user 条（kernel 事件只走落档面,不广播——帧在下）
+        this.broadcastUserEcho(line.text, line.images, line.fromSunx, line.surfaceAction); // 出队注入即回显气泡(出队=入对话;入队期只在队列 chips)
       }
       return lines;
     };
@@ -768,11 +771,12 @@ ${this.sessionCharter ?? ''}` }
 
   /** user 回显纯帧广播（不经 kernel.pump——泵路回显曾致转录双气泡+journal
    *  双行,G14.2xx 实测;条目本体由 kernel.submit 写面承载,本帧只管 live 视图） */
-  private broadcastUserEcho(text: string, images?: string[], fromSunx?: SunxPeerRef): void {
+  private broadcastUserEcho(text: string, images?: string[], fromSunx?: SunxPeerRef, surfaceAction?: SurfaceActionPayload): void {
     this.emitBypassFrame({
       type: 'user',
       text,
       ...(images !== undefined && images.length > 0 ? { images } : {}),
+      ...(surfaceAction !== undefined ? { surfaceAction } : {}),
       ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
       ts: Date.now(),
     });
@@ -933,16 +937,54 @@ ${this.sessionCharter ?? ''}` }
   }
 
   /** 品性读面（sunx P2 Task 7 GET /session/:id/charter 消费）：当前品性原文，
-   *  null=无品性层。事实源=charterCurrent（出生 charter 起步、编辑端点回写推进）——非
-   *  charterLayer（构造即冻结，编辑走链上替代行不回写冻结层，直读会落出生旧文） */
+   *  null=无品性层。事实源=charterCurrent（出生 charter 起步、applyCharterUpdate 回写推进）——非
+   *  charterLayer（当前快照冻结旧层，编辑走链上替代行，直读会落出生旧文） */
   charterText(): string | null {
     return this.charterCurrent;
   }
 
+  /** 品性冻结层有效文本（assemble 透传 + 待装层同步单点）：与既有出生装配字节同形
+   *  （通道=应用身份+品性；Sunx=名字行+品性；其余=品性原样） */
+  private effectiveCharterLayer(): string | undefined {
+    const current = this.charterCurrent;
+    if (this.opts.channelMeta !== undefined) {
+      return [channelMetaCharter(this.opts.channelMeta), ...(current !== null && current !== '' ? [current] : [])].join('\n\n');
+    }
+    if (this.sessionKind === 'sunx' && this.sessionName !== undefined && this.sessionName !== '') {
+      return `Your name: ${this.sessionName}.
+
+${current ?? ''}`;
+    }
+    return current !== null ? current : undefined;
+  }
+
+  /** 把当前品性登记为 ContextManager 待装层（不重建当前快照；压缩/刷新点一次换新） */
+  syncCharterLayer(): void {
+    this.runtimeImpl.harness.context.setCharterLayer(this.effectiveCharterLayer() ?? null);
+  }
+
   /** 品性编辑回写单点（sunx P2 Task 7）：charter 编辑端点落替代链行后调——
-   *  读面与链尾替代行一致（GET 预填=当前全文，非出生旧文） */
-  noteCharterEdit(text: string): void {
+   *  读面与链尾替代行一致（GET 预填=当前全文，非出生旧文），并登记待装层 */
+  noteCharterEdit(text: string | null): void {
     this.charterCurrent = text;
+    this.syncCharterLayer();
+  }
+
+  /** 品性更新单点（POST /session/:id/charter）：递增 rev → 尾追替代链行 → meta 双键落盘 →
+   *  读面/待装层推进。运行中可调（append-only 链行）；模型下一轮见链尾新章程，
+   *  压缩后由待装层重建进冻结快照，重启由 meta.charterText 还原当前态。 */
+  applyCharterUpdate(text: string): { ok: true; charterRev: number } | { ok: false; error: string } {
+    if (this.sessionKind !== 'sunx') return { ok: false, error: 'not a sunx session' };
+    if (text.trim() === '') return { ok: false, error: 'charter must be a non-empty string' };
+    this.ensureJournalMinted();
+    const jid = this.attachedJournalId;
+    if (jid === undefined) return { ok: false, error: 'no journaled session' };
+    const dataDir = this.dataDir;
+    const rev = (readSessionMeta(dataDir, jid).charterRev ?? 0) + 1;
+    this.runtimeImpl.harness.context.appendChain([{ action: 'note', observation: `[charter v${rev}] supersedes the earlier charter; from now on follow the charter below.\n\n${text}` }]);
+    writeSessionMeta(dataDir, jid, { charterRev: rev, charterText: text });
+    this.noteCharterEdit(text);
+    return { ok: true, charterRev: rev };
   }
 
   /** 快照落档单点（spec §2）：出生写与翻新写共用——出生写后每次 newSession 即铸造
@@ -1072,6 +1114,11 @@ ${this.sessionCharter ?? ''}` }
     return this.current !== undefined && this.runLive ? 'running' : 'idle';
   }
 
+  /** 当前运行轮起点（epoch ms；仅主链运行中有效）：列表行运行态计时锚点 */
+  runStartedAt(): number | undefined {
+    return this.liveStatus() === 'running' ? this.runStartedAtMs : undefined;
+  }
+
   /** 轮收尾观察者（一次性）：下一次 run 收尾时回调并清空观察者集合；返回注销函数。
    *  定时任务执行记录回填用——回调错误吞掉（观察者失败不影响收尾） */
   onRunEnd(cb: (info: RunEndInfo) => void): () => void {
@@ -1085,7 +1132,7 @@ ${this.sessionCharter ?? ''}` }
    *  经 pump 落 /compact 三态行：pending 阶段 GUI 以流光「上下文压缩中」显示在用户气泡之前，
    *  压缩完成后再落用户气泡（user 帧），随后指令行入链起跑。
    *  goal/images/fromSunx 在压缩完成后统一经 pump 落内核 user 条 + 广播（journal 与 live 同序）。 */
-  private async autoCompactBeforeSubmit(abort: AbortController, goal: string, images?: string[], fromSunx?: SunxPeerRef): Promise<void> {
+  private async autoCompactBeforeSubmit(abort: AbortController, goal: string, images?: string[], fromSunx?: SunxPeerRef, userEntry = true, surfaceAction?: SurfaceActionPayload): Promise<void> {
     const callId = newId('cmd');
     this.pump({ type: 'tool-call', text: '/compact', payload: { input: {}, callId, status: 'pending' }, ts: Date.now() });
     try {
@@ -1112,13 +1159,16 @@ ${this.sessionCharter ?? ''}` }
         this.pump({ type: 'tool-result', text: err instanceof Error ? err.message : String(err), payload: { callId, status: 'failed', ok: false }, ts: Date.now() });
       }
     }
-    this.pump({
-      type: 'user',
-      text: goal,
-      ...(images !== undefined && images.length > 0 ? { images } : {}),
-      ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
-      ts: Date.now(),
-    });
+    if (userEntry) {
+      this.pump({
+        type: 'user',
+        text: goal,
+        ...(images !== undefined && images.length > 0 ? { images } : {}),
+        ...(surfaceAction !== undefined ? { surfaceAction } : {}),
+        ...(fromSunx !== undefined ? { payload: { fromSunx } } : {}),
+        ts: Date.now(),
+      });
+    }
   }
 
   /** 提交任务（每会话 run 串行，spec §7）：单 run 锁在先（409 拒二次提交），受理后 202 即回——run
@@ -1142,7 +1192,24 @@ ${this.sessionCharter ?? ''}` }
     /** 跨 Sunx 投递来源：进内核 user 条归因（seg 行/replay 全链贯通） */
     fromSunx?: SunxPeerRef,
     /** 调用面需要 live user 回显帧时置真（队列续发/IM 外部提交）——普通 HTTP 提交由 GUI 本地回显 */
-    opts?: { echoUser?: boolean },
+    opts?: {
+      echoUser?: boolean;
+      /** 提示词注入命令（2026-12-26 用户裁定）：任务配方（协议外壳+策略槽正文）以链尾 note 注入主链——
+       *  用户气泡/转录仍=命令短行，模型链=note 配方+指令行（/plan planNote 同构第二员） */
+      recipe?: string;
+      /** /goal 自动验收修正环（2026-12-26 用户复裁定「不是真的只有提示词」）：本轮走 runLoop 主链入口
+       *  （判据解析 + submit_verdict 结构化裁决 + 系统执行证据 + deficit 修正回环），非单发 runTask */
+      loop?: boolean;
+      /** 命令通道发起的任务：调用方已落命令行 user 条（runCommand/控制动作）——不再重复落 kernel user 条（防双气泡） */
+      userEntry?: boolean;
+      /** 目标控制轮来源（adjust=调整目标/resume=续走）：该轮无命令行气泡，首轮即出唤醒标
+       *  （「目标调整/目标续走 {迭代名}，运行中」前缀；/goal 命令轮首轮免标=自带命令气泡，不设本项） */
+      goalWake?: 'adjust' | 'resume';
+      /** 续跑同一目标记录（暂停后继续）：复用 GoalRun（轮次续号），不另开卡片 */
+      goalId?: string;
+      /** A2UI 结构化动作元数据（用户提交随行入档/回放；不进模型上下文） */
+      surfaceAction?: SurfaceActionPayload;
+    },
   ): SessionSubmitResult {
     if (this.current) return { ok: false, status: 409, error: 'run in progress' };
     this.runLive = true;
@@ -1188,6 +1255,7 @@ ${this.sessionCharter ?? ''}` }
     // G14.2xx 立即停止:run 信号装入沙箱——interrupt 时在途 exec 子进程即刻收割(不再等步边界)
     this.runtimeImpl.harness.sandbox.setRunSignal?.(abort.signal);
     const startedAt = Date.now();
+    this.runStartedAtMs = startedAt;
     // G14.100 本轮改动基线(run 前 git 变动集):收尾差集=本轮 bash 面增量(runmeta.changes 供 GUI 汇总
     // 条;快照族路径已改冻结快照面,git 面只补 bash 改动)。基线 promise 收尾 await——
     // 旧 void 竞态:轮很短时基线可能在轮末才落,差集吞掉本轮改动
@@ -1202,16 +1270,152 @@ ${this.sessionCharter ?? ''}` }
     this.runCtxUsed = undefined;
     const hasImages = images !== undefined && images.length > 0;
     const planNote = armed ? planModeNote(resolvePromptSlot('plan-doc', this.runtimeImpl.harness.configRoot).body) : undefined;
+    const recipeNote = wake === undefined ? opts?.recipe : undefined; // 提示词注入命令仅用户路径（唤醒轮零配方）
+    // 目标记录（/goal）：开轮前建档/续档；真实轮次由 loop 节点钩子按 agent/check 成对推进
+    let goalRecord: GoalRun | undefined;
+    let goalIteration: GoalIteration | undefined;
+    let goalRound = 0;
+    if (wake === undefined && opts?.loop === true) {
+      this.ensureGoalsLoaded();
+      const existing = opts.goalId !== undefined ? this.goals.find((g) => g.id === opts.goalId) : undefined;
+      if (existing !== undefined) {
+        goalRecord = existing;
+        goalRecord.status = 'running';
+        delete goalRecord.endedAt;
+        delete goalRecord.error;
+        goalRound = goalRecord.iterations.length;
+      } else {
+        goalRecord = { id: newId('goal'), text: goal, status: 'running', startedAt: Date.now(), iterations: [] };
+        this.goals.push(goalRecord);
+      }
+      this.activeGoalId = goalRecord.id;
+      this.goalEndIntent = undefined;
+      // 目标名称程序性调用(2026-12-28 用户裁定「调整和新的目标发出时程序性调用直接生成目标名称」):
+      // 新建与调整/继续共用此分支——后台小调用不阻断执行,回填 record.name(缺失=显示原文)
+      void distillGoalNameViaModel(this.runtimeImpl.harness.model, goalRecord.text)
+        .then((name) => {
+          if (name === null || goalRecord === undefined || goalRecord.status === 'done' || goalRecord.status === 'ended') return;
+          goalRecord.name = name;
+          this.syncGoalsMeta();
+          this.emitGoalFrame();
+        })
+        .catch(() => { /* fail-bounded:名称生成失败保持原文 */ });
+    }
     // 轮次 checkpoint 寻址键:run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址
     const runSeq = this.kernel.openRun();
+    if (goalRecord !== undefined) this.emitGoalFrame();
     let runOutcome: import('../types').RunOutcome | undefined; // G14.89 finally 续发判停
     // 轮收尾观察面本地记账（定时任务 Task 4）：收尾在 then 计算、finally 回调；
     // 异常路径（runTask 拒绝）then 可能没算出——finally 回退到 startedAt 兜底有限值
     let runEndedAt = 0;
     let runSeconds = 0;
-    const runOnce = (): Promise<import('../types').RunOutcome | undefined> =>
-      this.runtimeImpl
+    const runOnce = (): Promise<import('../types').RunOutcome | undefined> => {
+      if (opts?.loop === true) {
+        // /goal 自动验收修正环（TUI runGoalFlow 同引擎,runLoop 主链入口）：LoopRunResult 归一 RunOutcome 面
+        // （轮收尾 bookkeeping/续发判停/GUI run 行全按既有 RunOutcome 消费,零第二套收尾）；
+        // 收尾判据结果经 notice 泵上屏（TUI runGoalFlow 同口径,daemon 恒英文规范产出）
+        const finishGoal = (r: { status: 'done' | 'failed' | 'paused'; error?: string } | undefined): void => {
+          if (goalRecord === undefined) return;
+          const now = Date.now();
+          if (goalIteration !== undefined) {
+            if (goalIteration.endedAt === undefined) goalIteration.endedAt = now;
+            if (goalIteration.status === 'running' || goalIteration.status === 'verifying') {
+              goalIteration.status = r?.status === 'done' ? 'passed' : r?.status === 'paused' ? 'paused' : 'failed';
+            }
+          }
+          const intent = this.goalEndIntent;
+          if (intent === 'stop' || intent === 'adjust') {
+            goalRecord.status = 'ended';
+          } else if (intent === 'pause') {
+            goalRecord.status = 'paused';
+          } else if (r?.status === 'done') {
+            goalRecord.status = 'done';
+          } else if (r?.status === 'paused') {
+            goalRecord.status = 'paused';
+          } else if (r !== undefined) {
+            goalRecord.status = 'failed';
+            if (r.error !== undefined) goalRecord.error = r.error;
+          }
+          goalRecord.endedAt = now;
+          this.emitGoalFrame();
+          const text = goalRecord.status === 'done'
+            ? 'Goal completed. All checks passed.'
+            : goalRecord.status === 'paused'
+              ? 'Goal paused. You can continue it anytime.'
+              : goalRecord.status === 'ended'
+                ? 'Goal ended'
+                : 'Goal not completed';
+          this.pump({ type: 'notice', text, ts: now });
+        };
+        return this.runtimeImpl
+          .runLoop(goal, {
+            signal: abort.signal,
+            ...(this.tier ? { tier: this.tier } : {}),
+            ...(this.effort ? { effort: this.effort } : {}),
+            onNodeStart: (node) => {
+              if (goalRecord === undefined) return;
+              if (node.id === 'agent') {
+                goalRound += 1;
+                // 轮次来源标记(2026-12-28 用户裁定「第一次调整是目标调整,下面就是目标迭代了」):
+                // adjust 轮首调=adjust(前缀「目标调整」)、后续=iteration(payload 无 kind=「目标迭代」分支)
+                const iterKind = opts?.goalWake === 'adjust'
+                  ? (goalRecord.iterations.some((it) => it.kind === 'adjust') ? 'iteration' : 'adjust')
+                  : opts?.goalWake;
+                goalIteration = { round: goalRound, ...(iterKind !== undefined ? { kind: iterKind } : {}), startedAt: Date.now(), status: 'running' };
+                goalRecord.iterations.push(goalIteration);
+                goalRecord.status = 'running';
+                delete goalRecord.endedAt;
+                delete goalRecord.error;
+                // 轮次头 marker(GUI 渲染「目标迭代 {名}，正在运行 N 秒」run 行前缀,bg-wake 同族;
+                // 2026-12-27 用户复裁定「第一轮就是正常的运行中,没有前缀」:首轮免标仅限 /goal 命令轮
+                // ——首轮自带 /goal 命令行用户气泡;调整/续走轮无命令气泡,首轮即出唤醒标
+                // (2026-12-27 用户报障「调整目标正文没有目标调整前缀,没识别成新一轮唤醒样式」),
+                // payload kind 随轮落档=GUI 前缀分流「目标调整/目标续走」)
+                if (goalRound > 1 || opts?.goalWake !== undefined) {
+                  const wakeKind = opts?.goalWake === 'adjust' ? (iterKind === 'adjust' ? 'adjust' : undefined) : opts?.goalWake;
+                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt, ...(wakeKind !== undefined ? { kind: wakeKind } : {}) } }, ts: Date.now() });
+                }
+                this.emitGoalFrame();
+              } else if (node.id === 'check' && goalIteration !== undefined) {
+                goalIteration.status = 'verifying';
+                this.emitGoalFrame();
+              }
+            },
+            onNodeEnd: (node, out) => {
+              if (goalRecord === undefined || goalIteration === undefined || node.id !== 'check') return;
+              const crit = (out.criteria ?? []).map((c) => ({
+                desc: (c.desc ?? '').trim() || 'condition',
+                passed: c.passed === true,
+                ...(c.evidence !== undefined && c.evidence !== '' ? { evidence: c.evidence } : {}),
+              }));
+              goalIteration.criteria = crit.length > 0 ? crit : undefined;
+              goalIteration.endedAt = Date.now();
+              if (out.status === 'done' || out.status === 'pass') goalIteration.status = 'passed';
+              else if (out.status === 'fail') goalIteration.status = out.terminal?.error?.toLowerCase().includes('unsatisfiable') === true ? 'impossible' : 'failed';
+              this.emitGoalFrame();
+            },
+          })
+          .then((r) => {
+            finishGoal(r);
+            return {
+              done: r.status === 'done',
+              ...(r.reply !== undefined ? { reply: r.reply } : {}),
+              tokensUsed: r.tokensUsed,
+              ...(r.completionUsed !== undefined ? { completionUsed: r.completionUsed } : {}),
+              ...(r.genMs !== undefined ? { genMs: r.genMs } : {}),
+              ...(r.ttftMs !== undefined ? { ttftMs: r.ttftMs } : {}),
+              ...(r.ttftRounds !== undefined ? { ttftRounds: r.ttftRounds } : {}),
+              ...(r.stopReason !== undefined ? { stopReason: r.stopReason } : {}),
+            };
+          })
+          .catch((err) => {
+            console.error('[serve] goal loop failed:', err);
+            finishGoal(undefined);
+            return undefined;
+          });
+      }
+      return this.runtimeImpl
         .runTask(goal, {
           signal: abort.signal,
           ...(this.tier ? { tier: this.tier } : {}),
@@ -1221,6 +1425,7 @@ ${this.sessionCharter ?? ''}` }
           console.error('[serve] run failed:', err);
           return undefined;
         });
+    };
     let started: Promise<import('../types').RunOutcome | undefined>;
     let compacting = false;
     if (wake === undefined) {
@@ -1228,6 +1433,7 @@ ${this.sessionCharter ?? ''}` }
       // 待追加行估算走 chainToHistoryItems 单点格式器（与真实入链行同构，格式器演进不漂）
       const pendingSteps: HistoryStep[] = [
         ...(planNote !== undefined ? [{ step: 0, action: 'note' as const, observation: planNote }] : []),
+        ...(recipeNote !== undefined ? [{ step: 0, action: 'note' as const, observation: recipeNote }] : []),
         { step: 0, action: 'task' as const, observation: goal },
       ];
       const pendingItems: ContextItem[] = chainToHistoryItems(pendingSteps);
@@ -1237,20 +1443,22 @@ ${this.sessionCharter ?? ''}` }
           this.runtimeImpl.harness.security.enterModeOverride('read-only');
           ctx.appendChain([{ action: 'note', observation: planNote }]);
         }
+        // 提示词注入命令:任务配方链尾 note 先于指令行（模型=配方+指令,转录用户气泡=命令短行）
+        if (recipeNote !== undefined) ctx.appendChain([{ action: 'note', observation: recipeNote }]);
         ctx.appendInstructionLine(goal, hasImages ? images : undefined);
       };
       if (contextOverAutoCompactionThreshold(ctx, this.runtimeImpl.harness.model, pendingItems)) {
         // 自动压缩前置于消息处理：压缩中指示（与主动 /compact 同形流光行）→ 压缩完成 → 用户气泡 → 指令入链起跑
         compacting = true;
         started = Promise.resolve()
-          .then(() => this.autoCompactBeforeSubmit(abort, goal, images, fromSunx))
+          .then(() => this.autoCompactBeforeSubmit(abort, goal, images, fromSunx, opts?.userEntry !== false, opts?.surfaceAction))
           .then(() => {
             applyMessage();
             return runOnce();
           });
       } else {
-        this.kernel.submit(goal, images, fromSunx);
-        if (opts?.echoUser === true) this.broadcastUserEcho(goal, images, fromSunx);
+        if (opts?.userEntry !== false) this.kernel.submit(goal, images, fromSunx, opts?.surfaceAction);
+        if (opts?.echoUser === true) this.broadcastUserEcho(goal, images, fromSunx, opts?.surfaceAction);
         applyMessage();
         started = runOnce();
       }
@@ -1411,22 +1619,26 @@ ${this.sessionCharter ?? ''}` }
         // G14.17 会话级旁车 meta 累积：runs/steps/tokens/秒数/缓存与 prompt 累计/末次上文占用/
         // 模型档位——列表与回溯面零重放直读（读旧值算累计,单 run 锁下无并发写面）
         const journalId = this.journal?.currentId;
-        if (journalId !== undefined && outcome !== undefined) {
+        if (journalId !== undefined) {
           const prev = readSessionMeta(this.dataDir, journalId);
           const u = this.runUsage;
           const model = this.runtimeImpl.harness.model;
           writeSessionMeta(this.dataDir, journalId, {
+            // 结束/暂停/失败等轮收尾事件统一刷新时间戳（失败无 outcome 也落 updatedAt——侧栏
+            // 时间锚点只在开始/结束/暂停/失败等生命周期事件推进，不被流式写盘次数重置）
             updatedAt: endedTs,
             root: this.root,
-            runs: (prev.runs ?? 0) + 1,
-            ...(this.kernel.stats().sessionSteps > 0 ? { steps: this.kernel.stats().sessionSteps } : {}), // 累计口径覆盖写(stats 权威)
-            tokens: (prev.tokens ?? 0) + (outcome.tokensUsed ?? 0),
-            seconds: (prev.seconds ?? 0) + seconds,
-            ...(u !== undefined ? { cacheTokens: (prev.cacheTokens ?? 0) + u.cache, promptTokens: (prev.promptTokens ?? 0) + u.prompt } : {}),
-            ...(this.runCtxUsed !== undefined ? { ctxUsed: this.runCtxUsed } : {}),
-            ctxWindow: resolveRunWindow(model, this.settingsEnv),
-            ...(model.label !== undefined ? { model: model.label } : { model: model.provider }),
-            ...(this.effort !== undefined ? { effort: this.effort } : {}),
+            ...(outcome !== undefined ? {
+              runs: (prev.runs ?? 0) + 1,
+              ...(this.kernel.stats().sessionSteps > 0 ? { steps: this.kernel.stats().sessionSteps } : {}), // 累计口径覆盖写(stats 权威)
+              tokens: (prev.tokens ?? 0) + (outcome.tokensUsed ?? 0),
+              seconds: (prev.seconds ?? 0) + seconds,
+              ...(u !== undefined ? { cacheTokens: (prev.cacheTokens ?? 0) + u.cache, promptTokens: (prev.promptTokens ?? 0) + u.prompt } : {}),
+              ...(this.runCtxUsed !== undefined ? { ctxUsed: this.runCtxUsed } : {}),
+              ctxWindow: resolveRunWindow(model, this.settingsEnv),
+              ...(model.label !== undefined ? { model: model.label } : { model: model.provider }),
+              ...(this.effort !== undefined ? { effort: this.effort } : {}),
+            } : {}),
           });
         }
       })
@@ -1465,9 +1677,9 @@ ${this.sessionCharter ?? ''}` }
           // wake 续发/定时补跑不受队列暂停牵连（背景任务接力与用户队列分立）
           const pending = this.queuePausedFlag ? [] : this.kernel.steerTakePending();
           if (pending.length > 0) {
-            for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
+            for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx, it.surfaceAction);
             // G14.89 user 回显帧:GUI 运行中入队不本地回显,气泡靠此帧——echoUser 由 submit 内部按是否压缩前置决定时序
-            this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true });
+            this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true, ...(pending[0]!.surfaceAction !== undefined ? { surfaceAction: pending[0]!.surfaceAction } : {}) });
           } else {
             // bg-wake 续发（spec §6）：steer 空时问唤醒——有终态登记且空闲即起唤醒轮（合批窗内到点的
             // 在途批也在此收口）；interrupted 不问（上方守卫，保留 pending §10-1）。返回值弃置：
@@ -1510,6 +1722,82 @@ ${this.sessionCharter ?? ''}` }
    *  在途期挂载,interrupt 无 run 在途时转中止命令;收尾清空 */
   commandAbort?: AbortController;
 
+  /** 目标记录读取（物化 meta 历史）——快照/侧栏/控制共用 */
+  goalsSnapshot(): GoalRun[] {
+    this.ensureGoalsLoaded();
+    return this.goals;
+  }
+
+  private ensureGoalsLoaded(): void {
+    if (this.goals.length > 0) return;
+    const jid = this.attachedJournalId;
+    if (jid === undefined) return;
+    const meta = readSessionMeta(this.dataDir, jid);
+    if (Array.isArray(meta.goals) && meta.goals.length > 0) {
+      // 重启恢复口径(2026-12-27 用户裁定「重启时应该是暂停的吧」):进程重启后 run 不可续,
+      // 残留 running/verifying 的目标与其迭代行一律落 paused——死态根修(残留 running+current
+      // 缺失 → 暂停/继续全 409「no active goal」),用户以「继续」显式恢复执行
+      this.goals = meta.goals.map((g) => ({
+        ...g,
+        status: g.status === 'running' ? 'paused' : g.status,
+        iterations: g.iterations.map((it) => ({
+          ...it,
+          status: it.status === 'running' || it.status === 'verifying' ? 'paused' : it.status,
+          ...(it.criteria !== undefined ? { criteria: it.criteria.map((c) => ({ ...c })) } : {}),
+        })),
+      }));
+    }
+  }
+
+  private syncGoalsMeta(): void {
+    const jid = this.attachedJournalId;
+    if (jid === undefined) return;
+    try {
+      writeSessionMeta(this.dataDir, jid, { goals: this.goals.slice(-20) });
+    } catch {
+      /* 尽力落盘：meta 写失败不阻断目标运行 */
+    }
+  }
+
+  private emitGoalFrame(): void {
+    this.syncGoalsMeta();
+    this.emitBypassFrame({
+      type: 'goal',
+      payload: { goals: this.goals, ...(this.activeGoalId !== undefined ? { activeGoalId: this.activeGoalId } : {}) },
+      ts: Date.now(),
+    });
+  }
+
+  /** /goal 目标模式控制（GUI 顶栏按钮/命令面共用）：pause/stop 中止当前 run 并由 loop 收口映射状态；
+   *  resume 复用暂停记录续跑；adjust 结束旧目标并以新目标文本立即开新记录（同一会话链上下文） */
+  async controlGoal(action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: true; goalId?: string } | { ok: false; error: string }> {
+    this.ensureGoalsLoaded();
+    if (action === 'pause' || action === 'stop') {
+      const active = this.goals.find((g) => g.id === this.activeGoalId && g.status === 'running');
+      if (active === undefined || this.current === undefined) return { ok: false, error: 'no active goal' };
+      this.goalEndIntent = action;
+      this.current.abort.abort();
+      denyPlanPendingsOn(this);
+      return { ok: true, goalId: active.id };
+    }
+    if (action === 'resume') {
+      if (this.current !== undefined) return { ok: false, error: 'session is running' };
+      const paused = [...this.goals].reverse().find((g) => g.status === 'paused');
+      if (paused === undefined) return { ok: false, error: 'no paused goal' };
+      const r = this.submit(paused.text, undefined, undefined, undefined, { loop: true, goalId: paused.id, userEntry: false, goalWake: 'resume' });
+      return r.ok ? { ok: true, goalId: paused.id } : { ok: false, error: r.error };
+    }
+    const next = (text ?? '').trim();
+    if (next === '') return { ok: false, error: 'goal text required' };
+    if (this.current !== undefined) {
+      this.goalEndIntent = 'adjust';
+      await this.abortAndSettle();
+    }
+    this.goalEndIntent = undefined;
+    const r = this.submit(next, undefined, undefined, undefined, { loop: true, userEntry: false, goalWake: 'adjust' });
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
+  }
+
   interrupt(): SessionInterruptResult {
     if (!this.current) {
       if (this.commandAbort !== undefined && !this.commandAbort.signal.aborted) {
@@ -1536,8 +1824,8 @@ ${this.sessionCharter ?? ''}` }
    *  queue 帧广播经 onKernelEvent 单槽随发。排队期展示=输入框上侧队列 chips（
    *  裁定「在队列中就仍在队列中,队列显示在输入框上侧」）;出队注入(drain)才回显气泡——agent
    *  思考/工具回复已出队即入对话,G14.89 入队不回显口径维持 */
-  steer(text: string, images?: string[], fromSunx?: SunxPeerRef): void {
-    this.kernel.steerEnqueue(text, spillImages(this.root, images), fromSunx); // 图片落盘点(同 submit 裁定)
+  steer(text: string, images?: string[], fromSunx?: SunxPeerRef, surfaceAction?: SurfaceActionPayload): void {
+    this.kernel.steerEnqueue(text, spillImages(this.root, images), fromSunx, surfaceAction); // 图片落盘点(同 submit 裁定)
   }
 
   /**
@@ -1689,9 +1977,10 @@ ${this.sessionCharter ?? ''}` }
     return ok;
   }
 
-  /** P5 队列编辑(spec §12.2):第 seq 条文本改写;越界/空白 false */
-  steerEdit(seq: number, text: string): boolean {
-    return this.kernel.steerEditAt(seq, text);
+  /** P5 队列编辑(spec §12.2):第 seq 条文本/图片改写;越界/空内容 false */
+  steerEdit(seq: number, text: string, images?: string[]): boolean {
+    const spilled = images === undefined ? undefined : (spillImages(this.root, images) ?? []);
+    return this.kernel.steerEditAt(seq, text, spilled);
   }
 
   /** 排队插话(G10-C1d):内核队列快照(P5),seq=位置下标(每次变更重排,cancel 寻址键) */
@@ -1717,13 +2006,13 @@ ${this.sessionCharter ?? ''}` }
     if (this.status() !== 'idle') return;
     const pending = this.kernel.steerTakePending();
     if (pending.length > 0) {
-      for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx);
-      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true });
+      for (const it of pending.slice(1)) this.kernel.steerEnqueue(it.text, it.images, it.fromSunx, it.surfaceAction);
+      this.submit(pending[0]!.text, pending[0]!.images, undefined, pending[0]!.fromSunx, { echoUser: true, ...(pending[0]!.surfaceAction !== undefined ? { surfaceAction: pending[0]!.surfaceAction } : {}) });
     }
   }
 
-  private queuedSteer(): Array<{ seq: number; text: string; images?: string[]; fromSunx?: SunxPeerRef }> {
-    return this.kernel.steerPendingItems().map(({ seq, text, images, fromSunx }) => ({ seq, text, ...(images !== undefined ? { images } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}) }));
+  private queuedSteer(): Array<{ seq: number; text: string; images?: string[]; fromSunx?: SunxPeerRef; surfaceAction?: SurfaceActionPayload }> {
+    return this.kernel.steerPendingItems().map(({ seq, text, images, fromSunx, surfaceAction }) => ({ seq, text, ...(images !== undefined ? { images } : {}), ...(fromSunx !== undefined ? { fromSunx } : {}), ...(surfaceAction !== undefined ? { surfaceAction } : {}) }));
   }
 
   /** 撤回排队插话(G10-C1d):按下标撤;越界 false */
@@ -1814,6 +2103,7 @@ ${this.sessionCharter ?? ''}` }
         ? readSessionMeta(this.dataDir, this.attachedJournalId).archived === true
         : false,
       ...(this.forkedFromInfo() !== undefined ? { forkedFrom: this.forkedFromInfo() } : {}),
+      ...(() => { const goals = this.goalsSnapshot(); return goals.length > 0 ? { goals, ...(this.activeGoalId !== undefined ? { activeGoalId: this.activeGoalId } : {}) } : {}; })(),
       team: this.runtimeImpl.harness.team.aliveNames().map((name) => {
         const tm = this.runtimeImpl.harness.team.get(name);
         const extId = tm?.externalAgentId();

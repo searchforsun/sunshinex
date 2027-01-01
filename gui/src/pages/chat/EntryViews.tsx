@@ -1,10 +1,10 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenMemory } from './row-view-memory';
 import { agentMessageOf, isModelSwitchNotice, noticeAccentOf, retryNoticeText, systemIconOf } from './entry-notice';
-import type { Components } from 'react-markdown';
 import { AlertCircle, Brain, Check, ChevronDown, ChevronRight, Copy, GitFork, Info } from 'lucide-react';
+import { iterationName, openGoalTab } from '../../goal-focus';
 import { AgentLogo } from '../../components/agent-logo';
-import { getLanguage, msg } from '../../i18n';
+import { getLanguage, msg, t } from '../../i18n';
 import { localizeNotice } from '../../i18n-notice';
 import { commandRunningLabel } from './ToolEntry';
 import { messageTimeMs } from '../../ui-util';
@@ -15,67 +15,26 @@ import type { WakeRef } from '../../../../src/session/entry';
 import { RunChangesBar, RunFooter, TipButton } from './RunFooter';
 import { ArtifactsStrip } from './ArtifactsStrip';
 import { useChangeCards } from '../../change-cards';
-import { buildMdComponents, MarkdownCached, renderMdCached, useDirOpener, useDirResolver } from './md-render';
-import { sealPartialImage, streamMdCut, unclosedFenceLang } from './stream-md';
+import { buildMdComponents, MarkdownCached, MermaidDraftContext, useDirOpener, useDirResolver } from './md-render';
+import { MdBlockDraftContext, MdBlockScopeContext } from './md-blocks';
+import { sealPartialImage, sealPartialLinks, streamMdBlocks, unclosedFenceLang } from './stream-md';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { CollapsibleBubble, PlainUserText } from './entry-user-bubble';
+import { useScrollFadeRef } from '../../use-scroll-fade';
 
 /** 用户气泡族(编辑卡/来源章/折叠气泡/图片条)=entry-user-bubble.tsx 外提(D73 批);facade 再导出保全消费面 import 零改动(mention 先例) */
 export { UserEntryView, CollapsibleBubble, ImageMissing } from './entry-user-bubble';
+/** 斜杠命令三态行谓词=transcript-units.ts 纯投影单点(facade 再导出同先例) */
+export { isCommandEntry } from './transcript-units';
 
-/** 流式尾块节流渲染(「输入卡顿又复现」):ms=0 直通(逐批渲染);
- *  ms>0 时值最多每 ms 更新一次。场景:长代码块流式期间,尾块=整个未闭合围栏(streamMdCut
- *  对围栏内空行不切断→head='' tail=全文),每个 32ms 批次都全量重解析+重高亮整个已累积
- *  围栏——块越长越贵(O(n²)),与贴底布局一起把主线程吃满,键入回显排队=「输入又卡」。
- *  未闭合围栏期降到 120ms(~8 帧/s)后,代码仍连续出现但阻塞段缩短 4 倍;围栏闭合/流结束
- *  走各自分支即时渲染,最终态不受影响 */
-export const STREAM_FENCE_TAIL_MS = 120;
-/** 超长非围栏尾块(大表格/长清单)同样降频的字符门槛:达到即视为重渲染重灾区 */
-export const STREAM_LONG_TAIL_CHARS = 2048;
-
-/** 尾块节流统一裁决(4A-2):mermaid 未闭合=草稿态 ms=0(自有节流成图链);其他未闭合**代码**
- *  围栏降频 STREAM_FENCE_TAIL_MS(修复旧 fenceDraft=A&&!A 恒 false 的死节流);非围栏但
- *  tailMd≥STREAM_LONG_TAIL_CHARS 同样降频;短文本/围栏已闭合/流结束 ms=0 即时追平 */
+/** 尾块节流契约（2026-12-28 用户裁定「正文中除了 mermaid 其他都平滑输出」）：全正文（含未闭合
+ *  代码围栏/长尾）不降频，平滑由时间片渐显承担；仅 mermaid 未闭合需要草稿态标记（成图链自带节流）。 */
 export function resolveTailThrottleMs(
   streaming: boolean,
   tailMd: string,
 ): { mermaidDraft: boolean; throttleMs: number } {
   if (!streaming) return { mermaidDraft: false, throttleMs: 0 };
-  const openLang = unclosedFenceLang(tailMd);
-  const mermaidDraft = openLang === 'mermaid';
-  if (mermaidDraft) return { mermaidDraft: true, throttleMs: 0 };
-  const needThrottle = openLang !== null || tailMd.length >= STREAM_LONG_TAIL_CHARS;
-  return { mermaidDraft: false, throttleMs: needThrottle ? STREAM_FENCE_TAIL_MS : 0 };
-}
-
-function useThrottledValue(value: string, ms: number): string {
-  const [shown, setShown] = useState(value);
-  const lastAtRef = useRef(0);
-  const timerRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (ms <= 0) {
-      if (timerRef.current !== null) { clearTimeout(timerRef.current); timerRef.current = null; }
-      setShown(value);
-      return;
-    }
-    const now = performance.now();
-    if (now - lastAtRef.current >= ms) {
-      lastAtRef.current = now;
-      setShown(value);
-      return;
-    }
-    // 值一变即重排(旧定时器闭包是旧值,不清会落后一拍):仍在 ms 窗口内就排到窗口尾
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      lastAtRef.current = performance.now();
-      setShown(value);
-    }, ms - (now - lastAtRef.current));
-  }, [value, ms]);
-  useEffect(() => () => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-  }, []);
-  return ms <= 0 ? value : shown;
+  return { mermaidDraft: unclosedFenceLang(tailMd) === 'mermaid', throttleMs: 0 };
 }
 
 /** 会话条目渲染件群（D32 批C-4 拆分自 Chat.tsx；D73 批用户气泡族出叶 entry-user-bubble.tsx,
@@ -104,7 +63,7 @@ export function runElapsed(seconds: number): string {
  *  保留。memo 包裹:sealed 行 entry/tokens 双稳定→不随 token 帧重渲;tick 是组件内部 state 自驱动,
  *  memo 不影响;tokens 变化(usage 帧)仍重渲(期望行为)。种子历史无 run 条,重连后自下一轮
  *  model-start 恢复(spec §0) */
-export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, onOpenTask, taskAgentOf, retry }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined; /** 模型请求自动重连指示（瞬态；有值替代 Working 显示次数，恢复后清空） */ retry?: ChatRetryNotice }): JSX.Element {
+export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onToggle, wake, scheduled, restored, goalIteration, onOpenTask, taskAgentOf, retry }: { entry: ChatEntry; collapsed?: boolean; onToggle?: (key: string) => void; wake?: WakeRef[]; scheduled?: true; restored?: true; /** /goal 迭代前缀(chat-reducer 挂载,goalIteration notice 静默转挂;显示=bg-wake 同族前缀) */ goalIteration?: { goalId: string; round: number; startedAt?: number; kind?: 'adjust' | 'resume' }; onOpenTask?: (ref: string) => void; /** kind 自愈映射(转录回执单点;旧档 wake 无 kind 时补辨分型) */ taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined; /** 模型请求自动重连指示（瞬态；有值替代 Working 显示次数，恢复后清空） */ retry?: ChatRetryNotice }): JSX.Element {
   const [, setTick] = useState(0);
   const streaming = entry.streaming === true;
   useEffect(() => {
@@ -175,8 +134,33 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
       <span className="wake-lead">{msg('chat.wake.interrupted')}</span>
     </span>
   ) : undefined;
-  const runPrefix = wakePrefix ?? scheduledPrefix ?? restoredPrefix;
-  const wakeStart = wake !== undefined || scheduled === true || restored === true;
+  // /goal 目标迭代前缀(2026-12-27 用户裁定「目标迭代 {名}，正在运行 合为一行」):bg-wake 同族
+  // 版式,迭代名唯一可点段(stopPropagation 不触发折叠)跳目标页签对应迭代行(goal-focus 既有链)
+  const goalPrefix = goalIteration !== undefined ? (
+    <span className="wake-prefix">
+      <span className="wake-lead">{goalIteration.kind === 'adjust' ? t('Goal adjusted ', '目标调整 ') : goalIteration.kind === 'resume' ? t('Goal continued ', '目标继续 ') : t('Goal iteration ', '目标迭代 ')}</span>
+      <span
+        className="wake-name"
+        role="button"
+        tabIndex={0}
+        onClick={(e) => {
+          e.stopPropagation();
+          openGoalTab({ goalId: goalIteration.goalId, round: goalIteration.round });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            openGoalTab({ goalId: goalIteration.goalId, round: goalIteration.round });
+          }
+        }}
+      >
+        {iterationName(goalIteration.round)}
+      </span>
+    </span>
+  ) : undefined;
+  const runPrefix = wakePrefix ?? scheduledPrefix ?? restoredPrefix ?? goalPrefix;
+  const wakeStart = wake !== undefined || scheduled === true || restored === true || goalIteration !== undefined;
   if (!streaming) {
     // G14.31:sealed 行即轮折叠开关——点击折叠/展开其后工具与思考行;chevron 恒渲染、hover 显形。
     // data-entry-key=跨 Sunx 归因行定位锚(接收方点击来源行,滚到发送方该轮)
@@ -257,7 +241,7 @@ export const RunEntryView = memo(function RunEntryView({ entry, collapsed, onTog
 });
 
 
-/** 思考链折叠行(G11 §3):折叠=Brain 图标+「思考中…/思考 Ns」+末行内联预览(尾锚定,新内容自右
+/** 思考链折叠行(G11 §3):折叠=Brain 图标+「思考中.../思考 Ns」+末行内联预览(尾锚定,新内容自右
  *  推入旧文左流=「往前流动」,左缘 mask 渐隐);展开=全文内滚容器(streaming 时贴底闩吸底,
  *  直设 scrollTop 不平滑——逐 token 跟手;用户上翻即放手,同主对话非对称闩)。展开/折叠
  *  grid-rows 过渡(同工具行公式) */
@@ -265,6 +249,11 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry, foldSc
   const [open, setOpen] = useOpenMemory(foldScope, `thinking:${entry.key}`);
   const [, setTick] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fadeScrollRef = useScrollFadeRef<HTMLDivElement>();
+  const setScrollEl = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el;
+    fadeScrollRef(el);
+  }, [fadeScrollRef]);
   /** 展开体内滚贴底闩:仅距底 <4 重贴;上翻/滚轮即放手——流式 md 增长不得抵消用户阅读位 */
   const bodyStickRef = useRef(true);
   const streaming = entry.streaming === true;
@@ -331,7 +320,7 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry, foldSc
         <div className="think-body-inner">
           <div
             className="thinking-scroll"
-            ref={scrollRef}
+            ref={setScrollEl}
             onScroll={(e) => {
               const el = e.currentTarget;
               bodyStickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 4;
@@ -358,29 +347,20 @@ export const ThinkingEntryView = memo(function ThinkingEntryView({ entry, foldSc
  *  而非元素)——调用面传 `runFooterByEntry.get(entry.key)`(undefined 恒稳定,reducer 保条目引用,浅
  *  比较恢复命中),组件内在场时自渲染 RunFooter;终审前传 ReactNode 每帧新建元素击穿 memo,长会话
  *  每 token 触发历史末条全文重解析 */
-/** 流式分域渲染(对齐 TUI 块缓冲口径,「正文流式期间状态行向下抖动」):
- *  已完成块=整块 markdown(memo——头串稳定即跳过重解析),在途尾块=markdown 实时渲染。
- *  「实时渲染从上层统一定,穷尽不完」:结构前缀枚举(tailIsStructured)
- *  退役——代码块/引用行等随 token 成形;切分见 streamMdCut(围栏内空行不切断)。mermaid 未闭合=
- *  live 试渲流式(节流成图随流生长,半截语法保留上一帧;「无法实时流式渲染」
- *  推翻此前零 render 等闭合策略);闭合后正式成图入缓存。尾块=在途块,晋升并入 memo 头 */
-const MarkdownHead = memo(function MarkdownHead({ md, components }: { md: string; components: Components }): JSX.Element {
-  if (md === '') return <></>;
-  return <>{renderMdCached(md, components)}</>;
-});
+/** 流式分域渲染：按安全空行切分为稳定序号的块组件列表，每块各自 memo 化 MarkdownCached
+ *  （只重渲在途尾块）；块完成时序号/父级/组件身份不变——不重挂，消块渲染后/晋升时闪一下。
+ *  mermaid 未闭合=尾块草稿态 live 试渲，闭合后由 Context 翻正式态（组件身份不变）；切分见 streamMdBlocks。 */
 
 /** 斜杠命令三态系统提示行(「显示成系统提示行,不是普通工具行;系统提示也要
  *  三态;不受工具折叠影响」):daemon runCommand 落的 tool-call/tool-result 行(name=/cmd)在此以
  *  notice 形态直渲——运行中 spinner+「上下文压缩中」/完成 ✓+回执/失败 ✗+错误;不进 ToolSegBlock
  *  聚合,不入轮次折叠区(use-chat-fold 同步豁免) */
-export function isCommandEntry(e: ChatEntry): boolean {
-  return e.kind === 'tool' && typeof e.name === 'string' && e.name.startsWith('/');
-}
 export const CommandEntryView = memo(function CommandEntryView({ entry }: { entry: ChatEntry }): JSX.Element {
   const name = entry.name ?? '';
+  if (name === '/goal') return <></>; // 目标模式状态由顶部目标条+目标页签承载，命令行提示行不刷屏
   const done = entry.result !== undefined;
   const failed = done && entry.result?.ok === false;
-  const text = done ? localizeNotice(entry.result?.text ?? '', entry.i18n) : commandRunningLabel(name); // 运行态由波纹承载,不加 …;旁车随条目(P2 BatchB:/memory 族),旧档无旁车=模式表兜底
+  const text = done ? localizeNotice(entry.result?.text ?? '', entry.i18n) : commandRunningLabel(name); // 运行态由波纹承载,不加 ...;旁车随条目(P2 BatchB:/memory 族),旧档无旁车=模式表兜底
   // 统一样式语言(「不要 ✓;成功=灰色叹号系统提示,失败=红色叹号+背景框」):
   // 成功/运行中=entry-notice(Info 灰);失败=entry-error(AlertCircle err 色+err 底框,与 error 条同款)
   return (
@@ -395,7 +375,11 @@ export const CommandEntryView = memo(function CommandEntryView({ entry }: { entr
   );
 });
 
-export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void }): JSX.Element {
+/** /goal 自动迭代轮次头（2026-12-26 原独立行退役;2026-12-27 用户裁定「合为一行」）：
+ *  迭代前缀由 chat-reducer 挂载到后继 run 条（bg-wake 唤醒前缀同族），RunEntryView 行内渲染
+ *  「目标迭代 {名}，运行中 N 秒」单行——迭代名可点跳目标页签对应迭代行，轮距 wake-start 60px 同口径。 */
+
+export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, conn, sessionId, journalId, viewScope, root, onOpError, onOpenWeb, onRunInTerminal, onOpenArtifacts, onFork, onOpenFile, onOpenDiff, onRestore, onOpenTurn, onTurnRestore, onOpenAgent, onOpenSession, sideChat, onOpenLeader }: { entry: ChatEntry; footerRun?: ChatEntry; conn?: Connection; sessionId?: string; journalId?: string; viewScope?: string; root?: string; onOpError?: (err: unknown) => void; onOpenWeb?: (url: string) => void; onRunInTerminal?: (command: string) => void; onOpenArtifacts?: () => void; onFork?: (runKey: string) => void | Promise<unknown>; onOpenFile?: (p: string) => void; onOpenDiff?: (path: string) => void; onRestore?: (path: string) => void | Promise<unknown>; onOpenTurn?: (run: number, path: string) => void; onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>; onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void; onOpenSession?: (sessionId: string) => void; sideChat?: boolean; onOpenLeader?: (m: { from: string; text: string }) => void; }): JSX.Element {
   /* conn/sessionId/root/onOpError=轮末产物卡区(ArtifactsStrip,spec §4)数据与动作面;
    *  onOpenArtifacts=产物库页签入口(节头「全部产物 →」链接,App openArtifactsTab 下发;缺席不渲染链接) */
   const office = useUiMode() === 'office';
@@ -415,23 +399,22 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
   const openDir = useDirOpener();
   const mdc = useMemo(() => buildMdComponents(onOpenFile ?? (() => undefined), isDir, { onOpenDirectory: openDir ?? undefined }), [onOpenFile, isDir, openDir]);
   const streaming = entry.streaming === true;
-  // 块缓冲切分:安全空行为界(未闭合围栏不切断)——前段=已完成块,尾段=在途块
-  let headMd = '';
-  let tailMd = '';
-  if (streaming && accent === null) {
-    const cut = streamMdCut(entry.md);
-    headMd = cut.head;
-    tailMd = sealPartialImage(cut.tail); // 半截图片语法 → 占位图,不外露 md 原文
-  }
-  // 尾块节流统一裁决(见 resolveTailThrottleMs 注):未闭合**代码**围栏降频重渲(修复旧
-  // fenceDraft=streaming&&hasUnclosedFence&&!mermaidDraft 恒 false 的死节流);mermaid 草稿
-  // 有自己的节流成图链走 ms=0;超长非围栏尾块(大表格)同样降频;闭合/流结束即时追平。
-  const { mermaidDraft, throttleMs } = resolveTailThrottleMs(streaming, tailMd);
-  const mdcTail = useMemo(
-    () => buildMdComponents(onOpenFile ?? (() => undefined), isDir, { mermaidDraft, onOpenDirectory: openDir ?? undefined }),
-    [onOpenFile, isDir, mermaidDraft, openDir],
-  );
-  const tailShown = useThrottledValue(tailMd, throttleMs);
+  /** 流式布局粘滞：一旦本条目流过流，收流后保持同一分块 DOM（不切静态整树重挂——块重挂/包裹层
+   *  切换会触发高度与滚动跳动）；历史/非流式条目直接静态单件渲染。 */
+  const streamLayoutRef = useRef(false);
+  if (accent === null && streaming) streamLayoutRef.current = true;
+  const streamLike = accent === null && (streaming || streamLayoutRef.current);
+  const split = streamLike ? streamMdBlocks(entry.md) : null;
+  const streamBlocks = split?.blocks ?? [];
+  const rawTail = split?.tail ?? '';
+  const tailMd = rawTail === '' ? '' : streaming ? sealPartialImage(sealPartialLinks(rawTail)) : rawTail;
+  const { mermaidDraft } = resolveTailThrottleMs(streaming, tailMd);
+  const streamItems = streamLike
+    ? [
+        ...streamBlocks.map((md, i) => ({ md, isTail: false, start: split?.starts[i] ?? 0 })),
+        ...(tailMd !== '' ? [{ md: tailMd, isTail: true, start: split?.tailStart ?? 0 }] : []),
+      ]
+    : [];
   // 办公模式(ui-mode.ts):记忆/技能更新旁白不显示
   if (office && isOfficeHiddenNotice(entry.kind, entry.md)) return <></>;
   if (notice !== null) {
@@ -524,20 +507,24 @@ export const ChatEntryView = memo(function ChatEntryView({ entry, footerRun, con
       <div className={`entry-md${icon !== null ? ' has-icon' : ''}`}>
         {icon !== null && <span className={`entry-icon${accent !== null ? ' accent' : ''}`}>{icon}</span>}
         <div className="entry-md-body">
-          {streaming ? (
-            <>
-              <MarkdownHead md={headMd} components={mdc} />
-              {/* 尾块:未闭合 mermaid=live 试渲随流成图;闭合后正式成图(迁头块,缓存命中零闪)。
-                  渲染串用 tailShown(未闭合围栏期 120ms 节流,见上方注) */}
-              {tailShown !== '' && (
-                <div className="entry-stream-tail-md">
-                  {/* draft=true:流式尾块逐批新串绕缓存(不污染窗口);processor 单例仍省装配 */}
-                  <MarkdownCached md={tailShown} components={mdcTail} draft />
-                </div>
-              )}
-            </>
+          {streamLike ? (
+            streamItems.map((item, i) => (
+              <MdBlockScopeContext.Provider key={i} value={{ entryKey: entry.key, viewScope, sessionId, sessionKey: journalId !== undefined && journalId !== '' ? journalId : sessionId, offsetBase: item.start }}>
+                <MdBlockDraftContext.Provider value={item.isTail && streaming}>
+                  <MermaidDraftContext.Provider value={item.isTail ? mermaidDraft : false}>
+                    <div className={`entry-stream-block${item.isTail ? ' entry-stream-tail-md' : ''}`}>
+                      <MarkdownCached md={item.md} components={mdc} draft />
+                    </div>
+                  </MermaidDraftContext.Provider>
+                </MdBlockDraftContext.Provider>
+              </MdBlockScopeContext.Provider>
+            ))
           ) : (
-            <MarkdownCached md={accent !== null ? accent.md : entry.md} components={mdc} />
+            <MdBlockScopeContext.Provider value={{ entryKey: entry.key, viewScope, sessionId, sessionKey: journalId !== undefined && journalId !== '' ? journalId : sessionId }}>
+              <MdBlockDraftContext.Provider value={false}>
+                <MarkdownCached md={accent !== null ? accent.md : entry.md} components={mdc} />
+              </MdBlockDraftContext.Provider>
+            </MdBlockScopeContext.Provider>
           )}
         </div>
       </div>

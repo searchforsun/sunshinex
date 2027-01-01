@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, Check, Clock, RefreshCw } from 'lucide-react';
-import { msg } from '../i18n';
-import { markJumpHighlight, shortStampMs, withMinSpin } from '../ui-util';
+import { msg, t } from '../i18n';
+import { markJumpHighlight, timeStampMs, withMinSpin } from '../ui-util';
 import type { Connection } from '../connection';
 import type { TodoBatch } from '../pages/Chat';
 import { mergeTodoBatches } from '../pages/chat/tool-entry-data';
 import { BoardEmptyState } from './tab-bits';
+import { groupByDate, ListSearchInput, matchesQuery } from './time-list';
 
 /**
  * G14.174 「待办」页签体（原任务页签的待办面独立成页,用户裁决「任务→待办」）:
@@ -49,6 +50,9 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshNonce]);
   const view = refreshed.length > 0 ? refreshed : mergeTodoBatches(batches);
+  const [query, setQuery] = useState('');
+  const filtered = view.filter((b) => matchesQuery(query, [b.title, ...b.items.map((it) => it.text)]));
+  const groups = groupByDate(filtered, (b) => b.ts);
   const lastKey = view.length > 0 ? view[view.length - 1]!.key : '';
   /** 折叠集合:挂载即末批展开(batches 页签打开时已填);新批到来跟随展开,手动折叠后不再打扰 */
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(lastKey !== '' ? [lastKey] : []));
@@ -65,11 +69,15 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
     if (locateSig === undefined || locateSig === null) return;
     const hit = view.find((b) => b.items.map((x) => x.text).join('\n') === locateSig.sig);
     if (hit === undefined) return;
+    if (query !== '') {
+      setQuery('');
+      return;
+    }
     setExpanded((s) => new Set([...s, hit.key]));
     const el = document.querySelector(`[data-batch-key="${CSS.escape(hit.key)}"]`);
     el?.scrollIntoView({ block: 'center' });
     if (el !== null) markJumpHighlight(el);
-  }, [locateSig, view]);
+  }, [locateSig, view, query]);
   const toggle = (key: string): void => {
     setExpanded((s) => {
       const next = new Set(s);
@@ -91,6 +99,7 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
         >
           <RefreshCw size={14} strokeWidth={1.75} className={refreshing ? 'sx-fetching' : undefined} />
         </button>
+        <ListSearchInput value={query} onChange={setQuery} placeholder={t('Search todos', '搜索待办')} ariaLabel={t('Search todos', '搜索待办')} />
       </div>
       <div className="todo-cards" aria-label="todo cards">
         {view.length === 0 && (
@@ -99,36 +108,50 @@ export function TodoCardsTab({ batches, conn, sessionId, refreshNonce, locateSig
             hint={msg('tabs.todo.emptyHint')}
           />
         )}
-        {[...view].reverse().map((b) => {
-          const done = b.items.filter((x) => x.status === 'completed').length;
-          const open = expanded.has(b.key);
-          return (
-            <section key={b.key} data-batch-key={b.key} className={'todo-card'}>
-              <button type="button" className="todo-card-head" aria-expanded={open} onClick={() => toggle(b.key)}>
-                {open ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
-                <span className="todo-card-count">{`${done}/${b.items.length}`}</span>
-                <span className="todo-card-goal">{b.title !== undefined && b.title !== '' ? b.title : msg('tabs.todo.untitled')}</span>
-                <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
-                  <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {shortStampMs(b.ts)}
-                </span>
-              </button>
-              {open && (
-                <ul className="board-todos-list todo-card-list">
-                  {b.items.map((it, i) => (
-                    <li key={i} className={`todo-item todo-${it.status}`}>
-                      <span className={`todo-dot ${it.status}`} aria-hidden="true">
-                        {it.status === 'completed' && <Check size={9} strokeWidth={3} />}
-                        {it.status === 'in_progress' && <ArrowRight size={9} strokeWidth={3} />}
-                      </span>
-                      <span className={'todo-text' + (it.status === 'completed' ? ' done' : '')}>{it.text}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })}
+        {view.length > 0 && filtered.length === 0 && (
+          <BoardEmptyState title={t('No matching todos', '无匹配待办')} />
+        )}
+        {groups.length > 0 && (
+          <div className="sx-date-groups">
+            {groups.map((g) => (
+              <section key={g.key} className="sx-date-group" data-date-group={g.key}>
+                <h3 className="sx-date-heading">{g.label}</h3>
+                <div className="sx-date-items">
+                  {g.items.map((b) => {
+                    const done = b.items.filter((x) => x.status === 'completed').length;
+                    const open = expanded.has(b.key);
+                    return (
+                      <section key={b.key} data-batch-key={b.key} className={'todo-card'}>
+                        <button type="button" className="todo-card-head" aria-expanded={open} onClick={() => toggle(b.key)}>
+                          {open ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />}
+                          <span className="todo-card-count">{`${done}/${b.items.length}`}</span>
+                          <span className="todo-card-goal">{b.title !== undefined && b.title !== '' ? b.title : msg('tabs.todo.untitled')}</span>
+                          <span className="todo-card-time" data-tip={msg('tabs.common.created')}>
+                            <Clock size={14} strokeWidth={1.75} aria-hidden="true" />
+                            {timeStampMs(b.ts)}
+                          </span>
+                        </button>
+                        {open && (
+                          <ul className="board-todos-list todo-card-list">
+                            {b.items.map((it, i) => (
+                              <li key={i} className={`todo-item todo-${it.status}`}>
+                                <span className={`todo-dot ${it.status}`} aria-hidden="true">
+                                  {it.status === 'completed' && <Check size={9} strokeWidth={3} />}
+                                  {it.status === 'in_progress' && <ArrowRight size={9} strokeWidth={3} />}
+                                </span>
+                                <span className={'todo-text' + (it.status === 'completed' ? ' done' : '')}>{it.text}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

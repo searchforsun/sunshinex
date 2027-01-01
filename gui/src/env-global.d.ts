@@ -43,9 +43,7 @@ interface Window {
     minimize: () => void;
     toggleMaximize: () => void;
     close: () => void;
-    /** 开机画面收口完成（index.html 收尾后调）：主进程撤 Win11 acrylic 玻璃材质回常态底色；旧壳缺席 ?. 跳过 */
-    bootGlassDone?: () => void;
-    /** 应用主题底层色同步（palette.ts syncPalette 每次主题/配色落地调用）：桌面壳窗口背景随主题，最小化/还原不闪白；旧壳缺席 ?. 跳过 */
+    /** 应用主题底层色同步（palette.ts syncPalette 每次主题/配色落地调用）：非 Win32 桌面壳窗口实底色随主题；Win32 acrylic 玻璃窗只记主题值不压系统材质；旧壳缺席 ?. 跳过 */
     setWindowBackground?: (color: string) => void;
     /** 通知点击唤起主窗（win:focus-main → show+restore+focus；旧壳缺省=window.focus 兜底） */
     focusMain?: () => void;
@@ -74,7 +72,7 @@ interface Window {
     /** 缓存清理:主窗+webview 持久分区 HTTP cache;登录态 cookie 不动。旧壳缺席 ?. 跳过。
      *  failed=失败分区数(I·轻 正名,轻留观清偿轮) */
     clearHttpCache?: () => Promise<{ ok: boolean; partitions?: number; failed?: number }>;
-    /** 主进程已启用 CPU Skia 解析光栅化(disable-gpu-rasterization);旧壳与浏览器态缺席 */
+    /** 旧壳能力位（曾用于 CPU 光栅化；现壳走默认 GPU 光栅化不再置位，渲染层据此走 9-slice 超椭圆 AA） */
     readonly cpuRaster?: boolean;
   };
   /** 开机画面收尾（index.html 内联控制脚本定义；reload 跳过演时已 remove——可选调用静默无副作用） */

@@ -330,8 +330,19 @@ test('④ POST /session/:id/steer：无 token 401；空/空白/非 string text 4
     assert.equal(blank.status, 400, '空白 text edit 400');
     const edit = await fetch(`${ctx.http}/session/${ctx.sid}/steer/edit`, { method: 'POST', headers: H, body: JSON.stringify({ seq: snap0.queued[0]!.seq, text: '改后的插话' }) });
     assert.equal(edit.status, 200);
-    const snap1 = (await (await fetch(`${ctx.http}/session/${ctx.sid}/snapshot`, { headers: H })).json()) as { queued: Array<{ seq: number; text: string }> };
+    const snap1 = (await (await fetch(`${ctx.http}/session/${ctx.sid}/snapshot`, { headers: H })).json()) as { queued: Array<{ seq: number; text: string; images?: string[] }> };
     assert.equal(snap1.queued.find((q) => q.seq === snap0.queued[0]!.seq)?.text, '改后的插话', 'edit 后快照回显新文本');
+    // 编辑图片:dataURL 落盘入队;空数组清除;非法路径引用 400
+    const editImg = await fetch(`${ctx.http}/session/${ctx.sid}/steer/edit`, { method: 'POST', headers: H, body: JSON.stringify({ seq: snap0.queued[0]!.seq, text: '改后的插话', images: ['data:image/png;base64,QQ=='] }) });
+    assert.equal(editImg.status, 200);
+    const snap2 = (await (await fetch(`${ctx.http}/session/${ctx.sid}/snapshot`, { headers: H })).json()) as { queued: Array<{ seq: number; text: string; images?: string[] }> };
+    assert.equal(snap2.queued.find((q) => q.seq === snap0.queued[0]!.seq)?.images?.length, 1, 'edit 后快照回显图片');
+    const badImg = await fetch(`${ctx.http}/session/${ctx.sid}/steer/edit`, { method: 'POST', headers: H, body: JSON.stringify({ seq: snap0.queued[0]!.seq, text: 'x', images: ['C:/secret.png'] }) });
+    assert.equal(badImg.status, 400, '非 dataURL/非队列既有路径的图片引用 400');
+    const clearImg = await fetch(`${ctx.http}/session/${ctx.sid}/steer/edit`, { method: 'POST', headers: H, body: JSON.stringify({ seq: snap0.queued[0]!.seq, text: '改后的插话', images: [] }) });
+    assert.equal(clearImg.status, 200);
+    const snap3 = (await (await fetch(`${ctx.http}/session/${ctx.sid}/snapshot`, { headers: H })).json()) as { queued: Array<{ seq: number; text: string; images?: string[] }> };
+    assert.equal('images' in snap3.queued.find((q) => q.seq === snap0.queued[0]!.seq)!, false, '空数组清除队列图片');
   });
 });
 
@@ -601,6 +612,8 @@ test('⑨b charter 读面（sunx P2 Task 7）：GET /session/:id/charter 返回�
       // 接管，读面零副作用不变式保留）
       const jidBefore = ctx.daemon.get(sid)!.attachedJournalId;
       assert.ok(jidBefore !== undefined, '出生即铸档');
+      // 出生档走缓冲 journal（40ms 批量 flush）：先排空出生写入再取基线，防并行负载下把同一出生写误判成 GET 副作用
+      await ctx.daemon.get(sid)!.flushJournal();
       const fileBefore = fs.readFileSync(path.join(sessionsDir(sunxDomainDir(jidBefore!)), `${jidBefore}.jsonl`), 'utf8');
       const g1 = await fetch(`${ctx.http}/session/${sid}/charter`, { headers: H });
       assert.equal(g1.status, 200);

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ChannelsPane } from './ChannelsPane';
 import type { ChannelsPaneConn } from './ChannelsPane';
 import type { ChannelConfigMsg, ChannelHealthRowMsg, QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api';
@@ -347,7 +347,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(await screen.findByText(/Connection failed|连接失败/)).toBeDefined();
   });
 
-  /** ⑮ 唯一标识去重（2026-11-23 用户裁定「根据 AppID 去重…保存时 warn toast 提示」）：
+  /** ⑮ 唯一标识去重（2026-11-23 用户裁定「根据 AppID 去重...保存时 warn toast 提示」）：
    *  编辑他通道 App ID 改成与现存通道相同 → warn toast（sx-toast-warn）+putChannels 零发 */
   it('blocks saving a duplicate app identity with a warn toast', async () => {
     const cfgA: ChannelConfigMsg = { id: 'telegram-9', platform: 'telegram', name: '我的TG', enabled: true, root: 'auto', mode: 'read-only', secret: 'tok-old', allow: { kind: 'first-user' } };
@@ -362,7 +362,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(putChannels).not.toHaveBeenCalled();
   });
 
-  /** ⑯ 会话模式 Sunx（2026-11-24 用户裁定「普通会话还是 Sunx…品性会话级,/new 仅品性复用」；
+  /** ⑯ 会话模式 Sunx（2026-11-24 用户裁定「普通会话还是 Sunx...品性会话级,/new 仅品性复用」；
    *  2026-12-16 用户裁定模板下拉撤除）：模式切 Sunx → 「写入默认品性」钮+textarea 展开;
    *  钮点击回填首个未遮蔽模板章程全文;保存 → putChannels 行载 sessionKind/charter;改回普通 → 双键全省 */
   it('writes sessionKind/charter when the session mode is Sunx', async () => {
@@ -463,7 +463,7 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(await screen.findByRole('option', { name: /Telegram/ })).toBeDefined();
   });
 
-  it('按 conn 实例缓存通道列表：弹窗关闭重挂首帧直显上次数据，不再闪现或卡在「加载通道…」', async () => {
+  it('按 conn 实例缓存通道列表：弹窗关闭重挂首帧直显上次数据，不再闪现或卡在「加载通道...」', async () => {
     const { conn, channelsView, settingsChannels } = makeConn(
       [{ id: 'feishu-1', platform: 'feishu', enabled: true, connected: true, detail: 'ok' }],
       { cfg: [{ id: 'feishu-1', platform: 'feishu', enabled: true, name: '飞书助手', root: 'auto', mode: 'read-only', allow: { kind: 'first-user' } }] },
@@ -471,12 +471,12 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     const { unmount } = render(<ChannelsPane conn={conn} variant="embedded" />);
     expect(await screen.findByText('飞书助手')).toBeDefined();
     unmount();
-    // 模拟二次打开时网络挂起（Promise 永不 resolve）：凭借缓存首帧仍直出通道卡，不卡在「加载通道…」
+    // 模拟二次打开时网络挂起（Promise 永不 resolve）：凭借缓存首帧仍直出通道卡，不卡在「加载通道...」
     channelsView.mockImplementation(() => new Promise(() => {}));
     settingsChannels.mockImplementation(() => new Promise(() => {}));
     render(<ChannelsPane conn={conn} variant="embedded" />);
     expect(screen.getByText('飞书助手')).toBeDefined();
-    expect(screen.queryByText(bi('Loading channels…', '加载通道…'))).toBeNull();
+    expect(screen.queryByText(bi('Loading channels...', '加载通道...'))).toBeNull();
   });
 
   it('pane 变体「在会话中创建」入口:缺省不渲染;传入后点击触发 channel 目标', async () => {
@@ -505,5 +505,24 @@ describe('ChannelsPane（Task 15 终形态：ProvidersPane 克隆 + 密钥内联
     expect(btn.closest('.sx-res-toolbar')).not.toBeNull();
     fireEvent.click(btn);
     expect(spy).toHaveBeenCalledWith('channel');
+  });
+
+  it('卡头开关写在途不级联禁用全列表卡钮（不闪动）：二次点击被 savingId 门吞', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((res) => { release = res; });
+    const { conn, putChannels } = makeConn([healthRow({ id: 'telegram-1' }), healthRow({ id: 'telegram-2' })]);
+    putChannels.mockImplementation(() => gate.then(() => ({ ok: true as const, warnings: [] })));
+    render(<ChannelsPane conn={conn} />);
+    const switches = await screen.findAllByRole('switch');
+    expect(switches.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(switches[0]!);
+    await waitFor(() => expect(putChannels).toHaveBeenCalledTimes(1));
+    for (const sw of screen.getAllByRole('switch') as HTMLButtonElement[]) expect(sw.disabled).toBe(false);
+    expect((screen.getByRole('button', { name: bi('Edit telegram-2', '编辑 telegram-2') }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(switches[1]!); // savingId 门吞二次
+    expect(putChannels).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      release!();
+    });
   });
 });

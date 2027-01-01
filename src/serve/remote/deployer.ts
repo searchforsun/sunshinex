@@ -140,7 +140,7 @@ async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promi
   // (省略号属进行态呈现不入键模板——池侧推进原地收口剥尾后同一旁车两态共用)
   const stage = (level: 'ok' | 'run' | 'err', msg: string, i18n?: I18nSidecar): void => opts.onStage?.(level, msg, i18n);
   const checking = userNotice('notice.remote.checking');
-  stage('run', `${checking.text}…`, checking.i18n);
+  stage('run', `${checking.text}...`, checking.i18n);
   const [kernel, machine] = [await conn.exec('uname -s'), await conn.exec('uname -m')];
   if (kernel.stdout.trim() !== 'Linux') {
     throw new Error(`远程自动安装仅支持 Linux 远程机,实探 ${kernel.stdout.trim() || '未知'}。请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
@@ -150,12 +150,12 @@ async function installRemoteNode(conn: DeployConn, opts: NodeInstallOpts): Promi
     throw new Error(`远程架构不支持自动安装,实探 ${machine.stdout.trim() || '未知'}。请手动安装 Node.js ${MIN_NODE_MAJOR}+ 后重试`);
   }
   const downloading = userNotice('notice.remote.downloading', { version: NODE_REMOTE_VERSION, asset: arch });
-  stage('run', `${downloading.text}…`, downloading.i18n);
+  stage('run', `${downloading.text}...`, downloading.i18n);
   const url = `https://nodejs.org/dist/${NODE_REMOTE_VERSION}/node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`;
   const cacheFile = path.join(os.homedir(), '.sunshinex', 'remote-node-cache', `node-${NODE_REMOTE_VERSION}-linux-${arch}.tar.gz`);
   const tarball = opts.fetchTarball !== undefined ? await opts.fetchTarball(url) : await fetchNodeTarball(url, cacheFile);
   const uploading = userNotice('notice.remote.uploading');
-  stage('run', `${uploading.text}…`, uploading.i18n);
+  stage('run', `${uploading.text}...`, uploading.i18n);
   const home = opts.home.replace(/\/+$/, '');
   const tgz = `${home}/.sunshinex/node.tar.gz`;
   const nodeDir = `${home}/${LOCAL_NODE_DIR}`;
@@ -250,7 +250,7 @@ async function uploadSwapAndVerify(conn: DeployConn, bundle: Buffer, newPath: st
     lastSha = crypto.createHash('sha256').update(remote).digest('hex');
     if (lastSha === expectedSha) return;
   }
-  throw new Error(`server bundle sha256 复核不符(重传一次后仍不一致):期望 ${expectedSha.slice(0, 16)}…,远程实得 ${lastSha.slice(0, 16)}…——请检查远程磁盘/传输面后重试`);
+  throw new Error(`server bundle sha256 复核不符(重传一次后仍不一致):期望 ${expectedSha.slice(0, 16)}...,远程实得 ${lastSha.slice(0, 16)}...——请检查远程磁盘/传输面后重试`);
 }
 
 interface DeployOpts {
@@ -274,7 +274,7 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
   } catch (e) {
     if (opts.autoNode !== false && e instanceof NodeEnvError && e.installable && e.home !== '') {
       const auto = userNotice('notice.remote.autoInstalling', { version: NODE_REMOTE_VERSION });
-      opts.onStage?.('run', `${auto.text}…`, auto.i18n);
+      opts.onStage?.('run', `${auto.text}...`, auto.i18n);
       probe = await installRemoteNode(conn, {
         home: e.home,
         onStage: opts.onStage,
@@ -302,7 +302,7 @@ export async function ensureDeployed(conn: DeployConn, archive: RemoteServerArch
   }
 
   const deploying = userNotice('notice.remote.deploying');
-  opts.onStage?.('run', `${deploying.text}…`, deploying.i18n);
+  opts.onStage?.('run', `${deploying.text}...`, deploying.i18n);
   const bundle = fs.readFileSync(archive.bundlePath);
   await uploadSwapAndVerify(conn, bundle, newPath, serverPath, archive.sha256);
   // 复核通过才写 version 档(档=「内容已验证」凭证;复核不过不写,下次重连自然重部署)

@@ -45,7 +45,7 @@ type PutAgentInput = Parameters<Connection['putAgent']>[0];
 
 /**
  * G3.5 App 装配测(T4δ Chat 页会话化;G8a 三栏壳适配):vi.mock 连接工厂注入事件——
- * App() 无 props 自装配(token 经 localStorage 注入),mock conn 捕获 onEvent(sessionId,…)/
+ * App() 无 props 自装配(token 经 localStorage 注入),mock conn 捕获 onEvent(sessionId,...)/
  * onReset/onStateChange 回调面;chat 分支经左栏 ProjectMenu 真流程进入(组头展开→Attach
  * 两步链→Chat 装配播种快照——G8a:Home 全页退役,工作区分组/attach 内化左栏,无会话=
  * 中栏欢迎空态)。
@@ -317,6 +317,15 @@ const h = vi.hoisted(() => {
       this.readFileCalls.push([sessionId, path]);
       return Promise.resolve(this.fileResp);
     }
+    /** 产物面桩:会话产物库与全局最近产物(全局搜索/新标签页最近产物) */
+    artifactRows: Array<import('./artifacts').ArtifactRow> = [];
+    artifacts(_sessionId: string): Promise<{ items: Array<import('./artifacts').ArtifactRow> }> {
+      return Promise.resolve({ items: this.artifactRows });
+    }
+    recentArtifactRows: Array<import('./artifacts').RecentArtifactRow> = [];
+    recentArtifacts(limit?: number): Promise<{ items: Array<import('./artifacts').RecentArtifactRow> }> {
+      return Promise.resolve({ items: limit === undefined ? this.recentArtifactRows : this.recentArtifactRows.slice(0, limit) });
+    }
     fetchDiff(sessionId: string, callId: string): Promise<DiffResp> {
       if (this.diffReject !== null) return Promise.reject(this.diffReject);
       this.diffCalls.push([sessionId, callId]);
@@ -576,10 +585,27 @@ function expandSidebarIfCollapsed(): void {
   }
 }
 
+/** 新标签页类型卡定位:优先活动页签体(多枚新标签页并存时非活动体为 inert/隐藏) */
+function newTabCard(type: string): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>(`.sx-tabbody:not([inert]) .sx-newtab-card[data-tab-type="${type}"]`)
+    ?? document.querySelector<HTMLElement>(`.sx-newtab-card[data-tab-type="${type}"]`)
+  );
+}
+/** 新标签页选型(2026-12-30 起「+」不再弹菜单:点击 + 开新标签页页签,再点页内类型卡原地转换) */
+function clickNewTabCard(type: string): void {
+  // 已在活动新标签页上直接点类型卡(原地转换);否则经 + 新开一枚再点
+  if (document.querySelector('.sx-tab[data-type="newtab"].active') === null) {
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+  }
+  const card = newTabCard(type);
+  expect(card).not.toBeNull();
+  fireEvent.click(card!);
+}
+
 function openTasksTab(): void {
   expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') })); // G14.174:看板面迁任务板页签
+  clickNewTabCard('agents'); // G14.174:看板面迁任务板页签
 }
 
 /** 目录树入口(2026-10-27 用户裁定·目录树入左菜单):组行目录钮开左菜单 dirview——
@@ -641,8 +667,7 @@ beforeEach(() => {
   history.replaceState(null, '', '/');
   sessionStorage.clear();
   // 2026-11-17 开发者模式减法:「+」菜单普通态只露四常驻/终端的会话入口经「更多」——本文件
-  // 覆盖全功能路径,统一按开发者模式(全平铺)装配;普通态减法由 tabstrip-menu/tab-empty-cards
-  // /ChatTopbar.developer-gate 专测钉住
+  // 覆盖全功能路径,统一按开发者模式(全平铺)装配;欢迎页减法由 newtab-catalog 专测钉住
   localStorage.setItem('sunshinex.developer-mode', '1');
   h.created.length = 0;
   resetTitleCacheForTests(); // 标题按会话缓存是模块级(2026-11-07 缓存面)——跨例复位防前例题名压住本例断言
@@ -1029,7 +1054,7 @@ describe('种子竞态缓冲(T3 收口):seed 在途帧缓冲→种子落定过�
     // —— 种子落定:基线直映射 + 缓冲过滤补投 ——
     conn.releaseSnapshot();
     await waitFor(() => expect((screen.getByLabelText('message input') as HTMLInputElement).disabled).toBe(false));
-    expect(screen.getAllByText('基线目标')[0]).toBeDefined(); // 种子条(md `> …` → blockquote)
+    expect(screen.getAllByText('基线目标')[0]).toBeDefined(); // 种子条(md `> ...` → blockquote)
     const assistant = document.querySelector('.entry-assistant');
     expect(assistant?.textContent).toBe('新帧'); // seq 7/8 补投(流式条已含增量)
     expect(assistant?.className).toContain('streaming'); // 补投后流式态保持(未 done 收段)
@@ -1077,7 +1102,7 @@ describe('底部输入区:Enter 分流与 Stop(会话维 :id)', () => {
     pressEnter();
     expect(conn.sessionSteerCalls).toEqual([['s1', 'mid-run nudge']]);
     expect(conn.sessionSubmitCalls).toEqual([]);
-    expect(screen.queryByText('mid-run nudge')).toBeNull(); // 入队不回显——气泡随补跑轮的 user 帧上屏
+    expect([...document.querySelectorAll('.entry-user')].some((el) => (el.textContent ?? '').includes('mid-run nudge'))).toBe(false); // 入队不回显——气泡随补跑轮的 user 帧上屏
   });
 
   it('Stop 按钮:running 在场且点击 sessionInterrupt(id);idle 态退场', async () => {
@@ -1179,7 +1204,7 @@ describe('exit_plan 交稿卡(2026-11-03 交稿协议):经 App 装配面 opts �
     const { conn, unmount } = await enterChat();
     fireAsk(conn, 's1', 'p-ask-1', {
       question: '选哪条路?',
-      options: [{ label: '左' }, { label: '右' }, { label: 'Other…' }],
+      options: [{ label: '左' }, { label: '右' }, { label: 'Other...' }],
       multiple: true,
       customIndex: 2,
     });
@@ -1228,7 +1253,7 @@ describe('exit_plan 交稿卡(2026-11-03 交稿协议):经 App 装配面 opts �
     fire(conn, ev('model-start'));
     fire(conn, ev('token', 'reset 前内容'));
     fireApproval(conn, 's1', 'p-ap-r', apReq);
-    expect(screen.getByText('reset 前内容')).toBeDefined();
+    expect(document.querySelector('.entry-stream-tail-md')?.textContent).toContain('reset 前内容');
     conn.snapshotResp = snapshotOf({ messages: [{ seq: 1, ts: 1, kind: 'user', md: '> 重播种基线' }] });
     const seedsBefore = conn.snapshotCalls.length;
     fireResetSession(conn, 's9'); // 他会话 reset:忽略(不重播种)
@@ -1236,7 +1261,7 @@ describe('exit_plan 交稿卡(2026-11-03 交稿协议):经 App 装配面 opts �
     fireResetSession(conn, 's1'); // 本会话:清投影 + 清卡(daemon 已 deny 回填) + reseed
     await waitFor(() => expect(conn.snapshotCalls.length).toBe(seedsBefore + 1));
     await waitFor(() => expect(screen.getAllByText(/重播种基线/)[0]).toBeDefined()); // 用户气泡原文平铺(2026-11-04 裁定),`> ` 前缀保留→正则匹配
-    expect(screen.queryByText('reset 前内容')).toBeNull();
+    expect(document.querySelector('.entry-stream-tail-md')?.textContent ?? '').not.toContain('reset 前内容');
     expect(screen.queryByText(apTitle)).toBeNull();
     unmount();
   });
@@ -1300,8 +1325,7 @@ describe('G6/G8a 文件标签:右栏标签面 + write 工具 path 按钮跳转',
     expect(document.body.textContent).toContain('SENTINEL-NORESEED'); // 未重播种
     // 切回「任务」标签:Board 回归(仍零重播种)
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Todos', '待办') }));
+  clickNewTabCard('tasks');
     await waitFor(() => expect(document.querySelector('.todo-cards')).not.toBeNull()); // lazy 标签体
     expect(document.body.textContent).toContain('SENTINEL-NORESEED'); // 未重播种
     unmount();
@@ -1385,8 +1409,7 @@ describe('G8b 终端标签:+菜单 nonce 多实例 + jsdom 降级面 + 关标签
   /** +菜单开终端(菜单 → tools 节「终端」直调 onOpenType) */
   const openTerminal = (): void => {
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Terminal', '终端') }));
+  clickNewTabCard('terminal');
   };
 
   it('+菜单开终端:openPty(s1,80,24) 分配 + 降级面在场(jsdom 无布局)+ nonce 两开两标签', async () => {
@@ -1431,8 +1454,7 @@ describe('G8b 终端标签:+菜单 nonce 多实例 + jsdom 降级面 + 关标签
     expect(conn.openPtyCalls).toHaveLength(1);
     // 切到「任务」:TerminalTab 卸载——socket dispose 但不 kill(pty 服务侧存活)
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Todos', '待办') }));
+  clickNewTabCard('tasks');
     expect(screen.getByText(bi('Terminal rendering requires a real browser window', '终端渲染需要真浏览器窗口')).closest('.sx-tabbody')?.getAttribute('inert')).toBe(''); // keep-alive:终端面隐藏保留
     await waitFor(() => expect(document.querySelector('.todo-cards')).not.toBeNull()); // lazy 标签体
     expect(conn.killPtyCalls).toEqual([]); // 卸载≠kill
@@ -1529,8 +1551,7 @@ describe('G8d 任务板页签:子智能体事件分流 + 委派行点开只读�
     expect(document.querySelector('.entry-assistant')).toBeNull();
     // 「+」菜单开任务板页签(G14.174:Agents → 任务板):任务行在场(状态点+任务名+子智能体名)
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+  clickNewTabCard('agents');
     expect(document.querySelector('.sx-tab[data-title="智能体团队"], .sx-tab[data-title="Agent teams"]')?.classList.contains('active')).toBe(true);
     expect(screen.getByLabelText('agent teams')).toBeDefined();
     const row = await screen.findByRole('button', { name: 't1 [pending] searcher 分析' }); // P1 Task 8:live 板帧 100ms 尾随,findBy 轮询过窗
@@ -1559,8 +1580,7 @@ describe('G8d 任务板页签:子智能体事件分流 + 委派行点开只读�
     fire(conn, ev('delegation-started', undefined, { delegationId: 'reviewer', kind: 'subagent', label: 'reviewer', title: 'reviewer 审阅' }));
     fire(conn, ev('delegation-ended', undefined, { label: 'reviewer', delegationId: 'reviewer', kind: 'subagent', status: 'failed' }));
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+  clickNewTabCard('agents');
     const row = await screen.findByRole('button', { name: 't2 [pending] reviewer 审阅' }); // P1 Task 8:live 板帧过窗
     expect(row.textContent).toContain('reviewer'); // 执行子智能体名(已执行态显)
     fireEvent.click(row);
@@ -1589,8 +1609,7 @@ describe('G8d 任务板页签:子智能体事件分流 + 委派行点开只读�
     openConn(conn);
     fireOther(conn, ev('token', '他会话子智能体', { subagent: 'ghost' }));
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+  clickNewTabCard('agents');
     expect(screen.getByText(/^Agent teams is empty|智能体团队为空$/)).toBeDefined(); // 他会话帧零投影
     expect(screen.queryByLabelText('open agent ghost')).toBeNull();
     unmount();
@@ -1601,8 +1620,7 @@ describe('G8d Web 标签:url 输入开档/scheme 补全/判重/外开/刷新重�
   /** +菜单开 web(tools 节『浏览器』直调 onOpenType;裸开无 url → 引导面;G14.2xx 菜单项名随 title 改 Browser) */
   const openWeb = (): void => {
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Browser' }));
+  clickNewTabCard('web');
   };
 
   /** url 输入回车开档(active 面) */
@@ -1637,8 +1655,7 @@ describe('G8d Web 标签:url 输入开档/scheme 补全/判重/外开/刷新重�
     expect(document.querySelector('.sx-tab[data-title="example.com"]')).not.toBeNull();
     // 切去任务页(web 失活)→ +菜单再开 web:裸档 key='' ≠ 导航后键 → 新立裸档(浏览器「+ 新标签页」语义)
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Todos', '待办') }));
+  clickNewTabCard('tasks');
     openWeb();
     expect(document.querySelectorAll('.sx-tab[data-title="Browser"]')).toHaveLength(1);
     expect(document.querySelector('.sx-tab[data-title="Browser"]')?.classList.contains('active')).toBe(true);
@@ -1711,12 +1728,10 @@ describe('G5 Board(右栏默认任务页):板/委派投影 + team(快照) + 会�
     expect(document.body.textContent).toContain('SENTINEL-NORESEED'); // 未重播种
     // G14.159 文件已移出「+」菜单;2026-10-27 目录树入左菜单——开待办页签(任务板失活)→ 切回「任务板」:回归零重播种
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Todos', '待办') }));
+  clickNewTabCard('tasks');
     expect(document.querySelector('[aria-label="agent teams"]')?.closest('.sx-tabbody')?.getAttribute('inert')).toBe(''); // keep-alive:隐藏保留(裸 DOM 查询,inert 子树对 a11y 查询不可达)
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+  clickNewTabCard('agents');
     await waitFor(() => expect(document.querySelector('.taskboard-cards')).not.toBeNull()); // lazy 标签体 chunk 解析
     expect(document.body.textContent).toContain('SENTINEL-NORESEED'); // 未重播种
     unmount();
@@ -1873,8 +1888,7 @@ describe('G6 板投影 seq 门:seeding 期帧缓冲 → onSeeded 后过滤重放
     // 任务板:任务行绑定委派(label=任务名同文)→ 行显子智能体名(重放循环补投聚合生效;
     // 失败终态现存委派投影,行内不再出「失败」徽标——G14.213 只显示任务)
     expandSidebarIfCollapsed();
-    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+  clickNewTabCard('agents');
     expect(screen.getAllByText('reviewer').length).toBeGreaterThan(0);
     expect(document.querySelector('.sx-subagent-dot')).toBeNull();
     unmount();
@@ -1908,13 +1922,15 @@ describe('G5 Chat 顶栏 Delete(daemon 会话 id 寻址)与 idle 清卡', () => 
     // 第 1 张:本地问询;第 2 张:子智能体 fork 归因（同集合分页）
     fireAsk(conn, 's1', 'p-dual-1', { question: '第一名?', options: [{ label: 'A' }] } as GuiAskReq);
     fireAsk(conn, 's1', 'p-dual-2', { question: '第二名?', options: [{ label: 'B' }], askedBy: { label: 'planner' } } as GuiAskReq);
+    // 2026-12-26 分页随宿主行:第一张无来源=分页入问题行右槽;切到第二张(有来源)=顶带「来自 planner」
+    const headPager = (): Element | null => document.querySelector('.card-head .sx-group-ask-pager');
+    expect(headPager()).not.toBeNull();
+    expect(headPager()!.textContent).toContain('1/2');
+    fireEvent.click(headPager()!.querySelector('[aria-label="next ask"]') as HTMLElement);
+    await waitFor(() => expect(screen.getByText('第二名?')).toBeDefined());
     const top = document.querySelector('.ask-top-line');
     expect(top).not.toBeNull();
-    expect(top!.querySelector('.sx-group-ask-pager')?.textContent).toContain('1/2');
-    // 顶带左端=来源(切到第二张时有「来自 planner」)
-    fireEvent.click(top!.querySelector('[aria-label="next ask"]') as HTMLElement);
-    await waitFor(() => expect(screen.getByText('第二名?')).toBeDefined());
-    expect(document.querySelector('.ask-top-line')?.textContent).toContain('planner');
+    expect(top!.textContent).toContain('planner');
     expect(document.querySelector('.ask-top-line .sx-group-ask-pager')?.textContent).toContain('2/2');
     unmount();
   });
@@ -2071,7 +2087,10 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     expect(document.querySelector('.sx-src-env')).not.toBeNull();
     // envOverride 行禁编 + title 说明
     expect((screen.getByLabelText('shell') as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByLabelText('shell').getAttribute('data-tip')).toBe('Overridden by env — read-only');
+    // 悬停提示=来源说明+当前完整路径(路径行完整可读先前裁定)
+    const shellTip = screen.getByLabelText('shell').getAttribute('data-tip') ?? '';
+    expect(shellTip).toContain('Overridden by env — read-only');
+    expect(shellTip).toContain('/bin/zsh');
     // 自动生效轮:无保存钮(键值行失焦/换项即存;「添加类」表单才保留显式保存)
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     // text 失焦自动保存(global 桶:projectsDir source=global)
@@ -2173,7 +2192,7 @@ describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来�
     );
     expandSidebarIfCollapsed();
     fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-    expect(screen.queryByRole('menuitem', { name: bi('Agent teams', '智能体团队') })).toBeNull();
+    expect(document.querySelector('.sx-newtab-card[data-tab-type="agents"]')).toBeNull();
     unmount();
   });
 });
@@ -2451,7 +2470,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     act(() => conn.opts.onSuperseded?.()); // 4001 被踢
     fireEvent.click(await screen.findByRole('button', { name: bi('Reconnect', '重新连接') }));
     await waitFor(() => expect(conn.reopenEventsCalls).toBe(1)); // 就地重开事件流(非整页重载)
-    expect(await screen.findByText(bi('Restoring live connection…', '正在恢复实时连接…'))).toBeDefined(); // 平滑过渡提示
+    expect(await screen.findByText(bi('Restoring live connection...', '正在恢复实时连接...'))).toBeDefined(); // 平滑过渡提示
     // 收尾:同 4001 用例(标记/留存票)
     sessionStorage.removeItem('sx-expose');
     sessionStorage.removeItem('sx-expose-tk');
@@ -2467,7 +2486,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     });
     const { unmount } = mount();
     expect(document.querySelector('.sx-expose-gate')).not.toBeNull(); // 连接过程门在座
-    expect(screen.getByText(bi('Connecting…', '正在连接…'))).toBeDefined(); // 步 0 在途面
+    expect(screen.getByText(bi('Connecting...', '正在连接...'))).toBeDefined(); // 步 0 在途面
     expect(await screen.findByText(bi('Link expired', '链接已失效'))).toBeDefined(); // 401 → warn 态(步 1)
     expect(document.querySelector('.sx-expose-gate-dot')?.className).toContain('warn');
     expect(screen.getByRole('button', { name: bi('Retry', '重试') })).toBeDefined(); // 桌面端重开后可重试验证
@@ -2498,7 +2517,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     fireEvent.click(await screen.findByRole('button', { name: 'open expose' }));
     fireEvent.click(await screen.findByRole('button', { name: bi('Enable remote access', '开启远程访问') }));
     expect(calls.some((c) => c.key === 'POST /expose/enable')).toBe(true);
-    expect(await screen.findByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined(); // 乐观态(长动作下载/启动期帧覆盖)
+    expect(await screen.findByText(bi('Establishing link...', '正在建立链接...'))).toBeDefined(); // 乐观态(长动作下载/启动期帧覆盖)
     await waitFor(() => expect(screen.getByText(bi('Phone not connected', '手机未连接'))).toBeDefined()); // token 补取后 running 状态卡在座
     unmount();
   });
@@ -2534,7 +2553,7 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
     calls.length = 0; // 清调用记录:只看重生链
     fireEvent.click(screen.getByRole('button', { name: bi('Refresh link', '刷新链接') }));
     fireEvent.click(await screen.findByRole('button', { name: bi('Refresh', '刷新') })); // 二次确认(反馈轮 2026-11-30)
-    expect(await screen.findByText(bi('Establishing link…', '正在建立链接…'))).toBeDefined(); // 乐观态(帧随迁覆盖)
+    expect(await screen.findByText(bi('Establishing link...', '正在建立链接...'))).toBeDefined(); // 乐观态(帧随迁覆盖)
     // C 端形态(反馈轮 2026-11-30):链接不上屏,新链接经二维码呈现(真实 qrcode 在 node 管道可出图)
     await waitFor(() => expect(screen.getByRole('img', { name: bi('Remote access QR code', '远程访问二维码') })).toBeDefined());
     expect(screen.queryByText('https://r2.trycloudflare.com/c?tk=tk-new')).toBeNull();
@@ -2555,3 +2574,139 @@ describe('远程暴露 Task 6 装配:?tk= 进入 + expose 状态机 + 手机控�
   });
 });
 
+describe('新标签页(2026-12-30 裁定:+ 直开新标签页 / 空侧栏直显 / 原地转换)', () => {
+  it('空侧栏展开自动有「新标签页」页签在顶部(旧快捷入口页退役);点类型卡原地转换', async () => {
+    const { conn, unmount } = await enterChat();
+    openConn(conn);
+    expandSidebarIfCollapsed();
+    await waitFor(() => expect(document.querySelector('.sx-newtab')).not.toBeNull());
+    expect(document.querySelector('.sx-tab-empty-cards')).toBeNull();
+    expect(document.querySelector('.sx-tab-empty-card')).toBeNull();
+    expect(document.querySelector('.sx-tab[data-type="newtab"]')?.classList.contains('active')).toBe(true);
+    expect(document.querySelector('.sx-newtab-card[data-tab-type="tasks"]')).not.toBeNull();
+    fireEvent.click(document.querySelector('.sx-newtab-card[data-tab-type="web"]')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="web"].active')).not.toBeNull());
+    expect(document.querySelector('.sx-tab[data-type="newtab"]')).toBeNull(); // 原地替换,不残留
+    expect(document.querySelectorAll('.sx-tab')).toHaveLength(1);
+    unmount();
+  });
+
+  it('「+」可连点开多个新标签页(非单例);每个新标签页各自原地变成目标页签', async () => {
+    const { conn, unmount } = await enterChat();
+    openConn(conn);
+    expandSidebarIfCollapsed();
+    clickNewTabCard('tasks');
+    await waitFor(() => expect(document.querySelector('.todo-cards')).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    await waitFor(() => expect(document.querySelectorAll('.sx-tab[data-type="newtab"]')).toHaveLength(2));
+    expect([...document.querySelectorAll<HTMLElement>('.sx-tab')].map((el) => el.dataset.type)).toEqual(['tasks', 'newtab', 'newtab']);
+    const activeNewTab = document.querySelector<HTMLElement>('.sx-tab[data-type="newtab"].active');
+    expect(activeNewTab).not.toBeNull();
+    await waitFor(() => expect(newTabCard('agents')).not.toBeNull());
+    fireEvent.click(newTabCard('agents')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="agents"]')).not.toBeNull());
+    expect([...document.querySelectorAll<HTMLElement>('.sx-tab')].map((el) => el.dataset.type)).toEqual(['tasks', 'newtab', 'agents']); // 仅活动新标签页原地转换,另一枚保留
+    expect(document.querySelector('.sx-tab[data-type="agents"]')?.classList.contains('active')).toBe(true);
+    unmount();
+  });
+
+  it('欢迎页:新标签页只示可落地类型(dev 态 web+terminal,无会话绑定卡)', async () => {
+    const { unmount } = mount();
+    await screen.findByRole('button', GROUP_HEAD);
+    fireEvent.click(screen.getByRole('button', { name: 'toggle side panel' }));
+    await waitFor(() => expect(document.querySelector('.sx-newtab')).not.toBeNull());
+    const ids = [...document.querySelectorAll<HTMLElement>('.sx-newtab-card')].map((el) => el.dataset.tabType);
+    expect(ids).toEqual(['web', 'terminal']); // App.test 全局开发者模式 dev=true
+    expect(document.querySelector('.sx-newtab-card[data-tab-type="tasks"]')).toBeNull();
+    expect(document.querySelector('.sx-tab[data-type="newtab"]')?.classList.contains('active')).toBe(true); // 展开即自动开新标签页页签
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    await waitFor(() => expect(document.querySelectorAll('.sx-tab[data-type="newtab"]')).toHaveLength(2)); // + 可再开多枚
+    unmount();
+  });
+
+  it('最近产物分组:会话产物卡片点击原地变成对应页签(file 直达预览 / url / command)', async () => {
+    const { conn, unmount } = await enterChat();
+    conn.artifactRows = [
+      { kind: 'file', path: '/w/root-a/out/report.md', source: 'tool', runSeq: 3 },
+      { kind: 'url', url: 'https://demo.test/a', source: 'tool', runSeq: 2 },
+      { kind: 'command', command: 'echo hi', source: 'tool', runSeq: 1 },
+    ];
+    expandSidebarIfCollapsed();
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    const activeArtifactCards = (): NodeListOf<HTMLElement> =>
+      document.querySelectorAll<HTMLElement>('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"]');
+    await waitFor(() => expect(activeArtifactCards()).toHaveLength(3));
+    expect(document.querySelector('.sx-tab[data-type="artifacts"]')).toBeNull();
+    // 文件产物 → 文件页签直达(不跳产物页签)
+    fireEvent.click(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="file"]')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="file"].active')).not.toBeNull());
+    await waitFor(() => expect(conn.readFileCalls).toContainEqual(['s1', '/w/root-a/out/report.md']));
+    expect(document.querySelector('.sx-tab[data-type="artifacts"]')).toBeNull();
+    // url 产物 → web 页签
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    await waitFor(() =>
+      expect(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="url"]')).not.toBeNull(),
+    );
+    fireEvent.click(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="url"]')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="web"].active')).not.toBeNull());
+    // command 产物 → terminal 页签并种入命令
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+    await waitFor(() =>
+      expect(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="command"]')).not.toBeNull(),
+    );
+    fireEvent.click(document.querySelector('.sx-tabbody:not([inert]) .sx-newtab-recent-card[data-recent-kind="artifact"][data-artifact-kind="command"]')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="terminal"].active')).not.toBeNull());
+    expect(document.querySelector('.sx-tab[data-type="newtab"].active')).toBeNull(); // 当前新标签页原地转换,不残留活动新签
+    unmount();
+  });
+
+  it('全局搜索「产物」:点击最近产物直接打开对应文件页签(不跳产物页签,不切会话)', async () => {
+    const { conn, unmount } = await enterChat();
+    conn.recentArtifactRows = [
+      {
+        kind: 'file',
+        path: 'docs/report.md',
+        source: 'tool',
+        runSeq: 2,
+        endedTs: 500,
+        root: '/w/root-a',
+        journalId: 'j1',
+        sessionTitle: '历史会话',
+        updatedAt: 500,
+      },
+    ];
+    fireEvent.click(screen.getByRole('button', { name: 'search' }));
+    await waitFor(() => expect(document.querySelector('.sx-search-modal')?.textContent).toContain('report.md'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Artifacts' }));
+    const row = document.querySelector('.sx-search-modal .sx-search-row')!;
+    fireEvent.click(row);
+    await waitFor(() => expect(conn.readFileCalls).toContainEqual(['s1', '/w/root-a/docs/report.md']));
+    expect(document.querySelector('.sx-search-modal')).toBeNull();
+    expect(document.querySelector('.sx-tab[data-type="artifacts"]')).toBeNull();
+    unmount();
+  });
+
+  it('最近网页剪影卡:关闭的网页在新标签页可见,点击原地变成对应 web 页签', async () => {
+    const { conn, unmount } = await enterChat();
+    openConn(conn);
+    expandSidebarIfCollapsed();
+    clickNewTabCard('web');
+    await waitFor(() => expect(screen.getByLabelText('web url input')).toBeDefined());
+    fireEvent.change(screen.getByLabelText('web url input'), { target: { value: 'example.com' } });
+    fireEvent.keyDown(screen.getByLabelText('web url input'), { key: 'Enter' });
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-title="example.com"]')).not.toBeNull());
+    fireEvent.click(document.querySelector('.sx-tab[data-title="example.com"] .sx-tab-close')!);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-title="example.com"]')).toBeNull());
+    // 关闭最后一个页签 → 空侧栏自动补开「新标签页」页签,最近网页剪影卡在场
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="newtab"].active')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.sx-newtab-recent-card[data-recent-kind="web"]')).not.toBeNull());
+    const recent = document.querySelector<HTMLElement>('.sx-newtab-recent-card[data-recent-kind="web"]')!;
+    expect(recent.getAttribute('data-tip')).toBe('https://example.com');
+    fireEvent.click(recent);
+    await waitFor(() => expect(document.querySelector('.sx-tab[data-type="web"]')).not.toBeNull());
+    expect(document.querySelector('.sx-tab[data-type="newtab"]')).toBeNull(); // 原地转换,不残留
+    expect(document.querySelector('.sx-tab[data-title="example.com"]')).not.toBeNull();
+    unmount();
+  });
+});

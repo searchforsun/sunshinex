@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { Connection, ConnectionState, SnapshotResponse } from './connection';
-import type { TodoItem } from '../../src/types';
+import type { GoalRun, TodoItem } from '../../src/types';
 import type { SessionProjection } from './projection';
 import { EMPTY_PROJECTION, useConnectionWiring } from './use-connection-wiring';
 import type { ChatSink } from './pages/Chat';
 import { registryProbe } from './tabs/registry';
 import { newId } from '../../src/ids';
 import { SESSION_DELETED_EVENT } from './session-events';
+import { OPEN_GOAL_TAB_EVENT } from './goal-focus';
 import { ensureSession, setCollapsed, emptyTabSession, adoptStaleSeats, WELCOME_TAB_SEAT } from './tabs/tab-state';
 import { isGroupChatId } from './group-contract';
 import type { TabStates } from './tabs/tab-state';
@@ -38,17 +39,18 @@ import { useAppMenu } from './use-app-menu';
 import { useStableCallback } from './use-stable-callback';
 import { useAppPins } from './use-app-pins';
 import { AppShellPanes, type AppShellPanesProps } from './app-shell-panes';
-export { emptyTabCardIds } from './app-shell-panes';
 import { useAppRewind } from './use-app-rewind';
 import { useHeavyTabLru } from './use-heavy-tab-lru';
-import { OPEN_SETTINGS_PANE_EVENT, prefetchEditorIcons } from './ui-util';
+import { OPEN_SETTINGS_PANE_EVENT, joinWsPath, prefetchEditorIcons } from './ui-util';
+import { isRemoteRoot } from './root-scheme';
+import type { RecentArtifactRow } from './artifacts';
 import { cacheClearResultText, clearCacheAll } from './cache-clear';
 import { noteSubagentExternal, resetSubagentExternals } from './ext-agent-logos';
 import { useCollapseTransition } from './use-collapse-transition';
 import { clearAutoSeenSuppressed } from './sidebar/project-menu-util';
 import { MobileExposeDialog } from './components/mobile-expose/MobileExposeDialog';
 import { ChannelsPane } from './settings/ChannelsPane';
-import { openCreateInChat, setCreateInChatHandler } from './settings/create-in-chat-bus';
+import { openCreateInChat, setCreateInChatHandler, setResolveInChatHandler } from './settings/create-in-chat-bus';
 import { useAppExpose } from './use-app-expose';
 import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate';
 
@@ -79,7 +81,7 @@ import { ExposeConnectGate } from './components/mobile-expose/ExposeConnectGate'
  * G8a 标签态:tabStates 每会话独立留存(backHome 不清——重开同会话标签还原,spec §1「每会话
  * 独立」);G8d 起 Chat write 工具 path 钮主通道 onOpenDiff → openTabInSession('diff',
  * {callId,path})(by callId 判重多实例);onOpenFile 保留为无 callId 面(种子条)的回退(file
- * 标签仍可从目录/+菜单开);右栏 collapsed 只余折叠钮,拖宽边条只钳最小 440(G14.2xx 用户裁定:
+ * 标签仍可从目录/新标签页开);右栏 collapsed 只余折叠钮,拖宽边条只钳最小 440(G14.2xx 用户裁定:
  * 三栏均不设最大宽,右栏在右,向左拖=变宽)。
  * token 门面(G3 平移):URL ?token= 优先(回写 localStorage 持久)→ localStorage。
  */
@@ -190,6 +192,8 @@ function AppShell(): JSX.Element {
   const bumpRecent = useCallback((): void => setRecentVersion((v) => v + 1), []);
   /** G14.174 待办批次/关联轮次输入(Chat 从转录重建上抛)——待办/任务板页签数据面 */
   const [todoBatches, setTodoBatches] = useState<import('./pages/Chat').TodoBatch[]>([]);
+  /** 目标运行记录(/goal 目标模式)：Chat 种子/实时上抛，供目标页签渲染 */
+  const [goals, setGoals] = useState<GoalRun[]>([]);
   /** 快照权威投影(「任务历史持久化可见」):daemon journal 全量派生,经 onSeeded
    *  播种;与转录派生值合并(同签名派生优先——live 批次 ts 更新),环窗/尾窗外的老批次由此可见 */
   const [seededTodoBatches, setSeededTodoBatches] = useState<import('./pages/Chat').TodoBatch[]>([]);
@@ -263,7 +267,7 @@ function AppShell(): JSX.Element {
    *  (实测 attach 198ms=冷进入主延迟)。journal 未铸前以运行时 id 双键登记 */
   const liveSeatRef = useRef(new Map<string, { sessionId: string; root: string; kind?: string }>());
   /** 会话冷开过渡面（「切换会话要等 3-5s,航向卡了,能不能先切会话再加载」）：
-   *  侧栏冷点会话（在座未命中）先关抽屉并在主区盖「正在打开会话…」平滑面，newSession+attach
+   *  侧栏冷点会话（在座未命中）先关抽屉并在主区盖「正在打开会话...」平滑面，newSession+attach
    *  在后台走，落定后 openSession 接位——导航即时响应，不再让用户盯着旧会话干等往返。首次冷开
    *  仍有一次性 daemon 侧装载（kernel attach 不可免），复访命中在座表零网络直达。 */
   const [openingSession, setOpeningSession] = useState<null | { journalId: string; root: string }>(null);
@@ -457,6 +461,7 @@ function AppShell(): JSX.Element {
     setProjection(EMPTY_PROJECTION()); // D34 串态收口:sessionTodos 漏清三处之二/三随收口补齐(纪律落实)
         setTodoBatches([]);
         setSeededTodoBatches([]);
+        setGoals([]);
     // G14.2xx b 子智能体聚合不清零(按会话分桶,切回直接内存命中——零拉取零重建;刷新/重连才走影子水合)
     // 影子水合前置触发:sessionRef 已同步更新、hydrating 标记在此即刻落位——effect 渲染周期前的
     // 实时帧也会被截流缓冲,水合落定按 seq>cut 合并零丢帧(del 标记=每次进入重水合取最新)
@@ -555,6 +560,7 @@ function AppShell(): JSX.Element {
     setProjection(EMPTY_PROJECTION()); // D34 串态收口:sessionTodos 漏清三处之二/三随收口补齐(纪律落实)
         setTodoBatches([]);
         setSeededTodoBatches([]);
+        setGoals([]);
     // G14.2xx b 子智能体聚合不清(按会话分桶=内存缓存,重开同会话直接命中)
     setPage('welcome');
   });
@@ -594,11 +600,28 @@ function AppShell(): JSX.Element {
   const {
     startSideChat, sideGoals, setSideGoals, upgradeSideChat, sideListing, sideReleased,
     tabSelectStable, tabReorderStable, tabCloseStable, tabOpenTypeStable, tabCycleStable, tabReopenClosedStable, tabCloseActiveStable,
-    panelRefreshNonce, openTabInSession, openDiffTab, openTurndiffTab, openAgentTab, leaderFocus, openLeaderBubble, openWebTab,
+    panelRefreshNonce, openTabInSession, openFromNewTab, openDiffTab, openTurndiffTab, openAgentTab, leaderFocus, openLeaderBubble, openWebTab,
     sunxPeerFocus, focusSunxPeer, clearSunxPeerFocus,
-    openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenMenuIds, closeTabInSession, closeDockTab,
+    openBoardTab, openTabType, openTabLit, openArtifactsTab, hiddenTabIds, closeTabInSession, closeDockTab,
     handlePtyAllocated, ptyIdFor, webPoolItems, curSeatRef,
   } = useAppTabs({ connInstance, connRef, sessionRef, openJournalIdRef, backHomeRef, page, isWelcome, openSessionId, openRoot, tabStates, tabState, setTabStates, agentTeamsOn, sideSinksRef, sideParentRef, agentExtRef, onOpError: showOpError, probe: PROBE });
+
+  /** 空侧栏(无页签)展开即补开一枚「新标签页」页签:顶部页签条可见新标签页胶囊(而非无页签空态),
+   *  用户再从页内选型原地替换;关光全部页签仍在同条件补回(空侧栏=新标签页入口)。 */
+  useEffect(() => {
+    if (page !== 'chat' && page !== 'welcome') return;
+    if (tabState.collapsed || tabState.tabs.length > 0 || openingSession !== null) return;
+    if (settingsOpen || schedulesMain || groupChatId !== null) return;
+    tabOpenTypeStable('newtab');
+  }, [page, tabState.collapsed, tabState.tabs.length, openingSession, settingsOpen, schedulesMain, groupChatId, tabOpenTypeStable]);
+
+  useEffect(() => {
+    const onOpenGoal = (): void => {
+      openTabInSession('goal');
+    };
+    window.addEventListener(OPEN_GOAL_TAB_EVENT, onOpenGoal);
+    return () => window.removeEventListener(OPEN_GOAL_TAB_EVENT, onOpenGoal);
+  }, [openTabInSession]);
 
   /** 应用级导航历史(use-nav-history 单点,技术债 D53 批D 外提):记录/回放/控制面/
    *  Alt+←/→ 键面一条链一个文件(navLock 回放抑制/零过期闭包语义随码);落点动词注入
@@ -764,6 +787,7 @@ function AppShell(): JSX.Element {
     mainHidden,
     tabCollapsed: tabState.collapsed,
     tabWidth: tabState.width,
+    opening: openingSession !== null,
     setTabStates,
   });
   /** 记忆/技能/目录/文件/任务定位/SUNX 实例开签簇收口 use-app-links(D62 批H;setMenuClosed
@@ -801,9 +825,44 @@ function AppShell(): JSX.Element {
   const {
     toggleMenuStable, menuNav, openSessionFromMenu, closeDirViewStable,
     openSettingsFromMenu, openSettingsPaneStable, openSchedulesFromMenu, openScheduleFromSearchStable,
-    closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, openLiveSeatStable, newChatFromMenu,
+    closeSchedulesStable, createScheduleInChatStable, createSettingsInChatStable, resolveInChatStable, openLiveSeatStable, newChatFromMenu,
     composeInFromMenu, collapseMenuStable, openProjectDirectoryStable, openFileFromTreeStable,
   } = useAppMenu({ page, isWelcome, openSessionId, tabState, sidebarFloating, menuClosed, setMenuClosed, closeMenuDrawer, navControls, recordNav, openSession, openTabInSession, presetCompose, setSchedulesMain, setScheduleFocus, settingsOpen, openSettings, closeSettings, setSettingsPane, setTabStates, liveSeatRef, setMenuDir, openProjectDirectory, openFileFromTree, setPage, closeGroupChat: closeSunxGroupChat });
+  /** 全局搜索「产物」直达打开:url/command 在当前席直接开网页/终端;file 本地跨项目走绝对路径直开,
+   *  远程跨根或欢迎页无会话时先切到产物所属会话再补开文件页签,不跳产物页签。 */
+  const pendingArtifactFileRef = useRef<{ root: string; path: string } | null>(null);
+  useEffect(() => {
+    const pending = pendingArtifactFileRef.current;
+    if (pending === null || openSessionId === '' || openRoot !== pending.root) return;
+    pendingArtifactFileRef.current = null;
+    openFileTab(pending.path);
+  }, [openSessionId, openRoot, openFileTab]);
+  const openArtifactStable = useStableCallback((item: RecentArtifactRow): void => {
+    if (item.kind === 'url') {
+      openWebTab(item.url);
+      return;
+    }
+    if (item.kind === 'command') {
+      runInTerminalStable(item.command);
+      return;
+    }
+    const needsSession = openSessionId === '' || isWelcome || (isRemoteRoot(item.root) && openRoot !== item.root);
+    if (item.root !== '' && needsSession) {
+      const conn = connRef.current;
+      if (conn === null) return;
+      pendingArtifactFileRef.current = { root: item.root, path: item.path };
+      void conn
+        .newSession(item.root)
+        .then(({ sessionId }) => conn.attach(sessionId, item.journalId))
+        .then((r) => openSession(r.sessionId, r.root || item.root, item.journalId, false, r.kind))
+        .catch((err: unknown) => {
+          pendingArtifactFileRef.current = null;
+          showOpError(err);
+        });
+      return;
+    }
+    openFileTab(item.root !== '' && !isRemoteRoot(item.root) ? joinWsPath(item.root, item.path) : item.path);
+  });
   // 「在会话中创建」全局 bus(弹窗/设置页统一上抛):use-app-menu 恒稳回调注册为处理器,
   // 卸载清空(跨层组件经 openCreateInChat(target) 触发,免逐层 prop drilling)
   useEffect(() => {
@@ -815,6 +874,16 @@ function AppShell(): JSX.Element {
     setCreateInChatHandler(handler);
     return () => setCreateInChatHandler(null);
   }, [closeExpose, createSettingsInChatStable]);
+  // 「在会话中解决」全局 bus（主动报错弹窗动作）：同路径收 App 级远程访问弹层后退设置回欢迎页，
+  // 预填 技能 token + 报错原文 + 排查说明
+  useEffect(() => {
+    const handler = (target: Parameters<typeof resolveInChatStable>[0], errorText: string): void => {
+      closeExpose();
+      resolveInChatStable(target, errorText);
+    };
+    setResolveInChatHandler(handler);
+    return () => setResolveInChatHandler(null);
+  }, [closeExpose, resolveInChatStable]);
   // 「远程主机配置」菜单跳转事件（ProjectSelect 行菜单:「远程项目三个点下
   // 加远程主机配置,点击跳转设置页」）：窗口事件解耦弹窗族层级（AUTH_RESTORED_EVENT 先例）——
   // openSettingsPaneStable 为 useStableCallback 恒定身份,监听依赖零抖动
@@ -857,7 +926,7 @@ function AppShell(): JSX.Element {
   /** 标签体服务面+页签元数据回写+板刷新+side 快照并入+派生值面收口 use-app-services(D62 批H);
    *  4A-5:mergedAgentActivities 自 services 解耦,经 AgentActivitiesContext 下发——子智能体桶
    *  高频整替只重渲染 'agent' 订阅页签,不再打穿全页签体 memo */
-  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, taskFocus, openTaskFocus, consumePanelFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
+  const { onActivateTab, onTabMeta, services, mergedAgentActivities, bgCmdRunningCount, bgAgentRunningCount, projectNameOfOpenRoot } = useAppServices({ connRef, sessionRef, chatSinkRef, sideParentRef, sideListing, projection, setProjection, setTabStates, agentActivitiesBySession, openSessionId, openRoot, setBgTasks, bgTasks, todoBatches, seededTodoBatches, setTodoBatches, goals, taskFocus, openTaskFocus, consumePanelFocus, todoLocateSig, openLeaderBubble, refreshFromSnapshot });
   const activeTab = tabState.tabs.find((t) => t.uid === tabState.activeUid) ?? null;
 
   /** 右栏开合(从 WindowControls 内联抽单点):搜索「操作」分类与窗控钮共用同一语义 */
@@ -908,7 +977,8 @@ function AppShell(): JSX.Element {
    *  左菜单/右栏均条件渲染,收起时先保留挂载 200ms 让根节点关闭类跑完宽度过渡再卸载;
    *  打开立即挂载,根节点自带 sx-panel-in 入场 keyframe */
   const menuAnim = useCollapseTransition(!menuClosed);
-  const sidebarAnim = useCollapseTransition((page === 'chat' || page === 'welcome') && !tabState.collapsed);
+  // 冷开 loading 期右栏临时收起（只影响本帧视觉/布局，不改 tabState.collapsed 持久态）
+  const sidebarAnim = useCollapseTransition((page === 'chat' || page === 'welcome') && !tabState.collapsed && openingSession === null);
 
   useWindowDrag();
 
@@ -988,6 +1058,7 @@ function AppShell(): JSX.Element {
     exposeHidden,
     exposeConnected: exposeState.connected === true,
     searchActions,
+    openArtifactStable,
     openSchedulesFromMenu,
     openScheduleFromSearchStable,
     newChatFromMenu,
@@ -1024,6 +1095,7 @@ function AppShell(): JSX.Element {
     subagentCounts,
     projection,
     setTodoBatches,
+    setGoals,
     leaderFocus,
     startSideChat,
     todoLocateStable,
@@ -1055,7 +1127,7 @@ function AppShell(): JSX.Element {
     tabOpenTypeStable,
     tabCycleStable,
     tabReopenClosedStable,
-    hiddenMenuIds,
+    hiddenTabIds,
     tabCloseActiveStable,
     tabBodyRef,
     welcomePicked,
@@ -1063,6 +1135,7 @@ function AppShell(): JSX.Element {
     isWelcome,
     services,
     openTabInSession,
+    openFromNewTab,
     closeTabInSession,
     openMemoryTab,
     openLearnedTab,

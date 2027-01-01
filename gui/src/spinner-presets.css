@@ -1,0 +1,220 @@
+/* 运行中指示器样式预设（设置 → 通用 → 外观方格）：每个 RunSpinner 自带 data-spinner，
+   全站实例由 spinner-preset 订阅同拍换形；缺省转圈环（app.css 基形）保留，其余档位显示单色线框 SVG。
+   色值只走 --spinner-main / --spinner-soft（默认取主题前景与弱前景），不引入彩色。 */
+.run-spinner {
+  --spinner-main: var(--fg);
+  --spinner-soft: var(--fg-tertiary);
+  position: relative;
+}
+.run-spinner-glyph {
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  transform: scale(var(--spinner-glyph-scale, 1));
+  transform-origin: center;
+}
+.run-spinner-glyph > g { display: none; }
+
+/* 深底实心钮（发送/语音独钮）：反白同色系（与既有转圈环反白口径同源） */
+.sx-composer .send .run-spinner,
+.sx-composer .sx-voice-btn.solo .run-spinner {
+  --spinner-main: var(--fg-on-solid);
+  --spinner-soft: color-mix(in srgb, var(--fg-on-solid) 32%, transparent);
+}
+/* 白底二维码卡（固定白底黑码）：深色单色 */
+.sx-qc-card .sx-qc-spinner {
+  --spinner-main: #111;
+  --spinner-soft: rgba(0, 0, 0, 0.18);
+}
+
+/* 非转圈档：撤边框环/旋转，改显 SVG 字形（按自身 data-spinner 判档，样张瓦片各自独立） */
+.run-spinner[data-spinner]:not([data-spinner='ring']) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  animation: none;
+}
+.run-spinner[data-spinner]:not([data-spinner='ring']) .run-spinner-glyph {
+  display: block;
+}
+
+/* 各档视觉占幅对齐 16px 转圈环 */
+.run-spinner[data-spinner='dualring'] { --spinner-glyph-scale: 1.08; }
+.run-spinner[data-spinner='streak'] { --spinner-glyph-scale: 1.18; }
+.run-spinner[data-spinner='globe'] { --spinner-glyph-scale: 1.08; }
+.run-spinner[data-spinner='pulse'] { --spinner-glyph-scale: 1.03; }
+.run-spinner[data-spinner='particles'] { --spinner-glyph-scale: 1.12; }
+.run-spinner[data-spinner='matrix'] { --spinner-glyph-scale: 1.26; }
+.run-spinner[data-spinner='hexagram'] { --spinner-glyph-scale: 1.2; }
+.run-spinner[data-spinner='spiral'] { --spinner-glyph-scale: 1.24; }
+.run-spinner[data-spinner='trail'] { --spinner-glyph-scale: 1.36; }
+.run-spinner[data-spinner='gyro'] { --spinner-glyph-scale: 1.08; }
+.run-spinner[data-spinner='sunx'] { --spinner-glyph-scale: 1.1; }
+
+.run-spinner[data-spinner='dualring'] .sp-dualring,
+.run-spinner[data-spinner='streak'] .sp-streak,
+.run-spinner[data-spinner='globe'] .sp-globe,
+.run-spinner[data-spinner='pulse'] .sp-pulse,
+.run-spinner[data-spinner='particles'] .sp-particles,
+.run-spinner[data-spinner='matrix'] .sp-matrix,
+.run-spinner[data-spinner='hexagram'] .sp-hexagram,
+.run-spinner[data-spinner='spiral'] .sp-spiral,
+.run-spinner[data-spinner='trail'] .sp-trail,
+.run-spinner[data-spinner='gyro'] .sp-gyro,
+.run-spinner[data-spinner='sunx'] .sp-sunx {
+  display: inline;
+}
+
+@keyframes sx-orbit { to { transform: rotate(360deg); } }
+@keyframes sx-spinner-core-pulse {
+  0%, 100% { transform: scale(0.78); opacity: 0.65; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+@keyframes sx-spinner-glow {
+  0% { transform: scale(0.55); opacity: 0.45; }
+  100% { transform: scale(1.05); opacity: 0; }
+}
+
+/* 双环对旋 */
+.sp-dual-glow { fill: none; stroke: var(--spinner-main); stroke-width: 4; opacity: 0.1; }
+.sp-dual-ring { fill: none; stroke: var(--spinner-main); stroke-linecap: round; transform-box: view-box; transform-origin: 12px 12px; }
+.sp-dual-ring.outer { stroke-width: 2.1; stroke-dasharray: 38 8 20 8 12 14; animation: sx-orbit 1.2s linear infinite; }
+.sp-dual-ring.inner { stroke-width: 1.9; stroke-dasharray: 30 12 18 40; opacity: 0.72; animation: sx-orbit 1.6s linear infinite reverse; }
+
+/* 环形流光 */
+.sp-streak-ring { fill: none; stroke: var(--spinner-main); stroke-width: 1.8; opacity: 0.56; }
+.sp-streak-arm { transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 1.5s linear infinite; }
+.sp-streak-tail { fill: none; stroke: var(--spinner-main); stroke-width: 2.1; stroke-linecap: round; opacity: 0.14; }
+.sp-streak-mid { fill: none; stroke: var(--spinner-main); stroke-width: 2.2; stroke-linecap: round; opacity: 0.38; }
+.sp-streak-glow { fill: none; stroke: var(--spinner-main); stroke-width: 5.4; stroke-linecap: round; opacity: 0.16; }
+.sp-streak-head { fill: none; stroke: var(--spinner-main); stroke-width: 2.8; stroke-linecap: round; }
+
+/* 线框球 */
+.sp-globe-halo { fill: none; stroke: var(--spinner-main); stroke-width: 3.6; opacity: 0.1; }
+.sp-globe-ring { fill: none; stroke: var(--spinner-main); stroke-width: 1.55; opacity: 0.92; }
+.sp-globe-lat { fill: none; stroke: var(--spinner-main); stroke-width: 1.15; opacity: 0.5; }
+.sp-globe-lat.soft { stroke-width: 1; opacity: 0.34; }
+.sp-globe-mer { fill: none; stroke: var(--spinner-main); stroke-width: 1.15; opacity: 0.38; }
+.sp-globe-mer.bright { stroke-width: 1.35; opacity: 0.78; }
+.sp-globe-pole { fill: var(--spinner-main); }
+
+/* 能量脉冲环 */
+.sp-pulse-halo { fill: none; stroke: var(--spinner-main); stroke-width: 3.2; opacity: 0.16; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-breathe 1.6s ease-in-out infinite; }
+.sp-pulse-ring { fill: none; stroke: var(--spinner-main); stroke-width: 2; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-breathe 1.6s ease-in-out infinite; }
+.sp-pulse-inner { fill: none; stroke: var(--spinner-main); stroke-width: 1.45; opacity: 0.68; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pulse-breathe 1.6s ease-in-out infinite reverse; }
+.sp-pulse-ripple { fill: none; stroke: var(--spinner-main); stroke-width: 1.35; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-ripple 1.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite; }
+.sp-pulse-ripple.d2 { animation-delay: -0.8s; }
+.sp-pulse-core { fill: var(--spinner-main); transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-core-pulse 1.6s ease-in-out infinite; }
+@keyframes sx-spinner-pulse-breathe {
+  0% { transform: scale(0.95); opacity: 0.55; }
+  100% { transform: scale(1.03); opacity: 1; }
+}
+@keyframes sx-spinner-ripple {
+  0% { transform: scale(0.16); opacity: 0.8; }
+  70% { opacity: 0.24; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+/* 粒子吸附 */
+.sp-particles { transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 8s linear infinite; }
+.sp-particles-orbit { fill: none; stroke: var(--spinner-main); stroke-width: 1.1; opacity: 0.3; stroke-dasharray: 1.5 2.4; }
+.sp-particle { fill: var(--spinner-main); transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-pull 1.4s cubic-bezier(0.55, 0, 0.75, 0.6) infinite; }
+.sp-particles-core { fill: var(--spinner-main); opacity: 0.3; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-core-pulse 1.4s ease-in-out infinite; }
+@keyframes sx-spinner-pull {
+  0% { transform: scale(1.04); opacity: 0.92; }
+  58% { transform: scale(0.62); opacity: 0.78; }
+  100% { transform: scale(0.18); opacity: 0; }
+}
+
+/* 晶格点阵 */
+.sp-matrix-dot { fill: var(--spinner-main); transform-box: fill-box; transform-origin: center; animation: sx-spinner-matrix 1.8s ease-in-out infinite; }
+@keyframes sx-spinner-matrix {
+  0%, 100% { transform: scale(0.74); opacity: 0.3; }
+  14% { transform: scale(1.18); opacity: 1; }
+  34% { transform: scale(1); opacity: 0.82; }
+  56% { transform: scale(0.78); opacity: 0.26; }
+}
+
+/* 双三角叠加 */
+.sp-hexagram polygon { fill: none; stroke: var(--spinner-main); stroke-width: 1.85; stroke-linejoin: round; stroke-linecap: round; }
+.sp-hex-up, .sp-hex-down { transform-box: view-box; transform-origin: 12px 12px; }
+.sp-hex-up polygon { opacity: 0.95; }
+.sp-hex-down polygon { opacity: 0.72; }
+.sp-hex-up { animation: sx-orbit 1.8s linear infinite; }
+.sp-hex-down { animation: sx-orbit 1.8s linear infinite reverse; }
+.sp-hex-node { fill: var(--spinner-main); }
+.sp-hex-node.dim { opacity: 0.72; }
+.sp-hex-spark { fill: var(--spinner-main); transform-box: fill-box; transform-origin: center; animation: sx-spinner-hex-spark 1.2s ease-in-out infinite; }
+.sp-hex-core { fill: var(--spinner-main); transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-core-pulse 1.2s ease-in-out infinite; }
+@keyframes sx-spinner-hex-spark {
+  0%, 100% { transform: scale(0.55); opacity: 0.2; }
+  35% { transform: scale(1.25); opacity: 1; }
+  65% { transform: scale(0.92); opacity: 0.55; }
+}
+
+/* 数据流螺旋 */
+.sp-spiral { transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 10s linear infinite; }
+.sp-spiral-base { fill: none; stroke: var(--spinner-main); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1.5 4.5; opacity: 0.68; }
+.sp-spiral-flow { fill: none; stroke: var(--spinner-main); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 11 29; animation: sx-spinner-spiral-flow 1.8s linear infinite; }
+.sp-spiral-flow.s2 { stroke-width: 1.7; stroke-dasharray: 5 18; opacity: 0.7; animation: sx-spinner-spiral-flow-s2 1.3s linear infinite; animation-delay: -0.45s; }
+.sp-spiral-core { fill: var(--spinner-main); transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-core-pulse 1.6s ease-in-out infinite; }
+@keyframes sx-spinner-spiral-flow { to { stroke-dashoffset: -40; } }
+@keyframes sx-spinner-spiral-flow-s2 { to { stroke-dashoffset: -23; } }
+
+/* 极光拖尾 */
+.sp-trail-orbit { fill: none; stroke: var(--spinner-main); stroke-width: 1.4; opacity: 0.6; stroke-dasharray: 1.5 2.2; }
+.sp-trail-head { fill: var(--spinner-main); }
+.sp-trail-glow { fill: var(--spinner-main); }
+.sp-trail-tail { fill: var(--spinner-main); }
+
+/* 陀螺仪三轴环 */
+.sp-gyro-halo { fill: none; stroke: var(--spinner-main); stroke-width: 1.2; opacity: 0.28; transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-glow 2s ease-out infinite; }
+.sp-gyro-spin { transform-box: view-box; transform-origin: 12px 12px; }
+.sp-gyro-spin ellipse { fill: none; stroke: var(--spinner-main); stroke-width: 1.55; }
+.sp-gyro-spin.a { animation: sx-orbit 1.4s linear infinite; }
+.sp-gyro-spin.a ellipse { opacity: 0.92; }
+.sp-gyro-spin.b { animation: sx-orbit 1.8s linear infinite reverse; }
+.sp-gyro-spin.b ellipse { opacity: 0.68; }
+.sp-gyro-spin.c { animation: sx-orbit 2.2s linear infinite; }
+.sp-gyro-spin.c ellipse { opacity: 0.48; }
+.sp-gyro-core { fill: var(--spinner-main); transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-core-pulse 1.6s ease-in-out infinite; }
+
+/* Sunx 产品图标动态：轨道弧环实体（四段弧 + 核心点），四形态形变 + 慢旋 + 呼吸 */
+.sp-sunx-logo { transform-box: view-box; transform-origin: 12px 12px; animation: sx-orbit 18s linear infinite; }
+.sp-sunx-breathe { transform-box: view-box; transform-origin: 12px 12px; animation: sx-spinner-sunx-breathe 3.6s ease-in-out infinite; }
+.sp-sunx-arc { fill: none; stroke: var(--spinner-main); stroke-width: 3.2; stroke-linecap: round; }
+.sp-sunx-core { fill: var(--spinner-main); transform-box: fill-box; transform-origin: center; animation: sx-spinner-core-pulse 1.8s ease-in-out infinite; }
+@keyframes sx-spinner-sunx-breathe {
+  0%, 100% { transform: scale(0.97); }
+  50% { transform: scale(1.04); }
+}
+
+/* 设置 → 通用 → 外观：运行中样式方格选择（每格独立演示自身预设，点击即选中） */
+.sx-spinner-row.sx-setting-row { flex-direction: column; align-items: stretch; gap: 10px; }
+.sx-spinner-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.sx-spinner-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--fg) 4%, var(--surface-elevated));
+  color: var(--fg-icon);
+  cursor: pointer;
+  transition: background var(--dur-basic) var(--ease-enter), color var(--dur-basic) var(--ease-enter);
+}
+.sx-spinner-tile:hover:not(.active) {
+  background: color-mix(in srgb, var(--fg) 7%, var(--surface-elevated));
+  color: var(--fg);
+}
+.sx-spinner-tile.active {
+  background: color-mix(in srgb, var(--fg) 14%, var(--surface-elevated));
+  color: var(--fg);
+}
+.sx-spinner-tile .run-spinner { width: 16px; height: 16px; --spinner-main: currentColor; --spinner-soft: color-mix(in srgb, currentColor 36%, transparent); }

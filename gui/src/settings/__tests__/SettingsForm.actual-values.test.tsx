@@ -61,15 +61,15 @@ describe('SettingsForm 实际值渲染', () => {
     expect((screen.getByLabelText('toolOutputLimit') as HTMLInputElement).placeholder).toBe('如 20000');
   });
 
-  it('下拉/开关按服务端实际值显示（语言英文、沙箱开启）', async () => {
+  it('下拉/开关按服务端实际值显示（语言英文、团队开关开启）', async () => {
     setLanguage('en');
-    const keys = [row('language', 'en'), row('terminalDock', 'off')];
+    const keys = [row('language', 'en')];
     render(<SettingsForm conn={connOf(viewOf(keys))} root="" pane={paneOf('general')} />);
     const lang = await screen.findByLabelText('language');
     expect(lang.textContent).toContain('English');
-    const sandboxKeys = [row('readFence', 'off'), row('sandbox', 'on'), row('isolation', 'auto'), row('networkPolicy', 'off')];
-    render(<SettingsForm conn={connOf(viewOf(sandboxKeys))} root="" pane={paneOf('limits')} />);
-    const sw = await screen.findByRole('switch', { name: 'sandbox' });
+    const limitKeys = [row('agentTeams', 'on')];
+    render(<SettingsForm conn={connOf(viewOf(limitKeys))} root="" pane={paneOf('limits')} />);
+    const sw = await screen.findByRole('switch', { name: 'agentTeams' });
     expect(sw.getAttribute('aria-checked')).toBe('true');
   });
 });

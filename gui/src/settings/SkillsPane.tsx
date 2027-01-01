@@ -330,7 +330,7 @@ export function SkillsPane({ conn, scopeConn, title, onScopeChange, refreshTick,
                   onToggle={() => toggleSkill(s)}
                   ariaLabel={msg('settings.skills.aria.load', { id: s.id })}
                   title={envLocked ? msg('settings.skills.hint.envLocked') : off ? msg('settings.skills.state.disabled') : msg('settings.skills.state.loaded')}
-                  disabled={envLocked || busyId !== null || s.sourceDir === undefined}
+                  disabled={envLocked || s.sourceDir === undefined}
                 />
               </div>
               {s.desc !== '' && (conn.skillBody !== undefined && s.sourceDir !== undefined ? (

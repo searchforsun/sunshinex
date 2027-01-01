@@ -10,24 +10,22 @@ interface MenuArchiveConn {
 }
 
 /** 最近会话显形簇(ProjectMenu 外提,D62 批J):分区折叠开合+逐步显形(默认 10 条,「显示更多」
- *  每次 +10,「收起」/折叠复位)。recents 仅供「显示更多」上界取行数。 */
+ *  每次 +5、可连续点至全量;折叠复位)。recents 仅供「显示更多」上界取行数。 */
 export function useMenuRecentsDisplay(recents: Array<{ id: string }> | null): {
   recentsOpen: boolean;
   recentLimit: number;
   toggleRecents: () => void;
   recentsShowMore: () => void;
-  recentsCollapse: () => void;
 } {
   const [recentsOpen, setRecentsOpen] = useState(true);
-  /** G14.115 最近会话逐步显形:默认 10 条,「显示更多」每次多放 10 条,「收起」/分区折叠复位 */
+  /** G14.115 最近会话逐步显形:默认 10 条,「显示更多」每次多放 5 条,分区折叠复位 */
   const [recentLimit, setRecentLimit] = useState(RECENT_VISIBLE_DEFAULT);
   const toggleRecents = useCallback((): void => {
     setRecentsOpen((v) => !v);
-    setRecentLimit(RECENT_VISIBLE_DEFAULT); // G14.115 折叠再展开回默认显形
+    setRecentLimit(RECENT_VISIBLE_DEFAULT); // 折叠即收掉「显示更多」展开的行,再展开回默认显形
   }, []);
-  const recentsShowMore = useCallback((): void => setRecentLimit((v) => Math.min(v + RECENT_VISIBLE_STEP, recents?.length ?? v)), [recents]);
-  const recentsCollapse = useCallback((): void => setRecentLimit(RECENT_VISIBLE_DEFAULT), []);
-  return { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse };
+  const recentsShowMore = useCallback((): void => setRecentLimit((v) => Math.min(v + RECENT_VISIBLE_STEP, Math.max(v, recents?.length ?? v))), [recents]);
+  return { recentsOpen, recentLimit, toggleRecents, recentsShowMore };
 }
 
 /**

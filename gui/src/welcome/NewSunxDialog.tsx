@@ -115,7 +115,7 @@ export function NewSunxDialog(props: NewSunxDialogProps): JSX.Element | null {
   /** 模板清单(创建模式):空数组=无模板态(写入钮隐藏);首帧吃 SWR 缓存,重开不回退空清单闪钮 */
   const [templates, setTemplates] = useState<SunxTemplateEntry[]>(() => swrGet<SunxTemplateEntry[]>(conn, 'sunxDialog:templates') ?? []);
   /** 群组字段（群组规格 §6.3）：groups=清单；groupId=选中；pop=下拉；query=筛选；
-   *  新建群组改为项目选择弹层同款的「新建群组…」行 → NewGroupDialog（样式重做）
+   *  新建群组改为项目选择弹层同款的「新建群组...」行 → NewGroupDialog（样式重做）
    *  首帧优先吃左栏群清单缓存,避免打开瞬间把 groupId 原串当群名闪现 */
   const cachedGroups = swrGet<SunxGroupRow[]>(conn, 'sunxDialog:groups') ?? swrGet<SunxGroupRow[]>(conn, 'menu:sunxGroups');
   const [groups, setGroups] = useState<SunxGroupRow[]>(() => cachedGroups ?? []);

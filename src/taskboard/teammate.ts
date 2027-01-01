@@ -4,7 +4,7 @@
  *  与 SubagentRunner 的分工:Runner 是主链按需 fork 的无状态单元;Teammate 是跨任务存续的有状态执行体,
  *  自有链(role 行 + 历次 task 行 + 每任务闭合行)即其记忆——每任务 Reactor 的 seed 经缺省 chainView() 取自 own chain。 */
 import type { SessionEvent, SessionKind } from '../types';
-import { maxTeammatesEnv, reactorMaxStepsEnv, subagentTokenCapEnv } from '../config/termination-config';
+import { maxTeammatesEnv, reactorMaxStepsEnv, subagentTokenCapEnv, teammateTaskTimeoutMsEnv } from '../config/termination-config';
 import { fail, ok, Result } from '../result';
 
 /** 主会话专属收件名哨兵（ce2b96d8 lead→leader 改名单点）：定义在零依赖叶模块 ./leader(GUI 经
@@ -63,6 +63,8 @@ export interface TeammateDeps {
    /** 稳定段数据域事实行源(系统上下文说明两个地址):成员稳定段与主链同面
    *  (workspace+data 双地址行);channels 域同给。与 dataDir(memory 域注入)分立 */
   segmentDataDir?: string;
+  /** 命令 shell 完整路径事实源：成员稳定段与主链同面（首帧前缀连续） */
+  segmentShell?: string;
   /** 外部 teammate 执行缝(spec §4.5 收窄形态):claim 循环/台账/delegation/回板机制全保留,
    *  单任务执行从 Reactor fork 换外部 runner 进程。与 opts.externalId 成对在场才生效(仅其一场=内置旧制);
    *  外部成员零 inbox 注入(收窄形态不收消息,drainInbox 按缺席零操作) */
@@ -176,7 +178,7 @@ export class Teammate {
     this.externalId = opts.externalId;
     // dataDir 随持久化域(注入缝):缺席=既有推导
     this.ctx = new ContextManager(opts.deps.root, opts.deps.store, undefined, opts.deps.dataDir !== undefined ? { dataDir: opts.deps.dataDir } : undefined);
-    this.taskTimeoutMs = opts.deps.taskTimeoutMs ?? 30 * 60 * 1000;
+    this.taskTimeoutMs = opts.deps.taskTimeoutMs ?? teammateTaskTimeoutMsEnv();
     this.inboxCursor = opts.deps.inboxCursors?.load(opts.name) ?? 0;
   }
 
@@ -270,11 +272,13 @@ export class Teammate {
   }
 
   /** 进程收口(仅退出链/资源释放使用,非用户面操作):stoppedFlag 短路 claim/worker + 在跑任务随停;
+   *  外部成员随停关闭其长驻会话(按成员名 closeSession——会话键=label=成员名);
    *  用户面的「打断当前任务」走 interruptCurrent(成员存活)——成员本身无停止概念(上下文承载体) */
   stop(): void {
     this.stoppedFlag = true;
     this.abort.abort();
     this.currentTaskAbort?.abort(); // 在跑任务随停(否则 agent_team_task_stop 按名打断后 Reactor 还要跑到回合尾)
+    if (this.externalId !== undefined) void this.deps.externalRunner?.closeSession(this.name);
   }
 
   /** 打断当前在跑任务(成员=上下文承载体无生命周期,任务才有生命周期)——
@@ -349,6 +353,7 @@ ${task.spec}` },
           cwd: this.deps.root,
           deadlineAt: startedAt + this.taskTimeoutMs,
           signal: taskAbort.signal,
+          pinned: true,
           onEvent: tagger,
         });
       } catch (e) {
@@ -402,6 +407,8 @@ ${task.spec}` },
       context: this.ctx,
       // 数据域事实行源:成员稳定段与主链同面(全域同给,含 channels)
       ...(this.deps.segmentDataDir !== undefined ? { dataDir: this.deps.segmentDataDir } : {}),
+      // 命令 shell 完整路径事实源：成员稳定段与主链同面（首帧前缀连续）
+      ...(this.deps.segmentShell !== undefined ? { shell: this.deps.segmentShell } : {}),
       model: this.deps.model,
       root: this.deps.root,
       onEvent: tagger,

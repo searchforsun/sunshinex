@@ -7,7 +7,7 @@ import { DEFAULT_PLAN_DOC_STRATEGY, derivePlanName, parseNumberedSteps, planMode
 
 test('derivePlanName：压缩空白/截断/空 goal 兜底', () => {
   assert.equal(derivePlanName('  做   一件事  '), '做 一件事');
-  assert.equal(derivePlanName('一句话超过二十四个字符的目标需要被截断处理才行哦真长'), '一句话超过二十四个字符的目标需要被截断处理才行哦…');
+  assert.equal(derivePlanName('一句话超过二十四个字符的目标需要被截断处理才行哦真长'), '一句话超过二十四个字符的目标需要被截断处理才行哦...');
   assert.equal(derivePlanName(''), 'Plan');
 });
 

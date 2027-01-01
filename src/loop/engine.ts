@@ -50,6 +50,8 @@ export interface LoopDeps {
   /** 会话形态随主链 Reactor 同源透传（sunx 稳定段分支）：'sunx' = 身份槽替换 +
    *  编排章程行（prompts/shared.ts 单点；agent 节点 childDeps 原样下传 new Reactor）；缺席=standard 字节不变 */
   kind?: import('../types').SessionKind;
+  /** 命令 shell 完整路径事实行（会话级环境事实，进稳定段）：agent 节点 childDeps 原样下传 new Reactor */
+  shell?: string;
   /** 用户中断信号（Esc/Ctrl+C）：agent 节点下传 Reactor；判据模型调用同样尊重（见 nodes.ts modelJudge） */
   signal?: AbortSignal;
   /** 插入发送让路面（front 置首）：装配根注入，agent 节点原样下传 Reactor（仅 session 作用域消费） */
@@ -106,13 +108,19 @@ export class LoopEngine {
   private index: Map<string, number>;
   private deps: LoopDeps;
   private termination: LoopTermination;
-  private hooks: { onNodeEnd?: (node: LoopEngineNode, out: NodeOutput, ctx: LoopContext) => void };
+  private hooks: {
+    onNodeStart?: (node: LoopEngineNode, ctx: LoopContext) => void;
+    onNodeEnd?: (node: LoopEngineNode, out: NodeOutput, ctx: LoopContext) => void;
+  };
 
   constructor(
     nodes: Array<LoopNodeBase & { run: LoopNodeFn }>,
     deps: LoopDeps,
     termination: LoopTermination,
-    hooks?: { onNodeEnd?: (node: LoopEngineNode, out: NodeOutput, ctx: LoopContext) => void },
+    hooks?: {
+      onNodeStart?: (node: LoopEngineNode, ctx: LoopContext) => void;
+      onNodeEnd?: (node: LoopEngineNode, out: NodeOutput, ctx: LoopContext) => void;
+    },
   ) {
     this.nodes = [...nodes];
     this.index = new Map();
@@ -188,6 +196,7 @@ export class LoopEngine {
         return this.finish(ctx, m.status, { error: m.error, stopReason: hit });
       }
 
+      this.hooks.onNodeStart?.(node, ctx);
       const out = await node.run(ctx, input);
       ctx.iteration += 1; // iterations = 已完成的节点执行步（所有终态统一按此报告）
       ctx.tokensUsed += out.tokens; // 引擎统一累加，节点不自管

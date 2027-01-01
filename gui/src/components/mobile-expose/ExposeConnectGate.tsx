@@ -1,3 +1,4 @@
+import { RunSpinner } from '../run-spinner';
 import { AlertTriangle, Check, CircleAlert, Info, RotateCw } from 'lucide-react';
 import { msg } from '../../i18n';
 
@@ -104,7 +105,7 @@ export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
                 <span className="sx-expose-gate-step-label">{label}</span>
                 <span className="sx-expose-gate-step-state" aria-hidden="true">
                   {st === 'done' && <Check size={14} strokeWidth={2.25} />}
-                  {st === 'active' && <span className="run-spinner" />}
+                  {st === 'active' && <RunSpinner preset="ring" />}
                   {st === 'warn' && <AlertTriangle size={14} strokeWidth={2} />}
                   {st === 'info' && <Info size={14} strokeWidth={2} />}
                   {st === 'error' && <CircleAlert size={14} strokeWidth={2} />}
@@ -115,7 +116,7 @@ export function ExposeConnectGate(props: ExposeConnectGateProps): JSX.Element {
         </div>
         {status === 'active' && hint !== undefined && hint !== '' && (
           <p className="sx-expose-gate-busy">
-            <span className="run-spinner" aria-hidden="true" />
+            <RunSpinner preset="ring" />
             <span>{hint}</span>
           </p>
         )}

@@ -4,7 +4,8 @@ import type { DaemonPaths } from './lib/paths';
 /** 壳持有的 daemon 视图：port/token 供窗口 URL 拼装，close 供退出收口（GuiDaemon 自身幂等——首调落链复用） */
 export interface ShellDaemon {
   port: number;
-  token: string;
+  /** undefined=免鉴权档（桌面缺省；G10）——仅显式 token 配置时对应字符串 */
+  token: string | undefined;
   close(): Promise<void>;
   /** 订阅 daemon 进程内全量下行帧（computer-use 桌面悬浮指示器消费；旧束缺 onFrame 时返回空退订） */
   onFrame(cb: (frame: unknown) => void): () => void;
@@ -83,7 +84,7 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
   // GuiDaemon 构造/start 内可能同步扫工作区与会话档:先让点,构造后再让一次再监听(见 yieldLoop 注)
   const daemon = new GuiDaemon({ model, staticRoot: paths.staticRoot });
   await yieldLoop();
-  const viewOf = (started: { port: number; token: string }): ShellDaemon => ({
+  const viewOf = (started: { port: number; token: string | undefined }): ShellDaemon => ({
     port: started.port,
     token: started.token,
     close: () => daemon.close(),
@@ -93,7 +94,7 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
   // 被占即回落临时端口;偏好落盘由 main 侧负责
   if (preferredPort !== undefined) {
     try {
-      const s = await daemon.start({ port: preferredPort, discovery: { source: 'desktop' } });
+      const s = await daemon.start({ port: preferredPort, discovery: { source: 'desktop' }, deferWarmup: true });
       return viewOf(s);
     } catch (err) {
       // 失败原因不断言为端口占用(EACCES/装配错同落此路径),携原 err 如实记日志
@@ -101,6 +102,6 @@ export async function startDaemon(paths: DaemonPaths, preferredPort?: number): P
       await yieldLoop();
     }
   }
-  const s = await daemon.start({ port: 0, discovery: { source: 'desktop' } });
+  const s = await daemon.start({ port: 0, discovery: { source: 'desktop' }, deferWarmup: true });
   return viewOf(s);
 }

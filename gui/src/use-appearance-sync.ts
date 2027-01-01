@@ -8,6 +8,7 @@ import { applyBubbleTheme } from './bubble-theme';
 import { applyCodeTheme } from './code-theme';
 import { syncPalette } from './palette';
 import { applyAppBackground } from './app-background';
+import { applySpinnerPreset } from './spinner-preset';
 import { applyCodeFontSize, applyUiFontSize, CODE_FONT_CHOICES, UI_FONT_CHOICES } from './font-size';
 import { applyUiMode } from './ui-mode';
 import { applyDeveloperMode } from './developer-mode';
@@ -73,6 +74,7 @@ export function useAppearanceSync(connInstance: Connection | null, authTick = 0)
       codeThemeDark: applyCodeTheme,
       appBgPreset: applyAppBackground,
       appBgOpacity: applyAppBackground,
+      spinnerPreset: applySpinnerPreset,
       ...booleanPrefAppliers(),
     });
   }, [connInstance, authTick]);

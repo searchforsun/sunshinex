@@ -523,7 +523,7 @@ export function useAppExpose(opts: {
   const onExposeEnable = useCallback((): Promise<void> => {
     if (exposeEnablingRef.current) return Promise.resolve();
     exposeEnablingRef.current = true;
-    setExposeState({ status: 'starting' }); // 乐观态:建立期帧(starting/…)随迁覆盖
+    setExposeState({ status: 'starting' }); // 乐观态:建立期帧(starting/...)随迁覆盖
     return (async (): Promise<void> => {
       try {
         const res = await fetch(`${exposeBase()}/expose/enable`, { method: 'POST' });

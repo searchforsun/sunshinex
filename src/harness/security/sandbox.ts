@@ -1,7 +1,9 @@
 import { execFile, spawn, spawnSync, type ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { ExecOpts, ExecResult, ToolBackend } from '../../types';
+import { StringDecoder } from 'string_decoder';
+import { ExecOpts, ExecResult, ShellDialect, ToolBackend } from '../../types';
+import { shellDialectOf } from '../../shellquote';
 import { Result, ok, fail } from '../../result';
 import { escapeRegExp } from '../../textmatch';
 import { currentSettingsEnv } from '../../config/settings';
@@ -14,6 +16,11 @@ import { seatbeltUsable } from './seatbelt';
  *  逐字不动仅包 async（已决 Promise 即返，行为零变化），远程形态由 SshBackend 以 SFTP 承载 */
 export class ProcessSandbox implements ToolBackend {
   readonly name = 'process';
+
+  /** 本机命令执行面的 shell 方言（外置 agent 命令引用按此分流；远程/假件后端缺省 posix） */
+  get shellDialect(): ShellDialect {
+    return shellDialectOf(resolveShell().file);
+  }
 
   /** 当前 run 的中止信号(G14.2xx 立即停止语义):submit 装入、轮收束/重置清空——前台 exec 在途
    *  子进程随信号即刻收割(不再等步边界),被收割的命令落 EXEC_ABORTED(非 ok),转录如实显「已中止」。
@@ -31,11 +38,14 @@ export class ProcessSandbox implements ToolBackend {
     return this.runSignal;
   }
 
-  /** 中止收割:杀进程树(win32 taskkill /T /F;POSIX SIGKILL),打中止标记,摘出活表 */
+  /** 中止收割:杀进程树(win32 taskkill /T /F;POSIX SIGKILL),打中止标记,摘出活表。
+   *  树杀投递异步化:满载下 taskkill 树枚举可拖到秒级,同步等待把中止回执与收割完成耦合
+   *  (全量两轮实测把 EXEC_ABORTED 回执拖过 3.5s 断言线)——POSIX 的 SIGKILL 信号投递本就
+   *  即时返回,win32 拉齐同面;投递单发不重试,与 POSIX 单发语义一致(残留由命令自然退出收口) */
   private abortKill(child: ChildProcess): void {
     this.liveChildren.delete(child);
     if (process.platform === 'win32') {
-      spawnSync('taskkill', ['/PID', String(child.pid ?? 0), '/T', '/F'], { windowsHide: true });
+      spawn('taskkill', ['/PID', String(child.pid ?? 0), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).unref();
     } else {
       try { child.kill('SIGKILL'); } catch { /* 已退出 */ }
     }
@@ -64,9 +74,10 @@ export class ProcessSandbox implements ToolBackend {
     const timeoutMs = opts?.timeoutMs ?? 120_000;
     const shell = resolveShell();
     const file = opts?.wrap !== undefined ? opts.wrap.file : shell.file;
+    const shellCmd = shellCommandFor(shell.file, cmd);
     const args = opts?.wrap !== undefined
-      ? [...opts.wrap.args, '--', shell.file, ...shell.args, cmd]
-      : [...shell.args, cmd];
+      ? [...opts.wrap.args, '--', shell.file, ...shell.args, shellCmd]
+      : [...shell.args, shellCmd];
     const promote = opts?.promote;
     if (opts?.timeoutToBackground || promote !== undefined) {
       // 超时转后台 / 插入让路形态（后台任务线规格 D5 + 插入转后台）：自管计时器与存活子进程收割——
@@ -78,6 +89,8 @@ export class ProcessSandbox implements ToolBackend {
         const child = spawn(file, args, { cwd: opts?.cwd, ...(opts?.env !== undefined ? { env: opts.env } : {}), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
         let stdout = '';
         let stderr = '';
+        const outDecoder = createShellOutputDecoder(shell.file);
+        const errDecoder = createShellOutputDecoder(shell.file);
         let settled = false;
         let timer: NodeJS.Timeout | undefined;
         let unsubPromote: (() => void) | undefined;
@@ -106,8 +119,8 @@ export class ProcessSandbox implements ToolBackend {
         const backgroundize = (by: 'timeout' | 'insert'): void => {
           finish(ok({ exitCode: 0, stdout, stderr, timedOut: true, child, backgroundedBy: by }));
         };
-        child.stdout?.on('data', (c: Buffer) => { if (stdout.length < 32 * 1024 * 1024) stdout += c.toString('utf8'); });
-        child.stderr?.on('data', (c: Buffer) => { if (stderr.length < 1024 * 1024) stderr += c.toString('utf8'); });
+        child.stdout?.on('data', (c: Buffer) => { if (stdout.length < 32 * 1024 * 1024) stdout += outDecoder(c); });
+        child.stderr?.on('data', (c: Buffer) => { if (stderr.length < 1024 * 1024) stderr += errDecoder(c); });
         child.on('error', (e: Error) => {
           finish(fail('EXEC_FAILED', e.message));
         });
@@ -140,12 +153,10 @@ export class ProcessSandbox implements ToolBackend {
     }
     return new Promise((resolve) => {
       let abortedBySignal = false;
-      const child = execFile(file, args, { cwd: opts?.cwd, ...(opts?.env !== undefined ? { env: opts.env } : {}), timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
-        if (abortedBySignal) {
-          // G14.2xx 立即停止:被 run 信号收割的在途命令落 EXEC_ABORTED(非 ok/超时)——转录如实显「已中止」
-          resolve(fail('EXEC_ABORTED', 'aborted by user'));
-          return;
-        }
+      const child = execFile(file, args, { cwd: opts?.cwd, ...(opts?.env !== undefined ? { env: opts.env } : {}), timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, windowsHide: true, encoding: 'buffer' }, (err, stdoutBuf, stderrBuf) => {
+        if (abortedBySignal) return; // 中止回执已在信号点即落(下方 markAborted),close 回程无分类作用
+        const stdout = decodeShellOutput(stdoutBuf, shell.file);
+        const stderr = decodeShellOutput(stderrBuf, shell.file);
         if (err) {
           const code = (err as NodeJS.ErrnoException).code;
           if (code === 'ETIMEDOUT' || (err as { killed?: boolean }).killed) {
@@ -157,7 +168,12 @@ export class ProcessSandbox implements ToolBackend {
         }
         resolve(ok({ exitCode: 0, stdout, stderr, timedOut: false }));
       });
-      this.armAbortKill(child, () => { abortedBySignal = true; });
+      // G14.2xx 立即停止:被 run 信号收割的在途命令即时刻落 EXEC_ABORTED(非 ok/超时)——
+      // 回执与树杀完成解耦(abortKill 异步投递),不等子进程退出
+      this.armAbortKill(child, () => {
+        abortedBySignal = true;
+        resolve(fail('EXEC_ABORTED', 'aborted by user'));
+      });
     });
   }
 
@@ -186,9 +202,10 @@ export class ProcessSandbox implements ToolBackend {
   async execBackground(cmd: string, opts?: { cwd?: string; wrap?: { file: string; args: string[] }; /** 整环境替换（spec 隔离路线 1：后台任务剥离通道，链侧注入）——在场即整体替换，与条目合并 env 互斥单出 */ envAll?: Record<string, string>; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; input?: string; env?: Record<string, string> }): Promise<Result<{ pid: number }>> {
     const shell = resolveShell();
     const file = opts?.wrap !== undefined ? opts.wrap.file : shell.file;
+    const shellCmd = shellCommandFor(shell.file, cmd);
     const args = opts?.wrap !== undefined
-      ? [...opts.wrap.args, '--', shell.file, ...shell.args, cmd]
-      : [...shell.args, cmd];
+      ? [...opts.wrap.args, '--', shell.file, ...shell.args, shellCmd]
+      : [...shell.args, shellCmd];
     const child = spawn(file, args, {
       cwd: opts?.cwd,
       // envAll 整替换（后台任务剥离通道）＞ env 条目合并注入（外置 agent 面契约，不吞宿主环境）＞ 继承宿主
@@ -204,8 +221,10 @@ export class ProcessSandbox implements ToolBackend {
       child.stdin!.write(opts.input);
       child.stdin!.end();
     }
-    child.stdout?.on('data', (d: Buffer) => opts?.onData?.(d.toString('utf8')));
-    child.stderr?.on('data', (d: Buffer) => opts?.onData?.(d.toString('utf8')));
+    const outDecoder = createShellOutputDecoder(shell.file);
+    const errDecoder = createShellOutputDecoder(shell.file);
+    child.stdout?.on('data', (d: Buffer) => opts?.onData?.(outDecoder(d)));
+    child.stderr?.on('data', (d: Buffer) => opts?.onData?.(errDecoder(d)));
     child.on('error', (err: Error) => {
       opts?.onData?.(err.message);
       opts?.onExit?.(1);
@@ -222,14 +241,17 @@ export class ProcessSandbox implements ToolBackend {
    */
   async execInteractive(cmd: string, opts?: { cwd?: string; onData?: (chunk: string) => void; onExit?: (exitCode: number) => void; env?: Record<string, string> }): Promise<Result<{ pid: number; stdin: NodeJS.WritableStream }>> {
     const shell = resolveShell();
-    const child = spawn(shell.file, [...shell.args, cmd], {
+    const shellCmd = shellCommandFor(shell.file, cmd);
+    const child = spawn(shell.file, [...shell.args, shellCmd], {
       cwd: opts?.cwd,
       env: opts?.env !== undefined ? { ...process.env, ...opts.env } : process.env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
-    child.stdout?.on('data', (d: Buffer) => opts?.onData?.(d.toString('utf8')));
-    child.stderr?.on('data', (d: Buffer) => opts?.onData?.(d.toString('utf8')));
+    const outDecoder = createShellOutputDecoder(shell.file);
+    const errDecoder = createShellOutputDecoder(shell.file);
+    child.stdout?.on('data', (d: Buffer) => opts?.onData?.(outDecoder(d)));
+    child.stderr?.on('data', (d: Buffer) => opts?.onData?.(errDecoder(d)));
     child.on('error', (err: Error) => {
       opts?.onData?.(err.message);
       opts?.onExit?.(1);
@@ -342,7 +364,15 @@ interface ResolvedShell {
  * 平台分支只允许出现在本文件（CLAUDE.md §14）；导出供测试与自检观测实际决议结果。
  */
 export function resolveShell(): ResolvedShell {
-  return resolveShellFor(process.platform, process.env);
+  return resolveShellFor(process.platform, currentSettingsEnv());
+}
+
+/** 按 shell 可执行文件形态给出脚本参数前缀（override 与自动决议同口径） */
+function shellArgsFor(file: string): string[] {
+  const dialect = shellDialectOf(file);
+  if (dialect === 'powershell') return ['-NoProfile', '-Command'];
+  if (dialect === 'cmd') return ['/c'];
+  return ['-c'];
 }
 
 /**
@@ -351,7 +381,7 @@ export function resolveShell(): ResolvedShell {
  */
 export function resolveShellFor(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, exists: (p: string) => boolean = fs.existsSync): ResolvedShell {
   const override = env.SUNSHINEX_SHELL;
-  if (override && override.trim().length > 0) return { file: override, args: ['-c'], source: 'override' };
+  if (override && override.trim().length > 0) return { file: override, args: shellArgsFor(override), source: 'override' };
   if (platform === 'win32') {
     const bash = findWindowsBash(env, exists);
     if (bash !== undefined) return { file: bash, args: ['-c'], source: 'git-bash' };
@@ -360,6 +390,71 @@ export function resolveShellFor(platform: NodeJS.Platform, env: NodeJS.ProcessEn
     return { file: env.ComSpec ?? 'cmd.exe', args: ['/c'], source: 'comspec' };
   }
   return { file: '/bin/sh', args: ['-c'], source: 'posix' };
+}
+
+/** PowerShell 运行期输出前导：把管道输出编码钉成 UTF-8 并关闭 PS7 缺省的 ANSI 着色（OutputRendering=Host）。
+ *  Windows 上 pwsh/powershell 进程 [Console]::OutputEncoding 缺省跟随控制台代码页（中文 Windows=GBK），
+ *  被父进程按 UTF-8 解码即乱码；PS7 缺省还会向 stderr 写 VT 色码。前导只改会话输出设置，不改命令语义。 */
+const POWERSHELL_UTF8_PROLOGUE =
+  "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = [System.Text.Encoding]::UTF8; if (Get-Variable PSStyle -ErrorAction SilentlyContinue) { $PSStyle.OutputRendering = 'PlainText' }\n";
+
+/** 按 shell 方言准备传给脚本解释器的命令串：PowerShell 前置 UTF-8/PlainText 前导，其余原样 */
+export function shellCommandFor(file: string, cmd: string): string {
+  return shellDialectOf(file) === 'powershell' ? `${POWERSHELL_UTF8_PROLOGUE}${cmd}` : cmd;
+}
+
+/** 终端控制序列剥离（PS7 解析错误在脚本前导执行前产生，仍可能带 ANSI 着色） */
+const TERMINAL_ESCAPE_RE = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007]*(?:\u0007|\u001b\\)/g;
+
+function stripTerminalEscapes(text: string): string {
+  return text.replace(TERMINAL_ESCAPE_RE, '');
+}
+
+function isAsciiBuffer(buf: Buffer): boolean {
+  for (let i = 0; i < buf.length; i += 1) if (buf[i]! > 0x7f) return false;
+  return true;
+}
+
+/** 输出解码（单次全量，execFile）：PowerShell/cmd 先按严格 UTF-8 解；失败即控制台代码页字节
+ *  （中文 Windows 为 GBK——PowerShell 解析错误在前导执行前生成，走此回落）→ GB18030；并剥 ANSI 色码 */
+export function decodeShellOutput(buf: Buffer, file: string): string {
+  if (shellDialectOf(file) === 'posix') return buf.toString('utf8');
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    text = new TextDecoder('gb18030').decode(buf);
+  }
+  return stripTerminalEscapes(text);
+}
+
+/** 流式输出解码（execBackground / execInteractive）：POSIX 走 UTF-8 StringDecoder；
+ *  PowerShell/cmd 在首个非 ASCII 分片定编码（此前 ASCII 在两种编码下同形），后续沿用同一解码器。 */
+export function createShellOutputDecoder(file: string): (chunk: Buffer) => string {
+  if (shellDialectOf(file) === 'posix') {
+    const decoder = new StringDecoder('utf8');
+    return (chunk) => decoder.write(chunk);
+  }
+  let mode: 'utf8' | 'gb18030' | undefined;
+  let decoder: TextDecoder | undefined;
+  return (chunk) => {
+    if (mode === undefined && isAsciiBuffer(chunk)) return stripTerminalEscapes(chunk.toString('ascii'));
+    if (mode === undefined) {
+      try {
+        const utf8 = new TextDecoder('utf-8', { fatal: true });
+        const text = utf8.decode(chunk, { stream: true });
+        mode = 'utf8';
+        decoder = utf8;
+        return stripTerminalEscapes(text);
+      } catch {
+        const gb = new TextDecoder('gb18030');
+        mode = 'gb18030';
+        decoder = gb;
+        return stripTerminalEscapes(gb.decode(chunk, { stream: true }));
+      }
+    }
+    return stripTerminalEscapes(decoder!.decode(chunk, { stream: true }));
+  };
 }
 
 /**
@@ -426,7 +521,22 @@ export function windowsBashCandidates(env: NodeJS.ProcessEnv, exists: (p: string
  * cmd.exe——命令引号语义与 sh 命令集随之改变（`node -e "…"` 被当字符串字面量求值、`ls`/`cat` 不可用），
  * 属本文件要消除的隐式平台差异；探测不到即诚实回落下一级（PowerShell，再下 ComSpec，见 §14 决议序）。
  */
-export function findWindowsBash(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = fs.existsSync): string | undefined {
+/** 可执行候选存在性：普通文件 existsSync；WindowsApps 应用执行别名是 0 字节 APPEXECLINK 重解析点，
+ *  stat 抛 EACCES/exists 假阴，lstat 仍可识别为链接——候选探测须认链接（CreateProcess 可直接拉起别名） */
+export function shellCandidateExists(p: string): boolean {
+  try {
+    if (fs.existsSync(p)) return true;
+  } catch {
+    // 访问被拒时继续 lstat 探测
+  }
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+export function findWindowsBash(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = shellCandidateExists): string | undefined {
   return windowsBashCandidates(env, exists).find((c) => exists(c));
 }
 
@@ -450,8 +560,42 @@ export function windowsPowerShellCandidates(env: NodeJS.ProcessEnv): string[] {
 }
 
 /** Windows PowerShell 发现：与 Git Bash 同形（候选序 + 存在性复核），命中即返回可执行文件路径 */
-export function findWindowsPowerShell(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = fs.existsSync): string | undefined {
+export function findWindowsPowerShell(env: NodeJS.ProcessEnv = process.env, exists: (p: string) => boolean = shellCandidateExists): string | undefined {
   return windowsPowerShellCandidates(env).find((c) => exists(c));
+}
+
+/** 设置页 Shell 候选项：探测本机可用 shell 可执行文件（Windows: pwsh/powershell/git-bash/cmd；
+ *  POSIX: $SHELL 与常见 sh/bash/zsh）。应用执行别名经 shellCandidateExists 识别，供 GUI 候选菜单直接选取
+ *  （Windows 系统文件对话框无法打开/选中 WindowsApps 下的 0 字节别名）。 */
+export function shellCandidates(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (p: string) => boolean = shellCandidateExists,
+): string[] {
+  const raw: string[] = [];
+  if (platform === 'win32') {
+    raw.push(...windowsPowerShellCandidates(env), ...windowsBashCandidates(env, exists), env.ComSpec ?? 'cmd.exe');
+  } else {
+    raw.push(
+      ...(env.SHELL !== undefined ? [env.SHELL] : []),
+      '/bin/sh',
+      '/bin/bash',
+      '/bin/zsh',
+      '/usr/bin/bash',
+      '/usr/bin/zsh',
+    );
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const p of raw) {
+    if (typeof p !== 'string' || p.trim() === '') continue;
+    const key = platform === 'win32' ? p.toLowerCase() : p;
+    if (seen.has(key)) continue;
+    if (!exists(p)) continue;
+    seen.add(key);
+    out.push(p);
+  }
+  return out;
 }
 
 /**
@@ -506,22 +650,89 @@ export function sshProxyHelper(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
   return null;
 }
 
+/** 隔离后端闭集（执行面实际生效的围栏种类；container=当前进程身处容器环境的探测态，非可切换后端） */
+export type IsolationBackend = 'landlock' | 'seatbelt' | 'container' | 'host';
+/** 设置面隔离选项（auto=按平台探测最优可用后端；显式后端仅在对应环境真实可用时生效，否则诚实回落 host） */
+export type IsolationSetting = 'auto' | IsolationBackend;
+
+/** GET /settings isolation 能力面：按实际操作系统 + 真实探针给出可用后端、当前配置值与生效后端 */
+export interface IsolationCapabilities {
+  platform: NodeJS.Platform;
+  configured: IsolationSetting;
+  effective: IsolationBackend;
+  available: IsolationSetting[];
+}
+
+/** 隔离设置值归一：闭集外值（含脏值/旧配置）一律按 auto（平台探测）处理 */
+export function parseIsolationSetting(raw: string | undefined): IsolationSetting {
+  return raw === 'landlock' || raw === 'seatbelt' || raw === 'container' || raw === 'host' ? raw : 'auto';
+}
+
+/** 当前操作系统实际可提供的隔离选项：Windows/容器无原生后端仅 自动/宿主机；Linux 探测到 Landlock 才列出，
+ *  macOS 探测到 Seatbelt 才列出——容器（/.dockerenv）只是环境探测态，不作为可选执行后端暴露 */
+export function isolationOptionsFor(platform: NodeJS.Platform, landlockUsable: boolean, seatbeltUsableHere: boolean): IsolationSetting[] {
+  if (platform === 'linux' && landlockUsable) return ['auto', 'landlock', 'host'];
+  if (platform === 'darwin' && seatbeltUsableHere) return ['auto', 'seatbelt', 'host'];
+  return ['auto', 'host'];
+}
+
+/** 隔离口径纯函数（探测结果可注入，便于跨平台断言）：显式后端仅在对应围栏探测可用时生效，否则诚实回落 host
+ *  （观测面与本机实况一致，不把未生效的声明谎报成围栏）；auto 探测序 landlock → seatbelt → container → host。 */
+export function resolveIsolationFrom(
+  configured: string | undefined,
+  probe: { landlock: boolean; seatbelt: boolean; container: boolean },
+): IsolationBackend {
+  const setting = parseIsolationSetting(configured);
+  if (setting === 'host') return 'host';
+  if (setting === 'landlock') return probe.landlock ? 'landlock' : 'host';
+  if (setting === 'seatbelt') return probe.seatbelt ? 'seatbelt' : 'host';
+  if (setting === 'container') return probe.container ? 'container' : 'host';
+  if (probe.landlock) return 'landlock';
+  if (probe.seatbelt) return 'seatbelt';
+  if (probe.container) return 'container';
+  return 'host';
+}
+
+/** 容器环境标记（当前进程所处环境事实，非可选执行后端）；win32 下不参与探测 */
+function containerMarkerPresent(platform: NodeJS.Platform = process.platform): boolean {
+  if (platform === 'win32') return false;
+  try {
+    return fs.existsSync('/.dockerenv');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 隔离口径解析（spec 5.5 分级的探测承载；§13 平台判别收敛本文件，resolveShellFor/detectWindowsContainerHint
- * 先例）：SUNSHINEX_ISOLATION 显式声明闭集优先（'landlock' | 'seatbelt' | 'container' | 'host'），
- * auto = landlock 探测 → seatbelt 探测 → /.dockerenv 容器标记 → host。四态即围栏分级——前两级按平台
- * 各自探测（landlock=linux、seatbelt=darwin，探测细节归各自围栏模块单点），平台间判别序落本单点；
- * 依赖单向 sandbox→landlock+seatbelt，零环。
+ * 先例）：SUNSHINEX_ISOLATION 显式声明优先但须探测可用；auto = landlock 探测 → seatbelt 探测 →
+ * /.dockerenv 容器标记 → host。四态即围栏分级——前两级按平台各自探测（探测细节归各自围栏模块单点），
+ * 平台间判别序落本单点；依赖单向 sandbox→landlock+seatbelt，零环。
  */
-export async function resolveIsolation(): Promise<'landlock' | 'seatbelt' | 'container' | 'host'> {
-  const override = currentSettingsEnv().SUNSHINEX_ISOLATION;
-  if (override === 'landlock' || override === 'seatbelt' || override === 'container' || override === 'host') return override;
-  if (await usable()) return 'landlock';
-  if (await seatbeltUsable()) return 'seatbelt';
-  try {
-    if (fs.existsSync('/.dockerenv')) return 'container';
-  } catch {
-    /* 探测失败按 host 口径 */
-  }
-  return 'host';
+export async function resolveIsolation(): Promise<IsolationBackend> {
+  const configured = currentSettingsEnv().SUNSHINEX_ISOLATION;
+  return resolveIsolationFrom(configured, {
+    landlock: await usable(),
+    seatbelt: await seatbeltUsable(),
+    container: containerMarkerPresent(),
+  });
+}
+
+/** 设置面能力查询（GET /settings）：按实际操作系统判定可用选项并给出当前声明/生效后端
+ *  （沙箱总闸关闭时生效按 host——与 execWrap 实际行为一致，不把被总闸拦下的后端报成生效） */
+export async function isolationCapabilities(
+  env: NodeJS.ProcessEnv = currentSettingsEnv(),
+  platform: NodeJS.Platform = process.platform,
+): Promise<IsolationCapabilities> {
+  const landlockUsable = platform === 'linux' ? await usable() : false;
+  const seatbeltUsableHere = platform === 'darwin' ? await seatbeltUsable() : false;
+  const configured = parseIsolationSetting(env.SUNSHINEX_ISOLATION);
+  const resolved = resolveIsolationFrom(configured, { landlock: landlockUsable, seatbelt: seatbeltUsableHere, container: containerMarkerPresent(platform) });
+  const sandboxOff = env.SUNSHINEX_SANDBOX === 'off' || env.SUNSHINEX_SANDBOX === 'false';
+  return {
+    platform,
+    configured,
+    effective: sandboxOff ? 'host' : resolved,
+    available: isolationOptionsFor(platform, landlockUsable, seatbeltUsableHere),
+  };
 }

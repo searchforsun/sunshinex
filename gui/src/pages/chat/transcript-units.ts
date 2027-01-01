@@ -14,7 +14,7 @@ import type { ChatEntry } from '../../chat-reducer';
  */
 
 /** 块种类(估算高度与渲染分支同键) */
-type UnitKind = 'day' | 'seg' | 'cmd' | 'run' | 'user' | 'assistant';
+type UnitKind = 'day' | 'seg' | 'cmd' | 'run' | 'user' | 'assistant' | 'app';
 
 export interface UnitSpan {
   /** 稳定键(React key / 高度表键):日=day:<groupKey>,段=seg:<首条 key>,其余=条目 key */
@@ -36,9 +36,21 @@ export interface UnitSpan {
   readonly est?: number;
 }
 
+/** MCP Apps 工具结果自带可交互资源：工具行随段折叠，HTML 另出独立正文块 */
+export function isInteractiveToolEntry(e: ChatEntry): boolean {
+  return e.kind === 'tool' && e.ui !== undefined;
+}
+
 /** 段聚合判据(与 DayGroupBlock 同口径):工具/思考/折叠态正文·用户·旁白并入折叠段 */
 export function isSegmentEntry(e: ChatEntry, hiddenKeys: ReadonlySet<string>): boolean {
   return e.kind === 'tool' || e.kind === 'thinking' || ((e.kind === 'assistant' || e.kind === 'user' || e.kind === 'notice') && hiddenKeys.has(e.key));
+}
+
+/** 斜杠命令三态行(daemon runCommand 落的 tool-call/tool-result,name=/cmd):
+ *  系统提示行形态——不进 ToolSegBlock 聚合、不入轮次折叠区;亦是命令回合的
+ *  结构自证(daemon runCommand 同拍泵 [user 行, 本三态行],命令回合不落 run 条) */
+export function isCommandEntry(e: ChatEntry): boolean {
+  return e.kind === 'tool' && typeof e.name === 'string' && e.name.startsWith('/');
 }
 
 /** 内容估算(px):按**视觉行数**算(长正文白屏根修)——正文列宽 750px、字号 14px、
@@ -96,6 +108,7 @@ function estOfEntry(entry: ChatEntry, kind: UnitKind): number {
   if (kind === 'assistant') return estAssistant(entry.md, entry.kind);
   if (kind === 'cmd') return 40;
   if (kind === 'run') return 30;
+  if (kind === 'app') return 460;
   return 80;
 }
 
@@ -119,6 +132,7 @@ export function dayUnitSpans(
   const out: UnitSpan[] = [];
   let segStart = -1;
   let segHidden = false;
+  let segApps: Array<{ entry: ChatEntry; index: number }> = [];
   const flushSeg = (end: number): void => {
     if (segStart < 0) return;
     let chars = 0;
@@ -136,6 +150,20 @@ export function dayUnitSpans(
       label: '',
       est: segHidden ? 0 : (concise && isConciseFoldableSeg(segEntries)) ? CONCISE_FOLD_EST : estSeg(end - segStart, chars),
     });
+    // 工具行随段折叠；其 MCP Apps HTML 作为正文独立块排在段后（段收合/办公模式下仍常驻）
+    for (const app of segApps) {
+      out.push({
+        key: `app:${app.entry.key}`,
+        kind: 'app',
+        group: groupIndex,
+        start: app.index,
+        end: app.index + 1,
+        label: '',
+        entryKind: app.entry.kind,
+        est: estOfEntry(app.entry, 'app'),
+      });
+    }
+    segApps = [];
     segStart = -1;
   };
   for (let i = 0; i < entries.length; i += 1) {
@@ -154,6 +182,7 @@ export function dayUnitSpans(
         segStart = i;
         segHidden = hidden;
       }
+      if (isInteractiveToolEntry(entry)) segApps.push({ entry, index: i });
       continue;
     }
     flushSeg(i);
@@ -194,6 +223,8 @@ export function unitEstimate(kind: UnitKind, entryKind?: ChatEntry['kind'], est?
       return 96;
     case 'assistant':
       return entryKind === 'notice' ? 48 : 150;
+    case 'app':
+      return 460;
     default:
       return 80;
   }

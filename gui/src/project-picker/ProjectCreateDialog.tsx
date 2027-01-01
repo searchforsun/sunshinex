@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, Cloud, FolderOpen, FolderPlus, Monitor, MoreHorizontal, SquarePen } from 'lucide-react';
 import type { DirPickerResp, RemoteHost, RemoteHostInput } from '../connection';
 import { msg } from '../i18n';
-import { errText, pathBasename } from '../ui-util';
+import { pathBasename } from '../ui-util';
+import { useActionError } from '../action-error';
 import { ModalField, ModalShell } from '../components/modal-shell';
 import { BusyContent } from '../components/busy';
 import { NAME_MAX } from './use-rename-workspace';
@@ -24,7 +25,7 @@ import { openCreateInChat } from '../settings/create-in-chat-bus';
  *   上限 60 **UTF-16 码元**（native maxLength 计数与后端 name.length 对齐,勿用「码点」量纲）。
  * - 设备:popover 下拉——「此电脑」/ 各 enabled 远程主机行（name 主行·`host:port` 副行·
  *   状态标,DirPicker 源行同语言;行区 proj-rows-scroll 138px=4 行内滚,入口行固定区外,
- *   「参考项目选择」）/「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell
+ *   「参考项目选择」）/「＋ 添加远程设备...」→ 既有「添加远程主机」ModalShell
  *   （RemoteHostForm,portal,T12 同款）→ 成功关 SSH 弹窗+清单回源+**设备下拉自动选中新设备**
  *   （创建完自动返回语义）。弹层不体裁剪:.sx-pcd-body overflow visible,
  *   proj-pop 逸出覆盖 footer（z30 静态 footer 之上,同日用户裁定「下拉框在最上层」）。
@@ -46,7 +47,7 @@ import { openCreateInChat } from '../settings/create-in-chat-bus';
  * （本地绝对路径 / 远程 ssh:// URI,GUI 零手拼）;name=回抛生效显示名（手改名或 basename）。
  *
  * 降级面（旧桩容忍,DirPicker 先例）:conn 缺 remoteHosts/remoteDirpicker=设备下拉坍缩为仅
- * 「此电脑」;缺 remoteHostCreate=「添加远程设备…」入口不渲染;缺 renameWorkspace=创建后不补链。
+ * 「此电脑」;缺 remoteHostCreate=「添加远程设备...」入口不渲染;缺 renameWorkspace=创建后不补链。
  */
 
 /** 连接面（收窄子集;App 实传整只 Connection 运行时满足,旧测试桩可选成员缺名即降级） */
@@ -61,7 +62,7 @@ export interface ProjectCreateConn {
   remoteHosts?(): Promise<RemoteHost[]>;
   /** 远程目录浏览(spec §8 通道 readdir 面):与 remoteHosts 同时在场才出远程源行 */
   remoteDirpicker?(host: string, path?: string): Promise<DirPickerResp>;
-  /** 添加远程主机表单写面(缺席=「＋ 添加远程设备…」入口不渲染,清单只读降级) */
+  /** 添加远程主机表单写面(缺席=「＋ 添加远程设备...」入口不渲染,清单只读降级) */
   remoteHostCreate?(input: RemoteHostInput): Promise<{ ok: true; host: RemoteHost }>;
   /** 远程主机编辑写面(「设备下拉右侧三个点弹编辑弹窗」;缺席=行 ⋯ 不渲染) */
   remoteHostUpdate?(id: string, patch: Partial<RemoteHostInput>): Promise<{ ok: true; host: RemoteHost }>;
@@ -95,7 +96,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
   const [hostError, setHostError] = useState('');
   /** 设备下拉弹层开合 */
   const [devPop, setDevPop] = useState(false);
-  /** 「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell(T12 同款);editHost=设备下拉行 ⋯
+  /** 「＋ 添加远程设备...」→ 既有「添加远程主机」ModalShell(T12 同款);editHost=设备下拉行 ⋯
    *  →「编辑主机」弹窗(RemoteHostForm 编辑臂单点复用);browseSel=浏览
    *  弹窗内实时有效选中(footer 确认钮数据源,DirBrowsePanel onSelectionChange 上报) */
   const [showAdd, setShowAdd] = useState(false);
@@ -106,7 +107,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
   /** 内嵌浏览面板开合:null=收;'local'=本地 web 浏览(无桥回落);主机 id=远程浏览 */
   const [browse, setBrowse] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { showActionErrorFrom, actionErrorDialog } = useActionError('project');
 
   /** 设备下拉点外收(弹层面+锚钮之外 mousedown;use-pop-outside-close 单点,NewSunxDialog 同款) */
   usePopOutsideClose(devPop, '.proj-pop', '.sx-sunx-ws-bar', () => setDevPop(false));
@@ -152,7 +153,6 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
     setDevPop(false);
     setFolder('');
     setBrowse(null);
-    setError('');
   };
 
   /** 「选择文件夹」三臂(头注):桌面壳桥 → 系统资源管理器;本机无桥 → 浏览弹窗;远程 → 浏览弹窗。
@@ -182,7 +182,6 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
   const submit = (): void => {
     if (busy || folder === '') return;
     setBusy(true);
-    setError('');
     const body = device === 'local' ? { path: folder } : { remote: { hostId: device, path: folder } };
     conn.createWorkspace(body).then(
       (res) => {
@@ -201,13 +200,13 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           },
           (e: unknown) => {
             setBusy(false);
-            setError(errText(e));
+            showActionErrorFrom(e);
           },
         );
       },
       (e: unknown) => {
         setBusy(false);
-        setError(errText(e));
+        showActionErrorFrom(e);
       },
     );
   };
@@ -247,7 +246,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
             }}
           />
         </ModalField>
-        {/* ---- 设备(popover 下拉:此电脑/主机行(状态点)/添加远程设备…;sx-sunx-ws-anchor 弹层锚
+        {/* ---- 设备(popover 下拉:此电脑/主机行(状态点)/添加远程设备...;sx-sunx-ws-anchor 弹层锚
                 为 NewSunxDialog 工作目录下拉同构) ---- */}
         <ModalField label={msg('common.field.device')}>
           <div className="sx-sunx-ws-anchor">
@@ -266,7 +265,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
               <div className="proj-pop" role="menu" aria-label={msg('common.field.device')}>
                 {/* 设备行区(「最多显示 4 个行高,多的内部纵向滚动,参考项目选择」):
                     此电脑+主机行收进 proj-rows-scroll(138px=4 行内滚,sx-sunx-ws-anchor 作用域既有
-                    规则),「添加远程设备…」入口固定区外(.proj-browse 惯例) */}
+                    规则),「添加远程设备...」入口固定区外(.proj-browse 惯例) */}
                 <div className="proj-rows-scroll">
                   {/* 此电脑行:Monitor 14px(§13.1 icon-min 硬门);远程面缺席也恒显(纯本地零坍缩) */}
                   <button
@@ -323,7 +322,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
                     </p>
                   )}
                 </div>
-                {/* 「＋ 添加远程设备…」→ 既有「添加远程主机」ModalShell(portal 脱离本弹窗层);
+                {/* 「＋ 添加远程设备...」→ 既有「添加远程主机」ModalShell(portal 脱离本弹窗层);
                     清单拉取失败降级不渲染(防误操作),缺 remoteHostCreate=入口不渲染(只读桩降级) */}
                 {conn.remoteHostCreate !== undefined && hostError === '' && (
                   <button type="button" role="menuitem" className="sx-menuitem proj-browse" onClick={() => { setDevPop(false); setShowAdd(true); }}>
@@ -356,11 +355,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
             </div>
           )}
         </ModalField>
-        {error !== '' && (
-          <p className="dirpicker-error" role="alert">
-            {error}
-          </p>
-        )}
+        {actionErrorDialog}
       </div>
       <footer className="dirpicker-foot sx-pcd-foot">
         {onCreateInChat !== undefined && (
@@ -454,7 +449,7 @@ export function ProjectCreateDialog({ conn, onConfirm, onCancel, onCreateInChat 
           />
         </ModalShell>
       )}
-      {/* 「＋ 添加远程设备…」→「添加远程主机」正经弹窗(RemoteHostForm 单点表单件,T12 同款;
+      {/* 「＋ 添加远程设备...」→「添加远程主机」正经弹窗(RemoteHostForm 单点表单件,T12 同款;
           portal 到 body 后于本壳挂载=叠顶)。成功=关 SSH 弹窗+清单回源+设备下拉自动选中新设备
           (创建完自动返回语义) */}
       {showAdd && (

@@ -331,7 +331,7 @@ describe('虚拟窗口阅读位回钉:RO 当拍按锚块真实盒位移', () => 
     layout.scroll(replyTop());
     await layout.settle();
     expect(container.querySelector(`.chat-unit[data-unit-key="${SEG_KEY}"]`)).not.toBeNull();
-    // 段收合(data-instant 瞬时翻零):RO 交付 h=0 当场落账(已挂块的模型高只进 offsets,
+    // 段收合(高度收至 0):RO 交付 h=0 当场落账(已挂块的模型高只进 offsets,
     // 不改任何 spacer→落账零布局抖动)。不落账的反面=表永停旧高 2500,此后每次窗口边界
     // 换挂(段挂↔spacer 互换)都按 ±2500 振荡一遍=「滚动条上下闪」。
     // 首过新挂块的估算→实测收敛是虚拟列表固有的一过性,不算振荡;契约=实测过一遍后,

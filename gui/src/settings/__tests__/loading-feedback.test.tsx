@@ -279,8 +279,7 @@ describe('其余异步一次/二次确认按钮原地 loading', () => {
         sessionId="s1"
         refreshQueued={() => undefined}
         pauseAndSend={() => undefined}
-        setInput={() => undefined}
-        setImages={() => undefined}
+        onEditQueued={() => undefined}
         inflight={new Map()}
         markInflight={() => undefined}
       />,

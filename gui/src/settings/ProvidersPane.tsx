@@ -11,6 +11,7 @@ import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
 import { ModalField } from '../components/modal-shell';
 import { SecretInput, Select } from '../components/controls';
 import { useAutoToast } from '../use-auto-toast';
+import { useActionError } from '../action-error';
 import { useDragSort } from '../use-drag-sort';
 import { EFFORTS, effortLabel } from '../effort-slider';
 import { sanitizeRequestParams } from '../../../src/model/request-params';
@@ -158,7 +159,6 @@ interface ProvidersPaneProps {
 export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPaneProps): JSX.Element {
   const [view, setView] = useState<SettingsView | null>(() => swrGet<SettingsView>(conn, 'settings:view:') ?? null);
   const [loadError, setLoadError] = useState('');
-  const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
   /** 提供方弹窗(拆分):add=新增源;edit=编辑源(original=改名换键旧名) */
   const [providerModal, setProviderModal] = useState<{ mode: 'add' | 'edit'; original?: string } | null>(null);
@@ -169,6 +169,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
   /** 测试结果提示(「提示显示在下面弹出提示层」; 补语义色——
    *  toast 走项目规范 sx-toast-ok/warn/err 四档,不造色值) */
   const { toast, showToast } = useAutoToast<ToastMsg>();
+  const { showActionError, showActionErrorFrom, actionErrorDialog } = useActionError('providers');
   const [testing, setTesting] = useState('');
 
   const load = useCallback((): void => {
@@ -197,7 +198,6 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
   const runOp = (input: Omit<ProviderOpInput, 'scope' | 'root'>): Promise<void> => {
     if (saving) return Promise.resolve();
     setSaving(true);
-    setActionError('');
     return conn
       .putProviderOp(opInput(input))
       .then(() => {
@@ -206,7 +206,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setActionError(errText(err));
+        showActionErrorFrom(err);
       });
   };
 
@@ -266,14 +266,14 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
         }
         const status = r.status !== undefined ? ` (${r.status})` : '';
         if (r.status === 401 || r.status === 403) {
-          showToast({ tone: 'err', text: msg('provider.probe.keyRejected', { name, status }) });
+          showActionError(`${msg('provider.probe.keyRejected', { name, status })}${r.error !== undefined && r.error !== '' ? `: ${r.error}` : ''}`);
           return;
         }
-        showToast({ tone: 'err', text: msg('provider.probe.failed', { name, status, error: r.error !== undefined ? `: ${r.error}` : '' }) });
+        showActionError(msg('provider.probe.failed', { name, status, error: r.error !== undefined ? `: ${r.error}` : '' }));
       })
       .catch((err: unknown) => {
         setTesting('');
-        showToast({ tone: 'err', text: `${name}: ${errText(err)}` });
+        showActionError(`${name}: ${errText(err)}`);
       });
   };
 
@@ -294,12 +294,11 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
         }
         const stage =
           r.stage === 'image' ? msg('provider.modelTest.stageImage') : r.stage === 'config' ? msg('provider.modelTest.stageConfig') : msg('provider.modelTest.stageRequest');
-        // 本地配置不一致=可修的黄色警示;模型/图片实测失败=红色异常
-        showToast({ tone: r.stage === 'config' ? 'warn' : 'err', text: `${label} ${stage}: ${r.error ?? ''}` });
+        showActionError(`${label} ${stage}: ${r.error ?? ''}`);
       })
       .catch((err: unknown) => {
         setTesting('');
-        showToast({ tone: 'err', text: `${label}: ${errText(err)}` });
+        showActionError(`${label}: ${errText(err)}`);
       });
   };
 
@@ -355,7 +354,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setFormError(errText(err));
+        showActionErrorFrom(err);
       });
   };
 
@@ -448,14 +447,14 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
     if (modelModal.mode === 'add') {
       conn.putProviderOp(opInput({ op: 'modelAdd', name: host.name, entry })).then(done, (err: unknown) => {
         setSaving(false);
-        setFormError(errText(err));
+        showActionErrorFrom(err);
       });
       return;
     }
     const models = host.models.map((m) => (m.model === modelModal.original ? entry : ({ ...m } as Record<string, unknown>)));
     conn.putProviderOp(opInput({ op: 'update', name: host.name, provider: { models } })).then(done, (err: unknown) => {
       setSaving(false);
-      setFormError(errText(err));
+      showActionErrorFrom(err);
     });
   };
 
@@ -477,7 +476,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
           )}
         </div>
         {loadError !== '' && <ErrorBanner text={loadError} />}
-        {actionError !== '' && <ErrorBanner text={actionError} />}
+        {actionErrorDialog}
         {loading && <EmptyState text={msg('provider.status.loading')} />}
         {!loading && entries.length === 0 && <EmptyState text={msg('provider.status.empty')} />}
         {entries.length > 0 && (
@@ -490,13 +489,12 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                   <span className="sx-rc-subtitle">{e.baseUrl}</span>
                   {/* 操作簇(「删除放第一个位置,贴右侧编辑/开关」):删除→测试→编辑→启用开关 */}
                   <span className="sx-rc-head-acts">
-                    <ConfirmDeleteButton icon ariaLabel={msg('agent.aria.delete', { name: e.name })} dataTip={msg('common.action.delete')} disabled={saving} onConfirm={() => runOp({ op: 'remove', name: e.name })} />
+                    <ConfirmDeleteButton icon ariaLabel={msg('agent.aria.delete', { name: e.name })} dataTip={msg('common.action.delete')} onConfirm={() => runOp({ op: 'remove', name: e.name })} />
                     <button
                       type="button"
                       className="sx-iconbtn"
                       aria-label={msg('common.aria.testConnection', { name: e.name })}
                       data-tip={msg('common.action.testConnection')}
-                      disabled={testing !== ''}
                       onClick={() => probe(e.name)}
                     >
                       {testing === `provider:${e.name}` ? (
@@ -510,12 +508,11 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                       className="sx-iconbtn"
                       aria-label={msg('agent.aria.edit', { name: e.name })}
                       data-tip={msg('common.action.edit')}
-                      disabled={saving}
                       onClick={() => openProviderModal(e)}
                     >
                       <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                     </button>
-                    <Switch on={e.enabled !== false} onToggle={() => toggleProvider(e)} ariaLabel={msg('agent.aria.enable', { name: e.name })} disabled={saving} />
+                    <Switch on={e.enabled !== false} onToggle={() => toggleProvider(e)} ariaLabel={msg('agent.aria.enable', { name: e.name })} />
                   </span>
                 </div>
                 {/* 模型列表(「卡片里面添加模型」):名称+特点 chips+测试/编辑/开关 */}
@@ -548,8 +545,9 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                         data-sort-item=""
                         className={`sx-provider-modelitem${m.enabled === false ? ' off' : ''}`}
                         style={sort.style(mi, e.name)}
-                        draggable={!saving}
+                        draggable
                         onDragStart={(ev) => {
+                          if (saving) { ev.preventDefault(); return; }
                           sort.start(mi, ev.currentTarget.parentElement, e.name);
                           ev.dataTransfer.effectAllowed = 'move';
                           ev.dataTransfer.setData('text/plain', m.model);
@@ -569,7 +567,6 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                           icon
                           ariaLabel={msg('provider.aria.deleteModel', { name: m.model })}
                           dataTip={msg('provider.label.deleteModel')}
-                          disabled={saving}
                           onConfirm={() => runOp({ op: 'modelRemove', name: e.name, model: m.model })}
                         />
                         <button
@@ -577,7 +574,6 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                           className="sx-iconbtn"
                           aria-label={msg('provider.aria.testModel', { name: m.model })}
                           data-tip={msg('provider.label.testModel')}
-                          disabled={testing !== ''}
                           onClick={() => testModel(e.name, m.model)}
                         >
                           {testing === `model:${e.name}/${m.model}` ? (
@@ -595,7 +591,7 @@ export function ProvidersPane({ conn, refreshTick, onCreateInChat }: ProvidersPa
                         >
                           <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
                         </button>
-                        <Switch on={m.enabled !== false} onToggle={() => toggleModel(e, m)} ariaLabel={msg('provider.aria.enableModel', { name: m.model })} disabled={saving} />
+                        <Switch on={m.enabled !== false} onToggle={() => toggleModel(e, m)} ariaLabel={msg('provider.aria.enableModel', { name: m.model })} />
                       </li>
                     ))}
                   </ul>

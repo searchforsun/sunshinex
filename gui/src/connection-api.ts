@@ -9,8 +9,11 @@ import type {
   ConfigChangedInfo,
   DirPickerResp,
   DiffResp,
+  ExternalAgentInitializeResultView,
   ExternalAgentsOpInput,
   ExternalAgentProbeView,
+  ExternalSessionOpBody,
+  ExternalSessionView,
   FileResp,
   GuiAskAnswer,
   GuiPlanDecision,
@@ -59,7 +62,7 @@ import type {
   WorkspaceRow,
 } from './connection-types';
 import type { RestorePlan, RewindResult, RewindTarget } from './connection-types';
-import type { SessionEvent } from '../../src/types';
+import type { SessionEvent, SurfaceActionPayload, SurfaceCallResult } from '../../src/types';
 import type { ConnectionState } from './connection-types';
 
 /** 通道面视图类型（channels Task 11）：形状镜像 serve 侧 channels/model.ts 实裁
@@ -246,6 +249,9 @@ export interface Connection {
   sessionModel(id: string): Promise<{ current?: string; effort?: string; choices: Array<{ id: string; model: string; displayName?: string; baseUrl: string; effort?: string; contextWindow?: number; supportsImages?: boolean }> }>;
   /** 模型总结会话标题(G10-C7):text=首条用户消息;daemon 一次 chat 调用回 ≤20 字标题(503=模型未接线) */
   sessionTitle(id: string, text: string): Promise<{ title: string }>;
+  /** 输入框上下文建议(Codex Composer predictions 同向):POST /session/:id/suggest 流式 NDJSON——
+   *  onDelta 逐片回调，resolve 终稿；AbortSignal 取消在途请求（503=模型未接线，静默降级） */
+  sessionSuggest(id: string, onDelta: (delta: string) => void, signal?: AbortSignal): Promise<{ text: string }>;
   /** 会话名持久化(G14.16 标题统一流):POST /session/:id/rename 落旁车 meta——顶栏/侧栏同源 */
   /** G14.29 辅助问答(/btw /side):fork 旁路档上隔离跑一轮,主会话零污染 */
   btw(id: string, question: string): Promise<{ reply: string; sessionId: string }>;
@@ -291,8 +297,8 @@ export interface Connection {
   /** G14.83 排队条目重排(拖拽排序)/置首(插入发送=下一轮立即注入) */
   moveSteer(id: string, from: number, to: number): Promise<void>;
   frontSteer(id: string, seq: number): Promise<void>;
-  /** POST /session/:id/steer/edit:队列条目内联改写(P5 spec §12.2) */
-  editSteer(id: string, seq: number, text: string): Promise<void>;
+  /** POST /session/:id/steer/edit:队列条目原地改写(P5 spec §12.2;images 传数组=整列替换/空数组清除,缺省保留) */
+  editSteer(id: string, seq: number, text: string, images?: string[]): Promise<void>;
   /** POST /session/:id/rewind(编辑重发/回到此轮):restoreFiles=同时回退文件;
    *  成功后会话换到返回的 sessionId/journalId(换座同 fork) */
   rewindSession(id: string, target: RewindTarget, restoreFiles?: boolean): Promise<RewindResult>;
@@ -355,6 +361,8 @@ export interface Connection {
   openInEditor(path: string, id: string, root?: string): Promise<void>;
   /** GET /session/:id/artifacts(产物库聚合;跨 run 按 path 去重保最新,含子 run) */
   artifacts(sessionId: string): Promise<{ items: import('./artifacts').ArtifactRow[] }>;
+  /** GET /artifacts/recent(跨项目/SUNX/通道域最近产物;全局搜索「产物」分类) */
+  recentArtifacts(limit?: number): Promise<{ items: import('./artifacts').RecentArtifactRow[] }>;
   sessionChangeContent(id: string, path: string, area?: 'staged' | 'unstaged'): Promise<{ path: string; oldContent?: string; newContent: string; truncated: boolean; deleted: boolean }>;
   commitChanges(id: string, message: string, stagedOnly?: boolean): Promise<void>;
   /** 审查页两区操作(paths 缺省=该区全部):暂存/取消暂存(改动退回工作区)/丢弃未暂存(不可恢复) */
@@ -407,11 +415,30 @@ export interface Connection {
   /** POST /session/:id/submit {goal}：会话提交（202 受理；409 拒二次提交）。
    *  images=随行图片附件(dataURL,≤8 张);空列不落字段——旧 daemon 按纯文本受理(兼容)。
    *  应答 compacting=true：daemon 已进入提交前置自动压缩，用户气泡将在压缩完成后以 user 帧到达。 */
-  sessionSubmit(id: string, goal: string, images?: string[]): Promise<{ compacting?: boolean }>;
-  /** POST /session/:id/steer {text}：运行中插话（排队语义）；HTTP 失败抛错（消息含 status）；images 同 submit */
-  sessionSteer(id: string, text: string, images?: string[]): Promise<void>;
+  sessionSubmit(id: string, goal: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<{ compacting?: boolean }>;
+  /** POST /session/:id/steer {text}：运行中插话（排队语义）；HTTP 失败抛错（消息含 status）；images/surfaceAction 同 submit */
+  sessionSteer(id: string, text: string, images?: string[], surfaceAction?: SurfaceActionPayload): Promise<void>;
+  /** POST /session/:id/surface-rpc/:requestId：A2UI agent→renderer 函数回执 */
+  surfaceRpcReceipt(id: string, requestId: string, result: SurfaceCallResult): Promise<void>;
+  /** POST /session/:id/surface-agent-call：A2UI renderer→agent 宿主函数调用 */
+  callSurfaceAgentFunction(
+    id: string,
+    input: {
+      requestId: string;
+      surfaceId: string;
+      callFunction: { '@call': string; catalogId: string; args: Record<string, unknown> };
+      userActivated?: boolean;
+    },
+  ): Promise<SurfaceCallResult>;
+  /** GET /mcp-ui/sandbox：MCP Apps 沙箱代理 origin（不同源 loopback 端口） */
+  mcpSandboxConfig(): Promise<{ origin: string }>;
+  /** GET /session/:id/mcp-ui?server=&uri=：读取 MCP Apps HTML 资源 */
+  mcpUi(id: string, server: string, uri: string): Promise<import('./connection-types').McpUiPayload>;
+  /** POST /session/:id/mcp-ui/tool-call：沙箱视图 tools/call 代理（走现有 MCP 安全链） */
+  mcpUiToolCall(id: string, server: string, tool: string, args: Record<string, unknown>): Promise<import('./connection-types').McpUiToolCallResponse>;
   /** POST /session/:id/interrupt：中止在跑 run（无在跑 409） */
   sessionInterrupt(id: string): Promise<void>;
+  sessionGoalAction(id: string, action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: boolean }>;
   /** 队列暂停（「中断同时暂停队列」）：置 daemon 暂停态,轮收束不自动发出 */
   queuePause(id: string): Promise<void>;
   /** 队列恢复：解除暂停；idle 即按序自动发送待发条目（横幅「继续」按钮） */
@@ -487,6 +514,8 @@ export interface Connection {
    *  （400 缺 root），全局编辑走 raw */
   /** GET /settings?root=（T2）：effective 视图（keys 来源分层/permissions 三面/providers 打码） */
   settings(root?: string): Promise<SettingsView>;
+  /** GET /settings/shell-candidates：本机可用 shell 可执行文件候选（设置页 Shell 候选菜单） */
+  shellCandidates(): Promise<{ paths: string[] }>;
   /** PUT /settings {scope, root?, updates}（T2）：语义键结构化改写（null=delete）；scope 缺省
    *  'project'（必带 root），'global' 写用户级文件（root 省略）——GUI 逐项写回来源文件两面；
    *  400 未知键/类型坏、409 文件含注释/畸形（引流 raw 编辑面）以 HTTP 失败抛错 */
@@ -528,11 +557,18 @@ export interface Connection {
   probeVoiceModel(name: string): Promise<{ ok: boolean; error?: string }>;
   /** PUT /settings/external-agents/op：外置智能体单条目操作（voice-models op 同构；恒写全局档
    *  ——op 无 scope/root 参数）；add|update 携 entry 补丁（add 必备 preset 或 command 其一）；
-   *  成功 200 {ok:true} */
+   *  initialize 走 initializeExternalAgent（读体承载初始化回执）；成功 200 {ok:true} */
   putExternalAgentsOp(input: ExternalAgentsOpInput): Promise<void>;
-  /** POST /settings/external-agents/probe {id}：外置智能体安装态探测（设置页测试钮）——cli=版本行
-   *  / acp=initialize 握手，被动零副作用；状态闭集失败即结果非错误码 */
-  probeExternalAgent(id: string): Promise<ExternalAgentProbeView>;
+  /** PUT /settings/external-agents/op {op:'initialize', preset}（设置页预置卡片「初始化」钮）：
+   *  registry 映射预置按 Registry 取安装决议回写条目（npx/uvx/binary）+ 本地预置补建条目，随后真实
+   *  probe 验活预热 → 200 {ok:true, id, preset, probe:{status, detail?, loginHint?}}——probe 信息性
+   *  回执（登录缺失/握手失败是 CLI 首跑常态，不判 op 失败）；失败 400/409/502 以 HTTP 失败抛错
+   *  （{error} 原文透出） */
+  initializeExternalAgent(preset: string): Promise<ExternalAgentInitializeResultView>;
+  /** POST /settings/external-agents/probe {id | preset}：外置智能体安装态探测（设置页「测试连接」）——
+   *  cli=版本行 / acp=initialize 握手，被动零副作用；{id} 条目 / {preset} 预置缺省（未建档卡片）；
+   *  状态闭集失败即结果非错误码 */
+  probeExternalAgent(target: { id?: string; preset?: string }): Promise<ExternalAgentProbeView>;
   /** /voice-stream（语音输入·真流式引擎通道）：OpenAI Realtime 归一契约客户端面——send=文本帧
    *  （start/stop），sendAudio=PCM16 分片，onMessage=下行 JSON（ready/partial/final/error），
    *  onClose=终局。错误帧后服务端即关连接，GUI 走引擎降级链 */
@@ -564,6 +600,13 @@ export interface Connection {
   /** 模型菜单选项清单（AgentsPane 预设行与编辑器 SubagentModelControl 源——providers choices 原行,
    *  ProviderChoice 结构满足 ModelMenuChoice） */
   agentModelMenu(): Promise<import('./model-menu').ModelMenuChoice[]>;
+  /** 外置智能体常驻会话清单（external-acp P4，GET /session/:id/external-sessions）：runner.listSessions
+   *  直通行形 ExternalSessionView；404 unknown session 以 HTTP 失败抛错（裸 status 格式） */
+  externalSessionsList(sessionId: string): Promise<ExternalSessionView[]>;
+  /** POST /session/:id/external-sessions/op（external-acp P4）：七动作 op body 原文直发
+   *  （open/prompt/control 族，见 ExternalSessionOpBody），应答 raw body 形随 action 宽收 unknown；
+   *  非 200 透出服务端 {error}（opError——404 unknown session/400 校验域/409 EXTERNAL agent 侧失败） */
+  externalSessionOp(sessionId: string, body: ExternalSessionOpBody): Promise<unknown>;
   /** GET /settings/agents/body?scope=&id=&root=（G8d T3，AgentsPane 编辑全文装载）：agent.md
    *  frontmatter 后正文全文（bodyPreview 200 帽不适用）；root 缺省省查询参（scope=global 忽略
    *  root）；404（缺文件）/400（坏 id·scope=project 缺 root·畸形 frontmatter）以 HTTP 失败抛错 */

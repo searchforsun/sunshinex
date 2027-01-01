@@ -1,4 +1,4 @@
-import type { AskUserSeam } from '../types';
+import type { AskUserSeam, SurfaceCallSeam } from '../types';
 import { Harness, SESSION_FACE_PROFILES } from '../harness';
 import { buildHarness } from '../runtime';
 import type { PermissionMode } from '../harness/security/modes';
@@ -11,7 +11,7 @@ import { LoopDeps, LoopRunResult } from '../loop/engine';
 import type { BackgroundTask } from '../harness/tasks';
 import { DEFAULT_GOAL_TEMPLATE, longTaskTemplate, resolveTemplate } from '../loop/templates';
 import { ModelAdapter } from '../model/adapter';
-import { ApprovalDecision, ApprovalRequest, HistoryStep, ModelTier, OutputStyle, PromoteGate, ReasoningEffort, RunOutcome, SessionEvent, SessionKind, TodoItem } from '../types';
+import { ApprovalDecision, ApprovalRequest, HistoryStep, LoopContext, ModelTier, NodeOutput, OutputStyle, PromoteGate, ReasoningEffort, RunOutcome, SessionEvent, SessionKind, TodoItem } from '../types';
 
 export interface KernelRuntimeOpts {
   /** 问询接缝（ask_question 消费方）：SessionController 缺省接自身问询管线；外部注入用于 headless/脚本 */
@@ -83,6 +83,8 @@ export interface KernelRuntimeOpts {
   resolveSubagentModel?: (id: string) => ModelAdapter | undefined;
   /** 插入发送让路面（front 置首转后台）：会话层装配注入，Harness/loop 双路同源透传 */
   promote?: PromoteGate;
+  /** surface_call 接缝（A2UI agent→renderer 函数 RPC）：daemon 注入；缺席工具不注册 */
+  surfaceCall?: SurfaceCallSeam;
 }
 
 /** `RunOutcome` 按全局约束登记在 `src/types.ts`（跨模块共享）；此处按原路径再导出，既有 `./runtime` 导入点无需改动 */
@@ -101,7 +103,15 @@ export interface KernelRuntime {
   /** scope 线程：session=主链（缺省）；fork=私有执行（零主链回写）——/init 与规划轮 fork 隔离用 */
   runTask(goal: string, opts?: { maxSteps?: number; seedHistory?: HistoryStep[]; tier?: ModelTier; effort?: ReasoningEffort; scope?: 'session' | 'fork'; signal?: AbortSignal }): Promise<RunOutcome>;
   /** /goal 完整修正环入口（规格 D2/D3）：resolveTemplate → engine.run，LoopRunResult 原样透传（零新类型）；不开放 scope/seedHistory——修正环恒主链 */
-  runLoop(goal: string, opts?: { template?: string; tier?: ModelTier; effort?: ReasoningEffort; signal?: AbortSignal }): Promise<LoopRunResult>;
+  runLoop(goal: string, opts?: {
+    template?: string;
+    tier?: ModelTier;
+    effort?: ReasoningEffort;
+    signal?: AbortSignal;
+    /** 目标进度观测钩子（SessionRuntime 目标页签/进度采集用;不改变闭环行为） */
+    onNodeStart?: (node: import('../loop/engine').LoopEngineNode, ctx: LoopContext) => void;
+    onNodeEnd?: (node: import('../loop/engine').LoopEngineNode, out: NodeOutput, ctx: LoopContext) => void;
+  }): Promise<LoopRunResult>;
 }
 
 /** 内核运行时接缝（§10-5 正名,原 TuiRuntime):TUI 与 daemon 共用的装配单点——buildHarness 取
@@ -131,6 +141,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 通道推送/跨 Sunx 对等消息接缝透传（根修详情见上方 channelSend 注）
     ...(opts.channelSend !== undefined ? { channelSend: opts.channelSend } : {}),
     ...(opts.sunxPeers !== undefined ? { sunxPeers: opts.sunxPeers } : {}),
+    ...(opts.surfaceCall !== undefined ? { surfaceCall: opts.surfaceCall } : {}),
     // 执行后端透传（Task 6,buildHarness 的 Omit<Partial<HarnessOptions>,'kb'> 形态自动收）：
     // 缺席=undefined,Harness 缺省 ProcessSandbox,本地装配逐字节不变
     ...(opts.backend !== undefined ? { backend: opts.backend } : {}),
@@ -176,6 +187,7 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     // 在 daemon 主链（loop 模板）同样被巡检尾追；fork 作用域由 reactor 内 scope 守卫拦截零写入
     activeRoot: () => harness.safety.activeRoot,
     ...(harness.segmentDataDir !== undefined ? { dataDir: harness.segmentDataDir } : {}),
+    ...(harness.segmentShell !== undefined ? { shell: harness.segmentShell } : {}),
     // 沉淀双钩子与收尾管线（规格 §3.1/§3.5）：TUI 主链经 loop 构造 Reactor，钩子必须随 LoopDeps 透传才会触发
     ...harness.settleHooks,
     // 渲染期图片历史半径透传（spec §3.2 settings 键）：loop 内构造的 Reactor 与单发 Reactor 同源消费
@@ -230,7 +242,10 @@ export function createKernelRuntime(opts: KernelRuntimeOpts): KernelRuntime {
     }),
     runLoop: (goal, o) => runWithSettingsEnv(settingsEnv, async () => {
       const runDeps = buildRunDeps(o);
-      const tpl = resolveTemplate(runDeps, o?.template ?? DEFAULT_GOAL_TEMPLATE);
+      const tpl = resolveTemplate(runDeps, o?.template ?? DEFAULT_GOAL_TEMPLATE, {
+        ...(o?.onNodeStart !== undefined ? { onNodeStart: o.onNodeStart } : {}),
+        ...(o?.onNodeEnd !== undefined ? { onNodeEnd: o.onNodeEnd } : {}),
+      });
       return tpl.engine.run(goal);
     }),
   };

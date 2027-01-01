@@ -36,6 +36,9 @@ const SLOT_ROWS: PromptsListView = [
   },
   { id: 'compaction', titleEn: 'Compaction summary', titleZh: '压缩摘要策略', timing: 'call-time', overrides: [] },
   { id: 'init-guide', titleEn: '/init writing norms', titleZh: '/init 写法策略', timing: 'call-time', overrides: [] },
+  { id: 'scheduler-guide', titleEn: '/scheduler task guide', titleZh: '/scheduler 定时任务策略', timing: 'call-time', overrides: [] },
+  { id: 'agent-team-guide', titleEn: '/agent-team team guide', titleZh: '/agent-team 建队策略', timing: 'call-time', overrides: [] },
+  { id: 'swarm-guide', titleEn: '/swarm collaboration guide', titleZh: '/swarm 协作策略', timing: 'call-time', overrides: [] },
   { id: 'plan-doc', titleEn: 'Plan document structure', titleZh: '计划书结构策略', timing: 'chain-tail', overrides: [] },
   { id: 'sunx-strategy', titleEn: 'Sunx orchestration strategy', titleZh: 'Sunx 编排策略', timing: 'session-frozen', overrides: [] },
 ];
@@ -121,12 +124,17 @@ describe('PromptsPane(提示词策略,上下文与记忆组)', () => {
     expect(screen.getByRole('button', { name: 'Settings scope' })).toBeDefined();
     expect(screen.getByRole('textbox', { name: 'Search' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Customize in chat' })).toBeNull();
-    // 槽位一行说明(词库键 id 映射;含批二新增三槽)
-    expect(within(rowOf('Memory extraction')).getByText('How conversations are distilled into memory entries (one-shot background pipeline call).')).toBeDefined();
-    expect(within(rowOf('Compaction summary')).getByText('How compaction summarizes the conversation when the context budget fills.')).toBeDefined();
-    expect(within(rowOf('/init writing norms')).getByText('How /init analyzes the repository and writes AGENTS.md.')).toBeDefined();
-    expect(within(rowOf('Plan document structure')).getByText('Structure of the plan document submitted via exit_plan (plan mode).')).toBeDefined();
-    expect(within(rowOf('Sunx orchestration strategy')).getByText('Dispatch-count guidance and ask-first boundary for Sunx orchestration sessions.')).toBeDefined();
+    // 槽位一行说明(词库键 id 映射;全十槽含任务配方三槽)
+    expect(within(rowOf('Memory extraction')).getByText('Picks out user preferences, project facts and lessons worth remembering from a conversation.')).toBeDefined();
+    expect(within(rowOf('Memory consolidation')).getByText('Merges and tidies existing memories, removing duplicates and outdated entries.')).toBeDefined();
+    expect(within(rowOf('Skill distillation')).getByText('Turns repeatable ways of working into reusable skills.')).toBeDefined();
+    expect(within(rowOf('Compaction summary')).getByText('Summarizes earlier parts of a long conversation into a clear brief.')).toBeDefined();
+    expect(within(rowOf('/init writing norms')).getByText('Analyzes the project and writes a project guide for future collaboration.')).toBeDefined();
+    expect(within(rowOf('/scheduler task guide')).getByText('Turns a scheduling request into a clear task that can run on its own when the time comes.')).toBeDefined();
+    expect(within(rowOf('/agent-team team guide')).getByText('Chooses whether to reuse or create a team and lays out roles and tasks clearly.')).toBeDefined();
+    expect(within(rowOf('/swarm collaboration guide')).getByText('Splits work into pieces that can run in parallel, coordinates members and combines the results.')).toBeDefined();
+    expect(within(rowOf('Plan document structure')).getByText('Describes what the plan document should cover when proposing a plan in plan mode.')).toBeDefined();
+    expect(within(rowOf('Sunx orchestration strategy')).getByText('Decides how Sunx splits the work, when to ask you, and otherwise proceeds on its own.')).toBeDefined();
     // 恢复默认钮:仅覆盖在座行渲染(project scope=learned-distill 一行)
     expect(within(rowOf('Skill distillation')).getByRole('button', { name: 'Restore default' })).toBeDefined();
     expect(within(rowOf('Memory extraction')).queryByRole('button', { name: 'Restore default' })).toBeNull();

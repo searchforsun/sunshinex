@@ -296,6 +296,7 @@ export const SunxSection = memo(function SunxSection(props: SunxSectionProps): J
                             } catch { return {}; }
                           })()) }}
                         updatedAt={sr.updatedAt}
+                        {...(sr.runStartedAt !== undefined ? { runStartedAt: sr.runStartedAt } : {})}
                         active={active}
                         running={running}
                         awaiting={sr.awaiting === true}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach , type MockInstance } from 'vitest';
-import type { GuiAskAnswer } from './connection-types';
+import type { ExternalSessionOpBody, ExternalSessionView, GuiAskAnswer } from './connection-types';
 import type { SessionEvent } from '../../src/types';
 import { emptyBoard } from './projection';
 import { SEEN_PIDS_MAX } from './connection-transport';
@@ -1027,6 +1027,57 @@ describe('gui connection 状态机(会话维;WS/fetch/计时三桩)', () => {
     fetchQueue.push(errResp(404));
     await expect(conn.remoteHostUpdate('gone', { enabled: false })).rejects.toThrow('/remote/hosts/gone -> 404');
   });
+
+  /** 外置智能体常驻会话行构造（runner.viewOf wire 形——含 modes/configOptions 双型/commands 全段,
+   *  payload 以 ExternalSessionView 类型锚定=镜像类型结构校验面） */
+  const extView = (): ExternalSessionView => ({
+    key: 'ext-dsh-1',
+    specId: 'dsh',
+    state: 'ready',
+    approval: 'ask',
+    catalog: {
+      modes: { currentModeId: 'code', availableModes: [{ id: 'code', name: 'Code' }] },
+      configOptions: [
+        { id: 'model', name: 'Model', type: 'select', category: 'general', currentValue: 'm1', options: [{ value: 'm1', name: 'Model 1' }] },
+        { id: 'todo', name: 'Todo', type: 'boolean', currentValue: true },
+      ],
+      commands: ['compact'],
+    },
+    capabilities: { loadSession: true, sessionCapabilities: null, promptCapabilities: null },
+    startedAt: 1,
+    lastActivityAt: 2,
+    pinned: false,
+  });
+
+  it('⑯ external-sessions 两方法回执形态(external-acp P4):GET list 解包 body.sessions 直通;POST op body 原文直发回 raw body', async () => {
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788/', token: 'tok', onEvent: () => {}, onReset: () => {}, backoffBaseMs: 1 });
+    last().openNow();
+    const view = extView();
+    fetchQueue.push(ok({ sessions: [view] }));
+    await expect(conn.externalSessionsList('s1')).resolves.toEqual([view]);
+    expect(fetchLog.at(-1)!.url).toBe('http://127.0.0.1:7788/session/s1/external-sessions');
+    // op:body 原文即请求体;应答 raw body 形随 action(open=view/prompt={started,key}/control=view)宽收 unknown
+    const body: ExternalSessionOpBody = { action: 'prompt', key: 'ext-dsh-1', prompt: 'hi' };
+    fetchQueue.push(ok({ started: true, key: 'ext-dsh-1' }));
+    await expect(conn.externalSessionOp('s1', body)).resolves.toEqual({ started: true, key: 'ext-dsh-1' });
+    expect(fetchLog.at(-1)!.url).toBe('http://127.0.0.1:7788/session/s1/external-sessions/op');
+    expect(fetchLog.at(-1)!.init?.method).toBe('POST');
+    expect(fetchLog.at(-1)!.init?.headers).toEqual({ authorization: 'Bearer tok', 'content-type': 'application/json' });
+    expect(JSON.parse(fetchLog.at(-1)!.init!.body as string)).toEqual(body);
+  });
+
+  it('⑯b external-sessions op 非 200:服务端 {error} 原文透出(opError 纪律——404 unknown session/400 校验域/409 EXTERNAL 同面)', async () => {
+    conn = createConnection({ baseUrl: 'http://127.0.0.1:7788', token: 'tok', onEvent: () => {}, onReset: () => {} });
+    fetchQueue.push(err(404, { error: 'unknown session' }));
+    await expect(conn.externalSessionOp('gone', { action: 'open', specId: 'dsh' })).rejects.toThrow('unknown session');
+    fetchQueue.push(err(400, { error: 'specId must be a non-empty string' }));
+    await expect(conn.externalSessionOp('s1', { action: 'status', key: 'k' })).rejects.toThrow('specId must be a non-empty string');
+    fetchQueue.push(err(409, { error: 'external session busy' }));
+    await expect(conn.externalSessionOp('s1', { action: 'cancel', key: 'k' })).rejects.toThrow('external session busy');
+    // 体无 error 字段:回落 <path> -> <status> 旧格式
+    fetchQueue.push(errResp(500));
+    await expect(conn.externalSessionOp('s1', { action: 'status', key: 'k' })).rejects.toThrow('/session/s1/external-sessions/op -> 500');
+  });
 });
 
 /** —— D124 GET 网络层瞬断重试（真计时器:重试背风 120ms sleep 走 setTimeout）——
@@ -1103,5 +1154,29 @@ describe('D124 GET 网络层瞬断重试(connection fetchGet 单点)', () => {
     expect(ws.sent).toEqual(['{"kind":"start"}', audio]);
     ws.onmessage?.({ data: '{"kind":"ready"}' });
     expect(got).toEqual(['{"kind":"ready"}']);
+  });
+
+  it('surface-rpc 帧：校验形态后路由到 onSurfaceRpc 回调（坏载荷忽略）', async () => {
+    const got: unknown[] = [];
+    conn = createConnection({
+      baseUrl: 'http://127.0.0.1:7788/',
+      token: 'tok-1',
+      onEvent: () => {},
+      onReset: () => {},
+      onSurfaceRpc: (f) => { got.push(f); },
+    });
+    last().openNow();
+    const ws = last();
+    ws.onmessage?.({ data: JSON.stringify({ kind: 'surface-rpc', requestId: 'r1', sessionId: 's1', surfaceId: 'surf', callFunction: { '@call': 'fmt', catalogId: 'cat', args: { value: 'x' } }, timeoutMs: 1000 }) });
+    ws.onmessage?.({ data: JSON.stringify({ kind: 'surface-rpc', requestId: '', sessionId: 's1', surfaceId: 'surf', callFunction: { '@call': 'fmt', args: {} }, timeoutMs: 1000 }) });
+    await flush();
+    expect(got).toEqual([{
+      kind: 'surface-rpc',
+      requestId: 'r1',
+      sessionId: 's1',
+      surfaceId: 'surf',
+      callFunction: { '@call': 'fmt', catalogId: 'cat', args: { value: 'x' } },
+      timeoutMs: 1000,
+    }]);
   });
 });

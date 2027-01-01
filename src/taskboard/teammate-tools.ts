@@ -4,6 +4,7 @@
 import { CodedToolError, RegisteredTool, ToolRegistry } from '../harness/tools';
 import { SPAWN_TOOL_NAME } from '../harness/subagent';
 import { makeGetBoardTool, TASKBOARD_TOOL_NAMES } from '../harness/tools/taskboard-tools';
+import { EXTERNAL_CONTROL_TOOL_NAME } from '../harness/tools/external-control-tool';
 import { makeAskQuestionTool } from '../harness/tools/builtin';
 import { makeTaskWaitTool } from '../harness/tools/task-wait';
 import type { TaskRegistry } from '../harness/tasks';
@@ -73,7 +74,8 @@ interface TeammateRegistryOpts {
 }
 
 /** teammate 派生工具面(L1 注入单点):base 克隆剔 spawn/todo_write/worktree/
- *  create_agent_teammate+板四件套(成员不得建队/建成员/写板;与 fork 面 lead-only 同口径,但 send_agent_team_message
+ *  create_agent_teammate+板四件套+external_control(成员不得建队/建成员/写板;外部 ACP 会话控制权主链 only,
+ *  四点按名剔除、不入 FORK_EXCLUDED_TOOLS 板面族契约;与 fork 面 lead-only 同口径,但 send_agent_team_message
  *  保留——T2 双面裁定:send_agent_team_message 不入 TASKBOARD_TOOL_NAMES,teammate 面要有),
  *  再注册 get_agent_team_board/get_task;opts.messageTool 在场则追加注册 send_agent_team_message;
  *  task_wait 换装 kinds=['exec'](可等自动转后台的命令,不可等板任务——防自等死锁);
@@ -86,7 +88,7 @@ interface TeammateRegistryOpts {
 export function deriveTeammateRegistry(base: ToolRegistry, board: TaskBoard, opts?: TeammateRegistryOpts): ToolRegistry {
   const { messageTool, tasks, ask, askedBy } = opts ?? {};
   const face = base.derive({
-    exclude: [SPAWN_TOOL_NAME, TODO_TOOL_NAME, 'worktree', 'create_agent_teammate', 'agent_team_task_wait', ...TASKBOARD_TOOL_NAMES],
+    exclude: [SPAWN_TOOL_NAME, TODO_TOOL_NAME, 'worktree', 'create_agent_teammate', 'agent_team_task_wait', ...TASKBOARD_TOOL_NAMES, EXTERNAL_CONTROL_TOOL_NAME],
   });
   // 路由版 ask(fork routeAsk 同构):无条件摘除后按接缝+归因双在场回注册——旧制锚由 teammate-face.test 钉住
   face.unregister('ask_question');

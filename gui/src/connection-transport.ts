@@ -1,6 +1,6 @@
 import type { SessionEvent } from '../../src/types';
 import { LruMap } from './lru-map';
-import type { ConnectionState, ConfigChangedInfo, WsFrame, GuiApprovalReq, GuiAskReq, GuiPlanApprovalReq, ExposeSnapshotMsg } from './connection-types';
+import type { ConnectionState, ConfigChangedInfo, WsFrame, GuiApprovalReq, GuiAskReq, GuiPlanApprovalReq, ExposeSnapshotMsg, SurfaceRpcFrameMsg } from './connection-types';
 
 /** WS 传输状态机（D32 批A′ 拆分自 connection.ts）：连接/退避重连/代次失效/单调 seq 过滤/挂起帧
  *  去重分发——RPC 面仅消费 state/generation/lastSeqBySession/currentSocket/close 五面；事件流、挂起
@@ -25,6 +25,7 @@ interface TransportCallbacks {
    *  接管/链接面变更）时回调一次——上层据此显示「链接已在其他设备打开/已失效」；传输面收到 4001
    *  即入 closed 终态（不再退避重连——旧身份重连必 401 循环无意义） */
   onSuperseded?(): void;
+  onSurfaceRpc?(frame: SurfaceRpcFrameMsg): void | Promise<void>;
   onStateChange?(next: ConnectionState): void;
 }
 
@@ -139,6 +140,32 @@ function deliverPending(sessionId: string, pid: string, req: unknown, kind: 'app
 /** 事件/挂起帧处理单点（P1 Task 7 自 onmessage 抽出——batch 解包循环逐帧复用同一条通道）：
  *  挂起帧 pid 去重回调；事件帧过 deliver 单调 seq 过滤；其余形态忽略 */
 function handleEventFrame(frame: WsFrame): void {
+  if (frame.kind === 'surface-rpc') {
+    if (
+      typeof frame.requestId === 'string' && frame.requestId !== ''
+      && typeof frame.sessionId === 'string' && frame.sessionId !== ''
+      && typeof frame.surfaceId === 'string' && frame.surfaceId !== ''
+      && typeof frame.callFunction === 'object' && frame.callFunction !== null && !Array.isArray(frame.callFunction)
+      && typeof frame.timeoutMs === 'number'
+    ) {
+      const cf = frame.callFunction as { '@call'?: unknown; catalogId?: unknown; args?: unknown };
+      if (typeof cf['@call'] === 'string' && typeof cf.args === 'object' && cf.args !== null && !Array.isArray(cf.args)) {
+        void Promise.resolve(cb.onSurfaceRpc?.({
+          kind: 'surface-rpc',
+          requestId: frame.requestId,
+          sessionId: frame.sessionId,
+          surfaceId: frame.surfaceId,
+          callFunction: {
+            '@call': cf['@call'],
+            ...(typeof cf.catalogId === 'string' ? { catalogId: cf.catalogId } : {}),
+            args: cf.args as Record<string, unknown>,
+          },
+          timeoutMs: frame.timeoutMs,
+        })).catch(() => {});
+      }
+    }
+    return;
+  }
   // G4 审批/问询挂起帧 + 阶段三 plan-approval 挂起帧：无 seq——pid 去重后回调（寻址键=帧顶层 pid）
   if (frame.kind === 'approval' || frame.kind === 'ask' || frame.kind === 'plan-approval') {
     if (typeof frame.sessionId !== 'string' || frame.sessionId.length === 0) return;

@@ -13,7 +13,7 @@ function mount(over?: { tabs?: TabInstance[]; recentClosed?: ClosedTab[] }) {
   const onCloseTab = vi.fn();
   const onReopen = vi.fn();
   const onDone = vi.fn();
-  render(
+  const view = render(
     <TabSearchPop
       tabs={over?.tabs ?? [tab('u1', 'alpha.ts'), tab('u2', 'beta.ts')]}
       activeUid="u1"
@@ -24,7 +24,7 @@ function mount(over?: { tabs?: TabInstance[]; recentClosed?: ClosedTab[] }) {
       onDone={onDone}
     />,
   );
-  return { onSelect, onCloseTab, onReopen, onDone, input: screen.getByRole('textbox') as HTMLInputElement };
+  return { onSelect, onCloseTab, onReopen, onDone, unmount: view.unmount, input: screen.getByRole('textbox') as HTMLInputElement };
 }
 
 describe('TabSearchPop(标签页搜索)', () => {
@@ -52,6 +52,32 @@ describe('TabSearchPop(标签页搜索)', () => {
     fireEvent.keyDown(input, { key: 'Enter' }); // 最近关闭第一条
     expect(onReopen).toHaveBeenCalledWith(0);
     expect(onDone).toHaveBeenCalledTimes(2);
+  });
+
+  it('排除新标签页:打开中与最近关闭的新标签页均不进搜索列表,其余页签索引不漂移', () => {
+    const newTab = (uid: string, createdAt = 1_500): TabInstance => ({ uid, type: 'newtab', params: { nonce: uid }, createdAt });
+    const closedNewTab: ClosedTab = { type: 'newtab', params: { nonce: 'c-nt' }, closedAt: 2_500, createdAt: 1_200 };
+    const first = mount({
+      tabs: [tab('u1', 'alpha.ts'), newTab('nt1'), tab('u2', 'beta.ts')],
+      recentClosed: [closed('gone-one.ts'), closedNewTab, closed('gone-two.ts')],
+    });
+    expect(document.querySelectorAll('.sx-tabsearch-row')).toHaveLength(4); // 2 打开 + 2 关闭
+    expect(document.querySelector('.sx-tabsearch-body')!.textContent).not.toContain('New tab');
+    expect(document.querySelector('.sx-tabsearch-body')!.textContent).not.toContain('新标签页');
+    // 键盘索引按过滤后的行计算:第 4 行=最近关闭 gone-two.ts,重开索引仍是原始 2(跳过了 newtab 占位 1)
+    fireEvent.keyDown(first.input, { key: 'ArrowDown' });
+    fireEvent.keyDown(first.input, { key: 'ArrowDown' });
+    fireEvent.keyDown(first.input, { key: 'ArrowDown' });
+    fireEvent.keyDown(first.input, { key: 'Enter' });
+    expect(first.onReopen).toHaveBeenCalledWith(2);
+    first.unmount();
+    // 最近关闭过滤掉新标签页后条目仍是原始 index 1
+    const second = mount({ tabs: [], recentClosed: [closedNewTab, closed('gone.ts')] });
+    fireEvent.click(screen.getByRole('tab', { name: /Recently closed/ }));
+    const row = document.querySelector('.sx-tabsearch-row')!;
+    expect(row.textContent).toContain('gone.ts');
+    fireEvent.click(row);
+    expect(second.onReopen).toHaveBeenCalledWith(1);
   });
 
   it('过滤无命中显示空态;Esc 收口', () => {

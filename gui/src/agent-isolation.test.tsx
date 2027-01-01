@@ -28,6 +28,8 @@ describe('4A-5 subagent isolation', () => {
     expect(shouldBumpRecentVersion({ type: 'done', ts: 2 })).toBe(true);
     expect(shouldBumpRecentVersion({ type: 'model-start', ts: 3, payload: { subagent: 'w1' } })).toBe(false);
     expect(shouldBumpRecentVersion({ type: 'done', ts: 4, payload: { subagent: 'w1' } })).toBe(false);
+    expect(shouldBumpRecentVersion({ type: 'error', ts: 6 })).toBe(true);
+    expect(shouldBumpRecentVersion({ type: 'error', ts: 7, payload: { subagent: 'w1' } })).toBe(false);
     expect(shouldBumpRecentVersion({ type: 'token', ts: 5 })).toBe(false);
   });
 

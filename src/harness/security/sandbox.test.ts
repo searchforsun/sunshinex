@@ -9,8 +9,13 @@ import {
   findWindowsBash,
   findWindowsPowerShell,
   isWslBashLauncherDir,
+  createShellOutputDecoder,
+  decodeShellOutput,
   resolveShell,
   resolveShellFor,
+  shellCandidates,
+  shellCandidateExists,
+  shellCommandFor,
   sshProxyHelper,
   windowsBashCandidates,
   windowsPowerShellCandidates,
@@ -120,10 +125,20 @@ test('resolveShell 决议序：win32 逐级回落 git-bash → powershell → co
   assert.deepEqual(resolveShellFor('win32', base, () => false), { file: cmdExe, args: ['/c'], source: 'comspec' });
   assert.deepEqual(resolveShellFor('win32', { PATH: '' }, () => false), { file: 'cmd.exe', args: ['/c'], source: 'comspec' });
 
-  // ⑤ 逃生口最高：override 命中时不再探测任何候选
+  // ⑤ 逃生口最高：override 命中时不再探测任何候选；参数前缀随可执行文件方言定（PS/cmd/posix）
   assert.deepEqual(resolveShellFor('win32', { SUNSHINEX_SHELL: '/custom/sh', PATH: '' }, () => true), {
     file: '/custom/sh',
     args: ['-c'],
+    source: 'override',
+  });
+  assert.deepEqual(resolveShellFor('win32', { SUNSHINEX_SHELL: pwshExe, PATH: '' }, () => true), {
+    file: pwshExe,
+    args: ['-NoProfile', '-Command'],
+    source: 'override',
+  });
+  assert.deepEqual(resolveShellFor('win32', { SUNSHINEX_SHELL: cmdExe, PATH: '' }, () => true), {
+    file: cmdExe,
+    args: ['/c'],
     source: 'override',
   });
 
@@ -202,6 +217,32 @@ test('Windows Git Bash 发现：WSL 启动器在 PATH 上也不得选中（装�
   );
   assert.equal(resolved.file, psExe, 'WSL 启动器不参与决议');
   assert.equal(resolved.source, 'powershell');
+});
+
+test('PowerShell 执行前导与输出解码：UTF-8/PlainText 前导；解析期 GBK+ANSI 输出回落可读', () => {
+  const ps = path.join(path.sep, 'tools', 'pwsh.exe');
+  const command = shellCommandFor(ps, "Write-Output '中文'");
+  assert.ok(command.includes("$PSStyle.OutputRendering = 'PlainText'"), 'PS7 关闭 ANSI 着色');
+  assert.ok(command.includes('[Console]::OutputEncoding = [System.Text.Encoding]::UTF8'), '输出编码钉 UTF-8');
+  assert.ok(command.endsWith("\nWrite-Output '中文'"), '用户命令独占下一行（解析错误行号/片段不被前导污染）');
+  assert.equal(shellCommandFor('/bin/bash', 'echo hi'), 'echo hi', 'POSIX shell 不注入前导');
+
+  // 运行期 UTF-8 中文原样解码
+  assert.equal(decodeShellOutput(Buffer.from('中文输出', 'utf8'), ps), '中文输出');
+  // 解析错误在前导执行前产生：stderr 为 GBK 字节 + PS7 ANSI 色码 → GB18030 回落并剥转义
+  const gbkAnsi = Buffer.from('1b5b33313b316d5061727365724572726f723a201b5b306d0d0ad6d0cec4b4edcef3', 'hex');
+  assert.equal(decodeShellOutput(gbkAnsi, ps), 'ParserError: \r\n中文错误');
+  // 流式解码：首个非 ASCII 分片判定编码；UTF-8 跨分片续解
+  const gbkStream = createShellOutputDecoder(ps);
+  assert.equal(
+    gbkStream(Buffer.from('ParserError: \r\n', 'ascii')) + gbkStream(Buffer.from('d6d0cec4', 'hex')),
+    'ParserError: \r\n中文',
+  );
+  const utf8Stream = createShellOutputDecoder(ps);
+  const bytes = Buffer.from('中文', 'utf8');
+  assert.equal(utf8Stream(bytes.subarray(0, 2)) + utf8Stream(bytes.subarray(2)), '中文');
+  // cmd 输出同样回落 GBK；POSIX 不剥色码不改写
+  assert.equal(decodeShellOutput(Buffer.from('d6d0cec4', 'hex'), 'C:/Windows/System32/cmd.exe'), '中文');
 });
 
 test('Windows Git Bash 发现：安装根与 PATH 反推（纯逻辑，跨平台可断言）', () => {
@@ -542,4 +583,19 @@ test('sshProxyHelper：win32 mingw64/bin 反推两级界——git.exe 同目录�
     sshProxyHelper('win32', { PATH: deep }, (p) => p === path.join(deep, 'git.exe') || p === path.join(grand, 'mingw64', 'bin', 'connect.exe'), 1),
     { command: 'connect -H 127.0.0.1:1 %h %p' },
   );
+});
+
+
+test('shellCandidates：WindowsApps pwsh 别名（重解析点）可入选且 pwsh 先于 powershell', () => {
+  const localAppData = path.join(path.sep, 'users', 'u', 'AppData', 'Local');
+  const pwshAlias = path.join(localAppData, 'Microsoft', 'WindowsApps', 'pwsh.exe');
+  const inBoxPs = path.join(path.sep, 'Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const env = { PATH: '', LOCALAPPDATA: localAppData, SystemRoot: path.join(path.sep, 'Windows') };
+  // 应用执行别名 stat 失败但 lstat 为链接：shellCandidateExists 认链接；此处用注入 exists 直接验候选序/去重
+  const exists = (p: string): boolean => p === pwshAlias || p === inBoxPs;
+  const out = shellCandidates('win32', env, exists);
+  assert.equal(out[0], pwshAlias, 'pwsh 别名排在最前');
+  assert.ok(out.includes(inBoxPs), 'powershell 5.1 同在候选');
+  assert.equal(new Set(out.map((p) => p.toLowerCase())).size, out.length, '大小写不敏感去重');
+  assert.equal(shellCandidateExists(path.join(path.sep, 'no-such-shell-xyz')), false);
 });

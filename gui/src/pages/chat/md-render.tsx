@@ -1,6 +1,8 @@
-import { memo, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, memo, cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { EMPTY_STREAM_FADE, fadeSegmentsForRange, nextStreamFadeState, renderFadedText, streamClock, useStreamFadeState, wrapRangeText } from '../../stream-fade';
+import type { StreamFadeChunk, StreamFadeSegment, StreamFadeState } from '../../stream-fade';
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
 import { LruMap } from '../../lru-map';
 import { Check, Copy, Maximize2, Square, WrapText, X } from 'lucide-react';
@@ -25,7 +27,17 @@ import { useCopyFeedback } from '../../use-copy-feedback';
 import { TipButton } from './RunFooter';
 import { ImageLightbox } from '../../ImageLightbox';
 import { PENDING_IMAGE_SRC } from './stream-md';
-import { EntityLinkChip, parseEntityHref } from '../../components/entity-ref';
+import { EntityLinkChip, isRawEntityTargetLabel, parseEntityHref, rawLinkFallbackLabel } from '../../components/entity-ref';
+import { SurfaceLoading } from '../../surfaces/render/SurfaceLoading';
+import {
+  MdBlockDraftContext,
+  MdBlockScopeContext,
+  registerBlockRenderer,
+  resolveBlockRenderer,
+  type FenceInfo,
+  type MdBlockRenderProps,
+  type MdBlockStreaming,
+} from './md-blocks';
 
 /** md 渲染插件单点(「数学公式没有渲染」+「特殊显示未渲染」):
  *  remark:gfm+math;rehype:raw(行内 HTML 如 <u>)+mark(==高亮==,自写文本切分;~下标~^上标^与 GFM 单波浪删除线语法冲突,不收录)+
@@ -141,19 +153,220 @@ function toJsxOpts(components: Components): Parameters<typeof toJsxRuntime>[1] {
   return opts;
 }
 
+/** 正文流式渐显的 markdown 遍历层（时间片/span 内核在 src/stream-fade.tsx，与输入框建议共用）：
+ *  仅 Mermaid/图片跳过；代码块经 React 高亮节点分段渲染同款渐显（同 <code> DOM 不重建 innerHTML，
+ *  消块闪）；span 重挂按绝对起点续播相位（markdown 闭合/列表松散化/高亮重分词不归零重闪）。 */
+const STREAM_FADE_SKIP_TAGS = new Set([
+  'script', 'style', 'svg', 'math', 'semantics', 'annotation', 'mrow', 'mi', 'mo', 'mn', 'ms',
+  'mtext', 'mspace', 'msqrt', 'mroot', 'mstyle', 'mpadded', 'mphantom', 'mfenced', 'menclose',
+  'mtable', 'mtr', 'mtd', 'msub', 'msup', 'msubsup', 'munder', 'mover', 'munderover', 'mmultiscripts', 'mprescripts', 'none',
+]);
+/** 流式渐显穿透面：表格/链接/代码围栏组件映射函数（children 或 code prop 继续向下包 span） */
+const STREAM_FADE_PASS_TYPES = new WeakSet<object>();
+const STREAM_FADE_PRE_TYPES = new WeakSet<object>();
+function isSkippedStreamElement(el: ReactElement): boolean {
+  if (el.type === Fragment) return false;
+  if (typeof el.type !== 'string' && STREAM_FADE_PASS_TYPES.has(el.type as object)) return false; // 表格/链接纳入正文整体渐显
+  if (typeof el.type !== 'string') return true; // MermaidBlock/MdImage 等重件跳过
+  if (STREAM_FADE_SKIP_TAGS.has(el.type)) return true;
+  const cn = (el.props as { className?: unknown }).className;
+  return typeof cn === 'string' && cn.includes('katex');
+}
+interface FenceStreamInfo extends FenceInfo {
+  streaming: MdBlockStreaming;
+}
+
+/** 从 pre>code 提取语言与净代码（剥离围栏尾换行）。 */
+function baseFenceInfo(props: { children?: ReactNode }): FenceInfo {
+  const child = Array.isArray(props.children) ? props.children[0] : props.children;
+  const el = child as { props?: { className?: string; children?: unknown } } | null;
+  const cls = el?.props?.className ?? '';
+  const raw = el?.props?.children;
+  const code = (typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.map(String).join('') : String(raw ?? '')).replace(/\r\n?/g, '\n').replace(/\n$/, '');
+  const m = /language-([\w-]+)/.exec(cls);
+  return { code, ...(m?.[1] !== undefined ? { lang: m[1] } : {}) };
+}
+
+function fenceStreamInfo(props: { children?: ReactNode }): FenceStreamInfo {
+  const info = baseFenceInfo(props);
+  return { ...info, streaming: resolveBlockRenderer(info)?.streaming ?? 'fade' };
+}
+function streamPreInfo(el: ReactElement): FenceStreamInfo | undefined {
+  if (typeof el.type === 'string' || !STREAM_FADE_PRE_TYPES.has(el.type as object)) return undefined;
+  return fenceStreamInfo(el.props as { children?: ReactNode });
+}
+const STREAM_WS_ONLY = /^\s+$/;
+function isStreamTextSkipped(text: string): boolean {
+  return text === '' || STREAM_WS_ONLY.test(text);
+}
+function collectStreamText(node: ReactNode, out: string[]): void {
+  if (typeof node === 'string') { if (!isStreamTextSkipped(node)) out.push(node); return; }
+  if (typeof node === 'number') { out.push(String(node)); return; }
+  if (Array.isArray(node)) { for (const c of node) collectStreamText(c, out); return; }
+  if (!isValidElement(node)) return;
+  if (node.type === Fragment) { collectStreamText((node.props as { children?: ReactNode }).children, out); return; }
+  const pre = streamPreInfo(node);
+  if (pre !== undefined) {
+    if (pre.streaming === 'fade' && pre.code.length > 0) out.push(pre.code);
+    return;
+  }
+  if (isSkippedStreamElement(node)) return;
+  collectStreamText((node.props as { children?: ReactNode }).children, out);
+}
+interface HighlightNode { cls: string | null; children: Array<HighlightNode | string> }
+/** hljs 输出仅由转义文本与 span 嵌套构成：解析为只读树供 React 稳定渲染（同 code DOM 不重建 innerHTML） */
+function decodeHtmlEntity(name: string): string | null {
+  if (name.startsWith('#')) {
+    const hex = name[1] === 'x' || name[1] === 'X';
+    const n = parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10);
+    if (!Number.isFinite(n) || n <= 0 || n > 0x10ffff) return null;
+    try {
+      return String.fromCodePoint(n);
+    } catch {
+      return null;
+    }
+  }
+  if (name === 'amp') return '&';
+  if (name === 'lt') return '<';
+  if (name === 'gt') return '>';
+  if (name === 'quot') return '"';
+  if (name === 'apos') return "'";
+  if (name === 'nbsp') return '\u00a0';
+  return null;
+}
+function parseHighlightHtml(html: string): { nodes: Array<HighlightNode | string>; length: number } | null {
+  const root: Array<HighlightNode | string> = [];
+  const stack: Array<{ parent: Array<HighlightNode | string> }> = [];
+  let current = root;
+  let off = 0;
+  let pos = 0;
+  const pushText = (raw: string): void => {
+    if (raw === '') return;
+    let text = '';
+    let i = 0;
+    while (i < raw.length) {
+      const amp = raw.indexOf('&', i);
+      if (amp < 0) {
+        text += raw.slice(i);
+        break;
+      }
+      text += raw.slice(i, amp);
+      const semi = raw.indexOf(';', amp);
+      if (semi > amp && semi - amp <= 12) {
+        const decoded = decodeHtmlEntity(raw.slice(amp + 1, semi));
+        if (decoded !== null) {
+          text += decoded;
+          i = semi + 1;
+          continue;
+        }
+      }
+      text += '&';
+      i = amp + 1;
+    }
+    if (text === '') return;
+    current.push(text);
+    off += text.length;
+  };
+  while (pos < html.length) {
+    const lt = html.indexOf('<', pos);
+    if (lt < 0) {
+      pushText(html.slice(pos));
+      break;
+    }
+    if (lt > pos) pushText(html.slice(pos, lt));
+    const gt = html.indexOf('>', lt);
+    if (gt < 0) return null;
+    const tag = html.slice(lt + 1, gt);
+    if (tag === '/span') {
+      const top = stack.pop();
+      if (top === undefined) return null;
+      current = top.parent;
+    } else {
+      const m = /^span(?:\s+class="([^"]*)")?\s*$/.exec(tag);
+      if (m === null) return null;
+      const node: HighlightNode = { cls: m[1] ?? null, children: [] };
+      current.push(node);
+      stack.push({ parent: current });
+      current = node.children;
+    }
+    pos = gt + 1;
+  }
+  if (stack.length > 0) return null;
+  return { nodes: root, length: off };
+}
+/** 高亮树渲染：span 键按字符起始偏移稳定（追加只增尾，旧节点/渐显 span 不重挂） */
+function renderHighlightNodes(nodes: readonly (HighlightNode | string)[], state: { off: number }, segments: readonly StreamFadeSegment[]): ReactNode[] {
+  const out: ReactNode[] = [];
+  for (const node of nodes) {
+    if (typeof node === 'string') {
+      const at = state.off;
+      state.off += node.length;
+      out.push(...renderFadedText(node, at, segments));
+      continue;
+    }
+    const start = state.off;
+    const children = renderHighlightNodes(node.children, state, segments);
+    if (children.length === 0) continue;
+    out.push(<span key={`h-${start}`} className={node.cls ?? undefined}>{children}</span>);
+  }
+  return out;
+}
+function wrapStreamText(node: ReactNode, ctx: { cursor: number; chunks: readonly StreamFadeChunk[]; now: number }): ReactNode {
+  if (typeof node === 'string' || typeof node === 'number') {
+    const text = String(node);
+    if (typeof node === 'string' && isStreamTextSkipped(text)) return node; // 结构空白节点不参与偏移（表格增行重排空白不击穿旧块）
+    const at = ctx.cursor;
+    ctx.cursor += text.length;
+    if (text.length === 0) return node;
+    return wrapRangeText(text, at, ctx.chunks, ctx.now);
+  }
+  if (Array.isArray(node)) return node.map((c) => wrapStreamText(c, ctx));
+  if (!isValidElement(node)) return node;
+  if (node.type === Fragment) {
+    return cloneElement(node as ReactElement<{ children?: ReactNode }>, undefined, wrapStreamText((node.props as { children?: ReactNode }).children, ctx));
+  }
+  const pre = streamPreInfo(node);
+  if (pre !== undefined) {
+    if (pre.streaming !== 'fade' || pre.code.length === 0) return node;
+    const at = ctx.cursor;
+    ctx.cursor += pre.code.length;
+    const segments = fadeSegmentsForRange(at, pre.code.length, ctx.chunks, ctx.now);
+    if (segments.length === 0) return node;
+    return cloneElement(node as ReactElement<{ streamFade?: readonly StreamFadeSegment[] }>, { streamFade: segments });
+  }
+  if (isSkippedStreamElement(node)) return node;
+  return cloneElement(node as ReactElement<{ children?: ReactNode }>, undefined, wrapStreamText((node.props as { children?: ReactNode }).children, ctx));
+}
+/** 流式尾部时间片渐显包装（纯函数直测）：按片聚合、旧块冻结、过期释放 */
+export function wrapStreamFade(node: ReactNode, prev: StreamFadeState = EMPTY_STREAM_FADE, now: number = streamClock()): { node: ReactNode; next: StreamFadeState } {
+  const parts: string[] = [];
+  collectStreamText(node, parts);
+  const text = parts.join('');
+  const next = nextStreamFadeState(prev, text, now);
+  if (next.chunks.length === 0) return { node, next };
+  return { node: wrapStreamText(node, { cursor: 0, chunks: next.chunks, now }), next };
+}
+
 /** 缓存版 Markdown 组件(Chat 转录热路径消费):memo 按 md+components,流式增量只重渲尾块;
- *  draft=true(流式尾块)绕缓存——逐批新串不进窗口,但 processor 单例仍省装配 */
+ *  draft=true(流式块)绕缓存——逐批新串不进窗口,但 processor 单例仍省装配;尾段追加平滑淡入;
+ *  淡入结束后自动清掉 span 回落普通文本（块完成后不积留合成层） */
 export const MarkdownCached = memo(function MarkdownCached({ md, components, draft = false }: { md: string; components: Components; draft?: boolean }): JSX.Element {
+  const rendered = md === ''
+    ? null
+    : toJsxRuntime(
+      (draft ? mdProcessor.runSync(mdProcessor.parse(normalizeMarkdownLinkPaths(md))) : hastOf(md)) as Parameters<typeof toJsxRuntime>[0],
+      toJsxOpts(components),
+    );
+  const body = useStreamFadeState(draft && md !== '', (prev, now) => wrapStreamFade(rendered, prev, now));
   if (md === '') return <></>;
-  const tree = draft ? mdProcessor.runSync(mdProcessor.parse(normalizeMarkdownLinkPaths(md))) : hastOf(md);
-  return <>{toJsxRuntime(tree as Parameters<typeof toJsxRuntime>[0], toJsxOpts(components))}</>;
+  return <>{draft ? body : rendered}</>;
 });
 
 /** md 渲染域（D32 批C-5 拆分自 Chat.tsx）：链接放行/无链接组件面单例/文件 token 显形名/
  *  用户气泡与通用 md 组件工厂/代码块卡/Mermaid 容器（lightbox 缩放平移）。Files 页与
  *  chat/EntryViews 经 Chat 原路径再导出消费。行为零变化（Chat.test/files.test 为锚）。 */
 
-/** G14.124 文件链接放行:react-markdown 缺省 urlTransform 剥非 web 协议(C:/… 全灭)——
+/** G14.124 文件链接放行:react-markdown 缺省 urlTransform 剥非 web 协议(C:/... 全灭)——
  *  md 链接口径要求 href 原样抵达 a 覆写(file 链接渲染为 span 不产 <a href>,无注入面) */
 export const keepUrl = (url: string): string => url;
 
@@ -167,7 +380,7 @@ function tokenDisplayName(p: string): string {
 }
 
 /** 百分号编码还原(「中文渲染有问题」):CommonMark 归一把非 ASCII 的
- *  链接 href 落成 percent-encoded(中文文件名全中招,%E5%90%AF… 直出给用户,文件打开也必
+ *  链接 href 落成 percent-encoded(中文文件名全中招,%E5%90%AF... 直出给用户,文件打开也必
  *  404)——显示与打开口径按段安全解码,非法序列(字面量 % 等)原样保留;分隔符原位保留 */
 export function safeDecodeHref(p: string): string {
   return p.replace(/[^/\\]+/g, (s) => {
@@ -182,6 +395,8 @@ export function safeDecodeHref(p: string): string {
 /** 目录判定上下文(Chat 注入会话级解析:记账表/工作区索引的尾斜杠内部标记):md 链接面据此把
  *  目录 href 渲染成黄目录;缺省恒 false=文件口径(Files 预览/代理转录无会话索引,回落文件面) */
 export const DirResolverContext = createContext<(p: string) => boolean>(() => false);
+/** 未闭合 mermaid 围栏草稿态（仅尾块 Provider=true；完成块/静态面缺省 false） */
+export const MermaidDraftContext = createContext(false);
 
 /** 目录判定便捷 hook(md 工厂消费面):取上下文解析器(引用恒稳,memo 不破) */
 export function useDirResolver(): (p: string) => boolean {
@@ -190,7 +405,7 @@ export function useDirResolver(): (p: string) => boolean {
 
 /** 目录打开上下文(「正文点目录直接开左侧菜单对应目录并自动展开;目录不在
  *  左侧项目则按左上角配置的打开方式外开」):App 注入 openDirectoryPath(在册项目→左侧树定位
- *  展开;否则按 OPEN_DEFAULT_KEY 资源管理器/vscode… 外开)。null=宿主无目录面(代理转录等),
+ *  展开;否则按 OPEN_DEFAULT_KEY 资源管理器/vscode... 外开)。null=宿主无目录面(代理转录等),
  *  目录芯片回落 onOpenFile(file 签→目录探测回抛链) */
 export const DirOpenerContext = createContext<((p: string) => void) | null>(null);
 export function useDirOpener(): ((p: string) => void) | null {
@@ -346,9 +561,10 @@ function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: 
   // 实体芯片拦截：会话 .jsonl 绝对路径（含群聊 room.jsonl）及 session:/sunx:/channel:/
   // remote:/group:/subagent:/member:/team:/board:/bg: 协议优先渲染为带类型图标前缀的可点击实体
   // 芯片；普通文件（含 <dataDir>/tasks/<task_id>.log 任务日志——日志即普通文件）回落文件芯片
-  const entity = href !== '' ? parseEntityHref(href, { label: labelText }) : null;
+  const rawEntityLabel = labelText !== '' && isRawEntityTargetLabel(labelText, href);
+  const entity = href !== '' ? parseEntityHref(href, rawEntityLabel ? undefined : { label: labelText }) : null;
   if (entity !== null) {
-    return <EntityLinkChip entity={entity} label={labelText !== '' ? labelText : entity.label} />;
+    return <EntityLinkChip entity={entity} label={rawEntityLabel || labelText === '' ? entity.label : labelText} />;
   }
   const onOpenFile = props.onOpenDirectory !== undefined || props.isDir !== undefined ? (p: string): void => {
     // 目录分流:isDir 命中或尾斜杠(既定内部标记,与 openFileTab/拖拽载荷同口径)
@@ -377,6 +593,12 @@ function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: 
   // 行段锚(#L40-L57)不参与图标扩展名识别:label/tooltip 保留带锚全串,点击整串交给
   // openFileTab 拆分(path+line/lineEnd)
   const iconPath = decoded.replace(/#L\d+(?:-L?\d+)?$/i, '');
+  // 未知语义协议(非 web/实体/file/盘符)或裸协议字段：显示链接标签而非原始目标串
+  const unknownScheme = /^[a-z][a-z0-9+.-]{1,}:/.test(decoded) && !/^[a-z]:[\\/]/i.test(decoded) && !/^file:/i.test(decoded);
+  const rawFileLabel = labelText !== '' && isRawEntityTargetLabel(labelText, href);
+  const displayName = unknownScheme
+    ? (labelText !== '' && !rawFileLabel ? labelText : (rawLinkFallbackLabel(decoded) || t('link', '链接')))
+    : tokenDisplayName(decoded);
   return (
     <span
       role="button"
@@ -395,7 +617,7 @@ function MdLinkA(props: { href?: string; children?: ReactNode; onOpenFile?: (p: 
       }}
     >
       <FileIcon path={iconPath} folder={props.isDir?.(decoded)} />
-      <span className="file-link-name">{tokenDisplayName(decoded)}</span>
+      <span className="file-link-name">{displayName}</span>
     </span>
   );
 }
@@ -533,11 +755,20 @@ function MdTable({ children }: { children?: ReactNode }): JSX.Element {
 }
 
 type MdComponentsOpts = {
-  /** 围栏未闭合:mermaid 流式 live 试渲(节流成图随流生长,失败保留上一帧成图/无帧中性占位) */
-  mermaidDraft?: boolean;
   /** 目录打开面:目录芯片(isDir/尾斜杠)点它 → 左侧树定位展开/区外按打开方式外开 */
   onOpenDirectory?: (p: string) => void;
 };
+
+/** 懒加载嵌入块错误边界:chunk 加载/渲染失败时回落源码（不把异常冒泡到应用级边界） */
+class BlockRenderBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 /** G14.125 md 组件面工厂(导出——Files 页 md 预览复用,传各自 onOpenFile):pre 分流
  *  (mermaid 围栏→Mermaid 懒加载/失败回落,其余围栏→CodeBlock hljs+头部)+ table 横滚 +
@@ -549,30 +780,47 @@ export function buildMdComponents(
   isDir?: (p: string) => boolean,
   opts?: MdComponentsOpts,
 ): Record<string, (props: { children?: ReactNode }) => JSX.Element> {
+  const tableComponent = (props: { children?: ReactNode }): JSX.Element => <MdTable>{props.children}</MdTable>;
+  STREAM_FADE_PASS_TYPES.add(tableComponent);
+  const aComponent = (props: { children?: ReactNode; href?: string }): JSX.Element => (
+    <MdLinkA href={props.href} onOpenFile={onOpenFile} isDir={isDir} onOpenDirectory={opts?.onOpenDirectory}>{props.children}</MdLinkA>
+  );
+  STREAM_FADE_PASS_TYPES.add(aComponent);
+  const preComponent = (props: { children?: ReactNode; streamFade?: readonly StreamFadeSegment[]; node?: { position?: { start?: { offset?: number } } } }): JSX.Element => {
+    const draft = useContext(MdBlockDraftContext);
+    const scope = useContext(MdBlockScopeContext);
+    const info = baseFenceInfo(props);
+    const renderer = resolveBlockRenderer(info);
+    if (renderer === undefined) {
+      return <CodeBlock code={info.code} lang={info.lang} streamFade={props.streamFade} />;
+    }
+    const blockKey = `${scope.entryKey}:p${(scope.offsetBase ?? 0) + (props.node?.position?.start?.offset ?? 0)}`;
+    const Block = renderer.Component;
+    const fallback = (
+      <div className="sx-md-block-fallback">
+        <div className="sx-md-block-error" role="alert">{t('Unable to load this block.', '无法加载此区块。')}</div>
+        <CodeBlock code={info.code} lang={info.lang} />
+      </div>
+    );
+    return (
+      <BlockRenderBoundary key={blockKey} fallback={fallback}>
+        <Suspense fallback={<SurfaceLoading />}>
+          <Block info={info} draft={draft} blockKey={blockKey} />
+        </Suspense>
+      </BlockRenderBoundary>
+    );
+  };
+  STREAM_FADE_PRE_TYPES.add(preComponent);
   return {
-    pre(props: { children?: ReactNode }) {
-      const child = Array.isArray(props.children) ? props.children[0] : props.children;
-      const el = child as { props?: { className?: string; children?: unknown } } | null;
-      const cls = el?.props?.className ?? '';
-      const raw = el?.props?.children;
-      // react-markdown 保留围栏末行换行(value 尾随 \n)——剥掉一个尾换行,复制面/高亮面拿净代码
-      const code = (typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.map(String).join('') : String(raw ?? '')).replace(/\r\n?/g, '\n').replace(/\n$/, '');
-      if (cls.includes('language-mermaid')) return <MermaidBlock chart={code} draft={opts?.mermaidDraft === true} />;
-      const m = /language-([\w-]+)/.exec(cls);
-      return <CodeBlock code={code} lang={m?.[1]} />;
-    },
-    table(props: { children?: ReactNode }) {
-      return <MdTable>{props.children}</MdTable>;
-    },
+    pre: preComponent,
+    table: tableComponent,
     // 正文支持显示图片:web/data 直通;工作区路径经 MdImageContext 解析为
     // dataURL(合理尺寸上限+点击开灯箱预览;解析失败回落文件 chip)
     img(props: { src?: string; alt?: string; children?: ReactNode }) {
       return <MdImage src={props.src ?? ''} alt={props.alt ?? ''} onOpenFile={onOpenFile} />;
     },
     // G14.124 md 原生超链接 → 文件引用(web 链接新窗系统默认浏览器)——渲染单件 MdLinkA
-    a(props: { href?: string; children?: ReactNode }) {
-      return <MdLinkA href={props.href} onOpenFile={onOpenFile} isDir={isDir} onOpenDirectory={opts?.onOpenDirectory}>{props.children}</MdLinkA>;
-    },
+    a: aComponent,
   };
 }
 
@@ -589,7 +837,7 @@ export const CODE_PREVIEW_LINES = 80;
  *  流式增量帧仅末块重算。
  *  4C-2:>阈值行且未手动展开 ⇒ 截断发生在高亮入参侧(非 DOM 裁剪)——流式跨阈值帧从上一帧
  *  全量(≤300 行)直接落预览,不存在「先挂全量再收」的中间帧;折叠条置 pre 尾(.code-foot)。 */
-export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string; lang?: string }): JSX.Element {
+export const CodeBlock = memo(function CodeBlock({ code, lang, streamFade }: { code: string; lang?: string; streamFade?: readonly StreamFadeSegment[] }): JSX.Element {
   // G14.205 自动换行切换:默认横向滚动,开启后 pre-wrap 纵向排布(无横向滚动条)
   const [wrap, setWrap] = useState(false);
   // 4C-2 折叠态(块实例私有,重挂复位):false=未手动展开(>阈值行时吃预览截断)
@@ -597,12 +845,23 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewWrap, setPreviewWrap] = useState(false);
   const { status, copy } = useCopyFeedback();
+  /** 流式过的块走 React 代码节点（同 <code> DOM 不重建 innerHTML；消逐批 innerHTML 重建闪） */
+  const streamedRef = useRef(false);
+  if (streamFade !== undefined) streamedRef.current = true;
+  const reactCode = streamedRef.current;
   const lines = useMemo(() => code.split('\n'), [code]);
   const collapsed = lines.length > CODE_COLLAPSE_THRESHOLD && !expanded;
-  const html = useMemo(
-    () => highlightFence(collapsed ? lines.slice(0, CODE_PREVIEW_LINES).join('\n') : code, lang),
-    [collapsed, lines, code, lang],
-  );
+  const visibleCode = collapsed ? lines.slice(0, CODE_PREVIEW_LINES).join('\n') : code;
+  const highlighted = useMemo(() => highlightFence(visibleCode, lang), [visibleCode, lang]);
+  const parsed = useMemo(() => (reactCode ? parseHighlightHtml(highlighted) : null), [reactCode, highlighted]);
+  const fadeKey = streamFade === undefined ? '' : streamFade.map((s) => `${s.key}:${s.start}:${s.end}`).join('|');
+  const codeNodes = useMemo((): ReactNode[] | null => {
+    if (!reactCode) return null;
+    const segments = streamFade ?? [];
+    if (parsed !== null && parsed.length === visibleCode.length) return renderHighlightNodes(parsed.nodes, { off: 0 }, segments);
+    return renderFadedText(visibleCode, 0, segments);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fadeKey 覆盖 streamFade 区间变化
+  }, [reactCode, parsed, visibleCode, fadeKey]);
   return (
     <div className="code-block">
       <div className="code-head">
@@ -632,7 +891,9 @@ export const CodeBlock = memo(function CodeBlock({ code, lang }: { code: string;
         </span>
       </div>
       <pre className={wrap ? 'wrap' : undefined}>
-        <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
+        {codeNodes !== null
+          ? <code className="hljs">{codeNodes}</code>
+          : <code className="hljs" dangerouslySetInnerHTML={{ __html: highlighted }} />}
       </pre>
       {lines.length > CODE_COLLAPSE_THRESHOLD && (
         <button type="button" className="code-foot" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
@@ -894,3 +1155,16 @@ export function MermaidBlock({ chart, onNodeClick, draft = false }: { chart: str
     </div>
   );
 }
+
+/** Mermaid 注册项：draft 语义由 MermaidDraftContext 提供（未闭合围栏 live 试渲）。 */
+function MermaidFenceBlock({ info }: MdBlockRenderProps): JSX.Element {
+  const mermaidDraft = useContext(MermaidDraftContext);
+  return <MermaidBlock chart={info.code} draft={mermaidDraft} />;
+}
+
+registerBlockRenderer({
+  id: 'mermaid',
+  match: (i) => (i.lang ?? '').toLowerCase() === 'mermaid',
+  streaming: 'live',
+  Component: MermaidFenceBlock,
+});

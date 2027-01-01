@@ -48,9 +48,10 @@ export interface SunxTemplateEntry {
 
 export type SunxTemplateLang = 'en' | 'zh';
 
-/** 程序内置模板（批三,链底分发随 npm 包）：首枚「反向采访建席」——一次只问一个问题 → 大白话复述
- *  目标与流程 → 问清数据源/验收/禁止事项 → 固化 charter 与首条 schedule 建议。内置默认品性随当前
- *  界面语言（en/zh）返回对应文案（2026-12-25 用户裁定「写入默认品性识别当前语言」）；同 id 用户档
+/** 程序内置模板（批三,链底分发随 npm 包）：首枚「反向采访建席」——推进采访每步优先用
+ *  ask_question（2–5 选项+allowCustom 自由输入），一次只问一个问题 → 大白话复述目标与流程 →
+ *  问清数据源/验收/禁止事项 → 固化 charter 与首条 schedule 建议。内置默认品性随当前界面语言
+ *  （en/zh）返回对应文案（2026-12-25 用户裁定「写入默认品性识别当前语言」）；同 id 用户档
  *  （项目/全局）遮蔽本行。 */
 const BUILTIN_SUNX_TEMPLATES: Array<{
   id: string;
@@ -67,20 +68,20 @@ const BUILTIN_SUNX_TEMPLATES: Array<{
     },
     charter: {
       en: [
-        'Build the Sunx charter by interviewing the user — ask exactly ONE question per turn, wait for the answer, then continue. Never batch questions.',
+        'Build the Sunx charter by interviewing the user. Use the ask_question tool to advance the interview at every step: offer 2-5 concrete options and enable free-form input (allowCustom: true) so the user can pick an option or answer in their own words. Ask exactly ONE question per turn and wait for the answer before continuing; never batch questions. Fall back to a single concise plain-text question only if ask_question is unavailable.',
         '',
-        "1. Outcome. Ask what the Sunx should drive toward, in the user's own words.",
-        '2. Restate. Summarize the goal and the working flow back in plain language; have the user confirm or correct it.',
-        '3. Pin down, one question each: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
-        '4. Finalize. Write the charter from the answers, then propose the first scheduled task for user approval before creating anything.',
+        "1. Outcome. Use ask_question to ask what the Sunx should drive toward, in the user's own words.",
+        '2. Restate. Summarize the goal and the working flow back in plain language; call ask_question to have the user confirm or correct it.',
+        '3. Pin down, one question each via ask_question: data sources (what to read, where it lives), acceptance (how a run is judged done), and hard prohibitions (what must never happen).',
+        '4. Finalize. Write the charter from the answers, show the complete final charter to the user, and call ask_question for explicit confirmation. After the user confirms, tell the user to copy that exact charter text, open this Sunx\'s "Edit Sunx" dialog, paste it into the charter field, and save to overwrite the default charter; do not claim it changed before the user confirms it is saved. Then call ask_question to propose the first scheduled task and wait for approval before creating anything.',
       ].join('\n'),
       zh: [
-        '通过逐个向用户提问来建立 Sunx 品性——每轮只问一个问题，等用户回答后再继续，绝不一次抛出多个问题。',
+        '通过逐个向用户提问来建立 Sunx 品性。推进采访的每一步都使用 ask_question 工具：给出 2–5 个具体选项并开启自由输入（allowCustom: true），让用户既可点选也可用自己的话作答。每轮只问一个问题，等用户回答后再继续，绝不一次抛出多个问题。仅在 ask_question 不可用时，才退化为一句简洁的纯文本提问。',
         '',
-        '1. 目标。用用户自己的话询问这个 Sunx 要推动什么结果。',
-        '2. 复述。用大白话把目标和协作流程复述给用户，请其确认或纠正。',
-        '3. 逐项问清（每次只问一个）：数据源（读什么、在哪里）、验收标准（怎样算完成）、硬性禁止事项（绝不能发生什么）。',
-        '4. 定稿。根据回答写出品性章程，然后在创建任何内容之前，先向用户提议首个定时任务并等待批准。',
+        '1. 目标。用 ask_question 询问这个 Sunx 要推动什么结果，让用户用自己的话回答。',
+        '2. 复述。用大白话把目标和协作流程复述给用户，并调用 ask_question 请其确认或纠正。',
+        '3. 逐项问清（每次只问一个，均使用 ask_question）：数据源（读什么、在哪里）、验收标准（怎样算完成）、硬性禁止事项（绝不能发生什么）。',
+        '4. 定稿。根据回答写出品性章程，把完整章程展示给用户，并调用 ask_question 请其明确确认。用户确认后，提示用户复制这份完整章程，打开此 Sunx 的「编辑 Sunx」弹窗，粘贴到品性栏并保存，以覆盖默认品性；在用户确认已保存前不得声称已更改。然后在创建任何内容之前，调用 ask_question 提议首个定时任务并等待批准。',
       ].join('\n'),
     },
   },

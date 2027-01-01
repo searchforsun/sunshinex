@@ -64,12 +64,20 @@ async function findOpenSessionRow(): Promise<HTMLElement> {
   await waitFor(() => expect(document.querySelectorAll('.sx-collapse.open [data-session-row]').length).toBeGreaterThan(0), { timeout: 5_000 });
   return document.querySelectorAll('.sx-collapse.open [data-session-row]')[0] as HTMLElement;
 }
-/** 2026-11-17 「+」菜单普通态四常驻(tasks/artifacts/web/sidechat):非常驻项(agents/terminal 等)
- *  先点菜单末行「更多」展开,再点原目标——保留普通态用户路径,不改变原断言 */
-function revealHiddenMenuItems(): void {
-  // 开发者模式装配下菜单已全平铺(无「显示更多」行);普通态才需要展开
-  const more = screen.queryByRole('menuitem', { name: /^(?:Show more|More|显示更多|更多)$/ });
-  if (more !== null) fireEvent.click(more);
+/** 新标签页选型(2026-12-30 起「+」直开新标签页页签,页内类型卡点击原地转换) */
+async function clickNewTabCard(type: string): Promise<void> {
+  // 当前活动页签已是新标签页则直接点类型卡原地转换;否则点 + 新开一枚再点
+  if (document.querySelector('.sx-tab[data-type="newtab"].active') === null) {
+    fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
+  }
+  const card = await waitFor(() => {
+    // 多枚新标签页并存时优先活动页签体(非活动体 inert/隐藏)
+    const el = document.querySelector(`.sx-tabbody:not([inert]) .sx-newtab-card[data-tab-type="${type}"]`)
+      ?? document.querySelector(`.sx-newtab-card[data-tab-type="${type}"]`);
+    expect(el).not.toBeNull();
+    return el as HTMLElement;
+  }, { timeout: 5_000 });
+  fireEvent.click(card);
 }
 /** 「+ 添加工作区」经创建项目弹窗登记链(公共项目组件 Task B1,2026-12-06):菜单钮开弹窗 →
  *  「选择文件夹」大按钮(桌面壳桥桩 window.sunshinex.pickFolder 须由用例先行注入,回 env.root)
@@ -146,7 +154,7 @@ function expandSealedRuns(): void {
 const E2E_TEAM_NAME = 'Alpha';
 const E2E_WORKER = 'worker';
 
-/** 自模型上下文捞 create_agent_team 回执中的 teamId=…(工具观察尾追) */
+/** 自模型上下文捞 create_agent_team 回执中的 teamId=...(工具观察尾追) */
 function teamIdFromReq(req: ChatRequest): string | undefined {
   for (let i = req.messages.length - 1; i >= 0; i--) {
     const m = req.messages[i]!;
@@ -964,10 +972,7 @@ describe('G6 Board 全链:队卡 + 五态行 → DAG 节点 → Stop → cancell
       const taskId = (frames.find((e) => e.type === 'task-created')!.payload as { taskId: string }).taskId;
 
       await expandPanel();
-      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-      await screen.findByRole('menu', { name: 'new tab types' }, { timeout: 5_000 });
-      revealHiddenMenuItems();
-      fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+      await clickNewTabCard('agents');
       const openLabel = new RegExp(`^${taskId} \\[(pending|running)\\] HoldDemo$`);
       await waitFor(() => expect(screen.getByRole('button', { name: openLabel })).toBeDefined(), { timeout: 10_000 });
       expect(container.querySelector('.tb-team-name')?.textContent).toBe(E2E_TEAM_NAME);
@@ -1249,15 +1254,12 @@ describe('G8a-T6 场景A(G8d-T6 重写;G14.27 零标签空态→菜单开任务�
     fireEvent.keyDown(goalInput, { key: 'Enter' });
       await waitFor(() => expect(screen.getByText(/./, { selector: '.chat-title-text' })).toBeDefined(), { timeout: 5_000 });
 
-      // —— G14.27/38:零标签缺省折叠——展开右栏后空态(推荐卡片)在场,再经「+」菜单开「任务」——
+      // —— G14.27/38:零标签缺省折叠——展开右栏自动补开「新标签页」页签并直显,再经页内类型卡原地开「智能体团队」——
       await expandPanel();
-      await waitFor(() => expect(container.querySelector('.sx-tab-empty')).not.toBeNull(), { timeout: 5_000 });
+      await waitFor(() => expect(container.querySelector('.sx-newtab')).not.toBeNull(), { timeout: 5_000 });
       expect(tabsByTitle(container, bi('Agent teams', '智能体团队')).length).toBe(0); // 不再默认开
 
-      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-      await screen.findByRole('menu', { name: 'new tab types' }, { timeout: 5_000 });
-      revealHiddenMenuItems();
-      fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+      await clickNewTabCard('agents');
       await waitFor(() => expect(tabsByTitle(container, bi('Agent teams', '智能体团队')).length).toBe(1), { timeout: 5_000 });
       expect(tabsByTitle(container, bi('Agent teams', '智能体团队'))[0]!.className).toContain('active'); // sx-tab active
       expect(tabsByTitle(container, REL).length).toBe(0); // Diff 标签未开
@@ -1351,10 +1353,7 @@ describe('G8a-T6 场景B(看板消费·任务标签):CARDS 全链 → 切任务�
       await waitFor(() => expect(screen.getByText(/./, { selector: '.chat-title-text' })).toBeDefined(), { timeout: 5_000 });
       // G14.27:不再默认开「任务」——经「+」菜单显式打开(后续「切回任务标签」现场需要)
       await expandPanel();
-      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-      await screen.findByRole('menu', { name: 'new tab types' }, { timeout: 5_000 });
-      revealHiddenMenuItems();
-      fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+      await clickNewTabCard('agents');
       await waitFor(() => expect(tabsByTitle(container, bi('Agent teams', '智能体团队')).length).toBe(1), { timeout: 5_000 });
 
       // —— 板面全链(建队→队友→任务):提交 → done 收束 → 板/委派投影落位 ——
@@ -1369,9 +1368,7 @@ describe('G8a-T6 场景B(看板消费·任务标签):CARDS 全链 → 切任务�
 
       // —— 任务标签失活现场:开待办页签即可(任务失活;2026-10-27 目录页签退役)——
       await expandPanel();
-      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-      await screen.findByRole('menu', { name: 'new tab types' }, { timeout: 5_000 });
-      fireEvent.click(screen.getByRole('menuitem', { name: bi('Todos', '待办') }));
+      await clickNewTabCard('tasks');
       await waitFor(() => expect(tabsByTitle(container, bi('Todos', '待办')).length).toBe(1), { timeout: 5_000 });
       expect(tabsByTitle(container, bi('Todos', '待办'))[0]!.className).toContain('active');
       expect(tabsByTitle(container, bi('Agent teams', '智能体团队'))[0]!.className).not.toContain('active');
@@ -1516,10 +1513,7 @@ describe('G8b 场景②:pty 全链——终端标签降级面(App)+ 裸 WS 分�
     fireEvent.keyDown(goalInput, { key: 'Enter' });
       await waitFor(() => expect(screen.getByText(/./, { selector: '.chat-title-text' })).toBeDefined(), { timeout: 5_000 });
       await expandPanel();
-      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-      await screen.findByRole('menu', { name: 'new tab types' }, { timeout: 5_000 });
-      revealHiddenMenuItems();
-      fireEvent.click(screen.getByRole('menuitem', { name: bi('Terminal', '终端') }));
+      await clickNewTabCard('terminal');
       // 终端标签题=项目名(44a4b0a:basename(root),单终端不带序号)——fixture 工作区尾段 'root'
       await waitFor(() => expect(tabsByTitle(container, 'root').length).toBe(1), { timeout: 5_000 });
       expect(tabsByTitle(container, 'root')[0]!.className).toContain('active'); // 终端标签开且活动
@@ -1830,10 +1824,7 @@ describe('G8d-T6 场景B(Agents live 卡·标签聚合):CARDS fork 子智能体�
 
       // —— +菜单开任务板标签(agents 页签 id,G14.174 重定位;session 节,每会话单例):开且活动 ——
       await expandPanel();
-      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-      await screen.findByRole('menu', { name: 'new tab types' }, { timeout: 5_000 });
-      revealHiddenMenuItems();
-      fireEvent.click(screen.getByRole('menuitem', { name: bi('Agent teams', '智能体团队') }));
+      await clickNewTabCard('agents');
       await waitFor(() => expect(tabsByTitle(container, bi('Agent teams', '智能体团队')).length).toBe(1), { timeout: 5_000 });
       expect(tabsByTitle(container, bi('Agent teams', '智能体团队'))[0]!.className).toContain('active');
       await waitFor(() => expect(container.querySelector('.sx-tabbody .taskboard-cards')).not.toBeNull(), { timeout: 5_000 }); // 任务板页签体挂载(lazy 轮询判据,同 G8a 归因)
@@ -1877,9 +1868,7 @@ describe('G8d-T6 场景C:Web 标签——+菜单裸开 → url 输入 localhost 
     fireEvent.keyDown(goalInput, { key: 'Enter' });
       await waitFor(() => expect(screen.getByText(/./, { selector: '.chat-title-text' })).toBeDefined(), { timeout: 5_000 });
       await expandPanel();
-      fireEvent.click(screen.getByRole('button', { name: 'new tab' }));
-      await screen.findByRole('menu', { name: 'new tab types' }, { timeout: 5_000 });
-      fireEvent.click(screen.getByRole('menuitem', { name: bi('Browser', '浏览器') }));
+      await clickNewTabCard('web');
       await waitFor(() => expect(tabsByTitle(container, bi('Browser', '浏览器')).length).toBe(1), { timeout: 5_000 });
       expect(tabsByTitle(container, bi('Browser', '浏览器'))[0]!.className).toContain('active');
 

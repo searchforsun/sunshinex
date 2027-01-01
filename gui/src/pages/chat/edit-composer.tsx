@@ -420,6 +420,8 @@ export function EditComposer({ conn, sessionId, root, pickRelRef, value, onChang
           insertEntityChip(ref, { get: () => value, set: onChange, ta: () => taRef.current, ledger: editEntityLedger.current });
         }}
         images={images}
+        conn={conn}
+        root={root}
         onRemoveImage={onRemoveImage}
         onImageOpen={onImageOpen}
         onPasteFiles={onAddImageFiles}

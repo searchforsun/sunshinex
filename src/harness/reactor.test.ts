@@ -23,8 +23,8 @@ process.env.SUNSHINEX_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshine
 process.env.SUNSHINEX_USER_SKILLS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reactor-uskills-'));
 // HOME 桩：裸跑本文件时真家 ~/.claude/.cursor 兼容根技能与真全局 settings 的插件启用面（本机 browser-use/computer-use enabled=true）不得泄入装配面破坏 est 精算基线（套跑由 scripts/test-env.cjs 单点同钉，文件内自钉覆盖其值，逐文件独立进程互不外溢）
 process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-reactor-home-'));
-// B-P1：内置插件 sunshinex 二十二技能随包启用（defaultEnabled true）经 REPO 候选根进每次 loadSkills——压缩环 est 阈值按「空技能清单」精算标定，内置贡献经停用槽排除（路径按仓根 cwd 解析，normSkillDir 归一后命中）
-process.env.SUNSHINEX_DISABLED_SKILLS = ['agent-creator', 'bro', 'channel-creator', 'custom-domain-creator', 'external-agent-creator', 'global-rules-creator', 'interrogate', 'ketchup', 'mcp-creator', 'plugin-creator', 'project-creator', 'prompt-strategy-creator', 'provider-creator', 'reflect', 'reframe', 'remote-host-creator', 'sharpen', 'skill-creator', 'skill-installer', 'sunx-creator', 'team-creator', 'voice-creator'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
+// B-P1：内置插件 sunshinex 二十四技能随包启用（defaultEnabled true）经 REPO 候选根进每次 loadSkills——压缩环 est 阈值按「空技能清单」精算标定，内置贡献经停用槽排除（路径按仓根 cwd 解析，normSkillDir 归一后命中）
+process.env.SUNSHINEX_DISABLED_SKILLS = ['a2ui', 'agent-creator', 'bro', 'channel-creator', 'custom-domain-creator', 'external-agent-creator', 'global-rules-creator', 'interrogate', 'ketchup', 'mcp-creator', 'plugin-creator', 'project-creator', 'prompt-strategy-creator', 'provider-creator', 'reflect', 'reframe', 'remote-host-creator', 'security-creator', 'sharpen', 'skill-creator', 'skill-installer', 'sunx-creator', 'team-creator', 'voice-creator'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
 
 function makeReactor(
   tmp: string,

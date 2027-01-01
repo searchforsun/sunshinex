@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
  *    滚动条落弹窗/卡片外缘而非 padding 内侧;
  * ② 滚动面统一 scrollbar-gutter: stable 恒预留 5px 槽;右侧 padding 相应减 5px(20→15、22→17、14→9),
  *    使内容左右缘与滚动条未出现时完全一致——条出现/消失零横向位移。
- * jsdom 无布局,此处锁 CSS 规则形态(规则↔锚点对照见 AGENTS.md §15)。
+ * jsdom 无布局,此处锁 CSS 规则形态(规则↔锚点对照见 docs/agents/RULE-ANCHORS.md)。
  */
 const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 

@@ -14,7 +14,7 @@ const bi = (en: string, zh: string): RegExp =>
 describe('ExposeConnectGate（手机档连接过程门，纯呈现件）', () => {
   it('renders four steps with done/active/pending states while active at step 2', () => {
     render(<ExposeConnectGate step={2} status="active" onRetry={vi.fn()} />);
-    expect(screen.getByText(bi('Paired. Loading workspace…', '已配对，正在加载工作区…'))).toBeDefined();
+    expect(screen.getByText(bi('Paired. Loading workspace...', '已配对，正在加载工作区...'))).toBeDefined();
     expect(screen.getByText(bi('Connect to relay', '连接中转服务'))).toBeDefined();
     expect(screen.getByText(bi('Verify device', '设备鉴权'))).toBeDefined();
     expect(screen.getByText(bi('Wait for desktop pairing', '等待桌面端配对'))).toBeDefined();
@@ -29,7 +29,7 @@ describe('ExposeConnectGate（手机档连接过程门，纯呈现件）', () =>
 
   it('marks all steps done and shows the connected title when ready', () => {
     render(<ExposeConnectGate step={3} status="ready" onRetry={vi.fn()} />);
-    expect(screen.getByText(bi('Connected.', '已连接，正在进入…'))).toBeDefined();
+    expect(screen.getByText(bi('Connected.', '已连接，正在进入...'))).toBeDefined();
     const steps = document.querySelectorAll('.sx-expose-gate-step');
     for (const s of steps) expect(s.className).toContain('done');
   });
@@ -99,8 +99,8 @@ describe('ExposeConnectGate（手机档连接过程门，纯呈现件）', () =>
   });
 
   it('renders transition loading hint while active during reconnect', () => {
-    render(<ExposeConnectGate step={0} status="active" hint="Reconnecting and taking over…" onRetry={vi.fn()} />);
-    expect(screen.getByText('Reconnecting and taking over…')).toBeDefined();
+    render(<ExposeConnectGate step={0} status="active" hint="Reconnecting and taking over..." onRetry={vi.fn()} />);
+    expect(screen.getByText('Reconnecting and taking over...')).toBeDefined();
     expect(document.querySelector('.sx-expose-gate-busy .run-spinner')).not.toBeNull();
   });
 });

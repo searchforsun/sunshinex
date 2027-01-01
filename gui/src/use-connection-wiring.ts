@@ -19,12 +19,13 @@ export const EMPTY_PROJECTION = (): SessionProjection => ({ board: emptyBoard(),
 const LIVE_THROTTLE_MS = 100;
 
 /**
- * 4A-5 侧栏 recentVersion bump 判据(纯函数,单测直测):仅主链 run 起跑/收束(model-start/done
- * 且 payload.subagent 缺席)才刷侧栏——G14.52 口径收窄。子智能体起停不改变会话行运行圆点
- * (G14.2xx 运行态只认主链帧),不刷无副作用。
+ * 4A-5 侧栏 recentVersion bump 判据(纯函数,单测直测):仅主链 run 起跑/收束/失败
+ * (model-start/done/error 且 payload.subagent 缺席)才刷侧栏——G14.52 口径收窄。
+ * 子智能体起停不改变会话行运行圆点(G14.2xx 运行态只认主链帧),不刷无副作用；
+ * error 同步刷新侧栏时间锚点（失败事件也重置「刚刚」）。
  */
 export function shouldBumpRecentVersion(e: SessionEvent): boolean {
-  if (e.type !== 'model-start' && e.type !== 'done') return false;
+  if (e.type !== 'model-start' && e.type !== 'done' && e.type !== 'error') return false;
   return typeof e.payload?.subagent !== 'string';
 }
 

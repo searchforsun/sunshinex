@@ -20,6 +20,7 @@ import { NavButtons } from '../NavButtons';
 import type { NavControls } from '../nav-history';
 import {
   listShallowEqual,
+  sideScrollFadeOf,
 } from './project-menu-util';
 import type { SessionEditTarget } from './project-menu-util';
 import { SessionRenameDialog } from './session-rename-dialog';
@@ -38,6 +39,7 @@ import { ArchiveSection } from './archive-group';
 import { PinnedSection } from './pinned-section';
 import type { PinEntry } from './pin-store';
 import type { SearchAction } from '../search-actions';
+import type { RecentArtifactRow } from '../artifacts';
 import { onShortcut } from '../shortcuts/dispatch';
 import { useShortcutKeys } from '../shortcuts/store';
 import { comboParts } from '../shortcuts/registry';
@@ -83,6 +85,8 @@ export interface ProjectMenuConn {
   /** GET /schedules(搜索分类扩展):定时任务清单供聚合搜索按类型检索;
    *  旧桩缺名=不出「定时任务」分类(App 传整只 Connection 运行时满足) */
   schedules?(): Promise<{ jobs: ScheduleJobView[] }>;
+  /** GET /artifacts/recent(搜索「产物」分类):全局最近产物;旧桩缺名=空清单 */
+  recentArtifacts?(limit?: number): Promise<{ items: RecentArtifactRow[] }>;
   /** POST /sunx/attach(sunx P3 Task 3):journalId 直寻址重开 sunx 实例——SUNX 组条目点击链 */
   attachSunx(journalId: string): Promise<{ sessionId: string; root: string; kind?: string }>;
   dirpicker(path?: string): Promise<{ path: string; parent: string; dirs: string[] }>;
@@ -147,6 +151,8 @@ interface ProjectMenuProps {
   readonly connState: string; // 'connecting'|'online'|'offline'|'reconnecting'(显示态)
   readonly activeSessionId: string; // '' = 无会话
   readonly activeRoot: string; // '' = 无(其所属组自动展开)
+  /** 冷开在途目标 journalId：主区先切目标加载面，侧栏行同拍高亮目标（可选=独立测试零破坏） */
+  readonly openingJournalId?: string;
   /** G14.16 标题统一流联动:rename 落盘后 App bump——变化即重拉 recentSessions(侧栏即时同名) */
   readonly recentVersion?: number;
   /** 置顶档单源(置顶卡顿根修:状态上提 App,顶栏/侧栏共享乐观态,点击零往返) */
@@ -183,6 +189,8 @@ interface ProjectMenuProps {
   readonly onOpenSettingsItem?: (pane: string, row?: string) => void;
   /** 操作类快捷项(宿主注入:菜单/页面动作从搜索框直达) */
   readonly searchActions?: readonly SearchAction[];
+  /** 全局最近产物直达打开(宿主注入:按 kind 开文件/网页/终端,不跳产物页签) */
+  readonly onOpenArtifact?: (item: RecentArtifactRow) => void;
   /** 「New chat」:回欢迎页开新对话(G10-C16) */
   readonly onNewChat: () => void;
   /** 项目行「+」:回欢迎页并预选该项目(G10-C16;审批模式由欢迎页选择器承载,旧 auto/manual 直进面退役) */
@@ -231,7 +239,7 @@ function MenuKbd(props: { readonly id: ShortcutId }): JSX.Element | null {
 }
 
 export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
-  const { conn, activeSessionId, activeRoot, onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat, onOpenPending, onOpenFailed, onActionError } = props;
+  const { conn, activeSessionId, activeRoot, openingJournalId = '', onOpenSession, onOpenSettings, onOpenExpose, onOpenSchedules, onOpenSchedule, onOpenSettingsItem, onNewChat, onComposeIn, onOpenDirectory, dirView, onCloseDirView, onOpenFileFromTree, onOpenLiveSeat, onOpenPending, onOpenFailed, onActionError } = props;
   const recentVersion = props.recentVersion ?? 0;
   const pins = props.pins ?? [];
   const persistPins = props.persistPins ?? ((): void => undefined);
@@ -260,7 +268,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     sunxReload, channelReload, reloadSunx, reloadSunxGroups, reloadChannel, loadWorkspaces,
   } = useMenuData(conn, refreshGroupsRef, onListError);
   /** 最近显形簇(开合/逐步显形)收口 use-menu-sections(D62 批J) */
-  const { recentsOpen, recentLimit, toggleRecents, recentsShowMore, recentsCollapse } = useMenuRecentsDisplay(recents);
+  const { recentsOpen, recentLimit, toggleRecents, recentsShowMore } = useMenuRecentsDisplay(recents);
   /** 「创建项目」弹窗(公共项目组件 Task B1):「添加工作区」入口公共化——浏览器态
    *  目录浏览并入弹窗内嵌浏览面板(DirPicker 本体仍服务 NewSunxDialog/欢迎页/ScheduleConfig) */
   const [createOpen, setCreateOpen] = useState(false);
@@ -294,7 +302,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   // 收起该组即复位;旧单布尔是全侧栏一份,多组同开下会互相串档
   const [showAllBySlug, setShowAllBySlug] = useState<Record<string, boolean>>({});
   /** 查找面板簇(开合/查询词/聚合会话集/定时任务)收口 use-menu-search(D62 批J) */
-  const { searchOpen, setSearchOpen, allSessions, schedules, query, setQuery } = useMenuSearch(conn, rows, recentVersion);
+  const { searchOpen, setSearchOpen, allSessions, schedules, recentArtifacts, query, setQuery } = useMenuSearch(conn, rows, recentVersion);
   /** 搜索「操作」分类:本面动作(新建 Sunx)+ App 注入的菜单/页面动作 */
   const searchActions = useMemo<readonly SearchAction[]>(
     () => [
@@ -313,6 +321,14 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   }, [sessionsBySlug]);
   /** 已读档+journal 映射簇收口 use-menu-seen(D62 批J):双写收敛/自动已读/attach 映射 */
   const { isUnseen, markSeen, markJournal, loadSeen, journalOfSession } = useMenuSeen(conn, openSessions, activeSessionId);
+  /** 冷开在途：侧栏高亮目标 journal 行（反查映射自指；加载落定 openSession 接管真实映射） */
+  const menuActiveSessionId = openingJournalId !== '' ? openingJournalId : activeSessionId;
+  const menuJournalOfSession = useMemo(() => {
+    if (openingJournalId === '') return journalOfSession;
+    const m = new Map(journalOfSession);
+    m.set(openingJournalId, openingJournalId);
+    return m;
+  }, [openingJournalId, journalOfSession]);
 
   /** 归档区簇(开合/聚合行/装载)收口 use-menu-sections(D62 批J) */
   const { archiveOpen, setArchiveOpen, archivedRows, loadArchived, openArchivedWithReload, exitArchiveView } = useMenuArchive(conn);
@@ -348,6 +364,14 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   // RO 盯滚动容器(拖栏宽度变化即重测);deps 带数据引用——引用不变零扫描,宽变仍由 RO 兜底。
   // 块置于全部数据声明之后(deps 求值需引用在座)
   const sideScrollRef = useRef<HTMLDivElement>(null);
+  /** 滚动区上下边缘渐隐态：给滚动容器挂 data-fade-top/bottom（CSS mask-image 渐隐；到顶/到底隐藏） */
+  const syncSideScrollFade = useCallback((): void => {
+    const root = sideScrollRef.current;
+    if (root === null) return;
+    const f = sideScrollFadeOf(root);
+    root.toggleAttribute('data-fade-top', f.top);
+    root.toggleAttribute('data-fade-bottom', f.bottom);
+  }, []);
   const markSideCut = useCallback((): void => {
     const root = sideScrollRef.current;
     if (root === null) return;
@@ -365,12 +389,21 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
   }, []);
   useLayoutEffect(() => {
     markSideCut();
+    syncSideScrollFade();
     const el = sideScrollRef.current;
     if (el === null) return;
-    const ro = new ResizeObserver(markSideCut);
+    const ro = new ResizeObserver(() => {
+      markSideCut();
+      syncSideScrollFade();
+    });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [markSideCut, rows, openSessions, recents, sunxRows, channelRows, archivedRows, pins, openSlugs, showAllBySlug, recentLimit, projectsOpen, archiveOpen, searchOpen]);
+    const onTransitionEnd = (): void => syncSideScrollFade(); // 折叠过渡结束后内容高度已变，重算边缘渐隐
+    el.addEventListener('transitionend', onTransitionEnd, true);
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('transitionend', onTransitionEnd, true);
+    };
+  }, [markSideCut, syncSideScrollFade, rows, openSessions, recents, sunxRows, channelRows, archivedRows, pins, openSlugs, showAllBySlug, recentLimit, projectsOpen, recentsOpen, archiveOpen, searchOpen]);
 
 
 
@@ -586,7 +619,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
     [conn, loadArchived, loadWorkspaces, reloadOpenGroups, reloadChannel, reloadSunx, reportActionError],
   );
 
-  /** 归档层行点击（「归档的sunx无法打开吗？又没有删除」/session/sun-…/attach 400）：
+  /** 归档层行点击（「归档的sunx无法打开吗？又没有删除」/session/sun-.../attach 400）：
    *  归档 SUNX 专域行必须走 attachSunx 直寻址——standard newSession+attach 在 projects 区找不到域档
    *  （sunx 档在 ~/.sunshinex/sunx/<jid>/data）=400；通道/session 域沿用 attachJournal（行 root=域目录） */
   const openArchivedRow = useCallback((root: string, journalId: string, updatedAt?: number): void => {
@@ -702,7 +735,7 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         return {
           id: r.id, slug: '', root: r.root ?? '', ...(r.title !== undefined ? { title: r.title } : {}), updatedAt: r.updatedAt, archivedAt: r.updatedAt,
           kind: 'sunx' as const, groupLabel,
-          ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}), ...(r.awaiting === true ? { awaiting: true as const } : {}),
+          ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}), ...(r.runStartedAt !== undefined ? { runStartedAt: r.runStartedAt } : {}), ...(r.awaiting === true ? { awaiting: true as const } : {}),
         };
       });
     }
@@ -710,15 +743,18 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
       return (channelRows ?? []).filter((r) => r.archived === true).map((r) => ({
         id: r.id, slug: '', root: r.root, ...(r.title !== undefined ? { title: r.title } : {}), updatedAt: r.updatedAt, archivedAt: r.updatedAt,
         rootLabel: r.channelName ?? r.channelLabel, kind: 'channel' as const,
-        ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}), ...(r.awaiting === true ? { awaiting: true as const } : {}),
+        ...(r.liveSessionId !== undefined ? { liveSessionId: r.liveSessionId } : {}), ...(r.runStartedAt !== undefined ? { runStartedAt: r.runStartedAt } : {}), ...(r.awaiting === true ? { awaiting: true as const } : {}),
       }));
     }
     return archivedRows; // projects 区原样(/sessions/archived 聚合)
   }, [archiveScope, sunxRows, channelRows, archivedRows, sunxGroups]);
   /** journal → daemon 运行标注(置顶组非当前会话的运行/待确认态数据源;最近会话为运行中会话的超集) */
   const liveJournals = useMemo(() => {
-    const m = new Map<string, { liveSessionId: string; awaiting: boolean }>();
-    for (const r of recents ?? []) if (r.liveSessionId !== undefined) m.set(r.id, { liveSessionId: r.liveSessionId, awaiting: r.awaiting === true });
+    const m = new Map<string, { liveSessionId: string; awaiting: boolean; runStartedAt?: number }>();
+    for (const r of recents ?? []) {
+      if (r.liveSessionId === undefined) continue;
+      m.set(r.id, { liveSessionId: r.liveSessionId, awaiting: r.awaiting === true, ...(r.runStartedAt !== undefined ? { runStartedAt: r.runStartedAt } : {}) });
+    }
     return m;
   }, [recents]);
 
@@ -907,19 +943,21 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           allSessions={allSessions}
           allSunx={sunxRows}
           schedules={schedules}
+          recentArtifacts={recentArtifacts}
           searchActions={searchActions}
           query={query}
           onQuery={setQuery}
           onClose={() => setSearchOpen(false)}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           busy={busy}
           isUnseen={isUnseen}
           onAttach={attachJournal}
           onComposeIn={onComposeIn}
           onAttachSunx={attachSunxJournal}
           onOpenSchedule={onOpenSchedule}
+          onOpenArtifact={props.onOpenArtifact}
           onOpenSettingsItem={onOpenSettingsItem}
         />
       )}
@@ -947,8 +985,8 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         </div>
       ) : (
       <>
-      {/* G14.9:单一滚动区装 PROJECTS + RECENTS;footer 贴底 */}
-      <div className="sx-side-scroll" ref={sideScrollRef}>
+      {/* G14.9:单一滚动区装 PROJECTS + RECENTS;footer 贴底;纵向滚动时上下缘渐隐 */}
+      <div className="sx-side-scroll" ref={sideScrollRef} onScroll={syncSideScrollFade}>
         {/* 置顶组:「项目」上方,不支持折叠;无钉不渲染(PinnedSection 判空) */}
         {!archiveOpen && (
         // SUNX 分组第一段(「SUNX 放在第一行」+「SUNX分组常驻」):空态「暂无Sunx」
@@ -957,9 +995,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           rows={sunxRows}
           groups={sunxGroups}
           activeSunxGroupId={props.activeSunxGroupId}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           isUnseen={isUnseen}
           busy={busy}
           onAttach={attachSunxFromRow}
@@ -984,9 +1022,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         <ChannelsSection
           rows={channelRows}
           channels={channelCfgs}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           isUnseen={isUnseen}
           busy={busy}
           onAttach={attachJournal}
@@ -1006,9 +1044,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
         <PinnedSection
           pins={pins}
           busy={busy}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           isUnseen={isUnseen}
           onOpenSession={attachJournal}
           onEditRow={openSessionEdit}
@@ -1041,9 +1079,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
           activeRoot={activeRoot}
           hostAddrById={hostAddrById}
           hostStateById={hostStateById}
-          activeSessionId={activeSessionId}
+          activeSessionId={menuActiveSessionId}
           runningIds={runningIds}
-          journalOfSession={journalOfSession}
+          journalOfSession={menuJournalOfSession}
           isUnseen={isUnseen}
           onToggleGroup={toggleGroup}
           onComposeIn={onComposeIn}
@@ -1066,9 +1104,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
             onOpenSession={openArchivedRow}
             onUnarchive={unarchiveArchivedRow}
             onDelete={deleteArchivedRow}
-            activeSessionId={activeSessionId}
+            activeSessionId={menuActiveSessionId}
             runningIds={runningIds}
-            journalOfSession={journalOfSession}
+            journalOfSession={menuJournalOfSession}
           />
         ) : (
           <>
@@ -1079,10 +1117,9 @@ export function ProjectMenu(props: ProjectMenuProps): JSX.Element {
               recents={recents}
               recentLimit={recentLimit}
               onShowMore={recentsShowMore}
-              onCollapse={recentsCollapse}
-              activeSessionId={activeSessionId}
+              activeSessionId={menuActiveSessionId}
               runningIds={runningIds}
-              journalOfSession={journalOfSession}
+              journalOfSession={menuJournalOfSession}
               isUnseen={isUnseen}
               busy={busy}
               onAttach={attachJournal}

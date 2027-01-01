@@ -191,3 +191,42 @@ describe('use-app-menu createInChatStable（设置/弹窗统一目标）', () =>
     }
   });
 });
+
+describe('use-app-menu resolveInChatStable（在会话中解决报错）', () => {
+  it('resolveInChatStable(target, error):注册技能实体 chip、预填 技能 token+报错原文+排查说明、关设置层回欢迎页', () => {
+    const presetCompose = vi.fn();
+    const closeSettings = vi.fn();
+    const setPage = vi.fn();
+    const recordNav = vi.fn();
+    const closeDrawer = vi.fn();
+    const setSchedulesMain = vi.fn();
+    let api: ReturnType<typeof useAppMenu> | undefined;
+    render(
+      <Probe
+        page="welcome"
+        seats={[]}
+        onCloseDrawer={closeDrawer}
+        onCloseGroupChat={vi.fn()}
+        onOpenSession={vi.fn()}
+        settingsOpen
+        onCloseSettings={closeSettings}
+        presetCompose={presetCompose}
+        recordNav={recordNav}
+        setSchedulesMain={setSchedulesMain}
+        setPage={setPage}
+        expose={(a) => { api = a; }}
+      />,
+    );
+    api!.resolveInChatStable('external-agents', 'not_installed: codex: command not found');
+    expect(closeSettings).toHaveBeenCalledTimes(1);
+    expect(closeDrawer).toHaveBeenCalledTimes(1);
+    expect(setSchedulesMain).toHaveBeenCalledWith(false);
+    expect(setPage).toHaveBeenCalledWith('welcome');
+    expect(recordNav).toHaveBeenCalledWith({ k: 'welcome' });
+    const composed = presetCompose.mock.calls[0]!;
+    expect(composed[0]).toBeNull();
+    expect(String(composed[1]).startsWith(creatorToken('external-agents'))).toBe(true);
+    expect(String(composed[1])).toContain('not_installed: codex: command not found');
+    expect(lookupEntityRef(creatorToken('external-agents'))?.id).toBe('sunshinex:external-agent-creator');
+  });
+});

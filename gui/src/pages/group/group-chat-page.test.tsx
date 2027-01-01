@@ -172,7 +172,7 @@ describe('GroupChatPage', () => {
     fireEvent.change(input, { target: { value: '/s' } });
     expect(await screen.findByRole('listbox', { name: '命令面板' })).toBeDefined();
     const stop = await screen.findByRole('option', { name: /\/stop/ });
-    expect(stop.textContent).toContain('暂停对应 Sunx 执行'); // 命令带双语说明（主对话同表）
+    expect(stop.textContent).toContain('暂停对应的 Sunx'); // 命令带双语说明（主对话同表;2026-12-26 描述用户向一句话化）
     expect(await screen.findByRole('option', { name: /\/status/ })).toBeDefined();
     fireEvent.change(input, { target: { value: '/' } });
     expect(screen.queryByRole('option', { name: /\/plan/ })).toBeNull(); // /plan 排除
@@ -358,7 +358,7 @@ describe('GroupChatPage', () => {
     const input = screen.getByPlaceholderText('使用 @ 选择成员，@全体成员 进行分派') as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: '@' } });
     expect(await screen.findByRole('menuitem', { name: /全体成员/ })).toBeDefined();
-    expect(screen.queryByPlaceholderText('筛选成员…')).toBeNull(); // 筛选行退役
+    expect(screen.queryByPlaceholderText('筛选成员...')).toBeNull(); // 筛选行退役
     // 模型弹层:主对话同件=模型行+强度滑条;选中模型不收口(外点/再点收)
     fireEvent.click(screen.getByRole('button', { name: '模型' }));
     expect(await screen.findByRole('menuitem', { name: '跟随成员' })).toBeDefined();

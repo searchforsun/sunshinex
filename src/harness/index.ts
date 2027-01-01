@@ -1,4 +1,4 @@
-import type { AskUserSeam, OutputStyle, PromoteGate, SessionKind, SteerLine, SubagentSpawnInput, TodoItem, ToolBackend } from '../types';
+import type { AskUserSeam, ExternalSessionOptions, OutputStyle, PromoteGate, SessionKind, SteerLine, SubagentSpawnInput, SurfaceCallSeam, TodoItem, ToolBackend } from '../types';
 import { RateGuard } from '../rate-guard';
 import { newId } from '../ids';
 import * as path from 'path';
@@ -10,6 +10,7 @@ import { makeWriteSnapshotSink } from './tools/write-snapshot';
 import { ArtifactCollector } from './tools/artifact-collector';
 import { createToolOutputArchive } from './tools/output-archive';
 import { AgentRegistry, SubagentRunner, makeDispatchTool, makeSpawnTool, requireSpawnLabel } from './subagent';
+import { makeExternalControlTool } from './tools/external-control-tool';
 import { makeAgentTeamTaskStopTool, makeTaskStopTool } from './tools/task-stop';
 import { makeAgentTeamTaskWaitTool, makeTaskStatusTool, makeTaskWaitTool } from './tools/task-wait';
 import { makeScheduleWakeupTool, makeScheduleTaskTool } from './tools/schedule-tools';
@@ -19,7 +20,7 @@ import type { SunxPeersSeam } from './tools/sunx-peer-tools';
 import { makeTaskBoardTools } from './tools/taskboard-tools';
 import { SecurityGuard } from './security/guard';
 import { PolicyEngine } from './security/policy';
-import { ProcessSandbox } from './security/sandbox';
+import { ProcessSandbox, resolveShell } from './security/sandbox';
 import { PermissionMode } from './security/modes';
 import { SessionEvent } from '../types';
 import { SafetyChain, networkPolicyEnabled } from './security/chain';
@@ -64,7 +65,7 @@ import { loadExternalAgents, type ExternalAgentSpec } from '../config/external-a
 import { ExternalAgentRunner, unknownExternalAgentMessage } from './external-agents/runner';
 import * as fs from 'fs';
 import { isRemoteRoot } from '../config/root-scheme';
-import { McpHost } from './mcp/client';
+import { McpHost, type ReadMcpResourceResult } from './mcp/client';
 import { hostedPluginServer, isHostedServer } from './plugin-host';
 import type { KnowledgeBase } from './knowledge';
 
@@ -122,7 +123,7 @@ export interface HarnessOptions {
    *  宿主（serve/session.ts）持 TimerController（单活跃调度位+id 铸造+journal 机制行落档），
    *  harness 只透传。缺省不注册=工具执行期 NOT_SUPPORTED 确定降级（dispatch team 缝先例） */
   schedule?: {
-    arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string };
+    arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string; sessionOptions?: ExternalSessionOptions; timeoutMs?: number }): { id: string; replacedId?: string };
   };
   /** send_channel_message 接缝（spec §6;「补上 send_channel_message」）：
    *  通道绑定会话的主动推送出口（daemon lifecycleIo channelSendFor 按 sessionId 注入）——
@@ -130,6 +131,8 @@ export interface HarnessOptions {
   channelSend?: {
     send(text: string): Promise<boolean>;
   };
+  /** surface_call 接缝（A2UI agent→renderer 函数 RPC）：daemon 会话按 sessionId 注入——接缝在场才注册 */
+  surfaceCall?: SurfaceCallSeam;
   /** 跨 Sunx 对等消息接缝（「两个工具实现 sunx 之间的聊天」）：
    *  daemon lifecycleIo sunxPeersFor 按 sessionId 注入（活实例枚举+投递，归因由宿主按 caller 补全）
    *  ——两件恒注册（face 白名单精确集合不变量），接缝缺席执行期 NOT_SUPPORTED 确定降级 */
@@ -226,7 +229,7 @@ export class Harness {
   /** 稳定段 kind 装配口径（sunx 提示词面,构造期缓存——run 级常量）：'sunx' = 身份槽替换 + 编排章程行 */
   private readonly stableKind?: SessionKind;
   /** 定时调度 arm 缝镜像（同上；缺席=调度两件执行期 NOT_SUPPORTED 确定降级） */
-  private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string }): { id: string; replacedId?: string } };
+  private readonly scheduleArmOpt?: { arm(rec: { fireAt: number; note: string; taskSpec?: string; external?: string; sessionOptions?: ExternalSessionOptions; timeoutMs?: number }): { id: string; replacedId?: string } };
   /** 跨 Sunx 对等消息缝镜像（缺席=两件不注册——TUI/CLI/子面零工具面变化） */
   private readonly sunxPeersOpt?: SunxPeersSeam;
   readonly skills: SkillsFacade;
@@ -239,6 +242,8 @@ export class Harness {
   readonly artifacts: ArtifactCollector;
   /** 子智能体执行单元（spawn 已注册进主链工具面；fork 子面一律派生剔除） */
   readonly runner: SubagentRunner;
+  /** 外置智能体执行单元（Runner 同款：会话 control/status 与 dispose 的宿主持有面） */
+  readonly externalRunner: ExternalAgentRunner;
   /** 板通道成员实例化缝（teamAdapter：agent_id 角色框定+mountTeammate 全链）——八件套
    *  create_agent_teammate 执行面唯一消费 */
   private readonly teamAdapter: { spawn(input: SubagentSpawnInput, teamId: string): Result<{ name: string }> };
@@ -267,6 +272,9 @@ export class Harness {
    *  workspace+data 双地址+内容清单行进稳定段（主链 Reactor/loop/fork 子代/teammate 同源同面）。
    *  公开只读：createKernelRuntime LoopDeps 装配点同源消费（loop 内 Reactor 与单发同面） */
   readonly segmentDataDir: string | undefined;
+  /** 稳定段命令 shell 事实行源（会话装配期一次解析；本地 ProcessSandbox 才消费本机 shell，
+   *  远程 SshBackend 走远端 POSIX sh 不声明本机路径）；主链 Reactor/loop/fork 子代/teammate 同面透传 */
+  readonly segmentShell: string | undefined;
   /** 已绑定的会话团队键；同键重复收养幂等 */
   private teamsBoundJournalId: string | undefined;
   /** 定时分派清单接缝（见 HarnessOpts.schedulesFor 注） */
@@ -311,6 +319,14 @@ export class Harness {
    *  链面每轮 append 即 O(runs) 刷屏（engine 置 notice 行）；恢复（内容收缩）即摘其上报记录——
    *  「恢复后再失败」是状态变更须重新尾追。展示面走 mcpWarnings 全量 */
   readonly mcpWarningsOnce: () => string[];
+  /** MCP Apps UI 资源读取（resources/read；仅 ui://，≤2MB，缓存） */
+  readonly readMcpResource: (server: string, uri: string) => Promise<ReadMcpResourceResult>;
+  /** 沙箱视图 tools/call 代理：经既有 MCP 工具安全链（策略/审批/超时）执行 */
+  readonly callMcpTool: (server: string, tool: string, args: Record<string, unknown>) => Promise<{
+    ok: boolean;
+    value?: { stdout: string; images?: string[]; ui?: import('../types').ToolUiRef };
+    error?: { code: string; message: string };
+  }>;
 
   /** 配置族读取根（get configRoot 消费） */
   private readonly harnessConfigRoot: string;
@@ -338,6 +354,9 @@ export class Harness {
     // 装配点一行分支(spec §7 BackendFactory 锚,Task 6):注入后端优先,缺席=本地 ProcessSandbox——
     // SafetyChain/skill/团队 facade 的 base 不动,安全判界仍本地 root 字符串
     this.sandbox = opts.backend ?? new ProcessSandbox();
+    // 命令 shell 事实源：装配期一次解析入稳定段（settingsEnv 作用域内由 createKernelRuntime 绑定，
+    // CLI/TUI 由 settings 装载链已写槽）——新会话生效，运行期不逐轮改写前缀
+    this.segmentShell = this.sandbox instanceof ProcessSandbox ? resolveShell().file : undefined;
     // MCP 登记制闸门构造期同步注入（两级 mcp.json ∪ 插件贡献，一次合成避免双算——userServerNames 传用户名单名集合，
     // 插件同名 server 被用户遮蔽）：guard 在工具注册前即持名单。
     // enabled=false 整机停用：guard 名单与装配面同跳过——停用服务器的工具既不注册也不放行
@@ -469,6 +488,7 @@ export class Harness {
       plan: opts.plan, // exit_plan 挂起接缝(无感化):宿主 awaitDecision 弹卡等裁决
       teams: this.teams, // team 工具接缝(spec §3.3):live 只读门面,接缝在场即注册
       channelSend: opts.channelSend, // send_channel_message 接缝(spec §6):在场才注册工具
+      surfaceCall: opts.surfaceCall, // surface_call 接缝:在场才注册(A2UI agent→renderer RPC)
       // agent 工具接缝(spec §3.3):Registry.resolve 是 throw 语义,包 try/catch 适配成三态 undefined——
       // 内建/目录条目统一出卡面,装配面其余字段(memory/isolation/executor)不透模型
       agents: { get: (id: string) => { try { return agents.resolve(id); } catch { return undefined; } } },
@@ -598,6 +618,41 @@ export class Harness {
       for (const w of fresh) reportedMcpWarnings.add(w);
       return fresh;
     };
+    this.readMcpResource = async (server, uri) => {
+      if (mcpHost === undefined) {
+        try {
+          await this.mcpReady();
+        } catch (e) {
+          return { ok: false, error: { code: 'MCP_CONNECT_FAILED', message: e instanceof Error ? e.message : String(e) } };
+        }
+      }
+      if (mcpHost === undefined) return { ok: false, error: { code: 'MCP_SERVER_NOT_CONNECTED', message: `MCP server not connected: ${server}` } };
+      return mcpHost.readUiResource(server, uri);
+    };
+    this.callMcpTool = async (server, tool, args) => {
+      if (mcpHost === undefined) {
+        try {
+          await this.mcpReady();
+        } catch (e) {
+          return { ok: false, error: { code: 'MCP_CONNECT_FAILED', message: e instanceof Error ? e.message : String(e) } };
+        }
+      }
+      if (mcpHost === undefined) return { ok: false, error: { code: 'MCP_SERVER_NOT_CONNECTED', message: `MCP server not connected: ${server}` } };
+      const fqName = `mcp__${server}__${tool}`;
+      if (!this.tools.has(fqName)) {
+        return { ok: false, error: { code: 'INVALID_FUNCTION_CALL', message: `MCP tool not available: ${fqName}` } };
+      }
+      const r = await this.tools.execute(fqName, args, this.safety);
+      if (!r.ok) return { ok: false, error: { code: r.error.code, message: r.error.message } };
+      return {
+        ok: true,
+        value: {
+          stdout: r.value.stdout,
+          ...(r.value.images !== undefined ? { images: r.value.images } : {}),
+          ...(r.value.ui !== undefined ? { ui: r.value.ui } : {}),
+        },
+      };
+    };
     // AGENTS.md 通道预热合成（Task 8;审查 I-1 控制器裁定「每 run 重 warm」,loader.ts 头注同记）:
     // 远程 root 的装配链全同步,SFTP 读只能落异步点——mcpReady 是每 run 入口恒经的 await 点
     // (engine.run 首节点前),借它合成「重 warm(≤5 次 sftpRead/run 根档+import)→ 内容变更才重建快照」:
@@ -631,12 +686,14 @@ export class Harness {
     // （runner load 与描述清单同源,测试钉决议源）；ask 接缝透传 = ACP 审批路由（§5.4）
     const externalEntries = opts.externalAgents ?? loadExternalAgents().entries;
     const externalEnabled = externalEntries.filter((e) => e.enabled);
-    const externalRunner = new ExternalAgentRunner({
+    this.externalRunner = new ExternalAgentRunner({
       sandbox: this.sandbox,
       ...(dataDir !== undefined ? { dataDir } : {}),
       ...(opts.ask !== undefined ? { ask: opts.ask } : {}),
       ...(opts.externalAgents !== undefined ? { load: () => ({ entries: opts.externalAgents!, warnings: [] }) } : {}),
+      ...(opts.onEvent !== undefined ? { onEvent: opts.onEvent } : {}),
     });
+    const externalRunner = this.externalRunner;
     // 子智能体执行单元：注册表/安全链/上下文/模型同源装配（registry 实例于工具装配点前 hoist 构造——同上引用同名局部）
     this.runner = new SubagentRunner(
       {
@@ -668,6 +725,8 @@ export class Harness {
         ...(resolveSubagentModel !== undefined ? { resolveSubagentModel } : {}),
         // 数据域事实行源:fork 子代稳定段与主链同面(channels 域装配缝已裁缺席)
         ...(this.segmentDataDir !== undefined ? { segmentDataDir: this.segmentDataDir } : {}),
+        // 命令 shell 事实源：fork 子代稳定段与主链同面（首帧前缀连续）
+        ...(this.segmentShell !== undefined ? { segmentShell: this.segmentShell } : {}),
       },
       agents,
     );
@@ -762,6 +821,8 @@ export class Harness {
           ...(opts.dataDir !== undefined ? { dataDir: opts.dataDir } : {}),
           // 数据域事实行源:成员稳定段与主链同面(channels 域装配缝已裁缺席)
           ...(this.segmentDataDir !== undefined ? { segmentDataDir: this.segmentDataDir } : {}),
+          // 命令 shell 事实源:成员稳定段与主链同面（首帧前缀连续）
+          ...(this.segmentShell !== undefined ? { segmentShell: this.segmentShell } : {}),
         },
       });
       const registered = this.team.register(tm);
@@ -816,6 +877,11 @@ export class Harness {
     // 呈现数据（模型面 schema 只取 name/description/parameters，零影响）。工厂文件（subagent.ts 等）
     // 不在 J1 改动清单，故在注册点附加
     this.tools.register({ ...makeSpawnTool(this.runner, externalEnabled), display: { verb: 'SPAWN' } });
+    // external_control（主链 only）：外部 ACP 会话控制面——仅外部条目非空注册（工厂自声 display verb/targetFields，
+    // 直接注册整面）；fork 派生面（subagent/loop/graph/teammate 四点）按名剔除，不入 FORK_EXCLUDED_TOOLS 板面族契约
+    if (externalEnabled.length > 0) {
+      this.tools.register(makeExternalControlTool(externalRunner));
+    }
     // TaskBoard:会话内单物理板;init 只恢复不 kick;leader 工具面;team 预算帽缺省不设
     this.agentTeams = new AgentTeamRegistry(new MemoryAgentTeamStore());
     this.taskboard = new TaskBoard({
@@ -962,6 +1028,8 @@ export class Harness {
       activeRoot: () => this.safety.activeRoot,
       // 数据域事实行：workspace+data 双地址+内容清单进稳定段（channels 域缺席）
       ...(this.segmentDataDir !== undefined ? { dataDir: this.segmentDataDir } : {}),
+      // 命令 shell 完整路径事实行（稳定段会话级冻结）
+      ...(this.segmentShell !== undefined ? { shell: this.segmentShell } : {}),
       ledger,
       runner: this.runner,
       imageHistoryLimit: imageHistory.value,
@@ -1055,6 +1123,7 @@ export class Harness {
       ...(this.stableOutputStyle ? { outputStyle: this.stableOutputStyle } : {}),
       ...(this.stableKind ? { kind: this.stableKind } : {}),
       ...(this.segmentDataDir !== undefined ? { dataDir: this.segmentDataDir } : {}),
+      ...(this.segmentShell !== undefined ? { shell: this.segmentShell } : {}),
       containers: entityContainersLineAssembled(),
       contextRoot: this.context.root,
     });
@@ -1110,10 +1179,11 @@ export class Harness {
    *  （回填前查旗，新句柄直接 close——见构造期 .then 回填处） */
   private disposed = false;
 
-  /** 运行时收口：置终态旗、摘链面端口并关本地过滤代理（幂等——off/远程/已收口恒 no-op）。
+  /** 运行时收口：置终态旗、关全部外置智能体会话、摘链面端口并关本地过滤代理（幂等——off/远程/已收口恒 no-op）。
    *  消费面：SessionRuntime.disposeRuntime（reset/teardown/close 共用内脏收口单点） */
   async dispose(): Promise<void> {
     this.disposed = true;
+    await this.externalRunner.dispose();
     const proxy = this.netProxy;
     this.netProxy = null;
     this.safety.setNetworkProxyPort(null);

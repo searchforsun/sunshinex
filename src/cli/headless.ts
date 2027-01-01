@@ -15,6 +15,7 @@ import { runProviders } from './commands/providers';
 import { runMcpCommand } from './commands/mcp';
 import { runPrompts, PROMPTS_FLAG_KEYS } from './commands/prompts';
 import { runRules, RULES_FLAG_KEYS } from './commands/rules';
+import { runPermissions } from './commands/permissions';
 import { runPaths } from './commands/paths';
 import { runTeams, TEAMS_FLAG_KEYS } from './commands/teams';
 import { runVoiceModels, VOICE_FLAG_KEYS } from './commands/voice-models';
@@ -25,7 +26,7 @@ import { runExpose, EXPOSE_FLAG_KEYS } from './commands/expose';
 import { runProjects, PROJECTS_FLAG_KEYS } from './commands/projects';
 import { runRemoteHosts, REMOTE_HOSTS_FLAG_KEYS } from './commands/remote-hosts';
 import { runI18n, I18N_FLAG_KEYS } from './commands/i18n';
-import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
+import { AGENTS_FLAG_KEYS, MCP_FLAG_KEYS, PERMISSIONS_FLAG_KEYS, PROVIDERS_FLAG_KEYS, SETTINGS_FLAG_KEYS, SKILLS_FLAG_KEYS, backfillFlags } from './commands/catalog-common';
 import { loadSettingsChain } from '../config/settings';
 import { ensureGlobalBuiltinPlugins } from '../config/builtin-plugin-install';
 import { ensureCliShim, prependShimPath } from '../config/cli-shim';
@@ -133,6 +134,9 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
     case 'rules':
       // runRules 吃原始 token 形态（string[]，返回 exit code）：positional 透传，rules 词汇表旗标回填
       return dispatchCatalogCommand(args, RULES_FLAG_KEYS, runRules);
+    case 'permissions':
+      // 权限规则离线读写（deny/allow/additionalDirs/additionalHosts；security-creator 消费）
+      return dispatchCatalogCommand(args, PERMISSIONS_FLAG_KEYS, runPermissions);
     case 'teams':
       // runTeams 吃原始 token 形态（string[]，返回 exit code）：positional 透传，teams 词汇表旗标回填
       return dispatchCatalogCommand(args, TEAMS_FLAG_KEYS, runTeams);

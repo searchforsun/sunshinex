@@ -111,8 +111,8 @@ describe('TeamsPane(卡片化+成员下拉筛选+启停)', () => {
     const { container } = render(<TeamsPane conn={conn} root="/w/proj" />);
     expect(await screen.findByText('core')).toBeDefined(); // 卡标题=id(注册表键)
     expect(screen.getByText('Core Team')).toBeDefined(); // 副题=name
-    expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉
-    expect(screen.getAllByText('Global').length).toBeGreaterThan(0);
+    expect(screen.getByText('Project')).toBeDefined(); // SourceBadge en 钉(项目来源仍标)
+    expect(screen.queryByText('Global')).toBeNull(); // 全局标签退役
     expect(screen.getByText('does core work')).toBeDefined(); // 描述行直显（替代原成员 chips）
     expect(screen.getByText('Shadowed by project')).toBeDefined(); // shadowed 标注沿现数据
     expect(screen.getByText(/frontmatter parse failed/)).toBeDefined(); // warnings 告警条
@@ -134,7 +134,7 @@ describe('TeamsPane(卡片化+成员下拉筛选+启停)', () => {
     expect(container.querySelector('button[role="switch"]')).toBeNull();
   });
 
-  it('启停开关 op 形状:enabled:true 卡切停 → {op:disable, scope:project, root, id};重拉翻转后再切 → {op:enable,…}', async () => {
+  it('启停开关 op 形状:enabled:true 卡切停 → {op:disable, scope:project, root, id};重拉翻转后再切 → {op:enable,...}', async () => {
     const { conn, opCalls } = connOf([row({ enabled: true })], { next: [row({ enabled: false })] });
     render(<TeamsPane conn={conn} root="/w/proj" />);
     const sw = (await screen.findByRole('switch', { name: 'Enable core' })) as HTMLButtonElement;

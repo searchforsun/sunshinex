@@ -214,7 +214,7 @@ function TaskNode({ data, selected }: NodeProps<Node<TaskNodeData, 'task'>>): JS
           {data.agent !== '' && (
             <span className="tb-dag-node-agent">
               {/* 执行体=子智能体域（executedBy/assignee，点击开其转录页）——外置产品标/内置 Bot；
-                  双人图标只留给团队组织面（页签/顶栏计数/+菜单） */}
+                  双人图标只留给团队组织面（页签/顶栏计数/新标签页类型卡） */}
               <AgentLogo external={data.externalAgent} label={data.agent} size={14} />
               {data.agent}
             </span>

@@ -18,7 +18,7 @@ export type WelcomeWorkspaceRow = {
 };
 
 /** 欢迎页工作区清单簇（D62 批C，自 WelcomeComposer 外提;公共项目组件 Task C2 收敛:
- *  「选择工作目录…」两段式浏览登记面(browseFolder/registerFolder/locateWorkspace 定位链)随
+ *  「选择工作目录...」两段式浏览登记面(browseFolder/registerFolder/locateWorkspace 定位链)随
  *  ProjectSelect 公共化退役——目录选择收编 ProjectCreateDialog 三臂,本 hook 只剩「清单+选中」）:
  *  rows 回源三通道（挂载/preset/config-changed 300ms 合帧）+ default 锚定去重投影 + 纯路径选中
  *  收口（「工作目录选择与底层项目解耦」——不调 createWorkspace 不写档,登记

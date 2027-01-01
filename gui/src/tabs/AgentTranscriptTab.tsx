@@ -1,3 +1,4 @@
+import { RunSpinner } from '../components/run-spinner';
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react';
 import { ArrowDown, Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { msg } from '../i18n';
@@ -16,7 +17,7 @@ import { runFooterMapOf, taskNameResolverOf, teamNameResolverOf } from '../pages
 import { collapsedHiddenKeys, isMidRunInsert, useAutoCollapseRuns } from '../pages/chat/use-chat-fold';
 import { SelActionsOverlay } from '../pages/chat/SelActionsOverlay';
 import { useUsageStats } from '../usage-stats';
-import { extAgentCommandOf, extAgentIdOf, externalLogoOf, externalPresetNameOf } from '../ext-agent-logos';
+import { extAgentEntryOf, extAgentIdOf, presetLogoOfEntry, presetNameOfEntry } from '../ext-agent-logos';
 import { BoardEmptyState } from './tab-bits';
 import type { ChatEntry } from '../chat-reducer';
 
@@ -160,10 +161,11 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
   const viewScope = useViewScope(sessionId);
   const usageOn = useUsageStats(); // 用量统计开关(子智能体面同口径):关=运行行隐步数+tokens
   // 外置产品品牌行(G14.202 页头已退役,此处仅外置条目在转录开头补一行 logo+产品名——内置 fork 零渲染):
-  // 活动卡 externalAgent(runner 事件盖戳) → id → command → 预置 logo;custom/表外=undefined → 零行
-  const extCommand = extAgentCommandOf(extAgentIdOf(activities?.externalAgent, activities?.label));
-  const extLogo = extCommand !== undefined ? externalLogoOf(extCommand) : undefined;
-  const extName = extCommand !== undefined ? externalPresetNameOf(extCommand) : undefined;
+  // 活动卡 externalAgent(runner 事件盖戳) → id → {command,args} entry 对位出预置 logo/名
+  // （npx 家族按 args 包@版本串命中,claude-acp/codex-acp 别名复用同族 svg）;custom/表外=undefined → 零行
+  const extEntry = extAgentEntryOf(extAgentIdOf(activities?.externalAgent, activities?.label));
+  const extLogo = extEntry !== undefined ? presetLogoOfEntry(extEntry) : undefined;
+  const extName = extEntry !== undefined ? presetNameOfEntry(extEntry) : undefined;
   const member = activities?.label ?? '';
   const leaderTo = onOpenLeader !== undefined ? (m: { text: string }): void => onOpenLeader({ member, text: m.text, dir: 'toLeader' }) : undefined;
   const leaderFrom = onOpenLeader !== undefined ? (m: { from: string; text: string }): void => onOpenLeader({ member, text: m.text, dir: 'fromLeader' }) : undefined;
@@ -182,9 +184,9 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
   // G14.2xx b 轮次折叠(主对话 G14.31 同款):sealed run 条点击折叠/展开其后工具与思考行——
   // collapsedRuns 本地态(只读面无恢复语义),hiddenKeys 走 collapsedHiddenKeys 纯函数单点
   // (与主对话 useChatFold 同源;段内中间 sealed assistant 一并随轮折叠)
-  const [collapsedRuns, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set());
-  // 轮次完成(sealed)自动折叠工具/思考行(主对话同款,手动展开不回折)
-  useAutoCollapseRuns(entries, setCollapsedRuns);
+  const [collapsedRunsState, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set());
+  // 轮次完成(sealed)自动折叠工具/思考行(主对话同款,手动展开不回折)；首帧同步隐藏防展开闪现
+  const collapsedRuns = useAutoCollapseRuns(entries, collapsedRunsState, setCollapsedRuns);
   const toggleRun = useCallback((key: string): void => {
     setCollapsedRuns((prev) => {
       const next = new Set(prev);
@@ -204,7 +206,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
     if (el !== null && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [entries, activities?.currentTool]);
   /** 任务气泡定位(「任务板/编排点开子智能体时定位到该条任务的气泡」;
-   *  只滚不加闪光):成员连跑多个任务,转录内每任务一条带(Task <id>: … 前缀的用户条)——focusTaskId
+   *  只滚不加闪光):成员连跑多个任务,转录内每任务一条带(Task <id>: ... 前缀的用户条)——focusTaskId
    *  命中即 scrollIntoView 并闩住;未命中(任务尚未开跑,气泡未出)随 entries 流入继续试。
    *  闩按 focusTaskId 值:同 agent 页签换任务重开(openTab 判重聚焦+params 刷新)即换定位目标;
    *  定位同时撤贴底跟随,流式续行不再拽回底部 */
@@ -401,7 +403,7 @@ export function AgentTranscriptTab({ conn, sessionId, activities, board, teams, 
         {/* G14.2xx b 运行状态行(主对话 MessageList 同件):spinner+本轮 steps+tokens,收轮即隐 */}
         {running && (
           <div className="run-live-line" role="status" aria-label="run status">
-            <span className="run-spinner" aria-hidden="true" />
+            <RunSpinner />
             {usageOn && <span>{msg('sidebar.session.steps', { steps: liveSteps })}</span>}
             {usageOn && <span>{fmtTokens(liveTokens)}</span>}
           </div>

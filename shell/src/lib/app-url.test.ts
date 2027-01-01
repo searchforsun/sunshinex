@@ -18,4 +18,10 @@ describe('appUrl', () => {
   it('更多编码样例：+/=? 等保留字符全部转义', () => {
     expect(appUrl(1, 'x+y=z?')).toBe('http://127.0.0.1:1/?token=x%2By%3Dz%3F');
   });
+
+  it('免鉴权档（token undefined/空串）：不拼 ?token=undefined 伪参', () => {
+    expect(appUrl(49396)).toBe('http://127.0.0.1:49396/');
+    expect(appUrl(49396, undefined)).toBe('http://127.0.0.1:49396/');
+    expect(appUrl(49396, '')).toBe('http://127.0.0.1:49396/');
+  });
 });

@@ -37,7 +37,7 @@ function jsonOf(stdout: string | null): Record<string, unknown> {
   return JSON.parse(stdout ?? '') as Record<string, unknown>;
 }
 
-test('external-agents list --json 含 7 个预置；add preset / custom + test / remove', () => {
+test('external-agents list --json 含 20 个预置；add preset / custom + test / remove', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-'));
   try {
     const list0 = run(home, ['list', '--json']);
@@ -46,7 +46,7 @@ test('external-agents list --json 含 7 个预置；add preset / custom + test /
     assert.equal(j0['ok'], true);
     assert.deepEqual(Object.keys(j0).sort(), ['entries', 'ok', 'presets']);
     const presets = j0['presets'] as Array<{ key: string; name: string; command: string }>;
-    assert.equal(presets.length, 7);
+    assert.equal(presets.length, 20);
     assert.deepEqual(presets.find((p) => p.key === 'codex'), { key: 'codex', name: 'Codex', command: 'codex' });
 
     const addPreset = run(home, ['add', 'codex-demo', '--preset=codex', '--json']);
@@ -200,6 +200,65 @@ test('external-agents add --spec-file 取 id/args/env/probeArgs，互斥与非�
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
+test('CLI external-agents: add/update 支持 --model/--mode 与 --spec-file config 对象', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-3keys-'));
+  try {
+    const add = run(home, ['add', 'dsh1', '--preset=dsh', '--model=m2', '--mode=plan', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+    const list = jsonOf(run(home, ['list', '--json']).stdout)['entries'] as Array<Record<string, unknown>>;
+    const row = list.find((e) => e['id'] === 'dsh1');
+    assert.ok(row !== undefined);
+    assert.equal(row['model'], 'm2');
+    assert.equal(row['mode'], 'plan');
+
+    const specDir = path.join(home, '.sunshinex', 'tmp');
+    fs.mkdirSync(specDir, { recursive: true });
+    const spec = path.join(specDir, 'dsh1-config.json');
+    fs.writeFileSync(spec, JSON.stringify({ config: { thinking: true } }));
+    const upd = run(home, ['update', 'dsh1', '--spec-file', spec, '--json']);
+    assert.equal(upd.status, 0, upd.stderr);
+    const after = jsonOf(run(home, ['list', '--json']).stdout)['entries'] as Array<Record<string, unknown>>;
+    assert.deepEqual(after.find((e) => e['id'] === 'dsh1')!['config'], { thinking: true });
+
+    const bad = path.join(specDir, 'bad-config.json');
+    fs.writeFileSync(bad, JSON.stringify({ config: { thinking: [1] } }));
+    const err = run(home, ['update', 'dsh1', '--spec-file', bad, '--json']);
+    assert.equal(err.status, 1);
+    assert.equal(jsonOf(err.stdout)['code'], 'SPEC_INVALID');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('CLI external-agents: --spec-file registry 对象落盘,畸形 registry SPEC_INVALID 精确消息', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-reg-'));
+  try {
+    const add = run(home, ['add', 'dsh1', '--preset=dsh', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+
+    const specDir = path.join(home, '.sunshinex', 'tmp');
+    fs.mkdirSync(specDir, { recursive: true });
+    const spec = path.join(specDir, 'dsh1-registry.json');
+    fs.writeFileSync(spec, JSON.stringify({ registry: { id: 'agentclient/acp', version: '1.2.3' } }));
+    const upd = run(home, ['update', 'dsh1', '--spec-file', spec, '--json']);
+    assert.equal(upd.status, 0, upd.stderr);
+    const after = jsonOf(run(home, ['list', '--json']).stdout)['entries'] as Array<Record<string, unknown>>;
+    assert.deepEqual(after.find((e) => e['id'] === 'dsh1')!['registry'], { id: 'agentclient/acp', version: '1.2.3' });
+
+    const bad = path.join(specDir, 'bad-registry.json');
+    fs.writeFileSync(bad, JSON.stringify({ registry: { id: 'x' } }));
+    const err = run(home, ['update', 'dsh1', '--spec-file', bad, '--json']);
+    assert.equal(err.status, 1);
+    assert.equal(jsonOf(err.stdout)['code'], 'SPEC_INVALID');
+    assert.equal(
+      jsonOf(err.stdout)['error'],
+      'spec field "registry" must be an object with non-empty string id and version',
+    );
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('external-agents test 诊断结果 exit 0（not_installed），未找到 NOT_FOUND exit 1', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-probe-'));
   try {
@@ -214,4 +273,30 @@ test('external-agents test 诊断结果 exit 0（not_installed），未找到 NO
     assert.equal(human.status, 0, human.stderr);
     assert.match(human.stdout ?? '', /status: not_installed/);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('external-agents test --timeout-ms 动态入参：非法值 INVALID_ARG 退出 1；合法小超时截断慢探测', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'extcli-probe-timeout-'));
+  try {
+    for (const bad of ['abc', '0', '-5', '1.5']) {
+      const r = run(home, ['test', 'ghost', `--timeout-ms=${bad}`, '--json']);
+      assert.equal(r.status, 1, `--timeout-ms=${bad} 应退出 1`);
+      assert.equal(jsonOf(r.stdout)['code'], 'INVALID_ARG');
+    }
+    const nodeCmd = nodeCommand();
+    // 慢探测脚本 1.5s 后才打版本行：默认探测会 ok；--timeout-ms=300 须截断为 error
+    const script = path.join(home, 'slow-probe.js');
+    fs.writeFileSync(script, "setTimeout(() => console.log('1.0.0'), 1500);\n", 'utf8');
+    const add = run(home, ['add', 'slow', `--command=${nodeCmd}`, `--probe-arg=${script.replace(/\\/g, '/')}`, '--dialect=text', '--json']);
+    assert.equal(add.status, 0, add.stderr);
+    const slow = run(home, ['test', 'slow', '--timeout-ms=300', '--json']);
+    assert.equal(slow.status, 0, slow.stderr);
+    const result = jsonOf(slow.stdout);
+    assert.equal(result['ok'], true);
+    assert.equal(result['status'], 'error', '超时截断 → error（非 ok；若未截断会返回 ok+version）');
+    assert.ok(String(result['detail'] ?? '').length > 0, 'error 带 detail');
+  } finally {
+    // 慢探测孙进程可能短暂持有 cwd：Windows 删目录需重试
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 30, retryDelay: 100 });
+  }
 });

@@ -25,13 +25,15 @@ import type { ParsedSubArgs } from './parse-sub-args';
 import { loadSpecFile } from './spec-file';
 
 const BASE_SCHEMA = { bool: ['json'] } as const;
+/** test 子命令：--timeout-ms 动态探测超时（ms，正整数；缺省 15s / SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS） */
+const TEST_SCHEMA = { value: ['timeout-ms'], bool: ['json'] } as const;
 const WRITE_SCHEMA = {
-  value: ['preset', 'name', 'description', 'command', 'dialect', 'approval', 'login-hint', 'spec-file'],
+  value: ['preset', 'name', 'description', 'command', 'dialect', 'approval', 'model', 'mode', 'login-hint', 'spec-file'],
   multi: ['arg', 'env', 'probe-arg'],
   bool: ['json', 'consume-spec'],
 } as const;
-const SPEC_KEYS = ['id', 'preset', 'name', 'description', 'command', 'args', 'env', 'dialect', 'approval', 'loginHint', 'probeArgs'] as const;
-const WRITE_RESOURCE_FLAGS = ['preset', 'name', 'description', 'command', 'arg', 'env', 'dialect', 'approval', 'login-hint', 'probe-arg'] as const;
+const SPEC_KEYS = ['id', 'preset', 'name', 'description', 'command', 'args', 'env', 'dialect', 'approval', 'loginHint', 'probeArgs', 'model', 'mode', 'config', 'registry'] as const;
+const WRITE_RESOURCE_FLAGS = ['preset', 'name', 'description', 'command', 'arg', 'env', 'dialect', 'approval', 'model', 'mode', 'login-hint', 'probe-arg'] as const;
 
 const DIALECTS: readonly ExternalDialect[] = ['text', 'claude-stream-json', 'codex-jsonl', 'acp'];
 const APPROVALS = ['ask', 'deny', 'allow'] as const;
@@ -39,7 +41,7 @@ type Approval = (typeof APPROVALS)[number];
 const isDialect = (v: string): v is ExternalDialect => (DIALECTS as readonly string[]).includes(v);
 const isApproval = (v: string): v is Approval => (APPROVALS as readonly string[]).includes(v);
 
-export const EXTERNAL_AGENTS_FLAG_KEYS: readonly string[] = [...WRITE_SCHEMA.value, ...WRITE_SCHEMA.multi, ...WRITE_SCHEMA.bool];
+export const EXTERNAL_AGENTS_FLAG_KEYS: readonly string[] = [...WRITE_SCHEMA.value, ...WRITE_SCHEMA.multi, ...WRITE_SCHEMA.bool, ...TEST_SCHEMA.value];
 
 function usage(): string {
   return msg('cli.externalAgents.usage');
@@ -52,7 +54,7 @@ function usageError(json: boolean): number {
 
 /** spec 字段类型守卫（未知键已由 loadSpecFile 拒） */
 function validateSpecFields(spec: Record<string, unknown>): string | undefined {
-  for (const key of ['id', 'preset', 'name', 'description', 'command', 'dialect', 'approval', 'loginHint'] as const) {
+  for (const key of ['id', 'preset', 'name', 'description', 'command', 'dialect', 'approval', 'loginHint', 'model', 'mode'] as const) {
     if (spec[key] !== undefined && typeof spec[key] !== 'string') return `spec field "${key}" must be a string`;
   }
   if (spec['dialect'] !== undefined && !isDialect(spec['dialect'] as string)) {
@@ -73,6 +75,23 @@ function validateSpecFields(spec: Record<string, unknown>): string | undefined {
       || !Object.values(rawEnv as Record<string, unknown>).every((v) => typeof v === 'string')) {
       return 'spec field "env" must be an object of strings';
     }
+  }
+  if (spec['config'] !== undefined) {
+    const rawConfig = spec['config'];
+    if (typeof rawConfig !== 'object' || rawConfig === null || Array.isArray(rawConfig)
+      || !Object.values(rawConfig as Record<string, unknown>).every((v) => typeof v === 'string' || typeof v === 'boolean')) {
+      return 'spec field "config" must be an object of string|boolean values';
+    }
+  }
+  if (spec['registry'] !== undefined) {
+    const rawRegistry = spec['registry'];
+    const rec = typeof rawRegistry === 'object' && rawRegistry !== null && !Array.isArray(rawRegistry)
+      ? (rawRegistry as Record<string, unknown>)
+      : undefined;
+    const ok = rec !== undefined
+      && typeof rec['id'] === 'string' && rec['id'].trim() !== ''
+      && typeof rec['version'] === 'string' && rec['version'].trim() !== '';
+    if (!ok) return 'spec field "registry" must be an object with non-empty string id and version';
   }
   return undefined;
 }
@@ -112,6 +131,8 @@ function patchFromFlags(flags: ParsedSubArgs['flags']): { ok: true; patch: Exter
     patch.approval = flags.approval;
   }
   if (typeof flags['login-hint'] === 'string') patch.loginHint = flags['login-hint'];
+  if (typeof flags.model === 'string') patch.model = flags.model;
+  if (typeof flags.mode === 'string') patch.mode = flags.mode;
   return { ok: true, patch };
 }
 
@@ -130,6 +151,14 @@ function patchFromSpec(spec: Record<string, unknown>): ExternalAgentPatch {
   if (typeof spec['dialect'] === 'string' && isDialect(spec['dialect'])) patch.dialect = spec['dialect'];
   if (typeof spec['approval'] === 'string' && isApproval(spec['approval'])) patch.approval = spec['approval'];
   if (typeof spec['loginHint'] === 'string') patch.loginHint = spec['loginHint'];
+  if (typeof spec['model'] === 'string') patch.model = spec['model'];
+  if (typeof spec['mode'] === 'string') patch.mode = spec['mode'];
+  if (typeof spec['config'] === 'object' && spec['config'] !== null && !Array.isArray(spec['config'])) {
+    patch.config = spec['config'] as Record<string, string | boolean>;
+  }
+  if (typeof spec['registry'] === 'object' && spec['registry'] !== null && !Array.isArray(spec['registry'])) {
+    patch.registry = spec['registry'] as { id: string; version: string };
+  }
   return patch;
 }
 
@@ -248,16 +277,23 @@ function toggleCmd(args: string[], enabled: boolean): number {
 /* ---------- test ---------- */
 
 async function testCmd(args: string[]): Promise<number> {
-  const p = parseSubArgs(args, BASE_SCHEMA);
+  const p = parseSubArgs(args, TEST_SCHEMA);
   const json = p.flags.json === true;
   if (p.bad || p.positional.length !== 1) return usageError(json);
   const id = p.positional[0]!.trim();
   if (id === '') return emitError('INVALID_ARG', 'external agent id required', json);
+  const rawTimeout = p.flags['timeout-ms'];
+  let timeoutMs: number | undefined;
+  if (rawTimeout !== undefined) {
+    const n = Number(rawTimeout);
+    if (!Number.isInteger(n) || n <= 0) return emitError('INVALID_ARG', '--timeout-ms must be a positive integer (milliseconds)', json);
+    timeoutMs = n;
+  }
   const entry = loadExternalAgents().entries.find((e) => e.id === id);
   if (entry === undefined) return emitError('NOT_FOUND', `external agent not found: ${id}`, json);
   let result: ExternalAgentProbeResult;
   try {
-    result = await probeExternalAgent(entry, new ProcessSandbox());
+    result = await probeExternalAgent(entry, new ProcessSandbox(), timeoutMs !== undefined ? { timeoutMs } : undefined);
   } catch (e) {
     // 探测实现异常统一归一为诊断结果（status:'error'）而非崩 CLI
     result = { status: 'error', detail: e instanceof Error ? e.message : String(e) };

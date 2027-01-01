@@ -6,10 +6,13 @@
  */
 import { homeDir } from './env';
 import { loadGlobalSettings, parseSettingsFile } from './settings';
+import type { ExternalSessionOptions } from '../types';
+import { EXTERNAL_AGENT_PRESETS, type ExternalAgentPreset, type ExternalDialect, type ExternalTransport } from './external-agent-presets';
 
-export type ExternalTransport = 'cli' | 'acp';
-
-export type ExternalDialect = 'text' | 'claude-stream-json' | 'codex-jsonl' | 'acp';
+// 预置表单源在 external-agent-presets.ts（纯数据零 node 依赖——gui 直 import 防 GUI 沉淀滤除
+// 漂移,spec §4.2）;本模块经再出口维持既有消费面（解析/装载/写面同模块取表）
+export { EXTERNAL_AGENT_PRESETS } from './external-agent-presets';
+export type { ExternalTransport, ExternalDialect, ExternalAgentPreset } from './external-agent-presets';
 
 /** 解析产物条目（文件结构镜像 + 归一）：approval 缺省/非法归 'ask'，enabled 缺省 true（非布尔告警归 true）。
  *  description 一句话用途说明供模型选实例；probeArgs 登录态探测参数、loginHint 登录指引（目录/向导面消费）；
@@ -17,6 +20,9 @@ export type ExternalDialect = 'text' | 'claude-stream-json' | 'codex-jsonl' | 'a
  *  （text/acp 条目预置不给——方言不产出 session id）。 */
 export interface ExternalAgentSpec {
   id: string;
+  /** 盘上 preset 来源键（预置条目专属；自填/registry 直装条目缺席）——设置页预置卡片按此对位
+   *  条目（一预置一卡片，id 仍自由命名不动） */
+  preset?: string;
   name: string;
   description?: string;
   transport: ExternalTransport;
@@ -28,18 +34,13 @@ export interface ExternalAgentSpec {
   env?: Record<string, string>;
   loginHint?: string;
   probeArgs?: string[];
+  /** 会话默认档位（仅 acp 传输消费：session/new 后立即 configure；cli 条目无效果） */
+  model?: string;
+  mode?: string;
+  config?: Record<string, string | boolean>;
+  /** 登记来源元信息（registry 目录 id + 版本钉定，entry-only——preset 表不承载） */
+  registry?: { id: string; version: string };
   enabled: boolean;
-}
-
-/** 预置条目形状：用户条目写 `{ id, preset: <表键> }` 即展开为该组缺省，再逐键覆盖 */
-export interface ExternalAgentPreset {
-  name: string;
-  transport: ExternalTransport;
-  command: string;
-  args: string[];
-  dialect: ExternalDialect;
-  loginHint: string;
-  resumeArgs?: string[];
 }
 
 /** daemon AGENT_ID_RE 同款：字母/数字开头，其后字母/数字/_/- */
@@ -48,21 +49,8 @@ const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 /** 条目合法键全表：表外散键点名告警（flattenSettings 未知键同律——拼错字段如 enabledNote 静默失效最难排查） */
 const KNOWN_ENTRY_KEYS: ReadonlySet<string> = new Set([
   'id', 'preset', 'name', 'description', 'transport', 'command', 'args', 'resumeArgs',
-  'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'enabled',
+  'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'model', 'mode', 'config', 'registry', 'enabled',
 ]);
-
-/** 七家预置（表值即产品缺省：cli 家族按各上游默认安装的命令行形态钉定，acp 家族按各自 ACP 适配命令钉定；
- *  resumeArgs 续跑缺省仅 codex/claude-code 两家（2026-12-19 用户裁定，§3.3）——session id 捕获源
- *  分别为 thread.started thread_id 与 result 行 session_id，其余五家缺席=不可续跑） */
-export const EXTERNAL_AGENT_PRESETS: Readonly<Record<string, ExternalAgentPreset>> = {
-  codex:         { name: 'Codex',           transport: 'cli', command: 'codex',    args: ['exec', '--json', '-'], dialect: 'codex-jsonl',        loginHint: 'codex login', resumeArgs: ['exec', 'resume', '{session}', '--json', '-'] },
-  'claude-code': { name: 'Claude Code',     transport: 'cli', command: 'claude',   args: ['-p', '--output-format', 'stream-json', '--verbose'], dialect: 'claude-stream-json', loginHint: 'claude auth login', resumeArgs: ['-p', '--resume', '{session}', '--output-format', 'stream-json', '--verbose'] },
-  opencode:      { name: 'OpenCode',        transport: 'cli', command: 'opencode', args: ['run', '{prompt}'],    dialect: 'text',               loginHint: 'opencode auth login' },
-  dsh:           { name: 'DeepSeek Harness',transport: 'acp', command: 'dsh',      args: ['--profile', 'acp'],   dialect: 'acp',                loginHint: 'dsh-acp login (or set DEEPSEEK_API_KEY)' },
-  antigravity:   { name: 'Antigravity',     transport: 'acp', command: 'antigravity', args: ['acp', '--process-per-session'], dialect: 'acp', loginHint: 'sign in with Google on first session' },
-  grok:          { name: 'Grok Build',      transport: 'acp', command: 'grok',     args: ['acp'],                dialect: 'acp',                loginHint: 'sign in via Grok settings (or env key)' },
-  glm:           { name: 'GLM Agent',       transport: 'acp', command: 'glm-acp-agent', args: [],                dialect: 'acp',                loginHint: 'set GLM API key' },
-};
 
 export interface LoadedExternalAgents {
   entries: ExternalAgentSpec[];
@@ -163,6 +151,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     }
     // preset：表内取缺省再逐键覆盖；表外（含非串）→ 告警跳条目
     let preset: ExternalAgentPreset | undefined;
+    let presetKey: string | undefined;
     if (e['preset'] !== undefined) {
       const presetName = typeof e['preset'] === 'string' ? e['preset'].trim() : JSON.stringify(e['preset']);
       preset = typeof e['preset'] === 'string' ? EXTERNAL_AGENT_PRESETS[presetName] : undefined;
@@ -170,6 +159,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
         warnings.push(`settings.json externalAgents.${id} preset '${presetName}' 不在预置表（${origin}），该条目已跳过`);
         continue;
       }
+      presetKey = presetName;
     }
     const explicitCommand = trimmedStringField(e['command']);
     if (e['command'] !== undefined && explicitCommand === undefined) {
@@ -195,7 +185,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     const args = argsOf(e['args'], preset?.args, id, origin, warnings);
     const resumeArgs = resumeArgsOf(e['resumeArgs'], preset?.resumeArgs, id, origin, warnings);
     const approval = approvalOf(e['approval'], id, origin, warnings);
-    let env: Record<string, string> | undefined;
+    let entryEnv: Record<string, string> | undefined;
     if (e['env'] !== undefined) {
       const rawEnv = e['env'];
       if (typeof rawEnv !== 'object' || rawEnv === null || Array.isArray(rawEnv)) {
@@ -214,9 +204,13 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
           }
           kept[k] = v;
         }
-        if (Object.keys(kept).length > 0) env = kept; // 空对象=缺席（voiceModels params 同律）
+        if (Object.keys(kept).length > 0) entryEnv = kept; // 空对象=缺席（voiceModels params 同律）
       }
     }
+    // env 合并：preset 键为缺省、entry 键逐键覆盖（合并产物即 entry.env；~/$ENV: 展开仍延迟 spawn 面）；
+    // 两侧全缺席=undefined，空产物归缺席
+    const mergedEnv = preset?.env !== undefined || entryEnv !== undefined ? { ...(preset?.env ?? {}), ...(entryEnv ?? {}) } : undefined;
+    const env = mergedEnv !== undefined && Object.keys(mergedEnv).length > 0 ? mergedEnv : undefined;
     let loginHint: string | undefined = preset?.loginHint;
     if (e['loginHint'] !== undefined) {
       const explicit = trimmedStringField(e['loginHint']);
@@ -228,6 +222,44 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       if (Array.isArray(e['probeArgs']) && e['probeArgs'].every((x) => typeof x === 'string')) probeArgs = e['probeArgs'] as string[];
       else warnings.push(`settings.json externalAgents.${id} probeArgs 须为字符串数组（${origin}），已忽略`);
     }
+    let model: string | undefined;
+    if (e['model'] !== undefined) {
+      model = trimmedStringField(e['model']);
+      if (model === undefined) warnings.push(`settings.json externalAgents.${id} model 须为非空字符串（${origin}），已忽略`);
+    }
+    let mode: string | undefined;
+    if (e['mode'] !== undefined) {
+      mode = trimmedStringField(e['mode']);
+      if (mode === undefined) warnings.push(`settings.json externalAgents.${id} mode 须为非空字符串（${origin}），已忽略`);
+    }
+    let config: Record<string, string | boolean> | undefined;
+    if (e['config'] !== undefined) {
+      const rawConfig = e['config'];
+      if (typeof rawConfig !== 'object' || rawConfig === null || Array.isArray(rawConfig)) {
+        warnings.push(`settings.json externalAgents.${id} config 须为对象（${origin}），已忽略`);
+      } else {
+        const kept: Record<string, string | boolean> = {};
+        for (const [k, v] of Object.entries(rawConfig)) {
+          if (typeof v === 'string' || typeof v === 'boolean') kept[k] = v;
+          else warnings.push(`settings.json externalAgents.${id} config.${k} 须为 string 或 boolean（${origin}），已忽略`);
+        }
+        if (Object.keys(kept).length > 0) config = kept; // 空对象=缺席（env 同律）
+      }
+    }
+    let registry: { id: string; version: string } | undefined;
+    if (e['registry'] !== undefined) {
+      const rawRegistry = e['registry'];
+      const rec = typeof rawRegistry === 'object' && rawRegistry !== null && !Array.isArray(rawRegistry)
+        ? (rawRegistry as Record<string, unknown>)
+        : undefined;
+      const rid = rec !== undefined ? trimmedStringField(rec['id']) : undefined;
+      const rVersion = rec !== undefined ? trimmedStringField(rec['version']) : undefined;
+      if (rid === undefined || rVersion === undefined) {
+        warnings.push(`settings.json externalAgents.${id} registry 须为含非空串 id/version 的对象（${origin}），已忽略`);
+      } else {
+        registry = { id: rid, version: rVersion };
+      }
+    }
     let enabled = true;
     if (e['enabled'] !== undefined) {
       if (typeof e['enabled'] === 'boolean') enabled = e['enabled'];
@@ -235,6 +267,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     }
     entries.push({
       id,
+      ...(presetKey !== undefined ? { preset: presetKey } : {}),
       name,
       ...(description !== undefined ? { description } : {}),
       transport,
@@ -246,10 +279,48 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       ...(env !== undefined ? { env } : {}),
       ...(loginHint !== undefined ? { loginHint } : {}),
       ...(probeArgs !== undefined ? { probeArgs } : {}),
+      ...(model !== undefined ? { model } : {}),
+      ...(mode !== undefined ? { mode } : {}),
+      ...(config !== undefined ? { config } : {}),
+      ...(registry !== undefined ? { registry } : {}),
       enabled,
     });
   }
   return { entries, warnings };
+}
+
+/** sessionOptions / external_control.set 形状净化：只认 model/mode（非空字符串）与 config（string|boolean 记录）；
+ *  非法形状整体拒（工具入参校验面用），合法但空值键剥离；null/undefined 合法（缺席）。 */
+export function parseSessionOptions(raw: unknown): { ok: true; value?: ExternalSessionOptions } | { ok: false; message: string } {
+  if (raw === undefined || raw === null) return { ok: true };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, message: 'sessionOptions must be an object or null' };
+  const rec = raw as Record<string, unknown>;
+  for (const key of Object.keys(rec)) {
+    if (key !== 'model' && key !== 'mode' && key !== 'config') {
+      return { ok: false, message: `sessionOptions has unknown key "${key}"` };
+    }
+  }
+  const out: ExternalSessionOptions = {};
+  if (rec['model'] !== undefined && rec['model'] !== null) {
+    if (typeof rec['model'] !== 'string' || rec['model'].trim() === '') return { ok: false, message: 'sessionOptions.model must be a non-empty string or null' };
+    out.model = rec['model'].trim();
+  }
+  if (rec['mode'] !== undefined && rec['mode'] !== null) {
+    if (typeof rec['mode'] !== 'string' || rec['mode'].trim() === '') return { ok: false, message: 'sessionOptions.mode must be a non-empty string or null' };
+    out.mode = rec['mode'].trim();
+  }
+  if (rec['config'] !== undefined && rec['config'] !== null) {
+    const c = rec['config'];
+    if (typeof c !== 'object' || Array.isArray(c)) return { ok: false, message: 'sessionOptions.config must be an object of string|boolean or null' };
+    const kept: Record<string, string | boolean> = {};
+    for (const [k, v] of Object.entries(c as Record<string, unknown>)) {
+      if (v === null) continue;
+      if (typeof v !== 'string' && typeof v !== 'boolean') return { ok: false, message: `sessionOptions.config.${k} must be a string or boolean` };
+      kept[k] = v;
+    }
+    if (Object.keys(kept).length > 0) out.config = kept;
+  }
+  return Object.keys(out).length > 0 ? { ok: true, value: out } : { ok: true };
 }
 
 /**

@@ -339,7 +339,7 @@ describe('Chat 工具条:write 展开 DiffPanel(G7 接 fetchDiff) + path 按钮;
       sinkRef.current!.reset(); // reseed(第二快照 lastSeq 2):投影清
     });
     await waitFor(() => expect((screen.getByLabelText('message input') as HTMLInputElement).disabled).toBe(false));
-    // 种子窗后:仅 tool-result(callId c9)补投(seq 5 > lastSeq 2)——result-first 条目(verb …,
+    // 种子窗后:仅 tool-result(callId c9)补投(seq 5 > lastSeq 2)——result-first 条目(verb ...,
     // 无 name/input 字段),不呈现 write DiffPanel(P11 T7 起无旁路暂存可误配,字段缺面即单列)
     act(() => {
       sinkRef.current!.on(ev('tool-result', 'late result line', { tool: 'write', callId: 'c9', status: 'completed' }), 5);

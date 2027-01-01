@@ -17,6 +17,7 @@ export type BooleanPrefKey =
   | 'conciseMode'
   | 'changeCards'
   | 'sessionInfoCards'
+  | 'composerSuggestion'
 ;
 
 export interface BooleanPref {
@@ -137,7 +138,7 @@ function createBooleanPref(spec: {
   };
 }
 
-/** 布尔族实例表（五模块五实例；语义注释详见各原模块头） */
+/** 布尔族实例表（各方壳模块共享实例；语义注释详见各原模块头） */
 const PREFS: Record<BooleanPrefKey, BooleanPref> = {
   // 用量统计显隐：反极性 '0'；普通态恒关，attr 按有效值落
   usageStats: createBooleanPref({ key: 'usageStats', lsKey: 'sunshinex.usage-stats', dataAttr: 'usageStats', attrPresence: '0', defaultOn: false, devGated: { normalValue: false } }),
@@ -149,6 +150,8 @@ const PREFS: Record<BooleanPrefKey, BooleanPref> = {
   changeCards: createBooleanPref({ key: 'changeCards', lsKey: 'sunshinex.change-cards', defaultOn: true, devGated: { normalValue: false } }),
   // 会话信息卡显隐：纯 store 形；普通态恒关
   sessionInfoCards: createBooleanPref({ key: 'sessionInfoCards', lsKey: 'sunshinex.session-info-cards', defaultOn: true, devGated: { normalValue: false } }),
+  // 输入框上下文建议：纯 store 形（无 attr）；缺省开，无模式派生
+  composerSuggestion: createBooleanPref({ key: 'composerSuggestion', lsKey: 'sunshinex.composer-suggestion', defaultOn: true }),
 };
 
 export const BOOLEAN_PREF_KEYS: ReadonlyArray<BooleanPrefKey> = Object.keys(PREFS) as BooleanPrefKey[];

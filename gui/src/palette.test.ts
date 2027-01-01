@@ -70,4 +70,10 @@ describe('palette 配色主题', () => {
     expect(mixHex('#ffffff', '#000000', 0.5)).toBe('#808080');
     expect(mixHex('#dfdfdf', '#101010', 0)).toBe('#101010');
   });
+
+  it('VS Code 亮色 surface-under 对齐目标卡片浅底(fg4%叠白 #f6f6f6)：菜单/设置/输入框/计划书全局提浅', () => {
+    const p = PALETTES.find((x) => x.id === 'light-vscode')!;
+    expect(p.tokens.surfaceUnder).toBe(mixHex(p.tokens.fg, p.tokens.surface, 0.04));
+    expect(p.tokens.surfaceUnder).toBe('#f6f6f6');
+  });
 });

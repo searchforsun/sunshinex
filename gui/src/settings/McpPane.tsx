@@ -1,14 +1,14 @@
+import { Check, Loader2, Pencil, PlugZap, Wrench, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import { msg } from '../i18n';
+import { msg, t } from '../i18n';
 import { errText } from '../ui-util';
 import type { McpRow, McpProbeResult, McpOpInput } from '../connection';
-import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, ResourceCard, Switch } from './components';
-import { ModalField } from '../components/modal-shell';
+import { ConfirmDeleteButton, EditorModal, EmptyState, ErrorBanner, ModalTabs, Switch } from './components';
+import { SourceBadge } from './SourceBadge';
+import { ModalField, ModalShell } from '../components/modal-shell';
 import type { SettingsScope } from './components';
 import { Select } from '../components/controls';
 import { JsonSourceEditor, formatJsonIfValid } from '../json-editor';
-import { BusyContent } from '../components/busy';
 import { swrGet } from '../swr-cache';
 import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } from './use-resource-pane';
 
@@ -16,10 +16,11 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * Task 22 McpPane 重构(Phase F 首面板):一屏式卡片列表——写面全部走
  * PUT /settings/mcp/op 单条目操作端点(T15)。
  *
- * 结构(T21 共享组件 verbatim 消费):工具栏三件套(入页:ScopeSelect
+ * 结构(对齐模型提供方卡):工具栏三件套(入页:ScopeSelect
  * 作用域下拉+SearchBar(200ms 防抖过滤 name/command/url,弹性)+「+ Add」钮一行);主体
- * ul.sx-rc-list × ResourceCard(icon=探测状态点/title=名/subtitle=
- * 命令行|url/chips=transport+env·header 键+批准阀/badge=SourceBadge/开关=启停);
+ * ul.sx-rc-list × 单行卡(状态点/名/来源 badge/副题命令行|url + 右侧图标操作簇:审批/
+ * 删除/工具弹窗/测试/编辑/启停开关)。工具管理独立 ModalShell 弹窗(逐工具 Switch=
+ * disabledTools 短名增删,seed 读改写+op add 落盘)。
  * 添加/编辑 → EditorModal 居中模态(弹窗替换右滑抽屉)。弹窗体
  *  再裁定改**顶部两 Tab**(ModalTabs 共享件):「配置」(名称/transport select/
  * command|url/args 逐行 textarea/env 键值行)与「源码」(原 JSON 源码 textarea)——替代
@@ -49,7 +50,7 @@ import { ResourceToolbar, canWriteInScope, resourceCacheKey, useResourcePane } f
  * 'use raw editor')与 400(HTTP 失败)统一 errText 行内 ErrorBanner 呈现。
  *
  * 探测面沿  四轮改版保留:挂载即逐台真探测(绿/红/灰点,停用卡不探),
- * 手动「测试连接」可重探;探测结果内联工具清单(逐工具开关=disabledTools 短名增删,
+ * 手动「测试连接」可重探;探测结果在工具弹窗内呈现(逐工具开关=disabledTools 短名增删,
  * seed 读改写+op add 落盘);开关变更「新会话生效」。config-changed 订阅:壳下发
  * refreshTick(mcp 资源计数)变化即重拉(外部改动信号,零轮询)。
  */
@@ -88,7 +89,7 @@ interface DrawerForm {
 
 /** 抽屉会话态:add=新增;edit=编辑某卡(source=写作用域,original=改名换键的旧名)。
  *  seed=raw 原文该条目(编辑/逐工具开关的值保全底稿;null=不可得——行视图字段起步);
- *  seedRest=seed 中表单不建模的其余键(headers/enabled/disabledTools…,提交透传保全);
+ *  seedRest=seed 中表单不建模的其余键(headers/enabled/disabledTools...,提交透传保全);
  *  seedNote=seed 不可得时的降级提示(引流「源码」Tab) */
 type DrawerState =
   | { mode: 'add'; source: 'project' | 'global' }
@@ -121,6 +122,8 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
   const [probes, setProbes] = useState<Record<string, McpProbeResult>>({});
   const [probing, setProbing] = useState<string[]>([]);
   const [query, setQuery] = useState('');
+  /** 工具弹窗目标（source:name 键——清单重拉后从 servers 取最新行，disabledTools 变更即时回显） */
+  const [toolsKey, setToolsKey] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   /** 编辑抽屉读取 raw seed 在途（行内编辑钮原地 loading） */
   const [openingId, setOpeningId] = useState('');
@@ -129,10 +132,11 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
   /** 挂载自动探测去重面(状态圆点数据源):每名一次,重拉清单不重探;作用域切换经 fetchKey 复位放行重探 */
   const autoProbed = useRef<Set<string>>(new Set());
   /** 骨架单点（useResourcePane,D91）:作用域裁定/读面三态/refreshTick 重拉/runOp 写回收口 */
-  const { myScope, fetchRoot, load, loadError, actionError, setActionError, saving, setSaving, runOp } = useResourcePane<McpRow[], McpOpInput>({
+  const { myScope, fetchRoot, load, loadError, saving, setSaving, runOp, reportOpError, reportOpErrorText, actionErrorDialog: opErrorDialog } = useResourcePane<McpRow[], McpOpInput>({
     root,
     scope,
     refreshTick,
+    errorTarget: 'mcp',
     cache: { conn, resource: 'mcp' },
     fetch: (fr) => conn.mcpServers(fr).then((v) => v.servers),
     onData: setServers,
@@ -155,17 +159,22 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     void runOp(op).finally(() => setActing(''));
   };
 
+  /** 主动报错上报引用（避免进 probe 依赖——probe 身份变化会重跑自动探测 effect） */
+  const reportRef = useRef({ err: reportOpError, text: reportOpErrorText });
+  reportRef.current = { err: reportOpError, text: reportOpErrorText };
   const probe = useCallback(
-    (name: string): void => {
+    (name: string, manual = false): void => {
       setProbing((p) => (p.includes(name) ? p : [...p, name]));
       conn.mcpProbe(fetchRoot, name).then(
         (res) => {
           setProbing((p) => p.filter((n) => n !== name));
           setProbes((prev) => ({ ...prev, [name]: res }));
+          if (manual && !res.ok) reportRef.current.text(res.error !== '' ? res.error : 'probe failed');
         },
         (err: unknown) => {
           setProbing((p) => p.filter((n) => n !== name));
           setProbes((prev) => ({ ...prev, [name]: { ok: false, error: errText(err) } }));
+          if (manual) reportRef.current.err(err);
         },
       );
     },
@@ -368,7 +377,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setFormError(errText(err));
+        reportOpError(err);
       });
   };
 
@@ -376,7 +385,6 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
   const toggleTool = (s: McpRow, tool: string): void => {
     if (!canWrite(s) || saving) return;
     setSaving(true);
-    setActionError('');
     readSeedEntry(s)
       .then((seed) => {
         if (seed === null) throw new Error(msg('mcp.error.seedMissingToggle'));
@@ -393,7 +401,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       })
       .catch((err: unknown) => {
         setSaving(false);
-        setActionError(errText(err));
+        reportOpError(err);
       });
   };
 
@@ -403,6 +411,20 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
     const res = probes[s.name];
     if (res === undefined) return 'probe';
     return res.ok ? 'ok' : 'err';
+  };
+
+  const dotTipOf = (s: McpRow): string => {
+    const state = dotOf(s);
+    if (state === 'ok') return msg('mcp.probe.connected');
+    if (state === 'err') return t('Connection failed', '连接失败');
+    if (state === 'off') return t('Disabled', '已停用');
+    return t('Probing', '探测中');
+  };
+
+  /** 打开工具弹窗：未探测过（停用卡自动探测跳过等）时补探一次 */
+  const openTools = (s: McpRow): void => {
+    setToolsKey(`${s.source}:${s.name}`);
+    if (probes[s.name] === undefined && !probing.includes(s.name)) probe(s.name);
   };
 
   /** 过滤面:name/command/url 大小写不敏感包含 */
@@ -421,101 +443,56 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
           : s.command
       : s.url;
 
-  /** 卡 chips:transport + env/header 键(值打码) + 停用工具计数 + 批准阀态 */
-  const chipsOf = (s: McpRow): ReactNode => (
-    <>
-      <span className="sx-chip">{s.transport}</span>
-      {s.envKeys.map((k) => (
-        <span key={k} className="sx-chip">
-          {k}
-        </span>
-      ))}
-      {s.headerKeys.map((k) => (
-        <span key={k} className="sx-chip">
-          {k}
-        </span>
-      ))}
-      {s.disabledTools !== undefined && s.disabledTools.length > 0 && (
-        <span className="sx-chip">{msg('mcp.chip.disabledTools', { count: s.disabledTools.length })}</span>
-      )}
-      {s.approval === 'pending' && <span className="sx-chip sx-mcp-gate">{msg('approval.status.pendingApproval')}</span>}
-      {s.approval === 'denied' && <span className="sx-chip sx-mcp-denied">{msg('mcp.status.denied')}</span>}
-      {s.shadowed && <span className="sx-shadow-tag">{msg('agent.status.shadowedByProject')}</span>}
-    </>
-  );
-
-  /** 折叠详情:元数据 dl + 探测结果(连通=工具清单逐工具开关;失败=行内报错) */
-  const detailsOf = (s: McpRow): ReactNode => {
+  /** 工具管理弹窗：服务探测结果逐工具开关（写面 seed 读改写 disabledTools） */
+  const toolsDialogOf = (s: McpRow): JSX.Element => {
     const res = probes[s.name];
     const writable = canWrite(s);
     return (
-      <>
-        <dl className="sx-mcp-meta">
-          <dt>{msg('mcp.field.transport')}</dt>
-          <dd>{s.transport}</dd>
-          {s.command !== undefined && (
-            <>
-              <dt>{msg('common.field.command')}</dt>
-              <dd>{s.command}</dd>
-            </>
-          )}
-          {s.args !== undefined && s.args.length > 0 && (
-            <>
-              <dt>{msg('mcp.field.arguments')}</dt>
-              <dd>{s.args.join(' ')}</dd>
-            </>
-          )}
-          {s.url !== undefined && (
-            <>
-              <dt>URL</dt>
-              <dd>{s.url}</dd>
-            </>
-          )}
-          {s.envKeys.length > 0 && (
-            <>
-              <dt>{msg('mcp.field.envKeys')}</dt>
-              <dd>{s.envKeys.join(', ')}</dd>
-            </>
-          )}
-          {s.headerKeys.length > 0 && (
-            <>
-              <dt>{msg('mcp.field.headerKeys')}</dt>
-              <dd>{s.headerKeys.join(', ')}</dd>
-            </>
-          )}
-        </dl>
-        {res !== undefined &&
-          (res.ok ? (
-            <div className="sx-mcp-probe-body">
-              <p className="sx-mcp-probe-summary">{msg('mcp.probe.connectedTools', { count: res.tools.length })}</p>
-              {res.note !== undefined && <p className="sx-mcp-note">{res.note}</p>}
+      <ModalShell
+        title={t(`Tools · ${s.name}`, `工具 · ${s.name}`)}
+        onClose={() => setToolsKey(null)}
+        modifier="sx-mcp-tools-modal"
+      >
+        <div className="sx-mcp-tools-dialog">
+          {res === undefined ? (
+            <p className="sx-mcp-hint" role="status">{t('Probing...', '正在探测...')}</p>
+          ) : res.ok ? (
+            res.tools.length === 0 ? (
+              <p className="sx-mcp-hint">{t('No tools reported.', '未报告任何工具。')}</p>
+            ) : (
               <ul className="sx-mcp-tools">
                 {res.tools.map((tl) => {
                   const off = (s.disabledTools ?? []).includes(tl.name);
                   return (
-                    <li key={tl.name} className="sx-mcp-tool">
+                    <li key={tl.name} className={`sx-mcp-tool${off ? ' off' : ''}`}>
+                      <span className="sx-mcp-tool-text">
+                        <span className={`sx-mcp-tool-name${off ? ' off' : ''}`}>{tl.name}</span>
+                        {tl.description !== undefined && tl.description !== '' && (
+                          <span className="sx-mcp-tool-desc">{tl.description}</span>
+                        )}
+                      </span>
                       <Switch
                         on={!off}
                         onToggle={() => toggleTool(s, tl.name)}
                         ariaLabel={tl.name}
-                        disabled={!writable || saving}
-                        title={tl.description !== undefined && tl.description !== '' ? tl.description : undefined}
+                        disabled={!writable}
                       />
-                      <span className={`sx-mcp-tool-name${off ? ' off' : ''}`}>{tl.name}</span>
                     </li>
                   );
                 })}
               </ul>
-              {writable && <p className="sx-mcp-hint">{msg('mcp.hint.togglesNextSession')}</p>}
-            </div>
+            )
           ) : (
             <p className="home-error" role="alert">
               {res.error}
             </p>
-          ))}
-      </>
+          )}
+        </div>
+      </ModalShell>
     );
   };
+
+  const toolsServer = toolsKey === null ? null : (servers ?? []).find((s) => `${s.source}:${s.name}` === toolsKey) ?? null;
 
   return (
     <section className="sx-settings-form" aria-label="settings pane MCP">
@@ -523,7 +500,7 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
       <ResourceToolbar root={root} myScope={myScope} onScopeChange={onScopeChange} query={query} onQueryChange={setQuery}
         scopeConn={conn} searchPlaceholder={msg('mcp.search.placeholder')} onNew={() => void openDrawer(null)} newLabel={msg('mcp.action.add')} onCreateInChat={onCreateInChat} />
       {loadError !== '' && <ErrorBanner text={loadError} />}
-      {actionError !== '' && <ErrorBanner text={actionError} />}
+      {opErrorDialog}
       {servers === null && loadError === '' && <EmptyState text={msg('mcp.status.loading')} />}
       {servers !== null && servers.length === 0 && <EmptyState text={msg('mcp.status.empty')} />}
       {servers !== null && servers.length > 0 && visible.length === 0 && <EmptyState text={msg('mcp.status.noMatches')} />}
@@ -535,75 +512,110 @@ export function McpPane({ conn, root, scope, onScopeChange, refreshTick, onCreat
             const gate = s.source === 'project' && myScope === 'project' && (s.approval === 'pending' || s.approval === 'denied');
             const scopeTag = s.source === 'project' ? msg('agent.scope.project') : msg('agent.scope.global');
             const globalTip = msg('agent.hint.switchToGlobalToEdit');
+            const subtitle = subtitleOf(s);
+            const disabledCount = s.disabledTools?.length ?? 0;
+            const toolsTip = disabledCount > 0
+              ? t(`Tools (${disabledCount} disabled)`, `工具（已停用 ${disabledCount}）`)
+              : t('Tools', '工具');
+            const spin = { animation: 'sx-spin 1s linear infinite' };
+            const hasMeta = subtitle !== undefined
+              || s.approval === 'pending'
+              || s.approval === 'denied'
+              || s.shadowed;
             return (
-              <ResourceCard
-                key={`${s.source}:${s.name}`}
-                icon={<span className={`sx-mcp-dot ${dotOf(s)}`} aria-hidden="true" data-tip={msg('mcp.probe.connected')} />}
-                title={s.name}
-                subtitle={subtitleOf(s)}
-                chips={chipsOf(s)}
-                badge={{ source: s.source }}
-                enabled={enabled}
-                onToggle={writable ? () => runOp(opFor(s, enabled ? 'disable' : 'enable')) : undefined}
-                disabled={saving}
-                actions={
-                  <>
-                    <button
-                      type="button"
-                      aria-label={msg('common.aria.testConnection', { name: s.name })}
-                      aria-busy={probing.includes(s.name)}
-                      disabled={probing.includes(s.name)}
-                      onClick={() => probe(s.name)}
-                    >
-                      <BusyContent busy={probing.includes(s.name)}>{msg('common.action.test')}</BusyContent>
-                    </button>
+              <li key={`${s.source}:${s.name}`} className="sx-rc sx-mcp-server">
+                <div className="sx-mcp-server-head">
+                  <span className="sx-rc-icon" aria-hidden="true">
+                    <span className={`sx-mcp-dot ${dotOf(s)}`} data-tip={dotTipOf(s)} />
+                  </span>
+                  <span className="sx-rc-title">{s.name}</span>
+                  <span className="sx-rc-head-acts">
                     {gate && (
                       <button
                         type="button"
+                        className="sx-iconbtn"
                         aria-label={msg('mcp.aria.approve', { name: s.name })}
                         aria-busy={acting === `approve:${s.name}`}
-                        disabled={saving}
+                        data-tip={msg('approval.action.approve')}
                         onClick={() => runAction(`approve:${s.name}`, opFor(s, 'approve'))}
                       >
-                        <BusyContent busy={acting === `approve:${s.name}`}>{msg('approval.action.approve')}</BusyContent>
+                        {acting === `approve:${s.name}` ? <Loader2 size={14} strokeWidth={1.75} style={spin} aria-hidden="true" /> : <Check size={14} strokeWidth={1.75} aria-hidden="true" />}
                       </button>
                     )}
                     {gate && s.approval === 'pending' && (
                       <button
                         type="button"
+                        className="sx-iconbtn"
                         aria-label={msg('mcp.aria.deny', { name: s.name })}
                         aria-busy={acting === `deny:${s.name}`}
-                        disabled={saving}
+                        data-tip={msg('approval.action.deny')}
                         onClick={() => runAction(`deny:${s.name}`, opFor(s, 'deny'))}
                       >
-                        <BusyContent busy={acting === `deny:${s.name}`}>{msg('approval.action.deny')}</BusyContent>
+                        {acting === `deny:${s.name}` ? <Loader2 size={14} strokeWidth={1.75} style={spin} aria-hidden="true" /> : <X size={14} strokeWidth={1.75} aria-hidden="true" />}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      aria-label={`${msg('agent.aria.edit', { name: s.name })}(${scopeTag})`}
-                      disabled={!writable || saving || openingId !== ''}
-                      aria-busy={openingId === s.name}
-                      data-tip={writable ? undefined : globalTip}
-                      onClick={() => void openDrawer(s)}
-                    >
-                      <BusyContent busy={openingId === s.name}>{msg('common.action.edit')}</BusyContent>
-                    </button>
                     <ConfirmDeleteButton
+                      icon
                       ariaLabel={`${msg('agent.aria.delete', { name: s.name })}(${scopeTag})`}
-                      disabled={!writable || saving}
-                      dataTip={writable ? undefined : globalTip}
+                      disabled={!writable}
+                      dataTip={writable ? msg('common.action.delete') : globalTip}
                       onConfirm={() => runOp(opFor(s, 'remove'))}
                     />
-                  </>
-                }
-              >
-                {detailsOf(s)}
-              </ResourceCard>
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
+                      aria-label={`${t('Tools', '工具')} ${s.name}`}
+                      data-tip={toolsTip}
+                      onClick={() => openTools(s)}
+                    >
+                      <Wrench size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
+                      aria-label={msg('common.aria.testConnection', { name: s.name })}
+                      aria-busy={probing.includes(s.name)}
+                      disabled={probing.includes(s.name)}
+                      data-tip={msg('common.action.testConnection')}
+                      onClick={() => probe(s.name, true)}
+                    >
+                      {probing.includes(s.name) ? <Loader2 size={14} strokeWidth={1.75} style={spin} aria-hidden="true" /> : <PlugZap size={14} strokeWidth={1.75} aria-hidden="true" />}
+                    </button>
+                    <button
+                      type="button"
+                      className="sx-iconbtn"
+                      aria-label={`${msg('agent.aria.edit', { name: s.name })}(${scopeTag})`}
+                      disabled={!writable}
+                      aria-busy={openingId === s.name}
+                      data-tip={writable ? msg('common.action.edit') : globalTip}
+                      onClick={() => void openDrawer(s)}
+                    >
+                      {openingId === s.name ? <Loader2 size={14} strokeWidth={1.75} style={spin} aria-hidden="true" /> : <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />}
+                    </button>
+                    {writable && (
+                      <Switch
+                        on={enabled}
+                        onToggle={() => runOp(opFor(s, enabled ? 'disable' : 'enable'))}
+                        ariaLabel={msg('agent.aria.enable', { name: s.name })}
+                      />
+                    )}
+                  </span>
+                </div>
+                {hasMeta && (
+                  <div className="sx-mcp-server-meta">
+                    <SourceBadge source={s.source} />
+                    {s.approval === 'pending' && <span className="sx-chip sx-mcp-gate">{msg('approval.status.pendingApproval')}</span>}
+                    {s.approval === 'denied' && <span className="sx-chip sx-mcp-denied">{msg('mcp.status.denied')}</span>}
+                    {s.shadowed && <span className="sx-shadow-tag">{msg('agent.status.shadowedByProject')}</span>}
+                    {subtitle !== undefined && <span className="sx-rc-subtitle" data-tip={subtitle}>{subtitle}</span>}
+                  </div>
+                )}
+              </li>
             );
           })}
         </ul>
       )}
+      {toolsServer !== null && toolsDialogOf(toolsServer)}
       {drawer !== null && (
         <EditorModal
           open

@@ -1,11 +1,13 @@
 /**
  * 外置智能体安装态探测共享单点：serve 配置面「配置后测试」与 creator CLI `external-agents test`
- * 同源——transport 分流（acp=initialize 握手，cli=版本行），探测被动零副作用（无 env 注入、无会话）。
- * 自 serve/config-handlers.external-agents.ts 抽出后原模块导入并保留原导出名，行为不变。
+ * 同源——transport 分流（acp=initialize 握手，cli=版本行），探测零副作用（无会话；acp 分支按条目
+ * env 预置注入展开后 env，验真实启动环境）。自 serve/config-handlers.external-agents.ts 抽出后
+ * 原模块导入并保留原导出名。
  */
-import { shellQuote } from '../shellquote';
+import { shellCommandLine, shellCommandPrefix, shellQuote } from '../shellquote';
+import { externalProbeTimeoutMsEnv } from './termination-config';
 import type { ToolBackend } from '../types';
-import type { ExternalAgentSpec } from './external-agents';
+import { expandExternalAgentEnv, type ExternalAgentSpec } from './external-agents';
 
 /** 探测实判状态闭集（spec §7）：ok=cli 版本行/acp initialize 握手成功；not_installed=命令缺席；
  *  handshake_failed=acp 握手不成；error=其余。登录态不预判（失败呈 loginHint 归 GUI 面） */
@@ -19,7 +21,10 @@ export interface ExternalAgentProbeResult {
  *  node 'ENOENT'、MSYS 'No such file or directory' 四口径并集 */
 function looksNotInstalled(text: string): boolean {
   const lower = text.toLowerCase();
-  return lower.includes('not found') || lower.includes('enoent') || lower.includes('no such file');
+  return lower.includes('not found') || lower.includes('enoent') || lower.includes('no such file')
+    || text.includes('不是内部或外部命令')
+    || (text.includes('无法将') && text.includes('识别为'))
+    || text.includes('不会被识别为');
 }
 
 const detailOf = (stderr: string, stdout: string, fallback: string): string => {
@@ -27,14 +32,22 @@ const detailOf = (stderr: string, stdout: string, fallback: string): string => {
   return detail !== '' ? detail : fallback;
 };
 
-/** 探测超时单点（cli 版本前台跑与 acp 握手竞速共用，§11 失控保底口径——探测短命不占长任务量级） */
-const PROBE_TIMEOUT_MS = 5000;
+/** 探测选项（CLI test --timeout-ms / serve probe/initialize body timeoutMs 动态入参）：
+ *  timeoutMs 缺省读 SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS（缺省 15s——CLI/npx 冷启动实测 >5s） */
+export interface ExternalAgentProbeOptions {
+  timeoutMs?: number;
+}
+function resolveProbeTimeoutMs(opts?: ExternalAgentProbeOptions): number {
+  const raw = opts?.timeoutMs;
+  if (raw !== undefined && Number.isFinite(raw) && raw > 0) return Math.floor(raw);
+  return externalProbeTimeoutMsEnv();
+}
 
 /** cli 探测：`<command> <probeArgs...>`（逐段 shellQuote）前台跑，版本取 stdout 首个非空行；
  *  exit 非 0 且输出含缺席判据 → not_installed，其余非 0 → error */
-async function probeCliVersion(command: string, probeArgs: string[], sandbox: ToolBackend): Promise<ExternalAgentProbeResult> {
-  const cmd = [shellQuote(command), ...probeArgs.map(shellQuote)].join(' ');
-  const res = await sandbox.exec(cmd, { timeoutMs: PROBE_TIMEOUT_MS });
+async function probeCliVersion(command: string, probeArgs: string[], sandbox: ToolBackend, timeoutMs: number): Promise<ExternalAgentProbeResult> {
+  const cmd = shellCommandLine([command, ...probeArgs], sandbox.shellDialect ?? 'posix');
+  const res = await sandbox.exec(cmd, { timeoutMs });
   if (!res.ok) {
     // spawn/shell 层失败（EXEC_FAILED 携 shell 报错行、EXEC_TIMEOUT 等）按缺席判据分流——命令不在场
     // 的「command not found」行走此通道而非 exitCode
@@ -51,10 +64,11 @@ async function probeCliVersion(command: string, probeArgs: string[], sandbox: To
   return { status: 'ok', ...(firstLine !== undefined ? { version: firstLine } : {}) };
 }
 
-/** acp 探测：execInteractive 拉起 → 只发 initialize({protocolVersion:1}) 一帧 → 等首个 id 响应，
+/** acp 探测：execInteractive 拉起（env 有键才注入 expandExternalAgentEnv 展开值——验真实启动环境，
+ *  零键不空注，与 acp session spawn 同口径）→ 只发 initialize({protocolVersion:1}) 一帧 → 等首个 id 响应，
  *  即杀（killBackground + stdin.end——被动健康检查纪律：不开 session、不跑 prompt）。响应前退/
- *  错误帧/5s 超时 → handshake_failed；spawn 失败按缺席判据分流 not_installed */
-async function probeAcpHandshake(command: string, args: string[], sandbox: ToolBackend): Promise<ExternalAgentProbeResult> {
+ *  错误帧/超时 → handshake_failed；spawn 失败按缺席判据分流 not_installed */
+async function probeAcpHandshake(command: string, args: string[], env: Record<string, string> | undefined, sandbox: ToolBackend, timeoutMs: number): Promise<ExternalAgentProbeResult> {
   if (sandbox.execInteractive === undefined) {
     return { status: 'error', detail: 'probe requires a local interactive process backend' };
   }
@@ -96,10 +110,16 @@ async function probeAcpHandshake(command: string, args: string[], sandbox: ToolB
   let settleExit: ((code: number) => void) | undefined;
   const exit = new Promise<number>((res) => { settleExit = res; });
   let spawned: Awaited<ReturnType<NonNullable<ToolBackend['execInteractive']>>>;
+  const dialect = sandbox.shellDialect ?? 'posix';
+  const cmd = shellCommandPrefix(dialect) + [shellQuote(command, dialect), ...args.map((a) => shellQuote(a, dialect))].join(' ');
   try {
     spawned = await sandbox.execInteractive(
-      [shellQuote(command), ...args.map(shellQuote)].join(' '),
-      { onData, onExit: (code) => settleExit?.(code) },
+      cmd,
+      {
+        onData,
+        onExit: (code) => settleExit?.(code),
+        ...(env !== undefined && Object.keys(env).length > 0 ? { env: expandExternalAgentEnv(env) } : {}),
+      },
     );
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -118,7 +138,7 @@ async function probeAcpHandshake(command: string, args: string[], sandbox: ToolB
       response,
       exit.then((code): Verdict => ({ ok: false, detail: `agent exited (code ${code}) before initialize response` })),
       new Promise<Verdict>((res) => {
-        const t = setTimeout(() => res({ ok: false, detail: `initialize timed out (${PROBE_TIMEOUT_MS}ms)` }), PROBE_TIMEOUT_MS);
+        const t = setTimeout(() => res({ ok: false, detail: `initialize timed out (${timeoutMs}ms)` }), timeoutMs);
         t.unref?.();
       }),
     ]);
@@ -137,11 +157,14 @@ async function probeAcpHandshake(command: string, args: string[], sandbox: ToolB
 }
 
 /** 探测核心（导出=单测缝：acp 握手 daemon 级无法假交互管道，fake sandbox 注入即测）：
- *  transport 分流——acp=initialize 握手，cli=版本行。探测被动零副作用（无 env 注入、无会话） */
+ *  transport 分流——acp=initialize 握手（注入条目 env），cli=版本行（ExecOpts 无 env 面，cli 探测
+ *  不注入——P3 验收只锚 acp 预置）。探测零副作用（无会话） */
 export async function probeExternalAgent(
-  entry: Pick<ExternalAgentSpec, 'transport' | 'command' | 'args' | 'probeArgs'>,
+  entry: Pick<ExternalAgentSpec, 'transport' | 'command' | 'args' | 'probeArgs' | 'env'>,
   sandbox: ToolBackend,
+  opts?: ExternalAgentProbeOptions,
 ): Promise<ExternalAgentProbeResult> {
-  if (entry.transport === 'acp') return probeAcpHandshake(entry.command, entry.args, sandbox);
-  return probeCliVersion(entry.command, entry.probeArgs ?? ['--version'], sandbox);
+  const timeoutMs = resolveProbeTimeoutMs(opts);
+  if (entry.transport === 'acp') return probeAcpHandshake(entry.command, entry.args, entry.env, sandbox, timeoutMs);
+  return probeCliVersion(entry.command, entry.probeArgs ?? ['--version'], sandbox, timeoutMs);
 }

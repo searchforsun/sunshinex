@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, MouseEvent as ReactMouseEvent, MutableRefObject, SetStateAction } from 'react';
 import { msg } from '../../i18n';
 import { zoomScale } from '../../ui-zoom';
 import type { Connection } from '../../connection';
 import { applyChatEvent } from '../../chat-reducer';
 import type { ChatEntry, ChatState } from '../../chat-reducer';
+import { isCommandEntry } from './transcript-units';
 import { notifyGitChanged } from './use-live-changes';
 
 /** 轮次折叠簇(D32 第六批批F-5 自 Chat.tsx 平移,行为零变化):collapsedRuns/G14.136 段内中间
@@ -24,30 +25,37 @@ function isFoldNotice(e: ChatEntry): boolean {
   return isMemoryOrSkillNotice(e);
 }
 
-/** 轮内插入判定:当前位置之后、下一 run/user 边界之前还有本轮工作条目(非斜杠工具/思考/正文/折叠旁白)。
+/** 轮内插入判定:显式内核标记（user 事件到达时 run 仍开启）优先；旧档缺标记走轮序启发式：
+ *  当前位置之后、下一 run/user 边界之前还有本轮工作条目(非斜杠工具/思考/正文/折叠旁白)。
  *  插入气泡本身不上折叠行、走紧凑边距(entry-user-insert 上下 10px),且不得复位 hide。
  *  边界判据(抖动根修):内核 run 条惰性落座——首个 pump 若是工具条,run 条排在工具之后
  *  ([user, tool, run] 形态),旧「见内容条即真」会把新轮首误判成插入档(气泡错位+编辑钮消失)。
- *  改为内容条后继续找最近边界:先遇 run=该内容归它(非插入);先遇 user 或到尾=内容续接旧轮(插入)。
- *  连续用户条按整组裁决(轮内可连发多条插入气泡):先跳过紧邻 user 再看后继内容归属;
- *  其后无内容(流式在途尾追插入)时回看仍在途的 run 判定。 */
+ *  改为前瞻最近边界:先遇 run 时——若 run 之前已见 thinking/assistant（模型输出）,该 run 属后续
+ *  唤醒/新轮而非本条新开场,判插入;仅工具/旁白前置才归新回合非插入。先遇 user 或到尾=续接旧轮
+ *  (插入)。连续用户条按整组裁决(轮内可连发多条插入气泡):先跳过紧邻 user 再看后继内容归属;
+ *  其后无内容(流式在途尾追插入)时回看仍在途的 run 判定。
+ *  命令回合自证:命令 user 条直接跟随自己的斜杠三态行(daemon runCommand 同拍泵
+ *  [user, 斜杠 tool],命令回合不落 run 条)=独立回合,纯系统命令连发互不构成「续接旧轮」——
+ *  「见 user 即插入」对命令连发的误判根修(2026-12-27:多条命令气泡全被缩成插入档、行距忽长忽短)。 */
 export function isMidRunInsert(entries: readonly ChatEntry[], from: number): boolean {
+  if (entries[from]?.insert === true) return true;
+  const next = entries[from + 1];
+  if (next !== undefined && isCommandEntry(next)) return false;
   let j = from + 1;
   while (j < entries.length && entries[j]!.kind === 'user') j += 1;
+  let sawModelOutput = false;
+  let sawWork = false;
   for (; j < entries.length; j += 1) {
     const n = entries[j]!;
-    if (n.kind === 'run') return false;
+    if (n.kind === 'run') return sawModelOutput; // 见模型输出后才遇 run=后续唤醒/新轮,本条真插入;纯工具前置=新轮首惰性 run
     if (n.kind === 'user') return true;
     if (n.kind === 'tool' && typeof n.name === 'string' && n.name.startsWith('/')) continue;
-    if (n.kind === 'tool' || n.kind === 'thinking' || n.kind === 'assistant' || isFoldNotice(n) || isAgentMessageNotice(n)) {
-      for (let q = j + 1; q < entries.length; q += 1) {
-        const f = entries[q]!;
-        if (f.kind === 'run') return false;
-        if (f.kind === 'user') return true;
-      }
-      return true;
+    if (n.kind === 'assistant' || n.kind === 'thinking') sawModelOutput = true;
+    if (n.kind === 'tool' || n.kind === 'assistant' || n.kind === 'thinking' || n.kind === 'notice' || n.kind === 'error' || isFoldNotice(n) || isAgentMessageNotice(n)) {
+      sawWork = true;
     }
   }
+  if (sawWork) return true;
   // 尾部插入:其后尚无工作条目——仍在途的 run 内=轮内插入;否则=待起轮的新开场
   for (let p = from - 1; p >= 0; p -= 1) {
     const prev = entries[p]!;
@@ -106,7 +114,7 @@ export function collapsedHiddenKeys(entries: readonly ChatEntry[], collapsedRuns
       liveKeep = null;
       continue;
     }
-    // 斜杠命令三态行=系统提示行,不受折叠影响
+    // 斜杠命令三态行=系统提示行,不受折叠影响(/goal 迭代轮次头已并入 run 行前缀,不经本折叠面)
     if (hide && e.kind === 'tool' && typeof e.name === 'string' && e.name.startsWith('/')) continue;
     if (hide && liveKeep !== null && e.key === liveKeep.work) continue;
     if (hide && (e.kind === 'tool' || e.kind === 'thinking' || isFoldNotice(e))) s.add(e.key);
@@ -155,14 +163,17 @@ function sealedRunKeys(entries: readonly ChatEntry[]): string[] {
 }
 
 /** 自动折叠共用 hook:sealed run 首见并入 collapsedRuns(ref 去重防手动展开被回折);
- *  keepOpen=用户手动展开过的轮(跨会话切换持久),首见也不折 */
+ *  keepOpen=用户手动展开过的轮(跨会话切换持久),首见也不折。
+ *  同步派生 effective 集并在 layoutEffect 写回状态：切换会话/快照首次落屏即隐藏，
+ *  不留一帧「展开闪现」（旧 useEffect 在首帧绘制后才折叠）。 */
 export function useAutoCollapseRuns(
   entries: readonly ChatEntry[],
+  collapsedRuns: ReadonlySet<string>,
   setCollapsedRuns: Dispatch<SetStateAction<ReadonlySet<string>>>,
   keepOpen?: ReadonlySet<string>,
-): void {
+): ReadonlySet<string> {
   const autoFoldedRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
+  useLayoutEffect(() => {
     const sealed = sealedRunKeys(entries).filter((k) => !autoFoldedRef.current.has(k) && keepOpen?.has(k) !== true);
     if (sealed.length === 0) return;
     for (const k of sealed) autoFoldedRef.current.add(k);
@@ -178,6 +189,17 @@ export function useAutoCollapseRuns(
       return changed ? next : prev;
     });
   }, [entries, setCollapsedRuns, keepOpen]);
+  return useMemo(() => {
+    let next: Set<string> | null = null;
+    for (const k of sealedRunKeys(entries)) {
+      if (keepOpen?.has(k) === true || autoFoldedRef.current.has(k)) continue; // 已自动折叠过/手动展开：尊重 current 状态
+      if (!collapsedRuns.has(k)) {
+        next ??= new Set(collapsedRuns);
+        next.add(k);
+      }
+    }
+    return next ?? collapsedRuns;
+  }, [entries, collapsedRuns, keepOpen]);
 }
 
 /** 轮次折叠手动态跨会话切换持久(「记录运行中展开和折叠状态,切换会话不要自动展开」):
@@ -224,10 +246,10 @@ export function useChatFold(deps: {
   const { chat, setChat, conn, sessionId, onOpenDiff, chatScrollRef, chatStickRef } = deps;
 /** G14.31 轮次折叠:见 collapsedHiddenKeys(工具/思考/成员消息/记忆·技能旁白随折;用户条含轮内插入可见;终答与新开场保留) */
 const [memo] = useState(() => readFoldMemo(sessionId));
-const [collapsedRuns, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set(memo.c));
+const [collapsedRunsState, setCollapsedRuns] = useState<ReadonlySet<string>>(() => new Set(memo.c));
 const keepOpen = useMemo(() => new Set(memo.o), [memo]);
-// 轮次完成(sealed)自动折叠工具/思考行——手动展开不回折(含切换会话后)
-useAutoCollapseRuns(chat.entries, setCollapsedRuns, keepOpen);
+// 轮次完成(sealed)自动折叠工具/思考行——手动展开不回折(含切换会话后)；首帧同步隐藏防展开闪现
+const collapsedRuns = useAutoCollapseRuns(chat.entries, collapsedRunsState, setCollapsedRuns, keepOpen);
 const toggleRun = useCallback((key: string): void => {
   setCollapsedRuns((prev) => {
     const next = new Set(prev);
