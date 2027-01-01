@@ -150,7 +150,17 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
                 conn={conn}
                 onSubmitMessage={onSubmitMessage}
                 fill
-              />
+              onZoomWheel={(deltaY, x, y) => {
+                const content = contentRef.current;
+                if (content === null) return;
+                // iframe 客户端坐标 → 视口坐标（iframe 随滚动偏移 content.scrollLeft/Top）：
+                // 同页面点回锚=绕指针缩放（浏览器 Ctrl+滚轮语义）
+                applyZoom(zoomRef.current * (deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP), {
+                  px: content.scrollLeft + x,
+                  py: content.scrollTop + y,
+                });
+              }}
+            />
             </div>
           </div>
         </div>
