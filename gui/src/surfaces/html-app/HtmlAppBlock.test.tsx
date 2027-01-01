@@ -39,8 +39,7 @@ afterEach(() => {
 describe('HtmlAppBlock', () => {
   it('renders an icon actions row above the card (table-actions pattern), preview by default, single toggle to bare source', () => {
     const { container } = renderBlock('<h1>Hello</h1>');
-    // 操作行在卡面外（卡面上方兄弟行，复用 md 表格操作行几何）
-    expect(screen.getByText('HTML')).toBeDefined();
+    // 操作行在卡面外（卡面上方兄弟行，复用 md 表格操作行几何;无语言标签——图标即全部操作面）
     expect(screen.getByRole('button', { name: 'Source' })).toBeDefined(); // 图标钮:aria-label=目标视图
     expect(screen.getByRole('button', { name: 'Copy' })).toBeDefined();
     expect(container.querySelector('.sx-html-app-head')).toBeNull(); // 卡内头栏退役

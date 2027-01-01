@@ -50,7 +50,6 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
   return (
     <div className="sx-html-app" data-html-app-block-key={blockKey}>
       <div className="table-actions">
-        <span className="sx-html-app-lang">{msg('chat.htmlApp.label')}</span>
         {draft && (
           <span
             className="sx-html-app-generating"

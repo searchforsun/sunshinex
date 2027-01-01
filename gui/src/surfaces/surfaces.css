@@ -97,7 +97,6 @@
 /* 卡面只承载页面内容；操作行=卡面上方外置（复用 .table-actions 几何），语言标签+草稿 spinner 同行 */
 .sx-html-app { margin: 8px 0; }
 .sx-html-app > .code-block, .sx-html-app > .sx-html-app-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-code); }
-.sx-html-app-lang { align-self: center; margin-right: auto; font: calc(12px * var(--fz)) var(--font-ui); color: var(--fg-tertiary); }
 .sx-html-app-generating { display: inline-flex; align-items: center; margin-right: 4px; color: var(--fg-tertiary); }
 .sx-html-app-host { min-height: 0; }
 .sx-html-app-frame { display: block; width: 100%; border: 0; background: transparent; }
