@@ -6,10 +6,9 @@
  * enumerated src-root files in SRC_ROOT_FILES. NO blanket src/ walk: src/harness/prompts,
  * src/serve, src/session etc. are prompt/chain/daemon faces (AGENTS.md §14 — chain output
  * is English monolingual) and must never enter the scan domain; extend SRC_ROOT_FILES
- * explicitly, never widen the walk. The i18n runtime faces (src/i18n/** — the t bridge
- * itself, locales/messages/generated catalogs, validate/format/render helpers) and the
- * legacy generated KV directory src/i18n-catalog.generated.ts are out of domain too:
- * they define or generate the runtime, none is a migration surface.
+ * explicitly, never widen the walk. The i18n runtime faces (src/i18n/** — locales/messages/
+ * generated catalogs, validate/format/render helpers) are out of domain too: they define or
+ * generate the runtime, none is a migration surface.
  *
  * Usage:
  *   node scripts/i18n-sweep-coverage.mjs --sites
@@ -17,7 +16,7 @@
  *   node scripts/i18n-sweep-coverage.mjs --pairs --file <path>
  *       JSON (en, zh) pair array for one file (accepts repo-relative `gui/src/x.tsx`,
  *       `src/tui/x.ts`, `src/cli/x.ts` or a listed src-root file, or a domain-relative
- *       shorthand), extracted by the shared TS AST scanner from i18n-catalog.mjs.
+ *       shorthand), extracted by this script's own TS AST scanner.
  *   node scripts/i18n-sweep-coverage.mjs --coverage [--file <path>]... [--manifest <path>]
  *       Per-file value-fidelity report over the sweep domain, or only over the --file files
  *       when given (repeatable): every extracted pair is EXEMPT when its file is listed in
@@ -37,10 +36,13 @@
  *       exit 1 after the manifest line.
  */
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanFile } from './i18n-catalog.mjs';
 import { runGuards } from './i18n-guards.mjs';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GUI_SRC = path.join(REPO, 'gui', 'src');
@@ -86,7 +88,6 @@ const OUT_OF_DOMAIN = new Set([
   'src/i18n/locales/',
   'src/i18n/messages/',
   'src/i18n/generated/',
-  'src/i18n-catalog.generated.ts',
 ]);
 const USAGE = 'usage: i18n-sweep-coverage.mjs --sites | --pairs --file <path> | --coverage [--file <path>]... [--manifest <path>] | --check [--manifest <path>]';
 
@@ -103,6 +104,40 @@ function walk(dir, out = []) {
     else if (/\.(ts|tsx)$/.test(ent.name) && !SKIP_FILE.test(ent.name)) out.push(p);
   }
   return out;
+}
+
+function literalText(node) {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  return undefined;
+}
+
+/** Extract static UI pairs from a source file: `t(en, zh)` calls and `{ en: '...', zh: '...' }` literals. */
+function scanFile(file) {
+  const source = fs.readFileSync(file, 'utf8');
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const pairs = [];
+  const add = (en, zh) => {
+    if (en !== undefined && zh !== undefined && en !== '' && zh !== '') pairs.push({ en, zh });
+  };
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 't' && node.arguments.length >= 2) {
+      add(literalText(node.arguments[0]), literalText(node.arguments[1]));
+    }
+    if (ts.isObjectLiteralExpression(node)) {
+      let en;
+      let zh;
+      for (const prop of node.properties) {
+        if (!ts.isPropertyAssignment(prop)) continue;
+        const key = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : undefined;
+        if (key === 'en') en = literalText(prop.initializer);
+        if (key === 'zh') zh = literalText(prop.initializer);
+      }
+      add(en, zh);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return pairs;
 }
 
 /** Out-of-domain check: exact entry hit or directory-prefix entry ('dir/'). */

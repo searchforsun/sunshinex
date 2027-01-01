@@ -6,8 +6,8 @@
  * **禁止 src/ 泛走**：src/harness/prompts、src/serve、src/session 等是提示词/写链/daemon
  * 面（AGENTS.md §14，写链恒英文单语），绝不可进扫描域——域只经显式清单扩展，机检锚为
  * 「--sites 无泛走」测试。src/i18n/** 运行时面（t 桥本体 index.ts、locales/messages/
- * generated 词库、validate/format/render/catalog/define 助手）与旧 KV 目录
- * src/i18n-catalog.generated.ts 同在域外——定义/生成运行时，非迁移面。
+ * generated 词库、validate/format/render/catalog/define 助手）同在域外——定义/生成运行时，
+ * 非迁移面。
  *
  * sweep-manifest.json schema（JSON 不带注释，schema 唯一登记于此）：
  * {
@@ -24,9 +24,8 @@
  * --check / --coverage 支持临时 manifest 副本经 --manifest 注入（测试与批内预演用）。
  *
  * 终态核算（P4d 终态，Task 11 收口）：sweep 域真实 t() 调用归零，残余位点全为注释/模板串
- * 伪影；--coverage 可提取静态字面量对归零（summary.pairs === 0，covered 桶随旧目录删减自然空转）。
- * settings-search 10 对已随批C 键化迁入词库（消表）；旧 KV 目录（src/i18n-catalog.generated.ts）
- * 终态 2 对= sunx 模板双语元数据豁免（p4d-inputs 附录在案），P5 随旧 KV 目录与扫描器退役。
+ * 伪影；--coverage 可提取静态字面量对归零（summary.pairs === 0，covered 桶自然空转）。
+ * settings-search 10 对已随批C 键化迁入词库（消表）。
  * 本守卫终态职责=位点清零钉守 + exempt 面清单 + --check 守卫①禁词上屏/②gui 裸字面量单入口。
  */
 import { test } from 'node:test';
@@ -92,6 +91,9 @@ test('--sites: explicit-list domain covers src/tui, src/cli and enumerated src-r
   // exit 1，status 0 即 src/cli 树仍在显式清单域内。
   const cli = spawn(['--coverage', '--file', 'src/cli/commands/i18n.ts']);
   assert.equal(cli.status, 0, `src/cli files must resolve in the sweep domain${cli.stderr}`);
+  // 负控判别力：域外运行时面必须被拒绝，保证上面的 status 0 断言非空转。
+  const outside = spawn(['--coverage', '--file', 'src/i18n/index.ts']);
+  assert.notEqual(outside.status, 0, 'out-of-domain file must be rejected by --coverage --file');
   // 域成员断言沿 --coverage --file 逐枚举文件可解析承载（不钉计数——各批迁移推进后枚举文件计数
   // 会归零掉表，批G 起 src-root 九文件已清零掉表；域覆盖意图不变）：
   // resolveSweepFile 对任一域外文件 exit 1，全量 status 0 即 11 个枚举文件仍在显式清单域内
@@ -125,7 +127,7 @@ test('--coverage: per-file value-fidelity report parses with summary structure',
   assert.equal(Object.keys(report.files).length, report.summary.files);
   assert.equal(report.summary.pairs, report.summary.covered + report.summary.exempt + report.summary.uncovered);
   // P4d 终态：sweep 域真实 t() 调用归零，残余位点全为注释/模板串伪影，
-  // 可提取静态字面量对归零——旧 KV 目录与扫描器 P5 退役前提达成形态。
+  // 可提取静态字面量对归零（summary.pairs === 0）。
   assert.equal(report.summary.pairs, 0);
   for (const [file, entry] of Object.entries(report.files)) {
     assert.equal(entry.pairs, entry.covered + entry.exempt + entry.uncovered.length, file);
