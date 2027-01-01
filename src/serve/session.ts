@@ -46,6 +46,7 @@ import type { Artifact, ChangeFile, TurnFileChange } from '../types';
 import { mergeRunArtifacts, type AggregatedArtifact } from './artifacts-handlers';
 import type { ApprovalFrame, AskFrame, DaemonFrame, PlanApprovalFrame } from './daemon-wire';
 import { suspendApprovalOn, suspendAskOn, awaitPlanApprovalOn, resolvePendingPlanApprovalOn, denyPlanPendingsOn, resolvePendingApprovalOn, resolvePendingAskOn, denyPendingOn, pendingSnapshotOn, pendingFramesOn, type PendingEntry, type SnapshotPendingRow } from './session-approval';
+import { goalsSnapshotOn, emitGoalFrameOn, ensureGoalsLoadedOn, syncGoalsMetaOn, controlGoalOn } from './session-goal';
 import { syncSessionStoresOn, hookJournalSinkOn, ensureBrowserKeyOn, ensureMintedWithBirthOn, ensureJournalMintedOn, ensureSunxBirthOn, persistSnapshotRowOn, shadowJournalEventsOn } from './session-journal';
 import { diffPreImageForOn, snapshotByCallOn, turnChangeForOn, artifactsAggregatedOn } from './session-snapshot';
 import { setTierOn, clearTierOn, setEffortOn, clearEffortOn, setModelOn, persistSelectionOn, scheduleCreateDefaultsOn, currentModelIdOn } from './session-selection';
@@ -319,10 +320,11 @@ export class SessionRuntime {
   private runLive = false;
   /** 当前轮起点（epoch ms，submit 开轮落值）：列表行运行态计时锚点 */
   private runStartedAtMs: number | undefined;
-  /** 目标运行记录（/goal 目标模式；一目标一卡，最近在后）与当前目标/结束意图 */
-  private goals: GoalRun[] = [];
-  private activeGoalId: string | undefined;
-  private goalEndIntent: 'pause' | 'stop' | 'adjust' | undefined;
+  /** 目标运行记录（/goal 目标模式；一目标一卡，最近在后）与当前目标/结束意图。
+   *  公开 = 拆分件 session-goal 消费（D73 续轮十一函数面迁出，登记态留宿主） */
+  goals: GoalRun[] = [];
+  activeGoalId: string | undefined;
+  goalEndIntent: 'pause' | 'stop' | 'adjust' | undefined;
   /** 轮收尾观察者（一次性；run finally 清空——定时任务执行记录）。finally 内 current 清位后同步回调 */
   private readonly runEndListeners = new Set<(info: RunEndInfo) => void>();
   /** 唤醒控制器（bg-wake spec §3）：登记/合批/续发单点；receipted 查 harness live 面（换铸后新实例同账本对象）。
@@ -1276,7 +1278,7 @@ ${current ?? ''}`;
     let goalIteration: GoalIteration | undefined;
     let goalRound = 0;
     if (wake === undefined && opts?.loop === true) {
-      this.ensureGoalsLoaded();
+      ensureGoalsLoadedOn(this);
       const existing = opts.goalId !== undefined ? this.goals.find((g) => g.id === opts.goalId) : undefined;
       if (existing !== undefined) {
         goalRecord = existing;
@@ -1296,15 +1298,15 @@ ${current ?? ''}`;
         .then((name) => {
           if (name === null || goalRecord === undefined || goalRecord.status === 'done' || goalRecord.status === 'ended') return;
           goalRecord.name = name;
-          this.syncGoalsMeta();
-          this.emitGoalFrame();
+          syncGoalsMetaOn(this);
+          emitGoalFrameOn(this);
         })
         .catch(() => { /* fail-bounded:名称生成失败保持原文 */ });
     }
     // 轮次 checkpoint 寻址键:run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址
     const runSeq = this.kernel.openRun();
-    if (goalRecord !== undefined) this.emitGoalFrame();
+    if (goalRecord !== undefined) emitGoalFrameOn(this);
     let runOutcome: import('../types').RunOutcome | undefined; // G14.89 finally 续发判停
     // 轮收尾观察面本地记账（定时任务 Task 4）：收尾在 then 计算、finally 回调；
     // 异常路径（runTask 拒绝）then 可能没算出——finally 回退到 startedAt 兜底有限值
@@ -1338,7 +1340,7 @@ ${current ?? ''}`;
             if (r.error !== undefined) goalRecord.error = r.error;
           }
           goalRecord.endedAt = now;
-          this.emitGoalFrame();
+          emitGoalFrameOn(this);
           const goalNotice = userNotice(goalRecord.status === 'done'
             ? 'notice.goal.completed'
             : goalRecord.status === 'paused'
@@ -1374,10 +1376,10 @@ ${current ?? ''}`;
                   const wakeKind = opts?.goalWake === 'adjust' ? (iterKind === 'adjust' ? 'adjust' : undefined) : opts?.goalWake;
                   this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt, ...(wakeKind !== undefined ? { kind: wakeKind } : {}) } }, ts: Date.now() });
                 }
-                this.emitGoalFrame();
+                emitGoalFrameOn(this);
               } else if (node.id === 'check' && goalIteration !== undefined) {
                 goalIteration.status = 'verifying';
-                this.emitGoalFrame();
+                emitGoalFrameOn(this);
               }
             },
             onNodeEnd: (node, out) => {
@@ -1391,7 +1393,7 @@ ${current ?? ''}`;
               goalIteration.endedAt = Date.now();
               if (out.status === 'done' || out.status === 'pass') goalIteration.status = 'passed';
               else if (out.status === 'fail') goalIteration.status = out.terminal?.error?.toLowerCase().includes('unsatisfiable') === true ? 'impossible' : 'failed';
-              this.emitGoalFrame();
+              emitGoalFrameOn(this);
             },
           })
           .then((r) => {
@@ -1720,80 +1722,14 @@ ${current ?? ''}`;
    *  在途期挂载,interrupt 无 run 在途时转中止命令;收尾清空 */
   commandAbort?: AbortController;
 
-  /** 目标记录读取（物化 meta 历史）——快照/侧栏/控制共用 */
+  /** 目标记录读取（物化 meta 历史）——快照/侧栏/控制共用（D73 续轮十一薄委托，函数面迁 session-goal） */
   goalsSnapshot(): GoalRun[] {
-    this.ensureGoalsLoaded();
-    return this.goals;
+    return goalsSnapshotOn(this);
   }
 
-  private ensureGoalsLoaded(): void {
-    if (this.goals.length > 0) return;
-    const jid = this.attachedJournalId;
-    if (jid === undefined) return;
-    const meta = readSessionMeta(this.dataDir, jid);
-    if (Array.isArray(meta.goals) && meta.goals.length > 0) {
-      // 重启恢复口径(2026-12-27 用户裁定「重启时应该是暂停的吧」):进程重启后 run 不可续,
-      // 残留 running/verifying 的目标与其迭代行一律落 paused——死态根修(残留 running+current
-      // 缺失 → 暂停/继续全 409「no active goal」),用户以「继续」显式恢复执行
-      this.goals = meta.goals.map((g) => ({
-        ...g,
-        status: g.status === 'running' ? 'paused' : g.status,
-        iterations: g.iterations.map((it) => ({
-          ...it,
-          status: it.status === 'running' || it.status === 'verifying' ? 'paused' : it.status,
-          ...(it.criteria !== undefined ? { criteria: it.criteria.map((c) => ({ ...c })) } : {}),
-        })),
-      }));
-    }
-  }
-
-  private syncGoalsMeta(): void {
-    const jid = this.attachedJournalId;
-    if (jid === undefined) return;
-    try {
-      writeSessionMeta(this.dataDir, jid, { goals: this.goals.slice(-20) });
-    } catch {
-      /* 尽力落盘：meta 写失败不阻断目标运行 */
-    }
-  }
-
-  private emitGoalFrame(): void {
-    this.syncGoalsMeta();
-    this.emitBypassFrame({
-      type: 'goal',
-      payload: { goals: this.goals, ...(this.activeGoalId !== undefined ? { activeGoalId: this.activeGoalId } : {}) },
-      ts: Date.now(),
-    });
-  }
-
-  /** /goal 目标模式控制（GUI 顶栏按钮/命令面共用）：pause/stop 中止当前 run 并由 loop 收口映射状态；
-   *  resume 复用暂停记录续跑；adjust 结束旧目标并以新目标文本立即开新记录（同一会话链上下文） */
+  /** /goal 目标模式控制（GUI 顶栏按钮/命令面共用）——D73 续轮十一薄委托（语义注记随迁 session-goal） */
   async controlGoal(action: 'pause' | 'stop' | 'resume' | 'adjust', text?: string): Promise<{ ok: true; goalId?: string } | { ok: false; error: string }> {
-    this.ensureGoalsLoaded();
-    if (action === 'pause' || action === 'stop') {
-      const active = this.goals.find((g) => g.id === this.activeGoalId && g.status === 'running');
-      if (active === undefined || this.current === undefined) return { ok: false, error: 'no active goal' };
-      this.goalEndIntent = action;
-      this.current.abort.abort();
-      denyPlanPendingsOn(this);
-      return { ok: true, goalId: active.id };
-    }
-    if (action === 'resume') {
-      if (this.current !== undefined) return { ok: false, error: 'session is running' };
-      const paused = [...this.goals].reverse().find((g) => g.status === 'paused');
-      if (paused === undefined) return { ok: false, error: 'no paused goal' };
-      const r = this.submit(paused.text, undefined, undefined, undefined, { loop: true, goalId: paused.id, userEntry: false, goalWake: 'resume' });
-      return r.ok ? { ok: true, goalId: paused.id } : { ok: false, error: r.error };
-    }
-    const next = (text ?? '').trim();
-    if (next === '') return { ok: false, error: 'goal text required' };
-    if (this.current !== undefined) {
-      this.goalEndIntent = 'adjust';
-      await this.abortAndSettle();
-    }
-    this.goalEndIntent = undefined;
-    const r = this.submit(next, undefined, undefined, undefined, { loop: true, userEntry: false, goalWake: 'adjust' });
-    return r.ok ? { ok: true } : { ok: false, error: r.error };
+    return controlGoalOn(this, action, text);
   }
 
   interrupt(): SessionInterruptResult {
