@@ -1403,12 +1403,12 @@ describe('G8c T3 /settings/raw 双文件端点', () => {
       const badJson = await put('{ not json');
       assert.equal(badJson.status, 400, '非法 JSON → 400');
       const e1 = (await badJson.json()) as { error: string };
-      assert.ok(e1.error.includes('mcp.json 解析失败'), '错误指名 mcp 解析失败');
+      assert.ok(e1.error.includes('mcp.json parse failed'), '错误指名 mcp 解析失败（en 规范串）');
       assert.match(e1.error, /(line|position) \d+/, '原文解析 reason 在场');
 
       const badRoot = await put('[1, 2]');
       assert.equal(badRoot.status, 400, '根数组 → 400');
-      assert.ok(((await badRoot.json()) as { error: string }).error.includes('根必须是 JSON 对象'), '错误指名根对象要求');
+      assert.ok(((await badRoot.json()) as { error: string }).error.includes('root must be a JSON object'), '错误指名根对象要求（en 规范串）');
 
       const badServers = await put('{"mcpServers": []}');
       assert.equal(badServers.status, 400, 'mcpServers 数组 → 400(装载面此形态静默读空,编辑面显式拒)');

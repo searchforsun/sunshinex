@@ -317,6 +317,214 @@
         "text": "未探测"
       }
     },
+    "agent.external.warn.approval": {
+      "en": {
+        "text": "settings.json externalAgents.{label} approval must be 'ask'|'deny'|'allow' ({origin}); falling back to default 'ask'"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{label} approval 须为 'ask'|'deny'|'allow'（{origin}），已归缺省 'ask'"
+      }
+    },
+    "agent.external.warn.args": {
+      "en": {
+        "text": "settings.json externalAgents.{label} args must be an array of strings ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{label} args 须为字符串数组（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.commandNotString": {
+      "en": {
+        "text": "settings.json externalAgents.{id} command must be a non-empty string ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} command 须为非空字符串（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.configNotObject": {
+      "en": {
+        "text": "settings.json externalAgents.{id} config must be an object ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} config 须为对象（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.configValueInvalid": {
+      "en": {
+        "text": "settings.json externalAgents.{id} config.{key} must be a string or boolean ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} config.{key} 须为 string 或 boolean（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.descriptionNotString": {
+      "en": {
+        "text": "settings.json externalAgents.{id} description must be a non-empty string ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} description 须为非空字符串（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.dialect": {
+      "en": {
+        "text": "settings.json externalAgents.{label} dialect must be 'text'|'claude-stream-json'|'codex-jsonl'|'acp' ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{label} dialect 须为 'text'|'claude-stream-json'|'codex-jsonl'|'acp'（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.duplicateId": {
+      "en": {
+        "text": "settings.json externalAgents.{id} duplicate id ({origin}); keeping the first entry"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} 同名重复（{origin}），保留首条"
+      }
+    },
+    "agent.external.warn.enabledNotBoolean": {
+      "en": {
+        "text": "settings.json externalAgents.{id} enabled must be a boolean ({origin}); falling back to default true"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} enabled 须为布尔（{origin}），已归缺省 true"
+      }
+    },
+    "agent.external.warn.entryMissingId": {
+      "en": {
+        "text": "settings.json externalAgents entry is missing id ({origin}); entry skipped"
+      },
+      "zh": {
+        "text": "settings.json externalAgents 条目缺 id（{origin}），已跳过"
+      }
+    },
+    "agent.external.warn.entryNotObject": {
+      "en": {
+        "text": "settings.json externalAgents entry must be an object ({origin}); entry skipped"
+      },
+      "zh": {
+        "text": "settings.json externalAgents 条目须为对象（{origin}），已跳过"
+      }
+    },
+    "agent.external.warn.envNotObject": {
+      "en": {
+        "text": "settings.json externalAgents.{id} env must be an object ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} env 须为对象（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.envRefMissing": {
+      "en": {
+        "text": "settings.json externalAgents.{id} env {value} is not defined in the environment ({origin}); it will expand to an empty string at run time"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} env {value} 未在环境定义（{origin}），运行期将按空串展开"
+      }
+    },
+    "agent.external.warn.envValueNotString": {
+      "en": {
+        "text": "settings.json externalAgents.{id} env.{key} must be a string ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} env.{key} 须为字符串（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.idLexical": {
+      "en": {
+        "text": "settings.json externalAgents.{id} id is lexically invalid ({origin}); entry skipped"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} id 词法非法（{origin}），已跳过"
+      }
+    },
+    "agent.external.warn.loginHintNotString": {
+      "en": {
+        "text": "settings.json externalAgents.{id} loginHint must be a non-empty string ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} loginHint 须为非空字符串（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.missingCommand": {
+      "en": {
+        "text": "settings.json externalAgents.{id} is missing command (required without a preset) ({origin}); entry skipped"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} 缺 command（无 preset 时必备）（{origin}），该条目已跳过"
+      }
+    },
+    "agent.external.warn.modeNotString": {
+      "en": {
+        "text": "settings.json externalAgents.{id} mode must be a non-empty string ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} mode 须为非空字符串（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.modelNotString": {
+      "en": {
+        "text": "settings.json externalAgents.{id} model must be a non-empty string ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} model 须为非空字符串（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.notArray": {
+      "en": {
+        "text": "settings.json externalAgents must be an array ({origin}); the key is ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents 须为数组（{origin}），该键已忽略"
+      }
+    },
+    "agent.external.warn.probeArgsNotStringArray": {
+      "en": {
+        "text": "settings.json externalAgents.{id} probeArgs must be an array of strings ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} probeArgs 须为字符串数组（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.registryShape": {
+      "en": {
+        "text": "settings.json externalAgents.{id} registry must be an object with non-empty string id/version ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} registry 须为含非空串 id/version 的对象（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.resumeArgs": {
+      "en": {
+        "text": "settings.json externalAgents.{label} resumeArgs must be an array of strings ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{label} resumeArgs 须为字符串数组（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.transport": {
+      "en": {
+        "text": "settings.json externalAgents.{label} transport must be 'cli'|'acp' ({origin}); value ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{label} transport 须为 'cli'|'acp'（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.unknownKey": {
+      "en": {
+        "text": "settings.json externalAgents.{id} unknown key {key} ({origin}); ignored"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} 未知键 {key}（{origin}），已忽略"
+      }
+    },
+    "agent.external.warn.unknownPreset": {
+      "en": {
+        "text": "settings.json externalAgents.{id} preset '{presetName}' is not in the preset table ({origin}); entry skipped"
+      },
+      "zh": {
+        "text": "settings.json externalAgents.{id} preset '{presetName}' 不在预置表（{origin}），该条目已跳过"
+      }
+    },
     "agent.field.customAgents": {
       "en": {
         "text": "Custom agents"
@@ -541,6 +749,14 @@
         "text": "已清理，释放 {bytes}"
       }
     },
+    "app.cdp.devtoolsPortUnavailable": {
+      "en": {
+        "text": "DevToolsActivePort is unreadable — the shell was not started with --remote-debugging-port (required by M2)"
+      },
+      "zh": {
+        "text": "DevToolsActivePort 不可读——壳未开 --remote-debugging-port(M2 需要)"
+      }
+    },
     "app.clipboard.notCopied": {
       "en": {
         "text": "Not copied"
@@ -645,6 +861,14 @@
         "text": "{title}预览"
       }
     },
+    "app.editor.remoteUnsupported": {
+      "en": {
+        "text": "Remote workspaces do not support opening editors"
+      },
+      "zh": {
+        "text": "远程工作区不支持编辑器打开"
+      }
+    },
     "app.expose.kicked": {
       "en": {
         "text": "This link was opened on another device — this session is offline."
@@ -731,6 +955,14 @@
       },
       "zh": {
         "text": "系统默认"
+      }
+    },
+    "app.pty.remoteUnsupported": {
+      "en": {
+        "text": "App-level terminal does not support remote directories yet — open a terminal inside a session of the remote workspace"
+      },
+      "zh": {
+        "text": "App 级终端暂不支持远程目录:请在远程工作区的会话内打开终端"
       }
     },
     "app.search.addBrowserTab": {
@@ -1925,6 +2157,14 @@
         "text": "企业微信"
       }
     },
+    "channel.put.validationFailed": {
+      "en": {
+        "text": "channels validation failed; nothing was written"
+      },
+      "zh": {
+        "text": "channels 校验失败,零部分写"
+      }
+    },
     "channel.qc.denied": {
       "en": {
         "text": "Creation was cancelled"
@@ -2415,10 +2655,10 @@
     },
     "chat.htmlApp.dialog.sending": {
       "en": {
-        "text": "Sending…"
+        "text": "Sending..."
       },
       "zh": {
-        "text": "正在发送…"
+        "text": "正在发送..."
       }
     },
     "chat.htmlApp.dialog.title": {
@@ -2431,10 +2671,10 @@
     },
     "chat.htmlApp.generating": {
       "en": {
-        "text": "Generating interactive page…"
+        "text": "Generating interactive page..."
       },
       "zh": {
-        "text": "正在生成交互页面…"
+        "text": "正在生成交互页面..."
       }
     },
     "chat.htmlApp.iframeTitle": {
@@ -7933,6 +8173,30 @@
         "text": "探测中"
       }
     },
+    "mcp.raw.parseFailed": {
+      "en": {
+        "text": "mcp.json parse failed (strict JSON; comments and BOM are not tolerated): {target}: {reason}"
+      },
+      "zh": {
+        "text": "mcp.json 解析失败（严格 JSON；装载面不容忍注释与 BOM）: {target}: {reason}"
+      }
+    },
+    "mcp.raw.rootNotObject": {
+      "en": {
+        "text": "mcp.json root must be a JSON object: {target}"
+      },
+      "zh": {
+        "text": "mcp.json 根必须是 JSON 对象: {target}"
+      }
+    },
+    "mcp.raw.serversNotObject": {
+      "en": {
+        "text": "mcp.json \"mcpServers\" must be a JSON object: {target}"
+      },
+      "zh": {
+        "text": "mcp.json \"mcpServers\" 必须是 JSON 对象: {target}"
+      }
+    },
     "mcp.search.placeholder": {
       "en": {
         "text": "Search MCP servers"
@@ -12853,6 +13117,14 @@
       },
       "zh": {
         "text": "settings.json version 仅支持 1，收到 {version}，为未来 schema 演进拒载: {filePath}"
+      }
+    },
+    "settings.load.failed": {
+      "en": {
+        "text": "settings load failed: {reason}"
+      },
+      "zh": {
+        "text": "settings 装载失败: {reason}"
       }
     },
     "settings.load.warning": {

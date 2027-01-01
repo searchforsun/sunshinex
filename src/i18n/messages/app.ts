@@ -45,6 +45,11 @@ export const appMessages = defineMessages({
     surface: 'notice',
     context: 'Cache-clear toast reporting the freed byte amount (preformatted, e.g. 12.3 MB)',
   },
+  'app.cdp.devtoolsPortUnavailable': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon error when the shell DevToolsActivePort file is unreadable because the Electron shell was not started with --remote-debugging-port (required by milestone M2)',
+  },
   'app.clipboard.notCopied': {
     params: {},
     surface: 'label',
@@ -110,6 +115,11 @@ export const appMessages = defineMessages({
     surface: 'label',
     context: 'Accessible name of the markdown preview area inside the expanded editor, prefixed by the editor title',
   },
+  'app.editor.remoteUnsupported': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 reply when an editor-open request targets a remote (ssh://) workspace; remote paths cannot be resolved by desktop applications',
+  },
   'app.expose.kicked': {
     params: {},
     surface: 'notice',
@@ -164,6 +174,11 @@ export const appMessages = defineMessages({
     params: {},
     surface: 'label',
     context: 'Open-with menu item handing the file to the OS default application',
+  },
+  'app.pty.remoteUnsupported': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 reply when an app-level (welcome page) terminal allocation targets a remote workspace; terminals open inside a session of the remote workspace instead',
   },
   'app.search.addBrowserTab': {
     params: {},

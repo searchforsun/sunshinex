@@ -457,6 +457,11 @@ export const channelMessages = defineMessages({
     surface: 'label',
     context: 'Display name of the WeCom channel platform (placeholder entry, quick create not supported yet)',
   },
+  'channel.put.validationFailed': {
+    params: {},
+    surface: 'error',
+    context: 'Daemon 400 reply when a structured channels PUT carries validation warnings; the write is rejected with zero partial application and per-field warnings are listed alongside',
+  },
   'channel.qc.denied': {
     params: {},
     surface: 'notice',

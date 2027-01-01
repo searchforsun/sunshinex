@@ -94,7 +94,7 @@ test('externalAgents model/mode/config 三键:合法解析、非法值告警丢�
     'test',
   );
   assert.equal(warnings.length, 1, 'config.bad 非 string|boolean 告警丢弃');
-  assert.match(warnings[0]!, /externalAgents\.dsh1 config\.bad 须为 string 或 boolean/);
+  assert.match(warnings[0]!, /externalAgents\.dsh1 config\.bad must be a string or boolean/);
   const e = entries[0]!;
   assert.equal(e.model, 'm2');
   assert.equal(e.mode, 'plan');
@@ -104,9 +104,9 @@ test('externalAgents model/mode/config 三键:合法解析、非法值告警丢�
   assert.equal(bad.entries[0]!.model, undefined);
   assert.equal(bad.entries[0]!.mode, undefined);
   assert.equal(bad.entries[0]!.config, undefined);
-  assert.ok(bad.warnings.some((w) => /model 须为非空字符串/.test(w)));
-  assert.ok(bad.warnings.some((w) => /mode 须为非空字符串/.test(w)));
-  assert.ok(bad.warnings.some((w) => /config 须为对象/.test(w)));
+  assert.ok(bad.warnings.some((w) => /model must be a non-empty string/.test(w)));
+  assert.ok(bad.warnings.some((w) => /mode must be a non-empty string/.test(w)));
+  assert.ok(bad.warnings.some((w) => /config must be an object/.test(w)));
 });
 
 test('externalAgents registry 键:合法 {id,version} 落条目;畸形(非对象/缺键/空串/非串值/数组)告警丢弃;条目级键与 preset 无交集', () => {
@@ -128,7 +128,7 @@ test('externalAgents registry 键:合法 {id,version} 落条目;畸形(非对象
   assert.equal(bad.entries.length, 6);
   for (const e of bad.entries) assert.equal(e.registry, undefined);
   assert.equal(bad.warnings.length, 6, '六例各告警一条、registry 无未知键告警');
-  for (const w of bad.warnings) assert.match(w, /externalAgents\.r\d registry 须为含非空串 id\/version 的对象/);
+  for (const w of bad.warnings) assert.match(w, /externalAgents\.r\d registry must be an object with non-empty string id\/version/);
 });
 
 test('parseSessionOptions:null/缺席合法；对象键与值类型校验；返回净化对象', () => {

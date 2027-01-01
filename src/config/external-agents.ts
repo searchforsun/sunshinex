@@ -7,6 +7,7 @@
 import { homeDir } from './env';
 import { loadGlobalSettings, parseSettingsFile } from './settings';
 import type { ExternalSessionOptions } from '../types';
+import { msg } from '../i18n';
 import { EXTERNAL_AGENT_PRESETS, type ExternalAgentPreset, type ExternalDialect, type ExternalTransport } from './external-agent-presets';
 
 // 预置表单源在 external-agent-presets.ts（纯数据零 node 依赖——gui 直 import 防 GUI 沉淀滤除
@@ -68,7 +69,7 @@ function trimmedStringField(raw: unknown): string | undefined {
 function transportOf(raw: unknown, fallback: ExternalTransport | undefined, label: string, origin: string, warnings: string[]): ExternalTransport {
   if (raw === undefined) return fallback ?? 'cli';
   if (raw === 'cli' || raw === 'acp') return raw;
-  warnings.push(`settings.json externalAgents.${label} transport 须为 'cli'|'acp'（${origin}），已忽略`);
+  warnings.push(msg('agent.external.warn.transport', { label, origin }));
   return fallback ?? 'cli';
 }
 
@@ -76,7 +77,7 @@ function transportOf(raw: unknown, fallback: ExternalTransport | undefined, labe
 function dialectOf(raw: unknown, fallback: ExternalDialect | undefined, label: string, origin: string, warnings: string[]): ExternalDialect {
   if (raw === undefined) return fallback ?? 'text';
   if (raw === 'text' || raw === 'claude-stream-json' || raw === 'codex-jsonl' || raw === 'acp') return raw;
-  warnings.push(`settings.json externalAgents.${label} dialect 须为 'text'|'claude-stream-json'|'codex-jsonl'|'acp'（${origin}），已忽略`);
+  warnings.push(msg('agent.external.warn.dialect', { label, origin }));
   return fallback ?? 'text';
 }
 
@@ -84,7 +85,7 @@ function dialectOf(raw: unknown, fallback: ExternalDialect | undefined, label: s
 function approvalOf(raw: unknown, label: string, origin: string, warnings: string[]): 'ask' | 'deny' | 'allow' {
   if (raw === undefined) return 'ask';
   if (raw === 'ask' || raw === 'deny' || raw === 'allow') return raw;
-  warnings.push(`settings.json externalAgents.${label} approval 须为 'ask'|'deny'|'allow'（${origin}），已归缺省 'ask'`);
+  warnings.push(msg('agent.external.warn.approval', { label, origin }));
   return 'ask';
 }
 
@@ -92,7 +93,7 @@ function approvalOf(raw: unknown, label: string, origin: string, warnings: strin
 function argsOf(raw: unknown, fallback: string[] | undefined, label: string, origin: string, warnings: string[]): string[] {
   if (raw === undefined) return fallback !== undefined ? [...fallback] : [];
   if (Array.isArray(raw) && raw.every((x) => typeof x === 'string')) return raw as string[];
-  warnings.push(`settings.json externalAgents.${label} args 须为字符串数组（${origin}），已忽略`);
+  warnings.push(msg('agent.external.warn.args', { label, origin }));
   return fallback !== undefined ? [...fallback] : [];
 }
 
@@ -101,7 +102,7 @@ function argsOf(raw: unknown, fallback: string[] | undefined, label: string, ori
 function resumeArgsOf(raw: unknown, fallback: string[] | undefined, label: string, origin: string, warnings: string[]): string[] | undefined {
   if (raw === undefined) return fallback !== undefined ? [...fallback] : undefined;
   if (Array.isArray(raw) && raw.every((x) => typeof x === 'string')) return raw as string[];
-  warnings.push(`settings.json externalAgents.${label} resumeArgs 须为字符串数组（${origin}），已忽略`);
+  warnings.push(msg('agent.external.warn.resumeArgs', { label, origin }));
   return fallback !== undefined ? [...fallback] : undefined;
 }
 
@@ -126,27 +127,27 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
   const entries: ExternalAgentSpec[] = [];
   if (raw === undefined) return { entries, warnings };
   if (!Array.isArray(raw)) {
-    warnings.push(`settings.json externalAgents 须为数组（${origin}），该键已忽略`);
+    warnings.push(msg('agent.external.warn.notArray', { origin }));
     return { entries, warnings };
   }
   const seen = new Set<string>();
   for (const item of raw as unknown[]) {
     if (typeof item !== 'object' || item === null || Array.isArray(item)) {
-      warnings.push(`settings.json externalAgents 条目须为对象（${origin}），已跳过`);
+      warnings.push(msg('agent.external.warn.entryNotObject', { origin }));
       continue;
     }
     const e = item as Record<string, unknown>;
     const id = typeof e['id'] === 'string' ? e['id'].trim() : '';
     if (id === '') {
-      warnings.push(`settings.json externalAgents 条目缺 id（${origin}），已跳过`);
+      warnings.push(msg('agent.external.warn.entryMissingId', { origin }));
       continue;
     }
     if (!AGENT_ID_RE.test(id)) {
-      warnings.push(`settings.json externalAgents.${id} id 词法非法（${origin}），已跳过`);
+      warnings.push(msg('agent.external.warn.idLexical', { id, origin }));
       continue;
     }
     if (seen.has(id)) {
-      warnings.push(`settings.json externalAgents.${id} 同名重复（${origin}），保留首条`);
+      warnings.push(msg('agent.external.warn.duplicateId', { id, origin }));
       continue;
     }
     // preset：表内取缺省再逐键覆盖；表外（含非串）→ 告警跳条目
@@ -156,29 +157,29 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       const presetName = typeof e['preset'] === 'string' ? e['preset'].trim() : JSON.stringify(e['preset']);
       preset = typeof e['preset'] === 'string' ? EXTERNAL_AGENT_PRESETS[presetName] : undefined;
       if (preset === undefined) {
-        warnings.push(`settings.json externalAgents.${id} preset '${presetName}' 不在预置表（${origin}），该条目已跳过`);
+        warnings.push(msg('agent.external.warn.unknownPreset', { id, presetName, origin }));
         continue;
       }
       presetKey = presetName;
     }
     const explicitCommand = trimmedStringField(e['command']);
     if (e['command'] !== undefined && explicitCommand === undefined) {
-      warnings.push(`settings.json externalAgents.${id} command 须为非空字符串（${origin}），已忽略`);
+      warnings.push(msg('agent.external.warn.commandNotString', { id, origin }));
     }
     const command = explicitCommand ?? preset?.command;
     if (command === undefined) {
-      warnings.push(`settings.json externalAgents.${id} 缺 command（无 preset 时必备）（${origin}），该条目已跳过`);
+      warnings.push(msg('agent.external.warn.missingCommand', { id, origin }));
       continue;
     }
     seen.add(id);
     for (const key of Object.keys(e)) {
-      if (!KNOWN_ENTRY_KEYS.has(key)) warnings.push(`settings.json externalAgents.${id} 未知键 ${key}（${origin}），已忽略`);
+      if (!KNOWN_ENTRY_KEYS.has(key)) warnings.push(msg('agent.external.warn.unknownKey', { id, key, origin }));
     }
     const name = trimmedStringField(e['name']) ?? preset?.name ?? id;
     let description: string | undefined;
     if (e['description'] !== undefined) {
       description = trimmedStringField(e['description']);
-      if (description === undefined) warnings.push(`settings.json externalAgents.${id} description 须为非空字符串（${origin}），已忽略`);
+      if (description === undefined) warnings.push(msg('agent.external.warn.descriptionNotString', { id, origin }));
     }
     const transport = transportOf(e['transport'], preset?.transport, id, origin, warnings);
     const dialect = dialectOf(e['dialect'], preset?.dialect, id, origin, warnings);
@@ -189,18 +190,18 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     if (e['env'] !== undefined) {
       const rawEnv = e['env'];
       if (typeof rawEnv !== 'object' || rawEnv === null || Array.isArray(rawEnv)) {
-        warnings.push(`settings.json externalAgents.${id} env 须为对象（${origin}），已忽略`);
+        warnings.push(msg('agent.external.warn.envNotObject', { id, origin }));
       } else {
         const kept: Record<string, string> = {};
         for (const [k, v] of Object.entries(rawEnv)) {
           if (typeof v !== 'string') {
-            warnings.push(`settings.json externalAgents.${id} env.${k} 须为字符串（${origin}），已忽略`);
+            warnings.push(msg('agent.external.warn.envValueNotString', { id, key: k, origin }));
             continue;
           }
           // 原样保留（~/$ENV: 展开在 spawn 消费面 expandExternalAgentEnv）；缺引用此处仅告警
           // （配置时可见，值不折叠——GET 回显原始引用，GUI 编辑回写不实化密钥）
           if (v.startsWith('$ENV:') && process.env[v.slice('$ENV:'.length)] === undefined) {
-            warnings.push(`settings.json externalAgents.${id} env ${v} 未在环境定义（${origin}），运行期将按空串展开`);
+            warnings.push(msg('agent.external.warn.envRefMissing', { id, value: v, origin }));
           }
           kept[k] = v;
         }
@@ -214,34 +215,34 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     let loginHint: string | undefined = preset?.loginHint;
     if (e['loginHint'] !== undefined) {
       const explicit = trimmedStringField(e['loginHint']);
-      if (explicit === undefined) warnings.push(`settings.json externalAgents.${id} loginHint 须为非空字符串（${origin}），已忽略`);
+      if (explicit === undefined) warnings.push(msg('agent.external.warn.loginHintNotString', { id, origin }));
       else loginHint = explicit;
     }
     let probeArgs: string[] | undefined;
     if (e['probeArgs'] !== undefined) {
       if (Array.isArray(e['probeArgs']) && e['probeArgs'].every((x) => typeof x === 'string')) probeArgs = e['probeArgs'] as string[];
-      else warnings.push(`settings.json externalAgents.${id} probeArgs 须为字符串数组（${origin}），已忽略`);
+      else warnings.push(msg('agent.external.warn.probeArgsNotStringArray', { id, origin }));
     }
     let model: string | undefined;
     if (e['model'] !== undefined) {
       model = trimmedStringField(e['model']);
-      if (model === undefined) warnings.push(`settings.json externalAgents.${id} model 须为非空字符串（${origin}），已忽略`);
+      if (model === undefined) warnings.push(msg('agent.external.warn.modelNotString', { id, origin }));
     }
     let mode: string | undefined;
     if (e['mode'] !== undefined) {
       mode = trimmedStringField(e['mode']);
-      if (mode === undefined) warnings.push(`settings.json externalAgents.${id} mode 须为非空字符串（${origin}），已忽略`);
+      if (mode === undefined) warnings.push(msg('agent.external.warn.modeNotString', { id, origin }));
     }
     let config: Record<string, string | boolean> | undefined;
     if (e['config'] !== undefined) {
       const rawConfig = e['config'];
       if (typeof rawConfig !== 'object' || rawConfig === null || Array.isArray(rawConfig)) {
-        warnings.push(`settings.json externalAgents.${id} config 须为对象（${origin}），已忽略`);
+        warnings.push(msg('agent.external.warn.configNotObject', { id, origin }));
       } else {
         const kept: Record<string, string | boolean> = {};
         for (const [k, v] of Object.entries(rawConfig)) {
           if (typeof v === 'string' || typeof v === 'boolean') kept[k] = v;
-          else warnings.push(`settings.json externalAgents.${id} config.${k} 须为 string 或 boolean（${origin}），已忽略`);
+          else warnings.push(msg('agent.external.warn.configValueInvalid', { id, key: k, origin }));
         }
         if (Object.keys(kept).length > 0) config = kept; // 空对象=缺席（env 同律）
       }
@@ -255,7 +256,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
       const rid = rec !== undefined ? trimmedStringField(rec['id']) : undefined;
       const rVersion = rec !== undefined ? trimmedStringField(rec['version']) : undefined;
       if (rid === undefined || rVersion === undefined) {
-        warnings.push(`settings.json externalAgents.${id} registry 须为含非空串 id/version 的对象（${origin}），已忽略`);
+        warnings.push(msg('agent.external.warn.registryShape', { id, origin }));
       } else {
         registry = { id: rid, version: rVersion };
       }
@@ -263,7 +264,7 @@ export function parseExternalAgentsAll(raw: unknown, origin: string): LoadedExte
     let enabled = true;
     if (e['enabled'] !== undefined) {
       if (typeof e['enabled'] === 'boolean') enabled = e['enabled'];
-      else warnings.push(`settings.json externalAgents.${id} enabled 须为布尔（${origin}），已归缺省 true`);
+      else warnings.push(msg('agent.external.warn.enabledNotBoolean', { id, origin }));
     }
     entries.push({
       id,

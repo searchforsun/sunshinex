@@ -94,7 +94,7 @@ test('handleEditorsOpen: 远程 root(ssh://)直调 400 拒——远程工作区�
   await handleEditorsOpen(io, {} as http.IncomingMessage, {} as http.ServerResponse);
   assert.equal(sent.length, 1);
   assert.equal(sent[0]!.status, 400);
-  assert.deepEqual(sent[0]!.body, { error: '远程工作区不支持编辑器打开' });
+  assert.deepEqual(sent[0]!.body, { error: 'Remote workspaces do not support opening editors' });
 });
 
 test('handleEditorsOpen: 本地 root 直调不触远程拒面(走既有打开链,root 缺省/本地串均放行)', async () => {

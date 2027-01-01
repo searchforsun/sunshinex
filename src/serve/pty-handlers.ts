@@ -5,11 +5,12 @@ import { defaultScratchRoot, DEFAULT_ROOT_LITERAL } from './session-lifecycle';
 import type { SessionRuntime } from './session';
 import type { PtyManager } from './pty';
 import { isRemoteRoot } from '../config/root-scheme';
+import { msg } from '../i18n';
 
 /** pty 面 HTTP 处理器（D31 批3 拆分自 daemon.ts 类）：alloc（会话内分配伪终端，ptyId 铸造经 io
  *  回调注入——daemon 持单调 seq）/kill。WS 帧中继不在此（attachWs 升级路径留 daemon 传输域）。
  *  spawn 改 await PtyManager.spawn（远程分支
- *  openPty 异步面），工厂缺席/未连接/openPty 失败的 throw 统一 catch 转 400 中文透出；App 级
+ *  openPty 异步面），工厂缺席/未连接/openPty 失败的 throw 统一 catch 转 400 透出；App 级
  *  终端（handleAppPtyAlloc）v1 仅本地——远程 root 400「App 级终端暂不支持远程目录」（远程 root
  *  的终端入口在会话维终端页签）。
  */
@@ -114,7 +115,7 @@ export async function handleAppPtyAlloc(io: PtyHandlerIo, req: http.IncomingMess
     const raw = typeof body?.root === 'string' && body.root !== '' ? body.root : undefined;
     const root = raw === undefined ? os.tmpdir() : raw === DEFAULT_ROOT_LITERAL ? defaultScratchRoot() : raw;
     if (isRemoteRoot(root)) {
-      io.send(res, 400, { error: 'App 级终端暂不支持远程目录:请在远程工作区的会话内打开终端' });
+      io.send(res, 400, { error: msg('app.pty.remoteUnsupported') });
       return undefined;
     }
     return { cwd: root, owner: '@app' };

@@ -990,6 +990,11 @@ export const settingsMessages = defineMessages({
     surface: 'error',
     context: 'Settings load-chain fail-fast stderr line when a settings.json version is not 1; version is the JSON-stringified version value and filePath the settings file path (en value is also the canonical English SettingsError message)',
   },
+  'settings.load.failed': {
+    params: { reason: 'string' },
+    surface: 'notice',
+    context: 'Daemon reply warning line when the settings chain fails fast during a resource listing request; reason is the loader error message',
+  },
   'settings.load.warning': {
     params: { warning: 'string' },
     surface: 'notice',

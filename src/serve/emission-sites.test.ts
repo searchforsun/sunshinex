@@ -13,6 +13,10 @@ import * as path from 'node:path';
  * ③harness 私有 emit 族（src/harness）：reactor 式管件 `.emit('notice'|'error', ...)` 调用
  *   （平衡圆括号取实参体）——体含 `i18n` = 已迁 sidecar rider（如 error.context.overflow 随行），
  *   不含 = 未迁位点。
+ * ④daemon 回执中文绊线（src/serve，D144/D145 守卫面）：`io.send(...)` / `throw new Error(...)` 调用体
+ *   （平衡圆括号取实参体）含 CJK 字符 = 中文回执位点。msg() 词库键化后调用点零字面量 CJK；
+ *   动态透传（err.message 等）无字面 CJK 天然不入射程。存量面已全清（D144 六处+D145 余族 50 位点，
+ *   2027-01-02 两批收编）——allowlist 归零，本族绊线在岗（新入字面 CJK 即红）。
  * 边界披露：src/tui 泵面为 TUI 自产 face——发射时即词库双语，非 daemon sidecar 契约面，
  * 不入扫描（本守卫只钉 daemon 发射位）。
  * allowlist 与实测**双向相等**：迁移减位点须同步缩表（表内条目在扫描中消失=忘缩表，红），
@@ -136,6 +140,28 @@ function scanEmitSites(root: string): EmissionSite[] {
   return sites;
 }
 
+const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;
+
+/** 第四族：daemon 回执/异常出站文案中文绊线（D144/D145 守卫面）——`io.send(` / `throw new Error(` 调用体
+ *  （平衡圆括号取实参体）含 CJK 字符即位点。词库键化（msg()）后调用点零字面 CJK；动态透传与
+ *  英文/结构化载荷天然不入射程。注释不在实参体内（调用实参窗），零注释误报。 */
+function scanReplyCjkSites(root: string): { file: string; line: number; kind: 'send' | 'throw' }[] {
+  const sites: { file: string; line: number; kind: 'send' | 'throw' }[] = [];
+  for (const file of listSourceFiles(path.join(root, 'src', 'serve'))) {
+    const text = fs.readFileSync(file, 'utf8');
+    const rel = path.relative(root, file).split(path.sep).join('/');
+    const re = /io\.send\(|throw new Error\(/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const body = parenSlice(text, m.index + m[0].length - 1);
+      if (CJK_RE.test(body)) {
+        sites.push({ file: rel, line: text.slice(0, m.index).split('\n').length, kind: m[0].includes('throw') ? 'throw' : 'send' });
+      }
+    }
+  }
+  return sites;
+}
+
 function tally(sites: { file: string }[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const s of sites) out[s.file] = (out[s.file] ?? 0) + 1;
@@ -174,6 +200,10 @@ const ALLOW_CAPTURE_SITES: Readonly<Record<string, number>> = {
 const ALLOW_EMIT_SITES: Readonly<Record<string, number>> = {
   'src/harness/reactor.ts': 1, // 模型失败动态 errMsg error（动态正文透传；同文件 :554 上下文超限已迁 sidecar rider 不入表）
 };
+/** D145 存量面 allowlist（2027-01-02 续轮二收编后归零）：D144 登记面六处+D145 余族 50 位点
+ *  （remote/workspace/channels 域 11 文件）已全数词库键化——本族 P5 终态达成，表留空壳
+ *  （新入 CJK 字面量即红=绊线在岗；表内条目在扫描中消失=忘缩表的红向亦由空表天然承载） */
+const ALLOW_REPLY_CJK_SITES: Readonly<Record<string, number>> = {};
 
 test('事件构造位点（type: notice/error）：未迁位点 allowlist 双向相等，只减不增', () => {
   const events = scanEventSites(repoRoot());
@@ -189,4 +219,9 @@ test('harness 私有 emit 族（this.emit notice/error）：未迁位点 allowli
   const emits = scanEmitSites(repoRoot());
   assert.ok(emits.length > 0, '扫描面非空（位点全清零属 P5 终态，届时本断言随锚退役）');
   assertOnlyShrinks(tally(emits.filter((s) => !s.migrated)), { ...ALLOW_EMIT_SITES }, 'harness emit');
+});
+
+test('daemon 回执中文绊线（io.send/throw 体含 CJK）：allowlist 双向相等，只减不增', () => {
+  const sites = scanReplyCjkSites(repoRoot());
+  assertOnlyShrinks(tally(sites), { ...ALLOW_REPLY_CJK_SITES }, '回执中文');
 });

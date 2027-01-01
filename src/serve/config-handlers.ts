@@ -6,6 +6,7 @@ import { MemoryStore } from '../harness/memory/store';
 import { newId } from '../ids';
 import { globalAgentsPath, readGlobalAgentsText, writeGlobalAgents } from '../harness/context/loader';
 import { strArr, strRecord } from '../config';
+import { msg } from '../i18n';
 import { urlOf } from './daemon-wire';
 import {
   effectiveKeyRow,
@@ -729,7 +730,7 @@ export function handlePluginsGet(io: ConfigHandlerIo, req: http.IncomingMessage,
   try {
     loaded = loadEffectivePlugins(root);
   } catch (e) {
-    io.send(res, 200, { plugins: [], warnings: [`settings 装载失败: ${e instanceof Error ? e.message : String(e)}`] });
+    io.send(res, 200, { plugins: [], warnings: [msg('settings.load.failed', { reason: e instanceof Error ? e.message : String(e) })] });
     return;
   }
   io.send(res, 200, {
@@ -933,7 +934,7 @@ export async function handleChannelsPut(io: ConfigHandlerIo, req: http.IncomingM
   // ② 校验从严：warnings 非空即 400 回显（零部分写；错型/缺键经 parseChannelsKey 产「须为数组」等告警同面）
   const { value, warnings } = parseChannelsKey(body?.channels);
   if (warnings.length > 0) {
-    io.send(res, 400, { error: 'channels 校验失败,零部分写', warnings });
+    io.send(res, 400, { error: msg('channel.put.validationFailed'), warnings });
     return;
   }
   const target = loadGlobalSettings(); // 全局豁免单档（写哪级读哪级的两级语义在此不存在）

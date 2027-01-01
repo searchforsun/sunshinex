@@ -167,6 +167,21 @@ export const mcpMessages = defineMessages({
     surface: 'notice',
     context: 'MCP pane empty state shown while the server list is loading',
   },
+  'mcp.raw.parseFailed': {
+    params: { target: 'string', reason: 'string' },
+    surface: 'error',
+    context: 'Daemon 400 reply when the mcp.json raw editor content fails strict JSON parsing (comments and BOM are not tolerated); target is the file path, reason is the parser error',
+  },
+  'mcp.raw.rootNotObject': {
+    params: { target: 'string' },
+    surface: 'error',
+    context: 'Daemon 400 reply when the mcp.json raw editor content has a non-object root; target is the file path',
+  },
+  'mcp.raw.serversNotObject': {
+    params: { target: 'string' },
+    surface: 'error',
+    context: 'Daemon 400 reply when the mcp.json raw editor content carries a non-object mcpServers field; target is the file path',
+  },
   'mcp.status.noMatches': {
     params: {},
     surface: 'notice',

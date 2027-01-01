@@ -13,6 +13,7 @@ import { CONTEXT_WINDOW_DEFAULT, COMPACTION_THRESHOLD_DEFAULT, WAKE_MAX_CHAIN_DE
 import { TOOL_OUTPUT_LIMIT_DEFAULT, TOOL_OUTPUT_PREVIEW_DEFAULT } from '../config/tool-output-limits';
 import { resolveShellFor } from '../harness/security/sandbox';
 import { resolveWebSearchEndpoint } from '../harness/security/websearch-endpoint';
+import { msg } from '../i18n';
 // upsert frontmatter 面（校验后形态）已随 renderAgentMd 迁入 catalog/agents（Task 6 写面收口）——
 // type-only 引用（编译期擦除，运行时零依赖；AGENT_ID_RE 亦已上收 catalog/agents 单点——Task 15
 // 依 T6 评审移交消除 catalog→serve 运行时依赖倒置，消费方改从 catalog import）
@@ -98,14 +99,14 @@ export function validateMcpRawContent(content: string, target: string): void {
   try {
     parsed = JSON.parse(content);
   } catch (err) {
-    throw new Error(`mcp.json 解析失败（严格 JSON；装载面不容忍注释与 BOM）: ${target}: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(msg('mcp.raw.parseFailed', { target, reason: err instanceof Error ? err.message : String(err) }));
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`mcp.json 根必须是 JSON 对象: ${target}`);
+    throw new Error(msg('mcp.raw.rootNotObject', { target }));
   }
   const servers = (parsed as Record<string, unknown>)['mcpServers'];
   if (servers !== undefined && (typeof servers !== 'object' || servers === null || Array.isArray(servers))) {
-    throw new Error(`mcp.json "mcpServers" 必须是 JSON 对象: ${target}`);
+    throw new Error(msg('mcp.raw.serversNotObject', { target }));
   }
 }
 

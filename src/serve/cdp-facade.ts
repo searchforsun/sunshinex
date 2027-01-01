@@ -15,6 +15,7 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
+import { msg } from '../i18n';
 
 const json = (v: unknown): string => JSON.stringify(v);
 
@@ -116,7 +117,7 @@ export class BuiltinFacade {
 
   async start(): Promise<void> {
     const real = this.readRealEndpoint();
-    if (real === undefined) throw new Error('DevToolsActivePort 不可读——壳未开 --remote-debugging-port(M2 需要)');
+    if (real === undefined) throw new Error(msg('app.cdp.devtoolsPortUnavailable'));
     this.realPort = real.port;
     this.realBrowserPath = real.browserPath;
     // DevToolsActivePort 可能是旧实例残留(本实例调试口绑定失败时不会改写)——不通即不启动,

@@ -255,7 +255,7 @@ test('App 级远程 400:root=ssh:// 形态 →「App 级终端暂不支持远程
   m.setRemotePtyFactory(async () => { factoryCalls += 1; return fakeHandle(); });
   const { io, sent } = fakeIo(m, { root: 'ssh://h1/home/u/proj', cols: 80, rows: 24 });
   await handleAppPtyAlloc(io, null as unknown as http.IncomingMessage, null as unknown as http.ServerResponse);
-  assert.deepEqual(sent, [{ status: 400, body: { error: 'App 级终端暂不支持远程目录:请在远程工作区的会话内打开终端' } }]);
+  assert.deepEqual(sent, [{ status: 400, body: { error: 'App-level terminal does not support remote directories yet — open a terminal inside a session of the remote workspace' } }]);
   assert.equal(factoryCalls, 0, 'App 级远程在校验层即拒,不触达工厂');
   // 本地 root 对照:resolve 放行走真 spawn(200 {ptyId})——App 级本地语义零变化;随后清杀防孤儿壳
   const local = fakeIo(m, { root: os.tmpdir(), cols: 80, rows: 24 });
