@@ -5,8 +5,8 @@
  * 枚举文件（脚本侧 SRC_ROOT_FILES 与本文件 SRC_ROOT_SWEEP_FILES 人工同源，清单变更即断点）。
  * **禁止 src/ 泛走**：src/harness/prompts、src/serve、src/session 等是提示词/写链/daemon
  * 面（AGENTS.md §14，写链恒英文单语），绝不可进扫描域——域只经显式清单扩展，机检锚为
- * 「--sites 无泛走」测试。src/i18n/** 运行时面（t 桥本体 index.ts、locales/messages/
- * generated 词库、validate/format/render/catalog/define 助手）同在域外——定义/生成运行时，
+ * 「--sites 无泛走」测试。src/i18n/** 运行时面（index.ts、locales/messages/
+ * generated 词库、validate/format/render/catalog/define/guards 助手）同在域外——定义/生成运行时，
  * 非迁移面。
  *
  * sweep-manifest.json schema（JSON 不带注释，schema 唯一登记于此）：
@@ -109,8 +109,8 @@ test('--sites: no blanket src/ walk — keys stay inside the three trees or the 
     const inTree = /^(gui\/src\/|src\/tui\/|src\/cli\/)/.test(file);
     assert.ok(inTree || SRC_ROOT_SWEEP_FILES.includes(file), `file outside the explicit sweep domain: ${file}`);
   }
-  // t 桥本体 src/i18n/index.ts 与其余 src/i18n 运行时面不在扫描域（非迁移面）。
-  assert.ok(!('src/i18n/index.ts' in sites), 't-bridge src/i18n/index.ts must stay out of the sweep domain');
+  // src/i18n/index.ts 等运行时面不在扫描域（非迁移面）。
+  assert.ok(!('src/i18n/index.ts' in sites), 'src/i18n/index.ts must stay out of the sweep domain');
 });
 
 test('--check: committed sweep manifest equals measured sweep-domain t() sites', () => {

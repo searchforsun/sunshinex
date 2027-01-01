@@ -1,7 +1,7 @@
 # Sunshinex 统一产品语言与多语言文案库设计
 
 - 日期：2026-12-25
-- 状态：**实施中：P0–P4d 已落地，P5 计划待产出**
+- 状态：**已完成：P0–P5 全部落地（i18n 统一工程收官）**
 - 范围：`src/i18n/` 公共产品语言库与构建产物、`src/i18n/index.ts` 迁移期兼容桥、`gui/src/`、`src/tui/`、`src/cli/`、`src/serve/` 用户可见提示、`shell/` Electron 壳文案、`scripts/` 语料生成与检查、creator skills 的 `sunshinex i18n` 查询面、文案规范手册与测试守卫
 - 关联：
   - `AGENTS.md §14`：外观双语、提示词恒英文单语
@@ -496,6 +496,21 @@ export default {
 6. 迁移期允许清单/豁免：`arch-check` 中的内联 `t()`、硬编码用户文案、legacy 正则条目的临时豁免项；所有临时豁免清空。
 7. 旧重复目录/旧语言分支：任何以 `language === 'zh'` 判定显示文案的散写分支、旧生成目录查询路径与相关测试夹具。
 
+**清零回执（2027-01-01，P5 收官）**
+
+| # | 清单项 | 批次 / 提交 | 结果 |
+|---|---|---|---|
+| 1 | `t(en, zh)` 导出与残留调用点 | 批A `834ca23a` | 导出与调用点删除，只余 `msg(key, params)` |
+| 2 | 旧 KV 目录与静态扫描器 | 批C `2b0273ce` | `src/i18n-catalog.generated.ts`、`scripts/i18n-catalog.mjs` 删除，`scanFile` 内联 sweep |
+| 3 | `--labels` 别名与英文反查索引 | 批B `c8bd1719` | `lookupLabel` 与 `--labels` 分支删除，只留 `--keys` |
+| 4 | `gui/src/i18n-notice.ts` 正则表与 legacy 分支 | 批D `3512f729` | 整文件删除；`renderNoticeText` legacy 臂退役；`/context` 整块回英文原文 |
+| 5 | 旧事件/旧 journal 的 legacy 映射兜底 | 批D `3512f729` | 缺 sidecar 或未知 key → 英文原文（§5.4） |
+| 6 | 迁移期允许清单/临时豁免 | 随各批清退 | sweep 位点只余 2 处注释/模板串伪影（`src/config/settings.ts`、`src/tui/session.ts`），`exempt` 恒空；旧模式表终值锚随文件删除 |
+| 7 | 旧重复目录/`language === 'zh'` 散写分支 | 批C `2b0273ce` + 批F `e4a21936` | 旧目录删除；显示分支迁词库，格式域/数据契约/wire 回落/语法尾段登记豁免 |
+
+- 保留的非兼容单点未动：链/模型观察与 `--json` 机器字段规范英文、sidecar 缺失/未知 key 时英文原文运行时兜底、Electron 壳构建期 JSON artifact 与语言注册表。
+- 已删除：`t(en, zh)` 桥、`--labels` 别名、`i18n-catalog` 旧目录与扫描器、`i18n-notice` 正则表整文件。
+
 **保留的非兼容单点（不属于历史兼容）**：
 
 - 链/模型观察与 `--json` 机器字段中的规范英文（§14 与自动化契约要求）。
@@ -508,6 +523,7 @@ export default {
 - 写链/模型观察保持英文单语，不因显示语言变化；前缀缓存与压缩/恢复快照字节稳。
 - 迁移期间 `--labels` 与 `--keys` 并存；P5 删除 `--labels` 后 creator skills 已不依赖它。
 - 旧会话/journal 回放：迁移期按 sidecar → legacy 表 → 英文原文；P5 后旧事件无 sidecar 显示英文原文，不做历史翻译重建。
+- P5 后现状（2027-01-01）：无历史翻译重建，缺 sidecar 一律显英文原文；`t(en, zh)` 桥、`--labels`、`i18n-catalog` 目录/扫描器与 `i18n-notice` 正则表均已删除（清零回执见 §5.3）。
 
 ---
 
