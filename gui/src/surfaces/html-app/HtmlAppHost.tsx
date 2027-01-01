@@ -22,6 +22,8 @@ export interface HtmlAppHostProps {
   readonly sandboxOriginOverride?: string;
   /** 回退态上报（超限/沙箱不可用/加载失败→错误条+源码）：宿主据此隐藏外置操作行（切源码/复制/放大在回退态无意义且与回退源码 chrome 重复） */
   readonly onFallbackChange?: (fallback: boolean) => void;
+  /** 填充模式（放大预览灯箱用）：iframe 撑满容器 100%×100%，忽略页面自报高度——灯箱内自由缩放 */
+  readonly fill?: boolean;
 }
 
 function clampMessageError(reason: 'empty' | 'too-long'): string {
@@ -44,7 +46,7 @@ function FallbackCode({ detail, html, tooLarge = false }: { detail?: string; htm
 }
 
 /** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error。 */
-export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange }: HtmlAppHostProps): JSX.Element {
+export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, fill = false }: HtmlAppHostProps): JSX.Element {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorText, setErrorText] = useState('');
@@ -219,7 +221,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
         sandbox="allow-scripts allow-same-origin"
         referrerPolicy="no-referrer"
         src={`${origin}/sandbox-proxy.html`}
-        style={{ height }}
+        style={fill ? { height: '100%' } : { height }}
         onLoad={onOuterLoad}
       />
       {confirmText !== null && (
