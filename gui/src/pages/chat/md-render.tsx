@@ -837,7 +837,7 @@ export const CODE_PREVIEW_LINES = 80;
  *  流式增量帧仅末块重算。
  *  4C-2:>阈值行且未手动展开 ⇒ 截断发生在高亮入参侧(非 DOM 裁剪)——流式跨阈值帧从上一帧
  *  全量(≤300 行)直接落预览,不存在「先挂全量再收」的中间帧;折叠条置 pre 尾(.code-foot)。 */
-export const CodeBlock = memo(function CodeBlock({ code, lang, streamFade }: { code: string; lang?: string; streamFade?: readonly StreamFadeSegment[] }): JSX.Element {
+export const CodeBlock = memo(function CodeBlock({ code, lang, streamFade, bare = false }: { code: string; lang?: string; streamFade?: readonly StreamFadeSegment[]; /** chrome 复用模式:宿主已提供操作行时省略头栏(html-app 源码视图——头栏按钮不重复) */ bare?: boolean }): JSX.Element {
   // G14.205 自动换行切换:默认横向滚动,开启后 pre-wrap 纵向排布(无横向滚动条)
   const [wrap, setWrap] = useState(false);
   // 4C-2 折叠态(块实例私有,重挂复位):false=未手动展开(>阈值行时吃预览截断)
@@ -864,32 +864,34 @@ export const CodeBlock = memo(function CodeBlock({ code, lang, streamFade }: { c
   }, [reactCode, parsed, visibleCode, fadeKey]);
   return (
     <div className="code-block">
-      <div className="code-head">
-        <span className="code-lang">{lang ?? ''}</span>
-        <span className="code-head-actions">
-          <TipButton
-            className="sx-tip-right"
-            tip={msg('files.action.preview')}
-            label="preview code"
-            icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
-            onClick={() => setPreviewOpen(true)}
-          />
-          <TipButton
-            className="sx-tip-right"
-            tip={wrap ? msg('files.action.overflowScroll') : msg('files.action.wrapLines')}
-            label="toggle code wrap"
-            icon={<WrapText size={14} strokeWidth={1.75} aria-hidden="true" className={wrap ? 'code-wrap-on' : undefined} />}
-            onClick={() => setWrap((v) => !v)}
-          />
-          <TipButton
-            className="sx-tip-right"
-            tip={status === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
-            label="copy code"
-            icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
-            onClick={() => copy(code)}
-          />
-        </span>
-      </div>
+      {!bare && (
+        <div className="code-head">
+          <span className="code-lang">{lang ?? ''}</span>
+          <span className="code-head-actions">
+            <TipButton
+              className="sx-tip-right"
+              tip={msg('files.action.preview')}
+              label="preview code"
+              icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
+              onClick={() => setPreviewOpen(true)}
+            />
+            <TipButton
+              className="sx-tip-right"
+              tip={wrap ? msg('files.action.overflowScroll') : msg('files.action.wrapLines')}
+              label="toggle code wrap"
+              icon={<WrapText size={14} strokeWidth={1.75} aria-hidden="true" className={wrap ? 'code-wrap-on' : undefined} />}
+              onClick={() => setWrap((v) => !v)}
+            />
+            <TipButton
+              className="sx-tip-right"
+              tip={status === 'ok' ? msg('common.status.copied') : msg('common.action.copy')}
+              label="copy code"
+              icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+              onClick={() => copy(code)}
+            />
+          </span>
+        </div>
+      )}
       <pre className={wrap ? 'wrap' : undefined}>
         {codeNodes !== null
           ? <code className="hljs">{codeNodes}</code>

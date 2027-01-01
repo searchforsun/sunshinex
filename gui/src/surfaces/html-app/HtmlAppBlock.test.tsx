@@ -15,8 +15,8 @@ vi.mock('./HtmlAppHost', () => ({
 }));
 
 vi.mock('../../pages/chat/md-render', () => ({
-  CodeBlock: ({ code, lang }: { code: string; lang?: string }) => (
-    <pre data-testid="source-code" data-lang={lang}>{code}</pre>
+  CodeBlock: ({ code, lang, bare }: { code: string; lang?: string; bare?: boolean }) => (
+    <pre data-testid="source-code" data-lang={lang} data-bare={String(bare === true)}>{code}</pre>
   ),
 }));
 
@@ -37,14 +37,22 @@ afterEach(() => {
 });
 
 describe('HtmlAppBlock', () => {
-  it('renders GPT-style header, preview by default and toggles source', () => {
+  it('renders an icon actions row above the card (table-actions pattern), preview by default, single toggle to bare source', () => {
     const { container } = renderBlock('<h1>Hello</h1>');
+    // 操作行在卡面外（卡面上方兄弟行，复用 md 表格操作行几何）
     expect(screen.getByText('HTML')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Source' })).toBeDefined(); // 图标钮:aria-label=目标视图
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeDefined();
+    expect(container.querySelector('.sx-html-app-head')).toBeNull(); // 卡内头栏退役
     expect(container.querySelector('[data-testid="host"]')?.getAttribute('data-html')).toBe('<h1>Hello</h1>');
-    expect(screen.getByRole('button', { name: 'Preview' }).getAttribute('aria-pressed')).toBe('true');
+    // 切源码：host 卸载，CodeBlock 以 bare 挂载（宿主操作行是唯一按钮面——源码 chrome 不重复）
     fireEvent.click(screen.getByRole('button', { name: 'Source' }));
     expect(container.querySelector('[data-testid="host"]')).toBeNull();
-    expect(screen.getByTestId('source-code').textContent).toBe('<h1>Hello</h1>');
+    const source = screen.getByTestId('source-code');
+    expect(source.textContent).toBe('<h1>Hello</h1>');
+    expect(source.getAttribute('data-bare')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'preview code' })).toBeNull(); // 无重复头栏按钮
+    // 切回预览：图标翻转（目标视图=预览）
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(container.querySelector('[data-testid="host"]')).not.toBeNull();
   });

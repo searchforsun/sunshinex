@@ -94,15 +94,12 @@
 .sx-a2ui-table-el th, .sx-a2ui-table-el td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .sx-a2ui-table-el th { color: var(--fg-secondary); font-weight: 500; }
 .sx-a2ui-table-empty { color: var(--fg-secondary); text-align: center; }
-.sx-html-app { margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-code); }
-.sx-html-app-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--border); font-size: calc(12px * var(--fz)); color: var(--fg-secondary); }
-.sx-html-app-tag { font-family: var(--font-ui); color: var(--fg-secondary); }
-.sx-html-app-generating { color: var(--fg-tertiary); }
-.sx-html-app-head-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
-.sx-html-app-head-actions button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--fg-secondary); cursor: pointer; }
-.sx-html-app-head-actions button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
-.sx-html-app-head-actions button.active { color: var(--fg); }
-.sx-html-app-body { min-height: 0; }
+/* 卡面只承载页面内容；操作行=卡面上方外置（复用 .table-actions 几何），语言标签+草稿 spinner 同行 */
+.sx-html-app { margin: 8px 0; }
+.sx-html-app > .code-block, .sx-html-app > .sx-html-app-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-code); }
+.sx-html-app-lang { align-self: center; margin-right: auto; font: calc(12px * var(--fz)) var(--font-ui); color: var(--fg-tertiary); }
+.sx-html-app-generating { display: inline-flex; align-items: center; margin-right: 4px; color: var(--fg-tertiary); }
+.sx-html-app-host { min-height: 0; }
 .sx-html-app-frame { display: block; width: 100%; border: 0; background: transparent; }
 .sx-html-app-loading { padding: 18px 10px; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
 .sx-html-app-error { margin: 0; padding: 8px 10px; color: var(--err); font-size: calc(13px * var(--fz)); }
