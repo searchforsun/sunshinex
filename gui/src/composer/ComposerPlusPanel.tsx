@@ -6,7 +6,7 @@ import { cmdDescOf } from '../CommandPalette';
 import { IMAGE_ACCEPT } from '../images';
 import { FileIcon } from '../file-icon';
 import { EntityChipIcon, type EntityRef } from '../components/entity-ref';
-import { noteSubagentExternal } from '../ext-agent-logos';
+import { noteSubagentExternals } from '../ext-agent-logos';
 import { subagentStatusLabel, useSessionPicks, type SessionPicksConn, type SubagentRun } from '../components/use-session-picks';
 
 /**
@@ -202,12 +202,7 @@ export function ComposerPlusPanel({
           ...a.builtins.map((b) => ({ id: b.role, name: b.name })),
           ...a.view.entries.filter((e) => e.shadowed !== true).map((e) => ({ id: e.id, name: e.name, ...(e.externalAgent !== undefined ? { externalAgent: e.externalAgent } : {}) })),
         ].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i);
-        for (const d of defs) {
-          if (d.externalAgent !== undefined && d.externalAgent !== '') {
-            noteSubagentExternal(d.id, d.externalAgent);
-            if (d.name !== '') noteSubagentExternal(d.name, d.externalAgent);
-          }
-        }
+        noteSubagentExternals(defs);
         setAgents(defs);
         setTeams(tv.view.entries.filter((e) => e.shadowed !== true).map((e) => ({ id: e.id, name: e.name })));
       },

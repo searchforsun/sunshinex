@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { renderMentionSpans, setRefLabels, splitMentionTokens } from './mention';
-import { setExtAgentEntries } from '../../ext-agent-logos';
+import { noteSubagentExternals, setExtAgentEntries } from '../../ext-agent-logos';
 
 /** 2026-12-10 用户实测「用户气泡和队列中的还是无法识别智能体团队」根修锚：
  *  团队 id 形如 `team_<uuid>`（下划线）,发送期 expandRefNames 落档的是 `#team_<uuid>`。
@@ -41,7 +41,9 @@ describe('$ / # id 含下划线（team_<uuid>）', () => {
 describe('$ 外置子智能体产品图标（正文/队列/输入框）', () => {
   it('队列/正文：外置条目->官方产品 SVG（非 Bot 兜底）;输入框高亮层：产品字形 mask', () => {
     setExtAgentEntries([{ id: 'claude-1', command: 'claude' }]);
-    setRefLabels([{ id: 'cc-worker', name: 'cc-worker', externalAgent: 'claude-1' }], []);
+    // D142① 后 label 路由登记单点=noteSubagentExternals（setRefLabels 只写名注册表与 liveMembers 段）
+    noteSubagentExternals([{ id: 'cc-worker', name: 'cc-worker', externalAgent: 'claude-1' }]);
+    setRefLabels([{ id: 'cc-worker', name: 'cc-worker' }], []);
     const body = renderToStaticMarkup(<>{renderMentionSpans('$cc-worker 完成')}</>);
     expect(body).toContain('sx-ext-logo');
     expect(body).toContain('<title>Claude</title>');

@@ -181,6 +181,17 @@ export function noteSubagentExternal(label: string, externalAgent: string): void
   labelExternal.set(label, externalAgent);
 }
 
+/** agents 投影（id+name+externalAgent）批量登记单点（D142①）：id 与 name 各登记一条——
+ *  呈现面按名、按 id 双寻址；空 externalAgent 由 noteSubagentExternal 内部守卫跳过。 */
+export function noteSubagentExternals(agents: ReadonlyArray<{ id: string; name: string; externalAgent?: string }>): void {
+  for (const e of agents) {
+    if (e.externalAgent !== undefined) {
+      noteSubagentExternal(e.id, e.externalAgent);
+      noteSubagentExternal(e.name, e.externalAgent);
+    }
+  }
+}
+
 /** 会话切换清端（App 活动会话变更 effect 调用） */
 export function resetSubagentExternals(): void {
   labelExternal.clear();

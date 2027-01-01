@@ -3,7 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { Connection } from '../connection';
 import type { BoardTeamRef, TaskBoardState } from '../projection';
 import { setRefLabels } from '../mention-palette';
-import { noteSubagentExternal } from '../ext-agent-logos';
+import { noteSubagentExternals } from '../ext-agent-logos';
 import type { RefEntries, RefPal } from '../ref-palette';
 
 /** 目录装载 conn 结构面（D85 参数化）：agentsView/teamsView 可缺（欢迎页 conn 桩未挂=装载器
@@ -36,17 +36,13 @@ export function useRefCatalog(opts: { conn: RefCatalogConn; root?: string }): {
     const refRoot = root !== undefined && root !== '' && root !== 'default' ? root : undefined;
     void Promise.all([conn.agentsView(refRoot), conn.teamsView(refRoot)]).then(
       ([a, tv]) => {
-        // 目录外置条目 -> 会话路由表（正文/输入框/队列芯片按 label 出产品图标的跨面来源）
+        // 目录外置条目 -> 会话路由表（正文/输入框/队列芯片按 label 出产品图标的跨面来源；
+        // 目录段登记单点=本核——setRefLabels 只补 liveMembers 实时段，D142①）
         const agents: Array<{ id: string; name: string; externalAgent?: string }> = [
           ...a.builtins.map((b) => ({ id: b.role, name: b.name })),
           ...a.view.entries.filter((e) => !e.shadowed).map((e) => ({ id: e.id, name: e.name, ...(e.externalAgent !== undefined ? { externalAgent: e.externalAgent } : {}) })),
         ].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i);
-        for (const ag of agents) {
-          if (ag.externalAgent !== undefined && ag.externalAgent !== '') {
-            noteSubagentExternal(ag.id, ag.externalAgent);
-            if (ag.name !== '') noteSubagentExternal(ag.name, ag.externalAgent);
-          }
-        }
+        noteSubagentExternals(agents);
         setRefEntries({
           // 内置四角色并入候选池(零注册目录下 $ 弹了等于没弹)——内置本就
           // 可 $ 引用(spawn/agent 工具均收,agents 索引同源),同 id 注册行不重复列(builtin-first)

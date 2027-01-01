@@ -14,7 +14,7 @@ import { FileIcon } from './file-icon';
 import { Check, Command, Copy, FileText, Globe, ListTodo, Sparkles, SquareTerminal } from 'lucide-react';
 import { Users } from 'lucide-react';
 import { AgentLogo, agentLogoMaskUrl } from './components/agent-logo';
-import { extAgentIdOf, extAgentLogoOf, noteSubagentExternal } from './ext-agent-logos';
+import { extAgentIdOf, extAgentLogoOf, noteSubagentExternals } from './ext-agent-logos';
 import { splitMentionTokens } from './mention-lexer';
 import { useCopyFeedback } from './use-copy-feedback';
 import { TipButton } from './pages/chat/RunFooter';
@@ -286,12 +286,9 @@ export function setRefLabels(
   liveTasks: ReadonlyArray<{ id: string; title: string }> = [],
   liveMembers: ReadonlyArray<{ id: string; name: string; externalAgent?: string }> = [],
 ): void {
-  for (const e of [...agents, ...liveMembers]) {
-    if (e.externalAgent !== undefined && e.externalAgent !== '') {
-      noteSubagentExternal(e.id, e.externalAgent);
-      if (e.name !== '') noteSubagentExternal(e.name, e.externalAgent);
-    }
-  }
+  // 实时段登记（D142①）：目录段登记单点=useRefCatalog 装载核（本函数 agents 实参即其产出，
+  // 重填属冗余第二写）；liveMembers 不经目录装载核，在此补登记
+  noteSubagentExternals(liveMembers);
   refLabels.clear();
   refIds.clear();
   refKinds.clear();
