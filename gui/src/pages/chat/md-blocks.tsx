@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { ComponentType, LazyExoticComponent } from 'react';
+import type { Connection } from '../../connection';
 
 /** 围栏信息（md-render 提取单点产物）。 */
 export interface FenceInfo {
@@ -15,6 +16,10 @@ export interface MdBlockScope {
   /** 会话持久身份键（journalId ?? sessionId；A2UI 会话级 SurfaceManager 身份域） */
   sessionKey?: string;
   offsetBase?: number;
+  /** 连接实例：动态 HTML 块读取沙箱代理 origin */
+  conn?: Connection;
+  /** 动态 HTML 块宿主确认后提交普通用户轮次（与 Chat.submitPlainText 同源） */
+  onSubmitPlain?: (text: string) => Promise<void>;
 }
 
 export const MdBlockScopeContext = createContext<MdBlockScope>({ entryKey: '' });

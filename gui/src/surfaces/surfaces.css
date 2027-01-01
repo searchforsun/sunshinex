@@ -94,3 +94,22 @@
 .sx-a2ui-table-el th, .sx-a2ui-table-el td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .sx-a2ui-table-el th { color: var(--fg-secondary); font-weight: 500; }
 .sx-a2ui-table-empty { color: var(--fg-secondary); text-align: center; }
+.sx-html-app { margin: 8px 0; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-code); }
+.sx-html-app-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--border); font-size: calc(12px * var(--fz)); color: var(--fg-secondary); }
+.sx-html-app-tag { font-family: var(--font-ui); color: var(--fg-secondary); }
+.sx-html-app-generating { color: var(--fg-tertiary); }
+.sx-html-app-head-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.sx-html-app-head-actions button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border: none; border-radius: var(--radius-sm); background: transparent; color: var(--fg-secondary); cursor: pointer; }
+.sx-html-app-head-actions button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+.sx-html-app-head-actions button.active { color: var(--fg); }
+.sx-html-app-body { min-height: 0; }
+.sx-html-app-frame { display: block; width: 100%; border: 0; background: transparent; }
+.sx-html-app-loading { padding: 18px 10px; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
+.sx-html-app-error { margin: 0; padding: 8px 10px; color: var(--err); font-size: calc(13px * var(--fz)); }
+.sx-html-app-fallback { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.sx-html-app-confirm-body { display: flex; flex-direction: column; gap: 10px; padding: 14px 20px 18px; }
+.sx-html-app-confirm-desc { margin: 0; color: var(--fg-secondary); font-size: calc(13px * var(--fz)); }
+.sx-html-app-confirm-text { margin: 0; max-height: 180px; overflow: auto; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-code); color: var(--fg); font: calc(13px * var(--fz))/1.6 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sx-html-app-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sx-html-app-confirm-actions button { min-height: 32px; padding: 5px 16px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-soft); color: var(--fg); }
+.sx-html-app-confirm-actions button.primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
