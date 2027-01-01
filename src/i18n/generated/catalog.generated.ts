@@ -1304,6 +1304,7 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"remote.file.deleteFailed","params":{"path":"string","reason":"string"},"surface":"error","text":{"en":"Failed to delete remote file ({path}): {reason}","zh":"远程删文件失败({path}):{reason}"},"description":{}},
   {"key":"remote.file.readFailed","params":{"path":"string","reason":"string"},"surface":"error","text":{"en":"Failed to read remote file ({path}): {reason}","zh":"远程读文件失败({path}):{reason}"},"description":{}},
   {"key":"remote.file.readdirFailed","params":{"path":"string","reason":"string"},"surface":"error","text":{"en":"Failed to read remote directory ({path}): {reason}","zh":"远程读目录失败({path}):{reason}"},"description":{}},
+  {"key":"remote.file.statFailed","params":{"path":"string","reason":"string"},"surface":"error","text":{"en":"Failed to stat remote path ({path}): {reason}","zh":"远程取路径状态失败({path}):{reason}"},"description":{}},
   {"key":"remote.file.writeFailed","params":{"path":"string","reason":"string"},"surface":"error","text":{"en":"Failed to write remote file ({path}): {reason}","zh":"远程写文件失败({path}):{reason}"},"description":{}},
   {"key":"remote.host.action.addAndTest","params":{},"surface":"button","text":{"en":"Add and test","zh":"添加并测试"},"description":{}},
   {"key":"remote.host.action.copyProjectName","params":{},"surface":"button","text":{"en":"Copy project name","zh":"复制项目名"},"description":{}},
@@ -1607,9 +1608,9 @@ const INDEX_CHUNK_1: readonly QueryIndexEntry[] = [
   {"key":"settings.codeFont.systemMono","params":{},"surface":"label","text":{"en":"System Mono","zh":"系统等宽"},"description":{}},
   {"key":"settings.codeFont.ubuntuMono","params":{},"surface":"label","text":{"en":"Ubuntu Mono","zh":"Ubuntu Mono"},"description":{}},
   {"key":"settings.codeFont.victorMono","params":{},"surface":"label","text":{"en":"Victor Mono","zh":"Victor Mono"},"description":{}},
-  {"key":"settings.codeTheme.crossSuffix.dark","params":{},"surface":"label","text":{"en":"Dark","zh":" 暗色"},"description":{}},
 ];
 const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
+  {"key":"settings.codeTheme.crossSuffix.dark","params":{},"surface":"label","text":{"en":"Dark","zh":" 暗色"},"description":{}},
   {"key":"settings.codeTheme.crossSuffix.light","params":{},"surface":"label","text":{"en":"Light","zh":" 亮色"},"description":{}},
   {"key":"settings.createInChat.resolvePrompt","params":{},"surface":"label","text":{"en":"Please look into this error and help me fix it.","zh":"请排查并解决这个报错。"},"description":{}},
   {"key":"settings.effort.high","params":{},"surface":"label","text":{"en":"High","zh":"高"},"description":{}},
@@ -2409,9 +2410,9 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"tool.name.browser-highlight","params":{},"surface":"label","text":{"en":"Highlight","zh":"高亮元素"},"description":{}},
   {"key":"tool.name.browser-hover","params":{},"surface":"label","text":{"en":"Hover","zh":"悬停"},"description":{}},
   {"key":"tool.name.browser-install","params":{},"surface":"label","text":{"en":"Install browser","zh":"安装浏览器"},"description":{}},
-  {"key":"tool.name.browser-keydown","params":{},"surface":"label","text":{"en":"Key down","zh":"按下"},"description":{}},
 ];
 const INDEX_CHUNK_3: readonly QueryIndexEntry[] = [
+  {"key":"tool.name.browser-keydown","params":{},"surface":"label","text":{"en":"Key down","zh":"按下"},"description":{}},
   {"key":"tool.name.browser-keyup","params":{},"surface":"label","text":{"en":"Key up","zh":"松开"},"description":{}},
   {"key":"tool.name.browser-localstorage-clear","params":{},"surface":"label","text":{"en":"Clear local storage","zh":"清本地存储"},"description":{}},
   {"key":"tool.name.browser-localstorage-delete","params":{},"surface":"label","text":{"en":"Delete local storage","zh":"删本地存储"},"description":{}},

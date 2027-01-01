@@ -47,7 +47,8 @@ export interface DeployConn {
   sftpRead(p: string): Promise<Buffer>;
   /** 写文件(父目录由访问器实现面负责,见头注) */
   sftpWrite(p: string, content: Buffer): Promise<void>;
-  /** 缺档回 null(只答「在不在」;pool sftpStat 同语义) */
+  /** 缺档回 null 单义(「在不在」;pool sftpStatOf 同语义——他错上抛不吞,stat 真错误=部署探针
+   *  响亮失败,不静默走重装臂) */
   sftpStat(p: string): Promise<{ isDirectory: boolean } | null>;
 }
 
@@ -218,7 +219,8 @@ async function probeRemote(conn: DeployConn): Promise<{ home: string; nodeVersio
   return { home, nodeVersion: nodeLine! };
 }
 
-/** 读远程 version 档:缺档/坏档回 null(跳过口径=三键全对齐,坏档按不符,见头注)。 */
+/** 读远程 version 档:缺档(null 单义)/坏档回 null(跳过口径=三键全对齐,坏档按不符,见头注);
+ *  stat 真错误上抛中止(非缺席不吞——权限拒绝按错报,不静默走重部署)。 */
 async function readRemoteVersion(conn: DeployConn, versionPath: string): Promise<{ version: string; sha256: string; protocol: number } | null> {
   const stat = await conn.sftpStat(versionPath);
   if (stat === null || stat.isDirectory) return null;

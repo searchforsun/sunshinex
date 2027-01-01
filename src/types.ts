@@ -770,7 +770,8 @@ export interface RemoteChannel {
   sftpRead(p: string): Promise<Buffer>;
   /** 写文件,含父目录逐级 mkdir(ProcessSandbox.writeFile 同语义) */
   sftpWrite(p: string, content: Buffer): Promise<void>;
-  /** 缺档回 null(只回答「在不在」,stat 错误一律按不在,不区分权限/抖动) */
+  /** 缺档(ENOENT 族)回 null 单义「在不在」;他错(权限拒绝/连接断)上抛不吞为缺席(错类区分,
+   *  pool sftpStatOf 单点) */
   sftpStat(p: string): Promise<{ isDirectory: boolean } | null>;
   sftpReaddir(p: string): Promise<string[]>;
   sftpUnlink(p: string): Promise<void>;

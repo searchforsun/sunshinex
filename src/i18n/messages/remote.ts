@@ -101,6 +101,11 @@ export const remoteMessages = defineMessages({
     surface: 'error',
     context: 'Remote SFTP file deletion failure; path is the remote file path, reason is the underlying error message',
   },
+  'remote.file.statFailed': {
+    params: { path: 'string', reason: 'string' },
+    surface: 'error',
+    context: 'Remote SFTP stat failure other than absence (permission denial, connection drop, server failure); path is the remote path, reason is the underlying error message',
+  },
   'remote.launch.execFailed': {
     params: { cmd: 'string', reason: 'string' },
     surface: 'error',

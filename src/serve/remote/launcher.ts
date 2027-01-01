@@ -29,7 +29,7 @@ import type * as ssh2 from 'ssh2';
 import { ensureDeployed, nodePathPrepend, type DeployConn, type RemoteServerArchive } from './deployer';
 import { msg } from '../../i18n';
 import { ProtocolSession } from './protocol-session';
-import { ensureSftpParentDirs, RawChannel, type PoolOptions } from './connection-pool';
+import { ensureSftpParentDirs, RawChannel, sftpStatOf, type PoolOptions } from './connection-pool';
 import { shq } from '../remote-route';
 import type { I18nSidecar, RemoteChannel } from '../../types';
 
@@ -95,15 +95,7 @@ function deployConnOf(client: ssh2.Client): DeployConn {
         });
       });
     },
-    sftpStat: async (p) => {
-      const s = await getSftp(client);
-      return new Promise((ok) => {
-        s.stat(p, (err, st) => {
-          if (err !== undefined || st === undefined) return ok(null); // 只答「在不在」,与 pool sftpStat 同语义
-          ok({ isDirectory: st.isDirectory() });
-        });
-      });
-    },
+    sftpStat: async (p) => sftpStatOf(await getSftp(client), p), // 缺席=null 单义,他错上抛——与 pool sftpStat 同语义(sftpStatOf 单点)
   };
 }
 

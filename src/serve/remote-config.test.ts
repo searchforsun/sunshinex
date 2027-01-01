@@ -12,11 +12,32 @@ import type { RemoteChannel } from '../types';
  * unlink 幂等、未连抛错。镜像落位走 SUNSHINEX_DATA_DIR 重定向（测试隔离）。
  */
 
-function fakeChannel(files: Map<string, string>, writes: Map<string, string>, unlinks: string[]): RemoteChannel {
+function fakeChannel(
+  files: Map<string, string>,
+  writes: Map<string, string>,
+  unlinks: string[],
+  faults?: {
+    stat?: (p: string) => string | undefined;
+    readdir?: (p: string) => string | undefined;
+    read?: (p: string) => string | undefined;
+  },
+): RemoteChannel {
   const ch = {
-    sftpStat: async (p: string) => (files.has(p) ? { isDirectory: false } : [...files.keys()].some((k) => k.startsWith(p + '/')) ? { isDirectory: true } : null),
-    sftpRead: async (p: string) => Buffer.from(files.get(p) ?? '', 'utf8'),
-    sftpReaddir: async (p: string) => [...new Set([...files.keys()].filter((k) => k.startsWith(p + '/')).map((k) => k.slice((p + '/').length).split('/')[0]))],
+    sftpStat: async (p: string) => {
+      const fault = faults?.stat?.(p);
+      if (fault !== undefined) throw new Error(fault);
+      return files.has(p) ? { isDirectory: false } : [...files.keys()].some((k) => k.startsWith(p + '/')) ? { isDirectory: true } : null;
+    },
+    sftpRead: async (p: string) => {
+      const fault = faults?.read?.(p);
+      if (fault !== undefined) throw new Error(fault);
+      return Buffer.from(files.get(p) ?? '', 'utf8');
+    },
+    sftpReaddir: async (p: string) => {
+      const fault = faults?.readdir?.(p);
+      if (fault !== undefined) throw new Error(fault);
+      return [...new Set([...files.keys()].filter((k) => k.startsWith(p + '/')).map((k) => k.slice((p + '/').length).split('/')[0]))];
+    },
     sftpWrite: async (p: string, b: Buffer) => { writes.set(p, b.toString('utf8')); files.set(p, b.toString('utf8')); },
     sftpUnlink: async (p: string) => { unlinks.push(p); files.delete(p); },
   };
@@ -84,6 +105,45 @@ describe('remote-config 镜像管理器', () => {
       assert.equal(fs.readFileSync(path.join(mirrorDirFor(root), 'AGENTS.md'), 'utf8'), '# agents', '空壳镜像触发惰性拉取');
       // 未连通道:抛错上屏（断链不静默）
       await assert.rejects(() => writeThrough(root, '.sunshinex/prompts/compaction.md', 'x', {}), /remote host not connected/);
+    } finally {
+      if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR;
+      else process.env.SUNSHINEX_DATA_DIR = prev;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  test('pull 错类三分(D135⑥):真错误中止+fail-closed 清残镜;读亡档/顶层缺席=合法跳过', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-data3-'));
+    const prev = process.env.SUNSHINEX_DATA_DIR;
+    process.env.SUNSHINEX_DATA_DIR = dataDir;
+    const files = new Map<string, string>([
+      ['/usr/local/game/AGENTS.md', '# agents'],
+      ['/usr/local/game/.sunshinex/prompts/compaction.md', 'pref'],
+    ]);
+    const writes = new Map<string, string>();
+    const unlinks: string[] = [];
+    try {
+      const root = 'ssh://host_test/usr/local/game';
+      const mirror = mirrorDirFor(root);
+      // readdir 真错误(权限拒绝)=中止拉取+fail-closed 清残镜(残缺镜像比无镜像危险:mirrorExists 判「已拉」→ 缺口永不见)
+      const deny = fakeChannel(files, writes, unlinks, { readdir: (p) => (p === '/usr/local/game/.sunshinex' ? 'Permission denied' : undefined) });
+      await assert.rejects(() => pullRemoteConfig(root, { channel: deny }), /Permission denied/, 'readdir 真错误上抛中止');
+      assert.equal(fs.existsSync(mirror), false, 'fail-closed 清残镜');
+      // 闸门复位可重入:修复后重拉恢复完整镜像
+      const ok1 = await pullRemoteConfig(root, { channel: fakeChannel(files, writes, unlinks) });
+      assert.ok(ok1.files.includes('AGENTS.md'), '重拉恢复镜像');
+      // read 真错误=上抛中止,同样清残镜
+      const readDeny = fakeChannel(files, writes, unlinks, { read: () => 'Permission denied' });
+      await assert.rejects(() => pullRemoteConfig(root, { channel: readDeny }), /Permission denied/, 'read 真错误上抛中止');
+      assert.equal(fs.existsSync(mirror), false, 'read 中止同样清残镜');
+      // 读亡档(stat 在读被删)=ENOENT 族缺席合法态:跳过不中止
+      const race = fakeChannel(files, writes, unlinks, { read: () => 'No such file or directory' });
+      const r2 = await pullRemoteConfig(root, { channel: race });
+      assert.ok(!r2.files.includes('AGENTS.md'), '读亡档=缺席合法跳过');
+      // 顶层缺席:配置族允许残缺,pull 照常完成
+      files.delete('/usr/local/game/AGENTS.md');
+      const r3 = await pullRemoteConfig(root, { channel: fakeChannel(files, writes, unlinks) });
+      assert.ok(!r3.files.includes('AGENTS.md'), '顶层缺席=合法跳过');
     } finally {
       if (prev === undefined) delete process.env.SUNSHINEX_DATA_DIR;
       else process.env.SUNSHINEX_DATA_DIR = prev;

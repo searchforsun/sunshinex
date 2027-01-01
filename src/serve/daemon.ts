@@ -2137,15 +2137,16 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
   /** 注册面一次性 stat(Task 7):真池 ensure/release 配对(引用计数短暂 +1,stat 后即还——挂会话
    *  生死的全生命周期引用归 serve 路由任务,不经此面);假池无 ensure(RemoteBackendPool 结构面,
    *  T6 测试假件)回 channelIfReady 同步取值兜底(refs 恒 0,无 idle-close 副作用——T6 偏差 2 同
-   *  语义)。失败一律 {ok:false, error}(词库回执):档案不存在/已禁用(ensure 前置门)与连接失败
-   *  (normalizeSSHConnectError 归一化)都由 HTTP 400 透传;sftpStat 本身不抛(缺档回 null)。 */
+   *  语义)。失败一律 {ok:false, error}(词库回执):档案不存在/已禁用(ensure 前置门)、连接失败
+   *  (normalizeSSHConnectError 归一化)与 stat 真错误(缺席=null 单义,他错上抛——D135⑥ 错类区分)
+   *  都由 HTTP 400 透传。 */
   private async remoteStatFor(hostId: string, p: string): Promise<{ ok: true; isDirectory: boolean } | { ok: false; error: string }> {
-    if (this.remotePool.ensure === undefined) {
-      const ch = this.remotePool.channelIfReady(hostId);
-      if (ch === undefined) return { ok: false, error: msg('workspace.register.hostNotConnected', { hostId }) };
-      return { ok: true, isDirectory: (await ch.sftpStat(p))?.isDirectory === true };
-    }
     try {
+      if (this.remotePool.ensure === undefined) {
+        const ch = this.remotePool.channelIfReady(hostId);
+        if (ch === undefined) return { ok: false, error: msg('workspace.register.hostNotConnected', { hostId }) };
+        return { ok: true, isDirectory: (await ch.sftpStat(p))?.isDirectory === true };
+      }
       const ch = await this.remotePool.ensure(hostId);
       try {
         return { ok: true, isDirectory: (await ch.sftpStat(p))?.isDirectory === true };

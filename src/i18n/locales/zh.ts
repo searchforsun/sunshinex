@@ -1431,6 +1431,7 @@ const zh = {
   'remote.file.writeFailed': '远程写文件失败({path}):{reason}',
   'remote.file.readdirFailed': '远程读目录失败({path}):{reason}',
   'remote.file.deleteFailed': '远程删文件失败({path}):{reason}',
+  'remote.file.statFailed': '远程取路径状态失败({path}):{reason}',
   'remote.launch.execFailed': '远程 exec 失败({cmd}):{reason}',
   'remote.launch.serverStartFailed': '远程 server 拉起失败:{reason}',
   'remote.pool.authRejected': 'SSH 认证失败:口令(密码)不正确或凭据不被服务器接受——请核对用户名/密码/密钥({reason})',

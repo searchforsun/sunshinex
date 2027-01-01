@@ -10373,6 +10373,14 @@
         "text": "远程读目录失败({path}):{reason}"
       }
     },
+    "remote.file.statFailed": {
+      "en": {
+        "text": "Failed to stat remote path ({path}): {reason}"
+      },
+      "zh": {
+        "text": "远程取路径状态失败({path}):{reason}"
+      }
+    },
     "remote.file.writeFailed": {
       "en": {
         "text": "Failed to write remote file ({path}): {reason}"

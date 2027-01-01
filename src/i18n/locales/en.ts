@@ -1443,6 +1443,7 @@ const en = {
   'remote.file.writeFailed': 'Failed to write remote file ({path}): {reason}',
   'remote.file.readdirFailed': 'Failed to read remote directory ({path}): {reason}',
   'remote.file.deleteFailed': 'Failed to delete remote file ({path}): {reason}',
+  'remote.file.statFailed': 'Failed to stat remote path ({path}): {reason}',
   'remote.launch.execFailed': 'Remote exec failed ({cmd}): {reason}',
   'remote.launch.serverStartFailed': 'Failed to start the remote server: {reason}',
   'remote.pool.authRejected': 'SSH authentication failed: wrong password or credentials not accepted by the server - check username/password/key ({reason})',

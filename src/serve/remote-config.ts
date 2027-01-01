@@ -2,7 +2,10 @@
  * 远程工作区配置面镜像管理器（remote-config-plane 规格 §2.2，R1）：`ssh://` root 的
  * 配置族 {AGENTS.md, .sunshinex/**} 经 RemoteChannel SFTP 整树拉入本地镜像目录
  * `<dataDir>/config-mirror/`（resolveDataDir(root) 同源——会话装配 configRoot 接缝的读根）。
- * - pull（全量拉）：walk AGENTS.md + .sunshinex/**（缺席=合法跳过）；单文件 512KB 帽、总量 400 文件
+ * - pull（全量拉）：walk AGENTS.md + .sunshinex/**；错类三分（D135⑥）：缺席（ENOENT 族）=合法
+ *   跳过（配置族允许残缺）、超帽=跳过计 warning、真错误（权限拒绝/连接断）=中止拉取——镜像先清
+ *   后拉，真错误半途即残缺，fail-closed 清残镜回缺席态再上抛（残缺镜像比无镜像危险：mirrorExists
+ *   判「已拉」→ 端点惰性重拉永不再触发，缺口永不见）；单文件 512KB 帽、总量 400 文件
  *   帽（配置族面预算，防失控远端树拖垮装配链）；镜像先清后拉（远端删除同步到镜像）。
  * - write-through：先写远端（sftpWrite 含父目录语义）成功后落镜像——远端写失败整体失败（镜像绝不
  *   先行，spec §3「远端权威」）；unlink-through 同序（远端缺失容忍=幂等删）。
@@ -16,6 +19,7 @@ import * as path from 'path';
 import { resolveDataDir } from '../config/data-dir';
 import { writeJsonAtomic } from '../storage/atomic';
 import { remoteChannelReadyOf, remoteJoin } from './remote-route';
+import { isRemoteAbsentError } from './remote/connection-pool';
 import { isRemoteRoot, remoteRootPathStrict as strictRoot } from '../config/root-scheme';
 import type { RemoteChannel } from '../types';
 
@@ -84,7 +88,9 @@ function ensureMirrorDir(root: string): string {
   return dir;
 }
 
-/** pull 全量拉（先清后拉）：返回拉取文件相对清单与跳过警告（相对远端根,`/` 分隔）；通道未连/远端错误抛出 */
+/** pull 全量拉（先清后拉）：返回拉取文件相对清单与跳过警告（相对远端根,`/` 分隔）；通道未连/远端
+ *  真错误抛出——真错误半途即残缺镜像,fail-closed 清残镜回缺席态再抛（mirrorExists 判据只剩
+ *  完整拉取产物,缺口下次读面重拉;见头注错类三分） */
 export async function pullRemoteConfig(root: string, opts?: ChannelOpts): Promise<{ files: string[]; warnings: string[] }> {
   const ch = await channelOf(root, opts?.channel);
   const base = strictRoot(root);
@@ -94,23 +100,31 @@ export async function pullRemoteConfig(root: string, opts?: ChannelOpts): Promis
   fs.mkdirSync(mirror, { recursive: true });
   const files: string[] = [];
   const warnings: string[] = [];
-  for (const rel of CONFIG_TREE) {
-    await mirrorTree(ch, base, mirror, rel, rel, files, warnings);
+  try {
+    for (const rel of CONFIG_TREE) {
+      await mirrorTree(ch, base, mirror, rel, rel, files, warnings);
+    }
+  } catch (e) {
+    fs.rmSync(mirror, { recursive: true, force: true }); // fail-closed:残镜清壳,惰性重拉闸门复位
+    throw e;
   }
   return { files, warnings };
 }
 
-/** 递归镜像单树：文件=读+写镜像（512KB 帽跳过计 warning）；目录=镜像建目录+子项递归；总量 400 帽 */
+/** 递归镜像单树（错类三分,见头注）：缺席=合法跳过（stat null 单义/读列举亡档）;超帽=跳过计
+ *  warning;真错误=上抛中止整次拉取。文件=读+写镜像（512KB 帽）；目录=镜像建目录+子项递归；总量 400 帽 */
 async function mirrorTree(ch: RemoteChannel, remoteBase: string, mirrorDir: string, rel: string, relOut: string, files: string[], warnings: string[]): Promise<void> {
   if (files.length >= MAX_FILES) return;
   const remotePath = remoteJoin(remoteBase, rel);
-  const st = await ch.sftpStat(remotePath).catch(() => null);
-  if (st === null) return; // 远端缺席=合法态（配置族允许残缺），镜像不放空档
+  const st = await ch.sftpStat(remotePath); // 缺席=null 单义（配置族允许残缺）;真错误上抛中止
+  if (st === null) return;
   if (!st.isDirectory) {
-    const buf = await ch.sftpRead(remotePath).catch(() => null);
-    if (buf === null) {
-      warnings.push(rel);
-      return;
+    let buf: Buffer;
+    try {
+      buf = await ch.sftpRead(remotePath);
+    } catch (e) {
+      if (isRemoteAbsentError(e)) return; // stat 在读亡（中途删档）:缺席合法态,镜像不放空档
+      throw e;
     }
     if (buf.byteLength > MAX_FILE_BYTES) {
       warnings.push(`${rel} (>${MAX_FILE_BYTES}B skipped)`);
@@ -123,7 +137,13 @@ async function mirrorTree(ch: RemoteChannel, remoteBase: string, mirrorDir: stri
     return;
   }
   fs.mkdirSync(path.join(mirrorDir, relOut), { recursive: true });
-  const names = await ch.sftpReaddir(remotePath).catch(() => [] as string[]);
+  let names: string[];
+  try {
+    names = await ch.sftpReaddir(remotePath);
+  } catch (e) {
+    if (isRemoteAbsentError(e)) return; // 目录 stat 后中途被删:缺席合法态
+    throw e;
+  }
   for (const name of names) {
     // rel 纯字符串拼接（禁 remoteJoin——点开头隐藏目录 .sunshinex 会被绝对化语义丢根,实测根修）
     await mirrorTree(ch, remoteBase, mirrorDir, rel === '' ? name : `${rel}/${name}`, `${relOut}/${name}`, files, warnings);

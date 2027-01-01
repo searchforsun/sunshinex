@@ -17,6 +17,8 @@
  *   Client;isReady 同步查连接态(createSessionIn 门用)。
  * - sftpFactory 注入缝:测试注内存假件,生产缺省 ssh2 conn.sftp();SFTP 面全部经同一
  *   RemoteChannel 代码路径,sftpWrite 含父目录逐级 mkdir(ProcessSandbox.writeFile 同语义)。
+ *   stat 错类区分(D135⑥):缺席(ENOENT 族)=null 单义「在不在」,他错(权限拒绝等)上抛不吞
+ *   ——sftpStatOf/isRemoteAbsentError 两单点,launcher 部署裸访问器同消费。
  * - exec 通道**绝不带 PTY**(T2 审查约束:PTY 会把 LF→CRLF 混进协议行);cwd/env 以 shell
  *   组合(`cd '<cwd>' && env K=V <cmd>`)落进命令行——与 ZCode buildRemoteServerCommand 的
  *   env 前缀同构;cmd 原样透传不改写。
@@ -150,6 +152,30 @@ function defaultSftpFactory(conn: ssh2.Client): Promise<SftpLike> {
     conn.sftp((err, s) => {
       if (err !== undefined) return no(new Error(msg('remote.pool.sftpSubsystemFailed', { reason: err.message })));
       ok(s as unknown as SftpLike);
+    });
+  });
+}
+
+/** 远端「缺席」类错误判别(D135⑥ 错类区分单点):ENOENT 族=缺席,他错(权限拒绝/连接断/服务器
+ *  Failure)必须上抛,不吞为缺席。判别走 message 族正则——ssh2 SFTP NO_SUCH_FILE(2) 归一文案
+ *  'No such file or directory'(连接归一化同款 message 族先例);RawChannel 面错误经 msg() 包裹
+ *  (reason 子串携带底层原文)与测试假件裸 Error('no such file: …')同判。 */
+export function isRemoteAbsentError(e: unknown): boolean {
+  const m = e instanceof Error ? e.message : String(e);
+  return /no such file/i.test(m);
+}
+
+/** stat 读面单点(RawChannel 与 launcher 部署裸访问器同消费,「stat 只答在不在」契约的忠实实现):
+ *  缺席(ENOENT 族)=null 单义;他错上抛(msg 归一化携带 path+reason),不吞为缺席。 */
+export function sftpStatOf(s: Pick<SftpLike, 'stat'>, p: string): Promise<{ isDirectory: boolean } | null> {
+  return new Promise((ok, no) => {
+    s.stat(p, (err, st) => {
+      if (err !== undefined) {
+        if (isRemoteAbsentError(err)) return ok(null);
+        return no(new Error(msg('remote.file.statFailed', { path: p, reason: err.message })));
+      }
+      if (st === undefined) return ok(null); // 成功回调缺 st 归缺席(防御;正常路径 st 恒在)
+      ok({ isDirectory: st.isDirectory() });
     });
   });
 }
@@ -365,13 +391,7 @@ export class RawChannel implements RemoteChannel {
   }
 
   async sftpStat(p: string): Promise<{ isDirectory: boolean } | null> {
-    const s = await this.getSftp();
-    return new Promise((ok) => {
-      s.stat(p, (err, st) => {
-        if (err !== undefined || st === undefined) return ok(null); // 头注裁定:stat 面只答「在不在」
-        ok({ isDirectory: st.isDirectory() });
-      });
-    });
+    return sftpStatOf(await this.getSftp(), p);
   }
 
   async sftpReaddir(p: string): Promise<string[]> {

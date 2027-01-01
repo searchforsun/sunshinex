@@ -334,6 +334,39 @@ test('SFTP 面(假件缝):sftpWrite 逐级建父目录/读回/stat 缺档 null/r
   }
 });
 
+test('SFTP stat 错类区分(D135⑥):缺席(ENOENT 族)=null 单义,他错(权限拒绝)上抛不吞', async () => {
+  const srv = await startMemorySshServer([]);
+  const store = new HostStore(tmpStoreFile());
+  const id = await addHost(store, srv.port);
+  const factory = async (): Promise<unknown> => ({
+    readFile(_p: string, cb: (err: Error | undefined, buf: Buffer) => void): void {
+      cb(new Error('Permission denied'), undefined as unknown as Buffer);
+    },
+    writeFile(_p: string, _data: Buffer, cb: (err?: Error) => void): void { cb(); },
+    stat(p: string, cb: (err: Error | undefined, st: { isDirectory(): boolean }) => void): void {
+      if (p === '/absent.txt') return cb(new Error('No such file or directory'), undefined as unknown as { isDirectory(): boolean });
+      cb(new Error('Permission denied'), undefined as unknown as { isDirectory(): boolean });
+    },
+    readdir(_p: string, cb: (err: Error | undefined, list: Array<{ filename: string }>) => void): void {
+      cb(new Error('Permission denied'), []);
+    },
+    unlink(_p: string, cb: (err?: Error) => void): void { cb(); },
+    mkdir(_p: string, cb: (err?: Error | null) => void): void { cb(); },
+  });
+  const pool = new ConnectionPool(store, { ...POOL_OPTS, sftpFactory: factory as NonNullable<ConstructorParameters<typeof ConnectionPool>[1]>['sftpFactory'] });
+  try {
+    const ch = await pool.ensure(id);
+    assert.equal(await ch.sftpStat('/absent.txt'), null, 'ENOENT 族=null 单义(缺席契约)');
+    await assert.rejects(() => ch.sftpStat('/secret'), /Failed to stat remote path \(\/secret\): Permission denied/, '他错上抛(词库归一),不吞为缺席');
+    // read/readdir 包裹面:msg 归一化 reason 子串携带底层原文,缺席判别(isRemoteAbsentError)对包裹后 message 同判
+    await assert.rejects(() => ch.sftpRead('/secret'), /Failed to read remote file \(\/secret\): Permission denied/);
+    await assert.rejects(() => ch.sftpReaddir('/secret'), /Failed to read remote directory \(\/secret\): Permission denied/);
+  } finally {
+    pool.close();
+    await srv.close();
+  }
+});
+
 test('execKill 杀挂起通道:execWait 回 aborted;timeoutMs 到点自杀', async () => {
   const srv = await startMemorySshServer([
     { stdout: 'hang1\n', exit: 0, hang: true },
