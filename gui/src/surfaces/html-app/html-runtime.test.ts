@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HTML_APP_CSP,
+  HTML_APP_SCROLLBAR_CSS,
   HTML_APP_HEIGHT_DEFAULT,
   HTML_APP_HEIGHT_MAX,
   HTML_APP_HEIGHT_MIN,
@@ -59,11 +60,15 @@ describe('html-app runtime: CSP + prelude injection', () => {
     expect(doc).toContain('send-message');
     expect(doc).toContain('size-changed');
     expect(doc).toContain('report-error');
+    expect(doc).toContain('zoom-wheel');
+    // 项目同款滚动条样式注入（iframe 原生条=Win 箭头粗条,观感不合项目）
+    expect(HTML_APP_SCROLLBAR_CSS).toContain('::-webkit-scrollbar-thumb');
+    expect(doc).toContain('::-webkit-scrollbar-thumb');
   });
 
   it('synthesizes head for html documents without head and wraps fragments', () => {
     const noHead = buildHtmlAppDocument('<html><body><p>hi</p></body></html>');
-    expect(noHead).toContain('<head><script>');
+    expect(noHead).toContain('<style>');
     expect(noHead).toContain('<body><p>hi</p></body>');
     const fragment = buildHtmlAppDocument('<button>go</button>');
     expect(fragment).toContain('<body><button>go</button></body>');
@@ -100,6 +105,9 @@ describe('html-app runtime: limits and bridge messages', () => {
       .toEqual({ kind: 'report-error', message: 'boom' });
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'tools/call', params: {} })).toBeUndefined();
     expect(parseHtmlAppMessage({ type: 'other', method: 'send-message', params: { text: 'hi' } })).toBeUndefined();
+    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, x: 30, y: 40 } }))
+      .toEqual({ kind: 'zoom-wheel', deltaY: -120, x: 30, y: 40 });
+    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: 'x' } })).toBeUndefined();
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'size-changed', params: { height: NaN } })).toBeUndefined();
   });
 });

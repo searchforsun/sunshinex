@@ -33,13 +33,14 @@ function dispatchView(fake: FakeFrameWindow, nonce: string, envelope: unknown): 
   }));
 }
 
-async function mountHost(overrides: Partial<{ html: string; draft: boolean; conn?: Connection; onSubmitMessage?: (text: string) => Promise<void>; sandboxOriginOverride?: string }> = {}) {
+async function mountHost(overrides: Partial<{ html: string; draft: boolean; conn?: Connection; onSubmitMessage?: (text: string) => Promise<void>; sandboxOriginOverride?: string; onZoomWheel?: (deltaY: number, x: number, y: number) => void }> = {}) {
   const props = {
     html: overrides.html ?? '<div id="app">hi</div>',
     draft: overrides.draft ?? false,
     conn: overrides.conn ?? makeConn(),
     onSubmitMessage: overrides.onSubmitMessage ?? vi.fn(async () => {}),
     ...(overrides.sandboxOriginOverride !== undefined ? { sandboxOriginOverride: overrides.sandboxOriginOverride } : {}),
+    ...(overrides.onZoomWheel !== undefined ? { onZoomWheel: overrides.onZoomWheel } : {}),
   };
   const view = render(<HtmlAppHost {...props} />);
   await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull());
@@ -143,6 +144,13 @@ describe('HtmlAppHost bridge and confirmation', () => {
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'send-message', params: { text: 'x'.repeat(HTML_APP_MAX_MESSAGE + 1) } });
     expect(await screen.findByText(new RegExp(`max ${HTML_APP_MAX_MESSAGE}`))).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('relays iframe ctrl+wheel zoom to onZoomWheel with iframe coords', async () => {
+    const onZoomWheel = vi.fn();
+    const { fake, init } = await mountHost({ onZoomWheel });
+    dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, x: 30, y: 40 } });
+    expect(onZoomWheel).toHaveBeenCalledWith(-120, 30, 40);
   });
 
   it('clamps reported height to 160–600 and shows final runtime errors only', async () => {

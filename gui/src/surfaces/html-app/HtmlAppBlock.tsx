@@ -28,6 +28,9 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
   const [reloadKey, setReloadKey] = useState(0);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  // 关闭回调经 ref 进全局监听（父组件传内联箭头，流式期逐帧新身份——监听器挂 ref 上免每帧拆装）
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const contentRef = useRef<HTMLDivElement | null>(null);
   // 缩放锚点（指针/视口中心在视口坐标系的落点）：DOM 提交新 pan 尺寸后按「同页面点回锚」修滚动
   const pendingAnchorRef = useRef<{ px: number; py: number; oldS: number } | null>(null);
@@ -55,7 +58,7 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
   // 无修饰滚轮不拦截=视口原生滚动
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     const onWheel = (e: WheelEvent): void => {
       const content = contentRef.current;
@@ -74,7 +77,7 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('wheel', onWheel);
     };
-  }, [onClose]);
+  }, []);
 
   const zoomAtCenter = (factor: number): void => {
     const rect = contentRef.current?.getBoundingClientRect();

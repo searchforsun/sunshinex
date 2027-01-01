@@ -24,6 +24,9 @@ export interface HtmlAppHostProps {
   readonly onFallbackChange?: (fallback: boolean) => void;
   /** 填充模式（放大预览灯箱用）：iframe 撑满容器 100%×100%，忽略页面自报高度——灯箱内自由缩放 */
   readonly fill?: boolean;
+  /** 灯箱缩放上报：Ctrl/⌘+滚轮事件落在 iframe 文档内（父层监听收不到），prelude 转发到此；
+   *  (deltaY, x, y)=iframe 客户端坐标——灯箱换算视口锚点 */
+  readonly onZoomWheel?: (deltaY: number, x: number, y: number) => void;
 }
 
 function clampMessageError(reason: 'empty' | 'too-long'): string {
@@ -46,7 +49,7 @@ function FallbackCode({ detail, html, tooLarge = false }: { detail?: string; htm
 }
 
 /** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error。 */
-export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, fill = false }: HtmlAppHostProps): JSX.Element {
+export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, fill = false }: HtmlAppHostProps): JSX.Element {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorText, setErrorText] = useState('');
@@ -71,6 +74,8 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
   sendingRef.current = sending;
   const onSubmitRef = useRef(onSubmitMessage);
   onSubmitRef.current = onSubmitMessage;
+  const onZoomWheelRef = useRef(onZoomWheel);
+  onZoomWheelRef.current = onZoomWheel;
   // 回退态单点（超限/沙箱不可用/加载失败）：上报宿主块隐藏外置操作行
   const fallback = isHtmlAppTooLarge(html) || phase === 'error';
   const onFallbackRef = useRef(onFallbackChange);
@@ -148,6 +153,10 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
       if (parsed === undefined) return;
       if (parsed.kind === 'size-changed') {
         setHeight(parsed.height);
+        return;
+      }
+      if (parsed.kind === 'zoom-wheel') {
+        onZoomWheelRef.current?.(parsed.deltaY, parsed.x, parsed.y);
         return;
       }
       if (draftRef.current) return;

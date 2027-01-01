@@ -125,6 +125,19 @@ export function autoCloseHtml(input: string): string {
   return out + closeStack();
 }
 
+/* 沙箱页滚动条=项目同款（5px 细条、圆角 thumb；色彩随沙箱页自身 color-scheme 亮暗二态，
+   与 app 主题令牌同值域——沙箱内无 CSS 变量，按 prefers-color-scheme 硬编码） */
+export const HTML_APP_SCROLLBAR_CSS = `::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-track:vertical { margin-block: 10px; }
+::-webkit-scrollbar-track:horizontal { margin-inline: 10px; }
+::-webkit-scrollbar-thumb { border-radius: 4px; border: 1px solid transparent; background-clip: padding-box; background-color: rgba(255, 255, 255, 0.3); }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.45); }
+@media (prefers-color-scheme: light) {
+  ::-webkit-scrollbar-thumb { background-color: rgba(0, 0, 0, 0.28); }
+  ::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, 0.45); }
+}`;
+
 export const HTML_APP_PRELUDE_JS = `(function(){
   'use strict';
   var sentHeight = -1;
@@ -173,6 +186,11 @@ export const HTML_APP_PRELUDE_JS = `(function(){
   window.addEventListener('resize', scheduleHeight);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleHeight);
   else scheduleHeight();
+  window.addEventListener('wheel', function (ev) {
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    ev.preventDefault();
+    post('zoom-wheel', { deltaY: ev.deltaY, x: ev.clientX, y: ev.clientY });
+  }, { passive: false });
   window.addEventListener('error', function (ev) {
     var text = ev && ev.message ? String(ev.message) : 'Script error';
     post('report-error', { message: text.slice(0, 200) });
@@ -187,6 +205,7 @@ export const HTML_APP_PRELUDE_JS = `(function(){
 export function injectHtmlAppRuntime(html: string): string {
   const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(HTML_APP_CSP)}">`;
   const prelude = `<script>${HTML_APP_PRELUDE_JS}</script>`;
+  const scrollStyle = `<style>${HTML_APP_SCROLLBAR_CSS}</style>`;
   let doc = html;
   if (!/<html[\s>]/i.test(doc)) {
     doc = `<html><head></head><body>${doc}</body></html>`;
@@ -194,14 +213,14 @@ export function injectHtmlAppRuntime(html: string): string {
   const headOpen = /<head(\s[^>]*)?>/i.exec(doc);
   if (headOpen !== null) {
     const at = headOpen.index + headOpen[0].length;
-    return cspMeta + doc.slice(0, at) + prelude + doc.slice(at);
+    return cspMeta + doc.slice(0, at) + scrollStyle + prelude + doc.slice(at);
   }
   const htmlOpen = /<html(\s[^>]*)?>/i.exec(doc);
   if (htmlOpen !== null) {
     const at = htmlOpen.index + htmlOpen[0].length;
-    return cspMeta + doc.slice(0, at) + `<head>${prelude}</head>` + doc.slice(at);
+    return cspMeta + doc.slice(0, at) + `<head>${scrollStyle}${prelude}</head>` + doc.slice(at);
   }
-  return cspMeta + `<head>${prelude}</head>` + doc;
+  return cspMeta + `<head>${scrollStyle}${prelude}</head>` + doc;
 }
 
 export function buildHtmlAppDocument(html: string): string {
@@ -221,6 +240,7 @@ export type HtmlAppViewMessage =
   | { kind: 'send-message'; text: string }
   | { kind: 'size-changed'; height: number }
   | { kind: 'report-error'; message: string }
+  | { kind: 'zoom-wheel'; deltaY: number; x: number; y: number }
   | { kind: 'send-rejected'; reason: 'empty' | 'too-long' };
 
 export function parseHtmlAppMessage(raw: unknown): HtmlAppViewMessage | undefined {
@@ -240,6 +260,10 @@ export function parseHtmlAppMessage(raw: unknown): HtmlAppViewMessage | undefine
   if (env.method === 'size-changed') {
     if (typeof params.height !== 'number' || !Number.isFinite(params.height) || params.height <= 0) return undefined;
     return { kind: 'size-changed', height: clampHtmlAppHeight(params.height) };
+  }
+  if (env.method === 'zoom-wheel') {
+    if (typeof params.deltaY !== 'number' || !Number.isFinite(params.deltaY) || typeof params.x !== 'number' || typeof params.y !== 'number' || !Number.isFinite(params.x) || !Number.isFinite(params.y)) return undefined;
+    return { kind: 'zoom-wheel', deltaY: params.deltaY, x: params.x, y: params.y };
   }
   if (env.method === 'report-error') {
     if (typeof params.message !== 'string') return undefined;
