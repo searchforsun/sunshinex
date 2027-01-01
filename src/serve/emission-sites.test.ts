@@ -13,7 +13,7 @@ import * as path from 'node:path';
  * ③harness 私有 emit 族（src/harness）：reactor 式管件 `.emit('notice'|'error', ...)` 调用
  *   （平衡圆括号取实参体）——体含 `i18n` = 已迁 sidecar rider（如 error.context.overflow 随行），
  *   不含 = 未迁位点。
- * 边界披露：src/tui 泵面为 TUI 自产 face——发射时即 `t()` 双语，非 daemon sidecar 契约面，
+ * 边界披露：src/tui 泵面为 TUI 自产 face——发射时即词库双语，非 daemon sidecar 契约面，
  * 不入扫描（本守卫只钉 daemon 发射位）。
  * allowlist 与实测**双向相等**：迁移减位点须同步缩表（表内条目在扫描中消失=忘缩表，红），
  * 新增未迁位点=回退即红——只减不增两侧都机检。

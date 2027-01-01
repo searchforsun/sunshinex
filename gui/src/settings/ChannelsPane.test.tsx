@@ -19,7 +19,7 @@ import { openCreateInChat, setCreateInChatHandler } from './create-in-chat-bus';
  * ⑨清空 token 保存 → putChannels 行无 secret 键（清除）。
  */
 
-/** 双语容忍正则（D37 家族）：产品面 t() 化，测试环境钉 en，单语钉必脆 */
+/** 双语容忍正则（D37 家族）：产品面双语化，测试环境钉 en，单语钉必脆 */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 

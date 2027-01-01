@@ -658,7 +658,7 @@ export function loadSettingsChain(projectRoot: string): void {
       for (const w of result.warnings) console.error(msg('settings.load.warning', { warning: w }));
     }
     // 装载链尾:i18n 语言跟随 settings(SUNSHINEX_LANGUAGE 槽已由 applySettings 写入 env)——
-    // CLI/桌面 daemon 共用同一路径,daemon t() 语言不再恒 en(用户实测:命令通道通知英文无 i18n)
+    // CLI/桌面 daemon 共用同一路径,daemon 显示语言由词库渲染决定，不再恒 en(用户实测:命令通道通知英文无 i18n)
     const lang = process.env.SUNSHINEX_LANGUAGE;
     if (lang) {
       const parsed = parseLanguage(lang);

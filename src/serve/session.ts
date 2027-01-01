@@ -1231,7 +1231,7 @@ ${current ?? ''}`;
         const { from, to } = this.pendingModelNotice;
         this.pendingModelNotice = null;
         // P2 BatchA 许可值变（修 daemon 本地化违规）：daemon 语言无关铸英文规范串+旁车,
-        // 双语归显示层（daemon 面不再经 t() 随进程语言翻转）
+        // 双语归显示层（daemon 面不再随进程语言翻转）
         const n = userNotice('notice.model.switched', { from, to });
         this.pump({
           type: 'notice',

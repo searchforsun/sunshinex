@@ -3,7 +3,7 @@ import type { SessionEvent } from '../../src/types';
 import { applyChatEvent, appendUserMessage, initialChatState, seedChatFromSnapshot, prependSeed } from './chat-reducer';
 import { setLanguage } from './i18n';
 
-/** D37 家族先例(App.test):产品面 t() 化后钉 en 防跨文件/前序用例语言泄漏——固定头语言面用例显式翻语言 */
+/** D37 家族先例(App.test):产品面双语化后钉 en 防跨文件/前序用例语言泄漏——固定头语言面用例显式翻语言 */
 beforeEach(() => setLanguage('en'));
 
 /**

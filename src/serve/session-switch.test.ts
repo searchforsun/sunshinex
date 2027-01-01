@@ -86,7 +86,7 @@ test('模型切换系统提示延后显示(2026-11-23 用户二轮裁定「发�
     assert.equal(
       first.kind === 'event' && first.e.type === 'notice' ? first.e.text : '',
       'Model switched from default model to a/m1',
-      '用户面 notice 事件（t() 双语单点;from=试选起点合并为一条）',
+      '用户面 notice 事件（词库双语单点;from=试选起点合并为一条）',
     );
     assert.equal(first.kind === 'event' ? first.e.payload?.modelSwitch : undefined, true, 'modelSwitch 标记（内核插到回显 user 条之前=提示在上）');
     assert.equal(chainText().includes('Model switched'), false, '链上零说明行——模型对切换零感知（2026-11-24 用户裁定）');

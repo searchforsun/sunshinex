@@ -184,7 +184,7 @@ test('/memory 命令族:空清单/清单/按序号删除/整理早退（2026-11-
     // 空清单
     const empty = await capture(rt, '/memory');
     assert.equal(empty.result, 'ok');
-    assert.ok(empty.text.includes('No memories yet'), '空清单如实提示(t() 随测试语言 en)');
+    assert.ok(empty.text.includes('No memories yet'), '空清单如实提示(词库随测试语言 en)');
     // 整理:空清单早退(零模型调用)
     const gc = await capture(rt, '/memory-gc');
     assert.equal(gc.result, 'ok');

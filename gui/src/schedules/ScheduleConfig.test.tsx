@@ -4,7 +4,7 @@ import { ScheduleConfig } from './ScheduleConfig';
 import { effortLabel } from '../effort-slider';
 import type { Connection, ScheduleDraft, ScheduleJobView } from '../connection';
 
-/** 双语容忍正解(D37 家族):产品面 t() 化,测试环境钉 en,单语钉必脆 */
+/** 双语容忍正解(D37 家族):产品面双语化,测试环境钉 en,单语钉必脆 */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 

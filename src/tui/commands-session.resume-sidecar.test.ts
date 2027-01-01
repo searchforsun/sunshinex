@@ -132,7 +132,7 @@ test('恢复面 error 臂：sidecar 正文经词库，Error 前缀保留', () =>
   }
 });
 
-test('恢复面 error 臂：无旁车 → 现行 t() 前缀形态零行为变化', () => {
+test('恢复面 error 臂：无旁车 → 现行词库前缀形态零行为变化', () => {
   const prev = getLanguage();
   try {
     setLanguage('zh');

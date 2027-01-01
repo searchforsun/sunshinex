@@ -63,7 +63,7 @@ export function clearEffortOn(rt: SessionRuntime): void {
  *  系统提示延后显示（切换模型时不产生提示,切换模型发出消息后才显示）：
  *  实际变化（prev≠next）只记挂起说明（from 取首个未显示切换的起点,to 取最新目标——连续试选合并成
  *  一条;切回起点即作废,来回试选零噪音）;下一条用户消息发出时（submit 用户路径）才落双面——
- *  notice 事件（用户面,t() 双语）+ 链尾 note 行（模型面,英文单语 §15）。同 id 重选/装配期
+ *  notice 事件（用户面,词库双语）+ 链尾 note 行（模型面,英文单语 §15）。同 id 重选/装配期
  *  switchTo(choices[0])/reload 配置漂移不记挂起（只响应用户显式切换） */
 export function setModelOn(rt: SessionRuntime, id: string | undefined): boolean {
   const sw = rt.modelSwitcher;

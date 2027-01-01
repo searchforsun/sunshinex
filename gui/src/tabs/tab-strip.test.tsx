@@ -31,7 +31,7 @@ describe('TAB_REGISTRY(G8a 两类 + G8b terminal + G8d diff/agents/web)', () => 
     expect(diff.resolveKey({})).toBe('');
     expect(diff.title({ path: 'src/a.ts', callId: 'c1' })).toBe('a.ts'); // path 可读优先,只显文件名
     expect(diff.title({ callId: 'c1' })).toBe('c1');
-    expect(diff.title({})).toBe('Review'); // G14.180 Diff 改审查(title t() 化;测试环境钉 en,zh 面=「审查」)
+    expect(diff.title({})).toBe('Review'); // G14.180 Diff 改审查(title 词库化;测试环境钉 en,zh 面=「审查」)
     const turndiff = TAB_REGISTRY[2]!;
     expect(turndiff.singleton).toBe(false);
     expect(turndiff.resolveKey({ run: 7, path: 'src/a.ts' })).toBe('7:src/a.ts'); // 轮次寻址(run+path)

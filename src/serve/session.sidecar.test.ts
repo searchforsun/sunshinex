@@ -783,7 +783,7 @@ test('P4a live 命令回执臂：投影臂传 e.i18n——未匹配 md 证 sidec
     const ctrl = new SessionController({ root: tmp });
     const prev = getLanguage();
     try {
-      // 呈现按 push 时刻语言求值（t() 调用时求值口径）——先设 zh 再泵事件
+      // 呈现按 push 时刻语言求值（词库渲染调用时求值口径）——先设 zh 再泵事件
       setLanguage('zh');
       ctrl.onEventForTest({ type: 'tool-call', text: '/compact', payload: { input: {}, callId: 'c1', status: 'pending' }, ts: 1 });
       ctrl.onEventForTest({

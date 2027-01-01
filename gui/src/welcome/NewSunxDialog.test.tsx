@@ -16,7 +16,7 @@ import { openCreateInChat, setCreateInChatHandler } from '../settings/create-in-
  * 负断言与侧栏 kind 徽标两件(入口唯一化/徽标为已交付面,测试同档归置)。
  */
 
-/** 双语容忍正解(D37 家族,dirpicker.test 同款):产品面 t() 化后,测试环境钉 en,单语钉必脆 */
+/** 双语容忍正解(D37 家族,dirpicker.test 同款):产品面双语化后,测试环境钉 en,单语钉必脆 */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 

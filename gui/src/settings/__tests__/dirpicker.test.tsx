@@ -14,7 +14,7 @@ import { remoteRootOf } from '../../root-scheme';
  * mode ∈ 'acceptEdits' | 'full-access',勾选=工作区编辑会话)。Task 12 两段式面见第二 describe。
  */
 
-/** 双语容忍正解(D37 家族):产品面 t() 化后,测试环境钉 en,单语 zh 钉必脆——双语 regex(元字符转义)。
+/** 双语容忍正解(D37 家族):产品面双语化后,测试环境钉 en,单语 zh 钉必脆——双语 regex(元字符转义)。
  *  Task 12 起上提模块级(两 describe 共用) */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);

@@ -8,7 +8,7 @@ import { defineMessages } from '../define';
  * 　　不落 msg('键') 字面量形态——generator 的 unused 参照扫描（REF_RE 只认 msg/describe 直参）
  * 　　对这五键误报 unused（migration backlog），消费真源=各 commands-*.ts 的 NOUN 常量，勿按 unused 清键
  * - tui.memory/session/model/mcp/provider/teams/agents/plugins/plan/interrupt.*
- * 　各斜杠命令族回执、选择卡问句与状态行；值与被迁 t() 调用逐字同源。
+ * 　各斜杠命令族回执、选择卡问句与状态行；值与被迁旧双语调用逐字同源。
  * - tui.help.*　/help 清单行（chat-model slashHelp）与命令面板描述（slash-commands）；整行单键保对齐空格逐字
  * - tui.hints.*　恒驻键提示条动作词与暂停键名（KeyHints）
  * - tui.input.placeholder.*　输入框占位文案按会话状态分流（App inputPlaceholder）
@@ -1552,7 +1552,7 @@ export const tuiMessages = defineMessages({
     surface: 'tui',
     context: 'incomplete-stop fallback line for an unrecognized stop reason; reason is the raw enum value',
   },
-  // ===== 批C：session.ts 余量 + 组件长尾（值与被迁 t() 调用逐字同源） =====
+  // ===== 批C：session.ts 余量 + 组件长尾（值与被迁旧双语调用逐字同源） =====
   'tui.addDir.missingArg': {
     params: {},
     surface: 'tui',

@@ -5,7 +5,7 @@ import { setLanguage } from '../../../i18n';
 import type { AskUserAnswer, AskUserRequest, AskUserSeam } from '../../../types';
 import { decidePermission, handleElicitation } from './ask';
 
-setLanguage('en'); // 单测直跑不依赖 SUNSHINEX_LANGUAGE；t() 标签按 en 断言
+setLanguage('en'); // 单测直跑不依赖 SUNSHINEX_LANGUAGE；词库标签按 en 断言
 
 const OPTS = [
   { optionId: 'r-once', name: 'Reject once', kind: 'reject_once' as const },

@@ -114,7 +114,7 @@ async function sampleReceipts(root: string): Promise<Record<string, string>> {
   };
 }
 
-test('回执双语钉子（zh）：gate/引擎汇总/流水线 gate/loop 终态仍是中文（t() 包裹的死用户显示，未被误英文化）', async () => {
+test('回执双语钉子（zh）：gate/引擎汇总/流水线 gate/loop 终态仍是中文（词库渲染的死用户显示，未被误英文化）', async () => {
   const prev = getLanguage();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'p3-receipt-zh-'));
   try {
@@ -135,7 +135,7 @@ test('回执双语钉子（zh）：gate/引擎汇总/流水线 gate/loop 终态�
   }
 });
 
-test('回执双语钉子（en）：同批回执在英缺省下呈英文（确证断言取的是 t() 双分支，而非写死中文）', async () => {
+test('回执双语钉子（en）：同批回执在英缺省下呈英文（确证断言取的是词库双分支，而非写死中文）', async () => {
   const prev = getLanguage();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'p3-receipt-en-'));
   try {

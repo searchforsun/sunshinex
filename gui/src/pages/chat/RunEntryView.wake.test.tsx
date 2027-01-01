@@ -112,7 +112,7 @@ describe('RunEntryView 定时唤醒前缀（2026-11-15 sunx P2 Task 3,fix round 
     expect(getByText(/Working/)).toBeTruthy();
   });
 
-  it('zh 语言:「定时唤醒」(t() 双语,调用时求值)', () => {
+  it('zh 语言:「定时唤醒」(词库双语,调用时求值)', () => {
     setLanguage('zh');
     const { getByText } = render(<RunEntryView entry={{ ...base, seconds: 2 }} scheduled />);
     expect(getByText('定时唤醒')).toBeTruthy();

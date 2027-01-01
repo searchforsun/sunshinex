@@ -254,8 +254,8 @@ export class ChannelRouter {
       return;
     }
     // 只读/记忆命令族:统一
-    // 走 deps.commandText 单点（engine 装配——/context=t() 摘要;memory 族=runCommand capture,
-    // 回执 t() 双语）——整行透传（/memory-rm 2 的参数随行）
+    // 走 deps.commandText 单点（engine 装配——/context=词库 msg 摘要;memory 族=runCommand capture,
+    // 回执词库双语）——整行透传（/memory-rm 2 的参数随行）
     if (cmd?.cmd === '/context' || cmd?.cmd === '/memory' || cmd?.cmd === '/memory-rm' || cmd?.cmd === '/memory-gc' || cmd?.cmd === '/memory-on' || cmd?.cmd === '/memory-off') {
       await this.cmdViaCommandText(msg, binding, text);
       return;
@@ -473,7 +473,7 @@ export class ChannelRouter {
 
   /** 只读/记忆命令族单点（/context /memory /memory-rm /memory-gc /memory-on /memory-off,
    *  原 /context 专点泛化）:
-   *  deps.commandText 单点执行（engine 缺省=/context t() 摘要、其余 runCommand capture 旁路——
+   *  deps.commandText 单点执行（engine 缺省=/context 词库 msg 摘要、其余 runCommand capture 旁路——
    *  命令气泡/三态行照落转录,回执文本给 IM）;idle 门按命令自带语义（IDLE_ONLY 集）在
    *  runCommand 内承载,此处不再前置拦;缺席/异常各自如实提示 */
   private async cmdViaCommandText(msg: InboundMessage, binding: Binding | undefined, line: string): Promise<void> {

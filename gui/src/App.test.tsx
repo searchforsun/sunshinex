@@ -34,7 +34,7 @@ function toolRow(text: string): HTMLButtonElement | null {
   return rows.find((r) => r.textContent?.replace(/\s+/g, ' ').includes(text)) ?? null;
 }
 
-/** 双语容忍正解(D37 家族):产品面 t() 化后,测试环境钉 en(setLanguage('en')),单语 zh 钉必脆
+/** 双语容忍正解(D37 家族):产品面双语化后,测试环境钉 en(setLanguage('en')),单语 zh 钉必脆
  *  (语言切换用例先行即破)——可访问名/可见文案断言一律双语 regex,zh|en 任一渲染态都过;字面经 regex 元字符转义 */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
@@ -1956,7 +1956,7 @@ describe('G5 Chat 顶栏 Delete(daemon 会话 id 寻址)与 idle 清卡', () => 
 });
 
 describe('G8c 设置态壳:左栏切换导航/项目上下文/表单引擎/来源徽标/toast', () => {
-  beforeEach(() => setLanguage('en')); // G14.213 设置面 t() 化:钉 en 防前序语言切换用例泄漏
+  beforeEach(() => setLanguage('en')); // G14.213 设置面双语化:钉 en 防前序语言切换用例泄漏
 
   /** 通用面板四来源 fixture(env 覆盖/project/global/default 各一)+ 限额面板数字键 */
   const generalRows: SettingsKeyRow[] = [
