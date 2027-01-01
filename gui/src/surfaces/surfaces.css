@@ -122,5 +122,8 @@
 /* 按钮规格=mermaid 灯箱工具钮（32px 触控站,14px 字）——缩小态页面缩放溢出也恒在内容之下 */
 .sx-html-app-lightbox-actions button { min-width: 32px; min-height: 32px; padding: 0 8px; font-size: calc(14px * var(--fz)); }
 .sx-html-app-lightbox-zoom { min-width: 44px; height: 30px; line-height: calc(30px * var(--fz)); text-align: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); user-select: none; font-variant-numeric: tabular-nums; }
-.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; position: relative; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); transform-origin: center center; }
+.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; position: relative; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); }
+/* transform 挂内层 pan（mermaid 同构）：外层视口保持未变换坐标系——缩放后的内容被视口
+   真实裁剪，绝不越界盖住工具条（transform 挂视口自身时裁剪区随缩放映射，溢出压钮） */
+.sx-html-app-lightbox-pan { position: absolute; inset: 0; transform-origin: center center; }
 .sx-html-app-lightbox-content .sx-html-app-host { height: 100%; }

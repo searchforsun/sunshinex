@@ -127,7 +127,7 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
           </button>
         </span>
         <div
-          className="sx-html-app-lightbox-content"
+          className="sx-html-app-lightbox-pan"
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
         >
           <HtmlAppHost
