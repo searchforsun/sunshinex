@@ -100,26 +100,26 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
           <TipButton
             tip={msg('common.action.reload')}
             label={msg('common.action.reload')}
-            icon={<RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />}
+            icon={<RotateCw size={16} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => setReloadKey((k) => k + 1)}
           />
           <TipButton
             tip={msg('chat.render.zoomOut')}
             label={msg('chat.render.zoomOut')}
-            icon={<Minus size={14} strokeWidth={1.75} aria-hidden="true" />}
+            icon={<Minus size={16} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => zoomAt(1 / ZOOM_STEP)}
           />
           <span className="sx-html-app-lightbox-zoom">{Math.round(view.s * 100)}%</span>
           <TipButton
             tip={msg('chat.render.zoomIn')}
             label={msg('chat.render.zoomIn')}
-            icon={<Plus size={14} strokeWidth={1.75} aria-hidden="true" />}
+            icon={<Plus size={16} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => zoomAt(ZOOM_STEP)}
           />
           <TipButton
             tip={msg('chat.render.resetView')}
             label={msg('chat.render.resetView')}
-            icon={<Square size={14} strokeWidth={1.75} aria-hidden="true" />}
+            icon={<Square size={16} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => setView(ZOOM_RESET)}
           />
           <button type="button" className="sx-tip" aria-label={msg('common.action.close')} data-tip={msg('common.action.close')} onClick={onClose}>
@@ -202,6 +202,14 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
               <Loader2 size={14} strokeWidth={1.75} style={{ animation: 'sx-spin 1s linear infinite' }} aria-hidden="true" />
             </span>
           )}
+          {view === 'preview' && (
+            <TipButton
+              tip={msg('chat.htmlApp.zoom')}
+              label={msg('chat.htmlApp.zoom')}
+              icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
+              onClick={() => setZoomOpen(true)}
+            />
+          )}
           <TipButton
             tip={view === 'preview' ? msg('chat.htmlApp.source') : msg('chat.htmlApp.preview')}
             label={view === 'preview' ? msg('chat.htmlApp.source') : msg('chat.htmlApp.preview')}
@@ -214,14 +222,6 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
             icon={status === 'ok' ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => copy(info.code)}
           />
-          {view === 'preview' && (
-            <TipButton
-              tip={msg('chat.htmlApp.zoom')}
-              label={msg('chat.htmlApp.zoom')}
-              icon={<Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />}
-              onClick={() => setZoomOpen(true)}
-            />
-          )}
         </div>
       )}
       {view === 'source' ? (
