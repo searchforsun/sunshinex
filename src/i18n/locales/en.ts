@@ -476,9 +476,7 @@ const en = {
   'cli.externalAgents.updateOk': 'ok: external agent {id} updated',
   'cli.externalAgents.usage': 'usage: sunshinex external-agents list [--json] | add|update <id> (--preset=<p> | --command=<cmd> [--name=<n>] [--description=<d>] [--arg=<a>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<m>] [--mode=<mode>] [--login-hint=<h>] [--probe-arg=<a>]...) [--json] | add|update [<id>] --spec-file=<abs> [--consume-spec] [--json] | remove|enable|disable <id> [--json] | test <id> [--timeout-ms=<ms>] [--json]',
   'cli.externalAgents.version': 'version',
-  'cli.i18n.ambiguousLabels': 'ambiguous labels: {list}',
   'cli.i18n.unknownKeys': 'unknown keys: {list}',
-  'cli.i18n.unknownLabels': 'unknown labels: {list}',
   'cli.kbIndex.built': 'Knowledge base index built: {chunks} chunks (backend={backend}, dataDir={dataDir})',
   'cli.kbIndex.extraArgs': 'ignoring extra positional args: {args}',
   'cli.kbIndex.notConfigured': 'Knowledge base not configured — missing {list}. Set the embedding config (see MANUAL.md section 2), then rerun sunshinex kb-index.',
@@ -657,8 +655,8 @@ const en = {
   sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
                                           manage external coding agents (global only; add|update <id> --preset=<p> | --command=<cmd> [--arg=<a>] [--env=K=V] [--dialect=<d>] [--approval=ask|deny|allow] [--probe-arg=<a>] | --spec-file=<abs>; test probes installation)
   sunshinex paths [--json]                print config/spec/skills/plugins dirs and daemon discovery status
-  sunshinex i18n [--keys=<key,key,...>] [--labels=<en,en,...>] [--json]
-                                          look up current-language UI text and descriptions (--keys: semantic catalog; --labels: legacy UI labels)
+  sunshinex i18n [--keys=<key,key,...>] [--json]
+                                          look up current-language UI text and descriptions (--keys: semantic catalog)
   sunshinex expose status [--json] | config (--host=<domain> --token=<token|install command> | --clear) [--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]
                                           manage the remote-access tunnel via the running daemon (tokens are never printed)
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <dir>] [--json]

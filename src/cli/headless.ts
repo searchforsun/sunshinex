@@ -170,7 +170,7 @@ export async function runCli(argv: string[], opts: RunCliOptions = {}): Promise<
       // runRemoteHosts 吃原始 token 形态（string[]，返回 exit code）：positional 透传，remote-hosts 词汇表旗标回填
       return dispatchCatalogCommand(args, REMOTE_HOSTS_FLAG_KEYS, runRemoteHosts);
     case 'i18n':
-      // runI18n 吃原始 token 形态：离线查当前语言界面词表（--keys/--labels/--json）
+      // runI18n 吃原始 token 形态：离线查当前语言界面词表（--keys/--json）
       return dispatchCatalogCommand(args, I18N_FLAG_KEYS, async (rest) => runI18n(rest));
     case 'tui': {
       if (opts.runTui === undefined) {

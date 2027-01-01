@@ -33,8 +33,8 @@ test('creator skills: runtime i18n key lookup, user-facing rules, valid keys and
   for (const id of CREATOR_IDS) {
     const s = read(id);
     assert.ok(s.includes('sunshinex i18n --json --keys='), `${id} must fetch current-language UI texts via sunshinex i18n keys`);
-    // 终局消除态：creator 消费路径零 --labels——英文标签并查存在 zh 歧义（同 en 异 zh 有界集），
-    // 键查询无歧义；该断言把「轮换链终止」机械钉死（--labels 面本体保留至 P5，非消费方）
+    // creator 消费路径零 --labels——英文标签并查存在 zh 歧义（同 en 异 zh 有界集），键查询无歧义；
+    // 该断言把「轮换链终止」机械钉死（--labels 面本体随 P5 批B 退役）
     assert.ok(!s.includes('--labels='), `${id} must not query by English labels (zh-ambiguous); use stable keys`);
     assert.ok(s.includes('Never paste command output'), `${id} must keep raw CLI output/errors out of user-facing replies`);
     assert.ok(s.includes('Related creator skills'), `${id} must list related creator skills`);
@@ -84,8 +84,7 @@ test('external-agent-creator key request resolves in the real index; zh ambiguit
   // tool.name.ask-question='提问'）随 P4d 批B creator --keys 切换**终局消除**：消费路径零 --labels
   // （上方测试机械钉死），歧义词按 SKILL 正文语境择键后 zh 直接出词，昔日「歧义集随 legacy 目录
   // 清零持续轮换」链（批F 'name'→'Name' 等）随消费面切换终止。
-  // --labels 面本体与 lookupLabel 行为（含歧义裁决）保留至 P5 删别名，单元钉面在 i18n.test.ts
-  // （批D 姓氏→名称裁定后 'Name' 两键同值收敛为可判定，歧义面消解——单元钉面见 i18n.test.ts zh 臂注记）。
+  // --labels 别名与 lookupLabel 随 P5 批B 退役：取词面只剩稳定语义键，歧义面无入口。
   const calls = [...read('external-agent-creator').matchAll(/sunshinex i18n --json --keys=([^`\n]+)/g)];
   assert.ok(calls.length > 0, 'external-agent-creator must include a keys lookup');
   const keys = calls[0]![1].split(',').map((x) => x.trim()).filter((x) => x !== '');

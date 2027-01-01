@@ -467,9 +467,7 @@ const zh = {
   'cli.externalAgents.updateOk': 'ok：外置智能体 {id} 已更新',
   'cli.externalAgents.usage': '用法：sunshinex external-agents list [--json] | add|update <id>（--preset=<预置> | --command=<命令> [--name=<名称>] [--description=<描述>] [--arg=<参数>]... [--env=K=V]... [--dialect=text|claude-stream-json|codex-jsonl|acp] [--approval=ask|deny|allow] [--model=<模型>] [--mode=<模式>] [--login-hint=<提示>] [--probe-arg=<参数>]...）[--json] | add|update [<id>] --spec-file=<绝对路径> [--consume-spec] [--json] | remove|enable|disable <id> [--json] | test <id> [--timeout-ms=<ms>] [--json]',
   'cli.externalAgents.version': '版本',
-  'cli.i18n.ambiguousLabels': '歧义标签：{list}',
   'cli.i18n.unknownKeys': '未知键：{list}',
-  'cli.i18n.unknownLabels': '未知标签：{list}',
   'cli.kbIndex.built': '知识库索引已构建：{chunks} 块（backend={backend}，数据目录 {dataDir}）',
   'cli.kbIndex.extraArgs': '多余位置参数已忽略：{args}',
   'cli.kbIndex.notConfigured': '知识库未配置——缺 {list}。请先配置 embedding（见 MANUAL.md 第二节）再重跑 sunshinex kb-index。',
@@ -648,8 +646,8 @@ const zh = {
   sunshinex external-agents list|add|update|remove|enable|disable|test [--json]
                                           管理外置编程智能体（仅全局；add|update <id> --preset=<预置> | --command=<命令> [--arg=<参数>] [--env=K=V] [--dialect=<方言>] [--approval=ask|deny|allow] [--probe-arg=<参数>] | --spec-file=<绝对路径>；test 探测安装态）
   sunshinex paths [--json]                输出配置/暂存/技能/插件目录与 daemon 发现状态
-  sunshinex i18n [--keys=<键,键,...>] [--labels=<en,en,...>] [--json]
-                                          按当前界面语言查询文本与说明（--keys 查语义词库；--labels 为旧界面标签兼容查询）
+  sunshinex i18n [--keys=<键,键,...>] [--json]
+                                          按当前界面语言查询文本与说明（--keys 查语义词库）
   sunshinex expose status [--json] | config（--host=<域名> --token=<token|整条安装命令> | --clear）[--json] | enable [--start] [--json] | disable [--json] | start [--json] | stop [--json] | refresh [--json]
                                           经运行中 daemon 管理远程访问隧道（输出永不回显 token）
   sunshinex mcp list|add|remove|enable|disable|test|approve|deny [--scope=global|project] [--root <目录>] [--json]

@@ -504,20 +504,10 @@ export const cliMessages = defineMessages({
     context: 'settings set success receipt; file is the settings file path the write landed in, scope the effective scope',
   },
 
-  'cli.i18n.ambiguousLabels': {
-    params: { list: 'string' },
-    surface: 'cli',
-    context: 'i18n --labels query error line for labels that matched divergent catalog texts; list is the prejoined ambiguous label list (join separator is language-specific)',
-  },
   'cli.i18n.unknownKeys': {
     params: { list: 'string' },
     surface: 'cli',
     context: 'i18n --keys query error line for requested keys missing from the catalog; list is the prejoined missing key list (join separator is language-specific)',
-  },
-  'cli.i18n.unknownLabels': {
-    params: { list: 'string' },
-    surface: 'cli',
-    context: 'i18n --labels query error line for requested labels that resolved nowhere; list is the prejoined missing label list (join separator is language-specific)',
   },
 
   'cli.kbIndex.extraArgs': {

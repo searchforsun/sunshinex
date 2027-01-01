@@ -87,14 +87,13 @@ test('--sites: explicit-list domain covers src/tui, src/cli and enumerated src-r
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   const sites = JSON.parse(r.stdout ?? '{}') as Record<string, number>;
   assert.ok((sites['src/tui/session.ts'] ?? 0) > 0, 'src/tui/session.ts must be in the sweep domain');
-  // 域成员断言用「至少一个 src/cli 文件在测」承载（不钉单文件——各批迁移推进后单文件计数会归零掉表，
-  // 批D 起providers.ts 等已清零；域覆盖意图不变）
-  assert.ok(
-    Object.keys(sites).some((file) => file.startsWith('src/cli/')),
-    'at least one src/cli file must be in the sweep domain',
-  );
+  // 域成员断言沿 --coverage --file 可解析承载（不钉计数——各批迁移推进后计数会归零掉表：
+  // 批D 起 providers.ts 等清零，P5 批B 起 src/cli 同款清零）：resolveSweepFile 对域外文件
+  // exit 1，status 0 即 src/cli 树仍在显式清单域内。
+  const cli = spawn(['--coverage', '--file', 'src/cli/commands/i18n.ts']);
+  assert.equal(cli.status, 0, `src/cli files must resolve in the sweep domain${cli.stderr}`);
   // 域成员断言沿 --coverage --file 逐枚举文件可解析承载（不钉计数——各批迁移推进后枚举文件计数
-  // 会归零掉表，批G 起 src-root 九文件已清零掉表；批D src/cli 同款先例，域覆盖意图不变）：
+  // 会归零掉表，批G 起 src-root 九文件已清零掉表；域覆盖意图不变）：
   // resolveSweepFile 对任一域外文件 exit 1，全量 status 0 即 11 个枚举文件仍在显式清单域内
   const cov = spawn(['--coverage', ...SRC_ROOT_SWEEP_FILES.flatMap((f) => ['--file', f])]);
   assert.equal(cov.status, 0, `all enumerated src-root files must resolve in the sweep domain${cov.stderr}`);
