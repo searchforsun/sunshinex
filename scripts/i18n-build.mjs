@@ -335,8 +335,20 @@ function buildArtifacts(defs, locales) {
 function collectReferencedKeys(keys) {
   const keySet = new Set(keys);
   const refs = new Set();
-  // 调用点 key 语法与 KEY_RE 同源（define.ts 纪律：扫描/校验面须与本语法同源，段内允许驼峰与连字子段）
-  const REF_RE = /(?:\bmsg|\bdescribe)\s*\(\s*['"]([a-z][a-z0-9]*(?:\.[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*){2,})['"]/g;
+  // 调用点 key 语法与 KEY_RE 同源（define.ts 纪律：扫描/校验面须与本语法同源，段内允许驼峰与连字子段）；
+  // callee 面=具名导入 msg 的本地名全集（`msg as x` 别名如 serve 域 cmsg 须收编——别名漏收即活键误判 unused）
+  const KEY_SRC = '([a-z][a-z0-9]*(?:\\.[a-z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*){2,})';
+  const IMPORT_RE = /import\s*\{([^}]+)\}\s*from\s*['"][^'"]*['"]/g;
+  const refRegexOf = (src) => {
+    const callees = new Set(['msg', 'describe']);
+    for (const m of src.matchAll(IMPORT_RE)) {
+      for (const part of m[1].split(',')) {
+        const a = part.trim().match(/^msg(?:\s+as\s+(\w+))?$/);
+        if (a) callees.add(a[1] ?? 'msg');
+      }
+    }
+    return new RegExp(`\\b(?:${[...callees].join('|')})\\s*\\(\\s*['"]${KEY_SRC}['"]`, 'g');
+  };
   const walkDir = (dir) => {
     if (!fs.existsSync(dir)) return;
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -345,7 +357,7 @@ function collectReferencedKeys(keys) {
       if (ent.isDirectory()) walkDir(p);
       else if (/\.(ts|tsx)$/.test(ent.name) && !/\.test\.(ts|tsx)$/.test(ent.name)) {
         const src = fs.readFileSync(p, 'utf8');
-        for (const m of src.matchAll(REF_RE)) {
+        for (const m of src.matchAll(refRegexOf(src))) {
           if (keySet.has(m[1])) refs.add(m[1]);
         }
       }
