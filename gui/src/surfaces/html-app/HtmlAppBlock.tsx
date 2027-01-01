@@ -126,18 +126,20 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
             ✕
           </button>
         </span>
-        <div
-          className="sx-html-app-lightbox-pan"
-          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
-        >
-          <HtmlAppHost
-            key={reloadKey}
-            html={html}
-            draft={draft}
-            conn={conn}
-            onSubmitMessage={onSubmitMessage}
-            fill
-          />
+        <div className="sx-html-app-lightbox-content">
+          <div
+            className="sx-html-app-lightbox-pan"
+            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
+          >
+            <HtmlAppHost
+              key={reloadKey}
+              html={html}
+              draft={draft}
+              conn={conn}
+              onSubmitMessage={onSubmitMessage}
+              fill
+            />
+          </div>
         </div>
       </div>
     </div>,
