@@ -16,7 +16,7 @@ import type { SearchAction } from '../search-actions';
 
 /** 分类过滤(搜索框下常驻:内容类型 + 设置项 + 操作,全 App 可搜) */
 
-/** BiText 呈现取词(词库外数据契约——settings-search 索引对的当前语言面;词库键一律走 msg) */
+/** BiText 呈现取词(P5 批F 数据契约豁免，spec §5.3 第 7 项：词库派生 BiText 对的当前语言面——settings-search 索引消费;词库键一律走 msg) */
 const pickBi = (en: string, zh: string): string => (getLanguage() === 'zh' ? zh : en);
 /** 搜索动作双语匹配面(entryTexts 直读注册表,en+zh+键位提示全进索引,语言无关检索) */
 const actionTextsOf = (a: SearchAction): string => {
@@ -222,7 +222,7 @@ export function ProjectSearch(props: ProjectSearchProps): JSX.Element {
             { id: 'project', label: msg('project.select.menuLabel') },
             { id: 'session', label: msg('sidebar.section.sessions') },
             { id: 'sunx', label: msg('sidebar.section.sunx') },
-            ...(onOpenArtifact !== undefined ? [{ id: 'artifact', label: pickBi('Artifacts', '产物') }] : []),
+            ...(onOpenArtifact !== undefined ? [{ id: 'artifact', label: msg('tabs.registry.artifacts') }] : []),
             ...(onOpenSchedule !== undefined ? [{ id: 'schedule', label: msg('sidebar.search.catScheduled') }] : []),
             ...(onOpenSettingsItem !== undefined ? [{ id: 'settings', label: msg('shell.tray.settings') }] : []),
             ...(searchActions.length > 0 ? [{ id: 'action', label: msg('sidebar.search.catActions') }] : []),

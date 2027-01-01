@@ -243,6 +243,7 @@ function CodeThemeRow(): JSX.Element {
   const id = readCodeTheme(mode);
   const theme = codeThemeOf(mode, id);
   const tks = theme.tokens;
+  // P5 批F 豁免（数据契约，spec §5.3 第 7 项）：主题名为词库派生 BiText 对（entryTexts 成对读取，含跨极性后缀拼接），按当前语言取面非文案分支
   return (
     <div className="sx-setting-row sx-theme-preview-row" data-setting-key="codetheme">
       <div className="sx-theme-head">
@@ -396,6 +397,7 @@ function SpinnerRow(): JSX.Element {
       </div>
       <div className="sx-spinner-tiles" role="group" aria-label="Running indicator">
         {SPINNER_PRESETS.map((p) => {
+          // P5 批F 豁免（数据契约，spec §5.3 第 7 项）：预设名为词库派生 BiText 对（entryTexts 成对读取），按当前语言取面非文案分支
           const name = getLanguage() === 'zh' ? p.name.zh : p.name.en;
           const active = pref === p.id;
           return (

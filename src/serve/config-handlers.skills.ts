@@ -37,6 +37,7 @@ export function handleSunxTemplatesGet(io: ConfigHandlerIo, req: http.IncomingMe
   const url = urlOf(req);
   const rootParam = url.searchParams.get('root');
   const root = rootParam !== null && rootParam.length > 0 ? effectiveProjectRoot(rootParam) : null;
+  // P5 批F 豁免（数据面参数，spec §5.3 第 7 项）：lang 选择返回模板的哪种语言字段（name/description/charter），非显示文案分支
   const lang = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
   const listing = listSunxTemplates(root, undefined, lang);
   io.send(res, 200, {

@@ -55,7 +55,7 @@ interface PromptsPaneProps {
 }
 
 /** 槽位标题键映射（PROMPT_SLOTS 闭集七员,id 同源 harness/prompts/registry;标题唯一来源为
- *  词库 prompt.slot.<id>.title——注册表经 entryTexts 成对读取，wire 的 titleEn/titleZh 为未知 id 的英文回落面） */
+ *  词库 prompt.slot.<id>.title——注册表经 entryTexts 成对读取，wire 的 titleEn/titleZh 为未知 id 的双语回落面） */
 const SLOT_TITLES: Record<string, MessageKey> = {
   'memory-extraction': 'prompt.slot.memory-extraction.title',
   'memory-consolidation': 'prompt.slot.memory-consolidation.title',
@@ -66,7 +66,7 @@ const SLOT_TITLES: Record<string, MessageKey> = {
   'sunx-strategy': 'prompt.slot.sunx-strategy.title',
 };
 
-/** 槽位标题渲染单点:注册表成员=词库键(双语),未知 id(未来 daemon 新槽)=wire 双语标题回落 */
+/** 槽位标题渲染单点:注册表成员=词库键(双语),未知 id(未来 daemon 新槽)=wire 双语标题回落（P5 批F 豁免：wire 回落） */
 const titleOf = (row: PromptSlotRow): string => {
   const key = SLOT_TITLES[row.id];
   return key !== undefined ? msg(key) : getLanguage() === 'zh' ? row.titleZh : row.titleEn;
