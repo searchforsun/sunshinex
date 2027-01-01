@@ -1999,7 +1999,7 @@ const en = {
   'sidebar.search.loadingArtifacts': 'Loading artifacts...',
   'sidebar.search.loadingSchedules': 'Loading scheduled tasks...',
   'sidebar.search.loadingSessions': 'Loading sessions...',
-  'sidebar.search.loadingSunx': 'Loading Sunx sessions…',
+  'sidebar.search.loadingSunx': 'Loading Sunx sessions...',
   'sidebar.search.noActions': 'No matching actions',
   'sidebar.search.noProjects': 'No matching projects',
   'sidebar.search.noSchedules': 'No matching scheduled tasks',

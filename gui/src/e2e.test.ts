@@ -363,10 +363,11 @@ function seedWorkspace(root: string, userText: string): string {
 
 /** G14.38:右栏缺省折叠——面板外跳转前先展开(钮在 Chat 顶栏;已展开则空转) */
 async function expandPanel(): Promise<void> {
-  // 右栏缺席才点右上窗控簇 [|] 钮(toggle side panel;全局唯一切换钮,点它=展开)
+  // 右栏缺席才点右上窗控簇 [|] 钮(toggle side panel;全局唯一切换钮,点它=展开);
+  // 并发负载下切换状态更新可迟于固定睡眠——改等侧栏 aside(.sx-sidebar)真正挂载
   if (document.querySelector('.sx-sidebar') === null) {
     fireEvent.click(screen.getByRole('button', { name: 'toggle side panel' }));
-    await new Promise((r) => setTimeout(r, 300));
+    await waitFor(() => expect(document.querySelector('.sx-sidebar')).not.toBeNull(), { timeout: 10_000 });
   }
 }
 
@@ -1215,13 +1216,13 @@ describe('G7 挂起中断线重连恢复:manual 越域 write 挂起(断线窗内
  * 经标签条切回任务标签消费(行文本 = 既有 Board 断言面)。
  * ============================================================ */
 
-/** 双语容忍正解(D37 家族):产品面 t() 化后,测试环境钉 en(setLanguage('en')),单语 zh 钉必脆
+/** 双语容忍正解(D37 家族):产品面双语化后,测试环境钉 en(setLanguage('en')),单语 zh 钉必脆
  *  ——可访问名/可见文案断言一律双语 regex,zh|en 任一渲染态都过;字面经 regex 元字符转义 */
 const bi = (en: string, zh: string): RegExp =>
   new RegExp(`^(?:${[en, zh].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 
 /** 标签条 title 寻位(TabStrip pill 的 title 属性 = tabEntry.title(params));registry 标题
- *  经 t() 双语化,标题断言传 bi() regex,文件名等字面 title 传 string 精确匹配 */
+ *  经词库双语化,标题断言传 bi() regex,文件名等字面 title 传 string 精确匹配 */
 const tabsByTitle = (container: HTMLElement, title: string | RegExp): Element[] =>
   Array.from(container.querySelectorAll('.sx-tab')).filter((el) => {
     const t = el.getAttribute('data-title') ?? '';
@@ -1286,7 +1287,7 @@ describe('G8a-T6 场景A(G8d-T6 重写;G14.27 零标签空态→菜单开任务�
       fireEvent.click(toolRowRe(`Write ${REL} `)!);
       const pathBtn = container.querySelector<HTMLButtonElement>('.tool-path');
       expect(pathBtn?.getAttribute('aria-label')).toBe(REL);
-      // 双语容忍正解(2026-10-27 技术债轮 K2:openDiffTitle t() 化,测试环境缺省 en);diff→改动 文案统一(2026-11-11)
+      // 双语容忍正解(2026-10-27 技术债轮 K2:openDiffTitle 词库化,测试环境缺省 en);diff→改动 文案统一(2026-11-11)
       expect(pathBtn?.getAttribute('data-tip')).toMatch(/^打开改动标签$|^Open changes tab$/); // 主通道标识(缺场回落面才示「在文件标签预览」)
       fireEvent.click(pathBtn!);
       await waitFor(() => expect(tabsByTitle(container, REL).length).toBe(1), { timeout: 5_000 });
@@ -1311,7 +1312,7 @@ describe('G8a-T6 场景A(G8d-T6 重写;G14.27 零标签空态→菜单开任务�
 
       // —— 文件标签面(2026-10-27 目录树入左菜单):左菜单树文件行开档 → files-view 载磁盘
       //    现文件;目录树非页签(dirview 常驻左菜单),文件标签开且活动 ——
-      fireEvent.click(screen.getByRole('button', { name: /^open directory / }));
+      fireEvent.click(await screen.findByRole('button', { name: /^open directory / }, { timeout: 10_000 }));
       await waitFor(() => expect(container.querySelector('.sx-dirview .sx-tree')).not.toBeNull(), { timeout: 5_000 });
       const fileRow = await waitFor(
         () => {
@@ -1428,7 +1429,7 @@ describe('G8b 场景①:目录树开文件——fixture dirA/fileA.ts → 左菜
 
       // —— 目录树入左菜单(2026-10-27):组行目录钮开左菜单 dirview → 根行 dirA 在场 ——
       await expandPanel();
-      fireEvent.click(screen.getByRole('button', { name: /^open directory / }));
+      fireEvent.click(await screen.findByRole('button', { name: /^open directory / }, { timeout: 10_000 }));
       await waitFor(() => expect(container.querySelector('.sx-dirview .sx-tree')).not.toBeNull(), { timeout: 5_000 }); // 树容器在场
       const dirRow = await screen.findByRole('button', { name: 'dirA' }, { timeout: 5_000 }); // 根层目录行
       expect(dirRow.className).toContain('sx-tree-dir');

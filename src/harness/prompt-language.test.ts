@@ -10,8 +10,8 @@ const CJK = /[\u4e00-\u9fff]/;
 
 /**
  * 按批次登记「提示词与链的产出面」文件。
- * 判据（CLAUDE.md §15）：非 `t()` 包裹的中文即泄漏——写链/进模型必须英文；
- * 写死的上屏回执须显式包 t()（包了即放行，这正是「死的用户显示」的标记）。
+ * 判据（AGENTS.md §14）：提示词与链产出面中文字面量零出现（`i18n-exempt` 行豁免）——
+ * 写链/进模型必须英文单语；用户可见回执经词库渲染，源内不残留中文回执字面量。
  */
 const SCOPES: Record<string, string[]> = {
   B1: [
@@ -69,12 +69,11 @@ const SCOPES: Record<string, string[]> = {
 };
 
 /**
- * 找出「非 t() 包裹」的中文字符串字面量。
+ * 找出提示词/链产出面源内的中文字符串字面量（`i18n-exempt` 所在行按行豁免）。
  *
  * 取 TS 编译器 API 的真 AST，而非手写词法扫描：注释与正则字面量天然不误伤
  * （手写引号状态机在正则字面量内含引号时会失同步，把后续中文注释误判为字符串，
  * 见 `tools/websearch.ts` 的正则 `class="result__a"`），行号取自行列信息、逐字面量精确。
- * 包裹判定：沿 parent 链上溯到最近一层 CallExpression，其表达式为标识符 `t` 即放行。
  */
 export function leaks(rel: string): { line: number; text: string }[] {
   const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -84,16 +83,6 @@ export function leaks(rel: string): { line: number; text: string }[] {
 
   const posLine = (pos: number): number => sf.getLineAndCharacterOfPosition(pos).line;
   const exemptAt = (pos: number): boolean => (lines[posLine(pos)] ?? '').includes('i18n-exempt');
-  /** 最近一层 CallExpression 是否 `t(...)`；越过语句边界即视为未包裹 */
-  const wrappedByT = (node: ts.Node): boolean => {
-    let p: ts.Node | undefined = node.parent;
-    while (p !== undefined) {
-      if (ts.isCallExpression(p)) return ts.isIdentifier(p.expression) && p.expression.text === 't';
-      if (ts.isStatement(p) || ts.isSourceFile(p)) return false;
-      p = p.parent;
-    }
-    return false;
-  };
 
   const found: { line: number; text: string }[] = [];
   const record = (pos: number, text: string): void => {
@@ -102,11 +91,11 @@ export function leaks(rel: string): { line: number; text: string }[] {
 
   const visit = (node: ts.Node): void => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      if (!wrappedByT(node)) record(node.getStart(sf), node.text);
+      record(node.getStart(sf), node.text);
     } else if (ts.isTemplateExpression(node)) {
       // 模板字面量按整节点计一条；插值表达式内部由子节点各自处理
       const text = [node.head.text, ...node.templateSpans.map((s) => s.literal.text)].join('');
-      if (!wrappedByT(node)) record(node.getStart(sf), text);
+      record(node.getStart(sf), text);
     }
     ts.forEachChild(node, visit);
   };
@@ -115,19 +104,19 @@ export function leaks(rel: string): { line: number; text: string }[] {
 }
 
 for (const [batch, files] of Object.entries(SCOPES)) {
-  test(`prompt-language ${batch}：非 t() 包裹的中文零泄漏`, () => {
+  test(`prompt-language ${batch}：提示词与链产出面中文字面量零出现`, () => {
     const hits = files.flatMap((f) => leaks(f).map((h) => `${f}:${h.line}  ${h.text}`));
-    assert.deepEqual(hits, [], `以下串进模型或进链却带中文，须按 R1/R3 改英文（用户回执改 t() 双语）：\n${hits.join('\n')}`);
+    assert.deepEqual(hits, [], `以下串进模型或进链却带中文，须按 R1/R3 改英文（用户回执经词库 msg 双语）：\n${hits.join('\n')}`);
   });
 }
 
 /**
  * 回执双语钉子（B-1 核心防线，与 graph/receipts.i18n.test.ts 的运行时钉子互补）：
  * 这些串原为「写死的字面量、零写链、只上屏」的**死用户显示**，P4c 批G 已按值逐字迁入词库
- * （graph.gate.* / graph.collect.*）——轮换理由：钉面（引擎源内 t() 包裹的中文回执字面量）
- * 合法掉表，zh 形态的权威居所随之移至 locales/zh.ts（词库双语覆盖由 messages.coverage.test
+ * （graph.gate.* / graph.collect.*）——轮换理由：钉面（引擎源内中文回执字面量）合法掉表，
+ * zh 形态的权威居所随之移至 locales/zh.ts（词库双语覆盖由 messages.coverage.test
  * 机械强制），zh 运行时渲染由 graph/receipts.i18n.test 钉面。本钉子改为：zh 形态必须在词库
- * 在场（不得整体英文化），且引擎源不再残留未包裹的中文回执字面量（防回填绕过词库）。
+ * 在场（不得整体英文化），且引擎源不再残留中文回执字面量（防回填绕过词库）。
  */
 test('回执双语钉子：gate/引擎汇总的中文回执 zh 形态在词库在场（批G 迁词库后的居所轮换）', () => {
   const receipts: Array<[string, string]> = [
@@ -145,7 +134,7 @@ test('回执双语钉子：gate/引擎汇总的中文回执 zh 形态在词库�
   for (const file of ['src/graph/nodes.ts', 'src/graph/engine.ts']) {
     const leaked = leaks(file).map((h) => h.text).join('\n');
     for (const [, zh] of receipts) {
-      assert.ok(!leaked.includes(zh), `${file} 不应残留未包裹的中文回执「${zh}」（已迁词库，防回填绕过）`);
+      assert.ok(!leaked.includes(zh), `${file} 不应残留中文回执「${zh}」（已迁词库，防回填绕过）`);
     }
   }
 });
@@ -153,9 +142,10 @@ test('回执双语钉子：gate/引擎汇总的中文回执 zh 形态在词库�
 /**
  * 写链面钉子（B5）：`appendChain(...)` / `appendInstructionLine(...)` 写入会话链的字面量恒**英文单语**。
  *
- * 为什么不能只靠 `leaks()`：`leaks()` 判据是「有没有被 `t()` 包裹」，而链行**即使包了 `t()` 也照样进模型**
- * （历史缺陷：`session.ts` 的当前指令链行误用 `t()`，zh 下把中文写进链）。写链面的判据因此是
- * 「写链调用点的字面量有没有中文」，与是否包 `t()` 无关（CLAUDE.md §15：分界看有无写链）。
+ * 为什么不能只靠 `leaks()`：`leaks()` 扫文件内全部非豁免中文字面量，而写链面的判据更窄且更硬——
+ * 「写链调用点的字面量有没有中文」：链行进模型，即使字面量经词库 msg 渲染（zh 值即中文）也照样进模型
+ * （历史缺陷：`session.ts` 的当前指令链行曾误用旧双语调用，zh 下把中文写进链）。写链必须英文单语
+ * （CLAUDE.md §15：分界看有无写链）。
  */
 export function chainLiteralLeaks(rel: string): { line: number; text: string }[] {
   const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -197,5 +187,5 @@ export function chainLiteralLeaks(rel: string): { line: number; text: string }[]
 test('写链面零中文钉子：appendChain/appendInstructionLine 的字面量恒英文单语', () => {
   // D17 拆分后写链面散在 session 与各拆分件——与 B5 同清单扫描（新拆分件随拆分登记，防扫描面漂移）
   const hits = SCOPES.B5.flatMap((rel) => chainLiteralLeaks(rel).map((h) => `${rel}:${h.line}  ${h.text}`));
-  assert.deepEqual(hits, [], `写链行含中文（链行即使包 t() 也进模型，必须英文单语）：\n${hits.join('\n')}`);
+  assert.deepEqual(hits, [], `写链行含中文（写链调用点字面量恒进模型，经词库渲染的 zh 值亦然，必须英文单语）：\n${hits.join('\n')}`);
 });

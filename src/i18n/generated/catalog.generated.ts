@@ -1914,7 +1914,7 @@ const INDEX_CHUNK_2: readonly QueryIndexEntry[] = [
   {"key":"sidebar.search.loadingArtifacts","params":{},"surface":"notice","text":{"en":"Loading artifacts...","zh":"正在加载产物..."},"description":{}},
   {"key":"sidebar.search.loadingSchedules","params":{},"surface":"notice","text":{"en":"Loading scheduled tasks...","zh":"正在加载定时任务..."},"description":{}},
   {"key":"sidebar.search.loadingSessions","params":{},"surface":"notice","text":{"en":"Loading sessions...","zh":"正在加载会话..."},"description":{}},
-  {"key":"sidebar.search.loadingSunx","params":{},"surface":"notice","text":{"en":"Loading Sunx sessions…","zh":"正在加载 Sunx…"},"description":{}},
+  {"key":"sidebar.search.loadingSunx","params":{},"surface":"notice","text":{"en":"Loading Sunx sessions...","zh":"正在加载 Sunx..."},"description":{}},
   {"key":"sidebar.search.noActions","params":{},"surface":"notice","text":{"en":"No matching actions","zh":"无匹配操作"},"description":{}},
   {"key":"sidebar.search.noProjects","params":{},"surface":"notice","text":{"en":"No matching projects","zh":"无匹配项目"},"description":{}},
   {"key":"sidebar.search.noSchedules","params":{},"surface":"notice","text":{"en":"No matching scheduled tasks","zh":"无匹配定时任务"},"description":{}},

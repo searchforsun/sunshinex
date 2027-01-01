@@ -1987,7 +1987,7 @@ const zh = {
   'sidebar.search.loadingArtifacts': '正在加载产物...',
   'sidebar.search.loadingSchedules': '正在加载定时任务...',
   'sidebar.search.loadingSessions': '正在加载会话...',
-  'sidebar.search.loadingSunx': '正在加载 Sunx…',
+  'sidebar.search.loadingSunx': '正在加载 Sunx...',
   'sidebar.search.noActions': '无匹配操作',
   'sidebar.search.noProjects': '无匹配项目',
   'sidebar.search.noSchedules': '无匹配定时任务',

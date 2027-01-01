@@ -23,7 +23,7 @@
  * pairs === covered + exempt + uncovered.length；summary 同构并带同名总量字段。
  * --check / --coverage 支持临时 manifest 副本经 --manifest 注入（测试与批内预演用）。
  *
- * 终态核算（P4d 终态，Task 11 收口）：sweep 域真实 t() 调用归零，残余位点全为注释/模板串
+ * 终态核算（P4d 终态，Task 11 收口）：sweep 域内联双语调用位点归零，残余位点全为注释/模板串
  * 伪影；--coverage 可提取静态字面量对归零（summary.pairs === 0，covered 桶自然空转）。
  * settings-search 10 对已随批C 键化迁入词库（消表）。
  * 本守卫终态职责=位点清零钉守 + exempt 面清单 + --check 守卫①禁词上屏/②gui 裸字面量单入口。
@@ -113,7 +113,7 @@ test('--sites: no blanket src/ walk — keys stay inside the three trees or the 
   assert.ok(!('src/i18n/index.ts' in sites), 'src/i18n/index.ts must stay out of the sweep domain');
 });
 
-test('--check: committed sweep manifest equals measured sweep-domain t() sites', () => {
+test('--check: committed sweep manifest equals measured sweep-domain `t(` scan sites', () => {
   const r = spawn(['--check']);
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   assert.equal(r.stderr, '');
@@ -126,7 +126,7 @@ test('--coverage: per-file value-fidelity report parses with summary structure',
   const report = JSON.parse(r.stdout ?? '{}') as CoverageReport;
   assert.equal(Object.keys(report.files).length, report.summary.files);
   assert.equal(report.summary.pairs, report.summary.covered + report.summary.exempt + report.summary.uncovered);
-  // P4d 终态：sweep 域真实 t() 调用归零，残余位点全为注释/模板串伪影，
+  // P4d 终态：sweep 域内联双语调用位点归零，残余位点全为注释/模板串伪影，
   // 可提取静态字面量对归零（summary.pairs === 0）。
   assert.equal(report.summary.pairs, 0);
   for (const [file, entry] of Object.entries(report.files)) {
@@ -156,9 +156,9 @@ test('--check: tampered manifest count goes red with a diff-style line', () => {
   }
 });
 
-test('--coverage: --file reports terminal zero-pair state after residual t() cleanup', () => {
+test('--coverage: --file reports terminal zero-pair state after static UI pair cleanup', () => {
   // fixture 轮换链终点：批14 window-shell.tsx → P4c 批G settings-search.ts → P4d 批C QueuePanel.tsx
-  // → P4d 批H QueuePanel 迁净（真实 t() 清零，sweep 域可提取字面量对归零）：文件级 exempt 桶已无
+  // → P4d 批H QueuePanel 迁净（内联双语调用清零，sweep 域可提取字面量对归零）：文件级 exempt 桶已无
   // 可承载命中对，fixture 退场转钉终态；manifest.exempt 的 schema 守卫由下一条 --check 用例承接。
   const copy = tempManifest((m) => {
     m.exempt['src/tui/components/QueuePanel.tsx'] = 'fix-round test exemption';

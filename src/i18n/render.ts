@@ -27,9 +27,13 @@ export function userNotice(
  *  sidecar.params 为 wire 形态（string|number 记录），编译期参数校验在 userNotice 铸造侧由 MessageKey 键入承担 */
 type WireMsgFn = (key: MessageKey, params?: Readonly<Record<string, string | number>>) => string;
 
+/** sidecar 的 key 是否已登记词库：显式可解析判定（渲染器解析序与命令面旁车命中共用单点） */
+export function noticeKeyResolvable(i18n: I18nSidecar | undefined): i18n is I18nSidecar {
+  return i18n !== undefined && Object.prototype.hasOwnProperty.call(MESSAGES, i18n.key);
+}
+
 export function renderNoticeText(text: string, i18n: I18nSidecar | undefined): string {
-  if (i18n === undefined) return text;
-  if (!Object.prototype.hasOwnProperty.call(MESSAGES, i18n.key)) return text;
+  if (!noticeKeyResolvable(i18n)) return text;
   return (msg as WireMsgFn)(i18n.key as MessageKey, i18n.params);
 }
 

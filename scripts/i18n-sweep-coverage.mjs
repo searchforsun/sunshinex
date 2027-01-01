@@ -110,7 +110,7 @@ function literalText(node) {
   return undefined;
 }
 
-/** Extract static UI pairs from a source file: `{ en: '...', zh: '...' }` literals (the legacy `t(en, zh)` call scan arm remains for --pairs semantics after the P5 t-bridge retirement). */
+/** Extract static UI pairs from a source file: `{ en: '...', zh: '...' }` literal object pairs. */
 function scanFile(file) {
   const source = fs.readFileSync(file, 'utf8');
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -119,9 +119,6 @@ function scanFile(file) {
     if (en !== undefined && zh !== undefined && en !== '' && zh !== '') pairs.push({ en, zh });
   };
   const visit = (node) => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 't' && node.arguments.length >= 2) {
-      add(literalText(node.arguments[0]), literalText(node.arguments[1]));
-    }
     if (ts.isObjectLiteralExpression(node)) {
       let en;
       let zh;
