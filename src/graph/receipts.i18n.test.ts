@@ -21,7 +21,7 @@ import { ScriptedAdapter } from '../model/adapter';
 
 /**
  * 双语钉子（B3 核心防线）：gate/引擎汇总/流水线 gate/loop 终态等「写死的字面量、零写链、只上屏」回执属**死的用户显示**，
- * 由 `t(en, zh)` 包裹——zh 下必须仍呈中文；被误英文化即本用例红。
+ * 经词库 `msg(key)` 渲染（P5 t 桥退役后单一入口）——zh 下必须仍呈中文；被误英文化即本用例红。
  * 写链面（loop 判据 prompt、deficit 行、结论行）不在本用例范围：它们是英文单语。
  */
 

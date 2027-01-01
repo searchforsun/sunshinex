@@ -110,7 +110,7 @@ function literalText(node) {
   return undefined;
 }
 
-/** Extract static UI pairs from a source file: `t(en, zh)` calls and `{ en: '...', zh: '...' }` literals. */
+/** Extract static UI pairs from a source file: `{ en: '...', zh: '...' }` literals (the legacy `t(en, zh)` call scan arm remains for --pairs semantics after the P5 t-bridge retirement). */
 function scanFile(file) {
   const source = fs.readFileSync(file, 'utf8');
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);

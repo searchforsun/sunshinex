@@ -6,7 +6,7 @@
  * **禁止 src/ 泛走**：src/harness/prompts、src/serve、src/session 等是提示词/写链/daemon
  * 面（AGENTS.md §14，写链恒英文单语），绝不可进扫描域——域只经显式清单扩展，机检锚为
  * 「--sites 无泛走」测试。src/i18n/** 运行时面（index.ts、locales/messages/
- * generated 词库、validate/format/render/catalog/define/guards 助手）同在域外——定义/生成运行时，
+ * generated 词库、validate/format/render/catalog/define）同在域外——定义/生成运行时，
  * 非迁移面。
  *
  * sweep-manifest.json schema（JSON 不带注释，schema 唯一登记于此）：
