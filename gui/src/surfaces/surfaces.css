@@ -116,14 +116,15 @@
 /* 面板=浏览器窗式两段：上=工具条(操作钮右贴,拖拽把手),下=视口(页面 iframe,圆角裁剪);
    操作钮在页面外侧、不与页面重叠——圆弧由视口容器 overflow:hidden 裁出 */
 .sx-html-app-lightbox { position: fixed; inset: 0; z-index: 110; padding: 44px 14px 14px; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; animation: sx-fade-in var(--dur-basic) var(--ease-enter); }
-.sx-html-app-lightbox-body { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; background: var(--surface-code); border-radius: var(--radius-lg); box-shadow: var(--elev-prominent); animation: sx-zoom-in var(--dur-relaxed) var(--ease-enter); cursor: grab; }
-.sx-html-app-lightbox-body:active { cursor: grabbing; }
+/* 视口=原生滚动容器：放大后纵/横滚动条真实映射（pan 布局尺寸=视觉尺寸）；
+   缩放只作用于 pan→inner 两层（pan 布局×s、内容 1/s×transform 0 0 原点）——滚动范围恒等视觉 */
+.sx-html-app-lightbox-body { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; background: var(--surface-code); border-radius: var(--radius-lg); box-shadow: var(--elev-prominent); animation: sx-zoom-in var(--dur-relaxed) var(--ease-enter); }
 .sx-html-app-lightbox-actions { position: relative; z-index: 3; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 5px 10px; }
-/* 按钮规格=mermaid 灯箱工具钮（32px 触控站,14px 字）——缩小态页面缩放溢出也恒在内容之下 */
+/* 按钮规格=mermaid 灯箱工具钮（32px 触控站,14px 字） */
 .sx-html-app-lightbox-actions button { min-width: 32px; min-height: 32px; padding: 0 8px; font-size: calc(14px * var(--fz)); }
 .sx-html-app-lightbox-zoom { min-width: 44px; height: 30px; line-height: calc(30px * var(--fz)); text-align: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); user-select: none; font-variant-numeric: tabular-nums; }
-.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; position: relative; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); }
-/* transform 挂内层 pan（mermaid 同构）：外层视口保持未变换坐标系——缩放后的内容被视口
-   真实裁剪，绝不越界盖住工具条（transform 挂视口自身时裁剪区随缩放映射，溢出压钮） */
-.sx-html-app-lightbox-pan { position: absolute; inset: 0; transform-origin: center center; }
-.sx-html-app-lightbox-content .sx-html-app-host { height: 100%; }
+.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; position: relative; overflow: auto; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); }
+.sx-html-app-lightbox-pan { position: relative; overflow: hidden; }
+.sx-html-app-lightbox-inner { transform-origin: 0 0; }
+.sx-html-app-lightbox-inner .sx-html-app-host { height: 100%; }
+

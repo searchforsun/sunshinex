@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Code2, Copy, Eye, Loader2, Maximize2, Minus, Plus, RotateCw, Square } from 'lucide-react';
 import { msg } from '../../i18n';
@@ -13,12 +13,10 @@ const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 3;
 const ZOOM_STEP = 1.2;
 
-interface ZoomView { x: number; y: number; s: number }
-const ZOOM_RESET: ZoomView = { x: 0, y: 0, s: 1 };
-
-/** 放大预览灯箱（对齐 mermaid lightbox 交互面）：显示区域=全应用，内容绕指针滚轮缩放（0.25×–3×）、
- *  拖拽平移；浏览器式按钮=重新加载 / 缩小 / 比例 / 放大 / 复位 / 关闭。页面为独立宿主实例
- *  （fill 模式撑满灯箱，忽略行内自报高度），确认弹窗与发消息回对话在灯箱内照常工作。 */
+/** 放大预览灯箱（浏览器窗语义）：显示区域=全应用；缩放只改比例（0.25×–3×），不拖拽——
+ *  放大后由视口原生纵/横滚动条浏览，Ctrl/⌘+滚轮=浏览器默认缩放（绕指针锚定），无修饰滚轮=
+ *  原生滚动。缩放实现=pan 布局尺寸×s + 内容 1/s×transform（0 0 原点）：滚动范围恒等于
+ *  视觉尺寸，滚动条真实映射。按钮=重新读取 / 缩小 / 比例 / 放大 / 复位 / 关闭。 */
 function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
   html: string;
   draft: boolean;
@@ -26,64 +24,72 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
   onSubmitMessage?: (text: string) => Promise<void>;
   onClose: () => void;
 }): JSX.Element {
-  const [view, setView] = useState<ZoomView>(ZOOM_RESET);
+  const [zoom, setZoom] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const bodyRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{ px: number; py: number; vx: number; vy: number } | null>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  // 缩放锚点（指针/视口中心在视口坐标系的落点）：DOM 提交新 pan 尺寸后按「同页面点回锚」修滚动
+  const pendingAnchorRef = useRef<{ px: number; py: number; oldS: number } | null>(null);
 
-  // Esc 关闭；滚轮缩放绕指针（非被动监听——preventDefault 阻止页面滚动）
+  const applyZoom = (next: number, anchor: { px: number; py: number }): void => {
+    const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next));
+    if (clamped === zoomRef.current) return;
+    pendingAnchorRef.current = { ...anchor, oldS: zoomRef.current };
+    zoomRef.current = clamped;
+    setZoom(clamped);
+  };
+
+  useLayoutEffect(() => {
+    const pending = pendingAnchorRef.current;
+    const content = contentRef.current;
+    if (pending === null || content === null) return;
+    pendingAnchorRef.current = null;
+    const pageX = (content.scrollLeft + pending.px) / pending.oldS;
+    const pageY = (content.scrollTop + pending.py) / pending.oldS;
+    content.scrollLeft = Math.max(0, pageX * zoomRef.current - pending.px);
+    content.scrollTop = Math.max(0, pageY * zoomRef.current - pending.py);
+  }, [zoom]);
+
+  // Esc 关闭；Ctrl/⌘+滚轮=浏览器默认缩放（绕指针，非被动监听才可 preventDefault）；
+  // 无修饰滚轮不拦截=视口原生滚动
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onClose();
     };
     const onWheel = (e: WheelEvent): void => {
-      const body = bodyRef.current;
-      if (body === null || !body.contains(e.target as Node)) return;
+      const content = contentRef.current;
+      if (content === null || !content.contains(e.target as Node)) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
-      const rect = body.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      const cur = viewRef.current;
-      const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cur.s * (e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP)));
-      if (next === cur.s) return;
-      setView({ x: px - (px - cur.x) * (next / cur.s), y: py - (py - cur.y) * (next / cur.s), s: next });
-    };
-    const onMove = (e: MouseEvent): void => {
-      const drag = dragRef.current;
-      if (drag === null) return;
-      setView((v) => ({ ...v, x: drag.vx + (e.clientX - drag.px), y: drag.vy + (e.clientY - drag.py) }));
-    };
-    const onUp = (): void => {
-      dragRef.current = null;
+      const rect = content.getBoundingClientRect();
+      applyZoom(zoomRef.current * (e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP), {
+        px: e.clientX - rect.left,
+        py: e.clientY - rect.top,
+      });
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
     };
   }, [onClose]);
 
-  const zoomAt = (factor: number): void => {
-    const body = bodyRef.current;
-    const rect = body?.getBoundingClientRect();
-    const cx = rect !== undefined ? rect.width / 2 : 0;
-    const cy = rect !== undefined ? rect.height / 2 : 0;
-    const cur = viewRef.current;
-    const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cur.s * factor));
-    if (next === cur.s) return;
-    setView({ x: cx - (cx - cur.x) * (next / cur.s), y: cy - (cy - cur.y) * (next / cur.s), s: next });
+  const zoomAtCenter = (factor: number): void => {
+    const rect = contentRef.current?.getBoundingClientRect();
+    applyZoom(zoomRef.current * factor, {
+      px: rect !== undefined ? rect.width / 2 : 0,
+      py: rect !== undefined ? rect.height / 2 : 0,
+    });
   };
 
-  const startDrag = (e: React.MouseEvent): void => {
-    if ((e.target as HTMLElement).closest('iframe') !== null) return; // iframe 内交互留给页面
-    dragRef.current = { px: e.clientX, py: e.clientY, vx: viewRef.current.x, vy: viewRef.current.y };
+  const resetZoom = (): void => {
+    const rect = contentRef.current?.getBoundingClientRect();
+    applyZoom(1, {
+      px: rect !== undefined ? rect.width / 2 : 0,
+      py: rect !== undefined ? rect.height / 2 : 0,
+    });
   };
 
   return createPortal(
@@ -94,7 +100,6 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
         aria-modal="true"
         aria-label={msg('chat.htmlApp.zoom')}
         onClick={(e) => e.stopPropagation()}
-        onMouseDown={startDrag}
       >
         <span className="sx-html-app-lightbox-actions">
           <TipButton
@@ -107,38 +112,43 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
             tip={msg('chat.render.zoomOut')}
             label={msg('chat.render.zoomOut')}
             icon={<Minus size={16} strokeWidth={1.75} aria-hidden="true" />}
-            onClick={() => zoomAt(1 / ZOOM_STEP)}
+            onClick={() => zoomAtCenter(1 / ZOOM_STEP)}
           />
-          <span className="sx-html-app-lightbox-zoom">{Math.round(view.s * 100)}%</span>
+          <span className="sx-html-app-lightbox-zoom">{Math.round(zoom * 100)}%</span>
           <TipButton
             tip={msg('chat.render.zoomIn')}
             label={msg('chat.render.zoomIn')}
             icon={<Plus size={16} strokeWidth={1.75} aria-hidden="true" />}
-            onClick={() => zoomAt(ZOOM_STEP)}
+            onClick={() => zoomAtCenter(ZOOM_STEP)}
           />
           <TipButton
             tip={msg('chat.render.resetView')}
             label={msg('chat.render.resetView')}
             icon={<Square size={16} strokeWidth={1.75} aria-hidden="true" />}
-            onClick={() => setView(ZOOM_RESET)}
+            onClick={resetZoom}
           />
           <button type="button" className="sx-tip" aria-label={msg('common.action.close')} data-tip={msg('common.action.close')} onClick={onClose}>
             ✕
           </button>
         </span>
-        <div className="sx-html-app-lightbox-content">
+        <div className="sx-html-app-lightbox-content" ref={contentRef}>
           <div
             className="sx-html-app-lightbox-pan"
-            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
+            style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
           >
-            <HtmlAppHost
-              key={reloadKey}
-              html={html}
-              draft={draft}
-              conn={conn}
-              onSubmitMessage={onSubmitMessage}
-              fill
-            />
+            <div
+              className="sx-html-app-lightbox-inner"
+              style={{ width: `${100 / zoom}%`, height: `${100 / zoom}%`, transform: `scale(${zoom})` }}
+            >
+              <HtmlAppHost
+                key={reloadKey}
+                html={html}
+                draft={draft}
+                conn={conn}
+                onSubmitMessage={onSubmitMessage}
+                fill
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -148,7 +158,7 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
 }
 
 /** 动态 HTML 围栏块：操作行外置于卡面上方（与 md 表格操作行同模式——图标钮、不占页面、
- *  不入卡面破坏内容整体性）：草稿 spinner + 预览/源码切换 + 复制 + 放大预览，全图标；
+ *  不入卡面破坏内容整体性）：草稿 spinner + 放大预览 + 预览/源码切换 + 复制，全图标；
  *  源码视图走 CodeBlock bare（省略自带头栏——操作行已是唯一按钮面，不重复）。
  *  宿主回退态（超限/沙箱不可用/加载失败→错误条+源码）隐藏操作行——切源码/放大无对象，
  *  复制由回退源码自带的 chrome 承载，双排按钮冗余。 */
