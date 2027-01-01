@@ -19,7 +19,7 @@ src/
   slug.ts             # slug 折叠单点（ASCII 小写折叠）
   ids.ts              # 统一随机标识单点（2026-12-08 裁定「前缀_UUIDv4」——newId(prefix)/randomUuid，主仓+GUI 两侧共引；实体/nonce 全走此，密钥与名字类除外）
   idstamp.ts          # UTC 紧凑时间戳单点（images-cache 缓存文件名）
-  i18n/               # 产品语言库：语言状态+msg/describe 渲染入口+格式化辅助；messages/ 语义 key 定义 · locales/ 双语译文 · generated/ 构建产物（查询索引+壳 JSON，勿手改）· validate/format；迁移期保留 t(en, zh) 兼容桥（§14）
+  i18n/               # 产品语言库：语言状态+msg/describe 渲染入口+格式化辅助；messages/ 语义 key 定义 · locales/ 双语译文 · generated/ 构建产物（查询索引+壳 JSON，勿手改）· validate/format；外观双语单一入口 msg(key, params)（§14）
   images.ts           # 图片附件共享面（≤8 张/校验/钳制；serve+TUI+GUI 单源）
   warning-filter.ts   # node:sqlite ExperimentalWarning 定点过滤（入口首 import；拒全局静音）
   config.ts           # AGENTS.md 解析器
