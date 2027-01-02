@@ -33,7 +33,7 @@ function dispatchView(fake: FakeFrameWindow, nonce: string, envelope: unknown): 
   }));
 }
 
-async function mountHost(overrides: Partial<{ html: string; draft: boolean; conn?: Connection; onSubmitMessage?: (text: string) => Promise<void>; sandboxOriginOverride?: string; onZoomWheel?: (deltaY: number, x: number, y: number) => void }> = {}) {
+async function mountHost(overrides: Partial<{ html: string; draft: boolean; conn?: Connection; onSubmitMessage?: (text: string) => Promise<void>; sandboxOriginOverride?: string; onZoomWheel?: (deltaY: number, x: number, y: number) => void; fill?: boolean; zoom?: number }> = {}) {
   const props = {
     html: overrides.html ?? '<div id="app">hi</div>',
     draft: overrides.draft ?? false,
@@ -41,6 +41,8 @@ async function mountHost(overrides: Partial<{ html: string; draft: boolean; conn
     onSubmitMessage: overrides.onSubmitMessage ?? vi.fn(async () => {}),
     ...(overrides.sandboxOriginOverride !== undefined ? { sandboxOriginOverride: overrides.sandboxOriginOverride } : {}),
     ...(overrides.onZoomWheel !== undefined ? { onZoomWheel: overrides.onZoomWheel } : {}),
+    ...(overrides.fill !== undefined ? { fill: overrides.fill } : {}),
+    ...(overrides.zoom !== undefined ? { zoom: overrides.zoom } : {}),
   };
   const view = render(<HtmlAppHost {...props} />);
   await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull());
@@ -161,6 +163,17 @@ describe('HtmlAppHost bridge and confirmation', () => {
     await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('600px')); // 行内视口钳制 600
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'report-error', params: { message: 'boom' } });
     expect(await screen.findByText('Page reported an error: boom')).toBeDefined();
+  });
+
+  it('fill mode (lightbox): width 100% with viewport-fill minHeight, iframe fills host, page height unclamped', async () => {
+    const { view, fake, init } = await mountHost({ fill: true, zoom: 0.5 });
+    const host = view.container.querySelector('.sx-html-app-host') as HTMLElement;
+    expect(host.style.width).toBe('100%');
+    expect(host.style.minHeight).toBe('200%'); // 100%/zoom——zoom 乘算后恰满视口
+    expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('100%');
+    dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 9999 } });
+    await waitFor(() => expect(host.style.height).toBe('9999px')); // fill 不钳 600：页高于视口由灯箱容器出滚动条
+    expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('100%');
   });
 
   it('keeps the dialog open and shows an error when submission fails', async () => {

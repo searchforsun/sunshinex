@@ -130,11 +130,11 @@ export function autoCloseHtml(input: string): string {
    沙箱页画布色由页面自定（白底/暗底皆有），中性灰在两态画布上均可见；
    亮暗分叉配方在暗主题 app + 白底页（如预算页）下 thumb 与画布同白，滚动条不可见 */
 export const HTML_APP_SCROLLBAR_CSS = `::-webkit-scrollbar { width: 5px !important; height: 5px !important; }
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: rgba(127, 127, 127, 0.18) !important; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: rgba(127, 127, 127, 0.22) !important; }
 ::-webkit-scrollbar-track:vertical { margin-block: 10px !important; }
 ::-webkit-scrollbar-track:horizontal { margin-inline: 10px !important; }
-::-webkit-scrollbar-thumb { border-radius: 4px !important; border: 1px solid transparent !important; background-clip: padding-box !important; background-color: rgba(127, 127, 127, 0.55) !important; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(127, 127, 127, 0.75) !important; }`;
+::-webkit-scrollbar-thumb { border-radius: 4px !important; border: 1px solid transparent !important; background-clip: padding-box !important; background-color: rgba(127, 127, 127, 0.7) !important; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(127, 127, 127, 0.9) !important; }`;
 
 const HTML_APP_PRELUDE_JS = `(function(){
   'use strict';

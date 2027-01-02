@@ -22,7 +22,8 @@ interface HtmlAppHostProps {
   readonly sandboxOriginOverride?: string;
   /** 回退态上报（超限/沙箱不可用/加载失败→错误条+源码）：宿主据此隐藏外置操作行（切源码/复制/放大在回退态无意义且与回退源码 chrome 重复） */
   readonly onFallbackChange?: (fallback: boolean) => void;
-  /** 填充模式（放大预览灯箱用）：iframe 撑满容器 100%×100%，忽略页面自报高度——灯箱内自由缩放 */
+  /** 填充模式（放大预览灯箱用）：浏览器窗语义——宽恒 100%，高=页自报高（高于视口由灯箱容器出滚动条）；
+   *  minHeight=100%/zoom（zoom 乘算下折回视口高）让页画布在任意缩放恒铺满视口，页矮于视口时无空带 */
   readonly fill?: boolean;
   /** 灯箱缩放上报：Ctrl/⌘+滚轮事件落在 iframe 文档内（父层监听收不到），prelude 转发到此；
    *  (deltaY, x, y)=iframe 客户端坐标——灯箱换算视口锚点 */
@@ -222,7 +223,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
       className="sx-html-app-host"
       data-html-app-draft={draft ? '1' : '0'}
       style={fill
-        ? { width: '100%', height: `${Math.max(rawHeight, 120)}px`, zoom: zoomProp }
+        ? { width: '100%', height: `${Math.max(rawHeight, 120)}px`, minHeight: `${100 / zoomProp}%`, zoom: zoomProp }
         : { height: `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px` }}
     >
       {hostError !== '' && <div className="sx-html-app-error sx-html-app-inline-error" role="alert">{hostError}</div>}
@@ -239,7 +240,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
         referrerPolicy="no-referrer"
         src={`${origin}/sandbox-proxy.html`}
         style={fill
-          ? { height: `${Math.max(rawHeight, 120)}px` }
+          ? { height: '100%' }
           : { height: `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px` }}
         onLoad={onOuterLoad}
       />
