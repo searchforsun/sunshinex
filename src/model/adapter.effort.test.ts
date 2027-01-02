@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OpenAIAdapter, buildFallbackSequence, isUnsupportedEffortError, parseEffort } from './adapter';
+import { OpenAIAdapter, buildFallbackSequence, parseEffort } from './adapter';
+import { openaiProfile } from './wire.openai';
 
 /** mock fetch：按脚本逐次应答，并记录每次请求体 */
 function mockFetch(script: Array<{ status: number; body: unknown }>): { bodies: Array<Record<string, unknown>>; restore: () => void } {
@@ -50,11 +51,11 @@ test('parseEffort：七档合法归一，非法返回 undefined', () => {
 });
 
 test('isUnsupportedEffortError：只认 400/422 且消息指向 reasoning_effort 参数', () => {
-  assert.ok(isUnsupportedEffortError(new Error('OpenAI request failed: 400 {"error":{"message":"Unrecognized request argument: reasoning_effort"}}')));
-  assert.ok(isUnsupportedEffortError(new Error('OpenAI request failed: 422 {"error":{"message":"Unsupported parameter: reasoning_effort"}}')));
-  assert.ok(!isUnsupportedEffortError(new Error('OpenAI request failed: 500 {"error":{"message":"internal error"}}')));
-  assert.ok(!isUnsupportedEffortError(new Error('OpenAI request failed: 400 {"error":{"message":"context length exceeded"}}')));
-  assert.ok(!isUnsupportedEffortError(new Error('Model call timed out')));
+  assert.ok(openaiProfile.isUnsupportedEffortError(new Error('OpenAI request failed: 400 {"error":{"message":"Unrecognized request argument: reasoning_effort"}}')));
+  assert.ok(openaiProfile.isUnsupportedEffortError(new Error('OpenAI request failed: 422 {"error":{"message":"Unsupported parameter: reasoning_effort"}}')));
+  assert.ok(!openaiProfile.isUnsupportedEffortError(new Error('OpenAI request failed: 500 {"error":{"message":"internal error"}}')));
+  assert.ok(!openaiProfile.isUnsupportedEffortError(new Error('OpenAI request failed: 400 {"error":{"message":"context length exceeded"}}')));
+  assert.ok(!openaiProfile.isUnsupportedEffortError(new Error('Model call timed out')));
 });
 
 test('effort 穿参：显式档位随请求体下发（reasoning_effort 字段）', async () => {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as http from 'node:http';
 import * as net from 'node:net';
-import { toWireMessages } from './wire';
+import { toWireMessages } from './wire.openai';
 import { OpenAIAdapter } from './adapter';
 import type { ChatMessage } from '../types';
 

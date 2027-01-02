@@ -32,7 +32,8 @@ export interface ToolCallSpec {
 export type ChatMessage =
   | { role: 'system'; content: string }
   | { role: 'user'; content: string; images?: string[] }
-  | { role: 'assistant'; content: string | null; toolCalls?: ToolCallSpec[]; reasoning?: string }
+  /** reasoningSignature：anthropic thinking 签名载体（带工具轮 Anthropic 硬约束——缺签名 400）；旧协议 undefined 零穿参 */
+  | { role: 'assistant'; content: string | null; toolCalls?: ToolCallSpec[]; reasoning?: string; reasoningSignature?: string }
   | { role: 'tool'; content: string; toolCallId: string };
 
 /** 跨 Sunx 来源归属（send_sunx_messages 前缀携带）：
@@ -135,6 +136,8 @@ export interface ChatResult {
   content: string;
   toolCalls: ToolCallSpec[];
   reasoning?: string;
+  /** anthropic thinking 签名回传载体（续轮随 assistant 消息回传；旧协议恒 undefined 零穿参） */
+  reasoningSignature?: string;
 }
 
 /** 统一执行面上的工具描述 */
@@ -310,6 +313,9 @@ export type ModelTier = 'small' | 'medium' | 'large';
 
 /** 思考强度七档（OpenAI 兼容 reasoning_effort，请求级参数、不进提示词）：类型登记于 types.ts（新增共享类型须登记先例） */
 export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+/** wire 协议闭集（model/wire-profile resolveProfile 单点消费；providers protocol 键值域同此） */
+export type Protocol = 'openai' | 'anthropic' | 'google';
 
 /** 输出样式分叉（交互面级 run 常量，进稳定段）：terminal=TUI 文字面（围栏带语言标签、图示走 ASCII）；缺省=仅 Markdown 通用约定 */
 export type OutputStyle = 'terminal';

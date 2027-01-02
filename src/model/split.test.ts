@@ -2,9 +2,9 @@
  *  防 adapter.ts 原路径再导出遮蔽漂移（再导出面断线时此处先红，re-export 面由既有 adapter 系测试覆盖） */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EFFORT_ORDER, parseEffort, buildFallbackSequence, isUnsupportedEffortError } from './effort';
-import { extractUsage, extractPromptTokens, extractCacheTokens } from './usage';
-import { toWireMessages, toWireTools, parseChatResult } from './wire';
+import { EFFORT_ORDER, parseEffort, buildFallbackSequence } from './effort';
+import { extractUsage, extractPromptTokens, extractCacheTokens, toWireMessages, toWireTools, parseChatResult } from './wire.openai';
+import { openaiProfile } from './wire.openai';
 import { ModelRouter } from './router';
 import { StubAdapter } from './adapter';
 
@@ -13,8 +13,8 @@ test('effort.ts 直连：档序/解析/降级序列/不支持识别', () => {
   assert.equal(parseEffort(' HIGH '), 'high');
   assert.equal(parseEffort('bogus'), undefined);
   assert.deepEqual(buildFallbackSequence('high'), ['high', 'medium', 'low']);
-  assert.ok(isUnsupportedEffortError(new Error('OpenAI request failed: 422 Unsupported parameter: reasoning_effort')));
-  assert.ok(!isUnsupportedEffortError(new Error('OpenAI request failed: 500 internal error')));
+  assert.ok(openaiProfile.isUnsupportedEffortError(new Error('OpenAI request failed: 422 Unsupported parameter: reasoning_effort')));
+  assert.ok(!openaiProfile.isUnsupportedEffortError(new Error('OpenAI request failed: 500 internal error')));
 });
 
 test('usage.ts 直连：三提取器', () => {
