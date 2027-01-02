@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * arch-check：AGENTS.md 机械纪律门禁（R1–R6 静态扫描；锚点表=docs/agents/RULE-ANCHORS.md）
+ * arch-check：AGENTS.md 机械纪律门禁（R1–R7 静态扫描；锚点表=docs/agents/RULE-ANCHORS.md）
  * 零依赖 node 内置。用法：node scripts/arch-check.mjs [--root <dir>]（缺省仓库根）
  * 退出码 0=全部通过，1=存在违规。
  * 例外标注：违规行或其前 2 行内含 `arch-check-allow(<规则id>): <非空理由>` 即豁免该行；
@@ -73,6 +73,48 @@ for (const file of srcFiles()) {
       if (from.startsWith('src/cli/') && target.startsWith('src/tui/')) report();
     }
   });
+}
+
+// —— R7 目录级互引值边（TECH-DEBT 账本二 Q 行 pairwise 机械化）——
+// 判据域=src 顶层目录；src 根级共享中性叶/装配根（types/result/ids/paths/runtime 等）不参与互引；
+// 只计值边——type-only import（import type / export type 起，至 from '…' 行止，多行形态同判）不计，
+// 其清偿随所属域迁移（Q 行处置语义）；测试文件 *.test.ts 已全跳过。单向依赖边属合法分层，仅互引对上报。
+const dirOf = (p) => {
+  const m = /^src\/([^/]+)\//.exec(p);
+  return m ? m[1] : null;
+};
+const r7Edges = [];
+for (const file of srcFiles()) {
+  const fromDir = dirOf(rel(file));
+  if (!fromDir) continue;
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  const typeOnly = new Set();
+  let inType = false;
+  lines.forEach((line, i) => {
+    const t = line.trim();
+    if (/^(import|export)\s+type\b/.test(t)) inType = true;
+    if (inType) {
+      typeOnly.add(i);
+      if (/from\s+['"]/.test(t)) inType = false;
+    }
+  });
+  lines.forEach((line, i) => {
+    if (!isCodeLine(line) || typeOnly.has(i)) return;
+    for (const m of line.matchAll(IMPORT_RE)) {
+      const target = rel(path.resolve(path.dirname(file), m[1]));
+      const toDir = dirOf(target);
+      if (!toDir || toDir === fromDir) continue;
+      r7Edges.push({ fromDir, toDir, file, i, lines });
+    }
+  });
+}
+{
+  const directed = new Set(r7Edges.map((e) => `${e.fromDir}>${e.toDir}`));
+  for (const e of r7Edges) {
+    if (!directed.has(`${e.toDir}>${e.fromDir}`)) continue;
+    if (allowed(e.lines, e.i, 'R7')) continue;
+    violations.push(`${rel(e.file)}:${e.i + 1}  [R7] 目录级互引值边 src/${e.fromDir} ↔ src/${e.toDir}——两域单向分层依赖被反向值边击穿（AGENTS.md §4 / TECH-DEBT.md 账本二 Q 行 pairwise）`);
+  }
 }
 
 // —— R2 ID 方言（§4：一切 id 走 src/ids.ts newId(prefix)；ids.ts 本体豁免）——
@@ -170,4 +212,4 @@ if (violations.length > 0) {
   for (const v of violations) console.error(`  ${v}`);
   process.exit(1);
 }
-console.log(`arch-check: 0 违规（R1–R6 全过）`);
+console.log(`arch-check: 0 违规（R1–R7 全过）`);

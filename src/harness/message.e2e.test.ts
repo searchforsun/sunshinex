@@ -12,9 +12,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Harness } from './index';
-import { deriveTeammateRegistry } from '../taskboard/teammate-tools';
-import { makeSendMessageTool } from '../taskboard/message-tools';
-import { teammateSendTargets } from '../taskboard/teammate';
+import { deriveTeammateRegistry } from './teammate/teammate-tools';
+import { makeSendMessageTool } from './teammate/message-tools';
+import { teammateSendTargets } from './teammate/teammate';
 import type { ModelAdapter } from '../model/adapter';
 import type { ChatRequest, ChatResult, SessionEvent } from '../types';
 

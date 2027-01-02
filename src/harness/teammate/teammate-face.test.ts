@@ -4,10 +4,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { deriveTeammateRegistry } from './teammate-tools';
-import { RegisteredTool, ToolRegistry } from '../harness/tools';
-import { TaskBoard } from './board';
-import { TeamStore } from './store';
-import type { AskUserRequest, AskUserSeam } from '../types';
+import { RegisteredTool, ToolRegistry } from '../tools';
+import { TaskBoard } from '../../taskboard/board';
+import { TeamStore } from '../../taskboard/store';
+import type { AskUserRequest, AskUserSeam } from '../../types';
 
 /** teammate face 路由 ask（2026-11-15 sunx P2 Task 1，形态对齐 fork deriveChildRegistry/subagent.ask-route）：
  *  ask 接缝在场 → 注册路由版 ask_question（askedBy={label:成员名, taskId:板任务 id} 归因直通主对话挂起卡）；

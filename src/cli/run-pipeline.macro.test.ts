@@ -9,7 +9,7 @@ import { templateToTaskSpecs } from '../graph/templates';
 import { TaskBoard } from '../taskboard/board';
 import { TeamStore } from '../taskboard/store';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from '../taskboard/team-registry';
-import type { TeamRegistry } from '../taskboard/teammate';
+import type { TeamRegistry } from '../harness/teammate/teammate';
 import type { BoardTask } from '../taskboard/model';
 import type { TaskRegistry } from '../harness/tasks';
 

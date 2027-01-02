@@ -11,7 +11,7 @@ import * as path from 'path';
 import { TaskBoard } from './board';
 import { TeamStore } from './store';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from './team-registry';
-import type { TeamRegistry } from './teammate';
+import type { TeamRegistry } from '../harness/teammate/teammate';
 import type { BoardTask } from './model';
 import { applyBoardEvent, emptyBoard, TaskBoardState } from './model';
 import { boardEventFrom } from './translate';

@@ -29,11 +29,12 @@
 | 段块展开态（简洁折叠体 + 聚合组）与行内展开态（工具行详情 / 思考全文 / 气泡展开 / 轮尾变更列表）跨虚拟窗重挂保持（`foldScope` / `row-view-memory` 会话作用域） | `gui/src/pages/chat/concise-fold.test.tsx`（重挂续态）+ `gui/src/pages/chat/row-view-memory.test.tsx` | 虚拟窗卸载滚出块会丢组件本地 state=前面展开某行滑动后自己折叠（与运行完成自动折叠无关） |
 | 虚拟窗高度模型计入块间 flex gap（8px；整段折叠 seg 占用 0），估算对齐默认视觉态（简洁折叠段 26 / 长用户气泡限高 279 / 隐藏段显式 0 生效） | `gui/src/pages/chat/transcript-units.test.ts`（估算/间距/折叠）+ `gui/src/pages/chat/collapsible-bubble.test.tsx`（气泡首帧限高） | 估算/DOM 差量在换界回钉时改 scrollTop=滚动条上下抖（实机运行中轮次附近、折叠用户气泡）；模型与真实占位一致后回钉量趋零 |
 | 滚动条滚动窗冻结高度基准（非贴底 thumb 按滚动起点 max 映射，静默后重校） | `gui/src/pages/chat/chat-scrollbar.test.tsx`（滚动窗冻结） | 流式/虚拟窗换界改 scrollHeight 时 thumb 位置随内容增减跳=运行中滚动条上下抖 |
-| R1 分层反向边（§4） | `scripts/arch-check.mjs` + `src/arch-check.test.ts` | TECH-DEBT Q 类 tui 边族自此脚本化；目录级互引仍归 TECH-DEBT 人工轮 |
+| R1 分层反向边（§4） | `scripts/arch-check.mjs` + `src/arch-check.test.ts` | TECH-DEBT Q 类 tui 边族自此脚本化；目录级互引见 R7 |
 | R2 ID 方言（§4） | 同上 | 前缀方言全表唯一登记见 src/ids.ts |
 | R3 提示词面动态源（§10） | 同上 | |
 | R4 spawn 平台约束（§13） | 同上 | |
 | R5 title= / 内联硬编码色值（GUI-STYLE 铁律 2/9） | 同上 | 图标尺寸归 icon-min.test，不双份 |
+| R7 目录级互引值边（Q 类 pairwise） | 同上 | 判据=src 顶层目录粒度值边 pairwise（A→B 与 B→A 并存即红）；type-only 边不计（随所属域迁移清零）；src 根级共享中性叶/装配根不参与；*.test.ts 全跳过 |
 | GUI 界面文案克制（GUI-STYLE 铁律 10） | 无法机检（判断性规则） | 人工评审；技术债登记见 docs/TECH-DEBT.md R 类 |
 | 现行豁免登记 | 6 处——R1×5（`cli/index.ts` 入口分发经 runTui 进 TUI、`cli/commands/selfcheck.ts` 冒烟消费 tui/selfcheck-smoke、`serve/commands.ts` 命令清单数据面居 tui/slash-commands、`serve/session-handlers.ts` restoreSession 三位点共用函数居 tui/session-snapshots（§10 钦定）、`session/journal.ts` type-only 留档残留（D80①））+ R5×1（`gui/src/pages/Files.tsx` 棋盘格 conic-gradient 渐变，2026-10-26 用户裁定视觉形态） | 豁免随收敛清退、登记册见各行 `arch-check-allow` 标注 |
 | §2 低频操作段 / §5 依赖台账 / §12 构建规范与铁律 / §3 全树 | `docs/agents/RELEASE-DEPLOY.md` / `docs/agents/DEPS-LEDGER.md` / `docs/agents/GUI-STYLE.md` / `docs/agents/REPO-MAP.md` | 正文只留指针，搬家零删减 |

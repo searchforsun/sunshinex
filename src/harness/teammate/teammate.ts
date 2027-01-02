@@ -3,26 +3,26 @@
  *  空则 claim,MemoryPipeline 闩形态)。板内任务只经 teammate 认领/指派执行;无活成员时任务留 pending。
  *  与 SubagentRunner 的分工:Runner 是主链按需 fork 的无状态单元;Teammate 是跨任务存续的有状态执行体,
  *  自有链(role 行 + 历次 task 行 + 每任务闭合行)即其记忆——每任务 Reactor 的 seed 经缺省 chainView() 取自 own chain。 */
-import type { SessionEvent, SessionKind } from '../types';
-import { maxTeammatesEnv, reactorMaxStepsEnv, subagentTokenCapEnv, teammateTaskTimeoutMsEnv } from '../config/termination-config';
-import { fail, ok, Result } from '../result';
+import type { SessionEvent, SessionKind } from '../../types';
+import { maxTeammatesEnv, reactorMaxStepsEnv, subagentTokenCapEnv, teammateTaskTimeoutMsEnv } from '../../config/termination-config';
+import { fail, ok, Result } from '../../result';
 
-/** 主会话专属收件名哨兵（ce2b96d8 lead→leader 改名单点）：定义在零依赖叶模块 ./leader(GUI 经
+/** 主会话专属收件名哨兵（ce2b96d8 lead→leader 改名单点）：定义在零依赖叶模块 taskboard/leader(GUI 经
  *  session/entry 引用,不得拖入本文件的 Node 依赖),此处再导出保持既有导入面 */
-import { LEADER_RECIPIENT } from './leader';
+import { LEADER_RECIPIENT } from '../../taskboard/leader';
 export { LEADER_RECIPIENT };
-import { Reactor, RunResult } from '../harness/reactor';
-import { ContextManager } from '../harness/context';
-import type { SafetyChain } from '../harness/security/chain';
-import type { ModelAdapter } from '../model/adapter';
-import type { ToolRegistry } from '../harness/tools';
-import type { TaskRegistry } from '../harness/tasks';
-import type { StorageAdapter } from '../storage/adapter';
-import type { Inbox } from './inbox';
-import type { InboxCursorStore } from './inbox-cursors';
-import { isUserAbort, type TaskBoard } from './board';
-import type { BoardTask } from './model';
-import type { ExternalAgentRunner, ExternalRunResult } from '../harness/external-agents/runner';
+import { Reactor, RunResult } from '../reactor';
+import { ContextManager } from '../context';
+import type { SafetyChain } from '../security/chain';
+import type { ModelAdapter } from '../../model/adapter';
+import type { ToolRegistry } from '../tools';
+import type { TaskRegistry } from '../tasks';
+import type { StorageAdapter } from '../../storage/adapter';
+import type { Inbox } from '../../taskboard/inbox';
+import type { InboxCursorStore } from '../../taskboard/inbox-cursors';
+import { isUserAbort, type TaskBoard } from '../../taskboard/board';
+import type { BoardTask } from '../../taskboard/model';
+import type { ExternalAgentRunner, ExternalRunResult } from '../external-agents/runner';
 
 /** 队伍缺省帽(8):主链上下文带宽是共享资源,teammate 转录都进
  *  同一条事件流;实际帽经环境变量 SUNSHINEX_MAX_TEAMMATES 可调(termination-config 单点解析) */

@@ -5,11 +5,11 @@
 // 发送方限流闸（智能体团队之间限流，逃生通道=主agent或当前子智能体）：
 // 仅拦 teammate→teammate 平级互发——teammate→leader（逃生=主 agent）与 leader→teammate（主 agent
 // 协调当前执行体）双向豁免,闸键=队:成员名（跨队同名不串账）。
-import { CodedToolError, RegisteredTool } from '../harness/tools';
-import type { Inbox } from './inbox';
+import { CodedToolError, RegisteredTool } from '../tools';
+import type { Inbox } from '../../taskboard/inbox';
 import { LEADER_RECIPIENT, type Teammate } from './teammate';
-import type { RateGuard } from '../rate-guard';
-import type { SessionEvent } from '../types';
+import type { RateGuard } from '../../rate-guard';
+import type { SessionEvent } from '../../types';
 
 /** text 上限(spec §5.5 消息体约束):超长违拒,不截断——发件方自查自改 */
 const MAX_TEXT = 4000;

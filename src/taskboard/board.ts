@@ -7,7 +7,7 @@ import {
   recoverOnLoad, TaskBoardState, TaskStatus, transitionError, transitionLegal,
 } from './model';
 import type { TeamStoreBackend } from './store';
-import type { TeamRegistry } from './teammate';
+import type { TeamRegistry } from '../harness/teammate/teammate';
 import type { AgentTeamRegistry } from './team-registry';
 
 const RESTART_RUNNING_NOTE = 'interrupted by restart (execution lost — recreate the task if needed)';

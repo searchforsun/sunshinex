@@ -21,7 +21,7 @@ pnpm cli        # CLI 执行面（内置自动构建，自动装载 settings.jso
 pnpm selfcheck  # 编译并运行全链路自检（dist 可启动性；shell/isolation 决议上屏）
 pnpm gui:build  # 构建 GUI 前端产物 dist-gui/
 pnpm test       # 主仓全量单测（清空编译 dist/ → node --test；测试数据钉仓内 .data-test）
-pnpm arch-check # 机械纪律门禁 R1–R6（判别力锚挂 pnpm test 链）
+pnpm arch-check # 机械纪律门禁 R1–R7（判别力锚挂 pnpm test 链）
 ```
 
 测试分层 / GUI 全量与 e2e / 桌面壳 / 真实模型 e2e / 长任务基准集 / 联调（serve 端口与 HTTP posture）/ 桌面端部署与重装 / 发版链：唯一登记 `docs/agents/RELEASE-DEPLOY.md`。GUI 验证手动门（gui-verify：up/doctor/drive/shot/down）唯一登记 `docs/VERIFY-GUI.md`。
@@ -141,4 +141,4 @@ CLAUDE.md            # 一行垫片（@AGENTS.md——兼容仅认 CLAUDE.md 的
 
 ## 15. 规则 ↔ 守卫锚点对照表
 
-完整对照表（含机械门禁 R1–R6、锚点与现行豁免登记）唯一登记 `docs/agents/RULE-ANCHORS.md`：改规则先查锚点、加守卫先登记该表；规则被脚本或测试锁死后，正文删除重复表述只留指针（/no-prose 纪律）。本文件上限 150 行（`scripts/arch-check.mjs` R6）；超出上限须把细节外迁对应 `docs/` 文档。
+完整对照表（含机械门禁 R1–R7、锚点与现行豁免登记）唯一登记 `docs/agents/RULE-ANCHORS.md`：改规则先查锚点、加守卫先登记该表；规则被脚本或测试锁死后，正文删除重复表述只留指针（/no-prose 纪律）。本文件上限 150 行（`scripts/arch-check.mjs` R6）；超出上限须把细节外迁对应 `docs/` 文档。

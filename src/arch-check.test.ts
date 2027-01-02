@@ -214,3 +214,82 @@ test('R5 例外标注 3 行外不豁免（窗口=违规行与前 2 行）', () =
     },
   );
 });
+
+test('R7 判别力锚: 目录级互引值边即红（旧形态本体=taskboard↔harness 反向值边族）', () => {
+  withFixture(
+    {
+      'src/a/x.ts': "import { b } from '../b/y';\nexport const ax = b;\n",
+      'src/b/y.ts': "import { ax } from '../a/x';\nexport const b = (): number => ax;\n",
+    },
+    (root) => {
+      const r = run(root);
+      assert.notEqual(r.status, 0);
+      assert.match(r.out, /\[R7\]/);
+    },
+  );
+});
+
+test('R7 单向依赖边绿（仅互引对上报，合法分层不咬）', () => {
+  withFixture(
+    {
+      'src/a/x.ts': "import { b } from '../b/y';\nexport const ax = b;\n",
+      'src/b/y.ts': 'export const b = 1;\n',
+    },
+    (root) => {
+      const r = run(root);
+      assert.equal(r.status, 0, `预期通过，实得输出：${r.out}`);
+    },
+  );
+});
+
+test('R7 判别力锚: type-only 互引不计（type 边随所属域迁移清零，Q 行处置语义）', () => {
+  withFixture(
+    {
+      'src/a/x.ts': "import type { BShape } from '../b/y';\nexport const ax = 1;\n",
+      'src/b/y.ts': "import type { AXShape } from '../a/x';\nexport const b = 1;\n",
+    },
+    (root) => {
+      const r = run(root);
+      assert.equal(r.status, 0, `预期通过，实得输出：${r.out}`);
+    },
+  );
+});
+
+test('R7 判别力锚: 多行 import type 互引不计（type 区段至 from 行止）', () => {
+  withFixture(
+    {
+      'src/a/x.ts': "import type {\n  BShape,\n} from '../b/y';\nexport const ax = 1;\n",
+      'src/b/y.ts': "import type { AXShape } from '../a/x';\nexport const b = 1;\n",
+    },
+    (root) => {
+      const r = run(root);
+      assert.equal(r.status, 0, `预期通过，实得输出：${r.out}`);
+    },
+  );
+});
+
+test('R7 src 根级共享中性叶/装配根不参与互引', () => {
+  withFixture(
+    {
+      'src/leaf.ts': "import { b } from './b/y';\nexport const l = b;\n",
+      'src/b/y.ts': "import { l } from '../leaf';\nexport const b = 1;\n",
+    },
+    (root) => {
+      const r = run(root);
+      assert.equal(r.status, 0, `预期通过，实得输出：${r.out}`);
+    },
+  );
+});
+
+test('R7 例外标注带理由即豁免', () => {
+  withFixture(
+    {
+      'src/a/x.ts': "// arch-check-allow(R7): 判别力锚自证豁免通道\nimport { b } from '../b/y';\nexport const ax = b;\n",
+      'src/b/y.ts': "// arch-check-allow(R7): 判别力锚自证豁免通道\nimport { ax } from '../a/x';\nexport const b = (): number => ax;\n",
+    },
+    (root) => {
+      const r = run(root);
+      assert.equal(r.status, 0, `预期豁免，实得输出：${r.out}`);
+    },
+  );
+});

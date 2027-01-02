@@ -14,7 +14,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { Harness } from './index';
 import { TaskBoard } from '../taskboard/board';
-import { TeamRegistry, Teammate } from '../taskboard/teammate';
+import { TeamRegistry, Teammate } from './teammate/teammate';
 import { TeamStore } from '../taskboard/store';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from '../taskboard/team-registry';
 import type { BoardTask } from '../taskboard/model';

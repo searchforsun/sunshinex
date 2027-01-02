@@ -6,7 +6,7 @@ import * as path from 'path';
 import { TaskBoard } from './board';
 import { AgentTeamRegistryStore, TeamStore } from './store';
 import { AgentTeamRegistry } from './team-registry';
-import type { TeamRegistry } from './teammate';
+import type { TeamRegistry } from '../harness/teammate/teammate';
 import type { BoardTask } from './model';
 import { resolveDataDir } from '../config/data-dir';
 import type { TaskRegistry } from '../harness/tasks';

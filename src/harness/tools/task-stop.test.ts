@@ -9,7 +9,7 @@ import { TaskRegistry } from '../tasks';
 import { TaskBoard } from '../../taskboard/board';
 import { TeamStore } from '../../taskboard/store';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from '../../taskboard/team-registry';
-import type { TeamRegistry } from '../../taskboard/teammate';
+import type { TeamRegistry } from '../teammate/teammate';
 import { makeAgentTeamTaskStopTool, makeTaskStopTool } from './task-stop';
 import { ToolRegistry } from '../tools';
 

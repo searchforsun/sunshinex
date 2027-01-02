@@ -4,7 +4,7 @@
 // 终态幂等回执当前态，不重复 abort。成员按名只打断当前任务，成员继续存活并领取后续板任务。
 import { CodedToolError, RegisteredTool } from '../tools';
 import { capList, type BackgroundTask, type TaskRegistry, type TaskStopReason } from '../tasks';
-import type { TeamRegistry } from '../../taskboard/teammate';
+import type { TeamRegistry } from '../teammate/teammate';
 import { BOARD_TERMINAL } from '../../taskboard/model';
 import type { TaskBoard } from '../../taskboard/board';
 import { fail, ok, type Result } from '../../result';

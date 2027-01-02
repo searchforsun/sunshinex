@@ -1,15 +1,15 @@
 // T3(P2 spec §5):teammate 只读板工具面——get_agent_team_board / get_task。L1 注入目标:只进 teammate 派生面
 // (deriveTeammateRegistry),主链面与 fork 子面均零注册(板面操作权归主链 lead,teammate 只读拉详情)。
 // 文案恒英文单语(工具 description 直接进模型面)。
-import { CodedToolError, RegisteredTool, ToolRegistry } from '../harness/tools';
-import { SPAWN_TOOL_NAME } from '../harness/subagent';
-import { makeGetBoardTool, TASKBOARD_TOOL_NAMES } from '../harness/tools/taskboard-tools';
-import { EXTERNAL_CONTROL_TOOL_NAME } from '../harness/tools/external-control-tool';
-import { makeAskQuestionTool } from '../harness/tools/builtin';
-import { makeTaskWaitTool } from '../harness/tools/task-wait';
-import type { TaskRegistry } from '../harness/tasks';
-import type { AskUserSeam } from '../types';
-import type { TaskBoard } from './board';
+import { CodedToolError, RegisteredTool, ToolRegistry } from '../tools';
+import { SPAWN_TOOL_NAME } from '../subagent';
+import { makeGetBoardTool, TASKBOARD_TOOL_NAMES } from '../tools/taskboard-tools';
+import { EXTERNAL_CONTROL_TOOL_NAME } from '../tools/external-control-tool';
+import { makeAskQuestionTool } from '../tools/builtin';
+import { makeTaskWaitTool } from '../tools/task-wait';
+import type { TaskRegistry } from '../tasks';
+import type { AskUserSeam } from '../../types';
+import type { TaskBoard } from '../../taskboard/board';
 
 /** todo_write 工具名(harness/subagent.ts 同名私有常量的字面量对写——彼处不导出,导出面不值得
  *  为一个字面量扩 API;drift 由本文件与 deriveChildRegistry 两队剔除断言钉住) */

@@ -5,16 +5,16 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { FileInbox } from './file-inbox';
-import { RateGuard } from '../rate-guard';
+import { FileInbox } from '../../taskboard/file-inbox';
+import { RateGuard } from '../../rate-guard';
 import { makeSendMessageTool } from './message-tools';
 import { deriveTeammateRegistry } from './teammate-tools';
-import { CodedToolError, RegisteredTool, ToolRegistry } from '../harness/tools';
-import { TASKBOARD_TOOL_NAMES } from '../harness/tools/taskboard-tools';
-import { SPAWN_TOOL_NAME } from '../harness/subagent';
-import { TaskBoard } from './board';
-import { TeamStore } from './store';
-import { SessionEvent } from '../types';
+import { CodedToolError, RegisteredTool, ToolRegistry } from '../tools';
+import { TASKBOARD_TOOL_NAMES } from '../tools/taskboard-tools';
+import { SPAWN_TOOL_NAME } from '../subagent';
+import { TaskBoard } from '../../taskboard/board';
+import { TeamStore } from '../../taskboard/store';
+import { SessionEvent } from '../../types';
 
 function tmpdir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

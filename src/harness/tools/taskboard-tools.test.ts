@@ -8,7 +8,7 @@ import { UNIFIED_ID_RE } from '../../ids';
 import { TaskBoard } from '../../taskboard/board';
 import { TeamStore } from '../../taskboard/store';
 import { AgentTeamRegistry, MemoryAgentTeamStore } from '../../taskboard/team-registry';
-import type { TeamRegistry } from '../../taskboard/teammate';
+import type { TeamRegistry } from '../teammate/teammate';
 import type { BoardTask } from '../../taskboard/model';
 import type { TaskRegistry } from '../tasks';
 
