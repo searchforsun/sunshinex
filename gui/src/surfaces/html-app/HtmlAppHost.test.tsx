@@ -158,7 +158,7 @@ describe('HtmlAppHost bridge and confirmation', () => {
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 10 } });
     await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('160px'));
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 9999 } });
-    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('600px'));
+    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('900px'));
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'report-error', params: { message: 'boom' } });
     expect(await screen.findByText('Page reported an error: boom')).toBeDefined();
   });
