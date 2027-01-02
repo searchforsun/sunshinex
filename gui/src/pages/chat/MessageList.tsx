@@ -1,30 +1,30 @@
 import { RunSpinner } from '../../components/run-spinner';
-import type { RewindOps } from './chat-types';
-import type { ComposerEnv } from './edit-composer';
-import type { MouseEvent as ReactMouseEvent, MutableRefObject, ReactNode } from 'react';
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { msg } from '../../i18n';
 import { zoomScale } from '../../ui-zoom';
-import type { Connection } from '../../connection';
-import { fmtTokens as fmtTokensShared, rAFConverge } from '../../ui-util';
+import { rAFConverge } from '../../ui-util';
 import { groupEntriesByDay } from '../../chat-groups';
-import type { ChatEntry, ChatRetryNotice } from '../../chat-reducer';
+import type { ChatEntry } from '../../chat-reducer';
 import { retryNoticeText } from './entry-notice';
 import { isOfficeHiddenNotice, useUiMode } from '../../ui-mode';
 import { useConciseMode } from '../../concise-mode';
 import { SunxMark } from '../../sunx-icon';
 import { WelcomeLogo } from '../../components/welcome-logo';
-import { platformMeta } from '../../channel-platforms';
 import { useUsageStats } from '../../usage-stats';
 import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate, unitExtent, unitIndexOfEntryOf } from './transcript-units';
+import type { UnitSpan } from './transcript-units';
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
 import { anchorDelta, markProgBottom, unitAnchorAtTop } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
-import type { UnitSpan } from './transcript-units';
-function fmtTokens(n: number): string {
-  return fmtTokensShared(n);
-}
+import { useViewScope } from './row-view-memory';
+import { ChatRail } from './ChatRail';
+import { useSurfaceTranscriptReplay } from '../../surfaces/use-surface-transcript';
+import { isCommandEntry } from './EntryViews';
+import { ChannelEmpty, fmtTokens, UnitView, vlistProbe } from './message-list-parts';
+import { useMessageCallbacks } from './use-message-callbacks';
+import { useMessageRenderers } from './use-message-renderers';
+import type { DayGroup, MessageListProps, TranscriptModel } from './message-list-types';
 
 /** D48 尾部窗口:会话流只全量渲染尾部窗口条目,更早条目折叠为头部「显示更早」行渐进回放
  *  (对齐主仓 TUI tail-rewrite 上限口径;立项与切点回退设计见 docs/superpowers/plans/
@@ -50,15 +50,6 @@ function setSignature(set: ReadonlySet<string>): string {
   return Array.from(set).sort().join(',');
 }
 
-/** 结构层数据形态(4B-1 两层模型):结构键翻面时全量构建,纯内容帧(流式 token/thinking)时
- *  仅尾槽补丁;dayGroups/units/三表/前缀和全部可跨帧复用引用 */
-interface DayGroup { key: string; label: string; entries: ChatEntry[] }
-interface TranscriptModel {
-  entries: ChatEntry[]; // 本次构建/补丁所对齐的 visible 快照
-  dayGroups: DayGroup[];
-  units: UnitSpan[];
-}
-
 /** 虚拟窗口旁路闸(结构性改造):jsdom 无布局(clientHeight=0 / gBCR 全零),切片模型
  *  无从测量——整窗逐块直渲(测试面语义不变);真浏览器(Chromium/Electron)走虚拟窗口 */
 const LAYOUT_FREE = typeof window !== 'undefined' && typeof window.navigator !== 'undefined' && /jsdom/i.test(window.navigator.userAgent);
@@ -66,179 +57,24 @@ const LAYOUT_FREE = typeof window !== 'undefined' && typeof window.navigator !==
 const VIRTUAL_OVERSCAN = 900;
 /** 切片滞回安全边:视口离已挂载覆盖区边界还剩这么多 px 时不重算切片 */
 const RANGE_EDGE_MARGIN = 240;
-import { ChatEntryView, CommandEntryView, isCommandEntry, RunEntryView, ThinkingEntryView, UserEntryView } from './EntryViews';
-import { ToolEntryView } from './ToolEntry';
-import { ToolSegBlock } from './ToolGroups';
-import { useViewScope } from './row-view-memory';
-import { ChatRail } from './ChatRail';
-import { isMidRunInsert } from './use-chat-fold';
-import { useSurfaceTranscriptReplay } from '../../surfaces/use-surface-transcript';
-import { McpAppBlock } from '../../surfaces/mcp-app/McpAppBlock';
 
-/** 会话流列表:空态/按日分组/段折叠聚合
+export type { MessageListProps } from './message-list-types';
+
+/** 会话流列表(拆分面,宿主=虚拟化互锁核+窗口/派生/滚动编排;类型叶/呈现件叶/回调稳定化叶/
+ *  行渲染叶见 message-list-types / message-list-parts / use-message-callbacks /
+ *  use-message-renderers,D73 立项批一)——空态/按日分组/段折叠聚合
  *  (ToolSegBlock)/run·user·assistant 行派发/运行状态行。滚动容器 ref 与贴底旁路 ref 留宿主
  *  (归底 effects 消费),onScroll 存档逻辑留宿主经 props 注入;tool 行全走 entry
  *  字段(callIdOf 寻址注入保留)。 */
-export interface MessageListProps {
-  readonly entries: ChatEntry[];
-  /** P1 派生冻结键(chat.structureVersion/seedGen 直穿):日分组骨架 memo 依赖,见组件内 daySkeleton */
-  readonly structureVersion: number;
-  readonly seedGen: number;
-  readonly hiddenKeys: ReadonlySet<string>;
-  readonly callIdOf: (entry: ChatEntry) => string | undefined;
-  readonly conn: Connection;
-  readonly sessionId: string;
-  /** 会话 journal 稳定身份（A2UI 会话级 SurfaceManager 与滚动存档同源；缺省回落 sessionId） */
-  readonly journalId?: string;
-  /** 图片落盘引用解析根(images-cache 裁定;缺省=引用原样不解析) */
-  readonly root?: string;
-  /** 待办行点击定位:打开待办页签+定位对应卡 */
-  readonly onOpenTodos?: (todos: Array<{ text: string; status: string }>, title?: string) => void;
-  readonly onOpenFile?: (p: string) => void;
-  readonly onOpenDiff?: (callId: string, p: string) => void;
-  readonly onOpenAgent?: (label: string, agentTitle: string, task?: string, activityKey?: string) => void;
-  readonly onOpenTask?: (ref: string) => void;
-  readonly taskNameOf: (id: string) => string;
-  /** 后台任务 id → 子智能体(办公模式等待行链接转录页;use-chat-derived taskAgentResolverOf) */
-  readonly taskAgentOf?: (id: string) => import('./tool-entry-data').TaskAgentRef | undefined;
-  readonly teamNameOf?: (ref: string) => string;
-  readonly teams?: readonly { teamId: string; name: string }[];
-  readonly collapsedRuns: ReadonlySet<string>;
-  readonly toggleRun: (key: string) => void;
-  /** 编辑卡重发回调(可选,Sunx 置空收编辑入口:undefined=气泡 Edit 钮不渲染) */
-  readonly submitText?: (text: string, images?: string[]) => Promise<void>;
-  /** MCP App ui/message 普通用户轮次提交（Chat submitPlainText 同源） */
-  readonly onSubmitPlain?: (text: string) => Promise<void>;
-  /** 跨 Sunx 来源行跳转:user 气泡来源行点击 → attachSunx 打开该实例并定位发送轮
-   *  (runSeq;未配=只读) */
-  readonly onOpenSunx?: (journalId: string, runSeq?: number) => void;
-  /** 发送方视角目标气泡跳转：send_sunx_messages 行目标名点击 → 目标会话该条气泡 */
-  readonly onOpenSunxBubble?: (journalId: string, text: string) => void;
-  /** 跨 Sunx 归因定位请求(「和左侧刻度一样,定位到轮次就可以」):key=k<runSeq> 的条目；
-   *  落点复用刻度跳转单点(revealEntry 扩窗 + rAFConverge 收敛,无闪光)；消费后 onRevealDone 清信号 */
-  readonly revealRequest?: { key: string; nonce: number } | null;
-  readonly onRevealDone?: () => void;
-  readonly rewindOps?: RewindOps;
-  readonly composerEnv?: ComposerEnv;
-  readonly runFooterByEntry: ReadonlyMap<string, ChatEntry>;
-  /** 会话级操作错误上抛(轮末产物卡 OpenSplit/openInEditor 错误条同通道;可选防测试桩免配) */
-  readonly onOpError?: (err: unknown) => void;
-  /** 轮末产物卡「产物库」链接通道(spec §4) */
-  readonly onOpenArtifacts?: () => void;
-  readonly onOpenWeb?: (url: string) => void;
-  readonly onRunInTerminal?: (command: string) => void;
-  readonly onEntryOpenDiff: (p: string) => void;
-  readonly onEntryRestore: (p: string) => void | Promise<unknown>;
-  /** 轮次 checkpoint 通道:改动条文件名开本轮 diff 页签 / 前像回写撤销 */
-  readonly onOpenTurn?: (run: number, path: string) => void;
-  readonly onTurnRestore?: (run: number, paths: string[]) => Promise<Array<{ path: string; ok: boolean; stale?: boolean; noCheckpoint?: boolean }>>;
-  readonly onFork?: (runKey: string) => void | Promise<unknown>;
-  /** fork 分界横幅回父会话(横幅=合成 notice 条目由 ChatEntryView 专支渲染) */
-  readonly onOpenSession?: (sessionId: string) => void;
-  readonly onEntryToggleClick: (e: ReactMouseEvent<HTMLDivElement>) => void;
-  /** 气泡图片条点击 → lightbox(App 持 src 态) */
-  readonly onOpenImage?: (src: string) => void;
-  readonly chatScrollRef: MutableRefObject<HTMLElement | null>;
-  readonly onScroll: (e: { currentTarget: HTMLElement }) => void;
-  readonly onWheel: (e: { deltaY: number }) => void;
-  /** G14.2xx 辅助对话空态文案(sidechat 页签) */
-  readonly sideChat?: boolean;
-  /** sunx 会话显示名:在场=空态欢迎语走 Sunx 分支(编排者口径,无技术细节) */
-  readonly sunxName?: string;
-  /** 通道域会话(「新会话提示改回欢迎页样式,图标随应用」):true=空态走
-   *  通道 hero 分支(平台大图标+「新会话」)——journalId 命中绑定档由 Chat 层钩子判定 */
-  readonly channelChat?: boolean;
-  /** 通道平台(「不同应用不同图标」):空态大图标随应用;缺席=中性通道形 */
-  readonly channelPlatform?: string;
-  /** 后台补齐目标(卡顿根修):Chat 自 chatMem 注入上次展开宽度——**不是首帧窗口**
-   *  (首帧恒入口窗 80,免同步重建整段历史的长帧),而是空闲 pump 的爬升上限;缺省=600 预暖
-   *  (冷会话平滑补齐口径不变)。仅挂载读一次(Memo 比较器不列) */
-  readonly initialRenderWindow?: number;
-  /** 窗口变更上抛(Chat 收 ref 镜像,卸载随 chatMem 写回缓存):回放/手动步进每拍上报。
-   *  Chat 侧 useCallback 恒稳,memo 比较器不列 */
-  readonly onRenderWindowChange?: (n: number) => void;
-  /** 贴底闩镜像(Chat 持有):false=用户在上方阅读态——窗口顶冻结(见 cut 计算处),流式追加
-   *  不再推走正在读的行。缺省=贴底语义(测试桩/降级面) */
-  readonly chatStickRef?: MutableRefObject<boolean>;
-  /** 前台态(keep-alive):false=隐藏驻留座——空闲补齐 pump 停止(否则后台白挂条目,
-   *  与前台滚动抢主线程=「正文滑动卡顿/一会划不动」),切回再续 */
-  readonly active?: boolean;
-  /** 虚拟窗口锚式恢复位:块 key + 块顶相对视口偏移(负值)。与 Chat 的距底存档互斥
-   *  接管(有锚=skipRestore);只读一次,应用后忽略 */
-  readonly restoreAnchor?: { key: string; off: number };
-  /** 高度表归档作用域(会话档键,同滚动存档):重挂命中上次实测高度,滚动条/恢复一次到位 */
-  readonly heightScope?: string;
-  readonly running: boolean;
-  readonly liveSteps: number;
-  readonly liveTokens: number;
-  /** 模型请求自动重连指示（model-retry 帧投影；瞬态，恢复后清空） */
-  readonly retry?: ChatRetryNotice;
-}
-
-/** 虚拟块视图(滑动去重渲):滚动期 unit 对象与 renderUnit 回调恒稳(useCallback),
- *  React.memo 让已挂载块整段 bail-out;模型/折叠/流式换新回调时照常重渲(身份判等) */
-const UnitView = memo(function UnitView({ unit, render, unitRef, claimEnter, live }: {
-  unit: UnitSpan;
-  render: (u: UnitSpan) => ReactNode;
-  unitRef: (el: HTMLDivElement | null) => void;
-  /** 入场认领:只在**本实例挂载**时问一次,结果存进 state——切片换界重挂的块
-   *  已在宿主登记,认领返回 false 不重放动画;同一实例后续重渲沿用初值,属性不掉、动画不被
-   *  流式更新打断 */
-  claimEnter: (key: string) => boolean;
-  /** 在途轮块(「工具思考行运行态时调亮一点,和展开时一个亮度」):
-   *  该轮工具/思考/聚合头/折叠行统一 secondary 字档(app.css .chat-unit-live) */
-  live: boolean;
-}): JSX.Element {
-  const [enter] = useState(() => claimEnter(unit.key));
-  return (
-    <div className={`chat-unit${live ? ' chat-unit-live' : ''}`} data-unit-key={unit.key} data-enter={enter ? '' : undefined} ref={unitRef}>
-      {render(unit)}
-    </div>
-  );
-});
-
-/** 通道会话空态(「改回欢迎页样式,图标随应用」):平台大图标占 logo 位,
- *  标语=新会话;首条消息后生成会话名,侧栏标题随之归位 */
-function ChannelEmpty({ platform }: { platform?: string }): JSX.Element {
-  const ChannelIcon = platformMeta(platform).Icon;
-  return (
-    <div className="chat-empty chat-empty-welcome chat-empty-channel" aria-label="chat empty">
-      <ChannelIcon size={72} strokeWidth={1.25} className="chat-empty-mark" />
-      <h1 className="welcome-tagline">{msg('welcome.heading.newSession')}</h1>
-    </div>
-  );
-}
-
-/** 虚拟窗探针(默认关;localStorage 'sunshinex.vlist-probe'='1' 开启):白屏/跳动实机排查用——
- *  覆盖补挂触发时打一行(模型总高 vs 真实 scrollHeight、挂载区真实上下缺口、窗口、贴底态),
- *  ≤2 行/秒。关时零成本(一次惰性读) */
-let probeOn: boolean | null = null;
-let probeAt = 0;
-function vlistProbe(o: Record<string, number | boolean | string>): void {
-  if (probeOn === null) {
-    try {
-      probeOn = localStorage.getItem('sunshinex.vlist-probe') === '1';
-    } catch {
-      probeOn = false;
-    }
-  }
-  if (probeOn !== true) return;
-  const now = performance.now();
-  if (now - probeAt < 500) return;
-  probeAt = now;
-  // eslint-disable-next-line no-console
-  console.log('[vlist]', o);
-}
 
 /** 会话流列表(结构:虚拟窗口)——窗口内条目经 dayUnitSpans 切成「块」,只挂视口
  *  ±overscan 的块,上下 spacer 占位;块高实测表 + 前缀和,阅读位按块坐标锚定。jsdom(无布局)
  *  旁路为整窗逐块直渲(测试面语义不变)。 */
 export function MessageList(props: MessageListProps): JSX.Element {
   const usageOn = useUsageStats(); // 用量统计开关:关=运行状态行隐步数+tokens
-  // P1 回调稳定化:宿主回调面(callIdOf/onOpen*/taskNameOf/toggleRun/submitText/onEntry*/onFork)
-  // 经 propsRef 取用(见下方稳定化块),解构只留渲染直读面
-  // onEntryToggleClick 经 propsRef 稳定回调消费(onEntryToggleClickStable),解构面不再直取
-  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, journalId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, retry, sideChat, sunxName, channelChat, channelPlatform, onOpenImage, onOpenWeb } = props;
+  // 宿主回调面走 use-message-callbacks 稳定包装(下方 propsRef 镜像同源);解构只留渲染直读面
+  // onEntryToggleClick 经稳定回调消费(onEntryToggleClickStable),解构面不再直取
+  const { entries, structureVersion, seedGen, hiddenKeys, conn, sessionId, journalId, root, collapsedRuns, runFooterByEntry, chatScrollRef, onScroll, onWheel, running, liveSteps, liveTokens, retry, sideChat, sunxName, channelChat, channelPlatform } = props;
   /** 视图展开态记忆作用域(虚拟窗重挂续态;实例隔离) */
   const viewScope = useViewScope(sessionId);
   useSurfaceTranscriptReplay({ entries, sessionId, journalId, viewScope, structureVersion, seedGen });
@@ -295,135 +131,13 @@ export function MessageList(props: MessageListProps): JSX.Element {
     const afterTop = (saved.node.getBoundingClientRect().top - cTop) / zoomScale();
     el.scrollTop += afterTop - saved.top;
   }, [visibleCount, chatScrollRef]);
-  /** P1 回调稳定化(Task 3):宿主回调 ref 镜像 + 零依赖稳定包装——行组件 memo 判等的回调引用
-   *  逐渲染恒定;宿主重装配/会话切换由 ref 取最新(免闭包陈旧,对齐 App.tsx sessionRef 手法)。
-   *  opt():可选回调底层缺省时透传 undefined——行组件按「prop 在场」分支渲染(如 spawn 行
-   *  onOpenAgent 在场才出链接),包装恒函数会伪造在场;两分支引用各自恒定,memo 判等不破 */
+  /** P1 回调稳定化(Task 3)域外提 use-message-callbacks(批一):ref 镜像留宿主——覆盖补挂/
+   *  高度落账/窗口上抛等核心面读最新 props 同源单点;稳定包装+opt 求值在叶内,回调引用
+   *  逐渲染恒定语义不变(行组件 memo 判等面不破,opt 在场透传口径原样) */
   const propsRef = useRef(props);
   propsRef.current = props;
-  const opt = <T,>(wrapper: T, raw: T | undefined): T | undefined => (raw === undefined ? undefined : wrapper);
-  const onOpenFileStable = useCallback((p: string) => propsRef.current.onOpenFile?.(p), []);
-  const onOpenDiffStable = useCallback((callId: string, p: string) => propsRef.current.onOpenDiff?.(callId, p), []);
-  const onEntryToggleClickStable = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
-    propsRef.current.onEntryToggleClick(e);
-  }, []);
-  const onOpenAgentStable = useCallback((label: string, agentTitle: string, task?: string, activityKey?: string) => propsRef.current.onOpenAgent?.(label, agentTitle, task, activityKey), []);
-  const onOpenTaskStable = useCallback((ref: string) => propsRef.current.onOpenTask?.(ref), []);
-  const onForkStable = useCallback((runKey: string) => propsRef.current.onFork?.(runKey), []);
-  /** 可选回调在场判定同样走 ref(getter 零依赖稳定;返回值=包装或 undefined,两支引用各自恒定) */
-  const onOpenFileOpt = useCallback(() => opt(onOpenFileStable, propsRef.current.onOpenFile), [onOpenFileStable]);
-  const onOpenDiffOpt = useCallback(() => opt(onOpenDiffStable, propsRef.current.onOpenDiff), [onOpenDiffStable]);
-  const onOpenAgentOpt = useCallback(() => opt(onOpenAgentStable, propsRef.current.onOpenAgent), [onOpenAgentStable]);
-  const onOpenTaskOpt = useCallback(() => opt(onOpenTaskStable, propsRef.current.onOpenTask), [onOpenTaskStable]);
-  const onForkOpt = useCallback(() => opt(onForkStable, propsRef.current.onFork), [onForkStable]);
-  const onOpenSessionStable = useCallback((sid: string) => propsRef.current.onOpenSession?.(sid), []);
-  const onOpenSessionOpt = useCallback(() => opt(onOpenSessionStable, propsRef.current.onOpenSession), [onOpenSessionStable]);
-  const taskNameOfStable = useCallback((id: string) => propsRef.current.taskNameOf(id), []);
-  const taskAgentOfStable = useCallback((id: string) => propsRef.current.taskAgentOf?.(id), []);
-  const teamNameOfStable = useCallback((ref: string) => propsRef.current.teamNameOf?.(ref) ?? ref, []);
-  const teamNameOfOpt = useCallback(() => opt(teamNameOfStable, propsRef.current.teamNameOf), [teamNameOfStable]);
-  const callIdOfStable = useCallback((e: ChatEntry) => propsRef.current.callIdOf(e), []);
-  const toggleRunStable = useCallback((key: string) => propsRef.current.toggleRun(key), []);
-  // 图片随行二参必须透传(编辑卡重发原图);类型面用 unknown[] 收口——
-  // UserEntryView 声明 string[]、ChatEntryView 声明 File[](历史口径),单签名不收则两处不可赋值
-  const submitTextStable = useCallback((text: string, ...rest: unknown[]): Promise<void> => {
-    const send = propsRef.current.submitText;
-    if (send === undefined) return Promise.resolve(); // sunx=编辑链整闭(不可达兜底)
-    return send(text, rest[0] as string[] | undefined);
-  }, []);
-  // 编辑重发面随可选 submitText 缺席收口(Sunx 编辑入口关闭):undefined=气泡 Edit 钮不渲染
-  const onSendArg = props.submitText !== undefined ? submitTextStable : undefined;
-  // 跨 Sunx 来源行跳转:同可选收口——未配=来源行只读不跳
-  const onOpenSunxStable = useCallback((jid: string, runSeq?: number) => propsRef.current.onOpenSunx?.(jid, runSeq), []);
-  const onOpenSunxBubbleStable = useCallback((jid: string, text: string) => propsRef.current.onOpenSunxBubble?.(jid, text), []);
-  const onOpenSunxArg = props.onOpenSunx !== undefined ? onOpenSunxStable : undefined;
-  const onOpenSunxBubbleArg = props.onOpenSunxBubble !== undefined ? onOpenSunxBubbleStable : undefined;
-  const onEntryOpenDiffStable = useCallback((p: string) => propsRef.current.onEntryOpenDiff(p), []);
-  const onEntryRestoreStable = useCallback((p: string) => propsRef.current.onEntryRestore(p), []);
-  const onOpenTurnStable = useCallback((run: number, path: string) => propsRef.current.onOpenTurn?.(run, path), []);
-  const onTurnRestoreStable = useCallback((run: number, paths: string[]) => propsRef.current.onTurnRestore?.(run, paths) ?? Promise.resolve([]), []);
-  const onOpenTurnOpt = useCallback(() => opt(onOpenTurnStable, propsRef.current.onOpenTurn), [onOpenTurnStable]);
-  const onTurnRestoreOpt = useCallback(() => opt(onTurnRestoreStable, propsRef.current.onTurnRestore), [onTurnRestoreStable]);
-  /** 单位渲染面(结构性改造):「按块渲染」——
-   *  虚拟窗口只对挂载块调 renderUnit;jsdom/无布局回退整窗逐块直渲(测试面语义不变)。
-   *  回调全部走稳定化包装,行组件 memo 判等面不破 */
-  const onOpenFileArg = onOpenFileOpt();
-  const onOpenDiffArg = onOpenDiffOpt();
-  const onOpenAgentArg = onOpenAgentOpt();
-  const onOpenTaskArg = onOpenTaskOpt();
-  const teamNameOfArg = teamNameOfOpt();
-  const onOpenTurnArg = onOpenTurnOpt();
-  const onTurnRestoreArg = onTurnRestoreOpt();
-  const onForkArg = onForkOpt();
-  const onOpenSessionArg = onOpenSessionOpt();
-  const renderTool = useCallback((e2: ChatEntry) => (
-    <ToolEntryView
-      key={e2.key}
-      entry={e2}
-      conn={conn}
-      sessionId={sessionId}
-      viewScope={viewScope}
-      callId={callIdOfStable(e2)}
-      root={root}
-      onOpenFile={onOpenFileArg}
-      onOpenDiff={onOpenDiffArg}
-      onOpenAgent={onOpenAgentArg}
-      onOpenTask={onOpenTaskArg}
-      onOpenTodos={props.onOpenTodos}
-      onOpenArtifacts={props.onOpenArtifacts}
-      taskNameOf={taskNameOfStable}
-      taskAgentOf={taskAgentOfStable}
-      teamNameOf={teamNameOfArg}
-      teams={props.teams}
-      onOpenSunxBubble={onOpenSunxBubbleArg}
-    />
-  ), [conn, sessionId, viewScope, callIdOfStable, root, onOpenFileArg, onOpenDiffArg, onOpenAgentArg, onOpenTaskArg, props.onOpenTodos, props.onOpenArtifacts, taskNameOfStable, taskAgentOfStable, teamNameOfArg, props.teams, onOpenSunxBubbleArg]);
-  const renderThinking = useCallback((e2: ChatEntry) => <ThinkingEntryView key={e2.key} entry={e2} foldScope={viewScope} />, [viewScope]);
-  const renderAssistant = useCallback((e2: ChatEntry) => <ChatEntryView key={e2.key} entry={e2} onOpenDiff={onEntryOpenDiffStable} onOpenTurn={onOpenTurnArg} onTurnRestore={onTurnRestoreArg} onOpenAgent={onOpenAgentArg} sideChat={sideChat} viewScope={viewScope} sessionId={sessionId} journalId={journalId} conn={conn} onSubmitPlain={props.onSubmitPlain} />, [onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat, viewScope, sessionId, journalId, conn, props.onSubmitPlain]);
-  const renderFoldEntry = useCallback((e2: ChatEntry) => {
-    if (e2.kind === 'user') {
-      return (
-        <UserEntryView
-          key={e2.key}
-          entry={e2}
-          insert
-          onSend={onSendArg}
-          onOpenSunx={onOpenSunxArg}
-          rewindOps={props.rewindOps}
-          composerEnv={props.composerEnv}
-          onOpenFile={onOpenFileArg}
-          onOpenImage={onOpenImage}
-          conn={conn}
-          root={root}
-          sideChat={sideChat}
-          platform={channelPlatform}
-          foldScope={viewScope}
-        />
-      );
-    }
-    return (
-      <ChatEntryView
-        key={e2.key}
-        entry={e2}
-        onOpenDiff={onEntryOpenDiffStable}
-        onOpenTurn={onOpenTurnArg}
-        onTurnRestore={onTurnRestoreArg}
-        onOpenAgent={onOpenAgentArg}
-        onOpenFile={onOpenFileArg}
-        sideChat={sideChat}
-        conn={conn}
-        sessionId={sessionId}
-        journalId={journalId}
-        viewScope={viewScope}
-        root={root}
-        onOpError={props.onOpError}
-        onOpenWeb={onOpenWeb}
-        onRunInTerminal={props.onRunInTerminal}
-        onOpenArtifacts={props.onOpenArtifacts}
-        onSubmitPlain={props.onSubmitPlain}
-      />
-    );
-  }, [onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, sessionId, journalId, viewScope, root, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, props.onSubmitPlain, onEntryOpenDiffStable, onOpenTurnArg, onTurnRestoreArg, onOpenAgentArg, sideChat]);
+  const cb = useMessageCallbacks(props, propsRef);
+  const { onEntryToggleClickStable } = cb;
   /** 切点回退:cut 落在 run 折叠隐区(Worked 头后的隐藏行)会劈开折叠组——回退到首个非隐藏边界,
    *  折叠组随头完整保留 */
   /** 窗口顶冻结(「运行中滚到上面时不时跳到底部」根因①):cut=entries.length-
@@ -1293,111 +1007,23 @@ export function MessageList(props: MessageListProps): JSX.Element {
     unitElsRef.current.set(key, el);
     unitRoRef.current?.observe(el);
   }, []);
-  /** 按块渲染(分支:日分隔/命令三态/折叠段/run/用户/正文)。
-   *  滑动去重渲:回调以 useCallback 封存(滚动期依赖全稳)——配合下方 UnitView 的
-   *  memo,切片换界时只渲染新进视口的块,已挂载块整段 bail-out */
-  const renderUnit = useCallback((u: UnitSpan): ReactNode => {
-    // 日分隔行退役(「去掉主对话日期行的写入」):day 块不再产生,渲染分支同步撤
-    const groupEntries = dayGroupsRef.current[u.group]!.entries;
-    if (u.kind === 'seg') {
-      const segEntries = groupEntries.slice(u.start, u.end);
-      return (
-        <ToolSegBlock
-          key={u.key}
-          seg={segEntries}
-          closed={hiddenKeys.has(segEntries[0]!.key)}
-          taskAgentOf={taskAgentOfStable}
-          runFolded={liveRunSegs.has(u.key)}
-          foldScope={viewScope}
-          renderTool={renderTool}
-          renderThinking={renderThinking}
-          renderAssistant={renderAssistant}
-          renderEntry={renderFoldEntry}
-        />
-      );
-    }
-    const entry = groupEntries[u.start]!;
-    if (u.kind === 'app') {
-      if (entry.ui === undefined) return null;
-      return (
-        <McpAppBlock
-          key={u.key}
-          server={entry.ui.server}
-          resourceUri={entry.ui.resourceUri}
-          conn={conn}
-          sessionId={sessionId}
-          toolInput={entry.input}
-          toolResult={entry.result !== undefined ? { text: entry.result.full ?? entry.result.text, ok: entry.result.ok } : undefined}
-          onSubmitMessage={props.onSubmitPlain}
-        />
-      );
-    }
-    if (u.kind === 'cmd') return <CommandEntryView key={entry.key} entry={entry} />;
-    if (u.kind === 'run') {
-      return (
-        <RunEntryView
-          key={entry.key}
-          entry={entry}
-          wake={entry.wake}
-          scheduled={entry.schedule === true ? true : undefined}
-          restored={entry.restored === true ? true : undefined}
-          goalIteration={entry.goalIteration}
-          onOpenTask={onOpenTaskArg}
-          taskAgentOf={taskAgentOfStable}
-          collapsed={collapsedRuns.has(entry.key)}
-          onToggle={toggleRunStable}
-          retry={entry.streaming === true ? retry : undefined}
-        />
-      );
-    }
-    if (u.kind === 'user') {
-      const insert = sideChat === true || isMidRunInsert(groupEntries, u.start);
-      return (
-        <UserEntryView
-          key={entry.key}
-          entry={entry}
-          insert={insert}
-          onSend={onSendArg}
-          onOpenSunx={onOpenSunxArg}
-          rewindOps={props.rewindOps}
-          composerEnv={props.composerEnv}
-          onOpenFile={onOpenFileArg}
-          onOpenImage={onOpenImage}
-          conn={conn}
-          root={root}
-          sideChat={sideChat}
-          platform={channelPlatform}
-          foldScope={viewScope}
-        />
-      );
-    }
-    return (
-      <ChatEntryView
-        key={entry.key}
-        entry={entry}
-        footerRun={runFooterByEntry.get(entry.key)}
-        onOpenDiff={onEntryOpenDiffStable}
-        onRestore={onEntryRestoreStable}
-        onFork={onForkArg}
-        onOpenFile={onOpenFileArg}
-        onOpenAgent={onOpenAgentArg}
-        onOpenSession={onOpenSessionArg}
-        onOpenTurn={onOpenTurnArg}
-        onTurnRestore={onTurnRestoreArg}
-        conn={conn}
-        sessionId={sessionId}
-        journalId={journalId}
-        viewScope={viewScope}
-        root={root}
-        onOpError={props.onOpError}
-        onOpenWeb={onOpenWeb}
-        onRunInTerminal={props.onRunInTerminal}
-        onOpenArtifacts={props.onOpenArtifacts}
-        sideChat={sideChat}
-        onSubmitPlain={props.onSubmitPlain}
-      />
-    );
-  }, [hiddenKeys, liveRunSegs, renderTool, renderThinking, renderAssistant, renderFoldEntry, collapsedRuns, onOpenTaskArg, toggleRunStable, retry, sideChat, onSendArg, onOpenSunxArg, props.rewindOps, props.composerEnv, onOpenFileArg, onOpenImage, conn, root, runFooterByEntry, onEntryOpenDiffStable, onEntryRestoreStable, onForkArg, onOpenAgentArg, onOpenSessionArg, onOpenTurnArg, onTurnRestoreArg, sessionId, journalId, props.onOpError, onOpenWeb, props.onRunInTerminal, props.onOpenArtifacts, taskAgentOfStable, viewScope, props.onSubmitPlain]);
+  /** 行渲染装配域外提 use-message-renderers(批一):renderUnit 及 render* 闭包族在叶内,
+   *  依赖数组逐值原样——memo 判等面零变化;入参=回调叶产物+渲染直读值,引用逐位相同 */
+  const { renderUnit } = useMessageRenderers({
+    props,
+    callbacks: cb,
+    conn,
+    sessionId,
+    journalId,
+    root,
+    sideChat,
+    viewScope,
+    hiddenKeys,
+    collapsedRuns,
+    runFooterByEntry,
+    liveRunSegs,
+    dayGroupsRef,
+  });
   /** 刻度跳到未挂载条目(刻度全量模型):按全量索引扩挂载窗到覆盖该条(含切点
    *  隐藏行回退同口径);返回是否已覆盖(=可立即落点)。虚拟态:覆盖 ≠ 挂载——先落模型坐标
    *  (滚动事件驱动切片),渲染落定后由 landOnUnit 独占实测收敛(返回 true=刻度侧不再另开循环) */
