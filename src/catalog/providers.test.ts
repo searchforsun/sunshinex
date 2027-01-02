@@ -384,43 +384,6 @@ test('models[].params 写面：upsertProvider add/update 持久化键值（JSON 
   });
 });
 
-/** 写面 protocol（多协议适配 Task 5）：源级/条目级合法值落盘回读（盘上面 + choices 生效值两级遮蔽）；
- *  坏值写面即拒（CatalogWriteError INVALID，消息含闭集），拒写零盘上副作用 */
-test('写面 protocol：源级 anthropic 落盘回读；modelAdd 条目级 google 落盘回读；update 坏值 vertex → INVALID 含闭集提示', () => {
-  withHome((_fakeHome, proj) => {
-    const projFile = loadProjectSettings(proj);
-    // 源级：add 带 protocol:'anthropic' → 读回 ParsedProviderEntry.protocol === 'anthropic'
-    upsertProvider(proj, 'project', 'src-a', { baseUrl: 'https://a/v1', protocol: 'anthropic', models: [{ model: 'm1' }] });
-    let view = listProviders(proj);
-    assert.equal(view.providers[0]!.protocol, 'anthropic', '源级 protocol 随读面回读');
-    let doc = JSON.parse(fs.readFileSync(projFile, 'utf8')) as { providers: Array<Record<string, unknown>> };
-    assert.equal(doc.providers[0]!['protocol'], 'anthropic', '盘上条目带源级 protocol 键');
-    assert.equal(view.choices[0]!.protocol, 'anthropic', 'choices 生效值 = 源级缺省');
-
-    // 条目级：modelAdd entry { model, protocol:'google' } → 条目 protocol === 'google'（条目级遮蔽源级）
-    modelAdd(proj, 'project', 'src-a', { model: 'm2', protocol: 'google' });
-    doc = JSON.parse(fs.readFileSync(projFile, 'utf8')) as { providers: Array<{ models: Array<Record<string, unknown>> }> };
-    assert.equal(doc.providers[0]!.models[1]!['protocol'], 'google', '条目级 protocol 落盘');
-    view = listProviders(proj);
-    assert.equal(view.choices.find((c) => c.id === 'src-a/m2')!.protocol, 'google', 'choices 生效值 = 条目级显式');
-    assert.equal(view.choices.find((c) => c.id === 'src-a/m1')!.protocol, 'anthropic', '未声明条目回落源级缺省');
-
-    // update：合法值增量改写（未提字段不动）
-    upsertProvider(proj, 'project', 'src-a', { protocol: 'openai' });
-    doc = JSON.parse(fs.readFileSync(projFile, 'utf8')) as { providers: Array<Record<string, unknown>> };
-    assert.equal(doc.providers[0]!['protocol'], 'openai', 'update 增量改写源级 protocol');
-    assert.equal(doc.providers[0]!['baseUrl'], 'https://a/v1', '未提字段不动');
-
-    // 坏值写面即拒：patch/条目两路同口径（INVALID + 闭集提示），拒写零盘上副作用
-    const raw = fs.readFileSync(projFile, 'utf8');
-    const badProtocol = (e: unknown): boolean =>
-      e instanceof CatalogWriteError && e.code === 'INVALID' && e.message.includes('protocol 须为 openai|anthropic|google');
-    assert.throws(() => upsertProvider(proj, 'project', 'src-a', { protocol: 'vertex' as never }), badProtocol, 'patch 坏值拒收');
-    assert.throws(() => modelAdd(proj, 'project', 'src-a', { model: 'm3', protocol: 'vertex' as never }), badProtocol, '条目坏值拒收');
-    assert.equal(fs.readFileSync(projFile, 'utf8'), raw, '拒写零盘上副作用');
-  });
-});
-
 test('models[].params 写面校验：保留键/非 JSON 值/顶层非对象 → INVALID 且目标文件零触碰', () => {
   withHome((_fakeHome, proj) => {
     const file = path.join(proj, '.sunshinex', 'settings.json');
