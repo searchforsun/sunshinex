@@ -36,10 +36,10 @@ test('user 条归因:submit(fromSunx) → 条目携带 + seg 行落档 + 重放�
 });
 
 test('群主归因 kind=group:条目/seg/重放往返;非法 kind 丢弃;旧档无 kind 视为 sunx', () => {
-  const owner = { id: 'grp_x', name: '群主', kind: 'group' as const };
+  const owner = { id: 'grp_x', name: 'group owner', kind: 'group' as const };
   const events: KernelEvent[] = [];
   const k = new SessionKernel({ onKernelEvent: (ev) => events.push(ev) });
-  k.submit('[fromSunx: 群主 (grp_x)] hi', undefined, owner);
+  k.submit('[fromSunx: group owner (grp_x)] hi', undefined, owner);
   assert.deepEqual(k.replay().find((e) => e.kind === 'user')?.fromSunx, owner, '条目携带 kind=group');
   const rows = kernelEventRows(events.find((ev) => ev.t === 'seg-open')!) as SegRowLike[];
   assert.deepEqual(reduceSegRows(rows)[0]?.fromSunx, owner, 'seg 行往返 kind=group');

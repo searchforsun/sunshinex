@@ -72,7 +72,7 @@ test('群组 HTTP：建群/归群/群列表/详情/房间/发送回执/命令/�
     };
     const human = room.messages.find((x) => x.id === sent.messageId)!;
     assert.equal(human.kind, 'human');
-    assert.deepEqual(human.from, { id: gid, name: '群主', kind: 'group' });
+    assert.deepEqual(human.from, { id: gid, name: 'group owner', kind: 'group' });
     assert.equal(human.deliveries?.length, 2);
     assert.ok(human.deliveries!.every((d) => d.ok === true), '两个目标均受理');
     assert.ok(room.cursor >= 1, '房间 cursor 为事件 seq');

@@ -25,7 +25,7 @@ import {
   createGroup, deleteGroup, groupById, listGroupMembers,
   listGroupSummaries, prepareGroupSend, readRoom, searchRoom,
   groupDetailFingerprint, GroupDetailRevTracker, updateGroup,
-  scanSunxContainerSessions, effectiveGroupIdOf, DEFAULT_GROUP_ID,
+  scanSunxContainerSessions, effectiveGroupIdOf, DEFAULT_GROUP_ID, SUNX_GROUP_OWNER_NAME,
 } from './sunx-groups';
 import { gitChangeRoutes, type GitChangeRouteIo } from './git-routes';
 import * as sessionAddressing from './session-addressing';
@@ -2415,7 +2415,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     this.send(res, 200, {
       group,
       members,
-      owner: { id, name: '群主', kind: 'group' },
+      owner: { id, name: SUNX_GROUP_OWNER_NAME, kind: 'group' },
       rev,
     });
   }

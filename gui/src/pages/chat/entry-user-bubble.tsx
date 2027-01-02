@@ -57,10 +57,10 @@ interface UserEntryOpts {
 
 /** 跨 Sunx 注入前缀剥显（「前缀加上 fromSunx」「提示添加到这里」）：md 落档/
  *  模型面保留前缀+回答提示行（链观察即来源与回信说明），气泡显示两者同剥——归因走 fromSunx
- *  字段单独渲染（Sunx 图标+名称行）。形=daemon 投递单点：
- *  `[fromSunx: <name> (<journalId>)] <text>\n\n(From another Sunx, not from the user. Reply to that Sunx with send_sunx_messages, to="<id>".)` */
+ *  字段单独渲染（Sunx 图标+名称行）。形=daemon 投递单点两分形（对等/群主，sunx-peers.ts）：
+ *  `[fromSunx: <name> (<journalId>)] <text>\n\n(From another Sunx…|From the group owner…, to="<id>".)` */
 const FROM_SUNX_PREFIX = /^\[fromSunx: [^\]\n]*\] ?/;
-const FROM_SUNX_HINT = /\n+\(From another Sunx, not from the user\. Reply to that Sunx with send_sunx_messages[^)]*\)\s*$/;
+const FROM_SUNX_HINT = /\n+\(From (?:another Sunx, not from the user|the group owner via the group room)[^)]*\)\s*$/;
 
 /** 用户气泡图片条(图片功能):文本上方横排缩略图(截图口径——图上文下);
  *  点击开 lightbox(缩放/复制/下载)。空图不渲染 */
@@ -385,12 +385,12 @@ export const UserEntryView = memo(function UserEntryView({ entry, insert, onSend
             >
               {/* 图标随名称同走 accent（「这个sunx图标改回原来的蓝色」） */}
               <SunxIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>{entry.fromSunx.name}</span>
+              <span>{entry.fromSunx.kind === 'group' ? msg('group.role.owner') : entry.fromSunx.name}</span>
             </button>
           ) : (
             <span className="user-from-sunx-btn" aria-hidden="true">
               <SunxIcon size={16} strokeWidth={1.75} />
-              <span>{entry.fromSunx.name}</span>
+              <span>{entry.fromSunx.kind === 'group' ? msg('group.role.owner') : entry.fromSunx.name}</span>
             </span>
           )}
           {sourceSuffix}

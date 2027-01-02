@@ -91,7 +91,7 @@ test('群控制回执沿实际通路：房间命令行 i18n 增量字段往返�
   assert.ok(made.ok, '群在座');
   if (!made.ok) return;
   const gid = made.group.id;
-  const owner = { id: gid, name: '群主', kind: 'group' as const };
+  const owner = { id: gid, name: 'group owner', kind: 'group' as const };
   const member = { id: 'jid_m', name: 'A', kind: 'sunx' as const };
   const receipt = runGroupControl(stubRt(2), '/clear');
   appendRoomCommand(gid, { from: member, to: owner, text: receipt.text, command: '/clear', i18n: receipt.i18n });

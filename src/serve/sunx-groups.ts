@@ -14,6 +14,10 @@ import { parseImagesParam } from '../images';
 export const DEFAULT_GROUP_ID = 'grp_default';
 /** 默认群名（GUI 对未改名默认群走 msg('schedule.field.defaultGroup')，改名后以存储名为准） */
 const DEFAULT_GROUP_NAME = '默认群组';
+/** 群主虚拟身份 wire 标签（单一来源：群主发送准备/群房间 peer 行/群详情载荷三写点同源）。
+ *  恒英文单语：该名随投递前缀 `[fromSunx: …]` 与引用行 `> […]` 进成员会话模型链（§14 提示词面）；
+ *  GUI 显示侧按 kind='group' 映射词库 group.role.owner（双语），不读此名 */
+export const SUNX_GROUP_OWNER_NAME = 'group owner';
 
 export interface SunxGroupRecord {
   id: string;
@@ -806,7 +810,7 @@ export function prepareGroupSend(groupId: string, input: GroupSendInput, members
     replyPreview = replyPreviewOf(groupId, input.replyTo);
     if (replyPreview === undefined) return { ok: false, status: 400, error: 'replyTo not found in this group' };
   }
-  const owner: SunxPeerRef = { id: groupId, name: '群主', kind: 'group' };
+  const owner: SunxPeerRef = { id: groupId, name: SUNX_GROUP_OWNER_NAME, kind: 'group' };
   const human = appendRoomHuman(groupId, {
     from: owner,
     text: input.text,

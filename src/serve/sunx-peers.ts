@@ -12,7 +12,7 @@ import { readSessionMeta } from '../session/journal';
 import type { SteerItem } from '../session/kernel';
 import type { SunxPeerInfo, SunxPeerSendResult } from '../harness/tools/sunx-peer-tools';
 import type { SunxPeerRef } from '../types';
-import { DEFAULT_GROUP_ID, appendRoomPeer, effectiveGroupIdOf, groupById, inferQuote, lastMessageAt, liveByJournal, scanSunxContainerSessions } from './sunx-groups';
+import { DEFAULT_GROUP_ID, SUNX_GROUP_OWNER_NAME, appendRoomPeer, effectiveGroupIdOf, groupById, inferQuote, lastMessageAt, liveByJournal, scanSunxContainerSessions } from './sunx-groups';
 import type { RateGuard } from '../rate-guard';
 
 /** 连环深度缺省上限：目标连续由对等消息触发的轮数到顶即拒收——发送方工具
@@ -180,7 +180,13 @@ export function deliverToTarget(
     };
   }
   const quoteLine = opts?.quote !== undefined ? `> [${opts.quote.name}] ${opts.quote.text}\n` : '';
-  const body = `[fromSunx: ${from.name} (${from.id})] ${quoteLine}${text}\n\n(From another Sunx, not from the user. Reply to that Sunx with send_sunx_messages, to="${from.id}".)`;
+  // 回信提示行随正文进模型上下文（恒英文，§14）。真值按来源分形：对等消息来自另一 Sunx 实例
+  // （非用户）；群主投递恰是用户经群房间的发言（「From another Sunx, not from the user」对其为假，
+  // 续轮十二勘正——对等形措辞逐字保持，GUI 剥显正则双形同钉）。
+  const hint = from.kind === 'group'
+    ? `(From the group owner via the group room, not typed directly in your session. Reply to the owner with send_sunx_messages, to="${from.id}".)`
+    : `(From another Sunx, not from the user. Reply to that Sunx with send_sunx_messages, to="${from.id}".)`;
+  const body = `[fromSunx: ${from.name} (${from.id})] ${quoteLine}${text}\n\n${hint}`;
   // 排队可见性（相关消息在排队→工具回执提示）：完全同文重复（同发送方
   // +同正文）已在队=拒发（重发不会加速处理——确定性防重）；其余情形队列深度随回执透出
   const queuedItems = target.steerQueueItems();
@@ -256,7 +262,7 @@ export function deliverSunxPeerMessage(
     const quote = inferQuote(groupId, from.id);
     appendRoomPeer(groupId, {
       from,
-      to: { id: groupId, name: '群主', kind: 'group' },
+      to: { id: groupId, name: SUNX_GROUP_OWNER_NAME, kind: 'group' },
       text,
       ...(quote !== undefined ? quote : {}),
     });

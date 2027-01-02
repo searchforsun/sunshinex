@@ -46,6 +46,23 @@ describe('跨 Sunx 消息气泡(来源行)', () => {
     expect(screen.getByText('Planner')).toBeDefined(); // 名称仍显示
   });
 
+  it('群主投递形（续轮十二）：owner 提示行同剥 + 来源行 kind=group 走词库 group.role.owner', () => {
+    const { container } = render(<UserEntryView entry={{
+      key: 'k3',
+      kind: 'user',
+      md: '[fromSunx: group owner (grp_default)] 开工\n\n(From the group owner via the group room, not typed directly in your session. Reply to the owner with send_sunx_messages, to="grp_default".)',
+      ts: Date.now(),
+      fromSunx: { id: 'grp_default', name: 'group owner', kind: 'group' },
+    }} />);
+    // 前缀 + owner 形提示行剥显：气泡正文只有原文，wire 标签零残留
+    expect(container.textContent).toContain('开工');
+    expect(container.textContent).not.toContain('[fromSunx');
+    expect(container.textContent).not.toContain('send_sunx_messages');
+    expect(container.textContent).not.toContain('group owner');
+    // 来源行显示名按 kind 映射词库（zh=群主），wire 标签不直显
+    expect(screen.getByText('群主')).toBeDefined();
+  });
+
   it('普通用户条零来源行(旧行为逐字节不变)', () => {
     const { container } = render(<UserEntryView entry={{ key: 'k1', kind: 'user', md: '你好', ts: Date.now() }} onOpenSunx={() => undefined} />);
     expect(container.querySelector('.user-from-sunx')).toBeNull();

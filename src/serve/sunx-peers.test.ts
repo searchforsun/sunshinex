@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import { listSunxPeers, deliverSunxPeerMessage, deliverToTarget } from './sunx-peers';
 import type { PeersSessionLike } from './sunx-peers';
 import { RateGuard } from '../rate-guard';
-import { createGroup, readRoom, updateGroup } from './sunx-groups';
+import { SUNX_GROUP_OWNER_NAME, createGroup, readRoom, updateGroup } from './sunx-groups';
 import type { SteerItem } from '../session/kernel';
 import type { SunxPeerRef } from '../types';
 
@@ -220,7 +220,7 @@ test('群作用域：同群 list + 群目标行；跨群不列；回群主写房
   const room1 = readRoom(gid);
   assert.equal(room1.messages.length, 1);
   assert.equal(room1.messages[0]!.kind, 'peer');
-  assert.deepEqual(room1.messages[0]!.to, { id: gid, name: '群主', kind: 'group' });
+  assert.deepEqual(room1.messages[0]!.to, { id: gid, name: SUNX_GROUP_OWNER_NAME, kind: 'group' });
   assert.equal(room1.messages[0]!.from.id, 'caller-jid');
 
   const toA = deliverSunxPeerMessage(sessions, 's-caller', 'peer-a', '给 A');
@@ -248,7 +248,7 @@ test('deliverToTarget：群主引用块进正文 + fromSunx kind=group；群/归
   sessions.set('s-a', target);
   sessions.set('s-x', x);
   sessions.set('s-arch', arch);
-  const owner = { id: 'grp_default', name: '群主', kind: 'group' as const };
+  const owner = { id: 'grp_default', name: SUNX_GROUP_OWNER_NAME, kind: 'group' as const };
 
   const r = deliverToTarget(sessions, owner, 'peer-a', '你好', {
     groupId: 'grp_default',
@@ -257,8 +257,8 @@ test('deliverToTarget：群主引用块进正文 + fromSunx kind=group；群/归
   assert.deepEqual(r, { ok: true, name: 'A', queued: false });
   assert.equal(
     target.sent[0]!.text,
-    '[fromSunx: 群主 (grp_default)] > [A] 上一句\n你好\n\n(From another Sunx, not from the user. Reply to that Sunx with send_sunx_messages, to="grp_default".)',
-    '群主引用块在正文前部，回信提示指向群 id',
+    '[fromSunx: group owner (grp_default)] > [A] 上一句\n你好\n\n(From the group owner via the group room, not typed directly in your session. Reply to the owner with send_sunx_messages, to="grp_default".)',
+    '群主引用块在正文前部，回信提示指向群 id（群主形真值=用户经房间发言，恒英文）',
   );
   assert.deepEqual(target.sent[0]!.from, owner, 'fromSunx kind=group 随行');
 
@@ -280,7 +280,7 @@ test('deliverToTarget：目标 awaiting(ask_question 挂起)拒投——回答�
   const target = fakeSession({ jid: 'peer-a', name: 'A', dataDir: aData, pendingSnapshot: () => [{}] });
   const sessions = new Map<string, PeersSessionLike>();
   sessions.set('s-a', target);
-  const r = deliverToTarget(sessions, { id: 'grp_default', name: '群主', kind: 'group' }, 'peer-a', 'hi', { groupId: 'grp_default' });
+  const r = deliverToTarget(sessions, { id: 'grp_default', name: SUNX_GROUP_OWNER_NAME, kind: 'group' }, 'peer-a', 'hi', { groupId: 'grp_default' });
   assert.equal(r.ok, false);
   assert.match((r as { error: string }).error, /awaiting input/);
   assert.equal(target.sent.length + target.queued.length, 0, '挂起期间不投递');

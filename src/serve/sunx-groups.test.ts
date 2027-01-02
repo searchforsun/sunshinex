@@ -85,7 +85,7 @@ test('meta.groupId 读回 / 换群写 / 行投影有效归属（缺失=默认群
 
 test('房间：human/peer/command + delivery 折叠、seq 游标、reset、引用、搜索', () => {
   const gid = 'grp_room';
-  const owner = { id: gid, name: '群主', kind: 'group' as const };
+  const owner = { id: gid, name: 'group owner', kind: 'group' as const };
   const a = { id: 'jid_a', name: 'A', runSeq: 7, kind: 'sunx' as const };
   const b = { id: 'jid_b', name: 'B', kind: 'sunx' as const };
   const human = appendRoomHuman(gid, {

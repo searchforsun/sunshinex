@@ -25,7 +25,7 @@ function fakeRuntime(): { rt: FakeRuntime; events: SessionEvent[] } {
 test('runCommand fromSunx: user 行归因 + 结果 capture + 原始命令正文（无前缀）', async () => {
   const { rt, events } = fakeRuntime();
   const captured: string[] = [];
-  const r = await runCommand(rt as never, '/status', (t) => captured.push(t), { id: 'grp_x', name: '群主', kind: 'group' });
+  const r = await runCommand(rt as never, '/status', (t) => captured.push(t), { id: 'grp_x', name: 'group owner', kind: 'group' });
   assert.equal(r, 'ok');
   assert.equal(captured.length, 1);
   assert.match(captured[0]!, /test-model/, '/status 结果捕获');
@@ -34,7 +34,7 @@ test('runCommand fromSunx: user 行归因 + 结果 capture + 原始命令正文�
     type: 'user',
     text: '/status',
     ts: user!.ts,
-    payload: { fromSunx: { id: 'grp_x', name: '群主', kind: 'group' } },
+    payload: { fromSunx: { id: 'grp_x', name: 'group owner', kind: 'group' } },
   });
   const result = events.find((e) => e.type === 'tool-result');
   assert.equal(result?.text, captured[0], 'tool-result 文本=捕获结果');
