@@ -105,7 +105,7 @@ window.sunshinexHtmlApp = Object.freeze({
 允许 method：
 
 - `send-message`：`{ text: string }`，trim 后非空，≤ 4000 字符；流式草稿态忽略；
-- `size-changed`：`{ height: number }`，页面全高原样上报（非法值忽略）；解析层 `clampHtmlAppHeight` 钳制 160–600 后交显示面直用；
+- `size-changed`：`{ height: number }`，页面全高原样上报（非法值忽略）；解析层不设高度钳制，显示端自理（行内钳 120–600）；
 - `report-error`：`{ message: string }`（prelude 捕获 window error / unhandledrejection；截断 ≤ 200 字符；
   仅最终态显示轻量错误提示）。
 
@@ -151,7 +151,7 @@ assistant markdown
   - `autoCloseHtml(html)`：辅助闭合；
   - `buildHtmlAppDocument(html)`：辅助闭合 + 文档结构补齐 + CSP meta + prelude 注入；
   - prelude 源码字符串（ES5 兼容、冻结 API、ResizeObserver 高度上报节流、错误捕获）；
-  - 消息校验纯函数（信封形状、method、长度、高度钳制）。
+  - 消息校验纯函数（信封形状、method、长度）。
 - `gui/src/surfaces/html-app/HtmlAppHost.tsx`：
   - 复用 `McpAppHost` 的代理 origin 获取与双 iframe 模式，但使用独立消息协议（不复用 MCP JSON-RPC
     能力集）；
@@ -174,7 +174,7 @@ assistant markdown
 
 - 单块 HTML 上限：256 KB（原始围栏内容字节数）；超限不执行，回退错误条 + 源码。
 - 发送消息上限：4000 字符（trim 后非空）；超限拒绝并显示宿主错误。
-- **1:1 视口 + 内部滚动**：页面按 1:1 排版——行内 iframe 宽=列宽，高度=页面自报高钳制值（160–600，缺省 360），内部滚动；沙箱页滚动条=项目同款（5px 细条圆角 thumb，沙箱内无 CSS 变量、按 prefers-color-scheme 硬编码亮暗二态）；放大灯箱=同宽居中（`min(1080px, calc(100vw - 96px))`）承载同一 1:1 排版，仅可视面更宽。
+- **1:1 视口 + 显示端高度钳制**：页面按 1:1 排版——行内 iframe 宽=列宽，高度=显示端钳制值（下限 120 防病态矮页，上限 `HTML_APP_HEIGHT_MAX=600`），内部滚动；沙箱页滚动条=项目同款 5px 细条圆角 thumb、中性灰单色（不随 color-scheme 分叉，两态画布均可见）；放大灯箱=Block 自管缩放态（全屏对话框+工具条：重载/缩放 ±/百分比/重置/关闭，滚轮绕锚点步进缩放，经 Host CSS zoom 作用于页面、全高显示+原生滚动真实映射）。
 - 草稿预览节流：150–250ms；不可并发重建。
 - 不持久化本地状态；不缓存 iframe。
 
@@ -210,7 +210,7 @@ assistant markdown
   - 桥白名单：source/nonce 校验、未知 method 忽略、draft 忽略 send-message、空/超长拒绝；
   - 确认弹窗：未确认不调用提交，取消无副作用，确认调用 `onSubmitPlain` 一次，失败保留弹窗并显示错误，
     在途/打开期间忽略新请求；
-  - 页面高度上报钳制显示（160–600）；report-error 最终态提示、draft 静默；沙箱不可用/加载失败回退错误条 + 源码；
+  - 页面高度上报显示端钳制（行内 120–600）；report-error 最终态提示、draft 静默；沙箱不可用/加载失败回退错误条 + 源码；
   - 普通 `html` 围栏仍为 `CodeBlock`；已有 A2UI/MCP Apps 渲染不受影响。
 - 门禁：`gui tsc --noEmit`、相关 vitest 全绿、`pnpm gui:build`。
 
