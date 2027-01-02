@@ -98,8 +98,20 @@
 .sx-html-app { margin: 8px 0; }
 .sx-html-app > .code-block, .sx-html-app > .sx-html-app-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-code); }
 .sx-html-app-generating { display: inline-flex; align-items: center; margin-right: 4px; color: var(--fg-tertiary); }
-.sx-html-app-host { min-height: 0; }
+.sx-html-app-host { min-height: 0; position: relative; }
 .sx-html-app-frame { display: block; width: 100%; border: 0; background: transparent; }
+/* 宿主 overlay 滚动条：沙箱内根滚动条隐藏（分数像素裁切+默认白底槽），宿主按项目配方绘制
+   （5px 圆角 thumb、透明轨、无箭头、可拖拽），配色随沙箱页亮暗（data-page-theme）自适应 */
+.sx-html-app-scrollbar { position: absolute; z-index: 2; pointer-events: none; }
+.sx-html-app-scrollbar.is-y { top: 10px; bottom: 10px; right: 0; width: 5px; }
+.sx-html-app-scrollbar.is-x { left: 10px; right: 10px; bottom: 0; height: 5px; }
+.sx-html-app-scrollbar-thumb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 4px; background-color: rgba(223, 223, 223, 0.26); }
+.sx-html-app-scrollbar.is-y .sx-html-app-scrollbar-thumb { left: 0; width: 100%; }
+.sx-html-app-scrollbar.is-x .sx-html-app-scrollbar-thumb { top: 0; height: 100%; }
+.sx-html-app-scrollbar-thumb:hover, .sx-html-app-scrollbar-thumb.is-drag { background-color: rgba(223, 223, 223, 0.45); }
+.sx-html-app-host[data-page-theme='light'] .sx-html-app-scrollbar-thumb { background-color: rgba(26, 28, 31, 0.14); }
+.sx-html-app-host[data-page-theme='light'] .sx-html-app-scrollbar-thumb:hover,
+.sx-html-app-host[data-page-theme='light'] .sx-html-app-scrollbar-thumb.is-drag { background-color: rgba(26, 28, 31, 0.28); }
 .sx-html-app-loading { padding: 18px 10px; color: var(--fg-tertiary); font-size: calc(13px * var(--fz)); }
 .sx-html-app-error { margin: 0; padding: 8px 10px; color: var(--err); font-size: calc(13px * var(--fz)); }
 .sx-html-app-fallback { display: flex; flex-direction: column; gap: 6px; padding: 8px; }

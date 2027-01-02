@@ -58,9 +58,12 @@ describe('html-app runtime: CSP + prelude injection', () => {
     expect(doc).toContain('report-error');
     expect(doc).toContain('zoom-wheel');
     expect(doc).toContain('zoom-anchor');
-    // 项目同款滚动条样式：重置页面 scrollbar-color/width（否则 Chromium 退回原生条）+ 项目配方
-    expect(HTML_APP_SCROLLBAR_CSS).toContain('scrollbar-width: auto !important');
-    expect(HTML_APP_SCROLLBAR_CSS).toContain('scrollbar-color: auto !important');
+    expect(doc).toContain('scroll-state');
+    expect(doc).toContain('scroll-to');
+    // 根滚动条隐藏（宿主 overlay 绘制项目同款）；嵌套滚动元素重置 scrollbar-color/width + 项目配方
+    expect(HTML_APP_SCROLLBAR_CSS).toContain('html { scrollbar-width: none !important');
+    expect(HTML_APP_SCROLLBAR_CSS).toContain('html::-webkit-scrollbar { width: 0 !important');
+    expect(HTML_APP_SCROLLBAR_CSS).toContain('html * { scrollbar-width: auto !important');
     expect(HTML_APP_SCROLLBAR_CSS).toContain('::-webkit-scrollbar-thumb');
     expect(HTML_APP_SCROLLBAR_CSS).toContain('margin-block: 10px');
     expect(doc).toContain('::-webkit-scrollbar-thumb');
@@ -69,7 +72,7 @@ describe('html-app runtime: CSP + prelude injection', () => {
   it('injects the scrollbar style at the end of the body so it outranks page styles', () => {
     const doc = buildHtmlAppDocument('<!doctype html><html><head><style>html{scrollbar-color:#e3e3e3 #0b1220;scrollbar-width:thin}</style></head><body><p>x</p></body></html>');
     const pageStyle = doc.indexOf('scrollbar-color:#e3e3e3');
-    const injected = doc.lastIndexOf('html, html * { scrollbar-width: auto !important');
+    const injected = doc.lastIndexOf('html { scrollbar-width: none !important');
     expect(pageStyle).toBeGreaterThan(-1);
     expect(injected).toBeGreaterThan(pageStyle);
     expect(doc.indexOf('</style></body>', injected)).toBeGreaterThan(injected);
@@ -117,6 +120,11 @@ describe('html-app runtime: limits and bridge messages', () => {
       .toEqual({ kind: 'zoom-wheel', deltaY: -120, fx: 1, fy: 0 }); // 视口归一化坐标夹到 [0,1]
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: 'x' } })).toBeUndefined();
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, fx: 0.5 } })).toBeUndefined();
+    const scroll = { top: 10, left: 0, scrollHeight: 900, scrollWidth: 1200, clientHeight: 600, clientWidth: 900, dark: true };
+    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'scroll-state', params: scroll }))
+      .toEqual({ kind: 'scroll-state', ...scroll });
+    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'scroll-state', params: { ...scroll, dark: 'yes' } })).toBeUndefined();
+    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'scroll-state', params: { ...scroll, top: -1 } })).toBeUndefined();
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'size-changed', params: { height: NaN } })).toBeUndefined();
   });
 });

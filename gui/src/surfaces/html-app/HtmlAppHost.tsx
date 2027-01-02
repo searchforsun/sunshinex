@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { randomUuid } from '../../../../src/ids';
 import { msg } from '../../i18n';
 import { ModalShell } from '../../components/modal-shell';
@@ -11,6 +12,7 @@ import {
   buildHtmlAppDocument,
   isHtmlAppTooLarge,
   parseHtmlAppMessage,
+  type HtmlAppScrollState,
 } from './html-runtime';
 
 interface HtmlAppHostProps {
@@ -53,7 +55,120 @@ function FallbackCode({ detail, html, tooLarge = false }: { detail?: string; htm
   );
 }
 
-/** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error/zoom-wheel。 */
+/** 宿主侧 overlay 滚动条（项目同款：5px 圆角 thumb、透明轨、无箭头、可拖拽）：沙箱内根滚动条已隐藏——
+ *  分数 DPR 下 iframe 视口存在边缘像素裁切且滚动条槽是默认白底，overlay 在任意缩放下都保持项目几何与配色。 */
+const SCROLLBAR_MIN_THUMB = 40;
+
+function HtmlAppScrollbar({ axis, state, zoom, onScrollTo }: {
+  axis: 'x' | 'y';
+  state: HtmlAppScrollState;
+  zoom: number;
+  onScrollTo: (left: number, top: number) => void;
+}): JSX.Element {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ start: number; startPos: number; travel: number } | null>(null);
+  const [trackLen, setTrackLen] = useState(0);
+  const client = axis === 'y' ? state.clientHeight : state.clientWidth;
+  const total = axis === 'y' ? state.scrollHeight : state.scrollWidth;
+  const pos = axis === 'y' ? state.top : state.left;
+  const max = Math.max(1, total - client);
+  const thumbLen = trackLen > 0
+    ? Math.min(trackLen, Math.max(SCROLLBAR_MIN_THUMB, Math.round((trackLen * client) / Math.max(1, total))))
+    : 0;
+  const offset = trackLen > 0
+    ? Math.min(Math.max(0, (pos / max) * (trackLen - thumbLen)), Math.max(0, trackLen - thumbLen))
+    : 0;
+  // 原生 wheel 监听只挂一次，经 ref 取最新滚动状态与回调
+  const latestRef = useRef({ state, pos, max, zoom });
+  latestRef.current = { state, pos, max, zoom };
+  const onScrollToRef = useRef(onScrollTo);
+  onScrollToRef.current = onScrollTo;
+
+  // 轨道长度按局部 CSS px 记（视觉 rect 除以宿主 zoom）；宿主缩放/容器尺寸变化即重测
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (track === null) return;
+    const measure = (): void => {
+      const rect = track.getBoundingClientRect();
+      setTrackLen((axis === 'y' ? rect.height : rect.width) / zoom);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [axis, zoom]);
+
+  // 滚轮落在 thumb 上时转发为页面滚动（preventDefault 截断外层对话滚动）
+  useEffect(() => {
+    const thumb = thumbRef.current;
+    if (thumb === null) return;
+    const onWheel = (e: WheelEvent): void => {
+      const cur = latestRef.current;
+      const delta = axis === 'y' ? e.deltaY : (e.deltaX !== 0 ? e.deltaX : e.deltaY);
+      if (delta === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const next = Math.min(Math.max(0, cur.pos + delta / cur.zoom), cur.max);
+      if (axis === 'y') onScrollToRef.current(cur.state.left, next);
+      else onScrollToRef.current(next, cur.state.top);
+    };
+    thumb.addEventListener('wheel', onWheel, { passive: false });
+    return () => thumb.removeEventListener('wheel', onWheel);
+  }, [axis]);
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0) return;
+    const track = trackRef.current;
+    const thumb = thumbRef.current;
+    if (track === null || thumb === null) return;
+    const trackRect = track.getBoundingClientRect();
+    const thumbRect = thumb.getBoundingClientRect();
+    const trackLocal = (axis === 'y' ? trackRect.height : trackRect.width) / zoom;
+    const thumbLocal = (axis === 'y' ? thumbRect.height : thumbRect.width) / zoom;
+    dragRef.current = {
+      start: axis === 'y' ? e.clientY : e.clientX,
+      startPos: pos,
+      travel: Math.max(1, trackLocal - thumbLocal),
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    e.currentTarget.classList.add('is-drag');
+    e.preventDefault();
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    const drag = dragRef.current;
+    if (drag === null) return;
+    const delta = ((axis === 'y' ? e.clientY : e.clientX) - drag.start) / zoom;
+    const next = Math.min(Math.max(0, drag.startPos + (delta / drag.travel) * max), max);
+    if (axis === 'y') onScrollTo(state.left, next);
+    else onScrollTo(next, state.top);
+  };
+  const endDrag = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (dragRef.current === null) return;
+    dragRef.current = null;
+    e.currentTarget.classList.remove('is-drag');
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+  };
+
+  return (
+    <div ref={trackRef} className={`sx-html-app-scrollbar is-${axis}`} aria-hidden="true">
+      <div
+        ref={thumbRef}
+        className="sx-html-app-scrollbar-thumb"
+        style={axis === 'y'
+          ? { height: `${thumbLen}px`, transform: `translateY(${offset}px)` }
+          : { width: `${thumbLen}px`, transform: `translateX(${offset}px)` }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      />
+    </div>
+  );
+}
+
+/** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error/zoom-wheel/scroll-state。 */
 export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, zoom: zoomProp = 1, zoomAnchor, fill = false }: HtmlAppHostProps): JSX.Element {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -65,6 +180,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
   const [confirmError, setConfirmError] = useState('');
   const [hostError, setHostError] = useState('');
   const [runtimeError, setRuntimeError] = useState('');
+  const [scrollState, setScrollState] = useState<HtmlAppScrollState | null>(null);
   const outerRef = useRef<HTMLIFrameElement | null>(null);
   const nonce = useMemo(() => randomUuid(), [origin]);
   const nonceRef = useRef(nonce);
@@ -149,6 +265,17 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
     setPhase('ready');
   }, []);
 
+  // 宿主 overlay 滚动条拖拽/滚轮 → 经代理下发 prelude 执行页面滚动
+  const sendScrollTo = useCallback((left: number, top: number): void => {
+    const frame = outerRef.current;
+    if (frame === null || origin === undefined) return;
+    frame.contentWindow?.postMessage({
+      __sx: 'mcp-proxy-host',
+      type: 'message',
+      message: { __sx: 'sx-html-app-host', method: 'scroll-to', left, top },
+    }, origin);
+  }, [origin]);
+
   // 缩放锚点补偿：zoom 已随本次提交落到宿主样式（iframe 视口 CSS 尺寸已变），再让 prelude 按
   // 视口尺寸变化补偿页面滚动，保持指针/中心下的页面点不动
   useEffect(() => {
@@ -180,6 +307,10 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
       if (parsed === undefined) return;
       if (parsed.kind === 'size-changed') {
         if (!fillRef.current) setRawHeight(parsed.height);
+        return;
+      }
+      if (parsed.kind === 'scroll-state') {
+        setScrollState(parsed);
         return;
       }
       if (parsed.kind === 'zoom-wheel') {
@@ -243,10 +374,14 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
     return <div className="sx-html-app-loading" role="status">{msg('chat.htmlApp.generating')}</div>;
   }
   const inlineHeight = `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px`;
+  const overlayZoom = fill ? zoomProp : 1;
+  const vScroll = scrollState !== null && scrollState.scrollHeight > scrollState.clientHeight + 1;
+  const hScroll = scrollState !== null && scrollState.scrollWidth > scrollState.clientWidth + 1;
   return (
     <div
       className="sx-html-app-host"
       data-html-app-draft={draft ? '1' : '0'}
+      data-page-theme={scrollState !== null && scrollState.dark ? 'dark' : 'light'}
       style={fill
         ? { width: '100%', height: '100%', zoom: zoomProp, display: 'flex', flexDirection: 'column' }
         : { height: inlineHeight }}
@@ -269,6 +404,12 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
           : { height: inlineHeight }}
         onLoad={onOuterLoad}
       />
+      {scrollState !== null && vScroll && (
+        <HtmlAppScrollbar axis="y" state={scrollState} zoom={overlayZoom} onScrollTo={sendScrollTo} />
+      )}
+      {scrollState !== null && hScroll && (
+        <HtmlAppScrollbar axis="x" state={scrollState} zoom={overlayZoom} onScrollTo={sendScrollTo} />
+      )}
       {confirmText !== null && (
         <ModalShell
           title={msg('chat.htmlApp.dialog.title')}

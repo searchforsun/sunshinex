@@ -126,20 +126,22 @@ export function autoCloseHtml(input: string): string {
   return out + closeStack();
 }
 
-/* 沙箱页滚动条=项目同款配方（app.css 全局滚动条）：5px 细条、透明轨、纵/横两端各内收 10px、
-   4px 圆角 thumb、无箭头。色彩取中性灰（不随 color-scheme 分叉）——沙箱页画布亮/暗皆有，
-   中性灰在两态画布上均可见。两条硬约束：
+/* 沙箱页滚动条：根视口滚动条隐藏（改由宿主 overlay 绘制项目同款滚动条——5px 圆角 thumb、
+   随页面亮暗换色、可拖拽；同时消除沙箱 iframe 边缘分数像素裁切与默认白底槽）；页面内部嵌套滚动
+   元素保留项目同款 ::-webkit-scrollbar 配方。两条硬约束：
    ① 页面自身声明 scrollbar-color / scrollbar-width 会让 Chromium 弃用 ::-webkit-scrollbar
-      回退系统原生条（白条/粗箭头），须先以 !important 重置回 auto；
+      回退系统原生条（白条/粗箭头），嵌套元素须先以 !important 重置回 auto；
    ② 注入点放文档末尾（injectHtmlAppRuntime），同权后置胜出压住页面自带滚动条样式 */
-export const HTML_APP_SCROLLBAR_CSS = `html, html * { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+export const HTML_APP_SCROLLBAR_CSS = `html { scrollbar-width: none !important; scrollbar-color: auto !important; }
+html::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+html * { scrollbar-width: auto !important; scrollbar-color: auto !important; }
 ::-webkit-scrollbar { width: 5px !important; height: 5px !important; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent !important; }
 ::-webkit-scrollbar-track:vertical { margin-block: 10px !important; }
 ::-webkit-scrollbar-track:horizontal { margin-inline: 10px !important; }
 ::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; background: transparent !important; }
-::-webkit-scrollbar-thumb { border: none !important; border-radius: 4px !important; min-height: 40px !important; background-color: rgba(127, 127, 127, 0.62) !important; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(127, 127, 127, 0.85) !important; }`;
+::-webkit-scrollbar-thumb { border: none !important; border-radius: 4px !important; min-height: 40px !important; background-color: rgba(127, 127, 127, 0.55) !important; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(127, 127, 127, 0.8) !important; }`;
 
 const HTML_APP_PRELUDE_JS = `(function(){
   'use strict';
@@ -175,20 +177,86 @@ const HTML_APP_PRELUDE_JS = `(function(){
       }
     } catch (e) {}
   }
+  function effectiveBackground() {
+    try {
+      var candidates = [document.body, document.documentElement];
+      for (var i = 0; i < candidates.length; i += 1) {
+        if (!candidates[i]) continue;
+        var c = getComputedStyle(candidates[i]).backgroundColor;
+        if (!c || c === 'transparent') continue;
+        if (c.indexOf('rgba(') === 0 && (parseFloat(c.slice(c.lastIndexOf(',') + 1)) || 0) <= 0) continue;
+        return c;
+      }
+    } catch (e) {}
+    return '';
+  }
+  function pageDark() {
+    try {
+      var bg = effectiveBackground();
+      var lp = bg.indexOf('(');
+      if (lp >= 0) {
+        var parts = bg.slice(lp + 1).split(',');
+        var r = parseInt(parts[0], 10) || 0;
+        var g = parseInt(parts[1], 10) || 0;
+        var b = parseInt(parts[2], 10) || 0;
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.5;
+      }
+      var cs = document.documentElement ? getComputedStyle(document.documentElement).colorScheme : '';
+      return /dark/.test(cs) && !/light/.test(cs);
+    } catch (e) { return false; }
+  }
+  function reportScroll() {
+    try {
+      var de = document.documentElement;
+      var se = document.scrollingElement || de;
+      if (!de || !se) return;
+      post('scroll-state', {
+        top: se.scrollTop || 0,
+        left: se.scrollLeft || 0,
+        scrollHeight: se.scrollHeight || 0,
+        scrollWidth: se.scrollWidth || 0,
+        clientHeight: de.clientHeight || 0,
+        clientWidth: de.clientWidth || 0,
+        dark: pageDark()
+      });
+    } catch (e) {}
+  }
+  // 用 setTimeout 而非 rAF 节流：视口外/后台的跨源沙箱 iframe 会被 Chromium 暂停 rAF，
+  // 高度与滚动上报不能依赖帧回调（离屏块也要先把高度量准）
   var scheduled = false;
   function scheduleHeight() {
     if (scheduled) return;
     scheduled = true;
-    var raf = window.requestAnimationFrame ? window.requestAnimationFrame : function (fn) { setTimeout(fn, 16); };
-    raf(function () { scheduled = false; reportHeight(); });
+    setTimeout(function () { scheduled = false; reportHeight(); reportScroll(); }, 16);
   }
   if (typeof ResizeObserver === 'function') {
-    try { new ResizeObserver(scheduleHeight).observe(document.documentElement); } catch (e) {}
+    try {
+      var ro = new ResizeObserver(scheduleHeight);
+      ro.observe(document.documentElement);
+      if (document.body) ro.observe(document.body);
+    } catch (e) {}
   }
   window.addEventListener('load', scheduleHeight);
   window.addEventListener('resize', scheduleHeight);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleHeight);
-  else scheduleHeight();
+  window.addEventListener('scroll', scheduleHeight, { passive: true });
+  window.addEventListener('transitionend', scheduleHeight, true);
+  function watchTheme() {
+    if (typeof MutationObserver !== 'function') return;
+    try {
+      var obs = new MutationObserver(function () {
+        scheduleHeight();
+        setTimeout(scheduleHeight, 420);
+      });
+      obs.observe(document.documentElement, { attributes: true });
+      if (document.body) obs.observe(document.body, { attributes: true });
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { watchTheme(); scheduleHeight(); });
+  } else {
+    watchTheme();
+    scheduleHeight();
+  }
   window.addEventListener('wheel', function (ev) {
     if (!(ev.ctrlKey || ev.metaKey)) return;
     ev.preventDefault();
@@ -199,7 +267,14 @@ const HTML_APP_PRELUDE_JS = `(function(){
   }, { passive: false });
   window.addEventListener('message', function (ev) {
     var d = ev && ev.data;
-    if (!d || d.__sx !== 'sx-html-app-host' || d.method !== 'zoom-anchor') return;
+    if (!d || d.__sx !== 'sx-html-app-host') return;
+    if (d.method === 'scroll-to') {
+      var l = typeof d.left === 'number' && isFinite(d.left) ? d.left : 0;
+      var t = typeof d.top === 'number' && isFinite(d.top) ? d.top : 0;
+      try { window.scrollTo(Math.max(0, l), Math.max(0, t)); } catch (e) {}
+      return;
+    }
+    if (d.method !== 'zoom-anchor') return;
     var de = document.documentElement;
     var cw = (de && de.clientWidth) || window.innerWidth || 1;
     var ch = (de && de.clientHeight) || window.innerHeight || 1;
@@ -266,11 +341,22 @@ export function isHtmlAppTooLarge(html: string): boolean {
   return new TextEncoder().encode(html).byteLength > HTML_APP_MAX_BYTES;
 }
 
+export interface HtmlAppScrollState {
+  top: number;
+  left: number;
+  scrollHeight: number;
+  scrollWidth: number;
+  clientHeight: number;
+  clientWidth: number;
+  dark: boolean;
+}
+
 type HtmlAppViewMessage =
   | { kind: 'send-message'; text: string }
   | { kind: 'size-changed'; height: number }
   | { kind: 'report-error'; message: string }
   | { kind: 'zoom-wheel'; deltaY: number; fx: number; fy: number }
+  | ({ kind: 'scroll-state' } & HtmlAppScrollState)
   | { kind: 'send-rejected'; reason: 'empty' | 'too-long' };
 
 export function parseHtmlAppMessage(raw: unknown): HtmlAppViewMessage | undefined {
@@ -290,6 +376,26 @@ export function parseHtmlAppMessage(raw: unknown): HtmlAppViewMessage | undefine
   if (env.method === 'size-changed') {
     if (typeof params.height !== 'number' || !Number.isFinite(params.height) || params.height <= 0 || params.height > HTML_APP_HEIGHT_SANITY_MAX) return undefined;
     return { kind: 'size-changed', height: params.height };
+  }
+  if (env.method === 'scroll-state') {
+    const dims = ['top', 'left', 'scrollHeight', 'scrollWidth', 'clientHeight', 'clientWidth'] as const;
+    const values: Record<string, number> = {};
+    for (const key of dims) {
+      const value = params[key];
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1e7) return undefined;
+      values[key] = value;
+    }
+    if (typeof params.dark !== 'boolean') return undefined;
+    return {
+      kind: 'scroll-state',
+      top: values.top!,
+      left: values.left!,
+      scrollHeight: values.scrollHeight!,
+      scrollWidth: values.scrollWidth!,
+      clientHeight: values.clientHeight!,
+      clientWidth: values.clientWidth!,
+      dark: params.dark,
+    };
   }
   if (env.method === 'zoom-wheel') {
     if (typeof params.deltaY !== 'number' || !Number.isFinite(params.deltaY) || typeof params.fx !== 'number' || !Number.isFinite(params.fx) || typeof params.fy !== 'number' || !Number.isFinite(params.fy)) return undefined;

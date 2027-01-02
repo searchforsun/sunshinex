@@ -167,6 +167,38 @@ describe('HtmlAppHost bridge and confirmation', () => {
     expect(sent.message).toEqual({ __sx: 'sx-html-app-host', method: 'zoom-anchor', factor: 1.2, fx: 0.5, fy: 0.5 });
   });
 
+  it('renders host overlay scrollbars from scroll-state and forwards wheel/drag scrolls to the page', async () => {
+    const { view, fake, init } = await mountHost();
+    dispatchView(fake, init.nonce, {
+      type: 'sx-html-app',
+      method: 'scroll-state',
+      params: { top: 10, left: 0, scrollHeight: 900, scrollWidth: 1200, clientHeight: 600, clientWidth: 900, dark: true },
+    });
+    const host = view.container.querySelector('.sx-html-app-host') as HTMLElement;
+    await waitFor(() => expect(view.container.querySelector('.sx-html-app-scrollbar.is-y')).not.toBeNull());
+    expect(view.container.querySelector('.sx-html-app-scrollbar.is-x')).not.toBeNull();
+    expect(host.getAttribute('data-page-theme')).toBe('dark');
+    // 滚轮落在 overlay thumb 上 → 经代理下发 scroll-to（垂直：top=10+100）
+    const thumb = view.container.querySelector('.sx-html-app-scrollbar.is-y .sx-html-app-scrollbar-thumb') as HTMLElement;
+    fake.posted.length = 0;
+    fireEvent.wheel(thumb, { deltaY: 100 });
+    await waitFor(() => expect(fake.posted.length).toBeGreaterThan(0));
+    const sent = fake.posted[fake.posted.length - 1]!.message as { __sx: string; type: string; message: unknown };
+    expect(sent).toEqual({
+      __sx: 'mcp-proxy-host',
+      type: 'message',
+      message: { __sx: 'sx-html-app-host', method: 'scroll-to', left: 0, top: 110 },
+    });
+    // 无溢出（内容装得下）不出现 overlay 条
+    dispatchView(fake, init.nonce, {
+      type: 'sx-html-app',
+      method: 'scroll-state',
+      params: { top: 0, left: 0, scrollHeight: 600, scrollWidth: 900, clientHeight: 600, clientWidth: 900, dark: false },
+    });
+    await waitFor(() => expect(view.container.querySelector('.sx-html-app-scrollbar')).toBeNull());
+    expect(host.getAttribute('data-page-theme')).toBe('light');
+  });
+
   it('reports raw page height to iframe height (display surface decides scaling) and shows final runtime errors only', async () => {
     const { view, fake, init } = await mountHost();
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 10 } });
