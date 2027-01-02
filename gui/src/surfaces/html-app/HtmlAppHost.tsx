@@ -22,14 +22,16 @@ interface HtmlAppHostProps {
   readonly sandboxOriginOverride?: string;
   /** 回退态上报（超限/沙箱不可用/加载失败→错误条+源码）：宿主据此隐藏外置操作行（切源码/复制/放大在回退态无意义且与回退源码 chrome 重复） */
   readonly onFallbackChange?: (fallback: boolean) => void;
-  /** 填充模式（放大预览灯箱用）：浏览器窗语义——宽恒 100%，高=页自报高（高于视口由灯箱容器出滚动条）；
-   *  minHeight=100%/zoom（zoom 乘算下折回视口高）让页画布在任意缩放恒铺满视口，页矮于视口时无空带 */
+  /** 填充模式（放大预览灯箱用）：浏览器窗语义——宿主恒铺满视口（100%×100%），页面在 iframe 内
+   *  排版与纵/横滚动（视口尺寸固定=页自报高不参与布局）；缩放只改宿主 CSS zoom */
   readonly fill?: boolean;
   /** 灯箱缩放上报：Ctrl/⌘+滚轮事件落在 iframe 文档内（父层监听收不到），prelude 转发到此；
-   *  (deltaY, x, y)=iframe 客户端坐标——灯箱换算视口锚点 */
-  readonly onZoomWheel?: (deltaY: number, x: number, y: number) => void;
-  /** 灯箱缩放（CSS zoom，作用在宿主子树=浏览器式页面缩放；行内恒 1） */
+   *  (deltaY, fx, fy)=滚轮意图与指针在页面视口内的归一化坐标——灯箱换算缩放锚点 */
+  readonly onZoomWheel?: (deltaY: number, fx: number, fy: number) => void;
+  /** 灯箱缩放（CSS zoom，作用在宿主子树=浏览器式页面缩放，视口 CSS 尺寸随 zoom 反比变化；行内恒 1） */
   readonly zoom?: number;
+  /** 灯箱缩放锚点补偿（每次缩放新对象）：zoom 提交后经代理下发 prelude，页面按视口变化补滚动 */
+  readonly zoomAnchor?: { factor: number; fx: number; fy: number };
 }
 
 function clampMessageError(reason: 'empty' | 'too-long'): string {
@@ -51,8 +53,8 @@ function FallbackCode({ detail, html, tooLarge = false }: { detail?: string; htm
   );
 }
 
-/** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error。 */
-export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, zoom: zoomProp = 1, fill = false }: HtmlAppHostProps): JSX.Element {
+/** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error/zoom-wheel。 */
+export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, zoom: zoomProp = 1, zoomAnchor, fill = false }: HtmlAppHostProps): JSX.Element {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorText, setErrorText] = useState('');
@@ -79,6 +81,9 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
   onSubmitRef.current = onSubmitMessage;
   const onZoomWheelRef = useRef(onZoomWheel);
   onZoomWheelRef.current = onZoomWheel;
+  // 填充模式无视页面自报高度（视口恒=容器）：size-changed 不进布局（防高度回授抖动/假滚动条）
+  const fillRef = useRef(fill);
+  fillRef.current = fill;
   // 回退态单点（超限/沙箱不可用/加载失败）：上报宿主块隐藏外置操作行
   const fallback = isHtmlAppTooLarge(html) || phase === 'error';
   const onFallbackRef = useRef(onFallbackChange);
@@ -144,6 +149,25 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
     setPhase('ready');
   }, []);
 
+  // 缩放锚点补偿：zoom 已随本次提交落到宿主样式（iframe 视口 CSS 尺寸已变），再让 prelude 按
+  // 视口尺寸变化补偿页面滚动，保持指针/中心下的页面点不动
+  useEffect(() => {
+    if (!fill || zoomAnchor === undefined || !outerReady || origin === undefined) return;
+    const frame = outerRef.current;
+    if (frame === null) return;
+    frame.contentWindow?.postMessage({
+      __sx: 'mcp-proxy-host',
+      type: 'message',
+      message: {
+        __sx: 'sx-html-app-host',
+        method: 'zoom-anchor',
+        factor: zoomAnchor.factor,
+        fx: zoomAnchor.fx,
+        fy: zoomAnchor.fy,
+      },
+    }, origin);
+  }, [fill, origin, outerReady, zoomAnchor]);
+
   useEffect(() => {
     const onMessage = (ev: MessageEvent): void => {
       const frame = outerRef.current;
@@ -155,11 +179,11 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
       const parsed = parseHtmlAppMessage(wrapper.message);
       if (parsed === undefined) return;
       if (parsed.kind === 'size-changed') {
-        setRawHeight(parsed.height);
+        if (!fillRef.current) setRawHeight(parsed.height);
         return;
       }
       if (parsed.kind === 'zoom-wheel') {
-        onZoomWheelRef.current?.(parsed.deltaY, parsed.x, parsed.y);
+        onZoomWheelRef.current?.(parsed.deltaY, parsed.fx, parsed.fy);
         return;
       }
       if (draftRef.current) return;
@@ -218,13 +242,14 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
   if (origin === undefined) {
     return <div className="sx-html-app-loading" role="status">{msg('chat.htmlApp.generating')}</div>;
   }
+  const inlineHeight = `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px`;
   return (
     <div
       className="sx-html-app-host"
       data-html-app-draft={draft ? '1' : '0'}
       style={fill
-        ? { width: '100%', height: `${Math.max(rawHeight, 120)}px`, minHeight: `${100 / zoomProp}%`, zoom: zoomProp }
-        : { height: `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px` }}
+        ? { width: '100%', height: '100%', zoom: zoomProp, display: 'flex', flexDirection: 'column' }
+        : { height: inlineHeight }}
     >
       {hostError !== '' && <div className="sx-html-app-error sx-html-app-inline-error" role="alert">{hostError}</div>}
       {runtimeError !== '' && !draft && (
@@ -240,8 +265,8 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
         referrerPolicy="no-referrer"
         src={`${origin}/sandbox-proxy.html`}
         style={fill
-          ? { height: '100%' }
-          : { height: `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px` }}
+          ? { width: '100%', height: '100%', flex: '1 1 auto', minHeight: 0 }
+          : { height: inlineHeight }}
         onLoad={onOuterLoad}
       />
       {confirmText !== null && (

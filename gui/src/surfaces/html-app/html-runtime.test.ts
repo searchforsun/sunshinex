@@ -57,17 +57,31 @@ describe('html-app runtime: CSP + prelude injection', () => {
     expect(doc).toContain('size-changed');
     expect(doc).toContain('report-error');
     expect(doc).toContain('zoom-wheel');
-    // 项目同款滚动条样式注入（iframe 原生条=Win 箭头粗条,观感不合项目）
+    expect(doc).toContain('zoom-anchor');
+    // 项目同款滚动条样式：重置页面 scrollbar-color/width（否则 Chromium 退回原生条）+ 项目配方
+    expect(HTML_APP_SCROLLBAR_CSS).toContain('scrollbar-width: auto !important');
+    expect(HTML_APP_SCROLLBAR_CSS).toContain('scrollbar-color: auto !important');
     expect(HTML_APP_SCROLLBAR_CSS).toContain('::-webkit-scrollbar-thumb');
+    expect(HTML_APP_SCROLLBAR_CSS).toContain('margin-block: 10px');
     expect(doc).toContain('::-webkit-scrollbar-thumb');
+  });
+
+  it('injects the scrollbar style at the end of the body so it outranks page styles', () => {
+    const doc = buildHtmlAppDocument('<!doctype html><html><head><style>html{scrollbar-color:#e3e3e3 #0b1220;scrollbar-width:thin}</style></head><body><p>x</p></body></html>');
+    const pageStyle = doc.indexOf('scrollbar-color:#e3e3e3');
+    const injected = doc.lastIndexOf('html, html * { scrollbar-width: auto !important');
+    expect(pageStyle).toBeGreaterThan(-1);
+    expect(injected).toBeGreaterThan(pageStyle);
+    expect(doc.indexOf('</style></body>', injected)).toBeGreaterThan(injected);
   });
 
   it('synthesizes head for html documents without head and wraps fragments', () => {
     const noHead = buildHtmlAppDocument('<html><body><p>hi</p></body></html>');
-    expect(noHead).toContain('<style>');
-    expect(noHead).toContain('<body><p>hi</p></body>');
+    expect(noHead).toContain('<head><script>');
+    expect(noHead).toContain('<body><p>hi</p>');
+    expect(noHead).toContain('</style></body>');
     const fragment = buildHtmlAppDocument('<button>go</button>');
-    expect(fragment).toContain('<body><button>go</button></body>');
+    expect(fragment).toContain('<body><button>go</button>');
     expect(fragment).toContain('sunshinexHtmlApp');
     expect(fragment).not.toContain('undefined');
   });
@@ -97,9 +111,12 @@ describe('html-app runtime: limits and bridge messages', () => {
       .toEqual({ kind: 'report-error', message: 'boom' });
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'tools/call', params: {} })).toBeUndefined();
     expect(parseHtmlAppMessage({ type: 'other', method: 'send-message', params: { text: 'hi' } })).toBeUndefined();
-    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, x: 30, y: 40 } }))
-      .toEqual({ kind: 'zoom-wheel', deltaY: -120, x: 30, y: 40 });
+    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, fx: 0.25, fy: 0.5 } }))
+      .toEqual({ kind: 'zoom-wheel', deltaY: -120, fx: 0.25, fy: 0.5 });
+    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, fx: 2, fy: -1 } }))
+      .toEqual({ kind: 'zoom-wheel', deltaY: -120, fx: 1, fy: 0 }); // 视口归一化坐标夹到 [0,1]
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: 'x' } })).toBeUndefined();
+    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, fx: 0.5 } })).toBeUndefined();
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'size-changed', params: { height: NaN } })).toBeUndefined();
   });
 });

@@ -123,7 +123,8 @@
 /* 按钮规格=mermaid 灯箱工具钮（32px 触控站,14px 字） */
 .sx-html-app-lightbox-actions button { min-width: 32px; min-height: 32px; padding: 0 8px; font-size: calc(14px * var(--fz)); }
 .sx-html-app-lightbox-zoom { min-width: 44px; height: 30px; line-height: calc(30px * var(--fz)); text-align: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); user-select: none; font-variant-numeric: tabular-nums; }
-.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; overflow: auto; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); }
-/* 浏览器窗语义：内容顶左锚定不满中置——宿主 minHeight 100% 让页画布（body 背景传播到 iframe 画布）铺满视口，
-   页高于视口时由本容器出项目纵/横滚动条（与浏览器一致）；宿主 CSS zoom 缩放（布局随 zoom 变化=滚动条真实映射） */
+.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); }
+/* 浏览器窗语义：iframe 恒铺满视口（宿主 100%×100%），页面在 iframe 内排版与纵/横滚动（页高不参与布局，
+   无外框滚动条）；缩放=宿主 CSS zoom（视口 CSS 尺寸随 zoom 反比变化，滚动范围/滚动条真实映射）；
+   本容器只裁圆角不滚——滚动条由沙箱文档注入的项目同款样式承担 */
 

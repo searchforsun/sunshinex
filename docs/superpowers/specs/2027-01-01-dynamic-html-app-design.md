@@ -105,12 +105,14 @@ window.sunshinexHtmlApp = Object.freeze({
 允许 method：
 
 - `send-message`：`{ text: string }`，trim 后非空，≤ 4000 字符；流式草稿态忽略；
-- `size-changed`：`{ height: number }`，页面全高原样上报（非法值忽略）；解析层不设高度钳制，显示端自理（行内钳 120–600）；
+- `size-changed`：`{ height: number }`，页面全高原样上报（非法值忽略）；解析层不设高度钳制，显示端自理（行内钳 120–600，灯箱不参与布局）；
+- `zoom-wheel`：`{ deltaY: number, fx: number, fy: number }`（Ctrl/⌘+滚轮缩放意图；fx/fy=指针在页面视口内的归一化坐标，夹到 [0,1]）；
 - `report-error`：`{ message: string }`（prelude 捕获 window error / unhandledrejection；截断 ≤ 200 字符；
   仅最终态显示轻量错误提示）。
 
-其余 method/字段一律忽略，不回执。不存在 `tools/call`、`resources/read`、`ui/message`、`open-link`、
-下载、剪贴板等能力。
+其余 method/字段一律忽略，不回执。宿主另可经代理向页面下发内部指令 `zoom-anchor`（`{ factor, fx, fy }`，
+仅 prelude 消费=缩放后按视口尺寸变化补偿页面滚动，不属页面可调用能力）。不存在 `tools/call`、
+`resources/read`、`ui/message`、`open-link`、下载、剪贴板等能力。
 
 ### 3.3 发送回对话的确认
 
@@ -174,7 +176,7 @@ assistant markdown
 
 - 单块 HTML 上限：256 KB（原始围栏内容字节数）；超限不执行，回退错误条 + 源码。
 - 发送消息上限：4000 字符（trim 后非空）；超限拒绝并显示宿主错误。
-- **1:1 视口 + 显示端高度钳制**：页面按 1:1 排版——行内 iframe 宽=列宽，高度=显示端钳制值（下限 120 防病态矮页，上限 `HTML_APP_HEIGHT_MAX=600`），内部滚动；沙箱页滚动条=项目同款 5px 细条圆角 thumb、中性灰单色（不随 color-scheme 分叉，两态画布均可见）；放大灯箱=Block 自管缩放态（全屏对话框+工具条：重载/缩放 ±/百分比/重置/关闭，滚轮绕锚点步进缩放，经 Host CSS zoom 作用于页面、全高显示+原生滚动真实映射）。
+- **1:1 浏览器视口**：页面在固定视口内排版并自行滚动——行内 iframe 宽=列宽，高度=显示端钳制值（下限 120 防病态矮页，上限 `HTML_APP_HEIGHT_MAX=600`），内容超出由页面内部纵/横滚动；放大灯箱=Block 自管缩放态（全屏对话框+工具条：重载/缩放 ±/百分比/重置/关闭），iframe 恒铺满视口（宿主 100%×100%），宿主 CSS zoom 缩放（视口 CSS 尺寸随 zoom 反比变化=浏览器缩放语义，滚动范围/滚动条真实映射），Ctrl/⌘+滚轮经 prelude 上报归一化指针坐标（`zoom-wheel`），缩放提交后宿主下发 `zoom-anchor` 由 prelude 按视口变化补偿页面滚动以保持指针/中心锚点；沙箱页滚动条=项目同款配方（app.css 全局滚动条：5px 细条、透明轨、两端 10px 内收、4px 圆角 thumb、无箭头、中性灰单色不随 color-scheme 分叉两态画布均可见），样式注入在文档末尾并先重置页面 `scrollbar-width/color` 回 `auto`（二者任一非 auto 会让 Chromium 弃用 `::-webkit-scrollbar` 回退原生条）。
 - 草稿预览节流：150–250ms；不可并发重建。
 - 不持久化本地状态；不缓存 iframe。
 

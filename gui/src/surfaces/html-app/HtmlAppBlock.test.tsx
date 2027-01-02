@@ -7,10 +7,18 @@ import { setLanguage } from '../../i18n';
 import type { MdBlockScope } from '../../pages/chat/md-blocks';
 
 vi.mock('./HtmlAppHost', () => ({
-  HtmlAppHost: (props: { html: string; draft: boolean; conn?: unknown; onSubmitMessage?: (text: string) => Promise<void>; onFallbackChange?: (fallback: boolean) => void }) => (
-    <div data-testid="host" data-html={props.html} data-draft={String(props.draft)}>
+  HtmlAppHost: (props: { html: string; draft: boolean; conn?: unknown; onSubmitMessage?: (text: string) => Promise<void>; onFallbackChange?: (fallback: boolean) => void; onZoomWheel?: (deltaY: number, fx: number, fy: number) => void; zoom?: number; zoomAnchor?: { factor: number; fx: number; fy: number }; fill?: boolean }) => (
+    <div
+      data-testid="host"
+      data-html={props.html}
+      data-draft={String(props.draft)}
+      data-zoom={props.zoom === undefined ? '' : String(props.zoom)}
+      data-zoom-anchor={props.zoomAnchor === undefined ? '' : JSON.stringify(props.zoomAnchor)}
+      data-fill={String(props.fill === true)}
+    >
       <button type="button" data-testid="fake-send" onClick={() => void props.onSubmitMessage?.('from page')}>send</button>
       <button type="button" data-testid="fake-fallback" onClick={() => props.onFallbackChange?.(true)}>fallback</button>
+      <button type="button" data-testid="fake-zoom-wheel" onClick={() => props.onZoomWheel?.(-120, 0.25, 0.75)}>wheel</button>
     </div>
   ),
 }));
@@ -121,14 +129,26 @@ describe('HtmlAppBlock', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Zoom preview' }));
     const lightbox = screen.getByRole('dialog', { name: 'Zoom preview' });
     expect(lightbox).toBeDefined();
-    const zoomHost = lightbox.querySelector('[data-testid="host"]');
-    expect(zoomHost?.getAttribute('data-html')).toBe('<p>zoom me</p>');
+    const zoomHostEl = lightbox.querySelector('[data-testid="host"]');
+    expect(zoomHostEl?.getAttribute('data-html')).toBe('<p>zoom me</p>');
     // 浏览器式按钮在座
     expect(screen.getByRole('button', { name: 'Reload' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Zoom in' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Reset view' })).toBeDefined();
     expect(lightbox.querySelector('.sx-html-app-lightbox-zoom')?.textContent).toBe('100%');
+    expect(lightbox.querySelector('[data-testid="host"]')?.getAttribute('data-zoom')).toBe('1');
+    expect(lightbox.querySelector('[data-testid="host"]')?.getAttribute('data-zoom-anchor')).toBe('');
+    // iframe 内 Ctrl/⌘+滚轮经 Host 转发：绕指针（归一化坐标）步进缩放并下发锚点补偿
+    const zoomHost = () => lightbox.querySelector('[data-testid="host"]');
+    fireEvent.click(lightbox.querySelector('[data-testid="fake-zoom-wheel"]') as HTMLElement);
+    expect(lightbox.querySelector('.sx-html-app-lightbox-zoom')?.textContent).toBe('120%');
+    expect(zoomHost()?.getAttribute('data-zoom')).toBe('1.2');
+    expect(JSON.parse(zoomHost()?.getAttribute('data-zoom-anchor') ?? '{}')).toEqual({ factor: 1.2, fx: 0.25, fy: 0.75 });
+    // 重新读取：锚点清空（新页面从滚动零点起算），比例保留
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(zoomHost()?.getAttribute('data-zoom')).toBe('1.2');
+    expect(zoomHost()?.getAttribute('data-zoom-anchor')).toBe('');
     // 关闭：内联预览不受影响
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Zoom preview' })).toBeNull();

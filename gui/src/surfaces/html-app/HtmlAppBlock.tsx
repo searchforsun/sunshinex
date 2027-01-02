@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Code2, Copy, Eye, Loader2, Maximize2, Minus, Plus, RotateCw, Square } from 'lucide-react';
 import { msg } from '../../i18n';
@@ -13,10 +13,11 @@ const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 3;
 const ZOOM_STEP = 1.2;
 
-/** 放大预览灯箱（浏览器窗语义）：显示区域=全应用，内容顶左锚定铺满视口（浏览器窗打开页面），
- *  页高于视口=容器出项目纵/横滚动条；缩放只改比例（0.25×–3×）不拖拽——宿主 CSS zoom（布局随
- *  zoom 变化=滚动条真实映射），Ctrl/⌘+滚轮=绕指针锚定缩放，无修饰滚轮=原生滚动。
- *  按钮=重新读取 / 缩小 / 比例 / 放大 / 复位 / 关闭。 */
+/** 放大预览灯箱（浏览器窗语义）：视口=全应用，iframe 恒铺满视口（100%×100%），页面按浏览器
+ *  视口排版与滚动（超出时页面内部出项目同款纵/横滚动条）；缩放只改比例（0.25×–3×）不拖拽——
+ *  宿主 CSS zoom（视口 CSS 尺寸随 zoom 反比变化=浏览器缩放；滚动与滚动条真实映射），
+ *  Ctrl/⌘+滚轮=绕指针缩放（prelude 上报归一化指针坐标、缩放后按视口变化补页面滚动），
+ *  无修饰滚轮=页面原生滚动。按钮=重新读取 / 缩小 / 比例 / 放大 / 复位 / 关闭。 */
 function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
   html: string;
   draft: boolean;
@@ -25,74 +26,46 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
   onClose: () => void;
 }): JSX.Element {
   const [zoom, setZoom] = useState(1);
+  const [zoomAnchor, setZoomAnchor] = useState<{ factor: number; fx: number; fy: number } | undefined>(undefined);
   const [reloadKey, setReloadKey] = useState(0);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   // 关闭回调经 ref 进全局监听（父组件传内联箭头，流式期逐帧新身份——监听器挂 ref 上免每帧拆装）
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  // 缩放锚点（指针/视口中心在视口坐标系的落点）：DOM 提交新 pan 尺寸后按「同页面点回锚」修滚动
-  const pendingAnchorRef = useRef<{ px: number; py: number; oldS: number } | null>(null);
 
-  const applyZoom = (next: number, anchor: { px: number; py: number }): void => {
+  const applyZoom = (next: number, fx: number, fy: number): void => {
     const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next));
-    if (clamped === zoomRef.current) return;
-    pendingAnchorRef.current = { ...anchor, oldS: zoomRef.current };
+    const current = zoomRef.current;
+    if (clamped === current) return;
     zoomRef.current = clamped;
     setZoom(clamped);
+    setZoomAnchor({ factor: clamped / current, fx, fy });
   };
 
-  useLayoutEffect(() => {
-    const pending = pendingAnchorRef.current;
-    const content = contentRef.current;
-    if (pending === null || content === null) return;
-    pendingAnchorRef.current = null;
-    const pageX = (content.scrollLeft + pending.px) / pending.oldS;
-    const pageY = (content.scrollTop + pending.py) / pending.oldS;
-    content.scrollLeft = Math.max(0, pageX * zoomRef.current - pending.px);
-    content.scrollTop = Math.max(0, pageY * zoomRef.current - pending.py);
-  }, [zoom]);
-
-  // Esc 关闭；Ctrl/⌘+滚轮=浏览器默认缩放（绕指针，非被动监听才可 preventDefault）；
-  // 无修饰滚轮不拦截=视口原生滚动
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onCloseRef.current();
     };
-    const onWheel = (e: WheelEvent): void => {
-      const content = contentRef.current;
-      if (content === null || !content.contains(e.target as Node)) return;
-      if (!(e.ctrlKey || e.metaKey)) return;
-      e.preventDefault();
-      const rect = content.getBoundingClientRect();
-      applyZoom(zoomRef.current * (e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP), {
-        px: e.clientX - rect.left,
-        py: e.clientY - rect.top,
-      });
-    };
     window.addEventListener('keydown', onKey);
-    window.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('wheel', onWheel);
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const zoomAtCenter = (factor: number): void => {
-    const rect = contentRef.current?.getBoundingClientRect();
-    applyZoom(zoomRef.current * factor, {
-      px: rect !== undefined ? rect.width / 2 : 0,
-      py: rect !== undefined ? rect.height / 2 : 0,
-    });
+    applyZoom(zoomRef.current * factor, 0.5, 0.5);
   };
 
   const resetZoom = (): void => {
-    const rect = contentRef.current?.getBoundingClientRect();
-    applyZoom(1, {
-      px: rect !== undefined ? rect.width / 2 : 0,
-      py: rect !== undefined ? rect.height / 2 : 0,
-    });
+    applyZoom(1, 0.5, 0.5);
+  };
+
+  const onZoomWheel = (deltaY: number, fx: number, fy: number): void => {
+    applyZoom(zoomRef.current * (deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP), fx, fy);
+  };
+
+  const reload = (): void => {
+    setZoomAnchor(undefined);
+    setReloadKey((k) => k + 1);
   };
 
   return createPortal(
@@ -109,7 +82,7 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
             tip={msg('common.action.reload')}
             label={msg('common.action.reload')}
             icon={<RotateCw size={16} strokeWidth={1.75} aria-hidden="true" />}
-            onClick={() => setReloadKey((k) => k + 1)}
+            onClick={reload}
           />
           <TipButton
             tip={msg('chat.render.zoomOut')}
@@ -134,7 +107,7 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
             ✕
           </button>
         </span>
-        <div className="sx-html-app-lightbox-content" ref={contentRef}>
+        <div className="sx-html-app-lightbox-content">
           <HtmlAppHost
             key={reloadKey}
             html={html}
@@ -142,6 +115,8 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
             conn={conn}
             onSubmitMessage={onSubmitMessage}
             zoom={zoom}
+            zoomAnchor={zoomAnchor}
+            onZoomWheel={onZoomWheel}
             fill
           />
         </div>

@@ -126,15 +126,20 @@ export function autoCloseHtml(input: string): string {
   return out + closeStack();
 }
 
-/* 沙箱页滚动条=项目同款 5px 细条圆角 thumb；色彩取中性灰（不随 color-scheme 分叉）——
-   沙箱页画布色由页面自定（白底/暗底皆有），中性灰在两态画布上均可见；
-   亮暗分叉配方在暗主题 app + 白底页（如预算页）下 thumb 与画布同白，滚动条不可见 */
-export const HTML_APP_SCROLLBAR_CSS = `::-webkit-scrollbar { width: 5px !important; height: 5px !important; }
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: rgba(127, 127, 127, 0.22) !important; }
+/* 沙箱页滚动条=项目同款配方（app.css 全局滚动条）：5px 细条、透明轨、纵/横两端各内收 10px、
+   4px 圆角 thumb、无箭头。色彩取中性灰（不随 color-scheme 分叉）——沙箱页画布亮/暗皆有，
+   中性灰在两态画布上均可见。两条硬约束：
+   ① 页面自身声明 scrollbar-color / scrollbar-width 会让 Chromium 弃用 ::-webkit-scrollbar
+      回退系统原生条（白条/粗箭头），须先以 !important 重置回 auto；
+   ② 注入点放文档末尾（injectHtmlAppRuntime），同权后置胜出压住页面自带滚动条样式 */
+export const HTML_APP_SCROLLBAR_CSS = `html, html * { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+::-webkit-scrollbar { width: 5px !important; height: 5px !important; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent !important; }
 ::-webkit-scrollbar-track:vertical { margin-block: 10px !important; }
 ::-webkit-scrollbar-track:horizontal { margin-inline: 10px !important; }
-::-webkit-scrollbar-thumb { border-radius: 4px !important; border: 1px solid transparent !important; background-clip: padding-box !important; background-color: rgba(127, 127, 127, 0.7) !important; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(127, 127, 127, 0.9) !important; }`;
+::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; background: transparent !important; }
+::-webkit-scrollbar-thumb { border: none !important; border-radius: 4px !important; min-height: 40px !important; background-color: rgba(127, 127, 127, 0.62) !important; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(127, 127, 127, 0.85) !important; }`;
 
 const HTML_APP_PRELUDE_JS = `(function(){
   'use strict';
@@ -187,8 +192,26 @@ const HTML_APP_PRELUDE_JS = `(function(){
   window.addEventListener('wheel', function (ev) {
     if (!(ev.ctrlKey || ev.metaKey)) return;
     ev.preventDefault();
-    post('zoom-wheel', { deltaY: ev.deltaY, x: ev.clientX, y: ev.clientY });
+    var de = document.documentElement;
+    var vw = (de && de.clientWidth) || window.innerWidth || 1;
+    var vh = (de && de.clientHeight) || window.innerHeight || 1;
+    post('zoom-wheel', { deltaY: ev.deltaY, fx: ev.clientX / vw, fy: ev.clientY / vh });
   }, { passive: false });
+  window.addEventListener('message', function (ev) {
+    var d = ev && ev.data;
+    if (!d || d.__sx !== 'sx-html-app-host' || d.method !== 'zoom-anchor') return;
+    var de = document.documentElement;
+    var cw = (de && de.clientWidth) || window.innerWidth || 1;
+    var ch = (de && de.clientHeight) || window.innerHeight || 1;
+    var factor = typeof d.factor === 'number' && isFinite(d.factor) ? d.factor : 1;
+    var fx = typeof d.fx === 'number' && isFinite(d.fx) ? d.fx : 0.5;
+    var fy = typeof d.fy === 'number' && isFinite(d.fy) ? d.fy : 0.5;
+    var sx = window.pageXOffset || (de ? de.scrollLeft : 0) || 0;
+    var sy = window.pageYOffset || (de ? de.scrollTop : 0) || 0;
+    try {
+      window.scrollTo(Math.max(0, sx + fx * cw * (factor - 1)), Math.max(0, sy + fy * ch * (factor - 1)));
+    } catch (e) {}
+  });
   window.addEventListener('error', function (ev) {
     var text = ev && ev.message ? String(ev.message) : 'Script error';
     post('report-error', { message: text.slice(0, 200) });
@@ -200,10 +223,20 @@ const HTML_APP_PRELUDE_JS = `(function(){
   });
 })();`;
 
+function appendScrollStyle(doc: string, styleTag: string): string {
+  const insertBeforeLastClose = (re: RegExp): string | null => {
+    let last: RegExpExecArray | null = null;
+    for (let m = re.exec(doc); m !== null; m = re.exec(doc)) last = m;
+    return last === null ? null : doc.slice(0, last.index) + styleTag + doc.slice(last.index);
+  };
+  return insertBeforeLastClose(/<\/body\s*>/gi)
+    ?? insertBeforeLastClose(/<\/html\s*>/gi)
+    ?? `${doc}${styleTag}`;
+}
+
 function injectHtmlAppRuntime(html: string): string {
   const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(HTML_APP_CSP)}">`;
   const prelude = `<script>${HTML_APP_PRELUDE_JS}</script>`;
-  const scrollStyle = `<style>${HTML_APP_SCROLLBAR_CSS}</style>`;
   let doc = html;
   if (!/<html[\s>]/i.test(doc)) {
     doc = `<html><head></head><body>${doc}</body></html>`;
@@ -211,14 +244,18 @@ function injectHtmlAppRuntime(html: string): string {
   const headOpen = /<head(\s[^>]*)?>/i.exec(doc);
   if (headOpen !== null) {
     const at = headOpen.index + headOpen[0].length;
-    return cspMeta + doc.slice(0, at) + scrollStyle + prelude + doc.slice(at);
+    doc = cspMeta + doc.slice(0, at) + prelude + doc.slice(at);
+  } else {
+    const htmlOpen = /<html(\s[^>]*)?>/i.exec(doc);
+    if (htmlOpen !== null) {
+      const at = htmlOpen.index + htmlOpen[0].length;
+      doc = cspMeta + doc.slice(0, at) + `<head>${prelude}</head>` + doc.slice(at);
+    } else {
+      doc = cspMeta + `<head>${prelude}</head>` + doc;
+    }
   }
-  const htmlOpen = /<html(\s[^>]*)?>/i.exec(doc);
-  if (htmlOpen !== null) {
-    const at = htmlOpen.index + htmlOpen[0].length;
-    return cspMeta + doc.slice(0, at) + `<head>${scrollStyle}${prelude}</head>` + doc.slice(at);
-  }
-  return cspMeta + `<head>${scrollStyle}${prelude}</head>` + doc;
+  // 滚动条样式后置到文档末尾：同权后置胜出，压住模型自带 ::-webkit-scrollbar 规则
+  return appendScrollStyle(doc, `<style>${HTML_APP_SCROLLBAR_CSS}</style>`);
 }
 
 export function buildHtmlAppDocument(html: string): string {
@@ -233,7 +270,7 @@ type HtmlAppViewMessage =
   | { kind: 'send-message'; text: string }
   | { kind: 'size-changed'; height: number }
   | { kind: 'report-error'; message: string }
-  | { kind: 'zoom-wheel'; deltaY: number; x: number; y: number }
+  | { kind: 'zoom-wheel'; deltaY: number; fx: number; fy: number }
   | { kind: 'send-rejected'; reason: 'empty' | 'too-long' };
 
 export function parseHtmlAppMessage(raw: unknown): HtmlAppViewMessage | undefined {
@@ -255,8 +292,9 @@ export function parseHtmlAppMessage(raw: unknown): HtmlAppViewMessage | undefine
     return { kind: 'size-changed', height: params.height };
   }
   if (env.method === 'zoom-wheel') {
-    if (typeof params.deltaY !== 'number' || !Number.isFinite(params.deltaY) || typeof params.x !== 'number' || typeof params.y !== 'number' || !Number.isFinite(params.x) || !Number.isFinite(params.y)) return undefined;
-    return { kind: 'zoom-wheel', deltaY: params.deltaY, x: params.x, y: params.y };
+    if (typeof params.deltaY !== 'number' || !Number.isFinite(params.deltaY) || typeof params.fx !== 'number' || !Number.isFinite(params.fx) || typeof params.fy !== 'number' || !Number.isFinite(params.fy)) return undefined;
+    const unit = (v: number): number => Math.max(0, Math.min(1, v));
+    return { kind: 'zoom-wheel', deltaY: params.deltaY, fx: unit(params.fx), fy: unit(params.fy) };
   }
   if (env.method === 'report-error') {
     if (typeof params.message !== 'string') return undefined;
