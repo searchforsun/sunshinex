@@ -2,7 +2,7 @@ export const HTML_APP_LANG = 'html-app';
 export const HTML_APP_MAX_BYTES = 256 * 1024;
 export const HTML_APP_MAX_MESSAGE = 4000;
 export const HTML_APP_HEIGHT_MIN = 160;
-export const HTML_APP_HEIGHT_MAX = 600;
+export const HTML_APP_HEIGHT_MAX = 900;
 export const HTML_APP_HEIGHT_DEFAULT = 360;
 export const HTML_APP_DRAFT_THROTTLE_MS = 200;
 
@@ -127,15 +127,15 @@ export function autoCloseHtml(input: string): string {
 
 /* 沙箱页滚动条=项目同款（5px 细条、圆角 thumb；色彩随沙箱页自身 color-scheme 亮暗二态，
    与 app 主题令牌同值域——沙箱内无 CSS 变量，按 prefers-color-scheme 硬编码） */
-export const HTML_APP_SCROLLBAR_CSS = `::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-track:vertical { margin-block: 10px; }
-::-webkit-scrollbar-track:horizontal { margin-inline: 10px; }
-::-webkit-scrollbar-thumb { border-radius: 4px; border: 1px solid transparent; background-clip: padding-box; background-color: rgba(255, 255, 255, 0.3); }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.45); }
+export const HTML_APP_SCROLLBAR_CSS = `::-webkit-scrollbar { width: 5px !important; height: 5px !important; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent !important; }
+::-webkit-scrollbar-track:vertical { margin-block: 10px !important; }
+::-webkit-scrollbar-track:horizontal { margin-inline: 10px !important; }
+::-webkit-scrollbar-thumb { border-radius: 4px !important; border: 1px solid transparent !important; background-clip: padding-box !important; background-color: rgba(255, 255, 255, 0.3) !important; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.45) !important; }
 @media (prefers-color-scheme: light) {
-  ::-webkit-scrollbar-thumb { background-color: rgba(0, 0, 0, 0.28); }
-  ::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, 0.45); }
+  ::-webkit-scrollbar-thumb { background-color: rgba(0, 0, 0, 0.28) !important; }
+  ::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, 0.45) !important; }
 }`;
 
 const HTML_APP_PRELUDE_JS = `(function(){

@@ -105,7 +105,7 @@ window.sunshinexHtmlApp = Object.freeze({
 允许 method：
 
 - `send-message`：`{ text: string }`，trim 后非空，≤ 4000 字符；流式草稿态忽略；
-- `size-changed`：`{ height: number }`，宿主钳制 160–600px（默认 360）；非法值忽略；
+- `size-changed`：`{ height: number }`，宿主钳制 160–900px（默认 360）；非法值忽略；
 - `report-error`：`{ message: string }`（prelude 捕获 window error / unhandledrejection；截断 ≤ 200 字符；
   仅最终态显示轻量错误提示）。
 
@@ -137,7 +137,7 @@ assistant markdown
                  └─ final: injectHtmlAppRuntime → HtmlAppHost
                       ├─ outer iframe → existing sandbox proxy → inner srcdoc (allow-scripts)
                       ├─ nonce/source/envelope validation
-                      ├─ size-changed → clamp 160-600
+                      ├─ size-changed → clamp 160-900
                       ├─ report-error → lightweight strip (final only)
                       └─ send-message → host confirm modal → onSubmitPlain → submitPlainText
 ```
@@ -146,7 +146,7 @@ assistant markdown
 
 - `gui/src/surfaces/html-app/html-runtime.ts`（纯函数，无 React/浏览器依赖可直接单测）：
   - 常量：`HTML_APP_LANG='html-app'`、`HTML_APP_MAX_BYTES=256*1024`、`HTML_APP_MAX_MESSAGE=4000`、
-    `HTML_APP_HEIGHT_MIN=160`、`HTML_APP_HEIGHT_MAX=600`、`HTML_APP_HEIGHT_DEFAULT=360`；
+    `HTML_APP_HEIGHT_MIN=160`、`HTML_APP_HEIGHT_MAX=900`、`HTML_APP_HEIGHT_DEFAULT=360`；
   - `HTML_APP_CSP` / `buildHtmlAppCsp()`；
   - `autoCloseHtml(html)`：辅助闭合；
   - `buildHtmlAppDocument(html)`：辅助闭合 + 文档结构补齐 + CSP meta + prelude 注入；
@@ -174,7 +174,7 @@ assistant markdown
 
 - 单块 HTML 上限：256 KB（原始围栏内容字节数）；超限不执行，回退错误条 + 源码。
 - 发送消息上限：4000 字符（trim 后非空）；超限拒绝并显示宿主错误。
-- 高度：默认 360px，钳制 160–600px。
+- 高度：默认 360px，钳制 160–900px。
 - 草稿预览节流：150–250ms；不可并发重建。
 - 不持久化本地状态；不缓存 iframe。
 
@@ -186,7 +186,7 @@ assistant markdown
 - 不适用场景：常规图表/表格/表单/仪表盘用 A2UI；外部服务复杂页面用 MCP Apps；HTML 代码示例用普通
   `html` 围栏；
 - 输出要求：完整自包含 HTML，内联 CSS/JS；允许 data/blob 资源；禁止外部网络/CDN/字体/图片；
-  `color-scheme: light dark`，建议透明背景；目标宽度约 700px、高度 ≤ 600px，避免 `100vh`；基本
+  `color-scheme: light dark`，建议透明背景；目标宽度约 700px、高度 ≤ 900px，避免 `100vh`；基本
   aria/键盘可用性；
 - 交互协议：只调用 `window.sunshinexHtmlApp.sendMessage(text)`；说明会弹出宿主确认，确认后成为普通
   用户轮次；不要尝试 fetch、打开链接、读写宿主；
@@ -210,7 +210,7 @@ assistant markdown
   - 桥白名单：source/nonce 校验、未知 method 忽略、draft 忽略 send-message、空/超长拒绝；
   - 确认弹窗：未确认不调用提交，取消无副作用，确认调用 `onSubmitPlain` 一次，失败保留弹窗并显示错误，
     在途/打开期间忽略新请求；
-  - 高度钳制 160–600；report-error 最终态提示、draft 静默；沙箱不可用/加载失败回退错误条 + 源码；
+  - 高度钳制 160–900；report-error 最终态提示、draft 静默；沙箱不可用/加载失败回退错误条 + 源码；
   - 普通 `html` 围栏仍为 `CodeBlock`；已有 A2UI/MCP Apps 渲染不受影响。
 - 门禁：`gui tsc --noEmit`、相关 vitest 全绿、`pnpm gui:build`。
 

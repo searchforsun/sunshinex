@@ -153,7 +153,7 @@ describe('HtmlAppHost bridge and confirmation', () => {
     expect(onZoomWheel).toHaveBeenCalledWith(-120, 30, 40);
   });
 
-  it('clamps reported height to 160–600 and shows final runtime errors only', async () => {
+  it('clamps reported height to 160–900 and shows final runtime errors only', async () => {
     const { view, fake, init } = await mountHost();
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 10 } });
     await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('160px'));
