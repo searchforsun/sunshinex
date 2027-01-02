@@ -16,7 +16,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { handleProvidersOp } from './config-handlers.providers';
+import { handleProvidersOp, handleProvidersProbe } from './config-handlers.providers';
 import { handlePermissionsOp, handleSettingsGet, type ConfigHandlerIo } from './config-handlers';
 import {
   applySettings,
@@ -367,5 +367,84 @@ test('permissions op 409/400 面：COMMENTS → 409+hint 引流 raw、value 空�
       assert.equal((bad.body as { hint?: string }).hint, undefined, `${label} → 400 不带 hint`);
     }
     assert.equal(fs.readFileSync(projFile, 'utf8'), JSON.stringify({ version: 1 }), '400/409 面零盘上副作用');
+  });
+});
+
+/** protocol 透传（多协议适配 Task 5）：add/modelAdd 带 protocol 经 handler 全链落 settings.json、
+ *  GET 读面回读（entries 源级显式 + choices 生效值两级遮蔽）；坏值走 catalog INVALID → 409 现款映射
+ *  （handler 零新 400 分支——内容校验归 catalog） */
+test('providers op protocol：add/modelAdd 带 protocol 全链落 settings.json + GET 读面回读；坏值 vertex → 409', async () => {
+  await withFakeHome(async (home) => {
+    const proj = path.join(home, 'proj');
+    const projFile = path.join(proj, '.sunshinex', 'settings.json');
+
+    // add：provider patch 带源级 protocol → 200 + 盘上条目带键
+    let r = await providersOp({
+      op: 'add', scope: 'project', root: proj, name: 'src-a',
+      provider: { baseUrl: 'https://a/v1', protocol: 'anthropic', models: [{ model: 'm1' }] } });
+    assert.equal(r.status, 200, 'add 带 protocol 应 200');
+    let doc = JSON.parse(fs.readFileSync(projFile, 'utf8')) as { providers: Array<Record<string, unknown>> };
+    assert.equal(doc.providers[0]!['protocol'], 'anthropic', '源级 protocol 落盘');
+
+    // modelAdd：entry 带条目级 protocol → 200 + 条目带键
+    r = await providersOp({ op: 'modelAdd', scope: 'project', root: proj, name: 'src-a', entry: { model: 'm2', protocol: 'google' } });
+    assert.equal(r.status, 200, 'modelAdd 带 protocol 应 200');
+    doc = JSON.parse(fs.readFileSync(projFile, 'utf8'));
+    assert.equal((doc.providers[0] as { models: Array<Record<string, unknown>> }).models[1]!['protocol'], 'google', '条目级 protocol 落盘');
+
+    // GET 读面回读：entries 源级显式 + choices 生效值（条目级 > 源级缺省）
+    const g = await settingsGet(proj);
+    assert.equal(g.status, 200);
+    const face = g.body.providers as unknown as ProvidersFace;
+    assert.equal(face.entries[0]!['protocol'], 'anthropic', 'GET entries 回读源级 protocol');
+    assert.equal(face.choices.find((c) => c.id === 'src-a/m2')!['protocol'], 'google', 'GET choices 生效值 = 条目级显式');
+    assert.equal(face.choices.find((c) => c.id === 'src-a/m1')!['protocol'], 'anthropic', 'GET choices 未声明条目回落源级缺省');
+
+    // 坏值 → 409（CatalogWriteError INVALID 现款映射，error 原文含闭集、无 hint）
+    r = await providersOp({ op: 'update', scope: 'project', root: proj, name: 'src-a', provider: { protocol: 'vertex' } });
+    assert.equal(r.status, 409, '坏 protocol → 409（catalog INVALID 现款映射）');
+    assert.equal((r.body as { hint?: string }).hint, undefined, 'INVALID 409 无 hint');
+    assert.equal(
+      String((r.body as { error?: string }).error).includes('protocol 须为 openai|anthropic|google'),
+      true,
+      'error 原文含 protocol 闭集提示',
+    );
+    doc = JSON.parse(fs.readFileSync(projFile, 'utf8'));
+    assert.equal(doc.providers[0]!['protocol'], 'anthropic', '409 面零盘上副作用（protocol 原值保留）');
+  });
+});
+
+/** probe 协议接线（多协议适配 Task 5）：handler 把条目原样交给 probeProviderModels——anthropic 源
+ *  出站形断言（fetch stub 截获）：URL = <baseUrl>/v1/models、鉴权头 x-api-key（+anthropic-version），
+ *  计数读 {data:[...]}。条目经 setKey 内联密钥后 probe 取条目 apiKey（零 env 回退） */
+test('providers probe anthropic 源：出站 /v1/models + x-api-key 头（fetch stub 截获出站形）', async () => {
+  await withFakeHome(async () => {
+    // probe 读 listProviders(null)=仅全局面 → 源落 global scope
+    let r = await providersOp({ op: 'add', scope: 'global', name: 'src-anthropic', provider: { baseUrl: 'https://a.example/v1', protocol: 'anthropic', models: [{ model: 'claude-a' }] } });
+    assert.equal(r.status, 200, 'global add 应 200');
+    r = await providersOp({ op: 'setKey', scope: 'global', name: 'src-anthropic', apiKey: 'stub-value-not-a-real-key' });
+    assert.equal(r.status, 200, 'setKey 应 200');
+
+    // fetch stub：截获出站 URL/头，回 {data:[...]} 两元素（计数判据）
+    const prevFetch = globalThis.fetch;
+    const calls: Array<{ url: string; headers: Record<string, unknown> }> = [];
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      calls.push({ url: String(url), headers: (init?.headers ?? {}) as Record<string, unknown> });
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: 'claude-a' }, { id: 'claude-b' }] }) } as unknown as Response;
+    }) as typeof fetch;
+    try {
+      const { io, sends } = fakeIo({ name: 'src-anthropic' });
+      await handleProvidersProbe(io, { url: '/settings/providers/probe' } as http.IncomingMessage, dummyRes);
+      assert.equal(sends.length, 1, 'probe 恰一次回执');
+      assert.deepEqual(sends[0]!.body, { ok: true, count: 2 }, '200 {ok:true,count}——计数读 data 列表');
+
+      assert.equal(calls.length, 1, '出站恰一次 fetch');
+      assert.equal(calls[0]!.url, 'https://a.example/v1/models', 'anthropic 源出站 <baseUrl>/v1/models');
+      assert.equal(calls[0]!.headers['x-api-key'], 'stub-value-not-a-real-key', '鉴权头 x-api-key = 条目内联密钥');
+      assert.equal(typeof calls[0]!.headers['anthropic-version'], 'string', '随 anthropic-version 版本头');
+      assert.equal(calls[0]!.headers['authorization'], undefined, '无 openai Bearer 头（协议分叉出站形）');
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
   });
 });
