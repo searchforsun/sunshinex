@@ -17,12 +17,11 @@ const ZOOM_STEP = 1.2;
  *  放大后由视口原生纵/横滚动条浏览，Ctrl/⌘+滚轮=浏览器默认缩放（绕指针锚定），无修饰滚轮=
  *  原生滚动。缩放实现=pan 布局尺寸×s + 内容 1/s×transform（0 0 原点）：滚动范围恒等于
  *  视觉尺寸，滚动条真实映射。按钮=重新读取 / 缩小 / 比例 / 放大 / 复位 / 关闭。 */
-function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, renderWidth, onClose }: {
+function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
   html: string;
   draft: boolean;
   conn?: import('../../connection').Connection;
   onSubmitMessage?: (text: string) => Promise<void>;
-  renderWidth: number;
   onClose: () => void;
 }): JSX.Element {
   const [zoom, setZoom] = useState(1);
@@ -142,7 +141,6 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, renderWidth, onCl
             draft={draft}
             conn={conn}
             onSubmitMessage={onSubmitMessage}
-            renderWidth={renderWidth}
             zoom={zoom}
             fill
           />
@@ -163,26 +161,12 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const [zoomOpen, setZoomOpen] = useState(false);
   const [hostFallback, setHostFallback] = useState(false);
-  /** 行内卡片渲染宽（列宽）：灯箱按同宽渲染=两处排版一致 */
-  const [renderWidth, setRenderWidth] = useState(0);
   const { status, copy } = useCopyFeedback();
   // 草稿预览 trailing throttle：窗口 200ms 内至多刷新一次，触发时取 ref 里最新累计代码；
   // 窗口未决期间的代码变更只写 ref、不重排定时器——重排即退化为 debounce，32ms 流式下定时器永不触发、预览冻结
   const previewRef = useRef(info.code);
   const [previewHtml, setPreviewHtml] = useState(info.code);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const root = rootRef.current;
-    if (root === null || typeof ResizeObserver !== 'function') return;
-    const ro = new ResizeObserver(() => {
-      const w = root.getBoundingClientRect().width;
-      if (w > 0) setRenderWidth(w);
-    });
-    ro.observe(root);
-    return () => ro.disconnect();
-  }, []);
-
   // 终态：同步刷新，撤销未决草稿窗口
   useEffect(() => {
     if (draft) return;
@@ -210,7 +194,7 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
   }, [draft]);
 
   return (
-    <div className="sx-html-app" data-html-app-block-key={blockKey} ref={rootRef}>
+    <div className="sx-html-app" data-html-app-block-key={blockKey}>
       {!hostFallback && (
         <div className="table-actions">
           {draft && (
@@ -262,7 +246,6 @@ export function HtmlAppBlock({ info, draft, blockKey }: MdBlockRenderProps): JSX
           draft={draft}
           conn={scope.conn}
           onSubmitMessage={scope.onSubmitPlain}
-          renderWidth={renderWidth}
           onClose={() => setZoomOpen(false)}
         />
       )}

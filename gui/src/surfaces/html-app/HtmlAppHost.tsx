@@ -27,8 +27,6 @@ interface HtmlAppHostProps {
   /** 灯箱缩放上报：Ctrl/⌘+滚轮事件落在 iframe 文档内（父层监听收不到），prelude 转发到此；
    *  (deltaY, x, y)=iframe 客户端坐标——灯箱换算视口锚点 */
   readonly onZoomWheel?: (deltaY: number, x: number, y: number) => void;
-  /** 渲染宽度（灯箱用）：与行内卡片同宽，保证两处排版一致；缺省 728 */
-  readonly renderWidth?: number;
   /** 灯箱缩放（CSS zoom，作用在宿主子树=浏览器式页面缩放；行内恒 1） */
   readonly zoom?: number;
 }
@@ -53,7 +51,7 @@ function FallbackCode({ detail, html, tooLarge = false }: { detail?: string; htm
 }
 
 /** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error。 */
-export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, renderWidth = 728, zoom: zoomProp = 1, fill = false }: HtmlAppHostProps): JSX.Element {
+export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, zoom: zoomProp = 1, fill = false }: HtmlAppHostProps): JSX.Element {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorText, setErrorText] = useState('');
@@ -224,7 +222,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
       className="sx-html-app-host"
       data-html-app-draft={draft ? '1' : '0'}
       style={fill
-        ? { width: `${renderWidth}px`, height: `${Math.max(rawHeight, 120)}px`, zoom: zoomProp }
+        ? { width: '100%', height: `${Math.max(rawHeight, 120)}px`, zoom: zoomProp }
         : { height: `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px` }}
     >
       {hostError !== '' && <div className="sx-html-app-error sx-html-app-inline-error" role="alert">{hostError}</div>}
