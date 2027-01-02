@@ -281,7 +281,7 @@ export async function handleSessionTitle(io: SessionHandlerIo, req: http.Incomin
       messages: [
         {
           role: 'user',
-          content: `为下面的会话内容生成一个不超过20字的简短标题。只输出标题本身,不要引号、句号或任何前后缀:\n${text.slice(0, 600)}`,
+          content: `Generate a short title for the following conversation content. Keep it at most 20 CJK characters or 8 words. Write the title in the same language as the content. Output only the title itself, with no quotes, periods, or any prefix/suffix:\n${text.slice(0, 600)}`,
         },
       ],
     });

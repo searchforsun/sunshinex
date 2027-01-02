@@ -431,8 +431,8 @@ test('listFiles:root 缺档/非目录按错误抛出(ProcessSandbox ENOENT 同�
   const ch = new FakeChannel();
   ch.files.set('/proj/file.txt', Buffer.from(''));
   const sb = new SshBackend(ch);
-  await assert.rejects(() => sb.listFiles('/nope', '**/*'), /远程目录不存在/);
-  await assert.rejects(() => sb.listFiles('/proj/file.txt', '**/*'), /远程路径不是目录/);
+  await assert.rejects(() => sb.listFiles('/nope', '**/*'), /remote directory does not exist/);
+  await assert.rejects(() => sb.listFiles('/proj/file.txt', '**/*'), /remote path is not a directory/);
 });
 
 /* ---------- 对齐断言:同一输入下与 ProcessSandbox 的 ExecResult 形状逐字段一致 ---------- */

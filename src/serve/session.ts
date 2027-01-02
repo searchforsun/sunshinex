@@ -182,19 +182,20 @@ const ABORTED_RUN_SETTLE_MS = 2_000;
  *  不同）**不进此层**，由消息级 [来自 x]: 前缀承载（router ⑫）。appName 可改（设置页改名），
  *  改名后新轮次缓存重铸一次为可接受代价。
  *  身份来源（「和 sunx 是隔离的,应该注入的是应用名称」）：通道会话的身份字段
- *  只取此处的应用名称——身份由数据来源决定,不靠措辞约束模型 */
+ *  只取此处的应用名称——身份由数据来源决定,不靠措辞约束模型
+ *  标签文案恒英文单语（§14：冻结层进模型链=提示词纪律）；标签字面勘正随新轮次一次性重铸（appName 改名同代价类） */
 function channelMetaCharter(m: { platform: string; chatId: string; appName?: string; userName?: string; userId?: string }): string {
   const lines = [
-    `当前通道平台: ${m.platform}`,
-    `当前聊天 id: ${m.chatId}`,
+    `Channel platform: ${m.platform}`,
+    `Chat id: ${m.chatId}`,
   ];
-  if (m.appName !== undefined && m.appName !== '') lines.push(`当前应用名称: ${m.appName}`);
+  if (m.appName !== undefined && m.appName !== '') lines.push(`App name: ${m.appName}`);
   // 单聊用户身份（「上下文中应该知道当前用户 userid 和用户名」）:群聊发送者
   // 随消息变（消息级 [来自 名字（id）] 前缀承载）,单聊对象固定=聊天人——出生定版进冻结层
   if (m.userName !== undefined || m.userId !== undefined) {
     const name = m.userName !== undefined && m.userName !== '' ? m.userName : m.userId ?? '';
-    const id = m.userId !== undefined && m.userId !== '' && m.userId !== name ? `（${m.userId}）` : '';
-    if (name !== '') lines.push(`当前聊天用户: ${name}${id}`);
+    const id = m.userId !== undefined && m.userId !== '' && m.userId !== name ? ` (${m.userId})` : '';
+    if (name !== '') lines.push(`Chat user: ${name}${id}`);
   }
   return lines.join('\n');
 }

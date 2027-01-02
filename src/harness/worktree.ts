@@ -196,9 +196,9 @@ export function createWorktree(
   // (execGit cwd 对 `ssh://` 串是垃圾本地 cwd,建树 path.join 产杂交串)——远程形态整体不适用。
   // 单点收敛四个上游入口(worktree 工具 create 动作/CLI --worktree 旗标 resolveWorktreeLaunchRoot/
   // GUI 建会话 worktree 参数 session-handlers/子智能体 isolation)——入口各自拒必漂移,服务端单点。
-  // 中文显式降级文案(用户可见,归一化错误纪律);码面 INVALID_ARG=工具回执/GUI 400 同源统一码。
+  // 错误文案恒英文单语(§14:工具回执进模型链观察面,GUI 400 同串透传);码面 INVALID_ARG=两面同源统一码。
   if (isRemoteRoot(root)) {
-    return fail('INVALID_ARG', '远程项目不支持 worktree 隔离');
+    return fail('INVALID_ARG', 'worktree isolation is not supported for remote projects');
   }
   if (!isValidWorktreeName(name)) {
     return fail('WORKTREE_INVALID_NAME', `invalid worktree name: ${JSON.stringify(name)} (expect /^[a-z0-9][a-z0-9-]{0,63}$/)`);

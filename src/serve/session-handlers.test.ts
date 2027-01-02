@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { handleBranch, handleSessionMode, handleSessionRename, handleSessionTasks } from './session-handlers';
+import { handleBranch, handleSessionMode, handleSessionRename, handleSessionTasks, handleSessionTitle } from './session-handlers';
 import { TaskRegistry } from '../harness/tasks';
 import { SessionJournal, copySessionStores, readSessionMeta, sessionsDir, writeSessionMeta } from '../session/journal';
 import { resolveDataDir } from '../config/data-dir';
@@ -189,4 +189,26 @@ test('handleSessionMode:运行期切进 full-access 无 confirm 票据 → 409 n
   await handleSessionMode(mkIo({ mode: 'read-only' }), req, res, 's1');
   assert.equal(status, 200);
   assert.deepEqual(calls, ['full-access', 'read-only'], 'read-only 无需票据');
+});
+
+test('handleSessionTitle:标题生成提示词恒英文单语(§14 提示词纪律),产出语言随内容由模型自判', async () => {
+  let prompt = '';
+  let body: { ok?: boolean; title?: string } | undefined;
+  const io = {
+    readJson: async () => ({ ok: true, body: { text: '调研认证模块的重构方案，梳理三个子任务' } }),
+    model: {
+      capabilities: { chat: true },
+      chat: async (req: { messages: Array<{ role: string; content: string }> }) => {
+        prompt = req.messages[0]!.content;
+        return { finish: 'stop', content: ' 标题样例 ', toolCalls: [] };
+      },
+    },
+    send: (_res: unknown, status: number, payload: object) => {
+      if (status === 200) body = payload as { ok: boolean; title: string };
+    },
+  } as never;
+  await handleSessionTitle(io, {} as never, {} as never, 's1');
+  assert.match(prompt, /^Generate a short title/, '提示词指令段恒英文(换回中文提示词即红)');
+  assert.doesNotMatch(prompt.slice(0, prompt.indexOf('\n')), /[\u4e00-\u9fff]/, '指令段零中文字面量');
+  assert.equal(body?.title, '标题样例', '产出剥空白引号清洗面零变化');
 });

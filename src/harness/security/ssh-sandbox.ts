@@ -72,11 +72,11 @@ export class SshBackend implements ToolBackend {
     // 已中止的 run 不再拉起命令(ProcessSandbox 同语义:副作用风险 + 收割白等)
     if (this.runSignal?.aborted === true) return fail('EXEC_ABORTED', 'aborted by user');
     if (opts?.wrap !== undefined) {
-      return fail('NOT_SUPPORTED', `远程后端不支持 landlock wrap(本地安全围栏无法在远程机生效):${cmd}`);
+      return fail('NOT_SUPPORTED', `landlock wrap is not supported on remote backends (the local sandbox cannot take effect on the remote machine): ${cmd}`);
     }
     const timeoutMs = opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     // cwd 边界翻译单点(审查 C-1 裁定):chain.execCwd→builtin exec→本类——cwd 呈 `ssh://` root 形态
-    // 即拆出远端 path 段作为真正 cwd(严格形态:非 '/' 开头/tilde 归一化中文错误);非 ssh:// 形态
+    // 即拆出远端 path 段作为真正 cwd(严格形态:非 '/' 开头/tilde 归一化即拒);非 ssh:// 形态
     // ('.' 缺省兜底——通道侧 cd '.' 即登录 home 语义)原样。全部 cwd 产出点(execCwd/工具链)收口此处,
     // 远端 server spawn 拿到的恒是已翻译路径
     const cwdRaw = opts?.cwd ?? '.';
@@ -218,7 +218,7 @@ export class SshBackend implements ToolBackend {
   /** 远端绝对路径翻译单点(实机缺陷根修:文件三面此前原样透传 canonical root URI,
    *  SFTP 把 `ssh://<hostId>/<abs>` 当**相对路径**在登录 home 下建了字面 `ssh:/…` 目录——exec
    *  cwd 的同款边界翻译漏了文件面):`ssh://` 形态拆出远端 path 段(remoteRootPathStrict
-   *  严格形态门,中文错误);其余形态原样(调用面已译场景兜底) */
+   *  严格形态门,错误文案恒英文——§14 工具回执面);其余形态原样(调用面已译场景兜底) */
   private remoteAbs(p: string): string {
     return p.startsWith('ssh://') ? remoteRootPathStrict(p) : p;
   }
@@ -260,8 +260,8 @@ export class SshBackend implements ToolBackend {
     const base0 = this.remoteAbs(root);
     const ch = await this.open();
     const st = await ch.sftpStat(base0);
-    if (st === null) throw new Error(`远程目录不存在:${root}`);
-    if (!st.isDirectory) throw new Error(`远程路径不是目录:${root}`);
+    if (st === null) throw new Error(`remote directory does not exist: ${root}`);
+    if (!st.isDirectory) throw new Error(`remote path is not a directory: ${root}`);
     const base = base0.replace(/[/\\]+$/, '');
     const out: string[] = [];
     const walk = async (dir: string, relBase: string): Promise<void> => {

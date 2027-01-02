@@ -532,7 +532,7 @@ test('⑦ 通道域 Sunx 落位:channelMeta 在场→域=聊天域 data（通道
     const snap = events.find((e) => e.t === 'ctx-snap') as { sig?: { charter?: string } } | undefined;
     assert.equal(
       snap?.sig?.charter,
-      '当前通道平台: feishu\n当前聊天 id: oc-x\n当前应用名称: 应用甲\n\nCH-1',
+      'Channel platform: feishu\nChat id: oc-x\nApp name: 应用甲\n\nCH-1',
       '出生快照=通道元信息（应用名为身份字段）+品性合成;sessionName 不进身份层',
     );
     // 对照:无 channelMeta 手建 Sunx → 全局 sunx 容器（既有语义零变化）

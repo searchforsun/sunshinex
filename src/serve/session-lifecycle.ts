@@ -168,11 +168,11 @@ export function createSessionIn(io: SessionLifecycleIo, root: string, opts?: Cre
   }
   // 执行后端解析（远程断连不拦会话）：`ssh://` root 经
   // backendForRoot(remotePool) 造惰性 SshBackend——装配期不再要求 host 已连,会话打开/创建恒成功;
-  // 首条远程操作按需重连,失败错误中文透出(绝不静默回退本地执行——命令在错机器上跑)
+  // 首条远程操作按需重连,失败错误如实透出(绝不静默回退本地执行——命令在错机器上跑)
   let backend: ToolBackend | undefined;
   if (isRemote) {
     if (io.remotePool === undefined) {
-      return fail('INVALID_STATE', `远程连接池未装配:无法打开远程工作区(${root})`);
+      return fail('INVALID_STATE', `remote pool not wired: cannot open remote workspace (${root})`);
     }
     try {
       backend = backendForRoot(abs, io.remotePool);
@@ -561,7 +561,7 @@ export function attachSunxIn(io: SessionLifecycleIo, journalId: string, opts?: {
   let backend: ToolBackend | undefined;
   if (shellRootRemote) {
     if (io.remotePool === undefined) {
-      return fail('INVALID_STATE', `远程连接池未装配:无法恢复远程 sunx 会话(${shellRoot})`);
+      return fail('INVALID_STATE', `remote pool not wired: cannot resume remote sunx session (${shellRoot})`);
     }
     try {
       backend = backendForRoot(shellRoot, io.remotePool);

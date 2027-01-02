@@ -170,5 +170,5 @@ test('createWorktree 远程 root:入口单点拒(INVALID_ARG 中文显式降级,
   assert.equal(r.ok, false);
   assert.ok(!r.ok);
   assert.equal(r.error.code, 'INVALID_ARG', '统一错误码面(工具回执/GUI 400 同源)');
-  assert.match(r.error.message, /远程项目不支持 worktree 隔离/);
+  assert.match(r.error.message, /worktree isolation is not supported/);
 });
