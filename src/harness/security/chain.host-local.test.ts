@@ -17,7 +17,9 @@ import { remoteRootOf } from '../../config/root-scheme';
  * - 用户规则 allow 放宽非硬边界域外路径，deny 优先；
  * - 域外按档位：acceptEdits ask（askDir/safePath）、full-access 放行、read-only 拒；
  * - 相对路径拒绝；additionalDirs 视为本机信任目录。
- * HOME 重定向隔离真实用户目录；SUNSHINEX_USER_CONFIG_DIR 清空中和 runner 继承；SUNSHINEX_DATA_DIR 钉会话数据域。
+ * HOME 重定向隔离真实用户目录；SUNSHINEX_USER_CONFIG_DIR 与白名单根覆盖槽（SUNSHINEX_USER_SKILLS_DIR/
+ * SUNSHINEX_SUNX_DIR——skills/sunx 两面随 config 单点带 env 覆盖派生，全量 runner 预载按文件钉槽）
+ * 清空中和 runner 继承；SUNSHINEX_DATA_DIR 钉会话数据域。
  */
 
 interface HostLocalFixture {
@@ -48,9 +50,13 @@ async function withHostLocal(
   const prevCfg = process.env.SUNSHINEX_USER_CONFIG_DIR;
   const prevData = process.env.SUNSHINEX_DATA_DIR;
   const prevProjects = process.env.SUNSHINEX_PROJECTS_DIR;
+  const prevSkills = process.env.SUNSHINEX_USER_SKILLS_DIR;
+  const prevSunx = process.env.SUNSHINEX_SUNX_DIR;
   process.env.HOME = home;
   delete process.env.SUNSHINEX_USER_CONFIG_DIR;
   delete process.env.SUNSHINEX_PROJECTS_DIR;
+  delete process.env.SUNSHINEX_USER_SKILLS_DIR;
+  delete process.env.SUNSHINEX_SUNX_DIR;
   const cfg = path.join(home, '.sunshinex');
   fs.mkdirSync(cfg, { recursive: true });
   const dataDir = path.join(home, 'sx-data');
@@ -69,6 +75,10 @@ async function withHostLocal(
     else process.env.SUNSHINEX_DATA_DIR = prevData;
     if (prevProjects === undefined) delete process.env.SUNSHINEX_PROJECTS_DIR;
     else process.env.SUNSHINEX_PROJECTS_DIR = prevProjects;
+    if (prevSkills === undefined) delete process.env.SUNSHINEX_USER_SKILLS_DIR;
+    else process.env.SUNSHINEX_USER_SKILLS_DIR = prevSkills;
+    if (prevSunx === undefined) delete process.env.SUNSHINEX_SUNX_DIR;
+    else process.env.SUNSHINEX_SUNX_DIR = prevSunx;
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(proj, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });

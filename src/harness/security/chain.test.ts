@@ -181,9 +181,13 @@ function withFenceChain(fn: (f: FenceFixture) => void, mode: 'acceptEdits' | 'fu
   const prevData = process.env.SUNSHINEX_DATA_DIR;
   const prevLearned = process.env.SUNSHINEX_LEARNED_SKILLS;
   const prevProjects = process.env.SUNSHINEX_PROJECTS_DIR;
+  const prevSkills = process.env.SUNSHINEX_USER_SKILLS_DIR;
+  const prevSunx = process.env.SUNSHINEX_SUNX_DIR;
   process.env.HOME = home;
   delete process.env.SUNSHINEX_PROJECTS_DIR; // 缺省全局形态：数据目录落 ~/.sunshinex/projects/<slug>/data（钉掉机器级覆盖）
   delete process.env.SUNSHINEX_LEARNED_SKILLS; // 技能窄口总开关取缺省 on
+  delete process.env.SUNSHINEX_USER_SKILLS_DIR; // 白名单 skills/sunx 两面随 config 单点带 env 覆盖派生——全量 runner 预载按文件钉槽（test-env.cjs），携变量即把面锚离 HOME 桩（围栏⑱⑲用例内自钉不受影响）
+  delete process.env.SUNSHINEX_SUNX_DIR;
   const userCfg = path.join(home, '.sunshinex');
   fs.mkdirSync(userCfg, { recursive: true });
   const dataDir = path.join(userCfg, 'projects', 'p', 'data'); // 本工作区数据目录钉点（缺省布局形态，同 chain.settings-protect.test.ts）
@@ -196,6 +200,8 @@ function withFenceChain(fn: (f: FenceFixture) => void, mode: 'acceptEdits' | 'fu
     if (prevData === undefined) delete process.env.SUNSHINEX_DATA_DIR; else process.env.SUNSHINEX_DATA_DIR = prevData;
     if (prevLearned === undefined) delete process.env.SUNSHINEX_LEARNED_SKILLS; else process.env.SUNSHINEX_LEARNED_SKILLS = prevLearned;
     if (prevProjects === undefined) delete process.env.SUNSHINEX_PROJECTS_DIR; else process.env.SUNSHINEX_PROJECTS_DIR = prevProjects;
+    if (prevSkills === undefined) delete process.env.SUNSHINEX_USER_SKILLS_DIR; else process.env.SUNSHINEX_USER_SKILLS_DIR = prevSkills;
+    if (prevSunx === undefined) delete process.env.SUNSHINEX_SUNX_DIR; else process.env.SUNSHINEX_SUNX_DIR = prevSunx;
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
   }

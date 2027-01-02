@@ -14,13 +14,19 @@ import { ProcessSandbox } from './sandbox';
  * - ~/.sunshinex 其余子树（全局技能根等）Write 放行（模型可自助安装技能）；
  * - 放行置记忆写窄口之后：缺省数据目录落在 ~/.sunshinex/projects 下，记忆总开关关闭时写 memory 仍拒（放行不越权）；
  * - 子树外的外部路径拒绝语义不变。
- * HOME 重定向隔离真实用户目录；SUNSHINEX_DATA_DIR 显式钉点使数据目录落入 ~/.sunshinex/projects 形态。
+ * HOME 重定向隔离真实用户目录；白名单根覆盖槽（SUNSHINEX_USER_SKILLS_DIR/SUNSHINEX_SUNX_DIR——
+ * skills/sunx 两面随 config 单点带 env 覆盖派生，全量 runner 预载按文件钉槽）清空中和 runner 继承；
+ * SUNSHINEX_DATA_DIR 显式钉点使数据目录落入 ~/.sunshinex/projects 形态。
  */
 
 function withChain(fn: (chain: SafetyChain, root: string, userCfg: string) => void): void {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-chain-cfg-home-'));
   const prevHome = process.env.HOME;
+  const prevSkills = process.env.SUNSHINEX_USER_SKILLS_DIR;
+  const prevSunx = process.env.SUNSHINEX_SUNX_DIR;
   process.env.HOME = home;
+  delete process.env.SUNSHINEX_USER_SKILLS_DIR;
+  delete process.env.SUNSHINEX_SUNX_DIR;
   try {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-chain-cfg-root-'));
     const userCfg = path.join(home, '.sunshinex');
@@ -33,6 +39,10 @@ function withChain(fn: (chain: SafetyChain, root: string, userCfg: string) => vo
   } finally {
     if (prevHome === undefined) delete process.env.HOME;
     else process.env.HOME = prevHome;
+    if (prevSkills === undefined) delete process.env.SUNSHINEX_USER_SKILLS_DIR;
+    else process.env.SUNSHINEX_USER_SKILLS_DIR = prevSkills;
+    if (prevSunx === undefined) delete process.env.SUNSHINEX_SUNX_DIR;
+    else process.env.SUNSHINEX_SUNX_DIR = prevSunx;
     delete process.env.SUNSHINEX_DATA_DIR;
     fs.rmSync(home, { recursive: true, force: true });
   }
