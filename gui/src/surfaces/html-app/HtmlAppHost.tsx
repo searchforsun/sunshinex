@@ -5,7 +5,7 @@ import { ModalShell } from '../../components/modal-shell';
 import { CodeBlock } from '../../pages/chat/md-render';
 import type { Connection } from '../../connection-api';
 import {
-  HTML_APP_HEIGHT_MAX,
+  HTML_APP_HEIGHT_DEFAULT,
   HTML_APP_MAX_BYTES,
   HTML_APP_MAX_MESSAGE,
   buildHtmlAppDocument,
@@ -13,7 +13,7 @@ import {
   parseHtmlAppMessage,
 } from './html-runtime';
 
-interface HtmlAppHostProps {
+export interface HtmlAppHostProps {
   readonly html: string;
   readonly draft: boolean;
   readonly conn?: Connection;
@@ -22,15 +22,6 @@ interface HtmlAppHostProps {
   readonly sandboxOriginOverride?: string;
   /** 回退态上报（超限/沙箱不可用/加载失败→错误条+源码）：宿主据此隐藏外置操作行（切源码/复制/放大在回退态无意义且与回退源码 chrome 重复） */
   readonly onFallbackChange?: (fallback: boolean) => void;
-  /** 填充模式（放大预览灯箱用）：iframe 撑满容器 100%×100%，忽略页面自报高度——灯箱内自由缩放 */
-  readonly fill?: boolean;
-  /** 灯箱缩放上报：Ctrl/⌘+滚轮事件落在 iframe 文档内（父层监听收不到），prelude 转发到此；
-   *  (deltaY, x, y)=iframe 客户端坐标——灯箱换算视口锚点 */
-  readonly onZoomWheel?: (deltaY: number, x: number, y: number) => void;
-  /** 渲染宽度（灯箱用）：与行内卡片同宽，保证两处排版一致；缺省 728 */
-  readonly renderWidth?: number;
-  /** 灯箱缩放（CSS zoom，作用在宿主子树=浏览器式页面缩放；行内恒 1） */
-  readonly zoom?: number;
 }
 
 function clampMessageError(reason: 'empty' | 'too-long'): string {
@@ -53,12 +44,12 @@ function FallbackCode({ detail, html, tooLarge = false }: { detail?: string; htm
 }
 
 /** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error。 */
-export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, renderWidth = 728, zoom: zoomProp = 1, fill = false }: HtmlAppHostProps): JSX.Element {
+export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange }: HtmlAppHostProps): JSX.Element {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorText, setErrorText] = useState('');
   const [outerReady, setOuterReady] = useState(false);
-  const [rawHeight, setRawHeight] = useState(0);
+  const [height, setHeight] = useState(HTML_APP_HEIGHT_DEFAULT);
   const [confirmText, setConfirmText] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [confirmError, setConfirmError] = useState('');
@@ -78,8 +69,6 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
   sendingRef.current = sending;
   const onSubmitRef = useRef(onSubmitMessage);
   onSubmitRef.current = onSubmitMessage;
-  const onZoomWheelRef = useRef(onZoomWheel);
-  onZoomWheelRef.current = onZoomWheel;
   // 回退态单点（超限/沙箱不可用/加载失败）：上报宿主块隐藏外置操作行
   const fallback = isHtmlAppTooLarge(html) || phase === 'error';
   const onFallbackRef = useRef(onFallbackChange);
@@ -94,7 +83,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
     setOuterReady(false);
     setPhase('loading');
     setErrorText('');
-    setRawHeight(0);
+    setHeight(HTML_APP_HEIGHT_DEFAULT);
     const load = async (): Promise<void> => {
       try {
         const value = sandboxOriginOverride
@@ -156,11 +145,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
       const parsed = parseHtmlAppMessage(wrapper.message);
       if (parsed === undefined) return;
       if (parsed.kind === 'size-changed') {
-        setRawHeight(parsed.height);
-        return;
-      }
-      if (parsed.kind === 'zoom-wheel') {
-        onZoomWheelRef.current?.(parsed.deltaY, parsed.x, parsed.y);
+        setHeight(parsed.height);
         return;
       }
       if (draftRef.current) return;
@@ -220,13 +205,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
     return <div className="sx-html-app-loading" role="status">{msg('chat.htmlApp.generating')}</div>;
   }
   return (
-    <div
-      className="sx-html-app-host"
-      data-html-app-draft={draft ? '1' : '0'}
-      style={fill
-        ? { width: `${renderWidth}px`, height: `${Math.max(rawHeight, 120)}px`, zoom: zoomProp }
-        : { height: `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px` }}
-    >
+    <div className="sx-html-app-host" data-html-app-draft={draft ? '1' : '0'}>
       {hostError !== '' && <div className="sx-html-app-error sx-html-app-inline-error" role="alert">{hostError}</div>}
       {runtimeError !== '' && !draft && (
         <div className="sx-html-app-error sx-html-app-inline-error" role="alert">
@@ -240,9 +219,7 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
         sandbox="allow-scripts allow-same-origin"
         referrerPolicy="no-referrer"
         src={`${origin}/sandbox-proxy.html`}
-        style={fill
-          ? { height: `${Math.max(rawHeight, 120)}px` }
-          : { height: `${Math.min(Math.max(rawHeight, 120), HTML_APP_HEIGHT_MAX)}px` }}
+        style={{ height }}
         onLoad={onOuterLoad}
       />
       {confirmText !== null && (

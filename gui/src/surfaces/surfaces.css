@@ -94,7 +94,7 @@
 .sx-a2ui-table-el th, .sx-a2ui-table-el td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .sx-a2ui-table-el th { color: var(--fg-secondary); font-weight: 500; }
 .sx-a2ui-table-empty { color: var(--fg-secondary); text-align: center; }
-/* 卡面只承载页面内容；操作行=卡面上方外置（复用 .table-actions 几何），草稿 spinner+图标钮同行 */
+/* 卡面只承载页面内容；操作行=卡面上方外置（复用 .table-actions 几何），语言标签+草稿 spinner 同行 */
 .sx-html-app { margin: 8px 0; }
 .sx-html-app > .code-block, .sx-html-app > .sx-html-app-host { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-code); }
 .sx-html-app-generating { display: inline-flex; align-items: center; margin-right: 4px; color: var(--fg-tertiary); }
@@ -109,21 +109,3 @@
 .sx-html-app-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .sx-html-app-confirm-actions button { min-height: 32px; padding: 5px 16px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--surface-soft); color: var(--fg); }
 .sx-html-app-confirm-actions button.primary { background: var(--fg); color: var(--fg-on-solid); border-color: transparent; }
-
-/* ===== html-app 放大预览灯箱（mermaid lightbox 同族几何：暗幕全屏、面板居中悬浮圆角、
-   操作钮绝对定位面板右上、无标题文字；滚轮绕指针缩放+拖拽平移；
-   z110=低于弹窗壳 z120——沙箱页内的发送确认弹窗必须盖在灯箱上） ===== */
-/* 面板=浏览器窗式两段：上=工具条(操作钮右贴,拖拽把手),下=视口(页面 iframe,圆角裁剪);
-   操作钮在页面外侧、不与页面重叠——圆弧由视口容器 overflow:hidden 裁出 */
-.sx-html-app-lightbox { position: fixed; inset: 0; z-index: 110; padding: 44px 14px 14px; background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; animation: sx-fade-in var(--dur-basic) var(--ease-enter); }
-/* 视口=原生滚动容器：放大后纵/横滚动条真实映射（pan 布局尺寸=视觉尺寸）；
-   缩放只作用于 pan→inner 两层（pan 布局×s、内容 1/s×transform 0 0 原点）——滚动范围恒等视觉 */
-.sx-html-app-lightbox-body { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; background: var(--surface-code); border-radius: var(--radius-lg); box-shadow: var(--elev-prominent); animation: sx-zoom-in var(--dur-relaxed) var(--ease-enter); }
-.sx-html-app-lightbox-actions { position: relative; z-index: 3; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 5px 10px; }
-/* 按钮规格=mermaid 灯箱工具钮（32px 触控站,14px 字） */
-.sx-html-app-lightbox-actions button { min-width: 32px; min-height: 32px; padding: 0 8px; font-size: calc(14px * var(--fz)); }
-.sx-html-app-lightbox-zoom { min-width: 44px; height: 30px; line-height: calc(30px * var(--fz)); text-align: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); user-select: none; font-variant-numeric: tabular-nums; }
-.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; overflow: auto; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); display: flex; }
-/* 宿主 CSS zoom 缩放（布局随 zoom 变化=滚动条真实映射）；margin auto=小于视口时居中、溢出时回零出滚动条 */
-.sx-html-app-lightbox-content .sx-html-app-host { margin: auto; padding: 8px; box-sizing: content-box; }
-

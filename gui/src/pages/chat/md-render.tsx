@@ -641,7 +641,7 @@ export function buildUserMdComponents(onOpenFile: ((p: string) => void) | undefi
 }
 
 /** 全局内容预览弹窗（表格/代码块共用）：portal 挂 body，点遮罩/Esc 关闭；头部含复制与关闭 */
-function PreviewModal({
+export function PreviewModal({
   title,
   onClose,
   copyText,

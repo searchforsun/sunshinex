@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   HTML_APP_CSP,
-  HTML_APP_SCROLLBAR_CSS,
+  HTML_APP_HEIGHT_DEFAULT,
+  HTML_APP_HEIGHT_MAX,
+  HTML_APP_HEIGHT_MIN,
   HTML_APP_MAX_BYTES,
   HTML_APP_MAX_MESSAGE,
   autoCloseHtml,
   buildHtmlAppDocument,
+  clampHtmlAppHeight,
   isHtmlAppTooLarge,
   parseHtmlAppMessage,
 } from './html-runtime';
@@ -56,15 +59,11 @@ describe('html-app runtime: CSP + prelude injection', () => {
     expect(doc).toContain('send-message');
     expect(doc).toContain('size-changed');
     expect(doc).toContain('report-error');
-    expect(doc).toContain('zoom-wheel');
-    // 项目同款滚动条样式注入（iframe 原生条=Win 箭头粗条,观感不合项目）
-    expect(HTML_APP_SCROLLBAR_CSS).toContain('::-webkit-scrollbar-thumb');
-    expect(doc).toContain('::-webkit-scrollbar-thumb');
   });
 
   it('synthesizes head for html documents without head and wraps fragments', () => {
     const noHead = buildHtmlAppDocument('<html><body><p>hi</p></body></html>');
-    expect(noHead).toContain('<style>');
+    expect(noHead).toContain('<head><style>'); // 沙箱页滚动条样式随宿主注入
     expect(noHead).toContain('<body><p>hi</p></body>');
     const fragment = buildHtmlAppDocument('<button>go</button>');
     expect(fragment).toContain('<body><button>go</button></body>');
@@ -82,6 +81,10 @@ describe('html-app runtime: limits and bridge messages', () => {
   it('enforces byte/message/height limits', () => {
     expect(isHtmlAppTooLarge('a'.repeat(HTML_APP_MAX_BYTES))).toBe(false);
     expect(isHtmlAppTooLarge('a'.repeat(HTML_APP_MAX_BYTES + 1))).toBe(true);
+    expect(clampHtmlAppHeight(undefined)).toBe(HTML_APP_HEIGHT_DEFAULT);
+    expect(clampHtmlAppHeight(10)).toBe(HTML_APP_HEIGHT_MIN);
+    expect(clampHtmlAppHeight(9999)).toBe(HTML_APP_HEIGHT_MAX);
+    expect(clampHtmlAppHeight('bad')).toBe(HTML_APP_HEIGHT_DEFAULT);
   });
 
   it('parses only allowed bridge envelopes', () => {
@@ -92,14 +95,11 @@ describe('html-app runtime: limits and bridge messages', () => {
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'send-message', params: { text: 'x'.repeat(HTML_APP_MAX_MESSAGE + 1) } }))
       .toEqual({ kind: 'send-rejected', reason: 'too-long' });
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'size-changed', params: { height: 9999 } }))
-      .toEqual({ kind: 'size-changed', height: 9999 }); // 高度原样上报（显示面自理缩放/钳制）
+      .toEqual({ kind: 'size-changed', height: HTML_APP_HEIGHT_MAX });
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'report-error', params: { message: ' boom ' } }))
       .toEqual({ kind: 'report-error', message: 'boom' });
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'tools/call', params: {} })).toBeUndefined();
     expect(parseHtmlAppMessage({ type: 'other', method: 'send-message', params: { text: 'hi' } })).toBeUndefined();
-    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, x: 30, y: 40 } }))
-      .toEqual({ kind: 'zoom-wheel', deltaY: -120, x: 30, y: 40 });
-    expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: 'x' } })).toBeUndefined();
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'size-changed', params: { height: NaN } })).toBeUndefined();
   });
 });
